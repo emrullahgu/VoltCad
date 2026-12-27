@@ -19,7 +19,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `CATSYNC` | `KATALOGESITLE` | Projedeki tüm katalog başvurularını yeniden uygular; değişen alanları ve katalogda bulunmayan kimlikleri bildirir. |
 | `CATCHECK` | `KATALOGDENETLE` | Geçersiz/uyarılı kayıtları ve eksik başvuruları listeler. |
 
-Araçlar menüsünde "Cihaz kataloğu", "Katalog içe aktar" ve "Katalog değerlerini projeye uygula" girdileri vardır.
+`Elektrik → Ürün kataloğu` menüsünde "Cihaz kataloğu", "Katalog içe aktar" ve "Katalog değerlerini projeye uygula" girdileri vardır. "Katalog içe aktar" `Dosya → İçe aktar` menüsünde de bulunur.
 
 ## Katalog sekmesi
 
@@ -68,7 +68,7 @@ Aynı kimlik birden çok katmanda varsa öncelik **proje > kullanıcı > jenerik
 | Nesne | Başvuru alanı | Katalogdan yazılan alanlar |
 |---|---|---|
 | Proje kaynağı (trafo) | `project.source.catalogId` | `Sr` kVA, `uk` %, `Pk` kW (= Pk_W/1000), `P0` kW, `Ur` V → IEC 60909 kısa devre zinciri (`src/sc60909.js`) bu değerlerle çalışır. |
-| Pano ana şalteri | `pn.mainCatalogId` | `mainKind` (MCB/MCCB), `mainCurve`; MCCB'de `mainIix = Ii_x` (Ii/In katı) ve yalnız `mainIn` sabitse `mainIi = Ii_x·In`. `mainIn` boşsa (otomatik) sabit Ii yazılmaz; `panel.js mainDevice` Ii = `mainIix`·(hesapta kullanılan In) alır (yoksa 10·In). → seçicilik (`src/selectivity.js`), rapor. |
+| Pano ana şalteri | `pn.mainCatalogId` | `mainKind` (MCB/MCCB), `mainCurve`; MCCB'de `mainIix = Ii_x` (Ii/In katı) ve yalnız `mainIn` sabitse `mainIi = Ii_x·In`. `mainIn` boşsa (otomatik) sabit Ii yazılmaz; `panel.js mainDevice` Ii = `mainIix`·(hesapta kullanılan In) alır (yoksa 10·In). Kayıtta tek bir Ii ayarı yoksa bu alanlar yazılmaz; Ii girilmemiş sayılır ve kabul olarak belirtilir. → seçicilik (`src/selectivity.js`), rapor. |
 | Pano besleme kablosu | `pn.feeder.cableCatalogId` | `S`, `mat`, `cable` (ad `NYY 5x25`). |
 | Devre koruması | `c.catalogId` | `curve`, `In` (kaydın dizisine oturtulur), `Icn` (bilgi). Yalnız MCB/RCBO/RCCB kaydı uygulanır (devre modeli B/C/D eğrili MCB'dir; MCCB/ACB ana şalter olarak uygulanır, sigorta devreye uygulanmaz). Kutup sayısı devre fazına uymuyorsa (3F devrede < 3, tek faz devrede > 2 kutup) uyarı verilir; CATSYNC uyarıları da raporlar. |
 | Devre KAK'ı | `c.rcdCatalogId` | `rcd`, `rcdIdn` (mevcut değer dizideyse korunur, yoksa 30 mA ya da ilk değer), `rcdType`. RCBO hem koruma hem KAK alanlarını yazar. RCBO'nun yerine KAK'sız bir kayıt (MCB) uygulanırsa RCBO'dan gelen KAK kaldırılır (`rcd = false`, `rcdCatalogId` silinir); ayrı RCCB kaydı (`rcdCatalogId ≠ catalogId`) korunur. |
@@ -115,9 +115,9 @@ Yeni kanca eklenmedi. Kullanılanlar: `registerCommand`, `registerAction`, `regi
 ## Kabuller ve sınırlar
 
 - Jenerik değerlerin bir kısmı **tipiktir** (MCCB Icu/Ics/Ii/kayıp, kablo X, trafo uk/Pk/P0, cihaz gövde ölçüleri) ve kayıtta `source.typical = true` ile işaretlidir. Kesin hesap için üretici verisi içe aktarılmalıdır.
-- Devre `Icn` alanı bilgi amaçlıdır; pano kesme kapasitesi kontrolü mevcut pano alanı (`pn.Icn`) ile yapılır.
+- Pano kesme kapasitesi denetimi pano alanı (`pn.Icn`) ile yapılır; devrenin, tali pano çıkışının ya da ana şalterin kaydındaki değer daha küçükse o kullanılır. Kaydı bu bilgisayarda olmayan devrede, kayıttan yazılmış `Icn` alanı aynı işi görür.
 - Aynı devreye cihaz kaydı uygulanırken devrede In elle girilmemişse (0 = otomatik seçim) In yazılmaz; otomatik seçim korunur.
-- `trip.curve_points` yalnız standart noktalarını içerir; tam TCC eğrileri (`voltcad.tcc/1`, §4.5) 2c-7 biriminin işidir ve `trip.tccRef` ile bağlanacaktır.
+- `trip.curve_points` yalnız standart noktalarını içerir; tam TCC eğrileri (`voltcad.tcc/1`, §4.5) `TCC` komutundadır (bkz. [tcc](tcc.md)). TCC penceresindeki "Katalogdan ekle…" cihaz modelini bu kayıttan kurar. `trip.tccRef` alanı şemada ayrılmıştır, henüz kullanılmaz.
 - Seçicilik/back-up sonuçları üretici test verisi olmadan "standart noktalarla tahmin" olarak kalır.
 - ETIM özellik kodu → alan eşlemesi dağıtılmaz (kod listesi sürüme bağlıdır, doğrulanmamış veri yayılmaz). ECLASS içeriği dağıtılmaz; yalnız kod/IRDI başvurusu saklanır.
 - Kapalı üretici veri biçimleri okunmaz/yazılmaz; `.vpart` paketi ve imzalı kütüphane dağıtımı sonraki dalgadadır.

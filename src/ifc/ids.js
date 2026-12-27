@@ -500,7 +500,7 @@ export function evalFacet(V, f, o) {
       if (hit.length) return { ok: true };
       return c === 'optional' ? { ok: true } : { ok: false, why: tOut('{relation} ile {entity} parçası değil', { relation: f.relation || tOut('ilişki'), entity: vText(f.entity?.name) }) };
     }
-    default: return { ok: false, why: tOut('desteklenmeyen yüzey: {tag}', { tag: f.tag }) };
+    default: return { ok: false, why: tOut('desteklenmeyen ölçüt türü (facet): {tag}', { tag: f.tag }) };
   }
 }
 
@@ -558,7 +558,7 @@ function unsupportedOf(facets) {
   const val = (v, where) => { for (const n of v?.unsupported || []) out.push(tOut('kısıt {name} ({where})', { name: n, where })); };
   const walk = (f) => {
     if (!f) return;
-    if (f.kind === 'unknown') { out.push(tOut('yüzey {tag}', { tag: f.tag })); return; }
+    if (f.kind === 'unknown') { out.push(tOut('ölçüt türü {tag}', { tag: f.tag })); return; }
     for (const [k, v] of Object.entries(f)) if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'entity') val(v, `${f.kind}.${k}`);
     if (f.kind === 'partOf') walk(f.entity);
   };

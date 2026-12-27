@@ -1,8 +1,8 @@
 {
   "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
-    "one": "{n} hachura não foi explodida: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT",
-    "many": "{n} hachuras não foram explodidas: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT",
-    "other": "{n} hachuras não foram explodidas: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT"
+    "one": "Não foi possível explodir {n} hachura: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT",
+    "many": "Não foi possível explodir {n} hachuras: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT",
+    "other": "Não foi possível explodir {n} hachuras: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT"
   },
   "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
     "one": "{n} referência de bloco dinâmico tem parâmetros modificados: não foi alterada",

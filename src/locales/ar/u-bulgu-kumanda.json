@@ -1,0 +1,16 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "الرقم \"{no}\" مستخدم على أسلاك منفصلة غير موصولة ببعضها على الجهد {pot} (العدد: {n})",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: فعّل خيار \"توزيع الأجهزة من المخطط\" أو اختر خزانة أكبر؛ وأضف بطاقة PLC كجهاز إضافي بنفس الرمز",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: الدارة {no} مرسومة في المخطط أكثر من مرة (العدد: {n}؛ {list}) ولها صف واحد في الجدول — أضف الدارة المنسوخة إلى الجدول",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "صفحة بطاقة PLC لا تطابق قائمة التعيينات",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "أعد إنشاء الصفحات بالأمر PLCSAYFA (في الصفحة المقفلة أو المحررة يدويًا صحّح النص يدويًا)",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "zero": "{name}: {n} نص يختلف عن قائمة التعيينات ({list})",
+    "one": "{name}: {n} نص يختلف عن قائمة التعيينات ({list})",
+    "two": "{name}: {n} نص يختلف عن قائمة التعيينات ({list})",
+    "few": "{name}: {n} نصوص تختلف عن قائمة التعيينات ({list})",
+    "many": "{name}: {n} نصًا يختلف عن قائمة التعيينات ({list})",
+    "other": "{name}: {n} نص يختلف عن قائمة التعيينات ({list})"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: ترتيب القنوات يختلف عن قائمة التعيينات"
+}

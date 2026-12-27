@@ -21,7 +21,7 @@
   "Görünüme uygula": "Zastosuj do widoku",
   "Kamerayı sil": "Usuń kamerę",
   "Render sahnesi (RSAHNE)": "Scena renderowania (RSAHNE)",
-  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "Wizualizacja — nie jest to obliczenie fotometryczne. Wartości obliczeniowe pochodzą z wyników FOTOMETRİ / radiosity.",
+  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "Wizualizacja — nie jest to obliczenie fotometryczne. Wartości obliczeniowe pochodzą z wyników PHOTOMETRY / radiosity.",
   "Pozlama": "Ekspozycja",
   "Diyafram (f/N)": "Przysłona (f/N)",
   "Enstantane (s)": "Czas naświetlania (s)",
@@ -66,7 +66,7 @@
   "Işık bir nesne olmalı": "Światło musi być obiektem",
   "Işık kimliği boş ya da yinelenmiş": "Identyfikator światła jest pusty lub zduplikowany",
   "Işık türü point, spot ya da directional olmalı": "Typ światła musi być point, spot lub directional",
-  "Işık şiddeti ≥ 0 olmalı": "Natężenie światła musi być ≥ 0",
+  "Işık şiddeti ≥ 0 olmalı": "Światłość musi być ≥ 0",
   "Karartma düzeyi 0 ile 1 arasında olmalı": "Poziom ściemnienia musi mieścić się między 0 a 1",
   "Renk üç negatif olmayan sayı olmalı": "Kolor musi składać się z trzech liczb nieujemnych",
   "Işık konumu üç sayı olmalı": "Położenie światła musi składać się z trzech liczb",
@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "Nieprawidłowa jednostka rysunku",
   "Kamera konumu ile hedefi aynı": "Położenie kamery i cel są takie same",
   "Render kamerası okunamadı": "Nie udało się odczytać kamery renderowania",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: musi być liczbą całkowitą od 1 do {max}"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: musi być liczbą całkowitą od 1 do {max}"
 }

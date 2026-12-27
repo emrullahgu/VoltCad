@@ -9,10 +9,10 @@
     "many": "impossibile scrivere {n} dati applicativi di layer, blocchi o layout",
     "other": "impossibile scrivere {n} dati applicativi di layer, blocchi o layout"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "one": "Impossibile scrivere i parametri e le azioni di {n} blocco dinamico: il blocco mantiene lo stesso aspetto, ma in AutoCAD diventa statico. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCad.",
-    "many": "Impossibile scrivere i parametri e le azioni di {n} blocchi dinamici: i blocchi mantengono lo stesso aspetto, ma in AutoCAD diventano statici. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCad.",
-    "other": "Impossibile scrivere i parametri e le azioni di {n} blocchi dinamici: i blocchi mantengono lo stesso aspetto, ma in AutoCAD diventano statici. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCad."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "one": "Impossibile scrivere i parametri e le azioni di {n} blocco dinamico: il blocco mantiene lo stesso aspetto, ma in AutoCAD diventa statico. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCAD.",
+    "many": "Impossibile scrivere i parametri e le azioni di {n} blocchi dinamici: i blocchi mantengono lo stesso aspetto, ma in AutoCAD diventano statici. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCAD.",
+    "other": "Impossibile scrivere i parametri e le azioni di {n} blocchi dinamici: i blocchi mantengono lo stesso aspetto, ma in AutoCAD diventano statici. Per mantenere i blocchi dinamici, salvare il disegno come DXF in AutoCAD e lavorare su quel DXF in VoltCAD."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "one": "Impossibile scrivere {n} dato applicativo di layer, blocco o layout perché non è stato possibile leggerlo dal DWG.",

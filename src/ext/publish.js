@@ -5,9 +5,10 @@
 // başına kâğıt / yön / ölçek, sıra, tek çok sayfalı PDF ya da sayfa başına ayrı PDF (ZIP), PDF katmanları (OCG),
 // saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme, yer imleri ve PDF üst bilgisi. DSD (yayın listesi) içe/dışa aktarma.
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
-import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
-import { t } from '../i18n.js';
+import { registerCommand, registerAction, registerExportItem, getHost, extData, registerLayoutRename, registry as EXT } from '../ext-api.js';
+import { t, tc } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
+import { liveViewRect, plotDate, plotNotes } from './plot.js';
 import { plotPdfMulti } from '../pdf.js';
 import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
 import { docPageSetups, isModelSetup } from '../plot/pagesetup.js';
@@ -16,7 +17,7 @@ import { contentLoadSteps, loadQuiet } from '../quietload.js';
 import { fnv1a, xrefBlocks } from '../xref.js';
 import {
   sheetsForDoc, moveSheet, publishJob, toDsd, parseDsd, parseDsdOptions, normalizeSetup, normalizeOptions, serializeList,
-  docIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, PAPER_KEYS, DEFAULT_SETUP,
+  docIdentity, sameIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, PAPER_KEYS, DEFAULT_SETUP,
 } from '../plot/publish.js';
 import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -40,6 +41,22 @@ function state() {
   const st = extData('publish', { list: [], options: {}, meta: {}, setup: {} });
   return st;
 }
+/** Yeniden adlandırılan paftanın satırı (dahil, ayar, sıra) korunur; o adla kalmış silinmiş pafta satırı düşer */
+const dropped = new WeakMap(); // belge → Map(ad → düşen satırlar): ad geri alınırsa silinmiş paftanın satırı da döner
+registerLayoutRename((doc, from, to) => {
+  const host = H(), st = host?.project?.()?.ext?.publish;
+  if (!st || doc !== host.modelDoc || !Array.isArray(st.list)) return;
+  const name = host.app?.fileName || doc.name || 'Drawing1', base = baseOf(name);
+  if (!sameIdentity(st.doc, docIdentity(doc, { path: curPath(), name }))) return;
+  const own = (s, n) => s.src !== 'file' && s.layout === n;
+  if (!dropped.has(doc)) dropped.set(doc, new Map());
+  const keep = dropped.get(doc), out = st.list.filter((s) => own(s, to)), back = keep.get(from);
+  keep.delete(from);
+  if (out.length) keep.set(to, { rows: out, at: st.list.indexOf(out[0]) });
+  st.list = st.list.filter((s) => !own(s, to)).map((s) => (own(s, from) ? { ...s, layout: to, label: s.label === `${base}-${from}` ? `${base}-${to}` : s.label } : s));
+  if (Array.isArray(st.known)) st.known = [...new Set(st.known.map((n) => (String(n) === from ? to : n)))];
+  if (back) { st.list.splice(back.at, 0, ...back.rows); if (Array.isArray(st.known)) st.known.push(from); }
+});
 const curPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
 async function pickFile(accept, filters) {
   const dk = desk();
@@ -112,7 +129,7 @@ async function docForFile(file, { fresh = false } = {}) {
 
 /**
  * Listeyi yayınlar. Dönüş: {pages, skipped, file, font: gömülen yazı tipi adı | null, missing: "?" basılan karakterler,
- * xrefs: ek çizimlerde bulunamayan dış referanslar ["çizim: ad"], stale: diskten yeniden okunamayan çizimler}
+ * notes: kullanılamayan çizim alanı uyarıları, xrefs: ek çizimlerde bulunamayan dış referanslar ["çizim: ad"], stale: diskten yeniden okunamayan çizimler}
  */
 export async function runPublish(list, { options = {}, meta = {}, global = {}, title } = {}) {
   const host = H();
@@ -126,7 +143,8 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
   const groups = uniqueGroups(inc.map(keyOf));
   const entries = inc.map((s) => {
     const setup = normalizeSetup({ ...s.setup, mono: global.mono ?? DEFAULT_SETUP.mono, useLw: global.useLw ?? DEFAULT_SETUP.useLw, lineMm: global.lineMm ?? DEFAULT_SETUP.lineMm });
-    return { sheet: { ...s, setup }, doc: s.src === 'file' ? loaded.get(s.file)?.doc || null : host.modelDoc, group: groups.get(keyOf(s)) };
+    return { sheet: { ...s, setup }, doc: s.src === 'file' ? loaded.get(s.file)?.doc || null : host.modelDoc, group: groups.get(keyOf(s)),
+      viewRect: s.src === 'file' ? null : liveViewRect(host, s.layout), titleInfo: { ...plotDate(), drawing: baseOf(s.src === 'file' ? s.file : curName) } }; // PLOT ile aynı ekran alanı ve antet
   });
   const job = publishJob(entries, { options: opt, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
   if (!job.pages.length) throw new Error(t('Hiçbir sayfa çizdirilemedi (paftalar bulunamadı)'));
@@ -167,7 +185,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.stale) stale.push(baseOf(k));
     if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, loss };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`)), loss };
 
 }
 
@@ -201,7 +219,7 @@ async function openPublish() {
       body.replaceChildren(...list.map((s, i) => {
         const su = normalizeSetup(s.setup), set = (p) => { s.setup = normalizeSetup({ ...s.setup, ...p }); }; // önceki seçimler korunur
         const sel = (vals, cur, on) => h('select', { style: 'width:auto', onchange: (e) => on(e.target.value) }, ...vals.map(([v, l]) => h('option', { value: v, selected: String(cur) === String(v) }, l)));
-        const scaleSel = sel([['auto', t('Otomatik')], ['fit', t('Sığdır')], ['1', '1:1'], ['2', '1:2'], ['5', '1:5'], ['10', '1:10'], ['20', '1:20'], ['50', '1:50'], ['100', '1:100'], ['200', '1:200'], ['500', '1:500'], ['1000', '1:1000']]
+        const scaleSel = sel([['auto', t('Otomatik')], ['fit', tc('kâğıt', 'Sığdır')], ['1', '1:1'], ['2', '1:2'], ['5', '1:5'], ['10', '1:10'], ['20', '1:20'], ['50', '1:50'], ['100', '1:100'], ['200', '1:200'], ['500', '1:500'], ['1000', '1:1000']]
           .concat(typeof su.scale === 'number' && ![1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].includes(su.scale) ? [[String(su.scale), `1:${su.scale}`]] : []), su.scale, (v) => { set({ scale: v === 'auto' || v === 'fit' ? v : +v }); });
         const missing = s.src === 'file' && !S.docs.has(s.file);
         const names = Object.entries(docPageSetups(s.src === 'file' ? S.docs.get(s.file)?.doc : cur).named).filter(([, x]) => isModelSetup(x) === (s.layout == null)).map(([k]) => k);
@@ -210,10 +228,10 @@ async function openPublish() {
         return h('tr', { style: missing ? 'opacity:max(.6, var(--dim-min))' : '' },
           h('td', {}, h('input', { type: 'checkbox', checked: !!s.include, title: t('Yayınlanır'), onchange: (e) => { s.include = e.target.checked; } })),
           h('td', {}, h('input', { type: 'text', value: s.label, style: 'width:100%', 'aria-label': t('Sayfa adı'), oninput: (e) => { s.label = e.target.value.slice(0, 200); } })),
-          h('td', { title: s.src === 'file' ? fileOfKey(s.file) : curName }, `${s.src === 'file' ? baseOf(s.file) : baseOf(curName)}${missing ? ' ⚠' : ''} · ${s.layout == null ? t('Model') : s.layout}`),
+          h('td', { title: s.src === 'file' ? fileOfKey(s.file) : curName }, `${s.src === 'file' ? baseOf(s.file) : baseOf(curName)}${missing ? ' ⚠' : ''} · ${s.layout == null ? tc('sekme', 'Model') : s.layout}`),
           h('td', {}, setupSel),
           h('td', {}, sel(PAPER_KEYS.map((k) => [k, k === 'auto' ? t('Otomatik') : k]), su.paper, (v) => { set({ paper: v }); })),
-          h('td', {}, sel([['auto', t('Otomatik')], ['landscape', t('Yatay')], ['portrait', t('Dikey')]], su.orient, (v) => { set({ orient: v }); })),
+          h('td', {}, sel([['auto', t('Otomatik')], ['landscape', tc('kağıt yönü', 'Yatay')], ['portrait', tc('kağıt yönü', 'Dikey')]], su.orient, (v) => { set({ orient: v }); })),
           h('td', {}, scaleSel),
           h('td', { style: 'white-space:nowrap' },
             h('button', { class: 'btn small', type: 'button', title: t('Yukarı taşı'), disabled: i === 0, onclick: () => { list = moveSheet(list, i, -1); render(); } }, '↑'),
@@ -333,6 +351,7 @@ async function openPublish() {
             if (r.missing) host.toast(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }), true);
             if (r.xrefs.length) host.toast(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }), true);
             for (const n of r.stylesMissing) host.toast(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }), true);
+            for (const m of r.notes) host.toast(m, true);
             if (r.setupsMissing.length) host.toast(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }), true);
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();

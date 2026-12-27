@@ -6,7 +6,7 @@ import { t, tn } from '../i18n.js';
 import { findInDoc, buildReplacePatch, applyTextPatch, KINDS } from './findreplace.js';
 import { clampBox, ensureCss } from './editorui.js';
 
-const KIND_LABEL = () => ({ TEXT: t('Tek satırlı yazı'), MTEXT: t('Çok satırlı yazı'), ATTRIB: t('Öznitelik'), DIM: t('Ölçü metni'), MLEADER: t('Çok çizgili not'), TABLE: t('Tablo') });
+const KIND_LABEL = () => ({ TEXT: t('Tek satırlı yazı'), MTEXT: t('Çok satırlı yazı'), ATTRIB: t('Öznitelik'), DIM: t('Ölçü metni'), MLEADER: t('Çoklu kılavuz'), TABLE: t('Tablo') });
 const PREFS_KEY = 'vc.find.opts';
 
 function h(tag, attrs = {}, ...kids) {
@@ -46,7 +46,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
   const kindBoxes = KINDS.map((k) => { const c = h('input', { type: 'checkbox', checked: (prefs.kinds || KINDS).includes(k) }); c.dataset.kind = k; return [c, h('label', { class: 'chk' }, c, labels[k])]; });
   const list = h('div', { style: 'max-height:240px;overflow:auto;border:1px solid var(--line,#2e3542);border-radius:6px' });
   const info = h('div', { class: 'muted', style: 'font-size:12px' });
-  let matches = [];
+  let matches = [], from = null; // from: eşleşmelerin çizimi
   let selIds = null;
   const opts = () => {
     const o = { matchCase: cCase.checked, wholeWord: cWord.checked, wildcards: cWild.checked && !cRe.checked, regex: cRe.checked, kinds: kindBoxes.filter(([c]) => c.checked).map(([c]) => c.dataset.kind) };
@@ -64,6 +64,8 @@ export function openFindDialog(H, { initial = '' } = {}) {
   };
   const search = () => {
     save();
+    if (from !== ed.doc) selIds = null;
+    from = ed.doc;
     if (cSel.checked && !selIds) selIds = [...ed.sel];
     if (!cSel.checked) selIds = null;
     matches = q.value ? findInDoc(ed.doc, q.value, opts()) : [];
@@ -80,7 +82,9 @@ export function openFindDialog(H, { initial = '' } = {}) {
   };
   const replace = (onlyChecked) => {
     if (!q.value) { info.textContent = t('Önce arama yapın'); return; }
-    if (!matches.length) search();
+    const fresh = !matches.length || from !== ed.doc; // arama metni ya da çizim değişti
+    if (fresh) search();
+    if (fresh && onlyChecked && matches.length) { info.textContent += ` — ${t('işaretleri denetleyip düğmeye yeniden basın')}`; return; } // görülmeyen eşleşme değiştirilmez
     const pick = onlyChecked ? matches.filter((m) => m._cb?.checked) : matches;
     if (!pick.length) { info.textContent = t('Değiştirilecek eşleşme yok'); return; }
     const o = { ...opts(), query: q.value };
@@ -92,7 +96,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
     if (patch.skipped) info.textContent += ` — ${tn('{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', '{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', patch.skipped)}`;
     if (patch.tables) info.textContent += ` — ${t('{n} tablo eşleşmesi değiştirilmedi (tablonun bir hücresindeki blok bulunamadı)', { n: patch.tables })}`;
   };
-  q.addEventListener('input', () => { matches = []; });
+  q.addEventListener('input', () => { matches = []; list.replaceChildren(); info.textContent = ''; });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); if (matches[0]) zoomTo(matches[0]); } });
   for (const c of [cCase, cWord, cWild, cRe, cSel, ...kindBoxes.map(([c]) => c)]) c.addEventListener('change', () => { if (q.value) search(); });
   let stopDrag = null;

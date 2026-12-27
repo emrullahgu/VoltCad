@@ -1,6 +1,6 @@
 {
   "Dyn trafo, Z(0)T = Z(1)T (en küçük faz-PE akımı için güvenli taraf); kablo dirençleri en büyük akımda 20 °C, döngüde sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C)": "Dyn transformer, Z(0)T = Z(1)T (safe side for the minimum phase-PE current); cable resistances at 20 °C for the maximum current, c = 1.2 (PVC, ~70 °C) / 1.28 (XLPE, 90 °C) hot-conductor factor in the loop",
-  "İletken direnci k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit": "Conductor resistance k = 56 (Cu) / 35 (Al) m/(Ω·mm²); c = 1.2 (PVC, ~70 °C) / 1.28 (XLPE, 90 °C) hot-conductor factor for automatic disconnection; PE cross-section equal to the phase cross-section",
+  "İletkenlik k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit": "Conductivity k = 56 (Cu) / 35 (Al) m/(Ω·mm²); c = 1.2 (PVC, ~70 °C) / 1.28 (XLPE, 90 °C) hot-conductor factor for automatic disconnection; PE cross-section equal to the phase cross-section",
   "Isıl denetimde kablonun başındaki (üst bara) I\"k3 kullanıldı; adyabatik ısınma, 0,1 s ≤ t ≤ 5 s": "I\"k3 at the start of the cable (upstream busbar) used for the thermal check; adiabatic heating, 0.1 s ≤ t ≤ 5 s",
   "Zs = Ze + √(R² + X²),  R = c · L/(k·S) + c · L/(k·S_PE),  X = 2 · x′ · L/1000   (c: iletkenin işletme sıcaklığındaki direnç kabulü; PVC ~70 °C: 1,2, XLPE/EPR 90 °C: 1,28)": "Zs = Ze + √(R² + X²),  R = c · L/(k·S) + c · L/(k·S_PE),  X = 2 · x′ · L/1000   (c: assumed conductor resistance at operating temperature; PVC ~70 °C: 1.2, XLPE/EPR 90 °C: 1.28)",
   "Zs = {zs} Ω, kompakt şalter Ii = {ii} A{kabul}, Ia = 1,2 · Ii = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I\"k1min ≈ cmin·U0/Zs = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, MCCB Ii = {ii} A{kabul}, Ia = 1.2 · Ii = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I\"k1min ≈ cmin·U0/Zs = {ik} A, maximum line length {lmax} m",
@@ -23,11 +23,11 @@
   "Ik alt sınırı U0/Ze (devre başı)": "Ik lower bound U0/Ze (start of circuit)",
   "En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli": "Maximum short-circuit current unknown (only Ze entered): enter Ik3 or the source / transformer data in the panel",
   "Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)": "The Ii setting of the moulded-case circuit breaker is below its rated current: enter it in A (not as a multiple)",
-  "UYGUN (MCCB)": "OK (MCCB)",
+  "UYGUN (MCCB)": "COMPLIANT (MCCB)",
   "kaba değer": "rough value",
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Instantaneous trip setting Ii (A) of the moulded-case circuit breaker (IEC 60947-2, above 125 A), ±20% tolerance; blank: 10·In assumed",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Feeder protection type: above 125 A it is always a moulded-case circuit breaker (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: upper limit of instantaneous tripping of the circuit breaker (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); above 125 A moulded-case circuit breaker, 1.2·Ii (IEC 60947-2, 20% tolerance; 10·In if Ii is not entered).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: upper limit of instantaneous tripping of the circuit breaker (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, typical manufacturer values); above 125 A moulded-case circuit breaker, 1.2·Ii (IEC 60947-2, 20% tolerance; 10·In if Ii is not entered).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "Breaking capacity: from Ze, Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

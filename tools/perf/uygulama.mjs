@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 /** import.meta.glob('./x/*.js', {eager}) → durağan içe aktarma; ?raw/?inline varlıklar boş nesne döner */
-function expandGlob(src, dir) {
+export function expandGlob(src, dir) {
   let n = 0, head = '';
   const out = src.replace(/import\.meta\.glob\('([^']+)'(?:,\s*(\{[^}]*\}))?\)/g, (m, pat, opt) => {
     if (!/\.js$/.test(pat) || !/eager:\s*true/.test(opt || '')) return '({})';
@@ -18,7 +18,7 @@ function expandGlob(src, dir) {
     const items = names.map((f) => { const v = `__glob${n++}`; const rel = `${path.dirname(pat)}/${f}`; head += `import * as ${v} from '${rel}';`; return `'${rel}': ${v}`; });
     return `({${items.join(',')}})`;
   });
-  return head + out;
+  return head + out.replace(/import\.meta\.env\b/g, '({})'); // Vite'ın derleme değişkenleri: burada hiçbiri verilmemiş
 }
 
 let booted = null;
@@ -30,7 +30,7 @@ export async function bootApp({ W = 1600, H = 900 } = {}) {
       const r = next(url, ctx);
       if (!url.startsWith('file:') || !/\/src\/.*\.js$/.test(url) || r.source == null) return r;
       const s = typeof r.source === 'string' ? r.source : Buffer.from(r.source).toString('utf8');
-      return s.includes('import.meta.glob(') ? { ...r, source: expandGlob(s, path.dirname(fileURLToPath(url))) } : r;
+      return /import\.meta\.(glob\(|env\b)/.test(s) ? { ...r, source: expandGlob(s, path.dirname(fileURLToPath(url))) } : r;
     },
   });
   const { installDom, El } = await import('../../tests/_dom.js');

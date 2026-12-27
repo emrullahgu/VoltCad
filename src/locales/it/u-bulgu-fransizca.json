@@ -1,0 +1,32 @@
+{
+  "sekme\u0004Model": "Modello",
+  "3B\u0004Silindir": "Cilindro",
+  "sargı\u0004Bağlantı": "Collegamento",
+  "şebeke\u0004Bağlantı noktası": "Punto di connessione",
+  "aydınlatma\u0004Adımlar: {steps}": "Passi: {steps}",
+  "sayı\u0004Damar": "Anime",
+  "tel ucu\u0004Kaynak": "Origine",
+  "tel ucu\u0004Hedef": "Destinazione",
+  "elektrik\u0004Kaynak": "Sorgente",
+  "aydınlatma\u0004Mahal": "Locale",
+  "vektör\u0004Normal": "Normale",
+  "pano\u0004Poz": "Pos.",
+  "pano\u0004Sıra": "Fila",
+  "sayı\u0004adet": "numero",
+  "kesit\u0004standart": "normalizzata",
+  "topraklama\u0004Sistem": "Sistema",
+  "pano\u0004Modül": "Moduli",
+  "pano\u0004modül": "moduli",
+  "bina\u0004Pencere": "Finestra",
+  "koruma\u0004Arıza": "Guasto",
+  "renk\u0004Palet": "Tavolozza",
+  "akü\u0004Bölüm": "Sezione",
+  "işaret\u0004Aydınlatma": "Illuminazione",
+  "tel ucu\u0004çıplak": "nudo",
+  "hizalama\u0004Sağ": "Destra",
+  "hizalama\u0004Sol": "Sinistra",
+  "{n} damar": {
+    "one": "{n} anima",
+    "other": "{n} anime"
+  }
+}

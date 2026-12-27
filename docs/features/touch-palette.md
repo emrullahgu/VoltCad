@@ -110,7 +110,7 @@ Diğer çiplere dokunmak, o harfi komut satırına yazıp Enter'a basmakla aynı
 | `src/touch/palette.js` | Saf mantık (DOM yok): Türkçe katlama, girdi kurma, puanlama, tutarlı sıralama, inceleme süzgeci, seçenek çipi ayrıştırma, son kullanılanlar. |
 | `src/ext/touchpalette.js` | Palet diyaloğu, çip şeridi, palet düğmesi, komut ve değişken kaydı, kendi CSS'i (`<style id="touch-palette-css">`, `touch-css`'in ardına). |
 | `tests/touch-palette.test.js` | Normalizasyon, arama, sıralama tutarlılığı, inceleme süzgeci, çip ayrıştırma, DOM'suz yükleme, ARIA öznitelikleri, İngilizce katalog. |
-| `src/locales/en/w4b-dokunmatik-palet.json` | Yeni metinlerin İngilizcesi. Diğer diller sonra. |
+| `src/locales/<dil>/w4b-dokunmatik-palet.json` | Metinlerin çevirileri. |
 
 Yeni dış bağımlılık yoktur.
 
@@ -124,4 +124,4 @@ Palet düğmesi ve çip şeridi varsayılan olarak `display: none`'dır. Yalnız
 - Ekran okuyucularla (VoiceOver, TalkBack, NVDA) combobox duyuruları denenmedi. Öznitelikler APG desenine göre kondu ve testte kaynakta denetlendi.
 - Çip ayrıştırma istem metnine dayanır. Seçeneklerini köşeli parantezle yazmayan eklenti komutları çip üretmez. Önek çipleri (`İ<iç çap>`) değeri klavyeyle ister.
 - Eklenti komutlarının çoğunun açıklaması yoktur. Açıklama, "Araçlar" menüsünde aynı kısayolla kayıtlı öğe varsa ondan alınır, yoksa yalnız takma adlar gösterilir.
-- İnceleme modunun kendisi (`review-mode` sınıfı / `VCREVIEW`) 4C'deki `inceleme-modu` biriminde gelir. Bu birimde yalnız süzgeç ve sözleşme vardır.
+- İnceleme modunun kendisi (`review-mode` sınıfı / `VCREVIEW`) ayrı birimdir: `INCELE` komutu, [review-mode](review-mode.md). İzinli komut listesini o birim verir; bu birimde yalnız süzgeç vardır.

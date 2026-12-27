@@ -107,6 +107,8 @@ export function imageRows(dev, opt = DEFAULTS) {
   return rows;
 }
 
+/** 0.9.0-rc.6 ve öncesinin görüntü genişliği (× sembol boyu): uç adı ile adres birbirine giriyordu */
+const OLD_IMAGE_WIDTH = 1.1;
 /** Küçük kontak simgesi (x, y merkez; h satır yüksekliği) */
 function glyph(kind, x, y, h, P) {
   const L = (x1, y1, x2, y2) => ({ type: 'LINE', ...P, startPoint: { x: x + x1 * h, y: y + y1 * h, z: 0 }, endPoint: { x: x + x2 * h, y: y + y2 * h, z: 0 } });
@@ -129,7 +131,7 @@ export function imageEntities(dev, rows, opt = {}) {
   const P = { layer: opt.layer || CREF_LAYER, colorIndex: 256, _cref: owner };
   const s = symbolSize(main.e);
   const [bx, by] = pinWorld(main.e, main.e && main.def.pins?.length ? main.def.pins.length - 1 : 0);
-  const rh = 0.34 * s, th = 0.15 * s, w = 1.1 * s;
+  const rh = 0.34 * s, th = 0.15 * s, w = (opt.width || 1.35) * s;
   const y0 = by - 0.12 * s;
   const out = [
     { type: 'LINE', ...P, startPoint: { x: bx - 0.35 * s, y: y0, z: 0 }, endPoint: { x: bx - 0.35 * s + w, y: y0, z: 0 } },
@@ -193,7 +195,7 @@ export function planCrossref(doc, o = {}) {
       if (hasImg && opt.image && (!only || dev.main.doc === only)) {
         const rows = imageRows(dev, opt);
         const ents = imageEntities(dev, rows, opt);
-        if (ents.length) imgOwners.set(ents[0]._cref, { dev, doc: dev.main.doc, ents });
+        if (ents.length) imgOwners.set(ents[0]._cref, { dev, doc: dev.main.doc, ents, old: () => imageEntities(dev, rows, { ...opt, width: OLD_IMAGE_WIDTH }) });
       }
     }
   }
@@ -221,7 +223,9 @@ export function planCrossref(doc, o = {}) {
   }
   for (const [owner, list] of existing) {
     const w = imgOwners.get(owner);
-    if (w && list.every((x) => x.doc === w.doc) && sig(list.map((x) => x.e)) === sig(w.ents)) { imgOwners.delete(owner); continue; }
+    // içeriği doğru, dar düzendeki eski görüntü yerinde kalır
+    const cur = w && list.every((x) => x.doc === w.doc) ? sig(list.map((x) => x.e)) : null;
+    if (cur != null && (cur === sig(w.ents) || cur === sig(w.old()))) { imgOwners.delete(owner); continue; }
     for (const x of list) { push(x.doc, { id: x.id, before: structuredClone(x.e), after: null }); stats.removed++; }
   }
   for (const w of imgOwners.values()) {

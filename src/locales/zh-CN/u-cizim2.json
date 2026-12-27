@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "轴两侧的部分在旋转时重叠，公共体积会被计算两次（请将面域保持在轴的一侧）",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "基点位于阵列中心且项目不旋转：副本会相互重叠。请选择其他基点或旋转项目",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "一次只能更改一个图案填充的边界 — 请单击要更改的图案填充",
+  "Kilitli hücreler değişmedi": "锁定的单元格未更改"
+}

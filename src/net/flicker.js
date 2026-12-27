@@ -233,7 +233,7 @@ const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (
 /** Flicker sonucu CSV */
 export function flickerCsv(R) {
   const L = R.settings.limits;
-  const rows = [[tOut('VoltCAD flicker (analitik yöntem)'), `Tp = ${R.settings.Tp} s`, `α = ${R.settings.alpha}`, tOut('sınırlar: Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ {dmax} %, dc ≤ {dc} %, Tmax ≤ {tmax} s', { pst: L.pst, plt: L.plt, dmax: L.dmax, dc: L.dc, tmax: L.tmax })], []];
+  const rows = [[tOut('VoltCAD flicker (analitik yöntem)'), `Tp = ${R.settings.Tp} s`, `α = ${R.settings.alpha}`, tOut('sınırlar: Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} s', { pst: L.pst, plt: L.plt, dmax: L.dmax, dc: L.dc, tmax: L.tmax })], []];
   rows.push([tOut('Kaynak'), tOut('Köken'), 'd %', 'F', tOut('Saatte'), 'tf s', 'Pst', tOut('Pst en kötü 10 dk'), 'Plt', 'dc %', 'Tmax s', tOut('İzin verilen d %'), tOut('Durum')]);
   for (const r of R.rows) rows.push([r.name, r.origin || tOut('el ile'), fx(r.d, 3), fx(r.F, 2), fx(r.perHour, 2), fx(r.tf, 2), fx(r.pst, 4), fx(r.pstWorst, 4), fx(r.plt, 4), fx(r.dc, 3), fx(r.tmax, 3), fx(r.dLim, 3), r.ok ? tOut('uygun') : r.ok === null ? tOut('kontrol edilemedi') : tOut('aşıldı')]);
   rows.push([tOut('Toplam'), `α = ${R.settings.alpha}`, '', '', '', '', fx(R.total.pst, 4), fx(R.total.pstWorst, 4), fx(R.total.plt, 4)]);

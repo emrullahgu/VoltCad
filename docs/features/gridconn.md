@@ -44,8 +44,8 @@ yazarak aynı çekirdeği iki kez (üretimsiz / üretimli) çalıştırır — p
 | `GESBAGLANTICSV` | `GESBAĞLANTICSV`, `GRIDCONNCSV` | Sonucu CSV (noktalı virgül, ondalık virgül, UTF-8 BOM) olarak kaydeder |
 | `GESKURAL` | `GESKURALYUKLE`, `GRIDCONNREGS` | Kullanıcı kural kümesi (JSON, aynı biçim) yükler; dağıtılan kümenin yerine geçer |
 
-Araçlar menüsünde "GES / BESS bağlantı ön değerlendirmesi … — GESBAGLANTI", Dışa aktar menüsünde "GES bağlantı ön
-değerlendirmesi (CSV)…" vardır. LISP: `(vc:gesbaglanti-du)` bağlantı noktası gerilim yükselmesi [%],
+Menü çubuğunda **Elektrik → Güneş enerjisi (GES)** altında "GES / BESS bağlantı ön değerlendirmesi …", **Hesap → Sonuç listeleri
+(CSV / XLSX)** altında "GES bağlantı ön değerlendirmesi (CSV)…" vardır (CSV üst çubuktaki **Dışa aktar ▾** listesinde de bulunur). LISP: `(vc:gesbaglanti-du)` bağlantı noktası gerilim yükselmesi [%],
 `(vc:gesbaglanti-ihracat)` şebekeye verilen güç [kW].
 
 ### Sekme
@@ -170,6 +170,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 | `GEN.REV.TRAFO` | bilgi | Trafo / kaynak üzerinden ters güç |
 | `GEN.REV.LOAD` | kural şiddeti | Ters güçte (ya da şarjda) trafo yüklenme sınırı aşıldı |
 | `GEN.REV.FEEDER` | bilgi | Dalda güç yönü dönüyor |
+| `GEN.FEED` | hata | Üretimde ya da şarjda ana şalterin / besleme korumasının In değerinden büyük akım (cetvel korumayı yalnız yükten seçer) |
 | `GEN.SYMP` | uyarı | Sempatik açma göstergesi |
 | `GEN.BLIND` | bilgi | Kör bölge payı ≥ %10 |
 | `GEN.ICN` / `GEN.ICN.PRE` | hata / uyarı | Kesme kapasitesi (üretimle / üretimsiz de) aşıldı |
@@ -200,8 +201,8 @@ checks[], issues[], counts, totals}`.
 
 ## Varsayımlar ve sınırlar
 
-- Kararlı hal, temel frekans; evirici kontrol dinamiği, Q(U) / P(U) eğrileri, aktif güç azaltma ve flicker (Dalga 3)
-  modellenmez. Q(U) etkisi sabit cos φ ile yaklaşık denenebilir.
+- Kararlı hal, temel frekans; evirici kontrol dinamiği, Q(U) / P(U) eğrileri, aktif güç azaltma ve flicker bu
+  hesapta modellenmez. Q(U) etkisi sabit cos φ ile yaklaşık denenebilir.
 - Kompanzasyon kondansatörleri (YUKAKISI kompanzasyon kayıtları) bu çalışmaya katılmaz; en düşük yükte kondansatör
   gerilimi ayrıca yükseltebilir.
 - OG ağı modellenmez; OG bağlantı noktası yükselmesi tek empedanslı (S"kQ) doğrusal yaklaşımdır. OG dağıtım fiderindeki
@@ -213,3 +214,5 @@ checks[], issues[], counts, totals}`.
 - FV DC tarafı (Voc, string, DC koruma) bu birimin değil `src/pv/strings.js` ve 2e-7'nin işidir.
 - Bağlantı ön değerlendirmesi mühendislik yardımcısıdır; TEİAŞ / EDAŞ bağlantı görüşünün, resmî başvuru formlarının ve
   yetkili mühendis onayının yerine geçmez.
+
+- Projede STRING tasarımı varsa ağ modelindeki FV kaynaklarının toplam Sr değeri tasarımların evirici gücüyle karşılaştırılır. Hiçbir tasarım birleşimi %1 içinde tutmuyorsa `GEN.INPUT` (kontrol edilemedi) yazılır.

@@ -5,16 +5,16 @@
 > Bu bir **analitik yöntemdir** (FEA/CFD değildir). IEC 61439-1:2011 md. 10.10.4.2 (tek bölmeli, ≤ 630 A) ve md. 10.10.4.3 (≤ 1600 A) hesapla sıcaklık artışı doğrulamasının dayandığı yöntemdir; 1600 A üzerindeki panolarda doğrulama deneyle yapılır (md. 10.10.2). Standart metni gömülmemiştir; yalnız bağıntılar ve madde numaraları verilir.
 
 ## Kullanım
-- **Hesap sekmesi → "Pano ısıl hesabı (IEC TR 60890) + bara"** veya **PANOISI** komutu (diğer adlar: PANOISIL, ISILHESAP, PANELHEAT; Araçlar menüsü → "Pano ısıl hesabı (IEC TR 60890)…") aynı formu açar.
+- **Hesap sekmesi → "Pano ısıl hesabı (IEC TR 60890) + bara"** veya **PANOISI** komutu (diğer adlar: PANOISIL, ISILHESAP, PANELHEAT; `Elektrik → Pano imalatı` menüsü → "Pano ısıl hesabı (IEC TR 60890)…") aynı formu açar.
 - **Pano:** Proje panolarından biri seçilir (pano cetveli ile aynı liste). Kayıp kaynağı "Pano cihazlarından" (varsayılan) ya da "Toplam P elle" seçilebilir. Projede pano yoksa yalnız elle P ile çalışır.
 - **Pano gövdesi:** genişlik G, yükseklik Y, derinlik D (mm), kurulum düzeni (tek / sıra panonun baş-son / orta hücresi; serbest ya da duvar önü), üst yüzeyin örtülü olması, kurulum türü (c eğrisi için; boşsa düzenden), yatay bölme sayısı (0…3), havalandırma açıklıkları (giriş/çıkış net kesiti cm²).
 - **Sıcaklıklar:** ortam Ta (varsayılan 35 °C — IEC 61439-1 md. 7.1.1, 24 saatlik ortalama), cihaz çevre sıcaklığı sınırı (varsayılan 55 °C, **kabul** — üretici verisiyle değiştirin), kontrol seviyesi (1,0h üst — varsayılan, 0,75h, 0,5h).
 - **Eğri katsayıları elle:** k, c ve Ae elle girilebilir. Boş bırakılırsa k ve c modüldeki yaklaşık sayısallaştırılmış eğrilerden, Ae boyutlardan hesaplanır.
-- **Kayıp tablosu:** Her satır için "dahil" işareti, kutup başına anma kaybı Ppol (boş: varsayılan) ve toplam kaybı elle girme alanı vardır. "+ Ek kayıp satırı" ile kontaktör, güç kaynağı, sayaç, klemens vb. akımdan bağımsız (sabit) kayıplar eklenir.
+- **Kayıp tablosu:** Her satır için "dahil" işareti, kutup başına anma kaybı Ppol (boş: varsayılan) ve toplam kaybı elle girme alanı vardır. "+ Ek kayıp satırı" ile kontaktör, güç kaynağı, sayaç, klemens vb. akımdan bağımsız (sabit) kayıplar eklenir. Pano yerleşimindeki ek cihazlar ile şemadaki kontaktör, röle, sürücü ve PLC kendiliğinden satır olur; kaybı katalogda yoksa "—" yazar ve değer girilene, satır kapatılana ya da etiketi (`-Q1`) bir ek kayıp satırının adına yazılana kadar sonuç "uygun" çıkmaz.
 - **Kayıp parametreleri:** devre yükleme katsayısı RDF (I = RDF·Ib, varsayılan 1 — güvenli taraf), ana şalter/bara/besleme akımlarına pano eşzamanlılık katsayısı ks uygulanması, ana şalter kutup sayısı (4 kutupta nötr kutbu da yüklü), pano içi iletken boyu (devre başına ve besleme için), iletken sıcaklığı (varsayılan 70 °C).
 - **Ana bara:** boyut (DIN 43671 listesi), faz başına bara sayısı (1…4), boyalı/çıplak, dik/yatık, boy (boş: pano genişliği), AC direnç katsayısı kac, izin verilen bara sıcaklığı (varsayılan 85 °C, proje kabulü), baranın konumu (0,5h / 0,75h / 1,0h — çevresindeki hava sıcaklığı buradan alınır), kontrol akımı (ana şalter In — güvenli taraf — ya da hesaplanan yük akımı), tablo akımını elle girme.
 - **Rapor:** "Elektrik hesap raporuna ekle" işaretli her pano için "3A. Ek hesaplar" altına girdiler, kayıp tablosu, bağıntı tablosu, kontrol/öneriler ve bara kontrolü yazılır; uygunsuzluklar "4. Sonuç" listesine eklenir.
-- Durum pano adına göre projeyle (.vcad ve tarayıcı deposu, `ext.thermal.panels[<pano adı>]`) saklanır. Pano yeniden adlandırılırsa ısıl veriler eski adda kalır (varsayılanlarla yeniden girilmelidir).
+- Durum pano adına göre projeyle (.vcad ve tarayıcı deposu, `ext.thermal.panels[<pano adı>]`) saklanır. Pano PANO penceresinde yeniden adlandırılırsa ısıl veriler yeni ada taşınır.
 
 ## Bağıntılar
 

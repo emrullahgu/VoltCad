@@ -63,7 +63,7 @@
     "other": "已合并 {n} 条多段线 → {k} 条多段线"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "选择源对象或要一次合并的多个对象",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "other": "{n} 个外部参照无法分解（请先用 XREF 绑定将其转换为块）"
   },
   "Spline ağırlıkları": "样条曲线权值"

@@ -12,7 +12,7 @@
 // Bulgular: MESAJLAR'da "vwire" paketi (TEL.YOL, TEL.YERSIZ).
 import { insXY } from '../ocs.js';
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, getHost, registry,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, extPart, getHost, registry,
 } from '../ext-api.js';
 import { registerPack } from '../rules.js';
 import { buildSchemNet } from '../schemnet.js';
@@ -26,7 +26,7 @@ import {
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
-import { t, tn, tOut, numLocale } from '../i18n.js';
+import { t, tn, tOut, numLocale, tc } from '../i18n.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1
 
 const KEY = 'vwire';
@@ -46,10 +46,11 @@ export function stateOf(pn, create = true) {
   if (!pn?.name) return null;
   const s = store();
   let st = s.panels[pn.name];
-  if (!st) { if (!create) return null; st = s.panels[pn.name] = { enabled: true, settings: {} }; }
+  const blank = !st;
+  if (blank) { if (!create) return null; st = s.panels[pn.name] = { enabled: true, settings: {} }; }
   st.settings = normalizeSettings(st.settings);
   if (typeof st.enabled !== 'boolean') st.enabled = true;
-  return st;
+  return blank ? extPart(st) : st;
 }
 const panelList = () => getHost()?.project?.()?.list || [];
 const modelDoc = () => getHost()?.modelDoc || getHost()?.doc || null;
@@ -269,7 +270,7 @@ async function openDialog() {
             res.append(ul);
           }
           const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
-          tb.append(h('tr', {}, ...[t('Tel no'), t('Kaynak'), t('Hedef'), t('Boy mm'), t('Kesit'), t('Renk'), t('Uç (K / H)'), t('Güzergâh')].map((tt) => h('th', {}, tt))));
+          tb.append(h('tr', {}, ...[t('Tel no'), tc('tel ucu', 'Kaynak'), tc('tel ucu', 'Hedef'), t('Boy mm'), t('Kesit'), t('Renk'), t('Uç (K / H)'), t('Güzergâh')].map((tt) => h('th', {}, tt))));
           for (const w of R.wires.slice(0, 300)) {
             tb.append(h('tr', {}, h('td', {}, w.no || ''), h('td', {}, w.from.ref), h('td', {}, w.to.ref), h('td', { style: 'text-align:right' }, fmt(w.length, 1)),
               h('td', {}, fmt(w.cs, 2)), h('td', { title: colorName(w.color) }, w.color), h('td', {}, `${w.from.ferrule.end} / ${w.to.ferrule.end}`),

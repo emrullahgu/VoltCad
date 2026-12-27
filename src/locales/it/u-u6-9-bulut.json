@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "Indirizzo dell'archivio cloud: {url}",
   "Bulut depo ayarları": "Impostazioni archivio cloud",
   "Bulut depo hatası: {message}": "Errore dell'archivio cloud: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "Per usare l'archivio cloud accedere con il proprio account. (Sviluppo: è possibile immettere un token con il comando CLOUDTOKEN.)",
+  "Bulut depo için hesabınızla giriş yapın.": "Per usare l'archivio cloud accedere con il proprio account.",
   "Bulut depo…": "Archivio cloud…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "Cassaforte cloud bloccata; chiavi rimosse dalla memoria.",
   "Bulut kasası kilitli.": "La cassaforte cloud è bloccata.",

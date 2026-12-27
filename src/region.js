@@ -25,7 +25,7 @@ import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
 import { curveArcs } from './exactbound.js';
 import { normalizeOcs } from './document.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 import { visitRingPairs } from './hatchpat.js';
 
 const { mkSeg, intersectSegs, nearestOnSeg, pointAt } = OX;
@@ -730,7 +730,7 @@ export function regionAreaInfo(e) {
   if (!loops.length) return null;
   let A = 0, L = 0;
   for (const lp of loops) { A += loopArea(lp); L += loopLength(lp); }
-  return { area: Math.abs(A), perimeter: L, kind: t('Bölge'), exact: true, closed: true };
+  return { area: Math.abs(A), perimeter: L, kind: tc('geometri', 'Bölge'), exact: true, closed: true };
 }
 
 // ---------------------------------------------------------------- REGION oluşturma (kapalı nesnelerden)
@@ -819,7 +819,7 @@ export function buildRegions(items, opts = {}) {
     const ext = loopExtent(v);
     const lp = cleanLoop(v, Math.min(S, ext) * 1e-9);
     if (lp.length < 2 || Math.abs(loopArea(lp)) <= ext * ext * 1e-9) { for (const id of ids) rejected.push({ id, why: t('alanı sıfır') }); return; }
-    if (loopSelfIntersects(lp)) { for (const id of ids) rejected.push({ id, why: 'kendini kesiyor' }); return; }
+    if (loopSelfIntersects(lp)) { for (const id of ids) rejected.push({ id, why: t('kendini kesiyor') }); return; }
     regions.push({ loop: loopArea(lp) < 0 ? reverseLoop(lp) : lp, ids, approx });
   };
   for (const { id, e } of items) {

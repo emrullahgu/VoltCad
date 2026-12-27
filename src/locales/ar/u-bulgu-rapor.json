@@ -1,0 +1,9 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "المستخلص رقم {no}: العملة تختلف عن عملة الفترة السابقة ({a} → {b}) — المبالغ التراكمية تجمع عملات مختلفة",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "لم يتم تحديد أي تقرير — حدِّد تقريرًا واحدًا على الأقل في نافذة RAPORLAR",
+  "rapor seçilmedi (RAPORLAR)": "لم يتم تحديد أي تقرير (RAPORLAR)",
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: تعذّر تحديد القلوب (النوع \"{type}\")",
+  "Malzeme listesi (katalog + DT)": "قائمة المواد (الكتالوج + DT)",
+  "{no} No'lu — {date}": "رقم {no} — {date}",
+  "tarihsiz": "بلا تاريخ"
+}

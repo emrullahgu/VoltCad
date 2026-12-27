@@ -1,6 +1,9 @@
 // DXF R12 sembol tabloları (dosya uyumu): kullanılan çizgi tipleri, yazı stilleri ve $LTSCALE. Öncesinde R12 kaydı yalnız CONTINUOUS ve
 // STANDARD yazıyordu: kesik / eksen çizgileri düz çizgi, bütün yazılar tek stil olarak açılıyordu. Saf modül (src/dxfwriter.js kullanır).
 import { DEFAULT_STYLE_FONT } from '../textltype.js';
+import { lwValue } from '../geometry.js';
+import { layerAci, layerHex, entityTrCode } from './tableprops.js';
+import { ACI } from '../colors.js';
 
 const key = (s) => String(s ?? '').trim().toUpperCase();
 const fmt = (v) => String(+Number(v).toPrecision(6));
@@ -37,11 +40,45 @@ export function r12Tables(doc) {
   };
 }
 
+/** Dosyanın başındaki açıklama satırı (999): R12 başlığında $INSUNITS yoktur, çizim birimi (INSUNITS kodu) burada taşınır */
+export const R12_UNIT_NOTE = 'VOLTCAD INSUNITS=';
+/** R12 metnindeki birim kodu; satır yoksa null */
+export function r12Units(text) {
+  const m = /^\s*999[ \t]*\r?\nVOLTCAD INSUNITS=(\d{1,2})[ \t]*\r?\n/.exec(String(text ?? '').slice(0, 200)), v = m ? +m[1] : 0;
+  return v >= 1 && v <= 24 ? v : null;
+}
+
+/** Çizimde eklemesi olmayan, yine de yazılacak blok adları (src/dxf2004.js ile aynı süzgeç): yalnız PURGE siler */
+export function unusedBlocks(doc, used, dynUsed) {
+  const names = new Set([...used].map(key)), out = [];
+  for (const [n, b] of doc.blocks) {
+    if (/^\*|\|/.test(n) || !b || b._xdep || b._xref?.parents?.length || b._derived || b._countTable || names.has(key(n)) || dynUsed.has(n)) continue;
+    names.add(key(n)); out.push(n);
+  }
+  return out;
+}
+
+/** R12'nin taşıyamadığı çizim verisi: birim (kod), yazdırılmayan katmanlar, çizgi kalınlığı ve gerçek renk (katman / nesne sayısı), saydamlık, gruplar */
+export function r12DocLoss(doc, ents = []) {
+  const L = [...(doc?.layers?.values() || [])];
+  return {
+    units: doc?.units > 0 ? Math.round(doc.units) : 0,
+    noplot: L.filter((x) => x.plot === false && key(x.name) !== 'DEFPOINTS').map((x) => x.name), // Defpoints hiçbir sürümde yazdırılmaz
+    lwLayers: L.filter((x) => x.lw != null && x.lw >= 0).length,
+    lwEnts: ents.filter((e) => lwValue(e.lineweight) != null && lwValue(e.lineweight) >= 0).length,
+    rgbLayers: L.filter((x) => ACI[layerAci(x)].toLowerCase() !== layerHex(x).toLowerCase()).length,
+    rgbEnts: ents.filter((e) => e.colorIndex > 256 && e.color >= 0).length,
+    alpha: L.filter((x) => Number(x.transparency) > 0).length + ents.filter((e) => { const c = entityTrCode(e); return c != null && (c & 0xff) < 255 && (c & 0x02000000); }).length,
+    xrefs: [...(doc?.blocks || [])].filter(([, b]) => b?._xref?.status && b.entities?.length && !b._xref.parents?.length).map(([n]) => n),
+    groups: [...(doc?.groups?.values() || [])].filter((g) => g.ids.some((id) => doc.items.has(id))).map((g) => g.name),
+  };
+}
+
 /** LTYPE ve STYLE tabloları → çiftler [[kod, değer]] (metin değerleri çağıran kaçırır) */
 export function r12TableRecords(T, doc) {
   const L = [[0, 'TABLE'], [2, 'LTYPE'], [70, T.lts.size + 1], [0, 'LTYPE'], [2, 'CONTINUOUS'], [70, 0], [3, 'Solid line'], [72, 65], [73, 0], [40, 0]];
   for (const r of T.lts.values()) {
-    L.push([0, 'LTYPE'], [2, r.name], [70, 0], [3, r.desc], [72, 65], [73, r.pat.length], [40, r.pat.reduce((s, v) => s + Math.abs(v), 0)]);
+    L.push([0, 'LTYPE'], [2, r.name], [70, r.name.includes('|') ? 48 : 0], [3, r.desc], [72, 65], [73, r.pat.length], [40, r.pat.reduce((s, v) => s + Math.abs(v), 0)]);
     for (const v of r.pat) L.push([49, v]);
   }
   L.push([0, 'ENDTAB']);

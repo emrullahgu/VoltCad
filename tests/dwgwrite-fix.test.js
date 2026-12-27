@@ -57,5 +57,5 @@ test('öz denetim: Türkçe katman/blok adlı çizim yanlış "eksik" raporu ver
 
 test('menü: DWG seçeneği "… olarak kaydet" diliyle Dışa aktar menüsünde', () => {
   const src = fs.readFileSync(new URL('../src/ext/dwgout.js', import.meta.url), 'utf8');
-  assert.match(src, /registerExportItem\(\{ label: 'DWG \(deneysel\) olarak kaydet/);
+  assert.match(src, /registerExportItem\(\{ label: t\('DWG \(deneysel\) olarak kaydet/);
 });

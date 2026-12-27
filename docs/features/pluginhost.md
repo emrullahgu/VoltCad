@@ -29,7 +29,7 @@ sürümlü bir ileti protokolüyle konuşur. Ne yapabilecekleri manifestte isted
 | `TRUSTEDKEYS` (`GUVENILIRANAHTARLAR`) | Güvenilir yayımcı anahtarları (Ed25519 genel anahtarı, base64) |
 | `LISPTRUST` (`LISPGUVEN`) | Güvenilen LISP ve betik dosya özetleri: otomatik yükleme, elle açılan `.lsp` / `.scr` (listele, unut) |
 
-"Araçlar ▾" menüsünde "Eklenti yöneticisi…", sağ panelde "Eklentiler" sekmesi (eklentilerin panelleri) vardır.
+**Araçlar** menüsünde "Eklenti yöneticisi…", sağ panelde "Eklentiler" sekmesi (eklentilerin panelleri) vardır.
 `APPLOAD` eskisi gibi LISP sekmesini açar (değişmedi).
 
 ## Paket biçimi
@@ -225,7 +225,8 @@ Yüklenmeyen kopyalar eklenti yöneticisinde "⚠ Aynı kimlikli yüklenmeyen ko
 ## Varsayımlar ve sınırlar
 
 * API sürümü 1 = `getApi()` v1 alt kümesi; seçim (selection) ve etkileşimli nokta isteme (getpoint) henüz yok.
-* Eklenti kataloğu / pazar, otomatik güncelleme ve iptal (revocation) listesi yok (Dalga 5 "eklenti pazarı").
+* Programda eklenti mağazası, otomatik güncelleme ve iptal (revocation) listesi yok. Katalog biçimi ve imza zinciri hazırdır
+  ([eklenti-magazasi](eklenti-magazasi.md)), ama eklenti yükleyicisine henüz bağlı değildir.
 * Komutlar yalnız komut satırından çalışır (LISP `(command …)` içinden çağrılamaz).
 * Paneller yalnız bildirimsel öğelerle; tuval üstü çizim (overlay) yok.
 * Bir eklenti çok sık değişiklik bildirimi alırsa kendi `onChange` işleyicisinde sınırlama yapmalıdır; değişiklik çağrıları

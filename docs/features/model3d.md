@@ -32,7 +32,7 @@ Parçalar 3B konumunu korur (`src/explodez.js`): WCS z′ = zScale·(z − taban
 ## Kabuller
 - Daire 64 kenarlı düzgün çokgenle, polyline yayları `bulgePts` örneklemesiyle yaklaşık alınır (çokgen alanı gerçek alandan biraz küçüktür).
 - Ağda düşey kenarlar yalnız polyline köşelerinde ve dairenin çeyrek noktalarında görünür (AutoCAD ISOLINES=4 benzeri); kapak köşegenleri görünmez, sınır kenarları görünür.
-- ELEV değerleri oturum boyunca geçerlidir (çizim dosyasına yazılmaz) ve özelliklerini `editor.newEntityProps()` ile alan komutların yeni nesnelerine uygulanır: çizim araçları, DIVIDE/MEASURE noktaları/blokları, BOUNDARY, LISP `(command ...)`. Yükseklik nesnenin Z'sine eklenir (çizim araçlarında Z = 0 olduğundan Z = yükseklik). Kopya/dizi/yapıştır, LISP `entmake` ve 3DFACE (Z'yi kendisi alır) etkilenmez.
+- ELEV değerleri oturum boyunca geçerlidir (çizim dosyasına yazılmaz) ve özelliklerini `editor.newEntityProps()` ile alan komutların yeni nesnelerine uygulanır: çizim araçları, BOUNDARY, LISP `(command ...)`. Yükseklik nesnenin Z'sine eklenir (çizim araçlarında Z = 0 olduğundan Z = yükseklik). Kopya/dizi/yapıştır, LISP `entmake` ve 3DFACE (Z'yi kendisi alır) etkilenmez. DIVIDE/MEASURE noktaları ve blokları bölünen nesnenin yüksekliğine konur.
 
 ## Sınırlamalar
 - Delikli profil (iç halka) ve kendini kesen profil kapağı EXTRUDEAG'de üretilmez (uyarı verilir); delikli profil için EXTRUDE (katı) kullanılır.

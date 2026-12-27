@@ -194,22 +194,24 @@ export class Lisp {
 
   get running() { return this.depth > 0; }
   /** Esc: çalışan ifade ilk değerlendirmede "Function cancelled" ile kesilir (istem bekleniyorsa istem kendisi reddeder) */
-  abort() { if (this.depth) this.aborted = true; }
+  abort() { if (!this.depth) return; this.aborted = true; this.strike(); }
+  /** Art arda üçüncü vazgeçiş (Esc, uyarı / DCL penceresinde Vazgeç): vl-catch-all-apply artık yakalamaz, döngü kesin durur. Dönüş: kesildi mi */
+  strike() { const now = Date.now(); this.escs = [...(this.escs || []).filter((x) => now - x < 5000), now]; if (this.escs.length >= 3) this.hard = this.aborted = true; return !!this.hard; }
 
   /** En dış çağrı: *error* işleyicisi, yarım kalan (command …) ve açık dosyalar burada toparlanır */
   async session(fn) {
-    const top = this.depth++ === 0;
+    const top = this.depth++ === 0; if (top) { this.escs = null; this.hard = false; }
     try {
       const r = await fn();
       if (top) await this.host?.endCommand?.(); // bekleyen komut kullanıcıya bırakılır
       return r;
     } catch (err) {
       const e = this.normError(err);
-      if (top) { await this.handleError(e); try { await this.host?.cancelCommand?.(); } catch { /* yok say */ } }
+      if (top) { await this.handleError(e); this.dropPending?.(); try { await this.host?.cancelCommand?.(); } catch { /* yok say */ } }
       throw e;
     } finally {
       this.depth--;
-      if (top) { this.aborted = false; this.catching = 0; for (const f of this.files) { try { if (f.open) this.host?.vfs?.set(f.name, f.buf); } catch { /* yok say */ } } } // kapatılmamış dosyanın içeriği kaybolmaz
+      if (top) { this.aborted = this.hard = false; this.catching = 0; let put = false; for (const f of this.files) { try { if (f.open && f.saved !== f.buf) { this.host?.vfs?.set(f.name, f.buf); f.saved = f.buf; put = true; } } catch { /* yok say */ } } if (put) this.host?.onVfsChange?.(); } // kapatılmamış dosyanın içeriği kaybolmaz; yeni yazı yoksa dosyanın sonraki hâli ezilmez
     }
   }
 
@@ -230,10 +232,15 @@ export class Lisp {
     const h = this.lookup(ERROR_FN);
     if (h == null) return;
     this.aborted = false; this.inHandler = true;
+    try { await this.host?.cancelCommand?.(); } catch { /* yok say */ } // yarım (command …) kesilir: işleyicinin UNDO / SETVAR çağrıları ona yanıt sayılıp işleyiciyi düşürmesin
     try { await this.apply(h, [errorText(e)]); e.lispUser = true; }
     catch (e2) { if (e2 instanceof Exit) e.lispUser = true; }
     finally { this.inHandler = false; }
   }
+
+  /** UCS noktası ↔ dünya noktası (düzenleyicisiz ortamda ve dünya UCS'sinde aynı) */
+  toW(p) { const ed = this.host?.editor; return ed?.ucs && ed.toW ? [...ed.toW(p), ...p.slice(2)] : p; }
+  toU(p) { const ed = this.host?.editor; return ed?.ucs && ed.toU ? [...ed.toU(p), ...p.slice(2)] : p; }
 
   /** c:KOMUT tanımlı mı */
   commandFn(name) { const v = this.globals.get(sym('C:' + name)); return v instanceof Closure || typeof v === 'function' ? v : null; }
@@ -394,7 +401,7 @@ export class Lisp {
     d('VL-EVERY', async (a, ip) => { const [ls, n] = lists(a); for (let i = 0; i < n; i++) if (!truthy(await ip.apply(a[0], ls.map((l) => l[i])))) return null; return T; });
     d('VL-CATCH-ALL-APPLY', async ([f, l], ip) => {
       const top = ip.catching++;
-      try { return await ip.apply(f, asList(l)); } catch (err) { const e = ip.normError(err); ip.aborted = false; return new CatchError(errorText(e), e); } finally { ip.catching = top; }
+      try { return await ip.apply(f, asList(l)); } catch (err) { const e = ip.normError(err); if (ip.hard) throw e; ip.aborted = false; return new CatchError(errorText(e), e); } finally { ip.catching = top; }
     });
     d('VL-POSITION', ([x, l]) => { const i = asList(l).findIndex((v) => equal(v, x)); return i < 0 ? null : BigInt(i); });
     // kararlı birleştirme sıralaması; dönüş: dizinler
@@ -493,7 +500,7 @@ export class Lisp {
       return n ?? null;
     }); d('TERPRI', () => { this.out('\n'); return null; });
     d('PROMPT', ([s]) => { this.out(str(s)); return null; });
-    d('ALERT', async ([s]) => { await this.host.alert?.(str(s)); return null; });
+    d('ALERT', async ([s]) => { if ((await this.host.alert?.(str(s))) === false) this.strike(); return null; }); // Vazgeç / Esc: uyarı döngüsü de durdurulabilir
     d('EXIT', () => { throw new Exit(); }); d('QUIT', () => { throw new Exit(); });
     d('GC', () => null); d('MEM', () => null); d('TEXTSCR', () => null); d('GRAPHSCR', () => null); d('REDRAW', () => { this.host?.app?.renderer?.request?.(); return null; });
     d('VER', () => 'VoltCAD LISP 1.0');
@@ -540,6 +547,8 @@ function installInputFns(ip) {
   const say = (m) => ip.out('\n' + m);
   /** İki noktayla ya da değer yazarak giriş; [taban, ileti] sırası serbest */
   const args = (a) => { const p = a.find((x) => Array.isArray(x)), m = a.find((x) => typeof x === 'string'); return [p ? pt(p) : null, m]; };
+  // LISP noktaları geçerli UCS'dedir (AutoCAD); ekran ve belge dünya koordinatı kullanır
+  const getPt = async (m, p, ...o) => { const r = await host.getPoint(m, p && ip.toW(p), ...o); return Array.isArray(r) ? ip.toU(r) : r; };
   // Ortak döngü: conv(yanıt) → değer | undefined (geçersiz)
   const ask = async (g, read, conv, bad) => {
     for (;;) {
@@ -558,17 +567,17 @@ function installInputFns(ip) {
   };
   const nat = (g) => ({ ...g, kw: g.kw.map((k) => k.ret), local: g.kw });
   const dist = (s) => { const v = distof(String(s).replace(/^([-+]?\d*),(\d+)$/, '$1.$2')); return v == null ? undefined : v; }; // klavyeden 2,5 de kabul edilir
-  d('GETPOINT', async (a) => { const g = ig(), [p, msg] = args(a); return ask(g, () => host.getPoint(msg ?? t('Nokta belirtin: '), p, nat(g), bit(g, 128)), (r) => (Array.isArray(r) ? r : undefined), t('Geçersiz nokta.')); });
-  d('GETCORNER', async (a) => { const g = ig(), [p, msg] = args(a); return ask(g, () => host.getPoint(msg ?? t('Karşı köşe: '), p, nat(g), bit(g, 128)), (r) => (Array.isArray(r) ? r : undefined), t('Geçersiz nokta.')); });
+  d('GETPOINT', async (a) => { const g = ig(), [p, msg] = args(a); return ask(g, () => getPt(msg ?? t('Nokta belirtin: '), p, nat(g), bit(g, 128)), (r) => (Array.isArray(r) ? r : undefined), t('Geçersiz nokta.')); });
+  d('GETCORNER', async (a) => { const g = ig(), [p, msg] = args(a); return ask(g, () => getPt(msg ?? t('Karşı köşe: '), p, nat(g), bit(g, 128)), (r) => (Array.isArray(r) ? r : undefined), t('Geçersiz nokta.')); });
   const getNum = (isInt) => async (a) => {
     const g = ig();
     return ask(g, () => host.getString(a[0] ?? (isInt ? t('Tam sayı girin: ') : t('Sayı girin: '))), (r) => { const v = dist(r); return v === undefined || (isInt && !Number.isInteger(v)) ? undefined : isInt ? BigInt(v) : v; }, isInt ? t('Tam sayı gerekli.') : t('Sayı gerekli.'));
   };
   d('GETREAL', getNum(false)); d('GETINT', getNum(true));
-  const second = async (p) => { const q = await host.getPoint(t('İkinci nokta: '), p); return Array.isArray(q) ? q : null; };
+  const second = async (p) => { const q = await getPt(t('İkinci nokta: '), p); return Array.isArray(q) ? q : null; };
   d('GETDIST', async (a) => {
     const g = ig(), [p, msg] = args(a);
-    return ask(g, () => host.getPoint(msg ?? t('Mesafe: '), p, nat(g), true), async (r) => {
+    return ask(g, () => getPt(msg ?? t('Mesafe: '), p, nat(g), true), async (r) => {
       if (!Array.isArray(r)) return dist(r);
       const b = p || r, q = p ? r : await second(r);
       return q ? Math.hypot(q[0] - b[0], q[1] - b[1]) : undefined;
@@ -578,7 +587,7 @@ function installInputFns(ip) {
   const getAng = async (a, orient) => {
     const base = () => (orient ? 0 : unitsOf(host.doc).angbase), wrap = (v) => ((v % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     const g = ig(), [p, msg] = args(a);
-    return ask(g, () => host.getPoint(msg ?? t('Açı: '), p, nat(g), true), async (r) => {
+    return ask(g, () => getPt(msg ?? t('Açı: '), p, nat(g), true), async (r) => {
       if (!Array.isArray(r)) { const v = ip.angleIn(String(r).replace(/^([-+]?\d*),(\d+)$/, '$1.$2'), unitsOf(host.doc).aunits), z = base(); return v == null ? undefined : z ? wrap(v - z) : /^\s*-/.test(r) && v > Math.PI ? v - 2 * Math.PI : v; } // -30: -π/6
       const b = p || r, q = p ? r : await second(r);
       if (!q) return undefined;

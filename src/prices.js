@@ -6,7 +6,7 @@
 //
 // Veri modeli fikri IfcOpenShell ifc5d (LGPL-3.0-or-later) maliyet çizelgelerinden alınmıştır (yalnız fikir, kod yok):
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
-import { t, tn, tOut, N_ } from './i18n.js';
+import { t, tn, tOut, N_, brokenDigits } from './i18n.js';
 import { csvCell, csvSep, csvDec, csvUnguard } from './csvout.js';
 import { todayIso } from './i18nout.js';
 import { round } from './report-round.js';
@@ -93,11 +93,14 @@ export function parseNumber(s, dec = null) {
   const v = parseNum(s, dec);
   return v == null && dec ? parseNum(s, null) : v; // sütun ayracına uymayan hücre: hücreden kestir
 }
+/** Binlik ayracından önce gelemeyecek ilk grup: sıfırla başlayan ya da 3 haneden uzun */
+const NOT_GROUP = /^(?:0\d*|\d{4,})$/;
 function parseNum(s, dec) {
   let t = String(s ?? '').trim();
   if (!t) return null;
   let neg = false;
   if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+  if (brokenDigits(t.replace(CUR_SYM, '').replace('%', ''))) return null; // "1 2" 12 değildir
   t = t.replace(CUR_SYM, '').replace(/[%\s  ']/g, '');
   if (t.startsWith('-')) { neg = !neg; t = t.slice(1); } else if (t.startsWith('+')) t = t.slice(1);
   if (!t || !/^[\d.,]+$/.test(t) || !/\d/.test(t)) return null;
@@ -112,7 +115,8 @@ function parseNum(s, dec) {
   const th = d === ',' ? '.' : ',';
   const parts = t.split(th);
   // binlik grupları 3 haneli olmalı (aksi hâlde ayraç yanlış kestirilmiştir)
-  if (parts.length > 1 && parts.slice(1).some((p) => !/^\d{3}/.test(p))) return null;
+  if (parts.length > 1 && parts.slice(1).some((p) => !/^\d{3}(?!\d)/.test(p))) return null;
+  if (parts.length === 2 && !(hasC && hasD) && NOT_GROUP.test(parts[0])) return null; // '0.125', '1234.567': ayraç ondalıktır
   t = parts.join('');
   if (t.split(d).length > 2) return null;
   const v = Number(t.replace(d, '.'));
@@ -139,10 +143,11 @@ export function detectDecimalInfo(values, hint = null) {
     if (nc && nd) { if (t.lastIndexOf(',') > t.lastIndexOf('.')) comma++; else dot++; continue; }
     if (nc > 1) { dot++; continue; }
     if (nd > 1) { comma++; continue; }
-    if (nc === 1) { if (/,\d{3}$/.test(t)) { ambiguous++; wComma++; } else comma++; }
-    if (nd === 1) { if (/\.\d{3}$/.test(t)) { ambiguous++; wDot++; } else dot++; }
+    const sure = NOT_GROUP.test(t.split(/[.,]/)[0].replace(/^[(+-]+/, '')); // '0.125' binlik olamaz
+    if (nc === 1) { if (!sure && /,\d{3}$/.test(t)) { ambiguous++; wComma++; } else comma++; }
+    if (nd === 1) { if (!sure && /\.\d{3}$/.test(t)) { ambiguous++; wDot++; } else dot++; }
   }
-  if (comma !== dot) return { dec: comma > dot ? ',' : '.', basis: 'strong', ambiguous };
+  if (comma !== dot) return { dec: comma > dot ? ',' : '.', basis: 'strong', ambiguous, ...(comma && dot ? { mixed: true } : {}) }; // mixed: sütunda iki yazım birlikte
   if (hint === ',' || hint === '.') return { dec: hint, basis: 'hint', ambiguous };
   if (comma || wComma === wDot) return { dec: null, basis: null, ambiguous };
   return { dec: wComma > wDot ? ',' : '.', basis: 'weak', ambiguous };
@@ -163,20 +168,41 @@ export function decodeBytes(u8) {
   try { return new TextDecoder('windows-1254').decode(b); } catch { return new TextDecoder('latin1').decode(b); }
 }
 
-/** Ayraç kestirimi: ilk anlamlı satırlarda tırnak dışı ; \t , sayısı (Excel "sep=;" satırı önceliklidir) */
-export function detectDelimiter(text) {
+/** İlk n kaydın tırnak dışı metni (tırnaklı hücredeki satır sonu kaydı bölmez); tırnak kapanmıyorsa null */
+function bareRecords(text, n) {
+  const out = [], notes = []; // '#' ile başlayan satır açıklamadır; başka kayıt yoksa ("#1,Lamba") veri sayılır
+  let cur = '', q = false, start = true;
+  const push = () => { if (cur.trim()) (cur.trim().startsWith('#') ? notes : out).push(cur); cur = ''; start = true; };
+  for (let i = 0; i < text.length && out.length < n; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') i++; else q = false; } continue; }
+    if (ch === '"' && start) { q = true; start = false; continue; }
+    if (ch === '\n' || ch === '\r') { push(); continue; }
+    cur += ch; start = /[;\t,|]/.test(ch) || (start && ch === ' ');
+  }
+  if (q) return null;
+  if (out.length < n) push();
+  return out.length ? out : notes.slice(0, n);
+}
+/** Ayraç kestirimi: ilk anlamlı kayıtlarda tırnak dışı ; \t , sayısı (Excel "sep=;" satırı önceliklidir) */
+export function detectDelimiter(text, delims = [';', '\t', ',', '|']) {
   const m = /^\ufeff?sep=(.)\s*$/im.exec(text.split(/\r\n|\r|\n/, 1)[0] || '');
   if (m) return m[1];
-  const lines = text.split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(0, 20);
-  let best = ';', bestScore = -1;
-  for (const d of [';', '\t', ',', '|']) {
-    const counts = lines.map((l) => { let n = 0, q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === d && !q) n++; } return n; });
+  const recs = bareRecords(text, 20);
+  const lines = recs || text.split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(0, 20);
+  let best = ';', bestScore = -1, bestSame = 0;
+  for (const d of delims) {
+    const counts = lines.map((l) => { let n = 0, q = false; for (const ch of l) { if (ch === '"' && !recs) q = !q; else if (ch === d && !q) n++; } return n; });
     const nz = counts.filter((c) => c > 0);
     if (!nz.length) continue;
+    // tek sütunlu liste ("Boy" / "1,5" / "2,5"): başlıkta hiç yok, satırlarda yalnız rakamlar arasında bir virgül → ondalık
+    if (d === ',' && !counts[0] && lines.every((l, i) => !counts[i] || (counts[i] === 1 && /\d,\d/.test(l)))) continue;
     // tutarlılık: satırların çoğunda aynı sayıda ayraç
     const mode = nz.sort((a, b) => nz.filter((x) => x === b).length - nz.filter((x) => x === a).length)[0];
-    const score = counts.filter((c) => c === mode).length * 10 + mode;
-    if (score > bestScore) { bestScore = score; best = d; }
+    const same = counts.filter((c) => c === mode).length, score = same * 10 + mode;
+    // birden çok kayıtta eşit tutarlılıkta ; ve sekme virgüle yeğlenir: "Ad, tip;1,25" satırlarında virgül ondalık ya da metindir
+    if (d === ',' && best !== ',' && (bestSame > 1 || best === ';') && bestSame >= same) continue;
+    if (score > bestScore) { bestScore = score; bestSame = same; best = d; }
   }
   return best;
 }
@@ -224,7 +250,13 @@ export function toCsv(rows, { sep = csvSep() } = {}) {
 /** Sayıyı çıktı dilindeki Excel'in okuyacağı biçimde yazar (binlik ayraçsız) */
 export const csvNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (round(+v, d) + 0).toString().replace('.', csvDec()));
 
+/** Sayıyı saklandığı duyarlıkta yazar (yuvarlanmaz; üstel yazım kullanılmaz) */
+export const csvFull = (v) => (v == null || !Number.isFinite(+v) ? '' : Math.abs(+v) < 1e-6 ? csvNum(v, 12) : String(+v).replace('.', csvDec()));
+
 // ---------------------------------------------------------------- fiyat listesi
+
+/** Pozu olmayan satıra verilen numara ("#12"): malzemeyi değil satırı gösterir, dosyanın sırası değişince kayar */
+export const isRowPoz = (p) => /^#/.test(String(p ?? '').trim());
 
 let seq = 0;
 /** Kısa, çakışmasız liste kimliği */
@@ -235,15 +267,16 @@ export const newListId = () => `L${Date.now().toString(36)}${(seq++).toString(36
  * @returns {{map: (string|null)[], known: number}}
  */
 export function mapHeader(cells) {
-  const map = cells.map((c) => {
-    const k = headKey(c);
-    if (!k) return null;
-    const exact = COLUMNS.find((x) => x.alias.includes(k));
-    if (exact) return exact.key;
-    // önek eşleşmesi ('Birim Fiyatı (TL)' → birimfiyati…): en uzun eşanlamlı kazanır ('birim' değil 'birimfiyati')
+  const keys = cells.map(headKey);
+  const map = keys.map((k) => (k && COLUMNS.find((x) => x.alias.includes(k))?.key) || null);
+  // önek eşleşmesi ('Birim Fiyatı (TL)' → birimfiyati…): en uzun eşanlamlı kazanır ('birim' değil 'birimfiyati'). Tam adı yazılmış
+  // sütun önceliklidir: 'Fiyat Birimi', sağındaki 'Birim Fiyat'ın yerini almasın
+  const exact = new Set(map);
+  keys.forEach((k, i) => {
+    if (!k || map[i]) return;
     let best = null, len = 3;
     for (const x of COLUMNS) for (const a of x.alias) if (a.length > len && k.startsWith(a)) { best = x; len = a.length; }
-    return best ? best.key : null;
+    if (best && !exact.has(best.key)) map[i] = best.key;
   });
   // aynı anahtar iki kez: ilki kullanılır
   const seen = new Set();
@@ -316,7 +349,7 @@ export function parsePriceList(input, o = {}) {
     const texts = body.map((i) => raw(rows[i], 'price')).filter((v) => typeof v !== 'number').map((v) => cellText(v).trim());
     const di = detectDecimalInfo(texts, isRows ? (o.decimalHint ?? null) : decimalHint(delim));
     dec = di.dec;
-    if (di.ambiguous && di.basis !== 'strong') {
+    if (di.ambiguous && (di.basis !== 'strong' || di.mixed)) {
       const how = dec === ',' ? t('"." binlik, "," ondalık') : dec === '.' ? t('"." ondalık, "," binlik') : t('her hücre kendi içinden');
       const p = { n: di.ambiguous, how, delim: delim === '\t' ? t('sekme') : delim };
       warnings.push(di.basis === 'hint' && delim
@@ -484,9 +517,9 @@ export function priceListRows(list) {
   return [COLUMNS.map((c) => c.head), ...(list?.items || []).map((x) => [x.poz, x.desc, x.unit, n(x.price), x.currency, n(x.waste), n(x.labor), x.cat || '', x.match || '', x.note || ''])];
 }
 
-/** Fiyat listesini şablon biçiminde CSV'ye yazar (düzenleyip yeniden yüklemek için) */
+/** Fiyat listesini şablon biçiminde CSV'ye yazar (düzenleyip yeniden yüklemek için; sayılar saklandığı duyarlıkta) */
 export function priceListCsv(list) {
-  return toCsv([COLUMNS.map((c) => c.head), ...list.items.map((x) => [x.poz, x.desc, x.unit, csvNum(x.price, 4), x.currency, csvNum(x.waste, 2), csvNum(x.labor, 2), x.cat || '', x.match || '', x.note || ''])]);
+  return toCsv([COLUMNS.map((c) => c.head), ...list.items.map((x) => [x.poz, x.desc, x.unit, csvFull(x.price), x.currency, csvFull(x.waste), csvFull(x.labor), x.cat || '', x.match || '', x.note || ''])]);
 }
 
 /** Boş şablon: başlık + açıklama satırları ('#' ile başlayanlar yüklemede yok sayılır) */

@@ -41,7 +41,7 @@ export const CATEGORIES = [
 /** Tür adları (qprops.js TYPE_TR'ye ek) */
 const MORE_TYPES = {
   RAY: t('Işın'), XLINE: t('Yapı çizgisi'), SOLID: t('2B katı'), TRACE: tc('özellik', 'İz'), '3DFACE': t('3B yüz'), LEADER: t('Kılavuz'), MULTILEADER: t('Çoklu kılavuz'), MLEADER: t('Çoklu kılavuz'),
-  ACAD_TABLE: t('Tablo'), IMAGE: t('Resim'), PDFUNDERLAY: t('PDF altlığı'), WIPEOUT: t('Maske'), ATTDEF: t('Öznitelik tanımı'), MLINE: t('Çoklu çizgi'), REGION: t('Bölge'), '3DSOLID': t('3B katı'), VSOLID: t('3B katı'),
+  ACAD_TABLE: t('Tablo'), IMAGE: t('Resim'), PDFUNDERLAY: t('PDF altlığı'), WIPEOUT: t('Maske'), ATTDEF: t('Öznitelik tanımı'), MLINE: t('Çoklu çizgi'), REGION: tc('geometri', 'Bölge'), '3DSOLID': t('3B katı'), VSOLID: t('3B katı'),
   VIEWPORT: t('Görünüm penceresi'), TOLERANCE: t('Tolerans'), OLE2FRAME: 'OLE', OLEFRAME: 'OLE',
 };
 export const typeLabel = (ty) => TYPE_TR[ty] || MORE_TYPES[ty] || ty;
@@ -70,7 +70,7 @@ const GENERAL = [
   { key: 'layer', cat: 'general', label: t('Katman'), kind: 'layer', get: (e) => e.layer || '0', set: (e, v) => { e.layer = v; }, valid: (v, e, c) => !!v && (!c.doc || c.doc.layers.has(v)) },
   { key: 'ltype', cat: 'general', label: t('Çizgi tipi'), kind: 'ltype', get: (e) => (e.lineType || 'BYLAYER').toUpperCase(), set: (e, v) => { e.lineType = v; } },
   { key: 'ltscale', cat: 'general', label: t('Çizgi tipi ölçeği'), kind: 'num', get: (e) => e.lineTypeScale || 1, set: (e, v) => { e.lineTypeScale = v; }, valid: pos },
-  { key: 'plotstyle', cat: 'general', label: t('Çizdirme stili'), kind: 'text', get: (e) => e.plotStyleName || 'ByColor', q: false },
+  { key: 'plotstyle', cat: 'general', label: t('Çizim stili'), kind: 'text', get: (e) => e.plotStyleName || 'ByColor', q: false },
   { key: 'lweight', cat: 'general', label: t('Çizgi kalınlığı'), kind: 'lw', get: lwIndex, set: (e, v) => { e.lineweight = v; }, opts: LW_OPTIONS },
   { key: 'transp', cat: 'general', label: t('Saydamlık'), kind: 'transp', get: transValue, set: setTrans, valid: transOk },
 ];
@@ -123,7 +123,7 @@ function pt(key, label, at, { put = null, ro = false, z = true, ...rest } = {}) 
 // d dünya kaymasıdır; aynalı / eğik düzlemi transformEntity kendisi çözer
 const moves = { put: (e, w, d) => transformEntity(e, translate(d[0], d[1])) };
 const vec = (key, label, at) => ['x', 'y', 'z'].map((k) => ({ key: key + k.toUpperCase(), cat: 'geometry', label: `${label} ${k.toUpperCase()}`, kind: 'num', q: false, get: (e) => { const v = at(e); return v ? v[k] ?? 0 : k === 'z' ? 1 : 0; } }));
-const normal = vec('n', t('Normal'), (e) => e.extrusionDirection);
+const normal = vec('n', tc('vektör', 'Normal'), (e) => e.extrusionDirection);
 
 const areaCache = new WeakMap();
 export function areaOf(e, c) {
@@ -230,20 +230,20 @@ const SPLINE = [
   { key: 'degree', cat: 'misc', label: t('Derece'), kind: 'int', get: (e) => e.degree || 3 },
   { key: 'closed', cat: 'misc', label: t('Kapalı'), kind: 'bool', get: (e) => (e.flag & 1) === 1 }, areaF,
 ];
-const POINT = pt('pos', t('Konum'), (e) => e.position);
+const POINT = pt('pos', tc('özellik', 'Konum'), (e) => e.position);
 const RAY = [...pt('base', t('Taban noktası'), (e) => e.firstPoint || e.basePoint || e.position), ...vec('dir', t('Yön vektörü'), (e) => e.unitDirection || e.direction)];
 const corners = (e) => ['corner1', 'corner2', 'corner3', 'corner4'].map((k) => e[k]).filter(Boolean);
 const SOLID2 = [nav(t('Köşe'), (e) => corners(e).length), ...pt('vertex', t('Köşe'), (e, c) => pick(corners(e), c), { single: true, q: false })];
 
 // ------------------------------------------------------------------ yazı
-const JUST = [['0,0', t('Sol')], ['1,0', t('Merkez')], ['2,0', t('Sağ')], ['3,0', t('Hizalı')], ['4,0', tc('özellik', 'Orta')], ['5,0', tc('özellik', 'Sığdır')],
+const JUST = [['0,0', tc('hizalama', 'Sol')], ['1,0', t('Merkez')], ['2,0', tc('hizalama', 'Sağ')], ['3,0', t('Hizalı')], ['4,0', tc('özellik', 'Orta')], ['5,0', tc('özellik', 'Sığdır')],
   ['0,3', t('Üst sol')], ['1,3', t('Üst orta')], ['2,3', t('Üst sağ')], ['0,2', t('Orta sol')], ['1,2', t('Orta merkez')], ['2,2', t('Orta sağ')], ['0,1', t('Alt sol')], ['1,1', t('Alt orta')], ['2,1', t('Alt sağ')]];
 const justKey = (e) => `${e.halign || 0},${e.valign || 0}`;
 /** Yazının çizildiği nokta: hizalı yazıda hizalama noktası, sola dayalıda başlangıç noktası */
 const textAnchor = (e) => ((e.halign || e.valign) && e.endPoint && (e.endPoint.x !== 0 || e.endPoint.y !== 0) ? e.endPoint : e.startPoint);
 const TSTYLE = { key: 'tstyle', cat: 'text', label: t('Stil'), kind: 'tstyle', get: (e) => String(e.styleName || 'Standard').toUpperCase(), set: (e, v) => { e.styleName = v; } };
 /** Yazı konumu alanları; hold(e): yazı alanlarını taşıyan nesne (öznitelik tanımında e.text olabilir) */
-export const textPos = (hold) => pt('pos', t('Konum'), (e) => textAnchor(hold(e)), moves);
+export const textPos = (hold) => pt('pos', tc('özellik', 'Konum'), (e) => textAnchor(hold(e)), moves);
 const TEXT = [
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'text', get: (e) => e.text ?? '', set: (e, v) => { e.text = v; } }, TSTYLE,
   { key: 'justify', cat: 'text', label: tc('özellik', 'Hizalama'), kind: 'enum', get: justKey, opts: (c, e) => JUST.filter(([k]) => !/^[35],/.test(k) || (e && justKey(e) === k)),
@@ -269,7 +269,7 @@ const MTEXT = [
     set: (e, v, c) => { const a = v / R2D + c.ua; e.rotation = a; if (hasDir(e)) { e.direction.x = Math.cos(a); e.direction.y = Math.sin(a); } } },
   { key: 'lineSpacing', cat: 'text', label: t('Satır aralığı çarpanı'), kind: 'num', get: (e) => e.lineSpacing || 1, set: (e, v) => { e.lineSpacing = v; }, valid: (v) => v >= 0.25 && v <= 4 },
   { key: 'defWidth', cat: 'text', label: t('Tanımlı genişlik'), kind: 'num', unit: 'L', get: (e) => e.rectWidth || 0, set: (e, v) => { e.rectWidth = v; }, valid: nonNeg },
-  ...pt('pos', t('Konum'), (e) => e.insertionPoint, moves),
+  ...pt('pos', tc('özellik', 'Konum'), (e) => e.insertionPoint, moves),
 ];
 
 // ------------------------------------------------------------------ blok
@@ -287,7 +287,7 @@ function insertProps(e, c) {
   return out;
 }
 const INSERT = [
-  ...pt('pos', t('Konum'), (e) => e.insertionPoint, moves), scaleF('xScale', 'X'), scaleF('yScale', 'Y'), scaleF('zScale', 'Z'),
+  ...pt('pos', tc('özellik', 'Konum'), (e) => e.insertionPoint, moves), scaleF('xScale', 'X'), scaleF('yScale', 'Y'), scaleF('zScale', 'Z'),
   { key: 'name', cat: 'misc', label: t('Ad'), kind: 'text', get: (e, c) => effectiveBlockName(c?.doc, e.name) || '' }, // Ü2.10a: dinamik blok örneğinde kaynak ad
   { key: 'rotation', cat: 'misc', label: t('Dönme açısı'), kind: 'num', unit: 'deg', dir: true, get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => setInsertRotation(e, v + c.ua * R2D), valid: fin },
   { key: 'cols', cat: 'misc', label: t('Sütun sayısı'), kind: 'int', get: (e) => e.columnCount || 1 }, { key: 'rows', cat: 'misc', label: t('Satır sayısı'), kind: 'int', get: (e) => e.rowCount || 1 },
@@ -345,13 +345,14 @@ const HATCH = [
 // ------------------------------------------------------------------ ölçü ve resim
 // VoltCAD yerel ölçüsü düzenlenir; dosyadan gelen blok tabanlı ölçüde değerler bloktadır (NaN). Ölçü birimi
 // registerEntityProps('DIMENSION', …) ile genişletir / değiştirir.
-const dimNum = (key, label, k, o = {}) => ({ key, cat: 'dim', label, kind: 'num', unit: 'L', get: (e) => (e._native ? e[k] ?? 0 : NaN), set: (e, v) => { e[k] = v; }, valid: (v, e) => !!e._native && pos(v), ...o });
+const dimOvr = (e, k, v) => { e._dovr = { ...(e._dovr || {}), [k]: v }; }; // yalnız bu ölçüde: stil yeniden uygulanınca kalır
+const dimNum = (key, label, k, o = {}, dv = '') => ({ key, cat: 'dim', label, kind: 'num', unit: 'L', get: (e) => (e._native ? e[k] ?? 0 : NaN), set: (e, v) => { e[k] = v; if (dv) dimOvr(e, dv, v); }, valid: (v, e) => !!e._native && pos(v), ...o });
 const DIMENSION = [
   { key: 'dimstyle', cat: 'misc', label: t('Ölçü stili'), kind: 'text', get: (e) => e.styleName || 'Standard' },
   dimNum('dimasz', t('Ok boyu'), '_dimAsz'), dimNum('dimtxt', t('Yazı yüksekliği'), '_dimTxt'),
-  dimNum('dimdec', t('Duyarlık'), '_prec', { kind: 'int', unit: undefined, valid: (v, e) => !!e._native && Number.isInteger(v) && v >= 0 && v <= 8 }),
-  dimNum('dimlfac', t('Uzunluk ölçeği'), '_lfac', { unit: undefined }),
-  { key: 'dimpost', cat: 'dim', label: t('Son ek'), kind: 'text', get: (e) => (e._native ? e._suffix || '' : NaN), set: (e, v) => { e._suffix = v; }, valid: (v, e) => !!e._native },
+  dimNum('dimdec', t('Duyarlık'), '_prec', { kind: 'int', unit: undefined, valid: (v, e) => !!e._native && Number.isInteger(v) && v >= 0 && v <= 8 }, 'DIMDEC'),
+  dimNum('dimlfac', t('Uzunluk ölçeği'), '_lfac', { unit: undefined }, 'DIMLFAC'),
+  { key: 'dimpost', cat: 'dim', label: t('Son ek'), kind: 'text', get: (e) => (e._native ? e._suffix || '' : NaN), set: (e, v) => { e._suffix = v; const x = String(e._dv?.DIMPOST || ''), post = x.includes('<>') ? x.slice(0, x.indexOf('<>') + 2) + v : v ? '<>' + v : ''; if (x) e._dv = { ...e._dv, DIMPOST: post }; dimOvr(e, 'DIMPOST', post); }, valid: (v, e) => !!e._native },
   { key: 'dimmeas', cat: 'dim', label: t('Ölçülen'), kind: 'num', get: (e) => (fin(e.measurement) ? (e._native ? e.measurement : rawMeasure(e)) : NaN) },
   { key: 'dimtext', cat: 'dim', label: t('Metin geçersiz kılma'), kind: 'text', get: (e) => (!e._native ? NaN : typeof e.text === 'string' && e.text !== '<>' ? e.text : ''), set: (e, v) => { e.text = v; }, valid: (v, e) => !!e._native },
 ];
@@ -366,7 +367,7 @@ const IMAGE = [
   ...[['ibright', t('Parlaklık'), 'brightness', 50], ['icontrast', t('Karşıtlık'), 'contrast', 50], ['ifade', t('Soldurma'), 'fade', 0]].map(([key, label, k, d]) => ({ key, cat: 'misc', label, kind: 'int', q: false, get: (e) => (e._src ? NaN : e[k] ?? d), set: (e, v) => { e[k] = v; }, valid: (v, e) => !e._src && Number.isInteger(v) && v >= 0 && v <= 100 })),
   { key: 'iclip', cat: 'misc', label: t('Kırpma'), kind: 'bool', q: false, get: (e) => (e._src ? NaN : !!e.clipping), set: (e, v) => { e.clipping = v ? 1 : 0; if (v) e.flags = (e.flags ?? 3) | 4; }, valid: (v, e) => !e._src },
   { key: 'iframe', cat: 'misc', label: t('Çerçeve'), kind: 'bool', q: false, get: (e) => (e._src ? e._frame !== false : NaN), set: (e, v) => { e._frame = v; }, valid: (v, e) => !!e._src },
-  ...pt('pos', t('Konum'), (e) => e.insertionPoint || e.position, moves),
+  ...pt('pos', tc('özellik', 'Konum'), (e) => e.insertionPoint || e.position, moves),
 ];
 
 const PDFU = [ // r6: src/raster/pdfunder.js

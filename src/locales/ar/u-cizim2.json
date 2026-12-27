@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "الأجزاء الواقعة على جانبي المحور تتداخل عند الدوران، وسيُحسب الحجم المشترك مرتين (أبقِ المنطقة في جهة واحدة من المحور)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "نقطة الأساس في مركز المصفوفة والعناصر لا تُدوَّر: ستتراكب النسخ فوق بعضها. اختر نقطة أساس أخرى أو دوّر العناصر",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "يمكن تغيير حدود تهشير واحد فقط في كل مرة — انقر التهشير المراد تغييره",
+  "Kilitli hücreler değişmedi": "لم تتغير الخلايا المقفلة"
+}

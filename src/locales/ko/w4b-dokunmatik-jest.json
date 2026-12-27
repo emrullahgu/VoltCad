@@ -9,8 +9,11 @@
   "Dokunmatik jestler: kapalı": "터치 제스처: 끄기",
   "Büyüteç: araçta her dokunuşta": "돋보기: 도구 사용 중 모든 터치 시",
   "Büyüteç: araçta uzun basınca": "돋보기: 도구 사용 중 길게 누를 때",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "other": "선택: 객체 {n}개(길게 누르기: 추가 / 제거)" },
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "other": "선택: 객체 {n}개(길게 누르기: 추가 / 제거)"
+  },
   "Büyüteç iptal edildi — nokta konmadı": "돋보기가 취소되었습니다 — 점이 배치되지 않았습니다",
   "Dokunmatik gezinme": "터치 탐색",
-  "Sığdır": "전체 보기"
+  "Sığdır": "전체 보기",
+  "kâğıt\u0004Sığdır": "맞춤"
 }

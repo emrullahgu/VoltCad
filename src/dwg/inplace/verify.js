@@ -73,14 +73,14 @@ export function recordComparer(srcBytes, outBytes) {
 /** LibreDWG ile oku → {inv, ents: Map(tutamaç → varlık; model/kâğıt uzayı + blok içi), layers: Map(tutamaç → katman adı), error: dönüştürme hatası | null} */
 export function libredwgSnapshot(lib, bytes) {
   const inv = rereadDwg(lib, bytes, 0);
-  const ents = new Map(); const layers = new Map(); let error = null;
+  const ents = new Map(); const layers = new Map(); let error = null, textSize = null;
   if (!inv.fatal) {
     try {
       const ptr = lib.dwg_read_data(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), 0);
       if (!ptr) error = 'dwg_read_data';
       else {
         try {
-          const db = lib.convert(ptr);
+          const db = lib.convert(ptr); textSize = db.header?.TEXTSIZE ?? null;
           for (const l of db.tables?.LAYER?.entries || []) layers.set(String(l.handle).toUpperCase(), l.name);
           for (const e of db.entities || []) ents.set(String(e.handle).toUpperCase(), e);
           for (const b of db.tables?.BLOCK_RECORD?.entries || []) for (const e of b.entities || []) if (!ents.has(String(e.handle).toUpperCase())) ents.set(String(e.handle).toUpperCase(), e);
@@ -88,7 +88,7 @@ export function libredwgSnapshot(lib, bytes) {
       }
     } catch (err) { error = String(err?.message || err); }
   }
-  return { inv, ents, layers, error };
+  return { inv, ents, layers, error, textSize };
 }
 
 /** İki envanter arasındaki tür sayısı farkları: {TÜR: fark} */
@@ -123,6 +123,7 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
   if (got.inv.fatal) { P(N_('Yazılan DWG LibreDWG ile okunamadı (kod {code})'), { code: got.inv.error | 0 }); return { ok: false, problems }; }
   if (ref.error || got.error) { P(N_('LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}'), { msg: ref.error || got.error }); return { ok: false, problems }; }
   if ((got.inv.error | 0) !== (ref.inv.error | 0)) P(N_('LibreDWG hata kodu değişti: {a} → {b}'), { a: ref.inv.error | 0, b: got.inv.error | 0 });
+  { const w = expect.textSize ?? ref.textSize; if (got.textSize !== w) P(N_('$TEXTSIZE beklenen değerde değil: {got} (beklenen {exp})'), { got: got.textSize, exp: w }); }
   const added = expect.added || [], removed = expect.removed || [], modified = expect.modified || [];
   const objects = got.inv.numObjects;
   if (objects !== ref.inv.numObjects + added.length - removed.length) P(N_('Nesne sayısı beklenmedik: {got} (beklenen {exp})'), { got: objects, exp: ref.inv.numObjects + added.length - removed.length });
@@ -208,7 +209,7 @@ export function verifyContainer(srcBytes, outBytes, session) {
     }
     if (s._hs && s.handseed !== s._hs.value && s2.handseedInfo?.value !== s.handseed) P(N_('$HANDSEED güncellenmedi'));
     // diğer bölümler bayt bayt aynı (değiştirilenler hariç)
-    const changed = new Set(['AcDb:AcDbObjects', 'AcDb:Handles', ...(s._hs && s.handseed !== s._hs.value ? ['AcDb:Header', 'AcDb:AuxHeader'] : [])]);
+    const changed = new Set(['AcDb:AcDbObjects', 'AcDb:Handles', ...(s._hs && s.handseed !== s._hs.value ? ['AcDb:Header', 'AcDb:AuxHeader'] : []), ...(s.textSize != null ? ['AcDb:Header'] : [])]);
     for (const x of s.doc.sections) { if (changed.has(x.name)) continue; const y = d.section(x.name); if (!y || !same(x.data, y.data)) P(N_('Bölüm değişti: {name}'), { name: x.name }); }
     return { ok: !problems.length, problems, preserved, total: s.loc.size };
   }

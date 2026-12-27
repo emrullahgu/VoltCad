@@ -16,7 +16,7 @@ import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.j
 import { unitToMeter } from './calc.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { decodeAppName } from './dxfcompat.js';
-import { t, numLocale, getOutLang } from './i18n.js';
+import { t, numLocale, getOutLang, brokenDigits } from './i18n.js';
 import { formatN } from './scalelist.js';
 import { sheetMeta } from './projstruct.js';
 import { dateOut, todayIso } from './i18nout.js';
@@ -477,7 +477,7 @@ function rawNumber(n, ctx, depth) {
   if (n.key === 'SHEETCOUNT') return num(ctx.sheet?.count);
   return num(evalNode(n, ctx, undefined).text);
 }
-const num = (v) => { if (typeof v === 'number') return Number.isFinite(v) ? v : null; const s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return null; const x = Number(/,\d*$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(x) ? x : null; };
+const num = (v) => { if (typeof v === 'number') return Number.isFinite(v) ? v : null; if (brokenDigits(String(v ?? ''))) return null; const s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return null; const x = Number(/,\d*$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(x) ? x : null; };
 
 function exprValue(n, ctx, depth) {
   if (depth > 8) return null;
@@ -493,6 +493,7 @@ function exprValue(n, ctx, depth) {
 
 /** Güvenli dört işlem: sayılar, + − * / ^ ( ), tekli eksi; sqrt/abs/round/min/max/pi. Hatalıysa null */
 export function evalArithmetic(src) {
+  if (String(src).split(/[^\d.\s]+/).some(brokenDigits)) return null; // "10 20" 1020 değildir
   const s = String(src).replace(/\s+/g, '');
   let i = 0;
   const peek = () => s[i];
@@ -679,6 +680,34 @@ export function makeFid(taken = new Set()) {
   let id;
   do id = 'F' + Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 36 ** 3).toString(36).toUpperCase().padStart(3, '0'); while (taken.has(id));
   return id;
+}
+
+/**
+ * commit() başında: nesne ile onu gösteren alan birlikte kopyalandıysa kopyadaki alan kopya nesneyi izler (yoksa kopya odanın etiketi özgün odanın
+ * alanını yazmayı sürdürür). Yalnız biri kopyalandıysa bir şey değişmez: alan özgün nesneyi izler. changes yerinde güncellenir.
+ */
+export function followCopiedTargets(modelDoc, changes) {
+  const adds = (changes || []).filter((c) => c && c.before == null && c.after?._srcUid), seen = new Map();
+  const nth = (c) => { const n = seen.get(c.after._srcUid) || 0; seen.set(c.after._srcUid, n + 1); return n; }; // DİZİ: kaynağın kaçıncı kopyası
+  const text = [], target = new Map(); // kimlik → [kopya sırasıyla kopya nesneler]
+  for (const c of adds) {
+    const n = nth(c);
+    if (typeof c.after._fid === 'string') { if (!target.has(c.after._fid)) target.set(c.after._fid, []); target.get(c.after._fid)[n] = c; }
+    if (hasFields(c.after)) text.push([c, n]);
+  }
+  if (!target.size || !text.length) return;
+  let taken = null;
+  const fresh = new Map(); // kopya nesne → yeni kimlik
+  for (const [c, n] of text) for (const { h } of holdersOf(c.after)) {
+    if (typeof h._fld !== 'string') continue;
+    for (const id of referencedIds(h._fld)) {
+      const to = target.get(id)?.[n];
+      if (!to) continue;
+      if (!fresh.has(to)) { taken ||= takenFids(modelDoc); const f = makeFid(taken); taken.add(f); fresh.set(to, f); }
+      h._fld = h._fld.replace(/[A-Za-z0-9_-]+/g, (w) => (w === id ? fresh.get(to) : w));
+    }
+  }
+  for (const [c, f] of fresh) c.after._fid = f;
 }
 
 /**

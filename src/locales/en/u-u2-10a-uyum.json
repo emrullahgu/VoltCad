@@ -7,9 +7,9 @@
     "one": "{n} application data item on a layer, block or layout could not be written",
     "other": "{n} application data items on layers, blocks or layouts could not be written"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "one": "The parameters and actions of {n} dynamic block cannot be written: the block looks the same but becomes static in AutoCAD. To keep dynamic blocks, save the drawing as DXF in AutoCAD and work on that DXF in VoltCad.",
-    "other": "The parameters and actions of {n} dynamic blocks cannot be written: the blocks look the same but become static in AutoCAD. To keep dynamic blocks, save the drawing as DXF in AutoCAD and work on that DXF in VoltCad."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "one": "The parameters and actions of {n} dynamic block cannot be written: the block looks the same but becomes static in AutoCAD. To keep dynamic blocks, save the drawing as DXF in AutoCAD and work on that DXF in VoltCAD.",
+    "other": "The parameters and actions of {n} dynamic blocks cannot be written: the blocks look the same but become static in AutoCAD. To keep dynamic blocks, save the drawing as DXF in AutoCAD and work on that DXF in VoltCAD."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "one": "{n} application data item on a layer, block or layout cannot be written because it could not be read from the DWG.",

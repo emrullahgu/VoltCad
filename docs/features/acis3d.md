@@ -24,9 +24,9 @@ Uyarlama kaynağı: ezdxf `src/ezdxf/tools/crypt.py` ve `src/ezdxf/acis/{sat,sab
 
 | Komut / değişken | İşlev |
 |---|---|
-| **ACISRAPOR** (`ACISREPORT`, `ACISRAPORU`) | Çizimdeki ACIS varlıkları ve POLYFACE / ağlar: yer (model, pafta, blok), tür, tutamaç, katman, biçim (SAT/SAB), ACIS sürümü, yüz sayısı, çizilen, **desteklenmeyen** (türüyle: `spline ×3` …), üçgenlenemeyen, yaklaşık kenar, üçgen sayısı, durum. Araçlar menüsünde de vardır. |
-| **ACISTESS** (sistem değişkeni) | Yüz üçgenleme açı adımı, derece (1–30, varsayılan 5). Çizimle saklanır (`.vcad` docExt.sysvars). Küçük değer daha düzgün yüzey ve daha çok üçgen demektir. |
-| Rapor motoru kaynağı `acis` | `.vform` şablonlarında `"source": "acis"` ile aynı satırlar (alanlar yukarıdaki sütunlar). |
+| **ACISRAPOR** (`ACISREPORT`, `ACISRAPORU`) | Çizimdeki ACIS varlıkları ve POLYFACE / ağlar: yer (model, pafta, blok), tür, tutamaç, katman, biçim (SAT/SAB), yüz sayısı, çizilen, **desteklenmeyen** (türüyle: `spline ×3` …), üçgenlenemeyen, yaklaşık kenar, üçgen sayısı, durum. Menü: **Araçlar → Bakım ve tanılama → ACIS / POLYFACE raporu**. |
+| **ACISTESS** (sistem değişkeni) | Yüz üçgenleme açı adımı, derece (1–30, varsayılan 5). Çizimle saklanır (`.vcad` `docExt.actrec.sysvars`). Küçük değer daha düzgün yüzey ve daha çok üçgen demektir. |
+| Rapor motoru kaynağı `acis` | `.vform` şablonlarında `"source": "acis"` ile aynı satırlar. Alanlar yukarıdaki sütunlardır; pencerede gösterilmeyen **ACIS sürümü** (`version`) ve **Alan** (`area`) da kullanılabilir. |
 
 3B görünüm açıldığında (3B düğmesi) ACIS katıları ve POLYFACE ağları kendiliğinden çizilir; açılış iletisinden sonra "N ACIS katısı, M POLYFACE/ağ çizildi — K yüz çizilemedi (ACISRAPOR)" özeti gösterilir. Görsel stiller, Z / keyfi kesit düzlemi ve kapakları, 3B ölçüm köşe yakalama, 3DEXPORT/STLOUT, KESIT2B/FLATSHOT bu geometriyi de görür (hepsi `collect3D` üzerinden).
 
@@ -75,7 +75,7 @@ Yüz normali = yüzey normali × (yüz `reversed` ise −1). Halka yönü ACIS k
 
 ## Üçgenleme
 
-1. **Kenarlar** bir kez örneklenir (komşu yüzler aynı sınır noktalarını paylaşır). Doğru: iki uç. Elips/daire: başlangıç ve bitiş köşesinin açısından, kenar yönüne göre (`forward`: açı artar, eğri normaline göre saat yönü tersine) en çok `θ = ACISTESS` adımla; mutlak tolerans verilirse `θ ≤ 2·acos(1 − tol/R)`. Başlangıç = bitiş köşesi ise tam daire. `intcurve` (spline kesişim eğrisi) kenarlar uçları arasında doğru parçasıyla yaklaşılır ve "yaklaşık kenar" sayılır.
+1. **Kenarlar** bir kez örneklenir (komşu yüzler aynı sınır noktalarını paylaşır). Doğru: iki uç. Elips/daire: başlangıç ve bitiş köşesinin açısından, kenar yönüne göre (`forward`: açı artar, eğri normaline göre saat yönü tersine) en çok `θ = ACISTESS` adımla; mutlak tolerans verilirse `θ ≤ 2·acos(1 − tol/R)`. Başlangıç = bitiş köşesi ise tam daire. `intcurve` (spline kesişim eğrisi) kenarlar kayıttaki yaklaşık B-spline ile örneklenir. B-spline yoksa ya da eğri kenarın köşelerinden geçmiyorsa uçlar arasında doğru parçası kullanılır ve kenar "yaklaşık kenar" sayılır.
 2. **Parametre düzlemi**: halka noktaları `(u, v)`'ye taşınır; periyodik yönde açı sürekli açılır, tekil noktalar (kutup, tepe) önceki ve sonraki u değeriyle iki kez yazılır. Sarım sayısı `(ku, kv)` sıfır olan halkalar büzülebilir (dış sınır / delik), olmayanlar çevreseldir.
 3. **Bölge**: iki çevresel halka (silindir şeridi, küre kuşağı, delik yüzü) `u = u_s` dikişinde kesilip tek çokgene birleştirilir; tek çevresel halka yüzeyin sınır kotuna kapatılır (koni tepesi, küre kutbu; taraf yüz yönünden). Dikiş, büzülebilir halkaların kapsamadığı en geniş açı aralığının ortasına konur. Kapalı yüzeyde (küre, tor) yalnız delik varsa dış sınır tüm parametre alanıdır; halkasız küre / tor yüzü tam yüzeydir. Açık yüzeyde (düzlem, silindir, koni) en büyük alanlı halka dış sınırdır (yön hatasına dayanıklı).
 4. **Izgara üçgenleme**: bölge, açı adımı boyutundaki parametre ızgarasının hücrelerine Sutherland–Hodgman ile kırpılır (dışbükey hücreye kırpma, içbükey çokgende de alanı korur) ve her hücre Earcut ile (three.js) üçgenlenir. Doğrusal yönde (silindir / koni üreteçleri) yalnız u şeritleri kullanılır. Tor'da u adımı `√((R + r)/r)` ile sıklaştırılır (iki yönde eşit kiriş hatası). Uzun ince "yelpaze" üçgenleri kullanılmaz; bunlar eğri yüzeyde katlanarak alanı büyütür (Schwarz feneri etkisi).

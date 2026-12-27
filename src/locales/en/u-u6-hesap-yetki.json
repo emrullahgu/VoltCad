@@ -203,7 +203,7 @@
   "Onay ver": "Give consent",
   "Silme parolanızı ister; tarayıcınızda hesap sunucusunun sayfasında yapılır. Sildikten sonra burada çıkış yapın.": "Deletion requires your password and is done in your browser on the account server page. Sign out here afterwards.",
   "Tarayıcıda hesabımı sil": "Delete my account in browser",
-  "Ekipten ayrıldınız; planınızı görmek için HESAP → Yenile kullanın": "You have left the team; use HESAP → Refresh to see your plan",
+  "Ekipten ayrıldınız; planınızı görmek için HESAP → Yenile kullanın": "You have left the team; use ACCOUNT → Refresh to see your plan",
   "Sahipliği devret": "Transfer ownership",
   "{email} ekibin sahibi olacak, siz yönetici olarak kalacaksınız. Geri almak için yeni sahibin sahipliği size devretmesi gerekir.": "{email} will become the team owner and you will remain an administrator. To undo this, the new owner must transfer ownership back to you.",
   "Devret": "Transfer",

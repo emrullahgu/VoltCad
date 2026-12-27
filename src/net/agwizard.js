@@ -18,14 +18,14 @@ import { newPanel, computeProject } from '../panel.js';
 import { buildNetModel, normalizeNet, modelSummary, SOURCE_KINDS, EARTHING, natural } from './model.js';
 import { analyze, suggestModes, NORMAL_MODE } from './opmodes.js';
 import { scAnalyze } from './shortcircuit.js';
-import { dimensionProject, applyDimension, summaryText as dimSummaryText, normalizeDimSettings } from './dimension.js';
+import { dimensionProject, applyDimension, selectivityNames, summaryText as dimSummaryText, normalizeDimSettings } from './dimension.js';
 import { scanFaults, prepareFaultSim, deviceResolver } from './faultsim.js';
 import { vfdRows, vfdSummary } from './vfdload.js';
 import { projectBusways } from './busway.js';
 import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
 import { modePages, layerHex } from './views.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 
 export const WIZ_VERSION = 1;
@@ -50,7 +50,7 @@ export const CIRCUIT_DEFAULTS = Object.freeze({
   diger: { phase: 'auto', cos: 0.9, S: 2.5, curve: 'C', rcd: true },
 });
 /** Devre satırına geçirilen ek alanlar (pano cetveli alanları; değer olduğu gibi kopyalanır) */
-const ROW_PASS = ['eta', 'kst', 'start', 'loadType', 'pfIn', 'vfdSpec', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'n', 'Spe', 'mat', 'busway', 'rcdIdn', 'rcdType'];
+const ROW_PASS = ['eta', 'kst', 'start', 'loadType', 'rcd6dc', 'pfIn', 'vfdSpec', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'n', 'Spe', 'mat', 'busway', 'rcdIdn', 'rcdType'];
 const FEEDER_PASS = ['Spe', 'SN', 'n', 'mat', 'busway', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock'];
 
 /** Varsayılan sihirbaz girdisi */
@@ -67,7 +67,7 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
 
 // ---------------------------------------------------------------- normalleştirme
 function normCircuit(c, i) {
@@ -307,7 +307,7 @@ export function wizardReport(B, { dim = null, catalog = null, lfSettings = null 
 function summarizeSel(pairs = []) {
   const by = { tam: 0, kısmi: 0, yok: 0, bilinmiyor: 0 };
   for (const p of pairs || []) by[p.level] = (by[p.level] || 0) + 1;
-  return { pairs: (pairs || []).length, ...by };
+  return { pairs: (pairs || []).length, ...by, names: selectivityNames(pairs, { out: true }) };
 }
 
 /** Rapor özetinden okunur satırlar (komut satırı / iletişim kutusu / CSV) */
@@ -319,7 +319,7 @@ export function reportLines(rep) {
   for (const md of rep.modes || []) L.push(tOut('Mod "{name}": enerjili {kWOn} kW, enerjisiz {off} devre{v1}', { name: md.name, kWOn: nf(md.kWOn, 1), off: md.off, v1: md.parallel ? tOut(', paralel çalışma') : '' }));
   if (rep.sc?.error) L.push(tOut('Kısa devre: hesaplanamadı ({error})', { error: rep.sc.error }));
   else if (rep.sc) L.push(tOut('Kısa devre (IEC 60909-0): en büyük I"k3 {v1} · en küçük I"k1 {v2}', { v1: rep.sc.maxIk3 ? `${nf(rep.sc.maxIk3.kA, 2)} kA (${rep.sc.maxIk3.bus})` : '—', v2: rep.sc.minIk1 ? `${nf(rep.sc.minIk1.kA, 3)} kA (${rep.sc.minIk1.node})` : '—' }));
-  if (rep.dimension) L.push(tOut('BOYUTLANDIR: {text} · seçicilik: {tam} tam, {v1} kısmi, {yok} yok', { text: rep.dimension.counts ? dimSummaryText(rep.dimension, true) : rep.dimension.text, tam: rep.dimension.selectivity.tam, v1: rep.dimension.selectivity['kısmi'], yok: rep.dimension.selectivity.yok }));
+  if (rep.dimension) L.push(tOut('BOYUTLANDIR: {text} · seçicilik: {tam} tam, {v1} kısmi, {yok} yok', { text: rep.dimension.counts ? dimSummaryText(rep.dimension, true) : rep.dimension.text, tam: rep.dimension.selectivity.tam, v1: rep.dimension.selectivity['kısmi'], yok: rep.dimension.selectivity.yok }), ...(rep.dimension.selectivity.names || []).map((x) => `  ${x.label}: ${x.list.join('; ')}`));
   if (rep.faultsim?.error) L.push(tOut('Arıza simülasyonu: {error}', { error: rep.faultsim.error }));
   else if (rep.faultsim) L.push(tOut('Arıza simülasyonu ({mode}): {nodes} düğüm, {nonSelective} seçici olmayan, {noTrip} açmayan, {noData} veri eksik', { mode: rep.faultsim.mode, nodes: rep.faultsim.nodes, nonSelective: rep.faultsim.nonSelective, noTrip: rep.faultsim.noTrip, noData: rep.faultsim.noData }));
   if (rep.vfd?.error) L.push(tOut('VFD yükleri: {error}', { error: rep.vfd.error }));

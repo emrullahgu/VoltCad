@@ -63,6 +63,9 @@ birleştirilince bu test kırmızıya döner: **birleştirme denetim listesinin 
   kendi bölümüne sayılır (basitleştirilmiş BM25F). Başlık her bölüme eklenseydi, başlığı sorguya uyan belgenin kısa
   ve konu dışı bölümleri (BM25 kısa bölümü kayırır) konuyu asıl anlatan bölümlerin önüne geçerdi. Sorgu
   sözcüklerinin tamamını içeren bölüm kapsama çarpanıyla öne geçer. Aynı dosyadan en çok 2 sonuç döner.
+- **Komut adı:** sorgu büyük harfli tek bir komut adıysa (`DIST`; F1 ve ajan böyle arar) önce komutun adıyla geçtiği bölümler
+  gelir, komut listesinde ya da satır başında anlatanlar en öndedir. Bunun için dizinde kök kesmesi uygulanmayan `!ad`
+  anahtarları vardır; yalnız kökle arama DIST'i `dist-electron` ile karıştırırdı.
 - Eşit puanda dizin sırası kullanılır. Aynı sorgu her zaman aynı sonucu verir.
 
 ## Kabul ölçütleri (Dalga 4 planı §3)

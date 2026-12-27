@@ -1,6 +1,6 @@
 {
-  "Bakım katsayısı 0 ile 1 arasında olmalı": "Il fattore di manutenzione deve essere compreso tra 0 e 1",
-  "Bakım katsayısı verilmedi, MF = 1 alındı": "Nessun fattore di manutenzione indicato, si assume MF = 1",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Il fattore di manutenzione deve essere compreso tra 0 e 1",
+  "Bakım faktörü verilmedi, MF = 1 alındı": "Nessun fattore di manutenzione indicato, si assume MF = 1",
   "Gözlemci yönü +1 ya da −1 olmalı": "La direzione dell'osservatore deve essere +1 o −1",
   "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "L'array delle direzioni dell'osservatore ha {n} elementi; deve essere uguale al numero di carreggiate ({m})",
   "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "Altezza e distanza dell'osservatore devono essere positive",

@@ -18,11 +18,11 @@ import { msModelView, msPaperView, msSeen } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin, commitMspaceView, adoptMspace, lastVpOf } from '../layout/mspace.js';
 import { leaveMax } from '../layout/spaceview.js';
 import { syncTransDims, rebindTransDims } from '../layout/transdim.js';
-import { scalePicker } from './scalelist.js';
+import { scalePicker, showName } from './scalelist.js';
 import { modelVports } from './tiles.js';
 import { isReviewActive } from './review.js';
 import { layoutPageUnitMm } from '../plot/layoutpage.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc, decimalSep } from '../i18n.js';
 
 /** Yeni pencerelerin katmanı: çizdirilmez (VoltCAD çerçeveyi hiç çizdirmez; bayrak dosyayı başka programda açanlar içindir) */
 export const VP_LAYER = 'PENCERE';
@@ -120,7 +120,7 @@ function askPoly(ed, z, title, done, first = null) {
   const finish = () => { if (pts.length < 3) { say(t('En az 3 nokta gerekli'), true); return; } z.base = z.preview = undefined; done(pts); };
   const next = () => prompt(ed, z, pts.length ? t('Sonraki noktayı belirtin') : t('Başlangıç noktasını belirtin'), { title, keywords: pts.length > 1 ? [PLINE_KEYS.close, PLINE_KEYS.undo] : [],
     onPoint: (p) => { pts.push([p[0], p[1]]); next(); }, onEnter: () => { if (pts.length) finish(); else ed.finishTool(); return true; },
-    onKeyword: (id) => { if (id === 'close') finish(); else { pts.pop(); next(); } return true; } });
+    onKeyword: (id) => { if (id === 'close') finish(); else { pts.pop(); ed.lastPoint = pts.at(-1); next(); } return true; } });
   next();
 }
 /** n pencere: düzen, sonra alan (Sığdır ya da iki köşe) */
@@ -143,7 +143,7 @@ paperTool('mview', (ed, z) => {
     onKeyword: (id) => {
       if (id === 'fit') { addVps(pd, [fitBox()]); ed.finishTool(); }
       else if (id === 'on') state(t('Pencereyi aç'), (v) => { if (!vpOff(v)) return false; v.off = false; });
-      else if (id === 'off') state(t('Pencereyi kapat'), (v) => { if (vpOff(v)) return false; v.off = true; });
+      else if (id === 'off') state(tc('görünüm penceresi', 'Pencereyi kapat'), (v) => { if (vpOff(v)) return false; v.off = true; });
       else if (id === 'lock') prompt(ed, z, t('Pencere görünümü kilitlensin mi?'), { title, or: false, inputKind: 'keyword', keywords: ONOFF, default: 'on', onKeyword: (k) => { state(k === 'on' ? t('Pencereyi kilitle') : t('Pencere kilidini aç'), (v) => { if (vpLocked(v) === (k === 'on')) return false; v.locked = k === 'on'; }); return true; } });
       else if (id === 'object') askObjects(ed, z, { title, text: t('Pencereye dönüşecek kapalı nesneyi seçin'), filter: (it) => clipCandidate(it?.e), onDone: (ids) => {
         const e = pd.items.get(ids[0])?.e;
@@ -249,7 +249,7 @@ paperTool('mvsetup', (ed, z) => {
   /** b noktası (pencerede) kâğıtta istenen yere gelecek biçimde görünüm kaydırılır */
   const shift = (vp, dx, dy) => { const k = vpMap(vp).k; editVps(pd, t('Pencereleri hizala'), [vp], (v) => { v.displayCenter = { ...v.displayCenter, x: (v.displayCenter?.x || 0) - dx / k, y: (v.displayCenter?.y || 0) - dy / k }; }); };
   const target = (next) => prompt(ed, z, t('Kaydırılacak penceredeki noktayı belirtin'), { title, onPoint: (q) => { const vp = ed.viewportAt(q[0], q[1]); if (!vp) say(t('Pencere bulunamadı'), true); else if (vpLocked(vp)) say(t('Pencere kilitli — görünüm kaydırılamaz'), true); else next(vp, q); } });
-  const align = () => prompt(ed, z, t('Hizalama seçeneğini girin'), { title, or: false, inputKind: 'keyword', keywords: Object.values(ALIGN), onEnter: () => { main(); return true; }, onKeyword: (id) => {
+  const align = () => prompt(ed, z, tc('pencere', 'Hizalama seçeneğini girin'), { title, or: false, inputKind: 'keyword', keywords: Object.values(ALIGN), onEnter: () => { main(); return true; }, onKeyword: (id) => {
     if (id === 'rot') { pickOne(ed, z, title, (vp) => askTwist(ed, z, title, vp)); return true; }
     prompt(ed, z, t('Baz noktasını belirtin'), { title, onPoint: (a) => {
       z.base = () => a; z.preview = (ctx, r, c) => { ctx.setLineDash([6, 4]); linePath(ctx, r, [a, c]); ctx.setLineDash([]); };
@@ -282,6 +282,7 @@ registerCommand(['MVSETUP', 'PENCEREDUZENLE'], 'mvsetup');
 /** Ölçünün gösterdiği değer alan değişince aynı kalır (DIMLFAC 1/s olur); bağı da öteki alana çevrilir. s: hedef / kaynak boy */
 function dimSpace(e, s, paper, vp) {
   if (e.type !== 'DIMENSION' || !e._native || e._xf || !(s > 0)) return;
+  const tracked = e._dassoc?.r?.some((x) => x?.f != null);
   if (dimKind(e) !== 'ang') e._lfac = +((e._lfac || 1) / s).toPrecision(12);
   const r = e._dassoc?.r, n = dimSlots(e).length;
   if (paper) { // z: katsayıya uygulanmış oran — bağ kurulurken ikinci kez çarpılmasın (transdim.js TRANS.scale)
@@ -291,6 +292,8 @@ function dimSpace(e, s, paper, vp) {
     if (vp && r.some(Boolean) && r.every((x) => !x || x.v === vp.uid)) e._dassoc = { v: 1, r: r.map((x) => { if (!x) return null; const { v, z, f, ...q } = x; void v; void z; void f; return q; }) };
     else delete e._dassoc;
   }
+  // pencere oranı izlenmeyen ölçüde (yarıçap, bağsız) katsayı ölçünün kendi değeridir: stil yeniden uygulanınca eski değere dönmesin
+  if (dimKind(e) !== 'ang' && !tracked && !e._dassoc?.r?.some((x) => x?.f != null)) e._dovr = { ...(e._dovr || {}), DIMLFAC: e._lfac };
 }
 /** Nesneleri kâğıt ↔ model alanı arasında, ekrandaki yerleri ve boyları değişmeden taşır; iki belgede bağlı tek adım */
 export function changeSpace(from, to, ids, m, label = t('Alan değiştir'), vp = null) {
@@ -415,8 +418,8 @@ function status() {
   if (st.key === key && st.vp === vp && st.list === md()._scaleList) return;
   st.key = key; st.vp = vp; st.list = md()._scaleList;
   const list = scaleListOf(md()), selected = list.find((s) => Math.abs(scaleN(s) / cur - 1) < 1e-9);
-  const options = list.map((s) => h.h('option', { value: String(scaleN(s)) }, s.name));
-  if (!selected) options.push(h.h('option', { value: String(cur) }, scaleName(vp)));
+  const options = list.map((s) => h.h('option', { value: String(scaleN(s)) }, showName(s)));
+  if (!selected) options.push(h.h('option', { value: String(cur) }, scaleName(vp).replace(',', decimalSep())));
   st.sel.replaceChildren(...options, h.h('option', { value: '' }, t('Özel…')));
   st.sel.value = String(selected ? scaleN(selected) : cur); st.sel.disabled = vpLocked(vp);
   st.lock.textContent = vpLocked(vp) ? t('Kilitli') : t('Kilitsiz');
@@ -439,7 +442,7 @@ function buildStatus(host) {
 }
 
 // ---------------------------------------------------------------- alanlar arası ölçü: pencere ya da model değişince yeniden kurulur
-registerCommitHook(({ doc }) => { syncTransDims(doc._model || doc); if (H()?.app?.mspace) adoptMspace(H()); });
+registerCommitHook(({ doc, kind, op }) => { syncTransDims(doc._model || doc, doc._model ? {} : { kind, op }); if (H()?.app?.mspace) adoptMspace(H()); });
 registerLoadHook((db, doc) => { setEditingViewport(doc, null); rebindTransDims(doc); });
 
 // ---------------------------------------------------------------- uygulama bağlantıları

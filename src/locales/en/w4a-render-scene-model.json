@@ -87,5 +87,5 @@
   "Çizim birimi geçersiz": "Invalid drawing unit",
   "Kamera konumu ile hedefi aynı": "Camera position and target are the same",
   "Render kamerası okunamadı": "Could not read the render camera",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: must be an integer from 1 to {max}"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: must be an integer from 1 to {max}"
 }

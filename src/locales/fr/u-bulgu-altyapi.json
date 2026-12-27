@@ -1,0 +1,13 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "La valeur Iz′ = {iz} A saisie manuellement appartenait au câble précédent et a été supprimée. Pour un conducteur en aluminium ou un câble absent du tableau, saisissez la nouvelle valeur.",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "Transformateur en surcharge : puissance appelée des tableaux alimentés ({list}) {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "Puissance du transformateur non vérifiable : puissance appelée des tableaux alimentés ({list}) {S} kVA > Sr {Sr} kVA ; puissance active {P} kW, le résultat dépend de la compensation",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "Choisissez un transformateur plus puissant, réduisez la charge ou définissez le second transformateur avec AGMODELI",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "Vérifiez la charge avec compensation à l’aide de YUKAKISI ou choisissez un transformateur plus puissant",
+  "{n} sembol linye güzergâhının dışında": "{n} symbole(s) hors du parcours du circuit",
+  "güzergâh pano sembolüne varmıyor": "le parcours n’atteint pas le symbole du tableau",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L n’est pas la longueur réelle de la ligne ; redessinez le parcours avec DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Symboles non atteints par le parcours",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Les parcours dessinés par le programme atteignent tous les symboles de leurs circuits.",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "Le réglage enregistré du jeu de barres « {bus} » n’existe plus dans le modèle (tableau supprimé ou renommé)"
+}

@@ -37,9 +37,9 @@ export const OUT_UNITS = {
 
 /** Desteklenen biçimler. unit: varsayılan çıktı birimi; fixedUnit: değiştirilemez (glTF: metre) */
 export const FORMATS = {
-  glb: { label: 'glTF ikili (.glb)', ext: 'glb', mime: 'model/gltf-binary', unit: 'm', fixedUnit: true, lines: true },
+  glb: { label: t('glTF ikili (.glb)'), ext: 'glb', mime: 'model/gltf-binary', unit: 'm', fixedUnit: true, lines: true },
   gltf: { label: t('glTF (.gltf, gömülü tek dosya)'), ext: 'gltf', mime: 'model/gltf+json', unit: 'm', fixedUnit: true, lines: true },
-  stl: { label: 'STL ikili (.stl)', ext: 'stl', mime: 'model/stl', unit: 'mm', lines: false },
+  stl: { label: t('STL ikili (.stl)'), ext: 'stl', mime: 'model/stl', unit: 'mm', lines: false },
   stla: { label: 'STL ASCII (.stl)', ext: 'stl', mime: 'model/stl', unit: 'mm', lines: false },
   obj: { label: 'Wavefront OBJ + MTL (.obj)', ext: 'obj', mime: 'model/obj', unit: 'mm', lines: true },
   '3mf': { label: t('3MF — 3B baskı (.3mf)'), ext: '3mf', mime: 'model/3mf', unit: 'mm', lines: false },

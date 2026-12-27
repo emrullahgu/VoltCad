@@ -20,7 +20,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `SCHEMGEN`, `SEMAURET`, `SEMAOLUSTUR` | Diyalog: pano seçimi, pafta adı öneki (varsayılan `SEMA-`), ilk sayfa no, sayfa açıklaması, işlev yapısı (`=`), "her pano yeni sayfadan", "motor dışı devreleri besleme makrosuyla üret"; devre tablosu (kural, makro, sütun önizlemesi; elle yol verme ve sürücü seçimi); mevcut SEMAURET sayfalarının durumu (kilitli / elle değişmiş → korunur); **Kural tablosu (JSON)**. "Üret" → sayfalar üretilir, özet: sayfa / devre sayısı, korunan sayfalar, atlanan devreler, kalan çapraz referans bulguları |
 | `SCHEMLOCK`, `SEMAKILIT` | Etkin SEMAURET paftasını kilitler / kilidi açar (tek geri alma adımı, paftanın kendi geri alma yığınında). Kilit açılınca geçerli içerik yeni taban olur: sonraki üretimde sayfa yenilenir |
 
-Araçlar ▾ menüsünde iki komutun karşılığı vardır.
+İki komut da **Elektrik → Şema ve cihaz** menüsündedir.
 
 ## Kural tablosu
 Varsayılan (`DEFAULT_RULES`; ilk eşleşen kazanır):

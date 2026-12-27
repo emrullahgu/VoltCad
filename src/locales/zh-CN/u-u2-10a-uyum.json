@@ -5,8 +5,8 @@
   "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
     "other": "图层、块或布局上的 {n} 项应用程序数据无法写入"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "other": "{n} 个动态块的参数和动作无法写入：块的外观不变，但在 AutoCAD 中将变为静态块。要保留动态块，请在 AutoCAD 中将图形另存为 DXF，然后在 VoltCad 中使用该 DXF。"
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "other": "{n} 个动态块的参数和动作无法写入：块的外观不变，但在 AutoCAD 中将变为静态块。要保留动态块，请在 AutoCAD 中将图形另存为 DXF，然后在 VoltCAD 中使用该 DXF。"
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "other": "图层、块或布局上的 {n} 项应用程序数据无法写入，因为未能从 DWG 中读取。"

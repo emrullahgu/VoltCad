@@ -3,7 +3,7 @@
 import { PdfDoc } from '../pdfdoc.js';
 import { toCsv } from '../xlsx.js';
 import { waterfallGroups, yieldIncomplete } from './yield.js';
-import { tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { pctOut, dateOut } from '../i18nout.js';
 
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
@@ -62,7 +62,7 @@ export function yieldReportModel(res, self = null, o = {}) {
   wfRows.push({ cells: [tOut('Şebekeye verilen'), '', f(res.waterfall[0].kWh - A.E_grid, 0), f(res.waterfall[0].kWh > 0 ? 100 * (1 - A.E_grid / res.waterfall[0].kWh) : 0, 2), f(A.E_grid, 0)], bold: true });
   const groups = waterfallGroups(res.waterfall);
   const lossRows = [
-    [tOut('Kirlenme'), Array.isArray(Lo.soiling_pct) ? tOut('aylık: {v} %', { v: Lo.soiling_pct.map((x) => f(x, 1)).join(' / ') }) : `${pctOut(f(Lo.soiling_pct, 2))}`],
+    [tOut('Kirlenme'), Array.isArray(Lo.soiling_pct) ? tOut('aylık: %{v}', { v: Lo.soiling_pct.map((x) => f(x, 1)).join(' / ') }) : `${pctOut(f(Lo.soiling_pct, 2))}`],
     [tOut('Modül kalitesi'), `${pctOut(f(Lo.quality_pct, 2))}`], ['LID', `${pctOut(f(Lo.lid_pct, 2))}`], [tOut('Yaşlanma'), tOut('%{degradation_pct_yr}/yıl (yıl {year})', { degradation_pct_yr: f(Lo.degradation_pct_yr, 2), year: Lo.year || 1 })],
     [tOut('Uyumsuzluk'), `${pctOut(f(Lo.mismatch_pct, 2))}`], [tOut('Diğer DC'), `${pctOut(f(Lo.otherDc_pct, 2))}`],
     [tOut('DC kablo (STC)'), `${pctOut(f(Lo.dcWiring_pct, 2))}${Lo.dcWiringSource ? ` (${Lo.dcWiringSource})` : ''}`], [tOut('AC kablo (anma)'), `${pctOut(f(Lo.acWiring_pct, 2))}${Lo.acWiringSource ? ` (${Lo.acWiringSource})` : ''}`],
@@ -168,7 +168,7 @@ export function yieldXlsxSheets(res, self = null, model = null, { hourlyLoad = n
   const m = model || yieldReportModel(res, self);
   const A = res.annual;
   const sheets = [];
-  sheets.push({ name: tOut('Özet'), rows: [[tOut('Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })])], widths: [44, 50] });
+  sheets.push({ name: tOut('Özet'), rows: [[tcOut('veri', 'Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })])], widths: [44, 50] });
   sheets.push({ name: tOut('Aylık'), freeze: true, rows: [[tOut('Ay'), 'GHI kWh/m²', 'POA kWh/m²', tOut('T hava °C'), 'DC kWh', 'AC kWh', tOut('Şebeke kWh'), 'Yf kWh/kWp', 'PR'],
     ...res.monthly.map((x) => [ayOut(x.month), r3(x.H_ghi), r3(x.H_poa), r3(x.tAir), r3(x.E_dc), r3(x.E_ac), r3(x.E_grid), r3(x.Yf), r4(x.PR)]),
     [tOut('Yıl'), r3(A.H_ghi), r3(A.H_poa), '', r3(A.E_dc), r3(A.E_ac), r3(A.E_grid), r3(A.Yf), r4(A.PR)]] });

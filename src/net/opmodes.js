@@ -17,7 +17,7 @@
 //   - PEN bir kez N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez (TN-S'nin aşağısında TN-C olamaz) →
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
 import { natural, resolveBus, switchList, incomerSwitches, netLabel, sourceKindOut } from './model.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tc, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -41,9 +41,9 @@ export const CLAUSE = {
 };
 const TN_RANK = { 'TN-C': 0, 'TN-C-S': 1, 'TN-S': 2 };
 const isTN = (s) => s in TN_RANK;
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(), d));
 /** CSV'ye yazılan sayı: çıktı dili (sayı biçimi başlıklarla aynı dilde) */
-const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 
 /** Kayıtlı modu yoksa örtük normal mod */
 export const NORMAL_MODE = Object.freeze({ id: '_normal', name: t('Normal (şalterlerin normal durumu)'), kind: 'normal', sw: Object.freeze({}), allowParallel: false, active: true, implicit: true });
@@ -56,6 +56,12 @@ export function switchState(M, mode, id) {
 }
 /** Dal modda iletiyor mu (tüm şalterleri kapalı) */
 export const branchClosed = (M, mode, bid) => M.branches.get(bid).switches.every((s) => switchState(M, mode, s) === 'closed');
+
+/** FV / batarya eviricisi, adasında başka kaynak (şebeke, trafo, jeneratör, KGK) varsa onu izler: gerilim kaynağı değildir. Tek başınaysa adayı o besler. */
+export function followsGrid(M, T, id) {
+  const conv = (x) => ['pv', 'storage'].includes(M.nodes.get(x)?.srcKind);
+  return conv(id) && T.islands.some((I) => I.sources.includes(id) && I.sources.some((x) => !conv(x)));
+}
 
 /**
  * Mod başına topoloji.
@@ -72,7 +78,7 @@ export function topology(M, mode = NORMAL_MODE) {
   // kilitli şalter: durumu modla değiştirilemez
   for (const [id, v] of Object.entries(mode.sw || {})) {
     const s = M.switches.get(id);
-    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? t('açık') : t('kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? t('açılıyor') : t('kapatılıyor')}`, [id]);
+    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? t('açılıyor') : t('kapatılıyor')}`, [id]);
   }
   // adalar
   const islandOf = new Map(), islands = [];
@@ -101,7 +107,8 @@ export function topology(M, mode = NORMAL_MODE) {
     islands.push(I);
   }
   // kaynaklardan ağaç (çok kaynaklı BFS)
-  const parent = new Map(), seen = new Set(M.sources), q = [...M.sources];
+  // şebekeyi izleyen evirici (FV, batarya) besleme ağacının kökü değildir: bağlı olduğu panonun üst panosu, şalterleri ve topraklama sistemi değişmez
+  const roots = M.sources.filter((s) => !followsGrid(M, { islands }, s)), parent = new Map(), seen = new Set(roots), q = [...roots];
   const reversed = [];
   for (let i = 0; i < q.length; i++) {
     const k = q[i];
@@ -357,7 +364,7 @@ export function modeMatrix(M, modes = modesOf(M, { all: true }), { circuits = fa
   return switchList(M, { circuits }).map((sw) => ({ sw, cells: modes.map((m) => ({ state: switchState(M, m, sw.id), explicit: m.sw?.[sw.id] != null })) }));
 }
 
-const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
+const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });
 /** İşletme modları raporu (';' ayraçlı, UTF-8 BOM) */
 export function modesCsv(M, A = analyze(M)) {
   const modes = A.modes;
@@ -372,7 +379,7 @@ export function modesCsv(M, A = analyze(M)) {
   }
   rows.push([], [tOut('CEP (merkezi topraklama noktası)'), A.earthing.cep ? netLabel(M, A.earthing.cep) : '—'], []);
   rows.push([tOut('ŞALTER × MOD MATRİSİ')], [tOut('Şalter'), tOut('Rol'), tOut('Kutup'), ...modes.map((m) => m.name)]);
-  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? tOut('AÇIK') : tOut('kapalı')) + (c.explicit ? '' : tOut(' (normal)')))]);
+  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? tcOut('şalter', 'AÇIK') : tcOut('şalter', 'kapalı')) + (c.explicit ? '' : tOut(' (normal)')))]);
   rows.push([], [tOut('MOD ÖZETİ')], [tOut('Mod'), tOut('Tür'), tOut('Devredeki kaynaklar'), tOut('Enerjili kW'), tOut('Enerjisiz kW'), tOut('Enerjisiz devre'), tOut('Paralel'), tOut('Ada')]);
   for (const m of modes) {
     const T = A.topo.get(m.id);

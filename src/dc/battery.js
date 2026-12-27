@@ -153,7 +153,7 @@ export function sizeBattery(p = {}) {
   const periods = (p.periods || []).filter((x) => x && numOr(x.M) > 0 && numOr(x.A) != null);
   if (!periods.length) errors.push(t('Görev çevriminde en az bir periyot (akım, süre > 0) olmalı'));
   // akımı girilmiş ama süresi geçersiz periyot sessizce atlanırsa akü küçük seçilir
-  const bad = (p.periods || []).findIndex((x) => x && ((numOr(x.A) > 0 && !(numOr(x.M) > 0)) || (numOr(x.M) > 0 && numOr(x.A) == null)));
+  const bad = (p.periods || []).findIndex((x) => x && ((numOr(x.A) > 0 && !(numOr(x.M) > 0)) || (numOr(x.M) > 0 && numOr(x.A) == null) || (x.A != null && x.A !== '' && numOr(x.A) == null)));
   if (bad >= 0) errors.push(t('{n}. periyot: akım ve süre birlikte girilmeli (süre > 0)', { n: bad + 1 }));
   if (p.random && numOr(p.random.A) > 0 && !(numOr(p.random.M) > 0)) errors.push(t('Rastgele yükün süresi pozitif olmalı'));
   if (p.random && numOr(p.random.A) < 0) errors.push(t('Rastgele yükün akımı negatif olamaz'));

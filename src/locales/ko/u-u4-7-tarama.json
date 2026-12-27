@@ -11,7 +11,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "패턴 이름(SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "패턴 축척 <{v}>:",
   "Desen açısı (°) <{v}>:": "패턴 각도(°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — 경계 {n}개. 내부 점을 클릭하거나 닫힌 객체 선택, Enter: 적용 · DE=패턴 PL=팔레트 OL=축척 AC=각도 G=명령 취소{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — 경계 {n}개. 내부 점을 클릭하거나 닫힌 객체 선택, Enter: 적용 · P=패턴 PL=팔레트 SC=축척 AN=각도 U=명령 취소{hint}",
   "Tarama oluşturulamadı": "해치를 작성할 수 없습니다",
   "Seçili {n} taramaya uygula": {
     "other": "선택한 해치 {n}개에 적용"
@@ -33,7 +33,7 @@
   "Başvuru nesnesi seçilmedi": "참조 객체가 선택되지 않았습니다",
   "Yazıları öne al": "문자를 맨 앞으로 가져오기",
   "Taramaları arkaya gönder": "해치를 맨 뒤로 보내기",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [문자(T) / 치수(D) / 지시선(L) / 전체(A)] <전체>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [문자(T) / 치수(D) / 지시선(L) / 전체(A)] <전체>:",
   "{n} nesne öne alındı": {
     "other": "객체 {n}개를 맨 앞으로 가져옴"
   },

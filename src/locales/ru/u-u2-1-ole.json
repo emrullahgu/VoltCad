@@ -8,10 +8,10 @@
   "yalnız çerçeve": "только рамка",
   "hücrelerden çizildi": "построено по ячейкам",
   "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {
-    "one": "{n} объект невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU",
-    "few": "{n} объекта невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU",
-    "many": "{n} объектов невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU",
-    "other": "{n} объекта невозможно полностью отобразить: {list}. Подробности и сохранение при записи: DOSYARAPORU"
+    "one": "{n} объект невозможно полностью отобразить: {list}. Подробности и сохранение при записи: FILEREPORT",
+    "few": "{n} объекта невозможно полностью отобразить: {list}. Подробности и сохранение при записи: FILEREPORT",
+    "many": "{n} объектов невозможно полностью отобразить: {list}. Подробности и сохранение при записи: FILEREPORT",
+    "other": "{n} объекта невозможно полностью отобразить: {list}. Подробности и сохранение при записи: FILEREPORT"
   },
   "kaybolan: {list}": "теряются: {list}",
   "dönüştürülen: {list}": "преобразуются: {list}",
@@ -27,7 +27,7 @@
     "many": "XDATA {n} объектов не записаны (DXFPASS = 0)",
     "other": "XDATA {n} объекта не записаны (DXFPASS = 0)"
   },
-  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "Отчет о потерях DXF — {parts}. Подробности: DOSYARAPORU",
+  "DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU": "Отчёт о потерях DXF — {parts}. Подробности: FILEREPORT",
   "Dosya uyumluluk raporu": "Отчет о совместимости файла",
   "Görüntüleme": "Отображение",
   "Tüm nesneler görüntülenebiliyor.": "Все объекты могут быть отображены.",

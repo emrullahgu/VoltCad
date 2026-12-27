@@ -9,8 +9,11 @@
   "Dokunmatik jestler: kapalı": "触控手势：关",
   "Büyüteç: araçta her dokunuşta": "放大镜：在工具中每次触摸时",
   "Büyüteç: araçta uzun basınca": "放大镜：在工具中长按时",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "other": "选择集：{n} 个对象（长按：添加 / 删除）" },
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "other": "选择集：{n} 个对象（长按：添加 / 删除）"
+  },
   "Büyüteç iptal edildi — nokta konmadı": "放大镜已取消 — 未放置点",
   "Dokunmatik gezinme": "触控导航",
-  "Sığdır": "范围缩放"
+  "Sığdır": "范围缩放",
+  "kâğıt\u0004Sığdır": "布满"
 }

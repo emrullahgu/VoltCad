@@ -114,13 +114,13 @@ test('"Çizimden güncelle" düğmesi uyarıyı kaldırır', async () => {
   assert.match(box.textContent, /Tüm devreler:/); assert.doesNotMatch(box.textContent, /uyumlu değil/); assert.equal(p.pn.circuits[1].P, 1.2);
 });
 
-test('kesin uygunsuzluk uyarının yanında kalır; satır sonuçları değişmez', async () => {
+test('kesin uygunsuzluk uyarının yanında kalır; satırlarda "uygun" kalmaz', async () => {
   const p = kur(); p.pn.circuits[1].In = 6; p.pn.circuits[1].P = 5;
   const s = await pano(p); assert.match(s, /Uygun olmayan devreler:/); assert.match(s, /uyumlu değil/);
   assert.equal(calc(p).status, 'fail');
   for (const r of await rapor(p)) { assert.match(r, /uygunsuzluk tespit edilmiştir/); assert.match(r, /uyumlu değil/); }
   assert.match(csv(p), /UYGUN DEĞİL — devre 2[^\n]*KONTROL EDİLEMEDİ — cetvel çizimle/);
-  const q = kur(), satır = (x) => csv(x).split('\r\n').slice(1, 4); const önce = satır(q); DEĞİŞİM['güç değişti'][0](q); assert.deepEqual(satır(q), önce);
+  const q = kur(), satır = (x) => csv(x).split('\r\n').slice(1, 4); assert.match(satır(q).join('\n'), /UYGUN \(MCB\)/); DEĞİŞİM['güç değişti'][0](q); assert.doesNotMatch(satır(q).join('\n'), /uygun(?! değil)/i); assert.match(satır(q)[0], /Kontrol edilemedi/);
 });
 
 test('çizimden bağımsız cetvel uyarı vermez', async () => {

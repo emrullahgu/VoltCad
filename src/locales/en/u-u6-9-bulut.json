@@ -52,7 +52,7 @@
   "Bulut depo adresi: {url}": "Cloud storage address: {url}",
   "Bulut depo ayarları": "Cloud Storage Settings",
   "Bulut depo hatası: {message}": "Cloud storage error: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "Sign in with your account to use cloud storage. (Development: a token can be entered with the CLOUDTOKEN command.)",
+  "Bulut depo için hesabınızla giriş yapın.": "Sign in with your account to use cloud storage.",
   "Bulut depo…": "Cloud Storage…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "Cloud vault locked; keys removed from memory.",
   "Bulut kasası kilitli.": "The cloud vault is locked.",

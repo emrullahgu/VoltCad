@@ -38,7 +38,7 @@
     "other": "Przycięto {n} obrazu"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — kliknij ramkę obrazu do przycięcia:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "Nie znaleziono obrazu z odniesieniem do pliku (osadzonych podkładów nie można przycinać)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "Nie znaleziono obrazu z odniesieniem do pliku (osadzonych podkładów nie można przycinać)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — przeciwległy narożnik:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "one": "IMAGECLIP — następny punkt ({n} punkt; Enter: zakończ, U: cofnij):",
@@ -48,7 +48,7 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — pierwszy narożnik:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — pierwszy punkt:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "Najpierw wybierz obraz z odniesieniem do pliku (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "Najpierw wybierz obraz z odniesieniem do pliku (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "one": "Dopasowanie obrazu — {n} obraz",
     "few": "Dopasowanie obrazu — {n} obrazy",
@@ -58,7 +58,7 @@
   "Parlaklık (0–100, varsayılan 50)": "Jasność (0–100, domyślnie 50)",
   "Karşıtlık (0–100, varsayılan 50)": "Kontrast (0–100, domyślnie 50)",
   "Soldurma (0–100, varsayılan 0)": "Wygaszenie (0–100, domyślnie 0)",
-  "Çizimde dosya başvurulu resim yok": "Rysunek nie zawiera obrazów z odniesieniem do pliku",
+  "Çizimde dosya referanslı resim yok": "Rysunek nie zawiera obrazów z odniesieniem do pliku",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "Dołącz obraz — odniesienie do pliku (zapisywane w DXF/DWG)…",
   "Resmi kırp — IMAGECLIP": "Przytnij obraz — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "Dopasowanie obrazu — jasność, kontrast, wygaszenie",

@@ -11,7 +11,7 @@ import { SPECS, Enc, Dec, T } from '../r2000spec.js';
 import { parseR2004, writeR2004 } from './r2004file.js';
 import { readObjectMap, encodeObjectMap, copyBits, hex, CanonBitWriter } from './r2000file.js';
 import {
-  parseRecord2010, maintOf, locateHandseed2010, spliceHandseed2010, patchAuxHandseed, parseClasses2010, entityCommon2010,
+  parseRecord2010, maintOf, locateHandseed2010, spliceHandseed2010, spliceTextSize2010, patchAuxHandseed, parseClasses2010, entityCommon2010,
   entityHandles2010, parseBlockHeader2010, rewriteBlockOwned2010, encodeLine2010, readRefs,
 } from './r2010obj.js';
 import { N_, interpolate } from '../../i18n.js';
@@ -39,7 +39,7 @@ export class InplaceR2010 {
     this.mapCrcOk = m.crcOk;
     this.loc = m.map;
     this.replace = new Map(); this.add = []; this.remove = new Set();
-    this.log = [];
+    this.log = []; this.textSize = null; // null: başlıktaki TEXTSIZE aynen
     this._hs = undefined; this._classes = undefined; this._sortOwners = undefined;
     this._journal = []; this._depth = 0;
     this._addIdx = new Map(); // eklenen tutamaç → add girdisi
@@ -78,7 +78,7 @@ export class InplaceR2010 {
   /** Geçerli kayıt başlığı */
   record(h) {
     const c = this.cur(h);
-    if (!c) throw new Error(interpolate(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    if (!c) throw new Error(interpolate(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     return parseRecord2010(c.b, c.at);
   }
   typeOf(h) { const c = this.cur(h); return c ? parseRecord2010(c.b, c.at).type : -1; }
@@ -131,7 +131,7 @@ export class InplaceR2010 {
   /** Model uzayı blok kaydı (ada göre, tek olmalı) */
   modelSpace() {
     const ms = this.index().blocks.filter((h) => (this._parsed.get(h) || this._parseBlock(h)).name.toUpperCase() === '*MODEL_SPACE');
-    if (ms.length !== 1) throw new Error(N_('Model uzayı blok kaydı belirlenemedi'));
+    if (ms.length !== 1) throw new Error(N_('Model alanı blok kaydı belirlenemedi'));
     return ms[0];
   }
   /** Varlığın sahibi olan blok kaydının tutamacı: sahiplik listesinde onu taşıyan tek blok kaydı */
@@ -175,7 +175,7 @@ export class InplaceR2010 {
   }
   /** LINE uç noktalarını değiştir: veri yeniden kodlanır, ortak veri, tutamaç akışı ve dize bayrağı ham kopyalanır */
   modifyLine(h, mutate) {
-    const c = this.cur(h); if (!c) throw new Error(interpolate(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    const c = this.cur(h); if (!c) throw new Error(interpolate(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     const ob = c.b; const p = parseRecord2010(ob, c.at);
     if (p.type !== T.LINE) throw new Error(interpolate(N_('{h} bir LINE değil'), { h: hex(h) }));
     const r = new BitReader(ob, p.afterHandleBit);
@@ -217,8 +217,8 @@ export class InplaceR2010 {
     const blk = block || ms;
     const bh = this.index().blocks.includes(blk) ? this._parsed.get(blk) || this._parseBlock(blk) : null; // sahiplik listesi bekleyebilir: yalnız ad / bayrak okunur
     if (!bh) throw new Error(msg(N_('{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı'), { h: hex(blk) }));
-    if (blk !== ms && /^\*PAPER_SPACE/i.test(bh.name)) throw new Error(N_('Kâğıt uzayına ekleme bu sürümde yok'));
-    if (bh.isXref || bh.overlaid) throw new Error(N_('Dış başvuru bloğuna ekleme yapılamaz'));
+    if (blk !== ms && /^\*PAPER_SPACE/i.test(bh.name)) throw new Error(N_('Kâğıt alanına ekleme bu sürümde yok'));
+    if (bh.isXref || bh.overlaid) throw new Error(N_('Dış referans bloğuna ekleme yapılamaz'));
     let lay = layer;
     if (!lay) {
       const last = this.block(blk).entities.at(-1)?.abs;
@@ -228,7 +228,7 @@ export class InplaceR2010 {
     this.encoderGate();
     return this.atomic(() => {
       const h = this.handseed++;
-      if (this.cur(h) || this.loc.has(h)) throw new Error(msg(N_('Yeni tutamaç {h} zaten kullanılıyor'), { h: hex(h) }));
+      if (this.cur(h) || this.loc.has(h)) throw new Error(msg(N_('Yeni nesne kimliği (handle) {h} zaten kullanılıyor'), { h: hex(h) }));
       const rec = encodeLine2010({ handle: h, version: this.version, entmode: blk === ms ? 2 : 0, owner: blk, layer: lay, color, p1, p2 });
       const a = { h, rec }; this.add.push(a); this._addIdx.set(h, a);
       this._do(() => { this.add.splice(this.add.lastIndexOf(a), 1); this._addIdx.delete(h); });
@@ -261,11 +261,11 @@ export class InplaceR2010 {
    * (SORTENTSTABLE) bulunanlar reddedilir. Sahip blok kaydının sahiplik listesi güncellenir.
    */
   deleteEntity(h) {
-    const c = this.cur(h); if (!c) throw new Error(msg(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    const c = this.cur(h); if (!c) throw new Error(msg(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     const p = parseRecord2010(c.b, c.at);
     if (!R2010_DELETABLE.has(p.type)) throw new Error(msg(N_('{h}: bu varlık türünün silinmesi yerinde kayıtta desteklenmiyor'), { h: hex(h) }));
     const cc = entityCommon2010(new BitReader(c.b, p.afterHandleBit), this.version);
-    if (cc.numReactors || !cc.noXdic) throw new Error(msg(N_('{h}: tepkisi ya da uzantı sözlüğü olan varlığın silinmesi desteklenmiyor'), { h: hex(h) }));
+    if (cc.numReactors || !cc.noXdic) throw new Error(msg(N_('{h}: tepkileyicisi ya da uzantı sözlüğü olan varlığın silinmesi desteklenmiyor'), { h: hex(h) }));
     const owner = this.ownerBlock(h);
     if (this.hasSortents(this._parsed.get(owner) || this._parseBlock(owner))) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (SORTENTSTABLE) var; silme desteklenmiyor'), { h: hex(h) }));
     this.atomic(() => {
@@ -304,10 +304,11 @@ export class InplaceR2010 {
     const out = new Uint8Array(pos); let k = 0; for (const x of parts) { out.set(x, k); k += x.length; }
     newLoc.sort((a, b) => a[0] - b[0]);
     const secs = { 'AcDb:AcDbObjects': out, 'AcDb:Handles': encodeObjectMap(newLoc) };
+    if (this.textSize != null) secs['AcDb:Header'] = spliceTextSize2010(this.doc.section('AcDb:Header').data, this.version, this.maint, this.textSize);
     // $HANDSEED + AuxHeader kopyası
     const hs = this._hs;
     if (hs && this.handseed !== hs.value) {
-      secs['AcDb:Header'] = spliceHandseed2010(this.doc.section('AcDb:Header').data, this.version, this.maint, this.handseed);
+      secs['AcDb:Header'] = spliceHandseed2010(secs['AcDb:Header'] || this.doc.section('AcDb:Header').data, this.version, this.maint, this.handseed);
       const aux = this.doc.section('AcDb:AuxHeader');
       if (aux) {
         const r = patchAuxHandseed(aux.data, hs.value, this.handseed); this.auxOffset = r.offset;

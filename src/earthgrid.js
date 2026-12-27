@@ -258,6 +258,9 @@ export function ieee80(o) {
   const pass = checks.touch && checks.step && (UTp == null || checks.etty);
   // GPR ≤ Edokunma (ve UTp varsa GPR ≤ UTp) ise ağ/adım gerilimi denklemlerine gerek yoktur
   const valid = rangeTs && (rangeEm || (checks.gpr && (UTp == null || checks.ettyGpr)));
+  // Df ve X/R girilmemişse IG alt sınırdır. Df'nin üst sınırı √3'tür (Ta → ∞: 1 + (Ta/tf)·(1 − e^(−2tf/Ta)) → 3); onunla da sağlanıyorsa kesin.
+  const DF_MAX = Math.sqrt(3);
+  const dfUnknown = pass && dfSrc === 'none' && !(cm.Em * DF_MAX <= Etouch && cs.Es * DF_MAX <= Estep && (UTp == null || cm.Em * DF_MAX <= UTp));
   return {
     ok: true, errors, warnings, warningsOut, weight,
     rho, rhoS, hs, surface, h, d, ts, tf: tf > 0 ? tf : null,
@@ -267,7 +270,7 @@ export function ieee80(o) {
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
     checks, UTp, utp, rFactor, IE, UE, tUTp,
-    safe: pass && valid, undetermined: pass && !valid, rangeTs, rangeEm,
+    safe: pass && valid && !dfUnknown, undetermined: pass && (!valid || dfUnknown), dfUnknown: dfUnknown && valid, rangeTs, rangeEm,
   };
 }
 

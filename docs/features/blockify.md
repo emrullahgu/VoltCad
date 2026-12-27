@@ -15,7 +15,7 @@ Mevcut `COUNT` paletindeki "patlatılmış olabilir" denetimi (`src/count.js fin
 | `BLOCKIFYAPPLY` | `BLOKLASTIRUYGULA` | Önizlemedeki eşleşmeleri (ve işaretlenen şüphelileri) dönüştürür. |
 | `BLOCKIFYCLOSE` | `BLOKLASTIRKAPAT` | Önizlemeyi kaldırır. |
 
-"Araçlar ▾" menüsünde iki giriş vardır: *Bloklaştır (seçimi örnek al)* ve *Bloklaştır (kütüphanedeki tüm semboller)*.
+Araçlar → Sayım ve veri menüsünde iki giriş vardır: *Bloklaştır (seçimi örnek al)* ve *Bloklaştır (kütüphanedeki tüm semboller)*.
 
 ### Bloklaştır sekmesi (sağ panel)
 - **Ayarlar** (belgeye özgü; `.vcad` dosyasında `docExt.blockify` olarak saklanır, yalnız varsayılandan farklı olanlar):

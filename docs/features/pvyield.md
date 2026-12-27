@@ -10,7 +10,7 @@
 | `GESVERIM` | `GESVERİM`, `FVVERIM`, `PVYIELD`, `YILLIKVERIM` | Verim penceresi: sistem, iklim verisi, düzlem, modeller, kayıplar, öz tüketim; **Hesapla**; PDF / XLSX / saatlik CSV |
 | `OZTUKETIM` | `ÖZTÜKETİM`, `PVSELF` | Aynı pencere (öz tüketim bölümü) |
 
-- Araçlar menüsü: "GES yıllık verim ve öz tüketim…". Elektrik hesap raporuna son hesabın kısa özeti eklenir.
+- Menü: **Elektrik → Güneş enerjisi (GES) → GES yıllık verim ve öz tüketim…**. Elektrik hesap raporuna son hesabın kısa özeti eklenir.
 - **Sistem:** `STRING` tasarımı (modül + evirici kaydı, MPPT başına seri modül / paralel string, evirici sayısı) ya da **basit tanım** (kWp, kW, γ, evirici anma verimi — PVWatts zinciri).
 - **İklim verisi:** IKLIMVERISI'nde yüklenen veriler (etkin veri ya da seçilen kayıt); ufuk profili aynı kayıttan alınır.
 - **Düzlem:** iklim penceresinin POA ayarı, GES yerleşimi (`GESYERLES` kaydının eğim / azimutu) ya da elle (eğim, azimut, albedo, gök modeli, IAM).
@@ -79,6 +79,8 @@ Yük CSV'sinde binlik ayraçlı değerler (`1.234,5`, `1,234.5`) okunur; eğik �
 ## Veri modeli ve kalıcılık
 `extData('pvyield')` → `.vcad` (pano projesi): `{v:1, source:'design'|'simple', designId, simple:{Pdc_kWp, Pac_kW, gammaPmp_pct, etaNom_pct}, weatherId, planeFrom:'weather'|'layout'|'manual', layoutId, plane, temp, dc, diode:{Rs, Rsh, gamma, Ns, src}|null, inv:{model, etaNom, Pthresh_W, nightLoss_W}, losses:{…, dcFromElec, acFromElec, shadingOn, shadingFromLayout, shading, transformerOn, transformer}, self:{load (packLoad: Wh tamsayı + t0/adım), exportLimit_kW, sampleShape, sampleAnnual_kWh}, lastSummary}`. Saatlik sonuç saklanmaz (her açılışta yeniden hesaplanır); `lastSummary` rapor bölümü ve diğer birimler içindir. DXF'e bir şey yazılmaz (çizim nesnesi üretmez).
 
+**Güncellik:** Sonuçla birlikte girdilerin izi (`fp`) saklanır. Tasarım, yerleşim, iklim, kayıp ya da yük değişirse pencere ve elektrik raporu sonucu BAYAT yazar, PDF / XLSX / CSV yeniden hesaplanana kadar yazılmaz. Çizimdeki yerleşimin modül sayısı STRING tasarımınınkinden farklıysa uyarı verilir (verim tasarımın sayısıyla hesaplanır).
+
 **ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister. Ekonomi / rapor birimleri yıllık üretimi buradan alır.
 
 ## Rapor
@@ -103,3 +105,8 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Öz tüketimde batarya, talep yönetimi, tarife ve mahsuplaşma (net metering) yoktur.
 - Belirsizlik (P50/P90), yıllar arası değişkenlik ve iklim verisinin temsil gücü değerlendirilmez.
 - Yıllık ışınım ve AC enerji, motor dışı bağımsız bir zincirle (Astronomical Almanac güneş konumu, Hay-Davies, Faiman, PVWatts, kırpma dahil) ‰5 içinde aynıdır (`tests/r5-aydinlatma-ges-inceleme.test.js`). Perez ve De Soto bu karşılaştırmanın dışındadır.
+- Girdiler (sistem, düzlem, modeller, kayıplar, iklim, ufuk, yük) hesaptan sonra değişirse sonuç "BAYAT" yazılır, PDF / XLSX / CSV verilmez ve elektrik raporunda söylenir.
+- γ eksi ve büyüklüğü 0,0005–0,02 1/K arasında, kayıplar %0–100 arasında olmalıdır (yalnız modül kalitesi −%5'e kadar eksi olabilir); değilse hesap yapılmaz.
+- Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.
+- Seçili STRING tasarımı silinmişse başka tasarımın verimi verilmez, hata yazılır. Yerleşim seçilmemişse tasarıma bağlı yerleşim kullanılır.
+

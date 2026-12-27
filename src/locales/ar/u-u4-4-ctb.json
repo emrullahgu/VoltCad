@@ -112,5 +112,6 @@
   "Tablonun üzerine yazılsın mı?": "هل تريد الكتابة فوق الجدول؟",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "يوجد بالفعل جدول باسم {name}. سيحل الحفظ محله.",
   "Üzerine yaz": "الكتابة فوقه",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "لم يُحفظ: يوجد بالفعل جدول باسم {name}."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "لم يُحفظ: يوجد بالفعل جدول باسم {name}.",
+  "çizgi\u0004Düz": "مستقيم"
 }

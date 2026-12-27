@@ -1,0 +1,11 @@
+{
+  "Tıbbi mekân": "医療用場所",
+  "tıbbi değil": "医療用ではない",
+  "grup {n}": "グループ {n}",
+  "grubu seçilmedi": "グループ未選択",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "医療用場所 ({grup}): IEC 60364-7-710 の規則 (医療用ITシステム、RCDの選定、補助等電位ボンディング、安全電源と切替時間) はこのプログラムでは検証されません。手動で確認してください",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "医療用場所の規則を手動で確認してください。医療用でない場合は、分電盤ウィンドウの「医療用場所」欄で指定してください",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "IEC 60364-7-710 の規則はプログラムでは検証されません。医療用場所の回路が「適合」と表示されることはありません。自動: 分電盤名と回路の説明から判定",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "電源からのΣ%eを検証できませんでした: ITシステムに給電する絶縁変圧器の電圧降下がモデルにありません",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "リストを分電盤から入力した後に負荷が変更されました。発電機容量は古い負荷に基づいています — 「{button}」で更新してください"
+}

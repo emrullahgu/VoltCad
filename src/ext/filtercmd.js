@@ -6,6 +6,7 @@ import { editorCtx } from '../props/registry.js';
 import { fieldControl } from '../props/ui.js';
 import { operatorsFor, scopeIds, typesIn, qprops } from '../props/qselect.js';
 import { GROUPS, parseList, filterIds, itemText, savedFilters, storeFilters } from '../props/filterlist.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 const say = (ed, m, err = false) => ed.app?.message?.(m, err);
 let list = []; // oturum boyunca (AutoCAD gibi)
@@ -68,6 +69,7 @@ export async function openFilter(ed) {
         try { if (!parseList(list).kids.length) throw new Error(t('Süzgeç listesi boş.')); } catch (err) { H.toast(err.message, true); return; }
         saved.set(n, structuredClone(list)); storeFilters(saved); drawSaved(n);
       };
+      enterRuns(save, nm);
       const apply = (scope) => { let r; try { r = filterIds(doc, ed.sel, list, scope, ctx); } catch (err) { H.toast(err.message, true); return; } resolve(r); close(); };
       draw(); drawProps(); drawSaved();
       f.append(h('h2', {}, t('Nesne seçim süzgeçleri (FILTER)')), box,

@@ -32,9 +32,9 @@ const angOf = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
 const EPS = 1e-9;
 
 /** Ölçüye taşınan stil alanları (DIMSTYLE karşılıkları) — DIMCONTINUEMODE=1 gibi taban ölçüsünden kopyalanır */
-export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv'];
+export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv', '_dovr'];
 
-const OPTIONAL = new Set(['_dimExo', '_dimExe', '_dimGap', '_dv']);
+const OPTIONAL = new Set(['_dimExo', '_dimExe', '_dimGap', '_dv', '_dovr']); // _dovr: yoksa ölçü sonraki değişiklikte stilden kurulur, değeri değişirdi
 /** Taban ölçüsünün stil özellikleri; VoltCAD dışı (DWG'den gelen) ölçüde geçerli stil + taban katmanı/rengi */
 export function styleOf(e, cur = {}) {
   if (!e) return { ...cur };
@@ -192,6 +192,12 @@ export function ordAngle(e) {
   const r = e._pass?.rec, i = Array.isArray(r) ? r.findIndex(([c]) => c === 51) : -1;
   return i < 0 ? 0 : -r[i][1] * Math.PI / 180 || 0;
 }
+/** Koordinat ölçüsünün orijini: DOR'un Orijin seçeneğiyle verilen nokta; UCS ya da alan (model / pafta) değiştiyse UCS orijini */
+export function ordDatum(ed) {
+  const g = ed.app?.ordOrigin, o = ed.ucs?.o;
+  return g && g.doc === ed.doc && g.ucs === (ed.ucs || null) ? [g[0], g[1]] : o ? [o[0], o[1]] : [0, 0];
+}
+export const setOrdDatum = (ed, p) => { ed.app.ordOrigin = Object.assign([p[0], p[1]], { doc: ed.doc, ucs: ed.ucs || null }); };
 /** DOR kuralı: kılavuz yatay yönde baskınsa Y, düşey yönde baskınsa X koordinatı */
 export const ordinateAxis = (feature, leader, ang = 0) => { const [x, y] = rotV(sub(leader, feature), -ang); return Math.abs(x) >= Math.abs(y) ? 'Y' : 'X'; };
 

@@ -17,7 +17,7 @@ import { t, N_ } from '../i18n.js';
 
 const U = (s) => String(s ?? '').trim().toUpperCase();
 export const ISSUE_LABELS = {
-  cycle: N_('Döngüsel blok başvurusu'),
+  cycle: N_('Döngüsel blok referansı'),
   badBase: N_('Geçersiz blok taban noktası'),
   missingAttrib: N_('Eklemede eksik öznitelik'),
   orphanAttrib: N_('Tanımı olmayan öznitelik'),

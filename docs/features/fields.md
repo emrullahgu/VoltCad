@@ -193,7 +193,7 @@ FIELD iletişim kutusu, seçilen birim ve hane ayarlarından iki sözdiziminde d
 
   Geri al alanı geri getirir.
 - **Hatalı alan:** Değerlendirilemeyen alan `####` yazılır. Nedenleri: nesne silinmiş, özellik bu nesnede yok, özel özellik tanımsız ya da formül hatalı. Hedef nesnenin silinmesi geri alınınca değer geri gelir. Değeri boş alan (ör. proje yeri girilmemiş) boş yazılır. AutoCAD bunun yerine `----` gösterir.
-- **Nesne kimliği:** Hedef nesneye kalıcı kimlik `_fid` verilir. Kimlik verilirken geri al/yinele kayıtlarına da işlenir; böylece geri alınan bir değişiklik bağı koparmaz. Nesne kopyalanınca kimlik ilk nesnede kalır (modeldeki ya da aynı alanda küçük nesne numaralı olan), kopyadan silinir. Alan, kopyalanan nesneyi değil özgün nesneyi izler (AutoCAD gibi).
+- **Nesne kimliği:** Hedef nesneye kalıcı kimlik `_fid` verilir. Kimlik verilirken geri al/yinele kayıtlarına da işlenir; böylece geri alınan bir değişiklik bağı koparmaz. Nesne kopyalanınca kimlik ilk nesnede kalır (modeldeki ya da aynı alanda küçük nesne numaralı olan), kopyadan silinir. Yalnız nesne ya da yalnız alan kopyalanırsa alan özgün nesneyi izler. İkisi birlikte kopyalanırsa (kat, oda + etiketi; KOPYA, AYNA, DİZİ, pano) kopyadaki alan kopya nesneyi izler.
 - **Formül:** Güvenli bir ayrıştırıcı kullanılır; `eval` yoktur. Desteklenenler:
   - sayılar, `+ − * / ^ ( )`, tekli eksi;
   - `sqrt`, `abs`, `round`, `floor`, `ceil`, `min`, `max` (Türkçe `karekok`, `mutlak`, `yuvarla`), `pi`.

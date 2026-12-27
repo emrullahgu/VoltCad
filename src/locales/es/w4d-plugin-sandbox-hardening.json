@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "El usuario no lo ha aprobado: {permission}",
   "yanıt vermiyor": "no responde",
   "Ağ isteği engellendi: {method} {url} ({reason})": "Solicitud de red bloqueada: {method} {url} ({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "No responde: sin latido durante {s} s, se ha detenido el complemento (posible bucle infinito o bloqueo)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "No responde: sin latido durante {s} s, se ha detenido el complemento (posible bucle infinito o bloqueo)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} no responde y se ha detenido ({s} s)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "El acceso a la red está desactivado para este complemento (Administrador de complementos → Red)",
   "Amaç: {purpose}": "Finalidad: {purpose}",

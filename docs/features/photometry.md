@@ -3,7 +3,7 @@
 **Ne yapar:** Armatürün ışık dağılım dosyasını (.ldt EULUMDAT, .ies ANSI/IES LM-63) okur, seçilen armatür sembollerinin/bloklarının konumlarından yatay çalışma düzleminde ızgara noktalarının aydınlık düzeyini hesaplar; Emin, Eort, Emax ve U0 verir, değerleri ve isteğe bağlı eş aydınlık eğrilerini çizime yazar, sonucu elektrik hesap raporuna ekler. Kod: `src/photometry.js` (saf hesap), `src/ext/photometry.js` (arayüz).
 
 **Komutlar**
-- `FOTOMETRI` / `FOTOMETRİ` / `PHOTOMETRY` (Araçlar ▾ → Fotometrik hesap): armatürleri seçin (seçim yoksa komut seçim ister; Esc iptal eder). Seçimdeki eklemeler şöyle değerlendirilir:
+- `FOTOMETRI` / `FOTOMETRİ` / `PHOTOMETRY` (menüde Elektrik → Aydınlatma → Fotometrik hesap; şeritte Aydınlatma → Hesap): armatürleri seçin (seçim yoksa komut seçim ister; Esc iptal eder). Seçimdeki eklemeler şöyle değerlendirilir:
   - aydınlatma kategorisindeki VoltCAD sembolleri (dinamik armatür dahil) armatürdür;
   - ilişkili dizi blokları (`VC_ARRAY_n`, ARRAYRECT) ile içinde VoltCAD aydınlatma sembolü bulunan bloklar kendileri armatür sayılmaz; içleri tam dönüşümle açılır (ekleme noktası, dönüş, ölçek/ayna, MINSERT satır/sütun kayması, blok baz noktası, OCS Z = −1);
   - VoltCAD dışı diğer blok eklemelerinin her biri tek armatürdür.
@@ -13,6 +13,8 @@
   Seçimde kapalı polyline varsa en büyüğü hesap alanıdır. Yoksa komut alanı ister: kapalı polyline'a tıklanır ya da iki köşe verilir (dikdörtgen, DİKDÖRTGEN komutu gibi UCS eksenlerine hizalıdır). Diyalogda dosya yüklenir (tarayıcıda dosya seçici, masaüstünde `desktop.openFile`); lamba akısı, C0 ofseti, montaj ve çalışma düzlemi yüksekliği, MF, ızgara aralığı ve eğri düzeyleri girilir. "Çizime yaz" ızgara değerlerini `E-AYD-HESAP` katmanına TEXT, eğrileri LWPOLYLINE, özeti MTEXT olarak tek geri alma adımıyla yazar. Geri alma çizim nesnelerini siler, rapora kaydedilen sonuç kalır; o sonuç Hesap sekmesinden silinir. Komut paftada çalışmaz.
 - Hesap sekmesi → "Noktasal aydınlık düzeyi (fotometri)": tek armatür, tek nokta kontrolü (dosyadan I(C,γ) ya da elle I) ve rapora aktarılacak sonuçların listesi/silinmesi.
 - Rapor (`RAPOR`): "3A. Ek hesaplar" altında alan başına tablo; veriler `extData('photometry').runs` içinde (.vcad ile saklanır). Armatür tiplerinin dosya metinleri de proje verisinde (sıkıştırılmış) tutulur; sınırlar için bkz. illum.md (Saklama).
+- Koşuda kullanılan armatürler, alan sınırı ve hesap girdileri sonuçla saklanır (`src`). Armatür taşınır, silinir, tipi değişir, alana armatür eklenir ya da sınır değişirse rapor sonucu **BAYAT** yazar; LPD ve UGR sonuçları da böyledir. MESAJLAR paletinde `aydinlatma-guncel` paketi (`src/ext/lightreport.js`) bayat sonuçları ve plandaki ARMYERLES özetlerini listeler. Kaynağı saklanmamış eski koşu denetlenemez.
+- Seçimde genel armatürlerle birlikte yalnız acil çalışan armatür (`VC_ACIL_AYD`) varsa hesaba katılmaz ve bildirilir.
 
 **Bağıntılar**
 - Nokta kaynak, ters kare ve Lambert kosinüs kanunları: E = I·cos ε / d², d = h / cos γ, yatay düzlemde ε = γ ⇒ **E = I(C, γ)·cos³γ / h²**; toplam **E = MF · Σ I_i(C_i, γ_i)·cos³γ_i / h²**, γ = arctan(d/h), h = montaj yüksekliği − çalışma düzlemi yüksekliği (tüm armatürler için aynı).

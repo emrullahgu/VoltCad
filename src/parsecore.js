@@ -42,10 +42,13 @@ import { convertHardened, readFile } from './dwg/hardened.js'; // Ü7
 import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
 import { splitPaper } from './dxf/paperspace.js';
 import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
+import { takeDimBlocks, putDimBlocks, MIN_DIMS, MIN_LOOKUPS } from './dxf/dimblocks.js'; // çok ölçülü / çok bloklu dosya
 import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
 import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
 import { fixOldPolylines } from './dxf/r12poly.js'; // dosya uyumu
+import { r12Units } from './dxf/r12tables.js';
 import { applyExtra, dwgExtra } from './dxf/entextra.js'; // dosya uyumu: dönüştürücünün vermediği varlık alanları
+import { giveHandles } from './dxf/givehandles.js';
 import { dxfForLibredwg, dropBom } from './dxf/utf8in.js';
 import { fillTables } from './dxf/tablefill.js';
 import { shortenLines, restoreLines } from './dxf/longlines.js';
@@ -134,6 +137,10 @@ export function parseErrorInfo(err) {
   return { fresh: false, text: s };
 }
 
+/** DWG'de pencerenin açık / kapalı durumu yalnız 90 bayrağındadır (0x20000). LibreDWG'nin verdiği 68 yalnız ilk paftada 1'dir: öteki paftaların pencereleri kapalı sanılıp boş çiziliyordu */
+function dwgViewportState(db) {
+  for (const list of [db.entities, ...(db.tables?.BLOCK_RECORD?.entries || []).map((b) => b.entities)]) for (const e of list || []) if (e?.type === 'VIEWPORT') e.status = (e.statusBitFlags | 0) & 0x20000 ? 0 : 1;
+}
 /** Alt kayıtlar, uzay kapları ve ayrıca sayılan türler (proxy: unreadProxies) */
 const PART_ENT = /^(BLOCK|ENDBLK|SEQEND|ATTRIB|VERTEX.*|VIEWPORT|ACAD_PROXY_ENTITY|OLEFRAME|REPEAT|ENDREP|JUMP|)$/;
 /** DWG'deki varlıklardan çizime ulaşmayanlar: {TÜR: adet} */
@@ -148,7 +155,7 @@ export function unreadEntities(nat, out) {
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
  */
-export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry = false } = {}) {
+export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry = false, minDims = MIN_DIMS, minLookups = MIN_LOOKUPS } = {}) {
 
   const { Dwg_File_Type, Dwg_Object_Type } = consts;
   const given = buffer, raw0 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), not = notDrawingReason(raw0); // r6: içerik uzantıyı geçersiz kılar
@@ -166,6 +173,10 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (isDxf) { try { text = readDxfText(buffer, tinfo); } catch { text = null; } }
   let pass = null;
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
+  if (pass?.noHandle && !viewer && sourceRejectReason(text) === null) { // tutamaçsız varlık: kaynak yaması kaydı nesnesiyle eşleştirebilsin (src/dxf/givehandles.js)
+    try { const u = giveHandles(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)), tx = readDxfText(u, tinfo), p = scanDxfPass(tx); buffer = u; text = tx; pass = p; } catch { /* özgün metinle okunur */ }
+  }
+  if (pass) delete pass.noHandle;
   if (pass?.need) { // tabloda tanımı olmayan katman… LibreDWG'ye verilen kopyada tamamlanır
     try { buffer = completeDxf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), pass.need, tinfo.label, tinfo.ver); } catch { /* özgün baytlarla okunur */ }
     delete pass.need;
@@ -178,10 +189,12 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   let cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT; r6: $CLAYER, $CECOLOR
   // LibreDWG'ye verilen kopya: kod sayfası düzeltilir → tanınmayan türler çıkarılır → UTF-8 metin \U+XXXX olur → 4096 bayttan uzun satır işaretlenir (sayım ve askı koruması: src/dxf/complete.js)
-  let raw = buffer, unreadProxies = 0, lost = 0, inFile = null;
+  let raw = buffer, unreadProxies = 0, lost = 0, inFile = null, dimNames = null;
   if (text) { try { raw = readerBytes(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), tinfo); } catch { /* özgün baytlarla okunur */ } }
   if (rawT) { try { raw = stripTypes(raw instanceof Uint8Array ? raw : new Uint8Array(raw), retry ? rawT.raw : rawT.unk, rawT.emb); } catch { /* özgün baytlarla okunur */ } } // LibreDWG tanımadığı türde bölümün kalanını atıyor
   if (isDxf) { try { const u = raw instanceof Uint8Array ? raw : new Uint8Array(raw); inFile = dxfRecords(u); raw = readerCopy(u, inFile); } catch { /* sayılamadı */ } } // r6: çıkarılan türler sayılmaz (geçiş verisinde korunur)
+  const manyDims = inFile?.dims >= minDims, manyIns = inFile?.inserts * inFile?.defs >= minLookups;
+  if (manyDims || manyIns) { try { const r = takeDimBlocks(raw instanceof Uint8Array ? raw : new Uint8Array(raw), manyDims && !manyIns ? minDims : 1, { dims: manyDims, inserts: manyIns }); raw = r.bytes; dimNames = r.names; } catch { /* özgün baytlarla okunur */ } } // hız: ölçü bloğu adla baştan aranmasın
   const lines = isDxf ? shortenLines(dxfForLibredwg(raw)) : null;
   const forLib = isDxf ? lines.buffer : buffer;
   let { ptr, error: readError } = readFile(lib, forLib, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG, isDxf);
@@ -196,7 +209,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   let db, skipped = 0, damaged = 0, xref = null, nat = null, raster = null, x2 = null;
   try {
     if (inFile) { try { lost = missingRecords(inFile, readRecords(lib, ptr, Dwg_Object_Type)); } catch { /* sayılamadı */ } } // r6: okuyucunun sessizce atladığı kayıtlar
-    ({ db, skipped, damaged } = convertHardened(lib, ptr, { dwg: !isDxf, linked: !isDxf && dwgVer <= 'AC1015' })); // Ü7: tek bozuk varlık açılışı düşürmez
+    ({ db, skipped, damaged } = convertHardened(lib, ptr, { dwg: !isDxf, linked: !isDxf && dwgVer <= 'AC1015' })); putDimBlocks(db, dimNames); // Ü7: tek bozuk varlık açılışı düşürmez
     if (inFile && !skipped) lost = Math.max(lost, inFile.plain - placedPlain(db), inFile.defs - definedBlocks(db));
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
@@ -208,7 +221,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     applyExtra(db, ext, pass?.extSeq);
     fixOldPolylines(db, pass?.old, pass?.ents); // R12: 3B çizgi ve ağlar
     if (pass) { delete pass.ext; delete pass.extSeq; delete pass.old; } // varlıklara işlendi; ana tarafa ikinci kez gönderilmez
-    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
+    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: isDxf && tinfo.ver >= 'AC1021' ? 'UTF-8' : lib.dwg_get_codepage(ptr), dxf: isDxf }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
     try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
     if (!isDxf) { try { cel = dwgCurrentProps(lib, ptr, db); } catch { cel = null; } }
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
@@ -220,7 +233,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (!isDxf && !db.tables?.LAYER?.entries?.length && !db.entities?.length) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cut = rawT ? missingPlain(db, rawT.plain) : 0; if (cut) console.warn('DXF: okunamayan nesne', cut); // okuma yarıda kaldı: ham türlerin hepsi çıkarılarak bir kez daha denenir
   const noLay = rawT && (db.objects?.LAYOUT?.length || 0) < rawT.lay; // OBJECTS yarıda kaldı: paftalar yiter, içerikleri model uzayına düşerdi
-  if ((cut || noLay) && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true });
+  if ((cut || noLay) && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true, minDims, minLookups });
   // Ü2.10b: SAB'si varlık kaydında olmayan ACIS varlığı (R2013+): veri deposu bölümünden
   if (nat) { // dosya uyumu: DWG'nin DXF'e geçmeyen OBJECTS kayıtları kayıp raporunda sayılır
     nat.lostObj = dwgLostObjects(nat.objTypes, { kept: new Set(Object.keys(x2?.objs || {})), own: !!uidTableFromLibredwg(db.objects) });
@@ -234,6 +247,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   if (text) { try { readDxfEdgeWeights(text, db); } catch { /* ağırlıklar okunamadı */ } }
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
+  if (!isDxf && dwgVer >= 'AC1015') dwgViewportState(db); // eski DWG'de bayrak alanı yoktur
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;
   if (text) { try { tprops = scanDxfTableProps(text); } catch { tprops = null; } }
@@ -242,7 +256,13 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     // birimler bindirme / bağımlı görünürdü. Gerçek bayrak BLOCK kaydının 70 grubudur.
     const fl = (n) => tprops.blockFlags.get(nameKey(n));
     for (const b of db.tables.BLOCK_RECORD.entries) { const f = fl(b.name); if (f !== undefined) b.flags = f; }
-    if (xref?.table) xref.table = xref.table.filter((x) => { const f = fl(x.name); if (f === undefined) return true; x.overlay = !!(f & 8); return f & 4; });
+    if (xref?.table) {
+      xref.table = xref.table.filter((x) => { const f = fl(x.name); if (f === undefined) return true; x.overlay = !!(f & 8); return f & 4; });
+      for (const b of db.tables.BLOCK_RECORD.entries) { // LibreDWG R12 dosyasında dış referansı tabloya koymaz, yolunu vermez
+        const path = tprops.xrefPaths.get(nameKey(b.name)), x = xref.table.find((q) => nameKey(q.name) === nameKey(b.name));
+        if (path && !x) xref.table.push({ name: b.name, path, overlay: !!(b.flags & 8) }); else if (path && !x.path) x.path = path;
+      }
+    }
   }
   const dwgBlk = !isDxf && dwgVer >= 'AC1021';
   const blockX = (b) => {
@@ -299,6 +319,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   out.plotFlagsOk = true; // DWG'de doğru, DXF'te aşağıda / yukarıda ham dosyadan düzeltildi: document.load bayrağa güvenebilir
   if (isDxf) applyDxfPlotFlags(buffer, out); // Ü4.1 u4-plot: DXF'te grup 290 yoksa katman yazdırılır
   if (userInts) Object.assign(out.header, userInts);
+  { const u = isDxf && !out.header.INSUNITS ? r12Units(text) : null; if (u) out.header.INSUNITS = u; } // R12 başlığında birim yok: VoltCAD'in açıklama satırından
   // u2-9-shx-font: TrueType aile adı (STYLE XDATA) libredwg-web'den gelmez; DXF geçiş taramasından eklenir
   if (pass?.styleFonts) for (const s of out.styles) { const f = s?.name && pass.styleFonts[String(s.name).trim().toUpperCase()]; if (f) { s.ttfFamily = f.family; s.ttfFlags = f.flags; } }
   if (!isDxf && DWG_PROXY_VERSIONS.includes(dwgVer)) { // Ü2.7: libredwg-web'in dönüştürmediği proxy / özel sınıflı varlıklar (stampRaw'dan önce: onlar da damgalanır)

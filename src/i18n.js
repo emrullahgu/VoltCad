@@ -289,6 +289,19 @@ export function decimalSep(code = lang) {
   try { return (1.5).toLocaleString(numLocale(code)).replace(/\d/g, '').charAt(0) || '.'; } catch { return '.'; }
 }
 
+const numFormats = new Map();
+/**
+ * (+v).toLocaleString(yerel, { maximumFractionDigits: digits, useGrouping: group }) ile aynı yazı; biçimleyici bir kez kurulur.
+ * toLocaleString seçenekle her çağrıda yeni biçimleyici kurar (~40 µs): 3000 devrelik projede BOYUTLANDIR bu yüzden 30 sn uzuyordu.
+ * group verilmezse yerelin kuralı geçer (es / pl: 1234, 12.345); true her zaman gruplar.
+ */
+export function localeNum(v, locale, digits, group) {
+  const k = `${locale}|${digits}|${group}`;
+  let f = numFormats.get(k);
+  if (!f) numFormats.set(k, f = new Intl.NumberFormat(locale, { maximumFractionDigits: digits, useGrouping: group }));
+  return f.format(+v);
+}
+
 /**
  * editor.js fmt() kuralları (≥1e6 üstel, en çok `digits` ondalık), dil seçilebilir. fmt() bu birimde DEĞİŞTİRİLMEDİ.
  * Varsayılan GRUPLAMASIZ: fmtNum(1234.5) → tr "1234,5", en "1234.5" — parseNum ile her dilde gidiş-dönüş güvenli,
@@ -300,7 +313,7 @@ export function fmtNum(v, digits = 3, { lang: code = lang, group = false } = {})
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
   if (Math.abs(n) >= 1e6) return n.toExponential(4);
-  return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
+  return localeNum(+n.toFixed(digits), numLocale(code), digits, group);
 }
 /**
  * Cümle içinde geçen ad: yalnız ilk harf küçülür ("Etanj priz (IP44)" → "etanj priz (IP44)"); kısaltma (LED, AG) ve
@@ -323,6 +336,9 @@ export function groupSep(code = lang) {
   try { return (1234567).toLocaleString(numLocale(code), { useGrouping: true }).replace(/\d/g, '').charAt(0) || ','; } catch { return ','; }
 }
 
+/** Boşlukla ayrılmış rakamlar üçlü binlik grup değil mi ("1 2", "1 2,5")? Boşluk atılınca başka bir sayı okunurdu */
+export const brokenDigits = (s) => /[\d.,]\s+[\d.,]/.test(s) && !/^\s*[-+\u2212]?\s*\d{1,3}(?:\s\d{3})+(?:[.,]\d*)?(?:e[-+]?\d+)?\s*$/i.test(s);
+
 /**
  * Kullanıcı girdisinden sayı: ',' ve '.' ikisi de ondalık ayırıcı olabilir (Türk kullanıcı "1,5" yazar).
  *  - ikisi birden varsa SONUNCUSU ondalık, diğeri binlik ("1.234,5" ve "1,234.5" → 1234.5)
@@ -330,12 +346,14 @@ export function groupSep(code = lang) {
  *  - tek ayırıcı bir kez → ondalık ("1,5" = "1.5" = 1.5; "1,234" tr'de 1.234). TEK İSTİSNA: ondalığı '.' olan dilde
  *    (en) ',' + tam 3 hane ve 0 ile başlamayan 1–3 haneli tam kısım binliktir ("1,234" → 1234, "12,500" → 12500;
  *    "0,125" ve "1,5" yine ondalık). tr'de "1.234" ondalık kalır: CAD kullanıcısı noktayı ondalık için de yazar.
- *  - boşluk / NBSP / ' / _ binlik olarak atılır; üstel gösterim (1.5e3) desteklenir. Geçersiz → NaN
+ *  - boşluk / NBSP / ' / _ binlik olarak atılır; boşluk yalnız üçlü gruplarda ("1 234,5"), "1 2" 12 değildir → NaN; üstel gösterim (1.5e3) desteklenir. Geçersiz → NaN
  *  opts.lang: kuralın dili (varsayılan arayüz dili). fmtNum(x) (gruplamasız) çıktısı her dilde birebir geri okunur.
  */
 export function parseNum(str, { lang: code = lang } = {}) {
   if (typeof str === 'number') return str;
   if (str == null) return NaN;
+  str = String(str).replace(/\p{Cf}/gu, ''); // yön imleri: Arapça gösterim eksi sayının önüne koyar
+  if (brokenDigits(str)) return NaN;
   let s = String(str).trim().replace(/[\s  '_]/g, '').replace(/^−/, '-');
   if (!s) return NaN;
   const lastC = s.lastIndexOf(','), lastD = s.lastIndexOf('.');

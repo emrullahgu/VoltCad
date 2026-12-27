@@ -1,0 +1,11 @@
+{
+  "Tıbbi mekân": "Locale medico",
+  "tıbbi değil": "non medico",
+  "grup {n}": "gruppo {n}",
+  "grubu seçilmedi": "gruppo non selezionato",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "Locale medico ({grup}): il programma non verifica le regole della IEC 60364-7-710 (sistema IT medicale, scelta dei differenziali, collegamento equipotenziale supplementare, alimentazione di sicurezza e tempo di commutazione); verificarle manualmente",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "Verificare manualmente le regole per i locali medici; se il locale non è medico, indicarlo nel campo \"Locale medico\" della finestra del quadro",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "Il programma non verifica le regole della IEC 60364-7-710: i circuiti dei locali medici non vengono mai dichiarati conformi. Automatico: dal nome del quadro e dalla descrizione del circuito",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "Σ%e dalla sorgente non verificabile: la caduta di tensione del trasformatore di isolamento che alimenta il sistema IT non è nel modello",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "I carichi dei quadri sono cambiati dopo la compilazione dell'elenco: la potenza del generatore si basa sui vecchi carichi — aggiornare con \"{button}\""
+}

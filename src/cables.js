@@ -14,7 +14,8 @@ import { schemSpaces, makeLocator, locAddress, normColor, potKey, COLORS } from 
 import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
 import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
-import { t, tOut, parseNum } from './i18n.js';
+import { t, tOut, tnOut, parseNum } from './i18n.js';
+import { leadNum } from './leadnum.js';
 import { unitFactor } from './prices.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
@@ -35,7 +36,7 @@ export const rolesOut = () => rolesIn(tOut);
 export const SEQ_PE = { 1: ['GNYE'], 3: ['GNYE', 'BU', 'BN'], 4: ['GNYE', 'BN', 'BK', 'GY'], 5: ['GNYE', 'BU', 'BN', 'BK', 'GY'] };
 export const SEQ_NOPE = { 1: ['BK'], 2: ['BU', 'BN'], 3: ['BN', 'BK', 'GY'], 4: ['BU', 'BN', 'BK', 'GY'], 5: ['BU', 'BN', 'BK', 'GY', 'BK'] };
 
-const num = (s) => { const v = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const num = (s) => { const v = leadNum(s, { start: true }); return Number.isFinite(v) ? v : null; };
 /**
  * Kablo uzunluğu metni → metre. Metnin tümü okunur ("1.234,5", "1,234.5", "12,5 m", "1,2 km"); boş → null; geçersiz, eksi ya da
  * iki anlamlı (tek ayırıcı + üç hane: "1,234" 1234 de 1,234 de olabilir) → NaN. Sonuç arayüz diline bağlı değildir.
@@ -287,7 +288,7 @@ export function cableRows(sn, cables, usage = cableUsage(sn, cables), pattern = 
     const used = u.cores.size;
     return {
       dt: c.full || c.dt || tOut('(DT yok)'), type: c.type, from: c.from || ends.from, to: c.to || ends.to, length: c.length,
-      cores: `${c.spec ? coresText(c.spec) : n ? `${n} damar` : '?'}${n ? ` (${used}/${n})` : ''}`, coreCount: n, used, free: Math.max(0, n - used),
+      cores: `${c.spec ? coresText(c.spec) : n ? tnOut('{n} damar', n) : '?'}${n ? ` (${used}/${n})` : ''}`, coreCount: n, used, free: Math.max(0, n - used),
       shield: c.shield ? tOut('Evet') : '', partId: c.partId, page: c.page?.no ?? '', sheet: c.sheet, address: locAddress(c.loc, pattern), uid: c.uid || '',
     };
   });
@@ -338,7 +339,7 @@ export function cableFindings(sn, cables, usage = cableUsage(sn, cables)) {
     const k = potKey(c.full || c.dt);
     if (k) { if (seen.has(k)) F(CODES.DUP, [cref(seen.get(k)), cref(c)], t('{cable}: iki kablo tanımı', { cable: c.full || c.dt }), k); else seen.set(k, c); }
     const u = usage.get(c);
-    if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], `${c.key}: damarlar belirlenemedi (tip "${c.type || ''}")`);
+    if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], t('{cable}: damarlar belirlenemedi (tip "{type}")', { cable: c.key, type: c.type || '' }));
     if (c.badLength) F(CODES.LENGTH, [cref(c)], t('{cable}: uzunluk "{text}" okunamadı ya da iki anlamlı', { cable: c.key, text: c.badLength }));
     if (!u.wires.length) { F(CODES.EMPTY, [cref(c)], t('{cable}: atanmış bağlantı yok', { cable: c.key })); continue; }
     for (const w of u.unknown) F(CODES.NOCORE, [wref(w), cref(c)], t('{cable}: "{core}" damarı yok (tel {wire})', { cable: c.key, core: w.data.core ?? '', wire: w.data.no || '' }), w.key);

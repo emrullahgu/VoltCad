@@ -8,7 +8,8 @@ import { PdfDoc } from '../pdfdoc.js';
 import { cableLabelOut as cableLabel, INSTALL_SRC, fmtOut as f } from './dccable.js';
 import { EARTHING } from './dcprotect.js';
 
-import { tOut, N_ } from '../i18n.js';
+import { tOut, N_, tcOut } from '../i18n.js';
+import { SLD_STALE } from './sld.js';
 import { pctOut, dateOut } from '../i18nout.js';
 export const TR_CHECKLIST = CHECKLIST;
 export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
@@ -44,6 +45,7 @@ export function refText(ref, data = CHECKLIST) {
 /**
  * Belge modeli.
  * @param {{res: object, meta?: object, checklist?: object, sldRef?: string, notes?: {earthing?: string, lps?: string}}} input
+ *   sldStale: çizimdeki tek hat şeması güncel hesaptan farklı (src/pv/sld.js sldDrift)
  *   res: analyzePvElec sonucu (res.strings = STRING denetimi) · checklist: {[madde kimliği]: {done, note}}
  * @returns {{title, meta: [string, string][], sections: {id, title, blocks: object[]}[], checklist: object[], warnings: string[]}}
  */
@@ -82,7 +84,7 @@ export function trReportModel(input = {}) {
     [tOut('DC en yüksek gerilim'), `${f(v.Vdc_max_V, 0)} V`], ['MPPT', tOut('{nMppt} adet, {Vmppt_min_V} – {Vmppt_max_V} V', { nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0) })],
     [tOut('MPPT akım sınırları'), tOut('{v} A işletme · {v2} A kısa devre', { v: v.Imax_mppt_A != null ? [].concat(v.Imax_mppt_A).join('/') : '—', v2: v.Isc_max_mppt_A != null ? [].concat(v.Isc_max_mppt_A).join('/') : '—' })],
     ['AC', `${v.phases === 1 ? tOut('1 faz') : tOut('3 faz')}${v.Vac_V ? ` ${f(v.Vac_V, 0)} V` : ''}${ac.Iac != null ? `, Ib ${f(ac.Iac, 1)} A` : ''}`],
-    [tOut('Verim'), v.eta_euro_pct || v.eta_max_pct ? tOut('Avrupa {eta_euro_pct} % / en yüksek {eta_max_pct} %', { eta_euro_pct: f(v.eta_euro_pct, 1), eta_max_pct: f(v.eta_max_pct, 1) }) : '—'],
+    [tOut('Verim'), v.eta_euro_pct || v.eta_max_pct ? tOut('Avrupa %{eta_euro_pct} / en yüksek %{eta_max_pct}', { eta_euro_pct: f(v.eta_euro_pct, 1), eta_max_pct: f(v.eta_max_pct, 1) }) : '—'],
   ]));
   sec('string', tOut('4. String hesabı'),
     para(tOut('Voc(T) = Voc,STC·[1 + βVoc/100·(T − 25)]; Voc,maks = Ns·Voc(T_hücre,min) ≤ min(U_DC,maks evirici, U_sistem modül); Ns·Vmp(T_hücre,maks) ≥ U_MPPT,min; ISC MAX = K_I·ISC STC (K_I ≥ 1,25); Np·ISC MAX ≤ I_SC,maks,MPPT (IEC 62548-1:2023 — madde numaraları doğrulanmalı).'), { pt: 8.5 }),
@@ -118,17 +120,18 @@ export function trReportModel(input = {}) {
     kv([[tOut('Dış YKS'), `${yesNo(res.sit?.lps)} (${res.sit?.source || '—'})`], [tOut('Ayırma mesafesi'), res.sit?.s != null ? `s = ${f(res.sit.s)} m${res.sit.dist != null ? tOut(', mevcut {dist} m → {v}', { dist: f(res.sit.dist), v: res.sit.sepOk ? tOut('sağlanıyor') : tOut('sağlanmıyor') }) : ''}` : tOut('hesaplanmadı (YILDIRIM komutu)')]]),
     para(input.notes?.earthing || tOut('Modül çerçeveleri ve taşıyıcı konstrüksiyon eşpotansiyel bağlantıya alınır; iletken kesitleri ve topraklama direnci Topraklamalar Yönetmeliği ve proje topraklama hesabına göre verilir (kullanıcı doğrulamalı).')),
     input.notes?.lps ? para(input.notes.lps) : null);
-  sec('sld', tOut('9. Tek hat şeması'), para(tOut('Tek hat şeması: {pafta}. Şemadaki kablo kesitleri ve koruma değerleri bu raporun 5–7. bölümleriyle aynı hesaptan alınmıştır.', { pafta: meta.pafta || input.sldRef || tOut('GESSLD komutuyla üretilen çizim (pafta numarasını girin)') })));
+  sec('sld', tOut('9. Tek hat şeması'), input.sldStale ? para(tOut(SLD_STALE)) : para(tOut('Tek hat şeması: {pafta}. Şemadaki kablo kesitleri ve koruma değerleri bu raporun 5–7. bölümleriyle aynı hesaptan alınmıştır.', { pafta: meta.pafta || input.sldRef || tOut('GESSLD komutuyla üretilen çizim (pafta numarasını girin)') })));
   const checklist = (TR_CHECKLIST.items || []).map((it) => ({ ...it, ...checklistStatus(it, allChecks, input.checklist || {}), refs: (it.dayanak || []).map((r) => refText(r)) }));
   sec('kontrol', tOut('10. Kontrol listesi'),
     para(TR_CHECKLIST.notice, { pt: 7.8 }),
-    table([{ t: tOut('No'), w: 6 }, { t: tOut('Madde'), w: 44 }, { t: tOut('Dayanak'), w: 34 }, { t: tOut('Durum'), w: 16 }], checklist.map((it) => [it.id, it.metin + (it.note ? tOut(' — not: {note}', { note: it.note }) : ''), it.refs.join('; '), it.label])));
+    table([{ t: tOut('No'), w: 6 }, { t: tcOut('denetim listesi', 'Madde'), w: 44 }, { t: tOut('Dayanak'), w: 34 }, { t: tOut('Durum'), w: 16 }], checklist.map((it) => [it.id, it.metin + (it.note ? tOut(' — not: {note}', { note: it.note }) : ''), it.refs.join('; '), it.label])));
   sec('kabul', tOut('11. Kabuller ve sorumluluk'), ...(res.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), ...(S.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), para(tOut(DISCLAIMER), { pt: 8.5 }));
   const metaRows = META_FIELDS.map(([k, l]) => [tOut(l), meta[k] || '—']);
   const warnings = [];
   if (res.ok === false) warnings.push(tOut('Hesapta UYGUN OLMAYAN denetimler var'));
   const unchecked = [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))];
   if (unchecked.length) warnings.push(tOut('Denetim eksik: uygunluk kontrol edilemedi ({v}) — eksik girdileri tamamlayın', { v: unchecked.join(', ') }));
+  if (input.sldStale) warnings.push(tOut(SLD_STALE));
   if (checklist.some((x) => x.status === 'error')) warnings.push(tOut('Kontrol listesinde uygun olmayan madde var'));
   return { title: tOut('{proje} — Lisanssız GES proje dosyası', { proje: meta.proje || d.name || 'GES' }), meta: metaRows, sections, checklist, warnings };
 }

@@ -30,11 +30,11 @@ Bitmiş ama `dalga-1`'e alınmamış üç dal `d2x/legacy` dalına cherry-pick i
 - **Rezonans:** Zs + Zb = 0 → h_r = √(Xc/(X1 + XL)); p = 0 için √(Sk/Qc); filtre h_s = 1/√p. **Doğru** (kompanzasyon modülüyle aynı).
 - **IEEE C57.110:** FHL = Σ(Ih/I1)²h² / Σ(Ih/I1)²; Imax(pu) = √(PLL-R/(1 + FHL·PEC-R)); UL 1561 K-faktörü Irms tabanında FHL'ye eşittir. **Doğru.**
 - **Nötr ve IEC 60364-5-52 Ek E:** dengeli 3F4T'de IN,h = 3·Ih (h = 3k). AMD1:2024 Tablo E.52.1 katsayıları kayıp dengesi yaklaşımıyla (k ≈ 1/√(1 + 4x²) eşit kesit, 1/√(1 + 7x²) yarı kesit) ±0,006 içinde tutarlı; AMD1 öncesi tablo (0–15 % / 15–33 % / 33–45 % / > 45 %; 1 / 0,86 / 0,86 / 1). **Doğru.** Not: 2009 tablosu yalnız 3. harmoniği anar; kod tüm 3'ün katlarını kullanır (güvenli taraf).
-- **IEC 62305-3:2010** Tablo 2 (R 20/30/45/60 m; göz 5/10/15/20 m), Tablo 4 (iniş aralığı 10/10/15/20 m), 5.3.3 (en az 2 iniş), 6.3 denklem (4) s = ki·(kc/km)·l, Tablo 10–12 (ki 0,08/0,06/0,04/0,04; km 1/0,5; kc 1/0,66/0,44). Küre geometrisi r = √(2Rh − h²), sehim p = R − √(R² − (d/2)²) Pisagor'dan. **Doğru.** IEC 62305-2 risk hesabı bu dallarda yoktur.
+- **IEC 62305-3:2010** Tablo 2 (R 20/30/45/60 m; göz 5/10/15/20 m), Tablo 4 (iniş aralığı 10/10/15/20 m), 5.3.3 (en az 2 iniş), 6.3 denklem (4) s = ki·(kc/km)·l, Tablo 10–12 (ki 0,08/0,06/0,04/0,04; km 1/0,5; kc 1/0,66/0,44). Küre geometrisi r = √(2Rh − h²), sehim p = R − √(R² − (d/2)²) Pisagor'dan. **Doğru.** IEC 62305-2 risk hesabı bu dallarda yoktur; sonradan eklenen `YILDIRIMRISK` komutuyla yapılır ve önerilen YKS sınıfı YK penceresine aktarılabilir (bkz. [earthlp](earthlp.md)).
 
 ## Kabuller ve sınırlamalar
 - Örnek veriler (varsayılan 400 V / 1000 kVA trafo, ideal 6 darbeli yük, KORUMA "Örnek yükle", LPS III / 2 m çubuk) yalnız gösterim içindir ve arayüzde öyle etiketlenir; üretici eğrileri / spektrumları kullanıcı tarafından içe aktarılır. Hazır üretici kütüphanesi yoktur.
-- Bulgular (UYGUN DEĞİL satırları) şimdilik raporun "4. Sonuç" listesine eski yöntemle girer; yeni kural motoruna (NETDENETIM şeması) taşınması ayrı birimdir.
+- Bulgular (UYGUN DEĞİL satırları) kural motorundan gelir: `harm`, `prot` ve `lps` paketleri KURALDENETIM ile çalışır, MESAJLAR paletinde görünür ve raporun "4. Sonuç" listesine girer (bkz. [findings](findings.md)).
 - Harmonik sıfır bileşen empedansı ayrıca modellenmez (bkz. harmonics.md). Röle reset karakteristiği, yön/diferansiyel kademeleri yoktur. Yıldırımda koruma açısı yöntemi yoktur.
 
 ## Testler

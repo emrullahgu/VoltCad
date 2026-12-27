@@ -18,12 +18,12 @@
 //   blockprops BLOCKPROPS, BLOKOZELLIK             blok tanımı özellikleri (açıklama, birim, parçalanabilir…)
 // Çekirdek B / BLOCK, I / INSERT, PU / PURGE takma adları editor.js'te kalır (entegrasyon noktası: belge "Entegrasyon").
 import { registerCommand, registerAction, registerMenuItem, registerTab, getSysvar, registerExploder, registerPrimFilter, registerTxHook,
-  registerLoadHook, registerNativeHook, getHost, registerDocState, registry,
+  registerLoadHook, registerNativeHook, getHost, drawingName, registerDocState, registry,
 } from '../ext-api.js';
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, belowPoint, attdefList, attributedBlocks, userBlocks, reorderAttdefs, updateAttdef,
   removeAttdef, insertAttribs, editAttribs, suggestName, blockUsage, explodeGuard, withBlockProps, blockDeps, allocId,
-  findBlockName, blockContains, syncAllChanges, changeCount, trackTag, insertValuesFor, editNum,
+  findBlockName, blockContains, syncAllChanges, syncBlockDefs, changeCount, trackTag, insertValuesFor, editNum,
 } from '../block/core.js';
 import { flagRefs } from '../anno/insert.js'; // açıklayıcı işareti değişen blok
 import { planStart, planSave, planDiscard, workingSet, trackChanges, sessionToNative, sessionFromNative, clearMarks } from '../block/bedit.js';
@@ -39,7 +39,7 @@ import { dxfVerOf, dxfVersion, idOfSaveFormat, formatLabel, lossLines } from '..
 import { satSolids, srcDxfVersion } from '../dxf/upgrade.js';
 import { erasing, noteErased } from '../oops.js';
 import { infAnchor } from '../infline.js'; // XLINE / RAY
-import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { insertTool, askedAttdefs } from '../block/inserttool.js';
 import { renderBlocksPalette } from './blockspalette.js';
@@ -232,7 +232,7 @@ async function blockDialog(ed, st0 = null) {
   });
   if (!r) return;
   if (r.pick === 'base') { const p = await askPoint(ed, t('BLOK — baz noktasını belirtin')); if (p) st.base = [p[0], p[1]]; blockDialog(ed, st); return; }
-  if (r.pick === 'objects') { const ids = await askSel(ed, t('BLOK — nesneleri seçin, Enter ile bitirin')); if (ids) st.ids = ids; blockDialog(ed, st); return; }
+  if (r.pick === 'objects') { const ids = await askSel(ed, t('BLOK — nesneleri seçin, Enter ile bitirin')); if (ids === undefined) return; if (ids) st.ids = ids; blockDialog(ed, st); return; }
   let redefine = false;
   const old = findBlockName(doc, st.name); // büyük/küçük harf duyarsız: "kapi" var olan "KAPI"yı yeniden tanımlar
   if (old != null) {
@@ -368,13 +368,13 @@ async function attdefDialog(ed) {
       h('h2', {}, t('Öznitelik tanımı (ATTDEF)')),
       h('div', { style: 'display:grid;grid-template-columns:1fr 1.4fr;gap:4px 18px' },
         h('fieldset', {}, h('legend', {}, t('Kip')),
-          chk('invisible', t('Görünmez')), chk('constant', t('Sabit')), chk('verify', t('Doğrula')), chk('preset', t('Ön ayarlı')), chk('lockPosition', t('Konumu kilitle'))),
+          chk('invisible', t('Görünmez')), chk('constant', tc('özellik', 'Sabit')), chk('verify', tc('özellik', 'Doğrula')), chk('preset', t('Ön ayarlı')), chk('lockPosition', t('Konumu kilitle'))),
         h('fieldset', {}, h('legend', {}, t('Öznitelik')),
-          row(t('Etiket'), inp('tag', { autofocus: true, style: 'width:14em' })), row(t('İstem'), inp('prompt', { style: 'width:14em' })), row(t('Varsayılan'), inp('value', { style: 'width:14em' }))),
+          row(tc('öznitelik', 'Etiket'), inp('tag', { autofocus: true, style: 'width:14em' })), row(t('İstem'), inp('prompt', { style: 'width:14em' })), row(t('Varsayılan'), inp('value', { style: 'width:14em' }))),
         h('fieldset', {}, h('legend', {}, t('Ekleme noktası')),
           chk('below', t('Önceki özniteliğin altına hizala'), '', !last), h('p', { class: 'muted', style: 'font-size:11px;margin:2px 0' }, t('Kapalıysa nokta ekranda istenir.'))),
         h('fieldset', {}, h('legend', {}, t('Yazı')),
-          row(t('Hizalama'), h('select', { onchange: (e) => { st.halign = +e.target.value; } }, ...[[0, t('Sol')], [1, t('Orta')], [2, t('Sağ')], [4, t('Ortala')]].map(([v, l]) => h('option', { value: v, selected: st.halign === v }, l)))),
+          row(t('Hizalama'), h('select', { onchange: (e) => { st.halign = +e.target.value; } }, ...[[0, tc('hizalama', 'Sol')], [1, tc('hizalama', 'Orta')], [2, tc('hizalama', 'Sağ')], [4, t('Ortala')]].map(([v, l]) => h('option', { value: v, selected: st.halign === v }, l)))),
           row(t('Yazı stili'), h('select', { onchange: (e) => { st.styleName = e.target.value; } }, h('option', { value: '' }, '—'), ...styles.map((s) => h('option', { value: s, selected: s === st.styleName }, s)))),
           row(t('Yükseklik'), h('input', { type: 'text', value: editNum(st.height), style: 'width:7em', oninput: (e) => { st.height = num(e.target.value, st.height); } })),
           row(t('Açı (°)'), h('input', { type: 'text', value: editNum(st.rotDeg), style: 'width:7em', oninput: (e) => { st.rotDeg = num(e.target.value, 0); } })))),
@@ -410,7 +410,7 @@ async function eattedit(ed) {
     f.append(
       h('h2', {}, t('Öznitelikleri düzenle (EATTEDIT) — {name}', { name: e.name })),
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...[t('Etiket'), t('İstem'), t('Değer'), t('Yükseklik'), t('Açı (°)'), t('Katman'), t('Renk'), t('Görünmez')].map((x) => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, ...[tc('öznitelik', 'Etiket'), t('İstem'), t('Değer'), t('Yükseklik'), t('Açı (°)'), t('Katman'), t('Renk'), t('Görünmez')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((a) => h('tr', {},
           h('td', {}, a.tag), h('td', {}, a.prompt + (a.verify ? ' ✓' : '')), h('td', {}, cell(a, 'value', '16em')), h('td', {}, cell(a, 'height', '5em')), h('td', {}, cell(a, 'rotDeg', '5em')),
           h('td', {}, h('select', { onchange: (ev) => { a.layer = ev.target.value; a._dirty = true; } }, ...layers.map((l) => h('option', { value: l, selected: l === a.layer }, l)))),
@@ -463,7 +463,7 @@ async function battmanDialog(ed, startName = null) {
           h('span', { class: 'muted' }, usage ? tn('{n} eklemede', usage.model + usage.layouts) : t('eklemesi yok'))),
         h('div', { style: 'display:grid;grid-template-columns:2fr 1fr;gap:12px' },
           h('div', { style: 'overflow:auto;max-height:45vh' }, L.length ? h('table', { class: 'count-table' },
-            h('thead', {}, h('tr', {}, ...[t('Etiket'), t('İstem'), t('Varsayılan'), t('Kip')].map((x) => h('th', {}, x)))),
+            h('thead', {}, h('tr', {}, ...[tc('öznitelik', 'Etiket'), t('İstem'), t('Varsayılan'), t('Kip')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...L.map((a) => h('tr', { style: a.tag === selTag ? 'background:var(--sel,rgba(80,160,255,.25));cursor:pointer' : 'cursor:pointer', onclick: () => { selTag = a.tag; render(); } },
               h('td', {}, a.tag), h('td', {}, a.prompt), h('td', {}, a.value),
               h('td', {}, [a.modes.invisible && t('G'), a.modes.constant && t('S'), a.modes.verify && t('D'), a.modes.preset && t('Ö')].filter(Boolean).join(' ')))))) : h('p', { class: 'muted' }, t('Bu blokta öznitelik tanımı yok (ATTDEF ile ekleyip BLOCKDLG / BEDIT ile bloğa katın).'))),
@@ -473,11 +473,11 @@ async function battmanDialog(ed, startName = null) {
               h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => move(1) }, t('Aşağı ▼')),
               h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => { draft = removeAttdef(draft, selTag); renames = trackTag(renames, selTag, null); selTag = attdefList(draft)[0]?.tag || null; render(); } }, t('Kaldır'))),
             cur ? h('fieldset', {}, h('legend', {}, t('Seçili öznitelik')),
-              row(t('Etiket'), h('input', { type: 'text', value: cur.tag, style: 'width:10em', onchange: (e) => patch({ tag: e.target.value }) })),
+              row(tc('öznitelik', 'Etiket'), h('input', { type: 'text', value: cur.tag, style: 'width:10em', onchange: (e) => patch({ tag: e.target.value }) })),
               row(t('İstem'), h('input', { type: 'text', value: cur.prompt, style: 'width:10em', onchange: (e) => patch({ prompt: e.target.value }) })),
               row(t('Varsayılan'), h('input', { type: 'text', value: cur.value, style: 'width:10em', onchange: (e) => patch({ value: e.target.value }) })),
               row(t('Yükseklik'), h('input', { type: 'text', value: editNum(cur.def.textHeight || cur.def.text?.textHeight || 2.5), style: 'width:6em', onchange: (e) => patch({ height: num(e.target.value, 0) }) })),
-              modeChk('invisible', t('Görünmez')), modeChk('constant', t('Sabit')), modeChk('verify', t('Doğrula')), modeChk('preset', t('Ön ayarlı'))) : null,
+              modeChk('invisible', t('Görünmez')), modeChk('constant', tc('özellik', 'Sabit')), modeChk('verify', tc('özellik', 'Doğrula')), modeChk('preset', t('Ön ayarlı'))) : null,
             error ? h('p', { style: 'color:var(--err,#f66)' }, error) : null,
             h('label', { class: 'chk', style: 'margin-top:8px' }, h('input', { type: 'checkbox', checked: applyRefs, onchange: (e) => { applyRefs = e.target.checked; } }), ' ', t('Değişiklikleri mevcut eklemelere uygula (eşitle)')))),
         h('div', { class: 'actions' },
@@ -492,17 +492,18 @@ async function battmanDialog(ed, startName = null) {
   if (r.sync) { syncBlocks(ed, [name]); return; }
   const changed = draft !== before;
   const per = applyRefs ? syncAllChanges(md, name, { blk: draft, renames }) : new Map();
-  const n = changeCount(per);
+  const defs = applyRefs ? syncBlockDefs(doc, name, { blk: draft, renames }) : { blocks: [], n: 0 }; // başka blokların içindeki eklemeler
+  const n = changeCount(per) + defs.n;
   if (!changed && !n) { msg(t('BATTMAN: değişiklik yok')); return; }
-  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name }), changed ? [{ name, before, after: draft }] : [], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
+  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name }), [...(changed ? [{ name, before, after: draft }] : []), ...defs.blocks], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
   refresh(ed);
   msg(t('"{name}" öznitelikleri güncellendi', { name }) + (n ? ' · ' + tn('{n} ekleme eşitlendi', n) : ''));
 }
 function syncBlocks(ed, names) {
   const doc = ed.doc, md = modelOf(ed);
-  const per = syncAllChanges(md, names), n = changeCount(per); // model + bütün paftalar (antet blokları çoğunlukla paftadadır)
+  const per = syncAllChanges(md, names), defs = syncBlockDefs(doc, names), n = changeCount(per) + defs.n; // model + bütün paftalar (antet blokları çoğunlukla paftadadır)
   if (!n) { msg(t('ATTSYNC: eklemeler zaten tanımlarla aynı')); return; }
-  commitBlocks(doc, t('Öznitelikleri eşitle'), [], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
+  commitBlocks(doc, t('Öznitelikleri eşitle'), defs.blocks, per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
   refresh(ed);
   msg(tn('ATTSYNC: {n} ekleme eşitlendi', n));
 }
@@ -642,13 +643,13 @@ async function wblockDialog(ed, st0 = null) {
   });
   if (!r) return;
   if (r.pick === 'base') { const p = await askPoint(ed, t('WBLOCK — baz noktası')); if (p) st.base = [p[0], p[1]]; wblockDialog(ed, st); return; }
-  if (r.pick === 'objects') { const ids = await askSel(ed, t('WBLOCK — nesneleri seçin, Enter ile bitirin')); if (ids) { st.ids = ids; st.source = 'objects'; } wblockDialog(ed, st); return; }
+  if (r.pick === 'objects') { const ids = await askSel(ed, t('WBLOCK — nesneleri seçin, Enter ile bitirin')); if (ids === undefined) return; if (ids) { st.ids = ids; st.source = 'objects'; } wblockDialog(ed, st); return; }
   const md = modelOf(ed), all = st.source === 'all';
   if (all && session()) { msg(t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın (düzenleme kopyaları dosyaya yazılmasın)'), true); return; }
   const w = wblockNative(all ? md : doc, st);
   if (w.error) { msg(w.error, true); return; }
   if (all && H.project?.()) w.native.panels = H.project(); // pano projesi (.vcad kaydındaki gibi)
-  const base = wblockFileName(st, doc.name);
+  const base = wblockFileName(st, drawingName(doc));
   let path, acis = 0, ver = '';
   try {
     if (st.format === 'vcad') { const pack = encodeVcad(w.native); path = await H.saveBlob(base + '.vcad', pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]); }
@@ -680,7 +681,7 @@ async function purgeDialog(ed) {
           h('summary', {}, h('label', { class: 'chk', style: 'display:inline-flex' }, h('input', { type: 'checkbox', disabled: !list.length, checked: list.length > 0 && sel[key].size === list.length, onchange: (e) => { sel[key] = new Set(e.target.checked ? list : []); render(); } }), ' ', `${t(label)} (${list.length})`)),
           h('div', { style: 'margin-left:22px;columns:3 14em' }, ...list.map((n) => h('label', { class: 'chk', style: 'display:flex' }, h('input', { type: 'checkbox', checked: sel[key].has(n), onchange: (e) => { if (e.target.checked) sel[key].add(n); else sel[key].delete(n); render(); } }), ' ', n))));
       };
-      const reasonTxt = { zero: t('0 katmanı'), defpoints: 'DEFPOINTS', current: t('geçerli katman'), xref: t('dış başvuru'), used: '' };
+      const reasonTxt = { zero: t('0 katmanı'), defpoints: 'DEFPOINTS', current: t('geçerli katman'), xref: t('dış referans'), used: '' };
       f.replaceChildren(
         h('h2', {}, t('Kullanılmayanları temizle (PURGE)')),
         h('p', { class: 'muted' }, tn('{n} temizlenebilir tanım bulundu. İç içe kullanılmayanlar dahildir; işlem tek adımda geri alınır.', total)),
@@ -719,7 +720,7 @@ async function auditDialog(ed) {
     ];
     f.append(
       h('h2', {}, t('Çizim denetimi (AUDIT)')),
-      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: doc.name, n: rep.total + labels.length, f: rep.fixable })),
+      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: drawingName(doc), n: rep.total + labels.length, f: rep.fixable })),
       rows.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Denetim'), t('Bulgu'), t('Sayı'), t('Eylem')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((c) => h('tr', {}, ...c.map((x, i) => h('td', i === 2 ? { class: 'n' } : {}, x)))))))

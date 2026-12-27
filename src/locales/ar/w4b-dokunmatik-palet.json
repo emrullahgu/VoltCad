@@ -7,7 +7,7 @@
   "İnceleme modunda bu komut kullanılamaz: {cmd}": "هذا الأمر غير متاح في وضع المراجعة: {cmd}",
   "Komut çalıştırılamadı: {msg}": "تعذّر تشغيل الأمر: {msg}",
   "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "شرائح الخيارات وزر لوحة الأوامر: 0 تلقائي (في واجهة اللمس)، 1 دائمًا، 2 أبدًا",
-  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "اكتب أمرًا أو وصفًا (مثال: daire، ÇİZGİ، olcu)",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "اكتب أمرًا أو وصفًا (مثال: CIRCLE، LINE، DIM)",
   "Kapat (Esc)": "إغلاق (Esc)",
   "Eşleşen komut yok": "لا يوجد أمر مطابق",
   "{n} komut": {

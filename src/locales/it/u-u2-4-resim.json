@@ -36,7 +36,7 @@
     "other": "{n} immagini ritagliate"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — fare clic sulla cornice dell'immagine da ritagliare:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "Nessuna immagine con riferimento a file trovata (un'immagine sottoposta incorporata non può essere ritagliata)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "Nessuna immagine con riferimento a file trovata (un'immagine sottoposta incorporata non può essere ritagliata)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — angolo opposto:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "one": "IMAGECLIP — punto successivo ({n} punto; Invio: termina, U: annulla):",
@@ -45,7 +45,7 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — primo angolo:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — primo punto:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "Selezionare prima un'immagine con riferimento a file (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "Selezionare prima un'immagine con riferimento a file (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "one": "Regolazione immagine — {n} immagine",
     "many": "Regolazione immagine — {n} immagini",
@@ -54,7 +54,7 @@
   "Parlaklık (0–100, varsayılan 50)": "Luminosità (0–100, predefinito 50)",
   "Karşıtlık (0–100, varsayılan 50)": "Contrasto (0–100, predefinito 50)",
   "Soldurma (0–100, varsayılan 0)": "Attenuazione (0–100, predefinito 0)",
-  "Çizimde dosya başvurulu resim yok": "Il disegno non contiene immagini con riferimento a file",
+  "Çizimde dosya referanslı resim yok": "Il disegno non contiene immagini con riferimento a file",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "Collega immagine — riferimento a file (scritto nel DXF/DWG)…",
   "Resmi kırp — IMAGECLIP": "Ritaglia immagine — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "Regolazione immagine — luminosità, contrasto, attenuazione",

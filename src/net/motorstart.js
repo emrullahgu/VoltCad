@@ -34,8 +34,9 @@ import {
   solveLoadFlow, summarize, buildLfNetwork, normalizeLfSettings, pickMode, busSk, LF_SOLVERS, PHASES,
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
-import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import { csvRow } from '../csvout.js';
+import { idealSourceNodes } from './eksikboy.js';
 import { toOut } from '../i18nout.js';
 
 const { C } = X;
@@ -43,7 +44,7 @@ const SQ3 = Math.sqrt(3);
 const HP_KW = 0.746; // 1 hp (mekanik) ≈ 0,7457 kW
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 
 export const MS_VERSION = 1;
 /** Yol verme yöntemleri (hat tarafı eşdeğeri; açıklama başlıkta) */
@@ -69,7 +70,7 @@ export const REFS = {
   guide: t('IEEE 3002.7-2018 (motor kalkışı etüdü önerilen uygulaması) — yöntem'),
   slr: t('IEC 60034-12 (tasarım N/H: kilitli rotor görünür gücü sLR = S_LR/Pn üst sınırı, kVA/kW)'),
   gen: t('Senkron makine geçici reaktansı x′d: IEC 60034-4-1 (tanım); sabit akı bağı kabulü'),
-  lf: t('Yük akışı: src/net/loadflow.js (geri/ileri süpürme, faz bazında)'),
+  lf: t('Yük akışı: geri/ileri süpürme, faz bazında'),
 };
 /** Başlangıç değerleri — PROJE KABULÜDÜR / YAYGIN UYGULAMADIR (standart değeri değildir) */
 export const MS_DEFAULTS = Object.freeze({
@@ -342,6 +343,12 @@ export function msPrepare({ M, mode = null, lfSettings = {}, settings = {}, look
       issue('msInverter', 'info', t('{name}: evirici beslemeli kalkışta akım sınırı modellenmez (ideal kaynak) — üretici kalkış verisi esastır', { name: s.name }), [s.id]);
     }
   }
+  const ideal = idealSourceNodes(M, B.net, gen);
+  if (ideal.names.length) {
+    const list = ideal.names.map((name) => t('{name}: kaynak verisi yok', { name }));
+    issue('msNoSourceZ', 'unchecked', t('Kaynak iç empedansı bilinmiyor ({list}): gerilim çökmesi olduğundan küçük hesaplanır, sınırlar kontrol edilemez. Trafo Sr ve uk ya da şebeke S"kQ girin', { list: ideal.names.join(', ') }));
+    for (const id of ideal.nodes) B.missing.set(id, [...(B.missing.get(id) || []), ...list]);
+  }
   return { lst, st, md0, T, B, issues, issue, solver, so, gen };
 }
 
@@ -434,7 +441,8 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       const c = evaluate(`t = ${nf(t, 1)} s`, { kind: 'step', t, running: [...running, ...(st.sequence.unlistedOff ? [] : unlisted.map((m) => m.key))] }, newMs, prevMs, offIds);
       steps.push(c);
     }
-    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: steps.length ? overall(steps.map((s) => s.ok)) : true, worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
+    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: overall(steps.map((s) => s.ok)), // hesaplanan adım yoksa null: denetim yapılmadı
+      worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
   }
   // bulgular
   for (const c of [...cases, ...(sequence?.steps || [])]) {
@@ -459,15 +467,15 @@ const fx = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (
 export function motorStartCsv(R) {
   const st = R.settings;
   const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: st.dipMotor, uMinMotor: st.uMinMotor }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: st.dipOther, uMinOther: st.uMinOther })], []];
-  rows.push([tOut('Motorlar'), tOut('Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', tOut('Kabuller')]);
+  rows.push([tOut('Motorlar'), tcOut('kayıt', 'Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', tOut('Kabuller')]);
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), toOut(m.md.kstSrc), fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), toOut(m.md.methodLabel), fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.map((x) => toOut(x)).join(', ')]);
   const caseRows = (c) => {
     rows.push([]);
-    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : c.ok === null ? tOut('Denetlenemedi') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
+    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : c.ok === null ? tOut('Kontrol edilemedi') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
     rows.push([tOut('Motor'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', tOut('Moment ×Tn'), tOut('Durum')]);
-    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : m.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')]);
+    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : m.ok === null ? tOut('Kontrol edilemedi') : tOut('aşıldı')]);
     rows.push([tOut('Bara'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), 'Sk MVA', tOut('Durum')]);
-    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : b.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')]);
+    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : b.ok === null ? tOut('Kontrol edilemedi') : tOut('aşıldı')]);
   };
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);

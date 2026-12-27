@@ -1,0 +1,13 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "手动输入的 Iz′ = {iz} A 属于之前的电缆，已删除。对于铝导体和表中没有的电缆，请输入新值。",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "变压器过载：所供配电箱（{list}）的需求 {S} kVA（{P} kW）> Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "无法校验变压器容量：所供配电箱（{list}）的需求 {S} kVA > Sr {Sr} kVA；有功功率 {P} kW，结果取决于无功补偿",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "请选择更大的变压器、减少负荷，或用 AGMODELI 定义第二台变压器",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "请用 YUKAKISI 校验计入无功补偿后的负载率，或选择更大的变压器",
+  "{n} sembol linye güzergâhının dışında": "{n} 个符号不在回路路径上",
+  "güzergâh pano sembolüne varmıyor": "路径未到达配电箱符号",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": "（L 不是线路的实际长度；请用 DEVRE 重新绘制路径）",
+  "Güzergâhın uğramadığı semboller": "路径未到达的符号",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "程序绘制的路径均到达各自回路的所有符号。",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "已保存的母线设置“{bus}”在模型中已不存在（配电箱已删除或重命名）"
+}

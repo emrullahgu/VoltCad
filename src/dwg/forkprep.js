@@ -244,7 +244,8 @@ export function prepareDxfForDwg(text, { keep: allow = [] } = {}) {
     if (r.type === 'LWPOLYLINE') {
       let f = -1, w = false;
       for (let k = r.s + 1; k < r.e && P[k][0] < 1000; k++) { if (P[k][0] === 70) f = k; else if ((P[k][0] === 40 || P[k][0] === 41) && Number(P[k][1])) w = true; }
-      if (w && f >= 0) P[f] = [70, String((parseInt(P[f][1], 10) || 0) | 32)];
+      const v = f >= 0 ? parseInt(P[f][1], 10) || 0 : 0;
+      if (f >= 0 && ((v & 129) === 129 || w)) P[f] = [70, String(((v & 129) === 129 ? (v & ~128) | 256 : v) | (w ? 32 : 0))]; // 129 (kapalı + kesintisiz çizgi tipi) 640 oluyordu, 257 doğru biçimde 768 olur (ölçüldü)
       continue;
     }
     if (r.type === 'SOLID' || r.type === 'TRACE') {

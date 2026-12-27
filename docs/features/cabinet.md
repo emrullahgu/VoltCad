@@ -12,7 +12,7 @@ Kaynak plan: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §5.2 sat
 | `PANOYERLESIM` | `PANOYERLEŞİM`, `CABINETLAYOUT`, `PYER` | Pano yerleşimi penceresi (form + önizleme + denetim + lejant + malzeme listesi) |
 | `PANOGORUNUS` | `PANOGÖRÜNÜŞ`, `CABINETVIEW` | Seçili panonun ön görünüşünü çizime yerleştirir (nokta: muhafaza sol alt köşesi) |
 
-Ayrıca **Hesap sekmesi → "Pano yerleşimi ve IEC 61439 kontrolleri"** aynı formu gösterir; Araçlar menüsünde "Pano yerleşimi (ray, kanal, IEC 61439)…" vardır. Bulgular **MESAJLAR** paletinde `cabinet` kural paketiyle (kodlar `PANO.*`) görünür; bulgunun düzeltme komutu `PANOYERLESIM`'dir.
+Ayrıca **Hesap sekmesi → "Pano yerleşimi ve IEC 61439 kontrolleri"** aynı formu gösterir; menü çubuğunda **Elektrik → Pano imalatı** altında "Pano yerleşimi (ray, kanal, IEC 61439)…" vardır. Bulgular **MESAJLAR** paletinde `cabinet` kural paketiyle (kodlar `PANO.*`) görünür; bulgunun düzeltme komutu `PANOYERLESIM`'dir.
 
 ## Pencere
 - **Muhafaza:** *En küçük uygun muhafaza* (otomatik; montaj türü süzgeci: duvar / dikili / ikisi), *Katalogdan* (ENCLOSURE kayıtları) ya da *Elle ölçü* (G × Y × D, montaj türü).
@@ -102,7 +102,7 @@ Yeniden yerleştirmede blok tanımı yerinde güncellenir (aynı bloğu kullanan
 
 | Kod (paket `cabschem`) | Düzey | Anlam |
 |---|---|---|
-| `PANO.SEMAESKI` | Uyarı | Devre cetvelde değişti ya da silindi, şema eski |
+| `PANO.SEMAESKI` | Uyarı | Devre cetvelde değişti ya da silindi, şema eski; devre çizimi kopyalanmış ama cetvelde satırı yok |
 | `PANO.SEMAYOK` | Bilgi | Cetveldeki devre şemada yok |
 | `PANO.CIHAZYOK` | Uyarı | Şema cihazı pano yerleşiminde yok |
 | `PANO.KAPIYOK` | Bilgi | Buton / lamba kapıda yok |
@@ -111,10 +111,10 @@ Yeniden yerleştirmede blok tanımı yerinde güncellenir (aynı bloğu kullanan
 `PANO.SEMAESKI` üretim anında çizilen değerleri karşılaştırır (`doc.vcSchemgen` devre kaydı `v`: başlık, güç, akım, kablo; yerleşik besleme makrosunda faz / KAK düzeni) — yalnız makronun çizdiği değerler. Elle değiştirilmiş sayfada yeni değer yazılmışsa güncel sayılır. Kayıt yoksa (DXF / DWG, eski dosya) yalnız başlık ve güç yazısı denetlenir.
 
 ## Kabuller ve sınırlar
-- Katalog kaydı olmayan kontaktör, röle ve sürücünün gövde ölçüsü tipik kabuldür (listede "tipik ölçü" yazar) ve kaybı ısıl hesaba girmez. Elle çizilmiş (SEMAURET dışı) cihazların panosu bilinmediğinden yerleşime kendiliğinden eklenmez.
+- Katalog kaydı olmayan kontaktör, röle ve sürücünün gövde ölçüsü tipik kabuldür (listede "tipik ölçü" yazar) ve kaybı bilinmez: ısıl sonuç "uygun" değil "kontrol edilemedi" olur; kayıp `PANOISI` tablosunda "Elle W" sütununa yazılır ya da satır kapatılır. Elle çizilmiş (SEMAURET dışı) cihazların panosu bilinmediğinden yerleşime kendiliğinden eklenmez.
 - Jenerik muhafaza ölçü ızgarası, plaka payı (35 mm), kanal kesitleri ve et kalınlığı (2 mm), klemens genişlikleri, MCCB gövde ölçüleri (`MCCB_TYPICAL`), DIN cihaz gövdesi (90 × 70 mm) ve iletken çapları **tipik değerlerdir**, hiçbir üreticinin verisi değildir. Gerçek ölçüler kullanıcı tarafından katalog içe aktarmayla girilmelidir; katalog kaydı varsa her zaman kayıt kullanılır.
-- Cihazlar yalnız yatay raylara, soldan sağa dizilir; dikey ray, döndürülmüş cihaz, kapı üstü cihazlar ve çok hücreli şalt panosu sütunları (alan/sütun düzeni) v1'de yoktur. Sabitleme yalnız ray ve konum olarak saklanır; serbest sürükle-bırak yoktur.
-- Sanal kablolama (kanal grafiği, iletken boyu) yoktur; kanal doluluğu yukarıdaki güzergâh kabulüyle **tahmindir**.
+- Cihazlar yalnız yatay raylara, soldan sağa dizilir; dikey ray, döndürülmüş cihaz ve çok hücreli şalt panosu sütunları (alan/sütun düzeni) yoktur. Kapı cihazları raya dizilmez: "Kapı cihazlarını ekle" düğmesiyle ya da `PANODENETIM` penceresindeki tabloyla kapıya konur ([cabcheck.md](cabcheck.md)). Sabitleme yalnız ray ve konum olarak saklanır; serbest sürükle-bırak yoktur.
+- Bu penceredeki kanal doluluğu yukarıdaki güzergâh kabulüyle **tahmindir**. Şemadaki tellerin gerçek güzergâhı ve boyu `SANALKABLO` ile ([vwire.md](vwire.md)), bu güzergâhlara göre kanal doluluğu `PANODENETIM` ile ([cabcheck.md](cabcheck.md)) hesaplanır.
 - Ana şalter → devre bağlantıları tarak bara kabul edilir; bara sistemi ve kompartıman bölmeleri çizilmez (biçim yalnız kaydedilir).
 - RDF yalnız devre sayısı ve motor/dağıtım ayrımıyla tablodan seçilir; üretici doğrulama verisi (tip testi) varsa elle girilmelidir.
 - Isıl kontrol tek bölmeli muhafaza içindir; çok hücreli panoda her hücre ayrı hesaplanmalıdır (bkz. `thermal.md`).

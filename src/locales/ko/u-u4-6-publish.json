@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: 누락된 외부 참조는 내용 없이 플롯됩니다: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "글꼴에 없는 문자가 \"?\"로 인쇄되었습니다: {list}. 해당 문자가 포함된 글꼴을 선택하십시오.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "누락된 외부 참조가 내용 없이 플롯됨: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "디스크에서 다시 읽을 수 없어 추가 당시의 상태로 플롯됨: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "디스크에서 다시 읽을 수 없어 추가 당시의 상태로 플롯됨: {list}",
+  "etki\u0004Konu": "항목"
 }

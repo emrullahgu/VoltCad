@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valor no introducido: ángulo de la matriz (se admite 0)",
   "Değer girilmedi: {alanlar}": "Valor no introducido: {alanlar}",
   "Eksik ölçüm": "Medición incompleta",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "SIN VERIFICAR — introduzca valores en los campos vacíos (se admite 0)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NO SE PUDO VERIFICAR — introduzca valores en los campos vacíos (se admite 0)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Ningún objeto de la selección se puede medir de este modo: no se añadió ninguna línea",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Pérdida total de potencia no introducida: introduzca P [W] (se admite 0)",
   "Yine de yaz": "Escribir de todos modos",

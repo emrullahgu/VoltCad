@@ -170,6 +170,12 @@ export function layoutArray(prm0 = {}) {
   if (boundary.length < 3) errors.push(t('Yerleşim sınırı en az 3 köşeli kapalı bir çokgen olmalı'));
   const mod = prm.module || {};
   if (!(+mod.length > 0 && +mod.width > 0)) errors.push(t('Modül boyutları (uzun ve kısa kenar, m) gerekli'));
+  // boşaltılmış pay / uzaklık 0 m sayılmaz (0 açıkça yazılabilir); yalnız bu yerleşimde kullanılan alanlar istenir
+  const inplane = prm.mount === 'inplane';
+  const bos = [['setback', t('Sınır kenar payı [m]')], (prm.obstacles || []).length && ['clearance', t('Engel payı [m]')], (prm.paths || []).some((p) => fin(p?.width) == null) && ['pathWidth', t('Yol çizgisi genişliği [m]')],
+    inplane ? ['rowGap', t('Sıra arası boşluk (eğik) [m]')] : ['minAisle', t('En dar sıra arası geçiş [m]')], fin(prm.fireRun) > 0 && ['fireWidth', t('Geçit genişliği [m]')], ['tilt', t('Eğim β [°]')], ['azimuth', t('Azimut γ [°]')]]
+    .filter((x) => x && fin(prm[x[0]]) == null).map((x) => x[1]);
+  if (bos.length) errors.push(t('Yerleşim yapılamaz, girilmemiş: {list} (pay yoksa 0 yazın)', { list: bos.join(', ') }));
   if (errors.length) return { ok: false, errors, notes, tables: [], modules: [], rows: [], totals: null };
   const T = tableDims({ length: +mod.length, width: +mod.width }, prm.orient, prm.nCols, prm.nRows, Math.max(0, +prm.gapX || 0), Math.max(0, +prm.gapY || 0));
   const P = rowPitch(prm, T);

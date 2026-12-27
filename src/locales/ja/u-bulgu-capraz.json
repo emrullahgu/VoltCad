@@ -1,0 +1,8 @@
+{
+  "{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın": "{name}: FOTOMETRI の結果が古くなっています（{why}） — FOTOMETRI で再計算してください",
+  "{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın": "{name}: UGR の結果が古くなっています（{why}） — UGRNOKTA で再計算してください",
+  "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}": "旧バージョンで保存された結果です。現在の図面と一致するか確認できません — 再計算してください: {list}",
+  "BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}": "古い結果です。計算後に図面が変更され、値は以前の状態のものです — 再計算してください: {list}",
+  "hesap alanı değişti": "計算領域が変更されました",
+  "Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu": "セルに Excel エラーがあります（{v}）。値は取り込まず、図面の値を保持しました"
+}

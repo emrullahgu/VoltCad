@@ -1,0 +1,14 @@
+{
+  "Motor kalkışı denetlenemedi: {list}": "Nie można sprawdzić rozruchu silnika: {list}",
+  " (katalog kaydı: {dev})": " (rekord katalogu: {dev})",
+  "cihaz kaydında geçerli açma eğrisi yok": "rekord aparatu nie zawiera prawidłowej charakterystyki wyzwalania",
+  "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Do samoczynnego wyłączenia użyto rekordu aparatu (katalog / TCC): {list}",
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (rekord aparatu) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, największa długość linii {lmax} m",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "Charakterystyka {curve} nie jest zdefiniowana w IEC 60898-1: jako górną granicę wyzwalania bezzwłocznego przyjęto {m}·In (najwyższa wartość w dokumentach producentów), potwierdź danymi producenta",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: górna granica bezzwłocznego wyzwolenia wyłącznika (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, typowe wartości producenta); powyżej 125 A wyłącznik kompaktowy, 1,2·Ii (IEC 60947-2, tolerancja 20%; 10·In, jeśli nie wprowadzono Ii).",
+  "K (tipik 8…14,4)": "K (typowo 8…14,4)",
+  "Z (tipik 2…3,6)": "Z (typowo 2…3,6)",
+  "Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}": "Brak rekordu w tym katalogu (mógł zostać dodany na innym komputerze), użyto wartości z pól: {list}",
+  "Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}": "Rekordu katalogu nie użyto, typ lub charakterystyka aparatu nie zgadza się z rekordem; obowiązują wartości z pól: {list}",
+  "Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın": "Wybierz aparat ponownie z katalogu albo zaimportuj rekord do katalogu"
+}

@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "用户未批准：{permission}",
   "yanıt vermiyor": "无响应",
   "Ağ isteği engellendi: {method} {url} ({reason})": "网络请求已阻止：{method} {url}（{reason}）",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "无响应：{s} 秒内无心跳，插件已停止（可能是无限循环或卡死）",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "无响应：{s} 秒内无心跳，插件已停止（可能是无限循环或卡死）",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} 无响应，已停止（{s} 秒）",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "此插件的网络访问已关闭（插件管理器 → 网络）",
   "Amaç: {purpose}": "用途：{purpose}",

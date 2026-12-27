@@ -93,7 +93,7 @@ export function tokenize(src) {
     if ('+-*/^%'.includes(ch)) { out.push({ t: 'op', v: ch, pos: i }); i++; continue; }
     if (ch === '(' || ch === ')') { out.push({ t: ch, v: ch, pos: i }); i++; continue; }
     if (ch === ',' || ch === ';') { out.push({ t: ',', v: ch, pos: i }); i++; continue; }
-    throw new ExprError(`Beklenmeyen karakter '${ch}' (konum ${i + 1})`);
+    throw new ExprError(t("Beklenmeyen karakter '{ch}' (konum {pos})", { ch, pos: i + 1 }));
   }
   return out;
 }
@@ -142,7 +142,7 @@ export function parseExpr(src) {
       p++;
       if (peek()?.t === '(') {
         const f = k.v.toLowerCase();
-        if (!FUNCS[f]) throw new ExprError(`Bilinmeyen fonksiyon: ${k.v}`);
+        if (!FUNCS[f]) throw new ExprError(t('Bilinmeyen fonksiyon: {name}', { name: k.v }));
         p++;
         const args = [];
         if (peek()?.t !== ')') { args.push(expr()); while (peek()?.t === ',') { p++; args.push(expr()); } }
@@ -156,10 +156,10 @@ export function parseExpr(src) {
       if (Object.prototype.hasOwnProperty.call(CONSTS, c)) return { k: 'num', v: CONSTS[c] };
       return { k: 'ref', n: k.v };
     }
-    throw new ExprError(`Beklenmeyen '${k.v}' (konum ${k.pos + 1})`);
+    throw new ExprError(t("Beklenmeyen '{ch}' (konum {pos})", { ch: k.v, pos: k.pos + 1 }));
   };
   const ast = expr();
-  if (p < toks.length) throw new ExprError(`Fazla simge '${toks[p].v}' (konum ${toks[p].pos + 1})`);
+  if (p < toks.length) throw new ExprError(t("Fazla simge '{ch}' (konum {pos})", { ch: toks[p].v, pos: toks[p].pos + 1 }));
   return ast;
 }
 
@@ -203,7 +203,7 @@ export function evalAst(ast, lookup, opts = {}) {
         }
       }
       case 'call': return FUNCS[n.f][1](...n.args.map(ev));
-      default: throw new ExprError('Bozuk ifade');
+      default: throw new ExprError(t('Bozuk ifade'));
     }
   };
   const v = ev(ast);

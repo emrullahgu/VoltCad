@@ -1,0 +1,13 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "Keine der zugeordneten Positionen konnte bepreist werden (kein Einheitspreis oder Wechselkurs, oder die Positionsnummer fehlt in den Listen); der Vertrag wurde nicht geändert. Beheben Sie die Warnungen auf der Registerkarte MALIYET.",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "{n} Position hat keinen Preis und wird nicht in den neuen Vertrag aufgenommen: {list}.",
+    "other": "{n} Positionen haben keinen Preis und werden nicht in den neuen Vertrag aufgenommen: {list}."
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "Die Zuordnung von {n} Position wurde entfernt: Die Liste enthält keine Positionsnummern und die Zeile dieses Materials wurde in der neuen Datei nicht gefunden. Wählen Sie die Positionsnummer erneut.",
+    "other": "Die Zuordnungen von {n} Positionen wurden entfernt: Die Liste enthält keine Positionsnummern und die Zeilen dieser Materialien wurden in der neuen Datei nicht gefunden. Wählen Sie die Positionsnummern erneut."
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "FI/LS-Schalter (RCBO) {c} A {i} mA Typ {x} {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "Stromkreise mit einem aus dem Katalog zugewiesenen FI/LS-Schalter (RCBO) werden als ein Gerät gezählt; Leitungsschutzschalter und RCD werden dafür nicht zusätzlich aufgeführt."
+}

@@ -13,14 +13,19 @@ import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
-import { docState as emState, analyze as emAnalyze } from './emergency.js';
-import { t, tn, tnOut, tOut } from '../i18n.js';
-import { todayIso } from '../i18nout.js';
+import { currentLast as emLast } from './emergency.js';
+import { staleLabels } from './lightauto.js';
+import { checkedRecords } from './outdoor.js';
+import { registerPack, getPack } from '../rules.js';
+import { currentRuns as photRuns } from './photometry.js';
+import { currentRuns as ugrRuns } from './ugr.js';
+import { t, tn, tnOut, tOut, tc } from '../i18n.js';
+import { todayIso, toOut } from '../i18nout.js';
 
 const KEY = 'lightreport';
 const OPT_DEFAULTS = { typePages: true, roomPages: true, images: true, emergency: true, energy: true, palette: 'viridis', elreport: true };
 
-/** Proje verisi: {meta: {name, location, owner, author, date, ref, note}, rooms: {ad: {profile, Em, Uo, UGRL, Ra, skip}}, options} */
+/** Proje verisi: {meta: {name, location, owner, author, date, ref, note}, rooms: {ad ya da 'uid:' + hesap yüzeyi UID'si: {profile, Em, Uo, UGRL, Ra, skip}}, options} */
 function store() {
   const s = extData(KEY, { meta: {}, rooms: {}, options: {} });
   if (!s.meta || typeof s.meta !== 'object') s.meta = {};
@@ -67,23 +72,18 @@ function drawingLums(doc) {
     return R.instances.map((i) => ({ x: i.x, y: i.y, z: i.z, typeId: i.typeId, rotZ: i.rotZ }));
   } catch { return []; }
 }
-/** Acil aydınlatma denetimi: son sonuç; yoksa etiketli nesne varsa yeniden çalıştırılır */
+/** Acil aydınlatma denetimi: güncel çizimle yeniden çalıştırılmış son sonuç; yoksa etiketli nesne varsa ilk kez çalıştırılır */
 function emergencyData(doc) {
   let last = null;
-  try { last = emState(doc).last; } catch { last = null; }
-  if (!last) {
-    let tagged = false;
-    for (const it of doc?.items?.values?.() || []) if (it?.e?._acil) { tagged = true; break; }
-    if (tagged) { try { last = emAnalyze(doc); } catch { last = null; } }
-  }
+  try { last = emLast(doc); } catch { last = null; }
   if (!last?.results) return null;
   const lines = [];
   for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.ok ?? null }); }
-  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: r.ok ?? null });
+  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.labelOut || r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.labelOut ?? c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: tOut('Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)', { typeId: r.typeId, value: r.value ?? '—', required: r.required }), ok: r.missing ? null : !!r.ok });
   // rapora yazılır: bulgular ve dipnot belgenin çıktı dilinde (son analiz arayüz dilinde üretilmiş olabilir)
-  return { ...last, findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
+  return { ...last, issues: (last.issues || []).map((x) => toOut(x)), findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
 }
 /** Bakım faktörü son açılımı (BAKIMFAKTORU; rapora alınması kapalıysa yok) */
 function maintData(ext) { const s = ext.maint; return s?.last && s.report !== false ? s.last : null; }
@@ -105,14 +105,25 @@ export function currentModel(H = getHost(), over = {}) {
     return { key: p.key, label: p.label, engine: p.engine, assume };
   });
   let calcResults = [];
-  try { calcResults = LC.liveResults(doc); } catch { calcResults = []; }
+  try { calcResults = LC.currentResults(doc); } catch { calcResults = []; }
   const meta = { name: baseName(H), date: todayIso(), ...S.meta };
-  return assembleModel({
-    project: meta, photometry: ext.photometry || {}, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
-    ugr: ext.ugr || null, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
+  // kayıtlı koşular güncel çizimle karşılaştırılır (stale / unverified)
+  const photometry = ext.photometry?.runs?.length ? { ...ext.photometry, runs: photRuns() } : ext.photometry || {};
+  const ugr = ext.ugr?.runs?.length ? { ...ext.ugr, runs: ugrRuns() } : ext.ugr || null;
+  const M = assembleModel({
+    project: meta, photometry, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
+    ugr, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
     emergency: S.options.emergency ? emergencyData(doc) : null, energy: S.options.energy ? lightEnergy(ctx) : null,
     rooms: S.rooms, parts, options: S.options, ...over,
   });
+  if (!over.rooms) keyRooms(S, M);
+  return M;
+}
+/** Adla saklanmış eski ayarı yüzeyin UID anahtarına taşır (dil değişince ad değişir, ayar kalır); aynı adlı FOTOMETRİ mahalinin ayarı da durur */
+function keyRooms(S, M) {
+  const all = [...M.rooms, ...M.skipped], moved = new Set();
+  for (const R of all) if (R.key && !own(S.rooms, R.key) && own(S.rooms, R.name)) { S.rooms[R.key] = Object.assign(Object.create(null), S.rooms[R.name]); moved.add(R.name); }
+  for (const n of moved) if (!all.some((R) => !R.key && R.name === n)) delete S.rooms[n];
 }
 const renderParts = () => (registry.lightReportParts || []).filter((p) => typeof p.render === 'function');
 
@@ -143,7 +154,7 @@ registerAction('lightreport', (ed, app) => {
     const opt = (k, label) => h('label', { style: 'margin-right:10px' }, h('input', { type: 'checkbox', checked: !!O[k], onchange: (e) => { O[k] = e.target.checked; refresh(); } }), ' ' + label);
     const pal = h('select', { onchange: (e) => { O.palette = e.target.value; } }, ...Object.entries(PALETTE_LABELS).map(([k, lbl]) => h('option', { value: k, selected: O.palette === k }, lbl)));
     const opts = h('div', {}, opt('typePages', t('Armatür veri sayfaları')), opt('roomPages', t('Mahal sayfaları')), opt('images', t('Sahte renk görüntüsü')), opt('emergency', t('Acil aydınlatma')),
-      opt('energy', t('Enerji')), opt('elreport', t('Elektrik raporuna özet')), h('span', {}, ' ' + t('Palet') + ' '), pal);
+      opt('energy', t('Enerji')), opt('elreport', t('Elektrik raporuna özet')), h('span', {}, ' ' + tc('renk', 'Palet') + ' '), pal);
     const roomsBox = h('div', {});
     const msg = h('div', { class: 'result' });
     let M = null;
@@ -152,21 +163,22 @@ registerAction('lightreport', (ed, app) => {
       const cfgOf = (name) => (own(S.rooms, name) ? S.rooms[name] : (S.rooms[name] = Object.create(null)));
       const prune = (name) => { const c = own(S.rooms, name) ? S.rooms[name] : null; if (c && !Object.keys(c).some((k) => c[k] !== '' && c[k] != null && c[k] !== false)) delete S.rooms[name]; };
       const num = (name, k, w = 52) => h('input', { type: 'number', step: 'any', style: `width:${w}px`, value: (own(S.rooms, name) ? S.rooms[name][k] : null) ?? '', onchange: (e) => { const c = cfgOf(name); if (e.target.value === '') delete c[k]; else c[k] = +e.target.value; prune(name); refresh(); } });
-      const names = [...new Set([...M.rooms.map((R) => R.name), ...Object.keys(S.rooms).filter((n) => S.rooms[n]?.skip === true)])];
+      const labels = new Map([...M.rooms, ...M.skipped].map((R) => [R.key ?? R.name, R.name])); // ayar anahtarı → görünen ad
+      const names = [...new Set([...M.rooms.map((R) => R.key ?? R.name), ...Object.keys(S.rooms).filter((n) => S.rooms[n]?.skip === true && (labels.has(n) || !n.startsWith('uid:')))])];
       const rows = names.map((name) => {
-        const R = M.rooms.find((x) => x.name === name);
+        const R = M.rooms.find((x) => (x.key ?? x.name) === name);
         const c = (own(S.rooms, name) && S.rooms[name]) || {};
         const sel = h('select', { onchange: (e) => { const cc = cfgOf(name); if (e.target.value) cc.profile = e.target.value; else delete cc.profile; prune(name); refresh(); } },
           h('option', { value: '', selected: !c.profile }, R?.req?.profile && !c.profile ? t('(yüzeyden: {profile})', { profile: R.req.profile }) : t('(yok)')),
           ...profiles.map((p) => h('option', { value: p.ref, selected: c.profile === p.ref }, `${p.ref}${p.sample ? t(' (örnek)') : ''}`)));
         return h('tr', {},
-          h('td', {}, name), h('td', {}, R?.src || '—'), h('td', {}, R ? fmt(R.stats?.Em, 0) : '—'), h('td', {}, sel),
+          h('td', {}, labels.get(name) ?? name), h('td', {}, R?.src || '—'), h('td', {}, R ? fmt(R.stats?.Em, 0) : '—'), h('td', {}, sel),
           h('td', {}, num(name, 'Em')), h('td', {}, num(name, 'Uo', 46)), h('td', {}, num(name, 'UGRL', 46)), h('td', {}, num(name, 'Ra', 46)),
           h('td', {}, h('input', { type: 'checkbox', checked: !!c.skip, onchange: (e) => { const cc = cfgOf(name); if (e.target.checked) cc.skip = true; else delete cc.skip; prune(name); refresh(); } })),
           h('td', { class: R?.ok === false ? 'bad' : '' }, R ? mark(R.ok) : '—'));
       });
       roomsBox.replaceChildren(h('h3', {}, t('Mahaller ve gereksinimler')),
-        rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
+        rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[tc('aydınlatma', 'Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
           : h('div', { class: 'muted' }, t('Henüz sonuç yok — FOTOMETRİ ("Çizime yaz ve rapora kaydet") ya da YUZEYHESAP ile hesap yapın.')),
         h('div', { class: 'muted' }, t('Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.')));
       msg.replaceChildren(h('div', {}, t('{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: tn('{n} armatür tipi', M.types.length), rooms: tn('{n} mahal', M.rooms.length), ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => R.ok === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
@@ -201,7 +213,7 @@ registerReportSection((D, ctx = {}) => {
 
 registerReportSource('aydinlatma_uygunluk', {
   label: t('Aydınlatma uygunluk tablosu (AYDRAPOR)'),
-  fields: [['room', t('Mahal')], ['source', t('Kaynak')], ['area', t('Alan m²')], ['Em', 'Em lx'], ['Emin', 'Emin lx'], ['Uo', 'Uo'], ['g2', 'g2'], ['UGR', 'UGR'], ['Ra', 'Ra'], ['LPD', 'LPD W/m²'],
+  fields: [['room', tc('aydınlatma', 'Mahal')], ['source', t('Kaynak')], ['area', t('Alan m²')], ['Em', 'Em lx'], ['Emin', 'Emin lx'], ['Uo', 'Uo'], ['g2', 'g2'], ['UGR', 'UGR'], ['Ra', 'Ra'], ['LPD', 'LPD W/m²'],
     ['profile', t('Profil')], ['EmCheck', t('Em denetimi')], ['UoCheck', t('Uo denetimi')], ['UGRCheck', t('UGR denetimi')], ['RaCheck', t('Ra denetimi')], ['result', t('Sonuç')], ['resultText', t('Sonuç (metin)')]].map(([key, label]) => ({ key, label })),
   rows: () => complianceRows(currentModel()),
 });
@@ -210,6 +222,33 @@ registerReportSource('armatur_tipleri', {
   fields: [['id', t('Kod')], ['name', t('Armatür')], ['file', t('Dosya')], ['count', t('Adet')], ['lampFlux', t('Φ lamba lm')], ['lumFlux', t('Φ armatür lm')], ['watt', 'P W'], ['efficacy', 'η lm/W'], ['cct', 'CCT'], ['ra', 'Ra']].map(([key, label]) => ({ key, label })),
   rows: () => currentModel().types.map(({ _T, warnings, ...rest }) => rest),
 });
+
+// ---------------------------------------------------------------- bayat sonuçlar (MESAJLAR)
+// Çizime yazılan yazılar (YUZEYHESAP, FOTOMETRİ, UGRNOKTA, DISALAN, ARMYERLES özeti) hesabın yapıldığı ana aittir; armatür, oda ya da
+// tip sonradan değişirse listelenir. Denetim her modülün kendi dosyasındadır.
+
+/** Bayat sonuçlar: [{cmd, name, why, uid?}] */
+export function staleLight(doc = getHost()?.modelDoc || getHost()?.doc, ext = getHost()?.project?.()?.ext || {}) {
+  const out = [];
+  if (!doc?.items) return out;
+  for (const r of LC.currentResults(doc, t)) if (r.stale && !r.parent) out.push({ cmd: 'YUZEYHESAP', name: r.name, why: r.stale, uid: r.uid });
+  for (const [cmd, runs] of [['FOTOMETRI', ext.photometry?.runs?.length ? photRuns(ext.photometry, t) : []], ['UGRNOKTA', ext.ugr?.runs?.length ? ugrRuns(ext.ugr, t) : []]]) for (const r of runs) if (r.stale) out.push({ cmd, name: r.name, why: r.stale });
+  for (const [cmd, runs] of [['DISALAN', ext.outdoor?.runs], ['ISIKKIRLILIGI', ext.outdoor?.obtr]]) for (const r of checkedRecords(runs, doc, t)) if (r.stale) out.push({ cmd, name: r.name, why: r.stale, uid: r.src?.uid });
+  for (const x of staleLabels(doc)) out.push({ cmd: 'ARMYERLES', ...x });
+  return out;
+}
+const PACK = {
+  id: 'aydinlatma-guncel', name: t('Aydınlatma sonuçlarının güncelliği'), version: '1', source: 'lightreport',
+  desc: t('Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları'),
+  rules: [{
+    code: 'AYDG.BAYAT', scope: 'project', severity: 'warning', title: t('Bayat aydınlatma sonucu'),
+    check: (_, ctx) => (ctx?.doc ? staleLight(ctx.doc, ctx.project?.ext || {}).map((x) => ({
+      severity: 'warning', key: `${x.cmd}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
+      message: t('{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski', x), fix: t('{cmd} ile yeniden hesaplayın', { cmd: x.cmd }),
+    })) : []),
+  }],
+};
+try { if (!getPack(PACK.id)) registerPack(PACK); } catch (err) { console.warn('Aydınlatma güncellik paketi', err); }
 
 // test / iç kullanım
 export const _internal = { store, surfaceDefs, drawingLums, emergencyData, vizData, OPT_DEFAULTS };

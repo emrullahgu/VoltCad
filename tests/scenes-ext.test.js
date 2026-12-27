@@ -248,6 +248,9 @@ test('sekme: bayat rozeti, sahne düzeyi kaydırıcısı anında sonuç verir, �
   const n = writeScene(doc, study, study.scenes[0], { contours: true });
   assert.equal(doc.items.size, n0 + n);
   assert.ok([...doc.items.values()].some((it) => it.e.layer === 'E-AYD-SAHNE' && it.e.type === 'MTEXT'));
+  // yeniden yaz: eskisi kalkar ve sayısı bildirilir
+  let old = 0; writeScene(doc, study, study.scenes[0], { contours: true, onRemoved: (k) => { old = k; } });
+  assert.equal(old, n); assert.equal(doc.items.size, n0 + n);
   // taşı → rozet
   doc.transformIds('taşı', [ids[0]], [1, 0, 0, 1, 0, 50]);
   recheckAll(doc);

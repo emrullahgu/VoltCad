@@ -5,6 +5,7 @@
 // göre 1e-15 göreli büyüklükten küçükse 0'a çekilir (0,1+0,2-0,3 = 0). ROUND ailesi önce 15 basamağa yuvarlar
 // (2,675 → 2,68), sonra yarımı sıfırdan uzağa yuvarlar.
 import { ERROR_CODES } from './lexer.js';
+import { brokenDigits } from '../i18n.js';
 
 export class FErr {
   constructor(code) { this.code = code; }
@@ -125,10 +126,12 @@ export function numToText(x, locale = 'tr') {
  * sondaki boşluk. Tanınmazsa null.
  */
 export function textToNumber(text) {
-  let s = String(text).trim().replace(/[   ]/g, '');
+  const raw = String(text).trim();
+  let s = raw.replace(/[   ]/g, '');
   if (!s) return null;
   let pct = false;
   if (s.endsWith('%')) { pct = true; s = s.slice(0, -1); }
+  if (brokenDigits(raw.replace('%', ''))) return null; // "1 2" 12 değildir
   let v;
   if (/^[+-]?(\d+([.,]\d*)?|[.,]\d+)(e[+-]?\d+)?$/i.test(s)) v = Number(s.replace(',', '.'));
   else if (/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) v = Number(s.replace(/\./g, '').replace(',', '.'));

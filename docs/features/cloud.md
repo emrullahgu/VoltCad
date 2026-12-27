@@ -27,8 +27,8 @@ her gönderimden önce önizleme gösterilir ve yerel denetim kaydına yazılır
 | `BULUTVERISIL` (`CLOUDERASE`) | Depodaki bütün verimi sil (KVKK). Kasa parolası istenmez |
 | `BULUTBELIRTEC` (`CLOUDTOKEN`) | Hesap girişi olmayan geliştirme sürümünde yetki belirtecini bu oturum için gir (yalnız bellekte) |
 
-`BULUT` ve `REVCLOUD` revizyon bulutu komutu olarak kalır. "Araçlar ▾" menüsünde "Bulut depo…", "Dışa aktar ▾"
-menüsünde "Buluta kaydet (şifreli)…" vardır.
+`BULUT` ve `REVCLOUD` revizyon bulutu komutu olarak kalır. Dosya → Bulut menüsünde "Bulut depo…",
+"Buluta kaydet (şifreli)…" ve "Bulut: paylaşım bağlantısını aç…" vardır. "Buluta kaydet (şifreli)…" üst çubuktaki "Dışa aktar ▾" düğmesinde de bulunur.
 
 ## Kullanım
 

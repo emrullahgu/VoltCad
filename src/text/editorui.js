@@ -3,7 +3,7 @@
 //
 // Saf kısımlar (cellsToRuns, clampBox) DOM'suz sınanır; open* işlevleri tarayıcıda çalışır.
 // Biçim modeli: src/text/mtext.js, arabellek: src/text/buffer.js. Ayrıntı: docs/features/text-editor.md
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { isMod } from '../platform.js';
 import { ACI, rgbIntToHex } from '../colors.js';
@@ -115,6 +115,10 @@ function renderPreview(box, cells, baseH, basePx) {
   }
 }
 
+const openEditors = new Set();
+/** Açık yazı kutularını Tamam gibi bitirir (sekme değişirken yazı kendi çizimine işlenir) → bitirilen kutu sayısı */
+export function finishTextEditors() { const l = [...openEditors]; for (const f of l) f(); return l.length; }
+
 const COLORS = [[null, 'ByLayer'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9']];
 
 /**
@@ -172,18 +176,18 @@ export function openMTextEditor(opts = {}) {
     const mask = h('input', { type: 'checkbox', style: 'width:auto', checked: !!opts.mask, title: t('Yazının arkasındaki çizimi örter') });
     const colH = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.height || 0), title: t('Sütun yüksekliği (0: yalnız sütun sonu ile geçilir)') });
     const opt = (list, v) => list.map(([k, l]) => h('option', { value: String(k), selected: String(k) === String(v) }, l));
-    const colT = h('select', { title: t('Sütun türü') }, opt([[0, t('Sütunsuz')], [1, t('Durağan')], [2, t('Devingen')]], opts.columns ? opts.columns.type || 1 : 0));
+    const colT = h('select', { title: t('Sütun türü') }, opt([[0, t('Sütunsuz')], [1, t('Durağan')], [2, tc('sütun', 'Dinamik')]], opts.columns ? opts.columns.type || 1 : 0));
     const colW = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.width || 0), title: t('Sütun genişliği (0: yazı kutusu genişliği)') });
     const styleSel = h('select', { title: t('Yazı stili') }, opt((opts.styles?.length ? opts.styles : [opts.style || 'Standard']).map((n) => [n, n]), opts.style || 'Standard'));
     const AP = [[1, t('Üst sol')], [2, t('Üst orta')], [3, t('Üst sağ')], [4, t('Orta sol')], [5, t('Tam orta')], [6, t('Orta sağ')], [7, t('Alt sol')], [8, t('Alt orta')], [9, t('Alt sağ')]];
     const apSel = h('select', { title: t('Yazı yaslaması') }, opt(AP, opts.attachmentPoint || 1));
     const ls = h('input', { type: 'number', min: '0.25', max: '4', step: 'any', value: String(opts.lineSpacing || 1), title: t('Satır aralığı çarpanı (0,25–4)') });
-    const lsT = h('select', { title: t('Satır aralığı türü') }, opt([[1, t('En az')], [2, t('Tam')]], opts.lineSpacingStyle === 2 ? 2 : 1));
+    const lsT = h('select', { title: t('Satır aralığı türü') }, opt([[1, t('En az')], [2, tc('satır aralığı', 'Tam')]], opts.lineSpacingStyle === 2 ? 2 : 1));
     colT.value = String(opts.columns ? opts.columns.type || 1 : 0); styleSel.value = opts.style || 'Standard'; apSel.value = String(opts.attachmentPoint || 1); lsT.value = opts.lineSpacingStyle === 2 ? '2' : '1';
     const caseSel = h('select', { title: t('Harf düzeni (seçim; seçim yoksa bütün metin)') }, opt([['', 'Aa'], ['upper', t('BÜYÜK HARF')], ['lower', t('küçük harf')], ['title', t('Başlık Biçimi')], ['sentence', t('Cümle biçimi')], ['toggle', t('Tersine çevir')]], ''));
     caseSel.addEventListener('change', () => { const [a, b] = lastSel, m = caseSel.value; caseSel.value = ''; if (!m) return; buf.setPlain(ta.value); buf.changeCase(a, b, m, numLocale()); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a, b); refresh(); });
     const insert = (s) => { const [a, b] = lastSel; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); };
-    const fldSel = opts.fields?.length ? h('select', { title: t('Alan ekle (kapanınca değeri hesaplanır)') }, opt([['', t('Alan')], ...opts.fields], '')) : null;
+    const fldSel = opts.fields?.length ? h('select', { title: t('Alan ekle (kapanınca değeri hesaplanır)') }, opt([['', tc('veri', 'Alan')], ...opts.fields], '')) : null;
     fldSel?.addEventListener('change', () => { const s = fldSel.value; fldSel.value = ''; if (s) insert(s); });
     const sym = h('select', { title: t('Simge ekle') }, h('option', { value: '' }, t('Simge')), ...['Ø', '°', '±', '≈', '≤', '≥', '²', '³', 'Ω', 'µ', '∆', '√'].map((s) => h('option', { value: s }, s)));
     sym.addEventListener('change', () => { const [a, b] = lastSel; const s = sym.value; sym.value = ''; if (!s) return; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); });
@@ -219,7 +223,11 @@ export function openMTextEditor(opts = {}) {
     cc.addEventListener('change', () => { if (+cc.value > 1 && colT.value === '0') colT.value = '1'; });
     colT.addEventListener('change', () => { if (colT.value === '0') cc.value = '1'; else if (colT.value === '1' && !(+cc.value > 1)) cc.value = '2'; });
     const finish = (ok) => {
-      if (done) return; done = true;
+      if (done) return;
+      const a = document.activeElement;
+      if (ok && a !== ta && box.contains(a)) a.blur(); // araç çubuğuna yazılıp onaylanmamış değer ('change') kaybolmasın
+      done = true;
+      openEditors.delete(save);
       document.removeEventListener('pointerdown', outside, true);
       box.remove();
       if (!ok) { resolve(null); return; }
@@ -228,8 +236,11 @@ export function openMTextEditor(opts = {}) {
       const text = buf.toMText(), now = state(), columnsChanged = JSON.stringify(now.columns) !== JSON.stringify(st0.columns);
       resolve({ text, height, ...now, columnsChanged, changed: text !== (opts.src || '') || height !== baseH || JSON.stringify(now) !== JSON.stringify(st0) });
     };
+    let was = null;
+    const save = () => finish(true);
+    openEditors.add(save);
     const foot = h('div', { class: 'vc-mte-foot' },
-      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Stil'), styleSel), h('label', {}, t('Yükseklik'), hgt), ...(only ? [] : [h('label', {}, t('Sütun'), colT, cc), h('label', {}, t('Aralık'), cg), h('label', {}, t('Sütun genişliği'), colW), h('label', {}, t('Sütun yüksekliği'), colH), h('label', {}, t('Yaslama'), apSel), h('label', {}, t('Satır aralığı'), ls, lsT)]), h('label', {}, mask, t('Zemin maskesi'))),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Stil'), styleSel), h('label', {}, t('Yükseklik'), hgt), ...(only ? [] : [h('label', {}, t('Sütun'), colT, cc), h('label', {}, tc('sütun', 'Aralık'), cg), h('label', {}, t('Sütun genişliği'), colW), h('label', {}, t('Sütun yüksekliği'), colH), h('label', {}, t('Yaslama'), apSel), h('label', {}, t('Satır aralığı'), ls, lsT)]), h('label', {}, mask, t('Zemin maskesi'))),
       info,
       h('div', { style: 'display:flex;gap:6px' },
         h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('İptal')),
@@ -237,8 +248,15 @@ export function openMTextEditor(opts = {}) {
     const box = h('div', { class: 'vc-mte', role: 'dialog', 'aria-label': opts.title || t('Çok satırlı yazı düzenleyicisi') }, bar, ta, prev, foot);
     ta.addEventListener('input', () => { buf.setPlain(ta.value); refresh(); });
     for (const ev of ['keyup', 'mouseup', 'select', 'focus']) ta.addEventListener(ev, syncBar);
+    for (const ev of ['focusin', 'change']) box.addEventListener(ev, (e) => { if (e.target === document.activeElement) was = e.target.value; });
     box.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); return; }
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        const f = e.target;
+        if (f === ta || !/^(INPUT|SELECT)$/.test(f.tagName)) { finish(false); return; }
+        if (f.type !== 'checkbox' && was != null) f.value = was; // alanda Esc: eski değer, imleç yazıya döner
+        ta.focus(); return;
+      }
       if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); e.stopPropagation(); finish(true); return; }
       if (e.target === ta && e.key === 'Tab' && !isMod(e) && !e.altKey && !e.shiftKey) { // sekme durağı (AutoCAD); odağı ilerletmek için Shift+Tab
         e.preventDefault(); const [x, y] = sel(); ta.value = `${ta.value.slice(0, x)}\t${ta.value.slice(y)}`; ta.setSelectionRange(x + 1, x + 1); buf.setPlain(ta.value); refresh();
@@ -265,14 +283,16 @@ export function openMTextEditor(opts = {}) {
     refresh();
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
+    setTimeout(() => { if (box.isConnected && !box.contains(document.activeElement)) ta.focus(); }, 0); // fareyle açıldıysa ardından gelen mousedown odağı tuvale geri verir
   });
 }
 
 /**
  * DTEXT satır kutusu: yazının taban çizgisi başında, döndürülmüş. Enter → onEnter(text); Esc → onEscape(text).
+ * onFinish(text): kutu dışarıdan bitirilir (finishTextEditors).
  * @returns { el, place(x, y, px, deg), get value, set value, focus(), close() }
  */
-export function openLineInput({ screen = [100, 100], px = 14, deg = 0, onEnter, onEscape } = {}) {
+export function openLineInput({ screen = [100, 100], px = 14, deg = 0, onEnter, onEscape, onFinish } = {}) {
   ensureCss();
   const el = h('input', { class: 'vc-dt', spellcheck: false, 'aria-label': t('Yazı satırı') });
   const api = {
@@ -286,8 +306,10 @@ export function openLineInput({ screen = [100, 100], px = 14, deg = 0, onEnter, 
     get value() { return el.value; },
     set value(v) { el.value = v; },
     focus() { el.focus(); },
-    close() { el.remove(); },
+    close() { openEditors.delete(done); el.remove(); },
   };
+  const done = () => onFinish(el.value);
+  if (onFinish) openEditors.add(done);
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onEnter?.(el.value); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onEscape?.(el.value); return; }

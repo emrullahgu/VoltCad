@@ -18,7 +18,7 @@
 import { transformerIssue } from '../sc60909.js';
 import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
-import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -27,7 +27,7 @@ const { C } = X;
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 
 export const UB_VERSION = 1;
 /** Faz bağlantıları (src/net/model.js PHASE_CONNS ile aynı) */
@@ -38,7 +38,7 @@ export const UB_REFS = {
   method: t('İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10) — yöntem, kod sıfırdan'),
   carson: t('Değiştirilmiş Carson denklemleri + Kron indirgemesi (Kersting bl. 4)'),
   vuf: t('Gerilim dengesizliği |V2|/|V1| (IEC 61000-4-30 tanımı); EN 50160:2010 §4.2.5 AG sınırı %2 (10 dk ortalamaların %95\'i) bilgi amaçlı'),
-  ieee: t('Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları — sayısal fikstür olarak tests/unbal1-fixtures.js'),
+  ieee: t('Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları'),
 };
 
 // ---------------------------------------------------------------- küçük yardımcılar
@@ -195,7 +195,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
       const b = brs.get(bid);
       if (tree.has(bid)) continue;
       const o = b.from === k ? b.to : b.from;
-      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer (gözlü ağ Dalga 4); dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
+      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
       if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', t('{v1}: {v2} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi', { v1: b.name || b.id, v2: b.kind === 'xf' ? t('transformatör') : t('regülatör') }), [b.id]); continue; }
       tree.add(bid); seen.add(o); order.push(o);
       parent.set(o, { from: k, branch: bid });
@@ -208,7 +208,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
     }
   }
   const energized = new Set(order);
-  for (const b of brs.values()) if (!tree.has(b.id) && energized.has(b.from) && energized.has(b.to) && !b.meshReported) issue('mesh', 'error', t('{v1}: göz oluşturan dal — radyal olmayan kısım yok sayıldı', { v1: b.name || b.id }), [b.id]);
+  for (const b of brs.values()) if (!tree.has(b.id) && energized.has(b.from) && energized.has(b.to) && !b.meshReported) issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış yalnız radyal ağ çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]);
   // yükler
   const loadsAt = new Map();
   const skipped = new Set(); // girdi yük nesneleri değiştirilmez (yeniden çözümde eski işaret kalmasın)
@@ -304,6 +304,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
         if (b.kind === 'reg') { const o = [0, 1, 2].map((c) => X.scale(I[c], b.r[c])); o.push(X.sub(I[3], [0, 1, 2].reduce((s, c) => X.add(s, X.scale(I[c], b.r[c] - 1)), C()))); return o; }
         return I;
       };
+      if (b.coupling) { F.set(p.from, add4(F.get(p.from), up(Ibr.get(k)))); continue; } // kuplaj akımı besleyen panonun ks'siyle küçültülmez (loadflow.js ile aynı)
       D.set(p.from, add4(D.get(p.from), up(Dk))); F.set(p.from, add4(F.get(p.from), up(Fk)));
     }
     Isrc = add4(D.get(root), F.get(root));
@@ -433,7 +434,7 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
   for (const b of lfNet.branches) {
     const spec = get(lines, b.id);
     const ph = (spec?.phases && normPhases(spec.phases)) || (typeof phases === 'function' ? phases(b.id) : null) || 'abc';
-    const o = { id: b.id, from: b.a, to: b.b, kind: 'line', phases: ph, name: b.name, meta: { ...(b.meta || {}), lineType: 'cable' } };
+    const o = { id: b.id, from: b.a, to: b.b, kind: 'line', phases: ph, name: b.name, ...(b.kind === 'coupling' ? { coupling: true } : {}), meta: { ...(b.meta || {}), lineType: 'cable' } };
     if (spec?.xf) {
       const nA = lfNet.nodes.find((n) => n.id === b.a), nB = lfNet.nodes.find((n) => n.id === b.b);
       try {
@@ -560,7 +561,7 @@ export function unbalCsv(U) {
   rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);
   for (const b of S.branches.values()) rows.push([b.name, b.kind, b.phases || '', fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.Ires, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P / 1e3, 4)]);
   rows.push([]);
-  rows.push([tOut('Yük'), tOut('Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kVAr', 'IN A']);
+  rows.push([tOut('Yük'), tcOut('sargı', 'Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kVAr', 'IN A']);
   for (const l of S.loads.values()) rows.push([l.meta?.name || l.id, `${l.conn}${l.wiring ? ' ' + l.wiring : ''}`, l.model || '', fx(l.Umin, 1), fx(l.puMin, 4), fx(l.P, 3), fx(l.Q, 3), fx(l.In, 2)]);
   rows.push([]);
   const t = S.totals;

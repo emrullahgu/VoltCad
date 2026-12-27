@@ -20,7 +20,7 @@ Değişiklik sonrası yenileme `registerCommitHook`, kalıcılık `registerNativ
 | `COMPAREEXPORT` | `KARSRAPOR` | Rapor: CSV ya da PDF. |
 | `COMPAREACCEPT` | `KARSAL` | Seçili nesnelerin (seçim yoksa odaktaki farkın) değişikliğini karşı çizimden alır. |
 
-Araçlar menüsünde "Çizim / sürüm karşılaştır…" öğesi vardır. `FARK` takma adı kullanılmadı: bölge `SUBTRACT` komutuna aittir.
+**Araçlar → Karşılaştır ve sürümler** menüsünde "Çizim / sürüm karşılaştır…" öğesi vardır. `FARK` takma adı kullanılmadı: bölge `SUBTRACT` komutuna aittir.
 
 **Sistem değişkenleri** (`SETVAR`, LISP `getvar`/`setvar`):
 - `VCCOMPARETOL`: sayısal tolerans (çizim birimi). 0 = otomatik (aşağıya bakın). Değişince karşılaştırma yenilenir.

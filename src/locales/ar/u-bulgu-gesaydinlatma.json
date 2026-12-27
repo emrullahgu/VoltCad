@@ -1,0 +1,40 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "zero": "لم تُستبعد أي وحدة إنارة طوارئ ({n}) من حساب الإنارة العامة (مطفأة في التشغيل العادي) — لمستويات الطوارئ استخدم ACILDENETIM",
+    "one": "استُبعدت وحدة إنارة طوارئ واحدة ({n}) من حساب الإنارة العامة (مطفأة في التشغيل العادي) — لمستويات الطوارئ استخدم ACILDENETIM",
+    "two": "استُبعدت وحدتا إنارة طوارئ ({n}) من حساب الإنارة العامة (مطفأتان في التشغيل العادي) — لمستويات الطوارئ استخدم ACILDENETIM",
+    "few": "استُبعدت {n} وحدات إنارة طوارئ من حساب الإنارة العامة (مطفأة في التشغيل العادي) — لمستويات الطوارئ استخدم ACILDENETIM",
+    "many": "استُبعدت {n} وحدة إنارة طوارئ من حساب الإنارة العامة (مطفأة في التشغيل العادي) — لمستويات الطوارئ استخدم ACILDENETIM",
+    "other": "استُبعدت {n} وحدة إنارة طوارئ من حساب الإنارة العامة (مطفأة في التشغيل العادي) — لمستويات الطوارئ استخدم ACILDENETIM"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "تغيّر ارتفاع الغرفة أو مستوى العمل",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx ← الآن {b} lx",
+  "oda sınırı ya da yüksekliği değişti": "تغيّرت حدود الغرفة أو ارتفاعها",
+  "gereksinim değişti": "تغيّر المتطلب",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: تغيّرت حدود الغرفة وما زال السطح على الحدود القديمة — احذفه وأنشئه من جديد باستخدام ODAYUZEY",
+  "FOTOMETRİ ile yeniden hesaplayın": "أعد الحساب باستخدام FOTOMETRİ",
+  "armatür gücü {a} W → şimdi {b} W": "قدرة وحدات الإنارة {a} W ← الآن {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "قدرة المنطقة {a} W لا تطابق وحدات الإنارة في الرسم (الآن {b} W) — أنشئ المناطق من جديد في نافذة LENI",
+  "Aydınlatma sonuçlarının güncelliği": "حداثة نتائج الإنارة",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "نتائج الإنارة ونصوص الملخص على المخطط التي لم يُعَد حسابها بعد تغيير وحدة الإنارة أو النوع أو الغرفة أو معامل الصيانة",
+  "Bayat aydınlatma sonucu": "نتيجة إنارة قديمة",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: قديم، {why}؛ النص في الرسم والنتيجة المحفوظة قديمان",
+  "{cmd} ile yeniden hesaplayın": "أعد الحساب باستخدام {cmd}",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "حُدِّث التخطيط الموجود لهذه الحدود: {name}{kept} — «وضع في الرسم» يستبدل الألواح السابقة",
+  " ({n} önceki engel / yol korundu)": {
+    "zero": " (لم يُحتفظ بأي عائق / ممر سابق ({n}))",
+    "one": " (احتُفظ بعائق / ممر سابق واحد ({n}))",
+    "two": " (احتُفظ بعائقين / ممرين سابقين ({n}))",
+    "few": " (احتُفظ بـ {n} عوائق / ممرات سابقة)",
+    "many": " (احتُفظ بـ {n} عائقًا / ممرًا سابقًا)",
+    "other": " (احتُفظ بـ {n} عائق / ممر سابق)"
+  },
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "يحتوي التخطيط في الرسم على {have} لوح وتصميم STRING على {need}؛ يُحسب الإنتاج السنوي بعدد ألواح التصميم — صحّح التصميم أو التخطيط",
+  "string düzeni": "ترتيب السلاسل",
+  "yerleşim ayarları": "إعدادات التخطيط",
+  "evirici / toplama noktası": "نقطة العاكس / التجميع",
+  "kablo ve taşıyıcı ayarları": "إعدادات الكابلات وهيكل التثبيت",
+  "{name}: yerleştirmeden sonra değişti ({list}). Çizim, metraj ve rapor eski yerleşimi gösterir — GESYERLES ile yeniden yerleştirin": "{name}: تغيّر بعد الوضع ({list}). يعرض الرسم وحساب الكميات والتقرير التخطيط القديم — أعد الوضع باستخدام GESYERLES",
+  "GÜNCEL DEĞİL: {note}": "غير محدّث: {note}",
+  "çatı sınırı ya da engel": "حد السطح أو عائق"
+}

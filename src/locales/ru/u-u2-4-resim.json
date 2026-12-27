@@ -38,7 +38,7 @@
     "other": "Подрезано {n} изображения"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — щёлкните рамку подрезаемого изображения:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "Изображение со ссылкой на файл не найдено (внедрённая подложка не подрезается)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "Изображение со ссылкой на файл не найдено (внедрённая подложка не подрезается)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — противоположный угол:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "one": "IMAGECLIP — следующая точка ({n} точка; Enter: завершить, U: отменить):",
@@ -48,7 +48,7 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — первый угол:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — первая точка:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "Сначала выберите изображение со ссылкой на файл (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "Сначала выберите изображение со ссылкой на файл (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "one": "Настройка изображения — {n} изображение",
     "few": "Настройка изображения — {n} изображения",
@@ -58,7 +58,7 @@
   "Parlaklık (0–100, varsayılan 50)": "Яркость (0–100, по умолчанию 50)",
   "Karşıtlık (0–100, varsayılan 50)": "Контрастность (0–100, по умолчанию 50)",
   "Soldurma (0–100, varsayılan 0)": "Слияние с фоном (0–100, по умолчанию 0)",
-  "Çizimde dosya başvurulu resim yok": "В чертеже нет изображений со ссылкой на файл",
+  "Çizimde dosya referanslı resim yok": "В чертеже нет изображений со ссылкой на файл",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "Присоединить изображение — ссылка на файл (записывается в DXF/DWG)…",
   "Resmi kırp — IMAGECLIP": "Подрезать изображение — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "Настройка изображения — яркость, контрастность, слияние с фоном",

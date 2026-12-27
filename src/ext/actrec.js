@@ -315,15 +315,17 @@ function pickEntity(ed, id, at = null) {
   try { ed.tool.onPoint(p); } finally { if (own) ed.hitTest = prev; else delete ed.hitTest; }
 }
 
+const SAVE_TOOLS = new Set(['qsave', 'saveall', 'saveascl', 'cloudSave']); // penceresiz yazabilen kaydetme komutları
 /** Belirteci düzenleyiciye verir */
 function feed(ed, tv) {
+  const toW = (q) => [...(ed.toW?.([Number(q[0]), Number(q[1])]) ?? [Number(q[0]), Number(q[1])]), Number(q[2] ?? 0)]; // LISP noktası geçerli UCS'dedir
   // (entsel) sonucu ya da nesne adı, seçim kümesi değil TEK nesne tıklaması bekleyen araçta: o nesneye tıklanmış sayılır
   const ent = tv instanceof Ename ? [tv, null] : Array.isArray(tv) && tv[0] instanceof Ename ? tv : null;
-  if (ent) { if (!ed.tool?.onPoint || isSelecting(ed)) addSel(ed, [ent[0].id]); else pickEntity(ed, ent[0].id, ent[1]); return; }
+  if (ent) { if (!ed.tool?.onPoint || isSelecting(ed)) addSel(ed, [ent[0].id]); else pickEntity(ed, ent[0].id, ent[1] && toW(ent[1])); return; }
   if (tv === '' || tv == null) { ed.enter(); return; }
   if (tv === CANCEL_TOKEN) { ed.cancel(); return; }
   if (Array.isArray(tv)) {
-    const p = [Number(tv[0]), Number(tv[1]), Number(tv[2] ?? 0)];
+    const p = toW(tv);
     if (ed.tool?.onPoint && !isSelecting(ed)) ed.tool.onPoint(p);
     else if (isSelecting(ed)) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
@@ -334,7 +336,7 @@ function feed(ed, tv) {
     const u = s.toUpperCase();
     if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
     else if (u === 'L' || u === 'LAST') { const id = lastId(ed.doc); if (id != null) addSel(ed, [id]); }
-    else { const m = s.replace(/^\*/, '').match(/^(-?[\d.]+),(-?[\d.]+)/); if (m) feed(ed, [+m[1], +m[2], 0]); }
+    else { const m = s.match(/^(\*?)(-?[\d.]+),(-?[\d.]+)/), p = m && [+m[2], +m[3]]; if (p) feed(ed, m[1] && ed.toU ? ed.toU(p) : p); } // "*x,y" dünya koordinatı
     return;
   }
   // "*x,y": kayıtta tıklanan nokta → doğrudan onPoint (aracın metin girdisi yorumunu atlar; dünya koordinatı)
@@ -357,6 +359,10 @@ export async function driveCommand(raw, eng) {
   instrument(ed);
   const name = resolveName(ed, name0);
   const myQ = eng.q;
+  // Takma adla (KAYDET, SAVEALL, SAVEASCL …) kaydetme de QSAVE gibi onay ister: betik habersiz dosya yazamaz (src/lispguard.js)
+  if (SAVE_TOOLS.has(name) || (name === 'saveas' && Number(SYSVARS.get('FILEDIA')) === 0)) {
+    if (!(await registry.lispOpenAllowed({ kind: 'save', name: ed.app?.fileName || '', path: ed.app?.savePath || ed.app?.filePath || null }))) { msg(t('Kaydetme reddedildi.'), true); if (eng.sess?.q === myQ) myQ.length = 0; return true; }
+  }
   let lispDone = true;
   state.feeding = true;
   try {
@@ -437,6 +443,8 @@ export async function playMacro(m, { ed = H()?.editor } = {}) {
   const run = L.command0 || L.host?.command;
   if (!run) throw new Error(t('Komut motoru hazır değil'));
   const toks = parseScript(m.script || '');
+  // tabana göre kayıt dünya farkıdır: dönük UCS'de fark dünya koordinatında eklenir, sonuç UCS'ye çevrilir
+  if (ed?.ucs) for (const k of toks) if (k?.lisp) k.lisp = k.lisp.replace(/^\(mapcar '\+ actbase ('\([^()]*\))\)$/, "(trans (mapcar '+ (trans actbase 1 0) $1) 0 1)");
   if (ed) { instrument(ed); ed.cancel?.(true); ed.sel?.clear?.(); ed.selectionChanged?.(); }
   const d0 = state.depth;
   state.playing = true; state.depth = 0; state.lastPlayed = m.name;
@@ -740,7 +748,7 @@ function managerDialog() {
         h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px' },
           h('button', { class: 'btn small primary', type: 'button', onclick: () => { resolve(null); close(); playSafe(m); } }, t('Oynat')),
           h('button', { class: 'btn small', type: 'button', onclick: save }, t('Kaydet')),
-          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.scr', exportScr(m), 'scr', 'AutoCAD script') }, t('.scr indir')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.scr', exportScr(m), 'scr', t('AutoCAD betiği')) }, t('.scr indir')),
           h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.lsp', exportLsp(m), 'lsp', 'AutoLISP') }, t('.lsp indir')),
           h('button', { class: 'btn small', type: 'button', onclick: () => addToPalette(m) }, t('Palete ekle')),
           h('button', { class: 'btn small', type: 'button', onclick: () => { const c = sanitizeMacro({ ...m, id: undefined, name: uniqueMacroName(m.name, list) }); if (c) { list.push(c); sel = c.id; persistMacros(); render(); } } }, t('Çoğalt')),
@@ -773,8 +781,8 @@ registerNativeHook({
   save: (doc) => {
     const h = H();
     if (doc?.isPaper) return undefined; // paftalar ayrı saklanmaz
-    const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin başlığındaki değişkenler (birimler, FILLETRAD…)
-    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && !other));
+    const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin kendisinden okunan değişkenler (birimler, FILLETRAD…; perDoc: CELTYPE…). Tabloda duranları src/tabs/manager.js snapshot ekler
+    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && (!other || e.perDoc)));
     for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (v == null || JSON.stringify(v) === JSON.stringify(e.default) || (!v && !e.default))) delete vars[k]; }
     const ms = other ? [] : (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
     if (!Object.keys(vars).length && !ms.length) return undefined;

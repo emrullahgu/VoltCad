@@ -20,7 +20,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { curveFn, minOf, logspace, sampleFn, longest } from './envelope.js';
 import { pointsModel } from './fuse.js';
-import { decimalSep, getOutLang, t, tc, tOut, tcOut } from '../i18n.js';
+import { decimalSep, getOutLang, N_, t, tc, tOut, tcOut } from '../i18n.js';
 
 export const PRESETS = P;
 export const TCC_SCHEMA = 'voltcad.tcc/1';
@@ -56,7 +56,7 @@ export function newTccDevice(model = 'MCB-60898', o = {}) {
   const In = num(o.In, m === 'MCB-60898' ? 16 : m === 'TM-60947' ? 160 : m === 'ETU-LSIG' ? 400 : m === 'FUSE' ? 63 : 100);
   return normalizeTccDevice({
     id: o.id || newId(),
-    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : t('Eğri')} ${In} A`),
+    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : tc('açma', 'Eğri')} ${In} A`),
     color: o.color ?? null,
     locked: !!o.locked,
     device: { catalogId: o.catalogId || null, type: MODELS[m].type, In, curve: o.curve || 'C', fuseClass: o.fuseClass || 'gG', settings: { ...defaultSettings(m), ...(o.settings || {}) } },
@@ -66,6 +66,8 @@ export function newTccDevice(model = 'MCB-60898', o = {}) {
   });
 }
 
+/** ETU'nun girilmemiş ayarları {anahtar: [en az, en çok]}; geçersiz olanlar atılır */
+const normAssumed = (o) => { const L = o && typeof o === 'object' ? ['tr', 'Isd', 'tsd', 'Ii'].filter((k) => Array.isArray(o[k]) && o[k].length === 2 && o[k].every((v) => +v > 0)) : []; return L.length ? { assumedSet: Object.fromEntries(L.map((k) => [k, o[k].map(Number)])) } : {}; };
 /** Eksik alanları tamamlar, türleri düzeltir (eski / elle düzenlenmiş / içe aktarılmış kayıt) */
 export function normalizeTccDevice(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -89,6 +91,7 @@ export function normalizeTccDevice(raw) {
     name: String(r.name ?? dev.catalogId ?? model),
     color: Number.isInteger(r.color) ? r.color : null,
     locked: !!r.locked,
+    ...(typeof r.panelRef === 'string' && r.panelRef ? { panelRef: r.panelRef } : {}), // panodan kopyalandı: 'M:pano' | 'C:pano/devre' (src/ext/tccview.js panelDrift)
     device: {
       catalogId: dev.catalogId ?? null, type: dev.type || MODELS[model].type, In: num(dev.In, 0),
       curve: String(dev.curve || 'C').toUpperCase(), fuseClass: dev.fuseClass === 'aM' ? 'aM' : 'gG', settings: set,
@@ -99,6 +102,8 @@ export function normalizeTccDevice(raw) {
       tolT: pm.tolT && typeof pm.tolT === 'object' ? { ...pm.tolT } : {},
       t6: Array.isArray(pm.t6) && pm.t6.length === 2 ? pm.t6.map(Number) : null,
       steps: pm.steps && typeof pm.steps === 'object' ? { ...pm.steps } : {},
+      ...(Array.isArray(pm.assumedIi) && pm.assumedIi.length === 2 && pm.assumedIi.every((v) => +v > 0) ? { assumedIi: pm.assumedIi.map(Number) } : {}),
+      ...(normAssumed(pm.assumedSet)),
     },
     curves: { min: pts(cv.min), max: pts(cv.max), unit: cv.unit === 'xIn' ? 'xIn' : 'A' },
     letThrough: { i2t: pts(lt.i2t), i2tPre: pts(lt.i2tPre), ipeak: pts(lt.ipeak) },
@@ -112,7 +117,7 @@ export function toOpenJson(dev) {
   return {
     schema: TCC_SCHEMA,
     device: { catalogId: d.device.catalogId, type: d.device.type, In: d.device.In, curve: d.parametric.model === 'MCB-60898' ? d.device.curve : undefined, fuseClass: d.parametric.model === 'FUSE' ? d.device.fuseClass : undefined, settings: d.device.settings },
-    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}) },
+    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}), ...(d.parametric.assumedIi ? { assumedIi: d.parametric.assumedIi } : {}), ...(d.parametric.assumedSet ? { assumedSet: d.parametric.assumedSet } : {}) },
     curves: d.curves,
     letThrough: d.letThrough,
     source: d.source,
@@ -156,6 +161,11 @@ export function validateTccDevice(d) {
   }
   return { errors, warnings };
 }
+
+/** Girilmemiş (kabul edilen) Ii aralığı [en az, en çok] ×In; kullanıcı Ii'yi değiştirdiyse null */
+export const assumedIi = (d) => { const a = d?.parametric?.assumedIi; return a && Math.abs(a[1] - d.device.settings.Ii) < 1e-9 ? a : null; };
+/** Herhangi bir ayarın girilmemiş (kabul edilen) aralığı [en az, en çok]; girildiyse null */
+export const assumedOf = (d, key) => (key === 'Ii' && assumedIi(d)) || (d?.device?.settings?.[key] != null && d.parametric?.assumedSet?.[key]) || null;
 
 const tolOf = (d, key, def) => { const v = d.parametric.tol?.[key]; return Array.isArray(v) && v.length === 2 ? v.map(Number) : def; };
 const tolTOf = (d, key, def) => { const v = d.parametric.tolT?.[key]; return Array.isArray(v) && v.length === 2 ? v.map(Number) : def; };
@@ -218,14 +228,51 @@ export function tripModel(raw) {
   return out;
 }
 
+/** t süresi içinde kesin açma sağlayan en küçük akım Ia(t) [A]; MCB'de ani açma üst sınırı (IEC 60898-1, güvenli taraf) */
+export function iaFor(model, t) {
+  if (!model?.ok || !(t > 0)) return null;
+  if (model.model === 'MCB-60898' && Array.isArray(model.breaks) && model.breaks[1] > 0) {
+    // ısıl bölgenin ara biçimi standartla tanımlı değildir: 5 s'ye kadar ani açma üst sınırı esas alınır
+    if (t <= 5 + 1e-9 || !(model.tmax(model.breaks[1] * 0.999) <= t)) return model.breaks[1];
+  }
+  let lo = Math.max(1e-6, model.pickLo * 0.999), hi = Math.max(lo * 2, isFinite(model.instI) ? model.instI * 1.01 : lo * 2);
+  let g = 0;
+  while (!(model.tmax(hi) <= t) && g++ < 60) hi *= 2;
+  if (!(model.tmax(hi) <= t)) return Infinity;
+  if (model.tmax(lo) <= t) return lo;
+  for (let i = 0; i < 70; i++) { const m = Math.sqrt(lo * hi); if (model.tmax(m) <= t) hi = m; else lo = m; }
+  return hi;
+}
+/**
+ * Otomatik kesmede kullanılan Ia (PANO ve BOYUTLANDIR ortak): iaFor; termik-manyetik cihazda ısıl bölgenin biçimi üretici verisi
+ * değil proje kabulüyse (t6 girilmemiş) kesin açma yalnız ani bölgede sayılır: 1,2·Ii. Model geçersizse null, sürede açmıyorsa Infinity
+ */
+export const tripIa = (model, t) => (model?.ok && model.model === 'TM-60947' && model.std && !model.dev.parametric.t6 ? model.breaks[1] : iaFor(model, t));
+/** Ani açmama sınırı: cihazın 0,1 s'den kısa sürede açabileceği en küçük akım (A); hiç açmıyorsa Infinity, model geçersizse null */
+export function noTripI(model) {
+  if (!model?.ok) return null;
+  const fast = (I) => model.tmin(I) < P.mcb.magTime * (1 - 1e-6);
+  let lo = model.pickLo * 0.99, hi = lo * 2, g = 0;
+  while (!fast(hi) && g++ < 40) hi *= 2;
+  if (!fast(hi)) return Infinity;
+  if (fast(lo)) return lo;
+  for (let i = 0; i < 60; i++) { const m = Math.sqrt(lo * hi); if (fast(m)) hi = m; else lo = m; }
+  return hi;
+}
+
+/** K / Z eğrili MCB: ani açma aralığı standartta değil, tipik üretici değeridir */
+export const isTyp = (d) => d?.parametric?.model === 'MCB-60898' && (d.device.curve === 'K' || d.device.curve === 'Z');
+
 function mcbModel(d) {
   const In = d.device.In, c = P.mcb.conventional, [m1, m2] = P.mcb.mag[d.device.curve];
   const tMag = P.mcb.magTime, tMin = P.mcb.tInstMin, tMax = P.mcb.tInstMax;
   const fLo = curveFn([[c.Int * In, c.t], [c.I255 * In, c.t255min], [m1 * In, tMag]], { beyond: 'inf' });
   const fHi = curveFn([[c.It * In, c.t], [c.I255 * In, In > 32 ? c.t255maxGt32 : c.t255maxLe32], [m2 * In, tMag]], { beyond: 'inf' });
   return {
-    basis: t('IEC 60898-1 madde 8.6.1 noktaları ({curve}: {m1}…{m2}·In)', { curve: d.device.curve, m1, m2 }),
-    tmin: (I) => (I >= m1 * In ? tMin : I > c.Int * In ? fLo(I) : Infinity),
+    basis: isTyp(d) ? t('Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1', { curve: d.device.curve, m1, m2: String(m2).replace('.', decimalSep()) }) : t('IEC 60898-1 madde 8.6.1 noktaları ({curve}: {m1}…{m2}·In)', { curve: d.device.curve, m1, m2 }),
+    std: { magLo: m1 * In, magHi: m2 * In },
+    // alt sınırın kendisinde cihaz açmaz (IEC 60898-1 Tablo 7; kompakt şalterde IEC 60947-2 8.3.3.1.2): açma onun üstünde başlar
+    tmin: (I) => (I > m1 * In * (1 + 1e-9) ? tMin : I > c.Int * In ? fLo(I) : Infinity),
     tmax: (I) => (I >= m2 * In ? tMax : I >= c.It * In ? fHi(I) : Infinity),
     pickLo: c.Int * In, pickHi: c.It * In, breaks: [m1 * In, m2 * In], handles: [],
     marks: [{ I: c.Int * In, t: c.t, label: '1,13·In' }, { I: c.It * In, t: c.t, label: '1,45·In' }],
@@ -240,10 +287,11 @@ function tmModel(d) {
   const tolI = tolOf(d, 'I', P.tm.tol.I);
   const th = (Ip, t6) => { const f = curveFn([[Ip, Tc], [6 * IrA, t6]], { beyond: 'inf' }); return (I) => (I < Ip * (1 + 1e-12) ? Infinity : I <= 6 * IrA ? f(I) : t6 * (6 * IrA / I) ** 2); };
   const thLo = th(c.Int * IrA, t6lo), thHi = th(c.It * IrA, t6hi);
-  const iLo = IiA * (1 + tolI[0]), iHi = IiA * (1 + tolI[1]);
+  const as = assumedIi(d), iLo = (as ? as[0] * In : IiA) * (1 + tolI[0]), iHi = IiA * (1 + tolI[1]);
   return {
     basis: t('IEC 60947-2 geleneksel akımlar (1,05 / 1,30·Ir, {hours} sa) + Ii ±%{tol}; ısıl bölge biçimi proje kabulü (6·Ir\'de {t6lo}…{t6hi} s)', { hours: Tc / 3600, tol: Math.round(tolI[1] * 100), t6lo, t6hi }),
-    tmin: (I) => (I >= iLo ? Math.min(P.tm.tInstMin, thLo(I)) : thLo(I)),
+    std: { magLo: iLo, magHi: iHi },
+    tmin: (I) => (I > iLo * (1 + 1e-9) ? Math.min(P.tm.tInstMin, thLo(I)) : thLo(I)),
     tmax: (I) => (I >= iHi ? P.tm.tInstMax : thHi(I)),
     pickLo: c.Int * IrA, pickHi: c.It * IrA, breaks: [iLo, iHi],
     handles: [{ param: 'Ir', I: 6 * IrA, t: Math.sqrt(t6lo * t6hi), axis: 'I', scale: 1 / (6 * In) }, { param: 'Ii', I: IiA, t: 0.05, axis: 'I', scale: 1 / In }],
@@ -254,27 +302,29 @@ function tmModel(d) {
 
 function etuModel(d) {
   const In = d.device.In, s = d.device.settings, E = P.etu;
+  // girilmemiş ayarlar: en erken açma aralığın en küçük, en geç açma en büyük değerleriyle
+  const side = (i) => ({ ...s, ...Object.fromEntries(Object.keys(d.parametric.assumedSet || {}).filter((k) => assumedOf(d, k)).map((k) => [k, assumedOf(d, k)[i]])) }), sLo = side(0), sHi = side(1);
   const IrA = s.Ir * In;
   const tL = tolOf(d, 'L', E.tol.L), tS = tolOf(d, 'S', E.tol.S), tI = tolOf(d, 'I', E.tol.I), tG = tolOf(d, 'G', E.tol.G);
   const ttS = tolTOf(d, 'S', E.tolT.S), ttG = tolTOf(d, 'G', E.tolT.G);
   const [pL0, pL1] = Array.isArray(d.parametric.tol?.pickupL) ? d.parametric.tol.pickupL : E.pickupL;
-  const fL = (I) => s.tr * (6 * IrA / I) ** 2;
-  const lo = [(I) => (I > pL0 * IrA ? fL(I / (1 + tL[0])) : Infinity)];
-  const hi = [(I) => (I >= pL1 * IrA ? fL(I / (1 + tL[1])) : Infinity)];
+  const fL = (I, q) => q.tr * (6 * IrA / I) ** 2;
+  const lo = [(I) => (I > pL0 * IrA ? fL(I / (1 + tL[0]), sLo) : Infinity)];
+  const hi = [(I) => (I >= pL1 * IrA ? fL(I / (1 + tL[1]), sHi) : Infinity)];
   const breaks = [], handles = [{ param: 'Ir', param2: 'tr', I: 6 * IrA, t: s.tr, axis: 'both', scale: 1 / (6 * In) }];
   const notes = [];
   if (s.Isd != null) {
     const IsdA = s.Isd * IrA, Iref = E.i2tRef * IrA;
-    const g = (I) => (s.i2tS ? Math.max(s.tsd, s.tsd * (Iref / I) ** 2) : s.tsd);
-    const a = IsdA * (1 + tS[0]), b = IsdA * (1 + tS[1]);
-    lo.push((I) => (I > a ? g(I / (1 + tS[0])) * (1 + ttS[0]) : Infinity));
-    hi.push((I) => (I >= b ? g(I / (1 + tS[1])) * (1 + ttS[1]) : Infinity));
+    const g = (I, q) => (s.i2tS ? Math.max(q.tsd, q.tsd * (Iref / I) ** 2) : q.tsd);
+    const a = sLo.Isd * IrA * (1 + tS[0]), b = sHi.Isd * IrA * (1 + tS[1]);
+    lo.push((I) => (I > a ? g(I / (1 + tS[0]), sLo) * (1 + ttS[0]) : Infinity));
+    hi.push((I) => (I >= b ? g(I / (1 + tS[1]), sHi) * (1 + ttS[1]) : Infinity));
     breaks.push(a, b);
     handles.push({ param: 'Isd', param2: 'tsd', I: IsdA, t: Math.max(s.tsd, 1e-3), axis: 'both', scale: 1 / IrA });
     if (s.i2tS) notes.push(t('S bölgesi I²t açık: t = tsd·({ref}·Ir/I)², en az tsd (referans akım proje kabulü)', { ref: E.i2tRef }));
   }
   if (s.Ii != null) {
-    const IiA = s.Ii * In, a = IiA * (1 + tI[0]), b = IiA * (1 + tI[1]);
+    const IiA = s.Ii * In, a = sLo.Ii * In * (1 + tI[0]), b = sHi.Ii * In * (1 + tI[1]);
     lo.push((I) => (I > a ? E.tInstMin : Infinity));
     hi.push((I) => (I >= b ? E.tInstMax : Infinity));
     breaks.push(a, b);
@@ -305,9 +355,9 @@ export function deviceLabel(d, { out = false } = {}) {
   const T = out ? tOut : t, ds = out ? decimalSep(getOutLang()) : decimalSep();
   const m = d.parametric?.model, In = d.device?.In, s = d.device?.settings || {};
   const f = (v) => (v == null ? T('kapalı') : String(+(+v).toFixed(3)).replace('.', ds));
-  if (m === 'MCB-60898') return `${d.device.curve}${In} (IEC 60898-1)`;
-  if (m === 'TM-60947') return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${f(s.Ii)}`;
-  if (m === 'ETU-LSIG') return `ETU In ${In} A — L ${f(s.Ir)}/${f(s.tr)} s, S ${f(s.Isd)}/${f(s.tsd)} s${s.i2tS ? ' I²t' : ''}, I ${f(s.Ii)}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}`;
+  if (m === 'MCB-60898') return `${d.device.curve}${In} (${isTyp(d) ? T(N_('tipik aralık')) : 'IEC 60898-1'})`;
+  if (m === 'TM-60947') { const a = assumedIi(d); return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${a && a[0] !== a[1] ? `${f(a[0])}…` : ''}${f(s.Ii)}${a ? ` ${T('(kabul)')}` : ''}`; }
+  if (m === 'ETU-LSIG') { const r = (k) => { const a = assumedOf(d, k); return a ? `${f(a[0])}…${f(a[1])}` : f(s[k]); }; return `ETU In ${In} A — L ${f(s.Ir)}/${r('tr')} s, S ${r('Isd')}/${r('tsd')} s${s.i2tS ? ' I²t' : ''}, I ${r('Ii')}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}${['tr', 'Isd', 'tsd', 'Ii'].some((k) => assumedOf(d, k)) ? ` ${T('(kabul)')}` : ''}`; }
   if (m === 'FUSE') return `${d.device.fuseClass} ${In} A`;
   return In ? T('Eğri {In} A', { In }) : (out ? tcOut : tc)('açma', 'Eğri');
 }
@@ -332,6 +382,8 @@ export function deviceBand(dev, o = {}) {
 /** Ayarı uygular (adımlara oturtmaz); bilinmeyen anahtar yok sayılır. Kopya döndürmez, cihazı değiştirir. */
 export function applySetting(dev, key, value) {
   if (!(key in SETTING_LABEL)) return dev;
+  if (key === 'Ii') delete dev.parametric.assumedIi; // girilen ayar artık kabul değildir
+  if (dev.parametric.assumedSet) { const { [key]: _, ...rest } = dev.parametric.assumedSet; if (Object.keys(rest).length) dev.parametric.assumedSet = rest; else delete dev.parametric.assumedSet; }
   dev.device.settings[key] = key === 'i2tS' || key === 'i2tG' ? !!value : value == null || value === '' ? null : +value;
   return dev;
 }
@@ -351,6 +403,25 @@ const pick = (v, which) => {
   if (Array.isArray(v)) { const a = v.map(Number).filter(isFinite); if (!a.length) return null; return which === 'max' ? Math.max(...a) : which === 'min' ? Math.min(...a) : a[Math.floor(a.length / 2)]; }
   return num(v, null);
 };
+
+/** Ii girilmemiş kompakt şalterde kabul: üst cihaz olarak en küçük Ii (×In) — eğrinin ani açma alt sınırı (en çok 8·In), ±%20 ile; alt cihaz olarak 10·In */
+export const iiLowX = (curve) => Math.min((P.mcb.mag[curve] || P.mcb.mag.B)[0], 8) / 0.8;
+/** Katalog kaydının tek ve belirli Ii ayarı (×In); ayar aralığıysa ya da hiç yazılmamışsa null */
+export function recordIiX(rec) {
+  const p = rec?.trip?.params || {};
+  return num(p.Ii_x, null) ?? (pick(p.Ii, 'min') === pick(p.Ii, 'max') ? pick(p.Ii, 'max') : null);
+}
+
+/** ETU kaydında tek değeri olmayan ayarların aralığı: kaydın aralığı, hiç yazılmamışsa ön ayar adımlarının uçları (null: bölge kapalı) */
+export function recordEtuRanges(rec) {
+  const p = rec?.trip?.params || {}, out = {};
+  for (const k of ['tr', 'Isd', 'tsd', 'Ii']) {
+    if (p[k] === null || (k === 'tsd' && p.Isd === null)) continue;
+    const v = pick(p[k], 'min') == null ? P.etu.steps[k] : p[k], a = [pick(v, 'min'), pick(v, 'max')];
+    if (a[0] > 0 && a[1] > a[0]) out[k] = a;
+  }
+  return out;
+}
 
 /**
  * Katalog kaydını (src/catalog.js, trip verisi) TCC cihazına çevirir.
@@ -375,6 +446,7 @@ export function tccFromCatalog(rec, In = null) {
     d.parametric.steps = steps;
   } else if (rec.kind === 'MCCB' || rec.kind === 'ACB' || tk === 'TM') {
     d = newTccDevice('TM-60947', { ...base, settings: { Ir: pick(p.Ir, 'max') ?? 1, Ii: num(p.Ii_x, null) ?? pick(p.Ii, 'max') ?? 10 } });
+    if (recordIiX(rec) == null) d.parametric.assumedIi = [pick(p.Ii, 'min') ?? iiLowX('C'), d.device.settings.Ii]; // ayar bilinmiyor: kaydın aralığı ya da kabul
     if (Array.isArray(p.Ir) && p.Ir.length > 2) d.parametric.steps.Ir = p.Ir.map(Number);
   } else if (rec.kind === 'MCB' || rec.kind === 'RCBO' || tk === 'MCB') {
     d = newTccDevice('MCB-60898', { ...base, curve: p.curve || 'C' });
@@ -386,13 +458,17 @@ export function tccFromCatalog(rec, In = null) {
   return normalizeTccDevice(d);
 }
 
-/** Eski seçicilik biçimi ({kind:'MCB', curve, In} | {kind:'MCCB', In, Ii}) ya da TCC kaydı → TCC kaydı */
+/** Eski seçicilik biçimi ({kind:'MCB', curve, In} | {kind:'MCCB', In, Ii, IiLo?}) ya da TCC kaydı → TCC kaydı. IiLo: Ii girilmemiş, IiLo…Ii kabul edilmiş */
 export function tccFromLegacy(x) {
   if (!x) return null;
   if (x.schema === TCC_SCHEMA || x.parametric) return normalizeTccDevice(x);
   const k = String(x.kind || '').toUpperCase();
   if (k === 'MCB') return newTccDevice('MCB-60898', { In: x.In, curve: x.curve || 'C', catalogId: x.catalogId });
-  if (k === 'MCCB') return newTccDevice('TM-60947', { In: x.In, catalogId: x.catalogId, settings: { Ir: x.Ir ? x.Ir / x.In : 1, Ii: (+x.Ii || 10 * x.In) / x.In } });
+  if (k === 'MCCB') {
+    const d = newTccDevice('TM-60947', { In: x.In, catalogId: x.catalogId, settings: { Ir: x.Ir ? x.Ir / x.In : 1, Ii: (+x.Ii || 10 * x.In) / x.In } });
+    if (+x.IiLo > 0) d.parametric.assumedIi = [x.IiLo / x.In, d.device.settings.Ii];
+    return d;
+  }
   if (k === 'ETU') return newTccDevice('ETU-LSIG', { In: x.In, catalogId: x.catalogId, settings: x.settings || {} });
   if (k === 'FUSE') return newTccDevice('FUSE', { In: x.In, catalogId: x.catalogId, curves: x.curves, fuseClass: x.fuseClass });
   return null;

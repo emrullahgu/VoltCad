@@ -6,7 +6,7 @@
 
 | Çizim | Hedef |
 |---|---|
-| Yeni çizim | Ad sorulur; biçim `SAVEFORMAT` (varsayılan DXF 2004) |
+| Yeni çizim | Ad sorulur; biçim `SAVEFORMAT` (varsayılan DXF 2004). Çizimde pano ya da hesap verisi varsa önce VoltCAD projesi (.vcad) önerilir; DXF bu veriyi taşımaz |
 | DWG'den açıldı, `DWGCTRLS` = 0 (varsayılan) | Ayrı DXF dosyası (`pano_rev.dxf` önerilir). **Kaynak DWG'ye dokunulmaz.** İlk kayıtta bu açıkça anlatılır |
 | DWG'den açıldı, `DWGCTRLS` = 1 | DWG'nin kendisi, özgün sürümüyle ([dwg-yerinde](dwg-yerinde.md)) |
 | DXF'ten açıldı | Aynı DXF, kendi sürümüyle. Sürüm değişecekse (ör. R12, R14), nesne kaybı varsa ya da yedek kapalıysa (`ISAVEBAK` = 0) önce sorulur |
@@ -23,17 +23,22 @@ Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra i
 |---|---|
 | DXF 2018, 2013, 2010, 2007 | Yeni çizimden de yazılır; yazılar UTF-8. AutoCAD'de henüz denetlenmedi: [dxf-surumleri](dxf-surumleri.md) |
 | DXF 2004 | Önerilen değişim biçimi ve varsayılan. DXF 2000 ya da 2004'ten açılan çizimde özgün sürüm korunur; daha yenisinden açılan çizim 2004'e çevrilir |
-| DXF R12 | Yalnız model uzayı. Çizgi tipleri (nesnenin ölçeği ayrı bir tip olarak), `$LTSCALE`, yazı stilleri, öznitelik hizalaması, kotlar, çokgen ağları ve LIMITS yazılır. XDATA ve uzantı sözlükleri taşınmaz; sayıları sorulurken gösterilir. Yazı, tarama, ölçü, eğri dönüştürülür; XLINE, RAY, katılar ve resimler yazılmaz (yazmadan önce sorulur) |
+| DXF R12 | Yalnız model uzayı. Çizgi tipleri (nesnenin ölçeği ayrı bir tip olarak), `$LTSCALE`, yazı stilleri, öznitelik hizalaması, kotlar, çokgen ağları ve LIMITS yazılır. XDATA ve uzantı sözlükleri taşınmaz; sayıları sorulurken gösterilir. Yazı, tarama, ölçü, eğri dönüştürülür; XLINE, RAY, katılar ve resimler yazılmaz (yazmadan önce sorulur). Eklemesi olmayan blok tanımları da yazılır. R12'nin taşıyamadığı çizim birimi, yazdırılmayan katman, çizgi kalınlığı, gerçek renk, saydamlık ve gruplar kaydetmeden önce bildirilir; birim dosyanın başında açıklama satırıyla (999) saklanır, yalnız VoltCAD geri okur. |
 | VoltCAD projesi (.vcad) | Kayıpsız |
 | DWG (özgün sürüm) | Yalnız DWG'den açılan ve yerinde kaydedilebilen çizimde. AutoCAD'de henüz denetlenmedi |
 | DWG R2000 (deneysel) | Kopya yazar; çizim kaydedilmiş sayılmaz. AutoCAD'de henüz denetlenmedi |
 
-Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılmaz. Seçilen ad biçimin uzantısını taşımıyorsa çizim kaydedilmiş sayılmaz ve uyarı verilir.
+Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılmaz. Kayıt penceresinde DXF yerine .vcad adı (ya da .vcad yerine .dxf adı) seçilirse dosyaya o uzantının içeriği yazılır; DXF'in taşıyamadığı veriler önce sorulur. Seçilen ad başka bir uzantı taşıyorsa çizim kaydedilmiş sayılmaz ve uyarı verilir.
+
+## DXF'in taşımadığı VoltCAD verisi
+Pano cetvelleri ve devreleri, ağ modeli, revizyon kayıtları, aydınlatma sonuçları ve sahneleri, acil aydınlatma kayıtları, şema makroları gibi çizimle saklanan veriler yalnız `.vcad` dosyasındadır. DXF'e (her sürüm) ya da DWG'ye kaydederken bunlar varsa yazmadan önce adlarıyla sorulur; aynı çizim aynı biçimde yeniden kaydedilince bir daha sorulmaz. Pano verisi varsa soruda `.vcad` önerilir; yeni çizimde de önce `.vcad` gelir. Yalnız ayar olanlar (kısa devre ayarları, çapraz referans ayarları, özel ölçek listesi gibi) kayıt iletisinde söylenir. Kullanılmayan blok görünürlük durumları da DXF'e yazılmaz ve adıyla bildirilir.
+
+Sınıflama `src/docdata.js` içindedir. `registerNativeHook` ile yeni bir veri eklenince orada ve `tests/bulgu-kayit-alan.test.js` tablolarında yeri belirtilmelidir; belirtilmezse sınama düşer. Aynı sınama belgeye yazılan her yeni alanı (`doc._x`, `doc.vcX`) kaynak koddan bulur ve `.vcad` ile saklandığını denetler.
 
 ## Kaydedilmemiş değişiklikler
 CLOSE, CLOSEALL, QUIT ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. NEW, OPEN ve son dosyalar yeni sekme açtığı için sormaz; sekmesiz sürümde (web görüntüleyici) onlar da sorar. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
 
-Çizimle birlikte saklanan bir ayar değişince de sorulur: LTSCALE, PSLTSCALE, CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY, CLAYER, CECOLOR, USERI1–5, USERR1–5, INSBASE, DIMASSOC, CMLEADERSTYLE, ACISTESS ve INSUNITS gibi. `.vcad` çiziminde model alanının UCS'si de saklanır ve UCS komutuyla değişince sorulur; DXF ve DWG çizimde saklanmadığı için sorulmaz. İnceleme modunda geçerli katman seçimi sorulmaz. Aynı değeri yeniden vermek soru açmaz. Çizime yazılmayan ayarlar (TEXTSIZE, ORTHOMODE, GRIDMODE, SNAPMODE, SNAPSTYL, SNAPANG…) sorulmaz.
+Çizimle birlikte saklanan bir ayar değişince de sorulur: LTSCALE, PSLTSCALE, CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY, CLAYER, CECOLOR, TEXTSIZE, USERI1–5, USERR1–5, INSBASE, DIMASSOC, CMLEADERSTYLE, ACISTESS ve INSUNITS gibi. `.vcad` çiziminde model alanının UCS'si de saklanır ve UCS komutuyla değişince sorulur; DXF ve DWG çizimde saklanmadığı için sorulmaz. İnceleme modunda geçerli katman seçimi sorulmaz. Aynı değeri yeniden vermek soru açmaz. Dosyadaki TEXTSIZE açılışta geçerli olur; dokunulmamış varsayılan (2,5 ya da 0,2) sayılmaz, yazı yüksekliği o zaman görünüme göre seçilir (`.vcad`'de verilmiş her değer korunur). Çizime yazılmayan ayarlar (ORTHOMODE, GRIDMODE, SNAPMODE, SNAPSTYL, SNAPANG…) sorulmaz.
 
 Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya açıldıktan ya da son kaydedildikten sonra başkası tarafından değiştirildiyse Vazgeç / Üzerine yaz / Farklı kaydet sorulur. Kayıt sürerken başka bir çizim açılırsa yazılan dosya önceki çizimindir; yeni çizim o dosyaya bağlanmaz. `doc.dirty` izlenir (`watchDirty`): eklenti yalnız `doc.dirty = true` yazsa da başlık işareti ve kapanış sorusu güncellenir.
 

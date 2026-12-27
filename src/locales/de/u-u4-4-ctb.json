@@ -104,5 +104,6 @@
   "Tablonun üzerine yazılsın mı?": "Tabelle überschreiben?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Eine Tabelle mit dem Namen {name} ist bereits vorhanden. Beim Speichern wird sie ersetzt.",
   "Üzerine yaz": "Überschreiben",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "Nicht gespeichert: Eine Tabelle mit dem Namen {name} ist bereits vorhanden."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Nicht gespeichert: Eine Tabelle mit dem Namen {name} ist bereits vorhanden.",
+  "çizgi\u0004Düz": "Gerade"
 }

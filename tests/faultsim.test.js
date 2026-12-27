@@ -248,3 +248,8 @@ test('ayar normalleştirme ve CSV', () => {
   assert.match(csv, /Zaman \(s\)/);
   assert.match(csv, /TP\/1 devre şalteri/);
 });
+
+test('cihaz modeli notu: ondalık Türkçede virgülle yazılır', async () => {
+  const { PRESET_NOTE } = await import('../src/net/faultsim.js');
+  assert.match(PRESET_NOTE, /0,003…0,01 s/); assert.doesNotMatch(PRESET_NOTE, /\d\.\d/);
+});

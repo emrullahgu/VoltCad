@@ -8,7 +8,7 @@
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerSysvar, getSysvar, getHost } from '../ext-api.js';
 import { pathVertices } from '../hatchgeom.js';
 import { defLinesOf, gradientSpec, findPattern, patternToDefLines } from '../hatchpat.js';
-import { boundaryPathOf, isClosedBoundary, findRegionAt, ringPath, makeAssoc, dropAssoc } from '../hatchassoc.js';
+import { boundaryPathOf, isClosedBoundary, findRegionAt, ringPath, makeAssoc, dropAssoc, dropPickedTwice } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { userPatterns } from './hatch2.js';
 import { alreadyPicked } from './hatch3.js';
@@ -98,7 +98,11 @@ registerTool('hatchsetboundary', (ed) => {
   const ids = new Set(), regions = [];
   const tool = { prompt: '' };
   const ask = () => { tool.prompt = tn('TARAMA SINIRI DEĞİŞTİR — Yeni sınır: kapalı nesne seçin ya da iç noktaya tıklayın ({n} sınır) · Enter: uygula', ids.size + regions.length); ed.setPrompt(tool.prompt); };
-  const pick = withHatches(ed, t('TARAMA SINIRI DEĞİŞTİR'), tool, () => ask());
+  const pick = withHatches(ed, t('TARAMA SINIRI DEĞİŞTİR'), tool, (sel) => {
+    if (sel.length < 2) { ask(); return; }
+    tool.ids = null; // hangisinin değişeceği belirsiz: ilk seçilen sessizce değişmesin
+    ed.app.message(t('Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın'), true);
+  });
   tool.onPoint = (p) => {
     if (!tool.ids) { pick(p); return; }
     const id = ed.hitTest(p[0], p[1], ed.tol(5), (it) => isClosedBoundary(it?.e));
@@ -114,9 +118,10 @@ registerTool('hatchsetboundary', (ed) => {
     if (!tool.ids || !(ids.size + regions.length)) { ed.finishTool(); return; }
     const doc = ed.doc, hid = tool.ids[0], e = doc.items.get(hid).e;
     if (e.extrusionDirection?.z < -0.5) { ed.finishTool(t('Aynalanmış düzlemdeki taramanın sınırı değiştirilemez')); return; }
-    const paths = [...[...ids].map((id) => boundaryPathOf(doc.items.get(id).e)), ...regions.flatMap((r) => [ringPath(r.outer), ...r.islands.map(ringPath)])].filter(Boolean);
+    const objs = dropPickedTwice([...ids].map((id) => ({ id, path: boundaryPathOf(doc.items.get(id).e) })).filter((o) => o.path), regions.flatMap((r) => [r.outer, ...r.islands]));
+    const paths = [...objs.map((o) => o.path), ...regions.flatMap((r) => [ringPath(r.outer), ...r.islands.map(ringPath)])].filter(Boolean);
     const after = { ...dropAssoc(e), boundaryPaths: paths, numberOfBoundaryPaths: paths.length };
-    const a = getSysvar('HPASSOC', 1) ? makeAssoc(doc, { ids: [...ids], regions, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: +e.hatchStyle !== 2 }) : null;
+    const a = getSysvar('HPASSOC', 1) ? makeAssoc(doc, { ids: objs.map((o) => o.id), regions, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: +e.hatchStyle !== 2 }) : null;
     if (a) { after._hassoc = a; after.associativity = 1; }
     doc.commit(t('Tarama sınırı değiştir'), [{ id: hid, before: clone(e), after, _hatchBoundary: true }]);
     ed.finishTool(t('Tarama yeni sınıra geçirildi'));

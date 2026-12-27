@@ -51,7 +51,7 @@
   "Sütun aralığı": "المسافة بين الأعمدة",
   "Yazı satırı": "سطر نص",
   "Tek satırlı yazı": "نص أحادي السطر",
-  "Çok çizgili not": "خط إشارة متعدد",
+  "Çoklu kılavuz": "خط إشارة متعدد",
   "Aranacak metin": "النص المراد البحث عنه",
   "Yeni metin": "استبدال بـ",
   "Büyük/küçük harf": "مطابقة حالة الأحرف",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "استبدال المطابقات المؤشَّرة",
   "İşaretlileri değiştir": "استبدال المؤشَّر",
   "Nesne kilitli katmanda; düzenlenemez": "الكائن على طبقة مقفلة ولا يمكن تحريره",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "وضع المراجعة: لا يمكن تحرير النصوص (INCELE للخروج)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "وضع المراجعة: لا يمكن تحرير النصوص (REVIEW للخروج)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "zero": "لم تُستبدل {n} مطابقة على طبقة مقفلة",
     "one": "لم تُستبدل مطابقة واحدة ({n}) على طبقة مقفلة",

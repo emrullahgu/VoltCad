@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "Limitatore di sovratensione (SPD) Tipo {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "Scegliere il tipo di RCD in base al tipo di carico e al sistema di messa a terra",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: generazione assunta pari a 0 (condizione di carico più sfavorevole); i casi con generazione e ricarica si calcolano con GESBAGLANTI",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "Sistema AC {sys} in GESDC, {proj} nel progetto: verifica TT non eseguibile — correggere il campo \"Sistema\" nella finestra GESDC",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "La corrente di generazione o di ricarica supera la protezione della linea di alimentazione",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "Aumentare la protezione e il cavo di alimentazione in base alla corrente dell’inverter, oppure limitare la potenza dell’inverter / di ricarica",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — corrente {I} A > protezione In = {In} A"
+}

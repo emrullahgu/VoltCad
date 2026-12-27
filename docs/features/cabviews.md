@@ -13,7 +13,7 @@ Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "cabviews"; `doc
 | `PANO3B` | `PANO3D`, `CABINET3D` | Gövde duvarları / kapı levhası, sac kalınlığı; kutu özeti; **Katı (VSOLID) olarak ekle** (nokta: muhafaza ön sol alt köşesi), **3B önizleme** (nesne eklemeden; aç/kapat) ve **Katıları sil** |
 | `DELIKDXF` | `DELİKDXF`, `NCDXF`, `PANONC` | Parçalar (plaka + kapı / yalnız biri), ray ve kanal tespit delikleri (Ø, en büyük aralık, uç payı), şablonsuz plaka cihazına köşe deliği varsayımı, kapı kesimleri (22 mm seri Ø, köşe yarıçapı), ek delik / kesim satırları; özet + uyarılar; **DXF kaydet**, **Çizime yerleştir**, **NC çizimini sil** |
 
-Araçlar menüsünde üç komutun da girdisi vardır.
+Elektrik → Pano imalatı menüsünde ve şeritte Elektrik → Pano imalatı panelinde üç komutun da girdisi vardır.
 
 **Ad notu:** Plan belgesi çoklu görünüş komutu için `PANOGORUNUS` adını önerir; bu ad Dalga 2c'den beri ön görünüş bloğunu yerleştiren komuta (`src/ext/cabinet.js`, `PANOGÖRÜNÜŞ`, `CABINETVIEW`) aittir ve testlerle korunur. Aynı adın başka işe bağlanmaması kuralı gereği çoklu görünüş `PANOGORUNUSLER` / `CABINETVIEWS` adını alır; `PANOGORUNUS` davranışı değişmemiştir.
 

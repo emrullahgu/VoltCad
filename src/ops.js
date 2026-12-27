@@ -21,6 +21,7 @@
 //  - Ters işlemler (inverse): uygulanınca belge önceki durumuna döner (geri al ile aynı sonuç, fakat yeni bir adım olarak).
 import { newItemId } from './itemid.js';
 import { validUid, newUid } from './uid.js';
+import { BLOCK_REF_TYPES } from './blockref.js';
 import { mlBlockRefs } from './mleaderrefs.js';
 import { itemMiss } from './infline.js'; // XLINE / RAY
 import { safeJson } from './histstore.js';
@@ -67,7 +68,7 @@ export const DOC_VARS = {
   },
   INSUNITS: {
     type: 'int', desc: t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)'), get: (d) => d.units ?? 4,
-    normalize: (v) => { const n = Number(v); if (!(Number.isInteger(n) && n >= 0 && n <= 24)) throw new Error(t('INSUNITS 0–24 arası tamsayı olmalı')); return n; },
+    normalize: (v) => { const n = Number(v); if (!(Number.isInteger(n) && n >= 0 && n <= 24)) throw new Error(t('INSUNITS 0–24 arası tam sayı olmalı')); return n; },
     set: (d, v) => { const m = d._model || d; for (const x of new Set([d, m, ...(m.layouts || []).map((l) => l._doc)])) if (x) x.units = v; if (d.header) d.header.INSUNITS = v; }, // paftada da model birimi değişir
   },
 };
@@ -180,8 +181,6 @@ function checkLayerProps(p) {
   try { return structuredClone(p); } catch { throw new Error(t('props kopyalanamıyor')); }
 }
 const defaultLayer = (name) => ({ name, color: '#ffffff', off: false, frozen: false, locked: false });
-/** Blok başvurusu taşıyan nesne tipleri (çizim: geometry.js tess — INSERT / ölçüler / tablo e.name ile; temizle: modify.js purgeInfo) */
-const BLOCK_REF_TYPES = new Set(['INSERT', 'MINSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
 /** Bir nesnenin başvurduğu bloklar (name / blockName; DIMENSION için eski block alanı da) */
 const blockRefs = (e) => (e && BLOCK_REF_TYPES.has(e.type) ? [e.name, e.blockName, e.type === 'DIMENSION' ? e.block : null].filter((x) => typeof x === 'string' && x)
   : mlBlockRefs(e)); // d3b/annot: yerel MLEADER içerik bloğu

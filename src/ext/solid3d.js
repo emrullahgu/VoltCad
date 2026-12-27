@@ -44,7 +44,7 @@ const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null
 if (!registry.sysvars?.DELOBJ) {
   registerSysvar('DELOBJ', {
     init: 3, type: 'int', desc: t('Kaynak nesneler silinsin mi (0: korunur, 1–3: silinir; AutoCAD varsayılanı 3)'),
-    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tamsayı olmalı')); return n; },
+    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tam sayı olmalı')); return n; },
   });
 }
 registerSysvar('VCSOLIDSEG', {

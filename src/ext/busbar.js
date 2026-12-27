@@ -8,7 +8,7 @@
 //   Elektrik raporu              işaretli panoların bara hesabı ve bara kanalı tablosu
 //   Kural paketleri              "busbar" (BARA.*) — src/rules/busbar.js · "fire" (YANGIN.*) — src/rules/fire.js
 // Saf mantık: src/busbar-calc.js, src/net/busway.js, src/rules/fire.js. Belge: docs/features/busbar.md
-import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
 import { busbarForces, panelBusbarInput, summaryText, SUPPORTS, MATERIALS, DEFAULTS as BB_DEFAULTS, REFS as BB_REFS } from '../busbar-calc.js';
 import { SAMPLE_TYPES, normalizeBuswayStore, normalizeBuswayType, buswayRefFromType, buswayFromRecord, projectBusways, BUSWAY_KEY, REFS as BW_REFS } from '../net/busway.js';
 import { FIRE_KEY, SAFETY_CATS, SAFETY_IDS, normalizeFireRule, defaultFireRule, fireFindings, safetyCategory, mediaClass, parseFireClass, registerFirePack, FIRE_PACK } from '../rules/fire.js';
@@ -50,7 +50,7 @@ export function busbarState(name, create = false) {
   if (!create) return clone(BB_DEFAULTS);
   const x = extData(BUSBAR_KEY, { panels: {} });
   x.panels = dict(x.panels && typeof x.panels === 'object' ? x.panels : null);
-  return (x.panels[name] = clone(BB_DEFAULTS));
+  return (x.panels[name] = extPart(clone(BB_DEFAULTS)));
 }
 const thermalBus = (name) => own(project()?.ext?.thermal?.panels, name) || null;
 

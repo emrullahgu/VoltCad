@@ -26,7 +26,7 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 export const CATEGORIES = Object.freeze({
   wall: { label: N_('Duvar'), layer: 'IFC-DUVAR', color: '#cfc8b8', aci: 8, cut: true },
   column: { label: N_('Kolon'), layer: 'IFC-KOLON', color: '#9aa4b0', aci: 9, cut: true },
-  slab: { label: N_('Döşeme'), layer: 'IFC-DOSEME', color: '#b8b8b8', aci: 253, cut: true },
+  slab: { label: N_('Döşeme plağı'), layer: 'IFC-DOSEME', color: '#b8b8b8', aci: 253, cut: true },
   roof: { label: N_('Çatı'), layer: 'IFC-CATI', color: '#a0665a', aci: 22, cut: false },
   beam: { label: N_('Kiriş'), layer: 'IFC-KIRIS', color: '#8f9aa6', aci: 251, cut: false },
   door: { label: N_('Kapı'), layer: 'IFC-KAPI', color: '#a87b4f', aci: 32, cut: true },

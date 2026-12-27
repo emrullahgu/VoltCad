@@ -14,7 +14,7 @@ import { t } from '../i18n.js';
 
 export const UPS_REF = {
   std: 'IEC 62040-3',
-  note: t('Özerklik tasarım tahminidir; IEC 62040-3 deneyi (belirtilen yük ve ortamda) ve üretici tablosu esastır.'),
+  note: t('Yedekleme süresi tasarım tahminidir; IEC 62040-3 deneyi (belirtilen yük ve ortamda) ve üretici tablosu esastır.'),
 };
 
 const numOr = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -61,7 +61,7 @@ export function upsAutonomy(p = {}) {
     const ws = table.map((r) => r[1]), ts = table.map((r) => r[0]);
     let tt;
     if (Wcell > ws[0]) { tt = null; warnings.push(t('Hücre başına güç {Wcell} W, tablonun en kısa süre değerini ({ws} W) aşıyor', { Wcell: Wcell.toFixed(1), ws: ws[0] })); }
-    else if (Wcell < ws[ws.length - 1]) { tt = ts[ts.length - 1]; warnings.push(t('Hücre gücü tablonun en uzun süre değerinden küçük: özerklik ≥ {ts} dk', { ts: ts[ts.length - 1] })); }
+    else if (Wcell < ws[ws.length - 1]) { tt = ts[ts.length - 1]; warnings.push(t('Hücre gücü tablonun en uzun süre değerinden küçük: yedekleme süresi ≥ {ts} dk', { ts: ts[ts.length - 1] })); }
     else {
       let j = 0;
       while (j < ws.length - 2 && Wcell < ws[j + 1]) j++;
@@ -72,7 +72,7 @@ export function upsAutonomy(p = {}) {
   }
   const Cet = (C * b.strings) / (b.AF * b.Tt);
   const t_h = b.H * Math.pow(Cet / (b.Idc * b.H), b.k);
-  if (t_h * 60 < 5) warnings.push(t('Çok kısa özerklik: Peukert yaklaşımı kısa sürelerde güvenilir değildir — üretici sabit güç tablosunu kullanın'));
+  if (t_h * 60 < 5) warnings.push(t('Çok kısa yedekleme süresi: Peukert yaklaşımı kısa sürelerde güvenilir değildir — üretici sabit güç tablosunu kullanın'));
   return { ok: true, errors: [], warnings, method: 'peukert', t_min: t_h * 60, Cet, C, ...pick(b) };
 }
 
@@ -83,7 +83,7 @@ export function upsAutonomy(p = {}) {
 export function upsRequired(p = {}) {
   const b = base(p);
   const tm = numOr(p.t_min);
-  if (!(tm > 0)) b.errors.push(t('İstenen özerklik t pozitif olmalı'));
+  if (!(tm > 0)) b.errors.push(t('İstenen yedekleme süresi t pozitif olmalı'));
   if (b.errors.length) return { ok: false, errors: b.errors };
   const warnings = [];
   const C1 = b.Idc * b.H * Math.pow(tm / 60 / b.H, 1 / b.k); // ham (tek dizi)
@@ -91,7 +91,7 @@ export function upsRequired(p = {}) {
   const E_Wh = (b.Pdc * tm) / 60;
   const sizes = (p.sizes || []).map(Number).filter((x) => x > 0).sort((a, c) => a - c);
   const pickC = sizes.find((x) => x >= C - 1e-9) ?? null;
-  if (tm < 5) warnings.push(t('Çok kısa özerklik: Peukert yaklaşımı kısa sürelerde güvenilir değildir — üretici sabit güç tablosunu kullanın'));
+  if (tm < 5) warnings.push(t('Çok kısa yedekleme süresi: Peukert yaklaşımı kısa sürelerde güvenilir değildir — üretici sabit güç tablosunu kullanın'));
   return { ok: true, errors: [], warnings, t_min: tm, C_Ah: C, C_raw: C1, E_Wh, pick: pickC, ...pick(b) };
 }
 

@@ -36,7 +36,7 @@
     "other": "{n} images découpées"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — cliquez sur le cadre de l’image à découper :",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "Aucune image référencée par fichier trouvée (une image de fond incorporée ne peut pas être découpée)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "Aucune image référencée par fichier trouvée (une image de fond incorporée ne peut pas être découpée)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — coin opposé :",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "one": "IMAGECLIP — point suivant ({n} point ; Entrée : terminer, U : annuler) :",
@@ -45,7 +45,7 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — premier coin :",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — premier point :",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "Sélectionnez d’abord une image référencée par fichier (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "Sélectionnez d’abord une image référencée par fichier (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "one": "Réglage d’image — {n} image",
     "many": "Réglage d’image — {n} images",
@@ -54,7 +54,7 @@
   "Parlaklık (0–100, varsayılan 50)": "Luminosité (0–100, 50 par défaut)",
   "Karşıtlık (0–100, varsayılan 50)": "Contraste (0–100, 50 par défaut)",
   "Soldurma (0–100, varsayılan 0)": "Estompe (0–100, 0 par défaut)",
-  "Çizimde dosya başvurulu resim yok": "Le dessin ne contient aucune image référencée par fichier",
+  "Çizimde dosya referanslı resim yok": "Le dessin ne contient aucune image référencée par fichier",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "Attacher une image — référence de fichier (écrite dans le DXF/DWG)…",
   "Resmi kırp — IMAGECLIP": "Découper l’image — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "Réglage d’image — luminosité, contraste, estompe",

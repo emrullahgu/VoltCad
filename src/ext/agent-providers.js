@@ -8,7 +8,7 @@
 // anahtarSIZ saklanır. Anahtar yalnız oturum boyunca bellekte durur: masaüstünde ana süreçte (oluşturucu tutmaz), web'de
 // sayfa belleğinde. Kalıcı güvenli kasa 4C biriminde (agent-keys-privacy) gelir.
 import { registerCommand, registerAction, registerMenuItem, registerEgressTarget, egressSend, getEgressGate, getHost, setAgentProviders, onActiveDoc } from '../ext-api.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { createEgressGate } from '../privacy/egress.js';
 import { consent, audit, askConsent, previewSend } from './privacy.js';
 import {
@@ -159,7 +159,7 @@ function listView(h, repaint) {
   const scope = manager.scope;
   const rows = manager.list().map((c) => {
     const tg = manager.target(c.id);
-    const consentTxt = !c.cloud ? t('Gerekmez (yerel)') : gate?.hasConsent?.(tg.id, scope) ? t('Açık (bu proje)') : t('Kapalı');
+    const consentTxt = !c.cloud ? t('Gerekmez (yerel)') : gate?.hasConsent?.(tg.id, scope) ? t('Açık (bu proje)') : tc('ayar', 'Kapalı');
     return h('tr', {},
       h('td', { style: cell }, h('b', {}, c.label), c.id === manager.active ? h('div', { class: 'muted' }, t('etkin')) : null),
       h('td', { style: cell + ';word-break:break-all' }, c.baseUrl),
@@ -175,7 +175,7 @@ function listView(h, repaint) {
     h('p', {}, t('Ajanın kullanacağı yapay zekâ sağlayıcısı. Kendi API anahtarınızı kullanırsınız. Bulut sağlayıcılar varsayılan olarak kapalıdır: ilk istekte bu proje için izin sorulur ve her istekten önce gönderilecek içerik gösterilir. Yerel Ollama ve bu bilgisayardaki sunucular izin gerektirmez.')),
     rows.length
       ? h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' },
-        h('thead', {}, h('tr', {}, ...[t('Sağlayıcı'), t('Adres'), t('Model'), t('Anahtar'), t('İzin'), ''].map((x) => h('th', { style: 'text-align:left;' + cell }, x)))),
+        h('thead', {}, h('tr', {}, ...[t('Sağlayıcı'), t('Adres'), t('Model'), tc('kayıt', 'Anahtar'), t('İzin'), ''].map((x) => h('th', { style: 'text-align:left;' + cell }, x)))),
         h('tbody', {}, ...rows))
       : h('p', { class: 'muted' }, t('Henüz sağlayıcı yok.')),
     h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' },

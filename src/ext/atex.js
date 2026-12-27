@@ -27,7 +27,7 @@ import { lookup as catalogLookup } from './catalog.js';
 import { sheetEntities } from '../netgraph.js';
 import { findBoundary } from '../boundary.js';
 import { calcInputChanged } from './findings.js';
-import { t, tc } from '../i18n.js';
+import { t, tc, numLocale } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { tData } from '../i18n-data.js';
 import SAMPLE_SUBSTANCES from '../../data/atex/ornek-maddeler.json' with { type: 'json' };
@@ -61,7 +61,7 @@ const say = (m, bad = false) => H()?.app?.message?.(m, bad);
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { H()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 const toMOf = () => { const u = +H()?.unitMm?.(); return u > 0 ? u / 1000 : 0.001; };
 const num = (v) => (v === '' || v == null ? null : Number.isFinite(+String(v).replace(',', '.')) ? +String(v).replace(',', '.') : null);
-const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /**
  * ext.atex. create = false: salt okunur (projede yoksa null; pencereyi açıp kapatmak projeyi değiştirmez).
@@ -215,7 +215,7 @@ function zoneDialog(ed) {
     f.append(h('h2', {}, t('Tehlikeli bölgeler (ATEX) — salım kaynakları')), body, toolbar, out,
       h('p', { class: 'note' }, t('Bölge türü ve yayılım mesafesi proje girdisidir (IEC 60079-10-1 / -10-2 değerlendirmesi). VoltCAD yalnız bölge içindeki ekipmanın uygunluğunu denetler (EPL, grup, sıcaklık sınıfı). ')
         + t('"Tahmin" düğmesi basitleştirilmiş bir serbest jet tahminidir ve "doğrulanmalı" etiketlidir. Örnek maddeler kurgusaldır; gerçek değerleri SDS / IEC 60079-20-1 verisinden girin. ')
-        + t('Katmanlar: {v}, {SOURCE_LAYER}. Tarama desenleri VoltCAD özgündür (data/atex/patterns.json).', { v: ZONE_KEYS.map((z) => zoneLayer(z)).join(', '), SOURCE_LAYER })),
+        + t('Katmanlar: {v}, {SOURCE_LAYER}. Tarama desenleri VoltCAD özgündür.', { v: ZONE_KEYS.map((z) => zoneLayer(z)).join(', '), SOURCE_LAYER })),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => done(true) }, t('Kapat'))));
   });
 }
@@ -350,7 +350,7 @@ function listDialog() {
         ...LIST_FIELDS.filter((x) => x.key !== 'codes').map((x) => h('td', { class: x.key === 'result' ? cls(r) : '' }, String(r[x.key] ?? ''))),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => goToRow(r) }, t('Git')))));
       body.replaceChildren(
-        h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} uygun değil / denetlenemedi', { bad }) : t('tümü uygun'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
+        h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} uygun değil / denetlenemedi', { bad }) : a.rows.length ? t('tümü uygun') : t('denetlenecek ekipman yok'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
         a.rows.length ? h('div', { style: 'max-height:55vh;overflow:auto;margin-top:6px' }, h('table', { class: 'count-table', 'data-ex': 'list' }, head, ...rows))
           : h('p', { class: 'note' }, t('Bölgelerin içinde ekipman (VoltCAD sembolü, katalog bağlantılı ya da Ex işaretli blok) yok.')),
         ...a.zoneNotes.map((z) => h('div', { style: 'color:var(--warn);font-size:12px' }, t('⚠ {v}{v2}: madde verisi eksik ({v3})', { v: ZONES[z.zone].label, v2: z.sid ? ` (${z.sid})` : '', v3: z.missing.join(', ') }))));

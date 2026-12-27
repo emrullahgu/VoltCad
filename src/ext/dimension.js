@@ -5,25 +5,27 @@
 // tipi alanları pano ve devre kayıtlarında (pano projesiyle birlikte saklanır).
 import {
   registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerSysvar, registerInit,
-  registerLispInstaller, extData, getHost, getShortCircuit, loadFlowResult, getHarmonics,
+  registerLispInstaller, extData, getHost, drawingName, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
-import { setSizingEngine, setPanelNet } from '../panel.js';
+import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
-import { scAnalyze, normalizeSc } from '../net/shortcircuit.js';
+import { scAnalyze, normalizeSc, panelNetSc } from '../net/shortcircuit.js';
 import {
   dimensionProject, applyDimension, sizePanelCircuits, dimensionCsv, dimensionPack, normalizeDimSettings, serializeDimSettings,
   summaryText, statusText, governingText, CRITERIA, DIM_CLAUSE, NORM_PROFILES, DIM_DEFAULTS,
+  selectivityNames,
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
 import { commitCables } from '../autocircuit.js';
 import { labelReport } from '../routelabel.js';
 import { reportFinding } from '../rules/calcfind.js';
-import { t, tOut, getLang, getOutLang, numLocale } from '../i18n.js';
+import { t, tOut, getLang, getOutLang, numLocale, localeNum, tcOut, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
+import { isolateLtr } from '../ui/bidi.js';
 
 const KEY = 'dimension';
 let fallback = null;
@@ -46,6 +48,12 @@ function saveState(next) {
   syncPacks();
 }
 
+/** Ayar değişmediyse yazmaz: yalnız Hesapla'ya basmak kayıt sorusu doğurmaz */
+function saveIfChanged(next) {
+  const key = (s) => JSON.stringify([serializeDimSettings(s.dim) || {}, normalizeProtSettings(s.prot)]);
+  if (key(next) !== key(dimState())) saveState(next);
+}
+
 // ---------------- sağlayıcılar ----------------
 const mdoc = () => getHost()?.modelDoc || getHost()?.doc || null;
 /** Çalışma projesi için kısa devre (işletme modları zarfı): kesit değişince yeniden kurulur */
@@ -58,13 +66,13 @@ function scProvider(proj) {
   return scAnalyze(M, { modes: A.modes, topo: A.topo, settings: normalizeSc(d?.sc2) });
 }
 /** Yük akışından devre akımı: tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
-function ibProvider() {
+function ibProvider(graph) {
   const P = project();
   if (!P) return null;
   let modes = [null];
   try {
     const d = mdoc();
-    const M = buildNetModel({ project: P, graph: buildNetGraph(d && typeof d.items === 'object' ? d : null, P), net: d?.net ?? null });
+    const M = buildNetModel({ project: P, graph: graph(), net: d?.net ?? null });
     const ms = modesOf(M);
     if (ms.length) modes = ms.map((m) => m.id);
   } catch { /* tek mod */ }
@@ -111,16 +119,18 @@ function thdProvider() {
   return thd;
 }
 /** Cetvel ile çizimdeki gücü farklı devreler */
-function powerProvider() {
+function powerProvider(graph) {
   const d = mdoc();
   if (!d || typeof d.items !== 'object') return [];
-  try { return powerMismatches(buildNetGraph(d, project())); } catch { return []; }
+  try { return powerMismatches(graph()); } catch { return []; }
 }
 function providers(st = dimState()) {
   let hasSc = false;
   try { hasSc = !!getShortCircuit(); } catch { hasSc = false; }
   const sc = hasSc ? (proj) => { try { return scProvider(proj); } catch { return null; } } : null;
-  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(), thd: thdProvider(), power: powerProvider(), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
+  let G = null; // çizim + pano grafiği iki sağlayıcıda ortak: bir kez kurulur
+  const graph = () => { const d = mdoc(); return (G ||= buildNetGraph(d && typeof d.items === 'object' ? d : null, project())); };
+  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(graph), thd: thdProvider(), power: powerProvider(graph), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
 }
 
 /** Geçerli projede boyutlandırma (uygulamadan) */
@@ -134,6 +144,16 @@ export function runDimension(over = {}) {
 
 // ---------------- pano cetveli düğmesinin devri ----------------
 setPanelNet(() => mdoc()?.net ?? null); // pano denetimleri topraklama sistemini (TN / TT / IT) ağdan okur
+let scMemo = null;
+setPanelSc((list, src) => { // yalnız geçerli projenin panoları: başka bir pano listesi (örnek, asistan taslağı) çizimin ağına bağlanmaz
+  const d = mdoc(), net = d?.net;
+  if (!net?.sources?.length && !net?.couplings?.length) return null;
+  const own = new Set((project()?.list || []).map((p) => p.name));
+  if (own.size !== list.length || list.some((p) => !own.has(p.name))) return null;
+  const key = JSON.stringify([list, src, net, d.sc2 ?? null]);
+  if (scMemo?.key !== key) scMemo = { key, map: panelNetSc(list, src, net, d.sc2) };
+  return scMemo.map;
+});
 setSizingEngine((pn, onlyIncrease) => {
   const st = dimState();
   if (!st.dim.engine) return null; // eski yol
@@ -170,11 +190,11 @@ function guard(fn) {
   const H = getHost();
   Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(t('Boyutlandırma: {message}', { message: err.message }), true); });
 }
-const fileBase = (H) => String(H.modelDoc?.name || H.app?.fileName || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 async function exportCsv(R = null) {
   const H = getHost();
   const r = R || runDimension();
-  await H.saveBlob(tOut('{v}_kablo_cetveli.csv', { v: fileBase(H) }), dimensionCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  await H.saveBlob(tOut('{v}_kablo_cetveli.csv', { v: fileBase() }), dimensionCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
 // LISP: (vc:boyut-ozet) → özet dizgisi · (vc:boyut-uygula) → değişiklik sayısı
@@ -185,8 +205,11 @@ registerLispInstaller((lisp) => {
 });
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(loc), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : localeNum(+v, numLocale(loc), d));
+// girilmemiş PE kesiti faz kesitine eşit sayılır (net/dimension.js): ayrıca yazılmaz
+const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+/** Uygulanan değişiklik: "TP-1/3 2,5→6, In 10→16 A"; yalnız cihaz değiştiyse kesit yazılmaz */
+export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
 const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };
 
 async function dialog() {
@@ -196,7 +219,9 @@ async function dialog() {
   if (!P?.list?.length) throw new Error(t('Pano projesi yok — önce pano cetveli oluşturun'));
   const st = dimState();
   let R = null;
-  await H.openDlg((f, resolve, close) => {
+  const dlg = H.$?.('#dlg');
+  dlg?.classList?.add('wide'); // 13 sütunlu cetvel ve seçicilik çiftleri dar pencerede kaydırmanın dışında kalıyordu
+  try { await H.openDlg((f, resolve, close) => {
     const D = { ...st.dim }, PR = { ...st.prot };
     const sel = (opts, cur, on) => { const s = h('select', { onchange: () => on(s.value) }); for (const [v, l] of opts) s.append(h('option', { value: v, selected: String(cur) === String(v) }, l)); return s; };
     const chk = (obj, k, label, title = '') => { const c = h('input', { type: 'checkbox', checked: !!obj[k], onchange: () => { obj[k] = c.checked; } }); return h('label', { title, style: 'display:inline-flex;gap:4px;align-items:center;margin-right:10px' }, c, label); };
@@ -209,6 +234,7 @@ async function dialog() {
       catch (err) { info.textContent = t('Hesaplanamadı: {message}', { message: err.message }); return; }
       info.textContent = t('{v} · Ik kaynağı: {v2}{v3}', { v: summaryText(R), v2: R.sc ? t('kısa devre hesabı (işletme modları)') : t('pano Ze / Ik3'), v3: R.issues.length ? ' · ' + R.issues.map((i) => i.text).join('; ') : '' });
       renderResults();
+      isolateLtr(info); isolateLtr(out);
     };
     const renderResults = () => {
       const rows = R.rows.map((r) => {
@@ -218,16 +244,17 @@ async function dialog() {
         return h('tr', { title: r.notes.join('\n') },
           h('td', {}, lock), h('td', {}, r.pano), h('td', {}, r.no), h('td', { style: 'max-width:140px;overflow:hidden;text-overflow:ellipsis' }, r.desc),
           h('td', { style: 'text-align:right' }, nf(r.Ib, 1)), h('td', { style: 'text-align:right' }, r.In ?? '—'),
-          h('td', { style: 'white-space:nowrap' }, cfg(r.from)), h('td', { style: `white-space:nowrap;${r.changed ? 'font-weight:bold' : ''}` }, cfg(r.to)),
+          h('td', { style: 'white-space:nowrap' }, r.busway ? '—' : cfg(r.from)), h('td', { style: `white-space:nowrap;${r.changed ? 'font-weight:bold' : ''}` }, r.busway ? '—' : cfg(r.to)),
           ...st4, h('td', {}, governingText(r.governing)));
       });
+      const selN = selectivityNames(R.selectivity).map((x) => h('div', { class: x.level === 'yok' ? 'bad' : '', style: `font-size:11.5px${x.level === 'yok' ? '' : ';color:var(--warn)'}` }, `${x.label}: ${x.list.join('; ')}`));
       const sel2 = R.selectivity.length ? h('details', {}, h('summary', {}, t('Seçicilik özeti (TCC): {v}', { v: ['tam', 'kısmi', 'yok', 'bilinmiyor'].map((l) => `${({ tam: t('tam'), kısmi: t('kısmi'), yok: t('yok'), bilinmiyor: t('bilinmiyor') })[l]} ${R.selectivity.filter((s) => s.level === l).length}`).join(', ') })),
         h('table', { class: 'count-table' }, h('tbody', {}, ...R.selectivity.map((s) => h('tr', {}, h('td', {}, s.up), h('td', {}, s.down), h('td', {}, s.text)))))) : null;
       out.replaceChildren(
         h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, ...[t('Kilit'), t('Pano'), t('Devre'), t('Açıklama'), 'Ib A', 'In A', t('Önce'), t('Sonra'), t('Ö1'), t('Ö2'), t('Ö3'), t('Ö4'), t('Belirleyici')].map((tl) => h('th', {}, tl)))),
           h('tbody', {}, ...rows)),
-        ...(sel2 ? [sel2] : []),
+        ...(sel2 ? [sel2, ...selN] : []),
         h('p', { class: 'muted', style: 'font-size:10.5px' }, t('Ö1 aşırı yük, Ö2 kısa devre ısıl (I²t), Ö3 otomatik kesme, Ö4 gerilim düşümü. Hücrenin üstüne gelince bağıntının sayısal açılımı görünür. Kesit gösterimi: n×S/S_PE.')));
     };
     const protRows = () => P.list.map((pn) => {
@@ -257,10 +284,10 @@ async function dialog() {
       h('details', {}, h('summary', {}, t('Koruma: sistem tipi, TT RA, IT IMD, KAK, SPD (pano başına)')),
         h('div', { style: 'margin:4px 0' }, chk(PR, 'lps', t('Yapıda yıldırımlık (LPS) var')), chk(PR, 'spdRequired', t('Kaynak girişinde SPD zorunlu')),
           h('label', {}, t(' Uw kategorisi '), sel(Object.entries(UW_KV).map(([k, v]) => [k, `${k} (${nf(v)} kV)`]), PR.uwCat, (v) => { PR.uwCat = v; }))),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), t('Sistem'), 'RA Ω', 'IMD', t('Ana KAK S'), 'SPD', 'Up kV', 'Uc V', t('Bağlantı m')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...protRows()))),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), tc('topraklama', 'Sistem'), 'RA Ω', 'IMD', t('Ana KAK S'), 'SPD', 'Up kV', 'Uc V', t('Bağlantı m')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...protRows()))),
       info, out,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { saveState({ dim: D, prot: PR }); run(); } }, t('Hesapla')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { saveIfChanged({ dim: D, prot: PR }); run(); } }, t('Hesapla')),
         h('button', { class: 'btn', type: 'button', onclick: () => { if (!R) run(); if (R) guard(() => exportCsv(R)); } }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
@@ -268,10 +295,11 @@ async function dialog() {
           if (!R) run();
           if (!R) return;
           const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
-  });
+    isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır
+  }); } finally { dlg?.classList?.remove('wide'); }
 }
 function targetOf(P, r) {
   const pn = P.list.find((p) => p.name === r.pano);
@@ -295,7 +323,7 @@ registerReportSection((D, ctx = {}) => {
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
     [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
-  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned', 'record'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
   const ol = getOutLang();
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],
@@ -308,7 +336,7 @@ registerReportSection((D, ctx = {}) => {
   // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)
   const det = R.rows.filter((r) => r.changed || !r.ok);
   for (const r of det) {
-    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${cfg(r.from, ol)} → ${cfg(r.to, ol)} mm², ${r.device}, ${r.sys.sys}${r.sys.assumed ? ` ${tOut('(kabul)')}` : ''}`, 8, { bold: true, gap: 0.6 });
+    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${r.busway ? r.cable : `${cfg(r.from, ol)} → ${cfg(r.to, ol)} mm²`}, ${r.device}, ${r.sys.sys}${r.sys.assumed ? ` ${tOut('(kabul)')}` : ''}`, 8, { bold: true, gap: 0.6 });
     for (const k of ['c1', 'c2', 'c3', 'c4']) for (const l of r.criteria[k].lines) D.para(`${toOut(CRITERIA[k])} [${toOut(statusText(r.criteria[k].status))}]: ${toOut(l)}`, 7.2, { indent: 4, gap: 0.3 });
     for (const n of r.notes) D.para(tOut('Not: {n}', { n: toOut(n) }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
     if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));
@@ -317,7 +345,8 @@ registerReportSection((D, ctx = {}) => {
   if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
-    D.table([{ t: tOut('Üst'), w: 38 }, { t: tOut('Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, toOut(s.text)]), { pt: 6.8 });
+    D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.upOut ?? s.up, s.downOut ?? s.down, s.textOut ?? toOut(s.text)]), { pt: 6.8 });
+    for (const x of selectivityNames(R.selectivity, { out: true })) D.para(`${x.label}: ${x.list.join('; ')}`, 7.2, { gap: 0.3 });
   }
 });
 void DIM_DEFAULTS;

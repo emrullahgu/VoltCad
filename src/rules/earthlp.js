@@ -8,7 +8,7 @@ import { protectionSelection, fmtE } from '../lightning/risk.js';
 import { t, numLocale } from '../i18n.js';
 
 export const EARTHLP_CODES = {
-  'TOPRAK.VERI': { severity: 'warning', title: t('UTp(tf) eğrisi kullanıcı tarafından doğrulanmadı ya da tanımsız'), clause: t('EN 50522:2010 Ek B / TR Topraklamalar Yönetmeliği UTp(tf) eğrisi — data/regs/earthing (kullanici_dogruladi)'), fix: t('TOPRAKYONTEM: eğri noktalarını lisanslı standart / Resmî Gazete metniyle karşılaştırıp "doğruladım" işaretleyin ya da elle UTp girin') },
+  'TOPRAK.VERI': { severity: 'warning', title: t('UTp(tf) eğrisi kullanıcı tarafından doğrulanmadı ya da tanımsız'), clause: t('EN 50522:2010 Ek B / TR Topraklamalar Yönetmeliği UTp(tf) eğrisi'), fix: t('TOPRAKYONTEM: eğri noktalarını lisanslı standart / Resmî Gazete metniyle karşılaştırıp "doğruladım" işaretleyin ya da elle UTp girin') },
   'TOPRAK.UTP': { severity: 'error', title: t('Dokunma (ağ) gerilimi izin verilen UTp değerini aşıyor'), clause: t('EN 50522:2010 6.2 (UE ≤ UTp ya da UT ≤ UTp) / TR Topraklamalar Yönetmeliği'), fix: t('Ağ aralığını küçültün, çubuk ekleyin, yüzey tabakası kullanın ya da arıza süresini kısaltın (TOPRAKAG)') },
   'LPR.RISK': { severity: 'error', title: t('Yıldırım riski R1 kabul edilebilir sınırın üstünde'), clause: t('IEC 62305-2:2010 Madde 5–6 (R1 ≤ RT, RT = 10⁻⁵/yıl)'), fix: t('YILDIRIMRISK önerisindeki YKS sınıfını ve eş potansiyel bağlama SPD\'sini uygulayın') },
   'LPR.CLASS': { severity: 'warning', title: t('Seçilen YKS sınıfı risk analizinin gerektirdiğinden zayıf'), clause: t('IEC 62305-2:2010 (önlem seçimi) / IEC 62305-3 Tablo 2'), fix: t('YK penceresinde LPS sınıfını risk analizindeki sınıfa yükseltin (YILDIRIMRISK → Sınıfı uygula)') },

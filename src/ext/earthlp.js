@@ -16,7 +16,7 @@ import {
 import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
-import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut, todayIso } from '../i18nout.js';
 
@@ -161,7 +161,7 @@ function methodDialog() {
           h('button', { class: 'btn small', type: 'button', 'data-em': 'apply', onclick: applyPts }, t('Noktaları kaydet')),
           h('button', { class: 'btn small', type: 'button', onclick: reset }, t('Dağıtılan veriye dön'))),
         msg,
-        h('label', { class: 'chk', style: 'margin-top:6px' }, ver, t('Eğriyi ve kaynağı lisanslı standart / Resmî Gazete metniyle karşılaştırdım (kullanici_dogruladi){v}', { v: prof.dogrulama_tarihi ? ` — ${prof.dogrulama_tarihi}` : '' })),
+        h('label', { class: 'chk', style: 'margin-top:6px' }, ver, t('Eğriyi ve kaynağı lisanslı standart / Resmî Gazete metniyle karşılaştırdım{v}', { v: prof.dogrulama_tarihi ? ` — ${prof.dogrulama_tarihi}` : '' })),
         prof.kullanici_dogruladi ? h('div', { class: 'ok' }, t('Doğrulandı')) : h('div', { class: 'bad' }, t('DOĞRULANMADI — bu eğriyle yapılan hesaplarda TOPRAK.VERI bulgusu üretilir')),
         ...prof.errors.map((e) => h('div', { style: 'color:var(--warn)' }, '⚠ ' + e)),
         h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('Önizleme (log-log enterpolasyon)')), preview);
@@ -169,7 +169,7 @@ function methodDialog() {
     };
     build();
     f.append(h('h2', {}, t('Topraklama yöntemi — izin verilen dokunma gerilimi UTp(tf)')), body,
-      h('p', { class: 'note' }, t('Yöntem seçimi projede tek yerdedir; TOPRAKAG (IEEE 80 ağı) ve ileride FV topraklama denetimleri bu profili kullanır. EN 50522 ile TR Topraklamalar Yönetmeliği eğrileri aynı değildir. Elle girilen UTp her zaman eğriden önce gelir. Standart ve yönetmelik metni kopyalanmamıştır.')),
+      h('p', { class: 'note' }, t('Yöntem seçimi projede tek yerdedir; TOPRAKAG (IEEE 80 ağı) ve GESTOPRAK (FV topraklaması) bu profili kullanır. EN 50522 ile TR Topraklamalar Yönetmeliği eğrileri aynı değildir. Elle girilen UTp her zaman eğriden önce gelir. Standart ve yönetmelik metni kopyalanmamıştır.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }
@@ -238,7 +238,7 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
       l.adj ||= null;
       const adjChk = h('input', { type: 'checkbox', checked: !!l.adj, onchange: (e) => { l.adj = e.target.checked ? { L: '', W: '', H: '', cd: 'isolated' } : null; build(); onChange(); } });
       kids.push(g(L(t('Ad')), txtOf(l, 'name', onChange),
-        L(t('Tür')), selOf(l, 'type', [{ key: 'power', label: t('Enerji') }, { key: 'telecom', label: t('Haberleşme / veri') }], onChange),
+        L(t('Tür')), selOf(l, 'type', [{ key: 'power', label: tc('hat türü', 'Enerji') }, { key: 'telecom', label: t('Haberleşme / veri') }], onChange),
         L(t('Uzunluk LL [m]'), t('Bilinmiyorsa 1000 m alınır')), numOf(l, 'LL', onChange),
         L(t('Tesis CI')), selOf(l, 'ci', CI_OPTS, onChange), L(t('Çevre CE')), selOf(l, 'ce', CE_OPTS, onChange), L(t('Hat tipi CT')), selOf(l, 'ct', CT_OPTS, onChange),
         L(t('Ekran / topraklama (CLD, CLI)')), h('select', { onchange: (e) => { l.cld = e.target.value; onChange(); } }, ...CLD_OPTS.map((o) => h('option', { value: o.key, selected: l.cld === o.key }, `${o.label} (${o.cld}; ${o.cli})`))),
@@ -365,7 +365,7 @@ registerReportSection((D, ctx = {}) => {
   const lab = (opts, k) => opts.find((o) => o.key === k)?.label || String(k ?? '—');
   D.kv([
     [tOut('Yer yıldırım yoğunluğu NG'), tOut('{v} 1/km²/yıl (proje girdisi)', { v: f(r.NG, 2) })],
-    [tOut('Yapı'), `L × W × H = ${f(num(s.L), 2)} × ${f(num(s.W), 2)} × ${f(num(s.H), 2)} m; CD = ${f(r.CD, 2)} (${lab(CD_OPTS, s.cd)})`],
+    [tcOut('bina', 'Yapı'), `L × W × H = ${f(num(s.L), 2)} × ${f(num(s.W), 2)} × ${f(num(s.H), 2)} m; CD = ${f(r.CD, 2)} (${lab(CD_OPTS, s.cd)})`],
     [tOut('Toplama alanları'), `AD = ${f(r.AD, 0)} m², AM = ${E(r.AM)} m²`],
     [tOut('Tehlikeli olay sayıları'), tOut('ND = {v}, NM = {v2} 1/yıl', { v: E(r.ND), v2: E(r.NM) })],
     [tOut('Mevcut önlemler'), `${lab(PB_OPTS, rs.input.measures?.lps)} (PB = ${f(r.PB, 3)}), PEB = ${f(r.PEB, 3)}`],

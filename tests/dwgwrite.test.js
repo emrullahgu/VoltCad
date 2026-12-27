@@ -212,7 +212,7 @@ test('çatal WASM sözleşmesi: dxf_to_dwg + FS; kritik hata → otomatikte JS y
   const bad = { FS: memFs(), dxf_to_dwg: () => 128 };
   assert.throws(() => forkWrite(bad, DXF), /kod 128/);
   const r2 = writeDwgFromDxf(DXF, { lib, fork: bad });
-  assert.equal(r2.writer, 'js-r2000'); assert.ok(r2.notes.some((n) => /JS yazıcıya geçildi/.test(n))); assert.ok(r2.check.ok);
+  assert.equal(r2.writer, 'js-r2000'); assert.ok(r2.notes.some((n) => /yerleşik yazıcıya geçildi/.test(n))); assert.ok(r2.check.ok);
   assert.throws(() => writeDwgFromDxf(DXF, { lib, fork: bad, backend: 'wasm' }), /kod 128/);
   assert.throws(() => writeDwgFromDxf(DXF, { lib, fork: null, backend: 'wasm' }), /bulunamadı/);
   const crash = { FS: memFs(), dxf_to_dwg: () => { throw new Error('RuntimeError: unreachable'); } };

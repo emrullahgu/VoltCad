@@ -10,7 +10,7 @@
   "Yapay zekâ sağlayıcısına veri gönderme: aydınlatma ve açık rıza": "AI 공급자에게 데이터 전송: 개인정보 고지 및 명시적 동의",
   "\"{target}\" sohbetinizi yanıtlamak için makinenizin dışına veri gönderecek. Lütfen okuyun.": "\"{target}\"은(는) 채팅에 응답하기 위해 사용자의 컴퓨터 외부로 데이터를 전송합니다. 내용을 읽어 주십시오.",
   "Ne gönderilir": "전송되는 내용",
-  "Yazdığınız istem, sohbet geçmişi ve ajanın çizimden okuduğu bilgiler (nesne türleri, katman adları, metinler, ölçüler). Çizim dosyasının tamamı gönderilmez. Her gönderimden önce gidecek içeriğin tamamı gösterilir.": "사용자가 작성한 프롬프트, 채팅 기록 및 에이전트가 도면에서 읽은 정보(객체 유형, 레이어 이름, 문자, 치수). 도면 파일 전체는 전송되지 않습니다. 매번 전송하기 전에 전송될 전체 내용이 표시됩니다.",
+  "Yazdığınız istem, sohbet geçmişi ve ajanın çizimden okuduğu bilgiler (nesne türleri, katman adları, metinler, ölçüler). Çizim dosyasının tamamı gönderilmez. Her gönderimden önce gidecek içeriğin tamamı gösterilir.": "사용자가 작성한 프롬프트, 채팅 기록 및 에이전트가 도면에서 읽은 정보(객체 유형, 도면층 이름, 문자, 치수). 도면 파일 전체는 전송되지 않습니다. 매번 전송하기 전에 전송될 전체 내용이 표시됩니다.",
   "Kime ve nereye": "수신자 및 전송 위치",
   "Seçtiğiniz sağlayıcıya: {origins}. Sağlayıcının sunucuları büyük olasılıkla Türkiye dışındadır; bu bir yurt dışına aktarımdır (KVKK md. 9).": "선택한 공급자: {origins}. 공급자의 서버는 튀르키예 외부에 있을 가능성이 높으며, 이는 국외 이전에 해당합니다(KVKK 제9조).",
   "Yalnız sizin istediğiniz ajan yanıtını üretmek. VoltCAD bu veriyi kendi sunucusuna göndermez ve telemetri toplamaz.": "사용자가 요청한 에이전트 응답을 생성하는 용도로만 사용됩니다. VoltCAD는 이 데이터를 자체 서버로 전송하지 않으며 원격 분석 데이터를 수집하지 않습니다.",

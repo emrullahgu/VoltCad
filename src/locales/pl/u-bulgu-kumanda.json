@@ -1,0 +1,14 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "Numer \"{no}\" jest używany na osobnych, niepołączonych przewodach potencjału {pot} (liczba: {n})",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: włącz opcję \"Rozmieść aparaty ze schematu\" lub wybierz większą obudowę; dodaj moduł PLC jako urządzenie dodatkowe z tym samym oznaczeniem",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: obwód {no} narysowano na schemacie wielokrotnie (liczba: {n}; {list}), a w tabeli obwodów ma jeden wiersz – dodaj skopiowany obwód do tabeli",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "Strona modułu PLC nie zgadza się z listą przypisań",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "Wygeneruj strony ponownie poleceniem PLCSAYFA (na stronie zablokowanej lub edytowanej ręcznie popraw tekst ręcznie)",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "one": "{name}: {n} tekst różni się od listy przypisań ({list})",
+    "few": "{name}: {n} teksty różnią się od listy przypisań ({list})",
+    "many": "{name}: {n} tekstów różni się od listy przypisań ({list})",
+    "other": "{name}: {n} tekstu różni się od listy przypisań ({list})"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: układ kanałów różni się od listy przypisań"
+}

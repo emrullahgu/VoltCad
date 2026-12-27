@@ -1,5 +1,5 @@
 {
-  "{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
+  "{n} döngüsel blok referansı: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
     "one": "{n} 个循环块引用：{list} — 已跳过自引用的插入，循环中的块各绘制一次",
     "other": "{n} 个循环块引用：{list} — 已跳过自引用的插入，循环中的块各绘制一次"
   }

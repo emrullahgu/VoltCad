@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "外部参照はファイルパスのみが書き込まれ、内容はファイルに含まれません: {list}。内容が必要な場合は先にバインドしてください (XBAGLA)。",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "図面の単位が指定されていないため、経路長は盤表に転記されませんでした。UNITS で単位を選んで再度更新するか、L を手入力してください",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "図面の単位が指定されていません。ダクト／配管の長さは 1 単位 = 1 mm として書き込まれました。UNITS で単位を選択してください",
+  "DİKKAT: {text}.": "注意: {text}。",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "シンボルのない古い経路を削除し、新しい経路を作図しました (元に戻す: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "外部参照図面は材料として数えていません: {list}。その中のシンボルはこの数量表に含まれません。",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "注意: 名前が既設または撤去予定の設備を示す画層のシンボルも数えています: {list}。新しい材料でない場合は差し引いてください。",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "\"{name}\" の単位が変わりました ({v} → {v1})。挿入尺度はそのままです。平面図の大きさが正しくない場合は、SCALE で挿入を {k} 倍してください。",
+  "Dış referans sıradan bloğa dönüştü: {list}": "外部参照が通常のブロックになりました: {list}",
+  "{n} sembol linye güzergâhının dışında": "{n} 個のシンボルが回路の経路から外れています",
+  "güzergâh pano sembolüne varmıyor": "経路が分電盤シンボルに達していません",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L は実際の配線長ではありません。DEVRE で経路を描き直してください)",
+  "Güzergâhın uğramadığı semboller": "経路が通っていないシンボル",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "プログラムが描いた経路は、各回路のすべてのシンボルを通っています。",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "シンボルが経路から離れている回路 ({list}): L は無効です。DEVRE で経路を描き直してください"
+}

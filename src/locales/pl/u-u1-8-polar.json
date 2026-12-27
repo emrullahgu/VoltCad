@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 tylko wyświetla siatkę; skok F9 przyciąga kursor do siatki lub do przyrostów biegunowych. Jeśli odstęp siatki wynosi 0, używany jest odstęp skoku.",
   "Nesne yakalama izleme ayarları": "Ustawienia śledzenia lokalizacji obiektów",
   "Polar açı ölçümü": "Pomiar kąta biegunowego",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Włączenie śledzenia biegunowego wyłącza tryb ortogonalny (F8); przy wciśniętym klawiszu Shift tryb ortogonalny jest tymczasowo odwracany. Kąty dodatkowe nie są przyrostami: śledzony jest tylko sam kąt (maksymalnie {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Włączenie śledzenia biegunowego wyłącza tryb ortogonalny (F8); przy wciśniętym klawiszu Shift tryb ortogonalny jest tymczasowo odwracany. Kąty dodatkowe nie są przyrostami: śledzony jest tylko sam kąt (maksymalnie {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Wyświetlanie siatki (F7) — prawy przycisk: ustawienia",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Skok (F9): siatka lub PolarSnap — prawy przycisk: typ i ustawienia",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Śledzenie biegunowe (F10) — prawy przycisk: kąt przyrostu i ustawienia śledzenia",

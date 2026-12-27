@@ -23,6 +23,7 @@ import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './stan
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
+import { uprightAttr } from './electrical.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -38,6 +39,7 @@ export const HYGIENE_DEFAULTS = Object.freeze({
   degenerate: true,
   emptyText: true,
   emptyBlockRefs: true,
+  uprightAttrs: false,    // eski sürümlerin baş aşağı yazdığı devre numarası (yalnız istenince)
   overkill: true,
   overkillOpts: { tol: 1e-6, ignore: [], plines: true, ignoreWidths: false, noBreak: false, overlap: true, endToEnd: false, contained: true },
   blocks: false,          // OVERKILL'i blok tanımlarında da çalıştır ("blokları bozma" varsayılanı: kapalı)
@@ -70,6 +72,7 @@ export const FIX_LABELS = {
   missingLayer: N_('Eksik katman tanımı eklendi'),
   missingBlock: N_('Tanımsız bloğa başvuru silindi'),
   emptyBlockRef: N_('Boş blok eklemesi silindi'),
+  upright: N_('Baş aşağı devre numarası okunur yapıldı'),
   zero: N_('Sıfır uzunluklu / bozuk nesne silindi'),
   emptyText: N_('Boş yazı silindi'),
   ...Object.fromEntries(Object.entries(OVERKILL_COUNT_LABELS).map(([k, v]) => ['ok_' + k, v])),
@@ -182,7 +185,7 @@ export function auditEntity(e0, ctx = {}) {
   if (!e0 || typeof e0 !== 'object') return { e: null, fixes: ['nan'], desc: [tOut('geçersiz nesne')] };
   let e = e0;
   const w = () => { if (e === e0) e = clone(e0); return e; };
-  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: ['sonlu olmayan koordinat'] };
+  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: [tOut('sonlu olmayan koordinat')] };
   for (const k of SCALAR_DELETE[e0.type] || []) if (typeof e0[k] !== 'number' || !Number.isFinite(e0[k])) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz {k}', { k })] };
   if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name })] };
   // köşeler
@@ -190,7 +193,7 @@ export function auditEntity(e0, ctx = {}) {
     const badV = (q) => { const v = q?.vertex || q; return !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z)); }; // MLINE köşesi {vertex, …}
     const nBad = e0.vertices.filter(badV).length;
     if (nBad) { w().vertices = e.vertices.filter((v) => !badV(v)); fixes.push('nanVert'); desc.push(tOut('{n} geçersiz köşe', { n: nBad })); }
-    if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz bulge → 0')); }
+    if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz yay eğriliği (bulge) → 0')); }
     if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE3D') && e.vertices.length < 2) return { e: null, fixes: ['nan'], desc: [tOut('2\'den az geçerli köşe')] };
   }
   // katman
@@ -266,6 +269,15 @@ function auditStage(M, o, R) {
   }
 }
 
+function uprightStage(M, ids, R) {
+  for (const id of ids) {
+    const e = getE(M, id);
+    if (e?.type !== 'INSERT' || !e.attribs?.length) continue;
+    const at = e.attribs.map((a) => (M.layers.get(a.layer)?.locked ? a : uprightAttr(a) || a)), n = at.filter((a, i) => a !== e.attribs[i]).length;
+    if (n) { setE(M, id, { ...e, attribs: at }); rec(R, 'audit', 'upright', { id, e, name: e.name, n }); }
+  }
+}
+
 // ---------------------------------------------------------------- 2) bozuk nesneler
 function isEmptyText(e) {
   if (e.type === 'TEXT') return typeof e.text === 'string' ? !e.text.trim() : e.text == null;
@@ -333,18 +345,16 @@ function curveEnds(e) {
 /** Uç noktaları tolerans içinde kümeler (ızgara karması + birleşim kümesi) */
 function clusterPoints(pts, tol) {
   const cell = tol > 0 ? tol : 1e-9;
-  const grid = new Map();
-  const k = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+  const grid = new Map(); // hücre x → (hücre y → nokta dizinleri): 200 bin uçta 1,8 milyon "x,y" dizgisi kurulmaz
   const parent = pts.map((_, i) => i);
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   pts.forEach((p, i) => {
     const cx = Math.floor(p[0] / cell), cy = Math.floor(p[1] / cell);
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      for (const j of grid.get(`${cx + dx},${cy + dy}`) || []) if (Math.hypot(pts[j][0] - p[0], pts[j][1] - p[1]) <= tol) { const a = find(i), b = find(j); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); }
-    }
-    const key = k(p[0], p[1]);
-    if (!grid.has(key)) grid.set(key, []);
-    grid.get(key).push(i);
+    for (let dx = -1; dx <= 1; dx++) { const col = grid.get(cx + dx); if (col) for (let dy = -1; dy <= 1; dy++) {
+      for (const j of col.get(cy + dy) || []) if (Math.hypot(pts[j][0] - p[0], pts[j][1] - p[1]) <= tol) { const a = find(i), b = find(j); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); }
+    } }
+    let col = grid.get(cx); if (!col) grid.set(cx, col = new Map());
+    const cell0 = col.get(cy); if (cell0) cell0.push(i); else col.set(cy, [i]);
   });
   const groups = new Map();
   pts.forEach((_, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); });
@@ -426,7 +436,7 @@ function gapStage(M, ids, o, R) {
         const fresh = !work.has(m.id);
         if (!setEndpoint(W(m.id), m.end, target.p)) { if (fresh) work.delete(m.id); failed++; continue; }
         moved++;
-        rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: `${Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2)} birim` });
+        rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: tOut('{v} birim', { v: Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2) }) });
       }
       if (moved && !failed) rec(R, 'gaps', 'gap', { x: target.p[0], y: target.p[1], type: 'GAP', layer: getE(M, target.id)?.layer, desc: tOut('{n} uç', { n: mem.length }) });
     }
@@ -637,12 +647,13 @@ export function runHygiene(doc, opts = {}, ctx = {}) {
   const lockedN = (scopeAll ? [...M.items.keys()] : ctx.ids).filter((id) => M.layers.get(getE(M, id)?.layer)?.locked).length;
   R.locked = lockedN;
   if (o.audit) { stepOf(R, 'audit').enabled = true; auditStage(M, o, R); }
+  if (o.uprightAttrs) { stepOf(R, 'audit').enabled = true; uprightStage(M, scope(), R); }
   if (o.degenerate || o.emptyText) { stepOf(R, 'degenerate').enabled = true; degenerateStage(M, scope(), o, R); }
   if (o.overkill) { stepOf(R, 'overkill').enabled = true; overkillStage(M, scope(), o, R); }
   if (o.gaps || o.joinPlines) { stepOf(R, 'gaps').enabled = true; gapStage(M, scope(), o, R); }
   if (o.purge) { stepOf(R, 'purge').enabled = true; purgeStage(M, o, R, ctx); }
   if (o.standards && ctx.standard) { stepOf(R, 'standards').enabled = true; standardsStage(M, o, R, ctx); }
-  if (lockedN && (o.overkill || o.gaps || o.degenerate)) { const S = stepOf(R, 'overkill'); S.fixes.locked = lockedN; }
+  if (lockedN && (o.overkill || o.gaps || o.degenerate || o.uprightAttrs)) { const S = stepOf(R, 'overkill'); S.fixes.locked = lockedN; }
   return { model: M, report: R, options: o };
 }
 

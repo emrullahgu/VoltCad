@@ -34,12 +34,14 @@ import { topology, feedPath, NORMAL_MODE } from './opmodes.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { netLabel } from './model.js';
 import { panelTopology } from '../netgraph.js';
-import { computeProject, mainDevice } from '../panel.js';
-import { tripModel, normalizeTccDevice, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
+import { computeProject, mainDeviceSel, mainOwnDevice } from '../panel.js';
+import { rowOwnDevice } from '../selectivity.js';
+import { CMIN } from '../ampacity.js';
+import { tripModel, normalizeTccDevice, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
-import { deviceOf } from './dimension.js';
+import { selDeviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { tOut, numLocale, getOutLang, N_ } from '../i18n.js';
+import { tOut, numLocale, localeNum, getOutLang, N_ } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 
@@ -68,7 +70,7 @@ export const FAULT_CASE_KEYS = Object.keys(FAULT_CASES);
 export const DEFAULT_CASES = ['Ik3max', 'Ik1min'];
 /** Bulgu kodları (src/rules/faultsim.js aynı kodları kullanır) */
 export const FAULT_CODES = {
-  'ARIZA.SECICILIK': { severity: 'warning', title: t('Arızada üst kademe koruma da açıyor (seçicilik kaybı)'), clause: t('IEC 60364-5-53:2019 536.4 (seçicilik; eski baskıda 535.1 — baskıya göre doğrulanmalı); ölçüt: src/tcc/coord.js'), fix: t('Üst cihazın gecikme / ani açma ayarını yükseltin ya da alt cihazı küçültün (TCC penceresi ayar önerileri); üretici seçicilik tablosunu girin') },
+  'ARIZA.SECICILIK': { severity: 'warning', title: t('Arızada üst kademe koruma da açıyor (seçicilik kaybı)'), clause: t('IEC 60364-5-53:2019 536.4 (seçicilik; eski baskıda 535.1 — baskıya göre doğrulanmalı)'), fix: t('Üst cihazın gecikme / ani açma ayarını yükseltin ya da alt cihazı küçültün (TCC penceresi ayar önerileri); üretici seçicilik tablosunu girin') },
   'ARIZA.ACMAYOK': { severity: 'error', title: t('Arızayı hiçbir koruma cihazı açmıyor'), clause: 'IEC 60364-4-41 411.3.2 / IEC 60364-4-43 434', fix: t('Koruma cihazının anma / ayar değerini düşürün ya da kablo kesitini büyütün (Ik min); BOYUTLANDIR ile denetleyin') },
   'ARIZA.VERI': { severity: 'unchecked', title: t('Arıza simülasyonu yapılamadı (eksik veri)'), clause: t('IEC 60909-0:2016; TCC cihaz verisi'), fix: t('Kaynak / kablo verisini (KISADEVRE) ve cihaz anma değerlerini tamamlayın ya da ARIZASIM penceresinde cihaz atayın') },
 };
@@ -82,9 +84,9 @@ const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
 const pos = (v) => (num(v) > 0 ? +v : null);
 const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
-const nfx = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(nloc(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfx = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, nloc(), d));
 /** CSV'ye yazılan sayı: çıktı dili */
-const nfxOut = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nfxOut = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 // Çevirmen seçimi: aşağıdaki işlevler `const i18n = out ? I18N_OUT : I18N_UI` ile yerel `i18n` tanımlar; çıkarıcı `i18n.t('…')`
 // çağrılarını anahtar olarak toplar, çalışma anında arayüz (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;
@@ -150,7 +152,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
     // besleme döngüsü (computeProject hata verir): döngüdeki panolar dışarıda bırakılarak yeniden hesaplanır
     try { const cyc = panelTopology(list).inCycle; res = computeProject(list.filter((pn) => !cyc.has(pn?.name)), project?.source || null); } catch { res = null; }
   }
-  const cat = (id) => { if (!id || typeof catalog !== 'function') return null; try { return catalog(id) || null; } catch { return null; } };
+  const own = (row, In) => (row.tcc ? t('satır TCC kaydı') : rowOwnDevice(row, catalog, In) ? t('katalog') : t('standart model'));
   const cache = new Map();
   const resolve = (id) => {
     const ov = overrides?.[id];
@@ -167,10 +169,9 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const pn = byName.get(m[1]);
       const In = pos(res?.get(m[1])?.main) ?? pos(pn?.mainIn);
       if (!pn || !In) return { dev: null, source: t('yok'), note: t('ana şalter anma akımı yok') };
-      const rec = cat(pn.mainCatalogId);
-      const d = rec ? tccFromCatalog(rec, In) : null;
+      const d = mainOwnDevice(pn, In, catalog);
       if (d) return { dev: d, source: t('katalog') };
-      return { dev: tccFromLegacy(mainDevice(pn, In)), source: t('standart model') };
+      return { dev: tccFromLegacy(mainDeviceSel(pn, In)), source: t('standart model') };
     }
     m = /^B:(.+?)\/→(.+)$/.exec(id);
     if (m) {
@@ -180,23 +181,24 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const row = v ? { ...v, devKind: f.devKind, Ii: f.Ii, catalogId: f.catalogId, tcc: f.tcc } : null;
       const In = pos(row?.InUsed) ?? pos(row?.In);
       if (!row || !In) return { dev: null, source: t('yok'), note: t('besleme şalteri anma akımı yok') };
-      const d = deviceOf(row, { catalog, In });
-      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
+      const d = selDeviceOf(row, { catalog, In });
+      return d ? { dev: d, source: own(row, In) } : { dev: null, source: t('yok') };
     }
     m = /^B:(.+)\/([^/]+)$/.exec(id);
     if (m && byName.has(m[1])) {
       const row = res?.get(m[1])?.rows?.find((r) => !r.virtual && String(r.no) === m[2]);
       const In = pos(row?.InUsed) ?? pos(row?.In);
       if (!row || !In) return { dev: null, source: t('yok'), note: t('devre şalteri anma akımı yok') };
-      const d = deviceOf(row, { catalog, In });
-      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
+      const d = selDeviceOf(row, { catalog, In });
+      return d ? { dev: d, source: own(row, In) } : { dev: null, source: t('yok') };
     }
     return { dev: null, source: t('yok'), note: t('cihaz atanmamış (kaynak giriş / kuplaj şalteri)') };
   };
-  return (id) => {
+  const get = (id) => {
     if (!cache.has(id)) { let r; try { r = resolve(id); } catch (err) { r = { dev: null, source: t('yok'), note: String(err?.message || err) }; } cache.set(id, r); }
     return cache.get(id);
   };
+  return Object.assign(get, { panels: res }); // panels: pano sonuçları (girilen Ze: faultCurrent)
 }
 
 // ---------------------------------------------------------------- hazırlık
@@ -311,10 +313,33 @@ export function prepareFaultSim(M, o = {}) {
     if (!models.has(k)) { let m = null; try { m = tripModel(dev); } catch { m = null; } models.set(k, m); }
     return models.get(k);
   };
-  return { M, mode, T, sol, scError, settings, resolver, modelOf, table: Array.isArray(o.table) ? o.table : [], dt: o.dt != null ? +o.dt || 0 : settings.dt, energizeCache: new Map() };
+  const panels = new Map((o.project?.list || []).map((p) => [p?.name, p]));
+  return { M, mode, T, sol, scError, settings, resolver, panelOf: (name) => panels.get(name) || null, modelOf, table: Array.isArray(o.table) ? o.table : [], dt: o.dt != null ? +o.dt || 0 : settings.dt, energizeCache: new Map() };
 }
 
-/** Düğümdeki arıza akımı (kısa devre çözümünden) */
+/**
+ * Ik1 min için panoya girilen Ze (BOYUTLANDIR kuralı: ağ döngüsü ile girilen değerin büyüğü geçerlidir). Girilen değer (ya da girilen
+ * üst pano değerinden türeyen tali pano Ze'si) büyükse arıza akımı aradaki farkla küçülür; küçükse ağ değeri kalır, uyuşmazlık not edilir.
+ * @returns {{I, r, note}|null} null: girilen değer yok, ağ sonucu olduğu gibi kullanılır
+ */
+function panelZe(ctx, n, r) {
+  const name = n.kind === 'load' ? n.pano : n.panel, res = name ? ctx.resolver?.panels?.get(name) : null, pn = res && ctx.panelOf(name);
+  if (!pn || !pos(res.Ze)) return null;
+  const typedUp = (p, d = 0) => { const q = ctx.panelOf(p); return !!q && (ctx.resolver.panels.get(p)?.zeFrom === 'elle' || (d < 50 && !!q.parent && typedUp(q.parent, d + 1))); };
+  if (!typedUp(name)) return null;
+  const bus = ctx.sol.min.buses.get(`P:${name}`), V = CMIN * (pos(pn.U1) || 230), Ibus = pos(bus?.Ik1);
+  if (bus?.sys === 'IT') return null; // Ze ikinci arıza döngüsüdür, tek arızanın akımı ondan bulunmaz
+  const Znet = Ibus ? V / Ibus : bus?.infinite ? 0 : null, In = pos(r.Ik1);
+  if (Znet == null || !(In || (r.infinite && n.kind === 'bus'))) return null;
+  const nf = (v) => v.toLocaleString(nloc(), { maximumFractionDigits: 4 }), Zb = Math.max(Znet, res.Ze);
+  const note = Znet && res.zeFrom === 'elle' && Math.abs(Znet - res.Ze) > 0.05 * Zb && (!bus.noSource || Znet > res.Ze)
+    ? t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: name, a: nf(Znet), b: nf(res.Ze), c: nf(Zb) }) : null;
+  if (res.Ze <= Znet) return note ? { I: In, r, note } : null;
+  // girilen Ze kaynağı da içerir: kaynak verisi eksik olsa da akım yalnız üst sınır değildir
+  return { I: V / ((In ? V / In : 0) + res.Ze - Znet), r: { ...r, noSource: false }, note };
+}
+
+/** Düğümdeki arıza akımı (kısa devre çözümünden; Ik1 min'de panoya girilen Ze de hesaba katılır) */
 export function faultCurrent(ctx, node, kase) {
   const C = FAULT_CASES[kase];
   const n = ctx.M.nodes.get(node);
@@ -323,8 +348,10 @@ export function faultCurrent(ctx, node, kase) {
   if (!where) return { I: null, reason: t('kaynak düğümünde arıza simüle edilmez') };
   const r = ctx.sol[C.kase][where].get(node);
   if (!r) return { I: null, reason: t('düğüm bu modda enerjisiz ya da kısa devre sonucu yok') };
-  if (r.infinite) return { I: null, reason: t('sonsuz kaynak (S"kQ girilmemiş) — akım sonsuz kabul edildi') };
   const I = pos(r[C.q]);
+  const z = kase === 'Ik1min' ? panelZe(ctx, n, r) : null;
+  if (z) return { I: z.I, r: z.r, note: z.note };
+  if (r.infinite) return { I: null, reason: t('sonsuz kaynak (S"kQ girilmemiş) — akım sonsuz kabul edildi') };
   if (!I) {
     if (C.q === 'Ik3' && n.kind === 'load' && n.phases !== 3) return { I: null, reason: t('tek fazlı devre: üç faz arızası yok'), skip: true };
     return { I: null, reason: C.q === 'Ik1' ? r.ik1Reason || t('faz-toprak akımı hesaplanamadı') : t('akım hesaplanamadı') };
@@ -364,7 +391,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   if (!n) { out.reason = t('düğüm modelde yok'); return out; }
   if (!T.energized.has(node)) { out.reason = t('düğüm bu işletme modunda enerjisiz'); return out; }
   if (kase === 'elle') { out.I = pos(o.I); if (!out.I) out.reason = t('elle akım girilmedi'); }
-  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; out.cableMissing = [...(fc.r?.noSource ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
+  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; if (fc.note) out.notes.push(fc.note); out.cableMissing = [...(fc.r?.noSource ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
   const { switches } = pathSwitches(M, T, node);
   const I = out.I;
   // cihazlar
@@ -613,4 +640,4 @@ export function scanCsv(M, S) {
 }
 
 /** Ön ayar notu (belge / arayüz) */
-export const PRESET_NOTE = t('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (data/tcc/tolerance-presets.json — düzenlenebilir proje kabulü)', { tInstMin: P.mcb.tInstMin, tInstMax: P.mcb.tInstMax, tInstMin2: P.tm.tInstMin, tInstMax2: P.tm.tInstMax });
+export const PRESET_NOTE = t('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (düzenlenebilir proje kabulü)', { tInstMin: i18n.fmtNum(P.mcb.tInstMin), tInstMax: i18n.fmtNum(P.mcb.tInstMax), tInstMin2: i18n.fmtNum(P.tm.tInstMin), tInstMax2: i18n.fmtNum(P.tm.tInstMax) });

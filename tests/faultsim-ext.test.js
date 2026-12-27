@@ -39,7 +39,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const text = (node) => (node == null ? '' : typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : (node.kids || []).map(text).join(''));
 
 test('komut adları, menü ve kural paketi kayıtları', () => {
-  for (const c of ['ARIZASIM', 'ARIZASİM', 'FAULTSIM', 'ARIZATARA', 'FAULTSCAN', 'ARIZAKAPAT', 'FAULTCLEAR']) assert.ok(registry.commands[c], c);
+  for (const c of ['ARIZASIM', 'ARIZASİM', 'FAULTSIM', 'ARIZATARA', 'FAULTSCAN', 'ARIZATARACSV', 'FAULTSCANCSV', 'ARIZAKAPAT', 'FAULTCLEAR']) assert.ok(registry.commands[c], c);
   assert.equal(registry.commands.ARIZASIM, 'faultsim');
   assert.ok(registry.tools.faultsimpick);
   assert.ok(registry.menu.some((m) => /ARIZASIM/.test(m.label)));
@@ -133,4 +133,31 @@ test('kural paketi sağlayıcısı: çalışma kurulmadan null, kurulunca tarama
   assert.ok(S1.counts.nodes > 0);
   project.ext.faultsim.rule = false;
   assert.equal(rulePackSource(), null);
+});
+
+test('tek fazlı devrede pencere olanaksız "Ik3" ile değil, kaplamadaki durumla açılır', async () => {
+  const { ed, dialogs, project } = setup();
+  const c1 = project.list.find((p) => p.name === 'TP-1').circuits.find((c) => String(c.no) === '1');
+  c1.phase = 'L1';
+  ed.run('ARIZASIM'); ed.tool.onValue('TP-1/1');
+  await flush(); await flush(); await flush();
+  const R = FS.last.R, c = R.cases[FS.caseIdx];
+  assert.ok(!R.cases[0].first, 'ön koşul: ilk durum (üç fazlı) bu devrede olamaz');
+  assert.ok(c.first, `${c.label} açıldı`);
+  assert.doesNotMatch(text(dialogs.at(-1).items), /Akım yok:/);
+});
+
+test('akımı olup hiçbir cihazı açtırmayan durum gizlenmez; önceki noktanın kaplaması kalmaz', async () => {
+  const { ed, project } = setup();
+  ed.run('ARIZASIM'); ed.tool.onValue('TP-1/1');
+  await flush(); await flush(); await flush();
+  assert.ok(FS.overlayKeys.length, 'ön koşul: ilk koşuda açan cihaz var');
+  assert.ok(FS.last.R.cases.length > 1);
+  for (const p of project.list) { p.mainIn = 63000; for (const c of p.circuits) c.In = 63000; } // bu akımlarda hiçbir cihaz açmaz
+  FS.caseIdx = 1;
+  ed.run('ARIZASIM'); ed.tool.onValue('TP-1/1');
+  await flush(); await flush(); await flush();
+  assert.ok(FS.last.R.cases[1].I && !FS.last.R.cases[1].first);
+  assert.equal(FS.caseIdx, 1, 'seçili durum değişmez');
+  assert.deepEqual(FS.overlayKeys, []);
 });

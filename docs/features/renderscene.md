@@ -2,7 +2,7 @@
 
 Dalga 4A, iş birimi **render-scene-model** (bkz. `docs/arastirma/2026-12-13-dalga-4-plani.md` §2.1 ve §3.7).
 
-Render sahnesi, motordan bağımsız bir tanımdır. Kameraları, pozlamayı, ışıkları, ışık sahnesi bağını, ortamı ve çıktı ayarlarını tutar. Geometri sahnede yoktur. Sonraki birimler sahneyi okur: render-materials, render-photolights, render-realistic-raster ve render-gltf-blender-bundle.
+Render sahnesi, motordan bağımsız bir tanımdır. Kameraları, pozlamayı, ışıkları, ışık sahnesi bağını, ortamı ve çıktı ayarlarını tutar. Geometri sahnede yoktur. Malzeme atamaları `MALZEME` komutuyla sahneye yazılır (bkz. [materials](materials.md)). Armatürleri sahne ışığına çeviren modül hazırdır ama arayüz komutu yoktur (bkz. [photolights](photolights.md)). Sahneyi okuyacak gerçekçi raster (render-realistic-raster) ve glTF / Blender paketi (render-gltf-blender-bundle) birimleri henüz yoktur.
 
 - Saf mantık: `src/render/scene.js` (şema, doğrulama, göç, serileştirme, etkin ışıklar), `src/render/camera.js` (view3d ↔ glTF kamera, EV). DOM ve three.js kullanmazlar.
 - Arayüz ve kayıt: `src/ext/renderscene.js` (komutlar, diyalog, `.vcad` kancası).
@@ -19,7 +19,7 @@ Render sahnesi, motordan bağımsız bir tanımdır. Kameraları, pozlamayı, ı
 
 Diyalogdaki **Görünümden kamera ekle** düğmesi `RKAMERA` ile aynı işi yapar. **Görünüme uygula** seçili kamerayı 3B görüntüleyiciye geri yükler; izdüşüm, konum, hedef, yukarı yön, görüş açısı ve dik izdüşüm yüksekliği geri gelir.
 
-Menü ("Araçlar ▾"): `RSAHNE`, `RKAMERA`.
+Menü (`Görünüm → 3B görünüm`): `RSAHNE`, `RKAMERA`.
 
 ## Biçim
 
@@ -122,7 +122,7 @@ I_etkin = intensity · dim · k_g
 
 `k_g`, bağlı sahnede ışığın kontrol grubunun karartma düzeyidir (`src/light/scenes.js` `levelOf`). Sahnede tanımsız grup, sahnenin varsayılan düzeyini alır. Grupsuz ışık ya da bağ yoksa `k_g = 1` olur. Örnek: %50 kısılmış grupta 1000 cd'lik ışık 500 cd verir.
 
-Bu birim ışıkları armatürlerden üretmez. Armatür → render ışığı dönüşümü (IES/LDT, spot yaklaşığı) render-photolights biriminindir.
+Bu birim ışıkları armatürlerden üretmez. Armatür → render ışığı dönüşümü (IES/LDT, spot yaklaşığı) `src/render/photolights.js` modülündedir (bkz. [photolights](photolights.md)).
 
 ## `.vcad` kalıcılığı ve göç
 
@@ -161,6 +161,6 @@ Sahne yalnız yerel belgeye (`.vcad`) yazılır. Bu birim ağ erişimi yapmaz.
 ## Sınırlamalar
 
 - Gökyüzü ortamı (`environment.kind = 'sky'`) yalnız bir seçenek olarak saklanır. Gökyüzü modeli dl-sky birimindedir.
-- `materials` alanı render-materials birimine ayrılmıştır; bu birim içeriğini doğrulamaz.
-- Işık listesi diyalogda düzenlenmez; armatürlerden üretim render-photolights birimindedir.
+- `materials` alanını `MALZEME` komutu yazar (bkz. [materials](materials.md)); bu birim içeriğini doğrulamaz.
+- Işık listesi diyalogda düzenlenmez; armatürlerden üretimin de arayüz komutu yoktur (bkz. [photolights](photolights.md)).
 - Etkin şiddet doğrusal kabul edilir. Sürücü verimi ve kısmada renk sıcaklığı kayması yok sayılır (SAHNE ile aynı kabul).

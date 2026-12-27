@@ -15,7 +15,7 @@ içerik özeti ve zamanla yalnız bu cihazda tutulur.
 | `YASAL` (`LEGAL`, `KUNYE`, `KVKK`) | Yasal metinler merkezi: metin listesi (sürüm, taslak / yürürlükte, sizin kaydınız), metni okuma, kopyasını HTML olarak kaydetme, açık rıza maddelerini açıp kapatma, kayıtları JSON olarak dışa aktarma ve silme |
 | `CEREZ` (`ÇEREZ`, `COOKIES`) | Çerez paneli: kategori başına izin; zorunlu dışındakiler varsayılan kapalı |
 
-Araçlar menüsünde "Yasal metinler (KVKK, sözleşmeler, künye)…" ve "Çerez tercihleri…" öğeleri vardır. İki komut inceleme
+**Yardım** menüsünde "Yasal metinler (KVKK, sözleşmeler, künye)…" ve "Çerez tercihleri…" öğeleri vardır. İki komut inceleme
 modunda da çalışır (belgeye dokunmaz, ağa veri göndermez).
 
 ## Çerez şeridi

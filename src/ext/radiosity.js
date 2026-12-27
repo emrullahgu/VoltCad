@@ -25,7 +25,8 @@ import { utilisationFactor } from '../light/room.js';
 import { controlGroupOf, sanitizeLgrp, collectGroups } from '../light/scenes.js';
 import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
-import { t, tOut, tn, tnOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
+import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 
 const KEY = 'radiosity';
 const LAYER = 'E-AYD-HESAP';
@@ -94,7 +95,7 @@ registerNativeHook({
   },
   load: (doc, data) => {
     SOLS.delete(doc);
-    if (Array.isArray(data?.list) && data.list.length) doc._radiosityPending = data.list.slice(0, 200); else delete doc._radiosityPending;
+    if (Array.isArray(data?.list) && data.list.length) doc._radiosityPending = data.list.slice(0, 20000); else delete doc._radiosityPending;
   },
 });
 
@@ -293,7 +294,7 @@ registerReportSection((D, ctx) => {
 
 /** Yüzey anahtarı → ad (çıktı dilinde; rapora yazılır) */
 function surfLabel(s) {
-  if (s === 'floor') return tOut('Döşeme');
+  if (s === 'floor') return tcOut('yüzey', 'Döşeme');
   if (s === 'ceiling') return tOut('Tavan');
   let m = /^wall:(\d+)$/.exec(s); if (m) return tOut('Duvar {n}', { n: +m[1] + 1 });
   m = /^opening:(\d+)$/.exec(s); if (m) return tOut('Açıklık {n}', { n: +m[1] + 1 });
@@ -406,7 +407,7 @@ registerAction('radiosity', (ed, app) => {
           m.set(String(room.id), sol);
         }
         bar.value = '1';
-        status.textContent = tn('{n} oda çözüldü ({mode}). Sonuçlar projeye (.vcad) kaydedilir; YUZEYHESAP\'ta “Dolaylı bileşen” ile hesap yüzeylerine eklenir.', list.length, { mode: getSolver().mode === 'worker' ? t('arka plan işçisi') : t('ana iş parçacığı') });
+        status.textContent = tn('{n} oda çözüldü ({mode}). Sonuçlar projeye (.vcad) kaydedilir; YUZEYHESAP\'ta “Dolaylı bileşen” ile hesap yüzeylerine eklenir.', list.length, { mode: getSolver().mode === 'worker' ? t('arka plan işlemi') : t('ana işlem') });
         doc.dirty = true;
         save();
       } catch (err) {
@@ -430,17 +431,17 @@ registerAction('radiosity', (ed, app) => {
       if (!m.size) { H.toast(t('Yazılacak çözüm yok'), true); return; }
       const toM = (H.unitMm?.() || 1000) / 1000;
       const th = (+P.textH > 0 ? +P.textH : 0.12) / toM;
-      const ents = [];
+      const groups = [];
       for (const sol of m.values()) {
         const k = kindSummary(sol);
         const tl = topLeft(sol.room.ring, toM);
         const text = tOut('{room} — radyozite: tavan Em {ec} lx, duvar Em {ew} lx, döşeme Em {ef} lx (dolaylı {ei}), MF {mf}', { room: sol.room.name, ec: fmt0O(k.ceiling?.E), ew: fmt0O(k.wall?.E), ef: fmt0O(k.floor?.E), ei: fmt0O(k.floor?.Eind), mf: fmtNO(sol.MF, 2) });
-        ents.push({ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: tl.x, y: tl.y + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text });
+        groups.push({ keys: [resultKey('radyo', String(sol.room.id))], ents: [{ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: tl.x, y: tl.y + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text }] });
       }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(t('Radyozite özeti ({n})', { n: ents.length }), ents);
+      const { removed } = writeResults(doc, t('Radyozite özeti ({n})', { n: groups.length }), groups);
       H.renderLayers?.();
-      H.toast(tn('{n} özet {layer} katmanına yazıldı', ents.length, { layer: LAYER }));
+      H.toast(tn('{n} özet {layer} katmanına yazıldı', groups.length, { layer: LAYER }) + replacedNote(removed));
     };
     f.append(h('h2', {}, t('Radyozite — dolaylı bileşen (ilerlemeli iyileştirme)')), g, bar, status, out,
       h('p', { class: 'note' }, ASSUME.map((a) => t(a)).join(' ')),

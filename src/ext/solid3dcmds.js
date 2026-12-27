@@ -18,7 +18,7 @@ import { primitive, primitiveProps, xf3Mesh, xf3Props, translate3, rotate3, mirr
 import { transform3Command } from '../xform3d.js';
 import { hasBrep, dropBrep } from '../brep/entity.js';
 import { isSolidLike, solidOf, acisNote } from '../acis/solid.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tn, numLocale, tc } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 const D2R = Math.PI / 180;
@@ -174,7 +174,7 @@ function roundTool(kind, title) {
 }
 const PRIMS = [
   ['box', ['BOX', 'KUTU'], 'solidBox', t('Kutu')], ['wedge', ['WEDGE', 'WE', 'KAMA'], 'solidWedge', t('Kama')],
-  ['cylinder', ['CYLINDER', 'CYL', 'SILINDIR', 'SİLİNDİR'], 'solidCylinder', t('Silindir')], ['cone', ['CONE', 'KONI', 'KONİ'], 'solidCone', t('Koni')],
+  ['cylinder', ['CYLINDER', 'CYL', 'SILINDIR', 'SİLİNDİR'], 'solidCylinder', tc('3B', 'Silindir')], ['cone', ['CONE', 'KONI', 'KONİ'], 'solidCone', t('Koni')],
   ['sphere', ['SPHERE', 'KURE', 'KÜRE'], 'solidSphere', t('Küre')], ['torus', ['TORUS', 'TOR', 'SIMIT', 'SİMİT'], 'solidTorus', t('Simit')],
   ['pyramid', ['PYRAMID', 'PYR', 'PIRAMIT', 'PİRAMİT'], 'solidPyramid', t('Piramit')],
 ];
@@ -408,7 +408,7 @@ xfTool('mirror3d', ['MIRROR3D', '3DMIRROR', '3BAYNALA'], t('3B aynala'), (ed, tl
 // ---------------------------------------------------------------- 3DPOLY
 registerCommand(['3DPOLY', '3BPOLY', '3BCOKLUCIZGI'], 'poly3d');
 registerTool('poly3d', (ed) => {
-  const pts = [];
+  const pts = [], last0 = ed.lastPoint || [0, 0];
   const make = (closed) => {
     if (pts.length < 2) { ed.finishTool(); return; }
     const { layer, colorIndex, color, lineType, lineweight, lineTypeScale, transparency, isVisible } = ed.newEntityProps();
@@ -423,7 +423,7 @@ registerTool('poly3d', (ed) => {
       const next = () => prompt(ed, tl, pts.length ? t('Sonraki noktayı belirtin') : t('İlk noktayı belirtin (x,y,z)'), {
         title: '3DPOLY', keywords: pts.length > 2 ? [KW3.close, KW3.undo] : pts.length ? [KW3.undo] : [],
         onPoint: (p) => { pts.push(P3at(p, pts.length ? pts.at(-1)[2] : currentElevation())); next(); },
-        onKeyword: (k) => { if (k === 'close') make(true); else { pts.pop(); next(); } },
+        onKeyword: (k) => { if (k === 'close') make(true); else { pts.pop(); ed.lastPoint = pts.at(-1) || last0; next(); } },
         onEnter: () => make(false),
       });
       next();

@@ -5,8 +5,8 @@
   "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
     "other": "도면층, 블록 또는 배치의 응용 프로그램 데이터 {n}개를 기록하지 못했습니다"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "other": "동적 블록 {n}개의 매개변수와 동작은 기록할 수 없습니다. 블록의 모양은 같지만 AutoCAD에서는 정적 블록이 됩니다. 동적 블록을 유지하려면 AutoCAD에서 도면을 DXF로 저장한 다음 VoltCad에서 해당 DXF로 작업하십시오."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "other": "동적 블록 {n}개의 매개변수와 동작은 기록할 수 없습니다. 블록의 모양은 같지만 AutoCAD에서는 정적 블록이 됩니다. 동적 블록을 유지하려면 AutoCAD에서 도면을 DXF로 저장한 다음 VoltCAD에서 해당 DXF로 작업하십시오."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "other": "도면층, 블록 또는 배치의 응용 프로그램 데이터 {n}개는 DWG에서 읽을 수 없었으므로 기록할 수 없습니다."

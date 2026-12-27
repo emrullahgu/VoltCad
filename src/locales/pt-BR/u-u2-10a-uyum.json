@@ -9,10 +9,10 @@
     "many": "não foi possível gravar {n} dados de plug-in de camadas, blocos ou layouts",
     "other": "não foi possível gravar {n} dados de plug-in de camadas, blocos ou layouts"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "one": "Os parâmetros e as ações de {n} bloco dinâmico não podem ser gravados: o bloco tem a mesma aparência, mas fica estático no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCad.",
-    "many": "Os parâmetros e as ações de {n} blocos dinâmicos não podem ser gravados: os blocos têm a mesma aparência, mas ficam estáticos no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCad.",
-    "other": "Os parâmetros e as ações de {n} blocos dinâmicos não podem ser gravados: os blocos têm a mesma aparência, mas ficam estáticos no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCad."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "one": "Os parâmetros e as ações de {n} bloco dinâmico não podem ser gravados: o bloco tem a mesma aparência, mas fica estático no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCAD.",
+    "many": "Os parâmetros e as ações de {n} blocos dinâmicos não podem ser gravados: os blocos têm a mesma aparência, mas ficam estáticos no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCAD.",
+    "other": "Os parâmetros e as ações de {n} blocos dinâmicos não podem ser gravados: os blocos têm a mesma aparência, mas ficam estáticos no AutoCAD. Para manter os blocos dinâmicos, salve o desenho como DXF no AutoCAD e trabalhe com esse DXF no VoltCAD."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "one": "{n} dado de plug-in de camada, bloco ou layout não pode ser gravado porque não foi possível lê-lo do DWG.",

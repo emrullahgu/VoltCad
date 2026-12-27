@@ -43,7 +43,7 @@ export const REFS = {
   support: t('IEC 60865-1:2011 madde 5.4.4 (mesnet kuvvetleri; eş. 11)'),
   freq: t('IEC 60865-1:2011 madde 5.4.5 (doğal frekans; eş. 12) ve Tablo 3 (mesnet türleri)'),
   thermal: t('IEC 60865-1:2011 madde 6 (ısıl etki, adyabatik ısınma)'),
-  example: t('IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; testte bağımsız doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)'),
+  example: t('IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; bağımsız sayısal doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)'),
   cabinet: 'IEC 61439-1:2011 md. 5.3.3 / 5.3.4 (Ipk / Icw) — src/cabinet.js ratingCheck (salt okuma)',
 };
 
@@ -396,6 +396,8 @@ export function busbarForces(p0 = {}) {
   if (!ipkA) errors.push(t('Darbe kısa devre akımı ip girilmedi (pano Ipk/Icw alanından ya da elle)'));
   const l = pos(p.l), a = pos(p.a);
   if (!l) errors.push(t('Mesnet aralığı l girilmedi'));
+  // a metre girilir: mm yazılırsa (200) kuvvet bin kat küçülür ve her düzen "uygun" çıkardı
+  if (a > 10) errors.push(t('Faz aralığı a = {a} m olanaksız: değer metre olmalı (200 mm = 0,2 m)', { a: fmt(a, 2) }));
   const sup = SUPPORTS[p.support] || SUPPORTS.ss;
   const M0 = MATERIALS[p.mat] || MATERIALS.Cu;
   const M = { ...M0, E: pos(p.E, M0.E), dens: pos(p.dens, M0.dens), Rp02: pos(p.Rp02, M0.Rp02), Rp02max: pos(p.Rp02max, M0.Rp02max) };

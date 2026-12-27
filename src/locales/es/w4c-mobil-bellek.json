@@ -26,7 +26,7 @@
   "Cihaz belleği": "Memoria del dispositivo",
   "bilinmiyor (tarayıcı bildirmiyor)": "desconocida (el navegador no la indica)",
   "Bütçe": "Presupuesto",
-  "Ayrıştırıcı işçisi": "Worker del analizador",
+  "Arka plan ayrıştırıcısı": "Worker del analizador",
   "ayrıştırma sonrası sonlandırma: {n}": "finalizado tras el análisis: {n}",
   "Son dosya": "Último archivo",
   "tahmin": "estimación",
@@ -38,11 +38,11 @@
   "Bellek bütçesi": "Presupuesto de memoria",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "Este dibujo es grande para este dispositivo: es adecuado para visualizar y medir; para editar y realizar cálculos pesados se recomienda la versión de escritorio.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "En el perfil de poca memoria se limita la resolución del lienzo; la vista 3D y los cálculos de iluminación/red aumentan rápidamente el uso de memoria.",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Los coeficientes son empíricos; las mediciones en dispositivos reales se recopilan en el archivo docs/features/mobil.md. La línea de medición solo se escribe en el portapapeles si usted la copia y nunca se envía a ningún sitio.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Los coeficientes son empíricos. La línea de medición solo se escribe en el portapapeles si usted la copia y nunca se envía a ningún sitio.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "Modelo del dispositivo (opcional, solo para la línea de medición)",
   "Ölçüm satırı panoya kopyalandı": "Línea de medición copiada al portapapeles",
   "Pano kullanılamadı; metni seçip kopyalayın": "El portapapeles no está disponible; seleccione el texto y cópielo",
   "Ölçüm satırını kopyala": "Copiar la línea de medición",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (parte del hilo principal; sin incluir el worker de WASM)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (parte del hilo principal; sin incluir el worker de WASM)",
   "Ayrıştırma süresi": "Tiempo de análisis"
 }

@@ -140,7 +140,7 @@
   "Görselleştirme — ρ değerleri yaklaşıktır, ölçülmüş değildir. Fotometrik hesap (radyozite, oda) ρ değerini ODA tanımından alır.": "Visualisation — ρ values are approximate, not measured. The photometric calculation (radiosity, room) takes ρ from the ODA room definition.",
   "Atama": "Assignment",
   "Seçili nesnelere ata": "Assign to selected objects",
-  "Seçimden kaldır": "Remove from selection",
+  "Seçili nesnelerden kaldır": "Remove from selected objects",
   "Seçili blokların tanımına ata": "Assign to the selected blocks' definitions",
   "Katman kuralı ekle / güncelle": "Add / update layer rule",
   "Proje varsayılanı yap": "Make project default",

@@ -105,5 +105,6 @@
   "Tablonun üzerine yazılsın mı?": "Overwrite the table?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "A table named {name} already exists. Saving will replace it.",
   "Üzerine yaz": "Overwrite",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "Not saved: a table named {name} already exists."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Not saved: a table named {name} already exists.",
+  "çizgi\u0004Düz": "Straight"
 }

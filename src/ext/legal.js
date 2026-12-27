@@ -244,7 +244,7 @@ export async function requireAcceptance(context, { order = null, live = false, i
   const need = checkout ? [...flow, ...extra.filter((d) => !flow.includes(d))] : ids ? extra : pendingFor(context, ds, acceptance);
   if (live) {
     const r = liveReadiness([...new Set([...flow, ...need, ...(context === 'signup' ? consents : [])])], all);
-    if (!r.ok) { toast(t('Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).'), true); return fail({ notReady: r.issues }); }
+    if (!r.ok) { toast(t('Yasal metinler taslak ya da eksik: canlı satış yapılamaz.'), true); return fail({ notReady: r.issues }); }
   }
   if (checkout) {
     // eksik fiyat ya da taraf bilgisiyle ön bilgilendirme yapılmış sayılmaz (Mesafeli Sözleşmeler Yön. md. 5)

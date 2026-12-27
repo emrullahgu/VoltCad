@@ -109,7 +109,7 @@ export function priceIndex(tpl, period) {
  */
 export function computeIcmal(tpl, q) {
   const acc = { work: 0, esc: 0, total: 0, vat: 0, gross: 0, dedTotal: 0, pay: 0 };
-  const dacc = new Map();
+  const dacc = new Map(), dname = new Map();
   const out = [];
   for (const P of q.periods) {
     const p = P.p, warnings = [];
@@ -121,7 +121,7 @@ export function computeIcmal(tpl, q) {
       if (Object.keys(acc).some((k) => Math.abs(acc[k] - prev[k]) > 0.005)) warnings.push(t('{no} No\'lu hak ediş onaylı: önceki icmal onaydan sonra değişti — onaylı değerler kullanıldı', { no: p.no }));
       for (const k of Object.keys(acc)) acc[k] = cum[k];
       const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum') }));
-      for (const d of ded) dacc.set(d.id, d.cum);
+      for (const d of ded) { dacc.set(d.id, d.cum); dname.set(d.id, d.label); }
       out.push({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, warnings: [...P.warnings, ...warnings] });
       continue;
     }
@@ -150,10 +150,12 @@ export function computeIcmal(tpl, q) {
       else if (p.ded?.[d.id] != null) v = round(p.ded[d.id], 2); // dönemde elle düzeltme
       else { if (d.rate == null) warnings.push(t('"{label}": oran girilmemiş', { label: d.label })); v = round((bases[d.base] || 0) * (d.rate || 0) / 100, 2); }
       const prev = dacc.get(d.id) || 0, cum = round(prev + v, 2);
-      dacc.set(d.id, cum);
+      dacc.set(d.id, cum); dname.set(d.id, d.label);
       ded.push({ id: d.id, label: d.label, now: v, prev, cum });
       Dsum += v;
     }
+    // şablondan silinmiş ama onaylı dönemde kesilmiş kalem: kümülatif toplamda durduğu için satırı da görünür
+    for (const [id, cum] of dacc) if (cum && !ded.some((d) => d.id === id)) ded.push({ id, label: dname.get(id) || '', now: 0, prev: cum, cum });
     Dsum = round(Dsum, 2);
     const pay = round(G - Dsum, 2);
     const now = { work: A, esc: F, total: T, vat: V, gross: G, dedTotal: Dsum, pay };

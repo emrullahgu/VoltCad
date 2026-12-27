@@ -9,8 +9,12 @@
   "Dokunmatik jestler: kapalı": "Touch-Gesten: aus",
   "Büyüteç: araçta her dokunuşta": "Lupe: bei jeder Berührung während eines Werkzeugs",
   "Büyüteç: araçta uzun basınca": "Lupe: bei langem Drücken während eines Werkzeugs",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Auswahl: {n} Objekt (langes Drücken: hinzufügen / entfernen)", "other": "Auswahl: {n} Objekte (langes Drücken: hinzufügen / entfernen)" },
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "one": "Auswahl: {n} Objekt (langes Drücken: hinzufügen / entfernen)",
+    "other": "Auswahl: {n} Objekte (langes Drücken: hinzufügen / entfernen)"
+  },
   "Büyüteç iptal edildi — nokta konmadı": "Lupe abgebrochen — kein Punkt gesetzt",
   "Dokunmatik gezinme": "Touch-Navigation",
-  "Sığdır": "Zoom Grenzen"
+  "Sığdır": "Zoom Grenzen",
+  "kâğıt\u0004Sığdır": "Einpassen"
 }

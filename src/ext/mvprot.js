@@ -9,7 +9,7 @@ import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
-import { t, tc, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum } from '../i18n.js';
+import { t, tc, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum, tcOut } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'mvprot';
@@ -112,10 +112,10 @@ function deviceCard(st, d, i, onChange) {
     add(t('TMS adımı (röle)'), I.num(d, 'tmsStep', { min: '0', step: '0.001' }), t('Röle kılavuzundaki TMS/TD ayar adımı'));
     add(t('TMS en küçük / en büyük'), h('div', { class: 'row' }, I.num(d, 'tmsMin', { min: '0', placeholder: t('boş: sınırsız') }), I.num(d, 'tmsMax', { min: '0', placeholder: t('boş: sınırsız') })));
     const unit = d.setMode === 'sec' ? t('A sek.') : t('A bir.');
-    stageI1(g, d.ph.I1, unit, I, 'I> (faz, 51)');
+    stageI1(g, d.ph.I1, unit, I, t('I> (faz, 51)'));
     stageDT(g, d.ph.I2, unit, I, t('I>> (faz, 50/51 sabit zaman)'));
     stageDT(g, d.ph.I3, unit, I, t('I>>> (faz, ani/sabit zaman)'));
-    stageI1(g, d.e.I1, unit, I, 'I0> (toprak, 51N)');
+    stageI1(g, d.e.I1, unit, I, t('I0> (toprak, 51N)'));
     stageDT(g, d.e.I2, unit, I, t('I0>> (toprak, sabit zaman)'));
     const { stages, errors } = relayStages(d);
     const info = stages.map((s) => `${s.name} ${fmt(s.Ip, 1)} A`).join(' · ');
@@ -126,7 +126,7 @@ function deviceCard(st, d, i, onChange) {
     add(t('AG gerilimi U2 [kV]'), I.num(d, 'U2', { min: '0' }));
     add(t('Kısa devre empedansı uk [%]'), I.num(d, 'uk', { min: '0' }));
     add(t('Şebeke S"k [MVA] (boş: sonsuz)'), I.num(d, 'SkQ', { min: '0' }), t('IEC 60076-5: Zs = Us²/S; I. kategori trafoda Zs ≤ 0,05·Zt ise ihmal edilir'));
-    add(t('Bağlantı'), I.sel(d, 'conn', [['Dyn', t('Dyn (üçgen / topraklı yıldız)')], ['diger', t('Diğer (yalnız 3 faz arıza)')]]));
+    add(tc('sargı', 'Bağlantı'), I.sel(d, 'conn', [['Dyn', t('Dyn (üçgen / topraklı yıldız)')], ['diger', t('Diğer (yalnız 3 faz arıza)')]]));
     add(t('Ani akım k·Ir1 — proje kabulü'), I.num(d, 'inrushK', { min: '0' }), t('Mıknatıslanma ani akımı tepe değeri / OG anma akımı — üretici verisi yoksa proje kabulü'));
     add(t('Ani akım süresi [s] — proje kabulü'), I.num(d, 'inrushT', { min: '0' }));
     add(t('Isıl dayanım süresi [s]'), I.num(d, 'tk', { min: '0' }), t('IEC 60076-5:2006 4.1.3: aksi belirtilmedikçe 2 s'));
@@ -244,8 +244,8 @@ function resultsView(st, coord, onApply) {
         h('td', { title: [c.reason, ...c.warn].filter(Boolean).join('; ') }, badge(c.status),
           c.reason || c.warn.length ? h('div', { class: 'muted', style: 'font-size:10.5px;white-space:normal' }, [c.reason, ...c.warn].filter(Boolean).join('; ')) : null))));
     }
-    out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, `Koordinasyon (CTI = ${fmtN(coord.cti, 3)} s)`),
-      h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table mp-coord' }, h('thead', {}, h('tr', {}, ...[t('Çift (üst → alt)'), t('Arıza'), t('I alt [A]'), t('I üst [A]'), t('t üst [s]'), t('t alt [s]'), 'Δt [s]', t('Sonuç')].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))));
+    out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, t('Koordinasyon (CTI = {v} s)', { v: fmtN(coord.cti, 3) })),
+      h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table mp-coord' }, h('thead', {}, h('tr', {}, ...[t('Çift (üst → alt)'), tc('koruma', 'Arıza'), t('I alt [A]'), t('I üst [A]'), t('t üst [s]'), t('t alt [s]'), 'Δt [s]', t('Sonuç')].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))));
     const sug = [];
     for (const p of coord.pairs) {
       if (!p.sugg) continue;
@@ -345,7 +345,7 @@ function editorView(st, { wide = true } = {}) {
     left.replaceChildren(g,
       h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, t('Cihazlar (kaynaktan yüke sıralı)')),
       devs,
-      h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' }, addBtn('relay', t('+ Röle')), addBtn('trafo', '+ Trafo'), addBtn('lvcb', '+ AG kesici'), addBtn('fuse', t('+ Sigorta / üretici eğrisi'))),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' }, addBtn('relay', t('+ Röle')), addBtn('trafo', t('+ Trafo')), addBtn('lvcb', t('+ AG kesici')), addBtn('fuse', t('+ Sigorta / üretici eğrisi'))),
       h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t('Arıza akımları (alt cihaz konumunda)')),
       pairsForm(st, coord, onChange));
     refresh();
@@ -545,12 +545,12 @@ registerReportSection((D, ctx = {}) => {
     crow.push({ cells: [`${p.up.name} → ${p.down.name}`, `${c.label} (${tOut(FAULT_LABEL[c.F])})`, f(c.I, 0), c.Iup == null ? '—' : f(c.Iup, 1), `${tS(c.tup, true)}${c.upStage ? ` (${c.upStage})` : ''}`, `${tS(c.tdown, true)}${c.downStage ? ` (${c.downStage})` : ''}`, c.dt == null ? '—' : isFinite(c.dt) ? f(c.dt, 3) : '∞', res + (c.reason ? ` — ${c.reason}` : '')],
       colors: [null, null, null, null, null, null, null, c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC] });
   }
-  if (crow.length) D.table([{ t: tOut('Çift (üst → alt)'), w: 20 }, { t: tOut('Arıza'), w: 13 }, { t: tOut('I alt A'), w: 9, align: 'right' }, { t: tOut('I üst A'), w: 9, align: 'right' }, { t: tOut('t üst s'), w: 12, align: 'right' }, { t: tOut('t alt s'), w: 12, align: 'right' }, { t: tOut('Fark s'), w: 7, align: 'right' }, { t: tOut('Sonuç'), w: 18 }], crow, { pt: 7 });
+  if (crow.length) D.table([{ t: tOut('Çift (üst → alt)'), w: 20 }, { t: tcOut('koruma', 'Arıza'), w: 13 }, { t: tOut('I alt A'), w: 9, align: 'right' }, { t: tOut('I üst A'), w: 9, align: 'right' }, { t: tOut('t üst s'), w: 12, align: 'right' }, { t: tOut('t alt s'), w: 12, align: 'right' }, { t: tOut('Fark s'), w: 7, align: 'right' }, { t: tOut('Sonuç'), w: 18 }], crow, { pt: 7 });
   else D.para(tOut('Koordinasyon çifti için arıza akımı girilmemiş.'), 8.5);
   for (const p of coord.pairs) for (const it of p.sugg?.items || []) D.para(tOut('{name} / {name2}: CTI\'yı sağlayan en küçük {stage} {param} = {value} (şu an {current})', { name: p.up.name, name2: p.down.name, stage: it.stage, param: it.param, value: f(it.value, 3), current: f(it.current, 3) }), 8, { gap: 0.4 });
   for (const t of coord.trafos) for (const c of t.checks) {
     const res = c.status === 'ok' ? tOut('UYGUN') : c.status === 'bad' ? tOut('UYGUN DEĞİL') : tOut('değerlendirilemedi');
-    D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tS(c.tdev, true)} s: ${res}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });
+    D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tS(c.tdev, true)} s: ${res}${c.gap ? ` — ${c.gap}` : ''}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });
   }
   // uygunsuzluklar (çiftler, ardından trafo kontrolleri — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
   for (const x of protFindings(coord, { f, report: true })) reportFinding(ctx, x);

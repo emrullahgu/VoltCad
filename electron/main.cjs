@@ -8,7 +8,7 @@ const plat = require('./platform.cjs');
 plat.pinUserData(app); // ad değişti, kullanıcı klasörü aynı kalır (profil denetimi ve tek örnek kilidinden önce)
 // Ana süreç metinleri: src/locales/<dil>/*.json ile aynı katalog (çıkarıcı işareti: from 'i18n')
 const i18n = require('./i18n.cjs');
-const { t } = i18n;
+const { t, tc } = i18n;
 // Ü0 güvenlik (electron/security.cjs): gezinme / pencere kilidi (Y-1), düz IPC kanallarında gönderen denetimi (Y-2),
 // varsayılan-ret izin işleyicisi (O-3). Aşağıdaki ipcMain.handle/on çağrıları bu sarmalayıcıdan geçer.
 const sec = require('./security.cjs');
@@ -50,8 +50,9 @@ function trust(p, { dir = true } = {}) {
   if (dir) rememberDir(p);
   const t = loadTrusted(), k = keyOf(p);
   t.delete(k); t.set(k, path.resolve(p));
-  while (t.size > TRUST_MAX) t.delete(t.keys().next().value);
-  try { fs.mkdirSync(path.dirname(trustFile()), { recursive: true }); fs.writeFileSync(trustFile(), JSON.stringify([...t.values()])); } catch { /* yok say */ }
+  if (t.size > TRUST_MAX) { const open = new Set([...openPaths()].map(keyOf)); for (const q of [...t.keys()]) { if (t.size <= TRUST_MAX) break; if (q !== k && !open.has(q)) t.delete(q); } } // açık çizim düşerse kaydedilemezdi
+  // atomik: disk dolu / elektrik kesintisi listeyi boşaltmasın
+  try { fs.mkdirSync(path.dirname(trustFile()), { recursive: true }); savesafe.safeWrite(fs, trustFile(), JSON.stringify([...t.values()]), { backup: false }); } catch { /* yok say */ }
 }
 const isTrusted = (p) => typeof p === 'string' && loadTrusted().has(keyOf(p));
 
@@ -259,9 +260,8 @@ function createWindow() {
   loadWhenFree(win);
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
-  require('./crashguard.cjs').guardWindow({ win, dialog, t, // r6: pencere çöktü / yanıt vermiyor
-    onLost() { watcher.stop(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; },
-    reload() { win.loadURL('app://local/index.html'); }, close() { win.close(); } });
+  require('./crashguard.cjs').guardWindow({ win, quiet: true, // r6: pencere çöktü; soruları rendererGone ve hang.cjs sorar (ikisi birden sorunca ikinci yanıt yeniden açılan çizimi kapatıyordu)
+    onLost() { watcher.stop(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; } });
   win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
   // Y-1: app://local/ dışına gezinme yok, window.open her zaman ret (http/https dış tarayıcıda açılır), <webview> yok
   sec.lockWebContents(win.webContents, { openExternal: (u) => shell.openExternal(u) });
@@ -473,7 +473,7 @@ ipcMain.on('renderer-ready', (e) => {
 async function openChosen(p) { const f = await readForRenderer(p); trust(f.path); recentDoc(p); return f; }
 ipcMain.handle('open-file', async (_e, filters, opts) => {
   const multi = opts?.multi === true; // Ü5.9: her dosya kendi sekmesinde açılır
-  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'dwt'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'dwt'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Betik / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   if (multi) return Promise.all(r.filePaths.map((p) => openChosen(p).catch((e) => ({ error: String(e.message || e), name: path.basename(p) }))));
   return openChosen(r.filePaths[0]);
@@ -494,7 +494,7 @@ ipcMain.handle('open-dropped', async (_e, p) => {
 ipcMain.on('recent-clear', () => { if (app.isPackaged) { try { app.clearRecentDocuments(); } catch { /* desteklenmiyor */ } } });
 
 ipcMain.handle('save-file', (e, req) => saveFile(e, req).catch((err) => { throw err?.code ? fileio.friendly(err, { write: true }) : err; }));
-async function saveFile(_e, { defaultName, path: p, data, filters, backup, expect, avoid, keep }) {
+async function saveFile(_e, { defaultName, path: p, data, filters, backup, expect, avoid, keep, retype }) {
   const elsewhere = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x)), open = new Set([...elsewhere].map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
@@ -508,14 +508,18 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
     // Linux penceresi uzantı eklemez: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
-    const ext = path.extname(target) ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
-    if (typeof ext === 'string' && /^[a-z0-9]{1,8}$/i.test(ext)) {
-      target += '.' + ext;
-      if (fs.existsSync(target)) {
-        const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
-        if (q.response !== 0) return null;
-      }
+    const known = SAVE_EXT.test(target) || (Array.isArray(filters) && filters.some((f) => f?.extensions?.some?.((x) => target.toLowerCase().endsWith('.' + String(x).toLowerCase())))); // "Kat 1.5": noktadan sonrası uzantı değildir
+    const ext = known ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
+    const other = retype === 'dxf' ? 'vcad' : retype === 'vcad' ? 'dxf' : null; // çizim kaydı: pencerede öbür biçimin adı da seçilebilir
+    const twice = other && target.toLowerCase().endsWith(`.${other}.${retype}`); // Windows, tanımadığı uzantının ardına süzgeçtekini ekler: "ev.vcad" → "ev.vcad.dxf"
+    if (twice) target = target.slice(0, -(retype.length + 1));
+    else if (typeof ext === 'string' && /^[a-z0-9]{1,8}$/i.test(ext)) target += '.' + ext;
+    if ((twice || ext) && fs.existsSync(target)) {
+      const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
+      if (q.response !== 0) return null;
     }
+    // içerik seçilen ada uymuyor: hiçbir şey yazılmaz; oluşturucu doğru içeriği üretip bu yola yeniden kaydeder (yol pencerede seçildi: güvenilir)
+    if (other && path.extname(target).toLowerCase() === '.' + other) { trust(target); return { retype: target }; }
   }
   // r6: hasarlı okunan özgün dosya — kullanıcı pencerede onu seçse de üzerine yazılmaz (elindeki tek kopya olabilir)
   const keepKey = typeof keep === 'string' && keep ? keyOf(keep) : null;
@@ -561,11 +565,14 @@ ipcMain.on('i18n:set', (_e, code) => { i18n.setLang(code); });
 
 ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = false; state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); if (PLATFORM === 'darwin' && win && s.dirty !== undefined) win.setDocumentEdited?.(s.dirty); });
 
+let printing = false; // aynı anda tek hızlı yazdırma: açık yazdırma penceresinin arkasında ikinci gizli iş kalmasın
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı
   if (!pl) throw new Error(t('Yazdırma verisi geçersiz'));
   // Geçici dosyadan yüklenir: Chromium 2 MB'tan uzun data: adresini açmaz (büyük çizimin görüntüsü basılmıyordu)
-  return printHtmlFile({ BrowserWindow, fs, os: require('node:os'), lock: sec.lockWebContents }, sec.printHtml(pl), { printBackground: true });
+  if (printing) return { ok: false, busy: true };
+  printing = true;
+  try { return await printHtmlFile({ BrowserWindow, fs, os: require('node:os'), lock: sec.lockWebContents }, sec.printHtml(pl), { printBackground: true, landscape: pl.landscape !== false }); } finally { printing = false; }
 });
 
 // ---------- Dosya kilidi / dış değişiklik IPC ----------
@@ -639,7 +646,7 @@ ipcMain.handle('plugins-install', async (_e, req) => {
   const root = pluginRoot();
   const exists = fs.existsSync(path.join(root, r.id));
   const q = await dialog.showMessageBox(win, {
-    type: 'question', buttons: [exists ? t('Güncelle') : t('Kur'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Eklenti kurulumu'),
+    type: 'question', buttons: [exists ? t('Güncelle') : tc('güncelleme', 'Kur'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Eklenti kurulumu'),
     message: exists ? t('"{name}" {version} eklentisi güncellensin mi?', { name: r.name, version: r.version }) : t('"{name}" {version} eklentisi kurulsun mu?', { name: r.name, version: r.version }),
     detail: t('Kimlik: {id}\nKlasör: {dir}\n\nEklenti çalıştırılmadan önce istediği izinler ayrıca sorulur.', { id: r.id, dir: path.join(root, r.id) }),
   });

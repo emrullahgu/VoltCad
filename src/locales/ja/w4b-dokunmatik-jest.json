@@ -9,8 +9,11 @@
   "Dokunmatik jestler: kapalı": "タッチ ジェスチャ: オフ",
   "Büyüteç: araçta her dokunuşta": "ルーペ: ツール使用中のすべてのタッチ",
   "Büyüteç: araçta uzun basınca": "ルーペ: ツール使用中に長押ししたとき",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "other": "選択: {n} 個のオブジェクト（長押し: 追加／除外）" },
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "other": "選択: {n} 個のオブジェクト（長押し: 追加／除外）"
+  },
   "Büyüteç iptal edildi — nokta konmadı": "ルーペがキャンセルされました — 点は配置されませんでした",
   "Dokunmatik gezinme": "タッチ ナビゲーション",
-  "Sığdır": "オブジェクト範囲ズーム"
+  "Sığdır": "オブジェクト範囲ズーム",
+  "kâğıt\u0004Sığdır": "フィット"
 }

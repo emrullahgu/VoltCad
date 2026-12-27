@@ -5,10 +5,11 @@
 //                               enerjisiz kalanlar. Enerjisiz bölge ETKI kaplamasıyla (src/ext/impact.js) çizimde gösterilir.
 //                               [Tara(T)/Kapat(K)]
 //   ARIZATARA, FAULTSCAN        ağ çapında tarama: her devre ucu ve bara için simülasyon; seçici olmayanlar listesi + CSV
+//   ARIZATARACSV, FAULTSCANCSV  taramayı CSV olarak dışa aktarır (menüde kendi öğesi)
 //   ARIZAKAPAT, FAULTCLEAR      arıza kaplamasını kaldırır (ETKIKAPAT ile aynı kaplama)
 // Ayarlar (durumlar, Δt, cihaz atamaları, kural denetimi) proje verisinde saklanır: project.ext.faultsim (.vcad).
 import {
-  registerCommand, registerTool, registerAction, registerMenuItem, registerExportItem, registerInit, extData, getHost, onActiveDoc,
+  registerCommand, registerTool, registerAction, registerMenuItem, registerExportItem, registerInit, extData, getHost, drawingName, onActiveDoc,
 } from '../ext-api.js';
 import { buildNetGraph, nodeOfEntity, resolveTarget, simulateOpen, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus, netLabel } from '../net/model.js';
@@ -21,14 +22,14 @@ import { registerFaultPack } from '../rules/faultsim.js';
 import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { labelKey } from '../electrical.js';
-import { t, tn, getLang, getOutLang } from '../i18n.js';
+import { t, tn, getLang, getOutLang, numLocale, localeNum } from '../i18n.js';
 import { girilen } from '../karar.js';
 // src/ext/impact.js tembel yüklenir (kaplama): statik içe aktarma onu bu dosyadan önce çalıştırıp menü / kanca kayıt
 // sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 const lookup = (id) => { try { return catLookup(id) || null; } catch { return null; } };
 
 /** Oturum durumu (proje değişmez): son sonuç, seçili durum, canlandırma zamanlayıcısı, tarama önbelleği */
@@ -37,6 +38,7 @@ export const FS = { last: null, node: null, caseIdx: 0, anim: 0, scan: null, sca
 // ---------------- kayıtlar ----------------
 registerCommand(['ARIZASIM', 'ARIZASİM', 'FAULTSIM', 'ARIZASIMULASYONU', 'ARIZASİMÜLASYONU', 'SECICILIKSIM', 'SEÇİCİLİKSİM'], 'faultsim');
 registerCommand(['ARIZATARA', 'FAULTSCAN', 'SECICILIKTARA', 'SEÇİCİLİKTARA'], 'faultscan');
+registerCommand(['ARIZATARACSV', 'FAULTSCANCSV', 'SECICILIKTARACSV', 'SEÇİCİLİKTARACSV'], 'faultscancsv');
 registerCommand(['ARIZAKAPAT', 'FAULTCLEAR'], 'faultclear');
 registerAction('faultsim', (ed) => {
   if (ed.sel?.size === 1) {
@@ -48,10 +50,11 @@ registerAction('faultsim', (ed) => {
 });
 registerTool('faultsimpick', (ed) => pickTool(ed));
 registerAction('faultscan', () => guard(scanDialog));
+registerAction('faultscancsv', () => guard(() => exportScan()));
 registerAction('faultclear', (ed) => { stopAnim(); guard(async () => { await clearOverlay(); ed?.app?.message?.(t('Arıza kaplaması kaldırıldı')); }); });
 registerMenuItem({ label: t('Arıza simülasyonu / seçicilik canlandırması — ARIZASIM'), kbd: 'ARIZASIM', run: () => getHost().editor.run('faultsim') });
 registerMenuItem({ label: t('Ağ çapında arıza / seçicilik taraması — ARIZATARA'), kbd: 'ARIZATARA', run: () => getHost().editor.run('faultscan') });
-registerExportItem({ label: t('Arıza / seçicilik taraması (CSV)…'), kbd: 'ARIZATARA', run: () => guard(() => exportScan()) });
+registerExportItem({ label: t('Arıza / seçicilik taraması (CSV)…'), kbd: 'ARIZATARACSV', run: () => getHost().editor.run('faultscancsv') });
 
 function guard(fn) {
   const H = getHost();
@@ -158,9 +161,13 @@ function runAt(node, { caseIdx = null } = {}) {
   if (node !== FS.node) { FS.I = null; FS.caseIdx = 0; } // elle akım yalnız aynı noktadaki yeniden hesaplar için korunur
   if (caseIdx != null) FS.caseIdx = caseIdx;
   const { R } = compute(node);
-  const c = R.cases[FS.caseIdx]?.first ? R.cases[FS.caseIdx] : R.cases.find((x) => x.first) || R.cases[0];
+  if (!R.cases[FS.caseIdx]?.I) { // bu noktada olamayan durum (tek fazlı devrede Ik3) açılmaz; akımı olup hiçbir cihazı açtırmayan durum ise gösterilir
+    const i = R.cases.findIndex((x) => x.first), j = i >= 0 ? i : R.cases.findIndex((x) => x.I);
+    if (j >= 0) FS.caseIdx = j;
+  }
+  const c = R.cases[FS.caseIdx]; // pencere ile çizimdeki kaplama aynı durumu gösterir
   H.app?.message?.(`ARIZASIM ${R.label}: ${R.cases.map((x) => `${x.label}: ${x.I ? fmtA(x.I) : x.reason || '—'}${x.first ? ` → ${selText(x)}` : ''}`).join(' · ')}`);
-  if (c?.first) guard(() => showOverlay(c.trips));
+  if (c?.first || FS.overlayKeys?.length) guard(() => showOverlay(c?.first ? c.trips : [])); // açan cihaz yoksa önceki noktanın kaplaması kalmaz
   return guard(() => simDialog());
 }
 
@@ -266,7 +273,7 @@ function sized(H, width, build) {
   if (dlg?.style) dlg.style.width = width;
   return H.openDlg(build).finally(() => { if (dlg?.style) dlg.style.width = prev; });
 }
-const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function saveCsv(H, name, text) { return H.saveBlob(name, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); }
 const STATUS_COLOR = (d) => (d.first ? 'var(--ok)' : d.trips ? 'var(--danger)' : 'inherit');
 
@@ -326,7 +333,7 @@ async function simDialog() {
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', disabled: !c?.timeline?.length, title: t('Olayları sırayla oynat: açmalar çizimde kaplamaya eklenir'), onclick: () => { end(); animate(c); } }, t('Canlandır')),
         h('button', { class: 'btn', type: 'button', disabled: !c?.first, onclick: () => { guard(() => showOverlay(c.trips)); end(); } }, t('Çizimde göster')),
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza.csv`, faultCsv(C.M, inOutLang(() => simulateFault(C.M, FS.node, { ...simOptions(C, modeOf(C.M)), I: FS.I })))) }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_ariza.csv`, faultCsv(C.M, inOutLang(() => simulateFault(C.M, FS.node, { ...simOptions(C, modeOf(C.M)), I: FS.I })))) }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(scanDialog); } }, t('Ağı tara')),
         h('label', { title: t('Ağ taraması bulgularını kural denetimine (MESAJLAR) kat') }, h('input', { type: 'checkbox', checked: st.rule, onchange: (e) => saveSettings({ ...settings(), rule: e.target.checked }) }), t(' Kural denetimine kat')),
         h('span', { style: 'flex:1' }),
@@ -353,7 +360,7 @@ const scanOut = (C, S) => (getOutLang() === getLang() ? S : inOutLang(() => scan
 async function exportScan() {
   const H = getHost();
   const { S, C } = runScan();
-  return saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S)));
+  return saveCsv(H, `${fileBase()}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S)));
 }
 
 async function scanDialog() {
@@ -373,11 +380,11 @@ async function scanDialog() {
       h('p', { class: 'muted', style: 'font-size:12px' }, t('"{name}" modu; durumlar: {v}. Ek enerjisiz: yalnız en yakın koruma açsaydı enerjili kalacak devre sayısı.', { name: S.mode.name, v: settings().cases.join(', ') })),
       bad.length ? h('div', { style: 'max-height:55vh;overflow:auto' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Arıza noktası'), t('Durum'), t('Akım'), t('İlk açan'), t('Ayrıca açabilen'), t('Ek enerjisiz')].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
-        : S.counts.unchecked ? '' : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
+        : S.counts.unchecked ? '' : !S.counts.nodes ? h('p', {}, t('Taranacak nokta yok: denetim yapılmadı.')) : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
       S.counts.unchecked ? h('p', { style: 'color:var(--unchecked)' }, t('{n} noktada seçicilik kontrol edilemedi (eksik veri ya da çok yönlü besleme); ayrıntı bulgularda.', { n: S.counts.unchecked })) : '',
       h('p', { class: 'note' }, t('Bulgular: {n} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.', { n: S.findings.length })),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S))) }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S))) }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); H.editor?.run?.('messages'); } }, t('Mesajlar')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));

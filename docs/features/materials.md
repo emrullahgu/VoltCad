@@ -17,7 +17,7 @@ Elektrik tesisine özgü bir PBR malzeme kütüphanesi ve ışık rengi (renk s�
 |---|---|---|
 | `MALZEME` | `RMAT`, `RMALZEME`, `RENDERMALZEME`, `MATERIALS` | Malzeme kütüphanesi ve atama diyaloğunu açar. |
 
-Menü ("Araçlar ▾"): **Render malzemeleri ve ışık renkleri (MALZEME)…**
+Menü: **Görünüm → 3B görünüm → Render malzemeleri ve ışık renkleri…**
 
 Diyalogda şunlar yapılır:
 

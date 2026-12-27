@@ -7,7 +7,7 @@ import { registerCommand, registerAction, registerMenuItem, getHost } from '../e
 import { linePath } from '../editor.js';
 import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
-import { t } from '../i18n.js';
+import { t, decimalSep } from '../i18n.js';
 import { uiHasKeys } from '../ui/focus.js';
 import { isLightTheme } from '../ui/theme.js';
 import { SYSVARS } from '../sysvars.js';
@@ -521,7 +521,7 @@ function setOsnapOn(H, v) { setAid(H, 'osnap', v); }
 
 // AutoCAD DSETTINGS › Nesne Yakalama sekmesindeki iki sütun
 const OSNAP_COLS = [['end', 'mid', 'center', 'gcen', 'node', 'quad', 'int', 'ext'], ['ins', 'per', 'tan', 'nea', 'app', 'par']];
-const DS_TABS = [['snap', t('Yakalama ve Izgara')], ['polar', t('Kutupsal İzleme')], ['osnap', t('Nesne Yakalama')], ['dyn', t('Dinamik Giriş')], ['autosnap', t('AutoSnap')]];
+const DS_TABS = [['snap', t('Yakalama ve Izgara')], ['polar', t('Polar izleme')], ['osnap', t('Nesne Yakalama')], ['dyn', t('Dinamik Giriş')], ['autosnap', t('AutoSnap')]];
 
 /** DSETTINGS penceresi (AutoCAD sekmeleri) — tab: açılacak sekme (yoksa son kullanılan) */
 function openSettings(tab) {
@@ -531,7 +531,7 @@ function openSettings(tab) {
   const cur = DS_TABS.some(([k]) => k === tab) ? tab : DS_TABS.some(([k]) => k === st.tab) ? st.tab : 'osnap';
   H.openDlg((f, resolve, close) => {
     const cb = (checked, label, title) => { const i = h('input', { type: 'checkbox', checked: !!checked }); return [i, h('label', { class: 'vc-osn-on', title: title || '' }, i, label)]; };
-    const numIn = (v, title) => h('input', { type: 'text', inputmode: 'decimal', size: '8', value: String(+(+v).toFixed(6)).replace('.', ','), title: title || '' });
+    const numIn = (v, title) => h('input', { type: 'text', inputmode: 'decimal', size: '8', value: String(+(+v).toFixed(6)).replace('.', decimalSep()), title: title || '' });
     const radio = (name, checked, label, title) => { const i = h('input', { type: 'radio', name, checked: !!checked }); return [i, h('label', { class: 'vc-osn-on', title: title || '' }, i, label)]; };
     // --- Yakalama ve Izgara (Ü1.8: F9 yakalama F7 ızgara görüntüsünden ayrı)
     const [gridOn, gridRow] = cb(AIDS.grid.get(H), t('Izgara açık (F7)'), 'GRIDMODE');
@@ -545,18 +545,18 @@ function openSettings(tab) {
     const [stIso, stIsoRow] = radio('vc-snaptype', ed.snapType !== 1 && ed.snapStyl === 1, t('İzometrik yakalama (düzlem: F5; yalnız Y aralığı)'), 'SNAPSTYL 1');
     const [stPolar, stPolarRow] = radio('vc-snaptype', ed.snapType === 1, t('Polar yakalama (PolarSnap)'), 'SNAPTYPE 1');
     // --- Kutupsal izleme (Ü1.8: POLARANG listesi/yazma, POLARADDANG, POLARMODE)
-    const [polarOn, polarRow] = cb(AIDS.polar.get(H), t('Kutupsal izleme açık (F10)'));
+    const [polarOn, polarRow] = cb(AIDS.polar.get(H), t('Polar izleme açık (F10)'));
     const inc = ed.polarInc || 90;
-    const incSel = h('input', { type: 'text', inputmode: 'decimal', size: '6', list: 'vc-polar-incs', value: String(inc).replace('.', ','), title: 'POLARANG' });
-    const incList = h('datalist', { id: 'vc-polar-incs' }, ...POLAR_INCS.map((v) => h('option', { value: String(v).replace('.', ',') })));
+    const incSel = h('input', { type: 'text', inputmode: 'decimal', size: '6', list: 'vc-polar-incs', value: String(inc).replace('.', decimalSep()), title: 'POLARANG' });
+    const incList = h('datalist', { id: 'vc-polar-incs' }, ...POLAR_INCS.map((v) => h('option', { value: String(v).replace('.', decimalSep()) })));
     const pm = ed.polarMode | 0;
     const [addOn, addRow] = cb(pm & POLARMODE_BITS.ADDANG, t('Ek açılar'), 'POLARMODE 4');
-    const addSel = h('select', { size: '5', class: 'vc-ds-addang' }, ...(ed.polarAdd || []).map((a) => h('option', { value: String(a) }, `${String(a).replace('.', ',')}°`)));
+    const addSel = h('select', { size: '5', class: 'vc-ds-addang' }, ...(ed.polarAdd || []).map((a) => h('option', { value: String(a) }, `${String(a).replace('.', decimalSep())}°`)));
     const addNew = numIn('', t('Ek açı (derece)')); addNew.value = '';
     const addAng = () => {
       let list;
       try { list = parseAddAng([...[...addSel.options].map((o) => +o.value), addNew.value]); } catch { H.toast(t('POLARADDANG: ";" ile ayrılmış en çok 10 açı (derece)'), true); return; }
-      addSel.replaceChildren(...list.map((a) => h('option', { value: String(a) }, `${String(a).replace('.', ',')}°`)));
+      addSel.replaceChildren(...list.map((a) => h('option', { value: String(a) }, `${String(a).replace('.', decimalSep())}°`)));
       addNew.value = ''; addOn.checked = true;
     };
     const [, otOrthoRow] = radio('vc-otrack', !(pm & POLARMODE_BITS.OTRACK_POLAR), t('Yalnız dik izleme'), 'POLARMODE 2 = 0');
@@ -608,7 +608,7 @@ function openSettings(tab) {
         h('div', { class: 'vc-osn-two' },
           h('fieldset', {}, h('legend', {}, t('Nesne yakalama izleme ayarları')), otOrthoRow, otPolarRow, shAcqRow),
           h('fieldset', {}, h('legend', {}, t('Polar açı ölçümü')), amAbsRow, amRelRow)),
-        h('p', { class: 'muted' }, t('Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).', { n: MAX_ADDANG }))),
+        h('p', { class: 'muted' }, t('Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).', { n: MAX_ADDANG }))),
       osnap: h('div', {}, h('div', { class: 'vc-osn-two' }, osRow, otRow), grid,
         h('div', { class: 'actions vc-osn-sel' },
           h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => true) }, t('Tümünü seç')),

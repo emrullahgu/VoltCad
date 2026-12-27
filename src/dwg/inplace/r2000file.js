@@ -133,16 +133,17 @@ export function writeSecondHeader(sh, at) {
   return out;
 }
 
-/** Başlık değişkenleri bölümünde HANDSEED'in bit konumunu bul (alan sırası r2000header.js, R2000 dalı) */
+/** Başlık değişkenleri bölümünde HANDSEED'in bit konumunu bul (alan sırası r2000header.js, R2000 dalı); textSize: ondan önceki TEXTSIZE (BD) */
 export function handseedSpanWith(fields, b, hdrAt) {
+  let textSize = null;
   const r = new BitReader(b, (hdrAt + 20) * 8);
   for (const [t, name] of fields) {
     const start = r.pos;
     switch (t) {
-      case 'B': r.B(); break; case 'BS': r.BS(); break; case 'BL': r.BL(); break; case 'BD': r.BD(); break;
+      case 'B': r.B(); break; case 'BS': r.BS(); break; case 'BL': r.BL(); break; case 'BD': { const v = r.BD(); if (name === 'TEXTSIZE') textSize = { start, end: r.pos, value: v }; break; }
       case 'TV': r.TV(); break; case 'CMC': r.CMC(); break;
       case 'BD3': r.BD(); r.BD(); r.BD(); break; case 'RD2': r.RD(); r.RD(); break;
-      case 'HS': case 'H5': case 'H3': { const h = r.H(); if (name === 'HANDSEED') return { start, end: r.pos, value: h.value, code: h.code }; break; }
+      case 'HS': case 'H5': case 'H3': { const h = r.H(); if (name === 'HANDSEED') return { start, end: r.pos, value: h.value, code: h.code, textSize }; break; }
       default: break;
     }
   }
@@ -217,7 +218,7 @@ export function parseR2000(input, { headerFields = HEADER_R2000, map: givenMap =
 export function typeKey(doc, type) { return type >= 500 ? (doc.classes[type]?.dxf || `CLASS${type}`) : type; }
 
 /**
- * Kabı yeniden yaz. changes: {replace: Map<h, Uint8Array kayıt>, add: [{h, rec}], remove: Set<h>, handseed?: number}
+ * Kabı yeniden yaz. changes: {replace: Map<h, Uint8Array kayıt>, add: [{h, rec}], remove: Set<h>, handseed?: number, textSize?: number}
  * Değişmeyen nesneler AYNEN (ham kayıt) kopyalanır; dosya başındaki bölümler (önizleme, AuxHeader, sınıflar) bayt bayt korunur.
  * @returns {{bytes: Uint8Array, stats: {copied, replaced, added, removed}}}
  */
@@ -225,11 +226,15 @@ export function writeR2000(doc, changes = {}) {
   const b = doc.bytes;
   const replace = changes.replace || new Map(); const add = changes.add || []; const remove = changes.remove || new Set();
   const R = doc.regions;
-  // 1) başlık değişkenleri: yalnız HANDSEED bitleri değiştirilir (bit ekleme/çıkarma), kalan bitler aynen
+  // 1) başlık değişkenleri: yalnız HANDSEED (ve istenirse TEXTSIZE) bitleri değiştirilir (bit ekleme/çıkarma), kalan bitler aynen
   let headerSec = b.subarray(R.headerAt, R.headerEnd);
-  if (changes.handseed != null && doc.handseed && changes.handseed !== doc.handseed.value) {
-    headerSec = spliceHeaderHandseed(b, R.headerAt, R.headerEnd, doc.handseed, changes.handseed);
+  const edits = [], ts = doc.handseed?.textSize;
+  if (changes.textSize != null) {
+    if (!(ts?.value > 0)) throw new Error(N_('DWG başlığında $TEXTSIZE bulunamadı'));
+    edits.push({ ...ts, put: (w) => w.BD(changes.textSize) });
   }
+  if (changes.handseed != null && doc.handseed && changes.handseed !== doc.handseed.value) edits.push({ ...doc.handseed, put: (w) => w.H(doc.handseed.code, changes.handseed) });
+  if (edits.length) headerSec = spliceHeader(b, R.headerAt, edits);
   // 2) önek: dosya başlığı + AuxHeader + önizleme (başlık bölümüne kadar), sınıflar + dolgu (nesnelere kadar)
   const pre = b.subarray(0, R.headerAt);
   const clsAndPad = b.subarray(R.headerEnd, R.firstObj);
@@ -295,16 +300,16 @@ export function writeR2000(doc, changes = {}) {
   return { bytes: out, stats };
 }
 
-/** Başlık bölümünde HANDSEED alanını yeni değerle değiştir; bölüm boyu ve CRC yeniden hesaplanır */
-export function spliceHeaderHandseed(b, at, end, span, value) {
+/** Başlık bölümünde alanları yeni değerle değiştir (edits: konum sırasıyla {start, end, put(w)}); bölüm boyu ve CRC yeniden hesaplanır */
+function spliceHeader(b, at, edits) {
   const size = u32(b, at + 16);
   const dataStart = (at + 20) * 8; const dataEndBits = (at + 20 + size) * 8;
   const w = new BitWriter(size + 16);
   const copy = (from, to) => { const r = new BitReader(b, from); for (let p = from; p < to; p++) w.bits(r.bits(1), 1); };
-  copy(dataStart, span.start);
-  w.H(span.code, value);
-  // kalan bitler: HANDSEED'den sonra bölüm sonuna dek (son baytın dolgu bitleri dahil)
-  copy(span.end, dataEndBits);
+  let from = dataStart;
+  for (const e of edits) { copy(from, e.start); e.put(w); from = e.end; }
+  // kalan bitler: son alandan sonra bölüm sonuna dek (son baytın dolgu bitleri dahil)
+  copy(from, dataEndBits);
   w.align();
   // dolgu farkı: eklenen/çıkan bit sayısı 8'in katı değilse son bayt dolgusu büyüyebilir/küçülür (bitler sıfır)
   const data = w.toBytes();

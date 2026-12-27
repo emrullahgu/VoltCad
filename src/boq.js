@@ -2,7 +2,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { isMccbRow } from './selectivity.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { insertCount } from './count.js';
+import { insertCount, blockLabel } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { cableConflicts, stripParallel } from './cabletext.js';
@@ -11,7 +11,11 @@ import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
 import { textUnits } from './pdftext.js';
-import { diagramClassifier } from './diagsym.js';
+import { spdOf } from './net/protection.js';
+import { diagramClassifier, legendText } from './diagsym.js';
+import { scheduleDrift, driftNote } from './autocircuit.js';
+import { unitToMeter } from './calc.js';
+import { fold } from './prices.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -25,19 +29,75 @@ export const DYN_ITEMS = [
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
 /** Metraj hat adı: bara kanalı atanmış satırda tip adı, değilse kablo adı */
 export const lineName = (c) => (c?.busway?.name || c?.busway?.type ? String(c.busway.name || c.busway.type) : perCable(c));
+/** Devrenin koruması tek cihaz mı (katalogdan atanmış RCBO: src/catalog.js applyDevice iki alana aynı kaydı yazar); In: kullanılan anma akımı */
+export const isRcbo = (c, In = c.In) => !!(c.rcd && c.catalogId && c.rcdCatalogId === c.catalogId) && !isMccbRow({ ...c, InUsed: In });
 /** Paralel hatta metraj n·L olduğundan addaki paralel sayısı atılır: "2x(5x120)", "NYY 5x120 (2 paralel)" → "NYY 5x120" (tek damarlı takım "4x(1x240)" kalır) */
 function perCable(c) {
   const s = c?.cable;
   if (!(parallelCount(c) > 1) || !s) return s;
   return stripParallel(s);
 }
+/** Kablo kalem anahtarı: yazım farkları aynı kalemde toplanır (kayıtlı fiyat eşlemeleri bu anahtarla tutulur, biçimi değişmez) */
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
+/** Kalemin yazılan adı: yalnız damar × kesit çarpısı küçülür, tip kodundaki X kalır ("N2XH 5X16" → "N2XH 5x16") */
+export const cableTitle = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/(\d ?)[xX×](?= ?[\d(])/g, '$1x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
-/** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; {n, unsure}: sayılmayan ve emin olunamayan adet */
-export const diagramNotes = ({ n, unsure }, T = tOut) => [
-  ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.'), { n })] : []),
+/** Tadilat projesi: "mevcut" / "sökülecek" adlı katman (yalnız uyarı için; katman adı sayımı değiştirmez) */
+const OLD_LAYER = /mevcu[td]|sokul|sokum|exist|demol|demont|abbruch|bestand|демонт|существ/;
+
+/**
+ * Şema ve pafta öğelerinin süzgeci (METRAJ ve MALIYET ortak; kural src/diagsym.js): skip(e, kap) doğruysa sembol sayılmaz.
+ * diag: {n, sld} cetvelden sayılan tek hat sembolleri, panel: cetveldeki panonun plandaki sembolü, drawn: öbür şema öğeleri, unsure: sayılan ama emin olunamayan adet,
+ * xref: sayılmayan dış referans çizimleri, old: katmanı mevcut / sökülecek adlı olup sayılan semboller {katman → adet}
+ */
+export function diagramFilter(doc, list) {
+  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, panel: 0, sld: new Map(), drawn: new Map(), xref: new Set(), old: new Map(), legend: new Map() };
+  const skip = (e, box = null) => {
+    const k = kindOf(e, box), n = insertCount(e), add = (m) => { const b = effectiveBlockName(doc, e.name); m.set(b, (m.get(b) || 0) + n); };
+    if (k === 'diagram') { diag.n += n; add(diag.sld); } else if (k === 'drawn') add(diag.drawn); else if (k === 'legend') add(diag.legend); else if (k === 'panel') diag.panel += n; else if (k === 'unsure' && list.length) diag.unsure += n;
+    if (k === 'xref') diag.xref.add(e.name); else if ((!k || k === 'unsure') && !/^\*/.test(e.name) && OLD_LAYER.test(fold(e.layer))) diag.old.set(e.layer, (diag.old.get(e.layer) || 0) + n);
+    return !!k && k !== 'unsure';
+  };
+  return { diag, skip };
+}
+const symList = (m, T) => [...m].map(([k, n]) => `${n} × ${T(blockLabel(k))}`).join(', ');
+/** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; diag: diagramFilter */
+export const diagramNotes = ({ n, unsure, panel, sld, drawn, xref, old, legend }, T = tOut) => [
+  ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.'), { n, list: symList(sld, T) })] : []),
+  ...(drawn.size ? [T(N_('Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.'), { list: symList(drawn, T) })] : []),
+  ...(legend?.size ? [legendText(legend, T)] : []),
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
+  ...(xref?.size ? [T(N_('Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.'), { list: [...xref].join(', ') })] : []),
+  ...(old?.size ? [T(N_('DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.'), { list: [...old].map(([k, m]) => `${k} (${m})`).join(', ') })] : []),
+  ...(panel ? [T(N_('Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar "Dağıtım panosu" satırındadır.'), { n: panel })] : []),
 ];
+
+/** Çizimden aktarılmamış değişiklik (silinen / başka panoya geçen devre, değişen boy): kablo ve şalt adetleri cetvelden geldiği için eskidir */
+export function driftNotes(list, doc, T = tOut) {
+  const d = doc && list.length ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units ?? 4) }) : [];
+  return d.length ? [T(N_('DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.'), { note: driftNote(d, T) })] : [];
+}
+
+/** Eksik sayılan ya da adı kesitiyle uyuşmayan hatlar (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t. Adı yazılmamış beslemede 0 m kablosuz bağlantıdır */
+export function lineNotes(list, T = tOut) {
+  const diff = [], noLen = [];
+  for (const pn of list) {
+    for (const c of pn.circuits || []) {
+      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
+      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
+    }
+    if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
+    const f = pn.feeder;
+    if (f && !(+f.L > 0) && (lineName(f) || String(f.L ?? '').trim() !== '0')) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
+  }
+  return [
+    ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),
+    ...(noLen.length ? [T(N_('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.'), { list: noLen.join(', ') })] : []),
+  ];
+}
+
+/** Beslemenin miktar satırı var mı: adı yazılmamış ama boyu olan hat "(tanımsız)" adıyla sayılır (devrelerle aynı) */
+export const hasLine = (f) => !!(lineName(f) || +f?.L > 0);
 
 /**
  * @param {object[]} list pano listesi
@@ -47,66 +107,61 @@ export const diagramNotes = ({ n, unsure }, T = tOut) => [
 export function projectBoq(list, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
-  const cables = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map();
+  const cables = new Map(), titles = new Map(), mcb = new Map(), rcd = new Map(), rcbo = new Map(), mains = new Map(), spd = new Map();
+  const addCable = (c) => { const k = normCable(lineName(c)); if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, (+c.L || 0) * parallelCount(c)); };
   const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {
     const r = res.get(pn.name);
     pn.circuits.forEach((c, ci) => {
-      add(cables, normCable(lineName(c)), (+c.L || 0) * parallelCount(c));
+      addCable(c);
       const row = r?.rows[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      add(mcb, device(c.curve || 'B', In, three, c), 1);
       const k = rcdOf(c);
+      if (isRcbo(c, In)) { add(rcbo, tOut('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}', { c: `${c.curve || 'B'}${In ?? '?'}`, i: k.IdN, x: k.type, p: three ? '4P' : '2P' }), 1); return; }
+      add(mcb, device(c.curve || 'B', In, three, c), 1);
       if (k) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi {poles}', { idn: k.IdN, type: k.type, poles: three ? '4P' : '2P' }), 1);
     });
     for (const v of r?.rows || []) if (v.virtual) add(mcb, device(v.curve || 'C', v.InUsed, true, v), 1); // tali pano çıkış koruması
-    if (lineName(pn.feeder)) add(cables, normCable(lineName(pn.feeder)), (+pn.feeder.L || 0) * parallelCount(pn.feeder));
+    if (hasLine(pn.feeder)) addCable(pn.feeder);
     if (r?.main) add(mains, tOut('Pano ana şalteri 3x{In} A', { In: r.main }), 1);
     if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: pn.mainRcdType || 'A' }), 1);
+    if (spdOf(pn)) add(spd, tOut('Aşırı gerilim koruma cihazı (SPD) Tip {type}', { type: spdOf(pn).type }), 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });
-  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: k, qty: +v.toFixed(1), unit: 'm' });
+  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: titles.get(k), qty: round(v, 3), unit: 'm' });
   for (const [k, v] of [...mains].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
+  for (const [k, v] of [...spd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
+  for (const [k, v] of [...rcbo].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
-  const skip = new Set(), extNotes = [], diag = { n: 0, unsure: 0 };
+  const skip = new Set(), extNotes = [], D = doc && diagramFilter(doc, list);
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
-    const sym = new Map(), kindOf = diagramClassifier(doc, list);
+    const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
       if (!e || e.type !== 'INSERT') continue;
       const bn = effectiveBlockName(doc, e.name); // Ü2.10a: dinamik blok örneği kaynak adıyla
-      if (bn.startsWith('*') || skip.has(bn)) continue;
+      if (bn.startsWith('*') || skip.has(bn) || doc.blocks?.get(e.name)?._countTable) continue; // sayım tablosu malzeme değildir (count.js)
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
-      const dk = kindOf(e);
-      if (dk === 'diagram') { diag.n += n; continue; }
-      if (dk && list.length) diag.unsure += n;
+      if (D.skip(e)) continue;
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? srcOut(`${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}`) : lbl.get(bn) || bn;
       add(sym, name, n);
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
-  const diff = [], noLen = [];
-  for (const pn of list) {
-    for (const c of pn.circuits) {
-      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
-      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
-    }
-    if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(tOut('{no} beslemesi', { no: pn.name }));
-  }
   const notes = [
-    ...(diff.length ? [tOut('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.', { list: diff.join(', ') })] : []),
-    ...(noLen.length ? [tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') })] : []),
+    ...driftNotes(list, doc), ...lineNotes(list),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
-    ...diagramNotes(diag),
+    ...(rcbo.size ? [tOut('Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.')] : []),
+    ...(D ? diagramNotes(D.diag) : []),
     ...extNotes,
   ];
   return { rows, notes };

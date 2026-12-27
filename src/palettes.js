@@ -502,7 +502,9 @@ export function parseMacro(text) {
       if (/\^[Cc]/.test(pre[0])) steps.push({ t: 'cancel', line: lineNo });
       line = line.slice(pre[0].length).trim();
       if (!line) continue;
-    }
+    } else if (/^['_.-]*[A-Za-z0-9]+;/.test(line)) cui = true; // "'_zoom;_e;": ^C^C'siz menü makrosu
+    const mid = cui ? midCancel(line) : -1; // "…;^C^C_LINE;": kalanı ayrı makro satırıdır
+    if (mid > 0) { lines.splice(li, 0, { t: line.slice(mid), no: lineNo }); line = line.slice(0, mid).trimEnd(); }
     if (/^\$(?!M=)[A-Za-z]+\d*=/i.test(line)) { errors.push({ line: lineNo, msg: t('menü ifadeleri ($P=, $S= …) desteklenmez; yalnız $M= (DIESEL)') }); continue; }
     if (/\$M=/i.test(line) && (cui || /^\$M=/i.test(line))) {
       if (expandMacro(line, null).error) errors.push({ line: lineNo, msg: t('kapanmamış parantez') }); else steps.push({ t: 'diesel', src: line, line: lineNo });
@@ -532,6 +534,8 @@ export function parseMacro(text) {
   if (repeat && !steps.some((s) => s.t !== 'cancel')) errors.push({ line: 1, msg: t('komut boş') });
   return { steps, errors, repeat };
 }
+/** Belirteç dizisinin satır bilgisini (tokenize) dönüştürülmüş kopyaya taşır */
+export function withLines(from, to) { if (from.lines) Object.defineProperty(to, 'lines', { value: { ...from.lines, src: plainParen(from.lines.src) } }); return to; }
 /** DIESEL adımı → çalıştırılacak adımlar. İfadenin ürettiği LISP çalıştırılmaz (kaynakta yazılmış olmalı) */
 export function expandDieselStep(step, env) {
   const r = expandMacro(step.src, env); if (!r.text.trim()) return [];
@@ -540,9 +544,14 @@ export function expandDieselStep(step, env) {
   const lisp = p.steps.flatMap((s) => (s.t === 'lisp' || s.t === 'diesel' ? [s.src] : (s.tokens || []).filter((x) => x?.lisp).map((x) => x.lisp)));
   if (lisp.length && (!r.lispOk || lisp.some((x) => x.includes(VALUE_PAREN)))) throw new Error(t('DIESEL sonucu LISP ifadesi olarak çalıştırılmaz'));
   const txt = (x) => (typeof x === 'string' ? plainParen(x) : x);
-  return p.steps.filter((s) => s.t !== 'cancel').map((s) => ({ ...s, ...(s.t === 'word' ? { text: txt(s.text) } : s.tokens ? { tokens: s.tokens.map(txt) } : {}), line: step.line }));
+  return p.steps.filter((s) => s.t !== 'cancel').map((s) => ({ ...s, ...(s.t === 'word' ? { text: txt(s.text) } : s.tokens ? { tokens: withLines(s.tokens, s.tokens.map(txt)) } : {}), line: step.line }));
 }
 
+/** LISP ifadesi dışında, satır ortasındaki ilk "^C" (yoksa -1) */
+function midCancel(s) {
+  for (let i = 0; i < s.length; i++) { if (s[i] === '(') { const r = lispSpan(s, i); if (r.end > i) i = r.end - 1; } else if (i && s[i] === '^' && /c/i.test(s[i + 1] || '')) return i; }
+  return -1;
+}
 /** s[i]'den başlayan LISP ifade(ler)inin sonu: {end, depth, inStr} (yorum ve dizeler atlanır) */
 function lispSpan(s, i) {
   let depth = 0, inStr = false, end = i, started = false;
@@ -561,13 +570,14 @@ function lispSpan(s, i) {
 function tokenize(line, cui) {
   const toks = [];
   let cur = '', i = 0;
-  const isSep = (c) => c === ' ' || c === '\t' || (cui && c === ';');
+  const isSep = (c) => c === ' ' || c === '\t' || (cui && c === ';'), at = []; // at: belirtecin satırdaki yeri (yazı isteminde satırın / ";" bölümünün kalanı: src/cmdengine.js line)
+  const put = () => { const p = !cui && cur === '\\'; toks.push(p ? { pause: true } : cur); at.push(p ? ~(i - 1) : i - cur.length); };
   while (i < line.length) {
     const c = line[i];
     if (cur === '' && c === '(') {
       const r = lispSpan(line, i);
       if (r.depth !== 0 || r.inStr) return { error: r.inStr ? t('kapanmamış tırnak (")') : r.depth > 0 ? t('kapanmamış parantez') : t('fazladan ")"') };
-      toks.push({ lisp: line.slice(i, r.end) });
+      toks.push({ lisp: line.slice(i, r.end) }); at.push(~i);
       i = r.end;
       if (i < line.length && isSep(line[i])) i++;
       continue;
@@ -576,17 +586,18 @@ function tokenize(line, cui) {
       let j = i + 1, s = '';
       for (; j < line.length; j++) { if (line[j] === '"') { if (line[j + 1] === '"') { s += '"'; j++; continue; } break; } s += line[j]; }
       if (j >= line.length) return { error: t('kapanmamış tırnak (")') };
-      toks.push(s);
+      toks.push(s); at.push(~i);
       i = j + 1;
       if (i < line.length && isSep(line[i])) i++;
       else if (i < line.length) return { error: t('tırnaktan sonra boşluk bekleniyordu') };
       continue;
     }
-    if (cui && c === '\\') { if (cur !== '') { toks.push(cur); cur = ''; } toks.push({ pause: true }); i++; continue; }
-    if (isSep(c)) { toks.push(!cui && cur === '\\' ? { pause: true } : cur); cur = ''; i++; continue; }
+    if (cui && c === '\\') { if (cur !== '') { toks.push(cur); at.push(i - cur.length); cur = ''; } toks.push({ pause: true }); at.push(~i); i++; continue; }
+    if (isSep(c)) { put(); cur = ''; i++; continue; }
     cur += c; i++;
   }
-  if (cur !== '') toks.push(!cui && cur === '\\' ? { pause: true } : cur);
+  if (cur !== '') put();
+  Object.defineProperty(toks, 'lines', { value: { src: cui ? line.replace(/;/g, '\n') : line, at } });
   return { tokens: toks };
 }
 

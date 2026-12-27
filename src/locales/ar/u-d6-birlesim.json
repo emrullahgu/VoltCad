@@ -1,0 +1,3 @@
+{
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın": "يغذي هذه اللوحة أيضًا مصدر آخر في نموذج الشبكة (مولّد أو UPS أو محوّل)؛ نمط التشغيل الذي يغذيها فيه هذا المصدر غير موجود أو تعذّر حسابه — أدخل النمط باستخدام ISLETMEMODU وبيانات المصدر باستخدام AGMODELI أو استخدم RCD"
+}

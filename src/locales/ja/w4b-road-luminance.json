@@ -1,6 +1,6 @@
 {
-  "Bakım katsayısı 0 ile 1 arasında olmalı": "保守率は 0～1 の範囲である必要があります",
-  "Bakım katsayısı verilmedi, MF = 1 alındı": "保守率が指定されていないため、MF = 1 としました",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "保守率は 0～1 の範囲である必要があります",
+  "Bakım faktörü verilmedi, MF = 1 alındı": "保守率が指定されていないため、MF = 1 としました",
   "Gözlemci yönü +1 ya da −1 olmalı": "観測者の方向は +1 または −1 である必要があります",
   "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "観測者方向の配列の要素数（{n}）は車道の数（{m}）と等しい必要があります",
   "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "観測者の高さと距離は正の値である必要があります",

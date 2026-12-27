@@ -7,6 +7,7 @@
 import { analyze, normalizeState, DEFAULTS as HARM_DEFAULTS, LAYER as HARM_LAYER } from '../harmonics.js';
 import { coordinate, LAYER as PROT_LAYER } from '../mvprot.js';
 import { separationDistance, kcSimple, KM_TABLE } from '../lightning.js';
+import { lpsStale } from '../lightning/fresh.js';
 import { findingId, registerPack, getPack } from '../rules.js';
 import { CALC_CODES, harmFindings, protFindings, lpsFindings } from './calcfind.js';
 import { t } from '../i18n.js';
@@ -88,7 +89,7 @@ export function lpsCtxFindings(ctx) {
   if (st) {
     let sep = null;
     try { sep = separationDistance(lpsSepInputs(st)); } catch { sep = null; }
-    out = lpsFindings(st, sep).map((x) => finish(x, layerRefs(ctx, x.data?.layers)));
+    out = lpsFindings(st, sep, { stale: lpsStale(st, ctx?.doc) }).map((x) => finish(x, layerRefs(ctx, x.data?.layers)));
   }
   ctx._lpsF = out;
   return out;

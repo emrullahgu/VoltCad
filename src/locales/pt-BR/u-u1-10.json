@@ -170,7 +170,7 @@
   "İkinci çizgiyi seçin ya da köşe uygulamak için Shift ile seçin": "Selecione a segunda linha ou use Shift ao selecionar para aplicar o canto",
   "Kırpma modu seçeneğini girin": "Digite a opção do modo de aparar",
   "Polyline üzerinde komşu iki parça seçin": "Selecione dois segmentos adjacentes da polilinha",
-  "Polyline ile ayrı bir nesne arasında bu işlem desteklenmiyor (önce PEDIT Birleştir ya da PARÇALA)": "Esta operação não é suportada entre uma polilinha e um objeto separado (use antes PEDIT Unir ou EXPLODIR)",
+  "Polyline ile ayrı bir nesne arasında bu işlem desteklenmiyor (önce PEDIT Birleştir ya da PARÇALA)": "Esta operação não é suportada entre uma polilinha e um objeto separado (use antes PEDIT Unir ou EXPLODE)",
   "Geçerli ayarlar: Mod = KIRPMA, Yarıçap = {r}": "Configurações atuais: Modo = NÃO APARAR, Raio = {r}",
   "Uzunluk = {a}, Açı = {b}°": "Comprimento = {a}, Ângulo = {b}°",
   "Mesafe1 = {a}, Mesafe2 = {b}": "Dist1 = {a}, Dist2 = {b}",

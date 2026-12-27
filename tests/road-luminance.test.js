@@ -282,7 +282,7 @@ test('sonuç nesnesi standart baskısını taşır; uyarılar ve özet', () => {
   assert.equal(pr.standard, 'prEN 13201-3:2026');
   assert.ok(pr.warnings.some((w) => w.msgId.startsWith('prEN 13201-3:2026')));
   assert.ok(pr.warnings.some((w) => w.msgId.startsWith('r-tablosu değerleri')));
-  assert.ok(pr.warnings.some((w) => w.msgId.startsWith('Bakım katsayısı verilmedi')));
+  assert.ok(pr.warnings.some((w) => w.msgId.startsWith('Bakım faktörü verilmedi')));
   // seçenekle baskı ezilir
   assert.equal(computeLuminance(road(), types, lambertTable(0.1), { MF: 1, edition: 'prEN2026' }).edition, 'prEN2026');
 
@@ -313,8 +313,8 @@ test('geçersiz girdiler ileti kimliğiyle reddedilir', () => {
   const types = [{ id: 'T', ph: roadPh() }];
   const tb = lambertTable(0.1);
   const code = (fn) => { try { fn(); } catch (e) { return e.msgId ?? e.code; } return null; };
-  assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 0 })), 'Bakım katsayısı 0 ile 1 arasında olmalı');
-  assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1.2 })), 'Bakım katsayısı 0 ile 1 arasında olmalı');
+  assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 0 })), 'Bakım faktörü 0 ile 1 arasında olmalı');
+  assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1.2 })), 'Bakım faktörü 0 ile 1 arasında olmalı');
   assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, edition: '2003' })), 'Bilinmeyen standart baskısı: {v}');
   assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, outOfRange: 'x' })), 'Geçersiz tablo dışı kuralı: {v}');
   assert.equal(code(() => computeLuminance(road(), types, tb, { MF: 1, direction: 0 })), 'Gözlemci yönü +1 ya da −1 olmalı');

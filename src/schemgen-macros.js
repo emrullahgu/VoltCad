@@ -18,7 +18,7 @@
 import { CadDocument } from './document.js';
 import { SCHEM_SYMBOLS, SCHEM_AUX_SYMBOLS, ensureSymbolBlock } from './symbols.js';
 import { ensureData, setSheet } from './projstruct.js';
-import { setAttr } from './devices.js';
+import { setAttr, ATTR_PLACE, BN_TAG } from './devices.js';
 import { captureMacro } from './macros.js';
 import { ensurePotBlock, potDefEntity } from './schemnet.js';
 import { tOut, N_, getOutLang } from './i18n.js';
@@ -42,6 +42,12 @@ const PARAMS = [
   { key: 'P', label: N_('Güç'), default: '' },
   { key: 'IN', label: N_('Anma akımı'), default: '' },
 ];
+
+/**
+ * Öznitelik yerleri: DT sağ üstte, uç no sağ altta, aradaki satır yan kutbun çapraz referansınındır (CREF, ATTR_PLACE); 6 mm aralıklı
+ * kutuplarda da yazılar üst üste gelmez. KONTAKLAR görünmez.
+ */
+const PLACE = { ...ATTR_PLACE, DT: { local: [0.3, 0.3], halign: 0, valign: 2, height: 0.16 }, [BN_TAG]: { ...ATTR_PLACE[BN_TAG], local: [0.3, -0.3] } };
 
 /** Çizim kurucu: A3 sayfa P1, (ox, oy) kökünden göreli koordinatlar; baralar seçilmez (bağlantı noktası adları için) */
 function sheet(ox, oy, width) {
@@ -69,7 +75,7 @@ function drawer(pd, ox, oy) {
     sym(name, x, y, attrs = {}, extra = {}) {
       const sc = extra.scale || S;
       const e = { type: 'INSERT', layer: LAYER, colorIndex: 256, name, insertionPoint: P(x, y), xScale: sc, yScale: sc, rotation: extra.rotation || 0 };
-      for (const [k, v] of Object.entries(attrs)) setAttr(e, k, v);
+      for (const [k, v] of Object.entries(attrs)) setAttr(e, k, v, PLACE[k]);
       return add(e);
     },
     wire(...pts) {
@@ -131,8 +137,8 @@ export function buildDol() {
   d.wire([56, -70], [56, -75]);
   d.sym('VC_BOBIN', 56, -80, { DT: '-Q1', BN: 'A1-A2', KONTAKLAR: '3P+1NO' });
   d.wire([56, -85], [76, -85], [76, BUS.N]);
-  d.text('{$BASLIK}', 0, -100, 3);
-  d.text(tOut('Doğrudan yol verme · {$P} · {$IN}'), 0, -105);
+  d.text('{$BASLIK}', 0, -104, 3); // bobinin altındaki kontak görüntüsü (4 satır) y = −99,8'de biter
+  d.text(tOut('Doğrudan yol verme · {$P} · {$IN}'), 0, -109);
   return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET DOL yol verme'), start: 'dol', desc: N_('Motor koruma şalteri, kontaktör ve motor; başlat / durdur butonları ve mühürleme kontağı (VoltCAD jenerik örnek).') });
 }
 
@@ -179,8 +185,8 @@ export function buildStarDelta() {
   d.wire([112, -110], [112, -115]);
   d.sym('VC_BOBIN', 112, -120, { DT: '-Q3', BN: 'A1-A2', KONTAKLAR: '3P+1NC' });
   d.wire([64, -125], [124, -125], [124, BUS.N]);
-  d.text('{$BASLIK}', 0, -140, 3);
-  d.text(tOut('Yıldız / üçgen yol verme · {$P} · {$IN}'), 0, -145);
+  d.text('{$BASLIK}', 0, -144, 3); // kontak görüntüleri y = −139,8'de biter
+  d.text(tOut('Yıldız / üçgen yol verme · {$P} · {$IN}'), 0, -149);
   return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Y/D yol verme'), start: 'yd', desc: N_('Koruma şalteri, hat / yıldız / üçgen kontaktörleri, zaman rölesi ve karşılıklı kilitleme (VoltCAD jenerik örnek).') });
 }
 
@@ -261,7 +267,7 @@ export function buildFeederVariant({ phase = '3F', rcd: rcd0 = false, rcbo = fal
   }
   [...lines, ...(rcbo ? [['N', xN]] : [])].forEach(([, x], i) => d.sym('VC_KESICI_KUTUP', x, yB, { DT: '-F1', BN: `${2 * i + 1}-${2 * i + 2}` }));
   d.sym('VC_KORUMA_TETIK', 2, yB, { DT: '-F1', KONTAKLAR: rcbo ? (one ? '2P' : '4P') : one ? '1P' : '3P' });
-  if (rcbo) d.sym('VC_KAK_TETIK', 2, yB - 8, { DT: '-F1' });
+  if (rcbo) d.sym('VC_KAK_TETIK', 2, yB - 7, { DT: '-F1' }); // DT'si kontak görüntüsünün ilk satırının üstünde kalır
   for (const [, x] of lines) d.wire([x, yB - 5], [x, yB - 15]);
   d.wire([xPE, BUS.PE], [xPE, yB - 15]);
   [...lines.map(([, x]) => x), xN, xPE].forEach((x, i) => d.sym('VC_KLEMENS', x, yB - 20, { DT: '-X1', BN: String(i + 1) }));

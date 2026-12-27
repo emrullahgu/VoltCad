@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "Elemente aus Schaltplänen und Verteileransichten wurden nicht als Material gezählt: {list}. Material, das in keiner anderen Zeile steht, von Hand ergänzen.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Verteilername an {n} Zeichnungsobjekten aktualisiert (Symbole, Leitungswege, Beschriftungen). Früher platzierte Übersichtsschaltpläne, Stromkreislisten und Steigleitungsschemas tragen noch den alten Namen; bitte neu platzieren.",
+  "Pano adı: {from} → {to}": "Verteilername: {from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "In der Zeichnung sind noch {n} dem Verteiler \"{name}\" zugeordnete Symbole: löschen oder mit DEVRE einem anderen Verteiler zuordnen (TESISATDENETIM listet sie auf)"
+}

@@ -210,7 +210,7 @@ test('EXPORT kopyası çizimin adını, yolunu ve kayıt durumunu değiştirmez'
 
 test('web: FSA\'da ikinci Kaydet aynı dosyaya (reuse), kopya anahtarsız; başka biçim aynı tutamağa yazmaz', async () => {
   const calls = [];
-  const A = mk({ desktop: false, fileName: 'a.dwg', answers: ['DXF 2004 olarak kaydet'], platform: { save: async (o) => { calls.push(o); return { how: 'fsa', name: o.name }; } } });
+  const A = mk({ desktop: false, fileName: 'a.dwg', answers: ['DXF 2004 olarak kaydet', 'DXF R12 olarak kaydet'], platform: { save: async (o) => { calls.push(o); return { how: 'fsa', name: o.name }; } } }); // R12: birim kaybı bir kez sorulur
   A.draw();
   assert.equal(await A.saver.save(), true); A.draw(3); assert.equal(await A.saver.save(), true);
   assert.deepEqual(calls.map((c) => [c.name, c.key, c.reuse]), [['a_rev.dxf', 'dxf', false], ['a_rev.dxf', 'dxf', true]]);
@@ -280,7 +280,7 @@ test('kayıp özeti: R12 raporu paftaları, resimleri ve dönüştürülenleri s
   doc.layouts = [{ name: 'A3', entities: [LINE()], viewports: [] }];
   const r = r12Report(doc);
   assert.deepEqual([r.converted, r.layouts, r.images, r.lost], [{ MTEXT: 1 }, 1, 1, {}]);
-  const L = lossLines(r); assert.equal(L.lost.length, 2); assert.equal(L.changed.length, 1);
+  const L = lossLines(r); assert.equal(L.lost.length, 3, 'pafta, resim, çizim birimi'); assert.equal(L.changed.length, 1);
 });
 
 // ---------------------------------------------------------------- bağımsız inceleme (Ü2.5)

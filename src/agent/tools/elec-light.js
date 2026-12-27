@@ -138,7 +138,7 @@ export function emergencyCore(doc, input) {
   for (const f of res.unchecked || []) warnings.push(String(f.message || ''));
   if (res.ok == null) warnings.push(t('EN 1838 denetimi tamamlanamadı: yerleşimin uygunluğu kontrol edilemedi'));
   else if (!res.ok) warnings.push(t('Yerleşim tüm EN 1838 denetimlerini sağlamadı (bulgulara bakın)'));
-  warnings.push(t('Özerklik süresi, test ve kayıt EN 50172 ve Türkiye yangın yönetmeliği profiline göre ACILBELGE ile belgelenmelidir'));
+  warnings.push(t('Çalışma süresi, test ve kayıt EN 50172 ve Türkiye yangın yönetmeliği profiline göre ACILBELGE ile belgelenmelidir'));
   return { res, type, toM, assumptions, warnings, sources: srcs('em1838', 'em50172'), engine: ['src/light/emerg-auto.js placeEmergency', 'src/light/emergency.js evalRoute / antiPanic / emphasisCheck', 'src/light/illum.js'] };
 }
 

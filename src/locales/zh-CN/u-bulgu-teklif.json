@@ -1,0 +1,9 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag}：单价在批准后发生变化——已批准的 {qty} {unit} 的差额 {amount} 计入本期",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "合同币种为 {a}，工程量清单币种为 {b}：已批准的进度款或手动输入的金额无法换算，合同未更改。请将 MALIYET 的币种设为 {a} 后重新冻结。",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "所选价格表中没有定额编号“{poz}”：已使用“{list}”中相同编号条目的价格，请核对",
+  "Denetlenecek kalemler ({n})": "待核对的条目 ({n})",
+  "{n} satırda değer yok": {
+    "other": "{n} 行没有数值"
+  }
+}

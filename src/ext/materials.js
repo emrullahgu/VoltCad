@@ -309,7 +309,7 @@ export async function materialsDialog() {
           warnBox,
           h('h3', {}, t('Atama')),
           selInfo,
-          h('div', { class: 'row' }, btn(t('Seçili nesnelere ata'), () => assignSel(false)), btn(t('Seçimden kaldır'), () => assignSel(true)), btn(t('Seçili blokların tanımına ata'), assignBlocks)),
+          h('div', { class: 'row' }, btn(t('Seçili nesnelere ata'), () => assignSel(false)), btn(t('Seçili nesnelerden kaldır'), () => assignSel(true)), btn(t('Seçili blokların tanımına ata'), assignBlocks)),
           h('div', { class: 'row' }, patIn, roleSel, btn(t('Katman kuralı ekle / güncelle'), addRule)),
           h('div', { class: 'row' }, btn(t('Proje varsayılanı yap'), () => edit(t('Varsayılan malzeme'), (s) => setDefault(s, curId))), btn(t('Varsayılanı kaldır'), () => edit(t('Varsayılan malzeme'), (s) => setDefault(s, null)))))),
       rulesBox,

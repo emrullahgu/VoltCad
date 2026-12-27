@@ -53,7 +53,7 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
   özniteliği, `src/crossref.js`) telin devamıdır: sinyali de potansiyeli de sayfalar arasında birleştirir.
 - **Potansiyel:** sinyaller + cihaz içi aktarım + klemens köprüleri.
   - Aktaran türler: klemens, ana kontak, NO / NC / değişken kontak, butonlar. Bobin, lamba, motor aktarmaz (yüktür).
-    "Kontaklar aktarır" ayarı kapalıysa yalnız klemensler aktarır.
+    "Kontaklar ve butonlar potansiyel aktarır" ayarı kapalıysa yalnız klemensler aktarır.
   - Yıldız / üçgen ve ileri / geri yol vermede kontaklar farklı fazları tek potansiyel yapmaz: kontaklar arasındaki tel
     parçası en yakın fazın potansiyelini alır. Faz ile N / PE / DC arasında yüksüz (yalnız kontaklı) yol, tanımlı iki fazı
     doğrudan bağlayan tek kontak ve telle birleşen fazlar kısa devre bulgusudur.
@@ -114,7 +114,7 @@ Numara birimi **sinyaldir** (bir sinyalin tüm telleri aynı numarayı taşır).
 | Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç |
 
 Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel adı, `{S}` sayfa no, `{C}` sütun, `{R}` satır.
-"Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin başka potansiyelde yinelenen numarası yenilenir (özgün tel numarasını korur). "Yalnız seçili":
+"Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin yinelenen numarası yenilenir (özgün tel numarasını korur; klemensin iki yanı ve köprülü klemensler aynı numarayı taşıyabilir). Kablo tanımıyla birlikte kopyalanan teller kopya kabloya bağlanır. "Yalnız seçili":
 seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,
 telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)

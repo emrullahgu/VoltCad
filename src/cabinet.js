@@ -10,7 +10,7 @@
 // tarafından katalog içe aktarmayla (src/catalog-import.js) girilir.
 import { advice, busFinding, thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 // d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
-import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
+import { modelFromAnalysis, collisions25d, deviceHeights, lossExtras, heatDensity } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
 import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
@@ -41,7 +41,7 @@ export const REFS = {
   ip: 'IEC 60529 (IP kodu); IEC 61439-1:2011 md. 8.2.2 (muhafaza koruma derecesi)',
   ipMin: t('IEC 61439-1:2011 md. 8.2.2 / 8.4.2.3 (kapalı montajda en az IP2X / IPXXB)'),
   ik: 'IEC 62262 (IK kodu); IEC 61439-1:2011 md. 10.2.6 (mekanik darbe)',
-  temp: t('IEC 61439-1:2011 md. 10.10 (sıcaklık artışı doğrulaması); hesap: IEC TR 60890 (src/thermal.js)'),
+  temp: t('IEC 61439-1:2011 md. 10.10 (sıcaklık artışı doğrulaması); hesap: IEC TR 60890'),
   clash: t('Montaj açıklığı ve çakışma: üretici montaj talimatı (cihaz "clearance" alanı)'),
   fill: t('Kanal doluluğu = Σ π·d²/4 ÷ A_net (program kabulü; standart sınırı değildir)'),
 };
@@ -375,7 +375,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const count = pos(x.modules);
     const g = rec || (count ? dinDev(count) : { w: pos(x.W) ?? 35, h: pos(x.H) ?? DIN_H, d: pos(x.D) ?? DIN_D, modules: null, mount: x.mount === 'plate' ? 'plate' : 'rail', src: 'elle' });
     const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
-    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || tOut('Ek cihaz'), group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   });
   return out;
 }
@@ -741,7 +741,7 @@ export const FINDING_CODES = {
   'PANO.ISI': { severity: 'error', clause: REFS.temp, fix: t('Daha büyük muhafaza, havalandırma ya da soğutma (PANOISI önerileri)') },
   'PANO.FORM': { severity: 'unchecked', clause: REFS.form, fix: t('İç ayırma biçimini (1…4b) girin') },
   'PANO.IP': { severity: 'warning', clause: `${REFS.ip}; ${REFS.ipMin}`, fix: t('IP kodunu girin/düzeltin (ör. IP54)') },
-  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: 'IK darbe koruma kodunu girin (IK00…IK10)' },
+  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: t('IK darbe koruma kodunu girin (IK00…IK10)') },
   // d3c/cabcheck: cihaz yüksekliğine göre ısıl denetim (kod tanımı src/rules/cabinet.js)
   'PANO.ISI.CIHAZ': { severity: CABCHECK_CODES['PANO.ISI.CIHAZ'].severity, clause: CABCHECK_CODES['PANO.ISI.CIHAZ'].clause, fix: CABCHECK_CODES['PANO.ISI.CIHAZ'].fix },
 };
@@ -763,7 +763,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   const encList = (enclosures && enclosures.length ? enclosures : genericRecords().filter((r) => r.kind === 'ENCLOSURE'));
   const rating = ratingCheck(pn, res, pn ? panelRating(pn) : RATING_DEFAULTS);
   // d3c/cabcheck: katalog Pv (lookup) ve ek cihazların sabit kayıpları ısıl hesaba otomatik girer
-  const thOpts = { lookup: look, extra: extraLossRows([...cab.extra, ...(s.schem === false ? [] : schem?.devices || []).filter((x) => x.catalogId && !cab.extra.some((y) => y.tag === x.tag))], look) };
+  const thOpts = { lookup: look, extra: lossExtras(cab, schem, look) };
   let enc = null, selection = null, encRec = null;
   if (cab.mode === 'catalog' && cab.enclosureId) { encRec = look(cab.enclosureId); enc = enclosureOf(encRec); }
   if (!enc && cab.mode === 'manual') enc = manualEnclosure(cab.enclosure);
@@ -964,7 +964,7 @@ export function frontViewEntities(A, { k = 1, th = 5, title = null } = {}) {
   text(sub, 0, enc.H + th * 1.4, th * 0.8, LAYERS.legend);
   // lejant tablosu
   const lx = enc.W + 40 + th * 4, rh = th * 1.6;
-  const cols = [[0, tOut('Poz'), 12], [12, 'DT', 32], [44, tOut('Açıklama'), 110], [154, tOut('Modül'), 18], [172, tOut('Adet'), 16]];
+  const cols = [[0, tcOut('pano', 'Poz'), 12], [12, 'DT', 32], [44, tOut('Açıklama'), 110], [154, tcOut('pano', 'Modül'), 18], [172, tOut('Adet'), 16]];
   const tw = 188;
   let ly = enc.H;
   text(tOut('LEJANT'), lx, ly + th * 0.6, th, LAYERS.legend);
@@ -996,7 +996,7 @@ export function summaryLines(A) {
   if (R?.InA) out.push(`Σ Inc·RDF = ${fmtNOut(R.sumMax, 1)} A ${R.okInA ? '≤' : '>'} InA = ${fmtNOut(R.InA, 0)} A (RDF ${fmtNOut(R.rdfDist, 2)})`);
   if (R?.IkA) out.push(`Ik3 = ${fmtNOut(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtNOut(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtNOut(R.Ipk, 1)} kA` : ''}`);
   else if (R?.IkLow) out.push(tOut('Kısa devre dayanımı: {v}', { v: R.okIcw === false || R.okIcc === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ') }) + ` — Ik3 ?, Ik ≥ U0/Ze = ${fmtNOut(R.IkLow, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.Icc ? `, Icc = ${fmtNOut(R.Icc, 1)} kA` : ''}`);
-  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }));
+  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }) + (A.thermal.r.okDev == null ? ` — ${tOut('KONTROL EDİLEMEDİ')}` : ''));
   return out;
 }
 

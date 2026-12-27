@@ -1,0 +1,9 @@
+{
+  " — önceki sonucun {n} nesnesi kaldırıldı (geri alınabilir)": {
+    "one": " — rimosso {n} oggetto del risultato precedente (annullabile)",
+    "many": " — rimossi {n} di oggetti del risultato precedente (annullabile)",
+    "other": " — rimossi {n} oggetti del risultato precedente (annullabile)"
+  },
+  "Hesap sonucu yazısı": "Testo del risultato di calcolo",
+  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu patlatın.": "Elenco dei simboli (legenda) non conteggiato: {list}. Se i suoi simboli sono apparecchi o materiali reali, esplodere il blocco."
+}

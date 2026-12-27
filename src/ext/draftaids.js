@@ -4,7 +4,7 @@
 import { registerCommand, registerAction } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { parseOnOff, parseSnapGridOpt, parseSnapType, parseSnapStyle } from '../tracking.js';
-import { t } from '../i18n.js';
+import { t, decimalSep } from '../i18n.js';
 
 registerCommand(['SNAP', 'SN', 'ADIMYAKALAMA'], 'snapcmd');
 registerAction('snapcmd', (ed) => snapCmd(ed));
@@ -14,7 +14,7 @@ registerCommand(['ORTHO', 'DIKMOD'], 'orthocmd');
 registerAction('orthocmd', (ed) => orthoCmd(ed));
 
 const ctxOf = (ed) => ({ editor: ed, app: ed.app, doc: ed.doc });
-const fmtN = (v) => String(+(+v).toFixed(6)).replace('.', ',');
+const fmtN = (v) => String(+(+v).toFixed(6)).replace('.', decimalSep());
 const sv = (ed, n, v) => SYSVARS.set(n, v, { ctx: ctxOf(ed), source: 'command' });
 const gv = (ed, n) => SYSVARS.get(n, ctxOf(ed));
 async function ask(ed, prompt) { try { return await ed.ask('string', prompt); } catch { return null; } } // Esc → null

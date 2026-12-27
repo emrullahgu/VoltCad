@@ -343,6 +343,6 @@ export async function buildRevisionPdf(r, meta = {}) {
     D.table([{ t: tOut('Rev.'), w: 14 }, { t: tOut('Tarih'), w: 24 }, { t: tOut('Açıklama'), w: 70 }, { t: tOut('Hazırlayan'), w: 30 }, { t: tOut('Kontrol'), w: 36 }],
       hist.map((h) => [str(h.rev), dateOut(h.date), str(h.desc), str(h.by), str(h.checked)]), { pt: 8 });
   }
-  D.para(tOut('Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz. Ayrıntı: docs/features/eplanrules.md.'), 7.5, { color: '0.4 0.4 0.45' });
+  D.para(tOut('Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.'), 7.5, { color: '0.4 0.4 0.45' });
   return D.build();
 }

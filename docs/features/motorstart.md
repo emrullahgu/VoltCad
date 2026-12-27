@@ -25,8 +25,8 @@ Kaynak: "Diğer araçlar" araştırma belgesi §2.2.5 ve §8.1 satır 2e-5; SIMA
 | `MOTORKALKIS` | `MOTORKALKIŞ`, `MOTORKALKISI`, `MOTORKALKIŞI`, `MOTORSTART` | Sağ paneldeki "Motor kalkışı" sekmesini açar ve hesaplar (etüt ayarlarını projede oluşturur) |
 | `MOTORKALKISCSV` | `MOTORKALKIŞCSV`, `MOTORSTARTCSV` | Sonuçları CSV (noktalı virgül, ondalık virgül) olarak kaydeder |
 
-Araçlar menüsünde "Motor kalkışı (gerilim çökmesi, sıralı kalkış) — MOTORKALKIS", Dışa aktar menüsünde "Motor kalkışı
-sonuçları (CSV)…" öğesi vardır. LISP: `(vc:motorstart-dip "ADP/1")` motorun tek başına kalkışında uçtaki çökmeyi [%],
+`Hesap → Motor ve sürücü` menüsünde "Motor kalkışı (gerilim çökmesi, sıralı kalkış)" öğesi vardır. "Motor kalkışı
+sonuçları (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir. LISP: `(vc:motorstart-dip "ADP/1")` motorun tek başına kalkışında uçtaki çökmeyi [%],
 `(vc:motorstart-worst)` tüm durumlardaki en büyük bara çökmesini [%] döndürür.
 
 ### Sekme

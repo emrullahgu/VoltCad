@@ -22,5 +22,5 @@
     "many": "Fichier corrompu ou trop complexe : la géométrie de {v} éléments a été tronquée",
     "other": "Fichier corrompu ou trop complexe : la géométrie de {v} éléments a été tronquée"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "la correspondance du motif a pris trop de temps — spécification non évaluée"
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "la correspondance du motif a pris trop de temps — spécification non évaluable"
 }

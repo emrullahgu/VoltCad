@@ -25,5 +25,5 @@
     "many": "Plik jest uszkodzony lub zbyt złożony: skrócono geometrię {v} elementów",
     "other": "Plik jest uszkodzony lub zbyt złożony: skrócono geometrię {v} elementu"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "dopasowywanie wzorca trwało zbyt długo — nie oceniono specyfikacji"
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "dopasowywanie wzorca trwało zbyt długo — nie można ocenić specyfikacji"
 }

@@ -8,7 +8,7 @@ import {
   parseUndoOption, parseControlOption, parseOnOff, undoBegin, undoEnd, undoMark, undoBack, undoNumber, hasMark, setUndoControl,
   isGroupOpen, undoCtl,
 } from '../undomem.js';
-import { t, tn, decimalSep } from '../i18n.js';
+import { t, tn, decimalSep, tc } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerAction('undoopts', (ed) => ed.run('undoprompt')); // editor.js kancası: yazılan UNDO
@@ -65,7 +65,7 @@ export function undoTool(ed) {
     refresh() {
       if (mode === 'main') tt.prompt = t('UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M)/Geri(B)] <1>: ({doc})', { doc: statusText(ed.doc) });
       else if (mode === 'control') tt.prompt = t('UNDO Denetim — [Tümü(A)/Hiçbiri(N)/Bir(O)] <Tümü>:');
-      else if (mode === 'auto') tt.prompt = t('UNDO Otomatik — [Açık(ON)/Kapalı(OFF)] <{v}>:', { v: undoSettings.auto ? t('Açık') : t('Kapalı') });
+      else if (mode === 'auto') tt.prompt = t('UNDO Otomatik — [Açık(ON)/Kapalı(OFF)] <{v}>:', { v: undoSettings.auto ? t('Açık') : tc('ayar', 'Kapalı') });
       else tt.prompt = t('UNDO Geri — İşaret yok: HER ŞEY geri alınacak. Tamam mı? [Evet(E)/Hayır(H)] <E>:');
       ed.setPrompt(tt.prompt);
     },

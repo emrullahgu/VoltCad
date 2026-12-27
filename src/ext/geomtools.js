@@ -139,6 +139,7 @@ export function boundaryTool(ed) {
       if (/^(G|U|GERI|UNDO)$/.test(v)) { if (!picks.pop()) msg(ed, t('Geri alınacak seçim yok')); tool.refresh(); return true; }
       return false;
     },
+    undoStep: () => gapTolEnter(tool, () => tool.refresh()) || tool.onValue('U'), // Ctrl+Z / Geri al düğmesi
     finish() {
       if (gapTolEnter(tool, () => tool.refresh())) return; // T alt isteminde Enter: değer korunur, BO sürer
       if (!picks.length) { ed.finishTool(); return; }
@@ -269,12 +270,13 @@ export function wipeoutTool(ed) {
         return false;
       }
       if (tool.phase === 'pts') {
-        if (/^(G|U|GERI|UNDO)$/.test(v) && tool.pts.length) { tool.pts.pop(); tool.refresh(); return true; }
+        if (/^(G|U|GERI|UNDO)$/.test(v) && tool.pts.length) { tool.pts.pop(); ed.lastPoint = tool.pts.at(-1); tool.refresh(); return true; }
         if (!tool.pts.length && /^(P|POLYLINE)$/.test(v)) { tool.phase = 'pline'; tool.refresh(); return true; }
         if (!tool.pts.length && /^(C|F|CERCEVE|CERCEVELER|FRAMES)$/.test(v)) { tool.phase = 'frames'; tool.refresh(); return true; }
       }
       return false;
     },
+    undoStep: () => (tool.phase === 'pts' ? tool.onValue('U') : false),
     finish() {
       if (tool.phase === 'pts') {
         if (!tool.pts.length) { tool.phase = 'pline'; tool.refresh(); return; }
@@ -447,9 +449,9 @@ export function measureGeomTool(ed) {
       const v = up(s);
       // alt seçenekler önce (ör. Ç: mesafede çoklu nokta, alanda çıkar)
       if (tool.mode === 'dist' && tool.pts.length === 1 && !tool.multi && RX.multi.test(v)) { tool.multi = true; tool.refresh(); return true; }
-      if (tool.mode === 'dist' && tool.multi && RX.undo.test(v)) { tool.pts.pop(); if (!tool.pts.length) tool.multi = false; tool.refresh(); return true; }
+      if (tool.mode === 'dist' && tool.multi && RX.undo.test(v)) { tool.pts.pop(); ed.lastPoint = tool.pts.at(-1); if (!tool.pts.length) tool.multi = false; tool.refresh(); return true; }
       if (tool.mode === 'area') {
-        if (tool.phase === 'pts' && RX.undo.test(v)) { tool.pts.pop(); if (!tool.pts.length) tool.phase = 'start'; tool.refresh(); return true; }
+        if (tool.phase === 'pts' && RX.undo.test(v)) { tool.pts.pop(); ed.lastPoint = tool.pts.at(-1); if (!tool.pts.length) tool.phase = 'start'; tool.refresh(); return true; }
         if (tool.phase !== 'pts') {
           if (RX.obj.test(v)) { tool.phase = 'obj'; tool.refresh(); return true; }
           if (RX.add.test(v)) { tool.areaMode = 1; tool.phase = 'start'; tool.refresh(); msg(ed, t('Ekle modu — toplam {value}', { value: areaText(ed, total.total) })); return true; }
@@ -465,6 +467,7 @@ export function measureGeomTool(ed) {
       if (RX.area.test(v)) { tool.setMode('area'); return true; }
       return false;
     },
+    undoStep: () => tool.onValue('U'),
     finish(exit = false) {
       if (!exit) {
         if (tool.mode === 'dist' && tool.multi && tool.pts.length >= 2) { tool.pts = []; tool.multi = false; tool.refresh(); return; }

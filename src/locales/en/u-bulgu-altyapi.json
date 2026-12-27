@@ -1,0 +1,13 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "The manually entered Iz′ = {iz} A belonged to the previous cable and was deleted. For aluminium conductors and cables not in the table, enter the new value.",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "Transformer overloaded: demand of the supplied panelboards ({list}) {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "Transformer rating could not be checked: demand of the supplied panelboards ({list}) {S} kVA > Sr {Sr} kVA; active power {P} kW, the result depends on power factor correction",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "Select a larger transformer, reduce the load or define the second transformer with AGMODELI",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "Check the loading with power factor correction using YUKAKISI, or select a larger transformer",
+  "{n} sembol linye güzergâhının dışında": "{n} symbol(s) not on the circuit route",
+  "güzergâh pano sembolüne varmıyor": "the route does not reach the panelboard symbol",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L is not the actual line length; redraw the route with DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Symbols not reached by the route",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "The routes drawn by the program reach all symbols of their circuits.",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "Saved busbar setting \"{bus}\" no longer exists in the model (panelboard deleted or renamed)"
+}

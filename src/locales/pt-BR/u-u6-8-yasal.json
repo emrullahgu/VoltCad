@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "Todos os registros de aceite, leitura e consentimento neste dispositivo serão excluídos. Os textos serão solicitados novamente ao comprar ou criar uma conta. Esta ação não pode ser desfeita.",
   "Yasal kayıtlar silindi": "Registros legais excluídos",
   "Kayıtları sil": "Excluir registros",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "Os textos legais são rascunhos ou estão incompletos: não é possível vender (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "Os textos legais são rascunhos ou estão incompletos: não é possível vender.",
   "Onayla ve ödemeye geç": "Confirmar e ir para o pagamento",
   "Onayla ve devam et": "Confirmar e continuar",
   "Okudum: {title}": "Li: {title}",
@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "Sua confirmação é registrada neste dispositivo com a versão do texto, o resumo do conteúdo, o número do pedido e o horário.",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "Não foi possível criar o registro de confirmação; a operação foi interrompida.",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "Não foi possível gravar o registro de confirmação neste dispositivo (armazenamento bloqueado ou cheio); ele é mantido somente nesta sessão.",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Os registros são mantidos neste dispositivo: versão do texto, resumo do conteúdo e horário. Não são gravados no desenho. O registro dos textos que você confirma ao criar uma conta ou comprar também é enviado à sua conta VoltCAD."
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Os registros são mantidos neste dispositivo: versão do texto, resumo do conteúdo e horário. Não são gravados no desenho. O registro dos textos que você confirma ao criar uma conta ou comprar também é enviado à sua conta VoltCAD.",
+  "antet\u0004Zorunlu": "Obrigatório"
 }

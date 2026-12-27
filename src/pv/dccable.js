@@ -23,7 +23,7 @@ export const CABLE_DATA = CABLE_JSON;
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır) */
 export const CABLE_REFS = {
   iz: t('IEC 62548-1:2023 kablo akım değerleri (madde no. doğrulanmalı); IEC 60364-7-712:2017 712.523 (doğrulanmalı)'),
-  table: t('EN 50618 Ek A — H1Z2Z2-K akım taşıma (gösterge veri, doğrulanmalı: data/pv/cable-en50618.json)'),
+  table: t('EN 50618 Ek A — H1Z2Z2-K akım taşıma (gösterge veri, doğrulanmalı)'),
   group: t('IEC 60364-5-52 Tablo B.52.17 (gruplama katsayısı)'),
   vd: t('Tasarım ölçütü (kullanıcı sınırı; standart sınırı değildir). Proje yönetmeliği / işveren şartnamesi ayrıca denetlenir'),
   r: t('IEC 60228 sınıf 5 kalaylı bakır, 20 °C en büyük DC direnci'),

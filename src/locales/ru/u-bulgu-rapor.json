@@ -1,0 +1,9 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "Акт выполненных работ № {no}: валюта отличается от валюты предыдущего периода ({a} → {b}) — в накопительных суммах складываются разные валюты",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "Отчёт не выбран — отметьте хотя бы один отчёт в окне RAPORLAR",
+  "rapor seçilmedi (RAPORLAR)": "отчёт не выбран (RAPORLAR)",
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: не удалось определить жилы (тип «{type}»)",
+  "Malzeme listesi (katalog + DT)": "Спецификация материалов (каталог + DT)",
+  "{no} No'lu — {date}": "№ {no} — {date}",
+  "tarihsiz": "без даты"
+}

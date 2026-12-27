@@ -1,6 +1,6 @@
 {
-  "Bakım katsayısı 0 ile 1 arasında olmalı": "يجب أن يكون معامل الصيانة بين 0 و1",
-  "Bakım katsayısı verilmedi, MF = 1 alındı": "لم يُعطَ معامل الصيانة، اعتُمد MF = 1",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "يجب أن يكون معامل الصيانة بين 0 و1",
+  "Bakım faktörü verilmedi, MF = 1 alındı": "لم يُعطَ معامل الصيانة، اعتُمد MF = 1",
   "Gözlemci yönü +1 ya da −1 olmalı": "يجب أن يكون اتجاه المراقب +1 أو −1",
   "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "عدد عناصر مصفوفة اتجاه المراقب ({n}) يجب أن يساوي عدد طرق المركبات ({m})",
   "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "يجب أن يكون ارتفاع المراقب ومسافته موجبين",

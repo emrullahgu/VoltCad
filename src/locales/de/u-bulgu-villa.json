@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "Überspannungsschutzeinrichtung (SPD) Typ {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "RCD-Typ nach Lastart und Erdungssystem wählen",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: Erzeugung mit 0 angesetzt (ungünstigster Lastfall); Fälle mit Erzeugung und Ladung werden mit GESBAGLANTI berechnet",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "AC-System in GESDC {sys}, im Projekt {proj}: TT-Prüfung nicht möglich — Feld „System“ im GESDC-Fenster korrigieren",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "Erzeugungs- oder Ladestrom überschreitet den Schutz der Zuleitung",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "Schutz und Kabel der Zuleitung nach dem Wechselrichterstrom vergrößern oder Wechselrichter-/Ladeleistung begrenzen",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — Strom {I} A > Schutz In = {In} A"
+}

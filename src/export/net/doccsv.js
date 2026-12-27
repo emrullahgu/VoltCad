@@ -20,7 +20,7 @@
 //   unevaluated  değerlendirilmeyen cihazlar: seçicilik çiftlerinde yer almayan şalterler ve nedeni
 import { SOURCE_KINDS, branchType, natural } from '../../net/model.js';
 import { deviceLabel, MODELS } from '../../tcc/devices.js';
-import { N_, t, tOut, tcOut, numLocale, getOutLang } from '../../i18n.js';
+import { N_, t, tOut, tcOut, numLocale, localeNum, getOutLang } from '../../i18n.js';
 import { csvRow, csvCellQ } from '../../csvout.js';
 // CSV dosyaya yazılır: başlık ve hücre metinleri tOut (belgenin çıktı dili). Şemadaki Türkçe etiketler ileti kimliğidir
 // (N_ ile işaretli); başlık satırı docHeaders/docCsv'de çevrilir, şema dondurulmuş veri olarak kalır.
@@ -33,7 +33,7 @@ export const DOC_CSV_SCHEMA = Object.freeze({
     title: N_('Kategorize cihaz listesi'),
     columns: [
       ['category', N_('Kategori')], ['id', N_('Kimlik')], ['label', N_('Cihaz')], ['bus', N_('Bara')], ['feeds', N_('Beslediği')], ['role', N_('Rol')],
-      ['poles', N_('Kutup')], ['normal', N_('Normal durum')], ['locked', N_('Kilit')], ['type', N_('Cihaz tipi')], ['In', 'In (A)'], ['data', N_('Cihaz verisi kaynağı')], ['note', N_('Not')],
+      ['poles', N_('Kutup')], ['normal', N_('Normal durum')], ['locked', N_('Kilitli')], ['type', N_('Cihaz tipi')], ['In', 'In (A)'], ['data', N_('Cihaz verisi kaynağı')], ['note', N_('Not')],
     ],
   },
   settings: {
@@ -53,7 +53,7 @@ export const DOC_CSV_SCHEMA = Object.freeze({
   cables: {
     title: N_('Bara / kablo listesi'),
     columns: [
-      ['id', N_('Dal')], ['kind', N_('Tür')], ['from', N_('Başlangıç')], ['to', N_('Bitiş')], ['medium', N_('Ortam')], ['cable', N_('Kablo / tip')], ['n', N_('Paralel')], ['S', 'S (mm²)'],
+      ['id', N_('Dal')], ['kind', N_('Tür')], ['from', N_('Başlangıç düğümü')], ['to', N_('Bitiş')], ['medium', N_('İletim ortamı')], ['cable', N_('Kablo / tip')], ['n', N_('Paralel')], ['S', 'S (mm²)'],
       ['Spe', 'PE (mm²)'], ['mat', N_('İletken')], ['L', 'L (m)'], ['Ib', 'Ib (A)'], ['In', 'In (A)'], ['switches', N_('Şalterler')], ['note', N_('Not')],
     ],
   },
@@ -71,7 +71,7 @@ export const DOC_CSV_KINDS = Object.keys(DOC_CSV_SCHEMA);
 /** Listenin başlık satırı (sütun etiketleri) */
 export const docHeaders = (kind) => (DOC_CSV_SCHEMA[kind]?.columns || []).map((c) => tOut(c[1]));
 
-const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 const kA = (v) => (v == null ? '' : nf(v / 1000, 3));
 
 /**
@@ -105,9 +105,9 @@ export function csvHeader(text) {
 // CAT değerleri sıralama anahtarıdır (CAT_ORDER); satıra yazılırken tOut ile çevrilir
 const CAT = { incomer: N_('Kaynak giriş şalteri'), coupling: N_('Kuplaj şalteri'), feeder: N_('Tali pano besleme şalteri'), main: N_('Pano ana şalteri'), circuit: N_('Devre koruma cihazı') };
 const CAT_ORDER = ['Kaynak', ...Object.values(CAT)];
-const ROLE_TR = { incomer: N_('giriş'), coupling: N_('kuplaj'), feeder: N_('besleme'), main: N_('ana'), circuit: N_('devre') };
+const ROLE_TR = { incomer: N_('kaynak girişi'), coupling: N_('kuplaj'), feeder: N_('besleme'), main: N_('ana'), circuit: N_('devre') };
 const roleText = (role) => (ROLE_TR[role] ? tOut(ROLE_TR[role]) : role);
-const stateTr = (s) => (s === 'open' ? tOut('açık') : tOut('kapalı'));
+const stateTr = (s) => (s === 'open' ? tcOut('şalter', 'açık') : tcOut('şalter', 'kapalı'));
 /** Cihaz verisi kaynağı hücresi: çözücünün 'yok' işareti çevrilir, diğer kaynak adları (katalog / proje) olduğu gibi */
 const srcText = (s) => (s === 'yok' ? tOut('yok') : s);
 const nodeName = (M, id) => M.nodes.get(id)?.name ?? id ?? '';
@@ -130,7 +130,7 @@ export function deviceRows(M, { resolver = null } = {}) {
   for (const sid of M.sources) {
     const n = M.nodes.get(sid), p = n.params || {};
     const buses = (M.adj.get(sid) || []).map((b) => nodeName(M, M.branches.get(b).b)).join(', ');
-    rows.push({ category: tOut('Kaynak'), id: sid, label: n.name, bus: buses, feeds: buses, role: n.role === 'backup' ? tOut('yedek') : tOut('asıl'), poles: '', normal: '', locked: '', type: SOURCE_KINDS[n.srcKind] || n.srcKind, In: nf(p.Sr ? (p.Sr * 1000) / (Math.sqrt(3) * (p.Ur ?? p.Un ?? 400)) : null, 1), data: n.project ? tOut('proje kaynağı') : tOut('ağ modeli (AGMODELI)'), note: `${n.earthing}${p.Sr ? ` · Sr ${nf(p.Sr, 0)} kVA` : ''}` });
+    rows.push({ category: tcOut('elektrik', 'Kaynak'), id: sid, label: n.name, bus: buses, feeds: buses, role: n.role === 'backup' ? tOut('yedek') : tOut('asıl'), poles: '', normal: '', locked: '', type: SOURCE_KINDS[n.srcKind] || n.srcKind, In: nf(p.Sr ? (p.Sr * 1000) / (Math.sqrt(3) * (p.Ur ?? p.Un ?? 400)) : null, 1), data: n.project ? tOut('proje kaynağı') : tOut('ağ modeli (AGMODELI)'), note: `${n.earthing}${p.Sr ? ` · Sr ${nf(p.Sr, 0)} kVA` : ''}` });
   }
   const sws = [...M.switches.values()].sort((a, b) => CAT_ORDER.indexOf(CAT[a.role]) - CAT_ORDER.indexOf(CAT[b.role]) || natural(a.id, b.id));
   for (const sw of sws) {
@@ -213,7 +213,7 @@ export function cableRows(M, { panelRes = null, resolver = null } = {}) {
 
 /** Seçicilik çifti satırları (dimension.selectivitySummary çıktısı) */
 export function selectivityRows(pairs = []) {
-  return (pairs || []).map((p) => ({ bus: p.pano, up: p.up, down: p.down, level: p.level, Is: p.Is == null ? '' : Number.isFinite(p.Is) ? kA(p.Is) : '∞', Ikmax: kA(p.Ikmax), text: p.text || '' }));
+  return (pairs || []).map((p) => ({ bus: p.pano, up: p.upOut ?? p.up, down: p.downOut ?? p.down, level: p.level, Is: p.Is == null ? '' : Number.isFinite(p.Is) ? kA(p.Is) : '∞', Ikmax: kA(p.Ikmax), text: p.textOut || p.text || '' }));
 }
 
 /** Seçicilik çiftlerinin kapsadığı şalter kimlikleri */

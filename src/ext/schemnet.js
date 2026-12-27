@@ -26,12 +26,12 @@ import { schemModel, schemRows, SCHEMNET_PACK, setCatalogLookup } from '../schem
 import { setAttr, pinChanges, symbolSize } from '../devices.js';
 import { commitAcross } from '../multicommit.js';
 import { schemBomRows, plcBomRows } from '../schembom.js';
-import { labelFollowChanges } from '../wirelabels.js';
+import { labelFollowChanges, cableFollowChanges } from '../wirelabels.js';
 import { setBomProvider } from '../reports.js';
 import { newUid } from '../uid.js';
 import { newId } from '../editor.js';
 import { lookup as catalogLookup } from './catalog.js';
-import { t, tn, tOut, parseNum } from '../i18n.js';
+import { t, tn, tOut, parseNum, tc, tcOut } from '../i18n.js';
 import { sayi } from '../karar.js';
 
 // ---------------------------------------------------------------- kalıcılık, kurallar, raporlar (DOM'suz)
@@ -90,6 +90,7 @@ registerTxHook({
     return ch.length ? ch : undefined;
   },
 });
+registerTxHook({ after: (doc, changes) => { const ch = cableFollowChanges(doc, changes); return ch.length ? ch : undefined; } }); // kopyalanan devrenin telleri kopya kabloya
 registerReportSource('terminals', {
   get label() { return tOut('Klemens planı'); }, rows: (ctx) => rowsFor(ctx).terminals,
   get fields() { return F([['strip', tOut('Klemens dizisi')], ['no', tOut('Klemens')], ['level', tOut('Seviye')], ['kind', tOut('Tür')], ['bridge', tOut('Köprü')], ['inner', tOut('İç bağlantı')], ['outer', tOut('Dış bağlantı')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['potential', tOut('Potansiyel')], ['plug', tOut('Fiş')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
@@ -97,17 +98,17 @@ registerReportSource('terminals', {
 });
 registerReportSource('cables', {
   get label() { return tOut('Kablo listesi'); }, rows: (ctx) => rowsFor(ctx).cables,
-  get fields() { return F([['dt', tOut('Kablo')], ['type', tOut('Tip')], ['from', tOut('Kaynak')], ['to', tOut('Hedef')], ['length', tOut('Uzunluk (m)')], ['cores', tOut('Damar')], ['used', tOut('Kullanılan')], ['free', tOut('Boş')], ['shield', tOut('Ekran')], ['partId', tOut('Katalog')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
+  get fields() { return F([['dt', tOut('Kablo')], ['type', tOut('Tip')], ['from', tcOut('tel ucu', 'Kaynak')], ['to', tcOut('tel ucu', 'Hedef')], ['length', tOut('Uzunluk (m)')], ['cores', tcOut('sayı', 'Damar')], ['used', tOut('Kullanılan')], ['free', tOut('Boş')], ['shield', tOut('Ekran')], ['partId', tOut('Katalog')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
   get note() { return tOut('Çizimde kablo tanımı (KABLO) yok.'); },
 });
 registerReportSource('cablecores', {
   get label() { return tOut('Kablo damar planı'); }, rows: (ctx) => rowsFor(ctx).cablecores,
-  get fields() { return F([['cable', tOut('Kablo')], ['type', tOut('Tip')], ['core', tOut('Damar')], ['color', tOut('Renk')], ['roleLabel', tOut('İşlev')], ['potential', tOut('Potansiyel')], ['wire', tOut('Tel no')], ['from', tOut('Kaynak')], ['to', tOut('Hedef')], ['used', tOut('Kullanılıyor')]]); },
+  get fields() { return F([['cable', tOut('Kablo')], ['type', tOut('Tip')], ['core', tOut('Damar')], ['color', tOut('Renk')], ['roleLabel', tOut('İşlev')], ['potential', tOut('Potansiyel')], ['wire', tOut('Tel no')], ['from', tcOut('tel ucu', 'Kaynak')], ['to', tcOut('tel ucu', 'Hedef')], ['used', tOut('Kullanılıyor')]]); },
   get note() { return tOut('Çizimde kablo tanımı (KABLO) yok.'); },
 });
 registerReportSource('wires', {
   get label() { return tOut('Tel listesi'); }, rows: (ctx) => rowsFor(ctx).wires,
-  get fields() { return F([['no', tOut('Tel no')], ['from', tOut('Kaynak')], ['to', tOut('Hedef')], ['potential', tOut('Potansiyel')], ['color', tOut('Renk')], ['cs', tOut('Kesit (mm²)')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
+  get fields() { return F([['no', tOut('Tel no')], ['from', tcOut('tel ucu', 'Kaynak')], ['to', tcOut('tel ucu', 'Hedef')], ['potential', tOut('Potansiyel')], ['color', tOut('Renk')], ['cs', tOut('Kesit (mm²)')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
   get note() { return tOut('Tel katmanlarında tel yok (POTANSIYEL → ayarlar).'); },
 });
 
@@ -364,7 +365,7 @@ async function termDialog() {
     const td = (tt) => h('td', { style: 'padding:1px 6px' }, tt == null ? '' : String(tt));
     const draw = () => {
       const s = strips[+pick.value];
-      if (!s) { box.replaceChildren(h('p', { class: 'muted' }, t('Çizimde klemens yok. Semboller → sema → "Klemens" yerleştirin; DT (-X1) ve numara (BN) verin.'))); return; }
+      if (!s) { box.replaceChildren(h('p', { class: 'muted' }, t('Çizimde klemens yok. Semboller → Şema → "Klemens" yerleştirin; DT (-X1) ve numara (BN) verin.'))); return; }
       box.replaceChildren(h('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' },
         h('tr', {}, ...[t('No'), t('Sv.'), t('Tür'), t('Köprü'), t('İç'), t('Dış'), t('Kablo'), t('Damar'), t('Potansiyel'), t('Adres')].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
         ...terminalRows([s]).map((r) => h('tr', {}, td(r.no), td(r.level), td(r.kind), td(r.bridge), td(r.inner), td(r.outer), td(r.cable), td(r.core), td(r.potential), td(r.address)))));
@@ -381,7 +382,7 @@ async function termDialog() {
     const opt = (v) => (v.trim() === '' ? undefined : v.trim() === '-' ? '' : v.trim());
     f.append(h('h2', {}, t('Klemens dizileri (KLEMENS)')),
       h('p', { class: 'muted' }, t('{n} dizi · {n2} klemens · seçili {n3}', { n: strips.length, n2: strips.reduce((s, x) => s + x.terminals.length, 0), n3: selFns.length })),
-      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('Dizi'), pick), box,
+      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, tc('klemens', 'Dizi'), pick), box,
       h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' }, t('Numarala: başlangıç'), start, h('label', { class: 'row', style: 'gap:4px' }, missing, t('yalnız boşlar')),
         h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ act: 'num', strip: +pick.value, start: +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
       h('h3', {}, t('Seçili klemenslere uygula ({n})', { n: selFns.length })),
@@ -416,7 +417,7 @@ async function cableDialog() {
   const res = await sized(H, '720px', (f, resolve, close) => {
     const td = (tt) => h('td', { style: 'padding:1px 6px' }, tt == null ? '' : String(tt));
     const table = h('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' },
-      h('tr', {}, ...[t('Kablo'), t('Tip'), t('Kaynak'), t('Hedef'), t('Damar'), t('Uzunluk'), t('Adres')].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
+      h('tr', {}, ...[t('Kablo'), t('Tip'), tc('tel ucu', 'Kaynak'), tc('tel ucu', 'Hedef'), t('Damar'), t('Uzunluk'), t('Adres')].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
       ...rows.map((r) => h('tr', {}, td(r.dt), td(r.type), td(r.from), td(r.to), td(r.cores), td(r.length ?? ''), td(r.address))));
     const target = h('select', {}, h('option', { value: 'new' }, t('Yeni kablo')), ...M.cables.map((c, i) => h('option', { value: String(i) }, `${c.full || c.dt || c.key} — ${c.type || '?'}`)));
     const dt = h('input', { placeholder: '-W1', style: 'width:90px' });
@@ -509,7 +510,7 @@ async function wirePropDialog() {
   const ws = selectedWires(sn, H);
   if (!ws.length) {
     const match = layerMatcher(settingsOf(modelDoc()).wireLayers);
-    const any = [...(H.editor.sel || [])].some((id) => H.doc.items.get(id)?.e && ['LINE', 'LWPOLYLINE', 'POLYLINE'].includes(H.doc.items.get(id).e.type) && !isWire(H.doc.items.get(id).e, match));
+    const any = [...(H.editor.sel || [])].some((id) => H.doc.items.get(id)?.e && ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE'].includes(H.doc.items.get(id).e.type) && !isWire(H.doc.items.get(id).e, match));
     H.toast(any ? t('TELOZELLIK: seçili çizgiler tel katmanında değil (POTANSIYEL → tel katmanları)') : t('TELOZELLIK: tel seçin'), true);
     return;
   }

@@ -1,0 +1,13 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "Der von Hand eingegebene Wert Iz′ = {iz} A gehörte zum vorherigen Kabel und wurde gelöscht. Bei Aluminiumleitern und nicht tabellierten Kabeln den neuen Wert eingeben.",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "Transformator überlastet: Leistungsbedarf der versorgten Verteiler ({list}) {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "Transformatorleistung nicht prüfbar: Leistungsbedarf der versorgten Verteiler ({list}) {S} kVA > Sr {Sr} kVA; Wirkleistung {P} kW, das Ergebnis hängt von der Kompensation ab",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "Größeren Transformator wählen, Last verringern oder den zweiten Transformator mit AGMODELI festlegen",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "Auslastung mit Kompensation über YUKAKISI prüfen oder größeren Transformator wählen",
+  "{n} sembol linye güzergâhının dışında": "{n} Symbol(e) außerhalb der Leitungstrasse",
+  "güzergâh pano sembolüne varmıyor": "die Trasse erreicht das Verteilersymbol nicht",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L ist nicht die tatsächliche Leitungslänge; Trasse mit DEVRE neu zeichnen)",
+  "Güzergâhın uğramadığı semboller": "Von der Trasse nicht erreichte Symbole",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Die vom Programm gezeichneten Trassen erreichen alle Symbole ihrer Stromkreise.",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "Gespeicherte Sammelschieneneinstellung „{bus}“ ist im Modell nicht mehr vorhanden (Verteiler gelöscht oder umbenannt)"
+}

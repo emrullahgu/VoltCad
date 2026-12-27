@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "External references are written with their file path only, their contents are not included in the file: {list}. If the contents are needed, bind them first (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "the drawing has no unit, route lengths were not transferred to the schedule: choose the unit with UNITS and update again, or enter L by hand",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "The drawing has no unit: trunking / conduit lengths were written assuming 1 unit = 1 mm; choose the unit with UNITS",
+  "DİKKAT: {text}.": "CAUTION: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "the old route without symbols was deleted and a new one drawn (undo: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "External reference drawings were not counted as material: {list}. The symbols inside them are not in this quantity list.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "CAUTION: symbols on layers whose names indicate existing or to-be-removed installations were also counted: {list}. Subtract them if they are not new material.",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "The unit of \"{name}\" has changed ({v} → {v1}); the insertion scale was kept. If the plan appears at the wrong size, scale the insertion by {k} with SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "External reference turned into an ordinary block: {list}",
+  "{n} sembol linye güzergâhının dışında": "{n} symbol(s) not on the circuit route",
+  "güzergâh pano sembolüne varmıyor": "the route does not reach the panelboard symbol",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L is not the actual line length; redraw the route with DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Symbols not reached by the route",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "The routes drawn by the program reach all symbols of their circuits.",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "circuits whose symbols are away from their route ({list}): L is not valid, redraw the route with DEVRE"
+}

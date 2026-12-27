@@ -9,8 +9,13 @@
   "Dokunmatik jestler: kapalı": "Gesti touch: disattivati",
   "Büyüteç: araçta her dokunuşta": "Lente: a ogni tocco durante uno strumento",
   "Büyüteç: araçta uzun basınca": "Lente: con pressione prolungata durante uno strumento",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Selezione: {n} oggetto (pressione prolungata: aggiungi / rimuovi)", "many": "Selezione: {n} oggetti (pressione prolungata: aggiungi / rimuovi)", "other": "Selezione: {n} oggetti (pressione prolungata: aggiungi / rimuovi)" },
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "one": "Selezione: {n} oggetto (pressione prolungata: aggiungi / rimuovi)",
+    "many": "Selezione: {n} oggetti (pressione prolungata: aggiungi / rimuovi)",
+    "other": "Selezione: {n} oggetti (pressione prolungata: aggiungi / rimuovi)"
+  },
   "Büyüteç iptal edildi — nokta konmadı": "Lente annullata — nessun punto inserito",
   "Dokunmatik gezinme": "Navigazione touch",
-  "Sığdır": "Zoom estensioni"
+  "Sığdır": "Zoom estensioni",
+  "kâğıt\u0004Sığdır": "Adatta"
 }

@@ -233,7 +233,7 @@ export function propsFromStyle(st, { h0 = 2.5, units = 4 } = {}) {
   const txt = s.DIMTXT > 0 ? s.DIMTXT * sc : h0 > 0 ? h0 : 2.5;
   const p = {
     _dimTxt: txt, _dimAsz: s.DIMASZ > 0 ? s.DIMASZ * sc : txt,
-    _prec: s.DIMDEC >= 0 ? s.DIMDEC : units === 4 ? 0 : 2, _aprec: s.DIMADEC, _dsep: s.DIMDSEP, _tick: s.DIMTSZ > 0,
+    _prec: s.DIMDEC >= 0 ? s.DIMDEC : autoPrec(units), _aprec: s.DIMADEC, _dsep: s.DIMDSEP, _tick: s.DIMTSZ > 0,
     _lfac: s.DIMLFAC, _suffix: suffixOf(s.DIMPOST), styleName: s.name,
   };
   if (s.DIMEXO > 0) p._dimExo = s.DIMEXO * sc;
@@ -329,6 +329,24 @@ export function restyleChanges(doc, tbl, { renames = [], touched = [], update = 
     if (k && hot.has(k.toUpperCase())) applyStyleToDim(x, tbl[k], e._dovr, o);
     return x.styleName !== e.styleName || !sameProps(x, e) ? x : null;
   };
+  return everywhere(doc, next);
+}
+const autoPrec = (units) => (units === 4 ? 0 : 2);
+/**
+ * Çizim birimi değişince hane sayısı otomatik (DIMDEC −1) olan ölçülerin alacağı hâl: mm çizimde 0, ötekilerde 2 hane (yoksa metreye
+ * çevrilen planda 4,50 m "5", 0,10 m duvar "0" yazılı kalır). Hanesi stilde ya da ölçüde verilmiş olanlar değişmez.
+ * @param {number} dec stil tablosu kurulmamış çizimde tek stilin hane sayısı (−1 otomatik)
+ */
+export function autoPrecChanges(doc, from, to, dec = -1) {
+  const a = autoPrec(from), b = autoPrec(to), tbl = doc._dimStyles?.tbl;
+  return everywhere(doc, (e) => {
+    if (a === b || !isStyledDim(e) || e._prec !== a || e._dovr?.DIMDEC !== undefined) return null;
+    const k = tbl && e.styleName ? findName(tbl, e.styleName) : null, d = k ? tbl[k].DIMDEC : !e.styleName || e.styleName === 'VOLTCAD' ? dec : 0; // VOLTCAD: stil tablosu kurulmadan çizilen ölçü (editor.js dimProps)
+    return d < 0 ? { ...clone(e), _prec: b } : null;
+  });
+}
+/** next(e) → yeni hâl ya da null; model, bütün paftalar ve blok tanımları */
+function everywhere(doc, next) {
   const per = new Map(), blocks = [];
   let n = 0;
   const scan = (d) => {
@@ -376,6 +394,22 @@ export function applyCurrentChanges(doc, ids, o = {}) {
   }
   return out;
 }
+/** Gösterilen metni belirleyen özellikler → stil değişkeni */
+const VALUE_PROPS = { _lfac: 'DIMLFAC', _prec: 'DIMDEC', _aprec: 'DIMADEC', _dsep: 'DIMDSEP', _suffix: 'DIMPOST' };
+const sameVal = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b)) : a === b);
+/**
+ * Ölçünün üstünde duran ama stilinden de _dovr'undan da gelmeyen değerler (eski dosya, stil güncellenmeden değişmiş) → geçersiz
+ * kılmalar. Yoksa yazı yüksekliği gibi ilgisiz bir değişiklik ölçülen değeri sessizce değiştirirdi.
+ */
+function strayValues(e, st, o) {
+  const p = propsFromStyle({ ...st, ...normalizeOverrides(e._dovr) }, o), out = {};
+  for (const [k, v] of Object.entries(VALUE_PROPS)) {
+    if (e[k] === undefined || sameVal(e[k], p[k])) continue;
+    if (k === '_lfac' && e._dassoc?.r?.some((r) => r?.f != null)) continue; // pencere oranı: src/layout/transdim.js kendisi uygular
+    out[v] = k === '_suffix' ? postOf(e[k]) : e[k];
+  }
+  return out;
+}
 /** Seçili ölçülerde geçersiz kılma (DIMOVERRIDE): vars = {DIMTXT: 5} ya da clear → değişiklikler */
 export function overrideDimsChanges(doc, ids, vars, { clear = false, ...o } = {}) {
   const tbl = styleTable(doc), out = [];
@@ -383,7 +417,7 @@ export function overrideDimsChanges(doc, ids, vars, { clear = false, ...o } = {}
     const e0 = doc.items.get(id)?.e, e = styled(doc, e0);
     if (!e) continue;
     const base = tbl[findName(tbl, e.styleName)] || styleFromDim(e, e.styleName || STANDARD);
-    const ovr = clear ? {} : { ...(e._dovr || {}), ...normalizeOverrides(vars) };
+    const ovr = clear ? {} : { ...(e._dovr || {}), ...strayValues(e, base, o), ...normalizeOverrides(vars) };
     const x = applyStyleToDim(clone(e), base, ovr, o);
     if (!tbl[findName(tbl, e.styleName)]) x.styleName = e.styleName; // tabloda olmayan (eski) stil adı korunur
     out.push({ id, before: clone(e0), after: x });

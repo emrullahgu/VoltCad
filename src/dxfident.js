@@ -117,6 +117,7 @@ export function freshIdentity(doc, e, opts = {}) {
   id(e, true);
   if (e._pass && typeof e._pass === 'object') { e._pass = { ...e._pass }; delete e._pass.sig; }
   delete e._seq; delete e._bh; // SEQEND ve tarama sınırı bağı özgününündür
+  delete e._sonuc; // hesap sonucu sahipliği özgün yüzeyindir (src/written.js)
   if (POLY_V.has(e.type)) for (const v of e.vertices || []) if (v?.handle || v?._pass) { delete v.handle; if (v._pass) { v._pass = { ...v._pass }; delete v._pass.sig; } }
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') { id(a); if (a._pass && typeof a._pass === 'object') { a._pass = { ...a._pass }; delete a._pass.sig; } }
   return e;

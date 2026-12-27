@@ -1,0 +1,3 @@
+{
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın": "ネットワークモデルの別の電源 (発電機、UPS、変圧器) もこの分電盤に給電しますが、その電源が給電する運転モードがないか、計算できませんでした — ISLETMEMODU で運転モードを、AGMODELI で電源データを入力するか、RCD を使用してください"
+}

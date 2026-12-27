@@ -6,7 +6,7 @@
 import { findingId, registerPack, getPack } from '../rules.js';
 import { auditDrawing } from '../atex-zones.js';
 import { normalizeState, sourceWarnings, ZONES, CLAUSES, EXT_KEY } from '../atex.js';
-import { t } from '../i18n.js';
+import { t, decimalSep } from '../i18n.js';
 
 export const ATEX_CODES = {
   'EX.EPL': { severity: 'error', title: t('Ekipman koruma düzeyi (EPL) bölgenin gerektirdiğinden düşük'), clause: CLAUSES['EX.EPL'], fix: t('Bölge 0/1/2 için en az Ga/Gb/Gc, Bölge 20/21/22 için en az Da/Db/Dc EPL\'li ekipman seçin (KATALOG / EXISARET)'), fixCmd: 'EXLISTE' },
@@ -47,7 +47,7 @@ export function atexFindings({ entities = [], project = null, lookup = lookupFn 
   }
   for (const s of st?.sources || []) {
     for (const z of s.zones) if (z.est && !z.est.verified) {
-      out.push({ code: 'EX.TAHMIN', severity: 'warning', key: `${s.id}|${z.zone}`, message: t('Kaynak {id}{v1}: {v2} yayılımı {v3} m basitleştirilmiş tahminden ({v4}) — doğrulanmadı', { id: s.id, v1: s.name ? ` ${s.name}` : '', v2: ZONES[z.zone].label, v3: String(+(+z.r_m).toFixed(2)).replace('.', ','), v4: z.est.method || 'serbest jet' }) });
+      out.push({ code: 'EX.TAHMIN', severity: 'warning', key: `${s.id}|${z.zone}`, message: t('Kaynak {id}{v1}: {v2} yayılımı {v3} m basitleştirilmiş tahminden ({v4}) — doğrulanmadı', { id: s.id, v1: s.name ? ` ${s.name}` : '', v2: ZONES[z.zone].label, v3: String(+(+z.r_m).toFixed(2)).replace('.', decimalSep()), v4: z.est.method || 'serbest jet' }) });
     }
     for (const w of sourceWarnings(s)) out.push({ code: 'EX.KAYNAK', severity: 'warning', key: `${s.id}|${w.slice(0, 40)}`, message: t('Kaynak {id}{v1}: {w}', { id: s.id, v1: s.name ? ` ${s.name}` : '', w }) });
   }

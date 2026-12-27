@@ -2,7 +2,7 @@
 // Üçgen ağı yayı kirişle örnekler; buradaki değerler gerçek yay / elips üzerinden hesaplanır. DOM yok.
 //   ∫∫ u^a·r^b dA = ∮ u^(a+1)/(a+1)·r^b dr (Green); kenar başına 16 noktalı Gauss–Legendre, yaylar en çok 45° dilimle
 //   (düz kenarda polinom, yayda ~1e-15 göreli hata). Döndürme: hacim = θ·∫r dA (Pappus), yan yüz = θ·∮r ds.
-import { regionLoops, isNativeRegion } from '../region.js';
+import { regionLoops, isNativeRegion, combineLoops, loopArea, reverseLoop, OPS } from '../region.js';
 import { getElevation, isProfile } from '../model3d.js';
 import { ringArea } from './mesh.js';
 import { pointInRing } from './rings.js';
@@ -111,6 +111,39 @@ export function extrudeProps(e, h) {
     volume: V, area: 2 * A + per * H, centroid: [o[0] + cx, o[1] + cy, x.z + h / 2],
     inertia: [yy + zz, -xy, 0, -xy, xx + zz, 0, 0, 0, xx + yy], bbox: [b[0], b[1], Math.min(x.z, x.z + h), b[2], b[3], Math.max(x.z, x.z + h)],
   };
+}
+
+/**
+ * Döndürme profili uygun mu — gerçek eğriler üzerinden, bölüm sayısından bağımsız (kaba çokgen ekseni kesen yayı kaçırır).
+ * 'cross': bir halka ekseni keser · 'overlap': eksenin iki yanındaki parçalar aynı hacmi iki kez süpürür · null: uygun
+ */
+export function revolveFault(e, p0, p1, angle) {
+  const x = exactLoops(e);
+  if (!x) return null;
+  const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), w = [-(p1[1] - p0[1]) / L, (p1[0] - p0[0]) / L];
+  const dist = (p) => (p[0] - p0[0]) * w[0] + (p[1] - p0[1]) * w[1], side = [];
+  for (const { edges } of x.loops) {
+    let lo = Infinity, hi = -Infinity;
+    const add = (p) => { const d = dist(p); lo = Math.min(lo, d); hi = Math.max(hi, d); };
+    for (const E of edges) {
+      add(E.at(0)); add(E.at(1));
+      if (!E.curved) continue;
+      const { M, m, a0, w: sw } = E.curved, per = TAU / Math.abs(sw);
+      for (const h of [0, Math.PI]) { // eksene teğet noktalar
+        let s = (Math.atan2(m[0] * w[0] + m[1] * w[1], M[0] * w[0] + M[1] * w[1]) + h - a0) / sw;
+        s -= Math.floor(s / per) * per;
+        if (s <= 1) add(E.at(s));
+      }
+    }
+    if (Math.min(-lo, hi) > 1e-6 * (hi - lo)) return 'cross';
+    side.push(hi > -lo);
+  }
+  // aynı yandaki parçalar ayrıktır; karşı yandakiler yarım turdan sonra birbirinin yerine gelir
+  if (!isNativeRegion(e) || Math.abs(angle) <= Math.PI * (1 + 1e-9) || side.every((s) => s === side[0])) return null;
+  const all = regionLoops(e).filter((lp) => loopEdges(lp.map((p) => [p.x, p.y, p.b])).length), A = all.filter((_, i) => side[i]);
+  const B = all.filter((_, i) => !side[i]).map((lp) => reverseLoop(lp.map((p) => { const d = 2 * dist([p.x, p.y]); return { x: p.x - d * w[0], y: p.y - d * w[1], b: -p.b }; })));
+  const area = (l) => Math.abs(l.reduce((s, lp) => s + loopArea(lp), 0));
+  return area(combineLoops(A, B, OPS.INTERSECT)) > 1e-6 * Math.min(area(A), area(B)) ? 'overlap' : null;
 }
 
 /** Döndürme (eksen p0→p1, XY düzleminde; açı radyan, sağ el kuralı). Profil ekseni kesiyorsa null */

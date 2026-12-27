@@ -44,7 +44,7 @@ Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarı�
 - Açı kısıtı yönsüz çizgiler arasındadır: hedef `{±v, ±(180°−v)}` içinden mevcut duruma en yakını seçilir (çizgi ters dönmez).
 - **DELCONSTRAINT** (`KISITSIL`): seçili nesnelerin tüm kısıtlarını (simetri çizgisi olarak kullanıldıkları dahil) kaldırır. Yerleşik **DELCON** tıklama aracı eskisi gibi çalışır.
 - **KISITDURUM** (`CONSTRAINTSTATUS`, `GCSTATUS`): kısıt listesi, değer, nesneler, durum (renkli), "Seç" düğmesi; çözücü bilgisi (PlaneGCS / yedek ve yükleme hatası).
-- Menü: "Parametrik ▾" altında yeni türler, AUTOCONSTRAIN, parametre yöneticisi ve kısıt durumu; "Araçlar ▾" altında da parametre yöneticisi ve kısıt durumu.
+- Menü: yeni türler `Parametrik → Geometrik kısıtlamalar` ve `Parametrik → Boyutsal kısıtlamalar` altında; AUTOCONSTRAIN, parametre yöneticisi ve kısıt durumu doğrudan `Parametrik` menüsündedir. `Parametrik` şeridinde de bulunurlar; yalnız GCMIDPOINT, GCPOINTONOBJECT, DCHORIZONTAL ve DCVERTICAL şeritte yoktur.
 
 ## DOF ve çelişki teşhisi + renkli gösterim
 - **Sayısal teşhis** (çözücüden bağımsız, her iki motorda aynı sonuç): bileşenin kısıt Jacobian'ı merkezi farkla hesaplanır (seyrek: her parametre için yalnız o nesneye başvuran kısıtlar yeniden değerlendirilir); satırlar en büyük öğeye göre ölçeklenip kısıt sırasıyla **seyrek artımlı Gauss eleme** (SparseRank) ile tabana eklenir (ilk sürümde yoğun Gram–Schmidt; bkz. constraints2-fix.md). Tabana yeni yön katmayan (indirgenmiş satırın en büyük öğesi ≤ 10⁻⁷) kısıt **bağımlıdır**.
@@ -109,7 +109,9 @@ Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarı�
 - Yay ölçüsü olarak yalnız yay açıklığı (tek yay açısı) ve yarıçap/çap desteklenir; yay uzunluğu kısıtı yoktur. Elips, spline, yaylı polyline parçası çizgi kısıtı alamaz (köşeleri alabilir).
 - Referans (sürülmeyen) boyutsal kısıt yoktur: gereksiz boyutsal kısıt eklenmez (AutoCAD bunu "referans ölçü" yapmayı önerir).
 - Kısıtlar pafta (kâğıt alanı) dokümanında çalışır ama yalnız model alanındaki kısıtlar kaydedilir.
-- Polyline'ın köşe sayısı değişirse (köşe silme/ekleme) köşe/parça indeksli kısıtlar kayabilir ya da geçersizleşir (gri gösterilir, çözümde yok sayılır).
+- Polyline'ın köşe sırası değişince (YUVARLA, PAH, köşe ekleme / silme, ters çevirme) kısıtlar köşeyi ve kenarı yeni sırasında izler. Kalmayan köşenin kısıtları ile kısalan kenarın uzunluk / eşitlik kısıtları kalkar ve sayısı bildirilir. Ters çevrilen çizgide ve aynalanan yayda uç başvuruları yer değiştirir.
+- Boyu değişmeden döndürülen nesnede yatay / düşey kısıtlar 90°'de öbür eksene geçer, başka açıda kalkar (bildirilir).
+- Çizgi (LINE) uçları YUVARLA ile kısalınca uzunluk kısıtı sürer ve çizgiyi eski boyuna uzatır; önce kısıtı kaldırın.
 - Teşhis sayısal türeve dayanır: tekil konumlarda (ör. çakışan iki noktanın tam üstünde, sıfır uzunluklu çizgi) sonuç güvenilmez olabilir.
 - Yerleşik DELCON tıklama aracı simetri çizgisi başvurusunu görmez; bunun için DELCONSTRAINT kullanın.
 - PlaneGCS yüklenemezse (ör. eski tarayıcıda WASM yok) yedek çözücü daha yavaş ve büyük sistemlerde daha az sağlamdır; KISITDURUM diyaloğu yükleme hatasını gösterir.

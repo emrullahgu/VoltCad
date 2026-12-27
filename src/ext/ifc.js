@@ -21,10 +21,12 @@ import { CATEGORIES } from '../ifc/model.js';
 import { underlayEntities, underlayLayers, encodeIfcTag, decodeIfcTag, fmtTr } from '../ifc/underlay.js';
 import { roomsFromSummary, areaCheck } from '../ifc/spaces.js';
 import { sampleIfc } from '../ifc/sample.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc, numLocale } from '../i18n.js';
 import { girilen } from '../karar.js';
 
 export const LAYER_3D = 'IFC-3B';
+/** Eleman türünün arayüz adı (model.js'teki etiketler yalnız işaretlidir) */
+const catLabel = (k) => (k === 'window' ? tc('bina', 'Pencere') : CATEGORIES[k] ? t(CATEGORIES[k].label) : k);
 const CUT_CATS_DEFAULT = Object.entries(CATEGORIES).filter(([, c]) => c.cut).map(([k]) => k);
 
 registerSysvar('IFCKESITKOT', {
@@ -217,7 +219,7 @@ export function removeModel(m, { H = getHost() } = {}) {
 
 // ---------------------------------------------------------------- arayüz
 
-const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 function pickFile() {
   const desk = typeof window !== 'undefined' ? window.desktop : null;
   if (desk?.openFile) return desk.openFile([{ name: t('IFC modeli'), extensions: ['ifc'] }]).then((f) => (f ? { name: f.name, data: new Uint8Array(f.data) } : null));
@@ -233,7 +235,7 @@ function pickFile() {
 function summaryLines(m) {
   const S = m.summary;
   const c = S.counts;
-  const cats = Object.entries(c.byCat || {}).map(([k, n]) => `${CATEGORIES[k]?.label || k} ${n}`).join(', ');
+  const cats = Object.entries(c.byCat || {}).map(([k, n]) => `${catLabel(k)} ${n}`).join(', ');
   const un = Object.entries(S.stats?.unsupported || {}).slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(', ');
   const ap = Object.entries(S.stats?.approx || {}).slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(', ');
   return [
@@ -267,10 +269,10 @@ export function storeyDialog(m, H = getHost()) {
       ...summaryLines(m).map((tt) => h('p', { class: 'muted' }, tt)),
       h('label', {}, t('Kat'), sel),
       h('div', { class: 'row' }, h('label', {}, t('Kesit yüksekliği (kat kotunun üstü, m)'), zIn), h('label', {}, t('Yerleşim'), place)),
-      h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...checks.map(({ cb, c }) => h('label', { class: 'chk' }, cb, `${c.label} (${c.layer})`))),
+      h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...checks.map(({ key, cb, c }) => h('label', { class: 'chk' }, cb, `${catLabel(key)} (${c.layer})`))),
       h('label', { class: 'chk' }, only, t('Yalnız bu kata bağlı elemanlar (kesiti geçen diğer katların elemanları hariç)')),
       h('label', { class: 'chk' }, labels, t('Mahal adı ve alanı yazılsın (IFC-MAHAL)')),
-      h('label', { class: 'chk' }, rooms, t('Mahaller oda modeli olarak verilsin (RADYOZITE, ARMOTO … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)')),
+      h('label', { class: 'chk' }, rooms, t('Mahaller oda modeli olarak verilsin (RADYOZITE, ARMYERLES … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)')),
       h('label', { class: 'chk' }, show3d, t('3B görünümde referans model gösterilsin (IFC-3B katmanı)')),
       h('p', { class: 'note' }, tn('Altlık kilitli IFC-* katmanlarına yazılır; aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. Ölçek: 1 m = {v} çizim birimi.', k0, { v: fmtN(k0, 3) })),
       h('div', { class: 'actions' },
@@ -292,7 +294,7 @@ export async function applyStoreyChoice(m, r, H = getHost()) {
   const st = m.summary.storeys.find((s) => s.gid === r.storey);
   const z = Number.isFinite(r.h) ? st.elevation + r.h : null;
   const res = await cutStorey(m, { storey: r.storey, z, cats: r.cats, labels: r.labels, onlyStorey: r.onlyStorey, H });
-  const parts = Object.entries(res.counts).map(([k2, n]) => `${CATEGORIES[k2]?.label || k2} ${n}`).join(', ');
+  const parts = Object.entries(res.counts).map(([k2, n]) => `${catLabel(k2)} ${n}`).join(', ');
   const nRooms = m.rooms ? ifcRooms(docOf(H)).filter((x) => x.model === m.id && x.storey === r.storey && x.room).length : 0;
   say(tn('IFC kat kesiti ({name}, z = {v} m): {ents} nesne — {v2}{v3}{v4}{v5}', res.ents, { name: res.storey.name, v: fmtTr(res.z, 2), ents: res.ents, v2: parts || t('kesişen eleman yok'), v3: m.rooms ? tn(' · {nRooms} oda', nRooms, { nRooms }) : '', v4: res.open ? tn(' · {open} açık kesit (açık ağ)', res.open, { open: res.open }) : '', v5: res.warnings.length ? ' · ' + res.warnings.join('; ') : '' }));
   return res;
@@ -301,7 +303,7 @@ export async function applyStoreyChoice(m, r, H = getHost()) {
 /** Dosya baytlarından içe aktarma akışı */
 export async function importBytes(name, bytes, { reuse = null, H = getHost() } = {}) {
   const t0 = Date.now(), doc = docOf(H);
-  H?.toast?.(t('{name} yükleniyor (işçide)…', { name }));
+  H?.toast?.(t('{name} yükleniyor (arka planda)…', { name }));
   let lastPct = -1;
   const m = await loadIfc(name, bytes, { reuse, H, onProgress: (p) => { const pct = Math.round((p.frac || 0) * 100); if (pct >= lastPct + 25) { lastPct = pct; H?.toast?.(`IFC ${p.phase === 'parse' ? 'okunuyor' : 'geometri'}: %${pct}`); } } });
   const c = m.summary.counts;
@@ -344,7 +346,7 @@ function managerDialog(H = getHost()) {
           h('div', {}, t('Kesiti alınan katlar: {imp}', { imp: imp || '—' })),
           h('div', { class: 'row' }, chk('show3d', t('3B referans')), chk('rooms', t('Mahaller oda olarak'))),
           rows.length ? h('details', {}, h('summary', {}, t('Mahal alanları ({n}) — IfcQuantityArea karşılaştırması', { n: rows.length })),
-            h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Mahal')), h('th', {}, t('Ayak izi m²')), h('th', {}, t('IFC miktarı m²')), h('th', {}, t('Fark'))),
+            h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Mahal')), h('th', {}, t('Taban alanı m²')), h('th', {}, t('IFC miktarı m²')), h('th', {}, t('Fark'))),
               ...rows.map((r) => h('tr', {}, h('td', {}, r.name || r.gid), h('td', {}, fmtTr(r.area, 2)), h('td', {}, r.qArea == null ? '—' : fmtTr(r.qArea, 2)), h('td', {}, r.dev == null ? '—' : `%${fmtTr(r.dev * 100, 2)}`))))) : null,
           h('div', { class: 'actions' },
             h('button', { class: 'btn small', type: 'button', disabled: !live, onclick: async () => { close(); resolve(null); try { await applyStoreyChoice(m, await storeyDialog(m, H), H); } catch (err) { say(err.message, true); } } }, t('Kat kesiti…')),

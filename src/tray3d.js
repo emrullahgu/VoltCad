@@ -12,7 +12,7 @@
 import { wcsPoint } from './ocs.js';
 import { pathOfEntity } from './model3d.js';
 import { collectCircuits, circuitKey, getAttr, symbolInfo } from './electrical.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 
 export const TRAY_KEY = '_tray';
 export const TRAY_KINDS = { tava: t('Delikli tava'), merdiven: t('Merdiven tava'), tel: t('Tel tava'), kanal: t('Kapalı kanal') };
@@ -21,7 +21,7 @@ export const TRAY_DEFAULT = { w: 300, h: 60, kind: 'tava', name: '', fill: null 
 export const TRAY_SETTINGS = {
   fillWarn: 0.4, fillMax: 0.5, usable: 1, reserve: 0, extra: 0, dropMode: 'ortho', maxDrop: 15, panelH: 0, loadH: 0, tolMm: 1,
 };
-export const FITTING_TR = { uc: t('Uç'), duz: t('Düz ek'), 'dirsek-yatay': t('Yatay dirsek'), 'dirsek-dusey': t('Düşey dirsek'), T: t('T'), hac: t('Haç'), dugum: t('Çoklu düğüm'), kavis: t('Kavisli parça') };
+export const FITTING_TR = { uc: tc('tava parçası', 'Uç'), duz: t('Düz ek'), 'dirsek-yatay': t('Yatay dirsek'), 'dirsek-dusey': t('Düşey dirsek'), T: t('T'), hac: t('Haç'), dugum: t('Çoklu düğüm'), kavis: t('Kavisli parça') };
 
 const num = (v) => { if (typeof v === 'number') return v; const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
 const r1 = (v) => Math.round(v * 10) / 10;

@@ -45,6 +45,10 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
 - Formül `=` ile başlar. `'=` ile başlayan girdi düz metindir (Excel kuralı).
 - **Türkçe yazım (varsayılan):** ondalık ayırıcı `,` (nokta da kabul edilir: `2.5`), bağımsız değişken ayırıcı `;`
   (`=EĞER(A2>3;"T";"M")`). İngilizce yerel ayar (`locale: 'en'`) `,` ayırıcı ve `.` ondalık kullanır.
+- **Arayüz dili:** ondalığı nokta olan dillerde (İngilizce, Çince, Japonca, Korece, Arapça) formül VERITABLO ve FORMUL
+  pencerelerinde İngilizce yazımla girilir ve gösterilir (`=ROUND([P],1)`). Projede her zaman Türkçe yazım saklanır ve
+  VERITABLO motoru onunla çalışır (`src/formula/notation.js`); `METNEÇEVİR` / `TEXT` sabit biçim metni de çevrilir. Formülün
+  ürettiği metindeki sayı (`[P]&""`) arayüz dilinden bağımsız olarak ondalık virgüllüdür: aynı proje her dilde aynı sonucu verir.
 - **İşlev adları:** Türkçe Excel adları (`TOPLA`, `EĞER`, `DÜŞEYARA`, `YUVARLA` …), ASCII yazımları (`EGER`, `DUSEYARA`)
   ve İngilizce adlar (`SUM`, `IF`, `VLOOKUP`, `ROUND`); büyük / küçük harf duyarsız (Türkçe kurallı: `i` → `İ`).
 - **İşleçler ve öncelik** (yüksekten düşüğe): `:` aralık; tekli `-` `+`; `%` (yüzde); `^`; `*` `/`; `+` `-`; `&`

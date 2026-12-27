@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 do cálculo de curto-circuito da rede, KISADEVRE)",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: a etiqueta de arco no desenho indica {was} cal/cm²; a barra não tem agora um resultado válido — a etiqueta não pôde ser verificada",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: a etiqueta de arco no desenho está desatualizada — indica {was} cal/cm², o resultado atual é {now} cal/cm². Exclua a etiqueta e posicione-a novamente com ARKETIKET",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: atuação em {v2} < 0,1 s — sem dados de energia passante (I²t); o valor Icw²·tcw = {icw} A²s do barramento blindado deve ser verificado com dados do fabricante",
+  "ağ {ik} kA": "rede {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "O modelo de rede tem {n} fonte(s) adicional(is): a perda inclui apenas o transformador do projeto; a parcela e as perdas das outras fontes não estão no total",
+  "Ark parlaması etiketi": "Etiqueta de arco elétrico",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "A etiqueta de arco no desenho não corresponde ao resultado do cálculo",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "Exclua a etiqueta e posicione-a novamente com ARKETIKET",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Valores de Ik desatualizados: o quadro {panel} tem agora Ik máx {max}, Ik mín {min}. Atualize com \"Usar Ik\" na janela TCC; os resultados de seletividade e cabos foram obtidos com a corrente antiga",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "A tabela cobre apenas a cadeia do transformador do projeto. O modelo de rede tem outras fontes: a capacidade de interrupção e a seletividade foram verificadas com a maior corrente de todos os modos de operação (valor \"rede\", KISADEVRE)."
+}

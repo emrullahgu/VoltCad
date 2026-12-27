@@ -4,7 +4,7 @@
 // Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, pafta
 // sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
 import { pdfOptions, layoutLimitsOf, layoutLimitsIn } from './plotcalc.js';
-import { docPageSetups, normalizePageSetup, layoutUnitMm } from './pagesetup.js';
+import { docPageSetups, normalizePageSetup, layoutUnitMm, resolvePaperUnits } from './pagesetup.js';
 import { sheetForSize, paperById } from './papers.js';
 
 /** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */
@@ -46,15 +46,15 @@ function autoPaper(w, h) {
 
 /**
  * Pafta sayfası. o: {named: adlandırılmış ayar (paftanınkinin yerine), over: {paper, orient, scale}, usePageSetup (varsayılan true), base: kayıtlı ayar yoksa renk / kalınlık seçenekleri}
- * Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing}
+ * viewRect: pafta ekrandaysa görünür alan ("Ekran"). Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing, note: kullanılamayan alan (plotWindow)}
  */
-export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, named = '' } = {}) {
+export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, named = '', viewRect = null } = {}) {
   const pd = doc.paperDoc(L), limits = layoutLimitsOf(L, pd), viewports = L.viewports || [];
   const stored = namedSetup(doc, named) || (usePageSetup ? storedPageSetup(doc, L.name) : null);
   if (stored) {
-    const setup = overrideSetup(layoutUnitMm(doc, L.name) === 1 ? { ...stored, units: 'mm' } : stored, over); // unutulmuş 72 = 0 kodu
-    const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc });
-    return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing };
+    const setup = overrideSetup(resolvePaperUnits(doc, L.name, stored), over);
+    const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc, viewRect });
+    return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing, note: P.note };
   }
   const unitMm = layoutUnitMm(doc, L.name, limits); // güncellenmemiş inç sınırlı mm paftası metrelerce büyük sayılmaz
   const w = (limits[2] - limits[0]) * unitMm, h = (limits[3] - limits[1]) * unitMm;

@@ -148,7 +148,7 @@ async function loadDialog(ed) {
     draw();
     f.append(h('h2', {}, t('Çizgi tipi yükle')),
       h('div', { class: 'row' }, button(h, t('.lin dosyası…'), fromFile, 'btn small'), title, filter),
-      h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['', t('Ad'), t('Görünüm'), t('Açıklama')].map((x) => h('th', {}, x)))), body)),
+      h('div', { style: 'overflow:auto;max-height:50vh' }, h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['', t('Ad'), tc('çizgi tipi', 'Görünüm'), t('Açıklama')].map((x) => h('th', {}, x)))), body)),
       h('label', { class: 'chk' }, rep, t('Çizimde aynı adlı tanım varsa yenile')),
       h('div', { class: 'actions' }, button(h, t('Tümünü seç'), () => { for (const d of src.defs) pickd.add(d.name); draw(); }), button(h, t('İptal'), () => { resolve(null); close(); }),
         button(h, t('Yükle'), () => { resolve({ defs: src.defs.filter((d) => pickd.has(d.name)), shapes: src.shapes, replace: rep.checked }); close(); }, 'btn primary')));
@@ -176,7 +176,7 @@ registerAction('ltypeinfo', async (ed) => {
           h('td', {}, r), h('td', { style: 'white-space:nowrap' + (k === cur ? ';font-weight:600' : '') }, k === cur ? `${k} (${tc('çizgi tipi', 'geçerli')})` : k), cellSvg(h, d), h('td', {}, desc), h('td', { class: 'n' }, RESERVED.has(k) ? '' : String(use.get(k) || 0)));
       });
       f.append(h('h2', {}, t('Çizgi tipleri')),
-        h('div', { style: 'overflow:auto;max-height:45vh' }, h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['', t('Ad'), t('Görünüm'), t('Açıklama'), t('Kullanım')].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
+        h('div', { style: 'overflow:auto;max-height:45vh' }, h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...['', t('Ad'), tc('çizgi tipi', 'Görünüm'), t('Açıklama'), t('Kullanım')].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
         h('div', { class: 'row' }, button(h, t('Yükle…'), () => done('load'), 'btn small'), button(h, t('Geçerli yap'), () => done('current'), 'btn small'), button(h, t('Sil'), () => done('delete'), 'btn small'), button(h, t('.lin olarak kaydet…'), () => done('export'), 'btn small')),
         h('div', { class: 'row' }, h('label', {}, t('Genel ölçek LTSCALE'), lts), h('label', {}, t('Yeni nesne ölçeği CELTSCALE'), cel), h('label', { class: 'chk' }, ps, t('PSLTSCALE: paftada desen kâğıt birimiyle'))),
         h('p', { class: 'muted' }, t('Desen uzunluğu = tanım × LTSCALE × nesne çizgi tipi ölçeği (48). PSLTSCALE açıkken pafta pencerelerinde desen pencere ölçeğine bölünür; kâğıtta her pencerede aynı boyda görünür. ')),

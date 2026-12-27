@@ -161,12 +161,12 @@ function validateWizard(s, errors) {
     if (!FAMILIES[fam]) { errors.push(t('Geçersiz sınıf ailesi: {key}', { key: at })); continue; }
     if (!isObj(w)) { errors.push(t('Eksik alan: {key}', { key: at })); continue; }
     if (!isNum(w.taban)) errors.push(t('Eksik alan: {key}', { key: `${at}.taban` }));
-    else if (!Number.isInteger(w.taban)) errors.push(t('{key} tamsayı olmalı', { key: `${at}.taban` }));
+    else if (!Number.isInteger(w.taban)) errors.push(t('{key} tam sayı olmalı', { key: `${at}.taban` }));
     const F = FAMILIES[fam];
     let rangeOk = true;
     for (const k of ['en_kucuk', 'en_buyuk']) {
       if (w[k] == null) continue;
-      if (!Number.isInteger(w[k]) || w[k] < F.min || w[k] > F.max) { rangeOk = false; errors.push(t('{key} {lo}…{hi} aralığında tamsayı olmalı', { key: `${at}.${k}`, lo: F.min, hi: F.max })); }
+      if (!Number.isInteger(w[k]) || w[k] < F.min || w[k] > F.max) { rangeOk = false; errors.push(t('{key} {lo}…{hi} aralığında tam sayı olmalı', { key: `${at}.${k}`, lo: F.min, hi: F.max })); }
     }
     if (rangeOk && w.en_kucuk != null && w.en_buyuk != null && w.en_kucuk > w.en_buyuk) errors.push(t('{a} {b} değerinden büyük olamaz', { a: `${at}.en_kucuk`, b: `${at}.en_buyuk` }));
     if (w.yuvarlama != null && !['asagi', 'yukari', 'en_yakin'].includes(w.yuvarlama)) errors.push(t('{key} “asagi”, “yukari” ya da “en_yakin” olmalı', { key: `${at}.yuvarlama` }));
@@ -286,7 +286,7 @@ export function checkClass(rules, cls, values = {}, { edition, yuzTanima, kosull
 }
 
 function appendRuleWarnings(rules, edition, warnings) {
-  if (!rules?.verified) warnings.push(t('Kural tablosu doğrulanmamış (src/rules/en13201-2.json “dogrulandi”: false)'));
+  if (!rules?.verified) warnings.push(t('Kural tablosu doğrulanmamış'));
   const e = rules?.editions?.[edition];
   if (e?.draft) warnings.push(t('{ed} taslaktır, son EN değildir', { ed: e.name }));
 }
@@ -325,7 +325,7 @@ export function selectClass(rules, family, choices = {}) {
   if (missing.length) warnings.push(t('Seçilmeyen parametreler: {keys}', { keys: missing.join(', ') }));
   if (nullW.length) warnings.push(t('Ağırlık (vw) girilmemiş: {keys}; sınıf “–”', { keys: nullW.join(', ') }));
   if (w.base == null) warnings.push(t('Eksik alan: {key}', { key: `secim.aileler.${family}.taban` }));
-  if (!rules.wizard.verified) warnings.push(t('Seçim tablosu doğrulanmamış (src/rules/en13201-2.json “secim.dogrulandi”: false)'));
+  if (!rules.wizard.verified) warnings.push(t('Seçim tablosu doğrulanmamış'));
   if (missing.length || nullW.length || w.base == null) return { family, cls: null, vws: null, raw: null, missing, warnings };
   vws = Math.round(vws * 1e9) / 1e9;
   const raw = w.base - vws;
@@ -372,7 +372,7 @@ export function validateTedasProfile(json) {
   if (k != null) {
     if (!isObj(k)) errors.push(t('Eksik alan: {key}', { key: 'kavsak' }));
     else {
-      if (k.kademe_farki != null && !(Number.isInteger(k.kademe_farki) && k.kademe_farki >= 0)) errors.push(t('{key} ≥ 0 tamsayı olmalı', { key: 'kavsak.kademe_farki' }));
+      if (k.kademe_farki != null && !(Number.isInteger(k.kademe_farki) && k.kademe_farki >= 0)) errors.push(t('{key} ≥ 0 tam sayı olmalı', { key: 'kavsak.kademe_farki' }));
       if (k.yontem != null && k.yontem !== 'en_yuksek_giris') errors.push(t('Bilinmeyen kavşak yöntemi: {m}', { m: String(k.yontem) }));
       if (k.esdeger != null && !isObj(k.esdeger)) errors.push(t('Eksik alan: {key}', { key: 'kavsak.esdeger' }));
       else for (const [from, to] of Object.entries(k.esdeger || {})) {
@@ -422,7 +422,7 @@ export function normalizeTedasProfile(json = TEDAS_JSON) {
 export const DEFAULT_TEDAS_PROFILE = normalizeTedasProfile(TEDAS_JSON);
 
 function profileWarnings(profile, warnings) {
-  if (!profile?.verified) warnings.push(t('TEDAŞ profili doğrulanmamış (src/rules/tedas-yol-2022.json “dogrulandi”: false)'));
+  if (!profile?.verified) warnings.push(t('TEDAŞ profili doğrulanmamış'));
 }
 
 /** TEDAŞ Çizelge 2 satırının sınıfı */
@@ -454,7 +454,7 @@ export function junctionClass(profile, incoming = []) {
     else { warnings.push(t('{cls} için eşdeğer C sınıfı tanımlı değil; giriş yok sayıldı', { cls: name })); continue; }
     if (best == null || c < best) { best = c; from = name; }
   }
-  if (!profile?.junction?.verified) warnings.push(t('Kavşak kuralı doğrulanmamış (src/rules/tedas-yol-2022.json “kavsak.dogrulandi”: false)'));
+  if (!profile?.junction?.verified) warnings.push(t('Kavşak kuralı doğrulanmamış'));
   profileWarnings(profile, warnings);
   if (best == null) return { cls: null, from: null, warnings };
   const want = best - (profile?.junction?.step || 0);

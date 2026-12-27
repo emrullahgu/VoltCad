@@ -104,17 +104,17 @@ function guardIpc(ipcMain, opts = {}) {
 // ---------------------------------------------------------------- Y-2: yük sınırları
 const PRINT_MAX_BYTES = 64 * 1024 * 1024; // A3 300 dpi PNG rahat sığar
 const DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-/** 'print-image' yükü: {dataUrl, title} → güvenli kopya ya da null */
+/** 'print-image' yükü: {dataUrl, title, landscape?} → güvenli kopya ya da null (yön verilmemişse yatay) */
 function printPayload(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   const { dataUrl, title } = p;
   if (typeof dataUrl !== 'string' || dataUrl.length > PRINT_MAX_BYTES || !DATA_IMAGE_RE.test(dataUrl)) return null;
   const tt = (typeof title === 'string' || typeof title === 'number' ? String(title) : '').replace(/[<>&"'\u0000-\u001f]/g, '').slice(0, 200);
-  return { dataUrl, title: tt || 'VoltCAD' };
+  return { dataUrl, title: tt || 'VoltCAD', ...(p.landscape === false && { landscape: false }) };
 }
 /** Yazdırma sayfası (betiksiz pencerede yüklenir): resim adresi printPayload'dan geçmiş olmalı */
 function printHtml(pl) {
-  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${pl.title}</title><style>@page{size:A3 landscape;margin:8mm}html,body{margin:0;height:100%}body{display:grid;place-items:center}img{max-width:100%;max-height:100vh;object-fit:contain}</style><img src="${pl.dataUrl}">`;
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${pl.title}</title><style>@page{size:A3 ${pl.landscape === false ? 'portrait' : 'landscape'};margin:8mm}html,body{margin:0;height:100%}body{display:grid;place-items:center}img{max-width:100%;max-height:100vh;object-fit:contain}</style><img src="${pl.dataUrl}">`;
 }
 /** 'set-state' yükü: yalnız bilinen alanlar ve türler */
 function statePatch(s) {

@@ -9,8 +9,8 @@
 // Bu modül kapı örneğini kurar (setEgressGate): rıza diyaloğu, gönderim önizlemesi, denetim kaydı, masaüstü izin listesi
 // eşitlemesi. Rıza ve kayıt bu cihazda (localStorage) tutulur; çizime yazılmaz.
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerInit, getHost, setEgressGate } from '../ext-api.js';
-import { t, tn, numLocale } from '../i18n.js';
-import { createEgressGate, createConsentStore, previewText, isLoopbackUrl, createAllowSync, createDesktopTransport, fileParamDecision, cspAllows, recCovers } from '../privacy/egress.js';
+import { t, tn, numLocale, tc } from '../i18n.js';
+import { createEgressGate, createConsentStore, previewText, previewHeaders, isLoopbackUrl, createAllowSync, createDesktopTransport, fileParamDecision, cspAllows, recCovers } from '../privacy/egress.js';
 import { createAuditLog, MIN_RETENTION_DAYS, MAX_RETENTION_DAYS } from '../privacy/auditlog.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -121,10 +121,11 @@ export function previewSend(info) {
         [t('Boyut'), fmtSize(info.size)],
         ['SHA-256', info.sha256],
         ...(info.summary ? [[t('Açıklama'), info.summary]] : []),
+        ...previewHeaders(info).map((x) => [t('Başlık: {name}', { name: x.name }), x.value ?? t('(uygulamanın anahtarı; gösterilmez)')]),
         ...(isLoopbackUrl(info.url) ? [[t('Not'), t('Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.')]] : []),
       ]),
       txt ? h('pre', { style: 'max-height:260px;overflow:auto;font-size:11px;white-space:pre-wrap;word-break:break-all;border:1px solid var(--line);padding:6px;margin:6px 0' }, txt)
-        : h('p', { class: 'muted' }, t('Gövde yok: yalnız adres gönderilir.')),
+        : h('p', { class: 'muted' }, Object.keys(info.headers || {}).length ? t('Gövde yok: yalnız adres ve yukarıdaki başlıklar gönderilir.') : t('Gövde yok: yalnız adres gönderilir.')),
       h('p', { class: 'muted' }, t('Gönderim yerel denetim kaydına yazılır (zaman, hedef, boyut, özet; içerik saklanmaz).')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
@@ -170,7 +171,7 @@ function privacyView() {
   const stateOf = (tg) => {
     if (tg.consent === 'none') return t('Rıza gerekmez (yalnız bu bilgisayar)');
     const g = granted.filter((c) => c.id === tg.id);
-    if (!g.length) return t('Kapalı');
+    if (!g.length) return tc('ayar', 'Kapalı');
     return g.map((c) => (!recCovers(c, tg.origins) ? t('Adresler değişti: bir sonraki gönderimde yeniden sorulur')
       : c.scope ? t('Açık: {scope}', { scope: c.scope }) : t('Açık'))).join(', ');
   };

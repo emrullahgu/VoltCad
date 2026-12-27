@@ -24,7 +24,7 @@
   "Görüntü üretici yok (yalnız arayüzde kullanılabilir)": "Kein Bildrenderer (nur in der Benutzeroberfläche verfügbar)",
   "yapay zekâ sağlayıcısı": "KI-Anbieter",
   "Görünüm görüntüsü çizilemedi": "Das Ansichtsbild konnte nicht gezeichnet werden",
-  "Yapay zekâ ajanının çizimle çalışan araçları. Araçlar çizimi doğrudan değiştirmez: değişiklikler öneri olarak gösterilir ve yalnız \"Uygula\" derseniz tek geri alma adımıyla uygulanır.": "Die Zeichnungswerkzeuge des KI-Agenten. Die Werkzeuge ändern die Zeichnung nie direkt: Änderungen werden als Vorschläge angezeigt und nur dann als ein einziger Rückgängig-Schritt angewendet, wenn Sie auf \"Anwenden\" klicken.",
+  "Yapay zekâ ajanının çizimle çalışan araçları. Araçlar çizimi doğrudan değiştirmez: değişiklikler öneri olarak gösterilir ve yalnız \"Uygula\" derseniz tek geri alma adımıyla uygulanır.": "Die Zeichnungswerkzeuge des KI-Agenten. Die Werkzeuge ändern die Zeichnung nie direkt: Änderungen werden als Vorschläge angezeigt und nur dann als ein einziger Rückgängig-Schritt angewendet, wenn Sie auf \"Übernehmen\" klicken.",
   "Araç": "Werkzeug",
   "Okuma": "Lesen",
   "Korumalı LISP": "Sandbox-LISP",

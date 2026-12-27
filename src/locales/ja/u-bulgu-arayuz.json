@@ -1,0 +1,6 @@
+{
+  "işaretleri denetleyip düğmeye yeniden basın": "チェックを確認してからもう一度ボタンを押してください",
+  "Birden çok aralık kesilemez; tek aralık seçin": "複数の範囲は切り取れません。範囲を1つだけ選択してください",
+  "{n} bekleyen değişiklik uygulanmadı — atmak için aynı seçimi yineleyin (ya da Uygula).": "保留中の変更{n}件は適用されていません — 破棄するには同じ選択をもう一度行ってください（または「適用」）。",
+  "Formül değişiklikleri uygulanmadı — atmak için aynı seçimi yineleyin (ya da Uygula).": "数式の変更は適用されていません — 破棄するには同じ選択をもう一度行ってください（または「適用」）。"
+}

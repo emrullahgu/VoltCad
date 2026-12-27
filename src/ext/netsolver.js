@@ -17,11 +17,11 @@ import { modesOf } from '../net/opmodes.js';
 import { setZbusBackend, zSolveLDL } from '../net/sczbus.js';
 import { zSolveLU } from '../net/sparse.js';
 import { sharedSolver } from '../net/solver.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tn, numLocale, localeNum } from '../i18n.js';
 import '../net/lfybus.js'; // LF_SOLVERS.ybus kaydı
 
 const KEY = 'netsolver';
-const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 
 // ---------------- Z-bus arka ucu ----------------
 export const ZBUS_MODES = { 0: t('Yerleşik LDLᵀ (pivotsuz)'), 1: t('Seyrek LU (kısmi pivotlu)'), 2: t('Otomatik (LDLᵀ; çözülemezse LU)') };
@@ -133,7 +133,7 @@ export async function solverDialog() {
     const run = h('button', { class: 'btn small', type: 'button' }, t('Ölç (100 / 1 000 / 10 000 bara)'));
     run.onclick = async () => {
       run.disabled = true;
-      out.textContent = t('Ölçülüyor ({where})…', { where: sharedSolver().mode === 'worker' ? t('arka plan işçisi') : t('ana iş parçacığı') });
+      out.textContent = t('Ölçülüyor ({where})…', { where: sharedSolver().mode === 'worker' ? t('arka plan işlemi') : t('ana işlem') });
       try {
         const rows = await sharedSolver().run('bench', { sizes: [100, 1000, 10000], lfMax: 2000 });
         const head = t('bara    göz   dolgu  ayrıştırma ms  çözüm ms  süpürme ms  Y-bus ms  iter');

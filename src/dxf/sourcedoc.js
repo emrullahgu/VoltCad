@@ -106,7 +106,7 @@ export function indexDoc(D) {
       if (c === 100) { sawSub = true; continue; }
       if (c === 102) { const v = vl[k].trim(); if (v.startsWith('{')) inGroup = true; else if (v === '}') inGroup = false; continue; }
       if (inGroup) continue;
-      if ((c === 5 || c === 105) && r.h == null && (!sawSub || type === 'DIMSTYLE')) r.h = normH(vl[k]);
+      if ((c === 5 || c === 105) && r.h == null && (!sawSub || type === 'DIMSTYLE' || sec === 'ENTITIES' || sec === 'BLOCKS')) r.h = normH(vl[k]);
       else if (c === 330 && r.own == null && !sawSub) r.own = normH(vl[k]);
     }
     if (r.h) {

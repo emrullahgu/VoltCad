@@ -11,18 +11,18 @@ import { linePath, previewEntity, drawLabel } from '../editor.js';
 import { polySegmentAt } from '../measuregeom.js';
 import {
   analyzePick, pickLabel, lineDimMode, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim,
-  ordinateDim, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
+  ordinateDim, ordDatum, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
   dimValueText,
 } from '../smartdim.js';
 import { nativizeDim } from '../dim/nativize.js';
 import { effectiveStyle, setOverride } from '../dimstyle.js';
 import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
-import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 /** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (ç → C, ı/i → I …) */
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const fmt = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
+const fmt = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d, useGrouping: false });
 const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
 const DLI_KEY = 'voltcad.dimdli';
 
@@ -268,7 +268,7 @@ export function smartDimTool(ed) {
           ed.setPrompt(t('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]')); return;
         }
         case 'ordF': {
-          const f = p, og = ed.app.ordOrigin || (ed.ucs?.o ? [ed.ucs.o[0], ed.ucs.o[1]] : [0, 0]), ang = ed.ucs?.a || 0;
+          const f = p, og = ordDatum(ed), ang = ed.ucs?.a || 0;
           tt.pts = [f]; tt.kind = 'ord'; tt.st = 'place';
           tt.mk = (c, opt) => ordinateDim(f, c, og, ordinateAxis(f, c, ang), { ...opt, ang });
           ed.setPrompt(t('DIM KOORDİNAT — Kılavuz ucu (yatay → Y, düşey → X değeri) [Yazı(T)/Geri(U)]')); return;
@@ -324,6 +324,7 @@ export function smartDimTool(ed) {
       }
       return bad();
     },
+    undoStep: () => (tt.askText || tt.st === 'layer' ? false : tt.onValue('U')),
     finish() {
       if (tt.st === 'textPosition') { tt.accept(tt.pending); return; }
       if (tt.askText) { textValue(ed, tt, ''); return; }
@@ -380,7 +381,7 @@ export function chainTool(ed, mode, opts = {}) {
       const ch = startChain(nativizeDim(ed.doc, e) || e, mode, pick, style); // dosyadan gelen ölçü: DXF 51 ekseni ve taşınmış / döndürülmüş yeriyle
       if (!ch) return false;
       tt.chain = ch; tt.dli = dliFor(ed, style);
-      tt.hist = []; tt.st = 'pick';
+      tt.st = 'pick';
       if (quiet) tt.prompt = pPick(ch); else ed.setPrompt(pPick(ch));
       return true;
     },
@@ -401,7 +402,7 @@ export function chainTool(ed, mode, opts = {}) {
       if (!r) { msg(ed, t('Bu noktayla ölçü oluşmaz (sıfır değer)'), true); return; }
       const ids = addDims(ed, mode === 'baseline' ? t('Taban ölçü') : t('Sürekli ölçü'), [r.ent], tt.made);
       opts.onMade?.(ids);
-      tt.hist.push(tt.chain); tt.chain = r.chain; tt.count++;
+      tt.hist.push({ chain: tt.chain, dli: tt.dli }); tt.chain = r.chain; tt.count++;
       msg(ed, t('Ölçü: {ent}', { ent: valText(r.ent) }));
     },
     onValue(s) {
@@ -411,13 +412,15 @@ export function chainTool(ed, mode, opts = {}) {
         const ids = tt.made.pop();
         if (!ids) { msg(ed, t('Geri alınacak ölçü yok')); return true; }
         undoDims(ed, ids); tt.count = Math.max(0, tt.count - 1);
-        if (tt.hist.length) tt.chain = tt.hist.pop();
+        if (tt.hist.length) ({ chain: tt.chain, dli: tt.dli } = tt.hist.pop()); // taban değiştirilmişse de o ölçünün kendi zincirine dönülür
+        if (tt.st === 'sel') { tt.st = 'pick'; ed.setPrompt(pPick(tt.chain)); }
         msg(ed, t('Son ölçü geri alındı'));
         return true;
       }
       if (/^[A-Z]$/.test(v)) { msg(ed, t('Geçersiz seçenek: {s}', { s: s.trim() })); return true; }
       return false;
     },
+    undoStep: () => tt.onValue('U'),
     finish() { if (tt.st === 'pick') { tt.st = 'sel'; ed.setPrompt(pSel); return; } tt.end(); },
     preview(ctx, r, c) {
       if (tt.st === 'sel') { const id = !ed.snap ? ed.hitTest(c[0], c[1], ed.tol(8), (it) => it.e.type === 'DIMENSION') : null; if (id != null) drawLabel(ctx, r, c, isChainable(ed.doc.items.get(id).e) ? t('Taban ölçüsü') : t('Desteklenmeyen ölçü')); return; }
@@ -432,7 +435,7 @@ export function chainTool(ed, mode, opts = {}) {
 
 // ---------------- QDIM ----------------
 
-const QNAMES = { continuous: t('Sürekli'), staggered: t('Kademeli'), baseline: t('Taban'), ordinate: t('Koordinat'), radius: t('Yarıçap'), diameter: t('Çap') };
+const QNAMES = { continuous: tc('ölçü', 'Sürekli'), staggered: t('Kademeli'), baseline: t('Taban'), ordinate: tc('ölçü', 'Koordinat'), radius: t('Yarıçap'), diameter: t('Çap') };
 
 export function qdimTool(ed) {
   const ents = [...ed.sel].map((id) => ed.doc.items.get(id)?.e).filter(Boolean);
@@ -446,7 +449,7 @@ export function qdimTool(ed) {
     mode: smartDimSettings.qdimMode in QNAMES ? smartDimSettings.qdimMode : 'continuous', datum: null, st: 'loc', pts: [],
     skipSnapIds: new Set(ed.sel),
     build(c) {
-      return qdimBuild(sel, c, { mode: tt.mode, ua: ed.ucs?.a || 0, dli: dliFor(ed, tt.props || (tt.props = curProps(ed))), datum: tt.datum, origin: ed.app.ordOrigin || (ed.ucs?.o ? [ed.ucs.o[0], ed.ucs.o[1]] : [0, 0]), props: tt.props });
+      return qdimBuild(sel, c, { mode: tt.mode, ua: ed.ucs?.a || 0, dli: dliFor(ed, tt.props || (tt.props = curProps(ed))), datum: tt.datum, origin: ordDatum(ed), props: tt.props });
     },
     onPoint(p) {
       if (tt.st === 'datum') { tt.datum = p; tt.st = 'loc'; ed.setPrompt(prompt()); msg(ed, t('Referans noktası: {v}, {v1}', { v: fmt(p[0]), v1: fmt(p[1]) })); return; }

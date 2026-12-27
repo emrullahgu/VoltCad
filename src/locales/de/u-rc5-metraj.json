@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "STRANGSCHEMA — Obere linke Ecke wählen",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Symbole im einpoligen Schaltplan wurden nicht als Material gezählt: {n}. Diese Geräte werden aus der Verteilerliste gezählt.",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "Symbole im einpoligen Schaltplan wurden nicht als Material gezählt: {n} ({list}). Diese Geräte werden aus der Verteilerliste gezählt; was im Schaltplan steht, aber in der Liste fehlt, von Hand ergänzen.",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "WARNUNG: Bei {n} Symbolen auf dem Layer des einpoligen Schaltplans ist unklar, ob sie zu einem vom Programm gezeichneten Schema gehören; sie wurden mitgezählt. Bitte auf Doppelzählung mit den Verteilerzeilen prüfen."
 }

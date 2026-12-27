@@ -29,7 +29,7 @@
 | `KUVVETLI`, `ZAYIF`, `AYDINLATMADURUM`, `ALTLIKSOLUK`, `ALTLIKNORMAL` | Hazır durumu doğrudan uygular |
 | LISP | `(vc:layerstate-save "ad")`, `(vc:layerstate-restore "ad")`, `(vc:layerstate-preset "kuvvetli")` → `T`/`nil`; `(vc:layerstate-list)` |
 
-Katmanlar sekmesinde arama kutusunun altında iki seçici vardır: **filtre** (hazır + kullanıcı filtreleri, "Filtreleri düzenle…") ve **Durum uygula…** (hazır elektrik durumları + kayıtlı durumlar + yönetici). Filtre etkinken "Filtre: n/m katman" gösterilir. Araçlar ▾ menüsünde "Katman durumları…" ve "Katman filtreleri…" vardır.
+Katmanlar sekmesinde arama kutusunun altında iki seçici vardır: **filtre** (hazır + kullanıcı filtreleri, "Filtreleri düzenle…") ve **Durum uygula…** (hazır elektrik durumları + kayıtlı durumlar + yönetici). Filtre etkinken "Filtre: n/m katman" gösterilir. **Biçim** menüsünde "Katman durumları…" ve "Katman filtreleri…" vardır.
 
 ## Algoritmalar ve kodlar
 - **Geri yükleme:** durumdaki katmanlar ada göre (harf duyarsız, Türkçe `İ/ı` katlanır) eşlenir; maskedeki her özellik kopyalanır. "Durumda bulunmayan katmanları kapat" seçiliyse durumda olmayan katmanlar kapatılır. Geçerli katman dondurulmaz (AutoCAD kuralı; bildirilir). Çizimde artık olmayan durum katmanları sayılır ve bildirilir.

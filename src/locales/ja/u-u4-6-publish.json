@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: 見つからない外部参照は内容なしで印刷されます: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "フォントにない文字は「?」で印刷されました: {list}。これらの文字を含むフォントを選択してください。",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "見つからない外部参照は内容なしで印刷されました: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "ディスクから再読み込みできなかったため、追加時の状態で印刷しました: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "ディスクから再読み込みできなかったため、追加時の状態で印刷しました: {list}",
+  "etki\u0004Konu": "項目"
 }

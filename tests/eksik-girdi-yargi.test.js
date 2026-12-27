@@ -74,7 +74,7 @@ test('harmonik akış: eksik dal yalnız aşağısını, kondansatörlü ağda b
   const k = kos({ tali: '' }, { filters });
   assert.equal(k.caps.length, 1); assert.notEqual(k.caps[0].duty.ok, true); assert.notEqual(by(k, 'AP').okThd, true);
   const txt = []; const D = new Proxy({}, { get: (_, m) => (...a) => { txt.push(`${String(m)} ${JSON.stringify(a)}`); } });
-  harmflowReport(D, e); assert.match(txt.join('\n'), /kontrol edilemedi/); assert.match(txt.join('\n'), /Denetlenemedi/);
+  harmflowReport(D, e); assert.match(txt.join('\n'), /kontrol edilemedi/); assert.match(txt.join('\n'), /Kontrol edilemedi/);
 });
 
 test('dengesiz akış: eksik kabloda VUF / gerilim bandı kontrol edilemedi; empedansı veren hat tanımında gerek yok', () => {

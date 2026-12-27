@@ -7,9 +7,9 @@
     "one": "{n} Anwendungsdatensatz an einem Layer, Block oder Layout konnte nicht geschrieben werden",
     "other": "{n} Anwendungsdatensätze an Layern, Blöcken oder Layouts konnten nicht geschrieben werden"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "one": "Die Parameter und Aktionen von {n} dynamischen Block können nicht geschrieben werden: Der Block sieht gleich aus, wird in AutoCAD aber statisch. Um dynamische Blöcke zu erhalten, speichern Sie die Zeichnung in AutoCAD als DXF und arbeiten Sie in VoltCad mit dieser DXF-Datei.",
-    "other": "Die Parameter und Aktionen von {n} dynamischen Blöcken können nicht geschrieben werden: Die Blöcke sehen gleich aus, werden in AutoCAD aber statisch. Um dynamische Blöcke zu erhalten, speichern Sie die Zeichnung in AutoCAD als DXF und arbeiten Sie in VoltCad mit dieser DXF-Datei."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "one": "Die Parameter und Aktionen von {n} dynamischen Block können nicht geschrieben werden: Der Block sieht gleich aus, wird in AutoCAD aber statisch. Um dynamische Blöcke zu erhalten, speichern Sie die Zeichnung in AutoCAD als DXF und arbeiten Sie in VoltCAD mit dieser DXF-Datei.",
+    "other": "Die Parameter und Aktionen von {n} dynamischen Blöcken können nicht geschrieben werden: Die Blöcke sehen gleich aus, werden in AutoCAD aber statisch. Um dynamische Blöcke zu erhalten, speichern Sie die Zeichnung in AutoCAD als DXF und arbeiten Sie in VoltCAD mit dieser DXF-Datei."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "one": "{n} Anwendungsdatensatz an einem Layer, Block oder Layout kann nicht geschrieben werden, weil er nicht aus der DWG gelesen werden konnte.",

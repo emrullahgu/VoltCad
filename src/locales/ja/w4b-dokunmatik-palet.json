@@ -7,7 +7,7 @@
   "İnceleme modunda bu komut kullanılamaz: {cmd}": "このコマンドはレビュー モードでは使用できません: {cmd}",
   "Komut çalıştırılamadı: {msg}": "コマンドを実行できませんでした: {msg}",
   "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "オプション チップとコマンド パレット ボタン: 0 自動（タッチ インターフェイス時）、1 常に、2 表示しない",
-  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "コマンドまたは説明を入力（例: 円、ÇİZGİ、寸法）",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "コマンドまたは説明を入力（例: 円、LINE、寸法）",
   "Kapat (Esc)": "閉じる (Esc)",
   "Eşleşen komut yok": "一致するコマンドがありません",
   "{n} komut": { "other": "{n} 個のコマンド" },

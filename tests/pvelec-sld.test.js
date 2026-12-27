@@ -165,3 +165,27 @@ test('tek hat: her parafudrun toprağı var; evirici SPD toprağı ortak baraya 
   assert.ok(bus && earth.length === 2);
   for (const y of earth) assert.ok(y - 3 > bus.startPoint.y, `${y} ${bus.startPoint.y}`);
 });
+
+test('tek hat: yazılar sembollerin üstüne binmez (AC parafudr yazısı kutusunun solunda biter, string yazısı yan diziye değmez)', () => {
+  // sembol yarı genişliği / yarı yüksekliği (sembol boyu 1): src/symbols.js çizimleri
+  const HALF = { VC_PARAFUDR: [0.12, 0.3], VC_FV_STRING: [0.35, 0.35], VC_FV_EVIRICI: [0.35, 0.35], VC_SAYAC_CIFT: [0.3, 0.3] };
+  const W = 0.71; // ölçülen: 31 harflik "Voc,maks 547 V · ISC MAX 17,44 A" 0,16'lık yazıda 3,55 birim → harf başına 0,71 yazı boyu
+  const u = 10;
+  for (const r of [res(), res({ nInv: 1 }), res({ np: 1, nInv: 1 }), res({}, { ac: { connection: 'OG', trafo_kVA: 250 } })]) {
+    const { ents, bbox } = buildPvSld(r, { s: u });
+    const T = ents.filter((e) => e.type === 'TEXT').map((e) => {
+      const w = e.text.length * e.textHeight * W, x = e.startPoint.x - (e.halign === 2 ? w : 0);
+      return { s: e.text, x0: x, x1: x + w, y0: e.startPoint.y, y1: e.startPoint.y + e.textHeight };
+    });
+    const hit = [];
+    for (const e of ents) {
+      const q = HALF[e.name];
+      if (!q) continue;
+      const { x, y } = e.insertionPoint;
+      for (const k of T) if (k.x1 > x - q[0] * u && k.x0 < x + q[0] * u && k.y1 > y - q[1] * u && k.y0 < y + q[1] * u) hit.push(`${e.name}: ${k.s}`);
+    }
+    assert.deepEqual(hit, []);
+    const spd = T.filter((k) => /^AC SPD/.test(k.s));
+    assert.ok(spd.length); for (const k of spd) assert.ok(k.x0 >= bbox.x0 - k.s.length * 0.16 * u * 0.12, 'sınır kutusu yazıyı kapsar');
+  }
+});

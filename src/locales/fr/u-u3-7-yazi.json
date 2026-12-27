@@ -51,7 +51,7 @@
   "Sütun aralığı": "Espacement des colonnes",
   "Yazı satırı": "Ligne de texte",
   "Tek satırlı yazı": "Texte sur une ligne",
-  "Çok çizgili not": "Ligne de repère multiple",
+  "Çoklu kılavuz": "Ligne de repère multiple",
   "Aranacak metin": "Texte à rechercher",
   "Yeni metin": "Remplacer par",
   "Büyük/küçük harf": "Respecter la casse",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "Remplacer les correspondances cochées",
   "İşaretlileri değiştir": "Remplacer les éléments cochés",
   "Nesne kilitli katmanda; düzenlenemez": "L’objet se trouve sur un calque verrouillé et ne peut pas être modifié",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Mode révision : les textes ne peuvent pas être modifiés (INCELE pour quitter)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Mode révision : les textes ne peuvent pas être modifiés (REVIEW pour quitter)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} correspondance se trouve sur un calque verrouillé et n’a pas été remplacée",
     "many": "{n} correspondances se trouvent sur des calques verrouillés et n’ont pas été remplacées",

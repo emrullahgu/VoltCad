@@ -5,17 +5,18 @@ import { labelText, labelTitle, labelUpdates, labelReport } from '../routelabel.
 import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
-import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
+import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../electrical.js';
 import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, drawingCircuits, auditInstallation, powerGapText, offRouteText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
-import { lowerFirst, t, tn, numLocale } from '../i18n.js';
+import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
 import { emptyText } from '../verdict.js';
 import { noLoadSymbol } from '../help/advice.js';
+import { noteHeight } from '../schemsize.js';
 
 // Etikette programın yazdığı kablo adı DXF/DWG'de de taşınır: elle değiştirilen etiket dönüşte tanınır (src/routelabel.js)
 registerXdataField({ key: '_autoCable', inBlocks: true, get: (e) => (e?.type === 'TEXT' ? e._autoCable : null), set: (e, v) => { if (e.type === 'TEXT') e._autoCable = v; } });
@@ -100,15 +101,16 @@ async function autoCircuit() {
   const nos = circuitNumbers(res.startNo, plan.length, (no) => used.hard.has(no) || (res.skipUsed && used.soft.has(no)));
   plan.forEach((c, i) => { c.no = nos[i]; });
   const rowOf = (pano, no) => proj.list.find((p) => p.name === pano)?.circuits.find((r) => String(r.no) === String(no)) || null;
-  const out = autoCircuitChanges(doc, plan, { pano: res.pano, start, newId, ortho: res.ortho, angle, label: res.label, textHeight: app.textHeight || editor.defaultTextHeight(), rowOf, panoSymbolId });
+  const out = autoCircuitChanges(doc, plan, { pano: res.pano, start, newId, ortho: res.ortho, angle, label: res.label, textHeight: noteHeight(editor, doc), keepHeight: !app.textHeight, rowOf, panoSymbolId });
 
   // cetvel değişiklikleri çizimle aynı geri alma adımında: geri al / yinele farkı uygular (aradaki elle düzenlemeler korunur)
   const names = [res.pano, ...out.oldPanos].filter((n) => proj.list.some((p) => p.name === n));
   const toM = unitToMeter(doc.units);
   const kindFixes = commitWithPanels(H, doc, t('AUTODEVRE {pano}: {planCount} devre', { pano: res.pano, planCount: plan.length }), out.changes, names, (pns) => {
     let addedNos = [], fixes = [];
+    const snap = drawingCircuits(doc, proj.list); // çizim bir kez okunur
     for (const p of pns) {
-      const r = syncPanel(p, doc, toM, syncOpt(p));
+      const r = syncPanel(p, doc, toM, { ...syncOpt(p), snap });
       if (p === pn) { addedNos = r.added; fixes = applyCircuitKinds(p, plan, r.added); }
     }
     // "yalnız yeni devreler": cetvele yeni eklenen satırlar (dolu numara güncellendiyse o satırın fazına dokunulmaz)
@@ -236,8 +238,8 @@ function setupDialog(H, doc, ids, proj) {
       } catch (err) { preview.replaceChildren(h('span', { class: 'bad' }, err.message)); return; }
       const rows = plan.map((c, i) => {
         const L = polyLength(circuitRoute(start, c.items, o.ortho, angle)) * unitM;
-        return h('tr', {}, h('td', {}, `${o.pano}/${nos[i]}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)), h('td', { class: 'n' }, H.fmt(L, 1)),
-          h('td', {}, c.over ? h('span', { class: 'bad' }, t('tek sembol sınırı aşıyor ({v})', { v: [c.over.count && t('adet'), c.over.W && t('güç')].filter(Boolean).join(', ') })) : ''));
+        return h('tr', {}, h('td', {}, `${o.pano}/${nos[i]}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)), h('td', { class: 'n' }, lengthUnknown(doc) ? '?' : H.fmt(L, 1)),
+          h('td', {}, c.over ? h('span', { class: 'bad' }, t('tek sembol sınırı aşıyor ({v})', { v: [c.over.count && tc('sayı', 'adet'), c.over.W && t('güç')].filter(Boolean).join(', ') })) : ''));
       });
       preview.replaceChildren(
         h('div', {}, t('{planCount} devre, {v} sembol — pano noktası ({v2}; {v3})', { planCount: plan.length, v: items.reduce((s, i) => s + i.n, 0), v2: H.fmt(start[0], 1), v3: H.fmt(start[1], 1) })),
@@ -262,7 +264,7 @@ function setupDialog(H, doc, ids, proj) {
       h('p', { class: 'note' }, t('Güçler kullanıcı girdisidir: değerler DEVRE komutunun hatırladığı tablodan (voltcad.symPower) veya sembol özniteliğinden gelir, "proje kabulü" işaretli değer programın önerdiği kabuldür (tek fazlı priz 300 W) — şartnamenize göre değiştirin. Trifaze priz ve armatür gücü için öneri yoktur, girilmelidir. Girilen değerler sembol türü için hatırlanır.')),
       h('div', { class: 'section-title' }, t('Güzergâh, numaralama ve fazlar')),
       h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' }, h('label', {}, t('Numaralama'), orderSel), h('label', {}, t('Faz dağıtımı'), phaseSel)),
-      h('div', { class: 'row', style: 'gap:14px;flex-wrap:wrap' }, h('label', { class: 'chk', title: t('Döndürülmüş KKS (UCS) etkinse parçalar KKS eksenlerine paralel çizilir') }, orthoChk, t('Dik açılı güzergâh (uzaklık |dx|+|dy|{v})', { v: ucsAngle(H.editor) ? t(', KKS {angle}° eksenlerinde', { angle: H.fmt((ucsAngle(H.editor) * 180) / Math.PI, 2) }) : '' })), h('label', { class: 'chk' }, labelChk, t('Güzergâha devre etiketi yaz'))),
+      h('div', { class: 'row', style: 'gap:14px;flex-wrap:wrap' }, h('label', { class: 'chk', title: t('Döndürülmüş UCS etkinse parçalar UCS eksenlerine paralel çizilir') }, orthoChk, t('Dik açılı güzergâh (uzaklık |dx|+|dy|{v})', { v: ucsAngle(H.editor) ? t(', UCS {angle}° eksenlerinde', { angle: H.fmt((ucsAngle(H.editor) * 180) / Math.PI, 2) }) : '' })), h('label', { class: 'chk' }, labelChk, t('Güzergâha devre etiketi yaz'))),
       h('div', { class: 'section-title' }, t('Önizleme')),
       preview,
       h('p', { class: 'note' }, t('Gruplama: her devre panodan başlar, güzergâh uzaklığına göre en yakın komşu zinciriyle sınır dolana kadar sürer (deterministik; eşitlikte x, y sırası). Güzergâh ve etiket DEVRE komutuyla aynı biçimde E-LINYE katmanına çizilir; tüm işlem tek adımda geri alınır. Sonra TESISATDENETIM ile In ≤ Iz′, %e ve Zs denetimini yapın.')),
@@ -279,10 +281,10 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
       const row = pn?.circuits.find((r) => String(r.no) === String(c.no));
       const L = routes.get(c.no)?.length || 0;
       return h('tr', {}, h('td', {}, `${res.pano}/${c.no}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)),
-        h('td', { class: 'n' }, L ? H.fmt(L * toM, 1) : '—'), h('td', {}, row?.phase || ''), h('td', {}, row?.cable || ''),
+        h('td', { class: 'n' }, L ? (lengthUnknown(H.doc) ? '?' : H.fmt(L * toM, 1)) : '—'), h('td', {}, row?.phase || ''), h('td', {}, row?.cable || ''),
         h('td', {}, c.over ? h('span', { style: 'color:var(--danger)' }, t('tek sembol sınırı aşıyor')) : ''));
     });
-    const notes = [];
+    const notes = lengthUnknown(H.doc) ? [t('DİKKAT: {text}.', { text: lengthUnknownText() })] : [];
     if (skipped) notes.push(t('Zaten atanmış {skipped} sembole dokunulmadı.', { skipped }));
     if (out.redrawn.length) notes.push(t('Sembolü azalan devrelerin güzergâhı yeniden çizildi: {v}.', { v: out.redrawn.join(', ') }));
     if (out.emptied.length) notes.push(t('Tüm sembolleri taşınan devreler cetvelde duruyor (güç değerleri eski): {v} — pano cetvelinden silin veya düzenleyin.', { v: out.emptied.join(', ') }));
@@ -302,8 +304,12 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 /** Panoların cetvellerini çizimden günceller (syncPanel) — tek geri alma adımı */
 function syncFromDrawing(H, names) {
   const doc = H.doc, toM = unitToMeter(doc.units);
-  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true }) })));
+  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => { const snap = drawingCircuits(doc, H.project().list); return pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true, snap }) })); });
+  // PANO penceresindeki "Çizimden güncelle" ile aynı: programın yazdığı etiketler de cetveldeki kabloya gelir
+  const lu = labelUpdates(doc, H.project().list.filter((p) => names.includes(p.name)));
+  if (lu.changes.length) doc.commit(t('Linye etiketleri güncellendi'), lu.changes);
   const msg = r.map((x) => `${x.name}: ${x.added.length ? t('eklenen {v}', { v: x.added.join(', ') }) : ''}${x.added.length && x.changes.length ? '; ' : ''}${x.changes.join('; ')}`).filter((tv) => !/: $/.test(tv));
+  if (lu.changes.length || lu.skipped.length) msg.push(labelReport(doc, lu));
   H.toast(msg.length ? msg.join(' — ') : t('Cetvel zaten güncel'));
 }
 
@@ -360,6 +366,9 @@ async function auditDialog() {
       ...section(t('Sembolü olmayan güzergâh / etiketler'), A.orphanRoutes.length,
         A.orphanRoutes.map((o) => row(t('{key} — {routes} güzergâh, {labels} etiket; çizimde bu devreye atanmış sembol yok', { key: o.key, routes: o.routes, labels: o.labels }), o.ids, t('{key} güzergâhı', { key: o.key }))),
         t('Sahipsiz güzergâh yok.'), A.scope.routes),
+      ...section(t('Güzergâhın uğramadığı semboller'), A.offRoutes.length,
+        A.offRoutes.map((o) => row(`${o.key} — ${offRouteText(o.off)}`, o.ids, t('{key} sembolleri', { key: o.key }))),
+        t('Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.'), A.scope.routes),
       ...section(t('Cetvele aktarılmamış / cetveli güncel olmayan devreler'), A.unsynced.length,
         [...A.unsynced.map((u) => row(`${u.key} — ${u.missing ? t('cetvelde satırı yok (çizimde P = {v} kW)', { v: H.fmt(u.diffs[0].drawing, 3) }) : t('cetvel güncel değil: {v}', { v: u.diffs.map((d) => (d.field === 'P' ? t('P cetvelde {panel} kW, çizimde {drawing} kW', { panel: H.fmt(d.panel, 3), drawing: H.fmt(d.drawing, 3) }) : t('L cetvelde {panel} m, çizimde {drawing} m', { panel: H.fmt(d.panel, 1), drawing: H.fmt(d.drawing, 1) }))).join('; ') })}`, u.ids, t('{key} nesneleri', { key: u.key }))),
           ...(A.unsynced.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', title: t('İlgili panolarda pano cetvelindeki "Çizimden güncelle" ile aynı aktarım (P = ΣGUC, L = güzergâh); geri alınabilir'), onclick: () => { resolve(null); close(); syncFromDrawing(H, [...new Set(A.unsynced.map((u) => u.pano))]); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Cetvelleri çizimden güncelle'))))] : [])],
@@ -385,7 +394,7 @@ async function auditDialog() {
     ];
     f.append(h('h2', {}, t('Tesisat denetimi — {v}', { v: verdict })),
       h('div', { style: 'max-height:62vh;overflow:auto' }, ...sections),
-      h('p', { class: 'note' }, t('Cetvel denetimi pano cetveliyle aynı hesaplardır (computeProject) ve cetveldeki değerlerle yapılır — cetvel çizimle güncel değilse önce güncelleyin. Ölçütler: Ib ≤ In ≤ Iz′ (IEC 60364-4-43, 433.1); Iz′ = Iz · kθ · kg (Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5, yüklü iletken 1F: 2, 3F: 3; kθ: Tablo B.52.14; kg: Tablo B.52.17); %e ≤ pano %e sınırı; Σ%e ≤ proje Σ sınırı (girilmişse); otomatik kesme Zs·Ia ≤ U0 (IEC 60364-4-41, 411.4.4; Ia: IEC 60898-1 ani açma üst sınırı B 5·In, C 10·In, D 20·In; Ze girilmiş veya türetilmişse). %e sınırları, Ze ve döşeme koşulları panoda girilen proje değerleridir.')),
+      h('p', { class: 'note' }, t('Cetvel denetimi pano cetveliyle aynı hesaplardır ve cetveldeki değerlerle yapılır — cetvel çizimle güncel değilse önce güncelleyin. Ölçütler: Ib ≤ In ≤ Iz′ (IEC 60364-4-43, 433.1); Iz′ = Iz · kθ · kg (Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5, yüklü iletken 1F: 2, 3F: 3; kθ: Tablo B.52.14; kg: Tablo B.52.17); %e ≤ pano %e sınırı; Σ%e ≤ proje Σ sınırı (girilmişse); otomatik kesme Zs·Ia ≤ U0 (IEC 60364-4-41, 411.4.4; Ia: IEC 60898-1 ani açma üst sınırı B 5·In, C 10·In, D 20·In; Ze girilmiş veya türetilmişse). %e sınırları, Ze ve döşeme koşulları panoda girilen proje değerleridir.')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         un.ids.length ? h('button', { class: 'btn', type: 'button', title: t('Atanmamış sembolleri seçip AUTODEVRE ile devrelere ayır'), onclick: () => { resolve(null); close(); const { editor } = H; editor.sel.clear(); for (const id of un.ids) editor.sel.add(id); editor.selectionChanged(); setTimeout(() => guard(autoCircuit, 'AUTODEVRE'), 0); } }, t('Atanmamışları AUTODEVRE ile dağıt')) : '',
         h('span', { style: 'flex:1' }),

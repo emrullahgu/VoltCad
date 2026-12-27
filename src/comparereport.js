@@ -1,7 +1,7 @@
 // Karşılaştırma raporu (PDF) — saf mantık, DOM yok. Veri: src/compare.js compareDocs sonucu. Düzen motoru: src/pdfdoc.js.
 import { PdfDoc } from './pdfdoc.js';
 import { KINDS, kindLabelOut, matchLabelOut, summaryText, describeChange, entityLabel, fmtValue, fieldLabel, statsOf } from './compare.js';
-import { tOut, numLocale, getOutLang } from './i18n.js';
+import { tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { dateOut } from './i18nout.js';
 
 const num = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }));
@@ -22,7 +22,7 @@ export async function buildComparePdf(res, meta = {}) {
   D.kv([
     [tOut('Geçerli çizim (A)'), String(meta.a || '—')],
     [tOut('Karşı çizim (B)'), String(meta.b || '—')],
-    [tOut('Yön'), res.reverse ? tOut('B yeni, A eski (eklendi: yalnız B\'de)') : tOut('B eski, A yeni (eklendi: yalnız A\'da)')],
+    [tcOut('doğrultu', 'Yön'), res.reverse ? tOut('B yeni, A eski (eklendi: yalnız B\'de)') : tOut('B eski, A yeni (eklendi: yalnız A\'da)')],
     [tOut('Tarih'), dateOut(meta.date) || new Date().toLocaleString(numLocale(getOutLang()))],
     ...(meta.user ? [[tOut('Kullanıcı'), String(meta.user)]] : []),
     [tOut('Tolerans'), tOut('{tol} çizim birimi', { tol: num(res.tol) })],
@@ -59,7 +59,7 @@ export async function buildComparePdf(res, meta = {}) {
     D.heading(tOut('Blok öznitelik farkları'), 2);
     const rows = [];
     for (const it of attr) for (const a of it.attribs) rows.push([String(it.n), entityLabel(it), a.tag, a.from ?? '—', a.to ?? '—']);
-    D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Blok'), w: 34 }, { t: tOut('Etiket'), w: 26 }, { t: tOut('Önce'), w: 45 }, { t: tOut('Sonra'), w: 45 }], rows.slice(0, max), { pt: 7.5 });
+    D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Blok'), w: 34 }, { t: tcOut('öznitelik', 'Etiket'), w: 26 }, { t: tOut('Önce'), w: 45 }, { t: tOut('Sonra'), w: 45 }], rows.slice(0, max), { pt: 7.5 });
     if (rows.length > max) D.para(tOut('… {n} satır daha (tam liste CSV raporunda).', { n: rows.length - max }), 8);
   }
 
@@ -85,6 +85,6 @@ export async function buildComparePdf(res, meta = {}) {
       if (rows.length) D.table([{ t: tOut('Satır'), w: 20 }, { t: tOut('No'), w: 12 }, { t: tOut('Alan / açıklama'), w: 46 }, { t: tOut('Önce'), w: 40 }, { t: tOut('Sonra'), w: 40 }], rows, { pt: 7.5 });
     }
   }
-  D.para(tOut('Karşılaştırma yalnız model alanını kapsar; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz. Ayrıntı: VoltCAD belgeleri, docs/features/compare.md.'), 7.5, { color: '0.4 0.4 0.45' });
+  D.para(tOut('Karşılaştırma yalnız model alanını kapsar; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.'), 7.5, { color: '0.4 0.4 0.45' });
   return D.build();
 }

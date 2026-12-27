@@ -28,8 +28,11 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
+import { isLegend } from '../diagsym.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
+import { isEmergencyOnly, dropEmergency } from '../light/emergonly.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'scenes';
@@ -38,7 +41,7 @@ const LAYER = 'E-AYD-SAHNE';
 const MEASURES = ['Eh', 'Ev', 'Ez', 'Esz', 'Ehs'];
 /** Hesap değerlerinin başlangıcı FOTOMETRİ parametreleridir (proje kabulü; standart değeri değildir) */
 const PARAM_DEFAULTS = { Hm: 2.8, wp: 0.85, MF: 0.8, spacing: 0.5, c0: 0, measure: 'Eh', az: 0, useElev: true, defType: '', textH: 0.1 };
-const ASSUME = N_('Grup sonuçları yalnız doğrudan bileşenle (FOTOMETRİ çekirdeği, src/light/illum.js) hesaplanır; sahne aydınlık düzeyi grup sonuçlarının karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g. Karartma düzeyi ışık akısı oranıdır (sürücü verimi / renk sıcaklığı kayması yok sayılır). UGR doğrusal değildir ve burada hesaplanmaz. Izgara dünya X/Y eksenlerine hizalıdır. Varsayılan kontrol grubu armatürün elektrik devresidir.');
+const ASSUME = N_('Grup sonuçları yalnız doğrudan bileşenle (FOTOMETRİ çekirdeği) hesaplanır; sahne aydınlık düzeyi grup sonuçlarının karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g. Karartma düzeyi ışık akısı oranıdır (sürücü verimi / renk sıcaklığı kayması yok sayılır). UGR doğrusal değildir ve burada hesaplanmaz. Izgara dünya X/Y eksenlerine hizalıdır. Varsayılan kontrol grubu armatürün elektrik devresidir.');
 
 // ---------------- durum (belge kapsamlı) ----------------
 const states = new WeakMap();
@@ -87,6 +90,7 @@ export function lumKind(e, blocks) {
   if (cat) return cat === 'aydinlatma' ? 'leaf' : null;
   if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
   if (/^VC_/i.test(e.name)) return null;
+  if (isLegend(e, blocks)) return null;
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const leavesOf = (e, blocks, c0 = 0) => luminairesFromInserts([e], c0, { blocks, classify: (x) => lumKind(x, blocks) });
@@ -145,7 +149,7 @@ function groupOfLeaf(leaf, top, circ) {
 function insideUids(doc, ring, tops = topLums(doc)) {
   const out = [];
   for (const tt of tops) {
-    if (!tt.uid) continue;
+    if (!tt.uid || isEmergencyOnly(tt.e)) continue;
     if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid);
   }
   return out;
@@ -164,7 +168,7 @@ export function createStudy(doc, ids, ring, { name = '' } = {}) {
   const H = H_();
   const st = stateOf(doc);
   if (st.studies.length >= LIMITS.studies) throw new Error(t('En çok {studies} sahne çalışması', { studies: LIMITS.studies }));
-  const tops = ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((tt) => tt.e && lumKind(tt.e, doc.blocks));
+  const tops = dropEmergency(ids, doc).ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((tt) => tt.e && lumKind(tt.e, doc.blocks));
   if (!tops.length) throw new Error(t('Seçimde armatür yok'));
   if (!Array.isArray(ring) || ring.length < 6) throw new Error(t('Hesap alanı yok'));
   for (const tt of tops) tt.uid = ensureUid(tt.e);
@@ -199,8 +203,8 @@ export function computeStudy(doc, study) {
   const toM = (H?.unitMm?.() || study.toM * 1000 || 1) / 1000;
   if (!(toM > 0)) throw new Error(t('Çizim birimi tanımsız'));
   const P = { ...PARAM_DEFAULTS, ...study.params };
-  const wp = +P.wp, MF = +P.MF, sp = +P.spacing;
-  if (!Number.isFinite(wp)) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
+  const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 m (döşeme) sayılmaz
+  if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   if (!MEASURES.includes(P.measure)) P.measure = 'Eh';
@@ -229,7 +233,7 @@ export function computeStudy(doc, study) {
   const groupScenes = [];
   let nInst = 0;
   for (const [gid, p] of parts) {
-    const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
+    const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: sayi(P.Hm) ?? NaN, toM, useElev: !!P.useElev });
     issues.push(...R.issues);
     leaves.push(...p.lums); insts.push(...R.instances);
     nInst += R.instances.length;
@@ -503,7 +507,7 @@ function groupDialog(ed, ids) {
 
 // ---------------- çizime yazma ----------------
 /** Etkin sahnenin ızgara değerlerini (ve isteğe bağlı eş aydınlık eğrilerini) çizime yazar → eklenen nesne sayısı */
-export function writeScene(doc, study, scene, { contours = false } = {}) {
+export function writeScene(doc, study, scene, { contours = false, onRemoved = null } = {}) {
   const r = sceneResult(study, scene);
   if (!r) throw new Error(t('Sonuç yok — önce hesaplayın'));
   const toM = study.toM || 1;
@@ -524,7 +528,8 @@ export function writeScene(doc, study, scene, { contours = false } = {}) {
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });
   if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffcc33');
-  doc.addEntities(t('Işık sahnesi: {name} / {name2}', { name: clean(study.name), name2: clean(scene.name) }), ents);
+  const { removed } = writeResults(doc, t('Işık sahnesi: {name} / {name2}', { name: clean(study.name), name2: clean(scene.name) }), [{ keys: [resultKey('sahne', study.id || study.name, scene.id || scene.name)], ents }]);
+  onRemoved?.(removed);
   return ents.length;
 }
 
@@ -655,7 +660,7 @@ function studyPanel(H, doc, st, study, rerender) {
         rerender();
       } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => {
-        try { const n = writeScene(doc, study, scene, { contours: !!contours.checked }); H.toast(tn('{n} nesne {LAYER} katmanına yazıldı', n, { LAYER })); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
+        try { let old = 0; const n = writeScene(doc, study, scene, { contours: !!contours.checked, onRemoved: (k) => { old = k; } }); H.toast(tn('{n} nesne {LAYER} katmanına yazıldı', n, { LAYER }) + replacedNote(old)); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
       } }, t('Çizime yaz')), h('label', {}, t(' eş aydınlık eğrileri ')), contours,
       h('button', { class: 'btn small', type: 'button', onclick: () => {
         st.studies = st.studies.filter((s) => s !== study); st.active = st.studies[0]?.id || null; rerender();

@@ -1,0 +1,12 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "Il numero \"{no}\" è usato su {n} fili separati e non collegati del potenziale {pot}",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: attivare \"Posiziona dispositivi dallo schema\" o scegliere una carpenteria più grande; aggiungere la scheda PLC come dispositivo aggiuntivo con la stessa sigla",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: il circuito {no} è disegnato {n} volte nello schema ({list}) ma ha una sola riga nella tabella — aggiungere alla tabella il circuito copiato",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "La pagina della scheda PLC non corrisponde all'elenco assegnazioni",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "Rigenerare le pagine con PLCSAYFA (su una pagina bloccata o modificata manualmente correggere il testo a mano)",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "one": "{name}: {n} testo differisce dall'elenco assegnazioni ({list})",
+    "other": "{name}: {n} testi differiscono dall'elenco assegnazioni ({list})"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: la disposizione dei canali differisce dall'elenco assegnazioni"
+}

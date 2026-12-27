@@ -23,10 +23,10 @@ import {
   isNativeRegion, regionLoops, regionToPolylines, makeRegion, buildRegions, normalizeLoops, unionAll, intersectAll, subtractAll,
   massProps, massPropsReport,
 } from '../region.js';
-import { t, tn, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, tnOut, numLocale, getOutLang, tc } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
-if (!TYPE_TR.REGION) TYPE_TR.REGION = t('Bölge'); // Hızlı Özellikler başlığı
+if (!TYPE_TR.REGION) TYPE_TR.REGION = tc('geometri', 'Bölge'); // Hızlı Özellikler başlığı
 /** XDATA anahtarı (DXF'te bölge halkası işareti) */
 export const REGION_XKEY = '_region';
 
@@ -34,7 +34,7 @@ export const REGION_XKEY = '_region';
 if (!registry.sysvars?.DELOBJ) {
   registerSysvar('DELOBJ', {
     init: 3, type: 'int', desc: t('REGION: kaynak nesneler silinsin mi (0: korunur, 1–3: silinir; AutoCAD varsayılanı 3)'),
-    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tamsayı olmalı')); return n; },
+    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tam sayı olmalı')); return n; },
   });
 }
 registerSysvar('VCREGIONTOL', {

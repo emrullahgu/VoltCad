@@ -9,7 +9,7 @@
 //   - README.md: bölümler; tablo satırları ayrı girdidir. docs/features/<ad>.md bağlantısı olan satır o belgenin
 //     giriş bölümüne özet olarak eklenir (kullanıcı dostu özet + komut sütunu belgeyi bulmayı kolaylaştırır).
 //   - docs/features/*.md: ilk H1 belge başlığı; her H2/H3 bir bölüm. Kod blokları dizine girmez.
-//   - Komut adları: src/ext/*.js registerCommand([...]) kayıtları, çekirdek komut tablosu (src/editor.js COMMANDS) ve
+//   - Komut adları: src/ext/*.js registerCommand([...]) kayıtları (döngüyle ve def([...]) ile kaydedilenler dâhil), çekirdek komut tablosu (src/editor.js COMMANDS) ve
 //     src/main.js app.lispCommand içindeki adlar (PUBLISH, APPLOAD …). Çekirdek tablodaki 3 harften kısa takma adlar
 //     (L, CO, TR, PE …) alınmaz: düz metindeki kısaltmalarla (PE iletkeni gibi) karışır. Bölüm metninde geçen kayıtlı
 //     komutlar sonuçta `commands` alanında listelenir.
@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tokenize, encodePostings, HELP_INDEX_FORMAT, HELP_INDEX_VERSION, TITLE_WEIGHT, HEADING_WEIGHT } from '../src/agent/tools/help.js';
+import { tokenize, commandKey, COMMAND_TOPIC, COMMAND_DEFINE, encodePostings, HELP_INDEX_FORMAT, HELP_INDEX_VERSION, TITLE_WEIGHT, HEADING_WEIGHT } from '../src/agent/tools/help.js';
 import { howtoDoc } from '../src/help/howto.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -132,6 +132,25 @@ export function scanCommands(root) {
       for (const m of src.matchAll(/registerCommand\(\s*\[([^\]]*)\]/g)) {
         for (const a of m[1].matchAll(/['"]([^'"]+)['"]/g)) put(a[1], f.replace(/\.js$/, ''));
       }
+      // döngüyle / yardımcıyla kayıt: def(['AD', …], …) ve [['AD', …], 'araç', …] ya da ['id', ['AD', …], …] satırları
+      if (/registerCommand\(\s*[A-Za-z_$]/.test(src)) {
+        for (const m of src.matchAll(/(?:\bdef\(|\[|'[^']*',)\s*\[((?:'[-A-Z0-9_ÇĞİÖŞÜ]+'(?:,\s*)?)+)\]\s*,/g)) {
+          for (const a of m[1].matchAll(/'([^']+)'/g)) if (!/^-/.test(a[1])) put(a[1], f.replace(/\.js$/, ''));
+        }
+      }
+      // for (const [ad, …] of [['AD', …], …]) { registerCommand([ad]) … }: değişkenin sütunu
+      for (const m of src.matchAll(/for \(const \[([\w, ]+)\] of \[(.*)\]\) \{\n([^]{0,700}?)registerCommand\(\[([\w, ]+)\]/g)) {
+        const cols = m[1].split(', '), use = m[4].split(', ').map((x) => cols.indexOf(x));
+        for (const r of m[2].matchAll(/\[((?:'[^']*'|\w+\[\d+\])(?:, (?:'[^']*'|\w+\[\d+\]))*)/g)) {
+          const v = r[1].split(', ');
+          for (const i of use) if (/^'[^']+'$/.test(v[i] || '')) put(v[i].slice(1, -1), f.replace(/\.js$/, ''));
+        }
+      }
+      // const X = { anahtar: ['AD', …], … }; for (const [k, adlar] of Object.entries(X)) registerCommand(adlar, …)
+      for (const m of src.matchAll(/of Object\.entries\((\w+)\)\) \{\s*registerCommand\([a-z]/g)) {
+        const o = new RegExp(`const ${m[1]} = \\{(.*)\\};`).exec(src);
+        for (const a of (o ? o[1] : '').matchAll(/'([^']+)'/g)) put(a[1], f.replace(/\.js$/, ''));
+      }
     }
   }
   const editor = path.join(root, 'src', 'editor.js');
@@ -161,6 +180,24 @@ const commandsIn = (raw, cmdSet) => {
     if (found.length >= MAX_COMMANDS) break;
   }
   return found;
+};
+
+/** Tablo satırının başındaki, yalnız komut adlarından oluşan hücrelerin bittiği yer ("| `BOQCOST` | `MALIYET`, `KESIFMALIYET` | …") */
+const nameCells = (line) => { let end = 0; for (const m of line.matchAll(/\|([^|]*)/g)) { if (!/[A-Z]/.test(m[1]) || /[^`A-Z0-9_ÇĞİÖŞÜ,;/·()\s-]/.test(m[1])) break; end = m.index + m[0].length; } return end; };
+/** Metinde geçen bütün komut adları → ağırlık: satırın konusuysa (madde ya da tablo satırının başı, "Komutlar:") COMMAND_TOPIC, düz geçişte 1 */
+const commandWeights = (raw, cmdSet, heading) => {
+  const out = new Map(), own = new Set(), list = /komut/i.test(heading);
+  for (const line of String(raw).split('\n')) {
+    const head = /^\s*(?:[-*|]\s*)?(?:\*\*Komut(?:lar)?:?\*\*:?\s*)?/.exec(line)[0].length, topic = /^\s*(?:[-|]|\*\*)/.test(line), cells = nameCells(line);
+    for (const m of line.matchAll(/[A-Z0-9_ÇĞİÖŞÜ]+/g)) {
+      // "PANO.INA", "AYD.SUREKLI" bulgu kodu, "E-PANO", "ISARET-…" katman adıdır; komut değildir
+      if (!cmdSet.has(m[0]) || /^[.-][A-Z0-9*]/.test(line.slice(m.index + m[0].length)) || /[.-]$/.test(line.slice(0, m.index))) continue;
+      if (list && m.index < cells) own.add(m[0]);
+      out.set(m[0], (out.get(m[0]) || 0) + (m.index < cells || (topic && m.index <= head + 4) ? COMMAND_TOPIC : 1));
+    }
+  }
+  for (const [c, w] of out) out.set(c, own.has(c) ? COMMAND_DEFINE : Math.min(w, COMMAND_DEFINE - 1));
+  return out;
 };
 
 /**
@@ -236,8 +273,10 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
     add(tokenize(e.headingText), HEADING_WEIGHT);
     add(tokenize(body), 1);
     if (!tf.size) return;
+    const names = commandWeights([e.titleInTf ? e.title : '', e.headingText, e.raw, ...e.extra].join('\n'), cmdSet, e.headingText);
     const len = [...tf.values()].reduce((s, x) => s + x, 0);
     total += len;
+    for (const [c, w] of names) tf.set(commandKey(c), (tf.get(commandKey(c)) || 0) + w); // uzunluğa sayılmaz
     const key = e.file + '\u0000' + e.title;
     if (!fileNo.has(key)) { fileNo.set(key, files.length); files.push({ file: e.file, title: e.title }); }
     const di = docs.length;

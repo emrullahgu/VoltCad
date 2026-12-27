@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "جهاز الحماية من التيارات العابرة (SPD) النوع {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "اختر نوع RCD وفق نوع الحمل ونظام التأريض",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: اعتُبر التوليد 0 (أسوأ حالة حمل)؛ وتُحسب حالات التوليد والشحن باستخدام GESBAGLANTI",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "نظام التيار المتردد في GESDC هو {sys} وفي المشروع {proj}: تعذّر فحص TT — صحّح حقل \"النظام\" في نافذة GESDC",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "تيار التوليد أو الشحن يتجاوز حماية خط التغذية",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "كبّر حماية خط التغذية وكابله وفق تيار العاكس، أو حدّد قدرة العاكس / الشحن",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — التيار {I} A > الحماية In = {In} A"
+}

@@ -450,7 +450,7 @@ export function codeToTr(c) {
 export function colorCodes(hex) {
   const h = /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : '#ffffff';
   const aci = h === '#000000' ? 7 : nearestAci(h);
-  if (ACI[aci].toLowerCase() === h || h === '#000000') return { aci, tc: null };
+  if (ACI[aci].toLowerCase() === h) return { aci, tc: null };
   const [r, g, b] = hexToRgb(h);
   return { aci, tc: (0xc2000000 | (r << 16) | (g << 8) | b) | 0 };
 }

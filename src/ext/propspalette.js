@@ -15,7 +15,7 @@ import { LW_TABLE } from '../geometry.js';
 
 // ------------------------------------------------------------------ geçerli özellikler: CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY
 const cel = (k, spec) => registerSysvar(k, {
-  scope: 'drawing', default: CURRENT_DEFAULTS[k], ...spec,
+  scope: 'drawing', perDoc: true, default: CURRENT_DEFAULTS[k], ...spec,
   get: (c) => { const d = c?.doc; return d && typeof d === 'object' ? currentVar(d, k) : undefined; },
   set: (v, c) => { const d = c?.doc; if (d && typeof d === 'object') { d.header = d.header || {}; d.header[k] = v; } },
 });
@@ -125,13 +125,13 @@ function emptyPanel(H, redraw) {
     ctl({ key: 'c-ltscale', label: t('Çizgi tipi ölçeği'), kind: 'num', valid: (v) => v > 0 }, +currentVar(model, 'CELTSCALE'), sv('CELTSCALE')),
     ctl({ key: 'c-lw', label: t('Çizgi kalınlığı'), kind: 'lw', opts: LW_OPTIONS }, lwFromCel(+currentVar(model, 'CELWEIGHT')), (v) => sv('CELWEIGHT')(celFromLw(v))),
     ctl({ key: 'c-transp', label: t('Saydamlık'), kind: 'transp', valid: transOk }, parseTrans(currentVar(model, 'CETRANSPARENCY')) ?? BYLAYER, sv('CETRANSPARENCY')),
-    ctl({ key: 'c-height', label: t('Yazı yüksekliği'), kind: 'num', valid: (v) => v > 0 }, app.textHeight || ed.defaultTextHeight(), (v) => { app.textHeight = v; }),
+    ctl({ key: 'c-height', label: t('Yazı yüksekliği'), kind: 'num', valid: (v) => v > 0 }, app.textHeight || ed.defaultTextHeight(), (v) => { const d = app.doc || doc; if (app.textHeight !== v && d) d.dirty = true; app.textHeight = v; }),
   ];
   const ro = (label, v) => row(h, label, h('div', { class: 'ro' }, v));
   const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy];
   const view = [ro(t('Merkez X'), numText(c[0])), ro(t('Merkez Y'), numText(c[1])), ro(t('Yükseklik'), numText(r.H / v.s)), ro(t('Genişlik'), numText(r.W / v.s))];
   const units = UNITS.some(([k]) => k === doc.units) ? UNITS : [...UNITS, [doc.units, UNIT_NAMES[doc.units] || String(doc.units)]];
-  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = units[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: UNIT_NAMES[doc.units] ?? '' })); redraw(); } },
+  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { sv('INSUNITS')(units[unit.selectedIndex][0]); H.toast(t('Ölçüm birimi: {unit}', { unit: UNIT_NAMES[doc.units] ?? '' })); redraw(); } },
     ...units.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
   const drawing = [ro(t('Dosya'), app.fileName || '—'), ro(t('Nesne'), H.fmt(doc.items.size, 0)), row(h, t('Birim'), unit)];
   const size = sizeText(doc, H.fmt);

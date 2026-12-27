@@ -16,7 +16,7 @@
 //
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
-import { getLang, t, parseNum, decimalSep } from './i18n.js';
+import { getLang, t, parseNum, decimalSep, numLocale } from './i18n.js';
 import { fractionNum } from './cmdline/coord.js'; // 1/2, 1-3/4
 import { unitsOf, isDecimal, isPlainAngle, convertInput, formatLength, formatDirection, formatAngle } from './units.js';
 
@@ -122,8 +122,8 @@ export function keywordConflicts(keywords) {
 const pointLike = (s) => { const m = /^([-+]?\d*\.?\d+),([-+]?\d*\.?\d+)$/.exec(s); return !!m && (decimalSep() !== ',' || /[.+-]/.test(m[2]) || m[1].includes('.') || (!+m[1] && !+m[2])); };
 /** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); virgüllü dilde '1,2' sayıdır (nokta isteyen '#1,2' ya da '@1,2' yazar) */
 const numOf = (s) => { const v = String(s ?? '').trim(); const f = fractionNum(v); if (f != null) return f; return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
-/** Sayı biçimi (editor.js fmt ile aynı) */
-export const fmtNum = (v, d = 4) => (v == null || v === '' || Number.isNaN(+v) ? '—' : Math.abs(v) >= 1e6 ? (+v).toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+/** İstemdeki sayı: arayüz dilinin ondalık ayırıcısı, binlik ayırıcı yok (gösterilen değer aynen yazılınca aynı sayı okunur) */
+export const fmtNum = (v, d = 4) => (v == null || v === '' || Number.isNaN(+v) ? '—' : Math.abs(v) >= 1e6 ? (+v).toExponential(4) : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d, useGrouping: false }));
 
 /**
  * Girdi ayrıştırıcı. Dönüş:
@@ -251,6 +251,14 @@ export function dispatchEnter(ed, tool) {
   return false;
 }
 
+/** Varsayılanı olmayan istemde boş Enter'ın iletisi */
+function enterNeeds({ inputKind: k, keywords }) {
+  if (k === 'keyword') return t('Geçersiz seçenek anahtar sözcüğü.');
+  if (k === 'int' || k === 'real' || k === 'distance' || k === 'angle') return keywords.length ? t('Sayı ya da seçenek anahtar sözcüğü gerekli.') : t('Sayı gerekli.');
+  if (k === 'string') return t('Değer gerekli.');
+  return keywords.length ? t('Nokta ya da seçenek anahtar sözcüğü gerekli.') : t('Nokta gerekli.');
+}
+
 /** Nokta girdisi (tıklama ya da yazılan koordinat). true: işlendi */
 export function dispatchPoint(ed, tool, p, ev) {
   const spec = activeSpec(tool);
@@ -273,9 +281,15 @@ export function promptTool(ed, def) {
       if (spec && (spec.inputKind === 'keyword' || spec.inputKind === 'int' || spec.inputKind === 'string')) ed.app?.message?.(t('Bu istemde nokta kullanılamaz.'), true);
     },
     onValue(s) { return dispatchValue(ed, tool, s); },
-    finish() { if (!dispatchEnter(ed, tool)) ed.finishTool(); },
+    finish() {
+      if (dispatchEnter(ed, tool)) return;
+      const spec = activeSpec(tool);
+      if (!spec || spec.message === first) { ed.finishTool(); return; }
+      ed.app?.message?.(enterNeeds(spec), true); // alt istem: Enter komutu bitirip girilenleri atmaz, istem yinelenir (AutoCAD)
+    },
   };
   def.start(tool);
+  const first = tool.spec?.message; // komutun ilk istemi: burada Enter komutu bitirir
   return tool;
 }
 

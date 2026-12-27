@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 仅显示栅格；F9 捕捉将光标锁定到栅格或极轴增量上。栅格间距为 0 时使用捕捉间距。",
   "Nesne yakalama izleme ayarları": "对象捕捉追踪设置",
   "Polar açı ölçümü": "极轴角测量",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "打开极轴追踪时将关闭正交模式 (F8)；按住 Shift 键时正交模式临时反转。附加角不是增量角：仅追踪该角度本身（最多 {n} 个）。",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "打开极轴追踪时将关闭正交模式 (F8)；按住 Shift 键时正交模式临时反转。附加角不是增量角：仅追踪该角度本身（最多 {n} 个）。",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "栅格显示 (F7) — 右键单击：设置",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "捕捉 (F9)：栅格或 PolarSnap — 右键单击：类型和设置",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "极轴追踪 (F10) — 右键单击：增量角和追踪设置",

@@ -7,9 +7,10 @@ import {
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
-import { t, tn, getLang, withOutLang } from '../i18n.js';
+import { t, tn, tc, getLang, withOutLang } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 import { isLightTheme } from '../ui/theme.js';
+import { noteHeight } from '../schemsize.js';
 
 const KEY = 'harmonics';
 let fallback = null;
@@ -38,6 +39,8 @@ function formView(st, { onChange, labelW = '45%' }) {
   const { h } = getHost();
   const wrap = h('div', { class: 'hm-form' });
   const openSpec = new Set();
+  const loadName = (L, i) => L.name || t('Yük {v}', { v: i + 1 });
+  let cableSel; // kablo denetimi listesi yük adlarını gösterir: ad değişince seçeneği de yenilenir
   const build = () => {
     const grid = () => h('div', { class: 'prop-grid', style: `grid-template-columns:minmax(96px,${labelW}) 1fr;margin-top:6px` });
     const sec = (tl) => h('div', { class: 'section-title', style: 'margin:10px 0 2px' }, tl);
@@ -71,7 +74,7 @@ function formView(st, { onChange, labelW = '45%' }) {
     add(g4, t('PEC-R [pu] (üretici)'), num(st, 'PECR', { min: '0', placeholder: t('boş: hesaplanmaz') }), t('Anma koşulunda sargı girdap akımı kaybı, I²R kaybı bazında pu — trafo üreticisinden'));
     add(g4, t('PLL-R [pu] (üretici)'), num(st, 'PLLR', { min: '0', placeholder: t('boş: 1 + PEC-R') }), t('Anma koşulunda en yüksek kayıp bölgesinin yük kaybı yoğunluğu, pu'));
     const loads = st.loads;
-    add(g4, t('Kablo kontrolü — devre'), sel(st, 'cableOf', [['total', t('Toplam (bara)')], ...loads.map((L, i) => [i, L.name || t('Yük {v}', { v: i + 1 })])]));
+    add(g4, t('Kablo kontrolü — devre'), cableSel = sel(st, 'cableOf', [['total', t('Toplam (bara)')], ...loads.map((L, i) => [i, loadName(L, i)])]));
 
     const list = h('div', { 'data-hm': 'loads' });
     loads.forEach((L, i) => list.append(loadCard(L, i)));
@@ -107,10 +110,10 @@ function formView(st, { onChange, labelW = '45%' }) {
     const rebuildCard = () => card.replaceWith(loadCard(L, i));
     const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: L[k] === '' || L[k] == null ? '' : String(L[k]), 'data-k': k, ...a,
       oninput: (e) => { L[k] = e.target.value === '' ? '' : +e.target.value; onChange(); } });
-    const name = h('input', { type: 'text', value: L.name || '', 'data-k': 'name', placeholder: t('Yük adı'), oninput: (e) => { L.name = e.target.value; onChange(false); } });
+    const name = h('input', { type: 'text', value: L.name || '', 'data-k': 'name', placeholder: t('Yük adı'), oninput: (e) => { L.name = e.target.value; cableSel.querySelectorAll('option')[i + 1].textContent = loadName(L, i); onChange(false); } });
     const del = h('button', { class: 'btn small', type: 'button', title: t('Yükü sil'), style: 'flex:0 0 auto', onclick: () => {
       st.loads.splice(i, 1);
-      if (st.cableOf !== 'total' && +st.cableOf >= st.loads.length) st.cableOf = 'total';
+      if (st.cableOf !== 'total' && +st.cableOf >= i) st.cableOf = +st.cableOf === i ? 'total' : st.cableOf - 1; // seçim yükü izler, sırasını değil
       build(); onChange();
     } }, '✕');
     const mode = h('select', { 'data-k': 'mode', onchange: (e) => { L.mode = e.target.value; rebuildCard(); onChange(); } },
@@ -120,7 +123,7 @@ function formView(st, { onChange, labelW = '45%' }) {
     const row = (...kids) => h('div', { class: 'row', style: 'gap:4px;margin-top:4px;align-items:center' }, ...kids);
     const lab = (tl, title) => h('span', { class: 'muted', style: 'font-size:11px;flex:0 0 auto', title }, tl);
     const parts = [
-      row(name, lab(t('adet')), num('n', { min: '1', step: '1', style: 'width:56px;flex:0 0 56px' }), del),
+      row(name, lab(tc('sayı', 'adet')), num('n', { min: '1', step: '1', style: 'width:56px;flex:0 0 56px' }), del),
       row(mode, L.mode === 'P' ? num('P', { min: '0', placeholder: 'kW' }) : num('I1', { min: '0', placeholder: t('A (birim başına)') }),
         lab('cosφ1', t('Temel bileşen güç katsayısı (yer değiştirme); fazör toplamı için. 1: aritmetik toplam')), num('cos', { min: '0', max: '1', step: '0.01', style: 'width:64px;flex:0 0 64px' })),
       row(spec),
@@ -315,7 +318,7 @@ async function openDialog() {
 }
 
 // ---------------- Çizime yerleştirme ----------------
-const textH = () => { const H = getHost(); return H.app?.textHeight || H.editor?.defaultTextHeight?.() || 2.5; };
+const textH = () => { const H = getHost(); return H.editor ? noteHeight(H.editor) : H.app?.textHeight || 2.5; };
 function bboxOf(ents) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const P = (p) => { if (!p) return; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); };

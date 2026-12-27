@@ -9,6 +9,7 @@ import { registerCommand, registerTool } from '../ext-api.js';
 import { linePath, previewEntity, newId, fmt } from '../editor.js';
 import { offsetEntities, entityDistance, plineFromEntity, plineSide, OFFSET_TYPES } from '../offset2d.js';
 import { t, tn } from '../i18n.js';
+import { undoOwn } from '../undomem.js';
 import { prompt, matchKeyword } from '../prompt.js';
 import { offsetSettings, gv, sv } from '../cmdvars.js';
 
@@ -209,8 +210,8 @@ export function offsetTool(ed) {
   function undo() {
     const h = tt.hist.pop();
     if (!h) { msg(t('Geri alınacak öteleme yok')); return; }
-    if (h.doc.undoStack[h.doc.undoStack.length - 1] !== h.op) { tt.hist = []; msg(t('Geri alınamadı: çizimde başka bir değişiklik yapılmış'), true); return; }
-    h.doc.undo();
+    const no = undoOwn(h.doc, h.op);
+    if (no) { tt.hist = []; msg(no, true); return; }
     Object.assign(tt, { src: h.src, cur: h.cur, erased: h.erased, multiple: h.multiple, phase: 'side' });
     const id = tt.cur ?? tt.src;
     ed.sel.clear(); if (ed.doc.items.has(id)) ed.sel.add(id); ed.selectionChanged();

@@ -18,6 +18,15 @@ export function coordNum(s) {
   return (m[1] === '-' ? -1 : 1) * ((+m[2] || 0) + +m[3] / +m[4]);
 }
 
+/**
+ * Koordinat metnindeki boşlukları kaldırır ("10, 20", "5 < 45", "6 1/2" → 6-1/2). Ayırıcısız iki sayı ("1 2") tek sayıya
+ * dönüşmez: null.
+ */
+export function packSpaces(str) {
+  const s = String(str ?? '').trim().replace(/(\d)\s+(?=\d+\/\d)/g, '$1-');
+  return /[\d.]\s+[-+.\d]/.test(s) ? null : s.replace(/\s+/g, '');
+}
+
 /** Kesir girdisi ("1/2") → sayı; kesir değilse null */
 export function fractionNum(s) {
   const v = String(s ?? '').trim();
@@ -34,7 +43,8 @@ export function fractionNum(s) {
  *   null                                     koordinat değil
  */
 export function parseCoord(str) {
-  let s = String(str ?? '').replace(/\s+/g, '');
+  let s = packSpaces(str);
+  if (s == null) return null;
   if (s === '@') return { kind: 'last' };
   let rel = false, wcs = false;
   if (/^#(?=.*[,;<])/.test(s)) s = s.slice(1);

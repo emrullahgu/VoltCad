@@ -105,6 +105,8 @@ const openQ = async (build) => { await waitDlgFree(); return H().openDlg(build);
 const confirmQ = async (...a) => { await waitDlgFree(); return H().confirm(...a); };
 function queued(fn) { const p = dlgChain.then(async () => { await waitDlgFree(); return fn(); }); dlgChain = p.catch(() => {}); return p; }
 const btn = (label, onclick, cls = 'btn') => H().h('button', { class: cls, type: 'button', onclick }, label);
+/** Güvenlik sorularında güvenli düğme: klavye odağı onda açılır (Enter izin vermez) */
+const safeBtn = (label, onclick) => H().h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick }, label);
 
 // ---------------------------------------------------------------- çalışma zamanı
 /** Form'a öğe ekler (null / false atlanır — Element.append bunları "null" metni olarak eklerdi) */
@@ -261,7 +263,7 @@ function stop(e, status = STATUS.stopped) {
 function unresponsive(e, info) {
   const s = Math.round((info?.silentMs || 0) / 1000);
   stop(e, STATUS.unresponsive);
-  e.error = t('Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)', { s });
+  e.error = t('Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)', { s });
   logLine(e, 'HATA: ' + e.error);
   toast(t('{name} yanıt vermiyor, durduruldu ({s} sn)', { name: e.manifest?.name || e.id, s }), true);
   renderTab();
@@ -548,7 +550,7 @@ export async function installPackage(name, data) {
     if (RT.has(v.manifest.id) && !(await confirmQ(t('Eklentiyi güncelle'), t('{id} zaten kurulu. {version} sürümüyle değiştirilsin mi?', { id: v.manifest.id, version: v.manifest.version }), t('Güncelle')))) return false;
     try { await DB.put({ id: v.manifest.id, manifest: pkg.manifest, code: pkg.code, fileName: String(name || '').slice(0, 120), installedAt: Date.now() }); } catch (err) { toast(t('Eklenti saklanamadı: {message}', { message: err.message }), true); return false; }
   }
-  toast(`${v.manifest.name} ${v.manifest.version} kuruldu`);
+  toast(t('{name} {version} kuruldu', { name: v.manifest.name, version: v.manifest.version }));
   if (v.warnings.length) console.warn('Eklenti manifest uyarıları:', v.warnings);
   await refresh();
   const ie = RT.get(v.manifest.id);
@@ -657,7 +659,7 @@ async function securityDialog() {
       D && rootPath ? h('div', { class: 'row' }, btn(t('Eklenti klasörünü ekle'), () => { ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + rootPath.replace(/[\\/]$/, '') + '\\...'; }, 'btn small')) : h('p', { class: 'note' }, t('Tarayıcıda eklentiler bir klasörden değil, tarayıcı deposundan yüklenir: güvenilir konum yoktur; güven ancak imza (güvenilir anahtar) ya da onayla verilir.')),
       h('p', { class: 'muted' }, tn('Güvenilir anahtarlar: {n} · güvenilen LISP dosyaları: {n2}', keys.length, { n2: lt.length })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        btn('Anahtarlar…', go(() => keysDialog())),
+        btn(t('Anahtarlar…'), go(() => keysDialog())),
         btn(t('LISP güveni…'), go(() => lispTrustDialog())),
         btn(t('Vazgeç'), () => { resolve(null); close(); }),
         btn(t('Uygula'), go(async () => { await applyTrustedPaths(ta.value.split(/\r?\n|;/).map((x) => x.trim()).filter(Boolean).join(';')); if (+sel.value !== SEC.secureload) await applySecureload(+sel.value); }), 'btn primary')));
@@ -724,9 +726,9 @@ export async function lispGuard(name, code) {
       h('p', { class: 'muted' }, t('Bu dosyaya henüz güvenmediniz ya da dosya son onaydan sonra değişti. SHA-256: {v}…', { v: hash.slice(0, 16) })),
       h('p', { class: 'note' }, t('LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir ve komut tanımlayabilir.')),
       h('div', { class: 'actions' },
-        btn(t('Yükleme'), () => { resolve('no'); close(); }),
+        safeBtn(t('Yükleme'), () => { resolve('no'); close(); }),
         btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
-        btn(t('Her zaman yükle'), () => { resolve('always'); close(); }, 'btn primary')));
+        btn(t('Her zaman yükle'), () => { resolve('always'); close(); })));
   }));
   if (r === 'always') { trustHash(hash, name, 'autoload'); return true; }
   return r === 'once';
@@ -750,7 +752,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Bu oturumda hep izin ver'), () => { resolve('session'); close(); }),
           btn(t('Kaydet'), () => { resolve('once'); close(); }),
-          btn(t('Kaydetme'), () => { resolve('no'); close(); }, 'btn primary')));
+          safeBtn(t('Kaydetme'), () => { resolve('no'); close(); })));
     }));
     if (r === 'session') { saveGate.allowSession(); return true; }
     return r === 'once';
@@ -781,7 +783,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Her zaman yükle'), () => { resolve('always'); close(); }),
           btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
-          btn(t('Yükleme'), () => { resolve('no'); close(); }, 'btn primary')));
+          safeBtn(t('Yükleme'), () => { resolve('no'); close(); })));
     } else {
       const pv = scriptPreview(code);
       add(f, h('h2', {}, t('Betik önizleme — {name}', { name })),
@@ -794,7 +796,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Her zaman çalıştır'), () => { resolve('always'); close(); }),
           btn(t('Bir kez çalıştır'), () => { resolve('once'); close(); }),
-          btn(t('İptal'), () => { resolve('no'); close(); }, 'btn primary')));
+          safeBtn(t('İptal'), () => { resolve('no'); close(); })));
     }
   }));
   if (r === 'always') { trustHash(hash, name, kind); return true; }

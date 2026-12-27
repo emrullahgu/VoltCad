@@ -112,7 +112,7 @@ test('Seçicilik metninde kA ondalığı arayüz dilinde', () => {
   assert.match(pairText({ level: 'kısmi', Is: 6820, Ikmax: 9150, basis: 'eğri', notes: [] }), /6,82 kA.*9,15 kA/);
 });
 test('BARAKUVVET özeti: mesnet sonucu çevrilir', () => {
-  const s = { phases: 3, ip: 20, l: 500, a: 100, b: 10, d: 40, n: 1, mat: 'Cu', support: 'c3', Fsupport: 1e5 };
+  const s = { phases: 3, ip: 20, l: 0.5, a: 0.1, b: 10, d: 40, n: 1, mat: 'Cu', support: 'c3', Fsupport: 1e5 };
   assert.match(summaryText(busbarForces(s)), /\(mesnet uygun\)/);
   addCatalog('de', JSON.parse(fs.readFileSync(new URL('../src/locales/de/u-rc5-etiket.json', import.meta.url), 'utf8')));
   setLang('de'); setOutLang('de');

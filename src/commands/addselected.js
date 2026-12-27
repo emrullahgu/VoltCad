@@ -1,5 +1,5 @@
 // ADDSELECTED (Seçileni ekle): seçilen nesnenin türünden, onun özellikleriyle yeni nesne. Belge: docs/features/komut-denetimi.md
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { previewPrims } from '../editor.js';
 import { planInsert } from '../block/core.js';
@@ -72,7 +72,7 @@ function start(ed, id) {
 export function addSelectedTool(ed) {
   const pre = [...ed.sel]; let tl, src = null, id = null;
   /** INSERT: aynı blok, ölçek ve açıyla; noktalar art arda sorulur. Öznitelikler tanımdaki varsayılan değerleri alır. */
-  const block = () => prompt(ed, tl, t('Ekleme noktasını belirtin'), { title: src.name, defaultText: t('çıkış'), onEnter: () => ed.finishTool(), onPoint: (p) => {
+  const block = () => prompt(ed, tl, t('Ekleme noktasını belirtin'), { title: src.name, defaultText: tc('komut', 'çıkış'), onEnter: () => ed.finishTool(), onPoint: (p) => {
     const r = planInsert(ed.doc, src.name, { pt: p, sx: src.xScale ?? 1, sy: src.yScale ?? 1, sz: src.zScale ?? 1, unitScale: false, rotation: src.rotation || 0, props: generalProps(src) });
     if (r.error) msg(ed, r.error, true); else ed.doc.addEntities(t('Blok ekle: {name}', { name: src.name }), r.entities);
   } });

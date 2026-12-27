@@ -91,6 +91,7 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
 
 /** Dışlanan modülün, düşürülebilir olmayan türden ama görüntülemeyi etkilemeyen kancaları (modül → kanca alanları). */
 export const EXCLUDED_SAFE_HOOKS = Object.freeze({
+  'arcflash.js': ['xdataFields'], // etiketin bara bağı (etiket yazısı çizimdedir)
   'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
   'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
   // xdataFields: VoltCAD'in kendi nesne etiketlerini okur / DXF'e yazar (çizim onlarsız aynı görünür); nativeHooks: yalnız .vcad
@@ -144,6 +145,7 @@ export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 
  */
 export const VIEWER_EXCLUDED_PUBLIC = Object.freeze([
   'legal', 'ornekler', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
+  'icon-512.png', // Linux masaüstü penceresinin simgesi (electron/platform.cjs); web bildirimi aynı resmi icons/ altından kullanır
 ]);
 
 /** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */
@@ -164,11 +166,13 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
+  'results', 'lightLabel', // hesap sonucunu çizime yazma (src/written.js) ve AYD özet yazısının kaynağı (lightauto.js): görüntüleyicide yazma yok
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
   'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings', 'templates',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
+  'layoutRename', // yayın listesindeki pafta adı (publish.js)
   // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
   'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',
 ]);
@@ -196,6 +200,47 @@ export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
   if (src.indexOf(EXT_GLOB_SOURCE, first + 1) >= 0) throw new Error('web görüntüleyici: eklenti glob\'u birden çok kez geçiyor');
   const repl = `import.meta.glob(${JSON.stringify(viewerGlobPatterns(excluded))}, { eager: true })`;
   return src.slice(0, first) + repl + src.slice(first + EXT_GLOB_SOURCE.length);
+}
+
+/** src/ext/findings.js içindeki hesap kuralı paketi içe aktarması (birebir). */
+export const CALC_PACKS_IMPORT = "import { registerCalcPacks, CALC_PACKS } from '../rules/calc.js';";
+
+/**
+ * Harmonik / koruma / yıldırım kural paketleri yalnız KURALDENETIM ile çalışır; o komut ve MESAJLAR görüntüleyicide
+ * yasaktır, bu yüzden paketler ve arkalarındaki hesap kodu alınmaz. Satır bulunamazsa derleme durur.
+ * @param {string} code src/ext/findings.js kaynağı
+ */
+export function dropCalcPacks(code) {
+  const parts = String(code ?? '').split(CALC_PACKS_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: hesap kuralı paketi içe aktarması bulunamadı (src/ext/findings.js)');
+  return parts.join('const CALC_PACKS = [], registerCalcPacks = () => [];');
+}
+
+/** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */
+export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js';";
+
+/**
+ * Elektrik hesap raporu (RAPOR) görüntüleyicide yasaktır: rapor kodu ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
+ * Satır bulunamazsa derleme durur.
+ * @param {string} code src/main.js kaynağı
+ */
+export function dropElReport(code) {
+  const parts = String(code ?? '').split(ELREPORT_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: elektrik hesap raporu içe aktarması bulunamadı (src/main.js)');
+  return parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));");
+}
+
+/**
+ * Hiçbir parçanın ve sayfanın başvurmadığı işçi dosyaları. Vite, `new Worker(new URL(…))` satırı taşıyan modülü görünce
+ * işçiyi yayar; o satır sonradan ağaç budamayla atılsa bile dosya kalır ve çevrimdışı çekirdeğe girerdi.
+ * @param {Record<string, {type: string, code?: string, source?: any}>} bundle
+ * @returns {string[]} silinecek dosya adları
+ */
+export function orphanWorkers(bundle) {
+  const text = Object.entries(bundle).filter(([f, o]) => o.type === 'chunk' || /\.(?:m?js|html)$/.test(f))
+    .map(([f, o]) => [f, o.type === 'chunk' ? o.code : typeof o.source === 'string' ? o.source : Buffer.from(o.source || []).toString('utf8')]);
+  return Object.keys(bundle).filter((f) => /worker-[\w-]+\.js$/.test(f)
+    && !text.some(([g, s]) => g !== f && s.includes(f.split('/').pop())));
 }
 
 /** Modül kimliği (mutlak yol, ?sorgu olabilir) src/ext/<dosya> ise dosya adını döndürür. */

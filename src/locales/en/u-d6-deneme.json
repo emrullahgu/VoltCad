@@ -1,0 +1,8 @@
+{
+  " — önceki sonucun {n} nesnesi kaldırıldı (geri alınabilir)": {
+    "one": " — {n} object of the previous result removed (can be undone)",
+    "other": " — {n} objects of the previous result removed (can be undone)"
+  },
+  "Hesap sonucu yazısı": "Calculation result text",
+  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu patlatın.": "Symbol list (legend) not counted: {list}. If its symbols are real luminaires or material, explode the block."
+}

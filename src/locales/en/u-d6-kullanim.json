@@ -1,0 +1,4 @@
+{
+  "Komut sürerken yinelenemez. Önce komutu bitirin.": "Cannot redo while a command is running. Finish the command first.",
+  "Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.": "Text height {h} (from the drawing scale); for another size, undo and set TEXTSIZE."
+}

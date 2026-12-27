@@ -224,6 +224,8 @@ export function createStorageService({ meta, blobs, limits = {}, quotas = {}, wr
       if (!x || x.teamId !== f.teamId || !x.keys) fail(400, 'NOT_IN_TEAM', 'üye aynı ekipte değil ya da anahtarı yok');
       const cur = roleIn(f, uid);
       if (cur === 'owner') throw forbidden('sahibin rolü değiştirilemez');
+      // çıkarma ile aynı kural (removeMember): yönetici, başka yöneticinin rolünü ya da sarılı anahtarını değiştiremez
+      if (cur === 'admin' && uid !== claims.userId && roleIn(f, claims.userId) !== 'owner') throw forbidden('yöneticiyi yalnız sahip değiştirir');
       const role = body.role;
       if (!['viewer', 'editor', 'admin'].includes(role)) fail(400, 'BAD_ROLE', 'rol');
       if (role === 'admin' && roleIn(f, claims.userId) !== 'owner') throw forbidden('yönetici atamayı yalnız sahip yapar');

@@ -22,6 +22,7 @@
 
 import { UNIT_METERS } from './units.js';
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
+import { blockRefName } from './blockref.js';
 import { lwValue } from './geometry.js';
 import { ltypeDef, parseStyles } from './textltype.js';
 import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
@@ -204,7 +205,7 @@ export const dependentsOf = (doc, x) => ({ layers: depLayers(doc, x), blocks: de
 function eachRef(list, fn) {
   for (const e of list || []) {
     if (!e) continue;
-    if ((e.type === 'INSERT' || e.type === 'DIMENSION') && e.name) fn(e);
+    if (blockRefName(e)) fn(e);
   }
 }
 /** Bu dış referansı kullanan yerler: {model: [id], layouts: [{L, ids|idx}], blocks: Set(ad)} */
@@ -368,7 +369,7 @@ export function buildXrefContent(db, name, { doc = null, takenNames = new Set(),
     if (x.lineType) x.lineType = ltName(x.lineType);
     const st = textStyleOf(x);
     if (st != null) { const nn = stName(st); if (nn !== st) setTextStyle(x, nn); }
-    if ((x.type === 'INSERT' || x.type === 'DIMENSION') && x.name) {
+    if (blockRefName(x)) {
       const k = String(x.name).toUpperCase();
       if (nestedName.has(k)) { const nn = nestedName.get(k); if (!nn) return null; x.name = nn; }
       else x.name = blockMap.get(x.name) || pre(x.name);
@@ -506,7 +507,7 @@ export function rebuildRefs(doc, names) {
   let n = 0;
   const run = (d) => {
     let k = 0;
-    for (const it of d.items.values()) { const e = it.e; if ((e.type === 'INSERT' || e.type === 'DIMENSION') && e.name && set.has(e.name)) { d._build(it); k++; } }
+    for (const it of d.items.values()) { if (set.has(blockRefName(it.e))) { d._build(it); k++; } }
     if (k) d.emit('change');
     n += k;
   };
@@ -796,7 +797,7 @@ export function renameRefs(e, maps) {
   let x = e;
   const w = () => (x === e ? (x = { ...e }) : x);
   if (e.layer && maps.layers?.has(e.layer)) w().layer = maps.layers.get(e.layer);
-  if ((e.type === 'INSERT' || e.type === 'DIMENSION') && e.name && maps.blocks?.has(e.name)) w().name = maps.blocks.get(e.name);
+  if (maps.blocks?.has(blockRefName(e))) w().name = maps.blocks.get(e.name);
   if (e.lineType && maps.ltypes?.has(up(e.lineType))) w().lineType = maps.ltypes.get(up(e.lineType));
   const st = maps.styles?.size ? textStyleOf(e) : null;
   if (st && maps.styles.has(up(st))) setTextStyle(w(), maps.styles.get(up(st)));

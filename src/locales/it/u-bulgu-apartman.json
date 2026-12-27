@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "Elementi di schemi e viste del quadro non conteggiati come materiale: {list}. Aggiungere a mano il materiale che non compare in un’altra riga.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Nome del quadro aggiornato su {n} oggetti del disegno (simboli, percorsi, etichette). Gli schemi unifilari, le tabelle e gli schemi di colonna già inseriti mantengono il vecchio nome; inserirli di nuovo.",
+  "Pano adı: {from} → {to}": "Nome del quadro: {from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "Nel disegno restano {n} simboli assegnati al quadro \"{name}\": eliminarli o assegnarli a un altro quadro con DEVRE (elencati da TESISATDENETIM)"
+}

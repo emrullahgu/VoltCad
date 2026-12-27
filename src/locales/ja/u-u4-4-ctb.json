@@ -102,5 +102,6 @@
   "Tablonun üzerine yazılsın mı?": "テーブルを上書きしますか?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "{name} という名前のテーブルは既に存在します。保存すると置き換えられます。",
   "Üzerine yaz": "上書き",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "保存されませんでした: {name} という名前のテーブルは既に存在します。"
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "保存されませんでした: {name} という名前のテーブルは既に存在します。",
+  "çizgi\u0004Düz": "直線"
 }

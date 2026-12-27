@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "L’utilisateur n’a pas donné son approbation : {permission}",
   "yanıt vermiyor": "ne répond pas",
   "Ağ isteği engellendi: {method} {url} ({reason})": "Requête réseau bloquée : {method} {url} ({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Ne répond pas : aucun signal de vie depuis {s} s, extension arrêtée (boucle infinie ou blocage possible)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Ne répond pas : aucun signal de vie depuis {s} s, extension arrêtée (boucle infinie ou blocage possible)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} ne répond pas et a été arrêtée ({s} s)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "L’accès réseau est désactivé pour cette extension (Gestionnaire d’extensions → Réseau)",
   "Amaç: {purpose}": "Finalité : {purpose}",

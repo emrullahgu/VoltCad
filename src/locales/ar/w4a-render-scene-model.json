@@ -21,7 +21,7 @@
   "Görünüme uygula": "تطبيق على العرض",
   "Kamerayı sil": "حذف الكاميرا",
   "Render sahnesi (RSAHNE)": "مشهد التصيير (RSAHNE)",
-  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "تصوير مرئي — وليس حسابًا فوتومتريًا. تأتي القيم المحسوبة من نتائج FOTOMETRİ / الإشعاعية (radiosity).",
+  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "تصوير مرئي — وليس حسابًا فوتومتريًا. تأتي القيم المحسوبة من نتائج PHOTOMETRY / الإشعاعية (radiosity).",
   "Pozlama": "التعريض",
   "Diyafram (f/N)": "فتحة العدسة (f/N)",
   "Enstantane (s)": "الغالق (s)",
@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "وحدة الرسم غير صالحة",
   "Kamera konumu ile hedefi aynı": "موقع الكاميرا وهدفها متطابقان",
   "Render kamerası okunamadı": "تعذّرت قراءة كاميرا التصيير",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: يجب أن يكون عددًا صحيحًا من 1 إلى {max}"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: يجب أن يكون عددًا صحيحًا من 1 إلى {max}"
 }

@@ -12,7 +12,7 @@
 // her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
 // köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
-import { t, tOut, N_ } from '../i18n.js';
+import { t, tOut, N_, fmtNumOut } from '../i18n.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
@@ -102,6 +102,8 @@ export function assignStrings(layout, plan, opts = {}) {
   const o = { ...CABLING_DEFAULTS, ...opts };
   const errors = [], notes = [];
   if (!layout?.ok) return { ok: false, errors: [t('Geçerli yerleşim yok')], notes, strings: [], unassigned: [], totals: null, byInverter: [] };
+  const bos = [['leadReach', t('Modül kablosu erişimi [m]')], ['riser', t('Uç başına iniş payı [m]')]].filter(([k]) => fin(o[k]) == null).map((x) => x[1]);
+  if (bos.length) return { ok: false, missing: true, errors: [t('Kablolama yapılamaz, girilmemiş: {list} (0 yazılabilir)', { list: bos.join(', ') })], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
   const S = stringSlots(plan);
   if (!S.nStrings) return { ok: false, errors: [t('String düzeni boş (Ns ≥ 1 ve MPPT başına en az bir string gerekir)')], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
   const pattern = PATTERNS.includes(o.pattern) ? o.pattern : 'serpentine';
@@ -192,7 +194,7 @@ export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat
   const rows = [];
   if (!layout?.ok) return rows;
   const r1 = (v) => +(+v).toFixed(1);
-  rows.push({ grp, item: moduleLabel, kind: 'module', qty: layout.totals.modules, unit: pcs, note: layout.totals.kWp != null ? `${r1(layout.totals.kWp)} kWp` : '' });
+  rows.push({ grp, item: moduleLabel, kind: 'module', qty: layout.totals.modules, unit: pcs, note: layout.totals.kWp != null ? `${fmtNumOut(layout.totals.kWp, 1)} kWp` : '' });
   for (const [k, v] of Object.entries(layout.totals.tableSizes || {}).sort((a, b) => b[0].localeCompare(a[0], 'tr', { numeric: true }))) rows.push({ grp, item: mount === 'inplane' ? tOut('Taşıyıcı masa {k} (sütun × şerit), çatı düzleminde', { k }) : tOut('Taşıyıcı masa {k} (sütun × şerit), eğimli sehpa', { k }), qty: v, unit: pcs });
   const S = structure || structureBoq(layout, mount);
   if (S.railLength) rows.push({ grp, item: tOut('Montaj rayı'), qty: r1(S.railLength), unit: 'm', note: tOut('{n} parça hat', { n: S.rails }) });
@@ -202,7 +204,7 @@ export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat
   if (S.hooks) rows.push({ grp, item: tOut('Çatı kancası / bağlantı elemanı'), qty: S.hooks, unit: pcs });
   if (cabling?.ok) {
     const T = cabling.totals;
-    rows.push({ grp, item: tOut('String sayısı'), qty: T.strings, unit: pcs, note: PATTERN_SRC[cabling.pattern] ? tOut(PATTERN_SRC[cabling.pattern]) : '' });
+    rows.push({ grp, item: tOut('String sayısı'), kind: 'count', qty: T.strings, unit: pcs, note: PATTERN_SRC[cabling.pattern] ? tOut(PATTERN_SRC[cabling.pattern]) : '' });
     rows.push({ grp, item: tOut('FV DC kablo — string ana hat (+)'), qty: r1(T.plus), unit: 'm' });
     rows.push({ grp, item: tOut('FV DC kablo — string ana hat (−)'), qty: r1(T.minus), unit: 'm' });
     if (T.jumper > 0) rows.push({ grp, item: tOut('FV DC kablo — modül arası köprü'), qty: r1(T.jumper), unit: 'm', note: tOut('{n} köprü', { n: T.nJumpers }) });

@@ -15,11 +15,12 @@ Bulgular **"pvcomm" kural paketiyle** (`src/rules/pvcomm.js`) BULGULAR / MESAJLA
 | `GESTOPRAK` | `FVTOPRAK`, `PVEARTH` | Topraklama ve eşpotansiyel bağlama penceresi (STRING tasarımı başına ayar + denetim sonucu) |
 | `GESTEST` | `FVTEST`, `GESDEVREYEALMA`, `PVCOMM` | Devreye alma penceresi: künye, ölçüm koşulu, tolerans, yalıtım tablosu, string ölçüm tablosu, Kategori 1 listesi; "Boş / Dolu form PDF", "Boş / Dolu form XLSX", "Şablonları RAPORLAR'a ekle" |
 
-Araçlar menüsü: "FV topraklama ve eşpotansiyel bağlama…", "FV devreye alma testleri (IEC 62446-1)…". **GESDC** penceresinde de "Topraklama (GESTOPRAK)" ve "Devreye alma testleri (GESTEST)" düğmeleri vardır (`src/ext/pvelec.js`). Önce **STRING** ile tasarım kurulmalıdır; dizi topraklaması, AC sistemi (TN / TT / IT) ve AG / OG bağlantı **GESDC**'den okunur.
+`Elektrik → Güneş enerjisi (GES)` menüsü: "FV topraklama ve eşpotansiyel bağlama…", "FV devreye alma testleri (IEC 62446-1)…". **GESDC** penceresinde de "Topraklama (GESTOPRAK)" ve "Devreye alma testleri (GESTEST)" düğmeleri vardır (`src/ext/pvelec.js`). Önce **STRING** ile tasarım kurulmalıdır; dizi topraklaması, AC sistemi (TN / TT / IT) ve AG / OG bağlantı **GESDC**'den okunur.
 
 ## Model ve kalıcılık
 - **Girdi:** STRING tasarımı (`project.ext.pvstrings.designs[i]`), GESDC ayarı (`project.ext.pvelec.items[tasarım]`; salt okunur), proje topraklama yöntemi (`project.ext.earthing`, TOPRAKYONTEM), YKS durumu (GESDC / BOYUTLANDIR / YILDIRIM — `lpsFromProject`).
 - **Kayıt:** `project.ext.pvcomm = {v, items: {[tasarım kimliği]: {earth?, comm?}}}` — `.vcad` "panels" verisiyle ve tarayıcı deposunda saklanır. `earth`: topraklama ayarı (`normalizeEarth`), `comm`: ölçüm verisi (`normalizeComm`: `cond {G, Tamb, Tmod, n, irr}`, `tol`, `tolSpread`, `usysBasis`, `riso {verified, source, rows [{uMax, testV, min, strict?}]}`, `meta`, `rows {[string]: {voc, isc, pol, risoP, risoN, testV, G?, Tmod?, note}}`, `items {[test]: {result, note}}`). Kural paketi yalnız kaydı olan tasarımları denetler; pencere açılınca ilgili kayıt oluşur. Çizim nesnesi üretilmez (DXF'e bir şey yazılmaz).
+- **AC sistemi:** GESDC'de "projeden" seçiliyse (varsayılan) kök panoların topraklama sistemi kullanılır; TT'de boş RA alanı yerine kök panonun RA değeri alınır. GESDC'de elle seçilen sistem projedekinden farklıysa TT denetimi "kontrol edilemedi" olur (`FV.TOPRAK.TT`).
 - **String kimliği:** `E<evirici>.M<MPPT>.S<sıra>` (1'den; STRING `config.mppts` ve `nInv` ile; boş MPPT girişleri atlanır). Her string formda bir satırdır.
 - **Saf modüller:** `src/pv/earthing.js` (`analyzePvEarthing`, `bondRequirement`, `normalizeEarth`, `earthWorst`), `src/pv/commissioning.js` (`commissioningModel`, `expectedString`, `measurementCellTemp`, `enumerateStrings`, `isoLimit`, `normalizeComm`, `reportSources`, `CAT1_TESTS`, `DEFAULT_RISO`).
 
@@ -83,6 +84,10 @@ Boş formda ölçülen değerler, sapma, sonuç ve künye alanları boş bırak�
 - Kategori 2 ve ek testler (I-V eğrisi, termografi vb.) bu birimde yoktur.
 - Topraklama denetimi tasarım verisine dayanır; saha sürekliliği / topraklama direnci ölçümleri formdaki "saha kontrolü" sütununa elle yazılır.
 - Yalıtım direnci tablosu, tolerans ve UL proje girdisidir; dağıtılan değerler örnek başlangıç değeridir.
+- Yalıtım sınır tablosunda boş ya da geçersiz hücre varsa başka satırın değeri kullanılmaz: sınır "—" yazılır, yalıtım ölçümleri değerlendirilmez.
+- TT denetiminde RA ve IΔn sıfırdan büyük, UL 0–50 V arasında olmalıdır; değilse sonuç "kontrol edilemedi" olur.
 
 ## Testler
 `tests/pvcomm.test.js` (saf mantık: beklenen Voc(T) STRING ile aynı, hücre sıcaklığı, ışınım düzeltmesi, yalıtım tablosu, sapma > %5 → FV.TEST, topraklama denetimleri, OG UTp, kural paketi, şablonların geçerliliği, her string için bir form satırı, boş / dolu form, XLSX) ve `tests/pvcomm-ext.test.js` (komutlar, GESDC düğmeleri, kalıcılık, ölçüm girişi, PDF / XLSX, RAPORLAR kurulumu).
+
+- Düzen değişince karşılığı kalmayan string ölçümleri formlara girmez; `FV.TEST` bulgusu bunları adlarıyla bildirir.

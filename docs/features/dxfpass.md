@@ -27,7 +27,7 @@ Yöntem, ezdxf'teki `DXFTagStorage`, `XData` ve `ExtensionDict` sınıflarının
 
 | Komut | Takma ad | İşlev |
 |---|---|---|
-| `DXFPASS` | `KAYIPSIZ`, `DXFKORU` | Çizimdeki geçiş verisinin özetini gösterir: XDATA'lı nesneler, uzantı sözlükleri, ham varlıklar (türüne göre), APPID listesi, yüklemeden sonra değişen nesne sayısı, son kaydın istatistiği (korunan/yeni tutamaç). Seçili nesneler için tutamaç (5), UID ve içerik özeti listelenir. Geçiş verisini açıp kapatan bir kutu da vardır. Araçlar menüsünde "DXF kayıpsızlığı ve tutamaçlar" olarak da bulunur. |
+| `DXFPASS` | `KAYIPSIZ`, `DXFKORU` | Çizimdeki geçiş verisinin özetini gösterir: XDATA'lı nesneler, uzantı sözlükleri, ham varlıklar (türüne göre), APPID listesi, yüklemeden sonra değişen nesne sayısı, son kaydın istatistiği (korunan/yeni tutamaç). Seçili nesneler için tutamaç (5), UID ve içerik özeti listelenir. Geçiş verisini açıp kapatan bir kutu da vardır. `Araçlar → Bakım ve tanılama` menüsünde "DXF kayıpsızlığı ve tutamaçlar" olarak da bulunur. |
 
 **Sistem değişkeni `DXFPASS`** (0 ya da 1, varsayılan 1):
 - 1: bilinmeyen veri DXF 2004 kaydına yazılır.
@@ -88,7 +88,7 @@ DWG SAT şifrelemesinin ayrıntıları:
 - Bu yazımda yazılan (ya da `planHandles` ön planına göre yazılacak) bir nesneye işaret ediyorsa onun tutamacına eşlenir. Ön plan sayesinde sonradan yazılacak ya da şablonla çakıştığı için yeniden numaralanacak nesneye giden 1005 işaretçisi de çözülür (uygulama grubu atılmaz).
 - Belgede bulunan ve şablonla çakışmayan bir tutamaçsa korunur.
 - Hiçbiri değilse:
-  - XDATA'da o uygulama grubu tümüyle atlanır (geçersiz başvuru yazılmaz).
+  - XDATA'da 1005 değeri `0` olur (AutoCAD gibi); uygulamanın kalan verisi yazılır. Bilerek boş (`0`) bırakılmış başvuru da `0` kalır.
   - Sözlükte girdi (3 + 350/360) atlanır.
   - Diğer işaretçiler boş tutamaç `0` olur.
 
@@ -147,6 +147,7 @@ Ek ayrıntılar:
 
 ### Okuma güvenliği, R12 ve başlık
 
+- **Öznitelik konum kilidi:** DXF 2010 ve sonrasında 280 grubu iki kez geçer (sürüm numarası, kilit). Kilit etiketten sonraki gruptan okunur; kilitli öznitelik yeniden açılınca kilitli kalır.
 - **Proxy, ışık ve bölüm nesnesi:** Yeni grup kodlu proxy (R2010 ve sonrası) ile LIGHT, LibreDWG'nin OBJECTS bölümünü okumasını bozuyordu: paftalar yitiyor, içerikleri model uzayına düşüyordu. Bu türler de LibreDWG'ye verilen kopyadan çıkarılır ve ham gövdelerinden kurulur. Dosyadaki LAYOUT sayısından az pafta okunursa dosya bütün ham türler çıkarılarak bir kez daha okunur.
 - **Tanınmayan varlık türü:** LibreDWG'nin DXF okuyucusu bilmediği bir türe (AutoCAD Architecture/MEP/Civil nesneleri, `CAMERA`, eklenti nesneleri) rastlayınca bölümün kalanını atıyordu; dosyanın geri kalanı sessizce kaybolurdu. Bu kayıtlar LibreDWG'ye verilen kopyadan çıkarılır, ham gövdeleri korunur (`src/dxf/stripunknown.js`). Bilinen türde bozuk bir kayıt okumayı keserse bütün ham türler çıkarılıp bir kez daha okunur. Hâlâ eksik varsa açılışta uyarı çıkar.
 - **R2018 yazıları:** MTEXT ve çok satırlı özniteliğin sonundaki gömülü nesne (101 `Embedded Object`) LibreDWG'ye verilen kopyadan çıkarılır; eskiden yazının konumu, boyu ve genişliği bu nesnenin değerleriyle ezilirdi.

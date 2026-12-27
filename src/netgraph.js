@@ -17,9 +17,10 @@
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
-import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, LINYE_LAYER } from './electrical.js';
+import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, isRoutePoly, routeVerts, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
-import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { isMccbRow, isMccbMain } from './selectivity.js';
+import { t, tOut, N_, numLocale, localeNum, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
 // Düğüm adı: label arayüz dilinde (t); labelSrc [Türkçe kaynak, parametreler] çıktıya (CSV) yazarken
@@ -32,8 +33,8 @@ export const SRC = 'SRC';
 export const TR = 'TR';
 const COLL = new Intl.Collator('tr', { numeric: true });
 const natural = (a, b) => COLL.compare(String(a), String(b));
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(), d));
+const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 const symCount = (e) => Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
 const gucW = (e) => parsePowerW(getAttr(e, 'GUC')) || 0;
 
@@ -81,10 +82,10 @@ export function panelTopology(list = []) {
 }
 
 // ---------------------------------------------------------------- yardımcılar
-/** 'PANO/DEVRE' anahtarını ayırır; pano adında '/' olabilir: bilinen pano adıyla eşleşen ayrım tercih edilir */
+/** 'PANO/DEVRE' anahtarını ayırır; pano adında '/' olabilir: bilinen pano adlarından en uzun eşleşen seçilir ("D1" ile "D1/2") */
 export function splitCircuitKey(key, names = null) {
   const s = String(key ?? '');
-  if (names) for (let i = s.indexOf('/'); i > 0; i = s.indexOf('/', i + 1)) { const p = s.slice(0, i); if (names.has(p) && i < s.length - 1) return { pano: p, devre: s.slice(i + 1) }; }
+  if (names) for (let i = s.lastIndexOf('/'); i > 0; i = s.lastIndexOf('/', i - 1)) { const p = s.slice(0, i); if (names.has(p) && i < s.length - 1) return { pano: p, devre: s.slice(i + 1) }; }
   const i = s.lastIndexOf('/');
   return i > 0 && i < s.length - 1 ? { pano: s.slice(0, i), devre: s.slice(i + 1) } : null;
 }
@@ -153,14 +154,14 @@ export function sheetEntities(doc) {
 
 const routePts = (e) => {
   if (e.type === 'LINE' && e.startPoint && e.endPoint) return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
-  if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
-    const M = ocsMatrix(e), v = e.vertices.filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => ocsApply(M, [p.x, p.y]));
+  if ((isRoutePoly(e) || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
+    const M = ocsMatrix(e), v = routeVerts(e).filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => ocsApply(M, [p.x, p.y]));
     if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
     return v;
   }
   return null;
 };
-const isRoute = (e) => (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE' || e.type === 'LINE') && (!!e._circuit || e.layer === LINYE_LAYER);
+const isRoute = (e) => (isRoutePoly(e) || e.type === 'POLYLINE' || e.type === 'LINE') && (!!e._circuit || e.layer === LINYE_LAYER);
 const isPanelSym = (e) => e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano';
 /** 'pano' kategorisindeki ek / geçiş sembolleri: güzergâhların eklendiği nokta (bara değil) */
 const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);
@@ -168,7 +169,7 @@ const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);
  *  çizginin kapanış parçası yok, ardışık köşe çiftleri */
 const labelSegs = (e) => {
   if (!Array.isArray(e.vertices)) return [];
-  const v = e.vertices, M = ocsMatrix(e), out = [];
+  const v = routeVerts(e), M = ocsMatrix(e), out = [];
   for (let i = 1; i < v.length; i++) {
     const a = v[i - 1], b = v[i];
     if (a && b && isFinite(a.x) && isFinite(a.y) && isFinite(b.x) && isFinite(b.y)) out.push([ocsApply(M, [a.x, a.y]), ocsApply(M, [b.x, b.y])]);
@@ -207,7 +208,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
 
   // panolar: ana şalter + bara
   for (const pn of topo.byName.values()) {
-    const m = add({ key: `M:${pn.name}`, kind: 'breaker', breaker: 'main', pano: pn.name, ...lab(N_('{panel} ana şalter'), { panel: pn.name }), In: +pn.mainIn > 0 ? +pn.mainIn : null, curve: pn.mainKind === 'MCCB' ? 'MCCB' : pn.mainCurve || 'C' });
+    const m = add({ key: `M:${pn.name}`, kind: 'breaker', breaker: 'main', pano: pn.name, ...lab(N_('{panel} ana şalter'), { panel: pn.name }), In: +pn.mainIn > 0 ? +pn.mainIn : null, curve: isMccbMain(pn, pn.mainIn) ? 'MCCB' : pn.mainCurve || 'C' });
     const p = add({ key: `P:${pn.name}`, kind: 'panel', pano: pn.name, label: pn.name, priority: PRIORITY.panel, uid: validUid(pn.uid) ? pn.uid : null });
     link(m, p);
   }
@@ -216,7 +217,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     const par = topo.parentOf(pn);
     if (par) {
       const f = pn.feeder || {};
-      const fb = add({ key: `B:${par.name}/→${pn.name}`, kind: 'breaker', breaker: 'feeder', pano: par.name, child: pn.name, ...lab(N_('{parent} → {panel} besleme şalteri'), { parent: par.name, panel: pn.name }), In: +f.In > 0 ? +f.In : null, curve: f.curve || 'C', cable: f.cable || '', L: +f.L || 0 });
+      const fb = add({ key: `B:${par.name}/→${pn.name}`, kind: 'breaker', breaker: 'feeder', pano: par.name, child: pn.name, ...lab(N_('{parent} → {panel} besleme şalteri'), { parent: par.name, panel: pn.name }), In: +f.In > 0 ? +f.In : null, curve: isMccbRow({ In: f.In, devKind: f.devKind }) ? 'MCCB' : f.curve || 'C', cable: f.cable || '', L: +f.L || 0 });
       link(G.nodes.get(`P:${par.name}`), fb); link(fb, m);
     } else if (!pn.parent || opt.missingParentAsRoot) link(top, m);
   }
@@ -232,7 +233,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     let c = G.nodes.get(`C:${ck}`);
     if (c) return c;
     const pNode = G.nodes.get(`P:${pano}`);
-    const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), ...lab(N_('{circuit} devre şalteri'), { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
+    const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), ...lab(N_('{circuit} devre şalteri'), { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: isMccbRow({ In: row?.In, devKind: row?.devKind }) ? 'MCCB' : row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
     c = add({ key: `C:${ck}`, kind: 'circuit', pano, devre: String(devre), ck, label: ck, priority: PRIORITY.circuit, row, desc: row?.desc || '', kWRow: row ? +row.P || 0 : null, phase: row?.phase || '', cable: row?.cable || '', noPanel: !pNode, missingRow: !row });
     if (pNode) link(pNode, b);
     link(b, c);
@@ -366,9 +367,9 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     const refs = [...net.routes, ...net.loads];
     if (cks.length > 1) {
       net.conflict = true;
-      issue('driverConflict', 'error', t('Sürücü çakışması: aynı linye netinde {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)', { n: cks.length, list: cks.join(', ') }), cks.map((k) => `C:${k}`), refs);
+      issue('driverConflict', 'error', t('Sürücü çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)', { n: cks.length, list: cks.join(', ') }), cks.map((k) => `C:${k}`), refs);
     }
-    if (pks.length > 1) { net.conflict = true; issue('panelShort', 'error', t('Aynı linye neti iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)', { list: pks.join(', ') }), pks.map((p) => `P:${p}`), refs); }
+    if (pks.length > 1) { net.conflict = true; issue('panelShort', 'error', t('Aynı linye ağı iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)', { list: pks.join(', ') }), pks.map((p) => `P:${p}`), refs); }
     if (net.circuit && net.panel) {
       const sp = splitCircuitKey(net.circuit, topo.names);
       if (sp && sp.pano !== net.panel) issue('panelMismatch', 'warning', t('{circuit} güzergâhı {panel} panosundan başlıyor (devre {owner} panosuna ait)', { circuit: net.circuit, panel: net.panel, owner: sp.pano }), [`C:${net.circuit}`, `P:${net.panel}`], refs);

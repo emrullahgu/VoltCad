@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": "（Ik3 は系統短絡計算 KISADEVRE による）",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}：図面のアークフラッシュ ラベルは {was} cal/cm² ですが、母線に現在有効な結果がありません — ラベルを検証できません",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}：図面のアークフラッシュ ラベルが古くなっています — 表示 {was} cal/cm²、現在の結果 {now} cal/cm²。ラベルを削除し ARKETIKET で再配置してください",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA：遮断 {v2} < 0.1 s — 通過エネルギー (I²t) データなし。バスダクトの Icw²·tcw = {icw} A²s をメーカーデータで確認してください",
+  "ağ {ik} kA": "系統 {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "系統モデルに追加電源が {n} 個あります。変圧器損失はプロジェクト変圧器のみで、他の電源の分担と損失は合計に含まれません",
+  "Ark parlaması etiketi": "アークフラッシュ ラベル",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "図面のアークフラッシュ ラベルが計算結果と一致しません",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "ラベルを削除し ARKETIKET で再配置してください",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Ik の値が古くなっています：盤 {panel} の現在値は Ik 最大 {max}、Ik 最小 {min}。TCC ウィンドウの「Ik を取得」で更新してください。選択性とケーブルの結果は古い電流によるものです",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "この表はプロジェクト変圧器の経路のみです。系統モデルには他の電源もあるため、遮断容量と選択性は全運転モードの最大電流（「系統」の値、KISADEVRE）で検証しました。"
+}

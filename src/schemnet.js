@@ -26,7 +26,7 @@ import { settingsOf as crefSettings, addressOf as crefAddress } from './crossref
 import { getTag } from './devtag.js';
 import { sheetMeta, layoutRect, gridRect, gridCell, pageOfModelPoint, cellAddress, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
 import { natural } from './refdes.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, tc } from './i18n.js';
 
 export const POT_TAG = 'POT';
 export const POTTYPE_TAG = 'POTTUR';
@@ -174,7 +174,7 @@ const finite = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
 /** Tel mi: tel katmanında (ya da _wire alanlı) LINE / LWPOLYLINE / POLYLINE; rapor, çapraz referans ve tel no nesneleri hariç */
 export function isWire(e, match) {
-  if (!e || !(e.type === 'LINE' || e.type === 'LWPOLYLINE' || e.type === 'POLYLINE')) return false;
+  if (!e || !(e.type === 'LINE' || e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE')) return false; // POLYLINE2D: R12 DXF'ten açılan çoklu çizgi
   if (e._cref || e._wno != null || e._vcReport) return false;
   return !!e._wire || !!match?.(e.layer);
 }
@@ -182,7 +182,7 @@ export function isWire(e, match) {
 export function wirePoints(e) {
   if (e.type === 'LINE') return finite(e.startPoint) && finite(e.endPoint) ? [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]] : null;
   if (!Array.isArray(e.vertices)) return null;
-  const M = ocsMatrix(e), v = e.vertices.filter(finite).map((p) => ocsApply(M, [p.x, p.y]));
+  const M = ocsMatrix(e), v = e.vertices.filter((p) => finite(p) && !(p.flag & 16)).map((p) => ocsApply(M, [p.x, p.y]));
   if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
   return v.length >= 2 ? v : null;
 }
@@ -510,7 +510,7 @@ export const CODES = {
   PECOLOR: { code: 'SCHEM.PERENK', severity: 'error', title: t('Yeşil-sarı renk kuralı: PE yalnız yeşil-sarı, yeşil-sarı yalnız PE'), fix: t('Tel rengini ya da potansiyeli düzeltin (TELOZELLIK)'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (koruma iletkeni yeşil-sarı); IEC 60204-1 Madde 13.2.2') },
   NCOLOR: { code: 'SCHEM.NRENK', severity: 'warning', title: t('Nötr iletkeni mavi değil'), fix: t('N potansiyelindeki telin rengini mavi (BU) yapın'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (nötr mavi); IEC 60204-1 Madde 13.2.3') },
   SAMENAME: { code: 'SCHEM.AYNIAD', severity: 'info', title: t('Aynı adlı potansiyel birbirine bağlı olmayan parçalarda'), fix: t('Parçaları kesinti noktasıyla birleştirin ya da adları ayırın') },
-  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: t('İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı denetlenmedi)'), fix: t('VoltCAD şema sembolü kullanın (Semboller → sema)') },
+  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: t('İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı denetlenmedi)'), fix: t('VoltCAD şema sembolü kullanın (Semboller → Şema)') },
 };
 const ref = (fnOrNode) => {
   if (fnOrNode?.t === 'pin') return { sheet: fnOrNode.fn.sheet, id: fnOrNode.fn.id, uid: fnOrNode.fn.uid || null };
@@ -544,7 +544,7 @@ export function netFindings(sn) {
   for (const p of sn.potentials) {
     if (!p.conflict) continue;
     const srcs = p.strong.map((x) => x.src);
-    F(CODES.SHORT, srcs, t('Potansiyeller birbirine bağlı: {pots} ({sources})', { pots: p.conflict.join(' ↔ '), sources: srcs.map((x) => `${x.t === 'def' ? t('tanım') : x.ref} ${where(sn, x.t === 'pin' ? x.fn : sn.locate(x.sp, x.x, x.y), x.sp.sheet)}`).join('; ') }), p.conflict.map(potKey).sort().join('|'));
+    F(CODES.SHORT, srcs, t('Potansiyeller birbirine bağlı: {pots} ({sources})', { pots: p.conflict.join(' ↔ '), sources: srcs.map((x) => `${x.t === 'def' ? tc('şema', 'tanım') : x.ref} ${where(sn, x.t === 'pin' ? x.fn : sn.locate(x.sp, x.x, x.y), x.sp.sheet)}`).join('; ') }), p.conflict.map(potKey).sort().join('|'));
   }
   // cihaz uçları aynı sinyalde: potansiyel aktarmayan (bobin / lamba kısa devre) ya da aktaran (kontak / klemens köprülenmiş;
   // ör. bölünmemiş telin üzerine bırakılan kontak — iki taraf tek sinyal olur ve aynı tel numarasını alır)

@@ -61,11 +61,11 @@
   "Kurulum onayı bekleniyor…": "Waiting for installation confirmation…",
   "Kurulum onayı bekleniyor": "Waiting for installation confirmation",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "A download or installation is in progress; wait for it to finish.",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "one": "The drawing is shown INCOMPLETE: {n} block reference exceeded the expansion limit ({names}).",
     "other": "The drawing is shown INCOMPLETE: {n} block references exceeded the expansion limit ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "INCOMPLETE OUTPUT: {n} block reference(s) cut at the expansion limit",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "INCOMPLETE OUTPUT: {n} block reference(s) cut at the expansion limit",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Plots, images and 3D output will also be incomplete. No object data is lost: blocks are written unchanged when the drawing is saved.",
   "{n} nesne seçildi": {
     "one": "{n} object selected",

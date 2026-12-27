@@ -1,7 +1,7 @@
 # Rapor motoru, `.vform` şablonları, gezinmeli PDF ve XLSX (Dalga 2c-12)
 
 Proje verisinden tablo raporları üretir: cihaz listesi, malzeme listesi, içindekiler, sayfa listesi, pano cetvelleri,
-revizyon listesi. Klemens planı ve kablo listesi için yer tutucu kaynaklar vardır (veri modeli Dalga 2c-11 ile gelir).
+revizyon listesi, klemens planı, kablo listesi, kablo damar planı ve tel listesi.
 Raporlar `.vform` şablonlarıyla tanımlanır ve aynı sayfa çiziminden dört biçimde çıkar: **PDF kitabı** (yer imleri ve
 iç bağlantılarla), **çizim paftası** (LINE/TEXT), **XLSX** ve **CSV**. Basit XLSX/CSV tabloları içe aktarılabilir.
 
@@ -18,21 +18,21 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
 | `src/ext/reports.js` | RAPORLAR penceresi, komutlar, kalıcılık, pafta üretimi, kitap, tablo içe aktarma |
 | `src/ext-api.js` | `// ---- d2y/reports ----` bloğu: `registerReportSource` |
 | `src/main.js` | Tek satır: `app.setLayout`, `app.renderLayoutTabs` eklentilere açıldı (rapor paftaları sekme çubuğunda görünsün) |
-| `forms/*.vform` | Jenerik şablonlar (8 adet) |
+| `forms/*.vform` | Jenerik şablonlar (10 adet) |
 | `tests/reports.test.js`, `tests/reports-xlsx.test.js`, `tests/reports-ext.test.js` | Testler |
 
 ## Komutlar
 
 | Komut | Diğer adlar | İşlev |
 |---|---|---|
-| `REPORTS` | `RAPORLAR`, `RAPORYONETICI` | Rapor yöneticisi: rapor seçimi, önizleme (ilk 60 satır), revizyon tablosu, şablon ekleme/kaydetme, tek rapor PDF/XLSX/CSV/pafta |
+| `REPORTS` | `RAPORLAR`, `RAPORYONETICI` | Rapor yöneticisi: rapor seçimi (hiçbiri işaretli değilse toplu çıktı alınmaz), önizleme (ilk 60 satır), revizyon tablosu, şablon ekleme/kaydetme, tek rapor PDF/XLSX/CSV/pafta |
 | `REPORTBOOK` | `RAPORKITABI`, `RAPORPDF` | Seçili raporlar tek PDF'te: [içindekiler] + raporlar + [paftalar] |
 | `REPORTXLSX` | `RAPORXLSX` | Seçili raporlar tek XLSX'te (rapor başına bir sayfa) |
 | `REPORTLAYOUT` | `RAPORPAFTA` | Seçili raporlar çizim paftası olarak (`RAPOR <KİMLİK>[ n]`); yeniden üretimde aynı raporun eski paftaları değişir |
-| `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle |
+| `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle. Pafta adı sayfa adı + dosya ve sayfaya özgü kısa ektir; yalnız aynı adlı dosyanın aynı sayfası yeniden alınınca eski pafta değişir. Excel hata hücreleri metniyle (`#DIV/0!`) alınır |
 
-`RAPOR` (elektrik hesap raporu) değişmedi. Araçlar menüsünde "Raporlar…" ve "Tablo içe aktar…", Dışa aktar menüsünde
-"Rapor kitabı (PDF, yer imli)" ve "Raporlar (XLSX)" öğeleri vardır.
+`RAPOR` (elektrik hesap raporu) değişmedi. Menü: **Hesap → Raporlar** altında "Raporlar (cihaz/malzeme listesi, içindekiler, pano cetveli…)", "Rapor kitabı (PDF, yer imli)" ve
+"Raporlar (XLSX)", **Dosya → İçe aktar** altında "Tablo içe aktar (XLSX/CSV)". Kitap ve XLSX üst çubuktaki **Dışa aktar ▾** listesinde de vardır.
 
 ## Saklama
 
@@ -59,7 +59,7 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
   "schema": "voltcad.vform/1",
   "id": "cihaz-listesi",                 // dosya adı ile aynı; yoksa addan türetilir
   "name": "Cihaz listesi (DT)", "title": "CİHAZ LİSTESİ", "description": "…",
-  "source": "devices",                   // devices | bom | pages | toc | panels | revisions | table | terminals | cables | (kayıtlı ad)
+  "source": "devices",                   // devices | bom | pages | toc | panels | revisions | table | terminals | cables | cablecores | wires | (kayıtlı ad)
   "options": {"panels": true},           // kaynağa özel
   "page": {"paper": "A4", "landscape": true, "margin": [üst, sağ, alt, sol], "rowH": 5.5, "rowsPerPage": 0,
            "fontPt": 7.5, "headPt": 7.5, "titlePt": 12},
@@ -84,7 +84,8 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 - **Sıralama**: sayılar sayısal, metin doğal sıra (`-F2` < `-F10`, Türkçe harf sırası). Boş değerler her iki yönde sondadır.
   Gruplamada grup alanı önce sıralanır.
 - **Gruplama**: grup başlığı satırı (`{value}`, `{count}`), isteğe bağlı yeni sayfa, PDF'te alt düzey yer imi, ara toplam.
-  Toplam satırının etiketi, ilk toplanan sütundan önceki en geniş metin sütununa yazılır.
+  Toplam satırının etiketi, ilk toplanan sütundan önceki en geniş metin sütununa yazılır. Toplanan sütunda değeri olmayan satır
+  varsa (ör. boyu girilmemiş kablo) sayısı etikette yazılır: `Toplam (3) — 1 satırda değer yok`.
 - **Sayfa**: tek satırlık kayıtlarda sayfa başına satır sayısı = ⌊(kâğıt yüksekliği − kenar boşlukları − üst bilgi (7 mm)
   − başlık − sütun başlığı (1,25·rowH) − alt bilgi (6 mm) − antet) / rowH⌋ (`rowsPerPage` > 0 ise üst sınır). Uzun metin hücre
   genişliğinde alt satıra kaydırılır, satır yüksekliği büyür; sayfadan uzun satır sonraki sayfada sürer. Sayfa sayısı veri sayısından önceden
@@ -116,7 +117,10 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 | `panels` | `panel.computeProject` (tali pano çıkışları dahil) | `panel`, `no`, `desc`, `kind`, `phase`, `P` (motorda mil gücü), `Pel` (elektrik giriş gücü; yerleşik form ve ara toplamı bunu kullanır), `cos`, `I`, `protection`, `rcd`, `cable`, `L`, `pct`, `okIz` |
 | `revisions` | Proje revizyon tablosu | `rev`, `date`, `desc`, `by`, `checked`, `approved`, `pages` |
 | `table` | İçe aktarılan tablo (`tableReport`) | `c0`, `c1`, … |
-| `terminals`, `cables` | **Yer tutucu**: boş + not. 2c-11 `registerReportSource('terminals' / 'cables', …)` ile doldurur | şablondaki sütunlar |
+| `terminals` | Şema ağındaki klemensler (`src/ext/schemnet.js`); çizimde klemens yoksa boş + not | `strip`, `no`, `level`, `kind`, `bridge`, `inner`, `outer`, `cable`, `core`, `potential`, `plug`, `page`, `address` |
+| `cables` | `KABLO` ile tanımlanan kablolar; yoksa boş + not | `dt`, `type`, `from`, `to`, `length`, `cores`, `used`, `free`, `shield`, `partId`, `page`, `address` |
+| `cablecores` | Her kablonun damarları; kablo yoksa boş + not | `cable`, `type`, `core`, `color`, `roleLabel`, `potential`, `wire`, `from`, `to`, `used` |
+| `wires` | Şemadaki teller; tel katmanlarında tel yoksa boş + not | `no`, `from`, `to`, `potential`, `color`, `cs`, `cable`, `core`, `page`, `address` |
 
 Katalog verisi `src/ext/catalog.js` `lookup` ile okunur (proje > kullanıcı > jenerik katman). Jenerik katalog yalnız
 standart nokta tanımlarıdır; üretici ve sipariş no kullanıcı/içe aktarma verisidir.
@@ -158,7 +162,7 @@ Paftalar PUBLISH ile aynı kurallarla çizdirilir (içerik + görünüm pencerel
   Excel sınırları 1 048 576 satır, 16 384 sütun ve hücre başına 32 767 karakterdir. Sınır aşılırsa ilgili sayfa veya hücre bildirilir ve XLSX yazımı durur.
 - Yazdırma: A4, genişliğe sığdırılır (geniş tablo yatay), başlık satırı her sayfada yinelenir, altbilgide sayfa adı ve sayfa no vardır. Hak ediş kitabında dönem tarihleri gerçek Excel tarihidir.
 - Sayısal hücreler raporda görünen hassasiyete yuvarlanır (`num:1` → 1 ondalık). Ara toplam ve genel toplam, yuvarlanmış satırları toplar. Örneğin iki adet 1,005 değeri iki ondalıkla 1,01 + 1,01 = 2,02 olur. `fmt` verilmemiş sütunda sayı dosyaya tam değeriyle yazılır (0,0004 → 0,0004); 3 ondalık sınırı yalnız görünen metindedir.
-- CSV (`src/csvout.js`): UTF-8 BOM; ayırıcı ve ondalık işareti **belge dilinin** Excel ayarına göredir (tr: `;` ve virgül, en: `,` ve nokta). Formül gibi başlayan metin (`=`, `+`, `-`, `@`, sekme) başına `'` konarak zararsızlaştırılır; `;`, tırnak ya da satır sonu içeren hücre tırnaklanır.
+- CSV (`src/csvout.js`): UTF-8 BOM; ayırıcı ve ondalık işareti **belge dilinin** Excel ayarına göredir (tr: `;` ve virgül, en: `,` ve nokta). Formül gibi başlayan metin (`=`, `+`, `-`, `@`, sekme) başına `'` konarak zararsızlaştırılır (Excel CSV'de bu işareti gösterir: işaretsiz `-F2` etiketi F2 hücresinin eksisi olarak okunurdu; etiketin işaretsiz görünmesi için XLSX çıktısını kullanın). Sayılar ve birimli ölçüler (`-5,2 kW`, `-20…+55 °C`) işaretsiz yazılır; `;`, tırnak ya da satır sonu içeren hücre tırnaklanır.
 - İçe aktarma: paylaşılan dizgiler + sayfa XML'i (`readXlsx`); biçim, birleştirilmiş hücre ve tarih biçimi yorumlanmaz,
   formüllü hücrede son hesaplanmış değer okunur. CSV'de ayırıcı ilk satırdan kestirilir (`;`, sekme, `,`).
   CSV kodlaması: UTF-8 (BOM'lu/BOM'suz) ya da BOM'lu UTF-16; dosya geçerli UTF-8 değilse Windows-1254 (eski Türkçe Excel)
@@ -194,20 +198,21 @@ yığınına girmez.
 ## Jenerik şablonlar (`forms/`)
 
 `icindekiler`, `cihaz-listesi`, `malzeme-listesi`, `sayfa-listesi`, `pano-cetveli`, `revizyon-listesi`,
-`klemens-plani` (yer tutucu), `kablo-listesi` (yer tutucu). Hepsi VoltCAD'in kendi şablonlarıdır; hiçbir ticari
+`klemens-plani`, `kablo-listesi`, `kablo-damar-plani`, `tel-listesi`. Hepsi VoltCAD'in kendi şablonlarıdır; hiçbir ticari
 yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içermezler.
 
 ## Varsayımlar ve sınırlar
 - Malzeme listesinde cihaz bir kez sayılır (aynı DT'li NO + NC buton, ışıklı buton, iki bobinli röle). Şemadaki klemens, fiş ve kablo (`options.terminals` / `options.cables`: false kapatır) ile PLC kartları (`options.plc`) eklenir. Uzunluğu girilmemiş kablo adetle ve "uzunluk yok" notuyla yazılır. SEMAURET koruma cihazı, cetvel satırındaki katalog kaydıyla aynı cihazdır: `panelMerge` ne olursa olsun bir kez sayılır.
 
 - Latin dışı karakter (Kiril, Yunan, Arapça, CJK) varsa sistem yazı tipi gömülür; hiçbir yazı tipinde bulunmayan karakter `?` basılır ve uyarı verilir. Latin metin gömülü Liberation Sans alt kümesiyle yazılır; yalnız ✓ ✗ işaretleri standart ZapfDingbats'tır (gömülmez).
+- Programın tek hat şemasındaki MCB / KAK sembolleri (`src/diagsym.js`) `options.panels` açıkken ayrıca sayılmaz. Katalog kaydı girilmemiş pano cihazları (ana şalter, ana KAK, tali pano çıkışı, devreler) aynı kalemde "katalog kaydı yok" olarak, pano/devre adıyla yazılır.
 - Malzeme listesi fire/bağlantı payı eklemez; kablo miktarı devre boylarının toplamıdır.
 - Malzeme listesinde sembol ile pano devresi arasında birebir eşleme yoktur: `panelMerge: max` bir katalog kimliği için
   çizimdeki sembol sayısı ile pano başvuru sayısının büyüğünü alır (çift sayımı önler; iki tarafta farklı cihazlar aynı
   kimliği taşıyorsa eksik sayar — bu durumda `panelMerge: sum` kullanılmalıdır).
 - Pano cetveli değerleri pano hesabının kendisidir (Iz: IEC 60364-5-52 Ek B tabloları; gerilim düşümü sınırları:
   IEC 60364-5-52 Madde 525 / proje sınırları); rapor yeniden hesaplamaz.
-- Klemens planı ve kablo listesi 2c-11 kaynakları kaydolana kadar boş çıkar.
+- Klemens planı çizimde klemens, kablo listesi ve kablo damar planı `KABLO` tanımı, tel listesi tel katmanlarında tel yoksa boş çıkar.
 
 ## Word (.docx) çıktısı
 

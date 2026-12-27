@@ -7,7 +7,7 @@
   "İnceleme modunda bu komut kullanılamaz: {cmd}": "검토 모드에서는 이 명령을 사용할 수 없습니다: {cmd}",
   "Komut çalıştırılamadı: {msg}": "명령을 실행할 수 없습니다: {msg}",
   "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "옵션 칩 및 명령 팔레트 버튼: 0 자동(터치 인터페이스에서), 1 항상, 2 표시 안 함",
-  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "명령 또는 설명 입력(예: daire, ÇİZGİ, olcu)",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "명령 또는 설명 입력(예: CIRCLE, LINE, DIM)",
   "Kapat (Esc)": "닫기(Esc)",
   "Eşleşen komut yok": "일치하는 명령이 없습니다",
   "{n} komut": { "other": "명령 {n}개" },

@@ -9,10 +9,10 @@
     "many": "{n} données d’application de calques, de blocs ou de présentations n’ont pas pu être écrites",
     "other": "{n} données d’application de calques, de blocs ou de présentations n’ont pas pu être écrites"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "one": "Les paramètres et les actions de {n} bloc dynamique ne peuvent pas être écrits : le bloc garde le même aspect, mais devient statique dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCad.",
-    "many": "Les paramètres et les actions de {n} blocs dynamiques ne peuvent pas être écrits : les blocs gardent le même aspect, mais deviennent statiques dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCad.",
-    "other": "Les paramètres et les actions de {n} blocs dynamiques ne peuvent pas être écrits : les blocs gardent le même aspect, mais deviennent statiques dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCad."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "one": "Les paramètres et les actions de {n} bloc dynamique ne peuvent pas être écrits : le bloc garde le même aspect, mais devient statique dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCAD.",
+    "many": "Les paramètres et les actions de {n} blocs dynamiques ne peuvent pas être écrits : les blocs gardent le même aspect, mais deviennent statiques dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCAD.",
+    "other": "Les paramètres et les actions de {n} blocs dynamiques ne peuvent pas être écrits : les blocs gardent le même aspect, mais deviennent statiques dans AutoCAD. Pour conserver les blocs dynamiques, enregistrez le dessin au format DXF dans AutoCAD et travaillez sur ce DXF dans VoltCAD."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "one": "{n} donnée d’application d’un calque, d’un bloc ou d’une présentation ne peut pas être écrite, car elle n’a pas pu être lue dans le DWG.",

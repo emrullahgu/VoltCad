@@ -270,7 +270,7 @@ test('yazdırma: yeni pencere açılamazsa aynı sayfadan .print-area ile yazdı
     assert.equal(body[0].className, 'print-area');
     assert.match(body[0].kids[0].textContent, /A3 landscape/);
     await new Promise((r) => setTimeout(r, 90));
-    assert.equal(printed, 2);
+    assert.equal(printed, 1, 'yerine yenisi gelen iş basılmaz');
     delete globalThis.window.print;
     assert.equal(printCanvas(c, 'x'), false);
   } finally { Object.assign(globalThis, old); if (old.window === undefined) delete globalThis.window; if (old.document === undefined) delete globalThis.document; }

@@ -17,6 +17,7 @@ import { normHandle, noteHandle } from '../dxfident.js';
 import { baseName } from '../filename.js';
 import { sha256Hex } from '../privacy/egress.js';
 import { runDwgOut } from './dwgout.js';
+import { confirmProjectLoss, projectLoss } from '../ui/projectloss.js';
 import { t, tn } from '../i18n.js';
 
 const KEY = 'dwginplace';
@@ -42,7 +43,7 @@ registerLoadHook((db, doc) => {
   doc._dwgSrc = null; doc._dwgInplace = null;
   const src = db?.dwgSource;
   if (!src) return;
-  doc._dwgSrc = { version: src.version, bytes: src.bytes || null, size: src.size | 0, tooBig: !!src.tooBig, layers: (db.layers || []).map((l) => ({ name: l?.name, handle: l?.handle })) };
+  doc._dwgSrc = { version: src.version, bytes: src.bytes || null, size: src.size | 0, tooBig: !!src.tooBig, textSize: db.srcHeader?.TEXTSIZE ?? null, layers: (db.layers || []).map((l) => ({ name: l?.name, handle: l?.handle })) };
   if (typeof doc.on !== 'function') return;
   fresh.add(doc);
   if (watched.has(doc)) return;
@@ -63,14 +64,14 @@ function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../dwgwriter.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (ev) => { const p = pending.get(ev.data?.id); if (!p) return; pending.delete(ev.data.id); if (ev.data.ok === false) p.reject(new Error(trMsg(ev.data.error))); else p.resolve(ev.data); };
-  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('DWG işçisi hatası'))); pending.clear(); worker = null; };
+  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('DWG arka plan işlemi hatası'))); pending.clear(); worker = null; };
   return worker;
 }
 /** İşçi çağrısı; süre dolarsa işçi sonlandırılır (takılan yazım arayüzü "kaydediliyor" durumunda bırakmasın) */
 function call(msg, timeoutMs) {
   return new Promise((resolve, reject) => {
     const id = ++seq;
-    const timer = setTimeout(() => { if (!pending.has(id)) return; const w = worker; worker = null; try { w?.terminate?.(); } catch { /* yok */ } for (const p of [...pending.values()]) p.reject(new Error(t('DWG işçisi süresi içinde yanıt vermedi'))); pending.clear(); }, timeoutMs);
+    const timer = setTimeout(() => { if (!pending.has(id)) return; const w = worker; worker = null; try { w?.terminate?.(); } catch { /* yok */ } for (const p of [...pending.values()]) p.reject(new Error(t('DWG arka plan işlemi süresi içinde yanıt vermedi'))); pending.clear(); }, timeoutMs);
     timer.unref?.();
     const done = (fn) => (v) => { clearTimeout(timer); fn(v); };
     pending.set(id, { resolve: done(resolve), reject: done(reject) });
@@ -177,8 +178,13 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   }
   if ((getSysvar('DWGINPLACE', 1) | 0) === 0) return fallback(H, t('Yerinde DWG kaydı kapalı'), [t('DWGINPLACE = 0: özgün sürümle yerinde kayıt kapatılmış.')], { allowDxf });
   const src = doc._dwgSrc;
-  const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model uzayında).'), ...p.reasons.map(trMsg)], { allowDxf });
+  const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model alanında).'), ...p.reasons.map(trMsg)], { allowDxf });
   let plan = planOf(doc);
+  if (plan.ok && projectLoss(doc).length) { // pano verisi DWG'ye yazılmaz: bir kez sorulur
+    if (!(await confirmProjectLoss(H, doc))) return true;
+    if (doc._dwgSrc !== src) throw new Error(t('Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı'));
+    plan = planOf(doc);
+  }
   if (!plan.ok) return refuse(plan);
   if (!st.tested) {
     // örnek dosyayla sınanmamış sürüm: varsayılan yedek yazıcı; yerinde kayıt yalnız açık onayla ve özgün dosyanın üzerine değil
@@ -229,6 +235,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   const pairs = plan.newItems.map((n) => [n.id, hexOf(byIndex.get(n.opIndex))]);
   for (const [id, h] of pairs) adoptHandle(doc, id, temp.get(id), h);
   src.bytes = bytes;
+  const ts = plan.ops.find((o) => o.op === 'header'); if (ts) src.textSize = next.textSize = ts.value;
   doc._dwgInplace = bindFresh(next, pairs);
   const since = planOf(doc);
   const edited = !since.ok || since.ops.length > 0; // bekleme sırasında düzenlendi: bu dosyada yok

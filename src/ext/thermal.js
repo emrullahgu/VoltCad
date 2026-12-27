@@ -1,15 +1,16 @@
 // Pano ısıl hesabı (IEC TR 60890) + bara sıcaklık artışı (DIN 43671): Hesap sekmesi, PANOISI komutu ve
 // elektrik hesap raporu bölümü. Hesap mantığı src/thermal.js içindedir (DOM'suz, test edilir).
-import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
 import { thermalAnalysis, calcSteps, advice, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
 import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { toOut } from '../i18nout.js';
+import { lossExtrasFor } from './cabinet.js';
 import { sectionFailed, reportFinding } from '../rules/calcfind.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
-const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
+const thOpts = (pn) => ({ lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } }, extra: lossExtrasFor(pn) });
 
 const KEY = 'thermal';
 const MANUAL = '*'; // proje panosu yokken (elle P) durum anahtarı
@@ -32,9 +33,10 @@ export function thermalState(name = curName) {
   let pn = list.find((p) => p.name === name) || null;
   if (!pn && list.length) { const cur = getHost().project().cur; pn = list[cur] || list[0]; }
   curName = pn ? pn.name : MANUAL;
-  const st = (s.panels[curName] ||= JSON.parse(JSON.stringify(DEFAULTS)));
+  const blank = !s.panels[curName], st = (s.panels[curName] ||= JSON.parse(JSON.stringify(DEFAULTS)));
   fillDefaults(st);
   if (!pn) st.src = 'manual';
+  if (blank) extPart(st);
   return { pn, st };
 }
 function panelResult(pn) {
@@ -102,7 +104,7 @@ function view() {
     if (pn && st.src !== 'manual') {
       sec(t('Kayıp hesabı parametreleri'));
       add(t('Devre yükleme katsayısı (RDF)'), num(st, 'rdf', { min: '0', max: '1', step: '0.05' }), t('Çıkış devrelerinin eşzamanlı sürekli yüklenme oranı: I = RDF·Ib (1: tüm devreler Ib ile — güvenli taraf)'));
-      full(chk(st, 'useKs', t('Ana şalter / bara / besleme akımına pano eşzamanlılık katsayısı ks = {v} uygula', { v: fmt(+pn.ks || 1, 2) })));
+      full(chk(st, 'useKs', t('Ana şalter / bara / besleme akımına pano eşzamanlılık katsayısı ks = {v} uygula', { v: fmt(panelResult(pn)?.demand?.k ?? (+pn.ks || 1), 2) })));
       add(t('Ana şalter kutup sayısı'), sel(st, 'mainPoles', [[3, t('3 kutup')], [4, t('4 kutup (nötr kutbu akım taşır)')]]));
       add(t('Pano içi iletken boyu / devre [m]'), num(st, 'Lw', { min: '0' }), t('Her devrenin pano içindeki iletken uzunluğu (0: dahil etme)'));
       add(t('Besleme iletkeni pano içi boyu [m]'), num(st, 'LwFeed', { min: '0' }));
@@ -127,7 +129,7 @@ function view() {
 
     const render = () => {
       const { pn: p2, st: s2 } = thermalState(curName);
-      const a = thermalAnalysis(p2, panelResult(p2), s2, thOpts);
+      const a = thermalAnalysis(p2, panelResult(p2), s2, thOpts(p2));
       lossBox.replaceChildren(...(a.usePanel ? lossTable(a, s2, update) : []));
       res.replaceChildren(...resultNodes(a));
     };
@@ -159,11 +161,11 @@ function lossTable(a, st, update) {
     const pp = r.kind === 'device'
       ? h('input', { type: 'number', step: 'any', min: '0', value: o.Ppole ?? '', placeholder: fmt(r.PpoleCat ?? r.PpoleAuto, 1), style: 'width:60px', title: t('Kutup başına anma kaybı In\'de [W] (boş: {PpoleSrc})', { PpoleSrc: r.PpoleSrc }), onchange: (e) => setOv(r.key, 'Ppole', e.target.value === '' ? '' : +e.target.value) })
       : h('span', { class: 'muted' }, '—');
-    const pm = h('input', { type: 'number', step: 'any', min: '0', value: o.P ?? '', placeholder: fmt(r.Pcalc ?? 0, 1), style: 'width:60px', title: t('Toplam kayıp elle [W] (boş: hesaplanan)'), onchange: (e) => setOv(r.key, 'P', e.target.value === '' ? '' : +e.target.value) });
+    const pm = h('input', { type: 'number', step: 'any', min: '0', value: o.P ?? '', placeholder: r.eksik ? '' : fmt(r.Pcalc ?? 0, 1), style: 'width:60px', title: t('Toplam kayıp elle [W] (boş: hesaplanan)'), onchange: (e) => setOv(r.key, 'P', e.target.value === '' ? '' : +e.target.value) });
     return h('tr', { style: r.off ? 'opacity:max(.5, var(--dim-min))' : '' },
       h('td', {}, inc), cell(r.label), h('td', {}, pp),
       cell(r.kind === 'device' ? `${fmt(r.Ib, 1)}/${fmt(r.In, 0)}` : fmt(r.Ib, 1), 'text-align:right'),
-      h('td', { style: 'text-align:right' }, h('b', {}, fmt(r.P, 1))), h('td', {}, pm));
+      h('td', { style: 'text-align:right' }, h('b', {}, r.eksik ? '—' : fmt(r.P, 1))), h('td', {}, pm));
   });
   const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { st.custom.push({ name: tOut('Ek cihaz (kontaktör, güç kaynağı…)'), W: 5, qty: 1 }); update(); } }, t('+ Ek kayıp satırı'));
   const L = a.losses;
@@ -259,7 +261,7 @@ export function reportSection(D, ctx = {}) {
     const pn = list.find((p) => p.name === name) || null;
     if (!pn && name !== MANUAL) continue;
     const res = pn ? (ctx.res?.get?.(pn.name) || panelResult(pn)) : null;
-    const a = thermalAnalysis(pn, res, st, thOpts);
+    const a = thermalAnalysis(pn, res, st, thOpts(pn));
     D.heading(tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : tOut('elle girilen kayıp') }), 2);
     if (!a.ok) { D.para(tOut('Hesap yapılamadı: {v}', { v: a.errors.join('; ') }), 9, { color: BAD }); reportFinding(ctx, { code: 'THERM.INPUT', severity: 'unchecked', message: tOut('Pano ısıl hesabı ({name}): girdiler eksik/hatalı', { name }), clause: '', fix: null }); continue; }
     const r = a.r;

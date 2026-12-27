@@ -389,8 +389,8 @@ export function roomSurfaceEntities(room, k, { workplane = true, ceiling = true,
   for (let i = 0; i < ring.length; i += 2) V.push({ x: ring[i] / k, y: ring[i + 1] / k, bulge: 0 });
   const poly = (verts, closed, def) => ({ type: 'LWPOLYLINE', layer: SURF_LAYER, colorIndex: 256, flag: closed ? 1 : 0, constantWidth: 0, vertices: verts.map((v) => ({ ...v })), _calcsurf: sanitizeSurfDef(def) });
   const nm = room.name || tOut('Oda');
-  if (workplane) ents.push(poly(V, true, { r: 'room', o: 'h', z: room.zF + room.wp, n: tOut('{nm} çalışma düzlemi', { nm }) }));
-  if (ceiling) ents.push(poly(V, true, { r: 'free', o: 'h', z: room.zF + room.H, f: -1, rho: room.rho.ceil, n: tOut('{nm} tavan', { nm }) }));
+  if (workplane) ents.push(poly(V, true, { r: 'room', o: 'h', z: room.zF + room.wp, rm: room.id, n: tOut('{nm} çalışma düzlemi', { nm }) }));
+  if (ceiling) ents.push(poly(V, true, { r: 'free', o: 'h', z: room.zF + room.H, f: -1, rho: room.rho.ceil, rm: room.id, n: tOut('{nm} tavan', { nm }) }));
   if (wallSurfaces) for (const w of walls(room)) {
     // halka CCW: içe bakan yüz çizim yönünün SOLU (f = −1)
     ents.push(poly([{ x: w.p0[0] / k, y: w.p0[1] / k, bulge: 0 }, { x: w.p1[0] / k, y: w.p1[1] / k, bulge: 0 }], false, { r: 'free', o: 'v', z: room.zF, h: room.H, f: -1, rho: w.rho, n: tOut('{nm} duvar {no}', { nm, no: w.no ?? w.i + 1 }) }));
@@ -476,6 +476,8 @@ registerMenuItem({ label: t('Oda indeksi k + UF yaklaşığı (lümen yöntemi)�
 // ---------------------------------------------------------------- palet
 
 let tabEl = null;
+/** Seçimi değiştirir (Editor.sel salt okunur bir alandır; kümenin kendisi değişir) */
+function pick(ed, ids) { ed.sel.clear(); for (const id of ids) ed.sel.add(id); ed.selectionChanged?.(); }
 function renderPalette(el) {
   tabEl = el;
   const H = getHost();
@@ -486,19 +488,19 @@ function renderPalette(el) {
   let list = [];
   try { list = collectRooms(H.doc, toMeter()); } catch (err) { console.warn('Oda paleti', err); }
   const btn = (label, fn) => h('button', { class: 'btn', type: 'button', onclick: fn }, label);
-  const selectRoom = (id) => { if (!ed) return; ed.sel = new Set([id]); H.app?.refresh?.(); ed.r?.render?.(); };
+  const selectRoom = (id) => { if (!ed) return; pick(ed, [id]); H.app?.refresh?.(); ed.r?.render?.(); };
   const rows = list.map(({ id, room, warnings }) => {
     if (!room) return h('div', { class: 'bad' }, `⚠ ${warnings[0] || t('oda geçersiz')}`);
     const st = roomStats(room);
     return h('div', { class: 'card', style: 'margin:4px 0;padding:4px;border-bottom:1px solid #8884' },
       h('div', {}, h('b', {}, room.name), ` — A ${fmt(st.A, 2)} m², P ${fmt(st.P, 2)} m, H ${fmt(room.H, 2)} m, wp ${fmt(room.wp, 2)} m`),
-      h('div', { class: 'muted' }, t('k {v} · ρ {ceil}/{wall}/{floor} (ρ̄ duvar {rhoWallEff}) · {n} açıklık (pencere {windowArea} m², oran {glazingRatio} %) · {n2} engel', { v: st.k != null ? fmt(st.k, 2) : '—', ceil: fmt(room.rho.ceil, 2), wall: fmt(room.rho.wall, 2), floor: fmt(room.rho.floor, 2), rhoWallEff: fmt(st.rhoWallEff, 2), n: room.openings.length, windowArea: fmt(st.windowArea, 2), glazingRatio: fmt(st.glazingRatio * 100, 1), n2: room.obstacles.length })),
+      h('div', { class: 'muted' }, t('k {v} · ρ {ceil}/{wall}/{floor} (ρ̄ duvar {rhoWallEff}) · {n} açıklık (pencere {windowArea} m², oran %{glazingRatio}) · {n2} engel', { v: st.k != null ? fmt(st.k, 2) : '—', ceil: fmt(room.rho.ceil, 2), wall: fmt(room.rho.wall, 2), floor: fmt(room.rho.floor, 2), rhoWallEff: fmt(st.rhoWallEff, 2), n: room.openings.length, windowArea: fmt(st.windowArea, 2), glazingRatio: fmt(st.glazingRatio * 100, 1), n2: room.obstacles.length })),
       h('div', { class: 'muted' }, t('Duvarlar (çizim sırası): {list}', { list: walls(room).sort((a, b) => a.no - b.no).map((w) => `${w.no}: ${fmt(w.L, 2)} m, ρ ${fmt(w.rho, 2)}`).join(' · ') })),
       ...warnings.slice(0, 3).map((w) => h('div', { class: 'bad' }, `⚠ ${w}`)),
       h('div', {}, btn(t('Seç / düzenle'), () => { selectRoom(id); ed?.run('room'); }), btn(t('Yüzeyler'), () => { selectRoom(id); ed?.run('roomsurf'); }), btn('k / UF', () => { selectRoom(id); ed?.run('roomuf'); })));
   });
   el.replaceChildren(
-    h('div', {}, btn(t('Yeni oda'), () => { if (ed) { ed.sel = new Set(); ed.run('room'); } }), btn(t('Açıklık'), () => ed?.run('roomopening')), btn(t('Engel'), () => ed?.run('roomobstacle')), btn(t('Yenile'), () => renderPalette(el))),
+    h('div', {}, btn(t('Yeni oda'), () => { if (ed) { pick(ed, []); ed.run('room'); } }), btn(t('Açıklık'), () => ed?.run('roomopening')), btn(t('Engel'), () => ed?.run('roomobstacle')), btn(t('Yenile'), () => renderPalette(el))),
     h('label', {}, h('input', { type: 'checkbox', checked: !!P.show3d, onchange: (e) => { P.show3d = e.target.checked; save(); refreshViews(); } }), t(' 3B görünümde odaları göster')),
     list.length ? h('div', {}, ...rows) : h('p', { class: 'muted' }, t('Çizimde oda yok. "Yeni oda" ile odanın içine tıklayın ya da kapalı polyline seçip ODA yazın.')));
 }

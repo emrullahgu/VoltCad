@@ -1,0 +1,12 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "Nummer „{no}“ wird auf Potential {pot} an {n} getrennten, nicht verbundenen Drähten verwendet",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: Aktivieren Sie \"Geräte aus dem Schaltplan platzieren\" oder wählen Sie ein größeres Gehäuse; fügen Sie die SPS-Karte mit demselben Kennzeichen als zusätzliches Gerät hinzu",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: Stromkreis {no} ist im Schaltplan {n}-mal gezeichnet ({list}), in der Verteilerliste aber nur eine Zeile – kopierten Stromkreis in die Liste aufnehmen",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "SPS-Kartenseite stimmt nicht mit der Zuordnungsliste überein",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "Seiten mit PLCSAYFA neu erzeugen (auf gesperrten oder manuell bearbeiteten Seiten den Text von Hand korrigieren)",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "one": "{name}: {n} Text weicht von der Zuordnungsliste ab ({list})",
+    "other": "{name}: {n} Texte weichen von der Zuordnungsliste ab ({list})"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: Kanalanordnung weicht von der Zuordnungsliste ab"
+}

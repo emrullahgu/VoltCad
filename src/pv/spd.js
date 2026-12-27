@@ -21,7 +21,7 @@ export const SPD_REFS = {
   type: t('IEC 61643-32 ve IEC 62305-3/-4: dış YKS var ve ayırma mesafesi sağlanmıyorsa Tip 1, aksi halde Tip 2 (doğrulanmalı)'),
   up: t('IEC 61643-32 — Up ≤ 0,8·Uw (≈ %20 pay; doğrulanmalı); bağlantı iletkeni düşümü IEC 60364-5-53 534.4 (doğrulanmalı)'),
   near: t('IEC 61643-32 / IEC 60364-7-712 712.534 — korunan donanıma uzaklık > 10 m ise ek SPD (doğrulanmalı)'),
-  sep: t('IEC 62305-3:2010 6.3 ayırma mesafesi s = ki·(kc/km)·l (src/lightning.js)'),
+  sep: t('IEC 62305-3:2010 6.3 ayırma mesafesi s = ki·(kc/km)·l'),
   ac: PROT_CLAUSE.spd,
   acNeed: PROT_CLAUSE.spdNeed,
   lead: PROT_CLAUSE.spdLead,

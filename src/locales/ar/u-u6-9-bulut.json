@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "عنوان التخزين السحابي: {url}",
   "Bulut depo ayarları": "إعدادات التخزين السحابي",
   "Bulut depo hatası: {message}": "خطأ في التخزين السحابي: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "سجّل الدخول بحسابك لاستخدام التخزين السحابي. (للتطوير: يمكن إدخال رمز مميز بالأمر CLOUDTOKEN.)",
+  "Bulut depo için hesabınızla giriş yapın.": "سجّل الدخول بحسابك لاستخدام التخزين السحابي.",
   "Bulut depo…": "التخزين السحابي…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "أُقفلت الخزنة السحابية؛ وحُذفت المفاتيح من الذاكرة.",
   "Bulut kasası kilitli.": "الخزنة السحابية مقفلة.",

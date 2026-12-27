@@ -66,8 +66,10 @@ function readLock(fsx, lockPath) {
 
 const sameText = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 /** process.kill(pid, 0): süreç var mı. POSIX'te EPERM = süreç var ama başka kullanıcının (canlı); ESRCH = yok. Windows'ta da aynı kodlar. */
-function pidAlive(pid) {
+function pidAlive(pid, seenAt) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
+  // seenAt: sahibinin son izi. Bilgisayar ondan sonra açıldıysa süreç yoktur; numarası başka bir programa verilmiş olabilir
+  if (Number.isFinite(seenAt) && seenAt < Date.now() - require('node:os').uptime() * 1000 - 5000) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
 }
 
@@ -104,7 +106,7 @@ function classify(info, me, { now = Date.now(), staleMs = STALE_MS, alive = pidA
   if (info.session && info.session === me.session) return { state: 'mine', own: true };
   const t = Date.parse(info.beat || info.opened);
   if (!Number.isFinite(t)) return { state: 'stale', reason: 'bozuk', own };
-  if (sameText(info.machine, me.machine) && info.pid > 0 && !alive(info.pid)) return { state: 'stale', reason: 'süreç kapalı', own };
+  if (sameText(info.machine, me.machine) && info.pid > 0 && !alive(info.pid, own ? t : undefined)) return { state: 'stale', reason: 'süreç kapalı', own };
   const beating = noteBeat(seen, info, now, staleMs, key);
   if (now - t > staleMs && !beating) return { state: 'stale', reason: 'zaman aşımı', own, ageMs: now - t };
   return { state: 'foreign', own, ageMs: Math.max(0, now - t) };
@@ -123,7 +125,8 @@ function sleepSync(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer
  * üzerine atomik yazar ve bu hatalar genelde kalıcıdır (salt okunur klasör): birkaç kısa denemeden sonra yine hata verilir.
  */
 function writeAtomic(fsx, file, text) {
-  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`;
+  const tail = `.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`;
+  const tmp = Buffer.byteLength(path.basename(file) + tail) <= 255 ? file + tail : path.join(path.dirname(file), tail); // çok uzun çizim adı
   let ours = true;
   try {
     // "wx" EEXIST dışında (ENOSPC, EIO, ağ kesintisi…) başarısız olursa dosya oluşmuş olabilir; rastgele adlı geçici dosya
@@ -160,8 +163,8 @@ const HOST = (() => { try { return require('node:os').hostname(); } catch { retu
 
 /** Belirteç bu makinedeki, artık çalışmayan bir sürecin mi ("pid.rastgele.zaman@makine") */
 function mutexOwnerDead(token, alive) {
-  const m = /^(\d+)\.[0-9a-z]+\.\d+@(.+)$/.exec(String(token || ''));
-  return !!m && !!HOST && sameText(m[2], HOST) && !alive(Number(m[1]));
+  const m = /^(\d+)\.[0-9a-z]+\.(\d+)@(.+)$/.exec(String(token || ''));
+  return !!m && !!HOST && sameText(m[3], HOST) && !alive(Number(m[1]), Number(m[2]));
 }
 
 function tryBreakMutex(fsx, mp, token) {

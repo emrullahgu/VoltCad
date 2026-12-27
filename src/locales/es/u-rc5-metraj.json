@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "ESQUEMA DE MONTANTES — Elija la esquina superior izquierda",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Símbolos del esquema unifilar no contados como material: {n}. Estos dispositivos se cuentan desde la planilla del cuadro.",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "Símbolos del esquema unifilar no contados como material: {n} ({list}). Estos dispositivos se cuentan desde la planilla del cuadro; añada a mano los que estén en el esquema y no en la planilla.",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "ADVERTENCIA: no se pudo determinar si {n} símbolos de la capa unifilar pertenecen a un esquema dibujado por el programa; se incluyeron en la medición. Compruebe si hay doble recuento con las filas del cuadro."
 }

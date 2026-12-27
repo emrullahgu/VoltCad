@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "No value entered: array angle (0 is allowed)",
   "Değer girilmedi: {alanlar}": "No value entered: {alanlar}",
   "Eksik ölçüm": "Incomplete measurement",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NOT CHECKED — enter values in the blank fields (0 is allowed)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "COULD NOT BE CHECKED — enter values in the blank fields (0 is allowed)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "No object in the selection can be measured this way — no line was added",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Total power loss not entered: enter P [W] (0 is allowed)",
   "Yine de yaz": "Write anyway",

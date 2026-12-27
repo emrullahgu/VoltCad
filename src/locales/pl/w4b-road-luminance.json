@@ -1,6 +1,6 @@
 {
-  "Bakım katsayısı 0 ile 1 arasında olmalı": "Współczynnik utrzymania musi mieścić się w przedziale od 0 do 1",
-  "Bakım katsayısı verilmedi, MF = 1 alındı": "Nie podano współczynnika utrzymania, przyjęto MF = 1",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Współczynnik utrzymania musi mieścić się w przedziale od 0 do 1",
+  "Bakım faktörü verilmedi, MF = 1 alındı": "Nie podano współczynnika utrzymania, przyjęto MF = 1",
   "Gözlemci yönü +1 ya da −1 olmalı": "Kierunek obserwatora musi wynosić +1 lub −1",
   "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "Tablica kierunków obserwatora ma {n} elementów; ich liczba musi być równa liczbie jezdni ({m})",
   "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "Wysokość i odległość obserwatora muszą być dodatnie",

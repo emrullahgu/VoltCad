@@ -10,15 +10,15 @@
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
 import { eachChange } from '../undomem.js';
 import { textFromStyle } from '../text/curstyle.js';
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
-  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
+  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
   propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.fields';
 /** Kullanıcı ayarları: display (FIELDDISPLAY), mask (FIELDEVAL), syntax (yeni kodların sözdizimi) */
@@ -185,6 +185,8 @@ function currentContext(doc, event = 'manual') {
   return contextFor(md, spaceOfDoc(md, doc), fieldEnv.base(), { event, resolve: fieldResolver(md) });
 }
 
+registerTxHook({ before: (doc, changes) => followCopiedTargets(doc._model || doc, changes) }); // oda + alan etiketi birlikte kopyalanınca
+
 /** Nesneye kalıcı alan kimliği verir (geri al/yinele kayıtlarına da işlenir: geri alınan değişiklik kimliği silmesin) */
 function ensureFid(doc, id) {
   const it = doc.items.get(id);
@@ -252,7 +254,7 @@ function fieldSettings() {
     const ok = () => { fieldPrefs.mask = upd(); fieldEnv.mask = fieldPrefs.mask; fieldPrefs.display = disp.checked ? 1 : 0; fieldPrefs.syntax = acad.checked ? 'acad' : 'vc'; savePrefs(); H.renderer.request(); resolve(true); close(); };
     f.append(h('h2', {}, t('Alan ayarları (FIELDEVAL / FIELDDISPLAY)')),
       h('div', { class: 'section-title' }, t('Alanlar otomatik güncellensin')), ...boxes.map((b) => b[2]), val,
-      h('div', { class: 'section-title' }, t('Görünüm')), h('label', { class: 'chk' }, disp, t('Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)')),
+      h('div', { class: 'section-title' }, tc('ekran', 'Görünüm')), h('label', { class: 'chk' }, disp, t('Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)')),
       h('label', { class: 'chk' }, acad, t('Yeni alan kodlarını AutoCAD sözdiziminde üret (\\AcVar …)')),
       h('p', { class: 'muted' }, t('Kayıt ve çizdirme tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
@@ -426,7 +428,7 @@ function fieldDialog(ed) {
           h('div', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ui.template = tplArea.value; done(null); setTimeout(() => ed.run('fieldpick'), 0); } }, t('Nesne seç…')),
             h('div', { class: 'muted' }, res ? `${res.e.type}${res.e.name && res.e.type === 'INSERT' ? ` (${res.e.name})` : ''} — ${t('kimlik {objId}{v}', { objId: ui.objId, v: res.sp?.layout ? t(', pafta {name}', { name: res.sp.layout.name }) : '' })}` : ui.objId ? t('Nesne bulunamadı ({objId})', { objId: ui.objId }) : t('Henüz nesne seçilmedi'))),
           props.length ? h('label', {}, t('Özellik'), sel(props.map((p) => [p, OBJECT_PROPS[p].label]), ui.prop, (v) => { ui.prop = v; buildFmt(); })) : null,
-          ui.prop === 'ATTRIBUTE' && attrTags.length ? h('label', {}, t('Etiket'), sel(attrTags.map((tl) => [tl, tl]), ui.tag, (v) => { ui.tag = v; })) : null));
+          ui.prop === 'ATTRIBUTE' && attrTags.length ? h('label', {}, tc('öznitelik', 'Etiket'), sel(attrTags.map((tl) => [tl, tl]), ui.tag, (v) => { ui.tag = v; })) : null));
         if (OBJECT_PROPS[ui.prop]?.num) parts.push(numberOpts(OBJECT_PROPS[ui.prop].num !== 'angle')); else parts.push(caseSel());
       } else parts.push(caseSel());
       fmtBox.replaceChildren(...parts);
@@ -456,7 +458,7 @@ function fieldDialog(ed) {
       }
       const c = currentContext(ed.doc, 'create');
       let ok = true;
-      ed.doc.modifyIds(tgt.kind === 'text' ? t('Alan') : t('Alan ({tagSel})', { tagSel: ui.tagSel }), [tgt.id], (e) => { const hh = holderOfTarget(e); if (hh) ok = applyTemplate(hh, s, c, { mtext }); });
+      ed.doc.modifyIds(tgt.kind === 'text' ? tc('veri', 'Alan') : t('Alan ({tagSel})', { tagSel: ui.tagSel }), [tgt.id], (e) => { const hh = holderOfTarget(e); if (hh) ok = applyTemplate(hh, s, c, { mtext }); });
       reset(); done(true);
       msg(ok ? t('Alan uygulandı') : t('Şablonda alan yok — düz metin olarak kaydedildi'));
     };
@@ -520,7 +522,7 @@ registerTool('fieldplace', (ed) => {
   };
   return {
     prompt: t('ALAN — yazının konumunu seçin:'),
-    onPoint(p) { ed.doc.addEntities(t('Alan'), [make(p)]); ui.pending = null; ed.finishTool(t('Alan eklendi')); },
+    onPoint(p) { ed.doc.addEntities(tc('veri', 'Alan'), [make(p)]); ui.pending = null; ed.finishTool(t('Alan eklendi')); },
     preview(ctx, r, c) { try { previewEntity(ctx, r, ed, make(c)); } catch { /* yok say */ } },
   };
 });

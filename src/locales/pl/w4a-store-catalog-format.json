@@ -56,7 +56,7 @@
   "Katalog sürümlerinde yapı üst verisi (+…) kullanılmaz: {version}": "W wersjach katalogowych nie używa się metadanych kompilacji (+…): {version}",
   "Yinelenen sürüm: {version}": "Zduplikowana wersja: {version}",
   "\"apiVersion\" 1 ya da daha büyük tam sayı olmalı": "\"apiVersion\" musi być liczbą całkowitą równą 1 lub większą",
-  "\"maxAppVersion\" (hariç), \"minAppVersion\" değerinden büyük olmalı": "\"maxAppVersion\" (wyłącznie) musi być większe niż \"minAppVersion\"",
+  "\"maxAppVersion\" (hariç), \"minAppVersion\" değerinden büyük olmalı": "\"maxAppVersion\" (bez tej wersji) musi być większe niż \"minAppVersion\"",
   "\"size\" 1 ile {max} bayt arasında tam sayı olmalı": "\"size\" musi być liczbą całkowitą od 1 do {max} bajtów",
   "{path}: 64 haneli küçük harf onaltılık SHA-256 olmalı": "{path}: musi być skrótem SHA-256 z 64 małych cyfr szesnastkowych",
   "Yinelenen izin: {permission}": "Zduplikowane uprawnienie: {permission}",

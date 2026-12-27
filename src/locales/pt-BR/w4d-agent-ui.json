@@ -1,6 +1,6 @@
 {
   "Ücret tablosu JSON olarak okunamadı: {msg}": "Não foi possível ler a tabela de preços como JSON: {msg}",
-  "Ücret tablosu bir dizi olmalı": "A tabela de preços deve ser uma matriz",
+  "Ücret tablosu bir dizi olmalı": "A tabela de preços deve ser um array",
   "Satır {n}: nesne olmalı": "Linha {n}: deve ser um objeto",
   "Satır {n}: model adı gerekli": "Linha {n}: o nome do modelo é obrigatório",
   "Satır {n}: girdi ve çıktı fiyatı sıfır ya da pozitif sayı olmalı": "Linha {n}: os preços de entrada e de saída devem ser zero ou números positivos",
@@ -29,14 +29,14 @@
   "Bu öneri geri alınamaz: sonrasında başka değişiklik yapıldı. Geri al (Ctrl+Z) ile adım adım dönebilirsiniz.": "Esta proposta não pode ser desfeita aqui: outras alterações foram feitas depois dela. Use Desfazer (Ctrl+Z) para voltar passo a passo.",
   "Geri alınamadı": "Não foi possível desfazer",
   "Yeni sohbet başlatıldı": "Novo chat iniciado",
-  "Katman silinir: {name}": "Camada excluída: {name}",
-  "Katman değişir: {name}": "Camada alterada: {name}",
+  "Katman silinir: {name}": "A camada será excluída: {name}",
+  "Katman değişir: {name}": "A camada será alterada: {name}",
   "Yeni katman: {name}": "Nova camada: {name}",
-  "Blok silinir: {name}": "Bloco excluído: {name}",
+  "Blok silinir: {name}": "O bloco será excluído: {name}",
   "Blok tanımı değişir: {name} ({n} nesne)": {
-    "one": "Definição de bloco alterada: {name} ({n} objeto)",
-    "many": "Definição de bloco alterada: {name} ({n} objetos)",
-    "other": "Definição de bloco alterada: {name} ({n} objetos)"
+    "one": "A definição do bloco será alterada: {name} ({n} objeto)",
+    "many": "A definição do bloco será alterada: {name} ({n} objetos)",
+    "other": "A definição do bloco será alterada: {name} ({n} objetos)"
   },
   "Yeni blok: {name} ({n} nesne)": {
     "one": "Novo bloco: {name} ({n} objeto)",
@@ -45,9 +45,9 @@
   },
   "Sistem değişkeni: {name}": "Variável de sistema: {name}",
   "Çizim sırası: {n} nesne öne alınır": {
-    "one": "Ordem de desenho: {n} objeto trazido para a frente",
-    "many": "Ordem de desenho: {n} objetos trazidos para a frente",
-    "other": "Ordem de desenho: {n} objetos trazidos para a frente"
+    "one": "Ordem de desenho: {n} objeto será trazido para a frente",
+    "many": "Ordem de desenho: {n} objetos serão trazidos para a frente",
+    "other": "Ordem de desenho: {n} objetos serão trazidos para a frente"
   },
   "Onayınızı bekliyor": "Aguardando sua aprovação",
   "Uygulandı, sonra geri alındı": "Aplicada e depois desfeita",

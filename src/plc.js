@@ -692,6 +692,7 @@ export const CODES = {
   FREE: { code: 'PLC.FREE', severity: 'info', title: t('Atanmamış kanallar'), clause: '', fix: t('Kanalları atayın ya da yedek (spare) işaretleyin'), fixCmd: 'PLCLISTE' },
   UNASSIGNED: { code: 'PLC.UNASSIGNED', severity: 'info', title: t('G/Ç bekleyen cihaz atanmamış'), clause: '', fix: t('Cihazı PLCATA ile boş kanallara atayın'), fixCmd: 'PLCATA' },
   TEMPLATE: { code: 'PLC.TEMPLATE', severity: 'warning', title: t('Adres şablonu bulunamadı'), clause: '', fix: t('İstasyonun / projenin adres şablonunu seçin (PLCKART)'), fixCmd: 'PLCKART' },
+  PAGE: { code: 'PLC.SAYFAESKI', severity: 'warning', title: t('PLC kart sayfası atama listesiyle uyuşmuyor'), clause: '', fix: t('PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)'), fixCmd: 'PLCSAYFA' },
 };
 const ANALOG_TYPES = new Set(['INT', 'UINT', 'WORD', 'SINT', 'USINT', 'BYTE']);
 
@@ -800,7 +801,7 @@ export function plcFindings(m, o = {}) {
       for (const [kind, k] of Object.entries(cap[s.uid] || {})) {
         if (!k.total) continue;
         const ratio = ((k.total - k.used) / k.total) * 100;
-        if (ratio + 1e-9 < goal) F(CODES.SPARE, t('{name} {kind}: yedek {ratio} % ({free}/{total}) < hedef {goal} %', { name: s.name, kind, ratio: (Math.round(ratio * 10) / 10).toLocaleString(numLocale()), free: k.total - k.used, total: k.total, goal }), `${s.uid}|${kind}`, { data: { ratio, goal } });
+        if (ratio + 1e-9 < goal) F(CODES.SPARE, t('{name} {kind}: yedek %{ratio} ({free}/{total}) < hedef %{goal}', { name: s.name, kind, ratio: (Math.round(ratio * 10) / 10).toLocaleString(numLocale()), free: k.total - k.used, total: k.total, goal }), `${s.uid}|${kind}`, { data: { ratio, goal } });
       }
     }
   }

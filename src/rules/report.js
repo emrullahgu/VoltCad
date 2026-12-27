@@ -5,7 +5,7 @@
 // Belge: docs/features/findings.md · Testler: tests/findings.test.js
 import { ROW_RULES, inOutLang } from './panel-rows.js';
 import { rowRuleContext, panelNet } from '../panel.js';
-import { protectionCheck } from '../net/protection.js';
+import { protectionCheck, protCounts } from '../net/protection.js';
 import { reportFinding } from './calcfind.js';
 import { PANEL_LEVEL } from './panel-level.js';
 import { t, tOut } from '../i18n.js';
@@ -26,7 +26,7 @@ export function rowFindings(pn, row) {
   const x = rowRuleContext(pn, row, true);
   const out = [];
   inOutLang(() => { for (const r of ROW_RULES) {
-    if (!r.when(x)) continue;
+    if (r.own || !r.when(x)) continue; // own: protectionErrors ekler
     out.push({ code: r.code, severity: r.severity, message: r.text(x), clause: r.clause || '', fix: r.fix ?? null, kind: r.kind, warn: !!r.warn, ...(r.unk ? { unk: true } : {}) });
   } });
   return out;
@@ -58,8 +58,8 @@ export function panelReportFinding(code, panel, message) {
   return { code, severity: d.severity || 'error', message, clause: d.clause || '', fix: d.fix ?? null, refs: { panel, circuit: null } };
 }
 
-/** Koruma paketinin (TN-C / TT / IT, KAK tipi, SPD) kesin uygunsuzlukları: sonuç bölümü bunlar varken "sağlanmaktadır" diyemez. RA·IΔn satır denetimindedir. */
-export const protectionErrors = (list) => protectionCheck({ list }, { net: panelNet() }).filter((x) => x.severity === 'error' && x.code !== 'PROT.TT_RA')
+/** Koruma paketinin (TN-C / TT / IT, KAK tipi, SPD) kesin uygunsuzlukları ve denetlenemeyen KAK tipi: sonuç bölümü bunlar varken "sağlanmaktadır" diyemez. RA·IΔn satır denetimindedir. */
+export const protectionErrors = (list) => protectionCheck({ list }, { net: panelNet() }).filter(protCounts)
   .map(({ code, severity, message, clause, fix, refs }) => ({ code, severity, message, clause, fix, refs: { panel: refs.panel, circuit: refs.circuit } }));
 
 /** Rapor bölümü bağlamına uygunsuzluk ekler (metin ctx.issues'a, bulgu ctx.findings'e) — src/rules/calcfind.js */
@@ -74,7 +74,7 @@ const TEXT_RULES = [
   [/^Pano ısıl hesabı/, 'THERM.TEMP', 'error', t('IEC TR 60890 (pano iç hava sıcaklığı ≤ izin verilen sınır)')],
   [/^Ana bara/, 'THERM.BUS', 'error', t('DIN 43671 (bara akım taşıma kapasitesi)')],
   [/^Topraklama ağı \(ETTY\)/, 'EARTH.ETTY', 'error', t('Elektrik Tesislerinde Topraklamalar Yönetmeliği (izin verilen dokunma gerilimi UTp)')],
-  [/^Topraklama ağı .*girdiler/, 'EARTH.INPUT', 'unchecked', ''],
+  [/^Topraklama ağı .*(girdiler|kontrol edilemedi)/, 'EARTH.INPUT', 'unchecked', ''],
   [/^Topraklama ağı .*Em = /, 'EARTH.TOUCH', 'error', t('IEEE 80 (ağ gerilimi Em ≤ izin verilen dokunma gerilimi)')],
   [/^Topraklama ağı .*Es = /, 'EARTH.STEP', 'error', t('IEEE 80 (adım gerilimi Es ≤ izin verilen adım gerilimi)')],
   [/^Trafo aşırı yüklü/, 'LOSS.OVER', 'error', t('IEC 60076-7 (trafo yükleme kılavuzu)')],

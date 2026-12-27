@@ -20,7 +20,8 @@
 //     sonrası aynı imza eş yapıda olmalıdır (testler ve VMACINSERT denetimi).
 // Tescilli makro biçimleri (.ema/.ems/.emp/.emv vb.) okunmaz ve yazılmaz; bu biçim VoltCAD'in kendi JSON tanımıdır.
 import { CadDocument, transformEntity } from './document.js';
-import { t } from './i18n.js';
+import { t, brokenDigits } from './i18n.js';
+import { leadNum } from './leadnum.js';
 import { mul, translate, rotate, apply } from './geometry.js';
 import { SYMBOLS, ensureSymbolBlock } from './symbols.js';
 import { newUid, validUid } from './uid.js';
@@ -85,9 +86,9 @@ export function valueKeysIn(s) { return [...String(s ?? '').matchAll(VAL_RE)].ma
 const num = (v) => {
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;
-  const t = String(v ?? '').trim().replace(/\s+/g, '').replace(',', '.');
-  const m = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i.exec(t);
-  return m ? parseFloat(m[0]) : NaN;
+  const s = String(v ?? '').trim();
+  if (brokenDigits((/^[-+\d.,\s]*/.exec(s) || [''])[0].trim())) return NaN; // "1 2" 12 değildir
+  return leadNum(s.replace(/\s+/g, ''), { start: true });
 };
 const truthy = (v) => !(v === false || v == null || v === '' || v === 0 || (typeof v === 'string' && /^(0|hayir|hayır|false|yok|no)$/i.test(v.trim())));
 const OPS = new Set(['var', '==', '!=', '>', '>=', '<', '<=', 'and', 'or', '!', 'in', 'if']);
@@ -347,7 +348,7 @@ export function previewPaths(m, variant = null, max = 4000) {
     if (variant && it.variants && !it.variants.includes(variant)) continue;
     const e = it.e;
     if (e.type === 'LINE' && e.startPoint && e.endPoint) out.push([[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]]);
-    else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) out.push(e.vertices.filter((v) => Number.isFinite(v?.x)).map((v) => [v.x, v.y]));
+    else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) out.push(e.vertices.filter((v) => Number.isFinite(v?.x)).map((v) => [v.x, v.y]));
     else if (e.type === 'INSERT' && e.insertionPoint) {
       const s = Math.max(Math.abs(e.xScale ?? 1), Math.abs(e.yScale ?? 1)) * 0.35, { x, y } = e.insertionPoint;
       out.push([[x - s, y - s], [x + s, y - s], [x + s, y + s], [x - s, y + s], [x - s, y - s]]);
@@ -956,7 +957,7 @@ export function normalizeStore(o) {
   const out = { lib: [], inst: [] };
   if (!o || typeof o !== 'object') return out;
   for (const m of Array.isArray(o.lib) ? o.lib.slice(0, 500) : []) { try { out.lib.push(normalizeMacro(m)); } catch { /* bozuk kayıt atlanır */ } }
-  for (const r of Array.isArray(o.inst) ? o.inst.slice(-2000) : []) {
+  for (const r of Array.isArray(o.inst) ? o.inst.slice(-200000) /* yalnız bozuk dosyaya karşı: 3000 devrelik projede de hiçbir kayıt düşmez */ : []) {
     if (!r || typeof r !== 'object' || typeof r.id !== 'string') continue;
     const dts = {};
     if (r.dts && typeof r.dts === 'object') for (const [k, v] of Object.entries(r.dts)) if (parsePlaceholder(k) && typeof v === 'string') dts[parsePlaceholder(k).text] = v.slice(0, 40);

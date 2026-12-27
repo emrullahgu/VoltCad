@@ -19,7 +19,7 @@
 //   endToEnd     uç uca eklenmiş eş doğrultulu / eş merkezli nesneleri tek nesnede birleştir
 //   contained    başka nesnenin tamamen içinde kalan eş doğrultulu / eş merkezli nesneyi sil (AutoCAD'de her zaman açık)
 import { normalizeOcs } from './document.js';
-import { t, tn, N_ } from './i18n.js';
+import { t, tn, N_, tc } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -32,7 +32,7 @@ export const IGNORE_PROPS = [
   { key: 'linetype', label: t('Çizgi tipi') },
   { key: 'ltscale', label: t('Çizgi tipi ölçeği') },
   { key: 'lineweight', label: t('Çizgi kalınlığı') },
-  { key: 'thickness', label: t('Kalınlık') },
+  { key: 'thickness', label: tc('özellik', 'Kalınlık') },
   { key: 'transparency', label: t('Saydamlık') },
   { key: 'plotstyle', label: t('Çizim stili') },
   { key: 'material', label: 'Malzeme' },

@@ -300,3 +300,14 @@ test('proje 2: PLC sayfaları şema ağına bağlı; kart ucu klemens sayılmaz,
   assert.equal(viaDxf(doc).layouts.length, doc.layouts.length);
   assert.deepEqual(bom(viaDxf(doc)).filter((r) => !/^PLC/.test(r.description)), B.filter((r) => !/^PLC/.test(r.description)));
 });
+
+test('tek hat: KAK yazısı röle halkasına değmez (halka "0" gibi okunup 30 mA → 030 mA olmasın), komşu çıkışa da taşmaz', () => {
+  const doc = new CadDocument(), h = 125;
+  const pn = { ...project1()[0], name: 'P', parent: '', mainRcd: '', circuits: ['1', '2'].map((no) => ({ no, desc: 'Priz', kind: 'priz', P: 1, L: 10, S: 2.5, rcd: true, rcdIdn: 300, rcdType: 'AC' })) };
+  const ents = panelEntities(doc, pn, [0, 0], h).entities;
+  const kak = ents.filter((e) => e.name === 'VC_KAK'), yazi = ents.filter((e) => e.type === 'TEXT' && /^300 mA/.test(e.text) && e.textHeight === h * 0.75);
+  assert.equal(kak.length, 2); assert.equal(yazi.length, 2);
+  // halka: merkez 0,25, yarıçap 0,1 (symbols.js), sembol boyu 5h → sağ kenar x + 1,75h
+  kak.forEach((k, i) => assert.ok(yazi[i].startPoint.x >= k.insertionPoint.x + 1.75 * h + 0.2 * h, `${yazi[i].startPoint.x - k.insertionPoint.x}`));
+  assert.ok(yazi[0].startPoint.x + yazi[0].text.length * h * 0.75 * 0.75 < kak[1].insertionPoint.x);
+});

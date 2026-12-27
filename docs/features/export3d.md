@@ -3,7 +3,7 @@
 3B görüntüleyicide görünen model (3DFACE, kalınlıklı çizgi/daire/yay/polyline, EXTRUDE yüzleri, SOLID/TRACE, bloklar ve MINSERT dizileri, yükseklikteki 2B/3B eğriler) harici render, web görüntüleyici, BIM paylaşımı ve 3B baskı için dosyaya yazılır. Kod: `src/export3d.js` (saf dönüştürme, DOM'suz; testler `tests/export3d.test.js`), `src/ext/export3d.js` (komutlar, diyalog, menüler). Geometri, 3B görüntüleyiciyle aynı `collect3D` (`src/view3d.js`) fonksiyonundan alınır; ekranda ne görünüyorsa o aktarılır.
 
 ## Komutlar
-- **3DEXPORT** (`EXPORT3D`, `3BDISAKTAR`, `3BAKTAR`): diyalog açar. Ayrıca **Dışa aktar ▾** menüsünde "3B model — glTF / GLB…", "3B baskı — STL / 3MF…", "3B model — OBJ + MTL…" ve **Araçlar ▾** menüsünde bulunur. Seçenekler:
+- **3DEXPORT** (`EXPORT3D`, `3BDISAKTAR`, `3BAKTAR`): diyalog açar. `Dosya → Dışa aktar` menüsünde "3B model (glTF, STL, OBJ, 3MF)…", "3B model: OBJ + MTL…" ve "3B baskı: STL / 3MF…" olarak bulunur; son ikisi OBJOUT ve STLOUT komutlarını çalıştırır. Üst çubuktaki **Dışa aktar ▾** düğmesinde "3B model — glTF / GLB…", "3B baskı — STL / 3MF…" ve "3B model — OBJ + MTL…" vardır; üçü de diyaloğu o biçim seçili olarak açar. Seçenekler:
   - **Biçim**: glTF ikili (.glb), glTF (.gltf, tampon dosyaya gömülü tek dosya), STL ikili, STL ASCII, Wavefront OBJ + MTL, 3MF.
   - **Çıktı birimi**: mm, cm, m, inç, ft (STL/OBJ/3MF; varsayılan mm). glTF'de daima metredir (glTF 2.0 kuralı).
   - **Orijin**: *Çizim orijini (WCS 0,0,0)* — konum korunur; *Model merkezi* — XY sınır kutusunun ortası orijine, modelin tabanı Z = 0'a taşınır (dilimleyici tablası, büyük harita koordinatlı çizimler).
@@ -13,6 +13,7 @@
   - Ayarlar tarayıcıda hatırlanır.
 - **-3DEXPORT**: komut satırı sürümü (script/LISP `(command "-3DEXPORT" "GLB")`): `Biçim [GLB/GLTF/STL/STLA/OBJ/3MF] <son>`; diğer ayarlar diyalogda son kullanılanlardır.
 - **STLOUT** (AutoCAD; `STLAKTAR`): `İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>` (`E`/`H`, `Y`/`N` da olur). Seçim varsa yalnız seçim, yoksa tüm Model. Birim ve orijin diyalogdaki son ayarlardır.
+- **OBJOUT** (`OBJVER`): 3DEXPORT diyaloğunu OBJ biçimi seçili olarak açar.
 
 Kayıt, uygulamanın ortak kaydetme yardımcısıyla yapılır (masaüstünde Kaydet penceresi, tarayıcıda indirme). Dosya adı çizim adından türetilir.
 

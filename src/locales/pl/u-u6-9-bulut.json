@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "Adres magazynu w chmurze: {url}",
   "Bulut depo ayarları": "Ustawienia magazynu w chmurze",
   "Bulut depo hatası: {message}": "Błąd magazynu w chmurze: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "Aby korzystać z magazynu w chmurze, zaloguj się na swoje konto. (Programowanie: token można wprowadzić poleceniem CLOUDTOKEN.)",
+  "Bulut depo için hesabınızla giriş yapın.": "Aby korzystać z magazynu w chmurze, zaloguj się na swoje konto.",
   "Bulut depo…": "Magazyn w chmurze…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "Zablokowano sejf w chmurze; klucze usunięto z pamięci.",
   "Bulut kasası kilitli.": "Sejf w chmurze jest zablokowany.",

@@ -19,7 +19,7 @@
 | `CLEANUP`, `HYGIENE` | `HIJYEN`, `PROJEHIJYENI`, `TEMIZLIK` | Proje hijyeni iletişim kutusu: adımları seçme, önizleme raporu, CSV, uygulama. |
 | `-CLEANUP` | `-HIJYEN`, `-TEMIZLIK` | Kayıtlı ayarlarla doğrudan uygular. Betik ve LISP içinden `(command "-HIJYEN")` biçiminde çağrılabilir. |
 
-İki komut da "Araçlar ▾" menüsünde bulunur.
+İki komut da Dosya → Çizim yardımcıları menüsünde ve şeritte Yönet → Temizle panelinde bulunur. `OVERKILL` Değiştir menüsünde de vardır.
 
 Son kullanılan ayarlar tarayıcıda saklanır. Anahtarlar `voltcad.overkill` ve `voltcad.hygiene`'dir. AutoCAD de OVERKILL ayarlarını kullanıcı profilinde tutar.
 
@@ -37,7 +37,7 @@ Ana istem (AutoCAD `[Done/Ignore/tOlerance/optimize Plines/combine parTial overl
 | `P` | optimize Plines: polyline parçalarını iyileştir | `E`/`H`. "Evet" seçilirse iki soru daha gelir: parça genişliklerini yok say (`ignoreWidths`) ve polyline'ları bölme (`noBreak`). |
 | `T` | combine parTial overlap: kısmen örtüşenleri birleştir | `E`/`H`. Eski VoltCAD harfi `L` de kabul edilir. |
 | `E` | combine Endtoend: uç uca olanları birleştir | `E`/`H` |
-| `A` | Associativity: ilişkisel nesneleri koru | `E`/`H`. VoltCAD'de ilişkisel dizi olmadığından etkisizdir; betik uyumu için kabul edilir. |
+| `A` | Associativity: ilişkisel nesneleri koru | `E`/`H`. VoltCAD'de etkisizdir; yalnız betik uyumu için kabul edilir. |
 | `B` | Blocks (VoltCAD eki): blok tanımlarının içini de temizle | `E`/`H`. Varsayılanı **Hayır**'dır, yani bloklar bozulmaz. |
 
 Alt istemlerde Enter `<varsayılan>` değeri korur.
@@ -205,6 +205,9 @@ Kullanılmayan katman, blok, yazı stili ve çizgi tipi tanımları silinir. Kul
   - nesne listesi: adım, düzeltme, tür, katman, ad, UID, X, Y, açıklama
 - **Durum satırı:** Uygulamadan sonra kısa bir özet gösterilir.
 
+### Baş aşağı devre numaraları (isteğe bağlı)
+Eski sürümler, döndürülmüş ya da aynalanmış tesisat sembolünün devre numarasını baş aşağı yazabiliyordu. "Baş aşağı devre numaralarını okunur yap" seçilirse yazı aynı yerde 180° çevrilir. Seçenek **kapalıdır**; önizleme raporunda sayısı görünür ve tek adımda geri alınır. Kilitli katmandaki, gizli, elle hizalanmış ya da eğik düzlemdeki yazıya dokunulmaz. Blok içindeki semboller ele alınmaz.
+
 ## Varsayılanlar
 
 | Ayar | Değer |
@@ -215,6 +218,7 @@ Kullanılmayan katman, blok, yazı stili ve çizgi tipi tanımları silinir. Kul
 | Örtüşen | açık |
 | Uç uca | kapalı (AutoCAD ile aynı) |
 | Blok içi | kapalı |
+| Baş aşağı devre numarası | kapalı |
 | Boşluk toleransı | 0,01 mm |
 | Kopuk polyline birleştirme | açık |
 | LINE ve ARC birleştirme | kapalı |

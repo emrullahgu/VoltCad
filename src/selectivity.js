@@ -11,11 +11,13 @@
 // MCCB (IEC 60947-2): ani açma ayarı Ii için ±%20 tolerans kabulüyle en erken açma 0,8·Ii, en geç 1,2·Ii.
 
 import { inkOn } from './chartink.js';
-import { evaluatePair } from './tcc/coord.js';
-import { tccFromLegacy } from './tcc/devices.js';
-import { t, tOut, N_, fmtNum, fmtNumOut } from './i18n.js';
+import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
+import { evaluatePair, confirmText, instantText } from './tcc/coord.js';
+import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
+import { t, tOut, N_, fmtNum, fmtNumOut, getLang } from './i18n.js';
 
-export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
+/** Ani açma bölgesi (×In). K ve Z standart dışıdır: tipik üretici aralığı (tek kaynak: data/tcc/tolerance-presets.json) */
+export const MAG = P.mcb.mag;
 
 // ---- cetvel satırının koruma cihazı (devre ya da tali pano çıkışı) ----
 /** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter (IEC 60947-2) */
@@ -23,17 +25,83 @@ export const isMccbSize = (In) => +In > 125;
 const rowIn = (r) => +(r?.InUsed ?? r?.In) || 0;
 /** Satırın cihazı kompakt şalter mi (125 A üstü ya da devKind: 'MCCB') */
 export const isMccbRow = (r) => isMccbSize(rowIn(r)) || String(r?.devKind || '').toUpperCase() === 'MCCB';
+/** Pano ana şalteri kompakt şalter mi (In: kullanılan anma akımı; 125 A üstünde seçili tür MCB olsa da) */
+export const isMccbMain = (pn, In) => pn?.mainKind === 'MCCB' || isMccbSize(In);
 /** Kompakt şalterin girilen ani açma ayarı Ii (A); boşsa ya da In'den küçükse (×In yazılmış) null */
 export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
 /** Satırın cihaz tanımı; Ii girilmemiş kompakt şalterde ayar 10·In kabul edilir */
 export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed });
 /** Ani açmama sınırının (kalkış, üst cihaz olarak seçicilik) cihazı: Ii girilmemişse güvenli taraf — seçili eğrinin alt sınırı, en çok 8·In */
-export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: (Math.min((MAG[r.curve || curve] || MAG.B)[0], 8) / 0.8) * d.In }; };
+export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: iiLowX(r.curve || curve) * d.In }; };
+/** Seçicilik görünümlerinin ortak cihazı (pano, BOYUTLANDIR, TCC, ARIZASIM): Ii girilmemişse üst cihaz olarak en küçük (IiLo), alt cihaz olarak en büyük (Ii) kabul */
+export const rowDeviceSel = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, IiLo: rowDeviceLow(r, curve).Ii }; };
+
+// ---- cihazın kendi kaydı (katalog / satır TCC eğrisi) ----
+let catalogFn = null;
+/** Katalog arayıcısını bağlar: (id) => kayıt | null (src/ext/catalog.js). Bağlı değilse yalnız pano alanları kullanılır. Dönüş: bağı kaldırır */
+export function setDeviceCatalog(fn) { const prev = catalogFn; catalogFn = typeof fn === 'function' ? fn : null; return () => { catalogFn = prev; }; }
+/** Kimlikten katalog kaydı; catalog verilmezse bağlı arayıcı */
+export function catalogRecord(id, catalog = null) {
+  const fn = typeof catalog === 'function' ? catalog : catalogFn;
+  if (!id || !fn) return null;
+  try { return fn(id) || null; } catch { return null; }
+}
+/**
+ * Katalog kaydından cihaz (bütün seçicilik görünümleri ortak). Pano alanı kayıtla çelişiyorsa (kayıt uygulandıktan sonra tür ya da eğri
+ * değiştirilmiş) kayıt artık o cihazı anlatmaz: null, pano alanları geçerlidir. Girilen Ii (A) kaydın ayarının yerine geçer.
+ */
+export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {}) {
+  let d = null;
+  try { d = rec ? tccFromCatalog(rec, In) : null; } catch { d = null; }
+  if (!d) return null;
+  const m = d.parametric.model, mcb = m === 'MCB-60898', brk = m === 'TM-60947' || m === 'ETU-LSIG';
+  if ((mcb && (kind === 'MCCB' || (curve && curve !== d.device.curve))) || (brk && kind === 'MCB')) return null;
+  if (m === 'ETU-LSIG') { const a = recordEtuRanges(rec); if (Object.keys(a).length) d.parametric.assumedSet = a; } // tek değeri olmayan ayar: üstte en küçük, altta en büyük
+  if (brk && +Ii > 0) applySetting(d, 'Ii', +Ii / d.device.In);
+  else if (m === 'TM-60947' && assumedIi(d) && rec.trip?.params?.Ii == null) d.parametric.assumedIi[0] = iiLowX(curve || 'C');
+  return d;
+}
+/**
+ * Ana şalterin girilen Ii ayarı (A); yoksa null. rec: ana şalterin katalog kaydı — kayıt Ii vermiyorsa, eski sürümün kayıtla birlikte
+ * yazdığı mainIix = 10 (ve mainIi = 10·In) girilmiş ayar değil kabuldür; kayıt katalogda yoksa da öyle (kaydın Ii verip vermediği bilinemez). Eski sürüm Ii'yi yalnız Ii_x alanından okurdu: kayıtta Ii varsa o geçerlidir.
+ */
+export function mainIiOf(pn, In, rec = catalogRecord(pn.mainCatalogId)) {
+  const made = (!!rec || !!pn.mainCatalogId) && !(+rec?.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * In : null;
+  return +pn.mainIi > 0 && +pn.mainIi >= +(In || 0) /* In'den küçükse A yerine kat yazılmıştır: rowIi gibi girilmemiş sayılır */ && !(made && Math.abs(+pn.mainIi - 10 * In) < 1e-6) ? +pn.mainIi : x;
+}
+/** Ana şalterin katalog kaydından cihazı (yoksa ya da pano alanlarıyla çelişiyorsa null) */
+export function mainOwnDevice(pn, In, catalog = null) {
+  const rec = catalogRecord(pn.mainCatalogId, catalog);
+  return rec && In > 0 ? recordDevice(rec, { In, Ii: mainIiOf(pn, In, rec), curve: pn.mainCurve, kind: isMccbMain(pn, In) ? 'MCCB' : pn.mainKind }) : null;
+}
+/** Satırın kendi cihaz kaydı: açık eğri (row.tcc) > katalog kaydı (row.catalogId); yoksa null */
+export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
+  if (!(In > 0)) return null;
+  if (r?.tcc && typeof r.tcc === 'object') { const d = normalizeTccDevice(r.tcc); d.device.In = d.device.In || In; return d; }
+  const dk = String(r?.devKind || '').toUpperCase(), kind = isMccbSize(In) ? 'MCCB' : dk === 'MCB' || dk === 'MCCB' ? dk : '';
+  return recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind });
+}
+const recState = (id, catalog, fits) => {
+  if (!id || !(typeof catalog === 'function' || catalogFn)) return null; // katalog bağlı değilse kaydın olup olmadığı söylenemez
+  const rec = catalogRecord(id, catalog);
+  return { id, rec, state: !rec ? 'missing' : fits(rec) ? 'ok' : 'changed' };
+};
+/** Satırın katalog kaydının durumu: null (kayıt seçilmemiş) | {id, rec, state: 'ok' | 'missing' (bu katalogda yok) | 'changed' (tür / eğri kayıtla uyuşmuyor)} */
+export const rowRecordState = (r, catalog = null, In = rowIn(r)) => (In > 0 ? recState(r?.catalogId, catalog, () => !!rowOwnDevice({ ...r, tcc: null }, catalog, In)) : null);
+/** Ana şalterin katalog kaydının durumu (rowRecordState gibi) */
+export const mainRecordState = (pn, In, catalog = null) => (In > 0 ? recState(pn?.mainCatalogId, catalog, () => !!mainOwnDevice(pn, In, catalog)) : null);
+/** Seçicilikte satırın cihazı: kendi kaydı, yoksa cetvel alanları (rowDeviceSel) */
+export const rowSelDevice = (r, curve = 'B', catalog = null) => rowOwnDevice(r, catalog) || rowDeviceSel(r, curve);
+/** Cihaz adı (grafik, açıklama): TCC kaydı ya da eski biçim. out: belge dili */
+export const selDeviceText = (d, out = false) => (d?.parametric ? deviceLabel(d, { out }) : d?.kind === 'MCCB' ? `MCCB ${d.In} A` : `${d?.curve || 'B'}${d?.In}`);
+
+/** Hesapta kullanılan cihazın adı: satırın kendi kaydı (row.ownDev), yoksa cetvel alanları */
+export const usedDeviceText = (r, out = false) => (r?.ownDev ? selDeviceText(r.ownDev, out) : rowDeviceText(r));
 /** Satır cihazının kısa adı: "C16" ya da "MCCB 250" */
 export const rowDeviceText = (r, curve = 'B') => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`);
 
 /**
- * Cihaz: {kind:'MCB', curve:'B'|'C'|'D', In} veya {kind:'MCCB', In, Ii}
+ * Cihaz: {kind:'MCB', curve:'B'|'C'|'D'|'K'|'Z', In} veya {kind:'MCCB', In, Ii}
  * @returns {{lo:[I,t][], hi:[I,t][], magLo:number, magHi:number}} lo: en erken açma sınırı, hi: en geç açma sınırı
  */
 export function band(dev) {
@@ -42,23 +110,23 @@ export function band(dev) {
     // IEC 60947-2: geleneksel açmama 1,05·In, açma 1,30·In (In ≤ 63 A: 1 saat, In > 63 A: 2 saat); ani açma Ii ± %20.
     // Isıl bölgenin ara noktaları üreticiye özgüdür: yalnız tanımlı noktalar verilir (grafikte işaret + ani açma bandı).
     const Ii = +dev.Ii || 10 * In, tc = In <= 63 ? 3600 : 7200;
-    return { mccb: true, tc, magLo: 0.8 * Ii, magHi: 1.2 * Ii, thLo: 1.05 * In, thHi: 1.3 * In, lo: [], hi: [] };
+    return { mccb: true, tc, magLo: 0.8 * (+dev.IiLo || Ii), magHi: 1.2 * Ii, thLo: 1.05 * In, thHi: 1.3 * In, lo: [], hi: [] };
   }
   const [m1, m2] = MAG[dev.curve] || MAG.B;
   const t255 = In <= 32 ? 60 : 120;
-  const lo = [[1.13 * In, 3600], [2.55 * In, 1], [m1 * In, 0.1], [m1 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
+  const lo = [[1.13 * In, 3600], ...(m1 > 2.55 ? [[2.55 * In, 1]] : []), [m1 * In, 0.1], [m1 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
   const hi = [[1.45 * In, 3600], [2.55 * In, t255], [m2 * In, 0.1], [m2 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
   return { lo, hi, magLo: m1 * In, magHi: m2 * In, thLo: 1.13 * In, thHi: 1.45 * In };
 }
 
-/** Bantların alt cihazın gecikmeli bölgesinde örtüşmesi (TCC taraması, evaluatePair): {level, first} ya da null; panoda aynı çift çok yinelendiğinden önbellekli */
+/** Aynı çiftin TCC taraması (evaluatePair): {level, first (yalnız gecikmeli bölgede örtüşüyorsa), confirm}; panoda aynı çift çok yinelendiğinden önbellekli */
 const DELAY_CACHE = new Map();
-function delayedOverlap(up, down, Ik) {
-  const key = [up, down].flatMap((d) => [d.kind, d.curve, d.In, d.Ii]).concat(Ik).join('|');
+function tccScan(up, down, Ik) {
+  const key = [up, down].flatMap((d) => [d.kind, d.curve, d.In, d.Ii, d.IiLo]).concat(Ik).join('|');
   if (!DELAY_CACHE.has(key)) {
     if (DELAY_CACHE.size > 500) DELAY_CACHE.clear();
     const r = evaluatePair(tccFromLegacy(up), tccFromLegacy(down), { Ikmax: Ik });
-    DELAY_CACHE.set(key, r.overloadOverlap ? { level: r.level, first: r.Is } : null);
+    DELAY_CACHE.set(key, { level: r.level, first: r.overloadOverlap && r.reason !== 'ani' ? r.Is : null, confirm: r.confirm });
   }
   return DELAY_CACHE.get(key);
 }
@@ -87,29 +155,31 @@ export function selectivity(up, down, Ik = null, opts = null) {
   else level = 'kısmi?';
   // Uç noktalar yetmez: Is'e kadarki gecikmeli bölge zaman–akım taramasıyla da ayrık olmalı. Örtüşüyorsa ilk örtüşme akımından sonra
   // seçicilik güvencesi yoktur; sonuç BOYUTLANDIR ve TCC penceresiyle aynıdır (Ik ani açma bölgesindeyse ya da bilinmiyorsa "yok")
-  const q = level === 'yok' ? null : delayedOverlap(up, down, Ik > 0 ? Ik : null);
-  if (q) { Is = q.first; level = q.level; reason = level === 'kısmi' ? 'gecikmeli' : 'bantlar'; }
-  else if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; } // Ik alt cihazın alma akımına ulaşmıyor: tarama yapılamaz
-  return { overload, Is, magOk, level, reason, ...(q ? { first: q.first } : {}), downMagHi: D.magHi, upMagLo: U.magLo, Ik };
+  const q = level === 'yok' ? null : tccScan(up, down, Ik > 0 ? Ik : null);
+  if (q?.first) { Is = q.first; level = q.level; reason = level === 'kısmi' ? 'gecikmeli' : 'bantlar'; }
+  else if (q?.level === 'bilinmiyor') { level = 'kısmi?'; reason = 'Ik'; } // Ik alt cihazın alma akımına ulaşmıyor: tarama yapılamaz, çoğunlukla A / kA karışıklığı
+  return { overload, Is, magOk, level, reason, ...(q?.first ? { first: q.first } : {}), ...(level !== 'yok' && reason !== 'Ik' && q?.confirm?.length ? { confirm: q.confirm } : {}), downPick: D.thHi, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
 // tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
-const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'function' ? s.text : s.textFor(tr)) : {
-  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
-  kısmi: s.reason === 'aşırı yük'
-    ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
-    : s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
+const levelTextIn = (s, tr) => (s.tcc && !s.ikLow ? (tr === t || typeof s.textFor !== 'function' ? s.text : s.textFor(tr)) : {
+  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
+  kısmi: (s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
     : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
-    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
-  'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
-  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
+    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })) + confirmText(s.confirm, tr),
+  'kısmi?': s.reason === 'Ik' ? tr(N_('değerlendirilemedi: {note}'), { note: tr(N_('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin'), { I: `${Math.round(s.Ik)} A`, pick: `${Math.round(s.downPick)} A` }) }) : tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
+  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : instantText(s.downMagHi, s.upMagLo, tr),
 }[s.level]);
+/** Kendi kaydı (katalog / TCC eğrisi) kullanılan cihazların adı: cetvelde görünen addan farklı olabilir */
+const devsText = (s, tr) => { const L = (s.devs || []).filter((d) => d?.parametric).map((d) => deviceLabel(d, { out: tr === tOut })); return L.length ? tr(N_(' — katalog / TCC kaydıyla: {list}'), { list: L.join('; ') }) : ''; };
 /** Seçicilik metni (arayüz dili). Rapora/belgeye yazılan metin için levelTextOut. */
-export const levelText = (s) => levelTextIn(s, t);
+export const levelText = (s) => levelTextIn(s, t) + devsText(s, t);
 /** Seçicilik metni belgenin çıktı dilinde (PDF/rapor) */
-export const levelTextOut = (s) => levelTextIn(s, tOut);
+export const levelTextOut = (s) => levelTextIn(s, tOut) + devsText(s, tOut);
 
 const LEGACY = new Set(['MCB', 'MCCB']);
+/** Kayıtlı cihaz çiftinin sonucu: panoda aynı çift her satırda yinelenir (metinler dile bağlı olduğundan anahtarda dil de var) */
+const PAIR_CACHE = new Map();
 /**
  * src/tcc paketiyle seçicilik (aynı sonuç biçimi + {tcc: true, text, basis, notes}). Cihazlar eski biçim
  * ({kind:'MCB'|'MCCB'|'ETU'|'FUSE', …}) ya da TCC kaydı olabilir; dönüştürülemezse null (eski yol).
@@ -118,18 +188,25 @@ const LEGACY = new Set(['MCB', 'MCCB']);
 export function tccSelectivity(up, down, Ik = null, opts = {}) {
   const u = tccFromLegacy(up), d = tccFromLegacy(down);
   if (!u || !d) return null;
+  if (opts.table?.length) return tccResult(u, d, Ik, opts);
+  const key = JSON.stringify([u, d].map((x) => ({ ...x, id: 0, name: 0, color: 0 })).concat(Ik, opts.Ikmin, opts.dt, getLang()));
+  if (!PAIR_CACHE.has(key)) { if (PAIR_CACHE.size > 500) PAIR_CACHE.clear(); PAIR_CACHE.set(key, tccResult(u, d, Ik, opts)); }
+  return { ...PAIR_CACHE.get(key) };
+}
+function tccResult(u, d, Ik, opts) {
   const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt });
-  const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'yok' : r.level;
+  const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'kısmi?' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;
   const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
-    : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) : levelTextTcc(r, fa, tr));
+    : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) + confirmText(r.confirm, tr) : levelTextTcc(r, fa, tr));
   const text = textFor(t);
-  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
+  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.level === 'bilinmiyor' ? 'Ik' : r.reason || null, ...(r.confirm?.length ? { confirm: r.confirm } : {}), ...(r.reason === 'gecikmeli' ? { first: r.IsCurve } : {}), downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
 }
 function levelTextTcc(r, fa, tr) {
   const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : tr(N_('zaman–akım bantları'));
-  if (r.level === 'tam') return isFinite(r.Is) && r.Is ? tr(N_('tam seçici ({src}: Is = {is})'), { src, is: fa(r.Is) }) : tr(N_('tam seçici ({src})'), { src });
-  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: fa(r.IsCurve), src }) : tr(N_('kısmi seçici: Is = {is}\'e kadar (Ik = {ik}; {src})'), { is: fa(r.Is), ik: fa(r.Ikmax), src }) + (r.below80 && r.basis !== 'tablo' ? ' — ' + tr(N_('< 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın')) : '');
+  if (r.level === 'tam') return (isFinite(r.Is) && r.Is ? tr(N_('tam seçici ({src}: Is = {is})'), { src, is: fa(r.Is) }) : tr(N_('tam seçici ({src})'), { src })) + confirmText(r.confirm, tr);
+  if (r.level === 'kısmi') return (r.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: fa(r.IsCurve), src }) : tr(N_('kısmi seçici: Is = {is}\'e kadar (Ik = {ik}; {src})'), { is: fa(r.Is), ik: fa(r.Ikmax), src }) + (r.below80 && r.basis !== 'tablo' ? ' — ' + tr(N_('< 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın')) : '')) + confirmText(r.confirm, tr);
+  if (r.reason === 'ani') return instantText(r.downMagHi, r.upMagLo, tr);
   return tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: fa(r.Is), src });
 }
 
@@ -150,7 +227,14 @@ export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}
   parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">${t('Süre [s]')}</text>`);
   const clip = (pts) => pts.map(([I, t]) => [Math.min(I1, Math.max(I0, I)), Math.min(T1, Math.max(T0, t))]);
   for (const it of items) {
-    const b = band(it.dev), color = esc(it.color);
+    const color = esc(it.color);
+    if (it.dev?.parametric) { // katalog / TCC kaydı: kendi modelinin bandı
+      const g = deviceBand(it.dev, { I0, I1, T0, T1 }), pl = (segs, extra) => segs.map((q) => `<polyline points="${clip(q).map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" ${extra}/>`).join('');
+      parts.push(pl(g.segsLo, 'stroke-width="1.4" stroke-dasharray="4 3"'), pl(g.segsHi, 'stroke-width="1.8"'));
+      parts.push(`<text x="${Math.min(X(Math.min(I1, g.model.pickHi)) + 4, w - 120)}" y="${Y(3000) + 4}" font-size="11" fill="${esc(inkOn(it.color, bg))}" font-weight="600">${esc(it.label)}</text>`);
+      continue;
+    }
+    const b = band(it.dev);
     if (b.mccb) {
       parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${color}" fill-opacity="0.18"/>`);
       parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${color}" stroke-width="1.8"/>`);

@@ -215,6 +215,7 @@ test('ölçü stilleri: DIMSTYLE tablosu (ad + değişken) ve VoltCAD ölçüler
   assert.equal(doc.items.get(d1).e.styleName, 'ISO-25');
   assert.equal(doc.items.get(d3).e._dimTxt, 25);
   assert.equal(doc.items.get(d3).e._prec, 2);
+  assert.equal(doc.items.get(d3).e._dovr?.DIMDEC, 2, 'düzeltilen hane ölçüde kalıcıdır: stil yeniden uygulanınca dönmez');
   assert.equal(checkStandards(doc, std).problems.length, 0);
   doc.undo();
   assert.equal(getDimStyleTable(doc).get('ESKI').DIMTXT, 2);

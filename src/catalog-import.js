@@ -42,7 +42,7 @@ export const TARGET_FIELDS = [
   { key: 'rcdType', head: 'KAK tipi', label: t('KAK tipi'), path: 'electrical.rcdType', type: 'str', alias: ['kaktipi', 'rcdtipi', 'rcdtype', 'kacakakimtipi', 'residualcurrenttype'] },
   { key: 'std', head: 'Standart', label: t('Standart'), path: 'electrical.std', type: 'str', alias: ['standart', 'standard', 'norm'] },
   { key: 'S_mm2', head: 'Kesit [mm²]', label: t('Kesit [mm²]'), path: 'electrical.S_mm2', type: 'num', alias: ['kesit', 'kesitmm2', 'smm2', 'crosssection', 'section', 'querschnitt', 's'] },
-  { key: 'cores', head: 'Damar', label: t('Damar'), path: 'electrical.cores', type: 'list', alias: ['damar', 'damarsayisi', 'cores', 'adern', 'adersayisi', 'numberofcores'] },
+  { key: 'cores', head: 'Damar', label: tc('sayı', 'Damar'), path: 'electrical.cores', type: 'list', alias: ['damar', 'damarsayisi', 'cores', 'adern', 'adersayisi', 'numberofcores'] },
   { key: 'mat', head: 'İletken', label: t('İletken'), path: 'electrical.mat', type: 'str', alias: ['iletken', 'malzeme', 'iletkenmalzemesi', 'material', 'conductor', 'leiter'] },
   { key: 'U0U', head: 'U0/U', path: 'electrical.U0U', type: 'str', alias: ['u0u', 'kablogerilimi', 'anmagerilimiu0u', 'ratedvoltageu0u'] },
   { key: 'conductorClass', head: 'İletken sınıfı', label: t('İletken sınıfı'), path: 'electrical.conductorClass', type: 'int', alias: ['iletkensinifi', 'conductorclass', 'sinif'] },
@@ -63,7 +63,7 @@ export const TARGET_FIELDS = [
   { key: 'W', head: 'Genişlik [mm]', label: t('Genişlik [mm]'), path: 'mech.W', type: 'num', alias: ['genislik', 'genislikmm', 'width', 'breite', 'w'] },
   { key: 'H', head: 'Yükseklik [mm]', label: t('Yükseklik [mm]'), path: 'mech.H', type: 'num', alias: ['yukseklik', 'yukseklikmm', 'height', 'hohe', 'h'] },
   { key: 'D', head: 'Derinlik [mm]', label: t('Derinlik [mm]'), path: 'mech.D', type: 'num', alias: ['derinlik', 'derinlikmm', 'depth', 'tiefe', 'd'] },
-  { key: 'modules', head: 'Modül', label: t('Modül'), path: 'mech.module.count', type: 'num', alias: ['modul', 'modulsayisi', 'modules', 'te', 'teilungseinheit'] },
+  { key: 'modules', head: 'Modül', label: tc('pano', 'Modül'), path: 'mech.module.count', type: 'num', alias: ['modul', 'modulsayisi', 'modules', 'te', 'teilungseinheit'] },
   { key: 'weight', head: 'Ağırlık [kg]', label: t('Ağırlık [kg]'), path: 'mech.weight_kg', type: 'num', alias: ['agirlik', 'agirlikkg', 'weight', 'gewicht'] },
   { key: 'orderNo', head: 'Sipariş no', label: t('Sipariş no'), path: 'commercial.orderNo', type: 'str', alias: ['siparisno', 'sipariskodu', 'orderno', 'ordernumber', 'bestellnummer', 'supplieritemnumber', 'supplierpid'] },
   { key: 'gtin', head: 'GTIN', path: 'commercial.gtin', type: 'str', alias: ['gtin', 'ean', 'barkod', 'barcode'] },
@@ -227,7 +227,7 @@ export function mapRows(rows, o = {}) {
     completeFromText(rec);
     let r;
     try { r = normalizeRecord(rec, { idPrefix: o.idPrefix || 'user', sourceType: o.sourceType || 'import' }); } catch (err) { errors.push({ row: rowNo, msg: err.message }); return; }
-    if (ids.has(r.id)) { let i = 2; while (ids.has(`${r.id}-${i}`)) i++; warnings.push({ row: rowNo, msg: `yinelenen kimlik ${r.id} → ${r.id}-${i}` }); r.id = `${r.id}-${i}`; }
+    if (ids.has(r.id)) { let i = 2; while (ids.has(`${r.id}-${i}`)) i++; warnings.push({ row: rowNo, msg: t('yinelenen kimlik {id} → {yeni}', { id: r.id, yeni: `${r.id}-${i}` }) }); r.id = `${r.id}-${i}`; }
     const v = validateRecord(r);
     if (!v.ok) { errors.push({ row: rowNo, id: r.id, msg: v.errors.map((x) => `${x.path} ${x.msg}`).join('; ') }); return; }
     ids.add(r.id);
@@ -393,7 +393,7 @@ export function unzipXlsx(bytes) {
  * Biçimlendirme, formül (yalnız önbellek değeri okunur) ve tarih biçimi yorumlanmaz; percentScale: true iken yüzde
  * biçimli sayısal hücreler 100 ile çarpılır (gösterilen değer: 0,05 → 5).
  * @param {Uint8Array|ArrayBuffer} bytes
- * @param {{sheet?: number|string, percentScale?: boolean, files?: object}} o  files: unzipXlsx() sonucu (birden çok sayfa
+ * @param {{sheet?: number|string, percentScale?: boolean, errorText?: boolean, files?: object}} o  errorText: hata hücresi boş yerine metniyle (#DIV/0!) okunur; files: unzipXlsx() sonucu (birden çok sayfa
  *   okunurken arşiv bir kez açılır; bytes yok sayılır)
  * @returns {{sheets: string[], sheet: string, rows: (string|number)[][]}}
  */
@@ -444,7 +444,7 @@ export function readXlsx(bytes, o = {}) {
       else if (t === 'inlineStr') val = siText(kid(c, 'is'));
       else if (t === 'str') val = decodeXlsxText(txt(v));
       else if (t === 'b') val = txt(v) === '1' ? 'TRUE' : txt(v) ? 'FALSE' : '';
-      else if (t === 'e') val = '';
+      else if (t === 'e') val = o.errorText ? txt(v).trim() : '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
       if (pctXf && typeof val === 'number' && pctXf.has(+(c.attrs.s || 0))) val = Math.round(val * 100 * 1e9) / 1e9;
       if (ci > cells.length && (st.pad += ci - cells.length) > XLSX_BUDGET.pad) throw tooBig();

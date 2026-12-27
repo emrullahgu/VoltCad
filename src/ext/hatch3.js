@@ -15,7 +15,7 @@ import {
 } from '../ext-api.js';
 import { previewSegments, patternDesc } from '../hatchlib.js';
 import { reorderIds, mergeOrder, sameOrder, hatchInsertIndex, TEXT_FRONT_TYPES, idsOfTypes } from '../draworder.js';
-import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, assocUids, builderRing } from '../hatchassoc.js';
+import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, assocUids, builderRing, dropPickedTwice } from '../hatchassoc.js';
 import { pointInRing, selectRingsByStyle } from '../hatchpat.js';
 import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, takePendingKind } from './hatch2.js';
 import { buildPalette } from '../hatchpalette.js';
@@ -24,7 +24,7 @@ import { regionsOfObjects } from '../hatchselect.js';
 import { newId, resolveCommand } from '../editor.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
-const fmtNum = (v) => v && Math.abs(v) < 1e-6 ? Number(v).toExponential(5) : (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const fmtNum = (v) => v && Math.abs(v) < 1e-6 ? Number(v).toExponential(5) : (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
 const msg = (ed, s, err = false) => (ed?.app || getHost()?.app)?.message?.(s, err);
 const up = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => ({ İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' })[c]);
 
@@ -50,8 +50,9 @@ for (const [name, init, desc, normalize] of SV) {
 // ================================================================ canlı önizleme
 /** Seçilen sınırların tarama yolları (çekirdek araçla aynı biçim) */
 export function boundaryPaths(doc, ids, rings) {
-  const paths = [];
-  for (const id of ids) { const e = doc.items.get(id)?.e; const p = e && boundaryPathOf(e); if (p) paths.push(p); }
+  const objs = [];
+  for (const id of ids) { const e = doc.items.get(id)?.e; const path = e && boundaryPathOf(e); if (path) objs.push({ id, path }); }
+  const paths = dropPickedTwice(objs, rings.flatMap((r) => [r.outer || r, ...(r.islands || [])])).map((o) => o.path); // kurucuyla aynı ayıklama: önizleme boş görünmesin
   for (const r of rings) { paths.push(ringPath(r.outer || r)); for (const isl of r.islands || []) paths.push(ringPath(isl)); }
   return paths;
 }
@@ -229,6 +230,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
         const was = { picked: [...picked], rings: [...rings], kind };
         clearHover();
         Promise.resolve(ed.askSelection?.(t('TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)'))).then((got) => {
+          if (got === undefined) return; // yeni komut seçimin yerini aldı: TARAMA onun üstüne açılmaz
           ed.sel.clear(); for (const id of got || []) ed.sel.add(id);
           startTool(ed, 'hatch', (x) => hatchTool(x, { dialog, keep: { ...was, asked: !!got?.length } }));
         });
@@ -240,6 +242,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
       }
       return false;
     },
+    undoStep() { if (tool._askTol) return registry.toolOptions.hatch.onEnter(ed, tool); if (!phase) return tool.onValue('U'); phase = null; refresh(); return true; }, // Ctrl+Z / Geri al düğmesi
     async finish() {
       if (phase) { phase = null; refresh(); return; }
       clearHover();
@@ -451,7 +454,7 @@ export function hatchToBack(doc) {
 }
 registerCommand(['TEXTTOFRONT', 'METNIONE', 'METNİÖNE', 'YAZIONE'], 'texttofront');
 registerTool('texttofront', (ed) => ({
-  prompt: t('YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:'),
+  prompt: t('YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:'),
   onValue(s) { const k = TF_KEYS[up(s)]; if (!k) { msg(ed, t('Geçersiz seçenek: {s}', { s }), true); return true; } this.run(k); return true; },
   finish() { this.run('A'); },
   run(k) { const n = textToFront(ed.doc, k); ed.finishTool(n ? tn('{n} nesne öne alındı', n) : t('Öne alınacak nesne yok')); },

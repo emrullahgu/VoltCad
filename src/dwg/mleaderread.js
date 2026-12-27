@@ -1,5 +1,6 @@
 // MULTILEADER / LEADER okuma eki: libredwg-web'in eksik ya da bozuk verdiği alanlar dosya belleğinden tamamlanır.
-//   - R2004 ve öncesinde MULTILEADER yazısı UTF-16 sanılıyor ("xx\P…" → Çince harfler): baytlar kod sayfasıyla çözülür
+//   - R2004 ve öncesinde MULTILEADER yazısı UTF-16 sanılıyor ("xx\P…" → Çince harfler): baytlar kod sayfasıyla çözülür. DXF okuyucusu yazıyı
+//     her sürümde bayt olarak saklar: R2007+ DXF'te de aynı hata vardı, UTF-16 sonu arandığından yazının ardındaki bellek de okunuyordu
 //   - tutamaçla verilen ok bloğu, içerik bloğu, yazı stili ve MLEADERSTYLE adları (e._mlr) — nesne tablodan bağımsız çizilir
 //   - MLEADERSTYLE tablosu (out.mlstyles) · LEADER ok boyu ve bloğu (e._lar: DIMASZ × DIMSCALE, DIMLDRBLK)
 // dwg_free'den ÖNCE çağrılır (fixMLeaderTexts); resolveMLeaders yalnız dönüştürülmüş veriyi kullanır. DOM yok.
@@ -50,9 +51,9 @@ export function readMLeaderTexts(lib, ptr, T, label) {
 }
 const eachEntity = (db, fn) => { for (const e of db.entities || []) fn(e); for (const b of db.tables?.BLOCK_RECORD?.entries || []) for (const e of b.entities || []) fn(e); };
 
-/** @param {{version: string, codepage?: string|number}} o version: AC1015 / AC1018 …; codepage: 'ANSI_1254' ya da DWG kod sayfası numarası */
-export function fixMLeaderTexts(db, lib, ptr, T, { version = '', codepage = '' } = {}) {
-  if (!version || version >= 'AC1021') return 0;
+/** @param {{version: string, codepage?: string|number}} o version: AC1015 / AC1018 …; codepage: 'ANSI_1254' ya da DWG kod sayfası numarası; dxf: kaynak DXF (her sürümde bayt) */
+export function fixMLeaderTexts(db, lib, ptr, T, { version = '', codepage = '', dxf = false } = {}) {
+  if (!dxf && (!version || version >= 'AC1021')) return 0;
   let any = false; eachEntity(db, (e) => { any ||= isML(e); });
   if (!any) return 0;
   const label = codepageLabel(typeof codepage === 'number' ? `ANSI_${CP[codepage] || 1252}` : codepage), map = readMLeaderTexts(lib, ptr, T, label), seen = new Set();

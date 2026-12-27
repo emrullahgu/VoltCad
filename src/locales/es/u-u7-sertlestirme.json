@@ -61,12 +61,12 @@
   "Kurulum onayı bekleniyor…": "Esperando confirmación de la instalación…",
   "Kurulum onayı bekleniyor": "Esperando confirmación de la instalación",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "Hay una descarga o instalación en curso; espere a que termine.",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "one": "El dibujo se muestra INCOMPLETO: {n} referencia a bloque ha superado el límite de expansión ({names}).",
     "many": "El dibujo se muestra INCOMPLETO: {n} referencias a bloque han superado el límite de expansión ({names}).",
     "other": "El dibujo se muestra INCOMPLETO: {n} referencias a bloque han superado el límite de expansión ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "SALIDA INCOMPLETA: {n} referencias a bloque cortadas en el límite de expansión",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "SALIDA INCOMPLETA: {n} referencias a bloque cortadas en el límite de expansión",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Los trazados, las imágenes y las salidas 3D también estarán incompletos. No se pierden datos de objetos: al guardar el dibujo, los bloques se escriben sin cambios.",
   "{n} nesne seçildi": {
     "one": "{n} objeto seleccionado",

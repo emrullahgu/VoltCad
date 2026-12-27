@@ -71,7 +71,7 @@ test('LED LLMF: veri sayfası noktalarından geçer, arada üstel (log-doğrusal
   // dışdeğer: son aralığın hızıyla, uyarılı
   const ex = llmfAt(lp, 75000);
   near(ex.v, 0.8 * (0.8 / 0.9), 1e-12);
-  assert.ok(ex.warn.some((w) => /dışdeğer/.test(w)));
+  assert.ok(ex.warn.some((w) => /dış değerleme/.test(w)));
   // B10 seçimi: yalnız L70B10 noktası → 0,7^(t/50000)
   near(llmfAt(lp, 25000, { basis: 10 }).v, Math.sqrt(0.7), 1e-12);
   // olmayan By: uyarı + karışık kullanım; aynı saatte en kötü (en küçük) değer alınır

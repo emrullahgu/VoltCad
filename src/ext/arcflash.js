@@ -2,17 +2,17 @@
 // kural paketi (MESAJLAR) ve LISP. Hesap çekirdeği: src/arcflash/*.js (DOM'suz). Belge: docs/features/arcflash.md
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerReportSection, registerExportItem,
-  registerLispInstaller, extData, getHost, getShortCircuit,
+  registerLispInstaller, registerXdataField, extData, getHost, getShortCircuit,
 } from '../ext-api.js';
 import { CONFIGS, CONFIG_LABEL, TYPICAL, OPEN_AIR, COEF } from '../arcflash/ieee1584.js';
 import { DEFAULT_STATE, normalizeState, normalizeBusCfg, applyTypical, runArcStudy, studyBuses, arcCsv, resultRows, RESULT_COLS, PROT_SOURCES } from '../arcflash/study.js';
 import { defaultDguvSettings } from '../arcflash/dguv.js';
-import { labelData, labelEntities, labelsPdf, LABEL_LAYER, arcValue } from '../arcflash/labels.js';
+import { labelData, labelEntities, labelsPdf, LABEL_LAYER, arcValue, arcMarkText, arcMarkSet, staleLabels } from '../arcflash/labels.js';
 import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t, tc, tOut, N_, getLang, getOutLang, numLocale } from '../i18n.js';
+import { t, tc, tOut, N_, getLang, getOutLang, numLocale, decimalSep } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import PKG from '../../package.json' with { type: 'json' };
 import { toOut, todayIso } from '../i18nout.js';
@@ -49,8 +49,16 @@ export function computeArc(st = peekState()) {
   try { sc = getShortCircuit(); } catch { sc = null; }
   const tcc = Array.isArray(ext().tcc?.devices) ? ext().tcc.devices : [];
   const mv = Array.isArray(ext().mvprot?.devices) ? ext().mvprot.devices : [];
-  return { R: runArcStudy({ sc, state: st, tcc, mv, lookup }), sc, tcc, mv };
+  const R = runArcStudy({ sc, state: st, tcc, mv, lookup });
+  for (const s of staleLabels(getHost()?.modelDoc || getHost()?.doc, R)) {
+    const bus = s.bus.replace(/^[A-Z]+:/, ''), n = (v, T) => fmt(v, 1, T === tOut ? getOutLang() : getLang());
+    const text = (T) => (s.now == null ? T(N_('{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi'), { bus, was: n(s.was, T) })
+      : T(N_('{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin'), { bus, was: n(s.was, T), now: n(s.now, T) }));
+    R.issues.push({ code: 'ARC.LABEL', severity: s.severity, text: text(t), textOut: text(tOut), busId: s.bus, bus, data: { was: s.was, now: s.now } });
+  }
+  return { R, sc, tcc, mv };
 }
+registerXdataField({ key: 'ark', label: t('Ark parlaması etiketi'), get: arcMarkText, set: arcMarkSet });
 
 // ---------------------------------------------------------------- kural paketi
 try {
@@ -100,7 +108,7 @@ registerTool('arclabelplace', (ed) => {
   const tv = {
     W: ed.tol(300),
     size() { return [tv.W, (tv.W * (+st.settings.labelH || 105)) / (+st.settings.labelW || 148)]; },
-    text() { return t('ARKETIKET — {okCount} etiket: ilk etiketin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { okCount: ok.length, v: String(+tv.W.toFixed(2)).replace('.', ',') }); },
+    text() { return t('ARKETIKET — {okCount} etiket: ilk etiketin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { okCount: ok.length, v: String(+tv.W.toFixed(2)).replace('.', decimalSep()) }); },
     setP() { ed.setPrompt(tv.text()); },
     onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
     onPoint(p) {

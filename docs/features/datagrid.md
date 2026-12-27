@@ -32,7 +32,7 @@ Nesne düzenlemeleri mevcut `getApi().applyOps` üzerinden yapılır.
 | `ATTOUT` | `OZNDISA` | Blok özniteliklerini dışa aktarır (seçim varsa yalnız seçim): XLSX ya da sekmeli metin |
 | `ATTIN` | `OZNICE` | Düzenlenmiş tabloyu içe aktarır: özet → "Uygula" (tek adım) ya da "Izgarada incele" |
 
-Araçlar menüsünde "Veri tablosu…" ve "Öznitelikleri içe aktar…", Dışa aktar menüsünde "Blok öznitelikleri (XLSX / TXT)".
+Menüde: Veri tablosu **Ekle** ve **Araçlar → Sayım ve veri** altında, "Öznitelikleri içe aktar" **Dosya → İçe aktar** altında, "Blok öznitelikleri (XLSX / TXT)" **Dosya → Dışa aktar** altındadır.
 
 ## Kaynaklar
 
@@ -40,7 +40,7 @@ Araçlar menüsünde "Veri tablosu…" ve "Öznitelikleri içe aktar…", Dışa
 |---|---|---|---|---|
 | Nesneler | Seçilen türdeki nesneler (ya da tümü) | UID, tutamaç, tür, katman, renk (ACI 0–256) + tek türde Hızlı Özellikler alanları (`qprops.js qpModel`: yazı metni / yükseklik / açı, çember yarıçap / çap / çevre / alan, çizgi boy / açı, blok açı / ölçek, polyline kapalı / genişlik…) ; karma türde uzunluk / alan (salt okunur) | katman, renk, türe özgü alanlar | UID, yoksa HANDLE |
 | Blok öznitelikleri | Özniteliği olan INSERT'ler (blok adı kalıbı) | HANDLE, BLOCKNAME, UID, LAYER, her etiket bir sütun (blok tanımındaki ATTDEF sırası, sonra karşılaşma sırası) | katman, öznitelik metinleri | UID, yoksa HANDLE |
-| Pano devreleri | Projedeki tüm panoların devreleri (ya da tek pano) | Pano, devre no, açıklama, tür, faz, P, cos φ, η, Ist/In, L, kablo, S, iletken, eğri, In, KAK, IΔn, KAK tipi, katalog + hesap: Ib, In (seçilen), %e, Iz denetimi (salt okunur, `computeProject`) | devre alanları | PANO + Devre |
+| Pano devreleri | Projedeki tüm panoların devreleri (ya da tek pano) | Pano, devre no, açıklama, tür, faz, P, cos φ, η, Ist/In, L, kablo, S, iletken, eğri, In, KAK, IΔn, KAK tipi, yük türü, 6 mA DC algılama, katalog + hesap: Ib, In (seçilen), %e, Iz denetimi (salt okunur, `computeProject`) | devre alanları | PANO + Devre |
 | Katalog kayıtları | Proje + kullanıcı + jenerik katalog (tür süzgeci) | Kimlik, katman, tür, açıklama, üretici, parça no, seri, tedarikçi, sipariş no, fiyat, para birimi, birim, poz no, etiketler | proje / kullanıcı kayıtları (jenerik salt okunur) | ID |
 | Rapor sorgusu | `.vform` şablonunun `buildReport` satırları (süzgeç / sıralama uygulanmış) | şablon sütunları (tümü sayı olan sütun sayısal) | hayır (dışa aktarılabilir) | — |
 
@@ -55,8 +55,8 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
 - **Sütun türleri:** `text`, `num`, `int`, `bool`, `enum` (seçenek değeri ya da etiketi kabul edilir); `min` / `max`,
   `nullable`, `validate(v, row)`; `readOnly` sabit ya da satıra göre işlev.
 - **Sayı girişi:** Türkçe ve İngilizce yazım: `2,5`, `2.5`, `1.234,5`, `1,234.5`, `1 234,5`, `-3e-2`. Gösterim ve kopyalama
-  ondalık virgül kullanır (Türkçe Excel yapıştırmayı sayı olarak alır). Kopyalamada tam hassasiyet (12 anlamlı basamak).
-- **Mantıksal:** evet/hayır, doğru/yanlış, 1/0, x, TRUE/FALSE (XLSX `t="b"`).
+  arayüz dilinin ondalığını kullanır (Türkçede virgül, İngilizcede nokta: aynı dildeki Excel yapıştırmayı sayı olarak alır). Kopyalamada tam hassasiyet (12 anlamlı basamak).
+- **Mantıksal:** evet/hayır, doğru/yanlış, 1/0, x, TRUE/FALSE (XLSX `t="b"`); evet/hayır bütün arayüz dillerinde okunur.
 - **Sıralama:** başlığa tıkla (artan → azalan → kaldır), Shift+tıkla ikincil anahtar. Boşlar her iki yönde sonda; metin
   Türkçe doğal sıra (`Intl.Collator('tr', {numeric: true})`: `Devre 2 < Devre 10`, `ı < i`). Kararlı sıralama.
 - **Süzgeç satırı:** `metin` (içerir), `=metin` (eşit), `!metin` (içermez), `>5`, `>=5`, `<5`, `<=5`, `<>5`, `a*b` / `a?b`
@@ -68,6 +68,12 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
   Tab / Shift+Tab; Enter / F2 düzenle (salt okunur hücrede Enter: nesneyi çizimde göster); yazmaya başlamak hücreyi
   o karakterle düzenler; düzenleyicide Enter (aşağı), Tab (sağa), Esc (vazgeç); Space onay kutusunu değiştirir;
   Del / Backspace temizle; Ctrl+C / Ctrl+X / Ctrl+V; Ctrl+D aşağı doldur; Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z).
+  Birden çok aralık seçiliyken Ctrl+X yapılmaz (panoya yalnız son aralık girerdi).
+- **Açık hücre:** başka kutuya tıklanınca değer işlenir, odak o kutuda kalır. Değer geçersizse hücre açık kalır; düzeltilene
+  dek sıralama yapılmaz, süzgeç bekler. Değer her durumda kendi satırına (satır kimliğiyle) yazılır.
+- **Kaynak / tür / profil değişimi:** bekleyen değişiklik varsa ilk seferde uyarılır ve kutu geri alınır; aynı seçim yinelenince
+  değişiklikler atılır. **Yalnız seçili** bekleyenleri korur; yalnız gizlenecek satırda değişiklik varsa uyarır. Yalnız seçili
+  satırlarla **Uygula** öbür satırların kayıtlı formüllerini silmez. Aynı kaynağa içe aktarma bekleyenlerle birleşir.
 - **Doğrulama:** geçersiz girdi uygulanmaz; düzenleyici açık kalır, kenarı kırmızı olur, hata durum çubuğunda yazılır.
 - **Excel yapıştırma kuralları:** pano metni sekme / CRLF ile bölünür; tırnaklı hücreler (içinde sekme, satır sonu, `""`)
   çözülür, kapanmayan tırnak düz metin sayılır, sondaki satır sonu boş satır üretmez. Tek hücrelik pano tüm seçime
@@ -106,15 +112,17 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
   `header`: `xh` (XLSX başlığı: HANDLE, BLOCKNAME, etiket adı, `P [kW]` …) ya da `label`.
 - Yerleşik profiller: `oznitelik` (ATTOUT/ATTIN benzeri), `devreler`, `katalog`, `yazilar` (TEXT), `bloklar` (INSERT).
   Proje profilleri pencerede "Profil kaydet" ile `project.ext.datagrid.profiles` altına yazılır (`.vcad` ile taşınır).
-- **XLSX:** veri sayfası (başlık kalın, dondurulmuş, süzgeçli; sayı sayı, mantıksal mantıksal, seçenek etiketi metin) +
+- **XLSX:** veri sayfası (başlık kalın, dondurulmuş, süzgeçli; sayı sayı, mantıksal mantıksal, seçenek dilden
+  bağımsız değeriyle: `aydinlatma`, `priz`) +
   `_VoltCAD` üst veri sayfası (biçim, profil, kaynak, parametreler JSON, satır sayısı, eşleme, tarih). Yazıcı:
   `src/xlsx.js writeXlsx` (fflate; ek bağımlılık yok).
 - **TXT:** sekmeli metin, UTF-8 BOM (ATTOUT biçimi; Excel doğrudan açar). **CSV:** `;` ayraç, ondalık virgül, BOM.
 - **İçe aktarma kodlaması:** .txt / .tsv / .csv önce UTF-8 (BOM'lu / BOM'suz) ya da UTF-16 BOM olarak okunur; UTF-8 geçersizse Windows-1254 (Türkçe Excel'in "Metin (Sekmeyle ayrılmış)" / "CSV" kaydı ANSI kod sayfasındadır). Boş hücre, belgede de boş görünen değerle (ör. X/Y ölçeği eşit olmayan bloğun "Ölçek" sütunu) karşılaştırıldığında değişiklik sayılmaz.
-- **İçe aktarma (`diffTable`):** başlıklar sırayla sütun anahtarı, XLSX başlığı, etiket, "etiket [birim]" ile eşlenir
+- **İçe aktarma (`diffTable`):** başlıklar sırayla sütun anahtarı, XLSX başlığı, etiket, "etiket [birim]" ile eşlenir;
+  tür alanlarının başlığı sabit anahtarı da taşır (`Radius [qp:r]`), dosya başka arayüz dilinde de içe aktarılır
   (Türkçe büyük harfe katlanarak). Satır, ilk kullanılabilir eşleme seçeneğiyle bulunur (UID → HANDLE; PANO+Devre; ID).
   Yalnız **değişen ve düzenlenebilir** hücreler bekleyen düzenleme olur. Raporlanır: eşleşen satır, değişecek hücre,
-  belgede olmayan satır, tanınmayan sütun, yok sayılan salt okunur fark, hatalı hücre (satır numarasıyla), tabloda
+  belgede olmayan satır, tanınmayan sütun, yok sayılan salt okunur fark, hatalı hücre (satır numarasıyla; Excel hata hücresi `#REF!`, `#DIV/0!` da böyledir, çizimdeki değer korunur), tabloda
   yinelenen satır (ilki kullanılır), belgede birden çok satıra uyan eşleme değeri (atlanır). Üst veri sayfası varsa kaynak
   türü ve parametreler oradan alınır (seçimden yapılan dışa aktarma aynı alt kümeyle karşılaştırılır).
 - Excel'de satır sırası değiştirilebilir, satır silinebilir (silinen satır belgede değişmez — nesne silinmez), sütun
@@ -133,8 +141,9 @@ sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`). Düzenlen
 - Nesne kaynağı etkin alanı (model ya da açık pafta) gösterir; pano devreleri ve katalog proje düzeyindedir.
 - Tür alanları ilk nesnenin Hızlı Özellikler alan listesinden gelir; biçimli MTEXT metni salt okunurdur (`qprops` kuralı).
 - Eksik öznitelik oluşturulmaz; blok tanımı / ATTDEF değiştirilmez. Nesne ekleme / silme ızgaradan yapılmaz.
-- Formül hücreleri yazılmaz; XLSX okumada formülün son hesaplanan değeri okunur (`readXlsx`). Uygulama içi formüllü
-  ızgara Dalga 3 işidir (§6.1).
+- Hücreye `=` ile yazılan formüller ve hesap sütunları XLSX'e formül olarak yazılır. Dışa aktarılmayan sütuna ya da
+  bütün sütuna başvuran ve VoltCAD işlevi kullanan formüllerin yalnız değeri yazılır ([formula](formula.md)). XLSX
+  okumada formülün son hesaplanan değeri okunur (`readXlsx`).
 - Pano devresi değişikliği sonrası pano sekmesi kendiliğinden yeniden çizilmeyebilir (sekme değiştirince güncellenir).
 - Sanal kaydırma sabit satır yüksekliği varsayar; çok satırlı metin tek satırda gösterilir (düzenleyici tek satır).
 - Örnek ve test verileri kurgusaldır; üretici kataloğu / fiyat verisi dağıtılmaz.

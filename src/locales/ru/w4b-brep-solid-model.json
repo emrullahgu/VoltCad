@@ -16,7 +16,7 @@
   "  Atalet çarpımları: Ixy {xy}, Iyz {yz}, Izx {zx}": "  Центробежные моменты инерции: Ixy {xy}, Iyz {yz}, Izx {zx}",
   "  Asal momentler: {v}": "  Главные моменты: {v}",
   "  Dönme yarıçapları: {v}": "  Радиусы инерции: {v}",
-  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "Данные B-rep не относятся к этой сети или не читаются: показаны значения по сети.",
+  "B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.": "Данные B-rep не относятся к этой сети или не читаются: показаны значения сеточной модели.",
   "B-rep: yok (ağ katısı; değerler üçgen ağından)": "B-rep: нет (сеточное тело; значения по треугольной сети)",
   "Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.": "Для этого преобразования площадь/инерцию невозможно получить из кэша. Для точного значения установите модуль B-rep: команда OCCT.",
   "KATIBREP: seçimde B-rep verili katı yok": "KATIBREP: в наборе нет тел с данными B-rep",
@@ -27,13 +27,13 @@
     "many": "KATIBREP: данные B-rep удалены у {n} тел (остались сеточными телами)",
     "other": "KATIBREP: данные B-rep удалены у {n} тела (остались сеточными телами)"
   },
-  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "Тел: {n} · с данными B-rep: {b} ({kb} KiB)",
+  "Katı: {n} · B-rep verili: {b} ({kb} KiB)": "Тел: {n} · с данными B-rep: {b} ({kb} КиБ)",
   "Kullanılamayan B-rep: {n} (ağ değiştirilmiş ya da veri okunamıyor; ağ kullanılır)": "Непригодных B-rep: {n} (сеть изменена или данные не читаются; используется сеть)",
   "B-rep modülü (OCCT): yüklü": "Модуль B-rep (OCCT): загружен",
-  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "Модуль B-rep (OCCT): не загружен — тела отображаются по сети, MASSPROP использует точные значения из кэша. Для установки: команда OCCT.",
+  "B-rep modülü (OCCT): yüklü değil — katılar ağla çizilir, MASSPROP önbellekteki kesin değerleri kullanır. Kurmak için: OCCT komutu.": "Модуль B-rep (OCCT): не загружен — тела отображаются сеточной моделью, MASSPROP использует точные значения из кэша. Для установки: команда OCCT.",
   "3B katı: B-rep durumu (KATIBREP)": "3D-тело: состояние B-rep (KATIBREP)",
   "Katı B-rep durumu": "Состояние B-rep тела",
   "Seçimin B-rep verisini sil": "Удалить данные B-rep выбранных объектов",
   "B-rep modülü (OCCT)…": "Модуль B-rep (OCCT)…",
-  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "Данные B-rep тела не найдены (открыто по сети): {path}"
+  "Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}": "Данные B-rep тела не найдены (открыто как сеточное тело): {path}"
 }

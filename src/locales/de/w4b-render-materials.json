@@ -139,7 +139,7 @@
   "Görselleştirme — ρ değerleri yaklaşıktır, ölçülmüş değildir. Fotometrik hesap (radyozite, oda) ρ değerini ODA tanımından alır.": "Visualisierung — ρ-Werte sind Näherungswerte, keine Messwerte. Die photometrische Berechnung (Radiosity, Raum) übernimmt ρ aus der Raumdefinition ODA.",
   "Atama": "Zuweisung",
   "Seçili nesnelere ata": "Ausgewählten Objekten zuweisen",
-  "Seçimden kaldır": "Von der Auswahl entfernen",
+  "Seçili nesnelerden kaldır": "Von ausgewählten Objekten entfernen",
   "Seçili blokların tanımına ata": "Den Definitionen der ausgewählten Blöcke zuweisen",
   "Katman kuralı ekle / güncelle": "Layerregel hinzufügen / aktualisieren",
   "Proje varsayılanı yap": "Als Projektstandard festlegen",

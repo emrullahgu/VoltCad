@@ -8,7 +8,7 @@
 // Ü3.6: AutoCAD'in bütün grupları (temel + özel); belge docs/features/ozellikler.md.
 
 import { vpLocked } from './layout/vp.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 import { isMLeader, nativizeMLeader, layoutMLeader } from './mleader.js';
 import { patternFromDefLines, patternToDefLines } from './hatchpat.js';
 
@@ -19,8 +19,8 @@ export const MATCH_PROPS = [
   { key: 'ltscale', label: t('Çizgi tipi ölçeği'), short: t('Ç.tipi ölçeği'), group: 'basic' },
   { key: 'lineweight', label: t('Çizgi kalınlığı (lineweight)'), short: t('Çizgi kalınlığı'), group: 'basic' },
   { key: 'transparency', label: t('Saydamlık'), short: t('Saydamlık'), group: 'basic' },
-  { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: t('Kalınlık'), group: 'basic' },
-  { key: 'plotstyle', label: t('Çizdirme stili'), short: t('Çizdirme stili'), group: 'basic' },
+  { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: tc('özellik', 'Kalınlık'), group: 'basic' },
+  { key: 'plotstyle', label: t('Çizim stili'), short: t('Çizim stili'), group: 'basic' },
   { key: 'dim', label: t('Ölçü: ölçü stili ve ölçü özellikleri'), short: t('Ölçü'), group: 'special' },
   { key: 'text', label: t('Yazı: yükseklik ve yazı stili'), short: t('Yazı'), group: 'special' },
   { key: 'hatch', label: t('Tarama: desen, ölçek, açı'), short: t('Tarama'), group: 'special' },
@@ -37,7 +37,7 @@ export const defaultMatchSettings = () => Object.fromEntries(MATCH_PROPS.map((p)
 export const THICKNESS_TYPES = new Set(['LINE', 'ARC', 'CIRCLE', 'POINT', 'LWPOLYLINE', 'POLYLINE2D', 'SOLID', 'TRACE', 'TEXT', 'ATTDEF', 'ATTRIB']);
 const TEXT_TYPES = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB']);
 /** VoltCAD ölçü stili alanları (DIMSTYLE karşılığı; DXF'te VOLTCAD* ölçü stillerine yazılır) */
-export const DIM_KEYS = ['styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv'];
+export const DIM_KEYS = ['styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv', '_dovr'];
 const HATCH_KEYS = ['patternName', 'solidFill', 'patternType', 'patternAngle', 'patternScale', 'patternDouble', 'definitionLines', 'numberOfDefinitionLines',
   'gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors'];
 const sameXY = (a, b) => (!a && !b) || (!!a && !!b && Math.abs(a.x - b.x) < 1e-12 && Math.abs(a.y - b.y) < 1e-12);

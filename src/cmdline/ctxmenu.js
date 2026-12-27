@@ -11,7 +11,7 @@
 //
 // Etiketler AutoCAD'deki karşılıklarıdır; komut adları (COPYCLIP, ISOLATEOBJECTS…) AutoCAD'in İngilizce adlarıdır.
 // Henüz olmayan komutun öğesi gri görünür (ctx.has false); komut gelince kendiliğinden etkinleşir.
-import { t, N_ } from '../i18n.js';
+import { t, tc, N_ } from '../i18n.js';
 import { SCM } from '../cmdkeys.js';
 
 export { SCM };
@@ -165,7 +165,7 @@ export const SNAP_OVERRIDES = Object.freeze([
 function snapOverrideMenu() {
   return {
     id: 'snapov', label: t('Yakalama geçersiz kılmaları'),
-    items: SNAP_OVERRIDES.map((x) => (x === '-' ? '-' : { id: 'snap:' + x[0], label: t(x[1]), kbd: x[0], act: { type: 'input', text: x[0] } })),
+    items: SNAP_OVERRIDES.map((x) => (x === '-' ? '-' : { id: 'snap:' + x[0], label: x[0] === 'NOD' ? tc('yakalama', 'Düğüm') : t(x[1]), kbd: x[0], act: { type: 'input', text: x[0] } })),
   };
 }
 

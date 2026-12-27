@@ -1,6 +1,6 @@
 {
-  "Bakım katsayısı 0 ile 1 arasında olmalı": "보수율은 0과 1 사이여야 합니다",
-  "Bakım katsayısı verilmedi, MF = 1 alındı": "보수율이 지정되지 않아 MF = 1로 가정했습니다",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "보수율은 0과 1 사이여야 합니다",
+  "Bakım faktörü verilmedi, MF = 1 alındı": "보수율이 지정되지 않아 MF = 1로 가정했습니다",
   "Gözlemci yönü +1 ya da −1 olmalı": "관측자 방향은 +1 또는 −1이어야 합니다",
   "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "관측자 방향 배열의 항목 수({n})는 차도 수({m})와 같아야 합니다",
   "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "관측자 높이와 거리는 양수여야 합니다",

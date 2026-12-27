@@ -322,12 +322,18 @@ export function zoneEnergy(zone, table = DEFAULTS) {
     if (tD == null || tN == null) { issues.push(t('Kullanım saatleri (tD, tN) yok — bina tipi seçin ya da girin')); }
     const hBad = tD != null && tN != null && (tD < 0 || tN < 0 || tD + tN > ty);
     if (hBad) issues.push(`tD + tN = ${nf(tD + tN, 0)} h > ty ${nf(ty, 0)} h`);
+    // Çarpanlar 0–1 arasındadır: yüzde olarak girilen değer (ör. 40) 1'e kırpılıp enerjiyi sıfırlamaz, sonuç verilmez
+    const kotu = (...ks) => ks.filter((k) => finite(zone[k]) != null && (finite(zone[k]) < 0 || finite(zone[k]) > 1));
+    const oran = (ks) => { for (const k of ks) issues.push(t('{k} = {v} geçersiz: 0 ile 1 arasında oran girin (%40 için 0,4)', { k, v: nf(finite(zone[k]), 3) })); return ks.length > 0; };
     const o = occupancyFactor(zone, table); FO = Number.isFinite(o.FO) ? o.FO : null; foSrc = o.src;
-    if (FO == null) issues.push(t('Doluluk faktörü FO hesaplanamadı: FOC {FOC} ile FA {FA} bağıntının geçerlik alanı dışında', { FOC: nf(o.FOC, 2), FA: nf(o.FA, 2) }));
+    if (oran(finite(zone.FO) != null ? kotu('FO') : kotu('FOC', 'FA'))) FO = null;
+    else if (FO == null) issues.push(t('Doluluk faktörü FO hesaplanamadı: FOC {FOC} ile FA {FA} bağıntının geçerlik alanı dışında', { FOC: nf(o.FOC, 2), FA: nf(o.FA, 2) }));
     const d = daylightFactor(zone, table); FD = d.FD; fdSrc = d.src;
     if (d.FDS > 0 && d.FDC > 0 && finite(zone.AD) == null) issues.push(t('A_D girilmedi: gün ışığı tasarrufu sayılmadı (güvenli taraf)'));
+    if (oran(finite(zone.FD) != null ? kotu('FD') : d.FDC > 0 ? kotu('FDS') : [])) FD = null;
+    else if (d.FDS > 0 && d.FDC > 0 && A > 0 && (finite(zone.AD) > A * (1 + 1e-9) || finite(zone.AD) < 0)) { FD = null; issues.push(t('A_D = {AD} m² geçersiz: 0 ile bölge alanı A = {A} m² arasında olmalı', { AD: nf(finite(zone.AD), 1), A: nf(A, 1) })); }
     const hOk = tD != null && tN != null && !hBad;
-    WL = Pn >= 0 && Pn != null && FO != null && hOk ? Pn * FC * FO * (tD * FD + tN) / 1000 : null;
+    WL = Pn >= 0 && Pn != null && FO != null && FD != null && hOk ? Pn * FC * FO * (tD * FD + tN) / 1000 : null;
     opHours = hOk ? tD + tN : null;
   }
   // parazitik
@@ -335,7 +341,7 @@ export function zoneEnergy(zone, table = DEFAULTS) {
   const par = zone.parasitic || 'yok';
   if (par === 'guc') {
     const Ppc = finite(zone.Ppc), Pem = finite(zone.Pem), te = finite(zone.te, finite(table.parazitik?.te_h, ty));
-    const miss = [Ppc == null && 'Ppc', Pem == null && 'Pem'].filter(Boolean);
+    const miss = [!(Ppc >= 0 && Ppc != null) && 'Ppc', !(Pem >= 0 && Pem != null) && 'Pem'].filter(Boolean); // eksi güç toplamı küçültmez
     if (miss.length) issues.push(t('Parazitik güç girilmedi: {list} (yoksa 0 yazın)', { list: miss.join(', ') }));
     WP = miss.length || opHours == null ? null : (Ppc * Math.max(0, ty - opHours) + Pem * te) / 1000;
     wpSrc = t('Ppc {Ppc} W, Pem {Pem} W × {te} h', { Ppc: nf(Ppc, 1), Pem: nf(Pem, 1), te: nf(te, 0) });
@@ -563,7 +569,9 @@ export function circuitInrush(c, lib, mcb, cfg = DEFAULT_INRUSH) {
   }
   const warn = finite(cfg?.warn, 0.9);
   const status = ratio > 1 + 1e-9 ? 'fail' : (warn > 0 && ratio > warn) || (steady && !steady.ok) ? 'warn' : 'ok';
-  return { ...base, status, ratio, Ipk, Itrip, tw, nMax, by, steady, unknown, text: base.partial || '' };
+  // bilinen sürücüler sınırın altında ama devrede verisi olmayan sürücü / armatür var: toplam bir alt sınırdır, "uygun" denmez
+  const eksik = [base.partial, unknown.length && t('tanımsız sürücü: {unknown}', { unknown: unknown.join(', ') }), c.noDriver > 0 && t('{n} armatürün sürücüsü bilinmiyor', { n: c.noDriver })].filter(Boolean);
+  return { ...base, status: status === 'ok' && eksik.length ? 'unchecked' : status, ratio, Ipk, Itrip, tw, nMax, by, steady, unknown, text: status === 'ok' ? eksik.join('; ') : base.partial || '' };
 }
 
 // ------------------------------------------------------------------ devre bağlı yükü

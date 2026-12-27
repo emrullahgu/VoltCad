@@ -15,7 +15,7 @@ Dalga 2d, iş birimi L10 (bkz. `docs/arastirma/2026-11-30-dialux-relux-entegrasy
 | `SAHNEHESAP` | `SAHNEYENILE`, `SAHNEYENİLE`, `SCENERECALC` | Bayat (ya da sonuç önbelleği olmayan) tüm çalışmaları toplu yeniden hesaplar. |
 | `DALIDENETIM` | `DALİDENETİM`, `DALICHECK` | DALI hat denetimini çalıştırır, sonucu sekmede gösterir. |
 
-Menü ("Araçlar ▾"): SAHNE, SAHNEGRUP, DALIDENETIM. Sağ panelde **Sahneler** sekmesi; bayat çalışma varsa sekme adı `Sahneler ⚠n` olur.
+Menü (`Elektrik → Aydınlatma → Kumanda ve DALI`): SAHNE, SAHNEGRUP, DALIDENETIM. `Aydınlatma` şeridinin `Kumanda ve DALI` panelinde de bulunurlar. Sağ panelde **Sahneler** sekmesi; bayat çalışma varsa sekme adı `Sahneler ⚠n` olur.
 
 ## Model
 
@@ -41,7 +41,7 @@ ifadesi armatür akı çarpanı `k_i`'ye göre doğrusaldır. Grup g'deki her ar
 
 E_sahne(p) = Σ_g k_g · E_g(p),  E_g: grubun %100 düzeydeki sonucu.
 
-Her grubun sonucu (`Float32Array`, ızgara noktası başına) bir kez hesaplanır; sahne değiştirmek yalnız ağırlıklı toplamdır (anında). Test: karartılmış sahne, akı çarpanlı doğrudan hesapla nokta nokta karşılaştırılır (`tests/scenes.test.js`, `tests/scenes-ext.test.js`). Dolaylı bileşen (radyozite) geldiğinde de kaynak terimine göre doğrusaldır; **UGR doğrusal değildir**, sahne başına ayrıca hesaplanmalıdır (bu birimde UGR yok).
+Her grubun sonucu (`Float32Array`, ızgara noktası başına) bir kez hesaplanır; sahne değiştirmek yalnız ağırlıklı toplamdır (anında). Test: karartılmış sahne, akı çarpanlı doğrudan hesapla nokta nokta karşılaştırılır (`tests/scenes.test.js`, `tests/scenes-ext.test.js`). SAHNE yalnız doğrudan bileşeni hesaplar. Dolaylı bileşen `RADYOZITE` ile bulunur; o da kaynak terimine göre doğrusaldır ve kontrol grupları ayrı çözülebilir (bkz. [radiosity](radiosity.md)). **UGR doğrusal değildir**, sahne başına ayrıca hesaplanmalıdır (bu birimde UGR yok).
 
 İstatistikler: Eort = ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort, g2 = Emin / Emax (TS EN 12464-1 tanımları; FOTOMETRİ ile aynı).
 

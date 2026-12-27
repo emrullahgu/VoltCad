@@ -14,6 +14,7 @@
 import { assignmentRows, allocate, sanitizeIdent, usedRow, stationByUid } from '../plc.js';
 import { writeXlsx, toCsv } from '../xlsx.js';
 import { N_, t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { leadNum } from '../leadnum.js';
 import { pctOut } from '../i18nout.js';
 // Kural / tür / öncelik tabloları Türkçe veri olarak kalır (N_ ile işaretli); alarm listesine (CSV/XLSX çıktısı) yazılırken tOut ile çevrilir
 
@@ -56,7 +57,7 @@ export const DEFAULT_RULES = Object.freeze([
 ]);
 
 const str = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
-const num = (v, lo, hi, def) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+const num = (v, lo, hi, def) => { const n = typeof v === 'number' ? v : leadNum(v, { start: true }); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
 const KINDS = ['DI', 'DO', 'AI', 'AO'];
 /** Türkçe harfleri sadeleştirip büyük harfe çevirir (kural eşleşmesi için) */
 export const fold = (s) => String(s ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');

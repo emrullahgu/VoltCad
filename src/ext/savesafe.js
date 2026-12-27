@@ -13,6 +13,7 @@ import { registerCommand, registerAction, registerSysvar, registerInit, getSysva
 import { encodeVcadIdle } from '../vcadfile.js';
 import { newSessionKey, autosaveDue, recoveryRows, recoveredName, fmtSize, SAVETIME_DEFAULT, SAVETIME_MAX, shouldAutoOpen, seenAfterShow, parseSeen } from '../savesafe.js';
 import { ipcMessage } from '../ipcmsg.js';
+import { storageState } from '../storageready.js';
 import { t } from '../i18n.js';
 
 const NS = 'savesafe';
@@ -91,6 +92,8 @@ registerInit((H) => {
   // kayıtta .bak yedeği alınamadı (salt okunur / başka programda açık .bak): çizim kaydedildi, kullanıcı uyarılır
   try {
     D.onExternalChange?.((ev) => {
+      // işletim sistemi kapanıyor: kurtarma deposu kapalıysa filetabs.js yazamaz, son iş .sv$'a yazılır
+      if (ev?.kind === 'flush' && storageState() !== 'ready' && H.modelDoc?.dirty && hasWork(H.modelDoc)) writeNow();
       if (ev?.kind !== 'backup-failed') return;
       setTimeout(() => toast(t('.bak yedeği alınamadı ({error}): {bak} — çizim yine de kaydedildi.', { error: ev.error || '?', bak: ev.bak || '?' }), true), 1500);
     });

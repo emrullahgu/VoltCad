@@ -4,5 +4,5 @@
   "ısıl kontrol yapılamadı": "熱的チェックを実行できません",
   "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "ランプ セットが{n}個あります。すべてのセット（{flux} lm）を使用しました",
   "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "ランプ セットが{n}個あります。セット{k}（{flux} lm）を使用しました",
-  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "HARMONIKウィンドウに不完全な行があります（{list}）: 高調波負荷が完全には分からないため、Izは上限値にすぎません — 未確認"
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "HARMONIKウィンドウに不完全な行があります（{list}）: 高調波負荷が完全には分からないため、Izは上限値にすぎません — 確認できません"
 }

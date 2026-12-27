@@ -8,7 +8,7 @@ import {
   viewDir, targetInfo, basisFromMatrix, cubeLayout, hitTest, interpDir, easeInOut, animDuration, dragOrbit, compassDir,
   nearestTarget, homePose, viewCubeTheme, faceFill, isDarkRgb, COMPASS,
 } from '../viewcube.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 
 // ---------------------------------------------------------------- tercihler (kullanıcı başına, tarayıcıda)
 const PREF_KEY = 'voltcad.viewcube';
@@ -342,7 +342,7 @@ registerCommand(['NAVVCUBE', 'VIEWCUBE', 'GORUNUMKUPU', 'GÖRÜNÜMKÜPÜ', 'GKU
 registerMenuItem({ label: t('3B: Görünüm küpü (NAVVCUBE)'), kbd: 'NAVVCUBE', run: () => getHost()?.editor.run('NAVVCUBE') });
 
 registerTool('navvcube', (ed) => {
-  const text = () => t('NAVVCUBE — Görünüm küpü {v}:  A=Aç (ON) / K=Kapat (OFF) / P=Pusula: {v1}', { v: prefs.on ? t('AÇIK') : t('KAPALI'), v1: prefs.compass ? t('Açık') : t('Kapalı') })
+  const text = () => t('NAVVCUBE — Görünüm küpü {v}:  A=Aç (ON) / K=Kapat (OFF) / P=Pusula: {v1}', { v: prefs.on ? t('AÇIK') : t('KAPALI'), v1: prefs.compass ? t('Açık') : tc('ayar', 'Kapalı') })
     + t(' / B=Boyut: {v} / H=Ana görünüm / G=Geçerli görünümü ana görünüm yap', { v: SIZES[prefs.size].name });
   const set = (fn, msg) => { fn(); savePrefs(); applyPrefs(); ed.finishTool(msg()); };
   const withViewer = async (fn) => {

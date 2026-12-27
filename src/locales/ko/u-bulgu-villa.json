@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "서지보호장치(SPD) Type {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "부하 종류와 접지 계통에 맞는 누전차단기 형식을 선정하십시오",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: 발전을 0으로 가정했습니다(가장 불리한 부하 조건). 발전 및 충전 상태는 GESBAGLANTI로 계산합니다",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "GESDC의 AC 계통은 {sys}, 프로젝트는 {proj}입니다: TT 검토를 수행할 수 없습니다 — GESDC 창의 \"시스템\" 필드를 수정하십시오",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "발전 또는 충전 전류가 간선 보호 정격을 초과합니다",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "인버터 전류에 맞게 간선 보호장치와 케이블을 키우거나 인버터 / 충전 전력을 제한하십시오",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — 전류 {I} A > 보호 In = {In} A"
+}

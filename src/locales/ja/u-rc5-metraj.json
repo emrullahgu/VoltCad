@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "幹線系統図 — 左上隅を指定",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "単線結線図内の記号は材料として集計していません: {n} 個。これらの機器は盤リストから集計されます。",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "単線結線図内の記号は材料として集計していません: {n} 個（{list}）。これらの機器は盤リストから集計されます。図にあって盤リストにないものは手動で追加してください。",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "警告: 単線結線図の画層にある {n} 個の記号が、プログラムが作図した図のものか判別できませんでした。数量集計に含めています。盤の行との二重計上を確認してください。"
 }

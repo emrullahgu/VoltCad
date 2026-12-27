@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 aus der Netz-Kurzschlussberechnung, KISADEVRE)",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: Das Störlichtbogen-Etikett in der Zeichnung nennt {was} cal/cm²; für die Schiene gibt es derzeit kein gültiges Ergebnis — Etikett nicht prüfbar",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: Das Störlichtbogen-Etikett in der Zeichnung ist veraltet — es nennt {was} cal/cm², das aktuelle Ergebnis ist {now} cal/cm². Etikett löschen und mit ARKETIKET neu platzieren",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: Abschaltung in {v2} < 0,1 s — keine Daten zur Durchlassenergie (I²t); der Wert Icw²·tcw = {icw} A²s der Stromschiene ist mit Herstellerdaten zu prüfen",
+  "ağ {ik} kA": "Netz {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "Das Netzmodell enthält {n} weitere Quelle(n): Der Transformatorverlust umfasst nur den Projekttransformator; Anteil und Verluste der übrigen Quellen fehlen in der Summe",
+  "Ark parlaması etiketi": "Störlichtbogen-Etikett",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "Störlichtbogen-Etikett in der Zeichnung stimmt nicht mit dem Berechnungsergebnis überein",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "Etikett löschen und mit ARKETIKET neu platzieren",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Ik-Werte veraltet: Verteiler {panel} hat jetzt Ik max {max}, Ik min {min}. Im TCC-Fenster mit „Ik übernehmen“ aktualisieren; Selektivitäts- und Kabelergebnisse beruhen auf dem alten Strom",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "Die Tabelle zeigt nur die Kette des Projekttransformators. Im Netzmodell gibt es weitere Quellen: Ausschaltvermögen und Selektivität wurden mit dem größten Strom aller Betriebsarten geprüft (Wert „Netz“, KISADEVRE)."
+}

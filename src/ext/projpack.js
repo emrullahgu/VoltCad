@@ -85,7 +85,7 @@ registerPackPart({
 });
 registerPackPart({
   key: 'book', label: t('Rapor kitabı (RAPORLAR şablonları)'), section: 'reports', order: 40, defaultOn: false,
-  available: () => { try { return selectedForms().length ? true : t('rapor şablonu yok'); } catch { return t('rapor şablonu yok'); } },
+  available: () => { try { return selectedForms().length ? true : t('rapor seçilmedi (RAPORLAR)'); } catch { return t('rapor şablonu yok'); } },
   build: async (ctx) => [{ name: `${ctx.base}_raporlar.pdf`, data: (await makeBook(ctx.host, { drawings: false })).bytes, mime: 'application/pdf', title: tOut('Rapor kitabı') }],
 });
 registerPackPart({

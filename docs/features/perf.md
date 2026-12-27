@@ -69,3 +69,25 @@ Bağımsız gözden geçirme ölçümü (Node, 126 107 öğelik sentetik DXF, `t
 **Komutla toplu düzenleme** (200 bin nesne, 67 bin seçili; dolu makinede duvar saati, ilk kareye kadar): MOVE / COPY / ROTATE sürükleme önizlemesi 10 kare 0,07–0,17 sn; ikinci noktadan sonra 6–9 sn; SİL 4,3 sn, geri al 1,1–3,7 sn. İşlemci süresi (`tools/perf/islem.mjs`, 60 bin nesne): taşı 2,0–2,6, kopyala 2,5–2,7, sil 1,1–1,2, geri al 0,5–1,3 sn. Süre nesne kopyası, ilkel üretimi ve geri alma kaydına dağılmıştır; tek bir darboğaz kalmadı.
 
 **Kalan sınırlar:** Elle kayıt (DXF, .vcad) ve `doc.load` ana iş parçacığındadır; büyük çizimde pencere bu süre boyunca yanıt vermez. Uzak görünümde tam çizimin toplam işi azalmadı (dilimlendiği için biraz uzayabilir): kesin görüntü 200 binde ~2 sn, 500 binde ~4 sn sonra gelir. 200 bin nesnelik DXF'in işçideki ayrıştırması ~14 sn'dir (libredwg) ve değişmedi. Bellek azalmadı. Pafta görünümünde bölge yaması yoktur. Süreler Node + yazılımsal raster içindir; Electron/GPU'da ve gerçek müşteri çizimlerinde ölçülmedi.
+
+## Büyük proje
+
+60 pano, 3000 devre, 12 bin sembol, 3000 etiketli güzergâh; çizim DXF'ten açılmış gibi (güzergâhın devresi etiketinden bulunur). Süreler Node'da, profil kaydı açıkken ölçüldü; tarayıcı yerleşimi ve boyama dahil değildir.
+
+| İşlem | Önce | Sonra |
+|---|---|---|
+| BOYUTLANDIR sonucu CSV | 41,9 sn | 3,7–4,0 sn |
+| KURALDENETIM (yalnız cetvel) | 5,3 sn | 1,4–1,7 sn |
+| KURALDENETIM yinelenince (yük akışı, harmonik ağ, dengesiz akış açık) | 7,2–9,9 sn | 1,7–2,1 sn |
+| ONKONTROL · TESISATDENETIM | 4,2 · 3,6 sn | 1,4–1,9 · 1,1 sn |
+| PANO penceresi art arda iki kez açılır · tuş başına | 3,3 · 0,16 sn | 0,7 · 0,06 sn |
+| Çizim temizliği (100 bin çizgi) | 3,6–6,3 sn | 2,1 sn |
+| Etüt sekmeleri açıkken yığın · çizim kapanınca | 691 · 597 MB | 372 · 103 MB |
+
+- **Sayı yazımı:** seçenekli `toLocaleString` her çağrıda yeni biçimleyici kurar. Satır ya da aday başına sayı yazan kod `localeNum()` (`src/i18n.js`) kullanır; yazı aynıdır.
+- **Güzergâhın devresi:** kutusu en yakın etiketten uzak olan etikette parçalara bakılmaz. Çok pano birden güncellenirken çizim bir kez okunur (`drawingSnap`).
+- **Etüt önbelleği:** yük akışının birkaç modu ve harmonik ağın taramalı / taramasız sonucu birbirini silmez; başka çizim yüklenince önbellek ve gizli sekmenin tablosu bırakılır (`src/ui/studytab.js`). Anahtar çizim nesnesini, metin dillerini, katalog sürümünü ve (harmonik ağda) `HARMONIK` girdisini de içerir: bunlardan biri değişince sonuç yeniden hesaplanır.
+- **Uzun tablolar:** yük akışı ve dengesiz akış tabloları 200'er satır kurulur; kalanı kaydırınca ya da son satırdaki düğmeyle eklenir.
+- **Canlı kural denetimi:** son denetim 0,3 sn'den uzun sürdüyse yeniden denetim, süresinin 4 katı (en çok 15 sn) düzenleme yapılmayınca başlar. O ana dek eski bulgular `MESAJLAR` paletinde işaretlidir.
+
+Süre değil işlem sayısı sınanır: `tests/hiz-islem.test.js`, `tests/hiz-etut.test.js`. **Kalan:** harmonik ağın frekans taraması bu projede ilk açılışta ve her değişiklikten sonra ~2 sn, dengesiz akış ~1,5 sn sürer; ikisi de ana iş parçacığındadır.

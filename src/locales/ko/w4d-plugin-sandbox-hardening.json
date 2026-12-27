@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "사용자가 승인하지 않았습니다: {permission}",
   "yanıt vermiyor": "응답 없음",
   "Ağ isteği engellendi: {method} {url} ({reason})": "네트워크 요청이 차단되었습니다: {method} {url}({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "응답 없음: {s}초 동안 하트비트가 없어 플러그인이 중지되었습니다(무한 루프 또는 멈춤일 수 있음)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "응답 없음: {s}초 동안 하트비트가 없어 플러그인이 중지되었습니다(무한 루프 또는 멈춤일 수 있음)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name}이(가) 응답하지 않아 중지되었습니다({s}초)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "이 플러그인의 네트워크 액세스가 꺼져 있습니다(플러그인 관리자 → 네트워크)",
   "Amaç: {purpose}": "목적: {purpose}",

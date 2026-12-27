@@ -2,7 +2,7 @@
 //   PROXYSHOW (sistem değişkeni)   0 gösterme, 1 kayıtlı grafiği göster (varsayılan), 2 yalnız sınır kutusu
 //   PROXYBILGI / PROXYINFO         çizimdeki proxy ve özel nesneler: sınıf, uygulama, izinler
 // Açılışta PROXYNOTICE = 1 ise (src/ext/lossreport.js) hangi uygulamadan kaç nesne olduğu komut satırında bildirilir (engellemez).
-import { registerCommand, registerAction, registerSysvar, getSysvar, registerLoadHook, registerTxHook, registerExploder, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerSysvar, getSysvar, registerLoadHook, registerNativeHook, registerTxHook, registerExploder, getHost } from '../ext-api.js';
 import './dxfpass.js'; // yükleme kancası sırası: ham varlıklar önce eklenir
 import './lossreport.js'; // PROXYNOTICE
 import { proxyDisplay, rebuildProxies } from '../proxy/display.js';
@@ -28,6 +28,8 @@ registerSysvar('PROXYSHOW', {
   },
 });
 
+// DWG'den okunamayan nesnelerin sayısı .vcad'den sonra da kayıp raporunda kalır
+registerNativeHook({ key: 'proxyloss', save: (doc) => doc?.proxyLoss || undefined, load: (doc, d) => { const n = (v) => (v > 0 && Number.isFinite(v) ? Math.trunc(v) : 0), ent = n(d?.ent), obj = n(d?.obj); doc.proxyLoss = ent || obj ? { ent, obj } : null; } });
 registerLoadHook((db, doc) => {
   // DXF: ham varlıklar bloklara ana tarafta, eklemeler çizildikten sonra girer; işçi ilkelleri PROXYSHOW = 1 varsayar
   rebuildProxies(doc);

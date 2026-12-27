@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "Nothing to undo at this prompt. Finish the command first to undo earlier commands.",
+  "Değer gerekli.": "Requires a value.",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "Could not undo: undo is turned off (to turn it on: UNDO → C → A)"
+}

@@ -26,7 +26,7 @@ Kalıp: "denetle → raporla → onar" (ezdxf `src/ezdxf/audit.py`, MIT — yaln
 | `LAYTRANS`, `KATMANCEVIR` | Standart dışı katmanları standart katmanlara eşleyip toplu çevirir |
 | `STANDARDSVIOLATION`, `STANDARTBILDIRIM` | Canlı bildirimi aç / kapa |
 
-Komutlar "Araçlar ▾" menüsünde de bulunur.
+`STANDARDS` ve `CHECKSTANDARDS` **Biçim**, `LAYTRANS` **Biçim → Katman araçları** menüsünde de bulunur. Canlı bildirim menüde yoktur; komutla ya da `STANDARDS` penceresinden açılır.
 
 ## Standart kaynakları
 1. **`.vcstd`** (VoltCAD standardı, JSON). Biçimi aşağıdadır.

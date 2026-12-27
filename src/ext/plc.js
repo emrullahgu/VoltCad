@@ -334,7 +334,7 @@ async function assignDialog() {
       picks.set(c, sel2);
       return h('tr', {}, h('td', {}, c.device), h('td', { class: 'muted' }, linked.has(c.device) ? t('zaten bağlı noktası var') : ''), h('td', {}, sel2));
     });
-    f.append(h('h2', {}, `PLCATA — ${cands.length} cihaz`),
+    f.append(h('h2', {}, 'PLCATA — ' + tn('{n} cihaz', cands.length)),
       h('p', { class: 'muted' }, t('Her cihaz için tipik seçin; sinyaller uygun türdeki kartın ilk boş kanalına atanır (aynı sembol varsa atlanır). Sembol deseni: '), m.settings.nameTpl),
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('İstasyon'), stSel),
       h('div', { style: 'max-height:50vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:12px' }, h('tr', {}, h('th', {}, t('Cihaz')), h('th', {}, ''), h('th', {}, t('Tipik'))), ...rows)),
@@ -535,7 +535,7 @@ export function reportSection(D, ctx = {}) {
     D.table([{ t: tOut('Raf.Yuva'), w: 16 }, { t: tOut('Tür'), w: 12 }, { t: tOut('Kanal'), w: 12, align: 'right' }, { t: tOut('Sinyal'), w: 16 }, { t: tOut('Adres aralığı'), w: 60 }, { t: 'DT', w: 18 }],
       cards.map((c) => [`R${c.rack}.S${c.slot}`, c.kind, CARD_KINDS[c.kind].io ? String(c.channels) : '', c.sigType, cardRange(c, alloc), c.dt]), { pt: 7.2 });
     const k = cap[s.uid] || {};
-    D.para(Object.entries(k).map(([kind, v]) => tOut('{kind}: {used}/{total} kullanılıyor, yedek {v} %', { kind, used: v.used, total: v.total, v: fmt1(v.total ? ((v.total - v.used) / v.total) * 100 : 0) })).join(' · ') || tOut('G/Ç kartı yok'), 8);
+    D.para(Object.entries(k).map(([kind, v]) => tOut('{kind}: {used}/{total} kullanılıyor, yedek %{v}', { kind, used: v.used, total: v.total, v: fmt1(v.total ? ((v.total - v.used) / v.total) * 100 : 0) })).join(' · ') || tOut('G/Ç kartı yok'), 8);
   }
   if (alloc.conflicts.length) ctx.issues?.push(tnOut('PLC: {n} adres aralığı çakışması', alloc.conflicts.length));
 }

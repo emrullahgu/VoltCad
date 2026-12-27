@@ -1,7 +1,7 @@
 {
   "// grup": "w4b-road-luminance — EN 13201-3 yol yüzeyi parıltısı (src/road/en13201-3.js)",
-  "Bakım katsayısı 0 ile 1 arasında olmalı": "Maintenance factor must be between 0 and 1",
-  "Bakım katsayısı verilmedi, MF = 1 alındı": "No maintenance factor given, MF = 1 assumed",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "Maintenance factor must be between 0 and 1",
+  "Bakım faktörü verilmedi, MF = 1 alındı": "No maintenance factor given, MF = 1 assumed",
   "Gözlemci yönü +1 ya da −1 olmalı": "Observer direction must be +1 or −1",
   "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "The observer direction array has {n} entries; it must equal the number of carriageways ({m})",
   "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "Observer height and distance must be positive",

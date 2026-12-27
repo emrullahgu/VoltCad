@@ -1,3 +1,4 @@
+import { blockRefName } from './blockref.js';
 import { uL, UNIT_NAMES } from './units.js';
 import { insXY } from './ocs.js';
 import { CadDocument, transformEntity } from './document.js';
@@ -7,6 +8,7 @@ import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
 import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
+import { trackSave, watchSaveFailures } from './savefail.js';
 import { ACI } from './colors.js';
 import { cleanMText } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
@@ -14,15 +16,15 @@ import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNA
 import { tess, translate } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
-import { lumenCalc, LUX_PRESETS } from './lighting.js';
+import { lumenCalc, LUX_PRESETS, luxPresetIndex } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { layoutPage } from './plot/layoutpage.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, panelNames, routeLabels, labelKey } from './electrical.js';
-import { commitWithPanels, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
+import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -57,7 +59,9 @@ import { followUiLang } from './ext/language.js';
 import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
-import { undoKey } from './cmdundo.js';
+import { undoKey, redoKey } from './cmdundo.js';
+import { planTextHeight, noteHeight } from './schemsize.js';
+import { isLispLine, giveLispPoint } from './cmdline/lispline.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
 import { leaveSpace, recallView, packView, applyView, openedView } from './layout/spaceview.js';
@@ -73,13 +77,14 @@ import { serialQueue } from './openqueue.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
 import { ownsActivation } from './ui/focus.js';
-import { adoptCurrent, vcadCurrent } from './props/current.js';
+import { adoptCurrent, vcadCurrent, bindTextSize } from './props/current.js';
+import { textSpot, textBox } from './light/textspot.js';
 import * as i18n from './i18n.js';
 import { shownCommand } from './cmdnames.js';
 import { createDropQueue } from './dropqueue.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { needStorage, storageState } from './storageready.js';
-import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, ensureLanguage, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, ensureLanguage, parseNum, fmtNumOut, unpackMessage, tcOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { blockNameError } from './block/core.js';
 import { girilen, sayi } from './karar.js';
 import { csvRow, csvCellQ } from './csvout.js';
@@ -215,6 +220,7 @@ const app = {
   symbolAutoLayer: true,
   activeSymbol: null,
 };
+bindTextSize(app); // TEXTSIZE çizimle saklanır
 const editor = new Editor(app);
 setHost({
   app, editor, renderer, get doc() { return editor.doc; }, get modelDoc() { return doc; }, h, $, openDlg, toast, fmt,
@@ -270,14 +276,14 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('Resim / PDF altlığı ekle…'), kbd: 'IMAGE', run: () => editor.run('IMAGE') },
   { label: t('Koordinat dosyası (CSV / TXT)…'), run: () => importDialog('.csv,.txt', [{ name: t('Koordinat'), extensions: ['csv', 'txt'] }]) },
   { label: t('LISP / DCL yükle (.lsp, .dcl)…'), kbd: 'APPLOAD', run: () => importDialog('.lsp,.dcl', [{ name: 'AutoLISP / DCL', extensions: ['lsp', 'dcl'] }]) },
-  { label: t('Script çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]) },
+  { label: t('Betik çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD betiği'), extensions: ['scr'] }]) },
 ]), btnSave, menu(btnExport, [
   { label: t('Farklı kaydet (biçim seç)…'), kbd: 'Ctrl+Shift+S', run: () => saveDxf(true) },
   { label: t('DXF 2018 olarak kaydet…'), run: () => saveDxf(true, 'dxf2018') },
   { label: t('DXF 2004 olarak kaydet…'), run: () => saveDxf(true, 'dxf2004') },
   { label: t('VoltCAD projesi (.vcad) — kayıpsız…'), run: () => saveDxf(true, 'vcad') },
   { label: t('DXF R12 (eski yazılımlar için)…'), run: () => saveDxf(true, 'dxfr12') },
-  { label: t('SVG (vektörel)'), run: exportSvgFile },
+  { label: t('SVG (vektörel)'), run: () => exportSvgFile() },
   { label: t('PNG — tüm çizim'), run: () => exportPng(false) },
   { label: t('PNG — mevcut görünüm'), run: () => exportPng(true) },
   { label: t('Ölçekli PDF / yazdır…'), kbd: 'Ctrl+P', run: () => editor.run('PLOT') },
@@ -300,8 +306,8 @@ if (EXT.menu.length) {
   btnExt.classList.add('tb-tools');
   $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: shownCommand(it.kbd), run: () => { it.run(); canvas.focus(); } }))));
 }
-const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => editor.run('U'));
-const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => editor.run('redo'));
+const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => undoKey(editor));
+const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => redoKey(editor));
 $('#editGroup').append(btnUndo, btnRedo);
 
 const toggles = {
@@ -401,12 +407,12 @@ $('#cmdForm').addEventListener('submit', async (e) => {
   const v = $('#cmdInput').value;
   $('#cmdInput').value = '';
   const s = v.trim();
-  if (s.startsWith('(') || /^![^\s]+$/.test(s)) {
+  if (isLispLine(editor, s)) {
     // AutoCAD gibi: komut satırında LISP ifadesi; etkin araç nokta bekliyorsa sonuç nokta olarak verilir
     try {
       const r = await oneUndo('LISP', () => lisp.evalString(s.startsWith('!') ? s.slice(1) : s));
-      if (editor.tool && Array.isArray(r) && r.length >= 2 && r.every((x) => typeof x === 'number' || typeof x === 'bigint')) editor.tool.onPoint?.([Number(r[0]), Number(r[1])]);
-      else if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
+      if (giveLispPoint(editor, r)) return;
+      if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
       else lispPrint('\n' + lispShow(r));
     } catch (err) { if (err.lispUser || err.lispCancel) return; lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(t('LISP hatası: {msg}', { msg: err.message }), true); }
     return;
@@ -479,7 +485,7 @@ window.addEventListener('keydown', (e) => {
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a', 'f'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
-  if (ur) { e.preventDefault(); if (ur === 'redo') editor.run('redo'); else undoKey(editor); return; }
+  if (ur) { e.preventDefault(); if (ur === 'redo') redoKey(editor); else undoKey(editor); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
@@ -594,8 +600,8 @@ async function loadBuffer(name, buffer, path = null) {
     const cyc = (res.db.warnings || []).filter((w) => w?.code === 'blockCycle'); // src/parsecore.js blockCycles
     if (cyc.length) {
       const list = cyc.slice(0, 3).map((w) => w.blocks.slice(0, 6).join(' → ') + (w.blocks.length > 6 ? ' → …' : '') + ' → ' + w.blocks[0]).join('; ');
-      console.warn('Döngüsel blok başvurusu', cyc);
-      toast(tn('{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi', cyc.length, { n: cyc.length, list }), true); // src/geometry.js inBlockChain
+      console.warn('Döngüsel blok referansı', cyc);
+      toast(tn('{n} döngüsel blok referansı: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi', cyc.length, { n: cyc.length, list }), true); // src/geometry.js inBlockChain
     }
   } catch (err) {
     console.error(err);
@@ -687,7 +693,7 @@ async function importCoords(name, text) {
   ensureDrawing();
   const r = importPoints(text, res0);
   if (!r.count) { toast(t('Koordinat satırı bulunamadı'), true); return; }
-  doc.addEntities(`Koordinat: ${name}`, r.entities);
+  doc.addEntities(t('Koordinat: {name}', { name }), r.entities);
   renderLayers(); renderer.zoomExtents();
   toast(t('{count} nokta eklendi', { count: r.count }));
 }
@@ -794,10 +800,11 @@ function downloadRaw(name, data, type) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+watchSaveFailures(window, (...a) => toast(...a)); // yakalanmayan kayıt hatası (trackSave) söylenir
 async function saveBlob(name, data, type, filters) {
   if (desktop) {
     const bytes = typeof data === 'string' ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere(), ...(doc._damaged && app.filePath ? { keep: app.filePath } : {}) }); // Ü2.8: .bak
+    const p = await trackSave(() => desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere(), ...(doc._damaged && app.filePath ? { keep: app.filePath } : {}) })); // Ü2.8: .bak
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
@@ -811,18 +818,21 @@ const saver = createSaver({ get doc() { return doc; }, app, desktop, EXT, h, ope
   vcadPack: () => encodeVcad(vcadData()), platformSave: (o) => platformSave(o), download: (...a) => downloadRaw(...a),
   updateTitle: () => updateTitle(), pushRecent: (p) => pushRecent(p),
   hold: (work) => holdTabs(work, { hard: true }), // kayıt sürerken sekme değişmez (yarıda kalan kayıt başka çizimin yolunu / durumunu yazmasın)
+  hasProject: () => !!EXT.fileTabs?.hasProject?.(),
   saved: (o) => EXT.fileTabs?.saved?.(o) });
 const saveDxf = (saveAs = false, format = null) => EXT.viewerOpen ? Promise.resolve(false) : saver.save({ saveAs, format });
-async function exportSvgFile() {
+const exportSvgFile = () => trackSave(exportSvgRaw);
+async function exportSvgRaw() {
   const svg = exportSvg(doc, { darkBg: renderer.darkBg });
   if (desktop) { const p = await desktop.saveFile({ defaultName: baseName() + '.svg', data: svg, filters: [{ name: 'SVG', extensions: ['svg'] }] }); if (p) toast(t('Kaydedildi: {path}', { path: p })); }
   else download(baseName() + '.svg', svg, 'image/svg+xml');
 }
-async function exportPng(currentView) {
+const exportPng = (currentView) => trackSave(() => exportPngRaw(currentView));
+async function exportPngRaw(currentView) {
   busy(true, t('Görüntü oluşturuluyor…'));
   await new Promise((r) => setTimeout(r, 20));
-  const c = renderImage(renderer, { view: currentView ? renderer.view : null, darkBg: renderer.darkBg });
-  busy(false);
+  let c;
+  try { c = renderImage(renderer, { view: currentView ? renderer.view : null, darkBg: renderer.darkBg }); } finally { busy(false); }
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
   if (desktop) { const p = await desktop.saveFile({ defaultName: baseName() + '.png', data: new Uint8Array(await blob.arrayBuffer()), filters: [{ name: 'PNG', extensions: ['png'] }] }); if (p) toast(t('Kaydedildi: {path}', { path: p })); }
   else download(baseName() + '.png', blob);
@@ -831,7 +841,7 @@ function printDrawing() {
   if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const c = renderImage(renderer, { maxPx: 5000, darkBg: false });
   if (desktop?.printImage) {
-    desktop.printImage(c.toDataURL('image/png'), baseName()).then((r) => toast(r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi')), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
+    desktop.printImage(c.toDataURL('image/png'), baseName(), c.width >= c.height).then((r) => toast(r?.busy ? t('Önceki yazdırma bitmedi: açık yazdırma penceresini kapatıp yeniden deneyin') : r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi'), !!r?.busy), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
     return;
   }
   if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
@@ -1000,9 +1010,7 @@ async function attachImage(name, buffer, ext) {
   }
   if (doc !== target) { toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true); return; }
   app.pendingImage = { src, w, h: hh, name, pxWorld };
-  if (!doc.layers.has('ALTLIK')) { doc.addLayer('ALTLIK', '#808080'); renderLayers(); }
-  editor.currentLayer = 'ALTLIK';
-  editor.run('imageplace');
+  editor.run('imageplace'); // ALTLIK katmanı resim yerleşince açılır; geçerli katman değişmez
   const cutNote = ' — ' + t('Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.');
   toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) + (cut ? cutNote : '') : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }) + (cut ? cutNote : ''), cut);
 }
@@ -1018,7 +1026,7 @@ app.lightDialog = (ring) => {
   openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' });
     const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; upd(); } });
-    const preset = h('select', { onchange: (e) => { const v = +e.target.value; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v]) => h('option', { value: String(v), selected: v === st.E }, v ? `${l} — ${v} lx` : l)));
+    const preset = h('select', { onchange: (e) => { const [l, v] = LUX_PRESETS[e.target.selectedIndex] || []; st.room = l; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v], i) => h('option', { value: String(v), selected: i === luxPresetIndex(st.E, st.room) }, v ? `${l} — ${v} lx` : l)));
     const eIn = inp('E');
     const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, symText(n))));
     const g = h('div', { class: 'prop-grid' });
@@ -1048,12 +1056,12 @@ app.lightDialog = (ring) => {
       if (!doc.layers.has('E-HESAP')) doc.addLayer('E-HESAP', '#00ff7f');
       const sz = st.size / toM;
       const ents = res.points.map(([x, y]) => ({ type: 'INSERT', layer: L, colorIndex: 256, name: st.sym, insertionPoint: { x, y, z: 0 }, xScale: sz, yScale: sz, zScale: sz, rotation: 0, columnCount: 1, rowCount: 1 }));
-      let cx = 0, cy = 0; for (let i = 0; i < ring.length; i += 2) { cx += ring[i]; cy += ring[i + 1]; } cx /= ring.length / 2; cy /= ring.length / 2;
       const th = 0.18 / toM;
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
-      ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1,
-        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P') });
-      doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
+      const text = [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P'), [cx, cy] = textSpot(ring, ...textBox(text, th)); // L biçimli odada da odanın içinde
+      ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, text });
+      const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
+      try { EXT.lightLabel?.(doc, ids.at(-1), ids.slice(0, -1), ring, { cmd: 'AYD', name: st.room || t('Oda') }); } catch (err) { console.warn('AYD', err); } // yazının dayandığı armatürler ve oda (staleLabels)
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));
       resolve(true); close();
@@ -1105,7 +1113,7 @@ function renderLayoutTabs() {
   const ls = doc.layouts || [];
   layoutBar.classList.toggle('hidden', !app.fileName);
   const on = !!renderer.layout;
-  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!on ? ' active' : ''), 'data-i': -1, onclick: () => { if (renderer.layout) setLayout(-1); } }, t('Model')),
+  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!on ? ' active' : ''), 'data-i': -1, onclick: () => { if (renderer.layout) setLayout(-1); } }, tc('sekme', 'Model')),
     ...ls.map((L, i) => h('button', { class: 'ltab' + (on && app.layoutIndex === i ? ' active' : ''), 'data-i': i, draggable: 'true', title: tn('{n} pencere', L.viewports.length), onclick: () => { if (renderer.layout?.L === L) app.leaveMspace?.(); else setLayout(i); } }, L.name)),
     h('button', { class: 'ltab', title: t('Yeni pafta (LAYOUTNEW)'), onclick: () => app.layoutNew() }, '+'));
 }
@@ -1181,7 +1189,7 @@ app.xattach = async () => {
     const ren = (e) => {
       const x = structuredClone(e);
       x.layer = x.layer === '0' ? '0' : ln(x.layer);
-      if ((x.type === 'INSERT' || x.type === 'DIMENSION') && x.name) x.name = bn(x.name);
+      if (blockRefName(x)) x.name = bn(x.name);
       if (x.attribs) x.attribs = x.attribs.map(ren);
       return x;
     };
@@ -1273,7 +1281,7 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
     let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
     const meta = panelProject.meta || {};
     const vps = vpOn.checked && app.makeViewport ? [app.makeViewport([25, 71, W - 15, H - 15])] : []; // antetin üstündeki alan
-    const ents = layoutFrame(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value.trim(), OLCEK: vps.length ? scaleText(vps, unitMmModel(null)) : '', TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tOut('dikey') : tOut('yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
+    const ents = layoutFrame(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value.trim(), OLCEK: vps.length ? scaleText(vps, unitMmModel(null)) : '', TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tcOut('kâğıt', 'dikey') : tcOut('kâğıt', 'yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
     addLayout(doc, { name: nm.value.trim(), min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: vps }, { lead: editor.doc, refresh: layoutsChanged });
     resolve(true); close();
     setLayout(doc.layouts.length - 1);
@@ -1436,7 +1444,7 @@ app.circuitAssign = async () => {
   for (const e of ents) { const t = typeKey(e); const r = types.get(t.key) || { ...t, n: 0 }; r.n++; types.set(t.key, r); }
   // önerilen devre no: seçimdeki ortak değer ya da panonun bir sonraki boş numarası
   const common = (tag) => { const v = new Set(ents.map((e) => getAttr(e, tag) || '')); return v.size === 1 ? [...v][0] : ''; };
-  const nextNo = (pn) => { const used = new Set([...pn.circuits.map((c) => String(c.no)), ...[...collectCircuits(doc).circuits.values()].filter((c) => c.pano === pn.name).map((c) => String(c.devre))]); let k = 1; while (used.has(String(k))) k++; return String(k); };
+  const nextNo = (pn) => suggestStartNo(doc, pn, pn.name);
   const res = await openDlg((f, resolve, close) => {
     const pSel = h('select', {}, ...panelProject.list.map((p) => h('option', { value: p.name, selected: p.name === (common('PANO') || panelData.name) }, p.name)));
     const noIn = h('input', { value: common('DEVRE') || nextNo(panelByName(pSel.value) || panelData), style: 'width:80px' });
@@ -1472,6 +1480,19 @@ app.circuitAssign = async () => {
   if (!res) return;
   for (const [k, v] of res.power) symPower[k] = v;
   saveSymPower();
+  // pano yeri önce sorulur: Esc'te ne semboller ne blok tanımları (ensureAttdefs) değişmiş olur
+  let start = null, pid = null;
+  if (res.route) {
+    start = panelLocation(doc, res.pano);
+    if (!start) {
+      try {
+        const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
+        if (!p) return;
+        start = [p[0], p[1]];
+        pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
+      } catch { return; }
+    }
+  }
   // sembollere öznitelik
   const ch = [];
   for (const id of ids) {
@@ -1480,44 +1501,40 @@ app.circuitAssign = async () => {
     setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', powerText(res.power.get(typeKey(e).key)));
     ch.push({ id, before: structuredClone(before), after: e });
   }
-  const key = circuitKey(res.pano, res.devre);
+  const key = circuitKey(res.pano, res.devre); let lone = false;
   if (res.route) {
-    let start = panelLocation(doc, res.pano);
-    if (!start) {
-      try {
-        const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
-        if (!p) return;
-        start = [p[0], p[1]];
-        const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
-        if (pid != null) {
-          const pb = doc.items.get(pid).e, pe = structuredClone(pb);
-          tagPanel(doc, pe, res.pano);
-          // pano sembolünde devre numarası gösterilmez
-          ch.push({ id: pid, before: structuredClone(pb), after: pe });
-          start = insXY(pe);
-        }
-      } catch { return; }
+    let oldH = 0;
+    if (pid != null) {
+      const pb = doc.items.get(pid).e, pe = structuredClone(pb);
+      tagPanel(doc, pe, res.pano);
+      // pano sembolünde devre numarası gösterilmez
+      ch.push({ id: pid, before: structuredClone(pb), after: pe });
+      start = insXY(pe);
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
     const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
-    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) ch.push({ id, before: structuredClone(e), after: null }); }
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((isRoutePoly(e) && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) { ch.push({ id, before: structuredClone(e), after: null }); if (e.type === 'TEXT') oldH ||= e.textHeight; } } // yenilenen etiket boyunu korur
     const all = collectCircuits(doc).circuits.get(key);
+    lone = !all && ch.some((c) => isRoutePoly(c.before) && !c.after); // elle geçilmiş mevcut linye: silindiği söylenir
     const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
     if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
     const pr = panelByName(res.pano), row = pr?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
-    for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || editor.defaultTextHeight() })) ch.push({ id: newEntityId(), before: null, after });
-    toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
+    for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || oldH || noteHeight(editor, doc) })) ch.push({ id: newEntityId(), before: null, after });
+    if (!lengthUnknown(doc)) toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
+  const left = leftCircuitChanges(doc, ids, key, { newId: newEntityId, ortho: res.ortho, textHeight: noteHeight(editor, doc), keepHeight: !app.textHeight, rowOf: (p, n) => panelByName(p)?.circuits.find((c) => String(c.no) === String(n)), panels: panelProject.list.map((p) => p.name) });
+  ch.push(...left);
+  const redrawn = left.filter((c) => c.after?._circuit).map((c) => c.after._circuit), redrawnNote = redrawn.length ? t('Sembolü azalan devrelerin güzergâhı yeniden çizildi: {v}.', { v: redrawn.join(', ') }) : '';
   // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
   const pn = panelByName(res.pano);
   const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
   const synced = commitWithPanels({ project: () => panelProject, saveProject: savePanel }, doc, t('Devre ataması {key}', { key }), ch, names,
-    (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, panels: panelProject.list.map((q) => q.name) })]));
+    (pns) => { const snap = drawingSnap(doc, panelProject.list.map((q) => q.name)); return pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, snap })]); });
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
-    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} nolu devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));
-  }
+    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }) + (lone ? ` — ${t('sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)')}` : '') + (redrawnNote ? `. ${redrawnNote}` : ''));
+  } else if (redrawnNote) toast(redrawnNote);
   renderLayers();
 };
 
@@ -1572,7 +1589,7 @@ async function pickRoute(i) {
         const { a, b } = best.pc;
         let ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
         if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
-        const th = app.textHeight || editor.defaultTextHeight();
+        const th = noteHeight(editor, doc);
         const mx = (a[0] + b[0]) / 2 - Math.sin(ang) * th * 0.6, my = (a[1] + b[1]) / 2 + Math.cos(ang) * th * 0.6;
         if (!doc.layers.has('E-KABLO-ETIKET')) doc.addLayer('E-KABLO-ETIKET', '#00ffff');
         const txt = `${panelData.name}/${c.no} ${c.cable} L=${fmtNumOut(c.L, 1, { group: true })} m`;
@@ -1586,18 +1603,19 @@ async function pickRoute(i) {
   panelDialog();
 }
 function placePanel(p, mode = null) {
-  const hgt = app.textHeight || editor.defaultTextHeight();
+  const auto = app.textHeight ? null : planTextHeight(doc), hgt = app.textHeight || auto || editor.defaultTextHeight();
+  const sized = auto ? ' ' + t('Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.', { h: uL({ doc }, auto) }) : '';
   if (mode === 'boq') {
     let ents;
     try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
-    doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length })); renderer.zoomExtents();
+    doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length }) + (sized && '.' + sized)); renderer.zoomExtents();
     return;
   }
   if (mode === 'riser') {
     let out;
     try { out = riserEntities(doc, panelProject.list, p, hgt, panelProject.source); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Kolon şeması'), out.entities);
-    renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length })); renderer.zoomExtents();
+    renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length }) + (sized && '.' + sized)); renderer.zoomExtents();
     return;
   }
   let pe;
@@ -1605,7 +1623,7 @@ function placePanel(p, mode = null) {
   const { entities, res } = pe;
   doc.addEntities(t('{name} tek hat şeması', { name: panelData.name }), entities);
   renderLayers();
-  toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }));
+  toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }) + (sized && '.' + sized));
   renderer.zoomExtents();
 }
 
@@ -1913,7 +1931,7 @@ const lispHost = {
   alert: (s) => confirmDialog('LISP', s, t('Tamam')),
   getPoint: (prompt, base, ig, allowText, picking) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { picking, allowText: allowText || !!ig?.kw?.length }),
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
-  getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, ''), { strict: true }),
   get lastPoint() { return editor.lastPoint; }, set lastPoint(v) { editor.lastPoint = v; }, // LASTPOINT: komut satırı, LISP ve betik ortak
   get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
   breathe: true, // uzun LISP döngüsünde Esc işlenir
@@ -1951,7 +1969,7 @@ app.lispCommand = (name) => {
   const n = name.toUpperCase();
   if (n === 'RESUME' || n === 'RSCRIPT') { ensureDrawing(); holdTabs(scriptRun(n, () => (n === 'RESUME' ? cmdEngine.resumeScript() : cmdEngine.restartScript()))); return true; }
   if (n === 'APPLOAD' || n === 'VLIDE' || n === 'LISP') { showTab('lisp'); return true; }
-  if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]); return true; }
+  if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: t('AutoCAD betiği'), extensions: ['scr'] }]); return true; }
   if (n === 'PUBLISH') { publishLayouts(); return true; }
   if (n === 'PDFIMPORT') { importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]); return true; }
   if (!lisp.commandFn(n)) return false;
@@ -2069,7 +2087,7 @@ installDcl(lisp, {
     };
     // c.values içindeki radio cluster başlangıçları
     for (const cl of clusters) if (cl.key && c.values.has(cl.key)) c.ui.set(cl.key, c.values.get(cl.key));
-    dlg.onclose = () => { if (dlg.open) return; /* önceki pencerenin olayı (ui/dialogs.js) */ closed = true; c.ui = null; resolve(); };
+    dlg.onclose = () => { if (dlg.open) return; /* önceki pencerenin olayı (ui/dialogs.js) */ closed = true; c.ui = null; dlg.oncancel = null; resolve(); };
     dlg.oncancel = (e) => { e.preventDefault(); run('cancel', '', 1); };
     form.addEventListener('submit', (e) => { e.preventDefault(); });
     form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'INPUT') { const d = [...els.values()].find((x) => x.kind === 'button' && x.el.classList.contains('primary')); if (d) { e.preventDefault(); d.el.click(); } } });
@@ -2085,7 +2103,7 @@ const loadLispFile = (name, code, store = false) => holdTabs(evalLispFile(name, 
 async function evalLispFile(name, code, store) {
   lisp.steps = 0;
   try {
-    const r = await lisp.evalString(code);
+    const r = await oneUndo(name, () => lisp.evalString(code));
     lispPrint('\n' + t('{name} yüklendi.', { name }));
     const keep = async () => setLispLib(libUpsert(await getLispLib(), name, code));
     if (store && storageState() === 'wait') keep(); else if (store) await keep(); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
@@ -2113,7 +2131,7 @@ async function renderLisp() {
     const src = input.value.trim(); if (!src) return;
     lispPrint('\n_$ ' + src.split('\n').join('\n   '));
     lisp.steps = 0;
-    try { const r = await lisp.evalString(src); if (r !== '') lispPrint('\n' + lispShow(r)); } catch (err) { lispPrint(err.lispCancel ? '\n*' + t('İptal') + '*' : '\n; ' + t('hata: {msg}', { msg: err.message })); }
+    try { const r = await oneUndo('LISP', () => lisp.evalString(src)); if (r !== '') lispPrint('\n' + lispShow(r)); } catch (err) { lispPrint(err.lispCancel ? '\n*' + t('İptal') + '*' : '\n; ' + t('hata: {msg}', { msg: err.message })); }
     renderLisp();
   };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); run(); } });
@@ -2126,7 +2144,7 @@ async function renderLisp() {
   box.replaceChildren(
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('button', { class: 'btn small', onclick: () => importDialog('.lsp', [{ name: 'AutoLISP', extensions: ['lsp'] }]) }, t('LISP yükle…')),
-      h('button', { class: 'btn small', onclick: () => importDialog('.scr', [{ name: t('Script'), extensions: ['scr'] }]) }, t('Script çalıştır…')),
+      h('button', { class: 'btn small', onclick: () => importDialog('.scr', [{ name: t('Betik'), extensions: ['scr'] }]) }, t('Betik çalıştır…')),
       h('button', { class: 'btn small', onclick: () => loadLispFile(SAMPLE_LISP_NAME, SAMPLE_LISP, true) }, t('Örnek elektrik LISP'))),
     h('div', { class: 'section-title' }, t('Tanımlı komutlar')),
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...(cmds.length ? cmds.map((c) => h('button', { class: 'btn small', onclick: () => { runLispCmd(c.slice(2)); canvas.focus(); } }, c.slice(2))) : [h('span', { class: 'muted' }, t('Henüz yok — (defun c:AD () ...) ile tanımlayın'))])),
@@ -2139,7 +2157,7 @@ async function renderLisp() {
       h('button', { class: 'btn small', title: t('İndir'), onclick: () => saveBlob(k, lispHost.vfs.get(k), 'text/plain', [{ name: t('Dosya'), extensions: [k.split('.').pop()] }]) }, '⭳'),
       h('button', { class: 'btn small danger', title: t('Sil'), onclick: () => { lispHost.vfs.delete(k); lispHost.onVfsChange(); renderLisp(); } }, '×'))))),
     h('button', { class: 'btn small', style: 'margin-top:4px', onclick: async () => { const n = await lispHost.pickFile(''); if (n) toast(t('{name} sanal klasöre eklendi', { name: n })); } }, t('Dosya ekle…')),
-    h('p', { class: 'note' }, t('Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Dosya G/Ç yalnız bu sanal klasörde çalışır (yollar yok sayılır). DCL: dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; .dcl dosyalarını sanal klasöre ekleyin. Desteklenmeyen: vlax-*/ActiveX. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.')));
+    h('p', { class: 'note' }, t('Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Dosya G/Ç yalnız bu sanal klasörde çalışır (yollar yok sayılır). DCL: dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; .dcl dosyalarını sanal klasöre ekleyin. vlax-curve-*, vlax-get/put-property ve vla-get/put-* yalnız VoltCAD çizim nesnelerinde çalışır; dış ActiveX/COM otomasyonu desteklenmez. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.')));
 }
 /** Sanal klasör okundu mu; okunamadıysa ya da okunana dek üzerine yazılmaz. Beklerken eklenen dosya eskisini korur */
 async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.isArray(v)) for (const [k, t] of v) if (!lispHost.vfs.has(k)) lispHost.vfs.set(k, t); return true; } catch { return false; } }

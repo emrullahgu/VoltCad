@@ -139,7 +139,7 @@
   "Görselleştirme — ρ değerleri yaklaşıktır, ölçülmüş değildir. Fotometrik hesap (radyozite, oda) ρ değerini ODA tanımından alır.": "시각화 — ρ 값은 근사값이며 측정값이 아닙니다. 측광 계산(라디오시티, 실)은 ρ 값을 ODA 실 정의에서 가져옵니다.",
   "Atama": "지정",
   "Seçili nesnelere ata": "선택한 객체에 지정",
-  "Seçimden kaldır": "선택 항목에서 제거",
+  "Seçili nesnelerden kaldır": "선택한 객체에서 제거",
   "Seçili blokların tanımına ata": "선택한 블록의 정의에 지정",
   "Katman kuralı ekle / güncelle": "도면층 규칙 추가 / 업데이트",
   "Proje varsayılanı yap": "프로젝트 기본값으로 설정",

@@ -106,5 +106,6 @@
   "Tablonun üzerine yazılsın mı?": "¿Sobrescribir la tabla?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Ya existe una tabla llamada {name}. Al guardar, se sustituirá.",
   "Üzerine yaz": "Sobrescribir",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "No guardada: ya existe una tabla llamada {name}."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "No guardada: ya existe una tabla llamada {name}.",
+  "çizgi\u0004Düz": "Recta"
 }

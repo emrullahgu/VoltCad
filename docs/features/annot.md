@@ -54,6 +54,11 @@ Bağlama önceliği (aynı uzaklıkta): end → mid → cen → qua → nod → 
    - Açıda yay konumu köşenin yer değiştirmesiyle taşınır.
 3. **Bağlı nesne silindi** ya da nokta çözülemiyor (ör. polyline köşesi silindi, kesişim kalmadı): yuva **kopuk** işaretlenir, ölçü olduğu yerde kalır, değeri güncellenmez. Ekranda tanım noktasında **turuncu daire + çarpı**; MESAJLAR'da `OLCU.KOPUK` bulgusu (şiddet: uyarı, düzeltme komutu DIMREASSOCIATE).
 4. **Ölçü tek başına düzenlendi** (taşındı, tutamaçla tanım noktası değişti): konumu değişen yuvaların ilişkisi kalkar (AutoCAD gibi). Yalnız ölçü çizgisi / yazı konumu değişirse ilişki korunur. Aynı adımda ilişki kaydı açıkça değiştiyse (DIMREASSOCIATE) dokunulmaz.
+5. **Köşe sırası değişti** (polyline'da YUVARLA, PAH, köşe ekle / sil, ters çevir, KIRP; çizgide TERS ÇEVİR): başvuru ölçülen noktayı yerinden bulur ve yeni sırasına geçer (`src/polyremap.js`). Yuvarlatılan köşe artık polyline'da değilse yuva kopuk işaretlenir, ölçünün değeri değişmez. Kapalı polyline KIRP / KOPAR ile açılınca köşe sayısı aynı kalsa da böyledir. Aynı adımda başka nesne de yer değiştirdiyse (AYNALA, DÖNDÜR) kendi üzerine düşen çizgi ya da dikdörtgen ters çevrilmiş sayılmaz; köşeleri ötekilerle taşınır.
+6. **BİRLEŞTİR** (PEDIT Birleştir dâhil): silinen parçalara bağlı ölçü, aynı noktayı taşıyan nesneye geçer; paftadaki ölçü de.
+7. **Ölçü nesnesiyle birlikte döner ya da aynalanırsa** çeyrek ve yay ucu başvurusu ölçünün kendi noktasını izler (çeyrekler dünya eksenlerine göredir).
+
+Aynı yerde hem merkez hem orta nokta varsa merkez seçilir: delik ölçüsü eksen çizgisi uzatılınca kaymaz. Polyline'ın yay parçaları da merkez ve yarıçapıyla bağlanır.
 
 ### Kalıcılık
 - `.vcad`: `_dassoc` nesneyle saklanır.
@@ -99,6 +104,6 @@ Kurgusal VoltCAD tasarımı (birim yarıçap): daire, yatay ayırıcı, üstte `
 - Kopuk ölçü kendiliğinden yeniden bağlanmaz (DIMREASSOCIATE gerekir).
 - AutoCAD'e ilişki aktarılmaz (ACAD_DIMASSOC yazılmaz); AutoCAD ölçüleri ilişkisiz görür.
 - MLEADER yazı genişliği ekranda Arial ölçüsüyle tahmin edilir; sol yana yazılan notta başka programlar yazıyı kendi yazı tipine göre birkaç birim kaydırabilir. Ek açıklama ölçeği: [annoscale.md](annoscale.md).
-- Dosyadan okunan, içerik bloğu döndürülmüş ya da eşit ölçeksiz MLEADER yalnız taşınır / döndürülür. Alan (FIELD), ek açıklama ölçeği ve DIMBREAK boşluğu MLEADER'da yoktur. Kılavuz çizgi tipi stilde seçilmez (Bloktan).
+- Dosyadan okunan, içerik bloğu döndürülmüş ya da eşit ölçeksiz MLEADER yalnız taşınır / döndürülür. Alan (FIELD) ve DIMBREAK boşluğu MLEADER'da yoktur. Kılavuz çizgi tipi stilde seçilmez (Bloktan).
 - MLEADER yazısının renkli zemini DXF'e çizim zemini olarak yazılır. Yazılan MULTILEADER AutoCAD'de açılarak doğrulanmadı; LibreDWG ile geri okunur.
 - Devre balonu değerleri yerleştirme anındaki proje verisinden önerilir; devre kesiti sonradan değişirse balon kendiliğinden güncellenmez.

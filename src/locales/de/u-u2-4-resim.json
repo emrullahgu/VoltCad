@@ -34,7 +34,7 @@
     "other": "{n} Bilder zugeschnitten"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — auf den Rahmen des zuzuschneidenden Bildes klicken:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "Kein Bild mit Dateireferenz gefunden (eingebettete Unterlagen können nicht zugeschnitten werden)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "Kein Bild mit Dateireferenz gefunden (eingebettete Unterlagen können nicht zugeschnitten werden)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — gegenüberliegende Ecke:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "one": "IMAGECLIP — nächster Punkt ({n} Punkt; Enter: beenden, U: zurück):",
@@ -42,7 +42,7 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — erste Ecke:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — erster Punkt:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "Wählen Sie zuerst ein Bild mit Dateireferenz aus (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "Wählen Sie zuerst ein Bild mit Dateireferenz aus (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "one": "Bildanpassung — {n} Bild",
     "other": "Bildanpassung — {n} Bilder"
@@ -50,7 +50,7 @@
   "Parlaklık (0–100, varsayılan 50)": "Helligkeit (0–100, Vorgabe 50)",
   "Karşıtlık (0–100, varsayılan 50)": "Kontrast (0–100, Vorgabe 50)",
   "Soldurma (0–100, varsayılan 0)": "Ausblendung (0–100, Vorgabe 0)",
-  "Çizimde dosya başvurulu resim yok": "Die Zeichnung enthält keine Bilder mit Dateireferenz",
+  "Çizimde dosya referanslı resim yok": "Die Zeichnung enthält keine Bilder mit Dateireferenz",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "Bild zuordnen — Dateireferenz (wird in DXF/DWG geschrieben)…",
   "Resmi kırp — IMAGECLIP": "Bild zuschneiden — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "Bildanpassung — Helligkeit, Kontrast, Ausblendung",

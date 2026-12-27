@@ -3,7 +3,7 @@
 Sağ paneldeki **Ajan** sekmesi: yapay zekâ ajanıyla sohbet, yanıtın akarak gelmesi, araç adımlarının izlenmesi,
 öneri kartı (fark + çizimde vurgu + Uygula / Reddet / Geri al) ve token / maliyet sayacı.
 
-Komut: `AJAN` (takma adlar `AI`, `ASISTAN`, `ASİSTAN`). Araçlar ▾ menüsünde "Yapay zekâ ajanı…" olarak da bulunur.
+Komut: `AJAN` (takma adlar `AI`, `ASISTAN`, `ASİSTAN`). `Araçlar → Yapay zekâ ajanı` menüsünde "Yapay zekâ ajanı…" olarak da bulunur.
 
 Bu birim çekirdeğin, sağlayıcıların ve gizlilik katmanının üstündeki arayüzdür:
 [agent-core](agent-core.md) (döngü, araç kaydı, öneri modeli), [agent-providers](agent-providers.md) (Claude, OpenAI

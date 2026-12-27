@@ -18,7 +18,9 @@ Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite"
 |---|---|---|
 | `DWGOUT` | `DWGKAYDET`, `DWGYAZ`, `SAVEASDWG` | Deneysel uyarıyı gösterir → DXF 2004 üretir → işçide DWG R2000'e çevirir → aynı LibreDWG WASM ile yeniden okuyup karşılaştırır → **öz denetim raporunu** gösterir → kullanıcı onaylarsa `<ad>_r2000.dwg` olarak kaydeder |
 
-- Menü: **Dışa aktar ▾ → DWG (deneysel) olarak kaydet — R2000…** (VoltCAD'de "… olarak kaydet" seçenekleri — DXF 2004, DXF R12, .vcad — bu menüdedir; Ctrl+S / Ctrl+Shift+S DXF 2004 olarak kalır)
+- Menü: **Dosya → Dışa aktar → DWG (R2000)…**; üst çubuktaki **Dışa aktar ▾** düğmesinde **DWG (deneysel) olarak kaydet — R2000…**.
+- `Ctrl+S` bu yazıcıyı çalıştırmaz. `Ctrl+Shift+S` (Farklı kaydet) biçim listesindeki **DWG R2000 (deneysel)** seçilirse bu akış başlar.
+  Kaydetme biçimleri ve `SAVEFORMAT` / `DWGCTRLS`: [kayit-akisi](kayit-akisi.md).
 - "Deneysel" uyarı kutusu hem başlangıç penceresinde hem rapor penceresinde **her seferinde** gösterilir.
 - Öz denetim farklar bulursa düğme "Farklara rağmen kaydet" olur; dosya hiç yeniden okunamazsa kayıt düğmesi gösterilmez.
 - "Raporu kopyala" düğmesi düz metin raporu panoya alır.
@@ -98,6 +100,8 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 Yamalar `patches/` altında ayrı dosyadır; upstream (LibreDWG GitHub) kabul ettikçe `LIBREDWG_TAG` güncellenip yamadan
 çıkarılır. Bu depodan otomatik gönderim yapılmaz (geliştirici el ile PR açar).
 
+Çatal dış referans bayrağını ve yolunu yazmaz; `forkfix.js` bunları DWG baytlarında tamamlar. Yitirilen dış referans öz denetimde hatadır.
+
 ## DWG R2000 dosya modeli (yerleşik yazıcı)
 
 Düzen (ODA §3, R13–R15 dosya biçimi):
@@ -123,13 +127,13 @@ yazılır (Türkçe karakterler kod sayfasından bağımsız korunur).
 | DXF | DWG | Not |
 |---|---|---|
 | LINE, CIRCLE, ARC, POINT, ELLIPSE, SPLINE, SOLID, TRACE, 3DFACE, XLINE, RAY | aynı adlı sabit türler | açılar derece → radyan |
-| LWPOLYLINE | LWPOLYLINE (77) | DXF 70 bit 1 (kapalı) → DWG bayrak 512; bombe ve genişlikler |
+| LWPOLYLINE | LWPOLYLINE (77) | DXF 70 bit 1 (kapalı) → DWG bayrak 512, bit 128 (çizgi tipi köşelerden kesintisiz) → 256; bombe ve genişlikler. İkisi birlikteyse LibreDWG'ye 129 yerine 257 verilir (`forkprep.js`). Öz denetim bu bayrakları karşılaştırır |
 | POLYLINE + VERTEX + SEQEND | POLYLINE_2D/3D/PFACE/MESH + VERTEX_2D/3D/PFACE/PFACE_FACE/MESH + SEQEND | VSOLID çokyüzlü ağı (70=64) dahil |
 | INSERT (+ATTRIB+SEQEND), MINSERT | INSERT / MINSERT (+ATTRIB+SEQEND) | ölçek veri bayrağı (BB) |
 | Köşe genişlikli LWPOLYLINE, kotlu SOLID / TRACE | aynı | LibreDWG için 70'e bayrak 32, kot için 38 eklenir (`forkprep.js`) |
 | İki doğrulu açı ölçüsü | DIMENSION | LibreDWG 10 ile 16'yı takas ettiği için önce yer değiştirilir |
 | TEXT, ATTDEF, ATTRIB, MTEXT | aynı | veri bayrakları (RC) varsayılan alanları atlar |
-| HATCH | HATCH (78) | çokgen ve kenar (doğru/yay/elips/eğri) sınırları, desen çizgileri |
+| Tarama (HATCH) | HATCH (78) | çokgen ve kenar (doğru/yay/elips/eğri) sınırları, desen çizgileri |
 | LEADER | LEADER | ölçü stili tutamacıyla |
 | DIMENSION | **INSERT** (`*D` blok geometrisi) | patlatılmış ölçü olarak yazılır |
 | VIEWPORT | VIEWPORT | paftalar |
@@ -156,7 +160,7 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   adları yanlışlıkla "eksik" raporlanmaz.
 - **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
-- R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). Not edilmeyen kayıp: taramanın sınıra bağı.
+- R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). MTEXT arka planı DXF aşamasında bırakıldığından sayısı yazıcının `opts.lost` alanıyla gelir. Not edilmeyen kayıp: taramanın sınıra bağı.
 - R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,

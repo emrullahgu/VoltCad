@@ -19,3 +19,22 @@ test('SCALELISTEDIT: alanlar okundukları sayı biçimiyle dolar (33.333 → 333
     }
   } finally { setLang('tr', { persist: false }); }
 });
+
+test('SCALELISTEDIT ve ölçek seçici: orandan türetilmiş ad arayüz dilinin ayırıcısıyla görünür, saklanan ad değişmez', async () => {
+  const H = kur(), { scaleListDialog, scalePicker } = await import('../src/ext/scalelist.js');
+  const click = (b) => b.onclick?.() ?? b.fire('click');
+  try {
+    for (const [lang, shown] of [['en', '1:33.333'], ['ja', '1:33.333'], ['tr', '1:33,333'], ['de', '1:33,333']]) for (const stored of ['1:33,333', '1:33.333']) {
+      setLang(lang, { persist: false });
+      H.modelDoc._scaleList = [{ name: stored, paper: 1, drawing: 33.333 }, { name: 'Detay 1,5', paper: 1, drawing: 1.5 }];
+      scaleListDialog(H);
+      const o = H.form.querySelectorAll('option').map((x) => x.textContent);
+      assert.ok(o[0].startsWith(shown + ' '), `${lang} ${o[0]}`); assert.ok(o[1].startsWith('Detay 1,5 '), 'elle verilen ad');
+      assert.equal(H.form.querySelectorAll('input')[0].value, shown);
+      click(H.form.querySelectorAll('button')[4]); assert.equal(H.form.querySelectorAll('option').length, 2, 'aynı ölçek ikinci kez eklenmez');
+      click(H.form.querySelectorAll('button')[5]); click(H.form.querySelectorAll('button').at(-1));
+      assert.equal(H.modelDoc._scaleList[0].name, stored);
+      assert.equal(scalePicker(H, { N: 33.333 }).el.querySelectorAll('option')[0].textContent, shown);
+    }
+  } finally { setLang('tr', { persist: false }); }
+});

@@ -81,6 +81,7 @@ export function ondExtras(data) {
  * @returns {{type, Pac_nom, Pac_max, Pdc_max, Pth, night, Vmin, Vmax, notes, step(pdc, vdc): {pin, pacRaw, pac, lossThresh, lossPdcMax, lossEff, lossClip}}}
  */
 export function makeInverterModel(inv = {}, o = {}) {
+  const etaOk = (e) => { if (e != null && !(e > 0 && e <= 1)) throw new Error(t('Evirici verimi %{v} olanaksız: 0 ile 100 arasında girin', { v: +(100 * e).toFixed(2) })); return e; };
   const notes = [];
   const Pac_nom = numv(inv.Pac_nom_W);
   if (!(Pac_nom > 0)) throw new Error(t('Evirici AC anma gücü (Pac_nom) yok'));
@@ -124,7 +125,7 @@ export function makeInverterModel(inv = {}, o = {}) {
       acOf = (p) => curveAc(single, p);
     }
   } else if (type === 'pvwatts') {
-    const etaNom = numv(o.etaNom) ?? (etaEuro != null ? etaEuro / 100 : etaMax != null ? etaMax / 100 : 0.96);
+    const etaNom = etaOk(numv(o.etaNom) ?? (etaEuro != null ? etaEuro / 100 : etaMax != null ? etaMax / 100 : 0.96));
     const pdc0 = Pac_nom / etaNom;
     // kırpma ayrıca uygulanır: burada sınırsız PVWatts verimi (Pac0 sınırı Pac_max ile aşağıda)
     acOf = (p) => {
@@ -133,7 +134,7 @@ export function makeInverterModel(inv = {}, o = {}) {
       return Math.max(0, (etaNom / ETA_REF_PVWATTS) * (-0.0162 * z - 0.0059 / z + 0.9858) * p);
     };
   } else if (type === 'flat') {
-    const e = numv(o.etaNom) ?? ((etaEuro ?? etaMax ?? 96) / 100);
+    const e = etaOk(numv(o.etaNom) ?? ((etaEuro ?? etaMax ?? 96) / 100));
     acOf = (p) => (p > 0 ? p * e : 0);
   } else throw new Error(`Bilinmeyen evirici modeli: ${o.model}`);
   return {

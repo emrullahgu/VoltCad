@@ -30,8 +30,8 @@ import {
 import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, modeKindOut } from './opmodes.js';
-import { natural, sourceKindOut } from './model.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { natural, sourceKindOut, buildNetModel } from './model.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -167,8 +167,9 @@ function motorOf(M, load, Un) {
   const row = M.G?.nodes?.get(load.id)?.row || {};
   // η ve kst girilmemişse panel.js kabulleri (ETA_DEFAULT 0,85, KST_DEFAULT 7): sonuçta adıyla bildirilir (assumed)
   const ok1 = (v) => num(v) > 0 && num(v) <= 1;
-  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !(num(row.kst) > 1) && 'kst = 7'].filter(Boolean);
-  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, kst: num(row.kst) ?? 7, Un });
+  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !load.vfd && !(num(row.kst) > 1) && 'kst = 7'].filter(Boolean);
+  // sürücülü motor (IEC 60909-0, statik çeviriciden beslenen sürücüler): geri besleyebilen çevirici kabulüyle ILR/IrM = 3, RM/XM = 0,10
+  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, Un, ...(load.vfd ? { kst: 3, RX: 0.1 } : { kst: num(row.kst) ?? 7 }) });
   return z && { ...z, assumed };
 }
 
@@ -443,6 +444,16 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const perMode = new Map();
   for (const m of ms) perMode.set(m.id, solveMode(M, m, S, { T: topo?.get(m.id) || null }));
   const pick = (where, kase, id, q) => (r) => r[kase][where].get(id)?.[q] ?? null;
+  // Ik1min'i bir modda kaynak verisiyle bulunmuş kaynaklar (protection.js altUnproven): jeneratör, KGK ve depolama yalnız şebekesiz (ada) modda
+  // sayılır; şebekeyle paralel modun akımı onların tek başına verdiği akım değildir
+  const coveredSources = (id) => {
+    const ok = new Set(), weak = (s) => ['gen', ...CONV].includes(M.nodes.get(s)?.srcKind);
+    for (const r of perMode.values()) {
+      const b = r.min.buses.get(id), sup = r.T.supply.get(id) || [];
+      if (b?.Ik1 > 0 && !b.noSource && !b.mvOnly && !b.missing.length) for (const s of sup) if (!weak(s) || sup.every(weak)) ok.add(s.replace(/^SRC:/, ''));
+    }
+    return ok;
+  };
   const env = (where, id) => {
     const o = {};
     // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (null)
@@ -462,6 +473,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     // kaynak verisi (S"kQ) girilmemiş mod: akımlar kaynak empedansı olmadan bulunur, yalnız üst sınırdır
     o.noSource = [...perMode.values()].some((r) => r.max[where].get(id)?.noSource);
     o.mvOnly = [...perMode.values()].some((r) => r.max[where].get(id)?.mvOnly);
+    if (where === 'buses') o.srcOk = coveredSources(id);
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));
@@ -486,11 +498,36 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   return { settings: S, modes: ms, perMode, buses, circuits, sources, issues, counts };
 }
 
+/**
+ * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
+ * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, conv: number|null, convIsl: number|null}>|null}
+ */
+export function panelNetSc(list, source, net, sc = null) {
+  if (!net?.sources?.length && !net?.couplings?.length) return null;
+  const R = scAnalyze(buildNetModel({ project: { list, source }, net }), { settings: { ...normalizeSc(sc), motors: 'off' } });
+  const names = new Map(R.modes.map((m) => [m.id, m.name])); // Ik3max'ı belirleyen işletme modu
+  // ek kaynakların hepsi akım sınırlı evirici ise (FV, batarya) katkıları bilinir: şebeke verisi eksikse panoya girilen Ik3'e eklenir. Yalnız panoyu
+  // o modda besleyenler sayılır (barası silinmiş ya da şalteri açık kaynağın katkısı 0'dır); modların en büyüğü alınır. Şebekesiz (ada) modda
+  // girilen Ik3 yoktur, akım yalnız eviricilerindir: convIsl
+  const own = new Map(R.sources.filter((s) => net.sources?.some((q) => s.id === `SRC:${q.id}`)).map((s) => [s.id, s.max])), known = own.size && !net.couplings?.length && [...own.values()].every((s) => s.type === 'i');
+  const convOf = (id) => {
+    if (!known) return { conv: null, convIsl: null };
+    let conv = 0, convIsl = 0;
+    for (const { T } of R.perMode.values()) {
+      const sup = T.energized.has(id) ? T.supply.get(id) || [] : [], I = sup.reduce((a, s) => a + (own.get(s)?.Ilim || 0), 0);
+      if (sup.some((s) => !own.has(s))) conv = Math.max(conv, I); else convIsl = Math.max(convIsl, I);
+    }
+    return { conv, convIsl };
+  };
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, ...convOf(b.id) }]));
+}
+
 // ---------------------------------------------------------------- CSV
-const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v)); // S"kQ yok: en büyük akım hesaplanamaz
-const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
+const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });
 /** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
 export function scCsv(M, R = scAnalyze(M)) {
   const S = R.settings;
@@ -500,15 +537,15 @@ export function scCsv(M, R = scAnalyze(M)) {
   rows.push([tOut('AYARLAR')], [tOut('Gerilim katsayısı'), tOut('AG +%{tol} tolerans: cmax {cmax}, cmin {cmin} ({clause})', { tol: S.tol, cmax: nf(S.tol === 6 ? 1.05 : 1.1, 2), cmin: nf(S.tol === 6 ? 0.95 : 0.9, 2), clause: SC_CLAUSE.c })],
     [tOut('İletken sıcaklığı'), tOut('en büyük akım 20 °C, en küçük akım {thetaE} °C (R = R20·[1 + 0,004·(θ − 20)])', { thetaE: thetaText(S, (v) => nf(v, 1)) })],
     [tOut('Darbe akımı (gözlü / çok kaynaklı)'), tOut('yöntem {method}{v1} ({ip})', { method: S.method, v1: S.method === 'C' ? ` (fc = ${S.f === 60 ? 24 : 20} Hz)` : ' (1,15·κ)', ip: SC_CLAUSE.ip })],
-    ['Tk / tmin / f', `${nf(S.Tk, 3)} s / ${nf(S.tmin, 2)} s / ${S.f} Hz`], [tOut('Motor katkısı'), { auto: tOut('otomatik (ΣIrM > %1·I"k ise)'), on: tOut('her zaman'), off: tOut('hiç') }[S.motors]],
+    ['Tk / tmin / f', `${nf(S.Tk, 3)} s / ${nf(S.tmin, 2)} s / ${S.f} Hz`], [tOut('Motor katkısı'), { auto: tOut('otomatik (ΣIrM > %1·I"k ise)'), on: tOut('her zaman'), off: tcOut('zaman', 'hiç') }[S.motors]],
     [tOut('Kablo X(0)/X(1)'), nf(S.x0ratio, 2)], [tOut('İşletme modları'), R.modes.map((m) => m.name).join(', ')], []);
-  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Sistem'), 'R1 max mΩ', 'X1 max mΩ', 'R0 mΩ', 'X0 mΩ', 'R1 min mΩ', 'X1 min mΩ', 'KT / KG', 'Ir A', tOut('Ik sınırı A'), tOut('Not')]);
+  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tcOut('topraklama', 'Sistem'), 'R1 max mΩ', 'X1 max mΩ', 'R0 mΩ', 'X0 mΩ', 'R1 min mΩ', 'X1 min mΩ', 'KT / KG', 'Ir A', tOut('Ik sınırı A'), tOut('Not')]);
   for (const s of R.sources) {
     const a = s.max, b = s.min;
     if (!a.type) { rows.push([s.id, s.name, sourceKindOut(s.kind), s.earthing, '', '', '', '', '', '', '', '', '', a.error]); continue; }
     rows.push([s.id, s.name, sourceKindOut(s.kind), s.earthing, mohm(a.Z1, 'R'), mohm(a.Z1, 'X'), mohm(a.Z0, 'R'), mohm(a.Z0, 'X'), mohm(b.Z1, 'R'), mohm(b.Z1, 'X'), nf(a.KT ?? a.KG, 4), nf(a.Ir, 1), a.type === 'i' ? nf(a.Ilim, 1) : '', a.note]);
   }
-  rows.push([], [tOut('BARALAR (zarf: tüm etkin modlar)')], [tOut('Bara'), tOut('Sistem'), 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', tOut('Belirleyici mod (max)'), tOut('Belirleyici mod (min)'), tOut('Not')]);
+  rows.push([], [tOut('BARALAR (zarf: tüm etkin modlar)')], [tOut('Bara'), tcOut('topraklama', 'Sistem'), 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', tOut('Belirleyici mod (max)'), tOut('Belirleyici mod (min)'), tOut('Not')]);
   for (const b of R.buses) {
     if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', tOut('hiçbir modda enerjili değil')]); continue; }
     const a = b.atMax, n = b.atMin;

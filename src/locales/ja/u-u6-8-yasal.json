@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "このデバイス上の同意、既読、許諾の記録がすべて削除されます。購入時またはアカウント作成時に、文面の確認が再度求められます。この操作は元に戻せません。",
   "Yasal kayıtlar silindi": "法的記録を削除しました",
   "Kayıtları sil": "記録を削除",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "法的文書が草案または不完全なため、実際の販売はできません（node tools/build-legal.mjs --release）。",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "法的文書が草案または不完全なため、実際の販売はできません。",
   "Onayla ve ödemeye geç": "確認して支払いへ進む",
   "Onayla ve devam et": "確認して続行",
   "Okudum: {title}": "読みました: {title}",
@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "確認内容は、文面のバージョン、内容ダイジェスト、注文番号、日時とともにこのデバイスに記録されます。",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "確認の記録を作成できなかったため、処理を中止しました。",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "確認の記録をこのデバイスに書き込めませんでした（ストレージがブロックされているか、いっぱいです）。このセッションの間のみ保持されます。",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "記録はこのデバイスに保持されます: 文面のバージョン、内容ダイジェスト、日時。図面には書き込まれません。アカウント作成時または購入時に確認した文面の記録は、VoltCAD アカウントにも送信されます。"
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "記録はこのデバイスに保持されます: 文面のバージョン、内容ダイジェスト、日時。図面には書き込まれません。アカウント作成時または購入時に確認した文面の記録は、VoltCAD アカウントにも送信されます。",
+  "antet\u0004Zorunlu": "必須"
 }

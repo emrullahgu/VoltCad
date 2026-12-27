@@ -202,7 +202,48 @@ const HONORIFIC = String.raw`(?:(?:Elk|Mak|İnş|Ins|Elektrik|Makine|İnşaat|Je
 const RE_HONORIFIC = new RegExp(String.raw`(?<![\p{L}\p{N}])(${HONORIFIC})([ \t]+)(${NAME_SEQ})`, 'gu');
 // etiketli alan: "ÇİZEN: Ahmet Yılmaz", "Tel = 0312 …", "Sicil No: 12345". Değer satır sonu, ';', '|', MTEXT \P'ye dek.
 const LABEL_WORD = String.raw`[\p{L}][\p{L}.\-]*`;
-const RE_LABELED = new RegExp(String.raw`(?<![\p{L}\p{N}])(${LABEL_WORD}(?:[ \t]+${LABEL_WORD}){0,3})([ \t]*[:：=][ \t]*)([^\r\n;|\\]{1,120}?)(?=[ \t]*(?:$|[\r\n;|]|\\P|\\p|[ \t]{2,}))`, 'gmu');
+// Etiketle değer arasındaki ve değerden sonraki MTEXT biçim kodları ("{\fArial|b1;Ahmet Yılmaz}") değerin parçası sayılmaz.
+const MT_CODE = String.raw`[ \t{}]|\\[ACFHQTWacfhpqtw][^;\\{}\r\n]{0,80};|\\[LlOoKk]`;
+const LABEL_HEAD = String.raw`(?<![\p{L}\p{N}])(${LABEL_WORD}(?:[ \t]+${LABEL_WORD}){0,3})`;
+const RE_LABELED = new RegExp(LABEL_HEAD + String.raw`([ \t{}]*[:：=](?:${MT_CODE})*)([^\r\n;|\\]{1,500}?)(?=[ \t]*(?:$|[\r\n;|}]|\{?\\[A-Za-z~]|[ \t]{2,}))`, 'gmu');
+const RE_INNER_LABEL = new RegExp(LABEL_HEAD + String.raw`[ \t]*[:：=]`, 'gu');
+/** Etiket sözcük dizisinin son 1–4 sözcüğü bilinen etiket mi ("Projeyi çizen" → 'çizen'). Dönüş {kind, at: başladığı karakter} ya da null */
+function labelTail(label) {
+  const words = label.split(/([ \t]+)/);
+  for (let i = 0; i < words.length; i += 2) { const kind = labelKind(words.slice(i).join('')); if (kind) return { kind, at: words.slice(0, i).join('').length }; }
+  return null;
+}
+/** Değerin içinde başlayan sonraki bilinen etiketin yeri ("Ahmet Yılmaz KONTROL: …" → 'KONTROL'); yoksa -1 */
+function innerLabelAt(value) {
+  for (const m of value.matchAll(RE_INNER_LABEL)) { const k = labelTail(m[1]); if (k && m.index + k.at > 0) return m.index + k.at; }
+  return -1;
+}
+
+/**
+ * Kırpılmış JSON (limitResult: "…\n…[sonuç kırpıldı]") → {value, tail} ya da null. Yarım kalan dize / nesne / dizi kapatılır,
+ * yarım sayı null olur. Kırpık sonuç düz metin sanılırsa {tag, value} çiftlerindeki adlar gizlenmeden giderdi.
+ */
+function parseCutJson(str) {
+  const cut = str.lastIndexOf('\n…');
+  let s = cut >= 0 ? str.slice(0, cut) : str;
+  const tail = cut >= 0 ? str.slice(cut) : '';
+  const stack = [];
+  let inStr = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      if (c === '\\') { const n = s[i + 1] === 'u' ? 6 : 2; if (i + n > s.length) { s = s.slice(0, i); break; } i += n - 1; } else if (c === '"') inStr = false;
+    } else if (c === '"') inStr = true;
+    else if (c === '{') stack.push('}');
+    else if (c === '[') stack.push(']');
+    else if (c === '}' || c === ']') { if (stack.pop() !== c) return null; }
+  }
+  if (inStr) s += '"';
+  else s = s.replace(/[\w.+-]+$/, '').replace(/[,\s]+$/, '').replace(/:$/, ':null');
+  const close = stack.reverse().join('');
+  for (const mid of ['', ':null']) { try { return { value: JSON.parse(s + mid + close), tail }; } catch { /* sonraki */ } }
+  return null;
+}
 
 // ---------------------------------------------------------------- gizleyici
 /**
@@ -279,12 +320,13 @@ export function createRedactor(settings = {}) {
     if (on('iban')) s = s.replace(RE_IBAN, (m) => (isIban(m) ? ph('iban', m) : m));
     if (on('path')) s = s.replace(RE_PATH, (m) => ph('path', m));
     if (on('titleblock')) {
-      s = s.replace(RE_LABELED, (m, label, sep, value) => {
+      const maskField = (m, label, sep, whole) => {
+        // aynı satırda sonraki etiket: "ÇİZEN: Ahmet Yılmaz KONTROL: Mehmet Öz" iki ayrı alandır
+        const at = innerLabelAt(whole);
+        if (at > 0) return maskField(label + sep + whole.slice(0, at), label, sep, whole.slice(0, at)) + whole.slice(at).replace(RE_LABELED, maskField);
+        const value = whole;
         // etiketin son 1–4 sözcüğü denenir: "Projeyi çizen: Ahmet" → 'çizen'
-        const words = label.split(/([ \t]+)/);
-        let kind = null;
-        let cut = 0;
-        for (let i = 0; i < words.length; i += 2) { const k = labelKind(words.slice(i).join('')); if (k) { kind = k; cut = i; break; } }
+        const kind = labelTail(label)?.kind;
         if (!kind) return m;
         if ((kind === 'name' || kind === 'weakname') && !/\p{L}/u.test(value)) return m;
         // iletişim alanındaki e-posta kendi kuralına bırakılır; telefon yalnız numara olarak gizlenir
@@ -312,7 +354,8 @@ export function createRedactor(settings = {}) {
           if (mm && mm[3].trim()) return label + sep + mm[1] + maskLabeled(kind, mm[2]) + mm[3];
         }
         return label + sep + maskLabeled(kind, value);
-      });
+      };
+      s = s.replace(RE_LABELED, maskField);
     }
     if (on('honorific')) s = s.replace(RE_HONORIFIC, (m, title, gap, name) => (isPlaceholder(name) ? m : title + gap + ph('name', name)));
     if (on('phone')) s = s.replace(RE_PHONE, (m) => (isPhoneLike(m) ? ph('phone', m) : m));
@@ -355,7 +398,9 @@ export function createRedactor(settings = {}) {
     const str = String(s ?? '');
     const tr = str.trimStart();
     if (tr.startsWith('{') || tr.startsWith('[')) {
-      try { return JSON.stringify(redactValue(JSON.parse(str))); } catch { /* düz metin */ }
+      try { return JSON.stringify(redactValue(JSON.parse(str))); } catch { /* kırpılmış ya da düz metin */ }
+      const cut = parseCutJson(tr);
+      if (cut) return JSON.stringify(redactValue(cut.value)) + redactText(cut.tail);
     }
     return redactText(str);
   }
@@ -412,7 +457,7 @@ export function createRedactor(settings = {}) {
     /** Gizlenen değerler (yalnız bu cihazda gösterilir) */
     report() { return [...byPh.entries()].map(([placeholder, r]) => ({ kind: r.kind, placeholder, original: r.original, count: r.count })); },
     size: () => byPh.size,
-    reset() { byOrig.clear(); byPh.clear(); for (const k of Object.keys(counters)) delete counters[k]; },
+    reset() { byOrig.clear(); byPh.clear(); knownRe = null; knownSize = 0; for (const k of Object.keys(counters)) delete counters[k]; },
   };
 }
 

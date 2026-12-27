@@ -22,6 +22,7 @@ import { transformEntity } from '../document.js';
 import { newItemId } from '../itemid.js';
 import { freshIdentity } from '../dxfident.js';
 import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
+import { blockRefName } from '../blockref.js';
 import { dependentBlocks, rebuildBlockRefs } from '../arrays.js';
 import { explodeEntity } from '../modify.js';
 import { nameOk } from '../ops.js';
@@ -74,7 +75,7 @@ export function blockNameError(doc, name, { redefine = false } = {}) {
   if (isSystemBlock(n)) return t('"*" ile başlayan adlar sistem bloklarına ayrılmıştır');
   if (!nameOk(n)) return t('Geçersiz blok adı (< > / \\ " : ; ? * | = , ` yasak)');
   const old = findBlockName(doc, n);
-  if (old != null && isXref(doc.blocks.get(old))) return t('"{name}" bir dış başvuru; blok olarak tanımlanamaz', { name: old });
+  if (old != null && isXref(doc.blocks.get(old))) return t('"{name}" bir dış referans; blok olarak tanımlanamaz', { name: old });
   if (!redefine && old != null) return t('"{name}" adında blok zaten var', { name: old });
   return null;
 }
@@ -90,7 +91,7 @@ export function suggestName(doc, prefix = 'BLOK_') {
 export function blockUsage(doc) {
   const m = new Map();
   const get = (n) => { let r = m.get(n); if (!r) { r = { model: 0, layouts: 0, nested: 0 }; m.set(n, r); } return r; };
-  const refName = (e) => ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string' ? e.name : null);
+  const refName = blockRefName;
   for (const it of doc.items.values()) { const n = refName(it.e); if (n) get(n).model++; }
   for (const L of doc.layouts || []) {
     const ents = L._doc ? [...L._doc.items.values()].map((it) => it.e) : L.entities || [];
@@ -379,7 +380,7 @@ export function updateAttdef(blk, tag, patch) {
     if (Number.isFinite(patch.rotation)) tx.rotation = patch.rotation;
     if (patch.layer) a.layer = String(patch.layer);
     if (Number.isInteger(patch.colorIndex)) a.colorIndex = patch.colorIndex;
-    if (patch.lockPosition != null) { if (patch.lockPosition) a.lockPosition = true; else delete a.lockPosition; }
+    if (patch.lockPosition != null) { if (patch.lockPosition) a.lockPosition = true; else { delete a.lockPosition; delete a.lockPositionFlag; } }
     return a;
   });
   if (!found) throw new Error(t('Etiket bulunamadı: {tag}', { tag: T }));
@@ -412,13 +413,22 @@ export function trackTag(renames, from, to) {
 export function syncChanges(doc, name, o = {}) {
   const blk = o.blk || doc.blocks.get(name);
   if (!blk) return [];
-  const ren = new Map(Object.entries(o.renames || {}).map(([a, b]) => [U(a), b == null ? null : U(b)]));
-  const taken = new Set([...ren.values()].filter(Boolean));
+  const sync = insertSyncer(doc, blk, o);
   const only = o.ids ? new Set(o.ids) : null;
   const out = [];
   for (const [id, it] of doc.items) {
     const e = it.e;
     if (e?.type !== 'INSERT' || e.name !== name || (only && !only.has(id))) continue;
+    const after = sync(e);
+    if (after) out.push({ id, before: clone(e), after });
+  }
+  return out;
+}
+/** Tek eklemeyi blk tanımıyla eşitleyen işlev: e → yeni ekleme ya da null (değişmez) */
+function insertSyncer(doc, blk, o) {
+  const ren = new Map(Object.entries(o.renames || {}).map(([a, b]) => [U(a), b == null ? null : U(b)]));
+  const taken = new Set([...ren.values()].filter(Boolean));
+  return (e) => {
     const vals = new Map();
     // yeniden adlandırılan etiketin değeri önceliklidir: A kaldırılıp B → A yapılınca yeni A, eski A'nın değerini almaz
     const own = (e.attribs || []).filter((a) => a && a.type !== 'ATTDEF');
@@ -433,10 +443,24 @@ export function syncChanges(doc, name, o = {}) {
     const after = { ...clone(e), attribs: fresh };
     if (!fresh.length) delete after.attribs;
     syncAnnoAttribs(after, blk, blk.units ? unitFactor(blk.units, dstUnits(doc.units)) : 1);
-    if (JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || [])) continue;
-    out.push({ id, before: clone(e), after });
+    return JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || []) ? null : after;
+  };
+}
+/**
+ * Başka blok TANIMLARININ içindeki eklemeleri eşitler (A bloğu B'nin içindeyse yalnız çizimdeki A'lar değil B'deki de güncellenir).
+ * @returns {{blocks: {name, before, after}[], n: number}} commitBlocks blok değişiklikleri ve eşitlenen ekleme sayısı
+ */
+export function syncBlockDefs(doc, names, o = {}) {
+  const by = new Map(), blocks = [];
+  for (const nm of [].concat(names)) { const blk = o.blk || doc.blocks.get(nm); if (blk) by.set(nm, insertSyncer(doc, blk, o)); }
+  let n = 0;
+  for (const [name, b] of doc.blocks) {
+    if (/^\*(model|paper)_space/i.test(name)) continue;
+    let k = 0;
+    const entities = (b.entities || []).map((e) => { const x = e?.type === 'INSERT' && by.get(e.name)?.(e); if (x) k++; return x || e; });
+    if (k) { blocks.push({ name, before: b, after: { ...b, entities } }); n += k; }
   }
-  return out;
+  return { blocks, n };
 }
 
 /**
@@ -503,7 +527,8 @@ export const blockDeps = (blocks, names) => {
     if (out.has(n) || !blocks.has(n)) return;
     out.add(n);
     for (const e of blocks.get(n).entities || []) {
-      if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') visit(e.name);
+      const r = blockRefName(e);
+      if (r) visit(r);
       for (const n of mlBlockRefs(e)) visit(n);
     }
   };

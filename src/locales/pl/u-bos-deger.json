@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "Nie podano wartości: kąt szyku (0 jest dozwolone)",
   "Değer girilmedi: {alanlar}": "Nie podano wartości: {alanlar}",
   "Eksik ölçüm": "Niepełny pomiar",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NIE MOŻNA BYŁO SPRAWDZIĆ — wprowadź wartości w pustych polach (0 jest dozwolone)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NIE MOŻNA SPRAWDZIĆ — wprowadź wartości w pustych polach (0 jest dozwolone)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Żadnego obiektu z wyboru nie można zmierzyć w ten sposób — nie dodano wiersza",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Nie podano całkowitych strat mocy: wprowadź P [W] (0 jest dozwolone)",
   "Yine de yaz": "Zapisz mimo to",
@@ -26,10 +26,10 @@
     "other": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektów; nie uwzględniono ich w sumie. Czy mimo to zapisać ilość {qty}?"
   },
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
-    "one": "nie sprawdzono {n} wymiaru: standard nie definiuje stylu wymiarowania",
-    "few": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
-    "many": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
-    "other": "nie sprawdzono {n} wymiaru: standard nie definiuje stylu wymiarowania"
+    "one": "nie można sprawdzić {n} wymiaru: standard nie definiuje stylu wymiarowania",
+    "few": "nie można sprawdzić {n} wymiarów: standard nie definiuje stylu wymiarowania",
+    "many": "nie można sprawdzić {n} wymiarów: standard nie definiuje stylu wymiarowania",
+    "other": "nie można sprawdzić {n} wymiaru: standard nie definiuje stylu wymiarowania"
   },
   "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Dane rozdzielnic i obliczeń nie są zapisywane w pliku DXF / DWG; są przechowywane tylko na tym komputerze i wracają po ponownym otwarciu tego pliku. Jeśli plik ma być przeniesiony lub udostępniony, zapisz rysunek jako .vcad.",
   "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Dane rozdzielnic wprowadzone bez otwartego rysunku przeniesiono do nowego rysunku. Aby je zachować, zapisz rysunek jako .vcad.",

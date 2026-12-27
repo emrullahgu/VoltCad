@@ -179,7 +179,7 @@ test('R2000 blok çözümü: model/kâğıt uzayı başlıktaki $MODEL_SPACE/$PA
   assert.equal(s.modelSpace(), 0x1F);
   s.doc.headerHandles.PAPER_SPACE = 0x1F; // blok ama adı *PAPER_SPACE değil
   assert.equal(s.paperSpace(), 0);
-  assert.throws(() => s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { block: 0x55 }), /kâğıt uzayına ekleme reddedildi/);
+  assert.throws(() => s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { block: 0x55 }), /kâğıt alanına ekleme reddedildi/);
 });
 
 test('R2000 kâğıt uzayı: etkin kâğıt uzayına eklenen LINE entmode 1 ve sahip tutamaçsız; blok verilmeden silinince doğru blok güncellenir', async () => {

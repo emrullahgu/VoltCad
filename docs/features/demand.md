@@ -31,7 +31,7 @@ sınırlar §10.3, §10.5, §10.6.
 | `TALEPCSV` | `YUKOZETICSV`, `YÜKÖZETİCSV`, `LOADSUMMARYCSV` | Yük özetini CSV olarak dışa aktarır (Excel, `;`, UTF-8 BOM) |
 | `TALEPPROFIL` | `TALEPPROFİL`, `DEMANDPROFILE` | Kullanıcı talep profili (JSON) içe aktarır |
 
-Menü: "Araçlar ▾ → Talep katsayıları ve yük özeti — TALEP"; "Dışa aktar ▾ → Yük özeti (CSV)…".
+Menü: **Elektrik → Tek hat ve pano → Talep katsayıları ve yük özeti**; **Hesap → Sonuç listeleri (CSV / XLSX) → Yük özeti (CSV)…** (üst çubuktaki **Dışa aktar ▾** listesinde de vardır).
 LISP: `(vc:demand)` → bina talebi [kW]; `(vc:demand "TP-1")` → pano talebi [kW] (yoksa `nil`).
 
 ## Model
@@ -171,8 +171,9 @@ profili) seçmiş panolar için de "profil bulunamadı/geçersiz — Pt = Pk · 
 - Sınıf talebi kurulu güç üzerinden hesaplanır; zaman profili (günlük yük eğrisi) ve sınıflar arası zaman kayması
   modellenmez.
 - Yük akışında etkin k bara girişine uygulanır (aynı tasarım kabulü: devreler tam yükte, pano girişi Pk·k).
-- Pano ısıl hesabı (PANOISI, `src/thermal.js`) ve jeneratör yük listesi (`genLoadsFromPanels`) hâlâ pano `ks`'ini
-  kullanır.
+- Pano ısıl hesabı (PANOISI, `src/thermal.js`) profil seçiliyken ana şalter, bara ve besleme akımında etkin katsayıyı
+  (`demand.k`), jeneratör yük listesi (`genLoadsFromPanels`) her devrenin sınıf katsayısını kullanır.
+- Boş ya da geçersiz `ks` alanı 1 sayılır (0 değil).
 - Kök panolar arası eşzamanlılık (kb) yalnız yük özeti, trafo önerisi ve "trafo seçimine aktar" için kullanılır;
   kayıp raporunun otomatik trafo yükü kendi "trafo yükü eşzamanlılık katsayısı" alanını kullanır.
 

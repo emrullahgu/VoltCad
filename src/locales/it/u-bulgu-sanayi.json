@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 dal calcolo di cortocircuito della rete, KISADEVRE)",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: l’etichetta arc flash nel disegno indica {was} cal/cm²; la sbarra non ha ora un risultato valido — etichetta non verificabile",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: l’etichetta arc flash nel disegno non è aggiornata — indica {was} cal/cm², il risultato attuale è {now} cal/cm². Eliminare l’etichetta e riposizionarla con ARKETIKET",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: intervento in {v2} < 0,1 s — nessun dato di energia passante (I²t); il valore Icw²·tcw = {icw} A²s del condotto sbarre va verificato con i dati del costruttore",
+  "ağ {ik} kA": "rete {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "Il modello di rete contiene {n} sorgente/i aggiuntiva/e: le perdite includono solo il trasformatore di progetto; quota e perdite delle altre sorgenti non sono nel totale",
+  "Ark parlaması etiketi": "Etichetta arc flash",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "L’etichetta arc flash nel disegno non corrisponde al risultato del calcolo",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "Eliminare l’etichetta e riposizionarla con ARKETIKET",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Valori Ik non aggiornati: il quadro {panel} ha ora Ik max {max}, Ik min {min}. Aggiornare con \"Preleva Ik\" nella finestra TCC; i risultati di selettività e cavi si basano sulla corrente precedente",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "La tabella riguarda solo la catena del trasformatore di progetto. Il modello di rete contiene altre sorgenti: potere di interruzione e selettività sono stati verificati con la corrente massima di tutti i modi di esercizio (valore \"rete\", KISADEVRE)."
+}

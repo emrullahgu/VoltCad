@@ -1,5 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { BLOCK_REF_TYPES } from './blockref.js';
 import { clipNested } from './xclip.js'; // döngüsel içe aktarma: yalnız çağrı anında kullanılır
 import { mlinePaths } from './mline.js';
 import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
@@ -432,9 +433,15 @@ function inheritLayers(e, ctx, out, n0) {
     if (w && p.t === 'pl' && p.lw == null && ctx.wl !== p.layer) p.wl = ctx.wl;
   }
 }
+/** İç içe blok başvurusunun katmanı (üsttekinden ve ilkelinkinden farklıysa): via = ad ya da ad dizisi. O katman yazdırılmıyorsa ilkel de basılmaz (plot/noplot.js viaSome) */
+function tagVia(e, ctx, out, n0) {
+  const l = e.layer || '0';
+  if (l === '0' || l === ctx.layer) return;
+  for (let i = n0; i < out.length; i++) { const p = out[i]; if (p.layer !== l) p.via = p.via ? [].concat(p.via, l) : l; }
+}
 const isByBlockLt = (e) => !!e.lineType && e.lineType.length === 7 && e.lineType.toUpperCase() === 'BYBLOCK';
 const isByBlockLw = (e) => e.lineweight === 30 || e.lineweight === -2;
-const OWN_BLOCK = new Set(['INSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
+const OWN_BLOCK = BLOCK_REF_TYPES;
 
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;
@@ -649,7 +656,7 @@ export function tess(e, ctx, out) {
         const budget = ctx.budget || { left: start, hit: false, seen: out.length, pts: 0 };
         const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget,
           cl: e.colorIndex === 0 && ctx.cl ? ctx.cl : layer, tl: isByBlockLt(e) && ctx.tl ? ctx.tl : layer, wl: isByBlockLw(e) && ctx.wl ? ctx.wl : layer };
-        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; const n0 = out.length; tess(be, childCtx, out); if (out.length > n0 && !OWN_BLOCK.has(be.type)) inheritLayers(be, childCtx, out, n0); charge(budget, out); } };
+        const children = (ents) => { for (const be of ents) { if (!spend(budget)) break; const n0 = out.length; tess(be, childCtx, out); if (out.length > n0) (OWN_BLOCK.has(be.type) ? tagVia : inheritLayers)(be, childCtx, out, n0); charge(budget, out); } };
         try {
           if (e.type === 'INSERT') {
             const bp = blk.basePoint || { x: 0, y: 0 };

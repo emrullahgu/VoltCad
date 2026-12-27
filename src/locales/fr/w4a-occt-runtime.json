@@ -53,7 +53,7 @@
   "B-rep modülünün imzası doğrulanamadı; dosya kullanılmadı.": "La signature du module B-rep n’a pas pu être vérifiée ; le fichier n’a pas été utilisé.",
   "Bu ortam B-rep modülünün gerektirdiği WebAssembly özelliklerini desteklemiyor ({missing}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "Cet environnement ne prend pas en charge les fonctionnalités WebAssembly requises par le module B-rep ({missing}). Les opérations sur les solides se poursuivent avec le noyau maillé (mesh).",
   "B-rep modülü başlatılamadı ({detail}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "Impossible de démarrer le module B-rep ({detail}). Les opérations sur les solides se poursuivent avec le noyau maillé (mesh).",
-  "B-rep işçisi durdu; işlemler ana iş parçacığında sürüyor.": "Le worker B-rep s’est arrêté ; les opérations se poursuivent sur le thread principal.",
+  "B-rep arka plan işlemi durdu; işlemler ana işlemde sürüyor.": "Le worker B-rep s’est arrêté ; les opérations se poursuivent sur le thread principal.",
   "B-rep işlemi durduruldu.": "Opération B-rep arrêtée.",
   "B-rep işlemi zaman aşımına uğradı ({ms} ms).": "Délai de l’opération B-rep dépassé ({ms} ms).",
   "Bilinmeyen B-rep işlemi: {method}": "Opération B-rep inconnue : {method}",
@@ -65,5 +65,5 @@
   "indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)": "téléchargement de {size} Mo, jusqu’à {max} Mo depuis les sources de secours ({installed} Mo une fois décompressé)",
   "İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.": "Le téléchargement passe par la passerelle de confidentialité : celle-ci demande une autorisation pour cette destination et affiche un aperçu pour chaque requête ; la requête est consignée dans le journal d’audit.",
   "OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)": "Téléchargement du module OCCT WASM (GET, sans corps ; aucune donnée de dessin n’est envoyée)",
-  "B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "Le noyau B-rep a été redémarré ; les anciens descripteurs de forme ne sont plus valides. L’opération doit être reconstruite à partir des données B-rep/STEP enregistrées."
+  "B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "Le noyau B-rep a été redémarré ; les anciens descripteurs de forme ne sont plus valides. L’opération doit être reconstruite à partir des données B-rep/STEP enregistrées."
 }

@@ -14,7 +14,7 @@ import { readPanOnd } from '../pv/import-panond.js';
 import { checkDesign, stringOptions, normalizeDesign, worstStatus, designVerdict, DEFAULTS, REFS, REV_FACTORS, KI_MIN } from '../pv/strings.js';
 import { pvSummary, PV_KIND_LABEL } from '../pv/schema.js';
 import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
-import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tName } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
@@ -62,11 +62,23 @@ export function assignRecord(design, rec) {
   return design;
 }
 
+/**
+ * Sıradaki tasarım numarası hiçbir zaman yeniden kullanılmaz: silinen tasarımın GESDC ayarı, topraklama / devreye alma ölçümleri,
+ * yerleşimi ve verim seçimi kimliğe bağlıdır; aynı kimlik verilirse hepsi sessizce yeni tasarıma geçer.
+ */
+function nextDesignNo(s) {
+  const X = getHost()?.project?.()?.ext || {};
+  const used = [...s.designs.map((d) => d.id), ...Object.keys(X.pvelec?.items || {}), ...Object.keys(X.pvcomm?.items || {}), ...(X.pvlayout?.layouts || []).map((l) => l?.strings?.designId), X.pvyield?.designId];
+  let n = Math.max(+s.seq || 0, 0) + 1;
+  for (const id of used) { const m = /^fv-(\d+)$/.exec(id || ''); if (m && +m[1] >= n) n = +m[1] + 1; }
+  s.seq = n;
+  return n;
+}
+
 /** Yeni tasarım (ilk uygun modül / evirici ile) */
 export function newDesign(name = null) {
   const s = pvStore();
-  let n = s.designs.length + 1;
-  while (s.designs.some((d) => d.id === `fv-${n}`)) n++;
+  const n = nextDesignNo(s);
   const d = { id: `fv-${n}`, name: name || tOut('FV dizi {no}', { no: n }), site: { ...DEFAULTS.site }, opts: { ...DEFAULTS.opts }, config: { ns: 0, np: 1, mpptsUsed: null, nInv: 1 }, stringFuse: false, parallelGroup: null, report: false };
   const m = pvRecords('PV_MODULE'), v = pvRecords('PV_INVERTER');
   if (m.length) assignRecord(d, m[m.length > 1 ? 1 : 0]);
@@ -131,7 +143,7 @@ export function importPanOndFile(name, data, { layer: layer0 = 'user' } = {}) {
       rec ? h('p', {}, `${PV_KIND_LABEL[rec.kind]}: `, h('b', {}, recordText(rec)), ` — ${pvSummary(rec)}`) : '',
       ...res.errors.map((e) => h('div', { class: 'bad' }, e)),
       res.warnings.length ? h('details', { open: true }, h('summary', {}, tn('Uyarılar ({n})', res.warnings.length)), ...res.warnings.map((w) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + w))) : '',
-      rec ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Alan')), h('th', {}, t('Değer')))), h('tbody', {}, ...rows))) : '',
+      rec ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, tc('veri', 'Alan')), h('th', {}, t('Değer')))), h('tbody', {}, ...rows))) : '',
       rec ? h('div', { class: 'prop-grid' }, h('label', {}, t('Hedef')), h('select', { onchange: (e) => { layer = e.target.value; } },
         h('option', { value: 'user', selected: layer0 === 'user' }, t('Kullanıcı kütüphanesi')), h('option', { value: 'project', selected: layer0 === 'project' }, t('Proje (.vcad içinde)')))) : '',
       h('p', { class: 'muted', style: 'font-size:11px' }, t('Dosya kullanıcının kendi verisidir; değerleri veri sayfasıyla karşılaştırın. Eksik alanlar (ör. seri sigorta değeri) Katalog sekmesinde ya da JSON ile tamamlanabilir.')),
@@ -270,7 +282,7 @@ function optionNodes(d, rebuild) {
   ];
 }
 
-const NOTE = N_('Ön tasarım denetimi: {std} ve {inst} esas alınmıştır; madde numaraları ve çarpanlar lisanslı metinden doğrulanmalıdır. Voc,maks en düşük ortam sıcaklığında (hücre ≈ ortam), Vmp,min NOCT bağıntısıyla en yüksek hücre sıcaklığında hesaplanır. ISC MAX = K_I·ISC STC (K_I ≥ 1,25). Ters akım ölçütünde Np paralel string sayısıdır. Gölge, uyumsuzluk, kablo gerilim düşümü ve DC koruma seçimi bu hesabın dışındadır (Dalga 2e-7 / 3). Örnek (jenerik) kayıtlar kurgusaldır; gerçek ürün verisi kullanın.');
+const NOTE = N_('Ön tasarım denetimi: {std} ve {inst} esas alınmıştır; madde numaraları ve çarpanlar lisanslı metinden doğrulanmalıdır. Voc,maks en düşük ortam sıcaklığında (hücre ≈ ortam), Vmp,min NOCT bağıntısıyla en yüksek hücre sıcaklığında hesaplanır. ISC MAX = K_I·ISC STC (K_I ≥ 1,25). Ters akım ölçütünde Np paralel string sayısıdır. Gölge, uyumsuzluk, kablo gerilim düşümü ve DC koruma seçimi bu hesabın dışındadır. Örnek (jenerik) kayıtlar kurgusaldır; gerçek ürün verisi kullanın.');
 const NOTE_P = { std: REFS.std, inst: REFS.inst };
 
 // ---------------- Hesap sekmesi, komutlar, menü, dosya açma ----------------

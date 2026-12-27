@@ -1,6 +1,7 @@
 // AutoCAD R12 (AC1009) ASCII DXF yazıcı — tüm AutoCAD / BricsCAD / ZWCAD / DraftSight sürümleri açar.
 // Doğal yazılan: LINE, CIRCLE, ARC, POLYLINE (bulge), TEXT, POINT, SOLID, 3DFACE, INSERT(+ATTRIB), ATTDEF
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
+import { textSizeOf } from './props/current.js';
 import { polyWidths } from './dxf/polywidth.js';
 import { nearestAci } from './colors.js';
 import { layerAci } from './dxf/tableprops.js';
@@ -10,8 +11,8 @@ import { staticBlockFor } from './symbols.js';
 import { isTilted } from './ocs.js';
 import { drawingLimits } from './plot/plotcalc.js';
 import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
-import { r12Tables, r12TableRecords } from './dxf/r12tables.js';
-import { registry as EXT } from './ext-api.js';
+import { r12Tables, r12TableRecords, unusedBlocks, R12_UNIT_NOTE } from './dxf/r12tables.js';
+import { registry as EXT, blockWriteInfo } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -228,7 +229,7 @@ export function earClip(ring) {
   if (pts.length > 2 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1e-12) pts.pop();
   if (pts.length < 3 || pts.length > 4000) return null;
   let area = 0;
-  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; area += p[0] * q[1] - q[0] * p[1]; }
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], o = pts[0]; area += (p[0] - o[0]) * (q[1] - o[1]) - (q[0] - o[0]) * (p[1] - o[1]); }
   if (area < 0) pts.reverse();
   const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   const inTri = (p, a, b, c) => cross(a, b, p) >= -1e-12 && cross(b, c, p) >= -1e-12 && cross(c, a, p) >= -1e-12;
@@ -248,12 +249,12 @@ export function earClip(ring) {
   return tris;
 }
 
-function collectBlocks(ents, blocks, used, map = (x) => x) {
+function collectBlocks(ents, blocks, used, map = (x) => x, doc = null) {
   for (const e0 of ents) {
     const e = map(e0);
     if (e.type === 'INSERT' && !e._xf && blocks.has(e.name) && !used.has(e.name)) {
       used.add(e.name);
-      collectBlocks(blocks.get(e.name).entities || [], blocks, used, map);
+      if (!blockWriteInfo(blocks.get(e.name), e.name, doc)?.noEntities) collectBlocks(blocks.get(e.name).entities || [], blocks, used, map, doc);
     }
   }
 }
@@ -264,16 +265,19 @@ export function writeDxf(doc, view = false) {
   const w = new W();
   w.T = r12Tables(doc);
   // dinamik blok → duruma özel statik blok (blok tanımlarındaki eklemeler, ör. ilişkili dizi VC_ARRAY_n, dahil)
-  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  const dynUsed = new Set();
+  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? (dynUsed.add(e.name), { ...e, name: staticBlockFor(doc, e) }) : e);
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   const ext = doc.extents(false) || [0, 0, 100, 100];
   // HEADER
+  if (doc.units > 0) w.s(999, R12_UNIT_NOTE + Math.round(doc.units)); // R12 başlığında birim yok: açıklama satırı (her okuyucu atlar), VoltCAD geri okur
   w.g(0, 'SECTION'); w.g(2, 'HEADER');
   w.g(9, '$ACADVER'); w.g(1, 'AC1009');
   w.g(9, '$DWGCODEPAGE'); w.g(3, 'ANSI_1254');
   if (doc.ltscale > 0) { w.g(9, '$LTSCALE'); w.g(40, doc.ltscale); }
   const ib = doc.header?.INSBASE; // BASE: R12 dosyası blok / dış başvuru olarak eklenince taban noktası
   w.g(9, '$INSBASE'); w.g(10, +ib?.x || 0); w.g(20, +ib?.y || 0); w.g(30, +ib?.z || 0);
+  const ts = textSizeOf(doc) ?? doc._srcHdr?.TEXTSIZE; if (ts > 0) { w.g(9, '$TEXTSIZE'); w.g(40, ts); }
   if ([0, 2].includes(doc.header?.ATTMODE)) { w.g(9, '$ATTMODE'); w.i(70, doc.header.ATTMODE); } // 1: varsayılan
   w.g(9, '$EXTMIN'); w.g(10, ext[0]); w.g(20, ext[1]); w.g(30, 0);
   w.g(9, '$EXTMAX'); w.g(10, ext[2]); w.g(20, ext[3]); w.g(30, 0);
@@ -287,7 +291,7 @@ export function writeDxf(doc, view = false) {
   w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size);
   for (const L of doc.layers.values()) {
     const aci = layerAci(L); // ikiz ACI indeksi (10, 50 …) korunur
-    w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0));
+    w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0) | (L.name.includes('|') && blockWriteInfo(null, L.name, doc) ? 48 : 0)); // 48: dış referansa bağımlı
     w.i(62, L.off ? -aci : aci); w.s(6, w.T.ltype(L.lt) || 'CONTINUOUS');
   }
   w.g(0, 'ENDTAB');
@@ -295,14 +299,16 @@ export function writeDxf(doc, view = false) {
   w.g(0, 'ENDSEC');
   // BLOCKS
   const used = new Set();
-  collectBlocks(ents, doc.blocks, used, dyn);
+  collectBlocks(ents, doc.blocks, used, dyn, doc);
+  collectBlocks(unusedBlocks(doc, used, dynUsed).map((name) => dyn({ type: 'INSERT', name })), doc.blocks, used, dyn, doc); // eklemesi olmayan tanımlar da saklanır
   w.g(0, 'SECTION'); w.g(2, 'BLOCKS');
   for (const name of used) {
     const b = doc.blocks.get(name);
-    const bp = b.basePoint || { x: 0, y: 0, z: 0 };
-    w.g(0, 'BLOCK'); w.s(8, '0'); w.s(2, name); w.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0);
+    const bp = b.basePoint || { x: 0, y: 0, z: 0 }, xr = blockWriteInfo(b, name, doc); // dış referans: bayrak + yol, içeriksiz (dxf2004.js gibi)
+    w.g(0, 'BLOCK'); w.s(8, '0'); w.s(2, name); w.i(70, xr ? xr.flags : name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0);
     w.g(10, bp.x); w.g(20, bp.y); w.g(30, bp.z || 0); w.s(3, name);
-    for (const be of b.entities || []) writeEntity(w, dyn(be), doc.blocks);
+    if (xr?.path) w.s(1, xr.path);
+    for (const be of xr?.noEntities ? [] : b.entities || []) writeEntity(w, dyn(be), doc.blocks);
     w.g(0, 'ENDBLK'); w.s(8, '0');
   }
   w.g(0, 'ENDSEC');

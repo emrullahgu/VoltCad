@@ -9,7 +9,7 @@ Seçili nesneleri dikdörtgen ızgarada ya da bir yol boyunca çoğaltır. Kod: 
 - `ARRAYEDIT` / `DIZIDUZENLE`: seçili (ya da tıklanan) ilişkili dizinin diyaloğunu açar; değişiklik tek adımda geri alınır. Özellik panelinde dizi satırındaki **Düzenle…** düğmesi de aynı komutu çalıştırır. İçe aktarılan MINSERT'ler (satır/sütun sayısı > 1 olan INSERT) de düzenlenebilir.
 - `ARRAYPATH` / `YOLDIZI`: yol seçimi (çizgi, yay, daire, LWPOLYLINE/POLYLINE, SPLINE, ELLIPSE, 3B polyline'ın XY izdüşümü; dizi, tıklanan uca yakın uçtan başlar), ardından [ilişKili/Yöntem/Baz noktası/Teğet yönü/Öğeler/SAtırlar/Hizala/Çıkış]. Sonuç ayrı kopyalardır. Yalnız 1 öğe sığıyorsa oluşturulmaz, araç açık kalır.
 - `ARRAYPOLAR` / `AP`: merkez noktası, ardından [ilişKili/Baz noktası/Öğeler/Ara açı/Doldurma açısı/SAtırlar/öğeleri Yönlendir/Çıkış].
-- "Araçlar ▾" menüsünde: Dikdörtgen dizi…, Yol boyunca dizi, İlişkili diziyi düzenle….
+- Menü: **Değiştir → Dizi** altında Dikdörtgen dizi…, Dairesel dizi ve Yol boyunca dizi; **Değiştir → Nesne** altında İlişkili diziyi düzenle….
 
 ## Bağıntılar
 - Dikdörtgen öğe kayması: `d(r,c) = R(α)·(c·Δsütun, r·Δsatır)`; α dizi açısı (satır doğrultusu = sütunların dizildiği eksen, saat yönü tersi). Öğeler yalnız ötelenir, kendi yönünü korur (VoltCAD kabulü; tüm diziyi döndürmek için ROTATE).

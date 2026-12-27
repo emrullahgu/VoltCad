@@ -1,0 +1,32 @@
+{
+  "sekme\u0004Model": "Model",
+  "3B\u0004Silindir": "Cylinder",
+  "sargı\u0004Bağlantı": "Connection",
+  "şebeke\u0004Bağlantı noktası": "Connection point",
+  "aydınlatma\u0004Adımlar: {steps}": "Steps: {steps}",
+  "sayı\u0004Damar": "Cores",
+  "tel ucu\u0004Kaynak": "Source",
+  "tel ucu\u0004Hedef": "Target",
+  "elektrik\u0004Kaynak": "Source",
+  "aydınlatma\u0004Mahal": "Room",
+  "vektör\u0004Normal": "Normal",
+  "pano\u0004Poz": "Item",
+  "pano\u0004Sıra": "Row",
+  "sayı\u0004adet": "count",
+  "kesit\u0004standart": "standard",
+  "topraklama\u0004Sistem": "System",
+  "pano\u0004Modül": "Modules",
+  "pano\u0004modül": "modules",
+  "bina\u0004Pencere": "Window",
+  "koruma\u0004Arıza": "Fault",
+  "renk\u0004Palet": "Palette",
+  "akü\u0004Bölüm": "Section",
+  "işaret\u0004Aydınlatma": "Illumination",
+  "tel ucu\u0004çıplak": "bare",
+  "hizalama\u0004Sağ": "Right",
+  "hizalama\u0004Sol": "Left",
+  "{n} damar": {
+    "one": "{n} core",
+    "other": "{n} cores"
+  }
+}

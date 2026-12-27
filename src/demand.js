@@ -47,6 +47,8 @@ export const METHODS = methodsIn(t);
 export const methodsOut = () => methodsIn(tOut);
 const isClass = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(LOAD_CLASSES, c);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
+/** Pozitif sayı; boş, sıfır ve geçersizde d (boş ks alanı 0 sayılırsa talep 0 kW çıkar) */
+const posOr = (v, d) => { const x = num(v, d); return x > 0 ? x : d; };
 const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** fmt'in çıktı dili karşılığı (CSV'ye yazılan açılım metni) */
 const fmtOut = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
@@ -54,18 +56,18 @@ const fmtOut = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '�
 // ---------------- Sınıflandırma ----------------
 // Katlanmış metinde (foldDesc) aranır; öbür dillerin sözcükleri loadwords.js'te
 const RX = [
-  ['yedek', /\b(yedek|rezerv|spare)\b|^yedek/],
-  ['asansor', /asansor|yuruyen merdiven|lift\b/],
+  ['yedek', /\b(yedek(?! parca)|rezerv|spare(?! parts?\b))\b|^yedek(?! parca)/],
+  ['asansor', /asansor|yuruyen merdiven|(?<!fork)lift\b/],
   ['mutfak', /mutfak|firin|ocak|bulasik|davlumbaz|kuzine|set ustu|mikrodalga/],
   ['hvac', /klima|split|\bvrf\b|\bvrv\b|chiller|fan ?coil|fancoil|iklimlendir|havalandirma|\bhvac\b|isi pompasi|klima santrali|\bkst\b/],
-  ['isitma', /isitici|isitma|kombi|termosifon|sofben|boyler|rezistans|radyator|kazan(i|\b)|elektrikli isit/],
+  ['isitma', /isitici|isitma|kombi(?!n)|termosifon|sofben|boyler|rezistans|radyator|kazan(i|\b)|elektrikli isit/],
   ['konut', /\bdaire\b|konut|mesken/],
 ];
 /** Priz devresinde cihaz adı sayılan sözcükler (yer adları — mutfak, asansör, kazan dairesi, daire — sayılmaz) */
 const RX_EQUIP = [
   ['mutfak', /firin|ocak|bulasik|davlumbaz|kuzine|set ustu|mikrodalga/],
   ['hvac', RX[3][1]],
-  ['isitma', /isitici|kombi|termosifon|sofben|boyler|rezistans|radyator|elektrikli isit/],
+  ['isitma', /isitici|kombi(?!n)|termosifon|sofben|boyler|rezistans|radyator|elektrikli isit/],
 ];
 /**
  * Devre satırının yük sınıfı. Öncelik: tali besleme → satırdaki loadClass → pano sınıfı (opts.panelClass) →
@@ -298,7 +300,7 @@ export function panelDemand(pn, rows, profile, opts = {}) {
     Pk += a.P; Pd += a.Pd; Qd += a.Qd; Sd += a.Sd;
   }
   const useKs = opts.useKs ?? !!profile?.useKs;
-  const ks = useKs ? (num(pn?.ks, 1) > 0 ? +pn.ks : 1) : 1;
+  const ks = useKs ? posOr(pn?.ks, 1) : 1;
   const Pt = Pd * ks, St = Sd * ks, Qt = Qd * ks;
   return {
     profileId: profile?.id ?? null, profileName: profile?.name ?? '', verify: profile?.verify !== false, useKs, ks,
@@ -382,18 +384,18 @@ export function loadSummary(list, resMap, opts = {}) {
   for (const p of L) walk(p);
   const panels = order.map((p) => {
     const r = resMap?.get?.(p.name) || null;
-    const cos = num(r?.cos, 1) > 0 ? +r.cos : 1;
+    const cos = posOr(r?.cos, 1);
     const Pt = num(r?.Pt, 0) || 0;
     const S = Pt / cos;
     return {
       name: p.name, parent: p.parent || '', depth: depthOf(p), U: num(p.U, 400) || 400,
       installedOwn: ownInst.get(p.name) || 0, installed: subtree(p), Pk: num(r?.Pk, 0) || 0, Pt, S, cos, I: num(r?.It, 0) || 0,
-      k: r?.demand ? r.demand.k : (num(p.ks, 1) > 0 ? +p.ks : 1), method: r?.demand ? 'profil' : 'ks',
+      k: r?.demand ? r.demand.k : posOr(p.ks, 1), method: r?.demand ? 'profil' : 'ks',
       profileId: r?.demand?.profileId ?? null, profileName: r?.demand?.profileName ?? '', verify: !!r?.demand?.verify,
       classes: r?.demand?.classes || null, main: r?.main ?? null,
     };
   });
-  const bf = num(opts.buildingFactor, 1) > 0 ? +opts.buildingFactor : 1;
+  const bf = posOr(opts.buildingFactor, 1);
   const rootRows = panels.filter((x) => roots.some((r) => r.name === x.name));
   const installed = rootRows.reduce((s, x) => s + x.installed, 0);
   const Psum = rootRows.reduce((s, x) => s + x.Pt, 0), Ssum = rootRows.reduce((s, x) => s + x.S, 0);
@@ -444,5 +446,5 @@ export function summaryCsv(sum) {
 export const REFS = {
   tr: t('Elektrik İç Tesisleri Yönetmeliği (eşzamanlılık katsayıları) — yürürlükteki metin ve EDAŞ şartları kullanıcı tarafından doğrulanmalıdır'),
   iec: t('IEC 60364-3 / IEC 60364-1 (talep ve eşzamanlılığın belirlenmesi tasarımcıya bırakılır; katsayı tablosu standartta zorunlu değildir)'),
-  trafo: t('Trafo seçimi: src/net/sources.js selectTransformer (Sgerek = S · (1 + yedek) / βmax)'),
+  trafo: t('Trafo seçimi: Sgerek = S · (1 + yedek) / βmax'),
 };

@@ -14,6 +14,7 @@ import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from './ocs.j
 import { validUid } from './uid.js';
 import { replacedPairs } from './replaced.js';
 import { entityShapes, extIntersections } from './snaps.js';
+import { polyReindexed, reindexed } from './polyremap.js';
 import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -27,8 +28,8 @@ const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 
 /** Bağlanabilir hedef türleri (ölçü, yazı vb. değil) */
 export const ASSOC_TARGETS = new Set(['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'INSERT', 'ELLIPSE']);
-/** Yakalama türü önceliği (aynı uzaklıkta önce gelen seçilir) */
-export const SNAP_ORDER = ['end', 'mid', 'cen', 'qua', 'nod', 'ins', 'int', 'nea'];
+/** Yakalama türü önceliği (aynı uzaklıkta önce gelen seçilir). Merkez ortadan öncedir: deliğin eksen çizgisi uzatılınca ölçü kaymaz */
+export const SNAP_ORDER = ['end', 'cen', 'mid', 'qua', 'nod', 'ins', 'int', 'nea'];
 export const SNAP_TR = { end: t('uç'), mid: t('orta'), cen: t('merkez'), qua: t('çeyrek'), nod: tc('yakalama', 'nokta'), ins: t('ekleme'), int: t('kesişim'), nea: t('yakın') };
 
 // ============================================================ ölçü yuvaları
@@ -112,7 +113,14 @@ export function refPoints(e) {
       const closed = (e.flag & 1) === 1;
       v.forEach((q, i) => add('end', i, [q.x, q.y]));
       const n = v.length, segs = closed ? n : n - 1;
-      for (let i = 0; i < segs && n >= 2; i++) add('mid', i, bulgeMid(v[i], v[(i + 1) % n], v[i].b));
+      for (let i = 0; i < segs && n >= 2; i++) {
+        const a = v[i], b = v[(i + 1) % n];
+        add('mid', i, bulgeMid(a, b, a.b));
+        if (Math.abs(a.b) > 1e-9 && dist([a.x, a.y], [b.x, b.y]) > 0) { // yay parçasının merkezi
+          const k = (1 - a.b * a.b) / (4 * a.b), c = [(a.x + b.x) / 2 - k * (b.y - a.y), (a.y + b.y) / 2 + k * (b.x - a.x)];
+          add('cen', i, c, { r: dist(c, [a.x, a.y]) });
+        }
+      }
       break;
     }
     case 'POINT': add('nod', 0, xy(e.position)); break;
@@ -230,31 +238,46 @@ export function resolveRef(ref, byUid, prev = null) {
   return q ? { p: [q.x, q.y], ...(q.r != null ? { r: q.r } : {}) } : null;
 }
 
+/** Merkezi kendi kutusunun dışında kalan yaylar (kısa yay, polyline'ın yay parçası): kutu sorgusu bunları merkezden bulamaz */
+function farCenters(doc) {
+  const out = [];
+  for (const it of doc.items.values()) {
+    const e = it.e;
+    if (!['ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE'].includes(e?.type) || e._xf || !validUid(e.uid) || !it.bbox) continue;
+    if (/POLYLINE/.test(e.type) && !e.vertices?.some((v) => v.bulge)) continue;
+    const b = it.bbox;
+    if (refPoints(e).some((q) => q.s === 'cen' && (q.x < b[0] || q.x > b[2] || q.y < b[1] || q.y > b[3]))) out.push(it.id);
+  }
+  return out;
+}
+
 /**
  * Noktadaki bağlantı adayı: önce nesne noktaları (uç, orta, merkez…), sonra iki nesnenin kesişimi, sonra nesne üzerinde
  * en yakın nokta (parametreli). obj: yalnız daire/yay merkezi (yarıçap/çap ölçüsü).
  * @returns {object|null} ref (u, s, i?, t?, u2?) + {d}: bulunan noktaya uzaklık
  */
-export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byUid = null, radius = null } = {}) {
+export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byUid = null, radius = null, cache = {} } = {}) {
   const T = tol ?? pointTol(p);
   const cand = [];
   const ids = doc.query ? doc.query(p[0] - T, p[1] - T, p[0] + T, p[1] + T) : [...doc.items.keys()];
   const near = [];
-  for (const id of ids) {
+  const scan = (ids, cenOnly) => { for (const id of ids) {
     if (exclude?.has(id)) continue;
     const it = doc.items.get(id);
     const e = it?.e;
     if (!e || !validUid(e.uid) || !ASSOC_TARGETS.has(e.type) || e._xf) continue;
     if (doc.isVisible && it.prims && !doc.isVisible(it)) continue;
-    near.push(it);
+    if (!cenOnly) near.push(it);
     for (const q of refPoints(e)) {
-      if (obj && q.s !== 'cen') continue;
-      if (obj && e.type !== 'CIRCLE' && e.type !== 'ARC') continue;
+      if ((obj || cenOnly) && q.s !== 'cen') continue;
+      if (obj && !(q.r > 0)) continue; // elipsin yarıçapı yok
       if (obj && radius > 0 && Math.abs(q.r - radius) > 1e-6 * radius) continue;
       const d = Math.hypot(q.x - p[0], q.y - p[1]);
       if (d <= T) cand.push({ u: e.uid, s: q.s, i: q.i, d, o: SNAP_ORDER.indexOf(q.s) });
     }
-  }
+  } };
+  scan(ids);
+  if (!cand.length && doc.query) scan(cache.far ||= farCenters(doc), true);
   if (obj) {
     // yarıçap/çap ölçüsü: tanım noktası merkezde olmayabilir (ölçünün kendi merkezi); daire üzerinde de olabilir
     if (!cand.length && radius == null) {
@@ -289,6 +312,37 @@ export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byU
   void byUid;
   return { ...ref, d: best.d };
 }
+/**
+ * Bağlı polyline'ın köşe sırası değişti (YUVARLA, PAH, köşe ekle / sil, ters çevir, KIRP): başvuru eski yerindeki noktaya geçer.
+ * Noktanın aynı türden karşılığı yoksa polyline üzerindeki yerine ('nea') bağlanır; nokta artık polyline'da değilse null (kopuk).
+ */
+export function remapRef(ref, before, after, { radius = 0, ends = false } = {}) {
+  if (ref.u2 || !['end', 'mid', 'cen', 'nea'].includes(ref.s) || !polyReindexed(before, after)) return ref;
+  const pts = refPoints(before), old = ref.s === 'nea' ? pointAtParam(before, +ref.t || 0) : pts.filter((q) => q.s === ref.s && q.i === (ref.i || 0)).map((q) => [q.x, q.y])[0];
+  if (!old) return null;
+  const hit = refOnPoly(ref, after, old, radius), { i, ...head } = ref;
+  if ((!hit || hit.s !== ref.s) && ends && ref.s === 'end' && !(before.flag & 1) && !(after.flag & 1)) { // kırpılan uç: ölçü yeni ucu izler
+    if (!i) return head;
+    if (i === polyVerts(before).length - 1) return { ...head, i: polyVerts(after).length - 1 };
+  }
+  return hit;
+}
+/** Başvurunun polyline e üzerinde p noktasındaki hâli: aynı türden nokta, yoksa 'nea'; nokta polyline'da değilse null */
+export function refOnPoly(ref, e, p, radius = 0) {
+  const { i: i0, t: t0, ...head } = ref, T = pointTol(p);
+  void i0; void t0;
+  const q = ref.s === 'nea' ? null : refPoints(e).find((x) => x.s === ref.s && dist([x.x, x.y], p) <= T && (!(radius > 0) || Math.abs(x.r - radius) <= 1e-6 * radius));
+  if (q) return { ...head, ...(q.i ? { i: q.i } : {}) };
+  if (ref.s === 'cen') return null;
+  const w = paramOf(e, p);
+  return w && w.d <= T ? { ...head, s: 'nea', t: w.t } : null;
+}
+/** Silinen nesnedeki noktayı (aynı türden, yarıçapta aynı yarıçapla) taşıyan nesneye başvuru; yoksa null. ents: aynı adımda eklenen / değişen nesneler */
+export function heirRef(ents, ref, p, radius = 0) {
+  const T = pointTol(p);
+  for (const e of ents) for (const q of refPoints(e)) if (q.s === ref.s && dist([q.x, q.y], p) <= T && (!(radius > 0) || Math.abs(q.r - radius) <= 1e-6 * radius)) return { u: e.uid, s: q.s, ...(q.i ? { i: q.i } : {}) };
+  return null;
+}
 const stripD = (r) => { if (!r) return null; const { d, ...ref } = r; void d; return ref; };
 
 /**
@@ -304,7 +358,7 @@ export function associateDim(doc, e, o = {}) {
   const r = slots.map((sl, i) => {
     const pt = o.points?.[i] || xy(e[sl.key]);
     if (!pt) return null;
-    return stripD(findRefAt(doc, pt, { tol: o.tol, exclude: o.exclude, obj: !!sl.obj, radius: sl.obj && !o.points?.[i] ? e.radius : null }));
+    return stripD(findRefAt(doc, pt, { tol: o.tol, exclude: o.exclude, cache: o.cache, obj: !!sl.obj, radius: sl.obj && !o.points?.[i] ? e.radius : null }));
   });
   const x = r.every(Boolean) ? null : TRANS.find?.(doc, e, slots.map((sl, i) => o.points?.[i] || xy(e[sl.key])), o.tol);
   if (x) return { v: 1, r: x };
@@ -411,6 +465,11 @@ export function consistentAssoc(doc, e, byUid = uidIndex(doc)) {
   return any;
 }
 
+/** Adımdan sonra da yaşayan nesnelerin önceki ve sonraki hâli (kırpılan nesne sil + ekledir, UID'si aynıdır): [{key: uid, before, after}] */
+export const sameEntities = (changes) => [
+  ...changes.filter((c) => c?.before && c.after).map((c) => ({ key: c.after.uid, before: c.before, after: c.after })),
+  ...replacedPairs(changes).map(({ del, add }) => ({ key: add.after.uid, before: del.before, after: add.after }))];
+
 // ============================================================ geri alma adımı kancası
 /**
  * commit() sonunda (registerTxHook.after): yeni ölçüleri bağlar, değişen/silinen geometriye bağlı ölçüleri yeniden
@@ -425,7 +484,7 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
   const mode = ctx.mode ?? 2;
   let byUid = null;
   const idx = () => (byUid ||= uidIndex(doc));
-  const added = new Set();
+  const added = new Set(), cache = {};
   // (1) eklenen ölçüler: yeni çizilen (DIMASSOC=2) bağlanır; kopyalanan ölçünün ilişkisi tutarlı değilse yeniden aranır
   for (const c of changes) {
     if (!c || c.before != null || c.after == null || c.after.type !== 'DIMENSION') continue;
@@ -435,7 +494,7 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
     const had = !!c.after._dassoc;
     if (!isAssocCapable(it.e)) { if (had) { delete c.after._dassoc; delete it.e._dassoc; } continue; }
     if (had && consistentAssoc(doc, it.e, idx())) continue;
-    const a = mode >= 2 ? associateDim(doc, it.e, { exclude: new Set([c.id]) }) : null;
+    const a = mode >= 2 ? associateDim(doc, it.e, { exclude: new Set([c.id]), cache }) : null;
     if (a) {
       const was = c.after._dassoc;
       c.after._dassoc = clone(a); it.e._dassoc = a;
@@ -459,25 +518,49 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
     sources.set(add.after.uid, del.id);
   }
   const born = sources.size ? changes.filter((c) => c && c.before == null && c.after && !sources.has(c.after.uid)) : [];
+  // silinen nesnenin ölçülen noktası aynı adımda eklenen ya da değişen bir nesnede aynı yerdeyse (BİRLEŞTİR, PEDIT Birleştir, yeniden kurulan nesne) ölçü ona geçer
+  const deleted = new Set([...touched].filter(([, del]) => del).map(([u]) => u));
+  let fresh = null;
+  const heir = (ref, p, radius) => heirRef(fresh ||= changes.filter((c) => c?.after && c.after.type !== 'DIMENSION').map((c) => doc.items.get(c.id)?.e).filter((e) => e && validUid(e.uid)), ref, p, radius);
+  const was = new Map(); // köşe sırası değişen polyline'lar: uid → önceki hâli
+  for (const [u, [b]] of reindexed(sameEntities(changes))) was.set(u, b);
+  const moved = (ref, slot, e, ends) => (was.has(ref.u) ? remapRef(ref, was.get(ref.u), idx().get(ref.u)?.e, { radius: slot.obj ? e.radius : 0, ends }) || { ...ref, k: 1 } : ref);
   const rebind = (e) => {
     const slots = dimSlots(e), old = e._dassoc.r, r = old.map((ref, i) => {
-      const p = ref && !ref.k && sources.has(ref.u) && xy(e[slots[i]?.key]);
-      if (!p) return ref;
+      const p = ref && !ref.k && (sources.has(ref.u) || deleted.has(ref.u)) && xy(e[slots[i]?.key]);
+      if (!p) return ref && !ref.k && slots[i] ? moved(ref, slots[i], e, false) : ref;
       const T = pointTol(p);
+      if (deleted.has(ref.u)) return heir(ref, p, slots[i].obj ? e.radius : 0) || ref;
       const now = resolveRef(ref, idx(), p);
       if (now && dist(now.p, p) <= T) return ref;
       for (const c of born) {
         if (c.splitFrom != null && c.splitFrom !== sources.get(ref.u)) continue;
         const x = doc.items.get(c.id)?.e;
         if (!x) continue;
-        for (const q of refPoints(x)) if (q.s === ref.s && dist([q.x, q.y], p) <= T) return { u: x.uid, s: q.s, ...(q.i ? { i: q.i } : {}) };
+        for (const q of refPoints(x)) if (q.s === ref.s && dist([q.x, q.y], p) <= T && (!slots[i].obj || !(e.radius > 0) || Math.abs(q.r - e.radius) <= 1e-6 * e.radius)) return { u: x.uid, s: q.s, ...(q.i ? { i: q.i } : {}) };
       }
-      return ref;
+      return moved(ref, slots[i], e, true);
     });
     return r.some((ref, i) => ref !== old[i]) ? { ...e, _dassoc: { ...e._dassoc, r } } : e; // hiçbiri öteki parçaya geçmedi: kayıt yok
   };
+  /**
+   * Ölçü nesnesiyle birlikte dönüştü (DÖNDÜR, AYNALA): dairenin çeyrekleri dünya eksenlerine göredir, aynalanan yayın uçları yer
+   * değiştirir; aynı sıra numarası başka noktayı gösterir. Ölçünün kendi noktası nesnenin üzerindeyse başvuru oraya geçer.
+   */
+  const settle = (e) => {
+    const slots = dimSlots(e), old = e._dassoc.r, r = old.map((ref, i) => {
+      const p = ref && !ref.k && !ref.v && !ref.u2 && !slots[i]?.obj && xy(e[slots[i]?.key]), x = p && idx().get(ref.u)?.e;
+      if (!x) return ref;
+      const T = pointTol(p), pts = refPoints(x).filter((q) => q.s === ref.s), now = resolveRef(ref, idx(), p);
+      if (!now || dist(now.p, p) <= T) return ref;
+      const q = pts.find((w) => dist([w.x, w.y], p) <= T);
+      if (q) return { u: ref.u, s: q.s, ...(q.i ? { i: q.i } : {}) };
+      const w = ref.s === 'qua' || (ref.s === 'nea' && /^(CIRCLE|ARC)$/.test(x.type)) ? paramOf(x, p) : null;
+      return w && w.d <= T ? { u: ref.u, s: 'nea', t: w.t } : ref;
+    });
+    return r.some((ref, i) => ref !== old[i]) ? { ...e, _dassoc: { ...e._dassoc, r } } : e;
+  };
   if (!touched.size && !selfDims.size) return [];
-  const deleted = new Set([...touched].filter(([, del]) => del).map(([u]) => u));
   const out = [];
   let brokenN = 0, regenN = 0, droppedN = 0;
   const visit = (it) => {
@@ -507,7 +590,8 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
       droppedN++;
       return;
     }
-    if (born.length) base = rebind(base);
+    if (born.length || deleted.size || was.size) base = rebind(base);
+    if (self) base = settle(base);
     const r = recomputeDim(base, idx(), { deleted });
     if (!r) return;
     const newly = r.broken - brokenCount(a);

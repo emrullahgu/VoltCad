@@ -139,7 +139,7 @@
   "Görselleştirme — ρ değerleri yaklaşıktır, ölçülmüş değildir. Fotometrik hesap (radyozite, oda) ρ değerini ODA tanımından alır.": "Visualisation — les valeurs de ρ sont approximatives et non mesurées. Le calcul photométrique (radiosité, local) prend ρ dans la définition de local ODA.",
   "Atama": "Affectation",
   "Seçili nesnelere ata": "Affecter aux objets sélectionnés",
-  "Seçimden kaldır": "Retirer de la sélection",
+  "Seçili nesnelerden kaldır": "Retirer des objets sélectionnés",
   "Seçili blokların tanımına ata": "Affecter aux définitions des blocs sélectionnés",
   "Katman kuralı ekle / güncelle": "Ajouter / mettre à jour une règle de calque",
   "Proje varsayılanı yap": "Définir comme valeur par défaut du projet",

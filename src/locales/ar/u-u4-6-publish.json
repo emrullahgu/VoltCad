@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: ستُطبع المراجع الخارجية المفقودة بلا محتوى: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "طُبعت الأحرف غير الموجودة في الخط على شكل \"?\": {list}. اختر خطًا يحتوي عليها.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "طُبعت المراجع الخارجية المفقودة بلا محتوى: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "تعذّرت إعادة القراءة من القرص، فطُبعت بحالتها عند الإضافة: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "تعذّرت إعادة القراءة من القرص، فطُبعت بحالتها عند الإضافة: {list}",
+  "etki\u0004Konu": "الموضوع"
 }

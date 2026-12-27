@@ -5,7 +5,7 @@
 > **Veri uyarısı:** Programla gelen tablolar **“kullanıcı doğrulamalı örnek”** olarak etiketlidir. Değerler kurgusal bir parametrik modelden üretilmiştir (bkz. “Örnek tabloların üretimi”). **CIE 97 tablo değerleri değildir.** Standart ve üretici tabloları kopyalanmamıştır. Tablolar proje kullanımından önce yürürlükteki yayına ve üretici veri sayfasına göre düzeltilmeli, ardından `"verified": true` yapılmalıdır. Doğrulanmamış tablo kullanılırsa diyalogda ve raporda uyarı görünür.
 
 ## Kullanım
-- **BAKIMFAKTORU** komutu (diğer adlar: MAINTFACTOR, BAKIMF), Araçlar menüsündeki “Bakım faktörü (CIE 97: LLMF·LSF·LMF·RSMF) + FC…” öğesi ya da Hesap sekmesindeki “Bakım faktörü (CIE 97) + FC” kartı bağımsız hesap açar. **Kaydet** sonucu proje verisine yazar.
+- **BAKIMFAKTORU** komutu (diğer adlar: MAINTFACTOR, BAKIMF), `Elektrik → Aydınlatma` menüsündeki “Bakım faktörü (CIE 97: LLMF·LSF·LMF·RSMF) + FC…” öğesi ya da Hesap sekmesindeki “Bakım faktörü (CIE 97) + FC” kartı bağımsız hesap açar. **Kaydet** sonucu proje verisine yazar.
 - **AYD diyaloğu:** “Bakım faktörü MF” alanının yanında “CIE 97…” düğmesi bulunur. Oda indeksi k, lümen hesabının k değeriyle otomatik doldurulur.
 - **FOTOMETRI diyaloğu:** k, hesap alanının dış ölçülerinden ve h = montaj yüksekliği − çalışma düzlemi bağıntısından bulunur. Hesap sekmesindeki tek nokta kontrolünde de aynı düğme vardır.
 - Pencere ana diyaloğun üstünde ayrı bir `<dialog>` olarak açılır, çağıran diyalog kapanmaz. **Kapat** alanı değiştirmez. Pencere açıkken klavye olayları pencerede durdurulur; Delete, Backspace, Ctrl+Z/Y/S/O/P gibi çizim kısayolları arkadaki çizime ulaşmaz.

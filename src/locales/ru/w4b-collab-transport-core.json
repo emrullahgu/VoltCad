@@ -12,7 +12,7 @@
   "Ortak çalışma: geçersiz kanal konusu": "Совместная работа: недопустимая тема канала",
   "Ortak çalışma: geçersiz oda anahtarı": "Совместная работа: недопустимый ключ комнаты",
   "Ortak çalışma: geçersiz oda kimliği": "Совместная работа: недопустимый идентификатор комнаты",
-  "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Совместная работа: слишком большое обновление ({mb} MB)",
+  "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Совместная работа: слишком большое обновление ({mb} МБ)",
   "Ortak çalışma: ileti yükü ikili olmalı": "Совместная работа: полезная нагрузка сообщения должна быть двоичной",
   "Ortak çalışma: parola boş olamaz": "Совместная работа: пароль не может быть пустым",
   "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "Совместная работа: в режиме пароля требуется число итераций PBKDF2",

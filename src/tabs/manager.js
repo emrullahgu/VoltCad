@@ -309,7 +309,8 @@ export function createTabs(o) {
     x.projDirty = true; x.rev++; undrop([x]);
     const was = x.doc.dirty;
     x.doc.dirty = true; // zaten kirliyse de yazılır: süren kayıt bu değişikliği içermediğini böyle anlar (savedrawing.js watchDirty)
-    if (!was) { core.titleChanged?.(); changed('mark'); }
+    core.titleChanged?.(); // Kaydet'in hedef biçimi de değişebilir (yeni çizimde .vcad)
+    if (!was) changed('mark');
   }
 
   /** Kayıt bitti (src/savedrawing.js, dwginplace.js). native: .vcad yazıldı; edited: kayıt sürerken çizim değişti, kurtarma kaydı durur. Projesi değişmiş .vcad yalnız DXF olarak indirildiyse çizim kaydedilmemiş kalır */
@@ -328,7 +329,10 @@ export function createTabs(o) {
   function snapshot(tab) {
     if (tab === active) return H.vcadData();
     const s = tab.state, p = s.project;
-    return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), current: vcadCurrent(s.editor), app: 'VoltCAD', saved: new Date(now()).toISOString() });
+    const n = tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), current: vcadCurrent(s.editor, s.app), app: 'VoltCAD', saved: new Date(now()).toISOString() });
+    // değeri tek tabloda duran çizim değişkenleri (DIMASSOC, ACISTESS…) arka plandaki çizimde sekmenin durumundadır
+    if (n.docExt && Object.keys(s.vars || {}).length) { const a = n.docExt.actrec; n.docExt.actrec = { macros: [], ...a, sysvars: { ...s.vars, ...a?.sysvars } }; }
+    return n;
   }
   const sigOf = (x) => `${x.rev}/${x.doc._dirtyGen ?? 0}`; // olaylar + doğrudan 'dirty = true' atamaları (savedrawing.js)
   function writeRec(tab) { const p = writeRecNow(tab); recJob = p; return p; }
@@ -425,6 +429,8 @@ export function createTabs(o) {
     openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'), handleElsewhere,
     /** Öbür sekmelerin dosyaları: ana süreç, kayıt penceresinde bunlardan biri seçilirse yazmaz */
     pathsElsewhere: () => [...new Set(tabs.filter((x) => x !== active).flatMap((x) => [info(x).filePath, info(x).savePath]).filter(Boolean))],
+    /** Etkin çizimde boş projeden farklı pano / hesap verisi var mı (yeni çizimin kayıt biçimi: src/savedrawing.js) */
+    hasProject: () => { try { return !!H.project && projSigNow() !== projectSig(core.newProject()); } catch { return false; } },
     saveTab, projectChanged, saved, background, onDoc, tick, recTick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
     _doSwitch: doSwitch,
   };

@@ -16,7 +16,7 @@ nesneyle birlikte saklanan **grafiği** çözüp gösterir ve veriyi kayıtta ay
 | `PROXYNOTICE` | sistem değişkeni | 1 | 1 ise açılışta kaç özel nesne olduğu ve hangi uygulamalardan geldiği komut satırında bildirilir; açılışı durdurmaz |
 | `PROXYBILGI` (`PROXYINFO`) | komut | — | Sınıf, uygulama, adet ve izinler; tek nesne seçiliyse onun sınıfı |
 
-`PATLAT`, proxy'yi grafiğindeki sıradan nesnelere çevirir. Uygulamanın verisi bu nesnelere geçmez.
+`PARCALA` (`EXPLODE`), proxy'yi grafiğindeki sıradan nesnelere çevirir. Uygulamanın verisi bu nesnelere geçmez.
 
 ## İzin bayrakları
 

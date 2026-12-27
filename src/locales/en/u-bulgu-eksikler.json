@@ -1,0 +1,4 @@
+{
+  "Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir": "Main switch type: above 125 A it is always an MCCB (IEC 60947-2); below that choose MCB (IEC 60898-1) or MCCB",
+  "Seçimde boyu ölçülebilen nesne yok; kablo güzergâhı olarak çizgi, polyline, yay ya da daire seçin": "The selection contains no object whose length can be measured; select a line, polyline, arc or circle as the cable route"
+}

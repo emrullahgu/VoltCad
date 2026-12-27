@@ -6,7 +6,7 @@ Kod: `src/props/common.js` (renk, kalınlık, saydamlık, geçerli özellikler) 
 
 ### Özellikler paleti
 
-`PROPERTIES` (`PR`, `CH`, `MO`, `PROPS`) ya da **Ctrl+1** ile açılır. Ctrl+1 ikinci kez basılınca kapanır; `PROPERTIESCLOSE` (`PRCLOSE`) da kapatır. Tarayıcı Ctrl+1'i sekme değiştirmeye ayırdıysa tuş uygulamaya ulaşmaz; masaüstü uygulamasında çalışır.
+`PROPERTIES` (`PR`, `CH`, `MO`, `PROPS`) ya da **Ctrl+1** ile açılır. Ctrl+1 ikinci kez basılınca kapanır; `PROPERTIESCLOSE` (`PRCLOSE`) da kapatır. Tarayıcıda Ctrl+1 çoğunlukla sekme değiştirir ve uygulamaya ulaşmaz; orada **Alt+1** kullanın.
 
 - **Üstteki liste** seçimdeki türleri ve sayılarını gösterir. Bir tür seçilince palet yalnız o türü gösterir ve değiştirir. Yanında **Hızlı seç** (QSELECT) ve **Benzer** (SELECTSIMILAR) düğmeleri vardır.
 - **Kategoriler:** Genel (renk, katman, çizgi tipi, çizgi tipi ölçeği, çizdirme stili, çizgi kalınlığı, saydamlık, kalınlık), 3B görselleştirme (malzeme), Yazı, Desen, Çizgiler-oklar-metin, Geometri, Öznitelikler, Özel (dinamik blok görünürlüğü), Diğer. Başlığa tıklayınca kategori katlanır; bu durum saklanır.
@@ -44,7 +44,7 @@ Kapalı, donuk ve kilitli katmandaki nesneler seçilmez (VoltCAD'de kilitli katm
 
 ### MATCHPROP (MA)
 
-Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş alandan iki tıkla pencere. **Ayarlar** penceresi iki grup gösterir; temel özelliklerin yanında kaynağın değeri yazar.
+Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş alandan iki tıkla pencere. **Ayarlar** penceresi (doğrudan: `MATCHPROPAYAR`) iki grup gösterir; temel özelliklerin yanında kaynağın değeri yazar.
 
 - **Temel:** renk, katman, çizgi tipi, çizgi tipi ölçeği, çizgi kalınlığı, saydamlık, kalınlık, çizdirme stili.
 - **Özel:** ölçü, yazı (çok satırlıda arka plan maskesi de), tarama (gradyan dahil), polyline (genel genişlik ve çizgi tipi üretimi; değişken genişlik aktarılmaz), görünüm penceresi, tablo, malzeme, çoklu kılavuz.
@@ -72,7 +72,11 @@ Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş 
 | `CELWEIGHT` | Çizgi kalınlığı: −1 ByLayer, −2 ByBlock, −3 varsayılan, 0–211 (mm/100) | −1 |
 | `CETRANSPARENCY` | Saydamlık: ByLayer, ByBlock, 0–90 | ByLayer |
 
-Bunlar, geçerli katman (`CLAYER`) ve geçerli renk (`CECOLOR`) çizimle birlikte `.vcad`'de saklanır (değişince kapanışta kaydetme sorulur); çizim açılınca geri gelir. Kayıtlı geçerli katman donuksa `0` seçilir. DXF başlığında `$CLAYER`, `$CECOLOR`, `$CELTYPE`, `$CELTSCALE` ve `$CELWEIGHT` olarak yazılır ve okunur (`src/props/dxfcel.js`, `src/props/current.js`); gerçek renk DXF başlığına en yakın ACI olarak yazılır, `CETRANSPARENCY` yazılmaz. DWG'den katman, renk, çizgi tipi ve ölçeği okunur; `CELWEIGHT` okunamaz. Var olan DWG'nin üzerine kayıtta bu değerler başlığa yazılmaz; dosyadaki eski değerler kalır. Gömülü yazı ya da şekil içeren bir çizgi tipi çizimde hiç kullanılmıyorsa `$CELTYPE` ByLayer yazılır. Geçerli renk gerçek renk de olabilir (**Renk seç…**). `SELECTSIMILARMODE`, `QPMODE`, `QPLOCATION`, `LAYLOCKFADECTL` kullanıcı tercihidir. `OPMSTATE` paletin açık olup olmadığını verir (salt okunur).
+Bunlar, geçerli katman (`CLAYER`) ve geçerli renk (`CECOLOR`) çizimle birlikte `.vcad`'de saklanır (değişince kapanışta kaydetme sorulur); çizim açılınca geri gelir. Kayıtlı geçerli katman donuksa `0` seçilir. DXF başlığında `$CLAYER`, `$CECOLOR`, `$CELTYPE`, `$CELTSCALE` ve `$CELWEIGHT` olarak yazılır ve okunur (`src/props/dxfcel.js`, `src/props/current.js`); gerçek renk DXF başlığına en yakın ACI olarak yazılır, `CETRANSPARENCY` yazılmaz. DWG'den katman, renk, çizgi tipi ve ölçeği okunur; `CELWEIGHT` okunamaz. Var olan DWG'nin üzerine kayıtta bu değerler başlığa yazılmaz; dosyadaki eski değerler kalır (yeni DWG R2000 kaydı yazar). `TEXTSIZE` ise var olan DWG'ye de yazılır. Başlıktaki `$TEXTSIZE` tam 2,5 ya da 0,2 ise CAD şablonlarının dokunulmamış varsayılanı sayılır; bu değeri siz verdiyseniz VoltCAD bunu dosyada ayrıca saklar (`VOLTCAD_UID` kaydı) ve açılışta geri getirir. Bu ek bilgi `DXFUID` kapalıyken ve var olan DWG'nin üzerine kayıtta yazılmaz. Başka programla yazılmış dosyada da bulunmaz: orada bilerek seçilmiş 2,5 ya da 0,2 şablon varsayılanından ayırt edilemez ve verilmemiş sayılır; bu yüksekliği istiyorsanız çizimi açtıktan sonra `TEXTSIZE` ile yeniden girin. Gömülü yazı ya da şekil içeren bir çizgi tipi çizimde hiç kullanılmıyorsa `$CELTYPE` ByLayer yazılır. Geçerli renk gerçek renk de olabilir (**Renk seç…**). `SELECTSIMILARMODE`, `QPMODE`, `QPLOCATION`, `LAYLOCKFADECTL` kullanıcı tercihidir. `OPMSTATE` paletin açık olup olmadığını verir (salt okunur).
+
+PANO penceresinden plana yerleştirilen tek hat şeması, kolon şeması ve metraj tablosunun yazı yüksekliği `TEXTSIZE` verilmişse odur. Verilmemişse yakınlaştırmaya bakılmaz: kâğıtta 2,5 mm olacak boy, seçilmiş ek açıklama ölçeğinden (CANNOSCALE) ya da planı A1 kâğıda sığdıran standart ölçekten bulunur (4 m'den büyük çizimde en çok 1:50; 100 mm'den küçük çizimde, örneğin metreyle çizilip birimi mm kalmışsa, seçilmiş ölçeğe bakılmaz). Paftada yükseklik kâğıtta 2,5 mm'dir. Kullanılan yükseklik iletide yazar. Boş çizimde görünüme göre seçilir (`src/schemsize.js`).
+
+Aynı kural gerilim düşümü hesap notunda, kablo güzergâhı ve linye etiketlerinde (DEVRE, AUTODEVRE), yakalama çubuğu ve iniş iletkeni simgelerinde (YKCUBUK, YKINIS: yazı yüksekliğinin 2 katı), FV tek hat şemasında (GESSLD: sembol boyu yazı yüksekliğinin 1/0,16'sı, komutta sayı yazarak değiştirilir), harmonik sonuç tablosunda ve blok sayım tablosunda geçerlidir. Önceden çizilmiş nesneler değişmez. Yeniden çizilen linyenin etiketi, `TEXTSIZE` verilmemişse eski boyunda kalır; AUTODEVRE'nin yeniden dağıtılmayan semboller için tazelediği etiketlerde de bu geçerlidir.
 
 ## Geliştirici için
 
@@ -97,11 +101,11 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 
 ## Sınırlamalar
 
-- Parça başlangıç/bitiş genişlikleri gösterilir ama düzenlenmez: çizim ve DXF yazıcısı değişken genişliği işlemez.
+- Parça başlangıç/bitiş genişlikleri burada gösterilir ama düzenlenmez; `PEDIT` ile değiştirilir.
 - Çizdirme stili ve malzeme salt okunurdur. Köprü (hyperlink) alanı yoktur. Geçerli köşe çizimde X ile işaretlenmez.
 - Çoklu kılavuzda yazı, yükseklik ve ok boyu yalnız VoltCAD'de çizilende düzenlenir. Kılavuz, çoklu çizgi, maske ve tolerans alanları salt okunurdur. Tabloda ve dosyadan gelen ACIS katısında (3DSOLID) yalnız genel alanlar görünür.
 - Renk kitabı adı DXF'te korunur (430); kitaptan renk seçilemez. Renk değişince ad silinir.
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
-- Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
-- Saydamlık PDF'e yalnız `PUBLISH` ile geçer; `PLOT` (Ctrl+P) çıktısı nesneleri opak basar.
+- Görünüm penceresinde merkez, genişlik, yükseklik, açık / kapalı, kilit, ölçek ve dönüş düzenlenir. Kırpılmış pencerenin merkezi ve boyutu, kilitli pencerenin ölçeği ve dönüşü değiştirilemez.
+- Saydamlık PDF'e **Saydamlığı çizdir** işaretliyken geçer: `PUBLISH` penceresinde başta açık, `PLOT` (Ctrl+P) penceresinde kapalıdır.

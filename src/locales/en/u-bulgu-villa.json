@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "Surge protective device (SPD) Type {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "Select the RCD type to suit the load type and the earthing system",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: generation taken as 0 (worst-case load condition); cases with generation and charging are calculated with GESBAGLANTI",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "GESDC AC system is {sys}, project has {proj}: TT check could not be made — correct the \"System\" field in the GESDC window",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "Generation or charging current exceeds the feeder protection",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "Increase the feeder protection and cable to suit the inverter current, or limit the inverter / charging power",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — current {I} A > protection In = {In} A"
+}

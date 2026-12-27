@@ -238,7 +238,8 @@ test('Hesap sekmesi: eksik girdide yeşil yok, adıyla "kontrol edilemedi"; tam 
 });
 
 test('geçersiz yazılmış ikincil girdi (x′, PE, IΔn, eğri, gerilim, düzeltme katsayısı) "uygun" vermez', () => {
-  for (const o of [{ x: -1 }, { x: 'abc' }, { Spe: -2.5 }, { curve: 'K' }, { curve: '' }]) assert.notEqual(satir(dv(o)).st, 'ok', JSON.stringify(o));
+  // K eğrisi artık 14,4·In (üretici belgelerindeki en yüksek değer) ile denetlenir ve uyarı verir: tests/d6-katalog.test.js
+  for (const o of [{ x: -1 }, { x: 'abc' }, { Spe: -2.5 }, { curve: 'Q' }, { curve: '' }]) assert.notEqual(satir(dv(o)).st, 'ok', JSON.stringify(o));
   for (const o of [{ x: -1 }, { U1: 1e6 }, { U1: '' }, { ambient: '' }, { ambient: 'abc' }, { group: '' }, { group: -1 }]) assert.notEqual(satir(dv(), o).st, 'ok', JSON.stringify(o));
   for (const rcdIdn of ['', -30]) assert.equal(satir(dv({ rcdIdn }), { sys: 'TT', Ra: 20, Ze: '' }).st, 'unchecked', String(rcdIdn));
   const gom = { method: 'D1', group: 3, kgBuried: 0.7, ksoil: 1.1 };
@@ -257,7 +258,7 @@ test('üst panodan türetilen Ze: besleme kesiti ya da boyu eksikse alt pano "uy
   for (const f of [{ L: '' }, { L: -5 }, { S: '' }, { S: 0 }, { Spe: -10 }]) assert.notEqual(kur(f), 'ok', JSON.stringify(f));
 });
 
-test('boyutlandırma: aynı eksik girdilerde ölçüt "denetlenemedi"', () => {
+test('boyutlandırma: aynı eksik girdilerde ölçüt "kontrol edilemedi"', () => {
   const D = (c, o = {}) => dimensionProject({ list: [pano(dv(c), o)] }, { sc: () => null }).rows[0].criteria;
   assert.deepEqual([D().c1.status, D().c3.status, D().c4.status], ['ok', 'ok', 'ok']);
   for (const [k, c, o] of [['c1', {}, { ambient: '' }], ['c1', {}, { group: '' }], ['c3', { x: -1 }, {}], ['c4', { x: -1 }, {}], ['c3', { curve: '' }, {}], ['c3', {}, { U1: '' }], ['c3', { rcdIdn: '' }, { sys: 'TT', Ra: 20, Ze: '' }]]) assert.equal(D(c, o)[k].status, 'unchecked', JSON.stringify([k, c, o]));

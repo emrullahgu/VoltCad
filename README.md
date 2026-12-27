@@ -379,7 +379,7 @@ GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/sof
 | Katman, çizgi tipi/kalınlığı, MATCHPROP, özellikler paleti | ✔ | |
 | Ölçüler (doğrusal, hizalı, açısal, yarıçap, çap, yay, koordinat) + DIMSTYLE | ✔ | |
 | TEXT, MTEXT, MLEADER (not), REVCLOUD, TABLE | ✔ | Tablo veri bağlantısı yok (Excel'den yapıştırma var) |
-| Layout + VIEWPORT, PDF çıktı, PUBLISH | ✔ | Dikdörtgen olmayan pencere oluşturulamaz (VPCLIP yok); DWF yok |
+| Layout + VIEWPORT, PDF çıktı, PUBLISH | ✔ | Çokgen pencere ve `VPCLIP` vardır ([ayrıntı](docs/features/pafta.md)); DWF yok |
 | BLOCK, INSERT, öznitelikler | ✔ | Dinamik blok: yalnız görünürlük durumları (esnetme/dizi parametresi yok); kısıtlamalar çizgi, daire, yay, polyline, nokta ve blokta |
 | XREF, IMAGEATTACH, PDF altlık | ✔ | DGN ve nokta bulutu yok; XREF bağlı kalır, XCLIP ve XBIND vardır ([ayrıntı](docs/features/xref.md)) |
 | 3B görüntüleme | ✔ | 3DFACE, 3B polyline, kalınlık/yükseklik (ELEV), EXTRUDE (kalınlık + kapaklı 3DFACE ağı), görsel stiller, Z kesit, 3B ölçüm; ACIS katıların düzlem, silindir, koni, küre ve tor yüzleri gösterilir, spline yüzeyleri gösterilmez; ACIS yazılmaz, RENDER yok |

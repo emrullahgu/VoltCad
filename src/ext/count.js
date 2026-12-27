@@ -6,14 +6,15 @@
 //   COUNTBOUNDARY, SAYSINIR  kapalı nesne (polyline, daire, tarama…) sınırı kapsamı → palet
 //   COUNTTABLE, SAYTABLO  paletteki ayarlarla çizime canlı sayım tablosu (çizim değişince kendiliğinden güncellenir)
 //   COUNTUPDATE, SAYGUNCELLE  tüm sayım tablolarını zorla yeniden kur · COUNTCLOSE, SAYKAPAT  vurguyu kaldır
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost, onActiveDoc } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost, drawingName, onActiveDoc } from '../ext-api.js';
 import { effectiveBlockName } from '../dxf/effname.js';
 import { countBlocks, countCsv, createCountTable, refreshCountTables, restoreCountTables, scopeText, fmtCount, normalizeOptions } from '../count.js';
 import { voltcadXdata } from '../dxfcompat.js';
 import { newId } from '../editor.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, tc } from '../i18n.js';
 import { blockText, stateText, countText } from '../symtext.js';
 import { matchesShown } from '../i18n-data.js';
+import { noteHeight } from '../schemsize.js';
 
 const PREF_KEY = 'voltcad.count';
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
@@ -197,7 +198,7 @@ function renderPalette(el) {
     h('span', { class: 'muted', style: 'flex:1 1 100%' }, t('Kapsam: {scope}{sel}', { scope: scopeText(o), sel: S.scope === 'ids' ? t(' ({n} nesne)', { n: nSel }) : '' })),
     btn(t('Tüm çizim'), t('Tüm çizimdeki bloklar'), () => { setScope({ scope: 'all' }); renderPalette(el); }, S.scope === 'all' ? 'btn small primary' : 'btn small'),
     btn(t('Pencere'), t('İki köşe ile dikdörtgen alan (COUNTAREA / SAYALAN)'), () => ed.run('countarea'), S.scope === 'window' ? 'btn small primary' : 'btn small'),
-    btn(t('Sınır'), t('Kapalı polyline / daire / tarama içi (COUNTBOUNDARY / SAYSINIR)'), () => ed.run('countboundary'), S.scope === 'polygon' ? 'btn small primary' : 'btn small'),
+    btn(tc('çevre', 'Sınır'), t('Kapalı polyline / daire / tarama içi (COUNTBOUNDARY / SAYSINIR)'), () => ed.run('countboundary'), S.scope === 'polygon' ? 'btn small primary' : 'btn small'),
     btn(t('Seçim'), t('Seçili nesneler (iç içe bloklar dahil)'), () => {
       if (!ed.sel.size) { H.toast(t('Önce nesneleri seçin'), true); return; }
       setScope({ scope: 'ids', ids: [...ed.sel] }); renderPalette(el);
@@ -259,7 +260,7 @@ function renderPalette(el) {
     btn(t('Yakınlaş'), t('Vurgulanan satırın örneklerine yakınlaş'), () => { const x = r.rows.find((q) => q.key === S.hl); if (x) zoomPts(x.pts); else H.toast(t('Önce tablodan bir satır seçin'), true); }),
     btn(t('Tablo ekle'), t('Bu ayarlarla çizime canlı sayım tablosu (COUNTTABLE)'), () => ed.run('counttable')),
     btn('CSV', t('Sayımı CSV (Excel) olarak kaydet'), () => {
-      const base = String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '');
+      const base = String(drawingName() || 'cizim').replace(/\.[^.]+$/, '');
       H.saveBlob(`${base}_sayim.csv`, countCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
     }),
     btn(t('Vurguyu kaldır'), 'COUNTCLOSE / SAYKAPAT', () => clearMarks()));
@@ -410,7 +411,7 @@ async function placeTable(ed) {
   let p;
   try { p = await ed.ask('point', t('SAYTABLO (COUNTTABLE) — Tablonun sol üst köşesi:')); } catch { return; }
   if (!p) return;
-  const hgt = ed.app.textHeight || ed.defaultTextHeight?.() || 2.5;
+  const hgt = noteHeight(ed);
   const opts = { ...currentOptions(model), scope: S.scope === 'ids' ? 'all' : S.scope };
   const { name, insert } = createCountTable(model, opts, [p[0], p[1]], { h: hgt, props: ed.newEntityProps?.() || {} });
   ed.doc.addEntities(t('Sayım tablosu'), [insert]);

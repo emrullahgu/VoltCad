@@ -24,8 +24,8 @@ AutoCAD'de hak ediş komutu yoktur. İngilizce adlar kavramsaldır; Türkçe kar
 | `PROGRESSCSV` | `HAKEDISCSV` | Seçili dönemin tablosu ve icmali (CSV, Excel Türkçe) |
 | `QTYDIFF` | `METRAJFARKI`, `METRAJFARK` | Metraj farkı görünümü |
 
-- "Araçlar ▾": **Hak ediş (dönem / miktar / icmal) — HAKEDIS**.
-- "Dışa aktar ▾": **Hak ediş (formüllü XLSX)…**, **Hak ediş (PDF)…**, **Hak ediş (Word)…**.
+- Hesap → Keşif, maliyet ve hak ediş menüsü: **Hak ediş (dönem / miktar / icmal)** (`HAKEDIS`; şeritte Hesap → Keşif ve rapor).
+- Hesap → Sonuç listeleri (CSV / XLSX) menüsü ve üst çubuktaki "Dışa aktar ▾" düğmesi: **Hak ediş (formüllü XLSX)…**, **Hak ediş (PDF)…**, **Hak ediş (Word)…**.
 - Elektrik hesap raporu (RAPOR): sekmede *Rapora ekle* işaretliyse seçili dönemin icmali bölüm olarak eklenir.
 - Rapor motoru (`.vform`): `progress` veri kaynağı, seçili dönemin kalem satırlarını verir (poz, tanım, sözleşme miktarı, önceki, bu dönem, kümülatif, tutarlar).
 
@@ -53,8 +53,9 @@ Veri proje kapsamlıdır. `.vcad` dosyasında ve tarayıcı deposunda pano proje
 ### Sözleşme keşfi
 - Yalnız fiyatı çözülmüş MALIYET satırları alınır (durum *tamam* ya da *birim uyumsuz*). Eşlenmemiş, fiyatsız, kuru girilmemiş ve hariç tutulan satırlar alınmaz; sayıları bildirilir.
 - Sözleşme birim fiyatı = poz fiyatı × kur (sözleşme para birimine), 4 ondalık. **Fiyat listesi sonradan değişse ya da kaldırılsa da sözleşme fiyatı değişmez.**
-- Miktar **poz biriminde** tutulur: `q_poz = q_metraj × k`. Burada `k`, `prices.js unitFactor` ile m ↔ km ↔ 100 m dönüşümüdür. Varsayılan olarak fire dahil miktar alınır; böylece sözleşme bedeli MALIYET ara toplamına eşit olur. "Keşif miktarına fire payı dahil" seçeneği kapatılırsa net metraj alınır. Dondurulan fire yüzdesi kalemde saklanır (`waste`).
-- **Yeniden dondurma**: yeni keşifteki kalemler eskileriyle önce kalem anahtarı (`kategori|kalem`), sonra poz üzerinden eşlenir ve eski kimliği alır. Böylece dönem ölçümleri korunur. Elle eklenen kalemler kalır. Ölçümü olup yeni keşifte bulunmayan kalemler miktar 0 ile tutulur, geçmiş hak edişler bozulmaz.
+- Miktar **poz biriminde** tutulur: `q_poz = q_metraj × k`. Burada `k`, `prices.js unitFactor` ile m ↔ km ↔ 100 m dönüşümüdür. Varsayılan olarak fire dahil miktar alınır; böylece sözleşme bedeli MALIYET ara toplamına eşit olur (miktar 6 ondalıkla saklanır; dövizli kalemde birim fiyat 4 ondalığa yuvarlandığı için kuruş farkı kalabilir). "Keşif miktarına fire payı dahil" seçeneği kapatılırsa net metraj alınır. Dondurulan fire yüzdesi kalemde saklanır (`waste`).
+- **0.9.0-rc.5 ve öncesinde kaydedilen, onaylanmamış dönem**: eski sürüm miktarı hesapta 3 ondalığa yuvarlıyordu, şimdi 6 ondalık kullanılır. Üçten çok ondalıklı ölçümde tutar kuruş düzeyinde değişebilir (ör. 15,2399025 m × 1.250 TL: 19.050,00 → 19.049,88 TL). Müşteriye gönderilmiş bir taslak varsa yeniden karşılaştırın. Onaylı dönemlerin tutarı değişmez.
+- **Yeniden dondurma**: yeni keşifteki kalemler eskileriyle önce kalem anahtarı (`kategori|kalem`), sonra poz üzerinden eşlenir ve eski kimliği alır. Anahtarı duran kalemin ölçümleri aynı pozlu başka kaleme geçmez. Böylece dönem ölçümleri korunur. Poz birimi değişmişse (m → 100 m) ölçülen miktarlar yeni birime çevrilir (hane sayısı da artar: 1234,567891 m = 1,234567891 km), onaylı tutarlar aynı kalır; çevrilemeyen birimde ölçüm eski kalemde kalır. Keşfin para birimi değişmişse ve onaylı dönem ya da elle girilmiş tutar varsa yeniden dondurulmaz. Hiçbir kalem fiyatlanamıyorsa (ör. kur silinmiş) sözleşme değiştirilmez; fiyatsız kaldığı için sözleşmeye girmeyecek kalemler onay sorusunda adlarıyla yazılır. Elle eklenen kalemler kalır. Ölçümü olup yeni keşifte bulunmayan kalemler miktar 0 ile tutulur, geçmiş hak edişler bozulmaz.
 - **Elle kalem**: ek keşif ya da yeni birim fiyat için poz, tanım, birim, miktar ve fiyat girilir. Poz birimi km ya da 100 m ise metraj birimi m, çarpan `unitFactor('m', poz birimi)` olur (km: 0,001).
 - **Düzeltme kimliği korur.** `normalizeProgress` her çağrıda dönem, ölçüm satırı, sözleşme kalemi, şablon ve künye nesnelerini **yerinde** düzeltir (`keepIdentity`). Sekmedeki düğmelerin tuttuğu nesneler, araya giren başka bir okuma (XLSX/PDF/CSV, RAPOR, `.vform`, seçimsiz HAKEDISOLC) sonrasında da projeye yazar.
 
@@ -72,23 +73,23 @@ A_n      = Σ_i T_bu(n)                    (sözleşme fiyatlarıyla bu dönem y
 Birim fiyatlı işte hak ediş tutarı Σ(poz miktarı × sözleşme birim fiyatı) bağıntısıyla bulunur. Bu dönem = kümülatif(n) − kümülatif(n−1) yazımı, iş tamamlandığında bu dönem toplamlarının dönemler boyunca sözleşme bedeline kuruşu kuruşuna eşit olmasını sağlar. Yuvarlama kuruşa yapılır; yarım değer sıfırdan uzağa yuvarlanır (Excel `ROUND` ile aynı).
 
 **Ataşman (ölçüm) satırları.** Satırın açıklaması, ölçü ifadesi ve kaynağı vardır:
-- **İfade**: `2 x 4,20 x 3`, `(10+2,5)*2`, `1.250,50`, `3 x -2`. Rakamlar arasındaki virgül ondalık sayılır. Nokta, ardından ondalık virgül geliyorsa (`1.250,50`) ya da iki ve daha çok üçlü grupta (`1.250.000`) binlik ayracıdır; tek grup (`1.250`) belirsizdir ve ondalık nokta sayılır. `x` / `×` çarpmadır; ardından eksi işaretli sayı gelebilir. İşlev bağımsız değişkenleri `;` ile ayrılır (`max(1;2)`). Değerlendirmeyi `params.js` güvenli ayrıştırıcısı yapar; `eval` kullanılmaz.
+- **İfade**: `2 x 4,20 x 3`, `(10+2,5)*2`, `1.250,50`, `1 250,50` (Excel'in boşluklu binliği; `1 2` hatadır), `3 x -2`. Rakamlar arasındaki virgül ondalık sayılır. Nokta, ardından ondalık virgül geliyorsa (`1.250,50`) ya da iki ve daha çok üçlü grupta (`1.250.000`) binlik ayracıdır; tek grup (`1.250`) belirsizdir ve ondalık nokta sayılır. `x` / `×` çarpmadır; ardından eksi işaretli sayı gelebilir. İşlev bağımsız değişkenleri `;` ile ayrılır (`max(1;2)`). Değerlendirmeyi `params.js` güvenli ayrıştırıcısı yapar; `eval` kullanılmaz.
 - **Seçimden** (`HAKEDISOLC`): seçili nesnelerin uzunluğu (LINE, ARC, (LW)POLYLINE), adedi (MINSERT sütun × satır) ya da kapalı alanı ölçülür. Ölçü INSUNITS ile metreye çevrilir. Nesnelerin UID'leri satırda saklanır ve **↻** ile yeniden ölçülebilir. Silinmiş nesneler bildirilir.
 - **Katmandan**: katman adı (joker `*`, `?`; virgülle birden çok) eşleşen model uzayı nesneleri ölçülür. Sonuç **kümülatif** olarak girilir. Örnek: "yapılan kablo" `E-YAPILDI-*` katmanlarında çiziliyorsa.
 - **Metrajdan**: kalemin güncel MALIYET metraj miktarı kümülatif olarak alınır. Bu, çizimin "yapıldığı gibi" (as-built) tutulduğu varsayımıdır.
 
-**Uyarılar.** Negatif bu dönem miktarı (önceki kümülatiften az ölçüm), negatif kümülatif, sözleşme miktarı aşımı (yüzdesiyle; iş artışı onayı gerekir), sözleşme miktarı 0 iken ölçüm, tarih sırası hatası, ifade hatası, sözleşmede olmayan kaleme bağlı satır. Kümülatif girilen kalemde satırlar varsa yok sayıldıkları da bildirilir.
+**Uyarılar.** Negatif bu dönem miktarı (önceki kümülatiften az ölçüm), negatif kümülatif, sözleşme miktarı aşımı (yüzdesiyle; iş artışı onayı gerekir), sözleşme miktarı 0 iken ölçüm, tarih sırası hatası, ifade hatası, sözleşmede olmayan kaleme bağlı satır, onaydan sonra değişen birim fiyat (önceki işin fiyat farkı bu döneme girer; tutarı yazılır). Kümülatif girilen kalemde satırlar varsa yok sayıldıkları da bildirilir.
 
 **Seçimden / katmandan ölçümün birimi.** Ölçülen değer (uzunluk m, alan m², adet) poz birimine şöyle çevrilir: ölçüm birimi kalemin metraj birimiyse `q × k`; değilse ve birimler dönüşebiliyorsa `q × unitFactor(ölçüm birimi, poz birimi)` (ör. 100 m → 0,1 km); aksi hâlde `q × k` (`periods.js measureToPoz`).
 
-**Onaylı dönem.** "Onaylı" işaretlenince dönemin girdileri kilitlenir ve o anki hesap **anlık görüntü** olarak saklanır (`snap`: kalem başına önceki/kümülatif miktar ve tutar; icmalin Kümülatif / Önceki / Bu dönem satırları, kesintiler, Pn, KDV %). Bundan sonra şablondaki KDV %, kesinti oranı, B, endeks terimleri değişse, keşif yeniden dondurulsa (yeni fiyat) ya da önceki taslak bir dönem düzenlense bile onaylı dönemin tutarları değişmez; sonraki dönemin "Önceki" miktar ve tutarları onaylı kümülatiften başlar:
+**Onaylı dönem.** "Onaylı" işaretlenince dönemin girdileri kilitlenir ve o anki hesap **anlık görüntü** olarak saklanır (`snap`: kalem başına önceki/kümülatif miktar ve tutar ile onay anındaki poz, tanım, birim, sözleşme miktarı ve birim fiyat; sözleşme bedeli ve para birimi; icmalin Kümülatif / Önceki / Bu dönem satırları, kesintiler, Pn, KDV %). Bundan sonra şablondaki KDV %, kesinti oranı, B, endeks terimleri değişse, keşif yeniden dondurulsa (yeni fiyat) ya da önceki taslak bir dönem düzenlense bile onaylı dönemin tutarları değişmez; sonraki dönemin "Önceki" miktar ve tutarları onaylı kümülatiften başlar:
 
 ```
 onaylı n:  Q, T, icmal(n) = anlık görüntü
 n+1:       Q_önc(n+1) = Q_kum,onaylı(n),  T_önc(n+1) = T_kum,onaylı(n),  icmal_önc(n+1) = icmal_kum,onaylı(n)
 ```
 
-Böylece dönem ortasında değişen bir oran (ör. KDV) yalnız onaylanmamış dönemlere uygulanır. Onaydan sonra önceki dönemler değişmişse onaylı dönemde uyarı verilir. Onayı kaldırmak anlık görüntüyü siler; dönem yeniden güncel girdilerle hesaplanır. Anlık görüntüsü olmayan eski kilitli dönemler ilk hesapta dondurulur. XLSX'te onaylı dönemin tutarları güncel fiyat/oranla formülden üretilemiyorsa hücreye değer yazılır; kesinti ve fiyat farkı satırları "onaylı" değer olarak gösterilir.
+Böylece dönem ortasında değişen bir oran (ör. KDV) yalnız onaylanmamış dönemlere uygulanır. Onaydan sonra önceki dönemler değişmişse onaylı dönemde uyarı verilir. Şablondan silinen kesinti önceki dönemlerde kesilmişse sonraki icmalde "bu dönem 0" satırıyla kalır. Onayı kaldırmak anlık görüntüyü siler; dönem yeniden güncel girdilerle hesaplanır. Anlık görüntüsü olmayan eski kilitli dönemler ilk hesapta dondurulur. XLSX'te onaylı dönemin tutarları güncel fiyat/oranla formülden üretilemiyorsa hücreye değer yazılır (Dönemler sayfasında onaylı kümülatif, dönem sayfasının toplamına bağlanır); birim fiyatı saklanmamış eski onaylarda güncel fiyat onaylı tutarı vermiyorsa fiyat "—" yazılır; para birimi sonradan değişmişse sonraki dönemde uyarı verilir; kesinti ve fiyat farkı satırları "onaylı" değer olarak gösterilir.
 
 ### Fiyat farkı, KDV, kesintiler ve icmal (kullanıcı şablonu)
 
@@ -118,8 +119,8 @@ keşif artışı % = ΣΔT / ΣT_eski · 100   (değişmeyen kalemler de tabana 
 ```
 
 Kaynaklar:
-- **Sözleşme ↔ güncel**: dondurulmuş keşif net metraja geri çevrilir (`q_poz / k / (1 + fire/100)`) ve güncel çizimle karşılaştırılır. Dondurmada fiyatsız / hariç olduğu için sözleşmeye girmeyen satırlar o anki net metrajlarıyla (`contract.baseline`) tabana eklenir; değişmemişlerse "Aynı" görünür, sonradan fiyatlansalar da keşif artışını şişirmez. (Bu kayıt olmadan dondurulmuş eski sözleşmelerde bu satırlar "Eklendi" görünür; keşif yeniden dondurulunca düzelir.)
-- **Sürüm ↔ güncel**: adlandırılmış sürüm (sürüm deposu; KARSILASTIR ile aynı) okunur. Pano projesi ve çizim `compare.js docFromNative / panelsOfNative` ile kurulur.
+- **Sözleşme ↔ güncel**: dondurulmuş keşif net metraja geri çevrilir (`q_poz / k / (1 + fire/100)`) ve güncel çizimle karşılaştırılır. Dondurmada fiyatsız / hariç olduğu için sözleşmeye girmeyen satırlar o anki net metrajlarıyla (`contract.baseline`) tabana eklenir; değişmemişlerse "Aynı" görünür, sonradan fiyatlansalar da keşif artışını şişirmez. (Bu kayıt olmadan dondurulmuş eski sözleşmelerde bu satırlar "Eklendi" görünür; keşif yeniden dondurulunca düzelir.) Sözleşmede olmayan kalemin MALIYET fiyatı sözleşmenin para birimine MALIYET kurlarıyla çevrilir; kur yoksa kalem fiyatsız sayılır ve bildirilir.
+- **Sürüm ↔ güncel**: adlandırılmış sürüm (sürüm deposu; KARSILASTIR ile aynı) okunur. Pano projesi ve çizim `compare.js docFromNative / panelsOfNative` ile kurulur. Keşif kuralları güncel ayarlardan, elle eklenen kalemler (miktar oldukları için) eski revizyondan okunur.
 - **.vcad ↔ güncel**: eski revizyonun VoltCAD proje dosyası.
 
 Son fark projede (`lastDiff`) saklanır. XLSX ve PDF çıktısına "Metraj farkı" olarak eklenir; ayrıca CSV olarak kaydedilebilir.

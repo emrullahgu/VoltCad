@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "Las partes a ambos lados del eje se solapan al girar y el volumen común se contaría dos veces (deje la región a un solo lado del eje)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "El punto base está en el centro de la matriz y los elementos no se giran: las copias quedarían superpuestas. Elija otro punto base o gire los elementos",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "Solo se puede cambiar el contorno de un sombreado a la vez — haga clic en el sombreado que desea cambiar",
+  "Kilitli hücreler değişmedi": "Las celdas bloqueadas no se han modificado"
+}

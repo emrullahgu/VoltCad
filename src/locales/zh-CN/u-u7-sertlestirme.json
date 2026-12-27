@@ -61,10 +61,10 @@
   "Kurulum onayı bekleniyor…": "正在等待安装确认…",
   "Kurulum onayı bekleniyor": "正在等待安装确认",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "正在下载或安装；请等待完成。",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "other": "图形显示不完整：{n} 个块参照超出展开限制（{names}）。"
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "输出不完整：{n} 个块参照在限制处被截断",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "输出不完整：{n} 个块参照在限制处被截断",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "打印、图像和三维输出也将不完整。对象数据不会丢失：保存图形时块将原样写入。",
   "{n} nesne seçildi": {
     "other": "已选择 {n} 个对象"

@@ -199,5 +199,6 @@
   "desensiz tarama öğesi atlandı": "elemento tratteggio senza modello ignorato",
   "Elektrik sembolleri": "Simboli elettrici",
   "Semboller": "Simboli",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "Impossibile ridefinire \"{name}\": un blocco nidificato nel disegno lo contiene (riferimento circolare)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "Impossibile ridefinire \"{name}\": un blocco nidificato nel disegno lo contiene (riferimento circolare)",
+  "sayfa\u0004Çizdirme": "Stampa"
 }

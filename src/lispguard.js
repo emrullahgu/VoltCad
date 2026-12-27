@@ -41,7 +41,7 @@ export function execInTrustedPath(filePath, trustedPaths) {
   return isPathTrusted(dir, entries);
 }
 
-const SAVE_RE = /(^|[\s(])["']?[_.\-]*(QSAVE|SAVEAS|SAVE)(?=["'\s)]|$)/im;
+const SAVE_RE = /(^|[\s(])["']?[_.\-]*(QSAVE|SAVEASCL|SAVEALL|SAVEAS|SAVE|CLOUDSAVE|(?:BULUT|FARKLI|T[UÜ]M[UÜ]N[UÜ])?KAYDET)(?=["'\s)]|$)/im;
 const LISP_RE = /(^|\s)\(/m;
 /** Önizleme satır sınırı */
 export const PREVIEW_LINES = 60;

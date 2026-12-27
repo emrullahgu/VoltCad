@@ -1,7 +1,7 @@
 // OVERKILL (iletişim kutusu + -OVERKILL komut satırı) ve HIJYEN / CLEANUP (tek tık proje hijyeni: önizleme raporu, CSV,
 // tek geri alma adımı). Saf mantık: src/overkill.js, src/hygiene.js (tests/overkill.test.js, tests/hygiene.test.js).
 // Çekirdek kancası: editor.js 'overkill' durumu (OVERKILL / OK / TEMIZLE) 'overkilldlg' eylemine gider.
-import { registerCommand, registerAction, registerTool, registerMenuItem, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, getHost, drawingName, extData } from '../ext-api.js';
 import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
 import { activeStandard } from './standards.js';
@@ -30,7 +30,7 @@ export const hygienePrefs = () => normalizeHygieneOptions(loadPref(HY_KEY, HYGIE
 // ---------------- Yardımcılar ----------------
 const msg = (s, err = false) => { const H = getHost(); if (H?.app?.message) H.app.message(s, err); else H?.toast?.(s, err); };
 const stamp = () => todayIso();
-const baseName = (doc) => String(doc?.name || 'cizim').replace(/\.[^.]+$/, '');
+const baseName = (doc) => String(drawingName(doc) || 'cizim').replace(/\.[^.]+$/, '');
 const fmtN = (v) => (Number(v) || 0).toLocaleString(numLocale());
 function stdIgnored(doc) { try { return extData('standards', {})?.ignored?.[String(doc?.name || '')] || []; } catch { return []; } }
 function afterCommit(ed, doc) {
@@ -108,8 +108,8 @@ export function overkillTool(ed) {
         select: t('-OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: {v}):', { v: scope ? tn('{n} nesne', scope.length, { n: fmtN(scope.length) }) : t('seçim yoksa tüm çizim') }),
         main: t('-OVERKILL — Seçenek [Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B)] <Bitti>: (tol {tol}{v})', { tol: o.tol, v: o.ignore.length ? t(', yok say: {list}', { list: o.ignore.join(',') }) : '' }),
         ignore: t('Yok sayılacak özellikler [Hiçbiri(N)/Tümü(A)/Renk(C)/kAtman(LA)/çizgi tipi(L)/LTS/LW/kalınlık(T)/saydamlık(TR)/çizim stili(PL)/malzeme(M)] (virgülle; * tümü, - hiçbiri) <{v}>:', { v: o.ignore.join(',') || t('hiçbiri') }),
-        assoc: t('İlişkisel nesneleri koru [Evet(E)/Hayır(H)] <Evet>: (VoltCAD\'de ilişkisel dizi yok; seçenek etkisiz)'),
-        tol: `Tolerans <${o.tol}>:`,
+        assoc: t('İlişkisel nesneleri koru [Evet(E)/Hayır(H)] <Evet>: (VoltCAD\'de bu seçeneğin etkisi yok)'),
+        tol: t('Tolerans <{tol}>:', { tol: o.tol }),
         plines: t('Polyline parçalarını iyileştir [Evet(E)/Hayır(H)] <{plines}>:', { plines: yn(o.plines) }),
         widths: t('Polyline parça genişliklerini yok say [Evet(E)/Hayır(H)] <{ignoreWidths}>:', { ignoreWidths: yn(o.ignoreWidths) }),
         noBreak: t('Polyline\'ları bölme [Evet(E)/Hayır(H)] <{noBreak}>:', { noBreak: yn(o.noBreak) }),
@@ -146,7 +146,7 @@ export function overkillTool(ed) {
       if (v == null) { app.message(t('Evet (E) ya da Hayır (H)'), true); return true; }
       if (mode === 'plines') { o.plines = v; mode = v ? 'widths' : 'main'; tool.refresh(); return true; }
       if (mode === 'widths') { o.ignoreWidths = v; mode = 'noBreak'; tool.refresh(); return true; }
-      if (mode === 'assoc') { if (!v) app.message(t('İlişkisellik: VoltCAD\'de ilişkisel dizi yok — seçenek etkisiz')); return back(); }
+      if (mode === 'assoc') { if (!v) app.message(t('İlişkisellik: VoltCAD\'de bu seçeneğin etkisi yok')); return back(); }
       if (mode === 'noBreak') o.noBreak = v; else if (mode === 'overlap') o.overlap = v; else if (mode === 'endToEnd') o.endToEnd = v; else if (mode === 'blocks') o.blocks = v;
       return back();
     },
@@ -176,7 +176,7 @@ function hygieneQuick(ed) {
   const o = hygienePrefs();
   const ctx = hygieneCtx(ed, doc, o);
   const res = runHygiene(doc, o, ctx);
-  const r = commitHygiene(doc, res, { ...ctx, label: 'Proje hijyeni', onRestore: restoreHook(ed, doc) });
+  const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore: restoreHook(ed, doc) });
   afterCommit(ed, doc);
   msg(r ? t('Proje hijyeni: {report} — tek adımda geri alınır (U)', { report: hygieneSummary(res.report) }) : t('Proje hijyeni: temizlenecek bir şey bulunamadı'));
 }
@@ -204,7 +204,7 @@ async function hygieneDialog(ed) {
         if (!res) return;
         savePref(HY_KEY, o);
         const ctx = hygieneCtx(ed, doc, o);
-        const r = commitHygiene(doc, res, { ...ctx, label: 'Proje hijyeni', onRestore: restoreHook(ed, doc) });
+        const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore: restoreHook(ed, doc) });
         afterCommit(ed, doc);
         msg(r ? tn('Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)', reportTotal(res.report), { report: reportTotal(res.report) }) : t('Proje hijyeni: değişiklik yok'));
         done();
@@ -221,11 +221,12 @@ async function hygieneDialog(ed) {
         const ok = o.overkillOpts;
         f.replaceChildren(
           h('h2', {}, t('Proje hijyeni (HIJYEN / CLEANUP)')),
-          h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: doc.name, size: fmtN(doc.items.size) })),
+          h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: drawingName(doc), size: fmtN(doc.items.size) })),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
               h('b', {}, t(STEPS[0].label)), box(o, 'audit', t('Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)')),
               box(o, 'emptyBlockRefs', t('Boş bloklara yapılan eklemeleri sil')),
+              box(o, 'uprightAttrs', t('Baş aşağı devre numaralarını okunur yap'), t('Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[1].label)), box(o, 'degenerate', t('Sıfır uzunluklu / bozuk geometriyi sil')), box(o, 'emptyText', t('Boş yazıları sil')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[2].label)), box(o, 'overkill', t('OVERKILL çalıştır')),
               h('div', { style: 'margin-left:20px' },
@@ -244,10 +245,10 @@ async function hygieneDialog(ed) {
               hasStd ? box(o, 'standards', t('Bağlı CAD standardına göre katmanları düzelt (CHECKSTANDARDS önerileri)')) : h('p', { class: 'muted' }, t('Bağlı standart yok (STANDARDS).')))),
           h('h3', { style: 'margin:10px 0 4px' }, t('Önizleme raporu')),
           table,
-          res?.report.locked ? h('p', { class: 'muted' }, `Kilitli katmanlardaki ${fmtN(res.report.locked)} nesneye dokunulmaz.`) : '',
+          res?.report.locked ? h('p', { class: 'muted' }, t('Kilitli katmanlardaki {n} nesneye dokunulmaz.', { n: fmtN(res.report.locked) })) : '',
           h('div', { class: 'actions' },
             h('button', { class: 'btn', type: 'button', onclick: preview }, t('Önizle')),
-            h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: doc.name }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),
+            h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: drawingName(doc) }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),
             h('button', { class: 'btn', type: 'button', onclick: () => { savePref(HY_KEY, o); msg(t('Hijyen ayarları kaydedildi')); } }, t('Ayarları kaydet')),
             h('button', { class: 'btn', type: 'button', onclick: done }, t('Kapat')),
             h('button', { class: 'btn primary', type: 'button', onclick: apply }, res ? t('Uygula ({n})', { n: fmtN(reportTotal(res.report)) }) : t('Önizle ve uygula'))));

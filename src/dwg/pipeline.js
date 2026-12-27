@@ -52,7 +52,7 @@ export function adaptFork(M) {
  */
 export function forkWrite(forkIn, dxfText, prepOpts = {}) {
   const fork = adaptFork(forkIn);
-  if (!fork) throw new Error(N_('Çatal WASM yazma işlevi yok'));
+  if (!fork) throw new Error(N_('LibreDWG bileşeninde yazma işlevi yok'));
   const inP = '/vc_in.dxf', outP = '/vc_out.dwg';
   const { text: prepared, report: prep } = prepareDxfForDwg(dxfText, prepOpts);
   try {
@@ -76,7 +76,7 @@ export function prepNotes(prep) {
   const n = [];
   if (!prep) return n;
   const hm = Object.entries(prep.handleMap || {});
-  if (hm.length) n.push(dwgMsg(N_('LibreDWG sabit tutamaç çakışması için yeniden numaralandı: {list}'), { list: hm.map(([a, b]) => `${a}→${b}`).join(', ') }));
+  if (hm.length) n.push(dwgMsg(N_('LibreDWG sabit nesne kimliği (handle) çakışması için yeniden numaralandı: {list}'), { list: hm.map(([a, b]) => `${a}→${b}`).join(', ') }));
   const dr = Object.entries(prep.droppedObjects || {});
   if (dr.length) n.push(dwgMsg(N_('R2000\'de karşılığı olmayan nesneler çıkarıldı: {list}'), { list: dr.map(([t, c]) => `${t} ×${c}`).join(', ') }));
   if (prep.arcDims) n.push(dwgMsg(N_('{n} yay uzunluğu ölçüsü blok eklemesi olarak yazıldı'), { n: prep.arcDims }));
@@ -118,10 +118,10 @@ export function rereadDwg(lib, bytes, dwgType = 0) {
 
 /**
  * @param {string} dxfText VoltCAD DXF 2004 çıktısı
- * @param {{lib: object, fork?: object, backend?: 'auto'|'js'|'wasm', dwgType?: number}} opt
+ * @param {{lib: object, fork?: object, backend?: 'auto'|'js'|'wasm', dwgType?: number, lost?: {fill?: number}}} opt lost: DXF yazılırken bırakılanlar (writeDxf2004 opts.lost; metinde izi yoktur)
  * @returns {{bytes: Uint8Array, writer: string, version: string, report: object, check: object, notes: string[], ms: number}}
  */
-export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', dwgType = 0 } = {}) {
+export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', dwgType = 0, lost = null } = {}) {
   const t0 = Date.now();
   const notes = [];
   let bytes = null, writer = '', report = { written: {}, skipped: {}, notes: [], remapped: 0 };
@@ -142,11 +142,11 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       if (fw.rc) notes.push(dwgMsg(N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'), { code: fw.rc, names: dwgErrorNames(fw.rc).join(', ') }));
     } catch (err) {
       if (backend === 'wasm') throw err;
-      notes.push(dwgMsg(N_('Çatal WASM yazamadı ({err}); yerleşik JS yazıcıya geçildi'), { err: err.message }));
+      notes.push(dwgMsg(N_('LibreDWG bileşeni yazamadı ({err}); yerleşik yazıcıya geçildi'), { err: err.message }));
     }
-  } else if (backend === 'wasm') throw new Error(N_('Çatal LibreDWG yazma WASM\'ı (public/wasm/libredwg-write.*) bulunamadı'));
+  } else if (backend === 'wasm') throw new Error(N_('LibreDWG yazma bileşeni bulunamadı'));
   if (!bytes) { const P = parseDxfPairs(dxfText); if (fixChains(P)) scan = scanDxf(serializeDxfPairs(P)); const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
-  try { notes.push(...r2000LossNotes(dxfText, { native, rgbLeft: native ? rgbLeft : 0 })); } catch { /* sayım yapılamadı: kayıt sürer */ }
+  try { notes.push(...r2000LossNotes(dxfText, { native, rgbLeft: native ? rgbLeft : 0, fill: lost?.fill })); } catch { /* sayım yapılamadı: kayıt sürer */ }
   const exp = expectedFromDxf(scan, { native });
   let check;
   const got = lib ? rereadDwg(lib, bytes, dwgType) : null;

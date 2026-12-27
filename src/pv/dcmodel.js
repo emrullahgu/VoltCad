@@ -14,6 +14,7 @@
 //    bulunur. pvlib-python (BSD-3-Clause) calcparams_desoto / singlediode / fit_desoto ile aynı bağıntılar.
 // Bu modül hiçbir üreticinin parametre kütüphanesini içermez; değerler kullanıcının katalog / PAN verisidir.
 import { parsePvObjects, decodePvText, pvNum } from './import-panond.js';
+import { COEF_MIN } from './strings.js';
 
 import { t, fmtNum } from '../i18n.js';
 export const K_EV = 8.617333262e-5; // Boltzmann sabiti [eV/K]
@@ -256,6 +257,8 @@ export function makeDcModel(mod = {}, o = {}) {
   if (type === 'pvwatts') {
     const g = numv(o.gamma) ?? (numv(mod.gammaPmp_pct) != null ? mod.gammaPmp_pct / 100 : null);
     const gamma = g ?? PVWATTS_GAMMA_DEFAULT;
+    // %/K değerinin (−0,37) 1/K alanına yazılması gücü 28 °C üstünde sıfırlar; artı işaret sıcakta güç artırır (STRING ile aynı alt sınır)
+    if (!(gamma > -0.02 && gamma <= -COEF_MIN / 100)) throw new Error(t('Güç sıcaklık katsayısı γ = {v} 1/K ({p} %/K) olanaksız: eksi olmalı ve büyüklüğü 0,0005 ile 0,02 1/K arasında kalmalı (ör. −0,0037 1/K = −0,37 %/K)', { v: fmtNum(gamma, 6), p: fmtNum(gamma * 100, 4) }));
     if (g == null) notes.push(t('Güç sıcaklık katsayısı yok: γ = {v} %/K kabul edildi', { v: fmtNum(PVWATTS_GAMMA_DEFAULT * 100, 2) }));
     const vmp0 = numv(mod.Vmp_V), bv = (numv(mod.betaVmp_pct) ?? numv(mod.betaVoc_pct) ?? -0.3) / 100;
     return {

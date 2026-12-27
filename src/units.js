@@ -3,7 +3,7 @@
 //
 // İç hesap her zaman çizim birimi ve derece/radyandır (0° = +X, saat yönünün tersi). Bu dosya yalnız gösterimi ve
 // yazılan girdiyi çevirir. Ondalık birim + ondalık derece + standart yön (varsayılan) için girdi hiç değiştirilmez.
-import { parseNum, numLocale } from './i18n.js';
+import { parseNum, numLocale, brokenDigits } from './i18n.js';
 
 const D2R = Math.PI / 180;
 export const LUNITS = Object.freeze({ SCI: 1, DEC: 2, ENG: 3, ARCH: 4, FRAC: 5 });
@@ -149,6 +149,7 @@ const SURV_RE = /^([NS])(?:(.+)([EW]))?$/i;
  * 45 (AUNITS birimi) · 45d30'15" · 45°30' · 50g · 0.78r · N45d30'E · N · E. Geçersizse null.
  */
 function angleToken(str, u) {
+  if (brokenDigits(String(str ?? ''))) return null; // "45 30" 4530 değildir
   const s = String(str ?? '').trim().replace(/\s+/g, '').replace(/[′’]/g, "'").replace(/[″”]|''/g, '"');
   if (!s) return null;
   let m;

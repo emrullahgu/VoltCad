@@ -8,7 +8,7 @@
   "kullanici_dogruladi": false,
   "dogrulama_tarihi": null,
   "dogrulayan": null,
-  "aciklama": "Noktalar arıza süresi tf [s] ile izin verilen dokunma gerilimi UTp [V] çiftleridir; aralarda log-log doğrusal enterpolasyon yapılır. Değerler yaygın yayımlanmış sayısal değerlerdir ve VoltCAD ekibince lisanslı metinle karşılaştırılmamıştır: projede kullanmadan önce standardın lisanslı kopyasından doğrulayın ve 'kullanici_dogruladi' bayrağını (TOPRAKYONTEM penceresinden) işaretleyin. Doğrulanmamış eğri kullanıldığında TOPRAK.VERI bulgusu üretilir.",
+  "aciklama": "Noktalar arıza süresi tf [s] ile izin verilen dokunma gerilimi UTp [V] çiftleridir; aralarda log-log doğrusal enterpolasyon yapılır. Değerler yaygın yayımlanmış sayısal değerlerdir ve VoltCAD ekibince lisanslı metinle karşılaştırılmamıştır: projede kullanmadan önce standardın lisanslı kopyasından doğrulayın ve doğrulama kutusunu (TOPRAKYONTEM penceresinde) işaretleyin. Doğrulanmamış eğri kullanıldığında TOPRAK.VERI bulgusu üretilir.",
   "noktalar": [
     [0.05, 716],
     [0.1, 654],

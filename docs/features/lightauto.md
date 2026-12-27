@@ -46,7 +46,7 @@ Hesap çekirdekleri yeniden yazılmadı, mevcut modüller çağrılır:
 
 Komutların davranışı:
 
-- **Geri alma.** Yerleştirme tek commit'tir, bir `U` hepsini geri alır. ARMYERLES "önceki otomatik yerleşimi değiştir" seçeneğiyle aynı odadaki eski ARMYERLES armatürlerini ve özet yazısını aynı commit'te siler. Silinen nesneler yalnız `_lauto = 'g'` işaretli olanlardır.
+- **Geri alma.** Yerleştirme tek commit'tir, bir `U` hepsini geri alır. ARMYERLES "önceki otomatik yerleşimi değiştir" seçeneğiyle aynı odadaki eski ARMYERLES armatürlerini ve özet yazısını aynı commit'te siler. Silinen nesneler yalnız `_lauto = 'g'` işaretli olanlardır. Odada kalan başka armatürler ve devre ataması silinen eski armatürler sayılarıyla bildirilir.
 - **Etiketler.** Kaçış yolları KACISYOLU, anti-panik alanları ANTIPANIK, vurgu noktaları VURGUNOKTA ile etiketlenir (bkz. `docs/features/emergency.md`).
 - **Diyalogsuz çekirdekler.** `cmdLayout(ed, ids, o)` ve `cmdEmergency(ed, o)` komutların diyalog dışı çekirdekleridir; testler ve LISP için kullanılır. `place: true` verilirse çizime yazarlar.
 
@@ -167,6 +167,7 @@ C [Ah] = Σ P · t / (U · η · DoD) · k_yaşlanma
 
 - ΣP = armatür sayısı × armatür başına acil güç (diyalogdan girilir).
 - η = 0,9, DoD = 0,8 ve k_yaşlanma = 1,25 proje kabulüdür. Akü üreticisinin verisiyle değiştirilmelidir.
+- Armatür başına güç, akü gerilimi ya da çizimde acil armatür yoksa kapasite yazılmaz; pencere ve belge eksik girdiyi söyler.
 
 ### Test çizelgesi
 

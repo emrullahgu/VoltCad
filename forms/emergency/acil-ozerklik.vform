@@ -1,9 +1,9 @@
 {
   "schema": "voltcad.vform/1",
   "id": "acil-ozerklik",
-  "name": "Acil aydınlatma özerklik ve test profili",
-  "title": "ACİL AYDINLATMA ÖZERKLİK VE TEST PROFİLİ",
-  "description": "Gerekli özerklik süresinin kaynakları (EN 1838, EN 50172 profili, TR yangın yönetmeliği profili), periyodik test aralıkları, kayıt defteri alanları ve merkezi akü kapasitesi; her satırda kaynak madde ve kullanıcı doğrulama durumu. Jenerik VoltCAD şablonu.",
+  "name": "Acil aydınlatma çalışma süresi ve test profili",
+  "title": "ACİL AYDINLATMA ÇALIŞMA SÜRESİ VE TEST PROFİLİ",
+  "description": "Gerekli çalışma süresi süresinin kaynakları (EN 1838, EN 50172 profili, TR yangın yönetmeliği profili), periyodik test aralıkları, kayıt defteri alanları ve merkezi akü kapasitesi; her satırda kaynak madde ve kullanıcı doğrulama durumu. Jenerik VoltCAD şablonu.",
   "source": "acil_ozerklik",
   "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
   "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },

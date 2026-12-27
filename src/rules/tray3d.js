@@ -13,7 +13,7 @@ export const TRAY_CODES = {
   'TAVA.DOLULUK.ESIK': { severity: 'warning', title: t('Kablo tavası doluluğu uyarı eşiğinin üstünde'), clause: TRAY_CLAUSE, fix: t('Genişleme payı için tava boyutunu gözden geçirin (TAVADOLULUK)') },
   'TAVA.GUZERGAH': { severity: 'warning', title: t('Kablo tava ağı üzerinden güzergâhlanamadı'), clause: t('TAVA3B: iniş boyu en çok değeri ve ağ bağlantısı'), fix: t('Tava parçalarının birleştiğini (uç / T noktaları) ve pano / yük sembollerinin ağa yakın olduğunu denetleyin (TAVA3B)') },
   'TAVA.BOY': { severity: 'warning', title: t('Cetveldeki kablo boyu 3B tava güzergâhından farklı'), clause: t('Gerilim düşümü (ΔU) cetvel boyuyla hesaplanır: IEC 60364-5-52 madde 525'), fix: t('TAVA3B penceresinde "Devrelere yaz" ile 3B boyu cetvele aktarın') },
-  'TAVA.CAP': { severity: 'info', title: t('Doluluk hesabında kablo dış çapı tahmini'), clause: t('Tahmin: src/tray3d.js estimateCableOd (kabul) — üretici kataloğundaki dış çap girilmeli'), fix: t('TAVA3B penceresinde kablonun dış çapını (mm) girin') },
+  'TAVA.CAP': { severity: 'info', title: t('Doluluk hesabında kablo dış çapı tahmini'), clause: t('Tahmin (kabul) — üretici kataloğundaki dış çap girilmeli'), fix: t('TAVA3B penceresinde kablonun dış çapını (mm) girin') },
 };
 
 const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));

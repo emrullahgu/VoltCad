@@ -9,8 +9,13 @@
   "Dokunmatik jestler: kapalı": "Gestos táctiles: desactivados",
   "Büyüteç: araçta her dokunuşta": "Lupa: con cada toque durante una herramienta",
   "Büyüteç: araçta uzun basınca": "Lupa: con pulsación larga durante una herramienta",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Selección: {n} objeto (pulsación larga: añadir / quitar)", "many": "Selección: {n} objetos (pulsación larga: añadir / quitar)", "other": "Selección: {n} objetos (pulsación larga: añadir / quitar)" },
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "one": "Selección: {n} objeto (pulsación larga: añadir / quitar)",
+    "many": "Selección: {n} objetos (pulsación larga: añadir / quitar)",
+    "other": "Selección: {n} objetos (pulsación larga: añadir / quitar)"
+  },
   "Büyüteç iptal edildi — nokta konmadı": "Lupa cancelada — no se ha colocado ningún punto",
   "Dokunmatik gezinme": "Navegación táctil",
-  "Sığdır": "Zoom extensión"
+  "Sığdır": "Zoom extensión",
+  "kâğıt\u0004Sığdır": "Ajustar"
 }

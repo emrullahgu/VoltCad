@@ -48,6 +48,7 @@ sorgu sınırı sayfalamayı kısıtlamaz.
   kırpılır, yine sığmazsa `{uid, type, layer, too_large: true}` döner (sessizce atılmaz). Bütçeye sığmayan nesnelerin
   UID'leri `not_returned` listesindedir.
 - `find_entities` metin araması Türkçe ve ASCII büyük harfi aynı katlar (I, İ, ı, i → i): `PRIZ` "priz" ile bulunur.
+- `find_entities` INSERT özniteliklerini `{tag, value}` çiftleri olarak verir (en çok 24) ve MTEXT satır sonlarını korur: antetteki adlar gizlenebilsin.
 - `get_boq` proje notları başlıkta taşındığı için en çok 10 not (her biri 300 karakter) döner; fazlası `notes_total`
   ile bildirilir.
 

@@ -14,12 +14,12 @@ import { routeDuctFill, REFS, CHECK_DEFAULTS } from '../cabinet/checks.js';
 import { cabcheckRulePack } from '../rules/cabinet.js';
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { computeFor } from './vwire.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, tc, numLocale } from '../i18n.js';
 
 let curName = null;
 const panelList = () => getHost()?.project?.()?.list || [];
 const num = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
-const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
@@ -124,7 +124,7 @@ async function openDialog() {
           res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Kanal doluluğu (sınır %{v} — doğrulanmalı)', { v: fmt(num(s.fillMax, 0.5) * 100, 0) })));
           if (!RF.wires) res.append(h('p', { class: 'note' }, t('Tel güzergâhı yok — yalnız yerleşim tahmini gösteriliyor. Gerçek doluluk için şema bağlantılarını SANALKABLO ile yönlendirin.')));
           const ft = h('table', { class: 'tbl', style: 'font-size:11px' });
-          ft.append(h('tr', {}, ...[t('Kanal'), t('Tahmin %'), t('Güzergâh %'), t('Tel (en dolu kesit)'), t('Konum mm'), t('Durum')].map((tv) => h('th', {}, tv))));
+          ft.append(h('tr', {}, ...[tc('kablo kanalı', 'Kanal'), t('Tahmin %'), t('Güzergâh %'), t('Tel (en dolu kesit)'), t('Konum mm'), t('Durum')].map((tv) => h('th', {}, tv))));
           const rows = RF.rows.length ? RF.rows : [...est.values()].map((d) => ({ id: d.id, fill: null, n: null, at: null, status: 'unchecked' }));
           for (const d of rows) {
             const e = est.get(d.id);
@@ -147,7 +147,7 @@ async function openDialog() {
             res.append(tt);
             if (A.heat) {
               const ht = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:4px' });
-              ht.append(h('tr', {}, ...[t('Sıra'), t('Tür'), 'Σ P W', t('Alan dm²'), 'W/dm²'].map((tv) => h('th', {}, tv))));
+              ht.append(h('tr', {}, ...[tc('pano', 'Sıra'), t('Tür'), 'Σ P W', t('Alan dm²'), 'W/dm²'].map((tv) => h('th', {}, tv))));
               for (const r of A.heat.rows) ht.append(h('tr', {}, h('td', {}, String(r.rail + 1)), h('td', {}, r.kind === 'plate' ? t('plaka') : r.role === 'X' ? t('klemens') : t('ray')), h('td', { style: 'text-align:right' }, fmt(r.P, 1)), h('td', { style: 'text-align:right' }, fmt(r.area, 2)), h('td', { style: 'text-align:right' }, fmt(r.density, 2))));
               res.append(h('div', { style: 'margin-top:6px' }, t('Isı yoğunluğu (cihaz kayıpları; dağıtılmamış iletken/bara/elle kayıp {unassigned} W)', { unassigned: fmt(A.heat.unassigned, 1) })), ht);
             }

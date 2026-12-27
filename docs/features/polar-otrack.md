@@ -71,5 +71,5 @@ Yardımcıların açık/kapalı durumu ve değişkenler kullanıcı tercihi olar
 
 ## Sınırlamalar
 - Izgara sınırları (LIMITS) ve "Follow dynamic UCS" yok. İzometrik kip, SNAPANG ve SNAPBASE DXF'e (VPORT) yazılmaz ve DXF'ten okunmaz.
-- AutoCAD'in izleme yolu "yarım genişlik" (TRACKPATH) ve ipucu biçim ayarları yok; ipucu AUTOSNAP 32 ile açılıp kapanır.
+- İzleme ipucunun biçim ayarları yok; ipucu AUTOSNAP 32 ile açılıp kapanır. Yolların gösterimi `TRACKPATH` ile seçilir: 0 tam ekran, 1 nesne izleme yolu yalnız imlece kadar, 2 polar yolu gizli, 3 ikisi (bkz. [options](options.md)).
 - Polar izleme ve OTRACK 3B yörüngede (3B görünüm) çalışmaz; yalnız 2B düzlemde (UCS) çalışır.

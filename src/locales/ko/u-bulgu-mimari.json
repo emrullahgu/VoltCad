@@ -1,0 +1,5 @@
+{
+  "Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne": "주석 축척은 기록되지 않으며 객체는 현재 크기로 유지됩니다: {n}개",
+  "Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}": "표는 선과 문자로 된 블록으로 바뀌며 수식은 기록되지 않습니다: {n}",
+  "Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne": "필드는 일반 문자로 바뀌며 더 이상 갱신되지 않습니다: {n}개"
+}

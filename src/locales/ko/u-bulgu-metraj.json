@@ -1,0 +1,13 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "매핑된 항목 중 가격을 계산할 수 있는 항목이 없습니다(단가 또는 환율이 없거나 품목 코드가 목록에 없음). 계약은 변경되지 않았습니다. MALIYET 탭의 경고를 해결하십시오.",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "항목 {n}개는 가격이 없어 새 계약에 포함되지 않습니다: {list}.",
+    "other": "항목 {n}개는 가격이 없어 새 계약에 포함되지 않습니다: {list}."
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "항목 {n}개의 매핑을 제거했습니다: 목록에 품목 코드가 없고 새 파일에서 해당 자재의 행을 찾을 수 없습니다. 품목 코드를 다시 선택하십시오.",
+    "other": "항목 {n}개의 매핑을 제거했습니다: 목록에 품목 코드가 없고 새 파일에서 해당 자재의 행을 찾을 수 없습니다. 품목 코드를 다시 선택하십시오."
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "과전류 보호 겸용 누전차단기(RCBO) {c} A {i} mA {x}형 {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "카탈로그에서 RCBO가 지정된 회로는 하나의 기기로 계산하며, 차단기와 누전차단기를 따로 기재하지 않습니다."
+}

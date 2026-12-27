@@ -1,0 +1,11 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag}: el precio unitario cambió después de la aprobación — la diferencia de {amount} por los {qty} {unit} ya aprobados se incluye en este período",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "El contrato está en {a} y las mediciones en {b}: las certificaciones aprobadas o los importes introducidos a mano no se pueden convertir; el contrato no se ha modificado. Ponga la moneda de MALIYET en {a} y vuelva a congelar.",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "El código de partida \"{poz}\" no está en la lista seleccionada: se ha usado el precio de la partida con el mismo número de \"{list}\", compruébelo",
+  "Denetlenecek kalemler ({n})": "Partidas por comprobar ({n})",
+  "{n} satırda değer yok": {
+    "one": "falta el valor en {n} fila",
+    "many": "falta el valor en {n} filas",
+    "other": "falta el valor en {n} filas"
+  }
+}

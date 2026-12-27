@@ -1,0 +1,8 @@
+{
+  "Yazım: ondalık ayırıcı nokta, bağımsız değişken ayırıcı virgül (=IF(3>2,\"a\",\"b\")). İşlev adları İngilizce ya da Türkçe yazılabilir. Aynı yazım VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "Notación: punto decimal, coma como separador de argumentos (=IF(3>2,\"a\",\"b\")). Los nombres de función pueden escribirse en inglés o en turco. La misma notación se usa en las fórmulas de celda y de columna calculada de la tabla VERITABLO.",
+  "Beklenmeyen karakter '{ch}' (konum {pos})": "Carácter inesperado '{ch}' (posición {pos})",
+  "Bilinmeyen fonksiyon: {name}": "Función desconocida: {name}",
+  "Beklenmeyen '{ch}' (konum {pos})": "'{ch}' inesperado (posición {pos})",
+  "Fazla simge '{ch}' (konum {pos})": "Símbolo sobrante '{ch}' (posición {pos})",
+  "Bozuk ifade": "Expresión mal formada"
+}

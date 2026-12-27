@@ -1,0 +1,9 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag}: 승인 후 단가가 변경되었습니다 — 이미 승인된 {qty} {unit}에 대한 차액 {amount}이(가) 이번 회차에 포함되었습니다",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "계약은 {a}, 물량 내역은 {b} 통화입니다: 승인된 기성이나 직접 입력한 금액은 환산할 수 없어 계약을 변경하지 않았습니다. MALIYET 통화를 {a}(으)로 설정하고 다시 동결하십시오.",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "품목 코드 \"{poz}\"이(가) 선택한 단가표에 없습니다: \"{list}\"의 같은 번호 품목 가격을 사용했으니 확인하십시오",
+  "Denetlenecek kalemler ({n})": "확인할 항목 ({n})",
+  "{n} satırda değer yok": {
+    "other": "{n}개 행에 값이 없음"
+  }
+}

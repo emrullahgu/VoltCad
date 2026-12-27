@@ -25,7 +25,7 @@ Testler:
 | `AGMODELI`, `AĞMODELİ`, `AGMODEL`, `NETMODEL` | Diyalog **Kaynaklar ve sistem** görünümüyle açılır. |
 | `TOPRAKLAMADENETIM`, `SISTEMTIPIDENETIM`, `EARTHINGCHECK` | Diyalog **Denetim** görünümüyle açılır. |
 
-"Araçlar ▾" menüsünde iki öğe bulunur: *İşletme modları* ve *Ağ modeli*.
+**Elektrik → Tek hat ve pano** menüsünde iki öğe bulunur: *İşletme modları* ve *Ağ modeli*.
 
 ### Diyalog
 Üç görünümü vardır; üstteki düğmelerle geçilir. Düzenlemeler önce bir taslağa yazılır. **Kaydet**, taslağı `doc.net` içine **tek geri alma adımı** olarak yazar (`U` / `REDO` ile geri alınır). **CSV**, matrisi, mod özetini ve bulguları Excel'e (`;` ayraçlı, UTF-8 BOM) aktarır.
@@ -61,7 +61,7 @@ Araştırma belgesi §4.3'teki ilkeye uyar: **tek anahtar uzayı**. Ayrı bir a�
 | Proje kaynağı | `TR` (trafo tanımlıysa OG şebeke + trafo) ya da `SRC` (AG şebeke) | `project.source` (S"kQ, Sr, uk, Pk) ve `doc.net.grid` |
 | Ek kaynak | `SRC:<id>` | `doc.net.sources[]` |
 | Pano barası | `P:<pano>` | pano projesi (netgraph ile aynı) |
-| Ek bara | `N:<ad>` | `doc.net.buses[]` (`extra: true`) |
+| Ek bara | `N:<ad>` | `doc.net.buses[]` (`extra: true`; bu işaret yoksa kayıt yalnız pano barasının ayarıdır, pano silinince ek bara oluşturulmaz, `staleBus` bildirilir) |
 | Yük (devre) | `C:<pano>/<devre>` | netgraph devre düğümü. Güç: çizimde ΣGUC, yoksa cetvel P; farklıysa büyüğü |
 | Kaynak giriş dalı | `I:<kaynak>/<pano>` ya da `I:<id>` | kök pano / ek kaynak |
 | Tali pano besleme dalı | `B:<üst>/→<pano>` | üst panodaki besleme şalteri + kablo + tali pano ana şalteri |
@@ -179,12 +179,12 @@ const T = A.topo.get(M.net.activeMode) ?? topology(M);
 feedPath(T, 'C:TP-1/2');                           // [{node, branch}] kaynaktan yüke
 envelope(runModes(M), (T) => T.kWOn, 'max');       // {value, mode}
 ```
-Bulgu şeması araştırma belgesi §4.3 ile uyumludur: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?, text, source: 'net'}`. Kural motoru (2c-1) geldiğinde `ids` alanı `uid` alanına eşlenir.
+Bulgu şeması araştırma belgesi §4.3 ile uyumludur: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?, text, source: 'net'}`. Bu bulgular **Denetim** görünümünde ve CSV'de verilir; kural motoruna (Mesajlar paleti) aktarılmaz.
 
 ## Varsayımlar ve sınırlar
 - Model yalnız **topolojiktir**: yük akışı (2c-5), kısa devre (2c-6) ve koruma / Ig denetimi (2c-8) bu birimde yapılmaz. Topraklama arıza koruması (G) ayarının CEP konumuna göre denetimi 2c-8'e bırakıldı.
 - Tek CEP desteklenir. Birbirinden bağımsız iki çok kaynaklı grup varsa ikincisi `cepOutside` bulgusu verir.
-- Besleme ağacı en yakın kaynaktan genişlik öncelikli aramayla kurulur. Paralel ya da gözlü adalarda bu ağaç gerçek akış yönünü göstermez. Yönlü kuplaj ve geri besleme denetimi de bu yaklaşımla yapılır.
+- Besleme ağacı en yakın kaynaktan genişlik öncelikli aramayla kurulur. FV ve depolama eviricisi, adada başka kaynak varsa ağacın kökü değildir (şebekeyi izler). Paralel ya da gözlü adalarda bu ağaç gerçek akış yönünü göstermez. Yönlü kuplaj ve geri besleme denetimi de bu yaklaşımla yapılır.
 - Pano yapısı pano projesinden gelir: bir panonun tek bir üst panosu vardır. Kuplaj ve ek kaynaklar `doc.net`'te tutulur. Kök panolar dışındaki baralara bağlanan kaynaklar kendi şalterleriyle bağlanır.
 - TN-C sistemde PEN'in anahtarlanmaması kuralı yalnız uyarı (`tncMulti`) olarak verilir. Bu kuralın IEC 60364-4-46'daki madde numarası önizlemeden doğrulanamadı ve bu yüzden kodda atıf yapılmadı.
 - Bütün sayılar katalogsuzdur. Üretici verisi (eğri, kaskad tablosu, ürün kütüphanesi) dağıtılmaz; kullanıcı girer.

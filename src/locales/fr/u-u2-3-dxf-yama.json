@@ -6,7 +6,7 @@
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "des présentations ont été ajoutées, supprimées ou renommées",
   "kaynakta gerekli bölümler yok": "des sections requises manquent dans la source",
   "yama sırasında hata": "erreur lors de la correction",
-  "yazıcı çıktısı okunamadı": "la sortie de l’écrivain n’a pas pu être lue",
+  "yazıcı çıktısı okunamadı": "la sortie du module d’écriture n’a pas pu être lue",
   "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Le correctif de la source DXF n’a pas pu être utilisé ({why}) ; le dessin a été entièrement réécrit — les données non reconnues de la source n’ont peut-être pas été conservées.",
   "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
     "one": "Correctif de la source DXF : la modification de {n} objet n’a pas pu être écrite ; son état d’origine dans la source a été conservé (fenêtres de présentation : {vp}).",

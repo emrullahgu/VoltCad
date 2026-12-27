@@ -19,7 +19,7 @@ import { findingId, registerPack, getPack } from '../rules.js';
 import { voltageDrop, K } from '../calc.js';
 import { ALPHA20 } from '../losses.js';
 import { dropSegment } from '../net/busway.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, localeNum } from '../i18n.js';
 
 export const FIRE_KEY = 'fire';
 
@@ -27,7 +27,7 @@ export const FIRE_CODES = {
   'YANGIN.KABLO': { severity: 'error', title: t('Güvenlik servisi devresinde yangına dayanıklı kablo / bara sınıfı yok'), clause: t('IEC 60364-5-56:2018 md. 560.8 (güvenlik servisi devreleri yangında çalışmayı sürdürmeli); proje kuralı (ext.fire)'), fix: t('Devre satırında yangın dayanım sınıfını girin (ör. PH90, E30) ya da yangına dayanıklı kablo / bara kanalı seçin') },
   'YANGIN.SINIF': { severity: 'error', title: t('Yangın dayanım süresi proje kuralının altında'), clause: t('Proje kuralı (ext.fire; yürürlükteki yangın yönetmeliği maddesi kullanıcıca girilir)'), fix: t('Daha uzun dayanım süreli kablo / sistem seçin (YANGINKURAL penceresindeki gereksinime bakın)') },
   'YANGIN.SISTEM': { severity: 'warning', title: t('Proje sistem (E) fonksiyon dayanımı istiyor, yalnız kablo sınıfı var'), clause: t('DIN 4102-12 (sistem fonksiyon dayanımı E30/E60/E90); proje kuralı'), fix: t('Kablo taşıyıcı sistemiyle birlikte sınanmış E sınıfı sistem seçin ya da kuralı güncelleyin') },
-  'YANGIN.DU': { severity: 'warning', title: t('Yangın bölgesinde sıcak iletkenle gerilim düşümü sınırı aşıyor'), clause: t('SIMARIS/EPLAN araştırması §5.3 S13 yaklaşımı; sınır proje kuralı (ext.fire.duMax)'), fix: t('Kesiti büyütün ya da yangın bölgesindeki uzunluğu (Lfire) azaltın') },
+  'YANGIN.DU': { severity: 'warning', title: t('Yangın bölgesinde sıcak iletkenle gerilim düşümü sınırı aşıyor'), clause: t('VoltCAD proje kuralı: yangın kablosu gerilim düşümü sınırı (proje ayarından değiştirilir)'), fix: t('Kesiti büyütün ya da yangın bölgesindeki uzunluğu (Lfire) azaltın') },
 };
 
 /** Güvenlik servisi kategorileri ve açıklamada aranan anahtar kelimeler (Türkçe karakterler katlanmış) */
@@ -45,7 +45,7 @@ export const SAFETY_NONE = ['yok', 'none', '-'];
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+String(v).replace(',', '.')) ? d : +String(v).replace(',', '.'));
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
-const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 /** Türkçe katlama: küçük harf + ı/ş/ğ/ü/ö/ç → i/s/g/u/o/c */
 export const fold = (s) => String(s ?? '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a').replace(/î/g, 'i');
 

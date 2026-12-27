@@ -1,0 +1,5 @@
+{
+  "(uygulamanın anahtarı; gösterilmez)": "(Schlüssel der Anwendung; wird nicht angezeigt)",
+  "Başlık: {name}": "HTTP-Header: {name}",
+  "Gövde yok: yalnız adres ve yukarıdaki başlıklar gönderilir.": "Kein Inhalt: Es werden nur die Adresse und die obigen Header gesendet."
+}

@@ -1,0 +1,31 @@
+{
+  "sekme\u0004Model": "モデル",
+  "3B\u0004Silindir": "円柱",
+  "sargı\u0004Bağlantı": "結線",
+  "şebeke\u0004Bağlantı noktası": "連系点",
+  "aydınlatma\u0004Adımlar: {steps}": "ステップ: {steps}",
+  "sayı\u0004Damar": "心線",
+  "tel ucu\u0004Kaynak": "接続元",
+  "tel ucu\u0004Hedef": "接続先",
+  "elektrik\u0004Kaynak": "電源",
+  "aydınlatma\u0004Mahal": "室",
+  "vektör\u0004Normal": "法線",
+  "pano\u0004Poz": "項番",
+  "pano\u0004Sıra": "段",
+  "sayı\u0004adet": "個数",
+  "kesit\u0004standart": "標準",
+  "topraklama\u0004Sistem": "接地方式",
+  "pano\u0004Modül": "モジュール数",
+  "pano\u0004modül": "モジュール数",
+  "bina\u0004Pencere": "窓",
+  "koruma\u0004Arıza": "故障",
+  "renk\u0004Palet": "パレット",
+  "akü\u0004Bölüm": "区間",
+  "işaret\u0004Aydınlatma": "照明方式",
+  "tel ucu\u0004çıplak": "裸線",
+  "hizalama\u0004Sağ": "右",
+  "hizalama\u0004Sol": "左",
+  "{n} damar": {
+    "other": "{n}心"
+  }
+}

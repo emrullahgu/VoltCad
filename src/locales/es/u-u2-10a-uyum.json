@@ -9,10 +9,10 @@
     "many": "no se han podido escribir {n} datos de complementos de capas, bloques o presentaciones",
     "other": "no se han podido escribir {n} datos de complementos de capas, bloques o presentaciones"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "one": "No se pueden escribir los parámetros ni las acciones de {n} bloque dinámico: el bloque se ve igual, pero en AutoCAD pasa a ser estático. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCad.",
-    "many": "No se pueden escribir los parámetros ni las acciones de {n} bloques dinámicos: los bloques se ven igual, pero en AutoCAD pasan a ser estáticos. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCad.",
-    "other": "No se pueden escribir los parámetros ni las acciones de {n} bloques dinámicos: los bloques se ven igual, pero en AutoCAD pasan a ser estáticos. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCad."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "one": "No se pueden escribir los parámetros ni las acciones de {n} bloque dinámico: el bloque se ve igual, pero en AutoCAD pasa a ser estático. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCAD.",
+    "many": "No se pueden escribir los parámetros ni las acciones de {n} bloques dinámicos: los bloques se ven igual, pero en AutoCAD pasan a ser estáticos. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCAD.",
+    "other": "No se pueden escribir los parámetros ni las acciones de {n} bloques dinámicos: los bloques se ven igual, pero en AutoCAD pasan a ser estáticos. Para conservar los bloques dinámicos, guarde el dibujo como DXF en AutoCAD y trabaje con ese DXF en VoltCAD."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "one": "No se puede escribir {n} dato de complemento de una capa, un bloque o una presentación porque no se ha podido leer del DWG.",

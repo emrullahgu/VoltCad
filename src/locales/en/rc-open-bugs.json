@@ -1,5 +1,5 @@
 {
-  "{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
+  "{n} döngüsel blok referansı: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
     "one": "{n} cyclic block reference: {list} — the self-referencing insert was skipped; blocks in the cycle are drawn once",
     "other": "{n} cyclic block references: {list} — the self-referencing inserts were skipped; blocks in the cycle are drawn once"
   },

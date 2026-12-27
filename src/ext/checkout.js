@@ -394,7 +394,7 @@ async function manageDialog() {
   if (!p || !samePath(p, S.path)) return;
   if (k === 'release') { await D.releaseLock(p); apply({ status: 'none' }); toast(t('Kilit bırakıldı: {p} (yeniden almak için DOSYAKILIDI)', { p: baseName(p) })); }
   else if (k === 'take') {
-    if (q?.state === 'foreign' && !(await H.confirm(t('Kilidi devral'), t('{p} şu anda düzenleniyor: {desc}. Devralırsanız onun kaydedeceği değişikliklerle çakışma olabilir. Devralınsın mı?', { p: baseName(p), desc: q.desc }), 'Devral'))) return;
+    if (q?.state === 'foreign' && !(await H.confirm(t('Kilidi devral'), t('{p} şu anda düzenleniyor: {desc}. Devralırsanız onun kaydedeceği değişikliklerle çakışma olabilir. Devralınsın mı?', { p: baseName(p), desc: q.desc }), t('Devral')))) return;
     await takeOver(p);
   } else if (k === 'compare') await compareFlow(p, false);
   else if (k === 'revert') await revert();

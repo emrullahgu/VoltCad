@@ -36,7 +36,7 @@ Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `
 - `XRENAME` blok adını, bütün eklemeleri (model, paftalar, bloklar) ve bağımlı sembolleri birlikte değiştirir; dosya yolu değişmez. Pencere katman ayarları da yeni ada geçer. İç içe referansın adı değiştirilemez (üst dosyadan gelir).
 - Dış referans eklemesi `EXPLODE` ile patlatılamaz (AutoCAD gibi); önce bağlanır.
 - `XOPEN` ile açılan dosya değiştirilip bu çizime dönülünce (masaüstü) yalnız o dosya denetlenir ve değiştiyse uyarı verilir.
-- "Araçlar ▾" menüsünde **Dış referanslar — XREF paleti** ve **Dış referans kırp — XCLIP** bulunur.
+- **Ekle** menüsünde dış referans komutları (`XREF` paleti, `XATTACH`, `XCLIP`, `XBIND`, `XOPEN`) bulunur.
 
 ### XATTACH iletişim kutusu
 - **Ad**: varsayılan olarak dosya adıdır (uzantısız). Geçersiz karakterler `_` olur. Ad çakışırsa `_2`, `_3`… eklenir.
@@ -226,6 +226,8 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 - Yeni ext-api kancaları (`// ---- d2/xref ----` bloğu):
   - `registerBlockWriteHook((b, ad, doc) => {flags, path, noEntities})`: dxf2004 BLOCK başlığı.
   - `registerPrimFilter((e, prims, doc) => prims)`: `document._build` sonrası ilkel süzgeci (XCLIP).
+
+DXF R12 kaydı da dış referansı bayrağı ve yoluyla, içeriksiz yazar; yüklü içeriğin dosyaya girmediği kaydetmeden önce söylenir. R12 dosyasındaki referans yolu okunur. Yeniden yüklenen dosyanın birimi değişmişse ekleme ölçeği aynı kalır ve gereken çarpan bildirilir.
 
 ## Sistem değişkenleri
 

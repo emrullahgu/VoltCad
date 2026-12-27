@@ -24,7 +24,7 @@ Dalga 3C birimi **sweeptray**. Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.
 | `TAVA3B` | `TRAY3D`, `TRAYROUTE`, `TAVAGUZERGAH` | Ağ özeti (parça, kenar, toplam boy, dirsek / T / uç sayısı, bağlantısız grup, boyut değişen düğüm). Tüm devreler ve tali pano beslemeleri listelenir; işaretlenenler tava ağı üzerinden güzergâhlanır. Kablo dış çapı girilebilir (boşsa tahmin). "Devrelere yaz" 3B boyu pano cetveline yazar (devre `L`, besleme `feeder.L`); "Güzergâhları çiz" güzergâhları `VC-KABLO3B` katmanına 3B polyline olarak çizer. |
 | `TAVADOLULUK` | `TRAYFILL` | Kablo geçen her ağ kenarı için doluluk tablosu (tava, w×h, kablo sayısı, Σ alan, faydalı alan, doluluk, sınır, "Seç"); uyarı eşiği, proje sınırı ve faydalı oran düzenlenir. Sonuç 3B görünümde renklenir (sınır aşıldı kırmızı, uyarı sarı). |
 
-Komutlar "Araçlar ▾" menüsünde de vardır. Bulgular KURALDENETIM / MESAJLAR paletinde `tray3d` paketiyle görünür.
+Menüde SUPUR `Çiz → 3B modelleme`, tava komutları `Elektrik → Tesisat ve linye` altındadır. Bulgular KURALDENETIM / MESAJLAR paletinde `tray3d` paketiyle görünür.
 
 ## SWEEP — döndürmesiz çerçeve (RMF)
 

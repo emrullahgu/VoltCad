@@ -1,0 +1,13 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "Aucun des postes associés n’a pu être chiffré (prix unitaire ou taux de change manquant, ou code article introuvable dans les listes) ; le contrat n’a pas été modifié. Corrigez les avertissements de l’onglet MALIYET.",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "{n} poste n’a pas de prix et ne figurera pas dans le nouveau contrat : {list}.",
+    "other": "{n} postes n’ont pas de prix et ne figureront pas dans le nouveau contrat : {list}."
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "L’association de {n} poste a été supprimée : la liste ne contient pas de codes article et la ligne de ce matériel est introuvable dans le nouveau fichier. Sélectionnez à nouveau son code article.",
+    "other": "Les associations de {n} postes ont été supprimées : la liste ne contient pas de codes article et les lignes de ces matériels sont introuvables dans le nouveau fichier. Sélectionnez à nouveau leurs codes article."
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "Disjoncteur différentiel (RCBO) {c} A {i} mA type {x} {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "Les circuits auxquels un disjoncteur différentiel (RCBO) du catalogue est affecté sont comptés comme un seul appareil ; aucun disjoncteur ni DDR séparé n’est ajouté."
+}

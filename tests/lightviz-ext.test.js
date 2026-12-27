@@ -118,6 +118,20 @@ test('IZOLUKS: otomatik Ē düzeyi, etiketli yumuşatılmış eğriler E-AYD-IZO
   assert.ok(ents.some((e) => e.type === 'TEXT'));
 });
 
+test('IZOLUKS: aynı adlı iki oda birbirinin eğrilerini silmez; aynı oda yeniden yazılınca eskisi kalkar', () => {
+  const ctx = setup();
+  runPhotometry(ctx);
+  const { doc, ed, dialogs, project } = ctx;
+  const say = () => [...doc.items.values()].filter((it) => it.e.layer === 'E-AYD-IZOLUKS').length;
+  const yaz = () => { ed.run('IZOLUKS'); button(dialogs.at(-1), 'Çizime yaz').attrs.onclick(); return say(); };
+  const a = yaz(); assert.ok(a > 0);
+  assert.equal(yaz(), a, 'aynı oda: eskisinin yerine geçer');
+  const ids = doc.addEntities('oda 2', [ins(21000, 2000), ins(23000, 2000), { type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [[20000, 0], [24000, 0], [24000, 4000], [20000, 4000]].map(([x, y]) => ({ x, y })) }]);
+  ed.sel = new Set(ids); ed.run('FOTOMETRI'); project.ext.photometry.params.name = 'Oda 1';
+  button(dialogs.at(-1), 'Hesapla').attrs.onclick();
+  assert.equal(yaz(), 2 * a, 'öbür odanın eğrileri durur');
+});
+
 test('LVK: polar önizleme SVG’si, SVG kaydı ve çizime yerleştirme (E-AYD-LVK); koni diyagramı yalnız SVG', async () => {
   const ctx = setup();
   runPhotometry(ctx);

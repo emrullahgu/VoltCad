@@ -22,7 +22,7 @@ const FIX = {
   missingPanel: t('Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin'),
   orphanRoute: t('Devreyi cetvele ekleyin ya da güzergâhı silin'),
   unknownPanelSymbol: t('Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin'),
-  notInPanel: t('Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)'),
+  notInPanel: t('Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)'),
   panelOnly: t('Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın'),
   powerMismatch: t('Cetveldeki P ile sembollerin GUC değerlerini eşitleyin (PANO: "Çizimden güncelle" ya da sembollerde GUC)'),
   emptyCircuit: t('Devreyi silin ya da yük ekleyin'),

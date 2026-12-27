@@ -102,5 +102,6 @@
   "Tablonun üzerine yazılsın mı?": "是否覆盖此表？",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "名为 {name} 的表已存在。保存将替换该表。",
   "Üzerine yaz": "覆盖",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "未保存：名为 {name} 的表已存在。"
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "未保存：名为 {name} 的表已存在。",
+  "çizgi\u0004Düz": "直线"
 }

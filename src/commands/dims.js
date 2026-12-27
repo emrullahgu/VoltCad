@@ -5,7 +5,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
 import { linePath, previewEntity } from '../editor.js';
 import {
-  TAU, norm, linearDim, radialDim, arcLengthDim, angular3Dim, arcAngleDim, angularLinesDim, ordinateDim, ordinateAxis, autoRotation, dimValueText, analyzePick,
+  TAU, norm, linearDim, radialDim, arcLengthDim, angular3Dim, arcAngleDim, angularLinesDim, ordinateDim, ordinateAxis, autoRotation, dimValueText, analyzePick, ordDatum, setOrdDatum,
 } from '../smartdim.js';
 import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
 import { polySegmentAt } from '../measuregeom.js';
@@ -29,9 +29,9 @@ function locate(ed, tl, { title, text, label, kws = [], onKeyword, bad }) {
   tl.stage = 'loc';
   tl.make = (p) => { const d = tl.build(p, tl.text || ''); if (d && tl.textRot != null) d._txtRot = tl.textRot; return d; };
   const commit = (d) => {
-    addDimensions(ed.doc, label, [d]);
+    const [id] = addDimensions(ed.doc, label, [d]) || [], e = ed.doc.items.get(id)?.e;
     tl.text = ''; tl.textRot = null; tl.start(tl); // araç yeniden kullanılabilir durumda kalır
-    ed.finishTool(t('Ölçü yazısı = {v}', { v: dimValueText(d) }));
+    ed.finishTool(t('Ölçü yazısı = {v}', { v: dimValueText(e?.type === 'DIMENSION' ? e : d) }));
   };
   const again = () => locate(ed, tl, { title, text, label, kws, onKeyword, bad });
   prompt(ed, tl, text, {
@@ -136,6 +136,13 @@ export function angularDimTool(ed) {
     const q = tl.quad || c, v = [q[0] - X[0], q[1] - X[1]];
     const s1 = (v[0] * d2[1] - v[1] * d2[0]) / den >= 0 ? 1 : -1, s2 = (d1[0] * v[1] - d1[1] * v[0]) / den >= 0 ? 1 : -1;
     const pk = (s, d) => [X[0] + s * d[0], X[1] + s * d[1]];
+    // konum tam bir çizginin uzantısında: dilimin açıortayına alınır; yoksa yuvarlamaya göre dış açı (315°) ölçülürdü
+    const R = Math.hypot(...v), on = (d) => Math.abs(v[0] * d[1] - v[1] * d[0]) <= 1e-9 * R * Math.hypot(...d);
+    if (R > 0 && (on(d1) || on(d2))) {
+      const u1 = Math.hypot(...d1), u2 = Math.hypot(...d2), b = [(s1 * d1[0]) / u1 + (s2 * d2[0]) / u2, (s1 * d1[1]) / u1 + (s2 * d2[1]) / u2], k2 = Math.hypot(c[0] - X[0], c[1] - X[1]) / Math.hypot(...b);
+      c = [X[0] + b[0] * k2, X[1] + b[1] * k2];
+      return angularLinesDim({ ...k, pick: pk(s1, d1) }, { ...l, pick: pk(s2, d2) }, c, o);
+    }
     return angularLinesDim({ ...k, pick: pk(s1, d1) }, { ...l, pick: pk(s2, d2) }, tl.quad ? pol(X, Math.hypot(c[0] - X[0], c[1] - X[1]), Math.atan2(v[1], v[0])) : c, o);
   }
   const loc = () => locate(ed, tl, {
@@ -208,11 +215,10 @@ export function arcLengthDimTool(ed) {
 // ==================== DIMORDINATE ====================
 export function ordinateDimTool(ed) {
   const title = t('KOORDİNAT ÖLÇÜSÜ');
-  const origin = () => ed.app.ordOrigin || ed.ucs?.o || [0, 0];
   let tl;
   const feature = () => prompt(ed, tl, t('Özellik noktasını belirtin'), {
     title, keywords: [KW.dimOrigin],
-    onKeyword: () => prompt(ed, tl, t('Yeni orijin noktasını belirtin'), { title, onPoint: (p) => { ed.app.ordOrigin = [p[0], p[1]]; feature(); } }),
+    onKeyword: () => prompt(ed, tl, t('Yeni orijin noktasını belirtin'), { title, onPoint: (p) => { setOrdDatum(ed, p); feature(); } }),
     onPoint: (p) => {
       tl.f = p;
       locate(ed, tl, { title, label: t('Koordinat ölçüsü'), text: t('Kılavuz ucunu belirtin'), kws: [KW.dimXdatum, KW.dimYdatum], onKeyword: (id, again) => { tl.axis = id === 'ydatum' ? 'Y' : 'X'; again(); } });
@@ -221,7 +227,7 @@ export function ordinateDimTool(ed) {
   return promptTool(ed, {
     f: null, axis: null, text: '',
     base: () => tl.f || undefined,
-    build: (c, text) => ordinateDim(tl.f, c, origin(), tl.axis || ordinateAxis(tl.f, c, ucsA(ed)), { props: props(ed), text, ang: ucsA(ed) }),
+    build: (c, text) => ordinateDim(tl.f, c, ordDatum(ed), tl.axis || ordinateAxis(tl.f, c, ucsA(ed)), { props: props(ed), text, ang: ucsA(ed) }),
     start(tt) { tl = tt; tl.f = tl.axis = null; tl.stage = 'pt'; tl.preview = previewLoc(ed, tl); feature(); },
   });
 }

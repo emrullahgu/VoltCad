@@ -15,7 +15,7 @@ Dalga 2d birimi L2 (araştırma belgesi `docs/arastirma/2026-11-30-dialux-relux-
 | **YUZEYHESAP** | YÜZEYHESAP, HESAPYUZEYHESAPLA, CALCSURFRUN | Yüzeyleri hesaplar, sonuç tablosunu gösterir, çizime ve rapora yazar |
 | **AYDKURAL** | EN12464, EN12464KURAL, LIGHTRULES | EN 12464-1 kural tablosunu (JSON) gösterir, doğrular ve projeye kaydeder |
 
-Hepsi Araçlar menüsünde de vardır. Paftada çalışmazlar.
+Hepsi **Elektrik → Aydınlatma** menüsünde de vardır. Paftada çalışmazlar.
 
 ### HESAPYUZEY
 - **Seçimde kapalı polyline varsa** her biri için yüzey oluşturulur. Yüzey yatay ya da eğik olabilir.
@@ -64,6 +64,10 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
 - Yaylı (bulge) polyline parçaları en çok 10°'lik doğru parçalarına bölünür. Kiriş ile yay arasındaki sapma 0,004 · 2A/P değerini (A alan, P çevre) aşarsa parça ayrıca bölünür (en çok 24 kat). Böylece az eğik ama uzun kenarda alan ve hesap noktası yitmez; dairede alan farkı en çok %0,5'tir. Izgara hizası için az eğik yayın kirişi kullanılır.
 - **Armatür seçimi (YUZEYHESAP):** Hesap tüm modeldeki eklemeleri tarar. Kullanıcı seçimi olmadığı için VoltCAD dışı bir blok yalnız armatür olduğu açıkça belirtilmişse sayılır: FOTOMETRİ blok eşlemesinde kayıtlıysa, ARMATURTIPI ile tip atanmışsa ya da tip özniteliği (ör. `ARMATUR_TIPI`) taşıyorsa. VoltCAD aydınlatma sembolleri her zaman sayılır, içinde bunlardan biri bulunan bloklar açılır. Mobilya, kapı ya da antet gibi diğer bloklar sayılmaz, adları sonuç penceresinde uyarı olarak listelenir.
 - **Sonuçların ömrü:** Sonuçlar yüzey UID'sine bağlıdır. Yüzeyi silinmiş (ya da artık görev alanı olmayan yüzeyin yakın çevre / arka plan) sonuçları .vcad'e ve rapora yazılmaz ve sonraki hesapta atılır.
+- **Yeniden yazma:** Aynı yüzeyin sonucu çizime yeniden yazılınca önceki özet, nokta değerleri ve çevre sınırları aynı geri alma adımında silinir ve silinen nesne sayısı bildirilir. FOTOMETRİ, UGRNOKTA, DISALAN, ISIKKIRLILIGI, RADYOZITE, sahte renk, izolüks ve seçili güzergâhın gerilim düşümü notu da böyledir (`src/written.js`). Eski sürümde yazılmış yazı yalnız yenisiyle tam aynı noktadaysa silinir.
+- **Bayatlama:** Her sonuç, hesaplandığı yüzeyin (tanım, geometri, mahal sınırı, kural bantları), armatürlerin (konum, duruş, tip, akı) ve MF'nin parmak iziyle saklanır. Rapor (elektrik raporu, AYDRAPOR) üretilirken güncel çizimle karşılaştırılır. Fark varsa sonuç "BAYAT" yazılır, uygunluk kararı verilmez. Parmak izi taşımayan eski kayıtlar için raporda not düşülür.
+- **Uzaktaki armatür:** Yalnız armatür izi tutmuyorsa sonuç şimdiki çizimle yeniden hesaplanır. Em, Emin, Emax ve Uo ‰5 içinde, gereksinim ve karar aynıysa sonuç güncel kalır; değilse yeni Em değeri bayatlık nedenine yazılır. ODAYUZEY yüzeyinde odanın sınırı ya da yüksekliği değişince de sonuç bayattır. Bakım faktörü elle yazılmadıkça FOTOMETRİ'deki değer izlenir.
+- **Acil armatür:** Yalnız acil çalışan armatür (`VC_ACIL_AYD`) normal işletmede sönüktür; genel hesaba katılmaz, sayısı uyarı olarak yazılır.
 - **Saklama:** Tanım, E-AYD-HESAP katmanındaki LWPOLYLINE'ın `_calcsurf` alanında tutulur. Yatay ve eğik yüzey kapalı polyline'dır, düşey yüzey iki köşeli açık polyline'dır. Bu yüzden yüzey TAŞI, DÖNDÜR ve KOPYALA ile birlikte gider ve geri alınabilir. Tanım .vcad'de nesneyle, DXF 2004'te VOLTCAD XDATA'sında (`_calcsurf`, JSON) saklanır. DXF yazıcısı ASCII dışı her karakteri `\U+XXXX` (7 karakter) olarak yazdığından sınır bu kaçışlı uzunluk üzerinden uygulanır (≤ 250 karakter). Sığmazsa önce ad, sonra profil kısaltılır, böylece Türkçe karakterli uzun adlarda tanım DXF'te kaybolmaz.
   - Kısa alan adları: r rol, o yön, z kot, h yükseklik, f yüz yönü, sl/az eğim, m ölçü, ma Esz yönü, b bant, s aralık, n ad, rho, E/U görev gereksinimi, p profil, sb/bg bantlar, rm mahal UID'si.
   - Hesap sonuçları belge kapsamlı .vcad verisidir (`docExt.lightcalc.results`, yüzey UID'sine göre). Türetilen bantlar `<görev UID>:surround` ve `<görev UID>:background` anahtarlarıyla saklanır.
@@ -104,7 +108,7 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
   | Yakın çevre | Tablodan, görev Em'ine göre. Örnek tablo 2011 Çizelge 1 ile uyumludur: ≥ 750 → 500, 500 → 300, 300 → 200, daha düşük → görev değeri. Ara değerde görev Em'inin aştığı en büyük alt sınırın satırı kullanılır; sonuç görev değerini aşmaz. 2021 baskısında satırlar farklı olabilir. | ≥ 0,40 |
   | Arka plan | ≥ yakın çevre **gereksiniminin** 1/3'ü | ≥ 0,10 |
 
-- Denetim: Em ≥ gerekli Em ve Uo ≥ gerekli Uo. Sonuçta ✓/✗, rapor tablosunda "uygun" ya da "UYGUN DEĞİL" yazılır.
+- Denetim: Em ≥ gerekli Em ve Uo ≥ gerekli Uo. Sonuçta ✓/✗, rapor tablosunda "uygun" ya da "UYGUN DEĞİL" yazılır. Yalnız Uo girilmiş, gerekli Em boş bırakılmışsa sonuç "kontrol edilemedi" olur.
 
 ## Kabuller ve sınırlar
 - Varsayılan olarak **yalnız doğrudan bileşen** hesaplanır. Tavan, duvar ve zemin yansımaları eklenmez, bu yüzden Em ve Uo gerçek değerin altında kalır. Duvar ve tavan Em'i bu yüzden "alt sınır"dır; oda tanımlayıp `RADYOZITE` çalıştırınca yansıyan bileşen "Dolaylı bileşen" seçeneğiyle eklenir ([radiosity.md](radiosity.md)). Engel ve gölge hesaba katılmaz.

@@ -21,9 +21,9 @@ import {
 import {
   commissioningModel, normalizeComm, reportSources, META_FIELDS, POLARITY, ITEM_RESULTS, COMM_VERSION, COMM_REF, fmtTR, USYS_BASIS,
 } from '../pv/commissioning.js';
-import { analyzePvElec, normalizeElec } from '../pv/elecdesign.js';
+import { analyzePvElec, normalizeElec, acSystem } from '../pv/elecdesign.js';
 import { EARTHING } from '../pv/dcprotect.js';
-import { t as tUi } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
+import { t as tUi, tc } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { registerPvCommPack, PV_COMM_PACK } from '../rules/pvcomm.js';
 import { parseVform, composeBook, bookPdf, buildReport, reportsXlsx } from '../reports.js';
 import { fieldEnv } from '../fields.js';
@@ -216,7 +216,8 @@ function earthView() {
     const d = currentDesign();
     curId = d.id;
     const c = earthCfg(d.id);
-    const ec = normalizeElec(elecCfgOf(d.id) || {});
+    const ec = normalizeElec(elecCfgOf(d.id) || {}), as = acSystem(ec.ac, project());
+    ec.ac.sys = as.sys;
     const res = h('div', { class: 'result', 'data-pvc': 'result' });
     const update = () => { persist(); render(); };
     const num = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), 'data-k': k, style: 'width:7em', ...a,
@@ -249,7 +250,7 @@ function earthView() {
     if (c.inverter === 'tl') add(t('Kaçak akım koruması'), sel(c, 'rcd', Object.entries(RCD_TYPES)));
     if (ec.ac.sys === 'TT') {
       secT(t('TT sistemi'));
-      add('RA [Ω]', num(c.tt, 'RA', { min: '0' }), t('Açıktaki iletken bölümlerin topraklama direnci + koruma iletkeni'));
+      add('RA [Ω]', num(c.tt, 'RA', { min: '0', placeholder: as.Ra == null ? '' : String(as.Ra) }), t('Açıktaki iletken bölümlerin topraklama direnci + koruma iletkeni'));
       add('IΔn [A]', num(c.tt, 'IdN', { min: '0' }));
       add('UL [V]', num(c.tt, 'UL', { min: '0' }));
     }
@@ -361,7 +362,7 @@ function commView() {
     const risoVer = h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: riso.verified === true, 'data-k': 'risoVerified', onchange: (e) => { riso.verified = e.target.checked; refresh(); } }),
       t('Sınırları proje / lisanslı metin için doğruladım'));
     // string tablosu
-    const head = ['String', 'Ns', t('Voc bekl. [V]'), t('Voc ölç. [V]'), t('Sapma %'), t('Isc bekl. [A]'), t('Isc ölç. [A]'), t('Sapma %'), t('Kutup'), 'R+ [MΩ]', 'R− [MΩ]', 'Test [V]', t('Sonuç'), t('Not')];
+    const head = ['String', 'Ns', t('Voc bekl. [V]'), t('Voc ölç. [V]'), t('Sapma %'), t('Isc bekl. [A]'), t('Isc ölç. [A]'), t('Sapma %'), tc('polarite', 'Kutup'), 'R+ [MΩ]', 'R− [MΩ]', 'Test [V]', t('Sonuç'), t('Not')];
     const rowsTbl = h('table', { class: 'grid', 'data-pvc': 'strings', style: 'font-size:12px' }, h('tr', {}, ...head.map((tq) => h('th', {}, tq))));
     for (const r of model.strings || []) {
       const m = (c.rows[r.id] ||= {});
@@ -402,7 +403,7 @@ export function summaryNodes(m) {
   const { h } = getHost();
   if (!m || m.errors?.length) return (m?.errors || []).map((e) => h('div', { class: 'bad' }, e));
   const s = m.summary, out = [];
-  const st = m.findings.some((x) => x.severity === 'error') ? 'error' : m.findings.length ? 'warning' : s.measured ? 'ok' : 'info';
+  const st = m.findings.some((x) => x.severity === 'error') ? 'error' : m.findings.length ? 'warning' : s.measured ? (s.ok === s.measured ? 'ok' : 'unchecked') : 'info';
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` },
     t('{v} {measured}/{strings} string ölçüldü · {ok} uygun · {fail} uygun değil · sistem gerilimi {Usys} V → yalıtım testi {testV} V, en az {min} MΩ · tolerans ±%{tol}', { v: SEV_MARK[st], measured: s.measured, strings: s.strings, ok: s.ok, fail: s.fail, Usys: f(s.Usys, 0), testV: f(s.iso.testV, 0), min: f(s.iso.min, 2), tol: f(s.tol) })));
   for (const x of m.findings) out.push(h('div', { style: `${SEV_STYLE[x.severity] || ''};font-size:12px`, 'data-code': x.code }, `${SEV_MARK[x.severity] || '•'} ${x.code}: ${x.message}`));

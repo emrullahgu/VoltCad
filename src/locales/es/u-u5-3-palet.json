@@ -199,5 +199,6 @@
   "desensiz tarama öğesi atlandı": "se ha omitido un elemento de sombreado sin patrón",
   "Elektrik sembolleri": "Símbolos eléctricos",
   "Semboller": "Símbolos",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "No se puede redefinir \"{name}\": un bloque anidado del dibujo lo contiene (referencia circular)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "No se puede redefinir \"{name}\": un bloque anidado del dibujo lo contiene (referencia circular)",
+  "sayfa\u0004Çizdirme": "Trazado"
 }

@@ -12,7 +12,7 @@
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
 import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
 import { labelText } from './routelabel.js';
-import { auditInstallation, powerGapText, driftLines } from './autocircuit.js';
+import { auditInstallation, powerGapText, offRouteText, driftLines } from './autocircuit.js';
 import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
 import { revStateOf } from './revisions.js';
@@ -20,7 +20,7 @@ import { unitToMeter } from './calc.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
-import { tOut, tnOut, N_, fmtNumOut } from './i18n.js';
+import { tOut, tnOut, N_, fmtNumOut, tcOut } from './i18n.js';
 import { nothingToCheck, emptyText } from './verdict.js';
 import { csvRow } from './csvout.js';
 import { toOut } from './i18nout.js';
@@ -196,7 +196,7 @@ export const CHECKS = [
         const has = (tag) => (a.e.attribs || []).some((x) => String(x.tag).toUpperCase() === tag);
         const miss = ctx.profile.titleRequired.filter((tag) => has(tag) || a.e.name === TB_NAME ? !val(tag) : true);
         const rec = ctx.profile.titleRecommended.filter((tag) => (has(tag) || a.e.name === TB_NAME) && !val(tag));
-        const where = a.sheet === 'Model' ? tOut('Model') : tOut('Pafta "{s}"', { s: a.sheet });
+        const where = a.sheet === 'Model' ? tcOut('sekme', 'Model') : tOut('Pafta "{s}"', { s: a.sheet });
         if (miss.length) out.push({ severity: 'error', key: 'req', message: tOut('{where}: antette zorunlu alan boş: {list}', { where, list: miss.map(tbLabel).join(', ') }), refs: { ents: [ref(a.sheet, a)] }, data: { tags: miss } });
         if (rec.length) out.push({ severity: 'warning', key: 'rec', message: tOut('{where}: antette önerilen alan boş: {list}', { where, list: rec.map(tbLabel).join(', ') }), refs: { ents: [ref(a.sheet, a)] }, data: { tags: rec } });
       }
@@ -287,6 +287,7 @@ export const CHECKS = [
       if (A.unassigned.ids.length) out.push({ key: 'unassigned', message: tOut('{n} yük sembolü hiçbir devreye atanmamış', { n: A.unassigned.count }), refs: { ents: ents(A.unassigned.ids) } });
       for (const r of A.noRoute) out.push({ key: `noroute|${r.key}`, message: tOut('{panel}/{no}: devrenin linye güzergâhı yok ({n} sembol)', { panel: r.pano, no: r.devre, n: r.n }), refs: { panel: r.pano, circuit: r.devre, ents: ents(r.ids) } });
       for (const r of A.orphanRoutes) out.push({ key: `orphan|${r.key}`, severity: 'info', message: tOut('{key}: sembolü olmayan güzergâh / etiket', { key: r.key }), refs: { ents: ents(r.ids) } });
+      for (const r of A.offRoutes) out.push({ key: `offroute|${r.key}`, message: `${r.key}: ${offRouteText(r.off, tOut)}`, refs: { panel: r.pano, circuit: r.devre, ents: ents(r.ids) } });
       for (const u of A.unsynced) {
         const why = u.missing ? tOut('cetvelde satırı yok') : (u.diffs || []).map((d) => `${d.field}: ${tOut('çizim')} ${d.drawing} ≠ ${tOut('cetvel')} ${d.panel ?? '—'}`).join(', ');
         out.push({ key: `unsynced|${u.pano}|${u.devre}`, message: tOut('{panel}/{no}: cetvel çizimle uyumsuz ({why})', { panel: u.pano, no: u.devre, why }), refs: { panel: u.pano, circuit: u.devre, ents: ents(u.ids || []) } });

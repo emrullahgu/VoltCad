@@ -80,7 +80,7 @@
   "Öneri uygulandı (Ctrl+Z ile geri alınabilir)": "Vorschlag angewendet (mit Ctrl+Z rückgängig zu machen)",
   "Reddet": "Ablehnen",
   "Durduruluyor…": "Wird gestoppt…",
-  "Çizim hakkında soru sorun ya da bir değişiklik isteyin. Ajan çizimi doğrudan değiştirmez: önerileri burada görür, \"Uygula\" derseniz tek adımda uygulanır.": "Stellen Sie Fragen zur Zeichnung oder fordern Sie eine Änderung an. Der Agent ändert die Zeichnung nie direkt: Sie sehen seine Vorschläge hier, und sie werden nur dann in einem Schritt angewendet, wenn Sie auf „Anwenden“ klicken.",
+  "Çizim hakkında soru sorun ya da bir değişiklik isteyin. Ajan çizimi doğrudan değiştirmez: önerileri burada görür, \"Uygula\" derseniz tek adımda uygulanır.": "Stellen Sie Fragen zur Zeichnung oder fordern Sie eine Änderung an. Der Agent ändert die Zeichnung nie direkt: Sie sehen seine Vorschläge hier, und sie werden nur dann in einem Schritt angewendet, wenn Sie auf „Übernehmen“ klicken.",
   "Ajana yazın… (Enter: gönder, Shift+Enter: yeni satır)": "An den Agenten schreiben… (Enter: senden, Shift+Enter: neue Zeile)",
   "Durdur": "Stoppen",
   "Ajan yalnız okuma araçlarını kullanır; öneri üretmez": "Der Agent verwendet nur Lesewerkzeuge und erstellt keine Vorschläge",

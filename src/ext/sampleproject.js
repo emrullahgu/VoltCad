@@ -3,14 +3,14 @@
 // ilk kayıtta yeni dosya adı sorulur, gelen dosyaya hiçbir zaman yazılmaz.
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import { sampleCopy, SAMPLE_PATH } from '../sampleproject.js';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 
 export async function openSample(H = getHost(), load = (url) => fetch(url)) {
   let copy;
   try {
     const r = await load(new URL(SAMPLE_PATH, document.baseURI).href);
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    copy = sampleCopy(await r.arrayBuffer());
+    copy = sampleCopy(await r.arrayBuffer(), getLang());
   } catch (err) { console.error(err); H.toast(t('Örnek proje açılamadı: {msg}', { msg: err.message }), true); return false; }
   await H.openVcad(t('Örnek proje') + '.vcad', copy.data, null);
   if (H.modelDoc?.uid !== copy.uid) return false; // kaydedilmemiş çizim sorusunda vazgeçildi ya da açılamadı (ileti gösterildi)

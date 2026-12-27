@@ -11,15 +11,17 @@
 //   docIdentity / restoreForDoc  kayıtlı liste yalnız kendi çiziminde kullanılır; sonradan eklenen paftalar listeye girer
 //   jobChars / pickFont          Helvetica'nın basamadığı karakterler ve onları kapsayan sistem yazı tipinin seçimi
 //   toDsd / parseDsd / parseDsdOptions   AutoCAD DSD (yayın listesi) metni — sayfa listesinin taşınması
-//   decodePng / jpegSize / imageFromDataUrl   IMAGE çıktısı için saf görüntü çözücüler (PNG 8 bit, JPEG olduğu gibi)
-import { PAPERS, needsUnicodeFont, titleLabels } from '../pdf.js';
+//   decodePng / jpegSize / imageFromDataUrl   IMAGE çıktısı için saf görüntü çözücüler (PNG: png.js, JPEG olduğu gibi)
+import { PAPERS, needsUnicodeFont, titleLabels, isPlotLayer } from '../pdf.js';
 import { outputNote } from '../drawlimit.js';
 import { unitToMeter } from '../calc.js';
 import { pdfOptions } from './plotcalc.js';
 import { shxEnabled, layoutShx } from '../shx/registry.js';
 import { layoutPage, storedPageSetup, overrideSetup, namedSetup } from './layoutpage.js';
 import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
-import { unzlibLimited } from '../inflatesafe.js';
+import { decodePng } from './png.js';
+import { viaSome } from './noplot.js';
+export { decodePng };
 
 export const PAPER_KEYS = ['auto', 'A4', 'A3', 'A2', 'A1', 'A0'];
 export const DEFAULT_SETUP = Object.freeze({ paper: 'auto', orient: 'auto', scale: 'auto', mono: true, lineMm: 0.18, useLw: true });
@@ -102,10 +104,7 @@ export function layoutWindow(L, pd) {
   return b || [0, 0, 420, 297];
 }
 
-const isNoPlot = (doc) => (layer) => {
-  if (String(layer).toUpperCase() === 'DEFPOINTS') return true;
-  return doc?.layers?.get(layer)?.plot === false;
-};
+const isNoPlot = (doc) => (layer) => !isPlotLayer(layer, doc?.layers?.get(layer));
 const unitMmOf = (doc) => unitToMeter(doc?.units ?? 4) * 1000;
 
 /**
@@ -120,15 +119,15 @@ export function pageSpec(sheet, doc, o = {}) {
     ocg: opt.ocg, ocgGroup: o.group ?? '', transparency: opt.transparency, images: opt.images,
     font: opt.fontMode !== 'off' ? o.font || null : null, fontMode: opt.fontMode,
     resolveImage: o.resolveImage || null,
-    skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null,
+    skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null, plotHidden: !opt.skipNoPlot,
   };
   const setupMissing = s.named && !namedSetup(doc, s.named) ? { setupMissing: s.named } : {};
   const over = { paper: s.paper, orient: s.orient, scale: s.scale };
   if (sheet.layout == null) { // Model: kayıtlı sayfa ayarı; yoksa kapsam, çerçeveli
     const ps = namedSetup(doc, s.named) || (opt.pageSetups ? storedPageSetup(doc, null) : null);
     if (ps) {
-      const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: o.title });
-      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
+      const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: { ...o.titleInfo, ...o.title }, viewRect: o.viewRect });
+      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: ps.view } : {}), ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
     }
     const win = doc.extents?.(true) || [0, 0, 1, 1];
     const w = win[2] - win[0], hh = win[3] - win[1];
@@ -137,8 +136,8 @@ export function pageSpec(sheet, doc, o = {}) {
   }
   const L = (doc.layouts || []).find((x) => String(x.name) === String(sheet.layout));
   if (!L) return null;
-  const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
-  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
+  const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, viewRect: o.viewRect, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
+  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: P.setup.view } : {}), ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim
@@ -202,7 +201,8 @@ export function jobChars(pages) {
     if (!doc?.items || seen.has(doc)) return;
     seen.add(doc);
     const lt = new Set([...(doc.ltypes || [])].filter(([, d]) => d?.elems?.some((e) => e.flag & 2 && needsUnicodeFont(e.text))).map(([k]) => k)); // çizgi tipine gömülü yazı (ör. ГАЗ)
-    for (const it of doc.items.values()) for (const p of it.prims || []) {
+    for (const it of doc.items.values()) if (!skip?.(it.e?.layer)) for (const p of it.prims || []) {
+      if (skip && viaSome(p, skip)) continue;
       if (lt.size && p.t === 'pl') { const k = p.lt ?? doc.layers?.get(p.layer)?.lt; if (lt.has(k) && !skip?.(p.layer) && (!doc.primVisible || doc.primVisible(p))) { for (const e of doc.ltypes.get(k).elems) if (e.flag & 2) add(e.text); lt.delete(k); } continue; }
       if (p.t !== 'text' || !needsUnicodeFont(p.str) || skip?.(p.layer) || (doc.primVisible && !doc.primVisible(p))) continue;
       const to = p.sx && shxEnabled() && !layoutShx(p.sx, p.bx, p.str).missing ? shx : real;
@@ -210,7 +210,7 @@ export function jobChars(pages) {
     }
   };
   const add = (s) => { if (needsUnicodeFont(s)) for (const ch of String(s)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) { out.add(ch); real.add(ch); } };
-  for (const pg of pages || []) { if (pg.opts?.title) for (const v of [...Object.values(pg.opts.title), ...titleLabels()]) add(v); add(outputNote([pg.doc, pg.opts?.layout?.modelDoc])); visit(pg.doc, pg.opts?.skipLayer); visit(pg.opts?.layout?.modelDoc, pg.opts?.skipLayer); }
+  for (const pg of pages || []) { if (pg.opts?.title) for (const v of [...Object.values(pg.opts.title), ...titleLabels()]) add(v); add(outputNote([pg.doc, pg.opts?.layout?.modelDoc])); for (const d of [pg.doc, pg.opts?.layout?.modelDoc]) visit(d, pg.opts?.skipLayer || (pg.opts?.plotHidden ? null : isNoPlot(d))); }
   out.drawn = new Set([...shx].filter((ch) => !real.has(ch)));
   return out;
 }
@@ -263,18 +263,19 @@ export async function pickFonts(list, needed, load) {
 const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim().slice(0, 100) || 'sayfa';
 
 /**
- * Yayın işi. entries = [{sheet, doc, group}] (yalnız include olanlar sırayla). o: {options, font, resolveImage, meta, title}
- * @returns {{pages: object[], outline: object[], meta: object, files: string[], skipped: string[]}}
+ * Yayın işi. entries = [{sheet, doc, group, viewRect?: "Ekran" alanı (sayfa ekrandaysa), titleInfo?: {date, drawing} antette boş kalanlar}] (yalnız include olanlar sırayla). o: {options, font, resolveImage, meta, title}
+ * @returns {{pages: object[], outline: object[], meta: object, files: string[], skipped: string[], notes: {label, note, view}[]}} notes: kullanılamayan çizim alanları (plotWindow)
  */
 export function publishJob(entries, o = {}) {
   const opt = normalizeOptions(o.options);
-  const pages = [], outline = [], files = [], skipped = [], styles = new Set(), setups = new Set();
+  const pages = [], outline = [], files = [], skipped = [], notes = [], styles = new Set(), setups = new Set();
   const groups = new Map();
   const used = new Set();
   for (const en of entries) {
     if (!en?.sheet?.include) continue;
-    const spec = en.doc ? pageSpec(en.sheet, en.doc, { ...o, group: en.group }) : null;
+    const spec = en.doc ? pageSpec(en.sheet, en.doc, { ...o, group: en.group, viewRect: en.viewRect || null, titleInfo: en.titleInfo || null }) : null;
     if (!spec) { skipped.push(en.sheet.label); continue; }
+    if (spec.note) notes.push({ label: en.sheet.label, note: spec.note, view: spec.view });
     if (spec.styleMissing) styles.add(spec.styleMissing);
     if (spec.setupMissing) setups.add(spec.setupMissing);
     const idx = pages.length;
@@ -288,7 +289,7 @@ export function publishJob(entries, o = {}) {
     groups.get(g).children.push({ title: en.sheet.layout == null ? 'Model' : en.sheet.layout, page: idx });
   }
   const meta = { creator: 'VoltCAD PUBLISH', created: o.now instanceof Date ? o.now : new Date(), ...(o.meta || {}) };
-  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups] };
+  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups], notes };
 }
 
 // ---------------------------------------------------------------- DSD (AutoCAD yayın listesi)
@@ -416,55 +417,6 @@ export function jpegSize(b) {
     p += 2 + len;
   }
   return null;
-}
-
-/** PNG çözücü (8 bit; gri, RGB, palet, gri+alfa, RGBA; taramasız). → {w, h, rgba} | null */
-export function decodePng(b) {
-  if (!(b?.length > 33) || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  let p = 8, w = 0, h = 0, depth = 0, ct = 0, inter = 0, pal = null, trns = null;
-  const idat = [];
-  while (p + 8 <= b.length) {
-    const len = v.getUint32(p), type = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
-    const d = b.subarray(p + 8, p + 8 + len);
-    if (type === 'IHDR') { w = v.getUint32(p + 8); h = v.getUint32(p + 12); depth = d[8]; ct = d[9]; inter = d[12]; }
-    else if (type === 'PLTE') pal = d;
-    else if (type === 'tRNS') trns = d;
-    else if (type === 'IDAT') idat.push(d);
-    else if (type === 'IEND') break;
-    p += 12 + len;
-  }
-  if (!w || !h || depth !== 8 || inter || w * h > 40e6) return null;
-  const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct];
-  if (!ch || (ct === 3 && !pal)) return null;
-  let tot = 0; for (const d of idat) tot += d.length;
-  const z = new Uint8Array(tot); let q = 0; for (const d of idat) { z.set(d, q); q += d.length; }
-  let raw;
-  try { raw = unzlibLimited(z, (w * ch + 1) * h + 65536); } catch { return null; }
-  const stride = w * ch;
-  if (raw.length < (stride + 1) * h) return null;
-  const px = new Uint8Array(stride * h);
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
-    for (let x = 0; x < stride; x++) {
-      const a = x >= ch ? px[dst + x - ch] : 0, up = y ? px[dst - stride + x] : 0, c = x >= ch && y ? px[dst - stride + x - ch] : 0;
-      let r = raw[src + x];
-      if (f === 1) r += a; else if (f === 2) r += up; else if (f === 3) r += (a + up) >> 1;
-      else if (f === 4) { const pp = a + up - c, pa = Math.abs(pp - a), pb = Math.abs(pp - up), pc = Math.abs(pp - c); r += pa <= pb && pa <= pc ? a : pb <= pc ? up : c; }
-      px[dst + x] = r & 0xff;
-    }
-  }
-  const rgba = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) {
-    let r, g, bb, al = 255;
-    if (ct === 0) { r = g = bb = px[i]; if (trns?.length >= 2 && px[i] === trns[1]) al = 0; }
-    else if (ct === 2) { r = px[i * 3]; g = px[i * 3 + 1]; bb = px[i * 3 + 2]; }
-    else if (ct === 3) { const k = px[i]; r = pal[k * 3] ?? 0; g = pal[k * 3 + 1] ?? 0; bb = pal[k * 3 + 2] ?? 0; if (trns && k < trns.length) al = trns[k]; }
-    else if (ct === 4) { r = g = bb = px[i * 2]; al = px[i * 2 + 1]; }
-    else { r = px[i * 4]; g = px[i * 4 + 1]; bb = px[i * 4 + 2]; al = px[i * 4 + 3]; }
-    rgba[i * 4] = r; rgba[i * 4 + 1] = g; rgba[i * 4 + 2] = bb; rgba[i * 4 + 3] = al;
-  }
-  return { w, h, rgba };
 }
 
 const b64 = (s) => {

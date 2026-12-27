@@ -25,7 +25,7 @@
 // Δθ ∝ I^1,7 yaklaşıklığıyla yapılır (bkz. busbarCheck).
 import { lowerFirst, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 import { sayi } from './karar.js';
-import { rowDeviceText } from './selectivity.js';
+import { rowDeviceText, isMccbMain } from './selectivity.js';
 
 // ---------------- Sabitler ----------------
 export const AE_SMALL = 1.25; // m² — küçük/büyük pano sınırı (yöntem eğrileri bu sınırda ayrılır)
@@ -179,7 +179,7 @@ export function enclosureK(Ae, { vent = false, inlet = 0 } = {}) {
   if (!(Ae > 0)) return { k: NaN, src: '', warn: tOut('Ae sıfır') };
   if (Ae <= AE_SMALL) {
     const k = K_SMALL.k0 * Math.pow(Ae / K_SMALL.A0, -K_SMALL.n);
-    return { k, src: tOut('Ae ≤ 1,25 m² eğrisi'), warn: Ae < K_SMALL.A0 ? tOut('Ae = {ae} m² eğri aralığının (≥ 0,08 m²) altında — dış değer', { ae: fmtN(Ae, 3) }) : null };
+    return { k, src: tOut('Ae ≤ 1,25 m² eğrisi'), warn: Ae < K_SMALL.A0 ? tOut('Ae = {ae} m² eğri aralığının (≥ 0,08 m²) altında — dış değerleme', { ae: fmtN(Ae, 3) }) : null };
   }
   if (vent) {
     const k = interp2(VENT_IN, VENT_AE, K_VENT, inlet, Ae);
@@ -446,7 +446,7 @@ const PH = ['L1', 'L2', 'L3'];
  * @param {{lookup?: (id)=>object|null, extra?: [{key, label, P, src}]}} opts d3c/cabcheck: lookup verilirse cihazın katalog
  *   kaydındaki Pv (losses.table / Pv_W_per_pole_at_In) kutup başına kayıp olarak kullanılır (öncelik: elle > katalog > tablo);
  *   katalog kaydı olan KAK (rcdCatalogId) ayrı satır olur. extra: sabit kayıplı ek cihaz satırları (ör. pano yerleşimindeki
- *   güç kaynağı, kontaktör — katalog P_W). opts verilmezse davranış eskisiyle aynıdır.
+ *   güç kaynağı, kontaktör — katalog P_W); {eksik: true} kaybı bilinmeyen cihazdır. opts verilmezse davranış eskisiyle aynıdır.
  */
 export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   const ov = st.overrides || {};
@@ -511,7 +511,8 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     }
   }
   // ana şalter / besleme / bara: faz başına Σ devre akımı (aritmetik toplam, güvenli taraf) · ks (pano eşzamanlılık katsayısı)
-  const ks = st.useKs === false ? 1 : (num(pn.ks, 1) > 0 ? Math.min(1, num(pn.ks, 1)) : 1);
+  // talep profili seçiliyse etkin katsayı (PANO, YUKAKISI ve KAYIPRAPOR ile aynı)
+  const ks = st.useKs === false ? 1 : res.demand ? Math.max(0, num(res.demand.k, 1)) : (num(pn.ks, 1) > 0 ? Math.min(1, num(pn.ks, 1)) : 1);
   const IL = PH.map((k) => phase[k] * ks);
   const IN = neutralCurrent(...IL);
   const Imax = Math.max(...IL);
@@ -519,7 +520,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   if (main > 0) {
     const mp = num(st.mainPoles, 3) === 4 ? 4 : 3;
     const cur = mp === 4 ? [...IL, IN] : IL;
-    add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: pn.mainKind === 'MCCB' ? 'MCCB' : (pn.mainCurve || 'C'), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
+    add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: isMccbMain(pn, main) ? 'MCCB ' : (pn.mainCurve || 'C'), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
   }
   const feed = pn.feeder || {};
   const LwF = Math.max(0, num(st.LwFeed, 1));
@@ -541,8 +542,16 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     }
   }
   for (const x of Array.isArray(opts?.extra) ? opts.extra : []) {
-    if (!x || !x.key || !(num(x.P, -1) >= 0)) continue;
-    add({ key: x.key, kind: 'catalog', label: x.label || x.key, P: +x.P, Pcalc: +x.P, src: x.src || '' });
+    if (!x || !x.key) continue;
+    if (x.eksik) { // panodaki cihazın kaybı bilinmiyor: elle yazılmış, satırı kapatılmış ya da adıyla ek kayıp satırına yazılmışsa eksik değildir
+      const r = { key: x.key, kind: 'catalog', label: x.label || x.key, Pcalc: 0, src: '', at: x.at };
+      add(r);
+      const named = !!x.tag && st.custom.some((c) => sayi(c.W) != null && String(c.name ?? '').split(/[\s,;()]+/).includes(x.tag));
+      if (!r.off && r.Pman == null && !named) r.eksik = true;
+      continue;
+    }
+    if (!(num(x.P, -1) >= 0)) continue;
+    add({ key: x.key, kind: 'catalog', label: x.label || x.key, P: +x.P, Pcalc: +x.P, src: x.src || '', ...(x.at ? { at: x.at } : {}) });
   }
   for (let i = 0; i < st.custom.length; i++) {
     const c = st.custom[i];

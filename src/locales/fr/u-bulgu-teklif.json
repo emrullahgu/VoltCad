@@ -1,0 +1,11 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag} : prix unitaire modifié après l’approbation — l’écart de {amount} sur les {qty} {unit} déjà approuvés est inclus dans cette période",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "Le marché est en {a}, le devis quantitatif en {b} : les situations approuvées ou les montants saisis manuellement ne peuvent pas être convertis, le marché n’a pas été modifié. Réglez la devise de MALIYET sur {a} et figez de nouveau.",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "Le code article « {poz} » ne figure pas dans la liste choisie : le prix de l’article de même numéro dans « {list} » a été utilisé, à vérifier",
+  "Denetlenecek kalemler ({n})": "Postes à vérifier ({n})",
+  "{n} satırda değer yok": {
+    "one": "valeur absente dans {n} ligne",
+    "many": "valeur absente dans {n} lignes",
+    "other": "valeur absente dans {n} lignes"
+  }
+}

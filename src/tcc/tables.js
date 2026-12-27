@@ -3,7 +3,7 @@
 // Seçicilik tablosu (araştırma belgesi §4.2): satır biçimi {up_id, down_id, Is_kA | Icu_backup_kA, kaynak, tarih} ya da
 // matris biçimi (ilk sütun alt cihaz, başlık satırı üst cihazlar, hücre Is [kA]; "T" / "TAM" = tam seçicilik).
 // Veriler kullanıcıdan gelir; VoltCAD üretici tablosu dağıtmaz. Her satırda kaynak ve tarih saklanır.
-import { t } from '../i18n.js';
+import { t, brokenDigits } from '../i18n.js';
 import { csvRow, csvDec, csvUnguard } from '../csvout.js';
 
 /** CSV / TSV ayrıştırıcı: ayıraç kendiliğinden (; , sekme), tırnaklı alanlar, BOM ve boş satırlar */
@@ -34,7 +34,7 @@ export function parseCsv(text) {
  * CSV ve WebPlotDigitizer çıktısında nokta yalnız ondalık olabilir; 1000 kat ölçek hatası önlenir).
  */
 export function toNumber(v) {
-  if (v == null) return null;
+  if (v == null || brokenDigits(String(v))) return null; // "1 5" 15 değildir
   let s = String(v).trim().replace(/\s+/g, '');
   if (!s) return null;
   if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^-?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');

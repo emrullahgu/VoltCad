@@ -26,7 +26,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S6 ve S17, §5.2 satır 2c-9.
 | `TRAFOTOC` | `TOCKARSILASTIR`, `XFMRTOC` | Aynı pencere, TOC karşılaştırması bölümünde |
 | `JENSEC` | `JENERATORSEC`, `GENSIZE` | Aynı pencere, jeneratör bölümünde |
 
-Araçlar menüsünde "Kayıp raporu, trafo/jeneratör seçimi, TOC…" öğesi ve Hesap sekmesinde "Kayıplar, trafo/jeneratör seçimi, TOC" hesap türü vardır.
+**Hesap** menüsünde "Kayıp raporu, trafo/jeneratör seçimi, TOC…" öğesi ve Hesap sekmesinde "Kayıplar, trafo/jeneratör seçimi, TOC" hesap türü vardır.
 "Elektrik hesap raporuna ekle" işaretlenirse rapora (3A. Ek hesaplar) bölüm eklenir.
 
 ## Saklama
@@ -105,6 +105,8 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
 
 ### Jeneratör (temel)
 
+"Panolardan doldur" listeyi bir kez yazar. Pano yükleri sonradan değişirse pencere ve rapor sonucun eski yüke ait olduğunu yazar.
+
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
 - Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
   kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
@@ -113,6 +115,7 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
   x′d üretici verisidir (0,25 kabul).
 - Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul).
 - Sgen = üç ölçütün en büyüğünü karşılayan ilk liste değeri; belirleyici ölçüt raporlanır.
+- "Panolardan doldur" devrenin kalkış yöntemini de alır. Alınan yük sonradan panoda değişirse pencere ve rapor bunu yazar; liste kendiliğinden değişmez.
 
 ## Yük akışından akım
 

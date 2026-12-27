@@ -1,0 +1,5 @@
+{
+  "(uygulamanın anahtarı; gösterilmez)": "(응용 프로그램의 키, 표시하지 않음)",
+  "Başlık: {name}": "헤더: {name}",
+  "Gövde yok: yalnız adres ve yukarıdaki başlıklar gönderilir.": "본문 없음: 주소와 위의 헤더만 전송됩니다."
+}

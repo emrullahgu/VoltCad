@@ -63,7 +63,7 @@
     "other": "{n} 本のポリラインを結合しました → {k} 本のポリライン"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "基になるオブジェクト、または一度に結合する複数のオブジェクトを選択",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "other": "{n} 個の外部参照は分解できません（先に XREF のバインドでブロックに変換してください）"
   },
   "Spline ağırlıkları": "スプラインのウェイト"

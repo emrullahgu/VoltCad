@@ -1,0 +1,12 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag}: цена за единицу изменилась после утверждения — разница {amount} за уже утверждённые {qty} {unit} включена в этот период",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "Договор в {a}, смета в {b}: утверждённые акты и введённые вручную суммы нельзя пересчитать, договор не изменён. Установите в MALIYET валюту {a} и зафиксируйте заново.",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "Позиции «{poz}» нет в выбранном прайс-листе: использована цена позиции с тем же номером из «{list}», проверьте",
+  "Denetlenecek kalemler ({n})": "Позиции для проверки ({n})",
+  "{n} satırda değer yok": {
+    "one": "нет значения в {n} строке",
+    "few": "нет значения в {n} строках",
+    "many": "нет значения в {n} строках",
+    "other": "нет значения в {n} строки"
+  }
+}

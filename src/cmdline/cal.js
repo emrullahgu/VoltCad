@@ -5,6 +5,8 @@
 //             dist(p1,p2), ang(p1,p2) (derece), mid(p1,p2) → nokta, rad, min, max
 // Sonuç sayı ya da nokta. Şeffaf kullanımda ('CAL) sonuç dış komutun istemine girdi olarak verilir.
 
+import { t } from '../i18n.js';
+
 const FN1 = {
   sqrt: Math.sqrt, abs: Math.abs, round: Math.round, trunc: Math.trunc,
   sin: (d) => Math.sin((d * Math.PI) / 180), cos: (d) => Math.cos((d * Math.PI) / 180), tan: (d) => Math.tan((d * Math.PI) / 180),
@@ -23,11 +25,11 @@ function bin(op, a, b) {
     if (op === '+') return Array.from({ length: n }, (_, i) => A(i) + B(i));
     if (op === '-') return Array.from({ length: n }, (_, i) => A(i) - B(i));
     if (op === '*') return Array.from({ length: n }, (_, i) => A(i) * B(i)).reduce((s, x) => s + x, 0); // iç çarpım
-    throw new Error('nokta işlemi');
+    throw new Error(t('noktalarla bu işlem yapılamaz'));
   }
   if (op === '*') return isPt(a) ? a.map((x) => x * b) : b.map((x) => x * a);
   if (op === '/' && isPt(a)) return a.map((x) => x / b);
-  throw new Error('nokta işlemi');
+  throw new Error(t('noktalarla bu işlem yapılamaz'));
 }
 
 function tokenize(s) {
@@ -53,16 +55,16 @@ export function evalCal(expr, vars = {}) {
   const peek = () => tk[p], eat = (k) => { if (tk[p]?.k !== k) throw new Error(k); p++; };
   const args = () => { eat('('); const a = []; if (peek()?.k !== ')') { a.push(expr0()); while (peek()?.k === ',') { p++; a.push(expr0()); } } eat(')'); return a; };
   function atom() {
-    const t = peek();
-    if (!t) throw new Error('eksik');
-    if (t.k === 'n') { p++; return t.v; }
-    if (t.k === '(') { p++; const v = expr0(); eat(')'); return v; }
-    if (t.k === '[') { p++; const v = [expr0()]; while (peek()?.k === ',') { p++; v.push(expr0()); } eat(']'); if (v.some(isPt) || v.length < 2 || v.length > 3) throw new Error('nokta'); return v; }
-    if (t.k === '-') { p++; const v = unary(); return isPt(v) ? v.map((x) => -x) : -v; }
-    if (t.k === '+') { p++; return unary(); }
-    if (t.k === 'w') {
+    const q = peek();
+    if (!q) throw new Error(t('ifade eksik'));
+    if (q.k === 'n') { p++; return q.v; }
+    if (q.k === '(') { p++; const v = expr0(); eat(')'); return v; }
+    if (q.k === '[') { p++; const v = [expr0()]; while (peek()?.k === ',') { p++; v.push(expr0()); } eat(']'); if (v.some(isPt) || v.length < 2 || v.length > 3) throw new Error(t('geçersiz nokta')); return v; }
+    if (q.k === '-') { p++; const v = unary(); return isPt(v) ? v.map((x) => -x) : -v; }
+    if (q.k === '+') { p++; return unary(); }
+    if (q.k === 'w') {
       p++;
-      const n = t.v;
+      const n = q.v;
       if (peek()?.k === '(') {
         const a = args();
         if (FN1[n] && a.length === 1 && !isPt(a[0])) return FN1[n](a[0]);
@@ -76,15 +78,15 @@ export function evalCal(expr, vars = {}) {
       if (n in CONST) return CONST[n];
       throw new Error(n);
     }
-    throw new Error(t.k);
+    throw new Error(q.k);
   }
   function unary() { return atom(); }
   function power() { let a = unary(); if (peek()?.k === '^') { p++; a = bin('^', a, power()); } return a; }
   function term() { let a = power(); while (peek()?.k === '*' || peek()?.k === '/') { const op = tk[p++].k; a = bin(op, a, power()); } return a; }
   function expr0() { let a = term(); while (peek()?.k === '+' || peek()?.k === '-') { const op = tk[p++].k; a = bin(op, a, term()); } return a; }
   const v = expr0();
-  if (p !== tk.length) throw new Error('fazla');
-  if (isPt(v) ? v.some((x) => !Number.isFinite(x)) : !Number.isFinite(v)) throw new Error('sayı değil');
+  if (p !== tk.length) throw new Error(t('ifadenin sonunda fazlalık var'));
+  if (isPt(v) ? v.some((x) => !Number.isFinite(x)) : !Number.isFinite(v)) throw new Error(t('sonuç sayı değil'));
   return v;
 }
 

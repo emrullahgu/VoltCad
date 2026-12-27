@@ -231,9 +231,9 @@ async function showBudget() {
     row(t('Platform'), dev.platform + (dev.mobile ? ' · ' + t('telefon/tablet') : '')),
     row(t('Cihaz belleği'), dev.deviceMemoryGB != null ? dev.deviceMemoryGB + ' GiB' : t('bilinmiyor (tarayıcı bildirmiyor)')),
     row(t('Bütçe'), mb(b.budgetMB) + ' · ' + sourceLabel(b.source)),
-    row(t('JS yığın sınırı (Chromium)'), b.heapCapMB != null ? t('{mb} (ana iş parçacığı payı; WASM işçisi hariç)', { mb: mb(b.heapCapMB) }) : null),
+    row(t('JS yığın sınırı (Chromium)'), b.heapCapMB != null ? t('{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)', { mb: mb(b.heapCapMB) }) : null),
     row('MOBILBELLEK', p + ' · ' + prefText),
-    row(t('Ayrıştırıcı işçisi'), (alive ? t('çalışıyor') : t('kapalı')) + ' · ' + t('ayrıştırma sonrası sonlandırma: {n}', { n: state.reclaimed })),
+    row(t('Arka plan ayrıştırıcısı'), (alive ? t('çalışıyor') : t('kapalı')) + ' · ' + t('ayrıştırma sonrası sonlandırma: {n}', { n: state.reclaimed })),
   ];
   if (D) {
     rows.push(
@@ -262,7 +262,7 @@ async function showBudget() {
       h('table', {}, ...rows),
       D?.profile?.suggestDesktop ? h('p', {}, t('Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.')) : null,
       D?.profile?.avoid3d ? h('p', { class: 'muted' }, t('Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.')) : null,
-      h('p', { class: 'muted' }, t('Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.')),
+      h('p', { class: 'muted' }, t('Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.')),
       h('label', {}, t('Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)'), devName),
       out, msg,
       h('div', { class: 'actions' },

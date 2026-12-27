@@ -4,6 +4,8 @@
 import { isWire, wirePoints, wireMid } from './schemnet.js';
 import { labelEntity } from './wirenum.js';
 import { newUid } from './uid.js';
+import { isCableDef } from './cables.js';
+import { insXY } from './ocs.js';
 
 const EPS = 1e-6;
 const at = (e) => [e.startPoint?.x || 0, e.startPoint?.y || 0];
@@ -97,5 +99,29 @@ export function labelFollowChanges(doc, changes, { match, newId = null } = {}) {
     }
   }
   for (const l of freed) if (!used.has(l)) put(l, null);
+  return out;
+}
+
+/**
+ * Devre kopyalanınca (COPY, MIRROR, ARRAY …) kablo tanımı da kopyalandıysa kopya teller yeni kabloya bağlanır; yoksa iki devrenin
+ * telleri özgün kablonun damarlarında toplanır, yeni kablo boş kalırdı. Kablosu kopyalanmayan telin ataması değişmez.
+ * @param {{id, before, after}[]} changes  eklenenlerde kaynak kimliği `_srcUid` (src/dxfident.js freshIdentity)
+ */
+export function cableFollowChanges(doc, changes) {
+  const added = (changes || []).filter((c) => c && !c.before && c.after).map((c) => ({ id: c.id, src: c.after._srcUid, e: doc.items.get(c.id)?.e || c.after }));
+  const copies = new Map(); // özgün kablo UID'si → kopyaları
+  for (const a of added) if (a.src && a.e.uid && isCableDef(a.e)) { if (!copies.has(a.src)) copies.set(a.src, []); copies.get(a.src).push(a.e); }
+  if (!copies.size) return [];
+  const out = [], src = new Map(); // özgün teller ve kablolar: dizi kopyasında hangi kablo hangi telin yanında
+  for (const it of doc.items.values()) if (it.e.uid && (copies.has(it.e.uid) || it.e._wire?.cable)) src.set(it.e.uid, it.e);
+  for (const a of added) {
+    const list = copies.get(a.e._wire?.cable), pts = list && wirePoints(a.e);
+    if (!pts) continue;
+    const rel = (c, q) => { const p = insXY(c), m = wireMid(q); return [p[0] - m.x, p[1] - m.y]; };
+    const w0 = src.get(a.src), c0 = src.get(a.e._wire.cable), p0 = w0 && c0 && wirePoints(w0), r0 = p0 ? rel(c0, p0) : [0, 0];
+    const off = (c) => { const r = rel(c, pts); return Math.min(Math.hypot(r[0] - r0[0], r[1] - r0[1]), 1e-3 * Math.hypot(...r) + Math.abs(Math.hypot(...r) - Math.hypot(...r0))); }; // öteleme; dönük / aynalı kopyada uzaklık
+    const cable = list.reduce((x, y) => (off(y) < off(x) ? y : x));
+    out.push({ id: a.id, before: structuredClone(a.e), after: { ...structuredClone(a.e), _wire: { ...a.e._wire, cable: cable.uid } } });
+  }
   return out;
 }

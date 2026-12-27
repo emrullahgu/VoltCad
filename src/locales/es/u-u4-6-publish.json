@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: las referencias externas no encontradas se trazarán sin contenido: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "Los caracteres que faltan en el tipo de letra se han impreso como \"?\": {list}. Elija un tipo de letra que los contenga.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "Las referencias externas no encontradas se han trazado sin contenido: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "No se ha podido volver a leer del disco; se ha trazado tal como estaba al añadirlo: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "No se ha podido volver a leer del disco; se ha trazado tal como estaba al añadirlo: {list}",
+  "etki\u0004Konu": "Asunto"
 }

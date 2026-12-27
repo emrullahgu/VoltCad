@@ -19,18 +19,18 @@ import {
 } from '../hatchpat.js';
 import {
   boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, regenHatch, assocBeforeCommit, assocAfterCommit,
-  ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline,
+  ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline, dropPickedTwice,
 } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat, patternDesc } from '../hatchlib.js';
 import { adoptSources, deriveAssoc, hatchSourceFinalizer } from '../hatchsource.js';
 import { buildPalette } from '../hatchpalette.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
-import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
-const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
 const msg = (s, err = false) => getHost()?.app?.message?.(s, err);
 
 // ================================================================ kullanıcı desen kütüphanesi
@@ -183,7 +183,7 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
   const doc = ed.doc;
   const S = normalizeRes(res);
   const gapTol = getSysvar('HPGAPTOL', 0) || 0;
-  const objs = [];
+  let objs = [];
   for (const id of ids) { const e = doc.items.get(id)?.e; const bp = e && boundaryPathOf(e); if (bp) objs.push({ id, path: bp }); }
   const regions = rings.map((r) => {
     let islands = [], texts = r.texts || null;
@@ -198,6 +198,7 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
     }
     return { seed: r.seed || null, outer: r, islands, texts: islands.length ? texts : null };
   });
+  objs = dropPickedTwice(objs, regions.flatMap((r) => [r.outer, ...r.islands]));
   const groups = S.separate ? separateUnits(objs, regions, +S.style || 0) : [{ objs, regs: regions }];
   const out = [];
   for (const g of groups) {
@@ -619,7 +620,7 @@ export function applyHatchEdits(ed, its, S0, init = null) {
 registerCommand(['HATCHPATH', 'TARAYOL', 'YOLTARA', 'YOLBOYUNCATARA'], 'hatchpath');
 const PATH_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
 const pathState = { width: null, just: 'C' };
-const JUST_LABEL = { C: t('Orta'), L: t('Sol'), R: t('Sağ') };
+const JUST_LABEL = { C: tc('hizalama', 'Orta'), L: tc('hizalama', 'Sol'), R: tc('hizalama', 'Sağ') };
 registerTool('hatchpath', (ed) => {
   if (!(pathState.width > 0)) pathState.width = +((40 / (ed.r?.view?.s || 1))).toPrecision(2) || 1;
   const tool = {
@@ -723,7 +724,7 @@ registerInit((H) => {
   };
   // HATCH istem seçenekleri: AS (ilişkili), AD (ada algılama); diğerleri (T boşluk toleransı) önceki işleyiciye
   const prev = registry.toolOptions?.hatch;
-  const hint = (ed, tool) => t(' · AS=İlişkili ({assoc}) AD=Ada ({island}){more}', { assoc: getSysvar('HPASSOC', 1) ? t('Evet') : t('Hayır'), island: [t('Normal'), t('Dış'), t('Yok say')][getSysvar('HPISLANDDETECTION', 1)], more: prev?.hint?.(ed, tool) ?? '' }) + t(' · S=Nesne seç');
+  const hint = (ed, tool) => t(' · AS=İlişkili ({assoc}) AD=Ada ({island}){more}', { assoc: getSysvar('HPASSOC', 1) ? t('Evet') : t('Hayır'), island: [t('Normal'), tc('tarama', 'Dış'), t('Yok say')][getSysvar('HPISLANDDETECTION', 1)], more: prev?.hint?.(ed, tool) ?? '' }) + t(' · S=Nesne seç');
   registry.toolOptions.hatch = {
     hint,
     onValue: (ed, s, tool) => {

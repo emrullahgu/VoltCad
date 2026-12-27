@@ -1,0 +1,13 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "No se ha podido calcular el precio de ninguna de las partidas asignadas (falta el precio unitario o el tipo de cambio, o el código no está en las listas); el contrato no se ha modificado. Resuelva los avisos de la ficha MALIYET.",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "{n} partida no tiene precio y no se incluirá en el nuevo contrato: {list}.",
+    "other": "{n} partidas no tienen precio y no se incluirán en el nuevo contrato: {list}."
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "Se ha quitado la asignación de {n} partida: la lista no tiene códigos de partida y la fila de este material no se ha encontrado en el archivo nuevo. Vuelva a seleccionar su código.",
+    "other": "Se han quitado las asignaciones de {n} partidas: la lista no tiene códigos de partida y las filas de estos materiales no se han encontrado en el archivo nuevo. Vuelva a seleccionar sus códigos."
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "Interruptor magnetotérmico-diferencial (RCBO) {c} A {i} mA tipo {x} {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "Los circuitos con un RCBO asignado desde el catálogo se cuentan como un solo aparato; no se añaden aparte un interruptor automático y un diferencial."
+}

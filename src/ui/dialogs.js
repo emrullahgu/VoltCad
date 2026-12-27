@@ -8,9 +8,14 @@ import { t } from '../i18n.js';
 export const abortable = (openDlg) => function openAbortable(build) {
   let form = null, settle = null;
   const p = openDlg((f, resolve, close) => { form = f; settle = resolve; build(f, resolve, close); });
-  const tv = setInterval(() => { if (form?.isConnected === false) settle(null); }, 100);
+  const tv = setInterval(() => { if (form?.isConnected === false && !form._held) settle(null); }, 100);
   return Promise.resolve(p).finally(() => clearInterval(tv));
 };
+
+/** Pencere içindeki yan kutularda (stil adı, süzgeç adı…) Enter pencerenin birincil düğmesine değil kutunun kendi işine (run) basar */
+export function enterRuns(run, ...els) {
+  for (const el of els) el.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (!e.repeat) run(); });
+}
 
 /** @param {Function} h DOM oluşturucu  @param {() => HTMLDialogElement} getDlg */
 /** onFail(err): pencere kurulamadı (sessizce hiçbir şey açılmamasın) */
@@ -19,6 +24,7 @@ export function createDialogs(h, getDlg, onFail = null) {
   function openDlg(build) {
     const dlg = getDlg();
     dlg.replaceChildren();
+    dlg.oncancel = null; // önceki LISP (DCL) penceresinin Esc işleyicisi bu pencereyi engellemesin
     return new Promise((resolve) => {
       const form = h('form', { method: 'dialog' });
       try { build(form, resolve, () => dlg.close()); } catch (err) { console.error(err); onFail?.(err); throw err; }
@@ -30,12 +36,23 @@ export function createDialogs(h, getDlg, onFail = null) {
       form.querySelector('[autofocus]')?.focus();
     });
   }
+  /** Açık bir pencerenin içinden sorulursa (istasyonu sil, LISP alert…) o pencere, yazılanlarla birlikte yanıttan sonra geri gelir */
   function confirmDialog(title, text, ok = t('Tamam')) {
+    const dlg = getDlg(), kids = dlg.open ? [...(dlg.childNodes || [])] : [], { onclose, oncancel } = dlg, act = kids.length ? document.activeElement : null;
+    for (const k of kids) k._held = true;
+    const back = () => {
+      for (const k of kids) k._held = false;
+      if (!kids.length || dlg.open) return; // soru sürerken başka pencere açıldı
+      dlg.replaceChildren(...kids);
+      dlg.onclose = onclose; dlg.oncancel = oncancel;
+      dlg.showModal();
+      if (dlg.contains(act)) act.focus?.();
+    };
     return openDlg((f, resolve, close) => {
       f.append(h('h2', {}, title), h('p', { class: 'muted' }, text), h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(true); close(); } }, ok)));
-    }).then((v) => !!v);
+    }).then((v) => { back(); return !!v; });
   }
   return { openDlg, confirmDialog };
 }

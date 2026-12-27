@@ -59,7 +59,7 @@ export function rationaleText(head, meta) {
   if (meta.varsayimlar.length) parts.push(t('Varsayımlar: {list}', { list: meta.varsayimlar.join('; ') }));
   if (meta.uyarilar.length) parts.push(t('Uyarılar: {list}', { list: meta.uyarilar.join('; ') }));
   if (meta.kaynak_madde.length) parts.push(t('Kaynak: {list}', { list: meta.kaynak_madde.join('; ') }));
-  if (meta.motor.length) parts.push(t('Motor: {list}', { list: meta.motor.join(', ') }));
+  if (meta.motor.length) parts.push(t('Hesap motoru: {list}', { list: meta.motor.join(', ') }));
   parts.push(meta.not);
   const s = parts.filter(Boolean).join('\n');
   return s.length > 2000 ? s.slice(0, 1999) + '…' : s;
@@ -138,7 +138,7 @@ export const SRC = Object.freeze({
   lumen: N_('CIE 40 / CIE 52 lümen yöntemi: N = Ē·A/(Φ·UF·MF)'),
   shr: N_('SHR_max üretici değeridir (armatür ışık dağılımı); varsayılan 1,5 proje kabulüdür'),
   em1838: N_('EN 1838:2013 madde 4.1 (vurgu noktaları), 4.2 (kaçış yolu), 4.3 (anti-panik alanı)'),
-  em50172: N_('EN 50172 (acil aydınlatma sistemleri: özerklik, test ve kayıt) — Türkiye yangın yönetmeliği profiliyle doğrulanmalı'),
+  em50172: N_('EN 50172 (acil aydınlatma sistemleri: çalışma süresi, test ve kayıt) — Türkiye yangın yönetmeliği profiliyle doğrulanmalı'),
 });
 /** Kaynak madde metinleri (arayüz dili) */
 export const srcs = (...keys) => keys.map((k) => (SRC[k] ? t(SRC[k]) : k));
@@ -236,7 +236,7 @@ export function cableSize(input) {
   }
   if (kind === 'motor' && c.eta === '') assumptions.push(t('Motor verimi η = {eta} alındı', { eta: ETA_DEFAULT }));
   if (!(+input.P_kW > 0) && +input.I_A > 0) assumptions.push(t('Güç akımdan hesaplandı (P = {P} kW)', { P: rd(c.P, 3) }));
-  assumptions.push(t('İletken direnci k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit'));
+  assumptions.push(t('İletkenlik k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit'));
   const engine = ['src/panel.js computePanel', 'src/ampacity.js izCorrected / minSectionForIn / loopCheck', 'src/calc.js voltageDrop / minSection'];
   const sources = srcs('iz', 'izCorr', 'overload', 'vd', 'vdIec');
 

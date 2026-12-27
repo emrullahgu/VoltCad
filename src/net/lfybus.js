@@ -158,7 +158,8 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
       const acc = D.get(k).map((z, c) => X.add(z, Sch.get(k)[c]));
       const S = p ? acc.map((z) => X.scale(z, ks(k))) : acc;
       W.set(k, S.map((z, c) => X.add(X.sub(z, Sch.get(k)[c]), F.get(k)[c])));
-      if (p) { const t = Sch.get(p.from); for (let c = 0; c < 4; c++) t[c] = X.add(t[c], S[c]); }
+      if (p && branches.get(p.branch).kind !== 'coupling') { // kuplaj akımı besleyen panonun ks'siyle küçültülmez (loadflow.js ile aynı)
+        const t = Sch.get(p.from); for (let c = 0; c < 4; c++) t[c] = X.add(t[c], S[c]); }
     }
   };
   const solveCond = (c) => {

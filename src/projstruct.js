@@ -102,7 +102,7 @@ export function renameNode(data, p, oldCode, newCode) {
   const nc = nodeCode(p, newCode);
   if (!nc) return { ok: false, error: t('Geçersiz kod: "{code}"', { code: newCode }), sheets: [] };
   if (nc === oldCode) return { ok: true, sheets: [] };
-  if (data.nodes.some((x) => x.p === p && x.code === nc)) return { ok: false, error: `${p}${nc} zaten var`, sheets: [] };
+  if (data.nodes.some((x) => x.p === p && x.code === nc)) return { ok: false, error: t('{code} zaten var', { code: p + nc }), sheets: [] };
   const map = (c) => (c === oldCode ? nc : c.startsWith(oldCode + '.') ? nc + c.slice(oldCode.length) : c);
   for (const n of data.nodes) if (n.p === p) n.code = map(n.code);
   const key = ASPECT_KEYS[p], sheets = [];

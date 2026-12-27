@@ -78,7 +78,9 @@ test('ONKONTROL kural paketi ve ARIZASIM PANO ile çelişmez', () => {
   assert.ok(F.some((f) => f.code === 'DIM.C3' && /O3/.test(f.message)));
   const S = scanFaults(buildNetModel({ project }), { project });
   assert.ok(S.rows.length);
-  for (const x of S.rows) for (const k of x.cases) { assert.notEqual(k.selective, true); assert.notEqual(k.cleared, true); }
+  // Ik1 min girilen Ze'den bulunur (kontrol edilir); en büyük akım kaynak verisi olmadan bilinmez: satır hiçbir zaman "seçici" sayılmaz
+  for (const x of S.rows) { const m = x.cases.find((k) => k.kase === 'Ik3max'); assert.notEqual(m.selective, true); assert.notEqual(m.cleared, true); }
+  assert.equal(S.rows.find((x) => x.name === 'TP-1/O3' || /O3/.test(x.node || x.label || '')).cases.find((k) => k.kase === 'Ik1min').selective, false);
 });
 
 test('yalnız yedek devreli pano: hat boyu 20 m iken de tümü sağlanıyor denmez', async () => {

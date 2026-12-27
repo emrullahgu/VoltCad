@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 del cálculo de cortocircuito de la red, KISADEVRE)",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: la etiqueta de arco del dibujo indica {was} cal/cm²; la barra no tiene ahora un resultado válido — no se pudo comprobar la etiqueta",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: la etiqueta de arco del dibujo está obsoleta — indica {was} cal/cm², el resultado actual es {now} cal/cm². Borre la etiqueta y colóquela de nuevo con ARKETIKET",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: disparo en {v2} < 0,1 s — sin datos de energía pasante (I²t); el valor Icw²·tcw = {icw} A²s de la canalización prefabricada debe verificarse con datos del fabricante",
+  "ağ {ik} kA": "red {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "El modelo de red tiene {n} fuente(s) adicional(es): la pérdida solo incluye el transformador del proyecto; la parte y las pérdidas de las demás fuentes no están en el total",
+  "Ark parlaması etiketi": "Etiqueta de arco eléctrico",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "La etiqueta de arco del dibujo no coincide con el resultado del cálculo",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "Borre la etiqueta y colóquela de nuevo con ARKETIKET",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Valores Ik obsoletos: el cuadro {panel} tiene ahora Ik máx {max}, Ik mín {min}. Actualice con «Tomar Ik» en la ventana TCC; los resultados de selectividad y cables se obtuvieron con la corriente anterior",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "La tabla solo cubre la cadena del transformador del proyecto. El modelo de red tiene otras fuentes: el poder de corte y la selectividad se comprobaron con la corriente máxima de todos los modos de operación (valor «red», KISADEVRE)."
+}

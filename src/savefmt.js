@@ -7,6 +7,9 @@ import { allEntities, drawCount, loudObjs } from './lossreport.js';
 import { isOle } from './ole.js';
 import { DXF_VERSIONS } from './dxf/upgrade.js';
 import { canWriteR12Mesh } from './dxf/r12poly.js';
+import { r12DocLoss } from './dxf/r12tables.js';
+import { UNIT_NAMES } from './units.js';
+import { hasFields } from './fields.js';
 
 /** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
 export const FORMATS = Object.freeze([
@@ -90,7 +93,7 @@ export function dwgPrefix(app) {
 /** src/dxfwriter.js'in aynı türle yazdığı türler; XLINE / RAY / katı / OLE yazılmaz, kalanı patlatılır */
 const R12_SAME = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'ATTDEF', 'ATTRIB', 'INSERT']);
 const R12_LOST = new Set(['XLINE', 'RAY', '3DSOLID', 'REGION', 'BODY']);
-/** R12 kayıp raporu: {lost, converted, layouts, images, xdata, xdict} */
+/** R12 kayıp raporu: {lost, converted, layouts, images, xdata, xdict, r12: {units, noplot, lwLayers, lwEnts, rgbLayers, rgbEnts, alpha, groups}} */
 export function r12Report(doc) {
   const r = { lost: {}, converted: {}, layouts: 0, images: 0, xdata: 0, xdict: 0 };
   const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
@@ -103,7 +106,9 @@ export function r12Report(doc) {
     if (isOle(e) || (R12_LOST.has(e.type) && !(e.type === 'REGION' && Array.isArray(e.loops)))) inc(r.lost, e.type);
     else if (!R12_SAME.has(e.type)) inc(drawCount(e, doc).real ? r.converted : r.lost, e.type); // çizilemeyen (proxy, özel sınıf…) patlatılınca hiçbir şey yazılmaz
   }
-  r.layouts = (doc?.layouts || []).filter((L) => (L?._doc?.items?.size ?? L?.entities?.length ?? 0) > 0).length;
+  r.layouts = (doc?.layouts || []).filter((L) => (L?._doc?.items?.size ?? L?.entities?.length ?? 0) > 0 || L?.viewports?.length > 0).length; // açılmamış paftada pencereler nesne listesinde yoktur
+  const all = [...allEntities(doc)];
+  r.r12 = { ...r12DocLoss(doc, all), tables: all.filter((e) => e._tbl).length, anno: all.filter((e) => e._anno).length, fields: all.filter(hasFields).length };
   return r;
 }
 export const countImages = (doc) => { let n = 0; for (const e of allEntities(doc)) if (e._src) n++; return n; };
@@ -112,14 +117,28 @@ const list = (o, max = 6) => { const e = Object.entries(o || {}); return e.slice
 /** Rapor → {lost: [satır], changed: [satır]} (boşsa kayıp yok) */
 export function lossLines(rep = {}) {
   const lost = [], changed = [];
+  if (rep.data?.lost.length) lost.push(t('Yalnız .vcad dosyasında saklanan proje verisi yazılmaz: {list}', { list: rep.data.lost.join(', ') }));
+  if (rep.data?.states.length) lost.push(t('Kullanılmayan blok görünürlük durumları yazılmaz: {list}', { list: rep.data.states.slice(0, 6).join(', ') + (rep.data.states.length > 6 ? '…' : '') }));
+  if (rep.data?.settings.length) changed.push(t('Yalnız .vcad dosyasında saklanan ayarlar yazılmaz: {list}', { list: rep.data.settings.join(', ') }));
   if (Object.keys(rep.lost || {}).length) lost.push(t('Yazılmayan nesneler: {list}', { list: list(rep.lost) }));
   const objs = loudObjs(rep.objs);
   if (Object.keys(objs).length) changed.push(t('Yazılamayan çizim verisi: {list}', { list: list(objs) }));
-  if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model uzayı): {n}', { n: rep.layouts }));
+  if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model alanı): {n}', { n: rep.layouts }));
   if (rep.acis) lost.push(t('AutoCAD bu DXF sürümünde katı verisini başka düzende bekler; 3B katılar açılmayabilir (DXF 2010 ya da daha eskisini seçin): {n}', { n: rep.acis }));
   if (Object.keys(rep.src || {}).length) lost.push(t('Sürüm değiştiği için yazılmayan kaynak kayıtları: {list}', { list: list(rep.src) }));
   if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
+  const R = rep.r12, names = (a) => a.slice(0, 6).join(', ') + (a.length > 6 ? '…' : '');
+  if (R?.units) lost.push(t('R12\'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar', { u: UNIT_NAMES[R.units] || R.units }));
+  if (R?.noplot.length) lost.push(t('Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}', { list: names(R.noplot) }));
+  if (R?.lwLayers || R?.lwEnts) lost.push(t('Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne', { n: R.lwLayers, m: R.lwEnts }));
+  if (R?.rgbLayers || R?.rgbEnts) lost.push(t('Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne', { n: R.rgbLayers, m: R.rgbEnts }));
+  if (R?.alpha) lost.push(t('Saydamlık yazılmaz: {n} katman ya da nesne', { n: R.alpha }));
+  if (R?.anno) lost.push(t('Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne', { n: R.anno }));
+  if (R?.groups.length) lost.push(t('Nesne grupları yazılmaz: {list}', { list: names(R.groups) }));
+  if (R?.xrefs?.length) changed.push(t('Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).', { list: names(R.xrefs) }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
+  if (R?.tables) changed.push(t('Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}', { n: R.tables }));
+  if (R?.fields) changed.push(t('Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne', { n: R.fields }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));
   if (rep.xdata) changed.push(t('Yazılmayan XDATA: {n} nesne', { n: rep.xdata }));
   return { lost, changed };

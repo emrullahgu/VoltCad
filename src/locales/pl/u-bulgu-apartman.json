@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "Elementy schematów i widoków rozdzielnic nie zostały policzone jako materiał: {list}. Materiał, którego nie ma w innym wierszu, dodaj ręcznie.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Nazwę rozdzielnicy zaktualizowano w obiektach rysunku: {n} (symbole, trasy, etykiety). Wstawione wcześniej schematy jednokreskowe, zestawienia i schematy pionów zachowują starą nazwę; wstaw je ponownie.",
+  "Pano adı: {from} → {to}": "Nazwa rozdzielnicy: {from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "Symbole przypisane do rozdzielnicy \"{name}\" pozostałe na rysunku: {n}. Usuń je lub przypisz do innej rozdzielnicy poleceniem DEVRE (listę podaje TESISATDENETIM)"
+}

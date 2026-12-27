@@ -1,0 +1,8 @@
+{
+  "{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın": "{name} : le résultat FOTOMETRI est OBSOLÈTE ({why}) — recalculez avec FOTOMETRI",
+  "{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın": "{name} : le résultat UGR est OBSOLÈTE ({why}) — recalculez avec UGRNOKTA",
+  "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}": "Résultat enregistré par une version antérieure ; impossible de vérifier s’il correspond encore au dessin — recalculez : {list}",
+  "BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}": "Résultat OBSOLÈTE : le dessin a changé après le calcul, les valeurs correspondent à l’ancien état — recalculez : {list}",
+  "hesap alanı değişti": "zone de calcul modifiée",
+  "Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu": "La cellule contient une erreur Excel ({v}) : valeur non importée, la valeur du dessin est conservée"
+}

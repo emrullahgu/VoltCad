@@ -9,7 +9,7 @@ birimlerde bu çalışma zamanını kullanır.
 
 ## Kullanıcı için
 
-- Komut: `OCCT` (diğer adlar: `BREPMODUL`, `OCCTKUR`, `OCCTINSTALL`, `BREPRUNTIME`). Menü: "B-rep modülü (OCCT): indir, durum, lisanslar…".
+- Komut: `OCCT` (diğer adlar: `BREPMODUL`, `OCCTKUR`, `OCCTINSTALL`, `BREPRUNTIME`). Menü: **Araçlar → Bakım ve tanılama → B-rep modülü (OCCT): indir, durum, lisanslar…**.
 - Modül kuruluma ve web paketine **dahil değildir**. İlk kez gerektiğinde bir onay diyaloğu açılır. Diyalogda şunlar gösterilir:
   - indirme boyutu (≈ 7,1 MB; npm erişilemezse yedek kaynaklarda en çok 21,5 MB; açılınca 21,5 MB),
   - kaynak adresleri,
@@ -100,20 +100,19 @@ Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen
   - Kapı hataları: `NO_CONSENT` / `CANCELLED` → `NO_CONSENT` (kullanıcı vazgeçti; sıradaki kaynak **denenmez**, yeniden
     sorulmaz); `NET` → `OFFLINE`; `CSP` / `ORIGIN` / diğerleri → `EGRESS_BLOCKED` (sıradaki kaynak denenir).
   - Kapı her gönderimde önizleme gösterir: bir kaynak başarısız olup sıradakine geçilirse önizleme yeniden sorulur.
-- **Birleştirmede yapılmalı (egress-gate ile koordinasyon):** egress-gate web CSP'sini (`src/privacy/egress.js` `CSP_CONNECT`,
-  `electron/ipc/egress.cjs` `CSP_CONNECT`, `index.html`) sabit bir listeye daraltır. O listeye üç OCCT kökeni eklenmelidir:
-  `https://registry.npmjs.org`, `https://cdn.jsdelivr.net`, `https://unpkg.com`. Eklenmezse web sürümünde kapı her kaynağı
-  `CSP` ile reddeder ve kullanıcı yalnız "Dosyadan yükle…" ile kurabilir (masaüstünde istek ana süreçten gittiği için CSP
-  engellemez; ana süreç izin listesi rızadan sonra bu kökenleri içerir). `tests/brep-runtime.test.js` içindeki
-  "egress-gate (birleşik)" testi `src/privacy/egress.js` varsa bunu denetler ve eksikse başarısız olur. Bu birim §2.0
-  gereği o dosyalara dokunmaz.
+- **Web CSP listesi:** bağlantı kurulabilen adresler sabit bir listedir (`src/privacy/egress.js` `CSP_CONNECT`,
+  `electron/ipc/egress.cjs` `CSP_CONNECT`, `index.html`). Üç OCCT kökeni bu listededir: `https://registry.npmjs.org`,
+  `https://cdn.jsdelivr.net`, `https://unpkg.com`. Listeden çıkarılırlarsa web sürümünde kapı her kaynağı `CSP` ile reddeder ve
+  kullanıcı yalnız "Dosyadan yükle…" ile kurabilir (masaüstünde istek ana süreçten gittiği için CSP engellemez; ana süreç
+  izin listesi rızadan sonra bu kökenleri içerir). `tests/brep-runtime.test.js` içindeki "egress-gate (birleşik)" testi bunu
+  denetler.
 
 ## Önbellek
 
 | Ortam | Depo | Yer |
 |---|---|---|
-| Electron (egress-gate ipc düzeni birleşince) | `desktop` | `userData/occt/occt-wasm-<sürüm>.wasm` + `.json`. Ana süreç: `electron/ipc/occt.cjs`, `desktop.call('occt', …)` köprüsüyle. |
-| Electron (bugün) / tarayıcı | `opfs` | Origin Private File System, `voltcad-occt/` |
+| Masaüstü (Electron) | `desktop` | `userData/occt/occt-wasm-<sürüm>.wasm` + `.json`. Ana süreç: `electron/ipc/occt.cjs`, `desktop.call('occt', …)` köprüsüyle. |
+| Tarayıcı | `opfs` | Origin Private File System, `voltcad-occt/` |
 | OPFS yoksa | `cache` | Cache Storage `voltcad-occt-runtime`; yapay anahtar `https://voltcad.invalid/occt/…` |
 | Depolama kapalı | `memory` | yalnız oturum |
 
@@ -266,7 +265,7 @@ await rt.ensure({ interactive: true });
 - Safari/iOS'ta WASM istisnaları ve kuyruk çağrısı desteği.
 - egress-gate ile birleşik çalışma: sözleşme `w4a/egress-gate` dalındaki `src/ext-api.js`'ten alındı ve testte birebir
   kopyalandı; birleşik dalda uygulama içinde (gerçek rıza/önizleme diyalogları, Electron `net.request`, izin listesi
-  eşitlemesi) denenmedi. Web CSP listesine OCCT kökenlerinin eklenmesi birleştirmede yapılmalı (yukarıda).
+  eşitlemesi) denenmedi.
 - egress-gate ana süreç zaman aşımı 120 sn: yavaş bağlantıda 21,5 MB'lık yedek kaynak bu sürede inmeyebilir.
 - `electron/ipc` yükleyicisinin `register(ipcMain, ctx)` sözleşmesi.
 - Paketlenmiş uygulamada `app://` şemasının `app.asar.unpacked` altındaki yapıştırıcıyı sunması.

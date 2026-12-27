@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "Ungültige Zeichnungseinheit",
   "Kamera konumu ile hedefi aynı": "Kameraposition und Ziel sind identisch",
   "Render kamerası okunamadı": "Renderkamera konnte nicht gelesen werden",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: muss eine ganze Zahl von 1 bis {max} sein"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: muss eine ganze Zahl von 1 bis {max} sein"
 }

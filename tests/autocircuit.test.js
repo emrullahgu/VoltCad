@@ -324,3 +324,15 @@ print(json.dumps({"err":[x.message for x in a.errors],"att":sorted([{t.dxf.tag:t
   assert.equal(r.pl, 3);
   assert.deepEqual(r.tx, ['TP-1/1  NYM 3x1,5', 'TP-1/2  NYM 3x2,5', 'TP-1/3  NYM 3x2,5']);
 });
+
+test('AUTODEVRE: yenilenen linye etiketi eski yazı boyunda kalır (keepHeight); yeni devre ve TEXTSIZE verilen durum verilen boyda', () => {
+  const run = (keepHeight) => {
+    const doc = mkDoc(), ids = [1000, 2000, 3000].map((x) => { doc.addEntities('p', [ins(PRIZ, x, 500)]); return doc.order.at(-1); });
+    const mk = (l, no) => { const p = planCircuits(loadItems(doc, l, new Map([[PRIZ, 300]])).items, [0, 0], {}); p.forEach((c, i) => { c.no = String(no + i); }); return p; };
+    doc.commit('ilk', autoCircuitChanges(doc, mk(ids, 1), { pano: 'TP-1', start: [0, 0], newId, textHeight: 60 }).changes);
+    doc.commit('son', autoCircuitChanges(doc, mk([ids[2]], 2), { pano: 'TP-1', start: [0, 0], newId, textHeight: 125, keepHeight }).changes);
+    return Object.fromEntries([...doc.items.values()].filter((i) => i.e._circuitLabel).map((i) => [i.e._circuitLabel, i.e.textHeight]));
+  };
+  assert.deepEqual(run(true), { 'TP-1/1': 60, 'TP-1/2': 125 });
+  assert.deepEqual(run(false), { 'TP-1/1': 125, 'TP-1/2': 125 });
+});

@@ -19,7 +19,7 @@ Fikir AutoCAD'in çizimin yanına yazdığı `.dwl` / `.dwl2` "kim açtı" dosya
 ## Komutlar
 | Komut | İş |
 |---|---|
-| `DOSYAKILIDI`, `VCKILIT`, `CHECKOUT` (Araçlar menüsü: *Dosya kilidi / dış değişiklik…*; durum çubuğundaki rozete tıklamak da açar) | Açık çizimin kilit durumu; **Kilidi bırak / al / devral**, **Diskle karşılaştır…**, **Diskteki sürüme dön**; tercihler: "Açtığım çizimleri kilitle", "Dosya diskte dışarıdan değişince haber ver" (ikisi de varsayılan açık, tarayıcıda saklanır) |
+| `DOSYAKILIDI`, `VCKILIT`, `CHECKOUT` (menü: **Dosya → Çizim yardımcıları** → *Dosya kilidi / dış değişiklik…*; durum çubuğundaki rozete tıklamak da açar) | Açık çizimin kilit durumu; **Kilidi bırak / al / devral**, **Diskle karşılaştır…**, **Diskteki sürüme dön**; tercihler: "Açtığım çizimleri kilitle", "Dosya diskte dışarıdan değişince haber ver" (ikisi de varsayılan açık, tarayıcıda saklanır) |
 | `WHOHAS`, `KIMDE` | AutoCAD Express Tools WHOHAS karşılığı: açık çizimin (ya da **Başka çizim seç…** ile seçilen herhangi bir DWG/DXF/VCAD'in) kilidini kimin, hangi bilgisayardan, ne zamandan beri tuttuğunu gösterir. Seçilen dosyanın yalnız yanındaki kilit okunur; çizimin kendisi okunmaz |
 | `REVERT`, `YENIDENYUKLE`, `VCRELOAD` | AutoCAD Express Tools REVERT karşılığı: çizimi diskteki son sürümüyle yeniden yükler (kaydedilmemiş değişiklik varsa onay istenir) |
 | `DISKFARK`, `VCDIFF` | Bellekteki çizimi diskteki sürümle karşılaştırır (aşağıya bakın) |

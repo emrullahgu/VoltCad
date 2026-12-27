@@ -2,7 +2,7 @@
 //   INSERTFILE (DWG / DXF / VCAD dosyasının tamamını blok olarak ekle) · BLOCKREPLACE · XPLODE · NCOPY
 //   -ATTEDIT · GATTE · -WBLOCK · REFEDIT (= BEDIT, yerinde) · REFCLOSE · REFSET
 // Saf mantık src/block/refops.js; pencereli komutlar src/ext/blocks.js. Belge: docs/features/blocks.md
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerInit, getHost, registry as EXT } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerInit, getHost, drawingName, registry as EXT } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, D2R } from '../commands/util.js';
@@ -14,6 +14,7 @@ import { setColor } from '../props/common.js';
 import { commitBlocks, findBlockName, userBlocks, allocId } from '../block/core.js';
 import { planReplace, matchAttribs, editMatched, replaceText, setText, editableTags, fileBlockName, wholeAsBlock, nestedAt, applyProps, spacesWith } from '../block/refops.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
+import { symbolInfo, ensureAttdefs, ATTR_TAGS } from '../electrical.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
 import { noteErased } from '../oops.js';
@@ -104,10 +105,16 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
   askName(t('Değiştirilecek bloğun adını girin'), pre, (from) => askName(t('Yerine konacak bloğun adını girin'), null, (to) => {
     const run = (ids) => {
       if (beditName()) { ed.finishTool(); msg(ed, t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın'), true); return; }
-      const p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {});
+      // tesisat sembolü yerine tesisat sembolü: pano / devre / güç yeni sembolde de taşınsın (tanımı henüz öznitelik içermeyebilir)
+      const blk = md.blocks.get(to); let ext = null;
+      if (symbolInfo(to) && (md.blocks.get(from)?.entities || []).some((x) => x.type === 'ATTDEF' && ATTR_TAGS.includes(x.tag))) { ext = { ...blk, entities: [...(blk.entities || [])] }; md.blocks.set(to, ext); }
+      let p;
+      try { if (ext) ensureAttdefs(md, to); p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {}); } finally { md.blocks.set(to, blk); }
+      if (p.n && ext && ext.entities.length !== (blk.entities || []).length) p.blockChanges.push({ name: to, before: blk, after: ext }); // eklenen öznitelik tanımları da aynı geri alma adımında
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
       if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);
       if (p.dyn) msg(ed, tn('{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi', p.dyn), true);
+      if (p.lost) msg(ed, tn('{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)', p.lost), true);
       if (!p.n) { ed.finishTool(p.locked || p.dyn ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
       applyReplace(ed, p, t('Blok değiştir: {from} → {to}', { from, to }));
       ed.finishTool(tn('{n} ekleme değiştirildi: {from} → {to}', p.n, { from, to }));
@@ -293,7 +300,7 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
     if (o.source === 'objects') { noteErased(ed.doc, ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT'))); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
     msg(ed, t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }));
   };
-  str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, md.name), (f0) => {
+  str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, drawingName(md)), (f0) => {
     const file = wblockFileName({ source: 'block', name: f0.trim().split(/[\\/]/).pop().replace(/\.(dxf|dwg|vcad)$/i, '') });
     str(ed, tl, title, t('Var olan bloğun adını girin (=: dosya adıyla aynı blok, *: tüm çizim)'), t('yeni çizim tanımla'), (s) => {
       if (s === '*') { write(file, { source: 'all' }); return; }

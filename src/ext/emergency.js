@@ -22,17 +22,18 @@ import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import {
   rulesTable, validateRules, parseRulesJson, DEFAULT_RULES, normEmergency, emergencyTypes, sampleEmergencyType, evalRoute, antiPanic, highRisk,
   emphasisCheck, glareCheck, signCoverage, signDistance, durationCheck, typeRa, toFindings, summaryLine, toPts, routeSamples,
-  EMPHASIS_KINDS, MODES, SUPPLIES, DISCLAIMER, SAMPLE_LABEL, fmtTr,
+  EMPHASIS_KINDS, MODES, SUPPLIES, DISCLAIMER, disclaimerOut, SAMPLE_LABEL, fmtTr, fmtO,
 } from '../light/emergency.js';
 import { resolveInstances, prepareScene } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { bulgePts } from '../geometry.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { DYNAMIC_SYMBOLS } from '../symbols.js';
+import { effName } from '../light/emergonly.js';
 import { validUid } from '../uid.js';
-import { t, tn, tOut } from '../i18n.js';
+import { t, tn, tOut, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { toOut } from '../i18nout.js';
 import { kararImi, sayi } from '../karar.js';
 
 export const LAYER = 'E-ACIL-HESAP';
@@ -168,7 +169,6 @@ export function tagEntities(doc, ids, tag, label = t('Acil aydınlatma etiketi')
 
 const YES = new Set(['1', 'E', 'EVET', 'Y', 'YES', 'X', 'TRUE', 'ACIL', 'ACİL']);
 const SIGN_RE = /ACIL_?YON|ACİL_?YÖN|EXIT|CIKIS|ÇIKIŞ|ISARET|İŞARET|SIGN/i;
-const effName = (e) => { const d = DYNAMIC_SYMBOLS.find((x) => x.name === e?.name); if (!d) return e?.name; const st = d.states.find(([n]) => n === e._state) || d.states[0]; return st[1]; };
 const attr = (e, tags) => { for (const a of e?.attribs || []) if (tags.includes(String(a?.tag || '').toUpperCase())) { const v = typeof a.text === 'object' ? a.text?.text : a.text; if (String(v ?? '').trim()) return String(v).trim(); } return null; };
 /** Ekleme acil armatür mü: VC_ACIL_AYD (dinamik armatürde "Acil" durumu dahil), ACIL özniteliği, _acil.k = 'lum' ya da blok adı */
 export function isEmergencyInsert(e) {
@@ -219,7 +219,7 @@ export function emergencyInstances(doc, types, P, toM, ents = modelEnts(doc)) {
     if (!kind) continue;
     const lums = luminairesFromInserts([e], 0, { blocks, classify: (x) => emKind(x, blocks) });
     for (const L of lums) {
-      const R = resolveInstances([L], { types, blockMap: {}, defaultType: P.defType || SAMPLE_ID, Hm: +P.Hm, toM, useElev: true });
+      const R = resolveInstances([L], { types, blockMap: {}, defaultType: P.defType || SAMPLE_ID, Hm: sayi(P.Hm) ?? NaN, toM, useElev: true });
       issues.push(...R.issues);
       for (const inst of R.instances) out.push({ ...inst, uid: validUid(e.uid) ? e.uid : null });
     }
@@ -272,7 +272,7 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
       const tl = sanitizeTag(e._acil);
       if (tl.k !== 'emphasis' || !e.insertionPoint) continue;
       const [x, y] = insXY(e);
-      pts.push({ x: x * toM, y: y * toM, kind: tl.t, az: tl.az ?? (faceDir(e) * 180) / Math.PI, label: tl.ad || `${EMPHASIS_KINDS[tl.t]} #${id}`, uid: validUid(e.uid) ? e.uid : null });
+      pts.push({ x: x * toM, y: y * toM, kind: tl.t, az: tl.az ?? (faceDir(e) * 180) / Math.PI, label: tl.ad || `${EMPHASIS_KINDS[tl.t]} #${id}`, labelOut: tl.ad || `${toOut(EMPHASIS_KINDS[tl.t])} #${id}`, uid: validUid(e.uid) ? e.uid : null });
     }
     if (pts.length) results.push(...emphasisCheck(scene, pts, { rules, measure: P.equipMeasure || null }));
   }
@@ -304,9 +304,23 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
     }
   }
   const findings = toFindings(results);
-  const res = { results, findings, instances, issues: [...errors, ...issues], types, rules, at: new Date().toISOString(), nLum: instances.length };
+  const res = { results, findings, instances, issues: [...errors, ...issues], types, rules, only, at: new Date().toISOString(), nLum: instances.length };
   st.last = res;
   return res;
+}
+
+/**
+ * Rapora girecek sonuç: denetim GÜNCEL çizimde ve BÜTÜN ölçütlerle yeniden çalıştırılır. Silinen armatürle eski "uygun" yazılmaz;
+ * yalnız bir ölçütü denetleyen son komut (KACISYOLU) yetersiz alanları rapordan düşürmez. Yeniden açılan dosyada son denetim yoktur:
+ * etiketli nesne varsa ilk kez denetlenir. Etiket de denetim de yoksa null.
+ */
+export function currentLast(doc = modelDoc()) {
+  if (!doc?.items) return null;
+  const last = docState(doc).last;
+  if (!last?.results && !modelEnts(doc).some(([, e]) => sanitizeTag(e._acil))) return null;
+  const now = analyze(doc);
+  if (!now.results.length && last?.results?.length) docState(doc).last = last; // denetlenen nesneler silindi: bölüm rapordan sessizce düşmez
+  return now;
 }
 
 /** Güvenlik işaretleri: _acil.k = 'sign' etiketli ya da adı işaret kalıbına uyan eklemeler */
@@ -398,7 +412,7 @@ export function markerEntities(res, toM, { textH = 0.15 } = {}) {
     if (c.ok !== false || !c.at) continue; // denetlenemeyen (null) nokta "başarısız" diye işaretlenmez
     const x = c.at.x / toM, y = c.at.y / toM;
     ents.push({ type: 'CIRCLE', layer: LAYER, colorIndex: 1, [MARKER_FLAG]: 1, center: { x, y, z: 0 }, radius: r0 });
-    ents.push({ type: 'TEXT', layer: LAYER, colorIndex: 1, [MARKER_FLAG]: 1, text: `${c.label}: ${fmtTr(c.value, 2)}`, startPoint: { x: x + r0 * 1.2, y, z: 0 }, endPoint: { x: x + r0 * 1.2, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
+    ents.push({ type: 'TEXT', layer: LAYER, colorIndex: 1, [MARKER_FLAG]: 1, text: `${c.labelOut ?? c.label}: ${fmtO(c.value, 2)}`, startPoint: { x: x + r0 * 1.2, y, z: 0 }, endPoint: { x: x + r0 * 1.2, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
   }
   return ents;
 }
@@ -512,7 +526,7 @@ function formDialog(title, fields, note = '') {
 function guard(ed, fn) {
   return Promise.resolve().then(fn).catch((err) => { console.error(err); say(ed, `EN 1838: ${err.message}`, true); });
 }
-const NOTE = t('{DISCLAIMER} Sınırlar src/rules/en1838.json (EN 1838:2013 değerleri; 2024 farkları doğrulanmalı) — ACILKURAL ile kendi tablonuzu yükleyin.', { DISCLAIMER });
+const NOTE = t('{DISCLAIMER} Sınırlar EN 1838 (EN 1838:2013 değerleri; 2024 farkları doğrulanmalı) — ACILKURAL ile kendi tablonuzu yükleyin.', { DISCLAIMER });
 
 registerCommand(['KACISYOLU', 'KAÇIŞYOLU', 'ESCAPEROUTE', 'EMROUTE'], 'em_route');
 registerAction('em_route', (ed) => guard(ed, async () => {
@@ -544,7 +558,7 @@ registerAction('em_highrisk', (ed) => guard(ed, async () => {
     { key: 'Etask', label: t('Görevin gerekli bakımlı aydınlık düzeyi E_görev [lx]'), value: P.Etask },
     { key: 'wp', label: t('Görev düzlemi yüksekliği [m]'), value: P.wp },
     { key: 'name', label: t('Ad (isteğe bağlı)'), value: '' },
-  ], t('Gerekli: max({oran_gorev} % · E_görev; {min_lx} lx), {v} ≥ {uo_min} (tanım doğrulanmadı), tepki {tepki_s} s. {NOTE}', { oran_gorev: R.oran_gorev * 100, min_lx: R.min_lx, v: R.uo_tanim === 'ort' ? t('U0 = Emin/Ē') : 'Emin/Emax', uo_min: R.uo_min, tepki_s: R.tepki_s, NOTE }));
+  ], t('Gerekli: max(%{oran_gorev} · E_görev; {min_lx} lx), {v} ≥ {uo_min} (tanım doğrulanmadı), tepki {tepki_s} s. {NOTE}', { oran_gorev: R.oran_gorev * 100, min_lx: R.min_lx, v: R.uo_tanim === 'ort' ? t('U0 = Emin/Ē') : 'Emin/Emax', uo_min: R.uo_min, tepki_s: R.tepki_s, NOTE }));
   if (v) cmdArea(ed, ids, 'highrisk', v);
 }), { needsSel: true });
 
@@ -566,7 +580,7 @@ registerAction('em_signs', (ed) => guard(ed, async () => {
   if (!ids.length) { cmdSigns(ed, []); return; }
   const v = await formDialog(t('Güvenlik işaretleri (EN 1838 5)'), [
     { key: 'h', label: t('İşaret (piktogram) yüksekliği h [m]'), value: P.signH },
-    { key: 'illum', label: t('Aydınlatma'), value: P.signIllum, type: 'select', options: [['ic', t('İçten aydınlatmalı (Z = {z_ic})', { z_ic: S.z_ic })], ['dis', t('Dıştan aydınlatmalı (Z = {z_dis})', { z_dis: S.z_dis })]] },
+    { key: 'illum', label: tc('işaret', 'Aydınlatma'), value: P.signIllum, type: 'select', options: [['ic', t('İçten aydınlatmalı (Z = {z_ic})', { z_ic: S.z_ic })], ['dis', t('Dıştan aydınlatmalı (Z = {z_dis})', { z_dis: S.z_dis })]] },
   ], t('Görüş mesafesi d = Z · h; seçili bloklar işaret olarak etiketlenir ve her kaçış yolu merkez hattının işaretlerce görülüp görülmediği denetlenir (duvar katmanları: {wallLayers}). {NOTE}', { wallLayers: P.wallLayers, NOTE }));
   if (v) {
     cmdSigns(ed, ids, v);
@@ -690,14 +704,15 @@ export function setUserRules(doc, text) {
 // ---------------------------------------------------------------- rapor
 
 registerReportSection((D) => {
-  const last = docState(modelDoc()).last;
-  if (!last?.results?.length) return;
+  const last = currentLast(), old = docState(modelDoc()).last;
+  if (!last?.results?.length && !old?.results?.length) return;
   D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
-  D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + last.rules.surum + '.', 9);
+  if (!last?.results?.length) { D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: 'ACILDENETIM' }), 9, { bold: true }); return; }
+  D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + tOut(last.rules.surum) + '.', 9);
   for (const r of last.results) { const tl = summaryLine(r); if (tl) D.para(tl, 8.5); }
-  for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: kararImi(g.ok) }), 8.5);
+  for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtO(g.h), Imax: fmtO(g.Imax, 0), limit: fmtO(g.limit, 0), v: kararImi(g.ok) }), 8.5);
   // eksik girdiler ve denetlenemeyen ölçütler raporda da adıyla yazılır (süre, acil akı, Ra, örnek fotometri)
   for (const f of toFindings(last.results, { out: true }).filter((x) => x.severity === 'unchecked' || x.code === 'EM.SURE' || x.code === 'EM.ORNEK')) D.para(`${f.severity === 'unchecked' ? '? ' : ''}${f.message}`, 8.5);
-  for (const x of (last.issues || []).slice(0, 20)) D.para(`⚠ ${x}`, 8.5);
-  D.para(tOut('Not: ') + DISCLAIMER, 8.5, { color: '0.3 0.3 0.35' });
+  for (const x of (last.issues || []).slice(0, 20)) D.para(`⚠ ${toOut(x)}`, 8.5);
+  D.para(tOut('Not: ') + disclaimerOut(), 8.5, { color: '0.3 0.3 0.35' });
 });

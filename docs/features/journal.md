@@ -22,7 +22,7 @@
 | `GUNLUK` | `GÜNLÜK`, `JOURNAL`, `OPLOG` | Paleti günlük bölümünde açar. |
 | `-GUNLUK` | `-GÜNLÜK`, `-JOURNAL` | `[Aç(ON)/Kapat(OFF)/Kullanıcı(U)/Dışa aktar(E)/Temizle(C)]` |
 
-Araçlar menüsünde de iki öğe var: "Sürüm kaydet…" ve "Geçmiş".
+**Araçlar → Karşılaştır ve sürümler** ve **Dosya → Çizim yardımcıları** menülerinde de iki öğe var: "Sürüm kaydet…" ve "Geçmiş: sürümler ve işlem günlüğü".
 
 **Sistem değişkenleri** (`SETVAR`, LISP `getvar`/`setvar`):
 - `VCJOURNAL`: 1 açık (varsayılan), 0 kapalı. Tarayıcıda saklanır.
@@ -136,7 +136,7 @@ const off = api.onChange((ev) => { /* {kind, label, space, added, modified, dele
 - `opUidSummary(op, kind)`: adımı UID listelerine çevirir.
 
 ## Sınırlar ve notlar
-- **Tek kullanıcı, yerel.** Çok kullanıcılı birleştirme (CRDT; Yjs ya da Automerge) Dalga 5 işidir. Günlük biçimi, anahtarları belge UID'si olacak biçimde buna hazırlandı.
+- **Tek kullanıcı, yerel.** Sürümler ve kalıcı günlük bu cihazda saklanır. Çok kullanıcılı birleştirmenin altyapısı `src/collab/` içindedir ([collab-model](collab-model.md), [collab-binding](collab-binding.md), [collab-transport](collab-transport.md)), ama programda ortak oturum açan bir komut ya da pencere henüz yoktur.
 - **Tarayıcı deposu temizlenince** sürümler ve kalıcı günlük silinir. Depo kullanılamazsa (ör. gizli pencere) palet uyarır ve her şey yalnız oturum boyunca tutulur.
 - **Doğrulama yüzeyseldir.** `type` alanı için yalnız biçim denetlenir. Nesne alanlarının anlamı (ör. geçerli geometri) çağıranın sorumluluğundadır. Kilitli katmanlar API'yi engellemez.
 - **Komut adı yaklaşıktır.** Tutamaç düzenlemesi gibi komutsuz değişikliklerde son komut görünebilir.

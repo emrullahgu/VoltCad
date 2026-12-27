@@ -15,6 +15,7 @@
 // Koordinat: IFC metre = (çizim − öteleme) · s; s = çizim birimi başına metre (ya da içe aktarılmış IFC modelinin
 // yerleşiminin tersi, federasyon). Z kat tabanına göredir (kat kotu ayrıca IfcBuildingStorey yerleşimindedir).
 import { insXY, planAngle } from '../ocs.js';
+import { isMccbRow, isMccbMain } from '../selectivity.js';
 import { worldVerts } from '../geometry.js';
 import { symbolInfo, getAttr, parsePowerW, LINYE_LAYER, circuitOfRoute, routeLabels } from '../electrical.js';
 import { effectiveBlockName, getTag } from '../devtag.js';
@@ -305,16 +306,18 @@ export function collectExport(doc, o = {}) {
       const rowOf = (no) => res?.rows?.find((r) => String(r.no) === String(no)) || null;
       const devs = [];
       const dev = (role, pre, p, name, circuitKey = null) => devs.push({ role, pre, p, name, circuitKey });
+      const mccb = (c, In) => isMccbRow({ In, devKind: c?.devKind });
+      const cb = (c, In, def) => (mccb(c, In) ? { mccb: true } : { curve: c?.curve || def }); // kompakt şalterin B/C/D eğrisi yoktur
       const mainIn = +pn.mainIn > 0 ? +pn.mainIn : res?.main || null;
-      dev('main', 'CIRCUITBREAKER', { ratedCurrent: mainIn, poles: 3, ratedVoltage: +pn.U || 400, icn: +pn.Icn || null, catalogId: pn.mainCatalogId || null }, tOut('{name} ana şalter', { name: pn.name }));
+      dev('main', 'CIRCUITBREAKER', { ratedCurrent: mainIn, ...(isMccbMain(pn, mainIn) ? { mccb: true } : {}), poles: 3, ratedVoltage: +pn.U || 400, icn: +pn.Icn || null, catalogId: pn.mainCatalogId || null }, tOut('{name} ana şalter', { name: pn.name }));
       if (+pn.mainRcd > 0) dev('mainrcd', 'RESIDUALCURRENTCIRCUITBREAKER', { sensitivity: +pn.mainRcd / 1000, poles: 4, ratedVoltage: +pn.U || 400 }, tOut('{name} ana KAK {mA} mA', { name: pn.name, mA: +pn.mainRcd }));
       for (const c of pn.circuits || []) {
         const r = rowOf(c.no);
         const In = +c.In > 0 ? +c.In : r?.InUsed || null;
         const three = c.phase === '3F';
         const ck = `${pn.name}/${c.no}`;
-        dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, curve: c.curve || 'B', icn: +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
-          `${pn.name}-${c.no} ${c.curve || 'B'}${In || ''} A`, ck);
+        dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, ...cb(c, In, 'B'), icn: +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
+          `${pn.name}-${c.no} ${mccb(c, In) ? 'MCCB ' : c.curve || 'B'}${In || ''} A`, ck);
         if (c.rcd) {
           const idn = +c.rcdIdn > 0 ? +c.rcdIdn : 30;
           dev(`rcd:${c.no}`, 'RESIDUALCURRENTCIRCUITBREAKER', { sensitivity: idn / 1000, poles: three ? 4 : 2, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, circuit: ck, circuitNo: String(c.no), panel: pn.name, rcdType: c.rcdType || 'A' },
@@ -324,7 +327,7 @@ export function collectExport(doc, o = {}) {
       for (const child of project.list.filter((q) => q.parent === pn.name)) {
         const r = rowOf(`→${child.name}`);
         const In = +child.feeder?.In > 0 ? +child.feeder.In : r?.InUsed || null;
-        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, curve: child.feeder?.curve || 'C', panel: pn.name, circuit: `${pn.name}/→${child.name}` }, tOut('{name} → {child} besleme şalteri', { name: pn.name, child: child.name }));
+        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, ...cb(child.feeder, In, 'C'), panel: pn.name, circuit: `${pn.name}/→${child.name}` }, tOut('{name} → {child} besleme şalteri', { name: pn.name, child: child.name }));
       }
       // gövde: panonun içinde DIN modülleri sırası (yer tutucu)
       const [bw] = BOX.board;
@@ -337,8 +340,8 @@ export function collectExport(doc, o = {}) {
         const key = uniqueKey(`${board.key}:${d.role}`);
         items.push({
           key, uid: null, cls: 'IfcProtectiveDevice', pre: d.pre, name: d.name, desc: d.pre === 'CIRCUITBREAKER' ? tOut('Devre kesici') : tOut('Kaçak akım koruma'),
-          typeKey: `IfcProtectiveDevice|${d.pre}|${d.p.curve || ''}${d.p.ratedCurrent || ''}${d.p.sensitivity ? `|${d.p.sensitivity}` : ''}`,
-          typeName: d.pre === 'CIRCUITBREAKER' ? tOut('Devre kesici {spec}', { spec: `${d.p.curve || ''}${d.p.ratedCurrent ? ` ${d.p.ratedCurrent} A` : ''}`.trim() }).trim() : tOut('KAK {mA} mA', { mA: Math.round((d.p.sensitivity || 0) * 1000) }),
+          typeKey: `IfcProtectiveDevice|${d.pre}|${d.p.mccb ? 'MCCB' : d.p.curve || ''}${d.p.ratedCurrent || ''}${d.p.sensitivity ? `|${d.p.sensitivity}` : ''}`,
+          typeName: d.pre === 'CIRCUITBREAKER' ? tOut('Devre kesici {spec}', { spec: `${d.p.mccb ? 'MCCB' : d.p.curve || ''}${d.p.ratedCurrent ? ` ${d.p.ratedCurrent} A` : ''}`.trim() }).trim() : tOut('KAK {mA} mA', { mA: Math.round((d.p.sensitivity || 0) * 1000) }),
           at: [board.at[0] + lx * ca, board.at[1] + lx * sa, board.at[2] + lz], rot: board.rot,
           body: board.body ? { kind: 'box', dx: mw, dy: md, dz: mh, z0: -mh / 2 } : null, parent: board.key, circuit: d.circuitKey,
           p: { source: tOut('VoltCAD pano cetveli'), reference: d.p.catalogId || null, ...d.p },

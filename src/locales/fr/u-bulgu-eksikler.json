@@ -1,0 +1,4 @@
+{
+  "Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir": "Type du disjoncteur général : au-dessus de 125 A, toujours un disjoncteur à boîtier moulé (IEC 60947-2) ; en dessous, choisir MCB (IEC 60898-1) ou MCCB",
+  "Seçimde boyu ölçülebilen nesne yok; kablo güzergâhı olarak çizgi, polyline, yay ya da daire seçin": "La sélection ne contient aucun objet dont la longueur est mesurable ; sélectionnez une ligne, une polyligne, un arc ou un cercle comme tracé du câble"
+}

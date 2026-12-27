@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "Externe Referenzen werden nur mit ihrem Dateipfad geschrieben, ihr Inhalt wird nicht in die Datei übernommen: {list}. Wird der Inhalt benötigt, binden Sie sie zuerst (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "die Zeichnung hat keine Einheit, die Trassenlängen wurden nicht in die Liste übernommen: Wählen Sie die Einheit mit UNITS und aktualisieren Sie erneut oder geben Sie L von Hand ein",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "Die Zeichnung hat keine Einheit: Kanal- / Rohrlängen wurden mit 1 Einheit = 1 mm geschrieben; wählen Sie die Einheit mit UNITS",
+  "DİKKAT: {text}.": "ACHTUNG: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "die alte Trasse ohne Symbole wurde gelöscht und neu gezeichnet (rückgängig: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Extern referenzierte Zeichnungen wurden nicht als Material gezählt: {list}. Die darin enthaltenen Symbole fehlen in dieser Mengenermittlung.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ACHTUNG: Symbole auf Layern, deren Name auf Bestand oder Demontage hinweist, wurden mitgezählt: {list}. Ziehen Sie sie ab, wenn es kein neues Material ist.",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "Die Einheit von \"{name}\" hat sich geändert ({v} → {v1}); der Einfügemaßstab blieb gleich. Erscheint der Plan in falscher Größe, skalieren Sie die Einfügung mit SCALE um den Faktor {k}.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "Externe Referenz wurde zu einem gewöhnlichen Block: {list}",
+  "{n} sembol linye güzergâhının dışında": "{n} Symbol(e) außerhalb der Leitungstrasse",
+  "güzergâh pano sembolüne varmıyor": "die Trasse erreicht das Verteilersymbol nicht",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L ist nicht die tatsächliche Leitungslänge; Trasse mit DEVRE neu zeichnen)",
+  "Güzergâhın uğramadığı semboller": "Von der Trasse nicht erreichte Symbole",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Die vom Programm gezeichneten Trassen erreichen alle Symbole ihrer Stromkreise.",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "Stromkreise, deren Symbole abseits ihrer Trasse liegen ({list}): L ist ungültig, zeichnen Sie die Trasse mit DEVRE neu"
+}

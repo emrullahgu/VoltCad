@@ -8,7 +8,7 @@ import { toOut, clauseOut, dateOut } from './i18nout.js';
 const RGB = { error: '0.75 0.1 0.1', dimfail: '0.75 0.3 0.05', warning: '0.65 0.45 0', info: '0.4 0.4 0.45', unchecked: '0.45 0.35 0.75' };
 const ST_RGB = { pass: '0.1 0.5 0.2', fail: '0.75 0.1 0.1', warn: '0.65 0.45 0', info: '0.4 0.4 0.45', skip: '0.55 0.55 0.6', off: '0.55 0.55 0.6' };
 const stLabel = () => ({ pass: tOut('UYGUN'), fail: tOut('HATA'), warn: tOut('UYARI'), info: tOut('BİLGİ'), skip: tOut('UYGULANMADI'), off: tOut('KAPALI') });
-const sevLabel = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Denetlenemedi') });
+const sevLabel = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Kontrol edilemedi') });
 
 /**
  * meta: {project, file, date, user, maxRows (varsayılan 600)}
@@ -55,6 +55,6 @@ export async function buildPrecheckPdf(res, meta = {}) {
     }
   } else D.para(res.status === 'ready' ? tOut('Bulgu yok.') : statusText(res), 9.5);
   for (const e of res.errors || []) D.para(tOut('{code} çalıştırılamadı: {msg}', { code: e.code, msg: e.message }), 8, { color: RGB.warning });
-  D.para(tOut('Ön kontrol VoltCAD\'in önerdiği kural listesidir; dağıtım şirketinin ya da belediyenin resmî kontrol listesinin yerini tutmaz ve onay garantisi vermez. Hesap uygunluğu pano cetveli ve ağ kural paketleriyle (KURALDENETIM) denetlenir. Ayrıntı: VoltCAD belgeleri, docs/features/precheck.md.'), 7.5, { color: '0.4 0.4 0.45' });
+  D.para(tOut('Ön kontrol VoltCAD\'in önerdiği kural listesidir; dağıtım şirketinin ya da belediyenin resmî kontrol listesinin yerini tutmaz ve onay garantisi vermez. Hesap uygunluğu pano cetveli ve ağ kural paketleriyle (KURALDENETIM) denetlenir.'), 7.5, { color: '0.4 0.4 0.45' });
   return D.build();
 }

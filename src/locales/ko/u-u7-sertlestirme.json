@@ -61,10 +61,10 @@
   "Kurulum onayı bekleniyor…": "설치 확인 대기 중…",
   "Kurulum onayı bekleniyor": "설치 확인 대기 중",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "다운로드 또는 설치가 진행 중입니다. 완료될 때까지 기다리십시오.",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "other": "도면이 불완전하게 표시됩니다: 블록 참조 {n}개가 확장 한도를 초과했습니다({names})."
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "불완전한 출력: 블록 참조 {n}개가 확장 한도에서 잘림",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "불완전한 출력: 블록 참조 {n}개가 확장 한도에서 잘림",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "플롯, 이미지 및 3D 출력도 불완전하게 됩니다. 객체 데이터는 손실되지 않습니다. 도면을 저장하면 블록이 그대로 기록됩니다.",
   "{n} nesne seçildi": {
     "other": "객체 {n}개 선택됨"

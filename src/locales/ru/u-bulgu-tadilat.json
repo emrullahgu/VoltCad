@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "Внешние ссылки записываются только с путём к файлу, их содержимое в файл не входит: {list}. Если содержимое нужно, сначала внедрите их (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "у чертежа не заданы единицы, длины трасс не перенесены в таблицу: выберите единицы командой UNITS и обновите ещё раз либо введите L вручную",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "У чертежа не заданы единицы: длины лотков / труб записаны из расчёта 1 единица = 1 мм; выберите единицы командой UNITS",
+  "DİKKAT: {text}.": "ВНИМАНИЕ: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "старая трасса без символов удалена, построена новая (отмена: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Чертежи внешних ссылок не учтены как материал: {list}. Символов из них в этой ведомости нет.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ВНИМАНИЕ: учтены и символы на слоях, название которых указывает на существующие или демонтируемые установки: {list}. Вычтите их, если это не новый материал.",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "Единицы файла \"{name}\" изменились ({v} → {v1}); масштаб вставки остался прежним. Если план отображается не в том размере, измените масштаб вставки в {k} раз командой SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "Внешняя ссылка превратилась в обычный блок: {list}",
+  "{n} sembol linye güzergâhının dışında": "символов вне трассы группы: {n}",
+  "güzergâh pano sembolüne varmıyor": "трасса не доходит до символа щита",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L не равна фактической длине линии; начертите трассу заново командой DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Символы, до которых не доходит трасса",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Трассы, начерченные программой, проходят через все символы своих групп.",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "цепи, символы которых находятся вдали от трассы ({list}): L недействительна, постройте трассу заново командой DEVRE"
+}

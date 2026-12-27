@@ -74,7 +74,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 ### Düzenleme neden yapılamaz (iki katman)
 
 1. **Pakette yok.** `src/main.js` eklentileri `import.meta.glob('./ext/*.js', { eager: true })` ile yükler.
-   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, 116 eklentiyi dışlayan olumsuz desenli bir glob'a çevirir
+   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, `VIEWER_EXCLUDED_EXT` listesindeki eklentileri dışlayan olumsuz desenli bir glob'a çevirir
    (yapay zekâ ajanı, hesap / lisans / bulut / güncelleme, elektrik / aydınlatma / güneş hesapları, dizi / ötele / akıllı ölçü gibi çizim araçları, DWG ve
    3B dışa aktarma, otomatik kayıt…). Dışlama ölçütü testlidir (`tests/web-viewer.test.js`):
    - dışlanan modülün kaydettiği her komut inceleme modunda **yasaktır**; izinli (görüntüleme) komut taşıyan modül
@@ -89,7 +89,8 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
      dosya pakete girmişse **derleme durur**;
    - `public/legal/` (ücretli ürünün satış sözleşmesi ve KVKK sayfaları) çıktıya ve çevrimdışı önbellek planına girmez
      (`VIEWER_EXCLUDED_PUBLIC`): görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir.
-   Kısıt çözücüsü (PlaneGCS) de pakete girmez. PWA çekirdeği 5 MB'ın altındadır (ham). 3B görünümün çizim motoru ayrı gruptadır: ilk 3B kullanımında ya da *Çevrimdışı kullanım* penceresinden iner. İlk ziyaret için
+   Kısıt çözücüsü (PlaneGCS), elektrik hesap raporu (yasak `RAPOR` komutu), harmonik / koruma / yıldırım kural paketleri (yalnız orada yasak olan `KURALDENETIM` çalıştırır) ve hiçbir
+   parçanın başvurmadığı işçi dosyaları da pakete girmez. PWA çekirdeği 5 MB'ın altındadır (ham). 3B görünümün çizim motoru ayrı gruptadır: ilk 3B kullanımında ya da *Çevrimdışı kullanım* penceresinden iner. İlk ziyaret için
    çekirdek ve en büyük dil kataloğu toplamı yaklaşık 1,9 MB (gzip). DWG/DXF işçisi ve WASM (8,4 MB ham),
    pdf.js ve dil katalogları ilk kullanımda iner. Ölçüm `pwa-plan.json` dosyasındadır.
 

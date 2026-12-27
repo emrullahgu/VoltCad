@@ -1,0 +1,8 @@
+{
+  "Yazım: ondalık ayırıcı nokta, bağımsız değişken ayırıcı virgül (=IF(3>2,\"a\",\"b\")). İşlev adları İngilizce ya da Türkçe yazılabilir. Aynı yazım VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "Запись: десятичная точка, запятая как разделитель аргументов (=IF(3>2,\"a\",\"b\")). Имена функций можно вводить на английском или турецком языке. Та же запись используется в формулах ячеек и вычисляемых столбцов таблицы VERITABLO.",
+  "Beklenmeyen karakter '{ch}' (konum {pos})": "Неожиданный символ '{ch}' (позиция {pos})",
+  "Bilinmeyen fonksiyon: {name}": "Неизвестная функция: {name}",
+  "Beklenmeyen '{ch}' (konum {pos})": "Неожиданное '{ch}' (позиция {pos})",
+  "Fazla simge '{ch}' (konum {pos})": "Лишний символ '{ch}' (позиция {pos})",
+  "Bozuk ifade": "Некорректное выражение"
+}

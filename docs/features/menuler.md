@@ -4,9 +4,9 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Ne var
 
-- **Menü çubuğu**: Dosya, Düzen, Görünüm, Ekle, Biçim, Araçlar, Çiz, Ölçü, Değiştir, Parametrik, Elektrik, Hesap, Pencere, Yardım. Her satırda komut adı ve varsa kısayol yazar. Fare, ok tuşları, Enter ve Esc ile gezilir. Çubuğun sağındaki klavye düğmesi tuş ipuçlarını açar.
+- **Menü çubuğu**: Dosya, Düzen, Görünüm, Ekle, Biçim, Araçlar, Çiz, Ölçü, Değiştir, Parametrik, Elektrik, Hesap, Pencere, Yardım. Her satırda komut adı ve varsa kısayol yazar. Fare, ok tuşları, Enter ve Esc ile gezilir. Çubuğun sağındaki klavye düğmesi tuş ipuçlarını açar. Menü çubuğu kapalıyken (`MENUBAR` = 0) ve dar ekranlı dokunmatik kabukta üst çubukta **Araçlar ▾** düğmesi görünür; eklenti komutlarının hepsini tek listede verir. Üst çubuktaki **Dışa aktar ▾** düğmesi menü çubuğu açıkken de durur.
 - **Şerit**: Giriş, Ekle, Açıklama, Parametrik, Görünüm, Yönet, Çıktı, Elektrik, Hesap, Aydınlatma, GES. Dar pencerede paneller sağdan başlayarak önce yalnız simgeye, sonra tek düğmeye iner.
-- **Bağlamsal sekmeler**: tarama, yazı, ölçü, kılavuz, polyline, blok, dizi, tablo, resim ve dış referans seçilince; blok düzenleyici açıkken; paftada (görünüm penceresi). Alanlar Özellikler paletiyle aynı tanımı ve aynı yazma yolunu kullanır: tek geri alma adımı, kilitli katman atlanır.
+- **Bağlamsal sekmeler**: tarama, yazı, ölçü, kılavuz, polyline, blok, dizi, tablo, resim, PDF altlığı ve dış referans seçilince; blok düzenleyici açıkken; paftada (görünüm penceresi). Alanlar Özellikler paletiyle aynı tanımı ve aynı yazma yolunu kullanır: tek geri alma adımı, kilitli katman atlanır.
 - **Şerit durumları**: tam, panel düğmeleri, yalnız sekmeler (sekmeye tık şeridi geçici açar), kapalı. Sekmeye çift tık ya da sağdaki ok ile değişir. Sağ tık: sekme ve panelleri göster / gizle.
 - **Uygulama menüsü** (logo): dosya işleri, son dosyalar ve bütün komutlarda arama. Sonuçta komutun menüdeki yeri yazar.
 - **Zengin ipucu**: ad, kısa yardım, komut adı, kısayol.
@@ -22,7 +22,7 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 - **Paletler**: Esc odağı çizime verir ve kayarak açılan paleti kapatır. Yarım yazılmış alanda Esc yazılanı uygulamaz; Enter ile uygulanan değerden ya da listeden seçimden sonra Esc yine çizime döner. Klavyeyle kapatılan son paletten odak çizime geçer.
 - **F6 / Shift+F6** (masaüstü): üst çubuk, menü ve şerit, araç çubuğu, çizim, paletler, ray, komut satırı ve durum çubuğu arasında geçer. Tarayıcıda F6 tarayıcınındır.
 - **Enter / Boşluk**: Tab ya da oklarla gelinen düğmeye basar. Fareyle tıklanan düğmede son komutu yineler. Komut sürerken de menüde ve klavyeyle gelinen düğmede Tab ile oklar arayüzündür, dinamik giriş ve yakalama adayları araya girmez.
-- **Pencereler**: metin kutusunda Enter birincil düğmeye (Tamam) basar. Tabloda, arama kutusunda ve yalnız Kapat düğmesi olan hesap / rapor pencerelerinde yazılanı uygular, pencere açık kalır. LISP / DCL pencereleri kendi kuralını kullanır. Şeritten açılan pencere kapanınca odak çizime döner.
+- **Pencereler**: metin kutusunda Enter birincil düğmeye (Tamam) basar. Tabloda, arama kutusunda ve yalnız Kapat düğmesi olan hesap / rapor pencerelerinde yazılanı uygular, pencere açık kalır. LISP / DCL pencereleri kendi kuralını kullanır. Şeritten açılan pencere kapanınca odak çizime döner. Yeni ad kutularında (stil, süzgeç, görünüm, ölçek, takma ad, hesap sütunu) Enter kutunun yanındaki düğmeye (Yeni, Ekle, Kaydet) basar. Pencere içinden sorulan onaydan sonra pencere yazılanlarla geri gelir.
 - **Ekran okuyucu**: iletiler ve komut istemi okunur; durum çubuğu ile araç düğmelerinin açık / kapalı olduğu bildirilir.
 
 ## Dar pencere ve yüksek ölçekleme

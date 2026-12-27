@@ -1,6 +1,6 @@
 # Geri alma: bellek bütçesi (UNDOMEM) ve UNDO seçenekleri
 
-**Dosyalar:** `src/undomem.js` (saf mantık: bellek kestirimi, bütçe, BEgin/End, Mark/Back, Control, seçenek ayrıştırma), `src/ext/undo.js` (UNDO / UNDOMEM istemleri, LISP `getvar`/`setvar`), `tests/undomem.test.js`. Çekirdekte küçük kancalar: `document.js` `commit()` (200 adım sınırı yerine `trimUndo`), `cmdengine.js` (LISP/betik `UNDO` seçenekleri), `editor.js` (yazılan `UNDO` seçenekli isteme gider), `main.js` (Ctrl+Z ve araç çubuğu düğmesi tek adımlık `U` çalıştırır).
+**Dosyalar:** `src/undomem.js` (saf mantık: bellek kestirimi, bütçe, BEgin/End, Mark/Back, Control, seçenek ayrıştırma), `src/ext/undo.js` (UNDO / UNDOMEM istemleri, LISP `getvar`/`setvar`), `tests/undomem.test.js`. Çekirdekte küçük kancalar: `document.js` `commit()` (200 adım sınırı yerine `trimUndo`), `cmdengine.js` (LISP/betik `UNDO` seçenekleri), `editor.js` (yazılan `UNDO` seçenekli isteme gider), `main.js` (Ctrl+Z, araç çubuğu, menü ve dokunmatik düğmeler `undoKey` çağırır: `src/cmdundo.js`).
 
 ## Ne değişti
 - **200 adım sınırı kalktı.** Geri alma geçmişi artık adım sayısıyla değil, **bellek bütçesiyle** sınırlıdır (varsayılan **256 MB**). Bütçe aşılmadıkça hiçbir adım atılmaz; 650 adımlık bir oturum baştan sona geri alınır ve yinelenir (test edildi).
@@ -8,15 +8,18 @@
 - Geri al / yinele anlamı değişmedi: aynı adım nesneleri, aynı sıra; yeni bir işlem yinele yığınını boşaltır.
 - **Bir komut = bir adım** (`src/cmdundo.js`): on parçalı ÇİZGİ, yinelenen ÖTELE / KOPYALA / KIRP tek `U` ile geri alınır; betikte ve LISP `command` çağrısında da öyledir. Komut sürerken adımlar ayrıdır: komutun **Geri al** seçeneği ve **Ctrl+Z** yalnız son adımı alır. Esc ile kesilen komut da tek adımdır. Komut sürerken pafta/çizim değişirse yalnız başladığı belgedeki adımlar birleşir.
 - `UNDO` komutu AutoCAD'deki gibi seçenek sorar; `U`, **Ctrl+Z** ve araç çubuğundaki düğme tek adım geri alır (eskisi gibi).
+- **Komut sürerken Ctrl+Z ve Geri al düğmeleri** etkin isteme `_U` yazmak gibidir: seçim isteminde son seçimi, komutun Geri al seçeneği varsa son adımı alır. Geri alınacak adım yoksa yalnız ileti verilir; önceki çizime dokunulmaz, komut kesilmez. Şeffaf KAYDIR (`'P`) sürerken basılırsa KAYDIR biter, dış komutun son adımı alınır. Seçeneği istem API'siyle vermeyen araç `undoStep()` tanımlar (false: adım yok). `tests/komut-istem-tablosu.test.js` bunu bütün komutlarda sınar.
+- **Denetim Bir** sınırı süren komutun parçalarını atmaz; komut bitince uygulanır (son adım bütün komutu kapsar). Açık grup (`BE`…`E`, LISP ifadesi) da tek adımdır: sınır grup kapanınca uygulanır. **Denetim Hiçbiri** iken komut içi Geri al, eklenen nesneleri siler; yapılamıyorsa nedenini söyler (betikte de).
+- `UNDO` sayısı 1 ya da daha büyük tam sayıdır; `.2`, `0`, `-1` reddedilir, istem açık kalır.
 
 ## Komutlar
 | Komut | İş |
 |---|---|
 | `U`, **Ctrl+Z** | Son işlemi geri alır |
-| `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler |
+| `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler. Komut sürerken çalışmaz: komut kesilmez, önceki çizim değişmez |
 | `UNDO`, `GERIAL` | Seçenekli geri alma (aşağıda) |
 | `OOPS`, `SILINENIGETIR` | Son SİL'in (betikteki SİL dahil; ya da BLOCK, BLOCKDLG, WBLOCK'un) sildiği nesneleri geri getirir. Aradaki işlemler kalır. Geometrik kısıtları geri getirmez (`src/oops.js`) |
-| `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (Araçlar menüsünde de var) |
+| `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (**Düzen** menüsünde de var) |
 
 OOPS, UNDO kapalıyken de çalışır. Yeni çizim yüklenince son silme kaydı temizlenir. Arada yeniden adlandırılan katmandaki nesne yeni ada döner; katmanı ya da blok tanımı temizlenen (PURGE) nesne geri gelmez, sayısı bildirilir. Sınırı sonradan silinen tarama biçimini korur ve ilişkisiz döner. UNDO açıkken OOPS tek adımdır. UNDO grubu, LISP ya da çok parçalı komut içindeki SİL de aynı kurala uyar: grup geri alınınca OOPS gruptan önceki silmeye döner. SİL işlemini U ile geri almak geometrik kısıtları da özgün sıralarıyla geri getirir.
 
@@ -31,7 +34,7 @@ OOPS, UNDO kapalıyken de çalışır. Yeni çizim yüklenince son silme kaydı 
 | `M`, `ISARET` | Mark | Geçerli konuma işaret koyar |
 | `B`, `GERI` | Back | Son işarete kadar geri alır (işaret tüketilir). İşaret yoksa "HER ŞEY geri alınacak. Tamam mı?" diye sorar (`E`/Enter evet, `H` hayır) |
 | `C`, `DENETIM` → `A` / `N` / `O` | Control All / None / One | **Tümü**: normal. **Hiçbiri**: geri alma kapalı, geçmiş silinir. **Bir**: yalnız son adım tutulur. `Combine`/`Layer` karşılığı yoktur (bildirilir) |
-| `A`, `OTOMATIK` → `ON`/`OFF` | Auto | Kabul edilir, etkisi yok. Sürekli komutlarda (ÇİZGİ, KOPYALA, KIRP, ÖTELE, YUVARLA Çoklu) her tıklama ayrı adımdır; AutoCAD'de `U` komutun tümünü geri alır. Tek adım için `BE` … `E` kullanın |
+| `A`, `OTOMATIK` → `ON`/`OFF` | Auto | Kabul edilir, etkisi yok: her komut zaten tek geri alma adımıdır. Birden çok komutu tek adımda toplamak için `BE` … `E` kullanın |
 
 Türkçe karakterli yazımlar da (`BAŞLA`, `İŞARET`, `GERİ`, `HİÇBİRİ`) ve `_`/`.` önekleri (`_BE`, `_.UNDO`) kabul edilir.
 
@@ -75,4 +78,4 @@ Her geri alma adımı `{label, changes: [{id, before, after}], hooks}` biçimind
 - **IndexedDB'ye taşıma yapılmadı.** Çok büyük adımları diske yazmak geri almayı eşzamansız yapar; `doc.undo()` ve onu çağıran tüm komutlar (U, LISP, KIRP içi geri al…) eşzamanlıdır ve sonucu hemen bekler. Diskten okuma bitmeden Ctrl+Z'ye basılırsa adım uygulanamazdı; "kusursuz" davranışı riske atmamak için bütçe yalnız bellek içidir. Geçmiş oturumlar arasında kalıcı değildir (eskisi gibi).
 - `UNDO` Control **Combine** (yakınlaştırma birleştirme) ve **Layer** (katman işlemlerini birleştirme) karşılıksızdır; görünüm değişiklikleri zaten geri alma geçmişine girmez. **Auto** yalnız kabul edilir.
 - Control ayarı oturumluktur (AutoCAD'de de çizimle kaydedilmez); UNDOMEM ise saklanır.
-- AutoCAD'deki `MREDO` (çok adım yinele) ve geri alma geçmişi listesi yoktur.
+- Birden çok adım `MREDO` ile yinelenir ([komut-denetimi.md](komut-denetimi.md)); geri alma geçmişi listesi yoktur.

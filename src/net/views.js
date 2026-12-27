@@ -20,7 +20,7 @@
 //   Kâğıt: A3 → A2 → A1 → A0 (yatay) içinde ölçek 1'de sığan en küçüğü; A0'a sığmazsa küçültülür (ölçek < 1).
 import { natural, sourceKindOut, branchType } from './model.js';
 import { topology, switchState, modesOf, modeKindOut } from './opmodes.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 
 export const VIEWS_VERSION = 1;
 /** Görünüm türleri → katman */
@@ -56,7 +56,7 @@ export const PAPERS = Object.freeze([['A3', 420, 297], ['A2', 594, 420], ['A1', 
 export const GRID = Object.freeze({ col: 22, src: 0, lane: -32, bus: -48, row: 62, loadLen: 34, text: 2.5, margin: 15, title: 22 });
 
 const str = (v) => (v == null ? '' : String(v));
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
 /** Eski (v1) pafta anahtarı: ASCII dışı karakterler '_' — farklı kimlikler çakışabilir; yalnız eski paftaları bulmak için */
 export const pageKeyLegacy = (modeId) => str(modeId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'mod';
 /** FNV-1a 32 bit (onaltılık, 8 hane) */
@@ -424,7 +424,7 @@ export function modePage(M, mode, o = {}) {
       switchSymbol(D, x, y, segDir, open, open ? VIEW_COLORS.open : VIEW_COLORS.closed);
       const lab = stack('switch', id);
       const tx = segDir === 'v' ? x + 2.6 : x - 3, ty = segDir === 'v' ? y + 0.6 : y + 4.5;
-      if (open) D.text(tOut('AÇIK'), segDir === 'v' ? x - 2.6 : x, segDir === 'v' ? y - 0.8 : y - 4.5, 1.6, { color: VIEW_COLORS.open, ha: segDir === 'v' ? 2 : 1 });
+      if (open) D.text(tcOut('şalter', 'AÇIK'), segDir === 'v' ? x - 2.6 : x, segDir === 'v' ? y - 0.8 : y - 4.5, 1.6, { color: VIEW_COLORS.open, ha: segDir === 'v' ? 2 : 1 });
       lab.forEach((l, i) => D.text(l.t, tx, ty - i * 2.2, 1.7, { layer: l.layer }));
       const sw = M.switches.get(id);
       swRows.push({ id, label: sw?.label || id, role: sw?.role || '', state: states[j], explicit: mode.sw?.[id] != null, branch: b.id });
@@ -520,7 +520,7 @@ export function modePage(M, mode, o = {}) {
   paperD.text(tOut('Kapalı şalter'), lx + 8, ly, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly + 0.8, lx + 6, ly + 0.8, VIEW_COLORS.closed, ANTET_LAYER);
   paperD.text(tOut('Açık şalter'), lx + 8, ly - 3, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly - 2.2, lx + 6, ly - 2.2, VIEW_COLORS.open, ANTET_LAYER);
   paperD.text(tOut('Enerjisiz'), lx + 8, ly - 6, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly - 5.2, lx + 6, ly - 5.2, VIEW_COLORS.dead, ANTET_LAYER);
-  M.sources.forEach((sid, i) => { const y = ly - 9 - i * 3; paperD.line(lx, y + 0.8, lx + 6, y + 0.8, srcColor.get(sid), ANTET_LAYER); paperD.text(`${M.nodes.get(sid).name} beslemesi`, lx + 8, y, 1.8, { layer: ANTET_LAYER }); });
+  M.sources.forEach((sid, i) => { const y = ly - 9 - i * 3; paperD.line(lx, y + 0.8, lx + 6, y + 0.8, srcColor.get(sid), ANTET_LAYER); paperD.text(tOut('{name} beslemesi', { name: M.nodes.get(sid).name }), lx + 8, y, 1.8, { layer: ANTET_LAYER }); });
 
   for (const e of E) e._vcnet = `pg:${key}`;
   const energized = [...T.energized].filter((k) => M.nodes.get(k)?.kind !== 'source');

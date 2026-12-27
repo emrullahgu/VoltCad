@@ -51,7 +51,7 @@ export function planStart(doc, name, o = {}) {
   const blk = doc.blocks.get(name);
   if (!blk) return { error: t('Blok yok: {name}', { name }) };
   if (/^\*/.test(name)) return { error: t('Anonim / sistem blokları düzenlenemez: {name}', { name }) };
-  if (blk.xref || blk._xref || (blk.flags & 4)) return { error: t('Dış başvuru bloğu BEDIT ile düzenlenemez (XREF)') };
+  if (blk.xref || blk._xref || (blk.flags & 4)) return { error: t('Dış referans bloğu BEDIT ile düzenlenemez (XREF)') };
   if (blk._vis?.states?.length) return { error: t('Görünürlük durumlu (dinamik) blok: BEDIT dinamik parametreleri desteklemez — DYNBLOCK kullanın') };
   const { M, Mi, inPlace } = beditMatrix(blk, o.ins || null);
   const key = `bedit${Date.now().toString(36)}${++keySeq}`;

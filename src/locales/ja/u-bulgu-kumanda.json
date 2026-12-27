@@ -1,0 +1,11 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "番号「{no}」が電位 {pot} の互いに接続されていない {n} 本の電線で使用されています",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: 「回路図の機器を配置」をオンにするか、より大きい盤筐体を選択してください。PLC カードは同じタグの追加機器として追加してください",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: 回路 {no} は回路図に {n} 回描かれています（{list}）が、回路一覧表には 1 行しかありません — コピーした回路を一覧表に追加してください",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "PLC カードのページが割り当てリストと一致しません",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "PLCSAYFA でページを再生成してください（ロックされたページや手動編集されたページでは文字を手動で修正）",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "other": "{name}: {n}個の文字が割り当てリストと異なります（{list}）"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: チャンネル配置が割り当てリストと異なります"
+}

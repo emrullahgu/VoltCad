@@ -83,7 +83,7 @@
     "other": "{n} polilíneas juntadas → {k} polilíneas"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Designe el objeto de origen o los objetos que desea juntar a la vez",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "one": "{n} referencia externa no se puede descomponer (conviértala primero en bloque con Unir de XREF)",
     "many": "{n} referencias externas no se pueden descomponer (conviértalas primero en bloques con Unir de XREF)",
     "other": "{n} referencias externas no se pueden descomponer (conviértalas primero en bloques con Unir de XREF)"

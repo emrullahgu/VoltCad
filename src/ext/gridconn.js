@@ -23,7 +23,10 @@ import {
 } from '../net/dergen.js';
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
-import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
+import { normalizeDesign } from '../pv/strings.js';
+import { studyStamp } from '../ui/studytab.js';
+import * as CAT from './catalog.js';
+import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
@@ -58,6 +61,8 @@ const persist = () => {
 };
 
 // ---------------- hesap (önbellekli) ----------------
+/** STRING tasarımlarının evirici gücü: [{name, kW: [anma, en büyük]}] (src/net/dergen.js assessDg karşılaştırır) */
+export const designPowers = (P) => (P?.ext?.pvstrings?.designs || []).filter((d) => d?.inverter).map((d) => { const n = normalizeDesign(d).config.nInv, k = (w) => (w > 0 ? (w * n) / 1000 : 0); return { name: d.name || d.id, kW: [k(d.inverter.Pac_nom_W), k(d.inverter.Pac_max_W)] }; });
 let memo = { key: null, val: null };
 registerDocState({ key: 'gridconnMemo', restore: () => { memo = { key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 const mdocOf = (H) => H?.modelDoc || H?.doc || null;
@@ -74,8 +79,8 @@ export function computeGridConn(ctx = {}) {
   const lf = normalizeLfSettings(P.ext?.loadflow || {});
   const sc = normalizeSc(doc?.sc2 || null);
   const list = P.list || [];
-  let key = null;
-  try { key = JSON.stringify([list, P.source, doc?.net ?? null, st, lf, sc, doc?.items?.size ?? 0, P.ext?.demand ?? null]); } catch { key = null; }
+  const keyOf = () => { try { return JSON.stringify([list, P.source, doc?.net ?? null, st, lf, sc, doc?.items?.size ?? 0, P.ext?.demand ?? null, designPowers(P), studyStamp(doc, P, CAT.S.store.version)]); } catch { return null; } };
+  const key = keyOf();
   if (key && memo.key === key && memo.val) return memo.val;
   const project = { list, source: P.source };
   let G;
@@ -83,9 +88,9 @@ export function computeGridConn(ctx = {}) {
   const M = buildNetModel({ project, graph: G, net: doc?.net ?? null });
   let res = null;
   try { res = list.length ? computeProject(withLargerPower(list, powerMismatches(G)), P.source) : null; } catch { res = null; }
-  const A = assessDg({ M, settings: st, lfSettings: lf, scSettings: sc, lookup: cableLookup, panelRes: res });
+  const A = assessDg({ M, settings: st, lfSettings: lf, scSettings: sc, lookup: cableLookup, panelRes: res, designs: designPowers(P) });
   const val = { A, M, res };
-  if (key) memo = { key, val };
+  if (key) memo = { key: keyOf(), val };
   return val;
 }
 registerCommitHook(() => { memo = { key: null, val: null }; });
@@ -118,7 +123,7 @@ export function dgCtxFindings(ctx) {
     if (!dgSources(M).length) return ctx._dgF;
     let res = null;
     try { res = (ctx.netPanels || ctx.panels)(); } catch { res = null; }
-    const A = assessDg({ M, settings: P.ext[KEY], lfSettings: P.ext?.loadflow || {}, scSettings: ctx.doc?.sc2 || null, panelRes: res });
+    const A = assessDg({ M, settings: P.ext[KEY], lfSettings: P.ext?.loadflow || {}, scSettings: ctx.doc?.sc2 || null, panelRes: res, designs: designPowers(P) });
     ctx._dgF = dgFindings(A);
   } catch (err) {
     ctx._dgF = [{ code: 'GEN.INPUT', severity: 'unchecked', message: t('GES bağlantı değerlendirmesi yapılamadı: {message}', { message: err.message }), key: 'calc', refs: { uids: [], panel: null, circuit: null, ents: [] } }];
@@ -127,7 +132,7 @@ export function dgCtxFindings(ctx) {
 }
 export const DG_PACK = {
   id: KEY, name: t('GES / BESS bağlantı ön değerlendirmesi'), version: '1', source: KEY,
-  desc: t('GESBAGLANTI bulguları: gerilim yükselmesi, ters güç, evirici Ik katkısı ile kesme kapasitesi, ihracat sınırı ve kullanıcı doğrulamalı TR lisanssız üretim eşikleri (data/regs/tr-lisanssiz.json)'),
+  desc: t('GESBAGLANTI bulguları: gerilim yükselmesi, ters güç, evirici Ik katkısı ile kesme kapasitesi, ihracat sınırı ve kullanıcı doğrulamalı TR lisanssız üretim eşikleri'),
   rules: Object.entries(DG_CODES).map(([code, x]) => ({
     code, scope: 'project', severity: x.severity, title: x.title, fix: x.fix, clause: '',
     check: (tl, ctx) => dgCtxFindings(ctx).filter((f) => f.code === code),
@@ -209,7 +214,7 @@ async function loadRegsFlow() {
 // ---------------- sekme ----------------
 const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 const SEVM = { error: '✖', warning: '⚠', info: 'ℹ', unchecked: '?' };
-const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler data/regs/tr-lisanssiz.json kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
+const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler "TR lisanssız üretim" kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
 
 export function render(el) {
   const H = getHost();
@@ -280,7 +285,7 @@ export function render(el) {
     h('div', { class: 'muted', style: 'font-size:11px' }, DG_REFS.disclaimer),
     title(t('Ayarlar')), g,
     title(t('Üretim kaynakları (AGMODELI ile eklenir)')),
-    srcRows.length ? tbl(['', t('Kaynak'), 'Sr kVA', 'P kW', 'cos φ', 'Q', t('Bağlantı'), 'k (Ik/Ir)', 'BESS', t('Pşarj kW'), t('Kablo L / S')], srcRows) : h('div', { class: 'muted' }, t('Ağ modelinde FV evirici ya da depolama kaynağı yok — AGMODELI ile "FV evirici" / "Depolama (evirici)" kaynağı ekleyin.')),
+    srcRows.length ? tbl(['', tc('elektrik', 'Kaynak'), 'Sr kVA', 'P kW', 'cos φ', 'Q', t('Bağlantı'), 'k (Ik/Ir)', 'BESS', t('Pşarj kW'), t('Kablo L / S')], srcRows) : h('div', { class: 'muted' }, t('Ağ modelinde FV evirici ya da depolama kaynağı yok — AGMODELI ile "FV evirici" / "Depolama (evirici)" kaynağı ekleyin.')),
     title(t('Kural kümesi — {name}', { name: tName(regsSet.name) })),
     h('div', { class: 'muted', style: 'font-size:11px' }, t('{v}durum: {v2}. Değerler EDAŞ bağlantı görüşü ve yürürlükteki mevzuatla doğrulanmalıdır.', { v: regsSet.date ? t('Tarih {date}; ', { date: regsSet.date }) : '', v2: DURUM_TR[regsSet.status] || regsSet.status })),
     tbl(['', t('Kimlik'), t('Denetim'), t('Değer'), t('Birim'), t('Durum'), t('Dayanak')], regRows),
@@ -302,7 +307,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
   if (p) {
     out.push(title(t('Bağlantı noktası gerilim yükselmesi')));
     out.push(h('div', { style: 'font-size:11px' }, `${p.name} (${p.level}): ΔU = ${pctUi(f(p.rise, 3))}`
-      + (p.lv ? t('  ·  AG fazörsel %{rise} (U {Uref} → {Ugen} %)', { rise: f(p.lv.rise, 3), Uref: f(p.lv.Uref, 2), Ugen: f(p.lv.Ugen, 2) }) : '')
+      + (p.lv ? t('  ·  AG fazörsel %{rise} (U %{Uref} → %{Ugen})', { rise: f(p.lv.rise, 3), Uref: f(p.lv.Uref, 2), Ugen: f(p.lv.Ugen, 2) }) : '')
       + (p.approx != null ? t('  ·  yaklaşık (R·P + X·Q)/U² %{approx}', { approx: f(p.approx, 3) }) : '')
       + (p.mv ? t('  ·  OG (S"kQ {v} {Sk} MVA) %{rise}', { v: p.mv.skMin ? 'min' : 'max', Sk: f(p.mv.Sk, 0), rise: f(p.mv.rise, 3) }) : '')));
   }
@@ -351,11 +356,11 @@ export function dgReport(D, A) {
     [tOut('Temel işletme modu'), A.mode?.name || tOut('normal')],
     [tOut('Durumlar'), tOut('{ref}; {maxgen}; {normal}{v} (en düşük yük %{minLoad}, en yüksek %{maxLoad})', { ref: CASES.ref, maxgen: CASES.maxgen, normal: CASES.normal, v: A.cases.charge ? `; ${CASES.charge}` : '', minLoad: f(st.minLoad, 0), maxLoad: f(st.maxLoad, 0) })],
     [tOut('Üretim'), tOut('ΣSr {Sr} kVA; Pmax {Pmax} kW (FV {pv} kW, BESS {storage} kW)', { Sr: f(A.totals.Sr, 1), Pmax: f(A.totals.Pmax, 1), pv: f(A.totals.pv, 1), storage: f(A.totals.storage, 1) })],
-    [tOut('Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU ${pctOut(f(A.pcc.rise, 3))}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
+    [tcOut('şebeke', 'Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU ${pctOut(f(A.pcc.rise, 3))}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
     [tOut('Şebekeye verilen'), A.export ? `${f(A.export.P, 1)} kW${A.export.limit != null ? tOut(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : ''}` : '—'],
     [tOut('Kural kümesi'), `${A.regs.name}${A.regs.date ? ` (${A.regs.date})` : ''} — ${DURUM_TR[A.regs.status] || A.regs.status}`],
   ], 8.5, 40);
-  D.table([{ t: tOut('Kaynak'), w: 22 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Bara'), w: 16 }, { t: 'Sr kVA', w: 11, align: 'right' }, { t: 'P kW', w: 11, align: 'right' }, { t: 'cos φ', w: 9, align: 'right' }, { t: 'Ik A (k·Ir)', w: 15, align: 'right' }],
+  D.table([{ t: tcOut('elektrik', 'Kaynak'), w: 22 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Bara'), w: 16 }, { t: 'Sr kVA', w: 11, align: 'right' }, { t: 'P kW', w: 11, align: 'right' }, { t: 'cos φ', w: 9, align: 'right' }, { t: 'Ik A (k·Ir)', w: 15, align: 'right' }],
     A.dg.map((d) => [d.name, toOut(d.kindLabel) || d.kind, d.busName || '—', f(d.Sr, 1), f(d.Pmax, 1), f(d.pf, 2), `${f(d.Ilim, 0)} (${f(d.k, 2)})`]), { pt: 7.5 });
   D.table([{ t: tOut('Bara'), w: 30 }, { t: 'U ref %', w: 14, align: 'right' }, { t: tOut('U üretim %'), w: 14, align: 'right' }, { t: 'ΔU %', w: 12, align: 'right' }, { t: tOut('U normal %'), w: 14, align: 'right' }, { t: tOut('U şarj %'), w: 14, align: 'right' }],
     A.buses.map((b) => [b.name, f(b.Uref, 2), f(b.Ugen, 2), f(b.rise, 3), f(b.Unormal, 2), f(b.Ucharge, 2)]), { pt: 7.5 });
@@ -367,7 +372,7 @@ export function dgReport(D, A) {
   }
   D.table([{ t: tOut('Denetim'), w: 46 }, { t: tOut('Sınır'), w: 14, align: 'right' }, { t: tOut('Bulunan'), w: 14, align: 'right' }, { t: tOut('Sonuç'), w: 22 }],
     A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
-  for (const i of A.issues.filter((x) => ['error', 'warning', 'unchecked'].includes(x.severity))) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı'), text: toOut(i.textOut ?? i.text) }), 7.8);
+  for (const i of A.issues.filter((x) => ['error', 'warning', 'unchecked'].includes(x.severity))) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı'), text: toOut(i.textOut ?? i.text) }), 7.8);
   D.para(tOut('Yöntem: {rise}; {inv}; {sc}; {en50160}. Eşik değerleri kullanıcı doğrulamalıdır.', { rise: DG_REFS.rise, inv: DG_REFS.inv, sc: DG_REFS.sc, en50160: DG_REFS.en50160 }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
 

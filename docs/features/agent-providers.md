@@ -9,7 +9,7 @@ Ajan çekirdeğinin (agent-core) kullandığı model bağlantıları. Üç sağl
 | Ollama | `/api/chat`, `/api/tags` (varsayılan `http://127.0.0.1:11434`) | Bu bilgisayar. Rıza sorulmaz. |
 
 Komut: `AJANSAGLAYICI` (diğer adlar: `AJANSAĞLAYICI`, `AIPROVIDER`, `LLMPROVIDER`). Menüde "Yapay zekâ sağlayıcıları…".
-Buradan sağlayıcı eklenir, anahtar girilir, model listesi getirilir ve bağlantı denenir. Sohbet paneli 4D biriminde (agent-ui) gelir.
+Buradan sağlayıcı eklenir, anahtar girilir, model listesi getirilir ve bağlantı denenir. Sohbet paneli `AJAN` komutuyla açılır ([agent](agent.md)).
 
 ## Kullanıcı kararları (plan §6, K-A1 / K-A2)
 
@@ -81,10 +81,11 @@ süreçte kalır").
 { get(id) → dize | null | Promise, set(id, key, {origin, auth}), has(id) → bool | Promise, clear(id), clearAll?(), inMain?: bool }
 ```
 
-Bu birimde anahtar yalnız bellekte tutulur. Uygulama kapanınca silinir. Yapılandırma `voltcad.agent.providers` anahtarıyla
-localStorage'a anahtarsız yazılır. Güvenli kasa 4C'de gelir: ana süreçte `require('./agent.cjs').setKeyResolver(async (provider) =>
-({key, origin, auth}) | null)` ile bağlanır (bağsız düz dize kabul edilmez); arayüz anahtarı `manager.setKey(id, key)` ile girer,
-bağ yapılandırmadan üretilir; oluşturucu tarafında aynı arayüzü uygulayan bir depo verilir.
+`AJANSAGLAYICI` penceresinde girilen anahtar yalnız bellekte tutulur. Uygulama kapanınca silinir. Yapılandırma `voltcad.agent.providers`
+anahtarıyla localStorage'a anahtarsız yazılır. Kalıcı ve şifreli saklama `AJANGIZLILIK` penceresindedir
+([agent-keys-privacy](agent-keys-privacy.md)). Masaüstü kasası (`electron/ipc/secrets.cjs`) ana süreçte
+`setKeyResolver(async (provider) => ({key, origin, auth}) | null)` ile bağlanır (bağsız düz dize kabul edilmez); arayüz anahtarı
+`manager.setKey(id, key)` ile girer, bağ yapılandırmadan üretilir.
 
 ## Sağlayıcı sözleşmesi
 
@@ -162,7 +163,7 @@ Canlı testler otomatik çalışmaz. Elle denemek için:
 
 ## Sınırlar
 
-- Anahtar oturumluktur. Kalıcı ve şifreli saklama 4C'de gelir.
+- `AJANSAGLAYICI` penceresinde girilen anahtar oturumluktur. Kalıcı ve şifreli saklamak için anahtarı `AJANGIZLILIK` penceresinde girin.
 - Web'de kapı `fetch`'e iptal sinyali geçirmez. İptal yanıt okuyucusunu kapatır, bağlantı böyle kesilir.
 - Her istekte önizleme gösterilir. Uzun ajan oturumlarında bu çok sayıda onay demektir. Önizleme politikası egress-gate ve
   agent-keys-privacy birimlerinindir.

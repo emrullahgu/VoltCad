@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Kontinuität = {v}",
   "Yumuşak": "Glatt",
   "İki ayrı nesne seçin": "Wählen Sie zwei verschiedene Objekte",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Zwischen einer geschlossenen Polylinie und einem separaten Objekt kann keine Ecke gebildet werden (im Stutzmodus „No trim“ wird nur der Bogen oder die Fase hinzugefügt)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Zwischen einer geschlossenen Polylinie und einem separaten Objekt kann keine Ecke gebildet werden (im Stutzmodus „Nicht stutzen“ wird nur der Bogen oder die Fase hinzugefügt)",
   "Çizgiler aynı doğru üzerinde": "Die Linien sind kollinear",
   "Pah yalnız doğru parçalar arasında yapılır": "Nur gerade Segmente können gefast werden",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Wählen Sie eine Linie, einen Bogen, einen Kreis, eine Ellipse, einen Spline oder eine Polylinie",
@@ -73,7 +73,7 @@
     "other": "{n} Polylinien verbunden → {k} Polylinien"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Quellobjekt oder mehrere gleichzeitig zu verbindende Objekte wählen",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "one": "{n} externe Referenz kann nicht aufgelöst werden (wandeln Sie sie zuerst mit XREF Binden in einen Block um)",
     "other": "{n} externe Referenzen können nicht aufgelöst werden (wandeln Sie sie zuerst mit XREF Binden in Blöcke um)"
   },

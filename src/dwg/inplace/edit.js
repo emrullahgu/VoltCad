@@ -120,7 +120,7 @@ export class InplaceR2000 {
     this.doc = doc || parseR2000(bytes);
     if (!this.doc.handseed) throw new Error(N_('Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır'));
     this.replace = new Map(); this.add = []; this.remove = new Set();
-    this.handseed = this.doc.handseed.value;
+    this.handseed = this.doc.handseed.value; this.textSize = null; // null: başlıktaki TEXTSIZE aynen
     this.log = [];
     this._addIdx = new Map(); this._journal = []; this._depth = 0;
   }
@@ -133,7 +133,7 @@ export class InplaceR2000 {
   }
   open(h) {
     const rec = this.rec(h);
-    if (!rec) throw new Error(msg(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    if (!rec) throw new Error(msg(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     const p = parseRecord(rec, 0);
     const isEntity = p.type >= 500 ? !!this.doc.classes[p.type]?.entity : ENTITY_TYPES.has(p.type);
     return openRecord(rec, typeKey(this.doc, p.type), h, { isEntity });
@@ -167,14 +167,14 @@ export class InplaceR2000 {
     this.put(h, rebuildHandlesOnly(info, refs, flips));
     return info;
   }
-  /** Veri alanlarını değiştir (yalnız tanım ham bitleri birebir üretiyorsa) */
-  modify(h, mutate) {
+  /** Veri alanlarını değiştir (yalnız tanım ham bitleri birebir üretiyorsa); dropRefs: kayıttan çıkarılacak başvuru alanları */
+  modify(h, mutate, dropRefs = []) {
     const info = this.open(h);
-    if (!dataRoundTrips(info)) throw new Error(msg(N_('{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi'), { h: hex(h) }));
+    if (!dataRoundTrips(info)) throw new Error(msg(N_('{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi'), { h: hex(h) }));
     const o = structuredClone(info.o);
     mutate(o);
     const { w, rlPos } = encodeData(info, o);
-    this.put(h, finishRecord(w, rlPos, encodeRefs(info, info.refs)));
+    this.put(h, finishRecord(w, rlPos, encodeRefs(info, info.refs.filter((r) => !dropRefs.includes(r.key)))));
     this.log.push({ op: 'modify', h });
     return o;
   }
@@ -267,7 +267,7 @@ export class InplaceR2000 {
     const ms = this.modelSpace(), ps = this.paperSpace();
     const entmode = block === ms ? 2 : block === ps ? 1 : 0;
     if (entmode === 0 && !ps && /^\*PAPER_SPACE/.test(String(this.open(block).o.name).toUpperCase())) {
-      throw new Error(N_('Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi'));
+      throw new Error(N_('Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi'));
     }
     const bh = this.open(block);
     const last = bh.o.lastEnt | 0;
@@ -301,10 +301,10 @@ export class InplaceR2000 {
   deleteEntity(h, { block } = {}) {
     const e = this.open(h);
     if (!e.o || e.spec?.kind !== 'entity') throw new Error(msg(N_('Varlık çözülemedi: {h}'), { h: hex(h) }));
-    if (e.o.numReactors || e.o.xdic || e.o.firstVertex || e.o.firstAttrib || e.o.seqend) throw new Error(msg(N_('{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC\'de yok'), { h: hex(h) }));
+    if (e.o.numReactors || e.o.xdic || e.o.firstVertex || e.o.firstAttrib || e.o.seqend) throw new Error(msg(N_('{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok'), { h: hex(h) }));
     const owner = this.ownerBlock(e);
     if (block != null && block !== owner) throw new Error(msg(N_('{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi'), { h: hex(h), b: hex(block), o: hex(owner) }));
-    if (this.hasSortents(owner)) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC\'de yok'), { h: hex(h) }));
+    if (this.hasSortents(owner)) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok'), { h: hex(h) }));
     const prev = e.o.nolinks ? h - 1 : e.o.prev; const next = e.o.nolinks ? h + 1 : e.o.next;
     const bh = this.open(owner);
     this.atomic(() => {
@@ -325,7 +325,7 @@ export class InplaceR2000 {
   }
   save() {
     const t0 = Date.now();
-    const res = writeR2000(this.doc, { replace: this.replace, add: this.add, remove: this.remove, handseed: this.handseed !== this.doc.handseed.value ? this.handseed : undefined });
+    const res = writeR2000(this.doc, { replace: this.replace, add: this.add, remove: this.remove, handseed: this.handseed !== this.doc.handseed.value ? this.handseed : undefined, textSize: this.textSize ?? undefined });
     return { ...res, ms: Date.now() - t0 };
   }
 }

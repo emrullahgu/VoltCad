@@ -8,9 +8,11 @@ import { networkZ, CQ_MV, transformerZ, transformerIssue, cableZ, shortCircuit, 
 import { izCorrected, izMissText, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
 import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
+import { ensureUid } from '../uid.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
 import { isolateLtr } from './bidi.js';
-import { t, tn, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
+import { noteHeight } from '../schemsize.js';
+import { t, tn, tOut, fmtNum, fmtNumOut, numLocale, tc } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 
 // host kısayolları (çağrı anında çözülür)
@@ -45,13 +47,15 @@ export function selectionLengthM(ids = editor.sel) {
   }
   return n ? { m: L * unitToMeter(doc.units), n, skipped } : null;
 }
+/** Ölçülecek nesne yok: hiç seçim yokken "önce seçin", seçim uygun değilken nedeni */
+const noRoute = (ids) => toast([...ids].length ? t('Seçimde boyu ölçülebilen nesne yok; kablo güzergâhı olarak çizgi, polyline, yay ya da daire seçin') : t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true);
 /**
  * Devre güzergâhının boyu. Seçimde ölçülemeyen nesne varsa ve devrede kayıtlı boy varsa onay istenir (ask(ileti) → boolean).
  * @returns {Promise<{m, n, skipped}|null>} null: ölçülecek nesne yok ya da vazgeçildi (eski boy kalır)
  */
 export async function routeLength(ids, old, ask) {
   const r = selectionLengthM(ids);
-  if (!r) { toast(t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true); return null; }
+  if (!r) { noRoute(ids); return null; }
   if (r.skipped && +old > 0 && !(await ask(tn('Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?', r.skipped, { m: fmt(r.m, 1), L: fmt(old, 1) })))) return null;
   return r;
 }
@@ -78,7 +82,7 @@ export function renderCalc() {
   const lIn = inp('L');
   const fromSel = h('button', { class: 'btn small', title: t('Seçili çizgi/polyline/yay uzunluklarının toplamı (çizim birimi → metre)'), onclick: () => {
     const r = selectionLengthM();
-    if (!r) { toast(t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true); return; }
+    if (!r) { noRoute(editor.sel); return; }
     st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
     toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: UNIT_NAMES[doc.units] || '?' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
   } }, t('Seçimden al'));
@@ -111,7 +115,7 @@ export function renderCalc() {
       h('div', {}, `I  = ${fmt(r.I, 2)} A   (P = ${fmt(r.P, 2)} kW)`),
       h('div', {}, `R  = ${fmt(r.R, 4)} Ω   X = ${fmt(r.X, 4)} Ω`),
       h('div', {}, `ΔU = ${fmt(r.dU, 2)} V`),
-      h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)} %  ${ok ? '≤' : '>'} ${pctUi(fmt(st.limit, 2))}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
+      h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)}  ${ok ? '≤' : '>'} ${pctUi(fmt(st.limit, 2))}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
       h('div', {}, t('Sınırı sağlayan en küçük kesit: {section}', { section: minS ? fmtNum(minS) + ' mm²' : t('> {max} mm² (paralel kablo gerekir)', { max: SECTIONS.at(-1) }) })));
     calcState.last = { r, ok, minS };
   }
@@ -245,7 +249,7 @@ function renderIz() {
   const add = (l, el) => g.append(h('label', {}, l), el);
   add(t('Yalıtım'), sel('ins', [['PVC', 'PVC 70 °C (NYM, NYY, H05VV)'], ['XLPE', 'XLPE/EPR 90 °C (N2XH, N2XY)']]));
   add(t('Döşeme'), sel('method', Object.entries(METHODS)));
-  add(t('Yüklü iletken'), sel('loaded', [[2, '2 (1 faz)'], [3, '3 (3 faz)']]));
+  add(t('Yüklü iletken'), sel('loaded', [[2, t('2 (1 faz)')], [3, t('3 (3 faz)')]]));
   add(t('Hava sıcaklığı [°C] (A–F)'), inp('ambient'));
   add(t('Toprak sıcaklığı [°C] (D1, D2)'), inp('ground'));
   add(t('Gruplanan devre'), inp('group', { step: '1' }));
@@ -291,20 +295,25 @@ function renderThermal() {
     const { k, kMin, Smin, Imax, ok } = thermalCheck({ Ika: +st.I, t: +st.t, key: st.kKey, S: +st.S });
     const std = SECTIONS.find((s) => s >= Smin - 1e-9);
     show(res,
-      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${kMin} = ${fmt(Smin, 2)} mm²${ok == null ? ` (${t('kaba değer')})` : ''}  → ${t('standart')} ${std ?? '>300'} mm²`),
+      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${kMin} = ${fmt(Smin, 2)} mm²${ok == null ? ` (${t('kaba değer')})` : ''}  → ${tc('kesit', 'standart')} ${std ?? '>300'} mm²`),
       ok == null ? h('div', {}, unkEl([t('t < 0,1 s: koruma cihazının üretici I²t verisi gerekir (IEC 60364-4-43 434.5.2)')])) : h('div', {}, t('{S} mm² için izin verilen: ', { S: fmt(st.S, 1) }), h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(Imax, 2)} kA (${fmt(st.t, 3)} s, k = ${k})`), '  ' + (ok ? t('UYGUN') : t('UYGUN DEĞİL'))));
   }
   upd();
   return h('div', {}, g, res, h('p', { class: 'note' }, t('Adyabatik bağıntı 0,1 s ≤ t ≤ 5 s için geçerlidir; daha kısa sürede cihazın geçirdiği I²t üretici verisinden alınır. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir, PVC\'de 300 mm² üstünde 103 (Cu) / 68 (Al) kullanılır; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.')));
 }
 
-function insertCalcNote() {
+/** Notun yazdığı son sonuç (sınama) */
+export const calcNoteState = () => calcState;
+/** n satırlık notun üst kenarı: son satırın tabanı y'nin 2 yazı boyu üstünde kalır (y'deki ölçü çizgisinin yazısına değmez). Satır aralığı 5/3 boy */
+export const calcNoteTop = (y, n, hgt) => y + hgt * (3 + (n - 1) * 5 / 3);
+
+export function insertCalcNote() {
   const st = calcState, r = st.last?.r;
   if (!r) return;
   const b = selBox();
   const ext = doc.extents();
   const at = b ? [b[2], b[3]] : ext ? [ext[0], ext[3]] : [0, 0];
-  const hgt = app.textHeight || editor.defaultTextHeight();
+  const hgt = noteHeight(editor, doc);
   const name = 'E-HESAP';
   if (!doc.layers.has(name)) doc.addLayer(name, '#00ff7f');
   // çizime yazılan not: sayılar çıktı dilinde (tr'de fmt ile aynı: gruplu)
@@ -314,7 +323,11 @@ function insertCalcNote() {
     `L=${fo(st.L, 1)} m  P=${fo(r.P, 2)} kW  I=${fo(r.I, 1)} A  cosφ=${fo(st.cosphi, 2)}`,
     tOut('ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}', { dU: fo(r.dU, 2), pct: fo(r.pct, 2), limit: fo(st.limit, 2), verdict: st.last.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }),
   ];
-  doc.addEntities(t('Gerilim düşümü notu'), [{ type: 'MTEXT', layer: name, colorIndex: 256, insertionPoint: { x: at[0] + hgt, y: at[1] + hgt * 4 }, textHeight: hgt, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: 0, lineSpacing: 1 }]);
-  toast(t('Hesap notu {layer} katmanına eklendi', { layer: name }));
+  // güzergâh seçiliyse not onundur: yeniden hesaplanıp yazılınca eskisi (eski "UYGUN") aynı adımda kalkar; seçimsiz not hiçbir nesneye bağlı değildir
+  const src = [...editor.sel].map((id) => doc.items.get(id)?.e).filter(Boolean).map(ensureUid).sort();
+  const W = EXT.results, note = [{ type: 'MTEXT', layer: name, colorIndex: 256, insertionPoint: { x: at[0] + hgt, y: calcNoteTop(at[1], lines.length, hgt) }, textHeight: hgt, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: 0, lineSpacing: 1 }];
+  let old = '';
+  if (W) old = W.replacedNote(W.writeResults(doc, t('Gerilim düşümü notu'), [{ keys: src.length ? [W.resultKey('dU', src)] : [], ents: note }]).removed); else doc.addEntities(t('Gerilim düşümü notu'), note); // src/written.js
+  toast(t('Hesap notu {layer} katmanına eklendi', { layer: name }) + old);
 }
 

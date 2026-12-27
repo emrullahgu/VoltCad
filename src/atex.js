@@ -11,7 +11,7 @@
 //   ortam sıcaklığı        IEC 60079-0 (işaretsiz Ta aralığı −20 °C … +40 °C)
 // Madde numaraları IEC 60079-14:2013 baskısına göredir; standart metni kopyalanmamıştır (yalnız madde numarası ve kural).
 // Sıcaklık sınıfı üst sınırları (T1 450 … T6 85 °C) IEC 60079-0'ın genel kabul görmüş sınıf değerleridir.
-import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tcOut } from './i18n.js';
 import { csvRow } from './csvout.js';
 
 // ---------------------------------------------------------------- sabitler
@@ -314,9 +314,9 @@ export function checkEx(rec, validateSchema = null) {
     const p = ex[k];
     if (!p) continue;
     const dust = k === 'dust';
-    if (!p.epl) errors.push({ path: `/ex/${k}/epl`, msg: 'EPL gerekli (Ga/Gb/Gc ya da Da/Db/Dc)' });
+    if (!p.epl) errors.push({ path: `/ex/${k}/epl`, msg: t('EPL gerekli (Ga/Gb/Gc ya da Da/Db/Dc)') });
     else if (p.epl[0] !== (dust ? 'D' : 'G')) errors.push({ path: `/ex/${k}/epl`, msg: (dust ? t('toz bölümünde {epl} olamaz', { epl: p.epl }) : t('gaz bölümünde {epl} olamaz', { epl: p.epl })) });
-    if (!p.group) errors.push({ path: `/ex/${k}/group`, msg: 'grup gerekli' });
+    if (!p.group) errors.push({ path: `/ex/${k}/group`, msg: t('grup gerekli') });
     else if (dust !== p.group.startsWith('III')) errors.push({ path: `/ex/${k}/group`, msg: (dust ? t('toz bölümünde {group} grubu olamaz', { group: p.group }) : t('gaz bölümünde {group} grubu olamaz', { group: p.group })) });
     if (partTmax(p) == null) (dust ? errors : warnings).push({ path: `/ex/${k}/${dust ? 'tmax_C' : 'tclass'}`, msg: dust ? t('en yüksek yüzey sıcaklığı (T…°C) gerekli') : t('sıcaklık sınıfı yok') });
     if (p.tmax_C != null && !(p.tmax_C > 0 && p.tmax_C < 1000)) errors.push({ path: `/ex/${k}/tmax_C`, msg: t('yüzey sıcaklığı 0…1000 °C aralığında olmalı') });
@@ -654,7 +654,7 @@ export function sourceWarnings(src) {
 // ---------------------------------------------------------------- Ex ekipman listesi
 
 export const LIST_FIELDS = [
-  { key: 'tag', get label() { return tOut('Etiket'); } }, { key: 'block', get label() { return tOut('Blok'); } }, { key: 'desc', get label() { return tOut('Tanım'); } }, { key: 'zones', get label() { return tOut('Bölge'); } },
+  { key: 'tag', get label() { return tcOut('öznitelik', 'Etiket'); } }, { key: 'block', get label() { return tOut('Blok'); } }, { key: 'desc', get label() { return tOut('Tanım'); } }, { key: 'zones', get label() { return tOut('Bölge'); } },
   { key: 'req', get label() { return tOut('Gerekli'); } }, { key: 'marking', get label() { return tOut('Ex işareti'); } }, { key: 'cert', get label() { return tOut('Sertifika'); } }, { key: 'source', get label() { return tOut('Ex verisi'); } },
   { key: 'result', get label() { return tOut('Sonuç'); } }, { key: 'codes', get label() { return tOut('Bulgular'); } },
 ];

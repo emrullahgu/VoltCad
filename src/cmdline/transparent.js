@@ -138,6 +138,6 @@ export function cancelTransparent(ed, silent = false) {
   let lispSel = null;
   while (st.length) { const f = st.pop(); if (f.lispSelect) lispSel = f.lispSelect; try { f.tool?.cancel?.(); } catch { /* yok say */ } }
   ed.tool = null;
-  ed.lispSelect = lispSel; // şeffaf komut yokken olduğu gibi: yeni komut LISP seçimini kapatmaz
+  ed.lispSelect = lispSel; // Editor.cancel iptal edip bildirir
   return false;
 }

@@ -11,7 +11,7 @@
 // .vcad'de nesnenin içinde, DXF'te VOLTCAD XDATA alanlarında (cabview, cab3b, cabnc); yeniden yerleştirmede eskiler
 // aynı geri alma adımında silinir.
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerXdataField, registerView3dProvider, extData, getHost,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerXdataField, registerView3dProvider, extData, extPart, getHost,
 } from '../ext-api.js';
 import { LAYER_COLORS } from '../cabinet.js';
 import {
@@ -23,7 +23,7 @@ import { analyzeFor } from './cabinet.js';
 import { lookup as catLookup } from './catalog.js';
 import { makeSolidEntity } from '../kernel3d/api.js';
 import { linePath, newId } from '../editor.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, tc, numLocale } from '../i18n.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 
 const KEY = 'cabviews';
@@ -55,7 +55,7 @@ export function panelState(pn, create = true) {
   if (!pn?.name) return null;
   const s = store();
   let st = s.panels[pn.name];
-  if (!st) { if (!create) return null; st = s.panels[pn.name] = {}; }
+  if (!st) { if (!create) return null; st = s.panels[pn.name] = extPart({ holes: [], cuts: [] }); }
   if (!Array.isArray(st.holes)) st.holes = [];
   if (!Array.isArray(st.cuts)) st.cuts = [];
   return st;
@@ -73,7 +73,7 @@ function curPanel() {
 }
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
-const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 function ensureLayers(doc, list) {
   for (const [name, color] of list) if (name && !doc.layers.has(name)) doc.addLayer(name, color || '#ffffff');
@@ -288,7 +288,7 @@ async function openDialog(mode) {
           add(t('Görünüş aralığı (mm)'), numIn(s.view, 'gap'));
           const V = viewsFor(pn, { k: 1 });
           for (const tv of viewSummary(V.VM)) res.append(h('div', {}, tv));
-          const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' }, h('tr', {}, h('th', {}, t('Görünüş')), h('th', {}, t('Ölçü')), h('th', {}, 'mm')));
+          const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' }, h('tr', {}, h('th', {}, t('Görünüş')), h('th', {}, tc('boyut', 'Ölçü')), h('th', {}, 'mm')));
           const VN = { front: t('Ön'), side: t('Yan'), top: t('Üst'), door: t('Kapı') };
           for (const d of V.dims) tb.append(h('tr', {}, h('td', {}, VN[d.view] || d.view), h('td', {}, d.label), h('td', { style: 'text-align:right' }, fmt(d.measured, 1))));
           res.append(tb);

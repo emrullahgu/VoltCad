@@ -28,10 +28,11 @@ Testler: `tests/rules.test.js`, `tests/rules-ext.test.js`.
 | `MESAJCSV`, `MESSAGESCSV` | Bulguları CSV olarak kaydeder (`;` ayraçlı, UTF-8 BOM; Excel'in Türkçe ayarıyla açılır). |
 | `YOKSAYSIFIRLA`, `RULEIGNORERESET` | Yok sayma listesini temizler. |
 
-"Araçlar ▾" menüsüne üç öğe eklenir: Kural denetimi, Mesajlar paleti, Kural paketleri.
+Menü: **Elektrik → Kural ve denetim** altında Kural denetimi, Mesajlar paleti ve Kural paketleri vardır.
 
 Sistem değişkeni:
-- `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (commit, geri al, yinele) 600 ms sonra yeniden denetim yapılır. Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
+- `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (commit, geri al, yinele) 600 ms sonra yeniden denetim yapılır (son denetim 0,3 sn'den uzun sürdüyse daha geç, en çok 15 sn). Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
+- Çizim ya da proje girdisi son denetimden sonra değiştiyse palette "bulgular eski" uyarısı ve sekme adında "…" görünür; "tüm kurallar sağlanıyor" yazılmaz. `RULELIVE` 0 iken uyarı siz yeniden denetleyene dek kalır. CSV, eskiyse yeniden denetlenen bulgularla yazılır. Yeni açılan çizim denetlenene dek "Henüz denetlenmedi" yazar.
 - `SETVAR` ve LISP `(getvar "RULELIVE")` / `(setvar "RULELIVE" 0)` ile de okunur ve yazılır.
 
 ## Mesajlar paleti
@@ -71,7 +72,7 @@ SIMARIS/EPLAN araştırması §4.3'teki tek şema esas alınır ve aşağıdaki 
 ```
 
 **Şiddetler.** Sıra: error > dimfail > warning > info > unchecked.
-- `dimfail`: boyutlandırma yetersizliği için ayrılmıştır (2c-8 boyutlandırma motoru kullanacak).
+- `dimfail`: boyutlandırma yetersizliği. `dimension` paketi (BOYUTLANDIR) kullanır ([dimension.md](dimension.md)).
 - `unchecked`: denetlenemeyen durum, ör. Iz′ tablosu olmayan kablo.
 - Eski adlar kabul edilir: `warn` → `warning`, `hata` → `error`, `new` → `open`.
 
@@ -189,8 +190,11 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.VDSUM` | error | kaynaktan Σ%e > sınır | IEC 60364-5-52 525 |
 | `PNL.LOOP` | error | Zs·Ia > U0 (MCB ile otomatik kesme yok, KAK da yok) | IEC 60364-4-41 411.4.4 |
 | `PNL.LOOPRCD` | warning | MCB ile sağlanmıyor, KAK ile sağlanıyor (yalnız TN-S) | IEC 60364-4-41 411.4.5 |
+| `PNL.LOOPCMIN` | warning | Zs·Ia ≤ U0, ama cmin·U0'dan büyük: BOYUTLANDIR farklı sonuç verebilir | IEC 60364-4-41 411.4.4 |
+| `PNL.CURVETYP` | warning | K / Z eğrisi: ani açma sınırı üretici belgelerindeki en yüksek değer | IEC 60898-1 |
 | `PNL.RCD` / `PNL.RCD30` | error | priz devresinde KAK yok / IΔn > 30 mA | IEC 60364-4-41 411.3.3 |
 | `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In); 125 A üstünde kompakt şalter: 0,8·Ii (IEC 60947-2) |
+| `PNL.MOTORUNK` | unchecked | motor kalkışı denetlenemedi: cihaz kaydında geçerli açma eğrisi yok | IEC 60898-1 ani açma bantları |
 | `PNL.ETA` | warning | motor verimi girilmedi (η kabul) | — |
 | `PNL.KG` | warning | gömülü döşemede kg girilmedi | IEC 60364-5-52 Tablo B.52.18 / B.52.19 |
 | `PNL.MAIN` | error | ana şalter In < talep akımı ya da en büyük tek devre akımı | IEC 60364-4-43 433.1 |
@@ -198,22 +202,25 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.FEEDIZ` | error | besleme kablosu Iz′ < ana şalter In (bildirime dayalı) | IEC 60364-4-43 433.1 |
 | `PNL.ICN` | error | Ik3 > Icn; yalnız Ze biliniyorsa U0/Ze > Icn (Ik için alt sınırdır: uygunsuzluğu gösterir, uygunluğu göstermez → kontrol edilemedi) | IEC 60364-4-43 434.5.1 |
 | `PNL.MAINSEL`, `PNL.SEL` | info | üst cihazla seçicilik yok (ani açma bantları örtüşüyor) | IEC 60364-5-53 seçicilik; IEC 60898-1 / 60947-2 bantları |
+| `PNL.RECORD` | warning | katalog kaydı kullanılmadı: tür ya da eğri kayıtla uyuşmuyor ya da kayıt bu katalogda yok | — |
 | `PNL.PDATA` | unchecked | hesabın olduğu gibi kullanamadığı pano değeri: ks, ana şalter In, %e sınırları (eksi ya da sayı değil), kök beslemenin paralel kablo sayısı (tam sayı değil) | IEC 60364-4-43 433.1 |
 | `PNL.DATA` | unchecked | eksik ya da geçersiz girdi (sayı olmayan P/L, cos φ aralık dışı, faz ya da kesit yok, eksi değer, tam sayı olmayan paralel kablo sayısı): sonuç verilmez | IEC 60364-4-43 433.1 |
 | `PNL.CABLE` / `PNL.FEEDCABLE` | error | kablo adındaki kesit, PE, paralel sayısı, damar sayısı ya da malzeme hesaptakinden farklı | IEC 60364-5-52 523 |
 | `PNL.DUPNO` | error | aynı devre numarası panoda birden çok | IEC 60364-5-51 514.1 |
 | `PNL.VDUNB` | error | dengeli yükte uygun olan Σ%e, en yüklü fazda sınırı aşıyor | IEC 60364-5-52 525 |
+| `PNL.MED` | unchecked | tıbbi mekân devresi: 710 kuralları programda yok | IEC 60364-7-710 |
 | `PNL.LEN` | warning | hat boyu girilmedi: %e ve Zs denetlenmedi | IEC 60364-5-52 525 |
 | `PNL.NOMAIN` | error | talep akımı için uygun ana şalter anma akımı yok | IEC 60364-4-43 433.1 |
 | `PNL.FEEDUNK` | unchecked | kök panonun besleme kablosunda Iz′ bilinmiyor | IEC 60364-5-52 523 |
 | `PNL.FEEDVD` | error | kök panonun besleme %e değeri pano sınırını aşıyor | IEC 60364-5-52 525 |
+| `PNL.TRAFO` / `PNL.TRAFOQ` | error / unchecked | proje trafosunun beslediği panoların talebi Sr değerini aşıyor: aktif güçle kesin / yalnız görünür güçle (kompanzasyona bağlı) | IEC 60364-1 311 |
 | `PNL.CALC` | error | pano hesabı yapılamadı (ör. besleme döngüsü) | — |
 
 Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
 - **Ib ≤ In ≤ Iz′:** Iz′ = Iz · kθ · kg (· kρ gömülüde). MCB ve kompakt şalterde I2 ≤ 1,45·In olduğundan I2 ≤ 1,45·Iz koşulu da sağlanmış olur.
 - **Otomatik kesme (TN):**
   - Zs = Ze + √(R² + X²); R = c·L/(k·n·S) + c·L/(k·n·S_PE), X = 2·x′·L/n; c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C).
-  - Ia = 5/10/20·In (B/C/D eğrisi, IEC 60898-1). 125 A üstünde ve tipi MCCB seçilen besleme satırında cihaz kompakt şalterdir (IEC 60947-2): Ia = 1,2·Ii; Ii girilmemişse 10·In kabul edilir ve satırda belirtilir.
+  - Ia = 5/10/20·In (B/C/D eğrisi, IEC 60898-1); K ve Z eğrisinde üretici belgelerindeki en yüksek üst sınır 14,4/3,6·In. 125 A üstünde ve tipi MCCB seçilen besleme satırında cihaz kompakt şalterdir (IEC 60947-2): Ia = 1,2·Ii; Ii girilmemişse 10·In kabul edilir ve satırda belirtilir.
   - Koşul: Zs·Ia ≤ U0.
 - **Seçicilik:** alt cihazın ani açma üst sınırı, üst cihazın ani açma alt sınırından küçük olmalıdır. Kesin karar için üretici seçicilik tablosu gerekir; bulgu bu nedenle `info` düzeyindedir.
 

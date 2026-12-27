@@ -1,0 +1,9 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "Abschlagsrechnung Nr. {no}: Währung weicht vom vorherigen Zeitraum ab ({a} → {b}) – die kumulierten Beträge addieren verschiedene Währungen",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "Kein Bericht ausgewählt – im Fenster RAPORLAR mindestens einen Bericht ankreuzen",
+  "rapor seçilmedi (RAPORLAR)": "kein Bericht ausgewählt (RAPORLAR)",
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: Adern konnten nicht bestimmt werden (Typ „{type}“)",
+  "Malzeme listesi (katalog + DT)": "Stückliste (Katalog + DT)",
+  "{no} No'lu — {date}": "Nr. {no} – {date}",
+  "tarihsiz": "ohne Datum"
+}

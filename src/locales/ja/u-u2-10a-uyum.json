@@ -5,8 +5,8 @@
   "{n} katman, blok ya da pafta eklenti verisi yazılamadı": {
     "other": "画層、ブロック、またはレイアウトのアプリケーション データ {n} 個を書き込めませんでした"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "other": "{n} 個のダイナミック ブロックのパラメータとアクションは書き込めません。ブロックの見た目は同じですが、AutoCAD では静的になります。ダイナミック ブロックを維持するには、図面を AutoCAD で DXF として保存し、VoltCad でその DXF を使用してください。"
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "other": "{n} 個のダイナミック ブロックのパラメータとアクションは書き込めません。ブロックの見た目は同じですが、AutoCAD では静的になります。ダイナミック ブロックを維持するには、図面を AutoCAD で DXF として保存し、VoltCAD でその DXF を使用してください。"
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "other": "画層、ブロック、またはレイアウトのアプリケーション データ {n} 個は、DWG から読み取れなかったため書き込めません。"

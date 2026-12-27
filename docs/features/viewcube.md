@@ -27,7 +27,7 @@
 | `H` | Ana görünüme git (3B görünüm kapalıysa açar) |
 | `G` | Geçerli görünümü ana görünüm yap (3B görünüm kapalıysa açar; açıksa model yeniden kurulmaz, kamera korunur) |
 
-Araçlar ▾ menüsünde **3B: Görünüm küpü (NAVVCUBE)** girdisi vardır. Açık/kapalı, pusula ve boyut tercihleri tarayıcıda (`localStorage`, anahtar `voltcad.viewcube`) saklanır (AutoCAD `NAVVCUBEDISPLAY` / `NAVVCUBESIZE` karşılığı).
+**Görünüm → 3B görünüm** menüsünde "3B: Görünüm küpü" girdisi vardır. Açık/kapalı, pusula ve boyut tercihleri tarayıcıda (`localStorage`, anahtar `voltcad.viewcube`) saklanır (AutoCAD `NAVVCUBEDISPLAY` / `NAVVCUBESIZE` karşılığı).
 
 ## Bağıntılar ve algoritma
 - **Yönler (dünya Z yukarı, AutoCAD ile aynı):** hedef işaret üçlüsü `s = (sx, sy, sz)`, her biri −1/0/1 (26 hedef: 6 yüz, 12 kenar, 8 köşe). Kamera yönü (hedef noktadan kameraya) `d = s / |s|`. Tam üst/alt görünümde `d = normalize(0, −10⁻⁴, ±1)`: OrbitControls kutupta azimutu kaybetmez, `view3d.js` "Üst" düğmesiyle aynı sonucu verir.

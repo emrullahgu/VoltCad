@@ -139,7 +139,7 @@ async function rectDialog(ed, { ids = null, editId = null }) {
       h('h2', {}, editIns ? t('Diziyi düzenle — {name}', { name: editIns.name }) : t('Dikdörtgen dizi')),
       h('div', { class: 'row' }, h('label', {}, t('Satır sayısı'), rows), h('label', {}, t('Sütun sayısı'), cols)),
       h('div', { class: 'row' }, h('label', {}, t('Satır aralığı ({v})', { v: ed.unitName() || t('birim') }), rsp), h('label', {}, t('Sütun aralığı ({v})', { v: ed.unitName() || t('birim') }), csp)),
-      h('div', { class: 'row' }, h('label', {}, ucsA ? t('Dizi açısı (°, KKS X eksenine göre)') : t('Dizi açısı (°)'), ang), h('span')),
+      h('div', { class: 'row' }, h('label', {}, ucsA ? t('Dizi açısı (°, UCS X eksenine göre)') : t('Dizi açısı (°)'), ang), h('span')),
       ...(editIns ? [] : [h('label', { class: 'chk', title: t('Seçim VC_ARRAY_n bloğuna dönüşür; satır/sütun/aralık/açı alanlı tek INSERT eklenir') }, assoc, t('İlişkili (tek blok — sonradan ARRAYEDIT ile düzenlenebilir)'))]),
       h('p', { class: 'muted vc-arr-info' }, t('Aralık: ardışık öğelerin aynı noktaları arası mesafe (merkezden merkeze); negatif değer sola / aşağı yerleştirir. Açı satır eksenini saat yönü tersine döndürür; öğeler kendi yönünü korur.')),
       info,

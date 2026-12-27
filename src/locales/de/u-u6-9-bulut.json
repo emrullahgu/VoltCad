@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "Adresse des Cloud-Speichers: {url}",
   "Bulut depo ayarları": "Einstellungen des Cloud-Speichers",
   "Bulut depo hatası: {message}": "Cloud-Speicher-Fehler: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "Melden Sie sich für den Cloud-Speicher mit Ihrem Konto an. (Entwicklung: Mit dem Befehl CLOUDTOKEN kann ein Token eingegeben werden.)",
+  "Bulut depo için hesabınızla giriş yapın.": "Melden Sie sich für den Cloud-Speicher mit Ihrem Konto an.",
   "Bulut depo…": "Cloud-Speicher…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "Cloud-Tresor gesperrt; Schlüssel aus dem Speicher gelöscht.",
   "Bulut kasası kilitli.": "Der Cloud-Tresor ist gesperrt.",

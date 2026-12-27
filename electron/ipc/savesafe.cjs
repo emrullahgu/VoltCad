@@ -50,12 +50,12 @@ function createAutosaveStore({ fs, root, now = () => Date.now() }) {
       fs.mkdirSync(root, { recursive: true });
       const file = `${safeBase(name)}_${key}${EXT}`;
       const prev = own.get(key);
-      if (prev && prev !== file) del(nodePath.join(root, prev)); // belge yeniden adlandırıldı (Farklı kaydet)
       const full = nodePath.join(root, file), time = now();
       safeWrite(fs, full, data, { backup: false });
       const meta = { app: 'VoltCAD', v: 1, name: String(name || '').slice(0, 260), path: typeof path === 'string' ? path.slice(0, 4096) : null, time, size: data.byteLength };
       safeWrite(fs, full + '.json', JSON.stringify(meta), { backup: false });
       own.set(key, file);
+      if (prev && prev !== file) del(nodePath.join(root, prev)); // belge yeniden adlandırıldı; eskisi ancak yenisi yazılınca silinir (disk dolu olabilir)
       return { file, time };
     },
     remove({ key }) {

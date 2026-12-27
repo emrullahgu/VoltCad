@@ -9,6 +9,7 @@
 //   drawGrips(ctx, r, ed)            tutamaçları çizer (GRIPCOLOR / GRIPHOT / GRIPHOVER / GRIPCONTOUR)
 import { uR, uLU, unDeg } from './units.js';
 import { t, tn } from './i18n.js';
+import { undoOwn } from './undomem.js';
 import { SYSVARS } from './sysvars.js';
 import { ACI } from './colors.js';
 import { prompt, promptTool } from './prompt.js';
@@ -255,12 +256,10 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
     applied(doc.undoStack.at(-1));
   };
   const undo = () => {
-    const h = gs.hist.at(-1);
+    const h = gs.hist.at(-1), no = h && 'op' in h ? undoOwn(doc, h.op) : null;
     if (!h) { ed.app.message(t('Bu tutamaç işleminde geri alınacak adım yok'), true); return; }
-    if (h.op) {
-      if (doc.undoStack.at(-1) !== h.op) { ed.app.message(t('Geri alınamadı: çizimde başka bir değişiklik yapılmış'), true); return; }
-      doc.undo(); gs.copies--;
-    } else gs.base = h.base;
+    if (no) { ed.app.message(no, true); return; }
+    if ('op' in h) gs.copies--; else gs.base = h.base;
     gs.hist.pop();
     ask();
   };

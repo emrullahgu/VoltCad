@@ -4,5 +4,5 @@
   "ısıl kontrol yapılamadı": "thermische Prüfung nicht möglich",
   "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "Es gibt {n} Lampensätze; alle Sätze ({flux} lm) verwendet",
   "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "Es gibt {n} Lampensätze; Satz {k} ({flux} lm) verwendet",
-  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "Unvollständige Zeile im Fenster HARMONIK ({list}): Oberschwingungslast nicht vollständig bekannt, Iz ist nur die Obergrenze — nicht geprüft"
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "Unvollständige Zeile im Fenster HARMONIK ({list}): Oberschwingungslast nicht vollständig bekannt, Iz ist nur die Obergrenze — nicht prüfbar"
 }

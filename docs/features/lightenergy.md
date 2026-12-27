@@ -20,7 +20,7 @@ Saf mantık `src/light/energy.js`, arayüz `src/ext/lightenergy.js`, varsayılan
 | `SURUCUDENETIM` | `SÜRÜCÜDENETİM`, `ANIAKIM`, `INRUSHCHECK` | Aydınlatma devrelerinin bağlı yükünü ve sürücü ani akımını tablo olarak gösterir. Bulgular MESAJLAR paletinde `aydinlatma-enerji` paketinde de listelenir. |
 | `LPD` | `GUCYOGUNLUGU`, `GÜÇYOĞUNLUĞU`, `LPDLIST` | Kaydedilmiş FOTOMETRİ sonuçlarının LPD listesini açar. |
 
-Menü: "Araçlar ▾ → Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…".
+Menü: Elektrik → Aydınlatma → "Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…" (şeritte Aydınlatma → Enerji ve rapor).
 
 ## Veri modeli ve kalıcılık
 
@@ -95,7 +95,7 @@ Bölgeye sahne programı ("Sahne adı=saat; …") girilirse LENI basit yöntem y
 - W_L = FC · Σ_s h_s · Σ_g P_g · p(k_s,g) / 1000
 - p(k) = p0 + (1 − p0)·k (k > 0), p(0) = 0
 
-k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir.
+k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir. Çalışmanın armatürleri bölge kaydından sonra değişmişse sonuç ve rapor, eski güçle hesaplandığını uyarı olarak yazar.
 
 ### Elektrik bağı: devre bağlı yükü
 
@@ -166,3 +166,6 @@ Elektrik hesap raporuna "Aydınlatma enerjisi — LENI, LPD ve sürücü ani ak�
   - FC ≈ (1 + MF)/2,
   - IEC 60898-1 tablo numarası,
   - p0.
+- FO, FOC, FA, FD ve FD,S 0–1 arasında oran olmalıdır; yüzde yazılırsa (ör. 40) LENI verilmez. A_D bölge alanından büyük olamaz.
+- Devrede sürücüsü bilinmeyen armatür varsa ani akım sonucu "kontrol edilemedi" olur; bilinen parça tek başına eşiği aşıyorsa "AŞIM" kalır.
+- Okunamayan sahne programı kaydedilmez, eski program korunur.

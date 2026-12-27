@@ -56,7 +56,7 @@ export function agingFindings(st, simulate = simulateCycle) {
 }
 
 export const PACK = {
-  id: 'thermeq', name: t('OG kablo ampasitesi ve trafo ısıl yaşlanma'), version: '1', source: 'thermeq',
+  id: 'thermeq', name: t('OG kablo akım taşıma kapasitesi ve trafo ısıl yaşlanma'), version: '1', source: 'thermeq',
   desc: t('OG kablolarda IEC 60364 tablosu kullanımı (OG.AMPASITE), IEC 60287 akım taşıma kapasitesi (OG.KABLO), IEC 60076-7 trafo sıcaklık sınırları ve yaşlanma (TRAFO.ISIL)'),
   rules: [
     {

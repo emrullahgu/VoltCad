@@ -22,24 +22,24 @@
 //   OG bağlantı                 : çerçeveler OG/AG ortak topraklamaya bağlıysa OG toprak arızasında UE = r·IE·ZE; ölçüt UE ≤ UTp
 //                                 ya da UT ≤ UTp. UTp(tf) TEK yerden — proje topraklama yöntemi (src/earthing/method.js, TOPRAKYONTEM);
 //                                 elle UTp girilirse resolveUTp kuralı gereği eğriden önce gelir.
-import { analyzePvElec, normalizeElec, lpsFromProject } from './elecdesign.js';
+import { analyzePvElec, normalizeElec, lpsFromProject, acSystem } from './elecdesign.js';
 import { EARTHING } from './dcprotect.js';
 import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
-import { lowerFirst, t, getLang, numLocale } from '../i18n.js';
-import { birlesik } from '../karar.js';
+import { lowerFirst, t, getLang, numLocale, tc } from '../i18n.js';
+import { birlesik, pozitif } from '../karar.js';
 export const EARTH_VERSION = 1;
 
 export const EARTH_REFS = {
   prot: t('IEC 60364-4-41:2005 411.3.1.1 (sınıf I donanımın açıktaki iletken bölümleri koruma iletkenine bağlanır); IEC 61730-1 modül koruma sınıfı'),
   bond: t('IEC 62548-1:2023 dizi topraklama / eşpotansiyel bağlama karar akışı (madde no. doğrulanmalı); IEC 60364-7-712:2017 712.54'),
-  lps: t('IEC 62305-3:2010 6.2 yıldırım eşpotansiyel bağlaması, 6.3 ayırma mesafesi (src/lightning.js, src/pv/spd.js)'),
+  lps: t('IEC 62305-3:2010 6.2 yıldırım eşpotansiyel bağlaması, 6.3 ayırma mesafesi'),
   size: t('IEC 62305-3:2010 Tablo 8 / Tablo 9 en küçük bağlama kesitleri (Cu 16 / 6, Al 25 / 10, Fe 50 / 16 mm² — doğrulanmalı); IEC 62548-1 bağlama iletkeni ≥ 6 mm² Cu (doğrulanmalı)'),
   fe: t('IEC 62548-1:2023 işlevsel topraklama ve FE iletkeni koruması (madde no. doğrulanmalı); IEC 62109-2:2011 evirici yalıtımı'),
   iso: t('IEC 62548-1:2023 / IEC 62109-2:2011 dizi yalıtım direnci ölçümü ve toprak arızası uyarısı (madde no. doğrulanmalı)'),
   rcd: t('IEC 60364-7-712:2017 712.531.3.101 (B tipi KAK ya da evirici beyanı — doğrulanmalı)'),
   tt: 'IEC 60364-4-41:2005 411.5.3: RA · IΔn ≤ 50 V',
-  mv: t('EN 50522:2010 6.2 / TR Topraklamalar Yönetmeliği — UTp(tf) proje topraklama yönteminden (src/earthing/method.js, TOPRAKYONTEM)'),
+  mv: t('EN 50522:2010 6.2 / TR Topraklamalar Yönetmeliği — UTp(tf) proje topraklama yönteminden (TOPRAKYONTEM)'),
 };
 
 /** Malzemeye göre en küçük bağlama kesiti [mm²]: {lightning: yıldırım akımı taşıyan, bonding: öteki eşpotansiyel} — doğrulanmalı */
@@ -116,6 +116,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
   const c = normalizeEarth(earthCfg);
   const e = normalizeElec(elecCfg || {});
   const project = env.project || null;
+  const as = acSystem(e.ac, project); e.ac.sys = as.sys;
   const sit = env.sit || lpsFromProject(project, e.spd);
   const checks = [], notes = [];
   const add = (code, ok, severity, message, clause) => checks.push({ code, ok, severity: ok === true ? 'ok' : ok === null ? 'unchecked' : severity, message, clause });
@@ -182,16 +183,20 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
     const ok = c.rcd === 'inv' || c.rcd === 'B';
     add('FV.TOPRAK.KAK', ok, 'warning', ok
       ? t('Trafosuz evirici: {RCD_TYPES}', { RCD_TYPES: RCD_TYPES[c.rcd] })
-      : t('Trafosuz evirici ve {v} KAK: evirici DC kaçak akımını önleyemiyorsa B tipi KAK gerekir (üretici beyanını denetleyin)', { v: c.rcd === 'A' ? t('A tipi') : t('hiç') }), EARTH_REFS.rcd);
+      : t('Trafosuz evirici ve {v} KAK: evirici DC kaçak akımını önleyemiyorsa B tipi KAK gerekir (üretici beyanını denetleyin)', { v: c.rcd === 'A' ? t('A tipi') : tc('RCD', 'hiç') }), EARTH_REFS.rcd);
   }
 
   // ---- TT sistemi
-  if (e.ac.sys === 'TT') {
-    const { RA, IdN, UL } = c.tt;
+  if (as.proj && [as.proj, e.ac.sys].includes('TT')) add('FV.TOPRAK.TT', null, 'unchecked', t('GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde "Sistem" alanını düzeltin', { sys: e.ac.sys, proj: as.proj }), EARTH_REFS.tt);
+  else if (e.ac.sys === 'TT') {
+    const { IdN, UL } = c.tt, RA = c.tt.RA ?? as.Ra; // boşsa kök panonun RA'sı
     if (RA == null || IdN == null) add('FV.TOPRAK.TT', null, 'unchecked', t('TT sistemi: topraklama direnci RA ve KAK anma farkı akımı IΔn girilmedi'), EARTH_REFS.tt);
     else {
-      const U = RA * IdN;
-      add('FV.TOPRAK.TT', U <= UL + EPS, 'error', `TT: RA · IΔn = ${f(RA, 2)} Ω × ${f(IdN, 3)} A = ${f(U, 1)} V ${U <= UL + EPS ? '≤' : '>'} ${f(UL, 0)} V`, EARTH_REFS.tt);
+      // 0 / eksi RA ve IΔn olanaksızdır; dokunma gerilimi sınırı 50 V'u aşamaz (411.5.3), daha küçüğü (ör. 25 V) girilebilir
+      const U = RA * IdN, ulOk = UL > 0 && UL <= 50;
+      if (pozitif(RA) == null || pozitif(IdN) == null || (!ulOk && U <= 50 + EPS)) add('FV.TOPRAK.TT', null, 'unchecked', t('TT sistemi kontrol edilemedi: RA ve IΔn sıfırdan büyük, UL 0 ile 50 V arasında olmalı (girilen RA = {RA} Ω, IΔn = {IdN} A, UL = {UL} V)', { RA: f(RA, 2), IdN: f(IdN, 3), UL: f(UL, 0) }), EARTH_REFS.tt);
+      else if (!ulOk) add('FV.TOPRAK.TT', false, 'error', `TT: RA · IΔn = ${f(RA, 2)} Ω × ${f(IdN, 3)} A = ${f(U, 1)} V > 50 V`, EARTH_REFS.tt);
+      else add('FV.TOPRAK.TT', U <= UL + EPS, 'error', `TT: RA · IΔn = ${f(RA, 2)} Ω × ${f(IdN, 3)} A = ${f(U, 1)} V ${U <= UL + EPS ? '≤' : '>'} ${f(UL, 0)} V`, EARTH_REFS.tt);
     }
   }
 

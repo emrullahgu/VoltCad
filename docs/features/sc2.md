@@ -13,7 +13,8 @@ empedansı OG şebekesinin katsayısıyla bulunur: ZQ = cQ·Un²/S"kQ, cQ = 1,10
 | `KISADEVRECSV` | `SCCSV`, `SCLIST` | Kısa devre listesi CSV (`;` ayraçlı, UTF-8 BOM, Excel) |
 
 - Sağ panelde **Kısa devre** sekmesi: bara başına I"k3 max, ip, I"k1 min, I"k3 min (kA) ve hata / uyarılar.
-- "Araçlar ▾" menüsü ve "Dışa aktar ▾ → Kısa devre listesi (CSV)".
+- Hesap menüsü (şeritte Hesap → Ağ hesapları); liste: Hesap → Sonuç listeleri (CSV / XLSX) menüsü ve üst çubuktaki
+  "Dışa aktar ▾" düğmesi → "Kısa devre listesi (CSV)…".
 - Ayarlarda "Elektrik raporuna ekle" işaretlenirse elektrik hesap raporuna "Kısa devre akımları" bölümü eklenir
   (varsayılan kapalı: mevcut rapor çıktısı değişmez).
 - LISP: `(vc:sc-ik3max "ADP")`, `(vc:sc-ik1min "ADP/3")`, `(vc:sc-ik1max …)`, `(vc:sc-ip …)` → kA.
@@ -132,8 +133,8 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
 - TT ve IT sistemlerde faz-toprak akımı (toprak elektrot dirençleri, ilk / ikinci arıza) hesaplanmaz — bulgu verilir.
 - Sürekli kısa devre akımı Ik (Bölüm 11) ve jeneratör uyartım tavanı (λ) hesaplanmaz; jeneratörlü acil modda uzun süreli
   koruma için üretici Ik eğrisi ayrıca denetlenmelidir.
-- Motor katkısında ip için ayrı κM kullanılmaz; ağ yöntemiyle (B / C) birlikte hesaplanır. Statik dönüştürücülü sürücüler
-  (6.11) ve kondansatörler katkı vermez.
+- Motor katkısında ip için ayrı κM kullanılmaz; ağ yöntemiyle (B / C) birlikte hesaplanır. Frekans çeviricili motor (6.11), çevirici
+  geri besleyebilir kabulüyle ILR/IrM = 3 ve RM/XM = 0,10 ile katılır (güvenli taraf); kondansatörler katkı vermez.
 - Evirici katkısı genlik olarak toplanır (en kötü durum); faz açısı ve gerilim desteği (FRT) modellenmez.
 - Bara kanalı dalı hesaba girer ([busbar.md](busbar.md)); ayrık empedans (reaktör) dalı ağ modelinde yoktur.
 - Sonuçlar mühendis denetimi gerektirir; yazılım uygunluk beyanı değildir.
@@ -148,3 +149,9 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
   hesaplar, en büyük akımları %1 toleransla karşılaştırır. pandapower VoltCAD bağımlılığı değildir.
 
 Tüm örnek veriler kurgusaldır; üretici verisi (trafo Z0, jeneratör x(0), evirici sınırı) kullanıcı tarafından girilir.
+
+## Pano cetveline etkisi
+
+- Ağ modelinde proje trafosundan başka kaynak ya da kuplaj varsa pano cetveli tek trafolu zincirle yetinmez: kesme kapasitesi, seçicilik ve bara kanalı dayanımı bütün etkin modların en büyük Ik3 değeriyle; otomatik kesme en küçük Ik1 değerine karşılık gelen döngü empedansıyla denetlenir (`panelNetSc`, `setPanelSc`).
+- Kaynaklardan birinin verisi eksikse Ik3 bilinmez sayılır; kesme kapasitesi "kontrol edilemedi" olur. Zincirdeki akım bile Icn değerini aşıyorsa sonuç yine "uygun değil"dir.
+- Yedek kaynak yalnız kapalı olduğu bir işletme modu tanımlıysa hesaba girer (ISLETMEMODU).

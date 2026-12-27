@@ -47,5 +47,5 @@
   "Pano projesinde üst pano (besleme) ilişkilerini ve yinelenen pano adlarını düzeltin": "Correct the upstream panelboard (feeder) relations and duplicate panelboard names in the panelboard project",
   "GUC özniteliği okunamıyor": "GUC attribute cannot be read",
   "{block}: GUC özniteliği okunamıyor (\"{attr:GUC}\") — güç hesaba katılmaz": "{block}: GUC attribute cannot be read (\"{attr:GUC}\") — the power is not included in the calculation",
-  "GUC özniteliğine gücü W olarak ya da birimiyle yazın (ör. 300 veya 1,2 kW)": "Enter the power in the GUC attribute in W or with its unit (e.g. 300 or 1,2 kW)"
+  "GUC özniteliğine gücü W olarak ya da birimiyle yazın (ör. 300 veya 1,2 kW)": "Enter the power in the GUC attribute in W or with its unit (e.g. 300 or 1.2 kW)"
 }

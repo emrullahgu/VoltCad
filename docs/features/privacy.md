@@ -7,7 +7,7 @@ Dalga 4, 4A birimi: "Çizim verisi çıkış kapısı + açık rıza + Electron 
 
 1. Hedef önceden kayıtlıdır (kimlik, ad, amaç, izinli kökenler).
 2. Hedef başına açık rıza istenir. Rızanın varsayılanı **kapalı**dır.
-3. Her gönderimden önce önizleme gösterilir: hedef, adres, yöntem, boyut, SHA-256 özeti ve içeriğin başı. Kullanıcı vazgeçebilir.
+3. Her gönderimden önce önizleme gösterilir: hedef, adres, yöntem, boyut, SHA-256 özeti, istek başlıkları ve içeriğin başı (uygulamanın kendi anahtarı yazılmaz, eklentinin başlıkları olduğu gibi gösterilir). Kullanıcı vazgeçebilir.
 4. Her deneme yerel denetim kaydına yazılır. Kayıtta içerik tutulmaz.
 
 Telemetri ve hata raporu gönderimi yoktur. Kapıdan geçmeyen ağ çağrısı (`fetch`, `WebSocket` …) kod incelemesinde reddedilir.
@@ -38,7 +38,7 @@ Rıza ve aydınlatma metinleri geliştirici şablonudur ve hukukçu onayı bekle
 |---|---|
 | `GIZLILIK` (`GİZLİLİK`, `PRIVACY`, `EGRESS`) | Gizlilik görünümü: çıkış hedefleri ve izin durumu, "İzni geri al", "Bütün izinleri geri al", denetim kaydı tablosu, saklama süresi (gün), "Denetim kaydını sil", "CSV olarak dışa aktar" |
 
-Aynı görünüm sağ paneldeki **Gizlilik** sekmesinde de vardır. Menü: "Araçlar ▾ → Gizlilik ve veri çıkışı…".
+Aynı görünüm sağ paneldeki **Gizlilik** sekmesinde de vardır. Menü: **Yardım → Gizlilik ve veri çıkışı…**.
 
 **Rıza diyaloğu** bir hedef ilk kez veri göndermek istediğinde açılır. Diyalog hedefin adını, amacını, izinli adreslerini ve ilk gönderimin
 boyutunu gösterir. Varsayılan düğme "İzin verme"dir. Proje kapsamlı hedeflerde (`scope: 'project'`) izin yalnız o proje için geçerlidir.
@@ -78,6 +78,7 @@ const json = await res.json();   // {ok, status, url, headers.get(), arrayBuffer
 ```
 
 Sıra: hedef → köken denetimi → (web) CSP denetimi → rıza (yoksa diyalog) → önizleme → ağ → denetim kaydı.
+Gövde ya da kimlik başlığı (`authorization`, `x-api-key` …) taşıyan istek yönlendirme izlemez: veri ve anahtar onaylanan kökenin dışına taşınmaz.
 Rıza ya da önizleme onayı yoksa ağ katmanı **hiç çağrılmaz**. Arayüz yoksa (ör. birim testi, `ui` verilmemiş) kapı kapalı başarısız olur.
 
 Hata kodları (`err.code`): `ORIGIN` (adres hedefin kökenlerinde değil), `NO_TARGET`, `BAD_TARGET`, `NO_CONSENT`, `CANCELLED`,

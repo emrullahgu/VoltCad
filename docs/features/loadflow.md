@@ -29,8 +29,8 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S3, S4, S14 ve §5.2 satır 2c-5.
 | `YUKAKISI` | `YÜKAKIŞI`, `YUKAKIS`, `YÜKAKIŞ`, `LOADFLOW`, `POWERFLOW` | Sağ paneldeki "Yük akışı" sekmesini açar ve hesaplar |
 | `YUKAKISICSV` | `YÜKAKIŞICSV`, `LOADFLOWCSV` | Sonuçları CSV (noktalı virgül, ondalık virgül) olarak kaydeder |
 
-Araçlar menüsünde "Yük akışı (faz bazında, fazörsel ΔU) — YUKAKISI", Dışa aktar menüsünde "Yük akışı sonuçları (CSV)…"
-öğesi vardır. LISP: `(vc:loadflow-du)` en büyük yük ΔU'sunu [%], `(vc:loadflow-bus "ADP-A")` bara faz gerilimlerini
+Hesap menüsünde "Yük akışı (faz bazında, fazörsel ΔU)" (şeritte Hesap → Ağ hesapları), Hesap → Sonuç listeleri (CSV / XLSX)
+menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Yük akışı sonuçları (CSV)…" öğesi vardır. LISP: `(vc:loadflow-du)` en büyük yük ΔU'sunu [%], `(vc:loadflow-bus "ADP-A")` bara faz gerilimlerini
 `(U1 U2 U3)` [V] döndürür.
 
 ### Sekme
@@ -41,8 +41,8 @@ Araçlar menüsünde "Yük akışı (faz bazında, fazörsel ΔU) — YUKAKISI",
   (ks), "KAYIPRAPOR akımlarını yük akışından al", "Elektrik hesap raporuna ekle". Kaynak başına Uop ve kademe ayrı girilebilir.
 - **Kompanzasyon (bara)**: bara, kip (otomatik: hedef cos φ2; sabit: Qc kVAr), kurulu güç (boş: gereken güç yuvarlanır),
   kademe sayısı ve deseni (1:1, 1:2:2, 1:2:4).
-- **Sonuç**: yakınsama, toplamlar, bulgular; kaynaklar; bara gerilimleri (faz-nötr, ∠°, ΔU max, Σ%e panel.js, VUF); yükler
-  (faz, model, U, ΔU fazör, ΔU yaklaşık, Σ%e panel.js, sınır); dallar (I1/I2/I3, IN, P, Q, kayıp, ΔU fazör / yaklaşık);
+- **Sonuç**: yakınsama, toplamlar, bulgular; kaynaklar; bara gerilimleri (faz-nötr, ∠°, ΔU max, Σ%e PANO, VUF); yükler
+  (faz, model, U, ΔU fazör, ΔU yaklaşık, Σ%e PANO, sınır); dallar (I1/I2/I3, IN, P, Q, kayıp, ΔU fazör / yaklaşık);
   kompanzasyon etkisi (cos φ önce/sonra, Imax önce → sonra, h_r).
 
 ## Saklama
@@ -70,6 +70,9 @@ Devre ve pano verisi pano cetvelinden (`panel.js`), kablo R20 / X değerleri kat
 | Şebeke (AG) | Un/√3 · Uop | ZQ = Un²/S"kQ, XQ = ZQ/√(1 + (R/X)²) (S"kQ yoksa ideal) |
 | OG + trafo / trafo | Ur/√3 · Uop · (1 + kademe) | ZT = uk·Ur²/Sr, RT = Pk·Ur²/Sr², XT = √(ZT² − RT²) (+ ZQ, AG'ye indirgenmiş) — IEC 60076-1:2011 3.6, 3.7.1 |
 | Jeneratör, KGK, FV, depolama | Ur/√3 · Uop | 0 — kararlı halde AVR / evirici uç gerilimini tutar |
+
+FV ve depolama eviricisi yalnız adada başka kaynak (şebeke, trafo, jeneratör, KGK) yoksa gerilim kaynağıdır. Başka kaynak varsa şebekeyi izler ve üretimi 0
+alınır: besleme hatları gece de bütün yükü taşır (`genIdle` bilgisi). BOYUTLANDIR bu akımı kullanır. Üretimli ve şarjlı durumlar GESBAGLANTI'dadır.
 
 Trafo faz başına ayrık empedansla modellenir (Dyn bağlantıda sıfır bileşen empedansı ≈ pozitif bileşen kabulü). Pk
 girilmemişse RT = 0, Pk tutarsızsa (RT > ZT) RT = ZT alınır ve bilgi bulgusu yazılır. Evirici kaynaklarda faz akımı
@@ -100,6 +103,8 @@ girilmemişse RT = 0, Pk tutarsızsa (RT > ZT) RT = ZT alınır ve bilgi bulgusu
 panel.js ile aynı tasarım kabulü: devreler tam yükte hesaplanır; pano eşzamanlılık katsayısı ks o panonun **giriş dalı**
 akımına (yük kaynaklı kısmına) uygulanır ve iç içe panolarda çarpılarak yukarı taşınır. Bu kabul Kirchhoff akım yasasını
 bilinçli olarak bozar (giriş akımı devre akımlarının toplamından küçüktür); sonuç her elemanın tasarım tepe akımıdır.
+Kapalı kuplajdan karşı baraya geçen akım, besleyen panonun devresi sayılmaz: karşı panonun kendi ks'si uygulanmıştır,
+besleyen panonun ks'siyle ikinci kez çarpılmaz (bir trafo devre dışıyken öbürünün yükü az görünmez).
 Kondansatör akımları ve göz dalı düzeltme akımları ks ile çarpılmaz. "Eşzamanlılık" ayarı kapatılırsa tüm akımlar gerçek
 toplamdır (KCL tam).
 
@@ -127,7 +132,7 @@ toplamdır (KCL tam).
   (trafo iç düşümü dahil), `nominal` anma gerilimi.
 - **Yaklaşık (aynı akımla)**: her dalda calc.js biçimi 3F √3·I·(R cos φ + X sin φ)/U, 1F 2·I·(R cos φ + X sin φ)/U0;
   aynı R(θ), X ve yük akışı akımıyla. Yüke kadar dallar boyunca toplanır. Fark doğrusallaştırma ve dengesizlikten gelir.
-- **Σ%e panel.js**: pano cetvelindeki değer (k = 56 m/(Ω·mm²), ks dahil, x′ pano alanı). Fark ayrıca iletken sıcaklığı ve
+- **Σ%e PANO**: pano cetvelindeki değer (k = 56 m/(Ω·mm²), ks dahil, x′ pano alanı). Fark ayrıca iletken sıcaklığı ve
   modelden gelir.
 - Σ%e sınırı (`rowLimits`) fazörsel ΔU ile karşılaştırılır; aşım `vdLimit` uyarısıdır.
 

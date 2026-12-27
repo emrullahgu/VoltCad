@@ -27,7 +27,7 @@ import {
 import { getTag, DT_TAG, productLevels } from '../devtag.js';
 import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 
 // ---------------------------------------------------------------- kalıcılık ve kurallar (DOM'suz)
 
@@ -325,7 +325,7 @@ async function assignDialog() {
       h('label', { class: 'row', style: 'gap:6px' }, pins, t('Eksik uç adlarını cihazdaki sıradaki numarayla ata')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { const tl = resolveTarget(inp.value, m); if (tl.error) { info.textContent = tl.error; return; } resolve({ t: tl, pins: pins.checked }); close(); } }, t('Bağla'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { const tl = resolveTarget(inp.value, m); if (tl.error) { info.textContent = tl.error; return; } resolve({ t: tl, pins: pins.checked }); close(); } }, tc('atama', 'Bağla'))));
   });
   if (!res) return;
   const per = assignFunctions(sel, res.t, m, { pins: res.pins });
@@ -451,7 +451,7 @@ function renderPalette(el) {
       for (const [k, l] of ig) items.push(h('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, h('b', {}, k), h('span', { class: 'muted' }, tn('{n} nokta{v}', l.length, { v: l.length < 2 ? t(' — eşi yok') : '' }))), ...l.map((f) => row(f, null)));
       if (unnamed.length) items.push(h('div', { class: 'muted' }, t('Adsız: {n}', { n: unnamed.length })), ...unnamed.map((f) => row(f, null)));
     }
-    if (!items.length) items.push(h('p', { class: 'muted' }, m.fns.length ? t('Eşleşen kayıt yok') : t('Çizimde işlev sembolü yok. Semboller sekmesinin "sema" grubundan bobin, kontak, buton … yerleştirin; DT ile aynı cihaza bağlayın (KONTAKATA).')));
+    if (!items.length) items.push(h('p', { class: 'muted' }, m.fns.length ? t('Eşleşen kayıt yok') : t('Çizimde işlev sembolü yok. Semboller sekmesinin "Şema (IEC 60617)" grubundan bobin, kontak, buton … yerleştirin; DT ile aynı cihaza bağlayın (KONTAKATA).')));
     list.replaceChildren(...items);
   };
   draw();

@@ -80,7 +80,7 @@ return promptTool(ed, {
 });
 ```
 
-`promptTool` aracın `onPoint`, `onValue` ve `finish` (Enter) yöntemlerini geçerli isteme yönlendirir. Enter sırası: `onEnter`, sonra varsayılan anahtar sözcük (`onKeyword`), sonra varsayılan değer (`onValue`); hiçbiri yoksa araç biter. Değer isteyen seçenek, işleyicisinde yeni bir `prompt()` açar ve değer gelince önceki isteme döner.
+`promptTool` aracın `onPoint`, `onValue` ve `finish` (Enter) yöntemlerini geçerli isteme yönlendirir. Enter sırası: `onEnter`, sonra varsayılan anahtar sözcük (`onKeyword`), sonra varsayılan değer (`onValue`); hiçbiri yoksa aşağıdaki kural işler. Değer isteyen seçenek, işleyicisinde yeni bir `prompt()` açar ve değer gelince önceki isteme döner. Hiçbiri yoksa komutun **ilk** isteminde Enter komutu bitirir; sonraki istemlerde (ör. PLINE → Uzunluk) "Sayı gerekli" gibi bir ileti verilir ve istem sürer, girilenler atılmaz (AutoCAD). Enter ile bitmesi istenen döngü istemi `onEnter: () => ed.finishTool()` verir.
 
 Kendi `onValue`'su olan eski araçlar (ÖTELE, KIRP/UZAT) yalnız istem metni için `prompt()`'u, seçenekleri ayırmak için `matchKeyword()`'ü kullanır.
 

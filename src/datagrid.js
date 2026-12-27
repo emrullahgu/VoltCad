@@ -15,6 +15,8 @@ import { KINDS as PANEL_KINDS, computeProject, computePanel, RCD_TYPES } from '.
 import { validateRecord, KINDS as CAT_KINDS, LAYER_LABEL } from './catalog.js';
 import { fieldValue } from './reports.js';
 import { sameValue } from './ui/grid.js';
+import { renumberCircuitData } from './panelkeys.js';
+import { LOAD_TYPES, LOAD_TYPE_LABEL } from './net/protection.js';
 import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -104,7 +106,7 @@ export function entitySource(doc, { type = '*', layer = null, uids = null } = {}
       if (f.key === 'layer' || f.key === 'color') continue;
       const num = f.kind === 'num' || (f.kind === 'ro' && typeof f.value === 'number');
       columns.push({
-        key: `qp:${f.key}`, label: f.label, xh: f.label, unit: unitLabel(f.unit), width: num ? 90 : f.kind === 'text' || f.kind === 'mtext' ? 200 : 90,
+        key: `qp:${f.key}`, label: f.label, xh: `${f.label} [qp:${f.key}]`, unit: unitLabel(f.unit), width: num ? 90 : f.kind === 'text' || f.kind === 'mtext' ? 200 : 90,
         type: f.kind === 'bool' ? 'bool' : num ? 'num' : 'text', digits: num ? 4 : null, nullable: f.kind === 'ro',
         readOnly: f.kind === 'ro' ? true : (r) => noUid(r) || !qpField(r, f.key)?.set,
         get: (r) => { const g = qpField(r, f.key); return g ? g.value : undefined; },
@@ -242,6 +244,8 @@ export const CIRCUIT_FIELDS = [
   { key: 'rcd', label: t('KAK'), xh: 'KAK', type: 'bool', width: 45 },
   { key: 'rcdIdn', label: 'IΔn', unit: 'mA', type: 'num', width: 55, nullable: true, validate: pos0 },
   { key: 'rcdType', label: t('KAK tipi'), xh: 'KAK tipi', type: 'enum', width: 60, options: RCD_TYPES, nullable: true },
+  { key: 'loadType', label: LOAD_TYPE_LABEL, xh: 'Yük türü', type: 'enum', width: 120, options: Object.entries(LOAD_TYPES).map(([value, label]) => ({ value, label })), nullable: true, title: t('KAK tipi denetiminde kullanılan yük türü (boş: açıklamadan)') },
+  { key: 'rcd6dc', label: t('6 mA DC algılama'), xh: '6 mA DC algılama', type: 'bool', width: 60, title: t('Araç şarjında: cihazda 6 mA DC algılama var (RDC-DD); A tipi KAK yeterli sayılır. Cihaz belgesiyle doğrulayın') },
   { key: 'catalogId', label: t('Katalog'), xh: 'Katalog', type: 'text', width: 120 },
 ];
 
@@ -310,12 +314,15 @@ export function circuitPlan(project, changes) {
 /** Yamaları uygular (side 'after') ya da geri alır ('before'); devre nesneleri yerinde değişir (pano arayüzü başvuruları korunur) */
 export function applyCircuitPatches(project, patches, side = 'after') {
   const list = project?.list || [];
+  const nos = new Map(); // pano → eski no → yeni no (numaraya bağlı hesap ayarları birlikte taşınır; geri alınabilir)
   for (const p of side === 'after' ? patches : [...patches].reverse()) {
     const c = list[p.pi]?.circuits?.[p.ci];
     if (!c) continue;
     const src = side === 'after' ? p.set : p.prev;
+    if ('no' in src) { const n = list[p.pi].name; if (!nos.has(n)) nos.set(n, new Map()); nos.get(n).set(String(c.no ?? ''), String(src.no ?? '')); }
     for (const [k, v] of Object.entries(src)) { if (v === undefined) delete c[k]; else c[k] = clone(v); }
   }
+  for (const [n, m] of nos) renumberCircuitData(project, n, m);
 }
 
 // ---------------------------------------------------------------- katalog
@@ -394,7 +401,7 @@ export function reportSource(rep) {
     let allNum = rows.length > 0, any = false;
     for (const x of rows) { const v = fieldValue(x.r, c.field); if (v == null || v === '') continue; any = true; if (typeof v !== 'number') { allNum = false; break; } }
     const num = allNum && any;
-    return { key: `f${i}:${c.field}`, label: c.title || c.field, xh: c.title || c.field, unit: c.unit || '', type: num ? 'num' : 'text', readOnly: true, nullable: true, width: Math.max(60, Math.min(320, (c.w || 20) * 5)), get: (x) => { const v = fieldValue(x.r, c.field); return num ? v : v == null ? '' : typeof v === 'boolean' ? (v ? t('evet') : t('hayır')) : String(v); } };
+    return { key: `f${i}:${c.field}`, label: c.header || c.field, xh: c.header || c.field, unit: c.unit || '', type: num ? 'num' : 'text', readOnly: true, nullable: true, width: Math.max(60, Math.min(320, (c.w || 20) * 5)), get: (x) => { const v = fieldValue(x.r, c.field); return num ? v : v == null ? '' : typeof v === 'boolean' ? (v ? t('evet') : t('hayır')) : String(v); } };
   });
   return { kind: 'report', key: `report:${rep?.form?.id || ''}`, label: t('Rapor sorgusu — {name}', { name: rep?.form?.name || '' }), columns, rows, match: [], editable: false, note: (rep?.notes || []).join(' · ') };
 }

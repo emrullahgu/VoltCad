@@ -5,7 +5,7 @@ import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS, textWidth, cleanText } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
-import { solve as solveConstraints } from './constraints.js';
+import { solve as solveConstraints, remapConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
 import { fastClone } from './fastclone.js';
@@ -405,6 +405,13 @@ export class CadDocument {
           hooks = { ...prev, undo: () => { this.constraints = original.slice(); prev?.undo?.(); }, redo: () => { this.constraints = this.constraints.filter((c) => !deleted.has(c)); prev?.redo?.(); } };
         }
       }
+      const mv = remapConstraints(this.constraints, changes, { get: (id) => this.items.get(id)?.e }); // köşe sırası değişen polyline, uçları yer değiştiren çizgi / yay
+      if (mv) {
+        const from = this.constraints, prev = hooks;
+        this.constraints = mv.list;
+        hooks = { ...prev, undo: () => { this.constraints = from.slice(); prev?.undo?.(); }, redo: () => { prev?.redo?.(); this.constraints = mv.list.slice(); } };
+        if (mv.dropped) EXT.constraintsDropped?.(this, mv.dropped);
+      }
       const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));
       if (extra.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; }
     }
@@ -702,6 +709,9 @@ export function transformEntity(e, m, opts) {
       } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
       break;
     }
+    case 'LEADER':
+      if (e._lar?.s > 0 && sc !== 1) e._lar = { ...e._lar, s: e._lar.s * sc }; // ok boyu: DXF yazıcısı da DIMSCALE'i aynı oranla büyütür (dxf/nativerec.js)
+      break;
     case 'DIMENSION':
       if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
       // yay uzunluğu: firstPoint → arcPoint CCW ölçülür; aynada dönüş yönü tersine döner, uçlar yer değiştirmezse tümler yay ölçülür
@@ -755,6 +765,11 @@ export function transformEntity(e, m, opts) {
       }
       if (e._hatchOrigin) tp(e._hatchOrigin, mm); // desen orijini de taramayla taşınır
       if (e.patternScale) e.patternScale *= sc;
+      if (e._hassoc?.p) { // yol şeridi: genişlik de ölçeklenir, aynada yan değişir (m: src/hatchassoc.js regenHatch)
+        const a = e._hassoc = { ...e._hassoc };
+        if (Math.abs(sc - 1) > 1e-12) a.w *= sc;
+        if (mir && (a.j === 'L' || a.j === 'R')) { if (a.m) delete a.m; else a.m = 1; }
+      }
       for (const p of e.seedPoints || []) tp(p, mm);
       break;
     }

@@ -1,6 +1,7 @@
 // Ü1.10 — Komut araçlarının ortak yardımcıları (istem seçenekleri, komut içi geri alma, nesne seçme)
 // editor.js ile karşılıklı içe aktarma: buradaki işlevler yalnız çalışma anında editor.js'e başvurur.
 import { t } from '../i18n.js';
+import { undoOwn } from '../undomem.js';
 import { prompt } from '../prompt.js';
 import { linePath, lenLabel } from '../editor.js';
 import { ang, dist } from '../cmdgeom.js';
@@ -50,10 +51,11 @@ export const nonNeg = (ed, set) => (v) => { if (v < 0) { msg(ed, t('Değer negat
 export function markOp(doc, ids = []) { return { doc, op: doc.undoStack[doc.undoStack.length - 1], ids }; }
 /** İşaretli işlemi geri alır: hâlâ en üstteyse belge geri alması, değilse eklenen nesneleri siler. false: yapılamadı */
 export function undoMark(ed, m, label) {
-  if (m.doc.undoStack[m.doc.undoStack.length - 1] === m.op) { m.doc.undo(); return true; }
+  // op yoksa geri alma kapalıdır (UNDO Denetim: Hiçbiri); komuttan önceki adımsa işlem hiç adım bırakmamıştır: çizime dokunulmaz
+  if (m.op && m.op !== ed._cmdUndo?.top && !undoOwn(m.doc, m.op)) return true;
   const ids = m.ids.filter((id) => m.doc.items.has(id));
   if (ids.length) { m.doc.deleteIds(label, ids); return true; }
-  msg(ed, t('Geri alınamadı: çizimde başka bir değişiklik yapılmış'), true);
+  msg(ed, m.op ? t('Geri alınamadı: çizimde başka bir değişiklik yapılmış') : undoOwn(m.doc, null), true);
   return false;
 }
 /** Geri al yığını: hist.pop + ileti */

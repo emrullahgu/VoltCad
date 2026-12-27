@@ -29,14 +29,14 @@
   "Bu öneri geri alınamaz: sonrasında başka değişiklik yapıldı. Geri al (Ctrl+Z) ile adım adım dönebilirsiniz.": "Questa proposta non può essere annullata qui: dopo di essa sono state apportate altre modifiche. Usare Annulla (Ctrl+Z) per tornare indietro passo per passo.",
   "Geri alınamadı": "Impossibile annullare",
   "Yeni sohbet başlatıldı": "Nuova chat avviata",
-  "Katman silinir: {name}": "Layer eliminato: {name}",
-  "Katman değişir: {name}": "Layer modificato: {name}",
+  "Katman silinir: {name}": "Layer da eliminare: {name}",
+  "Katman değişir: {name}": "Layer da modificare: {name}",
   "Yeni katman: {name}": "Nuovo layer: {name}",
-  "Blok silinir: {name}": "Blocco eliminato: {name}",
+  "Blok silinir: {name}": "Blocco da eliminare: {name}",
   "Blok tanımı değişir: {name} ({n} nesne)": {
-    "one": "Definizione di blocco modificata: {name} ({n} oggetto)",
-    "many": "Definizione di blocco modificata: {name} ({n} oggetti)",
-    "other": "Definizione di blocco modificata: {name} ({n} oggetti)"
+    "one": "Definizione di blocco da modificare: {name} ({n} oggetto)",
+    "many": "Definizione di blocco da modificare: {name} ({n} oggetti)",
+    "other": "Definizione di blocco da modificare: {name} ({n} oggetti)"
   },
   "Yeni blok: {name} ({n} nesne)": {
     "one": "Nuovo blocco: {name} ({n} oggetto)",
@@ -45,9 +45,9 @@
   },
   "Sistem değişkeni: {name}": "Variabile di sistema: {name}",
   "Çizim sırası: {n} nesne öne alınır": {
-    "one": "Ordine di visualizzazione: {n} oggetto portato in primo piano",
-    "many": "Ordine di visualizzazione: {n} oggetti portati in primo piano",
-    "other": "Ordine di visualizzazione: {n} oggetti portati in primo piano"
+    "one": "Ordine di visualizzazione: {n} oggetto da portare in primo piano",
+    "many": "Ordine di visualizzazione: {n} oggetti da portare in primo piano",
+    "other": "Ordine di visualizzazione: {n} oggetti da portare in primo piano"
   },
   "Onayınızı bekliyor": "In attesa della Sua approvazione",
   "Uygulandı, sonra geri alındı": "Applicata, poi annullata",

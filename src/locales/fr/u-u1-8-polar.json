@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 affiche uniquement la grille ; l’accrochage F9 verrouille le curseur sur la grille ou sur les incréments polaires. Si l’espacement de la grille vaut 0, l’espacement d’accrochage est utilisé.",
   "Nesne yakalama izleme ayarları": "Paramètres de repérage par accrochage aux objets",
   "Polar açı ölçümü": "Mesure de l’angle polaire",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "L’activation du repérage polaire désactive le mode Ortho (F8) ; lorsque Maj est enfoncée, le mode Ortho est temporairement inversé. Les angles supplémentaires ne sont pas des incréments : seul l’angle lui-même est repéré (jusqu’à {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "L’activation du repérage polaire désactive le mode Ortho (F8) ; lorsque Maj est enfoncée, le mode Ortho est temporairement inversé. Les angles supplémentaires ne sont pas des incréments : seul l’angle lui-même est repéré (jusqu’à {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Affichage de la grille (F7) — clic droit : paramètres",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Accrochage (F9) : grille ou PolarSnap — clic droit : type et paramètres",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Repérage polaire (F10) — clic droit : angle d’incrément et paramètres de repérage",

@@ -6,8 +6,9 @@
 import { copyLayout } from '../content.js';
 import { copyName, findLayout, layoutNameError, renumber } from './names.js';
 import { t } from '../i18n.js';
-import { emptyData } from '../projstruct.js';
+import { emptyData, sheetMeta } from '../projstruct.js';
 import { docPageSetups } from '../plot/pagesetup.js';
+import { registry as EXT } from '../ext-api.js';
 
 // SAYFA ve PAGESETUP geri alırken tabloyu değiştirebilir. Her adımda güncel tabloyu bul.
 const tables = (doc) => ({ pages: doc?._pageSetups?.current, sheets: doc?.vcRefdes?.sheets });
@@ -30,6 +31,24 @@ function putKeys(doc, name, values) {
   }
 }
 
+/**
+ * Numarası yazılmamış paftanın numarası sırasıdır. Araya giren pafta, yazılı bir numarayla (ör. üretilmiş şema sayfası) çakışıp çapraz
+ * başvuruyu ("/2.4") iki sayfaya birden göstermesin: çakışan paftaya sıradaki boş numara yazılır.
+ * @returns {() => void} yazılanı geri alan işlev
+ */
+function freeNumbers(doc) {
+  const no = (L) => String(doc.vcRefdes?.sheets?.[L.name]?.pageNo ?? '').trim();
+  const taken = new Set(doc.layouts.map(no).filter(Boolean)), done = [];
+  if (taken.size) doc.layouts.forEach((L, i) => {
+    let n = i + 1;
+    if (no(L) || !taken.has(String(n))) return;
+    while (taken.has(String(n))) n++; // sonraki numarasız paftalar da sırayla bakılır
+    const had = Object.hasOwn(doc.vcRefdes.sheets, L.name);
+    putKeys(doc, L.name, { sheets: { ...sheetMeta(doc.vcRefdes, L.name, i), pageNo: String(n) } });
+    taken.add(String(n)); done.push([L, String(n), had]);
+  });
+  return () => { for (const [L, n, had] of done) { const s = doc.vcRefdes?.sheets; if (s?.[L.name]?.pageNo !== n) continue; if (had) s[L.name] = { ...s[L.name], pageNo: '' }; else delete s[L.name]; } };
+}
 /**
  * Paftaların geri alma yığını ayrıdır: üzerinde çalışılmış pafta, başka alanda GERİ AL ile içindekilerle birlikte yok olmaz
  * (src/document.js undo: hooks.veto)
@@ -57,7 +76,8 @@ export function addLayout(doc, L, { at = -1, lead = doc, label = t('Yeni pafta')
   const i = at < 0 ? doc.layouts.length : at, veto = used(doc, L);
   let keys = {}; // bu paftaya sonradan verilen sayfa ayarı: geri alınca kalkar, aynı adlı başka paftaya geçmez
   let gone = false; // başka alanın adımıyla zaten silinmiş pafta: geri al bir şey yapmaz, yinele de onu geri getirmez
-  tx(doc, lead, label, () => { if (gone) return; put(doc, L, i); putKeys(doc, L.name, keys); }, () => { gone = !doc.layouts.includes(L); if (gone || veto()) return; drop(doc, L); keys = takeKeys(doc, L.name); }, refresh, veto);
+  let unNo = () => {};
+  tx(doc, lead, label, () => { if (gone) return; put(doc, L, i); putKeys(doc, L.name, keys); unNo = freeNumbers(doc); }, () => { gone = !doc.layouts.includes(L); if (gone || veto()) return; unNo(); drop(doc, L); keys = takeKeys(doc, L.name); }, refresh, veto);
   return L;
 }
 export function renameLayout(doc, L, name, { lead = doc, refresh } = {}) {
@@ -65,22 +85,23 @@ export function renameLayout(doc, L, name, { lead = doc, refresh } = {}) {
   if (to === from) return false;
   const err = layoutNameError(to, doc.layouts, L);
   if (err) throw new Error(err);
-  const set = (b) => { const n = free(doc, L, b); if (n === L.name) return; putKeys(doc, n, takeKeys(doc, L.name)); L.name = n; };
+  const set = (b) => { const n = free(doc, L, b); if (n === L.name) return; const o = L.name; putKeys(doc, n, takeKeys(doc, o)); L.name = n; for (const fn of EXT.layoutRename || []) { try { fn(doc, o, n); } catch (e) { console.warn('Pafta adı kancası', e); } } };
   tx(doc, lead, t('Pafta adı: {name}', { name: to }), () => set(to), () => set(from), refresh);
   return true;
 }
 export function deleteLayout(doc, L, { lead = doc, refresh } = {}) {
   const at = doc.layouts.indexOf(L);
   if (at < 0) return false;
-  let kept;
-  tx(doc, lead, t('Pafta sil: {name}', { name: L.name }), () => { drop(doc, L); kept = takeKeys(doc, L.name); }, () => { put(doc, L, at); putKeys(doc, L.name, kept); }, refresh);
+  let kept, unNo;
+  tx(doc, lead, t('Pafta sil: {name}', { name: L.name }), () => { drop(doc, L); kept = takeKeys(doc, L.name); unNo = freeNumbers(doc); }, () => { unNo(); put(doc, L, at); putKeys(doc, L.name, kept); }, refresh);
   return true;
 }
 /** Sıra: to, paftanın yeni dizini */
 export function moveLayout(doc, L, to, { lead = doc, refresh } = {}) {
   const from = doc.layouts.indexOf(L), n = Math.max(0, Math.min(doc.layouts.length - 1, to));
   if (from < 0 || from === n) return false;
-  tx(doc, lead, t('Pafta sırası'), () => put(doc, L, n), () => put(doc, L, from), refresh);
+  let unNo;
+  tx(doc, lead, t('Pafta sırası'), () => { put(doc, L, n); unNo = freeNumbers(doc); }, () => { unNo(); put(doc, L, from); }, refresh);
   return true;
 }
 /** Paftanın kopyası (kâğıt nesneleri, pencereler, sayfa ayarı) kaynağın hemen sağına eklenir */
@@ -97,7 +118,8 @@ export function duplicateLayout(doc, L, name = copyName(doc.layouts, L.name), { 
   for (const [key, table] of Object.entries(tables(doc))) {
     if (table && Object.hasOwn(table, L.name)) extra[key] = structuredClone(table[L.name]);
   }
-  if (extra.sheets) delete extra.sheets.pageNo; // sayfa numarası yinelenmez: sırası kullanılır
-  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { if (gone) return; put(doc, N, at); putKeys(doc, N.name, extra); }, () => { gone = !doc.layouts.includes(N); if (gone || veto()) return; drop(doc, N); extra = takeKeys(doc, N.name); }, refresh, veto);
+  if (extra.sheets) delete extra.sheets.pageNo; // sayfa numarası yinelenmez: sırası, doluysa sıradaki boş numara kullanılır
+  let unNo = () => {};
+  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { if (gone) return; put(doc, N, at); putKeys(doc, N.name, extra); unNo = freeNumbers(doc); }, () => { gone = !doc.layouts.includes(N); if (gone || veto()) return; unNo(); drop(doc, N); extra = takeKeys(doc, N.name); }, refresh, veto);
   return N;
 }

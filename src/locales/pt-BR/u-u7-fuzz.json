@@ -22,5 +22,5 @@
     "many": "O arquivo está corrompido ou é complexo demais: a geometria de {v} elementos foi reduzida",
     "other": "O arquivo está corrompido ou é complexo demais: a geometria de {v} elementos foi reduzida"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "a correspondência de padrão demorou demais — especificação não avaliada"
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "a correspondência de padrão demorou demais — especificação não pôde ser avaliada"
 }

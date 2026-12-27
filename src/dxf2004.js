@@ -263,7 +263,7 @@ function writeDxf(doc, opts) {
   // ---------- Varlık yazımı ----------
   const out = new Pairs();
   let inPaper = false;
-  let inBlockDef = false;
+  let inBlockDef = false, inDimBlock = false; // inDimBlock: ölçünün kendi *D bloğu
   const dimBlocks = []; // anonim ölçü blokları [{name, br, ents}]
   const dimStyles = new Map(); // anahtar → ad
   let dimN = 0;
@@ -475,7 +475,7 @@ function writeDxf(doc, opts) {
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     // Ölçünün *D bloğunda da maske olabilir. Geometri araçları yüklenmemişse kendine tekrar patlatma.
     if (e.type === 'WIPEOUT' && wipeoutDxfWriter(e, owner, extW)) return;
-    if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
+    if (e.type === 'DIMENSION' && !inDimBlock && !e._xf && writeDimension(e, owner)) return;
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && (EXT.mleaderWriter?.(e, owner, extW) || (!e._xf && writeMLeader(e, owner)))) return; // d3b/annot: yerel MLEADER
     if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
     if (isOle(e)) return writeOle(e, owner); // u2-1-ole (_xf köşelere uygulanır; veri yoksa yazılmaz — kayıp raporunda)
@@ -532,7 +532,7 @@ function writeDxf(doc, opts) {
         out.s(7, styles.name(e.styleName)); extr(e);
         if (e.direction && (e.direction.x || e.direction.y || e.direction.z)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
         if ((e.lineSpacing && e.lineSpacing !== 1) || e.lineSpacingStyle === 2) { out.i(73, e.lineSpacingStyle === 2 ? 2 : 1); out.f(44, e.lineSpacing || 1); } // 73: 1 en az, 2 tam
-        if (!dwgTarget(opts)) writeMTextFill(e, out);
+        if (!dwgTarget(opts)) writeMTextFill(e, out); else if (opts.lost && e.backgroundFill & 19) opts.lost.fill = (opts.lost.fill || 0) + 1; // R2000'de yok: DWGOUT raporu sayar
         return;
       }
       case 'ATTDEF': {
@@ -847,9 +847,9 @@ function writeDxf(doc, opts) {
     const save = out.a;
     for (const d of dimBlocks) {
       out.a = [];
-      inBlockDef = true; markBlock = d.name;
+      inBlockDef = inDimBlock = true; markBlock = d.name;
       for (const x of d.ents) writeEnt(x, d.br);
-      inBlockDef = false; markBlock = null;
+      inBlockDef = inDimBlock = false; markBlock = null;
       blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, d.name.startsWith('*') ? '1' : '0'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
         ...out.a, [0, 'ENDBLK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockEnd']);
     }

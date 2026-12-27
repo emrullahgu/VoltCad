@@ -1,5 +1,5 @@
 {
-  "{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
+  "{n} döngüsel blok referansı: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
     "one": "{n} referencia de bloque cíclica: {list} — se ha omitido la inserción autorreferente; los bloques del ciclo se dibujan una sola vez",
     "many": "{n} referencias de bloque cíclicas: {list} — se han omitido las inserciones autorreferentes; los bloques del ciclo se dibujan una sola vez",
     "other": "{n} referencias de bloque cíclicas: {list} — se han omitido las inserciones autorreferentes; los bloques del ciclo se dibujan una sola vez"

@@ -174,7 +174,7 @@ function openDlg() {
             h('input', { type: 'text', 'data-k': 'horizonText', placeholder: '10  ya da  0:5, 90:12, 180:3, 270:8', oninput: (e) => { manual.text = e.target.value; } })),
           h('div', { class: 'actions', style: 'justify-content:flex-start' },
             h('button', { class: 'btn', type: 'button', 'data-act': 'hfile', onclick: () => loadHorizon(set) }, t('Ufuk dosyası…')),
-            h('button', { class: 'btn', type: 'button', 'data-act': 'hman', onclick: () => { try { set.horizon = packHorizon(manualHorizon(manual.text)); persist(); render(); } catch (err) { msg(err.message, true); } } }, t('Elle profili uygula')),
+            h('button', { class: 'btn', type: 'button', 'data-act': 'hman', onclick: () => { if (!/[0-9]/.test(manual.text)) { msg(t('Elle profil boş: değer girin (kaldırmak için “Ufku kaldır”). Yüklü profil korundu.'), true); return; } try { set.horizon = packHorizon(manualHorizon(manual.text)); persist(); render(); } catch (err) { msg(err.message, true); } } }, t('Elle profili uygula')),
             h('button', { class: 'btn', type: 'button', 'data-act': 'hclear', onclick: () => { set.horizon = null; persist(); render(); } }, t('Ufku kaldır'))));
         // POA denetimi
         const P = s.plane, out = h('div', { 'data-pvw': 'poa' });

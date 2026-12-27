@@ -128,7 +128,7 @@ export function printInPage(url, landscape) {
     const img = document.createElement('img');
     img.alt = '';
     img.onload = () => {
-      if (--pending === 0) setTimeout(() => window.print(), 50);
+      if (--pending === 0) setTimeout(() => { if (document.getElementById('vcPrintArea') === box) window.print(); }, 50); // yerine yenisi geldiyse ikinci kez basılmaz
     };
     img.onerror = () => { pending = -1; box.remove(); };
     box.append(img);

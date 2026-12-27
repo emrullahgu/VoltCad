@@ -106,5 +106,6 @@
   "Tablonun üzerine yazılsın mı?": "Écraser la table ?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Une table nommée {name} existe déjà. L’enregistrement la remplacera.",
   "Üzerine yaz": "Écraser",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "Non enregistrée : une table nommée {name} existe déjà."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Non enregistrée : une table nommée {name} existe déjà.",
+  "çizgi\u0004Düz": "Droite"
 }

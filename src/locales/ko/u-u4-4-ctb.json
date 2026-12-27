@@ -102,5 +102,6 @@
   "Tablonun üzerine yazılsın mı?": "테이블을 덮어쓰시겠습니까?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "이름이 {name}인 테이블이 이미 있습니다. 저장하면 해당 테이블을 대체합니다.",
   "Üzerine yaz": "덮어쓰기",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "저장되지 않음: 이름이 {name}인 테이블이 이미 있습니다."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "저장되지 않음: 이름이 {name}인 테이블이 이미 있습니다.",
+  "çizgi\u0004Düz": "직선"
 }

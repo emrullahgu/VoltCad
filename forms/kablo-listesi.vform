@@ -3,7 +3,7 @@
   "id": "kablo-listesi",
   "name": "Kablo listesi",
   "title": "KABLO LİSTESİ",
-  "description": "Yer tutucu: kablolar, tip, kaynak/hedef ve uzunluk. Veri kaynağı (cables) klemens/kablo modeli birimi (Dalga 2c-11) registerReportSource ile kaydolunca dolar. Jenerik VoltCAD şablonu.",
+  "description": "Şemadaki kablolar: tip, kaynak/hedef, damar sayısı ve uzunluk. Jenerik VoltCAD şablonu.",
   "source": "cables",
   "page": { "paper": "A4", "landscape": true, "margin": [10, 10, 10, 20], "rowH": 5.5, "fontPt": 7.5, "headPt": 7.5, "titlePt": 12 },
   "header": { "left": "%<PROJE>%", "center": "%<OZEL:RAPOR>%", "right": "%<TARIH>%" },

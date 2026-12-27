@@ -238,5 +238,6 @@
   "desensiz tarama öğesi atlandı": "تم تخطي عنصر تهشير بلا نقش",
   "Elektrik sembolleri": "الرموز الكهربائية",
   "Semboller": "الرموز",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "لا يمكن إعادة تعريف «{name}»: تحتويه كتلة متداخلة في الرسم (مرجع دائري)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "لا يمكن إعادة تعريف «{name}»: تحتويه كتلة متداخلة في الرسم (مرجع دائري)",
+  "sayfa\u0004Çizdirme": "الرسم على الورق"
 }

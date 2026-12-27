@@ -21,7 +21,7 @@ import { prunePatchLinks, nullDeadPointers } from './patchlinks.js';
 import { passOptions } from '../dxfpass.js';
 import { registry as EXT } from '../ext-api.js';
 import { DXF2004_TEMPLATE } from '../dxf-template.js';
-import { freshText, freshRecord } from './upgrade.js'; // DXF 2007+ kaynak: taze kayıtlar UTF-8 ve kaynağın sürüm gruplarıyla
+import { freshText, freshRecord, isTextCode } from './upgrade.js'; // DXF 2007+ kaynak: taze kayıtlar UTF-8 ve kaynağın sürüm gruplarıyla
 import {
   parseSource, docFromPairs, recVal, sectionOf, sourceTables, sourceBlocks, groupEntities, nodIndex, dictEntries, sourceLayouts,
   asciiEscape, normH, isPointerCode, MIN_VERSION, decodeU, nameKey,
@@ -41,6 +41,7 @@ import { x2State, x2Diff, entKey } from './x2model.js'; // u2-10a
 import { x2Patch } from './x2write.js'; // u2-10a
 import { isDynParam } from './x2prune.js'; // u2-10a
 import { vpLtypes } from '../vplayers.js'; // u2-10a
+import { sizeNoteDue } from '../props/current.js';
 import { currentChanged } from '../props/dxfcel.js'; // r6: $CLAYER, $CECOLOR, $CEL…
 import { bareHash, patchCommon } from './recommon.js'; // r6: yalnız genel özelliği değişen kayıt yerinde yamalanır
 import { vportSig } from '../layout/vportdxf.js'; // r6-pafta
@@ -48,6 +49,7 @@ import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.j
 import { stampLayouts, patchLayouts, skipViewports } from './patchlayouts.js';
 import { DIM_HEADER } from './headerkeep.js'; // dosya uyumu
 import { staleDimBlocks } from './patchdims.js';
+import { drawingLimits } from '../plot/plotcalc.js';
 
 export const patchOptions = { enabled: true };
 /** Son DXF kaydının yama raporu (arayüz ve testler): {mode: 'patch' | 'fallback', reason?, …sayılar} */
@@ -116,6 +118,13 @@ export function takeSnapshot(doc) {
   const undo = []; // yazıcı gibi: geçici kayıtlar (boşaltılmış dış referansın katmanları) kaynağa ait sayılsın
   try { for (const fn of doc ? EXT.dxfPrepares || [] : []) undo.push(fn(doc)); return snapshotOf(doc); } finally { while (undo.length) undo.pop()?.(); }
 }
+/** LIMITS: '' = model, öteki anahtarlar pafta adı → [x0, y0, x1, y1] (geçersiz sınır alınmaz) */
+function limitState(doc) {
+  const out = new Map(), m = drawingLimits(doc);
+  if (m) out.set('', m);
+  for (const L of doc?.layouts || []) { const v = [L?.min?.x, L?.min?.y, L?.max?.x, L?.max?.y].map(Number); if (L?.name && v.every(Number.isFinite) && v[2] > v[0] && v[3] > v[1]) out.set(up(L.name), v); }
+  return out;
+}
 function snapshotOf(doc) {
   const ents = new Map(), parts = new Map(), bare = new Map(); // parts: birden çok kayda bölünmüş nesnenin (büyük katı) sonraki parçaları → nesnenin anahtarı; bare (r6): genel özellikler dışındaki içerik (yalnız recommon türleri)
   for (const [k, e] of stateKeys(doc)) { ents.set(k, fingerprint(e)); const b = bareHash(e); if (b) bare.set(k, b); for (const h of e._srcParts || []) parts.set(k.slice(0, k.lastIndexOf('|') + 1) + normHandle(h), k); }
@@ -131,7 +140,7 @@ function snapshotOf(doc) {
   const views = new Map([...(doc?.views || [])].map(([k, v]) => [up(k), contentHash(v)]));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { duid: doc?.uid || null, vports: vportSig(doc), x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, bare, blocks, layers, luid, styles, ltypes, views, lstates, groups, own: ownNod(doc), layNames: stampLayouts(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { duid: doc?.uid || null, vports: vportSig(doc), x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, bare, blocks, layers, luid, styles, ltypes, views, lstates, groups, own: ownNod(doc), layNames: stampLayouts(doc), lims: limitState(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -176,6 +185,8 @@ function headerVars(D) {
   }
   return out;
 }
+/** Aynı grup değeri: metin ve tutamaç kodlarında dizgi ('01' ≠ '1'), ötekilerde sayı karşılaştırılır */
+const valEq = (c, a, b) => (isTextCode(+c) || +c === 5 || +c === 105 || isPointerCode(+c) ? String(a).trim() === String(b).trim() : numEq(a, b));
 const numEq = (a, b) => { const x = Number(a), y = Number(b); if (!Number.isFinite(x) || !Number.isFinite(y)) return String(a).trim() === String(b).trim(); return Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y)); };
 
 /** Sahiplik ağacı (350/360 + sahip 330 eşleşmesi): kayıt dizinleri, kök önce */
@@ -460,9 +471,9 @@ function patchCore(doc, P, ctx) {
   const hdrI = sectionOf(S, 'HEADER')?.a, hv0 = headerVars(S);
   const hdrRefs = (table, name) => [...hv0].some(([n, v]) => {
     const p = []; for (let k = v.k + 1; k < v.to; k++) p.push([S.code[k], S.vl[k]]);
-    return p.some(([c, x]) => c === (table === 'LAYER' ? 8 : 6) && up(x) === up(name)) && !currentChanged(doc, n, p);
+    return p.some(([c, x]) => c === { LAYER: 8, LTYPE: 6, STYLE: 7 }[table] && up(x) === up(name)) && !currentChanged(doc, n, p);
   });
-  const stale = (table, name, i) => (table === 'LAYER' || table === 'LTYPE') && (recommon.has(i) ? up(recommon.get(i)[table === 'LAYER' ? 'layer' : 'lineType']) !== up(name) : i === hdrI && !hdrRefs(table, name));
+  const stale = (table, name, i) => (table === 'STYLE' ? i === hdrI && !hdrRefs(table, name) : (table === 'LAYER' || table === 'LTYPE') && (recommon.has(i) ? up(recommon.get(i)[table === 'LAYER' ? 'layer' : 'lineType']) !== up(name) : i === hdrI && !hdrRefs(table, name)));
   const refList = (table, name, h) => [...(refs.name.get(table + '|' + up(name)) || []).filter((i) => !stale(table, name, i)), ...((h && refs.h.get(h)) || [])].filter((i) => !repl.has(i));
   if (blockCand.length) { // korunan kayıttan (doğrudan ya da korunan başka blok üzerinden) erişilen blok kalır
     const edges = new Map(), keep = [];
@@ -564,7 +575,7 @@ function patchCore(doc, P, ctx) {
   {
     const st = sTab.get('DIMSTYLE'), ft = fTab.get('DIMSTYLE');
     const taken = new Set([...(st?.byName.keys() || []), ...(ft?.byName.keys() || [])]);
-    const same = (fi, si) => Object.values(DXF_CODES).every((c) => { const a = recVal(F, F.recs[fi], c), b = recVal(S, S.recs[si], c); return a === b || numEq(a ?? '', b ?? ''); });
+    const same = (fi, si) => Object.values(DXF_CODES).every((c) => { const a = recVal(F, F.recs[fi], c), b = recVal(S, S.recs[si], c); return a === b || valEq(c, a ?? '', b ?? ''); });
     for (const [nu, fi] of ft?.byName || []) {
       if (!st || !/^VOLTCAD(_\d+)?$/.test(nu)) continue;
       const si = st.byName.get(nu);
@@ -912,6 +923,29 @@ function patchCore(doc, P, ctx) {
     }
   }
 
+  // ---------- LIMITS: pafta sınırı LAYOUT kaydında (etkin paftada başlıkta da $PLIMMIN/$PLIMMAX), model sınırı $LIMMIN/$LIMMAX ve Model LAYOUT'unda
+  const limHdr = new Map(); // başlık değişkeni → [x, y]
+  {
+    const cur = limitState(doc);
+    const patchLim = (si, v) => {
+      const r = S.recs[si], at = {}, miss = []; let on = false, a0 = -1;
+      for (let k = r.s + 1; k < r.e; k++) { const c = S.code[k]; if (c === 100) { on = S.vl[k].trim() === 'AcDbLayout'; if (on) a0 = k; } else if (c >= 1000) break; else if (on && (c === 1 || c === 70 || c === 71)) a0 = k; else if (on && (c === 10 || c === 20 || c === 11 || c === 21)) at[c] ??= k; }
+      for (const [c, x] of [[10, v[0]], [20, v[1]], [11, v[2]], [21, v[3]]]) if (at[c] != null) pe.set(at[c], { to: at[c] + 1, pairs: [[S.cl[at[c]], fmtNum(x)]] }); else miss.push([c, fmtNum(x)]);
+      if (miss.length && a0 >= 0) { const ed = pe.get(a0); if (ed) ed.pairs.push(...miss); else pe.set(a0, { to: a0 + 1, pairs: [[S.cl[a0], S.vl[a0]], ...miss] }); } // kaynakta olmayan sınır grupları
+      stats.pages++;
+    };
+    const diff = (k, was = k) => { const a = snap.lims?.get(was), b = cur.get(k); return snap.lims && b && String(a) !== String(b) ? b : null; };
+    const active = sTab.get('BLOCK_RECORD')?.byName.get('*PAPER_SPACE'), aH = active != null ? S.recs[active].h : null;
+    for (const [nu, sl] of sLay) {
+      const v = nu === 'MODEL' ? diff('') : diff(nu, LP?.ren.get(nu) ?? nu); // yeniden adlandırılan pafta eski adıyla karşılaştırılır
+      if (v) patchLim(sl.rec, v);
+      const h = nu !== 'MODEL' && brName.get(sl.br) === '*PAPER_SPACE' && (v || (aH !== sl.br && cur.get(nu))); // etkin pafta silindiyse başlık yerine geçeni izler
+      if (h) { limHdr.set('$PLIMMIN', h.slice(0, 2)); limHdr.set('$PLIMMAX', h.slice(2)); }
+    }
+    const m = diff('');
+    if (m) { limHdr.set('$LIMMIN', m.slice(0, 2)); limHdr.set('$LIMMAX', m.slice(2)); if (!sLay.has('MODEL')) stats.pages++; }
+  }
+
   // ---------- katman durumları (LAYER tablo başlığının uzantı sözlüğü → ACAD_LAYERSTATES): durum bazında fark
   const deferred = []; // eşleme (mapH) hazır olunca yapılacak kaynak düzenlemeleri
   const replImports = []; // yerinde yenilenen nesnelerin taze kayıtları (kapanış için)
@@ -1111,7 +1145,7 @@ function patchCore(doc, P, ctx) {
   const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.blocksAdded + stats.objReplaced
     + stats.layersRenamed + stats.tabPatched + stats.tabDropped + stats.lsChanged + stats.groupsDropped + stats.pages > 0 || !!LP
     || [...imported].some((i) => placeOf.get(i) === 'obj') || (!!snap.duid && snap.duid !== doc.uid); // belge kimliği değişti (şablondan yeni çizim)
-  if ((uidNod || uidRepl) && modified()) { for (const fi of uidNod || uidRepl()) importRec(fi, 'obj'); closure(); }
+  if ((uidNod || uidRepl) && (modified() || sizeNoteDue(doc))) { for (const fi of uidNod || uidRepl()) importRec(fi, 'obj'); closure(); }
 
   // ---------- UID kalıcılığı: VoltCAD verisinin başvurduğu değişmeyen varlıklara VOLTCAD XDATA eklenir
   const refUids = new Set();
@@ -1347,19 +1381,25 @@ function patchCore(doc, P, ctx) {
     const fpairs = []; for (let k = fv.k + 1; k < fv.to; k++) fpairs.push([F.code[k], F.vl[k]]);
     const sv = sHv.get(nm);
     if (nm === '$CLAYER' && sv && pe.has(sv.k + 1)) continue; // r6: katman yeniden adlandırıldı, başlık yukarıda izledi
+    if (nm === '$TEXTSTYLE' && sv && ((x) => x !== 'STANDARD' && !snap.styles?.has(x) && x === up(doc.header?.TEXTSTYLE))(up(decU(hdrPairs(S, sv)[0]?.[1] ?? '')))) continue; // kaynağın tablosunda hiç olmayan ad: dokunulmaz
     if (currentChanged(doc, nm, hdrPairs(S, sv)) === false) continue; // r6: geçerli katman / renk / tip değişmedi, kaynaktaki yazım kalır
     if (sv) {
       const spairs = []; for (let k = sv.k + 1; k < sv.to; k++) spairs.push([S.code[k], S.vl[k]]);
       if (nm === '$EXTMIN' || nm === '$EXTMAX') extUnion(nm, spairs, fpairs); // kaynağın sınırları daraltılmaz (VoltCAD sonsuz/3B nesneleri saymaz)
-      if (spairs.length === fpairs.length && spairs.every((p, i) => p[0] === fpairs[i][0] && numEq(p[1], fpairs[i][1]))) continue;
+      if (spairs.length === fpairs.length && spairs.every((p, i) => p[0] === fpairs[i][0] && valEq(p[0], p[1], fpairs[i][1]))) continue;
       pe.set(sv.k + 1, { to: sv.to, pairs: fpairs });
       stats.hdr++;
     } else {
       const tv = tHv.get(nm);
-      if (tv && tv.length === fpairs.length && tv.every((p, i) => p[0] === fpairs[i][0] && numEq(p[1], fpairs[i][1]))) continue;
+      if (tv && tv.length === fpairs.length && tv.every((p, i) => p[0] === fpairs[i][0] && valEq(p[0], p[1], fpairs[i][1]))) continue;
       hdrAdd.push([9, nm], ...fpairs);
       stats.hdr++;
     }
+  }
+  for (const [nm, [x, y]] of limHdr) {
+    const sv = sHv.get(nm), pairs = [[10, fmtNum(x)], [20, fmtNum(y)]];
+    if (sv) pe.set(sv.k + 1, { to: sv.to, pairs }); else hdrAdd.push([9, nm], ...pairs);
+    stats.hdr++;
   }
   if (hdrAdd.length && sHdr) appendPairs(sHdr.a, hdrAdd);
 

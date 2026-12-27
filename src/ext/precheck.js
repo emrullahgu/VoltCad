@@ -11,7 +11,7 @@ import { TB_TAGS } from '../titleblock.js';
 import { goTo } from './messages.js';
 import { docState } from './rules.js';
 import { docStamp, stampValid, onDocLoad } from '../docstamp.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 
 const KEY = 'precheck';
 const PREF = 'voltcad.precheck';
@@ -184,7 +184,7 @@ async function settingsDialog() {
       layers.value = p.layers.join(', '); layersElec.value = p.layersIfElec.join(', '); calcW.checked = !!p.calcWarnings;
     };
     sel.onchange = fill;
-    const tbl = h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Antet alanı')), h('th', {}, t('Zorunlu')), h('th', {}, t('Önerilen'))), ...TB_TAGS.map(tagRow));
+    const tbl = h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Antet alanı')), h('th', {}, tc('antet', 'Zorunlu')), h('th', {}, t('Önerilen'))), ...TB_TAGS.map(tagRow));
     const split = (s) => String(s || '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
     const ok = () => {
       resolve({

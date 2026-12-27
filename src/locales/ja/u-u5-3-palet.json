@@ -173,5 +173,6 @@
   "desensiz tarama öğesi atlandı": "パターンのないハッチング項目をスキップしました",
   "Elektrik sembolleri": "電気シンボル",
   "Semboller": "シンボル",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "「{name}」は再定義できません。図面内のネストされたブロックに含まれています（循環参照）"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "「{name}」は再定義できません。図面内のネストされたブロックに含まれています（循環参照）",
+  "sayfa\u0004Çizdirme": "印刷"
 }

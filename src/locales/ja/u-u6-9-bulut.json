@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "クラウド ストレージのアドレス: {url}",
   "Bulut depo ayarları": "クラウド ストレージの設定",
   "Bulut depo hatası: {message}": "クラウド ストレージのエラー: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "クラウド ストレージを使用するには、アカウントでサインインしてください。（開発用: CLOUDTOKEN コマンドでトークンを入力できます。）",
+  "Bulut depo için hesabınızla giriş yapın.": "クラウド ストレージを使用するには、アカウントでサインインしてください。",
   "Bulut depo…": "クラウド ストレージ…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "クラウド ボールトをロックしました。キーはメモリから削除されました。",
   "Bulut kasası kilitli.": "クラウド ボールトはロックされています。",

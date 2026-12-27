@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 visualizza solo la griglia; lo snap F9 vincola il cursore alla griglia o agli incrementi polari. Se la spaziatura griglia è 0, viene utilizzata la spaziatura snap.",
   "Nesne yakalama izleme ayarları": "Impostazioni puntamento snap ad oggetto",
   "Polar açı ölçümü": "Misurazione angolo polare",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "L'attivazione del puntamento polare disattiva la modalità Orto (F8); tenendo premuto Maiusc, la modalità Orto viene temporaneamente invertita. Gli angoli aggiuntivi non sono incrementi: viene puntato solo l'angolo stesso (fino a {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "L'attivazione del puntamento polare disattiva la modalità Orto (F8); tenendo premuto Maiusc, la modalità Orto viene temporaneamente invertita. Gli angoli aggiuntivi non sono incrementi: viene puntato solo l'angolo stesso (fino a {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Visualizzazione griglia (F7) — clic destro: impostazioni",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Snap (F9): griglia o PolarSnap — clic destro: tipo e impostazioni",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Puntamento polare (F10) — clic destro: angolo di incremento e impostazioni di puntamento",

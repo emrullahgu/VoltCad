@@ -21,7 +21,7 @@
   "Görünüme uygula": "应用到视图",
   "Kamerayı sil": "删除摄像机",
   "Render sahnesi (RSAHNE)": "渲染场景 (RSAHNE)",
-  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "可视化 — 不是光度计算。计算值来自 FOTOMETRİ / 光能传递结果。",
+  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "可视化 — 不是光度计算。计算值来自 PHOTOMETRY / 光能传递结果。",
   "Pozlama": "曝光",
   "Diyafram (f/N)": "光圈 (f/N)",
   "Enstantane (s)": "快门 (s)",
@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "无效的图形单位",
   "Kamera konumu ile hedefi aynı": "摄像机位置与目标相同",
   "Render kamerası okunamadı": "无法读取渲染摄像机",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}：必须是 1–{max} 之间的整数"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}：必须是 1–{max} 之间的整数"
 }

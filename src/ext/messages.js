@@ -3,7 +3,7 @@
 // Motor ve komutlar: src/ext/rules.js · Saf mantık: src/rules.js · Belge: docs/features/rules.md
 import { registerTab, getHost, setSysvar } from '../ext-api.js';
 import { filterFindings, listPacks, SEVERITIES, SEVERITY_TR, STATE_TR } from '../rules.js';
-import { R, onFindings, runCheck, ignore, unignore, findingEnts, exportCsv, isLive, summaryText } from './rules.js';
+import { R, onFindings, runCheck, ignore, unignore, findingEnts, exportCsv, isLive, summaryText, staleText } from './rules.js';
 import { t, tn, numLocale } from '../i18n.js';
 import { emptyText } from '../verdict.js';
 import { scheduleDrift, driftHead, driftLines } from '../autocircuit.js';
@@ -27,11 +27,11 @@ export function visibleFindings() {
   return filterFindings(R.findings, { severities: F.severities, packs: F.pack ? [F.pack] : null, states: F.state === 'all' ? null : [F.state], text: F.text });
 }
 
-/** Bulgu yokken yazılan sonuç: cetvel çizimle uyumlu değilse "tüm kurallar sağlanıyor" denmez */
+/** Bulgu yokken yazılan sonuç: cetvel çizimle uyumlu değilse ya da denetim eskiyse "tüm kurallar sağlanıyor" denmez */
 function cleanText() {
   const H = getHost(), doc = H?.modelDoc, list = H?.project?.()?.list || [];
   const drift = doc ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units) }) : [];
-  return drift.length ? [driftHead(t), ...driftLines(drift, t)].join(' ') : t('Bulgu yok: tüm etkin kurallar sağlanıyor.');
+  return drift.length ? [driftHead(t), ...driftLines(drift, t)].join(' ') : R.stale ? t('Denetle düğmesine basın ya da KURALDENETIM yazın.') : t('Bulgu yok: tüm etkin kurallar sağlanıyor.');
 }
 
 let panelEl = null;
@@ -98,9 +98,10 @@ function render(el) {
     btn(t('Denetle'), t('Tüm etkin kural paketlerini şimdi çalıştır (KURALDENETIM)'), () => runCheck(), 'btn small primary'),
     h('label', { class: 'chk', title: t('Her değişiklikten sonra gecikmeli yeniden denetim (RULELIVE)') },
       h('input', { type: 'checkbox', checked: isLive(), onchange: (e) => { setSysvar('RULELIVE', e.target.checked ? 1 : 0); render(el); } }), t('Canlı')),
-    btn(t('CSV'), t('Görünen bulguları CSV (Excel) olarak kaydet'), () => exportCsv(visibleFindings())),
+    btn(t('CSV'), t('Görünen bulguları CSV (Excel) olarak kaydet'), () => { if (R.stale) runCheck(); exportCsv(visibleFindings()); }),
     btn(t('Paketler'), t('Kural paketleri ve kurallar (KURALLAR)'), () => H.editor.run('rulepacks')),
-    h('span', { class: 'muted', style: 'flex:1 1 100%' }, R.at ? t('{summary} · {ignored} yok sayıldı{fixed} · {time}', { summary: summaryText(c), ignored: c.ignored || 0, fixed: c.fixed ? t(' · {fixed} düzeldi', { fixed: c.fixed }) : '', time: R.at.toLocaleTimeString(numLocale()) }) : t('Henüz denetlenmedi')));
+    h('span', { class: 'muted', style: 'flex:1 1 100%' }, R.at ? t('{summary} · {ignored} yok sayıldı{fixed} · {time}', { summary: summaryText(c, { stale: false }), ignored: c.ignored || 0, fixed: c.fixed ? t(' · {fixed} düzeldi', { fixed: c.fixed }) : '', time: R.at.toLocaleTimeString(numLocale()) }) : t('Henüz denetlenmedi')),
+    R.at && R.stale ? h('div', { class: 'warn', 'data-stale': '1', role: 'status', style: 'flex:1 1 100%;color:var(--warn)' }, `⚠ ${staleText()}`) : '');
 
   const sevChips = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...SEVERITIES.map((s) => h('label', { class: 'chk', title: SEVERITY_TR[s] },
     h('input', { type: 'checkbox', checked: F.severities.has(s), onchange: (e) => { if (e.target.checked) F.severities.add(s); else F.severities.delete(s); savePrefs(); render(el); } }),
@@ -130,7 +131,7 @@ function render(el) {
   });
   const list = vis.length
     ? h('div', { style: 'max-height:60vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
-    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.empty ? emptyText() : R.errors.length ? t('Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.') : cleanText()) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
+    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.stale ? cleanText() : R.empty ? emptyText() : R.errors.length ? t('Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.') : cleanText()) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
   const more = vis.length > MAX_ROWS ? h('p', { class: 'note' }, tn('İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV\'ye aktarın.', vis.length, { max: MAX_ROWS })) : '';
   const errs = R.errors.length ? h('details', {}, h('summary', { class: 'bad', style: 'cursor:pointer' }, tn('{n} kural çalıştırılamadı', R.errors.length)),
     ...R.errors.slice(0, 20).map((x) => h('div', { class: 'muted' }, `${x.pack || ''} ${x.rule || ''}: ${x.message}`))) : '';

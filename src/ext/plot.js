@@ -7,7 +7,7 @@
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
-import { t, tn, getOutLang, numLocale } from '../i18n.js';
+import { t, tn, getOutLang, numLocale, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { nothingToPlot } from '../help/advice.js';
 import { plotPdf, plotPage } from '../pdf.js';
@@ -21,11 +21,13 @@ import {
 import { pageFromRecord } from '../dxf/tableprops.js';
 import { pdfOptions, plotLayout, plotWindow, outputName, layoutLimitsOf, drawingLimits } from '../plot/plotcalc.js';
 import { pageToSvg } from '../plot/svg.js';
+import { applyTableRename } from './plotstyles.js'; // 'plotstyle' kancası sayfa ayarlarından önce çalışır
 import './plotfont.js'; // Kiril, Arapça, Çince… için yazı tipi (EXT.autoPlotFont)
 import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
 import { plotSteps, initialState, nextStep, stepSpec, applyAnswer } from '../plot/cmdline.js';
 import { scalePicker } from './scalelist.js';
 import { isMod } from '../platform.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -42,7 +44,7 @@ const baseName = (H) => String(H?.app?.fileName || docOf(H)?.name || 'cizim').re
 registerNativeHook({
   key: 'pagesetups',
   save: (doc) => (doc?._pageSetups ? sanitizeStore(doc._pageSetups) : undefined),
-  load: (doc, data) => { if (doc) { resetDoc(doc); if (data) setDocPageSetups(doc, data); } },
+  load: (doc, data) => { if (doc) { resetDoc(doc); if (data) { setDocPageSetups(doc, data); applyTableRename(doc); } } },
 });
 // LIMMIN / LIMMAX .vcad başlığında yazılmaz (toNative yalnız INSUNITS verir): "Sınırlar" alanı için ayrıca saklanır
 registerNativeHook({
@@ -110,14 +112,21 @@ export function plotContext(H = getHost(), layoutName = undefined) {
       if (L && typeof doc.paperDoc === 'function') { const pd = doc.paperDoc(L); layout = { name: L.name, limits: layoutLimitsOf(L, pd), paperDoc: pd, viewports: L.viewports || [] }; }
     }
   }
-  const viewRect = !name && !cur ? r?.viewRect?.() : !name ? null : cur && cur.name === name ? r?.viewRect?.() : null;
+  const viewRect = liveViewRect(H, name);
   return {
     doc, layout, layoutName: layout?.name || null, modelDoc: doc, viewRect,
     unitMm: H?.unitMm ? H.unitMm() : unitToMeter(doc?.units) * 1000,
     layouts: (doc?.layouts || []).map((l) => l.name),
-    title: { date: new Date().toLocaleDateString(numLocale(getOutLang())) },
+    title: plotDate(),
   };
 }
+/** Ekrandaki alanın görünür dikdörtgeni; name (null → model) ekranda değilse null */
+export function liveViewRect(H, name) {
+  const cur = H?.app?.inLayout && H.renderer?.layout ? H.renderer.layout.name : null;
+  return cur === (name || null) ? H?.renderer?.viewRect?.() || null : null;
+}
+/** Antet tarihi (çıktı dilinde); PUBLISH de kullanır */
+export const plotDate = () => ({ date: new Date().toLocaleDateString(numLocale(getOutLang())) });
 
 const styleTableNames = () => {
   const seen = new Set();
@@ -201,8 +210,9 @@ export function partialPreviewEl(lay, size = 180) {
   const Y = (y) => Hh - y * s;
   const rect = (b, attrs) => svgEl('rect', { x: b[0] * s, y: Y(b[3]), width: Math.max(0.5, (b[2] - b[0]) * s), height: Math.max(0.5, (b[3] - b[1]) * s), ...attrs });
   root.append(svgEl('rect', { x: 2, y: 2, width: W, height: Hh, fill: 'rgba(0,0,0,.25)' }), svgEl('rect', { x: 0, y: 0, width: W, height: Hh, fill: '#fff', stroke: '#888', 'stroke-width': 0.5 }));
-  root.append(rect(lay.printable, { fill: 'none', stroke: '#999', 'stroke-dasharray': '3 2', 'stroke-width': 0.6 }));
-  if (lay.rect) root.append(rect(lay.rect, { fill: lay.clipped ? 'rgba(220,60,60,.25)' : 'rgba(40,110,220,.22)', stroke: lay.clipped ? '#d33' : '#2a6edc', 'stroke-width': 0.8 }));
+  const turn = (b) => (lay.upsideDown ? [lay.W - b[2], lay.H - b[3], lay.W - b[0], lay.H - b[1]] : b); // ters çıktı kâğıt ortasında 180° döner
+  root.append(rect(turn(lay.printable), { fill: 'none', stroke: '#999', 'stroke-dasharray': '3 2', 'stroke-width': 0.6 }));
+  if (lay.rect) root.append(rect(turn(lay.rect), { fill: lay.clipped ? 'rgba(220,60,60,.25)' : 'rgba(40,110,220,.22)', stroke: lay.clipped ? '#d33' : '#2a6edc', 'stroke-width': 0.8 }));
   return root;
 }
 
@@ -211,7 +221,7 @@ export function partialPreviewEl(lay, size = 180) {
  * mode 'plot': PLOT diyaloğu (Tamam = çizdir); mode 'setup': sayfa ayarı düzenleme (Tamam = onResult(ayar)).
  * Pencere seçimi / önizleme diyaloğu kapatıp yeniden açar; onResult bu geçişlerde taşınır. Dönüş Promise<ayar | null>.
  */
-export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null } = {}) {
+export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null, copies: copies0 = 1 } = {}) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
   if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(nothingToPlot(), true); return Promise.resolve(null); }
@@ -241,7 +251,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       dev.replaceChildren(...list.map((d) => h('option', { value: d.id, selected: d.id === s.device }, d.label)));
       syncDev();
     }).catch(() => {});
-    const copies = numIn(1, 60, '1'); copies.min = '1'; copies.max = '99';
+    const copies = numIn(copies0, 60, '1'), nCopies = () => Math.max(1, Math.min(99, Math.round(+copies.value || 1))); copies.min = '1'; copies.max = '99';
     const copiesLab = h('label', {}, t('Kopya sayısı'), copies);
     const syncDev = () => { const k = deviceKind(dev.value); copiesLab.style.display = k === 'printer' || k === 'system' ? '' : 'none'; };
     dev.addEventListener('change', () => { s.device = dev.value; syncDev(); upd(); });
@@ -270,7 +280,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const style = sel(tables.map((n) => [n, n || t('Yok (renkli)')]), s.styleTable);
     const plotStyles = chk(s.plotStyles, t('Çizim stilleriyle yazdır'));
     // --- gölgeleme
-    const shade = sel([['asDisplayed', t('Görüntülendiği gibi')], ['wireframe', t('Tel kafes')], ['hidden', t('Gizli çizgi')], ['rendered', t('Tarama / gölgeli')]], s.shade);
+    const shade = sel([['asDisplayed', t('Görüntülendiği gibi')], ['wireframe', t('Tel kafes')], ['hidden', t('Gizli çizgi')], ['rendered', t('Kaplamalı / gölgeli')]], s.shade);
     const quality = sel(QUALITY.map((q) => [q, { draft: t('Taslak'), preview: t('Önizleme'), normal: t('Normal'), presentation: t('Sunum'), maximum: t('En yüksek'), custom: t('Özel') }[q]]), s.quality);
     const dpi = numIn(s.dpi, 70, '1');
     // --- seçenekler
@@ -284,7 +294,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const tblock = chk(s.titleBlock, t('Antet'));
     const proj = h('input', { value: s.title.project, placeholder: t('Proje adı') }), drw = h('input', { value: s.title.drawing, placeholder: t('Pafta / çizim') }), auth = h('input', { value: s.title.author, placeholder: t('Çizen / kontrol') });
     // --- yön
-    const orient = sel([['1', t('Yatay')], ['0', t('Dikey')]], s.landscape ? '1' : '0');
+    const orient = sel([['1', tc('kağıt yönü', 'Yatay')], ['0', tc('kağıt yönü', 'Dikey')]], s.landscape ? '1' : '0');
     const upside = chk(s.upsideDown, t('Ters çevir (180°)'));
     // --- bilgi + kısmi önizleme
     const pv = h('div', { style: 'min-width:190px;min-height:140px;display:flex;align-items:center;justify-content:center' });
@@ -359,13 +369,14 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       nameIn.style.display = 'none';
       say(t('"{n}" sayfa ayarı eklendi', { n: nm }));
     };
+    enterRuns(addNamed, nameIn);
     const applyLayout = () => { if (!oku()) return; setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
-    const preview = () => { if (!oku()) return; resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
+    const preview = () => { if (!oku()) return; resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult, copies: nCopies() }); };
     const okBtn = async () => {
       if (!oku()) return;
       if (mode === 'setup') { resolve(s); close(); try { onResult?.(s); } catch (err) { console.warn(err); } return; }
       resolve(s); close();
-      await runPlot(s, c, H, { copies: Math.max(1, Math.min(99, Math.round(+copies.value || 1))) });
+      await runPlot(s, c, H, { copies: nCopies() });
     };
     const row = (...k) => h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap;align-items:end' }, ...k);
     const sec = (tt) => h('div', { class: 'section-title' }, tt);
@@ -465,15 +476,15 @@ function askName(H, label, def) {
 export async function fullPreview(H = getHost(), setup = null, ctx = null, back = null) {
   if (readOnly()) return null;
   let res = null;
-  try { res = await previewDlg(H, setup, ctx, !!back); } finally {
+  try { res = await previewDlg(H, setup, ctx, !!back, back?.copies); } finally {
     // diyalogdan gelindiyse ona dönülür (önizleme açılamasa da); "Yazdır" PLOT diyaloğunu bitirir, sayfa ayarı düzenlemesini bitirmez
-    if (back && (res !== 'plot' || back.mode === 'setup')) plotDialog(H, { mode: back.mode, title: back.title, ctx, setup, onResult: back.onResult });
+    if (back && (res !== 'plot' || back.mode === 'setup')) plotDialog(H, { mode: back.mode, title: back.title, ctx, setup, onResult: back.onResult, copies: back.copies });
   }
   return res;
 }
 const missingFont = (chars) => say(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...chars].slice(0, 20).join(' ') + ([...chars].length > 20 ? ' …' : '') }), true);
 const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
-async function previewDlg(H, setup, ctx, wait) {
+async function previewDlg(H, setup, ctx, wait, copies = 1) {
   const c = ctx || plotContext(H);
   const s = normalizePageSetup(setup || currentPageSetup(docOf(H), c.layoutName));
   if (!s.title.drawing) s.title.drawing = baseName(H);
@@ -494,18 +505,18 @@ async function previewDlg(H, setup, ctx, wait) {
     const pane = h('div', { style: 'width:100%;height:min(72vh,800px);overflow:auto;background:#5a5f66;padding:16px;box-sizing:border-box' }, img);
     const zl = h('span', { class: 'muted' });
     const apply = () => {
-      if (!z) { const k = Math.min((pane.clientWidth - 40) / Wmm, (pane.clientHeight - 40) / Hmm) || 1; img.style.width = `${Wmm * k}px`; img.style.height = `${Hmm * k}px`; zl.textContent = t('Sığdır'); }
+      if (!z) { const k = Math.min((pane.clientWidth - 40) / Wmm, (pane.clientHeight - 40) / Hmm) || 1; img.style.width = `${Wmm * k}px`; img.style.height = `${Hmm * k}px`; zl.textContent = tc('kâğıt', 'Sığdır'); }
       else { img.style.width = `${Wmm * z * 3.78}px`; img.style.height = `${Hmm * z * 3.78}px`; zl.textContent = `${Math.round(z * 100)} %`; }
     };
     const b = (tt, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, tt);
     f.append(h('h2', {}, t('Yazdırma önizlemesi') + ` — ${paperById(s.paper, s.custom)?.label || s.paper}, ${s.scale === 'fit' ? t('sığdır') : formatN(s.scale)}`),
-      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, b('−', () => { z = Math.max(0.1, (z || 0.5) / 1.25); apply(); }), b('+', () => { z = Math.min(8, (z || 0.5) * 1.25); apply(); }), b(t('Sığdır'), () => { z = 0; apply(); }), b('1:1', () => { z = 1; apply(); }), zl),
+      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, b('−', () => { z = Math.max(0.1, (z || 0.5) / 1.25); apply(); }), b('+', () => { z = Math.min(8, (z || 0.5) * 1.25); apply(); }), b(tc('kâğıt', 'Sığdır'), () => { z = 0; apply(); }), b('1:1', () => { z = 1; apply(); }), zl),
       pane,
       h('div', { class: 'actions' }, b(t('Kapat'), () => { resolve('close'); close(); }, 'btn'), b(t('Yazdır'), () => { resolve('plot'); close(); }, 'btn primary')));
     setTimeout(apply, 0);
   }).finally(() => dlg?.classList.remove('wide'));
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  if (res === 'plot') await runPlot(s, c, H);
+  if (res === 'plot') await runPlot(s, c, H, { copies });
   return res;
 }
 
@@ -529,7 +540,7 @@ export function pageSetupManager(H = getHost()) {
     const pick = () => (list.value ? namedPageSetups(doc).find((x) => x.name === list.value) : currentPageSetup(doc, c.layoutName));
     const show = () => {
       const s = pick(); if (!s) { det.textContent = ''; return; }
-      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: s.device, p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? t('Yatay') : t('Dikey'), a: s.area, sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
+      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: s.device, p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? tc('kağıt yönü', 'Yatay') : tc('kağıt yönü', 'Dikey'), a: s.area, sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
     };
     list.addEventListener('change', show);
     const reopen = () => setTimeout(() => pageSetupManager(H), 30);

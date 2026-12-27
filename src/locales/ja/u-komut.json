@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "このプロンプトで元に戻せる操作はありません。前のコマンドを元に戻すには、先に現在のコマンドを終了してください。",
+  "Değer gerekli.": "値を入力してください。",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "元に戻せませんでした: 元に戻す機能がオフです（オンにするには UNDO → C → A）"
+}

@@ -12,10 +12,10 @@
 | Komut | Diğer adlar | İş |
 |---|---|---|
 | `GESDC` | `FVDC`, `DCKABLO`, `GESKORUMA` | DC kablo / koruma / SPD / AC çıkışı penceresi (Hesap sekmesinde de: "FV DC kablo, koruma ve SPD (IEC 62548-1)") |
-| `GESSLD` | `FVTEKHAT`, `GESTEKHAT` | Tek hat şemasını yerleştirir: sol üst köşe noktası seçilir; sayı yazmak sembol boyunu değiştirir |
+| `GESSLD` | `FVTEKHAT`, `GESTEKHAT` | Tek hat şemasını yerleştirir: sol üst köşe noktası seçilir; sayı yazmak sembol boyunu değiştirir; ilk boy çizim ölçeğinden (ya da `TEXTSIZE`'dan) bulunur |
 | `GESRAPOR` | `FVRAPOR`, `LISANSSIZRAPOR` | Lisanssız GES proje dosyası (PDF): künye alanları + elle işaretlenen kontrol listesi maddeleri |
 
-Araçlar menüsü: "FV DC kablo, koruma ve SPD…", "FV tek hat şeması çiz…", "Lisanssız GES proje dosyası (PDF)…". Önce **STRING** ile modül, evirici, saha sıcaklıkları ve düzen (Ns × Np, MPPT, evirici sayısı) girilmelidir.
+Menü: **Elektrik → Güneş enerjisi (GES)** altında "FV DC kablo, koruma ve SPD…", "FV tek hat şeması çiz…", "Lisanssız GES proje dosyası (PDF)…". Önce **STRING** ile modül, evirici, saha sıcaklıkları ve düzen (Ns × Np, MPPT, evirici sayısı) girilmelidir.
 
 ## Model
 - **Girdi:** STRING tasarımı (`project.ext.pvstrings.designs[i]`: modül / evirici verisi, saha, `config.mppts`, `parallelGroup`, `stringFuse`) ve tasarım başına GESDC ayarı (`project.ext.pvelec.items[tasarım kimliği]`). `src/net/model.js`'e dokunulmaz (FV kaynak türleri başka birimde).
@@ -79,9 +79,9 @@ Yerleşik paket (kaynak `pv`, kapsam `project`). Yalnız **GESDC ayarı olan** t
 - Kablo akım taşıma ve sıcaklık katsayısı tablosu **gösterge veridir** (üretici veri sayfalarında EN 50618 Ek A'ya atıfla yayımlanan tipik değerler; `verified: false`). Kullanıcı seçilen kablonun veri sayfasından doğruladığı Iz değerini kesit başına girebilir (`izOverride`); girilen değer "doğrulanmış" sayılır.
 - 60 °C'nin altındaki ortamda kθ = 1 alınır (daha düşük ortamdaki artış kullanılmaz — güvenli taraf).
 - Tüm eviriciler ve aynı sıradaki MPPT grupları özdeş kabul edilir; en uzun string uzunluğu tüm stringlere uygulanır (güvenli taraf).
-- Gerilim düşümü ve kayıp STC işletme akımıyla (Imp) hesaplanır; yıllık enerji kaybı Dalga 3 verim motorundadır.
-- Kısa devre katkısı / şebeke bağlantı ön değerlendirmesi (gerilim yükselmesi, ters güç) bu birimin dışındadır (2e-10, `src/net/dergen.js`).
-- Topraklama / eşpotansiyel ve LPS yerleşim tasarımı yapılmaz; yalnız ayırma mesafesi sonucu ve notlar raporlanır.
+- Gerilim düşümü ve kayıp STC işletme akımıyla (Imp) hesaplanır; yıllık enerji kaybını `GESVERIM` hesaplar ([pvyield.md](pvyield.md)).
+- Kısa devre katkısı / şebeke bağlantı ön değerlendirmesi (gerilim yükselmesi, ters güç) bu birimin dışındadır; `GESBAGLANTI` yapar ([gridconn.md](gridconn.md)).
+- Bu birim topraklama / eşpotansiyel ve LPS yerleşim tasarımı yapmaz; yalnız ayırma mesafesi sonucunu ve notları raporlar. Topraklama ve eşpotansiyel denetimi `GESTOPRAK` komutundadır ([pvcomm.md](pvcomm.md)).
 - gPV çarpanları (1,5 / 2,4), alt dizi aralığı, Up ≤ 0,8·Uw ve 10 m kuralı ikincil kaynaklara göre yazılmıştır ve **doğrulanmalıdır**; madde numaraları (712.433, 712.523, 712.534, 712.536) da öyle.
 - Bu hesap bir mühendislik yardımcısıdır; onaylı tasarım hesabının, üretici verisinin ve proje müellifinin sorumluluğunun yerine geçmez. Proje dosyası şablonu resmî başvuru formu değildir.
 
@@ -91,3 +91,8 @@ Yerleşik paket (kaynak `pv`, kapsam `project`). Yalnız **GESDC ayarı olan** t
 
 ## Dosyalar
 `src/pv/dccable.js`, `src/pv/dcprotect.js`, `src/pv/spd.js`, `src/pv/elecdesign.js`, `src/pv/sld.js`, `src/pv/trreport.js`, `src/rules/pv-protection.js`, `src/ext/pvelec.js`, `data/pv/cable-en50618.json`, `data/pv/tr-checklist.json`; `src/symbols.js` sonuna FV sembolleri eklendi (`// ---- d2u/pvelec ----`). Testler: `tests/pvelec.test.js` (el hesapları), `tests/pvelec-sld.test.js` (tek hat, semboller, proje dosyası — yapısal), `tests/pvelec-ext.test.js` (komutlar, kalıcılık, sahte ana makine).
+
+## Çizim ve ayarla tutarlılık
+- **String boyu (`PVE.STR.LEN`, uyarı):** GESDC'de girilen string kablosu boyu, çizime işlenen yerleşimdeki (GESYERLES) en uzun string hattından kısaysa bildirilir. Gerilim düşümü (`PVE.STR.VD`, `PVE.VD.TOTAL`) çizimdeki boyla sınırı aşıyorsa uygun sayılmaz. Birleştirici kutu varsa string ve ana DC boyunun toplamı karşılaştırılır. Penceredeki düğme çizimdeki boyu alır.
+- **Tek hat şeması (`PVE.SLD`, uyarı):** GESSLD yazıları tasarımın kimliğini taşır (`pvSld`, DXF'te VOLTCAD XDATA). Hesap değişip şemadaki yazılar eskiyince GESDC penceresi, MESAJLAR, elektrik hesap raporu ve GESRAPOR bunu yazar. Şema kendiliğinden yenilenmez: eskisini silip GESSLD ile yeniden çizin. Bu izden önce çizilmiş şemalar denetlenemez.
+- **Trafo gücü (`PVE.AC.TRAFO`, hata):** OG bağlantıda girilen trafo gücü eviricilerin toplam AC gücünden (cos φ'ye bölünmüş) küçükse. Trafo gücü girilmemişse denetim yazılmaz.

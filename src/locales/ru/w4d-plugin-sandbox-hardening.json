@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "Пользователь не подтвердил: {permission}",
   "yanıt vermiyor": "не отвечает",
   "Ağ isteği engellendi: {method} {url} ({reason})": "Сетевой запрос заблокирован: {method} {url} ({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Не отвечает: нет контрольного сигнала в течение {s} с, подключаемый модуль остановлен (возможен бесконечный цикл или зависание)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Не отвечает: нет контрольного сигнала в течение {s} с, подключаемый модуль остановлен (возможен бесконечный цикл или зависание)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} не отвечает и остановлен ({s} с)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "Доступ к сети для этого подключаемого модуля отключён (Диспетчер подключаемых модулей → Сеть)",
   "Amaç: {purpose}": "Цель: {purpose}",

@@ -4,7 +4,7 @@
   "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "Mostrar informações sobre objetos que não podem ser exibidos (proxy, OLE, ACIS…) ao abrir: 1 mostrar (padrão do AutoCAD), 0 não mostrar",
   "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE deve ser 0 ou 1",
   "yer tutucu": "marcador de posição",
-  "gösterilemiyor": "não exibido",
+  "gösterilemiyor": "impossível exibir",
   "yalnız çerçeve": "somente moldura",
   "hücrelerden çizildi": "desenhado a partir das células",
   "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {

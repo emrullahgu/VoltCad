@@ -1,6 +1,6 @@
 {
   "Dyn trafo, Z(0)T = Z(1)T (en küçük faz-PE akımı için güvenli taraf); kablo dirençleri en büyük akımda 20 °C, döngüde sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C)": "Transformator Dyn, Z(0)T = Z(1)T (bezpiecznie dla minimalnego prądu faza-PE); rezystancje kabli w 20 °C dla prądu maksymalnego, w pętli c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C) dla nagrzanego przewodu",
-  "İletken direnci k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit": "Konduktywność przewodu k = 56 (Cu) / 35 (Al) m/(Ω·mm²); przy samoczynnym wyłączeniu c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C) dla nagrzanego przewodu; przekrój PE równy przekrojowi fazowemu",
+  "İletkenlik k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit": "Konduktywność k = 56 (Cu) / 35 (Al) m/(Ω·mm²); przy samoczynnym wyłączeniu c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C) dla nagrzanego przewodu; przekrój PE równy przekrojowi fazowemu",
   "Isıl denetimde kablonun başındaki (üst bara) I\"k3 kullanıldı; adyabatik ısınma, 0,1 s ≤ t ≤ 5 s": "W kontroli cieplnej użyto I\"k3 na początku kabla (szyny nadrzędne); nagrzewanie adiabatyczne, 0,1 s ≤ t ≤ 5 s",
   "Zs = Ze + √(R² + X²),  R = c · L/(k·S) + c · L/(k·S_PE),  X = 2 · x′ · L/1000   (c: iletkenin işletme sıcaklığındaki direnç kabulü; PVC ~70 °C: 1,2, XLPE/EPR 90 °C: 1,28)": "Zs = Ze + √(R² + X²),  R = c · L/(k·S) + c · L/(k·S_PE),  X = 2 · x′ · L/1000   (c: założony współczynnik rezystancji żyły w temperaturze roboczej; PVC ~70 °C: 1,2, XLPE/EPR 90 °C: 1,28)",
   "Zs = {zs} Ω, kompakt şalter Ii = {ii} A{kabul}, Ia = 1,2 · Ii = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I\"k1min ≈ cmin·U0/Zs = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, MCCB Ii = {ii} A{kabul}, Ia = 1,2 · Ii = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I\"k1min ≈ cmin·U0/Zs = {ik} A, maksymalna długość linii {lmax} m",
@@ -23,11 +23,11 @@
   "Ik alt sınırı U0/Ze (devre başı)": "Dolna granica Ik: U0/Ze (początek obwodu)",
   "En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli": "Maksymalny prąd zwarciowy nieznany (wprowadzono tylko Ze): wprowadź Ik3 lub dane źródła / transformatora w rozdzielnicy",
   "Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)": "Nastawa Ii wyłącznika kompaktowego jest mniejsza od prądu znamionowego: wprowadź ją w A (nie jako krotność)",
-  "UYGUN (MCCB)": "SPEŁNIA (MCCB)",
+  "UYGUN (MCCB)": "ZGODNE (MCCB)",
   "kaba değer": "wartość przybliżona",
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Nastawa wyzwolenia bezzwłocznego Ii (A) wyłącznika kompaktowego (IEC 60947-2, powyżej 125 A), tolerancja ±20%; puste: przyjęto 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Rodzaj zabezpieczenia linii zasilającej: powyżej 125 A zawsze wyłącznik kompaktowy (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: górna granica bezzwłocznego wyzwolenia wyłącznika (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); powyżej 125 A wyłącznik kompaktowy, 1,2·Ii (IEC 60947-2, tolerancja 20%; 10·In, jeśli nie wprowadzono Ii).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: górna granica bezzwłocznego wyzwolenia wyłącznika (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, typowe wartości producenta); powyżej 125 A wyłącznik kompaktowy, 1,2·Ii (IEC 60947-2, tolerancja 20%; 10·In, jeśli nie wprowadzono Ii).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "Zdolność wyłączalna: z Ze wynika Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

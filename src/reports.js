@@ -21,15 +21,16 @@ import { PAPERS, buildPdf, basePdfFonts } from './pdf.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { rowDeviceText } from './selectivity.js';
-import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
+import { computeProject, computePanel, mainRcdLabel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { parallelCount } from './boq.js';
+import { diagramClassifier } from './diagsym.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
 import { SYMBOLS } from './symbols.js';
 import { parseMarker } from './schemgen.js';
 import { isCableDef } from './cables.js';
 import { panelCircuits } from './cabinet/schemdev.js';
-import { t, tc, tOut, N_, numLocale, getOutLang, isRtl } from './i18n.js';
+import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut, tnOut } from './i18n.js';
 import { toOut, dateOut, pctOut } from './i18nout.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -263,8 +264,8 @@ function deviceRows(ctx) {
       structure: d.structKey, cls: d.letters, clsName: ci?.project ? ci.ad || '' : ci?.ad ? tOut(ci.ad) : '', block: effectiveBlockName(d.e) || d.e.name || '',
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId, parts, description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
-      kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
-      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '',
+      kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tcOut('sekme', 'Model') : d.space,
+      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '', src: d, // src: bomRows (tek hat şeması ayrımı)
     };
   });
 }
@@ -299,6 +300,16 @@ function bomRows(ctx, form) {
   const rowOf = new Map();
   for (const pn of ctx.project?.list || []) for (const [k, x] of panelCircuits(pn)) if (!rowOf.has(k)) rowOf.set(k, x.raw);
   const fromSchedule = (d) => { const c = d.sgKey && rowOf.get(d.sgKey); return (c && (d.block === 'VC_KORUMA_TETIK' ? c.catalogId : d.block === 'VC_KAK_TETIK' ? c.rcdCatalogId : '')) || ''; };
+  // Programın tek hat şemasındaki sembol pano cetvelindeki cihazın gösterimidir (src/diagsym.js): ayrıca sayılmaz. Katalog kaydı girilmemiş
+  // pano cihazı kaybolmasın diye aynı kalem adıyla cetvelden yazılır (aşağıda, shown)
+  const classifiers = new Map(), shown = new Set(), schem = new Set();
+  const inDiagram = (d) => {
+    if (!form?.options?.panels) return false;
+    const doc = d.src.doc;
+    if (!classifiers.has(doc)) classifiers.set(doc, diagramClassifier(doc, ctx.project?.list));
+    return classifiers.get(doc)(d.src.e) === 'diagram';
+  };
+  const noCat = (d) => ({ catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') });
   const seenRow = new Set(); // satırın cihazı bir kez cetvelden sayılır; kopyalanmış devrenin cihazı ayrı parçadır
   for (const d of deviceRows(ctx)) {
     if (d.cable && bomProvider) continue; // kablo tanımı: metrajı sağlayıcıdan gelir
@@ -309,7 +320,8 @@ function bomRows(ctx, form) {
       add('c:' + linked, recBase(catOf(ctx, linked), linked), first && form?.options?.panels ? 0 : 1, d.full || d.dt, first ? 'sym' : 'more'); // ilkinin adedi cetvel satırından (aşağıda)
     }
     else if (d.catalogId) for (const id of [d.catalogId, ...d.parts]) add('c:' + id, recBase(catOf(ctx, id), id), 1, d.full || d.dt);
-    else if (form?.options?.uncataloged !== false) add(`b:${d.block}|${d.cap}`, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
+    else if (inDiagram(d)) shown.add(d);
+    else if (form?.options?.uncataloged !== false) { if (d.sgKey) schem.add(`${d.sgKey}|${d.block}`); add(`b:${d.block}|${d.cap}`, noCat(d), 1, d.full || d.dt); }
   }
   if (bomProvider && ctx.doc) {
     let extra = [];
@@ -320,7 +332,22 @@ function bomRows(ctx, form) {
     }
   }
   if (form?.options?.panels) {
+    // şemada çizilen türlerin (VC_MCB, VC_KAK) katalog kaydı olmayan pano cihazları; 'more': plandaki gerçek sembollere eklenir
+    const base = new Map([...shown].map((d) => [d.block, d]));
+    const open = (block, tag) => { const d = base.get(block); if (d && form.options.uncataloged !== false) add(`b:${block}|${d.cap}`, { ...noCat(d), origin: tOut('VoltCAD pano cetveli') }, 1, tag, 'more'); };
     for (const pn of ctx.project?.list || []) {
+      if (!pn.mainCatalogId) open('VC_MCB', tOut('{name} ana şalter', { name: pn.name }));
+      if (mainRcdLabel(pn)) open('VC_KAK', tOut('{name} ana KAK {mA} mA', { name: pn.name, mA: +pn.mainRcd }));
+      if (pn.parent && ctx.project.list.some((p) => p.name === pn.parent)) {
+        const tag = tOut('{name} → {child} besleme şalteri', { name: pn.parent, child: pn.name });
+        if (pn.feeder?.catalogId) add('c:' + pn.feeder.catalogId, recBase(catOf(ctx, pn.feeder.catalogId), pn.feeder.catalogId), 1, tag, 'pan'); else open('VC_MCB', tag);
+      }
+      const keys = new Map([...panelCircuits(pn)].map(([k, x]) => [x.raw, k]));
+      for (const c of pn.circuits || []) {
+        const key = keys.get(c), drawn = (b) => key && schem.has(`${key}|${b}`); // SEMAURET sembolü aynı cihazı zaten yazdıysa bir daha yazılmaz
+        if (!c.catalogId && !drawn('VC_KORUMA_TETIK')) open('VC_MCB', `${pn.name}/${c.no}`);
+        if (c.rcd && !c.rcdCatalogId && catOf(ctx, c.catalogId)?.kind !== 'RCBO' && !drawn('VC_KAK_TETIK')) open('VC_KAK', `${pn.name}/${c.no}`);
+      }
       if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, tOut('{name} ana şalter', { name: pn.name }), 'pan');
       if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0) * parallelCount(pn.feeder), tOut('{name} besleme', { name: pn.name }), 'pan');
       for (const c of pn.circuits || []) {
@@ -390,15 +417,15 @@ function revisionRows(ctx) {
 
 /**
  * Yerleşik kaynaklar. fields: şablon düzenleyicisinde önerilen alanlar. Kayıtlı (registerReportSource) kaynak aynı adı gölgeler.
- * terminals / cables yer tutucudur (klemens ve kablo modeli Dalga 2c-11 ile gelir).
+ * terminals / cables / wires / cablecores yer tutucudur (gerçek kaynakları src/ext/schemnet.js kaydeder).
  */
 export const SOURCES = {
   devices: {
-    label: 'Cihaz listesi (DT)', rows: deviceRows,
+    label: t('Cihaz listesi (DT)'), rows: deviceRows,
     fields: [['full', t('Tam tanımlayıcı')], ['dt', t('DT')], ['fn', t('İşlev (=)')], ['loc', t('Konum (+)')], ['cls', t('Sınıf')], ['clsName', t('Sınıf adı')], ['block', tc('rapor alanı', 'Sembol')], ['page', t('Sayfa')], ['address', t('Sayfa/ızgara')], ['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')]],
   },
   bom: {
-    label: 'Malzeme listesi (katalog + DT)', rows: bomRows,
+    label: t('Malzeme listesi (katalog + DT)'), rows: bomRows,
     fields: [['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')], ['qty', t('Miktar')], ['unit', t('Birim')], ['tags', t('Tanımlayıcılar')], ['origin', t('Veri kaynağı')]],
   },
   pages: {
@@ -423,24 +450,24 @@ export const SOURCES = {
   },
   terminals: {
     label: t('Klemens planı (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Klemens modeli henüz yok: klemens planı Dalga 2c-11 (klemens/kablo modeli) registerReportSource("terminals") ile bağlanınca dolar.'),
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
     fields: [['strip', t('Klemens dizisi')], ['no', t('Klemens')], ['inner', t('İç bağlantı')], ['outer', t('Dış bağlantı')], ['cable', t('Kablo')], ['core', t('Damar')]],
   },
   cables: {
     label: t('Kablo listesi (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Kablo modeli henüz yok: kablo listesi Dalga 2c-11 (klemens/kablo modeli) registerReportSource("cables") ile bağlanınca dolar.'),
-    fields: [['dt', t('Kablo')], ['type', t('Tip')], ['from', t('Kaynak')], ['to', t('Hedef')], ['length', t('Uzunluk (m)')], ['cores', t('Damar')]],
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
+    fields: [['dt', t('Kablo')], ['type', t('Tip')], ['from', tc('tel ucu', 'Kaynak')], ['to', tc('tel ucu', 'Hedef')], ['length', t('Uzunluk (m)')], ['cores', tc('sayı', 'Damar')]],
   },
   // d2z/schemnet: tel listesi ve kablo damar planı (src/ext/schemnet.js registerReportSource ile dolar)
   wires: {
     label: t('Tel listesi (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Tel listesi şema ağı birimi (src/ext/schemnet.js) registerReportSource("wires") ile bağlanınca dolar.'),
-    fields: [['no', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')], ['potential', t('Potansiyel')], ['color', t('Renk')], ['cs', t('Kesit')], ['cable', t('Kablo')], ['core', t('Damar')], ['page', t('Sayfa')]],
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
+    fields: [['no', t('Tel no')], ['from', tc('tel ucu', 'Kaynak')], ['to', tc('tel ucu', 'Hedef')], ['potential', t('Potansiyel')], ['color', t('Renk')], ['cs', t('Kesit')], ['cable', t('Kablo')], ['core', t('Damar')], ['page', t('Sayfa')]],
   },
   cablecores: {
     label: t('Kablo damar planı (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Damar planı şema ağı birimi (src/ext/schemnet.js) registerReportSource("cablecores") ile bağlanınca dolar.'),
-    fields: [['cable', t('Kablo')], ['core', t('Damar')], ['color', t('Renk')], ['roleLabel', t('İşlev')], ['potential', t('Potansiyel')], ['wire', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')]],
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
+    fields: [['cable', t('Kablo')], ['core', t('Damar')], ['color', t('Renk')], ['roleLabel', t('İşlev')], ['potential', t('Potansiyel')], ['wire', t('Tel no')], ['from', tc('tel ucu', 'Kaynak')], ['to', tc('tel ucu', 'Hedef')]],
   },
 };
 for (const s of Object.values(SOURCES)) s.fields = s.fields.map(([key, label]) => ({ key, label }));
@@ -542,7 +569,9 @@ export function buildReport(form, ctx = {}, opt = {}) {
       if (mag > 0 && Number.isFinite(mag)) s = +s.toFixed(clamp(14 - Math.ceil(Math.log10(mag)), 0, 100));
       return any ? rawCell(s, c) : '';
     });
-    const text = `${label}${count ? ` (${list.length})` : ''}`;
+    // boş hücre toplamda 0 sayılmış olur (boyu girilmemiş kablo): toplam satırında yazılır
+    const empty = list.filter((r) => fields.some((k) => cols.some((c) => c.field === k) && asNum(fieldValue(r, k)) == null)).length;
+    const text = `${label}${count ? ` (${list.length})` : ''}${empty ? ` — ${tnOut('{n} satırda değer yok', empty)}` : ''}`;
     if (!fields.includes(cols[li]?.field)) raw[li] = text;
     items.push({ type, raw, cells: raw.map((v, i) => (i === li && v === text ? v : formatCell(v, { ...cols[i], unit: '' }))) });
   };

@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "لم تُحتسب عناصر المخططات ومساقط اللوحة كمواد: {list}. أضف يدويًا المواد غير الموجودة في صف آخر.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "حُدّث اسم اللوحة في {n} من عناصر الرسم (الرموز والمسارات والتسميات). تبقى المخططات أحادية الخط والجداول ومخططات الصواعد الموضوعة سابقًا بالاسم القديم؛ ضعها من جديد.",
+  "Pano adı: {from} → {to}": "اسم اللوحة: {from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "بقي في الرسم {n} من الرموز المرتبطة باللوحة \"{name}\": احذفها أو عيّنها للوحة أخرى بالأمر DEVRE (يسردها TESISATDENETIM)"
+}

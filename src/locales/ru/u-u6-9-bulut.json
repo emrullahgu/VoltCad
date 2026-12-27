@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "Адрес облачного хранилища: {url}",
   "Bulut depo ayarları": "Параметры облачного хранилища",
   "Bulut depo hatası: {message}": "Ошибка облачного хранилища: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "Войдите в учётную запись, чтобы использовать облачное хранилище. (Для разработки: токен можно ввести командой CLOUDTOKEN.)",
+  "Bulut depo için hesabınızla giriş yapın.": "Войдите в учётную запись, чтобы использовать облачное хранилище.",
   "Bulut depo…": "Облачное хранилище…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "Облачный сейф заблокирован; ключи удалены из памяти.",
   "Bulut kasası kilitli.": "Облачный сейф заблокирован.",

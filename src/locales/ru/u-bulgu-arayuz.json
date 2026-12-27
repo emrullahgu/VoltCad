@@ -1,0 +1,6 @@
+{
+  "işaretleri denetleyip düğmeye yeniden basın": "проверьте отметки и нажмите кнопку ещё раз",
+  "Birden çok aralık kesilemez; tek aralık seçin": "Нельзя вырезать несколько диапазонов; выберите один диапазон",
+  "{n} bekleyen değişiklik uygulanmadı — atmak için aynı seçimi yineleyin (ya da Uygula).": "Ожидающие изменения не применены ({n}) — повторите тот же выбор, чтобы отбросить их (или «Применить»).",
+  "Formül değişiklikleri uygulanmadı — atmak için aynı seçimi yineleyin (ya da Uygula).": "Изменения формул не применены — повторите тот же выбор, чтобы отбросить их (или «Применить»)."
+}

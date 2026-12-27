@@ -150,7 +150,7 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
       w = null;
       const list = [...pending.values()];
       pending.clear();
-      for (const p of list) p.reject(new Error(trMsg(N_('BVH işçisi durdu; BVH yeniden kurulmalı'))));
+      for (const p of list) p.reject(new Error(trMsg(N_('BVH arka plan işlemi durdu; BVH yeniden kurulmalı'))));
     };
   }
   function send(msg, transfer = []) {

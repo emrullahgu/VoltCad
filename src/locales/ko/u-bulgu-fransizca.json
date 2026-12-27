@@ -1,0 +1,31 @@
+{
+  "sekme\u0004Model": "모형",
+  "3B\u0004Silindir": "원통",
+  "sargı\u0004Bağlantı": "결선",
+  "şebeke\u0004Bağlantı noktası": "연계점",
+  "aydınlatma\u0004Adımlar: {steps}": "단계: {steps}",
+  "sayı\u0004Damar": "심선",
+  "tel ucu\u0004Kaynak": "출발",
+  "tel ucu\u0004Hedef": "도착",
+  "elektrik\u0004Kaynak": "전원",
+  "aydınlatma\u0004Mahal": "실",
+  "vektör\u0004Normal": "법선",
+  "pano\u0004Poz": "번호",
+  "pano\u0004Sıra": "단",
+  "sayı\u0004adet": "개수",
+  "kesit\u0004standart": "표준",
+  "topraklama\u0004Sistem": "접지 방식",
+  "pano\u0004Modül": "모듈 수",
+  "pano\u0004modül": "모듈 수",
+  "bina\u0004Pencere": "창문",
+  "koruma\u0004Arıza": "고장",
+  "renk\u0004Palet": "팔레트",
+  "akü\u0004Bölüm": "구간",
+  "işaret\u0004Aydınlatma": "조명 방식",
+  "tel ucu\u0004çıplak": "나선",
+  "hizalama\u0004Sağ": "오른쪽",
+  "hizalama\u0004Sol": "왼쪽",
+  "{n} damar": {
+    "other": "{n}심"
+  }
+}

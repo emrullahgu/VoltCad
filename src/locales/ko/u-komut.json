@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "이 프롬프트에서 실행 취소할 단계가 없습니다. 이전 명령을 실행 취소하려면 먼저 현재 명령을 종료하십시오.",
+  "Değer gerekli.": "값이 필요합니다.",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "실행 취소할 수 없습니다: 실행 취소가 꺼져 있습니다(켜려면 UNDO → C → A)"
+}

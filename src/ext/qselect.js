@@ -92,6 +92,7 @@ export function openQselect(ed, keep = null) {
   }).then(async (r) => {
     if (r === 'pick') {
       const ids = await ed.askSelection(t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)'));
+      if (ids === undefined) return null; // yeni komut başladı
       if (ids?.length) setSelection(ed, ids);
       return openQselect(ed, { ...S, scope: 'sel' });
     }
@@ -103,7 +104,7 @@ export function openQselect(ed, keep = null) {
 }
 
 // ------------------------------------------------------------------ SELECTSIMILAR
-registerSysvar('SELECTSIMILARMODE', { type: 'int', init: SIMILAR_DEFAULT, min: 0, max: 255, scope: 'registry', desc: t('SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizdirme stili, 64 nesne stili, 128 ad') });
+registerSysvar('SELECTSIMILARMODE', { type: 'int', init: SIMILAR_DEFAULT, min: 0, max: 255, scope: 'registry', desc: t('SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizim stili, 64 nesne stili, 128 ad') });
 export function selectSimilar(ed, seeds) {
   const ids = similarIds(ed.doc, seeds, getSysvar('SELECTSIMILARMODE', SIMILAR_DEFAULT));
   setSelection(ed, [...new Set([...seeds, ...ids])]);

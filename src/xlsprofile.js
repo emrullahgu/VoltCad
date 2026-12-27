@@ -18,7 +18,7 @@ import { t, tn, tOut, tcOut, N_ } from './i18n.js';
 export const PROFILE_SCHEMA = 'voltcad.xlsprofile/1';
 export const META_SHEET = '_VoltCAD';
 // Kaynak türü adları (Türkçe kaynak = anahtar); arayüzde t(), varsayılan XLSX sayfa adında tOut() ile çevrilir
-const SOURCE_KIND_KEYS = { attributes: N_('Blok öznitelikleri'), entities: N_('Nesneler'), circuits: N_('Pano devreleri'), catalog: N_('Katalog kayıtları') };
+const SOURCE_KIND_KEYS = { attributes: N_('Blok öznitelikleri'), entities: N_('Nesneler'), circuits: N_('Pano devreleri'), catalog: N_('Katalog kayıtları'), report: N_('Rapor sorgusu') };
 export const SOURCE_KINDS = Object.fromEntries(Object.entries(SOURCE_KIND_KEYS).map(([k, v]) => [k, t(v)]));
 
 /** Yerleşik profiller (jenerik; proje profilleri extData('datagrid').profiles içinde) */
@@ -27,7 +27,7 @@ export const BUILTIN_PROFILES = [
   { id: 'devreler', name: t('Pano devreleri'), source: 'circuits', params: {}, columns: null, sheet: 'Devreler', header: 'xh' },
   { id: 'katalog', name: t('Katalog kayıtları (proje / kullanıcı)'), source: 'catalog', params: {}, columns: null, sheet: 'Katalog', header: 'xh' },
   { id: 'yazilar', name: t('Yazılar (TEXT)'), source: 'entities', params: { type: 'TEXT' }, columns: null, sheet: 'Yazılar', header: 'xh' },
-  { id: 'bloklar', name: t('Blok başvuruları (INSERT)'), source: 'entities', params: { type: 'INSERT' }, columns: null, sheet: 'Bloklar', header: 'xh' },
+  { id: 'bloklar', name: t('Blok referansları (INSERT)'), source: 'entities', params: { type: 'INSERT' }, columns: null, sheet: 'Bloklar', header: 'xh' },
 ].map((p) => ({ schema: PROFILE_SCHEMA, ...p, builtin: true }));
 
 const fold = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
@@ -59,11 +59,12 @@ export function profileColumns(source, profile) {
   return cols;
 }
 
-/** Hücre değeri → XLSX değeri (sayı sayı, mantıksal mantıksal, seçenek etiketi metin) */
-function cellOut(col, v) {
+/** Hücre değeri → XLSX değeri (sayı sayı, mantıksal mantıksal, seçenek: enumValue ise değer, yoksa etiket) */
+function cellOut(col, v, enumValue = false) {
   if (v == null) return '';
   if (typeof v === 'number') return Number.isFinite(v) ? v : '';
   if (typeof v === 'boolean') return v;
+  if (enumValue && col?.type === 'enum') return typeof v === 'object' ? '' : String(v); // etiket arayüz dilindedir; dosya başka dilde de içe aktarılabilsin
   return formatCell(col, v, { decimalComma: false });
 }
 
@@ -80,7 +81,7 @@ export function exportSheet(source, profile, opt = {}) {
   const cols = profileColumns(source, profile);
   const val = opt.value || ((row, col) => { try { return typeof col.get === 'function' ? col.get(row) : row[col.key]; } catch { return null; } });
   const rows = [cols.map((c) => headerOf(c, profile?.header))];
-  for (const r of source.rows) rows.push(cols.map((c) => { const v = cellOut(c, val(r, c)); const f = opt.formula?.(r, c, cols); return f ? { f: f.f, v: f.v ?? v } : v; }));
+  for (const r of source.rows) rows.push(cols.map((c) => { const v = cellOut(c, val(r, c), !!source.editable); const f = opt.formula?.(r, c, cols); return f ? { f: f.f, v: f.v ?? v } : v; }));
   return { name: profile?.sheet || 'Veri', rows, header: 1, widths: cols.map((c) => Math.max(8, Math.min(60, Math.round((c.width || 100) / 7)))), freeze: true, autoFilter: true };
 }
 
@@ -132,7 +133,7 @@ export function exportCsv(source, profile, opt = {}) {
  */
 export function readTable(name, data) {
   const ext = String(name || '').split('.').pop().toLowerCase();
-  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(data instanceof Uint8Array ? data : new Uint8Array(data));
+  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(data instanceof Uint8Array ? data : new Uint8Array(data), { errorText: true }); // hata hücresi boş okunursa çizimdeki değer silinirdi
   const text = typeof data === 'string' ? data : decodeBytes(data instanceof Uint8Array ? data : new Uint8Array(data)); // UTF-8 / UTF-16 BOM; UTF-8 geçersizse Windows-1254 (Excel "Metin (Sekmeyle ayrılmış)" / "CSV" kaydı ANSI kod sayfasıdır)
   const base = String(name || 'Tablo').replace(/\.[^.]+$/, '');
   const rows = ext === 'csv' ? parseCsv(text) : (ext === 'txt' || ext === 'tsv' || text.includes('\t')) ? parseTsv(text) : parseCsv(text);
@@ -153,7 +154,7 @@ export function mapHeaders(source, header) {
   const used = new Set();
   const tries = [(c) => c.key, (c) => c.xh, (c) => c.label, (c) => (c.unit ? `${c.label} [${c.unit}]` : null)];
   const map = (header || []).map((h) => {
-    const H = fold(h);
+    const H = fold(/\[(qp:[^\]]+)\]\s*$/.exec(String(h ?? ''))?.[1] ?? h); // "Radius [qp:r]": ayraçtaki sabit anahtar
     if (!H) return null;
     for (const tr of tries) {
       const col = source.columns.find((c) => !used.has(c.key) && tr(c) != null && fold(tr(c)) === H);
@@ -165,6 +166,8 @@ export function mapHeaders(source, header) {
   return { map, unknown };
 }
 
+/** Excel hata değeri (formül sonucu); veri değildir. İngilizce adlar XLSX'te, Türkçe adlar yapıştırılan metinde */
+const XL_ERROR = /^#(?:DIV\/0!|N\/A|NAME\?|NULL!|NUM!|REF!|VALUE!|SPILL!|CALC!|SAYI\/0!|YOK|AD\?|BOŞ!|SAYI!|BAŞV!|DEĞER!)$/;
 const cellStr = (v) => (v == null ? '' : typeof v === 'number' ? String(v) : String(v));
 
 /**
@@ -225,6 +228,8 @@ export function diffTable(source, rows) {
       const ro = typeof col.readOnly === 'function' ? (() => { try { return !!col.readOnly(row); } catch { return true; } })() : !!col.readOnly;
       // boş hücre + belgede de boş görünen değer (ör. eşit olmayan X/Y ölçeğinde NaN "Ölçek"): değişiklik yok, hata değil
       if (cellStr(text).trim() === '' && formatCell(col, cur, { decimalComma: false }) === '') return;
+      // hata hücresi veri değildir: çizimdeki değerin üzerine ne boş ne "#BAŞV!" yazılır
+      if (!ro && XL_ERROR.test(cellStr(text).trim()) && cellStr(text).trim() !== cellStr(cur).trim()) { out.errors.push({ row: rn, col: col.key, message: t('Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu', { v: cellStr(text).trim() }) }); return; }
       const p = parseCell(col, text, row);
       if (ro) {
         const shown = formatCell(col, cur, { decimalComma: false });

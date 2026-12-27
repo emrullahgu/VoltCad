@@ -32,21 +32,21 @@
     "other": "{n} 個のイメージをクリップしました"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — クリップするイメージのフレームをクリック:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "ファイル参照のイメージが見つかりません（埋め込みアンダーレイはクリップできません）",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "ファイル参照のイメージが見つかりません（埋め込みアンダーレイはクリップできません）",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — もう一方のコーナー:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "other": "IMAGECLIP — 次の点（{n} 点、Enter: 終了、U: 元に戻す）:"
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — 最初のコーナー:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — 1 点目:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "先にファイル参照のイメージを選択してください（IMAGEADJUST）",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "先にファイル参照のイメージを選択してください（IMAGEADJUST）",
   "Resim ayarı — {n} resim": {
     "other": "イメージ調整 — {n} 個のイメージ"
   },
   "Parlaklık (0–100, varsayılan 50)": "明るさ（0–100、既定 50）",
   "Karşıtlık (0–100, varsayılan 50)": "コントラスト（0–100、既定 50）",
   "Soldurma (0–100, varsayılan 0)": "フェード（0–100、既定 0）",
-  "Çizimde dosya başvurulu resim yok": "図面にファイル参照のイメージがありません",
+  "Çizimde dosya referanslı resim yok": "図面にファイル参照のイメージがありません",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "イメージをアタッチ — ファイル参照（DXF/DWG に書き込み）…",
   "Resmi kırp — IMAGECLIP": "イメージをクリップ — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "イメージ調整 — 明るさ、コントラスト、フェード",

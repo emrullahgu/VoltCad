@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "لا توجد خطوة للتراجع عنها عند هذه المطالبة. للتراجع عن الأوامر السابقة، أنهِ الأمر الحالي أولاً.",
+  "Değer gerekli.": "يلزم إدخال قيمة.",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "تعذّر التراجع: ميزة التراجع معطّلة (لتفعيلها: UNDO → C → A)"
+}

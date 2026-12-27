@@ -22,5 +22,5 @@
     "many": "El archivo está dañado o es demasiado complejo: se ha acortado la geometría de {v} elementos",
     "other": "El archivo está dañado o es demasiado complejo: se ha acortado la geometría de {v} elementos"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "la comparación de patrones ha tardado demasiado — especificación no evaluada"
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "la comparación de patrones ha tardado demasiado — no se pudo evaluar la especificación"
 }

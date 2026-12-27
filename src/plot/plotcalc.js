@@ -6,8 +6,10 @@
 //   pdfOptions(doc, setup, ctx)        pdf.js plotPdf / plotPage seçenekleri
 //   plotStyleFor(name)                 yerleşik / kayıtlı çizim stili tablosu → {colorMode, plotStyle}
 import { paperById, orientedSize } from './papers.js';
-import { paperUnitMm } from './pagesetup.js';
+import { isPlotLayer, viaSome } from './noplot.js';
+import { paperUnitMm, resolvePaperUnits } from './pagesetup.js';
 import { registry as EXT } from '../ext-api.js';
+import { builtinTables, makeStyler } from '../plotstyle/model.js';
 
 /** Cihazın yazdırılamayan kenar boşluğu (mm): dosya cihazları tam taşma (0), yazıcılar 5 mm */
 export function deviceMargins(device) {
@@ -41,10 +43,10 @@ export function plotWindow(doc, setup, ctx = {}) {
   }
 }
 
-/** Kâğıt kenar boşlukları [sol, alt, sağ, üst] mm: ayar → cihaz; çerçeve/antet açıkken en az 10 mm */
-export function plotMargins(setup) {
+/** Kâğıt kenar boşlukları [sol, alt, sağ, üst] mm: ayar → cihaz; çerçeve/antet açıkken en az 10 mm (paftada antet çizilmez, payı da yoktur) */
+export function plotMargins(setup, inLayout = false) {
   const base = setup.margins || deviceMargins(setup.device);
-  return setup.frame || setup.titleBlock ? base.map((v) => Math.max(v, FRAME_MARGIN)) : base.slice();
+  return setup.frame || (setup.titleBlock && !inLayout) ? base.map((v) => Math.max(v, FRAME_MARGIN)) : base.slice();
 }
 
 /**
@@ -58,14 +60,14 @@ export function plotMargins(setup) {
 export function plotLayout(setup, win, unitMm = 1, inLayout = setup.area === 'layout') {
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');
   const [W, H] = orientedSize(paper, setup.landscape);
-  const m = plotMargins(setup);
+  const m = plotMargins(setup, inLayout);
   const titleH = setup.titleBlock && !inLayout ? TITLE_H : 0;
   const printable = [m[0], m[1], W - m[2], H - m[3]];
   const area = [m[0], m[1] + titleH, W - m[2], H - m[3]];
   const warnings = [];
   if (!(area[2] > area[0] && area[3] > area[1])) warnings.push('no-area');
   const aw = Math.max(1e-9, area[2] - area[0]), ah = Math.max(1e-9, area[3] - area[1]);
-  if (!win) return { W, H, printable, area, rect: null, k: 0, N: NaN, fitN: NaN, clipped: false, lwFactor: 1, warnings: [...warnings, 'no-window'] };
+  if (!win) return { W, H, printable, area, rect: null, k: 0, N: NaN, fitN: NaN, clipped: false, lwFactor: 1, warnings: [...warnings, 'no-window'], upsideDown: !!setup.upsideDown };
   const w = Math.max(1e-9, win[2] - win[0]), h = Math.max(1e-9, win[3] - win[1]);
   const um = unitMm > 0 ? unitMm : 1;
   const kFit = Math.min(aw / w, ah / h) * (1 - (setup.area === 'layout' ? 0 : setup.fitPad));
@@ -83,16 +85,18 @@ export function plotLayout(setup, win, unitMm = 1, inLayout = setup.area === 'la
   if (clipped) warnings.push('clipped');
   const N = um / k;
   const lwFactor = setup.lwScale ? Math.max(0.01, Math.min(100, 1 / N)) : 1;
-  return { W, H, printable, area, rect, k, N, fitN, clipped, lwFactor, warnings };
+  return { W, H, printable, area, rect, k, N, fitN, clipped, lwFactor, warnings, upsideDown: !!setup.upsideDown };
 }
 
+const BASIC = new Map(); // monochrome / grayscale: kalınlık, uç ve dolgu kuralı öteki tablolarla aynı (kalınlık nesneden)
+const basicStyler = (n) => { if (!BASIC.has(n)) BASIC.set(n, makeStyler(builtinTables().find((T) => T.name.toLowerCase() === `${n}.ctb`))); return BASIC.get(n); };
 /** Çizim stili tablosu → renk kipi ve stil kancası. Kayıtlı tablolar (Ü4.4): registerPlotStyleTable */
 export function plotStyleFor(name, setup = null, doc = null, layout = null) {
   const n = String(name || '').trim();
   if (setup && setup.plotStyles === false) return { colorMode: 'color', plotStyle: null };
   if (!n) return { colorMode: 'color', plotStyle: null };
-  if (/^monochrome\.(ctb|stb)$/i.test(n)) return { colorMode: 'mono', plotStyle: null };
-  if (/^grayscale\.(ctb|stb)$/i.test(n)) return { colorMode: 'gray', plotStyle: null };
+  if (/^monochrome\.(ctb|stb)$/i.test(n)) return { colorMode: 'mono', plotStyle: basicStyler('monochrome') };
+  if (/^grayscale\.(ctb|stb)$/i.test(n)) return { colorMode: 'gray', plotStyle: basicStyler('grayscale') };
   const tbl = (EXT.plotStyleTables || []).find((x) => String(x.name).toLowerCase() === n.toLowerCase());
   if (tbl && typeof tbl.styleFor === 'function') return { colorMode: tbl.colorMode || 'color', plotStyle: (p, c) => { try { return tbl.styleFor(p, c); } catch { return null; } } };
   // Ü4.4: CTB/STB tablosu (src/ext/plotstyles.js sağlayıcısı)
@@ -110,10 +114,12 @@ export function pdfOptions(doc, setup, ctx = {}) {
   // paftadayken her alan (Tümü / Ekran / Pencere / Sınırlar) kâğıt alanında ölçülür ve pencereler birlikte çizilir (AutoCAD)
   const inLay = !!ctx.layout;
   const isLay = inLay && setup.area === 'layout';
+  if (inLay) setup = resolvePaperUnits(ctx.modelDoc || doc, ctx.layout.name, setup);
   const drawDoc = inLay ? ctx.layout.paperDoc : doc;
   const { win, area, note } = plotWindow(drawDoc, setup, ctx);
   const unitMm = inLay ? paperUnitMm(setup) : ctx.unitMm || 1; // pafta: sayfa ayarının kâğıt birimi (INSUNITS model içindir)
   const lay = plotLayout(setup, win, unitMm, inLay);
+  if (isLay && setup.frame && !lay.clipped && frameCuts(lay, win, drawDoc, ctx.layout.viewports)) { lay.clipped = true; lay.warnings.push('clipped'); }
   const placed = isLay && setup.scale !== 'fit' && lay.rect; // pafta: köşe plotLayout'tan (kâğıt 0,0 kuralı)
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');
   const st = plotStyleFor(setup.styleTable, setup, drawDoc, inLay ? { modelDoc: ctx.modelDoc || doc } : null);
@@ -121,15 +127,29 @@ export function pdfOptions(doc, setup, ctx = {}) {
   const opts = {
     window: win, unitMm, paper: paper.id, paperSize: [paper.w, paper.h], landscape: setup.landscape, upsideDown: setup.upsideDown,
     scaleN: setup.scale === 'fit' ? null : setup.scale, fitPad: isLay ? 0 : setup.fitPad,
-    margins: plotMargins(setup), noFrame: !setup.frame || isLay, center: placed ? false : setup.center, offset: placed ? [lay.rect[0] - lay.area[0], lay.rect[1] - lay.area[1]] : setup.offset,
+    margins: plotMargins(setup, inLay), noFrame: !setup.frame, center: placed ? false : setup.center, offset: placed ? [lay.rect[0] - lay.area[0], lay.rect[1] - lay.area[1]] : setup.offset,
     mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
     lwScale: lay.lwFactor, transparency: setup.transparency,
     layout: inLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null, paperLast: inLay && setup.paperspaceLast,
     clipWindow: area === 'window' || area === 'display' || area === 'limits' || area === 'view',
-    title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
+    title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing || ctx.title?.drawing || '', author: setup.title.author, date: ctx.title?.date || '' } : null,
   };
   if (isLay && !opts.margins.some((v) => v > 0)) opts.margin = 0;
   return { doc: drawDoc, opts, layout: lay, win, area, note, unitMm, styleMissing: !!st.missing };
+}
+
+/** Paftada çerçeve çizim alanını daraltır: kâğıda düşen bir nesne ya da pencere çerçevenin dışına taşıp kesiliyor mu */
+function frameCuts(lay, win, pd, viewports) {
+  if (!lay.rect) return false;
+  const [px0, py0, px1, py1] = lay.printable, e = 0.01;
+  const cut = (b) => {
+    const x0 = lay.rect[0] + (b[0] - win[0]) * lay.k, y0 = lay.rect[1] + (b[1] - win[1]) * lay.k, x1 = lay.rect[0] + (b[2] - win[0]) * lay.k, y1 = lay.rect[1] + (b[3] - win[1]) * lay.k;
+    return x1 > 0 && y1 > 0 && x0 < lay.W && y0 < lay.H && (x0 < px0 - e || y0 < py0 - e || x1 > px1 + e || y1 > py1 + e);
+  };
+  const prints = (n) => isPlotLayer(n, pd?.layers?.get(n)); // blok başvurusunun katmanı kapalıysa içindekiler yine basılır
+  const plots = (n) => { const L = pd?.layers?.get(n); return isPlotLayer(n, L) && !L?.off && !L?.frozen; };
+  for (const it of pd?.items?.values?.() || []) if (it.bbox && prints(it.e?.layer ?? '0') && it.prims?.some((p) => !p.infinite && !p.noplot && plots(p.layer) && !viaSome(p, (n) => !prints(n))) && cut(it.bbox)) return true;
+  return (viewports || []).some((v) => v.viewportCenter && plots(v.layer ?? '0') && cut([v.viewportCenter.x - v.width / 2, v.viewportCenter.y - v.height / 2, v.viewportCenter.x + v.width / 2, v.viewportCenter.y + v.height / 2]));
 }
 
 /** Çıktı dosyası adı: <çizim>[_<pafta>]_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli); pafta adı yoksa aynı çizimin paftaları birbirinin üzerine yazılırdı */

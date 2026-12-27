@@ -36,7 +36,7 @@
   "Durum çubuğunun üstüne": "Above the status bar",
   "Taşı (ok tuşları)": "Move (arrow keys)",
   "Boyutlandır (ok tuşları)": "Size (arrow keys)",
-  "Yapıştırmaya izin ver": "Allow docking",
+  "Kenetlemeye izin ver": "Allow docking",
   "Kapat: {name}": "Close: {name}",
   "Yığındaki tüm paletleri kapat": "Close all palettes in this stack",
   "Ok tuşlarıyla taşıyın; Enter bitirir, Esc geri alır": "Move with the arrow keys; Enter finishes, Esc reverts",

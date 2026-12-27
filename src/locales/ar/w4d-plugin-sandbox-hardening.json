@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "لم يوافق المستخدم: {permission}",
   "yanıt vermiyor": "لا يستجيب",
   "Ağ isteği engellendi: {method} {url} ({reason})": "تم حظر طلب الشبكة: {method} {url} ({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "لا يستجيب: انقطعت نبضة الحياة لمدة {s} s، وتم إيقاف المكوّن الإضافي (قد تكون حلقة لا نهائية أو تجمّداً)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "لا يستجيب: انقطعت نبضة الحياة لمدة {s} s، وتم إيقاف المكوّن الإضافي (قد تكون حلقة لا نهائية أو تجمّداً)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} لا يستجيب وتم إيقافه ({s} s)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "الوصول إلى الشبكة مُعطَّل لهذا المكوّن الإضافي (مدير المكوّنات الإضافية ← الشبكة)",
   "Amaç: {purpose}": "الغرض: {purpose}",

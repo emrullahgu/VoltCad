@@ -1,0 +1,32 @@
+{
+  "sekme\u0004Model": "Modell",
+  "3B\u0004Silindir": "Zylinder",
+  "sargı\u0004Bağlantı": "Schaltung",
+  "şebeke\u0004Bağlantı noktası": "Netzanschlusspunkt",
+  "aydınlatma\u0004Adımlar: {steps}": "Schritte: {steps}",
+  "sayı\u0004Damar": "Adern",
+  "tel ucu\u0004Kaynak": "Quelle",
+  "tel ucu\u0004Hedef": "Ziel",
+  "elektrik\u0004Kaynak": "Quelle",
+  "aydınlatma\u0004Mahal": "Raum",
+  "vektör\u0004Normal": "Normale",
+  "pano\u0004Poz": "Pos.",
+  "pano\u0004Sıra": "Reihe",
+  "sayı\u0004adet": "Anzahl",
+  "kesit\u0004standart": "Normquerschnitt",
+  "topraklama\u0004Sistem": "Netzsystem",
+  "pano\u0004Modül": "TE",
+  "pano\u0004modül": "TE",
+  "bina\u0004Pencere": "Fenster",
+  "koruma\u0004Arıza": "Fehler",
+  "renk\u0004Palet": "Palette",
+  "akü\u0004Bölüm": "Abschnitt",
+  "işaret\u0004Aydınlatma": "Beleuchtung",
+  "tel ucu\u0004çıplak": "blank",
+  "hizalama\u0004Sağ": "Rechts",
+  "hizalama\u0004Sol": "Links",
+  "{n} damar": {
+    "one": "{n} Ader",
+    "other": "{n} Adern"
+  }
+}

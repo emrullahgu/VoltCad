@@ -317,7 +317,7 @@ export function checkDesign(design = {}) {
     if (inputs > 0) add('PV.INPUTS', m.np <= inputs, 'error', i, m.np, inputs, '', t('{tag}{np} string, MPPT başına {inputs} giriş{v}', { tag, np: m.np, inputs, v: m.np > inputs ? t(' — harici birleştirme (Y bağlantı / kutu) gerekir') : '' }), REFS.mppt);
     else missing.add(t('evirici MPPT başına giriş sayısı')) && add('PV.INPUTS', null, 'unchecked', i, m.np, null, '', t('{tag}MPPT başına giriş sayısı bilinmiyor — {np} string denetlenemedi', { tag, np: m.np }), REFS.mppt);
     // ters akım: aynı noktaya paralel string sayısı (MPPT başına ya da ortak bara)
-    const ng = d.parallelGroup ?? m.np;
+    const ng = Math.max(m.np, d.parallelGroup ?? 0); // aynı MPPT'deki stringler zaten paraleldir: ortak bara sayısı Np'den küçük olamaz
     const r = reverseCurrent(mod, ng, isc, o.revFactor);
     rev.push({ mppt: i, np: ng, ...r });
     if (ng <= 1) add('PV.REV', true, 'info', i, 0, r.limit, 'A', t('{tag}Tek string: ters akım yok', { tag }), REFS.ocpr);

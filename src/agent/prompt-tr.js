@@ -43,5 +43,6 @@ export function buildSystemPrompt(opts = {}) {
  */
 export function buildContextText(summary) {
   if (!summary) return '';
-  return `<cizim_ozeti>\n${JSON.stringify(summary)}\n</cizim_ozeti>`;
+  // '<' kaçışlı yazılır: katman / dosya adındaki "</cizim_ozeti>" çiti kapatıp kullanıcı iletisi gibi görünemesin
+  return `<cizim_ozeti>\n${JSON.stringify(summary).replace(/</g, '\\u003c')}\n</cizim_ozeti>`;
 }

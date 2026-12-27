@@ -1,0 +1,13 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "Wpisana ręcznie wartość Iz′ = {iz} A dotyczyła poprzedniego kabla i została usunięta. Dla żył aluminiowych i kabli spoza tabeli wpisz nową wartość.",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "Transformator przeciążony: zapotrzebowanie zasilanych rozdzielnic ({list}) {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "Nie można sprawdzić mocy transformatora: zapotrzebowanie zasilanych rozdzielnic ({list}) {S} kVA > Sr {Sr} kVA; moc czynna {P} kW, wynik zależy od kompensacji",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "Wybierz większy transformator, zmniejsz obciążenie lub zdefiniuj drugi transformator poleceniem AGMODELI",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "Sprawdź obciążenie z kompensacją poleceniem YUKAKISI lub wybierz większy transformator",
+  "{n} sembol linye güzergâhının dışında": "symbole poza trasą obwodu: {n}",
+  "güzergâh pano sembolüne varmıyor": "trasa nie dochodzi do symbolu rozdzielnicy",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L nie jest rzeczywistą długością linii; narysuj trasę ponownie poleceniem DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Symbole, do których nie dochodzi trasa",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Trasy narysowane przez program dochodzą do wszystkich symboli swoich obwodów.",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "Zapisane ustawienie szyny „{bus}” nie istnieje już w modelu (rozdzielnica usunięta lub zmieniono jej nazwę)"
+}

@@ -21,10 +21,12 @@ Salt okunan mevcut modüller: `src/net/opmodes.js` (`topology`, `feedPath` — e
 |---|---|---|
 | `ARIZASIM` | `ARIZASİM`, `FAULTSIM`, `ARIZASIMULASYONU`, `SECICILIKSIM` | Arıza noktası seçilir (pano / devre / yük sembolü / linye güzergâhı ya da etiketine tıklama, ya da `TP-1`, `TP-1/3` yazma; tek seçili nesne varsa doğrudan). Ayarlardaki her arıza durumu için sonuç penceresi açılır ve ilk durumun enerjisiz bölgesi çizimde gösterilir. Seçenekler: `Tara(T)`, `Kapat(K)`. |
 | `ARIZATARA` | `FAULTSCAN`, `SECICILIKTARA` | Ağ çapında tarama: her enerjili devre ucu ve bara için simülasyon; seçici olmayan / açanı olmayan noktalar listesi (satıra tıklayınca o noktada ARIZASIM), CSV. |
+| `ARIZATARACSV` | `FAULTSCANCSV`, `SECICILIKTARACSV` | Taramayı CSV olarak kaydeder (Hesap › Sonuç listeleri). |
 | `ARIZAKAPAT` | `FAULTCLEAR` | Arıza kaplamasını kaldırır; ARIZASIM öncesinde ETKI / SALTERAC ile kurulmuş şalter simülasyonu varsa geri yükler. |
 
-Menü: "Arıza simülasyonu / seçicilik canlandırması — ARIZASIM", "Ağ çapında arıza / seçicilik taraması — ARIZATARA";
-Dışa aktar: "Arıza / seçicilik taraması (CSV)…".
+Menü: **Hesap → Koruma ve seçicilik** altında "Arıza simülasyonu / seçicilik canlandırması" ve "Ağ çapında arıza / seçicilik taraması".
+Tarama CSV'si tarama penceresindeki **CSV** düğmesiyle, üst çubuktaki **Dışa aktar ▾** listesinden ("Arıza / seçicilik taraması (CSV)…") ya
+da `EXPORT` penceresinden alınır.
 
 ### Sonuç penceresi
 
@@ -59,7 +61,9 @@ Bir düğümde (bara ya da devre ucu) ve bir arıza durumunda:
    açmama = ∞. Modeller ve toleranslar `data/tcc/tolerance-presets.json` (düzenlenebilir proje kabulü): MCB ani açma bölgesi
    IEC 60898-1 8.6.1 (B 3…5, C 5…10, D 10…20·In), kompakt şalter geleneksel akımları IEC 60947-2 7.2.1.2 / Tablo 6, ani açma ±%20.
    Kaynak verisi (S"kQ / trafo) girilmemişse akım yalnız üst sınırdır: açma süresi, seçicilik ve temizlenme "kontrol edilemedi" olur
-   (`ARIZA.VERI`). ARIZASIM panoya girilen Ze'yi kullanmaz.
+   (`ARIZA.VERI`). Panoya Ze girilmişse Ik1 min'de BOYUTLANDIR ile aynı kural geçerlidir: ağdan hesaplanan
+   döngü ile girilen Ze'nin büyüğü kullanılır, belirgin fark (%5) not edilir. Öbür arıza durumları Ze'yi kullanmaz. IT sistemde Ze ikinci arıza
+   döngüsüdür; ilk arızanın akımı ondan bulunmaz.
 5. **İlk açan** — tmax(I) en küçük cihaz (eşitlikte arızaya en yakın). Arıza en geç `tc = tmax(ilk açan)` anında temizlenir.
 6. **Seçicilik** — başka bir cihaz için `tmin(I) < tc + Δt` ise bantlar örtüşür ve o cihaz da açabilir. Ölçüt `src/tcc/coord.js` ile
    aynıdır ("alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi"), burada tek bir akımda uygulanır.

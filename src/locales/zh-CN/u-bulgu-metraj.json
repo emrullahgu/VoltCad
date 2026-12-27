@@ -1,0 +1,13 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "已映射的条目均无法计算价格（没有单价或汇率，或在价格表中找不到定额编号）；合同未更改。请处理 MALIYET 选项卡中的警告。",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "{n} 个条目没有价格，不会列入新合同：{list}。",
+    "other": "{n} 个条目没有价格，不会列入新合同：{list}。"
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "已删除 {n} 个条目的映射：价格表没有定额编号，且在新文件中找不到该材料所在的行。请重新选择定额编号。",
+    "other": "已删除 {n} 个条目的映射：价格表没有定额编号，且在新文件中找不到这些材料所在的行。请重新选择定额编号。"
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "带过流保护的剩余电流断路器 (RCBO) {c} A {i} mA {x} 型 {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "从目录指定了 RCBO 的回路按一台设备计数，不再另列断路器和剩余电流保护器。"
+}
