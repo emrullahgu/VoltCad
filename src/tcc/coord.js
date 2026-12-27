@@ -11,6 +11,7 @@ import { tripModel, normalizeTccDevice, applySetting, stepsOf, assumedIi, assume
 import { scanSelectivity } from './envelope.js';
 import { lookupSelectivity } from './tables.js';
 import { fuseFuseI2t } from './fuse.js';
+import { fusePair } from './gg.js';
 import { fmtNum, fmtNumOut, t, tOut, N_ } from '../i18n.js';
 
 export const LEVELS = ['tam', 'kısmi', 'yok', 'bilinmiyor'];
@@ -25,6 +26,7 @@ const modelOf = (d) => (d && d.tmin && d.tmax && d.dev ? d : tripModel(d));
  *   th: ısıl bölgenin ara biçimi (6·Ir süre bandı) proje kabulü — alt cihaz, üst cihazın alma akımının üstünde de gecikmeli açıyorsa sonucu etkiler;
  *   set: elektronik birimin kayıtta tek değeri olmayan ayarları (d: cihaz, keys: ayar aralıkları);
  *   pts: sigorta / nokta tablosunun yalnız bir ucu girilmiş, öteki akım toleransıyla türetilmiş (d: cihaz; side: eksik uç);
+ *   tmInst: kompakt şalterin ani açma süresi ön ayar; volt: geçirilen I²t verisinin gerilimi girilmemiş (d: cihaz);
  *   etu: elektronik birimin toleransları ön ayar; typ: K / Z eğrisinin ani açma aralığı tipik üretici değeri (c: cihazlar)
  */
 function assumptions(U, D) {
@@ -46,7 +48,7 @@ function assumptions(U, D) {
 export function confirmText(list, tr) {
   if (!list?.length) return '';
   const I = (x) => Math.round(x.I), n = tr === tOut ? fmtNumOut : fmtNum;
-  return tr(N_(' — doğrulayın: {list}'), { list: list.map((x) => (x.k === 'pts' ? (x.side === 'min' ? tr(N_('{dev} için en erken (erime) eğrisi girilmedi, en geç eğriden türetildi'), { dev: x.d }) : tr(N_('{dev} için en geç (toplam kesme) eğrisi girilmedi, en erken eğriden türetildi'), { dev: x.d })) : x.k === 'upIi' ? tr(N_('üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'downIi' ? tr(N_('alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'set' ? tr(N_('{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})'), { dev: x.d, list: x.keys.map(([k, a, b]) => `${k} ${n(a)}…${n(b)}`).join(', ') }) : x.k === 'typ' ? tr(N_('{c}: ani açma aralığı tipik üretici değeri'), { c: x.c }) : x.k === 'th' ? tr(N_('kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)')) : tr(N_('elektronik açma biriminin toleransları kabul (üretici beyanı)')))).join('; ') });
+  return tr(N_(' — doğrulayın: {list}'), { list: list.map((x) => (x.k === 'pts' ? (x.side === 'min' ? tr(N_('{dev} için en erken (erime) eğrisi girilmedi, en geç eğriden türetildi'), { dev: x.d }) : tr(N_('{dev} için en geç (toplam kesme) eğrisi girilmedi, en erken eğriden türetildi'), { dev: x.d })) : x.k === 'upIi' ? tr(N_('üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'downIi' ? tr(N_('alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'set' ? tr(N_('{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})'), { dev: x.d, list: x.keys.map(([k, a, b]) => `${k} ${n(a)}…${n(b)}`).join(', ') }) : x.k === 'tmInst' ? tr(N_('kompakt şalterin ani açma süresi 0,1 s altında kabul edildi')) : x.k === 'volt' ? tr(N_('{dev}: geçirilen I²t değerinin gerilimi girilmedi'), { dev: x.d }) : x.k === 'typ' ? tr(N_('{c}: ani açma aralığı tipik üretici değeri'), { c: x.c }) : x.k === 'th' ? tr(N_('kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)')) : tr(N_('elektronik açma biriminin toleransları kabul (üretici beyanı)')))).join('; ') });
 }
 /** Ani açma bölgeleri ayrık değil: gerekçe metni */
 export const instantText = (down, up, tr) => tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(down), up: Math.round(up) });
@@ -54,7 +56,7 @@ export const instantText = (down, up, tr) => tr(N_('seçici değil — alt cihaz
 /**
  * Üst / alt cihaz çifti.
  * @param {object} up, down  TCC cihaz kayıtları (ya da tripModel sonuçları)
- * @param {{Ikmax?, Ikmin?, table?: object[], dt?: number, n?: number}} o
+ * @param {{Ikmax?, Ikmin?, table?: object[], gates?: object[], Un?: number, dt?: number, n?: number}} o gates: kullanıcının kapı tablosu; Un: çalışma gerilimi (V)
  */
 export function evaluatePair(up, down, o = {}) {
   const U = modelOf(up), D = modelOf(down);
@@ -64,6 +66,7 @@ export function evaluatePair(up, down, o = {}) {
   // tek noktalı eğri zaman–akım karşılaştırmasına yetmez: noktanın ötesi yalnız I²t kabulüdür
   const one = (m) => (m.model === 'FUSE' || m.model === 'POINTS') && m.dev.curves.min.length < 2 && m.dev.curves.max.length < 2;
   if (U.ok && D.ok && (one(U) || one(D))) { res.notes.push(t('{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir', { dev: (one(U) ? U : D).dev.name })); return res; }
+  if ([U, D].some((m) => m.model === 'FUSE' && !m.dev.curves.min.length && !m.dev.curves.max.length)) return gatePair(res, U, D, { ...o, Ikmax, dt });
   if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [t('Üst cihaz: {errors}', { errors: U.errors.join('; ') })]), ...(D.ok ? [] : [t('Alt cihaz: {errors}', { errors: D.errors.join('; ') })])); return res; }
   if (U.pickLo < D.pickLo) res.warnings.push(t('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin'));
   // Standart modelli iki cihazda ani açma bölgeleri ayrık olmalı (pano cetvelinin ölçütü, selectivity.js): Ik maks alt cihazın kesin ani
@@ -101,8 +104,9 @@ export function evaluatePair(up, down, o = {}) {
   // sigorta–sigorta: kısa süreli bölgede I²t ölçütü
   if (U.model === 'FUSE' && D.model === 'FUSE' && Ikmax) {
     const f = fuseFuseI2t(U.dev, D.dev, Ikmax);
-    if (f) { res.fuse = f; res.notes.push(f.text); if (f.basis === 'I²t' && res.level !== 'yok') { res.basis = 'I²t'; res.level = f.ok ? (res.level === 'kısmi' && res.reason === 'gecikmeli' ? 'kısmi' : 'tam') : 'kısmi'; } }
+    if (f?.basis === 'I²t') { res.fuse = f; res.notes.push(f.text); }
   }
+  if (!hasRow && res.level !== 'yok' && res.reason !== 'gecikmeli' && (U.model === 'FUSE' || D.model === 'FUSE')) shortCircuit(res, U, D, { Ia, Ib, dt, Un: o.Un });
   // üretici tablosu
   if (hasRow) {
     res.table = row; res.basis = 'tablo';
@@ -112,9 +116,9 @@ export function evaluatePair(up, down, o = {}) {
     else if (Ikmax) res.level = Ikmax <= IsT ? 'tam' : 'kısmi';
     else res.level = 'kısmi';
     if (res.overloadOverlap && res.level === 'tam' && scan.first != null && scan.first < fast) { res.level = 'kısmi'; res.reason = 'gecikmeli'; res.fastI = fast; }
-    res.notes.push(t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${fmtNum(row.Is_kA)} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' }));
+    res.notes.push(tableText(row));
   } else if (Ikmax && res.level === 'tam' && scan.first == null) res.notes.push(t('Ik maks = {I}\'e kadar bantlar ayrık', { I: fmtA(Ikmax) }));
-  if ((res.level === 'tam' || res.level === 'kısmi') && res.basis === 'eğri') res.confirm = assumptions(U, D);
+  if ((res.level === 'tam' || res.level === 'kısmi') && res.basis !== 'tablo') res.confirm = [...assumptions(U, D), ...(res.confirm || [])];
   // Ik min'de alt cihaz açıyor mu (koruma yeterliliği; ayrıntılı kontrol boyutlandırma motorundadır)
   if (Ikmin) {
     const tm = D.tmax(Ikmin);
@@ -132,10 +136,95 @@ export function evaluatePair(up, down, o = {}) {
   return res;
 }
 
+/** Eğrisi girilmemiş sigortanın sonucu neye dayanıyor */
+export const basisText = (r, tr) => (r.basis === 'oran' ? tr(N_('IEC 60269-2 / 60269-3 madde 7.8: gG 1:1,6')) : tr(N_('IEC 60269 gG sınır değerleri')));
+const energy = (x) => fmtNum(Math.round(x), 0);
+/** Kanıtın neden bittiği (src/tcc/gg.js fusePair) */
+function whyText(f, U, D) {
+  const v = f.v || {}, up = U.dev.name, down = D.dev.name;
+  switch (f.why) {
+    case 'volt': return t('{dev}: geçirilen I²t değeri {U} V için girilmiş, çalışma geriliminde daha yüksektir', { dev: down, U: v.U });
+    case 'i2t': return t('{down} en çok {a} A²s geçirir, {up} için en küçük erime öncesi I²t {b} A²s', { down, up, a: energy(v.a), b: energy(v.b) });
+    case 'letEnd': return t('{dev}: geçirilen I²t değeri bu akım için girilmedi', { dev: down });
+    case 'icn': return t('{dev}: enerji sınıfı 3 yalnız Icn değerine kadar geçerlidir', { dev: down });
+    case 'nolet': return t('{dev}: geçirdiği I²t girilmedi (üretici verisi ya da enerji sınıfı)', { dev: down });
+    case 'nopre': return t('{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor', { dev: up });
+    case 'peak': return t('{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi', { dev: down, up, I: fmtA(v.I) });
+    case 'nopeak': return t('üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin', { dev: down });
+    case 'ff': return t('iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin');
+    case 'th': return t('kompakt şalterin ısıl eğrisi girilmedi');
+    default: return t('aşırı yük bölgesinde standardın sınırları ayrık değil');
+  }
+}
+/** Sonuçta kullanılan sınıf / ürün verisi notları ve doğrulanacak gerilim */
+function noteUsed(res, f, D) {
+  for (const x of f.used) {
+    if (x.k === 'cls') res.notes.push(t('{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)', { dev: x.d, Icn: x.Icn, a: energy(x.i2t) }));
+    else if (x.k === 'let') res.notes.push(t('{dev}: girilen I²t verisi kullanıldı', { dev: x.d }));
+    else if (x.k === 'own') res.notes.push(t('{dev}: sizin kapı tablonuz kullanıldı', { dev: x.d }));
+  }
+  if (D.dev.letThrough.i2t.length && !D.dev.letThrough.U && f.i2t) res.confirm = [{ k: 'volt', d: D.dev.name }];
+}
+
+/**
+ * Eğrisi girilmemiş gG sigortalı çift: standart sınır değerleriyle (gg.js). Yalnız kanıtlanan "tam"dır; kesin aykırılık "yok" / "kısmi",
+ * kalanı "bilinmiyor" — kanıtlanan sınır Is alanında ve metinde yazılır.
+ */
+function gatePair(res, U, D, o) {
+  const missing = [U, D].filter((m) => !m.ok).map((m) => m.errors.join('; ')).filter((x, i, a) => a.indexOf(x) === i).join('; ');
+  const row = lookupSelectivity(o.table, U.dev, D.dev);
+  if (row && (row.total || row.Is_kA > 0)) { // üretici tablosu eğri gerektirmez
+    res.table = row; res.basis = 'tablo'; res.Is = row.total ? Infinity : row.Is_kA * 1000;
+    res.level = row.total || (o.Ikmax && o.Ikmax <= res.Is) ? 'tam' : 'kısmi';
+    res.notes.push(tableText(row));
+    return res;
+  }
+  const f = [U, D].some((m) => m.model !== 'FUSE' && !m.ok) ? { none: 'model' } : fusePair(U, D, { Ib: o.Ikmax || 1e5, dt: o.dt, gates: o.gates, Un: o.Un });
+  if (f.none) {
+    const why = f.none === 'aM' ? t('{dev}: aM sigortanın standart sınırları kullanılmaz', { dev: f.dev }) : f.none === 'In' ? t('{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)', { dev: f.dev, In: f.In }) : '';
+    res.notes.push([missing, why].filter(Boolean).join('; '));
+    return res;
+  }
+  noteUsed(res, f, D);
+  const conf = () => { res.confirm = [...assumptions(U, D).filter((x) => x.k !== 'th'), ...(D.model === 'TM-60947' && D.std ? [{ k: 'tmInst' }] : []), ...(res.confirm || [])]; };
+  res.basis = f.ratio ? 'oran' : 'sınır';
+  const pick = D.model === 'FUSE' ? f.pickHi : D.pickHi;
+  if (o.Ikmax && o.Ikmax <= pick) { // Ik alt cihazı kesin çalıştırmıyor: evaluatePair ile aynı kural
+    res.notes.unshift(t('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin', { I: fmtA(o.Ikmax), pick: fmtA(pick) }));
+    return res;
+  }
+  if (f.first == null && o.Ikmax) { res.level = 'tam'; conf(); return res; }
+  res.Is = res.IsCurve = f.first;
+  if (f.bad != null) {
+    res.level = f.first >= f.fast * (1 - 1e-6) ? 'kısmi' : 'yok';
+    if (res.level === 'yok') res.Is = f.bad; else conf();
+    return res;
+  }
+  if (f.first == null) { res.level = 'tam'; conf(); return res; }
+  const a = f.first >= f.fast * (1 - 1e-6) ? t('{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi', { I: fmtA(f.first) }) : t('{I} üstünde standart sınır değerleri yetmiyor', { I: fmtA(f.first) });
+  if (f.first < f.fast * (1 - 1e-6)) res.Is = null; // aşırı yük bölgesinde biten kanıt seçicilik sınırı değildir
+  res.notes.unshift(`${a}: ${whyText(f, U, D)}. ${missing}`);
+  return res;
+}
+/** Ürün eğrisi girilmiş sigortada kısa devre bölgesi: eğri 50 ms altında kanıt değildir, I²t (sigorta altta ve üst kesici ani açıyorsa tepe akımı) karşılaştırılır */
+function shortCircuit(res, U, D, o) {
+  const f = fusePair(U, D, o), s = res.IsCurve;
+  if (f.none) return;
+  if (f.first == null) { noteUsed(res, f, D); if (s != null) { res.level = 'tam'; res.Is = null; res.below80 = false; } if (f.i2t || s != null) res.basis = 'I²t'; return; }
+  if (s != null && Math.abs(f.first / s - 1) < 1e-3 && !(f.i2t && f.hard)) return; // eğriler zaten burada örtüşüyor
+  noteUsed(res, f, D);
+  res.Is = f.first; res.basis = f.i2t || f.hard ? 'I²t' : 'eğri';
+  if (f.hard) { res.level = 'kısmi'; res.notes.unshift(whyText(f, U, D)); return; }
+  if (s != null && f.first > s) { res.level = 'kısmi'; return; }
+  res.level = 'bilinmiyor';
+  res.notes.unshift(t('{I} değerine kadar seçici, üstü kontrol edilemedi: {why}', { I: fmtA(f.first), why: whyText(f, U, D) }));
+}
+const tableText = (row) => t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${fmtNum(row.Is_kA)} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' });
+
 /** Sonucun özeti. out: rapora yazılır (belgenin çıktı dili) — varsayılan arayüz dili */
 export function pairText(r, { out = false } = {}) {
   const T = out ? tOut : t, A = (I) => fmtA(I, out ? fmtNumOut : fmtNum);
-  const b = r.basis === 'tablo' ? T(' (üretici tablosu)') : r.basis === 'I²t' ? ' (I²t)' : T(' (eğri)');
+  const b = r.basis === 'tablo' ? T(' (üretici tablosu)') : r.basis === 'I²t' ? ' (I²t)' : r.basis === 'sınır' || r.basis === 'oran' ? ` (${basisText(r, T)})` : T(' (eğri)');
   if (r.level === 'tam') return T('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? T(' — Ik maks {I}', { I: A(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${A(r.Is)}` : '', basis: b }) + confirmText(r.confirm, T);
   if (r.level === 'kısmi') return (r.reason === 'gecikmeli' ? T('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: A(r.IsCurve), fast: A(r.fastI), basis: b }) : T('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: A(r.Is), ik: r.Ikmax ? T(' (Ik maks {I})', { I: A(r.Ikmax) }) : '', basis: b })) + confirmText(r.confirm, T);
   if (r.level === 'yok' && r.reason === 'ani') return instantText(r.downMagHi, r.upMagLo, T);

@@ -801,7 +801,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       const down = selDeviceOf({ ...row, In: dr?.In ?? row.InUsed }, { catalog: opts.catalog, In: dr?.In ?? row.InUsed });
       if (!down) continue;
       let e;
-      try { e = evaluatePair(upDev, down, { Ikmax }); } catch { continue; }
+      try { e = evaluatePair(upDev, down, { Ikmax, Un: +p.U || null }); } catch { continue; }
       out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...sameVerdict(e, upSel, rowSelDevice({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }, 'B', opts.catalog), Ikmax) });
     }
     // tali pano ana şalteri ↔ üst panodaki çıkış
@@ -814,7 +814,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
         const downSel = mainSelDevice(p, r.main, opts.catalog), down = tccFromLegacy(downSel);
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = ikMaxOf(Bp, r);
-        try { const e = evaluatePair(up, down, { Ikmax: Ikc }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...sameVerdict(e, rowSelDevice(fr, 'C', opts.catalog), downSel, Ikc) }); } catch { /* yok say */ }
+        try { const e = evaluatePair(up, down, { Ikmax: Ikc, Un: +p.U || null }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...sameVerdict(e, rowSelDevice(fr, 'C', opts.catalog), downSel, Ikc) }); } catch { /* yok say */ }
       }
     }
   }

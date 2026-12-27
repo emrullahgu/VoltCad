@@ -19,6 +19,7 @@
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { inkOn } from './chartink.js';
 import { band } from './selectivity.js';
+import { fuseLimits, fuseEnvelope } from './tcc/gg.js';
 import { projectShortCircuit } from './sc60909.js';
 import { computeProject } from './panel.js';
 import { alanDenetimi } from './karar.js';
@@ -207,12 +208,20 @@ export function pointsCurves(dev) {
 
 const hi = (pts) => pts[pts.length - 1][0];
 
+/** Eğrisi girilmemiş AG (≤ 1 kV) gG sigortanın standart süre sınırları (src/tcc/gg.js); In girilmemişse ya da sınırı yoksa null */
+export function fuseStd(dev) {
+  if (dev.kind !== 'fuse' || !(num(dev.In) > 0) || !(num(dev.U) > 0 && num(dev.U) <= 1) || String(dev.ptsMax || '').trim() || String(dev.ptsMin || '').trim()) return null;
+  const lim = fuseLimits(num(dev.In));
+  return lim && fuseEnvelope(num(dev.In), lim);
+}
+
 /**
  * Cihazın verilen faz / artık akımda açma süresi.
  * role 'down': en geç açma (alt cihaz), role 'up': en erken açma (üst cihaz).
  * @returns {{t:number|null, stage?:string, reason?:string, out?:boolean, M?:number, gap?:string, late?:string}} t null: değerlendirilemez;
  *   gap: veri eksik, süre iyimser yönde (üst cihaz daha erken, alt cihaz daha geç açabilir) — sonuç "uygun" kanıtı olamaz;
  *   late: veri eksik, alt cihaz daha erken açabilir — sonuç "uygun değil" kanıtı olamaz
+ *   alt: süre bir sınır değerse öteki ucu (üstte en geç, altta en erken); "uygun değil" ancak o uçla da yetmiyorsa kesindir
  */
 export function deviceTime(dev, Iph, Ie, role) {
   if (dev.kind === 'relay') {
@@ -220,6 +229,12 @@ export function deviceTime(dev, Iph, Ie, role) {
     if (!stages.length) return { t: null, reason: errors[0] || L(N_('{dev}: etkin kademe yok'), { dev: dev.name }) };
     const r = relayTime(dev, Iph, Ie, stages); // atlanan kademe röleyi yalnız erken açtırır: üst cihazda iyimser (gap), alt cihazda kötümser (late)
     return errors.length ? { ...r, [role === 'up' ? 'gap' : 'late']: errors[0] } : r;
+  }
+  const env = fuseStd(dev);
+  if (env) {
+    const lo = env.lo(Iph), up = env.hi(Iph), late = L(N_('{dev}: süre standart sınır değeridir, gerçek süre bilinmiyor — üretici eğrisini girin'), { dev: dev.name });
+    if (role === 'up' && !(lo > 0)) return { t: null, reason: L(N_('{dev}: standart sınır değerleri 0,1 s altında süre vermez — üretici eğrisini girin ya da çifti TCC penceresinde I²t ile değerlendirin'), { dev: dev.name }) };
+    return { t: role === 'up' ? lo : up, alt: role === 'up' ? up : lo, late, stage: L(N_('IEC 60269 sınırı')) };
   }
   if (dev.kind === 'fuse') {
     const c = pointsCurves(dev);
@@ -359,16 +374,16 @@ export function coordinatePair(pair, pin, cti) {
     const td = deviceTime(pair.down, c.I, dIe, 'down');
     r.tdown = td.t; r.downStage = td.stage; if (td.gap) r.downGap = td.gap;
     // nokta tablosunda yalnız öteki uç eğrisi varsa süre farkı iyimserdir (üstte toplam açma, altta en küçük erime)
-    if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
+    if (pair.down.kind === 'fuse' && td.t != null && td.alt == null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
     if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtL(td.M, 2) }));
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
     if (!seen) { r.unk = true; r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
-    if (td.t == null || (td.t === Infinity && td.late)) { r.unk = true; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason || td.late }); continue; }
+    if (td.t == null || (td.t === Infinity && td.late && td.alt !== Infinity)) { r.unk = true; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason || td.late }); continue; }
     if (td.t === Infinity) { r.noTrip = true; r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
     r.tup = tu.t; r.upStage = tu.stage;
-    if (pair.up.kind === 'fuse' && tu.t != null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
+    if (pair.up.kind === 'fuse' && tu.t != null && tu.alt == null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
     if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtL(tu.M, 2) }));
     if (tu.t == null) { r.unk = true; r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.reason }); continue; }
     r.dt = tu.t - td.t;
@@ -376,7 +391,7 @@ export function coordinatePair(pair, pin, cti) {
     if (tu.t === Infinity) r.reason = L(N_('üst cihaz bu akımda açmıyor'));
     const gap = td.gap || tu.gap; // eksik veriyle Δt üst sınırdır: yetmiyorsa kesin uygunsuz, yetiyorsa değerlendirilemez
     if (gap && r.status === 'ok') { r.status = 'na'; r.unk = true; r.gap = gap; r.reason = gap; }
-    else if (td.late && r.status === 'bad') { r.status = 'na'; r.unk = true; r.gap = td.late; r.reason = td.late; } // alt cihaz daha erken açabilir: yetersizlik kesin değil
+    else if (r.status === 'bad' && (td.late || tu.late) && !((td.alt != null || tu.alt != null) && !(td.late && td.alt == null) && (tu.alt ?? tu.t) - (td.alt ?? td.t) < cti - 1e-9)) { r.status = 'na'; r.unk = true; r.gap = r.reason = td.late || tu.late; } // alt cihaz daha erken açabilir: yetersizlik kesin değil
   }
   const ev = cases.filter((c) => c.status !== 'na');
   return { cases, ok: ev.some((c) => c.status === 'bad') ? false : !ev.length || cases.some((c) => c.unk) ? null : true };
@@ -444,7 +459,7 @@ export function coordinate(state, project = null) {
     }
     if (!(num(d.U) > 0)) errors.push(L(N_('{dev}: gerilim (kV) girilmedi'), { dev: d.name }));
     if (d.kind === 'relay') { const r = relayStages(d); errors.push(...r.errors); warns.push(...r.warns); if (!r.stages.length && !r.errors.length) warns.push(L(N_('{dev}: etkin kademe yok'), { dev: d.name })); }
-    if (d.kind === 'fuse') errors.push(...pointsCurves(d).errors);
+    if (d.kind === 'fuse' && !fuseStd(d)) errors.push(...pointsCurves(d).errors);
   }
   const sources = Object.values(state.pairs || {}).some(isLinked) ? ikSources(state, project) : [];
   const pairs = devicePairs(devices).map((p) => {
@@ -761,7 +776,7 @@ export function newDevice(kind, n = 1) {
       e: { I1: { on: false, mode: 'dt', curve: 'IEC-SI', Is: '', tms: '', mul: 'TMS', t: '', gt: 1.1, gd: 20, k: '', a: '', c: '' }, I2: { on: false, Is: '', t: '' } },
     };
   }
-  if (kind === 'fuse') return { id, kind, name: t('Üretici eğrisi {n}', { n }), U: '', ptsMax: '', ptsMin: '' };
+  if (kind === 'fuse') return { id, kind, name: t('Üretici eğrisi {n}', { n }), U: '', In: '', ptsMax: '', ptsMin: '' };
   if (kind === 'lvcb') return { id, kind, name: t('AG kesici {n}', { n }), U: 0.4, type: 'MCB', curve: 'C', In: '', Ii: '', tb: '' };
   return { id, kind: 'trafo', name: t('Trafo {n}', { n }), Sr: '', U1: '', U2: '', uk: '', SkQ: '', conn: 'Dyn', inrushK: '', inrushT: '', tk: 2 };
 }

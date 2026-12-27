@@ -114,7 +114,7 @@ export const RECORD_SCHEMA = {
         params: { type: 'object' },
         tol: { type: 'object' },
         curve_points: { type: 'object', properties: { lo: curvePts, hi: curvePts, hi_InGt32: curvePts, unit: { enum: ['A', 'xIn'] } } },
-        i2t: curvePts, ipeak: curvePts,
+        i2t: curvePts, i2tPre: curvePts, ipeak: curvePts,
         tccRef: sn, ref: sn,
       },
     },

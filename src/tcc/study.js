@@ -75,7 +75,7 @@ export function runStudy(st, o = {}) {
   const models = st.devices.map((d) => tripModel(d));
   const byId = new Map(st.devices.map((d, i) => [d.id, models[i]]));
   const Ikmax = +st.Ik?.max > 0 ? +st.Ik.max : null, Ikmin = +st.Ik?.min > 0 ? +st.Ik.min : null;
-  const opts = { Ikmax, Ikmin, table: st.table, dt: +st.dt || 0 };
+  const opts = { Ikmax, Ikmin, table: st.table, gates: st.gates, Un: +st.Un || null, dt: +st.dt || 0 };
   const pairs = studyPairs(st).map((p) => {
     const res = evaluatePair(byId.get(p.up.id), byId.get(p.down.id), opts);
     const sugg = o.suggest === false || res.level === 'tam' || res.level === 'bilinmiyor' ? { items: [] } : suggestSettings(p.up, p.down, opts);
