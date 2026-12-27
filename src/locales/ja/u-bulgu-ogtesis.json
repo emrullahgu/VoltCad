@@ -30,5 +30,6 @@
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "計算タブで IEEE 80 メッシュ接地の入力を補ってください",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "図面のメッシュ接地の注記が計算結果と一致しません",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "古いメッシュと注記を削除し、TOPRAKAG で描き直してください",
-  "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI（未検証の UTp(tf) 曲線）、TOPRAK.UTP（Em > UTp）、TOPRAK.DOKUNMA / ADIM（IEEE 80）、TOPRAK.NOT（古い図面注記）、LPR.RISK（IEC 62305-2 R1 > RT）、LPR.CLASS（LPS クラス不足）"
+  "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI（未検証の UTp(tf) 曲線）、TOPRAK.UTP（Em > UTp）、TOPRAK.DOKUNMA / ADIM（IEEE 80）、TOPRAK.NOT（古い図面注記）、LPR.RISK（IEC 62305-2 R1 > RT）、LPR.CLASS（LPS クラス不足）",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "変圧器容量を検証できません: 供給先の分電盤 ({list}) の需要 {S} kVA > 容量が既知の変圧器 {Sr} kVA。並列電源の容量が不明です"
 }

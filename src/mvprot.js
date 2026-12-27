@@ -313,6 +313,8 @@ export function coordinatePair(pair, pin, cti) {
   for (const c of pairCases(pin)) {
     const r = { ...c, status: 'na', reason: '', warn: [] };
     cases.push(r);
+    const noU = [pair.up, pair.down].find((d) => !(num(d.U) > 0)); // akımın üst cihaza nasıl yansıdığı bilinmez
+    if (noU) { r.unk = true; r.reason = L(N_('{dev}: gerilim (kV) girilmedi'), { dev: noU.name }); continue; }
     const dIe = c.F === '1F' ? c.I : 0;
     const td = deviceTime(pair.down, c.I, dIe, 'down');
     r.tdown = td.t; r.downStage = td.stage;

@@ -110,3 +110,14 @@ test('eksik kademe iki yönde ayrı değerlendirilir; bir durum denetlenemezse �
   // alt röle görmüyor ve kademesi eksik: "yedek koruma" değil, bilinmiyor
   down.ph.I1.Is = 5000; const c = run().cases[0]; assert.equal(c.noTrip, undefined); assert.equal(c.unk, true); assert.equal(run().ok, null);
 });
+
+test('gerilimi girilmemiş cihazın çifti yargı almaz: ne "uygun" ne "uygun değil"', () => {
+  assert.equal(cift()(1000).status, 'ok');
+  for (const yer of [0, 1]) for (const U of ['', null, 0, -5]) {
+    const c = cift((...d) => { d[yer].U = U; })(1000);
+    assert.equal(c.status, 'na', `${yer} ${U}`); assert.equal(c.unk, true); assert.match(c.reason, /gerilim \(kV\) girilmedi/);
+  }
+  // yetersiz fark (0,2 s < 0,3 s) gerilim 0 yazılınca da kesin hükme dönmez
+  const dar = (U) => cift((u, d) => { u.ph.I1.mode = 'dt'; u.ph.I1.t = 0.3; u.ph.I2.on = false; d.U = U; })(1000).status;
+  assert.equal(dar(34.5), 'bad'); assert.equal(dar(0), 'na');
+});

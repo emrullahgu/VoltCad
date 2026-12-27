@@ -30,5 +30,6 @@
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "Заполните исходные данные заземляющей сетки IEEE 80 на вкладке «Расчёт»",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "Примечание к заземляющей сетке на чертеже не соответствует результату расчёта",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "Удалите старую сетку с примечанием и перечертите командой TOPRAKAG",
-  "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI (непроверенная кривая UTp(tf)), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (устаревшее примечание на чертеже), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (недостаточный класс МЗС)"
+  "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI (непроверенная кривая UTp(tf)), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (устаревшее примечание на чертеже), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (недостаточный класс МЗС)",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Не удалось проверить мощность трансформатора: расчётная нагрузка питаемых щитов ({list}) {S} кВА > трансформаторы известной мощности {Sr} кВА; мощность параллельного источника неизвестна"
 }

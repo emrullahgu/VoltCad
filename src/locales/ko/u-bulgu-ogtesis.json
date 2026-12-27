@@ -30,5 +30,6 @@
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "계산 탭에서 IEEE 80 접지망 입력을 완성하세요",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "도면의 접지망 주석이 계산 결과와 일치하지 않습니다",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "이전 접지망과 주석을 삭제하고 TOPRAKAG로 다시 그리세요",
-  "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI(미검증 UTp(tf) 곡선), TOPRAK.UTP(Em > UTp), TOPRAK.DOKUNMA / ADIM(IEEE 80), TOPRAK.NOT(오래된 도면 주석), LPR.RISK(IEC 62305-2 R1 > RT), LPR.CLASS(LPS 등급 부족)"
+  "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI(미검증 UTp(tf) 곡선), TOPRAK.UTP(Em > UTp), TOPRAK.DOKUNMA / ADIM(IEEE 80), TOPRAK.NOT(오래된 도면 주석), LPR.RISK(IEC 62305-2 R1 > RT), LPR.CLASS(LPS 등급 부족)",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "변압기 용량을 검토할 수 없음: 공급받는 분전반({list})의 수요 {S} kVA > 용량을 아는 변압기 {Sr} kVA. 병렬 전원의 용량을 알 수 없습니다"
 }

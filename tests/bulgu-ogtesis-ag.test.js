@@ -23,8 +23,10 @@ test('ikinci trafo eklenince kesin aşırı yük kaybolmaz: toplam talep toplam 
   assert.equal(K(3400, [tr('ADP', 1600)]), 'PNL.TRAFO true', '3400 kW > 3200 kVA');
   assert.equal(K(3000, [tr('ADP', 1600)]), 'PNL.TRAFOQ false', '3333 kVA > 3200 kVA, 3000 kW: kompanzasyona bağlı');
   assert.equal(K(3400, [tr('ADP', 2000)]), 'PNL.TRAFOQ false', '3778 kVA > 3600'); assert.equal(K(3000, [tr('ADP', 2000)]), '');
-  // gücü bilinmeyen kaynak, AG şebeke bağlantısı ya da yedek: kesin söz yok / sayılmaz
-  assert.equal(K(3400, [tr('ADP', null)]), ''); assert.equal(K(3400, [tr('ADP', 1600), { id: 'S', kind: 'grid', role: 'normal', bus: 'ADP', params: {} }]), '');
+  // gücü bilinmeyen kaynak ya da AG şebeke bağlantısı: bilinen güç yetmiyorsa kesin söz yok ama susulmaz; yetiyorsa bulgu yok. Yedek sayılmaz
+  const S = { id: 'S', kind: 'grid', role: 'normal', bus: 'ADP', params: {} };
+  assert.equal(K(3400, [tr('ADP', null)]), 'PNL.TRAFOQ false'); assert.equal(K(3400, [tr('ADP', 1600), S]), 'PNL.TRAFOQ false');
+  assert.equal(K(1000, [tr('ADP', null)]), ''); assert.equal(K(2500, [tr('ADP', 1600), S]), '', '2778 kVA ≤ 3200');
   assert.equal(K(1700, [tr('ADP', 1600, { role: 'backup' })]), 'PNL.TRAFO true');
 });
 
@@ -34,6 +36,20 @@ test('her trafo kendi panosunu besliyorsa ikinci trafonun aşırı yükü de sö
   assert.deepEqual(K(1700), { ADP1: '', ADP2: 'PNL.TRAFO true' });
   // kapalı kuplaj: iki trafo iki panoyu birlikte besler → 2600 kW ≤ 3200 kVA
   assert.deepEqual(K(1700, {}, { couplings: [{ id: 'K', a: 'ADP1', b: 'ADP2', normal: 'closed' }] }), { ADP1: '', ADP2: '' });
+});
+
+test('kapalı kuplajla gelen ikinci kaynak da sayılır: doğru tesis "aşırı yüklü" görünmez', () => {
+  const X = { buses: [{ name: 'X', extra: true }], couplings: [{ id: 'K', a: 'ADP', b: 'N:X', normal: 'closed' }] };
+  // TR2 ek barada, kuplaj kapalı: 2500 kW / 0,9 = 2778 kVA ≤ 2 × 1600; bara adı önekli de öneksiz de yazılabilir
+  for (const bus of ['N:X', 'X']) assert.equal(kod([pano('ADP', 2500)], { sources: [tr(bus, 1600)], ...X }).ADP, '', bus);
+  assert.equal(kod([pano('ADP', 3400)], { sources: [tr('N:X', 1600)], ...X }).ADP, 'PNL.TRAFO true');
+  assert.equal(kod([pano('ADP', 2500)], { sources: [tr('N:X', 1600)], ...X, couplings: [{ ...X.couplings[0], normal: 'open' }] }).ADP, 'PNL.TRAFO true', 'kuplaj açık');
+  // ADP2'nin kaynağı AG şebekesi ya da gücü girilmemiş trafo: ADP1'in 1700 kW'ının ne kadarı TR'den bilinmez
+  for (const s of [{ id: 'S', kind: 'grid', role: 'normal', bus: 'ADP2', params: {} }, tr('ADP2', null)]) {
+    const L = [pano('ADP1', 1700), pano('ADP2', 100)];
+    assert.deepEqual(kod(L, { sources: [s], couplings: [{ id: 'K', a: 'ADP1', b: 'ADP2', normal: 'closed' }] }), { ADP1: 'PNL.TRAFOQ false', ADP2: 'PNL.TRAFOQ false' });
+    assert.deepEqual(kod(L, { sources: [s] }), { ADP1: 'PNL.TRAFO true', ADP2: '' }, 'kuplaj yokken ADP1 yalnız TR beslemesinde');
+  }
 });
 
 test('S"kQ yarılanınca en küçük değer en büyüğü aşmaz: Ik min trafonun gerçek şebekesinden bulunur', () => {

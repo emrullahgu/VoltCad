@@ -136,3 +136,25 @@ test('LISP (command "-HATCH" …): döndürülmüş UCS\'de desen açısı bir k
   const h = w.ents().filter((e) => e.type === 'HATCH');
   assert.equal(h.length, 1); near(h[0].patternAngle / D, 45); // 30 + 15
 });
+
+test('JOIN: normalleri ters iki yay dünyadaki yerine göre karşılaştırılır (OCS merkezi aynı diye başka çemberin yayı yutulmaz)', () => {
+  const o = { extrusionDirection: DOWN };
+  // OCS merkezi ikisinde de (10, 3); ters normalli yay dünyada (-10, 3) çevresindedir
+  assert.deepEqual(rig([arc(10, 3, 5, 0, 90), arc(10, 3, 5, 90, 180, o)]).go('JOIN', 'ALL', '').all().map((e) => e.type), ['ARC', 'ARC']);
+  // OCS (-10, 3), 0–90° → dünyada (10, 3), 90–180°: 0–90° yayıyla tek yarım daire
+  for (const list of [[arc(10, 3, 5, 0, 90), arc(-10, 3, 5, 0, 90, o)], [arc(-10, 3, 5, 0, 90, o), arc(10, 3, 5, 0, 90)]]) {
+    const R = rig(list).go('JOIN', 'ALL', '').idle(), e = R.all()[0], b = R.doc.items.get(R.doc.order[0]).bbox;
+    assert.equal(R.all().length, 1); assert.equal(e.type, 'ARC'); near(sweep(e), 180);
+    [5, 3, 15, 8].forEach((v, i) => near(b[i], v, 0.02));
+  }
+  // eğik düzlemdeki yay, aynı OCS merkezli düz yayla birleşmez
+  assert.equal(rig([arc(0, 0, 5, 0, 90), arc(0, 0, 5, 90, 180, { extrusionDirection: { x: 1, y: 0, z: 0 } })]).go('JOIN', 'ALL', '').all().length, 2);
+});
+
+test('betikte KOPYALA: ikinci kopyadan sonra E, SİL değil Çıkış\'tır; ardındaki komut çalışır', async () => {
+  const { world } = await import('./r5-lisp-host.mjs'), w = world(); w.add(circ(0, 0, 1));
+  await w.script('COPY ALL  0,0 5,0 10,0 E\nLINE 0,0 1,1 \n');
+  assert.deepEqual(w.ents('CIRCLE').map((e) => e.center.x), [0, 5, 10]); assert.equal(w.ents('LINE').length, 1);
+  await w.script('COPY L  0,0 5,0\nE ALL \n'); // tek kopyadan sonra E: ayrı komut (SİL)
+  assert.equal(w.ents().length, 0);
+});

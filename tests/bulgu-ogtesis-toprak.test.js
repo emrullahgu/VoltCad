@@ -44,7 +44,9 @@ test('toprak özdirenci artınca adım / dokunma aşımı MESAJLAR\'da ve rapord
 test('yöntem seçili ama UTp yoksa raporun sonucu bunu "kontrol edilemedi" sayar', async () => {
   const O = ortam({ UTp: '' }); O.P.ext.earthing = { method: 'tr', profiles: {} };
   assert.deepEqual(O.kod(), ['TOPRAK.VERI unchecked']); assert.match(await sonuc(O.P), /dokunma gerilimi \(UTp\) belirlenemedi/);
-  O.st.UTp = 220; assert.equal(await sonuc(O.P), '');
+  O.P.ext.earthing = { method: 'manual', profiles: {} }; // elle yöntem, değer yazılmamış: MESAJLAR da raporla aynı
+  assert.deepEqual(O.kod(), ['TOPRAK.VERI unchecked']); assert.match(await sonuc(O.P), /dokunma gerilimi \(UTp\) belirlenemedi/);
+  O.st.UTp = 220; assert.equal(await sonuc(O.P), ''); assert.deepEqual(O.kod(), []);
   delete O.P.ext.earthing; O.st.UTp = ''; assert.equal(await sonuc(O.P), '', 'yöntem seçilmemiş eski proje değişmez');
   setHost(null);
 });

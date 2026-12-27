@@ -1,6 +1,6 @@
 // Ü1.10 — Komut seçeneklerinin saf geometrisi (DOM yok): polyline yayları (bulge), TTR daire, kesin kübik spline,
 // PEDIT Fit/Spline/Decurve, paralel çizgi yuvarlatma, tek nokta kopma, eşdoğrusal/eşmerkezli birleştirme, LENGTHEN açı.
-import { isTiltedOcs, planeCopy } from './ocs.js';
+import { isTiltedOcs, isTilted, normalOf, planeCopy } from './ocs.js';
 import { piecesOf, nearestOnPiece, subEntity, filletCurves, joinEntities, joinProps, elevationOf, uprightClone } from './modify.js';
 import { curveOf, nearestParam, nurbsOf } from './curves.js';
 import { isInf, infPiece, infParam } from './infline.js';
@@ -302,6 +302,14 @@ export function arcSpan(arcs, eps = 1e-9) {
   return [a0, end];
 }
 
+/** f yayı e'nin düzleminin koordinatlarıyla (ters normalli yay çevrilir: aynı OCS merkezi başka yer demektir); düzlemler farklıysa null */
+function arcIn(e, f) {
+  const p = normalOf(e) || { x: 0, y: 0, z: 1 }, q = normalOf(f) || { x: 0, y: 0, z: 1 };
+  if (isTilted(p) || isTilted(q)) return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1e-9 ? f : null;
+  return p.z * q.z > 0 ? f : { ...f, center: { ...f.center, x: -f.center.x }, startAngle: Math.PI - f.endAngle, endAngle: Math.PI - f.startAngle };
+}
+const sameCircle = (e, f, tol) => { const g = arcIn(e, f); return !!g && dist([g.center.x, g.center.y], [e.center.x, e.center.y]) <= tol && Math.abs(g.radius - e.radius) <= tol; };
+
 /**
  * JOIN (AutoCAD): hepsi eşdoğrusal çizgi → tek LINE (boşluklar kapanır); hepsi aynı çember üzerinde yay → tek ARC
  * (kaynaktan saat yönünün tersine; tam tur → CIRCLE); aksi hâlde uç uca gelenler → polyline.
@@ -325,8 +333,8 @@ export function joinSmart(ents, tol = 1e-6) {
       }
     }
   }
-  if (ents.every((e) => e.type === 'ARC' && dist([e.center.x, e.center.y], [src.center.x, src.center.y]) <= tol && Math.abs(e.radius - src.radius) <= tol)) {
-    const [a0, sw] = arcSpan(ents.map((e) => { const w = norm(e.endAngle - e.startAngle); return [e.startAngle, w < 1e-12 ? TAU : w]; }), Math.max(1e-9, tol / src.radius));
+  if (ents.every((e) => e.type === 'ARC' && sameCircle(src, e, tol))) {
+    const [a0, sw] = arcSpan(ents.map((f) => { const e = arcIn(src, f); const w = norm(e.endAngle - e.startAngle); return [e.startAngle, w < 1e-12 ? TAU : w]; }), Math.max(1e-9, tol / src.radius));
     const all = ents.map((_, i) => i);
     if (sw >= TAU - 1e-9) return { entity: { type: 'CIRCLE', ...base, center: { ...src.center }, radius: src.radius, extrusionDirection: { ...(src.extrusionDirection || { x: 0, y: 0, z: 1 }) } }, ...same(all) };
     const e = clone(src); delete e.handle; if (a0 !== src.startAngle) e.startAngle = norm(a0); e.endAngle = norm(a0 + sw);
@@ -375,7 +383,7 @@ export function joinGroups(ents, tol = 1e-6) {
     while (rest.length) { const f = rest[0], g = [f], o = []; for (const a of rest.slice(1)) (same(f.entity, a.entity) ? g : o).push(a); join(g); rest = o; }
   };
   merge('LINE', (e, f) => { const [a, b] = seg(e), L = dist(a, b); return L > 0 && seg(f).every((p) => Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / L <= Math.max(tol, 1e-9 * L)); });
-  merge('ARC', (e, f) => dist([e.center.x, e.center.y], [f.center.x, f.center.y]) <= tol && Math.abs(e.radius - f.radius) <= tol);
+  merge('ARC', (e, f) => sameCircle(e, f, tol));
   return atoms.filter((a) => a.used.length > 1).sort((a, b) => Math.min(...a.used) - Math.min(...b.used));
 }
 

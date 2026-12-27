@@ -44,6 +44,7 @@ export function earthLpFindings(project, doc = null) {
     if (r?.ok) {
       const v = verifyFinding(r.utp, t('Topraklama ağı'));
       if (v) out.push(v);
+      else if (eg.report && r.utp?.method && r.UTp == null) out.push({ code: 'TOPRAK.VERI', severity: 'unchecked', key: 'earthgrid|utp-yok', message: t('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı') });
       if (r.UTp != null && r.checks.etty === false && r.checks.ue !== true) {
         out.push({ code: 'TOPRAK.UTP', severity: 'error', key: 'earthgrid|utp',
           message: t('Topraklama ağı: Em = {Em} V > UTp = {UTp} V ({v1}); UE = {UE} V', { Em: fmt(r.Em), UTp: fmt(r.UTp), v1: r.utp.source === 'curve' ? `${r.utp.profile?.ad || r.utp.method}, tf = ${fmt(r.tUTp, 3)} s` : 'elle girilen', UE: fmt(r.UE, 0) }) });

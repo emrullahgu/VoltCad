@@ -225,15 +225,15 @@ async function moveCopy(eng) {
   const go = (d) => eng.doc.transformIds(label, ids, translate(d[0], d[1]), copy);
   if (r.kw) { const d = await eng.point(null, t('Yer değiştirme: ')); go(vec(d)); return; }
   if (r.end) return;
-  const b = r.p, hist = []; let any = false;
-  /** k. belirteç KOPYALA'nın sürdüğünü gösterir mi: Enter, nokta, Exit ya da ardından yine bunlar gelen Undo (tek başına U ayrı komuttur; E yalnız sondaysa Exit'tir, yoksa ERASE) */
-  const goesOn = (k) => { const x = eng.q[k]; if (x === '' || Array.isArray(x)) return true; return typeof x === 'string' && (/^[@\d.-][^ ]*[,<]/.test(x) || /^_?EXIT$/i.test(x) || (!k && eng.q.length === 1 && /^_?E$/i.test(x)) || (/^_?U(NDO)?$/i.test(x) && goesOn(k + 1))); };
+  const b = r.p, hist = []; let any = false, n = 0;
+  /** k. belirteç KOPYALA'nın sürdüğünü gösterir mi: Enter, nokta, Exit ya da ardından yine bunlar gelen Undo (tek başına U ayrı komuttur; E yalnız sondaysa Exit'tir, yoksa ERASE; ikinci kopyadan sonra KOPYALA sürüyor demektir) */
+  const goesOn = (k) => { const x = eng.q[k]; if (x === '' || Array.isArray(x)) return true; return typeof x === 'string' && (/^[@\d.-][^ ]*[,<]/.test(x) || /^_?EXIT$/i.test(x) || (!k && (n > 1 || eng.q.length === 1) && /^_?E$/i.test(x)) || (/^_?U(NDO)?$/i.test(x) && goesOn(k + 1))); };
   for (;;) {
     const q = await eng.ask(t('İkinci nokta: '), { base: b, kws: copy ? ['Exit', 'Undo'] : [] });
     if (q.end) { if (!any) go(vec(b)); return; } // ilk isteme Enter: baz nokta yer değiştirme sayılır (AutoCAD)
     if (q.kw === 'Exit') return;
     if (q.kw) { const h = hist.pop(); if (h) { if (undoOwn(eng.doc, h.op)) eng.doc.deleteIds(t('Kopyala geri al'), h.made); } continue; } // geri alma kapalıysa kopyalar silinir
-    const made = go([q.p[0] - b[0], q.p[1] - b[1]]); any = true;
+    const made = go([q.p[0] - b[0], q.p[1] - b[1]]); any = true; n++;
     if (copy && ids.length) hist.push({ op: eng.doc.undoStack.at(-1), made });
     if (!copy) return;
     if (!multi && Number(eng.getVar('COPYMODE')) === 1) return;
