@@ -19,6 +19,8 @@ const UM_OF = new Map([[3, 3.6], [3.3, 3.6], [6, 7.2], [6.3, 7.2], [6.6, 7.2], [
 const UM_CABLE = new Map([[3, 3.6], [6, 7.2], [10, 12], [15, 17.5], [20, 24], [30, 36]]);
 /** IEC 60502-2 Tablo 1: Um (kV) → en küçük U0 (kV), sınıf A ve B / sınıf C */
 const U0_MIN = new Map([[7.2, { AB: 3.6, C: 6 }], [12, { AB: 6, C: 8.7 }], [17.5, { AB: 8.7, C: 12 }], [24, { AB: 12, C: 18 }], [36, { AB: 18, C: null }]]);
+/** Bazı ülkelerde kullanılan yazılış → aynı kablonun standart U0 değeri (IEC 60502-2 4.1 Not 1: 3,5/6, 5,8/10, 11,5/20, 17,3/30 kV) */
+const U0_ALT = new Map([[3.5, 3.6], [5.8, 6], [11.5, 12], [17.3, 18]]);
 const ADIABATIC = { Cu: { K: 226, b: 234.5 }, Al: { K: 148, b: 228 } }, THETA_F = { XLPE: 250, XLPEF: 250, EPR: 250, HEPR: 250 };
 
 /** Kablo faz başına empedansı (Ω/m): R1 işletmede θmax ve ekran kaybıyla, R20 20 °C d.a., X pozitif bileşen */
@@ -64,7 +66,7 @@ export function lineChecks(s, r, T = t) {
   });
   add('class', T(N_('Gerilim sınıfı')), 'IEC 60183, IEC 60502-2', ['U'], ['Um', 'cUm'], (miss) => {
     if (miss.length) return null;
-    const U = n('U'), U0 = +c.U0, Uc = sayi(c.U), umS = n('Um') ?? UM_OF.get(U), umC = n('cUm') ?? UM_CABLE.get(Uc), kabul = [];
+    const U = n('U'), U0 = +c.U0, U0s = U0_ALT.get(U0) ?? U0, Uc = sayi(c.U), umS = n('Um') ?? UM_OF.get(U), umC = n('cUm') ?? UM_CABLE.get(Uc), kabul = [];
     if (blank(y.Um) && umS != null) kabul.push(T(N_('şebeke Um = {v} kV anma geriliminden'), { v: nf(umS, 1) }));
     if (blank(c.Um) && umC != null) kabul.push(T(N_('kablo Um = {v} kV anma geriliminden'), { v: nf(umC, 1) }));
     const note = kabul.length ? ` (${kabul.join(', ')})` : '';
@@ -73,10 +75,10 @@ export function lineChecks(s, r, T = t) {
     if (umS == null) return { ok: null, text: T(N_('{U} kV şebekenin en yüksek gerilimi Um bilinmiyor, girin'), { U: nf(U) }) };
     if (umC == null) return { ok: null, text: T(N_('kablonun Um değeri bilinmiyor, girin')) };
     const q = U0_MIN.get(umS), cat = ['A', 'B', 'C'].includes(y.cat) ? y.cat : null, need = q && cat ? (cat === 'C' ? q.C : q.AB) : null;
-    if (q && U0 < q.AB - 1e-9) return { ok: false, text: T(N_('U0 = {a} kV < {b} kV (Um = {Um} kV, sınıf A ve B için en küçük)'), { a: nf(U0, 1), b: nf(q.AB, 1), Um: nf(umS, 1) }) + note };
+    if (q && U0s < q.AB - 1e-9) return { ok: false, text: T(N_('U0 = {a} kV < {b} kV (Um = {Um} kV, sınıf A ve B için en küçük)'), { a: nf(U0, 1), b: nf(q.AB, 1), Um: nf(umS, 1) }) + note };
     if (!cat) return { ok: null, text: T(N_('şebekenin toprak arızası sınıfı (A, B, C) seçilmedi')) };
     if (need == null) return { ok: null, text: T(N_('Um = {Um} kV ve sınıf {cat} için IEC 60502-2 Tablo 1 değer vermez, üreticiye sorun'), { Um: nf(umS, 1), cat }) + note };
-    if (U0 < need - 1e-9) return { ok: false, text: T(N_('U0 = {a} kV < {b} kV (Um = {Um} kV, sınıf {cat})'), { a: nf(U0, 1), b: nf(need, 1), Um: nf(umS, 1), cat }) + note };
+    if (U0s < need - 1e-9) return { ok: false, text: T(N_('U0 = {a} kV < {b} kV (Um = {Um} kV, sınıf {cat})'), { a: nf(U0, 1), b: nf(need, 1), Um: nf(umS, 1), cat }) + note };
     if (!(Uc >= U - 1e-9)) return { ok: null, text: T(N_('Um yeterli, ama kablonun anma gerilimi U = {a} kV şebekeninkinden ({b} kV) küçük: üreticinin onayı gerekir'), { a: Uc == null ? '?' : nf(Uc, 1), b: nf(U, 1) }) + note };
     return { ok: true, text: `U0/U(Um) = ${nf(U0, 1)}/${nf(Uc, 1)}(${nf(umC, 1)}) kV, ${T(N_('şebeke'))} ${nf(U, 1)} (${nf(umS, 1)}) kV, ${T(N_('sınıf {cat}'), { cat })}${note}` };
   });

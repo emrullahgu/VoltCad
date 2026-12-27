@@ -156,6 +156,8 @@ test('OG kablo: gerilim sınıfı U0/U(Um), şebeke gerilimi ve toprak arızası
   bak({}, {}, true, /12\/20\(24\) kV.*sınıf A.*şebeke Um = 24 kV anma geriliminden/); bak({ cat: 'B' }, {}, true); bak({ cat: 'C' }, {}, false, /12 kV < 18 kV/); bak({ cat: 'C' }, { U0: 18, U: 30 }, true);
   bak({ cat: '' }, {}, null, /sınıfı.*seçilmedi/); bak({ U: '' }, {}, null, /girilmedi: Şebeke gerilimi/); bak({ U: 34.5 }, {}, false, /Um = 24 kV < şebeke Um = 36 kV/);
   bak({ U: 34.5 }, { U0: 18, U: 30 }, null, /üreticinin onayı/); bak({ U: 34.5 }, { U0: 20.3, U: 35, Um: 42 }, true); bak({ U: 34.5 }, { U0: 20.3, U: 35 }, null, /kablonun Um/); bak({ U: 34.5, cat: 'C' }, { U0: 20.3, U: 35, Um: 42 }, null, /değer vermez/);
+  // IEC 60502-2 4.1 Not 1: 11,5/20 ile 12/20, 17,3/30 ile 18/30 aynı kablodur
+  bak({}, { U0: 11.5 }, true, /11,5\/20\(24\)/); bak({ U: 30 }, { U0: 17.3, U: 30 }, true); bak({ cat: 'C' }, { U0: 11.5 }, false); bak({ U: 10, cat: 'B' }, { U0: 5.8, U: 10 }, true); bak({}, { U0: 11 }, false);
   bak({ U: 27 }, { U0: 18, U: 30 }, null, /Um bilinmiyor/); bak({ U: 27 }, {}, false); bak({ U: 27, Um: 36 }, { U0: 18, U: 30 }, true); bak({ Um: 15 }, {}, null, /küçük/);
 });
 

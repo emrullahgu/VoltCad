@@ -89,6 +89,8 @@ OGKABLO penceresindeki **Şebeke ve hat** alanları doldurulunca akım taşıma 
 | 24 | 12 | 18 |
 | 36 | 18 | verilmez, "kontrol edilemedi" |
 
+U0 alanına 3,5, 5,8, 11,5 ya da 17,3 kV yazılmışsa (ör. 11,5/20 kV) kablo sırasıyla 3,6, 6, 12 ve 18 kV sayılır (IEC 60502-2 4.1 Not 1).
+
 Sınıf A: toprak arızası 1 dakika içinde açılır. Sınıf B: şebeke toprak arızasıyla kısa süre (genellikle en çok 1 saat) çalışır. Sınıf C: öteki
 şebekeler. Um yeterli olduğu hâlde kablonun U değeri şebeke geriliminden küçükse (ör. 34,5 kV şebekede 18/30 kV kablo) sonuç "kontrol
 edilemedi" olur; üreticinin onayı gerekir.
