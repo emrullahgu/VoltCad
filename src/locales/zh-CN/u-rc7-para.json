@@ -1,0 +1,6 @@
+{
+  "Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın": "无法校验变压器容量：从配电箱取得的负荷不完整。请在 PANO 表中输入功率，或手动填写负荷",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır": "未输入功率的回路：{list}。配电箱合计不完整：损耗、变压器负荷和 TOC 仅为下限值",
+  "Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın": "未输入功率的回路：{list}。项目峰值负荷不完整：请在 PANO 表中输入功率，或手动填写峰值负荷",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "未输入功率的回路：{list}。配电箱合计不完整，无法校验发电机容量：请在 PANO 表中输入功率，或手动填写合计"
+}

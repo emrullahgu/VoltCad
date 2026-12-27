@@ -1,0 +1,6 @@
+{
+  "Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın": "Transformatorleistung nicht prüfbar: die aus den Verteilern übernommene Last ist unvollständig. Leistungen in der PANO-Liste eintragen oder die Last von Hand eingeben",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır": "Stromkreise ohne Leistungsangabe: {list}. Die Verteilersumme ist unvollständig: Verluste, Transformatorlast und TOC sind nur untere Grenzwerte",
+  "Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın": "Stromkreise ohne Leistungsangabe: {list}. Die Spitzenlast des Projekts ist unvollständig: Leistungen in der PANO-Liste eintragen oder die Spitzenlast von Hand eingeben",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Stromkreise ohne Leistungsangabe: {list}. Die Verteilersumme ist unvollständig, die Generatorleistung ist nicht prüfbar: Leistungen in der PANO-Liste eintragen oder die Summe von Hand eingeben"
+}

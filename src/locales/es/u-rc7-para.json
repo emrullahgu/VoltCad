@@ -1,0 +1,6 @@
+{
+  "Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın": "No se pudo comprobar la potencia del transformador: la carga tomada de los cuadros está incompleta. Introduzca las potencias en PANO o escriba la carga a mano",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır": "Circuitos sin potencia: {list}. El total del cuadro está incompleto: pérdidas, carga del transformador y TOC son solo límites inferiores",
+  "Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın": "Circuitos sin potencia: {list}. La carga punta del proyecto está incompleta: introduzca las potencias en PANO o escriba la carga punta a mano",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Circuitos sin potencia: {list}. El total del cuadro está incompleto y no se pudo comprobar la potencia del generador: introduzca las potencias en PANO o escriba el total a mano"
+}

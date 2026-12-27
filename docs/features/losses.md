@@ -108,6 +108,10 @@ pencere ve rapor nedenini yazar.
 
 ### Jeneratör (temel)
 
+"Panolardan doldur" gücü girilmemiş devreyi 0 kW saymaz. Yedek devre dışında gücü boş, 0 ya da çizimden eksik okunmuş bir devre varsa pano toplamının yanında
+"⚠ eksik" yazar, devrelerin adı listelenir ve jeneratör gücü **kontrol edilemedi** olur. Güçleri PANO cetvelinde girip listeyi yenileyin ya da toplam kW değerini elle yazın.
+Aynı durumda panolardan alınan trafo yükü de kontrol edilemez; kayıp ve TOC değerleri yalnız alt sınır olarak bildirilir.
+
 "Panolardan doldur" listeyi bir kez yazar. Pano yükleri sonradan değişirse pencere ve rapor sonucun eski yüke ait olduğunu yazar.
 
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.

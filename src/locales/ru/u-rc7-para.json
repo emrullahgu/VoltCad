@@ -1,0 +1,6 @@
+{
+  "Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın": "Мощность трансформатора не проверена: нагрузка, взятая из щитов, неполная. Введите мощности в PANO или задайте нагрузку вручную",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır": "Цепи без указанной мощности: {list}. Сумма по щиту неполная: потери, нагрузка трансформатора и TOC — только нижняя граница",
+  "Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın": "Цепи без указанной мощности: {list}. Пиковая нагрузка проекта неполная: введите мощности в PANO или задайте пиковую нагрузку вручную",
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Цепи без указанной мощности: {list}. Сумма по щиту неполная, мощность генератора не проверена: введите мощности в PANO или задайте сумму вручную"
+}
