@@ -131,7 +131,8 @@ export function normalizeHfSettings(raw) {
   if (lostK.length) r.lostKind = Object.fromEntries(lostK);
   for (const j of Array.isArray(o.inj) ? o.inj : []) {
     if (!j || !str(j.bus)) continue;
-    r.inj.push({ bus: str(j.bus), name: str(j.name) || 'Enjeksiyon', I1: pos(j.I1), P: pos(j.P), cos: Math.min(1, Math.max(0.05, num(j.cos, 1))), spec: j.spec !== 'ext' && str(j.spec) || '6p', on: j.on !== false });
+    const gone = !!j.lost && !specOk(j.spec); // dropSpectrum yazar; yeni seçim yapılınca ya da spektrum geri gelince düşer
+    r.inj.push({ bus: str(j.bus), name: str(j.name) || 'Enjeksiyon', I1: pos(j.I1), P: pos(j.P), cos: Math.min(1, Math.max(0.05, num(j.cos, 1))), spec: gone || (specOk(j.spec) && j.spec !== 'ext') ? j.spec : '6p', on: j.on !== false, ...(gone ? { lost: true } : {}) });
   }
   for (const f of Array.isArray(o.filters) ? o.filters : []) {
     if (!f || !str(f.bus)) continue;
@@ -145,6 +146,7 @@ export function normalizeHfSettings(raw) {
 export function dropSpectrum(st, id) {
   st.spectra = (st.spectra || []).filter((s) => s.id !== id);
   for (const [k, v] of Object.entries(st.byKind || {})) if (v === id) { delete st.byKind[k]; (st.lostKind ||= {})[k] = id; }
+  for (const j of st.inj || []) if (j.spec === id) j.lost = true;
 }
 
 /** Spektrum çözümleme: yerleşik / kullanıcı / dış kaynak (getHarmonics profili) → {pct, ang, name} | null */
@@ -300,7 +302,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     const U = Un.get(k) ?? 400;
     const I1 = j.I1 ?? (j.P ? (j.P * 1e3) / (SQ3 * U * j.cos) : null);
     const sp = resolveSpectrum(j.spec, st);
-    if (I1 && !sp && j.spec !== 'none') { lost.push(`${j.name} (${j.spec})`); fund.push({ node: k, I1, ang: -Math.acos(j.cos) }); return; }
+    if (I1 && j.lost) { lost.push(`${j.name} (${j.spec})`); fund.push({ node: k, I1, ang: -Math.acos(j.cos) }); return; }
     if (!I1 || !sp) { issue('injData', 'warn', t('{name}: I1 (ya da P) ve spektrum gerekli', { name: j.name }), [k]); return; }
     const phi1 = Math.acos(j.cos);
     injections.push({ id: `J:${i}`, node: k, name: j.name, I1, phi1, pct: sp.pct, ang: sp.ang, spec: j.spec, specName: sp.name, kind: 'inj' });

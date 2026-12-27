@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "Starting kVA criterion: {Speak} kVA with {name} starting last → generator ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "{t} min appears more than once in the discharge table: enter each time only once",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "The number of parallel strings must be a positive integer",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "The last result was found with old inputs and is not shown; run it again.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "Automatically switched compensation was not included in the starting calculation: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "End-of-discharge voltage per cell {Vend} V < {VendMin} V (typical lower limit for {label}): reduce the number of cells or raise Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (neutral = phase cross-section) → IzB ≥ I1/k = {iz} A; reduced neutral: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 Annex E (E.52.1: I1 ≤ k·IzB, I1: fundamental current of the cable): {txt}."
+}

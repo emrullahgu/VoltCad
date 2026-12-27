@@ -21,7 +21,7 @@ import { harmonicsReport, DEFAULTS as HDEF } from '../src/harmonics.js';
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
 const text = (n) => (n == null ? '' : typeof n === 'string' || typeof n === 'number' ? String(n) : Array.isArray(n) ? n.map(text).join('') : (n.kids || []).map(text).join(''));
 const find = (n, pred, out = []) => { if (n && typeof n === 'object') { if (pred(n)) out.push(n); for (const k of n.kids || []) find(k, pred, out); } return out; };
-const pdf = () => { const out = []; const put = (...a) => out.push(a.flat(9).map((x) => (x && typeof x === 'object' ? x.t ?? '' : String(x ?? ''))).join(' | ')); return { out, heading: (s) => put(s), para: (s) => put(s), kv: (r) => put(r), table: (c, r) => put(c, r), get text() { return out.join('\n'); } }; };
+const pdf = () => { const out = []; const put = (...a) => out.push(a.flat(9).map((x) => (x && typeof x === 'object' ? x.t ?? '' : String(x ?? ''))).join(' | ')); return { ensure() {}, gap() {}, text() {}, heading: (s) => put(s), para: (s) => put(s), kv: (r) => put(r), table: (c, r) => put(c, r), get yazi() { return out.join('\n'); } }; };
 
 /** ADP: tek pano, 20 m NYY 4x50 besleme, 30 kW motor (Sgiriş = 30/(0,92·0,85) = 38,36 kVA); 250 kVA trafo */
 function adp(ext = {}) {
@@ -82,7 +82,7 @@ test('jeneratör: MOTORKALKIS yol verici ayarı yük listesine alınır ve deği
 });
 
 const aku = (deg) => { const s = defaultState(); s.usedBatt = true; deg(s); return JSON.parse(JSON.stringify(s)); };
-const rapor = (s) => { const D = pdf(), ctx = { issues: [] }; dcReport(D, s, ctx); return D.text; };
+const rapor = (s) => { const D = pdf(), ctx = { issues: [] }; dcReport(D, s, ctx); return D.yazi; };
 
 test('akü: boşalma tablosunda yinelenen süre varsa boyut seçilmez', () => {
   const s = aku((x) => { x.batt.periods = [{ A: 100, M: 1 }]; x.batt.table = [[1, 620], [1, 610], [600, 20]]; x.batt.sizes = [50, 100]; });
@@ -206,7 +206,7 @@ test('dinamik kalkış: rapor ve CSV motorun gerçekten ulaştığı hızı yaza
   const D = computeMotorDyn().D;
   near(D.results[0].sim.nEnd, 1335, 0.01); // 1 − 1,5·(1 − 1390/1500) = 0,89
   const P = pdf(); mdReport(P, D);
-  assert.match(P.text, /%89 ns/); assert.doesNotMatch(P.text, /%95/);
+  assert.match(P.yazi, /%89 ns/); assert.doesNotMatch(P.yazi, /%95/);
   const csv = motorDynCsv(D);
   assert.match(csv, /son hız = %89 ns/); assert.match(csv.split('\r\n')[3], /;89,0$/);
 });
@@ -221,9 +221,9 @@ test('flicker: d değeri silinen kaynak listede kalır ve sonuç "uygun" olmaz',
 });
 
 test('harmonik raporu: Ek E kablo bağıntısı PCC talep akımını (IL) değil kablo akımını (I1) yazar', () => {
-  const D = pdf();
+  const D = new Proxy(pdf(), { get: (o, k) => (k in o ? o[k] : () => {}) });
   harmonicsReport(D, { ...structuredClone(HDEF), IL: 1000, report: true });
-  assert.match(D.text, /IzB ≥ I1\/k = /); assert.doesNotMatch(D.text, /IL\/k/);
+  assert.match(D.yazi, /IzB ≥ I1\/k = /); assert.doesNotMatch(D.yazi, /IL\/k/);
 });
 
 test('jeneratör raporu: kalkış kVA ölçütü başka motordan geliyorsa o motor yazılır', () => {
@@ -232,5 +232,5 @@ test('jeneratör raporu: kalkış kVA ölçütü başka motordan geliyorsa o mot
   const { project } = adp();
   project.ext.losses = { report: true, gen };
   const D = pdf(); lossReport(D, { list: project.list, src: project.source });
-  assert.match(D.text, /200 kVA/); assert.match(D.text, /A en son yol alırken 250 kVA/);
+  assert.match(D.yazi, /200 kVA/); assert.match(D.yazi, /A en son yol alırken 250 kVA/);
 });
