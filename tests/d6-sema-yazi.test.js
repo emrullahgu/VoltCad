@@ -65,6 +65,18 @@ test('kontak görüntüsü açtırma elemanının kutusuna, tellere ve sayfa çe
   }
 });
 
+test('yazılar tellere ve sayfa çerçevesine değmez: kutup ve klemens etiketi, sürücü etiketi, sayfa ucundaki başvuru', () => {
+  for (const startPage of [1, 101]) for (const L of gen(MCC, { settings: { startPage } }).layouts) {
+    const E = [...L._doc.items.values()].map((it) => it.e), B = textBoxes(L._doc), hit = [];
+    for (const e of E) {
+      const V = e.type === 'LINE' ? [e.startPoint, e.endPoint] : e.type === 'LWPOLYLINE' ? [...e.vertices, ...(e.flag & 1 ? [e.vertices[0]] : [])] : [];
+      V.slice(1).forEach((b, i) => { const a = V[i]; for (const t of B) if (Math.max(a.x, b.x) > t[0] + 0.05 && Math.min(a.x, b.x) < t[2] - 0.05 && Math.max(a.y, b.y) > t[1] + 0.05 && Math.min(a.y, b.y) < t[3] - 0.05) hit.push(`${t[4]} @${t[0].toFixed(1)},${t[1].toFixed(1)}`); });
+    }
+    assert.deepEqual(hit, [], L.name);
+    assert.ok(!B.some((t) => /·\s*$/.test(t[4])), 'açıkta ayraç yok');
+  }
+});
+
 test('uzun başlık sütununa satır satır yazılır, sözcük kaybolmaz; güncellik denetimi bölünmüş başlığı tanır', () => {
   const s = 'MCC-1 / 6 Priz grubu, uzun açıklama';
   const L = wrapWidth(s, 3, 40);

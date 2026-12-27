@@ -49,6 +49,10 @@ const PARAMS = [
  */
 const PLACE = { ...ATTR_PLACE, DT: { local: [0.3, 0.3], halign: 0, valign: 2, height: 0.16 }, [BN_TAG]: { ...ATTR_PLACE[BN_TAG], local: [0.3, -0.3] } };
 
+/** Yan yana dizilen kutup ve klemensler: DT sembole bitişik yazılır, yandaki tele değmez */
+export const POLES = new Set(['VC_KESICI_KUTUP', 'VC_KONTAK_GUC', 'VC_KLEMENS']);
+const POLE_DT = { ...PLACE.DT, local: [0.1, 0.3] };
+
 /** Çizim kurucu: A3 sayfa P1, (ox, oy) kökünden göreli koordinatlar; baralar seçilmez (bağlantı noktası adları için) */
 function sheet(ox, oy, width) {
   const doc = new CadDocument();
@@ -75,7 +79,7 @@ function drawer(pd, ox, oy) {
     sym(name, x, y, attrs = {}, extra = {}) {
       const sc = extra.scale || S;
       const e = { type: 'INSERT', layer: LAYER, colorIndex: 256, name, insertionPoint: P(x, y), xScale: sc, yScale: sc, rotation: extra.rotation || 0 };
-      for (const [k, v] of Object.entries(attrs)) setAttr(e, k, v, PLACE[k]);
+      for (const [k, v] of Object.entries(attrs)) setAttr(e, k, v, extra.place?.[k] || (k === 'DT' && POLES.has(name) ? POLE_DT : PLACE[k]));
       return add(e);
     },
     wire(...pts) {
@@ -137,8 +141,8 @@ export function buildDol() {
   d.wire([56, -70], [56, -75]);
   d.sym('VC_BOBIN', 56, -80, { DT: '-Q1', BN: 'A1-A2', KONTAKLAR: '3P+1NO' });
   d.wire([56, -85], [76, -85], [76, BUS.N]);
-  d.text('{$BASLIK}', 0, -104, 3); // bobinin altındaki kontak görüntüsü (4 satır) y = −99,8'de biter
-  d.text(tOut('Doğrudan yol verme · {$P} · {$IN}'), 0, -109);
+  d.text('{$BASLIK}', 1, -104, 3); // bobinin altındaki kontak görüntüsü (4 satır) y = −99,8'de biter
+  d.text(tOut('Doğrudan yol verme · {$P} · {$IN}'), 1, -109);
   return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET DOL yol verme'), start: 'dol', desc: N_('Motor koruma şalteri, kontaktör ve motor; başlat / durdur butonları ve mühürleme kontağı (VoltCAD jenerik örnek).') });
 }
 
@@ -185,8 +189,8 @@ export function buildStarDelta() {
   d.wire([112, -110], [112, -115]);
   d.sym('VC_BOBIN', 112, -120, { DT: '-Q3', BN: 'A1-A2', KONTAKLAR: '3P+1NC' });
   d.wire([64, -125], [124, -125], [124, BUS.N]);
-  d.text('{$BASLIK}', 0, -144, 3); // kontak görüntüleri y = −139,8'de biter
-  d.text(tOut('Yıldız / üçgen yol verme · {$P} · {$IN}'), 0, -149);
+  d.text('{$BASLIK}', 1, -144, 3); // kontak görüntüleri y = −139,8'de biter
+  d.text(tOut('Yıldız / üçgen yol verme · {$P} · {$IN}'), 1, -149);
   return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Y/D yol verme'), start: 'yd', desc: N_('Koruma şalteri, hat / yıldız / üçgen kontaktörleri, zaman rölesi ve karşılıklı kilitleme (VoltCAD jenerik örnek).') });
 }
 
@@ -198,7 +202,7 @@ export function buildVfd() {
   protectedFeed(d, '3P+1NO');
   const vs = 17.5, vy = -62;
   d.wire([10, -45], [10, vy + vs / 2]); d.wire([17, -45], [17, vy + vs / 2]); d.wire([24, -45], [24, vy + vs / 2]);
-  d.sym('VC_FREKANS_DONUSTURUCU', 17, vy, { DT: '-T1' }, { scale: vs });
+  d.sym('VC_FREKANS_DONUSTURUCU', 17, vy, { DT: '-T1' }, { scale: vs, place: { DT: { ...PLACE.DT, local: [0.54, 0.22], height: 0.16 * S / vs } } });
   motorLeads(d, vy - vs / 2, -78, -90);
   startStop(d, 56, '-K1');
   d.wire([56, -70], [56, -75]);
@@ -216,8 +220,8 @@ export function buildVfd() {
   d.sym('VC_KONTAK_NO', 42, -80, { DT: '-K1', BN: '33-34' });
   d.wire([42, -85], [42, -90]);
   d.sym('VC_KLEMENS', 42, -95, { DT: '-T1', BN: 'DI1' });
-  d.text('{$BASLIK}', 0, -110, 3);
-  d.text(tOut('Frekans dönüştürücü · {$P} · {$IN}'), 0, -115);
+  d.text('{$BASLIK}', 1, -110, 3);
+  d.text(tOut('Frekans dönüştürücü · {$P} · {$IN}'), 1, -115);
   return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Frekans dönüştürücü'), start: 'vfd', desc: N_('Koruma şalteri, frekans dönüştürücü ve motor; çalıştırma rölesi (sürücünün çalıştırma girişini sürer) ve çalışıyor lambası (VoltCAD jenerik örnek).') });
 }
 
@@ -233,8 +237,8 @@ export function buildFeeder() {
   d.wire([36, BUS.PE], [36, -55]);
   for (const x of [12, 18, 24]) d.wire([x, -45], [x, -55]);
   [12, 18, 24, 30, 36].forEach((x, i) => d.sym('VC_KLEMENS', x, -60, { DT: '-X1', BN: String(i + 1) }));
-  d.text('{$BASLIK}', 0, -75, 3);
-  d.text(tOut('Besleme · {$P} · {$KABLO}'), 0, -80);
+  d.text('{$BASLIK}', 1, -75, 3);
+  d.text(tOut('Besleme · {$P} · {$KABLO}'), 1, -80);
   return capture(doc, pd, d, ox, oy, {
     name: N_('SEMAURET Besleme'), start: 'feeder', desc: N_('Koruma şalteri ve çıkış klemensleri (L1 L2 L3 N PE) — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
     params: [...PARAMS, { key: 'KABLO', label: N_('Kablo'), default: '' }],
@@ -274,8 +278,8 @@ export function buildFeederVariant({ phase = '3F', rcd: rcd0 = false, rcbo = fal
   for (const [, x] of lines) d.wire([x, yB - 5], [x, yB - 15]);
   d.wire([xPE, BUS.PE], [xPE, yB - 15]);
   [...lines.map(([, x]) => x), xN, xPE].forEach((x, i) => d.sym('VC_KLEMENS', x, yB - 20, { DT: '-X1', BN: String(i + 1) }));
-  d.text('{$BASLIK}', 0, yB - 35, 3);
-  d.text(tOut('Besleme · {$P} · {$KABLO}'), 0, yB - 40);
+  d.text('{$BASLIK}', 1, yB - 35, 3);
+  d.text(tOut('Besleme · {$P} · {$KABLO}'), 1, yB - 40);
   return capture(doc, pd, d, ox, oy, {
     name: `SEMAURET Besleme ${phase}${rcbo ? ' RCBO' : rcd ? ' KAK' : ''}`, start: 'feeder', desc: N_('Koruma şalteri (gerekirse kaçak akım koruma şalteriyle) ve çıkış klemensleri — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
     params: [...PARAMS, { key: 'KABLO', label: N_('Kablo'), default: '' }],
