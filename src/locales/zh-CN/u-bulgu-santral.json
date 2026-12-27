@@ -15,7 +15,7 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "所选 STRING 设计不在项目中 — 请在 GESVERIM 窗口中选择设计",
   "otomatik (tasarıma bağlı yerleşim)": "自动（与设计关联的布置）",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "网络模型中的 PV 电源为 {a} kVA，STRING 设计的逆变器功率为 {b} kW（{list}）：并网计算未使用设计中的逆变器",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "图形中的单线图与当前计算不一致（截面、保护或配置已更改） — 请删除旧图并用 GESSLD 重新绘制",
+  "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — eski şemayı silip GESSLD ile yeniden çizin": "图形中的单线图与当前计算不一致或不完整（截面、保护或配置已更改，或符号、线、文字已删除） — 请删除旧图并用 GESSLD 重新绘制",
   "FV tek hat şeması güncel hesaptan farklı": "PV 单线图与当前计算不一致",
   "Eski şemayı silip GESSLD ile yeniden çizin": "请删除旧图并用 GESSLD 重新绘制",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}：存在设计中已没有的组串的现场测量值（{n} 个：{list}） — 不会出现在表格中，请检查配置",

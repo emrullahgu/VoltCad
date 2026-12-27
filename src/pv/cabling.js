@@ -44,6 +44,9 @@ export function stringSlots(src = {}) {
   return { slots, ns: mppts.find((m) => m.ns > 0)?.ns || 0, nStrings: slots.length, nInv };
 }
 
+/** String adı: evirici, MPPT, sıra (çizimde pvString) */
+export const slotId = (s) => `E${s.inv + 1}.M${s.mppt + 1}.S${s.idx + 1}`;
+
 /** Modüllerin şerit-sıralı listeleri (yerleşim sırası) */
 function lanes(layout) {
   const byId = layout.modules;
@@ -95,7 +98,7 @@ const manhattan = (a, b) => Math.abs(a.u - b.u) + Math.abs(a.v - b.v);
  * @param {object} layout layoutArray() sonucu
  * @param {object} plan stringSlots() girdisi (tasarım ya da elle)
  * @param {object} [opts] CABLING_DEFAULTS + targets: [[x,y]] evirici/toplama kutusu noktaları (dünya, m; evirici sırasıyla,
- *   eksikse sonuncusu) — yoksa yerleşimin ağırlık merkezi
+ *   eksikse sonuncusu) — yoksa yerleşimin ağırlık merkezi; taken: Set, aynı tasarımın başka yerleşimlerinde kurulu string adları
  * @returns {{ok, strings, unassigned, totals, byInverter, notes, errors}}
  */
 export function assignStrings(layout, plan, opts = {}) {
@@ -106,6 +109,8 @@ export function assignStrings(layout, plan, opts = {}) {
   if (bos.length) return { ok: false, missing: true, errors: [t('Kablolama yapılamaz, girilmemiş: {list} (0 yazılabilir)', { list: bos.join(', ') })], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
   const S = stringSlots(plan);
   if (!S.nStrings) return { ok: false, errors: [t('String düzeni boş (Ns ≥ 1 ve MPPT başına en az bir string gerekir)')], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
+  const slots = o.taken?.size ? S.slots.filter((s) => !o.taken.has(slotId(s))) : S.slots;
+  if (slots.length < S.nStrings) notes.push(t('Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur', { n: S.nStrings - slots.length, m: slots.length }));
   const pattern = PATTERNS.includes(o.pattern) ? o.pattern : 'serpentine';
   const order = moduleOrder(layout, pattern);
   // hedef noktalar (yerel)
@@ -123,7 +128,7 @@ export function assignStrings(layout, plan, opts = {}) {
   const cpc = Math.max(0, Math.round(fin(o.connectorsPerCable) ?? 2));
   const strings = [];
   let pos = 0;
-  for (const slot of S.slots) {
+  for (const slot of slots) {
     if (pos + slot.ns > order.length) break;
     let grp = order.slice(pos, pos + slot.ns);
     pos += slot.ns;
@@ -137,12 +142,12 @@ export function assignStrings(layout, plan, opts = {}) {
     }
     const a = grp[0], b = grp[grp.length - 1];
     const plus = (manhattan(a, T) + riser) * k, minus = (manhattan(b, T) + riser) * k;
-    const id = `E${slot.inv + 1}.M${slot.mppt + 1}.S${slot.idx + 1}`;
+    const id = slotId(slot);
     strings.push({ id, no: strings.length + 1, inv: slot.inv, mppt: slot.mppt, ns: slot.ns, modules: grp.map((m) => m.id), plus, minus, jumper, nJumpers: nJ, maxGap, total: plus + minus + jumper, connectors: (2 + nJ) * cpc, ends: [a.center, b.center] });
   }
   const assigned = new Set(strings.flatMap((s) => s.modules));
   const unassigned = layout.modules.filter((m) => !assigned.has(m.id)).map((m) => m.id);
-  if (strings.length < S.nStrings) notes.push(t('Yerleşimde {length} modül var; düzen {v} modül istiyor — {v2} string kurulamadı', { length: layout.modules.length, v: S.slots.reduce((s, x) => s + x.ns, 0), v2: S.nStrings - strings.length }));
+  if (strings.length < slots.length) notes.push(t('Yerleşimde {length} modül var; düzen {v} modül istiyor — {v2} string kurulamadı', { length: layout.modules.length, v: slots.reduce((s, x) => s + x.ns, 0), v2: slots.length - strings.length }));
   if (unassigned.length) notes.push(t('{length} modül hiçbir stringe atanmadı (eksik string). Ns / string sayısını ya da yerleşimi uyarlayın', { length: unassigned.length }));
   if (pattern === 'leapfrog' && strings.some((s) => s.nJumpers)) notes.push(t('Atlamalı düzende bazı ardışık modüller arası modül kablosu erişimini aşıyor: ek köprü kablosu sayıldı'));
   const byInverter = [];

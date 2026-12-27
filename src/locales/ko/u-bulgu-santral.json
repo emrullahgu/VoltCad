@@ -15,7 +15,7 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "선택한 STRING 설계가 프로젝트에 없습니다 — GESVERIM 창에서 설계를 선택하십시오",
   "otomatik (tasarıma bağlı yerleşim)": "자동(설계에 연결된 배치)",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "네트워크 모델의 PV 전원은 {a} kVA, STRING 설계의 인버터 출력은 {b} kW({list})입니다. 연계 계산이 설계의 인버터로 수행되지 않았습니다",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "도면의 단선결선도가 현재 계산과 다릅니다(단면적, 보호 또는 구성 변경) — 이전 결선도를 삭제하고 GESSLD로 다시 그리십시오",
+  "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — eski şemayı silip GESSLD ile yeniden çizin": "도면의 단선결선도가 현재 계산과 다르거나 불완전합니다(단면적, 보호 또는 구성 변경, 또는 기호, 선, 문자 삭제) — 이전 결선도를 삭제하고 GESSLD로 다시 그리십시오",
   "FV tek hat şeması güncel hesaptan farklı": "PV 단선결선도가 현재 계산과 다름",
   "Eski şemayı silip GESSLD ile yeniden çizin": "이전 결선도를 삭제하고 GESSLD로 다시 그리십시오",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: 설계에 더 이상 없는 스트링의 현장 측정값이 있습니다({n}개: {list}) — 양식에 포함되지 않습니다. 구성을 확인하십시오",

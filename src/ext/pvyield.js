@@ -111,12 +111,15 @@ export function buildInputs(s = yieldStore()) {
   }
   if (s.diode && s.dc.model === 'desoto') system.diode = clone(s.diode);
   // düzlem
-  const plane = { ...s.plane };
+  const plane = { ...s.plane }, unknown = []; // unknown: sonucu tamamlanmış saydırmayan bilinmeyen kayıplar
   let layoutRes = null, layoutRec = null;
   if (s.planeFrom === 'weather' && W.plane) Object.assign(plane, { tilt: W.plane.tilt, surfAz: W.plane.surfAz, model: W.plane.model, albedo: W.plane.albedo, iam: W.plane.iam, horizonDiffuse: W.plane.horizonDiffuse });
   if (s.planeFrom === 'layout' || (s.losses.shadingOn && s.losses.shadingFromLayout)) {
     const ls = layouts();
-    layoutRec = ls.find((x) => x.id === s.layoutId) || ls.find((x) => design && x.strings?.source === 'design' && x.strings.designId === design.id) || ls[0] || null;
+    if (s.layoutId && !ls.some((x) => x.id === s.layoutId)) throw new Error(t('Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin'));
+    // otomatik: tasarıma bağlı yerleşim; başka tasarımın yerleşimi bu tasarımınmış gibi alınmaz
+    const foreign = (x) => design && x.strings?.source === 'design' && x.strings.designId !== design.id;
+    layoutRec = s.layoutId ? ls.find((x) => x.id === s.layoutId) : ls.find((x) => design && x.strings?.source === 'design' && x.strings.designId === design.id) || ls.find((x) => !foreign(x)) || null;
     if (layoutRec) {
       try { layoutRes = computeLayout(layoutRec).layout; } catch (err) { notes.push(tOut('GES yerleşimi hesaplanamadı: {message}', { message: err.message })); }
       if (s.planeFrom === 'layout') {
@@ -136,20 +139,20 @@ export function buildInputs(s = yieldStore()) {
     try {
       const er = elecResult(design);
       if (er?.totals && Ls.dcFromElec && er.totals.loss_pct != null) { losses.dcWiring_pct = er.totals.loss_pct; losses.dcWiringSource = tOut('GESDC kablo hesabı'); }
-      else if (Ls.dcFromElec) notes.push(tOut('GESDC kablo kaybı bilinmiyor (kablo uzunluğu ya da modül gücü eksik): penceredeki DC kablo kaybı %{v} alındı', { v: f(Ls.dcWiring_pct, 1) }));
-      if (er?.ac && Ls.acFromElec && er.ac.loss != null && er.ac.P > 0) { losses.acWiring_pct = (100 * er.ac.loss) / er.ac.P; losses.acWiringSource = tOut('GESDC evirici AC kablosu'); }
-      else if (Ls.acFromElec) notes.push(tOut('GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı', { v: f(Ls.acWiring_pct, 1) }));
-    } catch (err) { notes.push(tOut('GESDC kablo kaybı alınamadı: {message}', { message: err.message })); }
+      else if (Ls.dcFromElec) unknown.push(t('DC kablo kaybı (GESDC)')), notes.push(tOut('GESDC kablo kaybı bilinmiyor (kablo uzunluğu ya da modül gücü eksik): penceredeki DC kablo kaybı %{v} alındı', { v: f(Ls.dcWiring_pct, 1) }));
+      if (er?.ac && Ls.acFromElec && er.ac.lossPct != null) { losses.acWiring_pct = er.ac.lossPct; losses.acWiringSource = tOut('GESDC evirici AC kablosu'); }
+      else if (Ls.acFromElec) unknown.push(t('AC kablo kaybı (GESDC)')), notes.push(tOut('GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı', { v: f(Ls.acWiring_pct, 1) }));
+    } catch (err) { unknown.push(...[Ls.dcFromElec && t('DC kablo kaybı (GESDC)'), Ls.acFromElec && t('AC kablo kaybı (GESDC)')].filter(Boolean)); notes.push(tOut('GESDC kablo kaybı alınamadı: {message}', { message: err.message })); }
   }
   if (Ls.shadingOn) {
     if (Ls.shadingFromLayout && layoutRec?.prm?.mount === 'inplane') {
       notes.push(tOut('Sıra gölgesi: "{name}" yerleşimi çatıya paralel, sıralar birbirini gölgelemez', { name: layoutRec.name }));
-    } else if (Ls.shadingFromLayout && layoutRes?.ok && layoutRes.table?.depth > 0 && layoutRes.pitch?.pitch > 0) {
-      losses.shading = { ...Ls.shading, L: layoutRes.table.depth, pitch: layoutRes.pitch.pitch, nRows: layoutRes.rows?.length || Ls.shading.nRows, azimuth: numv(layoutRec.prm?.azimuth) ?? plane.surfAz };
+    } else if (Ls.shadingFromLayout && layoutRes?.ok && layoutRes.table?.depth > 0 && layoutRes.pitch?.pitch > 0 && layoutRes.rows.length) {
+      losses.shading = { ...Ls.shading, L: layoutRes.table.depth, pitch: layoutRes.pitch.pitch, nRows: layoutRes.rows.length, azimuth: numv(layoutRec.prm?.azimuth) ?? plane.surfAz };
       notes.push(tOut('Sıra gölgesi "{name}" yerleşiminden: L = {L} m, adım {pitch} m, {n} sıra', { name: layoutRec.name, L: f(losses.shading.L, 2), pitch: f(losses.shading.pitch, 2), n: losses.shading.nRows }));
-    } else if (Ls.shadingFromLayout && layoutRec) {
+    } else if (Ls.shadingFromLayout && layouts().length) {
       losses.shading = { ...Ls.shading, L: null, pitch: null }; // pencerede görünmeyen varsayılan L / adım kullanılmaz: runYield eksik yazar
-      notes.push(tOut('Sıra gölgesi "{name}" yerleşiminden alınamadı: yerleşim hesaplanamıyor', { name: layoutRec.name }));
+      notes.push(tOut('Sıra gölgesi "{name}" yerleşiminden alınamadı: yerleşim hesaplanamıyor', { name: layoutRec?.name || '?' }));
     } else losses.shading = { ...Ls.shading };
   }
   const cfg = {
@@ -158,20 +161,25 @@ export function buildInputs(s = yieldStore()) {
     inv: { model: s.inv.model, etaNom: numv(s.inv.etaNom) != null ? numv(s.inv.etaNom) / 100 : null, Pthresh_W: numv(s.inv.Pthresh_W), nightLoss_W: numv(s.inv.nightLoss_W) },
   };
   if (cfg.temp.model === 'pvsyst' && PVSYST_PRESETS[cfg.temp.mount]) Object.assign(cfg.temp, PVSYST_PRESETS[cfg.temp.mount]);
-  return { w: W.weather, horizon: W.horizon || null, system, cfg, info: { weatherName: W.name, systemName, notes, weatherId: W.id, gap, designId: design?.id ?? null } };
+  return { w: W.weather, horizon: W.horizon || null, system, cfg, info: { weatherName: W.name, systemName, notes, unknown, weatherId: W.id, gap, designId: design?.id ?? null } };
 }
 
 /** Yerleşimdeki modül sayısı tasarımınkinden farklı (verim tasarımın tamamı içindir) */
-const gapText = (g, tr = tOut) => tr(N_('Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin'), g);
+const gapText = (g) => {
+  const list = (a) => (a.length ? a.slice(0, 8).join(', ') + (a.length > 8 ? ' …' : '') : '—');
+  return [g.have !== g.need ? tOut('Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin', g) : '',
+    g.dup.length || g.have === g.need ? tOut('Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin', { dup: list(g.dup), miss: list(g.miss) }) : ''].filter(Boolean).join(' ');
+};
 
 /** Yük profili (kayıtlı) */
 export const currentLoad = (s = yieldStore()) => (s.self?.load ? unpackLoad(s.self.load) : null);
 
 /** Hesabın bütün girdilerinin parmak izi (sistem, düzlem, modeller, kayıplar, iklim serisi, ufuk, yük profili) */
+const FP = '2:'; // iz sürümü: 2'den önceki izde zaman damgası, albedo ve basınç yoktu
 function inputsFp(I, s) {
-  const sum = (a) => { let x = 0; for (let i = 0; i < (a?.length || 0); i++) if (Number.isFinite(a[i])) x += a[i] * (1 + (i % 97)); return +x.toPrecision(10); };
+  const sum = (a) => { let x = 0, k = 0; for (let i = 0; i < (a?.length || 0); i++) if (Number.isFinite(a[i])) { x += a[i] * (1 + (i % 97)); k++; } return [+x.toPrecision(10), k]; }; // k: boş adım 0 sayılmaz
   const w = I.w, { dcWiringSource, acWiringSource, ...losses } = I.cfg.losses; // kaynak adları belge dilindedir; dil değişince sonuç bayatlamaz
-  return hashStr(JSON.stringify([I.system, { ...I.cfg, losses }, w.n, w.stepMin, w.meta?.lat, w.meta?.lon, w.meta?.tz, ...[w.ghi, w.dni, w.dhi, w.tAir, w.ws].map(sum), I.horizon, s.self?.load, numv(s.self?.exportLimit_kW)]));
+  return FP + hashStr(JSON.stringify([I.system, { ...I.cfg, losses }, I.info.unknown.length, w.n, w.stepMin, w.stamp, w.meta?.lat, w.meta?.lon, w.meta?.tz, ...[w.t, w.ghi, w.dni, w.dhi, w.tAir, w.ws, w.albedo, w.pressure].map(sum), I.horizon, s.self?.load, numv(s.self?.exportLimit_kW)]));
 }
 /** Sonuç (fp) güncel girdilerle aynı hesaba mı ait? Girdi kurulamıyorsa (tasarım / iklim silindi) da bayattır */
 export function yieldStale(fp, s = yieldStore()) { try { return inputsFp(buildInputs(s), s) !== fp; } catch { return true; } }
@@ -186,6 +194,7 @@ export function runProjectYield(s = yieldStore()) {
   const res = runYield(I.w, I.system, I.cfg, { horizon: I.horizon });
   res.notes.unshift(...I.info.notes);
   if (I.info.gap) res.warnings.push(gapText(I.info.gap));
+  if (I.info.unknown.length) { res.missing.push(...I.info.unknown); res.complete = false; }
 
   let self = null, loadVals = null;
   const load = currentLoad(s);
@@ -295,7 +304,7 @@ function openDlg(focus = null) {
     // düzlem
     const P = s.plane;
     parts.push(sec(t('Düzlem')), grid(...sel(s, 'planeFrom', t('Kaynak'), [['weather', t('İklim penceresinin POA ayarı')], ['layout', t('GES yerleşimi (eğim, azimut)')], ['manual', t('Elle')]], true),
-      ...(s.planeFrom !== 'weather' && layouts().length ? sel(s, 'layoutId', t('Yerleşim'), [['', t('otomatik (tasarıma bağlı yerleşim)')], ...layouts().map((x) => [x.id, x.name])], true) : []),
+      ...((s.planeFrom !== 'weather' || (s.losses.shadingOn && s.losses.shadingFromLayout)) && (layouts().length || s.layoutId) ? sel(s, 'layoutId', t('Yerleşim'), [['', t('otomatik (tasarıma bağlı yerleşim)')], ...(s.layoutId && !layouts().some((x) => x.id === s.layoutId) ? [[s.layoutId, t('{v} (projede yok)', { v: s.layoutId })]] : []), ...layouts().map((x) => [x.id, x.name])], true) : []),
       ...(s.planeFrom === 'manual' ? [...num(P, 'tilt', t('Eğim β [°]')), ...num(P, 'surfAz', t('Azimut [°] (güney 180)')), ...num(P, 'albedo', 'Albedo'),
         ...sel(P, 'model', t('Gök modeli'), [['perez', 'Perez 1990'], ['haydavies', 'Hay-Davies'], ['isotropic', t('İzotropik')]]),
         ...sel(P, 'iam', 'IAM', [['ashrae', 'ASHRAE'], ['martin_ruiz', 'Martin-Ruiz'], ['physical', t('Fizik (Fresnel)')], ['none', t('yok')]])] : [])));
@@ -441,8 +450,9 @@ export function reportSection(D, ctx = {}) {
   D.heading(tOut('GES yıllık enerji verimi (GESVERIM)'), 2);
   const eksik = yieldIncomplete(S, { out: true });
   if (eksik) D.para(eksik, 9, { color: '0.6 0.2 0.1' });
-  if (!S.fp) D.para(tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği denetlenemedi — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
-  if (S.fp ? yieldStale(S.fp) : !ctx.summary && oldStale(S)) {
+  const known = String(S.fp || '').startsWith(FP);
+  if (!known) D.para(tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği denetlenemedi — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
+  if (known ? yieldStale(S.fp) : !ctx.summary && oldStale(S)) {
     const x = tOut('BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.');
     D.para(x, 9, { color: '0.6 0.2 0.1' }); ctx.issues?.push(x);
   }

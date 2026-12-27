@@ -16,7 +16,7 @@
 
 ### Seçim kuralları
 - **Sınır:** seçimdeki en büyük kapalı eğri (kapalı polyline, daire, elips …).
-- **Engeller:** diğer kapalı eğriler (baca, çatı ışıklığı, HVAC, gölge yapan yapı). Engel payı (m) kadar uzak tutulur.
+- **Engeller:** diğer kapalı eğriler (baca, çatı ışıklığı, HVAC, gölge yapan yapı); tam elips ve "Kapalı" işareti olmasa da uçları birleşen çizgiler de kapalıdır. Engel payı (m) kadar uzak tutulur.
 - **Yollar:** açık çizgi/polyline'lar yangın/bakım yolu ekseni sayılır; yol genişliğinin yarısı kadar her iki yan boş kalır.
 - Önceki yerleşim çıktıları seçimde olsa da yok sayılır.
 
@@ -68,7 +68,7 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 2. Sıralar v boyunca adım aralığıyla dizilir; her sıra derinliği masa izdüşümü (L·cosβ) olan bir **şerittir**.
 3. Şeritteki **serbest u aralıkları kesin bulunur:** sınır, engel ve yol kenarları (kendi paylarıyla genişletilmiş) şeride kırpılır, u izdüşümleri payla genişletilip birleştirilir; kalan her aralık bütün olarak içeride ya da dışarıdadır (orta nokta testi: sınır içinde, engel dışında). Pay kare (Chebyshev) komşulukla uygulanır: gerçek uzaklık her zaman ≥ pay (köşelerde güvenli yanda). İçbükey sınırlar doğru işlenir.
 4. Aralığa masalar masa aralığıyla dizilir; "eksik masa" seçeneği sıra sonunu, en az sütun sayısını sağlayan eksik masayla doldurur; hizalama sırayı ortalar.
-5. **Yangın/bakım geçidi:** kesintisiz blok uzunluğu girilmişse sıra boyunca blok bu uzunluğu aşmaz (araya geçit bırakılır), v yönünde de blok derinliği aşılınca bir sonraki sıra en az geçit genişliği kadar açıklık bırakır.
+5. **Yangın/bakım geçidi:** kesintisiz blok uzunluğu girilmişse sıra boyunca blok bu uzunluğu aşmaz (araya geçit bırakılır; tek masa bu uzunluğu aşıyorsa yerleşim yapılmaz), v yönünde de blok derinliği aşılınca bir sonraki sıra en az geçit genişliği kadar açıklık bırakır.
 6. `optimize`: sıra başlangıcı adımın 8 alt konumunda denenir, en çok modül veren seçilir.
 7. Çıktı: masalar (köşeler, sütun × şerit), modüller (dünya köşeleri, merkez, yerel u/v), toplamlar (modül, masa, sıra, masa türleri, kWp, sınır alanı, plan kaplaması, GCR, adım).
 
@@ -101,6 +101,8 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Gölge ölçütünde bitiş saati, örnekleme adımına denk gelmese de her zaman denetlenir.
 - Sınır, engel ve yol nesneleri izlenir: yeniden yerleştirme şimdiki biçimlerini alır. Yerleştirmeden sonra sınır, engel, modül, string düzeni ya da ayar değişirse metraj ve rapor uyarır. Yerleştirme özeti geri al / yinele ile çizimle birlikte değişir. Sonradan çizilen ama GESYERLES seçimine katılmayan yeni bir engel bilinemez.
 - Gölge oranı bağımsız ışın yöntemiyle, güneş konumu NREL SPA raporundaki örnekle karşılaştırılmıştır (`tests/r5-ges.test.js`).
+- Aynı STRING tasarımına bağlı birden çok yerleşimde her string bir kez kurulur: sonraki yerleşim, öncekilerde çizili olmayan stringleri alır. Yinelenen ya da eksik string GESVERIM'de yazılır.
+- Sınır nesnesi çizimden silinirse yerleşim yapılamaz ve eskisi güncel sayılmaz: silmeyi geri alın ya da yeni sınırı seçin.
 - Boş bırakılan pay, geçit ve kablo erişimi 0 sayılmaz, istenir (0 yazılabilir). Hiç masa sığmıyorsa eski yerleşim çizimde kalır.
 - Rapor, yerleştirme anındaki ayarı yazar; ayar sonradan değiştiyse "GÜNCEL DEĞİL" notu düşülür.
 

@@ -10,7 +10,7 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
-import { analyzePvElec, drawnStringRun, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
+import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
 import { t as tUi, tOut as tOutDoc, tcOut } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
@@ -113,8 +113,8 @@ function view() {
     add(t('Dizi topraklaması'), sel(c, 'earthing', Object.entries(EARTHING).map(([k, l]) => [k, tUi(l)])));
     secT(t('String kablosu (H1Z2Z2-K)'));
     add(t('Uzunluk (tek yön) [m]'), num(c.string, 'L', { min: '0' }), t('En uzun string için modülden birleştirici kutuya / eviriciye'));
-    const run = drawnStringRun(H.project?.(), d.id);
-    if (run != null) full(h('button', { class: 'btn small', type: 'button', 'data-pve': 'run-take', onclick: () => { c.string.L = Math.ceil(run); persist(); build(); } }, t('Çizimdeki en uzun string hattını al ({L} m)', { L: fmtNum(Math.ceil(run)) })));
+    const runBox = h('div', {});
+    full(runBox);
     add(t('Kesit'), sel(c.string, 'S', sOpts));
     add(t('Döşeme'), sel(c.string, 'install', INSTALLS.map((k) => [k, tData(INSTALL_LABEL[k])])));
     add(t('Ortam sıcaklığı [°C]'), num(c.string, 'Tamb'), t('Modül altında / güneşte: 70 °C ve üstü olabilir'));
@@ -163,7 +163,11 @@ function view() {
     add(t('Trafo gücü [kVA]'), num(c.ac, 'trafo_kVA'));
     full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!c.report, 'data-k': 'report', onchange: (e) => { c.report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));
 
-    const render = () => { res.replaceChildren(...resultNodes(elecResult(d, c))); };
+    const render = () => {
+      const r = elecResult(d, c), run = r.totals?.drawnStr_m > 0 ? Math.ceil(r.totals.drawnStr_m) : null; // birleştirici kutu varsa ana DC boyu düşülmüş
+      runBox.replaceChildren(...(run == null ? [] : [h('button', { class: 'btn small', type: 'button', 'data-pve': 'run-take', onclick: () => { c.string.L = run; persist(); build(); } }, t('Çizimdeki en uzun string hattını al ({L} m)', { L: fmtNum(run) }))]));
+      res.replaceChildren(...resultNodes(r));
+    };
     wrap.replaceChildren(g, res,
       h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
         h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESSLD') }, t('Tek hat şeması çiz (GESSLD)')),

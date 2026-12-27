@@ -15,7 +15,7 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "O projeto STRING selecionado não está no projeto — selecione um na janela GESVERIM",
   "otomatik (tasarıma bağlı yerleşim)": "automático (posicionamento vinculado ao projeto)",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "Fontes FV no modelo de rede: {a} kVA; potência dos inversores dos projetos STRING: {b} kW ({list}): o cálculo de conexão não foi feito com os inversores do projeto",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "O diagrama unifilar do desenho difere do cálculo atual (seção, proteção ou arranjo alterado) — apague o diagrama antigo e redesenhe com GESSLD",
+  "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — eski şemayı silip GESSLD ile yeniden çizin": "O diagrama unifilar do desenho difere do cálculo atual ou está incompleto (seção, proteção ou arranjo alterado, ou símbolo, linha ou texto apagado) — apague o diagrama antigo e redesenhe com GESSLD",
   "FV tek hat şeması güncel hesaptan farklı": "Diagrama unifilar FV difere do cálculo atual",
   "Eski şemayı silip GESSLD ile yeniden çizin": "Apague o diagrama antigo e redesenhe com GESSLD",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: há medições de strings que não existem mais no projeto ({n}: {list}) — não constam nos formulários; verifique o arranjo",

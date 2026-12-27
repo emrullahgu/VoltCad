@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "Granica dachu / terenu układu została usunięta z rysunku: cofnij usunięcie albo wybierz nową granicę i uruchom GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "Wybranego układu PV nie ma w projekcie — wybierz układ w oknie GESVERIM",
+  "DC kablo kaybı (GESDC)": "Strata w kablu DC (GESDC)",
+  "AC kablo kaybı (GESDC)": "Strata w kablu AC (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "Łańcuchy na rysunku nie zgadzają się z projektem — powtórzone: {dup}; brakujące: {miss}. Rozmieść ponownie poleceniem GESYERLES",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "Łańcuchy projektu umieszczone już w innych układach: {n}; w tym układzie tworzone są pozostałe: {m}",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "Nie można było sprawdzić kabla AC falownika: brak tabeli obciążalności prądowej dla {v} (aluminium lub izolacja gumowa 60 °C) — wybierz kabel miedziany PVC lub XLPE",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "Pojedynczy stół ({w} × {d} m w rzucie) przekracza limit ciągłego bloku ({run} m): zmniejsz liczbę kolumn lub rzędów stołu",
+  "string sigortası gerekli": "wymagany bezpiecznik łańcuchowy"
+}

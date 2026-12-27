@@ -19,7 +19,9 @@ export function pathOf(e, blocks = new Map()) {
   const pts = [];
   for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1]]);
   if (p.closed && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) pts.push([...pts[0]]);
-  const closed = !!p.closed || (e.type === 'CIRCLE') || ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.flag & 1) === 1);
+  const a = pts[0], b = pts[pts.length - 1];
+  const joined = (e.type === 'ELLIPSE' || e.type === 'SPLINE') && pts.length > 3 && Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1e-9 * Math.max(1, Math.abs(a[0]), Math.abs(a[1])); // tam elips, kapalı spline
+  const closed = !!p.closed || joined || (e.type === 'CIRCLE') || ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.flag & 1) === 1);
   return { pts, closed };
 }
 export function pathLength(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }

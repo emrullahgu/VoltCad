@@ -15,7 +15,7 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "Wybranego projektu STRING nie ma w projekcie — wybierz projekt w oknie GESVERIM",
   "otomatik (tasarıma bağlı yerleşim)": "automatycznie (układ powiązany z projektem)",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "Źródła PV w modelu sieci: {a} kVA, moc falowników projektów STRING: {b} kW ({list}): obliczeń przyłączenia nie wykonano dla falowników z projektu",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "Schemat jednokreskowy na rysunku różni się od bieżących obliczeń (zmieniono przekrój, zabezpieczenia lub układ) — usuń stary schemat i narysuj go ponownie poleceniem GESSLD",
+  "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — eski şemayı silip GESSLD ile yeniden çizin": "Schemat jednokreskowy na rysunku różni się od bieżących obliczeń lub jest niekompletny (zmieniono przekrój, zabezpieczenia lub układ albo usunięto symbol, linię lub tekst) — usuń stary schemat i narysuj go ponownie poleceniem GESSLD",
   "FV tek hat şeması güncel hesaptan farklı": "Schemat jednokreskowy PV różni się od bieżących obliczeń",
   "Eski şemayı silip GESSLD ile yeniden çizin": "Usuń stary schemat i narysuj go ponownie poleceniem GESSLD",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: istnieją pomiary łańcuchów, których nie ma już w projekcie ({n}: {list}) — nie pojawią się w formularzach; sprawdź układ",

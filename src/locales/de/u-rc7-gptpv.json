@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "Die Dach-/Geländegrenze der Belegung wurde aus der Zeichnung gelöscht: Löschen rückgängig machen oder die neue Grenze wählen und GESYERLES ausführen",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "Die gewählte PV-Belegung ist nicht im Projekt — im Fenster GESVERIM eine Belegung wählen",
+  "DC kablo kaybı (GESDC)": "DC-Kabelverlust (GESDC)",
+  "AC kablo kaybı (GESDC)": "AC-Kabelverlust (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "Die Strings in der Zeichnung stimmen nicht mit der Auslegung überein — doppelt: {dup}; fehlend: {miss}. Belegung mit GESYERLES neu platzieren",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "{n} Strings der Auslegung sind bereits in anderen Belegungen platziert; in dieser Belegung werden die übrigen {m} Strings gebildet",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "AC-Kabel des Wechselrichters konnte nicht geprüft werden: für {v} gibt es keine Strombelastbarkeitstabelle (Aluminium oder 60-°C-Gummiisolierung) — Kupferkabel mit PVC- oder VPE-Isolierung wählen",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "Ein einzelner Tisch ({w} × {d} m im Grundriss) überschreitet die Grenze des durchgehenden Blocks ({run} m): Spalten oder Reihen des Tisches verringern",
+  "string sigortası gerekli": "Strangsicherung erforderlich"
+}

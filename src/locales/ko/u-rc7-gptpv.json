@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "이 배치의 지붕 / 부지 경계가 도면에서 삭제되었습니다: 삭제를 취소하거나 새 경계를 선택하고 GESYERLES를 실행하십시오",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "선택한 태양광 배치가 프로젝트에 없습니다 — GESVERIM 창에서 배치를 선택하십시오",
+  "DC kablo kaybı (GESDC)": "DC 케이블 손실 (GESDC)",
+  "AC kablo kaybı (GESDC)": "AC 케이블 손실 (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "도면의 스트링이 설계와 일치하지 않습니다 — 중복: {dup}; 누락: {miss}. GESYERLES로 다시 배치하십시오",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "설계의 스트링 {n}개는 다른 배치에 있습니다. 이 배치에는 나머지 스트링 {m}개를 구성합니다",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "인버터 AC 케이블을 확인할 수 없습니다: {v}의 허용전류 표가 없습니다(알루미늄 또는 60 °C 고무 절연) — 구리 PVC 또는 XLPE 케이블을 선택하십시오",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "테이블 하나(평면 {w} × {d} m)가 연속 블록 한계({run} m)를 초과합니다: 테이블의 열 또는 단 수를 줄이십시오",
+  "string sigortası gerekli": "스트링 퓨즈 필요"
+}

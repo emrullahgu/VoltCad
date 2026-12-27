@@ -84,7 +84,7 @@ export function newDesign(name = null) {
   if (m.length) assignRecord(d, m[m.length > 1 ? 1 : 0]);
   if (v.length) assignRecord(d, v[0]);
   if (d.module && d.inverter) {
-    const o = stringOptions(d.module, d.inverter, d.site, d.opts, { max: 1 });
+    const o = stringOptions(d.module, d.inverter, d.site, d.opts, { max: 1, stringFuse: d.stringFuse });
     if (o.options[0]) Object.assign(d.config, { ns: o.options[0].ns, np: o.options[0].np, mpptsUsed: o.options[0].mpptsUsed });
   }
   s.designs.push(d);
@@ -267,7 +267,7 @@ function resultNodes(r) {
 function optionNodes(d, rebuild) {
   const { h, fmt } = getHost();
   if (!d.module || !d.inverter) return [];
-  const o = stringOptions(d.module, d.inverter, d.site, d.opts, { nInv: Math.max(1, Math.round(+d.config?.nInv || 1)), max: 12 });
+  const o = stringOptions(d.module, d.inverter, d.site, d.opts, { nInv: Math.max(1, Math.round(+d.config?.nInv || 1)), max: 12, stringFuse: !!d.stringFuse, parallelGroup: normalizeDesign(d).parallelGroup });
   if (!o.ok) return [];
   if (!o.options.length) return [h('div', { class: 'bad', style: 'margin-top:6px' }, t('Uygun düzen yok ({empty}): modül/evirici eşleşmesini değiştirin', { empty: o.empty || t('sınırlar') }))];
   return [

@@ -16,8 +16,10 @@ export const SLD_BLOCKS = Object.freeze({
   fuse: 'VC_SIGORTA', spd: 'VC_PARAFUDR', brk: 'VC_MCB', trafo: 'VC_TRAFO', earth: 'VC_TOPRAKLAMA',
 });
 
+/** Şema nesnelerinin sayımı: yazı metnine, sembol adına ve nesne türüne göre */
+const tally = (m, e) => { const k = e.type === 'TEXT' ? `T:${e.text}` : e.type === 'INSERT' ? `I:${e.name}` : e.type; return m.set(k, (m.get(k) || 0) + 1); };
 /**
- * Çizimdeki tek hat şemasının yazıları güncel hesapla aynı mı (şema sıradan çizim nesnesidir, kendiliğinden yenilenmez).
+ * Çizimdeki tek hat şemasının yazı, sembol ve hatları güncel hesapla aynı mı (şema sıradan çizim nesnesidir, kendiliğinden yenilenmez).
  * @param {CadDocument} doc · @param {object} res analyzePvElec sonucu
  * @returns {boolean|null} true: farklı · false: aynı · null: çizimde bu tasarımın (izli) şeması yok
  */
@@ -25,19 +27,20 @@ export function sldDrift(doc, res) {
   const id = res?.design?.id, drawn = new Map();
   for (const k of doc?.order || []) {
     const e = doc.items.get(k)?.e, p = typeof e?.pvSld === 'string' ? e.pvSld.lastIndexOf('|') : -1;
-    if (p < 0 || e.type !== 'TEXT' || e.pvSld.slice(0, p) !== id) continue;
-    if (!drawn.has(e.pvSld)) drawn.set(e.pvSld, new Set());
-    drawn.get(e.pvSld).add(e.text);
+    if (p < 0 || e.pvSld.slice(0, p) !== id) continue;
+    if (!drawn.has(e.pvSld)) drawn.set(e.pvSld, new Map());
+    tally(drawn.get(e.pvSld), e);
   }
   if (!drawn.size) return null;
   if (!res.groups?.length) return true;
   for (const [tag, have] of drawn) {
-    const want = new Set(buildPvSld(res, { maxInv: +tag.slice(tag.lastIndexOf('|') + 1) || 4 }).ents.filter((e) => e.type === 'TEXT').map((e) => e.text));
-    if (want.size !== have.size || [...want].some((s) => !have.has(s))) return true;
+    const want = buildPvSld(res, { maxInv: +tag.slice(tag.lastIndexOf('|') + 1) || 4 }).ents.reduce(tally, new Map());
+    const [k0, n0] = [...want][0], m = have.get(k0) / n0; // m: şemanın çizimdeki eksiksiz kopya sayısı
+    if (!Number.isInteger(m) || want.size !== have.size || [...want].some(([k, n]) => have.get(k) !== m * n)) return true;
   }
   return false;
 }
-export const SLD_STALE = N_('Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin');
+export const SLD_STALE = N_('Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — eski şemayı silip GESSLD ile yeniden çizin');
 
 /**
  * Tek hat şeması nesneleri.
@@ -55,7 +58,7 @@ export function buildPvSld(res, o = {}) {
   const d = res.design, cfg = res.cfg || {}, mod = d.module || {}, inv = d.inverter || {}, ac = res.ac || {};
   const nInv = d.config?.nInv || 1;
   const drawInv = nInv <= maxInv ? nInv : 1;
-  const tag = `${d.id}|${maxInv}`; // şema yazıları tasarımı ve çizim biçimini taşır: sldDrift güncel hesapla karşılaştırır
+  const tag = `${d.id}|${maxInv}`; // şemanın bütün nesneleri tasarımı ve çizim biçimini taşır: sldDrift güncel hesapla karşılaştırır
   const ents = [], blocks = new Set(), counts = { inserts: 0, lines: 0, texts: 0, byBlock: {} };
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   const grow = (x, y) => { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); };
@@ -64,13 +67,13 @@ export function buildPvSld(res, o = {}) {
     const name = SLD_BLOCKS[key];
     blocks.add(name);
     const p = P(x, y);
-    ents.push({ type: 'INSERT', layer: SLD_LAYERS.sym, colorIndex: 256, name, insertionPoint: p, xScale: u, yScale: u, zScale: u, rotation: rot, columnCount: 1, rowCount: 1 });
+    ents.push({ type: 'INSERT', layer: SLD_LAYERS.sym, colorIndex: 256, name, insertionPoint: p, xScale: u, yScale: u, zScale: u, rotation: rot, columnCount: 1, rowCount: 1, pvSld: tag });
     counts.inserts++; counts.byBlock[name] = (counts.byBlock[name] || 0) + 1;
     grow(p.x - 0.7 * u, p.y - 0.7 * u); grow(p.x + 0.7 * u, p.y + 0.7 * u);
   };
   const ln = (x1, y1, x2, y2) => {
     const a = P(x1, y1), b = P(x2, y2);
-    ents.push({ type: 'LINE', layer: SLD_LAYERS.wire, colorIndex: 256, startPoint: a, endPoint: b });
+    ents.push({ type: 'LINE', layer: SLD_LAYERS.wire, colorIndex: 256, startPoint: a, endPoint: b, pvSld: tag });
     counts.lines++; grow(a.x, a.y); grow(b.x, b.y);
   };
   const tx = (x, y, s, h = th, right = false) => { // right: yazı bu noktada biter (sağa dayalı)
@@ -84,17 +87,15 @@ export function buildPvSld(res, o = {}) {
   const groups = res.groups;
   const colW = 4.6, invGap = 1.6;
   const invW = groups.length * colW;
-  const Y = { str: 0, fuse: -2.1, box: -3.6, spd: -5.3, sw: -6.9, coll: -8.4, inv: -9.4, acCab: -11, brk: -12.1, acSpd: -12.1, bus: -13.6,
+  const Y = { str: 0, fuse: -2.1, box: -3.6, spd: -5.3, sw: -6.9, port: -8.4, inv: -9.4, acCab: -11, brk: -12.1, acSpd: -12.1, bus: -13.6,
     main: -14.7, mainSpd: -14.7, meter: -16.4, trafo: -18.3, grid: -20.3 };
   const hasTrafo = cfg.ac?.connection === 'OG';
   if (!hasTrafo) Y.grid = -18.3;
-  // birden çok evirici: evirici SPD'sinin toprağı ortak baranın üstünde kalsın
-  if (drawInv > 1) for (const k of ['bus', 'main', 'mainSpd', 'meter', 'trafo', 'grid']) Y[k] -= 1;
 
   // başlık
   const T = res.totals || {};
   tx(0, 2.2, tOut('FV TEK HAT ŞEMASI — {name}', { name: d.name || d.id || tOut('FV tasarımı') }), th * 1.6);
-  tx(0, 1.55, tOut('{v} kWp DC / {v2} kW AC · {nInv} evirici · modül {Pmax_W} Wp · dizi topraklaması: {v3}', { v: f((T.Pdc_W ?? 0) / 1000, 2), v2: f((T.Pac_W ?? 0) / 1000, 2), nInv, Pmax_W: f(mod.Pmax_W, 0), v3: cfg.earthing === 'neg' ? tOut('eksi kutup topraklı') : cfg.earthing === 'pos' ? tOut('artı kutup topraklı') : tOut('topraklanmamış (yüzen)') }), th);
+  tx(0, 1.55, tOut('{v} kWp DC / {v2} kW AC · {nInv} evirici · modül {Pmax_W} Wp · dizi topraklaması: {v3}', { v: f((T.Pdc_W ?? 0) / 1000, 2), v2: f((res.strings?.totals?.Pac_W ?? T.Pac_W ?? 0) / 1000, 2), nInv, Pmax_W: f(mod.Pmax_W, 0), v3: cfg.earthing === 'neg' ? tOut('eksi kutup topraklı') : cfg.earthing === 'pos' ? tOut('artı kutup topraklı') : tOut('topraklanmamış (yüzen)') }), th);
 
   const invCenters = [];
   for (let k = 0; k < drawInv; k++) {
@@ -138,10 +139,14 @@ export function buildPvSld(res, o = {}) {
       ln(x, Y.spd, x, Y.sw + 0.5);
       ins('dcsw', x, Y.sw);
       lines(x + 0.2, Y.sw - 0.62, [tOut('DC yük ayırıcı{v}', { v: cfg.sw?.integrated !== false ? tOut(' (evirici içi)') : '' }), `Ue ≥ ${f(g.sw?.UeReq, 0)} V, Ie ≥ ${f(g.sw?.IeReq, 1)} A`]);
-      ln(x, Y.sw - 0.5, x, Y.coll);
-      ln(x, Y.coll, xInv, Y.coll);
+      ln(x, Y.sw - 0.5, x, groups.length > 1 ? Y.port : Y.inv + 0.5);
+      if (groups.length > 1) tx(x + 0.1, Y.port - 0.25, `MPPT ${g.mppt + 1}`);
     });
-    ln(xInv, Y.coll, xInv, Y.inv + 0.5);
+    if (groups.length > 1) { // MPPT girişleri bağımsızdır: her kol evirici gövdesinde kendi girişinde biter, kollar birleşmez
+      const a = P(xb - 0.5, Y.port), b = P(xb + invW - colW + 1.2, Y.inv - 0.5);
+      ents.push({ type: 'LWPOLYLINE', layer: SLD_LAYERS.sym, colorIndex: 256, flag: 1, constantWidth: 0, vertices: [[a.x, a.y], [b.x, a.y], [b.x, b.y], [a.x, b.y]].map(([x, y]) => ({ x, y, bulge: 0 })), pvSld: tag });
+      grow(a.x, a.y); grow(b.x, b.y);
+    }
     ins('inv', xInv, Y.inv);
     lines(xInv + 0.6, Y.inv + 0.2, [tOut('Evirici {v}', { v: drawInv < nInv ? tOut('× {nInv} (özdeş)', { nInv }) : k + 1 }), `${f((inv.Pac_nom_W ?? 0) / 1000, 1)} kW AC, ${inv.nMppt || 1} MPPT`, inv.Vdc_max_V ? `Udc,maks ${f(inv.Vdc_max_V, 0)} V` : null]);
     // AC çıkışı
@@ -150,10 +155,11 @@ export function buildPvSld(res, o = {}) {
     ins('brk', xInv, Y.brk);
     lines(xInv + 0.35, Y.brk + 0.1, [`${ac.In != null ? f(ac.In, 0) + ' A' : '? A'} ${ac.ph === 1 ? '2P' : '4P'}`, ac.Iac != null ? `Ib ${f(ac.Iac, 1)} A` : null]);
     if (cfg.ac?.spdInv || ac.spd?.needInv) {
-      ln(xInv, Y.brk - 0.7, xInv - 1.1, Y.brk - 0.7);
-      ins('spd', xInv - 1.1, Y.brk - 1.2);
-      ins('earth', xInv - 1.1, Y.brk - 2.1);
-      tx(xInv - 1.4, Y.brk - 1.1, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th, true);
+      // evirici uçlarında, çıkış kesicisinden önce
+      ln(xInv, Y.inv - 0.7, xInv - 1.1, Y.inv - 0.7);
+      ins('spd', xInv - 1.1, Y.inv - 1.2);
+      ins('earth', xInv - 1.1, Y.inv - 2.1);
+      tx(xInv - 1.4, Y.inv - 1.1, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th, true);
     }
     ln(xInv, Y.brk - 0.5, xInv, Y.bus);
   }

@@ -15,7 +15,7 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "Выбранной конструкции STRING нет в проекте — выберите её в окне GESVERIM",
   "otomatik (tasarıma bağlı yerleşim)": "автоматически (размещение, связанное с конструкцией)",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "Источники PV в модели сети — {a} кВА, мощность инверторов конструкций STRING — {b} кВт ({list}): расчёт присоединения выполнен не для инверторов проекта",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "Однолинейная схема на чертеже отличается от текущего расчёта (изменены сечение, защита или схема стрингов) — удалите старую схему и начертите заново командой GESSLD",
+  "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — eski şemayı silip GESSLD ile yeniden çizin": "Однолинейная схема на чертеже отличается от текущего расчёта или неполна (изменены сечение, защита или схема стрингов либо удалены символ, линия или текст) — удалите старую схему и начертите заново командой GESSLD",
   "FV tek hat şeması güncel hesaptan farklı": "Однолинейная схема PV отличается от текущего расчёта",
   "Eski şemayı silip GESSLD ile yeniden çizin": "Удалите старую схему и начертите заново командой GESSLD",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: есть измерения стрингов, которых больше нет в проекте ({n}: {list}) — в формы они не войдут, проверьте схему",
