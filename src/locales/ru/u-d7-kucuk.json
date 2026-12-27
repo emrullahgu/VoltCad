@@ -1,0 +1,15 @@
+{
+  "— seçilmedi —": "— не выбрана —",
+  "tablo seçilmedi, IEC 61439-2 değeri": "таблица не выбрана, значение по IEC 61439-2",
+  "RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": "Таблица RDF не выбрана, а результат от неё зависит: Σ Inc·RDF (наиболее нагруженная фаза) равно {a} А по IEC 61439-2 и {b} А по IEC 61439-3; InA {ina} А. Выберите «Таблица RDF» в окне PANOYERLESIM",
+  "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
+    "one": "Таблица RDF не выбрана; в {n} группе результат Ib ≤ RDF·Inc от неё зависит: {list}. Выберите «Таблица RDF» в окне PANOYERLESIM",
+    "few": "Таблица RDF не выбрана; в {n} группах результат Ib ≤ RDF·Inc от неё зависит: {list}. Выберите «Таблица RDF» в окне PANOYERLESIM",
+    "many": "Таблица RDF не выбрана; в {n} группах результат Ib ≤ RDF·Inc от неё зависит: {list}. Выберите «Таблица RDF» в окне PANOYERLESIM",
+    "other": "Таблица RDF не выбрана; в {n} группы результат Ib ≤ RDF·Inc от неё зависит: {list}. Выберите «Таблица RDF» в окне PANOYERLESIM"
+  },
+  "{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: частично УСТАРЕЛО, итоговое заключение не дано — пересчитайте командой YUZEYHESAP: {list}",
+  "Açık çizim yok. Bu panolar önceki oturumdaki \"{name}\" çizimine aittir.": "Чертёж не открыт. Эти щиты относятся к чертежу «{name}» из предыдущего сеанса.",
+  "Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.": "Чертёж не открыт. Эти щиты относятся к чертежу из предыдущего сеанса.",
+  "Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.": "Новый чертёж начинается с пустого списка щитов; если вы измените что-либо здесь, щиты перейдут в новый чертёж."
+}

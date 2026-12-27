@@ -1,0 +1,13 @@
+{
+  "— seçilmedi —": "— 未选择 —",
+  "tablo seçilmedi, IEC 61439-2 değeri": "未选择表，按 IEC 61439-2 取值",
+  "RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": "未选择 RDF 表，结果取决于所选表：Σ Inc·RDF（负荷最大相）按 IEC 61439-2 为 {a} A，按 IEC 61439-3 为 {b} A；InA {ina} A。请在 PANOYERLESIM 窗口中选择“RDF 表”",
+  "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
+    "one": "未选择 RDF 表；{n} 个回路的 Ib ≤ RDF·Inc 结果取决于所选表：{list}。请在 PANOYERLESIM 窗口中选择“RDF 表”",
+    "other": "未选择 RDF 表；{n} 个回路的 Ib ≤ RDF·Inc 结果取决于所选表：{list}。请在 PANOYERLESIM 窗口中选择“RDF 表”"
+  },
+  "{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}：部分结果已过期，未给出最终结论 — 请用 YUZEYHESAP 重新计算：{list}",
+  "Açık çizim yok. Bu panolar önceki oturumdaki \"{name}\" çizimine aittir.": "没有打开的图形。这些配电箱属于上次会话中的图形“{name}”。",
+  "Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.": "没有打开的图形。这些配电箱属于上次会话中使用的图形。",
+  "Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.": "新图形以空的配电箱列表开始；如果在此处进行更改，配电箱将转入新图形。"
+}

@@ -1,0 +1,13 @@
+{
+  "— seçilmedi —": "— non selezionata —",
+  "tablo seçilmedi, IEC 61439-2 değeri": "tabella non selezionata, valore IEC 61439-2",
+  "RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": "Tabella RDF non selezionata e il risultato ne dipende: Σ Inc·RDF (fase più caricata) è {a} A con IEC 61439-2 e {b} A con IEC 61439-3; InA {ina} A. Selezionare \"Tabella RDF\" nella finestra PANOYERLESIM",
+  "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
+    "one": "Tabella RDF non selezionata; in {n} circuito il risultato di Ib ≤ RDF·Inc ne dipende: {list}. Selezionare \"Tabella RDF\" nella finestra PANOYERLESIM",
+    "other": "Tabella RDF non selezionata; in {n} circuiti il risultato di Ib ≤ RDF·Inc ne dipende: {list}. Selezionare \"Tabella RDF\" nella finestra PANOYERLESIM"
+  },
+  "{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: in parte NON AGGIORNATO, nessun esito finale — ricalcolare con YUZEYHESAP: {list}",
+  "Açık çizim yok. Bu panolar önceki oturumdaki \"{name}\" çizimine aittir.": "Nessun disegno aperto. Questi quadri appartengono al disegno \"{name}\" della sessione precedente.",
+  "Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.": "Nessun disegno aperto. Questi quadri appartengono al disegno usato nella sessione precedente.",
+  "Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.": "Un nuovo disegno inizia con l'elenco dei quadri vuoto; se si modifica qualcosa qui, i quadri passano al nuovo disegno."
+}

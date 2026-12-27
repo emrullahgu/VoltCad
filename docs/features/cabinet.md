@@ -55,6 +55,7 @@ Eksene hizalı dikdörtgenler (AABB) x'e göre süpürülür: cihaz–cihaz ört
   - IEC 61439-3 Tablo 101 (DBO): 1 → 1,0; 2–3 → 0,8; 4–5 → 0,7; 6–9 → 0,6; ≥ 10 → 0,5.
   - Motor devreleri (IEC 61439-2 Tablo 101): ≤ 100 kW → 0,8; > 100 kW → 1,0.
 - InA girilmezse ana bara anma akımı ile ana şalter In'inin küçüğü, o da yoksa ana şalter In'i kabul edilir. Girilen InA ana şalter In'inden büyükse bulgu verilir (montaj anma akımı giriş devresinin anma akımını aşamaz).
+- **RDF tablosu seçilmediyse** (varsayılan) denetim iki tabloyla da yapılır. İki tablo aynı sonucu veriyorsa sonuç yazılır; değişiyorsa `PANO.INA` ve `PANO.INC` "denetlenmedi" olur ve "RDF tablosu" seçimi istenir. Program panonun hangi standarda girdiğini tahmin etmez. rc.6 ve öncesinde IEC 61439-2 varsayılandı ve seçim ayrıca saklanmıyordu: o projelerde de seçim bir kez istenir. IEC 61439-3 seçilmişse geçerlidir.
 - Devrenin hesaplanan yük akımı Ib > RDF·Inc ise `PANO.INC` uyarısı (doğrulanmış yüklenmenin üzerinde çalışma).
 
 ### Kısa devre dayanımı (IEC 61439-1 md. 5.3.3–5.3.5, Tablo 7)

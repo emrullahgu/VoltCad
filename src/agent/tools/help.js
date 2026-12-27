@@ -135,7 +135,7 @@ export function checkHelpIndex(idx) {
 
 /**
  * Dizinden arama nesnesi kurar (dizin bir kez denetlenir).
- * search(query, {limit?, maxPerFile?}) → [{file, title, section, anchor, commands, excerpt, score}]
+ * search(query, {limit?, maxPerFile?}) → [{file, title, section, anchor, commands, excerpt, score, level}] (level: aranan komutun bölümdeki yeri, bkz. named)
  */
 export function createHelpSearcher(idx) {
   const errs = checkHelpIndex(idx);
@@ -198,7 +198,7 @@ export function createHelpSearcher(idx) {
       out.push({
         file: fe.file, title: fe.title, section: doc.section || '', anchor: doc.anchor || '',
         commands: Array.isArray(doc.commands) ? doc.commands.slice() : [], excerpt: doc.excerpt || '',
-        score: Math.round(c.s * 1000) / 1000,
+        score: Math.round(c.s * 1000) / 1000, level: c.n,
       });
       if (out.length >= limit) break;
     }
