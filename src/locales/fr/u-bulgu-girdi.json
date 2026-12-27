@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan} : aucune valeur saisie",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan} : doit être compris dans la plage {alt} … {ust} (saisi : \"{v}\")",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan} : \"{v}\" n’a pas été accepté (pas un nombre ou hors des limites du champ). L’ancienne valeur a été conservée.",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — calculé avec {v}",
+  "Kullanılan MPPT": "MPPT utilisés",
+  "Yatırım birim maliyeti": "Coût d’investissement unitaire",
+  "Girilen değer olanaksız: bara hesaplanmadı": "Valeur saisie impossible : jeu de barres non calculé",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "Corrigez la valeur et l’unité du champ dans la fenêtre ARKPARLAMA"
+}

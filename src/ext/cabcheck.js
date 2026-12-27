@@ -9,7 +9,8 @@
 // → .vcad). Bulgular: PANO.CAKISMA / PANO.ACIKLIK / PANO.ISI.CIHAZ "cabinet" paketinde; PANO.KANAL.TEL "cabcheck" paketinde.
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { registerPack } from '../rules.js';
-import { ductGeometry, wireOd, WIRE_OD, ductFill as ductFill2d } from '../cabinet.js';
+import { ductGeometry, wireOd, WIRE_OD, ductFill as ductFill2d, cabinetInputErrors } from '../cabinet.js';
+import { kararMetni, girilen } from '../karar.js';
 import { routeDuctFill, REFS, CHECK_DEFAULTS } from '../cabinet/checks.js';
 import { cabcheckRulePack } from '../rules/cabinet.js';
 import { analyzeFor, cabinetOf } from './cabinet.js';
@@ -90,7 +91,7 @@ async function openDialog() {
         const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
         const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
         const numIn = (o, k, def, title = null, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? String(def ?? '') : String(o[k]), 'data-k': k, title, ...a,
-          onchange: (e) => { o[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+          onchange: (e) => { const v = girilen(e.target, o[k] === '' || o[k] == null ? def : o[k], H.toast); if (v != null) { o[k] = v; upd(); } } });
         add(t('Pano'), h('select', { 'data-k': 'panel', onchange: (e) => { curName = e.target.value; build(); } }, ...panelList().map((p) => h('option', { value: p.name, selected: p.name === pn.name }, p.name))));
         add(t('Plaka ofseti [mm]'), numIn(s, 'plateOffset', 20, t('Muhafaza arka iç yüzü → montaj plakası yüzeyi'), { min: '0' }));
         add(t('Kapı boşluğu [mm]'), numIn(s, 'doorGap', 25, t('Cihaz önü ↔ kapı iç yüzü en küçük boşluk (cihazın ön montaj açıklığı büyükse o alınır)'), { min: '0' }));
@@ -108,6 +109,7 @@ async function openDialog() {
         const res = h('div', { class: 'result' });
         let A = null;
         try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Yerleşim hesaplanamadı: {message}', { message: err.message }))); }
+        for (const [, m] of cabinetInputErrors(cab)) res.append(h('div', { style: 'color:var(--unchecked)' }, `${kararMetni(null)}: ${m}`));
         if (A) {
           res.append(h('div', { style: 'font-weight:700;margin-top:6px' }, t('Muhafaza {W} × {H} × {D} mm — kapı iç yüzü plakadan {zDoor} mm', { W: fmt(A.enc.W, 0), H: fmt(A.enc.H, 0), D: fmt(A.enc.D, 0), zDoor: fmt(A.model25.zDoor, 1) })));
           // 2,5B çakışma

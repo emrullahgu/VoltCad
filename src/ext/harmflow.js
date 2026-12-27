@@ -28,6 +28,7 @@ import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
 import * as CAT from './catalog.js';
 import { t, tn, tc, tOut } from '../i18n.js';
+import { ayarYaz } from '../karar.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
 import { releaseOnLoad, studyStamp } from '../ui/studytab.js';
@@ -175,7 +176,7 @@ export function render(el) {
   const st = hfState();
   const f = (v, d = 2) => fmtTR(v, d);
   const rerender = () => { persist(); render(el); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:72px', ...a, onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:72px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeHfSettings, H.toast)) rerender(); } });
   const txtIn = (o, k, a = {}) => h('input', { type: 'text', value: o[k] ?? '', style: 'width:110px', ...a, onchange: (e) => { o[k] = e.target.value; rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);

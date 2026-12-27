@@ -21,7 +21,7 @@ import { runNotes } from '../light/runfp.js';
 import { hashStr } from '../light/scenes.js';
 import { ensureUid } from '../uid.js';
 import { freeName, replacedNote, resultKey, writeResults } from '../written.js';
-import { kararImi } from '../karar.js';
+import { kararImi, alanDenetimi } from '../karar.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, tn, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
@@ -103,6 +103,10 @@ export function cmdOutdoor(ed, ids, over = {}) {
   if (!items.length) throw new Error(t('Dış alan için kapalı polyline seçin'));
   const MF = P.useMF === false ? 1 : photMF();
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı (FOTOMETRİ)'));
+  const KOT = t('Yüzey kotu z [m] / eğim [°] / yükselen yön [°]'), GEREK = t('Gereksinim Em [lx] / Uo / GRL / Ra (boş: profilden)'), GOZ = t('Göz yüksekliği [m] / bakış açısı adımı [°]'), IST = { acik: true, bos: true };
+  const bad = alanDenetimi([[P.z, KOT, -1000, 1e4], [P.slope, KOT, 0, 90], [P.az, KOT, -360, 360], [P.spacing, t('Izgara aralığı [m] (0: EN 12464-2 bağıntısı)'), 0, 1000], [P.Em, GEREK, 0, 1e5, IST], [P.Uo, GEREK, 0, 1, IST], [P.GRL, GEREK, 0, 100, IST], [P.Ra, GEREK, 0, 100, IST],
+    [P.RaInst, t('Kurulu armatür Ra (boş: Ra gereksinimi kontrol edilemez)'), 0, 100, IST], ...(P.gr !== false ? [[P.rho, t('Alan yansıtması ρ (GR için Lve; proje kabulü)'), 0, 1, IST], [P.eyeH, GOZ, 0, 100, { acik: true }], [P.step, GOZ, 0, 180, { acik: true }]] : [])]);
+  if (bad.length) throw new Error([...new Set(bad)].join('; '));
   const { scene, R, toM, ignNote } = sceneOf(doc, MF);
   const rules = rulesNow();
   const req = outdoorRequirement({ ref: P.ref, Em: P.Em, Uo: P.Uo, GRL: P.GRL, Ra: P.Ra }, rules);
@@ -228,6 +232,8 @@ export function cmdObtrusive(ed, lines, over = {}) {
   const S = store();
   const P = { ...S.oparams, ...over };
   if (!ZONES.includes(P.zone)) throw new Error(t('Çevre bölgesi {ZONES} olmalı', { ZONES: ZONES.join(' / ') }));
+  const KOT = t('Pencere alt / üst kotu [m]'), bad = alanDenetimi([[P.z0, KOT, -100, 1000], [P.z1, KOT, -100, 1000], [P.spacing, t('Pencere ızgara aralığı [m]'), 0, 100, { acik: true }]]);
+  if (bad.length) throw new Error([...new Set(bad)].join('; '));
   const z0 = numOr(P.z0, 1), z1 = numOr(P.z1, 2.5);
   if (!(z1 > z0)) throw new Error(t('Pencere üst kotu alt kotundan büyük olmalı'));
   const { scene, R, toM, ignNote } = sceneOf(doc, 1);

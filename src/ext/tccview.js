@@ -19,6 +19,7 @@ import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { alanDenetimi, geriAl } from '../karar.js';
 import { recordText } from '../catalog.js';
 import { tData } from '../i18n-data.js';
 
@@ -402,12 +403,14 @@ function editorView(st) {
     const I = inputs(onChange);
     const g = grid('150px 1fr');
     const ik = st.Ik;
-    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', onchange: (e) => { ik[k] = e.target.value === '' ? '' : +e.target.value * 1000; ik.from = 'elle'; onChange(true); } });
+    // boş / eksi Δt sıfır sayılıp seçiciliği kolaylaştırmaz
+    const sinirli = (k, ust, acik = false) => h('input', { type: 'number', step: 'any', min: '0', 'data-k': k, value: String(st[k] ?? ''), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, ust, { acik }]]).length) { geriAl(e.target, st[k], H.toast, k); return; } st[k] = +e.target.value; onChange(true); } });
+    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, 1000, { acik: true, bos: true }]]).length) { geriAl(e.target, ik[k] > 0 ? ik[k] / 1000 : '', H.toast, `Ik ${k}`); return; } ik[k] = e.target.value === '' ? '' : +e.target.value * 1000; ik.from = 'elle'; onChange(true); } });
     g.append(h('label', {}, t('Başlık')), I.txt(st, 'title', { placeholder: t('grafik başlığı') }),
-      h('label', {}, t('Gerilim Un [V]')), I.num(st, 'Un', { min: '0' }),
+      h('label', {}, t('Gerilim Un [V]')), sinirli('Un', 1e6, true),
       h('label', { title: t('Alt cihaz konumundaki en büyük kısa devre akımı (I"k3)') }, t('Ik maks [kA]')), ikIn('max'),
       h('label', { title: t('En küçük arıza akımı (I"k1min, faz-PE)') }, t('Ik min [kA]')), ikIn('min'),
-      h('label', { title: t('Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)') }, t('Ek pay Δt [s]')), I.num(st, 'dt', { min: '0', step: '0.01' }));
+      h('label', { title: t('Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)') }, t('Ek pay Δt [s]')), sinirli('dt', 60));
     const add = (model, label) => small(label, () => { st.devices.push(newTccDevice(model)); onChange(true); }, { 'data-add': model });
     const impJson = async () => {
       const f = await readText('.json');

@@ -17,7 +17,7 @@ import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum, tcOut } from '../i18n.js';
-import { girilen, sayi } from '../karar.js';
+import { girilen, sayi, alanDenetimi, kararMetni } from '../karar.js';
 import { toOut, todayIso } from '../i18nout.js';
 import { hashStr } from '../light/scenes.js';
 
@@ -566,6 +566,8 @@ function sunView() {
   const out = h('div', { 'data-pvl': 'sun' });
   const render = () => {
     if (SUN_KEYS.some((k) => sayi(st[k]) == null)) { out.replaceChildren(h('div', { style: 'color:var(--unchecked)' }, t('KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)'))); return; }
+    const bad = alanDenetimi([[st.lat, t('Enlem [°]'), -90, 90], [st.lon, t('Boylam [°] (doğu +)'), -180, 180], [st.tz, t('Saat dilimi (UTC+)'), -12, 14], [st.year, t('Yıl'), 1900, 2200], [st.month, t('Ay'), 1, 12], [st.day, t('Gün'), 1, 31], [st.hour, t('Saat'), 0, 24], [st.minute, t('Dakika'), 0, 60]]);
+    if (bad.length) { out.replaceChildren(...bad.map((m) => h('div', { style: 'color:var(--unchecked)' }, `${kararMetni(null)}: ${m}`))); return; }
     try {
       const p = sunPosition({ ...st, second: 0 }, +st.lat, +st.lon);
       const eot = equationOfTime({ ...st, second: 0 });

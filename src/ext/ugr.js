@@ -18,7 +18,7 @@ import { linePath } from '../editor.js';
 import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
-import { sayi } from '../karar.js';
+import { sayi, alanDenetimi } from '../karar.js';
 import { todayIso } from '../i18nout.js';
 import { runSource, runFingerprint, checkRun, runNotes } from '../light/runfp.js';
 import { ensureUid } from '../uid.js';
@@ -148,6 +148,10 @@ function computePoint(P, ids, ring, eyes) {
   const scene = prepareScene(R.instances, types, { MF });
   const eyeH = sayi(P.eyeH); // boş alan 0 m (döşeme) sayılmaz
   if (eyeH == null) throw new Error(t('Göz yüksekliği geçersiz'));
+  // yüzde olarak yazılan ρ (70) ya da eksi tavan yüksekliği arka plan parıltısını büyütür, UGR'yi küçültürdü
+  const ACI = t('Bakış açısı başlangıç / bitiş / adım [°] (bitiş ≤ başlangıç: 0° üzerinden sarar; en çok 720 yön)'), RHO = t('Yansıtma ρ tavan / duvar / zemin');
+  const bad = alanDenetimi([[P.from, ACI, -360, 720], [P.to, ACI, -360, 720], [P.step, ACI, 0, 360, { acik: true }], ...(P.lbMode === 'Lb' || P.lbMode === 'Eind' ? [] : [[P.rc, RHO, 0, 0.95], [P.rw, RHO, 0, 0.95], [P.rf, RHO, 0, 0.95], [P.Hc, t('Tavan yüksekliği [m] (boş: en yüksek armatür)'), 0, 1000, { acik: true, bos: true }]])]);
+  if (bad.length) throw new Error([...new Set(bad)].join('; '));
   let zMax = -Infinity;
   for (const L of scene) zMax = Math.max(zMax, L.z);
   const noArea = types.filter((T) => R.byType.has(T.id)).filter((T) => { const g = luminousGeometry(T); return !(g.L > 0 || g.W > 0 || g.D > 0); });

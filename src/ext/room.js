@@ -24,6 +24,7 @@ import { findBoundary } from '../boundary.js';
 import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep, fmtNum } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 const LAYER = 'E-AYD-ODA';
 const SURF_LAYER = 'E-AYD-HESAP';
@@ -452,6 +453,7 @@ registerAction('roomuf', (ed, app) => {
         return { room, st, uf, lm, err, warnings, n };
       });
       out.replaceChildren(
+        ...alanDenetimi([[P.E, t('Hedef Ē [lx] (lümen yöntemi)'), 0, 1e6, { acik: true }]]).map((m) => h('div', { class: 'bad' }, m)),
         h('table', { class: 'tbl', style: 'font-size:12px' },
           h('tr', {}, ...[t('Oda'), 'A m²', 'hm m', 'k', 'ρ t/d/z', t('ρ̄ duvar'), 'UF', t('Φ lamba lm'), t('Lümen: N / Ē')].map((tt) => h('th', {}, tt))),
           ...rows.map((r) => h('tr', {},

@@ -11,6 +11,7 @@
 import { harmFindings, reportFinding } from './rules/calcfind.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { pctOut } from './i18nout.js';
+import { alanDenetimi } from './karar.js';
 import { csvRow, csvDec } from './csvout.js';
 
 // analyze() iletileri (errors / warnings, yük ve kablo devresi adları) hem diyalogda hem PDF raporunda gösterilir:
@@ -130,8 +131,10 @@ export function fieldErrors(st) {
   const chk = (key, field) => { if (badField(st?.[key], nonNeg)) out.push(tl(N_('{field}: okunamayan ya da negatif değer ("{v}")'), { field, v: String(st[key]) })); };
   if (st?.src !== 'sk') chk('SkQ', 'S"kQ [MVA]');
   chk('RX', 'R/X'); chk('Qc', 'Qc [kVAr]'); chk('p', 'p [%]'); chk('PECR', 'PEC-R');
+  // A yerine mA / kVAr yerine VAr: olanaksız büyük IL TDD'yi, Qc THDv'yi sıfıra indirip uygun gösterirdi
+  for (const [key, field] of [['IL', 'IL [A]'], ['Qc', 'Qc [kVAr]']]) if (num(st?.[key]) > 1e6) out.push(...alanDenetimi([[st[key], field, 0, 1e6]], T));
   // sıfırın anlamı olmayan alanlar: 0 da sessizce 50 Hz / I1 / 1 + PEC-R sayılmaz
-  for (const [key, field] of [['IL', 'IL [A]'], ['f', 'f [Hz]'], ['PLLR', 'PLL-R']]) if (badField(st?.[key], positive)) out.push(tl(N_('{field}: 0\'dan büyük bir sayı olmalı (girilen "{v}")'), { field, v: String(st[key]) }));
+  for (const [key, field] of [['IL', 'IL [A]'], ['f', 'f [Hz]'], ['PLLR', 'PLL-R']]) if (badField(st?.[key], positive) || (key === 'f' && st?.f === '')) out.push(tl(N_('{field}: 0\'dan büyük bir sayı olmalı (girilen "{v}")'), { field, v: String(st[key]) }));
   return out;
 }
 

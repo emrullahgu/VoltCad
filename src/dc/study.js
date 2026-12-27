@@ -7,6 +7,7 @@ import { sizeBattery, cellCount, CHEMS, CHEM_KEYS } from './battery.js';
 import { upsAutonomy, upsRequired } from './ups.js';
 import { ventilation } from './ventilation.js';
 import { t } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 export const DC_STATE_VERSION = 1;
 export const SOURCE_KINDS = { battery: t('Akü'), rectifier: t('Doğrultucu'), custom: t('Elle (kondansatör / motor / diğer)') };
@@ -155,6 +156,16 @@ export function resolveRectifier(s, lookup = () => null) {
   };
 }
 
+const BOS = { bos: true }, ARTI = { acik: true, bos: true };
+/** Kaynak alanlarının girdi hataları (yalnız seçili kipte görünen alanlar; boş alan katalogdan, tipik değerden ya da 0'dan gelir) */
+function sourceErrors(s) {
+  const tau = [[s.tp_s, 'tp [s]', 0, 1e3, ARTI], [s.tau1_s, 'τ1 [s]', 0, 1e3, ARTI], [s.tau2_s, 'τ2 [s]', 0, 1e3, ARTI]];
+  if (s.kind === 'battery') return alanDenetimi([[s.cells, t('Seri hücre/blok sayısı'), 0, 1e4, ARTI], [s.UnB_V, t('Anma gerilimi UnB [V]'), 0, 1e4, BOS], [s.Ri_mOhm, t('Hücre/blok iç direnci Ri [mΩ]'), 0, 1e4, BOS], [s.RBL_ohm, t('Akü dalı iletken direnci RBL [Ω]'), 0, 100, BOS], [s.Rconn_mOhm, t('Hücre bağlantıları toplamı [mΩ]'), 0, 1e6, BOS], [s.RB_ohm, t('RB doğrudan [Ω]'), 0, 1e3, ARTI], ...tau.slice(0, 2)]);
+  if (s.kind !== 'rectifier') return [];
+  const ag = s.zMode === 'direct' ? [] : [[s.SkQ_MVA, t('Şebeke S"kQ [MVA]'), 0, 1e6, ARTI], [s.RXQ, t('Şebeke R/X'), 0, 10], [s.Sr_kVA, t('Trafo Sr [kVA]'), 0, 1e6, ARTI], [s.uk_pct, t('Trafo uk [%]'), 0, 100, ARTI],
+    [s.Pk_W, t('Trafo Pk [W]'), 0, 1e7, BOS], [s.Rc_ohm, t('Komütasyon bobini R [Ω]'), 0, 1e3, BOS], [s.Xc_ohm, t('Komütasyon bobini X [Ω]'), 0, 1e3, BOS]];
+  return alanDenetimi([...ag, [s.UnN_V, t('AC anma gerilimi UnN [V]'), 0, 1e5, BOS], [s.RDBr_ohm, t('DC dalı RDBr [Ω]'), 0, 100, BOS], [s.LDBr_H, t('DC dalı LDBr [H]'), 0, 100, BOS], [s.c, t('Gerilim çarpanı c'), 0.5, 2], [s.f_Hz, t('Frekans [Hz]'), 0, 1000, { acik: true }], [s.kappa, t('κD (Şekil 8) [-]'), 0, 10, ARTI], [s.Ilim_A, t('Akım sınırı Ilim [A]'), 0, 1e6, ARTI], ...tau]);
+}
 export function resolveSource(s, lookup) {
   if (s.kind === 'battery') return resolveBattery(s, lookup);
   if (s.kind === 'rectifier') return resolveRectifier(s, lookup);
@@ -166,11 +177,15 @@ export function resolveSource(s, lookup) {
 /** DC kısa devre + DC ark */
 export function runShortCircuit(st, { lookup = () => null } = {}) {
   const S = normalizeState(st);
-  const sources = S.sc.sources.filter((s) => s.on !== false).map((s) => ({ ...resolveSource(s, lookup), id: s.id }));
+  const sources = S.sc.sources.filter((s) => s.on !== false).map((s) => ({ ...resolveSource(s, lookup), id: s.id, girdi: sourceErrors(s) }));
   const sc = dcShortCircuit({ sources, UnDC_V: numOr(S.sc.UnDC_V), Rc_ohm: numOr(S.sc.Rc_ohm, 0), Tk_s: numOr(S.sc.Tk_s, 1) });
   const issues = [];
   const add = (code, severity, text, data = {}) => issues.push({ code, severity, text, data });
   for (const e of sc.errors) add('DC.SC.INPUT', 'error', e);
+  for (const e of alanDenetimi([[S.sc.Rc_ohm, t('Ortak dal direnci Rc [Ω]'), 0, 1e3, BOS], [S.sc.Tk_s, t('Joule integrali süresi Tk [s]'), 0, 100, { acik: true }], [S.sc.Icu_kA, t('Koruma DC kesme kapasitesi [kA]'), 0, 1000, ARTI]])) add('DC.SC.INPUT', 'error', e);
+  const girdiArk = S.arc.on ? alanDenetimi([[S.arc.T_s, t('Ark süresi T [s]'), 0, 60, BOS], ...(S.arc.box ? [[S.arc.boxFactor, t('Muhafaza çarpanı'), 1, 20]] : [])]) : [];
+  for (const e of girdiArk) add('DC.ARC.INPUT', 'warning', e);
+  if (S.arc.on) for (const e of alanDenetimi([[S.arc.thresholdCal, t('Kullanıcı eşiği [cal/cm²]'), 0, 1e4, ARTI]])) add('DC.ARC.INPUT', 'warning', e);
   for (const w of sc.warnings) add('DC.SC.APPROX', 'info', w);
   for (const w of sc.total.notes || []) add('DC.SC.RC', 'warning', w); // Rc kabulleri: pencerede ve raporda
   let arc = null;
@@ -181,7 +196,7 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
     else if (T.IkMax / 1000 > Icu) add('DC.SC.ICU', 'warning', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA\'ya kadar çıkabilir (ip = {ip} kA)', { Ik: (T.Ik / 1000).toFixed(2), Icu, IkMax: (T.IkMax / 1000).toFixed(2), ip: (T.ip / 1000).toFixed(2) }), { Ik: T.Ik, IkMax: T.IkMax, Icu });
     else if (T.ip / 1000 > Icu) add('DC.SC.IP', 'warning', t('Tepe akım ip = {ip} kA, kesme kapasitesi {Icu} kA\'yı aşıyor (Ik uygun) — cihazın DC tepe dayanımını üretici verisiyle denetleyin', { ip: (T.ip / 1000).toFixed(2), Icu }), { ip: T.ip, Icu });
   }
-  if (S.arc.on) {
+  if (S.arc.on && !girdiArk.length) {
     const basis = S.arc.basis;
     const Ibf_kA = basis === 'manual' ? numOr(S.arc.Ibf_kA) : T?.ok ? (basis === 'ip' ? T.ip : T.Ik) / 1000 : null;
     if (!(Ibf_kA > 0)) add('DC.ARC.INPUT', 'warning', t('DC ark: Ibf yok (kısa devre hesaplanamadı ya da elle girilmedi)'));
@@ -212,8 +227,10 @@ export function runBattery(st, { lookup = () => null } = {}) {
   const table = Array.isArray(B.table) && B.table.length >= 2 ? B.table : d.discharge?.length >= 2 ? d.discharge : null;
   const Cref = table === B.table ? numOr(B.Cref_Ah, 100) : numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
   const sizes = Array.isArray(B.sizes) ? B.sizes : [];
+  const girdi = alanDenetimi([[B.n, t('Hücre sayısı n'), 1, 1e4, BOS], [B.T_C, t('En düşük elektrolit sıcaklığı [°C]'), -60, 80, BOS], [B.Tt, t('Sıcaklık çarpanı Tt'), 0, 100, ARTI]]);
   const batt = sizeBattery({ chem, periods: B.periods, random: B.random && B.random.A !== '' && +B.random.A !== 0 ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
     T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n });
+  if (girdi.length) { batt.ok = false; batt.errors.push(...girdi); }
   batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
   if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);
   else {

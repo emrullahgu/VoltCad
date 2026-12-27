@@ -6,7 +6,7 @@
 //   LPD, GUCYOGUNLUGU, GÜÇYOĞUNLUĞU                          hesap sonuçlarının LPD listesi
 // Kalıcılık: proje verisi extData('lightenergy') (.vcad). Armatür gücü GUC, sürücü SURUCU özniteliğinde (DWG/DXF ile taşınır).
 // FOTOMETRİ sonucu registerLightResultHook ile alınır → LPD hesaplanır ve saklanır. Kural paketi 'aydinlatma-enerji'.
-import { kararImi, kararMetni } from '../karar.js';
+import { alanDenetimi, geriAl, kararImi, kararMetni } from '../karar.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
@@ -464,7 +464,7 @@ export function openLeniDialog() {
         const fw = lampSetFlux(ty.ph, ty.lampSet ?? 0).watt;
         const d = S.typeDrv[ty.id] || {};
         return h('tr', {}, h('td', {}, ty.id), h('td', {}, ty.ph?.info?.lumName || ty.file || ''), h('td', {}, fw > 0 ? fmtTr(fw, 1) : '—'),
-          h('td', {}, h('input', { value: S.typeP[ty.id] ?? '', placeholder: fw > 0 ? t('dosya') : t('gerekli'), style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (v === '') delete S.typeP[ty.id]; else S.typeP[ty.id] = v; save(); } })),
+          h('td', {}, h('input', { value: S.typeP[ty.id] ?? '', placeholder: fw > 0 ? t('dosya') : t('gerekli'), style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (String(e.target.value).trim() && !(v !== '' && v >= 0 && v <= 1e5)) { geriAl(e.target, S.typeP[ty.id], H.toast, 'P [W]'); return; } if (v === '') delete S.typeP[ty.id]; else S.typeP[ty.id] = v; save(); } })),
           h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete S.typeDrv[ty.id]; else S.typeDrv[ty.id] = { d: v, n: d.n || 1 }; save(); } },
             h('option', { value: '', selected: !d.d }, t('(yok)')), ...S.drivers.map((x) => h('option', { value: x.id, selected: d.d === x.id }, x.id)))),
           h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = Math.max(1, Math.min(64, Math.round(+num(e.target.value) || 1))); if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
@@ -503,9 +503,9 @@ export function openLeniDialog() {
           h('label', {}, t('Darbe tablosu üretici / ölçüm verisinden (aşım = hata)')),
           h('input', { type: 'checkbox', checked: !!S.inrush.pulseUser, onchange: (e) => { S.inrush.pulseUser = e.target.checked; save(); } }),
           h('label', {}, t('Uyarı eşiği (oran, 0–1)')),
-          h('input', { value: cfg.warn, style: 'width:60px', onchange: (e) => { S.inrush.warn = num(e.target.value); save(); } }),
+          h('input', { value: cfg.warn, style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (alanDenetimi([[v, 'warn', 0, 1, { acik: true }]]).length) { geriAl(e.target, cfg.warn, H.toast, 'warn'); return; } S.inrush.warn = v; save(); } }),
           h('label', {}, t('GUC karşılaştırma toleransı (oran)')),
-          h('input', { value: S.tol, style: 'width:60px', onchange: (e) => { const v = num(e.target.value); S.tol = v > 0 && v < 1 ? v : 0.05; save(); } })));
+          h('input', { value: S.tol, style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (!(v > 0 && v < 1)) { geriAl(e.target, S.tol, H.toast, 'tol'); return; } S.tol = v; save(); } })));
     };
     // --- tablolar (JSON)
     const renderTables = () => {

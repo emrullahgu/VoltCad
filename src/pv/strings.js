@@ -20,7 +20,7 @@
 import { perMppt } from './schema.js';
 
 import { t, tOut, N_, numLocale, fmtNum } from '../i18n.js';
-import { birlesik } from '../karar.js';
+import { birlesik, alanDenetimi } from '../karar.js';
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır; metin çoğaltılmaz) */
 export const REFS = {
   std: t('IEC 62548-1:2023 (FV diziler — tasarım gereklilikleri; IEC 62548:2016 yerine)'),
@@ -277,6 +277,11 @@ export function checkDesign(design = {}) {
     missing.add(t('evirici sayısı'));
     add('PV.DCAC', null, 'unchecked', null, null, null, '', t('Evirici sayısı girilmemiş: toplam güç ve akımlar 1 evirici için hesaplandı, onaylanmadı'), REFS.dcac);
   }
+  // yazılmış ama kullanılamayan değer "otomatik" sayılıp onaylanmaz
+  const ISTEGE = { bos: true }, girdi = (code, a, clause) => alanDenetimi([a]).forEach((m) => { missing.add(a[1]); add(code, null, 'unchecked', null, null, null, '', m, clause); });
+  girdi('PV.REV', [design.parallelGroup, t('Ortak bara paralel string sayısı'), 1, 1e4, ISTEGE], REFS.mppt);
+  if (!Array.isArray(design.config?.mppts) || !design.config.mppts.length) girdi('PV.MPPT', [design.config?.mpptsUsed, t('Kullanılan MPPT'), 1, 1000, ISTEGE], REFS.mppt);
+  girdi('PV.DCAC', [design.opts?.dcacMin, t('DC/AC oranı alt / üst'), 0, 10, { acik: true }], REFS.dcac); girdi('PV.DCAC', [design.opts?.dcacMax, t('DC/AC oranı alt / üst'), 0, 10, { acik: true }], REFS.dcac);
   const rev = [];
   d.config.mppts.forEach((m, i) => {
     if (!(m.np > 0 && m.ns > 0)) return;

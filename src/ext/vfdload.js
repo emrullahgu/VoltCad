@@ -9,6 +9,7 @@ import { vfdRows, setVfd, setVfdField, vfdSummary, vfdCsv, VFD_FROM } from '../n
 import { VFD_DEFAULTS } from '../net/model.js';
 import { BUILTIN_SPECTRA } from '../net/harmflow.js';
 import { t } from '../i18n.js';
+import { geriAl } from '../karar.js';
 
 const KEY = 'vfdload';
 let panelEl = null;
@@ -66,7 +67,7 @@ export function render(el) {
       td(`${r.key} ${r.desc}`), td(f(r.P, 2), true), td(r.phase || '—'),
       h('td', {}, h('label', { class: 'chk', title: on ? VFD_FROM[r.vfd.from] : r.conflict ? t('Yük türü frekans çevirici ama kalkış yöntemi farklı') : '' },
         h('input', { type: 'checkbox', checked: on, onchange: (e) => { setVfd(c, e.target.checked); rerender(); } }), on ? (r.vfd.from === 'start' ? t('kalkış') : t('yük türü')) : '')),
-      td(h('input', { type: 'number', step: '0.01', min: '0.05', max: '1', value: c.pfIn == null ? '' : String(c.pfIn), placeholder: String(VFD_DEFAULTS.pfIn), style: 'width:56px', disabled: !on, onchange: (e) => { setVfdField(c, 'pfIn', e.target.value); rerender(); } })),
+      td(h('input', { type: 'number', step: '0.01', min: '0.05', max: '1', value: c.pfIn == null ? '' : String(c.pfIn), placeholder: String(VFD_DEFAULTS.pfIn), style: 'width:56px', disabled: !on, onchange: (e) => { const v = e.target.value, eski = c.pfIn; setVfdField(c, 'pfIn', v); if (v.trim() !== '' && c.pfIn == null) { if (eski != null) c.pfIn = eski; geriAl(e.target, eski, H.toast, 'cos φ'); return; } rerender(); } })),
       h('td', {}, h('select', { disabled: !on, onchange: (e) => { setVfdField(c, 'vfdSpec', e.target.value); rerender(); } },
         ...specOpts.map(([v, l]) => h('option', { value: v, selected: String(c.vfdSpec ?? '') === v }, l)))),
       td(r.conflict ? t('⚠ kalkış yöntemi çelişkili') : r.suggested ? t('öneri: VFD olabilir') : '', false, { class: r.conflict ? 'bad' : 'muted' }));

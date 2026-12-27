@@ -67,8 +67,9 @@ export function computeAll(ctx = {}) {
   const capIn = { price: st.toc.price !== '' && st.toc.price != null ? st.toc.price : st.price, years: st.toc.years, rate: st.toc.rate, T: net.lf.T, LLF: net.lf.LLF, Tenergized: +st.Tenergized > 0 ? +st.Tenergized : net.lf.T };
   const sel = loadKVA > 0 ? selectTransformer({ loadKVA, diversity: s.diversity, reserve: s.reserve, maxLoading: s.maxLoading, n: s.n, redundant: s.redundant, criterion: s.criterion, alternatives: st.alternatives, cap: capIn, tiers: tiers.rows }) : null;
   // TOC karşılaştırması (alternatifler)
-  const Sload = +st.toc.beta > 0 ? null : (loadKVA > 0 ? loadKVA * (+s.diversity > 0 ? Math.min(1, +s.diversity) : 1) / Math.max(1, Math.round(+s.n || 1)) : null);
-  const cmp = st.alternatives.length ? compareAlternatives(st.alternatives, { ...capIn, beta: +st.toc.beta > 0 ? +st.toc.beta : 1, Sload, tiers: tiers.rows.length ? tiers.rows : null }) : null;
+  const betaElle = String(st.toc.beta ?? '').trim() !== ''; // yazılmış ama geçersiz β yükten bulunanla değiştirilmez (compareAlternatives bildirir)
+  const Sload = betaElle ? null : (loadKVA > 0 ? loadKVA * (+s.diversity > 0 ? Math.min(1, +s.diversity) : 1) / Math.max(1, Math.round(+s.n || 1)) : null);
+  const cmp = st.alternatives.length ? compareAlternatives(st.alternatives, { ...capIn, beta: betaElle ? st.toc.beta : 1, Sload, tiers: tiers.rows.length ? tiers.rows : null }) : null;
   // mevcut trafo (kaynak tanımı)
   let cur = null;
   if (+source?.Sr > 0) {

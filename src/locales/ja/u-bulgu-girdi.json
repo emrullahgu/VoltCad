@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan}: 値が入力されていません",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan}: {alt} … {ust} の範囲でなければなりません（入力値: \"{v}\"）",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan}: \"{v}\" は受け付けられませんでした（数値でないか、欄の範囲外です）。以前の値を保持しました。",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — {v} で計算しました",
+  "Kullanılan MPPT": "使用MPPT",
+  "Yatırım birim maliyeti": "投資単価",
+  "Girilen değer olanaksız: bara hesaplanmadı": "入力値があり得ない値です: 母線は計算されていません",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "ARKPARLAMAウィンドウで欄の値と単位を修正してください"
+}

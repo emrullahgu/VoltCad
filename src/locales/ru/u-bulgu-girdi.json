@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan}: значение не введено",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan}: значение должно быть в диапазоне {alt} … {ust} (введено: \"{v}\")",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan}: \"{v}\" не принято (не число или вне допустимых пределов поля). Прежнее значение сохранено.",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — рассчитано со значением {v}",
+  "Kullanılan MPPT": "Используемые MPPT",
+  "Yatırım birim maliyeti": "Удельные инвестиционные затраты",
+  "Girilen değer olanaksız: bara hesaplanmadı": "Введено невозможное значение: шина не рассчитана",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "Исправьте значение и единицу поля в окне ARKPARLAMA"
+}

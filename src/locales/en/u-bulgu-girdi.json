@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan}: no value entered",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan}: must be in the range {alt} … {ust} (entered: \"{v}\")",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan}: \"{v}\" was not accepted (not a number or outside the limits of the field). The previous value was kept.",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — calculated with {v}",
+  "Kullanılan MPPT": "MPPTs used",
+  "Yatırım birim maliyeti": "Unit investment cost",
+  "Girilen değer olanaksız: bara hesaplanmadı": "Entered value is impossible: bus not calculated",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "Correct the value and unit of the field in the ARKPARLAMA window"
+}

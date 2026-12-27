@@ -13,6 +13,7 @@ import { advice, busFinding, thermalAnalysis, fillDefaults as thermalDefaults } 
 import { modelFromAnalysis, collisions25d, deviceHeights, lossExtras, heatDensity } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
 import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
+import { alanDenetimi } from './karar.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
 import { isMccbRow } from './selectivity.js';
 
@@ -747,6 +748,20 @@ export const FINDING_CODES = {
 };
 const F = (code, message, o = {}) => ({ code, severity: o.severity || FINDING_CODES[code]?.severity || 'warning', clause: o.clause || FINDING_CODES[code]?.clause || '', fix: FINDING_CODES[code]?.fix || null, message, ...o.extra ? { data: o.extra } : {} });
 
+/** Yerleşim ve anma değeri alanlarının girdi hataları: [bulgu kodu, ileti] (varsayılanla sürdürülen denetim "sorun yok" denmesin) */
+export function cabinetInputErrors(cab, rating = null) {
+  const s = cab.settings, bos = { acik: true, bos: true };
+  const list = [
+    ['PANO.YEDEK', s.reserve, t('Ray yedek payı'), 0, 0.9], ['PANO.YERLESIM', s.groupGap, t('Gruplar arası boşluk [mm]'), 0, 1e4], ['PANO.YERLESIM', s.rows, t('En çok ray sayısı'), 0, 1000, { bos: true }],
+    ['PANO.KANAL', s.fillWarn, t('Kanal doluluk uyarı / sınır'), 0, 1], ['PANO.KANAL', s.fillMax, t('Kanal doluluk sınırı'), 0, 1],
+    ['PANO.DERINLIK', s.plateOffset, t('Plaka ofseti [mm]'), 0, 5000], ['PANO.DERINLIK', s.doorGap, t('Kapı boşluğu [mm]'), 0, 5000], ['PANO.DERINLIK', s.doorDevGap, t('Kapı cihazı boşluğu [mm]'), 0, 5000],
+    ...(cab.door || []).map((x) => ['PANO.DERINLIK', x.D, `${x.tag || x.name || '?'}, ${t('D (içeri)')}`, 0, 5000, { acik: true }]),
+    ...(rating ? [['PANO.INA', rating.InA, 'InA [A]', 0, 1e5, bos], ['PANO.INA', rating.busIn, t('Ana bara anma akımı [A]'), 0, 1e5, bos], ['PANO.INA', rating.rdf, t('RDF elle'), 0, 1, bos],
+      ['PANO.ICW', rating.Icw, 'Icw [kA]', 0, 1000, bos], ...(+rating.Icw > 0 ? [['PANO.ICW', rating.tcw, 'tcw [s]', 0, 60, { acik: true }]] : []), ['PANO.ICW', rating.Ipk, 'Ipk [kA]', 0, 1000, bos], ['PANO.ICW', rating.Icc, 'Icc [kA]', 0, 1000, bos]] : []),
+  ];
+  return list.flatMap(([code, ...a]) => alanDenetimi([a]).map((m) => [code, m]));
+}
+
 /**
  * Panonun tam yerleşim analizi.
  * @param {{pn, res, cab, lookup?, enclosures?, ducts?, thermalSt?}} input
@@ -841,6 +856,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   if (barText) findings.push(F('PANO.ISI', barText, { severity: thermal.bus.pass === false ? 'error' : 'unchecked' }));
   const hot = (thermal?.devices || []).filter((d) => d.ok === false);
   if (hot.length) findings.push(F('PANO.ISI.CIHAZ', tn('{n} cihazın üst kenarı yüksekliğinde iç hava sınırı aşıyor: {list} > {tlim} °C', hot.length, { list: hot.slice(0, 6).map((d) => `${d.tag} ${fmtN(d.T, 1)} °C (${fmtN(d.zTop, 0)} mm)`).join(', ') + (hot.length > 6 ? '…' : ''), tlim: fmtN(hot[0].Tlim, 1) }), { extra: { keys: hot.map((d) => d.key) } }));
+  for (const [code, m] of cabinetInputErrors(cab, pn && res ? panelRating(pn) : null)) findings.push(F(code, m, { severity: 'unchecked' }));
   for (const f of findings) if (!SEV[f.severity]) f.severity = 'warning';
   return { cab, pn: pn || null, enc, encRec, selection, devices, layout, pack, clashes, fill, depth, rating, thermal, findings, ductH, ductV, railRec, clashes25, model25, heat };
 }

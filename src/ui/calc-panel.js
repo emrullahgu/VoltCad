@@ -10,6 +10,7 @@ import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
 import { ensureUid } from '../uid.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
+import { alanDenetimi, kararMetni } from '../karar.js';
 import { isolateLtr } from './bidi.js';
 import { noteHeight } from '../schemsize.js';
 import { t, tn, tOut, fmtNum, fmtNumOut, numLocale, tc } from '../i18n.js';
@@ -30,6 +31,8 @@ const doc = proxy(() => H().modelDoc);
 
 // Üç sonuçlu yargı: eksik / geçersiz girdide yeşil ya da kırmızı değil, kehribar "kontrol edilemedi" (eksik girdinin adıyla)
 const unkEl = (missing) => h('span', { style: 'color:var(--unchecked)', 'data-verdict': 'unchecked' }, uncheckedText(missing));
+/** Yazılmış ama kullanılmayan alanların iletileri (alanDenetimi), her biri ayrı satır */
+const badEls = (alanlar) => alanDenetimi(alanlar).map((m) => h('div', { style: 'color:var(--unchecked)', 'data-verdict': 'unchecked' }, `${kararMetni(null)}: ${m}`));
 const missOf = (list) => list.filter(([, ok]) => !ok).map(([n]) => n);
 /** 0 < v ≤ max: max olabilirlik sınırıdır (program ölçütü, standart değeri değildir); üstü birim / yazım hatası sayılır */
 const inMax = (v, max) => posOf(v) != null && +v <= max;
@@ -81,6 +84,8 @@ export function renderCalc() {
   const uIn = inp('U');
   const lIn = inp('L');
   const fromSel = h('button', { class: 'btn small', title: t('Seçili çizgi/polyline/yay uzunluklarının toplamı (çizim birimi → metre)'), onclick: () => {
+    const bad = alanDenetimi([[st.extra, t('Güzergâh payı [%]'), 0, 1000]]); // eksi pay boyu (ve %e değerini) küçültürdü
+    if (bad.length) { toast(bad[0], true); return; }
     const r = selectionLengthM();
     if (!r) { noRoute(editor.sel); return; }
     st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
@@ -173,6 +178,10 @@ function renderComp() {
         tb.append(body); out.push(h('div', {}, `Sk = ${fmt(Sk, 2)} MVA${+st.Sk > 0 ? '' : ' ' + t('(trafo: Sr·100/uk, şebeke empedansı ihmal)')}`), tb);
       }
     }
+    const bos = { acik: true, bos: true }, yarim = (v) => (String(v ?? '').trim() ? { acik: true } : bos); // trafo verisi yarım kalırsa rezonans denetimi sessizce atlanmaz
+    out.push(...badEls([[st.round, t('Birim adım yuvarlama [kVAr]'), 0, 1000], [st.Sk, t('Bara kısa devre gücü Sk [MVA] (boş: trafodan)'), 0, 1e6, bos],
+      [st.Sr, 'Trafo Sr [kVA]', 0, 1e6, yarim(st.uk)], [st.uk, 'uk [%]', 0, 100, yarim(st.Sr)], ...(p > 0 ? [[st.Ur, 'Ur [V]', 0, 1e5, bos]] : []), [st.Wa, 'Wa', 0, 1e12, { bos: !String(`${st.Wri ?? ''}${st.Wrc ?? ''}`).trim(), acik: true }],
+      ...(st.Wa !== '' ? [] : [[st.Wri, 'Wri', 0, 1e12, { bos: true }], [st.Wrc, 'Wrc', 0, 1e12, { bos: true }]])]));
     if (det) {
       out.push(h('div', {}, t('Reaktör p = %{p}: fr = 50/√p = {fr} Hz (h = {hr}), kondansatör gerilimi Uc = Un/(1−p) = ', { p: fmt(p, 2), fr: fmt(det.fr, 1), hr: fmt(det.hr, 2) }), h('span', { class: !posOf(st.Ur) ? '' : det.ok ? 'ok' : 'bad' }, `${fmt(det.Uc, 1)} V${+st.Ur > 0 ? (det.ok ? ` ≤ Ur ${fmt(st.Ur, 0)} V` : ` > Ur ${fmt(st.Ur, 0)} V — ` + t('daha yüksek anma gerilimli kondansatör seçin')) : ''}`)));
       if (+st.Ur > 0 && plan) out.push(h('div', {}, t('Etiket gücü (Ur\'de) ihtiyacı: her kademe için Qr = Q·(1−p)·(Ur/Un)² → {steps} kVAr', { steps: plan.steps.map((q) => fmt(q * (1 - p / 100) * (+st.Ur / (+st.Un || 400)) ** 2, 2)).join(' / ') })));
@@ -193,6 +202,8 @@ function renderSc() {
     h('label', {}, t('OG S"kQ [MVA] (0 = sonsuz)')), inp('Ssc'), h('label', {}, 'cmax'), cSel, h('label', {}, t('Kablo L [m] (0 = bara)')), inp('L'), h('label', {}, t('Kablo S [mm²] (Cu)')), inp('S'));
   function upd() {
     if (posOf(st.U) == null) { show(res, h('div', {}, unkEl(['U']))); return; }
+    const bad = badEls([[st.U, 'U [V]', 0, 1e6], [st.Pk, t('PkrT [kW] (0 = R ihmal)'), 0, 1e5], [st.Ssc, t('OG S"kQ [MVA] (0 = sonsuz)'), 0, 1e6], [st.L, t('Kablo L [m] (0 = bara)'), 0, 1e6], [st.S, t('Kablo S [mm²] (Cu)'), 0, 1e4, { acik: +st.L > 0 }]]);
+    if (bad.length) { show(res, ...bad); return; }
     const c = st.c ?? 1.1, U = +st.U;
     const Q = networkZ({ SkQ: st.Ssc, Un: U, c: CQ_MV });
     const T = transformerZ({ Sr: st.Sn, uk: st.uk, Pk: st.Pk, Ur: U, cmax: c });

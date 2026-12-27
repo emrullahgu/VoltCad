@@ -24,6 +24,7 @@ import { pvlStore, computeLayout, layoutGap } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
 import { t, tOut, N_, parseNum } from '../i18n.js';
 import { pctOut, todayIso } from '../i18nout.js';
+import { alanDenetimi } from '../karar.js';
 
 const KEY = 'pvyield';
 const VERSION = 1;
@@ -79,6 +80,17 @@ const weatherSets = () => { try { return pvwStore().sets || []; } catch { return
  */
 export function buildInputs(s = yieldStore()) {
   const notes = [];
+  // yalnız seçili modelde görünen alanlar; olanaksız değer varsayılana dönüp verim sonucuna karışmaz
+  const bos = { bos: true }, T0 = s.temp || {}, Sh = s.losses?.shading || {};
+  const bad = alanDenetimi([
+    ...(s.source === 'design' ? [] : [[s.simple?.Pdc_kWp, t('DC kurulu güç [kWp]'), 0, 1e6, { acik: true }], [s.simple?.Pac_kW, t('AC güç [kW]'), 0, 1e6, { acik: true }], [s.simple?.gammaPmp_pct, 'γ Pmp [%/K]', -2, 1, bos], [s.simple?.etaNom_pct, t('Evirici anma verimi [%]'), 0, 100, { acik: true, bos: true }]]),
+    ...(T0.model === 'faiman' ? [[T0.u0, 'U0 [W/m²K]', 0, 200, { acik: true }], [T0.u1, 'U1 [W·s/m³K]', 0, 100]] : T0.model === 'pvsyst' && !T0.mount ? [[T0.uc, 'Uc [W/m²K]', 0, 200, { acik: true }], [T0.uv, 'Uv [W·s/m³K]', 0, 100]] : T0.model === 'noct' ? [[T0.noct, 'NOCT [°C]', 20, 100]] : []),
+    [T0.constTair, t('Sabit hava sıcaklığı [°C] (veride sıcaklık yoksa)'), -60, 60, bos], [s.dc?.gamma, t('γ (PVWatts) [1/K] (boş: katalog)'), -0.02, 0.01, bos],
+    [s.inv?.etaNom, t('Evirici verimi [%] (PVWatts / sabit; boş: katalog)'), 0, 100, { acik: true, bos: true }], [s.inv?.Pthresh_W, t('Başlama eşiği [W] (evirici başına)'), 0, 1e6, bos], [s.inv?.nightLoss_W, t('Gece tüketimi [W] (evirici başına)'), 0, 1e5, bos],
+    [s.losses?.year, t('Benzetim yılı'), 1, 100], [s.self?.exportLimit_kW, t('İhracat sınırı [kW] (boş: yok)'), 0, 1e6, bos],
+    ...(s.losses?.shadingOn && !s.losses.shadingFromLayout ? [[Sh.nRows, t('Sıra sayısı'), 1, 1e5, bos]] : []), ...(s.losses?.shadingOn && Sh.mode === 'bypass' ? [[Sh.nBlocks, t('Eğim yönünde baypas bloğu sayısı'), 1, 100]] : []),
+  ]);
+  if (bad.length) throw new Error(bad.join('; '));
   const W = getWeather(s.weatherId ? { id: s.weatherId } : {});
   if (!W?.weather) throw new Error(t('İklim verisi yok — önce IKLIMVERISI komutuyla EPW / PVGIS / CSV yükleyin'));
   // sistem

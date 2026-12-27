@@ -30,6 +30,7 @@ import { VD_REFS } from '../net/loadflow.js';
 import { describe, applyOps as opsApply } from '../ops.js';
 import * as CAT from './catalog.js';
 import { t, tc } from '../i18n.js';
+import { geriAl } from '../karar.js';
 
 const FAV_KEY = 'voltcad.agtasarim.fav';
 let fallback = null;
@@ -321,8 +322,17 @@ async function wizardDialog() {
   const f2 = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   return sized(H, 'min(1100px, 98vw)', (f, resolve, close) => {
     const body = h('div', {});
-    const set = (fn) => { fn(W); W = normalizeWizard(W); dimRes = null; report = null; render(); };
-    const numIn = (value, onchange, w = '70px', attrs = {}) => h('input', { type: 'number', step: 'any', value: value == null ? '' : String(value), style: `width:${w}`, onchange: (e) => onchange(e.target.value === '' ? null : +e.target.value), ...attrs });
+    let sayiYaz = null; // sayı alanı denetimi (numIn): false → değer reddedildi
+    const set = (fn) => { fn(W); if (sayiYaz && !sayiYaz()) { sayiYaz = false; return; } W = normalizeWizard(W); dimRes = null; report = null; render(); };
+    const numIn = (value, onchange, w = '70px', attrs = {}) => h('input', { type: 'number', step: 'any', value: value == null ? '' : String(value), style: `width:${w}`, onchange: (e) => {
+      // düzenleyicinin değiştireceği (sınır dışı) sayı yazılmaz: eski değer kalır ve bildirilir
+      const once = structuredClone(W);
+      sayiYaz = () => JSON.stringify(W) === JSON.stringify(normalizeWizard(structuredClone(W)));
+      onchange(e.target.value === '' ? null : +e.target.value);
+      const red = sayiYaz === false || Math.abs(+e.target.value) > 1e6; // üstü birim hatasıdır
+      sayiYaz = null;
+      if (red) { W = once; geriAl(e.target, value, getHost().toast); render(); }
+    }, ...attrs });
     const txtIn = (value, onchange, w = '110px') => h('input', { type: 'text', value: value ?? '', style: `width:${w}`, onchange: (e) => onchange(e.target.value) });
     const sel = (value, opts, onchange, attrs = {}) => h('select', { onchange: (e) => onchange(e.target.value), ...attrs }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l)));
     const row = (label, ...k) => h('tr', {}, h('td', {}, label), h('td', {}, ...k));

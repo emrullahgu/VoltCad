@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan}：未输入值",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan}：必须在 {alt} … {ust} 范围内（输入值：\"{v}\"）",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan}：未接受\"{v}\"（不是数字或超出该字段的限值）。已保留原值。",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — 按 {v} 计算",
+  "Kullanılan MPPT": "使用的 MPPT",
+  "Yatırım birim maliyeti": "单位投资成本",
+  "Girilen değer olanaksız: bara hesaplanmadı": "输入值不可能：未计算母线",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "请在 ARKPARLAMA 窗口中更正该字段的值和单位"
+}
