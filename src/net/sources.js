@@ -19,6 +19,7 @@
 import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor, HOURS_YEAR } from '../losses.js';
 import { t, numLocale, localeNum, brokenDigits } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 export const REFS = {
   pei: t('IEC TS 60076-20:2017 (PEI tanımı, kayıp kapitalizasyonu yaklaşımı); AB Komisyon Tüzüğü 548/2014 Ek I, 2019/1783 ile değişik'),
@@ -145,12 +146,15 @@ export function toc({ price = 0, P0 = 0, Pk = 0 }, { A, B }) {
  */
 export function compareAlternatives(alts, p = {}) {
   const Sload = pos(p.Sload);
+  const errors = alanDenetimi([[p.years, i18n.t('Değerlendirme süresi [yıl]'), 0, 100, { acik: true }], [p.rate, i18n.t('İskonto oranı [%]'), 0, 100],
+    [p.price, i18n.t('Enerji fiyatı [/kWh]'), 0, 1e6, { bos: true }], ...(Sload ? [] : [[p.beta, i18n.t('Tepe yük oranı β (elle)'), 0, 10, { acik: true, bos: true }]])]);
   const rows = (alts || []).map((a, idx) => {
     const Sr = pos(a.Sr), P0 = pos(a.P0), Pk = pos(a.Pk), price = num(a.price);
     if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sr girilmeli') };
-    // eksik alan 0 sayılırsa verisi olmayan seçenek en ucuz çıkar
-    const miss = [!P0 && 'P0', !Pk && 'Pk', !(price >= 0 && price != null) && t('Fiyat')].filter(Boolean);
-    if (miss.length) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sıralamaya alınmadı, eksik ya da geçersiz: {list}', { list: miss.join(', ') }) };
+    // girilmeyen kayıp ya da fiyat 0 sayılırsa verisi olmayan seçenek en ucuz çıkar
+    const kayip = { acik: true };
+    const bad = [...errors, ...alanDenetimi([[a.Sr, 'Sr [kVA]', 0, 1e6], [a.P0 ?? '', 'P0 [kW]', 0, 1e4, kayip], [a.Pk ?? '', 'Pk [kW]', 0, 1e4, kayip], [a.price ?? '', i18n.t('Fiyat'), 0, 1e9]])];
+    if (bad.length) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sıralamaya alınmadı, eksik ya da geçersiz: {list}', { list: bad.join('; ') }) };
     const beta = Sload ? Sload / Sr : Math.max(0, num(p.beta, 1));
     const cap = capitalization({ ...p, beta });
     const T = toc({ price, P0, Pk }, cap);
@@ -180,6 +184,8 @@ export function selectTransformer(p) {
   const errors = [], warnings = [];
   const load = num(p.loadKVA, NaN);
   if (!(load > 0)) errors.push(t('Yük gücü (kVA) sıfırdan büyük olmalı'));
+  errors.push(...alanDenetimi([[p.diversity, i18n.t('Eşzamanlılık kd'), 0, 1, { acik: true }], [p.reserve, i18n.t('Yedek / büyüme payı [%]'), 0, 1000],
+    [p.maxLoading, i18n.t('En büyük yüklenme βmax [%]'), 0, 200, { acik: true }], [p.n, i18n.t('Paralel trafo sayısı'), 1, 100]]));
   const kd = num(p.diversity, 1) > 0 ? Math.min(1, num(p.diversity, 1)) : 1;
   const reserve = Math.max(0, num(p.reserve, 0)) / 100;
   const bmax = (num(p.maxLoading, 100) > 0 ? num(p.maxLoading, 100) : 100) / 100;
@@ -245,6 +251,14 @@ export function voltageDip(Sstep, Sgen, xd = 0.25) {
  */
 export function sizeGenerator(p) {
   const errors = [], warnings = [];
+  // boş / okunamayan yük satırı listeden sessizce düşerse ve cos φ varsayılana dönerse jeneratör küçük seçilir
+  for (const [i, l] of (p.loads || []).entries()) {
+    const ad = l.name || i18n.t('Yük {n}', { n: i + 1 });
+    errors.push(...alanDenetimi([[l.kW ?? '', `${ad}, kW`, 0, 1e5]]));
+    if (num(l.kW, 0) > 0) errors.push(...alanDenetimi([[l.cos, `${ad}, cos φ`, 0, 1, { acik: true, bos: !!l.motor }], ...(l.motor ? [[l.eta, `${ad}, η`, 0, 1, { acik: true, bos: true }], [l.kst, `${ad}, Ist/In`, 0, 20, { acik: true, bos: true }]] : [])]));
+  }
+  errors.push(...alanDenetimi([[p.diversity, i18n.t('Eşzamanlılık kd'), 0, 1, { acik: true }], [p.maxLoading, i18n.t('Sürekli yüklenme sınırı [%]'), 0, 150, { acik: true }],
+    [p.xd, 'x′d [p.u.]', 0, 2, { acik: true }], [p.dip, i18n.t('İzin verilen gerilim çökmesi [%]'), 0, 99, { acik: true }], [p.startCap, i18n.t('Kalkış kVA kapasitesi [×Sr]'), 0, 20, { acik: true }]]));
   const loads = (p.loads || []).filter((l) => num(l.kW, 0) > 0);
   if (!loads.length) errors.push(t('En az bir yük (kW > 0) girilmeli'));
   const kd = num(p.diversity, 1) > 0 ? Math.min(1, num(p.diversity, 1)) : 1;

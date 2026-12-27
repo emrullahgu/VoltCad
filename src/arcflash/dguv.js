@@ -101,6 +101,7 @@ export function dcDoan(p) {
   if (!(Ibf > 0)) errors.push(t('Ibf pozitif olmalı'));
   if (!(T > 0)) errors.push(t('Ark süresi pozitif olmalı'));
   if (!(D > 0)) errors.push(t('Çalışma mesafesi pozitif olmalı'));
+  else if (D > D_MAX_MM) errors.push(t('Çalışma mesafesi {v} mm olanaksız büyük — birimi (mm) denetleyin', { v: D }));
   if (errors.length) return { ok: false, errors };
   const factor = p.box ? (fin(p.boxFactor) && p.boxFactor > 0 ? +p.boxFactor : 3) : 1;
   const Iarc = 0.5 * Ibf; // kA

@@ -24,7 +24,7 @@
 // AC ≤ 60 Hz, dik (kenar üstü) yerleşim. Ortam / izin verilen bara sıcaklığı düzeltmesi bu modülde
 // Δθ ∝ I^1,7 yaklaşıklığıyla yapılır (bkz. busbarCheck).
 import { lowerFirst, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
-import { sayi } from './karar.js';
+import { sayi, alanDenetimi } from './karar.js';
 import { rowDeviceText, isMccbMain } from './selectivity.js';
 
 // ---------------- Sabitler ----------------
@@ -123,6 +123,9 @@ export const C_SMALL = [[0, 1.0], [0.5, 1.09], [1, 1.19], [1.5, 1.28], [2, 1.37]
 // ---------------- Yardımcılar ----------------
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
+
+/** İsteğe bağlı elle değer: boş bırakılabilir, 0 olamaz (alanDenetimi) */
+const ELLE = { acik: true, bos: true };
 
 /** Doğrusal ara değer (tablo dışında sınır değerine kenetlenir). xs artan sıralı. */
 export function interp1(xs, ys, x) {
@@ -555,7 +558,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   }
   for (let i = 0; i < st.custom.length; i++) {
     const c = st.custom[i];
-    const eksik = sayi(c.W) == null || (c.qty != null && sayi(c.qty) == null); // boş güç / adet 0 W değildir (adet anahtarı olmayan eski satır: 1)
+    const eksik = !((sayi(c.W) ?? -1) >= 0) || (c.qty != null && !((sayi(c.qty) ?? -1) >= 0)); // boş ya da eksi güç / adet 0 W değildir (adet anahtarı olmayan eski satır: 1)
     const q = Math.max(0, num(c.qty, 1)), Pw = Math.max(0, num(c.W, 0));
     rows.push({ key: 'x:' + i, kind: 'custom', label: `${c.name || tOut('Ek kayıp')}${q !== 1 ? ` × ${fmtN(q, 2)}` : ''}`, P: q * Pw, Pcalc: q * Pw, custom: true, idx: i, ...(eksik ? { eksik } : {}) });
   }
@@ -576,9 +579,24 @@ const busAirT = (r, pos) => { const p = String(pos); return p === '0.5' ? r.T05 
 export function thermalAnalysis(pn, res, st, opts = {}) {
   fillDefaults(st);
   const usePanel = st.src !== 'manual' && pn && res;
+  const bus0 = usePanel && st.bus?.on ? st.bus : null;
   if (!usePanel && sayi(st.Pmanual) == null) return { ok: false, errors: [tOut('Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)')], warnings: [], usePanel: false, losses: null, r: null, bus: null };
+  const bad = alanDenetimi([
+    ...(usePanel ? [] : [[st.Pmanual, tOut('Toplam güç kaybı P [W]'), 0, 1e6]]),
+    [st.partitions, tOut('Yatay bölme sayısı'), 0, 100], [st.Ta, tOut('Ortam sıcaklığı Ta [°C]'), -60, 80], [st.Tlim, tOut('Cihaz çevre sıcaklığı sınırı [°C]'), -60, 200],
+    [st.kManual, tOut('k elle'), 0, 100, ELLE], [st.cManual, tOut('c elle'), 0, 100, ELLE], [st.AeManual, tOut('Ae elle [m²]'), 0, 1000, ELLE],
+    ...(st.vent ? [[st.inlet, tOut('Giriş açıklığı [cm²]'), 0, 1e6], [st.outlet, tOut('Çıkış açıklığı [cm²]'), 0, 1e6]] : []),
+    ...(usePanel ? [[st.rdf, tOut('Devre yükleme katsayısı (RDF)'), 0, 1, { acik: true }], [st.Lw, tOut('Pano içi iletken boyu / devre [m]'), 0, 100],
+      [st.LwFeed, tOut('Besleme iletkeni pano içi boyu [m]'), 0, 100], [st.thetaCable, tOut('İletken sıcaklığı θ [°C]'), -60, 250]] : []),
+    ...(bus0 ? [[bus0.L, tOut('Bara boyu [m]'), 0, 100, ELLE], [bus0.kac, tOut('AC direnç katsayısı kac'), 1, 10],
+      [bus0.thetaMax, tOut('İzin verilen bara sıcaklığı [°C]'), 0, 250], [bus0.Itab, tOut('Tablo akımı elle [A]'), 0, 1e5, ELLE]] : []),
+    ...(usePanel ? panelLosses(pn, res, st, 65, opts).rows : []).filter((x) => st.overrides[x.key] && !x.off).flatMap((x) => [
+      [st.overrides[x.key].P, `${x.label}, ${tOut('Elle W')}`, 0, 1e6, { bos: true }],
+      ...(x.kind === 'device' ? [[st.overrides[x.key].Ppole, `${x.label}, Ppol W`, 0, 1e6, ELLE]] : [])]),
+  ], tOut);
+  if (bad.length) return { ok: false, errors: bad, warnings: [], usePanel: !!usePanel, losses: usePanel ? panelLosses(pn, res, st, 65, opts) : null, r: null, bus: null };
   let losses = null, r = null, bus = null, thetaBar = 65;
-  const busOn = usePanel && st.bus?.on;
+  const busOn = !!bus0;
   for (let it = 0; it < 30; it++) {
     losses = usePanel ? panelLosses(pn, res, st, thetaBar, opts) : null;
     const P = usePanel ? losses.total : Math.max(0, num(st.Pmanual, 0));

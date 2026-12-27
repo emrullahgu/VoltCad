@@ -21,6 +21,7 @@ import { checkDesign, normalizeDesign, cellTemps, moduleAt, tempCoeffs } from '.
 
 import { tOut, t, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
+import { alanDenetimi } from '../karar.js';
 export const COMM_VERSION = 1;
 export const COMM_REF = N_('IEC 62446-1:2016+A1:2018 — Kategori 1 test rejimi (madde no. lisanslı metinden doğrulanmalı)');
 export const K_B = 1.380649e-23, Q_E = 1.602176634e-19;
@@ -121,7 +122,7 @@ export function normalizeComm(c = {}) {
   const meta = {};
   for (const [k] of META_FIELDS) if (o.meta?.[k] != null && str(o.meta[k])) meta[k] = str(o.meta[k]);
   const usysBasis = Object.prototype.hasOwnProperty.call(USYS_BASIS, o.usysBasis ?? '') ? o.usysBasis : COMM_DEFAULTS.usysBasis;
-  return { cond, usysBasis, tol: tol > 0 ? tol : COMM_DEFAULTS.tol, tolSpread: tolSpread > 0 ? tolSpread : COMM_DEFAULTS.tolSpread, riso: normalizeRiso(o.riso), meta, rows, items };
+  return { cond, usysBasis, tol: tol > 0 && tol < 100 ? tol : COMM_DEFAULTS.tol, tolSpread: tolSpread > 0 && tolSpread < 100 ? tolSpread : COMM_DEFAULTS.tolSpread, riso: normalizeRiso(o.riso), meta, rows, items };
 }
 
 /**
@@ -223,8 +224,11 @@ export function commissioningModel(o = {}) {
   const iso = isoBul || { uMax: null, testV: null, min: null }; // sınır belirlenemedi: hiçbir yalıtım ölçümü onaylanmaz
   if (!isoBul) notes.push(t('Yalıtım direnci sınır tablosunda boş ya da geçersiz değer var: test gerilimi ve en küçük direnç belirlenemedi, yalıtım ölçümleri değerlendirilmedi'));
   notes.push(t('Yalıtım testi sistem gerilimi: {USYS_BASIS} = {Usys} V (dayanak lisanslı metinden doğrulanmalı)', { USYS_BASIS: t(USYS_BASIS[comm.usysBasis]), Usys: f(Usys, 0) }));
+  // %100 ve üstü tolerans her ölçümü onaylardı: geçersiz sayılır (normalizeComm varsayılanı alır)
   const rawTol = numv(o.comm?.tol);
-  if (rawTol != null && !(rawTol > 0)) notes.push(t('Tolerans %{rawTol} geçersiz: varsayılan ±%{tol} kullanıldı', { rawTol: f(rawTol), tol: f(COMM_DEFAULTS.tol) }));
+  for (const [k, alan] of [['n', t('İdeallik çarpanı n')], ['tolSpread', t('Aynı MPPT Voc farkı sınırı [%]')]]) for (const m of alanDenetimi([[k === 'n' ? o.comm?.cond?.n : o.comm?.tolSpread, alan, 0, k === 'n' ? 5 : 99, { acik: true }]])) notes.push(t('{ileti} — {v} ile hesaplandı', { ileti: m, v: f(k === 'n' ? comm.cond.n : comm.tolSpread) }));
+  if (rawTol == null && [null, ''].includes(o.comm?.tol)) notes.push(t('{ileti} — {v} ile hesaplandı', { ileti: alanDenetimi([['', t('Voc / Isc sapma toleransı [%]'), 0, 100]])[0], v: f(comm.tol) }));
+  if (rawTol != null && !(rawTol > 0 && rawTol < 100)) notes.push(t('Tolerans %{rawTol} geçersiz: varsayılan ±%{tol} kullanıldı', { rawTol: f(rawTol), tol: f(COMM_DEFAULTS.tol) }));
   if (!comm.riso.verified) notes.push(t('Yalıtım direnci sınırları doğrulanmamış başlangıç değerleridir ({source}) — proje için doğrulayıp işaretleyin', { source: comm.riso.source }));
   const findings = [];
   const strings = list.map((s, idx) => {

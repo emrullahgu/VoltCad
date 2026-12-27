@@ -15,7 +15,7 @@ import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
 import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
-import { sayi } from '../karar.js';
+import { sayi, alanDenetimi } from '../karar.js';
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
 import { runSource, runFingerprint, runInstances, checkRun, runNotes } from '../light/runfp.js';
@@ -314,6 +314,8 @@ function compute(P, ring, ids) {
   let lums = lumsOf(ents, blocks, +P.c0 || 0);
   if (!lums.length) throw new Error(t('Seçilen armatürler çizimde bulunamadı'));
   const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 m (döşeme) sayılmaz
+  const bad = alanDenetimi([[P.c0, t('C0 açı ofseti [°] (tüm armatürler)'), -3600, 3600], [P.Hm, t('Genel montaj yüksekliği (döşemeden) [m] — proje kabulü'), -100, 1000, { bos: true }], [P.wp, t('Çalışma düzlemi yüksekliği [m] — proje kabulü'), -100, 1000, { bos: true }], ...(P.measure && P.measure !== 'Eh' ? [[P.az, t('Ev / Esz yüz yönü [°] (UCS X ekseninden, saat yönü tersine)'), -3600, 3600]] : [])]);
+  if (bad.length) throw new Error(bad.join('; '));
   if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
@@ -568,6 +570,10 @@ function renderCalc() {
     try {
       const hh = +c.h, MF = +c.MF, dx = +c.dx || 0, dy = +c.dy || 0, D = Math.PI / 180;
       if (!(hh > 0)) throw new Error(t('h > 0 olmalı'));
+      // boş kaydırma / eğim 0 sayılırsa nokta armatürün altına düşer ve E olduğundan büyük çıkar
+      const bad = alanDenetimi([[c.h, t('h [m] armatür–hesap noktası'), 0, 1000], [c.dx, t('dx [m] (C0 yönü)'), -1e4, 1e4], [c.dy, t('dy [m] (C90 yönü)'), -1e4, 1e4], [c.tilt, t('Eğim [°] (C0 yönüne)'), -360, 360], [c.roll, t('Yanal eğim [°] (C90 yönüne)'), -360, 360], [c.az, t('Ev / Esz yüz yönü [°]'), -3600, 3600],
+        ...(c.src === 'file' ? [[c.phi, t('Φ [lm] (boş: tip)'), 0, 1e8, { acik: true, bos: true }]] : [[c.I, t('I [cd] (elle)'), 0, 1e8]])]);
+      if (bad.length) throw new Error(bad.join('; '));
       if (!(MF > 0 && MF <= 1)) throw new Error(t('0 < MF ≤ 1 olmalı'));
       let type, src;
       if (c.src === 'file') {

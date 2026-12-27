@@ -22,6 +22,7 @@ import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { ayarYaz } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
@@ -249,7 +250,7 @@ export function renderDyn(el) {
   const st = mdState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); renderDyn(el); refreshRules(); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (e.target.value === '') delete o[k]; else o[k] = +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeMdSettings, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label, def = false) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: o[k] == null ? def : !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
@@ -333,7 +334,7 @@ export function renderFlicker(el) {
   const st = flkState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); renderFlicker(el); refreshRules(); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (e.target.value === '') delete o[k]; else o[k] = +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeFlkSettings, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = /^\d+$/.test(v) && k === 'alpha' ? +v : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);

@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan}: لم يتم إدخال قيمة",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan}: يجب أن تكون القيمة في النطاق {alt} … {ust} (المُدخل: \"{v}\")",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan}: لم تُقبل القيمة \"{v}\" (ليست رقمًا أو خارج حدود الحقل). تم الاحتفاظ بالقيمة السابقة.",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — تم الحساب بالقيمة {v}",
+  "Kullanılan MPPT": "وحدات MPPT المستخدمة",
+  "Yatırım birim maliyeti": "تكلفة الاستثمار للوحدة",
+  "Girilen değer olanaksız: bara hesaplanmadı": "القيمة المُدخلة مستحيلة: لم يُحسب قضيب التوزيع",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "صحّح قيمة الحقل ووحدته في نافذة ARKPARLAMA"
+}

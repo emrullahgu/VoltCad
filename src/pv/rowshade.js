@@ -16,6 +16,7 @@
 import { sunFromSolarTime, sunPosition, declinationOn, winterSolstice } from './sun.js';
 
 import { t, fmtNum } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const angDiff = (a, b) => (((a - b) % 360) + 540) % 360 - 180;
@@ -81,6 +82,8 @@ export function shadingPitch(p = {}) {
   if (!(L > 0)) errors.push(t('Masa derinliği L > 0 olmalı'));
   if (!(tilt >= 0 && tilt < 90)) errors.push(t('Eğim 0…90° aralığında olmalı'));
   if (lat == null || Math.abs(lat) > 90) errors.push(t('Enlem −90…90° aralığında olmalı'));
+  // boş eğim 0°, boş saat 10 / 14 sayılmaz; 24'ten büyük saat örnek dizisini belleği dolduracak kadar uzatırdı
+  errors.push(...alanDenetimi([...(p.tilt === null || p.tilt === '' ? [[p.tilt, t('Eğim β [°]'), 0, 90]] : []), [p.from, t('Başlangıç (güneş saati)'), 0, 24], [p.to, t('Bitiş (güneş saati)'), 0, 24], [p.azimuth, t('Azimut γ [°]'), -360, 360]]));
   const from = fin(p.from) ?? 10, to = fin(p.to) ?? 14;
   if (!(to >= from)) errors.push(t('Bitiş saati başlangıçtan önce olamaz'));
   const time = p.time === 'clock' ? 'clock' : 'solar';

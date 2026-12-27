@@ -27,6 +27,7 @@ import { normalizeDesign } from '../pv/strings.js';
 import { studyStamp } from '../ui/studytab.js';
 import * as CAT from './catalog.js';
 import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
+import { ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
@@ -223,7 +224,7 @@ export function render(el) {
   const st = dgState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); memo = { key: null, val: null }; render(el); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeDg, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (tl) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, tl);
@@ -272,7 +273,7 @@ export function render(el) {
     return h('tr', {},
       td(h('input', { type: 'checkbox', checked: enabled, onchange: (e) => { o.enabled = e.target.checked; rerender(); } }), false),
       td(c.id, false), td(tName(c.label), false, { title: `${REG_KINDS[c.kind]} — ${tData(c.note || '')}` }),
-      td(h('input', { type: 'number', step: 'any', value: val == null ? '' : String(val), placeholder: c.value == null ? t('girilmedi') : String(c.value), style: 'width:60px', onchange: (e) => { o.value = e.target.value === '' ? null : +e.target.value; rerender(); } })),
+      td(h('input', { type: 'number', step: 'any', value: val == null ? '' : String(val), placeholder: c.value == null ? t('girilmedi') : String(c.value), style: 'width:60px', onchange: (e) => { if (alanDenetimi([[e.target.value, c.id, 0, 1e6, { bos: true }]]).length) { geriAl(e.target, val, H.toast, c.id); return; } o.value = e.target.value === '' ? null : +e.target.value; rerender(); } })),
       td(c.unit, false), td(('value' in o && o.value !== c.value) ? t('kullanıcı tanımlı') : (DURUM_TR[c.durum] || c.durum), false), td([tData(c.dayanak), c.madde ? t('md. {madde}', { madde: tData(c.madde) }) : ''].filter(Boolean).join(' — '), false, { style: 'font-size:10px' }));
   });
   const kids = [

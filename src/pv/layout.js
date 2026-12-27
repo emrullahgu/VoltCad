@@ -10,6 +10,7 @@
 import { shadingPitch, tableDims, gcr as gcrOf, limitAngle } from './rowshade.js';
 
 import { t, fmtNum } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 const D2R = Math.PI / 180;
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const EPS = 1e-9;
@@ -176,6 +177,12 @@ export function layoutArray(prm0 = {}) {
     inplane ? ['rowGap', t('Sıra arası boşluk (eğik) [m]')] : ['minAisle', t('En dar sıra arası geçiş [m]')], fin(prm.fireRun) > 0 && ['fireWidth', t('Geçit genişliği [m]')], ['tilt', t('Eğim β [°]')], ['azimuth', t('Azimut γ [°]')]]
     .filter((x) => x && fin(prm[x[0]]) == null).map((x) => x[1]);
   if (bos.length) errors.push(t('Yerleşim yapılamaz, girilmemiş: {list} (pay yoksa 0 yazın)', { list: bos.join(', ') }));
+  // eksi pay 0 m sayılmaz (yerleşim kenar payı olmadan yapılırdı)
+  const IST = { bos: true };
+  errors.push(...alanDenetimi([[prm.setback, t('Sınır kenar payı [m]'), 0, 1e4, IST], [prm.clearance, t('Engel payı [m]'), 0, 1e4, IST], [prm.pathWidth, t('Yol çizgisi genişliği [m]'), 0, 1e4, IST], [prm.tilt, t('Eğim β [°]'), 0, 89, IST],
+    [prm.fireRun, t('Kesintisiz blok en çok [m]'), 0, 1e6, IST], ...(fin(prm.fireRun) > 0 ? [[prm.fireWidth, t('Geçit genişliği [m]'), 0, 1e4, IST]] : []), [prm.tableGap, t('Masa arası boşluk [m]'), 0, 1e4],
+    [prm.gapX, t('Modül arası boşluk x / y [m]'), 0, 100], [prm.gapY, t('Modül arası boşluk x / y [m]'), 0, 100], [prm.nCols, t('Masa: sütun × şerit'), 1, 1e4], [prm.nRows, t('Masa: sütun × şerit'), 1, 100],
+    inplane ? [prm.rowGap, t('Sıra arası boşluk (eğik) [m]'), 0, 1e4, IST] : [prm.minAisle, t('En dar sıra arası geçiş [m]'), 0, 1e4, IST]]));
   if (errors.length) return { ok: false, errors, notes, tables: [], modules: [], rows: [], totals: null };
   const T = tableDims({ length: +mod.length, width: +mod.width }, prm.orient, prm.nCols, prm.nRows, Math.max(0, +prm.gapX || 0), Math.max(0, +prm.gapY || 0));
   const P = rowPitch(prm, T);

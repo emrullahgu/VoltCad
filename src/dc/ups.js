@@ -11,6 +11,7 @@
 // Üreticinin sabit güç tablosu (W/hücre — süre) girilirse özerklik tablodan log–log ara değerle okunur (tercih edilen yol).
 import { CHEMS, unreadable } from './battery.js';
 import { t } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 export const UPS_REF = {
   std: 'IEC 62040-3',
@@ -29,6 +30,7 @@ function base(p) {
   const k = numOr(p.k, ch.peukert), H = numOr(p.H_h, ch.Href);
   const AF = numOr(p.AF, 1), Tt = numOr(p.Tt, 1), strings = Math.max(1, Math.round(numOr(p.strings, 1)));
   errors.push(...unreadable(p, [['eta', 'η'], ['Vend', 'Vend'], ['Vnom', 'Vnom'], ['k', 'k'], ['H_h', 'H [h]'], ['AF', 'AF'], ['Tt', 'Tt'], ['strings', t('Paralel dizi')]]));
+  errors.push(...alanDenetimi([[p.strings, t('Paralel dizi'), 1, 1000, { bos: true }]]).filter(() => Number.isFinite(+p.strings)));
   if (!(P > 0)) errors.push(t('Yük gücü P pozitif olmalı'));
   if (!(eta > 0 && eta <= 1)) errors.push(t('Evirici verimi 0–1 aralığında olmalı'));
   if (!(n > 0)) errors.push(t('Seri hücre sayısı n pozitif olmalı'));

@@ -27,6 +27,7 @@ import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
 import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 const KEY = 'radiosity';
 const LAYER = 'E-AYD-HESAP';
@@ -382,6 +383,8 @@ registerAction('radiosity', (ed, app) => {
       if (busy) return;
       const list = all.filter((r) => chosen.has(String(r.id)));
       if (!list.length) { H.toast(t('Oda seçin'), true); return; }
+      const bad = alanDenetimi([[P.maxSize, t('Yama kenarı [m] (0: otomatik ≤ 0,25 m)'), 0, 100], [P.eps, t('Durma ölçütü ε (ateşlenmemiş akı oranı)'), 1e-6, 0.1], [P.rays, t('Final gather ışın sayısı (nokta başına)'), 16, 1e5]]);
+      if (bad.length) { H.toast(bad.join('; '), true); return; }
       let scene;
       const MF = mfNow();
       try { scene = LC.buildScene(doc, MF).scene; } catch (err) { status.textContent = err.message; status.className = 'bad'; return; }

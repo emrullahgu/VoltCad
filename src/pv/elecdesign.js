@@ -13,7 +13,7 @@ import { earthingResolver } from '../net/protection.js';
 import { panelNet } from '../panel.js';
 
 import { t, tOut, N_ } from '../i18n.js';
-import { birlesik, pozitif, sinir } from '../karar.js';
+import { alanDenetimi, birlesik, pozitif, sinir } from '../karar.js';
 export const ELEC_VERSION = 1;
 export const AC_RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3200];
 export const AC_REFS = {
@@ -109,8 +109,8 @@ export function acSystem(ac, project, net = panelNet()) {
   return { sys: own ?? known ?? 'TN-S', proj: own && known && known !== own ? known : null, Ra: Ra.length === roots.length && Ra.length ? Math.max(...Ra) : null };
 }
 
-/** Bunun altındaki evirici AC gerilimi birim hatası sayılır (program ölçütü, standart değeri değildir) */
-export const VAC_MIN = 100;
+/** Bu aralığın dışındaki evirici AC gerilimi birim hatası sayılır (program ölçütü, standart değeri değildir) */
+export const VAC_MIN = 100, VAC_MAX = 1500;
 
 /** AC kısmı: evirici başına akım, kesici, kablo, gerilim düşümü; toplam ve SPD */
 export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
@@ -130,7 +130,7 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   if (Pnom != null && Pmax != null && Pmax < Pnom) notes.push(t('Evirici en büyük AC gücü ({v} W) anma gücünden ({v2} W) küçük: anma gücü kullanıldı — birimi denetleyin', { v: f(Pmax, 0), v2: f(Pnom, 0) }));
   // Akım, güç ve gerilim birbirini tutmalı: I ≥ P/(√3·U). Tutmuyorsa biri yanlış birimdedir (V / kV, A / kA, W / kW); hiçbir AC sonucu onaylanmaz
   const Ip = Pnom != null ? Pnom / ((ph === 1 ? 1 : Math.sqrt(3)) * Vac) : null;
-  const bad = ph === 3 && VacRec == null && pozitif(ac.U) == null ? t('evirici AC gerilimi girilmemiş') : Vac < VAC_MIN ? t('evirici AC gerilimi {v} V olanaksız — birimi (V / kV) denetleyin', { v: f(Vac) })
+  const bad = ph === 3 && VacRec == null && pozitif(ac.U) == null ? t('evirici AC gerilimi girilmemiş') : Vac < VAC_MIN || Vac > VAC_MAX ? t('evirici AC gerilimi {v} V olanaksız — birimi (V / kV) denetleyin', { v: f(Vac) })
     : Irec != null && Ip != null && Irec < 0.9 * Ip ? t('evirici en büyük AC akımı {v} A, {P} kW ve {U} V ile bağdaşmıyor (en az {v2} A olmalı) — değerleri ve birimlerini denetleyin', { v: f(Irec), P: f(Pnom / 1000), U: f(Vac, 0), v2: f(Ip, 1) }) : null;
   // boş ortam sıcaklığı / devre sayısı varsayılanla doldurulmaz
   const gap = [numv(ac.Tamb) == null && t('ortam sıcaklığı'), !(numv(ac.group) >= 1) && t('gruplanan devre sayısı'), groupBeyondTable(numv(ac.group)) && t('kg (demette > 20 devre)'),
@@ -320,6 +320,14 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     strLen += (sc.L ?? 0) * 2 * m.np * nInv;
     groups.push(g);
   }
+  // yazılmış ama kullanılamayan (eksi, 0, olanaksız) değer "otomatik" / "girilmedi" sayılıp onaylanmaz
+  const SEC = { acik: true, bos: true }, kutu = groups.some((g) => g.combinerUsed);
+  for (const [code, ...a] of [
+    ['PVE.STR.IZ', c.string.Tamb, t('Ortam sıcaklığı [°C]'), -60, 120, SEC], ['PVE.FUSE.WIN', cfg?.fuse?.In, t('Sigorta In [A]'), 0, 1e4, SEC], ['PVE.FUSE.UN', cfg?.fuse?.Un, t('Sigorta anma gerilimi [V]'), 0, 1e5, SEC],
+    ...(kutu ? [['PVE.MAIN.IZ', c.main.Tamb, t('Ana DC ortam [°C]'), -60, 120, SEC], ['PVE.BOX.NEED', cfg?.nSub, t('MPPT başına kutu (alt dizi) sayısı'), 1, 1000], ['PVE.SUB.WIN', cfg?.sub?.In, t('Alt dizi In [A]'), 0, 1e4, SEC]] : []),
+    ['PVE.SPD.UP', cfg?.spd?.UwInv, t('Evirici DC Uw [kV]'), 0, 1e6, SEC], ['PVE.SPD.UP', cfg?.spd?.UwMod, t('Modül Uw [kV]'), 0, 1e6, SEC], ['PVE.SPD.NEAR', cfg?.spd?.Lcable, t('SPD – modül kablo boyu [m]'), 0, 1e5, SEC],
+    ['PVE.AC.SPD.NEAR', cfg?.ac?.Lspd, t('Evirici – pano SPD arası [m]'), 0, 1e5, SEC], ...(c.ac.connection === 'OG' ? [['PVE.AC.TRAFO', cfg?.ac?.trafo_kVA, t('Trafo gücü [kVA]'), 0, 1e6, SEC]] : []),
+  ]) for (const m of alanDenetimi([a])) add(code, null, 'unchecked', m, '');
   // AC tarafı
   const ac = acSide(inv, nInv, c.ac, sit);
   if (ac.Iac == null) add('PVE.AC.BRK', null, 'unchecked', t('Evirici AC gücü / akımı yok — AC kesici ve kablo seçilemedi'), AC_REFS.brk);

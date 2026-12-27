@@ -8,10 +8,11 @@
 // Birim fiyat (TL/kVArh) varsayılan tabloda BOŞTUR: fiyat faturadan ya da yürürlükteki tarife tablosundan girilir; uydurma
 // fiyat verilmez. Fiyat yoksa tutar hesaplanmaz, yalnız bedellenecek kVArh gösterilir.
 
-import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS } from './compensation.js';
+import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS, STEP_MAX } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
 import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang, tcOut, brokenDigits } from './i18n.js';
 import { pctOut, dateOut, todayIso } from './i18nout.js';
+import { alanDenetimi, kararMetni } from './karar.js';
 import { csvRow, csvDec } from './csvout.js';
 
 export const TABLE_SCHEMA = 'voltcad.reaktifceza/1';
@@ -167,8 +168,17 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   // hedef uygulanan sınırdan gevşekse boyutlandırma sınırı sağlayan hedefle yapılır (yoksa önerilen panoyla ceza sürer)
   const targetCos = Math.max(askedCos, minTargetCos(L.ind));
   const hoursDef = +S.hoursPerPeriod > 0 ? +S.hoursPerPeriod : SIZING_DEFAULTS.hoursPerPeriod;
-  const marginK = +S.margin > 0 ? +S.margin : 1;
-  const periods = (rows || []).map((r, i) => periodResult(normalizeInvoice(r, i), tb, g.key));
+  const marginK = +S.margin > 0 ? +S.margin : SIZING_DEFAULTS.margin;
+  // boş okuma 0 kWh, eksi sınır %20 sayılmaz: ilgili dönem değerlendirilmez, alan adıyla bildirilir (girdi: çevirmen → iletiler)
+  const rawG = (table?.groups || []).find((x) => x?.key === g.key), rawL = rawG?.limits || table?.limits || {};
+  const limErr = (T) => alanDenetimi([[rawL.ind, T('Sınır endüktif / kapasitif [%]'), 0, 100, { acik: true }], [rawL.cap, T('Sınır endüktif / kapasitif [%]'), 0, 100, { acik: true }]], T);
+  const rowErr = (r, i, T) => { const ad = normalizeInvoice(r, i).period, bos = { acik: true, bos: true }; return alanDenetimi([[r?.Wa, `${ad}, ${T('Aktif kWh')}`, 0, 1e12, { acik: true }], [r?.Wri, `${ad}, ${T('Endüktif kVArh')}`, 0, 1e12], [r?.Wrc, `${ad}, ${T('Kapasitif kVArh')}`, 0, 1e12],
+    [r?.hours, `${ad}, ${T('Saat')}`, 0, 8784, bos], [r?.peakKw, `${ad}, ${T('Demant kW')}`, 0, 1e6, bos], [r?.priceInd, `${ad}, ${T('End. fiyat')}`, 0, 1e6, bos], [r?.priceCap, `${ad}, ${T('Kap. fiyat')}`, 0, 1e6, bos]], T); };
+  const girdi = (T) => [...limErr(T), ...(rows || []).flatMap((r, i) => rowErr(r, i, T)),
+    ...alanDenetimi([[rawG?.priceInd, T('End. fiyat'), 0, 1e6, { bos: true }], [rawG?.priceCap, T('Kap. fiyat'), 0, 1e6, { bos: true }], [sizing?.targetCos, T('Hedef cos φ'), 0.8, 1], [sizing?.hoursPerPeriod, T('Dönem çalışma saati'), 0, 8784, { acik: true }], [sizing?.margin, T('Ortalama güç payı (×)'), 0, 10, { acik: true }],
+      [sizing?.steps, T('Kademe sayısı'), 1, STEP_MAX], [sizing?.round, T('Birim adım yuvarlama [kVAr]'), 0, 1000], [sizing?.costPerKvar, T(N_('Yatırım birim maliyeti')), 0, 1e6, { bos: true }]], T)];
+  const limBad = limErr(tOut).length > 0;
+  const periods = (rows || []).map((r, i) => { const p = periodResult(normalizeInvoice(r, i), tb, g.key); return limBad || rowErr(r, i, tOut).length ? { ...p, valid: false, ri: null, rc: null, exInd: false, exCap: false, billInd: 0, billCap: 0, cost: null, missingPrice: false } : p; });
   const valid = periods.filter((p) => p.valid);
   const sum = (k) => valid.reduce((a, p) => a + (+p[k] || 0), 0);
   const Wa = sum('Wa'), Wri = sum('Wri'), Wrc = sum('Wrc');
@@ -197,7 +207,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   const worst = indNeeds.reduce((m, x) => (x.Qc > (m?.Qc ?? -1) ? x : m), null);
   let ind = null;
   if (worst && worst.Qc > 1e-6) {
-    const plan = stepPlan(worst.Qc, S.pattern, Math.max(1, Math.round(+S.steps || 6)), +S.round || 0);
+    const plan = stepPlan(worst.Qc, S.pattern, Math.min(STEP_MAX, Math.max(1, Math.round(+S.steps || SIZING_DEFAULTS.steps))), +S.round || 0);
     const invest = fin(S.costPerKvar) && +S.costPerKvar > 0 ? plan.total * +S.costPerKvar : null;
     const paybackMonths = invest != null && totals.annual > 0 ? (invest / totals.annual) * 12 : null;
     ind = {
@@ -223,7 +233,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   if (exInd && exCap) advice.push('controller');
   if (missing) advice.push('enterPrice');
   if (!tb.verified) advice.push('verifyTable');
-  return { table: tb, group: g, limits: L, sizing: S, periods, totals, ind, cap, advice };
+  return { table: tb, group: g, limits: L, sizing: S, periods, totals, ind, cap, advice, girdi };
 }
 
 export const ADVICE_TEXT = {
@@ -276,6 +286,7 @@ export async function buildReactivePdf(A, meta = {}) {
     [tOut('Bedellenen reaktif enerji'), `${nf(T.billInd, 0)} / ${nf(T.billCap, 0)} kVArh`],
   ]);
   D.heading(tOut('Öneriler'), 2);
+  for (const m of A.girdi?.(tOut) || []) D.para(`• ${kararMetni(null, { out: true })}: ${m}`, 9.5);
   for (const k of A.advice) D.para('• ' + tOut(ADVICE_TEXT[k] || k), 9.5);
   if (A.ind) {
     D.bookmark(tOut('Kompanzasyon önerisi'), 0);

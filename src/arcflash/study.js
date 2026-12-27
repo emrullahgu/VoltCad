@@ -15,6 +15,7 @@ import { deviceTime } from '../mvprot.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
+import { alanDenetimi } from '../karar.js';
 
 export const STATE_VERSION = 1;
 export const PROT_SOURCES = { manual: t('Elle süre'), tcc: t('TCC cihazı (en geç açma eğrisi)'), mvprot: t('OG koruma rölesi / sigortası') };
@@ -171,6 +172,14 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
     if (cfg.on === false) continue;
     const ent = { id: bus.id, name: bus.name, cfg, rows: [], unresolved: [], worst: null, dguv: null, dc: null, iac: null, configured: !!st.buses[bus.id] };
     buses.push(ent);
+    // yazılmış ama olanaksız değer yerine kısa devre sonucu ya da varsayılan alınmaz: bara hesaplanmaz
+    const dc = !!cfg.dc?.on, arti = { acik: true, bos: true };
+    const girdi = (T) => alanDenetimi(dc ? (cfg.dc.box ? [[cfg.dc.boxFactor, T('Kutu çarpanı'), 1, 20]] : [])
+      : [[cfg.Ibf_kA, T('Elle Ibf [kA] (boş: KISADEVRE)'), 0, 1000, arti], [cfg.Un_V, T('Elle Un [V] (boş: ağ modeli)'), 0, 1e6, arti],
+        ...(cfg.prot?.src === 'manual' ? [] : [[cfg.prot?.ratio, T('Akım oranı (cihaz/bara)'), 0, 1e4, arti], [cfg.prot?.tOpen_s, T('Kesici açma süresi [s]'), 0, 10, { bos: true }]]),
+        ...(S.capT ? [[S.capT_s, T('2 s sınırı'), 0, 60, { acik: true }]] : []), [S.thresholdCal, T('Kullanıcı eşiği [cal/cm²]'), 0, 1e4, { acik: true }],
+        ...(S.dguv ? [[cfg.dguv?.kP, T('kP (boş: R/X\'ten)'), 0, 10, arti], [cfg.dguv?.tk_s, T('tk [s] (boş: koruma)'), 0, 60, arti]] : [])], T);
+    if (girdi(t).length) { issue('ARC.GIRDI', 'unchecked', (T) => `${bus.name}: ${girdi(T).join('; ')}`, bus); continue; }
     // DC bara: Doan yöntemi (IEEE 1584 AC modeli uygulanmaz)
     if (cfg.dc?.on) {
       const r = dcDoan({ Vsys_V: num(cfg.dc.V), Ibf_kA: num(cfg.dc.Ibf_kA), T_s: num(cfg.dc.T_s), D_mm: num(cfg.D), box: !!cfg.dc.box, boxFactor: num(cfg.dc.boxFactor, 3) });
