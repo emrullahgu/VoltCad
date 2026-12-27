@@ -61,7 +61,7 @@ Birim çarpanları: m 1, dm 0,1, cm 0,01, mm 0,001, in 0,0254, ft 0,3048, yd 0,9
 
 **Işık yayan yüzeyler:** FaceAssignment'ta gösterilen OBJ yüzleri gövdeden ayrılır ve parlak (aydınlatmadan etkilenmeyen) malzemeyle çizilir. Yüz ataması olmayan parçada LEO şekli (dikdörtgen / 24 kenarlı daire) yayılma yönünde 0,5 mm öne alınarak çizilir.
 
-**Çizime yerleşim** (3B görünüm, `registerView3DAddon`): armatür örnekleri FOTOMETRİ ile aynı kurallarla çözülür (`resolveInstances`: tip, montaj Z, eğim, yanal eğim, C0 ek dönüşü, ayna). Dünya matrisi
+**Çizime yerleşim** (3B görünüm, `registerView3DAddon`): armatür örnekleri FOTOMETRİ ile aynı kurallarla çözülür (tip, montaj Z, eğim, yanal eğim, C0 ek dönüşü, ayna). Dünya matrisi
 
 p_dünya = pos + R · diag(1, s, 1) · p_m / toM
 
@@ -69,7 +69,7 @@ p_dünya = pos + R · diag(1, s, 1) · p_m / toM
 
 ## Kabuller ve sınırlar
 
-- GLDF şeması 1.0 öncesidir; öğe adları açık XSD'den alınmıştır, ileride değişebilir (okuyucu tolerans gösterir, test fikstürleri güncellenir). Şema metni ya da örnek dosyalar depoya kopyalanmamıştır; fikstürler sentetiktir.
+- <!-- geliştirici -->GLDF şeması 1.0 öncesidir; öğe adları açık XSD'den alınmıştır, ileride değişebilir (okuyucu tolerans gösterir, test fikstürleri güncellenir). Şema metni ya da örnek dosyalar depoya kopyalanmamıştır; fikstürler sentetiktir.<!-- /geliştirici -->
 - Fotometri biçimleri: EULUMDAT ve IES LM-63 (tip C; tip B C'ye çevrilir, TILT desteklenir — `illum.md`). TM-33 / XML fotometri ve spektrum dosyaları okunmaz. `type="url"` dosyalar **indirilmez** (uyarı).
 - **L3D dönüş sırası:** belge "ZXY" der; bu modül Rz·Rx·Ry (yerel eksenlerde önce Z, sonra X, sonra Y) uygular — çok eksenli dönüşte üretici örneğiyle doğrulanmalıdır. Tek eksenli dönüşte sıra fark etmez.
 - **Işık yayma yönü:** L3D belgesi tanımlamaz; LEO'nun yerel −Z yönünde yaydığı ve yerel +X'in C0 olduğu kabul edilir (VoltCAD tip C çerçevesiyle aynı). Asimetrik armatürde C0 yönü üretici belgesiyle doğrulanmalıdır.

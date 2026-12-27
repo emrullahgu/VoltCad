@@ -39,7 +39,7 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
   Uç adı: BN özniteliğindeki sıra (yoksa sembol varsayılanı, ör. A1/A2); klemenste sembol uç adı (1 üst, 2 alt), başvuru
   metni `-X1:<klemens no>`.
 - **Teller:** tel katmanlarındaki `LINE` / `LWPOLYLINE` / `POLYLINE` (varsayılan katmanlar `E-KUMANDA`, `E-TEL`, `E-TEL-*`,
-  `VC-TEL`, `VC-TEL-*`; `*` joker) ya da `_wire` alanı taşıyan nesneler. Çapraz referans görüntüsü, rapor ve tel no
+  `VC-TEL`, `VC-TEL-*`; `*` joker) ya da tel verisi (TELOZELLIK) taşıyan nesneler. Çapraz referans görüntüsü, rapor ve tel no
   nesneleri tel sayılmaz. Yaylı çoklu çizgi parçaları düz parça kabul edilir.
 - **Potansiyel tanım noktası:** `POT` öznitelikli `INSERT` (VoltCAD sembolü `VC_POTANSIYEL`; isteğe bağlı `POTTUR`).
 - **Bağlantı:** tolerans içinde çakışan iki düğüm birleşir (tel köşesi ↔ uç, tel ucu ↔ tel ucu …). Tel ucu, sembol ucu ya da
@@ -85,8 +85,7 @@ kopyalanmadı).<!-- /geliştirici --> Potansiyel / sinyal ayrımı EPLAN'ın gen
   (katalog kimliği; <!-- geliştirici -->`src/catalog.js` <!-- /geliştirici -->kablo kaydı tip ve kesit sağlar), `UZUNLUK` (m; metnin tümü okunur, `1,234` gibi iki anlamlı
   ya da geçersiz yazım pencerede reddedilir, çizimde kayıtlıysa listeye katılmaz ve `KBL.UZUNLUK` ile bildirilir), `KAYNAK` / `HEDEF` (elle; boşsa bağlı
   uçlardan), `EKRAN` (1), `DAMARLAR` (elle damar listesi).
-- Kablo kimliği `INSERT`'in kalıcı UID'sidir; tel → damar ataması telin `_wire.cable` (UID; çözülemezse DT) ve `_wire.core`
-  alanlarıdır. Hesap kablosuyla bağ (`calcRef`) bu birimde yoktur (bkz. sınırlar).
+- Kablo kimliği `INSERT`'in kalıcı UID'sidir; tel → damar ataması telle saklanır. Hesap kablosuyla bağ (`calcRef`) bu birimde yoktur (bkz. sınırlar).
 - Tip ayrıştırma: `5G1,5` (G: yeşil-sarılı), `4x16` (x: yeşil-sarısız; `-J` eki yeşil-sarılı, `-O` eki yeşil-sarısız),
   `2x2x0,5` (çift bükümlü), ekran: tip kodunda `CY` / `CH` / `(St)` / `-C` ya da EKRAN / SHIELD. Bileşik tip
   (`NYY-J 3x2,5 + 2x1,5`, `4x35+1x16`): `+` ile ayrılan grupların damarları toplanır, kesit ilk (ana) grubundur; her grupta
@@ -117,7 +116,7 @@ Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel
 "Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin yinelenen numarası yenilenir (özgün tel numarasını korur; klemensin iki yanı ve köprülü klemensler aynı numarayı taşıyabilir). Kablo tanımıyla birlikte kopyalanan teller kopya kabloya bağlanır. "Yalnız seçili":
 seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,
-telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)
+telin solunda); yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)
 numara sayaçla değişmez: çakışma aranmaz, aynı numara birden çok sinyale verilir ve önizlemede uyarı gösterilir. Etiket telini izler: taşıma, uzatma, silme, kopyalama ve bölmede aynı geri alma adımında güncellenir (`src/wirelabels.js`).
 
 Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; uç başka tele T bağlantısıyla bağlıysa
@@ -190,12 +189,12 @@ Aynı klemens numarası <!-- geliştirici -->`src/crossref.js` <!-- /geliştiric
 
 ## Varsayımlar ve sınırlar
 
-- Uç geometrisi yalnız VoltCAD şema sembollerinde vardır; `fnMap` ile eşlenen kullanıcı bloklarının uçları bilinmez
+- Uç geometrisi yalnız VoltCAD şema sembollerinde vardır; proje eşlemesiyle tanıtılan kullanıcı bloklarının uçları bilinmez
   (`SCHEM.UCGEOMETRI`). Kara kutu / cihaz bağlantı noktası tanımı (E9) sonraki birimdir.
 - Yaylı tel parçaları düz kabul edilir; T bağlantısı yalnız uç düğümleri için aranır (iç köşe başka telin parçası
   üzerindeyse bağlantı sayılmaz, köşe paylaşımı gerekir).
 - Kontakların konumu (açık / kapalı) potansiyel aktarımını etkilemez: aktarım topolojiktir (EPLAN mantığı).
-- Kablo damar kesiti tipten okunur; IEC 60364-5-52 hesap kablosu bağı (`calcRef`, panel devre satırı UID'si) ve kablo
+- Kablo damar kesiti tipten okunur; IEC 60364-5-52 hesap kablosu bağı ve kablo
   uzunluğunun güzergâhtan hesabı bu birimde yoktur.
 - Klemens, fiş ve kablolar malzeme listesindedir (`src/schembom.js`); klemens dizisi uzunluğu, köprü malzemesi ve klemens / kablo grafiği (KLEMENSPLAN çizimi)
   sonraki birimlere bırakıldı; veriler rapor kaynaklarından alınabilir.

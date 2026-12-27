@@ -28,7 +28,7 @@ Testler:
 **Elektrik → Tek hat ve pano** menüsünde iki öğe bulunur: *İşletme modları* ve *Ağ modeli*.
 
 ### Diyalog
-Üç görünümü vardır; üstteki düğmelerle geçilir. Düzenlemeler önce bir taslağa yazılır. **Kaydet**, taslağı `doc.net` içine **tek geri alma adımı** olarak yazar (`U` / `REDO` ile geri alınır). **CSV**, matrisi, mod özetini ve bulguları Excel'e (`;` ayraçlı, UTF-8 BOM) aktarır.
+Üç görünümü vardır; üstteki düğmelerle geçilir. Düzenlemeler önce bir taslağa yazılır. **Kaydet**, taslağı çizime **tek geri alma adımı** olarak yazar (`U` / `REDO` ile geri alınır). **CSV**, matrisi, mod özetini ve bulguları Excel'e (`;` ayraçlı, UTF-8 BOM) aktarır.
 
 1. **Kaynaklar ve sistem**
    - Varsayılan sistem tipi.
@@ -58,14 +58,14 @@ Testler:
 
 | Öğe | Kimlik | Kaynağı |
 |---|---|---|
-| Proje kaynağı | `TR` (trafo tanımlıysa OG şebeke + trafo) ya da `SRC` (AG şebeke) | `project.source` (S"kQ, Sr, uk, Pk) ve `doc.net.grid` |
-| Ek kaynak | `SRC:<id>` | `doc.net.sources[]` |
+| Proje kaynağı | `TR` (trafo tanımlıysa OG şebeke + trafo) ya da `SRC` (AG şebeke) | pano projesindeki kaynak (S"kQ, Sr, uk, Pk) ve şebeke ayarı |
+| Ek kaynak | `SRC:<id>` | ağ modeli |
 | Pano barası | `P:<pano>` | pano projesi (netgraph ile aynı) |
-| Ek bara | `N:<ad>` | `doc.net.buses[]` (`extra: true`; bu işaret yoksa kayıt yalnız pano barasının ayarıdır, pano silinince ek bara oluşturulmaz, `staleBus` bildirilir) |
+| Ek bara | `N:<ad>` | ağ modeli (pano barasının ayarı ek bara değildir: pano silinince bildirilir) |
 | Yük (devre) | `C:<pano>/<devre>` | netgraph devre düğümü. Güç: çizimde ΣGUC, yoksa cetvel P; farklıysa büyüğü |
 | Kaynak giriş dalı | `I:<kaynak>/<pano>` ya da `I:<id>` | kök pano / ek kaynak |
 | Tali pano besleme dalı | `B:<üst>/→<pano>` | üst panodaki besleme şalteri + kablo + tali pano ana şalteri |
-| Kuplaj dalı | `K:<id>` | `doc.net.couplings[]` |
+| Kuplaj dalı | `K:<id>` | ağ modeli |
 | Devre dalı | `B:<pano>/<devre>` | devre şalteri + linye |
 
 Şalter kimlikleri netgraph ile aynıdır: `M:<pano>`, `B:<üst>/→<pano>`, `B:<pano>/<devre>`. Ek kaynakların şalterleri `Q:<id>`, kuplajlarınki `Q:<id>` kimliğini alır.
@@ -76,8 +76,8 @@ Bir dal ancak **tüm şalterleri kapalıysa** iletir. Dal, üst şalter + bağla
 - Bir kök panoya ek kaynak bağlanmamışsa proje kaynağından beslenir.
 - Kök panoya **asıl** (normal) rollü bir ek kaynak bağlanırsa ve proje kaynağına en az bir **başka** kök pano kalıyorsa, bu kaynak panonun ana şalterini (`M:<pano>`) giriş şalteri olarak devralır. Proje kaynağı artık o panoyu beslemez. Örnek: TR1 → ADP-A, TR2 → ADP-B.
 - Diğer durumlarda kaynak aynı baraya kendi şalteriyle (`Q:<id>`) bağlanır ve proje kaynağının girişi korunur: yedek kaynaklar (jeneratör, KGK, depolama), tek kök panolu projeler (ör. trafo + jeneratör ya da iki paralel trafo aynı ADP'de) ve aynı panoya bağlanan ikinci kaynak. Böylece tek ADP'li binada jeneratör eklemek binayı normal modda enerjisiz bırakmaz; çok kaynaklı TN-S CEP / 4P denetimleri çalışır.
-- Kaynak kaydında `sw.id` verilirse kendiliğinden devralma yapılmaz ve o şalter kimliği kullanılır. `sw.id = 'M:<kök pano>'` açıkça devralma demektir. Tüm kök panolar devredilmişse proje kaynağı hiçbir panoyu beslemez; bu durum `projectSourceIdle` (bilgi) olarak bildirilir.
-- Şalterin kendi kaydı (ek kaynağın "Giriş şalteri" kutup / normal durum seçimi, kuplaj kaydı) `doc.net.switches` içindeki ayardan önce gelir. Kalmış eski ayar çelişiyorsa `switchShadowed` (bilgi) bildirilir.
+- Kaynak kaydında `sw.id` verilirse kendiliğinden devralma yapılmaz ve o şalter kimliği kullanılır. `sw.id = 'M:<kök pano>'` açıkça devralma demektir. Tüm kök panolar devredilmişse proje kaynağı hiçbir panoyu beslemez; bu durum bilgi olarak bildirilir.
+- Şalterin kendi kaydı (ek kaynağın "Giriş şalteri" kutup / normal durum seçimi, kuplaj kaydı) genel şalter ayarından önce gelir. Kalmış eski ayar çelişiyorsa bilgi olarak bildirilir.
 
 ### Katalogsuz kaynak parametreleri
 Varsayılanlar değiştirilebilir. Bunlar **standart değeri değildir**.
@@ -116,14 +116,14 @@ Bir mod şu biçimdedir: `{id, name, kind: normal|emergency|coupling|parallel|ot
 
 | Kod | Önem | Koşul |
 |---|---|---|
-| `parallelNotAllowed` | hata | Adada birden çok kaynak var ve modda paralele izin yok |
+| Paralel izni yok | hata | Adada birden çok kaynak var ve modda paralele izin yok |
 | `parallel` | bilgi | Paralel çalışma var ve modda izinli |
-| `reverseCoupling` | hata | Yönlü kuplaj (A → B) B'den A'ya besliyor |
+| Ters kuplaj | hata | Yönlü kuplaj (A → B) B'den A'ya besliyor |
 | `backfeed` | uyarı | Tali pano üzerinden üst pano geri besleniyor |
-| `lockedChanged` | hata | Kilitli şalterin durumu modda değiştirilmiş |
+| Kilitli şalter | hata | Kilitli şalterin durumu modda değiştirilmiş |
 | `deenergized` | normal modda uyarı, diğer modlarda bilgi | Enerjisiz devreler var (acil modda yük atma beklenen bir durumdur) |
 | `mesh` | bilgi | Gözlü (radyal olmayan) ada |
-| `sysByMode` | uyarı | Bara sistem tipi moda göre değişiyor |
+| Sistem tipi değişiyor | uyarı | Bara sistem tipi moda göre değişiyor |
 
 **Önerilen modlar** (`suggestModes`):
 - `NORMAL`: yedek kaynaklar açık.
@@ -132,24 +132,24 @@ Bir mod şu biçimdedir: `{id, name, kind: normal|emergency|coupling|parallel|ot
 
 Kuplajlar **açgözlü** biçimde kapatılır: kaynaksız bir adayı kaynaklı adaya bağlayan ve paralel çalışma oluşturmayan kuplaj kapanır. Kilitli kuplajlara ve yönlü kuplajın ters yönüne dokunulmaz.
 
-**Zarf** (`runModes` + `envelope`): her etkin mod için bir değer hesaplanır. En büyük ya da en küçük değer, onu veren **belirleyici modla** birlikte döner. Örnek: Ib ve Ikmax için en büyük, Ikmin için en küçük.
+**Zarf:** her etkin mod için bir değer hesaplanır. En büyük ya da en küçük değer, onu veren **belirleyici modla** birlikte döner. Örnek: Ib ve Ikmax için en büyük, Ikmin için en küçük.
 
 ## Sistem tipi ve TN-S CEP / 4P kuralları
 Madde numaraları IEC 60364-4-44 Ed.2.2 (2018) içindekiler listesinden doğrulandı. Ed.3.0 (2024) numaraları bir kaydırılmıştır ve parantez içinde verilir. Standart metni kopyalanmadı; kurallar kendi ifademizle yazıldı.
 
 | Kod | Önem | Kural |
 |---|---|---|
-| `cepMissing` | hata | Birbirine bağlanabilen ≥ 2 TN-S / TN-C-S kaynakta CEP tanımlı değil. Kaynakların yıldız noktaları N-PE bağlantısını yalnız tek bir merkezi noktada yapar. **IEC 60364-4-44 444.4.6 "Multiple-source supply" (Ed.3.0: 444.4.7)** |
-| `cepOutside` | hata | CEP barası grubun dışında. Her çok kaynaklı grubun kendi tek CEP'i olmalıdır |
-| `localStarEarth` | hata | Kaynakta ayrıca N-PE köprüsü var. Nötr akımı PE'ye kaçar. 444.4.6 ve IEC 60364-5-54:2011 543.4 |
-| `nEarthUnknown` | denetlenemedi | Yıldız noktasının topraklandığı yer girilmemiş |
+| CEP yok | hata | Birbirine bağlanabilen ≥ 2 TN-S / TN-C-S kaynakta CEP tanımlı değil. Kaynakların yıldız noktaları N-PE bağlantısını yalnız tek bir merkezi noktada yapar. **IEC 60364-4-44 444.4.6 "Multiple-source supply" (Ed.3.0: 444.4.7)** |
+| CEP grup dışında | hata | CEP barası grubun dışında. Her çok kaynaklı grubun kendi tek CEP'i olmalıdır |
+| Ek N-PE köprüsü | hata | Kaynakta ayrıca N-PE köprüsü var. Nötr akımı PE'ye kaçar. 444.4.6 ve IEC 60364-5-54:2011 543.4 |
+| Topraklama yeri bilinmiyor | denetlenemedi | Yıldız noktasının topraklandığı yer girilmemiş |
 | `poles3` | hata | Kaynak giriş ya da kuplaj şalteri 3 kutuplu. Alternatif kaynağa aktarma yapan cihaz nötrü de anahtarlamalıdır. **IEC 60364-4-44 444.4.7 "Transfer of supply" (Ed.3.0: 444.4.8)** |
-| `polesUnknown` | denetlenemedi | Kutup sayısı girilmemiş (4P gerekir) |
-| `mixedEarthing` | hata | Aynı tesisi besleyebilen kaynakların sistem tipleri farklı |
-| `tncMulti` | uyarı | Çok kaynaklı TN-C. PEN anahtarlanamaz ve nötr akımı yapıya dağılır; TN-S + tek CEP önerilir |
-| `penRecombine` | hata | TN-S (ya da TN-C-S) baranın aşağısında TN-C bara var. PEN, N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez. **IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors"** (alt madde 543.4.3) |
-| `sysSeparation` | uyarı | TN → TT / IT ya da TT ↔ IT geçişi var. Ayrı kaynak (ayırma trafosu) ya da ayrı topraklama gerekir; bu geçiş modelde kaynak olarak yoktur |
-| `earthingAssumed` | bilgi | Sistem tipi girilmemiş, TN-S varsayıldı. Sistem tipleri IEC 60364-1 312.2'de tanımlıdır |
+| Kutup sayısı bilinmiyor | denetlenemedi | Kutup sayısı girilmemiş (4P gerekir) |
+| Farklı sistem tipleri | hata | Aynı tesisi besleyebilen kaynakların sistem tipleri farklı |
+| Çok kaynaklı TN-C | uyarı | Çok kaynaklı TN-C. PEN anahtarlanamaz ve nötr akımı yapıya dağılır; TN-S + tek CEP önerilir |
+| PEN yeniden birleşiyor | hata | TN-S (ya da TN-C-S) baranın aşağısında TN-C bara var. PEN, N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez. **IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors"** (alt madde 543.4.3) |
+| Ayrı kaynak gerekir | uyarı | TN → TT / IT ya da TT ↔ IT geçişi var. Ayrı kaynak (ayırma trafosu) ya da ayrı topraklama gerekir; bu geçiş modelde kaynak olarak yoktur |
+| Varsayılan sistem tipi | bilgi | Sistem tipi girilmemiş, TN-S varsayıldı. Sistem tipleri IEC 60364-1 312.2'de tanımlıdır |
 
 **Grup tanımı.** Grup, şalter durumundan bağımsız olarak (tüm dallar kapalı sayılarak) birbirine bağlanabilen kaynaklardan oluşur. Bir modda paralel ya da aktarmalı çalışabilen kaynaklar böylece aynı gruba düşer. Kuplajı olmayan ve aynı baraya bağlanmayan iki trafo ayrı gruplardır; bunlar için CEP / 4P istenmez.
 
@@ -162,9 +162,9 @@ Tali pano besleme ve devre şalterleri bu kuralın dışındadır.
 **TN-C-S kaynak.** Çok kaynaklı kuralda TN-S ile aynı işlem görür: tesis tarafı CEP'ten sonra TN-S'dir. Kaynakla CEP arasında PEN bulunmamalıdır.
 
 ## Kalıcılık
-- `doc.net` (model belgesi), `.vcad` dosyasında `docExt.net` olarak saklanır (`registerNativeHook`, `src/document.js toNative/loadNative`). <!-- geliştirici -->`src/vcadfile.js` kapsayıcısı değişmedi; veri JSON gövdesinin içindedir.<!-- /geliştirici -->
-- Veri boşsa dosyaya yazılmaz. Ağ verisi olmayan bir `.vcad` açılınca `doc.net` temizlenir.
-- `normalizeNet` geçersiz kayıtları atar: yinelenen ya da hatalı kimlik, bilinmeyen tür, 3/4 dışındaki kutup, bilinmeyen alanlar. Eksik varsayılanları tamamlar.
+- Ağ modeli (`doc.net`) `.vcad` dosyasında `docExt.net` olarak saklanır (`registerNativeHook`, `src/document.js toNative/loadNative`). <!-- geliştirici -->`src/vcadfile.js` kapsayıcısı değişmedi; veri JSON gövdesinin içindedir.<!-- /geliştirici -->
+- Veri boşsa dosyaya yazılmaz. Ağ verisi olmayan bir `.vcad` açılınca önceki ağ modeli temizlenir.
+- Geçersiz kayıtlar atılır: yinelenen ya da hatalı kimlik, bilinmeyen tür, 3/4 dışındaki kutup, bilinmeyen alanlar. Eksik varsayılanları tamamlar.
 - Kimliklerde `/`, `:`, `>` ve boşluk kullanılamaz. Kaynak ve kuplaj kimlikleri birlikte benzersizdir.
 - **DXF**: ağ verisi DXF'e yazılmaz. Pano projesi de DXF'te saklanmaz, yalnız `.vcad` ve tarayıcıda saklanır; ağ modeli ona bağlı olduğundan aynı kural geçerlidir.
 
@@ -184,8 +184,8 @@ Bulgu şeması: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?,
 ## Varsayımlar ve sınırlar
 - S"kQ min, S"kQ max değerinden büyük kalırsa (ör. yalnız max güncellenmişse) max kullanılır ve uyarı verilir (`skqOrder`). OG trafoların S"kQ max değerleri farklıysa bilgi notu çıkar (`skqDiffer`).
 - Model yalnız **topolojiktir**: yük akışı (2c-5), kısa devre (2c-6) ve koruma / Ig denetimi (2c-8) bu birimde yapılmaz. Topraklama arıza koruması (G) ayarının CEP konumuna göre denetimi yapılmaz.
-- Tek CEP desteklenir. Birbirinden bağımsız iki çok kaynaklı grup varsa ikincisi `cepOutside` bulgusu verir.
+- Tek CEP desteklenir. Birbirinden bağımsız iki çok kaynaklı grup varsa ikincisi "CEP grup dışında" bulgusu verir.
 - Besleme ağacı en yakın kaynaktan genişlik öncelikli aramayla kurulur. FV ve depolama eviricisi, adada başka kaynak varsa ağacın kökü değildir (şebekeyi izler). Paralel ya da gözlü adalarda bu ağaç gerçek akış yönünü göstermez. Yönlü kuplaj ve geri besleme denetimi de bu yaklaşımla yapılır.
-- Pano yapısı pano projesinden gelir: bir panonun tek bir üst panosu vardır. Kuplaj ve ek kaynaklar `doc.net`'te tutulur. Kök panolar dışındaki baralara bağlanan kaynaklar kendi şalterleriyle bağlanır.
+- Pano yapısı pano projesinden gelir: bir panonun tek bir üst panosu vardır.  Kök panolar dışındaki baralara bağlanan kaynaklar kendi şalterleriyle bağlanır.
 - TN-C sistemde PEN'in anahtarlanmaması kuralı yalnız uyarı (`tncMulti`) olarak verilir. Bu kuralın IEC 60364-4-46'daki madde numarası önizlemeden doğrulanamadı ve bu yüzden kodda atıf yapılmadı.
 - Bütün sayılar katalogsuzdur. Üretici verisi (eğri, kaskad tablosu, ürün kütüphanesi) dağıtılmaz; kullanıcı girer.

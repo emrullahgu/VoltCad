@@ -55,9 +55,9 @@
 - **Canlı güncelleme**: model alanında her değişiklikten (ekle, sil, değiştir, geri al, yinele, dosya açma) sonra tablolar yeniden sayılır. İçerik değiştiyse (imza karşılaştırması) blok yeniden kurulur ve ona başvuran INSERT'ler (model ve açık paftalar) yeniden çizilir. Bu güncelleme geri al yığınına girmez: tablo, çizimin o anki durumunun bir fonksiyonudur (AutoCAD alan/FIELD mantığı). Geri al sonrası tablo eski sayıma döner.
 - **Kapsam**: tüm çizim, pencere ya da sınır tabloda saklanır. Seçim kapsamı kalıcı tutulamaz (nesne kimlikleri dosyalar arasında değişir); bu durumda tablo tüm çizimi sayar ve uyarı verilir. Tablo **her zaman model alanını** sayar, paftaya konsa da.
 - **Kalıcılık**:
-  - `.vcad`: ayarlar blok kaydında `_countTable` alanında saklanır.
+  - `.vcad`: ayarlar tablo bloğuyla saklanır.
   - DXF 2004: ayarlar tablo başlık yazısında `VOLTCAD` APPID'li XDATA olarak yazılır (`1001 VOLTCAD`, `1000 _countTable`, `1000 <ayarlar>`). Ayar dizgisi ASCII'dir (`encodeURIComponent`). 240 karakteri aşarsa `_countTable1`, `_countTable2`… anahtarlarına bölünür (DXF 1000 dizgisi en çok 255 bayt).
-  - DXF açılırken yükleme kancası bu XDATA'dan ayarları geri kurar ve tablo ilk güncellemede yeniden canlanır.
+  - <!-- geliştirici -->DXF açılırken yükleme kancası bu XDATA'dan ayarları geri kurar ve tablo ilk güncellemede yeniden canlanır.<!-- /geliştirici -->
   - AutoCAD ve diğer CAD'ler tabloyu sıradan blok (çizgi + yazı) olarak görür. XDATA'yı korurlar ama güncellemezler.
 - Biçim: `v=1;sc=all|window|polygon;n=0|1;s=0|1;l=0|1;h=<yükseklik>;t=<başlık>;a=<etiketler>;w=x0,y0,x1,y1;p=x,y,…`.
 

@@ -31,7 +31,7 @@ Helvetica kodlaması Türkçe karakterleri zaten doğru basar (cp1254 + `/Differ
 
 - **Kip.** "Gerektiğinde göm" (varsayılan): yalnız Helvetica / Symbol'ün basamadığı karakter içeren yazılar gömülü yazı tipiyle yazılır; Latin ve Türkçe yazılar değişmez (dosya küçük kalır). "Bütün yazıları gömülü yazı tipiyle yaz": bütün çizim yazıları gömülü yazı tipiyle (genişlikler yazı tipinin kendi ölçüleri). "Gömme": eski davranış.
 - **Yazı tipi kaynağı.** Masaüstünde sistem yazı tipleri listelenir (Windows `Fonts`, macOS `/Library/Fonts` …, Linux `/usr/share/fonts` …); geniş kapsamlı olanlar önde (Arial Unicode, Noto Sans, DejaVu Sans, Segoe UI, Arial…). "Otomatik", çizimdeki Latin dışı karakterlerin tümünü kapsayan ilk gömülebilir yazı tipini (yoksa en çoğunu kapsayanı) seçer; listeden seçilen yazı tipi bu cihazda hatırlanır ve "Otomatik" seçilince unutulur. Web sürümünde "Yazı tipi dosyası…" ile bir `.ttf` / `.ttc` seçilir. Oluşturucu dosyayı yol ile değil, ana sürecin verdiği kimlikle ister; yalnız yazı tipi klasörleri taranır.
-- **Lisans.** OS/2 `fsType` okunur: "restricted license" ve "bitmap only" yazı tipleri gömülmez (uyarı verilir); "no subsetting" bitli yazı tipi alt küme yapılmadan bütün glifleriyle gömülür.
+- **Lisans.** Yazı tipinin gömme izni okunur: "restricted license" ve "bitmap only" yazı tipleri gömülmez (uyarı verilir); "no subsetting" bitli yazı tipi alt küme yapılmadan bütün glifleriyle gömülür.
 - **PDF yapısı.** Type0 / CIDFontType2, `Identity-H`, `CIDToGIDMap /Identity`, `FontFile2` alt kümesi (kullanılmayan glifler boşaltılır, bileşik glif parçaları eklenir, glif numaraları korunur), `/W` genişlikleri ve `ToUnicode` CMap'i (kopyala-yapıştır ve arama doğru çalışır). Alt küme adı `ABCDEF+PostScriptAdı` biçimindedir.
 - **Eksik glif.** Gömülü yazı tipinde olmayan karakter Helvetica / Symbol'e düşer; orada da yoksa "?" olur. Yayından sonra kullanılan yazı tipinde bulunmayan karakterler listelenerek uyarı verilir. Seçilen yazı tipi yetmezse kalan karakterler için en çok dört yazı tipi daha gömülür.
 - **Desteklenmeyenler.** CFF tabanlı OpenType (`.otf`), dikey yazı, OpenType biçimlendirme kuralları (Arapça yalnız Unicode sunum biçimleriyle), SHX yazı tiplerinin gömülmesi.
@@ -43,7 +43,7 @@ Helvetica kodlaması Türkçe karakterleri zaten doğru basar (cp1254 + `/Differ
 - Saf modüller DOM kullanmaz; testler kendi ürettiği TrueType yazı tipiyle (`tests/_ttf-fixture.js`) ve PNG/JPEG baytlarıyla çalışır.
 
 ## Sınırlamalar
-- DWG'de katman saydamlığı okunamaz (libredwg-web katman XDATA'sını vermiyor); nesne saydamlığı yalnız ayrıştırıcı geçerli bir alfa baytı verirse kullanılır. DXF'te ikisi de ham dosyadan okunur.
+- DWG'de katman saydamlığı okunamaz ; nesne saydamlığı yalnız ayrıştırıcı geçerli bir alfa baytı verirse kullanılır. DXF'te ikisi de ham dosyadan okunur.
 - Blok içindeki nesnelerin kendi saydamlığı kullanılmaz: eklemenin (INSERT) ya da içerik katmanının saydamlığı geçerlidir.
 - DXF 2004 kaydı katmanın çizdirme bayrağını (290), katman saydamlığını (`AcCmTransparency`) ve nesne saydamlığını (440) yazar. DWG R2000'de nesne saydamlığı yoktur.
 - CTB/STB çizim stili tablosu yalnız paftanın sayfa ayarından (PAGESETUP) gelir; yayın listesinin kendi seçeneği renkli / siyah-beyazdır ([plotstyles.md](plotstyles.md)).

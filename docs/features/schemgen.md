@@ -73,7 +73,7 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 - Çapraz başvuru kesinti noktası kipine göre yazılır (varsayılan zincir: her nokta bir sonrakini, sonuncusu bir öncekini gösterir; sayfa N sağ → sayfa N+1 sol). Biçim CAPRAZREF ayarlarıyla değişir (`docs/features/devices.md`).
 
 ## Kilit ve elle düzenleme tespiti
-- Üretimde her sayfanın **içerik özeti** saklanır: türetilmiş nesneler (kontak görüntüsü `_cref`, tel no metni `_wno`), CREF öznitelikleri, tel no alanı, UID / tanıtıcı ve SEMAURET işaretleri hariç tüm nesnelerin sıradan bağımsız özeti (sayılar 1e-4'e yuvarlanır; FNV tabanlı 64 bit). CAPRAZREF ya da TELNUM'un yeniden yazması sayfayı "değişmiş" yapmaz; nesne ekleme / silme / taşıma, öznitelik (DT dahil — DTNUM) değişikliği yapar.
+- Üretimde her sayfanın **içerik özeti** saklanır: türetilmiş nesneler (kontak görüntüsü, tel no metni), CREF öznitelikleri, tel no alanı, UID / tanıtıcı ve SEMAURET işaretleri hariç tüm nesnelerin sıradan bağımsız özeti (sayılar 1e-4'e yuvarlanır; FNV tabanlı 64 bit). CAPRAZREF ya da TELNUM'un yeniden yazması sayfayı "değişmiş" yapmaz; nesne ekleme / silme / taşıma, öznitelik (DT dahil — DTNUM) değişikliği yapar.
 - Yeniden üretimde: açık kilit (SEMAKILIT; antet çerçevesinin işareti `pid!` ve kayıt) ya da özet farkı → sayfa korunur. Kayıt yoksa (DXF'ten yüklenen proje) işaretsiz kullanıcı nesnesi içeren sayfa korunur.
 - Korunan sayfalardaki CREF metinleri (ör. komşu sayfanın kesinti noktası adresi) aynı geri alma adımında güncellenebilir; bu türetilmiş alandır, kilidi bozmaz.
 - Kaldırılan sayfalardaki devreler yeniden üretilir; elle eklenen notlar yalnız kilitli sayfalarda kalır — korunması gereken sayfayı düzenleyin ya da kilitleyin.
@@ -88,7 +88,7 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 ## Varsayımlar ve sınırlar
 - Motor devresinde cetveldeki KAK yol verme makrosuna çizilmez; üretim uyarı verir, elle eklenir.
 - Cetvel sonradan değişirse şema kendiliğinden güncellenmez: MESAJLAR'da `PANO.SEMAESKI` / `PANO.SEMAYOK` bildirir, SEMAURET yeniden çalıştırılır. TELNUM sayfayı "elle değişmiş" yapmaz.
-- Kaynak yalnız pano projesidir (PANO devre listesi); ağ modeli (AGMODEL) yükleri ve tablo içe aktarma bu sürümde yok (saf API `generate(md, {circuits})` her listeyi kabul eder).
+- Kaynak yalnız pano projesidir (PANO devre listesi); ağ modeli (AGMODEL) yükleri ve tablo içe aktarma bu sürümde yok.
 - Sayfa boyu A3 ve 8 sütun sabittir; sayfa başına tek sıra (satır doluluğu yok). Sütun sırası devre sırasıdır (yeniden sıralama / sıkıştırma yapılmaz).
 - Kumanda devresi doğrudan L1–N'den beslenir; makine donanımında kumanda transformatörü ve koruması (IEC 60204-1) gerekiyorsa makro değiştirilmeli ya da kural tablosunda kendi makronuz gösterilmelidir. Motor PE bağlantısı ve motor klemens dizisi çizilmez; kablo / klemens planı ayrıca (KLEMENS, KABLO).
 - Yıldız / üçgen makrosunda L1 / L2 / L3 ayrı potansiyel kalır; kontaklar arasındaki tel parçası en yakın fazın adını taşır (`docs/features/schemnet.md`).

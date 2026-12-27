@@ -27,9 +27,9 @@ EXBOLGE'de kaynak ekleme yolları: **+ Nokta kaynak** (nokta seç), **+ Seçili 
 
 ## Model ve kalıcılık
 
-- **Proje verisi** `project.ext.atex` (`.vcad`):
+- **Proje verisi** (`.vcad`): `project.ext.atex`
   `{v: 1, sources: [{id: 'S1', name, kind: 'point'|'line'|'area', sheet, pts: [[x, y, bulge?]] (çizim birimi), grade: 'continuous'|'primary'|'secondary', substance: {name, group, ait_C, tclass, tcl_C, t5_C, layer_mm, lfl_pct, rd}, zones: [{zone: '1', r_m: 1.5, est?: {method, x_m, r_m, inputs, dogrulanmali: true, verified, at}}], note}], ambient: {min, max}, defaults: {substance}, hatch: {spacing_m}}`.
-  Pencereyi açıp kapatmak projeyi değiştirmez; `ext.atex` ilk kullanıcı değişikliğinde oluşur. Bozuk / elle düzenlenmiş veri `normalizeState` ile onarılır (yinelenen kimlik, geçersiz bölge, sayı olmayan sıcaklık).
+  Pencereyi açıp kapatmak projeyi değiştirmez; `ext.atex` ilk kullanıcı değişikliğinde oluşur. Bozuk / elle düzenlenmiş veri onarılır (yinelenen kimlik, geçersiz bölge, sayı olmayan sıcaklık).
 - **Çizim nesneleri** (TEK geri alma adımında eklenir; yeniden çizim aynı kaynağın eski nesnelerini aynı adımda siler, elle çizilen EX-BOLGE sınırlarına dokunmaz):
   - `EX-BOLGE-<bölge>` katmanında kapalı **LWPOLYLINE** (sınır; delikler `hole`) ve **HATCH** (desen `VC_EX_<bölge>`, ölçek = tarama aralığı / desen taban aralığı; aynı kaynağın bir sonraki daha ağır bölgesinin halkaları taramada **ada** olur; tarama tek-çift kuralıyla dolduğu için 0/1/2 iç içe olsa da her bölge yalnız kendi deseniyle taranır).
   - `exzone` XDATA'sı olmayan (üçüncü taraf DXF, XDATA'sız kopya) sınırlarda ters yönlü ve aynı pafta / bölge türündeki başka bir sınırın içinde kalan halka o bölgenin **deliği** sayılır (delikteki ekipman bölge dışıdır); aynı yönlü iç içe sınırlar ayrı bölge kalır.
@@ -50,7 +50,7 @@ Ekipmanın **ekleme noktası** bir bölge sınırının içindeyse (yaylı halka
 
 Gaz ve toz bölgesi birlikte varsa (hibrit) ekipmanın gaz ve toz bölümü ayrı ayrı denetlenir.
 
-Madde verisi önceliği: projedeki kaynak (`_exz.s`) > nesnedeki etiket (DXF'ten gelen çizim) > `defaults.substance`. Yalnız EX-BOLGE-n katmanında elle çizilmiş sınırlar da bölgedir (madde verisi yoksa `EX.MADDE`).
+Madde verisi önceliği: projedeki kaynak (`_exz.s`) > nesnedeki etiket (DXF'ten gelen çizim) > projenin varsayılan maddesi. Yalnız EX-BOLGE-n katmanında elle çizilmiş sınırlar da bölgedir (madde verisi yoksa `EX.MADDE`).
 
 ## Kurallar ve bağıntılar
 
@@ -77,7 +77,7 @@ C(x)/C0 ≈ K · (d_eff / x) · √(ρg/ρa),  K ≈ 5,4
 
 Yayılım, eksen derişiminin k·LFL'ye düştüğü uzaklıktır: **x = K · d_eff · √rd · C0 / (k · LFL)** (rd = gaz/hava bağıl yoğunluğu, k güvenlik çarpanı, varsayılan 0,5). Kısılmış akışta (p_mutlak/p_atm ≥ ((γ+1)/2)^(γ/(γ−1)) ≈ 1,89, γ = 1,4) sözde kaynak eşdeğer çapı **d_eff ≈ d·√(p_mutlak/p_atm)**. Önerilen r, x'in 0,1 m'ye yukarı yuvarlanmışıdır.
 
-Bu bir **IEC 60079-10-1 hesap yöntemi değildir**: havalandırma derecesi ve kullanılabilirliği, engeller, sıvı salımı / havuz buharlaşması, düşük hızlı salım ve ağır gaz yayılımı yoktur (rd > 1,2 ve kısılmamış akışta ayrıca uyarı). Salım derecesi → bölge önerisi (sürekli → 0/20, birincil → 1/21, ikincil → 2/22) yalnız başlangıç önerisidir (orta seyrelme / iyi kullanılabilirlik varsayımı). Uygulanan tahmin `est.dogrulanmali = true` ile saklanır; kullanıcı "tahmin doğrulandı" işaretleyene kadar `EX.TAHMIN` üretilir.
+Bu bir **IEC 60079-10-1 hesap yöntemi değildir**: havalandırma derecesi ve kullanılabilirliği, engeller, sıvı salımı / havuz buharlaşması, düşük hızlı salım ve ağır gaz yayılımı yoktur (rd > 1,2 ve kısılmamış akışta ayrıca uyarı). Salım derecesi → bölge önerisi (sürekli → 0/20, birincil → 1/21, ikincil → 2/22) yalnız başlangıç önerisidir (orta seyrelme / iyi kullanılabilirlik varsayımı). Uygulanan tahmin "doğrulanmalı" olarak saklanır; kullanıcı "tahmin doğrulandı" işaretleyene kadar `EX.TAHMIN` üretilir.
 
 ## Bölge geometrisi
 
@@ -97,7 +97,7 @@ Bu bir **IEC 60079-10-1 hesap yöntemi değildir**: havalandırma derecesi ve ku
 | 21 | `EX-BOLGE-21` | kahve | `VC_EX_21` 135° çizgi + nokta |
 | 22 | `EX-BOLGE-22` | açık kahve | `VC_EX_22` seyrek kaydırmalı nokta |
 
-Desenler VoltCAD için özgündür (PAT biçimi `data/atex/patterns.json` içinde; acad.pat ya da başka bir yazılımın desenleri kullanılmamıştır). Kurumsal gösterim standardınız varsa katman renklerini / desenlerini değiştirebilirsiniz; denetim katman adına ve `_exz` etiketine bakar.
+Desenler VoltCAD için özgündür (PAT biçimi `data/atex/patterns.json` içinde; acad.pat ya da başka bir yazılımın desenleri kullanılmamıştır). Kurumsal gösterim standardınız varsa katman renklerini / desenlerini değiştirebilirsiniz; denetim katman adına ve nesnenin bölge etiketine bakar.
 
 ## Varsayımlar ve sınırlar
 

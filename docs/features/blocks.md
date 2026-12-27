@@ -8,8 +8,8 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 
 | Komut | Türkçe / kısa | İş |
 |---|---|---|
-| `BLOCKDLG` | `BLOKDLG`, `BLOKDIYALOG` | Blok tanımla diyaloğu |
-| `INSERTDLG` | `BLOKEKLE`, `EKLEDLG` | Önizlemeli blok ekleme diyaloğu |
+| `BLOCK`, `B`, `BLOCKDLG` | `BLOK`, `BLOKDLG`, `BLOKDIYALOG` | Blok tanımla diyaloğu |
+| `INSERT`, `I`, `INSERTDLG` | `EKLE`, `BLOKEKLE`, `EKLEDLG` | Önizlemeli blok ekleme diyaloğu |
 | `ATTDEF` | `ATT`, `OZNTANIM` | Öznitelik tanımı |
 | `-ATTDEF` | `-ATT`, `-OZNTANIM` | Komut satırından öznitelik tanımı: kipler, etiket, istem, değer, [Yasla/Stil] nokta, yükseklik, açı; noktada Enter öncekinin altına hizalar (Annotative ve Multiple lines kipleri yok) |
 | `EATTEDIT` | `OZNDUZENLE` | Bir eklemenin özniteliklerini düzenle (değer, yükseklik, açı, katman, renk) |
@@ -19,7 +19,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `BEDIT` | `BE`, `BLOKDUZENLE` | Blok düzenleyici |
 | `BSAVE` / `BCLOSE` | `BKAYDET` / `BKAPAT` | Blok düzenleyicide kaydet / kapat |
 | `WBLOCK` | `W`, `BLOKYAZ` | Blok, seçim ya da tüm çizim → yeni `.dxf` / `.vcad` |
-| `PURGEDLG` | `ARINDIRDLG` | Kullanılmayanları önizleyerek temizle |
+| `PURGE`, `PU`, `PURGEDLG` | `ARINDIR`, `ARINDIRDLG` | Kullanılmayanları önizleyerek temizle |
 | `AUDIT` | `DENETLE` | Denetim raporu ve onarım |
 | `BLOCKPROPS` | `BLOKOZELLIK` | Blok tanımı özellikleri |
 
@@ -59,7 +59,7 @@ Değişkenler: `ATTREQ` 0 ise eklemede değer sorulmaz (varsayılanlar yazılır
 
 Blok içindeki **ByBlock** renk, çizgi tipi ve kalınlık eklemeninkini alır; ekleme ByLayer ise eklemenin **katmanındaki** değer kullanılır. Katman 0'daki nesneler eklemenin katmanına geçer. İç içe bloklarda da böyledir. Sabit öznitelik tanımı ekleme ile birlikte çizilir; X ve BURST'te metni kaybolmaz.
 
-Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda, `localStorage` `voltcad.blocks.recent`). Bir bloğa tıklayınca son ölçek ve açıyla, yerleştirme başlar, öznitelik değerleri `ATTREQ` / `ATTDIA`'ya göre sorulur (pencerede *Vazgeç* eklemeyi iptal eder); çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
+Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda). Bir bloğa tıklayınca son ölçek ve açıyla, yerleştirme başlar, öznitelik değerleri `ATTREQ` / `ATTDIA`'ya göre sorulur (pencerede *Vazgeç* eklemeyi iptal eder); çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
 
 ## BLOCK diyaloğu (BLOCKDLG)
 
@@ -89,7 +89,7 @@ Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazıl�
 
 ## ATTDEF
 
-Diyalogda şunlar girilir: kip (Görünmez, Sabit, Doğrula, Ön ayarlı, Konumu kilitle), etiket, istem, varsayılan değer, hizalama (Sol / Orta / Sağ / Ortala), yazı stili, yükseklik ve açı. *Önceki özniteliğin altına hizala* açıksa nokta istenmez, önceki tanımın yüksekliğinin 1,5 katı aşağıya konur. Etiket büyük harfe çevrilir. Boşluk, `!`, `<`, `>` ve `"` içeremez. Tanım geçerli katmana eklenir; ardından BLOCKDLG ya da BEDIT ile bloğa katılır. DXF 70 bayrakları: 1 görünmez, 2 sabit, 4 doğrula, 8 ön ayarlı. "Konumu kilitle" `lockPosition` alanıdır.
+Diyalogda şunlar girilir: kip (Görünmez, Sabit, Doğrula, Ön ayarlı, Konumu kilitle), etiket, istem, varsayılan değer, hizalama (Sol / Orta / Sağ / Ortala), yazı stili, yükseklik ve açı. *Önceki özniteliğin altına hizala* açıksa nokta istenmez, önceki tanımın yüksekliğinin 1,5 katı aşağıya konur. Etiket büyük harfe çevrilir. Boşluk, `!`, `<`, `>` ve `"` içeremez. Tanım geçerli katmana eklenir; ardından BLOCKDLG ya da BEDIT ile bloğa katılır. DXF 70 bayrakları: 1 görünmez, 2 sabit, 4 doğrula, 8 ön ayarlı. 
 
 ## EATTEDIT
 

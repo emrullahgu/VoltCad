@@ -25,7 +25,7 @@ kapsam dışıdır (plan §0 madde 8).
 
 | Komut | Takma adlar | İşlev |
 |---|---|---|
-| `IFCAL` | `IFCIMPORT`, `IFCICEAKTAR`, `IFCİÇEAKTAR` | IFC dosyası seçilir ve işçide yüklenir. Ardından kat seçim diyaloğu açılır. Diyalogda kat, kesit yüksekliği, kategoriler, yerleşim, mahal yazıları, "mahaller oda olarak", "3B referans" seçilir. Sonra kat kesiti çizilir. |
+| `IFCAL` | `IFCIMPORT`, `IFCICEAKTAR`, `IFCİÇEAKTAR` | IFC dosyası seçilir ve arka planda yüklenir. Ardından kat seçim diyaloğu açılır. Diyalogda kat, kesit yüksekliği, kategoriler, yerleşim, mahal yazıları, "mahaller oda olarak", "3B referans" seçilir. Sonra kat kesiti çizilir. |
 | `IFCKAT` | `IFCSTOREY`, `IFCKATKESITI`, `IFCKATKESİTİ` | Yüklü modelden başka bir katın kesitini alır. Aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. |
 | `IFCMODELLER` | `IFCMANAGER`, `IFCLISTE`, `IFCLİSTE` | Modeller: özet, 3B göster / gizle, mahalleri oda olarak ver / verme, mahal alanlarının IfcQuantityArea ile karşılaştırması, kat kesiti, dosyayı yeniden bağla, kaldır. |
 | `IFCYENILE` | `IFCYENİLE`, `IFCRELOAD` | Kayıtlı modelin dosyasını yeniden bağlar. .vcad dosyasında 3B ağ saklanmaz (bkz. §7). Yerleşim ve kesit kayıtları korunur. |
@@ -44,14 +44,14 @@ kapsam dışıdır (plan §0 madde 8).
 
 ### 2.1 Akış
 
-1. Dosya baytları işçiye **devredilir** (transfer, kopyasız). <!-- geliştirici -->İşçi `src/ifc/worker.js`, Vite `new Worker(new URL(...))` kalıbıyla paketlenir.<!-- /geliştirici -->
-2. `parseStepSteps`: DATA bölümü tek geçişte dizinlenir. Her örnek için kimlik, tür ve bağımsız değişken metninin konumu tutulur (`Int32Array` / `Uint16Array`). Bağımsız değişkenler yalnız erişildiğinde çözümlenir ve önbelleğe alınır.
-3. `loadModelSteps`: ilişkiler, birimler, katlar ve miktarlar okunur. Ardından eleman başına geometri hesaplanır ve mahal ayak izleri çıkarılır.
+1. Dosya arka planda okunur. <!-- geliştirici -->İşçi `src/ifc/worker.js`, Vite `new Worker(new URL(...))` kalıbıyla paketlenir.<!-- /geliştirici -->
+2. DATA bölümü tek geçişte dizinlenir (`parseStepSteps`). Her örnek için kimlik, tür ve bağımsız değişken metninin konumu tutulur (`Int32Array` / `Uint16Array`). Bağımsız değişkenler yalnız erişildiğinde çözümlenir ve önbelleğe alınır.
+3. İlişkiler, birimler, katlar ve miktarlar okunur. Ardından eleman başına geometri hesaplanır ve mahal ayak izleri çıkarılır.
 4. Yanıtla birlikte özet (üçgensiz) ve kategori başına birleştirilmiş `Float32Array` ağları döner. Ağlar transfer listesiyle taşınır. İşçi, eleman ağlarını kat kesiti için önbellekte tutar.
 
 Adımlar üreteç (generator) olarak yazılmıştır. İşçi her 50 ms'de bir, satır içi kip her 16 ms'de bir olay döngüsüne döner.
-Böylece iptal iletisi işlenir ve ilerleme bildirilir. Satır içi kip, Worker olmayan ortamlar (Node testleri) içindir; zaman
-dilimli çalıştığı için büyük dosyada da arayüzü dondurmaz.
+<!-- geliştirici -->Böylece iptal iletisi işlenir ve ilerleme bildirilir. Satır içi kip, Worker olmayan ortamlar (Node testleri) içindir; zaman
+dilimli çalıştığı için büyük dosyada da arayüzü dondurmaz.<!-- /geliştirici -->
 
 <!-- geliştirici -->
 
@@ -118,11 +118,11 @@ değeridir. Yerleşimi olmayan katta `Elevation` özniteliği kullanılır.
 
 - **Kilitli katmanlar.** Katmanlar oluşturulurken kilitlenir. Var olan katman yeniden kilitlenir.
 - **Etiket.** Her nesne `_ifc = {m: model, s: kat GlobalId, g: eleman GlobalId, t: IFC türü}` etiketini taşır.
-- **Yeniden kesit ve geri alma.** Aynı model ve kat için yeniden kesit alınırsa eski nesneler silinir, yenileri eklenir. Bu tek bir `doc.commit` adımıdır. Geri al / yinele, model kaydındaki "kesiti alınan katlar" listesini de geri alır (commit kancaları). Böylece oda sağlayıcısı geri alınan katın odalarını vermez.
+- **Yeniden kesit ve geri alma.** Aynı model ve kat için yeniden kesit alınırsa eski nesneler silinir, yenileri eklenir. Bu tek bir `doc.commit` adımıdır. Geri al / yinele, model kaydındaki "kesiti alınan katlar" listesini de geri alır. Böylece oda sağlayıcısı geri alınan katın odalarını vermez.
 - **Yerleşim.** çizim = IFC (metre) · k + (ox, oy), k = 1000 / (çizim birimi başına mm).
   - Varsayılan olarak IFC koordinatları korunur.
   - İlk kesitte "model sınır kutusunun köşesini orijine taşı" seçilebilir.
-  - Ağlar işçide, ilk köşeden yuvarlanmış bir başlangıca göre `Float32Array` olarak tutulur. Kesit koordinatları bu yüzden ≈ 10⁻⁶ m duyarlıdır. Büyük coğrafi koordinatlarda duyarlılık korunur.
+  - <!-- geliştirici -->Ağlar işçide, ilk köşeden yuvarlanmış bir başlangıca göre `Float32Array` olarak tutulur.<!-- /geliştirici --> Kesit koordinatları bu yüzden ≈ 10⁻⁶ m duyarlıdır. Büyük coğrafi koordinatlarda duyarlılık korunur.
 
 ## 4. Desteklenen IFC içeriği (yerleşik değerlendirici)
 
@@ -181,9 +181,8 @@ Kullanılan öznitelikler IFC2X3'te aynı konumdadır.
 - **Delikler.** Ayak izindeki delikler (avlu, şaft) oda modelinde yoktur; yok sayılır ve uyarı verilir.
 
 **Sağlayıcı.** <!-- geliştirici -->Odalar mevcut `registerRoomProvider` ile verilir.<!-- /geliştirici --> Yalnız kesiti alınmış katların mahalleri verilir ve
-"mahaller oda olarak" seçeneği açık olmalıdır. Böylece ODAUF, RADYOZITE ve ARMYERLES gibi `getRooms` tüketicileri IFC
-mahallerini kendiliğinden görür. ODAUF ve ODAYUZEY önce çizimdeki ODA nesnelerini kullanır; çizimde oda yoksa (ve seçim
-yoksa) `getRooms` odalarına, dolayısıyla IFC mahallerine düşer. Odalar modelin sürümüne göre önbelleğe alınır.
+"mahaller oda olarak" seçeneği açık olmalıdır. Böylece ODAUF, RADYOZITE ve ARMYERLES IFC
+mahallerini kendiliğinden görür. ODAUF ve ODAYUZEY önce çizimdeki ODA nesnelerini kullanır; çizimde oda yoksa (ve seçim yoksa) IFC mahallerini kullanır. Odalar modelin sürümüne göre önbelleğe alınır.
 
 **Alan denetimi.** `IFCMODELLER`, her mahal için ayak izi alanını IfcQuantityArea (NetFloorArea, yoksa GrossFloorArea) ile
 karşılaştırır ve göreli farkı gösterir.
@@ -204,10 +203,10 @@ karşılaştırır ve göreli farkı gösterir.
 | Mahal sayısı ve alanları IfcQuantityArea ±%1 | `ifcin-model`: 4 varyantta 5 mahal; alan farkı < %1 (gözlenen ≈ 10⁻¹² göreli); yükseklik, taban kotu, kat, birim ölçekleri |
 | Kat kesitinde duvar çizgileri | `ifcin-model`: her katta 5 duvar (kapalı halka), kapı / pencere boşluğu ana duvara bağlı, döndürülmüş duvar konumu; `ifcin-ext`: kilitli `IFC-DUVAR` üzerinde boşlukla bölünmüş 7 halka, net kesit alanı |
 | IfcSpace odası ile UF / radyozite çalışır | `ifcin-rooms`: `utilisationFactor` 0 < UF < 1; `solveRoom` enerji dengesi < 10⁻⁶ (dikdörtgen ve L biçimli oda); kapı ve pencere doğru duvarda; `ifcin-ext`: `getRooms` IFC odalarını verir |
-| Büyük dosyada arayüz donmaz | `ifcin-worker`: satır içi kipte ≈ 5 MB / 10 000 duvar yüklenirken olay döngüsü boşluğu < 150 ms; worker_threads ile gerçek işçide ana iş parçacığı < 100 ms bekler, tampon devredilir; iptal |
+<!-- geliştirici -->| Büyük dosyada arayüz donmaz | `ifcin-worker`: satır içi kipte ≈ 5 MB / 10 000 duvar yüklenirken olay döngüsü boşluğu < 150 ms; worker_threads ile gerçek işçide ana iş parçacığı < 100 ms bekler, tampon devredilir; iptal |<!-- /geliştirici -->
 
-Ölçüm (Node 22, tek iş parçacığı): 8 MB / 14 400 duvar ≈ 0,45 s. Ölçek doğrusaldır, 50 MB için birkaç saniyelik işçi süresi
-beklenir. Bu süre boyunca arayüz serbesttir ve ilerleme bildirilir.
+<!-- geliştirici -->Ölçüm (Node 22, tek iş parçacığı): 8 MB / 14 400 duvar ≈ 0,45 s. Ölçek doğrusaldır, 50 MB için birkaç saniyelik işçi süresi
+beklenir.<!-- /geliştirici --> Bu süre boyunca arayüz serbesttir ve ilerleme bildirilir.
 
 ## 7. Kalıcılık
 

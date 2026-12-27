@@ -32,13 +32,13 @@ Kod: `src/dimassoc.js` (saf: ölçü yuvaları, nesne noktaları, başvuru çöz
 | CMLEADERSTYLE | dizgi | Standard | çizim | Geçerli MLEADER stili |
 
 ## İlişkisel ölçü: model
-Ölçünün tanım noktaları kalıcı UID'lerle (`src/uid.js`) geometriye bağlanır; kayıt nesnenin kendisinde, `e._dassoc = {v:1, r:[ref|null…]}`:
+Ölçünün tanım noktaları kalıcı UID'lerle (`src/uid.js`) geometriye bağlanır; (`e._dassoc`):
 
 | Ölçü türü | Yuvalar (r sırası) |
 |---|---|
-| Doğrusal / hizalı (DIMLINEAR, DIMALIGNED) | `subDefinitionPoint1`, `subDefinitionPoint2` |
-| Yarıçap / çap | `centerPoint` → daire / yay nesnesi (merkez + yarıçap) |
-| Açı (3 nokta) | `centerPoint` (köşe), `firstPoint`, `arcPoint` |
+| Doğrusal / hizalı (DIMLINEAR, DIMALIGNED) | iki ölçü noktası |
+| Yarıçap / çap | merkez → daire / yay nesnesi (merkez + yarıçap) |
+| Açı (3 nokta) | köşe ve iki kol noktası |
 | Koordinat | `firstPoint` |
 
 Başvuru `ref = {u: uid, s: tür, i?, t?, u2?, k?}`; türler: **end** (çizgi/yay ucu, polyline köşesi `i`), **mid** (orta, polyline parçası `i`; yaylı parçada yay ortası), **cen** (daire/yay/elips merkezi), **qua** (çeyrek), **nod** (nokta), **ins** (ekleme noktası), **int** (iki nesnenin kesişimi; birden çok kökte önceki konuma en yakın), **nea** (nesne üzerinde parametre `t`: çizgide 0–1 oranı, yay/dairede açı, polyline'da parça + oran). `k = 1` → **kopuk**.
@@ -76,7 +76,7 @@ Yapı ezdxf'in `mleader.py` modülünü (MIT lisanslı, © Manfred Moitzi) örne
 
 ### Stiller (MLEADERSTYLE)
 <!-- geliştirici -->Çizim: `src/mleaderdraw.js` (eğri kılavuz doğal kübik eğri; ok blokları, çerçeve, alt çizgili bağlantılar, renk, yazı stili).<!-- /geliştirici --> Dosyadaki MLEADERSTYLE tablosu (DWG ve DXF) stil tablosuna alınır, kayıtta geri yazılır.
-Alan (0 → yazı yüksekliğinden): yazı yüksekliği `h` (0: geçerli yazı yüksekliği), ok boyu `asz` (0: h), kırılma boyu (0: 2h), yazı boşluğu (0: h/2), balon yarıçapı / blok ölçeği (0: 1,6h), kırılma çizgisi aç/kapa, blok adı. Yerleşikler: **Standard** (yazı), **DEVREBALON** (blok `VC_DEVREBALON`). `.vcad`'de `docExt.mleader` (yalnız kullanıcı stilleri ve değişmiş yerleşikler).
+Alan (0 → yazı yüksekliğinden): yazı yüksekliği `h` (0: geçerli yazı yüksekliği), ok boyu `asz` (0: h), kırılma boyu (0: 2h), yazı boşluğu (0: h/2), balon yarıçapı / blok ölçeği (0: 1,6h), kırılma çizgisi aç/kapa, blok adı. Yerleşikler: **Standard** (yazı), **DEVREBALON** (blok `VC_DEVREBALON`). `.vcad`'de saklanır (yalnız kullanıcı stilleri ve değişmiş yerleşikler).
 
 ### Devre balonu bloğu `VC_DEVREBALON`
 Kurgusal VoltCAD tasarımı (birim yarıçap): daire, yatay ayırıcı, üstte `DEVRE` (0,4 yükseklik), altta `KESIT` (0,3) öznitelikleri. Herhangi bir üreticinin sembol kütüphanesinden alınmadı.
@@ -90,7 +90,7 @@ Kurgusal VoltCAD tasarımı (birim yarıçap): daire, yatay ayırıcı, üstte `
 
 ### DXF 2004 yazımı
 - **Patlatılmış (MLEADERDXF = 0)**: her kılavuz bir AutoCAD **LEADER** (ok boyu kendi DIMSTYLE kaydıyla), yazı **MTEXT**; blok içerikte `VC_DEVREBALON` bloğuna **INSERT + ATTRIB** (öznitelikler başka programlarda düzenlenebilir). VoltCAD verisi (`_ml`) ilk LEADER'ın XDATA'sında. Bu kip kayıplıdır: geri okununca MLEADER değil LEADER + MTEXT/INSERT olur (Autodesk dışı eski programlarla uyum için<!-- geliştirici -->; Ü2.1'e kadar varsayılandı — GEN §5<!-- /geliştirici -->).
-- **Yerel (MLEADERDXF = 1, varsayılan)**: AutoCAD kullanıcısı nesneyi yine MLEADER olarak düzenler. MULTILEADER varlığı (`270` sürüm, bağlam verisi, `LEADER{`/`LEADER_LINE{`, özellik ezme bayrakları `90`), `CLASSES`'a `MULTILEADER / AcDbMLeader / ACDB_MLEADER_CLASS` kaydı, kullanılan stiller `ACAD_MLEADERSTYLE` sözlüğünde MLEADERSTYLE nesneleri (Standard şablondaki kayıt güncellenir). Blok içerik başka programların ATTDEF tanıtıcılarını bilmesi gerekmesin diye değerleri sabitlenmiş anonim `*U` bloğuna yazılır (`341`, `15/16/46`, dönüşüm matrisi `47`×16: satır düzeninde, öteleme 4. sütunda). Kayıt ENTITIES sonuna taşınır (libredwg-web tanımadığı varlıkta okumayı keser). libredwg-web geri okur; VoltCAD verisi XDATA'dan (`_ml`) geri yüklenir ve nesne yine yerel MLEADER olur. libredwg-web 0.9.x R2004 MLEADER yazısını UTF-16 olarak okuduğundan yerel nesnede yazı baytları düzeltilir (`fixReadText`).
+- **Yerel (MLEADERDXF = 1, varsayılan)**: AutoCAD kullanıcısı nesneyi yine MLEADER olarak düzenler. MULTILEADER varlığı (`270` sürüm, bağlam verisi, `LEADER{`/`LEADER_LINE{`, özellik ezme bayrakları `90`), `CLASSES`'a `MULTILEADER / AcDbMLeader / ACDB_MLEADER_CLASS` kaydı, kullanılan stiller `ACAD_MLEADERSTYLE` sözlüğünde MLEADERSTYLE nesneleri (Standard şablondaki kayıt güncellenir). <!-- geliştirici -->Blok içerik başka programların ATTDEF tanıtıcılarını bilmesi gerekmesin diye değerleri sabitlenmiş anonim `*U` bloğuna yazılır (`341`, `15/16/46`, dönüşüm matrisi `47`×16: satır düzeninde, öteleme 4. sütunda). Kayıt ENTITIES sonuna taşınır (libredwg-web tanımadığı varlıkta okumayı keser). libredwg-web geri okur; VoltCAD verisi XDATA'dan (`_ml`) geri yüklenir ve nesne yine yerel MLEADER olur. libredwg-web 0.9.x R2004 MLEADER yazısını UTF-16 olarak okuduğundan yerel nesnede yazı baytları düzeltilir (`fixReadText`).<!-- /geliştirici -->
 - Dosyadan okunan MLEADER da `MLEADERDXF = 1` iken yerel MULTILEADER yazılır (çevrilemeyen döndürülmüş / eşit ölçeksiz blok içerikli olan LEADER + MTEXT / INSERT kalır).
 - Okuma düzeltmeleri (`src/dwg/mleaderread.js`): R2004 ve öncesinde bozuk gelen yazı ve bütün sürümlerde Bloktan sanılan kılavuz / yazı / zemin renkleri dosya verisinden okunur.
 

@@ -7,7 +7,7 @@ araçları ekler.
 
 **Sayıları ajan üretmez.** Her araç VoltCAD'in mevcut hesap modülünü çağırır (pano cetveli, IEC 60364-5-52 tabloları,
 AUTODEVRE, ARMYERLES / ACILYERLES, IEC 60909 kısa devre). Bu yüzden ajanın verdiği sayı, aynı girdiyle PANO, AUTODEVRE,
-ARMYERLES ya da TESISATDENETIM komutunun verdiği sayıyla aynıdır. Testler bunu modüllerin altın örnekleriyle denetler.
+ARMYERLES ya da TESISATDENETIM komutunun verdiği sayıyla aynıdır. <!-- geliştirici -->Testler bunu modüllerin altın örnekleriyle denetler.<!-- /geliştirici -->
 
 Ağa çıkmaz. Araçlar çizimi doğrudan değiştirmez. Değişiklik isteyen iki araç (`elec_circuit_propose`,
 `elec_light_propose`) **öneri** üretir. Öneri yalnız kullanıcı "Uygula"ya basarsa tek geri alma adımı olarak uygulanır
@@ -40,7 +40,7 @@ Ağa çıkmaz. Araçlar çizimi doğrudan değiştirmez. Değişiklik isteyen ik
 | `elec_audit` | okuma | `src/autocircuit.js auditInstallation` | Atanmamış semboller, projede olmayan panolar, güzergâhsız devreler, sembolsüz güzergâhlar, cetvelle eşleşmeyen devreler, bayat satırlar, uygunsuz satırlar; nesneler UID ile. |
 | `elec_short_circuit` | okuma | `src/panel.js computeProject`<!-- geliştirici --> (→ `sc60909.js`)<!-- /geliştirici --> | Her düğümde I"k3, ip, κ, R/X, Ze, I"k1min. `mode: "chain"` verilen trafo + kablo zinciri, `"project"` pano projesi. `t_s` ile ısıl dayanım, Icn ile kesme kapasitesi. |
 
-Araç açıklamaları ve şema metinleri modele gönderilir; arayüz dizgisi değildir, bu yüzden `t()` ile sarılmaz.
+<!-- geliştirici -->Araç açıklamaları ve şema metinleri modele gönderilir; arayüz dizgisi değildir, bu yüzden `t()` ile sarılmaz.<!-- /geliştirici -->
 Kullanıcının da gördüğü varsayım, uyarı ve kaynak metinleri çevrilir.
 
 ## Ortak çıktı sözleşmesi

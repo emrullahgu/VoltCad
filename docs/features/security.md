@@ -13,10 +13,10 @@ Ayrıştırıcı fuzzing aşağıda, "Bozuk ve kötü niyetli dosyalar (Ü7)" b�
 
 ## Gezinme ve pencere kilidi (Y-1)
 
-* Ana pencere ve sonradan oluşan her `webContents` (yazdırma penceresi dahil) yalnız `app://local/` içinde gezinebilir.
+* Programın pencereleri (yazdırma penceresi dahil) yalnız `app://local/` içinde gezinebilir.
   `will-navigate` / `will-redirect` başka adrese gidişi durdurur. `http` / `https` adresi varsayılan tarayıcıda açılır.
   `file:`, `javascript:`, `data:` ve özel şemalar hiç açılmaz.
-* `window.open` her zaman reddedilir, `http` / `https` ise varsayılan tarayıcıda açılır. Böylece preload köprüsünü
+* Yeni pencere açılmaz; `http` / `https` bağlantısı varsayılan tarayıcıda açılır. Böylece preload köprüsünü
   devralan çocuk pencere oluşmaz. `<webview>` eklenemez.
 * <!-- geliştirici -->Tuval ya da palet dışına bırakılan dosya sayfayı o dosyaya götürmez (`src/dropguard.js`, `src/boot.js` kurar).<!-- /geliştirici -->
   Uygulamanın kendi bırakma alanları (çizim açma, palet) ve metin kutusuna düz metin sürükleme eskisi gibi çalışır.
@@ -59,23 +59,23 @@ AutoCAD'in "Security - Unsigned Executable File" sorusunun karşılığıdır ve
   kutu işaretlenmelidir. Otomatik yüklemenin kendi sorusu (SECURELOAD, `pluginhost.md`) değişmedi.
 * Betik ya da LISP (`(command "QSAVE")`) çizimi kaydetmek isterse önce sorulur: **Kaydet** / **Bu oturumda hep izin ver** /
   **Kaydetme**. Oturum izni yalnız bellekte tutulur. `SECURELOAD` = 0 iken sorulmaz.
-* Tarayıcıda soru gösterilemiyorsa (DOM yok) güvenilmeyen dosya reddedilir. Koruyucu hiç kayıtlı değilse de ret
+* Tarayıcıda soru gösterilemiyorsa  güvenilmeyen dosya reddedilir. Koruyucu hiç kayıtlı değilse de ret
   (`src/ext-api.js` `lispOpenAllowed`).
 
 ## İzin işleyicisi (O-3)
 
-`session.defaultSession` için izin isteği ve izin denetimi varsayılan olarak reddedilir: kamera, mikrofon, ekran paylaşımı,
+İzin istekleri varsayılan olarak reddedilir: kamera, mikrofon, ekran paylaşımı,
 konum, bildirim, MIDI, işaretçi kilidi, kopyalama panosunu okuma, HID / seri / USB aygıtları. Yalnız uygulamanın kendi sayfasına
 (`app://local/`) kopyalama panosuna yazma (`clipboard-sanitized-write`: "Kopyala" düğmeleri) ve tam ekran verilir.
 
 ## Bozuk ve kötü niyetli dosyalar (Ü7)
 
 Dosya okuyucular belirlenimci fuzzing ile sınanır: örnek dosyalar ve üretilmiş yapılar sabit tohumla bozulur, her durum
-ayrı bir işçide bellek, yığın ve askı sınırıyla çalışır. Kullanıcının görebileceği sonuçlar:
+ayrı bir süreçte bellek, yığın ve askı sınırıyla çalışır. Kullanıcının görebileceği sonuçlar:
 
 | Durum | Davranış |
 |---|---|
-| Dosya LibreDWG'yi sonsuz döngüye sokuyor | Ayrıştırma işçisi 180 sn + MB başına 20 sn sonra durdurulur ve "Dosya bozuk olabilir" iletisi çıkar. Beklemek istemeyen 3 sn sonra çıkan **Vazgeç** düğmesini (Esc) kullanır. Açık çizim etkilenmez. |
+| Dosya LibreDWG'yi sonsuz döngüye sokuyor | Dosya okuma 180 sn + MB başına 20 sn sonra durdurulur ve "Dosya bozuk olabilir" iletisi çıkar. Beklemek istemeyen 3 sn sonra çıkan **Vazgeç** düğmesini (Esc) kullanır. Açık çizim etkilenmez. |
 | Yarım kopyalanmış ya da bozulmuş DWG / DXF / .vcad | Okunabilen her şey açılır, eksikler bildirilir, özgün dosyanın üzerine yazılamaz: [bozuk-dosya](bozuk-dosya.md). |
 | Dosyadaki birkaç nesne okunamıyor | En çok 24 bozuk nesne atlanır, çizim açılır ve atlanan sayı kapatılana kadar duran bir pencerede bildirilir. Özgün dosyanın üzerine kaydetmeyin, farklı adla kaydedin. |
 | Bir nesnenin köşe, denetim noktası ya da hücre dizisi okunamıyor | Nesne boş ya da eksik geometriyle açılır; sayısı aynı pencerede ayrı satırla bildirilir. |

@@ -31,7 +31,7 @@
 ## Standart kaynakları
 1. **`.vcstd`** (VoltCAD standardı, JSON). Biçimi aşağıdadır.
 2. **AutoCAD `.dws`** ya da şablon olarak kullanılan bir **`.dwg` / `.dxf`**.
-   - Dosya uygulamanın ayrıştırıcısıyla (libredwg) okunur. `.dws` bir DWG dosyasıdır.
+   <!-- geliştirici -->- Dosya uygulamanın ayrıştırıcısıyla (libredwg) okunur.<!-- /geliştirici --> `.dws` bir DWG dosyasıdır.
    - Alınan bilgiler:
      - Katmanlar: renk (ACI ya da gerçek renk), çizgi tipi, kalınlık.
      - Çizgi tipleri: desen.
@@ -48,9 +48,9 @@
 4. **Bu çizimden standart oluştur:** Geçerli çizimin tanımları standart olarak bağlanır ve `.vcstd` olarak dışa aktarılabilir. AutoCAD'de çizimi `.dws` olarak kaydetmenin karşılığıdır.
 
 Birden çok standart bağlanabilir. Aynı adlı tanımda listede **üstteki** geçerlidir (↑ ↓ ile sıralanır). Çeviri kuralları sırayla birleştirilir.
-Bir kategorinin (katman, çizgi tipi, yazı stili, ölçü stili) denetlenip denetlenmeyeceğine, o kategoride söz sahibi olan listedeki ilk standart karar verir. Söz sahibi standart, `options.check` ile kategoriyi açıkça açan/kapatan ya da o kategoride tanımı olan standarttır. Tanımı olup seçenek vermeyen standart kategoriyi açar.
+Bir kategorinin (katman, çizgi tipi, yazı stili, ölçü stili) denetlenip denetlenmeyeceğine, o kategoride söz sahibi olan listedeki ilk standart karar verir. Söz sahibi standart, kategoriyi açıkça açan/kapatan ya da o kategoride tanımı olan standarttır. Tanımı olup seçenek vermeyen standart kategoriyi açar.
 
-Bağlantılar, yerleşik/canlı ayarları ve yok sayılan sorunlar proje verisinde saklanır (`.vcad` ve tarayıcı, `extData('standards')`). Yok sayılanlar çizim adına göre tutulur.
+Bağlantılar, yerleşik/canlı ayarları ve yok sayılan sorunlar proje verisinde saklanır (`.vcad`). Yok sayılanlar çizim adına göre tutulur.
 
 ## `.vcstd` biçimi
 ```json
@@ -83,13 +83,13 @@ Verilmeyen özellik denetlenmez.
 - Adında `*`, `?` ya da `[` geçen tanım, veya `"wildcard": true` işaretli tanım jokerdir. Eşleşen her ad standart sayılır. Jokerde özellik verilmişse o özellikler de denetlenir.
 - Joker sözdizimi AutoCAD `WCMATCH` ile aynıdır: `*`, `?`, `#`, `@`, `.`, `[..]`, `[~..]`, `~` ve kaçış için ters tırnak; seçenekler virgülle ayrılır.
 - Eşleşmede büyük/küçük harf ve Türkçe harf farkı gözetilmez.
-- `layerMap`, `linetypeMap`, `textStyleMap` ve `dimStyleMap` LAYTRANS benzeri çeviri kurallarıdır: `from` jokerine uyan standart dışı ad için `to` **önerilen** hedef olur.
+- Katman, çizgi tipi, yazı stili ve ölçü stili eşlemeleri (`layerMap`, `linetypeMap`, `textStyleMap`, `dimStyleMap`) LAYTRANS benzeri çeviri kurallarıdır: `from` jokerine uyan standart dışı ad için `to` **önerilen** hedef olur.
 
 ### Yazı stili ve ölçü stili alanları
-- Yazı stili: `obliqueAngle` derecedir. `height` sabit yüksekliktir (40), 0 sabit değil demektir.
+- Yazı stili: eğiklik açısı derecedir (`obliqueAngle`). `height` sabit yüksekliktir (40), 0 sabit değil demektir.
 - Yazı tipi karşılaştırmasında klasör yolu atılır. Uzantısız ad `.shx` sayılır.
 - Ölçü stili değişkenleri AutoCAD sistem değişkeni adlarıyla yazılır. `"default": true` olan ölçü stili VoltCAD ölçülerinin denetiminde kullanılır; işaretli yoksa `Standard`, o da yoksa ilk tanım kullanılır.
-- `options.check` bir kategoriyi açıkça açar ya da kapatır. Belirtilmezse yalnız tanımı olan kategoriler denetlenir.
+- Bir kategori açıkça açılabilir ya da kapatılabilir (`options.check`). Belirtilmezse yalnız tanımı olan kategoriler denetlenir.
 
 ## Denetim kuralları
 - **Ad eşleşmesi:** Önce tam ad aranır (büyük/küçük harf duyarsız, AutoCAD gibi), sonra sıradaki ilk joker.
@@ -100,7 +100,7 @@ Verilmeyen özellik denetlenmez.
 - **Renk eşitliği:** Kanal başına ±2 fark yuvarlama sayılır. Örneğin VoltCAD'in `#ff7f00` rengi ile ACI 30 (`#ff8000`) aynı kabul edilir. `#000000` ile ACI 7 de aynıdır.
 - **Desen ve sayılar:** Göreli 10⁻⁶ toleransla karşılaştırılır.
 - **Ölçü stilleri:**
-  - DWG/DXF'ten gelen `DIMSTYLE` tablosu ve VoltCAD dışı ölçülerin `styleName` adları ad ve değişken bakımından denetlenir.
+  - DWG/DXF'ten gelen `DIMSTYLE` tablosu ve VoltCAD dışı ölçülerin stil adları ad ve değişken bakımından denetlenir.
   - VoltCAD'in kendi ölçüleri (`_native`) varsayılan ölçü stiline göre tek tek denetlenir. Karşılaştırmalar: `_dimTxt = DIMTXT·DIMSCALE`, `_dimAsz = DIMASZ·DIMSCALE`, `_dimExo = DIMEXO·DIMSCALE`, `_dimExe = DIMEXE·DIMSCALE`, `_prec = DIMDEC`, `_aprec = DIMADEC`, `_lfac = DIMLFAC`. Aynı farkları taşıyan ölçüler tek sorun satırında toplanır.
 - **Öneri sırası:**
   1. Çeviri kuralı.

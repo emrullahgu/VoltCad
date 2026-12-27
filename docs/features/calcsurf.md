@@ -68,9 +68,9 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
 - **Bayatlama:** Her sonuç, hesaplandığı yüzeyin (tanım, geometri, mahal sınırı, kural bantları), armatürlerin (konum, duruş, tip, akı) ve MF'nin parmak iziyle saklanır. Rapor (elektrik raporu, AYDRAPOR) üretilirken güncel çizimle karşılaştırılır. Fark varsa sonuç "BAYAT" yazılır, uygunluk kararı verilmez. Parmak izi taşımayan eski kayıtlar için raporda not düşülür.
 - **Uzaktaki armatür:** Yalnız armatür izi tutmuyorsa sonuç şimdiki çizimle yeniden hesaplanır. Em, Emin, Emax ve Uo ‰5 içinde, gereksinim ve karar aynıysa sonuç güncel kalır; değilse yeni Em değeri bayatlık nedenine yazılır. ODAYUZEY yüzeyinde odanın sınırı ya da yüksekliği değişince de sonuç bayattır. Bakım faktörü elle yazılmadıkça FOTOMETRİ'deki değer izlenir.
 - **Acil armatür:** Yalnız acil çalışan armatür (`VC_ACIL_AYD`) normal işletmede sönüktür; genel hesaba katılmaz, sayısı uyarı olarak yazılır.
-- **Saklama:** Tanım, E-AYD-HESAP katmanındaki LWPOLYLINE'ın `_calcsurf` alanında tutulur. Yatay ve eğik yüzey kapalı polyline'dır, düşey yüzey iki köşeli açık polyline'dır. Bu yüzden yüzey TAŞI, DÖNDÜR ve KOPYALA ile birlikte gider ve geri alınabilir. Tanım .vcad'de nesneyle, DXF 2004'te VOLTCAD XDATA'sında (`_calcsurf`, JSON) saklanır. DXF yazıcısı ASCII dışı her karakteri `\U+XXXX` (7 karakter) olarak yazdığından sınır bu kaçışlı uzunluk üzerinden uygulanır (≤ 250 karakter). Sığmazsa önce ad, sonra profil kısaltılır, böylece Türkçe karakterli uzun adlarda tanım DXF'te kaybolmaz.
+- **Saklama:** Tanım, E-AYD-HESAP katmanındaki kapalı polyline ile saklanır. Yatay ve eğik yüzey kapalı polyline'dır, düşey yüzey iki köşeli açık polyline'dır. Bu yüzden yüzey TAŞI, DÖNDÜR ve KOPYALA ile birlikte gider ve geri alınabilir. Tanım .vcad ve DXF 2004 dosyasında nesneyle taşınır. DXF yazıcısı ASCII dışı her karakteri `\U+XXXX` (7 karakter) olarak yazdığından sınır bu kaçışlı uzunluk üzerinden uygulanır (≤ 250 karakter). Sığmazsa önce ad, sonra profil kısaltılır, böylece Türkçe karakterli uzun adlarda tanım DXF'te kaybolmaz.
   - Kısa alan adları: r rol, o yön, z kot, h yükseklik, f yüz yönü, sl/az eğim, m ölçü, ma Esz yönü, b bant, s aralık, n ad, rho, E/U görev gereksinimi, p profil, sb/bg bantlar, rm mahal UID'si.
-  - Hesap sonuçları belge kapsamlı .vcad verisidir (`docExt.lightcalc.results`, yüzey UID'sine göre). Türetilen bantlar `<görev UID>:surround` ve `<görev UID>:background` anahtarlarıyla saklanır.
+  - Hesap sonuçları .vcad dosyasında saklanır. Türetilen bantlar `<görev UID>:surround` ve `<görev UID>:background` anahtarlarıyla saklanır.
 
 ## Bağıntılar
 
@@ -99,7 +99,7 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
 - **Arka plan** = (görev ⊕ 3,5 m) ∩ mahal − (görev ⊕ 0,5 m). Bant genişliği yakın çevrenin dışından 3 m'dir.
 - ⊕, yaylı köşeli dış paralel ötelemedir: görev ile r yarıçaplı diskin Minkowski toplamı. <!-- geliştirici -->Uygulama `src/offset2d.js` (gapType 1) ile yapılır.<!-- /geliştirici -->
 - <!-- geliştirici -->Boolean işlemler `src/region.js` ile yapılır.<!-- /geliştirici --> Delikli sonuç desteklenir: yakın çevre, görev alanını delik olarak içeren halkadır.
-- Test denetimi: dışbükey görevde (görev ⊕ r) alanı = A + P·r + π·r².
+<!-- geliştirici -->- Test denetimi: dışbükey görevde (görev ⊕ r) alanı = A + P·r + π·r².<!-- /geliştirici -->
 - **Gereksinimler** (kural tablosundan, kullanıcı doğrulamalı):
 
   | Bölge | Em gereksinimi | Uo gereksinimi |

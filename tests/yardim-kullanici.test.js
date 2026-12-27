@@ -17,6 +17,7 @@ const DEV = [
   /\b(?:src|tests|tools|electron|server)\/[\w.*{<-]/, /\bdocs\//, /(?<![\w./-])(?!three\.|pdf\.)[\w*./-]+\.(?:m?js|cjs|ts|test)\b/, /\b[\w-]+\.md\b/,
   /(?<![\w-])(?:Dalga \d|Ü\d+(?:\.\d+)?(?!\w)|K-[A-Z]?\d+|O-\d\b)/, /(?<![\d,.])2[a-f]-\d+/, /\(r\d\)/, /[Aa]raştırma belgesi|[Pp]lan[ıi]?n? §/,
   /\bregister[A-Z]\w+/, /\bnode (?:tools|--test)|\bnpm run\b/, /-fix\b/,
+  /\b(?:docExt|extData|localStorage|sessionStorage)\b|\bproject\.ext\b/, /\b(?:compute|normalize)[A-Z]\w+/,
 ];
 const devHits = (s) => DEV.map((r) => r.exec(s)?.[0]).filter(Boolean);
 
@@ -61,4 +62,15 @@ test('userText: kural örnekleri; sınır ve uyarı korunur', () => {
   const md = '# Kablo (Dalga 3, kablo)\n\nKod: `src/a.js`. Kesit seçer (`src/a.js` `sec`, Ü1.7). Sınır 5 kA (yalnız bakır; `src/b.js`).\n\n- `src/c.js`: modül\n- Uyarı: elle denetleyin.<!-- geliştirici --> `tests/x.test.js`<!-- /geliştirici -->\n\n| İş | Modül |\n|---|---|\n| Çizim | `src/d.js` |\n\n## Dosyalar\n\nGizli\n\n### Alt\n\nGizli\n\n## Sınırlar (Ü2)\n\nBkz. [b.md](b.md).\n';
   const u = userText(md, (f) => (f === 'b.md' ? 'Bara' : ''));
   assert.equal(mdToText(u), '# Kablo\nKesit seçer. Sınır 5 kA (yalnız bakır).\nUyarı: elle denetleyin.\n## Sınırlar\nBkz. "Bara".');
+});
+
+test('userText: iç ad görünmez, ayraçtaysa cümle kalır; bağıntı ve istem bloğu kalır, program kodu gider', () => {
+  const T = '`';
+  const u = (s) => mdToText(userText(`# A\n\n${s}\n`)).replace(/^# A\n?/, '');
+  assert.equal(u(`Kanal sınırı (${T}fillMax${T}) %50. ${T}computePanel${T} sonucu kullanılır. Uyarı: elle ölçün.`), 'Kanal sınırı %50. Uyarı: elle ölçün.');
+  assert.equal(u(`- ${T}project.ext.tcc${T}: kayıt\n- Sınır 5 kA (ör. ${T}acad.pgp${T}).`), 'Sınır 5 kA (ör. acad.pgp).');
+  for (const s of ['aLign', 'seTtings', 'kWh', 'atan2(y; x)', 'monochrome.ctb', 'pano.dwl2', '_LINE', 'vlax-curve-getArea']) assert.equal(u(`Yazın: ${T}${s}${T}.`), `Yazın: ${s}.`);
+  assert.equal(u(`${T}${T}${T}text\nIb = P / U\nYazdırılsın mı? [Evet/Hayır] <Hayır>:\n${T}${T}${T}`), 'Ib = P / U\nYazdırılsın mı? [Evet/Hayır] <Hayır>:');
+  assert.equal(u(`Metin.\n\n${T}${T}${T}js\nimport x;\n${T}${T}${T}\n\n${T}${T}${T}\n{ v: 1, ad: 2 }\n${T}${T}${T}`), 'Metin.');
+  assert.equal(u('[Bara](docs/features/busbar.md) ve [tablo](tablo.md).'), 'Bara ve tablo.');
 });

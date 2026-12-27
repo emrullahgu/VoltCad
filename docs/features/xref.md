@@ -85,7 +85,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 
 Üst çubukta **DWG/DXF ekle…**, **Resim / PDF…**, **Tümünü yeniden yükle** ve **Durumu denetle** düğmeleri bulunur. **Durumu denetle** masaüstünde dosyaları okuyup değişenleri "Yeniden yüklenmeli" olarak işaretler.
 
-**Altlıklar:** VoltCAD'de var olan resim ve taranmış PDF altlıkları (IMAGE, `_src`) da aynı palette dosya adına göre gruplanarak listelenir.
+**Altlıklar:** VoltCAD'de var olan resim ve taranmış PDF altlıkları (IMAGE) da aynı palette dosya adına göre gruplanarak listelenir.
 - Tür *Resim* ya da *PDF*'dir. Durum *Gömülü*, *Gizli (boşaltıldı)* ya da *Kısmen gizli* olabilir.
 - Düğmeler: **Göster** (yeniden yükle), **Boşalt** (gizler; geri alınabilir), **Ayır** (siler), **Seç**.
 - Altlıklar çizime gömülüdür. `.vcad` ile saklanır, DXF'e yazılmaz (değişmedi).
@@ -94,7 +94,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 
 ### Veri modeli
 - Dış referans, `_xref` alanı taşıyan ve bu alanda `status` (durum) bulunan bir bloktur (`isXrefBlock`).
-- Eski XATTACH sürümünün (`app.xattachLegacy`) gömülü `XREF_<dosya>` blokları yalnız `_xref: {file, time}` taşır. Bunlar **sıradan blok** sayılır: içerikleri DXF'e yazılır (70 = 0), palette listelenmez, UNLOAD/DETACH/BIND uygulanmaz. Eski .vcad dosyaları bu yüzden olduğu gibi açılır ve dışa aktarılır.
+- Eski XATTACH sürümünün gömülü `XREF_<dosya>` blokları dış referans sayılmaz (`app.xattachLegacy`). Bunlar **sıradan blok** sayılır: içerikleri DXF'e yazılır (70 = 0), palette listelenmez, UNLOAD/DETACH/BIND uygulanmaz. Eski .vcad dosyaları bu yüzden olduğu gibi açılır ve dışa aktarılır.
 - Bağımlı katmanlar `AD|KATMAN`, bağımlı bloklar `AD|BLOK` biçiminde adlandırılır. Katman `0` ve `Defpoints` önek almaz (AutoCAD gibi).
 - İç içe referans (referans dosyasının içindeki XREF) ayrı bir dış referans bloğu olur. Katmanları `ALT|KATMAN` biçimindedir ve üst referansı `parents` alanında tutulur.
 - Çizgi tipleri ve yazı stilleri de `AD|X` olur (`BYLAYER`, `BYBLOCK`, `CONTINUOUS` dışında), böylece aynı adlı farklı tanımlar karışmaz. LTYPE ve STYLE kayıtları DXF'te 16 + 32 bayrağıyla yazılır. Bağımlı katman, çizgi tipi ve stiller özellik listelerinde sunulmaz; bağımlı katman ve çizgi tipi geçerli yapılamaz (AutoCAD gibi).
@@ -134,12 +134,12 @@ Tarayıcı diske erişemez.
 - Aynı oturumda okunan dosyalar **çizim başına** bellekte tutulur; aynı adlı iki farklı dosya sekmeler arasında karışmaz. Yeniden açılan çizimde içerik özeti ya da ana çizim adı eşleşen kopya kullanılır, belirsizse dosya sorulur. Boşaltılan referansı yeniden yüklemek ve aynı oturumda açılan DXF'teki referansları çözmek için bu kopya kullanılır.
 
 ### Açılış
-- **DWG/DXF**: xref blokları tanınır (libredwg `BLOCK_HEADER.flag & 4`, `xref_pname`, bindirme bayrağı 8). İçeriği boş olanlar "Çözülmedi" durumundadır. Masaüstünde bulunup **geri al kaydı oluşturmadan ve "değişti" işareti koymadan** yüklenir.
+- **DWG/DXF**: dosyadaki dış referanslar tanınır. <!-- geliştirici -->xref blokları tanınır (libredwg `BLOCK_HEADER.flag & 4`, `xref_pname`, bindirme bayrağı 8).<!-- /geliştirici --> İçeriği boş olanlar "Çözülmedi" durumundadır. Masaüstünde bulunup **geri al kaydı oluşturmadan ve "değişti" işareti koymadan** yüklenir.
 - **.vcad**: referans içeriği, yolu, durumu, bağımlı katmanlar ve XCLIP dosyada saklıdır. Masaüstünde açılışta dosya özetleri karşılaştırılır; değişen referans "Yeniden yüklenmeli" olur ve uyarı verilir.
 
 ### UNLOAD (Boşalt)
 - İçerik, bağımlı katmanlar ve bloklar kaldırılır. Eklemeler, yol ve tür kalır.
-- Katman durumları `_xref.saved` alanında saklanır ve yeniden yüklemede VISRETAIN'e göre geri gelir.
+- Katman durumları saklanır ve yeniden yüklemede VISRETAIN'e göre geri gelir.
 - Yalnız bu referansa ait iç içe referanslar da boşaltılır.
 - Boşaltılmış durum DXF'te eklemenin VOLTCAD XDATA'sında (`xrefst=U`) taşınır. Bu yüzden açılışta otomatik yüklenmez; hiçbir yerden gösterilmeyen (boşaltılanın iç içe referansı olabilecek) referans da üstü yeniden yüklenene kadar "Çözülmedi" durumunda bekler. Saklanan katman durumları (VISRETAIN) LAYER tablosuna yazılır ve sonraki açılışta yeniden yüklemede geri gelir. AutoCAD'de bunun DXF karşılığı yoktur.
 
@@ -157,13 +157,13 @@ Birden çok ad (ya da `*`) verilince üst referanslar iç içe olanlardan önce 
 İç içe referans tek başına ayrılamaz; üst referans ayrılmalı ya da bağlanmalıdır (AutoCAD kuralı).
 
 ### BIND (Bağla)
-Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı kalır, `_xref` kalkar. İç içe referanslar önce bağlanır. Boşaltılmış ya da çözülmemiş referans bağlanamaz. "Yeniden yüklenmeli" ya da "Bulunamadı" durumundaki referans, içeriği bellekteyse bağlanabilir. Bağlanan blok ve çizgi tipleri, çizimde kullanılmasa da DXF'e yazılır.
+Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı kalır, dış referans bağı kalkar. İç içe referanslar önce bağlanır. Boşaltılmış ya da çözülmemiş referans bağlanamaz. "Yeniden yüklenmeli" ya da "Bulunamadı" durumundaki referans, içeriği bellekteyse bağlanabilir. Bağlanan blok ve çizgi tipleri, çizimde kullanılmasa da DXF'e yazılır.
 
 **Bağlama türleri:**
 - *Bağla (Bind)*: `AD|X` → `AD$0$X`.
 - *Ekle (Insert)*: `AD|X` → `X` (sıradan blok ekler gibi).
 
-<!-- geliştirici -->**Ad çakışma politikası:** ezdxf `xref.ConflictPolicy`'den uyarlanmıştır (ezdxf, `src/ezdxf/xref.py`, MIT).<!-- /geliştirici --> Kod kopyalanmadı, yalnız kural tanımları alındı.
+<!-- geliştirici -->**Ad çakışma politikası:** ezdxf `xref.ConflictPolicy`'den uyarlanmıştır (ezdxf, `src/ezdxf/xref.py`, MIT). Kod kopyalanmadı, yalnız kural tanımları alındı.<!-- /geliştirici --> **Aynı adlı tanım varsa:**
 - `KEEP`: aynı adlı kaynak varsa mevcut olan kullanılır (katman ayarları ve blok tanımı ana çizimden gelir). *Ekle* türünün varsayılanıdır. Mevcut blok bağlanan referansın kendisiyse ya da onu içeriyorsa kullanılmaz (blok kendini içerirdi); iç blok `AD$0$X` olur.
 - `XREF_PREFIX`: her zaman `AD$N$X` olur. N, benzersiz ad bulunana dek 0, 1, 2… artar. *Bağla* türünün varsayılanıdır.
 - `NUM_PREFIX`: yalnız çakışmada `$N$X` olur.
@@ -171,7 +171,7 @@ Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı 
 
 Ana çizimde bağımlı katmanda kalmış nesneler de (ör. patlatılmış referans) yeni adlara taşınır.
 
-Tüm işlemler (XATTACH, yeniden yükleme, boşaltma, ayırma, bağlama, yol ve tür değişikliği) **tek geri al adımıdır**. İşlemden önceki ve sonraki tablo kopyaları karşılaştırılır; geri al / yinele kancası **yalnız işlemin dokunduğu** blokları, katmanları ve pafta listelerini geri yazar, etkilenen eklemeler yeniden çizilir. Böylece işlemden sonra geri al kaydı olmadan yapılan blok değişiklikleri (BLOCK komutu, sembol ekleme) ve katman özellik değişiklikleri (renk, aç/kapa, dondur) geri al / yinele sırasında silinmez. Yeniden eklenen blok/katmanların tablodaki sırası korunur.
+Tüm işlemler (XATTACH, yeniden yükleme, boşaltma, ayırma, bağlama, yol ve tür değişikliği) **tek geri al adımıdır**. İşlemden önceki ve sonraki tablo kopyaları karşılaştırılır; geri al / yinele **yalnız işlemin dokunduğu** blokları, katmanları ve pafta listelerini geri yazar, etkilenen eklemeler yeniden çizilir. Böylece işlemden sonra geri al kaydı olmadan yapılan blok değişiklikleri (BLOCK komutu, sembol ekleme) ve katman özellik değişiklikleri (renk, aç/kapa, dondur) geri al / yinele sırasında silinmez. Yeniden eklenen blok/katmanların tablodaki sırası korunur.
 
 ### Kayıt yolu
 Masaüstünde DXF farklı bir klasöre kaydedilince göreli yollar (boşaltılmış referanslarınki dahil) yeni konuma göre yeniden hesaplanır ve dosya yeniden yazılır (`registerSavePathHook`).
@@ -212,7 +212,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 - OFF 71 = 0 olarak yazılır. Ters kırpma, içeriği aşan dış dikdörtgen + köprü + delikten oluşan tek çokgen olarak yazılır (köprü deliğin en soldaki köşesine gider, kenarlarını kesmez).
 - AutoCAD'in SPATIAL_FILTER'ı DXF ve DWG'den okunur (dikdörtgen, çokgen, OFF, iki matris). VoltCAD XDATA'sı ile dosyadaki sınır farklıysa (başka programda değiştirilmiş) dosyadaki geçerlidir. AutoCAD'in ters kırpması dış çerçeveli çokgen olarak gelir: görünüm aynıdır, "ters" bilgisi taşınmaz.
 - Eklemenin yabancı uzantı sözlüğü girdileri korunur; silinen kırpma kaynak yamasında da silinir.
-- Kırpma kodu ezdxf `xclip` (MIT) veri modeliyle karşılaştırılarak yazıldı; kod kopyalanmadı.
+<!-- geliştirici -->- Kırpma kodu ezdxf `xclip` (MIT) veri modeliyle karşılaştırılarak yazıldı; kod kopyalanmadı.<!-- /geliştirici -->
 
 ## DXF 2004 yazımı
 

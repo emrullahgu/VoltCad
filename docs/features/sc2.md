@@ -27,11 +27,11 @@ faz-toprak sınırı) KISADEVRE → "Ayarlar ve kaynaklar" görünümünde giril
 
 ## Kalıcılık
 
-- `doc.sc2` (model belgesi) → `.vcad` `docExt.sc2` (`registerNativeHook`). Varsayılan ayarlar dosyaya yazılmaz.
+- Ayarlar ve girdiler `.vcad` dosyasında saklanır (`registerNativeHook`). Varsayılan ayarlar dosyaya yazılmaz.
 - Ayar değişikliği tek geri alma adımıdır (UNDO).
-- Biçim: `{version: 1, tol: 10|6, thetaE, method: 'C'|'B', Tk, tmin, f: 50|60, motors: 'auto'|'on'|'off', conv, x0ratio,
+<!-- geliştirici -->- Biçim: `{version: 1, tol: 10|6, thetaE, method: 'C'|'B', Tk, tmin, f: 50|60, motors: 'auto'|'on'|'off', conv, x0ratio,
   report, sources: {<kaynak düğüm kimliği>: {vg, z0, x0, Ilimit1}}}`. Kaynak kimlikleri ağ modelindekidir (`TR`, `S`,
-  `SRC:<id>`).
+  `SRC:<id>`).<!-- /geliştirici -->
 - DXF'e yazılan bir şey yoktur (hesap sonucu türetilir).
 
 ## Model
@@ -43,7 +43,7 @@ Her işletme modu ve her enerjili ada için:
 
 1. Kapalı kuplajlar, kaynak giriş dalları ve kablo verisi olmayan besleme dalları **sıfır empedanslı** bağlantıdır: uçları
    tek düğümde birleşir. Kablolu besleme dalları seri Z(1) / Z(0) elemanıdır. Proje kaynağından kök panoya giriş, kök panonun
-   besleme kablosunu içerir (`projectShortCircuit` ile aynı anlam).
+   besleme kablosunu içerir (pano cetvelindeki anlamla).
 2. Gerilim kaynakları (şebeke, OG+trafo, trafo, jeneratör) toprağa şönt empedanstır — eşdeğer gerilim kaynağı yöntemi
    (5.3.1): iç gerilimler sıfır, arıza yerinde c·Un/√3.
 3. Asenkron motorlar (en büyük akımda) devre kablosuyla seri şönttür. Evirici kaynaklar (KGK, FV, depolama) akım sınırlı
@@ -96,7 +96,7 @@ Standart metni kopyalanmamıştır; bağıntılar kendi ifademizle yeniden yazı
 | İletken | 20 °C | θe (varsayılan 80 °C; XLPE/EPR kabloda 90 °C, başka değer girilirse o değer) |
 | Şebeke | S"kQ max | S"kQ min (yoksa S"kQ max; bilgi bulgusu) |
 | OG şebeke (OG + trafo) | cQmax 1,10 | cQmin 1,00 (AG cmin 0,90 DEĞİL) |
-| Trafo | KT ile | KT yok — mevcut `sourceLoopZ` kabulüyle tutarlılık için (aşağıdaki nota bakın) |
+| Trafo | KT ile | KT yok — pano cetvelindeki döngü hesabıyla tutarlılık için (aşağıdaki nota bakın) |
 | Jeneratör | KG ile | KG ile |
 | Motor | ayara göre (otomatik: %1 ölçütü) | yok |
 | Evirici | sınır akımı (ayarla kapatılabilir) | yalnız gerilim kaynağı olmayan adada |
@@ -115,8 +115,7 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
   sıfır bileşen yolu yok. OG şebeke sıfır bileşene geçmez.
 - AG şebeke bağlantısı (trafosuz) Z(0) = Z(1) (oran ayarlanabilir).
 - Jeneratör X(0) girilmezse 0,5·X"d; R0 = (RGf/X"d)·X0; KG sıfır bileşene de uygulanır.
-- Kablo X(0) = 4·X(1) (ayar `x0ratio`): (2Z(1)+Z(0))/3 = R + R_PE + j2X döngüsünü verir ve mevcut `cableLoopZ` ile
-  tutarlıdır; θe = 70 °C ile en küçük Ik1, PANO döngü hesabıyla birebir aynıdır.
+- Kablo X(0) = 4·X(1) (değiştirilebilir): (2Z(1)+Z(0))/3 = R + R_PE + j2X döngüsünü verir ve pano döngü hesabıyla tutarlıdır; θe = 70 °C ile en küçük Ik1, PANO döngü hesabıyla birebir aynıdır.
 - Devre kablosunda PE kesiti faz kesitine eşit alınır; besleme kablosunda `Spe` girilmişse o kullanılır. x′ pano `x`
   değeridir (varsayılan 0,08 Ω/km).
 - Motor η ve kst girilmezse 0,85 ve 7 (PANO kabulleri); kutup çifti p = 1 (q büyük → Ib büyük, güvenli taraf).

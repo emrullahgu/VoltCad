@@ -115,19 +115,18 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   değeri değildir). IEC 60909-0:2016'daki tam dönüştürücülü santral birimi yaklaşımı (akım sınırlı kaynak, süperpozisyon)
   aynı yapıdadır — **madde numarası doğrulanmalı**. <!-- geliştirici -->Ağ içi dağılım `src/sc60909.js` `faultCurrents`:
   `Ik3 = (E + Σ|Zij|·Ij)/|Z1|` (her katkı kendi sınırını aşamaz).<!-- /geliştirici --> En küçük akımda evirici katkısı alınmaz (güvenli taraf).
-- **Kesme kapasitesi**: pano I"k3 max (üretimli) ≤ Icn (`pano.Icn`, kA). Üretim olmadan uygunken üretimle aşılıyorsa
+- **Kesme kapasitesi**: pano I"k3 max (üretimli) ≤ panonun Icn değeri (kA). Üretim olmadan uygunken üretimle aşılıyorsa
   `GEN.ICN` (hata), zaten aşılıyorsa `GEN.ICN.PRE` (uyarı; KISADEVRE / pano denetimi de bildirir).
 - **Kör bölge payı**: `Ik3conv / Ik3` ≥ %10 olan baralarda bilgi bulgusu (üst koruma evirici payını görmeyebilir).
 - **Sempatik açma göstergesi**: fider dalının aşağısındaki açık eviricilerin `Σ Ik` değeri, fider korumasının **ani açma
-  eşiğini** aşarsa uyarı (yönsüz korumada başka fiderdeki arızada ters yönde ani açma). Eşik `pano.feeder.Ii` [A]; yoksa
+  eşiğini** aşarsa uyarı (yönsüz korumada başka fiderdeki arızada ters yönde ani açma). Eşik besleme şalterinin Ii değeridir [A]; yoksa
   eğrinin ani açma bölgesi alt sınırı `m·In` (IEC 60898-1 ani açma bölgeleri: B 3–5, C 5–10, D 10–20·In; eğri girilmemişse
-  C); In `pano.feeder.In`, yoksa pano hesabındaki ana şalter In. `Σ Ik` birkaç·In düzeyinde termik (dakika) bölgesinde
+  C); In besleme şalterinindir, yoksa pano hesabındaki ana şalter In. `Σ Ik` birkaç·In düzeyinde termik (dakika) bölgesinde
   kalır; arıza süresi içinde açma beklenmediğinden anma akımıyla karşılaştırılmaz. Kesin değerlendirme TCC / seçicilik (`TCC`) ile yapılır.
 - **Ters güç**: `maxgen` durumunda kaynak P < 0 (şebekeye); dalda P_maxgen < 0 iken P_normal > 0 ise yön dönüyor.
   Ters yönde trafo yüklenmesi `|S|/Sr` ile kural sınırı karşılaştırılır; şarj durumunda da yüklenme denetlenir.
 - **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
-  ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde
-  `exportLimit` satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
+  ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde ihracat sınırı satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
 - **Bağlantı noktası S"k,min** (kullanıcı tanımlı oran denetimleri): OG'de S"kQ; AG şebekede kaynak S"kQ; bara seçilmişse
   üretimsiz en küçük I"k3 ile `√3·Un·I"k`.
 
@@ -138,22 +137,22 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 
 | Kimlik | Tür | Varsayılan | Durum |
 |---|---|---|---|
-| `TR.1F.MAX` | `singlePhaseMax` (evirici anma gücü Sr ile; ayarlanan P / cos φ değil) | 10 kW | kullanıcı doğrulamalı |
-| `TR.AG.MAX` | `lvMaxPower` (bağlantı gerilim seviyesi eşiği; toplam kurulu güç ΣSr) | **boş** — kullanıcı girer | kullanıcı doğrulamalı |
-| `TR.TRAFO.PAY` | `trafoShare` | %50 | kullanıcı doğrulamalı (örnek) |
-| `TR.DU.AG` / `TR.DU.OG` | `voltageRise` | %3 / %2 (Avrupa uygulamalarındaki tipik değerler) | kullanıcı doğrulamalı |
-| `TR.U.MAX` / `TR.U.MIN` | `busUmax` / `busUmin` | %110 / %90 (EN 50160 4.2.2, doğrulanmalı) | mühendislik varsayımı |
-| `TR.TERS.TRAFO` | `reverseTrafo` | %100 Sr | mühendislik varsayımı |
-| `TR.IHRACAT` | `exportLimit` | **boş** — bağlantı anlaşması | kullanıcı doğrulamalı |
-| `TR.BAG.ORAN` | `scRatio` | kapalı, boş | kullanıcı tanımlı |
-| `TR.RES.SK` | `skShare` | kapalı, %5 (RES uygulaması, EMO ikincil kaynağı) | kullanıcı doğrulamalı |
+| `TR.1F.MAX` | Tek fazlı bağlantıda en büyük güç (evirici anma gücü Sr ile; ayarlanan P / cos φ değil) | 10 kW | kullanıcı doğrulamalı |
+| `TR.AG.MAX` | AG'den bağlanabilen en büyük güç (bağlantı gerilim seviyesi eşiği; toplam kurulu güç ΣSr) | **boş** — kullanıcı girer | kullanıcı doğrulamalı |
+| `TR.TRAFO.PAY` | Trafo gücünden üretime ayrılan pay | %50 | kullanıcı doğrulamalı (örnek) |
+| `TR.DU.AG` / `TR.DU.OG` | Gerilim yükselmesi | %3 / %2 (Avrupa uygulamalarındaki tipik değerler) | kullanıcı doğrulamalı |
+| `TR.U.MAX` / `TR.U.MIN` | Baranın en yüksek / en düşük gerilimi | %110 / %90 (EN 50160 4.2.2, doğrulanmalı) | mühendislik varsayımı |
+| `TR.TERS.TRAFO` | Trafoda ters güç | %100 Sr | mühendislik varsayımı |
+| `TR.IHRACAT` | Şebekeye verilebilen güç | **boş** — bağlantı anlaşması | kullanıcı doğrulamalı |
+| `TR.BAG.ORAN` | Bağlanabilirlik oranı | kapalı, boş | kullanıcı tanımlı |
+| `TR.RES.SK` | Kısa devre gücünden pay | kapalı, %5 (RES uygulaması, EMO ikincil kaynağı) | kullanıcı doğrulamalı |
 
 - Dayanak: Elektrik Piyasasında Lisanssız Elektrik Üretim Yönetmeliği (RG 12.05.2019 / 30772 ve değişiklikleri) ve
   bağlantıya ilişkin usul ve esaslar. **Madde numaraları doğrulanmadı** ("doğrulanmalı"); yönetmelik metni kopyalanmadı.
 - 2025-11 ve 2026-04 yönetmelik değişiklikleri ile 2026 tarihli EPDK kararları birincil kaynaktan açılamadı; hiçbir değer
   bunlara dayandırılmadı.
 - "Bağlanabilirlik oranı" için alan raporlarındaki Ik3/In tanımı doğrulanamadığından formül adıyla kodlanmadı; kullanıcı
-  tanımlı oran (`scRatio`, varsayılan kapalı) olarak durur.
+  tanımlı oran olarak durur (varsayılan kapalı).
 - Değeri boş açık denetim `GEN.REG.UNSET` ("denetlenmedi") üretir. Kullanıcı değişiklikleri `project.ext.gridconn.regs`
   içinde `{id: {value, enabled}}` olarak saklanır; GESKURAL ile yüklenen küme `customRegs` olarak saklanır.
 
@@ -177,15 +176,15 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 | `GEN.EXPORT` | kural şiddeti | İhracat sınırı aşıldı |
 | `GEN.REG` / `GEN.REG.UNSET` | kural şiddeti / denetlenmedi | Diğer kural kümesi denetimleri |
 
-Bulgular yalnız proje GESBAGLANTI ile yapılandırılmışsa (`project.ext.gridconn` varsa) ve modelde üretim kaynağı varsa
+Bulgular yalnız proje GESBAGLANTI ile yapılandırılmışsa (`project.ext.gridconn`) ve modelde üretim kaynağı varsa
 üretilir; kimlikler kod + bara + kural kimliğinden kararlıdır (yok sayma listesi çalışır). Pano baraları (`P:<pano>`)
 bulgunun pano başvurusuna yazılır.
 
 ## Kalıcılık
 
-- Ayarlar: `project.ext.gridconn` (pano projesiyle `.vcad` ve tarayıcı proje kaydında). Çizim nesnesi üretmez, DXF'e yazılmaz.
-- Kaynaklar (FV / depolama: Sr, Ur, Ik sınırı, bara, giriş şalteri): `doc.net` (AGMODELI, `.vcad docExt.net`).
-- Kısa devre ayarları KISADEVRE'den (`doc.sc2`), yük akışı ayarları YUKAKISI'dan (`project.ext.loadflow`) okunur.
+- Ayarlar pano projesiyle `.vcad` dosyasında saklanır. Çizim nesnesi üretmez, DXF'e yazılmaz.
+- Kaynaklar (FV / depolama: Sr, Ur, Ik sınırı, bara, giriş şalteri) AGMODELI verisidir.
+- Kısa devre ayarları KISADEVRE'den, yük akışı ayarları YUKAKISI'dan (`project.ext.loadflow`) okunur.
 
 ## Ext API
 

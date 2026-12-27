@@ -27,7 +27,7 @@ Elektrik → Şema ve cihaz menüsünde `CIHAZLAR`, `CAPRAZREF`, `CREFGIT`, `KON
 
 ## Veri modeli
 ### İşlev (function)
-Şemadaki bir INSERT. Türü öncelik sırasıyla: nesnenin `_fnKind` alanı → proje blok eşlemesi (`doc.vcCrossref.fnMap`: `{BLOK: tür | ''}`, `''` = işlev değil) → VoltCAD şema sembolünün `fn` alanı. Dinamik bloklarda etkin durumun bloğu esas alınır.
+Şemadaki bir INSERT. Türü öncelik sırasıyla: nesneye kaydedilmiş tür → proje blok eşlemesi ( `{BLOK: tür | ''}`, `''` = işlev değil) → VoltCAD şema sembolünün `fn` alanı. Dinamik bloklarda etkin durumun bloğu esas alınır.
 
 | Tür | Açıklama | Ana işlev | Kontak sınıfı | Varsayılan uçlar |
 |---|---|---|---|---|
@@ -53,17 +53,17 @@ Nesne alanları: `_fnKind` (işlev türü; DXF'te VOLTCAD XDATA `fnKind`), `_cre
 ### Cihaz (device)
 `{key = full, dt, functions, mains, main, contacts, terminals, capacity, capText}`. Ana işlev seçimi: bobin → buton → öteki ana işlevler (sayfa sırasıyla ilki). Bir cihazda tek bobin / lamba / motor olabilir; birden çok buton öğesi (ör. aynı butonun açan ve kapayan öğeleri) olağandır; farklı aileler (bobin + lamba) birlikte hata sayılır.
 
-<!-- geliştirici -->**`src/devtag.js` ile ilişki:** <!-- /geliştirici -->DTNUM / DTDENETIM yalnız ana işlevleri cihaz sayar. DTNUM bir cihazı yeniden numaralarken eski tam tanımı taşıyan yan işlevleri (kontak, klemens; `collectDevices(..., {subordinates: true})` → `planNumbering` `followers`) yeni DT'ye taşır; tabloda bunlar da görünür. Aynı eski tanımı birden çok cihaz taşıyorsa (kopyalanmış devre, "yalnız çakışan" kipi) her yan işlev en yakın cihaza gider: aynı belge ve sayfa, sonra sayfa farkı, sonra uzaklık. Aynı uçlu (BN) ikincisi bulunmayan ve kopyadan önce çizilmiş kontak özgün cihazda kalır. Kilitli (`_dtLock`) yan işlev taşınmaz, "atlandı" olarak bildirilir. Kesinti noktası ve PE taşınmaz. Yan işlevler (kontak, klemens) ana işlevin DT'sini paylaştığı için orada sayılmaz — aksi hâlde aynı `-K1`'i taşıyan bobin ve kontakları "çakışan tanım" olurdu. Yeni ana işlev sembolleri varsayılan sınıf alır: bobin `KF` (belge ve örneklerdeki `-K1` alışkanlığıyla uyumlu; güç devresini anahtarlayan kontaktör için DTATA'da ya da YAPI blok eşlemesinde sınıf `QA` verilebilir), butonlar `SF`, lamba `PF`, motor `MA`. Proje sınıf eşlemesi (YAPI) ve `_dtClass` bunları geçersiz kılar. Tanınmayan bloklarda eski davranış değişmez.
+<!-- geliştirici -->**`src/devtag.js` ile ilişki:** <!-- /geliştirici -->DTNUM / DTDENETIM yalnız ana işlevleri cihaz sayar. DTNUM bir cihazı yeniden numaralarken eski tam tanımı taşıyan yan işlevleri (kontak, klemens) yeni DT'ye taşır; tabloda bunlar da görünür. Aynı eski tanımı birden çok cihaz taşıyorsa (kopyalanmış devre, "yalnız çakışan" kipi) her yan işlev en yakın cihaza gider: aynı belge ve sayfa, sonra sayfa farkı, sonra uzaklık. Aynı uçlu (BN) ikincisi bulunmayan ve kopyadan önce çizilmiş kontak özgün cihazda kalır. Kilitli (`_dtLock`) yan işlev taşınmaz, "atlandı" olarak bildirilir. Kesinti noktası ve PE taşınmaz. Yan işlevler (kontak, klemens) ana işlevin DT'sini paylaştığı için orada sayılmaz — aksi hâlde aynı `-K1`'i taşıyan bobin ve kontakları "çakışan tanım" olurdu. Yeni ana işlev sembolleri varsayılan sınıf alır: bobin `KF` (belge ve örneklerdeki `-K1` alışkanlığıyla uyumlu; güç devresini anahtarlayan kontaktör için DTATA'da ya da YAPI blok eşlemesinde sınıf `QA` verilebilir), butonlar `SF`, lamba `PF`, motor `MA`. Proje sınıf eşlemesi (YAPI) ve nesneye elle verilen sınıf bunları geçersiz kılar. Tanınmayan bloklarda eski davranış değişmez.
 
 ### Ayarlar (`doc.vcCrossref`, `.vcad` docExt `crossref`)
 `{pattern: '/{S}.{C}', samePattern: '', interrupt: 'chain'|'star', image: true, unused: true, autoPins: true, auto: true, maxList: 6, fnMap: {}}`. Varsayılanlar yazılmaz. DXF'e yazılmaz (DXF açılınca varsayılanlar); öznitelikler ve görüntü nesneleri DXF'te eksiksiz taşınır.
 
 ## Adres ve metinler
-- **Adres** sayfa ızgarasından hesaplanır (`src/projstruct.js` `cellAddress`; SAYFA ile tanımlanan sütun/satır bölmesi). Desen belirteçleri: `{S}` sayfa no, `{C}` sütun, `{R}` satır harfi, `{Y}` sayfa yapısı. Varsayılan `/{S}.{C}` → `/3.4`; satır da istenirse `/{S}.{C}{R}` → `/3.4B`; yapı ile `{Y}/{S}.{C}` → `=KUM/3.4`. Hedef aynı sayfadaysa `samePattern` (ör. `.{C}` → `.4`) kullanılabilir. Bu, IEC 61082-1'deki ızgara (bölge) başvurusu fikrine dayanır; biçimin kendisi proje kabulüdür (standardın madde numarası baskıya göre doğrulanmalıdır).
+- **Adres** sayfa ızgarasından hesaplanır (`src/projstruct.js` `cellAddress`; SAYFA ile tanımlanan sütun/satır bölmesi). Desen belirteçleri: `{S}` sayfa no, `{C}` sütun, `{R}` satır harfi, `{Y}` sayfa yapısı. Varsayılan `/{S}.{C}` → `/3.4`; satır da istenirse `/{S}.{C}{R}` → `/3.4B`; yapı ile `{Y}/{S}.{C}` → `=KUM/3.4`. Hedef aynı sayfadaysa aynı sayfa biçimi (ör. `.{C}` → `.4`) kullanılabilir. Bu, IEC 61082-1'deki ızgara (bölge) başvurusu fikrine dayanır; biçimin kendisi proje kabulüdür (standardın madde numarası baskıya göre doğrulanmalıdır).
 - **Model alanındaki** semboller, kendilerini gösteren ilk pafta görünüm penceresinin sayfasına düşer (DT numaralamasıyla aynı kural). Hiçbir sayfaya düşmeyen işlevin adresi boştur (bulgu `CREF.SAYFADISI`).
 - **Kontak → bobin:** her yan kontağın `CREF`'i ana işlevin adresidir. Ana işlevi olmayan cihazda boş bırakılır (bulgu `CREF.BOBINYOK`).
 - **Kontak görüntüsü:** ana işlevin son ucunun altında, dünya eksenine hizalı küçük tablo: üstte ayırıcı çizgi, solda dikey eksen; her satırda kontak simgesi (kapayan / açan / değişken / ana — ana kontakta yay), uç adları ve sağa dayalı adres. Sıra: ana kontaklar, kapayan, açan, değişken; aynı türde uç adı sırası. `KONTAKLAR` verilmişse kullanılmayan kontaklar adressiz satır olarak eklenir (ayar: "boş kontaklar"). Boyutlar sembol boyuyla ölçeklenir. Nesneler `VC-CAPRAZREF` katmanındadır; elle taşınır ya da silinirse bir sonraki güncellemede (bobin / kontak değişikliği ya da `CAPRAZGUNCELLE`) yerine çizilir; o zamana dek `CREF.ESKI` bulgusu görünür (katmanı kapatarak gizlenebilir).
-- **Görüntü kapalıysa** bobinin `CREF`'ine kontak adresleri yazılır (en çok `maxList`, fazlası `…(+n)`).
+- **Görüntü kapalıysa** bobinin `CREF`'ine kontak adresleri yazılır (varsayılan en çok 6, fazlası `…(+n)`).
 - **Kesinti noktaları:** ad (büyük/küçük harf duyarsız, baştaki/sondaki boşluk atılır) ile gruplanır; sayfa → sütun → yukarıdan aşağı sırası. *Zincir:* her nokta bir sonrakini, sonuncusu bir öncekini gösterir. *Yıldız:* merkez (`YILDIZ=1` ya da sıradaki ilk nokta) tüm ötekilerin adreslerini, ötekiler merkezi gösterir. Tek kalan ya da adsız noktaya metin yazılmaz (bulgu).
 
 ## Uç adları (UCNUM, KONTAKATA, CAPRAZREF)
@@ -75,11 +75,11 @@ IEC 60947-1 Ek L'deki uç işaretleme **alışkanlığı** esas alınmıştır (
 - Dolu uç adları korunur ve sıra no / kutup / klemens no olarak "dolu" sayılır; yalnız eksikler numaralanır ("tümü" kipi hepsini baştan dağıtır). Sıra: sayfa → sütun → yukarıdan aşağı.
 
 ## Otomatik güncelleme<!-- geliştirici --> (registerTxHook + registerCommitHook)<!-- /geliştirici -->
-- **Aynı alan:** işlev sembolüne ya da DT'li bir INSERT'e dokunan her işlemde (taşı, kopyala, sil, öznitelik değiştir, DTNUM …) işlem kancası (`registerTxHook.after`) cihaz modelini proje genelinde kurar ama yalnız **o alanın** değişikliklerini planlar (`planCrossref(..., {onlyDoc})`: öteki alanların öznitelik klonları ve kontak görüntüsü karşılaştırmaları atlanır) ve aynı geri alma adımına ekler: geri alma bobini ve başvuruları birlikte geri getirir. Ölçüm (40 pafta, 600 bobin, 1200 kontak): kanca düzenleme başına ≈ 165 ms'den ≈ 15 ms'ye indi; tam plan (palet, kural denetimi) görüntü imzası karşılaştırması hızlandırıldığı için ≈ 160 ms'den ≈ 70 ms'ye.
+- **Aynı alan:** işlev sembolüne ya da DT'li bir INSERT'e dokunan her işlemde (taşı, kopyala, sil, öznitelik değiştir, DTNUM …) çapraz referanslar yalnız **o alanda** güncellenir ve aynı geri alma adımına ekler: geri alma bobini ve başvuruları birlikte geri getirir. <!-- geliştirici -->Ölçüm (40 pafta, 600 bobin, 1200 kontak): kanca düzenleme başına ≈ 165 ms'den ≈ 15 ms'ye indi; tam plan (palet, kural denetimi) görüntü imzası karşılaştırması hızlandırıldığı için ≈ 160 ms'den ≈ 70 ms'ye.<!-- /geliştirici -->
 - **Öteki alanlar:** ilgili her işlemden sonra değişiklik kancası (`registerCommitHook`) ertelenmiş tam planı çalıştırır; başka paftalarda değişiklik varsa kısa gecikmeyle her alana kendi "Çapraz referans (otomatik)" adımını yazar. SAYFA / YAPI gibi yalnız veri değiştiren işlemlerden sonra da (sayfa no değişti → adresler) aynı yol çalışır.
 - **Geri al / yinele** sonrası hiçbir şey yazılmaz (yinele yığını bozulmasın); Cihazlar paleti ve `CREF.ESKI` bulgusu "güncel değil" durumunu gösterir, `CAPRAZGUNCELLE` tamamlar.
 - Kapatma: CAPRAZREF → "Düzenlemede otomatik güncelle". Çizim açılırken güncelleme yapılmaz (dosya değişmiş sayılmaz).
-- Kendi yazdığı adımlar kancaları yeniden tetiklemez (`S.busy`). Hata olursa konsola uyarı yazılır ve kanca o işlemde hiçbir şey eklemez; düzenleme etkilenmez.
+- <!-- geliştirici -->Kendi yazdığı adımlar kancaları yeniden tetiklemez (`S.busy`).<!-- /geliştirici --> Hata olursa konsola uyarı yazılır ve kanca o işlemde hiçbir şey eklemez; düzenleme etkilenmez.
 
 ## Denetim bulguları (paket `crossref`, kaynak `schem`)
 | Kod | Şiddet | Durum | Öneri |
@@ -118,13 +118,13 @@ VoltCAD'in kendi çizimleridir; IEC 60617 veri tabanındaki genel gösterim **fi
 Semboller mevcut `SYMBOLS` listesinin sonuna eklenir; Semboller sekmesi, Paletler ve SEMBOL aracı onları kendiliğinden gösterir (`sema` grubu, oto. katman `E-KUMANDA`). Patlatılmış sembol araması (COUNT) için hepsinin doğru parçası vardır.
 
 ## Kalıcılık
-- `.vcad`: ayarlar `docExt.crossref`; öznitelikler, `_fnKind` ve görüntü nesnelerinin `_cref` alanı nesneyle birlikte.
-- DXF 2004: öznitelikler ATTRIB olarak; `_fnKind` ve `_cref` VOLTCAD XDATA'sında (`fnKind`, `cref`). Görüntü sahibi bobinin **UID'siyle** eşleştiğinden kalıcı UID (DXF'te `_uid` XDATA, `src/ext/vcad2.js`) korunmalıdır; UID'siz bir DXF açılırsa ilk güncellemede eski görüntüler silinip yeniden çizilir.
+- `.vcad`: ayarlar, öznitelikler, işlev türleri ve kontak görüntüleri saklanır.
+- DXF 2004: öznitelikler ATTRIB olarak; `_fnKind` ve `_cref` VOLTCAD XDATA'sında (`fnKind`, `cref`). Görüntü sahibi bobinin **UID'siyle** eşleştiğinden kalıcı UID (`src/ext/vcad2.js`) korunmalıdır; UID'siz bir DXF açılırsa ilk güncellemede eski görüntüler silinip yeniden çizilir.
 - Ayarlar DXF'e yazılmaz.
 
 ## Varsayımlar ve sınırlar
 - Kontak görüntüsü bobinin altına, dünya eksenine hizalı çizilir (döndürülmüş bobinde de yataydır); şema sayfalarında bobinlerin altında boş alan bırakılmalıdır. Görüntü düzeni (satır yüksekliği, genişlik) sabittir.
-- Kontak kapasitesi yalnız `KONTAKLAR` özniteliğinden okunur; katalog kaydının `functionTemplates` alanıyla bağ sonraki iştir<!-- geliştirici --> (2c-2 / E12)<!-- /geliştirici -->.
+- Kontak kapasitesi yalnız `KONTAKLAR` özniteliğinden okunur; katalog kaydıyla bağ henüz yoktur<!-- geliştirici --> (2c-2 / E12)<!-- /geliştirici -->.
 - Bobinsiz cihazların (ör. yalnız klemensler) kontak görüntüsü yoktur. Buton gibi ana işlevin ek kontak sembolleri varsa onların da görüntüsü çizilir.
 - Kesinti noktaları yalnız ada göre eşleşir (yapıdan bağımsız); potansiyel yayılımı ve bağlantı doğrulaması `POTANSIYEL` ve `SEMADENETIM` komutlarının işidir.
 - Kontak görüntüsü nesneleri sıradan çizim nesneleridir: elle düzenleme bir sonraki güncellemede geri alınır.

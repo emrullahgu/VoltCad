@@ -46,8 +46,8 @@ kapatınca diyaloğa döner.
 
 ### Görünüm pencereleri
 
-<!-- geliştirici -->`src/plot/vpview.js` (ekran ve çizdirme ortak): bakış hedefi, görünüm burulması (DXF 51, derece), dikdörtgen olmayan kırpma
-sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçevesi (kendi katmanında; NoPlot ise basılmaz).<!-- /geliştirici -->
+<!-- geliştirici -->`src/plot/vpview.js` (ekran ve çizdirme ortak). <!-- /geliştirici -->Çıktıda uygulananlar: bakış hedefi, görünüm burulması (DXF 51, derece), dikdörtgen olmayan kırpma
+sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçevesi (kendi katmanında; o katman yazdırılmıyorsa basılmaz).
 
 ### Yazılar, çizgiler, noktalar
 
@@ -73,7 +73,7 @@ sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçeve
 
 Kâğıda giden çizim, PDF dosyasıyla aynı içerik akışından üretilir. <!-- geliştirici -->`src/plot/svg.js` bu akışı SVG'ye çevirir (yalnız
 `pdf.js`'nin kullandığı işleçler).<!-- /geliştirici --> Masaüstünde SVG, ana süreçte gizli ve betiksiz bir pencerede açılır ve
-`webContents.print` ile kâğıt ölçüsünde (mikron) yazdırılır. Yazıcı diyalogda seçildiyse sistem diyaloğu açılmaz.
+kâğıt ölçüsünde (mikron) yazdırılır. Yazıcı diyalogda seçildiyse sistem diyaloğu açılmaz.
 "Sistem yazdırma diyaloğu" seçilirse işletim sistemi diyaloğu gelir. Web sürümünde gizli bir iframe ile tarayıcı
 yazdırması başlar (`@page` kâğıt ölçüsü, kenar boşluğu sıfır). Ağ erişimi yoktur.
 
@@ -143,18 +143,18 @@ AutoCAD'den farklar:
 ## Çizim sınırları (LIMITS)
 
 `LIMITS` (`SINIRLAR`) iki köşe sorar; modelde çizim sınırlarını (LIMMIN/LIMMAX), paftada pafta sınırlarını değiştirir. Geri
-alınabilir. "Sınırlar" yazdırma alanı bunu kullanır. DWG/DXF başlığından okunur, .vcad'de `docExt.limits` olarak saklanır.
+alınabilir. "Sınırlar" yazdırma alanı bunu kullanır. DWG/DXF başlığından okunur, .vcad'de saklanır.
 AutoCAD'in ON/OFF (LIMCHECK) seçeneği yoktur. Sınır yoksa tümü yazdırılır ve uyarı verilir (diyalog, `-PLOT`, `PREVIEW`).
 
 ## Sayfa ayarı modeli (Ü4.2)
 
 <!-- geliştirici -->`src/plot/pagesetup.js`.<!-- /geliştirici --> Belgede `doc._pageSetups = {v: 1, named: {ad: ayar}, current: {'Model' | pafta adı: ayar}}`;
-.vcad'de `docExt.pagesetups` olarak saklanır. Ayar alanları:
+.vcad'de saklanır. <!-- geliştirici -->Ayar alanları:<!-- /geliştirici -->
 
-`name, device ('pdf' | 'svg' | 'system' | 'printer:<ad>'), paper, custom [w, h] mm, units ('mm' | 'in'), landscape,
+<!-- geliştirici -->`name, device ('pdf' | 'svg' | 'system' | 'printer:<ad>'), paper, custom [w, h] mm, units ('mm' | 'in'), landscape,
 upsideDown, area ('display' | 'extents' | 'limits' | 'window' | 'layout' | 'view'), window, view, scale ('fit' | N),
 lwScale, transparency, pdfLayers, center, offset [x, y] mm, styleTable, plotStyles, plotLw, lineMm, paperspaceLast, hidePaperspace, shade,
-quality, dpi, frame, titleBlock, fitPad, margins, title {project, drawing, author}`
+quality, dpi, frame, titleBlock, fitPad, margins, title {project, drawing, author}`<!-- /geliştirici -->
 
 Adlandırılmış ayarda ayrıca `model` (true: model ayarı, false: pafta ayarı) bulunur. Dosyadan grup 70'in 1024 bitinden okunur, "Ekle…"
 ve "Yeni…" açık sekmenin türünü yazar, düzenleme türü değiştirmez. Alanı olmayan eski .vcad ayarında tür çizim alanından tahmin edilir.
@@ -182,7 +182,7 @@ metinleri, SVG çıktısı, çizgi kalınlığı) kaydın `VOLTCAD` XDATA'sında
   drawUnits, styleSheet, scaleType`) kabul edilir.<!-- /geliştirici -->
 - `docPageSetups(doc)` / `setDocPageSetups(doc, veri)`: belge deposu.
 - Yükleme kancası (`src/ext/plot.js`): `db.layouts[i]` PLOTSETTINGS alanları taşıyorsa (ya da `plotSettings`
-  nesnesi) o paftanın sayfa ayarı otomatik kurulur. DXF'te bu alanlar ham metinden gelir; DWG'de libredwg vermez.
+  nesnesi) o paftanın sayfa ayarı otomatik kurulur. <!-- geliştirici -->DXF'te bu alanlar ham metinden gelir; DWG'de libredwg vermez.<!-- /geliştirici -->
 - Model için `unitMm` = 1 çizim biriminin mm karşılığı; pafta için `paperSpace: true`. Ölçek: 143/142 = N · kâğıtMm / unitMm
   (kâğıtMm: grup 72 = 0 → 25,4). Standart ölçek 16 yalnız bu oran 1 iken yazılır.
 - Kenar boşlukları (40–43) ortamın kenarlarıdır; grup 73'e göre çizimin kenarlarına döndürülür. "Kâğıt alanını en son çiz"
@@ -205,7 +205,7 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 ## Bilinen sınırlar
 
 - Katmanın "Yazdırma" bayrağı DXF 2004 ve DWG R2000 kaydında yazılır (290). Sayfa ayarları DXF'te gidip gelir (model, paftalar ve
-  adlandırılmış ayarlar). DWG R2000 kaydında yalnız LAYOUT içindeki ayar yazılır; libredwg-web bu alanları vermediğinden DWG'den
+  adlandırılmış ayarlar). DWG R2000 kaydında yalnız LAYOUT içindeki ayar yazılır; bu alanlar okunamadığından DWG'den
   geri okunmaz.
 - Hiç ayarlanmamış sayfa ayarı (yazıcı adı boş ya da modelde `none_device`) okunmaz: VoltCAD'in varsayılanı geçerli kalır.
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).

@@ -36,8 +36,12 @@ Ajan tarafında araç adı `search_help`, türü `read`'dir (belgeyi değiştirm
 - Tablo satırı girdisinin gövdesi satırın tamamıdır; satırın konusu (ilk hücre) alıntıda görünür.
 - README tablosunda `docs/features/<ad>.md` bağlantısı olan satır, o belgenin giriş bölümüne eklenir. Böylece kısa
   kullanıcı özeti de belgeyi bulmaya yardım eder.
-- Kod blokları dizine girmez. Bölüm metninde geçen kayıtlı komut adları (en çok 8) sonuçta `commands` alanında döner.
+- Program kodu ve JSON blokları dizine girmez. Bölüm metninde geçen kayıtlı komut adları (en çok 8) sonuçta `commands` alanında döner.
 - Alıntı en çok 240 karakterdir.
+- **İç adlar:** ters tırnak içinde yazılan program adı (`syncPanel`, `_tray`, `project.ext.tcc`) kullanıcı metninde kalmaz. Yalnız ayraç
+  içindeyse ayraç, değilse o cümle ya da tablo satırı atılır. Kullanıcının bileceği sınır ya da uyarı bu yüzden iç ad geçmeden yazılır:
+  "kanal doluluk sınırı (`fillMax`) %50". Bağıntı ve komut istemi içeren kod blokları kalır; program kodu, JSON ve veri kalıbı gider.
+- **Komut tabloları:** ilk hücresi komut adı olan her satır ayrı girdidir; arama komutun kendi satırını gösterir.
 - **Yalnız kullanıcı metni:** belgedeki kod notları dizine girmez (`userText`). Atılanlar: `<!-- geliştirici -->` … `<!-- /geliştirici -->`
   arası (kapanışı yoksa sayfanın sonuna kadar; başlığın hemen altındaysa bütün sayfa), "Dosyalar", "Testler", "Geliştirici …" gibi
   başlıklar (`DEV_HEADING`), kod dosyasıyla başlayan maddeler, "Kod: …" ve "Kaynak: …" cümleleri, ayraçtaki kod ve plan kodu başvuruları.

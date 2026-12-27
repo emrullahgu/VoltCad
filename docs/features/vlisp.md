@@ -23,7 +23,7 @@ açık LWPOLYLINE ilk/son parça (doğru → ışın, yay → tam daire).
 Özellikler: Layer, Color (AcColor 0…256), Linetype, Lineweight (AcLineWeight: −1/−2/−3 ve 0, 5, 9 … 211 — 1/100 mm), ObjectName (AcDbLine, AcDbArc, AcDbPolyline …),
 Handle, StartPoint/EndPoint (LINE; ARC ve ELLIPSE'te salt okunur), Center, Radius, Length (LINE, LWPOLYLINE), ArcLength, Circumference, Area
 (CIRCLE'da yazılabilir), TextString, Height, InsertionPoint, Rotation (TEXT/MTEXT/INSERT; MTEXT'te yön vektörü DXF 11 ile birlikte), Closed (:vlax-true/:vlax-false), Coordinates (LWPOLYLINE, POINT).
-Her `put` bir `doc.modifyIds` → `doc.commit` adımıdır (GERİ AL / YİNELE ile geri alınır); kilitli katmandaki nesne değiştirilemez/silinemez.
+Her `put` bir geri alma adımıdır (GERİ AL / YİNELE ile geri alınır); kilitli katmandaki nesne değiştirilemez/silinemez.
 **Sarmalayıcılar:** `vlax-3D-point`, `vlax-make-variant`, `vlax-variant-value`, `vlax-variant-type`, `vlax-make-safearray`, `vlax-safearray-fill`, `vlax-safearray->list`,
 `vlax-safearray-get/put-element`, `-get-dim`, `-get-l-bound`, `-get-u-bound`, `vlax-safearray-type`; `vlax-vb*` sabitleri COM VARTYPE değerleridir
 (vbLong 3, vbDouble 5, vbString 8, vbBoolean 11, vbArray 8192 …). ActiveX sayılamaları: `acByBlock` 0, `acRed`…`acWhite` 1…7, `acByLayer` 256,

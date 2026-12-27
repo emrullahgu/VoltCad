@@ -83,27 +83,27 @@ Etiket hızı kutup sayısıyla bağdaşmıyorsa (senkron hız yazılmış ya da
 kabul listesinde bildirilir. Son hız min(endFrac, 1 − 1,5·sN)·ns'dir (VFD: min(endFrac, 1 − sN)): anma kayması % 3,3'ten
 büyük küçük motorlar anma yükünde 0,95·ns'ye çıkamadığı için "durdu" sayılmaz. Bu hız iki adım arasında doğrusal ara değerle bulunur. Hız 2 s boyunca 0,2 % ns'den fazla artmazsa
 "durdu" (ω ≈ 0 ise "dönmüyor"); yumuşak yol vericide rampa sürerken (t < tr) bu 2 s'lik pencere işlemez, rampa
-bitiminden itibaren sayılır (motor rampanın sonlarında kopabilir). `tMax` son hıza ulaşılmadan aşılırsa "zaman aşımı";
-son hıza ulaşılmış ama `tAfter` süresi `tMax`'ı aşıyorsa sonuç yine "tamamlandı" sayılır.
+bitiminden itibaren sayılır (motor rampanın sonlarında kopabilir). En uzun süre (`tMax`) son hıza ulaşılmadan aşılırsa "zaman aşımı";
+son hıza ulaşılmış ama ek izleme süresi bu sınırı aşıyorsa sonuç yine "tamamlandı" sayılır.
 
 ### Motor momenti
 
 - **Eşdeğer devre** (faz başına Y eşdeğeri, IEC 60034-28'deki parametre tanımlarıyla uyumlu klasik T devresi):
   Z(s) = R1 + jX1 + [jXm ∥ ((Ro/s + jXo) ∥ (Ri/s + jXi))]; hava aralığı gücü Pag = m·Σ|Ik|²·Rk/s, Tm = Pag/ωs.
   İç kafes verilmezse tek kafes, Xm verilmezse mıknatıslanma kolu yoktur. R1 = 0 ve Xm yokken
-  Tm = 2·Tk/(s/sk + sk/s), Tk = 3U²/(2ωsXo), sk = Ro/Xo (Kloss biçimi; testte kapalı biçim doğrulaması).
-- **Çift kafes uydurma** (`fitDoubleCage`, birim değer, taban Zb = Un²/S_giriş): R1 + jX1 = Z_LR − Zp(1) koşuluyla s = 1'de
+  Tm = 2·Tk/(s/sk + sk/s), Tk = 3U²/(2ωsXo), sk = Ro/Xo (Kloss biçimi).
+- **Çift kafes uydurma** (birim değer, taban Zb = Un²/S_giriş): R1 + jX1 = Z_LR − Zp(1) koşuluyla s = 1'de
   Z(1) = Z_LR **tam** (Z_LR statik kalkıştaki Un²/S_LR, açısı arccos cos φst). Kalan beş parametre (Xm, Ro, Xo, Ri, Xi)
   logaritmik Levenberg–Marquardt ile T(sN) = Tn, T(1) = tLR·Tn, Tmax = tk·Tn, Q(sN) = sin φn hedeflerine uydurulur
   (T/Tn = Pag·(1 − sN)/(η·cos φn)). Klasik çift kafes yüksek tk / tLR / kst birleşimlerinde etiket noktalarının hepsini aynı anda
   sağlayamayabilir; bu nedenle moment, ln s'de doğrusal bir düzeltme çarpanı k(s) ile etiket noktalarına (sN, sk, 1) tam
   oturtulur; empedans ve akım devreden gelir. Uyum hatası (anma momenti, kilitli rotor momenti, anma reaktif gücü) %12'yi
-  aşarsa `mdFit` uyarısı verilir — veri tutarsız olabilir (ör. tLR ≤ kst·cos φst·(1 − sN)/(η·cos φn) olmalıdır).
+  aşarsa uyarı verilir — veri tutarsız olabilir (ör. tLR ≤ kst·cos φst·(1 − sN)/(η·cos φn) olmalıdır).
 - **Üretici eğrisi**: noktalar {n/ns, T/Tn, I/In, cos φ}; T ∝ (U/Un)², I ∝ U/Un. I veya cos φ verilmezse kst → 1 (nN) → 0,3 (ns)
   ve cos φst → cos φn → 0,15 doğrusal kabul edilir (bulguda belirtilir).
 
 Tüm modellerde moment U²'yle orantılıdır (doğrusal devre). s = 1'deki empedans statik kalkışla aynı olduğundan **kalkış
-anındaki gerilim çökmesi statik kalkışla birebir aynıdır** (test: motor ucu ve tüm baralar, DOL ve YD, şebeke ve jeneratör).
+anındaki gerilim çökmesi statik kalkışla birebir aynıdır** (motor ucu ve tüm baralar, DOL ve YD, şebeke ve jeneratör).
 
 ### Yük momenti ve atalet
 
@@ -115,10 +115,9 @@ J [kg·m²] motor + mile indirgenmiş yük ataletidir (yük tarafı J_yük·(n_y
 ### Ağ gerilimi U(t)
 
 Her adımda motorun hat eşdeğeri yük akışına konur (sabit empedans; çevirici için sabit güç), ağ `LF_SOLVERS` içinden seçili
-çözücüyle (geri/ileri süpürme ya da <!-- geliştirici -->Dalga 2e-3 <!-- /geliştirici -->Y-bus + seyrek LU) çözülür. Hat empedansı son çözümden bağıl `netTol`'den
+çözücüyle (geri/ileri süpürme ya da <!-- geliştirici -->Dalga 2e-3 <!-- /geliştirici -->Y-bus + seyrek LU) çözülür. Hat empedansı son çözümden bağıl toleranstan (`netTol`)
 (varsayılan 0,5 %) az değiştiyse yeniden çözülmez. Adım içinde (RK4 ara noktaları) uç gerilimi son çözümden türetilen
-Thevenin eşdeğeriyle hesaplanır: |E| = |U_uç|·|1 + Z_th/Z_hat| (Z_th: kaynak iç empedansı + kaynaktan uca ağaç yolu,
-`theveninZ`), U = |E|·|Z_hat|/|Z_hat + Z_th|; çözüm anlarında yük akışıyla aynıdır. Diğer yükler yük akışı modelindedir;
+Thevenin eşdeğeriyle hesaplanır: |E| = |U_uç|·|1 + Z_th/Z_hat| (Z_th: kaynak iç empedansı + kaynaktan uca ağaç yolu), U = |E|·|Z_hat|/|Z_hat + Z_th|; çözüm anlarında yük akışıyla aynıdır. Diğer yükler yük akışı modelindedir;
 kalkış öncesi durumda kalkan motor devre dışıdır (statikle aynı). Jeneratör, kalkış öncesi durumdan türetilen x′d
 arkasındaki sabit E′ ile modellenir (AVR / hız regülatörü yok).
 
@@ -127,8 +126,8 @@ arkasındaki sabit E′ ile modellenir (AVR / hız regülatörü yok).
 | Yöntem | Hat eşdeğeri | Motor gerilimi / moment | Geçiş |
 |---|---|---|---|
 | DOL | Z(s) | U | — |
-| YD (3F) | 3·Z(s) | sargı U/√3 → moment 1/3, hat akımı 1/3 | n ≥ ydSwitch·ns (0,85), `ydTime` zaman rölesi ya da yıldızda hız durursa (1 s) üçgene geçiş; açık geçiş ölü zamanı ve geçiş darbesi modellenmez |
-| AT | Z(s)/a² | a·U | n ≥ atSwitch·ns ya da `atTime`; oto-trafo kaçak empedansı ihmal |
+| YD (3F) | 3·Z(s) | sargı U/√3 → moment 1/3, hat akımı 1/3 | n ≥ 0,85·ns (geçiş hızı ayarı), zaman rölesi ya da yıldızda hız durursa (1 s) üçgene geçiş; açık geçiş ölü zamanı ve geçiş darbesi modellenmez |
+| AT | Z(s)/a² | a·U | n ≥ geçiş hızı ayarı·ns ya da geçiş süresi; oto-trafo kaçak empedansı ihmal |
 | SS | Z(s)/u | u·U; u = min(rampa u0 → 1 (tr s), akım sınırı k·In'yi sağlayan u) | u = 1 olunca köprüleme |
 | VFD | sabit güç P = Tm·ω/(η·0,97), cos φ = vfdCos | Tm = min(vfdT·Tn, TL + J·ωn/tr); ağ gerilimi momenti etkilemez | son hızda Tm = TL |
 
@@ -160,14 +159,14 @@ arkasındaki sabit E′ ile modellenir (AVR / hız regülatörü yok).
 
 | Kod | Önem | Bulgular |
 |---|---|---|
-| `MD.KALKIS` | hata | `mdStall`, `mdNoStart`, `mdTimeout`, `mdNotConverged`, `mdNoSource` |
-| `MD.SURE` | uyarı | `mdThermal` (hızlanma ≥ izin verilen kilitli rotor süresi), `mdLongStart` (statik tst'nin 1,2 katından uzun) |
-| `MD.VERI` | bilgi | `mdAssumed`, `mdFit`, `mdUnknown`, `mdLimit`, jeneratör / evirici kabulleri |
-| `FLK.PST` | uyarı | `flkPst`, `flkTotalPst`, `flkPlanPst` |
-| `FLK.PLT` | uyarı | `flkPlt`, `flkTotalPlt`, `flkPlanPlt` |
-| `FLK.D` | uyarı | `flkDmax`, `flkDc`, `flkTmax` |
+| `MD.KALKIS` | hata | Kalkamama, hızın durması, zaman aşımı, yakınsamama, kaynak yok |
+| `MD.SURE` | uyarı | Hızlanma ≥ izin verilen kilitli rotor süresi; süre statik tst'nin 1,2 katından uzun |
+| `MD.VERI` | bilgi | Varsayılan değerler, model uyumu, bilinmeyen veri, sınırlar, jeneratör / evirici kabulleri |
+| `FLK.PST` | uyarı | Pst tek kaynak, toplam ya da planlama sınırını aşıyor |
+| `FLK.PLT` | uyarı | Plt tek kaynak, toplam ya da planlama sınırını aşıyor |
+| `FLK.D` | uyarı | dmax, dc ya da Tmax sınırı aşılıyor |
 
-Paket yalnız kullanıcı ilgili sekmeyi açmışsa (`project.ext.motordyn` / `project.ext.flicker` varsa) bulgu üretir; bulgular
+Paket yalnız kullanıcı ilgili sekmeyi açmışsa bulgu üretir; bulgular
 pano / devre başvurusu taşır.
 
 ## Doğrulama (testler)
@@ -192,4 +191,4 @@ pano / devre başvurusu taşır.
 - Flicker analitik yöntemi değişimler arası süre ≥ 1 s ve Pst ≈ 1 civarı için geçerlidir; sık / düzensiz dalgalanmada
   flickermetre (IEC 61000-4-15) benzetimi gerekir. Şekil faktörü kullanıcı verisidir.
 - Atalet, yük momenti, T_LR/Tn, Tmax/Tn, nN, izin verilen kilitli rotor süresi üretici / proses verisidir; girilmeyenler
-  proje kabulü olarak işaretlenir (bulgu `mdAssumed`). Eşikler kullanıcı parametresidir.
+  proje kabulü olarak işaretlenir. Eşikler kullanıcı parametresidir.

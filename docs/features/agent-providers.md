@@ -15,7 +15,7 @@ Buradan sağlayıcı eklenir, anahtar girilir, model listesi getirilir ve bağla
 
 - Kullanıcı kendi API anahtarını getirir.
 - Bulut kullanımı varsayılan kapalıdır. Rıza sağlayıcı ve proje başına verilir. Proje anahtarı kayıtlı çizimde tam dosya yoludur (aynı adlı iki klasördeki projeler ayrıdır). Kaydedilmemiş çizimde oturuma özgü rastgele kimlik ve çizim sayacıdır: bir yeni çizime verilen rıza sonraki yeni çizimleri kapsamaz (`createProjectScope`).
-- Model kimlikleri koda gömülmez. Liste sağlayıcının model uç noktasından okunur, kullanıcı seçer. Kaynaklarda model adı geçmediğini bir test denetler.
+- Model kimlikleri koda gömülmez. Liste sağlayıcının model uç noktasından okunur, kullanıcı seçer. <!-- geliştirici -->Kaynaklarda model adı geçmediğini bir test denetler.<!-- /geliştirici -->
 - SDK kullanılmaz. Üç sağlayıcı da aynı `fetch` yolunu kullanır. Yeni bağımlılık yoktur.
 
 ## Dosyalar
@@ -35,7 +35,7 @@ Buradan sağlayıcı eklenir, anahtar girilir, model listesi getirilir ve bağla
 
 ## Veri akışı ve çıkış kapısı
 
-Sağlayıcı modülleri ağa doğrudan çıkmaz. Kendilerine verilen `send()` işlevini çağırırlar. Anahtarı da görmezler: istekte yalnız
+Sağlayıcı modülleri ağa doğrudan çıkmaz. <!-- geliştirici -->Kendilerine verilen `send()` işlevini çağırırlar.<!-- /geliştirici --> Anahtarı da görmezler: istekte yalnız
 kimlik şeması (`x-api-key`, `bearer`, `api-key`, `none`) bulunur.
 
 **Web.** Anahtar sayfa belleğindedir. İstek `egressSend` ile gider: köken denetimi, CSP, rıza, önizleme, `fetch`, denetim kaydı.

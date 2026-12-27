@@ -42,30 +42,29 @@ Sekmedeki "Motor kalkışı" ve "Harmonik ağ" düğmeleri MOTORKALKIS ve HARMON
 
 ## Model
 
-Yük düğümü (`kind: 'load'`) iki yeni alan taşır:
+<!-- geliştirici -->Yük düğümü (`kind: 'load'`) iki yeni alan taşır:<!-- /geliştirici -->
 
 - `loadClass`: `'vfd'` ya da `''` (pano devre türünden — aydınlatma / motor / priz / diğer — bağımsız ek sınıf),
-- `vfd`: `null` ya da `{from, pfIn, pfInSet, spec, specSet}`.
+<!-- geliştirici -->- `vfd`: `null` ya da `{from, pfIn, pfInSet, spec, specSet}`.<!-- /geliştirici -->
 
-**Kendiliğinden atama** (yeni bir "tip" alanı gerekmez; `vfdOfRow`):
+Bir devre şu durumlarda VFD yükü sayılır (`vfdOfRow`):
 
-1. satırın kalkış yöntemi `start === 'VFD'` (MOTORKALKIS yöntemi) → `from: 'start'`, ya da
-2. koruma yük türü **açıkça** `loadType === 'vfd'`<!-- geliştirici --> (`src/net/protection.js` LOAD_TYPES; KAK tipi B/F seçimi)<!-- /geliştirici --> ve kalkış
-   yöntemi boş / DOL → `from: 'loadType'`.
+1. satırın kalkış yöntemi VFD ise (MOTORKALKIS yöntemi) ya da
+2. koruma yük türü **açıkça** VFD seçilmişse<!-- geliştirici --> (`src/net/protection.js` LOAD_TYPES; KAK tipi B/F seçimi)<!-- /geliştirici --> ve kalkış
+   yöntemi boş / DOL ise.
 
-Açıklamadan kestirim (`loadTypeOf` metin sezgisi: "frekans", "inverter", "sürücü"…) **kullanılmaz**; yalnız SURUCUYUK
-sekmesinde öneri olarak gösterilir. `loadType: 'vfd'` ile YD / AT / SS çelişkisinde yük VFD sayılmaz ve model bilgi
-bulgusu `vfdStartConflict` verir (ör. yumuşak yol verici yük türü yanlış seçilmiş olabilir).
+Açıklamadan kestirim ("frekans", "inverter", "sürücü"…) **kullanılmaz**; yalnız SURUCUYUK
+sekmesinde öneri olarak gösterilir. Yük türü VFD iken kalkış yöntemi YD / AT / SS seçilmişse yük VFD sayılmaz ve bilgi bulgusu verilir (ör. yumuşak yol verici yük türü yanlış seçilmiş olabilir).
 
 **Satır alanları** (pano cetveli; .vcad "panels" ile kalıcı, DXF'e yazılmaz):
 
 | Alan | Anlam | Varsayılan |
 |---|---|---|
-| `start` | Kalkış yöntemi (`'VFD'` → VFD yükü) | — |
-| `loadType` | Koruma yük türü (`'vfd'` → VFD yükü, kalkış boş / DOL iken) | — |
-| `pfIn` | Sürücü giriş (şebeke tarafı) temel bileşen güç katsayısı, 0 < x ≤ 1 | `VFD_DEFAULTS.pfIn` = 0,95 |
-| `vfdSpec` | Harmonik spektrum anahtarı: `6p`, `12p`, HARMONIKAG kullanıcı spektrumu kimliği ya da `none` | 3F: `6p`; 1F: ideal tek fazlı köprü (`1p`, yalnız varsayılan) |
-| `vfdK` | (MOTORKALKIS'ten) kalkış akımı k·In | ayar `vfdK` = 1 |
+| Kalkış | Kalkış yöntemi (VFD → VFD yükü) | — |
+| Yük türü | Koruma yük türü (VFD → VFD yükü, kalkış boş / DOL iken) | — |
+| Giriş cos φ | Sürücü giriş (şebeke tarafı) temel bileşen güç katsayısı, 0 < x ≤ 1 | 0,95 |
+| Spektrum | Harmonik spektrum anahtarı: `6p`, `12p`, HARMONIKAG kullanıcı spektrumu kimliği ya da `none` | 3F: `6p`; 1F: ideal tek fazlı köprü (`1p`, yalnız varsayılan) |
+| k | (MOTORKALKIS'ten) kalkış akımı k·In | 1 |
 
 Varsayılanlar **ürün kabulüdür** (diyot doğrultuculu, DC şoklu 6 darbeli sürücü için tipik mertebe), standart değeri
 değildir; üretici verisi esastır.
@@ -78,14 +77,14 @@ değildir; üretici verisi esastır.
     Q = P · tan(acos PF_giriş)
 
 Sürücünün şebekeden çektiği temel bileşen akımı, DC ara devre nedeniyle motorun cos φ'sinden büyük ölçüde bağımsızdır;
-bu yüzden motor cos φ'si yerine `pfIn` kullanılır. `meta.cos` motor cos φ'si olarak kalır (motor kalkış verisi için).
+bu yüzden motor cos φ'si yerine sürücünün giriş cos φ'si kullanılır. `meta.cos` motor cos φ'si olarak kalır (motor kalkış verisi için).
 Harmonik akımların gerçek güç katsayısına (distorsiyon katsayısı) etkisi yük akışında modellenmez.
 
 **Motor kalkışı** (yöntem, <!-- geliştirici -->`motorstart.js` başlığındaki VFD tanımı; <!-- /geliştirici -->IEEE 3002.7-2018 yöntem kılavuzu):
 
     S_kalkış = k · S_giriş,   S_giriş = Pn/(η·cos φn),   I_kalkış = k · In      (sabit akım modeli)
     devre türü "motor" değilse η = 1 (S_giriş = P/cos φ): P o satırda elektriksel giriş gücüdür; yük akışıyla aynı güç tabanı
-    cos φ_kalkış = pfIn (satır) ya da vfdCos (ayar, 0,95)
+    cos φ_kalkış = satırdaki giriş cos φ ya da ayar (0,95)
 
 Kilitli rotor akımı (kst·In) VFD yükünde kullanılmaz. Kalkış momenti VFD'de hesaplanmaz (sürücü momenti denetler).
 
@@ -100,16 +99,16 @@ sürücülerde (DC / AC şok, komütasyon açısı) 5. ve 7. harmonikler farklı
 "(teori)" etiketiyle işaretlenir. Tek fazlı köprü spektrumu, sonsuz endüktanslı DC tarafında şebeke akımının kare
 dalga olmasından (Fourier açılımı: yalnız tek harmonikler, 1/h) türetilmiştir; 6 darbeli spektrumdan farkı 3. / 9. …
 harmoniklerdir. Kapasitif DC ara devreli gerçek tek fazlı sürücüde 3. harmonik bundan da büyüktür (çoğunlukla Ih/I1 > %50);
-bu varsayılan alt kestirimdir, ölçüm / üretici spektrumu girilmelidir; çalışma bilgi bulgusu `vfdSpectrum` verir. Toplama yasası, sınırlar ve emisyon
+bu varsayılan alt kestirimdir, ölçüm / üretici spektrumu girilmelidir; çalışma bilgi bulgusu verir. Toplama yasası, sınırlar ve emisyon
 tahsisi değişmedi (IEEE 519-2022 5.1–5.2 Tablo 1–2; IEC TR 61000-3-6:2008).
 
 **Öncelik** (harmonik ağda yük spektrumu):
 
-1. devre ataması (`settings.loads[yükId].spec`, `none` dahil),
-2. dış profil (HARMONIK `getHarmonics`),
-3. devre türü ataması (`settings.byKind[tür]`, `none` dahil),
-4. **VFD yükü**: satır `vfdSpec` → tanımsızsa yerleşik varsayılan: 3F yükte `6p`, tek fazlı (L1/L2/L3, faz atanmamış → L1) yükte
-   ideal tek fazlı köprü `1p` (uyarı `vfdSpecMissing` yalnız tanımsız anahtar girilmişse); `vfdSpec = 'none'` → kaynak değil.
+1. devreye atanan spektrum (`none` dahil),
+2. HARMONIK penceresindeki profil,
+3. devre türüne atanan spektrum (`none` dahil),
+4. **VFD yükü**: satırda seçilen spektrum → tanımsızsa yerleşik varsayılan: 3F yükte `6p`, tek fazlı (L1/L2/L3, faz atanmamış → L1) yükte
+   ideal tek fazlı köprü `1p` (tanımsız anahtar girilmişse uyarı verilir); `none` seçilirse kaynak sayılmaz.
 
 Mevcut kompanzasyon / rezonans uyarıları (YUKAKISI kademeleri, h_r ≈ √(Sk/Qc), detuned p%) değişmeden çalışır; VFD
 kaynakları bu rezonans denetimine kendiliğinden katılır.
@@ -117,24 +116,23 @@ kaynakları bu rezonans denetimine kendiliğinden katılır.
 ## Geriye uyumluluk
 
 - VFD tetikleyicisi olmayan satırlar (eski projeler) için yük akışı, motor kalkışı ve harmonik sonuçları **aynıdır**:
-  `pfIn` / `vfdSpec` alanları VFD değilken etkisizdir; açıklamaya göre kestirim yapılmaz (`tests/vfdload.test.js`).
+  giriş cos φ ve spektrum alanları VFD değilken etkisizdir; açıklamaya göre kestirim yapılmaz (`tests/vfdload.test.js`).
 - Eski projede `start: 'VFD'` olan motor zaten VFD yöntemiyle kalkıyordu; artık ayrıca yük akışında giriş cos φ (0,95)
   kullanılır ve harmonik ağda (atama yoksa) 6 darbeli kaynak olur — birimin amacı budur.
-- VFD olmayan yükün `meta`sına yeni anahtar eklenmez; enjeksiyon kaydına `vfd` / `theory` yalnız VFD varsayılanında eklenir.
+<!-- geliştirici -->- VFD olmayan yükün `meta`sına yeni anahtar eklenmez; enjeksiyon kaydına `vfd` / `theory` yalnız VFD varsayılanında eklenir.<!-- /geliştirici -->
 
 ## Sınırlar
 
 - Sürücü verimi ve DC ara devre kayıpları ihmal. P = elektriksel güç: devre türü "motor" ise Pn/η<!-- geliştirici --> (panel.js electricalP)<!-- /geliştirici -->,
   diğer türlerde (ör. `diger` + VFD) girilen P doğrudan elektriksel giriş gücüdür; motor kalkışı da bu satırlarda η = 1 alır
   (yük akışı ve kalkış tabanı aynı güç). Motor mil gücü girilecekse devre türü "Motor" seçilmelidir.
-- Aktif ön uçlu (AFE) sürücü için `vfdSpec` kullanıcı spektrumu (HARMONIKAG) ya da `none` seçilmelidir; ayrı model yok.
+- Aktif ön uçlu (AFE) sürücü için kullanıcı spektrumu (HARMONIKAG) ya da `none` seçilmelidir; ayrı model yok.
 - Faz bazında (dengesiz) harmonik ve sürücü giriş akımının gerilime bağımlılığı modellenmez.
 - Tek fazlı VFD (ör. küçük pompa) aynı dengeli eşdeğerle (1F yük üç faza eşit dağıtılmış) alınır. Varsayılan spektrumu
   3. harmoniği içerir, ancak 3'ün katlarının nötrde toplanması dengeli ağda HARMONIKAG'ın "3'ün katı harmonikler" ayarına
   bağlıdır (varsayılan sıfır bileşen yolu); nötr akımı için dengesiz (faz bazında) harmonik etüt yoktur.
 - Yük türü / kalkış yöntemi seçimi pano cetvelinde, SURUCUYUK sekmesinde ya da MOTORKALKIS motor tablosunda yapılır
-  (tablo etkin yöntemi gösterir; `loadType 'vfd'` satırında DOL seçmek yük türünü de kaldırır, YD / AT / SS seçmek
-  `vfdStartConflict` bilgi bulgusuyla VFD'yi kapatır); çizim nesnesi üretilmez.
+  (tablo etkin yöntemi gösterir; yük türü VFD olan satırda DOL seçmek yük türünü de kaldırır, YD / AT / SS seçmek bilgi bulgusuyla VFD'yi kapatır); çizim nesnesi üretilmez.
 
 ## Standart başvuruları (yalnız numara)
 

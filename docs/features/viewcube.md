@@ -14,7 +14,7 @@
 - **Ana görünüm (⌂ düğmesi):** varsayılan GB izometrik + tüm modeli sığdırma (araç çubuğundaki "İzometrik" ile aynı). Menüden **Geçerli görünümü ana görünüm yap** ile o anki yön, hedef ve görünen yükseklik ana görünüm olur; **Ana görünümü sıfırla** varsayılana döner.
 - **Menü (▾ düğmesi veya küpe sağ tık):** Ana görünüme git / Geçerli görünümü ana görünüm yap / Ana görünümü sıfırla; Perspektif ↔ Dik (paralel) izdüşüm; Pusulayı göster; Boyut: Küçük (96 px) / Orta (120 px) / Büyük (150 px); Görünüm küpünü gizle. Esc veya dışarı tıklama menüyü kapatır. Menü açılınca odak ilk öğeye geçer; küp düğmelerinde Enter/Boşluk yalnız o düğmeyi tetikler (2B çizimde son komut yinelenmez), menü kapanınca odak önceki öğeye (ör. komut satırı) döner. ⌂ ve ▾ fareyle tıklanınca odak almaz.
 - **Vurgu:** fareyle üzerine gelinen yüz/kenar/köşe mavi vurgulanır (köşe/kenar komşu yüzlerin hepsinde), ipucunda adı yazar (ör. "ÜST-ÖN-SOL köşe — GB izometrik"). Kamera bir hedefe tam bakıyorsa o yüzün etiketi vurgu renginde görünür.
-- **Tema:** küp renkleri 3B görünümün arka planına göre (koyu #1b1f24 / açık #f4f6f8, göreli parlaklık < 0,5 ise koyu) seçilir; menü de aynı temayı kullanır. Etiketler yüksek DPI ekranlarda `devicePixelRatio` ile keskin çizilir.
+- **Tema:** küp renkleri 3B görünümün arka planına göre (koyu #1b1f24 / açık #f4f6f8, göreli parlaklık < 0,5 ise koyu) seçilir; menü de aynı temayı kullanır. Etiketler yüksek DPI ekranlarda keskin çizilir.
 
 ## Komutlar
 | Komut | İş |
@@ -27,12 +27,12 @@
 | `H` | Ana görünüme git (3B görünüm kapalıysa açar) |
 | `G` | Geçerli görünümü ana görünüm yap (3B görünüm kapalıysa açar; açıksa model yeniden kurulmaz, kamera korunur) |
 
-**Görünüm → 3B görünüm** menüsünde "3B: Görünüm küpü" girdisi vardır. Açık/kapalı, pusula ve boyut tercihleri tarayıcıda (`localStorage`, anahtar `voltcad.viewcube`) saklanır (AutoCAD `NAVVCUBEDISPLAY` / `NAVVCUBESIZE` karşılığı).
+**Görünüm → 3B görünüm** menüsünde "3B: Görünüm küpü" girdisi vardır. Açık/kapalı, pusula ve boyut tercihleri bu cihazda saklanır (AutoCAD `NAVVCUBEDISPLAY` / `NAVVCUBESIZE` karşılığı).
 
 ## Bağıntılar ve algoritma
 - **Yönler (dünya Z yukarı, AutoCAD ile aynı):** hedef işaret üçlüsü `s = (sx, sy, sz)`, her biri −1/0/1 (26 hedef: 6 yüz, 12 kenar, 8 köşe). Kamera yönü (hedef noktadan kameraya) `d = s / |s|`. <!-- geliştirici -->Tam üst/alt görünümde `d = normalize(0, −10⁻⁴, ±1)`: OrbitControls kutupta azimutu kaybetmez, `view3d.js` "Üst" düğmesiyle aynı sonucu verir.<!-- /geliştirici -->
 - **Kamera tabanı** (three.js `lookAt` ile aynı, testte karşılaştırılır): `z = d`, `x = normalize(up × z)`, `y = z × x`, `up = +Z`.
-- **Küp izdüşümü (dik):** küp yarı kenarı `h = 0,24·boyut`; dünya noktası `p` → ekran `(cx + h·p·x, cy − h·p·y)`. Yüz görünür ⇔ `n·z > 10⁻³`. Her yüz `[−1, −0,6, 0,6, 1]` bantlarıyla 3×3 hücreye bölünür; hücre (i, j) hedefi `s = n + (i−1)·r + (j−1)·d_yazı`. Böylece bir köşe hücresi hangi yüzde tıklanırsa tıklansın aynı köşe hedefini verir. Görünür yüzler dışbükey küpte örtüşmediğinden isabet testi tek çokgen-içi-nokta (çift-tek kuralı) sınamasıdır.
+- **Küp izdüşümü (dik):** küp yarı kenarı `h = 0,24·boyut`; dünya noktası `p` → ekran `(cx + h·p·x, cy − h·p·y)`. Yüz görünür ⇔ `n·z > 10⁻³`. Her yüz `[−1, −0,6, 0,6, 1]` bantlarıyla 3×3 hücreye bölünür; hücre (i, j) hedefi `s = n + (i−1)·r + (j−1)·d_yazı`. Böylece bir köşe hücresi hangi yüzde tıklanırsa tıklansın aynı köşe hedefini verir. <!-- geliştirici -->Görünür yüzler dışbükey küpte örtüşmediğinden isabet testi tek çokgen-içi-nokta (çift-tek kuralı) sınamasıdır.<!-- /geliştirici -->
 - **Etiket yönü:** her yüz için yazı sağı `r` ve yazı aşağısı `d_yazı`, `r × d_yazı = −n` olacak biçimde seçilir; dik izdüşümde düzlemsel yüzün görüntüsü afin olduğundan etiket `setTransform(r·x, −r·y, d·x, −d·y, merkez)` ile yüz düzlemine tam oturur ve hiçbir bakışta ayna görüntüsü olmaz (determinant `= n·z > 0`).
 - **Yumuşak geçiş:** yön, OrbitControls'ün modeliyle (Z yukarı, yuvarlanma yok) uyumlu olarak azimut/yükseklik uzayında ara değerlenir: `az = atan2(dy, dx)` en kısa yoldan (±π sarması), `el = asin(dz)` doğrusal; kutuptaki uçta azimut karşı uçtan alınır. Hedef noktası doğrusal, uzaklık ve dik izdüşüm zoom'u geometrik (`a·(b/a)^t`) ara değerlenir. Zaman eğrisi kübik giriş-çıkış; süre `220 + 380·θ/π` ms (θ dönme açısı, 220–600 ms). İşletim sisteminde "hareketi azalt" açıksa geçiş anında yapılır.
 - **Geçişin kesilmesi:** kullanıcı ana görünümde sürüklemeye/tekerle yakınlaştırmaya başlarsa (OrbitControls `start`), araç çubuğundan hazır görünüm seçilirse ya da izdüşüm değişirse (kamera konumu son karede yazılandan farklıysa) geçiş bırakılır; kamera hiçbir zaman "geri çekilmez".

@@ -20,10 +20,10 @@ Araştırma dayanağı: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "plcp
 ## 1. Kart / kanal sayfaları (`src/plc/pages.js`)
 
 ### Bölme
-Atama listesi (`assignmentRows`, `docs/features/plc.md`) kart sırasıyla (istasyon → raf → yuva) okunur; her G/Ç kartının kanalları `perPage` kanallık parçalara bölünür. **Sayfa sayısı = ⌈kanal / perPage⌉**: 32 kanallı kart, 16 kanal/sayfa ile 2 sayfadır. Kart dışı (kanal sayısı azaltılmış) noktalar sayfaya çizilmez (kural `PLC.CHANNEL` bildirir). İşlemci, güç kaynağı ve haberleşme kartlarının sayfası yoktur.
+Atama listesi (`assignmentRows`, `docs/features/plc.md`) kart sırasıyla (istasyon → raf → yuva) okunur; her G/Ç kartının kanalları sayfa başına kanal sayısına göre bölünür. **Sayfa sayısı = ⌈kanal / perPage⌉**: 32 kanallı kart, 16 kanal/sayfa ile 2 sayfadır. Kart dışı (kanal sayısı azaltılmış) noktalar sayfaya çizilmez (kural `PLC.CHANNEL` bildirir). İşlemci, güç kaynağı ve haberleşme kartlarının sayfası yoktur.
 
 ### Sayfa düzeni (A3 yatay, mm)
-- Izgara dikdörtgeni `[10, 30, 410, 287]`, 6 satır; **sütun sayısı = sayfa başına kanal**: çapraz referans ve sayfa/sütun adresi kanal konumunu gösterir. Sayfa kaydı `doc.vcRefdes` (tür `multi`, ızgara) `setSheet` ile yazılır.
+- Izgara dikdörtgeni `[10, 30, 410, 287]`, 6 satır; **sütun sayısı = sayfa başına kanal**: çapraz referans ve sayfa/sütun adresi kanal konumunu gösterir. Sayfa, çok hatlı şema sayfası olarak kaydedilir.
 - Antet: açıklama, istasyon, sayfa no. Başlık: kart etiketi (`A1 R0.S2 DI32`), kart DT'si, açıklama; alt satırda kanal aralığı, adres aralığı (sayfadaki ilk…son kanal), sinyal türü, katalog kimliği ve "sayfa k/n".
 - Kart kutusu (y 230–260): her kanal sütununda kanal no ve **adres** (atama listesindeki adresin aynısı: elle adres varsa o, yoksa otomatik).
 - L+ (y 175) ve M (y 165) potansiyel hatları sayfa boyunca yatay tellerdir; kanal telleriyle birlikte `E-TEL-PLC` katmanındadır, başlarında potansiyel tanımı vardır: şema ağına, tel numaralamaya ve tel listesine girer. Eski sayfalar PLCSAYFA ile yeniden üretilince bağlanır.
@@ -42,7 +42,7 @@ Parametreler: `{$KANAL}`, `{$ADRES}`, `{$SEMBOL}`, `{$ACIKLAMA}`, `{$CIHAZ}`, `{
 
 Kullanıcı makrosu: `.vmac` kütüphanesindeki (jenerik / proje / kullanıcı) bir makronun adı G/Ç türü için seçilebilir; ad bulunamazsa yerleşik makro kullanılır ve uyarı verilir. Kullanıcı makrosu aynı parametre adlarını kullanmalıdır; tek bir `{$AD}` taşıyan metinler reconcile'da güncellenebilir.
 
-**Kart DT'si ve uç:** kartın DT'si (`-K10`) geçerliyse o, değilse istasyonun DT'si kullanılır. Uç (BN) noktanın klemens alanıdır; boşsa kart DT'sinde kanal no, istasyon DT'sinde `yuva.kanal` (aynı istasyondaki kartların uçları çakışmasın). Saha cihazları (kontak, bobin) DT taşımaz: cihazın tam tanımı (`=AYD+TP1-M1`) metin olarak yazılır — çapraz referans cihazın kendi şema sayfasından yürür.
+**Kart DT'si ve uç:** kartın DT'si (`-K10`) geçerliyse o, değilse istasyonun DT'si kullanılır. Uç (BN) noktanın klemens alanıdır; boşsa kart DT'sinde kanal no, istasyon DT'sinde yuva ve kanal no (aynı istasyondaki kartların uçları çakışmasın). Saha cihazları (kontak, bobin) DT taşımaz: cihazın tam tanımı (`=AYD+TP1-M1`) metin olarak yazılır — çapraz referans cihazın kendi şema sayfasından yürür.
 
 ### Yeniden üretim ve koruma
 - <!-- geliştirici -->Sayfa içerik özeti (`src/schemgen.js pageHash`: türetilmiş nesneler ve CREF öznitelikleri hariç, sıradan bağımsız) kayıtta saklanır.<!-- /geliştirici --> Özet değişmişse sayfa **elle değiştirilmiş** sayılır ve korunur; **o kartın bütün sayfaları** yeniden üretilmez (aynı kart iki kez çizilmesin), uyarı verilir. "Yenile" seçeneği elle değişmiş sayfaları da yeniler; **kilitli** sayfa her durumda korunur.
@@ -59,18 +59,18 @@ Kullanıcı makrosu: `.vmac` kütüphanesindeki (jenerik / proje / kullanıcı) 
 ## 2. Tablodan geri okuma — reconcile (`src/plc/reconcile.js`)
 
 ### Kimlik
-PLCDISA → "Atama listesi XLSX" (ve bu birimin önizlemesi) "Atama listesi" sayfasının son sütununa **Kimlik** yazar: kullanılan kanalda noktanın kalıcı UID'si (`src/uid.js`), boş kanalda `kartUID/kanal`. Kullanıcı tabloyu Excel'de düzenler (sembol, açıklama, cihaz, adres, veri tipi, sinyal türü, klemens, damar, yedek); satır silmek ya da sıralamak eşlemeyi bozmaz.
+PLCDISA → "Atama listesi XLSX" (ve bu birimin önizlemesi) "Atama listesi" sayfasının son sütununa **Kimlik** yazar: kullanılan kanalda noktanın kalıcı UID'si (`src/uid.js`), boş kanalda kartın kimliği ile kanal no. Kullanıcı tabloyu Excel'de düzenler (sembol, açıklama, cihaz, adres, veri tipi, sinyal türü, klemens, damar, yedek); satır silmek ya da sıralamak eşlemeyi bozmaz.
 
 ### Eşleme ve fark (`readSheet`, `diffSheet`)
 - Sayfa: adı "Atama listesi" olan, yoksa Kimlik ya da Adres sütunu bulunan ilk sayfa (`src/xlsx.js readWorkbook`; CSV için `parseCsv`, ayraç otomatik). Sütunlar başlık adıyla eşlenir (Türkçe / İngilizce: Sembol/Symbol/Tag, Adres/Address, Veri tipi/DataType, Açıklama/Comment, Açıklama (EN), Cihaz (DT)/Device, Klemens/Terminal, Damar/Core, Yedek/Spare, Sinyal/Signal, Kimlik/UID).
 - **Sinyal** sütunu kanalın etkin sinyal türünü (noktanınki, yoksa kartınki) taşır. Değişen değer geçerli sinyal türlerinden değilse atlanır ve uyarılır; kartın türüne eşit değer noktayı "kartı izler" (boş) yapar; sayısal / analog sınıfı kartla uyuşmayan değer uygulanır ama uyarılır (PLC denetimi `PLC.SIGNAL` da bildirir). Sinyal türü alarm kurallarını (4-20mA / 0-10V / PT100) belirler.
-- Satır önce **UID** ile eşlenir; dışa aktarmadan sonra dolan boş kanal da `kartUID/kanal` ile bulunur. Kimlik sütunu yoksa ya da hücre boşsa adresle eşlenir (sayısı bildirilir). Geçerli biçimde olup modelde bulunmayan kimlik (kart silinmiş, başka proje) "bilinmeyen" olarak raporlanır; aynı kanal iki kez geçerse ilk satır kullanılır.
-- Alan kuralları: metin alanları birebir karşılaştırılır. **Adres** hücresi geçerli adresle aynıysa değişiklik yoktur; otomatik adrese eşitse elle adres silinir; başka bir geçerli adresse (IEC 61131-3 madde 6.5.5 söz dizimi, `parseAddress`) elle adres olur; geçersizse satır atlanır ve uyarılır. **Veri tipi** gösterilen varsayılanla aynıysa değişmez; bilinmeyen tip atlanır. **Yedek**: `evet / yes / x / 1 / true`. Geçersiz tanımlayıcı (IEC 61131-3 madde 6.1.2) uyarı olarak bildirilir, engellemez.
+- Satır önce **UID** ile eşlenir; dışa aktarmadan sonra dolan boş kanal da bulunur. Kimlik sütunu yoksa ya da hücre boşsa adresle eşlenir (sayısı bildirilir). Geçerli biçimde olup modelde bulunmayan kimlik (kart silinmiş, başka proje) "bilinmeyen" olarak raporlanır; aynı kanal iki kez geçerse ilk satır kullanılır.
+- Alan kuralları: metin alanları birebir karşılaştırılır. **Adres** hücresi geçerli adresle aynıysa değişiklik yoktur; otomatik adrese eşitse elle adres silinir; başka bir geçerli adresse (IEC 61131-3 madde 6.5.5 söz dizimi) elle adres olur; geçersizse satır atlanır ve uyarılır. **Veri tipi** gösterilen varsayılanla aynıysa değişmez; bilinmeyen tip atlanır. **Yedek**: `evet / yes / x / 1 / true`. Geçersiz tanımlayıcı (IEC 61131-3 madde 6.1.2) uyarı olarak bildirilir, engellemez.
 - Tabloda satırı olmayan kanal değişmez (tablodan satır silmek kanalı boşaltmaz; boşaltmak için hücreleri temizleyin).
 
 ### İşlemler ve önizleme (`diffOps`, `applyPlcOps`, `pageTextOps`)
 - Farklar UID anahtarlı işlem listesine çevrilir<!-- geliştirici --> — `src/ops.js` işlem biçiminin PLC modeline uyarlaması<!-- /geliştirici -->: `{op:'mod', uid, patch}`, `{op:'add', card, ch, patch}` (boş kanala yeni nokta), `{op:'del', uid}` (bütün alanları temizlenen kanal).
-- `applyPlcOps(model, ops, {dryRun})`: toplu işlem **atomiktir** (tek hata → model döndürülmez; dolu kanala ekleme, kart dışı kanal, bilinmeyen alan / UID, geçersiz tip / adres hata). Dönüş: özet (eklenen, değişen, silinen, alan sayıları), **ters işlemler** (uygulanınca özgün model) ve önizleme modeli; dryRun'da `model` verilmez.
+- Toplu işlem **bölünmez** (tek hata varsa hiçbiri uygulanmaz; dolu kanala ekleme, kart dışı kanal, bilinmeyen alan / UID, geçersiz tip / adres hata). Dönüş: özet (eklenen, değişen, silinen, alan sayıları), **ters işlemler** (uygulanınca özgün model) ve önizleme modeli; dryRun'da `model` verilmez.
 - <!-- geliştirici -->Üretilmiş PLC sayfalarında tek değer taşıyan metinler (`_plcf`) yeni değerlere göre `src/ops.js` işlemlerine (`{op:'mod', uid, patch: {text}}`) çevrilir ve her sayfa belgesinde **`applyOps(..., {dryRun: true})`** ile doğrulanır; önizlemede "N metin güncellenecek" gösterilir.<!-- /geliştirici --> Yedek işareti gibi yapısal değişiklikler metinle güncellenemez: bu sayfalar "PLCSAYFA ile yeniden üretin" olarak listelenir.
 - **Uygula:** PLC modeli, sayfa metinleri ve sayfa içerik özetleri (güncellenen sayfa "elle değişmiş" sayılmasın) tek geri alma adımıdır (`commitAcross`).
 
@@ -89,7 +89,7 @@ PLCDISA → "Atama listesi XLSX" (ve bu birimin önizlemesi) "Atama listesi" say
 | `pt100` | AI, PT100 | H %85 (Yüksek), L %10 (Düşük), `_F` sensör kopuk / kısa devre |
 | `aigenel` | öteki AI | H %90, L %10 |
 
-Sayı ve öncelikler **proje kabulüdür, standart değeri değildir**; alarm rasyonalizasyonunda gözden geçirilmelidir. Kural tablosu pencerede JSON olarak düzenlenir ve projeye kaydedilir (`doc.vcPlcPages.alarmRules`; varsayılana dönüldüğünde kayıt silinir).
+Sayı ve öncelikler **proje kabulüdür, standart değeri değildir**; alarm rasyonalizasyonunda gözden geçirilmelidir. Kural tablosu pencerede JSON olarak düzenlenir ve projeye kaydedilir (varsayılana dönüldüğünde kayıt silinir).
 
 ### Formüller ve kaynaklar
 - Ayar değeri ölçüm aralığının yüzdesidir (mühendislik birimi aralığı modelde yoktur). 4–20 mA kanalda akım karşılığı **I = 4 + 16 · p / 100 mA** (p yüzde; %95 → 19,2 mA); 0–10 V kanalda **U = 10 · p / 100 V**.

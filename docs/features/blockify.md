@@ -18,7 +18,7 @@ Mevcut `COUNT` paletindeki "patlatılmış olabilir" denetimi (`src/count.js fin
 Araçlar → Sayım ve veri menüsünde iki giriş vardır: *Bloklaştır (seçimi örnek al)* ve *Bloklaştır (kütüphanedeki tüm semboller)*.
 
 ### Bloklaştır sekmesi (sağ panel)
-- **Ayarlar** (belgeye özgü; `.vcad` dosyasında `docExt.blockify` olarak saklanır, yalnız varsayılandan farklı olanlar):
+- **Ayarlar** (belgeye özgü; `.vcad` dosyasında saklanır, yalnız varsayılandan farklı olanlar):
   - *Tolerans %* (varsayılan %0,2): konum/yarıçap toleransı, şablonun RMS yarıçapı × ölçek ile çarpılır (alt sınır 1e-9 birim). Yazı açısı toleransı 0,02 rad.
   - *En küçük / en büyük ölçek*: boş = serbest ölçek.
   - *Aynalı kopyalar* (açık), *Yakın yazılar → öznitelik* (açık), *Yazı arama payı* (1: yazı, sembolün sınır yarıçapının 2 katı içinde olmalı).
@@ -27,7 +27,7 @@ Araçlar → Sayım ve veri menüsünde iki giriş vardır: *Bloklaştır (seçi
 - **Eşleşmeler**: blok adına göre gruplu; her satır konum, açı, ölçek ve ayna bilgisini gösterir, tıklanınca yakınlaşır ve nesneleri seçer.
 - **Şüpheli**: neden ve ayrıntıyla. Turuncu olanlar (dönüştürülebilir) kutucukla onaylanırsa *Uygula*'ya katılır; kırmızı olanlar (kısmi, çakışma) dönüştürülmez.
 - **Önizleme** (çizim üstü kaplama): eşleşmeler yeşil dolgulu çerçeve, dönüştürülebilir şüpheliler turuncu kesikli (onaylanınca yeşil), kısmi eşleşmeler kırmızı noktalı çerçeve. Çerçeve, şablonun sınır kutusunun eşleşme dönüşümüyle taşınmış hâlidir (döndürülmüş/aynalanmış).
-- **Uygula**: tek `doc.commit` — eşleşen nesneler ve öznitelik olan yazılar silinir, yerlerine INSERT eklenir. Yeni blok tanımı (örnekten) ya da çizimde henüz olmayan yerleşik sembol tanımı aynı adımın geri alma kancasıyla eklenir; geri alınca tanım da kalkar. Kilitli ya da görünmeyen katmanlardaki nesneler aranmaz/değiştirilmez.
+- **Uygula** (tek geri alma adımı): eşleşen nesneler ve öznitelik olan yazılar silinir, yerlerine INSERT eklenir. Yeni blok tanımı (örnekten) ya da çizimde henüz olmayan yerleşik sembol tanımı aynı geri alma adımında eklenir; geri alınca tanım da kalkar. Kilitli ya da görünmeyen katmanlardaki nesneler aranmaz/değiştirilmez.
 
 ## Model
 

@@ -28,10 +28,10 @@ registerSysvar('AD', {type: 'int'|'real'|'string'|'point', init, desc,
 
 ### Kalıcılık
 - `.vcad`: `docExt.actrec = {sysvars: {USERI1: 7, …}, macros: [...]}` — çizim kapsamlı, sıfırdan farklı kullanıcı değişkenleri ve eklenti kayıtları; yerleşik CLAYER vb. zaten belgenin kendi alanlarında saklanır. Hiçbir değer yoksa alan yazılmaz.
-- DXF: `$USERI1…5` (grup 70) ve `$USERR1…5` (grup 40) yazım şablonundaki başlık değişkenlerine yazılır (`registerDxfHeaderHook`). Okumada LibreDWG `$USERR` değerlerini veriyor, `$USERI` değerlerini vermiyor; bu yüzden ayrıştırma işçisi (`parser.worker.js`) DXF metninin HEADER bölümünden `$USERIn` değerlerini ayrıca okur (`dxfUserInts`). DWG'de yalnız LibreDWG'nin verdiği alanlar okunur.
+- DXF: <!-- geliştirici -->`$USERI1…5` (grup 70) ve `$USERR1…5` (grup 40) yazım şablonundaki başlık değişkenlerine yazılır (`registerDxfHeaderHook`). Okumada LibreDWG `$USERR` değerlerini veriyor, `$USERI` değerlerini vermiyor; bu yüzden ayrıştırma işçisi (`parser.worker.js`) DXF metninin HEADER bölümünden `$USERIn` değerlerini ayrıca okur (`dxfUserInts`).<!-- /geliştirici --> DWG'de yalnız LibreDWG'nin verdiği alanlar okunur.
 
 ### İşlem günlüğü
-Her değişiklik (kaynak `load` ve `poll` hariç; yoklamayla fark edilen değişiklik SETVAR çalıştırılmadığı için "SETVAR" girdisi olarak yazılmaz) işlem günlüğüne (`src/ext/journal.js`) `kind: 'setvar'` girdisi olarak yazılır: `ops: [{op: 'setvar', name, value}]` — İşlem API'siyle yeniden oynatılabilir. Aynı değişiklik bir commit'in setvar işlemi olarak zaten günlükteyse (İşlem API'si, geri alma) yinelenmez.
+Her değişiklik (kaynak `load` ve `poll` hariç; yoklamayla fark edilen değişiklik SETVAR çalıştırılmadığı için "SETVAR" girdisi olarak yazılmaz) işlem günlüğüne (`src/ext/journal.js`) `kind: 'setvar'` girdisi olarak yazılır: <!-- geliştirici -->`ops: [{op: 'setvar', name, value}]` — İşlem API'siyle yeniden oynatılabilir. Aynı değişiklik bir commit'in setvar işlemi olarak zaten günlükteyse (İşlem API'si, geri alma) yinelenmez.<!-- /geliştirici -->
 
 ## 2. SETVAR ve değişken adları
 - **SETVAR / SISDEG / SISTEMDEGISKENI** — ad, ardından değer (`<geçerli>` Enter ile korunur). Aralık / tür dışı değer reddedilir, ileti gösterilir.
@@ -74,7 +74,7 @@ Makro, mevcut betik motoruyla (`src/cmdengine.js`, `.scr` sözdizimi) çalışt�
 Her betikte (SCRIPT, `(command)`) motorun tanımadığı düzenleyici komutları (OFFSET, TRIM …) da aynı sürücüyle çalışır; `ACTPLAY <ad>` satırı betikten makro oynatır.
 
 ### Saklama ve dışa aktarma
-- Makrolar tarayıcıda (`voltcad.actrec`, en çok 200 makro, makro başına 20 000 olay) saklanır; "çizimle sakla" işaretliler `.vcad` dosyasına da yazılır ve dosya açılınca listeye eklenir.
+- Makrolar bu cihazda (`voltcad.actrec`) saklanır (en çok 200 makro, makro başına 20 000 olay); "çizimle sakla" işaretliler `.vcad` dosyasına da yazılır ve dosya açılınca listeye eklenir.
 - **.scr**: oynatma betiği; `^C` satırları Enter'a çevrilir (komut isteminde fazladan Enter son komutu yineleyeceği için ardışık Enter'lar teke iner).
 - **.lsp**: `(defun c:AD ( / actbase) (command …) … (princ))`; Esc → `(command)`. Ad ASCII'ye sadeleştirilir (`Kablo Çiz` → `c:KABLO_CIZ`). Betik elle düzenlendiyse .lsp betik belirteçlerinden üretilir.
 - **Araç paleti makrosu**: "Makrolar" paletine öğe eklenir (`src/ext/palettes.js` `addMacroItem`): `(vc-actplay-script "…")` (betik gömülü); çok uzun betikte `(vc-actplay "ad")`.
@@ -86,7 +86,7 @@ Her betikte (SCRIPT, `(command)`) motorun tanımadığı düzenleyici komutları
 - LISP: `(vc-sonn N)`, `(vc-uidsel "uid" …)`, `(vc-actplay "ad")`, `(vc-actplay-script "betik")`.
 
 ## 6. Varsayımlar ve sınırlar
-- Kayıt düzenleyici araçlarının `onPoint` / `input` / `enter` yüzeyini izler; iletişim kutularının içindeki seçimler (ör. desen seçimi) kaydedilmez — oynatmada diyalog açılır ve kullanıcı seçer.
+- Kayıt, gösterilen noktaları, yazılan değerleri ve Enter'ı izler; iletişim kutularının içindeki seçimler (ör. desen seçimi) kaydedilmez — oynatmada diyalog açılır ve kullanıcı seçer.
 - Nokta yakalaması (OSNAP) kayıtta çözülmüş nokta olarak saklanır; oynatmada yeniden yakalanmaz.
 - Seçim ölçütü kayıt anındaki çizime göre "tam olarak bu nesneler" koşulunu sağlayan en genel süzgeçtir; farklı bir çizimde aynı süzgeç farklı sayıda nesne seçebilir (AutoCAD Action Recorder'daki "seçim sorulsun" seçeneği yerine ACTUSERINPUT kullanılır).
 - `USERS1–5` çizimle saklanmaz. Kullanıcı kapsamlı (`registry`) değerler yalnız bu tarayıcı / kullanıcı profili içindir.

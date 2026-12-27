@@ -34,7 +34,7 @@ Tutamaçlar: sütun çizgisi komşu sütunla paylaşarak, son çizgi bütün sü
 
 ## Saklama
 
-Tablo, `_tbl` modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutulur. Blok adı içerikten türer, içerik değişince yenisi kurulur ve kullanılmayan silinir. `.vcad` modeli ve stilleri aynen saklar.
+Tablo, düzenlenebilir modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutulur. Blok adı içerikten türer, içerik değişince yenisi kurulur ve kullanılmayan silinir. `.vcad` modeli ve stilleri aynen saklar.
 
 ## DXF
 

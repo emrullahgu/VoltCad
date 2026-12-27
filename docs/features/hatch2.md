@@ -5,7 +5,7 @@ Kod: `src/hatchpat.js` (saf: .PAT ayrıştırma/yazma, yerleşik desenler, desen
 ## Komutlar
 | Komut (AutoCAD) | Türkçe takma ad | İş |
 |---|---|---|
-| **H / BH / HATCH** | TARA | İç nokta ya da kapalı nesne seçimi (LWPOLYLINE/POLYLINE kapalı, CIRCLE, tam ELLIPSE, kapalı SPLINE, ucu başına değen polyline), Enter → genişletilmiş tarama iletişim kutusu |
+| H / BH / HATCH | TARA | İç nokta ya da kapalı nesne seçimi (LWPOLYLINE/POLYLINE kapalı, CIRCLE, tam ELLIPSE, kapalı SPLINE, ucu başına değen polyline), Enter → genişletilmiş tarama iletişim kutusu |
 | **GD / GRADIENT** | GRADYAN | Aynı araç; iletişim kutusu gradyan türünde açılır |
 | **HE / HATCHEDIT** | TARADUZENLE | Seçili (ya da sonradan seçilen) taramaları düzenler. Taramaya **çift tıklama** da açar |
 | **HATCHPATH** | TARAYOL, YOLTARA, YOLBOYUNCATARA | Kapalı sınır olmadan, bir yol nesnesi boyunca verilen genişlikte şerit tarama |
@@ -57,16 +57,16 @@ açı, x-orijin, y-orijin, delta-x, delta-y [, kesik1, kesik2, …]
 - Arama sırası: kullanıcı kütüphanesi → yerleşik (aynı adlı yüklenen desen yerleşiği örter).
 
 ## Algoritmalar
-### Desen → HATCH tanım çizgileri (QCAD `RPattern`/`RPatternLine`, GPL-3.0-or-later — fikir, kod kopyalanmadı)
+### Desen → HATCH tanım çizgileri<!-- geliştirici --> (QCAD `RPattern`/`RPatternLine`, GPL-3.0-or-later — fikir, kod kopyalanmadı)<!-- /geliştirici -->
 Ölçek s, açı α, orijin O için her desen satırı:
 - çizgi açısı a = a_pat + α; taban = O + R(α)·s·(x, y);
 - kayma = s·(dx·d + dy·n), d = (cos a, sin a), n = (−sin a, cos a); kesikler × s.
 
 DXF 53/43/44/45/46/49 bu dönüşmüş değerlerle yazılır (AutoCAD ile aynı gösterim: 45/46 dünya eksenlerinde kayma vektörü). HATCHEDIT için ters dönüşüm: a_pat = a − α; (x, y) = R(−α)·(taban − O)/s; dx = kayma·d/s; dy = kayma·n/s.
 
-### Çizgi üretimi ve kırpma (ezdxf `render/hatching.py`, MIT — fikir, yeniden yazıldı)
+### Çizgi üretimi ve kırpma<!-- geliştirici --> (ezdxf `render/hatching.py`, MIT — fikir, yeniden yazıldı)<!-- /geliştirici -->
 Aile için d(p) = (p − taban)·n̂; k. çizgi d = k·adım (adım = |kayma·n̂|) üzerindedir.
-1. Her halka köşesinin d değeri bir kez hesaplanır; her kenar yalnız **[min, max)** yarı açık aralığına düşen k sıralarını keser. Böylece tepe noktasından geçen çizgi yerel uçta 0 ya da 2, geçişte 1 kesişim alır — çift-tek sayım bozulmaz (eşkenar dörtgen testi).
+1. Her halka köşesinin d değeri bir kez hesaplanır; her kenar yalnız **[min, max)** yarı açık aralığına düşen k sıralarını keser. Böylece tepe noktasından geçen çizgi yerel uçta 0 ya da 2, geçişte 1 kesişim alır — çift-tek sayım bozulmaz.
 2. Sıra başına kesişim parametreleri t sıralanır, (t₀,t₁), (t₂,t₃)… iç parçalardır (**çift-tek kural**: adalar kendiliğinden boş kalır).
 3. Kesik: evre her çizginin kendi orijininden (taban + k·kayma) başlar; parçalar [t₀,t₁] aralığına kırpılır, 0 uzunluk nokta olur.
 4. Yoğunluk koruması: aile başına > 20 000 çizgi ya da > 500 000 parça üretilmez (ekran/PDF: atlanır).
@@ -95,7 +95,7 @@ Kayıt `e._hassoc` (kalıcı UID'lerle, `src/uid.js`):
 - `{v:1, p:uid, w:genişlik, j:'C'|'L'|'R'}` — yol boyunca şerit.
 
 <!-- geliştirici -->`document.commit` kancası (`registerTxHook`):<!-- /geliştirici -->
-- **Sonra**: değişen/silinen nesneye bağlı taramalar sınır nesnelerinin şimdiki geometrisinden kurulur; değişiklik **aynı geri alma adımına** eklenir (taşı, uzat/STRETCH, tutamaç, döndür, ölçekle, PEDIT… hepsi commit'ten geçer). İç nokta bölgesinde aday noktalar: (tüm sınır aynı vektörle taşındıysa) kaydırılmış tohum → eski tohum → eski bölgenin iç noktası; bulunan sınır eski sınır nesnelerinden en az birine dayanmalıdır (başka odaya atlamaz).
+- **Sonra**: değişen/silinen nesneye bağlı taramalar sınır nesnelerinin şimdiki geometrisinden kurulur; değişiklik **aynı geri alma adımına** eklenir (taşı, uzat/STRETCH, tutamaç, döndür, ölçekle, PEDIT…). İç nokta bölgesinde aday noktalar: (tüm sınır aynı vektörle taşındıysa) kaydırılmış tohum → eski tohum → eski bölgenin iç noktası; bulunan sınır eski sınır nesnelerinden en az birine dayanmalıdır (başka odaya atlamaz).
 - Sınır nesnesi silinir, sınır açılır ya da bölge bulunamazsa **ilişki kaldırılır, tarama yerinde kalır** (AutoCAD gibi); mesajla bildirilir.
 - Tarama, sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar (AutoCAD gibi).
 - **Önce**: tarama sınırlarıyla birlikte kopyalanırsa kopya, sınırların kopyalarına bağlanır (kesin UID'ler damgadan sonra çözülür); yalnız tarama kopyalanırsa kopya ilişkisizdir.
@@ -117,5 +117,5 @@ Paylaşılan dosyalardaki dokunuşlar: `document.js` (iki kanca döngüsü), `ed
 - AutoCAD ilişkisi ve ilişkili taramanın yeniden kurulması: [tarama-sinir](tarama-sinir.md).
 - Gradyan renkleri AutoCAD'e yakındır, birebir değildir (ton ve kaydırma modeli varsayımlıdır). PDF'te gölgeleme desteklemeyen görüntüleyiciler düz renk gösterebilir; R12 DXF (eski yazıcı) gradyanı düz dolgu olarak yazar.
 - Ekranda 2,5 pikselden sık desen saydam dolgu görünür; yakınlaşınca ya da çıktıda çizgiler çizilir.
-- `.PAT` kütüphanesi tarayıcıda (localStorage) saklanır; çizime gömülmez — çizimdeki desen tanımı HATCH varlığında (DXF 53…49) zaten taşınır.
+- `.PAT` kütüphanesi bu cihazda saklanır; çizime gömülmez — çizimdeki desen tanımı HATCH varlığında (DXF 53…49) zaten taşınır.
 - Yol boyunca taramada kendini kesen yol/çok dar yaylar için şerit sınırı kendini kesebilir (çift-tek kural yine uygulanır).

@@ -39,7 +39,7 @@ değişince eski kanaldan indirilmiş kurulum dosyası silinir.
    (ör. CDN) bu köken için yeniden izin sorulur. Manifestin `origins` alanındaki yönlendirme kökenleri de izin
    penceresinde gösterilir. Asıl indirme ana süreçte yapılır. Adres ve her yönlendirme hem çıkış izin listesinde hem
    de imzalı manifestin kökenlerinde olmalıdır. Bildirilen boyut aşılırsa indirme kesilir. Sonda SHA-256 özeti denetlenir. Hatalı
-   dosya silinir. Dosya `userData/updates/` altına yazılır.
+   dosya silinir. Dosya kullanıcı profilindeki güncelleme klasörüne yazılır.
 4. **Kur** (düğmeyle). Ana süreç özeti denetler, kendi onay penceresini gösterir ve onaydan sonra, dosyayı açmadan
    hemen önce özeti yeniden denetler. Değişen dosya açılmaz ve silinir.
    Windows kurulumunda (NSIS) kurulum programı açılır ve VoltCAD kapanır. Taşınabilir sürüm, macOS (dmg) ve Linux
@@ -80,7 +80,7 @@ olmayan bir kökene yönlendirme reddedilir (`NOT_ALLOWED`).
 | `alg` karışıklığı (RFC 8725) | Algoritma sabit Ed25519; zarftaki `alg` yalnız denetlenir |
 | Anahtar sızıntısı | `kid` ile anahtar döndürme; eski anahtar `notAfter` ile süreli |
 | Dondurma (eski bildirimi sonsuza dek sunma) | `expires` zorunlu, en çok 90 gün |
-| Geri alma (eski sürüme indirme) | Yalnız kurulu sürümden yeni sürüm önerilir; daha önce kabul edilenden eski tarihli bildirim reddedilir (`userData/updates/state.json`) |
+| Geri alma (eski sürüme indirme) | Yalnız kurulu sürümden yeni sürüm önerilir; daha önce kabul edilenden eski tarihli bildirim reddedilir |
 | Dosya değiştirme | Boyut + SHA-256; kurulum onayından sonra, açmadan hemen önce yeniden denetim |
 | Rızasız ağ erişimi | Çıkış kapısı: rıza, önizleme, denetim kaydı; ana süreç indirmesi izin listesine bağlı |
 | Anahtarsız derleme | Güvenilir anahtar yoksa<!-- geliştirici --> (`electron/update-keys.cjs` boş)<!-- /geliştirici --> her bildirim reddedilir (kapalı başarısız) |

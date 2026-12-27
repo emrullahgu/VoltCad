@@ -45,7 +45,7 @@ uygulanmaz: bayrakları kısıtlı olsa da uygulamaları AutoCAD'de hep yüklüd
 
 ### DWG'den okuma
 
-libredwg-web tür 498'i eksik verir, tanımadığı sınıfları ise hiç vermez. <!-- geliştirici -->`src/proxy/dwgproxy.js` bu kayıtları R2000 ve R2010–R2018
+<!-- geliştirici -->libredwg-web tür 498'i eksik verir, tanımadığı sınıfları ise hiç vermez.<!-- /geliştirici --> <!-- geliştirici -->`src/proxy/dwgproxy.js` bu kayıtları R2000 ve R2010–R2018
 baytlarından kendisi okur.<!-- /geliştirici --> Uygulaması tanınmayan sınıf (tür ≥ 500), AutoCAD'in yaptığı gibi proxy'ye çevrilir. Sınırlar:
 
 - R2004 / R2007 DWG'de yalnız grafik kullanılır (kayıtta anonim blok). R13/R14'te proxy okunamaz; adedi bildirilir.

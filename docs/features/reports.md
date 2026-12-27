@@ -87,7 +87,7 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
   Toplam satırının etiketi, ilk toplanan sütundan önceki en geniş metin sütununa yazılır. Toplanan sütunda değeri olmayan satır
   varsa (ör. boyu girilmemiş kablo) sayısı etikette yazılır: `Toplam (3) — 1 satırda değer yok`.
 - **Sayfa**: tek satırlık kayıtlarda sayfa başına satır sayısı = ⌊(kâğıt yüksekliği − kenar boşlukları − üst bilgi (7 mm)
-  − başlık − sütun başlığı (1,25·rowH) − alt bilgi (6 mm) − antet) / rowH⌋ (`rowsPerPage` > 0 ise üst sınır). Uzun metin hücre
+  − başlık − sütun başlığı (1,25·rowH) − alt bilgi (6 mm) − antet) / rowH⌋ (şablonda satır sınırı verilmişse en çok o kadar). Uzun metin hücre
   genişliğinde alt satıra kaydırılır, satır yüksekliği büyür; sayfadan uzun satır sonraki sayfada sürer. Sayfa sayısı veri sayısından önceden
   bilindiği için kitabın içindekiler sayfa numaraları tek geçişte bulunur. Sayfa sonunda tek başına kalacak grup başlığı
   sonraki sayfaya alınır.
@@ -110,11 +110,11 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 
 | Kaynak | Satırlar | Alanlar (seçme) |
 |---|---|---|
-| `devices` | `devtag.collectDevices`: sınıf harfi olan INSERT'ler (model + paftalar) | `full` (miras yapı + DT), `dt`, `fn`, `loc`, `cls`, `clsName` (IEC 81346-2 sınıf adı, `data/iec81346-2.json`), `block`, `page`, `address` (`/sayfa.sütunSatır`), `sheet`, `catalogId`, `description`, `maker`, `orderNo`, `kindLabel` |
+| `devices` | Sınıf harfi olan INSERT'ler (model + paftalar) | `full` (miras yapı + DT), `dt`, `fn`, `loc`, `cls`, IEC 81346-2 sınıf adı ( sınıf adı, `data/iec81346-2.json`), `block`, `page`, `address` (`/sayfa.sütunSatır`), `sheet`, `catalogId`, `description`, `maker`, `orderNo`, `kindLabel` |
 | `bom` | Cihazlar katalog kimliğine göre (katalogsuzlar sembol adına göre); `options.panels`: pano ana şalteri, devre koruma/KAK, devre ve besleme kablosu katalog başvuruları; `options.panelMerge`: aynı katalog kimliği hem sembolde hem pano cetvelinde varsa `max` (varsayılan: iki taraftan büyük olan; tek hat sembolü ile devre aynı cihaz sayılır) ya da `sum` (toplam; iki taraf ayrı cihazlar) | `description`, `maker`, `orderNo`, `catalogId`, `qty`, `unit` (kablo: m = Σ devre boyu), `tags` (tanımlayıcılar; `options.maxTags` sonrası "… (+n)"), `origin` (jenerik / kullanıcı / içe aktarılmış / katalogda yok / sembol) |
-| `pages` | `projstruct.listPages` (`options.by`: `tab` ya da `structure`) | `pageNo`, `designation` (`=…+…/no`), `name`, `desc`, `type`, `rev` |
+| `pages` | Paftalar (sekme ya da yapı sırasıyla) | `pageNo`, `designation` (`=…+…/no`), `name`, `desc`, `type`, `rev` |
 | `toc` | Kitapta: içindekiler girdileri (rapor/pafta, kitap sayfası, bağlantı); kitap dışında sayfa listesi | `no`, `title`, `kind`, `page`, `designation` |
-| `panels` | `panel.computeProject` (tali pano çıkışları dahil) | `panel`, `no`, `desc`, `kind`, `phase`, `P` (motorda mil gücü), `Pel` (elektrik giriş gücü; yerleşik form ve ara toplamı bunu kullanır), `cos`, `I`, `protection`, `rcd`, `cable`, `L`, `pct`, `okIz` |
+| `panels` | Pano cetvelleri (tali pano çıkışları dahil) | `panel`, `no`, `desc`, `kind`, `phase`, `P` (motorda mil gücü), `Pel` (elektrik giriş gücü; yerleşik form ve ara toplamı bunu kullanır), `cos`, `I`, `protection`, `rcd`, `cable`, `L`, `pct`, `okIz` |
 | `revisions` | Proje revizyon tablosu | `rev`, `date`, `desc`, `by`, `checked`, `approved`, `pages` |
 | `table` | İçe aktarılan tablo (`tableReport`) | `c0`, `c1`, … |
 | `terminals` | Şema ağındaki klemensler (`src/ext/schemnet.js`); çizimde klemens yoksa boş + not | `strip`, `no`, `level`, `kind`, `bridge`, `inner`, `outer`, `cable`, `core`, `potential`, `plug`, `page`, `address` |
@@ -180,7 +180,7 @@ PDF, Word ve rapor formu tablolarında sütun oranı içeriğe göre düzeltilir
 
 - Tarihler belge dilinde yazılır (`dateOut`). "Bugün" kullanıcının yerel takvim günüdür (`todayIso`). Rapor alanlarında açıkça verilen biçim korunur (`%<TARIH|yyyy-MM-dd>%`).
 - Uzun grup başlıkları satıra kayar. Birden çok sayfa kaplayan başlığın yer imi ilk parçaya gider.
-- Yerleşik şablonların başlık, sütun, not ve antet metinleri belge dilinde basılır (`src/formtexts.js`). Kullanıcının şablona yazdığı başka metin değişmez. Yeni yerleşik şablon metni bu listeye eklenir (test denetler).
+- Yerleşik şablonların başlık, sütun, not ve antet metinleri belge dilinde basılır (`src/formtexts.js`). Kullanıcının şablona yazdığı başka metin değişmez. <!-- geliştirici -->Yeni yerleşik şablon metni bu listeye eklenir (test denetler).<!-- /geliştirici -->
 - Teknik şartname şablonunun madde metinleri çevrilmez; başka dilde şartname için o dilde `.vform` yüklenir.
 
 ## Metraj belgeleri (`src/boqreport.js`)
@@ -202,14 +202,14 @@ yığınına girmez.
 yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içermezler.
 
 ## Varsayımlar ve sınırlar
-- Malzeme listesinde cihaz bir kez sayılır (aynı DT'li NO + NC buton, ışıklı buton, iki bobinli röle). Şemadaki klemens, fiş ve kablo (`options.terminals` / `options.cables`: false kapatır) ile PLC kartları (`options.plc`) eklenir. Uzunluğu girilmemiş kablo adetle ve "uzunluk yok" notuyla yazılır. SEMAURET koruma cihazı, cetvel satırındaki katalog kaydıyla aynı cihazdır: `panelMerge` ne olursa olsun bir kez sayılır.
+- Malzeme listesinde cihaz bir kez sayılır (aynı DT'li NO + NC buton, ışıklı buton, iki bobinli röle). Şemadaki klemens, fiş ve kablo ile PLC kartları eklenir. Uzunluğu girilmemiş kablo adetle ve "uzunluk yok" notuyla yazılır. SEMAURET koruma cihazı, cetvel satırındaki katalog kaydıyla aynı cihazdır: her durumda bir kez sayılır.
 
 - Latin dışı karakter (Kiril, Yunan, Arapça, CJK) varsa sistem yazı tipi gömülür; hiçbir yazı tipinde bulunmayan karakter `?` basılır ve uyarı verilir. Latin metin gömülü Liberation Sans alt kümesiyle yazılır; yalnız ✓ ✗ işaretleri standart ZapfDingbats'tır (gömülmez).
-- Programın tek hat şemasındaki MCB / KAK sembolleri (`src/diagsym.js`) `options.panels` açıkken ayrıca sayılmaz. Katalog kaydı girilmemiş pano cihazları (ana şalter, ana KAK, tali pano çıkışı, devreler) aynı kalemde "katalog kaydı yok" olarak, pano/devre adıyla yazılır.
+- Programın tek hat şemasındaki MCB / KAK sembolleri (`src/diagsym.js`), pano cihazları listede iken ayrıca sayılmaz. Katalog kaydı girilmemiş pano cihazları (ana şalter, ana KAK, tali pano çıkışı, devreler) aynı kalemde "katalog kaydı yok" olarak, pano/devre adıyla yazılır.
 - Malzeme listesi fire/bağlantı payı eklemez; kablo miktarı devre boylarının toplamıdır.
-- Malzeme listesinde sembol ile pano devresi arasında birebir eşleme yoktur: `panelMerge: max` bir katalog kimliği için
+- Malzeme listesinde sembol ile pano devresi arasında birebir eşleme yoktur: varsayılan ayar (`max`) bir katalog kimliği için
   çizimdeki sembol sayısı ile pano başvuru sayısının büyüğünü alır (çift sayımı önler; iki tarafta farklı cihazlar aynı
-  kimliği taşıyorsa eksik sayar — bu durumda `panelMerge: sum` kullanılmalıdır).
+  kimliği taşıyorsa eksik sayar — bu durumda şablonda `sum` (toplam) kullanılmalıdır).
 - Pano cetveli değerleri pano hesabının kendisidir (Iz: IEC 60364-5-52 Ek B tabloları; gerilim düşümü sınırları:
   IEC 60364-5-52 Madde 525 / proje sınırları); rapor yeniden hesaplamaz.
 - Klemens planı çizimde klemens, kablo listesi ve kablo damar planı `KABLO` tanımı, tel listesi tel katmanlarında tel yoksa boş çıkar.

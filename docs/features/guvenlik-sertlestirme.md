@@ -63,7 +63,7 @@ Pano adı kullanıcının yazdığı metindir. `"__proto__"` ya da `"constructor
 
 ## Hizmet dışı bırakma (O-2)
 
-2B çizim, ayrıştırma işçisi, PARÇALA ve dosya yazımı tek bütçe düzenini kullanır (`src/geometry.js`, `TESS_LIMITS`):
+2B çizim, dosya okuma, PARÇALA ve dosya yazımı tek bütçe düzenini kullanır (`src/geometry.js`, `TESS_LIMITS`):
 
 | Sınır | Değer | Kapsam |
 |---|---|---|
@@ -119,12 +119,12 @@ Kötü niyetli blok silindikten sonra çizim yeniden kurulunca (`REGEN`) kalan b
 
 | Yol | Önlem |
 |---|---|
-| `.vcad` içindeki renk, ad ve metin → dışa aktarılan SVG (tarayıcıda açılınca betik çalıştırabilir), TCC grafiği (panelde `innerHTML`) | `exportSvg` ve `tccSvg` her değeri kaçışlar; XML'de geçersiz denetim karakterleri boşluk olur |
+| `.vcad` içindeki renk, ad ve metin → dışa aktarılan SVG (tarayıcıda açılınca betik çalıştırabilir), TCC grafiği | Her değer kaçışlanarak yazılır; XML'de geçersiz denetim karakterleri boşluk olur |
 | `.vcad` JSON'undaki base64 + deflate alanlar, DXF tablo XDATA'sı, PNG veri akışı: 1 MB → 1 GB | <!-- geliştirici -->`src/inflatesafe.js`: <!-- /geliştirici -->ağ 512 MB, hesap alanı bildirilen ızgara kadar, fotometri ve tablo 64 MB, armatür 32 MB, PNG görüntünün kendi boyutu; sınırda açma kesilir |
 | Sürüm geçmişi, şifreli bulut zarfı, elle seçilen OCCT paketi (gzip) | 1536 MB (en büyük proje JSON'u ile aynı), OCCT 256 MB |
 | Aynı `media/` girdisine farklı MIME ile binlerce başvuru | Girdi bir kez base64'e çevrilir |
 | `= + - @` ile başlayan metin → CSV (Excel'de formül) | <!-- geliştirici -->`src/csvout.js` `csvGuard`: <!-- /geliştirici -->bütün CSV yazıcıları ve TABLEEXPORT. Okuyucular öneki geri alır; özgün metin `'=…` ise ona da `'` eklenir (kayıpsız) |
-| Aynı metin → kopyalama panosu (TSV), ATTOUT metni, SCADA etiket CSV'si | `csvGuardData` (dar kural): yalnız `AD(`, `AD ("…"`, ağ işlevleri, DDE ve dış başvuru. `=A1+K1-F2`, `-M1 Pompa (yedek)` aynen kalır; `-` ya da `+` ile başlayan etikette (`-MCB(C16)`, `- DİKKAT! …`) yalnız ağ / komut işlevi, DDE ve gerçek dış başvuru aranır. Nedeni: AutoCAD / SCADA `'` işaretini silmez |
+| Aynı metin → kopyalama panosu (TSV), ATTOUT metni, SCADA etiket CSV'si | Dar kural: yalnız `AD(`, `AD ("…"`, ağ işlevleri, DDE ve dış başvuru. `=A1+K1-F2`, `-M1 Pompa (yedek)` aynen kalır; `-` ya da `+` ile başlayan etikette (`-MCB(C16)`, `- DİKKAT! …`) yalnız ağ / komut işlevi, DDE ve gerçek dış başvuru aranır. Nedeni: AutoCAD / SCADA `'` işaretini silmez |
 | CSV Excel'de açılıp XLSX kaydedilirse `'` hücrede metin olarak kalır | İçe aktarma (`diffTable`) öneki kaldırır; çizimdeki değer `'` ile başlıyorsa dokunmaz |
 | Form gönderimi, WebRTC, yazım denetimi sözlüğü (Google CDN), `app://baska/…` | CSP `form-action 'self'`; `disable_non_proxied_udp`; yazım denetimi kapalı; yalnız `app://local` |
 

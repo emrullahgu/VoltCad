@@ -16,7 +16,7 @@ Komut ve tarama öğelerine katman ve renk verilebilir; komut bitince geçerli k
 Sembol, blok ve tarama öğeleri tuvale **sürükle-bırak** ile yerleştirilebilir; sürükleme sırasında önizleme ve nesne yakalama (OSNAP) çalışır. Pafta (layout) sekmesinde blok/sembol pafta alanına eklenir; blok tanımları ve katmanlar model ile ortaktır.
 
 ## Saklama, dışa/içe aktarma
-Paletler `localStorage` (`voltcad.palettes`), kısayollar `voltcad.shortcuts` anahtarındadır. *Palet işlemleri* altında tek paleti ya da tümünü (kısayollarla) `{"format":"voltcad-palettes","version":1,…}` JSON dosyasına aktarabilir, **Ekle** (aynı adlılar "(2)" ekiyle, çakışan kimlikler yenilenir, öğeye bağlı kısayollar yeni kimliğe taşınır) veya **Değiştir** kipinde içe alabilirsiniz. İçe alınan her öğe doğrulanır; geçersizler uyarıyla atlanır. Sınırlar: 50 palet, palet başına 300 öğe, blok başına 1 MB JSON.
+Paletler ve kısayollar bu cihazda saklanır. *Palet işlemleri* altında tek paleti ya da tümünü (kısayollarla) `{"format":"voltcad-palettes","version":1,…}` JSON dosyasına aktarabilir, **Ekle** (aynı adlılar "(2)" ekiyle, çakışan kimlikler yenilenir, öğeye bağlı kısayollar yeni kimliğe taşınır) veya **Değiştir** kipinde içe alabilirsiniz. İçe alınan her öğe doğrulanır; geçersizler uyarıyla atlanır. Sınırlar: 50 palet, palet başına 300 öğe, blok başına 1 MB JSON.
 
 ## Klavye kısayolları
 Kısayol penceresi <!-- geliştirici -->Ü5.5'ten beri <!-- /geliştirici -->[cui](cui.md) içindedir; VoltCAD'in kendi kısayolları da orada değiştirilebilir. Aşağıdaki yasak listesi kullanıcı kısayolları içindir.

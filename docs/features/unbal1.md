@@ -64,7 +64,7 @@ loadConn: { [yükId]: { conn?: 'abc'|'a'|'b'|'c'|'ab'|'bc'|'ca', wiring?: 'Y'|'D
 
 Model kurulurken yük düğümleri `conn` (cetvel fazından: `3F` → `abc`, `L2` → `b`; `loadConn` önceliklidir), `wiring`,
 `connSet`; dallar `line` ve `phases` alanını alır. Modelde artık olmayan kayıtlar `staleLine` / `staleLoadConn` bilgi
-bulgusu üretir. Yazım `commitNet` ile tek geri alma adımıdır. Proje eklenti verisi `project.ext.unbal` yalnız etüt
+bulgusu üretir. Yazım tek geri alma adımıdır. Proje eklenti verisi `project.ext.unbal` yalnız etüt
 ayarlarını tutar. DXF'e bir şey yazılmaz (çizim nesnesi yok).
 
 ## Yöntem ve bağıntılar
@@ -83,8 +83,7 @@ bl. 8 trafo, bl. 9 yükler, bl. 10 süpürme) — yöntem; metin ve kod kopyalan
 t_n = −Z_nn⁻¹·Z_nj. Açık nötr seçilirse ilkel Carson matrisinden 4×4 (a, b, c, n) kurulur (`kron: false` otomatik) ve nötr gerilimi izlenir
 (yalnız kaynakta topraklı). Bu yalnız **tek nötr iletkenli havai hat geometrisinde** mümkündür: Kron indirgenmiş, simetrili
 bileşen (R0/X0) ve kullanıcı faz matrisleri nötr/toprak dönüşünü zaten içerir; üzerine nötr Zn eklemek dönüş empedansını
-iki kez sayar. Bu modellerde (ve eş merkezli nötrlü kablo, nötrsüz ya da çok nötrlü geometride) "açık nötr" `lineSpec`
-uyarısıyla yok sayılır ve 3×3 kullanılır; arayüz seçeneği yalnız geometri modelinde gösterir.
+iki kez sayar. Bu modellerde (ve eş merkezli nötrlü kablo, nötrsüz ya da çok nötrlü geometride) "açık nötr" uyarıyla yok sayılır ve 3×3 kullanılır; arayüz seçeneği yalnız geometri modelinde gösterir.
 
 **Eş merkezli nötr**: GMR_cn = (GMR_s·k·R^(k−1))^(1/k), r_cn = r_s/k; faz–kendi nötrü R, faz–komşu nötrü
 (D^k − R^k)^(1/k), nötr–nötr D. Şönt: y = j·ω·2π·ε0·εr / [ln(R/RD_c) − (1/k)·ln(k·RD_s/R)] (εr = 2,3).
@@ -153,5 +152,4 @@ sayısal fikstürümüz olarak `tests/unbal1-fixtures.js`'e yazılmıştır (ayr
 
 - `unbalResult({mode?, settings?})` (ext-api) → `runUnbalanced` çıktısı (`S.nodes`, `S.branches`, `S.loads`, `issues`).
 - `runUnbalanced({M, mode, settings, lfSettings, lookup, panelRes, compare})` saf mantıktır (DOM yok).
-- Kural paketi `unbal`: `UB.VUF`, `UB.GERILIM`, `UB.NOTR`, `UB.YAKINSAMA`, `UB.TOPOLOJI`, `UB.VERI` (yalnız
-  `project.ext.unbal` varken çalışır).
+- Kural paketi `unbal`: `UB.VUF`, `UB.GERILIM`, `UB.NOTR`, `UB.YAKINSAMA`, `UB.TOPOLOJI`, `UB.VERI` (yalnız DENGESIZAKIS kullanılmış projede çalışır).

@@ -12,17 +12,18 @@
 | `GUNESKONUM` | `GÜNEŞKONUM`, `SUNPOS` | Tarih, saat, yer için güneş yükselti, azimut, deklinasyon, saat açısı, zaman denklemi |
 
 - Hesap sekmesi: "GES yerleşimi, sıra aralığı ve güneş konumu". Elektrik → Güneş enerjisi (GES) menüsünde ve şeritte GES → Yerleşim panelinde üç giriş.
-- Pencerede **Çizime yerleştir** hesaplayıp işler; **Noktayı göster ve yerleştir** önce evirici/toplama noktalarını (evirici sırasıyla, Enter ile bitir) çizimde aldırır. Aynı kayıt yeniden yerleştirildiğinde önceki çıktısı (aynı `pvLayout` kimliği taşıyan nesneler) silinir; işlem **tek geri alma adımıdır**.
+- Pencerede **Çizime yerleştir** hesaplayıp işler; **Noktayı göster ve yerleştir** önce evirici/toplama noktalarını (evirici sırasıyla, Enter ile bitir) çizimde aldırır. Aynı kayıt yeniden yerleştirildiğinde önceki çıktısı  silinir; işlem **tek geri alma adımıdır**.
 
 ### Seçim kuralları
 - **Sınır:** seçimdeki en büyük kapalı eğri (kapalı polyline, daire, elips …).
 - **Engeller:** diğer kapalı eğriler (baca, çatı ışıklığı, HVAC, gölge yapan yapı). Engel payı (m) kadar uzak tutulur.
 - **Yollar:** açık çizgi/polyline'lar yangın/bakım yolu ekseni sayılır; yol genişliğinin yarısı kadar her iki yan boş kalır.
-- Önceki yerleşim çıktıları (`pvLayout` alanlı nesneler) seçimde olsa da yok sayılır.
+- Önceki yerleşim çıktıları seçimde olsa da yok sayılır.
 
 ## Veri modeli
-Yerleşim kayıtları pano projesinin eklenti verisinde: `extData('pvlayout') = {v: 1, layouts: [...], cur, site, pitchCalc, sunCalc}` → `.vcad` ile saklanır. Kayıt:
+Yerleşim kayıtları pano projesiyle `.vcad` dosyasında saklanır.
 
+<!-- geliştirici -->
 | Alan | İçerik |
 |---|---|
 | `id`, `name` | `gy-1` …, kullanıcı adı — kimlik hiçbir zaman yeniden kullanılmaz (kalıcı sayaç `seq` + çizimde hâlâ `pvLayout` taşıyan nesneler); böylece silinen kaydın çizimde kalan çıktısı yeni kaydın yeniden işlemesiyle silinmez |
@@ -34,6 +35,7 @@ Yerleşim kayıtları pano projesinin eklenti verisinde: `extData('pvlayout') = 
 | `struct` | `{railsPerLane, supportSpacing, hookSpacing, railOverhang}` |
 | `targets` | evirici/toplama noktaları (çizim birimi, evirici sırasıyla) |
 | `report`, `placed`, `last` | rapor işareti; yerleştirme özeti (sayılar, adım, GCR, sınır açısı, string toplamları, **metraj satırları**, notlar) |
+<!-- /geliştirici -->
 
 **Çizim çıktısı (DXF'te kalıcı):**
 - `FV-MODUL`: `VC_FV_MODUL` blok eklemeleri. Blok birim karedir (+ üst/arka kenar işareti); `xScale` = sıra boyunca modül ölçüsü, `yScale` = modülün plan derinliği (eğik boy · cos β), `rotation` = sıra ekseni açısı (radyan). Renk evirici başına.
@@ -65,20 +67,20 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 1. Yerel çerçeve: v = dizinin baktığı yönün tersi, u = sıra boyunca (güneye bakan dizide u = doğu, v = kuzey). Kuzeyin çizim açısı (`northDeg`) çizimdeki kuzeyi tanımlar.
 2. Sıralar v boyunca adım aralığıyla dizilir; her sıra derinliği masa izdüşümü (L·cosβ) olan bir **şerittir**.
 3. Şeritteki **serbest u aralıkları kesin bulunur:** sınır, engel ve yol kenarları (kendi paylarıyla genişletilmiş) şeride kırpılır, u izdüşümleri payla genişletilip birleştirilir; kalan her aralık bütün olarak içeride ya da dışarıdadır (orta nokta testi: sınır içinde, engel dışında). Pay kare (Chebyshev) komşulukla uygulanır: gerçek uzaklık her zaman ≥ pay (köşelerde güvenli yanda). İçbükey sınırlar doğru işlenir.
-4. Aralığa masalar `tableGap` ile dizilir; `fillPartial` sıra sonunu `minCols` ≥ sütunlu eksik masayla doldurur; `align` ortalar.
-5. **Yangın/bakım geçidi:** `fireRun` > 0 ise sıra boyunca kesintisiz blok bu uzunluğu aşmaz (araya `fireWidth` geçit), v yönünde de blok derinliği aşılınca bir sonraki sıra en az `fireWidth` açıklık bırakır.
+4. Aralığa masalar masa aralığıyla dizilir; "eksik masa" seçeneği sıra sonunu, en az sütun sayısını sağlayan eksik masayla doldurur; hizalama sırayı ortalar.
+5. **Yangın/bakım geçidi:** kesintisiz blok uzunluğu girilmişse sıra boyunca blok bu uzunluğu aşmaz (araya geçit bırakılır), v yönünde de blok derinliği aşılınca bir sonraki sıra en az geçit genişliği kadar açıklık bırakır.
 6. `optimize`: sıra başlangıcı adımın 8 alt konumunda denenir, en çok modül veren seçilir.
 7. Çıktı: masalar (köşeler, sütun × şerit), modüller (dünya köşeleri, merkez, yerel u/v), toplamlar (modül, masa, sıra, masa türleri, kWp, sınır alanı, plan kaplaması, GCR, adım).
 
 ## String ataması ve kablo (`src/pv/cabling.js`)
 - **Düzen:** STRING tasarımı (Ns, Np, kullanılan MPPT, evirici sayısı; ya da MPPT başına `mppts`) ya da elle girdi → string yuvaları (evirici → MPPT → string). Stringler yerleşim sırasıyla ardışık modül gruplarından kurulur; aynı MPPT'nin stringleri fiziksel olarak yan yana düşer.
 - **Desenler:** *yılan* (masa içinde şerit gidiş-dönüş, masalar sıra boyunca) — uçlar çoğunlukla masanın aynı ucunda; *atlamalı* (şerit boyunca Ns'lik grupta 1-3-5 … 6-4-2) — iki uç bitişik, dönüş kablosu yok; *doğrusal* — karşılaştırma için. Şerit geçişleri aynı uçta olacak biçimde şeritler sırayla ters yönde birleştirilir.
-- **Kablo boyu:** güzergâh yerel çerçevede dik açılı (|Δu| + |Δv|: önce sıra boyunca ray/kanal, sonra ana hat). Uç başına: (uzaklık + iniş payı) · (1 + pay). Ardışık iki modül merkezi arası `leadReach`'i (≈ iki modül kablosu) aşarsa ek **köprü kablosu** (aynı çarpanla) sayılır.
+- **Kablo boyu:** güzergâh yerel çerçevede dik açılı (|Δu| + |Δv|: önce sıra boyunca ray/kanal, sonra ana hat). Uç başına: (uzaklık + iniş payı) · (1 + pay). Ardışık iki modül merkezi arası, modül kablolarının yettiği boyu (≈ iki modül kablosu) aşarsa ek **köprü kablosu** (aynı çarpanla) sayılır.
 - **Konnektör:** her alan kablosunun iki ucu birer parça: string başına 4 + köprü başına 2. FV DC konnektörleri **IEC 62852** kapsamındadır; farklı üretici/tip eşleştirilmemelidir (not olarak metraja yazılır).
 - Eksik/artan modül ve kurulamayan string sayısı notla bildirilir.
 
 ## Taşıyıcı ve metraj
-- **Varsayımlar (değiştirilebilir):** her modül şeridinin altında `railsPerLane` (2) ray, masa genişliği + iki uçta `railOverhang` (0,05 m); uç kelepçe şerit başına 2·`railsPerLane`; ara kelepçe şerit başına `railsPerLane`·(sütun − 1); eğimli sehpada masa başına ⌈genişlik / ayak aralığı⌉ + 1 ayak (ön-arka dikme çifti); çatı düzleminde ray başına ⌈ray / kanca aralığı⌉ + 1 kanca.
+- **Varsayımlar (değiştirilebilir):** her modül şeridinin altında 2 ray, masa genişliği + iki uçta 0,05 m; uç kelepçe şerit başına 2 × ray sayısı; ara kelepçe şerit başına ray sayısı × (sütun − 1); eğimli sehpada masa başına ⌈genişlik / ayak aralığı⌉ + 1 ayak (ön-arka dikme çifti); çatı düzleminde ray başına ⌈ray / kanca aralığı⌉ + 1 kanca.
 - **Metraj bölümü** (`registerBoqSection`): çizimde çıktısı olan her kayıt için modül adedi **çizimdeki INSERT'lerden**, diğer kalemler yerleştirme özetinden: masa türleri, montaj rayı (m), uç/ara kelepçe, ayak ya da kanca, string sayısı, DC kablo + ve − ana hat (m), köprü kablosu (m), konnektör. `VC_FV_MODUL` genel sembol sayımından çıkarılır. Modül sayısı özetten farklıysa yeniden yerleştirme notu verilir; kaydı olmayan modül blokları ayrı satırda sayılır.
 - **Elektrik hesap raporu:** "Elektrik hesap raporuna ekle" işaretli ve yerleştirilmiş kayıtlar için modül/masa, montaj, sıra adımı ölçütü, GCR, sınır açısı, sonuç ve string/kablo özeti.
 
@@ -91,13 +93,13 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Tracker, çift yüzlü ve doğu-batı (sırt sırta) masa düzeni kapsam dışıdır.
 - Hiçbir üretici kütüphanesi, eğrisi ya da biçimi kullanılmaz; ürün adları komut/arayüzde geçmez.
 
-- **Yerleştirmeden sonraki değişiklik:** yerleştirme özeti girdilerin izini (`last.key`: sınır ve engeller, modül, string düzeni, yerleşim ayarları, toplama noktası, kablo/taşıyıcı) taşır. Bunlardan biri ya da bağlı STRING tasarımı değişirse pencere, METRAJ, MALIYET ve rapor yerleşimin eskidiğini ve neyin değiştiğini yazar; yeniden yerleştirince uyarı kalkar. İzi olmayan eski kayıt yeniden hesaplanıp özetiyle karşılaştırılır. Yerleştirme geri alınınca özet de çizimle birlikte geri alınır.
+- **Yerleştirmeden sonraki değişiklik:** yerleştirme özeti girdilerin izini (sınır ve engeller, modül, string düzeni, yerleşim ayarları, toplama noktası, kablo/taşıyıcı) taşır. Bunlardan biri ya da bağlı STRING tasarımı değişirse pencere, METRAJ, MALIYET ve rapor yerleşimin eskidiğini ve neyin değiştiğini yazar; yeniden yerleştirince uyarı kalkar. İzi olmayan eski kayıt yeniden hesaplanıp özetiyle karşılaştırılır. Yerleştirme geri alınınca özet de çizimle birlikte geri alınır.
 - Bağlı STRING tasarımı silinmişse string kurulmaz ve uyarı verilir; elle girilmiş gizli değerler kullanılmaz.
 - Toplama noktaları kayıtta saklanan koordinatlardır: istasyon sembolü MOVE ile taşınınca kayıt değişmez. Noktayı "Noktayı göster ve yerleştir" ile yeniden verin. Sınır, engel ve yol nesneleri ise izlenir (yukarıda).
 - STRING tasarımına bağlı yerleşimde modül sonradan değişirse güç ve (katalogda varsa) ölçüler yerleşime de yansır. Eşleme izi olmayan eski kayıtta güç ya da modül tasarımınkinden farklıysa değer değiştirilmez: iki değer pencerede ve hesap notlarında gösterilir, geçerli olanı kullanıcı seçer. Katalogda mekanik ölçü yoksa örnek ölçüler kullanılır; pencerede ve hesap notlarında uyarı, kullanıcı ölçü girene kadar kalır. MPPT başına farklı paralel sayısı (Np listesi) korunur.
 - Metraj metni belgenin çıktı dilindedir; yerleştirmeden sonra dil değişirse metraj da değişir (yerleştirme özeti saklanır, metin saklanmaz). Eski kayıtlarda yeniden yerleştirene kadar Türkçe kalır.
 - Gölge ölçütünde bitiş saati, örnekleme adımına denk gelmese de her zaman denetlenir.
-- Sınır, engel ve yol nesneleri izlenir (`geom.src` UID'leri): yeniden yerleştirme şimdiki biçimlerini alır. Yerleştirmeden sonra sınır, engel, modül, string düzeni ya da ayar değişirse metraj ve rapor uyarır. Yerleştirme özeti geri al / yinele ile çizimle birlikte değişir. Sonradan çizilen ama GESYERLES seçimine katılmayan yeni bir engel bilinemez.
+- Sınır, engel ve yol nesneleri izlenir: yeniden yerleştirme şimdiki biçimlerini alır. Yerleştirmeden sonra sınır, engel, modül, string düzeni ya da ayar değişirse metraj ve rapor uyarır. Yerleştirme özeti geri al / yinele ile çizimle birlikte değişir. Sonradan çizilen ama GESYERLES seçimine katılmayan yeni bir engel bilinemez.
 - Gölge oranı bağımsız ışın yöntemiyle, güneş konumu NREL SPA raporundaki örnekle karşılaştırılmıştır (`tests/r5-ges.test.js`).
 - Boş bırakılan pay, geçit ve kablo erişimi 0 sayılmaz, istenir (0 yazılabilir). Hiç masa sığmıyorsa eski yerleşim çizimde kalır.
 - Rapor, yerleştirme anındaki ayarı yazar; ayar sonradan değiştiyse "GÜNCEL DEĞİL" notu düşülür.

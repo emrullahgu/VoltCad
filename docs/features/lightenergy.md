@@ -24,7 +24,7 @@ Menü: Elektrik → Aydınlatma → "Aydınlatma enerjisi — LENI / LPD / sür�
 
 ## Veri modeli ve kalıcılık
 
-Proje verisi `extData('lightenergy')` içinde, `.vcad` dosyasında saklanır:
+Proje verisi `.vcad` dosyasında saklanır:
 
 ```
 { v: 1,
@@ -88,14 +88,14 @@ Kabul testi: FD = FO = FC = 1 ise W_L = Pn · (tD + tN) / 1000 (`tests/lightener
 
 - A = hesap alanı,
 - Pn = alandaki armatürlerin tip güçleri toplamı,
-- kontrol grubu başına anma gücü P_g. Grup kimliği `controlGroupOf` ile belirlenir: elle grup ya da devre.
+- kontrol grubu başına anma gücü P_g. Grup, elle verilen gruptur; yoksa devredir.
 
 Bölgeye sahne programı ("Sahne adı=saat; …") girilirse LENI basit yöntem yerine şöyle hesaplanır:
 
 - W_L = FC · Σ_s h_s · Σ_g P_g · p(k_s,g) / 1000
 - p(k) = p0 + (1 − p0)·k (k > 0), p(0) = 0
 
-k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir. Çalışmanın armatürleri bölge kaydından sonra değişmişse sonuç ve rapor, eski güçle hesaplandığını uyarı olarak yazar.
+k_s,g, sahnedeki grup karartma düzeyidir (ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir. Çalışmanın armatürleri bölge kaydından sonra değişmişse sonuç ve rapor, eski güçle hesaplandığını uyarı olarak yazar.
 
 ### Elektrik bağı: devre bağlı yükü
 
@@ -118,9 +118,9 @@ k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p
   - Darbe süresi olarak en uzun darbe alınır (en küçük k).
   - Oran = ΣÎ / Î_açma.
   - Tek tip sürücülü devrede en çok sürücü sayısı n_max = ⌊Î_açma / Ipeak⌋ olur.
-  - Üretici "MCB başına en çok sürücü" tablosu (`maxPerMcb`, ör. `{"B16": 20}`) varsa tahmin yerine o kullanılır. Karışık devrede kullanım oranları toplanır.
+  - Üretici "MCB başına en çok sürücü" tablosu (ör. `{"B16": 20}`) varsa tahmin yerine o kullanılır. Karışık devrede kullanım oranları toplanır.
   - Sürekli akım da denetlenir: Σ Iin ≤ In, Iin = P / (U · λ). Varsayılanlar U = 230 V, λ = 0,95.
-- MCB eğrisi ve anma akımı pano cetvelinden okunur (`computeProject` → `InUsed`, `curve`).
+- MCB eğrisi ve anma akımı pano cetvelinden okunur.
 
 Bulgular (`aydinlatma-enerji` kural paketi, kapsam `project`):
 
@@ -132,7 +132,7 @@ Bulgular (`aydinlatma-enerji` kural paketi, kapsam `project`):
 | `AYD.MCB` | denetlenmedi | devrede sürücü var, MCB bilinmiyor ya da sürücü verisi bu MCB için yetersiz |
 | `AYD.SURUCUTANIMSIZ` | uyarı | kütüphanede olmayan sürücü kimliği |
 | `AYD.SURUCUVERI` | bilgi | bazı armatürlerin sürücü verisi yok (kısmi değerlendirme) |
-| `AYD.GUCYOK` / `AYD.GUC` | uyarı | GUC boş / armatür gücüyle uyuşmuyor (`fixCmd: AYDGUCYAZ`) |
+| `AYD.GUCYOK` / `AYD.GUC` | uyarı | GUC boş / armatür gücüyle uyuşmuyor (düzeltme: `AYDGUCYAZ`) |
 | `AYD.GUCBILINMIYOR` | bilgi | armatür gücü bilinmiyor |
 | `AYD.DEVRESIZ` | bilgi | devresiz armatür |
 | `AYD.LPD` | uyarı | seçili kullanıcı LPD profili aşıldı |

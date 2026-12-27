@@ -26,7 +26,7 @@ türlerinin (ölçü, MLEADER, VSOLID…) DXF eşlemesi tek yerde kalır.
 - "Raporu kopyala" düğmesi düz metin raporu panoya alır.
 - Sistem değişkeni `DWGYAZICI` (kullanıcı kapsamı, varsayılan 0):
   `0` otomatik (çatal LibreDWG WASM varsa o, yoksa yerleşik JS R2000), `1` yalnız yerleşik JS, `2` yalnız çatal WASM.
-- Proje verisi (`.vcad`, `ext.dwgout.last`): son DWG kaydının tarihi, yazıcı, sürüm, bayt sayısı, öz denetim sonucu
+- Projede (`.vcad`) saklananlar: son DWG kaydının tarihi, yazıcı, sürüm, bayt sayısı, öz denetim sonucu
   ve ilk hata/uyarılar saklanır (çizimle birlikte taşınan izlenebilirlik kaydı).
 
 ## Mimari
@@ -175,7 +175,7 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
   düzeltilir (`src/dwg/forkfix.js`). Varlıkta yalnız renk bitleri değişir. İndeksi yazılamayan nesne ayrıca not edilir.
 - Yalnız **R2000** yazılır. R2000 kapsamı dışındaki bilgiler kaybolur: gerçek renk (420) ve saydamlık (yalnız ACI
   `62` yazılır), gradyan tarama (desen/dolgu olarak kalır), MATERIAL / MLEADERSTYLE / MLINESTYLE nesneleri, VIEW/UCS
-  tablo kayıtları, ilişkisellik, dinamik bloklar, ACAD_TABLE ve native MLEADER (DWGOUT, DXF 2004'ü `mleaderNative: false` ile üretir: MLEADER,
+  tablo kayıtları, ilişkisellik, dinamik bloklar, ACAD_TABLE ve native MLEADER (MLEADER,
   `MLEADERDXF` değerinden bağımsız olarak LEADER + MTEXT olur; tablo zaten patlatılır), ACIS katıları (VSOLID çokyüzlü ağ olarak gider).
 - Işık (LIGHT) R2000 DWG'ye yazılmaz ve kayıp raporunda sayılır: LibreDWG ışığı boş (adsız, konumsuz) yazıyor, ardındaki nesneleri de
   okunmaz kılıyordu.

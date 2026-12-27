@@ -50,7 +50,7 @@
 
 ## Sürümler
 - **Anlık görüntü:** `document.toNative()` (.vcad v2: kalıcı UID'ler, katmanlar, bloklar, paftalar, gruplar, kısıtlamalar), pano projesi, UCS ve görünüm. Önce JSON'a, sonra `CompressionStream('gzip')` ile sıkıştırılır.
-- **Depo:** IndexedDB'de `voltcad-history` veritabanının `versions` deposu.
+- <!-- geliştirici -->**Depo:** IndexedDB'de `voltcad-history` veritabanının `versions` deposu.<!-- /geliştirici -->
   - Üst veri `m/<id>`, veri `d/<id>` anahtarında durur; liste büyük veriyi açmaz.
   - Otomatik kurtarmanın kullandığı `voltcad` veritabanına dokunulmaz.
   - Masaüstünde (Electron) de aynı depo kullanılır. Kalıcı ve taşınabilir kopya için `.vcad` düğmesi kullanılır.
@@ -64,7 +64,7 @@
 - Geri yükleme yalnız Model sekmesinde yapılır.
 
 ## İşlem günlüğü
-Kalıcı her belge değişikliği bir girdi olarak kaydedilir: `commit` (tüm komutlar, `addEntities`, LISP, API), geri al ve yinele. Ayrıca dosya açma (`load`) ve sürüm kaydı (`version`) da girdi olur. Ortak çalışmada başka eşten gelen değişiklik `remote` girdisi olur.
+Kalıcı her belge değişikliği bir girdi olarak kaydedilir: bütün komutlar, LISP, geri al ve yinele. Ayrıca dosya açma (`load`) ve sürüm kaydı (`version`) da girdi olur. Ortak çalışmada başka eşten gelen değişiklik `remote` girdisi olur.
 
 ```
 {id, seq, session, t, kind, label, cmd, user, space ('model' | 'pafta: A1'), docKey (belge UID'si), docName,
@@ -78,9 +78,9 @@ Kalıcı her belge değişikliği bir girdi olarak kaydedilir: `commit` (tüm ko
   - UNDO BEgin/End birleşik adımları düzleştirilir.
   - Girdiler sırayla `applyOps` ile boş belgeye uygulanınca aynı çizim (UID'ler dahil) elde edilir (test edildi).
   - Makro kaydedici, AI ajanı ve sürüm farkı aynı biçimi paylaşır. Bu, FreeCAD `doCommand` → MacroManager deseninin fikridir; kod alınmadı.
-- **Bellek:** halka arabellek, en çok 1000 girdi ve 32 MB (`maxBytes`; kestirim: girdinin JSON metni × 2 bayt + 512). Bütçe aşılınca en eski girdiler atılır, en yeni girdi her zaman kalır. Tek girdide en çok 2000 işlem tutulur; fazlası kırpılır (`truncated`), sayımlar tam kalır.
+- **Bellek:** halka arabellek, en çok 1000 girdi ve 32 MB. Bütçe aşılınca en eski girdiler atılır, en yeni girdi her zaman kalır. Tek girdide en çok 2000 işlem tutulur; fazlası kırpılır (`truncated`), sayımlar tam kalır.
   - Girdinin işlemleri canlı nesne başvurusu olarak değil, kırpılmış JSON metni olarak saklanır; `en.ops` her okunuşta bu metinden çözülür (yeni bir kopya). Böylece günlük, UNDOMEM ile geri alma yığınından atılan nesneleri bellekte tutmaz. 64 KB üstü dizeler bellekte de `{$kirpildi: uzunluk}` olur.
-- **Kalıcılık:** IndexedDB `oplog` deposu, anahtar `<docKey>/<zaman>-<oturum>-<sıra>`.
+- <!-- geliştirici -->**Kalıcılık:** IndexedDB `oplog` deposu, anahtar `<docKey>/<zaman>-<oturum>-<sıra>`.<!-- /geliştirici -->
   - Girdiler 1,5 saniye gecikmeyle ya da 50 girdide bir, belge başına tek parça olarak yazılır. Sayfa kapanırken veya arka plana geçerken de yazılır.
   - Belge başına en çok 400 parça, tüm belgeler için en çok 4000 parça (`maxTotalChunks`) tutulur; eskiler (anahtardaki zamana göre) silinir.
   - 64 KB'tan uzun dizeler günlükte `{$kirpildi: uzunluk}` olur (ör. gömülü resim). Sürümlerde kırpma yapılmaz.

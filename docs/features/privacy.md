@@ -43,14 +43,13 @@ Aynı görünüm sağ paneldeki **Gizlilik** sekmesinde de vardır. Menü: **Yar
 **Rıza diyaloğu** bir hedef ilk kez veri göndermek istediğinde açılır. Diyalog hedefin adını, amacını, izinli adreslerini ve ilk gönderimin
 boyutunu gösterir. Varsayılan düğme "İzin verme"dir. Proje kapsamlı hedeflerde (`scope: 'project'`) izin yalnız o proje için geçerlidir.
 
-Rıza, verildiği andaki **köken kümesine** bağlıdır (kayıt `{at, origins}`). Hedefin kökenleri sonradan genişlerse (ör. eklenti güncellemesi
-`manifest.network`'e yeni adres ekler) eski rıza yeni kökenleri kapsamaz: diyalog yeniden açılır ve yeni kökenler o zamana kadar masaüstü izin
+Rıza, verildiği andaki **köken kümesine** bağlıdır (kayıt `{at, origins}`). Hedefin kökenleri sonradan genişlerse (ör. eklenti güncellemesi yeni adres ekler) eski rıza yeni kökenleri kapsamaz: diyalog yeniden açılır ve yeni kökenler o zamana kadar masaüstü izin
 listesine de girmez. Köken kümesi daralırsa rıza geçerli kalır. Gizlilik sekmesi böyle bir hedefi "Adresler değişti" diye gösterir.
 
 **Önizleme** her gönderimde açılır, rıza verilmiş olsa da. Gövde UTF-8 ise ilk 4000 karakteri, değilse onaltılık dökümü gösterilir.
 Varsayılan düğme "Vazgeç"tir. Rıza gerektirmeyen yerel hedeflerde (aşağıya bakın) önizleme gösterilmez.
 
-Rıza ve denetim kaydı bu cihazda (`localStorage`: `voltcad.privacy.consent`, `voltcad.privacy.audit`) tutulur. Çizime yazılmaz.
+Rıza ve denetim kaydı bu cihazda tutulur. Çizime yazılmaz.
 
 ## Geliştirici API'si (`src/ext-api.js`)
 
@@ -202,7 +201,7 @@ OpenAI uyumlu sunucusu, eklenti manifestindeki adres) rızayla kullanılabilir.
 
 `form-action 'self'`: form gönderimiyle dış adrese veri çıkmaz (`connect-src` formları kapsamaz).
 
-Chromium yazım denetimi sözlüğü (Google CDN) indirilmez: `spellcheck: false` + `setSpellCheckerEnabled(false)` (`electron/security.cjs`).
+Chromium yazım denetimi sözlüğü (Google CDN) indirilmez (`electron/security.cjs`).
 
 Önceki `https:` (her HTTPS kökeni) kaldırıldı. <!-- geliştirici -->Sonraki birimler CSP'ye dokunmaz, hedeflerini çalışma anında `registerEgressTarget` ile bildirir.
 `tests/egress.test.js` üç kopyanın (meta, saf modül, Electron) aynı olduğunu denetler.<!-- /geliştirici -->
@@ -227,9 +226,9 @@ Chromium yazım denetimi sözlüğü (Google CDN) indirilmez: `spellcheck: false
 
 ## Sınırlar ve doğrulanmamışlar
 
-- **Web sürümünde** CSP listesi dışındaki kökenlere (eklenti manifestindeki adresler, kendi barındırılan sunucular) erişilemez. Bu bilinçli bir daraltmadır. Masaüstü sürümünde çalışır.
+- **Web sürümünde** izinli adresler dışındaki kökenlere (eklenti manifestindeki adresler, kendi barındırılan sunucular) erişilemez. Bu bilinçli bir daraltmadır. Masaüstü sürümünde çalışır.
 - Ana süreç isteği `net.request` ile yapılır, çünkü Electron 45'te `net.fetch` `redirect: 'manual'` ile yönlendirmede yanıt döndürmek yerine "Redirect was cancelled" hatası verir (Windows'ta denendi). Ana süreç `fetch` yöntemi izin listesini kendisi de denetler.
 - Windows'ta Electron 45 ile yalnız loopback (127.0.0.1) test sunucusuna karşı denendi: ad alanı / şema retleri, `webRequest` kesmesi ve denetim kaydı, POST gövdesi, çerezsiz istek, izinli / izinsiz yönlendirme. Gerçek internet uç noktalarına karşı denenmedi.
 - macOS ve Linux paketlerinde, gerçek ağda ve gerçek eklentilerle elle denenmedi.
 - Rıza ve aydınlatma metinleri hukukçu onayı bekler. Bu belge hukuki görüş değildir.
-- Denetim kaydı `localStorage`'dadır. Tarayıcı verisi silinince kayıt da silinir.
+- Denetim kaydı yalnız bu cihazdadır. Tarayıcı verisi silinince kayıt da silinir.

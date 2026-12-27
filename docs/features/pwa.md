@@ -21,9 +21,9 @@ de Electron'da hiçbir şey yapmaz.<!-- /geliştirici -->
 | Katman | Ne zaman iner | İçerik |
 |---|---|---|
 | Çekirdek | SW kurulumunda (atomik `cache.addAll`) | Kabuk (`index.html`, manifest, ikonlar), giriş, statik/dinamik uygulama kodu, DXF ayrıştırıcı işçisi, 3B kod, PlaneGCS (açılışta yüklenir) |
-| İsteğe bağlı grup `dwg` | İlk DWG açma/kaydetmede ya da "Çevrimdışı için indir" ile | `libredwg-web` WASM, `dwgwriter` işçisi, `public/wasm/libredwg-write.*` |
-| `pdf` | İlk PDF içe aktarmada | pdf.js ve işçisi |
-| `wasm` | İlk kullanımda | Kurala uymayan diğer WASM ikilileri |
+| İsteğe bağlı grup `dwg` | İlk DWG açma/kaydetmede ya da "Çevrimdışı için indir" ile | DWG okuyucu ve yazıcı |
+| `pdf` | İlk PDF içe aktarmada | PDF okuyucu |
+| `wasm` | İlk kullanımda | Öteki hesap modülleri |
 | `locale:<dil>` | O dil seçilince | Arayüz kataloğu parçaları (Türkçe kaynak dildir, katalog indirmez) |
 | OCCT | Kullanıcı onayıyla (occt-runtime) | `wasm/occt/**` ön-önbellekte **yoktur**; sürümden bağımsız kalıcı önbellekte durur, sürüm değişince silinmez |
 
@@ -42,12 +42,12 @@ etkinleşmede silinince çevrimdışı açılış bozulurdu. Karmalı `assets/ad
 <!-- geliştirici -->İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
 grubunu önbelleğe ister (`PWA_CACHE`).<!-- /geliştirici --> Dil değişince aynı şey yapılır.
 
-Web görüntüleyicide `dwg` grubu ayrıştırma işçisini ve LibreDWG WASM dosyasını içerir. İlk açılışta yalnız çekirdek
+Web görüntüleyicide `dwg` grubu DWG okuyucusudur. İlk açılışta yalnız çekirdek
 ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncelleme bildirimi açık çizimi yeniden seçmek gerektiğini belirtir.
 
 ## Güncelleme
 
-- Kurulumda `skipWaiting` **yoktur**. Yeni sürüm "waiting" durumunda bekler.
+- Yeni sürüm kendiliğinden devreye girmez. Yeni sürüm "waiting" durumunda bekler.
 - Sayfa bunu fark edince "Yeni sürüm hazır — yenile" şeridini gösterir. "Yenile" → (kaydedilmemiş değişiklik varsa onay)
   → `SKIP_WAITING` iletisi → denetleyici değişince sayfa bir kez yenilenir. "Sonra" şeridi kapatır; sekmeler kapanınca yeni
   sürüm zaten etkinleşir.
@@ -75,15 +75,15 @@ aynı koşulla (yalnız web, https/localhost, geliştirme sunucusu değil) kayd�
 - Chromium: `beforeinstallprompt` saklanır; "Uygulamayı yükle…" menüsü / UYGULAMAYUKLE komutu ya da PWADURUM penceresindeki
   düğme yükleme penceresini açar.
 - iPhone/iPad: yükleme isteği yoktur; komut "Paylaş → Ana Ekrana Ekle" yönergesini gösterir (iPadOS masaüstü kimliği de tanınır).
-- Yüklü uygulama `.vcad`, `.dwg`, `.dxf` dosyalarını işletim sisteminden açar (`file_handlers` + mevcut `launchQueue` tüketicisi).
+- Yüklü uygulama `.vcad`, `.dwg`, `.dxf` dosyalarını işletim sisteminden açar.
   `.vcad` MIME türü masaüstü paketindekiyle aynıdır: `application/x-voltcad`.
 
 ## PWADURUM penceresi
 
 Sürüm, çekirdek boyutu, grupların boyutu ve durumu (çevrimdışı hazır / kısmen / ilk kullanımda iner), seçilen grupları
 "Çevrimdışı için indir" (ilerleme gösterilir), site depolama kullanımı (`navigator.storage.estimate()`), kalıcı depolama durumu
-ve isteği (`navigator.storage.persist()`, WHATWG Storage). Dosyalar yalnız kendi kökenimizden iner; çizim/proje verisi
-gönderilmez, bu yüzden çıkış kapısına (egress) hedef kaydı gerekmez ve CSP değişmez.
+ve isteği. <!-- geliştirici -->Dosyalar yalnız kendi kökenimizden iner; çizim/proje verisi
+gönderilmez, bu yüzden çıkış kapısına (egress) hedef kaydı gerekmez ve CSP değişmez.<!-- /geliştirici -->
 
 <!-- geliştirici -->
 

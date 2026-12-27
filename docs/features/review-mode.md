@@ -42,10 +42,10 @@ Her komut ya **izinli** ya da **yasak** olarak sınıflanmıştır (`src/review/
 ## Nasıl çalışır (üç katman)
 
 1. **Komut süzgeci.** <!-- geliştirici -->`src/ext/review.js`, `editor.run`'ı sarar.<!-- /geliştirici --> Yazılan komut, Editor ile aynı sırayla iç ada çevrilir: önce kullanıcı takma adı (ALIASEDIT), sonra çekirdek takma adı, sonra eklenti takma adı. Ad izinli değilse komut çalışmaz ve "İnceleme modunda bu komut kullanılamaz: …" iletisi çıkar.
-2. **Belge koruması (asıl güvence).** `CadDocument.prototype.commit`, `undo` ve `redo` sarılır (`installCommitGuard`). Mod açıkken yerel `commit` hiçbir şey yapmaz. UID damgası, değişikliklerin uygulanması, kısıt çözümü, eklenti işlem kancaları, geri alma yığını, `dirty`, commit kancaları ve `change` olayı çalışmaz. `addEntities` ve `deleteIds` de commit üzerinden geçtiği için korunur. Süzgeçten kaçan her yol (araç çubuğu, tutamaç sürükleme, iki parmakla geri al jesti, eklenti, ajan önerisi, LISP) bu katmanda durur. Ret iletisi 1,5 saniyede bir kez gösterilir.
+2. <!-- geliştirici -->**Belge koruması (asıl güvence).** `CadDocument.prototype.commit`, `undo` ve `redo` sarılır (`installCommitGuard`).<!-- /geliştirici --> Mod açıkken yerel `commit` hiçbir şey yapmaz. UID damgası, değişikliklerin uygulanması, kısıt çözümü, eklenti işlem kancaları, geri alma yığını, `dirty`, commit kancaları ve `change` olayı çalışmaz. `addEntities` ve `deleteIds` de commit üzerinden geçtiği için korunur. Süzgeçten kaçan her yol (araç çubuğu, tutamaç sürükleme, iki parmakla geri al jesti, eklenti, ajan önerisi, LISP) bu katmanda durur. Ret iletisi 1,5 saniyede bir kez gösterilir.
 
    <!-- geliştirici -->Bazı kodlar değişikliği commit'ten **önce** kendisi uygular ve commit'i yalnız geri alma adımı için yapar: `commit(label, [], {undo, redo})` (ör. `main.js` `vpChange`, `groups.js`, katman durumları, yazı stilleri). Koruma, engellediği commit'te `hooks.undo` bir işlevse onu hemen çağırır. Böylece önceden uygulanan değişiklik geri alınır ve geri alma yığınına iz kalmaz.<!-- /geliştirici -->
-3. **Commit'ten geçmeyen arayüz yolları.** Katman paneli, pafta penceresi diyaloğu (`app.viewportDialog`), kaydetme ve yazdırma ayrıca kapatılır (yukarıdaki tablo). Katman adı değişikliği kancaları (`registerLayerRename`) mod açıkken çalışmaz. <!-- geliştirici -->Bunlar `src/ext/review.js`'te olay yakalama aşamasında ve `app` işlevleri sarılarak yapılır; `main.js` değişmez.<!-- /geliştirici -->
+3. **Commit'ten geçmeyen arayüz yolları.** Katman paneli, pafta penceresi diyaloğu (`app.viewportDialog`), kaydetme ve yazdırma ayrıca kapatılır (yukarıdaki tablo). <!-- geliştirici -->Katman adı değişikliği kancaları (`registerLayerRename`) mod açıkken çalışmaz.<!-- /geliştirici --> <!-- geliştirici -->Bunlar `src/ext/review.js`'te olay yakalama aşamasında ve `app` işlevleri sarılarak yapılır; `main.js` değişmez.<!-- /geliştirici -->
 
 Ortak çalışmada başka eşten gelen değişiklikler (`commit(…, {remote: true})`) uygulanmaya devam eder. İnceleyen kişi canlı çizimi izleyebilir, kendisi değiştiremez. Çıkışta yalnız girişte var olan katmanların kapalı / donuk alanları geri yüklenir: eşin eklediği katmanlar ve eşten gelen renk, çizgi tipi gibi değişiklikler korunur. Eş inceleme sırasında bir katmanın görünürlüğünü değiştirdiyse bu değişiklik çıkışta yerelde geri alınır (sınır).
 
@@ -55,10 +55,10 @@ Ortak çalışmada başka eşten gelen değişiklikler (`commit(…, {remote: tr
   görünümü PDF'e / yazıcıya, bütün paftaları çok sayfalı PDF'e gönderir. Ayarsızdır ve belgeye yazmaz; bu yüzden
   inceleme modunda izinlidir (inceleme çubuğunda *PDF* ve *Yazdır* düğmeleri).
 - `lockReview(true)`: modu kalıcı açar (ücretsiz web görüntüleyici); Çık, `INCELE` ve `VCREVIEW` → 0 reddedilir.
-  Kilitliyken belge hep "temiz"dir (`keepDocClean`): `doc.dirty = true` yazılamaz, otomatik kurtarma kaydı oluşmaz.
-- Durum çubuğundaki ek açıklama ölçeği (ölçek listesi, GÖR, OTO) commit'siz yazdığı için inceleme modunda engellenir.
+  Kilitliyken belge hep "temiz"dir (`keepDocClean`): belge "değişti" olarak işaretlenmez, otomatik kurtarma kaydı oluşmaz.
+- Durum çubuğundaki ek açıklama ölçeği (ölçek listesi, GÖR, OTO) inceleme modunda engellenir.
 - İnceleme çubuğu çizim alanının içindedir; sığmazsa alt satıra inmez, yatay kayar (sağ paneli örtmez).
-- Pafta sekmesindeki "+" (yeni pafta) commit'siz çalıştığı için inceleme modunda gizlenir ve engellenir.
+- Pafta sekmesindeki "+" (yeni pafta) inceleme modunda gizlenir ve engellenir.
 - Ayrıntı: [web-goruntuleyici](web-goruntuleyici.md).
 
 ## Cihaz algılama
@@ -80,11 +80,11 @@ Bu birim ağa hiçbir şey göndermez ve çıkış hedefi kaydetmez. Kalıcı ol
 
 ## Sınırlar
 
-- Doğrudan `extData` ya da katman tablosu yazan eklenti kodu commit'ten geçmez. Böyle komutlar yasak listesindedir. Çıkışta yalnız görünürlük (kapalı / donuk) geri yüklenir. Komut süzgecinin ve arayüz kapılarının dışında doğrudan `extData` ya da katman tablosu yazan bir eklenti yine de belgeyi değiştirebilir. Bu durumun tek çaresi o eklentinin komutunu yasak listesinde tutmaktır.
-- Çizimi yazan kayıt işlevleri başta `registry.saveBlocked` sorar (`src/ext/review.js`); menü adı değişse de çalışır. <!-- geliştirici -->Katman paneli ve yazdırma kapıları `main.js`'in denetim yapısına (seçiciler, düğme başlıkları) dayanır.<!-- /geliştirici --> Panel ya da menü değişirse bu kapılar güncellenmelidir. Otomatik kayıt (SAVETIME) yalnız çizim değişmişse kurtarma dosyası yazar. İnceleme sırasında bu ancak eşten değişiklik gelince olur ve kurtarma dosyası o anki görünürlüğü içerir.
+- Proje verisini ya da katman tablosunu doğrudan yazan komutlar yasak listesindedir. Çıkışta yalnız görünürlük (kapalı / donuk) geri yüklenir. Komut süzgecinin ve arayüz kapılarının dışında doğrudan proje verisini ya da katman tablosunu yazan bir eklenti yine de belgeyi değiştirebilir. <!-- geliştirici -->Bu durumun tek çaresi o eklentinin komutunu yasak listesinde tutmaktır.<!-- /geliştirici -->
+- Çizimi yazan bütün kayıt komutları kapalıdır (`src/ext/review.js`). <!-- geliştirici -->Katman paneli ve yazdırma kapıları `main.js`'in denetim yapısına (seçiciler, düğme başlıkları) dayanır.<!-- /geliştirici --> <!-- geliştirici -->Panel ya da menü değişirse bu kapılar güncellenmelidir.<!-- /geliştirici --> Otomatik kayıt (SAVETIME) yalnız çizim değişmişse kurtarma dosyası yazar. İnceleme sırasında bu ancak eşten değişiklik gelince olur ve kurtarma dosyası o anki görünürlüğü içerir.
 - İnceleme sırasında başka dosya açılırsa mod açık kalır. Katman anlık görüntüsü yeni çizime geçer.
 - Komut satırına yazılan sistem değişkeni adları (ör. `OSMODE`) da süzgeçte durur. İnceleme modunda değişken okumak ya da yazmak için moddan çıkın.
-- Gerçek telefon ve tablette elle sınama henüz yapılmadı (**doğrulanmalı**). Otomatik testler cihaz algılamayı ve load olayıyla kendiliğinden başlatmayı taklit ortamında sınar.
+- Gerçek telefon ve tablette henüz denenmedi (**doğrulanmalı**). Otomatik testler cihaz algılamayı ve load olayıyla kendiliğinden başlatmayı taklit ortamında sınar.
 
 ## Dosyalar
 

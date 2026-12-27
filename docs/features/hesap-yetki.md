@@ -125,8 +125,8 @@ Metin değişince ya da kayıtta alınamadıysa uygulama girişten sonra ve dene
 
 ## Hakkında (GPL)
 `HAKKINDA`: sürüm, GPL-3.0-or-later bildirimi, sürüm etiketli kaynak bağlantısı (`…/tree/v<sürüm>`), marka notu ve üçüncü
-taraf listesi. Kökteki `NOTICE` ve `LICENSE` masaüstü paketine `extraResources` olarak girer. Liste ile `package.json`
-bağımlılıkları test ile eşleştirilir.
+taraf listesi. Kökteki `NOTICE` ve `LICENSE` masaüstü paketine `extraResources` olarak girer. <!-- geliştirici -->Liste ile `package.json`
+bağımlılıkları test ile eşleştirilir.<!-- /geliştirici -->
 
 ## Komutlar
 | Komut | Takma adlar | İnceleme modu |
@@ -152,8 +152,8 @@ ile `applySubscription` ve `applyTeamSubscription` çağırır. Satın alma mant
 - Üretim dağıtımı, alan adı, KMS, gerçek anahtar ve e-posta sağlayıcısı yok (plan §8.3). <!-- geliştirici -->Yapılacaklar: `server/DAGITIM.md`.<!-- /geliştirici -->
 - Hız sınırı ve giriş kilidi sunucu belleğindedir, veri JSON dosyasındadır: her hizmetten tek süreç çalışır. Kilit, bir hesabın
   e-postasını bilen birinin o hesabı 15 dakikalığına giriş yapamaz duruma getirmesine izin verir (sıfırlama ile açılır).
-- Web sürümünde hesap sunucusu kökeni CSP `connect-src` listesinde olmadığı için çıkış kapısı isteği reddeder; web görüntüleyici
-  ürünü (Ü6.6) dar CSP'ye bu kökeni eklemeli.
+- <!-- geliştirici -->Web sürümünde hesap sunucusu kökeni CSP `connect-src` listesinde olmadığı için çıkış kapısı isteği reddeder; web görüntüleyici
+  ürünü (Ü6.6) dar CSP'ye bu kökeni eklemeli.<!-- /geliştirici -->
 - Çıkış kapısı önizlemesi istek gövdesini gösterir: yenileme belirteci kullanıcının kendi ekranında görünür.
 - Komut → özellik listesinin kesin hâli ürün kararıdır.
 - Ed25519 plan gereği seçildi (mağaza güven zinciriyle aynı doğrulayıcı). Kuantum sonrası imzaya (ML-DSA) geçiş `kid` / `typ`

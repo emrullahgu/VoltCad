@@ -36,8 +36,8 @@ doc.vcRefdes = {
 }
 ```
 - Sayfa anahtarı pafta adıdır; model alanı `*MODEL` anahtarını kullanır. Sayfa türleri: çok hatlı şema, tek hat şeması, genel bakış, pano yerleşimi, tesisat planı, rapor / liste, kapak, diğer.
-- **Cihaz** = sınıfı bulunabilen INSERT. Öznitelikler (ATTRIB; blok tanımında ATTDEF gerekmez): `DT` (ürün yönü, önekli: `-F3`; görünür, sembolün sağ üstüne), `ISLEV` (`=AYD` ya da `==P1=AYD`; görünmez), `KONUM` (`+TP1` ya da `++B1+TP1`; görünmez). Nesne alanları: `_dtLock` (numaralamada dokunulmaz), `_dtClass` (elle sınıf).
-- **Sınıf önceliği:** `_dtClass` → proje blok eşlemesi → VoltCAD sembol varsayılanı (`SYMBOL_CLASS`: ör. `VC_MCB` → FC, `VC_KONTAKTOR` → QA, armatürler → EA, prizler → XD) → tanınmayan blokta mevcut geçerli DT'nin harfleri. Dinamik bloklarda etkin durumun bloğu esas alınır. Panolar konum (`+`) sayıldığından cihaz değildir.
+- **Cihaz** = sınıfı bulunabilen INSERT. Öznitelikler (ATTRIB; blok tanımında ATTDEF gerekmez): `DT` (ürün yönü, önekli: `-F3`; görünür, sembolün sağ üstüne), `ISLEV` (`=AYD` ya da `==P1=AYD`; görünmez), `KONUM` (`+TP1` ya da `++B1+TP1`; görünmez). Nesne alanları: Bir cihazın DT'si kilitlenebilir (numaralamada dokunulmaz) ve sınıfı elle seçilebilir.
+- **Sınıf önceliği:** elle seçilen sınıf → proje blok eşlemesi → VoltCAD sembol varsayılanı (`SYMBOL_CLASS`: ör. `VC_MCB` → FC, `VC_KONTAKTOR` → QA, armatürler → EA, prizler → XD) → tanınmayan blokta mevcut geçerli DT'nin harfleri. Dinamik bloklarda etkin durumun bloğu esas alınır. Panolar konum (`+`) sayıldığından cihaz değildir.
 - **Tam tanım** = miras(sayfa yapısı, cihazın kendi yapısı) + DT. Miras yön bazında tam geçersiz kılmadır: cihazda `=` varsa sayfanın `=`'si tümüyle yerine geçer.
 
 ## Tanımlayıcı sözdizimi
@@ -70,7 +70,7 @@ doc.vcRefdes = {
 - Kenar etiketleri: dış çerçeve, şerit genişliği kadar içerde ikinci çerçeve (varsayılan kısa kenarın %2,5'i), sütun numaraları üstte ve altta, satır harfleri solda ve sağda; metin yüksekliği şeridin %60'ı.
 
 ## Kalıcılık
-- **.vcad:** `docExt.refdes` (`registerNativeHook`); yüklemede `normalizeData` bozuk kayıtları ayıklar. Cihaz öznitelikleri ve `_dtLock` / `_dtClass` nesneyle birlikte saklanır. Verisi olmayan dosya açılınca önceki projenin yapısı taşınmaz.
+- **.vcad:** `docExt.refdes` (`registerNativeHook`); yüklemede `normalizeData` bozuk kayıtları ayıklar. Cihaz öznitelikleri, DT kilidi ve elle seçilen sınıf nesneyle birlikte saklanır. Verisi olmayan dosya açılınca önceki projenin yapısı taşınmaz.
 - **DXF 2004:** kök nesne sözlüğünde `VOLTCAD_REFDES` → XRECORD: `90` biçim sürümü (1), ardışık `300` grupları JSON parçaları (parça başına en çok 240 karakter). JSON **yalnız ASCII**'dir (ASCII dışı karakterler `\uXXXX`), böylece DXF kod sayfasından bağımsızdır. Öznitelikler ATTRIB olarak, kilit ve sınıf VOLTCAD XDATA alanları (`dtLock`, `dtClass`) olarak yazılır. <!-- geliştirici -->DWG/DXF açılışında `parser.worker.js` XRECORD'u okur, yükleme kancası veriyi belgeye koyar.<!-- /geliştirici -->
 - Sayfa kayıtları pafta adıyla eşlenir. `LAYOUT` ile adı değiştirilen paftanın kaydı yeni ada taşınır, silinen paftanın kaydı da onunla gider. Pafta dosyadan başka adla gelirse kayıt "paftası olmayan sayfa kaydı" olarak listelenir ve YAPI'dan temizlenebilir.
 

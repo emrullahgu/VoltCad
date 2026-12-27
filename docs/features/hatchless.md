@@ -28,8 +28,8 @@ Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam
   düğüm, nesneler kenar olan bir çizgede önce ucu boşta kalan kenarlar (sarkan çizgi, köşeye değen duvar çizgisi)
   yinelemeli budanır, sonra kalan çizge kenar-ayrık döngülere ayrıştırılır (yol üzerinde bir düğüme geri
   dönülünce o döngü ayrılır; çıkmaza giren kenar kullanılmaz). Döngüye girmeyen nesneler seçimde kalır.
-- Sıfır alan ve köşe temizleme sınamaları halkanın **kendi boyutuna** göredir (büyük nesnelerle birlikte seçilen
-  küçük daire de bölge olur). Kendini kesme sınamasında komşu parçaların ortak köşesi uzaklıkla tanınır.
+- <!-- geliştirici -->Sıfır alan ve köşe temizleme sınamaları halkanın **kendi boyutuna** göredir (büyük nesnelerle birlikte seçilen
+  küçük daire de bölge olur).<!-- /geliştirici --> Kendini kesme denetiminde komşu parçaların ortak köşesi uzaklıkla tanınır.
 - **Her halka ayrı bir bölgedir** (AutoCAD gibi): iç içe iki daireden iki bölge çıkar; delik için `SUBTRACT` kullanılır.
 - Kendini kesen ya da alanı sıfır olan halkalar reddedilir ve iletide sayılır. Bölgeye çevrilemeyen nesneler
   seçimde olduğu gibi kalır.
@@ -92,7 +92,7 @@ yarıçap r = k / (2·|sin(θ/2)|).
   ∬x = cₓA_s + cosφ·∬u, ∬x² = cₓ²A_s + 2cₓcosφ·∬u + cos²φ·∬u² + sin²φ·∬v², ∬xy = cₓc_yA_s + (cₓsinφ + c_ycosφ)·∬u
   + sinφcosφ·(∬u² − ∬v²) (y için simetrik).
 - Sayısal doğruluk için tüm integraller sınır kutusunun ortasına taşınmış koordinatlarla hesaplanır, sonuç geri
-  ötelenir (UTM gibi büyük koordinatlarda sadeleşme hatası olmaz; testte 4,4·10⁶ koordinatta göreli hata < 10⁻⁸).
+  ötelenir (UTM gibi büyük koordinatlarda sadeleşme hatası olmaz; 4,4·10⁶ koordinatta göreli hata < 10⁻⁸).
 
 **Doğrulama (testler).** Yuvarlatılmış dikdörtgen A = wh − (4 − π)r²; iki eşit dairenin kesişimi (mercek)
 A = 2r²·acos(d/2r) − (d/2)·√(4r² − d²); farklı yarıçaplı mercek; yarım daire ȳ = 4r/(3π), Iₓ = πr⁴/8; halka

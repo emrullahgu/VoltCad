@@ -124,16 +124,16 @@ Electron 39 → 45 yükseltmesinde (bkz. `tests/electron-45.test.js`) korunan da
 
 ### Profil sürüm kilidi
 
-Ana süreç (`electron/main.cjs` → `electron/profile-guard.cjs`, sınama `tests/profile-guard.test.js`) kullanıcı profilinde (`app.getPath('userData')`) bir işaret dosyası tutar: `voltcad-profile.json` → `{appVersion, electronVersion, chromeVersion, schema, lastWrite, lang}`.
+Program, kullanıcı profilinde son kullanılan sürümü yazan bir işaret dosyası tutar: `voltcad-profile.json` (`electron/profile-guard.cjs`).
 
-1. **Açılışta, pencere / oturum profile dokunmadan önce** (`ready`'den ve tek örnek kilidinden önce) işaret okunur. Profil daha YENİ bir Electron ya da Chromium ana sürümüyle kullanılmışsa bu (eski) sürüm profili **açmaz**: `userData` hemen kardeş klasöre (`<userData>-v<ana sürüm>`, ör. `%APPDATA%\VoltCAD Viewer-v39`) çevrilir, böylece Chromium asıl profile hiç dokunmaz. Pencere açılmadan şu soru sorulur (işaretteki son arayüz dilinde):
+1. **Açılışta, pencere / oturum profile dokunmadan önce** (`ready`'den ve tek örnek kilidinden önce) işaret okunur. Profil daha YENİ bir Electron ya da Chromium ana sürümüyle kullanılmışsa bu (eski) sürüm profili **açmaz**: ayrı bir profil klasörü kullanır (ör. `%APPDATA%\VoltCAD Viewer-v39`) çevrilir, böylece Chromium asıl profile hiç dokunmaz. Pencere açılmadan şu soru sorulur (işaretteki son arayüz dilinde):
    - **Çık** (varsayılan, Esc) — hiçbir şey açılmaz; güncel VoltCAD sürümünü kullanın.
    - **Ayrı profille aç** — bu sürüm kardeş klasördeki ayrı (ilk açılışta boş) profille çalışır; asıl profilin işareti ve verisi değişmez. Soru her açılışta yeniden sorulur, sessizce devam edilmez.
-2. **İşaret daha eskiyse ya da yoksa** (kilit öncesi bir sürümün profili) ve profilde veri varsa, yeni ana sürümle ilk kullanımdan önce `IndexedDB` ve `Local Storage` klasörleri `<userData>/backups/<zaman>-from-e<eski ana sürüm>/` altına kopyalanır (işaret yoksa `-from-unknown`). Son 3 yedek tutulur, eskiler silinir (yalnız bu adlandırmaya uyan klasörler). İki klasör birlikte 500 MB'tan büyükse yedek atlanır ve günlüğe `[profil] Yedek atlandı…` yazılır. Yedek tek örnek kilidi alındıktan sonra alınır (ikinci örnek kopyalamaz).
+2. **İşaret daha eskiyse ya da yoksa** (kilit öncesi bir sürümün profili) ve profilde veri varsa, yeni ana sürümle ilk kullanımdan önce `IndexedDB` ve `Local Storage` klasörleri profildeki `backups` klasörüne kopyalanır. Son 3 yedek tutulur, eskiler silinir (yalnız bu adlandırmaya uyan klasörler). İki klasör birlikte 500 MB'tan büyükse yedek atlanır ve günlüğe `[profil] Yedek atlandı…` yazılır. Yedek tek örnek kilidi alındıktan sonra alınır (ikinci örnek kopyalamaz).
 3. **İşaretin sürüm alanları, Chromium depolamaya yeni ana sürümle dokunmadan önce** yazılır: `ready`'de, olası soru yanıtlandıktan sonra ve ilk pencere / sayfa yüklemesinden önce. Böylece uygulama ilk sayfa yüklenmeden çökse ya da kapatılsa bile işaret yeni sürümü gösterir ve sonraki eski sürüm açılışı profili açmaz. İlk sayfa yüklenince `lastWrite`, arayüz dili değişince `lang` alanı tazelenir. Yazım atomiktir (geçici dosya + yeniden adlandırma) ve tekdüzedir: daha yeni bir sürümün yazdığı işaret eski bir sürümle asla düşürülmez.
    Yedek budamada az önce alınan yedek hiçbir zaman silinmez; sistem saati mevcut yedeklerden geride olsa da (CMOS pili, elle değiştirilen saat, sanal makine anlık görüntüsü) yeni yedek korunur ve en eski diğer yedek silinir.
 
-Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open-file`) aynen çalışır: kilit ve bekleyen dosya, seçilen profile göre işler; "Çık" seçilirse bekleyen dosya açılmaz. Electron sürümü bilinmeyen ortamda (düz Node, sınamalar) koruma devre dışıdır.
+Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open-file`) aynen çalışır: kilit ve bekleyen dosya, seçilen profile göre işler; "Çık" seçilirse bekleyen dosya açılmaz. <!-- geliştirici -->Electron sürümü bilinmeyen ortamda (düz Node, sınamalar) koruma devre dışıdır.<!-- /geliştirici -->
 
 #### Kurtarma: yedekten geri yükleme
 

@@ -55,11 +55,11 @@ Yalnız işe yarayan kayıtlar saklanır:
 | CLASS kayıtları | — | Ham varlığın ya da sözlük nesnesinin özel sınıfı |
 | APPID adları | — | Uygulama adları |
 
-Ham varlık türleri: 3DSOLID, REGION, BODY, SURFACE ailesi (ACIS), ACAD_PROXY_ENTITY, MESH, HELIX, LIGHT, SUN, OLE2FRAME ve libredwg-web'in hiç okumadığı her tür (ör. özel sınıf varlıkları). POLYLINE gibi çok kayıtlı türlerde VERTEX/ATTRIB/SEQEND alt kayıtları da saklanır.
+Ham varlık türleri: 3DSOLID, REGION, BODY, SURFACE ailesi (ACIS), ACAD_PROXY_ENTITY, MESH, HELIX, LIGHT, SUN, OLE2FRAME ve okunamayan her tür (ör. özel sınıf varlıkları). POLYLINE gibi çok kayıtlı türlerde VERTEX/ATTRIB/SEQEND alt kayıtları da saklanır.
 
-DWG'de ham DXF yoktur. libredwg-web'in verdiği veri kullanılır:
-- `e.xdata` DXF çiftlerine çevrilir. R2004 ve öncesinde uygulama adı UTF-16 bozuk okunur; ad bayt bayt çözülür.
-- 3DSOLID/REGION/BODY'nin ACIS verisi `convert()` çıktısında yalnız bir WASM işaretçisidir. Bu işaretçi `dwg_free`'den önce SAT metni olarak okunur. ACIS sürüm 1 SAT metni, sürüm 2 (SAB, ikili) onaltılık olarak alınır; yazımda SAB SAT'a çevrilir ([uyum-ikinci-tur-b](uyum-ikinci-tur-b.md)).
+<!-- geliştirici -->DWG'de ham DXF yoktur. libredwg-web'in verdiği veri kullanılır:
+- `e.xdata` DXF çiftlerine çevrilir.<!-- /geliştirici --> R2004 ve öncesinde uygulama adı UTF-16 bozuk okunur; ad bayt bayt çözülür.
+- <!-- geliştirici -->3DSOLID/REGION/BODY'nin ACIS verisi `convert()` çıktısında yalnız bir WASM işaretçisidir.<!-- /geliştirici --> Bu işaretçi `dwg_free`'den önce SAT metni olarak okunur. ACIS sürüm 1 SAT metni, sürüm 2 (SAB, ikili) onaltılık olarak alınır; yazımda SAB SAT'a çevrilir ([uyum-ikinci-tur-b](uyum-ikinci-tur-b.md)).
 
 <!-- geliştirici -->
 
@@ -81,7 +81,7 @@ DWG'de ham DXF yoktur. libredwg-web'in verdiği veri kullanılır:
 | Ham varlık | Ortak özellikler (katman, renk, çizgi tipi…) güncel değerlerden yazılır, gövdenin geri kalanı aynen yazılır. Katman ya da renk değişikliği bu sayede uygulanır; ACIS verisi değişmez. |
 | Taşınmış/döndürülmüş ham varlık (`_xf`) | ACIS gövdesi VoltCAD'de dönüştürülemez. Bu yüzden anonim blok (`*U…`) + INSERT olarak yazılır ve INSERT özgün tanıtıcıyı alır. Dönüşümü AutoCAD bloğa uygular. |
 | DWG'den gelen SAT | AutoCAD'in DXF ACIS şifrelemesiyle yazılır (`AcDbModelerGeometry`, `70 1`, `1`/`3` satırları). |
-| Ham varlık model/pafta alanında | ENTITIES bölümünün **sonuna** taşınır (alt varlıklarıyla birlikte). libredwg-web, ENTITIES'te tanımadığı bir türe (ör. özel sınıflı `ACME_WIDGET` ya da CLASS kaydı olmayan tür) rastlayınca okumayı keser; ondan sonra yazılan her varlık VoltCAD'de yeniden açılışta kaybolurdu. Blok tanımlarında okuma kesilmediği için orada sıra değişmez. Ham varlıkların çizim sırası (draw order) değişebilir. |
+| Ham varlık model/pafta alanında | ENTITIES bölümünün **sonuna** taşınır (alt varlıklarıyla birlikte). Okuyucu, tanımadığı bir türe (ör. özel sınıflı `ACME_WIDGET` ya da CLASS kaydı olmayan tür) rastlayınca okumayı keser; ondan sonra yazılan her varlık VoltCAD'de yeniden açılışta kaybolurdu. Blok tanımlarında okuma kesilmediği için orada sıra değişmez. Ham varlıkların çizim sırası (draw order) değişebilir. |
 
 DWG SAT şifrelemesinin ayrıntıları:
 - Boşluk dışındaki her karakter c, 159 − c olarak yazılır.
@@ -89,7 +89,7 @@ DWG SAT şifrelemesinin ayrıntıları:
 - Satırlar 255 karakterlik parçalara bölünür.
 
 **Tanıtıcı işaretçileri** (320–369, 390–399, 480–481, 1005; DXF başvurusu "Group Code Value Types") yeniden eşlenir:
-- Bu yazımda yazılan (ya da `planHandles` ön planına göre yazılacak) bir nesneye işaret ediyorsa onun tanıtıcısına eşlenir. Ön plan sayesinde sonradan yazılacak ya da şablonla çakıştığı için yeniden numaralanacak nesneye giden 1005 işaretçisi de çözülür (uygulama grubu atılmaz).
+- Bu yazımda yazılan ya da yazılacak bir nesneye işaret ediyorsa onun tanıtıcısına eşlenir. Ön plan sayesinde sonradan yazılacak ya da şablonla çakıştığı için yeniden numaralanacak nesneye giden 1005 işaretçisi de çözülür (uygulama grubu atılmaz).
 - Belgede bulunan ve şablonla çakışmayan bir tanıtıcıysa korunur.
 - Hiçbiri değilse:
   - XDATA'da 1005 değeri `0` olur (AutoCAD gibi); uygulamanın kalan verisi yazılır. Bilerek boş (`0`) bırakılmış başvuru da `0` kalır.
@@ -108,9 +108,9 @@ Tanıtıcı, DXF/DWG dosyasında her nesnenin taşıdığı onaltılık numarad�
 
 | Durum | Tanıtıcı | UID |
 |---|---|---|
-| Dosyadan okunan nesne | `e.handle` korunur. Düzenleme (TAŞI, DÖNDÜR, ÖZELLİKLER…) tanıtıcıyı değiştirmez. | Korunur |
-| Yeni çizilen nesne (çizim, KIRP/ÖTELE parçası…) | AutoCAD'deki gibi oluşturulduğu anda (`commit`) kalıcı tanıtıcı alır | Yeni |
-| Kopya (KOPYALA, DİZİ, dairesel dizi, BLOK oluşturma) | `freshIdentity` ile yeni (ATTRIB'ler dahil) | Yeni |
+| Dosyadan okunan nesne | Tanıtıcı korunur. Düzenleme (TAŞI, DÖNDÜR, ÖZELLİKLER…) tanıtıcıyı değiştirmez. | Korunur |
+| Yeni çizilen nesne (çizim, KIRP/ÖTELE parçası…) | AutoCAD'deki gibi oluşturulduğu anda kalıcı tanıtıcı alır | Yeni |
+| Kopya (KOPYALA, DİZİ, dairesel dizi, BLOK oluşturma) | Yeni tanıtıcı (ATTRIB'ler dahil) | Yeni |
 | Çakışan ekleme (yapıştırma vb.) | Canlı bir nesnenin ya da aynı adımda eklenen başka nesnenin tanıtıcısını taşıyorsa yeni | — |
 | Aynı geri alma adımında silinip eklenen (ör. birleştirme) | İlk eklemede devralınabilir | UID kuralıyla aynı |
 
@@ -123,7 +123,7 @@ Ek ayrıntılar:
 - Alt sınır `100h`'dir: şablonun tablo ve sözlük tanıtıcıları (`$HANDSEED` 32h) bunun altında kalır.
 - Dışarıdan daha yüksek bir tanıtıcı gelirse tohum onun üstüne ilerletilir.
 - Tohum yüklemede (DXF/DWG/.vcad) sıfırlanır.
-- Her commit'te tam tarama yapılmaz. Çakışma denetimi yalnız tohumun altındaki tanıtıcılarda yapılır.
+- <!-- geliştirici -->Her commit'te tam tarama yapılmaz.<!-- /geliştirici --> Çakışma denetimi yalnız tohumun altındaki tanıtıcılarda yapılır.
 
 **DXF 2004 yazımı** (`planHandles`):
 - Yazımdan önce bir ön plan çıkarılır: her özgün tanıtıcının yazılacağı tanıtıcı ve sahibi (model/pafta ya da blok tanımı) belirlenir.
@@ -167,7 +167,7 @@ Ek ayrıntılar:
 ## Sınırlar ve varsayımlar
 - VoltCAD'in tanımadığı nesneler dosyanın sonuna yazıldığından öteki nesnelere göre çizim sırası değişebilir.
 - DXF 2004 (AC1018) ve ondan yükseltilen 2007–2018 yazımı kapsanır ([dxf-surumleri](dxf-surumleri.md)). Deneysel DWG yazma: [dwg-yerinde.md](dwg-yerinde.md), [dwgwrite.md](dwgwrite.md).
-- DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Çizim nesnelerinin uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).
+- DWG girişinde yalnız okunabilen XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Çizim nesnelerinin uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).
 - Daha yeni sürümlü bir DXF'teki (AC1021+) ham varlık AC1018 olarak yazılır. Gövdesi o sürüme özgü kodlar içeriyorsa AutoCAD bunları yok sayabilir ya da denetimde (AUDIT) uyarı verebilir.
 - ACIS SAB içeren varlık, SAB SAT'a çevrilemiyorsa (spline yüzey vb.) ve kaynak yaması kullanılmıyorsa **yazılmaz**; kayıp raporunda görünür.
 - Ham varlığa VoltCAD'de yalnız taşıma, döndürme, ölçekleme ve ortak özellik düzenlemesi yapılabilir. Geometrisi değiştirilemez; çizimde görüntülenmez, yalnız seçim ve özet için tutulur.

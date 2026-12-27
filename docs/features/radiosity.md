@@ -67,16 +67,15 @@ merkezinden 1 mm içeride, normal yama normalidir; armatüre `3 · √A` yakın�
                          x: 1. yamanın kesişim doğrusuna uzaklığı, ξ: 2. yamanınki, η: 2. yamanın doğru boyunca konumu
    ```
 
-   Eksen hizalı dikdörtgen odada tüm çiftler bu yoldan çözülür (testte satır toplamları 1 ± 1e-6).
+   Eksen hizalı dikdörtgen odada tüm çiftler bu yoldan çözülür .
 2. **Genel (döndürülmüş / çokgen oda, eğik kesimler).** Alıcı noktadan çokgene nokta–çokgen biçim çarpanı (Lambert kontur
    integrali): `F_dA→A = 1/(2π) · Σ_k θ_k · n̂·(R_k × R_k+1)/|R_k × R_k+1|`; çokgen önce alıcının ön yarım uzayına kırpılır.
    Yakın yamalarda alıcının 3×3 (çokgende merkez + yarım köşe) alt noktalarında ortalanır.
-3. **Görünürlük.** Engel ya da içbükey oda varsa iki yamanın alt noktaları arasındaki 4 ışının engellenmeyen kesri (engel
+3. **Görünürlük.** <!-- geliştirici -->Engel ya da içbükey oda varsa iki yamanın alt noktaları arasındaki 4 ışının engellenmeyen kesri (engel
    prizmaları ve içbükey odada duvarlar üçgenlenir; kendi BVH'miz — en uzun eksende ortanca bölmeli AABB ağacı — ve
-   Möller–Trumbore ışın–üçgen testi).
+   Möller–Trumbore ışın–üçgen testi).<!-- /geliştirici -->
 4. **Kapalılık ölçeklemesi.** Oda kapalı bir kabuk olduğundan her satır `Σ_j F_ij = 1` olacak biçimde ölçeklenir (seçenek
-   `enclosure`); enerji korunumu yuvarlama düzeyinde sağlanır. Ölçeklemeden önceki satır toplamları kalite göstergesi olarak
-   `stats.closure` (en küçük / en büyük / ortalama) içinde raporlanır (genel yöntemde tipik 0,97–1,03).
+   `enclosure`); enerji korunumu yuvarlama düzeyinde sağlanır. Ölçeklemeden önceki satır toplamları kalite göstergesi olarak raporlanır (genel yöntemde tipik 0,97–1,03).
    Satırlar karşılıklılıkla birbirinden tamamlanır ve bellek sınırı içinde (8 milyon Float32) önbelleğe alınır.
 
 ### İlerlemeli iyileştirme (Cohen, Chen, Wallace, Greenberg 1988)
@@ -90,9 +89,8 @@ dur:   Σ A·ΔM < ε · Σ A·ρ·E_dir   (varsayılan ε = 0,001 → %0,1)   y
 ```
 
 Kalan ateşlenmemiş akı **ortam terimiyle** dağıtılır: `E_amb = Σ A·ΔM / (A_top · (1 − ρ̄))`, `ρ̄` alan ağırlıklı ortalama
-yansıtma. Kontrol grupları aynı biçim çarpanı satırlarıyla birlikte (vektör olarak) çözülür; sahne sonucu doğrusal
-toplamdır `E = Σ_g k_g · E_g` (`patchValues(sol, {grup: k})`, `evalSurfaceRadiosity(..., {levels})`). Varsayılan grup
-armatürün `_lgrp` grubu (SAHNEGRUP), yoksa PANO / DEVRE öznitelikleri, yoksa "Devresiz"dir (bağlantı grafiğinden çıkarılan
+yansıtma. Kontrol grupları aynı biçim çarpanı satırlarıyla birlikte (vektör olarak) çözülür; sahne sonucu doğrusal toplamdır: `E = Σ_g k_g · E_g`. Varsayılan grup
+armatürün sahne grubu (SAHNEGRUP), yoksa PANO / DEVRE öznitelikleri, yoksa "Devresiz"dir (bağlantı grafiğinden çıkarılan
 devreler Aşama A'da kullanılmaz).
 
 ### Final gather (hesap noktalarında)
@@ -111,7 +109,7 @@ türleri `π·L` verir (testte doğrulanır). Örnekleme tohumludur (aynı nokta
 
 ### UF (kullanım faktörü) — yan ürün
 
-`utilisationFromRadiosity(room, sol, sahne, {lampFlux})`: çalışma düzleminin tamamında (kenar bandı yok, 0,25 m ızgara)
+Çalışma düzleminin tamamında (kenar bandı yok, 0,25 m ızgara)
 `UF = Ē_wp · A / Φ_lamba`. `RADYOZITE` tablosu MF = 1'e indirgenmiş değeri ve `ODAUF` yaklaşığını yan yana verir.
 
 <!-- geliştirici -->
@@ -205,7 +203,7 @@ Bağımsız karşılaştırma için Radiance `rtrace -I` yalnız geliştirici or
 - Analitik biçim çarpanları yalnız eksen hizalı dikdörtgen çiftlerinde; diğer durumlar nokta–çokgen ve ışın örneklemeli
   görünürlükle (yaklaşık) çözülür, kapalılık ölçeklemesi enerjiyi korur.
 - Oda modeli tek katlı prizmadır (eğik tavan yok); engeller yükseltilmiş plan çokgenleridir (`room.js`).
-- Kontrol grubu çözümlemesi Aşama A'da armatür eklemesinin `_lgrp` grubu ve PANO / DEVRE özniteliklerinden yapılır.
+- Kontrol grubu çözümlemesi Aşama A'da armatürün sahne grubu ve PANO / DEVRE özniteliklerinden yapılır.
 - UGR (CIE 117) doğrusal değildir; sahne başına `UGRNOKTA` ile yeniden hesaplanmalıdır.
 - EN 12464-1 duvar / tavan aydınlık düzeyi gereksinimleri (2011 baskısı §4.3'te duvar Em ≥ 50 lx, tavan Em ≥ 30 lx; 2021
   baskısında etkinlik tablolarında) kullanıcının lisanslı nüshasıyla doğrulanmalıdır; bu birim yalnız değerleri hesaplar.

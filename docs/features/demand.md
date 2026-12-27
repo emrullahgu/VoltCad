@@ -43,8 +43,8 @@ LISP: `(vc:demand)` → bina talebi [kW]; `(vc:demand "TP-1")` → pano talebi [
 
 1. Tali pano besleme satırı (`virtual`) → `tali`.
 2. Devrede elle seçilen sınıf (`c.loadClass`).
-3. Pano sınıfı (`pn.demand.cls`, ör. daire panosu için "Konut").
-4. Devre türü (`kind` / `kindOf`) aydınlatma ise `aydinlatma`, priz ise `priz` — açıklamadaki yer adları (mutfak,
+3. Pano sınıfı (ör. daire panosu için "Konut").
+4. Devre türü aydınlatma ise "aydınlatma", priz ise "priz" — açıklamadaki yer adları (mutfak,
    asansör, kazan dairesi, daire) sınıfı değiştirmez: "Mutfak aydınlatma", "Asansör kabin aydınlatması" aydınlatma,
    "Mutfak priz" priz kalır. İstisnalar: "yedek" her zaman `yedek`; priz devresinde açık cihaz adı (fırın, ocak,
    bulaşık, davlumbaz, klima/fan coil/VRF, ısıtıcı/kombi/termosifon/boyler) ilgili sınıfa geçirir.
@@ -65,7 +65,7 @@ S = Σ P/cosφ (cetvelle aynı aritmetik toplam); Q = Σ √(S² − P²).
 | Yöntem | Bağıntı |
 |---|---|
 | `constant` | Pd = k · P |
-| `byCount` | n = Σ adet (devre `c.units`, tali satırında alt panonun `pn.demand.units`, yoksa 1); k = n ≤ upTo olan ilk kademenin katsayısı; Pd = k · P |
+| `byCount` | n = Σ adet (devrenin adedi; tali pano satırında alt panonun adedi; yoksa 1); k = n ≤ upTo olan ilk kademenin katsayısı; Pd = k · P |
 | `byLoad` | X = P (kW) ya da S (kVA); Xd = Σ dilim · k_dilim (ilk sınıra kadar k1, sonraki dilim k2 …); etkin k = Xd / X; Pd = k · P, Sd = k · S |
 | `largestMotor` | en büyük birim (P/adet) × kE + kalan × k; P, Q ve S için ayrı ayrı |
 
@@ -79,7 +79,7 @@ k (etkin) = Pt / Pk           (Pk: cetveldeki kurulu güç, tali besleme satırl
 It = Pt / (√3 · U · cosφ_talep),   Imax = max(faz yükü) · k / (U0 · cosφ_talep)
 ```
 
-"ks ek çarpan" seçeneği açıksa (proje ya da pano `pn.demand.useKs`) Pt ve St ayrıca `ks` ile çarpılır; kapalıysa
+"ks ek çarpan" seçeneği açıksa (proje ya da pano) Pt ve St ayrıca `ks` ile çarpılır; kapalıysa
 (önerilen) profil etkin panoda `ks` yok sayılır. Bütün sınıflara `ks` ile aynı sabit katsayı verilirse sonuç eski
 yolla birebir aynıdır (testle güvence altında).
 
@@ -89,15 +89,15 @@ kendi devrelerine uygulanır; üst düzeyde tekrar uygulanmaz (çift indirgeme y
 
 ### Profil seçimi ve geriye uyumluluk
 
-- Proje varsayılanı: `project.ext.demand.profile` (boş = yok).
-- Pano başına: `pn.demand.profile` — boş/yok alan → proje varsayılanı; `"yok"` → profil yok.
+- Proje varsayılanı: Projenin talep profili (boş = yok).
+- Pano başına: Panonun kendi profili; boşsa projeninki; `"yok"` → profil yok.
 - Profil çözülemeyen panoda eski yol (`Pt = Pk · ks`) kullanılır; sonuç nesnesine
   `demand` alanı eklenmez. Proje TALEP ile hiç yapılandırılmamışsa (eklenti verisi yok, pano seçimi yok) hiçbir
   çıktı değişmez.
 
 ### Yük özeti ve trafo
 
-`loadSummary(list, res, {buildingFactor})` her pano için kurulu güç (kendi devreleri ve alt ağaç toplamı), Pk, etkin
+Her pano için kurulu güç (kendi devreleri ve alt ağaç toplamı), Pk, etkin
 k, talep kW, kVA, cosφ, talep akımı ve ana şalteri; bina için kök panoların toplamını verir:
 
 ```
@@ -112,9 +112,9 @@ Sgerek = Sd · (1 + yedek) / βmax.
 
 | Hesap | Nasıl |
 |---|---|
-| Pano cetveli, tek hat, CSV, kolon şeması, metraj, hesap raporu | `computePanel` / `computeProject` sonucu (Pt, cos, It, ana şalter) doğrudan değişir |
+| Pano cetveli, tek hat, CSV, kolon şeması, metraj, hesap raporu | Pt, cos φ, It ve ana şalter doğrudan değişir |
 | Kayıp raporu (KAYIPRAPOR) | Trafo yükü `Sload = Σ kök Pt/cos` zaten talepten gelir; pano besleme akımı etkin k ile (`src/losses.js`). "KAYIPRAPOR trafo seçimine aktar" düğmesi bina talebini (kb dahil) elle yük olarak yazar |
-| Yük akışı (YUKAKISI) | Bara girişi eşzamanlılığı `ks` yerine etkin `k = Pt/Pk` (`buildLfNetwork` `panelRes`; k = 0 da geçerlidir, ör. yalnız yedek devreler); önbellek anahtarı talep durumunu içerir |
+| Yük akışı (YUKAKISI) | Bara girişi eşzamanlılığı `ks` yerine etkin `k = Pt/Pk` (k = 0 da geçerlidir, ör. yalnız yedek devreler) |
 | Sonraki birimler | `getDemandSummary()` (ext-api) |
 
 ## Kalıcılık

@@ -21,7 +21,7 @@ denetim kaydı `GIZLILIK` komutundadır ([privacy](privacy.md)).
   sağlayıcı ve proje başınadır. Metnin sürümü değişirse rıza yeniden sorulur.
 - **Tam önizleme.** Her gönderimden önce ağa gidecek baytların tamamı kırpılmadan gösterilir. Ayrıca iletilere ayrılmış görünüm,
   gizlenen değerler (gerçek değer yalnız bu bilgisayarda görünür) ve gizlemeden kaçmış olabilecek desenler listelenir.
-- **Telemetri yok.** Birimin hiçbir dosyası ağa çıkmaz. Bunu bir test denetler.
+- **Telemetri yok.** Birimin hiçbir dosyası ağa çıkmaz. 
 
 ## Dosyalar
 
@@ -65,8 +65,8 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 
 - Electron 45.7'de safeStorage'ın senkron yöntemleri (`encryptString`, `decryptString`, `isEncryptionAvailable`) kullanımdan kalkmış
   durumda. Electron 46'da kaldırılıyorlar. Kasa yalnız asenkron yöntemleri kullanır: `isAsyncEncryptionAvailable`,
-  `encryptStringAsync`, `decryptStringAsync`. `decryptStringAsync` `shouldReEncrypt` döndürürse kayıt yeniden şifrelenir. Bunu bir
-  test denetler (kaynakta senkron çağrı olmamalı).
+  `encryptStringAsync`, `decryptStringAsync`. `decryptStringAsync` `shouldReEncrypt` döndürürse kayıt yeniden şifrelenir. <!-- geliştirici -->Bunu bir
+  test denetler (kaynakta senkron çağrı olmamalı).<!-- /geliştirici -->
 - Dosya: `<userData>/agent-keys.json`. Biçim: `{v:1, entries: {sağlayıcı: {origin, auth, at, blob}}}`. `blob` şifreli içeriktir:
   `{v, provider, key, origin, auth}`. Köken ve şema şifrenin içinde de durur. Dosyadaki dış `origin` elle değiştirilse de anahtar
   başka bir kökene bağlanamaz. Başka sağlayıcı adına kopyalanan kayıt çözülmez. Yazım atomiktir (geçici dosya ve yeniden
@@ -95,9 +95,9 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 
 ## Web kasası
 
-- Varsayılan: anahtar yalnız sekmenin belleğindedir (`createMemoryKeyStore`, agent-providers).
-- "Anahtarları bu tarayıcıda şifreli hatırla" kutusu işaretlenirse anahtar AES-256-GCM ile şifrelenir. Şifre anahtarı
-  `extractable:false` bir CryptoKey olarak IndexedDB'de durur. Şifreli kayıt `localStorage`'dadır. Sağlayıcı kimliği şifrenin ek
+- Varsayılan: anahtar yalnız sekmenin belleğindedir (`createMemoryKeyStore`).
+- "Anahtarları bu tarayıcıda şifreli hatırla" kutusu işaretlenirse anahtar AES-256-GCM ile şifrelenir. <!-- geliştirici -->Şifre anahtarı
+  `extractable:false` bir CryptoKey olarak IndexedDB'de durur.<!-- /geliştirici --> Şifreli kayıt `localStorage`'dadır. Sağlayıcı kimliği şifrenin ek
   verisidir (AAD), kayıt başka kimliğe taşınamaz.
 - Kutu kaldırılınca bütün şifreli kayıtlar ve şifre anahtarı silinir.
 - Sınır: aynı kökende çalışan bir betik (XSS) ya da tarayıcı profiline erişen biri anahtarı çözebilir. Bu yüzden önerilmez ve

@@ -9,6 +9,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 | Komut | İş |
 |---|---|
 | `PANO`, `PANEL`, `TEKHAT` | Pano cetveli penceresini açar: devreler, besleme, ana şalter, denetim sonucu, tek hat şeması ve cetveli çizime yerleştirme |
+| `DEVRE`, `CIRCUIT`, `LINYE`, `DEVREATA` | Seçilen priz ve armatür sembollerini bir panonun devresine bağlar: pano, devre no ve sembol başına güç sorulur; güzergâh ve etiket çizilir, güç ve boy cetvele aktarılır |
+| `METRAJ`, `BOQ`, `KESIF` | Kablo boyları, şalt malzemesi ve sembol adetlerini listeler |
 
 ## Tek fazlı yükler ve üst pano
 

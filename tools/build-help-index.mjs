@@ -42,13 +42,14 @@ export function mdToText(md) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>\n]+>/g, ' ')
+    .replace(/<\/?(?:br|sub|sup|kbd|b|i|p|img|a|div|span|details|summary)(?:\s[^>\n]*)?\/?>/gi, ' ') // yalnız HTML: istemdeki <varsayılan> kalır
     .replace(/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/gm, ' ') // tablo ayırıcı satırı
     .replace(/\|/g, ' · ')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s*[-*+]\s+/gm, '')
-    .replace(/(\*\*|__|`)/g, '')
-    .replace(/(^|\s)[*_](\S)/g, '$1$2')
+    .replace(/(\*\*|__)/g, '')
+    .replace(/(^|\s)[*_](\S)/g, '$1$2') // ters tırnaktan önce: `_LINE` ve `*U` olduğu gibi kalır
+    .replace(/`/g, '')
     .replace(/[ \t]+/g, ' ')
     .replace(/\s*\n\s*/g, '\n')
     .trim();
@@ -72,8 +73,12 @@ export function stripCode(md) {
   return String(md).replace(/\r\n?/g, '\n').replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, ' ');
 }
 
+/** Kullanıcının okuyacağı kod bloğu: bağıntı, istem sırası ya da kurulum komutu; program kodu, veri kalıbı ve JSON değil */
+const CODE_BODY = /\{\s*\w+\??\s*[:,]|\{ [^}\n]*[:,]|=>|\w\(\)|\bnode |\b(?:registerSysvar|extData|undefined)\b|'\w+'|[ (]\w+\.js\b/;
+const keepText = (md) => String(md).replace(/\r\n?/g, '\n').replace(/^(```|~~~)([^\n]*)\n([\s\S]*?)^\1[^\n]*$/gm, (all, q, lang, body) => (/^(?:text|bash)?\s*$/.test(lang) && !CODE_BODY.test(body) ? `\n${body}\n` : ' '));
+
 /** Bütünüyle geliştirici metni olan bölüm başlıkları (alt başlıklarıyla birlikte dizine girmez) */
-export const DEV_HEADING = /^(?:\d+\.\s*)?(?:Dosyalar|Çıktılar \(API\)|Testler|Sınamalar|Kaynak dosyalar|Kod|Kod \/ test|API|API özeti|Mimari|Dosyalar ve testler|Kancalar|Eklenti noktaları|Uzantı noktaları|Uzantı|Genişletme|Geliştirme|Yayınlama|Geliştirici(?: .*)?|Doğrulama \(testler\)|Diğer birimler için arayüz|Eklenti API'si|İşçi protokolü|Hatalar ve worker|Sınama verisi|Ext API|Programlama arayüzü|İşlem API'si v1|Model ve dosyalar|Dosya yapıları|Yeni durum eklemek|Bütünleştirme(?: notları)?|Sonraki (?:birimlere|modüllere)(?: THDi)? arayüzü?)(?:\s*\(.*\))?$/;
+export const DEV_HEADING = /^(?:\d+\.\s*)?(?:Dosyalar|Çıktılar \(API\)|Testler|Sınamalar|Kaynak dosyalar|Kod|Kod \/ test|API|API özeti|Mimari|Dosyalar ve testler|Kancalar|Eklenti noktaları|Uzantı noktaları|Uzantı|Genişletme|Geliştirme|Yayınlama|Geliştirici(?: .*)?|Doğrulama \(testler\)|Diğer birimler için arayüz|Eklenti API'si|İşçi protokolü|Hatalar ve worker|Sınama verisi|Ext API|Programlama arayüzü|İşlem API'si v1|Model ve dosyalar|Dosya yapıları|Yeni durum eklemek|Bütünleştirme(?: notları)?|Bağlantı noktaları|Kancalar? .*|Kanca|(?:Eklenti|Katkı) kancası|Sorgu API'si|Diğer (?:oturumlar|birimler) için.*|Entegrasyon \(başka oturum.*|Kabul \(testler\)|Kaynak notu|Sonraki (?:birimlere|modüllere)(?: THDi)? arayüzü?)(?:\s*\(.*\))?$/;
 const CODE_REF = String.raw`(?:\x60register[A-Z][^\x60]*\x60|\bregister[A-Z]\w*|\x60(?:src|tests|tools|electron|server|docs|data|forms|public)\/[^\x60]*\x60|(?:src|tests|tools|electron|server|docs)\/[^\s\x60(),;]+|\x60(?!three\.|pdf\.)[\w./-]+\.(?:m?js|cjs)(?: [^\x60]*)?\x60|(?<![\w./-])(?!three\.|pdf\.)[\w./-]+\.(?:m?js|cjs)\b|Dalga \d+[A-Za-z]?(?:-[\dA-Za-z]+)?(?: \+ \d[a-z]-\d+)?|Ü\d+(?:\.\d+[a-z]?)*|K-[A-Z]?\d+|O-\d)`;
 const REF_WORD = String.raw`(?:\s|,|;|·|:|\+|\/|–|→|(?:bkz\.?|ayrıntı(?:lar)?|kaynak|kod|test(?:ler)?|sınama|belge|modül|saf|mantık|bağı|vb\.|kancası|kancaları|kabul|ölçütü|açık|birleşik|ve|ile|içinde|başı|birimi|plan|planı|kararı?|madde|§[\d.]+|\x60[^\x60\s]*\x60)(?![\p{L}\p{N}]))`;
 const REFS = `${CODE_REF}(?:${REF_WORD}|${CODE_REF})*`;
@@ -81,31 +86,43 @@ const REFS = `${CODE_REF}(?:${REF_WORD}|${CODE_REF})*`;
 const REF_PAREN = new RegExp(String.raw`\s*\(${REF_WORD}*${REFS}\)`, 'gu');
 const REF_TAIL = new RegExp(String.raw`\s*[;,—–]\s*(?:bkz\.?\s*|ayrıntı:?\s*)?${REFS}(?=\))`, 'gu');
 const REF_HEAD = new RegExp(String.raw`\(${REFS}[;,—–]\s*(?=[^()]*\))`, 'gu');
+/**
+ * Programın iç adı: `syncPanel`, `_tray`, `project.ext.tcc`, `computeCost(…)`. Kullanıcı bu adları göremez ve yazamaz.
+ * Komut seçeneği yazımı (`aLign`, `seTtings`), birim (`kWh`), hesap işlevi (`atan2(y; x)`) ve dosya adı (`acad.pgp`) iç ad değildir.
+ */
+const INNER = String.raw`\x60(?!stAte|seTtings|cuTting|three\.|pdf\.)(?:_[a-z]\w*(?![\w-])|[a-z][a-z\d]+(?:[A-Z][a-z\d]*)+(?![\w-])|[a-z]\w*(?:\.[a-zA-Z_]\w*)+(?<!\.(?:dwg|dxf|vcad|pdf|csv|xlsx|json|ies|ldt|xml|ifc|png|pgp|lsp|scr|ctb|stb|shx|lin|pat|ttf|bak|dwl2?|las|voltcad))(?![\w-])|[a-z][a-z\d]*[A-Z]\w*\(|\{(?!min)\s*[a-z]\w*\??(?:,\s*[a-z]\w*\??){2,})[^\x60]*\x60`;
+const HAS_INNER = new RegExp(INNER);
+/** Yalnız iç adlardan oluşan ayraç gider, cümle kalır: "kanal sınırı (`fillMax`) %50" */
+const INNER_PAREN = new RegExp(String.raw`\s*\(${INNER}(?:(?:,| \/| ve| \+|;) ${INNER})*\)`, 'g');
+const TEST_PAREN = /\s*\((?:(?:testte|testle|testler|testlerde|sınamada|sınamalarda)(?![\p{L}])[^()]*|(?:bir )?test(?: edildi| vardır|: [^()]*|))\)/gu;
 /** Tablonun yalnız kod başvurusu olan hücresi: "| `src/panel.js computePanel` |" */
 const REF_CELL = new RegExp(String.raw`\|${REF_WORD}*${REFS}(?=\|)`, 'gu');
 const TITLE_CODE = /\s*\([^()]*(?:Dalga \d|Ü\d|\b(?:r\d|d\db)\b|src\/)[^()]*\)|\s+—\s+(?:Dalga \d|Ü\d).*$/g; // "# Tutamaçlar (grips) — Ü3.3"
 /** Kod ya da test dosyasıyla başlayan madde ve tablo satırı: modül listesi */
 const REF_ITEM = new RegExp(String.raw`^\s*(?:[-*|]|\d+\.)\s+(?:\*\*)?(?:Yeni\s+)?${CODE_REF.replace('|Dalga', '|(?!)Dalga')}`);
 /** Belgenin kaynağını ya da kodunu söyleyen cümle */
-const REF_SENTENCE = new RegExp(String.raw`^\s*(?:[-*]\s+)?(?:\*\*)?(?:(?:Dosyalar|Dosya|Kaynak(?:lar)?|Kaynak (?:dosyalar|plan)|Araştırma(?: belgesi| dayanağı)?|Plan|Kod|Kod ve testler|Saf (?:mantık|modüller|çekirdek)|Arayüz|Motor|Diyalog|Testler|Test|Sınama(?:lar)?|Birim|Modül|Modüller|Biçim belgesi|Uygulama|Bağımlılık|\*\*Birleştirme notu|Birleştirme notu)\b[^.:]*:|(?:Bu birim )?Dalga \d|(?:Ürünleşme|Dalga) [^.]*planı|Plan )`);
+const REF_SENTENCE = new RegExp(String.raw`^\s*(?:[-*]\s+)?(?:\*\*)?(?:\x60(?:src|tests|tools|electron|server)\/|(?:Dosyalar|Dosya|Kaynak(?:lar)?|Kaynak (?:dosyalar|plan)|Araştırma(?: belgesi| dayanağı)?|Plan|Kod|Kod ve testler|Saf (?:mantık|modüller|çekirdek)|Arayüz|Motor|Diyalog|Testler|Test|Sınama(?:lar)?|Birim|Modül|Modüller|Biçim belgesi|Uygulama|Bağımlılık|\*\*Birleştirme notu|Birleştirme notu)\b[^.:]*:|(?:Bu birim )?Dalga \d|(?:Ürünleşme|Dalga) [^.]*planı|Plan )`);
 /** Plan ve araştırma belgesine başvuru: "(plan §2.1)", "(2c-8)", "(S21)" */
 const PLAN_PAREN = /\s*\((?:4[A-E]|2[a-f]-\d+[a-z]?|S\d\d(?:'nin)?(?: kalanı)?|[^()]*(?:[Pp]lan[ıi]?|araştırma(?: belgesi)?) §[^()]*)\)/g;
 const HAS_REF = new RegExp(`${CODE_REF}|[Aa]raştırma(?:sı)? (?:belgesi|§)|[Pp]lan[ıi]? §|\\b2[a-f]-\\d`);
+
+const sentences = (b) => b.split(/(?<=[.:](?:\*\*|\*)?)(?<!(?<!\p{L})(?:bkz|vb|ör|md|No|Bkz|Ör)\.)\s+(?=(?:\*\*|\*)?[A-ZÇĞİÖŞÜ\x60])/u).reduce((o, s) => { if (o.length && /:(?:\*\*)?$/.test(o.at(-1))) o[o.length - 1] += ' ' + s; else o.push(s); return o; }, []);
 
 /**
  * Belgenin kullanıcıya gösterilen metni. Depodaki belge kod notlarını da taşır; F1, YARDIMARA ve ajan yalnız bu metni görür:
  *   - `<!-- geliştirici -->` … `<!-- /geliştirici -->` arası atılır; kapanış yoksa sayfanın sonuna kadar (başlığın hemen altındaysa sayfa bütünüyle geliştiricinindir)
  *   - DEV_HEADING bölümleri, kod dosyasıyla başlayan maddeler, "Kod: …", "Kaynak: …" cümleleri ve ayraçtaki kod başvuruları atılır
+ *   - iç ad (INNER) yalnız ayraçtaysa ayraç, değilse o cümle ya da tablo satırı atılır: kullanıcının sınırı, ayarı ya da uyarısı iç ad geçmeden yazılır
  *   - `[yardim.md](yardim.md)` yerine o sayfanın başlığı yazılır (titleOf(dosya adı))
  * Kalan metinde kod yolu, test adı, plan kodu bulunmaz: tests/yardim-kullanici.test.js
  */
 export function userText(md, titleOf = () => '') {
   const title = (f) => { const x = titleOf(f); return x ? `"${x}"` : ''; };
-  const lines = stripCode(md).replace(/<!--\s*geliştirici\s*-->[^]*?(?:<!--\s*\/geliştirici\s*-->|$(?![^]))/g, '')
+  const lines = keepText(md).replace(/<!--\s*geliştirici\s*-->[^]*?(?:<!--\s*\/geliştirici\s*-->|$(?![^]))/g, '')
     .replace(/\[([\w-]+)\]\((?:docs\/features\/)?\1\.md[^)\n]*\)/g, (all, a) => `[${title(`${a}.md`) || a}](#${a})`)
+    .replace(/(\[[^\]\n]*\])\((?!#)(?:[^)\n]*?([\w-]+)\.md)?[^)\n]*\)/g, '$1(#$2)')
     .replace(/\[`?(?:docs\/features\/)?([\w-]+\.md)`?\]\([^)]*\)|`(?:docs\/features\/)?([\w-]+\.md)`/g, (all, a, b) => title(a || b) || all)
-    .replace(/(?<![\w./-])([\w-]+\.md)(?=[\s,;.)]|$)/gm, (all, a) => title(a) || all)
-    .replace(/(\[[^\]\n]*\])\((?!#)(?:[^)\n]*?([\w-]+)\.md)?[^)\n]*\)/g, '$1(#$2)').split('\n');
+    .replace(/(?<![\w./-])([\w-]+\.md)(?=[\s,;.)]|$)/gm, (all, a) => title(a) || all).split('\n');
   const blocks = []; // başlık, madde, tablo satırı ya da paragraf: devam satırlarıyla
   for (const l of lines) {
     if (!blocks.length || !l.trim() || !blocks.at(-1).trim() || /^(?:#{1,6}\s|\s*[-*|]\s?|\s*\d+\.\s)/.test(l) || /^#{1,6}\s/.test(blocks.at(-1)) || /^\s*\|/.test(blocks.at(-1))) blocks.push(l);
@@ -115,8 +132,9 @@ export function userText(md, titleOf = () => '') {
   let skip = 0;
   for (let b of blocks) {
     const m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(b);
-    if (m && !(skip && m[1].length > skip)) skip = m[1].length > 1 && DEV_HEADING.test(mdToText(m[2])) ? m[1].length : 0;
+    if (m && !(skip && m[1].length > skip)) skip = m[1].length > 1 && (DEV_HEADING.test(mdToText(m[2])) || HAS_INNER.test(m[2].replace(INNER_PAREN, ''))) ? m[1].length : 0;
     if (skip) continue;
+    b = b.replace(INNER_PAREN, '').replace(TEST_PAREN, '');
     if (m && m[1].length === 1) b = b.replace(TITLE_CODE, '');
     b = b.replace(/ \(r\d\)/g, '').replace(PLAN_PAREN, '');
     if (/^\s*\|/.test(b)) {
@@ -127,7 +145,13 @@ export function userText(md, titleOf = () => '') {
     if (HAS_REF.test(b)) {
       if (REF_ITEM.test(b)) continue;
       b = b.replace(REF_PAREN, '').replace(REF_TAIL, '').replace(REF_HEAD, '(');
-      if (!m && !/^\s*\|/.test(b)) b = b.split(/(?<=[.:](?:\*\*)?)(?<!\b(?:bkz|vb|ör|md|No|Bkz)\.)\s+(?=(?:\*\*)?[A-ZÇĞİÖŞÜ])/).reduce((o, s) => { if (o.length && /:(?:\*\*)?$/.test(o.at(-1))) o[o.length - 1] += ' ' + s; else o.push(s); return o; }, []).filter((s) => !(HAS_REF.test(s) && REF_SENTENCE.test(s))).join(' ');
+      if (!m && !/^\s*\|/.test(b)) b = sentences(b).filter((s) => !(HAS_REF.test(s) && REF_SENTENCE.test(s))).join(' ');
+      if (!b.trim()) continue;
+    }
+    if (HAS_INNER.test(b)) { // iç adı ayraç dışında geçiren cümle, madde ve tablo satırı geliştiricinindir
+      if (/^\s*\|/.test(b)) continue;
+      const lead = /^\s*(?:(?:[-*]|\d+\.)\s+)?/.exec(b)[0];
+      b = lead + sentences(b.slice(lead.length)).filter((s) => !HAS_INNER.test(s)).join(' ');
       if (!b.trim()) continue;
     }
     if (!/^\s*(?:[-*]|\d+\.)\s*$/.test(b)) out.push(b);
@@ -293,6 +317,13 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
       if (s.heading && !s.body.trim()) continue; // yalnız başlık: metni alt başlıklarındadır ya da geliştirici metnidir
       // belge başlığı yalnız giriş girdisine sayılır (her bölüme değil): yoksa başlığı sorguya uyan belgenin kısa
       // bölümleri, konuyu asıl anlatan bölümlerin önüne geçer (BM25 kısa belgeyi kayırır)
+      // komut tablosunun her satırı ayrı girdidir: COPY arayan, OFFSET ile başlayan alıntıyı okumasın
+      const rows = tableRows(s.body).filter((r) => r.cells[0].match(/[A-Z0-9_ÇĞİÖŞÜ]+/g)?.some((c) => cmdSet.has(c)) && nameCells(r.raw) > 1);
+      if (rows.length > 2) {
+        for (const r of rows) entries.push({ file: rel, title: docTitle, titleInTf: false, section: s.path, anchor: slug(s.heading), raw: r.raw, headingText: s.path, bodyText: mdToText(r.cells.join(' | ')), extra: [] });
+        s.body = s.body.split('\n').filter((l) => !rows.some((r) => r.raw === l.trim())).join('\n').replace(/^\|.*\n\|[\s:|-]+$(?!\n\|)/gm, '');
+        if (s.heading && !s.body.trim()) continue;
+      }
       const e = { file: rel, title: docTitle, titleInTf: !s.heading, section: s.path, anchor: s.heading ? slug(s.heading) : '', raw: s.body, headingText: s.path, bodyText: mdToText(s.body), extra: [] };
       entries.push(e);
       if (!s.heading && !introByFile.has(rel)) introByFile.set(rel, e);

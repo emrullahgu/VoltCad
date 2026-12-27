@@ -44,10 +44,10 @@ Model belgesinde `doc.vcPlc` (yoksa model boştur):
 - Kanal başına en çok bir nokta vardır. Boşalan nokta silinir (yalnız yönü Q olan DIO kanalı yön bilgisi için tutulur).
 - `start` boşsa kart otomatik yerleşir. `startQ` yalnız `start` doluyken DIO kartının çıkış alanında kullanılır.
 - `parent` dolu istasyon uzak G/Ç'dir: kök istasyonun adres alanını ve şablonunu paylaşır. Döngüler yüklemede kırılır.
-- Sınırlar: 64 istasyon, 2000 kart, 20000 nokta, kart başına 256 kanal, 20 kullanıcı şablonu. Yüklenen her veri `normalizeModel` ile doğrulanır; bilinmeyen kart türü DI olur, bilinmeyen sinyal / veri tipi boşaltılır, kartı olmayan nokta atılır, yinelenen UID yenilenir.
+- Sınırlar: 64 istasyon, 2000 kart, 20000 nokta, kart başına 256 kanal, 20 kullanıcı şablonu. Yüklenen her veri doğrulanır; bilinmeyen kart türü DI olur, bilinmeyen sinyal / veri tipi boşaltılır, kartı olmayan nokta atılır, yinelenen UID yenilenir.
 
 ### Kalıcılık
-- `.vcad`: yerel kanca `plc` (`o.docExt.plc`).
+- <!-- geliştirici -->`.vcad`: yerel kanca `plc` (`o.docExt.plc`).<!-- /geliştirici -->
 - DXF 2004: OBJECTS bölümünde kök sözlüğe bağlı `VOLTCAD_PLC` XRECORD'u (90 sürüm, 300 ASCII JSON parçaları; ASCII dışı karakterler `\uXXXX`). <!-- geliştirici -->Okuma `src/parser.worker.js` → `db.plc` → yükleme kancası.<!-- /geliştirici --> Model yoksa kayıt yazılmaz; DXF açılınca önceki çizimin modeli silinir. Biçim, `VOLTCAD_REFDES` ile aynıdır.
 
 ## Adres şablonları ve formüller
@@ -60,12 +60,12 @@ Adres söz dizimi **IEC 61131-3:2013 madde 6.5.5** (doğrudan temsil edilen değ
 | `word-ch` — Sözcük-kanal | `%I{sözcük}.{kanal:2}` (16 kanal/birim) | `%IW{sözcük}` | 0 / 0 / 0 / 0 |
 | `rack-slot` — Raf.yuva.kanal | `%IX{raf}.{yuva}.{kanal}` | `%IW{raf}.{yuva}.{kanal}` | (sayaç yok) |
 
-Şablon alanları: `mode` (`linear` | `slot`), `digital {unitBits, format}`, `analog {unitBits, chBits, format}`, `start {DI, DO, AI, AO}` (birim no), `dataTypes {digital, analog}`. Biçim belirteçleri: `{A}` alan (I/Q), `{U}` birim no, `{B}` bit, `{B2}` iki haneli bit, `{R}` raf, `{S}` yuva, `{C}` kanal. Kullanıcı şablonu modelin `templates` dizisine eklenebilir (`validateTemplate` ile doğrulanır; aynı kimlik yerleşiği gölgeler).
+Şablon alanları: `mode` (`linear` | `slot`), `digital {unitBits, format}`, `analog {unitBits, chBits, format}`, `start {DI, DO, AI, AO}` (birim no), `dataTypes {digital, analog}`. Biçim belirteçleri: `{A}` alan (I/Q), `{U}` birim no, `{B}` bit, `{B2}` iki haneli bit, `{R}` raf, `{S}` yuva, `{C}` kanal. Kullanıcı şablonu eklenebilir (aynı kimlik yerleşiği gölgeler).
 
 **Dağıtım (doğrusal şablonlar).** Her adres alanı (kök istasyon + uzak G/Ç'leri) ve her konum (I, Q) için ortak bir bit uzayı vardır:
 - Sayısal kartın kapladığı bit: `L = ⌈n / u_d⌉ · u_d` (n kanal, u_d sayısal birim biti). Hizalama `u_d`.
 - Analog kartın kapladığı bit: `L = n · c_a` (c_a kanal biti, 16). Hizalama `max(u_a, c_a)`.
-- Sabit kart: `from = start · u` (DIO çıkışında `startQ`). Örtüşen sabit kartlar `PLC.OVERLAP` olur.
+- Sabit kart: Başlangıç = birim no · u (DIO kartının çıkışları için ayrıca girilir). Örtüşen sabit kartlar `PLC.OVERLAP` olur.
 - Otomatik kart: `pos = hizala(max(start_tür · u, aynı sınıf ve alandaki son kartın sonu))`; bu aralık doluysa engelin sonuna hizalanarak ilerlenir.
 - Kanal adresi: sayısal `bit = from + ch` → birim `⌊bit / u_d⌋`, bit `bit mod u_d`; analog `bit = from + ch · c_a` → birim `⌊bit / u_a⌋`.
 - Elle yazılan boyut önekli tek alanlı adres (`%IB k`, `%IW k`, `%ID k`, `%IL k`) → `from = k · b`: bayt adresli şablonda (`u_a = 8`, ör. `byte-bit`) `b = 8` (her boyut bayt numarasıyla); boyut indeksli şablonda (`u_a > 8`, ör. `iec-x`, `word-ch`) `b` önekin kendi boyutudur (B 8, W 16, D 32, L 64) — analog biçimin kendi öneki her zaman `u_a` kullanır. Böylece `iec-x`'te `%IB3` ile `%IX3.0…%IX3.7` aynı bitlerdir ve `PLC.DUPADDR` bunu yakalar.
@@ -78,7 +78,7 @@ Adres söz dizimi **IEC 61131-3:2013 madde 6.5.5** (doğrudan temsil edilen değ
 ## Sembol adları (IEC 61131-3 tanımlayıcı)
 Kural **IEC 61131-3 madde 6.1.2**'ye dayanır (kendi ifademizle): harf ya da alt çizgiyle başlar; yalnız ASCII harf, rakam ve alt çizgi içerir; ardışık iki alt çizgi ve sonda alt çizgi olmaz; anahtar sözcük (BOOL, IF, DO, VAR …) olamaz. Tanımlayıcılar büyük/küçük harf duyarsızdır; çift sembol denetimi buna göre yapılır.
 
-Otomatik sembol: desen `settings.nameTpl` (varsayılan `{DT}_{S}`): `{DT}` cihazın tam tanımı, `{P}` yalnız ürün kodu (`-M1`), `{S}` tipik sinyal soneki. Sonuç `sanitizeIdent` ile tanımlayıcıya çevrilir (Türkçe harfler sadeleşir, geçersiz karakterler `_`, rakamla başlıyorsa başa `_`): `=AYD+TP1-M1` + `CALIS` → `AYD_TP1_M1_CALIS`.
+Otomatik sembol: ad deseni varsayılan `{DT}_{S}`: `{DT}` cihazın tam tanımı, `{P}` yalnız ürün kodu (`-M1`), `{S}` tipik sinyal soneki. Sonuç tanımlayıcıya çevrilir (Türkçe harfler sadeleşir, geçersiz karakterler `_`, rakamla başlıyorsa başa `_`): `=AYD+TP1-M1` + `CALIS` → `AYD_TP1_M1_CALIS`.
 
 Veri tipleri (madde 6.4.2 temel tipleri): sayısal kanal `BOOL`; analog kanal (16 bit) `INT`, `UINT`, `WORD` (ve 8 bitlikler). Boş bırakılırsa şablonun varsayılanı (`BOOL` / `INT`) kullanılır.
 
@@ -96,7 +96,7 @@ Veri tipleri (madde 6.4.2 temel tipleri): sayısal kanal `BOOL`; analog kanal (1
 | `PLC.IDENT` | uyarı | Sembol geçerli tanımlayıcı değil | IEC 61131-3 6.1.2 |
 | `PLC.DUPSYM` | hata | Aynı sembol (büyük/küçük harf duyarsız) birden çok kanalda | IEC 61131-3 6.1.2 |
 | `PLC.DEVMISSING` | uyarı | Noktanın cihazı ya da bağlı işlevi (UID) çizimde yok | IEC 81346-1 |
-| `PLC.SPARE` | uyarı | İstasyon × G/Ç türü için `(toplam − kullanılan) / toplam` < `settings.spareMin` (0: kapalı) | proje kabulü |
+| `PLC.SPARE` | uyarı | İstasyon × G/Ç türü için `(toplam − kullanılan) / toplam` < yedek sınırı (0: kapalı) | proje kabulü |
 | `PLC.FREE` | bilgi | Kartta atanmamış ve yedek işaretlenmemiş kanal var | — |
 | `PLC.SAYFAESKI` | uyarı | Üretilmiş kart sayfasındaki sembol, adres, cihaz ya da sayfa/sütun yazısı atama listesinden farklı (`PLCSAYFA` yeniler) | — |
 | `PLC.UNASSIGNED` | bilgi | Çizimde bir tipiğe eşlenen cihaz hiçbir noktaya bağlı değil (model kart içeriyorsa) | — |
@@ -130,9 +130,9 @@ gerçek yedek_k = (kurulu_k − ihtiyaç_k) / kurulu_k
 
 ## Varsayımlar ve sınırlar
 - Adres alanının bayt/sözcük anlamı şablon kabulüdür; gerçek donanımın adres haritası (ör. işlemcinin dahili G/Ç'si, haberleşme modüllerinin rezerve alanları) kullanıcı tarafından sabit başlangıçla girilir.
-- 32 bitlik analog kanal (`DINT`, `REAL`) için şablonda `analog.chBits: 32` gereklidir; yerleşik şablonlar 16 bittir.
+- 32 bitlik analog kanal (`DINT`, `REAL`) için şablonda kanal boyu 32 bit olmalıdır; yerleşik şablonlar 16 bittir.
 - DIO kartının her kanalı tek yönlüdür; giriş ve çıkış alanının ikisi de kanal sayısı kadar yer kaplar.
-- 24 V DC bütçesi, L+/M beslemesi ve DO ortak (common) grupları bu birimde denetlenmez (E22 güç bütçesi işiyle birlikte yapılacaktır); `chCurrent` / `groupCurrent` girilirse yalnız akım sınırı denetlenir.
+- 24 V DC bütçesi, L+/M beslemesi ve DO ortak (common) grupları bu birimde denetlenmez (E22 güç bütçesi işiyle birlikte yapılacaktır); kanal ya da grup akımı girilirse yalnız akım sınırı denetlenir.
 - Klemens ve damar alanları yalnız atama listesi geri okunarak (`PLCGERIOKU`) girilir; kablo listesiyle eşitleme yoktur.
 - Kart / kanal şema sayfaları (PLCSAYFA), XLSX'ten UID ile geri okuma ve fark (PLCGERIOKU), alarm listesi (PLCALARM) ve SCADA mimik SVG'si (PLCMIMIK) <!-- geliştirici -->Dalga 3C'de eklendi: <!-- /geliştirici -->`docs/features/plcpages.md` (atama listesi XLSX'inin son sütunu "Kimlik" bunun içindir). AutomationML, OPC UA NodeSet, GSDML/ESI okunmaz; genel bakış çizimi düz nesnelerden oluşur, modelle canlı bağlı değildir (yeniden çizilmelidir).
 - IEC 61131-10 profili taslaktır; PLCopen tc6_0201 profili çoğu araçla daha uyumludur. İki çıktı da yalnız değişken listesidir (POU, görev, donanım yapılandırması yazılmaz).

@@ -41,11 +41,11 @@ Katmanlar sekmesinde arama kutusunun altında iki seçici vardır: **filtre** (h
 - **.las:** `0 LAYERSTATEDICTIONARY`, durum başına `0 LAYERSTATE, 1 ad, 91, 301, 290, 302`, katman başına `8 ad, 90, 62, [92], 370, 6 çizgi tipi adı, 2 Color_N, 440`. ASCII dışı karakterler `\U+XXXX` yazılır/okunur; `LAYERSTATEPROPERTIES` gibi ek bölümler ve bilinmeyen kodlar atlanır. İçe aktarmada aynı adlı durum varsa "(2)" eki verilir ya da (seçilirse) üzerine yazılır.
 - <!-- geliştirici -->**.vcad:** `docExt.layerstates = {states, filters}` (genel `registerNativeHook` kancası).<!-- /geliştirici --> DWG/DXF açılınca dosyadaki durumlar yüklenir, filtreler sıfırlanır; yeni çizim her ikisini de sıfırlar.
 
-## Kaynak notu
-Durum modeli QCAD `RLayerState` (GPL-3.0-or-later, `src/core/RLayerState.h`) fikrinden yola çıkılarak bu proje için JavaScript'te yeniden yazıldı; kod kopyalanmadı. `ACAD_LAYERSTATES` XRECORD ve `.las` grup kodları Autodesk tarafından ayrıntılı belgelenmediğinden topluluk gözlemlerine (AutoCAD 2024 çıktısı, Autodesk forumu) dayanır.
+<!-- geliştirici -->## Kaynak notu
+Durum modeli QCAD `RLayerState` (GPL-3.0-or-later, `src/core/RLayerState.h`) fikrinden yola çıkılarak bu proje için JavaScript'te yeniden yazıldı; kod kopyalanmadı.<!-- /geliştirici --> `ACAD_LAYERSTATES` XRECORD ve `.las` grup kodları Autodesk tarafından ayrıntılı belgelenmediğinden topluluk gözlemlerine (AutoCAD 2024 çıktısı, Autodesk forumu) dayanır.
 
 ## Sınırlamalar
-- AutoCAD'in DXF'teki durumları açıp açmadığı gerçek AutoCAD ile doğrulanmadı (yalnız libredwg ile geri okuma test edilir). AutoCAD'in kaydettiği bir DXF'te libredwg katman tanıtıcılarını düşürdüğünden ve VoltCAD dizini olmadığından, **AutoCAD'de oluşturulmuş durumlar DXF'ten okunamayabilir** (konsola uyarı yazılır, durum atlanır); bu durumda AutoCAD'den `.las` dışa aktarıp VoltCAD'de içe aktarın.
+- AutoCAD'in DXF'teki durumları açıp açmadığı gerçek AutoCAD ile doğrulanmadı . **AutoCAD'de oluşturulmuş durumlar DXF'ten okunamayabilir** (konsola uyarı yazılır, durum atlanır); bu durumda AutoCAD'den `.las` dışa aktarıp VoltCAD'de içe aktarın.
 - Görünüm penceresi (VP) geçersiz kılmaları, "yeni pencerelerde dondur" ve çizim stili geri yüklenmez.
 - Katmanlar sekmesindeki katman diyaloğuyla yeniden adlandırılan katmanı kayıtlı durumlar ve grup filtreleri izler (`registerLayerRename` kancası). Başka yollarla (ör. `.las` içe aktarma, dış dosyada değişiklik) eşleşme yine ada göredir; AutoCAD ise tanıtıcıyla izler.
 - Katman filtreleri DXF'e (`ACAD_LAYERFILTERS`) yazılmaz; yalnız `.vcad`'de saklanır. Etkin filtre seçimi oturumluktur.

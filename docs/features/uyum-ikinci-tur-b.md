@@ -6,7 +6,7 @@
 
 | Veri | DXF yaması | DXF 2004 tam yazım | DWG yerinde | DWG R2000 |
 |---|---|---|---|---|
-| DIMENSION (bütün türler) | aynen; değişen kendi türünde | kendi türünde | aynen | WASM yazıcısında kendi türünde, JS yazıcısında blok |
+| DIMENSION (bütün türler) | aynen; değişen kendi türünde | kendi türünde | aynen | LibreDWG yazıcısında kendi türünde, yerleşik yazıcıda blok |
 | ARC_DIMENSION, LARGE_RADIAL_DIMENSION | aynen; değişen kendi türünde | kendi türünde | aynen | blok olur (raporlanır) |
 | LEADER | aynen; değişen kendi türünde | kendi türünde | aynen | kendi türünde |
 | MLINE, MLINESTYLE | aynen; değişen kendi türünde | kendi türünde | aynen | patlatılır (raporlanır) |

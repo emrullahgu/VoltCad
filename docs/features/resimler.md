@@ -2,7 +2,7 @@
 
 DXF ve DWG çizimlerindeki dosya başvurulu resimler (vaziyet planı, taranmış pafta, logo) ekranda ve çıktıda gösterilir, kayıtta korunur. Resim çizime gömülmez: çizim yalnız dosyanın **yolunu** taşır (AutoCAD gibi).
 
-> **Doğrulama durumu:** Bilgisayardaki örnek çizimlerde gerçek IMAGE nesnesi yok. IMAGE sınamaları, kamuya açık DXF başvurusuna göre elle kurulan sentetik çizimle yapıldı (`tests/raster-fixture.js`). DWG kayıt düzeni aynı yapıdaki gerçek WIPEOUT kayıtlarıyla (`samples/example_2000.dwg`) doğrulandı. **Yazılan DXF ve DWG dosyaları AutoCAD'de açılarak denenmedi.** Electron penceresinde görsel deneme de yapılmadı.
+> **Doğrulama durumu:** <!-- geliştirici -->Bilgisayardaki örnek çizimlerde gerçek IMAGE nesnesi yok. IMAGE sınamaları, kamuya açık DXF başvurusuna göre elle kurulan sentetik çizimle yapıldı (`tests/raster-fixture.js`).<!-- /geliştirici --> DWG kayıt düzeni aynı yapıdaki gerçek WIPEOUT kayıtlarıyla (`samples/example_2000.dwg`) doğrulandı. **Yazılan DXF ve DWG dosyaları AutoCAD'de açılarak denenmedi.** Electron penceresinde görsel deneme de yapılmadı.
 
 ## Komutlar
 

@@ -1,7 +1,7 @@
 # Seyrek karmaşık çözücü, çözücü işçisi, ağ dışa aktarımı ve doğrulama koşumu (Dalga 2e-3)
 
 Ağ hesaplarının (yük akışı, kısa devre Z-bus; sonraki birimlerde harmonik ve motor kalkışı) ortak sayısal çekirdeği:
-karmaşık aritmetik, seyrek LU, Y-bus yük akışı, ana iş parçacığını kilitlemeyen işçi ve ağı OpenDSS / pandapower /
+karmaşık aritmetik, seyrek LU, Y-bus yük akışı, arka planda hesap ve ağı OpenDSS / pandapower /
 MATPOWER'a aktaran **tek** dışa aktarıcı. Araştırma belgesi: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md`
 bölüm 2.2.3 ve 8.1 (2e-3).
 
@@ -31,7 +31,7 @@ Paylaşılan dosyalarda yalnız iki küçük ekleme vardır: `src/net/loadflow.j
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `AGEXPORT` | `AGDISAKTAR`, `AGDIŞAKTAR`, `NETEXPORT` | Ağ modelini seçilen işletme modunda dışa aktarır: OpenDSS `.dss`, pandapower `.py`, MATPOWER `.m`, vcnet `.json` ya da dördü birden. "VoltCAD sonuçlarını göm" açıkken VoltCAD gerilimleri ve kaynak güçleri vcnet'e (ve pandapower betiğine) yazılır. "Dışa aktar ▾" menüsünde de vardır. |
-| `AGCOZUCU` | `AGÇÖZÜCÜ`, `NETSOLVER` | Yük akışı yöntemi (geri/ileri süpürme ↔ Y-bus seyrek LU), kısa devre Z-bus arka ucu (NETZBUS) ve **Ölç** düğmesi (sentetik 100 / 1 000 / 10 000 bara; arka plan işçisinde çalışır, arayüz donmaz). |
+| `AGCOZUCU` | `AGÇÖZÜCÜ`, `NETSOLVER` | Yük akışı yöntemi (geri/ileri süpürme ↔ Y-bus seyrek LU), kısa devre Z-bus arka ucu (NETZBUS) ve **Ölç** düğmesi (sentetik 100 / 1 000 / 10 000 bara; arka planda çalışır, arayüz donmaz). |
 
 Sistem değişkeni **NETZBUS** (kullanıcı kapsamı): `0` yerleşik pivotsuz LDLᵀ, `1` seyrek LU (kısmi pivotlu), `2` otomatik
 (LDLᵀ; çözülemezse LU) — varsayılan `2`. Otomatik kip yalnız LDLᵀ'nin başarısız olduğu durumda (ör. negatif reaktanslı
@@ -43,7 +43,7 @@ LISP: `(vc:netexport "dss")`, `(vc:netexport "matpower" "Mod adı")` → dışa 
 
 - Dışa aktarım tercihleri (biçim, sonuç gömme, mod): proje eklenti verisi `project.ext.netsolver` (.vcad "panels" ve
   tarayıcı proje kaydı).
-- Yük akışı yöntemi: YUKAKISI ayarları `project.ext.loadflow.solver = 'ybus'` (varsayılan süpürme için alan yazılmaz;
+- Yük akışı yöntemi: YUKAKISI ayarlarındadır (varsayılan süpürme için alan yazılmaz;
   eski projeler değişmez).
 - NETZBUS: kullanıcı tercihi (sistem değişkeni deposu). DXF'e bir şey yazılmaz (çizim nesnesi üretilmez).
 
@@ -129,18 +129,16 @@ göz sayısı arttıkça (kırılma noktası matrisi yoğun büyür) Y-bus öne 
 
 ## Ağ dışa aktarımı (tek çekirdek)
 
-Dışa aktarılan ağ, yük akışının çözdüğü ağın **aynısıdır**: `runLoadFlow` → `buildLfNetwork(...).net` (seçilen işletme
+Dışa aktarılan ağ, yük akışının çözdüğü ağın **aynısıdır**: (seçilen işletme
 modunda yalnız kapalı dallar, YUKAKISI kablo sıcaklığındaki R(θ), aynı yük modelleri) → **vcnet** → biçim yazıcısı.
 Birimler: kV (hat), Ω (dal toplamı), kW, kVAr, m. Adlar hedef araçlara uygun hale getirilir (`P:ADP-A` → `P_ADP_A`,
 Türkçe harfler sadeleşir, büyük/küçük harf duyarsız benzersiz).
 
 **Tek istisna — eşzamanlılık katsayısı ks:** YUKAKISI varsayılanında pano ks'si baranın giriş dalı akımını ölçekler
 (tasarım kabulü; fiziksel bir ağ elemanı değildir). Hedef araçlarda karşılığı olmadığından yükler **anma değerleriyle**
-yazılır. Gömülü sonuçların dış araçların çözeceği ağla aynı olması için `vcnetFromModel`, ks'li çözüm verildiğinde aynı
-ağı (aynı dallar, yükler, kompanzasyon, aynı çözücü) **ks'siz yeniden çözer** ve o sonucu gömer; MATPOWER PV üreteç Pg'si
+yazılır. Gömülü sonuçların dış araçların çözeceği ağla aynı olması için ağ (aynı dallar, yükler, kompanzasyon, aynı çözücü) **ks'siz yeniden çözer** ve o sonucu gömer; MATPOWER PV üreteç Pg'si
 de bu çözümden gelir. Dosyalara not düşülür ve `results.diversity = false` yazılır. Bu yüzden gömülü değerler YUKAKISI
-tablosundan (ks bara girişinde) farklı olabilir. `buildVcnet` doğrudan ks'li sonuçla çağrılırsa `results.diversity = true`
-ve "UYARI" notu yazılır (`lf_compare.py` bu durumda uyarır).
+tablosundan (ks bara girişinde) farklı olabilir. 
 
 Kullanıcı metinleri (başlık, işletme modu adı, dal / yük adları) yorum satırlarında tek satıra indirilir (satır sonu ve
 denetim karakterleri boşluk); pandapower belge dizesinde ters eğik çizgi ve çift tırnak kaçışlanır (`pyDoc`).
@@ -169,12 +167,12 @@ Dallar arasında karşılıklı empedans ve hat kapasitesi VoltCAD AG modelinde 
 ## Varsayımlar ve sınırlar
 
 - Y-bus yük akışı sabit nokta (örtük Z-bus Gauss) yöntemidir, Newton–Raphson değildir: ağır yüklü / zayıf ağda
-  süpürmeyle aynı yakınsama sınırlarına sahiptir (yakınsamazsa `lfNotConverged` bulgusu).
+  süpürmeyle aynı yakınsama sınırlarına sahiptir (yakınsamazsa bulgu verilir).
 - Faz iletkenleri arasında karşılıklı empedans yoktur (VoltCAD AG modeli). Carson/Kron hat empedansı, hat şönt
   admitansı ve YNyn0, Dyn1, Dyn11 trafo bağlantıları yalnız radyal ağlar için `DENGESIZAKIS` komutundadır
   (bkz. [unbal1](unbal1.md)). Gözlü ağda dengesiz trafo bağlantı gruplarının π modeli henüz yoktur.
 - Sıfır empedanslı yolla paralellenmiş **farklı EMK'lı ideal** kaynaklarda akım paylaşımı belirsizdir; ilk kaynağın
-  gerilimi kullanılır ve `lfIdealParallel` uyarısı verilir.
+  gerilimi kullanılır ve uyarı verilir.
 - Dışa aktarımda: MATPOWER ve pandapower `runpp` dengeli eşdeğerdir; tek fazlı yüklerin dengesizlik ve nötr etkisi
   yoktur. pandapower `runpp_3ph` nötrü çok noktadan topraklı kabul eder (sıfır bileşen R0 = R + 3·Rn yaklaşığı).
   İdeal kaynaklar OpenDSS'te çok küçük iç empedansla yazılır.

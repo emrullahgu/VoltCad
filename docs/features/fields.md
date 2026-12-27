@@ -108,7 +108,7 @@ Alan, yazının bulunduğu yerden bağımsız olarak hedef nesneyi modelde ve t�
 | `tt` | ÖÖ / ÖS |
 | `"metin"`, `\x` | Sabit metin |
 
-Tek harfli standart biçimler de çalışır: `d` → `dd.MM.yyyy`, `D` → `d MMMM yyyy dddd`, `t` → `HH:mm` vb. Varsayılan biçim `dd.MM.yyyy`'dir, yani 28.11.2026.
+Tek harfli standart biçimler de çalışır: `d` → 28.11.2026 (`dd.MM.yyyy`), `D` → `d MMMM yyyy dddd`, `t` → `HH:mm` vb. Varsayılan biçim gün.ay.yıldır, yani 28.11.2026.
 
 **Dosya (`%fnN`):** N, AutoCAD bitlerinin toplamıdır. 1 = klasör, 2 = ad, 4 = uzantıyı gizle.
 
@@ -163,7 +163,7 @@ Türkçe yerel kuralları uygulanır: i → İ, I → ı.
 | `%ps[ön,son]` | Önek ve sonek |
 | `%zs8` | Sondaki sıfırları at |
 
-FIELD iletişim kutusu, seçilen birim ve hane ayarlarından iki sözdiziminde de aynı sonucu veren kodu üretir. Testte doğrulanır.
+FIELD iletişim kutusu, seçilen birim ve hane ayarlarından iki sözdiziminde de aynı sonucu veren kodu üretir. <!-- geliştirici -->Testte doğrulanır.<!-- /geliştirici -->
 
 **Ölçek:** `N` sayının yerini tutar. Varsayılan `1/N` (antetteki ÖLÇEK yazısıyla aynı). Örnekler: `%<OLCEK|1:N>%` → `1:50`, büyütmede `2:1`. Birden çok farklı ölçekli pencere varsa değerler `, ` ile ayrılır. <!-- geliştirici -->Yuvarlama `titleblock.js scaleText` ile aynıdır.<!-- /geliştirici -->
 
@@ -203,7 +203,7 @@ FIELD iletişim kutusu, seçilen birim ve hane ayarlarından iki sözdiziminde d
 
 ## Antet
 
-<!-- geliştirici -->`titleblock.js`'teki `frameEntities(doc, W, H, değerler, canlı)` yeni bir bağımsız değişken alır: `{ETİKET: kod}` ya da `{meta, fileBase}`.<!-- /geliştirici --> Öznitelik ilk değerle başlar ve şablonu `_fld` olarak taşır.
+<!-- geliştirici -->`titleblock.js`'teki `frameEntities(doc, W, H, değerler, canlı)` yeni bir bağımsız değişken alır: `{ETİKET: kod}` ya da `{meta, fileBase}`.<!-- /geliştirici --> Öznitelik ilk değerle başlar; alan kodu onunla saklanır.
 
 Kodlar (`TB_FIELD_CODES`):
 
@@ -249,13 +249,13 @@ Pencere ölçeği değişince <!-- geliştirici -->`main.js updateTitleScale` <!
   - `^` işareti `\u005e` olarak yazılır (DXF dizgisinde `^` + denetim harfi, ör. `^J`, okuyucularda denetim karakterine çözülür; JSON bozulur ve alan açılışta kaybolurdu).
 
   DXF 1000 dizgisi en çok 255 bayt olduğundan uzun şablonlar parçalanır. APPID kaydı yalnız alan yazıldığında eklenir. Alan olmayan çizimde dosya değişmez.
-- **Okuma:** LibreDWG ile açılışta yükleme kancası XDATA'yı okur, şablonu geri yükler ve kaydı `xdata`'dan çıkarır. Model ve pafta varlıkları okunur. libredwg-web'in R2004 uygulama adı bozulması `dxfcompat.decodeAppName` ile çözülür.
+- <!-- geliştirici -->**Okuma:** LibreDWG ile açılışta yükleme kancası XDATA'yı okur, şablonu geri yükler ve kaydı `xdata`'dan çıkarır.<!-- /geliştirici --> Model ve pafta varlıkları okunur. libredwg-web'in R2004 uygulama adı bozulması `dxfcompat.decodeAppName` ile çözülür.
 - **Başka CAD'de değiştirilmiş yazı:** Yazı başka CAD'de değiştirildiyse (metin son değerden farklıysa) alan düz metne çevrilir.
-- **Doğrulama:** Testte iki gidiş-dönüş yapılır (yazım → LibreDWG okuma → yazım → okuma). Şablonlar, nesne kimliği, öznitelik alanları ve önbellek korunur. Geri yüklenen nesne alanı nesne değişince güncellenir. ezdxf kuruluysa `recover` 0 hata ve XDATA varlığı da denetlenir.
+- <!-- geliştirici -->**Doğrulama:** Testte iki gidiş-dönüş yapılır (yazım → LibreDWG okuma → yazım → okuma).<!-- /geliştirici --> Şablonlar, nesne kimliği, öznitelik alanları ve önbellek korunur. Geri yüklenen nesne alanı nesne değişince güncellenir. ezdxf kuruluysa `recover` 0 hata ve XDATA varlığı da denetlenir.
 
 ## Çizdirme (PDF / PUBLISH)
 
-<!-- geliştirici -->`pdf.js` her sayfayı çizmeden önce `registerPlotHook` kancalarını çağırır.<!-- /geliştirici --> Alan eklentisi bu kancada tüm çizimi "çizdirme" olayıyla günceller. PUBLISH'te sayfalar için bir kez (1,5 sn içinde) güncellenir. Böylece çizdirme tarihi, pafta no ve dosya adı PDF'e güncel değerle çıkar. Paftadaki model pencerelerinde görünen model yazıları da güncellenir.
+<!-- geliştirici -->`pdf.js` her sayfayı çizmeden önce `registerPlotHook` kancalarını çağırır.<!-- /geliştirici --> Bütün alanlar çizdirmeden hemen önce güncellenir. PUBLISH'te sayfalar için bir kez (1,5 sn içinde) güncellenir. Böylece çizdirme tarihi, pafta no ve dosya adı PDF'e güncel değerle çıkar. Paftadaki model pencerelerinde görünen model yazıları da güncellenir.
 
 ## Eklenti altyapısı (ext-api)
 
@@ -265,17 +265,17 @@ Pencere ölçeği değişince <!-- geliştirici -->`main.js updateTitleScale` <!
 - `registerSavePathHook((yol) => boolean)`: masaüstünde DXF kaydının hedef yolu diyalogdan sonra belli olunca çalışır. Bir kanca `true` dönerse DXF yeni yolla yeniden yazılır (`savePathNeedsRewrite`).
 
 Çekirdekte yapılan küçük değişiklikler:
-- `pdf.js`: kanca çağrısı.
+- <!-- geliştirici -->`pdf.js`: kanca çağrısı.<!-- /geliştirici -->
 - `titleblock.js`: `frameEntities` canlı bağımsız değişkeni, `TB_FIELD_CODES`, `titleFieldCodes`, `autoScaleAttrib`.
 - `main.js`: ANTET ve LAYOUTNEW çağrılarına `{ meta, fileBase }` eklendi; `updateTitleScale` canlı ÖLÇEK alanını atlar; `saveDxf` kayıt yolu kancasını çağırır.
 
-**Kayıtta dosya adı:** Masaüstünde DXF metni kayıt diyaloğundan önce yazılır; ilk kayıtta ve "Farklı kaydet"te alanlar o anda eski dosya adını görür. Hedef yol belli olunca alan eklentisinin kancası şuna bakar: yol değişti mi, FIELDEVAL'de kayıt açık mı, çizimde dosya adına bağlı alan (`DOSYA`, `DOSYAADI`, `DOSYAYOLU`, `KLASOR`; proje adı boşsa dosya adını alan `PROJE`) var mı (`usesFileFields`). Üçü de doğruysa DXF yeni adla bir kez daha yazılır. Böylece AutoCAD gibi okuyucular kaydedilen dosyanın adını görür.
+**Kayıtta dosya adı:** Masaüstünde DXF metni kayıt diyaloğundan önce yazılır; ilk kayıtta ve "Farklı kaydet"te alanlar o anda eski dosya adını görür. <!-- geliştirici -->Hedef yol belli olunca alan eklentisinin kancası şuna bakar: yol değişti mi, FIELDEVAL'de kayıt açık mı, çizimde dosya adına bağlı alan (`DOSYA`, `DOSYAADI`, `DOSYAYOLU`, `KLASOR`; proje adı boşsa dosya adını alan `PROJE`) var mı (`usesFileFields`).<!-- /geliştirici --> Üçü de doğruysa DXF yeni adla bir kez daha yazılır. Böylece AutoCAD gibi okuyucular kaydedilen dosyanın adını görür.
 
 FIELDDISPLAY kaplaması, editörün ekran kaplamasının önüne sarılarak çizilir. Renderer değiştirilmedi.
 
 ## Sınırlamalar
 
-- **AutoCAD FIELD nesnesi:** DXF'e AutoCAD'in FIELD nesnesi (ACAD_FIELD sözlüğü) yazılmaz. AutoCAD alanın değerini düz metin olarak görür; şablon yalnız VoltCAD'de geri gelir. AutoCAD'de oluşturulmuş alanlar da libredwg-web FIELD nesnelerini vermediği için düz metin olarak açılır.
+- **AutoCAD FIELD nesnesi:** DXF'e AutoCAD'in FIELD nesnesi (ACAD_FIELD sözlüğü) yazılmaz. AutoCAD alanın değerini düz metin olarak görür; şablon yalnız VoltCAD'de geri gelir. AutoCAD'de oluşturulmuş alanlar düz metin olarak açılır.
 - **AutoCAD `_ObjId`:** AutoCAD'in sayısal `_ObjId` değerleri VoltCAD kimliği değildir. Elle yazılmış AutoCAD nesne kodu yalnız VoltCAD kimliğiyle (`F…`) çalışır.
 - **Desteklenmeyen AutoCAD alanları:** `\AcDiesel`, `\AcSm` sayfa seti özel özellikleri, `BlockPlaceholder`, köprü (hyperlink) alanları, `%zs` dışındaki sıfır bastırma bitleri desteklenmez. Desteklenmeyen kod `####` verir ve yazıya yazıldığında alana dönüşmez.
 - **Değer basılmayan yerler:** Ölçü yazısı (DIMENSION metin geçersiz kılma), MLEADER, tablo hücreleri ve blok tanımlarının içindeki yazılar alan taşımaz. Blok içi yazıya XDATA yazılmaz.

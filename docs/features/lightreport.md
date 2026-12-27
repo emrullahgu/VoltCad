@@ -62,8 +62,8 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
 
 | Mahal kaynağı | Nereden | Plan |
 |---|---|---|
-| FOTOMETRİ koşusu | `ext.photometry.runs` ("Çizime yaz ve rapora kaydet") | Son ızgara (`ext.lightviz.last`) aynı ad (boş ad = "Alan"), kaynak, Em / Emin / Emax ve MF ise: sınır, alan, armatürler (ölçek: saklanan `toM`). Eşleşmezse (yeniden hesaplanmış, kaydedilmemiş) görüntü konmaz ve uyarı yazılır |
-| Hesap yüzeyi grubu | `doc._lightcalc.results` (YUZEYHESAP; görev alanı + yakın çevre + arka plan bir mahal) | Yüzey çizim nesnesinin halkası (UID ile) + sınır içindeki çizim armatürleri |
+| FOTOMETRİ koşusu | "Çizime yaz ve rapora kaydet" ile saklanan hesap | Son ızgara aynı ad (boş ad = "Alan"), kaynak, Em / Emin / Emax ve MF ise: sınır, alan, armatürler (saklanan ölçekle). Eşleşmezse (yeniden hesaplanmış, kaydedilmemiş) görüntü konmaz ve uyarı yazılır |
+| Hesap yüzeyi grubu | YUZEYHESAP sonucu ( görev alanı + yakın çevre + arka plan bir mahal) | Yüzey çizim nesnesinin halkası (UID ile) + sınır içindeki çizim armatürleri |
 
 - **UGR:** UGRNOKTA koşusunun adı mahal adıyla eşleşirse (büyük / küçük harf ve Türkçe i/ı farkı yok sayılır) en büyük UGR
   mahale yazılır; "< 10" sonuçlar 10 kabul edilir.
@@ -176,8 +176,8 @@ lightEnergy(ctx)  // ilk dolu yanıt
   her mahal için ayrı alan saklanmaz. Görüntü en uzun kenarda ≤ 640 piksel.
 - Plan hesap çerçevesindedir (UCS döndürülmüşse yerel eksenlerde).
 - Rapor sınırları: 200 mahal, 100 armatür tipi, mahal başına 40 yüzey, 400 acil satırı.
-- Sahne / DALI tabloları, izolüks eğrileri ve değer ızgarası tablosu bu sürümde rapora alınmaz (ilgili birimlerin elektrik
-  raporu bölümleri vardır); eklenti sayfası kancasıyla eklenebilir.
+- <!-- geliştirici -->Sahne / DALI tabloları, izolüks eğrileri ve değer ızgarası tablosu bu sürümde rapora alınmaz (ilgili birimlerin elektrik
+  raporu bölümleri vardır); eklenti sayfası kancasıyla eklenebilir.<!-- /geliştirici -->
 - Duvar / tavan aydınlık düzeyi (Em,duvar, Em,tavan) profil alanları okunur ama düşey yüzey sonuçları mahal denetimine henüz
   bağlanmaz (yüzey tablosunda görünür).
 

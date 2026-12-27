@@ -41,7 +41,7 @@ ayarıdır, çizime yazılmaz). Diyalogda yapılan seçim değişkenlere geri ya
 
 | Değer | Kip | Katman |
 |---|---|---|
-| 0 (varsayılan) | PDF katmanları | Her OCG adı `PDF_` önekiyle bir katman (AutoCAD gibi; önek diyalogda değiştirilebilir, motorda `ocgPrefix`). AutoCAD'de yasak `< > / \ " : ; ? * \| = `` ` `` ,` karakterleri `_` olur). Gizli (OFF) OCG → **kapalı** katman. OCG dışındaki içerik nesne türü katmanlarına gider (PDF'te OCG yoksa 1 ile aynı). |
+| 0 (varsayılan) | PDF katmanları | Her OCG adı `PDF_` önekiyle bir katman (AutoCAD gibi; önek diyalogda değiştirilebilir). AutoCAD'de yasak `< > / \ " : ; ? * \| = `` ` `` ,` karakterleri `_` olur). Gizli (OFF) OCG → **kapalı** katman. OCG dışındaki içerik nesne türü katmanlarına gider (PDF'te OCG yoksa 1 ile aynı). |
 | 1 | Nesne türü | Geometri `PDF`, dolgu `PDF-DOLGU`, yazı `PDF-YAZI` (önceki sürümün davranışı). |
 | 2 | Geçerli katman | Her şey çizimin geçerli katmanına (AutoCAD ile aynı). |
 | 3 | Renge göre (VoltCAD) | `ÖNEK-RRGGBB`; katman rengi PDF rengidir (siyah → beyaz/ACI 7), nesneler ByLayer. |
@@ -109,7 +109,7 @@ kapalıda ≥ 16 kenar ve adım ≤ 25°, açıkta ≥ 8 kenar ve adım ≤ 12°
 ortası daireden `s` kadar içeride kalır; bu denetim olmadan büyük düzgün çokgenler daireye dönüşüyordu). Örnek:
 r = 200 pt düzgün 16-gende `s ≈ 1,36 mm` ≫ 0,05 mm → polyline kalır; r = 50 pt 64-gende `s ≈ 0,02 mm` → CIRCLE.
 Düzgün altıgen, sekizgen gibi şekiller de bu koşullara uymaz ve polyline kalır. Bu tanıma `PDFIMPORTFILTER` 512
-biti / diyalogdaki "Kısa doğrularla çizilmiş daire / yayı tanı" ile ayrıca kapatılabilir (`tessArcs: false`).
+biti / diyalogdaki "Kısa doğrularla çizilmiş daire / yayı tanı" ile ayrıca kapatılabilir.
 
 ### Çizgi kalınlığı, renk, çizgi tipi
 
@@ -131,8 +131,7 @@ yaylardan oluşan kapalı zincir CIRCLE olur. Doğrusal ara köşeler kaldırıl
 
 ### PDF katmanları (OCG)
 
-`pdf.getOptionalContentConfig()` grupların adını ve görünürlüğünü verir (PDF §8.11). İşlem listesindeki
-`beginMarkedContentProps('OC', {type: 'OCG', id})` / `endMarkedContent` yığını izlenir; iç içe durumda en içteki grup,
+`pdf.getOptionalContentConfig()` grupların adını ve görünürlüğünü verir (PDF §8.11). İç içe durumda en içteki grup,
 OCMD'de ilk grup kullanılır (görünürlük ifadesinin mantığı katman atamasında yok sayılır). Form XObject ve açıklama
 görünümlerindeki `/OC` de aynı yoldan gelir. Yazılar için ayrıca bkz. aşağı.
 

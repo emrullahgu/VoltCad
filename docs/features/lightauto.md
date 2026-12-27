@@ -48,7 +48,7 @@ Menü: `ARMYERLES` **Elektrik → Aydınlatma** altında, `ACILYERLES` ve `ACILB
 
 Komutların davranışı:
 
-- **Geri alma.** Yerleştirme tek commit'tir, bir `U` hepsini geri alır. ARMYERLES "önceki otomatik yerleşimi değiştir" seçeneğiyle aynı odadaki eski ARMYERLES armatürlerini ve özet yazısını aynı commit'te siler. Silinen nesneler yalnız `_lauto = 'g'` işaretli olanlardır. Odada kalan başka armatürler ve devre ataması silinen eski armatürler sayılarıyla bildirilir.
+- **Geri alma.** Yerleştirme tek adımdır, bir `U` hepsini geri alır. ARMYERLES "önceki otomatik yerleşimi değiştir" seçeneğiyle aynı odadaki eski ARMYERLES armatürlerini ve özet yazısını aynı adımda siler. Silinen nesneler yalnız `_lauto = 'g'` işaretli olanlardır. Odada kalan başka armatürler ve devre ataması silinen eski armatürler sayılarıyla bildirilir.
 - **Etiketler.** Kaçış yolları KACISYOLU, anti-panik alanları ANTIPANIK, vurgu noktaları VURGUNOKTA ile etiketlenir (bkz. `docs/features/emergency.md`).
 - **Diyalogsuz çekirdekler.** `cmdLayout(ed, ids, o)` ve `cmdEmergency(ed, o)` komutların diyalog dışı çekirdekleridir; testler ve LISP için kullanılır. `place: true` verilirse çizime yazarlar.
 
@@ -57,18 +57,18 @@ Komutların davranışı:
 Hesap sırası:
 
 ```text
-1) Lümen yöntemi (CIE 40 / CIE 52 tanımı; lighting.js):
+1) Lümen yöntemi (CIE 40 / CIE 52 tanımı):
      N = Ē · A / (Φ · UF · MF)
-   UF verilmezse room.js utilisationFactor yaklaşığı kullanılır: akı paylaşımı + eşdeğer kutuda karşılıklı yansıma.
+   UF verilmezse yaklaşık değeri kullanılır: akı paylaşımı + eşdeğer kutuda karşılıklı yansıma.
    UF yerleşime bağlı olduğundan hesap yinelenir (en çok 4 kez, ΔUF < 0,001 olunca durur).
-2) Izgara (gridLayout) + SHR sınırı:
+2) Izgara + SHR sınırı:
      aralık s ≤ SHR_max · hm          hm = H − wp − sarkma
      n ≥ ⌈L / (SHR_max · hm)⌉ (her yönde)
      kenar payı yarım aralık: xᵢ = x₀ + (i + ½) · L / n
 3) Doğrulama (çalışma düzlemi):
-     EN 12464-1 ızgara kuralı ve 0,5 m kenar bandı (calcsurf.js)
+     EN 12464-1 ızgara kuralı ve 0,5 m kenar bandı
      E(p) = E_doğrudan(p) + E_dolaylı
-       E_doğrudan: illum.js
+       E_doğrudan: armatürlerin ışık dağılımından
        E_dolaylı:  UF yaklaşığının eşdeğer kutu çözümünden, çalışma düzleminde düzgün kabul edilir
      Em = ortalama,  U0 = Emin / Em   (EN 12464-1:2021 madde 4.3 tanımı)
      Ölçüt: Em ≥ Ē_hedef ve U0 ≥ U0_min
@@ -104,10 +104,10 @@ EN 1838 bir yerleşim yöntemi tanımlamaz. Aşağıdaki yordam VoltCAD'in kendi
      - Kaçış yolu iç köşelerinde dönüş açısı ≥ 30° olan yön değişimleri
      - Kaçış yoluna ≤ 3 m uzaklıktaki ODA kapıları (kapı orta noktası; "çıkış")
      - İsteğe bağlı: yol uçları
-   Bir noktaya yatayda ≤ 2 m (vurgu.mesafe_max_m) uzaklıkta armatür yoksa yeni armatür konur:
+   Bir noktaya yatayda ≤ 2 m (tablodaki sınır) uzaklıkta armatür yoksa yeni armatür konur:
      - nokta merkez hattına ≤ 2 m ise merkez hattındaki izdüşümüne,
      - değilse noktanın kendisine.
-2) Aralık tablosu (ikili arama; ölçüt evalRoute'un tüm denetimleri, madde 4.2):
+2) Aralık tablosu (ikili arama; ölçüt kaçış yolunun tüm denetimleri, madde 4.2):
      S   düz yolda armatürler arası en büyük aralık: 0, S, 2S, 3S, 4S dizilimi; tüm yol denetlenir
      Se  yol ucundan ilk armatüre en büyük uzaklık: uç parçası [0, Se]; armatürler Se, Se+S, Se+2S'de
      Sa  anti-panik kare ızgara aralığı (madde 4.3): 3×3 armatürün orta hücresi
@@ -118,15 +118,15 @@ EN 1838 bir yerleşim yöntemi tanımlamaz. Aşağıdaki yordam VoltCAD'in kendi
      - Uçta 0,98·Se aşılıyorsa armatür eklenir; uçtan tam Se'deki en dış armatürün gerekçesi "Yol ucu (Se)",
        ona kadar eşit aralıklı dolgu armatürlerininki "Aralık (S)" olur.
      - Anti-panik alanında 0,98·Sa aralıklı, yarım aralık kenar paylı kare ızgara kurulur.
-4) Doğrulama döngüsü (emergency.js):
-     - evalRoute, antiPanic ve emphasisCheck çalıştırılır; toFindings'ten hata/uyarı bulgusu kaldıkça devam edilir.
+4) Doğrulama döngüsü:
+     - Kaçış yolu, anti-panik ve vurgu denetimleri yapılır; hata/uyarı bulgusu kaldıkça devam edilir.
      - Her turda başarısız denetimin en kötü noktasına bir armatür eklenir:
          · dar yolda (≤ 2 m) merkez hattı izdüşümüne,
          · geniş yolda şerit merkezindeki noktaya,
          · alan ve vurgu noktasında noktanın kendisine.
      - Aynı noktaya ikinci armatür konmaz (0,05 m). Nokta doluysa çevresindeki ofsetli konumlar denenir:
          · dar yolda merkez hattı boyunca ±0,5 m ve ±1 m,
-         · alan, geniş yol ve vurgu noktasında 0,5 m / 1 m yarıçaplı 8 yön (vurguda ≤ mesafe_max_m, alanda alan içi).
+         · alan, geniş yol ve vurgu noktasında 0,5 m / 1 m yarıçaplı 8 yön (vurguda aynı uzaklık sınırı, alanda alan içi).
        Böylece tek armatürün yetmediği bir vurgu noktası iki armatürle karşılanabilir. En çok 80 tur.
 ```
 
@@ -215,7 +215,7 @@ Her iki JSON dosyası da `{surum, kaynak_madde, kullanici_dogruladi}` taşır. H
 | Veri | Nerede saklanır |
 |---|---|
 | Belge ayarları (ARMYERLES / ACILYERLES / ACILBELGE parametreleri), test kayıtları, kullanıcı profilleri | `.vcad` belge verisi (`registerNativeHook('lightauto')`); değişiklik yoksa yazılmaz |
-| Nesne alanları `_acil`, `_illum`, `_lauto` | DXF 2004'te VOLTCAD XDATA'sı (`registerXdataField`) |
+| Etiketler ve armatür tipi | DXF 2004'te VOLTCAD XDATA'sı (`registerXdataField`) |
 | Acil tip verisi (Φ_acil, BLF, süre) ve EN 1838 tablosu | `emergency` birimi (ACILTIP, ACILKURAL) |
 
 ## Testler (kabul ölçütleri)

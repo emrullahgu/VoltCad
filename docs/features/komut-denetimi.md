@@ -86,7 +86,7 @@ LISP rutinleri için değişkenler: `DATE`, `TDCREATE`, `TDUPDATE`, `TDINDWG`, `
 - WIPEOUTFRAME'in 2 (görünür, yazdırılmaz) değeri yoktur. UCSICON yalnız model alanındaki 2B simgeyi yönetir.
 - FLATTEN 3B katı / ağları, eğik düzlemdeki nesneleri ve blokların içini değiştirmez; atlananların sayısını bildirir.
 - VIEW: UCS, katman durumu ve görsel stil saklanmaz; 3B ya da döndürülmüş görünüm listelenir ama 2B tuvalde geri çağrılmaz.
-  DWG'deki görünümler okunur, ama libredwg yeni sürüm (R2018) kaydını çözemeyebilir: o görünüm listelenmez. DWG çıktısına VoltCAD'de eklenen görünüm yazılmaz.
+  DWG'deki görünümler okunur, ama yeni sürüm (R2018) kaydı çözülemeyebilir: o görünüm listelenmez. DWG çıktısına VoltCAD'de eklenen görünüm yazılmaz.
 - Nesne yalıtımı oturumla sınırlıdır; dosyaya yazılmaz (`OBJECTISOLATIONMODE` 0).
 - TIME: DXF / DWG'nin oluşturma ve son kayıt tarihi ile düzenleme süresi okunur; VoltCAD'de geçen süre yalnız .vcad'de saklanır.
   VoltCAD'in yeni yazdığı DXF gerçek tarih taşımaz, oluşturma "bilinmiyor" görünür.

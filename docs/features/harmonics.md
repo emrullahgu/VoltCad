@@ -8,7 +8,7 @@ PCC / bara için kararlı durum harmonik hesabı: yük spektrumlarının toplanm
 
 ## Bağıntılar
 - X1 = Un²/Sk; trafodan X1 = uk·Un²/Sn + Un²/S"kQ; R1 = (R/X)·X1. Zs(h) = R1 + j·h·X1; kondansatör kolu Zb(h) = j·(h·XL − Xc/h), Xc = Un²/(Qc·(1−p)), XL = p·Xc; Z(h) = Zs·Zb/(Zs + Zb).
-- Paralel rezonans h_r = √(Xc/(X1 + XL)); p = 0 için √(Sk/Qc)<!-- geliştirici --> — `src/compensation.js` `resonance()` ile aynı sonuç (testte doğrulanır)<!-- /geliştirici -->. Filtreli kademe seri rezonansı h_s = 1/√p (`detuned()` ile aynı).
+- Paralel rezonans h_r = √(Xc/(X1 + XL)); p = 0 için √(Sk/Qc)<!-- geliştirici --> — `src/compensation.js` `resonance()` ile aynı sonuç (testte doğrulanır)<!-- /geliştirici -->. Filtreli kademe seri rezonansı h_s = 1/√p.
 - Toplama: aritmetik Ih = Σ n·Ih,i; IEC 61000-3-6: Ih = (Σ Ih,i^α)^(1/α), α = 1 (h < 5), 1,4 (5 ≤ h ≤ 10), 2 (h > 10). Temel bileşen: fazör toplamı (cosφ1).
 - THDi = √ΣIh²/I1, TDD = √ΣIh²/IL, Vh = Ih·|Z(h)|, Vh % = Vh/(Un/√3), THDv = √ΣVh² (h = 2…50).
 - FHL = Σ(Ih/I1)²h² / Σ(Ih/I1)² (h = 1…50); K = FHL (UL 1561 K-faktörü, toplam rms akım = trafo anma akımı iken); ayrıca K(IR) = Σ(Ih/IR)²h². Imax(pu) = √(PLL-R(pu)/(1 + FHL·PEC-R(pu))).

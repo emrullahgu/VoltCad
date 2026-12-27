@@ -59,8 +59,8 @@ havalandırması". "DC kısa devre eğrisi (CSV)…" `Hesap → Sonuç listeleri
 
 ## Veri modeli ve kalıcılık
 
-Durum `project.ext.dcsys` içinde tutulur (proje eklenti verisi → `.vcad` ve tarayıcı proje kaydı). Çizim nesnesi
-üretilmez; DXF'e yazılacak veri yoktur. Pencere açılmadan proje verisi oluşturulmaz (`dcRead` salt okunur).
+Girdiler proje verisidir ve `.vcad` dosyasında saklanır. Çizim nesnesi
+üretilmez; DXF'e yazılacak veri yoktur. Pencere açılmadan proje verisi oluşturulmaz.
 
 ```
 { version: 1, report: true, usedSc, usedBatt,
@@ -89,7 +89,7 @@ Rapor yalnız kullanılan pencerenin bölümünü yazar (`usedSc`, `usedBatt`); 
 | RECTIFIER | `Udc_V`, `Idc_A`, `Ilim_A`, `Uac_V`, `phases`, `pulses`, `eta`, `RD_mOhm`, `LD_mH`, `Sr_kVA`, `uk_pct` |
 
 Pencerelerde katalog kaydı seçilince kayıt projeye gömülür (`.vcad` kendi başına yeterli olur) ve kaydın değerleri
-**alanlara yazılır** (`applyCatalogRecord`; örnek varsayılanlarla önceden dolu alanların üzerine): akü kaynağında `Ri`
+**alanlara yazılır** (örnek değerlerle dolu alanların üzerine de): akü kaynağında `Ri`
 (ya da `Vnom/Isc`), anma gerilimi `UnB = hücre/blok sayısı · Vnom` (doğrudan girilmiş RB silinir, RB = n·Ri + bağlantılar
 yeniden hesaplanır); doğrultucuda `UnN = Uac`, `Sr`, `uk`, `RDBr = RD`, `LDBr = LD`, `Ilim`; KGK'da `C`, `H = Crt` ve kimya;
 akü boyutlandırmada kimya. Kayıtta olmayan alanlara dokunulmaz; kullanıcı sonradan değiştirebilir. Hesap sırasında boş
@@ -230,7 +230,7 @@ C  = F · Tt · DM · AF                     gereken anma kapasitesi [Ah]
 
 - Bölümün son periyodundan sonra akım artıyorsa o bölüm belirleyici olamaz; yine de hesaplanır ve işaretlenir.
 - **Kt tablosu üretici verisidir** (katalogdaki `discharge` ya da pencereye "dk;A" satırları; ayırıcı `;`, sekme, boşluk ya da "virgül + boşluk" —
-`1, 620` — olabilir, ondalık virgül desteklenir: `parseDischargeTable`). Girilmezse kurgusal
+`1, 620` — olabilir, ondalık virgül desteklenir). Girilmezse kurgusal
   Peukert eğrisi I(t) = C/H · (H/t)^(1/k) kullanılır ve sonuç "kurgusal tipik eğri — ön boyutlandırma" uyarısı taşır.
   Tablo dışındaki süreler log–log uzatılır ve uyarılır.
 - **Tt** (sıcaklık): girilen değer tercih edilir; girilmezse tipik doğrusal katsayıyla Tt = 1/(1 − kT·(25 − T)),
@@ -275,7 +275,7 @@ A = 28 · Q  [cm²]                       doğal havalandırma giriş/çıkış 
 d = 28,8 · ∛Igas · ∛Crt  [mm]           akü yakınında güvenlik mesafesi
 ```
 
-Varsayılan 0,05 standarttaki yuvarlanmış katsayıdır (testte elle hesaplanan değere tam eşit); `exact` seçeneğiyle
+Varsayılan 0,05 standarttaki yuvarlanmış katsayıdır ; `exact` seçeneğiyle
 0,0504 kullanılabilir. Igas doğrudan ya da I·fg·fs olarak girilir; girilmezse kimya profilinin **tipik** değeri
 kullanılır ve "standart tablosundan doğrulayın" uyarısı verilir. n ve Crt boş bırakılırsa akü boyutlandırmasından
 (hücre sayısı, seçilen / gereken kapasite) alınır.

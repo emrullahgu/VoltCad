@@ -132,7 +132,7 @@ registerLossLoadSource(({ list, res, source }) => ({
 }));
 ```
 
-`currentOf` `null` dönerse o eleman için Ib yedeği kullanılır. Kayıp raporu kaynağın etiketini yazar.
+Yük akışında akımı bulunamayan eleman için Ib kullanılır. Kayıp raporu kaynağın etiketini yazar.
 
 ## Varsayımlar ve sınırlar
 

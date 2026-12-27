@@ -25,7 +25,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 **Geri alma:** yerleştirme tek adımdır (nesneler + örnek kaydı; çapraz referans otomatik güncellemesi aynı adımda). Proje kütüphanesine ekleme / silme ayrı, geri alınabilir adımdır. Yerleşen makronun yeni blok tanımları (gömülü bloklar ya da hedefte henüz olmayan VoltCAD sembolleri) geri almada silinmez (POTANSIYEL / sembol eklemeyle aynı davranış; kullanılmıyorsa PURGE temizler).
 
 ## Kayıtta neler alınır, neler alınmaz
-- Alınır: seçili nesnelerin tümü; tel verisi (`_wire`: renk, kesit, kablo — tel no hariç), işlev türü (proje blok eşlemesiyle tanınan türler nesneye `_fnKind` olarak yazılır: makro başka projede de aynı türle çalışır), sınıf (`_dtClass`), öznitelikler (DT yer tutucuya çevrilmiş), VoltCAD sembolü olmayan blok tanımları (iç içe olanlarla).
+- Alınır: seçili nesnelerin tümü; tel verisi (renk, kesit, kablo — tel no hariç), işlev türü (proje blok eşlemesiyle tanınan türler nesneye yazılır: makro başka projede de aynı türle çalışır), sınıf (`_dtClass`), öznitelikler (DT yer tutucuya çevrilmiş), VoltCAD sembolü olmayan blok tanımları (iç içe olanlarla).
 - Alınmaz (türetilmiş; yerleştirmeden sonra yeniden üretilir): kontak görüntüsü nesneleri (`_cref`), `CREF` öznitelikleri (CAPRAZREF), tel numarası metinleri (`_wno`) ve tel no alanı (TELNUM), rapor nesneleri. UID, tanıtıcı, yabancı DXF verisi (`_pass`), DT kilidi (`_dtLock`) atılır.
 - Varsayılan olarak `ISLEV` / `KONUM` öznitelikleri atılır (makro bulunduğu yapıya bağlanmasın); istenirse korunur.
 - Metinlerdeki `{$AD}` alanları otomatik parametre olur (etiket = ad, varsayılan boş); etiket, birim ve değer setleri `.vmac` dosyasında düzenlenebilir.
@@ -34,7 +34,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 ### Yer tutucu ve numaralama
 - Kayıtta her geçerli DT'nin son düzeyindeki sınıf harfleri alınır (`-K1` → `K`, `-QA12` → `QA`). Aynı harfli DT'ler doğal sırayla yuva alır: ilki `{=-K?}`, sonrakiler `{=-K?:2}`, `{=-K?:3}`. DT metni `DT` dışındaki özniteliklerde ve yazılarda tam sözcük olarak geçiyorsa (ör. "-K1 bobini") o da yer tutucuya çevrilir.
 - Çok düzeyli DT (`-A1.K2`) tek düzeyli numara alır (uyarı). Sınıf harfi olmayan DT sabit kalır (uyarı; yerleştirmede çakışabilir, çakışırsa uyarı).
-- Yerleştirmede dolu DT kümesi = yerleştirme noktasının sayfa yapısındaki tüm DT'ler (<!-- geliştirici -->`src/devices.js collectFunctions` işlevleri + <!-- /geliştirici -->DT taşıyan öteki INSERT'ler; yapı = sayfa yapısı + nesnenin kendi `ISLEV`/`KONUM`'u, DTNUM'daki "yapı başına" kapsamla aynı). Her yer tutucu 1'den başlayarak ilk boş numarayı alır (boşluklar doldurulur, DTNUM `fillGaps` varsayılanı gibi). Yer tutucu sırası: harf → yuva.
+- Yerleştirmede dolu DT kümesi = yerleştirme noktasının sayfa yapısındaki tüm DT'ler (<!-- geliştirici -->`src/devices.js collectFunctions` işlevleri + <!-- /geliştirici -->DT taşıyan öteki INSERT'ler; yapı = sayfa yapısı + nesnenin kendi `ISLEV`/`KONUM`'u, DTNUM'daki "yapı başına" kapsamla aynı). Her yer tutucu 1'den başlayarak ilk boş numarayı alır (boşluklar doldurulur, DTNUM varsayılanı gibi). Yer tutucu sırası: harf → yuva.
 - Sonuç: aynı makro art arda iki kez yerleştirildiğinde (`-K1`, `-K2`) DT çakışması olmaz; bobin ve kontakları ortak yer tutucuyla aynı yeni DT'yi alır.
 
 ### Bağlantı noktası ve potansiyel birleşmesi
@@ -43,7 +43,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 - Kesinti noktaları (`KESINTI`) aynı adlı tüm noktalarla birleşir (schemnet kuralı); jenerik örnekler beslemeyi `L1`, `L2`, `L3`, `N` kesinti noktalarıyla alır, bu yüzden projedeki aynı adlı potansiyellere kendiliğinden katılır. Potansiyel eşlemesi kesinti noktası ve `POT` tanımı adlarını yerleştirmede değiştirir.
 
 ### Eş yapı (izomorfizm) ölçütü
-Kayıtta makronun kendi schemnet potansiyelleri yer tutuculu uç anahtarlarıyla (`{=-K?}:A1`, `{=-X?}:3/1`, `↯N`, `PE`, `POT:L1`) saklanır. Yerleştirmeden sonra proje schemnet'inde yalnız örneğin düğümleri alınır, yeni DT'ler yer tutuculara geri çevrilir ve aynı imza üretilir. İmzalar eşitse potansiyel bölüntüsü (hangi uçlar aynı potansiyelde) ve adlar aynıdır. Kaynak çizimdeki seçimin imzası da aynı yolla hesaplanır (`selectionSignature`): testler "kaydet → yerleştir → özgün şemayla eş yapı" koşulunu bununla denetler.
+Kayıtta makronun kendi schemnet potansiyelleri yer tutuculu uç anahtarlarıyla (`{=-K?}:A1`, `{=-X?}:3/1`, `↯N`, `PE`, `POT:L1`) saklanır. Yerleştirmeden sonra proje schemnet'inde yalnız örneğin düğümleri alınır, yeni DT'ler yer tutuculara geri çevrilir ve aynı imza üretilir. <!-- geliştirici -->İmzalar eşitse potansiyel bölüntüsü (hangi uçlar aynı potansiyelde) ve adlar aynıdır. Kaynak çizimdeki seçimin imzası da aynı yolla hesaplanır (`selectionSignature`): testler "kaydet → yerleştir → özgün şemayla eş yapı" koşulunu bununla denetler.<!-- /geliştirici -->
 
 ## Jenerik örnekler (`data/macros/generic`)
 VoltCAD'in kendi kurgusal çizimleridir; üretici makrosu, kütüphanesi, katalog verisi ya da standart grafiği içermez. Değer setleri "örnek" olarak işaretlidir (motor akımları yaklaşık / kurgusal; boyutlandırma için kullanılmaz — kablo ve koruma seçimi için `docs/features/dimension.md`).
@@ -59,7 +59,7 @@ Kontak uç numaraları IEC 60947-1 Ek L alışkanlığını izler (bobin A1-A2, 
 <!-- geliştirici -->Örnekleri yeniden üretmek: `node tools/macros-generic.mjs`; güncel mi: `node tools/macros-generic.mjs --check` (testte de denetlenir).<!-- /geliştirici --> Örnekler `captureMacro` ile üretildiği için biçimin canlı testidir.
 
 ## Kalıcılık
-- `.vcad`: `docExt.vmac` = proje kütüphanesi + yerleştirme kayıtları (`registerNativeHook('vmac')`); boşsa yazılmaz. Yerleşen nesneler `_vmac` (örnek kimliği) alanını `.vcad`'de nesneyle taşır.
+- `.vcad`: proje kütüphanesi + yerleştirme kayıtları (`registerNativeHook('vmac')`); boşsa yazılmaz. <!-- geliştirici -->Yerleşen nesneler `_vmac` (örnek kimliği) alanını `.vcad`'de nesneyle taşır.<!-- /geliştirici -->
 - DXF 2004: nesne başına VOLTCAD XDATA `vmac` alanı (`registerXdataField`). DXF yüklemesinde önceki projenin kütüphanesi taşınmaz (`registerLoadHook`). Proje kütüphanesi DXF'e yazılmaz (yalnız `.vcad`); paylaşmak için `.vmac` dışa aktarılır.
 - Kullanıcı kütüphanesi: `localStorage['voltcad.vmac.user']`.
 

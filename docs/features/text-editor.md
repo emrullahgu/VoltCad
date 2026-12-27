@@ -88,7 +88,7 @@ hesaplanır ve alan korunur.
 
 ## Çizimde biçimli MTEXT
 
-`\P` dışında biçim kodu içeren ya da sütunlu MTEXT `layoutMText` ile çizilir: parça başına yükseklik, renk, kalın /
+`\P` dışında biçim kodu içeren ya da sütunlu MTEXT biçimiyle çizilir: parça başına yükseklik, renk, kalın /
 italik / yazı tipi, eğiklik, alt / üst / üstü çizgi, yığınlar (kesir çizgisi, eğik çizgi, tolerans), paragraf hizası,
 genişliğe göre sözcük sarma, girinti, sekme durakları, iki yana yaslama, ekleme noktası (1–9) ve sütunlar. Satır aralığı satırdaki en yüksek parçaya göredir
 (5/3 × yükseklik × satır aralığı çarpanı). Biçimsiz MTEXT eski yoldan çizilir (davranış değişmedi).
@@ -128,7 +128,7 @@ Bloktan çizilen (DXF / DWG'den gelen `*D…`) ölçüde geçersiz kılma metniy
 bloğun yeni bir kopyasında yapılır, çünkü kopyalanan ölçüler aynı bloğu paylaşır. Bloktaki yazı ölçü metniyle eşleşmiyorsa ölçü
 değiştirilmez ve sayısı pencerede yazılır.
 
-Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` anahtarında tutulur; ağa bir şey gitmez.
+Seçenekler (arama metni dışında) bu cihazda tutulur; ağa bir şey gitmez.
 
 ## Sınırlamalar
 

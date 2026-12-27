@@ -23,13 +23,13 @@ Menü (`Elektrik → Aydınlatma → Kumanda ve DALI`): SAHNE, SAHNEGRUP, DALIDE
 
 **Kontrol grubu** önceliği (armatür / yaprak başına):
 
-1. Elle atanmış grup: `e._lgrp.g` (SAHNEGRUP; dizi / blok eklemesine verilirse içindeki tüm armatürlere uygulanır, yaprak değeri önce gelir).
+1. Elle atanmış grup: Elle verilen grup (SAHNEGRUP; dizi / blok eklemesine verilirse içindeki tüm armatürlere uygulanır, yaprak değeri önce gelir).
 2. Elektrik devresi: bağlantı grafiğinden (`src/netgraph.js`; PANO / DEVRE öznitelikleri ve linye güzergâhından çıkarılan devre), yoksa doğrudan PANO / DEVRE öznitelikleri (AUTODEVRE'nin yazdığı değerler). Grup kimliği `C:PANO/DEVRE`.
 3. Hiçbiri yoksa "Devresiz" grubu.
 
 **Sahne** = grup başına karartma düzeyi `k_g ∈ [0, 1]` (ışık akısı oranı) + tanımsız gruplar için varsayılan düzey. Çalışma başına en çok 64 sahne saklanır (DALI cihazı 16 sahne saklar; aşımda uyarı).
 
-Armatür tipi, montaj yüksekliği, eğim vb. FOTOMETRİ ile aynı kurallarla çözülür (`resolveInstances`: ARMATURTIPI → öznitelik → blok eşlemesi → ekleme Z → tip → genel değer; tip kütüphanesi FOTOMETRİ'nin proje verisidir).
+Armatür tipi, montaj yüksekliği, eğim vb. FOTOMETRİ ile aynı kurallarla çözülür (ARMATURTIPI → öznitelik → blok eşlemesi → ekleme Z → tip → genel değer; tip kütüphanesi FOTOMETRİ'nin proje verisidir).
 
 ## Formüller
 
@@ -41,7 +41,7 @@ ifadesi armatür akı çarpanı `k_i`'ye göre doğrusaldır. Grup g'deki her ar
 
 E_sahne(p) = Σ_g k_g · E_g(p),  E_g: grubun %100 düzeydeki sonucu.
 
-Her grubun sonucu (`Float32Array`, ızgara noktası başına) bir kez hesaplanır; sahne değiştirmek yalnız ağırlıklı toplamdır (anında). Test: karartılmış sahne, akı çarpanlı doğrudan hesapla nokta nokta karşılaştırılır (`tests/scenes.test.js`, `tests/scenes-ext.test.js`). SAHNE yalnız doğrudan bileşeni hesaplar. Dolaylı bileşen `RADYOZITE` ile bulunur; o da kaynak terimine göre doğrusaldır ve kontrol grupları ayrı çözülebilir (bkz. [radiosity](radiosity.md)). **UGR doğrusal değildir**, sahne başına ayrıca hesaplanmalıdır (bu birimde UGR yok).
+<!-- geliştirici -->Her grubun sonucu (`Float32Array`, ızgara noktası başına) bir kez hesaplanır; sahne değiştirmek yalnız ağırlıklı toplamdır (anında). Test: karartılmış sahne, akı çarpanlı doğrudan hesapla nokta nokta karşılaştırılır (`tests/scenes.test.js`, `tests/scenes-ext.test.js`).<!-- /geliştirici --> SAHNE yalnız doğrudan bileşeni hesaplar. Dolaylı bileşen `RADYOZITE` ile bulunur; o da kaynak terimine göre doğrusaldır ve kontrol grupları ayrı çözülebilir (bkz. [radiosity](radiosity.md)). **UGR doğrusal değildir**, sahne başına ayrıca hesaplanmalıdır (bu birimde UGR yok).
 
 İstatistikler: Eort = ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort, g2 = Emin / Emax (TS EN 12464-1 tanımları; FOTOMETRİ ile aynı).
 
@@ -81,7 +81,7 @@ Standart dayanağı: IEC 62386-101 (sistem bileşenleri, bus güç kaynağı ve 
 
 ## Sonuç bayatlama
 
-Çalışma, hesapladığı her armatür eklemesinin UID'sini (`src/uid.js`) ve **parmak izini** saklar: blok adı, ekleme noktası (x, y, z), dönüş, ölçekler, OCS, dizi sütun / satır değerleri, `_illum` (ARMATURTIPI), `_lgrp` (SAHNEGRUP) ve öznitelikler (PANO, DEVRE, ARMATUR_TIPI, MONTAJ_Z…). Katman, renk gibi hesabı etkilemeyen özellikler parmak izine girmez. Ayrıca FOTOMETRİ tip kütüphanesinin özeti (tipler, Φ, lamba seti, blok eşlemesi, varsayılan tip) saklanır.
+Çalışma, hesapladığı her armatür eklemesinin UID'sini (`src/uid.js`) ve **parmak izini** saklar: blok adı, ekleme noktası (x, y, z), dönüş, ölçekler, OCS, dizi sütun / satır değerleri, ARMATURTIPI, SAHNEGRUP ve öznitelikler (PANO, DEVRE, ARMATUR_TIPI, MONTAJ_Z…). Katman, renk gibi hesabı etkilemeyen özellikler parmak izine girmez. Ayrıca FOTOMETRİ tip kütüphanesinin özeti (tipler, Φ, lamba seti, blok eşlemesi, varsayılan tip) saklanır.
 
 <!-- geliştirici -->`registerCommitHook` her commit / geri al / yinele sonrası çağrılır; <!-- /geliştirici -->değişen UID'ler (`opUidSummary`) çalışmaya dokunuyorsa (ya da yeni nesne eklendiyse) 150 ms sonra tüm çalışmalar yeniden denetlenir:
 
@@ -96,8 +96,8 @@ Durum parmak izinden yeniden hesaplandığı için **geri al** çalışmayı yen
 
 ## Kalıcılık
 
-- Çalışmalar ve DALI hatları: `.vcad` → `docExt.scenes` (`registerNativeHook`). Grup sonuçları deflate + base64 Float32 olarak yazılır; toplam 4 milyon karakteri aşarsa en büyük çalışmalardan başlayarak sonuçlar bırakılır (yüklemede "sonuç önbelleği yok" → SAHNEHESAP).
-- Armatür grubu / DALI verisi `e._lgrp = {g, l, a, n}`: nesneyle `.vcad`'de, DXF 2004'te VOLTCAD XDATA'sında (`_lgrp`, `registerXdataField`).
+- Çalışmalar ve DALI hatları: `.vcad` dosyasında saklanır (`registerNativeHook`). Grup sonuçları deflate + base64 Float32 olarak yazılır; toplam 4 milyon karakteri aşarsa en büyük çalışmalardan başlayarak sonuçlar bırakılır (yüklemede "sonuç önbelleği yok" → SAHNEHESAP).
+- Armatür grubu / DALI verisi nesneyle `.vcad`'de, DXF 2004'te VOLTCAD XDATA'sında (`_lgrp`, `registerXdataField`).
 - DXF / DWG açılınca önceki çizimin çalışmaları temizlenir (çalışma tanımları DXF'e yazılmaz; armatür grup verisi yazılır).
 
 ## Rapor

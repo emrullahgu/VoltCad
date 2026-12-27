@@ -28,16 +28,16 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.<!-- /geliştirici -->
 - Masaüstünde dosya, kullanıcının açtığı `.dwg` yoluna pencere açılmadan yazılır (`ISAVEBAK` açıksa önce `.bak` yedeği alınır,
   yazım atomiktir). Sürükle-bırakla açılan çizimde yol bilinmez, dosya adı sorulur. Farklı kaydet belgeyi yeni dosyaya taşır:
   sonraki kayıt yeni dosyaya gider, özgün dosyaya dokunulmaz. Web'de kayıt/indirme.
-- DWG ve DXF yolları ayrıdır: DWG kaydı yalnız `app.filePath`'i (ve yalnız `.dwg` ise) kullanır, DXF'in `app.savePath`'ini okumaz ve
+- DWG ve DXF yolları ayrıdır: DWG kaydı yalnız açılan `.dwg` dosyasının yolunu kullanır ve
   değiştirmez. Ana süreç de içeriği denetler: DWG baytları yalnız `.dwg` adıyla, diğer veriler yalnız başka uzantıyla yazılır.
 - Masaüstünde pencere açılmadan yazmadan hemen önce diskteki dosya denetlenir (boy + SHA-256). Çizimin dayandığı sürümle aynı değilse
   (başka kullanıcı ya da program kaydetmiş) **üzerine yazılmaz**; yalnız "Farklı adla kaydet" sunulur. İçerik zaten aynıysa (değişiklik
   yok) dosyaya ve `.bak`'a dokunulmaz.
 - DXF kaydından sonra DWG'ye yerinde kaydedilirse dosya kilidi ve dış değişiklik izleme DWG'ye döner (sonraki DXF kaydında DXF'e).
 - Kayıt sürerken çizim düzenlenebilir. Yazılan içerik kaydın başladığı andaki çizimdir; sonraki düzenlemeler "kaydedilmemiş" kalır,
-  kullanıcı uyarılır ve bir sonraki kayıtta yazılır. Aynı anda tek kayıt çalışır; işçi 2 dk + MB başına 6 sn içinde yanıt vermezse
+  kullanıcı uyarılır ve bir sonraki kayıtta yazılır. Aynı anda tek kayıt çalışır; yazma 2 dk + MB başına 6 sn içinde yanıt vermezse
   kayıt iptal edilir.
-- Proje verisi (`ext.dwginplace.last`): son kaydın tarihi, sürümü, işlem sayıları ya da yerinde kaydın neden yapılmadığı.
+- Projede saklananlar (`ext.dwginplace.last`): son kaydın tarihi, sürümü, işlem sayıları ya da yerinde kaydın neden yapılmadığı.
 
 ## Ne yerinde kaydedilir
 

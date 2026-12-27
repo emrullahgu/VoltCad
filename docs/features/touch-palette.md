@@ -18,7 +18,7 @@ Dalga 4, birim `dokunmatik-palet` (4B). Dayandığı birim: `dokunmatik-kabuk` (
 
 | Değişken | Değer |
 |---|---|
-| `VCOPTCHIPS` | Seçenek çipleri ve palet düğmesi: 0 otomatik (yalnız dokunmatik arayüzde, `body.touch-ui`), 1 her zaman, 2 hiçbir zaman. Kullanıcı tercihidir, tarayıcıda saklanır. |
+| `VCOPTCHIPS` | Seçenek çipleri ve palet düğmesi: 0 otomatik (yalnız dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman. Kullanıcı tercihidir, tarayıcıda saklanır. |
 
 ## Arama
 
@@ -60,7 +60,7 @@ Sıralama tamamen belirlenimcidir. Girdi tablolarının sırası, karıştırma 
 
 Boş sorguda önce son kullanılanlar (kullanım sırasıyla), ardından bütün komutlar ana ada göre alfabetik gelir. En fazla 50 sonuç gösterilir.
 
-Son kullanılanlar yalnız tarayıcı deposunda (`voltcad.touchpalette.recent`, en fazla 12 komut kimliği) tutulur. Çizim verisi içermez ve makineden çıkmaz.
+Son kullanılanlar yalnız bu cihazda tutulur (en fazla 12 komut). Çizim verisi içermez ve makineden çıkmaz.
 
 ## İnceleme modu
 
@@ -120,12 +120,12 @@ Yeni dış bağımlılık yoktur.
 
 ## Masaüstü değişmezliği
 
-Palet düğmesi ve çip şeridi varsayılan olarak `display: none`'dır. Yalnız `body.touch-ui` (dokunmatik kabuğun koyduğu sınıf) ya da `VCOPTCHIPS=1` (`body.tp-chips-force`) ile görünür. `display: none` öğeler `.bottom` ızgarasında yer kaplamaz, bu yüzden masaüstü alt çubuk düzeni değişmez. Var olan komut satırı otomatik tamamlaması (`main.js`) olduğu gibi kalır. Palet ek bir yoldur.
+Palet düğmesi ve çip şeridi varsayılan olarak `display: none`'dır. Yalnız dokunmatik arayüzde ya da `VCOPTCHIPS=1` ile görünür. `display: none` öğeler `.bottom` ızgarasında yer kaplamaz, bu yüzden masaüstü alt çubuk düzeni değişmez. Var olan komut satırı otomatik tamamlaması (`main.js`) olduğu gibi kalır. Palet ek bir yoldur.
 
 ## Sınırlar ve doğrulanmamış noktalar
 
 - Gerçek iPhone/iPad ve Android cihazda denenmedi. Yalnız Chromium mobil öykünmesinde (375 × 812, `touch-ui`) elle denendi (2026-12-20): palet düğmesi 44 × 44 px, inceleme modunda süzme, Esc ile temizle/kapat, çiplerle iptal. Yazılım klavyesi açıkken diyaloğun konumu yalnız CSS kuralıyla (`--kb-inset`) ayarlandı, cihazda ölçülmedi.
-- Ekran okuyucularla (VoiceOver, TalkBack, NVDA) combobox duyuruları denenmedi. Öznitelikler APG desenine göre kondu ve testte kaynakta denetlendi.
+- Ekran okuyucularla (VoiceOver, TalkBack, NVDA) combobox duyuruları denenmedi. <!-- geliştirici -->Öznitelikler APG desenine göre kondu ve testte kaynakta denetlendi.<!-- /geliştirici -->
 - Çip ayrıştırma istem metnine dayanır. Seçeneklerini köşeli parantezle yazmayan eklenti komutları çip üretmez. Önek çipleri (`İ<iç çap>`) değeri klavyeyle ister.
 - Eklenti komutlarının çoğunun açıklaması yoktur. Açıklama, "Araçlar" menüsünde aynı kısayolla kayıtlı öğe varsa ondan alınır, yoksa yalnız takma adlar gösterilir.
 - İnceleme modunun kendisi (`review-mode` sınıfı / `VCREVIEW`) ayrı birimdir: `INCELE` komutu, [review-mode](review-mode.md). İzinli komut listesini o birim verir; bu birimde yalnız süzgeç vardır.

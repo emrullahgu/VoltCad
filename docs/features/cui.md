@@ -26,7 +26,7 @@ Dosyaya güvenilmez. İçe aktarma sırasında hiçbir şey çalıştırılmaz; 
 
 ## Saklama
 
-Kullanıcı kısayolları `voltcad.shortcuts`, diğer özelleştirmeler `voltcad.cui` anahtarındadır. Bozuk kayıt temizlenerek okunur. İnceleme modunda özelleştirilmiş tuş, fare ve düğmeler çalışmaz.
+Kısayollar ve öteki özelleştirmeler bu cihazda saklanır. Bozuk kayıt temizlenerek okunur. İnceleme modunda özelleştirilmiş tuş, fare ve düğmeler çalışmaz.
 
 ## Sınırlar
 

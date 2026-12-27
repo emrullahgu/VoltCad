@@ -37,12 +37,12 @@ AutoCAD'de bu işlerin komutu yoktur. İngilizce adlar kavramsaldır, Türkçe k
 ## Teknik şartname
 
 ### Veri akışı
-1. **Kalemler**: MALIYET'in kalemleri (`costQuantities` + `computeCost`). Kablolar, MCB, KAK, ana şalter, pano, semboller/bloklar, kanal/boru ve ek kalemlerdir. MALIYET'te "hariç" işaretli kalemler şartnameye girmez.
+1. **Kalemler**: MALIYET'in kalemleri. Kablolar, MCB, KAK, ana şalter, pano, semboller/bloklar, kanal/boru ve ek kalemlerdir. MALIYET'te "hariç" işaretli kalemler şartnameye girmez.
 2. **Poz**: Öncelik sırası şöyledir:
    1. MALIYET eşlemesi (elle ya da otomatik).
-   2. Eşleme yoksa katalog kaydının `commercial.poz_no` alanı. Poz yüklü listelerde varsa tarifi de alınır.
+   2. Eşleme yoksa katalog kaydının poz numarası. Poz yüklü listelerde varsa tarifi de alınır.
 3. **Katalog kaydı**: Öncelik sırası şöyledir:
-   1. **Açık başvuru**: pano devresinin `catalogId` / `rcdCatalogId` / `cableCatalogId`, besleme kablosunun `cableCatalogId`, panonun `mainCatalogId` / `enclosureCatalogId` alanları ve çizimdeki sembol eklemelerinin `catalogId` alanı. Kalem anahtarı `costQuantities` ile aynı kuralla (aynı `computeProject` sonucu) kurulur. KAK kalemi yalnız `rcdCatalogId`'ye bağlanır; bu alan yoksa devrenin `catalogId` kaydı ancak RCBO ya da RCD ise KAK kalemine bağlanır (MCB kaydı KAK maddesinde "bağlı" görünmez, KAK kaydı tahminle bulunur).
+   1. **Açık başvuru**: pano devresinin `catalogId` / `rcdCatalogId` / `cableCatalogId`, besleme kablosunun `cableCatalogId`, panonun `mainCatalogId` / `enclosureCatalogId` alanları ve çizimdeki sembol eklemelerinin `catalogId` alanı.  KAK kalemi yalnız devrenin KAK kaydına bağlanır; bu kayıt yoksa devrenin koruma kaydı ancak RCBO ya da RCD ise KAK kalemine bağlanır (MCB kaydı KAK maddesinde "bağlı" görünmez, KAK kaydı tahminle bulunur).
    2. **Tahmin** (proje > kullanıcı > jenerik kayıtlar):
       - kablo: seri + kesit (+ damar sayısı)
       - MCB: eğri + In + kutup
@@ -127,7 +127,7 @@ Bu metinler jenerik şablondur. İdarenin genel/özel teknik şartnamesinin yeri
 | Word (`specPdf`, `DocxDoc`) | Aynı içerik, düzenlenebilir `.docx` belgesi olarak. |
 | Metin (`specText`) | UTF-8 BOM'lu `.txt`; numaralı maddeler. |
 | XLSX (`specTableRows`) | "Şartname" sayfası: madde, poz, poz tarifi, kalem, miktar, birim, katalog kimliği/kaynağı, nitelikler, metin, durum, uyarı. "Uyarılar" sayfası. |
-| Rapor satırları (`specReportRows`) | Rapor motoru hücre içinde satır kaydırmaz. Bu yüzden uzun metinler, `text` sütun genişliğine (`options.textWidth`, mm) göre Helvetica genişlik tablosuyla (`src/pdfdoc.js wrap`) devam satırlarına bölünür. |
+| Rapor satırları (`specReportRows`) | Rapor motoru hücre içinde satır kaydırmaz. Bu yüzden uzun metinler sütun genişliğine göre devam satırlarına bölünür. |
 
 Numaralandırma şöyledir: genel hükümler 1…g, bölümler g+1…, kalemler `bölüm.sıra`, kapanış en sonda.
 
@@ -136,7 +136,7 @@ Numaralandırma şöyledir: genel hükümler 1…g, bölümler g+1…, kalemler 
 ### Dosya türleri
 | Tür | Okuma |
 |---|---|
-| XLSX / XLSM | <!-- geliştirici -->`src/xlsx.js readWorkbook` <!-- /geliştirici -->(yalnız okuma). Tüm sayfalar okunur, sihirbazda sayfa seçilir. Sayısal hücreler sayı olarak alınır; ondalık ayraç kestirimine yalnız metin hücreleri girer. Yüzde sayı biçimli hücreler (yerleşik biçim 9/10 ya da `%` içeren özel biçim; Excel %5'i 0,05 saklar) gösterilen değere çevrilir (`readWorkbook(…, {percentScale: true})` → 5). Biçimi okunamayan 0 < değer < 1 sayısal Fire % / İşçilik % hücresi için uyarı verilir. Diğer biçimler, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur. |
+| XLSX / XLSM | <!-- geliştirici -->`src/xlsx.js readWorkbook` <!-- /geliştirici -->(yalnız okuma). Tüm sayfalar okunur, sihirbazda sayfa seçilir. Sayısal hücreler sayı olarak alınır; ondalık ayraç kestirimine yalnız metin hücreleri girer. Yüzde sayı biçimli hücreler (yerleşik biçim 9/10 ya da `%` içeren özel biçim; Excel %5'i 0,05 saklar) gösterilen değere (5) çevrilir. Biçimi okunamayan 0 < değer < 1 sayısal Fire % / İşçilik % hücresi için uyarı verilir. Diğer biçimler, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur. |
 | PDF | <!-- geliştirici -->`src/prices-pdf.js readPdfTable` <!-- /geliştirici -->(pdf.js metin katmanı; aşağıdaki tablo sezgisi). <!-- geliştirici -->Açma/kapama ve sayfa aralığı yardımcıları `src/pdfimport2.js`'ten gelir (`openPdf`, `closePdf`, `parsePageRange`).<!-- /geliştirici --> |
 | CSV / TXT / TSV | <!-- geliştirici -->`src/prices.js` <!-- /geliştirici -->(ayraç kestirimi, Windows-1254/UTF-8/UTF-16 çözme). Ondalık ipucu ayraçtan alınır: `;` için `,`. |
 
@@ -172,7 +172,7 @@ Numaralandırma şöyledir: genel hükümler 1…g, bölümler g+1…, kalemler 
   - her sütunun üstünde alan seçimi
   - ilk 14 satırın önizlemesi
   - canlı özet: okunacak poz sayısı ve ilk uyarılar
-- **Eşlemeyi hatırlama**: Eşleme, başlık imzasıyla (`mappingSignature`: katlanmış başlık hücreleri) projenin eklenti verisinde saklanır. Aynı düzendeki sonraki dosyada eşleme kendiliğinden uygulanır.
+- **Eşlemeyi hatırlama**: Eşleme projede saklanır ve aynı başlıklı dosyada yeniden önerilir. Aynı düzendeki sonraki dosyada eşleme kendiliğinden uygulanır.
 - **İçe aktarma**: Liste MALIYET fiyat listelerine eklenir. Aynı adlı liste varsa yerine konur ve kimliği korunur, böylece eşlemeler poz numarasıyla korunur. Sonra eşlenmemiş kalemler otomatik eşlenir; elle yapılmış eşlemeler korunur. Yeni para birimleri için kur alanı açılır. Açık MALIYET sekmesi hemen yeniden çizilir (`refreshCostView`).
 
 ### PDF tablo sezgisi (x–y aralık kümelemesi)
@@ -211,6 +211,6 @@ Parametreler `PDF_TABLE_DEFAULTS` içindedir: `yTol`, `wordGap`, `noise`, `block
 - **Tablo yapısı**: Çok sütunlu sayfa düzeni (yan yana iki tablo) ve birleştirilmiş başlık hücreleri sezgiyi şaşırtabilir. Bu durumda sihirbazda başlık satırı ve sütun alanları elle düzeltilir.
 - **Grup başlıkları**: Tek hücreli grup başlığı satırları ("KABLOLAR") tablo dışı sayılır. Kategori bilgisi bu satırlardan alınmaz. Satır aralığı tablo satır adımına eşit olan PDF'lerde büyük harfle yazılmış gerçek bir kaydırılmış tanım satırı grup başlığı sanılıp atlanabilir; küçük harfli ya da numarasız karışık harfli bir grup başlığı ise kaydırılmış hücre sanılabilir. Bu durumda sihirbaz önizlemesinden denetlenmelidir.
 - **XLSX**: Okuyucu en küçük alt kümedir. Paylaşılan dizgi, satır içi dizgi, sayı ve mantıksal hücreler okunur; tarih biçimi yorumlanmaz.
-- **Katalog tahmini**: Yalnız kablo, MCB, KAK ve ana şalter için yapılır. Tahmin edilen kayıt `catFrom: "tahmin"` olarak işaretlenir ve kesin seçim için KATALOG ile kayıt atanmalıdır. Jenerik kayıtlar tipik değerlerdir.
+- **Katalog tahmini**: Yalnız kablo, MCB, KAK ve ana şalter için yapılır. Tahmin edilen kayıt "tahmin" olarak işaretlenir; kesin seçim için KATALOG ile kayıt atanmalıdır. Jenerik kayıtlar tipik değerlerdir.
 - **Şablon metinleri**: Jeneriktir ve hukuki/sözleşme metni değildir. İdare şartnamesiyle birlikte gözden geçirilmelidir.
-- **Kalıcılık**: Proje eklenti verisi `extData('budget')` (`.vcad`) şunları tutar: seçili şablon, hazırlayan, projeye özel şablonlar ve hatırlanan sütun eşlemeleri. Fiyat listeleri ve eşlemeler MALIYET'in `extData('boqcost')` verisindedir. Şartname bir çizim nesnesi değildir. DXF'e yalnız rapor paftası olarak (RAPORLAR → pafta) girer.
+- **Kalıcılık**: Projede (`.vcad`) saklananlar: seçili şablon, hazırlayan, projeye özel şablonlar ve hatırlanan sütun eşlemeleri. Fiyat listeleri ve eşlemeler MALIYET'in verisindedir. Şartname bir çizim nesnesi değildir. DXF'e yalnız rapor paftası olarak (RAPORLAR → pafta) girer.

@@ -12,7 +12,7 @@
 - **Girdiler:** lamba/LED verisi, LED Lx verisinin By tabanı (B50 medyan, B10 güvenli taraf ya da tüm noktalar), yıllık çalışma süresi [h/yıl], bakım çevrimi (lamba değişimi) [yıl], tekil (anında) değişim, armatür bakım kategorisi (A–F), ortam (çok temiz, temiz, normal, kirli), armatür ve oda yüzeyi temizlik aralıkları [yıl], ışık dağılımı (doğrudan, doğrudan/dolaylı, dolaylı), oda indeksi k, sabit aydınlık düzeyi kontrolü ve sürücünün akıdan bağımsız güç payı p0.
 - **Çıktılar:** LLMF, LSF, LMF, RSMF, MF ve tasarım MF'si (iki haneye **aşağı** yuvarlanır). Ayrıca FC, MF(τ) eğrisi (temizlik sonrası testere dişi) ve uyarılar gösterilir. Uyarılar veri aralığı dışına çıkma, karışık By verisi ve doğrulanmamış tablo durumlarını kapsar.
 - **Tablolar (JSON)…** düzenleyicisi tabloyu metin olarak gösterir. Düğmeler: Doğrula, Projeye kaydet (geçersiz JSON kaydedilmez), Dosyadan yükle, Dışa aktar (`bakim-tablolari.json`), Örneğe dön.
-- **Saklama:** proje verisinde `ext.maint` = `{tables, input, last, report}`. Bu veri .vcad ve tarayıcı deposunda tutulur. DXF'e yazılmaz, çünkü MF bir çizim nesnesi değildir.
+- **Saklama:** tablolar, girdiler ve son sonuç projede saklanır. Bu veri .vcad ve tarayıcı deposunda tutulur. DXF'e yazılmaz, çünkü MF bir çizim nesnesi değildir.
 - **Rapor:** “Son uygulanan hesabı elektrik hesap raporuna ekle” işaretliyse son hesap “Ek hesaplar” bölümüne yazılır. Yazılanlar: bağıntı, bileşenler, FC, tablo etiketi ve doğrulama durumu. Rapor metni yalnız PDF yazı tipinde (Helvetica + Symbol) karşılığı olan karakterleri kullanır; integral işareti yerine “çevrim boyunca zaman ortalaması” yazılır.
 
 ## Model ve bağıntılar

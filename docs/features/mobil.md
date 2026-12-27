@@ -6,7 +6,7 @@ Bu birim üç şey yapar:
 
 1. Dosya açılmadan **önce**, dosya boyutu, türü ve cihaz bilgisinden tahmini bellek gereksinimini hesaplar. Sonucu üç
    kademeli uyarıyla bildirir: bilgi, uyarı, kritik. Kritik kademede açılış onay ister.
-2. Ayrıştırma bitince ayrıştırıcı işçisini **sonlandırır**. libredwg WASM belleği büyür ama küçülmez. İşçi yaşadıkça
+2. Dosya okunduktan sonra okuyucuyu **kapatır** ve belleğini geri verir. İşçi yaşadıkça
    dosyanın onlarca katı bellek uygulama kapanana dek tutulur. İşçi sonlanınca bu bellek geri verilir.
 3. Ayrıştırmadan sonra gerçek nesne sayısıyla kararı yeniler. Gerekirse **düşük bellek profilini** uygular.
 
@@ -25,11 +25,11 @@ Telefon görüntüleme, ölçme ve yorum içindir (plan §4). Büyük dosyada uy
 
 | Komut | Ne yapar |
 |---|---|
-| `BELLEKBUTCE` / `MEMBUDGET` | Cihaz belleğini, bütçeyi ve kaynağını gösterir. Son açılışın kararını, ayrıştırıcı işçisinin durumunu ve kaç kez sonlandırıldığını gösterir. Ölçüm satırını üretir (aşağıda). Menüde "Bellek bütçesi…". |
+| `BELLEKBUTCE` / `MEMBUDGET` | Cihaz belleğini, bütçeyi ve kaynağını gösterir. Son açılışın kararını, dosya okuyucusunun durumunu ve kaç kez sonlandırıldığını gösterir. Ölçüm satırını üretir (aşağıda). Menüde "Bellek bütçesi…". |
 
 | Değişken | Değer |
 |---|---|
-| `MOBILBELLEK` | 0 kapalı (uyarı yok, işçi sonlandırılmaz, eski davranış). 1 otomatik (varsayılan): cihaza ve dosyaya göre. 2 her zaman düşük bellek profili. Kullanıcı tercihidir, tarayıcıda saklanır. |
+| `MOBILBELLEK` | 0 kapalı (uyarı yok, okuyucu kapatılmaz). 1 otomatik (varsayılan): cihaza ve dosyaya göre. 2 her zaman düşük bellek profili. Kullanıcı tercihidir, tarayıcıda saklanır. |
 
 ## Karar tablosu
 
@@ -97,7 +97,7 @@ Uyarı ve kritik kademede ya da `MOBILBELLEK=2` iken uygulanır:
 
 | Önlem | Ayrıntı |
 |---|---|
-| Ayrıştırıcıyı sonlandırma | Ayrıştırma sonrası işçi kapatılır. Telefonda her kademede, masaüstünde yalnız düşük bellek profilinde uygulanır. |
+| Ayrıştırıcıyı sonlandırma | Okuma bitince okuyucu kapatılır. Telefonda her kademede, masaüstünde yalnız düşük bellek profilinde uygulanır. |
 | Önden yükleme yok | Telefonda ayrıştırıcı uygulama açılırken önden yüklenmez (≈ 56 MB). Kullanıcı hiç dosya açmasa bu bellek boşa tutulurdu. |
 | Tuval piksel oranı sınırı | Uyarı kademesinde en çok 2, kritik kademede en çok 1,5. 3× ekranda bu sınır tuval tamponlarını yarıdan fazla küçültür. |
 | Öneri | Telefonda düzenleme ve ağır hesaplar (3B, ışık, ağ) için masaüstü sürümü önerilir. |

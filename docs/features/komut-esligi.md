@@ -18,7 +18,7 @@ Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komu
 
 ## Komut tablosu
 
-Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi var. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
+Durum: **tam** — istem sırası ve seçenekler karşılandı. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
 
 İstemler AutoCAD'in İngilizce metniyle verilmiştir. `→` sonraki istem demektir.
 

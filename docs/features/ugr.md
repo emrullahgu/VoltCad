@@ -12,7 +12,7 @@ Kod:
 - `src/ext-api.js` (`// ---- d2y/ugr ----` bloğu): `registerUgrBackground` / `ugrBackground` kancası. Geçerli `RADYOZITE` çözümü varsa gözdeki dolaylı aydınlık düzeyini buradan verir.
 - `tests/ugr.test.js`: analitik ve yapısal testler.
 
-Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `illum.md`) okunur. Yeni dosya yükleme UGR diyaloglarında yoktur; tipler FOTOMETRİ diyaloğunda eklenir.
+Armatür tipleri FOTOMETRİ kitaplığından (bkz. `illum.md`) okunur. Yeni dosya yükleme UGR diyaloglarında yoktur; tipler FOTOMETRİ diyaloğunda eklenir.
 
 ## Komutlar
 
@@ -23,12 +23,12 @@ Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `ill
   - Yansıtma ρ tavan / duvar / zemin, tavan yüksekliği (boş bırakılırsa en yüksek armatür), görüş alanı sınırı ve "FOTOMETRİ bakım faktörünü uygula" (varsayılan kapalı: UGR yeni durum değeriyle verilir).
   - Armatür tipi, montaj yüksekliği, eğim ve dönüş FOTOMETRİ ile aynı kuralla çözülür: ARMATURTIPI → öznitelik → blok eşlemesi → yükselti → tip → genel.
   - Sonuç tablosunda her nokta için en büyük UGR, bu değerin yönü, Lb, Lb kaynağı ve tüm yönlerdeki değerler gösterilir.
-  - "Çizime yaz ve rapora kaydet" `E-AYD-HESAP` katmanına şunları yazar: gözlemci dairesi, en büyük UGR yönünü gösteren çizgi ve "UGR 19,3" yazısı. İşlem tek geri alma adımıdır. Sonuç `extData('ugr').runs` içine kaydedilir (`.vcad` ile saklanır). Çizim nesneleri sıradan CIRCLE / LINE / TEXT olduğu için DXF'te de kalır.
+  - "Çizime yaz ve rapora kaydet" `E-AYD-HESAP` katmanına şunları yazar: gözlemci dairesi, en büyük UGR yönünü gösteren çizgi ve "UGR 19,3" yazısı. İşlem tek geri alma adımıdır. Sonuç `.vcad` ile saklanır. Çizim nesneleri sıradan CIRCLE / LINE / TEXT olduğu için DXF'te de kalır.
 - `UGRTABLO` / `UGRTABLE` / `UGRT`, ayrıca `LUMINANSTABLO` / `PARILTITABLO` / `LUMINANCETABLE`: armatür tipi seçilir ve iki tablo gösterilir:
   - UGR tablosu: 19 oda × 5 yansıtma birleşimi × enine/boyuna. Değerler 1000 lm'ye normalize edilir; istenirse tipin akısına göre düzeltilir.
   - Parıltı tablosu: C0…C315 ve γ 45…85°. Kullanıcı bir parıltı sınırı girerse γ ≥ 65° değerleri denetlenir ve aşan hücreler işaretlenir.
   - "UGR tablosu CSV" ve "Parıltı tablosu CSV": `;` ayraçlı, ondalık virgüllü (Excel TR) dışa aktarma.
-  - "Rapora kaydet": tablo `extData('ugr').tables` içine kaydedilir ve elektrik hesap raporunun "Ek hesaplar" bölümünde bir özet olarak (7 oda) yer alır.
+  - "Rapora kaydet": tablo projede saklanır ve elektrik hesap raporunun "Ek hesaplar" bölümünde bir özet olarak (7 oda) yer alır.
 
 ## Model
 
@@ -60,7 +60,7 @@ UGR = 8 · log10[(0,25 / Lb) · Σ L² · ω / p²]
   - Görüş koordinatları: R görüş çizgisi boyunca ileri uzaklık, T yanal uzaklık, H göz düzleminin üstündeki yükseklik.
   - σ = atan(√(T²+H²)/R) ve τ = atan(T/H), ikisi de derece.
   - Doğrulama: H/R = 0,5 için p ≈ 2,86, H/R = 1,0 için p ≈ 7,0 (Luckiesh–Guth verisiyle uyumlu; test vardır).
-  - Kullanıcı kendi H/R × T/R çizelgesini verirse (`positionIndex(..., {table})`) çift doğrusal enterpolasyon yapılır. Çizelge dışındaki kaynak alınmaz.
+  - Kullanıcı kendi H/R × T/R çizelgesini verirse  çift doğrusal enterpolasyon yapılır. Çizelge dışındaki kaynak alınmaz.
 - **Görüş alanı:** görüş çizgisi yataydır. Arkadaki (R ≤ 0) ve göz düzleminde ya da altındaki (H ≤ 0) kaynaklar alınmaz. Seçeneğe bağlı olarak (varsayılan açık) H/R > 1,9 ya da T/R > 3 olan kaynaklar da alınmaz; bu sınır Guth çizelgesinin kapsadığı aralıktır.
 - Σ = 0 ise UGR "<10" gösterilir. CIE ölçeği 10…30 aralığındadır.
 

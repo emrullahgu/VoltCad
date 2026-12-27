@@ -26,7 +26,7 @@ kaydedilir; politika küçük ya da büyük sürüm değiştirirse yeniden sorul
 kayıt vardır); panel CEREZ komutuyla açılır.
 
 VoltCAD bugün analitik ve pazarlama kaydı tutmaz. Bu kategoriler ileride eklenecek özellikler içindir: o özellikler
-`cookieAllowed('analytics')` gibi denetimle izin olmadan çalışmamalıdır.
+izin olmadan çalışmaz.
 
 ## Kabul ve rıza kuralları
 
@@ -49,8 +49,8 @@ Her kayıt metin kimliği, sürüm, içerik özeti (SHA-256), zaman, akış ve d
 | Alan | Anlamı |
 |---|---|
 | `order` | Sipariş numarası (yalnız siparişe özel metinler ve cayma onayı) |
-| `filledHash` | Gösterilen, sipariş alanları doldurulmuş metnin SHA-256 özeti. Sunucu aynı şablon ve siparişle (`fillOrder`) yeniden hesaplayıp karşılaştırabilir; farklı fiyat farklı özet verir |
-| `trHash`, `trFilledHash` | Çeviri gösterildiyse bağlayıcı Türkçe metnin özetleri |
+| Metnin özeti | Gösterilen, sipariş alanları doldurulmuş metnin SHA-256 özeti. Sunucu aynı şablon ve siparişle yeniden hesaplayıp karşılaştırabilir; farklı fiyat farklı özet verir |
+| Türkçe metnin özeti | Çeviri gösterildiyse bağlayıcı Türkçe metnin özetleri |
 
 Cayma hakkı istisnası onayı `waiver` eylemiyle ayrıca kaydedilir: gösterilen ifade, ifadenin özeti (`textHash`), sözleşme
 sürümü, sipariş numarası ve zaman. Dışa aktarılan JSON'da ve kanıtta (`withdrawalWaiver`) yer alır.
@@ -102,7 +102,7 @@ kilidi). Sipariş alanları metne gömülmeden önce Markdown'a kaçışlanır.
 
 - Metinlerin hukuki doğruluğu avukat onayına bağlıdır; `[AVUKAT: …]` işaretli yerler karar bekler.
 - Hesap açma ve ödeme onayları sunucuda doğrulanıp saklanır (`server/src/legal.js`; çeviri dilinde gösterilen cayma ifadesi için
-  `trTextHash`). İsteğe bağlı rızalar sunucuya gönderilmez.
+  ). İsteğe bağlı rızalar sunucuya gönderilmez.
 - Diğer kayıtlar yalnız cihazdadır. Doldurulmuş metinler `GET /billing/orders/:no/documents` ile alınır; e-postayla
   teslim (kalıcı veri saklayıcısı) henüz yok.
 - İngilizce dışındaki arayüz dillerinde İngilizce çeviri gösterilir; bağlayıcı metin Türkçedir.

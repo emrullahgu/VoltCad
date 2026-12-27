@@ -92,7 +92,7 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
    çıkar. Tek düğümlü ve kendine başvurmayan bileşen değerlendirilir; döngü bileşenindeki her hücre `#DÖNGÜ!` olur ve
    hata döngüye bağlı hücrelere yayılır. Döngü yapısaldır (Excel gibi: `EĞER` dalı seçilmese de başvuru döngü sayılır).
    Döngü kırılınca (formül değişince / silinince) hücreler normal hesaplanır.
-4. Yalnız değeri **değişen** formüller için `onValue` çağrılır; ızgara katmanı sonucu bekleyen düzenleme olarak yazar.
+4. Yalnız değeri **değişen** formüller güncellenir (`onValue`); ızgara katmanı sonucu bekleyen düzenleme olarak yazar.
 5. `batch()` içindeki kurma / silmeler tek yeniden hesapla sonuçlanır (yükleme, yapıştırma, aşağı doldurma).
 6. **Büyüyen aralıklar** (aşağı doldurulmuş birikimli toplam `=TOPLA($B$2:B2)`, `…B3`, …): aralık öncülleri kirli
    hücrelerin (sayfa, sütun) kovalarındaki sıralı satır listesinden ikili aramayla bulunur (maliyet aralık alanıyla
@@ -101,8 +101,8 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
    değeri değiştikçe güncellenir. Tek aralıklı `TOPLA` aynı başlangıçlı bir önceki toplamı kaldığı yerden sürdürür
    (soldan katlama aynı sırayla yapıldığından sonuç birebir aynıdır; değeri değişen satırı kapsayan kayıt silinir).
 
-Başarım (Node 24, geliştirme makinesi): 10 000 hücrelik zincirde (`A2=A1+1` …) tek girdi değişikliği ≈ 4–13 ms
-(test sınırı < 50 ms); zincirin toplu kurulması ≈ 20–40 ms; 10 000 hücrenin tek aralığa bağlı olduğu yelpaze < 200 ms.
+<!-- geliştirici -->Başarım (Node 24, geliştirme makinesi): 10 000 hücrelik zincirde (`A2=A1+1` …) tek girdi değişikliği ≈ 4–13 ms
+(test sınırı < 50 ms); zincirin toplu kurulması ≈ 20–40 ms; 10 000 hücrenin tek aralığa bağlı olduğu yelpaze < 200 ms.<!-- /geliştirici -->
 10 000 satırlık birikimli toplamda (`=TOPLA($B$2:Bn)`, ızgara üzerinden) doldurma ≈ 0,4–0,6 s (önce ≈ 12 s), tek
 girdi değişikliği (10 000 formülün tümü değişir) ≈ 0,1–0,2 s (önce ≈ 8–26 s)<!-- geliştirici --> — `tests/formula-fix.test.js`<!-- /geliştirici -->.
 
@@ -191,8 +191,8 @@ tanımları verir.
   kurulum yolları) aynı vektörleri önbelleksiz XLSX'e yazıp CSV'ye dönüştürür ve sonuçları karşılaştırır (yerel ayara
   bağlı metin biçimleri ve hata kodları hariç); kurulu değilse atlanır.<!-- /geliştirici --> Bu makinede LibreOffice kurulu olmadığından
   çalıştırılmadı.
-- `npm test`: ayrıştırıcı / yazıcı gidiş-dönüşü, döngü, 10⁴ zincir başarımı, ızgara katmanı (geri al, yapıştır,
-  aşağı doldur, sıralama, hesap sütunu, kalıcılık), XLSX çıktısı, VERITABLO devre kaynağı, FORMUL ve eklenti işlevleri.
+- <!-- geliştirici -->`npm test`: ayrıştırıcı / yazıcı gidiş-dönüşü, döngü, 10⁴ zincir başarımı, ızgara katmanı (geri al, yapıştır,
+  aşağı doldur, sıralama, hesap sütunu, kalıcılık), XLSX çıktısı, VERITABLO devre kaynağı, FORMUL ve eklenti işlevleri.<!-- /geliştirici -->
 
 ## Varsayımlar ve sınırlar
 

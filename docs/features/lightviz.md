@@ -17,8 +17,8 @@ Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görü
 
 ### Akış
 1. FOTOMETRİ diyaloğunda **Hesapla**: ızgara sonucu <!-- geliştirici -->`registerLightResultHook` ile <!-- /geliştirici -->yayınlanır, lightviz son sonucu proje verisine sıkıştırarak kaydeder.
-2. SAHTERENK / IZOLUKS / FOTOKATI bu son sonucu kullanır. Proje yeniden açıldığında sonuç `extData('lightviz').last` kaydından kurulur. Armatür sahnesi, FOTOMETRİ tip kütüphanesinden (`extData('photometry')`) yeniden hazırlanır; tip silinmişse fotometrik katı ve ince ağ değerlendirmesi kullanılamaz, sahte renk ızgaradan çalışmaya devam eder.
-3. UCS döndürülmüşse hesap UCS eksenlerinde yapılır; çizim nesneleri ve 3B ağlar `rotate(ua)` ile çizime geri döndürülür (FOTOMETRİ ile aynı kural).
+2. SAHTERENK / IZOLUKS / FOTOKATI bu son sonucu kullanır. Proje yeniden açıldığında son sonuç geri gelir. Armatür sahnesi, FOTOMETRİ tip kütüphanesinden yeniden hazırlanır; tip silinmişse fotometrik katı ve ince ağ değerlendirmesi kullanılamaz, sahte renk ızgaradan çalışmaya devam eder.
+3. UCS döndürülmüşse hesap UCS eksenlerinde yapılır; çizim nesneleri ve 3B ağlar çizime geri döndürülür (FOTOMETRİ ile aynı kural).
 
 ## Modüller
 
@@ -36,7 +36,7 @@ Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görü
 ## Model ve bağıntılar
 
 ### Işık dağılım eğrisi (LVK)
-- Fotometri tip C'dir (tip B dosyalar yüklemede çevrilir, bkz. `illum.md`). I(C, γ) çekirdekteki çift doğrusal enterpolasyonla okunur (`intensityC`).
+- Fotometri tip C'dir (tip B dosyalar yüklemede çevrilir, bkz. `illum.md`). I(C, γ) çekirdekteki çift doğrusal enterpolasyonla okunur.
 - **Polar yerleşim (bu yazılımın kabulü):** γ = 0° aşağı (nadir), γ = 180° yukarı. Düzlem çiftinin **ilk** C açısı (C0, C90) **sağ**, ikincisi (C180, C270) **sol** yarıdadır. Nokta: x = ±r·sin γ, y = −r·cos γ, r = I·f / R_maks. Diyagramda “sağ: C0, sol: C180” açıkça yazılır. Sunum EN 13032-2'deki polar diyagram fikrine benzer, ancak biçimi birebir kopyalanmamıştır; madde numarası verilmez.
 - **cd/klm:** göreli fotometride ayrıştırıcı I'yı 1. lamba setinin akısına göre verir (EULUMDAT: I = değer·Φ₁/1000·CFLI). Bu yüzden cd/klm = I·1000/Φ₁. Mutlak fotometride (IES lamba akısı −1) Φ yerine dağılımdan integrallenen armatür akısı kullanılır: Φ = ∫∫ I(C, γ)·sin γ dγ dC (5° × 1° bölgesel katı açı toplamı). Bu durum etikette “armatür akısına göre” diye yazılır.
 - **cd:** I · (tipin akı ölçeği Φ_kullanıcı/Φ_dosya) · (lamba seti çarpanı). MF ve TILT çarpanı uygulanmaz (diyagram armatürün kendisini gösterir).
@@ -62,7 +62,7 @@ Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görü
 
 ### Fotometrik katı
 - Yerel çerçeve<!-- geliştirici --> (illum.js ile aynı)<!-- /geliştirici -->: +X = C0, +Y = C90, +Z yukarı. ŵ(C, γ) = (sin γ·cos C, sin γ·sin C, −cos γ), yüzey noktası r·ŵ, r = I(C, γ)/I_maks. Ağ 5° × 5°'dir; C dikişi yinelenir.
-- Dünyaya yerleşim: p = konum + ölçek · R_dünya · (x, s·y, z). R_dünya = Rz(ua) · R, R <!-- geliştirici -->illum.js `poseMatrix` <!-- /geliştirici -->duruşudur (dönüş, eğim, yanal eğim). Aynalı eklemede s = −1. Bu yerleşimin `localAngles` ile tutarlılığı testle denetlenir: yerel (C, γ) → dünya → (C, γ).
+- Dünyaya yerleşim: p = konum + ölçek · R_dünya · (x, s·y, z). R_dünya = Rz(ua) · R, R <!-- geliştirici -->illum.js `poseMatrix` <!-- /geliştirici -->duruşudur (dönüş, eğim, yanal eğim). Aynalı eklemede s = −1. 
 - Ölçek: I_maks yönü “solidSize” metre (varsayılan 0,5 m) uzunlukta çizilir. Renk inferno paletinde I/I_maks'a göredir.
 - three.js `IESSpotLight` kullanılmaz (yalnız WebGPU'da çalışır); katı yalnız görsel ağdır.
 

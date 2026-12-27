@@ -55,8 +55,7 @@ altındadır.<!-- /geliştirici --> <!-- geliştirici -->`node --test` ile doğr
 | `proposal` | Ajan bitti; karar bekleyen öneri var. |
 | `error` | Sağlayıcı hatası. Yeni ileti ya da "Kapat" ile çıkılır. |
 
-Geçişler `nextState(durum, olay)` tablosundadır: `send` → `streaming`; `tool` ↔ `tool_done`; bitişte bekleyen öneri
-varsa `proposal`, yoksa `idle`; son öneri karara bağlanınca (`decide`) `idle`; `undo` durumu değiştirmez; `cancel`
+Geçişler `nextState(durum, olay)` tablosundadır: `send` → `streaming`; `tool` ↔ `tool_done`; bitişte bekleyen öneri varsa `proposal`, yoksa `idle`; son öneri karara bağlanınca (`decide`) `idle`; `undo` durumu değiştirmez; `cancel`
 → `idle`; `error` → `error`.
 
 Kurallar:

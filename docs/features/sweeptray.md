@@ -21,7 +21,7 @@ Dalga 3C birimi **sweeptray**. <!-- geliştirici -->Kaynak: `docs/arastirma/2026
 |---|---|---|
 | `SUPUR` | `SÜPÜR`, `SWEEP` | Kapalı profil(ler) (polyline, daire, elips, bölge) bir yol boyunca süpürülür → VSOLID katı. Yol: çizgi, polyline (yaylı), 3B polyline, yay, daire (kapalı), spline. Seçenekler: profil oturma noktası (ağırlık merkezi / alt orta), burulma (°), son ölçek. Tek geri alma adımı; `DELOBJ` ≠ 0 ise profil silinir, yol korunur. |
 | `TAVATANIM` | `TRAYDEF`, `TAVATANIMLA` | Seçili çizgi / polyline / 3B polyline / yaylara tava etiketi: iç genişlik w ve faydalı yükseklik h (mm), tür (delikli, merdiven, tel, kapalı kanal), ad, isteğe bağlı tavaya özel doluluk sınırı, isteğe bağlı taban kotu. "Etiketi kaldır" ile silinir. Tek geri alma adımı. |
-| `TAVA3B` | `TRAY3D`, `TRAYROUTE`, `TAVAGUZERGAH` | Ağ özeti (parça, kenar, toplam boy, dirsek / T / uç sayısı, bağlantısız grup, boyut değişen düğüm). Tüm devreler ve tali pano beslemeleri listelenir; işaretlenenler tava ağı üzerinden güzergâhlanır. Kablo dış çapı girilebilir (boşsa tahmin). "Devrelere yaz" 3B boyu pano cetveline yazar (devre `L`, besleme `feeder.L`); "Güzergâhları çiz" güzergâhları `VC-KABLO3B` katmanına 3B polyline olarak çizer. |
+| `TAVA3B` | `TRAY3D`, `TRAYROUTE`, `TAVAGUZERGAH` | Ağ özeti (parça, kenar, toplam boy, dirsek / T / uç sayısı, bağlantısız grup, boyut değişen düğüm). Tüm devreler ve tali pano beslemeleri listelenir; işaretlenenler tava ağı üzerinden güzergâhlanır. Kablo dış çapı girilebilir (boşsa tahmin). "Devrelere yaz" 3B boyu pano cetveline yazar (devre ve besleme L değeri); "Güzergâhları çiz" güzergâhları `VC-KABLO3B` katmanına 3B polyline olarak çizer. |
 | `TAVADOLULUK` | `TRAYFILL` | Kablo geçen her ağ kenarı için doluluk tablosu (tava, w×h, kablo sayısı, Σ alan, faydalı alan, doluluk, sınır, "Seç"); uyarı eşiği, proje sınırı ve faydalı oran düzenlenir. Sonuç 3B görünümde renklenir (sınır aşıldı kırmızı, uyarı sarı). |
 
 Menüde SUPUR `Çiz → 3B modelleme`, tava komutları `Elektrik → Tesisat ve linye` altındadır. Bulgular KURALDENETIM / MESAJLAR paletinde `tray3d` paketiyle görünür.
@@ -68,13 +68,13 @@ dörtgenlerdeki katlanma hacim hatası birinci mertebede birbirini götürür (9
 scale?}}` biçimindedir. Bu yalnız kayıttır, parametrik yeniden hesap yapılmaz. DXF'te diğer katılar gibi POLYFACE + `_vsolid`
 işaretiyle yazılır (`src/ext/solid3d.js`).
 
-**Uyarılar ve hatalar.** Yol geri dönüyorsa (180° köşe) ya da tek köşede dönüş `maxTurnDeg`'i (150°) aşıyorsa hata verilir.
+**Uyarılar ve hatalar.** Yol geri dönüyorsa (180° köşe) ya da tek köşede dönüş 150°'yi aşıyorsa hata verilir.
 Dar büküm (bir profil köşesinin parça doğrultusundaki izdüşümü baştan sona azalıyorsa) "katı kendini kesebilir" uyarısı
 verir. Geçersiz profil (alan sıfır) de hatadır.
 
 ## 3B kablo tavası ağı
 
-**Tava parçası.** `_tray` etiketli LINE, LWPOLYLINE, 2B POLYLINE, POLYLINE3D ya da ARC nesnesidir. Çizgi tava **tabanının
+**Tava parçası.** TAVATANIM ile etiketlenen LINE, LWPOLYLINE, 2B POLYLINE, POLYLINE3D ya da ARC nesnesidir. Çizgi tava **tabanının
 eksenidir**, yükseklik taban kotudur (LWPOLYLINE `elevation`, LINE / 3B polyline nokta Z'si). Etiket:
 `{w, h (mm), kind: tava|merdiven|tel|kanal, name, fill (kesir; boş: proje sınırı)}`.
 
@@ -108,8 +108,7 @@ eksenidir**, yükseklik taban kotudur (LWPOLYLINE `elevation`, LINE / 3B polylin
 - *Besleme*: üst pano → tali pano.
 - Pano / yük noktası ekleme noktasıdır; "Pano kotu +" ve "Yük kotu +" (m) Z'ye eklenir.
 
-**Cetvel boyu (ΔU girdisi).** L = boy × (mm/birim) / 1000 × (1 + rezerv/100) + ek boy, 0,1 m'ye yuvarlanır (`syncPanel` ile
-aynı). "Devrelere yaz" devre satırının `L` alanını ve tali panonun `feeder.L` alanını değiştirir. Mevcut gerilim düşümü hesabı
+**Cetvel boyu (ΔU girdisi).** L = boy × (mm/birim) / 1000 × (1 + rezerv/100) + ek boy, 0,1 m'ye yuvarlanır . "Devrelere yaz" devre satırının `L` alanını ve tali panonun besleme boyunu değiştirir. Mevcut gerilim düşümü hesabı
 (`panel.js computeProject` → `calc.js voltageDrop`; IEC 60364-5-52 madde 525) bu boyu kullanır. Panonun "güzergâh payı / düşey
 pay" alanları bu boya **eklenmez**: 3B boy düşey inişleri zaten içerir. Yazma tek geri alma adımıdır; geri almada yalnız hâlâ
 yazılan değerde duran alanlar eski değerine döner (aradaki elle düzenleme korunur).
@@ -129,7 +128,7 @@ Kablo geçen her ağ kenarı için:
   ve sınır kullanabilir. Tavaya özel sınır TAVATANIM ile verilir.
 
 **Kablo dış çapı.** Üretici verisi kullanıcıdan gelir (TAVA3B "Çap" alanı). Boşsa kablo adından ("NYY 4x16", "NYM 3x2,5",
-"3x95+50", "4x(1x240)") **tahmin** edilir (`estimateCableOd`; TAVA.CAP bilgisi):
+"3x95+50", "4x(1x240)") **tahmin** edilir ( TAVA.CAP bilgisi):
 
 - iletken d_c = 1,08·√(4S/π) (örgü boşluk payı, kabul);
 - yalıtım tᵢ ≈ 0,7 + 0,1·√S mm (0,6/1 kV PVC/XLPE için kendi yaklaşımımız; IEC 60502-1 yalıtım kalınlıklarıyla doğrulanmalı);
@@ -150,12 +149,12 @@ Tahmin gerçek çapı genellikle biraz büyük verir (doluluk için güvenli yan
 | `TAVA.BOY` | warning | Cetvel L ile 3B boy farkı > max(0,5 m; %5) — "Devrelere yaz" yapılmamış |
 | `TAVA.CAP` | info | Kablo dış çapı tahmini |
 
-Paket çizimden (`_tray` etiketli parçalar) ve belge durumundan okur; proje değişmez. Seçili kablo yoksa bulgu üretilmez.
+Paket çizimden (tava parçaları) ve belge durumundan okur; proje değişmez. Seçili kablo yoksa bulgu üretilmez.
 Doluluk bulgusu tava nesnesine (UID) bağlıdır, devre bulguları pano / devreye.
 
 ## Kalıcılık
 
-- **Tava etiketi** nesnenin `_tray` alanındadır. `.vcad`'de nesneyle saklanır. DXF 2004'te VOLTCAD XDATA'sına
+- **Tava etiketi** nesneyle saklanır. `.vcad`'de nesneyle saklanır. DXF 2004'te VOLTCAD XDATA'sına
   `"w=300;h=60;k=tava;n=T1;f=0.5"` biçiminde yazılır ve okunur (`registerXdataField`).
 - **Ayarlar ve kablo seçimi** `.vcad` belge verisi `tray3d`'dedir: `{v: 1, settings, sel: {anahtar: {on, od?}}, unitMm}`
   (`registerNativeHook`). Varsayılan ayar ve boş seçim yazılmaz.

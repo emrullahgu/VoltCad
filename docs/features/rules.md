@@ -31,7 +31,7 @@ Testler: `tests/rules.test.js`, `tests/rules-ext.test.js`.
 Menü: **Elektrik → Kural ve denetim** altında Kural denetimi, Mesajlar paleti ve Kural paketleri vardır.
 
 Sistem değişkeni:
-- `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (commit, geri al, yinele) 600 ms sonra yeniden denetim yapılır (son denetim 0,3 sn'den uzun sürdüyse daha geç, en çok 15 sn). Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
+- `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (geri al ve yinele dahil) 600 ms sonra yeniden denetim yapılır (son denetim 0,3 sn'den uzun sürdüyse daha geç, en çok 15 sn). Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
 - Çizim ya da proje girdisi son denetimden sonra değiştiyse palette "bulgular eski" uyarısı ve sekme adında "…" görünür; "tüm kurallar sağlanıyor" yazılmaz. `RULELIVE` 0 iken uyarı siz yeniden denetleyene dek kalır. CSV, eskiyse yeniden denetlenen bulgularla yazılır. Yeni açılan çizim denetlenene dek "Henüz denetlenmedi" yazar.
 - `SETVAR` ve LISP `(getvar "RULELIVE")` / `(setvar "RULELIVE" 0)` ile de okunur ve yazılır.
 
@@ -52,7 +52,7 @@ Sistem değişkeni:
 
 ## Bulgu şeması
 
-Bulgular tek şemada tutulur:
+<!-- geliştirici -->Bulgular tek şemada tutulur:<!-- /geliştirici -->
 
 ```text
 {
@@ -95,13 +95,13 @@ Aynı sorun yeniden denetlendiğinde aynı kimliği alır. Yok sayma listesi bu 
 
 ## Kural paketleri ve facet modeli
 
-Paket yapısı:
+<!-- geliştirici -->Paket yapısı:<!-- /geliştirici -->
 
 ```text
 {id, name, version?, desc?, source?, enabled?, rules: [Kural]}
 ```
 
-Kural yapısı:
+<!-- geliştirici -->Kural yapısı:<!-- /geliştirici -->
 
 ```text
 {code, scope, severity, title?, clause?, fix?, fixCmd?, enabled?,
@@ -179,7 +179,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 
 <!-- geliştirici -->Satır kuralları `src/rules/panel-rows.js` içindedir.<!-- /geliştirici -->
 
-<!-- geliştirici -->`panel.js rowIssues` artık bu listeyi kullanan bir bağdaştırıcıdır.<!-- /geliştirici --> Çıktısı öncekiyle birebir aynıdır: aynı `{kind, text, warn?}` dizisi, aynı sıra. <!-- geliştirici -->Bu durum `tests/rules.test.js` içinde eski işlevin kopyasıyla karşılaştırılarak doğrulanır (rastgele 240 satır + fikstür projesi).<!-- /geliştirici --> Pano cetveli, rapor (`elreport.js`) ve tesisat denetimi (`autocircuit.js`) değişmeden aynı denetimleri kullanır.
+<!-- geliştirici -->`panel.js rowIssues` artık bu listeyi kullanan bir bağdaştırıcıdır.<!-- /geliştirici --> <!-- geliştirici -->Çıktısı öncekiyle birebir aynıdır: aynı `{kind, text, warn?}` dizisi, aynı sıra.<!-- /geliştirici --> <!-- geliştirici -->Bu durum `tests/rules.test.js` içinde eski işlevin kopyasıyla karşılaştırılarak doğrulanır (rastgele 240 satır + fikstür projesi).<!-- /geliştirici --> Pano cetveli, rapor (`elreport.js`) ve tesisat denetimi (`autocircuit.js`) değişmeden aynı denetimleri kullanır.
 
 | Kod | Şiddet | Koşul | Madde |
 |---|---|---|---|
@@ -224,7 +224,7 @@ Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
   - Koşul: Zs·Ia ≤ U0.
 - **Seçicilik:** alt cihazın ani açma üst sınırı, üst cihazın ani açma alt sınırından küçük olmalıdır. Kesin karar için üretici seçicilik tablosu gerekir; bulgu bu nedenle `info` düzeyindedir.
 
-**Besleme döngüsü.** Döngü varsa `computeProject` hata verir. Bu durumda motor döngüdeki panoları ve doğrudan alt panolarını dışarıda bırakıp kalan panoları yine denetler. `PNL.CALC` bulgusu hangi panoların atlandığını söyler.
+**Besleme döngüsü.** Döngü varsa pano hesabı hata verir. Bu durumda motor döngüdeki panoları ve doğrudan alt panolarını dışarıda bırakıp kalan panoları yine denetler. `PNL.CALC` bulgusu hangi panoların atlandığını söyler.
 
 ### `net`: bağlantı grafiği (source `net`)
 
@@ -246,12 +246,12 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. <!-- geliştirici -->Bu 
 
 ## Kalıcılık
 
-- <!-- geliştirici -->**.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`.<!-- /geliştirici --> Boşsa yazılmaz.
+- <!-- geliştirici -->**.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`.<!-- /geliştirici -->**.vcad:** yok sayılan bulgular, kapatılan paket ve kurallar ile kullanıcı paketleri çizimle saklanır. Boşsa yazılmaz.
 - **Pano projesi:** nesneye bağlı olmayan (UID'siz) yok saymalar pano projesinin eklenti verisine de yazılır (`project.ext.rules.ignored`). Böylece tarayıcıda saklanan proje ve proje dosyası bu yok saymaları taşır. Değerlendirmede iki depo birleştirilir.
 - **DXF:** nesneye bağlı yok saymalar, nesnenin VOLTCAD XDATA'sına `_ruleIgn` alanı olarak yazılır (`registerXdataField`).
   - Değer: `;` ile ayrılmış bulgu kimlikleri, en çok 250 karakter.
   - Yükleme sırasında bu kimlikler nesnenin UID'siyle depoya geri eklenir. UID tembel okunur: alan değeri nesneyle birlikte bekletilir ve durum ilk okunduğunda (yükleme olayı ya da denetim) nesnenin o anki UID'siyle eklenir. Böylece `_uid` alanı (`src/ext/vcad2.js`) `_ruleIgn`'den sonra geri yüklense de kalıcı UID kaydedilir ve yok sayma ikinci DXF gidiş-dönüşünde de korunur.
-  - `DXFUID 0` iken `_ruleIgn` yazılmaz: UID yazılmadığı için yeniden açılışta nesne yeni UID alır ve kayıtlı kimlik hiçbir bulguyla eşleşemez.
+  - `DXFUID 0` iken yok sayma bilgisi yazılmaz: UID yazılmadığı için yeniden açılışta nesne yeni UID alır ve kayıtlı kimlik hiçbir bulguyla eşleşemez.
   - Paket ve kural seçimleri ile kullanıcı paketleri DXF'e yazılmaz; yalnız .vcad'de saklanır. Pano projesi de zaten DXF'te taşınmaz.
 - Paletin şiddet süzgeci ve `RULELIVE` tarayıcıda (`localStorage`) saklanır.
 
@@ -277,7 +277,7 @@ const res = evaluate({ doc, project }, { disabledPacks: new Set(['drawing']) });
 ## Kabuller ve sınırlar
 
 - Canlı denetim her seferinde bütün projeyi yeniden hesaplar: pano hesabı + bağlantı grafiği + nesne taraması. Artımlı değerlendirme yoktur; değişiklikler gecikmeli olarak toplanır (600 ms). Çok büyük çizimlerde `RULELIVE 0` önerilir.
-- Pano projesindeki değişiklikler çizim commit'i üretmez. Pano düzenleyicisinden sonra Denetle düğmesi ya da KURALDENETIM kullanılmalıdır.
+- Pano projesindeki değişiklikler çizim değişikliği sayılmaz. Pano düzenleyicisinden sonra Denetle düğmesi ya da KURALDENETIM kullanılmalıdır.
 - `entity` kapsamı blok tanımlarının içine inmez. Kurallar yalnız model ve pafta nesnelerine uygulanır.
 - Madde numaraları IEC 60364 serisinin yaygın baskılarına göre yazılmıştır. Özellikle IEC 60364-5-53 seçicilik bölümünün numarası baskıya göre değiştiği için madde numarası verilmemiştir. Ulusal ek ve yönetmelik değerleri proje şartnamesine göre doğrulanmalıdır.
 - Gerilim düşümü sınırları İç Tesisler Yönetmeliği değerlerinden gelir (`panel.js` `VD_DEFAULTS` ve `SUPPLY`) ve pano alanlarından değiştirilebilir.

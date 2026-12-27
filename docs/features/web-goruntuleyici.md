@@ -128,7 +128,7 @@ aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
   inceleme çubuğunun altında başlar; geri al / yinele düğmeleri ve iki/üç parmak dokunuşu salt okunur modda yoktur.
 - Android ve iOS'ta dosya seçicinin uzantı süzgeci kaldırılır (sistem .dwg türünü tanımayabilir); seçilen dosya yine denetlenir.
 - Sonu eksik (yarım inmiş) DXF okunabilen bölümüyle açılır ve kapatılana kadar duran bir uyarı gösterilir (`src/dxf/dxfend.js`, `src/ext/openguard.js`). Aynı uyarı karşılaştırma, yayın, içerik alma, standart ve dış referansta okunan dosyalar için de gösterilir.
-- Açma sürerken ikinci istek reddedilir. DWG/DXF işçisi yerinde kayıt için kaynak kopyası oluşturmaz.
+- Açma sürerken ikinci istek reddedilir. <!-- geliştirici -->DWG/DXF işçisi yerinde kayıt için kaynak kopyası oluşturmaz.<!-- /geliştirici -->
   PDF boyutu cihaz bütçesinin dörtte birini aşarsa okumadan önce onay istenir.
 - Açılan türün okuyucusu çevrimdışı önbelleğe istenir. *? → Çevrimdışı kullanım* penceresinde durumu denetleyin.
   Güncelleme sonrası açık çizimi yeniden seçmek gerekir. Başka sekmede *Yenile* denince çizim açık olan sekme kendiliğinden
@@ -138,13 +138,13 @@ aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
 
 ### PDF açma
 
-Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler (commit). Görüntüleyicide PDF *açma*dır: içerik yeni
-bir çizim olarak tek adımda yüklenir (`doc.load`; commit yok), bu yüzden belge koruması delinmez, geri alma adımı ve
+Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler. Görüntüleyicide PDF *açma*dır: içerik yeni
+bir çizim olarak tek adımda yüklenir, bu yüzden belge koruması delinmez, geri alma adımı ve
 işlem günlüğü kaydı oluşmaz. Ekleme noktası, dönme, katman kipi gibi düzenleme seçenekleri sorulmaz; yalnız çok sayfalı
 PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: bozuk, boş, parolası girilmeyen ya da açılamayan PDF'te açık
 çizim olduğu gibi kalır. Sayfa içeriğinin bir bölümü hasarlıysa okunabilen bölüm açılır ve öğelerin eksik olabileceği söylenir.
 
-Ölçek değişince nesneler kopyada büyütülüp `doc.load` ile yeniden yüklenir; bakılan yer ve katman görünürlüğü korunur. Ölçek
+Ölçek değişince nesneler kopyada büyütülüp yeniden yüklenir; bakılan yer ve katman görünürlüğü korunur. Ölçek
 bütün sayfalar için tektir ve saklanmaz (dosya yeniden açılınca 1:1). Yatay ve düşey ölçeği farklı taramalar düzeltilmez.
 
 Telefon, tablet ve 2 GB veya daha az bellek bildiren cihazlarda bir açılışta en çok 32 sayfa ve 150 bin nesne,
@@ -173,9 +173,9 @@ yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağa
 
 ## Gizlilik ve güvenlik
 
-- Ağ: sayfa yalnız kendi kaynağından dosya yükler. CSP `connect-src 'self' data: blob:`; yapay zekâ sağlayıcıları,
-  eklenti depoları, CDN'ler, yerel ağ ve `ws:` yoktur. `eval` yok (`'wasm-unsafe-eval'` yalnız DWG okuyucu
-  WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur (test denetler).
+- <!-- geliştirici -->Ağ: sayfa yalnız kendi kaynağından dosya yükler. CSP `connect-src 'self' data: blob:`; yapay zekâ sağlayıcıları,
+  eklenti depoları, CDN'ler, yerel ağ ve `ws:` yoktur.<!-- /geliştirici --> `eval` yok (`'wasm-unsafe-eval'` yalnız DWG okuyucu
+  WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur .
 - Yerel saklama: tarayıcı görünüm tercihlerini ve uygulama dosyalarını bu cihazda tutabilir. Otomatik kayıt
   (.sv$) eklentisi görüntüleyici paketinde yoktur; uygulama kabuğunun kendi kurtarma kaydı da oluşmaz (belge hiç
   "kaydedilmemiş" olmaz), varsa eskisi başlangıçta silinir ve işlem günlüğü kapalıdır. Bu yüzden görüntüleyiciyi tam düzenleyiciyle aynı kaynakta

@@ -22,7 +22,7 @@ genel yol haritası §4 Dalga 3 (FLATSHOT / kesit). Bu birim, ışın ve yakınl
 
 | Komut / değişken | Takma ad | İşlev |
 |---|---|---|
-| `BVHTEST` | `BVHSINA` | Kurgusal örnek sahnede (20 000 rastgele üçgen, 2000 ışın) işçi üzerinden kurulum ve ışın süresini ölçer. İlk 200 ışını kaba kuvvetle karşılaştırır ve farkı bildirir. Tanı amaçlıdır. |
+| `BVHTEST` | `BVHSINA` | Kurgusal örnek sahnede (20 000 rastgele üçgen, 2000 ışın) arka planda kurulum ve ışın süresini ölçer. İlk 200 ışını kaba kuvvetle karşılaştırır ve farkı bildirir. Tanı amaçlıdır. |
 | `RADBVH` (tamsayı, kayıt defteri) | — | `0` (varsayılan): radyozite kendi BVH'sini kullanır. `1`: radyozite ortak BVH'yi kullanır. Sonuç aynıdır. |
 
 <!-- geliştirici -->

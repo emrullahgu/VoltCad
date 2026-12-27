@@ -50,7 +50,7 @@ Eski sürümlerde SHORTCUTMENU yalnız `0` olabiliyordu. Bu değer bir kez `11`'
 
 Çizim yardımcısı düğmeleri üst çubuktan alttaki durum çubuğuna, komut satırının altına taşındı. Sıra AutoCAD'deki gibidir: koordinatlar, IZGARA, SNAP, DYN, ORTHO, POLAR, OTRACK, OSNAP, LWT, seçim döngüsü, GRUP, çalışma alanı (dişli), H.ÖZ, AÇIK ZEMİN, TEMİZ. En sağda **☰** (özelleştirme) düğmesi vardır.
 
-- **☰** ya da düğme grubunda boş bir yere (ya da koordinatlara) sağ tık: düğme listesi açılır. İşareti kaldırılan düğme gizlenir. Liste açık kalır, birkaç düğme art arda değiştirilebilir. Seçim kalıcıdır (tarayıcı deposu `voltcad.statusbar`). Varsayılan: hepsi görünür.
+- **☰** ya da düğme grubunda boş bir yere (ya da koordinatlara) sağ tık: düğme listesi açılır. İşareti kaldırılan düğme gizlenir. Liste açık kalır, birkaç düğme art arda değiştirilebilir. Seçim kalıcıdır. Varsayılan: hepsi görünür.
 - **OSNAP**'a sağ tık: yakalama türlerinin listesi (uç nokta, orta nokta, merkez, geometrik merkez, düğüm, çeyrek, kesişim, uzantı, ekleme noktası, dik, teğet, en yakın, görünür kesişim, paralel) ve **Nesne yakalama ayarları…**. İşaretli tür açıktır. OSNAP kapalıyken bir tür açılırsa OSNAP da açılır.
 - **POLAR**'a sağ tık: artım açıları ve izleme ayarları. **SNAP**'e sağ tık: PolarSnap / ızgara yakalaması ve ayarlar. **IZGARA** ve **OTRACK**: ayarlar (Ü1.8).
 - **DYN**'e sağ tık: **Dinamik giriş ayarları…**

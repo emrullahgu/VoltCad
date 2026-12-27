@@ -126,7 +126,7 @@ Bu birim ışıkları armatürlerden üretmez. <!-- geliştirici -->Armatür →
 
 ## `.vcad` kalıcılığı ve göç
 
-Sahne `.vcad` dosyasında `docExt.renderscene` altında saklanır (`registerNativeHook`). Boş sahne (kamera, ışık, bağ, malzeme ve ek alanı yok) yazılmaz. DXF ya da DWG açılınca önceki çizimin sahnesi temizlenir.
+Sahne `.vcad` dosyasında saklanır (`registerNativeHook`). Boş sahne (kamera, ışık, bağ, malzeme ve ek alanı yok) yazılmaz. DXF ya da DWG açılınca önceki çizimin sahnesi temizlenir.
 
 Okumada şu adımlar uygulanır:
 
@@ -160,7 +160,7 @@ Sahne yalnız yerel belgeye (`.vcad`) yazılır. Bu birim ağ erişimi yapmaz.
 
 ## Sınırlamalar
 
-- Gökyüzü ortamı (`environment.kind = 'sky'`) yalnız bir seçenek olarak saklanır. Gökyüzü modeli dl-sky birimindedir.
+- Gökyüzü ortamı yalnız bir seçenek olarak saklanır. Gökyüzü modeli dl-sky birimindedir.
 - `materials` alanını `MALZEME` komutu yazar (bkz. [materials](materials.md)); bu birim içeriğini doğrulamaz.
 - Işık listesi diyalogda düzenlenmez; armatürlerden üretimin de arayüz komutu yoktur (bkz. [photolights](photolights.md)).
 - Etkin şiddet doğrusal kabul edilir. Sürücü verimi ve kısmada renk sıcaklığı kayması yok sayılır (SAHNE ile aynı kabul).

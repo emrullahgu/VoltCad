@@ -60,7 +60,7 @@ sorulur. Yedekten açılan çizim yeni belgedir; yedeğin üzerine kaydedilmez.
 
 ## Uzun süren açılış
 
-DWG, DXF ve .vcad ayrıştırması işçide yapılır. 3 sn sonra ilerleme perdesinde **Vazgeç** çıkar (Esc de olur).
+DWG, DXF ve .vcad ayrıştırması arka planda yapılır. 3 sn sonra ilerleme perdesinde **Vazgeç** çıkar (Esc de olur).
 Vazgeçilmezse okuma 180 sn + MB başına 20 sn sonunda durdurulur. Belgeye yerleştirme bu sürenin dışındadır.
 64'ten büyük spline dereceli eğri ya da tarama DWG / DXF'te atlanır ve bildirilir; .vcad projesinde proje açılmaz. Bu sınır,
 bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yüküne yol açmasını önler.
@@ -71,7 +71,7 @@ bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yük�
 * Disk dolu, kota, bağlantı kopması ve dosya boyu sınırı ayrı Türkçe iletiyle bildirilir.
 * Ad değiştirme mümkün değilse (dosya başka programda açık) içerik kopyalanır; kopyalama kesilirse eski içerik geri konur, o da olmazsa önceki sağlam halin yolu yazılır.
 * Otomatik kayıt yazılamazsa bu da bildirilir.
-* IndexedDB'den kurtarılan çizimin eski kaydı yalnız yeni kayıt işlemi tamamlanırsa ve çizim eksiksiz açılmışsa silinir.
+* Otomatik kayıttan kurtarılan çizimin eski kaydı yalnız yeni kayıt işlemi tamamlanırsa ve çizim eksiksiz açılmışsa silinir.
   Kota hatasında ya da eksik okumada eski kopya korunur.
 
 ## Pencere çökerse ya da yanıt vermezse
@@ -100,7 +100,7 @@ bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yük�
 * G4 sıkıştırmalı TIFF'te şerit içindeki hasar anlaşılamaz.
 * LIN ve DXB dosyası açılmaz (program bu türleri içe aktarmaz).
 * .vcad doğrulaması bütün nesne ve eklenti alanlarını kapsamaz. Büyük çizimlerde ana iş parçacığındaki geometri ve belge yükleme sürebilir.
-* Çökme, yanıt vermeme ve Vazgeç pencereleri birim sınamalarıyla denendi; gerçek Electron penceresinde denenmedi.
+<!-- geliştirici -->* Çökme, yanıt vermeme ve Vazgeç pencereleri birim sınamalarıyla denendi; gerçek Electron penceresinde denenmedi.<!-- /geliştirici -->
 
 Sınamalar: `tests/dwg-repair.test.js`, `tests/dxf-repair.test.js`, `tests/drawing-kind.test.js`, `tests/vcad-recover.test.js`, `tests/save-damage.test.js`,
 `tests/crashguard.test.js`, `tests/raster-cut.test.js`, `tests/fuzz-regress.test.js`, `tests/mobile-budget.test.js`,

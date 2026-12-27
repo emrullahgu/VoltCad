@@ -15,7 +15,7 @@ Kod: `src/gcs-adapter.js` (PlaneGCS adaptörü, tembel WASM yükleme) · `src/co
   4. serbest: PlaneGCS DogLeg, yakınsamazsa Levenberg–Marquardt (en az hareket).
   Hiçbiri tam çözmezse yedek çözücü denenir; en düşük artıklı sonuç alınır, hiçbiri iyileştirmezse geometri değişmez.
 - **Referans nesne** (yeni kısıtta yerinde kalan): ilk seçilen; NESNE ÜZERİNDE NOKTA ve ORTA NOKTA'da nesne (nokta nesneye gider); SİMETRİK'te ilk nesne ve simetri çizgisi.
-- Taşıma, döndürme, tutamaç düzenleme vb. her `commit` sonrası kısıtlar eskisi gibi aynı geri alma adımında çözülür.
+- Taşıma, döndürme, tutamaç düzenleme vb. her değişiklikten sonra kısıtlar aynı geri alma adımında çözülür.
 
 ## Kısıt türleri ve komutlar
 Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarıçap, açılar), **LWPOLYLINE / POLYLINE2D** köşeleri (`v<i>`) ve **düz** parçaları (`s<i>`; kapalıda son parça ilk köşeye döner; yaylı parça çizgi kısıtı alamaz), **POINT** ve **INSERT** (konum / ekleme noktası — sembolü çizgiye ya da noktaya bağlamak için).
@@ -84,12 +84,12 @@ Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarı�
 - `(vc:constraint-dof)` → toplam serbestlik derecesi (tamsayı).
 
 ## Kalıcılık
-- **.vcad**: kısıtlar belge alanında (`constraints`; `name`, `expr`, `swap`, polyline `s`/`v<i>` başvuruları dahil) eskisi gibi saklanır; ek veri `docExt.constraints2`: parametre tablosu ve simetri çizgisi başvuruları (UID + model sırası — yüklemede yeni kimliklere eşlenir). Yüklemeden sonra kısıt kimlik sayacı en büyük kimliğe taşınır (eski sürümde yükleme sonrası eklenen kısıt aynı kimliği alabiliyordu).
+- **.vcad**: kısıtlar belge alanında (`constraints`; `name`, `expr`, `swap`, polyline `s`/`v<i>` başvuruları dahil) eskisi gibi saklanır; ek veri: parametre tablosu ve simetri çizgisi başvuruları (UID + model sırası — yüklemede yeni kimliklere eşlenir). Yüklemeden sonra kısıt kimlik sayacı en büyük kimliğe taşınır (eski sürümde yükleme sonrası eklenen kısıt aynı kimliği alabiliyordu).
 - **DXF 2004**: OBJECTS bölümünde kök sözlüğe bağlı **`VOLTCAD_GC` XRECORD**'u (yalnız kısıt ya da parametre varsa yazılır). Grup kodları:
   - `90` biçim sürümü (1);
   - parametre: `300 "PAR"` · `302` ad · `303` ifade (250 karakterlik ardışık parçalar) · `70` birim (0 yok, 1 uzunluk, 2 açı) · `304` açıklama;
   - kısıt: `300 "CON"` · `301` tür · `90` kimlik · `302` ad · `303` ifade parçaları · `40` değer · `71` simetri çapraz eşleme; her başvuru için `305` rol (a/b/m) · `1` nesne UID'si · `91` model sırası · `306` nokta anahtarı · `72` parça (−1 yok); SABİT değerleri `307` anahtar + `41`/`42` (x, y) ya da `43` (r, sa, ea).
-  - Nesneler kalıcı UID ile eşlenir (VOLTCAD XDATA `_uid`, `docs/features/vcad2.md`); DXFUID kapalı yazılmış dosyada model sırası kullanılır. Bulunamayan nesneye başvuran kısıt yüklemede atlanır (konsola yazılır). Türkçe karakterler DXF R2004 `\U+XXXX` kaçışıyla yazılır, okunurken çözülür.
+  - Nesneler kalıcı UID ile eşlenir ( `docs/features/vcad2.md`); DXFUID kapalı yazılmış dosyada model sırası kullanılır. Bulunamayan nesneye başvuran kısıt yüklemede atlanır (konsola yazılır). Türkçe karakterler DXF R2004 `\U+XXXX` kaçışıyla yazılır, okunurken çözülür.
   - AutoCAD bu XRECORD'u yorumlamaz (AutoCAD'in kendi kısıt nesneleri — ACDBASSOCNETWORK — yazılmaz); kısıtlar AutoCAD'de görünmez. Kök sözlükteki tanınmayan XRECORD'ların AutoCAD'de kaydedince korunması beklenir ama bu oturumda **doğrulanmadı**; AutoCAD'de nesne silinir/kopyalanırsa VoltCAD yüklemede eşleşmeyen kısıtları atlar.
 
 ## Sistem değişkenleri
@@ -115,10 +115,10 @@ Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarı�
 - Çizgi (LINE) uçları YUVARLA ile kısalınca uzunluk kısıtı sürer ve çizgiyi eski boyuna uzatır; önce kısıtı kaldırın.
 - Teşhis sayısal türeve dayanır: tekil konumlarda (ör. çakışan iki noktanın tam üstünde, sıfır uzunluklu çizgi) sonuç güvenilmez olabilir.
 - Yerleşik DELCON tıklama aracı simetri çizgisi başvurusunu görmez; bunun için DELCONSTRAINT kullanın.
-- PlaneGCS yüklenemezse (ör. eski tarayıcıda WASM yok) yedek çözücü daha yavaş ve büyük sistemlerde daha az sağlamdır; KISITDURUM diyaloğu yükleme hatasını gösterir.
+- PlaneGCS yüklenemezse (ör. eski tarayıcı) yedek çözücü daha yavaş ve büyük sistemlerde daha az sağlamdır; KISITDURUM diyaloğu yükleme hatasını gösterir.
 
 ## Kaynaklar ve lisanslar
-- FreeCAD PlaneGCS (`src/Mod/Sketcher/App/planegcs`, LGPL-2.1-or-later) — WASM paketi `@salusoft89/planegcs` 1.3.0 (LGPL-2.0-or-later; paket bildirimi) bağımlılık olarak kullanılır, kaynak kopyalanmaz. VoltCAD GPL-3.0-or-later ile uyumludur.
-- SolveSpace (`src/system.cpp`, GPL-3.0-or-later): en az normlu Newton adımı ve "çıkarılınca çözülen kısıt" teşhis fikirleri — kod alınmadı, JavaScript'te yeniden yazıldı.
+- FreeCAD PlaneGCS (`src/Mod/Sketcher/App/planegcs`, LGPL-2.1-or-later) — WASM paketi `@salusoft89/planegcs` 1.3.0 (LGPL-2.0-or-later; paket bildirimi) kullanılır. VoltCAD GPL-3.0-or-later ile uyumludur.
+- SolveSpace (`src/system.cpp`, GPL-3.0-or-later): en az normlu Newton adımı ve "çıkarılınca çözülen kısıt" teşhis fikirleri — kod alınmadı.
 - JSketcher'in adlandırılmış ölçü deposu fikri (lisansı GPL-3 ile uyumsuz kabul edildi): yalnız fikir; parametre tablosu ve ifade dili VoltCAD'in kendi kodudur.
 - AutoCAD komut adları, seçenek harfleri, varsayılan AUTOCONSTRAIN toleransları ve ad önekleri (d, rad, dia, ang) uyumluluk için izlendi; mühendislik standardı içermez.

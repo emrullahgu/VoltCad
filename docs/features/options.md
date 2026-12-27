@@ -62,7 +62,7 @@ Dışa aktarılan dosya `{"format":"voltcad-options","version":1,…}` JSON'dur.
 
 AutoCAD'deki gibi çizim alanını değiştirmez: beyaz zemin için **AÇIK ZEMİN** düğmesi, `VCLIGHTBG` ya da `VCMODELBG`. Eski sürümde kaydedilen profildeki `COLORTHEME` çizim zemini olarak okunur; görünüm değişmez.
 
-<!-- geliştirici -->Geliştirici: renkler `src/ui/theme.css`'teki değişkenlerdedir; açık tema `<html data-theme="light">` ile seçilir (`src/ui/theme.js`: `isLightTheme`, `onThemeChange`).<!-- /geliştirici --> Yazıda `--link`, `--danger`, `--warn`, `--ok`; beyaz yazılı düğmede `--primary` kullanın. Soluk satırda `opacity:max(.55, var(--dim-min))`; grafik yazısında `inkOn(renk, zemin)` (`src/chartink.js`). Tuval (`ctx`) `var()` kabul etmez. <!-- geliştirici -->`tests/r5-tema.test.js` kontrastları ve koda gömülü durum renklerini denetler.<!-- /geliştirici -->
+<!-- geliştirici -->Geliştirici: renkler `src/ui/theme.css`'teki değişkenlerdedir; açık tema `<html data-theme="light">` ile seçilir (`src/ui/theme.js`: `isLightTheme`, `onThemeChange`).<!-- /geliştirici --> <!-- geliştirici -->Yazıda `--link`, `--danger`, `--warn`, `--ok`; beyaz yazılı düğmede `--primary` kullanın.<!-- /geliştirici --> Soluk satırda `opacity:max(.55, var(--dim-min))`; grafik yazısında `inkOn(renk, zemin)` (`src/chartink.js`). <!-- geliştirici -->Tuval (`ctx`) `var()` kabul etmez.<!-- /geliştirici --> <!-- geliştirici -->`tests/r5-tema.test.js` kontrastları ve koda gömülü durum renklerini denetler.<!-- /geliştirici -->
 
 ## Sınırlar
 
