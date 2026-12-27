@@ -214,7 +214,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.NOMAIN` | error | talep akımı için uygun ana şalter anma akımı yok | IEC 60364-4-43 433.1 |
 | `PNL.FEEDUNK` | unchecked | kök panonun besleme kablosunda Iz′ bilinmiyor | IEC 60364-5-52 523 |
 | `PNL.FEEDVD` | error | kök panonun besleme %e değeri pano sınırını aşıyor | IEC 60364-5-52 525 |
-| `PNL.TRAFO` / `PNL.TRAFOQ` | error / unchecked | proje trafosunun beslediği panoların talebi Sr değerini aşıyor: aktif güçle kesin / yalnız görünür güçle (kompanzasyona bağlı) ya da paralel kaynaklardan birinin gücü bilinmiyor | IEC 60364-1 311 |
+| `PNL.TRAFO` / `PNL.TRAFOQ` | error / unchecked | proje trafosunun beslediği panoların talebi Sr değerini aşıyor: aktif güçle kesin / yalnız görünür güçle (kompanzasyona bağlı) ya da paralel kaynaklardan birinin gücü bilinmiyor. Ağ modelinde ek kaynak ya da kuplaj varsa hesaba katılan her işletme modunda da bakılır, ağır olan mod adıyla yazılır | IEC 60364-1 311 |
 | `PNL.CALC` | error | pano hesabı yapılamadı (ör. besleme döngüsü) | — |
 
 Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
