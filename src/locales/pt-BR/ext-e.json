@@ -629,7 +629,7 @@
   "adsız": "sem nome",
   "Tel numaralama (TELNUM)": "Numeração de fios (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{n} sinais · {n2} fios. Tokens: {N} contador, {n} subcontador, {POT} potencial, {S} folha, {C} coluna, {R} linha.",
-  "Şema": "Diagrama",
+  "numaralama\u0004Şema": "Esquema de numeração",
   "Biçim": "Formato",
   "Adsız biçimi": "Formato sem nome",
   "Başlangıç": "Início",

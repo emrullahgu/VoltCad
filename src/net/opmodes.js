@@ -78,7 +78,7 @@ export function topology(M, mode = NORMAL_MODE) {
   // kilitli şalter: durumu modla değiştirilemez
   for (const [id, v] of Object.entries(mode.sw || {})) {
     const s = M.switches.get(id);
-    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? t('açılıyor') : t('kapatılıyor')}`, [id]);
+    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? tc('şalter', 'açılıyor') : tc('şalter', 'kapatılıyor')}`, [id]);
   }
   // adalar
   const islandOf = new Map(), islands = [];

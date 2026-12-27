@@ -126,7 +126,7 @@ function pickTool(ed, mode) {
     toggle(b);
     done++;
     const s = S.sim;
-    ed.app.message?.(t('{node} {state} — açık {n} şalter, enerjisiz: {off}', { node: nodeLabel(G, b), state: S.open.has(b) ? t('AÇILDI') : t('kapatıldı'), n: S.open.size, off: s ? t('{n} yük sembolü, {circuits} devre, {kW}', { n: s.deenergized.n, circuits: s.deenergized.circuits.length, kW: kw(s.deenergized.kW) }) : t('yok') }));
+    ed.app.message?.(t('{node} {state} — açık {n} şalter, enerjisiz: {off}', { node: nodeLabel(G, b), state: S.open.has(b) ? tc('şalter', 'AÇILDI') : tc('şalter', 'kapatıldı'), n: S.open.size, off: s ? t('{n} yük sembolü, {circuits} devre, {kW}', { n: s.deenergized.n, circuits: s.deenergized.circuits.length, kW: kw(s.deenergized.kW) }) : t('yok') }));
   };
   const tool = {
     picking: true,
@@ -292,7 +292,7 @@ async function impactDialog() {
         : h('div', { class: 'muted', style: 'font-size:12px' }, t('Etkilenen devre yok.')),
       h('p', { class: 'note' }, t('kW: bağlı (kurulu) güç; devrenin çizimde sembolü varsa ΣGUC × adet, yoksa pano cetvelindeki P. Eşzamanlılık uygulanmaz. Turuncu: enerjisi kesilecek nesneler, mavi: seçilen eleman. Çizim değişmez.')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        b && b !== SRC ? h('button', { class: 'btn' + (S.open.has(b) ? ' danger' : ''), type: 'button', title: t('Simülasyonda bu şalteri aç / kapat (yalnız kaplama)'), onclick: () => { toggle(b); end(); H.toast(t('{node} {state} (simülasyon)', { node: nodeLabel(G, b), state: S.open.has(b) ? t('açıldı') : t('kapatıldı') })); } }, S.open.has(b) ? t('Şalteri kapat') : t('Şalteri aç')) : '',
+        b && b !== SRC ? h('button', { class: 'btn' + (S.open.has(b) ? ' danger' : ''), type: 'button', title: t('Simülasyonda bu şalteri aç / kapat (yalnız kaplama)'), onclick: () => { toggle(b); end(); H.toast(t('{node} {state} (simülasyon)', { node: nodeLabel(G, b), state: S.open.has(b) ? tc('şalter', 'açıldı') : tc('şalter', 'kapatıldı') })); } }, S.open.has(b) ? t('Şalteri kapat') : t('Şalteri aç')) : '',
         h('button', { class: 'btn', type: 'button', disabled: !liveIds(A.refs).length, onclick: () => { end(); selectRefs(A.refs, t('{label} etkisi', { label })); } }, t('Seç / göster')),
         h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_etki.csv`, impactCsv(G, { title: tOut('Etki analizi: {label}', { label }), summary: R.alreadyOff ? R.total : A, path: R.path, open: [...S.open] })) }, t('CSV')),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, t('Şalter listesi')),
@@ -324,7 +324,7 @@ async function listDialog() {
         h('td', { class: 'n' }, String(L.n)),
         h('td', { style: 'white-space:nowrap;width:1%' },
           h('button', { class: 'btn small', type: 'button', onclick: () => { end(); showImpact(key); } }, t('Etki')), ' ',
-          h('button', { class: 'btn small' + (isOpen ? ' danger' : ''), type: 'button', onclick: () => { toggle(key); reopen(); } }, isOpen ? t('Kapat') : t('Aç'))));
+          h('button', { class: 'btn small' + (isOpen ? ' danger' : ''), type: 'button', onclick: () => { toggle(key); reopen(); } }, isOpen ? tc('şalter', 'Kapat') : tc('şalter', 'Aç'))));
     });
     const sim = S.sim;
     f.append(
@@ -339,7 +339,7 @@ async function listDialog() {
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(issuesDialog); } }, t('Bulgular ({errors}, {warnings})', { errors: tn('{n} hata', cnt.error), warnings: tn('{n} uyarı', cnt.warning) })),
         sim ? h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_salter_simulasyonu.csv`, impactCsv(G, { title: tOut('Şalteri aç simülasyonu — enerjisiz kalanlar'), summary: sim.deenergized, open: [...S.open] })) }, t('Simülasyon CSV')) : '',
         sim ? h('button', { class: 'btn', type: 'button', disabled: !liveIds(sim.deenergized.refs).length, onclick: () => { end(); selectRefs(sim.deenergized.refs, t('enerjisiz kalanlar')); } }, t('Enerjisizleri seç')) : '',
-        S.open.size ? h('button', { class: 'btn', type: 'button', onclick: () => { S.open.clear(); refresh(); reopen(); } }, t('Tümünü kapat')) : '',
+        S.open.size ? h('button', { class: 'btn', type: 'button', onclick: () => { S.open.clear(); refresh(); reopen(); } }, tc('şalter', 'Tümünü kapat')) : '',
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));
   });

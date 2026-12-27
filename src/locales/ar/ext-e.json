@@ -765,7 +765,7 @@
   "adsız": "بدون اسم",
   "Tel numaralama (TELNUM)": "ترقيم الأسلاك (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{n} إشارات · {n2} أسلاك. الرموز: {N} العدّاد، {n} العدّاد الفرعي، {POT} الجهد الكامن، {S} الورقة، {C} العمود، {R} الصف.",
-  "Şema": "المخطط",
+  "numaralama\u0004Şema": "نظام الترقيم",
   "Biçim": "الصيغة",
   "Adsız biçimi": "صيغة غير المسمّاة",
   "Başlangıç": "البداية",

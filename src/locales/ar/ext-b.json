@@ -1331,7 +1331,7 @@
   " — {n} boşluk köprülendi (HPGAPTOL = {tol})": {
     "zero": " — جُسِّرت {n} فجوة (HPGAPTOL = {tol})",
     "one": " — جُسِّرت فجوة واحدة {n} (HPGAPTOL = {tol})",
-    "two": " — جُسِّرت فجوتان {n} (HPGAPTOL = {tol})",
+    "two": " — جُسِّرت فجوتان ({n}) (HPGAPTOL = {tol})",
     "few": " — جُسِّرت {n} فجوات (HPGAPTOL = {tol})",
     "many": " — جُسِّرت {n} فجوةً (HPGAPTOL = {tol})",
     "other": " — جُسِّرت {n} فجوة (HPGAPTOL = {tol})"

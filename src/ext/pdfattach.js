@@ -18,7 +18,7 @@ import { fileOf, isRaster, clipOn, clipInverted, clipPixels, imgU, imgV, imgOrig
 import { rebuildImages } from '../raster/store.js';
 import { rasterState } from '../raster/state.js';
 import { unitToMeter } from '../calc.js';
-import { t, tn, parseNum } from '../i18n.js';
+import { t, tn, tc, parseNum } from '../i18n.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
@@ -199,7 +199,7 @@ async function layersDialog() {
     form.append(el('h2', {}, t('PDF katmanları — {name}', { name: fileOf(e._idef.path) })),
       el('div', { style: 'max-height:50vh;overflow:auto' }, ...rec.layers.map((g, i) => el('label', { class: 'chk' }, box[i], g.name))),
       el('div', { class: 'actions' },
-        el('button', { class: 'btn', type: 'button', onclick: all(true) }, t('Tümünü aç')), el('button', { class: 'btn', type: 'button', onclick: all(false) }, t('Tümünü kapat')),
+        el('button', { class: 'btn', type: 'button', onclick: all(true) }, t('Tümünü aç')), el('button', { class: 'btn', type: 'button', onclick: all(false) }, tc('katman', 'Tümünü kapat')),
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(box.map((c) => c.checked)); close(); } }, t('Tamam'))));
   });

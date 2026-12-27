@@ -629,7 +629,7 @@
   "adsız": "未命名",
   "Tel numaralama (TELNUM)": "导线编号 (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{n} 个信号 · {n2} 根导线。标记：{N} 计数器，{n} 子计数器，{POT} 电位，{S} 图页，{C} 列，{R} 行。",
-  "Şema": "原理图",
+  "numaralama\u0004Şema": "编号方案",
   "Biçim": "格式",
   "Adsız biçimi": "未命名格式",
   "Başlangıç": "起始",

@@ -629,7 +629,7 @@
   "adsız": "unbenannt",
   "Tel numaralama (TELNUM)": "Drahtnummerierung (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{n} Signale · {n2} Drähte. Platzhalter: {N} Zähler, {n} Unterzähler, {POT} Potential, {S} Blatt, {C} Spalte, {R} Zeile.",
-  "Şema": "Schaltplan",
+  "numaralama\u0004Şema": "Nummerierungsschema",
   "Biçim": "Format",
   "Adsız biçimi": "Unbenanntes Format",
   "Başlangıç": "Start",

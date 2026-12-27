@@ -629,7 +629,7 @@
   "adsız": "unnamed",
   "Tel numaralama (TELNUM)": "Wire numbering (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{n} signals · {n2} wires. Tokens: {N} counter, {n} sub-counter, {POT} potential, {S} sheet, {C} column, {R} row.",
-  "Şema": "Schematic",
+  "numaralama\u0004Şema": "Numbering scheme",
   "Biçim": "Format",
   "Adsız biçimi": "Unnamed format",
   "Başlangıç": "Start",
