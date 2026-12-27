@@ -801,7 +801,7 @@ export function lossAdapter(L, M) {
     currentOf: (kind, pn, row) => (kind === 'feeder' ? feeder(pn) : kind === 'circuit' ? circuit(pn, row) : null),
     transformerKVA: dsrc ? dsrc.kVA : null,
     // proje trafosu dışındaki trafolar (AGMODELI): yük akışındaki payı ve etiket kayıpları (src/losses.js)
-    transformers: [...S.sources.values()].filter((s) => s !== dsrc && /^(mv)?trafo$/.test(M?.nodes?.get(s.id)?.srcKind || '')).map((s) => { const q = M.nodes.get(s.id).params || {}; return { name: s.name, S: s.kVA, Sr: q.Sr, Pk: q.Pk, P0: q.P0 }; }),
+    transformers: [...S.sources.values()].filter((s) => s !== dsrc && /^(mv)?trafo$/.test(M?.nodes?.get(s.id)?.srcKind || '')).map((s) => { const n = M.nodes.get(s.id), q = n.params || {}; return { name: s.name, S: s.kVA, Sr: q.Sr, Pk: q.Pk, P0: q.P0, backup: n.role === 'backup' }; }),
   };
 }
 
