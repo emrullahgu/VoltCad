@@ -81,6 +81,8 @@ Yük CSV'sinde binlik ayraçlı değerler (`1.234,5`, `1,234.5`) okunur; eğik �
 
 **Güncellik:** Sonuçla birlikte girdilerin izi (`fp`) saklanır. Tasarım, yerleşim, iklim, kayıp ya da yük değişirse pencere ve elektrik raporu sonucu BAYAT yazar, PDF / XLSX / CSV yeniden hesaplanana kadar yazılmaz. Çizimdeki yerleşimin modül sayısı STRING tasarımınınkinden farklıysa uyarı verilir (verim tasarımın sayısıyla hesaplanır).
 
+MESAJLAR kayıtlı özetin girdileri değişmişse BAYAT, özet eski sürümden kalma ve iz taşımıyorsa "güncelliği kontrol edilemedi" yazar (`GESV.BAYAT`). Pencere yeniden açılınca kayıtlı değer, tarihi ve bu durumla birlikte gösterilir.
+
 <!-- geliştirici -->**ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister.<!-- /geliştirici --> Ekonomi / rapor birimleri yıllık üretimi buradan alır.
 
 ## Rapor

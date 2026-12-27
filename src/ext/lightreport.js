@@ -227,14 +227,15 @@ registerReportSource('armatur_tipleri', {
 // Çizime yazılan yazılar (YUZEYHESAP, FOTOMETRİ, UGRNOKTA, DISALAN, ARMYERLES özeti) hesabın yapıldığı ana aittir; armatür, oda ya da
 // tip sonradan değişirse listelenir. Denetim her modülün kendi dosyasındadır.
 
-/** Bayat sonuçlar: [{cmd, name, why, uid?}] */
+/** Bayat sonuçlar: [{cmd, name, why, uid?}]; why '' : eski sürümün iz taşımayan kaydı, güncelliği bilinemez */
 export function staleLight(doc = getHost()?.modelDoc || getHost()?.doc, ext = getHost()?.project?.()?.ext || {}) {
   const out = [];
   if (!doc?.items) return out;
-  const eski = LC.currentResults(doc, t).filter((r) => r.stale), ana = new Set(eski.map((r) => String(r.uid)));
-  for (const r of eski) if (!r.parent || !ana.has(String(r.parent))) out.push({ cmd: 'YUZEYHESAP', name: r.name, why: r.stale, uid: r.uid });
-  for (const [cmd, runs] of [['FOTOMETRI', ext.photometry?.runs?.length ? photRuns(ext.photometry, t) : []], ['UGRNOKTA', ext.ugr?.runs?.length ? ugrRuns(ext.ugr, t) : []]]) for (const r of runs) if (r.stale) out.push({ cmd, name: r.name, why: r.stale });
-  for (const [cmd, runs] of [['DISALAN', ext.outdoor?.runs], ['ISIKKIRLILIGI', ext.outdoor?.obtr]]) for (const r of checkedRecords(runs, doc, t)) if (r.stale) out.push({ cmd, name: r.name, why: r.stale, uid: r.src?.uid });
+  const say = (cmd, r, uid) => { if (r.stale || r.unverified) out.push({ cmd, name: r.name || '—', why: r.stale || '', uid }); };
+  const eski = LC.currentResults(doc, t).filter((r) => r.stale || r.unverified), ana = new Set(eski.map((r) => String(r.uid)));
+  for (const r of eski) if (!r.parent || !ana.has(String(r.parent))) say('YUZEYHESAP', r, r.uid);
+  for (const [cmd, runs] of [['FOTOMETRI', ext.photometry?.runs?.length ? photRuns(ext.photometry, t) : []], ['UGRNOKTA', ext.ugr?.runs?.length ? ugrRuns(ext.ugr, t) : []]]) for (const r of runs) say(cmd, r);
+  for (const [cmd, runs] of [['DISALAN', ext.outdoor?.runs], ['ISIKKIRLILIGI', ext.outdoor?.obtr]]) for (const r of checkedRecords(runs, doc, t)) say(cmd, r, r.src?.uid);
   for (const x of staleLabels(doc)) out.push({ cmd: 'ARMYERLES', ...x });
   return out;
 }
@@ -244,8 +245,8 @@ const PACK = {
   rules: [{
     code: 'AYDG.BAYAT', scope: 'project', severity: 'warning', title: t('Bayat aydınlatma sonucu'),
     check: (_, ctx) => (ctx?.doc ? staleLight(ctx.doc, ctx.project?.ext || {}).map((x) => ({
-      severity: 'warning', key: `${x.cmd}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
-      message: t('{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski', x), fix: t('{cmd} ile yeniden hesaplayın', { cmd: x.cmd }),
+      severity: x.why ? 'warning' : 'unchecked', key: `${x.cmd}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
+      message: x.why ? t('{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski', x) : t('{cmd} — {name}: güncelliği kontrol edilemedi; eski sürümün kaydı hangi çizimle hesaplandığını taşımıyor', x), fix: t('{cmd} ile yeniden hesaplayın', { cmd: x.cmd }),
     })) : []),
   }],
 };

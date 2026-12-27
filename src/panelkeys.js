@@ -3,6 +3,7 @@
 import { own, sameData } from './safeobj.js';
 import { getAttr, setAttr, labelKey, panelNames, nestedCircuits, LINYE_LAYER } from './electrical.js';
 import { splitCircuitKey } from './netgraph.js';
+import { PLACED_FLAG, parsePlaced } from './panelmark.js';
 import { t } from './i18n.js';
 
 const stores = (project) => Object.values(project?.ext || {}).map((x) => x?.panels).filter((m) => m && typeof m === 'object' && !Array.isArray(m));
@@ -395,7 +396,8 @@ export function renamePanelChanges(doc, from, to, names = []) {
     const tr = typeof e._tray3dRoute === 'string' ? (mine(e._tray3dRoute) ? key(e._tray3dRoute) : id2(e._tray3dRoute)) : null, tray = tr !== null && tr !== e._tray3dRoute;
     const tx = e.type === 'TEXT' && typeof e.text === 'string' && e.text.startsWith(from + '/') && (lb || ((e.layer === LINYE_LAYER || e.layer === 'E-KABLO-ETIKET') && mine(labelKey(e.text, all))));
     const nm = e.type === 'TEXT' && e.layer === 'E-PANO' && e.text === from; // pano sembolünün yanındaki ad
-    if (!pano && !rt && !lb && !tx && !vw && !nm && !arc && !tray) continue;
+    const cz = e[PLACED_FLAG] && parsePlaced(e[PLACED_FLAG]), sld = cz?.kind === 'tek' && cz.name === from; // yerleştirilmiş tek hat: SEMAGUNCELLE yeni adlı panoyu bulsun
+    if (!pano && !rt && !lb && !tx && !vw && !nm && !arc && !tray && !sld) continue;
     const after = structuredClone(e);
     if (pano) setAttr(doc, after, 'PANO', to);
     if (rt) after._circuit = key(e._circuit);
@@ -405,6 +407,7 @@ export function renamePanelChanges(doc, from, to, names = []) {
     if (vw) after._vwire.panel = to;
     if (arc) after._arc.bus = ab;
     if (tray) after._tray3dRoute = tr;
+    if (sld) after[PLACED_FLAG] = `tek|${cz.sig}|${to}`;
     out.push({ id, before: structuredClone(e), after });
   }
   return out;

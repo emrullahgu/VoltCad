@@ -1,6 +1,6 @@
 // Pafta pencereleri: MVIEW, VPCLIP, MSPACE / PSPACE, VPMAX / VPMIN, VPORTS, MVSETUP, CHSPACE, pencere döndürme, tutamaç ve özellikler.
 // Saf mantık: src/layout/*.js · pafta listesi (LAYOUT, sekme menüsü): src/ext/layouts.js · belge: docs/features/pafta.md
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, registerGripProvider, registerCommitHook, registerLoadHook, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, registerGripProvider, registerCommitHook, registerLoadHook, getHost, registerNativeHook } from '../ext-api.js';
 import { prompt, promptTool } from '../prompt.js';
 import { registerEntityProps } from '../props/registry.js';
 import { transformEntity, newItemId } from '../document.js';
@@ -12,7 +12,7 @@ import { initVpLayers, setEditingViewport } from '../vplayers.js';
 import { ensureUid, newUid } from '../uid.js';
 import { linePath } from '../editor.js';
 import { askObjects } from '../commands/util.js';
-import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, itemRing, ringEncloses, transformVp, norm360 } from '../layout/vp.js';
+import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, normalizeVp, suspectOff, VP_OFF, clipCandidate, clipItem, itemRing, ringEncloses, transformVp, norm360 } from '../layout/vp.js';
 import { isVp, vpIdOf, editVps } from '../layout/vpitems.js';
 import { msModelView, msPaperView, msSeen } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin, commitMspaceView, adoptMspace, lastVpOf } from '../layout/mspace.js';
@@ -133,6 +133,30 @@ function askMany(ed, z, title, n) {
   else if (n === 3) prompt(ed, z, t('Pencere düzenini girin'), { title, or: false, inputKind: 'keyword', keywords: Object.values(ARR), default: 'r', onKeyword: (id) => { area(id); return true; } });
   else area('v');
 }
+
+// ---------------------------------------------------------------- eski sürümün kapalı saydığı pencereler
+/** Pencereleri tek geri alma adımıyla açar. Pencere nesnesi arada kopyasıyla değişmiş olabilir: kimliğiyle bulunur */
+export function openVps(doc, list) {
+  const uids = new Set(list.flatMap((x) => x.vps).map((v) => ensureUid(v)));
+  const put = (o) => { for (const L of doc.layouts || []) { let n = 0; for (const v of L.viewports || []) if (uids.has(v.uid)) { Object.assign(v, o); n++; } if (n) L._doc?.rebuildAll(); } };
+  put({ off: false, status: 1 });
+  doc.commit(t('Pencereyi aç'), [], { undo: () => put({ off: true, status: 0 }), redo: () => put({ off: false, status: 1 }) });
+  return uids.size;
+}
+/** .vcad açıldı: şüpheli kapalı pencere varsa sorar. Hayır: pencereler gerçekten kapalı sayılır, kaydedilince bir daha sorulmaz */
+export async function askSuspectOff(doc) {
+  const h0 = H(), list = doc === h0?.modelDoc && !isReviewActive() ? suspectOff(doc.layouts) : [];
+  if (!list.length) return null;
+  const n = list.reduce((s, x) => s + x.vps.length, 0), yes = await h0.confirm(t('Kapalı pafta pencereleri'), tn('Bu projede {n} pafta penceresi kapalı ({list}): içindeki çizim görünmez ve basılmaz. Proje eski bir sürümle DWG dosyasından kaydedilmiş; o sürüm açık pencereleri de kapalı saklayabiliyordu. Pencereler açılsın mı? Bilerek kapattıysanız vazgeçin.', n, { list: list.map((x) => x.L.name).join(', ') }), t('Pencereleri aç'));
+  if (doc !== H()?.modelDoc) return null;
+  if (yes) { openVps(doc, list); say(tn('{n} pafta penceresi açıldı. Geri almak için U.', n)); } else for (const x of list) for (const v of x.vps) v.statusBitFlags |= VP_OFF;
+  return !!yes;
+}
+registerNativeHook({ key: 'vpoff', save: () => undefined, load: (doc) => {
+  if (!suspectOff((doc.layouts || []).map((L) => ({ ...L, viewports: (L.viewports || []).map((v) => normalizeVp({ ...v })) }))).length) return; // alanlar kancalardan sonra tamamlanır (linkVps)
+  const ask = () => { if (doc !== H()?.modelDoc) return; if (globalThis.document?.querySelector?.('#dlg')?.open) setTimeout(ask, 400); else askSuspectOff(doc).catch((err) => console.warn('Kapalı pencereler', err)); };
+  setTimeout(ask, 0);
+} });
 
 // ---------------------------------------------------------------- MVIEW
 paperTool('mview', (ed, z) => {

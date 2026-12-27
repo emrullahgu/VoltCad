@@ -4,6 +4,7 @@
 - `src/ops.js`: İşlem API'si v1. Saf mantık: `applyOps`, sorgu, değişken bağdaştırıcısı, `wcmatch`.
 - `src/journal.js`: işlem günlüğü. Halka arabellek, kalıcılık ve dışa aktarma.
 - `src/versions.js`: adlandırılmış sürümler. Kaydet, listele, yükle, sil ve geri yükleme farkı.
+- `src/versionrest.js`: geri yüklemenin nesne dışındaki bölümü (paftalar, saklanan veriler, pano projesi).
 - `src/histstore.js`: depo soyutlaması (IndexedDB ya da bellek), gzip ve güvenli JSON.
 - `src/ext/journal.js`: komutlar, "Geçmiş" sekmesi ve önizleme kaplaması.
 - Testler: `tests/ops.test.js`, `tests/journal.test.js`, `tests/versions.test.js`.
@@ -63,7 +64,10 @@
   - Eksik ya da farklı bloklar geri yazılır. LTSCALE, INSUNITS ve PSLTSCALE geri döner; çizim sırası düzeltilir.
   - Hepsi **tek geri alma adımı** ("Sürüme dön: ad") olarak uygulanır. `U` veya Ctrl+Z ile geri dönülür.
   - Geri yükleme günlüğe de yazılır. Onshape "microversion" fikrinin yerel, tek kullanıcılı karşılığıdır.
-- **Kapsam dışı:** paftalar, kısıtlamalar, gruplar, çizgi tipi ve yazı stili tanımları, pano projesi. Çizimle saklanan veriler (ağ modeli, revizyon kayıtları, aydınlatma sonuçları, sayfa kayıtları) de geri gelmez. Bunlar geri yüklemede değişmez; farklı olanlar hem onay penceresinde hem sonuç iletisinde (`-SURUM` dahil) adıyla söylenir. Tam dönüş için sürüm `.vcad` olarak dışa aktarılıp açılır.
+- **Çizimle birlikte her şey döner:** pano projesi (cetveller, devreler, hesap ayarları, hakediş ölçümleri), paftalar, ağ modeli ve işletme modları, revizyon kayıtları, gruplar, kısıtlamalar, çizgi tipi, yazı ve ölçü stilleri, çizim değişkenleri, aydınlatma sonuçları ve çizimle saklanan öteki veriler. Hepsi aynı geri alma adımındadır.
+  - Onay penceresi, sürümden farklı olup değişecek bölümleri adıyla sayar: bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır. Hayır derseniz hiçbir şey değişmez. `-SURUM` sormaz, değişen bölümleri iletide yazar.
+  - Değişmemiş pafta kendi geri alma geçmişiyle kalır. Sonradan eklenmiş, kullanılmayan blok, yazı stili ve çizgi tipi tanımları silinmez.
+  - **Geri yüklenmeyen:** bulut proje bağı ve kaynak DWG / DXF dosyasından aynen taşınan veriler yerinde kalır; sürümle farklıysa ya da bir bölüm yüklenemezse onay penceresinde ve sonuç iletisinde adıyla yazılır. Tam dönüş için sürümü `.vcad` olarak dışa aktarıp açın.
 - Geri yükleme yalnız Model sekmesinde yapılır.
 
 ## İşlem günlüğü

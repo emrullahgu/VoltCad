@@ -10,6 +10,8 @@ import '../src/ext/sweeptray.js';
 import '../src/ext/undo.js';
 import { newPanel, computeProject } from '../src/panel.js';
 import { normalizeNet } from '../src/net/model.js';
+import { ensureSymbolBlock } from '../src/symbols.js';
+import { setAttr, ensureAttdefs, LINYE_LAYER } from '../src/electrical.js';
 import { initPanelUI, panelDialog } from '../src/ui/panel-ui.js';
 import { settleSide } from '../src/sidestate.js';
 import { projectSig, projectKeys, storeProject } from '../src/tabs/projects.js';
@@ -87,4 +89,28 @@ test('hesabın kendiliğinden oluşturduğu ayar geri almayı oyalamaz: tek Ctrl
   geri(); W.P.ext.deneme ||= extData('deneme', { mod: 'k' }); await bekle(); geri();
   extData('deneme2', { mod: 'k' }).saat = 8760; await new Promise((r) => setTimeout(r, 1100)); // kayıt gelmedi: içerik başlangıç sayılır (src/ext-api.js)
   await tek(W, 'kullanıcı değeri', () => { W.P.ext.deneme2.saat = 4000; registry.sideState.project(() => W.doc); });
+});
+
+test('kaynak / trafo penceresi: her alan bir adımdır; boş kaynak nesnesinin açılışta oluşması adım açmaz', async () => {
+  const P = proje(); delete P.source; const W = await pencere(P);
+  const ac = async () => { panelDialog(); await bekle(); dugme(W.H.form, /^Kaynak \/ trafo/).click(); await bekle(); await dur(); await bekle(); }; // pencere kapalıyken geri alınır
+  await ac();
+  const alan = (re) => { const L = W.H.form.querySelectorAll('label'), i = L.findIndex((l) => re.test(l.textContent)); return W.H.form.querySelectorAll('input,select')[i]; };
+  assert.match(W.H.form.textContent, /IEC 60909 kısa devre zinciri/); assert.equal(W.doc.undoStack.length, 0);
+  await tek(W, 'trafo gücü', () => tusla(alan(/SrT/), '6', '63', '630')); assert.equal(W.P.source.Sr, 630); await ac();
+  await tek(W, 'uk', () => tusla(alan(/ukr/), '4')); await ac();
+  await tek(W, 'cmax', () => { const s = W.H.form.querySelector('select'); s.value = '1.05'; olay(s, 'input'); olay(s, 'change'); }); assert.equal(W.P.source.c, 1.05);
+  W.doc.undo(); W.doc.undo(); W.doc.undo(); assert.equal(W.P.source?.Sr || '', '');
+});
+
+test('"Çizimden güncelle": cetvel ve linye etiketi tek adımda döner', async () => {
+  const doc = new CadDocument(); ensureSymbolBlock(doc, 'VC_PRIZ_CIFT');
+  const ins = (no, x) => { const e = { type: 'INSERT', layer: 'E-PRIZ', name: 'VC_PRIZ_CIFT', insertionPoint: { x, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }; ensureAttdefs(doc, e.name); for (const [k, v] of [['PANO', 'AP'], ['DEVRE', no], ['GUC', '3500 W']]) setAttr(doc, e, k, v); return e; };
+  doc.addEntities('semboller', [ins('1', 0), ins('9', 5000), ...['1', '9'].map((no) => ({ type: 'LWPOLYLINE', layer: LINYE_LAYER, _circuit: `AP/${no}`, flag: 0, vertices: [{ x: 0, y: 0 }, { x: 9000, y: 0 }] })),
+    { type: 'TEXT', layer: LINYE_LAYER, _circuitLabel: 'AP/1', _autoCable: 'NYM 3x1,5', text: 'AP/1  NYM 3x1,5', startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, textHeight: 100, rotation: 0 }]);
+  const W = await pencere(proje(), doc), etiket = () => [...doc.items.values()].find(({ e }) => e._circuitLabel)?.e.text, once = etiket();
+  const n = doc.undoStack.length;
+  await tek(W, 'çizimden güncelle', () => dugme(W.H.form, /^Çizimden güncelle$/).click());
+  assert.ok(W.P.list[0].circuits.some((c) => String(c.no) === '9')); assert.notEqual(etiket(), once, 'etiket de güncellendi');
+  W.doc.undo(); assert.equal(etiket(), once); assert.equal(doc.undoStack.length, n);
 });

@@ -89,7 +89,7 @@ export const MENUS = Object.freeze([
     ['DELCON', N_('Kısıtlama sil')], 'PARAMETERS', 'KISITDURUM', ['DYNBLOCK', N_('Dinamik blok oluştur')],
   ] },
   { id: 'elec', label: N_('Elektrik'), items: [
-    L(N_('Tek hat ve pano'), [['PANO', N_('Pano cetveli / tek hat')], 'BOYUTLANDIR', 'TALEP', 'AGTASARIM', '-', 'ISLETMEMODU', 'AGGORUNUM', 'AGMODELI', 'AGCOZUCU', 'SALTERIAC', 'ETKI', 'ETKILISTE', 'NETDENETIM']),
+    L(N_('Tek hat ve pano'), [['PANO', N_('Pano cetveli / tek hat')], 'BOYUTLANDIR', 'TALEP', 'AGTASARIM', '-', 'ISLETMEMODU', 'AGGORUNUM', 'AGMODELI', 'AGCOZUCU', 'SALTERIAC', 'ETKI', 'ETKILISTE', 'NETDENETIM', '-', 'SEMAGUNCELLE']),
     L(N_('Tesisat ve linye'), [['DEVRE', N_('Linye / devre çiz ve ata')], 'AUTODEVRE', 'TESISATDENETIM', ['ADCENTER', N_('Elektrik sembolleri')], '-', 'TAVATANIM', 'TAVA3B', 'TAVADOLULUK', '-', 'DEVREBALON']),
     L(N_('Şema ve cihaz'), ['SEMAURET', 'SEMAKILIT', 'POTANSIYEL', 'KLEMENS', 'KABLO', 'TELNUM', 'TELOZELLIK', '-', 'CIHAZLAR', 'CIHAZSEC', 'CAPRAZREF', 'CREFGIT', 'KONTAKATA', 'UCNUM', '-', 'YAPI', 'SAYFA', 'DTNUM', 'DTATA', 'DTDENETIM', '-', 'SEMAMAKROKAYDET', 'MAKROYERLES', 'MAKROKUTUPHANE']),
     L('PLC', ['PLCKART', 'PLCLISTE', 'PLCATA', 'PLCCIZ', 'PLCSAYFA', 'PLCGERIOKU', 'PLCALARM', 'PLCMIMIK', 'IOSAYIM', 'PLCDISA']),

@@ -65,7 +65,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
   'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
   // pano, PLC, şema, katalog, cihaz etiketi, makro ve raporlar (yalnız düzenleme / üretim komutları)
-  'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'plc.js',
+  'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'placed.js', 'plc.js',
   'plcpages.js', 'refdes.js', 'reports.js', 'schemgen.js', 'schemnet.js', 'vwire.js',
   // IFC alma / verme, bloklaştırma, canlı sayım tablosu, katman araçları, dosya kilidi, CAD standart denetimi
   'blockify.js', 'checkout.js', 'count.js', 'editcmds.js', 'ifc.js', 'ifcout.js', 'laytools.js', 'standards.js',
@@ -179,6 +179,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
   'sideState', // nesne dışı değişikliklerin geri alınması (undo.js): görüntüleyicide değişiklik yok
+  'staleDrawing', // yazdırmadan önce eskiyen sonuç uyarısı (placed.js): kuralları çalıştırır, proje görüntüleyicide yoktur
   'layoutRename', // yayın listesindeki pafta adı (publish.js)
   // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
   'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',

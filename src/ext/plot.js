@@ -6,7 +6,7 @@
 //   PREVIEW / ONIZLEME / ÖNİZLEME    tam önizleme (kâğıda giden vektörel çizim)
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState, registry } from '../ext-api.js';
 import { t, tn, getOutLang, numLocale, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { nothingToPlot } from '../help/advice.js';
@@ -168,7 +168,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   const P = pdfOptions(ctx.doc, s, ctx);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
   lastSetup = asked; // boş çizim adı boş kalır: çizim başka adla kaydedilirse yeni ad basılır
-  for (const m of plotNotes(P, s)) say(m, true);
+  for (const m of [...plotNotes(P, s), registry.staleDrawing?.()]) if (m) say(m, true);
   P.opts.onMissing = missingFont;
   const cancelled = () => { say(t('Yazdırma iptal edildi')); return false; };
   const base = s.title.drawing || baseName(H);
@@ -230,6 +230,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
   let s = normalizePageSetup(setup || currentPageSetup(doc, c.layoutName));
   if (!c.layout && s.area === 'layout') s.area = 'extents';
   if (pendingWindow) { s.window = pendingWindow; s.area = 'window'; pendingWindow = null; }
+  const stale = registry.staleDrawing?.() || '';
   const autoName = baseName(H); // boş çizim adı yerine gösterilir, ayara yazılmaz (Farklı kaydet'ten sonra eski ad basılmasın)
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
@@ -350,7 +351,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       lines.push(t('Kâğıt: {w} × {hh} mm · yazdırılabilir {pw} × {ph} mm', { w: fmtMm(lay.W), hh: fmtMm(lay.H), pw: fmtMm(lay.printable[2] - lay.printable[0]), ph: fmtMm(lay.printable[3] - lay.printable[1]) }));
       if (Number.isFinite(lay.N)) lines.push(s.scale === 'fit' ? t('Sığdırma ölçeği ≈ {n}', { n: formatN(lay.N) }) : t('Ölçek {n} (sığdırma ≈ {f})', { n: formatN(s.scale), f: formatN(lay.fitN) }));
       if (lay.clipped) lines.push(t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.'));
-      lines.push(...plotNotes(P, s));
+      lines.push(...plotNotes(P, s), ...(stale ? [stale] : []));
       if (s.shade !== 'asDisplayed' && s.shade !== 'wireframe') lines.push(t('Not: gölgeli / gizli çizgi yazdırması henüz yok; tel kafes yazdırılır.'));
       if (lay.lwFactor !== 1) lines.push(t('Çizgi kalınlığı çarpanı: {k}', { k: fmtFactor(lay.lwFactor) }));
       info.textContent = lines.join(' · ');
@@ -490,7 +491,7 @@ async function previewDlg(H, setup, ctx, wait, copies = 1) {
   if (!s.title.drawing) s.title.drawing = baseName(H);
   const P = pdfOptions(c.doc, s, c);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return null; }
-  for (const m of plotNotes(P, s)) say(m, true);
+  for (const m of [...plotNotes(P, s), registry.staleDrawing?.()]) if (m) say(m, true);
   let svg;
   try { const pg = await plotPage(P.doc, P.opts); svg = pageToSvg(pg, { widthMm: (pg.W * 25.4) / 72, heightMm: (pg.H * 25.4) / 72, onSkipped: imgSkipped }); } catch (err) { console.error(err); say(t('Önizleme oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));

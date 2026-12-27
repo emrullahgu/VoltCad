@@ -580,7 +580,7 @@ export function chartModel(state, coord = coordinate(state)) {
   }
   for (const p of coord.pairs) {
     const c = p.cases.find((x) => x.key === 'max');
-    if (c?.I > 0) vlines.push({ I: toB(c.I, p.down.U), label: `${tOut('Ik maks')} ${p.down.name}: ${fmtA(c.I)}`, color: '#d29922', aci: 30 });
+    if (c?.I > 0) vlines.push({ I: toB(c.I, p.down.U), dev: p.down.name, label: `${tOut('Ik maks')} ${p.down.name}: ${fmtA(c.I)}`, color: '#d29922', aci: 30 });
   }
   const T1 = 10 ** Math.min(4, Math.max(2, Math.ceil(Math.log10(tmax)))), T0 = tmin < 0.01 ? 0.001 : 0.01;
   return { Ub, I0, I1, T0, T1, curves, bands, marks, vlines, legend, title: state.title || '' };
