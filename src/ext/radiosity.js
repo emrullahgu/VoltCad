@@ -28,6 +28,7 @@ import { _internal as LC } from './lightcalc.js';
 import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
+import { topLeft } from '../light/textspot.js';
 
 const KEY = 'radiosity';
 const LAYER = 'E-AYD-HESAP';
@@ -306,12 +307,6 @@ function surfLabel(s) {
 // ---------------------------------------------------------------- RADYOZITE komutu
 
 /** Odanın plan halkası çizim biriminde, sol üst köşe */
-function topLeft(ring, toM) {
-  let x0 = Infinity, y1 = -Infinity;
-  for (let i = 0; i < ring.length; i += 2) { x0 = Math.min(x0, ring[i]); y1 = Math.max(y1, ring[i + 1]); }
-  return { x: x0 / toM, y: y1 / toM };
-}
-
 registerCommand(['RADYOZITE', 'RADYOZİTE', 'RADIOSITY', 'DOLAYLI', 'DOLAYLIBILESEN'], 'radiosity');
 registerAction('radiosity', (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
@@ -437,9 +432,9 @@ registerAction('radiosity', (ed, app) => {
       const groups = [];
       for (const sol of m.values()) {
         const k = kindSummary(sol);
-        const tl = topLeft(sol.room.ring, toM);
+        const [x, y] = topLeft(sol.room.ring);
         const text = tOut('{room} — radyozite: tavan Em {ec} lx, duvar Em {ew} lx, döşeme Em {ef} lx (dolaylı {ei}), MF {mf}', { room: sol.room.name, ec: fmt0O(k.ceiling?.E), ew: fmt0O(k.wall?.E), ef: fmt0O(k.floor?.E), ei: fmt0O(k.floor?.Eind), mf: fmtNO(sol.MF, 2) });
-        groups.push({ keys: [resultKey('radyo', String(sol.room.id))], ents: [{ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: tl.x, y: tl.y + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text }] });
+        groups.push({ keys: [resultKey('radyo', String(sol.room.id))], ents: [{ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: x / toM, y: y / toM + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text }] });
       }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
       const { removed } = writeResults(doc, t('Radyozite özeti ({n})', { n: groups.length }), groups);

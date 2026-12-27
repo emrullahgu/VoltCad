@@ -32,6 +32,7 @@ import { tName } from '../i18n-data.js';
 import { todayIso } from '../i18nout.js';
 import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
+import { topLeft } from '../light/textspot.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -628,9 +629,8 @@ function resultEntities(rows, toM, P) {
     if (!row.r) continue;
     const { s, r } = row;
     if (P.values && s.orient === 'h') r.grid.pts.forEach((p, k) => ents.push(T(fmtLux(r.values[k]), p.x / toM, p.y / toM, th)));
-    // özet: yüzeyin plandaki en üst-sol köşesi
-    let x0 = Infinity, y1 = -Infinity;
-    for (const l of s.loops) for (let i = 0; i < l.length; i += 2) { const w = toWorldPlan(s, l[i], l[i + 1]); x0 = Math.min(x0, w[0]); y1 = Math.max(y1, w[1]); }
+    // özet: yüzeyin plandaki üst kenarının sol köşesi
+    const [x0, y1] = topLeft(s.loops.flatMap((l) => { const p = []; for (let i = 0; i < l.length; i += 2) p.push(...toWorldPlan(s, l[i], l[i + 1])); return p; }));
     const st = r.stats;
     const ok = birlesik(row.checks);
     const chk = !row.checks.length ? '' : ` ${ok === true ? tOut('uygun') : ok === false ? tOut('UYGUN DEĞİL') : tOut('kontrol edilemedi: gerekli Em girilmemiş')}`;

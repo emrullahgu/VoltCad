@@ -10,7 +10,7 @@ import { writeDxf } from '../src/dxfwriter.js';
 import { registerDxfFinalizer } from '../src/ext-api.js';
 import { celFinalize, currentChanged } from '../src/props/dxfcel.js';
 import { pointInRing } from '../src/light/glare.js';
-import { textSpot, textBox } from '../src/light/textspot.js';
+import { textSpot, textBox, topLeft } from '../src/light/textspot.js';
 import { isolateLtr, isolateTitle } from '../src/ui/bidi.js';
 const require = createRequire(import.meta.url), S = require('../electron/security.cjs');
 const oku = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -31,6 +31,15 @@ test('hızlı yazdırma: yön görüntüden gelir; ikinci istek iş açmaz; kapa
   class BW { constructor() { this.webContents = { print: () => setImmediate(() => this.f()) }; } once(_k, f) { this.f = f; } async loadFile() {} close() {} }
   assert.deepEqual(await printHtmlFile({ BrowserWindow: BW, fs: require('node:fs'), os: require('node:os') }, 'x', {}), { ok: false, canceled: true });
   assert.match(oku('src/main.js'), /printImage\([^\n]*c\.width >= c\.height\)/);
+});
+
+test('yüzey ve radyozite özeti üst kenarın sol köşesine bağlanır: L biçimli alanda komşu odaya düşmez', async () => {
+  assert.deepEqual(topLeft([0, 0, 10, 0, 10, 10, 6, 10, 6, 4, 0, 4]), [6, 10]); // sınır kutusunun köşesi (0, 10) odanın dışında
+  assert.deepEqual(topLeft([0, 0, 10, 0, 10, 6, 0, 6]), [0, 6]);
+  const { _internal } = await import('../src/ext/lightcalc.js');
+  const s = { orient: 'h', O: [0, 0], U: [1, 0], V: [0, 1], loops: [[0, 0, 10, 0, 10, 10, 6, 10, 6, 4, 0, 4]] };
+  const [e] = _internal.resultEntities([{ s, name: 'A', checks: [], r: { measure: 'Eh', grid: { pts: [] }, values: [], stats: { Em: 300, Emin: 200, Emax: 400, Uo: 0.7, g2: 0.5 } } }], 1, { textH: 0.1 });
+  assert.equal(e.insertionPoint.x, 6); assert.ok(e.insertionPoint.y > 10);
 });
 
 test('L biçimli odada hesap yazısı odanın içinde ve duvara taşmadan durur', () => {
