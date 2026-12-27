@@ -40,6 +40,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // çizim / düzenleme araçları
   'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
+  'solid3dcmds.js', // 3B katı ve 3DPOLY çizim komutları
   // komut satırı sürümleri (-ATTDEF, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
   'attdefcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
   // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
