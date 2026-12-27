@@ -78,17 +78,18 @@ export function fuseEnvelope(In, L) {
     pickLo: c.InfA, pickHi: c.IfA, fast: x01,
   };
 }
+/** Otomatik sigortanın IEC 60898-1 noktalarından kanıtlanan süre zarfı; noktalar arasında eğri biçimi kabul edilmez */
+export function mcbEnvelope(In, magLo, magHi) {
+  const c = P.mcb.conventional, t255 = In > 32 ? c.t255maxGt32 : c.t255maxLe32;
+  return {
+    lo: (I) => (I <= c.Int * In ? Infinity : loFrom([[c.I255 * In, c.t255min], [magLo, P.mcb.magTime * (1 + 1e-9)]], I)), // alt sınırda 0,1 s içinde açmaz
+    hi: (I) => (I >= magHi ? P.mcb.magTime * (1 - 1e-9) : hiFrom([[c.It * In, c.t], [c.I255 * In, t255]], I)), // ani bölgede t < 0,1 s
+  };
+}
 /** Kesicinin yalnız standarttan bilinen zarfı (ısıl bölgenin ara biçimi kabul edilmez) */
 function breakerEnvelope(m) {
   const d = m.dev, s = d.device.settings, In = d.device.In, own = d.curves.min.length || d.curves.max.length;
-  if (m.model === 'MCB-60898' && m.std) {
-    const c = P.mcb.conventional, { magLo, magHi } = m.std, t255 = In > 32 ? c.t255maxGt32 : c.t255maxLe32;
-    return {
-      lo: (I) => (I <= c.Int * In ? Infinity : loFrom([[c.I255 * In, c.t255min], [magLo, P.mcb.magTime * (1 + 1e-9)]], I)), // alt sınırda 0,1 s içinde açmaz
-      hi: (I) => (I >= magHi ? P.mcb.magTime * (1 - 1e-9) : hiFrom([[c.It * In, c.t], [c.I255 * In, t255]], I)), // ani bölgede t < 0,1 s
-      pickLo: m.pickLo, pickHi: m.pickHi, fast: magHi, inst: magLo,
-    };
-  }
+  if (m.model === 'MCB-60898' && m.std) return { ...mcbEnvelope(In, m.std.magLo, m.std.magHi), pickLo: m.pickLo, pickHi: m.pickHi, fast: m.std.magHi, inst: m.std.magLo };
   if (m.model === 'TM-60947' && m.std && !d.parametric.t6 && !own) {
     const IrA = s.Ir * In, Tc = In <= 63 ? P.tm.conventional.tLe63 : P.tm.conventional.tGt63;
     return {
@@ -150,7 +151,7 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
     used.push({ k: own ? 'own' : 'std', d: m.dev.name });
   }
   const gate = env.some((e) => e?.gate);
-  [U, D].forEach((m, i) => { env[i] ||= gate ? breakerEnvelope(m) : modelEnvelope(m); });
+  [U, D].forEach((m, i) => { env[i] ||= breakerEnvelope(m); });
   const [u, d] = env, uF = isFuse(U), dF = isFuse(D);
   const Ulim = (dev) => !(Un > 0) || !(+dev.letThrough.U > 0) || +dev.letThrough.U >= Un * 0.999; // geçirilen I²t gerilimle artar: daha düşük gerilimin verisi kanıt değildir
   const cls = dF ? null : class3(D.dev, Un), lt = D.dev.letThrough, volt = Ulim(D.dev);

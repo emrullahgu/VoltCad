@@ -19,7 +19,7 @@
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { inkOn } from './chartink.js';
 import { band } from './selectivity.js';
-import { fuseLimits, fuseEnvelope } from './tcc/gg.js';
+import { fuseLimits, fuseEnvelope, mcbEnvelope } from './tcc/gg.js';
 import { projectShortCircuit } from './sc60909.js';
 import { computeProject } from './panel.js';
 import { alanDenetimi } from './karar.js';
@@ -208,6 +208,7 @@ export function pointsCurves(dev) {
 
 const hi = (pts) => pts[pts.length - 1][0];
 
+const LIMIT_LATE = (dev) => L(N_('{dev}: süre standart sınır değeridir, gerçek süre bilinmiyor — üretici eğrisini girin'), { dev: dev.name });
 /** Eğrisi girilmemiş AG (≤ 1 kV) gG sigortanın standart süre sınırları (src/tcc/gg.js); In girilmemişse ya da sınırı yoksa null */
 export function fuseStd(dev) {
   if (dev.kind !== 'fuse' || !(num(dev.In) > 0) || !(num(dev.U) > 0 && num(dev.U) <= 1) || String(dev.ptsMax || '').trim() || String(dev.ptsMin || '').trim()) return null;
@@ -221,9 +222,10 @@ export function fuseStd(dev) {
  * @returns {{t:number|null, stage?:string, reason?:string, out?:boolean, M?:number, gap?:string, late?:string}} t null: değerlendirilemez;
  *   gap: veri eksik, süre iyimser yönde (üst cihaz daha erken, alt cihaz daha geç açabilir) — sonuç "uygun" kanıtı olamaz;
  *   late: veri eksik, alt cihaz daha erken açabilir — sonuç "uygun değil" kanıtı olamaz
+ *   sinir: sigortalı çift — otomatik sigortanın standart noktaları arasında eğri biçimi kabul edilmez
  *   alt: süre bir sınır değerse öteki ucu (üstte en geç, altta en erken); "uygun değil" ancak o uçla da yetmiyorsa kesindir
  */
-export function deviceTime(dev, Iph, Ie, role) {
+export function deviceTime(dev, Iph, Ie, role, sinir = false) {
   if (dev.kind === 'relay') {
     const { stages, errors } = relayStages(dev);
     if (!stages.length) return { t: null, reason: errors[0] || L(N_('{dev}: etkin kademe yok'), { dev: dev.name }) };
@@ -232,7 +234,7 @@ export function deviceTime(dev, Iph, Ie, role) {
   }
   const env = fuseStd(dev);
   if (env) {
-    const lo = env.lo(Iph), up = env.hi(Iph), late = L(N_('{dev}: süre standart sınır değeridir, gerçek süre bilinmiyor — üretici eğrisini girin'), { dev: dev.name });
+    const lo = env.lo(Iph), up = env.hi(Iph), late = LIMIT_LATE(dev);
     if (role === 'up' && !(lo > 0)) return { t: null, reason: L(N_('{dev}: standart sınır değerleri 0,1 s altında süre vermez — üretici eğrisini girin ya da çifti TCC penceresinde I²t ile değerlendirin'), { dev: dev.name }) };
     return { t: role === 'up' ? lo : up, alt: role === 'up' ? up : lo, late, stage: L(N_('IEC 60269 sınırı')) };
   }
@@ -245,12 +247,12 @@ export function deviceTime(dev, Iph, Ie, role) {
     const own = role === 'up' ? 'ptsMin' : 'ptsMax', gap = parsePoints(dev[own]).pts.length < 2 ? (role === 'up' ? L(N_('{dev}: en erken (küçük erime) eğrisi girilmedi'), { dev: dev.name }) : L(N_('{dev}: toplam açma eğrisi girilmedi'), { dev: dev.name })) : c.errors[0];
     return { ...(gap ? { gap } : {}), t: tt, stage: role === 'up' ? (dev.ptsMin ? L(N_('en erken')) : L(N_('eğri'))) : L(N_('toplam açma')) };
   }
-  if (dev.kind === 'lvcb') return lvcbTime(dev, Iph, role);
+  if (dev.kind === 'lvcb') return lvcbTime(dev, Iph, role, sinir);
   return { t: null, reason: L(N_('koruma cihazı değil')) };
 }
 
 /** AG kesici (selectivity.js IEC 60898-1 / 60947-2 standart noktaları) */
-export function lvcbTime(dev, I, role) {
+export function lvcbTime(dev, I, role, sinir = false) {
   const d = dev.type === 'MCCB' ? { kind: 'MCCB', In: num(dev.In), Ii: num(dev.Ii) } : { kind: 'MCB', curve: dev.curve || 'C', In: num(dev.In) };
   if (!(d.In > 0)) return { t: null, reason: L(N_('{dev}: In geçersiz'), { dev: dev.name }) };
   if (d.kind === 'MCCB' && !(d.Ii > 0)) return { t: null, reason: L(N_('{dev}: Ii geçersiz'), { dev: dev.name }) };
@@ -260,13 +262,16 @@ export function lvcbTime(dev, I, role) {
     if (I >= b.magHi) return pos(dev.tb) ? { t: num(dev.tb), stage: L(N_('ani (≥ 1,2·Ii)')) } : { t: null, reason: L(N_('MCCB ani bölge en büyük açma süresi (üretici verisi) girilmedi')) };
     return { t: null, reason: L(N_('MCCB ısıl bölgesi üreticiye özgü — üretici eğrisini "nokta tablosu" cihazıyla girin')) };
   }
+  const env = sinir && I >= b.thLo && mcbEnvelope(d.In, b.magLo, b.magHi), late = LIMIT_LATE(dev);
   if (role === 'up') {
     if (I < b.thLo) return { t: Infinity };
+    if (env) return { t: I >= b.magLo ? 0 : env.lo(I), alt: env.hi(I), late, stage: I >= b.magLo ? L(N_('ani (alt sınır)')) : L(N_('ısıl (en erken)')) };
     if (I >= b.magLo) return { t: 0, stage: L(N_('ani (alt sınır)')) };
     return { t: interpLogLog(b.lo.slice(0, 3), I), stage: L(N_('ısıl (en erken)')) };
   }
   if (I < b.thHi) return { t: Infinity };
   if (I >= b.magHi) return { t: 0.1, stage: L(N_('ani (t < 0,1 s)')) };
+  if (env) return { t: env.hi(I), alt: I > b.magLo ? 0 : env.lo(I), late, stage: L(N_('ısıl (en geç)')) };
   return { t: interpLogLog(b.hi.slice(0, 3), I), stage: L(N_('ısıl (en geç)')) };
 }
 
@@ -363,7 +368,7 @@ export function pairCases(p = {}) {
  * @returns {{cases:object[], ok:boolean|null}}
  */
 export function coordinatePair(pair, pin, cti) {
-  const cases = [];
+  const cases = [], sinir = pair.up.kind === 'fuse' || pair.down.kind === 'fuse';
   for (const c of pairCases(pin)) {
     const r = { ...c, status: 'na', reason: '', warn: [] };
     cases.push(r);
@@ -371,7 +376,7 @@ export function coordinatePair(pair, pin, cti) {
     const noU = [pair.up, pair.down].find((d) => !pos(d.U)); // akımın üst cihaza nasıl yansıdığı bilinmez
     if (noU) { r.unk = true; r.reason = L(N_('{dev}: gerilim (kV) girilmedi'), { dev: noU.name }); continue; }
     const dIe = c.F === '1F' ? c.I : 0;
-    const td = deviceTime(pair.down, c.I, dIe, 'down');
+    const td = deviceTime(pair.down, c.I, dIe, 'down', sinir);
     r.tdown = td.t; r.downStage = td.stage; if (td.gap) r.downGap = td.gap;
     // nokta tablosunda yalnız öteki uç eğrisi varsa süre farkı iyimserdir (üstte toplam açma, altta en küçük erime)
     if (pair.down.kind === 'fuse' && td.t != null && td.alt == null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
@@ -381,7 +386,7 @@ export function coordinatePair(pair, pin, cti) {
     r.Iup = seen.Iph; r.IupE = seen.Ie;
     if (td.t == null || (td.t === Infinity && td.late && td.alt !== Infinity)) { r.unk = true; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason || td.late }); continue; }
     if (td.t === Infinity) { r.noTrip = true; r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
-    const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
+    const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up', sinir);
     r.tup = tu.t; r.upStage = tu.stage;
     if (pair.up.kind === 'fuse' && tu.t != null && tu.alt == null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
     if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtL(tu.M, 2) }));

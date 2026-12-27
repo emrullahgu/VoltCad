@@ -186,3 +186,19 @@ test('üstte ani açması kapalı elektronik kesici: kapatılamayan sabit ani a�
   let r = E(etu(null), F(100), 20000); assert.equal(r.level, 'tam'); assert.match(pairText(r), /doğrulayın: .*sabit ani açması/);
   r = E(etu(12), F(100), 2000); assert.equal(r.level, 'tam'); assert.doesNotMatch(pairText(r), /sabit ani açması/);
 });
+
+test('otomatik sigortanın standart noktaları arasında eğri biçimi kanıt sayılmaz: ürün eğrili sigorta ve KORUMA', () => {
+  // gG n A için uydurma ürün eğrisi
+  const cv = (n) => ({ unit: 'A', min: [[1.35 * n, 7200], [1.8 * n, 300], [2.6 * n, 30], [4 * n, 4], [6.5 * n, 0.4], [10 * n, 0.06]], max: [[1.55 * n, 7200], [2.1 * n, 300], [3 * n, 30], [4.6 * n, 4], [7.5 * n, 0.4], [11.5 * n, 0.06]] });
+  const P = (n) => F(n, { fuseSys: '' }, { curves: cv(n) });
+  // standart C16'nın 40,8 A'e kadar 23,2²·3600/I² s'de açmasına izin verir (36 A: 1495 s); 20 A sigorta 36 A'de 300 s'de eriyebilir
+  let r = E(P(20), M('C', 16), 150); assert.equal(r.level, 'bilinmiyor'); assert.equal(r.Is, null); assert.match(pairText(r), /aşırı yük bölgesinde/); assert.doesNotMatch(pairText(r), /kadar seçici/);
+  r = E(M('C', 63), P(25), 3000); assert.equal(r.level, 'bilinmiyor'); assert.equal(r.Is, null);
+  assert.equal(E(P(63), M('C', 16), 500).level, 'tam', 'zarfla kanıtlanan çift değişmez');
+  // kompakt şalterin ısıl eğrisi girilmemişse ürün eğrili sigortada da kanıt yoktur
+  const tm = newTccDevice('TM-60947', { In: 250 }); assert.match(pairText(E(tm, P(63), 1500)), /ısıl eğrisi girilmedi/);
+  tm.parametric.t6 = [5, 12]; assert.equal(E(tm, P(63), 1500).level, 'tam');
+  // KORUMA: 24 A'de 16 A gG en erken 18,6 s'de erir, B6 en geç 24,4 s'de açar
+  const c = (I, In) => coordinate({ devices: [{ id: 'f', kind: 'fuse', name: 'S', U: 0.4, In, ptsMax: '', ptsMin: '' }, { id: 'c', kind: 'lvcb', name: 'K', U: 0.4, type: 'MCB', curve: 'B', In: 6 }], pairs: { c: { Imax: I } }, cti: 0.1 }).pairs[0];
+  let p = c(24, 16); assert.equal(p.ok, null); assert.match(p.cases[0].reason, /sınır değeridir/); assert.equal(c(24, 63).ok, true); assert.equal(c(31, 63).ok, true);
+});

@@ -220,7 +220,7 @@ function shortCircuit(res, U, D, o) {
   const tm = () => { if (D.model === 'TM-60947' && D.std) res.confirm = [{ k: 'tmInst' }, ...(res.confirm || [])]; };
   if (late) { // aşırı yük bölgesi örtüşüyor: "ani açma bölgesi ayrık" ancak kanıtlanırsa yazılır
     noteUsed(res, f, U, D, o.Un); tm();
-    if (f.first != null) { res.level = 'bilinmiyor'; res.reason = null; res.notes.unshift(whyText(f, U, D)); }
+    if (f.first != null) { res.level = 'bilinmiyor'; res.reason = res.Is = null; res.notes.unshift(whyText(f, U, D)); }
     return;
   }
   if (f.first == null) { noteUsed(res, f, U, D, o.Un); tm(); if (s != null) { res.level = 'tam'; res.Is = null; res.below80 = false; } if (f.i2t || s != null) res.basis = 'I²t'; return; }
@@ -230,6 +230,7 @@ function shortCircuit(res, U, D, o) {
   if (f.hard) { res.level = 'kısmi'; res.notes.unshift(whyText(f, U, D)); return; }
   if (s != null && f.first > s) { res.level = 'kısmi'; return; }
   res.level = 'bilinmiyor';
+  if (f.first < f.fast * (1 - 1e-6)) { res.Is = null; res.notes.unshift(`${t('{I} üstünde standart sınır değerleri yetmiyor', { I: fmtA(f.first) })}: ${whyText(f, U, D)}`); return; } // aşırı yük bölgesinde biten kanıt seçicilik sınırı değildir
   res.notes.unshift(t('{I} değerine kadar seçici, üstü kontrol edilemedi: {why}', { I: fmtA(f.first), why: whyText(f, U, D) }));
 }
 const tableText = (row) => t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${fmtNum(row.Is_kA)} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' });
