@@ -18,6 +18,9 @@ export const LEVELS = ['tam', 'kısmi', 'yok', 'bilinmiyor'];
 const RANK = { tam: 3, kısmi: 2, yok: 1, bilinmiyor: 0 };
 const fmtA = (I, f = fmtNum) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${f(I / 1000, 2)} kA` : `${Math.round(I)} A`);
 
+/** iki uçtan birinde tek nokta zaman–akım karşılaştırmasına yetmez: noktanın ötesi yalnız I²t kabulüdür (üretici tablosu varsa sonuç ondandır) */
+const one = (m) => (m.model === 'FUSE' || m.model === 'POINTS') && (m.dev.curves.min.length === 1 || m.dev.curves.max.length === 1);
+const oneText = (m) => t('{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir', { dev: m.dev.name });
 const modelOf = (d) => (d && d.tmin && d.tmax && d.dev ? d : tripModel(d));
 
 /**
@@ -63,15 +66,13 @@ export function evaluatePair(up, down, o = {}) {
   const Ikmax = +o.Ikmax > 0 ? +o.Ikmax : null, Ikmin = +o.Ikmin > 0 ? +o.Ikmin : null;
   const dt = +o.dt >= 0 ? +o.dt : P.study.dt;
   const res = { up: U.dev, down: D.dev, Ikmax, Ikmin, level: 'bilinmiyor', Is: null, IsCurve: null, basis: 'eğri', notes: [], warnings: [], intervals: [], overloadOverlap: false, below80: false, table: null, ground: null };
-  // tek noktalı eğri zaman–akım karşılaştırmasına yetmez: noktanın ötesi yalnız I²t kabulüdür
-  const one = (m) => (m.model === 'FUSE' || m.model === 'POINTS') && m.dev.curves.min.length < 2 && m.dev.curves.max.length < 2;
-  if (U.ok && D.ok && (one(U) || one(D))) { res.notes.push(t('{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir', { dev: (one(U) ? U : D).dev.name })); return res; }
   if ([U, D].some((m) => m.model === 'FUSE' && !m.dev.curves.min.length && !m.dev.curves.max.length)) return gatePair(res, U, D, { ...o, Ikmax, dt });
   if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [t('Üst cihaz: {errors}', { errors: U.errors.join('; ') })]), ...(D.ok ? [] : [t('Alt cihaz: {errors}', { errors: D.errors.join('; ') })])); return res; }
   if (U.pickLo < D.pickLo) res.warnings.push(t('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin'));
   // Standart modelli iki cihazda ani açma bölgeleri ayrık olmalı (pano cetvelinin ölçütü, selectivity.js): Ik maks alt cihazın kesin ani
   // açma akımının altında kalsa da alt cihaz gecikmeli açarken üst cihaz ani açabilecek kadar yakındır → seçici sayılmaz. Üretici tablosu önceliklidir
   const row = lookupSelectivity(o.table, U.dev, D.dev), hasRow = !!row && (row.total || row.Is_kA > 0);
+  if (!hasRow && (one(U) || one(D))) { res.notes.push(oneText(one(U) ? U : D)); return res; }
   const inst = !hasRow && U.std && D.std && !(D.std.magHi < U.std.magLo);
   const setInst = () => { res.level = 'yok'; res.reason = 'ani'; res.Is ??= U.std.magLo; res.upMagLo = U.std.magLo; res.downMagHi = D.std.magHi; };
   // Ik maks alt cihazın kesin alma akımına ulaşmıyorsa taranacak bölge yoktur: boş tarama "tam seçici" kanıtı sayılmaz (çoğunlukla A/kA karışıklığı)
@@ -179,6 +180,8 @@ function gatePair(res, U, D, o) {
     res.notes.push(tableText(row));
     return res;
   }
+  const p = [U, D].find(one);
+  if (p) { res.notes.push(`${missing}; ${oneText(p)}`); return res; }
   const f = [U, D].some((m) => m.model !== 'FUSE' && !m.ok) ? { none: 'model' } : fusePair(U, D, { Ib: o.Ikmax || 1e5, dt: o.dt, gates: o.gates, Un: o.Un });
   if (f.none) {
     const why = f.none === 'aM' ? t('{dev}: aM sigortanın standart sınırları kullanılmaz', { dev: f.dev }) : f.none === 'In' ? t('{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)', { dev: f.dev, In: f.In }) : '';

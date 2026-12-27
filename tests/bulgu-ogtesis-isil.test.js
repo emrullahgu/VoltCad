@@ -22,11 +22,11 @@ const YUK = { no: '1', desc: 'Üretim', kind: 'diger', phase: '3F', P: 1500, cos
 
 test('OG kablo: aşırı yük raporun sonucunda da var; yük akımı girilmemişse "kontrol edilemedi"', async () => {
   const { P, st, kod } = ortam(), s = st.studies[0], I = rateCable(s.cable, s.inst).I;
-  st.report = true; s.Iload = I * 1.5;
+  st.report = true; s.Iload = I * 1.5; s.sys = { len: 100, cosfi: 0.9, dUlim: 5, U: 20, cat: 'A', Ik: 10, tk: 1 }; // hat denetimleri tam
   assert.deepEqual(kod(/^OG\.KABLO/), ['error']); assert.match((await rapor(P)).sonuc, /OG kablo 1: yük akımı 816 A > 544 A/);
   s.Iload = I * 0.5; assert.deepEqual(kod(/^OG\.KABLO/), []);
   let r = await rapor(P); assert.doesNotMatch(r.sonuc, /OG kablo 1/); assert.match(r.y, /OG kablo 1: yük akımı 272 A ≤ 544 A/);
-  s.Iload = ''; assert.deepEqual(kod(/^OG\.KABLO/), [], 'pencerenin açtığı, dokunulmamış örnek etüt projenin kablosu değildir');
+  s.Iload = ''; s.sys = {}; assert.deepEqual(kod(/^OG\.KABLO/), [], 'pencerenin açtığı, dokunulmamış örnek etüt projenin kablosu değildir');
   r = await rapor(P); assert.doesNotMatch(r.sonuc, /OG kablo 1/); assert.match(r.y, /OG kablo 1: yük akımı girilmedi/);
   for (const [o, k, v] of [[s, 'name', 'TR-1 girişi'], [s.inst, 'rhoSoil', 2.5], [s.cable, 'S', 95]]) { const e = o[k]; o[k] = v; assert.deepEqual(kod(/^OG\.KABLO/), ['unchecked'], k); o[k] = e; }
   s.name = 'OG kablo 1 (TR-1)'; assert.deepEqual(kod(/^OG\.KABLO/), ['unchecked']); r = await rapor(P); assert.match(r.sonuc, /OG kablo 1.*yük akımı girilmedi/); assert.match(r.y, /koşul kontrol edilemedi/);

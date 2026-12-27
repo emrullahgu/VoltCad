@@ -494,7 +494,7 @@ export function computeProject(list, src = null) {
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
     const up = rowSelDevice(feederRow(v, p), 'C');
-    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.ZeIk), panelIkLow(p, rc.ZeIk), +p.U || null);
+    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : p, rc.ZeIk), panelIkLow(p, rc.ZeIk), +p.U || null);
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;

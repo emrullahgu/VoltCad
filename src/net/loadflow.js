@@ -793,7 +793,7 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
   out.trafo = [];
   for (const mode of modes) {
     const L = runLoadFlow({ M, mode, settings, lookup, panelRes }), isl = (k) => L.T.islandOf.get(k);
-    if (L.converged) out.trafo.push(...modeTrafoLoad(M, L, mode, list));
+    if (panelRes) out.trafo.push(...modeTrafoLoad(M, L.T, mode, list, panelRes));
     for (const [name, r] of out) {
       const bus = `P:${name}`, bid = M.switches.get(`M:${name}`).branch;
       if (!L.T.closed.has(bid) || !L.T.energized.has(bus)) continue;
@@ -821,19 +821,24 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
 }
 
 /**
- * Bir işletme modunda trafoların beslediği talep, bağlı bara kümesi (ada) başına. Talep = kaynak güçleri − hat kayıpları, kompanzasyondan önce: PANO'nun ΣPt
- * değeriyle aynı temel. Adada jeneratör, KGK, depolama ya da gücü girilmemiş trafo / AG şebeke bağlantısı varsa pay bilinmez (unk); FV üretimi düşülmez.
+ * Bir işletme modunda trafoların beslediği talep, bağlı bara kümesi (ada) başına. Talep pano cetvelinin ΣPt / ΣQt değeridir (panelRes), yük akışının değil: aşırı
+ * yüklü modda yük akışı çözülemese de bulunur. Beslemesi o modda açık tali panonun payı üst panodan düşülür. Adada jeneratör, KGK, depolama ya da gücü
+ * girilmemiş trafo / AG şebeke bağlantısı varsa pay bilinmez (unk); FV üretimi düşülmez.
  */
-function modeTrafoLoad(M, L, mode, list) {
-  const { T } = L, S = L.base || L.S, isl = (k) => T.islandOf.get(k), out = [];
-  const tops = list.filter((p) => T.energized.has(`P:${p.name}`) && (!list.some((x) => x.name === p.parent) || !T.closed.has(M.switches.get(`M:${p.name}`)?.branch)));
+function modeTrafoLoad(M, T, mode, list, panelRes) {
+  const isl = (k) => T.islandOf.get(k), out = [], closed = (p) => T.closed.has(M.switches.get(`M:${p.name}`)?.branch), full = (p) => { const r = panelRes.get(p.name), c = Math.max(0.05, r?.cos || 1), P = r?.Pt || 0; return [P, P * Math.sqrt(Math.max(0, 1 / (c * c) - 1))]; };
+  const demand = (p) => {
+    const r = panelRes.get(p.name), k = r?.Pk > 0 ? r.Pt / r.Pk : 0, d = full(p);
+    for (const c of list) if (c.parent === p.name) { const a = full(c), b = closed(c) ? demand(c) : [0, 0]; d[0] -= k * (a[0] - b[0]); d[1] -= k * (a[1] - b[1]); }
+    return d;
+  };
+  const tops = list.filter((p) => T.energized.has(`P:${p.name}`) && (!list.some((x) => x.name === p.parent) || !closed(p)));
   for (const k of new Set(tops.map((p) => isl(`P:${p.name}`)))) {
     const own = tops.filter((p) => isl(`P:${p.name}`) === k), src = (T.supply.get(`P:${own[0].name}`) || []).map((id) => M.nodes.get(id)).filter((n) => n.srcKind !== 'pv');
     const Srs = src.map((n) => (/^(mv)?trafo$/.test(n.srcKind) ? pos(n.params?.Sr) : null)), known = Srs.filter((x) => x != null);
     if (!known.length) continue;
-    const net = (q) => [...S.sources.values()].filter((s) => isl(s.id) === k).reduce((a, s) => a + s[q], 0) - [...S.branches.values()].filter((b) => isl(b.from) === k).reduce((a, b) => a + b.loss[q], 0) / 1e3;
-    const P = net('P');
-    out.push({ mode: mode.name, Sr: known.reduce((a, x) => a + x, 0), P, S: Math.hypot(P, net('Q')), names: own.map((p) => p.name), unk: known.length < Srs.length });
+    const [P, Q] = own.map(demand).reduce((a, d) => [a[0] + d[0], a[1] + d[1]], [0, 0]);
+    out.push({ mode: mode.name, Sr: known.reduce((a, x) => a + x, 0), P, S: Math.hypot(P, Q), names: own.map((p) => p.name), unk: known.length < Srs.length });
   }
   return out;
 }

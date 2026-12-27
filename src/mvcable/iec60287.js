@@ -455,7 +455,7 @@ export function rateCable(cable, inst = {}) {
   if (!three && formation === 'flat' && ctx.inst.bonding === 'both') warnings.push(t('Düz dizilişte iki uçtan topraklı ekran: λ1 en kayıplı kablonun (dış, geride kalan faz) değeri alındı, T4 orta kablonun (güvenli yan)'));
   if (sp.xs > 2.8) warnings.push(t('xs = {xs} > 2,8: büyük kesit — bölümlü (Milliken) iletken için ks/kp değerlerini üreticiden alın', { xs: sp.xs.toFixed(2) }));
   const out = {
-    ok: true, errors: [], warnings, I, n, f, thetaMax, theta0, install, formation, bonding: three ? 'both' : ctx.inst.bonding,
+    ok: true, errors: [], warnings, assumptions: assumedInputs(cable, inst, { f, thetaMax, theta0, install, three, sMm, De: g.De }), inst: ctx.inst, I, n, f, thetaMax, thetaIns: ins.theta, theta0, install, formation, bonding: three ? 'both' : ctx.inst.bonding,
     Rdc, R, ys: sp.ys, yp: sp.yp, xs: sp.xs, xp: sp.xp, C: dl.C, WdCalc: dl.Wd, Wd, wdIncluded: wdMode, Wc,
     Ws: Wc * l1, Wa: Wc * lambda2, Wtot: n * (Wc * (1 + l1 + lambda2) + Wd),
     lambda1: l1, lambda1p: sl.l1p, lambda1pp: sl.l1pp, lambda1Cases: sl.cases, X: sl.X, Rs: RsAt(thetaS), lambda2,
@@ -463,6 +463,18 @@ export function rateCable(cable, inst = {}) {
     thetaS, thetaE: theta0 + (n * (Wc * (1 + l1 + lambda2) + Wd) + (sun ? sigma * De * Hsun : 0)) * T4,
     geom: g, spacing: sMm, duct: Dx, iterations: iter + 1, sun, refs: REFS,
   };
+  return out;
+}
+
+/** Boş bırakılan ve hesabın kabul ettiği değerlerle doldurulan alanlar: sonuçta adıyla yazılır (boru çapı kendi uyarısında) */
+function assumedInputs(c, inst, { f, thetaMax, theta0, install, three, sMm, De }) {
+  const out = [], bos = (v) => v == null || String(v).trim() === '', nf = (v, d = 2) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }), add = (v, text) => { if (bos(v)) out.push(text); };
+  add(c.R20, t('R20 girilmedi, ρ20/S = {v} Ω/km', { v: nf(conductorRdc({ S: +c.S, mat: c.mat === 'Al' ? 'Al' : 'Cu', theta: 20 }) * 1000, 4) }));
+  add(inst.theta0, t('ortam sıcaklığı θ0 girilmedi, {v} °C', { v: nf(theta0) })); add(inst.f, t('frekans girilmedi, {v} Hz', { v: nf(f) })); add(inst.thetaMax, t('θmax girilmedi, yalıtımdan {v} °C', { v: nf(thetaMax) }));
+  if (install !== 'air') { add(inst.L, t('gömme derinliği girilmedi, {v} m', { v: nf(DEFAULT_INSTALL.L) })); add(inst.rhoSoil, t('toprak ısıl direnci girilmedi, {v} K·m/W', { v: nf(DEFAULT_INSTALL.rhoSoil) })); }
+  if (bos(c.ks) || bos(c.kp)) out.push(t('ks / kp girilmedi, 1'));
+  if (!three && !(+inst.s > 0)) out.push(t('eksen aralığı girilmedi, bitişik ({v} mm)', { v: nf(sMm, 1) }));
+  if (!(+c.De > 0)) out.push(t('dış çap girilmedi, katmanlardan {v} mm', { v: nf(De, 1) }));
   return out;
 }
 

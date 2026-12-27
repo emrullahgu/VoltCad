@@ -5,8 +5,9 @@
 // Paket src/ext/thermeq.js tarafından kaydedilir; testler doğrudan kullanabilir. Belge: docs/features/thermeq.md
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 import { mvTableGuard, rateCable, t4MethodText, DEFAULT_INSTALL } from '../mvcable/iec60287.js';
+import { lineChecks } from '../mvcable/checks.js';
 import { simulateCycle } from '../net/txaging.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 const nf = (v, d = 1, lang) => (v == null || v === '' || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(lang), { maximumFractionDigits: d }));
@@ -29,6 +30,7 @@ export function feederGuard(pn, res) {
 export const DEFAULT_SAMPLE = 'ornek-12-20-cu-240';
 /** Pencerenin kendi açtığı, kullanıcının hiç dokunmadığı tek örnek etüt mü? Projenin kablosu değildir; eksik yükü bulgu sayılmaz. */
 export function untouchedStudy(st, s) {
+  if (Object.values(s?.sys || {}).some((v) => v != null && String(v).trim() !== '')) return false;
   const same = (o, d) => Object.keys({ ...o, ...d }).every((k) => JSON.stringify(o?.[k]) === JSON.stringify(d?.[k]));
   const smp = SAMPLES.cables.find((c) => c.id === DEFAULT_SAMPLE);
   if (!smp || st?.studies?.length !== 1 || String(s?.Iload ?? '').trim() !== '' || s.sample !== DEFAULT_SAMPLE || s.name !== tOut('OG kablo {i}', { i: 1 })) return false;
@@ -46,17 +48,29 @@ export function cableLoad(s, r, T = t) {
   return ok ? { ok, line, text: line } : { ok, line, text: T('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', a) };
 }
 
-/** OGKABLO etüt bulguları (proje verisi ext.thermeq) */
+const LINE_FIX = { dU: N_('Kesiti büyütün ya da hattı kısaltın'), Ik: N_('Kesiti büyütün ya da koruma süresini kısaltın'), class: N_('Anma gerilimi yüksek kablo seçin') };
+
+/** Hat denetimlerinin bulguları (MESAJLAR ve rapor ortak): uygunsuz ve geçersiz olan ayrı, eksik girdili olanlar (ask) ve girilmemiş yük akımı tek iletide */
+export function lineFindings(s, r, ask, T = t) {
+  const v1 = s.name || T('OG kablo etüdü'), L = lineChecks(s, r, T), miss = ask ? L.filter((q) => q.ok == null && !q.invalid) : [];
+  const out = L.filter((q) => q.ok === false || q.invalid).map((q) => ({ key: q.key, severity: q.ok === false ? 'error' : 'unchecked', message: `${v1}: ${q.text}`, clause: q.clause, fix: q.ok === false ? T(LINE_FIX[q.key]) : null }));
+  const load = ask && (s.Iload === '' || s.Iload == null) ? cableLoad(s, r, T).text : '';
+  if (miss.length || load) out.push({ key: load ? 'load' : 'line', severity: 'unchecked', message: [load || `${v1}: ${miss.shift().text}`, ...miss.map((q) => q.text)].join('; '), clause: '', fix: T(N_('OGKABLO penceresinde "Şebeke ve hat" alanlarını doldurun')) });
+  return out;
+}
+
+/** OGKABLO etüt bulguları (proje verisi ext.thermeq). Eksik girdi yalnız rapora eklenmiş, değiştirilmiş etütte bildirilir */
 export function cableStudyFindings(st) {
   const out = [];
   for (const s of Array.isArray(st?.studies) ? st.studies : []) {
     if (!s?.cable) continue;
-    if (s.Iload === '' || s.Iload == null) { if (st.report && !untouchedStudy(st, s)) out.push({ message: cableLoad(s).text, key: `load|${s.id || s.name}`, severity: 'unchecked' }); continue; }
+    const v1 = s.name || t('OG kablo etüdü'), id = s.id || s.name, blank = s.Iload === '' || s.Iload == null, ask = st.report && !untouchedStudy(st, s);
     let r;
     try { r = rateCable(s.cable, s.inst || {}); } catch { r = null; }
-    if (!r?.ok) { out.push({ message: t('{v1}: hesap yapılamadı — {v2}', { v1: s.name || t('OG kablo etüdü'), v2: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: `calc|${s.id || s.name}`, severity: 'unchecked' }); continue; }
-    const L = cableLoad(s, r);
-    if (L.ok === false || L.invalid) out.push({ message: L.text, key: `I|${s.id || s.name}`, ...(L.invalid ? { severity: 'unchecked' } : {}) });
+    if (!r?.ok) { if (blank && ask) out.push({ message: cableLoad(s).text, key: `load|${id}`, severity: 'unchecked' }); else if (!blank) out.push({ message: t('{v1}: hesap yapılamadı — {v2}', { v1, v2: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: `calc|${id}`, severity: 'unchecked' }); continue; }
+    const L = blank ? {} : cableLoad(s, r);
+    if (L.ok === false || L.invalid) out.push({ message: L.text, key: `I|${id}`, ...(L.invalid ? { severity: 'unchecked' } : {}) });
+    for (const q of lineFindings(s, r, ask)) out.push({ ...q, key: `${q.key}|${id}` });
   }
   return out;
 }
@@ -95,7 +109,7 @@ export const PACK = {
       check: (t) => { const g = feederGuard(t.pn, t.res); return g ? { code: 'OG.AMPASITE', message: i18n.t('Besleme: {message}', { message: g.message }), key: 'besleme', data: { reason: g.reason } } : null; },
     },
     {
-      code: 'OG.KABLO', scope: 'project', severity: 'error', title: t('OG kablo yük akımı IEC 60287 kapasitesini aşıyor'), clause: 'IEC 60287-1-1 §1.4',
+      code: 'OG.KABLO', scope: 'project', severity: 'error', title: t('OG kablo: akım taşıma, gerilim düşümü, kısa devre ve gerilim sınıfı'), clause: 'IEC 60287-1-1 §1.4',
       fix: t('Kesiti büyütün, dizilişi / derinliği / dolgu malzemesini değiştirin ya da ekran bağlantısını tek noktadan / çapraz bağlı yapın'), fixCmd: 'OGKABLO',
       check: (t, ctx) => cableStudyFindings(ctx?.project?.ext?.thermeq),
     },
