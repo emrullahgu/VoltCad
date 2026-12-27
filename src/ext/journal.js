@@ -16,7 +16,8 @@ import { applyOps, makeVarAdapter, describe } from '../ops.js';
 import { Journal, entryText, exportJournal } from '../journal.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { formatBytes as formatBytesTr } from '../undomem.js';
-import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, setApproval, versionStamp, diffToOps, diffSets, outOfScope, defaultVersionName, checkVersionName } from '../versions.js';
+import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, setApproval, versionStamp, diffToOps, diffSets, defaultVersionName, checkVersionName } from '../versions.js';
+import { planRest } from '../versionrest.js';
 import { CadDocument } from '../document.js';
 import { t, tn, tc, numLocale } from '../i18n.js';
 import { parseStyles } from '../textltype.js';
@@ -145,19 +146,25 @@ async function restoreVersion(meta, { ask = true } = {}) {
     } else if (ask && !(await h.confirm(t('Başka çizimin sürümü'), t('"{name}" başka bir çizime ({fileName}) ait. Yine de bu çizime uygulansın mı? UID\'ler eşleşmeyeceği için çizim büyük ölçüde değişir.', { name: meta.name, fileName: meta.fileName || t('adsız') }), t('Uygula')))) return false;
   }
   const native = await loadVersion(await resolveStore(), meta.id);
+  registry.sideState?.settle(d); // henüz adımı olmayan katman / ayar / pano değişikliği kendi adımında kalır
   const { ops, stats } = diffToOps(d, native);
-  const scope = outOfScope(d, native, snapshotNative());
-  const note = scope.length ? t(' Not: {scope} geri yüklenmez.', { scope: scope.join(', ') }) : '';
+  const rest = planRest(d, native, { project: h.project?.() ?? null, setProject: (p) => { if (h.setProject) h.setProject(p); else h.saveProject?.(); registry.projectRestored?.(); } });
+  const noteOf = (l) => (l.length ? t(' Geri yüklenmeyen bölümler: {scope}.', { scope: l.join(', ') }) : ''), note = noteOf(rest.left);
   const sum = t('+{add} eklenecek, ~{mod} değişecek, −{del} silinecek{layers}{blocks}{vars}', { add: stats.add, mod: stats.mod, del: stats.del, layers: stats.layers ? tn(', {n} katman', stats.layers) : '', blocks: stats.blocks ? tn(', {n} blok', stats.blocks) : '', vars: stats.vars ? tn(', {n} değişken', stats.vars) : '' });
-  if (ask && !(await h.confirm(t('Sürümü geri yükle'), t('"{name}" ({date}) geri yüklenecek: {sum}. Bu bir değişiklik olarak yapılır; U / Ctrl+Z ile geri alınabilir.{note}', { name: meta.name, date: new Date(meta.t).toLocaleString(numLocale()), sum, note }), t('Geri yükle')))) return false;
-  const r = applyOps(d, ops, { label: t('Sürüme dön: {name}', { name: meta.name }), cmd: 'GECMIS', vars: makeVarAdapter(d, registry.sysvars, setSysvar), currentLayer: h.editor?.currentLayer });
+  const also = rest.parts.length ? t(' Çizimle birlikte sürümdeki hâline dönecek bölümler: {parts}. Bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır.', { parts: rest.parts.join(', ') }) : '';
+  if (ask && !(await h.confirm(t('Sürümü geri yükle'), t('"{name}" ({date}) geri yüklenecek: {sum}.{also} Hepsi tek değişikliktir; U / Ctrl+Z ile geri alınabilir.{note}', { name: meta.name, date: new Date(meta.t).toLocaleString(numLocale()), sum, also, note }), t('Geri yükle')))) return false;
+  const label = t('Sürüme dön: {name}', { name: meta.name });
+  const r = applyOps(d, ops, { label, cmd: 'GECMIS', vars: makeVarAdapter(d, registry.sysvars, setSysvar), currentLayer: h.editor?.currentLayer });
   if (!r.ok) { msg(t('Geri yüklenemedi: {errors}', { errors: r.errors.slice(0, 3).map((e) => e.message).join(' · ') }), true); return false; }
+  const bad = rest.commit(r.noop ? null : d.undoStack.at(-1), label);
+  registry.sideState?.accept(d);
   h.editor?.sel?.clear?.(); h.editor?.selectionChanged?.();
   h.renderLayers?.(); h.renderer?.request?.();
   clearPreview();
-  // geri gelmeyen bölümler işlemden sonra da söylenir (-SURUM onay sormaz): onaylı çizimin yanında yeni pano sayıları kalabilir
-  msg((r.noop ? t('"{name}": çizim zaten bu sürümle aynı', { name: meta.name }) : t('"{name}" geri yüklendi ({summary}) — geri almak için U', { name: meta.name, summary: describe(r.summary) }))
-    + (note && `.${note}${t(' O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.')}`));
+  const tail = noteOf([...rest.left, ...bad]);
+  // geri gelmeyen bölümler işlemden sonra da söylenir (-SURUM onay sormaz)
+  msg((r.noop && !rest.parts.length ? t('"{name}": çizim zaten bu sürümle aynı', { name: meta.name }) : t('"{name}" geri yüklendi ({summary}) — geri almak için U', { name: meta.name, summary: [r.noop ? '' : describe(r.summary), ...rest.parts.filter((p) => !bad.includes(p))].filter(Boolean).join(', ') }))
+    + (tail && `.${tail}${t(' O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.')}`), bad.length > 0);
   return true;
 }
 

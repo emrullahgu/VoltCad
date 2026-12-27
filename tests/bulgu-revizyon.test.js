@@ -28,19 +28,20 @@ function ortam(sheets = []) {
 const bekle = async (f) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 5)); } };
 const rev = (doc, i) => { const a = titleBlocksOf(doc.paperDoc(doc.layouts[i])).antets[0].e.attribs.find((x) => x.tag === 'REV'); return typeof a.text === 'object' ? a.text.text : a.text; };
 
-test('-SURUM geri yükleme: geri gelmeyen pano projesi ve veriler sonuç iletisinde söylenir; aynıysa söylenmez', async () => {
+test('-SURUM geri yükleme: pano projesi de sürümdeki hâline döner ve sonuç iletisinde söylenir; aynıysa söylenmez', async () => {
   const { R, project } = ortam();
   R.go('L', '0,0', '100,0', '');
   R.go('-SURUM', 'S', 'Onay A'); await bekle(() => /kaydedildi/.test(R.msg));
   R.go('L', '0,50', '100,50', '');
   R.go('-SURUM', 'R', 'Onay A'); await bekle(() => /geri yüklendi/.test(R.msg));
-  assert.doesNotMatch(R.msg, /geri yüklenmez/, 'pano değişmedi: gereksiz uyarı yok');
+  assert.doesNotMatch(R.msg, /pano projesi|yüklenmeyen/, 'pano değişmedi: gereksiz bildirim yok');
   project.list[0].circuits[0].S = 4;
   R.go('L', '0,60', '100,60', '');
   const n = R.msgs.length;
   R.go('-SURUM', 'R', 'Onay A'); await bekle(() => R.msgs.slice(n).some((m) => /geri yüklendi/.test(m[0])));
   assert.equal(R.all('LINE').length, 1);
-  assert.match(R.msg, /pano projesi.*geri yüklenmez/);
+  assert.match(R.msg, /pano projesi.*geri almak için U/); assert.doesNotMatch(R.msg, /yüklenmeyen/); assert.equal(project.list[0].circuits[0].S, 2.5);
+  R.doc.undo(); assert.equal(project.list[0].circuits[0].S, 4); assert.equal(R.all('LINE').length, 2); R.doc.redo(); assert.equal(project.list[0].circuits[0].S, 2.5);
   assert.doesNotMatch(R.msg, /paftalar/, 'değişmeyen bölüm sayılmaz');
 });
 

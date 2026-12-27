@@ -12,7 +12,6 @@ import { encodeText, decodeText, safeJson, storedBytes } from './histstore.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { validUid } from './uid.js';
 import { t } from './i18n.js';
-import { DXF_LACKS } from './docdata.js';
 
 export const VERSION_FORMAT = 'voltcad-version';
 const same = (a, b) => a === b || (a != null && b != null && safeJson(a) === safeJson(b));
@@ -152,7 +151,7 @@ const vcadLayer = (L) => ({ off: false, frozen: false, locked: false, ...L });
 /**
  * Geçerli belgeyi (model alanı) anlık görüntüye döndüren İşlem API işlemleri.
  * Kapsam: model alanı nesneleri (UID eşlemesi), katmanlar, bloklar, LTSCALE / INSUNITS / PSLTSCALE, çizim sırası.
- * Kapsam dışı (bilgi olarak döner): paftalar, kısıtlamalar, gruplar, çizgi tipi / yazı stili tanımları, pano projesi.
+ * Paftalar, kısıtlamalar, gruplar, stil tanımları, saklanan veriler ve pano projesi: src/versionrest.js.
  * Dönüş: {ops, stats: {add, mod, del, layers, blocks, vars, order}}
  */
 export function diffToOps(doc, native) {
@@ -210,33 +209,4 @@ export function diffSets(doc, native) {
     else { removed.delete(e.uid); if (!same(e, s)) changed.add(e.uid); }
   }
   return { added, changed, removed }; // removed: sürümde olup şimdi olmayanlar
-}
-
-const filled = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== '').sort(([a], [b]) => (a < b ? -1 : 1)));
-/** Pano projesi farklı mı: panolar, kaynak, proje bilgileri ve iki yanda da bulunan eklenti ayarları (yeni ayar bölümü ilk kullanımda kendiliğinden doğar) */
-function projectDiffers(a, b) {
-  const A = a || {}, B = b || {}, ext = B.ext || {};
-  return !same(A.list || [], B.list || []) || !same(A.source ?? null, B.source ?? null) || !same(filled(A.meta), filled(B.meta))
-    || Object.entries(A.ext || {}).some(([k, v]) => ext[k] !== undefined && !same(v, ext[k]));
-}
-
-/**
- * Kapsam dışı kalan, sürümle farklı bölümler (kullanıcıya bilgi). cur: geçerli çizimin anlık görüntüsü (toNative) — verilirse içerik
- * karşılaştırılır ve pano projesi, tanımlar, çizimle saklanan veriler de bildirilir; verilmezse yalnız varlığa bakılır.
- */
-export function outOfScope(doc, native, cur = null) {
-  const out = [];
-  const list = (o, k) => (Array.isArray(o[k]) ? o[k] : []);
-  const differs = (k, has) => (cur ? !same(list(native, k), list(cur, k)) : list(native, k).length || has);
-  if (differs('layouts', doc.layouts?.length)) out.push(t('paftalar'));
-  if (differs('constraints', doc.constraints?.length)) out.push(t('kısıtlamalar'));
-  if (differs('groups', doc.groups?.size)) out.push(t('gruplar'));
-  if (!cur) return out;
-  if (projectDiffers(native.panels, cur.panels)) out.push(t('pano projesi (cetveller, devreler, hesap ayarları)'));
-  if (differs('ltypes')) out.push(t('çizgi tipi tanımları'));
-  if (differs('textStyles')) out.push(t('yazı stili tanımları'));
-  const a = native.docExt || {}, b = cur.docExt || {};
-  for (const [k, c] of Object.entries(DXF_LACKS)) if (!c.set && !same(a[k] ?? null, b[k] ?? null)) out.push(t(c.label));
-  if (!same(a.refdes ?? null, b.refdes ?? null)) out.push(t('sayfa ve referans kayıtları'));
-  return out;
 }

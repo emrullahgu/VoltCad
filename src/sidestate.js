@@ -210,7 +210,7 @@ export function watchTyping(root = globalThis.document) {
 }
 /** Süren komut bu belgede adım açtı mı (src/cmdundo.js) */
 const inCommand = (doc) => { const u = getHost()?.editor?._cmdUndo; return !!u && u.stack === doc.undoStack && doc.undoStack.at(-1) !== u.top; };
-EXT.sideState = { inCommand, settle: settleSide, accept: acceptSide, project: projectSettle };
+EXT.sideState = { inCommand, settle: settleSide, accept: acceptSide, project: projectSettle, projectSig };
 /** Çizim açıldı ya da sekme değişti: durum yeniden okunur, oturum değişkenlerinin sekmeler arasındaki farkı adım olmaz */
 registerInit((H) => {
   watchTyping();
