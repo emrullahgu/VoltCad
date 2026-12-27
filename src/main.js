@@ -1949,19 +1949,20 @@ const lispHost = {
 };
 const lisp = new Lisp(lispHost);
 const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection, lisp, print: lispPrint, onCommand: (phase, name) => lispHost.onCommand?.(phase, name),
-  evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n),
+  evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n, true),
   get lastPoint() { return lispHost.lastPoint; }, set lastPoint(v) { lispHost.lastPoint = v; },
   get prevSelection() { return lispHost.prevSelection; }, set prevSelection(v) { lispHost.prevSelection = v; } });
 Object.assign(lispHost, cmdEngine.feeds({ getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection })); // betikten başlatılan LISP'in girdisi sıradaki belirteçlerdir
-const runLispCmd = (name) => holdTabs(callLispCmd(name));
+/** engine: betikten / (command …) içinden çağrı — hata yazılıp yutulmaz, betiği durdurur (RESUME) */
+const runLispCmd = (name, engine = false) => holdTabs(callLispCmd(name, engine));
 /** Bir LISP komutu tek geri alma adımıdır (AutoCAD); rutin kendi UNDO Begin/End grubunu açtıysa o geçerlidir */
 async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label); try { return await fn(); } finally { if (own) undoEnd(d); } }
-async function callLispCmd(name) {
+async function callLispCmd(name, engine) {
   if (!lisp.commandFn(name)) return false;
   lispPrint('\n' + t('Komut: {name}', { name: name.toUpperCase() }));
   lisp.steps = 0;
   try { await oneUndo(name.toUpperCase(), () => lisp.runCommand(name)); }
-  catch (err) { if (err.lispUser || err.lispExit) { /* rutin kendi iletisini yazdı */ } else if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
+  catch (err) { if (engine) throw err; if (err.lispUser || err.lispExit) { /* rutin kendi iletisini yazdı */ } else if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
   finally { if (editor.tool?.name === 'lispask') editor.cancel(true); app.prompt(t('Komut:')); renderer.request(); }
   return true;
 }

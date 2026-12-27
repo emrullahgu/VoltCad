@@ -95,7 +95,7 @@ async function pline(eng) {
     if (r.end) break;
     if (r.p) { seg(r.p, arc ? tangent(r.p) : 0); continue; }
     if (r.kw === 'Close' || r.kw === 'Kapat' || r.kw === 'CLose') { closed = true; const a = v.at(-1); a.w = w; if (arc) a.bulge = tangent(P(v[0])); break; }
-    else if (r.kw === 'Width' || r.kw === 'Halfwidth') { const k = r.kw === 'Width' ? 1 : 2, a = await eng.val(t('Başlangıç genişliği: '), { base: last, def: w[0] / k }), b = await eng.val(t('Bitiş genişliği: '), { base: last, def: a }); w = [a * k, b * k]; }
+    else if (r.kw === 'Width' || r.kw === 'Halfwidth') { const k = r.kw === 'Width' ? 1 : 2, a = await eng.val(t('Başlangıç genişliği: '), { base: last, def: w[0] / k }), b = await eng.val(t('Bitiş genişliği: '), { base: last, def: a }); w = [a * k, b * k]; eng.setVar('PLINEWID', w[1]); }
     else if (r.kw === 'Undo') { if (v.length > 1) { v.pop(); v.at(-1).bulge = 0; dir = v.length > 1 ? ang(P(v.at(-2)), P(v.at(-1))) : null; } }
     else if (r.kw === 'Length') { const d = await eng.val(t('Uzunluk: '), { base: last }), a = dir ?? 0; seg([last[0] + d * Math.cos(a), last[1] + d * Math.sin(a)]); }
     else if (r.kw === 'Arc') arc = true; else if (r.kw === 'Line') arc = false;
@@ -214,23 +214,31 @@ async function mtext(eng) {
 
 async function moveCopy(eng) {
   const copy = !eng.name.startsWith('M'), label = copy ? t('Kopyala') : t('Taşı'), sel = await eng.selection(); if (eng.noSel(sel)) return; const ids = copy ? sel : eng.unlocked(sel);
-  let multi = false, r = await eng.ask(t('Baz nokta: '), { kws: copy ? ['Displacement', 'Multiple', 'mOde'] : ['Displacement'] });
-  while (r.kw === 'Multiple' || r.kw === 'mOde') { if (r.kw === 'mOde') multi = eng.opt(await eng.str('')) === 'M'; else multi = true; r = await eng.ask(t('Baz nokta: ')); }
+  const kws = copy ? ['Displacement', 'Multiple', 'mOde'] : ['Displacement'];
+  let multi = false, r = await eng.ask(t('Baz nokta: '), { kws });
+  while (r.kw === 'Multiple' || r.kw === 'mOde') {
+    if (r.kw === 'Multiple') multi = true;
+    else { const m = eng.opt(await eng.str(''))[0]; if (m === 'M' || m === 'S') { multi = m === 'M'; eng.setVar('COPYMODE', multi ? 0 : 1); } }
+    r = await eng.ask(t('Baz nokta: '), { kws });
+  }
   const O = eng.inW([0, 0]), vec = (p) => [p[0] - O[0], p[1] - O[1]]; // yer değiştirme: UCS başlangıcından ölçülen vektör
   const go = (d) => eng.doc.transformIds(label, ids, translate(d[0], d[1]), copy);
   if (r.kw) { const d = await eng.point(null, t('Yer değiştirme: ')); go(vec(d)); return; }
   if (r.end) return;
-  const b = r.p, hist = []; let n = 0;
+  const b = r.p, hist = []; let any = false;
+  /** k. belirteç KOPYALA'nın sürdüğünü gösterir mi: Enter, nokta, Exit ya da ardından yine bunlar gelen Undo (tek başına U ayrı komuttur; E yalnız sondaysa Exit'tir, yoksa ERASE) */
+  const goesOn = (k) => { const x = eng.q[k]; if (x === '' || Array.isArray(x)) return true; return typeof x === 'string' && (/^[@\d.-][^ ]*[,<]/.test(x) || /^_?EXIT$/i.test(x) || (!k && eng.q.length === 1 && /^_?E$/i.test(x)) || (/^_?U(NDO)?$/i.test(x) && goesOn(k + 1))); };
   for (;;) {
     const q = await eng.ask(t('İkinci nokta: '), { base: b, kws: copy ? ['Exit', 'Undo'] : [] });
-    if (q.end) { if (!n) go(vec(b)); return; } // ilk isteme Enter: baz nokta yer değiştirme sayılır (AutoCAD)
+    if (q.end) { if (!any) go(vec(b)); return; } // ilk isteme Enter: baz nokta yer değiştirme sayılır (AutoCAD)
     if (q.kw === 'Exit') return;
-    if (q.kw) { const h = hist.pop(); if (h) { if (undoOwn(eng.doc, h.op)) eng.doc.deleteIds(t('Kopyala geri al'), h.made); n--; } continue; } // geri alma kapalıysa kopyalar silinir
-    const made = go([q.p[0] - b[0], q.p[1] - b[1]]); n++;
+    if (q.kw) { const h = hist.pop(); if (h) { if (undoOwn(eng.doc, h.op)) eng.doc.deleteIds(t('Kopyala geri al'), h.made); } continue; } // geri alma kapalıysa kopyalar silinir
+    const made = go([q.p[0] - b[0], q.p[1] - b[1]]); any = true;
     if (copy && ids.length) hist.push({ op: eng.doc.undoStack.at(-1), made });
     if (!copy) return;
-    const nx = eng.q[0]; // (command "COPY" ss "" p1 p2) tek kopyadır; ardından nokta ya da Enter geldiyse sürer
-    if (!multi && !(nx === '' || Array.isArray(nx) || (typeof nx === 'string' && /^[@\d.-][^ ]*[,<]/.test(nx)))) return;
+    if (!multi && Number(eng.getVar('COPYMODE')) === 1) return;
+    // (command "COPY" ss "" p1 p2) tek kopyadır; ardından nokta ya da Enter geldiyse sürer
+    if (!multi && !goesOn(0)) return;
   }
 }
 
@@ -300,12 +308,13 @@ async function layer(eng) {
     if (JSON.stringify(before) !== JSON.stringify(after)) D.commit(label, [], { undo: () => put(before), redo: () => put(after) });
   };
   const make = (v) => { v = v.trim(); if (!v || /[<>/\\":;?*|,=`]/.test(v)) throw new LispError(t('geçersiz katman adı: {name}', { name: v })); const k = findKey(D.layers, v); if (!k) newLayer(D, eng.host, v); return k || v; };
+  const use = (key) => { if (D.layers.get(key).frozen) throw new LispError(t('Donuk katman geçerli yapılamaz: {name}', { name: key })); if (key.includes('|')) throw new LispError(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: key })); pickCurrent(ed, 'currentLayer', key); };
   for (;;) {
     if (await eng.scriptEnd()) break;
     const raw = await eng.str(t('LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: '), { def: '' }), k0 = eng.opt(raw), k = k0 && (LAYER_OPTS.find(([ab, full]) => full.startsWith(k0) && k0.startsWith(ab))?.[1] || k0);
     if (k === '') break;
-    if (k === 'M' || k === 'MAKE') { const n = make(await eng.str(t('Katman: '), { def: ed.currentLayer })); if (D.layers.has(n)) pickCurrent(ed, 'currentLayer', n); } // yaratma geri çevrildiyse (reaktör) geçerli katman değişmez
-    else if (k === 'S' || k === 'SET') { const v = await eng.str(t('Katman: '), { def: ed.currentLayer }), key = findKey(D.layers, v); if (!key) throw new LispError(t('katman yok: {name}', { name: v })); if (D.layers.get(key).frozen) throw new LispError(t('Donuk katman geçerli yapılamaz: {name}', { name: key })); if (key.includes('|')) throw new LispError(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: key })); pickCurrent(ed, 'currentLayer', key); }
+    if (k === 'M' || k === 'MAKE') { const n = make(await eng.str(t('Katman: '), { def: ed.currentLayer })); if (D.layers.has(n)) use(n); } // yaratma geri çevrildiyse (reaktör) geçerli katman değişmez
+    else if (k === 'S' || k === 'SET') { const v = await eng.str(t('Katman: '), { def: ed.currentLayer }), key = findKey(D.layers, v); if (!key) throw new LispError(t('katman yok: {name}', { name: v })); use(key); }
     else if (k === 'N' || k === 'NEW') for (const v of await names()) make(v);
     else if (k === 'C' || k === 'COLOR') { const col = await askColor(eng); if (!(col.aci >= 1 && col.aci <= 255)) throw new LispError(t('geçersiz renk: {v}', { v: col.aci })); await patch(t('Katman rengi'), (L) => setLayerColor(L, col.rgb != null ? '#' + col.rgb.toString(16).padStart(6, '0') : ACI[col.aci], col.rgb != null ? undefined : col.aci)); }
     else if (k === 'L' || k === 'LT' || k === 'LTYPE') { const lt = ltypeOf(D, await eng.str(t('Çizgi tipi: '), { def: 'Continuous' })); await patch(t('Çizgi tipi'), (L) => { L.lt = lt; }); }
