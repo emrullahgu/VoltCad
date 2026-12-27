@@ -116,3 +116,23 @@ test('kilitli katman: yalnız okuyan seçimler çalışır (BÖL, teğet daire, 
   assert.equal(rig([circ(0, 0, 1), line(0, 0, 20, 0, k)], o).go('ARRAYPATH', '1,0', '', '5,0', 'I', '5', '').all('CIRCLE').length, 5);
   L.go('DE', '5', '19,0', ''); assert.equal(L.all()[0].endPoint.x, 20, 'kilitli çizgi uzamaz');
 });
+
+test('HATCHPATH: yol boyunca tarama da desen açısını geçerli UCS X ekseninden ölçer', async () => {
+  const make = async (u) => {
+    const R = rig([line(0, 0, 20, 0)]); if (u) R.ed.ucs = u;
+    R.ed.run('HATCHPATH'); const T = R.ed.tool;
+    T.settings = { kind: 'pattern', pattern: 'ANSI31', patternName: 'ANSI31', scale: 1, angle: 15, style: 0, assoc: false, separate: false, originMode: 'current' };
+    await T.onPoint([10, 0]);
+    return R.all('HATCH')[0];
+  };
+  near((await make(null)).patternAngle / D, 15);
+  near((await make({ o: [0, 0], a: 30 * D })).patternAngle / D, 45); // 30 + 15
+});
+
+test('LISP (command "-HATCH" …): döndürülmüş UCS\'de desen açısı bir kez döner, iç nokta UCS\'de okunur', async () => {
+  const { world } = await import('./r5-lisp-host.mjs'), w = world(); w.add(poly([[0, 0], [10, 0], [10, 10], [0, 10]], true));
+  w.editor.ucs = { o: [0, 0], a: 30 * D };
+  await w.ev('(command "-HATCH" "_P" "ANSI31" 1 15 \'(5 2) "")');
+  const h = w.ents().filter((e) => e.type === 'HATCH');
+  assert.equal(h.length, 1); near(h[0].patternAngle / D, 45); // 30 + 15
+});

@@ -184,7 +184,7 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
   const put = (o, k, v) => { if (v !== undefined) o[k] = v; };
   put(e, 'layer', S(8));
   const aci = N(62), rgb = N(420);
-  if (rgb !== undefined && !(base && aci !== undefined && aci !== nearestAci('#' + ((base.color ?? 0) & 0xffffff).toString(16).padStart(6, '0')) && base.colorIndex > 256)) { e.colorIndex = 257; e.color = rgb & 0xffffff; delete e._hex; }
+  if (rgb !== undefined) { e.colorIndex = 257; e.color = rgb & 0xffffff; delete e._hex; } // listede 420 varken 62'ye bakılmaz (AutoCAD): ACI vermek için 420 çıkarılır
   else if (aci !== undefined) { if (!(aci >= 0 && aci <= 256)) throw new LispError(t('geçersiz renk: {v}', { v: aci })); e.colorIndex = aci; delete e.color; delete e._hex; }
   put(e, 'lineType', S(6)); put(e, 'lineTypeScale', N(48)); if (N(370) !== undefined) e.lineweight = lwIn(N(370));
   if (N(60) !== undefined) e.isVisible = N(60) !== 1;

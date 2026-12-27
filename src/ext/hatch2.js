@@ -664,7 +664,7 @@ registerTool('hatchpath', (ed) => {
       try { S = tool.settings || await hatchDialog({ ...defaults(), separate: false }, { title: t('Yol boyunca tarama — desen'), ok: t('Tara') }); } finally { tool.busy = false; }
       if (!S) { tool.refresh(); return; }
       tool.settings = S; // aynı komutta sonraki yollar aynı ayarlarla
-      const e = { ...ed.newEntityProps(), ...fieldsFor(S, paths) };
+      const e = { ...ed.newEntityProps(), ...fieldsFor(ucsHatch(ed, S), paths) };
       if (S.assoc && src.uid) e._hassoc = { v: 1, p: src.uid, w: pathState.width, j: pathState.just };
       else e.associativity = 0;
       ed.doc.addEntities(t('Yol boyunca tarama'), [e]);

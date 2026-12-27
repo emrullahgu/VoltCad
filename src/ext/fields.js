@@ -16,6 +16,7 @@ import {
   evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
   propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
+import { SYSVARS } from '../sysvars.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
 import { t, tn, tc } from '../i18n.js';
@@ -29,6 +30,9 @@ export const fieldPrefs = (() => {
 })();
 const savePrefs = () => { try { globalThis.localStorage?.setItem(PREF_KEY, JSON.stringify(fieldPrefs)); } catch { /* yok say */ } };
 fieldEnv.mask = fieldPrefs.mask;
+// (setvar "FIELDEVAL" …) ve SETVAR pencereyle aynı ayarı değiştirir
+SYSVARS.define('FIELDEVAL', { type: 'int', scope: 'registry', default: DEFAULT_FIELDEVAL, min: 0, max: 31, desc: t('Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 çizdirme, 8 eTransmit, 16 yeniden oluşturma)'), get: () => fieldPrefs.mask, set: (v) => { fieldPrefs.mask = fieldEnv.mask = v; savePrefs(); } });
+SYSVARS.define('FIELDDISPLAY', { type: 'int', scope: 'registry', default: 1, values: [0, 1], desc: t('Alanların gri arka planı (0 kapalı, 1 açık)'), get: () => fieldPrefs.display, set: (v) => { fieldPrefs.display = v; savePrefs(); getHost()?.renderer?.request?.(); } });
 
 /** Proje kapsamlı özel çizim özellikleri (DWGPROPS "Özel") — .vcad ve tarayıcıda proje verisiyle saklanır */
 const customProps = () => { const d = extData('fields', { custom: {} }); if (!d.custom || typeof d.custom !== 'object') d.custom = {}; return d.custom; };

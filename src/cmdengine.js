@@ -1,5 +1,5 @@
 // Komut motoru: AutoLISP (command ...) çağrıları ve .scr betikleri için AutoCAD komut satırı sözdizimi
-import { Ename, PickSet, PAUSE, LispError, toNum, toPoint, show } from './lisp.js';
+import { Ename, PickSet, PAUSE, LispError, toNum, toPoint, show, commentEnd } from './lisp.js';
 import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
@@ -34,6 +34,7 @@ export function parseScript(text) {
       for (; j < lines.length; j++) {
         const c = lines[j];
         if (inStr) { if (c === '\\') j++; else if (c === '"') inStr = false; continue; }
+        if (c === ';') { j = commentEnd(lines, j); continue; }
         if (c === '"') inStr = true; else if (c === '(') depth++; else if (c === ')') { depth--; if (depth === 0) break; }
       }
       toks.push({ lisp: lines.slice(i, j + 1) }); at.push(~i);
@@ -149,7 +150,7 @@ export class CommandEngine {
   async runScript(tokens, name = '') { const S = { tokens: keepLines(tokens, [...tokens]), q: keepLines(tokens, [...tokens]), name }; this.lastScript = S; return this.playScript(S); }
   async playScript(S) {
     const up = this.script; this.script = S; this.suspended = null;
-    try { await this.run(S.q, true); } catch (err) { if (S.q.length) this.suspended = S; throw err; } finally { this.script = up || null; }
+    try { await this.oneStep(() => this.run(S.q, true)); } catch (err) { if (S.q.length) this.suspended = S; throw err; } finally { this.script = up || null; } // betik tek geri alma adımıdır (AutoCAD)
   }
   /** RSCRIPT: çalışan betiği baştan başlatır (sürekli gösteri: DELAY + RSCRIPT); betik yoksa sonuncuyu yeniden oynatır */
   async restartScript() {
@@ -262,6 +263,7 @@ export class CommandEngine {
       if (tk === undefined || tk === PAUSE) {
         tk = await this.host.getPoint(prompt, base, { kw: kws }, true);
         if (tk == null || tk === '') return { end: true };
+        if (Array.isArray(tk)) return { p: this.snapped(toPoint(tk), snap, base) }; // ekrandan alınan nokta zaten dünya koordinatıdır
       }
       if (this.isEnd(tk)) return { end: true };
       if (Array.isArray(tk)) return { p: this.snapped(this.inW(toPoint(tk)), snap, base) };
@@ -351,6 +353,7 @@ export class CommandEngine {
       if (tk === PAUSE) { got = put(await ask()); if (!this.q.length && this.sess?.closed) break; } // LISP bitti: seçim kullanıcınındır
       else if (tk instanceof PickSet) got = put(tk.ids);
       else if (tk instanceof Ename) got = put([tk.id]);
+      else if (Array.isArray(tk) && tk[0] instanceof Ename) got = put([tk[0].id]); // (entsel): (nesne nokta)
       else if (Array.isArray(tk)) got = put(at(this.inW(toPoint(tk))));
       else if (typeof tk === 'string') {
         const id = matchKeyword(tk.replace(/^\./, ''), SELECT_KW)?.id;
@@ -420,7 +423,9 @@ export class CommandEngine {
       }
       case 'U': this.doc.undo(); return;
       case 'REDO': this.doc.redo(); return;
-      case 'REGEN': case 'REDRAW': case 'REGENALL': this.host.app?.renderer.request(); return;
+      case 'REGEN': case 'REGENALL': if (EXT.actions?.regen) { EXT.actions.regen(ed, this.host.app); return; } // alanları da yeniler (src/ext/fields.js)
+      // falls through
+      case 'REDRAW': this.host.app?.renderer.request(); return;
       case 'OSNAP': case 'OS': {
         const tk = await this.next();
         const m = parseModeList(tk); // "END,MID,PER" → sürekli yakalama türleri (OSMODE)

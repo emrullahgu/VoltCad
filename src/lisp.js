@@ -7,6 +7,8 @@ import { installEntityFns } from './lispent.js';
 import { installExtraFns } from './lispext.js';
 import { rtos, angtos, distof, angtof, atof } from './lispfmt.js';
 
+/** s[j] === ';' ile başlayan LISP yorumunun son dizini: satır sonuna ya da ;| … |; bloğunun sonuna kadar */
+export function commentEnd(s, j) { const b = s[j + 1] === '|', k = s.indexOf(b ? '|;' : '\n', j + (b ? 2 : 1)); return k < 0 ? s.length : b ? k + 1 : k; }
 export class Sym { constructor(name) { this.name = name; } toString() { return this.name; } }
 const SYMS = new Map();
 export const sym = (n) => { n = n.toUpperCase(); let s = SYMS.get(n); if (!s) { s = new Sym(n); SYMS.set(n, s); } return s; };
@@ -580,7 +582,7 @@ function installInputFns(ip) {
     return ask(g, () => getPt(msg ?? t('Mesafe: '), p, nat(g), true), async (r) => {
       if (!Array.isArray(r)) return dist(r);
       const b = p || r, q = p ? r : await second(r);
-      return q ? Math.hypot(q[0] - b[0], q[1] - b[1]) : undefined;
+      return q ? Math.hypot(q[0] - b[0], q[1] - b[1], bit(g, 64) ? 0 : (q[2] || 0) - (b[2] || 0)) : undefined; // initget 64: iki boyutlu
     }, t('Sayı gerekli.'));
   });
   // GETANGLE: 0 yönü ANGBASE'tir; GETORIENT: 0 hep doğudur. İkisinde de yazılan değer ANGBASE / ANGDIR'e göre okunur, sonuç saat yönünün tersinedir (AutoCAD)

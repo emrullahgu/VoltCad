@@ -375,7 +375,7 @@ export function objectProperty(e, prop, { blocks = new Map(), tag = '' } = {}) {
   switch (prop) {
     case 'AREA': { const r = entityAreaInfo(e, blocks); return r ? r.area : null; }
     case 'LENGTH': case 'PERIMETER': {
-      if (e.type === 'LINE') return Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y);
+      if (e.type === 'LINE') return Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, (e.endPoint.z || 0) - (e.startPoint.z || 0));
       if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') return bulgePolyInfo(e.vertices, (e.flag & 1) === 1).perimeter;
       if (e.type === 'POLYLINE3D') { let s = 0; const v = e.vertices || []; for (let i = 1; i < v.length + ((e.flag & 1) && v.length > 2 ? 1 : 0); i++) { const a = v[i - 1], b = v[i % v.length]; s += Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)); } return s; }
       if (e.type === 'ELLIPSE') { const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.majorAxisEndPoint.z || 0); let t0 = e.startAngle || 0, sw = ((e.endAngle ?? TAU) - t0) % TAU; if (sw <= 1e-12) sw += TAU; return ellipseArcLength(a, a * e.axisRatio, t0, t0 + sw); }

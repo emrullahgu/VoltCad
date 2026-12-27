@@ -109,7 +109,9 @@ test('yarım kalan BLOCK / POLYLINE kaydı, hatayla biten yordamdan sonra çizil
 });
 test('betikteki LISP ifadesi tek geri alma adımıdır; ifadenin kendi UNDO grubu bozulmaz', async () => {
   const w = world([]), P = (x) => `(entmake '((0 . "POINT") (10 ${x} 0 0)))`;
-  await w.script(`CIRCLE 0,0 1\n(progn ${P(1)} ${P(2)} ${P(3)})\n`); assert.equal(w.ents().length, 4); w.doc.undo(); assert.equal(w.ents().length, 1); w.doc.redo(); assert.equal(w.ents().length, 4);
+  // betikteki U yalnız ifadeyi (üç noktayı birden) geri alır; betik bittikten sonra tek U bütün betiği geri alır (AutoCAD: betik tek gruptur)
+  await w.script(`CIRCLE 0,0 1\n(progn ${P(1)} ${P(2)} ${P(3)})\nU\n`); assert.equal(w.ents().length, 1); w.doc.undo(); assert.equal(w.ents().length, 0);
+  await w.script(`CIRCLE 0,0 1\n(progn ${P(1)} ${P(2)} ${P(3)})\n`); assert.equal(w.ents().length, 4); w.doc.undo(); assert.equal(w.ents().length, 0); w.doc.redo(); assert.equal(w.ents().length, 4);
   await w.script(`(command "_.UNDO" "_BE")\n${P(4)}\nCIRCLE 0,0 2\n(command "_.UNDO" "_E")\n`); assert.equal(w.ents().length, 6); w.doc.undo(); assert.equal(w.ents().length, 4);
 });
 test('betik ve LISP, takma adla (KAYDET, SAVEALL, SAVEASCL) da onaysız dosya yazamaz', async () => {
