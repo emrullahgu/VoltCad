@@ -135,3 +135,12 @@ test('yardım araması: önce komutun sayfası, sonra o komutla yapılan iş, en
 test('kaydırma alanının odak çerçevesi içeriğin dışında çizilir', () => {
   assert.match(read('src/style.css'), /:where\(\.dlg div:focus-visible\) \{ outline-offset: 3px; \}/);
 });
+
+test('dar ekranda sekme düzeni: içerik sekme görünür olduktan sonra çizilir (gizli katman paleti boşaltıldığı için boş kalmasın)', () => {
+  const src = read('src/main.js'), fn = src.slice(src.indexOf('function showTab(name) {'), src.indexOf('// Katmanlar: palet'));
+  const body = (id, hidden) => ({ id, dataset: {}, hidden, classList: { toggle(c, on) { if (c === 'hidden') this.o.hidden = on; } } });
+  const all = [body('tab-layers', true), body('tab-props', false)]; for (const b of all) b.classList.o = b;
+  let seen = null;
+  new Function('app', 'document', 'window', '$', 'renderTab', `${fn}; showTab('layers');`)({}, { querySelectorAll: (q) => (q === '.tab-body' ? all : []) }, { matchMedia: () => ({ matches: false }) }, () => null, () => { seen = all[0].hidden; });
+  assert.equal(seen, false); assert.equal(all[1].hidden, true);
+});

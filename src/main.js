@@ -1669,9 +1669,9 @@ function renderTab(name) {
 }
 function showTab(name) {
   if (app.dock?.on) { app.dock.open(name); return; } // Ü5.1: src/ui/dock/manager.js; ≤ 900 px'te aşağıdaki sekme düzeni
-  renderTab(name);
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tab-body').forEach((b) => b.classList.toggle('hidden', b.id !== 'tab-' + name));
+  renderTab(name); // görünür olduktan sonra: gizli katman paleti çizilmez
   if (window.matchMedia('(max-width: 900px)').matches) $('#panel').classList.add('open');
 }
 
