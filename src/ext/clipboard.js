@@ -52,7 +52,7 @@ function writeSystem(text) {
   navigator.clipboard.writeText(text).catch(() => warnLocal());
   return true;
 }
-function warnLocal() { getHost()?.app?.message?.(t('Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir'), true); }
+function warnLocal() { getHost()?.app?.message?.(t('Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir'), true); }
 
 /** Pano içeriği: {clip} | {text} | null — hemen biliniyorsa değer, değilse Promise */
 function readSystem() {
@@ -84,7 +84,7 @@ function copyIds(ed, ids, base = null) {
   if (!writeSystem(text)) { if (HAS_DOM) warnLocal(); } else if (!full) ed.app.message(t('Seçim çok büyük: yalnız bu pencerede yapıştırılabilir'), true);
   return clip.entities.length + (clip.viewports?.length || 0);
 }
-const copiedMsg = (n) => tn('{n} nesne panoya kopyalandı', n);
+const copiedMsg = (n) => tn('{n} nesne kopyalandı (Ctrl+V ile yapıştırın)', n);
 
 registerCommand(['COPYCLIP', 'PANOYAKOPYALA'], 'copyclip');
 registerAction('copyclip', (ed, app) => { const n = copyIds(ed, [...ed.sel]); if (n) app.message(copiedMsg(n)); }, { needsSel: true });
@@ -95,7 +95,7 @@ registerAction('cutclip', (ed, app) => {
   if (!n) return;
   ed.doc.deleteIds(tn('Kes: {n} nesne', n), ids);
   ed.sel.clear(); ed.selectionChanged();
-  app.message(tn('{n} nesne panoya kesildi', n));
+  app.message(tn('{n} nesne kesildi (Ctrl+V ile yapıştırın)', n));
 }, { needsSel: true });
 
 registerCommand(['COPYBASE', 'BAZLAKOPYALA'], 'copybase');
@@ -182,7 +182,7 @@ function pasteTool(ed, kind) {
       const e = plan.ents[0];
       e.insertionPoint = { x: p[0], y: p[1], z: 0 };
       doc.addEntities(t('Metin yapıştır'), [e]);
-      ed.finishTool(t('Pano metni yazı olarak eklendi'));
+      ed.finishTool(t('Kopyalanan metin yazı olarak eklendi'));
       return;
     }
     const n = plan.ents.length, tail = notes(plan);
@@ -203,7 +203,7 @@ function pasteTool(ed, kind) {
     got = v;
     if (kind === 'clip' && !v?.clip && /\S[^\n]*\t/.test(v?.text || '') && ed.app.pasteTable) { ed.finishTool(); ed.app.pasteTable(v.text, early[0]); return; } // r5/tablo: Excel hücreleri tablo olur
     const text = kind === 'clip' && v?.text && plainToMText(v.text);
-    if (!v?.clip && !text) { ed.finishTool(); ed.app.message(t('Panoda VoltCAD nesnesi yok'), true); return; }
+    if (!v?.clip && !text) { ed.finishTool(); ed.app.message(t('Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.'), true); return; }
     prepare();
     if (kind === 'orig') { place(null); return; }
     prompt(ed, tool, t('Ekleme noktasını belirtin'), { title, onPoint: place });
@@ -212,7 +212,7 @@ function pasteTool(ed, kind) {
   }
   tool = promptTool(ed, {
     pts: [],
-    start(tt) { prompt(ed, tt, t('Pano okunuyor…'), { title, onPoint: (p) => { early.push(p); } }); },
+    start(tt) { prompt(ed, tt, t('Kopyalama belleği okunuyor…'), { title, onPoint: (p) => { early.push(p); } }); },
     preview(ctx, r, c) { if (prims) drawPrims(ctx, r, prims, translate(c[0] - base[0], c[1] - base[1])); },
   });
   tool.busy = true; // betik / makro / LISP: sürücü (actrec.js driveCommand) sıradaki belirteci okuma bitince verir

@@ -8,10 +8,10 @@
   "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Podaj brakujące dane lub tryb pracy źródła wymienionego w komunikacie; w układach TN-S i TN-C-S dla obwodów chronionych RCD wynik tej kontroli nie zależy od źródła",
   "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Nieznane polecenie: „{cmd}”. Do tego służy: {list}",
   "Devre silindi: {no}": "Usunięto obwód: {no}",
-  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Usunięto obwód {no}. Aby cofnąć, zamknij okno i naciśnij Ctrl+Z",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z tuşlarına basın.": "Usunięto obwód {no}. Aby cofnąć, zamknij okno i naciśnij Ctrl+Z",
   "Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "nie można obliczyć Ze, brak lub nieprawidłowa wartość dla kabla zasilającego rozdzielnicy {pano}: {list}",
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "nieznana wartość Ze; w oknie PANEL wypełnij pole „Ze Ω” albo dane „{button}”",
-  "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Nie można sprawdzić zdolności wyłączania: nieznana wartość Ik3; w oknie PANEL wypełnij pole „Ik3 kA” albo dane „{button}”",
-  "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Nie można sprawdzić zdolności wyłączania: model sieci ma dodatkowe źródło, ale brakuje danych źródła projektu; w oknie PANEL kliknij „{button}” i podaj moc transformatora oraz uk",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Nie można sprawdzić zdolności wyłączania: nieznana wartość Ik3; w oknie PANEL wypełnij pole „Ik3 kA” albo dane „{button}”",
+  "Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Nie można sprawdzić zdolności wyłączania: model sieci ma dodatkowe źródło, ale brakuje danych źródła projektu; w oknie PANEL kliknij „{button}” i podaj moc transformatora oraz uk",
   "Mod {i}": "Tryb {i}"
 }

@@ -1,12 +1,12 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "注意：图例图层上未放入块且没有回路的符号也已计入：{list}。如属于符号表，请扣除。",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "注意：图例图层上未放入块且没有回路的符号也已计入：{list}。如属于符号表，请扣除。",
   "katman\u0004Kilitli": "已锁定",
   "ok ucu\u0004Kapalı": "闭合",
   "şalter\u0004Kilitli": "已锁定",
   "çizgi\u0004Eğri": "曲线",
   "degrade\u0004Eğri": "曲线形",
   "boyut\u0004Kilit": "固定",
-  "görünüş\u0004Gecerli": "当前",
+  "görünüş\u0004Geçerli": "当前",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "one": "已按新符号更新系统表中 {n} 个回路的说明",
     "other": "已按新符号更新系统表中 {n} 个回路的说明"

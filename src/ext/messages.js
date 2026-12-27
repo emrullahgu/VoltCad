@@ -132,7 +132,7 @@ function render(el) {
   });
   const list = vis.length
     ? h('div', { style: 'max-height:60vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
-    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.stale ? cleanText() : R.empty ? emptyText() : R.errors.length ? t('Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.') : cleanText()) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
+    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.stale ? cleanText() : R.empty ? emptyText() : R.errors.length ? t('Denetim eksik: bazı kurallar çalıştırılamadı. Çalışan kurallarda bulgu yok.') : cleanText()) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
   const more = vis.length > MAX_ROWS ? h('p', { class: 'note' }, tn('İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV\'ye aktarın.', vis.length, { max: MAX_ROWS })) : '';
   const errs = R.errors.length ? h('details', {}, h('summary', { class: 'bad', style: 'cursor:pointer' }, tn('{n} kural çalıştırılamadı', R.errors.length)),
     ...R.errors.slice(0, 20).map((x) => h('div', { class: 'muted' }, `${x.pack || ''} ${x.rule || ''}: ${x.message}`))) : '';

@@ -113,7 +113,7 @@ async function checkoutGuard(target, filters) {
     if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
       // kalp atışı eski: sahibi kapanmış olabilir ama saati bizimkinden gerideyse hâlâ çalışıyor da olabilir — sor
       const r = await dialog.showMessageBox(win, {
-        type: 'warning', buttons: [t('Yine de kaydet'), t('Farklı kaydet…'), t('İptal')], defaultId: 1, cancelId: 2, noLink: true, title: t('Bayat dosya kilidi'),
+        type: 'warning', buttons: [t('Yine de kaydet'), t('Farklı kaydet…'), t('İptal')], defaultId: 1, cancelId: 2, noLink: true, title: t('Eski dosya kilidi'),
         message: t('{name} için eski bir kilit var.', { name: path.basename(target) }),
         detail: t('{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.', { desc: vclock.describe(info) }),
       });
@@ -568,7 +568,7 @@ ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = fal
 let printing = false; // aynı anda tek hızlı yazdırma: açık yazdırma penceresinin arkasında ikinci gizli iş kalmasın
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı
-  if (!pl) throw new Error(t('Yazdırma verisi geçersiz'));
+  if (!pl) throw new Error(t('Yazdırma görüntüsü hazırlanamadı. PLOT penceresinde "VoltCAD PDF" aygıtını seçip PDF olarak kaydedin.'));
   // Geçici dosyadan yüklenir: Chromium 2 MB'tan uzun data: adresini açmaz (büyük çizimin görüntüsü basılmıyordu)
   if (printing) return { ok: false, busy: true };
   printing = true;

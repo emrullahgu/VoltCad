@@ -705,7 +705,7 @@
   "Sonuç: {v}": "结果：{v}",
   "UYGUN ✓": "合格 ✓",
   "UYGUN DEĞİL ✗": "不合格 ✗",
-  "karar verilemedi –": "无法判定 –",
+  "KONTROL EDİLEMEDİ –": "无法判定 –",
   "Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.": "此房间未定义要求（未分配配置文件）— 未校核合规性。请在 AYDRAPOR 对话框中为房间分配配置文件或数值。",
   "UGR noktaları: {v}": "UGR 点：{v}",
   "{name} ({n} nokta, en büyük {v}{v2})": "{name}（{n} 个点，最大 {v}{v2}）",

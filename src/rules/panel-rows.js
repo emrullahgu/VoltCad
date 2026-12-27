@@ -87,7 +87,7 @@ export const ROW_RULES = [
   },
   {
     kind: 'dup', code: 'PNL.DUPNO', severity: 'error', clause: 'IEC 60364-5-51 514.1',
-    fix: t('Devrelere pano içinde tekil numara verin'),
+    fix: t('Pano içinde her devreye farklı bir numara verin'),
     when: (x) => !x.row.virtual && x.row.no !== '' && x.row.no != null && (x.pn.circuits || []).filter((c) => String(c.no) === String(x.row.no)).length > 1,
     text: (x) => t('{no} numaralı devre panoda birden çok', { no: x.row.no }),
   },

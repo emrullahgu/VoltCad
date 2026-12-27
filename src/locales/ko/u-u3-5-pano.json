@@ -1,13 +1,13 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "시스템 클립보드에 쓸 수 없습니다. 객체는 이 창에서만 붙여넣을 수 있습니다",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "시스템 클립보드에 쓸 수 없습니다. 객체는 이 창에서만 붙여넣을 수 있습니다",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "선택 항목이 너무 큼: 이 창에서만 붙여넣을 수 있습니다",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "other": "객체 {n}개가 클립보드에 복사됨"
   },
   "Kes: {n} nesne": {
     "other": "잘라내기: 객체 {n}개"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "other": "객체 {n}개를 클립보드로 잘라냄"
   },
   "BAZ NOKTASIYLA KOPYALA": "COPYBASE",
@@ -18,16 +18,16 @@
   "BLOK OLARAK YAPIŞTIR": "PASTEBLOCK",
   "ASIL KOORDİNATLARA YAPIŞTIR": "PASTEORIG",
   "Metin yapıştır": "문자 붙여넣기",
-  "Pano metni yazı olarak eklendi": "클립보드 문자가 여러 줄 문자로 추가되었습니다",
+  "Kopyalanan metin yazı olarak eklendi": "클립보드 문자가 여러 줄 문자로 추가되었습니다",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "other": "객체 {n}개를 블록 \"{name}\"(으)로 붙여넣음"
   },
   "{n} nesne yapıştırıldı": {
     "other": "객체 {n}개를 붙여넣음"
   },
-  "Panoda VoltCAD nesnesi yok": "클립보드에 VoltCAD 객체가 없습니다",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "클립보드에 VoltCAD 객체가 없습니다. 먼저 객체를 선택하고 Ctrl+C로 복사하십시오.",
   "Ekleme noktasını belirtin": "삽입점 지정",
-  "Pano okunuyor…": "클립보드를 읽는 중…",
+  "Kopyalama belleği okunuyor…": "클립보드를 읽는 중…",
   "Yapıştırılamadı: {msg}": "붙여넣을 수 없습니다: {msg}",
   "Sürükleyerek taşı": "끌어서 이동",
   "{n} nesne taşındı": {

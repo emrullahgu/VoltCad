@@ -997,7 +997,7 @@
   "Proje arşivinde {name} yok": "{name} não encontrado no arquivo compactado do projeto",
   "Katı ağı bulunamadı: {path}": "Malha do sólido não encontrada: {path}",
   "Gömülü resim bulunamadı: {path}": "Imagem incorporada não encontrada: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "O arquivo de projeto não é JSON ou está corrompido: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "O conteúdo do arquivo de projeto está corrompido ou incompleto: {err}",
   "Sürüm adı boş olamaz": "O nome da versão não pode estar vazio",
   "Sürüm adı en çok 120 karakter olabilir": "O nome da versão pode ter no máximo 120 caracteres",
   "Sürüm adında denetim karakteri olamaz": "O nome da versão não pode conter caracteres de controle",

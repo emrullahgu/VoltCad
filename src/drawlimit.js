@@ -23,7 +23,7 @@ export const namesText = (info) => info.names.join(', ') + (info.more ? ' … +'
 /** Ekran uyarısı metni; kesilme yoksa '' */
 export function truncationMessage(info) {
   if (!info.n) return '';
-  return tn('Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).', info.n, { names: namesText(info) });
+  return tn('Çizim EKSİK gösteriliyor: blokların içindeki nesne sayısı sınırı aştığı için {n} blok tam çizilmedi ({names}).', info.n, { names: namesText(info) });
 }
 /** Çıktı (PDF / SVG / PNG) üzerine basılan not; kesilme yoksa '' */
 export function outputNote(docs) {

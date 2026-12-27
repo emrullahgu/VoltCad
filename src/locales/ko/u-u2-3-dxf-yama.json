@@ -6,8 +6,8 @@
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "배치가 추가, 삭제 또는 이름 변경됨",
   "kaynakta gerekli bölümler yok": "원본에 필요한 섹션이 없음",
   "yama sırasında hata": "패치 중 오류",
-  "yazıcı çıktısı okunamadı": "쓰기 출력을 읽을 수 없음",
-  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "DXF 원본 패치를 사용할 수 없습니다({why}). 도면을 처음부터 다시 썼으며, 원본의 인식되지 않은 데이터가 보존되지 않았을 수 있습니다.",
+  "yazılan içerik denetim için okunamadı": "기록된 내용을 검사하기 위해 다시 읽을 수 없음",
+  "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "DXF를 처음부터 다시 썼습니다: 원본 파일을 기반으로 사용할 수 없습니다({why}). VoltCAD가 인식하지 못하는 데이터는 보존되지 않았을 수 있으니 원본 파일의 사본을 보관하십시오.",
   "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
     "other": "객체 {n}개의 변경 사항을 기록할 수 없어 원본의 원래 상태를 유지했습니다(배치 뷰포트: {vp}). 도면을 .vcad로도 저장하세요."
   },

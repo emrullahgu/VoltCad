@@ -157,7 +157,7 @@ test('kilit kaybı (devralındı) → salt okunur + "geri al"; bayat kendi kilid
   await open('C:\\p\\cokmus.dxf');
   assert.deepEqual(since(n).filter((c) => c[0] === 'acquire'), [['acquire', 'C:\\p\\cokmus.dxf', false], ['acquire', 'C:\\p\\cokmus.dxf', true]]);
   assert.equal(dialogs.length, d0);
-  assert.match(toasts.at(-1)[0], /bayat kilit kaldırıldı/);
+  assert.match(toasts.at(-1)[0], /eski kilit kaldırıldı/);
 
   locks.set('C:\\p\\salt.dxf', 'error');
   await open('C:\\p\\salt.dxf');

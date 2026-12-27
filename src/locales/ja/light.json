@@ -705,7 +705,7 @@
   "Sonuç: {v}": "結果: {v}",
   "UYGUN ✓": "適合 ✓",
   "UYGUN DEĞİL ✗": "不適合 ✗",
-  "karar verilemedi –": "判定不可 –",
+  "KONTROL EDİLEMEDİ –": "判定不可 –",
   "Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.": "この室には要求値が定義されていません（プロファイル未割り当て）— 適合性は確認されていません。AYDRAPORダイアログで室にプロファイルまたは値を割り当ててください。",
   "UGR noktaları: {v}": "UGR点: {v}",
   "{name} ({n} nokta, en büyük {v}{v2})": "{name}（{n}点、最大 {v}{v2}）",

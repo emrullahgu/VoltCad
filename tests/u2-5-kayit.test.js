@@ -193,7 +193,7 @@ test('Farklı kaydet: yalnız yazılabilen biçimler; varsayılan yapma SAVEFORM
 test('kaydedilmemiş değişiklik sorusu: Kaydet / Kaydetme / Vazgeç; kaydetme iptal edilirse çizim açık kalır', async () => {
   const run = async (o, extra) => { const A = mk({ fileName: 'Yeni çizim.dxf', ...o }); A.draw(); return [await A.saver.confirmUnsaved(extra), A]; };
   assert.equal((await run({ answers: ['Vazgeç'] }))[0], false);
-  const [ok, A] = await run({ answers: ['Kaydetme'] }); assert.equal(ok, true); assert.equal(A.saves.length, 0);
+  const [ok, A] = await run({ answers: ['Hayır, kaydetme'] }); assert.equal(ok, true); assert.equal(A.saves.length, 0);
   assert.equal((await run({ answers: ['Kaydet'] }))[0], true);
   assert.equal((await run({ answers: ['Kaydet'], dialogPath: () => null }))[0], false);
   // aynı dosya yeniden açılıyor (diskte değişti): üzerine yazma sunulmaz
@@ -254,7 +254,7 @@ test('DBMOD salt okunur ve belgeyi izler; komut adları ve inceleme sınıfları
 });
 
 test('NEW: kaydedilmemiş değişiklikte üç seçenek; Vazgeç yeni çizim açmaz', async () => {
-  const A = withEditor({ fileName: 'Yeni çizim.dxf', answers: ['Vazgeç', 'Kaydetme'] }); A.draw();
+  const A = withEditor({ fileName: 'Yeni çizim.dxf', answers: ['Vazgeç', 'Hayır, kaydetme'] }); A.draw();
   A.ed.run('NEW'); await new Promise((k) => setTimeout(k, 10)); assert.deepEqual(A.opened, []);
   A.ed.run('NEW'); await new Promise((k) => setTimeout(k, 10)); assert.deepEqual(A.opened, ['new']);
 });

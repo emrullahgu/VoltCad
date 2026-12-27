@@ -10,9 +10,9 @@
   "Dikkat: dosya çizimi kaydetme komutu (QSAVE / SAVE) içeriyor.": "警告：该文件包含保存图形的命令（QSAVE / SAVE）。",
   "Güvenlik — LISP dosyası": "安全 — LISP 文件",
   "Her zaman çalıştır": "始终运行",
-  "Kaydetme reddedildi.": "已拒绝保存。",
+  "Çizim kaydedilmedi: betiğin ya da LISP'in kaydetmesine izin verilmedi.": "图形未保存：未允许脚本或 LISP 保存。",
   "LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir, komut tanımlayabilir ve çizimi kaydedebilir. Yalnız güvendiğiniz kaynaktan gelen dosyaları yükleyin.": "LISP 在沙盒中运行（无法访问磁盘 / 网络），但它可以更改图形、定义命令并保存图形。请仅加载来自可信来源的文件。",
-  "Yazdırma verisi geçersiz": "打印数据无效",
+  "Yazdırma görüntüsü hazırlanamadı. PLOT penceresinde \"VoltCAD PDF\" aygıtını seçip PDF olarak kaydedin.": "无法准备打印图像。请在 PLOT 窗口中选择“VoltCAD PDF”设备并保存为 PDF。",
   "{name} yüklenmedi.": "未加载 {name}。",
   "{name} çalıştırılmadı.": "未运行 {name}。",
   "Çalışan betik ya da LISP çizimi kaydetmek istiyor ({name}).": "正在运行的脚本或 LISP 程序请求保存图形（{name}）。",
@@ -23,7 +23,7 @@
   "… ve {n} satır daha": {
     "other": "… 以及另外 {n} 行"
   },
-  "Kaydetme": "不保存",
+  "Hayır, kaydetme": "不保存",
   "{name}: SECURELOAD=2 — güvenilir konumda olmayan LISP yüklenmedi (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}：SECURELOAD=2 — 未加载位于受信任位置之外的 LISP（请使用 TRUSTEDPATHS 添加其文件夹；SECURELOAD 为 1 时会询问）",
   "{name}: SECURELOAD=2 — güvenilir konumda olmayan betik çalıştırılmadı (klasörü TRUSTEDPATHS ile ekleyin; SECURELOAD 1 iken sorulur)": "{name}：SECURELOAD=2 — 未运行位于受信任位置之外的脚本（请使用 TRUSTEDPATHS 添加其文件夹；SECURELOAD 为 1 时会询问）",
   "Güvenilen LISP ve betik dosyaları": "受信任的 LISP 和脚本文件",

@@ -18,7 +18,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — توجد تغييرات غير محفوظة",
   "{name} çizimini kapat": "إغلاق الرسم {name}",
   "Kopyalandı: {text}": "تم النسخ: {text}",
-  "Panoya yazılamadı: {text}": "تعذّرت الكتابة إلى الحافظة: {text}",
+  "Kopyalanamadı: {text}": "تعذّرت الكتابة إلى الحافظة: {text}",
   "Yeni çizim": "رسم جديد",
   "Tümünü kaydet": "حفظ الكل",
   "Diğerlerini kapat": "إغلاق الأخرى",

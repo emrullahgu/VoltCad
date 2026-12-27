@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: umbral de disparo instantáneo del interruptor automático (B: 5·In, C: 10·In, D: 20·In, límite superior de IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "Si no se ha introducido Ze para el cuadro eléctrico principal, se calcula a partir de los datos de la fuente/transformador mediante el bucle fase-PE de IEC 60909 (transformador Dyn, se supone Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Curva de disparo",
-  "Pencere açılamadı: {msg}": "No se pudo abrir la ventana: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "No se pudo abrir la ventana ({msg}). Guarde el dibujo y reinicie el programa.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "No se ha introducido la potencia Sr o el uk del transformador: no se pudo comprobar la corriente de cortocircuito",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Elija un interruptor general de calibre igual o superior al de la mayor protección de salida",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "Las fases no se pueden equilibrar mejor: no se cambió la fase de ningún circuito",

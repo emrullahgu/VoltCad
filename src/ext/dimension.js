@@ -295,7 +295,7 @@ async function dialog() {
           if (!R) run();
           if (!R) return;
           const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
     isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır

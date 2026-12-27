@@ -144,7 +144,7 @@
   "cetvel": "リスト",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: リストが図面と一致しません（{why}）",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: 図面に対応するものがないリストの行（{desc}）",
-  "Hesaplar uygun (pano ve ağ denetimi)": "計算が適合している（分電盤とネットワークのチェック）",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "計算の適合性（分電盤とネットワークのチェック）",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "MESAJLAR／KURALDENETIM の一覧にある指摘事項を解消してください。断面積、保護、電圧降下は分電盤リストで修正します",
   "Kural çalıştırılamadı ({rule}): {msg}": "ルールを実行できませんでした（{rule}）: {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "手入力した計算値が検証されている",

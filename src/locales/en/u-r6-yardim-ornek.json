@@ -141,7 +141,7 @@
   "LAYUNISO katmanları eski hâline getirir.": "LAYUNISO restores the layers.",
   "Kaydedilmemiş çizimi kurtar": "Recover an unsaved drawing",
   "DRAWINGRECOVERY yazın; otomatik kayıtlar listelenir.": "Type DRAWINGRECOVERY; automatic saves are listed.",
-  "Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: uzantısını özgün uzantıya çevirip açın.": "Open the right one and save it under a new name. The previous version is the .bak file next to the drawing: change its extension back to the original and open it.",
+  "Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: KURTAR komutuyla açın.": "Open the right one and save it under a new name. The previous version is the .bak file next to the drawing: open it with the RECOVER command.",
   "Etkin komut: {name}": "Active command: {name}",
   "Bu komutu yardımda ara": "Search help for this command",
   "Nasıl yapılır?": "How do I…?",

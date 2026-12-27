@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "連続性 = {v}",
   "Yumuşak": "スムーズ",
   "İki ayrı nesne seçin": "異なる 2 つのオブジェクトを選択してください",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "閉じたポリラインと別のオブジェクトの間にコーナーは作成できません（トリム モードが「非トリム」の場合は、円弧または面取りのみが追加されます）",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "閉じたポリラインと別のオブジェクトの間にコーナーは作成できません（トリム モードが「非トリム」の場合は、円弧または面取りのみが追加されます）",
   "Çizgiler aynı doğru üzerinde": "線分が同一直線上にあります",
   "Pah yalnız doğru parçalar arasında yapılır": "面取りできるのは直線セグメントのみです",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "線分、円弧、円、楕円、スプライン、またはポリラインを選択",

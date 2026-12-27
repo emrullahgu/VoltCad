@@ -197,7 +197,7 @@ export function breakTool(ed, at = false) {
     const same = !q || dist(p, q) < 1e-9;
     const parts = same ? breakAt(e, p) : ['ELLIPSE', 'SPLINE'].includes(e.type) ? breakCurve(e, p, q) : breakEntity(e, p, q);
     clearSel(ed);
-    if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : same && lengthOf(e)?.closed ? t('Tam elips ve kapalı spline tek noktadan koparılamaz') : t('Kopma yapılamadı'), true); ed.finishTool(); return; }
+    if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : same && lengthOf(e)?.closed ? t('Tam elips ve kapalı spline tek noktadan koparılamaz') : t('Nesne koparılamadı: noktalar aynı ya da nesnenin ucunda. Nesne üzerinde başka nokta gösterin.'), true); ed.finishTool(); return; }
     ed.doc.commit(t('Kopar'), [{ id: tl.id, before: clone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x, splitFrom: tl.id }))]);
     ed.finishTool(t('Koparıldı → {length} parça', { length: parts.length }));
   }

@@ -5,7 +5,7 @@
   "DİKKAT: {text}.": "CAUTION: {text}.",
   "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "the old route without symbols was deleted and a new one drawn (undo: U)",
   "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "External reference drawings were not counted as material: {list}. The symbols inside them are not in this quantity list.",
-  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "CAUTION: symbols on layers whose names indicate existing or to-be-removed installations were also counted: {list}. Subtract them if they are not new material.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.": "CAUTION: symbols on layers whose names indicate existing or to-be-removed installations were also counted: {list}. Subtract them if they are not new material.",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "The unit of \"{name}\" has changed ({v} → {v1}); the insertion scale was kept. If the plan appears at the wrong size, scale the insertion by {k} with SCALE.",
   "Dış referans sıradan bloğa dönüştü: {list}": "External reference turned into an ordinary block: {list}",
   "{n} sembol linye güzergâhının dışında": "{n} symbol(s) not on the circuit route",

@@ -46,7 +46,7 @@ export const KIND_LABEL = kindLabelsIn(t);
 export const kindLabelOut = () => kindLabelsIn(tOut);
 /** Kaplama renkleri (koyu ve açık arka planda okunur) */
 export const KIND_COLOR = { added: '#34c759', deleted: '#ff453a', modified: '#ffcc00', moved: '#2f9bff', props: '#d26bff' };
-const matchLabelsIn = (t) => ({ uid: 'UID', handle: t('Tutamaç'), hash: t('İçerik özeti'), tol: t('Toleranslı içerik'), geom: t('Geometri'), move: t('Taşıma'), prox: t('Yakınlık') });
+const matchLabelsIn = (t) => ({ uid: 'UID', handle: t('Tanıtıcı'), hash: t('İçerik özeti'), tol: t('Toleranslı içerik'), geom: t('Geometri'), move: t('Taşıma'), prox: t('Yakınlık') });
 export const MATCH_LABEL = matchLabelsIn(t);
 /** Rapora / CSV'ye yazılan eşleme adımı adları (çıktı dili) */
 export const matchLabelOut = () => matchLabelsIn(tOut);
@@ -777,7 +777,7 @@ export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   P('# ' + tcOut('doğrultu', 'Yön'), res.reverse ? tOut('B yeni, A eski') : tOut('B eski, A yeni'));
   P('# ' + tOut('Tolerans'), numOut(res.tol));
   P('# ' + tOut('Özet'), summaryText(res, O));
-  P(tOut('Bölüm'), tOut('No'), tOut('Değişiklik'), tOut('Eşleme'), tOut('Nesne'), tOut('Katman'), 'UID (A)', tOut('Tutamaç (A)'), 'UID (B)', tOut('Tutamaç (B)'), 'X', 'Y', tOut('Ayrıntı'));
+  P(tOut('Bölüm'), tOut('No'), tOut('Değişiklik'), tOut('Eşleme'), tOut('Nesne'), tOut('Katman'), 'UID (A)', tOut('Tanıtıcı (A)'), 'UID (B)', tOut('Tanıtıcı (B)'), 'X', 'Y', tOut('Ayrıntı'));
   for (const it of res.items) {
     P(tOut('Nesne'), it.n, KL[it.kind], it.by ? ML[it.by] : '', entityLabel(it), it.layer, it.a?.uid || '', it.a?.handle || '', it.b?.uid || '', it.b?.handle || '', ...xy(it.bbox), describeChange(it, O));
   }

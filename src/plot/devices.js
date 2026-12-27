@@ -53,7 +53,7 @@ export async function printSvg(svg, opts, env) {
 export function browserPrint(svg, opts, env = {}) {
   const doc = env.document || (typeof document !== 'undefined' ? document : null);
   if (!doc) return Promise.reject(new Error(t('Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.')));
-  if (!isSafePlotSvg(svg)) return Promise.reject(new Error(t('Yazdırma verisi geçersiz'))); // yalnız src/plot/svg.js çıktısı
+  if (!isSafePlotSvg(svg)) return Promise.reject(new Error(t('Yazdırma görüntüsü hazırlanamadı. PLOT penceresinde "VoltCAD PDF" aygıtını seçip PDF olarak kaydedin.'))); // yalnız src/plot/svg.js çıktısı
   return new Promise((resolve, reject) => {
     const fr = doc.createElement('iframe');
     fr.setAttribute('aria-hidden', 'true');

@@ -2,7 +2,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "Файл блокировки повреждён или изменён другим пользователем",
   "Yine de kaydet": "Всё равно сохранить",
   "Farklı kaydet…": "Сохранить как…",
-  "Bayat dosya kilidi": "Устаревшая блокировка файла",
+  "Eski dosya kilidi": "Устаревшая блокировка файла",
   "{name} için eski bir kilit var.": "Файл {name} заблокирован устаревшей блокировкой.",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\nПохоже, программа владельца блокировки давно не отвечает; однако если часы на компьютерах расходятся, она может всё ещё работать. Перезапись файла может уничтожить его работу.",
   "Farklı kaydet": "Сохранить как",

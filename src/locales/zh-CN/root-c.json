@@ -997,7 +997,7 @@
   "Proje arşivinde {name} yok": "项目归档中未找到 {name}",
   "Katı ağı bulunamadı: {path}": "未找到实体网格：{path}",
   "Gömülü resim bulunamadı: {path}": "未找到嵌入图像：{path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "项目文件不是 JSON 或已损坏：{err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "项目文件内容已损坏或不完整：{err}",
   "Sürüm adı boş olamaz": "版本名称不能为空",
   "Sürüm adı en çok 120 karakter olabilir": "版本名称最多 120 个字符",
   "Sürüm adında denetim karakteri olamaz": "版本名称不能包含控制字符",

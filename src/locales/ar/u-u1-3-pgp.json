@@ -1,5 +1,5 @@
 {
-  "** Bu komut şeffaf olarak kullanılamaz **": "** لا يمكن استدعاء هذا الأمر بشكل شفاف **",
+  "** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **": "** لا يمكن استخدام هذا الأمر أثناء تنفيذ أمر آخر؛ أنهِ الأمر الجاري أولًا بالمفتاح Esc **",
   "** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **": "** الحد الأقصى لتداخل الأوامر الشفافة هو {n} **",
   "{cmd} komutu sürdürülüyor.": "جارٍ استئناف الأمر {cmd}.",
   "YAKINLAŞTIR": "ZOOM",

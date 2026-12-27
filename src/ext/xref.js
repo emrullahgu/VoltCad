@@ -314,7 +314,7 @@ function cacheGet(doc, name, hash = null) {
 }
 async function parseFile(f, doc = model()) {
   const app = H()?.app;
-  if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
+  if (!app?.parseCad) throw new Error(t('DWG / DXF okuyucu hazır değil; programı yeniden başlatın'));
   const bytes = new Uint8Array(f.data);
   const hash = fnv1a(bytes);
   if (!desk()) cachePut(doc, f, hash); // web: oturum içi önbellek
@@ -1020,7 +1020,7 @@ registerTool('xclip', (ed) => {
   let stage = ids.length ? 'opt' : 'pick';
   let mode = null, invert = false, a = null;
   const poly = [];
-  const OPT = t('XCLIP [AÇ(ON)/KAPAT(OFF)/Sil(D)/çoklu çizgi Üret(P)/Yeni sınır(N)] <Yeni sınır>:');
+  const OPT = t('XCLIP [AÇ(ON)/KAPAT(OFF)/Sil(D)/Polyline üret(P)/Yeni sınır(N)] <Yeni sınır>:');
   const NEWP = () => t('XCLIP {v}[Polyline seç(S)/Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:', { v: invert ? t('(Ters: içi gizlenir) ') : '' });
   const has = () => ids.some((id) => doc.items.get(id)?.e?._xclip);
   const apply1 = (label, fn) => { doc.modifyIds(label, ids, fn); ed.r.request(); };

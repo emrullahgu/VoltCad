@@ -64,14 +64,14 @@ function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../dwgwriter.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (ev) => { const p = pending.get(ev.data?.id); if (!p) return; pending.delete(ev.data.id); if (ev.data.ok === false) p.reject(new Error(trMsg(ev.data.error))); else p.resolve(ev.data); };
-  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('DWG arka plan işlemi hatası'))); pending.clear(); worker = null; };
+  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('Yazma işlemi beklenmedik biçimde durdu. Yeniden deneyin ya da DXF 2004 olarak kaydedin.'))); pending.clear(); worker = null; };
   return worker;
 }
 /** İşçi çağrısı; süre dolarsa işçi sonlandırılır (takılan yazım arayüzü "kaydediliyor" durumunda bırakmasın) */
 function call(msg, timeoutMs) {
   return new Promise((resolve, reject) => {
     const id = ++seq;
-    const timer = setTimeout(() => { if (!pending.has(id)) return; const w = worker; worker = null; try { w?.terminate?.(); } catch { /* yok */ } for (const p of [...pending.values()]) p.reject(new Error(t('DWG arka plan işlemi süresi içinde yanıt vermedi'))); pending.clear(); }, timeoutMs);
+    const timer = setTimeout(() => { if (!pending.has(id)) return; const w = worker; worker = null; try { w?.terminate?.(); } catch { /* yok */ } for (const p of [...pending.values()]) p.reject(new Error(t('İşlem zamanında bitmedi, dosya yazılmadı. Yeniden deneyin ya da DXF 2004 olarak kaydedin.'))); pending.clear(); }, timeoutMs);
     timer.unref?.();
     const done = (fn) => (v) => { clearTimeout(timer); fn(v); };
     pending.set(id, { resolve: done(resolve), reject: done(reject) });
@@ -94,7 +94,7 @@ export function inplaceState(doc) {
   if (!sup.ok) return { ok: false, version: sup.version, label: sup.label, reason: trMsg(sup.reason), unsupportedVersion: true };
   if (doc._damaged) return { ok: false, version: sup.version, label: sup.label, reason: t('Dosya hasarlı okundu; özgün dosyanın üzerine yazılmaz') };
   if (src.tooBig) return { ok: false, version: sup.version, label: sup.label, reason: t('Dosya yerinde kayıt için çok büyük (özgün baytlar bellekte tutulmadı)') };
-  if (!src.bytes || !doc._dwgInplace || doc._dwgInplace.name !== doc.name) return { ok: false, version: sup.version, label: sup.label, reason: t('Açılış anlık görüntüsü yok') };
+  if (!src.bytes || !doc._dwgInplace || doc._dwgInplace.name !== doc.name) return { ok: false, version: sup.version, label: sup.label, reason: t('Dosyanın açılıştaki hâli bellekte yok; bu yüzden özgün DWG güncellenemiyor') };
   return { ok: true, version: sup.version, label: sup.label, tested: sup.tested };
 }
 
@@ -105,12 +105,12 @@ async function fallbackNotice(H, title, lines, { allowDxf = false, inplaceLabel 
     f.append(h('h2', {}, title),
       h('div', { style: 'border:1px solid #c98a00;background:rgba(201,138,0,.12);padding:8px 10px;border-radius:6px;margin:6px 0 10px;font-size:13px;line-height:1.4' },
         h('ul', { style: 'margin:0 0 0 18px;padding:0' }, ...lines.map((x) => h('li', {}, x)))),
-      h('p', { class: 'muted' }, t('Özgün dosyaya dokunulmadı. Yedek yazıcı çizimi DXF 2004 üzerinden AutoCAD R2000 (AC1015) DWG olarak yazar; R2000\'de karşılığı olmayan nesneler korunmayabilir. Önemli çizimleri ayrıca DXF 2004 olarak saklayın.')),
+      h('p', { class: 'muted' }, t('Özgün dosyaya dokunulmadı. Çizimi AutoCAD R2000 (AC1015) biçiminde ayrı bir DWG dosyasına kaydedebilirsiniz; R2000\'de karşılığı olmayan nesneler korunmayabilir. Önemli çizimleri ayrıca DXF 2004 olarak saklayın.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         allowDxf ? h('button', { class: 'btn', type: 'button', onclick: () => { resolve('dxf'); close(); } }, t('DXF 2004 olarak kaydet')) : null,
         inplaceLabel ? h('button', { class: 'btn', type: 'button', onclick: () => { resolve('inplace'); close(); } }, inplaceLabel) : null,
-        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve('dwg'); close(); } }, t('Yedek yazıcıyla DWG (R2000) kaydet'))));
+        h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve('dwg'); close(); } }, t('DWG R2000 kopyası olarak kaydet'))));
   });
 }
 
@@ -178,7 +178,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   }
   if ((getSysvar('DWGINPLACE', 1) | 0) === 0) return fallback(H, t('Yerinde DWG kaydı kapalı'), [t('DWGINPLACE = 0: özgün sürümle yerinde kayıt kapatılmış.')], { allowDxf });
   const src = doc._dwgSrc;
-  const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model alanında).'), ...p.reasons.map(trMsg)], { allowDxf });
+  const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Özgün DWG\'nin üzerine kayıtta şimdilik yalnız şunlar desteklenir (model alanında): çizgi (LINE) ucunu değiştirme, çizgi ekleme, basit nesneleri silme.'), ...p.reasons.map(trMsg)], { allowDxf });
   let plan = planOf(doc);
   if (plan.ok && projectLoss(doc).length) { // pano verisi DWG'ye yazılmaz: bir kez sorulur
     if (!(await confirmProjectLoss(H, doc))) return true;

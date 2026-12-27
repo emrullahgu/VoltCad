@@ -44,7 +44,7 @@ export const howtos = () => [
     t('LAYUNISO katmanları eski hâline getirir.')] },
   { title: t('Kaydedilmemiş çizimi kurtar'), cmds: ['DRAWINGRECOVERY'], steps: [
     t('DRAWINGRECOVERY yazın; otomatik kayıtlar listelenir.'),
-    t('Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: uzantısını özgün uzantıya çevirip açın.')] },
+    t('Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: KURTAR komutuyla açın.')] },
 ];
 
 /**

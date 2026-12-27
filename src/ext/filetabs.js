@@ -104,7 +104,7 @@ const activate = (x) => go(M.switchTo(x).then((ok) => { if (ok) host.$('#cad')?.
 
 async function copyPath(x) {
   const i = M.info(x), text = i.path || i.name;
-  try { await navigator.clipboard.writeText(text); toast(t('Kopyalandı: {text}', { text })); } catch { toast(t('Panoya yazılamadı: {text}', { text }), true); }
+  try { await navigator.clipboard.writeText(text); toast(t('Kopyalandı: {text}', { text })); } catch { toast(t('Kopyalanamadı: {text}', { text }), true); }
 }
 function openMenu(tab, x, y, focus = false) {
   const core = host.tabCore, list = M.visible(), i = list.indexOf(tab), k = shortcutLabels(!desktop(), isMac());

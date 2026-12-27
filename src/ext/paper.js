@@ -171,7 +171,7 @@ paperTool('mview', (ed, z) => {
       else if (id === 'lock') prompt(ed, z, t('Pencere görünümü kilitlensin mi?'), { title, or: false, inputKind: 'keyword', keywords: ONOFF, default: 'on', onKeyword: (k) => { state(k === 'on' ? t('Pencereyi kilitle') : t('Pencere kilidini aç'), (v) => { if (vpLocked(v) === (k === 'on')) return false; v.locked = k === 'on'; }); return true; } });
       else if (id === 'object') askObjects(ed, z, { title, text: t('Pencereye dönüşecek kapalı nesneyi seçin'), filter: (it) => clipCandidate(it?.e), onDone: (ids) => {
         const e = pd.items.get(ids[0])?.e;
-        if (!e) { say(t('Kapalı çoklu çizgi, daire, elips, spline ya da bölge seçin'), true); ed.finishTool(); return; }
+        if (!e) { say(t('Kapalı polyline, daire, elips, spline ya da bölge seçin'), true); ed.finishTool(); return; }
         if ((pd._vps?.L.viewports || []).some((v) => v.clipUid && v.clipUid === e.uid)) say(t('Bu nesne zaten bir pencerenin sınırı'), true); else addClipped(pd, e);
         ed.finishTool();
       } });
@@ -207,7 +207,7 @@ paperTool('vpclip', (ed, z) => {
       onKeyword: (id) => { if (id === 'poly') poly(); else change(t('Pencere kırpmasını sil'), null); return true; },
       onPoint: (p) => {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !isVp(it.e)), e = pd.items.get(id)?.e;
-        if (!e || !clipCandidate(e)) { say(t('Kapalı çoklu çizgi, daire, elips, spline ya da bölge seçin'), true); return; }
+        if (!e || !clipCandidate(e)) { say(t('Kapalı polyline, daire, elips, spline ya da bölge seçin'), true); return; }
         if (pd._vps.L.viewports.some((v) => v !== vp && v.clipUid && v.clipUid === e.uid)) { say(t('Bu nesne zaten bir pencerenin sınırı'), true); return; }
         if (clipBox(pd, e)) change(t('Pencereyi kırp'), ensureUid(e));
       } });

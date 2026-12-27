@@ -121,7 +121,7 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
       if (p.n && ext && ext.entities.length !== (blk.entities || []).length) p.blockChanges.push({ name: to, before: blk, after: ext }); // eklenen öznitelik tanımları da aynı geri alma adımında
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
       if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);
-      if (p.dyn) msg(ed, tn('{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi', p.dyn), true);
+      if (p.dyn) msg(ed, tn('{n} dinamik blok örneği atlandı: parametreleri değiştirilmiş olduğu için yerine yeni blok konmadı', p.dyn), true);
       if (p.lost) msg(ed, tn('{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)', p.lost), true);
       if (!p.n) { ed.finishTool(p.locked || p.dyn ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
       const guc = !symbolInfo(to) ? 0 : [...p.per.values()].flat().filter((c) => String(getAttr(c.after, 'GUC') ?? '').trim()).length;

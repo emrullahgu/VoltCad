@@ -11,7 +11,7 @@
   "Önek / sonek (DIMPOST, <> = değer)": "Prefijo / sufijo (DIMPOST, <> = valor)",
   "Eğik çizgi boyu (DIMTSZ, 0 = ok)": "Tamaño de trazo oblicuo (DIMTSZ, 0 = flecha)",
   "Stil adı boş olamaz": "El nombre del estilo no puede estar vacío",
-  "Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)": "Este nombre está reservado para el generador de VoltCAD (VOLTCAD, VOLTCAD_n)",
+  "Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.": "VoltCAD usa este nombre para sus propios registros (VOLTCAD, VOLTCAD_n). Escriba otro nombre.",
   "Stil bulunamadı": "Estilo no encontrado",
   "Standard stili silinemez ve yeniden adlandırılamaz": "El estilo Standard no se puede eliminar ni cambiar de nombre",
   "Geçerli stil silinemez": "El estilo actual no se puede eliminar",

@@ -37,7 +37,7 @@ function listUids() {
   });
   const copy = () => {
     const txt = [`belge\t${model.uid}`, ...ids.map((id) => { const e = doc.items.get(id).e; return `${e.type}\t${e.uid}`; })].join('\n');
-    try { navigator.clipboard?.writeText(txt).then(() => H.toast(t('UID listesi panoya kopyalandı'))); } catch { H.toast(t('Pano kullanılamıyor'), true); }
+    try { navigator.clipboard?.writeText(txt).then(() => H.toast(t('UID listesi kopyalandı (Ctrl+V ile yapıştırın)'))); } catch { H.toast(t('Kopyalanamadı. Tablodaki UID\'ye tıklayıp Ctrl+C ile kopyalayın.'), true); }
   };
   H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Kalıcı kimlikler (UID)')),
@@ -49,7 +49,7 @@ function listUids() {
       ids.length > 500 ? h('p', { class: 'muted' }, t('İlk 500 nesne gösteriliyor ({n} seçili).', { n: ids.length })) : '',
       h('p', { class: 'muted' }, t('UID kayıtta (.vcad, DXF 2004) korunur; kopyalanan nesne yeni UID alır, geri al / yinele UID\'yi değiştirmez.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: copy }, t('Panoya kopyala')),
+        h('button', { class: 'btn', type: 'button', onclick: copy }, t('Listeyi kopyala')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }

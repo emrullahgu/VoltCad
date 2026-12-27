@@ -3,7 +3,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "The lock file is corrupt or was changed by someone else",
   "Yine de kaydet": "Save anyway",
   "Farklı kaydet…": "Save as…",
-  "Bayat dosya kilidi": "Stale file lock",
+  "Eski dosya kilidi": "Stale file lock",
   "{name} için eski bir kilit var.": "There is an old lock on {name}.",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\nThe lock owner's program appears to have stopped responding a long time ago; however, if the computers' clocks differ it may still be running. Overwriting the file could destroy their work.",
   "Farklı kaydet": "Save as",

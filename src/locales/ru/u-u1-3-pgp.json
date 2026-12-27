@@ -1,5 +1,5 @@
 {
-  "** Bu komut şeffaf olarak kullanılamaz **": "** Эту команду нельзя вызвать в прозрачном режиме **",
+  "** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **": "** Эту команду нельзя использовать во время другой команды; сначала завершите её клавишей Esc **",
   "** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **": "** Максимальный уровень вложенности прозрачных команд: {n} **",
   "{cmd} komutu sürdürülüyor.": "Возобновление команды {cmd}.",
   "YAKINLAŞTIR": "ПОКАЗАТЬ",

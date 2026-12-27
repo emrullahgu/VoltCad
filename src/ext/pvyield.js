@@ -393,7 +393,7 @@ function openDlg(focus = null) {
     }, 10);
   };
   // bayat sonuç dosyaya yazılmaz (yerleşim, tasarım ya da iklim başka pencerede değişmiş olabilir)
-  const fresh = () => { if (!yieldStale(last.fp, s)) return true; msg(t('Sonuç BAYAT: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın'), true); showResult(); return false; };
+  const fresh = () => { if (!yieldStale(last.fp, s)) return true; msg(t('Sonuç GÜNCEL DEĞİL: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın'), true); showResult(); return false; };
   const exportPdf = async () => {
     if (!fresh()) return;
     try {

@@ -16,7 +16,7 @@
 |---|---|---|
 | `OVERKILL`, `OK` | `TEMIZLE` | "Yinelenen nesneleri sil" iletişim kutusu. Seçim varsa seçimde, yoksa tüm etkin çizimde (model ya da pafta) çalışır. |
 | `-OVERKILL`, `-OK` | `-TEMIZLE` | Komut satırı sürümü. Seçenekler aşağıdaki tabloda. |
-| `CLEANUP`, `HYGIENE` | `HIJYEN`, `PROJEHIJYENI`, `TEMIZLIK` | Proje hijyeni iletişim kutusu: adımları seçme, önizleme raporu, CSV, uygulama. |
+| `CLEANUP`, `HYGIENE` | `HIJYEN`, `PROJEHIJYENI`, `TEMIZLIK` | Proje temizliği iletişim kutusu: adımları seçme, önizleme raporu, CSV, uygulama. |
 | `-CLEANUP` | `-HIJYEN`, `-TEMIZLIK` | Kayıtlı ayarlarla doğrudan uygular. Betik ve LISP içinden `(command "-HIJYEN")` biçiminde çağrılabilir. |
 
 İki komut da Dosya → Çizim yardımcıları menüsünde ve şeritte Yönet → Temizle panelinde bulunur. `OVERKILL` Değiştir menüsünde de vardır.

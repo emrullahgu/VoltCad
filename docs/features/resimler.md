@@ -89,4 +89,4 @@ Parlaklık ve karşıtlık doğrusal yaklaşımdır; AutoCAD'in kesin formülü 
 | `src/raster/edit.js` | Yol değiştirme, ayırma |
 | `src/ext/images.js`, `src/ext/xref.js` | Komutlar ve palet |
 
-Testler: `tests/raster-save.test.js`, `tests/raster-audit.test.js` (AUDIT benzeri tutamaç / başvuru denetimi), `tests/raster-display.test.js`, `tests/raster-tiff.test.js` (örnekler `tools/make-tiff-fixtures.py` ile Pillow / libtiff'ten üretildi).
+Testler: `tests/raster-save.test.js`, `tests/raster-audit.test.js` (AUDIT benzeri tanıtıcı / başvuru denetimi), `tests/raster-display.test.js`, `tests/raster-tiff.test.js` (örnekler `tools/make-tiff-fixtures.py` ile Pillow / libtiff'ten üretildi).

@@ -15,7 +15,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — hay cambios sin guardar",
   "{name} çizimini kapat": "Cerrar el dibujo {name}",
   "Kopyalandı: {text}": "Copiado: {text}",
-  "Panoya yazılamadı: {text}": "No se ha podido escribir en el portapapeles: {text}",
+  "Kopyalanamadı: {text}": "No se ha podido escribir en el portapapeles: {text}",
   "Yeni çizim": "Nuevo dibujo",
   "Tümünü kaydet": "Guardar todo",
   "Diğerlerini kapat": "Cerrar los demás",

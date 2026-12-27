@@ -301,7 +301,7 @@ export const CHECKS = [
   },
   // ---- hesaplar
   {
-    code: 'PRE.CALC', cat: 'calc', severity: 'error', title: N_('Hesaplar uygun (pano ve ağ denetimi)'),
+    code: 'PRE.CALC', cat: 'calc', severity: 'error', title: N_('Hesapların uygunluğu (pano ve ağ denetimi)'),
     fix: N_('MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir'),
     run(ctx) {
       if (!ctx.list.length) return null;

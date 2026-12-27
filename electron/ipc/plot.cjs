@@ -74,7 +74,7 @@ function printOptions(req) {
 function printReason(reason) {
   const s = String(reason || '');
   if (/invalid printer|settings/i.test(s)) return t('Yazıcıya ulaşılamıyor ya da ayarları geçersiz. Yazıcının açık ve bağlı olduğunu denetleyin.');
-  return t('Yazıcı işi kabul etmedi ({reason}).', { reason: s || '?' });
+  return t('Yazıcı işi kabul etmedi ({reason}). Yazıcının açık ve kâğıdının takılı olduğunu denetleyin ya da çizimi PDF olarak kaydedin.', { reason: s || '?' });
 }
 /**
  * HTML belgesini geçici dosyadan gizli, betiksiz pencerede açıp yazdırır; pencere ve geçici dosya her durumda kaldırılır

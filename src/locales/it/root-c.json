@@ -997,7 +997,7 @@
   "Proje arşivinde {name} yok": "{name} non trovato nell'archivio di progetto",
   "Katı ağı bulunamadı: {path}": "Mesh del solido non trovata: {path}",
   "Gömülü resim bulunamadı: {path}": "Immagine incorporata non trovata: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "Il file di progetto non è JSON oppure è danneggiato: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "Il contenuto del file di progetto è danneggiato o incompleto: {err}",
   "Sürüm adı boş olamaz": "Il nome della versione non può essere vuoto",
   "Sürüm adı en çok 120 karakter olabilir": "Il nome della versione può contenere al massimo 120 caratteri",
   "Sürüm adında denetim karakteri olamaz": "Il nome della versione non può contenere caratteri di controllo",

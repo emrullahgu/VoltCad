@@ -25,10 +25,10 @@
   "{feature}: {plan} aboneliğine dahildir": "{feature}: incluso nell'abbonamento {plan}",
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "Per usare questa funzione accedere con l'account VoltCAD.",
   "Bu özellik mevcut aboneliğinize dahil değil.": "Questa funzione non è inclusa nell'abbonamento attuale.",
-  "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "Il periodo offline del token di autorizzazione ({days} giorni) è terminato; connettersi a Internet e aggiornarlo.",
-  "Yetki belirteci başka bir cihaza ait.": "Il token di autorizzazione appartiene a un altro dispositivo.",
+  "İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.": "Il periodo offline del token di autorizzazione ({days} giorni) è terminato; connettersi a Internet e aggiornarlo.",
+  "Lisans bilgisi başka bir cihaza ait. HESAP penceresinde \"Yenile\" düğmesine basın.": "I dati della licenza appartengono a un altro dispositivo. Premere \"Aggiorna\" nella finestra ACCOUNT.",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "L'orologio di sistema sembra essere stato riportato indietro; correggerlo e riprovare.",
-  "Yetki belirteci doğrulanamadı.": "Impossibile verificare il token di autorizzazione.",
+  "Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde \"Yenile\" düğmesine basın.": "Impossibile verificare i dati della licenza. Connettersi a Internet e premere \"Aggiorna\" nella finestra ACCOUNT.",
   "Giriş yap": "Accedi",
   "{days} günlük denemeyi başlat": "Inizia la prova di {days} giorni",
   "Denemeyi {days} gün uzat": "Prolunga la prova di {days} giorni",
@@ -77,7 +77,7 @@
   "Eğitim sürümü: çıktılara filigran eklenir": "Edizione per l'istruzione: agli output viene aggiunta una filigrana",
   "İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.": "Nessun portachiavi del sistema operativo: le informazioni di licenza vengono conservate solo per questa sessione.",
   "VoltCAD hesabı": "Account VoltCAD",
-  "Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.": "In questa build non è configurato alcun server account (community / compilata dal codice sorgente). Tutte le funzioni sono attive.",
+  "Bu sürüm hesap gerektirmez; bütün özellikler açıktır.": "Questa versione non richiede un account; tutte le funzioni sono attive.",
   "Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.": "La build ufficiale firmata, gli aggiornamenti, il supporto e i servizi cloud sono offerti in abbonamento.",
   "Sunucu": "Server",
   "Giriş sistem tarayıcınızda yapılır. Hesabınız yoksa giriş sayfasından oluşturabilirsiniz; deneme {days} gündür ve kart istenmez.": "L'accesso avviene nel browser di sistema. Chi non ha un account può crearlo nella pagina di accesso; la prova dura {days} giorni e non richiede una carta.",
@@ -138,7 +138,7 @@
   "Açılışta süresi dolmuş yetki belirtecini yenile (1 açık; her gönderimde önizleme gösterilir)": "Aggiorna all'avvio un token di autorizzazione scaduto (1 attivo; per ogni invio viene mostrata un'anteprima)",
   "Hesap ve abonelik…": "Account e abbonamento…",
   "Hakkında…": "Informazioni…",
-  "Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.": {
+  "İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.": {
     "one": "Il token di autorizzazione raggiungerà il limite offline tra {n} giorno; aggiornarlo nella finestra ACCOUNT.",
     "many": "Il token di autorizzazione raggiungerà il limite offline tra {n} giorni; aggiornarlo nella finestra ACCOUNT.",
     "other": "Il token di autorizzazione raggiungerà il limite offline tra {n} giorni; aggiornarlo nella finestra ACCOUNT."

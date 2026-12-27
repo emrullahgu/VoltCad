@@ -15,7 +15,7 @@
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "мощность зоны {a} Вт не соответствует светильникам в чертеже (сейчас {b} Вт) — создайте зоны заново в окне LENI",
   "Aydınlatma sonuçlarının güncelliği": "Актуальность результатов освещения",
   "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Результаты освещения и подписи на плане, не пересчитанные после изменения светильника, типа, помещения или коэффициента эксплуатации",
-  "Bayat aydınlatma sonucu": "Устаревший результат освещения",
+  "Güncel olmayan aydınlatma sonucu": "Устаревший результат освещения",
   "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: УСТАРЕЛО, {why}; надпись в чертеже и сохранённый результат старые",
   "{cmd} ile yeniden hesaplayın": "Пересчитайте командой {cmd}",
   "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Обновлено существующее размещение этой границы: {name}{kept} — «Разместить в чертеже» заменит прежние модули",

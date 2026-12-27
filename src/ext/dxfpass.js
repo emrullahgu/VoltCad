@@ -98,17 +98,17 @@ function showPass(ed) {
         row(t('Yüklemeden sonra değişen nesne'), s.modified))),
       Object.keys(s.apps).length ? h('p', {}, t('Uygulamalar (APPID): '), Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(', ')) : '',
       w ? h('p', { class: 'muted' }, t('Son DXF 2004 kaydı: {entities} nesne, {raw} ham, {wrapped} blokla taşınan, {xdata} XDATA, {xdict} sözlük ({objects} nesne), {skipped} atlanan', { entities: w.entities, raw: w.raw, wrapped: w.wrapped, xdata: w.xdata, xdict: w.xdict, objects: w.objects, skipped: w.skipped })
-        + (w.handles ? t(' · tutamaç: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : '',
+        + (w.handles ? t(' · tanıtıcı: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : '',
       lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham varlık eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : '',
       ids.length ? h('div', { style: 'overflow:auto;max-height:40vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...[t('Nesne'), t('Tutamaç (5)'), 'UID', t('İçerik özeti'), t('Geçiş verisi')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...sel)))
-        : h('p', { class: 'muted' }, t('Nesne seçilmedi — seçili nesnelerin tutamaç / UID / içerik özeti burada listelenir.')),
+        h('thead', {}, h('tr', {}, ...[t('Nesne'), t('Tanıtıcı (5)'), 'UID', t('İçerik özeti'), t('Geçiş verisi')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...sel)))
+        : h('p', { class: 'muted' }, t('Nesne seçilmedi — seçili nesnelerin tanıtıcı / UID / içerik özeti burada listelenir.')),
       h('label', {}, chk, t(' DXF 2004 kaydında bilinmeyen veriyi koru (DXFPASS=1)')),
-      h('p', { class: 'muted' }, t('Özgün tutamaçlar (handle) kayıtta korunur; kopyalanan nesne yeni tutamaç ve yeni UID alır. Başka uygulamaların XDATA\'sı nesne değişse de korunur; uzantı sözlüğü yalnız nesne değişmediyse yazılır. Taşınan ACIS/proxy varlık anonim blok + INSERT olarak yazılır.')),
+      h('p', { class: 'muted' }, t('Özgün tanıtıcılar (handle) kayıtta korunur; kopyalanan nesne yeni tanıtıcı ve yeni UID alır. Başka uygulamaların XDATA\'sı nesne değişse de korunur; uzantı sözlüğü yalnız nesne değişmediyse yazılır. Taşınan ACIS/proxy varlık anonim blok + INSERT olarak yazılır.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }
 
 registerCommand(['DXFPASS', 'KAYIPSIZ', 'DXFKORU'], 'dxfpass');
 registerAction('dxfpass', (ed) => showPass(ed));
-registerMenuItem({ label: t('DXF kayıpsızlığı ve tutamaçlar'), kbd: 'DXFPASS', run: () => { const H = getHost(); showPass(H.editor); } });
+registerMenuItem({ label: t('DXF kayıpsızlığı ve tanıtıcılar'), kbd: 'DXFPASS', run: () => { const H = getHost(); showPass(H.editor); } });

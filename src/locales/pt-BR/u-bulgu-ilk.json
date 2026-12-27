@@ -8,10 +8,10 @@
   "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Informe os dados ausentes ou o modo de operação da fonte citada na mensagem; em sistemas TN-S e TN-C-S esta verificação não depende da fonte nos circuitos protegidos por DR",
   "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Comando desconhecido: \"{cmd}\". Para isso, use: {list}",
   "Devre silindi: {no}": "Circuito excluído: {no}",
-  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Circuito {no} excluído. Para desfazer, feche a janela e pressione Ctrl+Z",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z tuşlarına basın.": "Circuito {no} excluído. Para desfazer, feche a janela e pressione Ctrl+Z",
   "Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "não foi possível calcular Ze, ausente ou inválido no cabo de alimentação do quadro {pano}: {list}",
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze desconhecida; na janela PANEL preencha o campo \"Ze Ω\" ou os dados de \"{button}\"",
-  "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Capacidade de interrupção não pôde ser verificada: Ik3 desconhecida; na janela PANEL preencha o campo \"Ik3 kA\" ou os dados de \"{button}\"",
-  "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Capacidade de interrupção não pôde ser verificada: o modelo de rede tem uma fonte adicional, mas faltam os dados da fonte do projeto; na janela PANEL clique em \"{button}\" e informe a potência do transformador e uk",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Capacidade de interrupção não pôde ser verificada: Ik3 desconhecida; na janela PANEL preencha o campo \"Ik3 kA\" ou os dados de \"{button}\"",
+  "Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Capacidade de interrupção não pôde ser verificada: o modelo de rede tem uma fonte adicional, mas faltam os dados da fonte do projeto; na janela PANEL clique em \"{button}\" e informe a potência do transformador e uk",
   "Mod {i}": "Modo {i}"
 }

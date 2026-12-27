@@ -1077,7 +1077,7 @@
   "Proje arşivinde {name} yok": "{name} غير موجود في أرشيف المشروع",
   "Katı ağı bulunamadı: {path}": "لم يُعثر على شبكة المجسم: {path}",
   "Gömülü resim bulunamadı: {path}": "لم يُعثر على الصورة المضمّنة: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "ملف المشروع ليس JSON أو أنه تالف: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "محتوى ملف المشروع تالف أو ناقص: {err}",
   "Sürüm adı boş olamaz": "لا يمكن أن يكون اسم الإصدار فارغًا",
   "Sürüm adı en çok 120 karakter olabilir": "يمكن أن يتكون اسم الإصدار من 120 حرفًا كحد أقصى",
   "Sürüm adında denetim karakteri olamaz": "لا يمكن أن يحتوي اسم الإصدار على أحرف تحكم",

@@ -1037,7 +1037,7 @@
   "Proje arşivinde {name} yok": "Brak {name} w archiwum projektu",
   "Katı ağı bulunamadı: {path}": "Nie znaleziono siatki bryły: {path}",
   "Gömülü resim bulunamadı: {path}": "Nie znaleziono osadzonego obrazu: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "Plik projektu nie jest plikiem JSON lub jest uszkodzony: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "Zawartość pliku projektu jest uszkodzona lub niekompletna: {err}",
   "Sürüm adı boş olamaz": "Nazwa wersji nie może być pusta",
   "Sürüm adı en çok 120 karakter olabilir": "Nazwa wersji może mieć najwyżej 120 znaków",
   "Sürüm adında denetim karakteri olamaz": "Nazwa wersji nie może zawierać znaków sterujących",

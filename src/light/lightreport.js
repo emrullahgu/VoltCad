@@ -675,7 +675,7 @@ export function buildLightReport(model, opts = {}) {
         if (R.checks?.length) {
           D.table([{ t: tOut('Ölçüt'), w: 30 }, { t: tOut('Hesaplanan'), w: 14, align: 'right' }, { t: tOut('Koşul'), w: 18, align: 'center' }, { t: tOut('Sonuç'), w: 10, align: 'center' }],
             R.checks.map((c) => { const d = c.key === 'Uo' ? 2 : c.key === 'UGR' ? 1 : 0; const colors = []; colors[3] = markColor(c.ok); return { cells: [c.label, c.value == null ? tOut('hesaplanmadı') : fmt(c.value, d), `${c.op} ${fmt(c.req, d)}`, mark(c.ok)], colors }; }), { pt: 8 });
-          D.para(tOut('Sonuç: {v}', { v: R.ok === true ? tOut('UYGUN ✓') : R.ok === false ? tOut('UYGUN DEĞİL ✗') : tOut('karar verilemedi –') }), 10, { bold: true, color: markColor(R.ok) });
+          D.para(tOut('Sonuç: {v}', { v: R.ok === true ? tOut('UYGUN ✓') : R.ok === false ? tOut('UYGUN DEĞİL ✗') : tOut('KONTROL EDİLEMEDİ –') }), 10, { bold: true, color: markColor(R.ok) });
         } else D.para(tOut('Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.'), 8.8, { color: GREY });
         if (R.ugr?.runs?.length) D.para(tOut('UGR noktaları: {v}', { v: R.ugr.runs.map((u) => tOut('{name} ({n} nokta, en büyük {v}{v2})', { name: u.name, n: u.n, v: u.below10 ? '<10' : fmt(u.max, 1), v2: u.LbSrc ? `, Lb: ${u.LbSrc}` : '' })).join('; ') }), 8.5);
         if (R.lpd != null) D.para(tOut('Güç yoğunluğu: ΣP = {P} W → LPD = {lpd} W/m²{v}', { P: fmt(R.P, 1), lpd: lpdText(R.lpd, R.lpdBasis), v: R.lpdNorm != null ? `, ${fmt(R.lpdNorm, 2)} W/(m²·100 lx)` : '' }), 8.5);

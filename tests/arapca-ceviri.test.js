@@ -10,7 +10,7 @@ const all = Object.values(groups).flatMap((g) => Object.entries(g)).filter(([k])
 const having = (key, bad) => all.filter(([k, s]) => key.test(k) && bad.test(s)).map(([k, s]) => `${k} → ${s}`);
 
 test('denetim sonucu "uygun" مطابق ile yazılır, "elverişli" (مناسب) ile değil', () => {
-  assert.deepEqual(having(/UYGUN|^tümü uygun$|uygun değil \/ denetlenemedi|^uygun değil \(\{cnt\}/, /مناسب/), []);
+  assert.deepEqual(having(/UYGUN|^tümü uygun$|uygun değil \/ kontrol edilemedi|^uygun değil \(\{cnt\}/, /مناسب/), []);
 });
 
 test('ters ya da kaymış anlam', () => {

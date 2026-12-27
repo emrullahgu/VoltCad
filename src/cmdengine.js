@@ -283,7 +283,7 @@ export class CommandEngine {
   /** Komut isteminde "'ZOOM", "'SETVAR"… : şeffaf komut çalışır, dış komut aynı istemden sürer */
   async transparent(tk) {
     const u = this.opt(tk.replace(/^'/, '')).replace(/^-/, ''), nm = this.name;
-    if (!/^(Z|ZOOM|P|PAN|SETVAR|OS|OSNAP|ORTHO|SNAP|GRID|LA|LAYER|COLOR|COL|LT|LINETYPE|REDRAW|REDRAWALL)$/.test(u) && !SYSVARS.has(u) && !LISP_VARS[u]) throw new LispError(t('** Bu komut şeffaf olarak kullanılamaz **'));
+    if (!/^(Z|ZOOM|P|PAN|SETVAR|OS|OSNAP|ORTHO|SNAP|GRID|LA|LAYER|COLOR|COL|LT|LINETYPE|REDRAW|REDRAWALL)$/.test(u) && !SYSVARS.has(u) && !LISP_VARS[u]) throw new LispError(t('** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **'));
     try { await this.exec(tk); } finally { this.name = nm; }
   }
   /** Bileşik nokta: _mtp / _m2p (iki nokta ortası), _from (taban + uzaklık), .x .y .xy … (koordinat süzgeci, UCS) → nokta | null */

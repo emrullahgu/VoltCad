@@ -2,7 +2,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "Il file di blocco è danneggiato o è stato modificato da un altro utente",
   "Yine de kaydet": "Salva comunque",
   "Farklı kaydet…": "Salva con nome…",
-  "Bayat dosya kilidi": "Blocco del file obsoleto",
+  "Eski dosya kilidi": "Blocco del file obsoleto",
   "{name} için eski bir kilit var.": "Esiste un vecchio blocco su {name}.",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\nIl programma del proprietario del blocco sembra non rispondere da molto tempo; tuttavia, se gli orologi dei computer non coincidono, potrebbe essere ancora in esecuzione. Sovrascrivere il file potrebbe distruggere il suo lavoro.",
   "Farklı kaydet": "Salva con nome",

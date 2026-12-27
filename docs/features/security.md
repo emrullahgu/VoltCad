@@ -58,7 +58,7 @@ AutoCAD'in "Security - Unsigned Executable File" sorusunun karşılığıdır ve
 * Açılan LISP dosyası kütüphaneye eklenir ama **otomatik yüklemeye eklenmez**. Açılışta yüklenmesi için LISP sekmesindeki
   kutu işaretlenmelidir. Otomatik yüklemenin kendi sorusu (SECURELOAD, `pluginhost.md`) değişmedi.
 * Betik ya da LISP (`(command "QSAVE")`) çizimi kaydetmek isterse önce sorulur: **Kaydet** / **Bu oturumda hep izin ver** /
-  **Kaydetme**. Oturum izni yalnız bellekte tutulur. `SECURELOAD` = 0 iken sorulmaz.
+  **Hayır, kaydetme**. Oturum izni yalnız bellekte tutulur. `SECURELOAD` = 0 iken sorulmaz.
 * Tarayıcıda soru gösterilemiyorsa  güvenilmeyen dosya reddedilir. Koruyucu hiç kayıtlı değilse de ret
   (`src/ext-api.js` `lispOpenAllowed`).
 

@@ -450,7 +450,7 @@ function fieldDialog(ed) {
       ui.template = tplArea.value; tplArea.focus(); tplArea.selectionStart = tplArea.selectionEnd = s + code.value.length;
       refresh();
     };
-    const copy = () => { try { navigator.clipboard?.writeText(code.value); msg(t('Alan kodu panoya kopyalandı — bir yazıya ya da özniteliğe yapıştırabilirsiniz')); } catch { /* yok say */ } };
+    const copy = () => { try { navigator.clipboard?.writeText(code.value); msg(t('Alan kodu kopyalandı — bir yazıya ya da özniteliğe yapıştırabilirsiniz (Ctrl+V)')); } catch { /* yok say */ } };
     const reset = () => { ui.template = null; ui.targetId = null; ui.targetDoc = null; };
     const apply = () => {
       const s = tgt.kind === 'new' ? code.value : tplArea.value;

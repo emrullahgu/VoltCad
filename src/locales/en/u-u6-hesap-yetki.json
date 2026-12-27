@@ -25,10 +25,10 @@
   "{feature}: {plan} aboneliğine dahildir": "{feature}: included in the {plan} subscription",
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "Sign in with your VoltCAD account to use this feature.",
   "Bu özellik mevcut aboneliğinize dahil değil.": "This feature is not included in your current subscription.",
-  "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "The entitlement token's offline period ({days} days) has ended; connect to the internet and refresh it.",
-  "Yetki belirteci başka bir cihaza ait.": "The entitlement token belongs to another device.",
+  "İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.": "The entitlement token's offline period ({days} days) has ended; connect to the internet and refresh it.",
+  "Lisans bilgisi başka bir cihaza ait. HESAP penceresinde \"Yenile\" düğmesine basın.": "The licence information belongs to another device. Press \"Refresh\" in the ACCOUNT window.",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "The system clock appears to have been set back; correct it and try again.",
-  "Yetki belirteci doğrulanamadı.": "The entitlement token could not be verified.",
+  "Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde \"Yenile\" düğmesine basın.": "The licence information could not be verified. Connect to the internet and press \"Refresh\" in the ACCOUNT window.",
   "Giriş yap": "Sign in",
   "{days} günlük denemeyi başlat": "Start the {days}-day trial",
   "Denemeyi {days} gün uzat": "Extend the trial by {days} days",
@@ -76,7 +76,7 @@
   "Eğitim sürümü: çıktılara filigran eklenir": "Education edition: a watermark is added to outputs",
   "İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.": "No operating-system keychain: licence information is kept for this session only.",
   "VoltCAD hesabı": "VoltCAD account",
-  "Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.": "No account server is configured in this build (community / built from source). All features are enabled.",
+  "Bu sürüm hesap gerektirmez; bütün özellikler açıktır.": "This version does not need an account; all features are enabled.",
   "Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.": "The signed official build, updates, support and cloud services are offered by subscription.",
   "Sunucu": "Server",
   "Giriş sistem tarayıcınızda yapılır. Hesabınız yoksa giriş sayfasından oluşturabilirsiniz; deneme {days} gündür ve kart istenmez.": "Sign-in happens in your system browser. If you have no account you can create one on the sign-in page; the trial lasts {days} days and no card is required.",
@@ -141,7 +141,7 @@
   "Açılışta süresi dolmuş yetki belirtecini yenile (1 açık; her gönderimde önizleme gösterilir)": "Refresh an expired entitlement token at startup (1 on; a preview is shown for every send)",
   "Hesap ve abonelik…": "Account and subscription…",
   "Hakkında…": "About…",
-  "Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.": {
+  "İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.": {
     "one": "The entitlement token reaches its offline limit in {n} day; refresh it in the ACCOUNT window.",
     "other": "The entitlement token reaches its offline limit in {n} days; refresh it in the ACCOUNT window."
   },

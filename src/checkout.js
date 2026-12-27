@@ -84,8 +84,8 @@ export function lockPrompt(res, name) {
   if (res.state === 'stale') {
     const why = { 'zaman aşımı': t('kilit sahibinin programı uzun süredir yanıt vermiyor (ağ kopmuş ya da bilgisayar kapanmış olabilir; bilgisayarların saatleri farklıysa hâlâ çalışıyor da olabilir)'), 'süreç kapalı': t('kilidi tutan program bu bilgisayarda artık çalışmıyor'), bozuk: t('kilit dosyası okunamıyor') }[res.reason] || t('kilit geçersiz görünüyor');
     return {
-      title: t('Bayat dosya kilidi'),
-      text: [t('{name} için eski bir kilit bulundu: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Kilit bayat görünüyor: {why}.', { why }), t('Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.')],
+      title: t('Eski dosya kilidi'),
+      text: [t('{name} için eski bir kilit bulundu: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Kilit artık geçerli görünmüyor: {why}.', { why }), t('Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.')],
       // zaman aşımı kesin değildir (saat farkı): varsayılan güvenli seçenek; süreç kapalı / bozuk kilitte devral
       choices: res.reason === 'zaman aşımı' && !res.own
         ? [{ key: 'takeover', label: t('Kilidi devral') }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }]
@@ -229,6 +229,6 @@ export function diffEntities(mine, disk) {
 export function diffSummary(d, { mineCount, diskCount } = {}) {
   const lines = [t('Bellekte {mine} nesne, diskte {disk} nesne; {same} nesne aynı.', { mine: mineCount ?? '?', disk: diskCount ?? '?', same: d.same })];
   if (!d.onlyMine.length && !d.onlyDisk.length && !d.changed.length) { lines.push(t('Model alanında fark bulunmadı (değişiklik yalnız pafta, katman/blok tanımı ya da dosya biçiminde olabilir).')); return lines; }
-  lines.push(t('Yalnız sizde: {mine} · Yalnız diskte: {disk} · Değişmiş (aynı tutamaç): {changed}', { mine: d.onlyMine.length, disk: d.onlyDisk.length, changed: d.changed.length }));
+  lines.push(t('Yalnız sizde: {mine} · Yalnız diskte: {disk} · Değişmiş (aynı tanıtıcı): {changed}', { mine: d.onlyMine.length, disk: d.onlyDisk.length, changed: d.changed.length }));
   return lines;
 }

@@ -19,7 +19,7 @@
   "GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı": "GESDC 的交流电缆损耗未知（缺少交流电缆长度或逆变器功率）：使用设置中保存的交流电缆损耗 {v}%",
   "Sıra gölgesi: \"{name}\" yerleşimi çatıya paralel, sıralar birbirini gölgelemez": "行间遮挡：布局“{name}”与屋面平行，各行互不遮挡",
   "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: yerleşim hesaplanamıyor": "无法从布局“{name}”获取行间遮挡：该布局无法计算",
-  "Sonuç BAYAT: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın": "结果已过期：计算后输入已更改 — 请先按“计算”",
+  "Sonuç GÜNCEL DEĞİL: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın": "结果已过期：计算后输入已更改 — 请先按“计算”",
   "BAYAT: girdiler hesaptan sonra değişti — aşağıdaki değerler eski girdilere aittir, dışa aktarılamaz. “Hesapla”ya basın.": "已过期：计算后输入已更改 — 以下数值属于旧输入，不能导出。请按“计算”。",
   "Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği kontrol edilemedi — GESVERIM ile yeniden hesaplayın.": "由旧版本保存的结果；无法确认是否与当前输入一致 — 请用 GESVERIM 重新计算。",
   "BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.": "已过期：此次计算后设计、气象数据或损耗已更改；以下数值属于旧输入 — 请用 GESVERIM 重新计算。",

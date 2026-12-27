@@ -666,7 +666,7 @@ const mapDiff = (a, b) => a.size !== b.size || [...a].some(([k, v]) => b.get(k) 
  */
 export function commitHygiene(doc, result, ctx = {}) {
   const M = result.model;
-  const label = ctx.label || 'Proje hijyeni';
+  const label = ctx.label || 'Proje temizliği';
   const changes = [];
   for (const id of M.touched) {
     const it = doc.items.get(id);

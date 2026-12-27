@@ -15,7 +15,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — há alterações não salvas",
   "{name} çizimini kapat": "Fechar o desenho {name}",
   "Kopyalandı: {text}": "Copiado: {text}",
-  "Panoya yazılamadı: {text}": "Não foi possível gravar na área de transferência: {text}",
+  "Kopyalanamadı: {text}": "Não foi possível gravar na área de transferência: {text}",
   "Yeni çizim": "Novo desenho",
   "Tümünü kaydet": "Salvar tudo",
   "Diğerlerini kapat": "Fechar os outros",

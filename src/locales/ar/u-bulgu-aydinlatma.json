@@ -19,7 +19,7 @@
   "GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı": "فقد كابل التيار المتردد من GESDC غير معروف (طول كابل التيار المتردد أو قدرة العاكس مفقودة): استُخدم فقد كابل التيار المتردد المحفوظ في الإعدادات {v}%",
   "Sıra gölgesi: \"{name}\" yerleşimi çatıya paralel, sıralar birbirini gölgelemez": "تظليل الصفوف: التوزيع \"{name}\" موازٍ للسطح، والصفوف لا تظلل بعضها",
   "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: yerleşim hesaplanamıyor": "تعذّر أخذ تظليل الصفوف من التوزيع \"{name}\": لا يمكن حساب التوزيع",
-  "Sonuç BAYAT: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın": "النتيجة قديمة: تغيّرت المدخلات بعد الحساب — اضغط «حساب» أولًا",
+  "Sonuç GÜNCEL DEĞİL: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın": "النتيجة قديمة: تغيّرت المدخلات بعد الحساب — اضغط «حساب» أولًا",
   "BAYAT: girdiler hesaptan sonra değişti — aşağıdaki değerler eski girdilere aittir, dışa aktarılamaz. “Hesapla”ya basın.": "قديم: تغيّرت المدخلات بعد الحساب — القيم أدناه تخص المدخلات القديمة ولا يمكن تصديرها. اضغط «حساب».",
   "Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği kontrol edilemedi — GESVERIM ile yeniden hesaplayın.": "نتيجة محفوظة بإصدار أقدم؛ تعذّر التحقق من توافقها مع المدخلات الحالية — أعد الحساب بالأمر GESVERIM.",
   "BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.": "قديم: تغيّر التصميم أو بيانات المناخ أو الفواقد بعد هذا الحساب؛ القيم أدناه تخص المدخلات القديمة — أعد الحساب بالأمر GESVERIM.",

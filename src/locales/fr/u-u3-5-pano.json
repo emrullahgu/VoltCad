@@ -1,7 +1,7 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Impossible d’écrire dans le Presse-papiers système ; les objets ne peuvent être collés que dans cette fenêtre",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Impossible d’écrire dans le Presse-papiers système ; les objets ne peuvent être collés que dans cette fenêtre",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "Sélection trop volumineuse : elle ne peut être collée que dans cette fenêtre",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "one": "{n} objet copié dans le Presse-papiers",
     "many": "{n} objets copiés dans le Presse-papiers",
     "other": "{n} objets copiés dans le Presse-papiers"
@@ -11,7 +11,7 @@
     "many": "Couper : {n} objets",
     "other": "Couper : {n} objets"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "one": "{n} objet coupé vers le Presse-papiers",
     "many": "{n} objets coupés vers le Presse-papiers",
     "other": "{n} objets coupés vers le Presse-papiers"
@@ -24,7 +24,7 @@
   "BLOK OLARAK YAPIŞTIR": "COLLER EN TANT QUE BLOC",
   "ASIL KOORDİNATLARA YAPIŞTIR": "COLLER VERS LES COORDONNÉES D’ORIGINE",
   "Metin yapıştır": "Coller du texte",
-  "Pano metni yazı olarak eklendi": "Texte du Presse-papiers ajouté en texte multiligne",
+  "Kopyalanan metin yazı olarak eklendi": "Texte du Presse-papiers ajouté en texte multiligne",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "one": "{n} objet collé en tant que bloc « {name} »",
     "many": "{n} objets collés en tant que bloc « {name} »",
@@ -35,9 +35,9 @@
     "many": "{n} objets collés",
     "other": "{n} objets collés"
   },
-  "Panoda VoltCAD nesnesi yok": "Le Presse-papiers ne contient aucun objet VoltCAD",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "Le Presse-papiers ne contient aucun objet VoltCAD. Sélectionnez d’abord des objets et copiez-les avec Ctrl+C.",
   "Ekleme noktasını belirtin": "Spécifiez le point d’insertion",
-  "Pano okunuyor…": "Lecture du Presse-papiers…",
+  "Kopyalama belleği okunuyor…": "Lecture du Presse-papiers…",
   "Yapıştırılamadı: {msg}": "Collage impossible : {msg}",
   "Sürükleyerek taşı": "Déplacer par glissement",
   "{n} nesne taşındı": {

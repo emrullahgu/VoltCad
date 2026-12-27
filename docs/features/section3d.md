@@ -19,7 +19,7 @@ düzlemi" ve "FLATSHOT / VIEWBASE-lite".<!-- /geliştirici -->
 |---|---|
 | `KESITDUZLEM` (`SECTIONPLANE`, `KESİTDÜZLEM`, `KDUZLEM`) | Kesit düzlemi. Varsayılan: plan görünüşünde iki nokta → bu çizgiyi içeren **düşey** düzlem (çizgi yönünün sağı gizlenir). Seçenekler: `Z` (yatay kesit, yükseklik), `3Nokta` (üç 3B nokta; `x,y,z` yazılabilir), `Gorunum` (3B görünümü açar, düzlem görünüşe dik kurulur), `Yuzey` (3B görünümde bir yüze tıklanır), `Ters` (gizlenen tarafı değiştirir), `Kapat`. |
 | `KESIT2B` (`SECTIONPLANETOBLOCK`, `SECTION2D`, `KESİT2B`) | Etkin kesit düzlemindeki (yoksa sorulur: iki nokta ya da `Z`) kesiti 2B'ye çıkarır: her kesit çizgisi bir `LWPOLYLINE`, her dolu bölge bir `ANSI31` `HATCH`; katman `VC-KESIT`. Yerleştirme noktası sonucun sol alt köşesidir (Enter: çizimin sağına). `Duzlem` seçeneği yeni düzlem sorar. |
-| `FLATSHOT` (`DUZGORUNUS`, `DÜZGÖRÜNÜŞ`, `FSHOT`) | Görünüşün gizli çizgili düz izdüşümü. Görünüş: `Gecerli` (3B görünüm açıksa kameranın yönü), `On`, `Arka`, `Sol`, `Sag`, `Ust`, `Alt`, `Izo`. Görünür kenarlar `VC-FLATSHOT`, gizli kenarlar `VC-GIZLI` katmanına (katman çizgi tipi `HIDDEN`; nesnede de `HIDDEN` ve sonuç boyutuna göre çizgi tipi ölçeği). |
+| `FLATSHOT` (`DUZGORUNUS`, `DÜZGÖRÜNÜŞ`, `FSHOT`) | Görünüşün gizli çizgili düz izdüşümü. Görünüş: `Geçerli(G)` (3B görünüm açıksa kameranın yönü), `On`, `Arka`, `Sol`, `Sag`, `Ust`, `Alt`, `Izo`. Görünür kenarlar `VC-FLATSHOT`, gizli kenarlar `VC-GIZLI` katmanına (katman çizgi tipi `HIDDEN`; nesnede de `HIDDEN` ve sonuç boyutuna göre çizgi tipi ölçeği). |
 
 3B araç çubuğu (alt): "Z kesit" onay kutusu açık/kapalı; yanındaki seçici kesit türünü değiştirir:
 **Z (yatay)** eski davranıştır; **3 nokta** modelde üç köşe yakalanır (12 piksel); **Görünüşe dik** kameranın baktığı

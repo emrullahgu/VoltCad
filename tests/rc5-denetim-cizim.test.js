@@ -55,12 +55,12 @@ test('FARK: önceki komutun sonucu elle seçildiyse yeniden sorulmaz (istemde, �
 });
 test('FARK: seçilmemiş sonuç için önce kalacak bölge sorulur; sonuçlardan yalnız birine tıklamak bütün sonuçları seçim yapmaz', async () => {
   const X = await merged(); X.ed.selectionChanged(); // panel yenilemesi seçimi değiştirmez
-  await X.run('SUBTRACT'); assert.match(X.prompts.at(-1), /Önce çıkarılacağı/);
+  await X.run('SUBTRACT'); assert.match(X.prompts.at(-1), /Önce kalacak/);
   const doc = new CadDocument(); doc.addEntities('x', [R(0, 0, 100, 100), C(100, 50, 20), C(0, 50, 10)]);
   const Y = editor(doc); for (const id of doc.items.keys()) Y.ed.sel.add(id);
   await Y.run('REGION'); assert.equal(Y.ed.sel.size, 3);
   Y.pick(50, 0); await Y.run('SUBTRACT');
-  assert.match(Y.prompts.at(-1), /Önce çıkarılacağı/);
+  assert.match(Y.prompts.at(-1), /Önce kalacak/);
 });
 test('BİRLEŞİM: tek sonuç seçiliyken seçim sorulur, elle seçilen tek bölgede uyarı verilir', async () => {
   const X = await merged(); await X.run('UNION'); assert.match(X.prompts.at(-1), /BİRLEŞİM/);

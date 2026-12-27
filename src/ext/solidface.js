@@ -54,7 +54,7 @@ export async function presspullCommand(doc, face, h, { signal = null, kernel = s
   if (isAborted(signal)) return cancelled(N);
   if (doc.items.get(face.id)?.e !== src) return fail(t('işlem sırasında çizim değişti — yeniden deneyin'));
   if (!r.mesh.tri.length) return fail(t('Katının tamamı silinirdi; çizim değiştirilmedi'));
-  if (!r.closed) return fail(t('sonuç su geçirmez değil'));
+  if (!r.closed) return fail(t('sonuç kapalı bir hacim olmadı (yüzeylerde açıklık kaldı)'));
   const v0 = meshVolume(m), v1 = meshVolume(r.mesh), a = dropBrep(clone(e));
   if (Math.abs(v1 - v0) <= 1e-12 * v0) return fail(t('Katı değişmedi'));
   delete a._xf;

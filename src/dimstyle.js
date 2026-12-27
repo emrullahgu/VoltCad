@@ -196,7 +196,7 @@ export function deleteStyle(tbl, name, { current = null, used = 0 } = {}) {
 export function errorText(code) {
   return {
     empty: t('Stil adı boş olamaz'), invalid: t('Stil adında şu karakterler kullanılamaz: < > / \\ " : ; ? * | , = `'), long: t('Stil adı en çok 255 karakter olabilir'),
-    reserved: t('Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)'), exists: t('Bu adda stil var'),
+    reserved: t('Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.'), exists: t('Bu adda stil var'),
     missing: t('Stil bulunamadı'), builtin: t('Standard stili silinemez ve yeniden adlandırılamaz'), current: t('Geçerli stil silinemez'),
     used: t('Stil çizimde kullanılıyor'),
   }[code] || String(code);

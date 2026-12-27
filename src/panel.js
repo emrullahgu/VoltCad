@@ -350,7 +350,7 @@ export function computeProject(list, src = null) {
   const scMap = projectShortCircuit(src, list);
   const topo = panelTopology(list);
   // sonuçlar pano adıyla tutulur: aynı adlı iki pano birbirinin yerine geçerdi, bu yüzden hesap yapılmaz
-  if (topo.duplicates.length) throw new Error(t('Aynı adlı birden çok pano: {list}. Panolara tekil ad verin.', { list: topo.duplicates.join(', ') }));
+  if (topo.duplicates.length) throw new Error(t('Aynı adlı birden çok pano: {list}. Her panoya farklı bir ad verin.', { list: topo.duplicates.join(', ') }));
   // besleme ağacı: src/netgraph.js (aynı kurallar)
   const byName = topo.byName;
   const memo = new Map(), busy = new Set();

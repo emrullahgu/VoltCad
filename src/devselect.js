@@ -19,7 +19,7 @@ import { t, tc, tn } from './i18n.js';
 /** Rol → katalog türleri */
 export const ROLES = {
   protect: { label: t('Koruma (devre kesici)'), kinds: ['MCB', 'RCBO', 'MCCB', 'ACB'] },
-  mcb: { label: t('Minyatür devre kesici'), kinds: ['MCB'] },
+  mcb: { label: t('Otomatik sigorta'), kinds: ['MCB'] },
   mccb: { label: t('Kompakt / açık tip şalter'), kinds: ['MCCB', 'ACB'] },
   rcd: { label: t('Kaçak akım koruması'), kinds: ['RCD', 'RCBO'] },
   fuse: { label: t('Sigorta'), kinds: ['FUSE'] },

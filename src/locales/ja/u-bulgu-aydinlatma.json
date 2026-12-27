@@ -19,7 +19,7 @@
   "GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı": "GESDC の AC ケーブル損失が不明です（AC ケーブル長またはインバータ出力が未入力）: 設定に保存されている AC ケーブル損失 {v}% を使用しました",
   "Sıra gölgesi: \"{name}\" yerleşimi çatıya paralel, sıralar birbirini gölgelemez": "列間の影: レイアウト \"{name}\" は屋根と平行なため、列同士の影は生じません",
   "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: yerleşim hesaplanamıyor": "レイアウト \"{name}\" から列間の影を取得できません: レイアウトを計算できません",
-  "Sonuç BAYAT: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın": "結果が古くなっています: 計算後に入力が変更されました — 先に「計算」を押してください",
+  "Sonuç GÜNCEL DEĞİL: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın": "結果が古くなっています: 計算後に入力が変更されました — 先に「計算」を押してください",
   "BAYAT: girdiler hesaptan sonra değişti — aşağıdaki değerler eski girdilere aittir, dışa aktarılamaz. “Hesapla”ya basın.": "古い結果: 計算後に入力が変更されました — 以下の値は以前の入力によるもので、出力できません。「計算」を押してください。",
   "Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği kontrol edilemedi — GESVERIM ile yeniden hesaplayın.": "旧バージョンで保存された結果です。現在の入力と一致するか確認できません — GESVERIM で再計算してください。",
   "BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.": "古い結果: この計算の後に設計、気象データまたは損失が変更されました。以下の値は以前の入力によるものです — GESVERIM で再計算してください。",

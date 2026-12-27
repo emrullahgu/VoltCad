@@ -15,7 +15,7 @@ import { t } from '../i18n.js';
 const trMsg = (s) => trDwgMsg(s, t);
 
 const KEY = 'dwgout';
-const DWG_NOTICE_BODY = t('DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004\'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.');
+const DWG_NOTICE_BODY = t('DWG kaydı deneme aşamasındadır ve yalnız AutoCAD 2000 (R2000) biçiminde yazılır. Gerçek renkler en yakın AutoCAD rengine döner; gradyan taramalar, malzemeler, çoklu kılavuz (MLEADER) stilleri, adlandırılmış görünümler ve UCS\'ler korunmaz; bazı ölçüler patlatılmış bloğa dönüşebilir. Yazılan dosya yeniden okunup karşılaştırılır, ancak AutoCAD\'de açıldığı doğrulanmamıştır. Önemli çizimleri ayrıca DXF 2004 olarak saklayın.');
 export const DWG_NOTICE = t('DENEYSEL: {text}', { text: DWG_NOTICE_BODY });
 
 registerSysvar('DWGYAZICI', {
@@ -28,7 +28,7 @@ function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../dwgwriter.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (ev) => { const p = pending.get(ev.data?.id); if (!p) return; pending.delete(ev.data.id); if (ev.data.ok === false) p.reject(new Error(trMsg(ev.data.error))); else p.resolve(ev.data); };
-  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('DWG arka plan işlemi hatası'))); pending.clear(); worker = null; };
+  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('Yazma işlemi beklenmedik biçimde durdu. Yeniden deneyin ya da DXF 2004 olarak kaydedin.'))); pending.clear(); worker = null; };
   return worker;
 }
 function call(msg) { return new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); getWorker().postMessage({ ...msg, id }); }); }
@@ -87,7 +87,7 @@ async function dwgOut() {
   const save = await openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG öz denetim raporu')), noticeBox(h), reportView(h, res),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(checkText(res)); H.toast(t('Rapor panoya kopyalandı')); } catch { /* yok say */ } } }, t('Raporu kopyala')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(checkText(res)); H.toast(t('Rapor kopyalandı (Ctrl+V ile yapıştırın)')); } catch { /* yok say */ } } }, t('Raporu kopyala')),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
         res.check.fatal ? null : h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, res.check.ok ? t('DWG olarak kaydet') : t('Farklara rağmen kaydet'))));
   });

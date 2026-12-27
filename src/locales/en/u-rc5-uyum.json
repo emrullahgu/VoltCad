@@ -7,6 +7,6 @@
   "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "The schedule does not match the drawing, the calculations could not be checked — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Open this panel in the PANO window and press \"{button}\"",
   "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "The P value of circuits whose power cannot be fully read could not be compared with the drawing: {list}",
-  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "No nonconformity found; however, the schedule does not match the drawing, so the result is not valid for the installation in the drawing",
+  "SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde \"Çizimden güncelle\" düğmesine basıp denetimi yineleyin": "RESULT NOT VALID: the schedule does not match the drawing. Press \"Update from drawing\" in the PANEL window and repeat the check",
   "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Cross-sections not changed — the schedule does not match the drawing, press \"{button}\" first"
 }

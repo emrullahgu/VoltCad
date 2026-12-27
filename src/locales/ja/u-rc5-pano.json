@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: 遮断器の瞬時引外し電流 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1の上限値).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "最上位の分電盤でZeが未入力の場合、電源/変圧器のデータからIEC 60909の相導体-PEループにより算出します (Dyn変圧器, Z(0)T = Z(1)T と仮定); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "引外し特性",
-  "Pencere açılamadı: {msg}": "ウィンドウを開けませんでした: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "ウィンドウを開けませんでした（{msg}）。図面を保存し、プログラムを再起動してください。",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "変圧器容量 Sr または uk が未入力です: 短絡電流を確認できませんでした",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "主開閉器の定格を最大の分岐保護機器以上にしてください",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "これ以上相を平衡できません: どの回路の相も変更していません",

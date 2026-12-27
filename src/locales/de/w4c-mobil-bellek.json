@@ -38,10 +38,10 @@
   "Bellek bütçesi": "Speicherbudget",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "Diese Zeichnung ist für dieses Gerät groß: Zum Anzeigen und Messen ist sie geeignet; zum Bearbeiten und für aufwendige Berechnungen wird die Desktop-Version empfohlen.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "Im Profil für wenig Arbeitsspeicher wird die Canvas-Auflösung begrenzt; die 3D-Ansicht sowie Licht- und Netzberechnungen erhöhen den Speicherbedarf schnell.",
-  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Die Koeffizienten sind empirisch. Die Messzeile wird nur in die Zwischenablage geschrieben, wenn Sie sie kopieren, und nirgendwohin gesendet.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız kopyalama belleğine yazılır, hiçbir yere gönderilmez.": "Die Koeffizienten sind empirisch. Die Messzeile wird nur in die Zwischenablage geschrieben, wenn Sie sie kopieren, und nirgendwohin gesendet.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "Gerätemodell (optional, nur für die Messzeile)",
-  "Ölçüm satırı panoya kopyalandı": "Messzeile in die Zwischenablage kopiert",
-  "Pano kullanılamadı; metni seçip kopyalayın": "Zwischenablage nicht verfügbar; markieren und kopieren Sie den Text",
+  "Ölçüm satırı kopyalandı (Ctrl+V ile yapıştırın)": "Messzeile in die Zwischenablage kopiert",
+  "Kopyalanamadı; seçili metni Ctrl+C ile kopyalayın": "Zwischenablage nicht verfügbar; markieren und kopieren Sie den Text",
   "Ölçüm satırını kopyala": "Messzeile kopieren",
   "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (Anteil des Hauptthreads; ohne WASM-Worker)",
   "Ayrıştırma süresi": "Parsing-Dauer"

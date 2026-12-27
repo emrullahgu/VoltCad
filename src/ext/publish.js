@@ -91,7 +91,7 @@ async function publishLoadSteps() {
  */
 async function loadDrawing(f) {
   const app = H()?.app;
-  if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
+  if (!app?.parseCad) throw new Error(t('DWG / DXF okuyucu hazır değil; programı yeniden başlatın'));
   const buf = f.data instanceof ArrayBuffer ? f.data.slice(0) : toBytes(f.data).slice().buffer;
   const res = await app.parseCad(f.name, buf);
   const d = new CadDocument();
@@ -365,7 +365,7 @@ async function openPublish() {
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();
             await noticeLoss(r.loss); // eksik okunan çizim basıldı: kapatılana kadar durur
-          } catch (err) { console.error(err); host.toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); }
+          } catch (err) { console.error(err); host.toast(t('Paftalar PDF olarak yazılamadı: {msg}', { msg: err.message }), true); }
           finally { btn.disabled = false; }
         } }, t('Yayınla'))));
     render(); refreshFont();

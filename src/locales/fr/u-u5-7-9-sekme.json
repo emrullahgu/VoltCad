@@ -15,7 +15,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — modifications non enregistrées",
   "{name} çizimini kapat": "Fermer le dessin {name}",
   "Kopyalandı: {text}": "Copié : {text}",
-  "Panoya yazılamadı: {text}": "Impossible d’écrire dans le presse-papiers : {text}",
+  "Kopyalanamadı: {text}": "Impossible d’écrire dans le presse-papiers : {text}",
   "Yeni çizim": "Nouveau dessin",
   "Tümünü kaydet": "Tout enregistrer",
   "Diğerlerini kapat": "Fermer les autres",

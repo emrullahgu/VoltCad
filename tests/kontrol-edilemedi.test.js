@@ -17,7 +17,7 @@ test('trafo penceresi: birimi şüpheli Icn ya da bilinmeyen Ik3 yeşil karşıl
     initPanelUI({ project, current: p, save() {}, projectResult: () => null, descendants: () => new Set() });
     sourceDialog(); await bekle(); const td = H.form.querySelectorAll('tr').at(-1).querySelectorAll('td')[8]; return { cls: td.children[0].getAttribute('class') || '', s: td.textContent };
   };
-  let r = await bak(pano({ Icn: 6000 })); assert.doesNotMatch(r.cls, /ok|bad/); assert.match(r.s, /denetlenemedi/);
+  let r = await bak(pano({ Icn: 6000 })); assert.doesNotMatch(r.cls, /ok|bad/); assert.match(r.s, /kontrol edilemedi/);
   r = await bak(pano({ feeder: { S: '', cable: '' } })); assert.doesNotMatch(r.cls, /ok/); assert.doesNotMatch(r.s, /≥/);
   r = await bak(pano({ Icn: 10 })); assert.equal(r.cls, 'ok'); assert.match(r.s, /≥ Ik3/);
 });

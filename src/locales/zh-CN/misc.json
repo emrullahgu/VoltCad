@@ -2,7 +2,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "锁定文件已损坏或已被他人更改",
   "Yine de kaydet": "仍然保存",
   "Farklı kaydet…": "另存为…",
-  "Bayat dosya kilidi": "过期的文件锁",
+  "Eski dosya kilidi": "过期的文件锁",
   "{name} için eski bir kilit var.": "{name} 上存在一个旧的文件锁。",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\n锁定者的程序似乎已长时间无响应；但如果两台计算机的时钟不一致，该程序可能仍在运行。覆盖文件可能会破坏对方的工作。",
   "Farklı kaydet": "另存为",

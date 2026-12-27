@@ -30,7 +30,7 @@ export async function buildComparePdf(res, meta = {}) {
     [tOut('Eşleme'), Object.entries(res.byMatch || {}).map(([k, v]) => `${MATCH_LABEL[k] || k} ${v}`).join(', ') || '—'],
     ...(res.ignore?.length ? [[tOut('Yok sayılan'), res.ignore.join(', ')]] : []),
   ]);
-  if (res.handlesUnrelated) D.para(tOut('Not: iki dosyanın tutamaçları (handle) ilişkisiz göründüğü için tutamaç eşlemesi kullanılmadı.'), 8.5, { color: '0.45 0.3 0' });
+  if (res.handlesUnrelated) D.para(tOut('Not: iki dosyanın tanıtıcıları (handle) ilişkisiz göründüğü için tanıtıcı eşlemesi kullanılmadı.'), 8.5, { color: '0.45 0.3 0' });
   D.para(summaryText(res, O), 10, { bold: true });
 
   D.heading(tOut('Özet'), 2);

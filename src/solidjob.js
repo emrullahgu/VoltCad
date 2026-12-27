@@ -10,7 +10,7 @@ export const isAborted = (signal) => signal?.aborted === true;
 
 /** İşçinin denetlediği ağ, kaynak nesnelerin yerine geçmeden önce kapalı ve pozitif hacimli olmalı. */
 export function checkedResult(r) {
-  if (!r.closed) throw new Error(t('sonuç su geçirmez değil'));
+  if (!r.closed) throw new Error(t('sonuç kapalı bir hacim olmadı (yüzeylerde açıklık kaldı)'));
   if (!(r.volume > 0 && Number.isFinite(r.volume))) throw new Error(t('Katı hacmi geçersiz'));
   return r;
 }

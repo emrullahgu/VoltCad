@@ -439,7 +439,7 @@ function buildWin() {
   const btn = (label, fn, title) => { const b = mk('button', { class: 'btn small', type: 'button', title: title || label }, label); b.addEventListener('click', fn); return b; };
   const head = mk('div', { class: 'chw-head' });
   head.append(mk('b', {}, t('Komut geçmişi (F2)')), q, count,
-    btn(t('Kopyala'), () => copyHistory(), t('Tüm geçmişi panoya kopyala (COPYHIST)')),
+    btn(t('Kopyala'), () => copyHistory(), t('Tüm geçmişi kopyala (COPYHIST)')),
     btn(t('Günlük'), () => logAction(), t('Komut günlüğü dosyası (LOGFILEON / LOGFILEOFF)')),
     btn('×', () => openWin(false), t('Kapat (F2 / Esc)')));
   const body = mk('pre', { class: 'chw-body', tabindex: '0' });
@@ -474,8 +474,8 @@ function appendWin(l) {
 }
 async function copyHistory() {
   const text = S.lines.map((l) => l.text).join('\n');
-  try { await navigator.clipboard.writeText(text); toast(t('Komut geçmişi panoya kopyalandı ({n} satır)', { n: S.lines.length })); }
-  catch { toast(t('Panoya erişilemedi — F2 penceresinden seçip kopyalayın'), true); }
+  try { await navigator.clipboard.writeText(text); toast(t('Komut geçmişi kopyalandı ({n} satır)', { n: S.lines.length })); }
+  catch { toast(t('Kopyalanamadı — F2 penceresinde seçip Ctrl+C ile kopyalayın'), true); }
 }
 
 // ---- günlük dosyası

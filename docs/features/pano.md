@@ -13,7 +13,7 @@ Kod: `src/clipboard/clip.js` (saf: pano biçimi, çizime uyarlama) · `src/ext/c
 | `PASTEBLOCK` | Ctrl+Shift+V | `BLOKYAPISTIR` | `A$C…` adlı tek blok olarak yapıştırır |
 | `PASTEORIG` | — | `ASLINAYAPISTIR` | Kaynak çizimdeki koordinatlara yapıştırır, nokta sormaz |
 
-Komutlar sağ tık menüsündeki **Pano** alt menüsünde de vardır. macOS'ta Ctrl yerine ⌘ kullanılır.
+Komutlar sağ tık menüsündeki **Kes / kopyala / yapıştır** alt menüsünde de vardır. macOS'ta Ctrl yerine ⌘ kullanılır.
 
 - Kopyalama panosu başka çizim açılınca silinmez. Nesneler başka bir VoltCAD penceresine ya da tarayıcı sekmesine de yapıştırılabilir.
 - Nesnelerin kullandığı katman, çizgi tipi, yazı stili, ölçü stili, çoklu kılavuz stili, tablo stili ve bloklar da gelir. Çizimde aynı adlı tanım varsa **çizimdeki** kullanılır; blok içeriği farklıysa ileti bunu söyler.

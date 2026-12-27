@@ -410,7 +410,7 @@ export function busbarCheck(p) {
   }
   if (!(dTa > 0)) warnings.push(tOut('Bara çevresindeki hava (θa) izin verilen bara sıcaklığına (θmax) ulaşıyor/aşıyor — Iizin = 0, bara akım taşıyamaz'));
   if (n > 1 && !ItabMan) warnings.push(tOut('{n} paralel bara katsayısı {k} yaklaşıktır (bara aralığı = kalınlık kabulü)', { n, k: fmtN(kn, 2) }));
-  if (Imax > 0) warnings.push(tOut('Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz', { lo: fmtN(Imin, 0), hi: fmtN(Imax, 0) }));
+  if (Imax > 0) warnings.push(tOut('Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil, arada kontrol edilemedi sayılır; yaklaşık katsayı sonuçta kullanılmaz', { lo: fmtN(Imin, 0), hi: fmtN(Imax, 0) }));
   if (p.flat) warnings.push(tOut('Yatık yerleşim katsayısı {k} kabuldür', { k: BAR_FLAT }));
   if (I > 0 && I / Ibase > 2.5) warnings.push(tOut('Akım tablo değerinin 2,5 katından büyük — tahmin geçerlilik dışı'));
   if (Ta > 60) warnings.push(tOut('Bara çevresindeki hava 60 °C\'nin üzerinde — DIN 43671 düzeltmesi bu bölgede güvenilir değil'));

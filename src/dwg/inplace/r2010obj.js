@@ -305,7 +305,7 @@ export function writeRefShort(hw, code, target, own) {
  * kalınlık ByLayer (29). entmode 2 model uzayı (sahip yazılmaz), 0 diğer bloklar (sahip H4).
  */
 export function encodeLine2010({ handle, version, entmode = 2, owner = 0, layer, color = 256, p1, p2, thickness = 0, extrusion = { x: 0, y: 0, z: 1 } }) {
-  if (!layer) throw err(N_('Katman tutamacı belirlenemedi'));
+  if (!layer) throw err(N_('Katman tanıtıcısı belirlenemedi'));
   if (!(color === 256 || color === 0 || (color >= 1 && color <= 255))) throw err(N_('Desteklenmeyen renk: {c}'), { c: color });
   const io = new Enc(); io.w = new CanonBitWriter(128); const w = io.w;
   w.BB(0); w.RC(T.LINE); w.H(0, handle);

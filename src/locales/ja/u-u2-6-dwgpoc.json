@@ -6,7 +6,7 @@
   "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "ハンドル {h} のオブジェクトを安全に再エンコードできません（定義が元のビットを正確に再現しません）。編集を拒否しました",
   "Zincirde çözülemeyen varlık: {h}": "チェーン内にデコードできない図形があります: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "最後の図形をデコードできません。追加できませんでした",
-  "Katman tutamacı belirlenemedi": "画層のハンドルを特定できませんでした",
+  "Katman tanıtıcısı belirlenemedi": "画層のハンドルを特定できませんでした",
   "Varlık çözülemedi: {h}": "図形をデコードできませんでした: {h}",
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: リアクタ、拡張ディクショナリ、またはサブ図形を持つオブジェクトの削除は、このバージョンでは使用できません",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "コンテナーの読み込み／書き込みが可能。ヘッダー フィールドは R2000 の分岐に準拠、編集は未テスト",

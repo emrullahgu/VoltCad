@@ -6,8 +6,8 @@
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "布局已添加、删除或重命名",
   "kaynakta gerekli bölümler yok": "源文件缺少必需的段",
   "yama sırasında hata": "修补时出错",
-  "yazıcı çıktısı okunamadı": "无法读取写入器的输出",
-  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "无法使用 DXF 源修补（{why}）；图形已从头重写 — 源文件中无法识别的数据可能未保留。",
+  "yazılan içerik denetim için okunamadı": "无法重新读取已写入的内容以进行检查",
+  "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "DXF 已从头重写：无法以原始文件为基础（{why}）。VoltCAD 无法识别的数据可能未保留；请保留一份原始文件副本。",
   "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
     "other": "{n} 个对象的更改无法写入，已保留源文件中的原始状态（布局视口：{vp}）。请同时将图形保存为 .vcad。"
   },

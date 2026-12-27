@@ -25,7 +25,7 @@ export const LAYER_LABEL = { project: t('Proje'), user: t('Kullanıcı kütüpha
 
 /** Kayıt türleri (research §4.2 + DIALux belgesi §2: armatür, sensör) */
 export const KINDS = {
-  MCB: t('Minyatür devre kesici (MCB)'), RCBO: t('Kaçak akım korumalı MCB (RCBO)'), MCCB: t('Kompakt şalter (MCCB)'), ACB: t('Açık tip şalter (ACB)'),
+  MCB: t('Otomatik sigorta (MCB)'), RCBO: t('Kaçak akım korumalı MCB (RCBO)'), MCCB: t('Kompakt şalter (MCCB)'), ACB: t('Açık tip şalter (ACB)'),
   FUSE: t('Sigorta'), RCD: t('Kaçak akım rölesi (RCCB)'), SPD: t('Parafudr (SPD)'), CONTACTOR: t('Kontaktör'), TERMINAL: t('Klemens'),
   CABLE: t('Kablo'), BUSWAY: t('Bara kanalı'), TRAFO: t('Transformatör'), GEN: t('Jeneratör'), UPS: t('KGK (UPS)'), ENCLOSURE: t('Pano / muhafaza'),
   RAIL: t('Ray'), DUCT: t('Kablo kanalı'), PLC: 'PLC', LUMINAIRE: t('Armatür'), SENSOR: t('Sensör'),

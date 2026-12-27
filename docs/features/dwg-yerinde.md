@@ -55,7 +55,7 @@ uzantı sözlüğü varsa eklenmez, kayıt reddedilir. Bu özelliklerin çoğunu
 sade olmayan varlıklar `_dwgRaw` alanıyla damgalanır (`src/dwg/inplace/audit.js`). Damga, özelliği sonradan değiştirseniz de kalır (güvenli taraf).
 
 "Hayır" durumunda yerinde kayıt **yapılmaz**: kullanıcı verisi sessizce kaybolmasın diye bildirim penceresi nedenleri listeler
-ve şu seçenekleri sunar: **Yedek yazıcıyla DWG (R2000) kaydet** (`DWGOUT` akışı, `docs/features/dwgwrite.md`), Ctrl+S'den
+ve şu seçenekleri sunar: **DWG R2000 kopyası olarak kaydet** (`DWGOUT` akışı, `docs/features/dwgwrite.md`), Ctrl+S'den
 gelindiyse **DXF 2004 olarak kaydet**, ya da **Vazgeç**. Özgün dosyaya dokunulmaz.
 
 ## Sürümler

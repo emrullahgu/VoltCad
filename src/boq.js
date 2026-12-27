@@ -75,10 +75,10 @@ export const diagramNotes = ({ n, unsure, panel, dev, sld, drawn, xref, old, leg
   ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.'), { n, list: symList(sld, T) })] : []),
   ...(drawn.size ? [T(N_('Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.'), { list: symList(drawn, T) })] : []),
   ...(legend?.size ? [legendText(legend, T)] : []),
-  ...(loose?.size ? [T(N_('DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.'), { list: symList(loose, T) })] : []),
+  ...(loose?.size ? [T(N_('DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.'), { list: symList(loose, T) })] : []),
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
   ...(xref?.size ? [T(N_('Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.'), { list: [...xref].join(', ') })] : []),
-  ...(old?.size ? [T(N_('DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.'), { list: [...old].map(([k, m]) => `${k} (${m})`).join(', ') })] : []),
+  ...(old?.size ? [T(N_('DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.'), { list: [...old].map(([k, m]) => `${k} (${m})`).join(', ') })] : []),
   ...(dev ? [T(N_('Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar "Kaynak cihazları" grubundadır.'), { n: dev })] : []),
   ...(panel ? [T(N_('Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar "Dağıtım panosu" satırındadır.'), { n: panel })] : []),
 ];

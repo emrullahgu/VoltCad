@@ -11,7 +11,7 @@
   "Önek / sonek (DIMPOST, <> = değer)": "Префикс / суффикс (DIMPOST, <> = значение)",
   "Eğik çizgi boyu (DIMTSZ, 0 = ok)": "Размер засечки (DIMTSZ, 0 = стрелка)",
   "Stil adı boş olamaz": "Имя стиля не может быть пустым",
-  "Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)": "Это имя зарезервировано для модуля записи VoltCAD (VOLTCAD, VOLTCAD_n)",
+  "Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.": "VoltCAD использует это имя для собственных записей (VOLTCAD, VOLTCAD_n). Введите другое имя.",
   "Stil bulunamadı": "Стиль не найден",
   "Standard stili silinemez ve yeniden adlandırılamaz": "Стиль Standard нельзя удалить или переименовать",
   "Geçerli stil silinemez": "Текущий стиль нельзя удалить",

@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "並列ケーブル数は整数でなければなりません",
   "çizimdeki sembollerin bir bölümünün gücü": "図面内の一部シンボルの電力",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "分電盤の欄にある負の値、小数、数値以外の値を修正してください",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "分電盤の値が無効なため、結果を確認できませんでした: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "分電盤の値が無効なため、結果を確認できませんでした: {liste}"
 }

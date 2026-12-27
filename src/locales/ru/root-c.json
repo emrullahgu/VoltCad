@@ -1037,7 +1037,7 @@
   "Proje arşivinde {name} yok": "В архиве проекта нет {name}",
   "Katı ağı bulunamadı: {path}": "Сеть тела не найдена: {path}",
   "Gömülü resim bulunamadı: {path}": "Внедрённое изображение не найдено: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "Файл проекта не в формате JSON или повреждён: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "Содержимое файла проекта повреждено или неполно: {err}",
   "Sürüm adı boş olamaz": "Имя версии не может быть пустым",
   "Sürüm adı en çok 120 karakter olabilir": "Имя версии может содержать не более 120 символов",
   "Sürüm adında denetim karakteri olamaz": "Имя версии не может содержать управляющие символы",

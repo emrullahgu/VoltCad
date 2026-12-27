@@ -121,7 +121,7 @@ async function claim(p, prompt) {
   if (r.status === 'locked' && r.state === 'stale' && r.own) {
     // aynı kullanıcı + aynı bilgisayardan kalan bayat kilit (ör. program çöktü): sormadan devralınır
     const r2 = await D.acquireLock(p, { force: true });
-    if (r2.status === 'acquired') { r = r2; toast(t('{p}: önceki oturumunuzdan kalan bayat kilit kaldırıldı', { p: baseName(p) })); }
+    if (r2.status === 'acquired') { r = r2; toast(t('{p}: önceki oturumunuzdan kalan eski kilit kaldırıldı', { p: baseName(p) })); }
   }
   if (!samePath(p, S.path)) { if (r.status === 'acquired') D.releaseLock(p).catch(() => {}); return; } // bu arada başka dosya açıldı
   apply(r);
@@ -291,7 +291,7 @@ function parseInWorker(name, buffer) {
     const w = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
     const done = (fn, v) => { w.terminate(); fn(v); };
     w.onmessage = (ev) => (ev.data?.ok ? done(resolve, ev.data.db) : done(reject, new Error(ev.data?.error ? t(ev.data.error, ev.data.params) : t('Ayrıştırılamadı'))));
-    w.onerror = (ev) => done(reject, new Error(ev.message || t('Ayrıştırıcı hatası')));
+    w.onerror = (ev) => done(reject, new Error(ev.message || t('Dosya okunurken beklenmeyen bir hata oluştu.')));
     w.postMessage({ id: 1, name, buffer }, [buffer]);
   });
 }
@@ -369,7 +369,7 @@ function lockLine(q) {
   if (!q || q.status !== 'ok') return t('Kilit bilgisi alınamadı.');
   if (q.state === 'mine') return t('Kilit sizde — {desc}', { desc: q.desc });
   if (q.state === 'foreign') return t('Başkası düzenliyor — {desc}', { desc: q.desc });
-  if (q.state === 'stale') return t('Bayat kilit ({v}) — {desc}', { v: q.reason || t('geçersiz'), desc: q.desc });
+  if (q.state === 'stale') return t('Eski kilit ({v}) — {desc}', { v: q.reason || t('geçersiz'), desc: q.desc });
   return t('Kilit yok — dosya şu anda kimsede açık görünmüyor.');
 }
 

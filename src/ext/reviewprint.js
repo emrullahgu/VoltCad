@@ -97,7 +97,7 @@ function viewPrint() {
   const r = H?.renderer, doc = r?.doc;
   if (!r || (!r.layout && !doc?.items?.size)) { H?.toast?.(t('Yazdırılacak çizim yok'), true); return; }
   const c = renderImage(r, { maxPx: 5000, view: r.layout ? null : r.view, darkBg: false, printLayout: true });
-  if (!printCanvas(c, baseName(H))) H.toast?.(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
+  if (!printCanvas(c, baseName(H))) H.toast?.(t('Yazdırma penceresi açılamadı: tarayıcı açılır pencereyi engelledi. Bu siteye izin verip yeniden deneyin.'), true);
 }
 
 function publish() {

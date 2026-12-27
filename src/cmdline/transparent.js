@@ -69,7 +69,7 @@ export function runTransparent(ed, raw, resolve) {
   const pw = parseCommandWord(raw);
   const app = ed.app;
   const name = resolve ? resolve(pw.word) : pw.word;
-  if (!isTransparentName(name) && !SYSVARS.has(pw.up)) { app.message?.(t('** Bu komut şeffaf olarak kullanılamaz **'), true); return true; }
+  if (!isTransparentName(name) && !SYSVARS.has(pw.up)) { app.message?.(t('** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **'), true); return true; }
   ed.transStack ||= [];
   if (ed.transStack.length >= MAX_DEPTH) { app.message?.(t('** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **', { n: MAX_DEPTH }), true); return true; }
   installPromptPrefix(ed);

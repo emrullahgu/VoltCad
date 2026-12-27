@@ -221,7 +221,7 @@ async function viewsDialog() {
         h('div', {}, ...all.map((m) => h('label', { class: 'chk', style: 'display:block' }, h('input', { type: 'checkbox', checked: sel.has(m.id), onchange: (e) => { if (e.target.checked) sel.add(m.id); else sel.delete(m.id); render(); } }), ` ${m.name}${m.active === false ? t(' (etkin değil)') : ''}${ex.has(pageKey(m.id)) ? t(' — pafta var, yenilenir') : ''}`))),
         h('div', { class: 'section-title' }, t('Görünümler (etiket katmanları)')),
         h('div', {}, ...VIEW_KEYS.map((k) => h('label', { class: 'chk', style: 'margin-right:12px' }, h('input', { type: 'checkbox', checked: views.has(k), onchange: (e) => { if (e.target.checked) views.add(k); else views.delete(k); render(); } }), ` ${VIEW_KINDS[k].label} (${VIEW_KINDS[k].layer})`))),
-        h('div', { class: 'section-title' }, t('Önizleme (applyOps dry-run)')),
+        h('div', { class: 'section-title' }, t('Önizleme (çizim henüz değişmez)')),
         pv.ok ? h('div', { style: 'font-size:12px' }, t('{length} pafta ({v}) · {text}{v2}', { length: pv.pages.length, v: pv.pages.map((p) => `${p.paper}${p.scale < 1 ? t(' küçültülmüş') : ''}`).join(', '), text: pv.text, v2: pv.removed ? t(' · {removed} eski nesne silinir', { removed: pv.removed }) : '' }))
           : h('div', { class: 'bad', style: 'font-size:12px' }, (pv.errors || []).map((e) => e.message).join('; ')),
         ...(pv.ok ? pv.pages.map((p) => h('div', { class: 'muted', style: 'font-size:11px' }, t('{name}: {v} açık · enerjisiz {length} düğüm', { name: p.name, v: p.switches.filter((s) => s.state === 'open').map((s) => s.id).join(', ') || t('açık şalter yok'), length: p.deenergized.length }))) : []),
@@ -475,7 +475,7 @@ async function wizardDialog() {
         const dr = applyOpsOn(H.doc, ops.ops, { dryRun: true, label: t('AGTASARIM önizleme') });
         const iss = B.issues.map((i) => `${i.severity === 'error' ? '✖' : '⚠'} ${i.text}`);
         return h('div', { class: 'muted', style: 'font-size:11px;border-top:1px solid var(--line,#444);margin-top:6px;padding-top:4px' },
-          t('Önizleme: {length} pano, {nC} devre, {length2} kaynak, {length3} işletme modu · bulgular {error} hata / {warn} uyarı · tek hat (dry-run): {v}', { length: B.project.list.length, nC, length2: M.sources.length, length3: A.modes.length, error: A.counts.error, warn: A.counts.warn, v: dr.ok ? t('{length} pafta, {summary}', { length: ops.pages.length, summary: describe(dr.summary) }) : (dr.errors || []).map((e) => e.message).join('; ') }),
+          t('Önizleme: {length} pano, {nC} devre, {length2} kaynak, {length3} işletme modu · bulgular {error} hata / {warn} uyarı · tek hat (deneme): {v}', { length: B.project.list.length, nC, length2: M.sources.length, length3: A.modes.length, error: A.counts.error, warn: A.counts.warn, v: dr.ok ? t('{length} pafta, {summary}', { length: ops.pages.length, summary: describe(dr.summary) }) : (dr.errors || []).map((e) => e.message).join('; ') }),
           ...iss.map((tv) => h('div', { class: 'bad' }, tv)));
       } catch (err) { return h('div', { class: 'bad', style: 'font-size:11px' }, t('Önizleme: {message}', { message: err.message })); }
     };

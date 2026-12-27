@@ -5,7 +5,7 @@
   "DİKKAT: {text}.": "주의: {text}.",
   "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "기호가 없는 이전 경로를 삭제하고 새 경로를 그렸습니다(실행 취소: U)",
   "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "외부 참조 도면은 자재로 세지 않았습니다: {list}. 그 안의 기호는 이 수량표에 없습니다.",
-  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "주의: 이름이 기존 설비나 철거 예정 설비를 나타내는 도면층의 기호도 집계했습니다: {list}. 새 자재가 아니면 빼십시오.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.": "주의: 이름이 기존 설비나 철거 예정 설비를 나타내는 도면층의 기호도 집계했습니다: {list}. 새 자재가 아니면 빼십시오.",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "\"{name}\" 파일의 단위가 바뀌었습니다({v} → {v1}). 삽입 축척은 그대로입니다. 평면도 크기가 맞지 않으면 SCALE로 삽입을 {k}배 하십시오.",
   "Dış referans sıradan bloğa dönüştü: {list}": "외부 참조가 일반 블록으로 바뀌었습니다: {list}",
   "{n} sembol linye güzergâhının dışında": "심벌 {n}개가 회로 경로를 벗어남",

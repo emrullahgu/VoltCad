@@ -295,7 +295,7 @@ export function pinsOf(A) {
   return out;
 }
 
-const NOTE_MSG = N_('Pano yerleşimi v1: TH35 raylarına first-fit dizme (devre grupları bir arada), en küçük uygun muhafaza, kanal doluluğu tahmini, çakışma ve IEC 61439 anma kontrolleri. Ölçüler (muhafaza, kanal, klemens, MCCB gövdesi, iletken çapı) jenerik TİPİK değerlerdir; gerçek ölçüleri üretici verisinden katalog içe aktarmayla girin. RDF: {rdf}; Ipk: {ipk}; ısıl: {temp}. Bu bir mühendislik yardımcısıdır; IEC 61439 tasarım doğrulamasının (md. 10) ve rutin doğrulamanın (md. 11) yerini tutmaz.');
+const NOTE_MSG = N_('Pano yerleşimi: cihazlar TH35 raylarında ilk sığdıkları yere dizilir (devre grupları bir arada), en küçük uygun muhafaza, kanal doluluğu tahmini, çakışma ve IEC 61439 anma kontrolleri. Ölçüler (muhafaza, kanal, klemens, MCCB gövdesi, iletken çapı) jenerik TİPİK değerlerdir; gerçek ölçüleri üretici verisinden katalog içe aktarmayla girin. RDF: {rdf}; Ipk: {ipk}; ısıl: {temp}. Bu bir mühendislik yardımcısıdır; IEC 61439 tasarım doğrulamasının (md. 10) ve rutin doğrulamanın (md. 11) yerini tutmaz.');
 /** tr: t (arayüz) ya da tOut (rapor) */
 const NOTE = (tr = t) => tr(NOTE_MSG, { rdf: REFS.rdf2, ipk: REFS.Ipk, temp: REFS.temp });
 

@@ -64,7 +64,7 @@ export function rebuildAcisPrims(doc) {
 
 // ---------------------------------------------------------------- rapor
 const FIELDS = [
-  { key: 'where', get label() { return tOut('Yer'); } }, { key: 'type', get label() { return tOut('Tür'); } }, { key: 'handle', get label() { return tOut('Tutamaç'); } }, { key: 'layer', get label() { return tOut('Katman'); } },
+  { key: 'where', get label() { return tOut('Yer'); } }, { key: 'type', get label() { return tOut('Tür'); } }, { key: 'handle', get label() { return tOut('Tanıtıcı'); } }, { key: 'layer', get label() { return tOut('Katman'); } },
   { key: 'format', get label() { return tOut('Biçim'); } }, { key: 'version', get label() { return tOut('ACIS sürümü'); } }, { key: 'faces', get label() { return tOut('Yüz'); } }, { key: 'drawn', get label() { return tOut('Çizilen'); } },
   { key: 'unsupported', get label() { return tOut('Desteklenmeyen'); } }, { key: 'unsupportedKinds', get label() { return tOut('Desteklenmeyen türler'); } }, { key: 'failed', get label() { return tOut('Üçgenlenemeyen'); } },
   { key: 'approxEdges', get label() { return tOut('Yaklaşık kenar'); } }, { key: 'tris', get label() { return tOut('Üçgen'); } }, { key: 'area', get label() { return tOut('Alan'); } }, { key: 'status', get label() { return tOut('Durum'); } },

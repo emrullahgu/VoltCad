@@ -2,7 +2,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "Plik blokady jest uszkodzony lub został zmieniony przez kogoś innego",
   "Yine de kaydet": "Zapisz mimo to",
   "Farklı kaydet…": "Zapisz jako…",
-  "Bayat dosya kilidi": "Nieaktualna blokada pliku",
+  "Eski dosya kilidi": "Nieaktualna blokada pliku",
   "{name} için eski bir kilit var.": "Plik {name} ma starą blokadę.",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\nProgram właściciela blokady od dawna wydaje się nie odpowiadać; jeśli jednak zegary komputerów się różnią, może nadal działać. Nadpisanie pliku może zniszczyć jego pracę.",
   "Farklı kaydet": "Zapisz jako",

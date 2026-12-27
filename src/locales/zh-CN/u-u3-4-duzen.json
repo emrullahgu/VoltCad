@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "连续性 = {v}",
   "Yumuşak": "平滑",
   "İki ayrı nesne seçin": "请选择两个不同的对象",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "无法在闭合多段线与另一对象之间创建角（如果修剪模式为“不修剪”，则仅添加圆弧或倒角）",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "无法在闭合多段线与另一对象之间创建角（如果修剪模式为“不修剪”，则仅添加圆弧或倒角）",
   "Çizgiler aynı doğru üzerinde": "直线共线",
   "Pah yalnız doğru parçalar arasında yapılır": "只能对直线段进行倒角",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "选择直线、圆弧、圆、椭圆、样条曲线或多段线",

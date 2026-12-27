@@ -7,6 +7,6 @@
   "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "系统表与图形不一致，无法检查计算 — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "请在 PANO 窗口中打开此配电箱并点击“{button}”",
   "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "功率无法完整读取的回路，其 P 值无法与图形比较：{list}",
-  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "未发现不符合项；但系统表与图形不一致，结果对图形中的装置无效",
+  "SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde \"Çizimden güncelle\" düğmesine basıp denetimi yineleyin": "结果无效：系统表与图形不一致。请在 PANEL 窗口中按“从图形更新”，然后重新检查",
   "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "未更改截面积 — 系统表与图形不一致，请先点击“{button}”"
 }

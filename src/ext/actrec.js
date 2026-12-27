@@ -374,7 +374,7 @@ export async function driveCommand(raw, eng) {
   const myQ = eng.q;
   // Takma adla (KAYDET, SAVEALL, SAVEASCL …) kaydetme de QSAVE gibi onay ister: betik habersiz dosya yazamaz (src/lispguard.js)
   if (SAVE_TOOLS.has(name) || (name === 'saveas' && Number(SYSVARS.get('FILEDIA')) === 0)) {
-    if (!(await registry.lispOpenAllowed({ kind: 'save', name: ed.app?.fileName || '', path: currentPath(ed.app) }))) { msg(t('Kaydetme reddedildi.'), true); if (eng.sess?.q === myQ) myQ.length = 0; return true; }
+    if (!(await registry.lispOpenAllowed({ kind: 'save', name: ed.app?.fileName || '', path: currentPath(ed.app) }))) { msg(t('Çizim kaydedilmedi: betiğin ya da LISP\'in kaydetmesine izin verilmedi.'), true); if (eng.sess?.q === myQ) myQ.length = 0; return true; }
   }
   let lispDone = true;
   state.feeding = true;

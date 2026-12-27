@@ -111,7 +111,7 @@ function h(tag, attrs = {}, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType || tag === 'textarea' ? c : unitText(String(c), i18n.getLang(), tag === 'th' || tag === 'label'));
   return el;
 }
-const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı: {msg}', { msg: err.message }), true));
+const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.', { msg: err.message }), true));
 installStaleGuard(h);
 installNumberInput(document, desktop);
 
@@ -303,7 +303,7 @@ $('#fileGroup').append(menu(btnParam, [
   [t('Teğet'), 'GCTANGENT'], [t('Simetrik'), 'GCSYMMETRIC'], [t('Eşdoğrusal'), 'GCCOLLINEAR'], [t('Orta nokta'), 'GCMIDPOINT'], [t('Nesne üzerinde nokta'), 'GCPOINTONOBJECT'], [t('Otomatik kısıtla'), 'AUTOCONSTRAIN'],
   [t('Uzunluk (boyutsal)'), 'DCLEN'], [t('Yarıçap (boyutsal)'), 'DCRAD'], [t('Kısıtlama sil'), 'DELCON'], [t('Simgeleri göster/gizle'), 'CSHOW'], [t('Dinamik blok oluştur'), 'DYNBLOCK'],
   [t('Yatay uzaklık (boyutsal)'), 'DCHORIZONTAL'], [t('Düşey uzaklık (boyutsal)'), 'DCVERTICAL'], [t('Hizalı uzaklık (boyutsal)'), 'DCALIGNED'], [t('Açı (boyutsal)'), 'DCANGULAR'], [t('Çap (boyutsal)'), 'DCDIAMETER'],
-  [t('Parametre yöneticisi'), 'PARAMETERS'], [t('Kısıt durumu (SD / çelişki)'), 'KISITDURUM'],
+  [t('Parametre yöneticisi'), 'PARAMETERS'], [t('Kısıt durumu (serbestlik derecesi, çelişki)'), 'KISITDURUM'],
 ].map(([label, kbd]) => ({ label, kbd, run: () => { editor.run(kbd); canvas.focus(); } }))));
 if (EXT.menu.length) {
   const btnExt = setLbl(tbtn('matchprop', t('Araçlar'), t('Ek araçlar')), t('Araçlar ▾'));
@@ -324,7 +324,7 @@ const toggles = {
   dyn: { label: 'DYN', title: t('Dinamik giriş (F12)'), get: () => !!editor.dyn, set: (v) => { editor.dyn = v; } },
   ortho: { label: 'ORTHO', title: t('Dik mod (F8)'), get: () => editor.ortho, set: (v) => { const s = exclusiveOrthoPolar(editor, 'ortho', v); editor.ortho = s.ortho; editor.polar = s.polar; } },
   lwt: { label: 'LWT', title: t('Çizgi kalınlıklarını göster'), get: () => renderer.showLw, set: (v) => { renderer.showLw = v; renderer.request(); } },
-  bg: { label: t('AÇIK ZEMİN'), title: t('Beyaz arka plan'), get: () => !renderer.themeDark, set: (v) => { renderer.darkBg = !v; document.body.classList.toggle('light', v); renderer.request(); savePrefs(); } },
+  bg: { label: t('BEYAZ ZEMİN'), title: t('Beyaz arka plan'), get: () => !renderer.themeDark, set: (v) => { renderer.darkBg = !v; document.body.classList.toggle('light', v); renderer.request(); savePrefs(); } },
 };
 for (const [k, t] of Object.entries(toggles)) {
   const b = h('button', { class: 'tbtn toggle', title: t.title, 'data-toggle': k, onclick: () => { t.set(!t.get()); refreshToggles(); savePrefs(); } }, t.label);
@@ -541,7 +541,7 @@ function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(Object.assign(new Error(unpackMessage({ msg: ev.data.error, params: ev.data.params })), { code: ev.data.code })); } }; // worker iletisi N_ ile işaretli: burada çevrilir
-  worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
+  worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || t('Dosya okunurken beklenmeyen bir hata oluştu.'))); pending.clear(); worker = null; };
   return worker;
 }
 function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız openBuffer ister; XATTACH vb. istemez — d2/perfworker-fix)
@@ -848,7 +848,7 @@ function printDrawing() {
     desktop.printImage(c.toDataURL('image/png'), baseName(), c.width >= c.height).then((r) => toast(r?.busy ? t('Önceki yazdırma bitmedi: açık yazdırma penceresini kapatıp yeniden deneyin') : r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi'), !!r?.busy), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
     return;
   }
-  if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
+  if (!printCanvas(c, baseName())) toast(t('Yazdırma penceresi açılamadı: tarayıcı açılır pencereyi engelledi. Bu siteye izin verip yeniden deneyin.'), true);
 }
 
 // ---------- Durum / başlık ----------
@@ -1153,7 +1153,7 @@ async function publishLayouts() {
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     toast(t('{length} sayfalık PDF hazır', { length: ls.length }));
     pages.forEach((p, i) => { if (p.note === 'sheet-clipped') toast(`${ls[i].name}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`, true); });
-  } catch (err) { console.error(err); toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); } finally { busy(false); }
+  } catch (err) { console.error(err); toast(t('Paftalar PDF olarak yazılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
 app.publish = publishLayouts;
 app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => layoutsChanged(); // eklentiler (RAPORLAR: rapor paftaları)
@@ -1582,7 +1582,7 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
 
 app.showText = (title, text) => openDlg((f, resolve, close) => {
   const ta = h('textarea', { rows: 18, readonly: true, style: 'width:100%;font-family:ui-monospace,monospace;font-size:12px' }, text);
-  f.append(h('h2', {}, title), ta, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard?.writeText(text); toast(t('Panoya kopyalandı')); } }, t('Kopyala')), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
+  f.append(h('h2', {}, title), ta, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { navigator.clipboard?.writeText(text); toast(t('Kopyalandı (Ctrl+V ile yapıştırın)')); } }, t('Kopyala')), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
 });
 
 async function pickRoute(i) {
@@ -1906,7 +1906,7 @@ function pushRecent(path) {
 async function openRecent(p) {
   const f = await desktop?.openPath?.(p, { why: true });
   if (f?.error) { toast(t('Dosya açılamadı: {message}', { message: `${p} — ${f.error}` }), true); return false; }
-  if (!f) { toast(t('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ') + p, true); return false; }
+  if (!f) { toast(t('Dosya bulunamadı ya da okuma izni yok. Dosyayı "Aç" penceresinden (Ctrl+O) seçin: ') + p, true); return false; }
   await openAny(f.name, f.data, f.path);
   return true;
 }
@@ -2003,7 +2003,7 @@ $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.reques
 app.confirm = (t, s, ok) => confirmDialog(t, s, ok);
 // betik / LISP (command "QSAVE"): Ü0 Y-3 — sessiz kayıttan önce onay (src/ext/pluginhost.js lispOpenGuard 'save')
 app.save = async () => {
-  if (!(await EXT.lispOpenAllowed({ kind: 'save', name: app.fileName || '', path: (desktop && saver.target().path) || null }))) { lispPrint('\n; ' + t('Kaydetme reddedildi.')); return false; }
+  if (!(await EXT.lispOpenAllowed({ kind: 'save', name: app.fileName || '', path: (desktop && saver.target().path) || null }))) { lispPrint('\n; ' + t('Çizim kaydedilmedi: betiğin ya da LISP\'in kaydetmesine izin verilmedi.')); return false; }
   return saver.save({ quiet: true });
 };
 

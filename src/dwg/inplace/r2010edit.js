@@ -224,7 +224,7 @@ export class InplaceR2010 {
       const last = this.block(blk).entities.at(-1)?.abs;
       if (last) { const c = this.cur(last); const p = parseRecord2010(c.b, c.at); const cc = entityCommon2010(new BitReader(c.b, p.afterHandleBit), this.version); lay = entityHandles2010(c.b, p, cc).layer; }
     }
-    if (!lay || this.typeOf(lay) !== T.LAYER) throw new Error(N_('Katman tutamacı belirlenemedi'));
+    if (!lay || this.typeOf(lay) !== T.LAYER) throw new Error(N_('Katman tanıtıcısı belirlenemedi'));
     this.encoderGate();
     return this.atomic(() => {
       const h = this.handseed++;

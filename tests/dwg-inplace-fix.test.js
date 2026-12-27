@@ -198,7 +198,7 @@ test('8: eklenen LINE\'ın katmanı ve rengi de denetlenir; modify yalnız uç n
 
 test('8: katman yerine başka nesnenin tutamacı verilirse ekleme reddedilir (R2000 ve R2018)', () => {
   for (const [C, bytes] of [[InplaceR2010, R2018], [InplaceR2000, R2000]]) {
-    for (const layer of [0x8B, 0x1F, 0xFFFFFF]) assert.throws(() => new C(bytes).addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer }), /Katman tutamacı/);
+    for (const layer of [0x8B, 0x1F, 0xFFFFFF]) assert.throws(() => new C(bytes).addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer }), /Katman tanıtıcısı/);
   }
 });
 
@@ -333,7 +333,7 @@ test('3b: DWG kaydı app.savePath\'i değiştirmez (sonraki DXF kaydı DWG\'nin 
 test('6: denenmemiş sürüm (R2010/R2013): varsayılan yedek yazıcı, yerinde kayıt açık seçimle ve yeni dosya adıyla', async () => {
   const mark = (A) => { A.doc._dwgSrc.version = 'AC1027'; };
   const A = await app0(); mark(A); A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg();
-  assert.equal(A.saves.length, 0); assert.equal(A.dialogs.length, 1); assert.match(A.dialogs[0].title, /denenmedi/); assert.deepEqual(A.dialogs[0].primary, ['Yedek yazıcıyla DWG (R2000) kaydet']);
+  assert.equal(A.saves.length, 0); assert.equal(A.dialogs.length, 1); assert.match(A.dialogs[0].title, /denenmedi/); assert.deepEqual(A.dialogs[0].primary, ['DWG R2000 kopyası olarak kaydet']);
   assert.equal(A.doc.dirty, true);
   const B = await app0(R2018, { pick: 'C:/x/kopya.dwg', choose: (_t, bs) => bs.find((b) => /Yine de yerinde/.test(b)) }); mark(B); B.doc.addEntities('x', [LINE(1)]); await B.ui.saveBackDwg();
   assert.equal(B.saves.length, 1); assert.equal(B.saves[0].path, null, 'özgün dosyanın üzerine sessizce yazılmaz');

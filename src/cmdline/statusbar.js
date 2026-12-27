@@ -27,7 +27,7 @@ export const STATUS_ITEMS = Object.freeze([
   { id: 'pick', label: N_('Grup seçimi') },
   { id: 'ws', label: N_('Çalışma alanı') },
   { id: 'qp', label: N_('Hızlı özellikler') },
-  { id: 'bg', label: N_('Açık zemin') },
+  { id: 'bg', label: N_('Beyaz zemin') },
 ]);
 const ORDER = new Map(STATUS_ITEMS.map((it, i) => [it.id, i]));
 

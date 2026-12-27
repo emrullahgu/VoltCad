@@ -90,6 +90,6 @@ Komutlar: `LAYISO`, `LAYUNISO`
 ## Kaydedilmemiş çizimi kurtar
 
 1. DRAWINGRECOVERY yazın; otomatik kayıtlar listelenir.
-2. Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: uzantısını özgün uzantıya çevirip açın.
+2. Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: KURTAR komutuyla açın.
 
 Komutlar: `DRAWINGRECOVERY`

@@ -1,12 +1,12 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "تنبيه: حُسبت أيضًا الرموز الموجودة على طبقة مفتاح الرموز وليست ضمن بلوك ولا دارة لها: {list}. اطرحها إن كانت جزءًا من قائمة الرموز.",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "تنبيه: حُسبت أيضًا الرموز الموجودة على طبقة مفتاح الرموز وليست ضمن بلوك ولا دارة لها: {list}. اطرحها إن كانت جزءًا من قائمة الرموز.",
   "katman\u0004Kilitli": "مقفلة",
   "ok ucu\u0004Kapalı": "مغلق",
   "şalter\u0004Kilitli": "مقفل",
   "çizgi\u0004Eğri": "منحنٍ",
   "degrade\u0004Eğri": "منحنٍ",
   "boyut\u0004Kilit": "تثبيت",
-  "görünüş\u0004Gecerli": "الحالي",
+  "görünüş\u0004Geçerli": "الحالي",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "zero": "لم يُحدَّث وصف أي دارة ({n}) في الجدول",
     "one": "حُدّث وصف دارة واحدة ({n}) في الجدول وفق الرمز الجديد",

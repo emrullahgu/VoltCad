@@ -2,7 +2,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "ملف القفل تالف أو عدّله شخص آخر",
   "Yine de kaydet": "حفظ على أي حال",
   "Farklı kaydet…": "حفظ باسم…",
-  "Bayat dosya kilidi": "قفل ملف قديم",
+  "Eski dosya kilidi": "قفل ملف قديم",
   "{name} için eski bir kilit var.": "يوجد قفل قديم على {name}.",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\nيبدو أن برنامج صاحب القفل توقف عن الاستجابة منذ مدة طويلة؛ لكن إذا كانت ساعات الحواسيب مختلفة فقد يكون لا يزال يعمل. قد تؤدي الكتابة فوق الملف إلى إتلاف عمله.",
   "Farklı kaydet": "حفظ باسم",

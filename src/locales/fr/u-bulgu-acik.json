@@ -1,12 +1,12 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "ATTENTION : les symboles d’un calque de légende qui ne sont pas dans un bloc et n’ont pas de circuit ont aussi été comptés : {list}. Déduisez-les s’ils font partie de la liste de symboles.",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "ATTENTION : les symboles d’un calque de légende qui ne sont pas dans un bloc et n’ont pas de circuit ont aussi été comptés : {list}. Déduisez-les s’ils font partie de la liste de symboles.",
   "katman\u0004Kilitli": "Verrouillé",
   "ok ucu\u0004Kapalı": "Fermée",
   "şalter\u0004Kilitli": "Verrouillé",
   "çizgi\u0004Eğri": "Courbe",
   "degrade\u0004Eğri": "Courbe",
   "boyut\u0004Kilit": "Figer",
-  "görünüş\u0004Gecerli": "Courante",
+  "görünüş\u0004Geçerli": "Courante",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "one": "Description de {n} circuit du tableau des départs mise à jour selon le nouveau symbole",
     "other": "Descriptions de {n} circuits du tableau des départs mises à jour selon le nouveau symbole"

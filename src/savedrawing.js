@@ -394,8 +394,8 @@ export function createSaver(d) {
     const clash = !!nextPath && !!g.path && samePath(nextPath, g.path);
     const r = await choose(t('Kaydedilmemiş değişiklikler var'), [
       h('p', {}, t('{name} çizimindeki değişiklikler kaydedilsin mi?', { name })),
-      h('p', { class: 'muted' }, clash ? t('{name} yeniden açılacak; üzerine yazılmaz. Değişikliklerinizi saklamak için farklı bir adla kaydedin.', { name: g.name }) : describe()),
-    ], [[null, t('Vazgeç')], ['no', t('Kaydetme')], ['yes', clash ? t('Farklı kaydet…') : t('Kaydet'), true]]);
+      h('p', { class: 'muted' }, clash ? t('{name} diskten yeniden açılacak; açık çizimdeki değişiklikler bu dosyaya yazılmaz. Onları saklamak için farklı bir adla kaydedin.', { name: g.name }) : describe()),
+    ], [[null, t('Vazgeç')], ['no', t('Hayır, kaydetme')], ['yes', clash ? t('Farklı kaydet…') : t('Kaydet'), true]]);
     return { k: r === 'yes' ? 'save' : r === 'no' ? 'discard' : null, clash };
   }
 

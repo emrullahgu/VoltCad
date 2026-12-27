@@ -88,7 +88,7 @@ async function saveAsScript(fmt, file) {
   if (!id || formatOf(id).ext === 'dwg') { msg(t('SAVEAS: bu biçim betikten yazılamaz: {fmt}. Kullanılabilenler: {list}', { fmt, list: FORMATS.filter((f) => f.ext !== 'dwg').map((f) => f.kw.key).join(', ') }), true); return false; }
   const r = await sv.resolveTyped(file, id);
   if (!r) { msg(t('Dosya adı geçersiz.'), true); return false; }
-  if (!(await registry.lispOpenAllowed({ kind: 'save', name: r.name, path: r.path }))) { msg(t('Kaydetme reddedildi.'), true); return false; }
+  if (!(await registry.lispOpenAllowed({ kind: 'save', name: r.name, path: r.path }))) { msg(t('Çizim kaydedilmedi: betiğin ya da LISP\'in kaydetmesine izin verilmedi.'), true); return false; }
   if (r.exists && !(await H().confirm(t('Dosyanın üzerine yazılsın mı?'), t('{path} zaten var. Üzerine yazılsın mı?', { path: r.path }), t('Üzerine yaz')))) return false;
   return sv.save({ saveAs: true, format: id, path: r.path, name: r.name, quiet: true });
 }

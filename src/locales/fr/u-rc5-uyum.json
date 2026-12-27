@@ -7,6 +7,6 @@
   "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "La nomenclature ne correspond pas au dessin, les calculs n’ont pas pu être vérifiés — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Ouvrez ce tableau dans la fenêtre PANO et cliquez sur \"{button}\"",
   "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "La valeur P des circuits dont la puissance n’est pas entièrement lisible n’a pas pu être comparée au dessin : {list}",
-  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Aucune non-conformité trouvée ; cependant la nomenclature ne correspond pas au dessin, le résultat n’est pas valable pour l’installation dessinée",
+  "SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde \"Çizimden güncelle\" düğmesine basıp denetimi yineleyin": "RÉSULTAT NON VALABLE : la nomenclature ne correspond pas au dessin. Cliquez sur « Mettre à jour depuis le dessin » dans la fenêtre PANEL et relancez le contrôle",
   "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Sections non modifiées — la nomenclature ne correspond pas au dessin, cliquez d’abord sur \"{button}\""
 }

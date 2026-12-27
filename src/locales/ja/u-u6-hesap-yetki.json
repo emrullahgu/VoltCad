@@ -25,10 +25,10 @@
   "{feature}: {plan} aboneliğine dahildir": "{feature}: {plan} サブスクリプションに含まれています",
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "この機能を使用するには、VoltCAD アカウントでサインインしてください。",
   "Bu özellik mevcut aboneliğinize dahil değil.": "この機能は現在のサブスクリプションに含まれていません。",
-  "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "ライセンス トークンのオフライン期間（{days} 日）が終了しました。インターネットに接続して更新してください。",
-  "Yetki belirteci başka bir cihaza ait.": "ライセンス トークンは別のデバイスのものです。",
+  "İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.": "ライセンス トークンのオフライン期間（{days} 日）が終了しました。インターネットに接続して更新してください。",
+  "Lisans bilgisi başka bir cihaza ait. HESAP penceresinde \"Yenile\" düğmesine basın.": "ライセンス情報は別のデバイスのものです。ACCOUNT ウィンドウで「更新」を押してください。",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "システムの時計が戻された可能性があります。時計を修正してもう一度お試しください。",
-  "Yetki belirteci doğrulanamadı.": "ライセンス トークンを検証できませんでした。",
+  "Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde \"Yenile\" düğmesine basın.": "ライセンス情報を確認できませんでした。インターネットに接続し、ACCOUNT ウィンドウで「更新」を押してください。",
   "Giriş yap": "サインイン",
   "{days} günlük denemeyi başlat": "{days} 日間の試用を開始",
   "Denemeyi {days} gün uzat": "試用を {days} 日間延長",
@@ -73,7 +73,7 @@
   "Eğitim sürümü: çıktılara filigran eklenir": "教育版: 出力に透かしが追加されます",
   "İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.": "オペレーティング システムのキーチェーンがありません: ライセンス情報はこのセッションの間のみ保持されます。",
   "VoltCAD hesabı": "VoltCAD アカウント",
-  "Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.": "このビルドにはアカウント サーバーが設定されていません（コミュニティ／ソースからのビルド）。すべての機能が有効です。",
+  "Bu sürüm hesap gerektirmez; bütün özellikler açıktır.": "このバージョンにアカウントは不要です。すべての機能が有効です。",
   "Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.": "署名済み公式ビルド、更新、サポート、クラウド サービスはサブスクリプションで提供されます。",
   "Sunucu": "サーバー",
   "Giriş sistem tarayıcınızda yapılır. Hesabınız yoksa giriş sayfasından oluşturabilirsiniz; deneme {days} gündür ve kart istenmez.": "サインインはシステムのブラウザーで行います。アカウントがない場合は、サインイン ページで作成できます。試用期間は {days} 日間で、カードは不要です。",
@@ -134,7 +134,7 @@
   "Açılışta süresi dolmuş yetki belirtecini yenile (1 açık; her gönderimde önizleme gösterilir)": "起動時に期限切れのライセンス トークンを更新（1 オン。送信のたびにプレビューが表示されます）",
   "Hesap ve abonelik…": "アカウントとサブスクリプション…",
   "Hakkında…": "バージョン情報…",
-  "Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.": {
+  "İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.": {
     "other": "ライセンス トークンはあと {n} 日でオフラインの期限に達します。ACCOUNT ウィンドウで更新してください。"
   },
   "Giriş yapılmadı": "サインインしていません",

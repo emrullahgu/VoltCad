@@ -138,8 +138,8 @@ let lastSetup = null; // "<Önceki çizim>"
 /** İstenen alan / stil kullanılamadıysa uyarı metinleri (diyalog, -PLOT, PREVIEW ve app.plotSetup.run aynı metni verir) */
 export function plotNotes(P, s) {
   const out = [];
-  const note = { 'limits-missing': () => t('⚠ Çizimde sınır (LIMITS) yok — tümü yazdırılır.'), 'window-missing': () => t('⚠ Pencere seçilmedi — tümü yazdırılır.'), 'display-missing': () => t('⚠ Bu pafta ekranda değil — tümü yazdırılır.'),
-    'view-missing': () => t('⚠ Adlandırılmış görünüm alanı desteklenmiyor ("{n}") — onun yerine ekran ya da tümü yazdırılır.', { n: s.view }),
+  const note = { 'limits-missing': () => t('⚠ Çizimde sınır (LIMITS) yok — çizimin kapsamı yazdırılır.'), 'window-missing': () => t('⚠ Pencere seçilmedi — çizimin kapsamı yazdırılır. Alan seçmek için PLOT penceresinde "Pencere <" düğmesine basın.'), 'display-missing': () => t('⚠ Bu pafta ekranda değil — paftanın kapsamı yazdırılır. Ekran alanı için önce pafta sekmesine geçin.'),
+    'view-missing': () => t('⚠ Adlandırılmış görünüm alanı desteklenmiyor ("{n}") — onun yerine ekran ya da çizimin kapsamı yazdırılır.', { n: s.view }),
     'sheet-clipped': () => t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.') }[P.note];
   if (note) out.push(note());
   if (P.styleMissing) out.push(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n: s.styleTable }));
@@ -265,7 +265,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     cw.min = chh.min = String(CUSTOM_MIN); cw.max = chh.max = String(CUSTOM_MAX);
     const customRow = h('span', { style: 'display:inline-flex;gap:4px;align-items:center' }, cw, '×', chh, 'mm');
     // --- alan
-    const areaOpts = () => [...(c.layout ? [['layout', t('Pafta')]] : []), ['extents', t('Tümü (extents)')], ['display', t('Ekran (display)')], ['limits', c.layout ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)')], ['window', s.window ? t('Pencere ✓') : t('Pencere')]];
+    const areaOpts = () => [...(c.layout ? [['layout', t('Pafta')]] : []), ['extents', t('Kapsam (extents)')], ['display', t('Ekran (display)')], ['limits', c.layout ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)')], ['window', s.window ? t('Pencere ✓') : t('Pencere')]];
     const area = sel(areaOpts(), s.area);
     const winBtn = h('button', { class: 'btn small', type: 'button', title: t('Çizimde iki köşe seçin') }, t('Pencere <'));
     winBtn.addEventListener('click', () => { if (!oku()) { area.value = s.area; return; } resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
@@ -353,7 +353,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       if (Number.isFinite(lay.N)) lines.push(s.scale === 'fit' ? t('Sığdırma ölçeği ≈ {n}', { n: formatN(lay.N) }) : t('Ölçek {n} (sığdırma ≈ {f})', { n: formatN(s.scale), f: formatN(lay.fitN) }));
       if (lay.clipped) lines.push(t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.'));
       lines.push(...plotNotes(P, s), ...(stale ? [stale] : []));
-      if (s.shade !== 'asDisplayed' && s.shade !== 'wireframe') lines.push(t('Not: gölgeli / gizli çizgi yazdırması henüz yok; tel kafes yazdırılır.'));
+      if (s.shade !== 'asDisplayed' && s.shade !== 'wireframe') lines.push(t('Not: "Gizli çizgi" ve "Kaplamalı / gölgeli" ile yazdırma henüz yok; tel kafes yazdırılır.'));
       if (lay.lwFactor !== 1) lines.push(t('Çizgi kalınlığı çarpanı: {k}', { k: fmtFactor(lay.lwFactor) }));
       info.textContent = lines.join(' · ');
     };

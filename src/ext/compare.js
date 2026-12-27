@@ -140,7 +140,7 @@ async function startWith(src, other, panels, net = null) {
   runCompare();
   openPalette();
   const r = S.res;
-  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: ((Date.now() - t0) / 1000).toFixed(1), extra: (r.handlesUnrelated ? t(' Tutamaçlar ilişkisiz: tutamaç eşlemesi kullanılmadı.') : '')
+  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: ((Date.now() - t0) / 1000).toFixed(1), extra: (r.handlesUnrelated ? t(' Tanıtıcılar ilişkisiz: tanıtıcı eşlemesi kullanılmadı.') : '')
     + (noPanelData() && H()?.project?.()?.list?.length ? t(' Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.') : '') }));
 }
 
@@ -185,7 +185,7 @@ async function otherFromFile(f) {
   }
   if (ext !== 'dwg' && ext !== 'dxf') throw new Error(t('Yalnız .dwg, .dxf ve .vcad dosyaları karşılaştırılabilir'));
   const app = H()?.app;
-  if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
+  if (!app?.parseCad) throw new Error(t('DWG / DXF okuyucu hazır değil; programı yeniden başlatın'));
   const res = await app.parseCad(f.name, buf.slice(0));
   const d = new CadDocument();
   loadQuiet(d, res.db, f.name, await contentLoadSteps()); // genel yükleme kancaları çalışmaz (src/quietload.js)
@@ -262,14 +262,14 @@ async function compareDialog() {
       resolve(o); close();
     };
     f.append(h('h2', {}, t('Çizim karşılaştır (DWGCOMPARE)')),
-      h('p', { class: 'muted' }, t('Geçerli çizimin model alanı başka bir DWG/DXF/.vcad dosyası ya da bu çizimin adlandırılmış bir sürümüyle karşılaştırılır. Eşleme sırası: UID → tutamaç → içerik özeti → geometri / konum. Çizim değişmez; "Al" ile tek tek ya da toplu alınır (U ile geri alınır).')),
+      h('p', { class: 'muted' }, t('Geçerli çizimin model alanı başka bir DWG/DXF/.vcad dosyası ya da bu çizimin adlandırılmış bir sürümüyle karşılaştırılır. Eşleme sırası: UID → tanıtıcı → içerik özeti → geometri / konum. Çizim değişmez; "Al" ile tek tek ya da toplu alınır (U ile geri alınır).')),
       h('label', { class: 'chk' }, srcFile, t('Dosya (DWG / DXF / .vcad) — tamam deyince seçilir')),
       h('label', { class: 'chk' }, srcVer, versions.length ? t('Adlandırılmış sürüm') : t('Adlandırılmış sürüm (bu çizimin kayıtlı sürümü yok — SURUM)')),
       versions.length ? sel : '',
       h('label', {}, tc('doğrultu', 'Yön'), dir),
       h('div', { class: 'row' }, h('label', {}, t('Tolerans (0 = otomatik)'), tol)),
       h('label', { class: 'chk', title: t('Kimliği eşleşmeyen nesneleri aynı şekil (taşınmış) ya da yakın konum ile eşle') }, prox, t('Geometrik yakınlıkla eşle (taşındı / değişti)')),
-      h('label', { class: 'chk', title: t('DWG/DXF tutamaçlarıyla eşle (aynı kökten gelen dosyalar)') }, hand, t('Tutamaçla (handle) eşle')),
+      h('label', { class: 'chk', title: t('DWG/DXF tanıtıcılarıyla eşle (aynı kökten gelen dosyalar)') }, hand, t('Tanıtıcıyla (handle) eşle')),
       h('div', { class: 'muted' }, t('Yok sayılan özellikler:')),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, ...ig.map((x) => h('label', { class: 'chk' }, x.el, x.g.label))),
       h('div', { class: 'actions' },

@@ -70,6 +70,6 @@ test('LISP / betik / kaydetme sorularında klavye odağı güvenli düğmede', a
   };
   assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'lsp', name: 'a.lsp', code: '(princ)' })), ['Yükleme']);
   assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'scr', name: 'a.scr', code: 'QSAVE\n' })), ['İptal']);
-  assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'save', path: 'C:/a.dxf' })), ['Kaydetme']);
+  assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'save', path: 'C:/a.dxf' })), ['Hayır, kaydetme']);
   assert.deepEqual(await odak(() => PH.lispGuard('b.lsp', '(princ)')), ['Yükleme']);
 });

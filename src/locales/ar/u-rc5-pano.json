@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: عتبة الفصل اللحظي لقاطع الدارة (B: 5·In, C: 10·In, D: 20·In, الحد الأعلى وفق IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "إذا لم تُدخل قيمة Ze للوحة الرئيسية, تُشتق من بيانات المصدر/المحوّل باستخدام حلقة الطور-PE وفق IEC 60909 (محوّل Dyn, بافتراض Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "منحنى الفصل",
-  "Pencere açılamadı: {msg}": "تعذّر فتح النافذة: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "تعذّر فتح النافذة ({msg}). احفظ الرسم وأعد تشغيل البرنامج.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "لم تُدخل قدرة المحوّل Sr أو uk: تعذّر التحقق من تيار القصر",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "اختر مفتاحًا رئيسيًا لا يقل تياره المقنن عن أكبر جهاز حماية للمخارج",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "لا يمكن موازنة الأطوار أفضل من ذلك: لم يتغير طور أي دارة",

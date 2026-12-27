@@ -60,7 +60,7 @@
   "Önceki kayıt sürüyor; bitince yeniden deneyin.": "L’enregistrement précédent est encore en cours ; réessayez lorsqu’il sera terminé.",
   "Adsız çizim": "Dessin sans nom",
   "{name} çizimindeki değişiklikler kaydedilsin mi?": "Enregistrer les modifications apportées à {name} ?",
-  "{name} yeniden açılacak; üzerine yazılmaz. Değişikliklerinizi saklamak için farklı bir adla kaydedin.": "{name} sera rouvert ; il ne sera pas écrasé. Pour conserver vos modifications, enregistrez sous un autre nom.",
+  "{name} diskten yeniden açılacak; açık çizimdeki değişiklikler bu dosyaya yazılmaz. Onları saklamak için farklı bir adla kaydedin.": "{name} sera rouvert ; il ne sera pas écrasé. Pour conserver vos modifications, enregistrez sous un autre nom.",
   "DXF {ver}": "DXF {ver}",
   "DWG (özgün sürüm)": "DWG (version d’origine)",
   "DWG R2000 (deneysel)": "DWG R2000 (expérimental)",

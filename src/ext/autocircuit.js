@@ -261,7 +261,7 @@ function setupDialog(H, doc, ids, proj) {
       h('p', { class: 'note' }, t('Sınırlar proje kabulüdür: şartnamenize, ilgili yönetmeliğe ve kesit / koruma hesabına göre siz girin; program bir yönetmelik sınırı varsaymaz. Boş bırakılan sınır uygulanmaz; her kategori için en az biri girilmelidir. Priz, aydınlatma ve trifaze priz sembolleri asla aynı devreye konmaz (trifaze priz devresi cetvele 3F olarak eklenir). Sıradaki en yakın sembol sınırı aşacaksa devre kapanır.')),
       h('div', { class: 'section-title' }, t('Sembol güçleri [W/adet]')),
       powGrid,
-      h('p', { class: 'note' }, t('Güçler kullanıcı girdisidir: değerler DEVRE komutunun hatırladığı tablodan (voltcad.symPower) veya sembol özniteliğinden gelir, "proje kabulü" işaretli değer programın önerdiği kabuldür (tek fazlı priz 300 W) — şartnamenize göre değiştirin. Trifaze priz ve armatür gücü için öneri yoktur, girilmelidir. Girilen değerler sembol türü için hatırlanır.')),
+      h('p', { class: 'note' }, t('Güçler kullanıcı girdisidir: değerler DEVRE komutunun hatırladığı tablodan veya sembol özniteliğinden gelir, "proje kabulü" işaretli değer programın önerdiği kabuldür (tek fazlı priz 300 W) — şartnamenize göre değiştirin. Trifaze priz ve armatür gücü için öneri yoktur, girilmelidir. Girilen değerler sembol türü için hatırlanır.')),
       h('div', { class: 'section-title' }, t('Güzergâh, numaralama ve fazlar')),
       h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' }, h('label', {}, t('Numaralama'), orderSel), h('label', {}, t('Faz dağıtımı'), phaseSel)),
       h('div', { class: 'row', style: 'gap:14px;flex-wrap:wrap' }, h('label', { class: 'chk', title: t('Döndürülmüş UCS etkinse parçalar UCS eksenlerine paralel çizilir') }, orthoChk, t('Dik açılı güzergâh (uzaklık |dx|+|dy|{v})', { v: ucsAngle(H.editor) ? t(', UCS {angle}° eksenlerinde', { angle: H.fmt((ucsAngle(H.editor) * 180) / Math.PI, 2) }) : '' })), h('label', { class: 'chk' }, labelChk, t('Güzergâha devre etiketi yaz'))),
@@ -344,7 +344,7 @@ async function auditDialog() {
   return sized(H, 'min(900px, 97vw)', (f, resolve, close) => {
     const pick = (ids, what) => h('button', { class: 'btn small', type: 'button', disabled: !ids.length, title: ids.length ? t('İlgili nesneleri seç ve göster') : t('Çizimde ilgili nesne yok'), onclick: () => { resolve(null); close(); selectIds(H, ids, what); } }, ids.length ? t('Seç ({idsCount})', { idsCount: ids.length }) : t('çizimde yok'));
     const row = (text, ids, what, extra = null) => h('tr', {}, h('td', { style: 'white-space:normal;color:var(--fg);font-family:inherit' }, text, extra), h('td', { style: 'width:1%;white-space:nowrap' }, pick(ids, what)));
-    const section = (title, n, rows, okText, scope, unk = 0, unkText = t('Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)')) => [
+    const section = (title, n, rows, okText, scope, unk = 0, unkText = t('Bir bölümü kontrol edilemedi (aşağıda); kontrol edilenlerde uygunsuzluk bulunmadı')) => [
       h('div', { class: 'section-title', style: 'display:flex;gap:8px' }, h('span', {}, title), h('span', { style: `color:${n ? 'var(--danger)' : unk ? 'var(--unchecked)' : scope ? 'var(--ok)' : 'var(--muted)'}` }, n ? `${n}` : unk ? '?' : scope ? '✓' : '—')),
       n ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('div', { class: 'muted', style: 'font-size:12px' }, unk ? unkText : scope ? okText : t('Denetlenecek öğe yok')),
     ];
@@ -388,7 +388,7 @@ async function auditDialog() {
         [...(A.error ? [h('tr', {}, h('td', { colspan: '2', style: 'color:var(--danger);font-family:inherit' }, t('Proje hesaplanamadı: {error}', { error: A.error })))] : []),
           ...A.badRows.map((b) => circ(b, 'var(--danger)'))],
         t('Tüm cetvel satırlarında Ib ≤ In ≤ Iz′, %e sınırı ve (Ze girilmişse) otomatik kesme koşulu sağlanıyor.'), A.scope.rows, A.uncheckedRows.length || A.drift.length,
-        A.drift.length ? t('Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil') : undefined),
+        A.drift.length ? t('SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde "Çizimden güncelle" düğmesine basıp denetimi yineleyin') : undefined),
       ...(A.uncheckedRows.length ? [h('div', { class: 'section-title', style: 'display:flex;gap:8px', 'data-audit': 'unchecked' }, h('span', {}, t('Kontrol edilemeyen devreler (eksik veri)')), h('span', { style: 'color:var(--unchecked)' }, `${A.uncheckedRows.length}`)),
         h('table', { class: 'count-table' }, h('tbody', {}, ...A.uncheckedRows.map((b) => circ(b, 'var(--unchecked)'))))] : []),
     ];

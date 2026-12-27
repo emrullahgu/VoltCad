@@ -997,7 +997,7 @@
   "Proje arşivinde {name} yok": "{name} not found in the project archive",
   "Katı ağı bulunamadı: {path}": "Solid mesh not found: {path}",
   "Gömülü resim bulunamadı: {path}": "Embedded image not found: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "The project file is not JSON or is corrupt: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "The contents of the project file are corrupt or incomplete: {err}",
   "Sürüm adı boş olamaz": "Version name cannot be empty",
   "Sürüm adı en çok 120 karakter olabilir": "Version name can be at most 120 characters",
   "Sürüm adında denetim karakteri olamaz": "Version name cannot contain control characters",

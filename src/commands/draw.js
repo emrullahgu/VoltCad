@@ -747,7 +747,7 @@ export function divideTool(ed, isMeasure) {
     if (!e) { ed.finishTool(); return true; }
     const r = divideMeasure(e, isMeasure ? { d: v, from: S.pick, blocks: ed.doc.blocks } : { n: v, blocks: ed.doc.blocks });
     if (r?.tooMany) { msg(ed, t('Parça sayısı 2 ile 32767 arasında olmalı'), true); return true; }
-    if (!r || !r.points.length) { msg(ed, t('Nokta üretilemedi'), true); return true; }
+    if (!r || !r.points.length) { msg(ed, t('Nokta konamadı: aralık nesnenin boyundan büyük olabilir. Daha küçük bir aralık girin.'), true); return true; }
     // nokta ve blok nesnenin üstündedir: kot ondan gelir, işaretsiz özelliklere geçerli ELEVATION ayrıca eklenmez
     const zAt = zOn(e), props = structuredClone(ed.newEntityProps()), sym = S.block && SYMBOLS.find((x) => x.name === S.block);
     const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : 1;

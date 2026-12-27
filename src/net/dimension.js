@@ -493,7 +493,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     } else c3.status = 'bad';
     if (c3.status === 'bad' && !(sys === 'TT' && X.metalLoop) && isFinite(X.Ia) && X.Ia > 0 && end.Zs * X.Ia <= X.U0 + 1e-9) c3.lines.push(i18n.t('Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin\'siz) otomatik kesmeyi "uygun" gösterir', { v1: nf(end.Zs * X.Ia, 1), u0: nf(X.U0, 0) }));
   }
-  if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme denetlenemedi')); }
+  if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme kontrol edilemedi')); }
   if (X.In == null && X.miss.length && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, missLine(X)); }
   if (c3.status === 'ok' && !(sys === 'TT' && X.rcd) && (X.noU0 || (X.noCurve && !c3.viaRcd))) { c3.status = 'unchecked'; hot(c3, X.noU0 ? t('pano gerilimi geçersiz') : t('Açma eğrisi girilmedi: otomatik kesme kontrol edilemedi')); }
   if (X.noDev && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme kontrol edilemedi: {list}', { list: loopMissText('DEV', t) })); }
@@ -516,7 +516,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   else c4.status = okL && okT ? 'ok' : 'bad';
   if (c4.status === 'ok' && !X.spare && (X.noL || X.miss.length || (X.cumUnk && X.limT != null))) {
     c4.status = 'unchecked';
-    hot(c4, X.noL ? t('Hat boyu girilmedi: gerilim düşümü denetlenemedi') : X.miss.length ? missLine(X) : X.cumUnk === 'load' ? t('Kaynaktan Σ%e denetlenemedi: panoda yükü eksik devre var') : feedMissText(X.cumUnk, t));
+    hot(c4, X.noL ? t('Hat boyu girilmedi: gerilim düşümü kontrol edilemedi') : X.miss.length ? missLine(X) : X.cumUnk === 'load' ? t('Kaynaktan Σ%e kontrol edilemedi: panoda yükü eksik devre var') : feedMissText(X.cumUnk, t));
   }
   if ((X.row.missing || []).includes('bwX')) for (const c of [c3, c4]) if (c.status === 'ok' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — kontrol edilemedi')); }
   if (X.zMiss.length) for (const c of [c2, c3, c4]) if (c.status !== 'na' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Reaktans x′ ya da PE kesiti geçersiz — kontrol edilemedi')); }

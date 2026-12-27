@@ -222,7 +222,7 @@ async function blockDialog(ed, st0 = null) {
           h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'objects' }); close(); } }, t('Nesne seç ⬚')),
           radio('retain', t('Koru (çizimde olduğu gibi kalsın)')), radio('convert', t('Bloğa dönüştür')), radio('delete', t('Sil'))),
         h('fieldset', {}, h('legend', {}, t('Davranış')),
-          chk('annotative', t('Açıklayıcı (annotative)'), t('Ölçeğe göre boyutlanan blok işareti (AutoCAD uyumu)')),
+          chk('annotative', t('Ek açıklamalı (annotative)'), t('Ölçeğe göre boyutlanan blok işareti (AutoCAD uyumu)')),
           chk('scaleUniform', t('Eşit ölçekle'), t('Eklemede X, Y ve Z ölçeği eşit olur')),
           chk('explodable', t('Parçalanmaya izin ver'), t('Kapalıysa X / EXPLODE bu bloğun eklemelerini parçalamaz'))),
         h('fieldset', {}, h('legend', {}, t('Ayarlar')),
@@ -595,7 +595,7 @@ async function bclose(ed) {
     f.append(h('h2', {}, t('Blok düzenleyiciyi kapat')), h('p', {}, t('"{name}" bloğundaki değişiklikler kaydedilsin mi?', { name: s.name })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve('discard'); close(); } }, t('Kaydetme')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve('discard'); close(); } }, t('Hayır, kaydetme')),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve('save'); close(); } }, t('Kaydet'))));
   });
   if (!choice || session() !== s) return;
@@ -753,7 +753,7 @@ async function blockPropsDialog(ed, name0 = null) {
         h('div', { style: 'display:flex;gap:12px' }, previewEl(doc, name, 120), h('div', {},
           row(t('Açıklama'), h('input', { type: 'text', value: st.description, style: 'width:16em', oninput: (e) => { st.description = e.target.value; } })),
           row(t('Blok birimi'), h('select', { onchange: (e) => { st.units = +e.target.value; } }, ...unitOptions(h, st.units))),
-          chk('annotative', t('Açıklayıcı (annotative)')), chk('scaleUniform', t('Eşit ölçekle')), chk('explodable', t('Parçalanmaya izin ver')))),
+          chk('annotative', t('Ek açıklamalı (annotative)')), chk('scaleUniform', t('Eşit ölçekle')), chk('explodable', t('Parçalanmaya izin ver')))),
         h('div', { class: 'actions' },
           h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
           h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ ok: true }); close(); } }, t('Tamam'))));

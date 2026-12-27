@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: limiar de disparo instantâneo do disjuntor (B: 5·In, C: 10·In, D: 20·In, limite superior da IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "Se Ze não for informado para o quadro principal, calcula-se esse valor a partir dos dados da fonte/transformador pelo laço fase-PE conforme a IEC 60909 (transformador Dyn, adotando Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Curva de disparo",
-  "Pencere açılamadı: {msg}": "Não foi possível abrir a janela: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "Não foi possível abrir a janela ({msg}). Salve o desenho e reinicie o programa.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Potência Sr ou uk do transformador não informada: não foi possível verificar a corrente de curto-circuito",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Escolha um disjuntor geral com corrente nominal igual ou superior à da maior proteção de saída",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "As fases não podem ser mais bem balanceadas: a fase de nenhum circuito foi alterada",

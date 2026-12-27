@@ -107,7 +107,7 @@ export function entitySource(doc, { type = '*', layer = null, uids = null } = {}
   const locked = lockedIn(doc), noUid = (row) => !row.uid || locked(row);
   const columns = [
     { key: 'uid', label: 'UID', xh: 'UID', type: 'text', readOnly: true, width: 120 },
-    { key: 'handle', label: t('Tutamaç'), xh: 'HANDLE', type: 'text', readOnly: true, width: 70, get: (r) => (r.e.handle != null ? String(r.e.handle) : '') },
+    { key: 'handle', label: t('Tanıtıcı'), xh: 'HANDLE', type: 'text', readOnly: true, width: 70, get: (r) => (r.e.handle != null ? String(r.e.handle) : '') },
     { key: 'type', label: t('Tür'), xh: 'TYPE', type: 'text', readOnly: true, width: 100, get: (r) => TYPE_TR[r.e.type] || r.e.type, differs: (v, r) => v !== (TYPE_TR[r.e.type] || r.e.type) && Object.values(TYPE_TR).includes(v) }, // başka dilde yazılmış tür adı fark sayılmaz
     { key: 'layer', label: t('Katman'), xh: 'LAYER', type: 'text', width: 120, readOnly: noUid, get: (r) => r.e.layer ?? '0', validate: layerValid },
     { key: 'color', label: t('Renk'), xh: 'COLOR', type: 'int', width: 60, readOnly: noUid, get: (r) => (r.e.colorIndex >= 0 && r.e.colorIndex <= 256 ? r.e.colorIndex : 256), validate: colorValid, title: t('ACI renk numarası (256: KATMAN, 0: BLOK)') },
@@ -181,7 +181,7 @@ export function attributeSource(doc, { block = '*', uids = null, tags = null } =
   const tagList = Array.isArray(tags) && tags.length ? tags.map(upTag).filter((t) => seen.has(t)) : order;
   const locked = lockedIn(doc), noUid = (row) => !row.uid || locked(row);
   const columns = [
-    { key: 'handle', label: t('Tutamaç'), xh: 'HANDLE', type: 'text', readOnly: true, width: 70, get: (r) => (r.e.handle != null ? String(r.e.handle) : '') },
+    { key: 'handle', label: t('Tanıtıcı'), xh: 'HANDLE', type: 'text', readOnly: true, width: 70, get: (r) => (r.e.handle != null ? String(r.e.handle) : '') },
     { key: 'block', label: t('Blok'), xh: 'BLOCKNAME', type: 'text', readOnly: true, width: 130, get: (r) => r.e.name || '', differs: (v, r) => v !== (r.e.name || '') },
     { key: 'uid', label: 'UID', xh: 'UID', type: 'text', readOnly: true, width: 120 },
     { key: 'layer', label: t('Katman'), xh: 'LAYER', type: 'text', width: 110, readOnly: noUid, get: (r) => r.e.layer ?? '0', validate: layerValid },

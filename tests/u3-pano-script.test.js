@@ -52,7 +52,7 @@ test('betik: son belirteç PASTEORIG ise okuma bitmeden dönmez; boş pano ve Es
   let k = mk(); await k.script('PASTEORIG\n'); assert.equal(k.doc.items.size, 1);
   reply = null;
   k = mk(); await k.script('PASTEORIG CIRCLE 5,5 2\n');
-  assert.deepEqual(ents(k.doc).map((e) => e.type), ['CIRCLE']); assert.match(k.msgs.find((m) => m[1])[0], /Panoda VoltCAD nesnesi yok/);
+  assert.deepEqual(ents(k.doc).map((e) => e.type), ['CIRCLE']); assert.match(k.msgs.find((m) => m[1])[0], /Kopyalama belleğinde VoltCAD nesnesi yok\. Önce nesne seçip Ctrl\+C ile kopyalayın\./);
   delay = 60; reply = TEXT;
   k = mk(); const run = k.script('PASTEORIG CIRCLE 5,5 2\n');
   setTimeout(() => k.ed.cancel(), 20); await run;

@@ -17,7 +17,7 @@ registerCommand(['HIJYEN', 'CLEANUP', 'PROJEHIJYENI', 'TEMIZLIK', 'HYGIENE'], 'h
 registerAction('hygiene', (ed) => hygieneDialog(ed));
 registerCommand(['-HIJYEN', '-CLEANUP', '-TEMIZLIK'], 'hygienecl');
 registerAction('hygienecl', (ed) => hygieneQuick(ed));
-registerMenuItem({ label: t('Proje hijyeni — tek tık temizlik (HIJYEN)'), kbd: 'HIJYEN', run: () => getHost()?.editor.run('hygiene') });
+registerMenuItem({ label: t('Proje temizliği — tek tıkla (HIJYEN)'), kbd: 'HIJYEN', run: () => getHost()?.editor.run('hygiene') });
 registerMenuItem({ label: t('Yinelenen nesneleri sil (OVERKILL)'), kbd: 'OVERKILL', run: () => getHost()?.editor.run('overkill') });
 
 // ---------------- Tercihler (tarayıcıda; AutoCAD OVERKILL ayarları da kullanıcı kayıt defterindedir) ----------------
@@ -182,9 +182,9 @@ function hygieneQuick(ed) {
   const ctx = hygieneCtx(ed, doc, o);
   const res = runHygiene(doc, o, ctx);
   const onRestore = restoreHook(ed, doc);
-  const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore });
+  const r = commitHygiene(doc, res, { ...ctx, label: t('Proje temizliği'), onRestore });
   afterCommit(ed, doc); onRestore.done();
-  msg(r ? t('Proje hijyeni: {report} — tek adımda geri alınır (U)', { report: hygieneSummary(res.report) }) : t('Proje hijyeni: temizlenecek bir şey bulunamadı'));
+  msg(r ? t('Proje temizliği: {report} — tek adımda geri alınır (U)', { report: hygieneSummary(res.report) }) : t('Proje temizliği: temizlenecek bir şey bulunamadı'));
 }
 
 async function hygieneDialog(ed) {
@@ -211,9 +211,9 @@ async function hygieneDialog(ed) {
         savePref(HY_KEY, o);
         const ctx = hygieneCtx(ed, doc, o);
         const onRestore = restoreHook(ed, doc);
-        const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore });
+        const r = commitHygiene(doc, res, { ...ctx, label: t('Proje temizliği'), onRestore });
         afterCommit(ed, doc); onRestore.done();
-        msg(r ? tn('Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)', reportTotal(res.report), { report: reportTotal(res.report) }) : t('Proje hijyeni: değişiklik yok'));
+        msg(r ? tn('Proje temizliği uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)', reportTotal(res.report), { report: reportTotal(res.report) }) : t('Proje temizliği: değişiklik yok'));
         done();
       };
       const unitTxt = tn('{gapTolMm} mm = {v} çizim birimi', +mmToUnits(o.gapTolMm, doc.units).toPrecision(6), { gapTolMm: o.gapTolMm, v: +mmToUnits(o.gapTolMm, doc.units).toPrecision(6) });
@@ -227,7 +227,7 @@ async function hygieneDialog(ed) {
           : h('p', { class: 'muted' }, t('Ne yapılacağını görmek için "Önizle"ye basın (çizim değişmez).'));
         const ok = o.overkillOpts;
         f.replaceChildren(
-          h('h2', {}, t('Proje hijyeni (HIJYEN / CLEANUP)')),
+          h('h2', {}, t('Proje temizliği (HIJYEN / CLEANUP)')),
           h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: drawingName(doc), size: fmtN(doc.items.size) })),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
@@ -256,7 +256,7 @@ async function hygieneDialog(ed) {
           h('div', { class: 'actions' },
             h('button', { class: 'btn', type: 'button', onclick: preview }, t('Önizle')),
             h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: drawingName(doc) }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),
-            h('button', { class: 'btn', type: 'button', onclick: () => { savePref(HY_KEY, o); msg(t('Hijyen ayarları kaydedildi')); } }, t('Ayarları kaydet')),
+            h('button', { class: 'btn', type: 'button', onclick: () => { savePref(HY_KEY, o); msg(t('Temizlik ayarları kaydedildi')); } }, t('Ayarları kaydet')),
             h('button', { class: 'btn', type: 'button', onclick: done }, t('Kapat')),
             h('button', { class: 'btn primary', type: 'button', onclick: apply }, res ? t('Uygula ({n})', { n: fmtN(reportTotal(res.report)) }) : t('Önizle ve uygula'))));
       }

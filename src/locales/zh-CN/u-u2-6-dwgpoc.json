@@ -6,7 +6,7 @@
   "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "无法安全地重新编码句柄为 {h} 的对象（定义无法精确重现原始位）；已拒绝编辑",
   "Zincirde çözülemeyen varlık: {h}": "链中存在无法解码的实体：{h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "无法解码最后一个实体；未添加任何内容",
-  "Katman tutamacı belirlenemedi": "无法确定图层句柄",
+  "Katman tanıtıcısı belirlenemedi": "无法确定图层句柄",
   "Varlık çözülemedi: {h}": "无法解码实体：{h}",
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}：此版本不支持删除带有反应器、扩展字典或子实体的对象",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "容器可读/写；文件头字段遵循 R2000 分支，编辑未经测试",

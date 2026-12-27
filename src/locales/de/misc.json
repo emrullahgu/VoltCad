@@ -2,7 +2,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "Die Sperrdatei ist beschädigt oder wurde von jemand anderem geändert",
   "Yine de kaydet": "Trotzdem speichern",
   "Farklı kaydet…": "Speichern unter…",
-  "Bayat dosya kilidi": "Veraltete Dateisperre",
+  "Eski dosya kilidi": "Veraltete Dateisperre",
   "{name} için eski bir kilit var.": "Für {name} besteht eine alte Sperre.",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\nDas Programm des Sperrinhabers reagiert offenbar seit Langem nicht mehr; wenn die Uhren der Computer jedoch abweichen, läuft es möglicherweise noch. Durch Überschreiben könnte dessen Arbeit verloren gehen.",
   "Farklı kaydet": "Speichern unter",

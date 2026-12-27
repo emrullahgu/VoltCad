@@ -144,7 +144,7 @@
   "cetvel": "nomenclature",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no} : nomenclature incohérente avec le dessin ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no} : ligne de nomenclature sans équivalent dans le dessin ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "Les calculs sont conformes (contrôle des tableaux et du réseau)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "Conformité des calculs (contrôle des tableaux et du réseau)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "Traitez les constats de la liste MESAJLAR / KURALDENETIM ; la section, la protection et la chute de tension se corrigent dans la nomenclature de tableau",
   "Kural çalıştırılamadı ({rule}): {msg}": "Impossible d’exécuter la règle ({rule}) : {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "Les valeurs de calcul saisies manuellement sont vérifiées",

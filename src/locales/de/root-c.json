@@ -997,7 +997,7 @@
   "Proje arşivinde {name} yok": "{name} im Projektarchiv nicht gefunden",
   "Katı ağı bulunamadı: {path}": "Volumenkörper-Netz nicht gefunden: {path}",
   "Gömülü resim bulunamadı: {path}": "Eingebettetes Bild nicht gefunden: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "Die Projektdatei ist kein JSON oder beschädigt: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "Der Inhalt der Projektdatei ist beschädigt oder unvollständig: {err}",
   "Sürüm adı boş olamaz": "Versionsname darf nicht leer sein",
   "Sürüm adı en çok 120 karakter olabilir": "Versionsname darf höchstens 120 Zeichen lang sein",
   "Sürüm adında denetim karakteri olamaz": "Versionsname darf keine Steuerzeichen enthalten",

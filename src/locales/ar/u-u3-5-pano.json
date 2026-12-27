@@ -1,7 +1,7 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "تعذّرت الكتابة إلى حافظة النظام؛ يمكن لصق الكائنات في هذه النافذة فقط",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "تعذّرت الكتابة إلى حافظة النظام؛ يمكن لصق الكائنات في هذه النافذة فقط",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "التحديد كبير جدًا: يمكن لصقه في هذه النافذة فقط",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "zero": "تم نسخ {n} كائن إلى الحافظة",
     "one": "تم نسخ كائن واحد ({n}) إلى الحافظة",
     "two": "تم نسخ كائنين ({n}) إلى الحافظة",
@@ -17,7 +17,7 @@
     "many": "قص: {n} كائنًا",
     "other": "قص: {n} كائن"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "zero": "تم قص {n} كائن إلى الحافظة",
     "one": "تم قص كائن واحد ({n}) إلى الحافظة",
     "two": "تم قص كائنين ({n}) إلى الحافظة",
@@ -33,7 +33,7 @@
   "BLOK OLARAK YAPIŞTIR": "PASTEBLOCK",
   "ASIL KOORDİNATLARA YAPIŞTIR": "PASTEORIG",
   "Metin yapıştır": "لصق نص",
-  "Pano metni yazı olarak eklendi": "أُضيف نص الحافظة كنص متعدد الأسطر",
+  "Kopyalanan metin yazı olarak eklendi": "أُضيف نص الحافظة كنص متعدد الأسطر",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "zero": "تم لصق {n} كائن ككتلة \"{name}\"",
     "one": "تم لصق كائن واحد ({n}) ككتلة \"{name}\"",
@@ -50,9 +50,9 @@
     "many": "تم لصق {n} كائنًا",
     "other": "تم لصق {n} كائن"
   },
-  "Panoda VoltCAD nesnesi yok": "لا توجد كائنات VoltCAD في الحافظة",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "لا توجد كائنات VoltCAD في الحافظة. حدِّد الكائنات أولًا وانسخها باستخدام Ctrl+C.",
   "Ekleme noktasını belirtin": "حدِّد نقطة الإدراج",
-  "Pano okunuyor…": "جارٍ قراءة الحافظة…",
+  "Kopyalama belleği okunuyor…": "جارٍ قراءة الحافظة…",
   "Yapıştırılamadı: {msg}": "تعذّر اللصق: {msg}",
   "Sürükleyerek taşı": "نقل بالسحب",
   "{n} nesne taşındı": {

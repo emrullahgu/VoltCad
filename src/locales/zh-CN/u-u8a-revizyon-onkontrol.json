@@ -144,7 +144,7 @@
   "cetvel": "系统表",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}：系统表与图形不一致（{why}）",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}：系统表行在图形中没有对应项（{desc}）",
-  "Hesaplar uygun (pano ve ağ denetimi)": "计算合规（配电箱和网络检查）",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "计算的合规性（配电箱和网络检查）",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "解决 MESAJLAR / KURALDENETIM 列表中的问题；截面、保护和电压降在配电箱系统表中更正",
   "Kural çalıştırılamadı ({rule}): {msg}": "无法运行规则（{rule}）：{msg}",
   "Elle girilen hesap değerleri doğrulanmış": "手动输入的计算值已验证",

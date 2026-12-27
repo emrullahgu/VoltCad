@@ -1,12 +1,12 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "UWAGA: policzono także symbole na warstwie legendy, które nie są w bloku i nie mają obwodu: {list}. Odejmij je, jeśli należą do listy symboli.",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "UWAGA: policzono także symbole na warstwie legendy, które nie są w bloku i nie mają obwodu: {list}. Odejmij je, jeśli należą do listy symboli.",
   "katman\u0004Kilitli": "Zablokowana",
   "ok ucu\u0004Kapalı": "Zamknięty",
   "şalter\u0004Kilitli": "Zablokowany",
   "çizgi\u0004Eğri": "Krzywa",
   "degrade\u0004Eğri": "Krzywoliniowy",
   "boyut\u0004Kilit": "Zablokuj",
-  "görünüş\u0004Gecerli": "Bieżący",
+  "görünüş\u0004Geçerli": "Bieżący",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "one": "Opis {n} obwodu w zestawieniu obwodów dostosowano do nowego symbolu",
     "few": "Opisy {n} obwodów w zestawieniu obwodów dostosowano do nowego symbolu",

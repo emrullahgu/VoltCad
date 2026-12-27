@@ -33,7 +33,7 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 | Sayfa ayarı | Ad: `<Yok>`, `<Önceki çizim>`, adlandırılmış ayarlar; "Ekle…" geçerli ayarları adla saklar |
 | Yazıcı / çizici | VoltCAD PDF, VoltCAD SVG, sistem yazdırma diyaloğu (web'de tarayıcı ile yazdır), sistem yazıcıları (masaüstü) |
 | Kâğıt boyutu | ISO A0–A5, ISO B0–B5, ANSI A–E, ARCH A–E1, Letter, Legal, Tabloid, özel (10–50 000 mm); yön; ters çevir |
-| Yazdırma alanı | Pafta (paftadayken), Tümü (extents), Ekran (display), Sınırlar (LIMMIN/LIMMAX; paftada kâğıt sınırı), Pencere (`Pencere <` ile iki köşe) |
+| Yazdırma alanı | Pafta (paftadayken), Kapsam (extents), Ekran (display), Sınırlar (LIMMIN/LIMMAX; paftada kâğıt sınırı), Pencere (`Pencere <` ile iki köşe) |
 | Kaydırma | Ortala ya da X/Y mm |
 | Ölçek | Kâğıda sığdır ya da çizimin ölçek listesi (`SCALELISTEDIT`) / özel 1:N; çizgi kalınlıklarını ölçekle |
 | Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve kendi eklediğiniz tablolar |

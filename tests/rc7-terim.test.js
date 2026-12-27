@@ -4,11 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadCatalogs } from '../tools/i18n-extract.mjs';
 
-// rc.7 metin düzeltme tablosunun değiştireceği anahtarlar (tablo uygulanınca katalogda kalmaz)
-const TABLO = /^(?:\{bad\} uygun değil \/|Kesme kapasitesi |Geçersiz pano değeri, sonuç |Hat boyu girilmedi: (?:otomatik kesme|gerilim düşümü) |Kaynaktan Σ%e denetlenemedi: panoda yükü|Değişiklik yok — bazı|Kesit değiştirilmedi — kesiti|TT: KAK olmayan devrelerde)/;
-
 test('"denetlenemedi" kullanıcı metninde ve yardımda yok: terim "kontrol edilemedi"', () => {
-  const keys = Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => /denetlenem/i.test(k) && !TABLO.test(k));
+  const keys = Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => /denetlenem/i.test(k));
   assert.deepEqual(keys, []);
   const docs = fs.readdirSync('docs/features').filter((f) => /denetlenem/i.test(fs.readFileSync(`docs/features/${f}`, 'utf8')));
   assert.deepEqual(docs, []);

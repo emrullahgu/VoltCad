@@ -25,10 +25,10 @@
   "{feature}: {plan} aboneliğine dahildir": "{feature}：包含在 {plan} 订阅中",
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "请使用您的 VoltCAD 帐户登录以使用此功能。",
   "Bu özellik mevcut aboneliğinize dahil değil.": "此功能不包含在您当前的订阅中。",
-  "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "授权令牌的离线期限（{days} 天）已结束；请连接互联网并刷新。",
-  "Yetki belirteci başka bir cihaza ait.": "授权令牌属于另一台设备。",
+  "İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.": "授权令牌的离线期限（{days} 天）已结束；请连接互联网并刷新。",
+  "Lisans bilgisi başka bir cihaza ait. HESAP penceresinde \"Yenile\" düğmesine basın.": "许可证信息属于另一台设备。请在 ACCOUNT 窗口中按“刷新”。",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "系统时钟似乎被回拨；请校正后重试。",
-  "Yetki belirteci doğrulanamadı.": "无法验证授权令牌。",
+  "Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde \"Yenile\" düğmesine basın.": "无法验证许可证信息。请连接互联网，并在 ACCOUNT 窗口中按“刷新”。",
   "Giriş yap": "登录",
   "{days} günlük denemeyi başlat": "开始 {days} 天试用",
   "Denemeyi {days} gün uzat": "将试用延长 {days} 天",
@@ -73,7 +73,7 @@
   "Eğitim sürümü: çıktılara filigran eklenir": "教育版：输出中会添加水印",
   "İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.": "没有操作系统密钥库：许可证信息仅在本次会话中保留。",
   "VoltCAD hesabı": "VoltCAD 帐户",
-  "Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.": "此版本未配置帐户服务器（社区版/从源代码构建）。所有功能均已启用。",
+  "Bu sürüm hesap gerektirmez; bütün özellikler açıktır.": "此版本无需帐户；所有功能均已启用。",
   "Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.": "经签名的官方版本、更新、支持和云服务以订阅方式提供。",
   "Sunucu": "服务器",
   "Giriş sistem tarayıcınızda yapılır. Hesabınız yoksa giriş sayfasından oluşturabilirsiniz; deneme {days} gündür ve kart istenmez.": "登录在您的系统浏览器中进行。如果没有帐户，可在登录页面上创建；试用期为 {days} 天，无需银行卡。",
@@ -134,7 +134,7 @@
   "Açılışta süresi dolmuş yetki belirtecini yenile (1 açık; her gönderimde önizleme gösterilir)": "启动时刷新已过期的授权令牌（1 开；每次发送前显示预览）",
   "Hesap ve abonelik…": "帐户和订阅…",
   "Hakkında…": "关于…",
-  "Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.": {
+  "İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.": {
     "other": "授权令牌将在 {n} 天内达到离线期限；请在 ACCOUNT 窗口中刷新。"
   },
   "Giriş yapılmadı": "未登录",

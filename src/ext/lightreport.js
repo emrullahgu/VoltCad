@@ -243,7 +243,7 @@ const PACK = {
   id: 'aydinlatma-guncel', name: t('Aydınlatma sonuçlarının güncelliği'), version: '1', source: 'lightreport',
   desc: t('Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları'),
   rules: [{
-    code: 'AYDG.BAYAT', scope: 'project', severity: 'warning', title: t('Bayat aydınlatma sonucu'),
+    code: 'AYDG.BAYAT', scope: 'project', severity: 'warning', title: t('Güncel olmayan aydınlatma sonucu'),
     check: (_, ctx) => (ctx?.doc ? staleLight(ctx.doc, ctx.project?.ext || {}).map((x) => ({
       severity: x.why ? 'warning' : 'unchecked', key: `${x.cmd}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
       message: x.why ? t('{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski', x) : t('{cmd} — {name}: güncelliği kontrol edilemedi; eski sürümün kaydı hangi çizimle hesaplandığını taşımıyor', x), fix: t('{cmd} ile yeniden hesaplayın', { cmd: x.cmd }),

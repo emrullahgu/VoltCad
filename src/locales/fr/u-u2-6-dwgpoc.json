@@ -6,7 +6,7 @@
   "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "L’objet de handle {h} ne peut pas être réencodé en toute sécurité (la définition ne reproduit pas exactement les bits bruts) ; modification refusée",
   "Zincirde çözülemeyen varlık: {h}": "Entité non décodable dans la chaîne : {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "Impossible de décoder la dernière entité ; aucun ajout effectué",
-  "Katman tutamacı belirlenemedi": "Impossible de déterminer le handle du calque",
+  "Katman tanıtıcısı belirlenemedi": "Impossible de déterminer le handle du calque",
   "Varlık çözülemedi: {h}": "Impossible de décoder l’entité : {h}",
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h} : la suppression d’objets comportant des réacteurs, un dictionnaire d’extension ou des sous-entités n’est pas disponible dans cette version",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Conteneur lu/écrit ; champs d’en-tête selon la branche R2000, modification non testée",

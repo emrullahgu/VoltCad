@@ -977,7 +977,7 @@
   "Proje arşivinde {name} yok": "プロジェクト アーカイブに {name} がありません",
   "Katı ağı bulunamadı: {path}": "ソリッド メッシュが見つかりません: {path}",
   "Gömülü resim bulunamadı: {path}": "埋め込みイメージが見つかりません: {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "プロジェクト ファイルが JSON ではないか、破損しています: {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "プロジェクト ファイルの内容が破損しているか不完全です: {err}",
   "Sürüm adı boş olamaz": "バージョン名は空にできません",
   "Sürüm adı en çok 120 karakter olabilir": "バージョン名は最大 120 文字です",
   "Sürüm adında denetim karakteri olamaz": "バージョン名に制御文字は使用できません",

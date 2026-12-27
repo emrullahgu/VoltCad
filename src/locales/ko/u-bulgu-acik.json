@@ -1,12 +1,12 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "주의: 범례 도면층에 있으며 블록에 속하지 않고 회로가 없는 심벌도 집계했습니다: {list}. 심벌 목록의 일부이면 빼십시오.",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "주의: 범례 도면층에 있으며 블록에 속하지 않고 회로가 없는 심벌도 집계했습니다: {list}. 심벌 목록의 일부이면 빼십시오.",
   "katman\u0004Kilitli": "잠김",
   "ok ucu\u0004Kapalı": "닫힘",
   "şalter\u0004Kilitli": "잠김",
   "çizgi\u0004Eğri": "곡선",
   "degrade\u0004Eğri": "곡선",
   "boyut\u0004Kilit": "고정",
-  "görünüş\u0004Gecerli": "현재",
+  "görünüş\u0004Geçerli": "현재",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "one": "부하표의 회로 {n}개 설명을 새 심벌에 맞게 업데이트했습니다",
     "other": "부하표의 회로 {n}개 설명을 새 심벌에 맞게 업데이트했습니다"

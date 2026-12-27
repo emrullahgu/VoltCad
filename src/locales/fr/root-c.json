@@ -997,7 +997,7 @@
   "Proje arşivinde {name} yok": "{name} introuvable dans l’archive de projet",
   "Katı ağı bulunamadı: {path}": "Maillage de solide introuvable : {path}",
   "Gömülü resim bulunamadı: {path}": "Image incorporée introuvable : {path}",
-  "Proje dosyası JSON değil ya da bozuk: {err}": "Le fichier de projet n’est pas un JSON ou est corrompu : {err}",
+  "Proje dosyasının içeriği bozuk ya da eksik: {err}": "Le contenu du fichier de projet est corrompu ou incomplet : {err}",
   "Sürüm adı boş olamaz": "Le nom de version ne peut pas être vide",
   "Sürüm adı en çok 120 karakter olabilir": "Le nom de version peut contenir au plus 120 caractères",
   "Sürüm adında denetim karakteri olamaz": "Le nom de version ne peut pas contenir de caractères de contrôle",

@@ -314,7 +314,7 @@ export function mergeSince(doc, stack, top) {
  * (Denetim: Hiçbiri) hem op hem yığının tepesi tanımsızdır; eşit sayılırsa araç geri alınmamış işi geri alınmış sanırdı.
  */
 export function undoOwn(doc, op) {
-  if (!op) return t('Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)');
+  if (!op) return t('Geri alınamadı: geri alma kapalı. Açmak için UNDO yazıp sırayla C (Denetim) ve A (Tümü) seçeneklerini girin.');
   if (doc.undoStack.at(-1) !== op) return t('Geri alınamadı: çizimde başka bir değişiklik yapılmış');
   doc.undo();
   return doc.undoStack.at(-1) === op ? doc.undoBlocked || t('Geri alınamadı: çizimde başka bir değişiklik yapılmış') : null;

@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "يجب أن يكون عدد الكابلات المتوازية عددًا صحيحًا",
   "çizimdeki sembollerin bir bölümünün gücü": "قدرة بعض الرموز في الرسم",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "صحّح القيم السالبة أو الكسرية أو غير الرقمية في حقول اللوحة",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "قيمة لوحة غير صالحة، تعذّر التحقق من النتيجة: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "قيمة لوحة غير صالحة، تعذّر التحقق من النتيجة: {liste}"
 }

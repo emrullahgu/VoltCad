@@ -1,7 +1,7 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Nie można zapisać w schowku systemowym; obiekty można wkleić tylko w tym oknie",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Nie można zapisać w schowku systemowym; obiekty można wkleić tylko w tym oknie",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "Wybór jest zbyt duży: można go wkleić tylko w tym oknie",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "one": "Skopiowano {n} obiekt do schowka",
     "few": "Skopiowano {n} obiekty do schowka",
     "many": "Skopiowano {n} obiektów do schowka",
@@ -13,7 +13,7 @@
     "many": "Wytnij: {n} obiektów",
     "other": "Wytnij: {n} obiektu"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "one": "Wycięto {n} obiekt do schowka",
     "few": "Wycięto {n} obiekty do schowka",
     "many": "Wycięto {n} obiektów do schowka",
@@ -27,7 +27,7 @@
   "BLOK OLARAK YAPIŞTIR": "WKLEJ JAKO BLOK",
   "ASIL KOORDİNATLARA YAPIŞTIR": "WKLEJ WE WSPÓŁRZĘDNYCH ORYGINALNYCH",
   "Metin yapıştır": "Wklej tekst",
-  "Pano metni yazı olarak eklendi": "Dodano tekst ze schowka jako tekst wielowierszowy",
+  "Kopyalanan metin yazı olarak eklendi": "Dodano tekst ze schowka jako tekst wielowierszowy",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "one": "Wklejono {n} obiekt jako blok „{name}”",
     "few": "Wklejono {n} obiekty jako blok „{name}”",
@@ -40,9 +40,9 @@
     "many": "Wklejono {n} obiektów",
     "other": "Wklejono {n} obiektu"
   },
-  "Panoda VoltCAD nesnesi yok": "W schowku nie ma obiektów VoltCAD",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "W schowku nie ma obiektów VoltCAD. Najpierw wybierz obiekty i skopiuj je klawiszami Ctrl+C.",
   "Ekleme noktasını belirtin": "Określ punkt wstawienia",
-  "Pano okunuyor…": "Odczytywanie schowka…",
+  "Kopyalama belleği okunuyor…": "Odczytywanie schowka…",
   "Yapıştırılamadı: {msg}": "Nie można wkleić: {msg}",
   "Sürükleyerek taşı": "Przesuń przez przeciągnięcie",
   "{n} nesne taşındı": {

@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: 회로 차단기의 순시 트립 임계값 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 상한값).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "최상위 분전반에 Ze가 입력되지 않은 경우 전원/변압기 데이터와 IEC 60909의 상-PE 루프를 이용해 산출합니다 (Dyn 변압기, Z(0)T = Z(1)T로 가정); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "트립 곡선",
-  "Pencere açılamadı: {msg}": "창을 열 수 없습니다: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "창을 열 수 없습니다({msg}). 도면을 저장하고 프로그램을 다시 시작하십시오.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "변압기 용량 Sr 또는 uk가 입력되지 않았습니다: 단락전류를 확인할 수 없습니다",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "주 차단기 정격을 가장 큰 분기 보호장치 이상으로 선택하십시오",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "상을 더 이상 평형화할 수 없습니다: 어떤 회로의 상도 변경되지 않았습니다",

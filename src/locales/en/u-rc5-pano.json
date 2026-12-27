@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: instantaneous tripping threshold of the circuit breaker (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 upper limit).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "If Ze is not entered for the root panelboard, it is derived from the source/transformer data with the IEC 60909 line-PE loop (Dyn transformer, Z(0)T = Z(1)T assumed); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Trip curve",
-  "Pencere açılamadı: {msg}": "The dialog could not be opened: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "The dialog could not be opened ({msg}). Save the drawing and restart the program.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Transformer rating Sr or uk not entered: short-circuit current could not be checked",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Select a main switch rated at least as high as the largest outgoing device",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "The phases cannot be balanced any better: no circuit phase was changed",

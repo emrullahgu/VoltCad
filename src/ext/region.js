@@ -251,7 +251,7 @@ export function intersectCommand(doc, ids) {
 export function subtractCommand(doc, fromIds, subIds) {
   const A = regionIds(doc, fromIds), from = new Set(A);
   const B = regionIds(doc, subIds).filter((id) => !from.has(id));
-  if (!A.length) return { ok: false, msg: t('Çıkarılacağı bölge seçilmedi') };
+  if (!A.length) return { ok: false, msg: t('Kalacak bölge seçilmedi (çıkarma bundan yapılır)') };
   if (!B.length) return { ok: false, msg: t('Çıkarılacak bölge seçilmedi') };
   const fault = levelFault(doc, [...A, ...B]);
   if (fault) return fault;
@@ -320,11 +320,11 @@ registerAction('regintersect', combine(intersectCommand, () => t('KESİŞİM —
 registerAction('regsubtract', async (ed) => {
   let base = [...ed.sel];
   if (isAuto(ed)) {
-    base = await reselect(ed, t('FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)'));
+    base = await reselect(ed, t('FARK — Önce kalacak bölgeleri seçin (çıkarma bunlardan yapılır), ardından Enter (Esc: iptal)'));
     if (!base) { ed.app.message(t('FARK iptal edildi')); return; }
   }
   const from = regionIds(ed.doc, base);
-  if (!from.length) { done(ed, { ok: false, msg: t('FARK: önce çıkarılacağı bölgeleri seçin (seçimde bölge yok)') }); return; }
+  if (!from.length) { done(ed, { ok: false, msg: t('FARK: önce kalacak bölgeleri seçin (seçimde bölge yok)') }); return; }
   ed.sel.clear(); ed.selectionChanged();
   const sub = ed.askSelection ? await ed.askSelection(tn('FARK — {n} bölgeden çıkarılacak bölgeleri seçin, ardından Enter (Esc: iptal)', from.length)) : null;
   if (!sub) { ed.app.message(t('FARK iptal edildi')); return; }
@@ -347,7 +347,7 @@ registerAction('massprop', (ed) => {
       h('pre', { style: 'max-height:55vh;overflow:auto;user-select:text;font-size:12px' }, text),
       h('p', { class: 'muted' }, t('Değerler çizim biriminde (alan: birim², moment: birim⁴), WCS\'ye göre. Yaylar tam formülle hesaplanır; elips/spline\'dan oluşturulan bölgelerde sınır kiriş yaklaşımıdır.') + (res.skipped ? ' ' + tn('{n} bölge olmayan nesne atlandı.', res.skipped) : '')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(text); ed.app.message(t('Panoya kopyalandı')); } catch { /* yok say */ } } }, t('Kopyala')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(text); ed.app.message(t('Kopyalandı (Ctrl+V ile yapıştırın)')); } catch { /* yok say */ } } }, t('Kopyala')),
         h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob('massprop.mpr', text.replace(/\n/g, '\r\n'), 'text/plain', [{ name: t('MASSPROP raporu'), extensions: ['mpr', 'txt'] }]) }, t('Dosyaya yaz (.mpr)')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });

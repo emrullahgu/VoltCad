@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Continuidad = {v}",
   "Yumuşak": "Suave",
   "İki ayrı nesne seçin": "Designe dos objetos distintos",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "No se puede formar una esquina entre una polilínea cerrada y otro objeto (si el modo Recortar es \"No trim\", solo se añade el arco o el chaflán)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "No se puede formar una esquina entre una polilínea cerrada y otro objeto (si el modo Recortar es \"No trim\", solo se añade el arco o el chaflán)",
   "Çizgiler aynı doğru üzerinde": "Las líneas son colineales",
   "Pah yalnız doğru parçalar arasında yapılır": "Solo se pueden achaflanar segmentos rectos",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Designe una línea, un arco, un círculo, una elipse, una spline o una polilínea",

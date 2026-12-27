@@ -155,7 +155,7 @@ export function errorText(e) {
   if (c === 'NO_TOKEN') return t('Bulut depo için hesabınızla giriş yapın.');
   if (c === 'TOKEN_SERVICE') return t('Bulut izni alınamadı: {reason}', { reason: e.message });
   if (c === 'NO_CONSENT' || c === 'CANCELLED') return t('Gönderim iptal edildi; buluta bir şey gönderilmedi.');
-  if (c === 'NO_GATE') return t('Gizlilik çıkış kapısı kurulmamış; bulut depo kullanılamıyor.');
+  if (c === 'NO_GATE') return t('Bulut depo kullanılamıyor: gizlilik izni bölümü yüklenemedi. Programı yeniden başlatın.');
   if (c === 'CSP') return t('Bu depo adresi web sürümünün güvenlik ilkesinde yok; masaüstü sürümünü kullanın ya da yöneticinize bildirin.');
   if (c === 'ORIGIN') return t('İstek, izin verilen depo adresinin dışına gidiyordu; durduruldu.');
   if (c === 'NET') return t('Depo sunucusuna ulaşılamadı. İnternet bağlantısını ve BULUTAYAR adresini denetleyin.');
@@ -477,7 +477,7 @@ async function shareFlow(projectId) {
     f.append(h('h2', {}, t('Bağlantı hazır')), out,
       h('p', { class: 'muted' }, t('Son geçerlilik: {time}', { time: fmtTime(r.expiresAt) }) + (opts.password ? ' · ' + t('parolalı') : '')),
       h('div', { class: 'actions' },
-        label(btn(h, '', async () => { try { await navigator.clipboard.writeText(r.link); toast(t('Bağlantı panoya kopyalandı.')); } catch { out.select(); } }), t('Kopyala')),
+        label(btn(h, '', async () => { try { await navigator.clipboard.writeText(r.link); toast(t('Bağlantı kopyalandı.')); } catch { out.select(); } }), t('Kopyala')),
         label(btn(h, '', () => { resolve(true); close(); }, { primary: true, autofocus: true }), t('Tamam'))));
     setTimeout(() => out.select(), 50);
   });

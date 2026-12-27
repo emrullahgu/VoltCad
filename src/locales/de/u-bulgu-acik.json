@@ -1,12 +1,12 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "ACHTUNG: Symbole auf einem Legendenlayer, die in keinem Block liegen und keinen Stromkreis haben, wurden mitgezählt: {list}. Ziehen Sie sie ab, wenn sie zur Symbolliste gehören.",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "ACHTUNG: Symbole auf einem Legendenlayer, die in keinem Block liegen und keinen Stromkreis haben, wurden mitgezählt: {list}. Ziehen Sie sie ab, wenn sie zur Symbolliste gehören.",
   "katman\u0004Kilitli": "Gesperrt",
   "ok ucu\u0004Kapalı": "Geschlossen",
   "şalter\u0004Kilitli": "Verriegelt",
   "çizgi\u0004Eğri": "Gekrümmt",
   "degrade\u0004Eğri": "Gekrümmt",
   "boyut\u0004Kilit": "Fixieren",
-  "görünüş\u0004Gecerli": "Aktuell",
+  "görünüş\u0004Geçerli": "Aktuell",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "one": "Beschreibung von {n} Stromkreis in der Verteilerliste an das neue Symbol angepasst",
     "other": "Beschreibungen von {n} Stromkreisen in der Verteilerliste an das neue Symbol angepasst"

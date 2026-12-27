@@ -6,8 +6,8 @@
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "sono stati aggiunti, eliminati o rinominati dei layout",
   "kaynakta gerekli bölümler yok": "nell'origine mancano sezioni obbligatorie",
   "yama sırasında hata": "errore durante l'applicazione della patch",
-  "yazıcı çıktısı okunamadı": "impossibile leggere l'output dello scrittore",
-  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Impossibile usare la patch dell'origine DXF ({why}); il disegno è stato riscritto da zero — i dati non riconosciuti presenti nell'origine potrebbero non essere stati conservati.",
+  "yazılan içerik denetim için okunamadı": "impossibile rileggere il contenuto scritto per il controllo",
+  "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "Il DXF è stato riscritto da zero: non è stato possibile usare come base il file originale ({why}). I dati che VoltCAD non riconosce potrebbero non essere stati conservati; tenere una copia del file originale.",
   "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
     "one": "Impossibile scrivere la modifica di {n} oggetto; è stato mantenuto lo stato originale dell'origine (finestre di layout: {vp}). Salvare il disegno anche come .vcad.",
     "many": "Impossibile scrivere le modifiche di {n} oggetti; è stato mantenuto lo stato originale dell'origine (finestre di layout: {vp}). Salvare il disegno anche come .vcad.",
