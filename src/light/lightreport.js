@@ -27,7 +27,7 @@ import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { toOut, nameOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
-export const LIMITS = Object.freeze({ rooms: 200, types: 100, surfaces: 40, emergency: 400, ugr: 200, imagePx: 640 });
+export const LIMITS = Object.freeze({ imagePx: 640 });
 
 /** Sorumluluk notu (rapor sonu ve kapak) — VoltCAD ekibinin kendi ifadesi */
 export const RESPONSIBILITY = N_('Bu rapor bir tasarım yardımıdır. Hesaplar girilen fotometri dosyalarına, armatür konumlarına, bakım faktörüne ve proje kabullerine dayanır; sonuçlar yürürlükteki TS EN 12464-1, TS EN 1838 ve ilgili yönetmeliklere göre proje müellifi tarafından doğrulanmalıdır. Gereksinim tablosundaki değerler kullanıcı tarafından girilir ya da kurgusal örnektir; programla gelen değerler standart değeri değildir. Acil aydınlatma bir can güvenliği konusudur: Binaların Yangından Korunması Hakkında Yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.');
@@ -218,7 +218,7 @@ export function assembleModel(I = {}) {
   let types = [];
   try {
     const r = typesFromLibrary(I.photometry || {});
-    types = r.types.slice(0, LIMITS.types).map(typeRecord);
+    types = r.types.map(typeRecord);
     for (const e of r.errors) warnings.push(e);
   } catch (err) { warnings.push(tOut('Armatür tipleri okunamadı: {message}', { message: err.message })); }
   const typeById = new Map(types.map((t) => [t.id, t]));
@@ -228,7 +228,7 @@ export function assembleModel(I = {}) {
   if (!allCounts.size) for (const r of I.photometry?.runs || []) for (const t of r.types || []) allCounts.set(String(t.id), Math.max(allCounts.get(String(t.id)) || 0, +t.n || 0));
   for (const t of types) t.count = allCounts.get(t.id) || 0;
 
-  const ugrRuns = (I.ugr?.runs || []).slice(0, LIMITS.ugr).map((r) => {
+  const ugrRuns = (I.ugr?.runs || []).map((r) => {
     const vals = (r.eyes || []).map((e) => e?.UGR).filter(fin).map(Number);
     return { stale: str(r.stale || '', 200), name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
   });
@@ -298,7 +298,7 @@ export function assembleModel(I = {}) {
     rooms.push(R);
   };
   // 1) FOTOMETRİ koşuları
-  for (const r of (I.photometry?.runs || []).slice(0, LIMITS.rooms)) {
+  for (const r of I.photometry?.runs || []) {
     if (!r || !fin(r.Eavg)) continue;
     const plan = planFromViz(str(r.name || 'Alan', 80), 'FOTOMETRI', { Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax }, fin(r.MF) ? +r.MF : null);
     const counts = new Map((r.types || []).map((t) => [String(t.id), +t.n || 0]));
@@ -319,13 +319,13 @@ export function assembleModel(I = {}) {
     groups.get(k).push(x);
   }
   const ROLE_TR = { free: tOut('Genel hesap yüzeyi'), room: tOut('Mahal / çalışma alanı'), task: tOut('Görev alanı'), surround: tOut('Yakın çevre'), background: tOut('Arka plan') };
-  for (const [k, list] of [...groups].slice(0, LIMITS.rooms)) {
+  for (const [k, list] of groups) {
     const main = list.find((x) => !x.parent) || list[0];
     const sd = I.surfDefs?.[k] || null;
     const ring = sd?.loops?.[0] || [];
     const name = str(main.name || tOut('Yüzey'), 80);
     const plan = planFromViz(name, 'YUZEYHESAP', { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax }, fin(main.MF) ? +main.MF : null) || (ring.length >= 6 ? { ring, field: null, lums: lums.filter((L) => inRing(ring, L.x, L.y)), measure: main.measure } : null);
-    const surfaces = list.slice(0, LIMITS.surfaces).sort((a, b) => (a.parent ? 1 : 0) - (b.parent ? 1 : 0)).map((x) => ({
+    const surfaces = [...list].sort((a, b) => (a.parent ? 1 : 0) - (b.parent ? 1 : 0)).map((x) => ({
       name: str(x.name, 80), role: ROLE_TR[x.role] || str(x.role, 30), measure: str(x.measure, 8), n: x.n, Em: x.Em, Emin: x.Emin, Emax: x.Emax, Uo: x.Uo, g2: x.g2,
       reqEm: fin(x.reqEm) ? +x.reqEm : null, reqUo: fin(x.reqUo) ? +x.reqUo : null, ok: x.ok == null || x.stale ? null : !!x.ok, main: x === main, stale: str(x.stale || '', 200), cell: fin(x.su) ? `${fmt(x.su, 2)} × ${fmt(x.sv, 2)}` : '',
     }));
@@ -344,7 +344,7 @@ export function assembleModel(I = {}) {
   let energy = null;
   if (opts.energy) {
     const ext = I.energy && Array.isArray(I.energy.rows) ? I.energy : null;
-    const rows = ext ? ext.rows.slice(0, LIMITS.rooms).map((r) => ({
+    const rows = ext ? ext.rows.map((r) => ({
       name: str(r.name, 80), area: fin(r.area) ? +r.area : null, P: fin(r.P) ? +r.P : null, LPD: fin(r.LPD) ? +r.LPD : lpd(r.P, r.area),
       LENI: fin(r.LENI) ? +r.LENI : null, limit: fin(r.limit) ? +r.limit : null, limitLabel: str(r.limitLabel || '', 40), ok: r.ok == null || r.stale ? null : !!r.ok, stale: str(r.stale || '', 200),
     })) : rooms.filter((R) => R.lpdBasis !== 'task').map((R) => ({ name: R.name, area: R.area, P: R.P, LPD: R.lpd, LPDn: R.lpdNorm, LENI: null, limit: null, ok: null, partial: R.powerPartial, basis: R.lpdBasis, stale: R.stale || '' }));
@@ -356,9 +356,9 @@ export function assembleModel(I = {}) {
     const E = I.emergency;
     emergency = {
       rulesLabel: str(tOut(E.rules?.surum || E.rulesLabel || ''), 80), verified: E.rules?.kullanici_dogruladi === true, nLum: +E.nLum || 0, at: str(E.at, 30),
-      lines: (E.lines || []).slice(0, LIMITS.emergency), findings: (E.findings || []).slice(0, LIMITS.emergency).map((f) => ({ severity: f.severity, message: str(f.message, 240), clause: str(f.clause, 40) })),
-      glare: (E.results || []).filter((x) => x?.kind === 'glare').slice(0, 50).map((g) => ({ typeId: g.typeId, h: g.h, Imax: g.Imax, limit: g.limit, ok: g.ok ?? null })),
-      issues: (E.issues || []).slice(0, 20).map((s) => str(s, 200)),
+      lines: E.lines || [], findings: (E.findings || []).map((f) => ({ severity: f.severity, message: str(f.message, 240), clause: str(f.clause, 40) })),
+      glare: (E.results || []).filter((x) => x?.kind === 'glare').map((g) => ({ typeId: g.typeId, h: g.h, Imax: g.Imax, limit: g.limit, ok: g.ok ?? null })),
+      issues: (E.issues || []).map((s) => str(s, 200)),
       disclaimer: str(E.disclaimer || '', 600),
     };
   }

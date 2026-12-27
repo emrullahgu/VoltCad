@@ -1,0 +1,6 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "Estimate incomplete: part of the takeoff could not be obtained, the amounts are not final.",
+  "Eklenti metraj bölümü alınamadı: {msg}": "Add-on takeoff section could not be obtained: {msg}",
+  "Pano dağılımı": "Panel allocation",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "The thermal calculation uses the unrounded total of the rows: P = {P} W."
+}

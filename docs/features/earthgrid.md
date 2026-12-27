@@ -17,7 +17,7 @@
 - Numarasız (standardın ağ/adım gerilimi basitleştirilmiş denklemleri): Em = ρ·Km·Ki·IG/LM, Es = ρ·Ks·Ki·IG/LS, n = na·nb·nc·nd (na = 2LC/Lp, nb = √(Lp/(4√A)), nc = nd = 1 dikdörtgende), Ki = 0,644 + 0,148n, Kh = √(1 + h/h0) (h0 = 1 m), Kii = 1 (çubuk köşe/çevrede) veya 1/(2n)^(2/n), Km = 1/(2π)·[ln(D²/(16hd) + (D+2h)²/(8Dd) − h/(4d)) + Kii/Kh·ln(8/(π(2n−1)))], Ks = 1/π·[1/(2h) + 1/(D+h) + (1 − 0,5^(n−2))/D], LM = LC + LR veya LC + [1,55 + 1,22·Lr/√(Lx²+Ly²)]·LR, LS = 0,75LC + 0,85LR, IG = Df·Sf·If, Df = √(1 + Ta/tf·(1 − e^(−2tf/Ta))), Ta = (X/R)/(2πf).
 
 **Kabuller**
-- ρs, hs, Sf, Df ve vücut ağırlığı (varsayılan 50 kg, daha temkinli) proje kabulüdür; formdaki varsayılan sayılar yalnız örnektir. Df ve X/R girilmezse Df = 1 alınır (uyarı verilir).
+- ρs, hs, Sf, Df ve vücut ağırlığı (varsayılan 50 kg, daha temkinli) proje kabulüdür; formdaki varsayılan sayılar yalnız örnektir. Df ve X/R girilmezse Df = 1 alınır (uyarı verilir); asimetri payının en büyük değeriyle (√3) de sağlanmayan ölçütün yanına pencerede ve raporda "UYGUN" değil "Kontrol edilemedi" yazılır.
 - Dx ≠ Dy ise Em ve Es her iki aralıkla hesaplanır, büyük (elverişsiz) olan alınır (proje kabulü; denklemler eşit aralık varsayar).
 - D modunda iletken sayısı, gerçek aralık ≤ D olacak şekilde yukarı yuvarlanır.
 

@@ -292,6 +292,6 @@ registerReportSection((D, ctx = {}) => {
   ], 8.5, 34);
   D.table([{ t: tOut('Bara'), w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: tOut('Belirleyici mod'), w: 31 }],
     R.buses.filter((b) => b.energizedIn.length).map((b) => [b.name, b.infinite && b.Ik3max == null ? tOut('kaynak verisi yok') : lim(b, f(b.Ik3max)), lim(b, f(b.ipmax)), lim(b, f(b.Ik1max)), lim(b, f(b.Ik3min)), lim(b, f(b.Ik1min, 3)), `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`]), { pt: 7.2 });
-  for (const i of R.issues.filter((x) => x.severity === 'unchecked').slice(0, 20)) D.para(`${tOut('Kontrol edilemedi')}: ${toOut(i.text)}`, 7.8);
+  for (const i of R.issues.filter((x) => x.severity === 'unchecked')) D.para(`${tOut('Kontrol edilemedi')}: ${toOut(i.text)}`, 7.8);
   for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(tOut('Kısa devre: {text}', { text: toOut(i.text) }));
 });

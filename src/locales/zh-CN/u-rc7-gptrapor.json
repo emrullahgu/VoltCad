@@ -1,0 +1,6 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "估算不完整：部分工程量未能获取，金额并非最终值。",
+  "Eklenti metraj bölümü alınamadı: {msg}": "未能获取扩展的工程量部分：{msg}",
+  "Pano dağılımı": "按配电箱分配",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "热计算使用各行未舍入的合计：P = {P} W。"
+}

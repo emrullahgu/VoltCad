@@ -1,0 +1,6 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "견적이 불완전합니다: 물량 일부를 가져오지 못해 금액이 확정값이 아닙니다.",
+  "Eklenti metraj bölümü alınamadı: {msg}": "추가 기능의 물량 항목을 가져오지 못했습니다: {msg}",
+  "Pano dağılımı": "분전반별 배분",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "열 계산에는 반올림하지 않은 행 합계를 사용합니다: P = {P} W."
+}

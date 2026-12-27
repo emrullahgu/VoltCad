@@ -324,7 +324,7 @@ export function ubReport(D, U, M) {
   const buses = [...S.nodes.values()].filter((n) => n.energized && M.nodes.get(n.id)?.kind === 'bus');
   D.table([{ t: tOut('Bara'), w: 26 }, { t: 'Ua V', w: 12, align: 'right' }, { t: 'Ub V', w: 12, align: 'right' }, { t: 'Uc V', w: 12, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }, { t: 'Vn V', w: 12, align: 'right' }],
     buses.map((n) => [n.name, f(n.mag[0], 1), f(n.mag[1], 1), f(n.mag[2], 1), vufCell(n, f, tOut), f(n.VnMag, 2)]), { pt: 7.5 });
-  const brs = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'switch').sort((a, b) => (b.In ?? 0) - (a.In ?? 0)).slice(0, 30);
+  const brs = [...S.branches.values()].filter((b) => !b.deenergized).sort((a, b) => (b.In ?? 0) - (a.In ?? 0));
   if (brs.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'Ia/Ib/Ic A', w: 26, align: 'right' }, { t: 'IN A', w: 12, align: 'right' }, { t: 'P kW', w: 12, align: 'right' }],
     brs.map((b) => [b.name, b.mag.map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2)]), { pt: 7.2 });
   for (const i of U.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: toOut(i.text) }) : i.severity === 'unchecked' ? `${tOut('Kontrol edilemedi')}: ${toOut(i.text)}` : tOut('Uyarı: {v}', { v: toOut(i.text) }), 7.8);

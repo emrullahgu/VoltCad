@@ -167,7 +167,8 @@ Her eşlenmiş kalem için:
 
 ## XLSX, PDF ve Word çıktıları (`src/costreport.js`)
 
-- XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür. Pano dağılımı kuruş dağıtımıyla (en büyük kalan) bulunduğu için değer olarak yazılır.
+- XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür. Pano toplamları da canlıdır: **Pano dağılımı** sayfası her kalemin tutarını miktar payıyla panolara böler, kuruş farkı kalemin bir panosunda kapanır. Miktar ya da fiyat değiştirilince pano toplamları da değişir.
+- Metraj uyarıları (geçersiz katman kuralı, tanımsız pano, birimsiz çizim) CSV, XLSX, PDF ve Word belgelerinde de yazılır. Metrajın bir bölümü alınamadıysa belge keşfin eksik olduğunu belirtir.
 - XLSX'te R sütunu fire payını hesaplar. Fireli tutardan kuruşa yuvarlanmış firesiz tutar çıkarılır. Kategori özeti ve ara toplam bu sütunu toplar.
 - PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz); toplama giren ama birimi uymayan ya da fiyatı başka listeden gelen kalemler "Denetlenecek kalemler" tablosunda.
 - Kalem ve kategori adları Türkçe saklanır (eşleme anahtarı), belgeye çıktı dilinde yazılır; "Ek kalemler" kullanıcı metnidir, çevrilmez.

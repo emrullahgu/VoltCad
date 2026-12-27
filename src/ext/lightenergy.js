@@ -219,7 +219,7 @@ registerLightResultHook((res) => {
   const S = store();
   const rec = lpdFromResult(res, S);
   if (!rec) return;
-  S.results = S.results.filter((x) => x.name !== rec.name).concat(rec).slice(-LIMITS.results);
+  S.results = S.results.filter((x) => x.name !== rec.name).concat(rec);
   save();
   if (rec.lpd != null) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];

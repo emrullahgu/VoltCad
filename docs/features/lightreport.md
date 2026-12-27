@@ -176,7 +176,7 @@ lightEnergy(ctx)  // ilk dolu yanıt
 - Sahte renk görüntüsü yalnız **son** ızgara hesabından (SAHTERENK / lightviz son sonucu) ve adı eşleşen mahal için gömülür;
   her mahal için ayrı alan saklanmaz. Görüntü en uzun kenarda ≤ 640 piksel.
 - Plan hesap çerçevesindedir (UCS döndürülmüşse yerel eksenlerde).
-- Rapor sınırları: 200 mahal, 100 armatür tipi, mahal başına 40 yüzey, 400 acil satırı.
+- Kayıtlı sonuçların tümü rapora girer: mahal, armatür tipi, yüzey, UGR noktası ve acil satırı sayısında sınır yoktur.
 - <!-- geliştirici -->Sahne / DALI tabloları, izolüks eğrileri ve değer ızgarası tablosu bu sürümde rapora alınmaz (ilgili birimlerin elektrik
   raporu bölümleri vardır); eklenti sayfası kancasıyla eklenebilir.<!-- /geliştirici -->
 - Duvar / tavan aydınlık düzeyi (Em,duvar, Em,tavan) profil alanları okunur ama düşey yüzey sonuçları mahal denetimine henüz

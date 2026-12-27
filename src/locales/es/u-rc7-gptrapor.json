@@ -1,0 +1,6 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "Presupuesto incompleto: no se pudo obtener parte de la medición, los importes no son definitivos.",
+  "Eklenti metraj bölümü alınamadı: {msg}": "No se pudo obtener la sección de medición del complemento: {msg}",
+  "Pano dağılımı": "Reparto por cuadro",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "El cálculo térmico usa el total sin redondear de las filas: P = {P} W."
+}

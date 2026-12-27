@@ -664,7 +664,8 @@ export function balancePhases(pn, base = {}) {
 }
 
 /** Korumanın seçildiği akım: tali pano çıkışında en yüklü faz (rapor ve pano penceresiyle aynı) */
-const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
+/** Korumanın seçildiği akım: tali panoda en yüklü faz (cetvel, CSV, rapor ortak) */
+export const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
 /** Besleme %e / Σ%e yalnız hesaplanabildiyse; eksik boyda 0 yazılmaz ('—') */
 export const known = (res, v) => (res?.cumUnk ? null : v);
 const f = (v, d = 2) => (given(v) ? localeNum(+v, numLocale(getOutLang()), d) : '—');

@@ -3,6 +3,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
 import { thermalAnalysis, calcSteps, advice, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
+import { round } from '../report-round.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
 import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { sayi } from '../karar.js';
@@ -273,8 +274,10 @@ export function reportSection(D, ctx = {}) {
     ], 8.5, 40);
     if (a.usePanel) {
       const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleKind === 'manual' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? tOut('dahil değil') : x.eksik ? tOut('girilmedi') : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
-      rows.push({ cells: [tOut('Toplam'), '', '', '', f(a.losses.total, 1)], bold: true });
+      const sum = round(a.losses.rows.reduce((s, x) => s + (x.off || x.eksik ? 0 : round(x.P, 2)), 0)); // yazılan satırların toplamı
+      rows.push({ cells: [tOut('Toplam'), '', '', '', f(sum, 2)], bold: true });
       D.table([{ t: tOut('Kalem'), w: 52 }, { t: 'Ppol W', w: 11, align: 'right' }, { t: 'I A', w: 11, align: 'right' }, { t: 'In A', w: 10, align: 'right' }, { t: 'P W', w: 16, align: 'right' }], rows, { pt: 7.2 });
+      if (sum !== round(a.losses.total)) D.para(tOut('Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.', { P: f(a.losses.total, 2) }), 7.6, { color: '0.3 0.3 0.35' });
       D.para(tOut('Cihaz kaybı P = n·Ppol·(I/In)², I = RDF·Ib (RDF = {rdf}); ana şalter/bara/besleme akımları ks = {ks} ile. İletken/bara P = Σ I²·ρ20·(1 + α(θ − 20))·L/S. * elle girilmiş değer.', { rdf: f(a.losses.rdf, 2), ks: f(a.losses.ks, 2) }), 7.6, { color: '0.3 0.3 0.35' });
     } else D.para(tOut('Toplam güç kaybı P = {P} W (elle girildi).', { P: f(r.P, 1) }), 8.5);
     const rows = [];
