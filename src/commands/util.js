@@ -70,9 +70,8 @@ export function undoLast(ed, hist, label) {
 export const pickType = (ed, p, types) => ed.hitTest(p[0], p[1], ed.tol(8), types ? (it) => types.includes(it.e.type) : null);
 /** Yalnız okunan nesne (teğet, bölünecek eğri, alan, ölçüm): kilitli katmandaki de seçilir — kilit yalnız değişikliği engeller (AutoCAD) */
 export function refPick(ed, p, types) {
-  const f = typeof types === 'function' ? types : types ? (it) => types.includes(it.e.type) : null, hit = (locked) => ed.hitCandidates(p[0], p[1], ed.tol(8), f, locked)[0];
-  const a = hit(false), b = hit(true);
-  return (b && (!a || b.d < a.d) ? b : a)?.id ?? null;
+  const f = typeof types === 'function' ? types : types ? (it) => types.includes(it.e.type) : null, tol = ed.tol(8);
+  return ed.hitTest(p[0], p[1], tol, f) ?? ed.hitCandidates?.(p[0], p[1], tol, f, true)[0]?.id ?? null;
 }
 
 /**

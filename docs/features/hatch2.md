@@ -33,7 +33,7 @@ HATCHEDIT ayrıca:
 | Ad | Tür | Varsayılan | Anlam |
 |---|---|---|---|
 | HPNAME | dizgi | ANSI31 | Varsayılan desen (`SOLID`, `_USER` dahil) |
-| HPSCALE / HPANG | gerçek | 1 / 0 | Desen ölçeği / açısı (derece) |
+| HPSCALE / HPANG | gerçek | 1 / 0 | Desen ölçeği / açısı (derece; geçerli UCS'nin X ekseninden) |
 | HPSPACE / HPDOUBLE | gerçek / tam | 1 / 0 | Kullanıcı tanımlı aralık / çift |
 | HPASSOC | tam | 1 | İlişkili tarama |
 | HPISLANDDETECTION | tam | 1 | 0 Normal, 1 Dış, 2 Yok say |

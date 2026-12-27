@@ -130,7 +130,9 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **MIRROR.** MIRRTEXT 0 ve 1 desteklenir: [duzenleme-secenekleri.md](duzenleme-secenekleri.md) ("Aynada yazı").
 
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve **Değiştir → Dizi** menüsündedir.
-- **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
+- **DIVIDE, MEASURE.** Noktalar yay, elips ve spline'ın tam üstündedir; aralık gerçek eğri uzunluğudur. MEASURE açık nesnede seçime yakın uçtan başlar.
+- **Kilitli katman.** Nesneyi yalnız okuyan tekil seçimler (DIVIDE, MEASURE, CIRCLE teğeti, AREA, MEASUREGEOM, LENGTHEN ölçümü, MATCHPROP kaynağı, dizi yolu) kilitli katmanda da çalışır; seçim kümeleri kilitli nesneyi almaz.
+- **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (değen yaylar tam kapladıkları yay olur; aradaki boşluk ilk yaydan saat yönünün tersine dolar) (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
 - **ALIGN.** Üçüncü nokta çifti yalnız 3B'de anlamlıdır; istem sorulur, nokta kabul edilmez.
 - **Seçim istemi.** Select objects isteminin seçenekleri (W, C, F, WP, CP, ALL, P, L, R, A, U) için bkz. [secim.md](secim.md).

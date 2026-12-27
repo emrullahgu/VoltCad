@@ -1,6 +1,6 @@
 // Ü1.10 — Çizim komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // LINE, PLINE, CIRCLE, ARC, ELLIPSE, RECTANG, POLYGON, SPLINE, XLINE, RAY, POINT, DIVIDE, MEASURE
-import { ocsMatrix, ocsApply, isTiltedOcs } from '../ocs.js';
+import { isTiltedOcs } from '../ocs.js';
 import { getElevation } from '../model3d.js';
 import { t, tc } from '../i18n.js';
 import { uL, uU } from '../units.js';
@@ -742,20 +742,10 @@ export function divideTool(ed, isMeasure) {
     ask(t('Blok nesneyle hizalansın mı?'), { inputKind: 'keyword', keywords: [KW.yes, KW.no], default: 'yes', onKeyword: (id) => { S.align = id === 'yes'; value(false); } });
     return true;
   } });
-  /** Açık nesnenin uçları (MEASURE seçime yakın uçtan başlar) */
-  function endsOf(e) {
-    if (e.type === 'LINE') return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
-    const M = ocsMatrix(e); // aynalı / eğik düzlem: uçlar çizildikleri yerde
-    if (e.type === 'ARC') return [e.startAngle, e.endAngle].map((a) => ocsApply(M, polar([e.center.x, e.center.y], a, e.radius)));
-    if (e.vertices && !(e.flag & 1)) return [e.vertices[0], e.vertices.at(-1)].map((v) => ocsApply(M, [v.x, v.y]));
-    return null;
-  }
   function make(v) {
     const e = ed.doc.items.get(S.id)?.e;
     if (!e) { ed.finishTool(); return true; }
-    const ends = isMeasure ? endsOf(e) : null;
-    const fromEnd = !!ends && dist(S.pick, ends[1]) < dist(S.pick, ends[0]);
-    const r = divideMeasure(e, isMeasure ? { d: v, fromEnd, blocks: ed.doc.blocks } : { n: v, blocks: ed.doc.blocks });
+    const r = divideMeasure(e, isMeasure ? { d: v, from: S.pick, blocks: ed.doc.blocks } : { n: v, blocks: ed.doc.blocks });
     if (r?.tooMany) { msg(ed, t('Parça sayısı 2 ile 32767 arasında olmalı'), true); return true; }
     if (!r || !r.points.length) { msg(ed, t('Nokta üretilemedi'), true); return true; }
     // nokta ve blok nesnenin üstündedir: kot ondan gelir, işaretsiz özelliklere geçerli ELEVATION ayrıca eklenmez
