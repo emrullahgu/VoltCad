@@ -116,9 +116,7 @@ export function makeVisibilityBlock(doc, name, states) {
     const idx = [];
     for (const e of b.entities || []) {
       const c = structuredClone(e);
-      // taban noktasını ortak orijine kaydır
-      for (const k of ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4', 'firstPoint']) if (c[k]) { c[k].x -= bp.x; c[k].y -= bp.y; }
-      if (c.vertices) for (const v of c.vertices) { v.x -= bp.x; v.y -= bp.y; }
+      if (bp.x || bp.y) doc.moveEntity(c, [1, 0, 0, 1, -bp.x || 0, -bp.y || 0]); // taban noktasını ortak orijine kaydır
       idx.push(entities.length); entities.push(c);
     }
     vis.push({ name: stName, idx });
@@ -139,11 +137,30 @@ export function staticBlockFor(doc, e) {
   const b = doc.blocks.get(e.name);
   if (!b?._vis?.states?.length) return e.name;
   const st = b._vis.states.find((s) => s.name === e._state) || b._vis.states[0];
-  const nm = `${e.name}_${st.name}`.replace(/[^A-Za-z0-9_\-$ÇĞİÖŞÜçğıöşü]/g, '_');
-  // öznitelik tanımları (ATTDEF) her durumda korunur; kaynak değişmiş olabileceğinden her seferinde yenilenir
-  const keep = new Set(st.idx); doc.blocks.set(nm, { name: nm, basePoint: b.basePoint, entities: b.entities.filter((x, i) => keep.has(i) || x.type === 'ATTDEF'), _derived: true });
+  const nm = staticStateName(doc, b, e.name, st.name);
+  // hiçbir duruma ait olmayan öznitelik tanımı (ATTDEF) her durumda korunur; kaynak değişmiş olabileceğinden her seferinde yenilenir
+  const keep = new Set(st.idx), any = new Set(b._vis.states.flatMap((s) => s.idx)); doc.blocks.set(nm, { ...stateBlockProps(b), name: nm, basePoint: b.basePoint, entities: b.entities.filter((x, i) => keep.has(i) || (x.type === 'ATTDEF' && !any.has(i))), _derived: true, _dynOf: { block: e.name, state: st.name, at: b._vis.states.indexOf(st) } });
   return nm;
 }
+/** Durum bloğuna ve geri kurulan dinamik bloğa taşınan tanım özellikleri */
+export function stateBlockProps(b) { const o = {}; for (const k of ['units', 'explodable', 'scaleUniform', 'description', 'annotative']) if (b?.[k] !== undefined) o[k] = b[k]; return o; }
+const stateNames = new WeakMap(); // dinamik blok → Map(durum → durum bloğunun adı)
+/** Durum bloğunun adı: AD_DURUM. Ad başka bir bloğunsa (kullanıcının bloğu ya da adı aynı yazılan başka durum) sonuna _2, _3… eklenir; o blok ezilmez */
+function staticStateName(doc, b, block, state) {
+  const mine = (x) => !!x?._derived && (!x._dynOf || (x._dynOf.block === block && x._dynOf.state === state));
+  const memo = stateNames.get(b) || stateNames.set(b, new Map()).get(b), last = memo.get(state);
+  if (last && mine(doc.blocks.get(last))) return last;
+  const base = `${block}_${state}`.replace(/[^A-Za-z0-9_\-$ÇĞİÖŞÜçğıöşü]/g, '_');
+  let nm = base;
+  if (!mine(doc.blocks.get(nm))) { // blok adları dosyada harf duyarsızdır
+    const names = new Map([...doc.blocks.keys()].map((k) => [k.toUpperCase(), k])), free = (n) => { const k = names.get(n.toUpperCase()); return k === undefined || (k === n && mine(doc.blocks.get(k))); };
+    for (let i = 2; !free(nm); i++) nm = `${base}_${i}`;
+  }
+  memo.set(state, nm);
+  return nm;
+}
+/** Dinamik bloğun bütün durumları için ekleme listesi (yazıcılar: çizimde kullanılmayan durum da dosyaya girer). Yerleşik semboller programdan geri kurulur */
+export const allStateRefs = (doc, name) => (DYNAMIC_SYMBOLS.some((s) => s.name === name) ? [] : (doc.blocks.get(name)?._vis?.states || []).map((s) => ({ type: 'INSERT', name, _state: s.name })));
 
 // ---- d2y/devices ----
 // IEC 60617 tarzı kumanda (çok hatlı) şema sembolleri — VoltCAD'in kendi çizimi (standart grafikleri kopyalanmadı).

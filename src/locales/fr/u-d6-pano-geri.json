@@ -1,0 +1,12 @@
+{
+  "Pano düzenlendi: {name}": "Tableau modifié : {name}",
+  "Katalog kaydı uygulandı: {id}": "Fiche du catalogue appliquée : {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "Interrupteur général {main} A < {I} A : courant d’arrivée en mode d’exploitation « {mode} » (d’après le modèle de réseau ; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "Courant d’arrivée maximal {I} A, en mode d’exploitation « {mode} » (d’après le modèle de réseau ; YUKAKISI). L’interrupteur général et l’alimentation sont vérifiés avec ce courant.",
+  "yükü eksik devreler: {list}": "circuits sans données de charge : {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "données manquantes pour la répartition du courant en marche parallèle : {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "aucun mode d’exploitation avec le couplage ({list}) fermé : dans la fenêtre ISLETMEMODU, cliquez sur « {button} » et enregistrez ; s’il n’est jamais fermé, verrouillez-le dans la fenêtre AGMODELI",
+  "yük akışı çözülemedi": "la répartition des charges n’a pas pu être résolue",
+  "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "Courant d’arrivée dans les modes d’exploitation et interrupteur général non vérifiables : {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Ajoutez le mode d’exploitation dans lequel le couplage est fermé"
+}

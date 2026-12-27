@@ -94,18 +94,45 @@ export function icnBadText(pn, res, nf, t, src = '') {
 }
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
 export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
-export const icnWhy = (why, t) => (why === 'net' ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
-/** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */
-export const loopMissText = (miss, t) => ({
+export const icnWhy = (why, t, res = null) => (why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
+  : t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde "Ik3 kA" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }) : why === 'net' ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
+/** Panoyu besleyen ek kaynakla kesmenin neden denetlenemediği (protection.js altUnproven why): eksik alan, pencere ve düğme adıyla; neden bilinmiyorsa '' */
+function altMissText({ name, why }, t) {
+  const list = why?.list?.join(', '), head = t('ağ modelinde başka kaynak da besliyor [{name}]', { name });
+  const s = {
+    data: () => t('kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, "{tab}" sekmesi, "{group}" tablosu', { list, tab: t('Kaynaklar ve sistem'), group: t('Ek kaynaklar') }),
+    cable: () => t('besleme kablosunun boyu ya da kesiti eksik: {list}', { list }),
+    off: () => t('yalnız bu kaynağın beslediği "{mode}" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun "{box}" kutusunu işaretleyin', { mode: t === tOut ? toOut(why.mode) : why.mode, box: t(' hesaba kat').trim() }),
+    mode: () => t('yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde "{button}" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın', { button: t('Önerilen modları ekle') }),
+    IT: () => t('IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı'),
+  }[why?.k]?.();
+  return s ? `${head}: ${s}` : '';
+}
+/** Ze neden yok ve nereden girilir (yalnız arayüz; çizim ve raporda kısa metin kalır): besleme kablosu eksikse o kablo, yoksa pano alanı ve kaynak penceresi */
+const zeMissText = (res, t) => (t === tOut ? loopMissText('Ze', t) : res?.zeLack ? t('Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}', { pano: res.zeLack.pano, list: [res.zeLack.L ? 'L (m)' : '', res.zeLack.S ? 'S (mm²)' : ''].filter(Boolean).join(', ') || "S_PE, x'" })
+  : t('Ze bilinmiyor; PANO penceresinde "Ze Ω" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }));
+/** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında). alts: 'SRC' için kaynaklar (row.altMiss) */
+export const loopMissText = (miss, t, alts = null) => (miss === 'SRC' && alts?.length ? alts.map((s) => altMissText(s, t) || `${loopMissText('SRC', t)} [${s.name}]`).join('; ') : {
   Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), II: () => t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
   DEV: () => t('cihaz kaydında geçerli açma eğrisi yok'),
   SRC: () => t('ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın'),
   bwX: () => t('bara kanalı X′ değeri girilmedi'),
   TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
-}[miss] || (() => ''))();
+}[miss]?.() ?? '');
 
 /** Ana şalter tek bir devrenin akımından küçük (talep akımından değil) */
 export const mainCircuitText = (res, nf, t) => t('Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})', { main: res.main, I: nf(res.IbMax.I, 1), no: res.IbMax.no });
+const modeName = (s, t) => (t === tOut ? toOut(s) : s); // program adı ("Normal") belgenin diline çevrilir
+/** Ana şalter kendi yüküne yetiyor, ağ modelindeki en elverişsiz işletme moduna yetmiyor (computeProject res.netLoad) */
+export const mainModeText = (res, nf, t) => t('Ana şalter {main} A < {I} A: "{mode}" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)', { main: res.main, I: nf(res.netLoad.I, 1), mode: modeName(res.netLoad.mode, t) });
+/** Ana şalterin panonun kendi yüküyle değil bir işletme modunun akımıyla seçildiği; yoksa '' */
+export const mainModeNote = (res, nf, t) => (res?.netLoad?.over ? t('En büyük giriş akımı {I} A, "{mode}" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.', { I: nf(res.netLoad.I, 1), mode: modeName(res.netLoad.mode, t) }) : '');
+/** İşletme modu akımının neden yalnız alt sınır olduğu (net/loadflow.js panelNetLoad unk) */
+const netLoadWhy = ({ k, list = [] }, t) => ({
+  load: () => t('yükü eksik devreler: {list}', { list: list.join(', ') }),
+  share: () => t('paralel çalışmada akım paylaşımı için eksik veri: {list}', { list: list.join(', ') }),
+  mode: () => t('kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde "{button}" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin', { list: list.join(', '), button: t('Önerilen modları ekle') }),
+}[k] || (() => t('yük akışı çözülemedi')))();
 /** Ana şalter en büyük çıkış korumasından küçük: o devre tam yüklenince önce ana şalter açar */
 export const mainCbText = (res, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: res.main, In: res.warnMainCb.In, no: res.warnMainCb.no });
 /** Kullanılan topraklama sistemlerinin otomatik kesme kuralları (rapor ve pano penceresi) */
@@ -159,12 +186,12 @@ export function iiAssumedText(pn, res, nf, t) {
  */
 export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const out = [], f = pn.feeder || {};
-  const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);
+  const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0, res.netLoad?.I || 0);
   const root = !pn.parent || res.rootFeed !== false;
   const veri = panelDataProblem(pn, root, !!res.demand && !res.demand.useKs);
   if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç denetlenemedi: {liste}', { liste: veri }) });
-  if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
-  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
+  if (Ineed > 0 && !res.main && !res.noU) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
+  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'mode' ? mainModeText(res, nf, t) : res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
@@ -180,10 +207,17 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));
     else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
+    else if (res.netLoad?.unk.length) {
+      add('PNL.LOADUNK', t('İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}', { list: res.netLoad.unk.map((u) => netLoadWhy(u, t)).join('; ') }));
+      if (res.netLoad.unk.some((u) => u.k === 'mode')) out.at(-1).noMode = true;
+    }
     const by = new Map();
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
-    if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${loopMissText(k, t)}${k === 'SRC' && res.altSrc ? ` [${res.altSrc.join(', ')}]` : ''}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
-    if (icn.ok == null) add('PNL.ICNUNK', icnWhy(icn.why, t));
+    if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${k === 'Ze' ? zeMissText(res, t) : loopMissText(k, t, res.altMiss)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
+    // nedeni yalnız ek kaynak olan bulguda giderme yolu ağ penceresidir (rules/panel.js)
+    const alt0 = by.size === 1 && by.has('SRC') ? res.altMiss?.find((x) => x.why)?.why.k : null;
+    if (['data', 'off', 'mode'].includes(alt0)) out.at(-1).alt = alt0;
+    if (icn.ok == null) add('PNL.ICNUNK', icnWhy(icn.why, t, res));
     if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
   }
   if (!root) return out;

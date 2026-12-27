@@ -3,17 +3,18 @@
 //
 // Bir panoyla gelen veri: cetveli (pano nesnesi), project.ext.<bölüm>.panels[ad], pano / devre kimliğiyle tutulan hesap ayarları (P:ad, C:ad/no…) ve
 // ağ modelindeki kayıtları (şalter, hat, faz bağlantısı, bara, panoya bağlı kaynak ve kuplaj). Hakediş geçmişi ve proje geneli ayarlar alınmaz.
-import { put, HISTORY, EXT_FIELDS, NET_FIELDS, panelOwner, deletePanel } from './panelkeys.js';
+import { put, panelStep, HISTORY, EXT_FIELDS, NET_FIELDS, panelOwner, deletePanel } from './panelkeys.js';
 import { comparePanels, panelList } from './compare.js';
 import { panelTopology, splitCircuitKey } from './netgraph.js';
 import { normalizeNet, isEmptyNet } from './net/model.js';
 import { getAttr } from './electrical.js';
 import { t } from './i18n.js';
+import { sameData } from './safeobj.js';
 
 const isObj = (o) => o != null && typeof o === 'object';
 const isMap = (o) => isObj(o) && !Array.isArray(o) && !ArrayBuffer.isView(o);
 const clone = (v) => (v === undefined ? undefined : structuredClone(v));
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const same = sameData;
 const RESULTS = new Set(['last', 'runs']); // saklanan hesap sonucu: ayar değildir
 const NAME_FIELD = new Set(['name']);
 
@@ -183,10 +184,11 @@ export function takePanels(P, net, other, otherNet, names, { exact = false, doc 
   const cur = P.list[P.cur || 0]?.name;
   P.ext ||= {};
   const plans = ['ext', 'net'].map((k) => [k, plan(mine(S.have[k]), mine(S.want[k]), S.b[k], exact)]);
+  if (!exact) P.list.forEach((p, i) => { if (set.has(p.name)) P.list[i] = { ...p }; }); // geri almanın sakladığı nesneye silinen üst panonun bağlaması yazılmaz
   for (const n of names) if (inSrc(n) < 0) { const i = P.list.findIndex((p) => p.name === n); if (i >= 0) { if (exact) P.list.splice(i, 1); else deletePanel(P, P.list[i], net); } }
   for (const n of names.filter((x) => inSrc(x) >= 0).sort((a, b) => inSrc(a) - inSrc(b))) {
-    const p = clone(src[inSrc(n)]), i = P.list.findIndex((x) => x.name === n), at = exact ? src[inSrc(n)]._at : null;
-    if (exact) delete p._at; else if (p.uid && P.list.some((x) => x.name !== n && x.uid === p.uid)) delete p.uid; // karşıda yeniden adlandırılmış pano: iki pano aynı kimliği taşımaz
+    const p = exact ? src[inSrc(n)] : clone(src[inSrc(n)]), i = P.list.findIndex((x) => x.name === n), at = exact ? other.at.get(n) : null;
+    if (!exact && p.uid && P.list.some((x) => x.name !== n && x.uid === p.uid)) delete p.uid; // karşıda yeniden adlandırılmış pano: iki pano aynı kimliği taşımaz
     if (i >= 0) P.list[i] = p; else P.list.splice(at ?? P.list.length, 0, p);
   }
   if (P.cur !== undefined) P.cur = Math.max(0, P.list.findIndex((p) => p.name === cur)); // gösterilen pano sırası değil, adıyla korunur
@@ -239,10 +241,13 @@ export function commitTakenPanels({ project, doc, active = doc, other, otherNet,
   const snap = () => { // yalnız bu panoların kayıtlarını taşıyan bölümler
     const P = project(), S = sides(P, doc.net, other, otherNet, { known });
     for (const e of [...S.have.ext, ...S.want.ext]) if (e.owners.some((n) => names.includes(n))) secs.add(e.path[0]); // bir kez girilen bölüm sonraki anlık görüntülerde de bulunur
-    return { list: P.list.map((p, i) => (names.includes(p.name) ? { ...clone(p), _at: i } : null)).filter(Boolean), ext: Object.fromEntries(Object.entries(P.ext || {}).filter(([k]) => secs.has(k)).map(([k, v]) => [k, clone(v)])), net: clone(doc.net ?? null) };
+    // panolar nesnenin kendisidir (aktarım onları projeden çıkarır): önceki adımların geri alması aynı pano ve devre nesnesini bulur
+    const L = P.list.filter((p) => names.includes(p.name));
+    return { list: L, at: new Map(L.map((p) => [p.name, P.list.indexOf(p)])), ext: Object.fromEntries(Object.entries(P.ext || {}).filter(([k]) => secs.has(k)).map(([k, v]) => [k, clone(v)])), net: clone(doc.net ?? null) };
   };
   const rest = () => project().list.filter((p) => !names.includes(p.name));
   let saved = snap();
+  const clean = !doc.dirty;
   const was = new Map(rest().map((p) => [p, Object.fromEntries(LINK.filter((k) => Object.hasOwn(p, k)).map((k) => [k, p[k]]))]));
   const r = takePanels(project(), doc.net ?? null, other, otherNet, names, { doc });
   doc.net = r.net; doc.dirty = true;
@@ -255,6 +260,6 @@ export function commitTakenPanels({ project, doc, active = doc, other, otherNet,
     saved = now; save();
   };
   let undone = false;
-  active.commit(t('Pano al: {list}', { list: names.join(', ') }), [], { undo: () => { undone = true; swap('b', 'a'); }, redo: () => swap('a', 'b'), journal: { cmd: 'COMPARE' } });
+  panelStep(active, t('Pano al: {list}', { list: names.join(', ') }), [], { undo: () => { undone = true; swap('b', 'a'); }, redo: () => swap('a', 'b'), journal: { cmd: 'COMPARE' } }, clean);
   return { notes: r.notes, vetoed: undone };
 }

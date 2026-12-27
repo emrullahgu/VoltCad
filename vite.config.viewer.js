@@ -22,7 +22,7 @@ import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
 import { viewerLocales } from './tools/viewer-locales.mjs';
-import { rewriteExtGlob, dropElReport, orphanWorkers, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
+import { rewriteExtGlob, dropElReport, dropPanelUi, orphanWorkers, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, removeGlobalFallback, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
 import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
@@ -64,9 +64,9 @@ function noSolver() {
   };
 }
 
-/** Derlemedeki kaynak değişiklikleri (dil süzgeci de aynısını görür): eklenti glob'u ve elektrik hesap raporu. */
+/** Derlemedeki kaynak değişiklikleri (dil süzgeci de aynısını görür): eklenti glob'u, elektrik hesap raporu, pano ve metraj pencereleri. */
 export function viewerSource(code, file) {
-  return file === MAIN ? rewriteExtGlob(dropElReport(code)) : code;
+  return file === MAIN ? rewriteExtGlob(dropPanelUi(dropElReport(code))) : code;
 }
 
 /** Başvurulmayan işçi dosyaları çevrimdışı plandan ÖNCE silinir (ör. ışınırlık işçisi: hesap görüntüleyicide yok). */

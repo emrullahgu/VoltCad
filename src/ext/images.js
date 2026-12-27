@@ -208,12 +208,12 @@ export function selectImages(rec) {
 export function relinkPaths(doc, path) {
   const map = new Map(), st = rasterState(doc.blocks), norm = (s) => s.replace(/^\.[\\/]/, '').replace(/\//g, '\\');
   for (const r of imageList(doc)) {
-    if (!r.found || r.st !== 'ok' || pathKind(r.path) !== 'rel') continue;
+    if (r.own || !r.found || r.st !== 'ok' || pathKind(r.path) !== 'rel') continue;
     const np = makeStoredPath(r.found, path, 'relative');
     if (!np || norm(np) === norm(r.path)) continue;
     map.set(r.path, np);
     for (const [k, f] of [...st.files]) { // PDF'te sayfa başına bir kayıt
-      if (f.path !== r.path) continue;
+      if (f.own || f.path !== r.path) continue;
       const nk = np + k.slice(r.path.length);
       if (!st.files.has(nk)) { st.files.delete(k); f.path = np; st.files.set(nk, f); }
     }

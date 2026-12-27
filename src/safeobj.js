@@ -24,6 +24,10 @@ export function dict(o) {
 /** Yalnız kendi alanı (kalıtılan Object.prototype üyeleri değil) */
 export const own = (o, k) => (o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 
+/** Kaydedilen veri aynı mı: anahtar sırası sayılmaz (silinip geri konan kayıt sona eklenir), dizi sırası sayılır; undefined alan yok sayılır */
+const byKey = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((q) => [q, v[q]])) : v);
+export const sameData = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(a, byKey) === JSON.stringify(b, byKey);
+
 /** JSON.parse canlandırıcısı: "__proto__" anahtarını atar (iç içe her düzeyde). Başka canlandırıcıyla zincirlenebilir. */
 export function protoSafeReviver(next = null) {
   return function reviver(k, v) {

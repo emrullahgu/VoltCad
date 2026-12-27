@@ -18,6 +18,7 @@ import { symbolInfo, ensureAttdefs, ATTR_TAGS, getAttr, circuitKey } from '../el
 import { refreshAutoDesc } from '../autocircuit.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
+import { settleImage } from '../xref.js';
 import { noteErased } from '../oops.js';
 import { isReviewActive } from './review.js';
 import * as C from './contentsrc.js';
@@ -194,6 +195,7 @@ registerTool('ncopy', (ed) => {
     const tol = ed.tol(8), id = ed.hitTest(p[0], p[1], tol), e = ed.doc.items.get(id)?.e;
     const n = !e ? null : e.type === 'INSERT' ? nestedAt(ed.doc, e, p[0], p[1], tol) : structuredClone(e);
     if (!n) { msg(ed, t('Bu noktada nesne yok'), true); return; }
+    if (n._idef) n._idef = settleImage(n)._idef; // dış referanstaki resmin yolu o dosyanın klasörüne göredir
     delete n.handle; delete n.uid;
     if (got.some((x) => JSON.stringify(x) === JSON.stringify(n))) return; // aynı nesne ikinci kez seçildi
     got.push(n); msg(ed, tn('{n} nesne seçildi', got.length));

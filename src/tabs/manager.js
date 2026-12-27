@@ -45,6 +45,8 @@ export function createTabs(o) {
   // fresh: NEW ile açılmış, hiç kaydedilmemiş çizim. "Yeni çizim.dxf" bir dosya değildir: projesi o adla saklanmaz, değişikliği sorulur
   const keysOf = (tab) => (tab.fresh || !store ? [] : projectKeys(info(tab)));
   const blank = (tab) => !info(tab).name && !tab.doc.items.size && !tab.doc.dirty;
+  /** Başlangıç ekranında yalnız pano girildi (geri alma adımı oluşsa da çizim yoktur): belge boş kalır, panolar yeni çizime geçer */
+  const onlyPanels = (tab) => { const d = tab.doc, L = [...d.undoStack, ...d.redoStack]; return tabs.length === 1 && !info(tab).name && !d.items.size && !d.net && !tab.projFull && L.length > 0 && L.every((op) => op.hooks?.pano); };
   const isBlank = () => tabs.length === 1 && blank(active);
   const visible = () => (isBlank() ? [] : tabs);
   const byPath = (p) => { const k = pathKey(p); return k ? tabs.find((x) => { const i = info(x); return pathKey(i.filePath) === k || pathKey(i.savePath) === k; }) || null : null; };
@@ -390,6 +392,7 @@ export function createTabs(o) {
   function onDoc(kind, inf) {
     if (inf?.switch) return;
     active.rev++; undrop([active]);
+    if (kind === 'change' && active.doc.dirty && onlyPanels(active)) { active.doc.dirty = false; core.titleChanged?.(); }
     if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); if (!x.doc.dirty) rememberStart(x.doc); markCarried(x); keepProject(); checkMemory(); changed('open'); }, 0); }
   }
   function background(doc, kind) {

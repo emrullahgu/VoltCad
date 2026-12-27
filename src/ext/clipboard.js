@@ -15,8 +15,9 @@ import { translate, apply, tess } from '../geometry.js';
 import { isMod, isModClick, isSecondaryClick } from '../platform.js';
 import { t, tn } from '../i18n.js';
 import { vpBox } from '../layout/vp.js'; // r6-pafta
-import { CLIP_MIME, buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText } from '../clipboard/clip.js';
+import { CLIP_MIME, buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText, noteSources, rebaseSources } from '../clipboard/clip.js';
 import { forView } from '../infline.js'; // XLINE / RAY
+import { rasterState } from '../raster/state.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 const S = {
@@ -70,10 +71,13 @@ function fromText(text) {
 }
 
 // ------------------------------------------------------------------ kopyala / kes
+/** Açık çizimin yolu (masaüstü): göreli dış referans ve resim yolları buna göredir */
+const drawingPath = () => { const a = getHost()?.app; return a?.savePath || a?.filePath || null; };
 /** Nesneleri panoya koyar; kopyalanan nesne sayısı (0: olmadı) */
 function copyIds(ed, ids, base = null) {
   const clip = buildClip(ed.doc, ids, { base, name: getHost()?.doc?.name ?? ed.doc.name });
   if (!clip) return 0;
+  noteSources(clip, drawingPath(), (p) => [...rasterState(ed.doc.blocks).files.values()].find((r) => r.path === p && !r.own && r.st === 'ok')?.found);
   const { text, full } = encodeClip(clip);
   S.mem = clip;
   if (!writeSystem(text)) { if (HAS_DOM) warnLocal(); } else if (!full) ed.app.message(t('Seçim çok büyük: yalnız bu pencerede yapıştırılabilir'), true);
@@ -166,7 +170,7 @@ function pasteTool(ed, kind) {
 
   function prepare() {
     planDoc = ed.doc;
-    if (got.clip) { plan = planPaste(planDoc, got.clip); base = plan.base; prims = kind === 'orig' ? null : primsOf(planDoc, plan.ents, plan.blocks); return; }
+    if (got.clip) { plan = planPaste(planDoc, rebaseSources(got.clip, drawingPath())); base = plan.base; prims = kind === 'orig' ? null : primsOf(planDoc, plan.ents, plan.blocks); return; }
     plan = { ents: [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: ed.defaultTextHeight(), rectWidth: 0, attachmentPoint: 1, text: plainToMText(got.text), rotation: ed.ucs?.a || 0, styleName: currentTextStyle(planDoc), lineSpacing: 1 }] };
     prims = primsOf(planDoc, plan.ents);
   }

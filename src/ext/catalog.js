@@ -23,6 +23,7 @@ import {
 } from '../catalog.js';
 import { readCatalogFile, readXlsx, mapRows, guessMapping, catalogCsv, TARGET_FIELDS } from '../catalog-import.js';
 import { setDeviceCatalog } from '../selectivity.js';
+import { fieldEdits } from '../panelkeys.js';
 import { t, tc, numLocale, tOut, fmtNum } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 
@@ -254,6 +255,9 @@ export function placeSelected(ed, id = S.sel) {
   return true;
 }
 
+/** Katalogdan panoya yazılan alanlar tek geri alma adımıdır; projeye gömülen kayıt kalır */
+const panelEdits = (H) => fieldEdits({ project: () => H.project?.(), doc: H.modelDoc || null, save: saveProject });
+
 /** Projeye uygulama: hedef {type:'source'} | {type:'main', panel} | {type:'feeder', panel} | {type:'circuit', panel, index, part:'device'|'cable'} */
 export function applyToProject(id, target) {
   const H = getHost();
@@ -262,7 +266,7 @@ export function applyToProject(id, target) {
   if (!P || !rec) throw new Error(rec ? t('Pano projesi yok') : t('Katalogda yok: {id}', { id }));
   const pn = target.panel != null ? P.list.find((p) => p.name === target.panel) : null;
   if (target.panel != null && !pn) throw new Error(t('Pano yok: {panel}', { panel: target.panel }));
-  const ch = [], warnings = [];
+  const ch = [], warnings = [], edits = panelEdits(H);
   if (target.type === 'source') { P.source = P.source || { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 }; applyTransformer(P.source, rec, ch); }
   else if (target.type === 'main') applyMainDevice(pn, rec, {}, ch);
   else if (target.type === 'feeder') { pn.feeder = pn.feeder || {}; applyCable(pn.feeder, rec, { phase: '3F', where: t('Pano {name} besleme', { name: pn.name }) }, ch); }
@@ -274,6 +278,7 @@ export function applyToProject(id, target) {
   } else throw new Error(t('Bilinmeyen hedef'));
   S.store.embed(id);
   saveProject();
+  edits.commit(t('Katalog kaydı uygulandı: {id}', { id }));
   ch.warnings = warnings; // uyumsuzluk uyarıları (ör. kutup sayısı – devre fazı)
   return ch;
 }
@@ -284,10 +289,10 @@ export function syncAll() {
   const P = H?.project?.();
   if (!P) return { changes: [], missing: [], warnings: [], text: t('Pano projesi yok') };
   syncProjectLayer();
-  const r = syncProject(P, (id) => S.store.get(id));
+  const edits = panelEdits(H), r = syncProject(P, (id) => S.store.get(id));
   for (const id of r.used) S.store.embed(id);
   const insMissing = modelInserts().filter((e) => !S.store.get(e.catalogId)).length;
-  if (r.changes.length) saveProject();
+  if (r.changes.length) { saveProject(); edits.commit(t('Katalog değerlerini projeye uygula — CATSYNC')); }
   const text = t('Katalog eşitleme: {length} alan güncellendi{v}{v2}{v3}', { length: r.changes.length, v: r.missing.length ? t(', {length} başvuru katalogda yok', { length: r.missing.length }) : '', v2: insMissing ? t(', {insMissing} sembolün kaydı yok', { insMissing }) : '', v3: r.warnings.length ? t(', {length} uyarı ({v})', { length: r.warnings.length, v: r.warnings.map((w) => w.msg).join('; ') }) : '' });
   return { ...r, insMissing, text };
 }

@@ -256,7 +256,7 @@ function ambientOf(pn, row = null) {
  * @param {object} st kayıp durumu (fillDefaults)
  * @param {object} opts {source: {Sr, Pk, P0, Ur}, currentOf(kind, pn, row) → number | number[] | null,
  *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü),
- *   transformers: [{name, S: kVA, Sr, Pk, P0}] (yük akışından, proje trafosu dışındakiler)}
+ *   transformers: [{name, S: kVA, Sr, Pk, P0, backup}] (yük akışından, proje trafosu dışındakiler)}
  */
 export function networkLosses(list, resMap, st = {}, opts = {}) {
   fillDefaults(st);
@@ -391,7 +391,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       if (l.beta > 1 + 1e-9) warnings.push(t('{name}: trafo yüklenmesi β = %{pct} > %100', { name: x.name, pct: fmtU(l.beta * 100, 0) }));
       return { name: x.name, Sr: +x.Sr, S: +x.S, beta: l.beta, P0: l.P0, Pload: l.Pload, P: l.P, E: e0 + ek, cost: isFinite(price) ? (e0 + ek) * price : null };
     });
-    opts = { ...opts, extraSources: (opts.extraSources || 0) - trafo.others.length };
+    opts = { ...opts, extraSources: (opts.extraSources || 0) - (opts.transformers || []).filter((x) => full(x) && !x.backup).length };
     if (opts.extraSources > 0) warnings.push(t('Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur', { n: opts.extraSources }));
     if (tl.beta > 1 + 1e-9) warnings.push(t('Trafo yüklenmesi β = %{pct} > %100', { pct: fmtU(tl.beta * 100, 0) }));
   }

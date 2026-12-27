@@ -30,13 +30,14 @@ test('numara değişince açık ve kilitli şalter, hat tanımı ve faz bağlant
   doc.redo(); assert.equal(project.list[0].circuits[0].no, '15'); assert.deepEqual(doc.net, sonra);
 });
 
-test('yer değiştirme (1 ↔ 2): her devre kendi şalterini korur; ağda kaydı olmayan numara geri alma adımı üretmez', async () => {
+test('yer değiştirme (1 ↔ 2): her devre kendi şalterini korur; ağda kaydı olmayan numara da tek adımda geri alınır', async () => {
   const project = proje(), doc = agli(), H = await ui(project, doc), a = no(H, '1'), b = no(H, '2');
   yaz(a, '2', 'input'); yaz(a, '2'); yaz(b, '1', 'input'); yaz(b, '1');
   assert.deepEqual(acik(project, doc), ['B:AP/2']);
   const n = doc.undoStack?.length; doc.net.switches = {};
   doc.net = emptyNet(); yaz(no(H, '11'), '12', 'input'); yaz(no(H, '12'), '12');
-  assert.equal(project.list[0].circuits[2].no, '12'); assert.equal(doc.undoStack?.length, n);
+  assert.equal(project.list[0].circuits[2].no, '12'); assert.equal(doc.undoStack?.length, n + 1);
+  doc.undo(); assert.deepEqual(project.list[0].circuits.map((c) => c.no), ['2', '1', '11']); doc.redo(); assert.equal(project.list[0].circuits[2].no, '12');
 });
 
 test('VERITABLO: numara değişikliği ağ modelini de taşır, geri al / yinele birlikte', () => {
@@ -57,7 +58,9 @@ test('SEMAURET seçimi (sürücü) devresiyle taşınır; silinen devreninki yen
   doc.undo(); assert.deepEqual(oku(), ov); assert.equal(project.list[0].circuits[0].no, '1'); doc.redo(); assert.ok(oku()['AP/15']);
   const n = doc.undoStack.length;
   H.form.querySelectorAll('button').filter((x) => x.textContent === '×')[0].click(); await bekle();
-  assert.deepEqual(oku(), { 'AP/11': { start: 'dol' } }); assert.equal(doc.undoStack.length, n);
+  // devre silme artık kendisi bir geri alma adımıdır: geri alınca satır da numarasıyla döner
+  assert.deepEqual(oku(), { 'AP/11': { start: 'dol' } }); assert.equal(doc.undoStack.length, n + 1);
+  doc.undo(); assert.equal(project.list[0].circuits[0].no, '15'); assert.deepEqual(oku(), { 'AP/15': { start: 'vfd' }, 'AP/11': { start: 'dol' } });
 });
 
 test('daha eski bir ağ düzenlemesi geri alınırken pano adı da önce geri döner', () => {
@@ -95,4 +98,20 @@ test('PANO penceresinde düzenleme çizimi değiştirmese de kural denetimini ba
     runCheck({ quiet: true }); assert.equal(R.stale, false);
     setSysvar('RULELIVE', 1); cancelSchedule(); project.list[0].circuits[0].P = 30; assert.equal(registry.rulesProject(), true, 'canlı kip: yeniden denetim planlanır');
   } finally { cancelSchedule(); setSysvar('RULELIVE', live); cancelSchedule(); R.everRun = false; }
+});
+
+test('"AP/2" adlı bir pano varken de AP\'nin 2. devresinin şalteri devresiyle taşınır; AP/2 panosununkiler kalır', () => {
+  const project = proje(); project.list.push({ ...newPanel(), name: 'AP/2', parent: 'AP', circuits: [] });
+  const net = { ...emptyNet(), switches: { 'B:AP/2': { normal: 'open' }, 'B:AP/2/1': { normal: 'open' }, 'P:AP/2': {} } };
+  assert.deepEqual(Object.keys(renumberCircuitData(project, 'AP', new Map([['2', '7']]), net).switches).sort(), ['B:AP/2/1', 'B:AP/7', 'P:AP/2']);
+});
+
+test('3B tavada devreye elle girilen kablo çapı numarayla taşınır; geri alma arada girilen çapı düşürmez', async () => {
+  const project = proje(), doc = agli(), H = await ui(project, doc);
+  doc._tray3d = { settings: {}, unitMm: 1, sel: { 'AP/1': { od: 31 } } };
+  yaz(no(H, '1'), '15', 'input'); yaz(no(H, '15'), '15');
+  assert.deepEqual(doc._tray3d.sel, { 'AP/15': { od: 31 } });
+  doc._tray3d.sel['AP/2'] = { od: 22 };
+  doc.undo(); assert.deepEqual(doc._tray3d.sel, { 'AP/1': { od: 31 }, 'AP/2': { od: 22 } });
+  doc.redo(); assert.deepEqual(doc._tray3d.sel, { 'AP/15': { od: 31 }, 'AP/2': { od: 22 } });
 });
