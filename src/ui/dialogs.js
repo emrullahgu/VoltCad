@@ -36,8 +36,8 @@ export function createDialogs(h, getDlg, onFail = null) {
       form.querySelector('[autofocus]')?.focus();
     });
   }
-  /** Açık bir pencerenin içinden sorulursa (istasyonu sil, LISP alert…) o pencere, yazılanlarla birlikte yanıttan sonra geri gelir */
-  function confirmDialog(title, text, ok = t('Tamam')) {
+  /** alt: üçüncü seçeneğin düğmesi; seçilirse yanıt 'alt'. Açık bir pencerenin içinden sorulursa (istasyonu sil, LISP alert…) o pencere, yazılanlarla birlikte yanıttan sonra geri gelir */
+  function confirmDialog(title, text, ok = t('Tamam'), alt = '') {
     const dlg = getDlg(), kids = dlg.open ? [...(dlg.childNodes || [])] : [], { onclose, oncancel } = dlg, act = kids.length ? document.activeElement : null;
     for (const k of kids) k._held = true;
     const back = () => {
@@ -51,8 +51,9 @@ export function createDialogs(h, getDlg, onFail = null) {
     return openDlg((f, resolve, close) => {
       f.append(h('h2', {}, title), h('p', { class: 'muted' }, text), h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
+        alt ? h('button', { class: 'btn', type: 'button', onclick: () => { resolve('alt'); close(); } }, alt) : '',
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(true); close(); } }, ok)));
-    }).then((v) => { back(); return !!v; });
+    }).then((v) => { back(); return v === 'alt' ? v : !!v; });
   }
   return { openDlg, confirmDialog };
 }

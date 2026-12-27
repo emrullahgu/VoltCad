@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "Luminárias antigas a remover: {n}, junto com o texto de resumo. Se ambos forem mantidos, o quantitativo e a potência do circuito contam os dois.",
+  " — kaldırılan eski armatür: {n}": " — luminárias antigas removidas: {n}",
+  "Silinmeyecekler: {list}": "Não serão excluídos: {list}",
+  "Bu odada önceki AYD yerleşimi var": "Este ambiente já tem uma distribuição AYD",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: os itens mantidos da distribuição anterior são contados no quantitativo junto com os novos: {list}",
+  "devreye atanmış: {v}": "atribuída ao circuito: {v}",
+  "tipi değiştirilmiş": "tipo alterado",
+  "yeri değiştirilmiş": "movida",
+  "verisi değiştirilmiş": "dados alterados",
+  "değişip değişmediği bilinmiyor": "não se sabe se foi alterada",
+  "özet yazısı": "texto de resumo",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "Comprimento do cabo CA não informado: a seção automática de {S} mm² foi escolhida apenas pela corrente",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "Seção CA de {S} mm² escolhida pela corrente: nem {max} mm² atende ao limite de queda de tensão de {lim}%",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "Seção CA de {S} mm²: definida pela queda de tensão ({Si} mm² bastariam para a corrente, ΔU {vd}% > {lim}%)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "Seção CA de {S} mm²: definida pela corrente (o limite de queda de tensão também é atendido)"
+}

@@ -1047,9 +1047,18 @@ app.lightDialog = (ring) => {
         h('div', {}, 'Ē = ', h('span', { class: res.Eavg >= st.E ? 'ok' : 'bad' }, `${fmt(res.Eavg, 0)} lx`), t('   aralık {sxm} × {sym} m (aralık/hm = {max})', { sxm: fmt(res.sxm, 2), sym: fmt(res.sym, 2), max: fmt(Math.max(res.sxm, res.sym) / res.hm, 2) })),
         h('div', {}, t('Toplam güç {Ptot} W   {wpm2} W/m²   {wpm2_100lx} W/m²/100 lx', { Ptot: res.Ptot == null ? '—' : fmt(res.Ptot, 0), wpm2: res.wpm2 == null ? '—' : fmt(res.wpm2, 2), wpm2_100lx: res.wpm2_100lx == null ? '—' : fmt(res.wpm2_100lx, 2) })));
     }
-    const place = () => {
+    const place = async () => {
       if (!res?.points.length) { toast(res?.errors?.[0] || t('Hesap yapılamadı — armatür yerleştirilemez.'), true); return; }
       if (!(st.size > 0)) { toast(t('Sembol boyu > 0 olmalı'), true); return; }
+      const target = doc, prev = EXT.lightPrev?.(doc, ring);
+      let old = null;
+      if (prev) { // aynı odanın önceki AYD sonucu üst üste kalırsa metraj iki kez sayar
+        const list = [...new Set(prev.kept)].map((k) => { const c = prev.kept.filter((x) => x === k).length; return c > 1 ? `${k} ×${c}` : k; }).join(', ');
+        const keep = prev.kept.length ? t('Silinmeyecekler: {list}', { list }) : '';
+        const a = await confirmDialog(t('Bu odada önceki AYD yerleşimi var'), [t('Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.', { n: prev.n }), keep].filter(Boolean).join(' '), t('Değiştir'), t('İkisini de sakla'));
+        if (!a || doc !== target) return;
+        if (a === true) old = { ...prev, list };
+      }
       ensureSymbolBlock(doc, st.sym);
       const L = 'E-AYDINLATMA';
       if (!doc.layers.has(L)) doc.addLayer(L, '#ffff00');
@@ -1060,10 +1069,11 @@ app.lightDialog = (ring) => {
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       const text = [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P'), [cx, cy] = textSpot(ring, ...textBox(text, th)); // L biçimli odada da odanın içinde
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, text });
-      const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
+      const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents, old?.changes);
       try { EXT.lightLabel?.(doc, ids.at(-1), ids.slice(0, -1), ring, { cmd: 'AYD', name: st.room || t('Oda') }); } catch (err) { console.warn('AYD', err); } // yazının dayandığı armatürler ve oda (staleLabels)
       renderLayers();
-      toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));
+      toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }) + (old ? t(' — kaldırılan eski armatür: {n}', { n: old.n }) : ''));
+      if (old?.list) toast(t('AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}', { list: old.list }), true);
       resolve(true); close();
     };
     f.append(h('h2', {}, t('Aydınlatma hesabı (lümen yöntemi)')), ring.warn ? h('p', { class: 'bad' }, ring.warn) : '', g, out,

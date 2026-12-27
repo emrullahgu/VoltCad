@@ -53,14 +53,14 @@ export function runFingerprint(src, ctx) {
   return [full ? sig(sel) : '', near ? sig(near, ring) : '', ring ? hashStr(ring.join()) : '', src.rm ? hashStr(ctx.rooms().map((r) => `${r.id}:${roomFingerprint(r)}`).sort().join(';')) : ''].join('.');
 }
 
-/** Koşu + stale (bayatlık nedeni) ya da unverified (parmak izi taşımayan eski kayıt). tr: tOut (rapor) ya da t (pencere) */
+/** Koşu + stale (bayatlık nedeni) ya da unverified (parmak izi taşımayan eski kayıt). tr: tOut (rapor) ya da t (pencere). run.areaOnly: yalnız alan denetlenir */
 export function checkRun(run, ctx, tr = tOut) {
   if (!run?.fp || !Array.isArray(run.src?.u)) return { ...run, unverified: true };
   let now;
   try { now = runFingerprint(run.src, ctx()).split('.'); } catch { now = []; }
   const old = String(run.fp).split('.'), S = run.src;
   const why = [
-    (!now[0] || now[0] !== old[0] || now[1] !== old[1]) && (now[2] === old[2] || now[0] !== old[0]) && tr('armatürler değişti'),
+    !run.areaOnly && (!now[0] || now[0] !== old[0] || now[1] !== old[1]) && (now[2] === old[2] || now[0] !== old[0]) && tr('armatürler değişti'),
     (S.r || S.g) && now[2] !== old[2] && tr('hesap alanı değişti'),
     S.rm && now[3] !== old[3] && tr('oda değişti'),
   ].filter(Boolean);

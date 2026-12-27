@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "削除する旧照明器具：{n} 台（集計文字を含む）。両方を保持すると、数量と回路電力は両方を数えます。",
+  " — kaldırılan eski armatür: {n}": " — 削除した旧照明器具：{n}",
+  "Silinmeyecekler: {list}": "削除されないもの：{list}",
+  "Bu odada önceki AYD yerleşimi var": "この部屋には既に AYD の配置があります",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD：前の配置から残したものは、新しいものと合わせて数量に数えられます：{list}",
+  "devreye atanmış: {v}": "回路に割り当て済み：{v}",
+  "tipi değiştirilmiş": "種類が変更済み",
+  "yeri değiştirilmiş": "位置が変更済み",
+  "verisi değiştirilmiş": "データが変更済み",
+  "değişip değişmediği bilinmiyor": "変更の有無は不明",
+  "özet yazısı": "集計文字",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "AC ケーブル長が未入力：自動サイズ {S} mm² は電流のみで選定しました",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "AC サイズ {S} mm² は電流で選定：{max} mm² でも電圧降下の上限 {lim}% を満たしません",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "AC サイズ {S} mm²：電圧降下で決定（電流だけなら {Si} mm² で十分、ΔU {vd}% > {lim}%）",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "AC サイズ {S} mm²：電流で決定（電圧降下の上限も満たします）"
+}

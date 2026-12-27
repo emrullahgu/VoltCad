@@ -16,4 +16,14 @@ Odanın içine tıklanır; hedef aydınlık düzeyi için gereken armatür sayı
 
 ## Özet yazısının güncelliği
 
-Yazının dayandığı armatürler ve oda sınırı çizimle saklanır. Armatür taşınır, silinir, odaya yenisi eklenir ya da oda çizgisi değişirse MESAJLAR yazıyı **BAYAT** diye bildirir. Oda sınırı tek bir kapalı çizgi değil duvar çizgilerinden bulunmuşsa yalnız armatür değişikliği anlaşılır. Eski sürümde yazılmış özetler denetlenmez.
+Yazının dayandığı armatürler ve oda sınırı çizimle saklanır. Armatür taşınır, silinir, odaya yenisi eklenir ya da oda çizgisi değişirse MESAJLAR yazıyı **BAYAT** diye bildirir. Oda sınırı tek bir kapalı çizgi değil duvar çizgilerinden bulunmuşsa yalnız armatür değişikliği anlaşılır. Eski sürümde yazılmış özetler denetlenmez. AYD akıyı penceredeki Φ değerinden aldığı için projeye fotometri dosyası yüklemek yazıyı bayatlatmaz; armatüre tip atamak bayatlatır.
+
+## Aynı odada yeniden yerleştirme
+
+Odada daha önceki bir AYD sonucu varsa **Armatürleri yerleştir** bir kez sorar:
+
+- **Değiştir** (varsayılan): eski armatürler ve özet yazısı silinir, yenileri konur; tek geri alma adımıdır.
+- **İkisini de sakla:** eskiler durur; metraj ve devre gücü ikisini de sayar.
+- **Vazgeç:** hiçbir şey değişmez.
+
+Yalnız AYD'nin koyduğu ve sonradan dokunulmamış armatürler silinir. Devreye atanmış, tipi, yeri ya da verisi (kontrol grubu, katalog …) değiştirilmiş veya kilitli katmandaki armatürler kalır; soruda ve bildirimde nedeniyle birlikte adları yazılır. Elle değiştirilmiş özet yazısı da silinmez. 0.9.0-rc.6 ile konmuş sonuçta armatür başına kayıt yoktur: armatürlerden biri değişmişse hangisi olduğu bilinemez, hiçbiri silinmez. ARMYERLES ile ya da elle konmuş armatürlere dokunulmaz.
