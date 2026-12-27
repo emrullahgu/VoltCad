@@ -96,3 +96,19 @@ test('PANO penceresinde düzenleme çizimi değiştirmese de kural denetimini ba
     setSysvar('RULELIVE', 1); cancelSchedule(); project.list[0].circuits[0].P = 30; assert.equal(registry.rulesProject(), true, 'canlı kip: yeniden denetim planlanır');
   } finally { cancelSchedule(); setSysvar('RULELIVE', live); cancelSchedule(); R.everRun = false; }
 });
+
+test('"AP/2" adlı bir pano varken de AP\'nin 2. devresinin şalteri devresiyle taşınır; AP/2 panosununkiler kalır', () => {
+  const project = proje(); project.list.push({ ...newPanel(), name: 'AP/2', parent: 'AP', circuits: [] });
+  const net = { ...emptyNet(), switches: { 'B:AP/2': { normal: 'open' }, 'B:AP/2/1': { normal: 'open' }, 'P:AP/2': {} } };
+  assert.deepEqual(Object.keys(renumberCircuitData(project, 'AP', new Map([['2', '7']]), net).switches).sort(), ['B:AP/2/1', 'B:AP/7', 'P:AP/2']);
+});
+
+test('3B tavada devreye elle girilen kablo çapı numarayla taşınır; geri alma arada girilen çapı düşürmez', async () => {
+  const project = proje(), doc = agli(), H = await ui(project, doc);
+  doc._tray3d = { settings: {}, unitMm: 1, sel: { 'AP/1': { od: 31 } } };
+  yaz(no(H, '1'), '15', 'input'); yaz(no(H, '15'), '15');
+  assert.deepEqual(doc._tray3d.sel, { 'AP/15': { od: 31 } });
+  doc._tray3d.sel['AP/2'] = { od: 22 };
+  doc.undo(); assert.deepEqual(doc._tray3d.sel, { 'AP/1': { od: 31 }, 'AP/2': { od: 22 } });
+  doc.redo(); assert.deepEqual(doc._tray3d.sel, { 'AP/15': { od: 31 }, 'AP/2': { od: 22 } });
+});

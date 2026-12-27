@@ -184,3 +184,16 @@ test('iki dış referansın aynı göreli yollu resimleri karışmaz: her biri k
     assert.equal(slash(im._idef.path), 'D:/E/plan.png');
   } finally { L.dispose(); }
 });
+
+const resimli = () => { const d = new CadDocument(); d.addEntities('r', [makeImage({ path: './plan.png', key: 'plan', w: 10, h: 10, x: 0, y: 0, width: 10, props: { layer: '0', colorIndex: 256 } })]); return writeDxf2004(d); };
+
+test('klasörüyle kopyalanan .vcad: dış referans ve içindeki resim yeni klasörden okunur, eskisinden değil', async () => {
+  const e = resimli(), q = desk({ 'D:/A/ek/e.dxf': e }, 'D:/A/ana.vcad');
+  await attach(q, 'E', 'D:/A/ek/e.dxf', './ek/e.dxf');
+  const d = new CadDocument(); d.loadNative(JSON.parse(JSON.stringify(q.doc.toNative())), 'ana.vcad');
+  const r = desk({ 'D:/A/ek/e.dxf': e, 'D:/B/ek/e.dxf': e }, 'D:/B/ana.vcad', d);
+  await X.checkStatus(d, { quiet: true });
+  assert.equal(xr(r, 'E').status, 'loaded'); assert.equal(slash(xr(r, 'E').found), 'D:/B/ek/e.dxf');
+  const im = d.blocks.get('E').entities.find((x) => x.type === 'IMAGE');
+  assert.equal(slash(im._idef.own), 'D:/B/ek');
+});

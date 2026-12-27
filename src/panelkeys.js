@@ -153,7 +153,7 @@ export function renumberCircuitData(project, panel, map, net = null) {
   const to = (s, head) => { const no = s.slice(head.length); return s.startsWith(head) && M.has(no) ? (M.get(no) == null ? null : head + M.get(no)) : s; };
   const id = (s) => {
     const m = /^(?:[CB]|circuit):/.exec(s), h = m ? m[0] : '', r = s.slice(h.length);
-    if (longer.some((n) => r === n || r.startsWith(n + '/'))) return s;
+    if (longer.some((n) => (r === n && !h) || r.startsWith(n + '/'))) return s; // B:AP/2 pano olamaz: "AP/2" adlı pano da olsa AP'nin 2. devresidir
     return r.startsWith(panel + '/') ? to(s, `${h}${panel}/`) : s.startsWith(`c:${panel}:`) ? to(s, `c:${panel}:`) : s;
   };
   const local = (s) => { const m = /^([a-z]+:)(.+?)(#\d+)?$/.exec(s); if (!m || !M.has(m[2])) return s; const n = M.get(m[2]); return n == null ? null : m[1] + n + (m[3] || ''); };
@@ -193,7 +193,7 @@ export function circuitTracker(project, pn, doc = () => null, save = () => {}) {
     const kept = new Set(pn.circuits.filter((c) => known.get(c) === String(c.no)).map((c) => String(c.no)));
     for (const [c, no] of known) if (!pn.circuits.includes(c)) { if (!kept.has(no)) map.set(no, null); known.delete(c); }
     for (const c of pn.circuits) { const no = String(c.no), old = known.get(c); if (known.has(c) && old !== no && !kept.has(old) && map.get(old) == null) map.set(old, no); known.set(c, no); }
-    const D = doc(), net0 = D?.net ?? null, net1 = renumberCircuitData(project(), pn.name, map, net0), sem = renumberSchem(D, project(), pn.name, map);
+    const D = doc(), net0 = D?.net ?? null, net1 = renumberCircuitData(project(), pn.name, map, net0), sem = renumberDocData(D, project(), pn.name, map);
     if (net1 === net0 && !sem) return;
     if (net1 !== net0) D.net = net1;
     const moved = [...map].filter(([, b]) => b != null), name = pn.name;
@@ -211,15 +211,20 @@ export function circuitTracker(project, pn, doc = () => null, save = () => {}) {
   };
 }
 
-/** SEMAURET'te devreye seçilen yol verme türü (vcSchemgen.settings.overrides) numarayla birlikte taşınır. Dönüş: (yeni mi) => void, değişiklik yoksa null */
-export function renumberSchem(doc, project, panel, map) {
-  const st = doc?.vcSchemgen?.settings, was = st?.overrides;
-  if (!was) return null;
-  const now = renumberCircuitData({ list: project?.list }, panel, map, was);
-  if (now === was) return null;
-  const put = (next) => { const s = doc.vcSchemgen?.settings; if (s) s.overrides = next ? now : was; };
-  put(true);
-  return put;
+/**
+ * Çizimde devre numarasıyla tutulan seçimler numarayla birlikte taşınır: SEMAURET yol verme türü (vcSchemgen.settings.overrides), 3B tavadaki kablo
+ * seçimi ve elle girilen çap (_tray3d.sel; geri alma adımı olmadığından geri dönüş o anki seçimden kurulur). Dönüş: (yeni mi) => void, değişiklik yoksa null
+ */
+export function renumberDocData(doc, project, panel, map) {
+  const run = (m) => [[doc?.vcSchemgen?.settings, 'overrides'], [doc?._tray3d, 'sel']].filter(([s, k]) => {
+    const was = s?.[k], now = was && renumberCircuitData({ list: project?.list }, panel, m, was);
+    if (now === was) return false;
+    s[k] = now;
+    return true;
+  }).length;
+  if (!run(map)) return null;
+  const moved = [...map].filter(([, b]) => b != null);
+  return (next) => { run(new Map(next ? moved : moved.map(([a, b]) => [b, a]))); };
 }
 
 /** Ağ modelindeki (doc.net) bara ve şalter başvuruları; değişmediyse aynı nesne döner */

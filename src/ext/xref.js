@@ -19,7 +19,7 @@ import {
   XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, paperDeleteChanges, bindXref,
   setXrefMeta, listXrefs, listUnderlays, xrefTransaction, applySilently, rebuildRefs, candidatePaths, makeStoredPath, pathTypeOf, baseName,
   joinPath, dirName, isAbsPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
-  referencesOf, isBindable, parentsFirst, xrefBlocks, isXrefBlock, isNestedOnly, xrefHostPath, xrefCandidates, breakXrefCycles, dropStaleNested,
+  referencesOf, dependentsOf, isBindable, parentsFirst, xrefBlocks, isXrefBlock, isNestedOnly, xrefHostPath, xrefCandidates, breakXrefCycles, dropStaleNested,
 } from '../xref.js';
 import { insertMatrix, applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
 import { rebuildBlockRefs } from '../arrays.js';
@@ -365,6 +365,12 @@ async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, tak
 function ownImages(content, dir) {
   for (const e of [...content.entities, ...content.blocks.flatMap((b) => b.entities)]) if (e._idef?.path && pathKind(e._idef.path) === 'rel') e._idef.own = dir;
 }
+/** Aynı dosya başka klasörde bulundu (proje klasörü taşınmış / kopyalanmış .vcad): resimleri de oradan okunur, eski klasörden değil */
+function movedXref(doc, name, path) {
+  setXrefMeta(doc, name, { found: path });
+  const own = dirName(path);
+  for (const n of [name, ...dependentsOf(doc, name).blocks]) { const b = doc.blocks.get(n); if ((b.entities || []).some((e) => e._idef?.own)) doc.blocks.set(n, { ...b, entities: b.entities.map((e) => (e._idef?.own ? { ...e, _idef: { ...e._idef, own } } : e)) }); }
+}
 /** Döngüyü kuran iç içe başvuru içerikten çıkarılır (AutoCAD: döngüsel başvuru kırılır) */
 function dropNested(content, name) {
   const keep = (e) => !(e?.type === 'INSERT' && e.name === name);
@@ -428,8 +434,9 @@ async function checkStatus(doc, { quiet = false, only = null } = {}) {
   let changed = 0;
   const lost = [];
   const host = hostPath(); // Ü5.9: okuma sürerken sekme değişse de bu çizimin klasörü
-  for (const [name, b] of xrefBlocks(doc)) {
-    const x = b._xref;
+  for (const name of parentsFirst(doc, [...xrefBlocks(doc).keys()])) { // iç içe olan üstünün yeni yerine göre aranır
+    const b = doc.blocks.get(name), x = b?._xref;
+    if (!x) continue; // okuma sürerken ayrılmış
     if (x.status !== XREF_STATUS.LOADED && x.status !== XREF_STATUS.RELOAD && !(x.status === XREF_STATUS.NOTFOUND && (b.entities || []).length)) continue;
     if (only && ![...only].some((p) => samePath(p, x.found))) continue;
     const why = [], f = await readCandidates(xrefCandidates(doc, name, host), host, x.path, why);
@@ -442,6 +449,7 @@ async function checkStatus(doc, { quiet = false, only = null } = {}) {
     const st = x.hash && hh !== x.hash ? XREF_STATUS.RELOAD : XREF_STATUS.LOADED;
     if (st !== x.status) { applySilently(doc, () => setXrefMeta(doc, name, { status: st, note: undefined })); }
     if (st === XREF_STATUS.RELOAD) changed++;
+    else if (f.path && !samePath(f.path, x.found)) applySilently(doc, () => movedXref(doc, name, f.path));
   }
   if (!quiet) msg([lost.length && tn('{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.', lost.length, { v: lost.join(', ') }), changed && t('{changed} dış referans diskte değişmiş — yeniden yükleyin', { changed })].filter(Boolean).join(' ') || t('Tüm dış referanslar güncel'), lost.length > 0);
   renderPanel();
