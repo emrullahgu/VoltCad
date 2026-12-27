@@ -88,12 +88,12 @@ function drawer(pd, ox, oy) {
 }
 
 /** Güç girişi: baradan inen üç tel + 3 kutuplu koruma şalteri (kutuplar + açtırma elemanı) */
-function protectedFeed(d, cap, xs = [10, 17, 24], trip = 31) {
+function protectedFeed(d, cap, xs = [10, 17, 24], trip = 34, tripY = -40) {
   d.wire([xs[0], BUS.L1], [xs[0], -35]);
   d.wire([xs[1], BUS.L2], [xs[1], -35]);
   d.wire([xs[2], BUS.L3], [xs[2], -35]);
   ['1-2', '3-4', '5-6'].forEach((bn, i) => d.sym('VC_KESICI_KUTUP', xs[i], -40, { DT: '-F1', BN: bn }));
-  d.sym('VC_KORUMA_TETIK', trip, -40, { DT: '-F1', KONTAKLAR: cap });
+  d.sym('VC_KORUMA_TETIK', trip, tripY, { DT: '-F1', KONTAKLAR: cap });
 }
 /** Kumanda: L1 → koruma yardımcı kontağı → durdur → başlat ∥ mühürleme (x, x+10) — alt uç y = −70 */
 function startStop(d, x, seal) {
@@ -210,26 +210,29 @@ export function buildVfd() {
   d.sym('VC_LAMBA', 74, -70, { DT: '-P1', BN: 'X1-X2' });
   d.wire([74, -75], [74, -85]);
   // sürücünün çalıştırma girişi: -T1 kumanda gerilimi ucu (24V) → -K1 33-34 → -T1 çalıştırma / izin girişi (DI1)
-  d.sym('VC_KLEMENS', 42, -55, { DT: '-T1', BN: '24V' });
-  d.wire([42, -60], [42, -65]);
-  d.sym('VC_KONTAK_NO', 42, -70, { DT: '-K1', BN: '33-34' });
-  d.wire([42, -75], [42, -80]);
-  d.sym('VC_KLEMENS', 42, -85, { DT: '-T1', BN: 'DI1' });
-  d.text('{$BASLIK}', 0, -100, 3);
-  d.text(tOut('Frekans dönüştürücü · {$P} · {$IN}'), 0, -105);
+  // (üstü -F1 kontak görüntüsünün, y = −57,8, altından başlar)
+  d.sym('VC_KLEMENS', 42, -65, { DT: '-T1', BN: '24V' });
+  d.wire([42, -70], [42, -75]);
+  d.sym('VC_KONTAK_NO', 42, -80, { DT: '-K1', BN: '33-34' });
+  d.wire([42, -85], [42, -90]);
+  d.sym('VC_KLEMENS', 42, -95, { DT: '-T1', BN: 'DI1' });
+  d.text('{$BASLIK}', 0, -110, 3);
+  d.text(tOut('Frekans dönüştürücü · {$P} · {$IN}'), 0, -115);
   return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Frekans dönüştürücü'), start: 'vfd', desc: N_('Koruma şalteri, frekans dönüştürücü ve motor; çalıştırma rölesi (sürücünün çalıştırma girişini sürer) ve çalışıyor lambası (VoltCAD jenerik örnek).') });
 }
 
+/** Besleme devresinde açtırma elemanının kutba göre yeri: kutu ve kontak görüntüsü sayfa çerçevesi ile ilk kutup (x 12) arasına, kutbun başvuru yazısının üstüne ve altına sığar */
+const TRIP = Object.freeze({ x: 3.3, y: 3.2 });
 /** Besleme / genel devre: 3 kutuplu koruma şalteri + çıkış klemensleri (L1 L2 L3 N PE) */
 export function buildFeeder() {
   const ox = 60, oy = 270;
   const { doc, pd } = sheet(ox, oy, 36);
   const d = drawer(pd, ox, oy);
-  protectedFeed(d, '3P', [11, 17, 23], 2);
-  d.wire([29, BUS.N], [29, -55]);
-  d.wire([35, BUS.PE], [35, -55]);
-  for (const x of [11, 17, 23]) d.wire([x, -45], [x, -55]);
-  [11, 17, 23, 29, 35].forEach((x, i) => d.sym('VC_KLEMENS', x, -60, { DT: '-X1', BN: String(i + 1) }));
+  protectedFeed(d, '3P', [12, 18, 24], TRIP.x, -40 + TRIP.y);
+  d.wire([30, BUS.N], [30, -55]);
+  d.wire([36, BUS.PE], [36, -55]);
+  for (const x of [12, 18, 24]) d.wire([x, -45], [x, -55]);
+  [12, 18, 24, 30, 36].forEach((x, i) => d.sym('VC_KLEMENS', x, -60, { DT: '-X1', BN: String(i + 1) }));
   d.text('{$BASLIK}', 0, -75, 3);
   d.text(tOut('Besleme · {$P} · {$KABLO}'), 0, -80);
   return capture(doc, pd, d, ox, oy, {
@@ -250,14 +253,14 @@ export function buildFeederVariant({ phase = '3F', rcd: rcd0 = false, rcbo = fal
   const one = phase !== '3F';
   const { doc, pd } = sheet(ox, oy, one ? 28 : 36);
   const d = drawer(pd, ox, oy);
-  const lines = one ? [[phase, 13]] : [['L1', 11], ['L2', 17], ['L3', 23]];
-  const xN = one ? 20 : 29, xPE = one ? 27 : 35;
-  const yB = rcd ? -60 : -40; // koruma şalterinin merkezi
+  const lines = one ? [[phase, 14]] : [['L1', 12], ['L2', 18], ['L3', 24]];
+  const xN = one ? 21 : 30, xPE = one ? 28 : 36;
+  const yB = rcd ? -63 : -40; // koruma şalterinin merkezi
   if (rcd) {
     for (const [b, x] of lines) d.wire([x, BUS[b]], [x, -35]);
     d.wire([xN, BUS.N], [xN, -35]);
     [...lines.map(([, x]) => x), xN].forEach((x, i) => d.sym('VC_KESICI_KUTUP', x, -40, { DT: '-F2', BN: `${2 * i + 1}-${2 * i + 2}` }));
-    d.sym('VC_KAK_TETIK', 2, -40, { DT: '-F2', KONTAKLAR: one ? '2P' : '4P' });
+    d.sym('VC_KAK_TETIK', TRIP.x, -40 + TRIP.y, { DT: '-F2', KONTAKLAR: one ? '2P' : '4P' });
     for (const [, x] of lines) d.wire([x, -45], [x, yB + 5]);
     d.wire([xN, -45], [xN, yB - 15]);
   } else {
@@ -266,8 +269,8 @@ export function buildFeederVariant({ phase = '3F', rcd: rcd0 = false, rcbo = fal
     if (rcbo) d.wire([xN, yB - 5], [xN, yB - 15]);
   }
   [...lines, ...(rcbo ? [['N', xN]] : [])].forEach(([, x], i) => d.sym('VC_KESICI_KUTUP', x, yB, { DT: '-F1', BN: `${2 * i + 1}-${2 * i + 2}` }));
-  d.sym('VC_KORUMA_TETIK', 2, yB, { DT: '-F1', KONTAKLAR: rcbo ? (one ? '2P' : '4P') : one ? '1P' : '3P' });
-  if (rcbo) d.sym('VC_KAK_TETIK', 2, yB - 7, { DT: '-F1' }); // DT'si kontak görüntüsünün ilk satırının üstünde kalır
+  d.sym('VC_KORUMA_TETIK', TRIP.x, yB + TRIP.y, { DT: '-F1', KONTAKLAR: rcbo ? (one ? '2P' : '4P') : one ? '1P' : '3P' });
+  if (rcbo) d.sym('VC_KAK_TETIK', TRIP.x, yB + TRIP.y + 7.4, { DT: '-F1' }); // üstte: altta kontak görüntüsü vardır
   for (const [, x] of lines) d.wire([x, yB - 5], [x, yB - 15]);
   d.wire([xPE, BUS.PE], [xPE, yB - 15]);
   [...lines.map(([, x]) => x), xN, xPE].forEach((x, i) => d.sym('VC_KLEMENS', x, yB - 20, { DT: '-X1', BN: String(i + 1) }));
