@@ -64,5 +64,5 @@
   "İletide adı geçen kaynağın eksik verisini girin": "메시지에 표시된 전원의 누락된 데이터를 입력하십시오",
   "{dev} için en erken (erime) eğrisi girilmedi, en geç eğriden türetildi": "{dev}의 최소(용단) 곡선 미입력, 최대 곡선에서 유도",
   "{dev} için en geç (toplam kesme) eğrisi girilmedi, en erken eğriden türetildi": "{dev}의 최대(전체 차단) 곡선 미입력, 최소 곡선에서 유도",
-  "{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir": "{dev}: 곡선에 점이 하나뿐임, 선택성 평가에는 최소 2점이 필요함"
+  "{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir": "{dev}: 곡선에 점이 하나뿐임, 선택차단 평가에는 최소 2점이 필요함"
 }

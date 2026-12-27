@@ -64,5 +64,5 @@
   "İletide adı geçen kaynağın eksik verisini girin": "メッセージに示された電源の不足データを入力してください",
   "{dev} için en erken (erime) eğrisi girilmedi, en geç eğriden türetildi": "{dev} の最速 (溶断開始) 曲線が未入力、最遅曲線から導出",
   "{dev} için en geç (toplam kesme) eğrisi girilmedi, en erken eğriden türetildi": "{dev} の最遅 (全遮断) 曲線が未入力、最速曲線から導出",
-  "{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir": "{dev}: 曲線の点が1つしかありません。選択協調には2点以上必要です"
+  "{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir": "{dev}: 曲線の点が1つしかありません。選択性には2点以上必要です"
 }

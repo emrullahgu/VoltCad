@@ -31,7 +31,7 @@
   "kablonun Um değeri bilinmiyor, girin": "l’Um du câble est inconnue, saisissez-la",
   "U0 = {a} kV < {b} kV (Um = {Um} kV, sınıf A ve B için en küçük)": "U0 = {a} kV < {b} kV (Um = {Um} kV, minimum pour les catégories A et B)",
   "şebekenin toprak arızası sınıfı (A, B, C) seçilmedi": "catégorie de défaut à la terre du réseau (A, B, C) non sélectionnée",
-  "Um = {Um} kV ve sınıf {cat} için IEC 60502-2 Tablo 1 değer vermez, üreticiye sorun": "le tableau 1 de la CEI 60502-2 ne donne pas de valeur pour Um = {Um} kV et la catégorie {cat}, consultez le fabricant",
+  "Um = {Um} kV ve sınıf {cat} için IEC 60502-2 Tablo 1 değer vermez, üreticiye sorun": "le tableau 1 de l’IEC 60502-2 ne donne pas de valeur pour Um = {Um} kV et la catégorie {cat}, consultez le fabricant",
   "U0 = {a} kV < {b} kV (Um = {Um} kV, sınıf {cat})": "U0 = {a} kV < {b} kV (Um = {Um} kV, catégorie {cat})",
   "Um yeterli, ama kablonun anma gerilimi U = {a} kV şebekeninkinden ({b} kV) küçük: üreticinin onayı gerekir": "Um suffit, mais la tension assignée U = {a} kV du câble est inférieure à celle du réseau ({b} kV) : l’accord du fabricant est nécessaire",
   "şebeke": "réseau",
