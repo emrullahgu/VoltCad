@@ -237,8 +237,8 @@ export function combineOps(doc, ops, label = null) {
     hooks: {
       bytes,
       veto: () => { for (const o of list) { const why = o.hooks?.veto?.(); if (why) return why; } return null; }, // document.js undo
-      undo: () => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; doc._applyChanges([...o.changes].reverse(), 'before'); o.hooks?.undo?.(); } },
-      redo: () => { for (const o of list) { doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },
+      undo: () => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; o.hooks?.before?.('undo'); doc._applyChanges([...o.changes].reverse(), 'before'); o.hooks?.undo?.(); } },
+      redo: () => { for (const o of list) { o.hooks?.before?.('redo'); doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },
     },
   });
 }
