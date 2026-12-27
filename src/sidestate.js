@@ -128,6 +128,7 @@ function apply(model, list, side) {
     const used = namesInUse(model);
     drop = drop.filter((c) => { if (used[c.kind].has(c.kind === 'layers' || c.kind === 'blocks' ? c.key : c.key.toUpperCase())) return true; model[c.kind].delete(c.key); return false; });
   }
+  if (ctx.editor && !model.layers.has(ctx.editor.currentLayer)) ctx.editor.currentLayer = '0';
   if (list.some((c) => c.kind === 'layers' || c.key === 'CLAYER' || c.key === 'layerstates')) getHost()?.renderLayers?.();
 }
 
@@ -196,6 +197,8 @@ function acceptSide(doc) {
 let timer = null;
 /** Proje kaydedildi: değişiklik, onu yapan işin adımına ya da kendi adımına bağlanır. İş sürerken (kaydet, sonra commit) beklenir */
 function projectSettle(getDoc) { clearTimeout(timer); timer = setTimeout(() => settleSide(getDoc()), 0); }
-EXT.sideState = { settle: settleSide, accept: acceptSide, project: projectSettle };
+/** Süren komut bu belgede adım açtı mı (src/cmdundo.js) */
+const inCommand = (doc) => { const u = getHost()?.editor?._cmdUndo; return !!u && u.stack === doc.undoStack && doc.undoStack.at(-1) !== u.top; };
+EXT.sideState = { inCommand, settle: settleSide, accept: acceptSide, project: projectSettle };
 /** Çizim açıldı ya da sekme değişti: durum yeniden okunur, oturum değişkenlerinin sekmeler arasındaki farkı adım olmaz */
 registerInit((H) => onActiveDoc((kind, _, doc) => { if (kind === 'load' && doc?.layers) look(doc, read(doc), doc); }, H));

@@ -510,7 +510,8 @@ export class CadDocument {
     // hooks.veto(): adım şimdi geri alınamaz (ör. içinde çizim yapılmış paftanın oluşturulması) → neden undoBlocked'dadır
     // Hemen ardından gelen ikinci GERİ AL o adımı atlar: yalnız reddedilen işten oluşan adım yığından düşer, birleşik adımın
     // öteki parçaları geri alınır (kanca reddettiği parçaya dokunmaz). Yoksa altındaki adımlara bir daha ulaşılamazdı.
-    EXT.sideState?.settle(this); // henüz adımı olmayan katman / değişken / ayar değişikliği önce geri alınır (src/sidestate.js)
+    const side = EXT.sideState?.inCommand(this) ? null : EXT.sideState; // süren komutun kendi Geri al'ı: komutun açtığı katman kalır, komut bitince adımına bağlanır
+    side?.settle(this); // henüz adımı olmayan katman / değişken / ayar değişikliği önce geri alınır (src/sidestate.js)
     const vetoOf = (o) => o?.hooks?.veto?.() || null, only = (o) => (o.ops ? o.ops.every(only) : !o.changes?.length && !!vetoOf(o));
     let top = this.undoStack.at(-1);
     this.undoBlocked = vetoOf(top);
@@ -526,7 +527,7 @@ export class CadDocument {
     this._applyChanges([...op.changes].reverse(), 'before');
     op.hooks?.undo?.();
     this.redoStack.push(op);
-    EXT.sideState?.accept(this);
+    side?.accept(this);
     this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'undo', op);
     this.emit('change');

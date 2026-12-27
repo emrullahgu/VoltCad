@@ -20,6 +20,14 @@ test('birkaç nesne ekleyen komutun açtığı katman, son nesneyle değil komut
   W.go('REDO'); assert.ok(W.doc.items.size > n + 1 && W.doc.layers.has('YK-CUBUK'));
 });
 
+test('süren komutta Geri al, komutun açtığı katmanı silmez; komut geri alınınca katman gider', async () => {
+  const W = await prepared(), n = lines(W);
+  W.go('L', '0,0', '9,0'); W.doc.addLayer('YENI', '#ff0000');
+  W.go('U'); assert.equal(lines(W), n); assert.ok(W.doc.layers.has('YENI'));
+  W.go('9,9', ''); assert.equal(lines(W), n + 1); assert.equal(W.doc.undoStack.length, 1);
+  W.go('U'); assert.equal(lines(W), n); assert.equal(W.doc.layers.has('YENI'), false);
+});
+
 test('adım açmadan değişen katman kendi adımıdır: birleşmiş önceki komut geri alınmaz', async () => {
   const W = await prepared(), n = lines(W);
   W.go('L', '0,0', '9,0', '9,9', '');
@@ -98,4 +106,13 @@ test('IFC modeli eklemek geri alınabilir: Ctrl+Z önceki çizim adımına dokun
   assert.equal(W.doc._ifc.models.length, 1);
   W.go('U'); assert.equal(W.doc._ifc.models.length, 0); assert.equal(W.doc.layers.has('IFC-3B'), false); assert.equal(lines(W), n + 1);
   W.go('REDO'); assert.equal(W.doc._ifc.models.length, 1);
+});
+
+test('geçerli katman değişikliği kendi adımıdır; geri alınan komutun katmanı geçerliyse 0 olur', async () => {
+  const W = await prepared(), n = W.doc.items.size;
+  W.go('YKUC', '0,0', '3', ''); W.ed.cancel(true);
+  W.ed.currentLayer = 'YK-CUBUK';
+  W.go('U'); assert.equal(W.ed.currentLayer, '0'); assert.ok(W.doc.items.size > n);
+  W.ed.currentLayer = 'YK-CUBUK'; registry.sideState.accept(W.doc); // adımsız değişti (ortak çalışma)
+  W.go('U'); assert.equal(W.doc.items.size, n); assert.equal(W.doc.layers.has('YK-CUBUK'), false); assert.equal(W.ed.currentLayer, '0');
 });
