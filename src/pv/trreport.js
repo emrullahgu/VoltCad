@@ -95,7 +95,7 @@ export function trReportModel(input = {}) {
   for (const g of res.groups) {
     const sc = g.strCable, mc = g.mainCable;
     dcRows.push([tOut('MPPT {v} string', { v: g.mppt + 1 }), sc?.S ? cableLabel(sc.S) : '—', f(sc?.L, 0), f(sc?.Ireq, 2), sc?.iz ? `${f(sc.iz.IzC, 1)}` : '—', f(sc?.drop?.pct), f(sc?.drop?.P == null ? null : sc.drop.P * g.np * d.config.nInv, 0)]);
-    if (mc) dcRows.push([tOut('MPPT {v} ana DC', { v: g.mppt + 1 }), mc.S ? cableLabel(mc.S) : '—', f(mc.L, 0), f(mc.Ireq, 2), mc.iz ? f(mc.iz.IzC, 1) : '—', f(mc.drop?.pct), f(mc.drop?.P == null ? null : mc.drop.P * g.layout.boxes * d.config.nInv, 0)]);
+    if (mc) dcRows.push([tOut('MPPT {v} ana DC', { v: g.mppt + 1 }), mc.S ? cableLabel(mc.S) : '—', f(mc.L, 0), f(mc.Ireq, 2), mc.iz ? f(mc.iz.IzC, 1) : '—', f(mc.drop?.pct), f(g.mainLoss_W == null ? null : g.mainLoss_W * d.config.nInv, 0)]);
   }
   sec('dckablo', tOut('5. DC kablo hesabı'),
     para(tOut('Iz′ = Iz·kθ·kg ≥ I_gerekli (string: korumasız max(ISC MAX, (Np − 1)·ISC MAX), korumalı max(ISC MAX, In)); ΔU = 2·L·I·R′(θ), R′(θ) = R′20·[1 + 0,00393·(θ − 20)]; kayıp = 2·L·I²·R′(θ) (Imp, STC). Kablo akım taşıma verisi gösterge niteliğindedir (EN 50618 Ek A — doğrulanmalı).'), { pt: 8.5 }),

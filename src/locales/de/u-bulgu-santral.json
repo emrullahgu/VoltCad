@@ -15,7 +15,6 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "Die gewählte STRING-Auslegung ist nicht im Projekt — im Fenster GESVERIM eine Auslegung wählen",
   "otomatik (tasarıma bağlı yerleşim)": "automatisch (mit der Auslegung verknüpfte Belegung)",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "PV-Quellen im Netzmodell {a} kVA, Wechselrichterleistung der STRING-Auslegungen {b} kW ({list}): Die Anschlussberechnung wurde nicht mit den Wechselrichtern der Auslegung durchgeführt",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "Der Übersichtsschaltplan in der Zeichnung weicht von der aktuellen Berechnung ab (Querschnitt, Schutz oder Anordnung geändert) — alten Plan löschen und mit GESSLD neu zeichnen",
   "FV tek hat şeması güncel hesaptan farklı": "PV-Übersichtsschaltplan weicht von der aktuellen Berechnung ab",
   "Eski şemayı silip GESSLD ile yeniden çizin": "Alten Plan löschen und mit GESSLD neu zeichnen",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: Es gibt Messwerte für Stränge, die in der Auslegung nicht mehr vorhanden sind ({n}: {list}) — sie erscheinen nicht in den Formularen, Anordnung prüfen",

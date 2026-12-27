@@ -26,7 +26,7 @@ export const chartMark = (m, st) => {
 };
 
 /**
- * Yerleştirilen çizim türleri: {k: işaretli yazının boyu / h, now(ctx, ad) → güncel işaret | null, draw(ctx, ad, [x, y], h) → nesneler}.
+ * Yerleştirilen çizim türleri: {whole: silinen bölüm de geri çizilir (eksik şema eski sayılır), k: işaretli yazının boyu / h, now(ctx, ad) → güncel işaret | null, draw(ctx, ad, [x, y], h) → nesneler}.
  * Kaydeden: src/ext/cabinet.js, mvprot.js, pvelec.js. ctx: kural bağlamı (src/rules.js createContext)
  */
 export const PLACED = {};
@@ -84,7 +84,7 @@ export function redrawPlaced(doc, list, ctx, rotate) {
     const all = mine[0]?.g.n || 0, kept = new Set(mine.map((m) => m.g.layer));
     if (mine.length * 10 < all) { leave('moved'); continue; } // yalnız başlığı kopyalanmış ya da çoğu silinmiş
     let ents;
-    try { ents = w.draw(ctx, x.name, f.at, f.h); if (mine.length < all) ents = ents.filter((e) => kept.has(e.layer)); } // bütünüyle silinmiş bölüm (cetvel gibi) geri gelmez
+    try { ents = w.draw(ctx, x.name, f.at, f.h); if (mine.length < all && !w.whole) ents = ents.filter((e) => kept.has(e.layer)); } // bütünüyle silinmiş bölüm (cetvel gibi) geri gelmez
     catch (err) { leave('error', err.message); continue; }
     const now = new Map(); // üretilen katman → nesnelerin çoğunun şimdiki katmanı
     for (const m of mine) { const c = now.get(m.g.layer) || now.set(m.g.layer, new Map()).get(m.g.layer); c.set(m.e.layer, (c.get(m.e.layer) || 0) + 1); }

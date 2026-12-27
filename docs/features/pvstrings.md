@@ -84,6 +84,7 @@ Yerleşik paket (kimlik `pv`, kaynak `pv`, kapsam `project`); tasarımlar `proje
 - MPPT başına akım OND dosyasında yoksa toplam akım eşit dağıtılır (asimetrik MPPT'li eviricilerde elle düzeltin).
 - gPV gösterge aralığı ve 1,35 çarpanı ikincil kaynaklara dayanır; DC koruma seçimi `GESDC` ile yapılır.
 - Bu hesap bir mühendislik yardımcısıdır; onaylı tasarım hesabının ve üretici verisinin yerine geçmez.
+- Öneriler tasarımdaki string sigortası ve ortak bara ayarıyla değerlendirilir: ters akım sigorta gerektiriyorsa ve sigorta işaretli değilse öneri "uygun" değil, "string sigortası gerekli" uyarısıyla gösterilir. Np = 0 yazılan MPPT kullanılmış sayılmaz.
 - Ortak bara paralel string sayısı aynı MPPT'deki Np'den küçük olamaz: küçük girilirse Np kullanılır (STRING ve GESDC).
 
 ## Dosyalar

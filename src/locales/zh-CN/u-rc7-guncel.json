@@ -46,7 +46,7 @@
  "Girdileri değiştikten sonra yeniden hesaplanmamış ya da eski sürümle kaydedilmiş GESVERIM sonucu": "输入更改后未重新计算，或由旧版本保存的 GESVERIM 结果",
  "Kayıtlı yıllık verim güncel değil": "保存的年发电量不是最新",
  "Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})": "保存的结果：上网 {mwh} MWh/年 · {yf} kWh/kWp（{at}）",
- "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — SEMAGUNCELLE ile yenileyin (eski sürümde çizilmişse silip GESSLD ile yeniden çizin)": "图形中的单线图与当前计算不一致（截面、保护或配置已更改） — 请用 SEMAGUNCELLE 更新（如由旧版本绘制，请删除后用 GESSLD 重新绘制）",
+ "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — SEMAGUNCELLE ile yenileyin (eski sürümde çizilmişse silip GESSLD ile yeniden çizin)": "图形中的单线图与当前计算不一致或不完整（截面、保护或配置已更改，或符号、线、文字已删除） — 请用 SEMAGUNCELLE 更新（如由旧版本绘制，请删除后用 GESSLD 重新绘制）",
  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "已在图中 {n} 个对象上更新配电箱名称（符号、路径、标签）。之前放置的单线图、系统表和竖向干线图仍显示旧名称，请用 SEMAGUNCELLE 原位更新。",
  "kaynak DWG / DXF dosyasından aynen taşınan veriler": "从源 DWG / DXF 文件原样保留的数据",
  "çoklu kılavuz stilleri": "多重引线样式",

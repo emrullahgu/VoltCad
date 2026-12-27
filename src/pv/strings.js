@@ -262,9 +262,11 @@ export function checkDesign(design = {}) {
   const gap = (names, ok) => (ok === null ? t(' — kontrol edilemedi: {v} girilmemiş', { v: names.join(', ') }) : '');
   const used = d.config.mppts.filter((m) => m.np > 0 && m.ns > 0);
   if (!used.length) return { ok: false, errors: [t('En az bir MPPT girişinde string (Ns ≥ 1, Np ≥ 1) olmalı')], checks: [], limits: L, totals: null, rev: [], notes: L.notes, design: d };
-  if (!(inv.nMppt > 0) && d.config.mppts.length > 1) missing.add(t('evirici MPPT sayısı'));
-  add('PV.MPPT', !(inv.nMppt > 0) && d.config.mppts.length > 1 ? null : d.config.mppts.length <= nM, 'error', null, d.config.mppts.length, nM, '',
-    t('Kullanılan MPPT sayısı {length}, eviricide {nM} MPPT var', { length: d.config.mppts.length, nM }), REFS.mppt);
+  // kapatılmış (Np = 0) MPPT kullanılmıyordur; ancak kullanılan en son satır evirici girişlerinin içinde kalmalıdır
+  const lastUsed = d.config.mppts.findLastIndex((m) => m.np > 0 && m.ns > 0) + 1, nUsed = lastUsed <= nM ? used.length : lastUsed;
+  if (!(inv.nMppt > 0) && lastUsed > 1) missing.add(t('evirici MPPT sayısı'));
+  add('PV.MPPT', !(inv.nMppt > 0) && lastUsed > 1 ? null : lastUsed <= nM, 'error', null, nUsed, nM, '',
+    t('Kullanılan MPPT sayısı {length}, eviricide {nM} MPPT var', { length: nUsed, nM }), REFS.mppt);
   // yarım doldurulmuş MPPT satırı "kullanılmıyor" sayılıp atlanmaz (Np = 0 açıkça yazılmışsa kullanılmıyordur)
   (Array.isArray(design.config?.mppts) ? design.config.mppts : []).forEach((m, i) => {
     const ns = numv(m?.ns) ?? numv(design.config.ns), np = numv(m?.np);
@@ -396,9 +398,10 @@ export function worstStatus(res) {
 /**
  * Uygun düzen seçenekleri: Ns ∈ [N_min, N_maks], tüm kullanılan MPPT'lerde eşit Np (1…Np,maks), kullanılan MPPT sayısı.
  * Sıralama: hedef DC/AC oranına yakınlık, sonra büyük Ns (daha az string / kablo).
+ * stringFuse (tasarımda string sigortası var mı) ve parallelGroup verilirse ters akım da değerlendirilir; stringFuse boşsa bu ölçüt dışarıda kalır.
  * @returns {{ok, errors, limits, options: {ns, np, mpptsUsed, modules, Pdc_W, ratio, status, warnings: string[]}[]}}
  */
-export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv = 1, max = 40, allowOutsideMppt = false } = {}) {
+export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv = 1, max = 40, allowOutsideMppt = false, stringFuse = null, parallelGroup = null } = {}) {
   const o = { ...DEFAULTS.opts, ...Object.fromEntries(Object.entries(opts || {}).filter(([, v]) => numv(v) != null).map(([k, v]) => [k, numv(v)])) };
   const L = stringLimits(mod, inv, site, o);
   if (!L.ok) return { ok: false, errors: L.errors, limits: L, options: [] };
@@ -411,9 +414,11 @@ export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv =
   const Pmax = mod.Pmax_W || 0, Pac = (inv.Pac_nom_W || 0) * nInv;
   const imLim = inv.Imax_mppt_A != null ? Math.min(...[].concat(inv.Imax_mppt_A)) : null;
   const keep = Math.max(1, Math.round(max) || 1);
+  const { revFactor } = normalizeDesign({ opts: o }).opts;
   // eksik veriyle seçenek "uygun" gösterilmez: status 'unchecked' ve eksik girdinin adı
   const gaps = limitGaps(L);
   const lack = [...new Set([...gaps.voc, ...gaps.cold, ...gaps.hot, !(mod.VsysMax_V > 0) && t('modül en yüksek sistem gerilimi (VsysMax)'), !(Pmax > 0) && t('modül gücü (Pmax)'), !(Pac > 0) && t('evirici AC gücü (Pac)'), L.npMax.some((x) => x == null) && t('evirici MPPT akım sınırları')].filter(Boolean))];
+  const lackRev = stringFuse === false && !(mod.ImaxOCPR_A > 0) ? [...lack, t('modülün seri sigorta değeri (I_MOD_MAX_OCPR)')] : lack; // yalnız paralel string varsa gerekir
   // Np üst sınırı yalnız evirici akımı / giriş sayısıdır (sabit üst sınır yok: merkezi eviricide yüzlerce string olabilir).
   // Tüm (Ns, MPPT, Np) bileşenlerini üretip sıralamak yerine: sabit (Ns, MPPT) için oran Np ile doğrusal, uyarılar
   // (akım sınırlama, DC gücü) büyük Np'de başlar → ilk `keep` sıradaki aday, hedef orana en yakın Np'nin ±keep
@@ -437,16 +442,19 @@ export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv =
         const wLo = ns < L.nMin, wHi = ns > L.nMaxMppt, wI = imLim != null && np * mod.Imp_A > imLim + EPS;
         const wP = inv.Pdc_max_W > 0 && Pdc / nInv > inv.Pdc_max_W + EPS;
         const rHi = ratio != null && ratio > o.dcacMax + EPS, rLo = ratio != null && ratio < o.dcacMin - EPS;
-        const cand = { ok: !(wLo || wHi || wI || wP || rHi || rLo), ratio, ns };
+        const wRev = stringFuse === false && reverseCurrent(mod, Math.max(np, numv(parallelGroup) ?? 0), L.iscMax, revFactor).required === true; // checkDesign (PV.REV) ile aynı
+        const cand = { ok: !(wLo || wHi || wI || wP || rHi || rLo || wRev), ratio, ns };
         if (best.length >= keep && cmp(cand, best[best.length - 1]) >= 0) continue;
         const warnings = [];
         if (wLo) warnings.push(t('Vmp MPPT alt sınırının altında'));
         if (wHi) warnings.push(t('soğukta Vmp MPPT üst sınırının üstünde'));
         if (wI) warnings.push(t('akım sınırlama'));
         if (wP) warnings.push(t('en büyük DC gücü aşıyor'));
+        if (wRev) warnings.push(t('string sigortası gerekli'));
         if (rHi) warnings.push(t('DC/AC oranı yüksek'));
         if (rLo) warnings.push(t('DC/AC oranı düşük'));
-        const opt = { ns, np, mpptsUsed: used, modules, Pdc_W: Pdc, ratio, status: !cand.ok ? 'warning' : lack.length ? 'unchecked' : 'ok', warnings: lack.length ? [...warnings, t('kontrol edilemedi: {v} girilmemiş', { v: lack.join(', ') })] : warnings, ok: cand.ok };
+        const lk = Math.max(np, numv(parallelGroup) ?? 0) > 1 ? lackRev : lack;
+        const opt = { ns, np, mpptsUsed: used, modules, Pdc_W: Pdc, ratio, status: !cand.ok ? 'warning' : lk.length ? 'unchecked' : 'ok', warnings: lk.length ? [...warnings, t('kontrol edilemedi: {v} girilmemiş', { v: lk.join(', ') })] : warnings, ok: cand.ok };
         let a = 0, b = best.length; // üst sınır ikili arama: eşitlerin sonuna ekle
         while (a < b) { const m = (a + b) >> 1; if (cmp(opt, best[m]) < 0) b = m; else a = m + 1; }
         best.splice(a, 0, opt);

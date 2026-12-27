@@ -46,7 +46,7 @@
  "Girdileri değiştikten sonra yeniden hesaplanmamış ya da eski sürümle kaydedilmiş GESVERIM sonucu": "입력 변경 후 다시 계산하지 않았거나 이전 버전에서 저장한 GESVERIM 결과",
  "Kayıtlı yıllık verim güncel değil": "저장된 연간 발전량이 최신이 아닙니다",
  "Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})": "저장된 결과: 계통으로 {mwh} MWh/년 · {yf} kWh/kWp ({at})",
- "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — SEMAGUNCELLE ile yenileyin (eski sürümde çizilmişse silip GESSLD ile yeniden çizin)": "도면의 단선결선도가 현재 계산과 다릅니다(단면적, 보호 또는 구성 변경) — SEMAGUNCELLE로 갱신하십시오(이전 버전에서 그렸다면 삭제하고 GESSLD로 다시 그리십시오)",
+ "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — SEMAGUNCELLE ile yenileyin (eski sürümde çizilmişse silip GESSLD ile yeniden çizin)": "도면의 단선결선도가 현재 계산과 다르거나 불완전합니다(단면적, 보호 또는 구성 변경, 또는 기호, 선, 문자 삭제) — SEMAGUNCELLE로 갱신하십시오(이전 버전에서 그렸다면 삭제하고 GESSLD로 다시 그리십시오)",
  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "도면 객체 {n}개에서 분전반 이름을 업데이트했습니다(심벌, 경로, 레이블). 이전에 배치한 단선결선도, 부하표, 간선 계통도에는 이전 이름이 남아 있으므로 SEMAGUNCELLE로 제자리에서 갱신하십시오.",
  "kaynak DWG / DXF dosyasından aynen taşınan veriler": "원본 DWG / DXF 파일에서 그대로 가져온 데이터",
  "çoklu kılavuz stilleri": "다중 지시선 스타일",

@@ -12,6 +12,7 @@ import { exampleState, chartEntities, chartModel, coordinate } from '../src/mvpr
 import { rotate, translate } from '../src/geometry.js';
 import { chartMark, riserMark } from '../src/panelmark.js';
 import { buildSample } from '../src/samples/index.js';
+import { placeSld } from '../src/ext/pvelec.js';
 
 const devre = (no, P) => ({ no, desc: `Yük ${no}`, kind: 'diger', phase: '3F', P, cos: 0.95, L: 20, S: 10, cable: 'NYY 5x10', In: 0, curve: 'C' });
 const kur = () => {
@@ -122,4 +123,16 @@ test('FV şeması: güncel örnek için "yenilenemedi" denmez; tasarımı silinm
   const items = project.ext.pvelec.items; project.ext.pvelec.items = {}; assert.match(ges()[0].join(), /^warning,FV tek hat şeması: kaynağı projede yok/); assert.match(registry.staleDrawing(), /FV tek hat/); project.ext.pvelec.items = items;
   for (const { e } of doc.items.values()) delete e.pvSld;
   assert.deepEqual(ges().map((x) => x[0]), ['unchecked']); assert.match(ges()[0][1], /güncelliği kontrol edilemedi/); S.go('SEMAGUNCELLE'); assert.match(S.msg, /Yenilenemedi: FV tek hat şeması/);
+});
+
+test('FV şeması: silinen semboller eksik sayılır ve SEMAGUNCELLE ile tek adımda geri gelir; sonuç yine güncel bulunur', async () => {
+  const n = JSON.parse(JSON.stringify((await buildSample('ges')).native)), S = cizim(), { doc } = S, project = n.panels; setHost({ ...getHost(), project: () => project, saveProject() {} });
+  const ids = placeSld([5e5, 300], 10, undefined, doc).ids;
+  const eski = () => evaluate(createContext({ doc, project }), {}).findings.filter((f) => f.code === 'PVE.SLD').length;
+  const sembol = () => doc.order.filter((id) => { const { e } = doc.items.get(id); return e.pvSld && e.type === 'INSERT'; });
+  const say = sembol().length; assert.ok(ids.length > say && say > 3); assert.equal(eski(), 0);
+  doc.commit('sil', sembol().map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null }))); assert.equal(eski(), 1);
+  const adim = doc.undoStack.length; S.go('SEMAGUNCELLE'); assert.match(S.msg, /1 şema yerinde yenilendi/);
+  assert.equal(sembol().length, say); assert.equal(eski(), 0); assert.equal(doc.undoStack.length, adim + 1);
+  doc.undo(); assert.equal(sembol().length, 0); assert.equal(eski(), 1);
 });

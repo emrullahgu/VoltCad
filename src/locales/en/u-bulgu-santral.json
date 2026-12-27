@@ -15,7 +15,6 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "The selected STRING design is not in the project — select a design in the GESVERIM window",
   "otomatik (tasarıma bağlı yerleşim)": "automatic (layout linked to the design)",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "PV sources in the network model total {a} kVA, inverter power of the STRING designs is {b} kW ({list}): the connection was not calculated with the inverters of the design",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "The single-line diagram in the drawing differs from the current calculation (section, protection or arrangement changed) — delete the old diagram and redraw it with GESSLD",
   "FV tek hat şeması güncel hesaptan farklı": "PV single-line diagram differs from the current calculation",
   "Eski şemayı silip GESSLD ile yeniden çizin": "Delete the old diagram and redraw it with GESSLD",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: there are field measurements for strings no longer in the design ({n}: {list}) — they do not appear in the forms; check the arrangement",

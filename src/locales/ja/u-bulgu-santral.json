@@ -15,7 +15,6 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "選択されたSTRING設計がプロジェクトにありません — GESVERIMウィンドウで設計を選択してください",
   "otomatik (tasarıma bağlı yerleşim)": "自動（設計にリンクされた配置）",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "ネットワーク モデルのPV電源は{a} kVA、STRING設計のパワーコンディショナ出力は{b} kW ({list}) です。連系計算は設計のパワーコンディショナで行われていません",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "図面の単線結線図が現在の計算と異なります（断面積、保護、または構成が変更されました） — 古い図を削除し、GESSLDで再作図してください",
   "FV tek hat şeması güncel hesaptan farklı": "PV単線結線図が現在の計算と異なる",
   "Eski şemayı silip GESSLD ile yeniden çizin": "古い図を削除し、GESSLDで再作図してください",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: 設計に存在しなくなったストリングの現場測定値があります（{n}件: {list}） — 様式には含まれません。構成を確認してください",

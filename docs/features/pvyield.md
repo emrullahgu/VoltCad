@@ -110,5 +110,10 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Girdiler (sistem, düzlem, modeller, kayıplar, iklim, ufuk, yük) hesaptan sonra değişirse sonuç "BAYAT" yazılır, PDF / XLSX / CSV verilmez ve elektrik raporunda söylenir.
 - γ eksi ve büyüklüğü 0,0005–0,02 1/K arasında, kayıplar %0–100 arasında olmalıdır (yalnız modül kalitesi −%5'e kadar eksi olabilir); değilse hesap yapılmaz.
 - Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.
+- GESDC'den alınan DC ya da AC kablo kaybı bilinmiyorsa (ör. kablo boyu girilmemiş) sonuç "eksik veri" olur; tamamlamak için boyu GESDC'de girin ya da kutuyu kaldırıp kaybı elle yazın.
+- Seçili yerleşim silinmişse başka yerleşim kullanılmaz, yeniden seçim istenir. Sırası olmayan yerleşimden sıra gölgesi alınmaz.
+- Düzlem GES yerleşiminden istenmiş ama yerleşim yoksa ya da eğimi / azimutu boşsa sonuç "eksik veri" olur: yerleşimi tamamlayın ya da düzlemi elle girin.
+- GESDC'de alüminyum ya da 60 °C kauçuk AC kablo seçiliyse AC kablo kaybı bilinmez: kaybı elle yazın.
+- Çizimdeki modül sayısı çizimden sayılır (metrajdakiyle aynı).
 - Seçili STRING tasarımı silinmişse başka tasarımın verimi verilmez, hata yazılır. Yerleşim seçilmemişse tasarıma bağlı yerleşim kullanılır.
 

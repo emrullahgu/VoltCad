@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "Граница крыши / участка этого размещения удалена с чертежа: отмените удаление либо выберите новую границу и выполните GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "Выбранного размещения СЭС нет в проекте — выберите размещение в окне GESVERIM",
+  "DC kablo kaybı (GESDC)": "Потери в кабеле DC (GESDC)",
+  "AC kablo kaybı (GESDC)": "Потери в кабеле AC (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "Стринги на чертеже не соответствуют проекту — повторяются: {dup}; отсутствуют: {miss}. Разместите заново командой GESYERLES",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "Стрингов проекта, уже размещённых в других размещениях: {n}; здесь формируются остальные: {m}",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "Не удалось проверить кабель AC инвертора: для {v} нет таблицы допустимых токов (алюминий или резиновая изоляция 60 °C) — выберите медный кабель с изоляцией PVC или XLPE",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "Один стол ({w} × {d} м в плане) превышает предел непрерывного блока ({run} м): уменьшите число столбцов или рядов стола",
+  "string sigortası gerekli": "требуется предохранитель стринга"
+}

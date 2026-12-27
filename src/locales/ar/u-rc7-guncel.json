@@ -66,7 +66,7 @@
  "Girdileri değiştikten sonra yeniden hesaplanmamış ya da eski sürümle kaydedilmiş GESVERIM sonucu": "نتيجة GESVERIM لم يُعَد حسابها بعد تغيير مدخلاتها أو حُفظت بإصدار أقدم",
  "Kayıtlı yıllık verim güncel değil": "الإنتاج السنوي المحفوظ غير محدّث",
  "Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})": "النتيجة المحفوظة: {mwh} MWh/سنة إلى الشبكة · {yf} kWh/kWp ({at})",
- "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — SEMAGUNCELLE ile yenileyin (eski sürümde çizilmişse silip GESSLD ile yeniden çizin)": "المخطط أحادي الخط في الرسم يختلف عن الحساب الحالي (تغيّر المقطع أو الحماية أو الترتيب) — حدّثه باستخدام SEMAGUNCELLE (وإذا رُسم بإصدار أقدم فاحذفه وأعد رسمه باستخدام GESSLD)",
+ "Çizimdeki tek hat şeması güncel hesaptan farklı ya da eksik (kesit, koruma, düzen değişti ya da sembol, hat, yazı silindi) — SEMAGUNCELLE ile yenileyin (eski sürümde çizilmişse silip GESSLD ile yeniden çizin)": "المخطط أحادي الخط في الرسم يختلف عن الحساب الحالي أو غير مكتمل (تغيّر المقطع أو الحماية أو الترتيب، أو حُذف رمز أو خط أو نص) — حدّثه باستخدام SEMAGUNCELLE (وإذا رُسم بإصدار أقدم فاحذفه وأعد رسمه باستخدام GESSLD)",
  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "حُدّث اسم اللوحة في {n} من عناصر الرسم (الرموز والمسارات والتسميات). تبقى المخططات أحادية الخط والجداول والمخططات الرأسية الموضوعة سابقًا بالاسم القديم؛ حدّثها في مكانها باستخدام SEMAGUNCELLE.",
  "kaynak DWG / DXF dosyasından aynen taşınan veriler": "بيانات منقولة كما هي من ملف DWG / DXF المصدر",
  "çoklu kılavuz stilleri": "أنماط خطوط الإشارة المتعددة",

@@ -187,6 +187,8 @@ export function layoutArray(prm0 = {}) {
   const T = tableDims({ length: +mod.length, width: +mod.width }, prm.orient, prm.nCols, prm.nRows, Math.max(0, +prm.gapX || 0), Math.max(0, +prm.gapY || 0));
   const P = rowPitch(prm, T);
   notes.push(...P.notes);
+  // geçit masaların arasında bırakılır: tek masa sınırı aşıyorsa hiçbir blok sınıra uymaz
+  if (fin(prm.fireRun) > 0 && Math.max(T.width, P.footDepth) > +prm.fireRun + EPS) return { ok: false, errors: [t('Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın', { w: fmtNum(T.width, 2), d: fmtNum(P.footDepth, 2), run: fmtNum(+prm.fireRun, 2) })], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
   if (P.errors.length || !(P.pitch > 0)) return { ok: false, errors: P.errors.length ? P.errors : [t('Sıra adımı belirlenemedi')], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
   const F = arrayFrame(fin(prm.azimuth) ?? 180, fin(prm.northDeg) ?? 90);
   const setback = Math.max(0, fin(prm.setback) ?? 0), clr = Math.max(0, fin(prm.clearance) ?? 0);
@@ -213,7 +215,7 @@ export function layoutArray(prm0 = {}) {
     for (;;) {
       let c = T.nCols;
       let w = widthOf(c);
-      if (fireRun && cur + w - runStart > fireRun + EPS && cur > runStart + EPS) { cur = cur - tg + fireW; runStart = cur; }
+      if (fireRun && cur + w - runStart > fireRun + EPS && cur > runStart + EPS) { cur = cur - tg + Math.max(tg, fireW); runStart = cur; }
       if (cur + w > b + EPS) {
         if (!prm.fillPartial) break;
         c = Math.floor((b - cur + gx + EPS) / (T.along + gx));
