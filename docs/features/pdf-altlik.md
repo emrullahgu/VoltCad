@@ -46,7 +46,7 @@ XREF ile bağlanan DXF / DWG'nin içindeki PDF altlığı da gösterilir (model 
 
 ## Resimden çizgi
 
-Eşikleme (Otsu) → inceltme (Zhang–Suen) → iskelet izleme → sadeleştirme (Douglas–Peucker). Kavşaktan düz geçen kollar tek çizgi olur. Kırpılmış resimde yalnız görünen bölge işlenir. En çok 25 milyon piksel ve 50 000 çizgi. Yazı, sembol, dolgu, yay ve çizgi kalınlığı tanınmaz; sonuç elle denetlenmelidir.
+Resimdeki koyu çizgiler incelir, orta hatları çizgiye çevrilir ve sadeleştirilir. Kavşaktan düz geçen kollar tek çizgi olur. Kırpılmış resimde yalnız görünen bölge işlenir. En çok 25 milyon piksel ve 50 000 çizgi. Yazı, sembol, dolgu, yay ve çizgi kalınlığı tanınmaz; sonuç elle denetlenmelidir.
 
 ## Sınırlar
 

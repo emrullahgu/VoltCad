@@ -14,8 +14,10 @@ Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komu
 - Mesafe ve açı istemlerinde (yarıçap, dönme açısı…) `a,b` ondalık ayırıcısı virgül olan dillerde (Türkçe) sayıdır, ötekilerde AutoCAD'deki gibi noktadır. Türkçede `0,0`, `30.5,40` ve `10,-5` her zaman noktadır; kesin nokta için `#30,40` ya da `@dx,dy` yazın. Virgüllü sayı ilk kez okunduğunda komut satırı bunu bildirir.
 - PLINE iki noktadan sonra **Kapat** sunar. BREAK'te ikinci nokta dairenin üstüne tıklanınca Merkez yakalaması yok sayılır, imlecin yeri alınır.
 - ZOOM ölçeği kesirli yazılabilir: `1/50XP`, `1/2X`. Betikte ve LISP `command` içinde de bütün seçenekler geçerlidir.
+- `ALANIC` (`AN`) kapalı bir alanın içine tıklanınca alanını ve çevresini yazar; köşe köşe ölçmek için `AREA` kullanılır.
 - Çok adımlı komutlarda `U` (Geri al) komuttan çıkmadan son adımı geri alır.
 
+<!-- geliştirici -->
 ## Komut tablosu
 
 Durum: **tam** — istem sırası ve seçenekler karşılandı. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
@@ -102,6 +104,7 @@ Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesn
 
 Yalnız VoltCAD'de: `ALANIC` (`AN`) tıklanan iç noktayı çevreleyen kapalı bölgenin alanını verir, `ZE` tüm çizimi ekrana sığdırır.
 
+<!-- /geliştirici -->
 ## Hatırlanan değerler
 
 Hepsi komut satırına adı yazılarak ya da SETVAR ile okunur ve değiştirilir.

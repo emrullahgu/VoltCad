@@ -39,10 +39,10 @@ LISP: `(vc:demand)` → bina talebi [kW]; `(vc:demand "TP-1")` → pano talebi [
 ### Yük sınıfları
 
 `konut` (daire), `aydinlatma`, `priz`, `motor`, `isitma`, `hvac`, `mutfak`, `asansor`, `yedek`, `diger`, `tali`
-(tali pano besleme satırı). `classify(row)` önceliği:
+(tali pano besleme satırı). Devrenin sınıfı şu sırayla belirlenir:
 
-1. Tali pano besleme satırı (`virtual`) → `tali`.
-2. Devrede elle seçilen sınıf (`c.loadClass`).
+1. Tali pano besleme satırı → `tali`.
+2. Devrede elle seçilen sınıf.
 3. Pano sınıfı (ör. daire panosu için "Konut").
 4. Devre türü aydınlatma ise "aydınlatma", priz ise "priz" — açıklamadaki yer adları (mutfak,
    asansör, kazan dairesi, daire) sınıfı değiştirmez: "Mutfak aydınlatma", "Asansör kabin aydınlatması" aydınlatma,

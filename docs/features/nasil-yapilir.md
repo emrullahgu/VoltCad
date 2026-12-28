@@ -2,6 +2,13 @@
 
 Günlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". <!-- geliştirici -->Bu dosya `src/help/howto.js` listesinden üretilir (`node tools/build-help-index.mjs`); elle düzenlemeyin.<!-- /geliştirici -->
 
+## Çizgi, dikdörtgen ve duvar çiz
+
+1. LINE yazın ya da "Çizgi" düğmesine basın ve ilk noktayı tıklayın. İmleci gideceği yöne götürüp uzunluğu yazın, Enter'a basın.
+2. Bitirmek için yeniden Enter'a basın. F8 çizgiyi yatay ve düşeyde tutar. Dikdörtgen için RECTANG yazıp iki köşe gösterin.
+
+Komutlar: `LINE`, `RECTANG`
+
 ## Sembolleri devreye bağla
 
 1. Sağ paneldeki Sembol sekmesinden priz, anahtar ve armatürleri yerleştirin.
