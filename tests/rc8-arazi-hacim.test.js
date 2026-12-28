@@ -48,3 +48,8 @@ test('sınır içinde hacim: içbükey, ters yönlü, kapatılmış, kendini kes
   const t = volumeBetween(A, B, w([[0, 0], [100, 0], [100, 100], [0, 100]])); assert.equal(t.uncovered, 0, 'arazi kenarına tam oturan sınır'); yakin(t.area, 10000, 1e-4);
   for (const R of [[], w([[1, 1], [2, 2]]), w([[1, 1], [5, 5], [9, 9]]), [[NaN, 1], [2, 5], [7, 1]]]) { const v = volumeBetween(A, B, R); for (const q of ['cut', 'fill', 'net', 'area', 'uncovered']) assert.ok(Number.isNaN(v[q]), 'geçersiz sınırda sonuç yok'); }
 });
+
+test('çok köşeli sınır: yığın taşmaz', () => {
+  const A = kare(0, 0, 20, () => 5), B = kare(0, 0, 20, () => 7), R = [[2, 2], [12, 2], [12, 12], [2, 12]], L = Array.from({ length: 200000 }, (_, i) => R[Math.floor(i / 50000)]), v = volumeBetween(A, B, L);
+  yakin(v.area, 100, 1e-6); yakin(v.fill, 200, 1e-6);
+});

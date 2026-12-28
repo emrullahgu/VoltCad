@@ -120,7 +120,7 @@ function mergePoints(X, Y, Z, tol0, rule, org) {
 
 // ---------------- kısıtlı Delaunay ----------------
 // Koordinatlar 0,1 mm ızgarada tamsayıdır. Yöntem: Lawson'ın artımlı eklemesi ve kenar çevirmesi, kabuk dışı için hayalet köşe; noktalar BRIO (Amenta,
-// Choi, Rote) sırasıyla girer. Kısıt, kestiği köşegenler çevrilerek yerleşir (Sloan). Yüklemlerin hata payı Shewchuk'un kayan nokta sınırlarıdır.
+// Choi, Rote) sırasıyla girer. Hatlar önce kesişme noktalarında bölünür (Hobby), sonra kestikleri köşegenler çevrilerek yerleşir (Sloan). Yüklemlerin hata payı Shewchuk'un kayan nokta sınırlarıdır.
 const UNIT = 1e4, SAFE = 2 ** 53, REACH = 1e8; // REACH [m]: bundan geniş yayılan koordinat dünyada olamaz
 /** (a, b, c) saat yönü tersine dönüyorsa artı. Girdi tamsayıysa işareti kesindir */
 export function orient2d(ax, ay, bx, by, cx, cy) {
@@ -286,75 +286,174 @@ function triangulate(X0, Y0, Z0, K0, segs, tol) {
     return s < 0 && q >= 0 && q !== b && side(a, b, q) > 0;
   };
   const todo = [], touched = [], wait = [];
-  /** (A, B) hattı, e kısıt kenarını kesiyor */
-  const cross2 = (e, id) => {
-    const c = V[e], d = V[O[e]], id2 = C[e] - 1, on = (p, q, u, v) => { const s = side(p, q, u), w = s / (s - side(p, q, v)); return [X[u] + w * (X[v] - X[u]), Y[u] + w * (Y[v] - Y[u])]; };
-    // parçaların kesişmesi; hatların kendi kesişmesi oradaysa o alınır: yuvarlamalar uzun hat boyunca birikmesin
-    let [x, y] = on(A, B, c, d);
-    const [x2, y2] = on(segs[id].a, segs[id].b, segs[id2].a, segs[id2].b);
-    if (Math.abs(x2 - x) + Math.abs(y2 - y) < 8) { x = x2; y = y2; }
-    x = Math.round(x); y = Math.round(y);
-    const is = (v) => X[v] === x && Y[v] === y;
-    const free = () => { C[e] = C[O[e]] = 0; };
-    for (const v of [c, d]) if (is(v)) { pass(v, id); todo.push(v, B, id, A, v, id); return; }
-    for (const v of [A, B]) if (is(v)) { pass(v, id2); free(); todo.push(A, B, id, v, d, id2, c, v, id2); return; } // hat, ötekinin ucuna 0,1 mm'den yakın: öteki oradan geçer
-    free();
-    const h = locate(x, y, Math.floor(e / 3));
-    let v = nv;
-    if (foundKind === 2) { v = V[h]; pass(v, id); pass(v, id2); } else {
-      if (nv - n0 >= 300000) throw STOP;
-      if (nv === X.length) { const l = nv + (nv >> 1) + 64; X = more(X, l); Y = more(Y, l); Z = more(Z, l); K = more(K, l); at = more(at, l); }
-      const z1 = zLine(id, x, y), z2 = zLine(id2, x, y), c1 = segs[id].contour, c2 = segs[id2].contour;
-      if (Math.abs(z1 - z2) > tol) crossings.push({ x, y, z1, z2 });
-      X[v] = x; Y[v] = y; Z[v] = c1 === c2 ? (z1 + z2) / 2 : c1 ? z1 : z2; K[v] = c1 || c2 ? KIND_CONTOUR : KIND_BRK; nv++;
-      put(v, h);
-    }
-    todo.push(v, B, id, A, v, id, v, d, id2, c, v, id2);
-  };
-  const place = (id) => {
-    todo.push(segs[id].a, segs[id].b, id);
-    while (todo.length) {
-      const k = todo.pop(); B = todo.pop(); A = todo.pop();
-      while (A !== B) {
-        here = A;
-        const h = aim();
-        if (onEdge) { const w = V[nx(h)]; mark(h, k); if (w !== B) pass(w, k); A = w; continue; }
-        // önce yalnız bakılır: hat hangi köşede biter, yolda kısıt var mı
-        let e = nx(h), w = -1;
-        for (;;) {
-          tick();
-          if (C[e]) break;
-          const f = O[e], d = V[pv(f)], s = d === B ? 0 : side(A, B, d);
-          if (s === 0) { w = d; break; }
-          e = s < 0 ? pv(f) : nx(f);
-        }
-        if (w < 0) { cross2(e, k); break; }
-        // A–w arasını kesen köşegenler: dışbükey dörtgende çevrilir. Kesen sayısı azalınca bir geri dönülür (öncekinin dörtgeni değişti);
-        // kalanlar (wait) sonraki turda
-        let start = nx(h);
-        do {
-          wait.length = 0; e = start;
-          for (;;) {
-            tick();
-            const f = O[e], a = V[e], b = V[f], c = V[pv(e)], d = V[pv(f)], s = d === w ? 0 : side(A, w, d);
-            let to, back = false;
-            if (side(c, a, d) > 0 && side(d, b, c) > 0) {
-              flip(e); touched.push(e, f); to = s < 0 ? pv(f) : e;
-              if (c === A) start = to; else if (s !== 0 && s < 0 !== side(A, w, c) < 0) wait.push(s < 0 ? nx(e) : nx(f)); else back = wait.length > 0;
-            } else { wait.push(e); to = s < 0 ? pv(f) : nx(f); }
-            if (back) e = wait.pop(); else if (s === 0) break; else e = to;
-          }
-        } while (wait.length);
-        const b = B; B = w;
-        mark(aim(), k); // A ile w yer değişmiş olabilir
-        for (const g of touched) stack.push(g, nx(g), pv(g));
-        touched.length = 0; legalize();
-        B = b; A = w;
-        if (w !== b) pass(w, k);
+  /** Hattın geçtiği üçgenler (kenar boyunca giderken iki yandakiler) */
+  const walk = (id, see) => {
+    A = segs[id].a; B = segs[id].b;
+    while (A !== B) {
+      here = A;
+      const h = aim();
+      see(Math.floor(h / 3));
+      if (onEdge) { see(Math.floor(O[h] / 3)); A = V[nx(h)]; continue; }
+      for (let e = nx(h); ;) {
+        tick();
+        const f = O[e], d = V[pv(f)], s = d === B ? 0 : side(A, B, d);
+        see(Math.floor(f / 3));
+        if (s === 0) { A = d; break; }
+        e = s < 0 ? pv(f) : nx(f);
       }
     }
   };
-  try { for (let i = 0; i < S; i++) place(i); } catch (x) { if (x !== STOP) throw x; return { stuck: [X[here], Y[here]] }; }
+  const real = (k) => V[3 * k] >= 0 && V[3 * k + 1] >= 0 && V[3 * k + 2] >= 0;
+  /** Üçgen başına oradan geçen hatlar: list[start[k]…start[k + 1]] */
+  const through = () => {
+    const T = [], I = [];
+    for (let id = 0; id < S; id++) walk(id, (k) => { if (real(k)) { if (T.length > 1e7) throw STOP; T.push(k); I.push(id); } });
+    const start = new Int32Array(nt + 1), list = new Int32Array(T.length);
+    for (const k of T) start[k + 1]++;
+    for (let k = 0; k < nt; k++) start[k + 1] += start[k];
+    const fill = start.slice();
+    for (let i = 0; i < T.length; i++) list[fill[T[i]]++] = I[i];
+    return [start, list];
+  };
+  /** Kesişme noktaları, ızgaraya yuvarlanmış: aynı üçgenden geçen hatlar ikişer ikişer sınanır */
+  const meet = () => {
+    const [start, list] = through(), P = [], SA = Int32Array.from(segs, (q) => q.a), SB = Int32Array.from(segs, (q) => q.b);
+    // ana uç: çok hattın birleştiği uç. Ana ucu aynı olan hatlar kesişmez; art arda dizilince birlikte atlanır (çok kollu köşe)
+    const deg = new Int32Array(nv);
+    for (let i = 0; i < S; i++) { deg[SA[i]]++; deg[SB[i]]++; }
+    const hub = SA.map((a, i) => (deg[a] >= deg[SB[i]] ? a : SB[i]));
+    for (let k = 0; k < nt; k++) if (start[k + 1] - start[k] > 32) list.subarray(start[k], start[k + 1]).sort((p, q) => hub[p] - hub[q] || p - q);
+    for (let k = 0, g = 0; k < nt; k++) for (let i = start[k]; i < start[k + 1]; i++) {
+      if (i === start[k] || hub[list[i]] !== hub[list[i - 1]]) g = i;
+      for (let j = start[k]; j < g; j++) {
+        tick();
+        const p1 = Math.min(list[i], list[j]), p2 = Math.max(list[i], list[j]), a = SA[p1], b = SB[p1], c = SA[p2], d = SB[p2];
+        if (a === c || a === d || b === c || b === d) continue;
+        const s = side(a, b, c), r = side(a, b, d);
+        if (!(s < 0 ? r > 0 : s > 0 && r < 0)) continue;
+        const u = side(c, d, a), v = side(c, d, b);
+        if (!(u < 0 ? v > 0 : u > 0 && v < 0)) continue;
+        const w = s / (s - r), x = X[c] + w * (X[d] - X[c]), y = Y[c] + w * (Y[d] - Y[c]);
+        // yalnız kesişmenin olduğu üçgende (2 birim payla) yazılır: birlikte giden iki hat her üçgende yeniden yazılmasın
+        let own = true;
+        for (let e = 3 * k; e < 3 * k + 3 && own; e++) { const p = V[e], q = V[nx(e)], ex = X[q] - X[p], ey = Y[q] - Y[p]; own = ex * (y - Y[p]) - ey * (x - X[p]) >= -2 * (Math.abs(ex) + Math.abs(ey)); }
+        if (own) { if (P.length > 1.2e6) { here = a; throw STOP; } P.push([Math.round(x), Math.round(y)]); }
+      }
+    }
+    P.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    return P.filter((p, i) => !i || p[0] !== P[i - 1][0] || p[1] !== P[i - 1][1]);
+  };
+  /**
+   * Hat başına üstünden geçtiği köşeler, sırayla: yuvarlama karesinden (köşe ± yarım birim; sol ve alt kenar içeride) geçtiği her köşe. Bütün
+   * hatlar böyle bölününce parçalar yalnız köşelerde buluşur (Hobby'nin yuvarlama yöntemi): yuvarlama yeni kesişme doğurmaz.
+   */
+  const paths = () => {
+    const [start, list] = through(), L = segs.map(() => []), triSeen = new Int32Array(nt).fill(-1), segSeen = new Int32Array(S).fill(-1);
+    /** p–q doğru parçası v'nin karesine değiyor mu; open: sağ ve üst kenar dışarıda */
+    const hit = (p, q, v, open) => {
+      if (X[q] < X[p] || (X[q] === X[p] && Y[q] < Y[p])) { const w = p; p = q; q = w; }
+      if (X[v] < X[p] || X[v] > X[q] || Y[v] < Math.min(Y[p], Y[q]) || Y[v] > Math.max(Y[p], Y[q])) return false;
+      const dx = X[q] - X[p], dy = Y[q] - Y[p], h = dx + Math.abs(dy), f = 2 * side(p, q, v);
+      return Math.abs(f) < h || (f === h && (!open || dy <= 0)) || (f === -h && (!open || dx === 0));
+    };
+    for (let v = 0; v < nv; v++) {
+      // karesine değen üçgenler: v'nin çevresi ve kareye değen kenarların ötesi
+      const h0 = at[v]; let h = h0;
+      do { todo.push(Math.floor(h / 3)); h = O[pv(h)]; } while (h !== h0);
+      while (todo.length) {
+        const k = todo.pop();
+        if (triSeen[k] === v || !real(k)) continue;
+        triSeen[k] = v; tick();
+        for (let i = start[k]; i < start[k + 1]; i++) { const id = list[i], { a, b } = segs[id]; if (segSeen[id] !== v) { segSeen[id] = v; if (v !== a && v !== b && hit(a, b, v, true)) L[id].push(v); } }
+        for (let e = 3 * k; e < 3 * k + 3; e++) if (V[e] !== v && V[nx(e)] !== v && hit(V[e], V[nx(e)], v, false)) todo.push(Math.floor(O[e] / 3));
+      }
+    }
+    return L.map((l, id) => { const { a, b } = segs[id], s = (v) => (X[v] - X[a]) * (X[b] - X[a]) + (Y[v] - Y[a]) * (Y[b] - Y[a]); if (l.length > 1) l.sort((v, w) => s(v) - s(w)); return [a, ...l, b]; });
+  };
+  /** Kesişme noktaları köşe olur, hatlar köşelerinde bölünür: [köşe, köşe, hat]… */
+  const split = () => {
+    const P = meet(), H = P.length, out = [];
+    if (nv + H - n0 > 300000) throw STOP;
+    if (H) {
+      const l = nv + H; X = more(X, l); Y = more(Y, l); Z = more(Z, l); K = more(K, l); at = more(at, l);
+      let from = 0;
+      for (const i of insertionOrder(P.map((p) => p[1]), H)) {
+        const h = locate(P[i][0], P[i][1], from);
+        if (foundKind === 2) { from = Math.floor(h / 3); continue; }
+        X[nv] = P[i][0]; Y[nv] = P[i][1]; put(nv, h); from = Math.floor(at[nv++] / 3);
+      }
+    }
+    const on = Array.from({ length: nv - n0 }, () => []);
+    paths().forEach((L, id) => {
+      for (let i = 1; i < L.length; i++) { out.push(L[i - 1], L[i], id); if (i < L.length - 1) { if (L[i] < n0) pass(L[i], id); else on[L[i] - n0].push(id); } }
+    });
+    // yeni köşenin kotu: üstünden geçen eğrilerin, eğri yoksa bütün hatların ortalaması
+    on.forEach((ids, i) => {
+      const v = n0 + i, z = ids.map((id) => zLine(id, X[v], Y[v])), c = z.filter((_, q) => segs[ids[q]].contour), use = c.length ? c : z, lo = z.reduce((p, q) => Math.min(p, q)), hi = z.reduce((p, q) => Math.max(p, q));
+      Z[v] = use.reduce((p, q) => p + q, 0) / use.length; K[v] = c.length ? KIND_CONTOUR : KIND_BRK;
+      if (hi - lo > tol) crossings.push({ x: X[v], y: Y[v], z1: lo, z2: hi });
+    });
+    return out;
+  };
+  /** p–q parçası üçgen kenarı (ya da ardışık kenarlar) olur */
+  const place = (p, q, k) => {
+    A = p; B = q;
+    while (A !== B) {
+      here = A;
+      const h = aim();
+      if (onEdge) { const w = V[nx(h)]; mark(h, k); if (w !== B) pass(w, k); A = w; continue; }
+      // önce yalnız bakılır: hat hangi köşede biter
+      let e = nx(h), w = -1;
+      for (;;) {
+        tick();
+        if (C[e]) throw STOP; // bölünmüş hatlar kesişmez; yine de olursa yüzey yerine hata
+        const f = O[e], d = V[pv(f)], s = d === B ? 0 : side(A, B, d);
+        if (s === 0) { w = d; break; }
+        e = s < 0 ? pv(f) : nx(f);
+      }
+      // A–w arasını kesen köşegenler: dışbükey dörtgende çevrilir. Kesen sayısı azalınca bir geri dönülür (öncekinin dörtgeni değişti);
+      // kalanlar (wait) sonraki turda
+      let start = nx(h);
+      do {
+        wait.length = 0; e = start;
+        for (;;) {
+          tick();
+          const f = O[e], a = V[e], b = V[f], c = V[pv(e)], d = V[pv(f)], s = d === w ? 0 : side(A, w, d);
+          let to, back = false;
+          if (side(c, a, d) > 0 && side(d, b, c) > 0) {
+            flip(e); touched.push(e, f); to = s < 0 ? pv(f) : e;
+            if (c === A) start = to; else if (s !== 0 && s < 0 !== side(A, w, c) < 0) wait.push(s < 0 ? nx(e) : nx(f)); else back = wait.length > 0;
+          } else { wait.push(e); to = s < 0 ? pv(f) : nx(f); }
+          if (back) e = wait.pop(); else if (s === 0) break; else e = to;
+        }
+      } while (wait.length);
+      const b = B; B = w;
+      mark(aim(), k); // A ile w yer değişmiş olabilir
+      for (const g of touched) stack.push(g, nx(g), pv(g));
+      touched.length = 0; legalize();
+      B = b; A = w;
+      if (w !== b) pass(w, k);
+    }
+  };
+  /** Kısıt kenarına tol'den yakın olup üstüne tam düşmeyen köşe de aynı yerdir (kesişmede bölünen hat 0,1 mm kayar): kotu hattınkinden farklıysa yazılır */
+  const beside = () => {
+    const w = Math.max(tol * UNIT, 2), key = (x, y) => `${x} ${y}`, seen = new Set(crossings.map((c) => key(c.x, c.y))), last = new Int32Array(nt).fill(-1);
+    for (let h = 0; h < 3 * nt; h++) if (C[h]) {
+      const a = V[h], b = V[nx(h)], id = C[h] - 1, dx = X[b] - X[a], dy = Y[b] - Y[a], l = dx * dx + dy * dy;
+      todo.push(h);
+      while (todo.length) {
+        const e = todo.pop(), v = V[pv(e)], f = Math.floor(e / 3); tick();
+        if (v < 0 || last[f] === h) continue;
+        last[f] = h;
+        const x = X[v] - X[a], y = Y[v] - Y[a], s = x * dx + y * dy;
+        if (!(s > 0 && s < l) || Math.abs(x * dy - y * dx) > w * Math.sqrt(l)) continue;
+        const z = zLine(id, X[v], Y[v]), k = key(X[v], Y[v]);
+        if (Math.abs(z - Z[v]) > tol && !seen.has(k)) { seen.add(k); crossings.push({ x: X[v], y: Y[v], z1: z, z2: Z[v] }); }
+        for (const g of [nx(e), pv(e)]) if (!C[g]) todo.push(O[g]);
+      }
+    }
+  };
+  try { if (S) { const L = split(); for (let i = 0; i < L.length; i += 3) place(L[i], L[i + 1], L[i + 2]); beside(); } } catch (x) { if (x !== STOP) throw x; return { stuck: [X[here], Y[here]] }; }
   return { X, Y, Z, K, n: nv, V, O, C, nt, crossings };
 }
 
@@ -398,9 +497,14 @@ function fromPoints(pts, kind, segs, n, { maxEdge, tol, dupRule }, issues, bad) 
   return { ok: true, errors: [], tin: makeTin(X, Y, Z, tri.slice(0, 3 * k), { org, flag: flag.slice(0, k), kind: R.K.slice(0, R.n), map: M.map }), issues };
 }
 
-/** Kendinden önceki bir yüzle planda tol'den derin örtüşen yüz sayısı */
+/** Kendinden önceki bir yüzle planda tol'den derin örtüşen yüz sayısı. Yüzler dörde bölünen kutulara dağıtılır: sık ve seyrek bölgesi olan ağda da hızlıdır */
 function overlapCount(tin, tol) {
-  const { X, Y, tri, grid: g } = tin, m = tri.length / 3;
+  const { X, Y, tri } = tin, m = tri.length / 3, hit = new Uint8Array(m), bx0 = new Float64Array(m), bx1 = new Float64Array(m), by0 = new Float64Array(m), by1 = new Float64Array(m);
+  let n = 0;
+  for (let k = 0; k < m; k++) {
+    const a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2];
+    bx0[k] = Math.min(X[a], X[b], X[c]); bx1[k] = Math.max(X[a], X[b], X[c]); by0[k] = Math.min(Y[a], Y[b], Y[c]); by1[k] = Math.max(Y[a], Y[b], Y[c]);
+  }
   const apart = (a, b) => {
     for (let k = 0; k < 3; k++) {
       const p = tri[3 * a + k], q = tri[3 * a + ((k + 1) % 3)], L = tol * Math.hypot(X[q] - X[p], Y[q] - Y[p]);
@@ -408,12 +512,28 @@ function overlapCount(tin, tol) {
     }
     return false;
   };
-  const hit = new Uint8Array(m);
-  let n = 0;
-  for (let c = 0; c < g.nx * g.ny; c++) for (let i = g.start[c] + 1; i < g.start[c + 1]; i++) {
-    const a = g.items[i]; // hücre içi sıra artandır
-    for (let j = g.start[c]; j < i && !hit[a]; j++) if (!apart(a, g.items[j]) && !apart(g.items[j], a)) { hit[a] = 1; n++; }
-  }
+  /** Yüz kutuya değiyor mu: kutunun kenara göre en içteki köşesi de dışarıdaysa değmez */
+  const touches = (k, x0, y0, x1, y1) => {
+    if (bx0[k] > x1 || bx1[k] < x0 || by0[k] > y1 || by1[k] < y0) return false;
+    for (let e = 0; e < 3; e++) {
+      const p = tri[3 * k + e], q = tri[3 * k + ((e + 1) % 3)], dx = X[q] - X[p], dy = Y[q] - Y[p];
+      if (dx * ((dx > 0 ? y1 : y0) - Y[p]) - dy * ((dy > 0 ? x0 : x1) - X[p]) < -EPS * (Math.abs(dx) + Math.abs(dy))) return false;
+    }
+    return true;
+  };
+  /** list: kutuya değen yüzler, artan sırada */
+  const look = (list, x0, y0, x1, y1, depth) => {
+    if (list.length > 24 && depth < 24) {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, part = [[x0, y0, cx, cy], [cx, y0, x1, cy], [x0, cy, cx, y1], [cx, cy, x1, y1]].map((b) => [list.filter((k) => touches(k, ...b)), b]);
+      if (part.reduce((s, [l]) => s + l.length, 0) < 3 * list.length) { for (const [l, b] of part) look(l, ...b, depth + 1); return; }
+    }
+    for (let i = 1; i < list.length; i++) for (let a = list[i], j = 0; j < i && !hit[a]; j++) {
+      const b = list[j];
+      if (bx0[a] < bx1[b] && bx1[a] > bx0[b] && by0[a] < by1[b] && by1[a] > by0[b] && !apart(a, b) && !apart(b, a)) { hit[a] = 1; n++; }
+    }
+  };
+  const low = (v) => v.reduce((p, q) => Math.min(p, q), Infinity), high = (v) => v.reduce((p, q) => Math.max(p, q), -Infinity);
+  look(Array.from({ length: m }, (_, k) => k).filter((k) => cross(X, Y, tri[3 * k], tri[3 * k + 1], tri[3 * k + 2]) > 0), low(bx0), low(by0), high(bx1), high(by1), 0);
   return n;
 }
 
@@ -423,13 +543,15 @@ function overlapCount(tin, tol) {
  * @param {{pts: Float64Array, kind?: Uint8Array, segs?: Int32Array, faces?: Int32Array}} src pts: x, y, z (m); segs: nokta ikilileri; faces: nokta üçlüleri
  * @param {{maxEdge?: number|null, tol?: number, dupRule?: string}} [o] maxEdge: kısıt olmayan kenarı bundan uzun üçgen long olur (yalnız nokta kaynağında)
  * @returns {{ok, errors: string[], tin: object|null, issues: {dup, conflicts, crossings, vertical, overlap}}} vertical: planda alanı olmayan yüz;
- *   crossings: aynı yerde iki kot isteyen kısıtlar (kesişen iki hat ya da başka kottaki köşenin üstünden geçen hat). dupRule boşken çelişen nokta
+ *   crossings: aynı yerde iki kot isteyen kısıtlar (kesişen iki hat ya da başka kottaki köşenin üstünden, tol'den yakınından geçen hat). dupRule boşken çelişen nokta
  *   ortalama kotla gösterilir; conflicts dolu olduğu için yüzey onaylı sayılmaz
  */
 export function buildTin({ pts, kind = null, segs = null, faces = null }, { maxEdge = null, tol = 0.01, dupRule = '' } = {}) {
   const issues = { dup: 0, conflicts: [], crossings: [], vertical: 0, overlap: 0 }, n = (pts?.length || 0) / 3, bad = (e) => ({ ok: false, errors: [e], tin: null, issues });
   if (!n) return bad(t('Arazi kaynağında kotlu nokta yok'));
   tol = tol >= 0 && tol < Infinity ? tol : 0.01;
+  // yüzü kalmamış yüz köşeleri ölçüm noktası sayılmaz
+  if (!faces?.length && kind?.some((k) => k === KIND_FACE)) return bad(kind.every((k) => k === KIND_FACE) ? t('Yüzlerin hepsi düşey ya da alansız: yüzey kurulamadı') : t('Aynı kayıtta hem yüzey hem nokta / eğri var: birini seçin'));
   if (!faces?.length) return fromPoints(pts, kind, segs || [], n, { maxEdge, tol, dupRule }, issues, bad);
   if (segs?.length || kind?.some((k) => k !== KIND_FACE)) return bad(t('Aynı kayıtta hem yüzey hem nokta / eğri var: birini seçin'));
   let broken = 0;
@@ -745,8 +867,8 @@ export function outliers(tin, k) {
 function ringTin(ring) {
   const n = ring?.length || 0;
   if (n < 3 || ring.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return null;
-  const org = [Math.floor(Math.min(...ring.map((p) => p[0]))), Math.floor(Math.min(...ring.map((p) => p[1])))], P = ring.map((p) => [p[0] - org[0], p[1] - org[1]]);
-  if (!(Math.max(...P.map((p) => Math.max(p[0], p[1]))) < REACH)) return null;
+  const low = (i) => Math.floor(ring.reduce((m, p) => Math.min(m, p[i]), Infinity)), org = [low(0), low(1)], P = ring.map((p) => [p[0] - org[0], p[1] - org[1]]);
+  if (!P.every((p) => Math.max(p[0], p[1]) < REACH)) return null;
   const col = (i) => Float64Array.from(P, (p) => Math.round(p[i] * UNIT) / UNIT), M = mergePoints(col(0), col(1), new Float64Array(n), 0, '', org), int = (v) => Float64Array.from(v, (q) => Math.round(q * UNIT));
   const segs = [];
   for (let i = 0; i < n; i++) { const a = M.map[i], b = M.map[(i + 1) % n]; if (a !== b) segs.push({ a: Math.min(a, b), b: Math.max(a, b), contour: false }); }
