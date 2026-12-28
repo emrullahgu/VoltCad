@@ -3,27 +3,35 @@
 //   GESYERLES, FVYERLES, PVLAYOUT       seçili kapalı sınır (+ engeller, yangın/bakım yolları) içine modül masaları yerleştirir
 //   GESSIRA, SIRAARALIGI, PVPITCH       kış gündönümü gölge ölçütüyle sıra adımı, GCR, sınır açısı (hesap penceresi)
 //   GUNESKONUM, GÜNEŞKONUM, SUNPOS      tarih/saat/yer için güneş yükselti ve azimutu
+// Arazi üzerinde yerleşim (L.terrain varken): src/pv/terrainlayout.js, yüzeyler src/ext/pvterrain.js. Belge: docs/features/pvterrain.md
 // Kalıcılık: yerleşim kayıtları pano projesinin eklenti verisinde (extData('pvlayout') → .vcad); çizime işlenen modül
 // INSERT'leri, masa sınırları ve kablo hatları VOLTCAD XDATA'sında yerleşim kimliği (pvLayout) ve string adı (pvString) taşır.
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, registerXdataField, extData, getHost,
 } from '../ext-api.js';
-import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing } from '../pv/layout.js';
+import { layoutArray, LAYOUT_DEFAULTS, arrayFrame, ringArea, cleanRing } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
 import { assignStrings, stringSlots, slotId, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
+import { layoutTerrain, terrainRoute, terrainSummary, whyText, whyKey } from '../pv/terrainlayout.js';
+import { moduleInsert } from '../pv/tableplane.js';
+import { volumeBetween } from '../pv/terrain.js';
+import { terrainState, terrainList, isTerrainEntity } from './pvterrain.js';
+import { ocsAxes } from '../ocs.js';
 import { sunPosition, equationOfTime, takvimdeVar } from '../pv/sun.js';
 import { normalizeDesign } from '../pv/strings.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
-import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum, tcOut } from '../i18n.js';
-import { girilen, sayi, alanDenetimi, kararMetni } from '../karar.js';
+import { t, tOut, tn, N_, numLocale, getLang, getOutLang, localeNum, fmtNum, tcOut } from '../i18n.js';
+import { girilen, sayi, pozitif, alanDenetimi, kararMetni } from '../karar.js';
 import { todayIso, savedOut, nameOut } from '../i18nout.js';
 import { hashStr } from '../light/scenes.js';
 
 const KEY = 'pvlayout';
 export const MOD_BLOCK = 'VC_FV_MODUL';
 export const LAYERS = { mod: 'FV-MODUL', table: 'FV-MASA', cable: 'FV-KABLO', string: 'FV-STRING' };
+/** Arazili yerleşimde boş bırakılan masa yerleri; katman yalnız gerektiğinde açılır. ground: altında arazi verisi yok, other: gölge ya da sınır dışı */
+export const HOLE_LAYERS = { ground: 'FV-MASA-ARAZIYOK', other: 'FV-MASA-BOS' };
 const LAYER_COLORS = { [LAYERS.mod]: '#3399ff', [LAYERS.table]: '#8080ff', [LAYERS.cable]: '#ff8000', [LAYERS.string]: '#ffff00' };
 const INV_COLORS = [1, 3, 5, 6, 4, 2, 30, 140, 210];
 /** Örnek modül ölçüleri (kurgusal, tipik büyüklük): gerçek değer katalog kaydının mech alanından ya da elle */
@@ -239,19 +247,70 @@ export function computeLayout(L, k = toM(), doc = getHost()?.modelDoc || getHost
   if (boundaryGone(L, doc)) return { layout: { ok: false, errors: [t('Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın')], notes: [], tables: [], modules: [], rows: [], totals: null }, cabling: null, structure: null };
   const sc = (r) => (r || []).map((p) => [p[0] * k, p[1] * k]);
   const g = L.geom || {};
-  const layout = layoutArray({
+  const input = {
     ...L.prm,
     boundary: sc(g.boundary), obstacles: (g.obstacles || []).map(sc), paths: (g.paths || []).map((p) => ({ pts: sc(p.pts), width: p.width })),
     module: L.module,
-  });
+  };
+  const ground = L.terrain ? onTerrain(L, input, k, doc) : null, layout = ground ? ground.layout : layoutArray(input);
   if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
   const conflict = designConflict(L);
   if (conflict) layout.notes.unshift(conflict.text);
   if (designGone(L)) layout.notes.unshift(t('Bağlı STRING tasarımı projede yok: string ve DC kablo hesaplanmadı — GESYERLES penceresinde tasarım seçin ya da düzeni elle girin'));
   if (!layout.ok) return { layout, cabling: null, structure: null };
-  const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets), taken: takenStrings(L, doc) });
-  const structure = structureBoq(layout, L.prm.mount, L.struct);
-  return { layout, cabling, structure };
+  const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets), taken: takenStrings(L, doc), ...(ground ? { route: terrainRoute(ground.st.tin, layout) } : {}) });
+  const structure = structureBoq(ground ? { tables: layout.tables.map((q) => ({ ...q, w: q.W })) } : layout, L.prm.mount, L.struct); // ray ve ayak, masanın eğik genişliğinden
+  if (!ground) return { layout, cabling, structure };
+  const { st, base, volume } = ground;
+  return { layout, cabling, structure, terrain: { st, base, sum: { ...terrainSummary(layout, st.tin, { name: st.T.name, key: st.key, kinds: st.T.rule?.kinds, zErr: st.T.zErr, G: L.terrain, volume, stats: st.stats }), clear: layout.terrain.stats.clear } } };
+}
+
+// ---------------- arazi üzerinde yerleşim ----------------
+/** Arazi seçilince kayda yazılan ayarlar; düz kayıtta alanın kendisi yoktur. Boş sınır null'dur: değer önerilmez, denetimi kontrol edilemedi yazılır */
+export const TERRAIN_DEFAULTS = Object.freeze({
+  id: null, follow: 'row', tauMax: null, guMax: null, gvMax: null, cMin: null, footF: null, footR: null, legMin: null, legMax: null, pitchMax: null,
+  cont: true, stepMax: null, kinkMax: null, skipBad: false, legClass: null, drive: null, baseId: null, pad: null, compact: null,
+});
+/** Yerleşimi yüzeye oturtur; id boşsa düz zemine döner (alan silinir) */
+export function setTerrain(L, id) {
+  if (id) L.terrain = { ...TERRAIN_DEFAULTS, ...L.terrain, id }; else delete L.terrain;
+  return L;
+}
+const terrainName = (id, L) => terrainList().find((x) => x.id === id)?.name || (L?.last?.terrain?.id === id && L.last.terrain.name) || id;
+/** Hesaba giren arazi ayarları: pencerede görünmeyen alan (seçili kipte kullanılmayan sınır) hesabı durdurmaz */
+const usedTerrain = (L) => ({ ...L.terrain, ...(['gcr', 'manual'].includes(L.prm?.pitchMode) ? { pitchMax: null } : {}), ...(L.terrain.follow === 'step' ? { tauMax: null } : {}) });
+/** Son iki arazili hesap (pencere, çizim ve özet aynı sonucu kullanır) ve son iki hacim (sınır alanları değişince yeniden hesaplanmaz) */
+const layouts2 = [], volumes2 = [];
+function last2(list, sig, make) {
+  let hit = list.find((x) => x.sig === sig);
+  if (!hit) { hit = { sig, v: make() }; list.unshift(hit); list.length = Math.min(list.length, 2); }
+  return hit.v;
+}
+/** @returns {{layout: object, st: object|null, base: object|null, volume: object|null}} arazi kullanılamıyorsa layout.ok false: düz zemin hesabına düşülmez */
+function onTerrain(L, input, k, doc) {
+  const G = usedTerrain(L), st = terrainState(G.id, doc, k), base = G.baseId ? terrainState(G.baseId, doc, k) : null, fail = (e) => ({ st, base, volume: null, layout: { ok: false, errors: [e], notes: [], tables: [], modules: [], rows: [], holes: [], totals: null, terrain: null } });
+  if (!st) return fail(t('Arazi yüzeyi bulunamadı: {ad}. GESARAZI ile yeniden seçin; düz zemin hesabı yapılmadı', { ad: terrainName(G.id, L) }));
+  if (st.state === false || !st.tin) return fail(t('Arazi yüzeyi kullanılamıyor: {ad} — {liste}. GESARAZI ile düzeltin; düz zemin hesabı yapılmadı', { ad: st.T.name, liste: st.reasons.join('; ') }));
+  const env = { zErr: st.T.zErr, state: st.state, supportSpacing: L.struct?.supportSpacing };
+  const layout = last2(layouts2, JSON.stringify([getLang(), k, input, G, env, st.key]), () => layoutTerrain(input, st.tin, G, env));
+  const volume = layout.ok && G.baseId ? { name: terrainName(G.baseId), ...last2(volumes2, JSON.stringify([getLang(), k, input.boundary, G.id, G.baseId, st.key, st.state, base && [base.key, base.state, base.reasons]]), () => earthwork(G, st, base, input.boundary)) } : null;
+  if (volume) { const b = volume.state ? earthBalance(volume.cut, volume.fill, G.compact) : null; volume.balance = b == null ? null : +b.toFixed(4); }
+  const notes = [...layout.notes, ...st.warnings.map((uyari) => t('Arazi yüzeyi: {uyari}', { uyari }))];
+  if (st.state === null) notes.unshift(t('Arazi yüzeyi onay bekliyor: {liste}. Yerleşim taslaktır', { liste: st.reasons.join('; ') }));
+  return { st, base, volume, layout: { ...layout, notes } };
+}
+/** Kazı-dolgu dengesi [m³]: kazı × sıkışma çarpanı − dolgu; artı: artan toprak. Çarpan ya da hacim bilinmiyorsa null */
+export const earthBalance = (cut, fill, compact) => { const c = pozitif(compact); return c == null || !Number.isFinite(cut) || !Number.isFinite(fill) ? null : cut * c - fill; };
+/** Mevcut zeminden yerleşimin oturduğu yüzeye, yerleşim sınırı içinde. state true: iki yüzey de onaylı ve sınırın tamamı karşılaştırıldı */
+function earthwork(G, st, base, ring) {
+  const none = (why) => ({ state: null, why, cut: null, fill: null, net: null, area: null, uncovered: null });
+  if (G.baseId === G.id) return none(t('mevcut zemin ile yerleşim yüzeyi aynı kayıt'));
+  if (!base) return none(t('mevcut zemin yüzeyi bulunamadı'));
+  if (base.state === false || !base.tin) return none(base.reasons.join('; '));
+  const v = volumeBetween(base.tin, st.tin, ring), r = (x) => (Number.isFinite(x) ? +x.toFixed(4) : null);
+  if (!Number.isFinite(v.net)) return none(t('iki yüzey yerleşim sınırının içinde örtüşmüyor'));
+  const state = base.state === true && st.state === true && !(v.uncovered > 0) ? true : null;
+  return { state, why: base.state === true && st.state === true ? null : t('yüzey onaylı değil'), cut: r(v.cut), fill: r(v.fill), net: r(v.net), area: r(v.area), uncovered: r(v.uncovered) };
 }
 
 // ---------------- çizime işleme ----------------
@@ -266,6 +325,7 @@ function ensureBlock(doc) {
     ],
   });
 }
+const ensureHoleLayers = (doc, holes = []) => { for (const [n, c, on] of [[HOLE_LAYERS.ground, '#808080', (h) => h.why === 'ground'], [HOLE_LAYERS.other, '#a0a0a0', (h) => h.why !== 'ground']]) if (holes.some(on) && !doc.layers.has(n)) doc.addLayer(n, c); };
 const ensureLayers = (doc) => { for (const n of Object.values(LAYERS)) if (!doc.layers.has(n)) doc.addLayer(n, LAYER_COLORS[n]); };
 
 /**
@@ -276,6 +336,7 @@ export function layoutEntities(L, res, k = toM()) {
   const { layout, cabling } = res;
   const E = [];
   if (!layout?.ok) return E;
+  if (layout.terrain) return terrainEntities(L, res, k);
   const inv = 1 / k, rot = layout.frame.thetaU;
   const strOf = new Map();
   for (const s of cabling?.strings || []) for (const m of s.modules) strOf.set(m, s);
@@ -307,16 +368,53 @@ export function layoutEntities(L, res, k = toM()) {
   return E;
 }
 
+/** Masa sonucunun rengi: uygun katman renginde, uygun değil kırmızı, kontrol edilemedi turuncu */
+const TABLE_COLOR = (state) => (state === true ? 256 : state === false ? 1 : 30);
+/** Kablo noktalarında arazi verisi olmayan köşe (z NaN) komşu iki bilinen kot arasında doğru üzerinde çizilir; uçta son bilinen kot. Yalnız gösterimdir: boyu planda sayılır */
+function drawnZ(pts) {
+  const s = [0];
+  for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const known = pts.map((p, i) => i).filter((i) => Number.isFinite(pts[i][2]));
+  return pts.map(([x, y, z], i) => {
+    if (Number.isFinite(z)) return [x, y, z];
+    const a = known.filter((j) => j < i).pop(), b = known.find((j) => j > i);
+    if (a == null || b == null) return [x, y, a == null && b == null ? 0 : pts[a ?? b][2]];
+    return [x, y, pts[a][2] + ((pts[b][2] - pts[a][2]) * (s[i] - s[a])) / (s[b] - s[a] || 1)];
+  });
+}
+/** Arazili yerleşimin çizim nesneleri: modül, masa, string ve kablo gerçek kotlarındadır */
+function terrainEntities(L, { layout, cabling, terrain }, k) {
+  const E = [], inv = 1 / k, F = arrayFrame(layout.frame.azimuth, layout.frame.northDeg), strOf = new Map(), P = ([x, y, z]) => ({ x: x * inv, y: y * inv, z: z * inv });
+  const line = (layer, colorIndex, pts, closed, o = {}) => ({ type: 'POLYLINE3D', layer, colorIndex, flag: closed ? 9 : 8, vertices: pts.map(P), pvLayout: L.id, ...o });
+  for (const s of cabling?.strings || []) for (const m of s.modules) strOf.set(m, s);
+  for (const m of layout.modules) {
+    const s = strOf.get(m.id), q = moduleInsert(layout.tables[m.table].plane, m.s0, m.t0, m.W, m.D, F.toWorld, ocsAxes), o = q.insertionPoint;
+    E.push({ type: 'INSERT', layer: LAYERS.mod, colorIndex: s ? INV_COLORS[s.inv % INV_COLORS.length] : 256, name: MOD_BLOCK, ...q, insertionPoint: P([o.x, o.y, o.z]), xScale: q.xScale * inv, yScale: q.yScale * inv, columnCount: 1, rowCount: 1, pvLayout: L.id, pvString: s ? s.id : '' });
+  }
+  for (const q of layout.tables) E.push(line(LAYERS.table, TABLE_COLOR(q.state), q.corners.map(([x, y], i) => [x, y, q.cornersZ[i]]), true));
+  for (const q of layout.holes) E.push({ type: 'LWPOLYLINE', layer: q.why === 'ground' ? HOLE_LAYERS.ground : HOLE_LAYERS.other, colorIndex: 8, flag: 1, constantWidth: 0, vertices: q.corners.map(([x, y]) => ({ x: x * inv, y: y * inv, bulge: 0 })), pvLayout: L.id });
+  if (!cabling?.ok) return E;
+  const th = Math.max(0.05, layout.table.along * 0.22) * inv, route = terrainRoute(terrain.st.tin, layout);
+  for (const s of cabling.strings) {
+    const T = cabling.targets[Math.min(s.inv, cabling.targets.length - 1)], col = INV_COLORS[s.inv % INV_COLORS.length], ms = s.modules.map((id) => layout.modules[id]), c0 = ms[0].center3;
+    E.push(line(LAYERS.string, col, ms.map((m) => m.center3), false, { pvString: s.id }));
+    [ms[0], ms[ms.length - 1]].forEach((m, i) => { const pts = drawnZ(route(m, T, 'home').pts); if (pts.length > 1) E.push(line(LAYERS.cable, col, pts, false, { pvString: `${s.id}${i ? '−' : '+'}` })); });
+    E.push({ type: 'TEXT', layer: LAYERS.string, colorIndex: col, text: s.id, startPoint: { x: c0[0] * inv, y: c0[1] * inv }, endPoint: { x: c0[0] * inv, y: c0[1] * inv }, elevation: c0[2] * inv, textHeight: th, rotation: layout.frame.thetaU, xScale: 1, halign: 1, valign: 2, pvLayout: L.id, pvString: s.id });
+  }
+  return E;
+}
+
 // ---------------- yerleştirme izi ----------------
-const SIG_PARTS = { g: N_('çatı sınırı ya da engel'), m: N_('modül'), s: N_('string düzeni'), l: N_('yerleşim ayarları'), t: N_('evirici / toplama noktası'), c: N_('kablo ve taşıyıcı ayarları') };
+const SIG_PARTS = { g: N_('çatı sınırı ya da engel'), m: N_('modül'), s: N_('string düzeni'), l: N_('yerleşim ayarları'), t: N_('evirici / toplama noktası'), c: N_('kablo ve taşıyıcı ayarları'), a: N_('arazi yüzeyi ya da sınırları') /* yalnız arazili kayıtta */ };
 /**
  * Yerleştirme sonucunu belirleyen girdilerin izi, parça parça ("parça:özet" listesi): sınır ve engel nesnelerinin şimdiki biçimi,
- * modül, bağlı STRING tasarımının düzeni, ayarlar. Kayıt değişmez.
+ * modül, bağlı STRING tasarımının düzeni, ayarlar; arazili kayıtta yüzeylerin izi, durumu ve arazi ayarları. Kayıt değişmez.
  */
 function placeKey(L0, doc = getHost()?.modelDoc || getHost()?.doc, k = toM()) {
   const L = syncDesign(clone({ ...L0, last: null })), m = L.module || {}, { src, ...g } = liveGeom(L, doc);
   const parts = { g: [+k.toPrecision(9), g, ...(boundaryGone(L, doc) ? ['silindi'] : [])], m: [fin(m.length), fin(m.width), fin(m.Pmax_W), m.label || ''], s: stringSlots(stringPlan(L)).slots, l: L.prm, t: L.targets || [], c: [L.cab, L.struct] };
-  return Object.keys(SIG_PARTS).map((p) => `${p}:${hashStr(JSON.stringify(parts[p]))}`).join('.');
+  if (L.terrain) { const iz = (id) => { const st = terrainState(id, doc, k); return st ? [st.key || 'yok', st.state] : ['yok']; }; parts.a = [...iz(L.terrain.id), L.terrain.baseId ? iz(L.terrain.baseId) : null, L.terrain]; }
+  return Object.keys(SIG_PARTS).filter((p) => p in parts).map((p) => `${p}:${hashStr(JSON.stringify(parts[p]))}`).join('.');
 }
 export { placeKey as layoutKey };
 const hasKey = (last) => typeof last?.key === 'string' && last.key.startsWith('g:');
@@ -354,9 +452,9 @@ export function placeLayout(doc, L, k = toM()) {
   const res = computeLayout(L, k, doc);
   if (!res.layout.ok) return { ok: false, errors: res.layout.errors, res };
   // eski çıktı ancak yerine konacak bir yerleşim varsa silinir
-  if (!res.layout.totals.modules) return { ok: false, errors: [t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün')], res };
+  if (!res.layout.totals.modules) return { ok: false, errors: [res.layout.holes?.length ? t('Masa yeri var ama hepsi boş bırakıldı ({n} yer): nedenleri boş bırakılan yerlerde yazılıdır', { n: res.layout.holes.length }) : t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün')], res };
   if (res.cabling?.missing) return { ok: false, errors: res.cabling.errors, res };
-  ensureBlock(doc); ensureLayers(doc);
+  ensureBlock(doc); ensureLayers(doc); ensureHoleLayers(doc, res.layout.holes);
   const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id);
   const ents = layoutEntities(L, res, k);
   // özet (metraj, rapor) çizimle birlikte geri alınır: geri alınan yerleşimin sayıları kalmasın
@@ -376,7 +474,8 @@ export function summary(L, res) {
   const { layout, cabling, structure } = res, conflict = designConflict(L)?.text;
   if (!layout?.ok) return null;
   const { modules, kWp, tableSizes } = layout.totals;
-  const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null };
+  const G = res.terrain?.sum && { ...res.terrain.sum, id: L.terrain.id }, gap = cabling?.ok ? cabling.totals.gap : 0;
+  const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null, ...(G ? { terrain: { legs: G.legs, legN: G.legN, legSum: G.legSum, drive: G.limits.drive, lack: ['footF', 'footR', 'cMin', 'legMin'].some((x) => G.limits[x] == null), hint: G.hint, volume: G.volume, gap } } : {}) };
   return {
     date: todayIso(), key: placeKey(L), prm: clone(L.prm), module: { label: L.module?.label || null, length: L.module?.length, width: L.module?.width },
     modules: layout.totals.modules, tables: layout.totals.tables, rows: layout.totals.rows, kWp: layout.totals.kWp,
@@ -386,25 +485,27 @@ export function summary(L, res) {
     strings: cabling?.ok ? cabling.totals : null, pattern: cabling?.pattern || null,
     boq: boqRows(boqArgs(boqSrc)), boqSrc,
     notes: [...layout.notes.filter((n) => n !== conflict), ...(cabling?.notes || [])], // modül farkı saklanmaz: karardan sonra eskimesin, rapor günceline bakar
+    ...(G ? { terrain: G } : {}),
   };
 }
 
 // ---------------- seçimden geometri ----------------
-const PATHS = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE']);
-/** Nesnenin yerleşimde kullanılan noktaları: {pts, closed} | null */
+const PATHS = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POLYLINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE']);
+/** Nesnenin yerleşimde kullanılan noktaları: {pts, closed} | null. Kapalı 3B çoklu çizgi planıyla sınır ya da engeldir; açığı (kırık hat) yol sayılmaz */
 function curveOf(e, blocks) {
   if (!e || !PATHS.has(e.type)) return null;
   const P = pathOf(e, blocks);
   if (!P?.pts?.length) return null;
   const pts = cleanRing(P.pts.map((p) => [p[0], p[1]]));
   const a = P.pts[0], b = P.pts[P.pts.length - 1], joined = P.pts.length > 3 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9; // "Kapalı" işareti olmasa da uçları birleşen çizgi alan çevirir
-  return (P.closed || joined) && pts.length >= 3 ? { pts, closed: true } : pts.length >= 2 ? { pts, closed: false } : null;
+  return (P.closed || joined) && pts.length >= 3 ? { pts, closed: true } : pts.length >= 2 && e.type !== 'POLYLINE3D' ? { pts, closed: false } : null;
 }
-/** Seçili nesnelerden sınır (en büyük kapalı), engeller (diğer kapalılar) ve yollar (açık çizgiler); src: kaynak nesnelerin UID'leri */
-export function geomFromEntities(ents, blocks = new Map()) {
+/** Seçili nesnelerden sınır (en büyük kapalı), engeller (diğer kapalılar) ve yollar (açık çizgiler); src: kaynak nesnelerin UID'leri.
+ *  skip(e): sınır, engel ya da yol sayılmayacak nesne (arazi kaynağı: kapalı eşyükselti eğrisi engel olmasın) */
+export function geomFromEntities(ents, blocks = new Map(), skip = null) {
   const closed = [], open = [];
   for (const e of ents) {
-    const c = e?.pvLayout ? null : curveOf(e, blocks);
+    const c = e?.pvLayout || (e && skip?.(e)) ? null : curveOf(e, blocks);
     if (c) (c.closed ? closed : open).push([c.pts, e.uid || null]);
   }
   if (!closed.length) return null;
@@ -415,10 +516,12 @@ export function geomFromEntities(ents, blocks = new Map()) {
 // ---------------- pencere ----------------
 const SEV = { bad: 'color:var(--danger)', warn: 'color:var(--warn)', ok: 'color:var(--ok)' };
 
-function view(L0 = null, { onPlace = null } = {}) {
+function view(L0 = null, { onPlace = null, onShow = (fn) => fn() } = {}) {
   const H = getHost(), { h, fmt } = H;
   const wrap = h('div', { 'data-pvl': 'root' });
+  let timer = null; // arazili kayıtta gecikmeli hesap
   const build = () => {
+    clearTimeout(timer);
     const s = pvlStore();
     if (!s.layouts.length) { wrap.replaceChildren(h('p', { class: 'muted' }, t('Henüz yerleşim yok: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri seçip GESYERLES komutunu çalıştırın.')), pitchView()); return; }
     const L = L0 || s.layouts.find((x) => x.id === (curId || s.cur)) || s.layouts[0];
@@ -480,6 +583,8 @@ function view(L0 = null, { onPlace = null } = {}) {
       add(t('En dar sıra arası geçiş [m]'), num(P, 'minAisle', { min: '0' }));
     }
 
+    terrainFields(L, { sec, add, full, num, sel, chk, update, build });
+
     sec(t('Paylar, engeller ve yollar'));
     add(t('Sınır kenar payı [m]'), num(P, 'setback', { min: '0' }), t('Çatı kenarı / parsel sınırı ile modül arasındaki en az uzaklık (yerel yönetmelik ve itfaiye şartına göre proje girdisi)'));
     add(t('Engel payı [m]'), num(P, 'clearance', { min: '0' }));
@@ -504,20 +609,28 @@ function view(L0 = null, { onPlace = null } = {}) {
     add(P.mount === 'inplane' ? t('Kanca aralığı [m]') : t('Ayak aralığı [m]'), P.mount === 'inplane' ? num(L.struct, 'hookSpacing', { min: '0.1' }) : num(L.struct, 'supportSpacing', { min: '0.1' }));
     full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!L.report, 'data-k': 'report', onchange: (e) => { L.report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle')));
 
-    const render = () => { out.replaceChildren(...resultNodes(L)); };
+    /** wait: ms; arazili hesap yazarken bekletilir. Pencere kapanıp kayıt silindiyse ya da başka projeye geçildiyse gecikmeli hesap yapılmaz */
+    const render = (wait = 300) => {
+      clearTimeout(timer);
+      if (!L.terrain) { out.replaceChildren(...resultNodes(L)); return; }
+      const run = () => { timer = null; if (pvlStore().layouts.includes(L)) out.replaceChildren(...resultNodes(L, onShow)); };
+      if (!wait) { run(); return; }
+      out.replaceChildren(h('div', { class: 'muted', 'data-pvl': 'busy' }, t('Hesaplanıyor…')));
+      timer = setTimeout(run, wait); timer?.unref?.();
+    };
     const buttons = h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
-      h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L); render(); } }, t('Çizime yerleştir')),
+      h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L); render(0); } }, t('Çizime yerleştir')),
       h('button', { class: 'btn', type: 'button', 'data-pvl': 'pick', onclick: () => { onPlace ? onPlace(L, true) : startPick(L); } }, t('Noktayı göster ve yerleştir')),
       h('button', { class: 'btn', type: 'button', onclick: () => { L.targets = []; update(); build(); } }, t('Noktayı sıfırla')),
       h('button', { class: 'btn', type: 'button', disabled: s.layouts.length < 1, onclick: () => { s.layouts.splice(s.layouts.indexOf(L), 1); curId = s.cur = s.layouts[0]?.id || null; persist(); build(); } }, t('Kaydı sil')));
-    wrap.replaceChildren(g, out, buttons, h('p', { class: 'note' }, t(NOTE)));
-    render();
+    wrap.replaceChildren(g, out, buttons, h('p', { class: 'note' }, t(L.terrain ? NOTE_T : NOTE)));
+    render(30); // önce pencere, sonra hesap
   };
   build();
   return wrap;
 }
 
-function resultNodes(L) {
+function resultNodes(L, onShow = (fn) => fn()) {
   const { h, fmt } = getHost();
   let res;
   try { res = computeLayout(L); } catch (err) { return [h('div', { class: 'bad' }, String(err?.message || err))]; }
@@ -525,8 +638,8 @@ function resultNodes(L) {
   if (!layout.ok) return layout.errors.map((e) => h('div', { class: 'bad' }, e));
   const T = layout.totals, P = layout.pitch, out = [];
   out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, t('{modules} modül · {tables} masa · {rows} sıra{v}', { modules: T.modules, tables: T.tables, rows: T.rows, v: T.kWp != null ? ` · ${fmt(T.kWp, 2)} kWp` : '' })));
-  const w = P.shade?.worst;
-  out.push(h('div', {}, t('Masa {width} × {depth} m (eğik) · sıra adımı {pitch} m · GCR {gcr} · sınır açısı {limitAngle}°', { width: fmt(layout.table.width, 2), depth: fmt(layout.table.depth, 2), pitch: fmt(P.pitch, 2), gcr: fmt(P.gcr, 3), limitAngle: fmt(P.limitAngle, 1) })
+  const w = P.shade?.worst, stale = L.placed && layoutStale(L, undefined, t);
+  if (res.terrain) out.push(...terrainNodes(L, res, !!L.placed && !stale, onShow)); else out.push(h('div', {}, t('Masa {width} × {depth} m (eğik) · sıra adımı {pitch} m · GCR {gcr} · sınır açısı {limitAngle}°', { width: fmt(layout.table.width, 2), depth: fmt(layout.table.depth, 2), pitch: fmt(P.pitch, 2), gcr: fmt(P.gcr, 3), limitAngle: fmt(P.limitAngle, 1) })
     + (w ? t(' · ölçüt anı {hour} h, güneş {elevation}° / az. {azimuth}°', { hour: fmt(w.hour, 2), elevation: fmt(w.elevation, 1), azimuth: fmt(w.azimuth, 1) }) : '')));
   out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Sınır alanı {boundaryArea} m² · modül plan kaplaması %{v} · masa türleri: {v2}', { boundaryArea: fmt(T.boundaryArea, 1), v: fmt((T.planCoverage || 0) * 100, 1), v2: Object.entries(T.tableSizes).map(([k, v]) => `${k} × ${v}`).join(', ') || '—' })));
   if (cabling?.ok) {
@@ -534,13 +647,120 @@ function resultNodes(L) {
     out.push(h('div', {}, t('{strings} string ({v}) · DC ana hat {homeRun} m (+ {plus} / − {minus}) · köprü {jumper} m · konnektör {connectors} · en uzun uç {longest} m', { strings: C.strings, v: PATTERN_LABEL[cabling.pattern], homeRun: fmt(C.homeRun, 1), plus: fmt(C.plus, 1), minus: fmt(C.minus, 1), jumper: fmt(C.jumper, 1), connectors: C.connectors, longest: fmt(C.longest, 1) })));
   } else if (cabling) out.push(...cabling.errors.map((e) => h('div', { style: SEV.warn }, e)));
   if (structure) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Ray {railLength} m · uç kelepçe {endClamps} · ara kelepçe {midClamps}{v}{v2}', { railLength: fmt(structure.railLength, 1), endClamps: structure.endClamps, midClamps: structure.midClamps, v: structure.supports ? t(' · ayak {supports}', { supports: structure.supports }) : '', v2: structure.hooks ? t(' · kanca {hooks}', { hooks: structure.hooks }) : '' })));
-  const stale = L.placed && layoutStale(L, undefined, t);
   if (stale) out.push(h('div', { style: SEV.warn, 'data-pvl': 'stale' }, stale));
   for (const n of [...layout.notes, ...(cabling?.notes || [])]) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n));
   return out;
 }
 
 const NOTE = N_('Ön tasarım: sıra adımı sonsuz uzun sıralar ve düz, aynı kotta zemin varsayımıyla 2B profil geometrisinden (kış gündönümü, seçilen saatler) hesaplanır; eğimli arazi, engel gölgesi (3B yakın gölge) ve yıllık gölge kaybı bu hesabın dışındadır. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi yerel yönetmelik ve idarenin şartına göre proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir; kesit ve gerilim düşümü DC kablo hesabında yapılır. Örnek modül ölçüleri kurgusaldır.');
+
+// ---------------- arazi: pencere, özet ve rapor metni ----------------
+const NOTE_T = N_('Ön tasarım: arazi yüzeyi çizimdeki kotlardan üçgenlenir; kotların doğruluğu ve güncelliği haritaya bağlıdır, uygulamadan önce sahada ölçülmelidir. Masa düz bir düzlemdir; ayak boyu zeminden modül düzlemine düşey uzaklıktır. Kapsam dışı: statik, rüzgâr ve kar yükü, zemin emniyeti ve kazık çekme deneyi, şev duyarlılığı, drenaj ve taşkın, tesviye projesi, güneş izleyici, doğu-batı sırt sırta masa, çift yüzlü modül, tek sıra ayaklı taşıyıcı, bina ve ağaç gölgesi, arazi verisi dışındaki yükseltiler. Eğim ve ayak sınırları proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir.');
+const RESULT = { true: N_('UYGUN'), false: N_('UYGUN DEĞİL'), null: N_('KONTROL EDİLEMEDİ') };
+const FOLLOW = { row: N_('Sıra boyunca eğilir'), step: N_('Basamaklı (sıra ekseni yatay)') };
+const KIND_NAME = { point: N_('Nokta (POINT)'), insert: N_('Nokta bloğu (ekleme kotu)'), contour: N_('Eşyükselti eğrisi'), break: N_('3B çizgi / kırık hat'), face: N_('3B yüzey ve ağ'), text: N_('Kot yazısı') };
+/** Sabit ondalıklı, binlik ayraçlı sayı (hacim ve alan 10⁶'yı geçer; fmt üslü yazar) */
+const numIn = (lang) => (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : localeNum(+v.toFixed(d) + 0, numLocale(lang), d, true));
+/** Özetten (L.last.terrain biçimi) metinler; pencere t, rapor tOut ile kurar: rapor pencereden fazlasını söylemez */
+function terrainTexts(S, T) {
+  const f = numIn(T === tOut ? getOutLang() : getLang()), g = S.limits, H = S.holes, V = S.volume, C = S.crit, r = (a, d) => ({ a: f(a?.[0], d), b: f(a?.[1], d) }), lim = (v, d) => (v == null ? T(N_('girilmedi')) : f(v, d));
+  const none = !(S.ok + S.bad + S.unknown);
+  const o = {
+    result: T(N_('{sonuc} — {ok} masa uygun, {bad} uygun değil, {unk} kontrol edilemedi'), { sonuc: T(RESULT[S.state]), ok: S.ok, bad: S.bad, unk: S.unknown }),
+    why: Object.entries(S.why).filter(([, n]) => n > 0).map(([key, n]) => ({ key, bad: !key.includes(':'), text: T(N_('{n} masa: {neden}'), { n, neden: whyText(key, T) }) })),
+    holes: [
+      H.ground && T(N_('Arazi verisi olmayan {n} masa yeri boş bırakıldı ({katman} katmanı)'), { n: H.ground, katman: HOLE_LAYERS.ground }),
+      H.shade && T(N_('Sıra adımı üst sınırında gölgede kalan {n} masa yeri boş bırakıldı ({katman} katmanı)'), { n: H.shade, katman: HOLE_LAYERS.other }),
+      H.bad && T(N_('Sınırlara uymayan {n} masa yeri boş bırakıldı ({katman} katmanı)'), { n: H.bad, katman: HOLE_LAYERS.other }),
+    ].filter(Boolean),
+    pitch: S.pitch.mean == null ? T(N_('tek sıra')) : T(N_('{min} … {max} m, ortalama {ort} m · GCR {gmin} … {gmax}'), { min: f(S.pitch.min), max: f(S.pitch.max), ort: f(S.pitch.mean), gmin: f(S.gcr?.[0], 3), gmax: f(S.gcr?.[1], 3) }),
+    plane: none ? '—' : T(N_('{b1} … {b2}°, azimut {a1} … {a2}°'), { b1: f(S.tilt?.[0], 1), b2: f(S.tilt?.[1], 1), a1: f(S.az?.[0], 1), a2: f(S.az?.[1], 1) }),
+    ground: none ? '—' : T(N_('sıra boyunca %{u1} … %{u2}, arkaya %{v1} … %{v2}'), { u1: f(S.gu?.[0], 1), u2: f(S.gu?.[1], 1), v1: f(S.gv?.[0], 1), v2: f(S.gv?.[1], 1) }),
+    legs: none ? '—' : T(N_('ön {f1} … {f2} m, arka {r1} … {r2} m'), { f1: f(S.legF?.[0]), f2: f(S.legF?.[1]), r1: f(S.legR?.[0]), r2: f(S.legR?.[1]) }),
+    clear: none ? '—' : T(N_('{a} … {b} m'), r(S.clear)),
+    cont: !g.cont ? T(N_('denetlenmedi (kullanıcı kapattı)')) : !S.step ? T(N_('yan yana masa yok')) : T(N_('basamak {s1} … {s2} m, kırılma {k1} … {k2}°'), { s1: f(S.step[0]), s2: f(S.step[1]), k1: f(S.kink?.[0], 1), k2: f(S.kink?.[1], 1) }),
+    crit: !C ? T(kontrolsuz) : T(N_('{n} (öndeki masadan {a}, yandaki masadan {c}, yakın araziden {b})'), { n: C.n, a: C.table, b: C.hill, c: C.side }),
+    hint: !S.hint ? null : S.hint.cut == null
+      ? T(N_('Kazı-dolgu ipucu (kaba, tesviye projesi değildir): {n} masada ayak bandı için en çok {d} m düzeltme; düzeltilecek alan girilmediğinden hacim hesaplanmadı'), { n: S.hint.n, d: f(S.hint.max) })
+      : T(N_('Kazı-dolgu ipucu (kaba, tesviye projesi değildir): {n} masada ayak bandı için en çok {d} m düzeltme; kazı ≈ {k} m³, dolgu ≈ {f} m³'), { n: S.hint.n, d: f(S.hint.max), k: f(S.hint.cut, 1), f: f(S.hint.fill, 1) }),
+    volume: [],
+    limits: {
+      gu: T(N_('sınır: sıra boyunca %{u}, arkaya %{v}'), { u: lim(g.guMax, 1), v: lim(g.gvMax, 1) }), tau: S.follow === 'step' ? '' : T(N_('sıra ekseni sınırı [°]: {v}'), { v: lim(g.tauMax, 1) }),
+      leg: T(N_('sınır [m]: en az {a}, en çok {b}; ayak yeri [m]: ön {c}, arka {d}'), { a: lim(g.legMin), b: lim(g.legMax), c: lim(g.footF), d: lim(g.footR) }), clear: T(N_('sınır [m]: en az {a}'), { a: lim(g.cMin) }),
+      cont: g.cont ? T(N_('sınır: basamak [m] {a}, kırılma [°] {b}'), { a: lim(g.stepMax), b: lim(g.kinkMax, 1) }) : '', pitch: T(N_('en çok [m]: {v}'), { v: g.pitchMax == null ? T(N_('sınırsız')) : f(g.pitchMax) }),
+    },
+  };
+  if (V) {
+    const say = T === tOut ? savedOut : (s) => s;
+    if (V.cut == null) o.volume.push(T(N_('Kazı-dolgu ("{name}" → yerleşim yüzeyi) kontrol edilemedi: {neden}'), { name: V.name, neden: say(V.why) }));
+    else {
+      o.volume.push(T(N_('"{name}" → yerleşim yüzeyi, sınır içinde: kazı {k} m³ · dolgu {d} m³ · net {n} m³'), { name: V.name, k: f(V.cut, 1), d: f(V.fill, 1), n: f(V.net, 1) }));
+      if (V.uncovered > 0) o.volume.push(T(N_('Hacim kısmidir: sınır içinde {a} m² karşılaştırılamadı'), { a: f(V.uncovered, 1) }));
+      if (V.why) o.volume.push(T(N_('Hacim taslaktır: {neden}'), { neden: say(V.why) }));
+      o.volume.push(V.balance != null ? T(N_('Denge (kazı × {c} − dolgu): {v} m³'), { c: f(g.compact), v: f(V.balance, 1) }) : g.compact == null ? T(N_('Denge kontrol edilemedi: kazının sıkışma çarpanı girilmedi')) : T(N_('Denge kontrol edilemedi: hacim tam ve onaylı yüzeylerden değil')));
+    }
+  }
+  return o;
+}
+const kontrolsuz = N_('kontrol edilemedi');
+/** Pencerenin arazi sonuç satırları */
+function terrainNodes(L, res, shown, onShow) {
+  const { h } = getHost(), S = res.terrain.sum, X = terrainTexts(S, t), small = 'font-size:11px', sev = (s) => (s === true ? SEV.ok : s === false ? SEV.bad : 'color:var(--unchecked)'), row = (text, o = {}) => h('div', o, text);
+  return [
+    row(t('Arazi sonucu: {v}', { v: X.result }), { style: `font-weight:700;${sev(S.state)}`, 'data-pvl': 'terrain-state' }),
+    ...X.why.map((w) => h('div', { style: `${small};${sev(w.bad ? false : null)}`, 'data-why': w.key }, w.text, ...(shown ? [' ', h('button', { class: 'btn small', type: 'button', 'data-pvl': 'show', onclick: () => onShow(() => showTables(L, w.key)) }, t('Çizimde göster'))] : []))),
+    ...X.holes.map((s) => row(s, { style: SEV.warn, 'data-pvl': 'holes' })),
+    row(t('Sıra adımı {v}', { v: X.pitch })), row(t('Masa eğimi {v}', { v: X.plane })), row(t('Zemin eğimi {v}', { v: X.ground })), row(t('Ayak üst boyu {v}', { v: X.legs })),
+    row(t('Alt kenar açıklığı {v}', { v: X.clear })), row(t('Masalar arası: {v}', { v: X.cont })),
+    row(t('Ölçüt saatlerinde gölge alan masa: {v}', { v: X.crit }), { 'data-pvl': 'crit', style: S.crit?.n ? SEV.warn : null }),
+    ...(X.hint ? [row(X.hint, { 'data-pvl': 'hint' })] : []), ...X.volume.map((s) => row(s, { 'data-pvl': 'earthwork' })),
+  ];
+}
+/** Nedeni verilen masaları çizimde seçer */
+function showTables(L, key) {
+  const H = getHost(), ed = H.editor, doc = H.modelDoc || H.doc, k = toM(), say = H.app?.message ? H.app.message.bind(H.app) : H.toast, at = new Map(), cell = (v) => Math.round(v * 20); // 5 cm; masalar birbirinden uzaktır
+  for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e?.type === 'POLYLINE3D' && e.pvLayout === L.id && e.layer === LAYERS.table && e.vertices?.[0]) at.set(`${cell(e.vertices[0].x * k)}|${cell(e.vertices[0].y * k)}`, id); }
+  const ids = [], X = [], Y = [];
+  for (const q of computeLayout(L).layout.tables) {
+    if (!q.why.some((w) => whyKey(w) === key)) continue;
+    const [x, y] = q.corners[0], i = cell(x), j = cell(y), hit = [0, -1, 1].flatMap((a) => [0, -1, 1].map((b) => at.get(`${i + a}|${j + b}`))).find((v) => v != null);
+    if (hit != null) { ids.push(hit); for (const p of q.corners) { X.push(p[0] / k); Y.push(p[1] / k); } }
+  }
+  if (ids.length) {
+    const lim = (l, f) => l.reduce((a, b) => f(a, b)), pad = 5 / k;
+    ed.sel.clear(); for (const id of ids) ed.sel.add(id);
+    ed.selectionChanged?.();
+    H.renderer?.zoomBox?.([lim(X, Math.min) - pad, lim(Y, Math.min) - pad, lim(X, Math.max) + pad, lim(Y, Math.max) + pad]);
+    H.renderer?.request?.();
+  }
+  say?.(ids.length ? tn('{n} masa seçildi', ids.length) : t('Masalar çizimde bulunamadı: yerleşimi yeniden yerleştirin'), !ids.length);
+}
+/** "Arazi" bölümü. Kayıt, yüzey seçilene kadar değişmez */
+function terrainFields(L, { sec, add, full, num, sel, chk, update, build }) {
+  const { h } = getHost(), all = terrainList(), G = L.terrain, small = { class: 'muted', style: 'font-size:11px', 'data-pvl': 'terrain-none' };
+  sec(t('Arazi'));
+  if (!all.length && !G) { full(h('div', small, t('Arazi yüzeyi yok: hesap düz zemin kabulüyledir (GESARAZI ile yüzey tanımlayın)'))); return; }
+  const list = (id, first) => [h('option', { value: '', selected: !id }, first), ...(id && !all.some((x) => x.id === id) ? [h('option', { value: id, selected: true }, t('{v} (projede yok)', { v: terrainName(id, L) }))] : []), ...all.map((x) => h('option', { value: x.id, selected: x.id === id }, x.name))];
+  add(t('Arazi yüzeyi'), h('select', { 'data-k': 'terrainId', onchange: (e) => { setTerrain(L, e.target.value); persist(); build(); } }, ...list(G?.id, t('— düz zemin —'))));
+  if (!G) return;
+  const tip = t('Taşıyıcı üreticisinin kılavuzundan ya da statik projeden alın; boş bırakılırsa bu denetim kontrol edilemedi yazılır'), n = (k, o = {}, title = tip) => num(G, k, { min: '0', ...o }, title), pair = (a, b, title = tip) => h('span', { class: 'row', style: 'gap:4px' }, n(a, { style: 'width:64px' }, title), n(b, { style: 'width:64px' }, title));
+  add(t('Masa zemini nasıl izlesin'), sel(G, 'follow', Object.entries(FOLLOW).map(([v, s]) => [v, t(s)]), () => { update(); build(); }));
+  if (G.follow !== 'step') add(t('Sıra ekseni eğimi en çok [°]'), n('tauMax'), tip);
+  add(t('Sıra boyunca zemin eğimi en çok [%]'), n('guMax'), tip);
+  add(t('Arkaya doğru zemin eğimi en çok [%]'), n('gvMax'), tip);
+  add(t('Alt kenar açıklığı en az [m]'), n('cMin'), tip);
+  add(t('Ön / arka ayak yeri, alt kenardan yatay [m]'), pair('footF', 'footR'), tip);
+  add(t('Ayak üst boyu en az / en çok [m]'), pair('legMin', 'legMax'), tip);
+  if (L.prm.pitchMode === 'shade') add(t('Sıra adımı en çok [m]'), n('pitchMax', { placeholder: t('sınırsız') }, null));
+  full(chk(G, 'cont', t('Masalar arası basamak ve kırılmayı denetle')));
+  add(t('Masalar arası basamak en çok [m]'), n('stepMax'), tip);
+  add(t('Masalar arası kırılma en çok [°]'), n('kinkMax'), tip);
+  full(chk(G, 'skipBad', t('Uygun olmayan masaları yerleştirme')));
+  add(t('Ayak boyu sınıfı [m] / çakma derinliği [m] (boş: metrajda üst boy)'), pair('legClass', 'drive', null));
+  add(t('Mevcut zemin (kazı-dolgu için)'), h('select', { 'data-k': 'baseId', onchange: (e) => { G.baseId = e.target.value || null; update(); } }, ...list(G.baseId, t('— yok —'))));
+  add(t('Ayak çevresinde düzeltilecek alan [m²]'), n('pad', {}, null));
+  add(t('Kazının sıkışma çarpanı'), n('compact', {}, null));
+}
 
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 function doPlace(L) {
@@ -551,7 +771,7 @@ function doPlace(L) {
   if (!r.ok) { H.toast?.(r.errors.join('; '), true); return r; }
   H.renderLayers?.(); H.renderer?.request?.();
   const tt = r.res.layout.totals;
-  H.toast?.(t('{name}: {modules} modül, {tables} masa{v} yerleştirildi{v2}', { name: L.name, modules: tt.modules, tables: tt.tables, v: r.res.cabling?.ok ? `, ${r.res.cabling.totals.strings} string` : '', v2: r.removed ? t(' (önceki çıktı silindi)') : '' }));
+  H.toast?.(t('{name}: {modules} modül, {tables} masa{v} yerleştirildi{v2}', { name: L.name, modules: tt.modules, tables: tt.tables, v: r.res.cabling?.ok ? `, ${r.res.cabling.totals.strings} string` : '', v2: r.removed ? t(' (önceki çıktı silindi)') : '' }) + (r.res.terrain ? ` — ${t('Arazi sonucu: {v}', { v: t(RESULT[r.res.layout.terrain.state]) })}` : ''), !!r.res.terrain && r.res.layout.terrain.state === false);
   return r;
 }
 let pickFor = null;
@@ -575,9 +795,9 @@ function openLayoutDlg(L = null) {
   let after = null;
   return H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('GES yerleşimi — modül masaları, sıra aralığı, string kablolama')),
-      h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' }, view(L, { onPlace: (LL, pick) => { after = [LL, pick]; resolve(true); close(); } })),
+      h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px' }, view(L, { onPlace: (LL, pick) => { after = () => (pick ? startPick(LL) : doPlace(LL)); resolve(true); close(); }, onShow: (fn) => { after = fn; resolve(true); close(); } })),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
-  }).then((v) => { if (after) { const [LL, pick] = after; if (pick) startPick(LL); else doPlace(LL); } return v; });
+  }).then((v) => { after?.(); return v; });
 }
 
 // ---------------- sıra aralığı hesabı (bağımsız) ----------------
@@ -632,7 +852,9 @@ registerAction('pvlayout', (ed, app) => {
   const H = getHost();
   if ((app || H.app)?.inLayout) { (app || H.app).message?.(t('GESYERLES paftada kullanılamaz — Model sekmesine geçin'), true); return null; }
   const doc = ed.doc;
-  const geom = geomFromEntities([...ed.sel].map((id) => doc.items.get(id)?.e), doc.blocks);
+  const ents = [...ed.sel].map((id) => doc.items.get(id)?.e), geom = geomFromEntities(ents, doc.blocks, isTerrainEntity);
+  const land = ents.filter((e) => e && !e.pvLayout && isTerrainEntity(e)).map((e) => curveOf(e, doc.blocks)).filter(Boolean); // çizgi olarak da okunabilen arazi nesneleri
+  if (!geom && land.some((c) => c.closed)) { (app || H.app)?.message?.(t('Seçimdeki kapalı çizgilerin hepsi arazi kaynağı: yerleşim sınırını ayrı katmana alın'), true); return null; }
   if (!geom) {
     if (pvlStore().layouts.length) return openLayoutDlg();
     (app || H.app)?.message?.(t('GESYERLES: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri / yol çizgilerini seçip komutu çalıştırın'), true);
@@ -644,6 +866,7 @@ registerAction('pvlayout', (ed, app) => {
     pvlStore().cur = curId = cur.id;
     (app || H.app)?.message?.(t('Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — "Çizime yerleştir" önceki modüllerin yerine yenilerini koyar', { name: cur.name, kept: kept ? tn(' ({n} önceki engel / yol korundu)', kept) : '' }));
   }
+  if (land.length) (app || H.app)?.message?.(tn('Seçimdeki {n} arazi nesnesi sınır ya da engel sayılmadı', land.length));
   return openLayoutDlg(cur || newLayout(geom));
 }, { needsSel: true });
 registerCommand(['GESSIRA', 'SIRAARALIGI', 'SIRAARALIĞI', 'PVPITCH'], 'pvpitch');
@@ -691,6 +914,7 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
     const old = layoutStale(L, doc);
     if (old) notes.push(old);
     if (L.last.boqSrc && !L.last.strings) notes.push(tOut('{name}: string kurulmadan yerleştirildi — DC kablo ve konnektör metrajda yok', { name: L.name }));
+    if (L.last.terrain && L.last.terrain.state !== true) notes.push(tOut('{name}: arazi sonucu {sonuc}; dikme ve taşıyıcı metrajı bu hâliyle kesin değildir', { name: L.name, sonuc: tOut(RESULT[L.last.terrain.state]) }));
     if (n !== L.last.modules) notes.push(tOut('{name}: çizimde {n} modül var, yerleştirmede {modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin', { name: L.name, n, modules: L.last.modules }));
   }
   if (free.n) rows.push({ cat, grp: tOut('FV yerleşimi'), item: tOut('FV modülü (yerleşim kaydı olmayan)'), qty: free.n, unit: tOut('adet') });
@@ -706,11 +930,14 @@ export function reportSection(D, ctx = {}) {
   for (const L of layouts) {
     if (!L?.report || !L.last) continue;
     const S = L.last, P = S.prm || L.prm, M = S.module || L.module; // bütün satırlar aynı yerleştirmeden
+    const X = S.terrain ? terrainTexts(S.terrain, tOut) : null;
     D.heading(tOut('FV yerleşimi — {name}', { name: L.name }), 2);
     D.kv([
       [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: nameOut(M?.label) || tOut('modül'), length: f(M?.length, 3), width: f(M?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tcOut('kâğıt', 'yatay') : tcOut('kâğıt', 'dikey') })],
-      [tOut('Montaj'), tOut('{v}, eğim {tilt}°, azimut {azimuth}°', { v: P.mount === 'inplane' ? tOut('çatı düzleminde') : tOut('eğimli sehpa'), tilt: f(P.tilt, 1), azimuth: f(P.azimuth, 1) })],
-      [tOut('Sıra adımı'), tOut('{pitch} m ({v}); GCR {gcr}; sınır açısı {limitAngle}°', { pitch: f(S.pitch, 3), v: S.mode === 'shade' ? tOut('kış gündönümü {from}–{to} h gölgesiz', { from: f(P.from, 1), to: f(P.to, 1) }) : S.mode === 'gcr' ? tOut('GCR girdisi') : S.mode === 'inplane' ? tOut('çatı düzlemi') : tOut('elle'), gcr: f(S.gcr, 3), limitAngle: f(S.limitAngle, 2) })],
+      ...(X ? terrainReport(S.terrain, X, P, f) : [
+        [tOut('Montaj'), tOut('{v}, eğim {tilt}°, azimut {azimuth}°', { v: P.mount === 'inplane' ? tOut('çatı düzleminde') : tOut('eğimli sehpa'), tilt: f(P.tilt, 1), azimuth: f(P.azimuth, 1) })],
+        [tOut('Sıra adımı'), tOut('{pitch} m ({v}); GCR {gcr}; sınır açısı {limitAngle}°', { pitch: f(S.pitch, 3), v: S.mode === 'shade' ? tOut('kış gündönümü {from}–{to} h gölgesiz', { from: f(P.from, 1), to: f(P.to, 1) }) : S.mode === 'gcr' ? tOut('GCR girdisi') : S.mode === 'inplane' ? tOut('çatı düzlemi') : tOut('elle'), gcr: f(S.gcr, 3), limitAngle: f(S.limitAngle, 2) })],
+      ]),
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
       ...(S.strings ? [[tOut('String / DC kablo'), tOut('{strings} string; ana hat {homeRun} m, köprü {jumper} m, konnektör {connectors}', { strings: S.strings.strings, homeRun: f(S.strings.homeRun, 1), jumper: f(S.strings.jumper, 1), connectors: S.strings.connectors })]] : []),
     ], 8.5, 34);
@@ -719,7 +946,23 @@ export function reportSection(D, ctx = {}) {
     if (!hasKey(S)) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu kontrol edilemedi — GESYERLES ile yeniden yerleştirin'));
     if (old) live.unshift(tOut('GÜNCEL DEĞİL: {note}', { note: old }));
     for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => savedOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
-    D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
+    D.para(tOut(X ? NOTE_T : NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }
 }
 registerReportSection(reportSection);
+/** Arazili kayıtta "Montaj" ve "Sıra adımı" satırlarının yerine */
+function terrainReport(S, X, P, f) {
+  const join = (...a) => a.filter(Boolean).join('; ');
+  return [
+    [tOut('Arazi yüzeyi'), tOut('{name}: {n} nokta, {m} üçgen; kaynak: {list}; kot {z1} … {z2} m; kot belirsizliği ± [m]: {d}', { name: S.name, n: f(S.src.n, 0), m: f(S.src.m, 0), list: (S.src.kinds || []).map((x) => tOut(KIND_NAME[x] || x)).join(', ') || '—', z1: f(S.zMin, 2), z2: f(S.zMax, 2), d: S.zErr == null ? tOut('girilmedi') : f(S.zErr, 2) })],
+    [tOut('Sonuç (arazi)'), join(X.result, ...X.why.map((w) => w.text))],
+    [tOut('Masa düzlemi'), join(tOut('eğimli sehpa, girilen eğim {tilt}°, azimut {azimuth}°', { tilt: f(P.tilt, 1), azimuth: f(P.azimuth, 1) }), tOut('arazide eğim {v}', { v: X.plane }), tOut(FOLLOW[S.follow]), X.limits.tau)],
+    [tOut('Sıra adımı'), join(X.pitch, P.pitchMode === 'gcr' ? tOut('GCR girdisi') : P.pitchMode === 'manual' ? tOut('elle') : join(tOut('ölçüt: kış gündönümü {from}–{to} h', { from: f(P.from, 1), to: f(P.to, 1) }), X.limits.pitch), tOut('Ölçüt saatlerinde gölge alan masa: {v}', { v: X.crit }))],
+    [tOut('Zemin eğimi'), join(X.ground, X.limits.gu)],
+    [tOut('Ayak üst boyu'), join(X.legs, X.limits.leg)],
+    [tOut('Alt kenar açıklığı'), join(X.clear, X.limits.clear)],
+    [tOut('Boş bırakılan yerler'), X.holes.join('; ') || tOut('yok')],
+    [tOut('Masalar arası basamak / kırılma'), join(X.cont, X.limits.cont)],
+    ...(X.hint || X.volume.length ? [[tOut('Kazı-dolgu'), join(...X.volume, X.hint)]] : []),
+  ];
+}

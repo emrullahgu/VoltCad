@@ -210,9 +210,10 @@ export function structureBoq(layout, mount = 'flat', opts = {}) {
 
 /**
  * Metraj satırları (boq.js biçimi: {grp, item, qty, unit, note}); metinler belgenin çıktı dilinde. kind: 'module' → modül satırı.
- * @param {object} L {name, layout, cabling, structure, mount, moduleLabel}
+ * @param {object} L {name, layout, cabling, structure, mount, moduleLabel, terrain}; terrain yalnız arazili yerleşimde:
+ *   {legs: [{len, n}], legN, legSum, drive, lack, hint, volume, gap} (src/ext/pvlayout.js summary)
  */
-export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat', moduleLabel = tOut('FV modülü'), group = null } = {}) {
+export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat', moduleLabel = tOut('FV modülü'), group = null, terrain = null } = {}) {
   const grp = group || tOut('FV yerleşimi — {name}', { name });
   const pcs = tOut('adet');
   const rows = [];
@@ -225,14 +226,23 @@ export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat
   if (S.endClamps) rows.push({ grp, item: tOut('Modül uç kelepçesi'), qty: S.endClamps, unit: pcs });
   if (S.midClamps) rows.push({ grp, item: tOut('Modül ara kelepçesi'), qty: S.midClamps, unit: pcs });
   if (S.supports) rows.push({ grp, item: tOut('Sehpa ayağı (ön-arka dikme çifti)'), qty: S.supports, unit: pcs });
+  if (terrain?.legN) {
+    const lack = terrain.lack ? tOut('açıklık, en az boy ya da ayak yeri girilmedi: boylar geçicidir') : '', note = [tOut('sehpa ayağı satırındaki dikmeler'), terrain.drive == null ? tOut('yalnız üst boy, çakma derinliği girilmedi') : tOut('çakma derinliği {v} m dahil', { v: fmtNumOut(terrain.drive, 2) }), lack].filter(Boolean).join('; ');
+    for (const c of terrain.legs || []) rows.push({ grp, item: tOut('Dikme, boy {len} m sınıfı', { len: fmtNumOut(c.len, 2) }), qty: c.n, unit: pcs, note });
+    rows.push({ grp, item: tOut('Dikme toplam boyu'), qty: r1(terrain.legSum), unit: 'm', note, ...(terrain.legs?.length ? { info: true } : {}) }); // sınıf satırları varsa aynı dikmeler maliyete iki kez girmesin
+  }
   if (S.hooks) rows.push({ grp, item: tOut('Çatı kancası / bağlantı elemanı'), qty: S.hooks, unit: pcs });
   if (cabling?.ok) {
-    const T = cabling.totals;
+    const T = cabling.totals, gapNote = terrain?.gap > 0 ? { note: tOut('hatların toplam {m} m bölümü arazi verisi dışında, planda ölçüldü', { m: fmtNumOut(terrain.gap, 1) }) } : {};
     rows.push({ grp, item: tOut('String sayısı'), kind: 'count', qty: T.strings, unit: pcs, note: PATTERN_SRC[cabling.pattern] ? tOut(PATTERN_SRC[cabling.pattern]) : '' });
-    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (+)'), qty: r1(T.plus), unit: 'm' });
-    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (−)'), qty: r1(T.minus), unit: 'm' });
+    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (+)'), qty: r1(T.plus), unit: 'm', ...gapNote });
+    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (−)'), qty: r1(T.minus), unit: 'm', ...gapNote });
     if (T.jumper > 0) rows.push({ grp, item: tOut('FV DC kablo — modül arası köprü'), qty: r1(T.jumper), unit: 'm', note: tOut('{n} köprü', { n: T.nJumpers }) });
     rows.push({ grp, item: tOut('FV DC konnektör (tek parça, alan montajı)'), qty: T.connectors, unit: pcs, note: tOut('IEC 62852; aynı üretici ve tipte eşleşmiş çiftler kullanılmalı') });
   }
+  // kazı ve dolgu malzeme değildir: bilgi satırı, maliyete girmez
+  const earth = (item, qty, note) => rows.push({ grp, item, qty: r1(qty), unit: 'm³', note, info: true }), H = terrain?.hint, V = terrain?.volume;
+  if (H?.cut != null) { const note = tOut('kaba ipucu, tesviye projesi değildir'); earth(tOut('Kazı, ayak çevresinde'), H.cut, note); earth(tOut('Dolgu, ayak çevresinde'), H.fill, note); }
+  if (V?.cut != null) { const note = V.state === true ? tOut('mevcut zemin: {name}', { name: V.name }) : tOut('mevcut zemin: {name}; hacim kısmi ya da taslaktır', { name: V.name }); earth(tOut('Kazı, mevcut zeminden yerleşim yüzeyine'), V.cut, note); earth(tOut('Dolgu, mevcut zeminden yerleşim yüzeyine'), V.fill, note); }
   return rows;
 }
