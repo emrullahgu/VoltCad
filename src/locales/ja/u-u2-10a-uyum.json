@@ -15,7 +15,7 @@
   "çizgi tipi {c}": "線種 {c}",
   "kalınlık {c}": "線の太さ {c}",
   "saydamlık %{c}": "透過性 {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "ビューポート {n}: フリーズ {list}、優先 {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "ビューポート {n}: フリーズ {list}、優先 {list2}",
   "Pencerede dondur": "ビューポートでフリーズ",
   "Pencerede çöz": "ビューポートでフリーズ解除",
   "Pencere görünürlüğünü sıfırla": "ビューポートの表示状態をリセット",
@@ -34,11 +34,11 @@
   "Saydamlık 0–90 arasında olmalı": "透過性は 0～90 の範囲で指定してください",
   "Katman adları (virgülle, * ? kullanılabilir)": "画層名（カンマ区切り、* ? を使用可能）",
   "Bu paftada pencere yok.": "このレイアウトにはビューポートがありません。",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "すべてのビューポートでフリーズする新規画層の名前",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "すべてのビューポートでフリーズする新規画層の名前",
   "Geçersiz katman adı: {c}": "無効な画層名: {c}",
   "Bu adlarda katman zaten var.": "これらの名前の画層はすでに存在します。",
-  "Pencerelerde donuk yeni katman": "ビューポートでフリーズする新規画層",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "ビューポートでフリーズする新規画層",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "other": "{n} 個の画層を追加しました。すべてのビューポートでフリーズされています"
   },
   "Varsayılanı değişecek katmanlar": "既定を変更する画層",
@@ -58,7 +58,7 @@
   "Yeni pencerelerde dondur": "新規ビューポートでフリーズ",
   "Kalınlık (mm)": "線の太さ（mm）",
   "Saydamlık %": "透過性 %",
-  "Yeni pencerede donuk": "新規ビューポートでフリーズ",
+  "Yeni pencerede dondurulmuş": "新規ビューポートでフリーズ",
   "{n} katman daha var; aramayla daraltın": {
     "other": "ほかに {n} 個の画層があります。検索で絞り込んでください"
   },

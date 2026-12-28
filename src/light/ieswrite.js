@@ -50,7 +50,7 @@ export function asciiValue(s) {
  * Gidiş-dönüşte bağıl hata ≤ 0,5·10^(1−sig).
  */
 export function fmtNum(v, sig = 10) {
-  if (!Number.isFinite(v)) throw new Error(t('IES yazıcı: sayı geçersiz ({v})', { v: String(v) }));
+  if (!Number.isFinite(v)) throw new Error(t('IES kaydı: sayı geçersiz ({v})', { v: String(v) }));
   if (v === 0 || Object.is(v, -0)) return '0';
   const mag = Math.floor(Math.log10(Math.abs(v)));
   const dec = Math.max(0, Math.min(15, sig - 1 - mag));
@@ -98,7 +98,7 @@ export function iesHorizontalAngles(ph) {
     // C90–C270 düzlemine göre simetri: ölçülen düzlemler [−90, 90] bölgesinde tutulur; IES aralığı 90…270, H = 180 − a
     case 'c90': return uniq([90, 270, ...pa.map((a) => 180 - a).filter((h) => h >= 90 && h <= 270)]);
     case 'none': return uniq([0, 360, ...pa.filter((a) => a >= 0 && a < 360)]);
-    default: throw new Error(t('IES yazıcı: bilinmeyen simetri türü "{sym}"', { sym: String(ph.sym) }));
+    default: throw new Error(t('IES kaydı: bilinmeyen simetri türü "{sym}"', { sym: String(ph.sym) }));
   }
 }
 
@@ -123,7 +123,7 @@ const isoDate = (d) => {
  * @returns {{text: string, warnings: string[], hAngles: number[], vAngles: number[]}}
  */
 export function writeIes(ph, o = {}) {
-  if (!ph || !Array.isArray(ph.planes) || !ph.planes.length || !Array.isArray(ph.gAngles) || ph.gAngles.length < 2) throw new Error(t('IES yazıcı: fotometri verisi yok ya da eksik'));
+  if (!ph || !Array.isArray(ph.planes) || !ph.planes.length || !Array.isArray(ph.gAngles) || ph.gAngles.length < 2) throw new Error(t('IES kaydı: fotometri verisi yok ya da eksik'));
   const maxLine = Math.max(40, Math.round(+o.maxLine || MAX_LINE));
   const eol = o.eol ?? '\r\n';
   const sig = Math.max(7, Math.min(15, Math.round(+o.sig || 10)));
@@ -135,7 +135,7 @@ export function writeIes(ph, o = {}) {
   const vAngles = ph.gAngles.slice();
   const g0 = vAngles[0], gL = vAngles[vAngles.length - 1];
   if (!(Math.abs(g0) < 1e-9 || Math.abs(g0 - 90) < 1e-9) || !(Math.abs(gL - 90) < 1e-9 || Math.abs(gL - 180) < 1e-9))
-    throw new Error(t('IES yazıcı: düşey açılar 0 ya da 90°\'de başlayıp 90 ya da 180°\'de bitmeli (dosyada {g0}…{gL}°)', { g0, gL }));
+    throw new Error(t('IES kaydı: düşey açılar 0 ya da 90°\'de başlayıp 90 ya da 180°\'de bitmeli (dosyada {g0}…{gL}°)', { g0, gL }));
   const hAngles = iesHorizontalAngles(ph);
 
   // lamba seti, akı, ölçek
@@ -143,14 +143,14 @@ export function writeIes(ph, o = {}) {
   const sel = o.lampSet === 'sum' ? 'sum' : Math.max(0, Math.min(sets.length - 1, Math.round(+o.lampSet || 0)));
   const kSet = lampSetScale(ph, sel);
   const scale = Number.isFinite(+o.scale) && +o.scale >= 0 ? +o.scale : 1;
-  if (o.scale != null && !(Number.isFinite(+o.scale) && +o.scale >= 0)) warnings.push(t('IES yazıcı: geçersiz ölçek yok sayıldı ({v})', { v: String(o.scale) }));
+  if (o.scale != null && !(Number.isFinite(+o.scale) && +o.scale >= 0)) warnings.push(t('IES kaydı: geçersiz ölçek yok sayıldı ({v})', { v: String(o.scale) }));
   const k = kSet * scale;
   let nLamps = 1, lmPerLamp = -1;
   if (!ph.absolute) {
     const chosen = sel === 'sum' ? sets : [sets[sel]];
     const count = chosen.reduce((s, x) => s + (Math.round(+x.count) > 0 ? Math.round(+x.count) : 1), 0);
     const flux = chosen.reduce((s, x) => s + (+x.flux > 0 ? +x.flux : 0), 0);
-    if (flux > 0) { nLamps = count; lmPerLamp = flux / count; } else warnings.push(t('IES yazıcı: lamba akısı yok; mutlak fotometri (−1) yazıldı'));
+    if (flux > 0) { nLamps = count; lmPerLamp = flux / count; } else warnings.push(t('IES kaydı: lamba akısı yok; mutlak fotometri (−1) yazıldı'));
   }
   const watts = sel === 'sum' ? sets.reduce((s, x) => s + (+x.watt > 0 ? +x.watt : 0), 0) : (+sets[sel]?.watt > 0 ? +sets[sel].watt : +info.watt > 0 ? +info.watt : 0);
 
@@ -165,7 +165,7 @@ export function writeIes(ph, o = {}) {
     // EULUMDAT satır 16–17: ışık yayan alanın boyu (çap) ve eni (mm; en 0 → yuvarlak). EULUMDAT boyu C90–C270
     // doğrultusundadır; LM-63'te bu doğrultunun ölçüsü "genişlik"tir (src/light/phfile.js emitDims ile aynı kural).
     if (info.emitW > 0) { width = info.emitL / 1000; length = info.emitW / 1000; } else { width = length = -info.emitL / 1000; }
-  } else if (ph.format === 'EULUMDAT') warnings.push(t('IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı'));
+  } else if (ph.format === 'EULUMDAT') warnings.push(t('IES kaydı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı'));
 
   // anahtar sözcükler
   const fileDate = /(\d{4}-\d{2}-\d{2})/.exec(String(info.date || ''))?.[1];
@@ -185,7 +185,7 @@ export function writeIes(ph, o = {}) {
   for (const [key, val] of Object.entries(orig)) if (!kw.has(key) && /^[A-Z0-9_]+$/.test(key) && key !== 'MORE') put(key, val);
   put('_VOLTCAD_SOURCE', `${src}${ph.fileName ? ' ' + ph.fileName : ''}${kSet !== 1 || sel !== 0 ? ` lampset ${sel === 'sum' ? 'sum' : sel + 1}` : ''}${scale !== 1 ? ` scale ${fmt(scale)}` : ''}`);
   for (const [key, val] of Object.entries(o.keywords || {})) put(key, val);
-  for (const r of REQUIRED_KEYWORDS) if (!asciiValue(kw.get(r))) { kw.set(r, 'N/A'); warnings.push(t('IES yazıcı: zorunlu [{key}] anahtarı boştu; N/A yazıldı', { key: r })); }
+  for (const r of REQUIRED_KEYWORDS) if (!asciiValue(kw.get(r))) { kw.set(r, 'N/A'); warnings.push(t('IES kaydı: zorunlu [{key}] anahtarı boştu; N/A yazıldı', { key: r })); }
 
   const lines = [LM63_2019_HEADER];
   const order = [...REQUIRED_KEYWORDS, ...[...kw.keys()].filter((x) => !REQUIRED_KEYWORDS.includes(x))];
@@ -197,7 +197,7 @@ export function writeIes(ph, o = {}) {
     lines.push('TILT=INCLUDE', String(tilt.geometry ?? 1), String(tilt.angles.length));
     lines.push(...wrapTokens(tilt.angles.map(fmt), maxLine), ...wrapTokens(tilt.mult.map(fmt), maxLine));
   } else lines.push('TILT=NONE');
-  if (ph.tilt && o.tilt === false) warnings.push(t('IES yazıcı: TILT tablosu yazılmadı (TILT=NONE)'));
+  if (ph.tilt && o.tilt === false) warnings.push(t('IES kaydı: TILT tablosu yazılmadı (TILT=NONE)'));
 
   lines.push([nLamps, lmPerLamp, 1, vAngles.length, hAngles.length, 1, utype, width, length, height].map((v) => fmt(v)).join(' '));
   // dosya üretim türü tek sayı belirtecidir: kod metni (ör. 1.10000) olduğu gibi korunur; başka her şey reddedilir
@@ -206,7 +206,7 @@ export function writeIes(ph, o = {}) {
   if (o.fileGenType != null && o.fileGenType !== '') {
     const g = String(o.fileGenType).trim();
     if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(g) && Number.isFinite(+g)) genType = g;
-    else warnings.push(t('IES yazıcı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı', { v: asciiValue(o.fileGenType).slice(0, 40), d: FILE_GEN_UNDEFINED }));
+    else warnings.push(t('IES kaydı: geçersiz dosya üretim türü yok sayıldı ({v}); {d} yazıldı', { v: asciiValue(o.fileGenType).slice(0, 40), d: FILE_GEN_UNDEFINED }));
   }
   lines.push([1, null, watts].map((v) => (v == null ? genType : fmt(v))).join(' '));
   lines.push(...wrapTokens(vAngles.map(fmt), maxLine));

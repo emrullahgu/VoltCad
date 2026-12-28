@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "Einpoliges Blatt „{name}“ ist veraltet: Leistungen, Kabel oder Kurzschlusswerte darauf weichen vom Projekt ab",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "Der Betriebszustand des einpoligen Blatts „{key}“ existiert nicht mehr",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "Erdungsnetz: Der Vermerk in der Zeichnung zeigt ein altes Ergebnis (jetzt Rg = {Rg} Ω, Em = {Em} V)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "Erdungsnetz: Die zulässige Berührungsspannung (UTp) konnte nicht bestimmt werden, die Prüfung nach Vorschrift wurde nicht durchgeführt",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "Erdungsnetz: Die zulässige Berührungsspannung (UTp) konnte nicht bestimmt werden, die Einhaltung der Vorschrift konnte nicht geprüft werden",
   "Ik maks yenile ({Ik} kA)": "Ik max aktualisieren ({Ik} kA)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "Der Blindarbeitsgrenzwert konnte nicht geprüft werden: In {n} Zeitraum/Zeiträumen fehlen Zählerstände.",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "Thermische Alterung des Transformators nicht prüfbar: Die Transformatorlast ist unbekannt (fiktives Beispielprofil)",

@@ -35,7 +35,7 @@ registerSysvar('VCTOUCHMULTI', {
 });
 registerSysvar('VCTOUCHPEN', {
   type: 'int', init: 1, values: [0, 1], scope: 'registry',
-  desc: t('Kalem kipi: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır'),
+  desc: t('Kalem modu: 1 ise kalem kullanılınca parmak yalnız kaydırır/yakınlaştırır ve kalem değerken avuç dokunuşu yok sayılır'),
 });
 registerSysvar('VCLOUPE', {
   type: 'int', init: 0, values: [0, 1], scope: 'registry',

@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "допуски электронного расцепителя приняты (нужны данные изготовителя)",
   "Seçici olmayan çiftler": "Неселективные пары",
   "Kısmen seçici çiftler": "Частично селективные пары",
-  "Seçiciliği değerlendirilemeyen çiftler": "Пары, селективность которых не удалось оценить",
+  "Seçiciliği kontrol edilemeyen çiftler": "Пары, селективность которых не удалось оценить",
   "Tam seçici, ama kabuller doğrulanacak": "Полная селективность, но допущения нужно подтвердить",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Уставка Ii не введена: {kabul}. Введите фактическую уставку выключателя; она может совпадать с принятым значением",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (характеристика {curve}: типовой верхний предел производителя {m}·In, подтвердите по данным производителя)",

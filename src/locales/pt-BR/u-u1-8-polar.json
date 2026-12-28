@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "A grade segue o espaçamento do snap",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "Esta opção não é suportada (a grade é sempre adaptativa, com linha principal a cada 5 espaçamentos)",
   "Geçersiz ızgara seçeneği: {s}": "Opção de grade inválida: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Digite o modo [ON / OFF] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Digite o modo [ON / OFF] <{v}>:",
   "AÇ": "ON",
   "KAPAT": "OFF",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "Esperava-se ON ou OFF",

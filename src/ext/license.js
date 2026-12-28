@@ -249,7 +249,7 @@ async function afterLogin() {
 
 let signingIn = false;
 export async function signIn() {
-  if (!config.issuer) { toast(t('Hesap sunucusu yapılandırılmamış (topluluk derlemesi).'), true); return false; }
+  if (!config.issuer) { toast(t('Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).'), true); return false; }
   if (signingIn) { toast(t('Giriş zaten sürüyor: tarayıcıdaki sayfayı tamamlayın.')); return false; }
   signingIn = true;
   try { return await runSignIn(); } catch (err) { toast(errText(err), true); return false; } finally { signingIn = false; }
@@ -402,7 +402,7 @@ export function licenseDialog() {
     const on = new Set(st.features);
     const modeText = { off: t('Kapalı: bütün özellikler açık (hesap sunucusu yok)'), honor: t('Bilgilendirme: Pro özelliklerinde uyarı'), strict: t('Resmî sürüm: Pro özellikleri abonelik ister') }[st.mode];
     f.append(h('h2', {}, t('Lisans durumu')),
-      kv(h, [[t('Kip'), modeText], ...planRows(st), [t('Belirteç bitişi'), fmtDate(st.expiresAt)], [t('Çevrimdışı sınır'), fmtDate(st.graceUntil)]]),
+      kv(h, [[t('Mod'), modeText], ...planRows(st), [t('Belirteç bitişi'), fmtDate(st.expiresAt)], [t('Çevrimdışı sınır'), fmtDate(st.graceUntil)]]),
       h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' }, h('tbody', {}, ...FEATURES.map((ft) => h('tr', {},
         h('td', { style: 'padding:1px 8px 1px 0' }, labels[ft] || ft),
         h('td', {}, st.mode === 'off' || on.has(ft) ? '✓' : (Object.entries(PLANS).filter(([id, p]) => id !== 'free' && id !== 'trial' && p.features.includes(ft)).map(([id]) => PLAN_LABELS()[id]).join(', ') || 'Team')))))),

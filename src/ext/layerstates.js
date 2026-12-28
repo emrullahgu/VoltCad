@@ -277,7 +277,7 @@ function stateManager() {
             h('p', { class: 'muted vc-ls-note', style: 'margin:0' }, tn('{n} katman ({vis} görünür){current}{missing}', st.layers.length, { vis, current: st.current ? t(' · geçerli: {current}', { current: st.current }) : '', missing: missing.length ? tn(' · {n} katman çizimde yok', missing.length) : '' })),
             h('details', {}, h('summary', { class: 'muted vc-ls-note' }, t('Katmanlar')),
               h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(layerKey(L.name)) ? '' : 'opacity:max(.5, var(--dim-min))' },
-                `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', donuk') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
+                `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', dondurulmuş') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
           h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Geri yüklenecek özellikler')), pc.el,
             h('label', { class: 'chk' }, offMissing, t('Durumda bulunmayan katmanları kapat')),
             h('label', { class: 'chk' }, setCur, t('Geçerli katmanı da geri yükle')),
@@ -389,7 +389,7 @@ function filterManager() {
           form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? t('Özellik filtresi: {orig}', { orig: edit.orig }) : t('Yeni özellik filtresi')), h('label', {}, t('Ad'), nm),
             h('div', { class: 'row' }, h('label', {}, t('Katman adı'), fName), h('label', {}, t('Renk'), fColor)),
             h('div', { class: 'row' }, h('label', {}, t('Çizgi tipi'), fLt), h('label', {}, t('Kalınlık'), fLw), h('label', {}, t('Saydamlık'), fTr)),
-            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, tc('katman', 'Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, tc('katman', 'Kullanılan'), fUs)),
+            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Dondurulmuş'), fFr), h('label', {}, tc('katman', 'Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, tc('katman', 'Kullanılan'), fUs)),
             h('label', {}, t('Açıklama'), fDs),
             h('p', { class: 'muted vc-ls-note' }, t('Boş alanlar koşul değildir; dolu koşulların hepsi sağlanmalıdır (VE). Ad deseninde virgül VEYA, ~ DEĞİL anlamındadır.')));
         }
@@ -405,7 +405,7 @@ function filterManager() {
             h('button', { class: 'btn small', type: 'button', onclick: () => { edit = null; render(); } }, t('Vazgeç'))));
       }
       body.replaceChildren(
-        rows.length ? h('div', {}, ...rows) : h('p', { class: 'muted' }, t('Kullanıcı filtresi yok. Hazır filtreler (kullanılan, elektrik E-*, altlık, kapalı/donuk) Katmanlar sekmesindeki listededir.')),
+        rows.length ? h('div', {}, ...rows) : h('p', { class: 'muted' }, t('Kullanıcı filtresi yok. Hazır filtreler (kullanılan, elektrik E-*, altlık, kapalı/dondurulmuş) Katmanlar sekmesindeki listededir.')),
         h('div', { class: 'vc-ls-btns' },
           h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: null, f: { type: 'prop', name: '', rules: {} } }; render(); } }, t('Yeni özellik filtresi')),
           h('button', { class: 'btn small', type: 'button', onclick: () => { edit = { orig: null, f: { type: 'group', name: '', layers: [] } }; render(); } }, t('Yeni grup filtresi')),

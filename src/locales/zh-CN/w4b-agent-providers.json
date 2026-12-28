@@ -18,7 +18,7 @@
   "{provider}: beklenmeyen yanıt": "{provider}：意外的响应",
   "{provider}: akış hatası": "{provider}：数据流错误",
   "{provider}: veri gönderme rızası yok": "{provider}：未同意发送数据",
-  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "外发网关未设置；未发出网络请求",
+  "Ağ izni denetimi kurulu değil; ağ isteği yapılmadı": "网络权限检查未设置；未发出网络请求",
   "{provider}: API anahtarı girilmemiş": "{provider}：未输入 API 密钥",
   "{provider}: bağlantı kurulamadı": "{provider}：无法连接",
   "{provider}: yanıt JSON değil": "{provider}：响应不是 JSON",

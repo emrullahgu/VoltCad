@@ -503,7 +503,7 @@ export function checkEquipment(ex, req, o = {}) {
       }
       if (d.tooThick) push(issue('EX.TSINIF', 'warning', t('{zone}: toz tabakası {mm} mm > 5 mm — ⅔·TCL / T5mm − 75 K kuralı yetmez; yüzey sıcaklığı sınırı laboratuvar verisiyle belirlenmeli', { zone: zl, mm: fmt(r.layer_mm, 0) }), { key: 'thick' }));
     }
-    if (r.missing?.length) push(issue('EX.MADDE', 'unchecked', t('{zone}: madde verisi eksik ({list}) — {what}denetimi yapılamadı', { zone: zl, list: r.missing.map((m) => t(m)).join(', '), what: (r.missing.includes('grup') ? t('grup') + ' ' : '') + (r.missing.some((m) => /sıcaklı/.test(m)) ? t('sıcaklık') + ' ' : '') }), { key: `madde-${key}` }));
+    if (r.missing?.length) push(issue('EX.MADDE', 'unchecked', t('{zone}: madde verisi eksik ({list}) — {what}uygunluğu kontrol edilemedi', { zone: zl, list: r.missing.map((m) => t(m)).join(', '), what: (r.missing.includes('grup') ? t('grup') + ' ' : '') + (r.missing.some((m) => /sıcaklı/.test(m)) ? t('sıcaklık') + ' ' : '') }), { key: `madde-${key}` }));
   }
   // ortam sıcaklığı
   const amb = o.ambient;

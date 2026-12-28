@@ -47,7 +47,7 @@ export function checkRootPolicy(root, { now = Date.now(), policy = ROOT_POLICY }
   if (r.keyids.length < policy.minRootKeys) warnings.push({ code: 'W_ROOT_KEYS', message: t('Kök rolünde {have} anahtar var; en az {want} önerilir', { have: r.keyids.length, want: policy.minRootKeys }) });
   if (policy.separateRoles) {
     const online = new Set([...root.roles.catalog.keyids, ...root.roles.timestamp.keyids]);
-    if (r.keyids.some((k) => online.has(k))) warnings.push({ code: 'W_ROLE_SHARED', message: t('Kök anahtarı katalog ya da timestamp rolünde de kullanılıyor; ayrı anahtar önerilir') });
+    if (r.keyids.some((k) => online.has(k))) warnings.push({ code: 'W_ROLE_SHARED', message: t('Kök anahtarı katalog ya da zaman damgası rolünde de kullanılıyor; ayrı anahtar önerilir') });
   }
   const exp = parseRfc3339(root.expires);
   if (exp !== null && exp - now > policy.maxLifetimeDays.root * DAY_MS) warnings.push({ code: 'W_LIFETIME', message: t('Kökün süresi {days} günden uzun', { days: policy.maxLifetimeDays.root }) });
@@ -62,7 +62,7 @@ export function lifetimeWarning(kind, expires, { now = Date.now(), policy = ROOT
   const max = policy.maxLifetimeDays[kind];
   const exp = parseRfc3339(expires);
   if (!max || exp === null || exp - now <= max * DAY_MS) return null;
-  return { code: 'W_LIFETIME', message: kind === 'catalog' ? t('Katalogun süresi {days} günden uzun', { days: max }) : t('Zaman damgası süresi {days} günden uzun', { days: max }) };
+  return { code: 'W_LIFETIME', message: kind === 'catalog' ? t('Kataloğun süresi {days} günden uzun', { days: max }) : t('Zaman damgası süresi {days} günden uzun', { days: max }) };
 }
 
 /** Sabitlenmiş köklerden en yüksek sürümlü olanı (yoksa null) */

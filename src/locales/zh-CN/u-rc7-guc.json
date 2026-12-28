@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}：未给出建议值，该组合无法在每种故障情况下评估（{reason}）",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}：未给出建议值，该组合无法在每种故障情况下评估（{reason}）",
   "Kablo Um (kV)": "电缆 Um (kV)",
   "Kablo uzunluğu": "电缆长度",
   "Gerilim düşümü sınırı (%)": "电压降限值 (%)",

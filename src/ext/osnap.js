@@ -258,7 +258,7 @@ function onToolPoint(ed, tt, op, p, e) {
       st.chain = c.up || null;
       ed.tracks = [...(ed.tracks || []).filter((q) => !(q.tmp && q.x === p[0] && q.y === p[1])), { k: `tt${p[0]},${p[1]}`, x: p[0], y: p[1], tmp: true }];
       ed.app.prompt(chainPrompt(tt));
-      ed.app.message(t('Geçici iz noktası edinildi — yatay/düşey hizada ilerleyin'));
+      ed.app.message(t('Geçici iz noktası alındı — yatay/düşey hizada ilerleyin'));
       softRequest(ed.r);
       return undefined;
     }
@@ -486,8 +486,8 @@ function showMenu(H, ev) {
   menu.el.replaceChildren(...MENU_ITEMS.map((it) => {
     if (it === '-') return h('hr', {});
     if (it === 'filters') { // AutoCAD "Point Filters" alt menüsü: tek satırda
-      return h('div', { class: 'vc-osm-flt', role: 'group', title: t('Nokta süzgeçleri: koordinatları ayrı noktalardan alır') },
-        h('span', { style: 'width:18px;display:inline-block' }), h('span', {}, t('Süzgeç')),
+      return h('div', { class: 'vc-osm-flt', role: 'group', title: t('Nokta filtreleri: koordinatları ayrı noktalardan alır') },
+        h('span', { style: 'width:18px;display:inline-block' }), h('span', {}, t('Filtre')),
         ...FILTER_KEYS.map((k) => h('button', { type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); run('f:' + k); } }, '.' + k.toUpperCase())));
     }
     const [id, label, abbr] = it;

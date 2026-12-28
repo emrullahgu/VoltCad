@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "单线图图纸“{name}”已过期：其上的容量、电缆或短路值与项目不同",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "单线图图纸“{key}”的运行方式已不存在",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "接地网：图中的注释显示的是旧结果（现为 Rg = {Rg} Ω，Em = {Em} V）",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "接地网：无法确定允许接触电压 (UTp)，未进行规程校验",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "接地网：无法确定允许接触电压 (UTp)，无法校验是否符合规程",
   "Ik maks yenile ({Ik} kA)": "更新 Ik 最大值（{Ik} kA）",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "无法校验无功限值：有 {n} 个周期缺少电表读数。",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "无法校验变压器热老化：变压器负荷未知（虚构示例曲线）",

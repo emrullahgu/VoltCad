@@ -173,7 +173,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
       viewRect: s.src === 'file' ? null : liveViewRect(host, s.layout), titleInfo: { ...plotDate(), drawing: baseOf(s.src === 'file' ? s.file : curName) } }; // PLOT ile aynı ekran alanı ve antet
   });
   const job = publishJob(entries, { options: opt, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
-  if (!job.pages.length) throw new Error(t('Hiçbir sayfa çizdirilemedi (paftalar bulunamadı)'));
+  if (!job.pages.length) throw new Error(t('Hiçbir sayfa yazdırılamadı (paftalar bulunamadı)'));
   // yazı tipi: sayfalar belli olduktan sonra, gerçekten gereken karakterlere göre seçilir
   for (const pg of job.pages) plotHooks(pg.doc, pg.opts);
   const needed = jobChars(job.pages);
@@ -353,8 +353,8 @@ async function openPublish() {
           h('label', {}, outEls.separate, ' ', t('Sayfa başına ayrı PDF (ZIP)')),
           h('label', {}, outEls.bookmarks, ' ', t('Yer imleri')),
           chk('ocg', t('PDF katmanları'), t('Her çizim katmanı PDF görüntüleyicide açılıp kapatılabilen bir katman olur')),
-          chk('transparency', t('Saydamlığı çizdir')),
-          chk('images', t('Görüntüleri çizdir')),
+          chk('transparency', t('Saydamlığı yazdır')),
+          chk('images', t('Görüntüleri yazdır')),
           chk('skipNoPlot', t('Çizdirilmeyen katmanları atla'), t('Çizdirme kapalı katmanlar ve DEFPOINTS basılmaz'))),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' },
           chk('pageSetups', t('Paftanın sayfa ayarını kullan (PAGESETUP)'), t('Açıkken sayfa ayarı kayıtlı paftalarda kâğıt, ölçek, kaydırma, çizim stili tablosu ve çizgi kalınlığı oradan gelir; listede seçilen kâğıt, yön ve ölçek önceliklidir')),
@@ -365,7 +365,7 @@ async function openPublish() {
           h('select', { onchange: (e) => { options = { ...options, fontMode: e.target.value }; } },
             h('option', { value: 'auto', selected: options.fontMode === 'auto' }, t('Gerektiğinde göm (Kiril, Yunanca, Asya…)')),
             h('option', { value: 'always', selected: options.fontMode === 'always' }, t('Bütün yazıları gömülü yazı tipiyle yaz')),
-            h('option', { value: 'off', selected: options.fontMode === 'off' }, t('Gömme (yalnız Helvetica)'))),
+            h('option', { value: 'off', selected: options.fontMode === 'off' }, t('Yazı tipi gömülmesin (yalnız Helvetica)'))),
           sysFonts.length ? fontSel : null, fontFile, fontInfo)),
       h('fieldset', {}, h('legend', {}, t('PDF bilgileri')),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' }, metaIn('title', t('Başlık')), metaIn('author', t('Yazar')), metaIn('subject', t('Konu')), metaIn('keywords', t('Anahtar sözcükler')))),

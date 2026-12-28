@@ -59,7 +59,7 @@
     "other": "뷰포트 {n}개"
   },
   "Çizime ekle": "도면에 추가",
-  "Donuk katman geçerli yapılamaz: {name}": "동결된 도면층은 현재 도면층으로 설정할 수 없습니다: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "동결된 도면층은 현재 도면층으로 설정할 수 없습니다: {name}",
   "{n} tanım": {
     "other": "정의 {n}개"
   },
@@ -106,7 +106,7 @@
   "Geçerli: {name}": "현재: {name}",
   "Kapalı: aç": "꺼짐: 켜기",
   "Açık: kapat": "켜짐: 끄기",
-  "Donuk: çöz": "동결됨: 동결 해제",
+  "Dondurulmuş: çöz": "동결됨: 동결 해제",
   "Çözük: dondur": "동결 해제됨: 동결",
   "Kilitli: kilidi aç": "잠김: 잠금 해제",
   "Kilitsiz: kilitle": "잠금 해제됨: 잠금",
@@ -137,7 +137,7 @@
   },
   "Sütunları varsayılana döndür": "열을 기본값으로 재설정",
   "Katmanları buraya sürükleyerek gruba ekleyin": "도면층을 여기로 끌어 그룹에 추가하십시오",
-  "Süzgeç ağacı": "필터 트리",
+  "Filtre ağacı": "필터 트리",
   "Yeni katman (Alt+N)": "새 도면층(Alt+N)",
   "Katmanı sil (Alt+D)": "도면층 삭제(Alt+D)",
   "Geçerli yap (Alt+C)": "현재로 설정(Alt+C)",
@@ -168,11 +168,11 @@
   "Araç paletinden bir tarama öğesi seçin": "도구 팔레트에서 해치 항목을 선택하십시오",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "HATCH {pattern} — 해치할 영역의 내부를 클릭하십시오(Enter: 종료)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "“{name}” 도면층에 객체가 있습니다. 삭제하려면 LAYDEL, 이동하려면 LAYMRG를 사용하십시오.",
-  "Sonsuz çizgi": "구성선",
+  "Yapı çizgisi": "구성선",
   "Paragraf yazı": "여러 줄 문자",
   "desensiz tarama öğesi atlandı": "패턴이 없는 해치 항목을 건너뛰었습니다",
   "Elektrik sembolleri": "전기 심벌",
   "Semboller": "심벌",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "“{name}”을(를) 재정의할 수 없습니다. 도면의 중첩 블록이 이 블록을 포함하고 있습니다(순환)",
-  "sayfa\u0004Çizdirme": "플롯"
+  "sayfa\u0004Yazdırma": "플롯"
 }

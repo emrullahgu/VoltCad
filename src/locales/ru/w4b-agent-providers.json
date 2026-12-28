@@ -18,7 +18,7 @@
   "{provider}: beklenmeyen yanıt": "{provider}: непредвиденный ответ",
   "{provider}: akış hatası": "{provider}: ошибка потока",
   "{provider}: veri gönderme rızası yok": "{provider}: нет согласия на отправку данных",
-  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "Шлюз исходящих данных не настроен; сетевой запрос не выполнен",
+  "Ağ izni denetimi kurulu değil; ağ isteği yapılmadı": "Проверка сетевых разрешений не настроена; сетевой запрос не выполнен",
   "{provider}: API anahtarı girilmemiş": "{provider}: ключ API не введён",
   "{provider}: bağlantı kurulamadı": "{provider}: не удалось подключиться",
   "{provider}: yanıt JSON değil": "{provider}: ответ не является JSON",

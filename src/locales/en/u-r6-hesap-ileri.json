@@ -22,7 +22,7 @@
   "κD < 1,05: tepe yarı kalıcı değere göre ihmal edilir; eğri için tpD ≈ 3·τ1D alındı (yaklaşık)": "κD < 1.05: the peak is negligible compared with the quasi steady-state value; tpD ≈ 3·τ1D is used for the curve (approximate)",
   "tpB (Şekil 10) [s]": "tpB (Figure 10) [s]",
   "τ1B (Şekil 10) [s]": "τ1B (Figure 10) [s]",
-  "Karar verilemez: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz": "No verdict: the inputs are outside the validity range of the equations (see the warnings below) — the result is not proof of safety",
+  "Kontrol edilemedi: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz": "No verdict: the inputs are outside the validity range of the equations (see the warnings below) — the result is not proof of safety",
   "Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz": "Earthing grid (IEEE 80): the inputs are outside the validity range of the equations — the result is not proof of safety",
   "{c}; cmax / cmin (1 kV üstü 1,10 / 1,00)": "{c}; cmax / cmin (above 1 kV 1.10 / 1.00)",
   "{zone}: patlama riski olduğundan rp = 1 alındı (yangın önlemi azaltması uygulanmaz)": "{zone}: rp = 1 is used because of the explosion risk (no reduction for fire provisions)",

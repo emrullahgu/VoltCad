@@ -232,7 +232,7 @@ const SPLINE = [
   { key: 'closed', cat: 'misc', label: t('Kapalı'), kind: 'bool', get: (e) => (e.flag & 1) === 1 }, areaF,
 ];
 const POINT = pt('pos', tc('özellik', 'Konum'), (e) => e.position);
-const RAY = [...pt('base', t('Taban noktası'), (e) => e.firstPoint || e.basePoint || e.position), ...vec('dir', t('Yön vektörü'), (e) => e.unitDirection || e.direction)];
+const RAY = [...pt('base', t('Baz noktası'), (e) => e.firstPoint || e.basePoint || e.position), ...vec('dir', t('Yön vektörü'), (e) => e.unitDirection || e.direction)];
 const corners = (e) => ['corner1', 'corner2', 'corner3', 'corner4'].map((k) => e[k]).filter(Boolean);
 const SOLID2 = [nav(t('Köşe'), (e) => corners(e).length), ...pt('vertex', t('Köşe'), (e, c) => pick(corners(e), c), { single: true, q: false })];
 

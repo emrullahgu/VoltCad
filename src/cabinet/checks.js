@@ -30,7 +30,7 @@ export const CHECK_DEFAULTS = Object.freeze({
 });
 
 export const REFS = {
-  clash: t('Montaj açıklığı ve çakışma (2,5B AABB + derinlik): üretici montaj talimatı (cihaz ön/yan açıklığı); IEC 61439-1:2011 md. 8.5.4 (cihazların üretici talimatına uygun yerleştirilmesi; madde no. doğrulanmalı)'),
+  clash: t('Montaj açıklığı ve çakışma (2,5B sınır kutusu + derinlik): üretici montaj talimatı (cihaz ön/yan açıklığı); IEC 61439-1:2011 md. 8.5.4 (cihazların üretici talimatına uygun yerleştirilmesi; madde no. doğrulanmalı)'),
   fill: t('Kanal doluluğu = Σ π·d²/4 ÷ A_iç (tel güzergâhından; en dolu kesit). Sınır proje girdisidir — yaygın uygulama %40–50, DOĞRULANMALI (standart sınırı değildir)'),
   thermal: t('IEC TR 60890:2014 (IEC 61439-1:2011 md. 10.10.4.2 / 10.10.4.3 hesapla doğrulama): Δt(h) profili; cihaz çevre sıcaklığı = Ta + Δt(cihaz üst kenarı yüksekliği)'),
   pv: t('Cihaz kaybı P = n·Pv·(Ib/In)² (Pv: katalog kutup başına kayıp, In\'de — üretici verisi; yoksa IEC 60898-1 Tablo 15 üst sınırı)'),

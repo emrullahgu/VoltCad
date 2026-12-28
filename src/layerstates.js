@@ -19,7 +19,7 @@ const LS_ALWAYS = 512;
 /** VoltCAD'in geri yükleyebildiği özellikler (arayüz sırası) */
 export const LS_PROPS = [
   { bit: LS.ON, key: 'off', label: t('Açık/Kapalı') },
-  { bit: LS.FROZEN, key: 'frozen', label: t('Donuk/Çözük') },
+  { bit: LS.FROZEN, key: 'frozen', label: t('Dondurulmuş/Çözük') },
   { bit: LS.LOCK, key: 'locked', label: t('Kilitli/Kilitsiz') },
   { bit: LS.PLOT, key: 'plot', label: t('Çizdir') },
   { bit: LS.COLOR, key: 'color', label: t('Renk') },
@@ -332,7 +332,7 @@ export const BUILTIN_FILTERS = [
   { key: '*unused', type: 'prop', name: t('Kullanılmayan katmanlar'), rules: { used: false } },
   { key: '*elec', type: 'prop', name: t('Elektrik katmanları (E-*)'), rules: { name: 'E-*' } },
   { key: '*base', type: 'prop', name: t('Altlık katmanları (E-* dışı)'), rules: { name: '~E-*' } },
-  { key: '*hidden', type: 'prop', name: t('Kapalı veya donuk'), rules: { name: '*' }, any: [{ on: false }, { frozen: true }] },
+  { key: '*hidden', type: 'prop', name: t('Kapalı veya dondurulmuş'), rules: { name: '*' }, any: [{ on: false }, { frozen: true }] },
 ];
 /** Hazır filtrelerdeki "any" (VEYA) koşulunu da değerlendiren eşleme */
 export function filterMatchAny(L, f, ctx) {

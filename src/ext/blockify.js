@@ -298,7 +298,7 @@ function renderPanel(el) {
   const o = currentOpts(doc);
   el.replaceChildren();
   const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
-  el.append(h('div', { class: 'section-title' }, t('Bloklaştır — patlatılmış sembolleri bloğa çevir')));
+  el.append(h('div', { class: 'section-title' }, t('Bloklaştır — parçalanmış sembolleri bloğa çevir')));
   el.append(h('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap' },
     btn(t('Seçimi örnek al'), t('Seçili nesneler örnek: aynı şekiller (döndürülmüş, ölçeklenmiş, aynalanmış) aranır (BLOKLASTIR)'), () => H.editor.run('blockify')),
     btn(t('Kütüphanedekilerin tümü'), t('Çizimdeki blok tanımları + yerleşik semboller birlikte aranır (BLOCKIFYALL)'), () => H.editor.run('blockifyall')),
@@ -325,12 +325,12 @@ function renderPanel(el) {
     S.result ? btn(t('Yeniden ara'), t('Ayarlarla yeniden ara'), () => runSearch()) : null));
   const R = S.result;
   if (!R) {
-    el.append(h('p', { class: 'note' }, t('Patlatılmış (EXPLODE) bir sembolün nesnelerini seçip BLOKLASTIR yazın: çizimdeki tüm kopyaları — döndürülmüş, ölçeklenmiş, aynalanmış — bulunur, önizlemede yeşil gösterilir ve tek geri alma adımıyla bloğa çevrilir. Kısmen silinmiş ya da başka bir sembolün parçası olan eşleşmeler ayrı "şüpheli" listesinde kalır.')));
+    el.append(h('p', { class: 'note' }, t('Parçalanmış (EXPLODE) bir sembolün nesnelerini seçip BLOKLASTIR yazın: çizimdeki tüm kopyaları — döndürülmüş, ölçeklenmiş, aynalanmış — bulunur, önizlemede yeşil gösterilir ve tek geri alma adımıyla bloğa çevrilir. Kısmen silinmiş ya da başka bir sembolün parçası olan eşleşmeler ayrı "şüpheli" listesinde kalır.')));
     return;
   }
   const T = S.template;
   el.append(h('p', { class: 'muted' },
-    S.mode === 'library' ? t('Kütüphane kipi: {length} şablon{v}', { length: R.templates.length, v: S.scopeIds ? t(' · seçim ({length} nesne)', { length: S.scopeIds.length }) : t(' · tüm çizim') })
+    S.mode === 'library' ? t('Kütüphane modu: {length} şablon{v}', { length: R.templates.length, v: S.scopeIds ? t(' · seçim ({length} nesne)', { length: S.scopeIds.length }) : t(' · tüm çizim') })
       : `${S.ident ? t('Tanınan blok: {label}', { label: shownLabel(S.ident) }) : t('Yeni blok: {name}', { name: S.name })} · ${templateSummary(T)}`,
     h('br'), t('{length} eşleşme · {length2} şüpheli · {lastMs} ms{v}', { length: R.matches.length, length2: R.suspicious.length, lastMs: nf(S.lastMs, 0), v: R.truncated ? t(' · süre sınırı aşıldı') : '' })));
   const list = selectedList();
@@ -366,7 +366,7 @@ function renderPanel(el) {
     el.append(h('details', { open: true }, h('summary', { class: 'section-title', style: 'cursor:pointer' }, t('Şüpheli — {length}', { length: R.suspicious.length })), sl,
       tek.length ? btn(t('Tek nesnelilerin tümünü onayla ({tekCount})', { tekCount: tek.length }), t('Tek nesneli sembol eşleşmeleri (ör. Buat = tek daire) çizimdeki her benzer nesneyi kapsar; önizlemede denetledikten sonra onaylayın'),
         () => { for (const s of tek) S.accept.add(s.key); H.renderer.request(); renderPanel(el); }) : null,
-      h('p', { class: 'note' }, t('Kısmi eşleşmeler (kırmızı) dönüştürülmez. Turuncu olanlar işaretlenirse "Uygula" ile birlikte dönüştürülür. Tek nesneli semboller (ör. tek daire) kütüphane kipinde kendiliğinden dönüştürülmez.'))));
+      h('p', { class: 'note' }, t('Kısmi eşleşmeler (kırmızı) dönüştürülmez. Turuncu olanlar işaretlenirse "Uygula" ile birlikte dönüştürülür. Tek nesneli semboller (ör. tek daire) kütüphane modunda kendiliğinden dönüştürülmez.'))));
   }
 }
 

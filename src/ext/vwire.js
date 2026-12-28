@@ -288,7 +288,7 @@ async function openDialog() {
             h('button', { class: 'btn small', type: 'button', disabled: !nOv, onclick: () => finish({ kind: 'clear', pn }) }, t('Kaplamayı sil ({nOv})', { nOv })),
             h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('xlsx', pn.name), 'TELLISTESI') }, t('Tel listesi XLSX')),
             h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('pdf', pn.name), 'TELLISTESI') }, t('Tel listesi PDF'))),
-          h('p', { class: 'note' }, t('Tel boyu = plan yolu (kanal orta çizgisi, Dijkstra) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan (mech.terminals), yoksa {pins} kuralından. Renk: {color}. Yüksük: {ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.', { pins: REFS.pins, color: REFS.color, ferrule: REFS.ferrule })));
+          h('p', { class: 'note' }, t('Tel boyu = plan yolu (kanal orta çizgisi boyunca en kısa yol) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan, yoksa {pins} kuralından. Renk: {color}. Yüksük: {ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.', { pins: REFS.pins, color: REFS.color, ferrule: REFS.ferrule })));
       };
       build();
       f.append(h('h2', {}, t('Sanal kablolama — pano tel güzergâhı ve tel boyları')), body,

@@ -4,7 +4,7 @@
 
 - **TOPRAKYONTEM** — projenin topraklama yöntemini **tek yerde** seçer (EN 50522, TR Elektrik Tesislerinde Topraklamalar Yönetmeliği ya da yalnız elle UTp). Seçilen profilin izin verilen dokunma gerilimi eğrisi **UTp(tf)** arıza süresine göre **log-log enterpolasyonla** okunur. Eğri noktaları, sürüm, kaynak madde ve **"kullanıcı doğruladı"** bayrağı bu pencerede düzenlenir.
 - **TOPRAKAG / Hesap sekmesi "IEEE 80 topraklama ağı"** — eskiden tek bir elle girilen UTp değeri vardı; artık UTp profilden tf'ye göre okunur, **azalma katsayısı r** ile toprak potansiyel yükselmesi **UE = r·IE·ZE** hesaplanır. Elle UTp girilirse eğriden **önce gelir** (geriye uyumlu). UTp kaynağı (profil, sürüm, madde, doğrulama durumu) sonuçta ve elektrik hesap raporunda yazılır.
-- **YILDIRIMRISK** — IEC 62305-2:2010 (Ed. 2) ile insan hayatı kaybı riski **R1**'i bileşenleriyle (RA, RB, RC, RM, RU, RV, RW, RZ) hesaplar, kabul edilebilir riskle (RT) karşılaştırır ve R1 ≤ RT sağlayan **en hafif YKS (LPS) sınıfını** önerir. Önerilen sınıf tek tıkla YK penceresine (IEC 62305-3) aktarılır; FV SPD seçimi (GESDC, `src/pv/spd.js`) YKS durumunu bu analizden alır.
+- **YILDIRIMRISK** — IEC 62305-2:2010 (Ed. 2) ile insan hayatı kaybı riski **R1**'i bileşenleriyle (RA, RB, RC, RM, RU, RV, RW, RZ) hesaplar, kabul edilebilir riskle (RT) karşılaştırır ve R1 ≤ RT sağlayan **en hafif YKS (YKS) sınıfını** önerir. Önerilen sınıf tek tıkla YK penceresine (IEC 62305-3) aktarılır; FV SPD seçimi (GESDC, `src/pv/spd.js`) YKS durumunu bu analizden alır.
 - **Kural paketi "earthlp"** — MESAJLAR / KURALDENETIM'de: `TOPRAK.VERI`, `TOPRAK.UTP`, `TOPRAK.DOKUNMA`, `TOPRAK.ADIM`, `TOPRAK.GIRDI`, `TOPRAK.NOT`, `LPR.RISK`, `LPR.CLASS`, `LPR.INPUT`.
 
 > **Mühendislik yardımcısıdır; onaylı hesap değildir.** EN 50522, IEC 62305-2 ücretli standartlardır; bağıntılar yeniden türetilmiş, standart metni ve tabloları belgeye/arayüze kopyalanmamıştır. Sayısal katsayılar `data/` ve kod sabitlerinde **doğrulanmamış** veri olarak durur; tablo ve madde numaraları lisanslı metinden doğrulanmalıdır. Yönetmelik eğrisi (TR) birincil kaynaktan doğrulanamadığı için **boş** dağıtılır. Ürün/yazılım markaları komut ya da arayüz adı olarak kullanılmaz.
@@ -51,7 +51,7 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 
 ## YKS sınıfının aktarımı
 
-- **YK (IEC 62305-3):** YILDIRIMRISK sonucunda "LPS sınıfını YK'ya uygula" sınıfı YK penceresine yazar. YK merkez penceresi ve yıldırım rapor bölümü risk özetini (R1, önerilen sınıf) gösterir. Seçili sınıf önerilenden zayıfsa **LPR.CLASS** bulgusu.
+- **YK (IEC 62305-3):** YILDIRIMRISK sonucunda "YKS sınıfını YK'ya uygula" sınıfı YK penceresine yazar. YK merkez penceresi ve yıldırım rapor bölümü risk özetini (R1, önerilen sınıf) gösterir. Seçili sınıf önerilenden zayıfsa **LPR.CLASS** bulgusu.
 - **FV SPD (`src/pv/spd.js lpsSituation`):** yeni `risk` girdisi. YKS durumu bilinmiyorken (GESDC "var/yok" seçilmemiş, BOYUTLANDIR koruma ayarında YKS yok) risk analizi YKS gerektiriyorsa **YKS var** kabul edilir → ayırma mesafesi bilinmiyorsa güvenli tarafta DC SPD **Tip 1**. Ayırma verisinde sınıf yoksa risk sınıfı kullanılır (ki, IEC 62305-3 Tablo 10). Kullanıcının açık seçimi her zaman önce gelir; risk "YKS gerekmez" diyorsa durum değiştirilmez.
 
 ## Bulgular (kural paketi "earthlp")
@@ -64,7 +64,7 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 | `TOPRAK.GIRDI` | Kontrol edilemedi | Rapora eklenmiş ağın girdisi eksik (Df ya da X/R dahil) ya da denklemlerin geçerlilik aralığı dışında |
 | `TOPRAK.NOT` | Uyarı | Çizimdeki ağ notu şimdiki sonuca uymuyor (ör. toprak özdirenci sonradan değişti) |
 | `LPR.RISK` | Hata | Mevcut önlemlerle R1 > RT |
-| `LPR.CLASS` | Uyarı | YK'daki LPS sınıfı risk analizinin gerektirdiğinden zayıf |
+| `LPR.CLASS` | Uyarı | YK'daki YKS sınıfı risk analizinin gerektirdiğinden zayıf |
 | `LPR.INPUT` | Kontrol edilemedi | Risk girdileri eksik/hatalı |
 
 Elektrik hesap raporunda: IEEE 80 bölümünde "UTp kaynağı: …" satırı ve UE karşılaştırması; ayrı "Yıldırım risk analizi — IEC 62305-2:2010" bölümü (rapora ekle işaretliyse; toplama alanları, olay sayıları, hat tablosu, bileşen tablosu, R1/RT, önlem önerisi ve denemeler). PDF'de üst simge kullanılmaz (`1,23·10^-5`).

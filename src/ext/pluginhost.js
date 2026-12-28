@@ -213,7 +213,7 @@ async function consentFlow(e) {
 }
 
 function start(e, grants, ask = []) {
-  if (!HAS_DOM || typeof Worker === 'undefined') { e.status = STATUS.error; e.error = t('Bu ortamda Web Worker yok'); return; }
+  if (!HAS_DOM || typeof Worker === 'undefined') { e.status = STATUS.error; e.error = t('Bu tarayıcı arka planda işlem yapmayı desteklemiyor (Web Worker yok)'); return; }
   const m = e.manifest;
   e.grants = grants;
   e.ask = SP.normAsk(ask, grants);
@@ -265,7 +265,7 @@ function unresponsive(e, info) {
   stop(e, STATUS.unresponsive);
   e.error = t('Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)', { s });
   logLine(e, 'HATA: ' + e.error);
-  toast(t('{name} yanıt vermiyor, durduruldu ({s} sn)', { name: e.manifest?.name || e.id, s }), true);
+  toast(t('{name} yanıt vermiyor, durduruldu ({s} s)', { name: e.manifest?.name || e.id, s }), true);
   renderTab();
 }
 const actionOf = (e, name) => `plugin:${e.id}:${name}`;
@@ -401,7 +401,7 @@ function consentDialog(e) {
       const reason = m.permissionReasons?.[p];
       // "her seferinde sor" (Dalga 4D): izin verilir ama her çağrıdan önce önizlemeyle sorulur
       const askCb = SP.ASKABLE.includes(p) ? h('input', { type: 'checkbox', checked: prevAsk.has(p) }) : null;
-      const netNote = p === 'network' ? h('span', { class: 'muted' }, h('br'), t('Her istek gönderilmeden önce çıkış kapısı önizlemesiyle sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.')) : null;
+      const netNote = p === 'network' ? h('span', { class: 'muted' }, h('br'), t('Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.')) : null;
       return { p, cb, askCb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:3px 0' }, cb, h('span', {}, h('b', {}, P0.label), ` (${p}) `, h('span', { style: RISK_CLS[P0.risk] || '' }, `risk: ${P0.risk}`), h('br'), h('span', { class: 'muted' }, P0.desc + extra),
         reason ? h('span', {}, h('br'), h('i', {}, t('Yayımcının gerekçesi: {reason}', { reason }))) : null,
         askCb ? h('span', { style: 'display:flex;gap:6px;margin-top:2px' }, askCb, t('Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)')) : null, netNote)) };
@@ -483,7 +483,7 @@ function askDialog(e, req) {
   return H().openDlg((f, resolve, close) => {
     add(f, h('h2', {}, t('{name} çizimi değiştirmek istiyor', { name: e.manifest.name })),
       h('p', {}, askSummary(req)),
-      h('p', { class: 'muted' }, t('İzin: {label} — "her seferinde sor" kipinde. Onaylarsanız değişiklik tek geri alma adımı olarak uygulanır.', { label })),
+      h('p', { class: 'muted' }, t('İzin: {label} — "her seferinde sor" seçili. Onaylarsanız değişiklik tek geri alma adımı olarak uygulanır.', { label })),
       h('div', { class: 'actions' },
         btn(t('Bu oturumda sorma'), () => { resolve('session'); close(); }),
         btn(t('Uygula'), () => { resolve('allow'); close(); }),
@@ -499,7 +499,7 @@ function netReasonText(r) {
   const T = {
     permission: t('ağ izni verilmedi'), undeclared: t('manifestte bildirilmemiş adres'), request: t('geçersiz istek'),
     policy: t('ağ erişimi kapalı'), consent: t('veri gönderme izni yok'), preview: t('önizlemede iptal edildi'),
-    origin: t('adres izinli değil'), csp: t('güvenlik ilkesi (CSP) engelledi'), gate: t('çıkış kapısı yok'), target: t('geçersiz hedef'),
+    origin: t('adres izinli değil'), csp: t('güvenlik ilkesi (CSP) engelledi'), gate: t('ağ izni denetimi yok'), target: t('geçersiz hedef'),
   };
   return Object.prototype.hasOwnProperty.call(T, r) ? T[r] : String(r ?? '');
 }
@@ -726,7 +726,7 @@ export async function lispGuard(name, code) {
       h('p', { class: 'muted' }, t('Bu dosyaya henüz güvenmediniz ya da dosya son onaydan sonra değişti. SHA-256: {v}…', { v: hash.slice(0, 16) })),
       h('p', { class: 'note' }, t('LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir ve komut tanımlayabilir.')),
       h('div', { class: 'actions' },
-        safeBtn(t('Yükleme'), () => { resolve('no'); close(); }),
+        safeBtn(t('Yüklenmesin'), () => { resolve('no'); close(); }),
         btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
         btn(t('Her zaman yükle'), () => { resolve('always'); close(); })));
   }));
@@ -783,7 +783,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Her zaman yükle'), () => { resolve('always'); close(); }),
           btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
-          safeBtn(t('Yükleme'), () => { resolve('no'); close(); })));
+          safeBtn(t('Yüklenmesin'), () => { resolve('no'); close(); })));
     } else {
       const pv = scriptPreview(code);
       add(f, h('h2', {}, t('Betik önizleme — {name}', { name })),

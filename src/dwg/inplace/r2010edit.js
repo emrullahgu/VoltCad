@@ -137,7 +137,7 @@ export class InplaceR2010 {
   /** Varlığın sahibi olan blok kaydının tutamacı: sahiplik listesinde onu taşıyan tek blok kaydı */
   ownerBlock(h) {
     const b = this.index().owner.get(h);
-    if (b == null || b < 0) throw new Error(msg(N_('{h} varlığının sahibi olan blok kaydı bulunamadı'), { h: hex(h) }));
+    if (b == null || b < 0) throw new Error(msg(N_('{h} nesnesinin sahibi olan blok kaydı bulunamadı'), { h: hex(h) }));
     return b;
   }
   /** Çizim sırası tablolarının (SORTENTSTABLE) sahipleri: Set(sözlük tutamacı); çözülemezse null. Bir kez taranır (işlemler tablo eklemez/silmez). */
@@ -263,9 +263,9 @@ export class InplaceR2010 {
   deleteEntity(h) {
     const c = this.cur(h); if (!c) throw new Error(msg(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     const p = parseRecord2010(c.b, c.at);
-    if (!R2010_DELETABLE.has(p.type)) throw new Error(msg(N_('{h}: bu varlık türünün silinmesi yerinde kayıtta desteklenmiyor'), { h: hex(h) }));
+    if (!R2010_DELETABLE.has(p.type)) throw new Error(msg(N_('{h}: bu nesne türünün silinmesi yerinde kayıtta desteklenmiyor'), { h: hex(h) }));
     const cc = entityCommon2010(new BitReader(c.b, p.afterHandleBit), this.version);
-    if (cc.numReactors || !cc.noXdic) throw new Error(msg(N_('{h}: tepkileyicisi ya da uzantı sözlüğü olan varlığın silinmesi desteklenmiyor'), { h: hex(h) }));
+    if (cc.numReactors || !cc.noXdic) throw new Error(msg(N_('{h}: reaktörü ya da uzantı sözlüğü olan nesnenin silinmesi desteklenmiyor'), { h: hex(h) }));
     const owner = this.ownerBlock(h);
     if (this.hasSortents(this._parsed.get(owner) || this._parseBlock(owner))) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (SORTENTSTABLE) var; silme desteklenmiyor'), { h: hex(h) }));
     this.atomic(() => {

@@ -202,7 +202,7 @@ test('MASSPROP: B-rep\'li katıda kesin değerler + atalet; ağ katısında eski
   assert.match(txt, /Atalet momentleri[^\n]*Ixx 5\b/);
   assert.match(txt, /Asal momentler/);
   assert.match(solidMassProps(doc, [m]), /B-rep: yok/);
-  assert.match(solidMassProps(doc, [m]), /Hacim: 1\b[\s\S]*su geçirmez: evet/);
+  assert.match(solidMassProps(doc, [m]), /Hacim: 1\b[\s\S]*kapalı hacim: evet/);
   assert.equal(massPropsWantLive(doc, [b, m]), false, 'benzerlik dönüşümünde önbellek yeter');
   // eşit olmayan ölçek: alan/atalet önbellekten çıkarılamaz → modül kurulu değilse not + OCCT bağlantısı
   doc.transformIds('ö', [b], [2, 0, 0, 1, 0, 0]);
@@ -382,7 +382,7 @@ test('Ağ (Manifold/js) boolean sonrası B-rep düşer ve ileti gösterilir; B-r
   const r = await solidBooleanCommand(doc, 'union', [a, b], [], { kernel: inline });
   assert.ok(r.ok, r.msg);
   assert.equal(r.brepDropped, 2);
-  assert.match(r.msg, /2 katının kesin B-rep verisi düştü/);
+  assert.match(r.msg, /2 katının kesin B-rep verisi korunamadı/);
   assert.match(r.msg, /OCCT komutu/);
   const e = doc.items.get(r.id).e;
   assert.equal(e.brep, undefined); assert.equal(e.brepInfo, undefined); assert.equal(brepState(e), 'none');

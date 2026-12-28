@@ -48,7 +48,7 @@ function optionsDialog(H, name, info, pre = null) {
     const sc = h('input', { type: 'number', min: '0', step: 'any', value: String(pre?.scale ?? (last.scale || 1)), title: t('PDF 1:N ölçekli çizilmişse N; kâğıt ölçüsünde almak için 1') });
     const ox = h('input', { type: 'number', step: 'any', value: String(pre?.origin?.x ?? 0) }), oy = h('input', { type: 'number', step: 'any', value: String(pre?.origin?.y ?? 0) });
     const rot = h('input', { type: 'number', step: 'any', value: String(pre?.rotation ?? (last.rotation || 0)) });
-    const ly = h('input', { value: last.layer || 'PDF', title: t('Nesne türü / renk kipinde katman öneki, adlı tek katman kipinde katman adı') });
+    const ly = h('input', { value: last.layer || 'PDF', title: t('Nesne türü / renk modunda katman öneki, adlı tek katman modunda katman adı') });
     const ocgPre = h('input', { value: last.ocgPrefix ?? 'PDF_', title: t('PDF katmanı (OCG) adlarının öneki; AutoCAD "PDF_" kullanır, boş bırakılabilir') });
     const cur = H.editor?.currentLayer || '0';
     const mode = h('select', {},

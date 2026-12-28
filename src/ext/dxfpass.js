@@ -19,7 +19,7 @@ try { if (globalThis.localStorage?.getItem(PREF) === '0') passOptions.enabled = 
 
 registerSysvar('DXFPASS', {
   init: passOptions.enabled ? 1 : 0, type: 'int',
-  desc: t('DXF 2004 kaydında bilinmeyen veriyi koru (1) / atla (0): başka uygulamaların XDATA\'sı, uzantı sözlükleri, ACIS/proxy varlıklar'),
+  desc: t('DXF 2004 kaydında bilinmeyen veriyi koru (1) / atla (0): başka uygulamaların XDATA\'sı, uzantı sözlükleri, ACIS/proxy nesneler'),
   normalize: (v) => { const n = Math.round(Number(v)); if (n !== 0 && n !== 1) throw new Error(t('DXFPASS 0 ya da 1 olmalı')); return n; },
   onChange: (v) => { passOptions.enabled = !!v; try { globalThis.localStorage?.setItem(PREF, v ? '1' : '0'); } catch { /* yok say */ } },
 });
@@ -53,8 +53,8 @@ registerLoadHook((db, doc) => {
   const H = getHost();
   if (H?.app?.message && (r.raw || r.xdict || r.xdata)) {
     const parts = [r.xdata && tn('{n} nesnede başka uygulama XDATA\'sı ({apps})', r.xdata, { apps: r.apps.slice(0, 4).join(', ') + (r.apps.length > 4 ? '…' : '') }),
-      r.xdict && tn('{n} uzantı sözlüğü', r.xdict), r.raw && tn('{n} ham varlık ({types})', r.raw, { types: Object.entries(r.types).map(([tl, n]) => `${tl}×${n}`).join(', ') })].filter(Boolean);
-    const p = { parts: parts.join('; '), v: r.noData ? tn(' · {noData} varlığın verisi okunamadı (yazılmaz)', r.noData, { noData: r.noData }) : '' };
+      r.xdict && tn('{n} uzantı sözlüğü', r.xdict), r.raw && tn('{n} ham nesne ({types})', r.raw, { types: Object.entries(r.types).map(([tl, n]) => `${tl}×${n}`).join(', ') })].filter(Boolean);
+    const p = { parts: parts.join('; '), v: r.noData ? tn(' · {noData} nesnenin verisi okunamadı (yazılmaz)', r.noData, { noData: r.noData }) : '' };
     setTimeout(() => H.app.message(/\.dwg$/i.test(doc.name) ? t('DWG\'den okunan ek veri — DXF kaydında korunur: {parts}{v}', p) : t('DXF kayıpsızlığı — korunacak: {parts}{v}', p)), 0);
   }
 });
@@ -72,7 +72,7 @@ function showPass(ed) {
   const ids = [...(ed.sel || [])].filter((id) => doc.items.has(id)).slice(0, 300);
   const sel = ids.map((id) => {
     const e = doc.items.get(id).e, p = e._pass;
-    const what = p ? [p.xd?.length && 'XDATA', p.objs && tn('uzantı sözlüğü ({n} nesne)', Object.keys(p.objs).length), (p.raw || p.sat) && (p.noData ? t('ham (verisi yok)') : t('ham varlık'))].filter(Boolean).join(', ') : '';
+    const what = p ? [p.xd?.length && 'XDATA', p.objs && tn('uzantı sözlüğü ({n} nesne)', Object.keys(p.objs).length), (p.raw || p.sat) && (p.noData ? t('ham (verisi yok)') : t('ham nesne'))].filter(Boolean).join(', ') : '';
     return h('tr', {},
       h('td', {}, e.type),
       h('td', { style: 'font-family:monospace;user-select:all' }, normHandle(e.handle) || t('— (kayıtta verilir)')),
@@ -94,18 +94,18 @@ function showPass(ed) {
         row(t('Başka uygulama XDATA\'lı nesne'), s.xdata),
         row(t('Uzantı sözlüklü nesne (değişmediyse yazılır)'), s.xdict),
         row(t('Sözlük ağacındaki nesne (DICTIONARY/XRECORD…)'), s.objects),
-        row(t('Ham varlık{v}', { v: Object.keys(s.types).length ? ` (${Object.entries(s.types).map(([tl, n]) => `${tl}×${n}`).join(', ')})` : '' }), s.raw),
-        row(t('Verisi okunamayan ham varlık (yazılmaz)'), s.noData),
+        row(t('Ham nesne{v}', { v: Object.keys(s.types).length ? ` (${Object.entries(s.types).map(([tl, n]) => `${tl}×${n}`).join(', ')})` : '' }), s.raw),
+        row(t('Verisi okunamayan ham nesne (yazılmaz)'), s.noData),
         row(t('Yüklemeden sonra değişen nesne'), s.modified))),
       Object.keys(s.apps).length ? h('p', {}, t('Uygulamalar (APPID): '), Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(', ')) : '',
       w ? h('p', { class: 'muted' }, t('Son DXF 2004 kaydı: {entities} nesne, {raw} ham, {wrapped} blokla taşınan, {xdata} XDATA, {xdict} sözlük ({objects} nesne), {skipped} atlanan', { entities: w.entities, raw: w.raw, wrapped: w.wrapped, xdata: w.xdata, xdict: w.xdict, objects: w.objects, skipped: w.skipped })
         + (w.handles ? t(' · tanıtıcı: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : '',
-      lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham varlık eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : '',
+      lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham nesne eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : '',
       ids.length ? h('div', { style: 'overflow:auto;max-height:40vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Nesne'), t('Tanıtıcı (5)'), 'UID', t('İçerik özeti'), t('Geçiş verisi')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...sel)))
         : h('p', { class: 'muted' }, t('Nesne seçilmedi — seçili nesnelerin tanıtıcı / UID / içerik özeti burada listelenir.')),
       h('label', {}, chk, t(' DXF 2004 kaydında bilinmeyen veriyi koru (DXFPASS=1)')),
-      h('p', { class: 'muted' }, t('Özgün tanıtıcılar (handle) kayıtta korunur; kopyalanan nesne yeni tanıtıcı ve yeni UID alır. Başka uygulamaların XDATA\'sı nesne değişse de korunur; uzantı sözlüğü yalnız nesne değişmediyse yazılır. Taşınan ACIS/proxy varlık anonim blok + INSERT olarak yazılır.')),
+      h('p', { class: 'muted' }, t('Özgün tanıtıcılar (handle) kayıtta korunur; kopyalanan nesne yeni tanıtıcı ve yeni UID alır. Başka uygulamaların XDATA\'sı nesne değişse de korunur; uzantı sözlüğü yalnız nesne değişmediyse yazılır. Taşınan ACIS/proxy nesne anonim blok + INSERT olarak yazılır.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }

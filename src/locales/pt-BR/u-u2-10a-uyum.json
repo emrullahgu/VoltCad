@@ -23,7 +23,7 @@
   "çizgi tipi {c}": "tipo de linha {c}",
   "kalınlık {c}": "espessura de linha {c}",
   "saydamlık %{c}": "transparência {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Viewport {n}: congeladas {list}; substituídas {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Viewport {n}: congeladas {list}; substituídas {list2}",
   "Pencerede dondur": "Congelar na viewport",
   "Pencerede çöz": "Descongelar na viewport",
   "Pencere görünürlüğünü sıfırla": "Redefinir a visibilidade na viewport",
@@ -44,11 +44,11 @@
   "Saydamlık 0–90 arasında olmalı": "A transparência deve estar entre 0 e 90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Nomes das camadas (separados por vírgula; * ? permitidos)",
   "Bu paftada pencere yok.": "Este layout não tem viewports.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nomes das novas camadas congeladas nas viewports",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Nomes das novas camadas congeladas nas viewports",
   "Geçersiz katman adı: {c}": "Nome de camada inválido: {c}",
   "Bu adlarda katman zaten var.": "Já existem camadas com esses nomes.",
-  "Pencerelerde donuk yeni katman": "Nova camada congelada nas viewports",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "Nova camada congelada nas viewports",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "{n} camada adicionada; congelada em todas as viewports",
     "many": "{n} camadas adicionadas; congeladas em todas as viewports",
     "other": "{n} camadas adicionadas; congeladas em todas as viewports"
@@ -72,7 +72,7 @@
   "Yeni pencerelerde dondur": "Congelar em novas viewports",
   "Kalınlık (mm)": "Espessura de linha (mm)",
   "Saydamlık %": "Transparência %",
-  "Yeni pencerede donuk": "Congelada em novas viewports",
+  "Yeni pencerede dondurulmuş": "Congelada em novas viewports",
   "{n} katman daha var; aramayla daraltın": {
     "one": "Há mais {n} camada; refine a lista com a pesquisa",
     "many": "Há mais {n} camadas; refine a lista com a pesquisa",

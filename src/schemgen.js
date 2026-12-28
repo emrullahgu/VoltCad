@@ -51,7 +51,7 @@ export const PAGE = Object.freeze({
 export const ANTET_LAYER = 'VC-SEMA-ANTET';
 export const WIRE_LAYER = 'E-KUMANDA';
 /** Yol verme türleri */
-export const STARTS = Object.freeze({ dol: t('Doğrudan (DOL)'), yd: t('Yıldız / üçgen'), vfd: t('Frekans dönüştürücü'), feeder: t('Besleme / genel'), skip: t('Üretme') });
+export const STARTS = Object.freeze({ dol: t('Doğrudan (DOL)'), yd: t('Yıldız / üçgen'), vfd: t('Frekans çevirici'), feeder: t('Besleme / genel'), skip: t('Üretilmesin') });
 /** Yük türleri (pano projesi devre türleri + motor alt türleri) */
 export const LOADS = Object.freeze({ motor: t('Motor'), pompa: t('Pompa'), fan: t('Fan'), aydinlatma: t('Aydınlatma'), priz: t('Priz'), diger: t('Diğer güç / ısıtma'), besleme: t('Besleme (tali pano)') });
 const MOTOR_LOADS = ['motor', 'pompa', 'fan'];
@@ -536,7 +536,7 @@ export function planGeneration(md, input = {}, opt = {}) {
     if (!r) { skipped.push({ c, reason: t('uyan kural yok') }); continue; }
     if (r.warning) warnings.push(`${c.key}: ${r.warning}`);
     if (c.rcd && r.source === 'builtin' && r.start !== 'feeder') warnings.push(t('{key}: devredeki kaçak akım koruması bu yol verme makrosunda çizilmez — elle ekleyin', { key: c.key }));
-    if (r.start === 'skip' || !r.macro) { skipped.push({ c, reason: r.start === 'skip' ? t('üretme seçildi') : t('makro yok') }); continue; }
+    if (r.start === 'skip' || !r.macro) { skipped.push({ c, reason: r.start === 'skip' ? t('üretilmesin seçildi') : t('makro yok') }); continue; }
     if (r.start === 'feeder' && !settings.feeders && !c.start && !c.macro) { skipped.push({ c, reason: t('besleme devreleri kapalı') }); continue; }
     const sp = macroSpan(r.macro);
     if (sp.span > PAGE.cols) warnings.push(t('{key}: "{name}" {span} sütun — sayfaya sığmıyor (tüm sayfa)', { key: c.key, name: r.macro.name, span: sp.span }));

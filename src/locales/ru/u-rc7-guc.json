@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}: значение не предложено, пару не удалось оценить для каждого случая КЗ ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}: значение не предложено, пару не удалось оценить для каждого случая КЗ ({reason})",
   "Kablo Um (kV)": "Um кабеля (кВ)",
   "Kablo uzunluğu": "Длина кабеля",
   "Gerilim düşümü sınırı (%)": "Предел падения напряжения (%)",

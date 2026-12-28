@@ -172,7 +172,7 @@ test('rıza verilmezse hiçbir istek gitmez; süren indirmede kanal kilitli; kap
   const n0 = netLog.length;
   const dlg = await openUpdateDialog();
   click(button(dlg, /denetle/));
-  click(button(await gateDlg(/Veri gönderme izni/), /^İzin verme$/));
+  click(button(await gateDlg(/Veri gönderme izni/), /^İzin verilmesin$/));
   await until(() => /izin verilmedi/.test(dlg.textContent), 'ret iletisi');
   assert.equal(netLog.length, n0);
   assert.equal(button(dlg, /denetle/).disabled, false);

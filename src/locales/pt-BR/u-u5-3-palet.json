@@ -67,7 +67,7 @@
     "other": "{n} viewports"
   },
   "Çizime ekle": "Adicionar ao desenho",
-  "Donuk katman geçerli yapılamaz: {name}": "Uma camada congelada não pode ser definida como atual: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "Uma camada congelada não pode ser definida como atual: {name}",
   "{n} tanım": {
     "one": "{n} definição",
     "many": "{n} definições",
@@ -128,7 +128,7 @@
   "Geçerli: {name}": "Atual: {name}",
   "Kapalı: aç": "Desligada: ligar",
   "Açık: kapat": "Ligada: desligar",
-  "Donuk: çöz": "Congelada: descongelar",
+  "Dondurulmuş: çöz": "Congelada: descongelar",
   "Çözük: dondur": "Descongelada: congelar",
   "Kilitli: kilidi aç": "Bloqueada: desbloquear",
   "Kilitsiz: kilitle": "Desbloqueada: bloquear",
@@ -161,7 +161,7 @@
   },
   "Sütunları varsayılana döndür": "Restaurar colunas padrão",
   "Katmanları buraya sürükleyerek gruba ekleyin": "Arraste camadas para cá para adicioná-las ao grupo",
-  "Süzgeç ağacı": "Árvore de filtros",
+  "Filtre ağacı": "Árvore de filtros",
   "Yeni katman (Alt+N)": "Nova camada (Alt+N)",
   "Katmanı sil (Alt+D)": "Excluir camada (Alt+D)",
   "Geçerli yap (Alt+C)": "Definir como atual (Alt+C)",
@@ -194,11 +194,11 @@
   "Araç paletinden bir tarama öğesi seçin": "Escolha um item de hachura na paleta de ferramentas",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "HACHURA {pattern} — clique dentro da área a hachurar (Enter: concluir)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "A camada \"{name}\" contém objetos; use LAYDEL para excluí-la ou LAYMRG para movê-los.",
-  "Sonsuz çizgi": "Linha de construção",
+  "Yapı çizgisi": "Linha de construção",
   "Paragraf yazı": "Texto multilinha",
   "desensiz tarama öğesi atlandı": "item de hachura sem padrão ignorado",
   "Elektrik sembolleri": "Símbolos elétricos",
   "Semboller": "Símbolos",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "\"{name}\" não pode ser redefinido: um bloco aninhado no desenho o contém (referência circular)",
-  "sayfa\u0004Çizdirme": "Plotagem"
+  "sayfa\u0004Yazdırma": "Plotagem"
 }

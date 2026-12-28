@@ -41,7 +41,7 @@ Rıza ve aydınlatma metinleri geliştirici şablonudur ve hukukçu onayı bekle
 Aynı görünüm sağ paneldeki **Gizlilik** sekmesinde de vardır. Menü: **Yardım → Gizlilik ve veri çıkışı…**.
 
 **Rıza diyaloğu** bir hedef ilk kez veri göndermek istediğinde açılır. Diyalog hedefin adını, amacını, izinli adreslerini ve ilk gönderimin
-boyutunu gösterir. Varsayılan düğme "İzin verme"dir. Proje kapsamlı hedeflerde (`scope: 'project'`) izin yalnız o proje için geçerlidir.
+boyutunu gösterir. Varsayılan düğme "İzin verilmesin"dir. Proje kapsamlı hedeflerde (`scope: 'project'`) izin yalnız o proje için geçerlidir.
 
 Rıza, verildiği andaki **köken kümesine** bağlıdır (kayıt `{at, origins}`). Hedefin kökenleri sonradan genişlerse (ör. eklenti güncellemesi yeni adres ekler) eski rıza yeni kökenleri kapsamaz: diyalog yeniden açılır ve yeni kökenler o zamana kadar masaüstü izin
 listesine de girmez. Köken kümesi daralırsa rıza geçerli kalır. Gizlilik sekmesi böyle bir hedefi "Adresler değişti" diye gösterir.

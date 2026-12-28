@@ -16,5 +16,5 @@
   "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
     "other": "ファイルが破損しているか複雑すぎます: {v} 個の要素のジオメトリを短縮しました"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "パターン照合に時間がかかりすぎました — 仕様を評価できませんでした"
+  "desen eşlemesi çok uzun sürdü — belirtim kontrol edilemedi": "パターン照合に時間がかかりすぎました — 仕様を評価できませんでした"
 }

@@ -19,7 +19,7 @@ const init = loadPref();
 setGeomWorker(init);
 registerSysvar('GEOMWORKER', {
   init, type: 'int',
-  desc: t('Büyük dosya açılışında tesselasyon arka plan ayrıştırıcısında (0: kapalı · 1: açık, uyarlamalı · 2: açık, tüm model beklenir)'),
+  desc: t('Büyük dosya açılışında üçgen ağlar arka planda hazırlanır (0: kapalı · 1: açık, uyarlamalı · 2: açık, tüm model beklenir)'),
   normalize: norm,
   onChange: (v) => { setGeomWorker(v); try { globalThis.localStorage?.setItem(PREF_KEY, String(v)); } catch { /* yok say */ } },
 });
@@ -31,7 +31,7 @@ export function statsText(st) {
   if (!st) return t('Son açılışta arka plan geometrisi kullanılmadı (GEOMWORKER=0, küçük/yerel dosya ya da arka plan yanıtı yok).');
   const ms = (v) => (Number.isFinite(v) ? Math.round(v) : '-');
   const w = st.workerMs || {};
-  return t('İşçi geometrisi: {taken}/{built} nesne hazır alındı', { taken: st.taken ?? st.accepted, built: st.built })
+  return t('Arka planda hazırlanan nesnelerden kullanılan: {taken}/{built}', { taken: st.taken ?? st.accepted, built: st.built })
     + (Number.isFinite(st.n) && st.done < st.n ? t(' (arka plan işlemi {done}/{n} kayda kadar ilerledi; kalanı ana işlemde)', { done: st.done, n: st.n }) : '')
     + (st.failed ? t(', {failed} nesne ana işlemde', { failed: st.failed }) : '')
     + (st.measuredEnts ? t('; yazı ölçümü {v} ({strings} dize)', { v: st.measureOk ? t('doğrulandı') : tn('FARKLI → ölçüme bağlı {n} nesne ana tarafta', st.measuredEnts), strings: st.strings }) : '')

@@ -124,7 +124,7 @@
   "Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.": "注意：被移除的成员可能保留其在被移除之前下载的副本。对于机密项目，请新建文件夹并移动项目。",
   "Oluşturma": "创建时间",
   "Onay sözcüğü eşleşmiyor.": "确认词不匹配。",
-  "Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.": "您的会话已过期或访问令牌无效。请重新登录。",
+  "Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.": "您的会话已过期或访问令牌无效。请重新登录。",
   "Parola": "密码",
   "Parola (yeniden)": "密码（再次输入）",
   "Parola en az 10 karakter olmalı.": "密码必须至少为 10 个字符。",

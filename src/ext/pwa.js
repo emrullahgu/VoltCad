@@ -243,7 +243,7 @@ async function showStatus() {
   const host = H();
   if (!host) return;
   if (DESKTOP) { host.toast(t('Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.')); return; }
-  if (!SW_OK) { host.toast(t('Bu tarayıcı service worker desteklemiyor; çevrimdışı kullanım yok.'), true); return; }
+  if (!SW_OK) { host.toast(t('Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).'), true); return; }
   const worker = await activeWorker();
   if (!worker) { host.toast(t('Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).'), true); return; }
   let st;
@@ -322,7 +322,7 @@ async function promptInstall() {
 
 async function checkUpdate() {
   const host = H();
-  if (!SW_OK) { host?.toast(DESKTOP ? t('Masaüstü güncellemeleri kurulum paketiyle gelir.') : t('Bu tarayıcı service worker desteklemiyor; çevrimdışı kullanım yok.')); return; }
+  if (!SW_OK) { host?.toast(DESKTOP ? t('Masaüstü güncellemeleri kurulum paketiyle gelir.') : t('Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).')); return; }
   const reg = await navigator.serviceWorker.getRegistration();
   if (!reg) { host?.toast(t('Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).'), true); return; }
   try { await reg.update(); lastCheck = Date.now(); } catch { host?.toast(t('Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)'), true); return; }

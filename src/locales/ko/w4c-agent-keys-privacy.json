@@ -83,5 +83,5 @@
   "Bu Linux oturumunda güvenli anahtarlık (libsecret / KWallet) yok; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.": "이 Linux 세션에는 보안 키링(libsecret / KWallet)이 없어 키가 디스크에 기록되지 않았습니다. 이 세션 동안만 메모리에 보관됩니다.",
   "İşletim sistemi şifrelemesi kullanılamıyor; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.": "운영 체제 암호화를 사용할 수 없어 키가 디스크에 기록되지 않았습니다. 이 세션 동안만 메모리에 보관됩니다.",
   "Yeni anahtar yalnız bu oturum için geçerli; kayıtlı eski anahtar silindi. Kalıcı saklamak için AJANGIZLILIK komutundan kaydedin.": "새 키는 이 세션에서만 유효하며, 저장되어 있던 이전 키는 삭제되었습니다. 계속 보관하려면 AJANGIZLILIK 명령에서 저장하십시오.",
-  "Uyarı: anahtar kasası bu derlemede yüklenmedi (masaüstü IPC modülü eksik). Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.": "경고: 이 빌드에서 키 저장소가 로드되지 않았습니다(데스크톱 IPC 모듈 누락). 키는 디스크에 기록되지 않으며 이 세션 동안만 메모리에 보관됩니다. 이 버그를 신고해 주십시오."
+  "Uyarı: anahtar kasası bu sürümde yüklenemedi. Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.": "경고: 이 빌드에서 키 저장소가 로드되지 않았습니다. 키는 디스크에 기록되지 않으며 이 세션 동안만 메모리에 보관됩니다. 이 버그를 신고해 주십시오."
 }

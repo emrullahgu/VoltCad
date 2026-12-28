@@ -332,9 +332,9 @@ function openRmb(bits, back = false) {
       h('h2', {}, t('Sağ tık özelleştirme')),
       h('label', { style: 'display:block' }, timed, ' ', t('Süreye bağlı sağ tıkı aç: hızlı tık Enter, uzun tık kısayol menüsü')),
       h('label', { style: 'display:block;margin:4px 0 8px 22px' }, t('Uzun tık süresi:'), ' ', ms, ' ', t('ms')),
-      h('fieldset', {}, h('legend', {}, t('Varsayılan kip')), h('p', { class: 'muted' }, t('Hiçbir nesne seçili değilken sağ tık:')), dRepL, dMenuL),
-      h('fieldset', {}, h('legend', {}, t('Düzenleme kipi')), h('p', { class: 'muted' }, t('Bir ya da daha çok nesne seçiliyken sağ tık:')), eRepL, eMenuL),
-      h('fieldset', {}, h('legend', {}, t('Komut kipi')), h('p', { class: 'muted' }, t('Bir komut sürerken sağ tık:')), cEntL, cAllL, cOptL),
+      h('fieldset', {}, h('legend', {}, t('Varsayılan mod')), h('p', { class: 'muted' }, t('Hiçbir nesne seçili değilken sağ tık:')), dRepL, dMenuL),
+      h('fieldset', {}, h('legend', {}, t('Düzenleme modu')), h('p', { class: 'muted' }, t('Bir ya da daha çok nesne seçiliyken sağ tık:')), eRepL, eMenuL),
+      h('fieldset', {}, h('legend', {}, t('Komut modu')), h('p', { class: 'muted' }, t('Bir komut sürerken sağ tık:')), cEntL, cAllL, cOptL),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: done }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {

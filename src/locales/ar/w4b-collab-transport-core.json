@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "العمل المشترك: التحديث كبير جدًا ({mb} MB)",
   "Ortak çalışma: ileti yükü ikili olmalı": "العمل المشترك: يجب أن تكون حمولة الرسالة ثنائية",
   "Ortak çalışma: parola boş olamaz": "العمل المشترك: لا يمكن أن تكون كلمة المرور فارغة",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "العمل المشترك: يتطلب وضع كلمة المرور عدد تكرارات PBKDF2",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "العمل المشترك: يتطلب وضع كلمة المرور عدد تكرارات PBKDF2",
   "Ortak çalışma: tutarsız parça": "العمل المشترك: جزء غير متّسق",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "العمل المشترك: رُفض إطار مكرر",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "العمل المشترك: تعذّرت مصادقة الإطار (مفتاح خاطئ أو بيانات معدّلة)",

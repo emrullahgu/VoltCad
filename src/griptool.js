@@ -33,7 +33,7 @@ export const GRIP_SYSVARS = {
   GRIPHOVER: int(11, { min: 1, max: 255 }, t('İmleç altındaki tutamacın rengi (ACI)')),
   GRIPCONTOUR: int(251, { min: 1, max: 255 }, t('Tutamaç çerçevesinin rengi (ACI)')),
   GRIPOBJLIMIT: int(100, { min: 0, max: 32767 }, t('Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)')),
-  GRIPMULTIFUNCTIONAL: int(3, { min: 0, max: 3 }, t('Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü')),
+  GRIPMULTIFUNCTIONAL: int(3, { min: 0, max: 3 }, t('Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü')),
 };
 for (const [k, spec] of Object.entries(GRIP_SYSVARS)) if (!SYSVARS.has(k)) SYSVARS.define(k, { ...spec, default: spec.init });
 const sv = (n) => SYSVARS.get(n) ?? GRIP_SYSVARS[n].init;

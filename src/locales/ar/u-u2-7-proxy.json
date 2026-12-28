@@ -2,7 +2,7 @@
   "bilinmeyen uygulama": "تطبيق غير معروف",
   "PROXYSHOW 0, 1 ya da 2 olmalı": "يجب أن تكون PROXYSHOW مساوية لـ 0 أو 1 أو 2",
   "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "عرض كائنات proxy (من تطبيقات أخرى): 0 عدم الإظهار، 1 الرسوم المخزَّنة، 2 المربع المحيط فقط",
-  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+  "DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
     "zero": "تعذّرت قراءة {n} كيان مخصص (proxy) من DWG في هذا الإصدار: لا تُعرض ولن تُكتب في DXF عند الحفظ",
     "one": "تعذّرت قراءة كيان مخصص (proxy) واحد ({n}) من DWG في هذا الإصدار: لا يُعرض ولن يُكتب في DXF عند الحفظ",
     "two": "تعذّرت قراءة كيانين مخصصين (proxy) ({n}) من DWG في هذا الإصدار: لا يُعرضان ولن يُكتبا في DXF عند الحفظ",
@@ -28,7 +28,7 @@
   "çizgi kalınlığı değiştirilemez": "لا يمكن تغيير سُمك خطه",
   "görünürlüğü değiştirilemez": "لا يمكن تغيير ظهوره",
   "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "كائن proxy: {list} بسبب علامات الأذونات التي عيّنها التطبيق المُنشئ — لم تُطبَّق العملية على هذه الكائنات",
-  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "لا يمكن تفكيك كائن proxy: التطبيق المُنشئ لا يسمح بمحوه",
+  "Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor": "لا يمكن تفكيك كائن proxy: التطبيق المُنشئ لا يسمح بمحوه",
   "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "لا توجد في الرسم كائنات مخصصة (proxy) من تطبيقات أخرى",
   "taşı/döndür/ölçekle": "نقل/تدوير/تحجيم",
   "kopyala": "نسخ",

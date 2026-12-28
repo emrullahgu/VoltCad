@@ -64,7 +64,7 @@
   - Eksik ya da farklı bloklar geri yazılır. LTSCALE, INSUNITS ve PSLTSCALE geri döner; çizim sırası düzeltilir.
   - Hepsi **tek geri alma adımı** ("Sürüme dön: ad") olarak uygulanır. `U` veya Ctrl+Z ile geri dönülür.
   - Geri yükleme günlüğe de yazılır. Onshape "microversion" fikrinin yerel, tek kullanıcılı karşılığıdır.
-- **Çizimle birlikte her şey döner:** pano projesi (cetveller, devreler, hesap ayarları, hakediş ölçümleri), paftalar, ağ modeli ve işletme modları, revizyon kayıtları, gruplar, kısıtlamalar, çizgi tipi, yazı ve ölçü stilleri, çizim değişkenleri, geçerli katman, renk ve yazı yüksekliği, UCS, aydınlatma sonuçları ve çizimle saklanan öteki veriler. Hepsi aynı geri alma adımındadır.
+- **Çizimle birlikte her şey döner:** pano projesi (cetveller, devreler, hesap ayarları, hak ediş ölçümleri), paftalar, ağ modeli ve işletme modları, revizyon kayıtları, gruplar, kısıtlamalar, çizgi tipi, yazı ve ölçü stilleri, çizim değişkenleri, geçerli katman, renk ve yazı yüksekliği, UCS, aydınlatma sonuçları ve çizimle saklanan öteki veriler. Hepsi aynı geri alma adımındadır.
   - Onay penceresi, sürümden farklı olup değişecek bölümleri adıyla sayar: bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır. Hayır derseniz hiçbir şey değişmez. `-SURUM` sormaz, değişen bölümleri iletide yazar.
   - Geçerli katman, renk ve yazı yüksekliğini saklamayan eski bir sürümde (önceki programda `REVIZYON` ile kaydedilen) bu ayarlar olduğu gibi kalır.
   - Değişmemiş pafta kendi geri alma geçmişiyle kalır. Sonradan eklenmiş, kullanılmayan blok, yazı stili ve çizgi tipi tanımları silinmez.

@@ -18,7 +18,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Color of the grip under the cursor (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Color of the grip contour (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Grips are hidden when the selection has more objects than this (0: no limit)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Multi-functional grips (bitmask): 1 cycle options with Ctrl, 2 menu on hover",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Multi-functional grips (bitmask): 1 cycle options with Ctrl, 2 menu on hover",
   "Tutamaç: esnet": "Grip: stretch",
   "Tutamaç seçeneği uygulanamadı": "The grip option could not be applied",
   "ESNET": "STRETCH",

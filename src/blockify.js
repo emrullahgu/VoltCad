@@ -25,7 +25,7 @@ import { t, tn } from './i18n.js';
 const TAU = Math.PI * 2;
 /** Desteklenen nesne türleri → eşleştirme sınıfı (aynı sınıftan nesneler birbirine eşlenir) */
 export const CLASS_OF = { LINE: 'L', LWPOLYLINE: 'P', POLYLINE2D: 'P', CIRCLE: 'C', ARC: 'A', SOLID: 'S', TRACE: 'S', TEXT: 'T', MTEXT: 'M' };
-const CLASS_LABEL = { L: t('çizgi'), P: t('çoklu çizgi'), C: t('daire'), A: 'yay', S: t('dolu alan'), T: t('yazı'), M: t('çok satırlı yazı') };
+const CLASS_LABEL = { L: t('çizgi'), P: t('polyline'), C: t('daire'), A: 'yay', S: t('dolu alan'), T: t('yazı'), M: t('çok satırlı yazı') };
 /** Varsayılan ayarlar */
 export const DEFAULTS = Object.freeze({
   tol: 0.002, // göreli tolerans (şablon RMS yarıçapı × ölçek)
@@ -254,7 +254,7 @@ export function buildTemplate(ents, o = {}) {
   }
   const T = { name: o.name || '', label: o.label || o.name || '', base, items, n: items.length, geomN, skipped, attrs, sig, c: sig.c, size: sig.R, rmax: rmax || sig.R, bbox: bb, counts: sig.counts };
   T.anchors = pickAnchors(T);
-  T.error = !items.length ? t('Örnekte eşleştirilebilir nesne yok (çizgi, çoklu çizgi, daire, yay, dolu alan, yazı)')
+  T.error = !items.length ? t('Örnekte eşleştirilebilir nesne yok (çizgi, polyline, daire, yay, dolu alan, yazı)')
     : !geomN ? t('Örnekte geometri yok (yalnız yazı)')
       : !T.anchors.length ? t('Örnekten dönüşüm kurulamıyor') : null;
   return T;

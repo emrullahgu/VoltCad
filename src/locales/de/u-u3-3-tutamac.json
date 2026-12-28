@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Farbe des Griffs unter dem Cursor (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Farbe des Griffrahmens (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Bei mehr gewählten Objekten als diesem Wert werden keine Griffe angezeigt (0: keine Grenze)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Multifunktionale Griffe (Bitmaske): 1 Optionen mit Ctrl wechseln, 2 Menü beim Verweilen",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Multifunktionale Griffe (Bitmaske): 1 Optionen mit Ctrl wechseln, 2 Menü beim Verweilen",
   "Tutamaç: esnet": "Griff: strecken",
   "Tutamaç seçeneği uygulanamadı": "Griffoption konnte nicht angewendet werden",
   "Esnetme noktasını belirtin": "Streckpunkt angeben",

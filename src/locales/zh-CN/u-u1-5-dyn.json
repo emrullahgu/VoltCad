@@ -1,11 +1,11 @@
 {
-  "Açı geçersiz kılma için önce baz noktası gerekli.": "角度替代需要先指定基点。",
-  "Açı geçersiz kılma: {a}°": "角度替代：{a}°",
+  "Açıyı kilitlemek için önce baz noktası gerekli.": "角度替代需要先指定基点。",
+  "Açı kilitlendi: {a}°": "角度替代：{a}°",
   "Açı kilidi": "角度锁定",
   "İşaretçi girişini aç": "启用指针输入",
   "Mümkünse boyut girişini aç": "可能时启用标注输入",
   "Komut istemlerini ve seçenekleri imleç yanında göster": "在十字光标附近显示命令提示和命令输入",
-  "Kutupsal biçim": "极轴格式",
+  "Polar biçim": "极轴格式",
   "Kartezyen biçim": "笛卡尔格式",
   "Göreli koordinatlar": "相对坐标",
   "Mutlak koordinatlar": "绝对坐标",
@@ -19,6 +19,6 @@
   "Dinamik giriş (DYN): 0 kapalı, 1 işaretçi girişi, 2 boyut girişi, 3 ikisi; eksi değer geçici kapalı (F12)": "动态输入 (DYN)：0 关闭，1 指针输入，2 标注输入，3 两者；负值表示临时关闭 (F12)",
   "Dinamik girişte istem ve seçenekler imleç yanında (0 kapalı, 1 açık)": "动态输入的提示和选项显示在十字光标附近（0 关闭，1 打开）",
   "İşaretçi girişinde ikinci nokta: 0 göreli (@ varsayılır), 1 mutlak": "指针输入的第二个点：0 相对（隐含 @），1 绝对",
-  "İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 kutupsal, 1 kartezyen": "指针输入格式（标注输入关闭时的第二个点）：0 极轴，1 笛卡尔",
-  "Tutamaçla uzatmada gösterilen boyut alanları (bit maskesi: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)": "夹点拉伸时显示的标注字段（位码：1 结果尺寸，2 长度修改，4 结果角度，8 角度修改，16 圆弧半径）"
+  "İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 polar, 1 kartezyen": "指针输入格式（标注输入关闭时的第二个点）：0 极轴，1 笛卡尔",
+  "Tutamaçla uzatmada gösterilen boyut alanları (değerler toplanır: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)": "夹点拉伸时显示的标注字段（位码：1 结果尺寸，2 长度修改，4 结果角度，8 角度修改，16 圆弧半径）"
 }

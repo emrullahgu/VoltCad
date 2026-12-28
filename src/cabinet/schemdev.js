@@ -106,7 +106,7 @@ export function schemForPanel(md, pn, list = [], shared = {}) {
       const pw = d.capacity?.power > 0 || d.contacts.some((f) => f.kind === 'power');
       if (pw) Object.assign(x, { name: tOut('Kontaktör {cap}', { cap: d.capText }).trim(), mount: 'rail', kind: 'CONTACTOR' }, pick(CONTACTOR, +c?.In || estimateI(c, pn)));
       else Object.assign(x, { name: tOut('Röle {cap}', { cap: d.capText }).trim(), mount: 'rail', kind: 'RELAY', W: 22.5, H: 90, D: 90 });
-    } else if (kind === 'drive') Object.assign(x, { name: tOut('Frekans dönüştürücü'), mount: 'plate', kind: 'DRIVE' }, pick(DRIVE, +c?.P));
+    } else if (kind === 'drive') Object.assign(x, { name: tOut('Frekans çevirici'), mount: 'plate', kind: 'DRIVE' }, pick(DRIVE, +c?.P));
     else Object.assign(x, { name: block === 'VC_KAK_TETIK' ? tOut('Kaçak akım koruma şalteri') : tOut('Devre kesici'), mount: 'rail', kind: 'MCB', modules: Math.max(1, d.capacity?.power || 1) });
     out.devices.push(x);
   }

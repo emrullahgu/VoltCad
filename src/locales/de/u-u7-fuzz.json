@@ -19,5 +19,5 @@
     "one": "Datei beschädigt oder zu komplex: Die Geometrie von {v} Element wurde gekürzt",
     "other": "Datei beschädigt oder zu komplex: Die Geometrie von {v} Elementen wurde gekürzt"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "der Mustervergleich dauerte zu lange – Spezifikation konnte nicht ausgewertet werden"
+  "desen eşlemesi çok uzun sürdü — belirtim kontrol edilemedi": "der Mustervergleich dauerte zu lange – Spezifikation konnte nicht ausgewertet werden"
 }

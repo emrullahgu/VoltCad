@@ -209,7 +209,7 @@ function dataPageHeader(b, at) {
 export function parseR2004(input, { tolerant = false } = {}) {
   const b = input instanceof Uint8Array ? input : new Uint8Array(input);
   const version = String.fromCharCode(...b.subarray(0, 6));
-  if (!R2004_VERSIONS.includes(version)) throw new Error(N_('Bu kap okuyucusu yalnız R2004 / R2010 / R2013 / R2018 DWG dosyalarını açar (R2007 desteklenmez)'));
+  if (!R2004_VERSIONS.includes(version)) throw new Error(N_('Bu okuyucu yalnız R2004 / R2010 / R2013 / R2018 DWG dosyalarını açar (R2007 desteklenmez)'));
   const eh = readEncryptedHeader(b);
   if (eh.id !== 'AcFssFcAJMB') throw new Error(N_('R2004 şifreli başlık çözülemedi'));
   const pm = readSystemPage(b, 0x100 + eh.pageMapAddr, PAGE_MAP_TYPE);

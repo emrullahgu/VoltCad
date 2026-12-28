@@ -32,7 +32,7 @@ export const fieldPrefs = (() => {
 const savePrefs = () => { try { globalThis.localStorage?.setItem(PREF_KEY, JSON.stringify(fieldPrefs)); } catch { /* yok say */ } };
 fieldEnv.mask = fieldPrefs.mask;
 // (setvar "FIELDEVAL" …) ve SETVAR pencereyle aynı ayarı değiştirir
-SYSVARS.define('FIELDEVAL', { type: 'int', scope: 'registry', default: DEFAULT_FIELDEVAL, min: 0, max: 31, desc: t('Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 çizdirme, 8 eTransmit, 16 yeniden oluşturma)'), get: () => fieldPrefs.mask, set: (v) => { fieldPrefs.mask = fieldEnv.mask = v; savePrefs(); } });
+SYSVARS.define('FIELDEVAL', { type: 'int', scope: 'registry', default: DEFAULT_FIELDEVAL, min: 0, max: 31, desc: t('Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 yazdırma, 8 eTransmit, 16 yeniden oluşturma)'), get: () => fieldPrefs.mask, set: (v) => { fieldPrefs.mask = fieldEnv.mask = v; savePrefs(); } });
 SYSVARS.define('FIELDDISPLAY', { type: 'int', scope: 'registry', default: 1, values: [0, 1], desc: t('Alanların gri arka planı (0 kapalı, 1 açık)'), get: () => fieldPrefs.display, set: (v) => { fieldPrefs.display = v; savePrefs(); getHost()?.renderer?.request?.(); } });
 
 /** Proje kapsamlı özel çizim özellikleri (DWGPROPS "Özel") — .vcad ve tarayıcıda proje verisiyle saklanır */
@@ -256,7 +256,7 @@ registerAction('fielddisplay', (ed) => {
   msg(t('FIELDDISPLAY = {display} — alanların gri arka planı {v} (çıktıya basılmaz)', { display: fieldPrefs.display, v: fieldPrefs.display ? t('açık') : t('kapalı') }));
 });
 
-const EVAL_LABEL = [['open', t('Açılışta')], ['save', t('DXF kaydında')], ['plot', t('Çizdirmede (PDF / PUBLISH)')], ['regen', t('Yeniden oluşturmada (her değişiklik, REGEN)')]];
+const EVAL_LABEL = [['open', t('Açılışta')], ['save', t('DXF kaydında')], ['plot', t('Yazdırmada (PDF / PUBLISH)')], ['regen', t('Yeniden oluşturmada (her değişiklik, REGEN)')]];
 function fieldSettings() {
   const H = getHost(), { h } = H;
   H.openDlg((f, resolve, close) => {
@@ -271,7 +271,7 @@ function fieldSettings() {
       h('div', { class: 'section-title' }, t('Alanlar otomatik güncellensin')), ...boxes.map((b) => b[2]), val,
       h('div', { class: 'section-title' }, tc('ekran', 'Görünüm')), h('label', { class: 'chk' }, disp, t('Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)')),
       h('label', { class: 'chk' }, acad, t('Yeni alan kodlarını AutoCAD sözdiziminde üret (\\AcVar …)')),
-      h('p', { class: 'muted' }, t('Kayıt ve çizdirme tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.')),
+      h('p', { class: 'muted' }, t('Kayıt ve yazdırma tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
     upd();
   });

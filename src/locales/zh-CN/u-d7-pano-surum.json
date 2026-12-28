@@ -17,7 +17,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "存在多个同名配电箱：请先重命名",
   "Panolar ({n})": "配电箱 ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "数值：本项目 → 另一副本。勾选的配电箱连同其回路、设置和电网数据一起取用；未勾选的不受影响。工程进度款历史和项目全局设置不会取用。",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "数值：本项目 → 另一副本。勾选的配电箱连同其回路、设置和电网数据一起取用；未勾选的不受影响。工程进度款历史和项目全局设置不会取用。",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "两个副本的电源（电网 / 变压器）数据不同且不会取用：短路和电压降结果可能与另一副本不同。",
   "İşaretli panoları al": "取用勾选的配电箱",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "使勾选的配电箱变为另一副本中的状态（一步撤销）",

@@ -995,7 +995,7 @@ export function fieldDxfFinalizer(w) {
 export const FIELD_CATALOG = [
   { cat: t('Tarih ve saat'), key: 'TARIH', label: t('Tarih (bugün)'), canon: 'DATE' },
   { cat: t('Tarih ve saat'), key: 'KAYITTARIHI', label: t('Kayıt tarihi (DXF kaydında güncellenir)'), canon: 'SAVEDATE' },
-  { cat: t('Tarih ve saat'), key: 'CIZIMTARIHI', label: t('Çizdirme tarihi (PDF / PUBLISH)'), canon: 'PLOTDATE' },
+  { cat: t('Tarih ve saat'), key: 'CIZIMTARIHI', label: t('Yazdırma tarihi (PDF / PUBLISH)'), canon: 'PLOTDATE' },
   { cat: t('Belge'), key: 'DOSYA', label: t('Dosya adı'), canon: 'FILENAME' },
   { cat: t('Pafta'), key: 'PAFTA', label: t('Pafta adı'), canon: 'SHEETNAME' },
   { cat: t('Pafta'), key: 'PAFTANO', label: t('Pafta no'), canon: 'SHEETNUM' },

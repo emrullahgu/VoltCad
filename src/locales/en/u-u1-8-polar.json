@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "Grid follows snap spacing",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "This option is not supported (the grid is always adaptive, major line every 5 spacings)",
   "Geçersiz ızgara seçeneği: {s}": "Invalid grid option: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Enter mode [ON / OFF] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Enter mode [ON / OFF] <{v}>:",
   "AÇ": "ON",
   "KAPAT": "OFF",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "Expected ON or OFF",

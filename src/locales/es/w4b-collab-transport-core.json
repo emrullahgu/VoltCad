@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Colaboración: actualización demasiado grande ({mb} MB)",
   "Ortak çalışma: ileti yükü ikili olmalı": "Colaboración: la carga útil del mensaje debe ser binaria",
   "Ortak çalışma: parola boş olamaz": "Colaboración: la contraseña no puede estar vacía",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "Colaboración: el modo de contraseña requiere un número de iteraciones PBKDF2",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "Colaboración: el modo de contraseña requiere un número de iteraciones PBKDF2",
   "Ortak çalışma: tutarsız parça": "Colaboración: fragmento incoherente",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "Colaboración: se ha rechazado una trama duplicada",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "Colaboración: no se ha podido autenticar la trama (clave incorrecta o datos modificados)",

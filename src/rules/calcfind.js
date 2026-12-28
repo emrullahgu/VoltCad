@@ -46,13 +46,13 @@ export const CALC_CODES = {
   'LPS.SECT': { severity: 'error', title: t('Kesitte küre yapıya değiyor'), clause: t('IEC 62305-3:2010 5.2.2, Tablo 2, Ek A (yuvarlanan küre)'), fix: t('Değme noktalarına yakalama ucu ekleyin (YKUC, YKKESIT)') },
   'LPS.MESH': { severity: 'error', title: t('Ağ (göz) koşulu sağlanmıyor'), clause: t('IEC 62305-3:2010 5.2.2, Tablo 2 (göz boyutu w × w)'), fix: t('Göz boyutunu küçültün ya da çatı kenarını iletkenle örtün (YKAG)') },
   'LPS.DOWN': { severity: 'error', title: t('İniş iletkeni sayısı yetersiz'), clause: t('IEC 62305-3:2010 5.3.3, Tablo 4 (n = max(2; P/d))'), fix: t('İniş iletkeni ekleyin (YKINIS)') },
-  'LPS.SEP': { severity: 'error', title: t('Ayırma mesafesi sağlanmıyor'), clause: t('IEC 62305-3:2010 6.3, denklem (4), Tablo 10–12 (s = ki·(kc/km)·l)'), fix: t('Uzaklığı s değerinin üstüne çıkarın, iniş sayısını artırın ya da eş potansiyel bağlantı yapın') },
-  'LPS.STALE': { severity: 'unchecked', title: t('Yıldırım analizi sonucu güncel değil'), clause: '', fix: t('Çizimi ya da LPS sınıfını değiştirdikten sonra analizi yeniden çalıştırın (YKPLAN, YKKESIT, YKAG, YKINIS)') },
+  'LPS.SEP': { severity: 'error', title: t('Ayırma mesafesi sağlanmıyor'), clause: t('IEC 62305-3:2010 6.3, denklem (4), Tablo 10–12 (s = ki·(kc/km)·l)'), fix: t('Uzaklığı s değerinin üstüne çıkarın, iniş sayısını artırın ya da eşpotansiyel bağlantı yapın') },
+  'LPS.STALE': { severity: 'unchecked', title: t('Yıldırım analizi sonucu güncel değil'), clause: '', fix: t('Çizimi ya da YKS sınıfını değiştirdikten sonra analizi yeniden çalıştırın (YKPLAN, YKKESIT, YKAG, YKINIS)') },
 };
 
 /** Artık kanıt sayılamayan olumlu yıldırım sonucunun nedeni (why: src/lightning/fresh.js lpsStale) */
 export function lpsStaleText(why, T = t) {
-  return why === 'cls' ? T(N_('KONTROL EDİLEMEDİ: LPS sınıfı analizden sonra ağırlaştırıldı. Analizi yeniden çalıştırın.'))
+  return why === 'cls' ? T(N_('KONTROL EDİLEMEDİ: YKS sınıfı analizden sonra ağırlaştırıldı. Analizi yeniden çalıştırın.'))
     : why === 'input' ? T(N_('KONTROL EDİLEMEDİ: analizin girdisi (sınır, çubuk, iletken, iniş) analizden sonra değişti ya da bu çizimde yok. Analizi yeniden çalıştırın.'))
       : T(N_('KONTROL EDİLEMEDİ: kayıt eski sürümden, analizin hangi nesnelerle yapıldığı bilinmiyor. Analizi yeniden çalıştırın.'));
 }

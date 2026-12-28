@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}: すべての故障ケースで組合せを評価できないため、値を提案しません ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}: すべての故障ケースで組合せを評価できないため、値を提案しません ({reason})",
   "Kablo Um (kV)": "ケーブル Um (kV)",
   "Kablo uzunluğu": "ケーブル長",
   "Gerilim düşümü sınırı (%)": "電圧降下の限度 (%)",

@@ -12,7 +12,7 @@ import { getHost } from '../ext-api.js';
 import { attdefList, planInsert, insertMatrix } from './core.js';
 
 const K = {
-  base: { key: 'Basepoint', tr: 'Taban noktası', id: 'base' }, scale: { key: 'Scale', tr: 'Ölçek' }, x: { key: 'X' }, y: { key: 'Y' }, z: { key: 'Z' },
+  base: { key: 'Basepoint', tr: 'Baz noktası', id: 'base' }, scale: { key: 'Scale', tr: 'Ölçek' }, x: { key: 'X' }, y: { key: 'Y' }, z: { key: 'Z' },
   rotate: { key: 'Rotate', tr: 'Döndür' }, corner: { key: 'Corner', tr: 'Köşe' }, xyz: { key: 'XYZ' },
 };
 export const INSERT_KW_SETS = [[K.base, K.scale, K.x, K.y, K.z, K.rotate], [K.corner, K.xyz]];
@@ -171,7 +171,7 @@ export function insertTool(ed, st0, o) {
     if (id === 'base') {
       frozen = cur || [0, 0]; // blok imlecin olduğu yerde durur; taban noktası üzerinde gösterilir
       const m = xf(frozen);
-      prompt(ed, tool, t('Taban noktasını belirtin'), { title, onEnter: () => { frozen = null; askPt(); },
+      prompt(ed, tool, t('Baz noktasını belirtin'), { title, onEnter: () => { frozen = null; askPt(); },
         onPoint: (p) => { st.base = inv(insertMatrix(unit().insert, blk), inv(m, p)); frozen = null; askPt(); } });
     } else if (id === 'rotate') prompt(ed, tool, t('Dönme açısını belirtin'), { title, inputKind: 'angle', default: st.rotDeg || 0, onValue: (d) => { st.rotDeg = d; setR = true; askPt(); } });
     else {

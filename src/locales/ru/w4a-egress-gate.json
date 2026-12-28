@@ -23,7 +23,7 @@
   "İlk gönderim": "Первая отправка",
   "Yalnız bu proje: {scope}": "Только этот проект: {scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "По умолчанию это разрешение выключено. Даже если вы его предоставите, перед каждой отправкой будет показано, что именно отправляется, и запрошено ваше подтверждение. Вы можете в любой момент отозвать разрешение на вкладке «Конфиденциальность» (команда GIZLILIK).",
-  "İzin verme": "Не разрешать",
+  "İzin verilmesin": "Не разрешать",
   "İzin ver": "Разрешить",
   "Gönderim önizlemesi": "Предварительный просмотр отправки",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "Адрес указывает на этот компьютер (локальный сервер); данные не покидают компьютер.",

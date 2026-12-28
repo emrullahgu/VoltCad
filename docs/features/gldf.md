@@ -34,7 +34,7 @@ okunur.
   Projedeki geometrilerin toplamı en çok 1,2 milyon karakterdir.
 
 <!-- geliştirici -->
-GLDF (açık şema: github.com/globallightingdata/gldf, **MIT**; sürüm 1.0 öncesi) bir ZIP kabıdır: kökte `product.xml`, dosyalar içerik türüne göre klasörlerde (`ldc/`, `geo/`, `sensor/`, `image/` …). Okunan öğeler:
+GLDF (açık şema: github.com/globallightingdata/gldf, **MIT**; sürüm 1.0 öncesi) bir ZIP dosyasıdır: kökte `product.xml`, dosyalar içerik türüne göre klasörlerde (`ldc/`, `geo/`, `sensor/`, `image/` …). Okunan öğeler:
 
 | Bölüm | Okunanlar |
 |---|---|
@@ -60,7 +60,7 @@ GLDF (açık şema: github.com/globallightingdata/gldf, **MIT**; sürüm 1.0 ön
 
 ## L3D geometrisi
 
-L3D (github.com/globallightingdata/l3d, **MIT**, telif "DIAL - RELUX") bir ZIP kabıdır: `structure.xml` + her `GeometryFileDefinition` için kendi klasöründe OBJ (+ MTL). Okunan öğeler: Header, GeometryDefinitions (id, filename, units), Structure/Geometry (partName, Position, Rotation, GeometryReference), Joints/Joint (Position, Rotation, X/Y/ZAxis Min/Max/Step, DefaultRotation, alt Geometries), LightEmittingObjects (Rectangle sizeX/sizeY ya da Circle diameter), LightEmittingSurfaces (LightEmittingObjectReference, FaceAssignment / FaceRangeAssignment).
+L3D (github.com/globallightingdata/l3d, **MIT**, telif "DIAL - RELUX") bir ZIP dosyasıdır: `structure.xml` + her `GeometryFileDefinition` için kendi klasöründe OBJ (+ MTL). Okunan öğeler: Header, GeometryDefinitions (id, filename, units), Structure/Geometry (partName, Position, Rotation, GeometryReference), Joints/Joint (Position, Rotation, X/Y/ZAxis Min/Max/Step, DefaultRotation, alt Geometries), LightEmittingObjects (Rectangle sizeX/sizeY ya da Circle diameter), LightEmittingSurfaces (LightEmittingObjectReference, FaceAssignment / FaceRangeAssignment).
 
 Dönüşüm zinciri (her parça için, armatür çerçevesinde metre):
 

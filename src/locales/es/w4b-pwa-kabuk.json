@@ -14,7 +14,7 @@
   "kısmen indirildi": "descargado parcialmente",
   "ilk kullanımda iner": "se descarga en el primer uso",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "La versión de escritorio es una aplicación instalada; la caché sin conexión solo se utiliza en la versión web.",
-  "Bu tarayıcı service worker desteklemiyor; çevrimdışı kullanım yok.": "Este navegador no admite service workers; el uso sin conexión no está disponible.",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Este navegador no admite el uso sin conexión (sin service worker)",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "La caché sin conexión aún no está activa (se requiere una conexión segura; recargue la página una vez).",
   "Önbellek durumu alınamadı": "No se ha podido obtener el estado de la caché",
   "Uygulamayı yükle": "Instalar la aplicación",

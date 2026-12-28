@@ -71,7 +71,7 @@ const defaultWarn = () => Object.fromEntries(Object.entries(DEFAULT_WARN).map(([
 export function normalizeSpec(o) {
   const errors = [], warnings = [];
   const s = isObj(o) ? o : {};
-  if (!isObj(o)) errors.push(t('options.spec (şartname tanımı) yok'));
+  if (!isObj(o)) errors.push(t('Şablonda şartname tanımı (options.spec) yok'));
   if (s.schema && s.schema !== SPEC_SCHEMA) warnings.push(t('Bilinmeyen şartname şeması "{schema}" (beklenen {SPEC_SCHEMA})', { schema: s.schema, SPEC_SCHEMA }));
   const texts = (v) => arr(v).map(str).filter((x) => x.trim());
   const blocks = (v) => arr(v).filter(isObj).map((b) => ({ title: str(b.title), text: texts(b.text) })).filter((b) => b.title || b.text.length);

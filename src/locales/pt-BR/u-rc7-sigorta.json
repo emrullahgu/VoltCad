@@ -28,7 +28,7 @@
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "na zona de sobrecarga os limites da norma não estão separados",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: classe de energia 3, no máximo {a} A²s para Icn {Icn} A (EN 60898-1:2019 anexo ZA)",
   "{dev}: girilen I²t verisi kullanıldı": "{dev}: foram usados os dados de I²t informados",
-  "{dev}: sizin kapı tablonuz kullanıldı": "{dev}: foi usada a sua tabela de verificação",
+  "{dev}: sizin sınır noktası (gate) tablonuz kullanıldı": "{dev}: foi usada a sua tabela de verificação",
   "{dev}: aM sigortanın standart sınırları kullanılmaz": "{dev}: os limites da norma não são usados para fusíveis aM",
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: não há valor-limite verificado da norma para {In} A (abaixo de 16 A escolha o corpo NH)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "os valores-limite da norma comprovam a seletividade até {I}, acima não foi possível verificar",

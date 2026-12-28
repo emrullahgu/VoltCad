@@ -125,7 +125,7 @@ export function agentAskConsent(target, info) {
       h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:10px 0' }, cb, h('span', {}, tx.confirm)),
       h('p', { class: 'muted' }, t('Metin sürümü {v}. Her gönderimden önce gidecek içerik ayrıca gösterilir ve onayınız istenir.', { v: tx.version })),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(false); close(); } }, t('İzin verme')),
+        h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(false); close(); } }, t('İzin verilmesin')),
         ok));
   }).then((v) => v === true);
 }
@@ -297,7 +297,7 @@ function keysSection(h, repaint, state) {
     : pol.warn === 'basic_text'
       ? t('Uyarı: bu Linux oturumunda güvenli anahtarlık (libsecret / KWallet) bulunamadı. Anahtarlar diske YAZILMAZ; yalnız bu oturum boyunca bellekte tutulur ve uygulama kapanınca silinir. Kalıcı saklama için bir anahtarlık hizmeti kurup oturumu yeniden açın.')
       : pol.warn === 'no_vault'
-        ? t('Uyarı: anahtar kasası bu derlemede yüklenmedi (masaüstü IPC modülü eksik). Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.')
+        ? t('Uyarı: anahtar kasası bu sürümde yüklenemedi. Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.')
       : pol.warn === 'no_encryption'
         ? t('Uyarı: işletim sistemi şifrelemesi kullanılamıyor. Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur.')
         : pol.mode === 'web-encrypted'

@@ -61,7 +61,7 @@ SYSVARS.attachStorage(storage());
 
 // ---------------------------------------------------------------- sistem değişkenleri (bu birim)
 registerSysvar('ACTRECORDERSTATE', { type: 'int', readOnly: true, desc: t('Eylem kaydedici durumu (0 boşta, 1 kayıt, 2 oynatma)'), get: () => (state.rec ? 1 : state.playing ? 2 : 0) });
-registerSysvar('VCACTPOINT', { type: 'int', init: 0, values: [0, 1], scope: 'registry', desc: t('ACTRECORD nokta kaydı: 0 mutlak (dünya koordinatı), 1 başta sorulan taban noktasına göre') });
+registerSysvar('VCACTPOINT', { type: 'int', init: 0, values: [0, 1], scope: 'registry', desc: t('ACTRECORD nokta kaydı: 0 mutlak (dünya koordinatı), 1 başta sorulan baz noktasına göre') });
 registerSysvar('VCSYSMON', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('SYSVARMONITOR: izlenen değişken izlenen değerden farklılaşınca bildir (1 açık)') });
 
 // ---------------------------------------------------------------- makro deposu
@@ -239,7 +239,7 @@ export async function startRecording(ed, opts = {}) {
   const relative = opts.relative ?? !!getSysvar('VCACTPOINT', 0);
   let base = opts.base || null;
   if (relative && !base) {
-    try { base = await ed.ask('point', t('ACTRECORD — Taban noktasını belirtin (noktalar buna göre kaydedilir):')); } catch { msg(t('Kayıt başlatılmadı')); return false; }
+    try { base = await ed.ask('point', t('ACTRECORD — Baz noktasını belirtin (noktalar buna göre kaydedilir):')); } catch { msg(t('Kayıt başlatılmadı')); return false; }
     if (!base) return false;
   }
   ed.cancel?.(true);
@@ -454,7 +454,7 @@ export async function playMacro(m, { ed = H()?.editor } = {}) {
   if (state.rec) throw new Error(t('Kayıt sürerken makro oynatılamaz (önce ACTSTOP)'));
   if (state.playing) throw new Error(t('Başka bir makro oynatılıyor'));
   const run = L.command0 || L.host?.command;
-  if (!run) throw new Error(t('Komut motoru hazır değil'));
+  if (!run) throw new Error(t('Komut satırı henüz hazır değil; birazdan yeniden deneyin'));
   const toks = parseScript(m.script || '');
   // tabana göre kayıt dünya farkıdır: dönük UCS'de fark dünya koordinatında eklenir, sonuç UCS'ye çevrilir
   if (ed?.ucs) for (const k of toks) if (k?.lisp) k.lisp = k.lisp.replace(/^\(mapcar '\+ actbase ('\([^()]*\))\)$/, "(trans (mapcar '+ (trans actbase 1 0) $1) 0 1)");
@@ -511,7 +511,7 @@ registerAction('actbasepoint', async (ed) => {
   if (!state.rec) { msg(t('ACTBASEPOINT yalnız kayıt sırasında kullanılır'), true); return; }
   const r = state.rec;
   state.rec = null; // taban noktası tıklaması kaydedilmez
-  try { const p = await ed.ask('point', t('ACTBASEPOINT — Taban noktasını belirtin:')); if (p) { r.setBase(p); msg(t('Taban noktası kaydedildi: sonraki noktalar ona göre göreli')); } }
+  try { const p = await ed.ask('point', t('ACTBASEPOINT — Baz noktasını belirtin:')); if (p) { r.setBase(p); msg(t('Baz noktası kaydedildi: sonraki noktalar ona göre göreli')); } }
   catch { /* iptal */ } finally { state.rec = r; }
 });
 registerCommand(['ACTUSERINPUT', 'KULLANICIGIRDISI'], 'actuserinput');

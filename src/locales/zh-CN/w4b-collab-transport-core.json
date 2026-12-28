@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "协作：更新过大（{mb} MB）",
   "Ortak çalışma: ileti yükü ikili olmalı": "协作：消息负载必须是二进制数据",
   "Ortak çalışma: parola boş olamaz": "协作：密码不能为空",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "协作：密码模式需要 PBKDF2 迭代次数",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "协作：密码模式需要 PBKDF2 迭代次数",
   "Ortak çalışma: tutarsız parça": "协作：分块不一致",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "协作：已拒绝重复的帧",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "协作：无法验证帧（密钥错误或数据已被修改）",

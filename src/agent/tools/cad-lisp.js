@@ -208,7 +208,7 @@ SandboxLisp.prototype.checkSsgetFilter = function checkSsgetFilter(args) {
     const e = it?.e; if (!e) continue;
     for (const [get, p] of pats) {
       const v = get(e);
-      if (v != null) { cost += wcCost(v.length, p); if (cost > LISP_MAX_WC_COST) throw tooBig(t('ssget süzgeç kalıbı')); }
+      if (v != null) { cost += wcCost(v.length, p); if (cost > LISP_MAX_WC_COST) throw tooBig(t('ssget filtre kalıbı')); }
     }
   }
 };

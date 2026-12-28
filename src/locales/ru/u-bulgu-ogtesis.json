@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "Лист однолинейной схемы «{name}» устарел: мощности, кабели или значения тока КЗ на нём отличаются от проекта",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "Режим работы листа однолинейной схемы «{key}» больше не существует",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "Заземляющая сетка: примечание на чертеже показывает старый результат (сейчас Rg = {Rg} Ом, Em = {Em} В)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "Заземляющая сетка: допустимое напряжение прикосновения (UTp) определить не удалось, проверка по нормам не выполнена",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "Заземляющая сетка: допустимое напряжение прикосновения (UTp) определить не удалось, проверить соответствие нормам не удалось",
   "Ik maks yenile ({Ik} kA)": "Обновить Ik макс ({Ik} кА)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "Предел реактивной энергии проверить не удалось: показания счётчика отсутствуют в периодах: {n}.",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "Тепловой износ трансформатора проверить нельзя: нагрузка трансформатора неизвестна (вымышленный профиль-пример)",

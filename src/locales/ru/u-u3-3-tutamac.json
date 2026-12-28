@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Цвет ручки под курсором (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Цвет контура ручки (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Ручки не показываются, если выбрано больше объектов, чем задано (0: без ограничения)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Многофункциональные ручки (битовая маска): 1 — смена параметра с Ctrl, 2 — меню при наведении",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Многофункциональные ручки (битовая маска): 1 — смена параметра с Ctrl, 2 — меню при наведении",
   "Tutamaç: esnet": "Ручка: растянуть",
   "Tutamaç seçeneği uygulanamadı": "Не удалось применить параметр ручки",
   "Esnetme noktasını belirtin": "Укажите точку растягивания",

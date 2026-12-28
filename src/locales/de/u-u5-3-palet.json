@@ -63,7 +63,7 @@
     "other": "{n} Ansichtsfenster"
   },
   "Çizime ekle": "Zur Zeichnung hinzufügen",
-  "Donuk katman geçerli yapılamaz: {name}": "Ein gefrorener Layer kann nicht als aktuell festgelegt werden: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "Ein gefrorener Layer kann nicht als aktuell festgelegt werden: {name}",
   "{n} tanım": {
     "one": "{n} Definition",
     "other": "{n} Definitionen"
@@ -117,7 +117,7 @@
   "Geçerli: {name}": "Aktuell: {name}",
   "Kapalı: aç": "Aus: einschalten",
   "Açık: kapat": "Ein: ausschalten",
-  "Donuk: çöz": "Gefroren: tauen",
+  "Dondurulmuş: çöz": "Gefroren: tauen",
   "Çözük: dondur": "Getaut: frieren",
   "Kilitli: kilidi aç": "Gesperrt: entsperren",
   "Kilitsiz: kilitle": "Entsperrt: sperren",
@@ -149,7 +149,7 @@
   },
   "Sütunları varsayılana döndür": "Spalten auf Vorgabe zurücksetzen",
   "Katmanları buraya sürükleyerek gruba ekleyin": "Ziehen Sie Layer hierher, um sie der Gruppe hinzuzufügen",
-  "Süzgeç ağacı": "Filterstruktur",
+  "Filtre ağacı": "Filterstruktur",
   "Yeni katman (Alt+N)": "Neuer Layer (Alt+N)",
   "Katmanı sil (Alt+D)": "Layer löschen (Alt+D)",
   "Geçerli yap (Alt+C)": "Als aktuell festlegen (Alt+C)",
@@ -181,11 +181,11 @@
   "Araç paletinden bir tarama öğesi seçin": "Wählen Sie ein Schraffurelement aus der Werkzeugpalette",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "SCHRAFFUR {pattern} — in die zu schraffierende Fläche klicken (Enter: beenden)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "Der Layer „{name}“ enthält Objekte; verwenden Sie LAYDEL, um ihn zu löschen, oder LAYMRG, um die Objekte zu verschieben.",
-  "Sonsuz çizgi": "Konstruktionslinie",
+  "Yapı çizgisi": "Konstruktionslinie",
   "Paragraf yazı": "Absatztext",
   "desensiz tarama öğesi atlandı": "Schraffurelement ohne Muster übersprungen",
   "Elektrik sembolleri": "Elektrosymbole",
   "Semboller": "Symbole",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "„{name}“ kann nicht neu definiert werden: Ein verschachtelter Block in der Zeichnung enthält ihn (Zirkelbezug)",
-  "sayfa\u0004Çizdirme": "Plotten"
+  "sayfa\u0004Yazdırma": "Plotten"
 }

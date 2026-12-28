@@ -12,7 +12,7 @@ const sonuc = (w) => ['', 'x'].map((t) => compileFilter(w)(t, t));
 test('süzgeç ipucundaki (boş) / (dolu) karşılıkları her dilde çalışır', () => {
   assert.equal(dil.length, 12);
   for (const [l, m] of dil) {
-    const hints = bul(m, /^Süzgeç: metin \(içerir\)/); assert.equal(hints.length, 1, l);
+    const hints = bul(m, /^Filtre: metin \(içerir\)/); assert.equal(hints.length, 1, l);
     const w = hints[0].slice(hints[0].indexOf('a*b')).match(/[(（][^()（）]+[)）]/g);
     assert.deepEqual(w.map(sonuc), [[true, false], [false, true]], `${l} ${w}`);
     for (const x of bul(m, /^\(boş\)$/)) assert.deepEqual(sonuc(x), [true, false], `${l} ${x}`);

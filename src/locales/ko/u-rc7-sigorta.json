@@ -28,7 +28,7 @@
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "과부하 영역에서 표준 한계가 분리되지 않음",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: 에너지 등급 3, Icn {Icn} A에서 최대 {a} A²s(EN 60898-1:2019 부속서 ZA)",
   "{dev}: girilen I²t verisi kullanıldı": "{dev}: 입력된 I²t 자료를 사용함",
-  "{dev}: sizin kapı tablonuz kullanıldı": "{dev}: 사용자의 게이트 표를 사용함",
+  "{dev}: sizin sınır noktası (gate) tablonuz kullanıldı": "{dev}: 사용자의 게이트 표를 사용함",
   "{dev}: aM sigortanın standart sınırları kullanılmaz": "{dev}: aM 퓨즈에는 표준 한계값을 사용하지 않음",
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: {In} A에 대해 확인된 표준 한계값이 없음(16 A 미만은 NH 형식을 선택)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "표준 한계값으로 {I}까지 선택차단이 입증되며 그 이상은 확인할 수 없음",

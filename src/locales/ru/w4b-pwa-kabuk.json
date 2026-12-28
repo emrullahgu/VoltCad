@@ -14,7 +14,7 @@
   "kısmen indirildi": "загружено частично",
   "ilk kullanımda iner": "загружается при первом использовании",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "Настольная версия — установленное приложение; офлайн-кэш используется только в веб-версии.",
-  "Bu tarayıcı service worker desteklemiyor; çevrimdışı kullanım yok.": "Этот браузер не поддерживает service worker; работа офлайн недоступна.",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Этот браузер не поддерживает работу без сети (нет service worker)",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "Офлайн-кэш ещё не активен (требуется защищённое соединение; перезагрузите страницу один раз).",
   "Önbellek durumu alınamadı": "Не удалось получить состояние кэша",
   "Uygulamayı yükle": "Установить приложение",

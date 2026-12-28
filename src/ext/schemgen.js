@@ -179,7 +179,7 @@ async function dialog() {
     rulesTa.oninput = () => { rulesText = rulesTa.value; draw(); };
     draw();
     f.append(h('h2', {}, t('SEMAURET — devre listesinden şema sayfaları')),
-      h('p', { class: 'muted' }, t('Pano projesindeki devreler kural tablosuyla makroya (DOL, yıldız / üçgen, frekans dönüştürücü, besleme) eşlenir, A3 sayfalara sütun sütun yerleştirilir; sayfa geçişlerinde eşli kesinti noktaları çizilir ve çapraz referans yenilenir. Tümü tek geri alma adımıdır. Elle değiştirilen ya da kilitlenen (SEMAKILIT) sayfalar yeniden üretimde korunur.')),
+      h('p', { class: 'muted' }, t('Pano projesindeki devreler kural tablosuyla makroya (DOL, yıldız / üçgen, frekans çevirici, besleme) eşlenir, A3 sayfalara sütun sütun yerleştirilir; sayfa geçişlerinde eşli kesinti noktaları çizilir ve çapraz referans yenilenir. Tümü tek geri alma adımıdır. Elle değiştirilen ya da kilitlenen (SEMAKILIT) sayfalar yeniden üretimde korunur.')),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Panolar')), panelBox,
         h('label', {}, t('Pafta adı öneki')), prefix, h('label', {}, t('İlk sayfa no')), startPage, h('label', {}, t('Sayfa açıklaması')), desc, h('label', {}, t('İşlev yapısı (=)')), fn),
       h('label', { class: 'row', style: 'gap:6px' }, byPanel, t('Her pano yeni sayfadan başlasın (ayrı bara zinciri)')),

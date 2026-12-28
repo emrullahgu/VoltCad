@@ -48,7 +48,7 @@
   "Masaüstü": "Desktop",
   "Tarayıcı": "Browser",
   "Giriş yapıldı: {plan}": "Accesso effettuato: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "Nessun server account configurato (build della community).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "Nessun server account configurato (build della community).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "L'archiviazione di sessione del browser è disattivata; impossibile accedere.",
   "Tarayıcıda giriş": "Accesso nel browser",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "La pagina di accesso VoltCAD è stata aperta nel browser di sistema. Completare lì l'accesso; questa finestra si chiude da sola.",

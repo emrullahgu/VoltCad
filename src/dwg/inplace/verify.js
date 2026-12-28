@@ -127,7 +127,7 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
   const got = libredwgSnapshot(lib, outBytes);
   if (ref.inv.fatal) { P(N_('Kaynak DWG LibreDWG ile okunamıyor; doğrulama yapılamaz')); return { ok: false, problems }; }
   if (got.inv.fatal) { P(N_('Yazılan DWG LibreDWG ile okunamadı (kod {code})'), { code: got.inv.error | 0 }); return { ok: false, problems }; }
-  if (ref.error || got.error) { P(N_('LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}'), { msg: ref.error || got.error }); return { ok: false, problems }; }
+  if (ref.error || got.error) { P(N_('LibreDWG nesne dökümü alınamadı; doğrulama yapılamaz: {msg}'), { msg: ref.error || got.error }); return { ok: false, problems }; }
   if ((got.inv.error | 0) !== (ref.inv.error | 0)) P(N_('LibreDWG hata kodu değişti: {a} → {b}'), { a: ref.inv.error | 0, b: got.inv.error | 0 });
   { const w = expect.textSize ?? ref.textSize; if (got.textSize !== w) P(N_('$TEXTSIZE beklenen değerde değil: {got} (beklenen {exp})'), { got: got.textSize, exp: w }); }
   const added = expect.added || [], removed = expect.removed || [], modified = expect.modified || [];
@@ -136,7 +136,7 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
   // tür envanteri
   const exp = {};
   for (const a of added) exp[a.type] = (exp[a.type] || 0) + 1;
-  for (const h of removed) { const t = ref.inv.handles?.get(hx(h)); if (!t) { P(N_('Silinen {h} kaynakta varlık olarak görünmüyor'), { h: hx(h) }); continue; } exp[t] = (exp[t] || 0) - 1; }
+  for (const h of removed) { const t = ref.inv.handles?.get(hx(h)); if (!t) { P(N_('Silinen {h} kaynakta nesne olarak görünmüyor'), { h: hx(h) }); continue; } exp[t] = (exp[t] || 0) - 1; }
   for (const k of Object.keys(exp)) if (!exp[k]) delete exp[k];
   const delta = inventoryDelta(ref.inv, got.inv);
   const keys = new Set([...Object.keys(delta), ...Object.keys(exp)]);
@@ -145,7 +145,7 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
   const rm = new Set(removed.map(hx));
   for (const h of ref.inv.handles?.keys() || []) {
     if (rm.has(h)) { if (got.inv.handles?.has(h)) P(N_('Silinen {h} hâlâ okunuyor'), { h }); continue; }
-    if (!got.inv.handles?.has(h)) P(N_('Varlık kayboldu: {h}'), { h });
+    if (!got.inv.handles?.has(h)) P(N_('Nesne kayboldu: {h}'), { h });
   }
   for (const a of added) if (got.inv.handles?.get(hx(a.h)) !== a.type) P(N_('Eklenen {h} okunamadı'), { h: hx(a.h) });
   // varlık içerikleri
@@ -162,14 +162,14 @@ export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = 
     if (e.color != null || (e.colorName && String(e.colorName).trim())) P(N_('Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})'), { h: hx(a.h), got: e.color != null ? '#' + (e.color >>> 0).toString(16).padStart(6, '0') : e.colorName, exp: a.color ?? 256 });
   }
   const rest = (e) => entKey({ ...e, startPoint: undefined, endPoint: undefined });
-  for (const m of modified) { const a = ref.ents.get(hx(m.h)), b = got.ents.get(hx(m.h)); if (a && b && rest(a) !== rest(b) && !flaky(hx(m.h), a, b, rest, ['p1', 'p2'])) P(N_('Değiştirilen {h} varlığının uç noktaları dışındaki verisi de değişti'), { h: hx(m.h) }); }
+  for (const m of modified) { const a = ref.ents.get(hx(m.h)), b = got.ents.get(hx(m.h)); if (a && b && rest(a) !== rest(b) && !flaky(hx(m.h), a, b, rest, ['p1', 'p2'])) P(N_('Değiştirilen {h} nesnesinin uç noktaları dışındaki verisi de değişti'), { h: hx(m.h) }); }
   let diff = 0;
   for (const [h, e] of ref.ents) {
     if (touched.has(h) || rm.has(h)) continue;
     const o = got.ents.get(h);
-    if (!o || (entKey(o) !== entKey(e) && !flaky(h, e, o, entKey))) { if (diff++ < 5) P(N_('Düzenlenmeyen varlık değişti: {h}'), { h }); }
+    if (!o || (entKey(o) !== entKey(e) && !flaky(h, e, o, entKey))) { if (diff++ < 5) P(N_('Düzenlenmeyen nesne değişti: {h}'), { h }); }
   }
-  if (diff > 5) P(N_('… toplam {n} varlık değişti'), { n: diff });
+  if (diff > 5) P(N_('… toplam {n} nesne değişti'), { n: diff });
   return { ok: !problems.length, problems, delta, objects, unstable };
 }
 
@@ -186,7 +186,7 @@ export function verifyContainer(srcBytes, outBytes, session) {
   if (v === 'AC1015') {
     let pres;
     try { pres = comparePreservation(srcBytes, outBytes, { expectChanged: new Set(session.replace.keys()), expectRemoved: removed }); } catch (err) { P(N_('Yazılan DWG yeniden çözülemedi: {msg}'), { msg: err.message }); return { ok: false, problems }; }
-    if (!pres.ok) P(N_('Kap denetimi başarısız (CRC ya da beklenmeyen nesne değişikliği)'));
+    if (!pres.ok) P(N_('Dosya yapısı denetimi başarısız (CRC ya da beklenmeyen nesne değişikliği)'));
     const b = parseR2000(outBytes);
     for (const h of added) if (!b.objects.has(h)) P(N_('Eklenen {h} kapta yok'), { h: hx(h) });
     for (const h of removed) if (b.objects.has(h)) P(N_('Silinen {h} kapta duruyor'), { h: hx(h) });
@@ -197,7 +197,7 @@ export function verifyContainer(srcBytes, outBytes, session) {
     let s2;
     try { s2 = new InplaceR2010(outBytes); } catch (err) { P(N_('Yazılan DWG yeniden çözülemedi: {msg}'), { msg: err.message }); return { ok: false, problems }; }
     const d = s2.doc;
-    if (!(d.header.crcOk && d.pageMap.sumOk && d.sectionMap.sumOk && !d.pageSumBad && s2.mapCrcOk)) P(N_('Kap denetimi başarısız (sağlama ya da CRC)'));
+    if (!(d.header.crcOk && d.pageMap.sumOk && d.sectionMap.sumOk && !d.pageSumBad && s2.mapCrcOk)) P(N_('Dosya yapısı denetimi başarısız (sağlama toplamı ya da CRC tutmuyor)'));
     let preserved = 0;
     const s = session; const ob = s.objSec.data;
     for (const [h, at] of s.loc) {

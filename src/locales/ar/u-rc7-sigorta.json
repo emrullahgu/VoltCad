@@ -28,7 +28,7 @@
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "حدود المعيار غير منفصلة في منطقة الحمل الزائد",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: فئة الطاقة 3، {a} A²s على الأكثر عند Icn {Icn} A (EN 60898-1:2019 الملحق ZA)",
   "{dev}: girilen I²t verisi kullanıldı": "{dev}: استُخدمت بيانات I²t المدخلة",
-  "{dev}: sizin kapı tablonuz kullanıldı": "{dev}: استُخدم جدول البوابات الخاص بك",
+  "{dev}: sizin sınır noktası (gate) tablonuz kullanıldı": "{dev}: استُخدم جدول البوابات الخاص بك",
   "{dev}: aM sigortanın standart sınırları kullanılmaz": "{dev}: لا تُستخدم حدود المعيار لمصاهر aM",
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: لا توجد قيمة حدّية مؤكدة في المعيار للتيار {In} A (دون 16 A اختر جسم NH)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "القيم الحدّية للمعيار تثبت الانتقائية حتى {I}، وما فوقها تعذّر فحصه",

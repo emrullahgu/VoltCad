@@ -42,7 +42,7 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
     if (dbp) return dbp;
     dbp = needStorage().then(() => new Promise((res, rej) => {
       try {
-        if (!idb) throw new Error(t('IndexedDB kullanılamıyor'));
+        if (!idb) throw new Error(t('Bu bilgisayarda sürüm geçmişi saklanamıyor (tarayıcı deposu kapalı)'));
         const r = idb.open(name, HISTORY_DB_VERSION);
         r.onupgradeneeded = () => { for (const s of STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
         r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };
@@ -112,7 +112,7 @@ export async function decodeText(rec) {
   if (!rec) throw new Error(t('Boş kayıt'));
   if (rec.enc === 'none' || rec.enc == null) return String(rec.data ?? '');
   if (rec.enc === 'gzip') {
-    if (!canGzip()) throw new Error(t('Bu ortamda gzip açılamıyor'));
+    if (!canGzip()) throw new Error(t('Sıkıştırılmış sürüm bu tarayıcıda açılamıyor (gzip desteği yok)'));
     const bytes = rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data);
     return new TextDecoder().decode(await decompressLimited(bytes, 'gzip'));
   }

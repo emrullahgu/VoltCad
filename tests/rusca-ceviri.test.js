@@ -10,7 +10,7 @@ const all = Object.entries(groups).flatMap(([g, cat]) => Object.entries(cat).fil
 const having = (key, bad) => all.filter(([, k, s]) => key.test(k) && bad.test(s)).map(([g, k, s]) => `${g} | ${k} → ${s}`);
 
 test('denetimi geçemeyen bara kanalı "denetim yapılmadı" diye yazılmaz', () => {
-  assert.match(ru['Bara kanalı ({label}): denetim başarısız'], /не пройдена/);
+  assert.match(ru['Bara kanalı ({label}): uygun değil'], /не пройдена/);
   assert.deepEqual(having(/denetim başarısız/, /не выполн/), []);
 });
 

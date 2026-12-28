@@ -1,5 +1,5 @@
 {
   "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "R20 non inserito: resistenza del conduttore calcolata con ρ/S; il valore IEC 60228 è maggiore, quindi la portata reale è minore",
-  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (griglia) — numero di punto ricavato da un documento di ricerca, da verificare sul testo; §4.4 nell'edizione 2011",
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarasını standardın metninden doğrulayın; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (griglia) — verificare il numero di paragrafo nel testo della norma; §4.4 nell’edizione 2011",
   "VoltCAD örnek kural tablosu (doğrulanmamış)": "Tabella regole di esempio VoltCAD (non verificata)"
 }

@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "Raster folgt dem Fangabstand",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "Diese Option wird nicht unterstützt (das Raster ist immer adaptiv, Hauptlinie alle 5 Abstände)",
   "Geçersiz ızgara seçeneği: {s}": "Ungültige Rasteroption: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO – Modus eingeben [ON / OFF] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO – Modus eingeben [ON / OFF] <{v}>:",
   "AÇ": "EIN",
   "KAPAT": "AUS",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "ON oder OFF erwartet",

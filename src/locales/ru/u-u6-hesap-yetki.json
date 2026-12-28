@@ -48,7 +48,7 @@
   "Masaüstü": "Настольная версия",
   "Tarayıcı": "Браузер",
   "Giriş yapıldı: {plan}": "Выполнен вход: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "Сервер учётных записей не настроен (сборка сообщества).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "Сервер учётных записей не настроен (сборка сообщества).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "Хранилище сеанса браузера отключено; войти невозможно.",
   "Tarayıcıda giriş": "Вход в браузере",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "В системном браузере открыта страница входа VoltCAD. Завершите вход там; это окно закроется само.",

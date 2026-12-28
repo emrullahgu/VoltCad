@@ -115,7 +115,7 @@ test('bozuk varyant ve hatalar: eksik emitter, URL fotometri, ZIP değil, produc
   const ru = resolveVariant(U, 'v1');
   assert.equal(ru.photometry.text, null);
   assert.ok(ru.warnings.some((w) => w.includes('bağlantıyla')));
-  assert.throws(() => readGldf(strToU8('not zip')), /ZIP kabı değil/);
+  assert.throws(() => readGldf(strToU8('not zip')), /ZIP dosyası değil/);
   assert.throws(() => readGldf(zipSync({ 'a.txt': strToU8('x') })), /product\.xml bulunamadı/);
   assert.throws(() => parseProductXml('<Foo/>'), /Root/);
   assert.throws(() => parseProductXml('<Root><Header/></Root>'), /GeneralDefinitions/);

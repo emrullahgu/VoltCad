@@ -108,4 +108,4 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
 - Görünüm penceresinde merkez, genişlik, yükseklik, açık / kapalı, kilit, ölçek ve dönüş düzenlenir. Kırpılmış pencerenin merkezi ve boyutu, kilitli pencerenin ölçeği ve dönüşü değiştirilemez.
-- Saydamlık PDF'e **Saydamlığı çizdir** işaretliyken geçer: `PUBLISH` penceresinde başta açık, `PLOT` (Ctrl+P) penceresinde kapalıdır.
+- Saydamlık PDF'e **Saydamlığı yazdır** işaretliyken geçer: `PUBLISH` penceresinde başta açık, `PLOT` (Ctrl+P) penceresinde kapalıdır.

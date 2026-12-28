@@ -1,5 +1,5 @@
 {
   "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "لم يتم إدخال R20: حُسبت مقاومة الموصل من ρ/S؛ قيمة IEC 60228 أكبر، لذا تكون سعة حمل التيار الفعلية أقل",
-  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (الشبكة) — رقم البند مأخوذ من وثيقة بحثية ويجب التحقق منه في النص؛ في إصدار 2011 هو §4.4",
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarasını standardın metninden doğrulayın; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (الشبكة) — تحقّق من رقم البند في نص المواصفة؛ §4.4 في إصدار 2011",
   "VoltCAD örnek kural tablosu (doğrulanmamış)": "جدول قواعد نموذجي من VoltCAD (غير مُتحقَّق منه)"
 }

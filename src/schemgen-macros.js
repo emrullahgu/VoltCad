@@ -221,8 +221,8 @@ export function buildVfd() {
   d.wire([42, -85], [42, -90]);
   d.sym('VC_KLEMENS', 42, -95, { DT: '-T1', BN: 'DI1' });
   d.text('{$BASLIK}', 1, -110, 3);
-  d.text(tOut('Frekans dönüştürücü · {$P} · {$IN}'), 1, -115);
-  return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Frekans dönüştürücü'), start: 'vfd', desc: N_('Koruma şalteri, frekans dönüştürücü ve motor; çalıştırma rölesi (sürücünün çalıştırma girişini sürer) ve çalışıyor lambası (VoltCAD jenerik örnek).') });
+  d.text(tOut('Frekans çevirici · {$P} · {$IN}'), 1, -115);
+  return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Frekans dönüştürücü'), start: 'vfd', desc: N_('Koruma şalteri, frekans çevirici ve motor; çalıştırma rölesi (sürücünün çalıştırma girişini sürer) ve çalışıyor lambası (VoltCAD jenerik örnek).') });
 }
 
 /** Besleme devresinde açtırma elemanının kutba göre yeri: kutu ve kontak görüntüsü sayfa çerçevesi ile ilk kutup (x 12) arasına, kutbun başvuru yazısının üstüne ve altına sığar */

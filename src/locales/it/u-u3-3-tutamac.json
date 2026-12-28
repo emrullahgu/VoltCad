@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Colore del grip sotto il cursore (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Colore del contorno dei grip (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "I grip sono nascosti se la selezione contiene più oggetti di questo valore (0: nessun limite)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Grip multifunzionali (maschera di bit): 1 scorri le opzioni con Ctrl, 2 menu al passaggio del cursore",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Grip multifunzionali (maschera di bit): 1 scorri le opzioni con Ctrl, 2 menu al passaggio del cursore",
   "Tutamaç: esnet": "Grip: stira",
   "Tutamaç seçeneği uygulanamadı": "Impossibile applicare l'opzione del grip",
   "Esnetme noktasını belirtin": "Specificare il punto di stiramento",

@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Collaboration: update too large ({mb} MB)",
   "Ortak çalışma: ileti yükü ikili olmalı": "Collaboration: message payload must be binary",
   "Ortak çalışma: parola boş olamaz": "Collaboration: password cannot be empty",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "Collaboration: password mode requires a PBKDF2 iteration count",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "Collaboration: password mode requires a PBKDF2 iteration count",
   "Ortak çalışma: tutarsız parça": "Collaboration: inconsistent chunk",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "Collaboration: duplicate frame rejected",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "Collaboration: frame could not be authenticated (wrong key or modified data)",

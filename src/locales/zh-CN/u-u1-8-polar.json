@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "栅格跟随捕捉间距",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "不支持此选项（栅格始终为自适应，每 5 个间距显示一条主栅格线）",
   "Geçersiz ızgara seçeneği: {s}": "无效的栅格选项：{s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — 输入模式 [开 (ON) / 关 (OFF)] <{v}>：",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — 输入模式 [开 (ON) / 关 (OFF)] <{v}>：",
   "AÇ": "开",
   "KAPAT": "关",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "需要开 (ON) 或关 (OFF)",

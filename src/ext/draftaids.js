@@ -96,7 +96,7 @@ async function gridCmd(ed) {
 
 /** ORTHO: [AÇ (ON)/KAPAT (OFF)] — açılınca Polar kapanır (ORTHOMODE) */
 async function orthoCmd(ed) {
-  const s = await ask(ed, t('ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:', { v: ed.ortho ? t('AÇ') : t('KAPAT') }));
+  const s = await ask(ed, t('ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:', { v: ed.ortho ? t('AÇ') : t('KAPAT') }));
   if (s == null || !String(s).trim()) return;
   const on = parseOnOff(s);
   if (on == null) { ed.app.message(t('AÇ (ON) ya da KAPAT (OFF) bekleniyordu'), true); return; }

@@ -55,7 +55,7 @@ function menu(items, x, y, focus) {
     blocks ? '-' : null,
     blocks ? { label: t('Araç paletine ekle'), run: () => addBlockTools(src.doc, names) } : null,
     blocks ? { label: one && C.isFav(names[0], src) ? t('Sık kullanılanlardan çıkar') : t('Sık kullanılanlara ekle'), run: () => { for (const n of names) if (one || !C.isFav(n, src)) C.toggleFav(n, src); refresh(); } } : null,
-    kind === 'layers' && isCur() && one ? { label: t('Geçerli yap'), run: () => { const L = C.modelDoc().layers.get(names[0]); if (L?.frozen) { C.say(t('Donuk katman geçerli yapılamaz: {name}', { name: names[0] }), true); return; } pickCurrent(H().editor, 'currentLayer', names[0]); H().renderLayers?.(); } } : null,
+    kind === 'layers' && isCur() && one ? { label: t('Geçerli yap'), run: () => { const L = C.modelDoc().layers.get(names[0]); if (L?.frozen) { C.say(t('Dondurulmuş katman geçerli yapılamaz: {name}', { name: names[0] }), true); return; } pickCurrent(H().editor, 'currentLayer', names[0]); H().renderLayers?.(); } } : null,
   ].filter(Boolean), { title: one ? names[0] : tn('{n} tanım', names.length), focus });
 }
 async function redefine(names) {

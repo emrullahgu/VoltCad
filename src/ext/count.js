@@ -218,7 +218,7 @@ function renderPalette(el) {
     chk('states', t('Dinamik blok durumları ayrı satır'), t('Görünürlük durumlu bloklarda her durum ayrı satırda')),
     chk('byLayer', t('Katmana göre ayır'), t('Aynı blok farklı katmanlarda ayrı satır')),
     chk('duplicates', t('Üst üste binen kopyaları işaretle'), t('Aynı konum, açı ve ölçekteki aynı blok')),
-    chk('exploded', t('Patlatılmış sembolleri ara'), t('Blok geometrisinin INSERT olmadan (X ile parçalanmış) bulunduğu yerler')),
+    chk('exploded', t('Parçalanmış sembolleri ara'), t('Blok geometrisinin INSERT olmadan (X ile parçalanmış) bulunduğu yerler')),
     h('div', { class: 'prop-grid', style: 'margin-top:6px' }, h('label', {}, t('Öznitelikle grupla')), attrIn),
     tagBtns.length ? h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:4px' }, ...tagBtns) : null);
 
@@ -231,7 +231,7 @@ function renderPalette(el) {
     const rows = r.rows.filter((x) => matchesShown(q, `${x.label} ${x.name} ${Object.values(x.attrs).join(' ')} ${x.layer}`, countText(x)));
     table.replaceChildren(head);
     for (const x of rows) {
-      const warn = [x.dup ? t('{n} üst üste kopya', { n: x.dup }) : '', x.exploded ? t('{n} patlatılmış olabilir', { n: x.exploded }) : ''].filter(Boolean).join(', ');
+      const warn = [x.dup ? t('{n} üst üste kopya', { n: x.dup }) : '', x.exploded ? t('{n} parçalanmış olabilir', { n: x.exploded }) : ''].filter(Boolean).join(', ');
       const tr = h('tr', {
         title: t('{name}{state}\nÜst düzey: {top} · iç içe: {nested}\nKatman: {layers}\nTıkla: vurgula + seç · Çift tıkla: yakınlaş', { name: x.name, state: x.state ? t(' · durum: {state}', { state: stateText(x.name, x.state) }) : '', top: fmtCount(x.top), nested: fmtCount(x.nested), layers: [...x.layers].join(', ') }),
         style: S.hl === x.key ? 'background:var(--bg3)' : null,
@@ -245,7 +245,7 @@ function renderPalette(el) {
       h('td', { title: warn, style: 'color:var(--danger)' }, warn ? '⚠' : ''));
       table.append(tr);
     }
-    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: String(3 + o.attrs.length + (o.byLayer ? 1 : 0)), class: 'muted' }, r.rows.length ? t('Süzgeçle eşleşen satır yok') : t('Kapsamda blok yok'))));
+    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: String(3 + o.attrs.length + (o.byLayer ? 1 : 0)), class: 'muted' }, r.rows.length ? t('Filtreyle eşleşen satır yok') : t('Kapsamda blok yok'))));
     const sub = rows.reduce((s, x) => s + x.count, 0);
     filtNote.textContent = q ? t('süzülen: {n} ({rows} satır)', { n: fmtCount(sub), rows: rows.length }) : '';
     clearF.style.display = q ? '' : 'none';
@@ -271,7 +271,7 @@ function renderPalette(el) {
 function renderIssues(h, r, doc, el) {
   const I = r.issues;
   const nDup = I.duplicates.reduce((s, g) => s + g.extra, 0);
-  if (!I.duplicates.length && !I.exploded.length && !I.missing.length && !I.explodedTruncated) return h('p', { class: 'note' }, t('Olası hata bulunmadı (üst üste kopya, patlatılmış sembol, tanımsız blok).'));
+  if (!I.duplicates.length && !I.exploded.length && !I.missing.length && !I.explodedTruncated) return h('p', { class: 'note' }, t('Olası hata bulunmadı (üst üste kopya, parçalanmış sembol, tanımsız blok).'));
   const H = getHost();
   const list = h('div', { class: 'find-results' });
   const item = (text, sub, onclick, extra = null) => list.append(h('div', { class: 'row', style: 'gap:4px;align-items:center' },
@@ -282,15 +282,15 @@ function renderIssues(h, r, doc, el) {
       g.ids.length > 1 ? h('button', { class: 'btn small', type: 'button', title: t('İlki dışındaki kopyaları seç (Del ile silebilirsiniz)'), onclick: () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids.slice(1)); } }, t('Fazlayı seç')) : null);
   }
   for (const g of I.exploded.slice(0, 200)) {
-    item(`⚠ ${countText(g)}`, t('patlatılmış olabilir {at} · {n} nesne', { at: at(g.pt), n: g.ids.length }), () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids); zoomPts([g.pt]); },
+    item(`⚠ ${countText(g)}`, t('parçalanmış olabilir {at} · {n} nesne', { at: at(g.pt), n: g.ids.length }), () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids); zoomPts([g.pt]); },
       h('button', { class: 'btn small', type: 'button', title: t('Bu nesneleri silip yerine aynı konum/açı/ölçekte blok ekler (geri alınabilir)'), onclick: () => { reblock(doc, g); } }, t('Bloğa çevir')));
   }
   for (const m of I.missing) item(`⚠ ${blockText(m.name)} × ${fmtCount(m.count)}`, t('blok tanımı yok'), () => { selectIds(m.ids); });
   return h('details', { open: S.issuesOpen, ontoggle: (e) => { S.issuesOpen = e.target.open; } },
-    h('summary', { class: 'section-title', style: 'cursor:pointer' }, t('Olası hatalar — {list}', { list: [nDup && t('{n} kopya', { n: nDup }), I.exploded.length && t('{n} patlatılmış', { n: I.exploded.length }), I.missing.length && t('{n} tanımsız', { n: I.missing.length })].filter(Boolean).join(', ') || '—' })),
+    h('summary', { class: 'section-title', style: 'cursor:pointer' }, t('Olası hatalar — {list}', { list: [nDup && t('{n} kopya', { n: nDup }), I.exploded.length && t('{n} parçalanmış', { n: I.exploded.length }), I.missing.length && t('{n} tanımsız', { n: I.missing.length })].filter(Boolean).join(', ') || '—' })),
     list,
-    I.explodedTruncated ? h('p', { class: 'note' }, t('Patlatılmış sembol araması süre sınırına ulaştı; kapsamı daraltın (pencere/sınır).')) : null,
-    h('p', { class: 'note' }, t('Patlatılmış sembol: çizimde aynı ölçekte eklenmiş bir bloğun geometrisi INSERT olmadan (parçalanmış) bulunduğunda işaretlenir.')));
+    I.explodedTruncated ? h('p', { class: 'note' }, t('Parçalanmış sembol araması süre sınırına ulaştı; kapsamı daraltın (pencere/sınır).')) : null,
+    h('p', { class: 'note' }, t('Parçalanmış sembol: çizimde aynı ölçekte eklenmiş bir bloğun geometrisi INSERT olmadan (parçalanmış) bulunduğunda işaretlenir.')));
 }
 
 /** Patlatılmış sembolü bloğa çevirir: nesneler silinir, aynı dönüşümle INSERT eklenir (tek geri al adımı) */

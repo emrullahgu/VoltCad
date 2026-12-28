@@ -67,7 +67,7 @@
     "other": "{n} finestre"
   },
   "Çizime ekle": "Aggiungi al disegno",
-  "Donuk katman geçerli yapılamaz: {name}": "Un layer congelato non può essere reso corrente: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "Un layer congelato non può essere reso corrente: {name}",
   "{n} tanım": {
     "one": "{n} definizione",
     "many": "{n} definizioni",
@@ -128,7 +128,7 @@
   "Geçerli: {name}": "Corrente: {name}",
   "Kapalı: aç": "Disattivato: attiva",
   "Açık: kapat": "Attivato: disattiva",
-  "Donuk: çöz": "Congelato: scongela",
+  "Dondurulmuş: çöz": "Congelato: scongela",
   "Çözük: dondur": "Scongelato: congela",
   "Kilitli: kilidi aç": "Bloccato: sblocca",
   "Kilitsiz: kilitle": "Sbloccato: blocca",
@@ -161,7 +161,7 @@
   },
   "Sütunları varsayılana döndür": "Ripristina colonne predefinite",
   "Katmanları buraya sürükleyerek gruba ekleyin": "Trascinare qui i layer per aggiungerli al gruppo",
-  "Süzgeç ağacı": "Struttura dei filtri",
+  "Filtre ağacı": "Struttura dei filtri",
   "Yeni katman (Alt+N)": "Nuovo layer (Alt+N)",
   "Katmanı sil (Alt+D)": "Elimina layer (Alt+D)",
   "Geçerli yap (Alt+C)": "Imposta corrente (Alt+C)",
@@ -194,11 +194,11 @@
   "Araç paletinden bir tarama öğesi seçin": "Scegliere un elemento tratteggio dalla tavolozza strumenti",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "TRATTEGGIO {pattern} — fare clic all'interno dell'area da tratteggiare (Invio: termina)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "Il layer \"{name}\" contiene oggetti; usare LAYDEL per eliminarlo o LAYMRG per spostarli.",
-  "Sonsuz çizgi": "Linea di costruzione",
+  "Yapı çizgisi": "Linea di costruzione",
   "Paragraf yazı": "Testo multilinea",
   "desensiz tarama öğesi atlandı": "elemento tratteggio senza modello ignorato",
   "Elektrik sembolleri": "Simboli elettrici",
   "Semboller": "Simboli",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "Impossibile ridefinire \"{name}\": un blocco nidificato nel disegno lo contiene (riferimento circolare)",
-  "sayfa\u0004Çizdirme": "Stampa"
+  "sayfa\u0004Yazdırma": "Stampa"
 }

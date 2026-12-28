@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "単線結線図シート「{name}」は古くなっています: 記載の容量、ケーブルまたは短絡値がプロジェクトと異なります",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "単線結線図シート「{key}」の運用モードはもう存在しません",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "メッシュ接地: 図面の注記が古い結果を示しています（現在 Rg = {Rg} Ω、Em = {Em} V）",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "メッシュ接地: 許容接触電圧（UTp）を決定できず、規程による確認は行われていません",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "メッシュ接地: 許容接触電圧（UTp）を決定できず、規程への適合を確認できませんでした",
   "Ik maks yenile ({Ik} kA)": "Ik 最大を更新（{Ik} kA）",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "無効電力量の限度を確認できませんでした: {n} 期間で検針値が欠けています。",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "変圧器の熱劣化は確認できません: 変圧器の負荷が不明です（架空のサンプルプロファイル）",

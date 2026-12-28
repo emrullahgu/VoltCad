@@ -71,7 +71,7 @@
     "other": "{n} rzutni"
   },
   "Çizime ekle": "Dodaj do rysunku",
-  "Donuk katman geçerli yapılamaz: {name}": "Zamrożonej warstwy nie można ustawić jako bieżącej: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "Zamrożonej warstwy nie można ustawić jako bieżącej: {name}",
   "{n} tanım": {
     "one": "{n} definicja",
     "few": "{n} definicje",
@@ -139,7 +139,7 @@
   "Geçerli: {name}": "Bieżąca: {name}",
   "Kapalı: aç": "Wyłączona: włącz",
   "Açık: kapat": "Włączona: wyłącz",
-  "Donuk: çöz": "Zamrożona: odmroź",
+  "Dondurulmuş: çöz": "Zamrożona: odmroź",
   "Çözük: dondur": "Odmrożona: zamroź",
   "Kilitli: kilidi aç": "Zablokowana: odblokuj",
   "Kilitsiz: kilitle": "Odblokowana: zablokuj",
@@ -173,7 +173,7 @@
   },
   "Sütunları varsayılana döndür": "Przywróć domyślne kolumny",
   "Katmanları buraya sürükleyerek gruba ekleyin": "Przeciągnij tutaj warstwy, aby dodać je do grupy",
-  "Süzgeç ağacı": "Drzewo filtrów",
+  "Filtre ağacı": "Drzewo filtrów",
   "Yeni katman (Alt+N)": "Nowa warstwa (Alt+N)",
   "Katmanı sil (Alt+D)": "Usuń warstwę (Alt+D)",
   "Geçerli yap (Alt+C)": "Ustaw jako bieżącą (Alt+C)",
@@ -207,11 +207,11 @@
   "Araç paletinden bir tarama öğesi seçin": "Wybierz element kreskowania z palety narzędzi",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "KRESKOWANIE {pattern} — kliknij wewnątrz obszaru do zakreskowania (Enter: zakończ)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "Warstwa „{name}” zawiera obiekty; użyj LAYDEL, aby ją usunąć, lub LAYMRG, aby je przenieść.",
-  "Sonsuz çizgi": "Linia konstrukcyjna",
+  "Yapı çizgisi": "Linia konstrukcyjna",
   "Paragraf yazı": "Tekst akapitowy",
   "desensiz tarama öğesi atlandı": "pominięto element kreskowania bez wzoru",
   "Elektrik sembolleri": "Symbole elektryczne",
   "Semboller": "Symbole",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "Nie można przedefiniować „{name}”: zawiera go blok zagnieżdżony w rysunku (odwołanie cykliczne)",
-  "sayfa\u0004Çizdirme": "Kreślenie"
+  "sayfa\u0004Yazdırma": "Kreślenie"
 }

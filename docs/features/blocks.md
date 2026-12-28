@@ -29,7 +29,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 
 | Komut | İş |
 |---|---|
-| `-INSERT` | Ad (`?` listeler, `*ad` parçalayarak ekler), ekleme noktası; seçenekler Taban noktası / Ölçek / X / Y / Z / Döndür; sonra ölçek (köşe ile de), açı ve öznitelikler |
+| `-INSERT` | Ad (`?` listeler, `*ad` parçalayarak ekler), ekleme noktası; seçenekler Baz noktası / Ölçek / X / Y / Z / Döndür; sonra ölçek (köşe ile de), açı ve öznitelikler |
 | `MINSERT` | Aynı sorular, ardından satır / sütun sayısı ve aralığı (birim hücre iki köşeyle verilebilir). Öznitelikler her hücrede görünür; `ad=dosya` burada da çalışır |
 | `-BLOCK` | Ad (`?` listeler), var olan ada yeniden tanımlama sorusu, taban noktası, nesneler |
 | `BASE` | Çizimin ekleme taban noktası (`INSBASE`); dış referans olarak eklenince kullanılır |
@@ -42,7 +42,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 
 | Komut | İş |
 |---|---|
-| `INSERTFILE` (`DOSYAEKLE`) | DWG / DXF / VCAD dosyasının **tamamını** tek blok olarak ekler. Taban noktası dosyanın `BASE` noktası, birimi dosyanın birimidir; bloğun adı dosya adıdır. Ad çizimde varsa *Yeniden tanımla* / *Çizimdeki tanımı kullan* / *Vazgeç* sorulur. INSERT penceresindeki *Dosyadan ekle…* ve `-INSERT` içindeki `ad=dosya`, `ad=` ya da dosya yolu aynı işi yapar (yol doğrudan okunamazsa dosya penceresi açılır). Tanım ve ekleme tek geri alma adımıdır |
+| `INSERTFILE` (`DOSYAEKLE`) | DWG / DXF / VCAD dosyasının **tamamını** tek blok olarak ekler. Baz noktası dosyanın `BASE` noktası, birimi dosyanın birimidir; bloğun adı dosya adıdır. Ad çizimde varsa *Yeniden tanımla* / *Çizimdeki tanımı kullan* / *Vazgeç* sorulur. INSERT penceresindeki *Dosyadan ekle…* ve `-INSERT` içindeki `ad=dosya`, `ad=` ya da dosya yolu aynı işi yapar (yol doğrudan okunamazsa dosya penceresi açılır). Tanım ve ekleme tek geri alma adımıdır |
 | `BLOCKREPLACE` (`BLOKDEGISTIR`) | Bir bloğun eklemelerini başka blokla değiştirir: konum, ölçek, açı, katman ve aynı etiketli öznitelik değerleri kalır. Tesisat sembolünde güç (GUC) de eski sembolden taşınır ve bu bildirilir: yeni armatürün gücü farklıysa GUC'u güncelleyin. *Tümü* modeli, paftaları ve öteki blokların içini kapsar; döngü kuracak iç ekleme atlanır, kilitli katmandaki eklemeler ve parametresi değişmiş dinamik blok örnekleri değişmez, sayıları bildirilir. Tesisat sembolü başka bir tesisat sembolüne çevrilince PANO / DEVRE / GUC taşınır (güç değişmez; yeni armatürün gücü farklıysa güncelleyin). Yeni blokta karşılığı olmayan dolu öznitelikler bildirilir. Pano cetvelindeki kendiliğinden yazılmış devre açıklaması da aynı adımda yeni sembole göre yenilenir; elle yazılan açıklama ve güç (GUC) değişmez. |
 | `XPLODE` | Parçalarken renk, katman, çizgi tipi verir (birlikte ya da nesne nesne) |
 | `NCOPY` | Bloktaki ya da dış referanstaki (iç içe dahil) tek nesneleri kopyalar; dış referansın `XR\|KATMAN` adı `KATMAN` olarak bağlanır |
@@ -85,7 +85,7 @@ Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazıl�
 ## -BLOCK ve -INSERT (kutusuz)
 
 `-BLOCK` (`-B`): ad ya da `?` → (varsa) yeniden tanımlansın mı `<Hayır>` → taban noktası (Z'si de alınır) → nesneler. Nesneler AutoCAD'deki gibi çizimden kalkar. Kendini içeren tanım reddedilir.
-`-INSERT` (`-I`): ad `<son>` → nokta (`x,y,z` yazılabilir) ya da [Taban noktası/Ölçek/X/Y/Z/Döndürme] → X ölçeği ya da karşı köşe → Y ölçeği → açı → öznitelikler. `*ad` patlatılmış ekler. Kod: `src/ext/blockcmds.js`.
+`-INSERT` (`-I`): ad `<son>` → nokta (`x,y,z` yazılabilir) ya da [Baz noktası/Ölçek/X/Y/Z/Döndürme] → X ölçeği ya da karşı köşe → Y ölçeği → açı → öznitelikler. `*ad` patlatılmış ekler. Kod: `src/ext/blockcmds.js`.
 
 ## ATTDEF
 

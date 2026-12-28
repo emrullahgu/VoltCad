@@ -345,7 +345,7 @@ export function sliceMesh(m, n, c) {
   n = n.map((v) => v / nl); c /= nl;
   if (!checkClosed(m).closed) { // T-kavşaklı (ör. dışarıdan gelen) ağ önce onarılır; gerçekten açık yüzey bölünemez
     m = healMesh(m);
-    if (!checkClosed(m).closed) throw new Error(N_('Katı su geçirmez değil (açık yüzey); işlem yapılamadı'));
+    if (!checkClosed(m).closed) throw new Error(N_('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı'));
   }
   const bb = meshBBox(m);
   if (!bb) return { pos: null, neg: null };

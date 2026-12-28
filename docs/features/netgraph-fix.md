@@ -24,7 +24,7 @@ Komut adları değişmedi: `ETKI` / `IMPACT`, `SALTERIAC` / `BREAKEROPEN`, `SALT
 - **Önce:** Yük sembolü, ekleme noktasında köşesi olan her güzergâha bağlanıyordu.
 - **Sorun:** DEVRE komutu (`electrical.js` `routePoints`, dik yönlendirme) L köşesini `[b.x, a.y]` noktasına koyar.
   Aydınlatma ızgarasında bu köşe komşu devrenin spotuna denk gelir. İki devre tek nette birleşiyor, yanlış bir
-  "sürücü çakışması" hatası çıkıyor ve net devresiz kalıyordu.
+  "devre çakışması" hatası çıkıyor ve net devresiz kalıyordu.
 - **Şimdi:** `PANO`+`DEVRE` öznitelikli sembol, farklı devre etiketli güzergâhla birleştirilmez. Bu, güzergâh uçları
   için zaten uygulanan ortak koridor kuralının sembollere uygulanmasıdır.
 - Özniteliksiz semboller için kural değişmedi.
@@ -58,6 +58,6 @@ Komut adları değişmedi: `ETKI` / `IMPACT`, `SALTERIAC` / `BREAKEROPEN`, `SALT
 ## Sınırlar
 - Buat / sayaç listesi sabittir: `VC_BUAT`, `VC_SAYAC`. Başka bir ek kutusu bloğu kullanılıyorsa `PANO` özniteliği boş
   bırakılmalıdır.
-- Özniteliksiz bir sembol iki farklı devrenin köşesine aynı anda denk gelirse iki devre birleşir ve sürücü çakışması
+- Özniteliksiz bir sembol iki farklı devrenin köşesine aynı anda denk gelirse iki devre birleşir ve devre çakışması
   raporlanır. Bu gerçek bir belirsizliktir; sembole `PANO` / `DEVRE` yazılmalıdır.
 - Proje imzası alan sırasına duyarlıdır. Yalnız sıralama değişse de grafik yeniden kurulur; bu zararsızdır.

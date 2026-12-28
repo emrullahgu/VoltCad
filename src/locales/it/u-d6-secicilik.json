@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolleranze dello sganciatore elettronico assunte (dati del produttore)",
   "Seçici olmayan çiftler": "Coppie non selettive",
   "Kısmen seçici çiftler": "Coppie parzialmente selettive",
-  "Seçiciliği değerlendirilemeyen çiftler": "Coppie la cui selettività non è valutabile",
+  "Seçiciliği kontrol edilemeyen çiftler": "Coppie la cui selettività non è valutabile",
   "Tam seçici, ama kabuller doğrulanacak": "Selettività totale, ma ipotesi da confermare",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Regolazione Ii non inserita: {kabul}. Inserire la regolazione reale dell'interruttore; può coincidere con il valore assunto",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (curva {curve}: limite superiore tipico del costruttore {m}·In, confermare con i dati del costruttore)",

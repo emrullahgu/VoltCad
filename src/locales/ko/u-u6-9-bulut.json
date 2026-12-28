@@ -124,7 +124,7 @@
   "Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.": "참고: 제거된 구성원은 제거되기 전에 다운로드한 사본을 보관할 수 있습니다. 기밀 프로젝트의 경우 새 폴더를 만들어 프로젝트를 옮기십시오.",
   "Oluşturma": "만든 날짜",
   "Onay sözcüğü eşleşmiyor.": "확인 단어가 일치하지 않습니다.",
-  "Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.": "세션이 만료되었거나 액세스 토큰이 유효하지 않습니다. 다시 로그인하십시오.",
+  "Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.": "세션이 만료되었거나 액세스 토큰이 유효하지 않습니다. 다시 로그인하십시오.",
   "Parola": "암호",
   "Parola (yeniden)": "암호(다시 입력)",
   "Parola en az 10 karakter olmalı.": "암호는 10자 이상이어야 합니다.",

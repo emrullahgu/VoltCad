@@ -44,7 +44,7 @@
   "liste": "список",
   "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: не удалось определить идентификатор проекта; разрешение на изображение не запрошено, изображение не создано.",
   "wcmatch kalıbı": "шаблон wcmatch",
-  "ssget süzgeç kalıbı": "шаблон фильтра ssget",
+  "ssget filtre kalıbı": "шаблон фильтра ssget",
   "render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.": "render_view: вложения изображений пока не поддерживаются (подключение к поставщику не передаёт изображения); изображение не создано. Продолжайте с текстовыми инструментами.",
   "Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.": "Пока недоступно: подключение к поставщику не передаёт вложения изображений. Изображение не создаётся, разрешение не запрашивается и никакие изображения не отправляются."
 }

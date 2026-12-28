@@ -22,10 +22,10 @@ test('ters anlam: alt iletken yalıtkan değildir, eşzamanlılık (≤ 1) tersi
 });
 
 test('yazılacak sözcük programın kabul ettiği sözcüktür', () => {
-  const hint = ko['Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
+  const hint = ko['Filtre: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
   assert.equal(words.length, 2);
   assert.deepEqual(words.map((w) => ['', 'x'].map((t) => compileFilter(w)(t, t))), [[true, false], [false, true]]);
-  for (const [, s] of all.filter(([k]) => /Süzgeç: metin, =tam/.test(k))) assert.match(s, /\(bos\)/);
+  for (const [, s] of all.filter(([k]) => /Filtre: metin, =tam/.test(k))) assert.match(s, /\(bos\)/);
   const { rows } = parseSelectivityTable(`${/[a-z]+\/[a-z]+/.exec(ko['Tablo biçimi tanınmadı (up/down sütunları ya da matris başlığı gerekli)'])?.[0].replace('/', ';')};Is_kA\nQ1;Q2;5`);
   assert.deepEqual([rows[0].up, rows[0].down], ['Q1', 'Q2']);
   assert.match(ko['{cable}: damarlar belirlenemedi — tip ("5G1,5") ya da DAMARLAR girin'], /DAMARLAR/);

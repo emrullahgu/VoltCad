@@ -13,7 +13,7 @@ try { if (globalThis.localStorage?.getItem(PREF) === '0') patchOptions.enabled =
 
 registerSysvar('DXFPATCH', {
   init: patchOptions.enabled ? 1 : 0, type: 'int',
-  desc: t('DXF\'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)'),
+  desc: t('DXF\'ten açılan çizimi DXF olarak kaydederken: 1 kaynak dosyada yalnız değişenleri yaz (değişmeyen her şey aynen kalır), 0 dosyayı baştan yaz'),
   normalize: (v) => { const n = Math.round(Number(v)); if (n !== 0 && n !== 1) throw new Error(t('DXFPATCH 0 ya da 1 olmalı')); return n; },
   onChange: (v) => { patchOptions.enabled = !!v; try { globalThis.localStorage?.setItem(PREF, v ? '1' : '0'); } catch { /* yok say */ } },
 });
@@ -41,7 +41,7 @@ registerNativeHook({ key: 'dxfpatch', save: () => undefined, load: (doc) => { do
 
 const REASONS = () => ({
   parse: t('kaynak dosya yeniden okunamadı'), version: t('kaynak sürüm R2000 öncesi'), layouts: t('paftalar eklendi, silindi ya da yeniden adlandırıldı'),
-  sections: t('kaynakta gerekli bölümler yok'), error: t('yama sırasında hata'), fresh: t('yazılan içerik denetim için okunamadı'),
+  sections: t('kaynakta gerekli bölümler yok'), error: t('dosyadaki değişiklikler işlenirken hata oluştu'), fresh: t('yazılan içerik denetim için okunamadı'),
 });
 
 /** Son yama raporu → kullanıcı iletisi (yoksa null) */
@@ -55,9 +55,9 @@ export function patchMessage(r = lastPatchReport) {
   const n = (r.notWritten || 0) + (r.vpChanged || 0);
   if (n) out.push(tn('{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.', n, { n, vp: r.vpChanged || 0 }));
   const k = r.tabNotWritten || 0;
-  if (k) out.push(tn('DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.', k, { n: k }));
+  if (k) out.push(tn('DXF kaydı: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.', k, { n: k }));
   const s = r.keptSymbols || [];
-  if (s.length) out.push(tn('DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.', s.length, { n: s.length, list: s.slice(0, 5).join(', ') + (s.length > 5 ? '…' : '') }));
+  if (s.length) out.push(tn('DXF kaydı: {n} tanım silinmedi, çünkü kaynak dosyadan aynen korunan nesneler bunları kullanıyor: {list}.', s.length, { n: s.length, list: s.slice(0, 5).join(', ') + (s.length > 5 ? '…' : '') }));
   return out.length ? out.join(' ') : null;
 }
 

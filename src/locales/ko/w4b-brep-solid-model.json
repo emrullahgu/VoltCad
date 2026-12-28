@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "other": " — 경고: 솔리드 {n}개의 정밀 B-rep 데이터가 삭제되었습니다(메시 불리언). 결과는 메시 솔리드입니다. 정밀 연산에는 B-rep 모듈을 사용하십시오: OCCT 명령."
   },
   "OCCT ölçümü": "OCCT 측정",

@@ -337,12 +337,12 @@ test('Çekirdek istemcisi: Node\'da satır içi; sahte işçiyle protokol, hata 
   near(c.volume, 4, 1e-12);
   assert.equal(K.mode, 'inline'); assert.ok(EchoWorker.last.dead);
   K.terminate();
-  await assert.rejects(K.run('info'), /kapatıldı/);
+  await assert.rejects(K.run('info'), /durduruldu/);
   // kurulamayan işçi → satır içi; zaman aşımı
   const K2 = createKernel({ WorkerImpl: class { constructor() { throw new Error('yok'); } } });
   assert.equal(K2.mode, 'inline');
   const K3 = createKernel({ WorkerImpl: class { postMessage() {} terminate() {} }, timeout: 20 });
-  await assert.rejects(K3.run('info'), /zaman aşımı/);
+  await assert.rejects(K3.run('info'), /içinde bitmedi/);
   K3.terminate();
 });
 
@@ -390,7 +390,7 @@ test('VSOLID varlığı: UID, sınır kutusu, plan çizimi (registerEntityTess),
   assert.equal(doc.items.get(id).e._xf, undefined);
   const info = solidInfo(doc.items.get(id).e);
   near(info.volume, 6, 1e-12); assert.equal(info.tris, 12); assert.ok(info.closed);
-  assert.match(solidMassProps(doc, [id]), /Hacim: 6\b[\s\S]*su geçirmez: evet/);
+  assert.match(solidMassProps(doc, [id]), /Hacim: 6\b[\s\S]*kapalı hacim: evet/);
   assert.equal(solidMassProps(doc, []), null);
 });
 

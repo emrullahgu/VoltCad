@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "La grille suit l’espacement d’accrochage",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "Cette option n’est pas prise en charge (la grille est toujours adaptative, ligne principale tous les 5 espacements)",
   "Geçersiz ızgara seçeneği: {s}": "Option de grille non valide : {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Entrez le mode [ON / OFF] <{v}> :",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Entrez le mode [ON / OFF] <{v}> :",
   "AÇ": "ON",
   "KAPAT": "OFF",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "ON ou OFF attendu",

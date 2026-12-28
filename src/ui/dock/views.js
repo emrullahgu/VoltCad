@@ -58,7 +58,7 @@ export function renderModules(box, o) {
     box._mark = () => {
       for (const r of box.querySelectorAll('.dk-mod-row')) {
         if (r.classList.contains('cmd')) continue;
-        const [b, star] = r.children, id = b.dataset.pid, pin = box._o.isPinned(id), lb = pin ? t('Raydan kaldır') : t('Raya sabitle');
+        const [b, star] = r.children, id = b.dataset.pid, pin = box._o.isPinned(id), lb = pin ? t('Kenar çubuğundan kaldır') : t('Kenar çubuğuna sabitle');
         r.classList.toggle('on', box._o.isOpen(id));
         if (!star) continue;
         star.classList.toggle('on', pin); star.title = lb;

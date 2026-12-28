@@ -102,7 +102,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 
 ### Yükleme ve yeniden yükleme
 - İçerik dosyanın model alanıdır. Kâğıt alanı ve VIEWPORT alınmaz.
-- Taban noktası dosyanın `$INSBASE` değeridir; iç içe referansta ve yeniden yüklemede de dosyadan alınır. Okunamazsa önceki değer, o da yoksa 0,0 kullanılır.
+- Baz noktası dosyanın `$INSBASE` değeridir; iç içe referansta ve yeniden yüklemede de dosyadan alınır. Okunamazsa önceki değer, o da yoksa 0,0 kullanılır.
 - Yeniden yüklemede eski bağımlı bloklar atılır, yenileri kurulur. Dosyadan kalkan bağımlı katmanlar ana çizimde kullanılmıyorsa silinir.
 - Üst referans yeniden yüklenince iç içe dosyaları da yeniden okunur; okunamayan iç içe dosyanın bellekteki içeriği kalır. Üst dosyadan çıkarılmış iç içe referans çizimden de kalkar. Üst dosyada iç içe referansın yolu değişmişse yeni yoldaki dosya yüklenir; o dosya bulunamazsa eskisi yerine geçmez, durum "Bulunamadı" olur.
 - `VISRETAIN`:
@@ -169,7 +169,7 @@ Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı 
 - `NUM_PREFIX`: yalnız çakışmada `$N$X` olur.
 - Anonim bloklar (`*D`, `*U`…) yeni bir benzersiz anonim ad alır.
 
-Ana çizimde bağımlı katmanda kalmış nesneler de (ör. patlatılmış referans) yeni adlara taşınır.
+Ana çizimde bağımlı katmanda kalmış nesneler de (ör. parçalanmış referans) yeni adlara taşınır.
 
 Tüm işlemler (XATTACH, yeniden yükleme, boşaltma, ayırma, bağlama, yol ve tür değişikliği) **tek geri al adımıdır**. İşlemden önceki ve sonraki tablo kopyaları karşılaştırılır; geri al / yinele **yalnız işlemin dokunduğu** blokları, katmanları ve pafta listelerini geri yazar, etkilenen eklemeler yeniden çizilir. Böylece işlemden sonra geri al kaydı olmadan yapılan blok değişiklikleri (BLOCK komutu, sembol ekleme) ve katman özellik değişiklikleri (renk, aç/kapa, dondur) geri al / yinele sırasında silinmez. Yeniden eklenen blok/katmanların tablodaki sırası korunur.
 

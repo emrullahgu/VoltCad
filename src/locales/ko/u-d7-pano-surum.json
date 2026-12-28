@@ -17,7 +17,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "같은 이름의 분전반이 여러 개 있음: 먼저 이름을 바꾸십시오",
   "Panolar ({n})": "분전반 ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "값: 이 프로젝트 → 상대 사본. 선택한 분전반은 회로, 설정, 계통 데이터와 함께 가져오며 선택하지 않은 분전반은 변경되지 않습니다. 기성 이력과 프로젝트 전체 설정은 가져오지 않습니다.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "값: 이 프로젝트 → 상대 사본. 선택한 분전반은 회로, 설정, 계통 데이터와 함께 가져오며 선택하지 않은 분전반은 변경되지 않습니다. 기성 이력과 프로젝트 전체 설정은 가져오지 않습니다.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "전원(계통 / 변압기) 데이터가 두 사본에서 다르며 가져오지 않습니다: 단락 및 전압강하 결과가 상대 사본과 다를 수 있습니다.",
   "İşaretli panoları al": "선택한 분전반 가져오기",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "선택한 분전반을 상대 사본의 상태로 바꿉니다(실행 취소 한 단계)",

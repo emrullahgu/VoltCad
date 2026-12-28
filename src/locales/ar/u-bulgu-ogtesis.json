@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "ورقة المخطط أحادي الخط \"{name}\" قديمة: القدرات أو الكابلات أو قيم القصر عليها تختلف عن المشروع",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "وضع التشغيل لورقة المخطط أحادي الخط \"{key}\" لم يعد موجودًا",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "شبكة التأريض: الملاحظة في الرسم تعرض نتيجة قديمة (الآن Rg = {Rg} Ω، Em = {Em} V)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "شبكة التأريض: تعذّر تحديد جهد اللمس المسموح (UTp)، ولم يُجرَ التحقق وفق اللائحة",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "شبكة التأريض: تعذّر تحديد جهد اللمس المسموح (UTp)، وتعذّر التحقق من المطابقة للائحة",
   "Ik maks yenile ({Ik} kA)": "تحديث Ik الأقصى ({Ik} kA)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "تعذّر التحقق من حد القدرة الردّية: قراءات العداد ناقصة في {n} فترة.",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "تعذّر التحقق من التقادم الحراري للمحوّل: حمل المحوّل غير معروف (منحنى مثال افتراضي)",

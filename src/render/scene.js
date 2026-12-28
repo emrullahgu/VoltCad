@@ -160,8 +160,8 @@ export function validateScene(o) {
       if (!CAMERA_TYPES.includes(c.type)) err(`${p}.type`, t('Kamera türü perspective ya da orthographic olmalı'));
       if (!vec(c.translation, 3)) err(`${p}.translation`, t('Kamera konumu üç sayı olmalı'));
       const q = vec(c.rotation, 4);
-      if (!q) err(`${p}.rotation`, t('Kamera dönüşü dört sayılı dördey olmalı'));
-      else if (Math.abs(Math.hypot(...q) - 1) > 1e-6) err(`${p}.rotation`, t('Kamera dördeyi birim uzunlukta değil'));
+      if (!q) err(`${p}.rotation`, t('Kamera dönüşü dört sayıdan (kuaterniyon) oluşmalı'));
+      else if (Math.abs(Math.hypot(...q) - 1) > 1e-6) err(`${p}.rotation`, t('Kamera dönüşü (kuaterniyon) birim uzunlukta değil'));
       if (!(c.targetDistance > 0)) err(`${p}.targetDistance`, t('Hedef uzaklığı > 0 olmalı'));
       if (c.type === 'perspective') {
         const P = c.perspective;
@@ -176,7 +176,7 @@ export function validateScene(o) {
       }
       const E = c.exposure;
       if (E != null) {
-        if (!isObj(E) || !EXPOSURE_MODES.includes(E.mode)) err(`${p}.exposure.mode`, t('Pozlama kipi auto, ev ya da manual olmalı'));
+        if (!isObj(E) || !EXPOSURE_MODES.includes(E.mode)) err(`${p}.exposure.mode`, t('Pozlama modu auto, ev ya da manual olmalı'));
         else if (E.mode === 'manual' && !(E.aperture > 0 && E.shutter > 0 && E.iso > 0)) err(`${p}.exposure`, t('Elle pozlamada diyafram, enstantane ve ISO > 0 olmalı'));
         else if (E.mode === 'ev' && !Number.isFinite(+E.ev100)) err(`${p}.exposure.ev100`, t('EV100 sayı olmalı'));
       }

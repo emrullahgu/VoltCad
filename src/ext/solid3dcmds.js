@@ -221,7 +221,7 @@ export async function sliceCommand(doc, ids, plane, { keep = 'both', signal = nu
     try {
       s = solidOf(e);
       const mesh = solidWorldMesh(s);
-      if (!checkClosed(mesh).closed) throw new Error(t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı'));
+      if (!checkClosed(mesh).closed) throw new Error(t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı'));
       r = await kernel.run('slice', { mesh, n: plane.n, c: plane.c });
       if (r.pos && r.neg) { checkedResult(r.pos); checkedResult(r.neg); }
     } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
@@ -237,7 +237,7 @@ export async function sliceCommand(doc, ids, plane, { keep = 'both', signal = nu
   }
   if (isAborted(signal)) return cancelled('SLICE');
   if (src.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, ids: [], msg: t('SLICE: işlem sırasında çizim değişti — yeniden deneyin') };
-  const tail = (miss ? tn(' — düzlem {n} katıyı kesmiyor (değişmedi)', miss) : '') + (errs.length ? tn(' — {n} katı atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '') + (brep ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', brep) : '');
+  const tail = (miss ? tn(' — düzlem {n} katıyı kesmiyor (değişmedi)', miss) : '') + (errs.length ? tn(' — {n} katı atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '') + (brep ? tn(' — {n} katının kesin B-rep verisi korunamadı (ağ katısı olarak kaldı)', brep) : '');
   if (!changes.length) return { ok: false, ids: [], msg: t('SLICE: hiçbir katı bölünmedi') + tail };
   const acis = acisNote(changes.map((c) => c.before).filter(Boolean));
   doc.commit('SLICE', changes);
@@ -303,7 +303,7 @@ export async function interfereSolids(doc, ids, { signal = null, kernel = shared
   if (isAborted(signal)) return { ...cancelled('INTERFERE'), pairs: [] };
   const S = solidsOf(doc, ids).map((id) => { const e = doc.items.get(id).e, mesh = solidWorldMesh(solidOf(e)); return { id, e, mesh, b: meshBBox(mesh) }; });
   if (S.length < 2) return { ok: false, ids: [], pairs: [], msg: t('INTERFERE: en az iki katı (VSOLID) seçin') };
-  if (S.some(({ mesh }) => !checkClosed(mesh).closed)) return { ok: false, ids: [], pairs: [], msg: t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı') };
+  if (S.some(({ mesh }) => !checkClosed(mesh).closed)) return { ok: false, ids: [], pairs: [], msg: t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı') };
   const pairs = [];
   for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
     const A = S[i], B = S[j];

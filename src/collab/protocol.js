@@ -261,7 +261,7 @@ export function buildInviteUrl(base, inv) {
   const { room, secret = null, iter = null, transport = 'bc', host = null } = inv || {};
   if (!validRoomId(room)) throw new TypeError(t('Ortak çalışma: geçersiz oda kimliği'));
   if (secret != null && !validRoomSecret(secret)) throw new TypeError(t('Ortak çalışma: geçersiz oda anahtarı'));
-  if (secret == null && !validIterations(iter)) throw new TypeError(t('Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli'));
+  if (secret == null && !validIterations(iter)) throw new TypeError(t('Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli'));
   if (!TRANSPORTS.has(transport)) throw new TypeError(t('Ortak çalışma: bilinmeyen aktarım {kind}', { kind: String(transport) }));
   if (host != null && !validLanHost(host)) throw new TypeError(t('Ortak çalışma: LAN adresi yalnız yerel ağ olabilir (RFC 1918, bağlantı-yerel, .local)'));
   const p = new URLSearchParams();

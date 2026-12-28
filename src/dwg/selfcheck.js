@@ -142,12 +142,12 @@ export function compareInventories(exp, got, wrep = {}) {
   const lostRefs = [...(exp.xrefs || [])].filter((b) => got.xrefs && got.blocks.has(b) && !got.xrefs.has(b));
   if (lostRefs.length) errors.push(dwgMsg(N_('Dış referans sıradan bloğa dönüştü: {list}'), { list: lostRefs.slice(0, 10).join(', ') }));
   if (mismatched.length) errors.push(dwgMsg(N_('Nesne kimliğinin (handle) türü uyuşmuyor: {list}'), { list: mismatched.slice(0, 5).join('; ') }));
-  if (flagDiff.length) errors.push(dwgMsg(N_('{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}'), { n: flagDiff.length, list: flagDiff.slice(0, 8).join(', ') }));
+  if (flagDiff.length) errors.push(dwgMsg(N_('{n} polyline\'ın kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}'), { n: flagDiff.length, list: flagDiff.slice(0, 8).join(', ') }));
   if (moved.length) errors.push(dwgMsg(N_('{n} blok eklemesinin yeri, ölçeği ya da açısı farklı okundu: {list}'), { n: moved.length, list: moved.slice(0, 8).join(', ') }));
   if (missing.length > remapped) errors.push(dwgMsg(N_('Kayıp nesne kimliği (handle): {n} ({list})'), { n: missing.length, list: missing.slice(0, 8).join(', ') }));
   else if (missing.length) warnings.push(dwgMsg(N_('{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı'), { n: missing.length }));
   const uns = Object.entries(exp.unsupported);
-  if (uns.length) warnings.push(dwgMsg(N_('R2000\'e yazılamayan varlıklar atlandı: {list}'), { list: uns.map(([t, n]) => `${t} ×${n}`).join(', ') }));
+  if (uns.length) warnings.push(dwgMsg(N_('R2000\'e yazılamayan nesneler atlandı: {list}'), { list: uns.map(([t, n]) => `${t} ×${n}`).join(', ') }));
   return {
     ok: errors.length === 0, rows,
     layers: { expected: exp.layers.size, actual: got.layers.size, missing: missingLayers },
@@ -180,7 +180,7 @@ export function checkText(res) {
   // ana iş parçacığında (ext/dwgout.js) çağrılır: arayüz dili
   const c = res.check; const L = [];
   const writer = res.writer === 'libredwg-wasm' ? t('{name} WASM (çatal)', { name: res.writerVersion || 'LibreDWG' }) : t('yerleşik JavaScript R2000');
-  L.push(t('DWG yazma (deneysel) — {version} — yazıcı: {writer}', { version: res.version || 'R2000 (AC1015)', writer }));
+  L.push(t('DWG yazma (deneysel) — {version} — kayıt modülü: {writer}', { version: res.version || 'R2000 (AC1015)', writer }));
   L.push(t('Öz denetim: {result} — {n} bayt', { result: c.ok ? t('GEÇTİ') : t('FARK VAR'), n: res.bytes?.length ?? 0 }));
   for (const r of c.rows) {
     L.push('  ' + t('{type} kaynak {source}  atlanan {skipped}  beklenen {expected}  okunan {actual}  {status}', {

@@ -236,7 +236,7 @@ export function render(el) {
     title(t('Ayarlar')), g,
     srcRows.length ? h('table', { class: 'count-table', style: 'font-size:11px;margin-top:4px' }, h('thead', {}, h('tr', {}, h('th', {}, tc('elektrik', 'Kaynak')), h('th', {}, 'Uop %'), h('th', {}, t('Kademe %')))), h('tbody', {}, ...srcRows)) : null,
     title(t('Kompanzasyon (bara)')),
-    compRows.length ? h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['', t('Bara'), t('Kip'), 'cos φ2 / Qc', t('Kurulu kvar'), t('Kademe'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...compRows)) : h('div', { class: 'muted' }, t('Kompanzasyon tanımlı değil.')),
+    compRows.length ? h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['', t('Bara'), t('Mod'), 'cos φ2 / Qc', t('Kurulu kvar'), t('Kademe'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...compRows)) : h('div', { class: 'muted' }, t('Kompanzasyon tanımlı değil.')),
     h('div', { class: 'row' }, addComp),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));

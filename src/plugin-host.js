@@ -123,7 +123,7 @@ export const sha256Hex = (data) => hex(sha256(data));
 /** Anahtar sırası sabit, boşluksuz JSON (imza ve özet için) */
 export function canonicalJson(v) {
   if (v === null || typeof v !== 'object') {
-    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(t('Sonlu olmayan sayı'));
+    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(t('Geçersiz sayı'));
     return JSON.stringify(v ?? null);
   }
   if (Array.isArray(v)) return '[' + v.map((x) => canonicalJson(x === undefined ? null : x)).join(',') + ']';
@@ -601,9 +601,9 @@ export function checkFetch(url, opts, allowedOrigins) {
   }
   let body;
   if (o.body != null) {
-    if (method === 'GET' || method === 'DELETE') throw new Error(t('{method} isteğinde gövde olamaz', { method }));
+    if (method === 'GET' || method === 'DELETE') throw new Error(t('{method} isteğinde içerik olamaz', { method }));
     if (typeof o.body !== 'string') throw new Error(t('Gövde metin olmalı (JSON.stringify kullanın)'));
-    if (utf8(o.body).length > LIMITS.fetchBodyBytes) throw new Error(t('İstek gövdesi çok büyük'));
+    if (utf8(o.body).length > LIMITS.fetchBodyBytes) throw new Error(t('İstek içeriği çok büyük'));
     body = o.body;
   }
   // çerez / kimlik bilgisi gönderilmez; yönlendirme izlenmez (başka kökene kaçış olmasın)
@@ -631,7 +631,7 @@ export function checkMessage(msg) {
   if (!isObj(msg)) return t('İleti nesne değil');
   if (msg.vc !== PROTOCOL_VERSION) return t('Protokol sürümü uyumsuz');
   if (msg.t === 'ready') return null;
-  if (msg.t === 'pong') return typeof msg.n === 'string' && msg.n.length <= 64 ? null : t('Nabız yanıtı geçersiz');
+  if (msg.t === 'pong') return typeof msg.n === 'string' && msg.n.length <= 64 ? null : t('Eklentinin "çalışıyorum" yanıtı geçersiz');
   if (msg.t === 'error') return typeof msg.message === 'string' ? null : t('Hata iletisi metin içermeli');
   if (msg.t !== 'call') return t('Bilinmeyen ileti türü: {type}', { type: String(msg.t).slice(0, 20) });
   if (!Number.isSafeInteger(msg.id) || msg.id <= 0) return t('Geçersiz çağrı kimliği');

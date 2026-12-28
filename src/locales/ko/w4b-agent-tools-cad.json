@@ -44,7 +44,7 @@
   "liste": "목록",
   "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: 프로젝트 ID를 확인할 수 없어 이미지 권한을 요청하지 않았으며 이미지도 생성되지 않았습니다.",
   "wcmatch kalıbı": "wcmatch 패턴",
-  "ssget süzgeç kalıbı": "ssget 필터 패턴",
+  "ssget filtre kalıbı": "ssget 필터 패턴",
   "render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.": "render_view: 이미지 첨부는 아직 지원되지 않습니다(공급자 연결이 이미지를 전달하지 않음). 이미지가 생성되지 않았습니다. 텍스트 도구로 계속하십시오.",
   "Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.": "아직 사용할 수 없음: 공급자 연결이 이미지 첨부를 전달하지 않습니다. 이미지가 생성되지 않고, 권한을 요청하지 않으며, 어떤 이미지도 전송되지 않습니다."
 }

@@ -100,7 +100,7 @@ test('BOYUTLANDIR: tali pano beslemesi en elverişsiz işletme modunun akımıyl
 test('sigorta – kesici çifti: eğri yoksa her yerde nedeniyle "değerlendirilemedi"; iki ucu girilince değerlendirilir', () => {
   const min = [[80, 3600], [160, 100], [300, 5], [600, 0.3], [1500, 0.02]], max = [[90, 3600], [200, 100], [400, 5], [800, 0.3], [2000, 0.02]];
   const sig = (c) => newTccDevice('FUSE', { In: 63, name: 'F1', curves: { min: [], max: [], unit: 'A', ...c } }), kes = newTccDevice('MCB-60898', { In: 10, curve: 'B', name: 'K1' }), ust = newTccDevice('TM-60947', { In: 400, settings: { Ir: 1, Ii: 10 } });
-  for (const [u, d] of [[sig(), kes], [ust, sig()]]) { const e = evaluatePair(u, d, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /değerlendirilemedi: .*Sigorta eğrisi yok/); }
+  for (const [u, d] of [[sig(), kes], [ust, sig()]]) { const e = evaluatePair(u, d, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /kontrol edilemedi: .*Sigorta eğrisi yok/); }
   assert.equal(evaluatePair(sig({ min, max }), kes, { Ikmax: 800 }).confirm.length, 0); // 800 A: sigorta 0,1 s'den geç erir; otomatik sigortanın 10 ms'lik süresi kabuldür, kanıtta 0,1 s
   let e = evaluatePair(sig({ max }), kes, { Ikmax: 800 }); assert.equal(e.level, 'tam'); assert.match(pairText(e), /doğrulayın: .*F1.*en erken/);
   e = evaluatePair(sig({ min }), kes, { Ikmax: 800 }); assert.match(pairText(e), /doğrulayın: .*F1.*en geç/);
@@ -109,7 +109,7 @@ test('sigorta – kesici çifti: eğri yoksa her yerde nedeniyle "değerlendiril
   e = evaluatePair(sig({ max: [[500, 1]] }), kes, { Ikmax: 1000, table: [{ up: 'F1', down: 'K1', total: true }] }); assert.equal(e.basis, 'tablo', 'üretici tablosu tek noktalı eğriyle de geçerlidir');
   // PANO: devre ve ana şalterin TCC kaydı sigortaysa
   const pn = pano('A', 5, { Ik3: 3, mainIn: 63, circuits: [devre('1', 5, { In: 16, tcc: { parametric: { model: 'FUSE' }, device: { In: 16 } } })] }), r = computeProject([pn], null).get('A');
-  assert.notEqual(r.rows[0].sel.level, 'tam'); assert.match(levelText(r.rows[0].sel), /değerlendirilemedi: .*Sigorta eğrisi yok/);
+  assert.notEqual(r.rows[0].sel.level, 'tam'); assert.match(levelText(r.rows[0].sel), /kontrol edilemedi: .*Sigorta eğrisi yok/);
   // KORUMA
   const F = (o = {}) => ({ id: 'f', kind: 'fuse', name: 'OG sigorta', U: 0.4, ptsMax: '', ptsMin: '', ...o }), K = { id: 'c', kind: 'lvcb', name: 'Kesici', U: 0.4, type: 'MCB', curve: 'B', In: 10 };
   const ko = (f) => coordinate({ devices: [f, K], pairs: { c: { Imax: 300 } }, cti: 0.1 });

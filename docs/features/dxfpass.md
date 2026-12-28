@@ -18,7 +18,7 @@ Dosyalar:
 |---|---|
 | `src/parser.worker.js` | DXF tamponu ayrıca ham olarak taranır. DWG'de 3DSOLID SAT metni `dwg_free`'den önce okunur. |
 | `src/dxf2004.js` | `planHandles` çağrılır ve `common()` tanıtıcıyı plandan alır. |
-| `src/document.js` | `commit()` içinde `ensureUniqueHandles` çağrılır. Kopyalamada `freshIdentity` kullanılır. Ham varlık dönüşümü `_xf` ile tutulur. |
+| `src/document.js` | `commit()` içinde `ensureUniqueHandles` çağrılır. Kopyalamada `freshIdentity` kullanılır. Ham nesne dönüşümü `_xf` ile tutulur. |
 | `src/editor.js` | DİZİ, dairesel dizi ve BLOK oluşturmada `freshIdentity` kullanılır. |
 
 Yöntem, ezdxf'teki `DXFTagStorage`, `XData` ve `ExtensionDict` sınıflarının fikrine dayanır: anlaşılmayan veri modellenmez, ham grup çiftleri olarak aynen saklanır. <!-- geliştirici -->Kaynak: ezdxf, `src/ezdxf/entities/dxfgfx.py`, `xdata.py`, `xdict.py`; MIT lisansı, © Manfred Moitzi.<!-- /geliştirici --> Kod kopyalanmadı, JS'te yeniden yazıldı.
@@ -51,11 +51,11 @@ Yalnız işe yarayan kayıtlar saklanır:
 |---|---|---|
 | Yabancı XDATA | `1001` uygulama adı ve sonrası (`1000`–`1071`) | `VOLTCAD` dışındaki her uygulama, uygulama başına grup olarak |
 | Uzantı sözlüğü | `102 {ACAD_XDICTIONARY` / `360` / `102 }` | OBJECTS bölümündeki sahiplik ağacı (DICTIONARY, XRECORD, diğer nesneler). Alt nesne, işaretçisi (350/360) üst nesnede bulunan ve 330 sahibi o üst nesne olan kayıttır. En çok 20 000 nesne saklanır. |
-| Ham varlık | VoltCAD'in yazamadığı türler | AcDbEntity'den sonraki tüm gövde |
+| Ham nesne | VoltCAD'in yazamadığı türler | AcDbEntity'den sonraki tüm gövde |
 | CLASS kayıtları | — | Ham varlığın ya da sözlük nesnesinin özel sınıfı |
 | APPID adları | — | Uygulama adları |
 
-Ham varlık türleri: 3DSOLID, REGION, BODY, SURFACE ailesi (ACIS), ACAD_PROXY_ENTITY, MESH, HELIX, LIGHT, SUN, OLE2FRAME ve okunamayan her tür (ör. özel sınıf varlıkları). POLYLINE gibi çok kayıtlı türlerde VERTEX/ATTRIB/SEQEND alt kayıtları da saklanır.
+Ham nesne türleri: 3DSOLID, REGION, BODY, SURFACE ailesi (ACIS), ACAD_PROXY_ENTITY, MESH, HELIX, LIGHT, SUN, OLE2FRAME ve okunamayan her tür (ör. özel sınıf varlıkları). POLYLINE gibi çok kayıtlı türlerde VERTEX/ATTRIB/SEQEND alt kayıtları da saklanır.
 
 <!-- geliştirici -->DWG'de ham DXF yoktur. libredwg-web'in verdiği veri kullanılır:
 - `e.xdata` DXF çiftlerine çevrilir.<!-- /geliştirici --> R2004 ve öncesinde uygulama adı UTF-16 bozuk okunur; ad bayt bayt çözülür.
@@ -78,10 +78,10 @@ Ham varlık türleri: 3DSOLID, REGION, BODY, SURFACE ailesi (ACIS), ACAD_PROXY_E
 |---|---|
 | Nesne değişmedi (özet aynı) | Yabancı XDATA, nesnenin kendi kodlarının sonuna yazılır (VOLTCAD XDATA'dan önce). Uzantı sözlüğü tanıtıcıdan hemen sonra `102 {ACAD_XDICTIONARY 360 … 102 }` olarak yazılır. Sözlük ağacı OBJECTS bölümüne eklenir. |
 | Nesne değişti | Yabancı XDATA korunur (ezdxf'teki gibi). Uzantı sözlüğü **yazılmaz**, çünkü içeriği eski geometriye bağlı olabilir; yalnız açıklamalı bağlam verisi güncellenerek yazılır (Ü2.10b). VoltCAD'in kendi ölçüsüne dönüşen ölçünün `ACAD` DSTYLE geçersiz kılmaları atılır; kaynak kaydıyla yazılan ölçü ve kılavuzda korunur. |
-| Ham varlık | Ortak özellikler (katman, renk, çizgi tipi…) güncel değerlerden yazılır, gövdenin geri kalanı aynen yazılır. Katman ya da renk değişikliği bu sayede uygulanır; ACIS verisi değişmez. |
+| Ham nesne | Ortak özellikler (katman, renk, çizgi tipi…) güncel değerlerden yazılır, gövdenin geri kalanı aynen yazılır. Katman ya da renk değişikliği bu sayede uygulanır; ACIS verisi değişmez. |
 | Taşınmış/döndürülmüş ham varlık (`_xf`) | ACIS gövdesi VoltCAD'de dönüştürülemez. Bu yüzden anonim blok (`*U…`) + INSERT olarak yazılır ve INSERT özgün tanıtıcıyı alır. Dönüşümü AutoCAD bloğa uygular. |
 | DWG'den gelen SAT | AutoCAD'in DXF ACIS şifrelemesiyle yazılır (`AcDbModelerGeometry`, `70 1`, `1`/`3` satırları). |
-| Ham varlık model/pafta alanında | ENTITIES bölümünün **sonuna** taşınır (alt varlıklarıyla birlikte). Okuyucu, tanımadığı bir türe (ör. özel sınıflı `ACME_WIDGET` ya da CLASS kaydı olmayan tür) rastlayınca okumayı keser; ondan sonra yazılan her varlık VoltCAD'de yeniden açılışta kaybolurdu. Blok tanımlarında okuma kesilmediği için orada sıra değişmez. Ham varlıkların çizim sırası (draw order) değişebilir. |
+| Ham nesne model/pafta alanında | ENTITIES bölümünün **sonuna** taşınır (alt varlıklarıyla birlikte). Okuyucu, tanımadığı bir türe (ör. özel sınıflı `ACME_WIDGET` ya da CLASS kaydı olmayan tür) rastlayınca okumayı keser; ondan sonra yazılan her varlık VoltCAD'de yeniden açılışta kaybolurdu. Blok tanımlarında okuma kesilmediği için orada sıra değişmez. Ham nesneların çizim sırası (draw order) değişebilir. |
 
 DWG SAT şifrelemesinin ayrıntıları:
 - Boşluk dışındaki her karakter c, 159 − c olarak yazılır.
@@ -96,9 +96,9 @@ DWG SAT şifrelemesinin ayrıntıları:
   - Sözlükte girdi (3 + 350/360) atlanır.
   - Diğer işaretçiler boş tanıtıcı `0` olur.
 
-Ham varlıktaki malzeme ya da çizim stili gibi çözülemeyen işaretçiler de atlanır.
+Ham nesnetaki malzeme ya da çizim stili gibi çözülemeyen işaretçiler de atlanır.
 
-**APPID ve CLASS:** Yazılan her yabancı uygulama için APPID tablo kaydı eklenir. Ham varlık ve sözlük nesneleri için kaynaktaki CLASS kaydı eklenir.
+**APPID ve CLASS:** Yazılan her yabancı uygulama için APPID tablo kaydı eklenir. Ham nesne ve sözlük nesneleri için kaynaktaki CLASS kaydı eklenir.
 
 ## 2. Kimlik: tanıtıcı ve UID
 
@@ -129,7 +129,7 @@ Ek ayrıntılar:
 - Yazımdan önce bir ön plan çıkarılır: her özgün tanıtıcının yazılacağı tanıtıcı ve sahibi (model/pafta ya da blok tanımı) belirlenir.
 - Model ve pafta nesneleri önceliklidir. Blok tanımları ENTITIES'ten önce yazılsa da aynı tanıtıcıyı taşıyan blok varlığı (ör. XATTACH ile başka dosyadan kopyalanan varlıklar) yeni tanıtıcı alır; model nesnesinin tanıtıcısı ve ona giden XDATA/sözlük işaretçileri korunur.
 - Şablonun sabit tanıtıcılarıyla (5/105) ya da aynı yazımda başka bir nesneyle çakışmayan özgün tanıtıcı aynen yazılır. Şablonla çakışan tanıtıcı ön planda yeni tanıtıcıya eşlenir.
-- Çakışan ya da tanıtıcısız nesne yeni tanıtıcı alır. Örnekler: aynı nesneden üretilen ikinci kayıt (MLEADER → LEADER'lar), patlatılmış blok kopyaları.
+- Çakışan ya da tanıtıcısız nesne yeni tanıtıcı alır. Örnekler: aynı nesneden üretilen ikinci kayıt (MLEADER → LEADER'lar), parçalanmış blok kopyaları.
 - Tohum `max($HANDSEED şablon, en büyük tanıtıcı + 1)`'dir. Yeni tanıtıcılar korunan tanıtıcılarla **hiçbir zaman** çakışmaz. Çıkıştaki `$HANDSEED` tüm tanıtıcılardan büyüktür.
 - Tablo kayıtları, blok kayıtları ve sözlükler her kayıtta yeniden üretilir; bunlar korunmaz.
 

@@ -21,9 +21,9 @@ const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...e
 export const SELECTION_SYSVARS = {
   PICKADD: int(2, { values: [0, 1, 2] }, t('Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)')),
   PICKFIRST: int(1, { values: [0, 1] }, t('Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)')),
-  PICKAUTO: int(5, { min: 0, max: 7 }, t('Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement')),
+  PICKAUTO: int(5, { min: 0, max: 7 }, t('Örtük pencere (değerler toplanır): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement')),
   PICKDRAG: int(2, { values: [0, 1, 2] }, t('Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi')),
-  SELECTIONPREVIEW: int(3, { min: 0, max: 3 }, t('İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken')),
+  SELECTIONPREVIEW: int(3, { min: 0, max: 3 }, t('İmleç altındaki nesneyi vurgula (değerler toplanır): 1 komut yokken, 2 nesne seçimi istenirken')),
   SELECTIONCYCLING: int(-2, { min: -2, max: 2 }, t('Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)')),
   SELECTIONAREA: int(1, { values: [0, 1] }, t('Seçim penceresinin içini renklendir (0 kapalı, 1 açık)')),
   SELECTIONAREAOPACITY: int(25, { min: 0, max: 100 }, t('Seçim penceresi dolgu opaklığı (0–100)')),

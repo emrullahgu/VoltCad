@@ -27,7 +27,7 @@
   "çizgi tipi {c}": "rodzaj linii {c}",
   "kalınlık {c}": "szerokość linii {c}",
   "saydamlık %{c}": "przezroczystość {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Rzutnia {n}: zamrożone {list}; zastąpione {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Rzutnia {n}: zamrożone {list}; zastąpione {list2}",
   "Pencerede dondur": "Zamroź w rzutni",
   "Pencerede çöz": "Odmroź w rzutni",
   "Pencere görünürlüğünü sıfırla": "Resetuj widoczność w rzutni",
@@ -49,11 +49,11 @@
   "Saydamlık 0–90 arasında olmalı": "Przezroczystość musi mieścić się w zakresie 0–90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Nazwy warstw (oddzielone przecinkami; dozwolone * ?)",
   "Bu paftada pencere yok.": "Ten arkusz nie ma rzutni.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nazwy nowych warstw zamrożonych we wszystkich rzutniach",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Nazwy nowych warstw zamrożonych we wszystkich rzutniach",
   "Geçersiz katman adı: {c}": "Nieprawidłowa nazwa warstwy: {c}",
   "Bu adlarda katman zaten var.": "Warstwy o tych nazwach już istnieją.",
-  "Pencerelerde donuk yeni katman": "Nowa warstwa zamrożona w rzutniach",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "Nowa warstwa zamrożona w rzutniach",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "Dodano {n} warstwę; zamrożona we wszystkich rzutniach",
     "few": "Dodano {n} warstwy; zamrożone we wszystkich rzutniach",
     "many": "Dodano {n} warstw; zamrożone we wszystkich rzutniach",
@@ -79,7 +79,7 @@
   "Yeni pencerelerde dondur": "Zamroź w nowych rzutniach",
   "Kalınlık (mm)": "Szerokość linii (mm)",
   "Saydamlık %": "Przezroczystość %",
-  "Yeni pencerede donuk": "Zamrożona w nowych rzutniach",
+  "Yeni pencerede dondurulmuş": "Zamrożona w nowych rzutniach",
   "{n} katman daha var; aramayla daraltın": {
     "one": "Jeszcze {n} warstwa; zawęź listę wyszukiwaniem",
     "few": "Jeszcze {n} warstwy; zawęź listę wyszukiwaniem",

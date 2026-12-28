@@ -35,7 +35,7 @@ export const CONNS = ['abc', 'a', 'b', 'c', 'ab', 'bc', 'ca'];
 export const XF_CONNS = { YNyn0: t('YNyn0 (topraklı yıldız – topraklı yıldız)'), Dyn1: t('Dyn1 (AG 30° geri; ANSI)'), Dyn11: t('Dyn11 (AG 30° ileri; IEC dağıtım trafosu)') };
 export const LOAD_MODELS = { PQ: t('Sabit güç'), I: t('Sabit akım'), Z: t('Sabit empedans') };
 export const UB_REFS = {
-  method: t('İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10) — yöntem, kod sıfırdan'),
+  method: t('İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10)'),
   carson: t('Değiştirilmiş Carson denklemleri + Kron indirgemesi (Kersting bl. 4)'),
   vuf: t('Gerilim dengesizliği |V2|/|V1| (IEC 61000-4-30 tanımı); EN 50160:2010 §4.2.5 AG sınırı %2 (10 dk ortalamaların %95\'i) bilgi amaçlı'),
   ieee: t('Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları'),
@@ -153,7 +153,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
   const src = net.source || (net.sources || [])[0];
   if (!src || !nodes.has(src.node ?? src.id)) throw new Error(t('Kaynak düğümü yok'));
   const root = src.node ?? src.id;
-  if ((net.sources || []).length > 1) issue('multiSource', 'error', t('{length} enerjili kaynak var — dengesiz akış aşama 1 tek kaynaklı radyal ağ çözer; ilk kaynak ({root}) kullanıldı', { length: net.sources.length, root }), net.sources.slice(1).map((s) => s.node ?? s.id));
+  if ((net.sources || []).length > 1) issue('multiSource', 'error', t('{length} enerjili kaynak var — dengesiz akış yalnız tek kaynaklı radyal ağı çözer; ilk kaynak ({root}) kullanıldı', { length: net.sources.length, root }), net.sources.slice(1).map((s) => s.node ?? s.id));
   const UrefLN = (() => {
     if (Array.isArray(src.V)) return Math.max(...src.V.map((z) => X.abs(toCx(z))));
     return pos(src.E) ?? (pos(nodes.get(root)?.Un) ?? 400) / SQ3;
@@ -195,7 +195,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
       const b = brs.get(bid);
       if (tree.has(bid)) continue;
       const o = b.from === k ? b.to : b.from;
-      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
+      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış yalnız radyal ağı çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
       if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', t('{v1}: {v2} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi', { v1: b.name || b.id, v2: b.kind === 'xf' ? t('transformatör') : t('regülatör') }), [b.id]); continue; }
       tree.add(bid); seen.add(o); order.push(o);
       parent.set(o, { from: k, branch: bid });

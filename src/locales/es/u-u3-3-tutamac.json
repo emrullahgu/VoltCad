@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Color del pinzamiento bajo el cursor (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Color del contorno del pinzamiento (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Los pinzamientos se ocultan si la selección tiene más objetos que este valor (0: sin límite)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Pinzamientos multifuncionales (máscara de bits): 1 recorrer opciones con Ctrl, 2 menú al mantener el cursor encima",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Pinzamientos multifuncionales (máscara de bits): 1 recorrer opciones con Ctrl, 2 menú al mantener el cursor encima",
   "Tutamaç: esnet": "Pinzamiento: estirar",
   "Tutamaç seçeneği uygulanamadı": "No se ha podido aplicar la opción de pinzamiento",
   "Esnetme noktasını belirtin": "Precise el punto de estiramiento",

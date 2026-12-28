@@ -1,23 +1,23 @@
 {
-  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "将从 DXF 打开的图形保存回 DXF 时，修补源文件（1：所有未更改内容按原样写入）/ 从头重写 (0)",
+  "DXF'ten açılan çizimi DXF olarak kaydederken: 1 kaynak dosyada yalnız değişenleri yaz (değişmeyen her şey aynen kalır), 0 dosyayı baştan yaz": "将从 DXF 打开的图形保存回 DXF 时，修补源文件（1：所有未更改内容按原样写入）/ 从头重写 (0)",
   "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH 必须为 0 或 1",
   "kaynak dosya yeniden okunamadı": "无法重新读取源文件",
   "kaynak sürüm R2000 öncesi": "源版本早于 R2000",
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "布局已添加、删除或重命名",
   "kaynakta gerekli bölümler yok": "源文件缺少必需的段",
-  "yama sırasında hata": "修补时出错",
+  "dosyadaki değişiklikler işlenirken hata oluştu": "修补时出错",
   "yazılan içerik denetim için okunamadı": "无法重新读取已写入的内容以进行检查",
   "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "DXF 已从头重写：无法以原始文件为基础（{why}）。VoltCAD 无法识别的数据可能未保留；请保留一份原始文件副本。",
   "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
     "other": "{n} 个对象的更改无法写入，已保留源文件中的原始状态（布局视口：{vp}）。请同时将图形保存为 .vcad。"
   },
-  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+  "DXF kaydı: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "other": "DXF 源修补：{n} 个定义（未使用的线型、图层状态、标注样式、页面设置）的更改无法写入。"
   },
-  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+  "DXF kaydı: {n} tanım silinmedi, çünkü kaynak dosyadan aynen korunan nesneler bunları kullanıyor: {list}.": {
     "other": "DXF 源修补：{n} 个定义未删除，因为从源文件保留的对象正在使用它们：{list}。"
   },
-  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "源修补（上次保存）：{kept} 个对象按原样取自源文件，{changed} 个已更改，{added} 个新增，{deleted} 个已删除；{foreign} 条无法识别的记录按原样保留。",
+  "Son kayıt: {kept} nesne aynen korundu, {changed} nesne değişti, {added} nesne eklendi, {deleted} nesne silindi; tanınmayan {foreign} kayıt aynen korundu.": "源修补（上次保存）：{kept} 个对象按原样取自源文件，{changed} 个已更改，{added} 个新增，{deleted} 个已删除；{foreign} 条无法识别的记录按原样保留。",
   "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "部分图层或对象的颜色索引和打印标志无法写入 DWG",
   "Tablo işareti": "表格标记"
 }

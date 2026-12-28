@@ -6,8 +6,8 @@ değişim biçimi **DXF 2004** olarak kalır: `Ctrl+S` ve "Kaydet" davranışı 
 türlerinin (ölçü, MLEADER, VSOLID…) DXF eşlemesi tek yerde kalır.
 
 > DWG'den açılan çizimler için birincil yol artık **özgün sürümle yerinde kayıttır** (`docs/features/dwg-yerinde.md`,
-> komut `DWGSAVEBACK`). Bu sayfadaki R2000 yazıcısı onun **yedeğidir**: sürüm ya da değişiklik yerinde kaydedilemediğinde
-> kullanıcıya nedeni gösterilir ve bu yazıcı önerilir.
+> komut `DWGSAVEBACK`). Bu sayfadaki R2000 kaydı onun **yedeğidir**: sürüm ya da değişiklik yerinde kaydedilemediğinde
+> kullanıcıya nedeni gösterilir ve bu kayıt yolu önerilir.
 
 <!-- geliştirici -->Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite", §2.1 ve risk 1; genel yol haritası
 §4 Dalga 3 "DWG yazma (deneysel, r2000)", §5 DWG satırı, §6-4.<!-- /geliştirici -->
@@ -19,7 +19,7 @@ türlerinin (ölçü, MLEADER, VSOLID…) DXF eşlemesi tek yerde kalır.
 | `DWGOUT` | `DWGKAYDET`, `DWGYAZ`, `SAVEASDWG` | Deneysel uyarıyı gösterir → DXF 2004 üretir → işçide DWG R2000'e çevirir → aynı LibreDWG WASM ile yeniden okuyup karşılaştırır → **öz denetim raporunu** gösterir → kullanıcı onaylarsa `<ad>_r2000.dwg` olarak kaydeder |
 
 - Menü: **Dosya → Dışa aktar → DWG (R2000)…**; üst çubuktaki **Dışa aktar ▾** düğmesinde **DWG (deneysel) olarak kaydet — R2000…**.
-- `Ctrl+S` bu yazıcıyı çalıştırmaz. `Ctrl+Shift+S` (Farklı kaydet) biçim listesindeki **DWG R2000 (deneysel)** seçilirse bu akış başlar.
+- `Ctrl+S` bu kaydı başlatmaz. `Ctrl+Shift+S` (Farklı kaydet) biçim listesindeki **DWG R2000 (deneysel)** seçilirse bu akış başlar.
   Kaydetme biçimleri ve `SAVEFORMAT` / `DWGCTRLS`: [kayit-akisi](kayit-akisi.md).
 - "Deneysel" uyarı kutusu hem başlangıç penceresinde hem rapor penceresinde **her seferinde** gösterilir.
 - Öz denetim farklar bulursa düğme "Farklara rağmen kaydet" olur; dosya hiç yeniden okunamazsa kayıt düğmesi gösterilmez.

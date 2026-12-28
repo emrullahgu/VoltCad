@@ -124,7 +124,7 @@
   "Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.": "注: 削除されたメンバーは、削除前にダウンロードしたコピーを保持している可能性があります。機密プロジェクトの場合は、新しいフォルダーを作成してプロジェクトを移動してください。",
   "Oluşturma": "作成日時",
   "Onay sözcüğü eşleşmiyor.": "確認用の語句が一致しません。",
-  "Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.": "セッションの有効期限が切れているか、アクセス トークンが無効です。もう一度サインインしてください。",
+  "Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.": "セッションの有効期限が切れているか、アクセス トークンが無効です。もう一度サインインしてください。",
   "Parola": "パスワード",
   "Parola (yeniden)": "パスワード（再入力）",
   "Parola en az 10 karakter olmalı.": "パスワードは 10 文字以上にする必要があります。",

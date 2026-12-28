@@ -20,7 +20,7 @@
   "İlk gönderim": "初回の送信",
   "Yalnız bu proje: {scope}": "このプロジェクトのみ: {scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "この許可は既定でオフです。許可した場合でも、送信のたびに送信内容が表示され、確認が求められます。許可は［プライバシー］タブ（GIZLILIK コマンド）からいつでも取り消すことができます。",
-  "İzin verme": "許可しない",
+  "İzin verilmesin": "許可しない",
   "İzin ver": "許可する",
   "Gönderim önizlemesi": "送信プレビュー",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "アドレスはこのコンピューター（ローカル サーバー）です。データはこのマシンの外部に出ません。",

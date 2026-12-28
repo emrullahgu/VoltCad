@@ -198,7 +198,7 @@ export function validateSchema(v, s, path = '', out = []) {
     if (s.maxLength != null && v.length > s.maxLength) out.push({ path, msg: t('en çok {n} karakter', { n: s.maxLength }) });
   }
   if (typeof v === 'number') {
-    if (!Number.isFinite(v)) out.push({ path, msg: t('sonlu sayı olmalı') });
+    if (!Number.isFinite(v)) out.push({ path, msg: t('geçerli bir sayı olmalı') });
     if (s.minimum != null && v < s.minimum) out.push({ path, msg: t('≥ {v} olmalı', { v: s.minimum }) });
     if (s.maximum != null && v > s.maximum) out.push({ path, msg: t('≤ {v} olmalı', { v: s.maximum }) });
     if (s.exclusiveMinimum != null && !(v > s.exclusiveMinimum)) out.push({ path, msg: t('> {v} olmalı', { v: s.exclusiveMinimum }) });

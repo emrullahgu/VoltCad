@@ -14,7 +14,7 @@
   "kısmen indirildi": "تم تنزيله جزئياً",
   "ilk kullanımda iner": "يُنزَّل عند الاستخدام الأول",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "إصدار سطح المكتب تطبيق مثبّت؛ وتُستخدم ذاكرة التخزين المؤقت دون اتصال في إصدار الويب فقط.",
-  "Bu tarayıcı service worker desteklemiyor; çevrimdışı kullanım yok.": "هذا المتصفح لا يدعم service worker؛ والاستخدام دون اتصال غير متاح.",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "هذا المتصفح لا يدعم الاستخدام دون اتصال (لا يوجد service worker)",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "ذاكرة التخزين المؤقت دون اتصال غير نشطة بعد (يلزم اتصال آمن؛ أعد تحميل الصفحة مرة واحدة).",
   "Önbellek durumu alınamadı": "تعذّر الحصول على حالة ذاكرة التخزين المؤقت",
   "Uygulamayı yükle": "تثبيت التطبيق",

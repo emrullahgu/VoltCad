@@ -17,7 +17,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "several panels have the same name: rename them first",
   "Panolar ({n})": "Distribution boards ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "Values: this project → other copy. A ticked panel is taken with its circuits, settings and network data; unticked panels are not touched. Progress payment history and project-wide settings are not taken.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "Values: this project → other copy. A ticked panel is taken with its circuits, settings and network data; unticked panels are not touched. Progress payment history and project-wide settings are not taken.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "The source (grid / transformer) data differs between the two copies and is not taken: short-circuit and voltage drop results may differ from those in the other copy.",
   "İşaretli panoları al": "Take ticked panels",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "Bring the ticked panels to their state in the other copy (single undo step)",

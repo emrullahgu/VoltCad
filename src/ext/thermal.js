@@ -296,7 +296,7 @@ export function reportSection(D, ctx = {}) {
       else if (b.pass == null && b.why) reportFinding(ctx, { code: 'THERM.BUS', severity: 'unchecked', message: busFinding(b, r, pn ? pn.name : ''), clause: '', fix: null });
       for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     } else if (b && !b.ok) {
-      const msg = tOut('Bara kontrolü yapılamadı: {v}', { v: b.errors.map((e) => toOut(e)).join('; ') });
+      const msg = tOut('Bara kontrol edilemedi: {v}', { v: b.errors.map((e) => toOut(e)).join('; ') });
       D.para(msg, 8.5, { color: BAD });
       sectionFailed(ctx, pn ? `${pn.name}: ${msg}` : msg);
     }

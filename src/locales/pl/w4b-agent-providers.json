@@ -18,7 +18,7 @@
   "{provider}: beklenmeyen yanıt": "{provider}: nieoczekiwana odpowiedź",
   "{provider}: akış hatası": "{provider}: błąd strumienia",
   "{provider}: veri gönderme rızası yok": "{provider}: brak zgody na wysyłanie danych",
-  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "Bramka wysyłania danych nie jest skonfigurowana; nie wykonano żądania sieciowego",
+  "Ağ izni denetimi kurulu değil; ağ isteği yapılmadı": "Kontrola uprawnień sieciowych nie jest skonfigurowana; nie wysłano żądania sieciowego",
   "{provider}: API anahtarı girilmemiş": "{provider}: nie wprowadzono klucza API",
   "{provider}: bağlantı kurulamadı": "{provider}: nie udało się nawiązać połączenia",
   "{provider}: yanıt JSON değil": "{provider}: odpowiedź nie jest w formacie JSON",

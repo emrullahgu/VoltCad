@@ -48,7 +48,7 @@
   "Masaüstü": "デスクトップ",
   "Tarayıcı": "ブラウザー",
   "Giriş yapıldı: {plan}": "サインインしました: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "アカウント サーバーが設定されていません（コミュニティ ビルド）。",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "アカウント サーバーが設定されていません（コミュニティ ビルド）。",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "ブラウザーのセッション ストレージが無効なため、サインインできません。",
   "Tarayıcıda giriş": "ブラウザーでサインイン",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "システムのブラウザーで VoltCAD のサインイン ページを開きました。そこでサインインを完了してください。このウィンドウは自動的に閉じます。",

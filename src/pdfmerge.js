@@ -65,7 +65,7 @@ export function parsePdf(bytes) {
     const num = +m[1];
     const start = re.lastIndex;
     const sIdx = s.indexOf('stream', start), eIdx = s.indexOf('endobj', start);
-    if (eIdx < 0) throw new Error(t('Bozuk PDF: endobj yok'));
+    if (eIdx < 0) throw new Error(t('PDF dosyası bozuk (nesne sonu yok: endobj)'));
     if (sIdx >= 0 && sIdx < eIdx && /^stream\r?\n/.test(s.slice(sIdx, sIdx + 8))) {
       const dict = s.slice(start, sIdx).trim();
       let dataStart = sIdx + 6;
@@ -87,7 +87,7 @@ export function parsePdf(bytes) {
         pendingLen.push({ num, ref: +lenRef[1], dataStart });
       } else throw new Error(t('Akış uzunluğu yok'));
       const end = s.indexOf('endobj', dataStart + len);
-      if (end < 0) throw new Error(t('Bozuk PDF: endobj yok'));
+      if (end < 0) throw new Error(t('PDF dosyası bozuk (nesne sonu yok: endobj)'));
       objects.set(num, { dict, stream: u8.slice(dataStart, dataStart + len) });
       re.lastIndex = end + 6;
     } else {

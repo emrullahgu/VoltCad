@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "تفاوتات وحدة الفصل الإلكترونية مفترضة (بيانات الشركة المصنعة)",
   "Seçici olmayan çiftler": "أزواج غير انتقائية",
   "Kısmen seçici çiftler": "أزواج انتقائية جزئيًا",
-  "Seçiciliği değerlendirilemeyen çiftler": "أزواج تعذّر تقييم انتقائيتها",
+  "Seçiciliği kontrol edilemeyen çiftler": "أزواج تعذّر تقييم انتقائيتها",
   "Tam seçici, ama kabuller doğrulanacak": "انتقائية كاملة، لكن يجب تأكيد الافتراضات",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "لم يُدخل ضبط Ii: {kabul}. اكتب الضبط الفعلي للقاطع؛ ويمكن أن يساوي القيمة المفترضة",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (المنحنى {curve}: الحد الأعلى النموذجي للشركة المصنعة {m}·In، أكّده ببيانات الشركة المصنعة)",

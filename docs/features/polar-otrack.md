@@ -46,7 +46,7 @@ F8 Ortho açılınca Polar, F10 Polar açılınca Ortho kapanır. Nokta isterken
 |---|---|---|
 | `SNAP` | `SN`, `ADIMYAKALAMA` | `Yakalama aralığını belirtin veya [AÇ (ON) / KAPAT (OFF) / En-boy (A) / Stil (S) / Tür (T)] <10>:` — sayı aralığı ayarlar ve yakalamayı açar; `A`/`ENBOY` yatay ve düşey aralığı ayrı sorar; `T`/`TÜR` → `[Polar (P) / Izgara (G)]` (Türkçe `KUTUPSAL`, `IZGARA`). `S`/`STİL` → `[Standart / İzometrik]` ve düşey aralık. Legacy desteklenmez. |
 | `GRID` | `IZGARA` | `Izgara aralığını (X) belirtin veya [AÇ (ON) / KAPAT (OFF) / Yakalama (S) / En-boy (A)] <10>:` — sayı aralık; `2X` yakalama aralığının iki katı; `S`/`YAKALAMA` aralığı 0 yapar (yakalamayı izler). Major/aDaptive/Limits/Follow desteklenmez. |
-| `ORTHO` | `DIKMOD` | `Kip girin [AÇ (ON) / KAPAT (OFF)] <KAPAT>:` |
+| `ORTHO` | `DIKMOD` | `Mod girin [AÇ (ON) / KAPAT (OFF)] <KAPAT>:` |
 | `DSETTINGS` | `DS`, `SE` | Yakalama ve Izgara sekmesi: F9/F7, yakalama ve ızgara X/Y aralıkları, yakalama türü, POLARDIST. Kutupsal İzleme sekmesi: artım açısı (liste + yazma), ek açılar, OTRACK ayarları (yalnız dik / tüm polar açılar, Shift ile edinim), açı ölçümü (mutlak / son parça). |
 
 Betikte (`.scr`): `ORTHO ON`, `SNAP 5`, `SNAP OFF`, `GRID 10`, `GRID 2X`, `GRID S`. Değişkenlerin hepsi adları yazılarak da değiştirilebilir (`POLARMODE` ↵ `2` ↵).

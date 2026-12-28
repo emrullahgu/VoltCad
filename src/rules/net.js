@@ -54,7 +54,7 @@ export function netIssueToFinding(G, i) {
 
 export default {
   id: 'net', name: t('Bağlantı grafiği'), version: '1', source: 'net',
-  desc: t('NETDENETIM bulguları: besleme döngüsü, enerjisiz yük, sürücü çakışması, sahipsiz sembol, eksik pano/devre'),
+  desc: t('NETDENETIM bulguları: besleme döngüsü, enerjisiz yük, devre çakışması, sahipsiz sembol, eksik pano/devre'),
   rules: [{
     code: 'NET', scope: 'project', severity: 'warning', clause: '',
     title: t('Bağlantı grafiği bulguları (sürücü / bağlantı denetimi)'),

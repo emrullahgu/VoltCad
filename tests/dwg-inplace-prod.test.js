@@ -229,9 +229,9 @@ test('kayıt planı: desteklenmeyen her değişiklik planı reddeder (kullanıc�
 });
 
 test('ileti çevirisi: statik ve şablonlu iletiler arayüz diline çevrilir', () => {
-  const tr = (s, p) => (s === '{h} varlığının sahibi olan blok kaydı bulunamadı' ? `no owner ${p.h}` : s === 'çizim sırası değişti' ? 'draw order changed' : s);
+  const tr = (s, p) => (s === '{h} nesnesinin sahibi olan blok kaydı bulunamadı' ? `no owner ${p.h}` : s === 'çizim sırası değişti' ? 'draw order changed' : s);
   assert.equal(trInplaceMsg('çizim sırası değişti', tr), 'draw order changed');
-  assert.equal(trInplaceMsg('1F varlığının sahibi olan blok kaydı bulunamadı', tr), 'no owner 1F');
+  assert.equal(trInplaceMsg('1F nesnesinin sahibi olan blok kaydı bulunamadı', tr), 'no owner 1F');
   assert.equal(trInplaceMsg('bilinmeyen ileti', tr), 'bilinmeyen ileti');
 });
 

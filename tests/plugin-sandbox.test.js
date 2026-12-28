@@ -142,8 +142,8 @@ test('nabız uçtan uca: önyükleyici aynı nonce ile yanıtlar; senkron sonsuz
 
 test('nabız: geçersiz pong iletisi reddedilir; ping kapalı kanalda gönderilmez', () => {
   assert.equal(P.checkMessage({ vc: 1, t: 'pong', n: 'abc' }), null);
-  assert.match(P.checkMessage({ vc: 1, t: 'pong', n: 5 }), /Nabız/);
-  assert.match(P.checkMessage({ vc: 1, t: 'pong', n: 'x'.repeat(65) }), /Nabız/);
+  assert.match(P.checkMessage({ vc: 1, t: 'pong', n: 5 }), /yanıtı geçersiz/);
+  assert.match(P.checkMessage({ vc: 1, t: 'pong', n: 'x'.repeat(65) }), /yanıtı geçersiz/);
   const out = [];
   const ch = P.createHostChannel({ manifest: M(), post: (m) => out.push(m) });
   assert.equal(ch.ping('n1'), true);
@@ -164,7 +164,7 @@ test('nabız durdurma uyarısı: Worker sonlandırılır, durum "yanıt vermiyor
   assert.equal(e.worker, null);
   assert.equal(e.status, X.__test.STATUS.unresponsive);
   assert.match(e.error, /yaşam sinyali 15 s kesildi/);
-  assert.deepEqual(toasts.at(-1), ['Kum yanıt vermiyor, durduruldu (15 sn)', true]);
+  assert.deepEqual(toasts.at(-1), ['Kum yanıt vermiyor, durduruldu (15 s)', true]);
   assert.match(e.log.at(-1), /HATA: Yanıt vermiyor/);
 });
 

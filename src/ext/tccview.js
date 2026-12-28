@@ -57,7 +57,7 @@ const levelText = (l) => (LEVEL_LABEL[l] ? t(LEVEL_LABEL[l]) : l ?? '');
 const levelTextOut = (l) => (LEVEL_LABEL[l] ? tOut(LEVEL_LABEL[l]) : l ?? '');
 
 // arayüzde `${t(NOTE)} ${t(NOTE_GG)}`, PDF / raporda `${tOut(NOTE)} ${tOut(NOTE_GG)}`
-export const NOTE = N_('Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, kapı değerleri kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.');
+export const NOTE = N_('Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları (gate) kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.');
 const NOTE_GG = N_('Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.');
 
 // ---------------------------------------------------------------- küçük form yardımcıları
@@ -455,8 +455,8 @@ function editorView(st) {
       const f = await readText();
       if (!f) return;
       const r = parseGateCsv(f.text);
-      if (!r.rows.length) { H.toast(r.errors[0] || t('Kapı tablosu okunamadı'), true); return; }
-      st.gates = r.rows; H.toast(tn('{n} kapı satırı içe aktarıldı', r.rows.length)); onChange(true);
+      if (!r.rows.length) { H.toast(r.errors[0] || t('Sınır noktası (gate) tablosu okunamadı'), true); return; }
+      st.gates = r.rows; H.toast(tn('{n} sınır noktası satırı içe aktarıldı', r.rows.length)); onChange(true);
     };
     left.replaceChildren(g,
       h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('Pano projesinden')), panelPicker(st, onChange),
@@ -464,7 +464,7 @@ function editorView(st) {
       ...st.devices.map((d, i) => deviceCard(st, d, i, onChange)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' }, add('MCB-60898', '+ MCB'), add('TM-60947', t('+ Kompakt TM')), add('ETU-LSIG', '+ ETU (LSIG)'), add('FUSE', t('+ Sigorta')), add('POINTS', t('+ Nokta tablosu')), small(t('JSON içe aktar…'), impJson, { title: t('Açık eğri biçimi voltcad.tcc/1 (tek nesne ya da dizi)') })),
       catalogPicker(st, onChange),
-      h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t('Kaplamalar')),
+      h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t('Ek eğriler')),
       ...st.overlays.map((o) => overlayCard(st, o, onChange)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' },
         small(t('+ Kablo'), () => { st.overlays.push(newOverlay('cable')); onChange(true); }), small(t('+ Trafo'), () => { st.overlays.push(newOverlay('trafo')); onChange(true); }), small('+ Motor', () => { st.overlays.push(newOverlay('motor')); onChange(true); })),
@@ -474,7 +474,7 @@ function editorView(st) {
         small(t('CSV içe aktar…'), impTable, { title: t('up_id;down_id;Is_kA;Icu_backup_kA;kaynak;tarih — ya da matris (satır: alt, sütun: üst; T = tam)') }),
         small(t('CSV dışa aktar'), () => H.saveBlob('secicilik-tablosu.csv', selectivityCsv(st.table), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]), { disabled: !st.table.length }),
         small(t('Temizle'), () => { st.table = []; onChange(true); }, { disabled: !st.table.length })),
-      h('div', { style: 'font-size:11.5px;margin-top:4px' }, tn('Sigorta kapı tablosu (IEC 60269-2\'den ekipçe sayısallaştırılan): {n} satır', st.gates.length)),
+      h('div', { style: 'font-size:11.5px;margin-top:4px' }, tn('Sigorta sınır noktası (gate) tablosu (IEC 60269-2\'den sayısallaştırdığınız): {n} satır', st.gates.length)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:3px' },
         small(t('CSV içe aktar…'), impGates, { title: 'In;Imin10;Imax5;Imin01;Imax01 (A)' }), small(t('Temizle'), () => { st.gates = []; onChange(true); }, { disabled: !st.gates.length })));
     refreshRight();

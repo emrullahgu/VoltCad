@@ -48,7 +48,7 @@
   "Masaüstü": "Desktop",
   "Tarayıcı": "Browser",
   "Giriş yapıldı: {plan}": "Angemeldet: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "Kein Kontoserver konfiguriert (Community-Build).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "Kein Kontoserver konfiguriert (Community-Build).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "Der Sitzungsspeicher des Browsers ist deaktiviert; Anmeldung nicht möglich.",
   "Tarayıcıda giriş": "Anmeldung im Browser",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "Die VoltCAD-Anmeldeseite wurde in Ihrem Systembrowser geöffnet. Schließen Sie die Anmeldung dort ab; dieses Fenster wird automatisch geschlossen.",

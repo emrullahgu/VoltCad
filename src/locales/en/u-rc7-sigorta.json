@@ -28,7 +28,7 @@
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "the limits of the standard are not separate in the overload zone",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: energy class 3, at most {a} A²s for Icn {Icn} A (EN 60898-1:2019 Annex ZA)",
   "{dev}: girilen I²t verisi kullanıldı": "{dev}: the entered I²t data was used",
-  "{dev}: sizin kapı tablonuz kullanıldı": "{dev}: your gate table was used",
+  "{dev}: sizin sınır noktası (gate) tablonuz kullanıldı": "{dev}: your gate table was used",
   "{dev}: aM sigortanın standart sınırları kullanılmaz": "{dev}: the limits of the standard are not used for aM fuses",
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: no verified limit value of the standard for {In} A (below 16 A select the NH body)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "the limit values of the standard prove selectivity up to {I}, above it could not be checked",

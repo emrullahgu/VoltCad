@@ -123,7 +123,7 @@ Biçim: UTF-8 BOM, `;` ayraç, her hücre çift tırnaklı (`""` kaçış), CRLF
 Boş hücre = değer yok / uygulanamaz. Başlık satırı aşağıdaki etiketlerin **aynı sırasıdır**; şema sürümü
 `DOC_CSV_VERSION = 1`. Sütun eklemek sürümü artırır; mevcut sütunun adı ve sırası değişmez.
 
-**devices — Kategorize cihaz listesi** (kaynaklar + tüm şalterler; kategori sırası: kaynak, giriş, kuplaj, besleme, ana, devre)
+**devices — Türe göre cihaz listesi** (kaynaklar + tüm şalterler; kategori sırası: kaynak, giriş, kuplaj, besleme, ana, devre)
 
 | # | Sütun | Açıklama |
 |---|---|---|

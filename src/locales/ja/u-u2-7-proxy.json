@@ -2,7 +2,7 @@
   "bilinmeyen uygulama": "不明なアプリケーション",
   "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW は 0、1、または 2 で指定する必要があります",
   "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "プロキシ（他のアプリケーション）オブジェクトの表示: 0 表示しない、1 保存されたグラフィックス、2 境界ボックスのみ",
-  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+  "DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
     "other": "DWG 内の {n} 個のカスタム（プロキシ）図形は、このバージョンでは読み取れませんでした。表示されず、DXF にも書き込まれません"
   },
   "Çizimde başka uygulamalara ait {n} özel (proxy) nesne var: {apps}. Gösterim: PROXYSHOW, ayrıntı: PROXYBILGI": {
@@ -18,7 +18,7 @@
   "çizgi kalınlığı değiştirilemez": "線の太さの変更不可",
   "görünürlüğü değiştirilemez": "表示状態の変更不可",
   "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "プロキシ オブジェクト: 作成元アプリケーションが設定した許可フラグのため {list} — これらのオブジェクトに操作は適用されませんでした",
-  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "プロキシ オブジェクトは分解できません。作成元アプリケーションが削除を許可していません",
+  "Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor": "プロキシ オブジェクトは分解できません。作成元アプリケーションが削除を許可していません",
   "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "図面に他のアプリケーションのカスタム（プロキシ）オブジェクトはありません",
   "taşı/döndür/ölçekle": "移動/回転/尺度変更",
   "kopyala": "複写",

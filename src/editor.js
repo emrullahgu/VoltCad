@@ -1200,9 +1200,9 @@ export class Editor {
       const ao = this.tool.onPoint ? parseAngleOverride(str.startsWith('<') ? this.unitPoint(str) : str) : null;
       if (ao != null) {
         const b = this.tool.base?.();
-        if (!b) { this.app.message(t('Açı geçersiz kılma için önce baz noktası gerekli.'), true); return; }
+        if (!b) { this.app.message(t('Açıyı kilitlemek için önce baz noktası gerekli.'), true); return; }
         this.inputLock = { src: 'override', tool: this.tool, base: [b[0], b[1]], a: (ao * Math.PI) / 180 + (this.ucs?.a || 0) };
-        this.app.message(unDeg(t('Açı geçersiz kılma: {a}°', { a: uD(this, ao) })));
+        this.app.message(unDeg(t('Açı kilitlendi: {a}°', { a: uD(this, ao) })));
         this.refreshCursor(); softRequest(this.r);
         return;
       }

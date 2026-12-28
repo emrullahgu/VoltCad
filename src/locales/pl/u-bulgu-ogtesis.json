@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "Arkusz schematu jednokreskowego „{name}” jest nieaktualny: moce, kable lub wartości zwarciowe na nim różnią się od projektu",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "Stan pracy arkusza schematu jednokreskowego „{key}” już nie istnieje",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "Siatka uziemiająca: opis na rysunku pokazuje stary wynik (teraz Rg = {Rg} Ω, Em = {Em} V)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "Siatka uziemiająca: nie można było ustalić dopuszczalnego napięcia dotykowego (UTp), sprawdzenia wg przepisów nie wykonano",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "Siatka uziemiająca: nie można było ustalić dopuszczalnego napięcia dotykowego (UTp), nie można było sprawdzić zgodności z przepisami",
   "Ik maks yenile ({Ik} kA)": "Odśwież Ik max ({Ik} kA)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "Nie można było sprawdzić limitu energii biernej: brak odczytów licznika w {n} okresie/okresach.",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "Nie można sprawdzić starzenia cieplnego transformatora: obciążenie transformatora jest nieznane (fikcyjny profil przykładowy)",

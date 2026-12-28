@@ -124,7 +124,7 @@
   "Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.": "ملاحظة: قد يحتفظ الأعضاء الذين أُزيلوا بالنسخ التي نزّلوها قبل إزالتهم. للمشاريع السرية أنشئ مجلدًا جديدًا وانقل المشاريع إليه.",
   "Oluşturma": "الإنشاء",
   "Onay sözcüğü eşleşmiyor.": "كلمة التأكيد غير مطابقة.",
-  "Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.": "انتهت جلستك أو أن رمز الوصول غير صالح. سجّل الدخول مجددًا.",
+  "Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.": "انتهت جلستك أو أن رمز الوصول غير صالح. سجّل الدخول مجددًا.",
   "Parola": "كلمة المرور",
   "Parola (yeniden)": "كلمة المرور (مجددًا)",
   "Parola en az 10 karakter olmalı.": "يجب ألا تقل كلمة المرور عن 10 أحرف.",

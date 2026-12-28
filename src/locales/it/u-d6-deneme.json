@@ -5,5 +5,5 @@
     "other": " — rimossi {n} oggetti del risultato precedente (annullabile)"
   },
   "Hesap sonucu yazısı": "Testo del risultato di calcolo",
-  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu patlatın.": "Elenco dei simboli (legenda) non conteggiato: {list}. Se i suoi simboli sono apparecchi o materiali reali, esplodere il blocco."
+  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu parçalayın.": "Elenco dei simboli (legenda) non conteggiato: {list}. Se i suoi simboli sono apparecchi o materiali reali, esplodere il blocco."
 }

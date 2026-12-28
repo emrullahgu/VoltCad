@@ -277,7 +277,7 @@ test('aktarım: BVH tamponları structuredClone transfer ile kopyasız taşını
   assert.equal(B.tris.byteLength, 0, 'kaynak tampon devredildi (kopya yok)');
   const R2 = reviveBVH(moved);
   assert.deepEqual(raycast(R2, [5, 0.1, 0.2], [-1, 0, 0]), ref);
-  assert.throws(() => reviveBVH({ kind: 'x' }), /Geçersiz/);
+  assert.throws(() => reviveBVH({ kind: 'x' }), /geçersiz/);
 });
 
 /** Süreç içi sahte modül işçisi: iletiler structuredClone + transfer listesiyle taşınır (tarayıcı postMessage semantiği) */
@@ -340,7 +340,7 @@ test('satır içi istemci (işçi yok) ve işçi çökmesi', async () => {
   const D = createBvhClient({ WorkerImpl: class { constructor() { w = this; } postMessage() {} terminate() {} } });
   const pr = D.keys();
   w.onerror({ preventDefault() {} });
-  await assert.rejects(pr, /durdu/);
+  await assert.rejects(pr, /yarıda kaldı/);
   assert.equal(D.mode, 'inline');
   assert.deepEqual(await D.keys(), []);
   D.terminate();

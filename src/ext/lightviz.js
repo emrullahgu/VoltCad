@@ -150,7 +150,7 @@ function falseColorDialog(res) {
         const s = res.stats;
         info.replaceChildren(
           h('div', {}, tn('{name} — {source} · {nx}×{n} düğüm · {unit}', res.field.ny, { name: res.name || t('Alan'), source: res.source || '', nx: res.field.nx, unit: unitLabel(res) })),
-          h('div', {}, t('Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · U0 {U0} · ölçek {min}…{max} ({mode}{steps})', { Emin: fmt(s.Emin, 1), Eavg: fmt(s.Eavg, 1), Emax: fmt(s.Emax, 1), U0: fmt(s.U0, 2), min: fmtVal(Sc.min, UI), max: fmtVal(Sc.max, UI), mode: Sc.mode === 'log' ? 'log' : t('doğrusal'), steps: Sc.steps ? tn(', {n} kademe', Sc.steps) : '' })));
+          h('div', {}, t('Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · Uo {U0} · ölçek {min}…{max} ({mode}{steps})', { Emin: fmt(s.Emin, 1), Eavg: fmt(s.Eavg, 1), Emax: fmt(s.Emax, 1), U0: fmt(s.U0, 2), min: fmtVal(Sc.min, UI), max: fmtVal(Sc.max, UI), mode: Sc.mode === 'log' ? 'log' : t('doğrusal'), steps: Sc.steps ? tn(', {n} kademe', Sc.steps) : '' })));
         if (Sc.note) info.append(h('div', { class: 'bad' }, Sc.note));
       } catch (err) { info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }

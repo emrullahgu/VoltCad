@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Zusammenarbeit: Aktualisierung zu groß ({mb} MB)",
   "Ortak çalışma: ileti yükü ikili olmalı": "Zusammenarbeit: Die Nachrichtennutzlast muss binär sein",
   "Ortak çalışma: parola boş olamaz": "Zusammenarbeit: Das Passwort darf nicht leer sein",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "Zusammenarbeit: Im Passwortmodus ist eine PBKDF2-Iterationsanzahl erforderlich",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "Zusammenarbeit: Im Passwortmodus ist eine PBKDF2-Iterationsanzahl erforderlich",
   "Ortak çalışma: tutarsız parça": "Zusammenarbeit: inkonsistenter Block",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "Zusammenarbeit: doppelter Frame abgelehnt",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "Zusammenarbeit: Frame konnte nicht authentifiziert werden (falscher Schlüssel oder veränderte Daten)",
