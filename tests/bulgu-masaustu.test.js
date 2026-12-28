@@ -160,6 +160,19 @@ test('Linux kayıt penceresi var olan dosyayı sormadan verir: üzerine yazma he
     assert.equal(await save(), f); assert.equal(fs.readFileSync(f, 'utf8'), 'yeni'); assert.equal(soru, sorulur ? 2 : 0, platform);
   }
 });
+// kilitli dosyada açılan "Farklı kaydet" penceresi de uzantı eklemez: "kopya" uzantısız yazılır, var olan "kopya.dxf" sorulmazdı
+test('Linux: kilit uyarısından sonraki Farklı kaydet penceresinde de uzantı tamamlanır ve var olan ad sorulur', async () => {
+  const tmp = tmpDir(), f = path.join(tmp, 'kilitli.dxf'), M = await boot(tmp, { platform: 'linux' }); fs.writeFileSync(f, 'eski');
+  assert.equal(V.acquire(fs, f, V.identity({ user: 'ayşe', machine: 'başka', pid: 1, session: 'b' })).status, 'acquired');
+  const sorular = []; let ad = f, uzerine = 1;
+  M.fake.dialog.showSaveDialog = async (_w, o) => ({ filePath: o.title === 'Farklı kaydet' ? path.join(tmp, 'kopya') : ad });
+  M.fake.dialog.showMessageBox = async (_w, o) => { sorular.push(o.message); return { response: /kopya\.dxf zaten var/.test(o.message) ? uzerine : 0 }; };
+  const save = () => M.H['save-file']({}, { data: 'yeni', filters: [{ name: 'DXF', extensions: ['dxf'] }] });
+  assert.equal(await save(), path.join(tmp, 'kopya.dxf')); assert.equal(fs.readFileSync(f, 'utf8'), 'eski'); assert.equal(sorular.some((s) => /kopya/.test(s)), false);
+  fs.writeFileSync(path.join(tmp, 'kopya.dxf'), 'başka çizim');
+  assert.equal(await save(), null); assert.equal(fs.readFileSync(path.join(tmp, 'kopya.dxf'), 'utf8'), 'başka çizim'); assert.ok(sorular.some((s) => /kopya\.dxf zaten var/.test(s)));
+  uzerine = 0; assert.equal(await save(), path.join(tmp, 'kopya.dxf')); assert.equal(fs.existsSync(path.join(tmp, 'kopya')), false);
+});
 
 // ---------------------------------------------------------------- işletim sistemi oturumu kapanıyor
 test('oturum kapanırken kurtarma deposu kapalıysa etkin çizim hemen .sv$ olarak yazılır; depo açıksa ikinci kopya yazılmaz', async () => {

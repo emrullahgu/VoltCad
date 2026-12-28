@@ -107,6 +107,15 @@ async function overwriteOk(target) {
 }
 /** Linux (GTK) penceresi var olan adı sormadan verir, uzantıyı da kendisi ekleyebilir: her var olan hedef sorulur. Windows ve macOS penceresi kendisi sorar */
 const linuxOverwriteOk = async (target) => PLATFORM !== 'linux' || overwriteOk(target);
+/** Uzantısı tanınan ad: "Kat 1.5" adında noktadan sonrası uzantı değildir */
+const hasKnownExt = (p, filters) => SAVE_EXT.test(p) || (Array.isArray(filters) && filters.some((f) => f?.extensions?.some?.((x) => p.toLowerCase().endsWith('.' + String(x).toLowerCase()))));
+/** Kilitli hedefin yerine yeni ad: Linux penceresi uzantı eklemezse kilitli dosyanınki eklenir (içerik onun türündedir). Vazgeçilirse null */
+async function saveElsewhere(target, filters) {
+  const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
+  if (s.canceled || !s.filePath) return null;
+  const p = PLATFORM === 'linux' && !hasKnownExt(s.filePath, filters) ? s.filePath + path.extname(target) : s.filePath;
+  return (await linuxOverwriteOk(p)) ? p : null;
+}
 /**
  * Kaydetme hedefi başkasının geçerli kilidindeyse: uyarı + "Farklı kaydet…" penceresi; vazgeçilirse null.
  * Dönüş {target, approved}: approved, kullanıcının "Yine de kaydet" dediği bayat kilittir. Bu yalnız bir ön denetimdir
@@ -128,9 +137,8 @@ async function checkoutGuard(target, filters) {
       });
       if (r.response === 0) return { target, approved: info };
       if (r.response !== 1) return null;
-      const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
-      if (s.canceled || !s.filePath || !(await linuxOverwriteOk(s.filePath))) return null;
-      target = s.filePath;
+      target = await saveElsewhere(target, filters);
+      if (!target) return null;
       continue;
     }
     if (c.state !== 'foreign') return { target, approved: null };
@@ -142,9 +150,8 @@ async function checkoutGuard(target, filters) {
         : t('{desc}\n\nÜzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce kilidi devralın (DOSYAKILIDI komutu).', { desc: vclock.describe(info) }),
     });
     if (r.response !== 0) return null;
-    const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
-    if (s.canceled || !s.filePath || !(await linuxOverwriteOk(s.filePath))) return null;
-    target = s.filePath;
+    target = await saveElsewhere(target, filters);
+    if (!target) return null;
   }
   return null;
 }
@@ -517,7 +524,7 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
     // Linux penceresi uzantı eklemeyebilir: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
-    const known = SAVE_EXT.test(target) || (Array.isArray(filters) && filters.some((f) => f?.extensions?.some?.((x) => target.toLowerCase().endsWith('.' + String(x).toLowerCase())))); // "Kat 1.5": noktadan sonrası uzantı değildir
+    const known = hasKnownExt(target, filters);
     const ext = known ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
     const other = retype === 'dxf' ? 'vcad' : retype === 'vcad' ? 'dxf' : null; // çizim kaydı: pencerede öbür biçimin adı da seçilebilir
     const twice = other && target.toLowerCase().endsWith(`.${other}.${retype}`); // Windows, tanımadığı uzantının ardına süzgeçtekini ekler: "ev.vcad" → "ev.vcad.dxf"
