@@ -127,7 +127,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'pluginhost.js': ['lispAutoloadGuards', 'lispOpenGuards'], // yerine src/viewer/app.js her LISP / betik yüklemesini reddeder
   'pvlayout.js': ['xdataFields'],
   'pvstrings.js': ['fileImporters'],
-  'pvterrain.js': ['xdataFields', 'fileImporters'], // renkli ağın etiketi; .ncn / .xyz / .xml görüntüleyicide açılmaz
+  'pvterrain.js': ['xdataFields', 'fileImporters', 'layerRename'], // renkli ağın etiketi; .ncn / .xyz / .xml görüntüleyicide açılmaz, katman adı değişmez
   'pvweather.js': ['fileImporters'],
   'radiosity.js': ['nativeHooks'],
   'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)

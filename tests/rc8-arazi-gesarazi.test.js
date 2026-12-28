@@ -358,3 +358,75 @@ test('kaynak seçimden: kotsuz nokta ve sayı yazısı birlikteyse kot yazısı 
   T.rule.textDist = 1; const s = W.st(); assert.equal(s.state, true); close(s.stats.zMin, 951.2); assert.match(s.warnings.join('\n'), /1 yazı kot olarak okunamadı[\s\S]*1 kot yazısı tam sayı/);
   assert.equal(A.ruleFromEntities([txt(0, 0, '5')]), null); assert.equal(collectTerrain(W.doc, T, 1).kind.length, 3);
 });
+
+// ---------------- bağımsız denetim ----------------
+const N3 = bytes('1 482000.1 4420000.1 950.5\n2 482010.1 4420000.1 951\n3 482000.1 4420010.1 952\n');
+const al = async (W, layer = null, labels = false) => {
+  registry.fileImporters.ncn('a.ncn', N3); await wait();
+  if (layer) { const l = W.$('[data-k="layer"]'); l.value = layer; l.fire('input'); }
+  if (labels) W.tick('[data-k="labels"]', true);
+  W.tick('[data-k="checked"]', true); W.$('[data-ar="take"]').click(); await wait();
+};
+
+test('denetim: büyük/küçük harfi farklı yazılan katman aynı katmandır; ikinci katman açılmaz', async () => {
+  const W = kur([pt(1, 1, 1, 'Zemin'), pt(2, 2, 1, 'Zemin-No')]); await al(W, 'ZEMIN', true);
+  assert.deepEqual([...W.doc.layers.keys()], ['0', 'Zemin', 'Zemin-No']); assert.deepEqual([...new Set([...W.doc.items.values()].map((i) => i.e.layer))], ['Zemin', 'Zemin-No']);
+  assert.deepEqual(A.terrainList()[0].rule.layers, ['Zemin']); assert.equal(W.st().src.n, 4);
+  const M = kur(grid(slope)); M.doc.addLayer('Arazi-Ucgen'); surface(); A.writeMesh(M.doc, M.st()); assert.ok(!M.doc.layers.has('ARAZI-UCGEN')); assert.equal([...M.doc.items.values()].filter((i) => i.e.layer === 'Arazi-Ucgen').length, 200);
+});
+
+test('denetim: inceleme modunda bırakılan arazi dosyası pencere açmaz, "alındı" demez; geri çevrilen işlem iz bırakmaz', async () => {
+  const { setActive } = await import('../src/ext/review.js');
+  const W = kur([pt(1, 1, 1)]), was = JSON.stringify(W.project), L = [...W.doc.layers.keys()];
+  setActive(true, { quiet: true });
+  try {
+    for (const x of ['ncn', 'xyz', 'xml']) { registry.fileImporters[x]('a.' + x, N3); await wait(); assert.equal(W.dlg, null, x); }
+    assert.ok(W.msgs.length > 0 && W.msgs.every(([m, bad]) => bad && /salt okunur/.test(m)), JSON.stringify(W.msgs));
+    assert.deepEqual(A.importTerrain(W.doc, 'x', [{ name: 'A', layer: 'YENI', kinds: ['point'], ents: [pt(0, 0, 1, 'YENI')] }]), []);
+  } finally { setActive(false, { quiet: true }); }
+  assert.deepEqual([...W.doc.layers.keys()], L); assert.equal(JSON.stringify(W.project), was); assert.equal(W.doc.items.size, 1);
+});
+
+test('denetim: renkli ağın üçgeni silinince, taşınınca ya da çoğaltılınca "yüzeyle aynı değil" yazar', () => {
+  const W = kur(grid(slope)); surface(); A.writeMesh(W.doc, W.st()); assert.equal(A.meshStatus(W.doc, W.st()), 'ok');
+  const M = W.doc.order.filter((id) => W.doc.items.get(id).e.pvTerrain), e = W.doc.items.get(M[0]).e, move = (q) => { const o = structuredClone(q); for (const c of ['corner1', 'corner2', 'corner3', 'corner4']) o[c].x += 1; return o; };
+  for (const ch of [[{ id: M[0], before: structuredClone(e), after: null }], [{ id: M[0], before: structuredClone(e), after: move(e) }], [{ id: 'kopya', before: null, after: structuredClone(e) }], [{ id: 'cizgi', before: null, after: { ...line([X, Y], [X + 1, Y]), pvTerrain: e.pvTerrain } }]]) {
+    W.doc.commit('x', ch); assert.equal(A.meshStatus(W.doc, W.st()), 'old'); W.doc.undo(); assert.equal(A.meshStatus(W.doc, W.st()), 'ok');
+  }
+  W.doc.commit('x', [{ id: M[0], before: structuredClone(e), after: null }]); W.ed.run('GESARAZI'); assert.match(W.$('[data-ar="mesh-old"]').textContent, /bu yüzeyle aynı değil/);
+});
+
+test('denetim: daire ve yayların boyu gerçek yay boyudur (r = 400 m dairede fark 2 cm\'den az), eğik ve aynalı düzlemde de', () => {
+  const W = kur([[-900, -900], [900, -900], [-900, 900], [900, 900]].map(([x, y]) => pt(X + x, Y + y, 100))); surface({ maxEdge: 5000 });
+  const T = W.st().tin, len = (e) => A.terrainLengths([{ layer: 'K', ...e }], T, 1).total.plan, c = { x: X, y: Y, z: 0 }, C = 2 * Math.PI * 400;
+  close(len({ type: 'CIRCLE', center: c, radius: 400 }), C, 0.02);
+  close(len({ type: 'ARC', center: c, radius: 400, startAngle: 5, endAngle: 1 }), 400 * (2 * Math.PI - 4), 0.02);
+  close(len(lw([[X - 400, Y], [X + 400, Y]], 0, { flag: 1, vertices: [{ x: X - 400, y: Y, bulge: 1 }, { x: X + 400, y: Y, bulge: 1 }] })), C, 0.02);
+  for (const s of [1, -1]) { // çeyrek yay + kiriş: iki yönde de yayın kendi tarafında
+    const e = lw([[X + 400, Y], [X, Y + 400], [X, Y]], 0, { vertices: [{ x: X + 400, y: Y, bulge: s * Math.tan(Math.PI / 8) }, { x: X, y: Y + 400, bulge: 0 }, { x: X, y: Y, bulge: 0 }] });
+    close(len(e), C / 4 + 400, 0.02);
+  }
+  close(len({ type: 'ARC', center: { x: -X, y: Y, z: 0 }, radius: 400, startAngle: 0, endAngle: 1, extrusionDirection: { x: 0, y: 0, z: -1 } }), 400, 0.01);
+  const g = A.terrainLengths([{ type: 'ARC', layer: 'K', center: { x: -X, y: Y, z: 0 }, radius: 400, startAngle: 0, endAngle: 1, extrusionDirection: { x: 0, y: 0, z: -1 } }], T, 1).total.gap; assert.equal(g, 0); // aynalı yay arazinin içinde
+});
+
+test('denetim: katman yeniden adlandırılınca kaynak kuralı izler', () => {
+  const W = kur([...grid(slope), txt(X, Y, '951.2')]); surface({}, { textLayer: 'YAZI' }); const R = () => A.terrainList()[0].rule;
+  for (const fn of registry.layerRename) fn(W.doc, 'KOT', 'ZEMIN'); assert.deepEqual([R().layers, R().textLayer], [['ZEMIN'], 'YAZI']);
+  for (const fn of registry.layerRename) fn(W.doc, 'YAZI', 'KOTLAR'); assert.equal(R().textLayer, 'KOTLAR');
+  for (const fn of registry.layerRename) fn(W.doc, 'ZEMIN', 'KOT'); assert.deepEqual(R().layers, ['KOT']); assert.equal(W.st().src.n, 121);
+});
+
+test('denetim: hacim farkı "-0" yazılmaz; pencere kapanıp proje değişince gecikmeli hesap çökmez', async () => {
+  const f = (z) => [[X, Y, z], [X + 1, Y, z], [X, Y + 1, z]], W = kur([face(...f(100), 'M'), face(...f(99.95), 'O')]);
+  for (const l of ['M', 'O']) A.newTerrain({ name: l, rule: { layers: [l], kinds: ['face'] } }); A.terrainStore().cur = 'ar-1';
+  W.ed.run('GESARAZI'); W.$('[data-ar="volume-open"]').click(); W.$('[data-ar="volume-run"]').click(); assert.match(W.$('[data-ar="volume-result"]').textContent, /fark 0 m³/);
+  const e = W.$('[data-k="zErr"]'); e.value = '0.2'; e.fire('input'); delete W.project.ext.pvterrain;
+  await new Promise((r) => setTimeout(r, 400)); // yakalanmayan hata testi düşürür
+});
+
+test('denetim: LandXML\'de 300.000\'den çok nokta alınmaz, nedeni yazılır', async () => {
+  const W = kur([pt(1, 1, 1, '0')]), P = []; for (let i = 0; i < 300001; i++) P.push(`<CgPoint>${4420000 + i % 600} ${482000 + Math.floor(i / 600)} 9</CgPoint>`);
+  registry.fileImporters.xml('p.xml', bytes(LX(M_, '', `<CgPoints>${P.join('')}</CgPoints>`))); await wait();
+  assert.equal(W.$('[data-ar="take"]').disabled, true); assert.match(W.$('[data-ar="info"]').textContent, /300\.001 nokta: en çok 300\.000/);
+});

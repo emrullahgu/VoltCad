@@ -4,7 +4,7 @@
 //   ARAZIBOY, TERRAINLEN              seçili çizgilerin plandaki ve arazi üzerindeki boyu
 // Saf mantık: src/pv/terrainsrc.js (toplama), terrain.js (TIN), terrainio.js (dosya). Kayıtta (extData('pvterrain')) yalnız kural ve ayar vardır;
 // noktalar ve üçgenler çizimdedir, TIN bellekte tutulur. Kayıt yalnız kullanıcı yüzey oluşturunca yazılır.
-import { registry, registerCommand, registerAction, registerMenuItem, registerXdataField, registerFileImporter, extData, getHost } from '../ext-api.js';
+import { registry, registerCommand, registerAction, registerMenuItem, registerXdataField, registerFileImporter, registerLayerRename, extData, getHost } from '../ext-api.js';
 import { collectTerrain, layerCensus, isSourceEntity, terrainKind, heightText } from '../pv/terrainsrc.js';
 import { buildTin, tinStats, suggestMaxEdge, outliers, volumeBetween, drape, FLAG } from '../pv/terrain.js';
 import { decodeTerrainText, sniffPoints, readPoints, readLandXml, pointEntities, faceEntities } from '../pv/terrainio.js';
@@ -183,10 +183,15 @@ export function terrainState(id, doc = modelDoc(), k = toM()) {
 export function acceptOutliers(st) { st.T.accept = outKey(st.outliers); persist(); }
 
 /** Ondalık sayısı sabit, binlik ayraçlı: 7 basamaklı koordinat da bütün yazılır (fmt ve fmtNum 10⁶'dan büyüğü 4,4201e+6 yazar) */
-const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : localeNum(+v.toFixed(d), numLocale(), d, true));
+const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : localeNum(+v.toFixed(d) + 0, numLocale(), d, true)); // + 0: "-0" yazılmaz
 
 // ---------------- çizim: tek geri alma adımı ----------------
-function ensureLayer(doc, name) { if (![...doc.layers.keys()].some((l) => upper(l) === upper(name))) doc.addLayer(name, LAYER_COLORS[name] || LAYER_COLORS[name.replace(/-(NO|\d+)$/, '')] || '#c8a26a'); }
+/** Katmanın çizimdeki adı; yoksa açar. Büyük/küçük harfi farklı yazılmış ad aynı katmandır: ikincisi açılırsa DXF / DWG'de ad yinelenir */
+function ensureLayer(doc, name) {
+  const have = [...doc.layers.keys()].find((l) => upper(l) === upper(name));
+  if (have == null) doc.addLayer(name, LAYER_COLORS[name] || LAYER_COLORS[name.replace(/-(NO|\d+)$/, '')] || '#c8a26a');
+  return have ?? name;
+}
 /** Kayıt listesindeki değişikliğin geri alma kancaları; yalnız bu kayıtlara dokunur */
 function recordHooks(added, removed) {
   const flip = (put, drop, cur) => {
@@ -208,17 +213,21 @@ const mark = () => { const s = terrainStore(); return { none: !s, seq: s?.seq ||
 /**
  * Dosyadan okunan nesneler + arazi kayıtları, tek geri alma adımı.
  * @param {{name: string, layer: string, kinds: string[], ents: object[]}[]} parts her parça kendi katmanında bir yüzey kaydı olur
- * @returns {object[]} yeni kayıtlar
+ * @returns {object[]} yeni kayıtlar; işlem çizime uygulanmadıysa (salt okunur) boş
  */
 export function importTerrain(doc, label, parts, file = null) {
   settle(doc);
-  const before = mark(), made = [];
-  for (const l of new Set(parts.flatMap((p) => [p.layer, ...p.ents.map((e) => e.layer)]))) ensureLayer(doc, l);
+  const before = mark(), made = [], had = new Set(doc.layers.keys()), as = new Map([...new Set(parts.flatMap((p) => [p.layer, ...p.ents.map((e) => e.layer)]))].map((l) => [l, ensureLayer(doc, l)]));
+  parts = parts.map((p) => ({ ...p, layer: as.get(p.layer), ents: p.ents.map((e) => (as.get(e.layer) === e.layer ? e : { ...e, layer: as.get(e.layer) })) }));
   const s = terrainStore({ write: true });
   for (const p of parts) { const no = nextNo(s), T = blank(`ar-${no}`, no, { name: p.name, rule: { layers: [p.layer], kinds: p.kinds }, file }); s.seq = no; s.terrains.push(T); made.push(T); }
   s.cur = made[0].id;
   const recs = made.map((T) => ({ T: clone(T), i: s.terrains.indexOf(T) }));
   doc.commit(label, parts.flatMap((p) => p.ents.map((e) => ({ id: newId(), before: null, after: e }))), recordHooks(recs, [])(before, mark()));
+  if (!terrainList().some((x) => x.id === made[0].id)) { // salt okunur çizim: işlem geri çevrildi, kayıt kancayla gitti
+    for (const l of [...doc.layers.keys()]) if (!had.has(l)) doc.layers.delete(l);
+    return [];
+  }
   saveNow();
   return made;
 }
@@ -278,27 +287,52 @@ export function meshEntities(T, tin, k = toM()) {
 /** Renkli ağı çizime yazar; öncekinin yerine geçer, tek geri alma adımı. @returns {{added, removed}} */
 export function writeMesh(doc, st, k = toM()) {
   settle(doc);
-  const old = meshIds(doc, st.T.id), ents = meshEntities(st.T, st.tin, k);
-  ensureLayer(doc, MESH_LAYER);
+  const old = meshIds(doc, st.T.id), layer = ensureLayer(doc, MESH_LAYER), ents = meshEntities(st.T, st.tin, k);
+  for (const e of ents) e.layer = layer;
   doc.commit(t('Arazi üçgen ağı: {name}', { name: st.T.name }), [...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), ...ents.map((e) => ({ id: newId(), before: null, after: e }))]);
   return { added: ents.length, removed: old.length };
 }
-/** Çizimdeki ağ: '' yok · 'ok' güncel · 'old' kaynak ya da ayar sonradan değişti */
-export function meshStatus(doc, st) {
+/** Üçgen köşelerinin toplamı [x, y, z] (m) ve üçgen sayısı: eksilen, çoğalan ya da taşınan ağ için */
+function meshSum(faces) { const s = [0, 0, 0, 0]; for (const f of faces) { s[3]++; for (const p of f) for (let i = 0; i < 3; i++) s[i] += p[i]; } return s; }
+/** Çizimdeki ağ: '' yok · 'ok' yüzeyle aynı · 'old' kaynak ya da ayar değişti, ağın üçgenleri silindi, çoğaltıldı ya da taşındı */
+export function meshStatus(doc, st, k = toM()) {
   const ids = meshIds(doc, st.T.id);
   if (!ids.length) return '';
   const tag = st.tin ? `${st.T.id}|${tinHash(st.tin)}` : null;
-  return ids.every((id) => doc.items.get(id).e.pvTerrain === tag) ? 'ok' : 'old';
+  if (!tag || !ids.every((id) => { const e = doc.items.get(id).e; return e.type === '3DFACE' && e.corner1 && e.corner2 && e.corner3 && e.pvTerrain === tag; })) return 'old'; // patlatılmış ağın çizgileri etiketi taşıyabilir
+  const { X, Y, Z, tri, flag, org } = st.tin, used = [];
+  for (let q = 0; q < flag.length; q++) if (!(flag[q] & FLAG.long)) used.push([0, 1, 2].map((i) => [X[tri[3 * q + i]], Y[tri[3 * q + i]], Z[tri[3 * q + i]]]));
+  const a = meshSum(used), b = meshSum(ids.map((id) => { const e = doc.items.get(id).e; return [e.corner1, e.corner2, e.corner3].map((p) => [p.x * k - org[0], p.y * k - org[1], (p.z || 0) * k]); }));
+  return a[3] === b[3] && [0, 1, 2].every((i) => Math.abs(a[i] - b[i]) <= 1e-3 + 1e-6 * a[3]) ? 'ok' : 'old';
 }
 
 // ---------------- arazi üzerindeki boy ----------------
 const LINES = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE']);
+const ARC_STEP = 0.01; // rad: kirişle yay arasındaki boy farkı 4·10⁻⁶ (ekran kırıklığında 1,8·10⁻⁴)
+/** Çizginin plan yolu {pts, closed} (çizim birimi); daire ve yaylar ekrandakinden ince kırılır. Çizgi değilse null */
+function planPath(e, blocks) {
+  const at = (cx, cy, r, a0, sw, ends) => { const n = Math.min(4096, Math.max(1, Math.ceil(Math.abs(sw) / ARC_STEP))); return Array.from({ length: n + (ends ? 1 : 0) }, (_, i) => { const a = a0 + (sw * i) / n; return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), bulge: 0 }; }); };
+  const flat = (vertices, flag) => ({ type: 'LWPOLYLINE', layer: e.layer, flag, elevation: e.center.z || 0, extrusionDirection: e.extrusionDirection, vertices });
+  if (e.type === 'CIRCLE' && e.radius > 0) return pathOf(flat(at(e.center.x, e.center.y, e.radius, 0, 2 * Math.PI, false), 1), blocks);
+  if (e.type === 'ARC' && e.radius > 0) { const sw = (((e.endAngle - e.startAngle) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI; return pathOf(flat(at(e.center.x, e.center.y, e.radius, e.startAngle, sw, true), 0), blocks); }
+  const V = e.vertices;
+  if ((e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE2D') || !V?.some((v) => v.bulge)) return pathOf(e, blocks);
+  const v = V.filter((q) => !(q.flag & 16)), out = [], closed = (e.flag & 1) === 1;
+  v.forEach((p, i) => {
+    const q = v[i + 1] || (closed ? v[0] : null), b = p.bulge || 0, c = q ? Math.hypot(q.x - p.x, q.y - p.y) : 0;
+    out.push({ ...p, bulge: 0 });
+    if (!b || !(c > 0)) return;
+    const sw = 4 * Math.atan(b), h = (1 / b - b) / 4, cx = (p.x + q.x) / 2 - h * (q.y - p.y), cy = (p.y + q.y) / 2 + h * (q.x - p.x); // merkez, kirişin ortasından dik
+    out.push(...at(cx, cy, Math.hypot(p.x - cx, p.y - cy), Math.atan2(p.y - cy, p.x - cx), sw, false).slice(1));
+  });
+  return pathOf({ ...e, vertices: out }, blocks);
+}
 /** Çizgilerin plandaki ve arazi üzerindeki boyu [m]. @returns {{rows: {type, layer, plan, len, gap}[], skipped: number, total: {plan, len, gap}}} gap: arazi verisi olmayan plan boyu (len içinde planda sayılır) */
 export function terrainLengths(ents, tin, k = toM(), blocks = new Map()) {
   const rows = [], total = { plan: 0, len: 0, gap: 0 };
   let skipped = 0;
   for (const e of ents) {
-    const p = LINES.has(e?.type) ? pathOf(e, blocks) : null;
+    const p = LINES.has(e?.type) ? planPath(e, blocks) : null;
     if (!p) { skipped++; continue; }
     const r = drape(tin, p.pts.map(([x, y]) => [x * k, y * k]));
     rows.push({ type: e.type, layer: e.layer, plan: r.plan, len: r.len, gap: r.gap });
@@ -375,7 +409,7 @@ function view({ sel = [], notes = [] }, leave) {
       return;
     }
     T.rule ||= {}; const R = T.rule; R.layers ||= []; R.kinds ||= [];
-    const render = () => { clearTimeout(timer); timer = null; extra.replaceChildren(); out.replaceChildren(...result(T, render)); };
+    const render = () => { clearTimeout(timer); timer = null; if (!findTerrain(T.id)) return; extra.replaceChildren(); out.replaceChildren(...result(T, render)); }; // pencere kapanıp başka çizime geçildiyse gecikmeli hesap yapılmaz
     const later = () => { persist(); clearTimeout(timer); if (doc.items.size > 5000) out.replaceChildren(h('div', { class: 'muted' }, t('Hesaplanıyor…'))); timer = setTimeout(render, 300); timer?.unref?.(); };
     const now = () => { persist(); render(); };
     const field = (o, f, a = {}) => h('input', { type: 'number', step: 'any', min: '0', value: o[f] == null ? '' : String(o[f]), 'data-k': f, oninput: (e) => { o[f] = sayi(e.target.value); later(); }, onchange: (e) => { o[f] = sayi(e.target.value); now(); }, ...a });
@@ -433,9 +467,9 @@ function view({ sel = [], notes = [] }, leave) {
       if (S) line(t('Alınan nesneler: {list}', { list: [...CENSUS.slice(0, 6).filter(([f]) => S.count[f]).map(([f, x]) => t(x, { n: S.count[f] }))].join(' · ') || '—' }), { class: 'muted', style: SMALL });
       for (const x of st.warnings) line('• ' + x, { style: `${WARN};${SMALL}`, 'data-ar': 'warn' });
       if (st.tin && q.zMin != null) {
-        const C = slopeClasses(st.tin), m = meshStatus(doc, st), row = (color, name, a) => h('span', { style: 'white-space:nowrap;margin-right:10px' }, h('span', { style: `display:inline-block;width:10px;height:10px;border:1px solid var(--line);margin-right:4px;background:${SWATCH[color]}` }), `${name}: ${num(a, 0)} m²`);
+        const C = slopeClasses(st.tin), m = meshStatus(doc, st, k), row = (color, name, a) => h('span', { style: 'white-space:nowrap;margin-right:10px' }, h('span', { style: `display:inline-block;width:10px;height:10px;border:1px solid var(--line);margin-right:4px;background:${SWATCH[color]}` }), `${name}: ${num(a, 0)} m²`);
         el.push(h('div', { style: `margin-top:6px;${SMALL}`, 'data-ar': 'classes' }, ...C.classes.filter((c) => c.n).map((c) => row(c.color, c.to == null ? t('eğim %{a} ve üstü', { a: c.from }) : t('eğim %{a}–{b}', { a: c.from, b: c.to }), c.area)), ...(C.flat.n ? [row(FLAT_COLOR, t('düz (eğimi ölçülmedi)'), C.flat.area)] : [])));
-        if (m === 'old') line(t('Çizimdeki üçgen ağı eski: kaynak ya da ayar sonradan değişti, yeniden yazın'), { style: WARN, 'data-ar': 'mesh-old' });
+        if (m === 'old') line(t('Çizimdeki üçgen ağı bu yüzeyle aynı değil (kaynak, ayar ya da ağın kendisi sonradan değişti): yeniden yazın'), { style: WARN, 'data-ar': 'mesh-old' });
         const others = terrainList().filter((x) => x.id !== T0.id);
         el.push(h('div', { class: 'row', style: 'gap:6px;margin-top:6px;flex-wrap:wrap' }, btn('mesh', t('Üçgen ağını çizime yaz (eğim renkli)'), () => {
           const r = writeMesh(doc, st, k); H.renderLayers?.(); H.renderer?.request?.();
@@ -480,7 +514,7 @@ function ringOf(ents, doc, k) {
   let best = null;
   for (const e of ents) {
     if (!LINES.has(e?.type) || e.pvLayout || isTerrainEntity(e)) continue;
-    const p = pathOf(e, doc.blocks);
+    const p = planPath(e, doc.blocks);
     if (!p?.closed) continue;
     const r = cleanRing(p.pts.map(([x, y]) => [x * k, y * k]));
     if (r.length >= 3 && (!best || Math.abs(ringArea(r)) > Math.abs(ringArea(best)))) best = r;
@@ -538,6 +572,7 @@ const base = (name) => String(name).replace(/\.[^.]*$/, '') || String(name);
 export async function importFile(name, buffer, ctx = {}) {
   const H = getHost();
   if (H.app?.inLayout) { say(t('{cmd} paftada kullanılamaz — Model sekmesine geçin', { cmd: 'ARAZIOKU' }), true); return null; }
+  if (registry.reviewActive?.()) { say(t('İnceleme modu: çizim salt okunur, değişiklik uygulanmadı (çıkmak için INCELE)'), true); return null; }
   const text = decodeTerrainText(buffer), xml = /^\uFEFF?\s*</.test(text);
   const open = drawingOpen(), used = open ? usedLayers(modelDoc()) : new Set(), noUnit = open && unitless(modelDoc());
   const got = xml ? await askXml(name, text, used, noUnit) : await askPoints(name, text, used, noUnit);
@@ -546,6 +581,7 @@ export async function importFile(name, buffer, ctx = {}) {
   const doc = modelDoc(), k = toM();
   if (unitless(doc)) { say(t('Çizimin birimi tanımsız: program milimetre sayar. Haritacı dosyası çoğunlukla metredir; birimi seçin'), true); return null; }
   const made = importTerrain(doc, t('Arazi al: {name}', { name }), got.parts(k), { name, date: todayIso() });
+  if (!made.length) { say(t('Dosyadan arazi alınmadı: çizim değiştirilemiyor'), true); return null; }
   H.renderLayers?.(); H.renderer?.zoomExtents?.();
   H.toast?.(got.notes[0]);
   await openTerrainDlg({ notes: got.notes });
@@ -630,6 +666,7 @@ function askXml(name, text, used, noUnit) {
     const draw = () => {
       const L = r.surfaces.map((s, i) => h('div', {}, h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !st.off.has(i), 'data-surface': String(i), onchange: (e) => { if (e.target.checked) st.off.delete(i); else st.off.add(i); gate(); } }), t('{name}: {n} nokta, {m} üçgen, {g} gizli yüz', { name: s.name, n: num(s.pts.length / 3, 0), m: num(s.tri.length / 3, 0), g: s.hidden }))));
       if (!r.surfaces.length) L.push(h('div', {}, t('Üçgen yok; {n} nokta, {k} tanesinin kotu yok (alınmaz)', { n: num(r.points.length, 0), k: r.points.filter((p) => p.z == null).length })));
+      if (!r.surfaces.length && r.points.filter((p) => p.z != null).length > MAX_POINTS) L.push(h('div', { style: SEV.false }, t('{n} nokta: en çok {max}. Dosyayı bölün', { n: num(r.points.length, 0), max: num(MAX_POINTS, 0) })));
       if (r.surfaces.some((s) => s.pts.length / 3 > MAX_POINTS)) L.push(h('div', { style: SEV.false }, t('Bir yüzeyde en çok {max} nokta alınabilir', { max: num(MAX_POINTS, 0) })));
       list.replaceChildren(...L, ...r.notes.map((x) => h('div', { style: `${WARN};${SMALL}` }, '• ' + x)));
       gate();
@@ -684,4 +721,12 @@ registerMenuItem({ label: t('Arazi yüzeyi…'), kbd: 'GESARAZI', run: () => get
 registerMenuItem({ label: t('Araziyi dosyadan al (NCN, XYZ, LandXML)…'), kbd: 'ARAZIOKU', run: () => getHost().editor.run('ARAZIOKU') });
 registerMenuItem({ label: t('Arazi üzerinde boy…'), kbd: 'ARAZIBOY', run: () => getHost().editor.run('ARAZIBOY') });
 for (const x of ['ncn', 'xyz', 'xml']) registerFileImporter(x, (name, buffer, ctx) => importFile(name, buffer, ctx));
+/** Katman yeniden adlandırılınca (geri al ve yinele dahil) kaynak kuralı adı izler */
+registerLayerRename((doc, from, to) => {
+  if (doc && doc !== modelDoc()) return;
+  let hit = false;
+  const name = (l) => { if (l == null || upper(l) !== upper(from)) return l; hit = true; return to; };
+  for (const { rule: R } of terrainList()) if (R) { if (Array.isArray(R.layers)) R.layers = R.layers.map(name); R.textLayer = name(R.textLayer) ?? null; }
+  if (hit) persist();
+});
 registerXdataField({ key: 'pvTerrain', label: t('Arazi üçgen ağı'), get: (e) => (typeof e?.pvTerrain === 'string' ? e.pvTerrain : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvTerrain = v.trim(); } });
