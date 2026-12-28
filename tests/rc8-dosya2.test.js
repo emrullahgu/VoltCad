@@ -10,6 +10,7 @@ import { fieldEnv, updateAllFields, holdersOf, holderText, spacesOf, noteOpened 
 import { layoutFrame } from '../src/titleblock.js';
 import { registry, setHost, getHost } from '../src/ext-api.js';
 import { buildClip, encodeClip, decodeClip, planPaste, commitPaste } from '../src/clipboard/clip.js';
+import { copyLayout } from '../src/content.js';
 import { snapshotDoc, planInplace } from '../src/dwg/inplace/plan.js';
 import { publishJob, sheetsForDoc } from '../src/plot/publish.js';
 import { layoutPage } from '../src/plot/layoutpage.js';
@@ -87,6 +88,30 @@ test('aynı çizimde kopyala / yapıştır dosyadaki ilk yazıyı korur (değer 
     dosya('k.dxf', { location: 'Ada 7' }); let k = yazili('%<YER>%'); guncelle(k); k = await aktar(k, 'dxf', 'k'); guncelle(k);
     dosya('k.dxf', { location: 'Ada 9' }); guncelle(k); pano(k, k); guncelle(k); assert.equal(sonYazi(k), 'Ada 9'); assert.equal(k.items.size, 2);
     dosya('k.dxf'); guncelle(k); assert.equal(sonYazi(k), 'Ada 7'); assert.equal(ilkYazi(k), 'Ada 7');
+  } finally { host(eski); }
+});
+
+// denetim: hiç kaydedilmemiş çizimden kopyalanan alanın dosya kaydı (_flds) yoktur; görünen yazı yine tutulur (tek alan ile yan yana alanlar aynı sonucu verir)
+test('kaydedilmemiş çizimden yapıştırılan alan: hedefteki değer sonradan silinince kopyalanan yazı döner; dosya adını izleyen PROJE izlemeyi sürdürür', () => {
+  const eski = getHost(); host({ app: { message() {} } });
+  try {
+    for (const [kod, a, b, c] of [['[%<YER>%]', '[Köy]', '[Kent]', '[Köy]'], ['%<YER>%%<DOSYA>%', 'Köyk.dxf', 'Kenth.dxf', 'Köyh.dxf'], ['[%<PROJE>%]', '[k]', '[h]', '[h]']]) {
+      dosya('k.dxf', { location: 'Köy' }); const k = yazili(kod); guncelle(k); assert.equal(ilkYazi(k), a);
+      dosya('h.dxf', { location: 'Kent' }); const h = yazili('x'); h.name = 'h.dxf'; pano(k, h); guncelle(h); assert.equal(sonYazi(h), b);
+      dosya('h.dxf'); guncelle(h); assert.equal(sonYazi(h), c, kod);
+    }
+  } finally { host(eski); }
+});
+
+test('aynı çizimde kopyalanan pafta ve kayıt öncesi kopyalanan nesne başka çizimden gelmiş sayılmaz', async () => {
+  const eski = getHost(); host({ app: { message() {} } });
+  try {
+    const [e] = [...yazili('%<YER>%').items.values()].map((i) => i.e); let d = new CadDocument(); d.name = 'k.dxf'; d.layouts = [{ name: 'P1', entities: [e], viewports: [], min: P(0, 0), max: P(420, 297) }];
+    dosya('k.dxf', { location: 'Köy' }); guncelle(d); d = await aktar(d, 'dxf', 'k'); guncelle(d); dosya('k.dxf', { location: 'Kent' }); guncelle(d); copyLayout(d, d, d.layouts[0], 'P2');
+    const yazi = () => { guncelle(d); return spacesOf(d).slice(1).map((s) => holderText(s.doc ? [...s.doc.items.values()][0].e : s.ents[0])); };
+    assert.deepEqual(yazi(), ['Kent', 'Kent']); dosya('k.dxf'); assert.deepEqual(yazi(), ['Köy', 'Köy']);
+    dosya('k.dxf', { location: 'Kent' }); const n = yazili('%<YER>%'); guncelle(n); const c = decodeClip(encodeClip(buildClip(n, [...n.items.keys()])).text);
+    writeDxf2004(n, {}); commitPaste(n, planPaste(n, c), [0, 50], 'Yapıştır'); guncelle(n); assert.equal(sonYazi(n), 'Kent'); dosya('k.dxf'); guncelle(n); assert.equal(sonYazi(n), '');
   } finally { host(eski); }
 });
 

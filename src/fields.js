@@ -829,7 +829,7 @@ export const drawingKey = (doc) => { const m = doc?._model || doc; if (!drawings
  */
 export function adoptShownText(e) {
   for (const { h } of holdersOf(e)) {
-    if (typeof h._fld !== 'string' || h._flds == null) continue;
+    if (typeof h._fld !== 'string' || (h._flds == null && !usesProject(splitFields(h._fld)))) continue;
     let src = sourceOf(h._fld, h._fldv ?? holderText(h), h._fldc, null, h._fldp);
     if (Array.isArray(src)) { const nodes = splitFields(h._fld).filter((p) => p.node); src = src.map((x, i) => (nodes[i].node.key === 'PAGENO' ? null : x)); if (!src.some((x) => x != null)) src = null; }
     if (src != null) h._flds = src; else delete h._flds;
@@ -982,7 +982,10 @@ function beginWrite(w) {
   if (!st) {
     st = { busy: new Set(), n: 0 };
     writeState.set(w, st);
-    if (!openedMemo.has(w.doc)) noteOpened(w.doc); // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
+    if (!openedMemo.has(w.doc)) { // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
+      const key = drawings.get(w.doc);
+      noteOpened(w.doc); if (key) drawings.set(w.doc, key); // yeni çizimi kaydetmek onu başka çizim yapmaz: önce kopyalanan yine kendi nesnesidir
+    }
     try { updateAllFields(w.doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
   }
   return st;
