@@ -37,6 +37,8 @@ export function renamePanelData(project, from, to) {
     for (const k of Object.keys(rest)) put(x, k, rest[k]);
   }
 }
+/** Panonun kendi bölümündeki numara anahtarı: "c:1", "r:1#2" (yinelenen numara), klemenste sırasıyla "x:1:3" → [bütün, baş, numara, son] */
+const localNo = (s) => /^(x:)(.+?)((?:#\d+)?:\d+)$/.exec(s) || /^([a-z]+:)(.+?)(#\d+)?$/.exec(s);
 /** Pano silindi: ayarları da silinir (yoksa raporda sahipsiz kalır) */
 export function dropPanelData(project, name) { for (const m of stores(project)) if (own(m, name) !== undefined) delete m[name]; }
 
@@ -46,13 +48,14 @@ export function dropPanelData(project, name) { for (const m of stores(project)) 
  */
 export function dropCircuitData(project, pn, no, net = null, doc = null, shared = pn.circuits.some((c) => String(c.no) === String(no))) {
   if (shared) return net;
-  const k = `${pn.name}/${no}`, ids = new Set([`B:${k}`, `C:${k}`, `circuit:${k}`, k]);
-  const drop = (o, depth = 0) => {
+  const k = `${pn.name}/${no}`, ids = new Set([`B:${k}`, `C:${k}`, `circuit:${k}`, k, `c:${pn.name}:${no}`]);
+  const mine = (s) => localNo(s)?.[2] === String(no); // panonun kendi bölümünde yalnız numarayla tutulan kayıt (PANOYERLESIM kilitli yeri "c:1", "x:1:2"…)
+  const drop = (o, depth = 0, has = (s) => ids.has(s)) => {
     if (!o || typeof o !== 'object' || ArrayBuffer.isView(o) || depth > 12) return;
-    if (Array.isArray(o)) { if (typeof o[0] === 'number') return; for (let i = o.length - 1; i >= 0; i--) if (typeof o[i] === 'string') { if (ids.has(o[i])) o.splice(i, 1); } else drop(o[i], depth + 1); return; }
-    for (const q of Object.keys(o)) if (ids.has(q)) delete o[q]; else drop(o[q], depth + 1);
+    if (Array.isArray(o)) { if (typeof o[0] === 'number') return; for (let i = o.length - 1; i >= 0; i--) if (typeof o[i] === 'string') { if (has(o[i])) o.splice(i, 1); } else drop(o[i], depth + 1, has); return; }
+    for (const q of Object.keys(o)) if (has(q)) delete o[q]; else drop(o[q], depth + 1, has);
   };
-  for (const [sec, x] of Object.entries(project?.ext || {})) if (!HISTORY.has(sec)) drop(x);
+  for (const [sec, x] of Object.entries(project?.ext || {})) if (!HISTORY.has(sec)) { drop(x); const m = x?.panels; if (m && typeof m === 'object' && !Array.isArray(m)) drop(own(m, pn.name), 0, mine); }
   if (doc?._tray3d?.sel) drop(doc._tray3d.sel); // elle girilen kablo çapı yeni devreye geçmez
   drop(doc?.vcSchemgen?.settings?.overrides); // SEMAURET yol verme türü
   if (!net) return net;
@@ -300,7 +303,7 @@ export function renumberCircuitData(project, panel, map, net = null) {
     if (longer.some((n) => (r === n && !h) || r.startsWith(n + '/'))) return s; // B:AP/2 pano olamaz: "AP/2" adlı pano da olsa AP'nin 2. devresidir
     return r.startsWith(panel + '/') ? to(s, `${h}${panel}/`) : s.startsWith(`c:${panel}:`) ? to(s, `c:${panel}:`) : s;
   };
-  const local = (s) => { const m = /^([a-z]+:)(.+?)(#\d+)?$/.exec(s); if (!m || !M.has(m[2])) return s; const n = M.get(m[2]); return n == null ? null : m[1] + n + (m[3] || ''); };
+  const local = (s) => { const m = localNo(s); if (!m || !M.has(m[2])) return s; const n = M.get(m[2]); return n == null ? null : m[1] + n + (m[3] || ''); };
   const visit = (o, f, depth = 0) => {
     if (!o || typeof o !== 'object' || ArrayBuffer.isView(o) || depth > 12) return;
     if (Array.isArray(o)) {
@@ -340,13 +343,19 @@ export function circuitTracker(project, pn, doc = () => null, save = () => {}) {
     if (!map.size) return map;
     const D = doc(), S = settingsState(project, D), was = S.take(), net0 = D?.net ?? null, net1 = renumberCircuitData(project(), pn.name, map, net0), sem = renumberDocData(D, project(), pn.name, map);
     if (net1 !== net0) D.net = net1;
-    const moved = [...map].filter(([, b]) => b != null), name = pn.name, who = new Set(pn.circuits.filter((c) => moved.some(([, b]) => b === String(c.no))));
+    const moved = [...map].filter(([, b]) => b != null), name = pn.name, who = new Map(moved.map(([a, b]) => [a, pn.circuits.find((c) => String(c.no) === b)])), at = new Map([...who].map(([a, c]) => [a, pn.circuits.indexOf(c)])); // eski numara → satırı ve yeri
     if (!commit || !moved.length || !D?.commit) return map; // yalnız silinen devre: satırın kendisi geri alınamaz
     const after = S.take(), put = (next) => { // proje nesnesi arada kopyayla değişmiş olabilir: pano adıyla bulunur
       const P = project(), p = P?.list?.find((x) => x.name === name), M = new Map(next ? moved : moved.map(([a, b]) => [b, a]));
-      const all = (p?.circuits || []).filter((c) => M.has(String(c.no))), mine = new Set(all.filter((c) => who.has(c)).map((c) => String(c.no)));
-      const rows = all.filter((c) => who.has(c) || !mine.has(String(c.no))); // aynı numarayı o arada alan satır yerinde kalır (kopyalanmış projede satırlar yalnız numarayla bilinir)
-      for (const c of rows) c.no = M.get(String(c.no));
+      // satır nesnesiyle bilinir: karşılıklı değişimde önce yazılan numara başka adımda geri gelmiştir (1, 2 → 2, 2 → 2, 1), numarayla aranınca iki satır da değişirdi.
+      // Kopyalanmış projede satır numarasıyla bulunur, aynı numara birden çoksa o sıradaki; satır zaten yeni numarasındaysa dokunulmaz
+      const L = p?.circuits || [], rows = moved.flatMap(([a, b]) => {
+        const [x, y] = next ? [a, b] : [b, a], c = who.get(a), i = at.get(a);
+        if (L.includes(c)) return String(c.no) === x ? [[c, y]] : [];
+        const same = L.filter((q) => String(q.no) === x && ![...who.values()].includes(q)), q = same.length > 1 ? L[i] : same[0];
+        return q && String(q.no) === x ? [[q, y]] : [];
+      });
+      for (const [c, no] of rows) c.no = no;
       // numaranın sahipsiz eski kaydı da geri gelsin diye ayarlar görüntüden döner; arada değişen bölümde yalnız numara çevrilir
       S.swap(next ? was : after, next ? after : was, () => { if (rows.length) renumberCircuitData(P, name, M); sem?.(next); });
       if (net1 !== net0) D.net = next ? net1 : net0;
