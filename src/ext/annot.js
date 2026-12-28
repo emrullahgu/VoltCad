@@ -185,7 +185,7 @@ registerAction('dimassoclist', (ed) => {
   for (const id of src) {
     const e = ed.doc.items.get(id).e;
     const s = assocSummary(e);
-    if (!e._dassoc) free++; else if (/KOPUK/.test(s)) broken++; else assoc++;
+    if (!e._dassoc) free++; else if (e._dassoc.r?.some((r) => r?.k)) broken++; else assoc++;
     if (ids.length && lines.length < 40) lines.push(s);
   }
   const head = t('{srcCount} ölçü: {assoc} ilişkili, {broken} kopuk, {free} ilişkisiz', { srcCount: src.length, assoc, broken, free });

@@ -225,7 +225,7 @@ export function applyImport(plan, state, shortcuts, { replace = false, accept = 
   for (const k of b.keys) d.keys = d.keys.filter((x) => x.combo !== k.combo).concat(k);
   Object.assign(d.dbl, b.dbl); Object.assign(d.mouse, b.mouse);
   for (const [m, x] of Object.entries(b.menu)) { d.menu[m] ||= { hide: [], add: [] }; d.menu[m].hide = uniq([...d.menu[m].hide, ...x.hide]); }
-  if (b.toolbar.hide.length || b.toolbar.order.length || replace) { d.toolbar.hide = b.toolbar.hide; d.toolbar.order = b.toolbar.order; }
+  for (const k of ['hide', 'order']) if (b.toolbar[k].length || replace) d.toolbar[k] = b.toolbar[k]; // dosyada olmayan bölüm korunur
   for (const e of plan.entries) if (accept(e)) e.put(d, list);
   return { state: sanitizeCui(d), shortcuts: list };
 }

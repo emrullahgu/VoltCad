@@ -86,7 +86,7 @@ function closeDoor(own, leaves, walls, R, tol) {
   return keep.concat(out);
 }
 
-const ringArea = (v) => { let s = 0; for (let i = 0; i < v.length; i += 2) { const j = (i + 2) % v.length; s += v[i] * v[j + 1] - v[j] * v[i + 1]; } return Math.abs(s / 2); };
+const ringArea = (v) => { let s = 0; for (let i = 0; i < v.length; i += 2) { const j = (i + 2) % v.length; s += (v[i] - v[0]) * (v[j + 1] - v[1]) - (v[j] - v[0]) * (v[i + 1] - v[1]); } return Math.abs(s / 2); };
 
 /**
  * İç noktanın oda sınırı.

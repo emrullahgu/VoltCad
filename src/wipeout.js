@@ -48,7 +48,8 @@ export function makeWipeout(points, props = {}, { frame = true } = {}) {
   while (pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
   if (pts.length < 3) return null;
   let area = 0;
-  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  const [ox, oy] = pts[0]; // ilk köşeye göre: UTM koordinatında yuvarlama hatası olmaz
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += (a[0] - ox) * (b[1] - oy) - (b[0] - ox) * (a[1] - oy); }
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
   if (!(w > 0 && h > 0) || Math.abs(area / 2) <= 1e-12 * w * h) return null;

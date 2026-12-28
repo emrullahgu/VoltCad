@@ -111,7 +111,7 @@ setPanelLoad((list, src, panelRes) => {
   const H = getHost(), P = H?.project?.(), d = H?.modelDoc || H?.doc, net = d?.net;
   const own = new Set((P?.list || []).map((p) => p.name));
   if (own.size !== list.length || list.some((p) => !own.has(p.name))) return null;
-  const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net ?? null, settings, P.ext?.demand ?? null, CAT.S.store.version]);
+  const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net ?? null, settings, P?.ext?.demand ?? null, CAT.S.store.version]);
   if (loadMemo?.key !== key) {
     const o = { settings, lookup: cableLookup, panelRes };
     // tek kaynaklı ağda yük akışı yalnız ek denetimdir: kurulamazsa cetvelin kendi sonucu geçerli kalır, yapılamadığı notla yazılır (loadFlowNote)

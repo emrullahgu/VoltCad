@@ -2,6 +2,7 @@
 import { registerCommand, registerTool } from '../ext-api.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askMtextCorner, newMtextOpts, mtextFields } from '../text/mtextopts.js';
+import { currentTextStyle, currentStyleRec } from '../text/curstyle.js';
 import { t } from '../i18n.js';
 
 registerCommand(['-MTEXT', '-T', '-MT', '-COKYAZI'], 'mtextcl');
@@ -11,9 +12,9 @@ registerTool('mtextcl', (ed) => {
   const text = () => prompt(ed, tl, t('Yazı (boş Enter: bitir)'), { title: 'MTEXT', inputKind: 'string', spaces: true, onValue: (v) => { lines.push(v); text(); return true; }, onEnter: () => { done(); return true; } });
   function done() {
     if (!lines.length) { ed.finishTool(); return; }
-    const height = o.height || ed.defaultTextHeight();
+    const height = o.height || (o.style ? ed.doc.textStyles?.get(o.style.toUpperCase()) : currentStyleRec(ed.doc))?.fixedHeight || ed.defaultTextHeight();
     // yazılan biçim kodları (\P, \H…) AutoCAD'deki gibi geçerlidir
-    const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: box.x, y: box.y, z: 0 }, textHeight: height, rectWidth: box.width, attachmentPoint: 1, text: lines.join('\\P'), rotation: ed.ucs?.a || 0, styleName: 'Standard', lineSpacing: 1, ...mtextFields(o) };
+    const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: box.x, y: box.y, z: 0 }, textHeight: height, rectWidth: box.width, attachmentPoint: 1, text: lines.join('\\P'), rotation: ed.ucs?.a || 0, styleName: currentTextStyle(ed.doc), lineSpacing: 1, ...mtextFields(o) };
     ed.app.textHeight = height;
     ed.doc.addEntities(t('Çok satırlı yazı'), [e]);
     ed.finishTool(t('Çok satırlı yazı eklendi'));

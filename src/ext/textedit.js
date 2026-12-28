@@ -361,13 +361,12 @@ registerTool('mtextnew', (ed) => {
   };
   async function create(x, y, width) {
     const doc = ed.doc, props = ed.newEntityProps(); // yazılırken çizim değişse de yazı başladığı çizime eklenir
-    const style = tool.styleName, h0 = ed.doc.textStyles?.get(style.toUpperCase())?.fixedHeight || ed.defaultTextHeight();
-    const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, ...editorOptions(ed.doc, style), fields: quickFields(), title: t('Yeni çok satırlı yazı') });
+    const style = st.opt.style || tool.styleName, h0 = ed.doc.textStyles?.get(style.toUpperCase())?.fixedHeight || ed.defaultTextHeight();
+    const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, ...editorOptions(ed.doc, style), fields: quickFields(), lineSpacing: st.opt.spacing, lineSpacingStyle: st.opt.spacingStyle, attachmentPoint: st.opt.attach, title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
-      const e = { type: 'MTEXT', ...props, insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: style, lineSpacing: 1 };
+      const e = { type: 'MTEXT', ...props, insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: style, lineSpacing: 1, ...mtextFields(st.opt) }; // karşı köşe istemindeki seçenekler; düzenleyicide değiştirilen geçerli olur
       applyMTextResult(e, res); evalFields(H, doc, e, true);
       ed.app.textHeight = res.height;
-      Object.assign(e, mtextFields(st.opt)); // karşı köşe istemindeki seçenekler
       doc.addEntities(t('Çok satırlı yazı'), [e]);
     }
     if (ed.tool === tool) ed.finishTool();

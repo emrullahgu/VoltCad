@@ -417,8 +417,8 @@ export function moveMLeaderGrip(e, k, p, blocks = null) {
  * içerik noktası penceredeyse iniş noktası (ve onunla içerik) taşınır. Hepsi içerdeyse sonuç bütün taşımadır (AutoCAD gibi).
  * @returns {boolean} değişti mi
  */
-export function stretchMLeader(e, [x0, y0, x1, y1], dx, dy, blocks = null) {
-  const inw = (p) => !!p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+export function stretchMLeader(e, win, dx, dy, blocks = null) {
+  const [x0, y0, x1, y1] = typeof win === 'function' ? [] : win, inw = typeof win === 'function' ? win : (p) => !!p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
   const c = contentPoint(e);
   const cIn = !!c && inw({ x: c[0], y: c[1] });
   let moved = false;

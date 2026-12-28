@@ -180,7 +180,7 @@ registerTool('mleaderremove', (ed) => {
       if (tv.id == null) { const id = pickML(ed, p); if (id == null) { msg(ed, t('VoltCAD MLEADER bulunamadı'), true); return; } tv.id = id; tv.refresh(); return; }
       const it = ed.doc.items.get(tv.id);
       if (!it) { tv.id = null; tv.refresh(); return; }
-      const x = clone(it.e);
+      const x = native(it.e);
       if (removeLeaderNear(x, p, ed.doc.blocks)) ed.doc.commit(t('MLEADER: kılavuz kaldır'), [{ id: tv.id, before: clone(it.e), after: x }]);
       else msg(ed, t('Son kılavuz kaldırılamaz'), true);
     },

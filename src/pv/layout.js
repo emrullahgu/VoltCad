@@ -18,7 +18,7 @@ const EPS = 1e-9;
 // ---------------- çokgen yardımcıları ----------------
 export function ringArea(r) {
   let a = 0;
-  for (let i = 0, n = r.length; i < n; i++) { const p = r[i], q = r[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; }
+  for (let i = 0, n = r.length; i < n; i++) { const p = r[i], q = r[(i + 1) % n]; a += (p[0] - r[0][0]) * (q[1] - r[0][1]) - (q[0] - r[0][0]) * (p[1] - r[0][1]); }
   return a / 2;
 }
 export function pointInRing(p, r) {

@@ -135,7 +135,7 @@ export function createDesktopWire({ call, on, idGen = newId, tailWaitMs = 2000 }
       got++;
       if (want >= 0 && got >= want) finish();
     }));
-    if (signal) { if (signal.aborted) { onAbort(); } else signal.addEventListener('abort', onAbort, { once: true }); }
+    if (signal) { if (signal.aborted) { cleanup(); throw new ProviderError('cancelled', t('İptal edildi')); } else signal.addEventListener('abort', onAbort, { once: true }); }
     call('agent', 'request', { id, provider: String(provider), url: req.url, method: req.method || 'GET', headers: applyAuth(req.headers, 'none', null), body: textBody(req.body), auth, stream: !!stream })
       .then((v) => {
         headResolve({ status: v?.status, headers: v?.headers || {} });

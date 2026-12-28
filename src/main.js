@@ -94,6 +94,7 @@ import { girilen, sayi } from './karar.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { srcOut, todayIso } from './i18nout.js';
 import { unitText } from './birimru.js';
+import { unlockedIds } from './selection.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -1177,9 +1178,9 @@ app.dimStyleDialog = () => openDlg((f, resolve, close) => {
     app.dimStyle = { ...s, txt: s.txt > 0 ? s.txt : 0, asz: s.asz > 0 ? s.asz : 0 };
     savePrefs();
     if (applyAll) {
-      const ids = [...doc.items.entries()].filter(([, it]) => it.e.type === 'DIMENSION' && it.e._native).map(([id]) => id);
+      const D = editor.doc, ids = unlockedIds(editor, [...D.items.entries()].filter(([, it]) => it.e.type === 'DIMENSION' && it.e._native).map(([id]) => id));
       const p = editor.dimProps();
-      doc.modifyIds(t('Ölçü stilini uygula'), ids, (e) => Object.assign(e, p));
+      if (ids.length) D.modifyIds(t('Ölçü stilini uygula'), ids, (e) => Object.assign(e, p));
       toast(t('{length} ölçü güncellendi', { length: ids.length }));
     }
     resolve(true); close();
@@ -1454,6 +1455,7 @@ const symPower = (() => { try { return JSON.parse(localStorage.getItem('voltcad.
 const saveSymPower = () => { try { localStorage.setItem('voltcad.symPower', JSON.stringify(symPower)); } catch { /* yok say */ } };
 const panelByName = (n) => panelProject.list.find((p) => p.name === n);
 app.circuitAssign = async () => {
+  if (app.inLayout) { toast(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   let ids = [...editor.sel].filter((id) => isLoadSymbol(doc.items.get(id)?.e));
   if (!ids.length) {
     const got = await editor.askSelection(t('DEVRE — Devreye bağlanacak priz / armatür sembollerini seçin, Enter'));
@@ -1736,7 +1738,7 @@ async function editEntity(id) {
 
 // Bul / değiştir
 function textEntries() {
-  const out = [];
+  const out = [], doc = editor.doc; // pafta sekmesinde paftanın yazıları
   for (const id of doc.order) {
     const it = doc.items.get(id);
     const e = it.e;
@@ -1753,33 +1755,37 @@ function renderFind() {
   const cs = h('input', { type: 'checkbox' });
   const results = h('div', { class: 'find-results' });
   const info = h('div', { class: 'muted', style: 'margin-top:6px;font-size:12px' });
-  let hits = [];
+  let hits = [], from = null; // from: aranan çizim (model ya da pafta)
   const norm = (s) => (cs.checked ? s : s.toLocaleLowerCase('tr'));
   const search = () => {
-    const s = q.value; results.replaceChildren(); hits = [];
+    const s = q.value; results.replaceChildren(); hits = []; from = editor.doc;
     if (!s) { info.textContent = ''; return; }
     const n = norm(s);
     hits = textEntries().filter((t) => t.text && norm(t.text).includes(n));
     info.textContent = t('{length} sonuç', { length: hits.length });
     for (const t of hits.slice(0, 500)) {
       results.append(h('button', { title: t.text, onclick: () => {
+        if (from !== editor.doc) { search(); return; }
         editor.sel.clear(); editor.sel.add(t.id); editor.selectionChanged();
-        const b = doc.items.get(t.id)?.bbox; if (b) { const w = Math.max(b[2] - b[0], b[3] - b[1]) * 6; const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; renderer.zoomBox([cx - w / 2, cy - w / 2, cx + w / 2, cy + w / 2]); }
+        const b = from.items.get(t.id)?.bbox; if (b) { const w = Math.max(b[2] - b[0], b[3] - b[1]) * 6; const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; renderer.zoomBox([cx - w / 2, cy - w / 2, cx + w / 2, cy + w / 2]); }
       } }, t.text, h('small', {}, t.kind)));
     }
   };
   q.addEventListener('input', search); cs.addEventListener('change', search);
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); results.querySelector('button')?.click(); } });
   const replaceAll = h('button', { class: 'btn small', onclick: () => {
+    if (from !== editor.doc) search(); // sekme değişti: başka çizimin sonuçları uygulanmaz
     if (!q.value || !hits.length) { toast(t('Önce arama yapın'), true); return; }
     const re = new RegExp(q.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), cs.checked ? 'g' : 'gi');
-    const ids = [...new Set(hits.map((t) => t.id))];
-    doc.modifyIds(t('Değiştir: "{value}" → "{value2}"', { value: q.value, value2: rep.value }), ids, (e) => {
-      if (e.type === 'TEXT') e.text = e.text.replace(re, rep.value);
-      else if (e.type === 'MTEXT') e.text = editMTextPlain(e.text, mtextPlain(e.text).replace(re, () => rep.value)); // biçim kodları korunur
-      else if (e.type === 'INSERT') for (const a of e.attribs || []) { if (typeof a.text === 'object') a.text.text = (a.text.text || '').replace(re, rep.value); else a.text = (a.text || '').replace(re, rep.value); }
+    const put = () => rep.value; // '$&' gibi dizgeler düz metindir
+    const ids = unlockedIds(editor, [...new Set(hits.map((t) => t.id))].filter((id) => from.items.has(id)));
+    if (!ids.length) return;
+    from.modifyIds(t('Değiştir: "{value}" → "{value2}"', { value: q.value, value2: rep.value }), ids, (e) => {
+      if (e.type === 'TEXT') e.text = e.text.replace(re, put);
+      else if (e.type === 'MTEXT') e.text = editMTextPlain(e.text, mtextPlain(e.text).replace(re, put)); // biçim kodları korunur
+      else if (e.type === 'INSERT') for (const a of e.attribs || []) { if (typeof a.text === 'object') a.text.text = (a.text.text || '').replace(re, put); else a.text = (a.text || '').replace(re, put); }
     });
-    toast(t('{length} metin değiştirildi (Ctrl+Z ile geri alınabilir)', { length: hits.length }));
+    toast(t('{length} metin değiştirildi (Ctrl+Z ile geri alınabilir)', { length: hits.filter((x) => ids.includes(x.id)).length }));
     search();
   } }, t('Tümünü değiştir'));
   box.replaceChildren(q, h('label', { class: 'chk' }, cs, t('Büyük/küçük harf duyarlı')),

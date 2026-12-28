@@ -128,16 +128,20 @@ const isRedirect = (s) => s === 301 || s === 302 || s === 303 || s === 307 || s 
 async function doFetch(net, req) {
   let url = req.url;
   let method = req.method || 'GET';
+  let reqHeaders = req.headers || {};
   let body = req.body == null ? undefined : Buffer.from(req.body instanceof ArrayBuffer ? new Uint8Array(req.body) : req.body);
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
     if (!allowedUrl(url)) throw Object.assign(new Error(t('Bu adres çıkış izin listesinde değil: {origin}', { origin: (parseUrl(url) || {}).origin || String(url).slice(0, 80) })), { code: 'NOT_ALLOWED' });
     const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(TIMEOUT_MS) : undefined;
-    const res = await net.fetch(url, { method, headers: req.headers || {}, body, redirect: 'manual', credentials: 'omit', signal });
+    const res = await net.fetch(url, { method, headers: reqHeaders, body, redirect: 'manual', credentials: 'omit', signal });
     const loc = res.headers && typeof res.headers.get === 'function' ? res.headers.get('location') : null;
     if (isRedirect(res.status) && loc) {
       if (req.redirect === 'error') throw Object.assign(new Error(t('Yönlendirmeye izin verilmiyor')), { code: 'REDIRECT' });
       if (req.redirect === 'manual') return { ok: false, status: res.status, url, headers: { location: String(loc) }, body: new Uint8Array(0) };
-      url = new URL(loc, url).href;
+      const next = new URL(loc, url);
+      // kimlik başlıkları başka kökene taşınmaz
+      if (next.origin !== new URL(url).origin) reqHeaders = Object.fromEntries(Object.entries(reqHeaders).filter(([k]) => !/^(authorization|proxy-authorization|cookie|x-api-key)$/i.test(k)));
+      url = next.href;
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) { method = 'GET'; body = undefined; }
       continue;
     }

@@ -110,6 +110,7 @@ const unitLabel = (res) => `${res.mSpec?.label || res.measure || 'E'} [lx]`;
 
 registerCommand(['SAHTERENK', 'SAHTE_RENK', 'FALSECOLOR', 'RENKHARITA', 'RENKHARİTA'], 'falsecolor');
 registerAction('falsecolor', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const res = needResult(app);
   if (!res) return;
   falseColorDialog(res);
@@ -193,6 +194,7 @@ function falseColorDialog(res) {
 
 registerCommand(['IZOLUKS', 'İZOLÜKS', 'ISOLUX', 'ESAYDINLIK', 'EŞAYDINLIK'], 'isolux');
 registerAction('isolux', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const res = needResult(app);
   if (!res) return;
   isoluxDialog(res);
@@ -400,6 +402,7 @@ registerTool('lvk_place', (ed) => ({
 
 registerCommand(['FOTOKATI', 'FOTOMETRIKKATI', 'FOTOMETRİKKATI', 'PHOTOSOLID'], 'photosolid');
 registerAction('photosolid', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const S = store(), st = S.settings;
   const res = needResult(app);
   if (!res) return;

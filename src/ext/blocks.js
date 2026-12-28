@@ -43,6 +43,7 @@ import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { insertTool, askedAttdefs } from '../block/inserttool.js';
 import { renderBlocksPalette } from './blockspalette.js';
+import { unlockedIds } from '../selection.js';
 
 // ---------------- kayıtlar (DOM'suz) ----------------
 registerCommand(['BLOCKDLG', 'BLOKDLG', 'BLOKDIYALOG'], 'blockdlg');
@@ -659,7 +660,7 @@ async function wblockDialog(ed, st0 = null) {
   } catch (err) { msg(t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!path) return;
   if (st.source === 'objects' && st.objects === 'delete') {
-    noteErased(doc, doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'))); // pencere dosyaya yazılmaz, paftada kalır
+    noteErased(doc, doc.deleteIds(t('WBLOCK: nesneler silindi'), unlockedIds(ed, st.ids.filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'), doc))); // pencere dosyaya yazılmaz, paftada kalır
     refresh(ed);
   }
   msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : '') + (ver ? ' · ' + formatLabel('dxf2004', ver) : '') + lossLines({ acis }).lost.map((x) => ' · ' + x).join(''), acis > 0);

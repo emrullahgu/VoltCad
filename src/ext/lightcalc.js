@@ -34,6 +34,7 @@ import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
 import { topLeft } from '../light/textspot.js';
 import { skippedNote } from '../light/runfp.js';
+import { freeItems } from '../selection.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -310,8 +311,9 @@ registerAction('calcsurf', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const doc = ed.doc;
   const items = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  const surfs = items.filter(([, e]) => isSurf(e));
-  if (surfs.length) {
+  const all = items.filter(([, e]) => isSurf(e)), surfs = freeItems(ed, all);
+  if (all.length) {
+    if (!surfs.length) return;
     // düzenleme: seçili hesap yüzeyleri (görev alanları GOREVALANI ile düzenlenir, burada ortak alanlar)
     const multi = surfs.length > 1;
     const first = surfs[0][1]._calcsurf;
@@ -456,8 +458,9 @@ registerAction('taskarea', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const doc = ed.doc;
   const items = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  const tasks = items.filter(([, e]) => isSurf(e) && e._calcsurf.r === 'task');
-  if (tasks.length) {
+  const all = items.filter(([, e]) => isSurf(e) && e._calcsurf.r === 'task'), tasks = freeItems(ed, all);
+  if (all.length) {
+    if (!tasks.length) return;
     const first = tasks[0][1]._calcsurf;
     const multi = tasks.length > 1;
     const patch = await taskDialog({ title: t('Görev alanı — {length} düzenle', { length: tasks.length }), def: multi ? {} : { ...first }, multi });

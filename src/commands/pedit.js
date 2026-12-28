@@ -164,13 +164,15 @@ export function peditTool(ed) {
   }
   /** a–b köşeleri arasını siler (a = b: o köşeden ikiye böler); düzenleme ilk parçada sürer */
   function breakAtVertices(a, b) {
-    const id = tl.edit.id, e = E(id), closed = (e.flag & 1) === 1, v = e.vertices.filter((q) => !isFrame(q)), n = v.length;
+    const id = tl.edit.id, e = E(id);
+    [a, b] = [a, b].map((k) => e.vertices.slice(0, k).filter((q) => !isFrame(q)).length); // denetim çerçevesi köşeleri sayılmaz
+    const closed = (e.flag & 1) === 1, v = e.vertices.filter((q) => !isFrame(q)), n = v.length;
     if (!closed && ((a === b && (a === 0 || a === n - 1)) || (a === 0 && b === n - 1))) { msg(ed, t('Bu köşelerden koparılamaz'), true); return; }
     const mk = (w) => { const x = { ...clone(e), type: 'LWPOLYLINE', flag: e.flag & ~7, vertices: w.map((q) => ({ ...q, flag: undefined })) }; delete x.handle; x.vertices.at(-1).bulge = 0; return x; };
     const parts = (closed ? [[...v.slice(b), ...v.slice(0, a + 1).map((q) => ({ ...q }))]] : [v.slice(0, a + 1), v.slice(b)]).filter((w) => w.length > 1).map(mk);
     if (!parts.length) { msg(ed, t('Bu köşelerden koparılamaz'), true); return; }
     commit(t('PEDIT Kopar'), [{ id, before: clone(e), after: parts[0] }, ...parts.slice(1).map((x) => ({ id: newId(), before: null, after: x }))]);
-    tl.edit.i = Math.min(tl.edit.i, parts[0].vertices.length - 1);
+    tl.edit.i = closed ? 0 : a;
   }
 
   return promptTool(ed, {
