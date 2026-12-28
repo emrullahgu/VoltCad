@@ -237,7 +237,7 @@
   "Ön kontrol raporu (PDF)": "Informe de comprobación previa (PDF)",
   "Bulgular (CSV)": "Hallazgos (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Antes de presentar el proyecto para su aprobación, ejecute la comprobación previa con \"Comprobar\".",
-  "Tümünü göster ({code} süzgecini kaldır)": "Mostrar todo (quitar el filtro {code})",
+  "Tümünü göster ({code} filtresini kaldır)": "Mostrar todo (quitar el filtro {code})",
   "… {n} bulgu daha (CSV / PDF)": "… {n} hallazgos más (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "No se ha podido mostrar la ficha de comprobación previa: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "No hay proyecto de cuadros: los parámetros se guardan en los datos del proyecto",

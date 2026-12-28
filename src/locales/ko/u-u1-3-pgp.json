@@ -68,7 +68,7 @@
   "Saydamlık değerini girin (0–90)": "투명도 값 입력(0–90)",
   "Değer 0 ile 90 arasında olmalı.": "값은 0에서 90 사이여야 합니다.",
   "Saydamlık %{v} uygulanacak katman adlarını girin": "투명도 {v}%를 적용할 도면층의 이름 리스트 입력",
-  "Yazdırma ayarı": "플롯 기본 설정 입력",
+  "Çizdirme ayarı": "플롯 기본 설정 입력",
   "Katman adlarını girin": "도면층 이름 입력",
   "dondurulmuş": "동결됨",
   "kilitli": "잠김",

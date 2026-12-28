@@ -45,6 +45,7 @@ export const PANEL_LEVEL = {
   'PNL.ZENET': { severity: 'warning', clause: 'IEC 60364-4-41 411.4.4' },
   'PNL.RECORD': { severity: 'warning', clause: '' },
   'PNL.WSTUNK': { severity: 'warning', clause: 'IEC 60364-4-43 434.5.2' },
+  'PNL.LFUNK': { severity: 'warning', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.TRAFO': { severity: 'error', clause: 'IEC 60364-1 311' },
   'PNL.TRAFOQ': { severity: 'unchecked', clause: 'IEC 60364-1 311' },
   'PNL.LOADUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
@@ -221,6 +222,13 @@ export function withstandNote(res, t) {
   const nos = (L) => (L.length === rows.length ? t('bütün devreler') : L.join(', '));
   return un.length ? t('Kablonun kısa devre dayanımı (I²t ≤ k²S²) kontrol edilemedi, sonuca dahil değil: {list}', { list: [...by].map(([k, L]) => `${WST_WHY[k](t)} (${nos(L)})`).join('; ') }) : '';
 }
+const LF_WHY = { conv: (t) => t('yük akışı yakınsamadı'), src: (t) => t('enerjili kaynak yok'), calc: (t) => t('yük akışı hesaplanamadı') };
+/** Düşen gerilimdeki akım (PNL.INLF / PNL.MAINLF) yük akışı çözülemediği için denetlenemedi (res.lfMiss), pano başına tek metin; yoksa ''. Sonucu değiştirmez */
+export function loadFlowNote(res, t) {
+  const by = new Map();
+  for (const x of res?.lfMiss || []) by.set(x.k, [...(by.get(x.k) || []), ...(x.mode ? [x.mode] : [])]);
+  return by.size ? t('Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}', { list: [...by].map(([k, L]) => LF_WHY[k](t) + (L.length ? ` (${L.join(', ')})` : '')).join('; ') }) : '';
+}
 /** Tek satırın dayanım sonucu (rapor ayrıntısı, uygunsuzluk metni) */
 export function withstandText(row, nf, t) {
   const w = row.wst, a = w?.at;
@@ -249,7 +257,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}', { liste: veri }) });
   if (Ineed > 0 && !res.main && !res.noU) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
   if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'mode' ? mainModeText(res, nf, t) : res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
-  if (res.mainILf > 0) out.push({ code: 'PNL.MAINLF', text: `${t('Ana şalter')}: ${t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi', { I: nf(res.mainILf, 1) })}` });
+  if (res.mainILf > 0) out.push({ code: 'PNL.MAINLF', text: `${t('Ana şalter')}: ${t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: nf(res.mainILf, 1) })}` });
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
@@ -257,6 +265,8 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (kayit) out.push({ code: 'PNL.RECORD', text: kayit });
   const wst = withstandNote(res, t);
   if (wst) out.push({ code: 'PNL.WSTUNK', text: wst });
+  const lf = loadFlowNote(res, t);
+  if (lf) out.push({ code: 'PNL.LFUNK', text: lf });
   const icn = icnStatus(pn, res);
   if (res.IkMotor > 0 && icn.ok && icn.icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(icn.icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });

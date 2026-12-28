@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "フィルタ",
+  "ayar\u0004Mod": "モード",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "線路末端の低下した電圧での電流（潮流計算 ≤ 1.05·In）は確認不可、結果に含まれません: {list}",
+  "yük akışı yakınsamadı": "潮流計算が収束しませんでした",
+  "enerjili kaynak yok": "通電中の電源がありません",
+  "yük akışı hesaplanamadı": "潮流計算を実行できませんでした",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "YUKAKISI ウィンドウを開き、電源、線路長、断面積、負荷の値を修正してください"
+}

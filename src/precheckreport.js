@@ -6,8 +6,8 @@ import { tOut, numLocale, getOutLang } from './i18n.js';
 import { toOut, clauseOut, dateOut } from './i18nout.js';
 
 const RGB = { error: '0.75 0.1 0.1', dimfail: '0.75 0.3 0.05', warning: '0.65 0.45 0', info: '0.4 0.4 0.45', unchecked: '0.45 0.35 0.75' };
-const ST_RGB = { pass: '0.1 0.5 0.2', fail: '0.75 0.1 0.1', warn: '0.65 0.45 0', info: '0.4 0.4 0.45', skip: '0.55 0.55 0.6', off: '0.55 0.55 0.6' };
-const stLabel = () => ({ pass: tOut('UYGUN'), fail: tOut('HATA'), warn: tOut('UYARI'), info: tOut('BİLGİ'), skip: tOut('UYGULANMADI'), off: tOut('KAPALI') });
+const ST_RGB = { pass: '0.1 0.5 0.2', fail: '0.75 0.1 0.1', warn: '0.65 0.45 0', info: '0.4 0.4 0.45', skip: '0.55 0.55 0.6', off: '0.55 0.55 0.6', error: RGB.unchecked };
+const stLabel = () => ({ pass: tOut('UYGUN'), fail: tOut('HATA'), warn: tOut('UYARI'), info: tOut('BİLGİ'), skip: tOut('UYGULANMADI'), off: tOut('KAPALI'), error: tOut('KONTROL EDİLEMEDİ') });
 const sevLabel = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Kontrol edilemedi') });
 
 /**
@@ -15,7 +15,7 @@ const sevLabel = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), 
  * Dönüş: PDF baytları (Uint8Array)
  */
 export async function buildPrecheckPdf(res, meta = {}) {
-  const ST = stLabel(), SV = sevLabel(), stOf = (c) => (c.error ? tOut('KONTROL EDİLEMEDİ') : ST[c.status] || c.status);
+  const ST = stLabel(), SV = sevLabel(), stOf = (c) => ST[c.status] || c.status;
   const max = meta.maxRows > 0 ? meta.maxRows : 600;
   const D = new PdfDoc({ header: tOut('VoltCAD — Ön kontrol raporu'), footer: `${meta.project || meta.file || ''} · ${res.profile.name}`.slice(0, 120), title: tOut('Ön kontrol raporu') });
   D.heading(tOut('Onaya göndermeden ön kontrol'), 1);

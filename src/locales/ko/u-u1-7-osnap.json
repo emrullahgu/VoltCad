@@ -6,7 +6,6 @@
   "Nokta süzgeci FROM, M2P ya da TT sürerken kullanılamaz": "FROM, M2P 또는 TT가 진행 중일 때는 점 필터를 사용할 수 없습니다",
   "Geçici iz noktası": "임시 추적점",
   "Nokta filtreleri: koordinatları ayrı noktalardan alır": "점 필터: 서로 다른 점에서 좌표를 가져옵니다",
-  "Filtre": "필터",
   "Yakalama ve Izgara": "스냅 및 그리드",
   "Polar izleme": "극좌표 추적",
   "Nesne Yakalama": "객체 스냅",

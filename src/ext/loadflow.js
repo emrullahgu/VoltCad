@@ -114,8 +114,8 @@ setPanelLoad((list, src, panelRes) => {
   const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net ?? null, settings, P.ext?.demand ?? null, CAT.S.store.version]);
   if (loadMemo?.key !== key) {
     const o = { settings, lookup: cableLookup, panelRes };
-    // tek kaynaklı ağda yük akışı yalnız ek denetimdir: kurulamazsa cetvelin kendi sonucu geçerli kalır
-    const line = () => { try { return panelLineLoad(list, src, net, o); } catch (err) { console.warn('Pano hat akımı', err); return null; } };
+    // tek kaynaklı ağda yük akışı yalnız ek denetimdir: kurulamazsa cetvelin kendi sonucu geçerli kalır, yapılamadığı notla yazılır (loadFlowNote)
+    const line = () => { try { return panelLineLoad(list, src, net, o); } catch (err) { console.warn('Pano hat akımı', err); return Object.assign(new Map(), { ib: Object.assign(new Map(), { fail: [{ k: 'calc', mode: '' }] }) }); } };
     loadMemo = { key, map: net?.sources?.length || net?.couplings?.length ? panelNetLoad(list, src, net, o) : line() };
   }
   return loadMemo.map;
@@ -236,7 +236,7 @@ export function render(el) {
     title(t('Ayarlar')), g,
     srcRows.length ? h('table', { class: 'count-table', style: 'font-size:11px;margin-top:4px' }, h('thead', {}, h('tr', {}, h('th', {}, tc('elektrik', 'Kaynak')), h('th', {}, 'Uop %'), h('th', {}, t('Kademe %')))), h('tbody', {}, ...srcRows)) : null,
     title(t('Kompanzasyon (bara)')),
-    compRows.length ? h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['', t('Bara'), t('Mod'), 'cos φ2 / Qc', t('Kurulu kvar'), t('Kademe'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...compRows)) : h('div', { class: 'muted' }, t('Kompanzasyon tanımlı değil.')),
+    compRows.length ? h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['', t('Bara'), tc('ayar', 'Mod'), 'cos φ2 / Qc', t('Kurulu kvar'), t('Kademe'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...compRows)) : h('div', { class: 'muted' }, t('Kompanzasyon tanımlı değil.')),
     h('div', { class: 'row' }, addComp),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));

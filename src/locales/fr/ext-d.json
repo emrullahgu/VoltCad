@@ -818,7 +818,7 @@
   "dolu": "rempli",
   "Dolu form PDF": "Formulaire rempli PDF",
   "Dolu form XLSX": "Formulaire rempli XLSX",
-  "dondurulmuş": "figé",
+  "dondurulmuş": "gelé",
   "Dondurulmuş sözleşme keşfi ile güncel çizim metrajı": "Devis quantitatif contractuel figé / métré du dessin courant",
   "Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj": "Lors du figement, quantité chutes comprises (identique au sous-total MALIYET) ou métré net",
   "Dosya çok büyük": "Fichier trop volumineux",
@@ -1637,7 +1637,7 @@
   "PDF içe aktar: {name}": "Importation PDF : {name}",
   "PDF içe aktarılamadı: {message}": "Impossible d’importer le PDF : {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "Calques d’importation PDF : 0 calques PDF (OCG, préfixe PDF_), 1 type d’objet, 2 calque courant, 3 par couleur, 4 calque unique nommé",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtre d’importation PDF (bit = non importé/désactivé) : 1 géométrie, 2 texte, 4 remplissages pleins, 8 raster ; 16 épaisseur, 32 jonction, 64 remplissage→hachures, 128 reconnaissance d’arcs, 256 type de ligne, 512 cercle polygonal",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtre d’importation PDF (bit = non importé/désactivé) : 1 géométrie, 2 texte, 4 remplissages pleins, 8 raster ; 16 épaisseur, 32 jonction, 64 remplissage→hachures, 128 reconnaissance d’arcs, 256 type de ligne, 512 cercle polygonal",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "Préfixe des noms de calques PDF (OCG) ; AutoCAD utilise « PDF_ », peut être laissé vide",
   "PDF katmanı öneki": "Préfixe des calques PDF",
   "PDF katmanları (OCG) — {n} katman": {

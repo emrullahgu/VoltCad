@@ -27,10 +27,10 @@
   "Yok saymayı kaldır": "Parar de ignorar",
   "Yok say": "Ignorar",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "Ignorar esta constatação (persistente: .vcad / projeto / DXF)",
-  "Süzgece uyan bulgu yok.": "Nenhuma constatação corresponde ao filtro.",
+  "Filtreye uyan bulgu yok.": "Nenhuma constatação corresponde ao filtro.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "Nenhuma constatação: todas as regras ativadas foram atendidas.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "Clique em Verificar ou digite KURALDENETIM.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "one": "Exibindo as primeiras {max} de {n} constatação — restrinja o filtro ou exporte para CSV.",
     "other": "Exibindo as primeiras {max} de {n} constatações — restrinja o filtro ou exporte para CSV."
   },
@@ -1322,7 +1322,7 @@
   "Eğri bulunamadı": "Nenhuma curva encontrada",
   "Eş aydınlık eğrileri: {name}": "Curvas isolux: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "Curvas isolux — aprimoradas",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "As curvas são obtidas com marching squares e suavizadas com o corte de cantos de Chaikin (as extremidades são preservadas; trata-se de um aprimoramento visual, e as curvas se deslocam no máximo cerca de meio espaçamento da grade). A linha Ē é desenhada com 0,50 mm de espessura e a linha razão·Ē com 0,35 mm. A razão 0,6 é um limite de U0 comum nas tabelas da EN 12464-1 — o valor aplicável ao ambiente deve ser verificado na norma.",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "As curvas são obtidas com marching squares e suavizadas com o corte de cantos de Chaikin (as extremidades são preservadas; trata-se de um aprimoramento visual, e as curvas se deslocam no máximo cerca de meio espaçamento da grade). A linha Ē é desenhada com 0,50 mm de espessura e a linha razão·Ē com 0,35 mm. A razão 0,6 é um limite de Uo comum nas tabelas da EN 12464-1 — o valor aplicável ao ambiente deve ser verificado na norma.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "Curva de distribuição de intensidade luminosa (polar / cartesiana / cone)…",
   "(dosya) {file}": "(arquivo) {file}",
   "(armatür tipi yok)": "(nenhum tipo de luminária)",

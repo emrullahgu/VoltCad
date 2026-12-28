@@ -14,7 +14,7 @@
   "kısmen indirildi": "partiellement téléchargé",
   "ilk kullanımda iner": "téléchargé à la première utilisation",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "La version de bureau est une application installée ; le cache hors ligne n’est utilisé que par la version web.",
-  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Ce navigateur ne prend pas en charge l’utilisation hors ligne (pas de service worker)",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Ce navigateur ne prend pas en charge l’utilisation hors ligne (pas de service worker).",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "Le cache hors ligne n’est pas encore actif (une connexion sécurisée est requise ; actualisez la page une fois).",
   "Önbellek durumu alınamadı": "Impossible d’obtenir l’état du cache",
   "Uygulamayı yükle": "Installer l’application",

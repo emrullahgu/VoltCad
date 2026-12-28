@@ -606,7 +606,7 @@
   "\"{name}\" adlı iki pano var — yalnız sonuncusu kullanıldı": "Istnieją dwie rozdzielnice o nazwie „{name}” – używana jest tylko ostatnia",
   "{circuit} devre şalteri": "Wyłącznik obwodu {circuit}",
   "{panel} cetvelinde {no} numaralı iki devre var — ilki kullanıldı": "Zestawienie obwodów {panel} zawiera dwa obwody o numerze {no} – użyto pierwszego",
-  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Konflikt źródeł: różne obwody w tej samej sieci tras obwodów ({n}) – {list} (atrybuty tras lub symboli są ze sobą połączone)",
+  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Konflikt obwodów: różne obwody w tej samej sieci tras obwodów ({n}) – {list} (atrybuty tras lub symboli są ze sobą połączone)",
   "Aynı linye ağı iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)": "Ta sama sieć tras obwodów jest połączona z dwiema rozdzielnicami: {list} (szyny zbiorcze rozdzielnic zostają ze sobą połączone)",
   "{circuit} güzergâhı {panel} panosundan başlıyor (devre {owner} panosuna ait)": "Trasa obwodu {circuit} zaczyna się w rozdzielnicy {panel} (obwód należy do rozdzielnicy {owner})",
   "{panel} panosundan çıkan güzergâhın devresi yok (PANO/DEVRE etiketi ya da öznitelikli sembol yok)": "Trasa wychodząca z rozdzielnicy {panel} nie ma obwodu (brak etykiety PANO/DEVRE ani symbolu z atrybutami)",

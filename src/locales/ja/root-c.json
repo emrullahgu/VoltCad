@@ -554,7 +554,7 @@
   "kısmi seçici: Is = {is} A'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın": "部分選択性: Is = {is} A まで（Ik = {ik} A） — メーカーの選択性表で確認してください",
   "Is = {is} A'e kadar seçici (Ik bilinmiyor)": "Is = {is} A まで選択性あり（Ik 不明）",
   "seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A": "選択性なし — 下位機器の瞬時引外し上限 {down} A ≥ 上位機器の瞬時引外し下限 {up} A",
-  "kontrol edilemedi: {note}": "評価できませんでした: {note}",
+  "kontrol edilemedi: {note}": "確認不可: {note}",
   "cihaz verisi eksik": "機器データが不足しています",
   "Is = {is}'e kadar seçici (Ik bilinmiyor)": "Is = {is} まで選択性あり（Ik 不明）",
   "üretici tablosu": "メーカー表",

@@ -1487,7 +1487,7 @@
   "Geçerli katman \"{name}\" de kapatılsın mı? [Evet(Y)/Hayır(N)] <N>: ": "是否也关闭当前图层 \"{name}\"? [是(Y)/否(N)] <N>: ",
   "geçersiz katman adı: {name}": "无效的图层名称: {name}",
   "LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ": "LAYER 选项 [创建(M)/设置(S)/新建(N)/打开(ON)/关闭(OFF)/颜色(C)/线型(L)/线宽(LW)/打印(P)/冻结(F)/解冻(T)/锁定(LO)/解锁(U)]: ",
-  "Yazdır [Plot/No plot]: ": "打印 [打印(P)/不打印(N)]: ",
+  "Çizdir [Plot/No plot]: ": "打印 [打印(P)/不打印(N)]: ",
   "Katman çizdirme": "图层打印",
   "Saydamlık: ": "透明度: ",
   "Açıklama: ": "说明: ",

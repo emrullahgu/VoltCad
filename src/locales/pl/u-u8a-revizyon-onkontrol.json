@@ -238,7 +238,7 @@
   "Ön kontrol raporu (PDF)": "Raport kontroli wstępnej (PDF)",
   "Bulgular (CSV)": "Wyniki (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Przed przekazaniem projektu do zatwierdzenia uruchom kontrolę wstępną przyciskiem „Sprawdź”.",
-  "Tümünü göster ({code} süzgecini kaldır)": "Pokaż wszystko (usuń filtr {code})",
+  "Tümünü göster ({code} filtresini kaldır)": "Pokaż wszystko (usuń filtr {code})",
   "… {n} bulgu daha (CSV / PDF)": "… kolejne wyniki: {n} (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "Nie można wyświetlić karty kontroli wstępnej: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "Brak projektu rozdzielnic: ustawienia są przechowywane w danych projektu",

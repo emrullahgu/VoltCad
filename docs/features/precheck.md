@@ -30,7 +30,7 @@ saklanır). Projede kayıtlı temel profil varsa açılışta o geçerlidir; lis
 
 ## Sekme
 Profil seçimi, "Kontrol et", PDF, CSV ve Ayarlar düğmeleri; durum satırı (hazır / uyarılar var / hata var); kategori kategori
-kontrol listesi (uygun / hata / uyarı / bilgi / uygulanmadı / kapalı; tıklanınca o maddenin bulguları süzülür); bulgu listesi.
+kontrol listesi (uygun / hata / uyarı / bilgi / uygulanmadı / kontrol edilemedi / kapalı; tıklanınca o maddenin bulguları süzülür); bulgu listesi.
 Bulguya tıklamak ilgili nesneleri seçer ve yakınlaştırır (MESAJLAR ile aynı yol; devre bulgularında yük sembolleri ve güzergâh).
 PDF ve CSV her zaman güncel çizimi yeniden denetler; başka çizim açılınca eski bulgular silinir.
 MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
@@ -67,8 +67,8 @@ MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
 | `PRE.PRJ.META` | Proje | Proje bilgileri (proje adı, yer, yapı sahibi, müellif) | bilgi (edas: uyarı) |
 | `PRE.PRJ.NOPANEL` | Proje | Çizimde yük sembolü var ama pano cetveli yok | uyarı (edas: hata) |
 
-Uygulanamayan madde (ör. revizyon kaydı yoksa `PRE.TB.REV`) "uygulanmadı" görünür. Çalışırken hata veren madde de
-"uygulanmadı" olur ve raporda belirtilir; diğer maddeler etkilenmez.
+Uygulanamayan madde (ör. revizyon kaydı yoksa `PRE.TB.REV`) "uygulanmadı" görünür. Çalışırken hata veren madde
+"kontrol edilemedi" olur; nedeni sekmede, PDF raporunda ve CSV'de yazılır, sonuç "hazır" olamaz. Diğer maddeler etkilenmez.
 
 **Durum:** en az bir hata → "hata var" (gönderilmesi önerilmez); yalnız uyarı → "uyarılar var"; ikisi de yoksa "hazır görünüyor
 (son kararı müellif verir)".

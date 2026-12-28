@@ -31,10 +31,10 @@
   "Yok saymayı kaldır": "إلغاء التجاهل",
   "Yok say": "تجاهل",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "تجاهل هذه النتيجة (دائم: .vcad / المشروع / DXF)",
-  "Süzgece uyan bulgu yok.": "لا توجد نتائج تطابق عامل التصفية.",
+  "Filtreye uyan bulgu yok.": "لا توجد نتائج تطابق عامل التصفية.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "لا توجد نتائج: جميع القواعد المفعّلة مستوفاة.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "اضغط «تدقيق» أو اكتب KURALDENETIM.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "zero": "عرض أول {max} من {n} نتيجة — ضيّق عامل التصفية أو صدِّر إلى CSV.",
     "one": "عرض أول {max} من نتيجة واحدة ({n}) — ضيّق عامل التصفية أو صدِّر إلى CSV.",
     "two": "عرض أول {max} من نتيجتين ({n}) — ضيّق عامل التصفية أو صدِّر إلى CSV.",
@@ -646,7 +646,7 @@
   "Yok sayma: {message}": "التجاهل: {message}",
   "Bağlantı denetimi — {summary}": "تدقيق الترابط — {summary}",
   "sorun yok": "لا توجد مشكلات",
-  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "جميع الأحمال موصولة بمصدر؛ لا توجد حلقات ولا تعارضات في التغذية ولا رموز يتيمة.",
+  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "جميع الأحمال موصولة بمصدر؛ لا توجد حلقات ولا تعارضات بين الدارات ولا رموز يتيمة.",
   "Şalter ağacı": "شجرة المفاتيح",
   "Tüm kural bulgularını MESAJLAR paletinde göster": "إظهار جميع نتائج القواعد في لوحة MESAJLAR",
   "İşlem günlüğü (1 açık, 0 kapalı)": "سجل العمليات (1 تشغيل، 0 إيقاف)",
@@ -1406,7 +1406,7 @@
   "Eğri bulunamadı": "لم يُعثر على منحنيات",
   "Eş aydınlık eğrileri: {name}": "منحنيات تساوي الاستضاءة: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "منحنيات تساوي الاستضاءة — محسّنة",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "تُستخرج المنحنيات بطريقة marching squares وتُنعَّم بقص الزوايا وفق Chaikin (يُحتفظ بنقاط النهاية؛ وهذا تحسين بصري، إذ تنزاح المنحنيات بنحو نصف تباعد الشبكة على الأكثر). يُرسم خط Ē بسُمك 0.50 mm، وخط النسبة·Ē بسُمك 0.35 mm. النسبة 0.6 حد U0 شائع في جداول EN 12464-1 — يجب التحقق من القيمة المنطبقة على الغرفة من المواصفة.",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "تُستخرج المنحنيات بطريقة marching squares وتُنعَّم بقص الزوايا وفق Chaikin (يُحتفظ بنقاط النهاية؛ وهذا تحسين بصري، إذ تنزاح المنحنيات بنحو نصف تباعد الشبكة على الأكثر). يُرسم خط Ē بسُمك 0.50 mm، وخط النسبة·Ē بسُمك 0.35 mm. النسبة 0.6 حد Uo شائع في جداول EN 12464-1 — يجب التحقق من القيمة المنطبقة على الغرفة من المواصفة.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "منحنى توزيع شدة الإضاءة (قطبي / ديكارتي / مخروطي)…",
   "(dosya) {file}": "(ملف) {file}",
   "(armatür tipi yok)": "(لا توجد أنواع وحدات إنارة)",
@@ -1812,7 +1812,7 @@
     "many": "{n} تحذيرًا",
     "other": "{n} تحذير"
   },
-  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "المخطط: {counts} (سماحية التوصيل {tol} وحدة). أولوية التغذية: المصدر > المحوّل > قضيب اللوحة > الدارة؛ وجود دارتين مختلفتين على الشبكة نفسها يُعد «تعارض تغذية». النتائج مطابقة لحزمة «net» في محرك القواعد (MESAJLAR / KURALDENETIM).",
+  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "المخطط: {counts} (سماحية التوصيل {tol} وحدة). ترتيب الأولوية: المصدر > المحوّل > قضيب اللوحة > الدارة؛ وجود دارتين مختلفتين على الشبكة نفسها يُعد «تعارض بين الدارات». النتائج مطابقة لحزمة «net» في محرك القواعد (MESAJLAR / KURALDENETIM).",
   "{n} pano": {
     "zero": "{n} لوحة",
     "one": "لوحة واحدة ({n})",

@@ -167,6 +167,8 @@ export function precheckContext(input = {}) {
 // ---------------------------------------------------------------- maddeler
 
 const n = (x) => x.length;
+/** Tesisat denetimi hata verdi: ona dayanan karşılaştırma yapılamadı (maddenin öbür bulguları geçerli kalır) */
+const auditFailed = (ctx) => ({ severity: 'warning', key: 'err|audit', message: tOut('Kural çalıştırılamadı ({rule}): {msg}', { rule: 'TESISATDENETIM', msg: String(ctx.auditError?.message || ctx.auditError) }) });
 /** Yerleşik maddeler. run(ctx) → null (uygulanamaz: "atlandı") | [ham bulgu] (boş dizi: "uygun") */
 export const CHECKS = [
   // ---- antet
@@ -273,6 +275,7 @@ export const CHECKS = [
       for (const pn of ctx.list) { const k = String(pn.name ?? '').trim(); names.set(k, (names.get(k) || 0) + 1); }
       for (const [k, c] of names) if (!k) out.push({ key: 'empty', message: tOut('Adsız pano var') }); else if (c > 1) out.push({ key: k, message: tOut('Pano adı "{name}" {c} kez kullanılmış', { name: k, c }), refs: { panel: k } });
       const A = ctx.audit();
+      if (ctx.auditError) out.push(auditFailed(ctx));
       for (const u of A?.unknownPanels || []) out.push({ key: `unk|${u.pano}`, message: tOut('Sembollerde PANO "{p}" projede yok ({n} nesne)', { p: u.pano, n: u.ids.length }), refs: { ents: u.ids.slice(0, 200).map((id) => ref('Model', { id, e: ctx.doc.items.get(id)?.e })) } });
       return out;
     },
@@ -282,6 +285,7 @@ export const CHECKS = [
     fix: N_('TESISATDENETIM ile listeyi açın: sembolleri devrelere atayın, güzergâh çizin, cetveli çizimden güncelleyin'),
     run(ctx) {
       const A = ctx.audit();
+      if (ctx.auditError) throw ctx.auditError; // denetim yapılamadı: "uygulanmadı" (denetlenecek çizim yok) değildir
       if (!A) return null;
       const out = [];
       const ents = (ids) => ids.slice(0, 200).map((id) => ref('Model', { id, e: ctx.doc.items.get(id)?.e }));
@@ -316,6 +320,7 @@ export const CHECKS = [
       }
       // cetvel çizimle uyumlu değilse hesap sonucu çizim için geçerli değildir: madde "uygun" olamaz
       const drift = ctx.audit()?.drift || [];
+      if (ctx.auditError) out.push(auditFailed(ctx));
       for (const pano of new Set(drift.map((d) => d.pano))) out.push({ severity: 'warning', key: `drift|${pano}`, message: tOut('Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}', { list: driftLines(drift.filter((d) => d.pano === pano), tOut).join('; ') }), fix: tOut('PANO penceresinde bu panoyu açıp "{button}" düğmesine basın', { button: tOut('Çizimden güncelle') }), refs: { panel: pano } });
       for (const e of ev.errors.slice(0, 5)) out.push({ severity: 'warning', key: `err|${e.rule}`, message: tOut('Kural çalıştırılamadı ({rule}): {msg}', { rule: e.rule || e.pack || '?', msg: e.message }) });
       return out;
@@ -473,7 +478,8 @@ export const allChecks = () => [...CHECKS, ...EXTRA];
 
 /**
  * Ön kontrolü çalıştırır.
- * @returns {{version, profile: {id, name}, at, items: bulgu[], checks: [{code, cat, title, status: 'pass'|'fail'|'warn'|'info'|'skip'|'off', count, severity}],
+ * @returns {{version, profile: {id, name}, at, items: bulgu[], checks: [{code, cat, title, status: 'pass'|'fail'|'warn'|'info'|'skip'|'off'|'error', count, severity, error?}],
+ *   ('skip': projede denetlenecek bir şey yok; 'error': madde hata verdi, kontrol edilemedi — nedeni error alanında)
  *   counts, status: 'ready'|'warnings'|'blocked'|'empty', errors: [{code, message}], ms}}
  */
 export function runPrecheck(input = {}, opts = {}) {
@@ -487,7 +493,7 @@ export function runPrecheck(input = {}, opts = {}) {
     checks.push(row);
     if (over === 'off' || opts.disabled?.has?.(c.code)) { row.status = 'off'; continue; }
     let raws;
-    try { raws = c.run(ctx); } catch (err) { errors.push({ code: c.code, message: String(err?.message || err) }); row.status = 'skip'; row.error = String(err?.message || err); continue; }
+    try { raws = c.run(ctx); } catch (err) { errors.push({ code: c.code, message: String(err?.message || err) }); row.status = 'error'; row.error = String(err?.message || err); continue; }
     if (raws == null) { row.status = 'skip'; continue; }
     let worst = null;
     for (const raw of raws) {
@@ -515,8 +521,8 @@ export function runPrecheck(input = {}, opts = {}) {
 /** Durum metni (rapor dili) */
 export function statusText(res) {
   const c = res.counts;
-  if (res.status === 'empty') return emptyText(tOut);
   const err = res.errors?.length ? ` ${tnOut('{n} madde çalıştırılamadı: kontrol edilemedi.', res.errors.length)}` : '';
+  if (res.status === 'empty') return emptyText(tOut) + err;
   if (err && res.status === 'warnings' && !(c.warning + (c.unchecked || 0))) return err.trim();
   if (res.status === 'ready') return tOut('Ön kontrol temiz: gönderime hazır görünüyor (son kararı müellif verir).');
   if (res.status === 'warnings') return tOut('Hata yok, {w} uyarı var: uyarıları gözden geçirip gönderin.', { w: c.warning + (c.unchecked || 0) }) + err;
@@ -527,5 +533,6 @@ export function statusText(res) {
 export function precheckCsv(res) {
   const R = [[tOut('Kategori'), tOut('Kod'), tOut('Şiddet'), tOut('Açıklama'), tOut('Pano'), tOut('Devre'), tOut('Öneri')]];
   for (const f of res.items) R.push([catLabel(f.cat), f.code, f.severity, toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', toOut(f.fix ?? '')]);
+  for (const c of res.checks || []) if (c.status === 'error') R.push([catLabel(c.cat), c.code, 'unchecked', `${tOut('kontrol edilemedi')} — ${tOut('{code} çalıştırılamadı: {msg}', { code: c.code, msg: c.error })}`, '', '', '']);
   return '\ufeff' + R.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }

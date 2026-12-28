@@ -26,10 +26,10 @@
   "Yok saymayı kaldır": "無視を解除",
   "Yok say": "無視",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "この指摘事項を無視（永続: .vcad／プロジェクト／DXF）",
-  "Süzgece uyan bulgu yok.": "フィルターに一致する指摘事項はありません。",
+  "Filtreye uyan bulgu yok.": "フィルターに一致する指摘事項はありません。",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "指摘事項はありません。有効なすべてのルールを満たしています。",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "「チェック」を押すか、KURALDENETIMと入力してください。",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "other": "{n}件中、最初の{max}件の指摘事項を表示しています — フィルターを絞り込むか、CSVに書き出してください。"
   },
   "{n} kural çalıştırılamadı": {
@@ -1301,7 +1301,7 @@
   "Eğri bulunamadı": "曲線が見つかりません",
   "Eş aydınlık eğrileri: {name}": "等照度曲線: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "等照度曲線 — 拡張",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "曲線はマーチング スクエア法で求め、Chaikinのコーナー カットで平滑化します（端点は維持されます。これは表示上の改善であり、曲線のずれは最大でグリッド間隔の約半分です）。Ē線は0.50 mm、比率·Ē線は0.35 mmの太さで作図されます。比率0.6はEN 12464-1の表でよく見られるU0の下限値です — 室に適用される値は規格で確認する必要があります。",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "曲線はマーチング スクエア法で求め、Chaikinのコーナー カットで平滑化します（端点は維持されます。これは表示上の改善であり、曲線のずれは最大でグリッド間隔の約半分です）。Ē線は0.50 mm、比率·Ē線は0.35 mmの太さで作図されます。比率0.6はEN 12464-1の表でよく見られるUoの下限値です — 室に適用される値は規格で確認する必要があります。",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "配光曲線（極座標／直交座標／コーン）…",
   "(dosya) {file}": "（ファイル）{file}",
   "(armatür tipi yok)": "（照明器具タイプなし）",

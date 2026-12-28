@@ -235,7 +235,7 @@
   "Ön kontrol raporu (PDF)": "预检查报告 (PDF)",
   "Bulgular (CSV)": "检查结果 (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "在提交项目审批之前，请使用“检查”运行预检查。",
-  "Tümünü göster ({code} süzgecini kaldır)": "全部显示（移除 {code} 过滤器）",
+  "Tümünü göster ({code} filtresini kaldır)": "全部显示（移除 {code} 过滤器）",
   "… {n} bulgu daha (CSV / PDF)": "… 还有 {n} 个结果 (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "无法绘制“预检查”选项卡：{message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "没有配电箱项目：设置存储在项目数据中",

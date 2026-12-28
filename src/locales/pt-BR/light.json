@@ -1114,7 +1114,7 @@
   "kısmi seçici: Is = {Is}'e kadar{ik}{basis}": "seletividade parcial: até Is = {Is}{ik}{basis}",
   " (Ik maks {I})": " (Ik máx. {I})",
   "seçici değil — bantlar {I}'den itibaren örtüşüyor{basis}": "não seletivo — as faixas se sobrepõem a partir de {I}{basis}",
-  "kontrol edilemedi: {note}": "não foi possível avaliar: {note}",
+  "kontrol edilemedi: {note}": "não verificável: {note}",
   "değerlendirilemedi": "não foi possível avaliar",
   "kapalı": "desativado",
   " — ani açma kapatılınca kablo kısa devre korumasını (I²t) ve Ik maks dayanımını (Icw) denetleyin": " — com o disparo instantâneo desligado, verifique a proteção do cabo contra curto-circuito (I²t) e a suportabilidade a Ik máx. (Icw)",

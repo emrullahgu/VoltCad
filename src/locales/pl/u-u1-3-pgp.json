@@ -71,7 +71,7 @@
   "Saydamlık değerini girin (0–90)": "Wprowadź wartość przezroczystości (0–90)",
   "Değer 0 ile 90 arasında olmalı.": "Wartość musi mieścić się w zakresie od 0 do 90.",
   "Saydamlık %{v} uygulanacak katman adlarını girin": "Wprowadź listę nazw warstw dla przezroczystości {v}%",
-  "Yazdırma ayarı": "Wprowadź ustawienie kreślenia",
+  "Çizdirme ayarı": "Wprowadź ustawienie kreślenia",
   "Katman adlarını girin": "Wprowadź nazwy warstw",
   "dondurulmuş": "zamrożona",
   "kilitli": "zablokowana",

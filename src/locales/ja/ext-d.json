@@ -750,7 +750,7 @@
   "dolu": "塗り潰し",
   "Dolu form PDF": "記入済みフォーム PDF",
   "Dolu form XLSX": "記入済みフォーム XLSX",
-  "dondurulmuş": "凍結",
+  "dondurulmuş": "フリーズ",
   "Dondurulmuş sözleşme keşfi ile güncel çizim metrajı": "凍結した契約数量内訳書と現在の図面の数量拾い",
   "Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj": "凍結時にロスを含む数量（MALIYETの小計と同じ）または正味数量を使用",
   "Dosya çok büyük": "ファイルが大きすぎます",
@@ -1555,7 +1555,7 @@
   "PDF içe aktar: {name}": "PDF読み込み: {name}",
   "PDF içe aktarılamadı: {message}": "PDFを読み込めませんでした: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "PDF読み込みの画層: 0 PDF画層（OCG、PDF_ 接頭辞）、1 オブジェクト タイプ、2 現在の画層、3 色別、4 指定した単一の画層",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF読み込みフィルター（ビット = 読み込まない／オフ）: 1 ジオメトリ、2 文字、4 ソリッド塗り潰し、8 ラスター、16 線の太さ、32 結合、64 塗り潰し→ハッチング、128 円弧認識、256 線種、512 多角形の円",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF読み込みフィルター（ビット = 読み込まない／オフ）: 1 ジオメトリ、2 文字、4 ソリッド塗り潰し、8 ラスター、16 線の太さ、32 結合、64 塗り潰し→ハッチング、128 円弧認識、256 線種、512 多角形の円",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "PDF画層（OCG）名の接頭辞。AutoCADは「PDF_」を使用します。空白のままにすることもできます",
   "PDF katmanı öneki": "PDF画層の接頭辞",
   "PDF katmanları (OCG) — {n} katman": {

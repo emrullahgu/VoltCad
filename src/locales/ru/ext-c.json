@@ -29,10 +29,10 @@
   "Yok saymayı kaldır": "Не игнорировать",
   "Yok say": "Игнорировать",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "Игнорировать это замечание (постоянно: .vcad / проект / DXF)",
-  "Süzgece uyan bulgu yok.": "Нет замечаний, соответствующих фильтру.",
+  "Filtreye uyan bulgu yok.": "Нет замечаний, соответствующих фильтру.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "Замечаний нет: все включённые правила выполнены.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "Нажмите «Проверить» или введите KURALDENETIM.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "one": "Показаны первые {max} из {n} замечания — сузьте фильтр или экспортируйте в CSV.",
     "few": "Показаны первые {max} из {n} замечаний — сузьте фильтр или экспортируйте в CSV.",
     "many": "Показаны первые {max} из {n} замечаний — сузьте фильтр или экспортируйте в CSV.",
@@ -624,7 +624,7 @@
   "Yok sayma: {message}": "Игнорирование: {message}",
   "Bağlantı denetimi — {summary}": "Проверка связности — {summary}",
   "sorun yok": "проблем нет",
-  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "Все нагрузки подключены к источнику; нет петель, конфликтов источников или висячих символов.",
+  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "Все нагрузки подключены к источнику; нет петель, конфликтов групп или висячих символов.",
   "Şalter ağacı": "Дерево выключателей",
   "Tüm kural bulgularını MESAJLAR paletinde göster": "Показать все замечания по правилам в палитре MESAJLAR",
   "İşlem günlüğü (1 açık, 0 kapalı)": "Журнал операций (1 — вкл., 0 — откл.)",
@@ -1364,7 +1364,7 @@
   "Eğri bulunamadı": "Изолинии не найдены",
   "Eş aydınlık eğrileri: {name}": "Изолюксы: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "Изолюксы — улучшенные",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Изолинии находятся методом marching squares и сглаживаются срезанием углов по Chaikin (концевые точки сохраняются; это визуальное улучшение, изолинии смещаются не более чем примерно на половину шага сетки). Линия Ē чертится толщиной 0,50 мм, линия коэффициент·Ē — 0,35 мм. Коэффициент 0,6 — часто встречающийся в таблицах EN 12464-1 предел U0; значение, применимое к помещению, необходимо проверить по стандарту.",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Изолинии находятся методом marching squares и сглаживаются срезанием углов по Chaikin (концевые точки сохраняются; это визуальное улучшение, изолинии смещаются не более чем примерно на половину шага сетки). Линия Ē чертится толщиной 0,50 мм, линия коэффициент·Ē — 0,35 мм. Коэффициент 0,6 — часто встречающийся в таблицах EN 12464-1 предел Uo; значение, применимое к помещению, необходимо проверить по стандарту.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "Кривая силы света (КСС: полярная / декартова / конус)…",
   "(dosya) {file}": "(файл) {file}",
   "(armatür tipi yok)": "(нет типов светильников)",
@@ -1764,7 +1764,7 @@
     "many": "{n} предупреждений",
     "other": "{n} предупреждения"
   },
-  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Граф: {counts} (допуск соединения {tol} ед.). Приоритет источника: источник > трансформатор > шина щита > группа; две разные группы в одной цепи — «конфликт источников». Замечания совпадают с пакетом «net» механизма правил (MESAJLAR / KURALDENETIM).",
+  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Граф: {counts} (допуск соединения {tol} ед.). Порядок приоритета: источник > трансформатор > шина щита > группа; две разные группы в одной цепи — «конфликт групп». Замечания совпадают с пакетом «net» механизма правил (MESAJLAR / KURALDENETIM).",
   "{n} pano": {
     "one": "{n} щит",
     "few": "{n} щита",

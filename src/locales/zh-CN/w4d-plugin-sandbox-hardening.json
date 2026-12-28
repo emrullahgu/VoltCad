@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "此插件的网络访问已关闭（插件管理器 → 网络）",
   "Amaç: {purpose}": "用途：{purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "注意：此插件还具有读取图形的权限；发送的内容可能包含图形数据。",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "每次请求前都会显示要发送的数据并征求您的许可；您可以在扩展管理器中完全关闭网络访问。",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "每次请求前都会显示要发送的数据并征求您的许可；您可以在插件管理器中完全关闭网络访问。",
   "Yayımcının gerekçesi: {reason}": "发布者的理由：{reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "每次询问（每次更改前显示摘要并请求您的批准）",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "个人数据与图形数据告知（发布者声明）",

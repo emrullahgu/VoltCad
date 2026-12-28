@@ -606,7 +606,7 @@
   "\"{name}\" adlı iki pano var — yalnız sonuncusu kullanıldı": "Есть два щита с именем «{name}» — используется только последний",
   "{circuit} devre şalteri": "Автоматический выключатель группы {circuit}",
   "{panel} cetvelinde {no} numaralı iki devre var — ilki kullanıldı": "В таблице щита {panel} две группы с номером {no} — используется первая",
-  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Конфликт источников: на одной сети групповых линий разные группы ({n}) — {list} (атрибуты трасс или условных обозначений связаны между собой)",
+  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Конфликт групп: на одной сети групповых линий разные группы ({n}) — {list} (атрибуты трасс или условных обозначений связаны между собой)",
   "Aynı linye ağı iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)": "Одна сеть групповых линий подключена к двум щитам: {list} (шины щитов соединяются между собой)",
   "{circuit} güzergâhı {panel} panosundan başlıyor (devre {owner} panosuna ait)": "Трасса {circuit} начинается от щита {panel} (группа принадлежит щиту {owner})",
   "{panel} panosundan çıkan güzergâhın devresi yok (PANO/DEVRE etiketi ya da öznitelikli sembol yok)": "У трассы, выходящей из щита {panel}, нет группы (нет метки PANO/DEVRE или условного обозначения с атрибутами)",

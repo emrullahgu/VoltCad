@@ -564,7 +564,7 @@
   "kısmi seçici: Is = {is} A'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın": "부분 선택차단: Is = {is} A까지(Ik = {ik} A) — 제조사 선택차단 표로 확인하십시오",
   "Is = {is} A'e kadar seçici (Ik bilinmiyor)": "Is = {is} A까지 선택차단(Ik 알 수 없음)",
   "seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A": "선택차단 안 됨 — 하위 장치의 순시 트립 상한 {down} A ≥ 상위 장치의 순시 트립 하한 {up} A",
-  "kontrol edilemedi: {note}": "평가할 수 없음: {note}",
+  "kontrol edilemedi: {note}": "확인 불가: {note}",
   "cihaz verisi eksik": "장치 데이터 누락",
   "Is = {is}'e kadar seçici (Ik bilinmiyor)": "Is = {is}까지 선택차단(Ik 알 수 없음)",
   "üretici tablosu": "제조사 표",

@@ -1905,7 +1905,7 @@
   "Esnek (sınıf 5) — yüksüklü": "软导体（第 5 类）— 带管形端子",
   "Tek telli (sınıf 1/2) — yüksüksüz": "硬导体（第 1/2 类）— 不带管形端子",
   "Pabuç kesitinden (mm²)": "使用电缆接线端子的截面积起点 (mm²)",
-  "Konum süzgeci (+)": "位置筛选 (+)",
+  "Konum filtresi (+)": "位置筛选 (+)",
   "boş: tüm şema": "留空：整个原理图",
   "Hesap yapılamadı: {message}": "计算失败：{message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "在原理图中未找到端子 → 端子连接（导线图层：POTANSIYEL → 设置）。",

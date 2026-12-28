@@ -70,7 +70,7 @@
   "Saydamlık değerini girin (0–90)": "Immettere il valore di trasparenza (0–90)",
   "Değer 0 ile 90 arasında olmalı.": "Il valore deve essere compreso tra 0 e 90.",
   "Saydamlık %{v} uygulanacak katman adlarını girin": "Immettere l'elenco dei nomi dei layer per la trasparenza {v}%",
-  "Yazdırma ayarı": "Immettere una preferenza di stampa",
+  "Çizdirme ayarı": "Immettere una preferenza di stampa",
   "Katman adlarını girin": "Immettere i nomi dei layer",
   "dondurulmuş": "congelato",
   "kilitli": "bloccato",

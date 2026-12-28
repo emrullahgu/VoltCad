@@ -818,9 +818,11 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
   return out;
 }
 
-/** Dal ve pano ana şalteri ("M:pano") başına en büyük faz akımı; çözülemeyen mod ve kilitli şalteri çeviren (olamaz) mod katılmaz */
+/** Dal ve pano ana şalteri ("M:pano") başına en büyük faz akımı; kilitli şalteri çeviren (olamaz) mod katılmaz, çözülemeyen mod map.fail'e yazılır: [{k: 'conv' | 'src', mode}] */
 function branchMax(map, L, M) {
-  if (L.converged && !L.T.issues.some((i) => i.code === 'lockedChanged')) for (const b of L.S.branches.values()) if (!b.deenergized) { const I = Math.max(...b.mag.slice(0, 3)); if (I > (map.get(b.id) || 0)) map.set(b.id, I); }
+  const lock = L.T.issues.some((i) => i.code === 'lockedChanged'), k = lock ? '' : !L.S.sources.size ? 'src' : L.converged ? '' : 'conv';
+  if (k) (map.fail ||= []).push({ k, mode: L.mode?.name || '' });
+  if (L.converged && !lock) for (const b of L.S.branches.values()) if (!b.deenergized) { const I = Math.max(...b.mag.slice(0, 3)); if (I > (map.get(b.id) || 0)) map.set(b.id, I); }
   for (const [id, s] of M.switches) if (id.startsWith('M:') && map.has(s.branch)) map.set(id, map.get(s.branch)); // pano ana şalteri
   return map;
 }
@@ -832,6 +834,7 @@ export function panelLineLoad(list, source, net, { settings = {}, lookup = null,
   const M = buildNetModel({ project: { list, source }, net: net ?? null }), modes = modesOf(M), out = new Map();
   out.ib = new Map();
   for (const mode of modes.length ? modes : [null]) branchMax(out.ib, runLoadFlow({ M, mode, settings, lookup, panelRes }), M);
+  if (modes.length < 2) for (const x of out.ib.fail || []) x.mode = ''; // tek modun adı nota yazılmaz
   return out;
 }
 

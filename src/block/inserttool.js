@@ -12,7 +12,7 @@ import { getHost } from '../ext-api.js';
 import { attdefList, planInsert, insertMatrix } from './core.js';
 
 const K = {
-  base: { key: 'Basepoint', tr: 'Baz noktası', id: 'base' }, scale: { key: 'Scale', tr: 'Ölçek' }, x: { key: 'X' }, y: { key: 'Y' }, z: { key: 'Z' },
+  base: { key: 'Basepoint', tr: 'Baz noktası', id: 'base', alias: ['T', 'Taban', 'Taban noktası'] }, scale: { key: 'Scale', tr: 'Ölçek' }, x: { key: 'X' }, y: { key: 'Y' }, z: { key: 'Z' },
   rotate: { key: 'Rotate', tr: 'Döndür' }, corner: { key: 'Corner', tr: 'Köşe' }, xyz: { key: 'XYZ' },
 };
 export const INSERT_KW_SETS = [[K.base, K.scale, K.x, K.y, K.z, K.rotate], [K.corner, K.xyz]];

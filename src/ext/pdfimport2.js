@@ -25,7 +25,7 @@ registerSysvar('PDFIMPORTLAYERS', {
 });
 registerSysvar('PDFIMPORTFILTER', {
   init: loadPref('filter2', DEFAULT_FILTER), type: 'int',
-  desc: t('PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire'),
+  desc: t('PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire'),
   normalize: intIn(0, FILTER_MAX), onChange: (v) => savePref('filter2', v),
 });
 

@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "Фильтры",
+  "ayar\u0004Mod": "Режим",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "Ток при сниженном напряжении в конце линии (потокораспределение ≤ 1,05·In) проверить нельзя, в результат не входит: {list}",
+  "yük akışı yakınsamadı": "расчёт потокораспределения не сошёлся",
+  "enerjili kaynak yok": "нет источника под напряжением",
+  "yük akışı hesaplanamadı": "не удалось рассчитать потокораспределение",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "Откройте окно YUKAKISI: исправьте значения источника, длины линии, сечения и нагрузки"
+}

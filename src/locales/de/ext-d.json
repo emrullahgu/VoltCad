@@ -818,7 +818,7 @@
   "dolu": "ausgefüllt",
   "Dolu form PDF": "Ausgefülltes Formular PDF",
   "Dolu form XLSX": "Ausgefülltes Formular XLSX",
-  "dondurulmuş": "eingefroren",
+  "dondurulmuş": "gefroren",
   "Dondurulmuş sözleşme keşfi ile güncel çizim metrajı": "Eingefrorenes Vertrags-LV vs. aktuelle Mengenermittlung der Zeichnung",
   "Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj": "Beim Einfrieren: Menge einschließlich Verschnitt (wie MALIYET-Zwischensumme) oder Netto-Mengenermittlung",
   "Dosya çok büyük": "Datei zu groß",
@@ -1637,7 +1637,7 @@
   "PDF içe aktar: {name}": "PDF-Import: {name}",
   "PDF içe aktarılamadı: {message}": "PDF konnte nicht importiert werden: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "PDF-Import-Layer: 0 PDF-Layer (OCG, Präfix PDF_), 1 Objekttyp, 2 aktueller Layer, 3 nach Farbe, 4 einzelner benannter Layer",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF-Importfilter (Bit = nicht importiert/aus): 1 Geometrie, 2 Text, 4 Volltonfüllungen, 8 Raster; 16 Linienstärke, 32 Verbinden, 64 Füllung→Schraffur, 128 Bogenerkennung, 256 Linientyp, 512 Polygonkreis",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF-Importfilter (Bit = nicht importiert/aus): 1 Geometrie, 2 Text, 4 Volltonfüllungen, 8 Raster; 16 Linienstärke, 32 Verbinden, 64 Füllung→Schraffur, 128 Bogenerkennung, 256 Linientyp, 512 Polygonkreis",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "Präfix für PDF-Layernamen (OCG); AutoCAD verwendet „PDF_“, darf leer bleiben",
   "PDF katmanı öneki": "PDF-Layerpräfix",
   "PDF katmanları (OCG) — {n} katman": {

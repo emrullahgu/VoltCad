@@ -14,7 +14,7 @@
   "kısmen indirildi": "teilweise heruntergeladen",
   "ilk kullanımda iner": "wird bei der ersten Verwendung heruntergeladen",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "Die Desktop-Version ist eine installierte App; der Offline-Cache wird nur von der Webversion verwendet.",
-  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Dieser Browser unterstützt die Offline-Nutzung nicht (kein Service Worker)",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Dieser Browser unterstützt die Offline-Nutzung nicht (kein Service Worker).",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "Der Offline-Cache ist noch nicht aktiv (eine sichere Verbindung ist erforderlich; laden Sie die Seite einmal neu).",
   "Önbellek durumu alınamadı": "Cache-Status konnte nicht abgerufen werden",
   "Uygulamayı yükle": "App installieren",

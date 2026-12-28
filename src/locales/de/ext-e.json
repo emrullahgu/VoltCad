@@ -1905,7 +1905,7 @@
   "Esnek (sınıf 5) — yüksüklü": "Feindrähtig (Klasse 5) – mit Aderendhülsen",
   "Tek telli (sınıf 1/2) — yüksüksüz": "Eindrähtig (Klasse 1/2) – ohne Aderendhülsen",
   "Pabuç kesitinden (mm²)": "Kabelschuhe ab Querschnitt (mm²)",
-  "Konum süzgeci (+)": "Ortsfilter (+)",
+  "Konum filtresi (+)": "Ortsfilter (+)",
   "boş: tüm şema": "leer: gesamter Schaltplan",
   "Hesap yapılamadı: {message}": "Berechnung fehlgeschlagen: {message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "Im Schaltplan wurden keine Verbindungen Klemme → Klemme gefunden (Drahtlayer: POTANSIYEL → Einstellungen).",

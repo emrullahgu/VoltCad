@@ -275,7 +275,7 @@ export function layerClTool(ed) {
         title: T, inputKind: 'int', or: false, default: 0,
         onValue: (v) => { if (v < 0 || v > 90) { msg(t('Değer 0 ile 90 arasında olmalı.'), true); return true; } ask(t('Saydamlık %{v} uygulanacak katman adlarını girin', { v }), (ls) => ls.forEach((L) => { L.transparency = v; })); return true; },
       });
-      case 'plot': return prompt(ed, z, t('Yazdırma ayarı'), {
+      case 'plot': return prompt(ed, z, t('Çizdirme ayarı'), {
         title: T, keywords: [{ key: 'Plot', tr: 'Çizdir', id: 'p' }, { key: 'No plot', tr: 'Çizdirme', alias: ['NO', 'HAYIR'], id: 'n' }], inputKind: 'keyword', default: 'p', or: false,
         onKeyword: (k) => { ask(t('Katman adlarını girin'), (ls) => ls.forEach((L) => { if (k === 'n') L.plot = false; else delete L.plot; })); return true; },
       });

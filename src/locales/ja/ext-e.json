@@ -1830,7 +1830,7 @@
   "Esnek (sınıf 5) — yüksüklü": "可とう（クラス5）— フェルール付き",
   "Tek telli (sınıf 1/2) — yüksüksüz": "単線（クラス1/2）— フェルールなし",
   "Pabuç kesitinden (mm²)": "圧着端子を使用する断面積 (mm²)",
-  "Konum süzgeci (+)": "場所フィルター (+)",
+  "Konum filtresi (+)": "場所フィルター (+)",
   "boş: tüm şema": "空欄: 回路図全体",
   "Hesap yapılamadı: {message}": "計算できませんでした: {message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "回路図に端子 → 端子の接続が見つかりません（電線画層: POTANSIYEL → 設定）。",

@@ -55,7 +55,7 @@ test('KURALDENETIM: bulgular, özet ileti; palet çizimi ve süzgeç', () => {
   registry.tabs.find((t) => t.key === 'messages').render(el);
   const t = text(el);
   assert.match(t, /Denetle/);
-  assert.match(t, /Sürücü çakışması/);
+  assert.match(t, /Devre çakışması/);
   assert.match(t, /Yok say/);
   // yalnız hatalar
   F.severities = new Set(['error']);

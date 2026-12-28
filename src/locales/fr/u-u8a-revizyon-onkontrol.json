@@ -237,7 +237,7 @@
   "Ön kontrol raporu (PDF)": "Rapport de contrôle préalable (PDF)",
   "Bulgular (CSV)": "Constats (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Avant d’envoyer le projet pour approbation, lancez le contrôle préalable avec « Contrôler ».",
-  "Tümünü göster ({code} süzgecini kaldır)": "Tout afficher (retirer le filtre {code})",
+  "Tümünü göster ({code} filtresini kaldır)": "Tout afficher (retirer le filtre {code})",
   "… {n} bulgu daha (CSV / PDF)": "… {n} constats supplémentaires (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "Impossible d’afficher l’onglet Contrôle préalable : {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "Aucun projet de tableaux : les paramètres sont conservés dans les données du projet",

@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "Dostęp do sieci dla tej wtyczki jest wyłączony (Menedżer wtyczek → Sieć)",
   "Amaç: {purpose}": "Cel: {purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "Uwaga: ta wtyczka ma również uprawnienie do odczytu rysunku; wysyłana zawartość może zawierać dane rysunku.",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Przed każdym żądaniem wyświetlane są dane do wysłania i wymagana jest Twoja zgoda; w Menedżerze rozszerzeń możesz całkowicie wyłączyć dostęp do sieci.",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Przed każdym żądaniem wyświetlane są dane do wysłania i wymagana jest Twoja zgoda; w Menedżerze wtyczek możesz całkowicie wyłączyć dostęp do sieci.",
   "Yayımcının gerekçesi: {reason}": "Uzasadnienie wydawcy: {reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "Pytaj za każdym razem (przed każdą zmianą wyświetla podsumowanie i prosi o zatwierdzenie)",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "Informacja o przetwarzaniu danych osobowych i danych rysunku (oświadczenie wydawcy)",

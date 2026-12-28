@@ -1597,7 +1597,7 @@
   "Geçerli katman \"{name}\" de kapatılsın mı? [Evet(Y)/Hayır(N)] <N>: ": "Desativar também a camada atual \"{name}\"? [Sim(Y)/Não(N)] <N>: ",
   "geçersiz katman adı: {name}": "nome de camada inválido: {name}",
   "LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ": "Opção de LAYER [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ",
-  "Yazdır [Plot/No plot]: ": "Plotagem [Plot/No plot]: ",
+  "Çizdir [Plot/No plot]: ": "Plotagem [Plot/No plot]: ",
   "Katman çizdirme": "Plotagem da camada",
   "Saydamlık: ": "Transparência: ",
   "Açıklama: ": "Descrição: ",

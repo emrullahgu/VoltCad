@@ -2055,7 +2055,7 @@
   "Esnek (sınıf 5) — yüksüklü": "Giętki (klasa 5) — z tulejkami",
   "Tek telli (sınıf 1/2) — yüksüksüz": "Jednodrutowy (klasa 1/2) — bez tulejek",
   "Pabuç kesitinden (mm²)": "Końcówki oczkowe od przekroju (mm²)",
-  "Konum süzgeci (+)": "Filtr lokalizacji (+)",
+  "Konum filtresi (+)": "Filtr lokalizacji (+)",
   "boş: tüm şema": "puste: cały schemat",
   "Hesap yapılamadı: {message}": "Nie udało się wykonać obliczeń: {message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "Na schemacie nie znaleziono połączeń zacisk → zacisk (warstwy przewodów: POTANSIYEL → ustawienia).",

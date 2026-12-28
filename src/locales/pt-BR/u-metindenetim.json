@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "Filtros",
+  "ayar\u0004Mod": "Modo",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "Corrente com a tensão reduzida no fim da linha (fluxo de potência ≤ 1,05·In) não verificável, não incluída no resultado: {list}",
+  "yük akışı yakınsamadı": "o fluxo de potência não convergiu",
+  "enerjili kaynak yok": "nenhuma fonte energizada",
+  "yük akışı hesaplanamadı": "não foi possível calcular o fluxo de potência",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "Abra a janela YUKAKISI: corrija os valores da fonte, do comprimento da linha, da seção e da carga"
+}
