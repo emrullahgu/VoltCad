@@ -63,7 +63,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // fotometri, acil aydınlatma, render, ağ modeli, FV yerleşimi ve atmosfer dosyaları: sonuçları .vcad verisindedir (görüntüleyici
   // .vcad açmaz) ya da hesapla üretilir; DWG / DXF / PDF çizimini etkilemez
   'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
-  'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
+  'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvterrain.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
   // pano, PLC, şema, katalog, cihaz etiketi, makro ve raporlar (yalnız düzenleme / üretim komutları)
   'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'placed.js', 'plc.js',
   'plcpages.js', 'refdes.js', 'reports.js', 'schemgen.js', 'schemnet.js', 'vwire.js',
@@ -127,6 +127,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'pluginhost.js': ['lispAutoloadGuards', 'lispOpenGuards'], // yerine src/viewer/app.js her LISP / betik yüklemesini reddeder
   'pvlayout.js': ['xdataFields'],
   'pvstrings.js': ['fileImporters'],
+  'pvterrain.js': ['xdataFields', 'fileImporters'], // renkli ağın etiketi; .ncn / .xyz / .xml görüntüleyicide açılmaz
   'pvweather.js': ['fileImporters'],
   'radiosity.js': ['nativeHooks'],
   'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)
