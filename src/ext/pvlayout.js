@@ -131,13 +131,16 @@ function layoutOnRoof(geom) {
   const s = pvlStore(), hit = s.layouts.filter((L) => (geom.src?.b && L.geom?.src?.b === geom.src.b) || sameRing(L.geom?.boundary, geom.boundary));
   return hit.find((L) => L.id === (curId || s.cur)) || hit.find((L) => L.placed) || hit[0] || null;
 }
-/** Mevcut kaydın geometrisini seçimle yeniler; seçilmeyen ama çizimde duran eski engel ve yollar korunur. @returns {number} korunan sayısı */
-export function updateGeom(L, geom, doc = getHost()?.doc) {
-  const old = liveGeom(L, doc), g = clone(geom);
+/** Mevcut kaydın geometrisini seçimle yeniler; seçilmeyen ama çizimde duran eski engel ve yollar korunur.
+ *  Sonradan arazi kaynağı olan eğri engel ya da yol olarak kalmaz: UID'si gone listesine yazılır. @returns {number} korunan sayısı */
+export function updateGeom(L, geom, doc = getHost()?.doc, gone = []) {
+  const old = liveGeom(L, doc), g = clone(geom), land = new Set();
   g.src ||= { b: null, o: [], p: [] };
+  if (terrainList().length) for (const it of doc?.items?.values() || []) if (it.e?.uid && !it.e.pvLayout && isTerrainEntity(it.e)) land.add(it.e.uid);
+  const isLand = (u) => !!u && land.has(u) && !!gone.push(u);
   let kept = 0;
-  (old.obstacles || []).forEach((r, i) => { const u = old.src?.o?.[i] || null; if ((u && g.src.o.includes(u)) || g.obstacles.some((x) => sameRing(x, r))) return; g.obstacles.push(r); g.src.o.push(u); kept++; });
-  (old.paths || []).forEach((r, i) => { const u = old.src?.p?.[i] || null; if ((u && g.src.p.includes(u)) || g.paths.some((x) => sameRing(x.pts, r.pts)) || (u && g.src.o.includes(u))) return; g.paths.push(r); g.src.p.push(u); kept++; });
+  (old.obstacles || []).forEach((r, i) => { const u = old.src?.o?.[i] || null; if (isLand(u)) return; if ((u && g.src.o.includes(u)) || g.obstacles.some((x) => sameRing(x, r))) return; g.obstacles.push(r); g.src.o.push(u); kept++; });
+  (old.paths || []).forEach((r, i) => { const u = old.src?.p?.[i] || null; if (isLand(u)) return; if ((u && g.src.p.includes(u)) || g.paths.some((x) => sameRing(x.pts, r.pts)) || (u && g.src.o.includes(u))) return; g.paths.push(r); g.src.p.push(u); kept++; });
   L.geom = g;
   persist();
   return kept;
@@ -673,13 +676,13 @@ function terrainTexts(S, T) {
       H.shade && T(N_('Sıra adımı üst sınırında gölgede kalan {n} masa yeri boş bırakıldı ({katman} katmanı)'), { n: H.shade, katman: HOLE_LAYERS.other }),
       H.bad && T(N_('Sınırlara uymayan {n} masa yeri boş bırakıldı ({katman} katmanı)'), { n: H.bad, katman: HOLE_LAYERS.other }),
     ].filter(Boolean),
-    pitch: S.pitch.mean == null ? T(N_('tek sıra')) : T(N_('{min} … {max} m, ortalama {ort} m · GCR {gmin} … {gmax}'), { min: f(S.pitch.min), max: f(S.pitch.max), ort: f(S.pitch.mean), gmin: f(S.gcr?.[0], 3), gmax: f(S.gcr?.[1], 3) }),
+    pitch: none ? '—' : S.pitch.mean == null ? T(N_('tek sıra')) : T(N_('{min} … {max} m, ortalama {ort} m · GCR {gmin} … {gmax}'), { min: f(S.pitch.min), max: f(S.pitch.max), ort: f(S.pitch.mean), gmin: f(S.gcr?.[0], 3), gmax: f(S.gcr?.[1], 3) }),
     plane: none ? '—' : T(N_('{b1} … {b2}°, azimut {a1} … {a2}°'), { b1: f(S.tilt?.[0], 1), b2: f(S.tilt?.[1], 1), a1: f(S.az?.[0], 1), a2: f(S.az?.[1], 1) }),
     ground: none ? '—' : T(N_('sıra boyunca %{u1} … %{u2}, arkaya %{v1} … %{v2}'), { u1: f(S.gu?.[0], 1), u2: f(S.gu?.[1], 1), v1: f(S.gv?.[0], 1), v2: f(S.gv?.[1], 1) }),
     legs: none ? '—' : T(N_('ön {f1} … {f2} m, arka {r1} … {r2} m'), { f1: f(S.legF?.[0]), f2: f(S.legF?.[1]), r1: f(S.legR?.[0]), r2: f(S.legR?.[1]) }),
     clear: none ? '—' : T(N_('{a} … {b} m'), r(S.clear)),
-    cont: !g.cont ? T(N_('denetlenmedi (kullanıcı kapattı)')) : !S.step ? T(N_('yan yana masa yok')) : T(N_('basamak {s1} … {s2} m, kırılma {k1} … {k2}°'), { s1: f(S.step[0]), s2: f(S.step[1]), k1: f(S.kink?.[0], 1), k2: f(S.kink?.[1], 1) }),
-    crit: !C ? T(kontrolsuz) : T(N_('{n} (öndeki masadan {a}, yandaki masadan {c}, yakın araziden {b})'), { n: C.n, a: C.table, b: C.hill, c: C.side }),
+    cont: none ? '—' : !g.cont ? T(N_('denetlenmedi (kullanıcı kapattı)')) : !S.step ? T(N_('yan yana masa yok')) : T(N_('basamak {s1} … {s2} m, kırılma {k1} … {k2}°'), { s1: f(S.step[0]), s2: f(S.step[1]), k1: f(S.kink?.[0], 1), k2: f(S.kink?.[1], 1) }),
+    crit: none ? '—' : !C ? T(kontrolsuz) : T(N_('{n} (öndeki masadan {a}, yandaki masadan {c}, yakın araziden {b})'), { n: C.n, a: C.table, b: C.hill, c: C.side }),
     hint: !S.hint ? null : S.hint.cut == null
       ? T(N_('Kazı-dolgu ipucu (kaba, tesviye projesi değildir): {n} masada ayak bandı için en çok {d} m düzeltme; düzeltilecek alan girilmediğinden hacim hesaplanmadı'), { n: S.hint.n, d: f(S.hint.max) })
       : T(N_('Kazı-dolgu ipucu (kaba, tesviye projesi değildir): {n} masada ayak bandı için en çok {d} m düzeltme; kazı ≈ {k} m³, dolgu ≈ {f} m³'), { n: S.hint.n, d: f(S.hint.max), k: f(S.hint.cut, 1), f: f(S.hint.fill, 1) }),
@@ -720,6 +723,9 @@ function terrainNodes(L, res, shown, onShow) {
 function showTables(L, key) {
   const H = getHost(), ed = H.editor, doc = H.modelDoc || H.doc, k = toM(), say = H.app?.message ? H.app.message.bind(H.app) : H.toast, at = new Map(), cell = (v) => Math.round(v * 20); // 5 cm; masalar birbirinden uzaktır
   for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e?.type === 'POLYLINE3D' && e.pvLayout === L.id && e.layer === LAYERS.table && e.vertices?.[0]) at.set(`${cell(e.vertices[0].x * k)}|${cell(e.vertices[0].y * k)}`, id); }
+  if (H.app?.inLayout) { say?.(t('GESYERLES paftada kullanılamaz — Model sekmesine geçin'), true); return; }
+  const old = layoutStale(L, doc, t); // pencere açıkken girdi değiştiyse çizimdeki masalar bu nedenlerin masaları değildir
+  if (old) { say?.(old, true); return; }
   const ids = [], X = [], Y = [];
   for (const q of computeLayout(L).layout.tables) {
     if (!q.why.some((w) => whyKey(w) === key)) continue;
@@ -862,9 +868,10 @@ registerAction('pvlayout', (ed, app) => {
   }
   const cur = layoutOnRoof(geom);
   if (cur) {
-    const kept = updateGeom(cur, geom, doc);
+    const gone = [], kept = updateGeom(cur, geom, doc, gone);
     pvlStore().cur = curId = cur.id;
     (app || H.app)?.message?.(t('Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — "Çizime yerleştir" önceki modüllerin yerine yenilerini koyar', { name: cur.name, kept: kept ? tn(' ({n} önceki engel / yol korundu)', kept) : '' }));
+    if (gone.length) (app || H.app)?.message?.(tn('Önceki {n} engel / yol arazi kaynağı olduğundan yerleşimden çıkarıldı', gone.length));
   }
   if (land.length) (app || H.app)?.message?.(tn('Seçimdeki {n} arazi nesnesi sınır ya da engel sayılmadı', land.length));
   return openLayoutDlg(cur || newLayout(geom));

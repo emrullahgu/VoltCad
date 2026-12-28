@@ -377,3 +377,31 @@ test('pencere: yerleştirilen yerleşimde "Çizimde göster" nedenin masaların�
   const B = arazi((x, y) => 100 + 0.3 * x, { G: { follow: 'step', guMax: 40, stepMax: 5, legMax: 9 } }), S = Y.computeLayout(B.L).terrain.sum.crit; assert.ok(S.side > 0, JSON.stringify(S)); assert.equal(S.n, S.table + S.hill + S.side);
   B.ed.run('GESYERLES'); await bekle(60); assert.ok(B.$('[data-pvl="crit"]').textContent.includes(`${S.n} (öndeki masadan ${S.table}, yandaki masadan ${S.side}, yakın araziden ${S.hill})`));
 });
+
+// ---------------- bağımsız denetim ----------------
+test('GESYERLES: önce engel ya da yol sayılmış eğri sonradan arazi kaynağı olunca engel kalmaz, çıkarıldığı söylenir; gerçek engel korunur', async () => {
+  const W = arazi(egim, { G: null }), D = W.doc, egri = (r, flag, z) => cokgen(r, { layer: 'EGRI', flag, elevation: z }); D.addLayer('EGRI');
+  const [a] = D.addEntities('e', [egri(dik(UX + 10, UY + 10, 20, 15), 1, 103)]), [b] = D.addEntities('e', [egri([[UX, UY + 5], [UX + 60, UY + 5]], 0, 102)]), [c] = D.addEntities('e', [cokgen(dik(UX + 45, UY + 30, 5, 5))]);
+  const run = (...ids) => { W.dlg?.remove(); W.msgs.length = 0; W.ed.sel.clear(); for (const id of ids) W.ed.sel.add(id); W.ed.run('GESYERLES'); };
+  run(W.sinirId, a, b, c); assert.deepEqual([W.L.geom.obstacles.length, W.L.geom.paths.length], [2, 1]); // arazi kaydı bu eğrileri henüz okumuyor
+  A.newTerrain({ name: 'Eğri', rule: { layers: ['EGRI'], kinds: ['contour'] } });
+  run(W.sinirId, a); // b ve c seçilmedi
+  assert.deepEqual([W.L.geom.obstacles.length, W.L.geom.paths.length], [1, 0]); assert.equal(W.L.geom.obstacles[0][0][0], UX + 45); assert.deepEqual([W.L.geom.src.o.length, W.L.geom.src.p.length], [1, 0]);
+  const m = W.msgs.map((x) => x[0]).join('\n'); assert.match(m, /Önceki 2 engel \/ yol arazi kaynağı olduğundan yerleşimden çıkarıldı/); assert.match(m, /\(1 önceki engel \/ yol korundu\)/); assert.match(m, /Seçimdeki 1 arazi nesnesi/);
+  run(W.sinirId, a); assert.doesNotMatch(W.msgs.map((x) => x[0]).join('\n'), /çıkarıldı/);
+});
+
+test('"Çizimde göster": paftada model nesnesi seçilmez; pencere açıkken arazi değiştiyse eski masalar yeni nedenle seçilmez', async () => {
+  const W = arazi(egim, { G: { guMax: 1 } }); assert.ok(Y.placeLayout(W.doc, W.L).ok);
+  W.ed.run('GESYERLES'); await bekle(60); W.ed.app.inLayout = true; W.msgs.length = 0;
+  W.$('[data-pvl="show"]').click(); await bekle(5); assert.equal(W.ed.sel.size, 0); assert.equal(W.zoom, null); assert.match(W.msgs[0][0], /Model sekmesine geçin/); assert.equal(W.msgs[0][1], true);
+  W.ed.app.inLayout = false; W.dlg?.remove(); W.ed.run('GESYERLES'); await bekle(60); W.msgs.length = 0;
+  const id = W.doc.order.find((x) => W.doc.items.get(x).e.type === 'POINT'), e = W.doc.items.get(id).e;
+  W.doc.commit('taşı', [{ id, before: structuredClone(e), after: { ...e, position: { ...e.position, z: e.position.z + 1 } } }]);
+  W.$('[data-pvl="show"]').click(); await bekle(5); assert.equal(W.ed.sel.size, 0); assert.match(W.msgs[0][0], /yerleştirmeden sonra değişti/); assert.equal(W.msgs[0][1], true);
+});
+
+test('pencere: bütün yerler boş kalınca sıra adımı "tek sıra", gölge "0" yazılmaz', async () => {
+  const W = arazi(egim, { G: { guMax: 1, skipBad: true } }); W.ed.run('GESYERLES'); await bekle(60);
+  const m = W.$('[data-pvl="result"]').textContent; assert.match(m, /0 modül · 0 masa/); assert.match(m, /Arazi sonucu: KONTROL EDİLEMEDİ — 0 masa uygun/); assert.match(m, /Sıra adımı —/); assert.doesNotMatch(m, /tek sıra|öndeki masadan/); assert.match(m, /Sınırlara uymayan \d+ masa yeri boş bırakıldı/);
+});
