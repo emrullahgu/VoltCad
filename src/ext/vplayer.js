@@ -42,7 +42,7 @@ export const VPLAYER_KEYS = {
   clear: { key: 'CLear', tr: 'teMizle', id: 'clear' }, fresh: { key: 'Newfrz', tr: 'Yeni donuk katman', id: 'fresh' }, dflt: { key: 'Vpvisdflt', tr: 'Varsayılan', id: 'dflt' },
 };
 const WHERE = { all: { key: 'All', tr: 'Tümü', id: 'all' }, pick: { key: 'Select', tr: 'seÇ', id: 'pick' }, current: { key: 'Current', tr: 'Etkin', id: 'current' } };
-const ONOFF = { frozen: { key: 'Frozen', tr: 'Dondurulmuş', id: 'frozen' }, thawed: { key: 'Thawed', tr: 'Çözük', id: 'thawed' } };
+const ONOFF = { frozen: { key: 'Frozen', tr: 'Dondurulmuş', id: 'frozen', alias: ['Donuk'] }, thawed: { key: 'Thawed', tr: 'Çözük', id: 'thawed' } };
 const DONE = { freeze: N_('Pencerede dondur'), thaw: N_('Pencerede çöz'), reset: N_('Pencere görünürlüğünü sıfırla'), clear: N_('Pencere geçersiz kılmalarını kaldır'), props: N_('Pencere katman özelliği') };
 
 registerTool('vplayer', (ed) => promptTool(ed, { start(z) {

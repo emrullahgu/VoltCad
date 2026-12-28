@@ -1,7 +1,7 @@
 // Sembol / blok ve metraj kalemi adlarının GÖSTERİMDE çevirisi. Blok adı (VC_…), görünürlük durumu adı ve metraj satır
 // anahtarı ("kategori|kalem") Türkçe kaynak metin olarak saklanır; bu yardımcılar yalnız ekrana basılacak metni verir.
 // Kullanıcının blok adları ve kendi dinamik bloklarının durum adları çevrilmez.
-import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { SYMBOLS, DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
 import { blockLabel } from './count.js';
 import { t, tc } from './i18n.js';
 import { tData, dataSource } from './i18n-data.js';
@@ -31,6 +31,7 @@ export const stateText = (name, state) => (DYN.get(name)?.states.some((s) => s[0
 export const countText = (x) => (x?.state ? `${blockText(x.name)} — ${stateText(x.name, x.state)}` : blockText(x?.name));
 
 const LABEL_NAME = new Map([...BY_NAME.values()].map((s) => [blockLabel(s.name), s.name]));
+for (const [old, now] of RENAMED_LABELS) LABEL_NAME.set(old, LABEL_NAME.get(now));
 // Metrajın kendi ürettiği kalem adları (src/boqcost.js, src/boq.js). Yalnız bunlar çevrilir: "motor" ya da "priz" adlı
 // kullanıcı bloğu ve kullanıcının kural adı, başka bir veri metniyle aynı yazılsa da olduğu gibi kalır.
 const BOQ_SRC = new Set([

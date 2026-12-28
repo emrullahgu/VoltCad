@@ -366,7 +366,7 @@
   "IEC 61439-2:2011 md. 8.101 ve Tablo 104 (iç ayırma biçimleri)": "IEC 61439-2:2011 8.101項および表104（内部隔離の形態）",
   "IEC 61439-1:2011 md. 8.2.2 / 8.4.2.3 (kapalı montajda en az IP2X / IPXXB)": "IEC 61439-1:2011 8.2.2／8.4.2.3項（閉鎖形アセンブリでは IP2X／IPXXB 以上）",
   "IEC 61439-1:2011 md. 10.10 (sıcaklık artışı doğrulaması); hesap: IEC TR 60890": "IEC 61439-1:2011 10.10項（温度上昇の検証）、計算: IEC TR 60890",
-  "Montaj açıklığı ve çakışma: üretici montaj talimatı (cihazın montaj açıklığı)": "取付クリアランスと干渉: メーカーの取付説明書（機器の「clearance」フィールド）",
+  "Montaj açıklığı ve çakışma: üretici montaj talimatı (cihazın montaj açıklığı)": "取付クリアランスと干渉: メーカーの取付説明書（機器の取付クリアランス）",
   "Kanal doluluğu = Σ π·d²/4 ÷ A_net (program kabulü; standart sınırı değildir)": "ダクト占積率 = Σ π·d²/4 ÷ A_net（プログラムの前提であり、規格の限度値ではありません）",
   "Biçim 1 — iç ayırma yok": "フォーム1 — 内部隔離なし",
   "Biçim 2a — baralar fonksiyonel birimlerden ayrılmış; dış iletken uçları baralardan ayrılmamış": "フォーム2a — 母線を機能ユニットから隔離、外部導体端子は母線から隔離しない",

@@ -35,7 +35,7 @@ test('LWPOLYLINE 1 / 128 / 129, genişlikli ve genişliksiz: bayrak korunur, öz
   }
   const inv = (f) => ({ types: { LWPOLYLINE: 1 }, handles: new Map([['A1', 'LWPOLYLINE']]), layers: new Set(['0']), blocks: new Set(), unsupported: {}, plines: new Map([['A1', f]]) });
   assert.ok(compareInventories(inv(129), inv(129)).ok);
-  assert.match(compareInventories(inv(129), inv(1)).errors.join(), /1 çoklu çizginin .*A1/);
+  assert.match(compareInventories(inv(129), inv(1)).errors.join(), /1 polyline'ın .*A1/);
 });
 
 test('ATTDEF / ATTRIB konum kilidi DXF 2007, 2010 ve 2018\'de korunur; açılan kilit kaldırılabilir', () => {

@@ -9,6 +9,7 @@ import { setHost } from '../src/ext-api.js';
 import { SYSVARS } from '../src/sysvars.js';
 import { makeAttdef, planInsert } from '../src/block/core.js';
 import { INSERT_KW_SETS } from '../src/block/inserttool.js';
+import { matchKeyword } from '../src/prompt.js';
 import { explodeEntity } from '../src/modify.js';
 import { attribsFor } from '../src/palettes.js';
 import { keywordConflicts } from '../src/prompt.js';
@@ -52,6 +53,7 @@ function rig(blocks = [], ents = []) {
 const tagBlock = (extra = {}) => blk('KAPI', [line(0, 0, 10, 0), makeAttdef({ tag: 'NO', prompt: 'Kapı no', value: '1', pt: [1, 1] }), makeAttdef({ tag: 'TIP', value: 'A', pt: [1, 4] })], extra);
 
 test('seçenek kümeleri: kısaltmalar iki dilde de belirsiz değil', () => { for (const s of [...INSERT_KW_SETS, ...BLOCK_KW_SETS]) assert.deepEqual(keywordConflicts(s), []); });
+test('INSERT: eski "Taban noktası" kısaltması kayıtlı makrolarda çalışır', () => { for (const s of ['T', 'Taban', 'B', 'Baz noktası']) assert.equal(matchKeyword(s, INSERT_KW_SETS[0], { lang: 'tr' })?.id, 'base', s); });
 
 test('BYBLOCK ve katman 0: ByLayer eklemenin katmanındaki renk, çizgi tipi ve kalınlık alınır; iç içe blokta da', () => {
   const r = rig([blk('IC', [line(0, 0, 1, 0, { colorIndex: 0, lineType: 'BYBLOCK', lineweight: -2 }), line(0, 1, 1, 1), line(0, 2, 1, 2, { layer: 'DUVAR', colorIndex: 0 })]), blk('DIS', [ins('IC', { colorIndex: 0 })])]);

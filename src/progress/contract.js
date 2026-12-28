@@ -9,7 +9,7 @@
 // Birimler: sözleşme miktarı POZ BİRİMİNDEDİR (ör. 100 m). Çizimden gelen metraj miktarı (m, adet) çarpanla çevrilir:
 //   q_poz = q_metraj × k          (k = prices.js unitFactor(metraj birimi, poz birimi).factor)
 // Tutar: T = round₂(q_poz × P)    (P: sözleşme birim fiyatı; kuruşa yuvarlanır, yarım değer sıfırdan uzağa — Excel ROUND)
-import { round, rowKey } from '../boqcost.js';
+import { round, rowKey, currentKey } from '../boqcost.js';
 import { unitFactor, unitLabel, currencyCode, fold, isRowPoz } from '../prices.js';
 import { t } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
@@ -63,7 +63,7 @@ export function normalizeItem(it, i = 0) {
   const f = num(o.factor);
   return {
     id: str(o.id) || newId('K'),
-    key: str(o.key), // boqcost satır anahtarı "kategori|kalem" (çizimden ölçüm ve revizyon farkı için)
+    key: currentKey(str(o.key)), // boqcost satır anahtarı "kategori|kalem" (çizimden ölçüm ve revizyon farkı için)
     no: str(o.no) || String(i + 1),
     poz: str(o.poz), desc: str(o.desc), item: str(o.item), cat: str(o.cat, 'Ek kalemler') || 'Ek kalemler',
     unit, qtyUnit, factor: f > 0 ? f : unitFactor(qtyUnit, unit).factor,
@@ -88,7 +88,7 @@ export function normalizeContract(c) {
   if (Array.isArray(c.items)) { c.items.length = 0; c.items.push(...items); } else c.items = items;
   // dondurmada fiyatsız / hariç olduğu için sözleşmeye girmeyen metraj satırları (metraj farkında taban): {key, cat, item, unit, qty}
   c.baseline = (Array.isArray(c.baseline) ? c.baseline : []).filter((x) => x && typeof x === 'object' && x.key).map((x) => ({
-    key: str(x.key), cat: str(x.cat), item: str(x.item), unit: str(x.unit), qty: num(x.qty, 0),
+    key: currentKey(str(x.key)), cat: str(x.cat), item: str(x.item), unit: str(x.unit), qty: num(x.qty, 0),
   }));
   const ids = new Set();
   for (const it of c.items) { while (ids.has(it.id)) it.id = newId('K'); ids.add(it.id); }

@@ -273,3 +273,5 @@ export const SCHEM_AUX_SYMBOLS = [
     pins: [] },
 ];
 SYMBOLS.push(...SCHEM_SYMBOLS_D3B, ...SCHEM_AUX_SYMBOLS);
+/** Adı değişen semboller (eski → yeni ad): metraj, fiyat eşlemesi ve sözleşme kalemleri eski projede eski adla kayıtlıdır */
+export const RENAMED_LABELS = new Map([['Frekans dönüştürücü (sürücü)', 'Frekans çevirici (sürücü)']]);

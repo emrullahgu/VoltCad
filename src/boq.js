@@ -92,8 +92,8 @@ export function driftNotes(list, doc, T = tOut) {
 /** Kaynak türü → metraj kalemi (Türkçe saklanır) ve çizimdeki karşılığı olan semboller */
 const DEV_ITEMS = { trafo: N_('Transformatör {S} kVA'), gen: N_('Jeneratör {S} kVA'), ups: N_('Kesintisiz güç kaynağı (KGK) {S} kVA'), pv: N_('FV evirici {S} kVA'), storage: N_('Depolama eviricisi {S} kVA') };
 export const DEV_SYMBOLS = { trafo: ['VC_TRAFO'], pv: ['VC_FV_EVIRICI'] };
-/** Elle eklenmiş kaynak cihazı adı (aynı tür otomatik sayılıyorsa çift sayım uyarısı) */
-const DEV_WORDS = { trafo: /trafo|transform/, gen: /jenerat|generat/, ups: /kgk|kesintisiz|\bups\b/, pv: /evirici|inverter/, storage: /depolama|storage/ };
+/** Elle eklenmiş kaynak cihazı adı (aynı tür otomatik sayılıyorsa çift sayım uyarısı); "frekans çevirici" FV eviricisi değildir */
+const DEV_WORDS = { trafo: /trafo|transform/, gen: /jenerat|generat/, ups: /kgk|kesintisiz|\bups\b/, pv: /(?<![cç])evirici|inverter/, storage: /depolama|storage/ };
 /**
  * Trafo, jeneratör, KGK ve eviriciler: pano kaynağı (src) ile ağ modelinin ek kaynaklarından sayılır (METRAJ ve MALIYET ortak).
  * net: çizimin ağ verisi; verilmezse açık projeninki. Gücü girilmemiş cihaz "?" ile yazılır.

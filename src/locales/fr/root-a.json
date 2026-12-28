@@ -369,7 +369,7 @@
   "IEC 61439-2:2011 md. 8.101 ve Tablo 104 (iç ayırma biçimleri)": "IEC 61439-2:2011 art. 8.101 et tableau 104 (formes de séparation interne)",
   "IEC 61439-1:2011 md. 8.2.2 / 8.4.2.3 (kapalı montajda en az IP2X / IPXXB)": "IEC 61439-1:2011 art. 8.2.2 / 8.4.2.3 (au moins IP2X / IPXXB pour les ensembles sous enveloppe)",
   "IEC 61439-1:2011 md. 10.10 (sıcaklık artışı doğrulaması); hesap: IEC TR 60890": "IEC 61439-1:2011 art. 10.10 (vérification de l’échauffement) ; calcul : IEC TR 60890",
-  "Montaj açıklığı ve çakışma: üretici montaj talimatı (cihazın montaj açıklığı)": "Dégagement de montage et collisions : instructions d’installation du fabricant (champ « clearance » de l’appareil)",
+  "Montaj açıklığı ve çakışma: üretici montaj talimatı (cihazın montaj açıklığı)": "Dégagement de montage et collisions : instructions d’installation du fabricant (dégagement de montage de l’appareil)",
   "Kanal doluluğu = Σ π·d²/4 ÷ A_net (program kabulü; standart sınırı değildir)": "Taux de remplissage de la goulotte = Σ π·d²/4 ÷ A_net (hypothèse du programme ; pas une limite normative)",
   "Biçim 1 — iç ayırma yok": "Forme 1 — aucune séparation interne",
   "Biçim 2a — baralar fonksiyonel birimlerden ayrılmış; dış iletken uçları baralardan ayrılmamış": "Forme 2a — jeux de barres séparés des unités fonctionnelles ; bornes des conducteurs extérieurs non séparées des jeux de barres",

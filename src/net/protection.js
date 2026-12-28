@@ -176,7 +176,7 @@ export function loadTypeOf(row) {
   // "sürücü" tek başına LED sürücüsünü de anlatır (elektronik yük): aydınlatma bağlamında frekans çevirici sayılmaz
   const ledDrv = isLightText(d);
   const pvWord = /\b[fp]v\b/.test(d) || (/gunes|solar/.test(d) && !NOT_PV.test(d));
-  if (pvWord && /inverter|invertor|evirici/.test(d)) return 'pv'; // "PV inverter" frekans çevirici değildir
+  if (pvWord && /inverter|invertor|(?<!c)evirici/.test(d)) return 'pv'; // "PV inverter" frekans çevirici değildir; "solar pompa frekans çevirici" ise öyledir
   if (/frekans(?!metre| olcer)(?<!radyo frekans)|inverter|invertor|vfd|hiz kontrol/.test(d) || (/surucu(?!(?:ler)? (?:kurs|oda|dinlen|bekle|koltuk|kabin|belge))/.test(d) && !ledDrv) || (other('vfd') && !ledDrv)) return 'vfd';
   // Fransızca/İspanyolca "variateur/variador" ışık kısıcısı da olabilir: o da aydınlatma bağlamında sayılmaz
   // "ev" Türkçede konut demektir: elektrikli araç kısaltması yalnız büyük harfle yazılmış ayrı sözcük "EV" olarak tanınır

@@ -49,6 +49,9 @@ test('sistem tipi: pano > ağ barası > üst pano > kaynak > kabul', () => {
 
 test('KAK tipi: yük türünden (VFD 3F → B, 1F → F, EV → B / A + RDC-DD, FV → B, elektronik → A)', () => {
   assert.equal(loadTypeOf({ desc: 'Pompa frekans çevirici' }), 'vfd');
+  // "çevirici" içindeki "evirici" FV eviricisi sanılmaz
+  for (const desc of ['Solar pompa frekans çevirici', 'FV frekans çevirici']) assert.equal(loadTypeOf({ desc }), 'vfd', desc);
+  for (const desc of ['Solar evirici', 'FV çevirici']) assert.equal(loadTypeOf({ desc }), 'pv', desc);
   assert.equal(requiredRcdType({ desc: 'Fan VFD', phase: '3F' }).type, 'B');
   assert.equal(requiredRcdType({ desc: 'Fan VFD', phase: 'L1' }).type, 'F');
   const ev = requiredRcdType({ desc: 'Elektrikli araç şarj ünitesi', phase: '3F' });

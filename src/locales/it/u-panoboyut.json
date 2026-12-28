@@ -1,5 +1,5 @@
 {
-  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Koruma cihazının I²t verisiyle BOYUTLANDIR'da denetlenmelidir.": "La tenuta al cortocircuito del cavo (I²t ≤ k²S², IEC 60364-4-43 434.5.2) non è stata verificabile in {n} circuiti su {all} e non è inclusa in questo risultato: {list}. Va verificata in BOYUTLANDIR con i dati I²t del dispositivo di protezione.",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Koruma cihazının I²t verisiyle BOYUTLANDIR'da denetlenmelidir.": "La tenuta al cortocircuito del cavo (I²t ≤ k²S², IEC 60364-4-43 434.5.2) non è verificabile in {n} circuiti su {all} e non è inclusa in questo risultato: {list}. Va verificata in BOYUTLANDIR con i dati I²t del dispositivo di protezione.",
   "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) bütün devrelerde sağlanmaktadır.": "La tenuta al cortocircuito del cavo (I²t ≤ k²S², IEC 60364-4-43 434.5.2) è soddisfatta in tutti i circuiti.",
   "Ik maks, motorsuz (devre başı)": "Ik max, senza motori (inizio circuito)",
   "EN 60898-1 enerji sınıfı 3": "EN 60898-1 classe di limitazione dell'energia 3",

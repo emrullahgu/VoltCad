@@ -2,7 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { examplePanel } from '../src/panel.js';
-import { projectBoq } from '../src/boq.js';
+import fs from 'node:fs';
+import { projectBoq, sourceNotes } from '../src/boq.js';
+import { normalizeContract } from '../src/progress/contract.js';
+import { itemText } from '../src/symtext.js';
+import { symbolOut } from '../src/i18nout.js';
+import { addCatalog, setOutLang } from '../src/i18n.js';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { costQuantities, computeCost, autoMatch, matchRule, matchScore, tokens, resolvePrice, allocate, round, defaultState, normalizeState, costCsv, rateOf, UNASSIGNED } from '../src/boqcost.js';
@@ -279,4 +284,23 @@ test('düzeltme: Eşleşme kuralı sözcük sınırlı; yalnız kalem adında ar
   assert.ok(matchScore(row, { poz: 'K', desc: 'x', unit: 'm', match: 'NYY 5x10' }) >= 1);
   assert.equal(matchScore({ cat: 'Kanal / boru', item: 'Kablo kanalı — E-KANAL', unit: 'm' }, { poz: 'B', desc: 'x', unit: 'm', match: '/boru|spiral/' }), 0);
   assert.equal(matchScore(row, { poz: 'K', desc: 'x', unit: 'm', match: 'NYY 5x1' }), 0);
+});
+
+test('adı değişen sembol: eski projedeki fiyat eşlemesi, fiyat listesi ve sözleşme kalemi yeni adla tanınır', () => {
+  const eski = 'Frekans dönüştürücü (sürücü)', yeni = 'Frekans çevirici (sürücü)', K = (x) => `Semboller / bloklar|${x}`;
+  const doc = new CadDocument({}); ensureSymbolBlock(doc, 'VC_FREKANS_DONUSTURUCU');
+  doc.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'VC_FREKANS_DONUSTURUCU', insertionPoint: { x: 0, y: 0 }, xScale: 1, yScale: 1, rotation: 0 }]);
+  const row = costQuantities([], doc, null, {}).rows.find((r) => r.key === K(yeni)); assert.ok(row);
+  const st = normalizeState({ map: { [K(eski)]: { poz: 'P1' }, [`${K(eski)}|m`]: { poz: 'P2' } } });
+  assert.deepEqual(st.map, { [K(yeni)]: { poz: 'P1' }, [`${K(yeni)}|m`]: { poz: 'P2' } });
+  assert.deepEqual(normalizeState({ map: { [K(eski)]: { poz: 'P1' }, [K(yeni)]: { poz: 'P3' } } }).map, { [K(yeni)]: { poz: 'P3' } }, 'yeni eşleme ezilmez');
+  assert.equal(matchScore(row, { desc: eski, poz: 'P1', unit: 'adet' }), 2);
+  const c = normalizeContract({ items: [{ key: K(eski), item: eski, desc: eski, cat: 'Semboller / bloklar' }], baseline: [{ key: K(eski), item: eski }] });
+  assert.deepEqual([c.items[0].key, c.items[0].item, c.baseline[0].key], [K(yeni), eski, K(yeni)]); // sözleşmedeki yazı değişmez
+  assert.equal(itemText(eski), yeni);
+  addCatalog('en', JSON.parse(fs.readFileSync(new URL('../src/locales/en/root-c.json', import.meta.url), 'utf8')));
+  setOutLang('en'); try { assert.notEqual(symbolOut(yeni), yeni); assert.equal(symbolOut(eski), symbolOut(yeni)); } finally { setOutLang(null); }
+  assert.equal(symbolOut(eski), eski);
+  const not = (item) => sourceNotes([{ kind: 'pv', name: 'FV1', S: 10 }], [{ item }]).join();
+  assert.doesNotMatch(not('Frekans çevirici 30 kW'), /elle eklenen/); assert.match(not('FV evirici 10 kW'), /elle eklenen/);
 });

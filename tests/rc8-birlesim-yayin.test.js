@@ -73,5 +73,5 @@ test('"DWG (özgün sürüm)": resim ve PDF altlığı olan VoltCAD DWG\'sine ç
   doc.addEntities('çiz', [{ type: 'LINE', ...pr, startPoint: P(1, 0), endPoint: P(9, 9) }]); const plan = planInplace(doc, snap); assert.deepEqual(plan.reasons, []);
   const r = saveInplace(bytes, plan.ops, { lib: env.lib }); assert.ok(r.ok, `${r.reason} ${JSON.stringify(r.problems || '')}`);
   const now = [...openDocument(env, 'a.dwg', r.bytes).doc.items.values()].map((i) => canonicalContent(i.e)); assert.equal(now.length, once.length + 1); for (const s of once) assert.ok(now.includes(s), s.slice(0, 200));
-  const b2 = await yaz(30.5), v = verifyWithLibredwg(env.lib, bytes, b2, {}, { compare: recordComparer(bytes, b2) }); assert.equal(v.ok, false); assert.match(v.problems.join(), /Düzenlenmeyen varlık değişti/);
+  const b2 = await yaz(30.5), v = verifyWithLibredwg(env.lib, bytes, b2, {}, { compare: recordComparer(bytes, b2) }); assert.equal(v.ok, false); assert.match(v.problems.join(), /Düzenlenmeyen nesne değişti/);
 });

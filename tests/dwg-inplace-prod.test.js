@@ -252,7 +252,7 @@ test('arayüz modülü: komut, inceleme modu sınıfı ve doğrulama notu kaynak
   const src = fs.readFileSync(new URL('../src/ext/dwginplace.js', import.meta.url), 'utf8');
   assert.match(src, /registerCommand\(\['DWGSAVEBACK'/);
   assert.match(src, /registerSaveHandler\(/);
-  assert.match(src, /AutoCAD \/ ODA File Converter ile açma ve AUDIT doğrulaması henüz yapılmadı/);
+  assert.match(src, /AutoCAD\\'de denenmedi, yalnız program içinde yeniden okunarak doğrulandı\. Teslimden önce AutoCAD\\'de açıp AUDIT çalıştırın/);
   const mode = fs.readFileSync(new URL('../src/review/mode.js', import.meta.url), 'utf8');
   assert.match(mode, /'dwgsaveback'/);
 });

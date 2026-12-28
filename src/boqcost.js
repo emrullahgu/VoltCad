@@ -8,7 +8,7 @@
 // Veri modeli fikri: IfcOpenShell ifc5d (LGPL-3.0-or-later) — maliyet çizelgesi (IfcCostSchedule) → maliyet kalemi (IfcCostItem)
 // → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
 import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
-import { DYNAMIC_SYMBOLS } from './symbols.js';
+import { DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
 import { countedPanels, normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
@@ -66,7 +66,11 @@ export function normalizeState(st) {
   st.lists = st.lists.filter((l) => l && typeof l === 'object' && Array.isArray(l.items));
   for (const l of st.lists) { l.id = String(l.id || ''); l.name = String(l.name || 'Fiyat listesi'); l.currency = currencyCode(l.currency, st.currency); }
   st.extra = st.extra.filter((x) => x && typeof x === 'object').map((x) => ({ id: String(x.id || ''), cat: String(x.cat || 'Ek kalemler'), item: String(x.item || ''), unit: String(x.unit || 'adet'), qty: num(x.qty, 0), panel: String(x.panel || '') }));
-  for (const [k, m] of Object.entries(st.map)) if (!m || typeof m !== 'object') delete st.map[k];
+  for (const [k, m] of Object.entries(st.map)) {
+    if (!m || typeof m !== 'object') { delete st.map[k]; continue; }
+    const now = currentKey(k);
+    if (now !== k) { st.map[now] ??= m; delete st.map[k]; }
+  }
   st.linearRules = st.linearRules.filter((r) => r && typeof r.pattern === 'string').map((r) => ({ pattern: r.pattern, label: String(r.label || r.pattern) }));
   return st;
 }
@@ -80,6 +84,11 @@ export const extrasOfNative = (native) => (native?.panels ? normalizeState({ ext
 /** Kalemin fiyat eşlemesi: kendi anahtarı, yoksa önceki sürümde sayıldığı satırınki (r.from) */
 export const mapOf = (map, r) => map?.[r.key] ?? (r.from ? map?.[r.from] : null) ?? null;
 export const rowKey = (cat, item) => `${cat}|${item}`;
+/** Kayıtlı kalem anahtarı → bugünkü anahtar (adı sonradan değişen sembol; birim eki korunur) */
+export function currentKey(key) {
+  const [cat, item, ...unit] = String(key ?? '').split('|');
+  return cat === 'Semboller / bloklar' && RENAMED_LABELS.has(item) ? [cat, RENAMED_LABELS.get(item), ...unit].join('|') : String(key ?? '');
+}
 
 const INCOMPLETE = N_('Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.');
 function compileRules(rules, fail) {
@@ -244,11 +253,12 @@ const plainText = (s) => String(s ?? '').normalize('NFC').replace(/[\u2212\u2013
 const sameText = (a, b) => !!plainText(a) && plainText(a) === plainText(b);
 /** Kalem ↔ poz benzerliği (0–1; birebir ad 2). Eşleşme kuralı varsa yalnız o belirler; yoksa sayısal sözcükler zorunlu + Jaccard. */
 export function matchScore(row, item) {
-  if (sameText(row.item, item.desc) && matchRule(item.match, `${row.item}`) !== false && unitFactor(row.unit, item.unit).ok) return 2; // birebir ad her benzerlikten ve kuraldan önce: "(+)" ile "(−)" sözcük karşılaştırmasında aynıdır
+  const desc = RENAMED_LABELS.get(item.desc) ?? item.desc; // eski fiyat listesi sembolü eski adıyla yazar
+  if (sameText(row.item, desc) && matchRule(item.match, `${row.item}`) !== false && unitFactor(row.unit, item.unit).ok) return 2; // birebir ad her benzerlikten ve kuraldan önce: "(+)" ile "(−)" sözcük karşılaştırmasında aynıdır
   // kural yalnız kalem adında aranır (kategori metni katılmaz: "Kanal / boru" kategorisi /boru/ kuralını her kanala eşlerdi)
   const rule = matchRule(item.match, `${row.item}`);
   if (rule != null) return rule ? 1 + Math.min(0.5, String(item.match).length / 200) : 0;
-  const a = tokens(row.item), b = tokens(`${item.desc} ${item.poz}`);
+  const a = tokens(row.item), b = tokens(`${desc} ${item.poz}`);
   if (!a.size || !b.size) return 0;
   for (const x of a) if (hasDigit(x) && !b.has(x)) return 0;
   for (const x of b) if (x.startsWith('tip_') && !a.has(x) && [...a].some((y) => y.startsWith('tip_'))) return 0;

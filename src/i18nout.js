@@ -6,7 +6,7 @@
 // Eşleşme yoksa (kullanıcı metni, zaten çıktı dilinde) metin değişmeden döner. YALNIZ program iletilerine uygulanır:
 // kullanıcının yazdığı alanlara (tanım, ad, not) uygulanmaz.
 import { getLang, getOutLang, tOut, tnOut, tcOut, catalogOf, catalogRevision, numLocale, SOURCE_LANG } from './i18n.js';
-import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { SYMBOLS, DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
 import { isDataText } from './i18n-data.js';
 
 const CTX = '\u0004';
@@ -172,7 +172,10 @@ export const autoNameOut = (s) => { const m = /^(\D+?) (\d+(?: \d+)?)$/.exec(s ?
 const dynBase = (d) => d.label.replace(' (dinamik)', '');
 const SYM_ITEMS = new Set([...SYMBOLS.map((s) => s.label), ...DYNAMIC_SYMBOLS.flatMap((d) => [dynBase(d), ...d.states.map(([s]) => `${dynBase(d)} — ${s}`)])]);
 /** Sembol / blok adı (Türkçe saklanan etiket) → çıktı dili. Kullanıcının blok adı ("Pano", "TRAFO") program metni sanılıp çevrilmez. */
-export const symbolOut = (s) => (SYM_ITEMS.has(s) ? srcOut(s) : s);
+export const symbolOut = (s) => {
+  const now = RENAMED_LABELS.get(s) ?? s, out = SYM_ITEMS.has(now) ? srcOut(now) : now;
+  return out === now ? s : out; // Türkçe belgede kayıtlı ad aynen kalır
+};
 /** Metraj kalem adı → çıktı dili. "Ek kalemler" ve kullanıcı blokları kullanıcının yazdığı adlardır, çevrilmez. */
 export const itemOut = (r) => {
   const s = String(r?.item ?? ''), i = r?.cat === 'Kanal / boru' ? s.indexOf(' — ') : -1;

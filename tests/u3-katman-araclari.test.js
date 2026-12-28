@@ -196,9 +196,9 @@ test('LAYMRG: geçerli katman donmuş katmana birleştirilemez (tıkla ve adla);
   ed.currentLayer = 'A'; L('B').frozen = true;
   ed.run('-LAYMRG'); click(0); ed.enter();
   ed.input('Ad'); ed.input('B');
-  assert.match(msgs.at(-1), /Donmuş katman geçerli yapılamaz/); assert.match(ed.tool.prompt, /Hedef katmandaki nesneyi/);
+  assert.match(msgs.at(-1), /Dondurulmuş katman geçerli yapılamaz/); assert.match(ed.tool.prompt, /Hedef katmandaki nesneyi/);
   L('B').frozen = false; L('C').frozen = true; ed.input('Ad'); ed.input('C');
-  assert.match(msgs.at(-1), /Donmuş/); assert.ok(doc.layers.has('A'));
+  assert.match(msgs.at(-1), /Dondurulmuş/); assert.ok(doc.layers.has('A'));
   ed.input('Ad'); ed.input('B'); ed.input('E');
   assert.equal(ed.currentLayer, 'B'); assert.equal(doc.layers.has('A'), false);
   ed.currentLayer = '0'; // kaynak geçerli katman değil: donmuş hedef olur
