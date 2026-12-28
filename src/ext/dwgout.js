@@ -129,6 +129,7 @@ async function dwgOut() {
   };
   const p = await H.saveBlob(`${baseName(H)}_r2000.dwg`, new Blob([res.bytes], { type: 'application/acad' }), 'application/acad', [{ name: t('DWG (deneysel, AutoCAD R2000)'), extensions: ['dwg'] }]);
   if (!p) return;
+  registry.fileTabs?.keepCopy?.(p);
   if (!(await relocated(p))) return;
   H.toast(res.check.ok ? t('DWG (deneysel R2000) kaydedildi') : t('DWG (deneysel R2000) kaydedildi — öz denetim farkları var, raporu inceleyin'), !res.check.ok);
 }

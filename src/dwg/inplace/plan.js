@@ -23,7 +23,8 @@ export const PLAN_VERSION = 2;
 /** Yerinde silinebilen VoltCAD varlık türleri (motor ayrıca DWG türünü ve tepki/uzantı sözlüğünü denetler) */
 export const PLAN_DELETABLE = new Set(['LINE', 'POINT', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'ELLIPSE', 'SPLINE', 'RAY', 'XLINE', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'MTEXT']);
 /** Gerçekten geçici alanlar (veri değil): commit içi kopya kaynağı. Yeni alan eklemeden önce .vcad / DXF'e yazılmadığını doğrulayın. */
-const TRANSIENT = new Set(['_srcUid']);
+// _flds: antet alanının dosyadan gelen ilk yazısı; proje bilgisi olmayan bilgisayarda açılış onu görünen yazıya çevirir, görünen yazı (text, _fldv) değişmez
+const TRANSIENT = new Set(['_srcUid', '_flds']);
 // geçiş verisinin yükleme özeti (dxfident contentHash'in kendisi): açılıştan sonra gecikmeli damgalanır, içerik değildir; _pass'in kalanı imzadadır
 const PASS_SKIP = new Set(['sig']);
 // varlığın üst düzeyinde imzaya girmeyen kimlik alanları (tutamaç eşleme anahtarıdır; UID DWG'de tutulmaz)

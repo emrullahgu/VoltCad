@@ -357,6 +357,11 @@ export function createTabs(o) {
     if (keysOf(x).length) { x.projPend = true; tellLocal(x); if (x.doc.dirty) core.titleChanged?.(); return; } // kapanış sorusu uygulamada mı sorulacak (asksOnClose)
     markProject(x);
   }
+  /** Açık çizimin kopyası bu yola yazıldı (DWG R2000, DXF dışa aktarımı): kopya bu bilgisayarda açılınca proje verisi de gelir */
+  function keepCopy(path) {
+    const keys = store && H.project && /[\\/]/.test(path || '') ? projectKeys({ filePath: path }) : [];
+    if (keys.length && !storeProject(store, keys, H.project(), { blank: blankProject(), now: now(), owner: readProjects(store).owner })) say('projfull');
+  }
   const parts = () => projectParts(H.project?.(), core.newProject());
   function tellLocal(x, wait = 0) { if (!x.told) { x.told = true; tellAt = now() + wait; } }
   /** Çizimsiz girilip yeni çizime alınan panolar: tek kopya, değişiklik sayılır. Hemen ardından dosya açılırsa sekme artık etkin değildir; geçişte de çağrılır */
@@ -485,7 +490,7 @@ export function createTabs(o) {
     /** Pencere kapanırken çizim çizim sorulsun mu (birden çok çizim ya da görünmeyen çizim); değilse işletim sistemi penceresi yeter */
     asksOnClose: () => { const l = tabs.filter(unsaved); return l.length > 1 || (l.length === 1 && (l[0] !== active || projEdited(active))); }, // silinecek proje verisi pencerede söylenir
     /** Etkin çizimde DXF / DWG'ye yazılmayan proje verisi, adıyla */
-    projectParts: () => parts(),
+    projectParts: () => parts(), keepCopy,
     projectEdited: () => projEdited(active),
     openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'), handleElsewhere,
     /** Öbür sekmelerin dosyaları: ana süreç, kayıt penceresinde bunlardan biri seçilirse yazmaz */
