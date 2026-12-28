@@ -66,6 +66,8 @@ Sıcaklık düzeltmesi: **X(T) = X_STC · [1 + c_X/100 · (T − 25 °C)]** (c_X
 
 **Öneriler:** Ns ∈ [N_min, N_maks] (gerilim ve MPPT penceresi kesişimi), tüm kullanılan MPPT'lerde eşit Np (1…Np,maks), kullanılan MPPT sayısı 1…n. Uyarısız seçenekler önce; sonra hedef DC/AC oranına (varsayılan 1,15) yakınlık; eşitlikte büyük Ns. Np için sabit üst sınır yoktur (yalnız evirici akımı / giriş sayısı; merkezi eviricide yüzlerce paralel string olabilir). Hesap her tuşta yapıldığından tüm bileşenler sıralanmaz: sabit (Ns, MPPT sayısı) için DC/AC oranı Np ile doğrusal olduğundan yalnız hedef orana en yakın Np'nin ±(istenen seçenek sayısı) komşuluğu değerlendirilir ve en iyi seçenekler sıralı bir tamponda tutulur — sonuç tam sıralamayla aynıdır. Ns aralığı en çok 200 değerle sınırlıdır. Başlıktaki toplam, tüm geçerli bileşenlerin sayısıdır (Ns × MPPT seçeneği × Np,maks). "Uygula" düğmesi düzeni tasarıma yazar.
 
+**Adetler:** Kullanılan MPPT sayısı eviricidekinden fazlaysa sonuç uygun değildir. Seri modül, paralel string, MPPT ve evirici sayısı tam sayı olmalıdır; kesirli değer "kontrol edilemedi" verir.
+
 ## Kural paketi "pv" (`src/rules/pv-strings.js`)
 Yerleşik paket (kimlik `pv`, kaynak `pv`, kapsam `project`); tasarımlar `project.ext.pvstrings.designs`'tan okunur. Kodlar: `PV.VOC.INV`, `PV.VOC.MOD` (hata), `PV.ISC`, `PV.INPUTS`, `PV.MPPT` (hata), `PV.VMP.MIN`, `PV.VMP.MAX`, `PV.IMP`, `PV.REV`, `PV.DCAC`, `PV.PDC`, `PV.KI` (uyarı), `PV.VSTART` (bilgi), `PV.INPUT` (eksik veri, kontrol edilemedi). Geçen denetimler bulgu üretmez; bulgu kimliği tasarım kimliği + kod + MPPT'den türetilir (yok sayma kalıcıdır). Girdi değişince canlı denetim (RULELIVE) yeniden planlanır.
 

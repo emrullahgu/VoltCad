@@ -261,6 +261,12 @@ export function layoutArray(prm0 = {}) {
       if (n > count(best) + 0) { best = r; bestPhase = ph; }
     }
   }
+  // 0 m geçit: bloklar yalnız masa ve sıra aralığıyla ayrılır; o aralık da yoksa masalar bitişir. Bitişik uzunluk sınırı aşıyorsa sınır uygulanmamıştır
+  if (fireRun && !(fireW > 0)) {
+    const asar = (L) => { let a = null, son = null; return L.some(([x, w]) => { if (a == null || x - son > EPS) a = x; son = x + w; return son - a > fireRun + EPS; }); };
+    if (asar(best.map((r) => [r.v0, dp])) || best.some((r) => asar(r.tables.map((q) => [q.u0, q.w]).sort((p, q) => p[0] - q[0])))) return { ok: false, errors: [t('Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0\'dan büyük değer girin', { run: fmtNum(fireRun, 2) })], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
+    notes.push(t('Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var'));
+  }
   // çıktı: masalar ve modüller (dünya koordinatı, m)
   const tables = [], modules = [], rowsOut = [];
   const cb = Math.cos(P.tilt * D2R);

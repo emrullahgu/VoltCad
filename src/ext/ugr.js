@@ -150,7 +150,7 @@ function computePoint(P, ids, ring, eyes) {
   if (eyeH == null) throw new Error(t('Göz yüksekliği geçersiz'));
   // yüzde olarak yazılan ρ (70) ya da eksi tavan yüksekliği arka plan parıltısını büyütür, UGR'yi küçültürdü
   const ACI = t('Bakış açısı başlangıç / bitiş / adım [°] (bitiş ≤ başlangıç: 0° üzerinden sarar; en çok 720 yön)'), RHO = t('Yansıtma ρ tavan / duvar / zemin');
-  const bad = alanDenetimi([[P.from, ACI, -360, 720], [P.to, ACI, -360, 720], [P.step, ACI, 0, 360, { acik: true }], ...(P.lbMode === 'Lb' || P.lbMode === 'Eind' ? [] : [[P.rc, RHO, 0, 0.95], [P.rw, RHO, 0, 0.95], [P.rf, RHO, 0, 0.95], [P.Hc, t('Tavan yüksekliği [m] (boş: en yüksek armatür)'), 0, 1000, { acik: true, bos: true }]])]);
+  const bad = alanDenetimi([[eyeH, t('Göz yüksekliği [m] (oturan 1,2 / ayakta 1,7 — proje kabulü)'), 0, 1000], [P.from, ACI, -360, 720], [P.to, ACI, -360, 720], [P.step, ACI, 0, 360, { acik: true }], ...(P.lbMode === 'Lb' || P.lbMode === 'Eind' ? [] : [[P.rc, RHO, 0, 0.95], [P.rw, RHO, 0, 0.95], [P.rf, RHO, 0, 0.95], [P.Hc, t('Tavan yüksekliği [m] (boş: en yüksek armatür)'), 0, 1000, { acik: true, bos: true }]])]);
   if (bad.length) throw new Error([...new Set(bad)].join('; '));
   let zMax = -Infinity;
   for (const L of scene) zMax = Math.max(zMax, L.z);
@@ -171,6 +171,9 @@ function computePoint(P, ids, ring, eyes) {
   }
   const zC = +P.Hc > 0 ? +P.Hc : zMax;
   if (!(zC > 0)) throw new Error(t('Tavan yüksekliği > 0 olmalı'));
+  // hiçbir armatürün hesaba girmediği gözlemci "UGR < 10" sayılıp raporda uygun çıkardı
+  if (+P.Hc > 0 && eyeH >= zC) throw new Error(t('Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı', { a: H.fmt(eyeH, 2), b: H.fmt(zC, 2) }));
+  if (zMax <= eyeH) throw new Error(t('Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez', { a: H.fmt(eyeH, 2) }));
   const room = { x0, x1, y0, y1, zF: 0, zC, ring: ringM };
   const rho = { c: +P.rc, w: +P.rw, f: +P.rf };
   let Lb, LbSrc, bg = null, extLb = false;
@@ -193,7 +196,6 @@ function computePoint(P, ids, ring, eyes) {
     for (const w of sw.warnings) if (!warnings.includes(w)) warnings.push(w);
     out.push({ x: ex, y: ey, Lb: lb, LbSrc: src, ...sw });
   }
-  if (zMax <= eyeH) warnings.push(t('Tüm armatürler göz yüksekliğinde ya da altında — kamaştırma katkısı yok'));
   return { eyes: out, extLb, Hm, R, scene, room, bg, warnings, toM, nLum: R.instances.length, skipped: lums.length - R.instances.length, used: types.filter((T) => R.byType.has(T.id)).map((T) => `${T.id} ×${R.byType.get(T.id)}`) };
 }
 

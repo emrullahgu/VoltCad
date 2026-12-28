@@ -1,0 +1,16 @@
+{
+  "{gun}.{ay}.{yil} takvimde olmayan bir tarih": "{gun}.{ay}.{yil} n’est pas une date du calendrier",
+  "K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0'dan büyük K girin": "Toutes les heures du profil K sont à 0 : la charge de pointe de {v} kVA ne peut pas être répartie ; saisissez K supérieur à 0 pour au moins une heure",
+  "Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı": "La hauteur de l’œil ({a} m) doit être inférieure à la hauteur du plafond ({b} m)",
+  "Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez": "Tous les luminaires sont à hauteur de l’œil ({a} m) ou en dessous : UGR non vérifiable",
+  "{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name} : en partie OBSOLÈTE ; le résultat actuel n’atteint pas la valeur requise (non conforme) — recalculez avec YUZEYHESAP : {list}",
+  "Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²": "Section S = {S} mm² impossible : l’aire pleine d’un conducteur de {dc} mm de diamètre est de {A} mm²",
+  "R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km": "R20 = {R} Ω/km impossible : un conducteur plein de {dc} mm de diamètre a une résistance de {Rmin} Ω/km",
+  "İdeallik çarpanı n geçersiz: Voc değerlendirilmedi": "Facteur d’idéalité n non valide : Voc non évaluée",
+  " — bu sınırı sağlayan tablo kesiti yok: hattı kısaltın, gerilimi yükseltin ya da kesiti elle girin": " — aucune section du tableau ne respecte cette limite : raccourcissez la liaison, augmentez la tension ou saisissez la section manuellement",
+  "Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0'dan büyük değer girin": "Largeur du passage de 0 m et aucun espace entre tables ou rangées : les tables se touchent, la limite de bloc continu ({run} m) ne peut pas être appliquée. Saisissez une largeur supérieure à 0",
+  "Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var": "Largeur du passage 0 m : aucun passage laissé entre les blocs, seulement l’espace entre tables et rangées",
+  "{alan}: tam sayı olmalı (girilen \"{v}\")": "{alan} : doit être un nombre entier (saisi « {v} »)",
+  "Toplam ve yıllık bedel eksiktir: yalnız bedeli hesaplanabilen dönemleri kapsar.": "Les montants total et annuel sont incomplets : ils ne couvrent que les périodes dont le montant a pu être calculé.",
+  "{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)": "{line} ; conformité non vérifiable : θmax saisie = {a} °C, supérieure à la limite de {b} °C de l’isolation choisie (à vérifier avec le document du fabricant)"
+}

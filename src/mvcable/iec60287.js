@@ -273,6 +273,7 @@ export function geometry(c) {
   return { dc, ti, Di, tsc, Dsc, dmean, Rs20, alphaS: sm.alpha, rhoS20: sm.rho, three, t2, ta, Dcore, Dlaid, Dbed, Da, t3, De, tube: sc.type === 'tube' };
 }
 
+const DOLU_PAY = 1.1;
 /** Yapı doğrulaması: hata listesi */
 export function validateCable(c) {
   const e = [];
@@ -282,6 +283,13 @@ export function validateCable(c) {
   if (!(num(c?.U0) > 0)) e.push('U0 (kV) girilmeli');
   const g = c && num(c.dc) > 0 && num(c.ti) > 0 ? geometry(c) : null;
   if (g && num(c.De) > 0 && num(c.De) < g.Da - 1e-6) e.push(t('Dış çap De ({De} mm) iç katmanların toplamından ({Da} mm) küçük', { De: c.De, Da: g.Da.toFixed(1) }));
+  // Kesit ve direnç çapla bağdaşmalı: dc çaplı dolu daireden büyük kesit, onun direncinden küçük R20 olanaksızdır. Anma kesiti gerçek alandan biraz
+  // büyük olabilir (sıkıştırılmış iletkende birkaç %): DOLU_PAY kadar pay tanınır (program ölçütü, standart değeri değildir)
+  if (num(c?.dc) > 0) {
+    const A = (PI * num(c.dc) ** 2) / 4, Rmin = (METALS[c.mat === 'Al' ? 'Al' : 'Cu'].rho / (A * 1e-6)) * 1000, nf = (v, d) => v.toLocaleString(numLocale(), { maximumFractionDigits: d });
+    if (num(c.S) > A * DOLU_PAY) e.push(t('Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²', { S: nf(num(c.S), 1), dc: nf(num(c.dc), 2), A: nf(A, 1) }));
+    if (num(c.R20) > 0 && num(c.R20) < Rmin / DOLU_PAY) e.push(t('R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km', { R: nf(num(c.R20), 5), dc: nf(num(c.dc), 2), Rmin: nf(Rmin, 5) }));
+  }
   if (g && !(g.Rs20 > 0)) e.push(t('Metal ekran direnci ya da kesiti girilmeli (Rs20 veya A)'));
   // yazılmış olanaksız değer öntanımlıya dönmez: ks = −1 ya da R20 = 1e-9 akım kapasitesini yükseltirdi. Yukarıda istenen alanların yalnız üst sınırı burada
   const bos = { bos: true }, poz = { bos: true, acik: true }, ust = (v) => (pos(v) ? v : ''), sc = c?.screen || {};

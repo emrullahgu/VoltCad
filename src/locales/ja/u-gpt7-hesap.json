@@ -1,0 +1,16 @@
+{
+  "{gun}.{ay}.{yil} takvimde olmayan bir tarih": "{gun}.{ay}.{yil} は暦に存在しない日付です",
+  "K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0'dan büyük K girin": "Kプロファイルの全時間が 0 です: ピーク負荷 {v} kVA を配分できません。少なくとも1時間に 0 より大きい K を入力してください",
+  "Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı": "目の高さ（{a} m）は天井高さ（{b} m）より小さくする必要があります",
+  "Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez": "すべての照明器具が目の高さ（{a} m）以下にあります: UGR は確認できません",
+  "{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: 一部の結果が古く、現在の結果は要求値を満たしていません（不適合）— YUZEYHESAP で再計算してください: {list}",
+  "Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²": "断面積 S = {S} mm² はあり得ません: 直径 {dc} mm の導体の全断面積は {A} mm² です",
+  "R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km": "R20 = {R} Ω/km はあり得ません: 直径 {dc} mm の単線導体の抵抗は {Rmin} Ω/km です",
+  "İdeallik çarpanı n geçersiz: Voc değerlendirilmedi": "理想係数 n が無効です: Voc は評価していません",
+  " — bu sınırı sağlayan tablo kesiti yok: hattı kısaltın, gerilimi yükseltin ya da kesiti elle girin": " — この限度を満たす断面積が表にありません: 線路を短くする、電圧を上げる、または断面積を手入力してください",
+  "Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0'dan büyük değer girin": "通路幅が 0 m で、架台間または列間に隙間がありません: 架台が密着し、連続ブロックの限度（{run} m）を適用できません。0 より大きい通路幅を入力してください",
+  "Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var": "通路幅 0 m: ブロック間に通路はなく、架台と列の間隔だけです",
+  "{alan}: tam sayı olmalı (girilen \"{v}\")": "{alan}: 整数で入力してください（入力値「{v}」）",
+  "Toplam ve yıllık bedel eksiktir: yalnız bedeli hesaplanabilen dönemleri kapsar.": "合計額と年額は不完全です: 料金を計算できた期間だけを含みます。",
+  "{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)": "{line}; 適合性は確認できません: 入力した θmax = {a} °C が選択した絶縁の限度 {b} °C を超えています（製造者の文書で確認してください）"
+}

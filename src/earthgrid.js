@@ -395,12 +395,12 @@ export function entityRectFrame(e, ref) {
 /** Çizimdeki notun sonuç satırı */
 const gridNoteLine = (r, fmt = (v) => fmtNOut(v, 2)) => `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`;
 /**
- * Sonuç satırı şimdiki hesaba uymayan ağ notlarının nesne kimlikleri. Yalnız rakamlar karşılaştırılır (dil ve ayırıcı değişse de geçerli). Projede tek
+ * Sonuç satırı şimdiki hesaba uymayan ağ notlarının nesne kimlikleri. Yalnız rakamlar ve ≤ / > işaretleri karşılaştırılır (dil ve ayırıcı değişse de geçerli). Projede tek
  * ağ hesabı tutulur: güncel bir not varsa öbürleri başka ağın notu sayılır, bildirilmez.
  */
 export function gridNoteStale(doc, r) {
   if (!r?.ok || !doc?.order) return [];
-  const digits = (s) => s.slice(s.indexOf('IEEE 80: Rg')).replace(/\D/g, ''), now = digits(gridNoteLine(r)), old = [];
+  const digits = (s) => s.slice(s.indexOf('IEEE 80: Rg')).replace(/\\U\+2264/gi, '≤').replace(/[^\d≤>]/g, ''), now = digits(gridNoteLine(r)), old = [];
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'MTEXT' || typeof e.text !== 'string' || !e.text.includes('IEEE 80: Rg')) continue;

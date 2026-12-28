@@ -198,6 +198,7 @@ export function systemVoltage(ns, vocStc, vocTmin, basis = COMM_DEFAULTS.usysBas
   return basis === 'stc125' ? a : basis === 'tmin' ? b : Math.max(a, b);
 }
 
+const N_BAD = N_('İdeallik çarpanı n geçersiz: Voc değerlendirilmedi');
 const dev = (meas, exp) => (meas != null && exp ? ((meas - exp) / exp) * 100 : null);
 
 /**
@@ -230,6 +231,8 @@ export function commissioningModel(o = {}) {
   if (rawTol == null && [null, ''].includes(o.comm?.tol)) notes.push(t('{ileti} — {v} ile hesaplandı', { ileti: alanDenetimi([['', t('Voc / Isc sapma toleransı [%]'), 0, 100]])[0], v: f(comm.tol) }));
   if (rawTol != null && !(rawTol > 0 && rawTol < 100)) notes.push(t('Tolerans %{rawTol} geçersiz: varsayılan ±%{tol} kullanıldı', { rawTol: f(rawTol), tol: f(COMM_DEFAULTS.tol) }));
   if (!comm.riso.verified) notes.push(t('Yalıtım direnci sınırları doğrulanmamış başlangıç değerleridir ({source}) — proje için doğrulayıp işaretleyin', { source: comm.riso.source }));
+  // yazılmış geçersiz n beklenen Voc'yi kaydırır (n = 10 bozuk stringi "uygun" gösterirdi): düzeltmeye giriyorsa Voc kararı verilmez
+  const badN = !['', null, undefined].includes(o.comm?.cond?.n) && alanDenetimi([[o.comm.cond.n, 'n', 0, 5, { acik: true }]]).length > 0;
   const findings = [];
   const strings = list.map((s, idx) => {
     const m = comm.rows[s.id] || {};
@@ -244,7 +247,9 @@ export function commissioningModel(o = {}) {
     const risoMin = m.risoP != null || m.risoN != null ? Math.min(m.risoP ?? Infinity, m.risoN ?? Infinity) : null;
     const st = { voc: null, isc: null, riso: null, pol: null };
     if (m.voc != null && !tKnown) e.notes.push(t('Ölçüm sıcaklığı girilmedi: Voc değerlendirilmedi (modül ya da ortam sıcaklığını girin)'));
-    if (vocDev != null && tKnown) st.voc = Math.abs(vocDev) <= tol + EPS;
+    const nHata = badN && e.dVocG !== 0;
+    if (nHata) e.notes.push(t(N_BAD));
+    if (vocDev != null && tKnown && !nHata) st.voc = Math.abs(vocDev) <= tol + EPS;
     if (iscDev != null) st.isc = Math.abs(iscDev) <= tol + EPS;
     if (risoMin != null && isoBul) {
       // iki kutup da ölçülmüş ve test gerilimi yazılmış olmalı; eksikse "uygun" denmez (bilinen kötü değer yine uygunsuzdur)
@@ -270,7 +275,7 @@ export function commissioningModel(o = {}) {
     return {
       no: idx + 1, ...s, label: s.id, T: e.T, G: e.G, basis: e.basis, vocMod: e.vocMod, dVocG: e.dVocG, vocStc: e.vocStc, vocExp: e.voc, iscExp: e.isc, iscStc: e.iscStc,
       vocMeas: m.voc, iscMeas: m.isc, vocDev, iscDev, pol: m.pol || '', risoP: m.risoP, risoN: m.risoN, risoMin, testV: m.testV,
-      risoLimit: iso.min, testVReq: iso.testV, status: st, measured, result, note: m.note || '', expNotes: e.notes,
+      risoLimit: iso.min, testVReq: iso.testV, status: st, measured, result, note: m.note || '', nHata, expNotes: e.notes,
     };
   });
   // düzen değişince karşılığı kalmayan ölçümler sessizce düşmez
@@ -379,7 +384,7 @@ export function reportSources(getData) {
           T: r2(r.T, 1), G: r2(r.G, 0), vocStc: r2(r.vocStc, 1), vocExp: r2(r.vocExp, 1), iscExp: r2(r.iscExp, 2),
           vocMeas: b ? '' : r2(r.vocMeas, 1), iscMeas: b ? '' : r2(r.iscMeas, 2), vocDev: b ? '' : r2(r.vocDev, 1), iscDev: b ? '' : r2(r.iscDev, 1),
           polLabel: b ? '' : (r.pol ? tOut(POLARITY[r.pol]) : ''), risoP: b ? '' : r2(r.risoP, 2), risoN: b ? '' : r2(r.risoN, 2), risoLimit: r2(r.risoLimit, 2), testV: b ? '' : r2(r.testV, 0),
-          result: b ? '' : (r.result ? tOut(r.result) : ''), note: b ? '' : r.note,
+          result: b ? '' : (r.result ? tOut(r.result) : ''), note: b ? '' : [r.nHata && r.vocMeas != null && tOut(N_BAD), r.note].filter(Boolean).join('; '),
         }));
       },
     },

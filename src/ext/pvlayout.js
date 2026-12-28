@@ -11,7 +11,7 @@ import {
 import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
 import { assignStrings, stringSlots, slotId, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
-import { sunPosition, equationOfTime } from '../pv/sun.js';
+import { sunPosition, equationOfTime, takvimdeVar } from '../pv/sun.js';
 import { normalizeDesign } from '../pv/strings.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
@@ -609,7 +609,8 @@ function sunView() {
   const out = h('div', { 'data-pvl': 'sun' });
   const render = () => {
     if (SUN_KEYS.some((k) => sayi(st[k]) == null)) { out.replaceChildren(h('div', { style: 'color:var(--unchecked)' }, t('KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)'))); return; }
-    const bad = alanDenetimi([[st.lat, t('Enlem [°]'), -90, 90], [st.lon, t('Boylam [°] (doğu +)'), -180, 180], [st.tz, t('Saat dilimi (UTC+)'), -12, 14], [st.year, t('Yıl'), 1900, 2200], [st.month, t('Ay'), 1, 12], [st.day, t('Gün'), 1, 31], [st.hour, t('Saat'), 0, 24], [st.minute, t('Dakika'), 0, 60]]);
+    const bad = alanDenetimi([[st.lat, t('Enlem [°]'), -90, 90], [st.lon, t('Boylam [°] (doğu +)'), -180, 180], [st.tz, t('Saat dilimi (UTC+)'), -12, 14], [st.year, t('Yıl'), 1900, 2200], [st.month, t('Ay'), 1, 12], [st.day, t('Gün'), 1, 31], [st.hour, t('Saat'), 0, 24], [st.minute, t('Dakika'), 0, +st.hour >= 24 ? 0 : 59]]);
+    if (!bad.length && !takvimdeVar(+st.year, +st.month, +st.day)) bad.push(t('{gun}.{ay}.{yil} takvimde olmayan bir tarih', { gun: String(st.day), ay: String(st.month), yil: String(st.year) }));
     if (bad.length) { out.replaceChildren(...bad.map((m) => h('div', { style: 'color:var(--unchecked)' }, `${kararMetni(null)}: ${m}`))); return; }
     try {
       const p = sunPosition({ ...st, second: 0 }, +st.lat, +st.lon);

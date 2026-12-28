@@ -273,7 +273,7 @@ test('devreye alma: yerleşim, STRING ve ölçüm tablosu aynı string adların�
 
 test('OG bağlantı: girilen trafo gücü evirici toplamının altında kalırsa GESDC uygun demez', () => {
   const { d1, P } = santral(), c = elecCfg(d1.id), k = () => elecResult(d1).checks.find((x) => x.code === 'PVE.AC.TRAFO');
-  assert.equal(k(), undefined); c.ac.connection = 'OG'; assert.equal(k(), undefined, 'trafo gücü girilmemiş: denetim yazılmaz');
+  assert.equal(k(), undefined); c.ac.connection = 'OG'; assert.equal(k().ok, null, 'trafo gücü girilmemiş: kontrol edilemedi'); assert.notEqual(elecResult(d1).ok, true);
   c.ac.trafo_kVA = 2500; assert.equal(k().ok, true); // 10 × 250 kW
   d1.config.nInv = 12; assert.equal(k().ok, false); assert.equal(k().severity, 'error'); assert.equal(elecResult(d1).ok, false);
   assert.match(k().message, /2\.500 kVA.*3\.000 kVA/); assert.ok(elecFindings(d1, c, P).some((x) => x.code === 'PVE.AC.TRAFO'));

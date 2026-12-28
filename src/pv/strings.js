@@ -220,7 +220,7 @@ export function normalizeDesign(d = {}) {
   if (Array.isArray(c.mppts) && c.mppts.length) {
     mppts = c.mppts.map((m) => ({ ns: Math.max(0, Math.round(numv(m?.ns) ?? numv(c.ns) ?? 0)), np: Math.max(0, Math.round(numv(m?.np) ?? 0)) }));
   } else {
-    const used = Math.max(1, Math.min(nM, Math.round(numv(c.mpptsUsed) ?? nM)));
+    const used = Math.max(1, Math.min(1000, Math.round(numv(c.mpptsUsed) ?? nM)));
     const ns = Math.max(0, Math.round(numv(c.ns) ?? 0));
     mppts = Array.from({ length: used }, (_, i) => ({ ns, np: Math.max(0, Math.round(numv(Array.isArray(c.np) ? c.np[Math.min(i, c.np.length - 1)] : c.np) ?? (c.np === null || c.np === '' ? 0 : 1))) })); // boşaltılan Np 1 sayılmaz
   }
@@ -266,7 +266,7 @@ export function checkDesign(design = {}) {
   const lastUsed = d.config.mppts.findLastIndex((m) => m.np > 0 && m.ns > 0) + 1, nUsed = lastUsed <= nM ? used.length : lastUsed;
   if (!(inv.nMppt > 0) && lastUsed > 1) missing.add(t('evirici MPPT sayısı'));
   add('PV.MPPT', !(inv.nMppt > 0) && lastUsed > 1 ? null : lastUsed <= nM, 'error', null, nUsed, nM, '',
-    t('Kullanılan MPPT sayısı {length}, eviricide {nM} MPPT var', { length: nUsed, nM }), REFS.mppt);
+    t('Kullanılan MPPT sayısı {length}, eviricide {nM} MPPT var', { length: nUsed, nM: !(inv.nMppt > 0) && lastUsed > 1 ? '—' : nM }), REFS.mppt);
   // yarım doldurulmuş MPPT satırı "kullanılmıyor" sayılıp atlanmaz (Np = 0 açıkça yazılmışsa kullanılmıyordur)
   (Array.isArray(design.config?.mppts) ? design.config.mppts : []).forEach((m, i) => {
     const ns = numv(m?.ns) ?? numv(design.config.ns), np = numv(m?.np);
@@ -283,6 +283,12 @@ export function checkDesign(design = {}) {
   const ISTEGE = { bos: true }, girdi = (code, a, clause) => alanDenetimi([a]).forEach((m) => { missing.add(a[1]); add(code, null, 'unchecked', null, null, null, '', m, clause); });
   girdi('PV.REV', [design.parallelGroup, t('Ortak bara paralel string sayısı'), 1, 1e4, ISTEGE], REFS.mppt);
   if (!Array.isArray(design.config?.mppts) || !design.config.mppts.length) girdi('PV.MPPT', [design.config?.mpptsUsed, t('Kullanılan MPPT'), 1, 1000, ISTEGE], REFS.mppt);
+  // kesirli adet yuvarlanıp onaylanmaz
+  const C = design.config || {}, satir = Array.isArray(C.mppts) && C.mppts.length ? C.mppts : null;
+  for (const [v, ad] of [...(satir ? satir.flatMap((m, i) => [[m?.ns, `MPPT ${i + 1} Ns`], [m?.np, `MPPT ${i + 1} Np`]]) : [[C.ns, t('Seri modül Ns')], ...[C.np].flat().map((v) => [v, t('MPPT başına paralel string Np')]), [C.mpptsUsed, t('Kullanılan MPPT')]]), [C.nInv, t('Evirici sayısı')], [design.parallelGroup, t('Ortak bara paralel string sayısı')]]) {
+    if (numv(v) == null || Number.isInteger(numv(v))) continue;
+    missing.add(ad); add('PV.MPPT', null, 'unchecked', null, null, null, '', t('{alan}: tam sayı olmalı (girilen "{v}")', { alan: ad, v: String(v) }), REFS.mppt);
+  }
   girdi('PV.DCAC', [design.opts?.dcacMin, t('DC/AC oranı alt / üst'), 0, 10, { acik: true }], REFS.dcac); girdi('PV.DCAC', [design.opts?.dcacMax, t('DC/AC oranı alt / üst'), 0, 10, { acik: true }], REFS.dcac);
   const rev = [];
   d.config.mppts.forEach((m, i) => {
