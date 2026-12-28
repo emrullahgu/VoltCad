@@ -151,7 +151,6 @@
   "Kot belirsizliği girilmedi: ayak boyu denetimi kontrol edilemedi yazılır": "Погрешность отметки не введена: для проверки длины стоек пишется «проверить нельзя»",
   "Arazi yüzeyini sil: {name}": "Удалить поверхность рельефа: {name}",
   "Arazi üçgen ağı: {name}": "Сеть треугольников рельефа: {name}",
-  "3B çoklu çizgi": "3D-полилиния",
   "ARAZİ HAZIR": "РЕЛЬЕФ ГОТОВ",
   "ONAY BEKLİYOR — {liste}": "ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ — {liste}",
   "KULLANILAMAZ — {liste}": "НЕЛЬЗЯ ИСПОЛЬЗОВАТЬ — {liste}",

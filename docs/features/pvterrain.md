@@ -135,7 +135,7 @@ Bir yüzeyi birden çok yerleşim kullanabilir. Yüzeyin adını değiştirmek s
 
 ## Yerleşim (GESYERLES, "Arazi" bölümü)
 
-**Masa nasıl oturur.** Her masa düz bir düzlemdir; yataya göre eğimi sabittir. "Sıra boyunca eğilir" kipinde masa zemini doğu-batı yönünde izler, "Basamaklı" kipinde sıra ekseni yatay kalır ve kot farkını ayaklar alır. Arkaya doğru zemin farkını her iki kipte ayak boyu karşılar. Sıralar düz çizgidir, sıra adımı araziye göre sıradan sıraya değişir.
+**Masa nasıl oturur.** Her masa düz bir düzlemdir; yataya göre eğimi sabittir. "Sıra boyunca eğilir" modunda masa zemini doğu-batı yönünde izler, "Basamaklı" modunda sıra ekseni yatay kalır ve kot farkını ayaklar alır. Arkaya doğru zemin farkını her iki modda ayak boyu karşılar. Sıralar düz çizgidir, sıra adımı araziye göre sıradan sıraya değişir.
 
 **Ayak üst boyu**, zeminden modül düzlemine düşey uzaklıktır; ray ve aşık yüksekliği düşülmez, çakma derinliği içinde değildir.
 

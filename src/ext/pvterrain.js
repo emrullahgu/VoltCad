@@ -340,7 +340,7 @@ export function terrainLengths(ents, tin, k = toM(), blocks = new Map()) {
   }
   return { rows, skipped, total };
 }
-const TYPE_NAME = { LINE: N_('Çizgi'), LWPOLYLINE: N_('Çoklu çizgi'), POLYLINE2D: N_('Çoklu çizgi'), POLYLINE3D: N_('3B çoklu çizgi'), ARC: N_('Yay'), CIRCLE: N_('Daire'), ELLIPSE: N_('Elips'), SPLINE: N_('Eğri') };
+const TYPE_NAME = { LINE: N_('Çizgi'), LWPOLYLINE: N_('Polyline'), POLYLINE2D: N_('Polyline'), POLYLINE3D: N_('3B polyline'), ARC: N_('Yay'), CIRCLE: N_('Daire'), ELLIPSE: N_('Elips'), SPLINE: N_('Spline') };
 
 // ---------------- pencere ortak ----------------
 const SEV = { true: 'color:var(--ok)', false: 'color:var(--danger)', null: 'color:var(--unchecked)' }, WARN = 'color:var(--warn)', SMALL = 'font-size:11px', TABLE = 'border-collapse:collapse;font-size:12px;width:100%';

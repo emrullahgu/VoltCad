@@ -145,7 +145,6 @@
   "Kot belirsizliği girilmedi: ayak boyu denetimi kontrol edilemedi yazılır": "Höhenunsicherheit nicht eingegeben: Die Prüfung der Stützenlänge wird als nicht prüfbar ausgewiesen",
   "Arazi yüzeyini sil: {name}": "Geländeoberfläche löschen: {name}",
   "Arazi üçgen ağı: {name}": "Gelände-Dreiecksnetz: {name}",
-  "3B çoklu çizgi": "3D-Polylinie",
   "ARAZİ HAZIR": "GELÄNDE BEREIT",
   "ONAY BEKLİYOR — {liste}": "WARTET AUF BESTÄTIGUNG — {liste}",
   "KULLANILAMAZ — {liste}": "NICHT VERWENDBAR — {liste}",

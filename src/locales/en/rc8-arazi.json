@@ -145,7 +145,6 @@
   "Kot belirsizliği girilmedi: ayak boyu denetimi kontrol edilemedi yazılır": "Elevation uncertainty not entered: the leg length check is reported as could not be checked",
   "Arazi yüzeyini sil: {name}": "Delete terrain surface: {name}",
   "Arazi üçgen ağı: {name}": "Terrain triangle mesh: {name}",
-  "3B çoklu çizgi": "3D polyline",
   "ARAZİ HAZIR": "TERRAIN READY",
   "ONAY BEKLİYOR — {liste}": "AWAITING APPROVAL — {liste}",
   "KULLANILAMAZ — {liste}": "CANNOT BE USED — {liste}",

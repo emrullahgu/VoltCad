@@ -145,7 +145,6 @@
   "Kot belirsizliği girilmedi: ayak boyu denetimi kontrol edilemedi yazılır": "표고 불확도를 입력하지 않았습니다: 다리 길이 확인은 확인 불가로 표시됩니다",
   "Arazi yüzeyini sil: {name}": "지형면 삭제: {name}",
   "Arazi üçgen ağı: {name}": "지형 삼각망: {name}",
-  "3B çoklu çizgi": "3D 폴리선",
   "ARAZİ HAZIR": "지형 준비 완료",
   "ONAY BEKLİYOR — {liste}": "승인 대기 — {liste}",
   "KULLANILAMAZ — {liste}": "사용 불가 — {liste}",
