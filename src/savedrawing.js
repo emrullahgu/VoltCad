@@ -268,6 +268,8 @@ export function createSaver(d) {
     }
     const direct = !saveAs && g.kind !== 'ask' && g.fmt === id ? g.path : null;
     // buradan sonra bekleme var: yazılan içerikte olmayan düzenleme varsa çizim "değişti" kalır
+    // kaydı henüz gelmemiş pano değişikliği (raporun tarihi) yazılan içeriktedir: adımı ve işareti şimdi, yoksa kayıt sürerken yapılmış sayılırdı
+    EXT.fileTabs?.checkProject?.(); EXT.sideState?.quietly(doc, () => {});
     const gen = watch.gen, loads = watch.loads;
     const a = await ask(m, g, !!direct, quiet);
     if (!a) return false;

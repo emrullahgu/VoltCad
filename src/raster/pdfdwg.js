@@ -62,7 +62,10 @@ export function frameData(xd) {
   for (const [c, v] of xd || []) {
     if (c === 1001) { on = up(v) === APP; continue; }
     if (!on || c !== 1000) continue;
-    if (!mark) { if (String(v) !== MARK) return null; mark = true; } else s += v;
+    if (!mark) { if (String(v) !== MARK) return null; mark = true; continue; }
+    if (v === '_uid') break; // LibreDWG ile yazılmış DWG'de sonraki uygulamanın (VOLTCAD) verisi bu grubun arkasına eklenmiştir
+    s += v;
+    if (String(v).length < CHUNK) break; // son parça
   }
   if (!s) return null;
   try { const d = JSON.parse(decodeURIComponent(s.replace(/~/g, '%'))); return d && typeof d === 'object' ? d : null; } catch { return null; }

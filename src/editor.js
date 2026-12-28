@@ -898,10 +898,11 @@ export class Editor {
     SEL.beginCommand(this, name, wantsSel); // Ü3.1: komut bitince seçim bırakılır (finishTool)
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
     if (!this._transRun) EXT.sideState?.settle(this.doc); // önceki işlemin adımsız kalan katman / değişken / ayar değişikliği ayrı adımdır
+    const note = () => (this.doc.stepNote ? ' — ' + this.doc.stepNote : '');
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
-        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) + (undoneHalf(this.doc) ? ' — ' + t('yalnız bu sekmedeki kısmı; işlemin öteki sekmedeki kısmı duruyor, orada ayrıca geri alın.') : '') : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
-      case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) : t('Yinelenecek işlem yok')); return; }
+        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) + note() + (undoneHalf(this.doc) ? ' — ' + t('yalnız bu sekmedeki kısmı; işlemin öteki sekmedeki kısmı duruyor, orada ayrıca geri alın.') : '') : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
+      case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) + note() : t('Yinelenecek işlem yok')); return; }
       case 'zoomext': this.pushView(); this.r.zoomExtents(); return;
       case 'erase': {
         const ids = [...this.sel];

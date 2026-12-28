@@ -1,0 +1,6 @@
+{
+  "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "名称“{name}”已被另一个选项卡中的操作更改；已跳过此次重命名。",
+  "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "无法撤销重命名：名称“{name}”已被另一个选项卡中的操作更改。请先在该选项卡中撤销；再次输入 U 可跳过此步骤。",
+  "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "{n} 个对象的应用程序数据 (XDATA) 被混在一起或未写入；写入这些数据的程序可能找不到它们：{list}",
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "无法检查对象的应用程序数据 (XDATA)"
+}

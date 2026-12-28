@@ -34,7 +34,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `-BLOCK` | Ad (`?` listeler), var olan ada yeniden tanımlama sorusu, taban noktası, nesneler |
 | `BASE` | Çizimin ekleme taban noktası (`INSBASE`); dış referans olarak eklenince kullanılır |
 | `ATTDISP` | Öznitelik görünümü: Normal / Açık / Kapalı (`ATTMODE` 1 / 2 / 0); ekran, baskı ve dışa aktarım izler |
-| `RENAME`, `-RENAME` | Blok, katman, çizgi tipi, yazı stili, ölçü stili adını değiştirir (diyalog / komut satırı); model, paftalar ve blok içleri tek geri alma adımında izler. Joker olur: `XR$0$*` → `*` (çakışan adlar atlanır ve bildirilir); çizim ad sayısı kadar değil bir kez gezilir |
+| `RENAME`, `-RENAME` | Blok, katman, çizgi tipi, yazı stili, ölçü stili adını değiştirir (diyalog / komut satırı); model, paftalar ve blok içleri tek geri alma adımında izler. Joker olur: `XR$0$*` → `*` (çakışan adlar atlanır ve bildirilir); çizim ad sayısı kadar değil bir kez gezilir. Boşalan ad başka tanıma verilse de geri al / yinele her nesneyi kendi tanımında tutar; ad başka sekmede yeniden kullanıldıysa geri alma nedenini söyleyip durur |
 | `-PURGE` | Tür, ad süzgeci ve "her ad doğrulansın mı" sorusuyla temizler |
 | `BCOUNT` | Seçimdeki (yoksa bütün alandaki) eklemelerin ada göre sayısı |
 

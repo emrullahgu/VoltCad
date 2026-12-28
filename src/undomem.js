@@ -240,7 +240,7 @@ export function combineOps(doc, ops, label = null) {
     hooks: {
       bytes, ...(list.every((o) => o.hooks?.pano) ? { pano: true } : {}), // yalnız pano adımları birleşti (panelkeys.js panelStep)
       ...(list.every((o) => o.hooks?.quiet) ? { quiet: true } : {}), // yalnız dosyayı değiştirmeyen adımlar birleşti (sidestate.js)
-      veto: () => { for (const o of list) { const why = o.hooks?.veto?.(); if (why) return why; } return null; }, // document.js undo
+      veto: (later) => { for (const o of list) { const why = o.hooks?.veto?.(later || o !== list.at(-1)); if (why) return why; } return null; }, // document.js undo; later: ondan önce geri alınacak adım var
       undo: () => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; o.hooks?.before?.('undo'); doc._applyChanges([...o.changes].reverse(), 'before'); o.hooks?.undo?.(); } },
       redo: () => { for (const o of list) { o.hooks?.before?.('redo'); doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },
     },
@@ -281,6 +281,7 @@ export function undoEnd(doc) {
 /** Adımdaki bütün değişiklikler (birleşik adımlar düzleştirilir) */
 export function* eachChange(op) {
   yield* op?.changes || [];
+  yield* op?.hooks?.also || []; // öteki sekmelerde kancayla uygulananlar (LAYDEL, LAYMRG)
   for (const o of op?.ops || []) yield* eachChange(o);
 }
 

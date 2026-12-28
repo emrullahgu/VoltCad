@@ -24,8 +24,8 @@ let host = null;
 /** main.js tarafından: {app, editor, renderer, doc (getter), h, openDlg, toast, saveBlob, fmt, project(), saveProject(), unitMm()} */
 export function setHost(h) { host = h; runInits(h); }
 export function getHost() { return host; }
-/** Çizimin şimdiki dosya adı. doc.name açılış adıdır: başka adla kaydedilince değişmez */
-export const drawingName = (doc = host?.modelDoc) => (doc && doc === host?.modelDoc && host.app?.fileName) || doc?.name || '';
+/** Çizimin (pafta belgesinde de) şimdiki dosya adı. doc.name açılış adıdır: başka adla kaydedilince değişmez */
+export const drawingName = (doc = host?.modelDoc) => (doc && host?.modelDoc && [doc, doc._model].includes(host.modelDoc) && host.app?.fileName) || doc?.name || '';
 
 export function registerCommand(aliases, name) { for (const a of [].concat(aliases)) registry.commands[String(a).toUpperCase()] = name; }
 export function registerTool(name, factory, { needsSel = false } = {}) { registry.tools[name] = factory; if (needsSel) registry.needsSel.add(name); }
@@ -71,10 +71,17 @@ export function extContent(o) {
 }
 /** Pencere açılırken kendiliğinden kaydediyorsa: fn'in doldurduğu, daha önce olmayan ya da hâlâ başlangıçtaki veri başlangıç sayılır. fn kullanıcı değeri yazmaz. */
 export function extOpen(keys, fn) {
-  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k))), r = fn();
-  for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
-  return r;
+  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k)));
+  opening++;
+  try {
+    const r = fn();
+    for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
+    return r;
+  } finally { if (!--opening && openSaved) { openSaved = false; registry.fileTabs?.projectChanged?.(); } }
 }
+let opening = 0, openSaved = false;
+/** Pencere açılırken proje kaydedildi (STRING örnek kaydı kataloğa ekler): değişiklik mi, içerik başlangıç olarak işaretlenince bakılır (src/tabs/manager.js) */
+export const extOpening = () => opening > 0 && (openSaved = true);
 function noteDefault(o) {
   if (!o || typeof o !== 'object') return;
   const n = projSaves;

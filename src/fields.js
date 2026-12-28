@@ -15,7 +15,7 @@ import { fieldEnd } from './text/fieldcode.js';
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
-import { decodeAppName } from './dxfcompat.js';
+import { decodeAppName, splitOwnXdata } from './dxfcompat.js';
 import { t, numLocale, getOutLang, brokenDigits } from './i18n.js';
 import { formatN } from './scalelist.js';
 import { sheetMeta } from './projstruct.js';
@@ -790,6 +790,7 @@ export function fieldXdataPairs(payload) {
 /** LibreDWG'den okunan varlığın VOLTCAD_FIELD XDATA'sı → alan verisi (take: kayıt e.xdata'dan çıkarılır) */
 export function readFieldXdata(e, take = false) {
   if (!Array.isArray(e?.xdata)) return null;
+  splitOwnXdata(e);
   const i = e.xdata.findIndex((x) => decodeAppName(x?.appName).toUpperCase() === FIELD_APPID);
   if (i < 0) return null;
   const vals = (e.xdata[i].value || []).filter((v) => v?.code === 1000).map((v) => String(v.value ?? ''));

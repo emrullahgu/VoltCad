@@ -68,6 +68,15 @@ export function noteLoss(check, loss) {
   return addLost(check, Object.fromEntries(L.filter(([k]) => !NOT_ENTITY.test(k))));
 }
 
+/** Uygulama verisi karışan nesneler (check.xdata: tutamaçlar) → rapora hata: denetim "geçti" demez */
+export function noteXdata(check) {
+  const m = check.xdata || [];
+  if (check.fatal || !m.length) return check;
+  check.errors.push(dwgMsg(N_('{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}'), { n: m.length, list: m.slice(0, 8).join(', ') }));
+  check.ok = false;
+  return check;
+}
+
 /** Kopya yazar; sürerken sekme değişmez (Ü5.9: ad ve içerik aynı çizimin) */
 export const runDwgOut = () => registry.saveBlocked?.() ? Promise.resolve() : holdTabs(dwgOut(), { hard: true });
 async function dwgOut() {
@@ -95,7 +104,7 @@ async function dwgOut() {
     dxf = writeDxf2004(doc, { ...DWG_DXF_OPTS, lost });
     const loss = registry.lastLoss?.() || {}; // DXF ara metnine hiç yazılamayanlar: işçinin öz denetimi göremez
     res = (await call({ dxf, lost, backend: backendOf() })).res;
-    noteLoss(res.check, loss);
+    noteXdata(noteLoss(res.check, loss));
   } catch (err) { console.error(err); H.toast(t('DWG yazılamadı: {msg}', { msg: err.message }), true); return; }
   const st = extData(KEY, {});
   st.last = { date: new Date().toISOString(), writer: res.writer, writerVersion: res.writerVersion || '', version: res.version, ok: res.check.ok, bytes: res.bytes.length, errors: res.check.errors.slice(0, 5), warnings: res.check.warnings.slice(0, 5) };

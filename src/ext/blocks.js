@@ -713,6 +713,7 @@ async function purgeDialog(ed) {
 // ---------------- AUDIT ----------------
 async function auditDialog(ed) {
   const H = getHost(), { h } = H, doc = ed.doc;
+  const L = doc === H.modelDoc ? null : H.modelDoc?.layouts?.find((x) => x._doc === doc), sheet = L ? ` — ${L.name}` : ''; // paftada yalnız o pafta denetlenir
   const rep = auditReport(doc), labels = doc === H.modelDoc ? labelDrift(doc, H.project?.()?.list || []) : [];
   const r = await withDlg('wide', (f, resolve, close) => {
     const rows = [
@@ -722,7 +723,7 @@ async function auditDialog(ed) {
     ];
     f.append(
       h('h2', {}, t('Çizim denetimi (AUDIT)')),
-      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: drawingName(doc), n: rep.total + labels.length, f: rep.fixable })),
+      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: drawingName(doc) + sheet, n: rep.total + labels.length, f: rep.fixable })),
       rows.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Denetim'), t('Bulgu'), t('Sayı'), t('Eylem')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((c) => h('tr', {}, ...c.map((x, i) => h('td', i === 2 ? { class: 'n' } : {}, x)))))))

@@ -1,0 +1,6 @@
+{
+  "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "O nome \"{name}\" foi alterado por uma ação em outra guia; esta renomeação foi ignorada.",
+  "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "Não é possível desfazer a renomeação: o nome \"{name}\" foi alterado por uma ação em outra guia. Desfaça primeiro naquela guia; digite U novamente para pular esta etapa.",
+  "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "Os dados de aplicativo (XDATA) de {n} objeto(s) foram misturados ou não foram gravados; o programa que os gravou pode não encontrá-los: {list}",
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "Não foi possível verificar os dados de aplicativo (XDATA) dos objetos"
+}

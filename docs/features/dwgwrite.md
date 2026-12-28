@@ -165,6 +165,7 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
 - Çizimde olup DWG'ye hiç yazılamayan nesneler (ör. AutoCAD'in yeni biçimli REGION'ı) adı ve sayısıyla "yazılmadı" satırı ve hata olarak listelenir; denetim geçmiş sayılmaz.
 - R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). MTEXT arka planı DXF aşamasında bırakıldığından sayısı yazıcının `opts.lost` alanıyla gelir. Not edilmeyen kayıp: taramanın sınıra bağı.
 - R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
+- Uygulama verisi (XDATA): LibreDWG yazıcısı bir nesnede birden çok uygulamanın verisi varsa onları ilk uygulamanın grubunda birleştirir. Öz denetim bu nesneleri sayar ve "geçti" demez. VoltCAD'in kendi verileri (antet alanları, PDF altlığı ve kalıcı kimlik) sayılmaz: birleşmiş hâlde de ayrılıp okunur, alanlar ve altlık VoltCAD'de geri açılır.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,
 katmanlar (Türkçe adlı katman `Ğ-ŞALT` ve blok `Ş-Blok` dahil), MTEXT/TEXT (Türkçe), patlatılmış ölçü, HATCH (desen + dolu), patlatılmış MLEADER (LEADER + MTEXT),

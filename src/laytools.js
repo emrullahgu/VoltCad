@@ -5,7 +5,7 @@
 import { t } from './i18n.js';
 import { renameVpLayer, vpLayerSnapshot, restoreVpLayers } from './vplayers.js'; // u2-10a
 import { ensureUid } from './uid.js';
-import { sweepRefs } from './refsweep.js';
+import { commitRename } from './refsweep.js';
 import { newItemId } from './itemid.js';
 import { loadVpItems } from './layout/vpitems.js';
 
@@ -98,9 +98,8 @@ function spaces(model) {
 /**
  * Katmanları kaldırır: target verilirse nesneler (bloklar, paftalar dahil) hedefe taşınır (LAYMRG), yoksa silinir (LAYDEL).
  * Tek geri alma adımı active belgesine yazılır; öteki alanlar kancalarla değişir. → {n: etkilenen nesne}
- * rename: hedef katmanın yeni kaydı (renameLayer); onSide(ileri mi): ek durum kancası (katman adı izleyenler).
  */
-export function removeLayers({ model, active, ed, refresh = () => {}, rename = null, onSide = () => {} }, names, target, label) {
+export function removeLayers({ model, active, ed, refresh = () => {} }, names, target, label) {
   const set = new Set(names);
   const map = (n) => (set.has(n) ? target : null);
   const changesFor = (d) => {
@@ -126,22 +125,19 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
     if (ch.length) { d._applyChanges(ch, 'after'); d.dirty = true; d.emit?.('change'); }
   };
   let n = 0, own = [];
+  const also = []; // öteki alanların kayıtları: katman sonradan yeniden adlandırılırsa onlar da izler (src/refsweep.js)
   const side = []; // etkin belge dışındaki alanlar: {apply(ileri mi)}
-  const swept = rename ? (fwd) => { // yeniden adlandırma: öteki sekmeler (sonradan açılan pafta dahil) ve bütün geri alma adımları (src/refsweep.js)
-    const m = (nm) => (fwd ? map(nm) : nm === target ? names[0] : null);
-    for (const s of spaces(model)) if (s.doc) sweepRefs(s.doc, (e) => relayer(e, m), s.doc !== active);
-  } : null;
   for (const s of spaces(model)) {
     if (s.doc) {
       const ch = changesFor(s.doc);
       n += ch.length;
       if (s.doc === active) own = ch;
-      else if (ch.length && !swept) side.push((fwd) => { s.doc._applyChanges(fwd ? ch : [...ch].reverse(), fwd ? 'after' : 'before'); s.doc.emit?.('change'); });
+      else if (ch.length) also.push(...ch), side.push((fwd) => { s.doc._applyChanges(fwd ? ch : [...ch].reverse(), fwd ? 'after' : 'before'); s.doc.emit?.('change'); });
     } else {
       s.layout.entities?.forEach(ensureUid); // sonradan açılan paftada nesne bununla bulunur
       const b = s.layout.entities, a = relist(b);
       const c = a.length !== b.length || a.some((e, i) => e !== b[i]);
-      if (c) { n += b.filter((e) => set.has(e.layer)).length; side.push((fwd) => { s.layout.entities = fwd ? a : b; if (!rename && s.layout._doc) lateSheet(s.layout._doc, b, fwd); }); }
+      if (c) { n += b.filter((e) => set.has(e.layer)).length; side.push((fwd) => { s.layout.entities = fwd ? a : b; if (s.layout._doc) lateSheet(s.layout._doc, b, fwd); }); }
     }
     if (!s.doc && s.layout?.viewports?.some((v) => set.has(v.layer))) {
       const L = s.layout, b = [...L.viewports], a = target == null ? b.filter((v) => !set.has(v.layer)) : b;
@@ -167,15 +163,8 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
   let vpWas = null; // u2-10a: silinen katmanın pencere ayarları da gider (aynı adla açılan yeni katmana geçmesin)
   const tables = (fwd) => {
     if (fwd) vpWas = vpLayerSnapshot(model);
-    if (fwd && rename) {
-      const live = new Map(model.layers); // yinelemede tablo yeniden okunur (kayıtlar o arada yenilenmiş olabilir)
-      model.layers.clear();
-      for (const nm of order) if (nm === names[0]) model.layers.set(target, rename); else if (live.has(nm)) model.layers.set(nm, live.get(nm));
-      for (const [nm, L] of live) if (!model.layers.has(nm) && nm !== names[0]) model.layers.set(nm, L);
-      renameVpLayer(model, names[0], target); // pencere ayarları yeni adla sürer
-    } else if (fwd) for (const [nm] of gone) { model.layers.delete(nm); renameVpLayer(model, nm, null); }
+    if (fwd) for (const [nm] of gone) { model.layers.delete(nm); renameVpLayer(model, nm, null); }
     else {
-      if (rename) model.layers.delete(target);
       const all = new Map([...model.layers, ...gone]);
       const list = [...order.filter((nm) => all.has(nm)), ...[...all.keys()].filter((nm) => !order.includes(nm))];
       model.layers.clear();
@@ -188,15 +177,13 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
   const run = (fwd) => {
     if (!fwd) tables(false); // geri alırken katmanlar önce gelir (nesne eklenirken varsayılan katman üretilmesin)
     for (const f of side) f(fwd);
-    swept?.(fwd);
     if (fwd) tables(true);
-    onSide(fwd);
     if (blocks.length) for (const s of spaces(model)) s.doc?.rebuildAll();
     refresh();
   };
   // önce yan değişiklikler, sonra commit: inceleme modu commit'i engellerse hooks.undo hepsini geri alır (review/mode.js)
   run(true);
-  active.commit(label, own, { undo: () => run(false), redo: () => run(true) });
+  active.commit(label, own, { also, undo: () => run(false), redo: () => run(true) });
   return { n };
 }
 /** Katman yeniden adlandırılabilir mi → hata metni | null (AutoCAD: 0, Defpoints ve dış referans katmanları olmaz) */
@@ -208,12 +195,26 @@ export function layerRenamable(doc, name, to) {
 }
 /**
  * Katmanı yeniden adlandırır: model, paftalar (açılmamışlar dahil), bloklar ve öznitelikler birlikte; kilitli katman da olur.
- * Kimlik (uid) ve tablo sırası korunur. Tek geri alma adımı. onSide(ileri mi): ada bağlı ek durumlar (filtre, malzeme…).
+ * Kimlik (uid) ve tablo sırası korunur. Tek geri alma adımı. onSide(true, eski, yeni): ada bağlı ek durumlar (filtre, malzeme…).
  */
 export function renameLayer(ctx, name, to, label, onSide = () => {}) {
-  const L = ctx.model.layers.get(name);
-  ensureUid(L); // yeni kayıt aynı katmandır (OOPS silinen nesneyi yeni ada koyar)
-  return removeLayers({ ...ctx, rename: { ...L, name: to }, onSide }, [name], to, label);
+  const { model, active, ed, refresh = () => {} } = ctx, own = [], hit = (n) => (n === name ? to : null);
+  ensureUid(model.layers.get(name)); // aynı katmandır (OOPS silinen nesneyi yeni ada koyar)
+  let n = 0;
+  for (const s of spaces(model)) {
+    if (!s.doc) { n += [...(s.layout.entities || []), ...(s.layout.viewports || [])].filter((e) => e.layer === name).length; continue; }
+    for (const [id, it] of s.doc.items) { const after = relayer(it.e, hit); if (after) { n++; if (s.doc === active) own.push({ id, before: structuredClone(it.e), after }); } }
+  }
+  const table = (fwd, [[a, b]]) => {
+    const L = model.layers.get(b);
+    if (a === b) return;
+    if (L) model.layers.set(b, { ...L, name: b }); // kopya: eski kaydı başka adımlar da tutar
+    renameVpLayer(model, a, b); // pencere ayarları yeni adla sürer
+    if (ed.currentLayer === a) ed.currentLayer = b;
+    onSide(true, a, b);
+  };
+  commitRename({ model, active, label, own, table, refresh: (inner) => { if (inner) for (const s of spaces(model)) s.doc?.rebuildAll(); refresh(); } }, 'layers', [{ from: name, to }]);
+  return { n };
 }
 /** Silinen katmandaki öznitelikler düşer; yoksa null */
 function dropAttribs(e, set) {

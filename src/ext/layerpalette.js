@@ -170,7 +170,7 @@ export function rename(name, to, ed = H().editor) {
   if (sel.has(name)) { sel.delete(name); sel.add(nn); }
   if (focusName === name) focusName = nn;
   if (anchor === name) anchor = nn;
-  renameLayer({ model: doc, active: ed.doc, ed, refresh: refreshAll }, name, nn, t('Katman adı: {name} → {nn}', { name, nn }), (fwd) => (fwd ? hooks(name, nn) : hooks(nn, name)));
+  renameLayer({ model: doc, active: ed.doc, ed, refresh: refreshAll }, name, nn, t('Katman adı: {name} → {nn}', { name, nn }), (_, a, b) => hooks(a, b));
   return true;
 }
 
