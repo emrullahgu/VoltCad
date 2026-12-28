@@ -613,7 +613,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
   if (noShade) notes.push(noShade);
   if (best.capped) notes.push(t('Sıra adımı üst sınırında ({p} m) gölgesiz masa kalmadı: {n} m boyunca sıra konmadı', { p: fmtNum(C.pitchMax, 2), n: fmtNum(best.capped, 0) }));
   if (clipped) notes.push(t('{n} masada sıra ekseni {v}° sınırında tutuldu; kalan zemin farkını ayaklar alıyor', { n: clipped, v: fmtNum(C.tauMax, 1) }));
-  if (!C.cont) notes.push(t('Masalar arası basamak ve kırılma denetlenmedi (kullanıcı kapattı)'));
+  if (!C.cont) notes.push(t('Masalar arası basamak ve kırılma denetimi yapılmadı (kullanıcı kapattı)'));
   const gaps = rowsOut.slice(1).map((r) => r.pitch);
   if (gaps.length) {
     pitch.min = Math.min(...gaps); pitch.max = Math.max(...gaps); pitch.mean = gaps.reduce((s, p) => s + p, 0) / gaps.length;

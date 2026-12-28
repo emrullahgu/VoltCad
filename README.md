@@ -183,6 +183,7 @@ Aşağıdaki modüller şunlardır (elektrik zekâsı, SIMARIS/EPLAN mantığı,
 | Hak ediş: miktar / dönem motoru, revizyon metraj farkı, formüllü XLSX (2e-14) | [progress](docs/features/progress.md) |
 | FV DC kablo, DC koruma, DC/AC SPD, FV tek hat şeması ve lisanssız GES proje dosyası (Dalga 2e-7 + 2e-9) | [pvelec](docs/features/pvelec.md) |
 | GES yerleşimi — modül masaları, sıra aralığı / GCR, string kablolama ve metraj, güneş konumu (Dalga 2e-8) | [pvlayout](docs/features/pvlayout.md) |
+| Eğimli arazide GES — arazi yüzeyi (nokta, eşyükselti eğrisi, NCN / XYZ / LandXML), masaların araziye oturması, ayak boyu, kazı-dolgu, masa masa gölge ve verim (GESARAZI, ARAZIOKU, ARAZIBOY) | [pvterrain](docs/features/pvterrain.md) |
 | FV string boyutlandırma — katalog türleri, PAN/OND okuyucu, IEC 62548-1 denetimi (Dalga 2e-6) | [pvstrings](docs/features/pvstrings.md) |
 | Radyozite — dolaylı bileşen (RADYOZITE) | [radiosity](docs/features/radiosity.md) |
 | IEC 81346 cihaz kodu (refdes), proje yapı ağacı, sayfa üst verisi / ızgarası ve DT numaralama | [refdes](docs/features/refdes.md) |

@@ -245,7 +245,7 @@ test('boş, eksi ve olanaksız sınır hiçbir zaman uygun vermez', () => {
   for (const G of [{ legMin: 2, legMax: 1 }, { footF: 2.6, footR: 0.6 }, { footF: 1, footR: 1 }, { footR: 4.5 }, { pitchMax: 3 }, { footF: null, footR: 0 }]) assert.equal(run(G).ok, false, JSON.stringify(G));
   assert.equal(run({}, { zErr: -1 }).ok, false);
   // basamak denetimi kapalıysa söylenir; basamaklı kipte eksen sınırı sorulmaz
-  const k = run({ cont: false, stepMax: null, kinkMax: null }); assert.equal(k.terrain.state, true); assert.ok(k.notes.includes('Masalar arası basamak ve kırılma denetlenmedi (kullanıcı kapattı)'));
+  const k = run({ cont: false, stepMax: null, kinkMax: null }); assert.equal(k.terrain.state, true); assert.ok(k.notes.includes('Masalar arası basamak ve kırılma denetimi yapılmadı (kullanıcı kapattı)'));
   assert.equal(run({ follow: 'step', tauMax: null }).terrain.stats.why['TAU:limit'], undefined);
 });
 

@@ -326,7 +326,7 @@ test('rapor: arazi satırları, sınırlar, NOTE_T; düz kaydın satırları ve 
   for (const k of ['Arazi yüzeyi', 'Sonuç (arazi)', 'Masa düzlemi', 'Sıra adımı', 'Zemin eğimi', 'Ayak üst boyu', 'Alt kenar açıklığı', 'Boş bırakılan yerler', 'Masalar arası basamak / kırılma']) assert.equal(s.filter((x) => x.startsWith(`${k}: `)).length, 1, k);
   assert.match(all, /Etüt: \d+ nokta, \d+ üçgen; kaynak: Nokta \(POINT\); kot 98,2 … 106,8 m; kot belirsizliği ± \[m\]: 0,02/); assert.match(all, /yan masayla basamak: sınır girilmedi/); assert.match(all, /basamak \[m\] girilmedi, kırılma \[°\] 10/);
   assert.match(all, /tesviye projesi, güneş izleyici/); assert.doesNotMatch(all, /aynı kotta zemin varsayımıyla|sınır açısı|^Montaj:/m);
-  W.L.terrain.cont = false; Y.placeLayout(W.doc, W.L); assert.match(raporu(W.L).join('\n'), /Masalar arası basamak \/ kırılma: denetlenmedi \(kullanıcı kapattı\)/);
+  W.L.terrain.cont = false; Y.placeLayout(W.doc, W.L); assert.match(raporu(W.L).join('\n'), /Masalar arası basamak \/ kırılma: denetim yapılmadı \(kullanıcı kapattı\)/);
 });
 
 // ---------------- seçim ve pencere ----------------

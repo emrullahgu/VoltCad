@@ -241,6 +241,8 @@ export function stringPlan(L) {
   return { ns: L.strings?.ns, stringsPerMppt: L.strings?.stringsPerMppt, mppts: L.strings?.mppts, nInv: L.strings?.nInv };
 }
 
+/** Yerleşim yapılan en büyük sınır alanı [km²]. Bundan büyüğü pratikte yanlış çizim birimidir ve milyonlarca masa programı kilitler */
+const MAX_KM2 = 10;
 /**
  * Hesap: kayıt → yerleşim + string + taşıyıcı (metre). Saf değil (tasarım arar) ama DOM'suz; testlerde doğrudan çağrılır.
  * @param {object} L yerleşim kaydı; @param {number} [k] çizim birimi → m
@@ -255,6 +257,8 @@ export function computeLayout(L, k = toM(), doc = getHost()?.modelDoc || getHost
     boundary: sc(g.boundary), obstacles: (g.obstacles || []).map(sc), paths: (g.paths || []).map((p) => ({ pts: sc(p.pts), width: p.width })),
     module: L.module,
   };
+  const km2 = Math.abs(ringArea(input.boundary)) / 1e6;
+  if (km2 > MAX_KM2) return { layout: { ok: false, errors: [t('Yerleşim sınırı {a} km²: en çok {max} km² hesaplanır. Çizim birimini ve sınırı denetleyin', { a: numIn(getLang())(km2, km2 < 100 ? 1 : 0), max: MAX_KM2 })], notes: [], tables: [], modules: [], rows: [], totals: null }, cabling: null, structure: null };
   const ground = L.terrain ? onTerrain(L, input, k, doc) : null, layout = ground ? ground.layout : layoutArray(input);
   if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
   const conflict = designConflict(L);
@@ -681,7 +685,7 @@ function terrainTexts(S, T) {
     ground: none ? '—' : T(N_('sıra boyunca %{u1} … %{u2}, arkaya %{v1} … %{v2}'), { u1: f(S.gu?.[0], 1), u2: f(S.gu?.[1], 1), v1: f(S.gv?.[0], 1), v2: f(S.gv?.[1], 1) }),
     legs: none ? '—' : T(N_('ön {f1} … {f2} m, arka {r1} … {r2} m'), { f1: f(S.legF?.[0]), f2: f(S.legF?.[1]), r1: f(S.legR?.[0]), r2: f(S.legR?.[1]) }),
     clear: none ? '—' : T(N_('{a} … {b} m'), r(S.clear)),
-    cont: none ? '—' : !g.cont ? T(N_('denetlenmedi (kullanıcı kapattı)')) : !S.step ? T(N_('yan yana masa yok')) : T(N_('basamak {s1} … {s2} m, kırılma {k1} … {k2}°'), { s1: f(S.step[0]), s2: f(S.step[1]), k1: f(S.kink?.[0], 1), k2: f(S.kink?.[1], 1) }),
+    cont: none ? '—' : !g.cont ? T(N_('denetim yapılmadı (kullanıcı kapattı)')) : !S.step ? T(N_('yan yana masa yok')) : T(N_('basamak {s1} … {s2} m, kırılma {k1} … {k2}°'), { s1: f(S.step[0]), s2: f(S.step[1]), k1: f(S.kink?.[0], 1), k2: f(S.kink?.[1], 1) }),
     crit: none ? '—' : !C ? T(kontrolsuz) : T(N_('{n} (öndeki masadan {a}, yandaki masadan {c}, yakın araziden {b})'), { n: C.n, a: C.table, b: C.hill, c: C.side }),
     hint: !S.hint ? null : S.hint.cut == null
       ? T(N_('Kazı-dolgu ipucu (kaba, tesviye projesi değildir): {n} masada ayak bandı için en çok {d} m düzeltme; düzeltilecek alan girilmediğinden hacim hesaplanmadı'), { n: S.hint.n, d: f(S.hint.max) })

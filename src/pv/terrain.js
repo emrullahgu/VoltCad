@@ -557,7 +557,13 @@ export function buildTin({ pts, kind = null, segs = null, faces = null }, { maxE
   let broken = 0;
   for (let i = 0; i < faces.length; i += 3) for (let k = 0; k < 3; k++) { const p = faces[i + k]; if (!(p >= 0 && p < n) || !Number.isFinite(pts[3 * p]) || !Number.isFinite(pts[3 * p + 1]) || !Number.isFinite(pts[3 * p + 2])) { broken++; break; } }
   if (broken || faces.length % 3) return bad(t('Arazi yüzünün köşesi geçersiz ({n} yüz): yüzey kurulmadı', { n: broken || 1 }));
-  // yalnız yüzlerin köşeleri, kökü en küçük x, y'nin tam metresi
+  // düşey yüz (plan genişliği 0,1 mm'den az) alınmaz; yalnız ona ait köşeler çelişen kot da sayılmaz
+  const flat = [], len2 = (a, b) => (pts[3 * b] - pts[3 * a]) ** 2 + (pts[3 * b + 1] - pts[3 * a + 1]) ** 2;
+  const upright = (a, b, c) => !(Math.abs((pts[3 * b] - pts[3 * a]) * (pts[3 * c + 1] - pts[3 * a + 1]) - (pts[3 * b + 1] - pts[3 * a + 1]) * (pts[3 * c] - pts[3 * a])) > 1e-4 * Math.sqrt(Math.max(len2(a, b), len2(b, c), len2(c, a))));
+  for (let i = 0; i < faces.length; i += 3) if (upright(faces[i], faces[i + 1], faces[i + 2])) issues.vertical++; else flat.push(faces[i], faces[i + 1], faces[i + 2]);
+  if (!flat.length) return bad(t('Yüzlerin hepsi düşey ya da alansız: yüzey kurulamadı'));
+  faces = flat;
+  // yalnız alınan yüzlerin köşeleri, kökü en küçük x, y'nin tam metresi
   const at = new Int32Array(n).fill(-1), used = [];
   let x0 = Infinity, y0 = Infinity;
   for (const p of faces) if (at[p] < 0) { at[p] = used.length; used.push(p); x0 = Math.min(x0, pts[3 * p]); y0 = Math.min(y0, pts[3 * p + 1]); }
@@ -566,9 +572,7 @@ export function buildTin({ pts, kind = null, segs = null, faces = null }, { maxE
   issues.dup = M.dup;
   issues.conflicts = M.conflicts.map((c) => ({ ...c, i: c.i.map((i) => used[i]) }));
   for (let i = 0; i < faces.length; i += 3) {
-    const a = at[faces[i]], b = at[faces[i + 1]], c = at[faces[i + 2]], L = Math.max(Math.hypot(X[b] - X[a], Y[b] - Y[a]), Math.hypot(X[c] - X[b], Y[c] - Y[b]), Math.hypot(X[a] - X[c], Y[a] - Y[c]));
-    if (!(Math.abs(cross(X, Y, a, b, c)) > 1e-4 * L)) { issues.vertical++; continue; } // plan genişliği 0,1 mm'den az
-    const A = M.map[a], B = M.map[b], C = M.map[c];
+    const A = M.map[at[faces[i]]], B = M.map[at[faces[i + 1]]], C = M.map[at[faces[i + 2]]];
     if (A !== B && B !== C && C !== A) tri.push(A, B, C); // tol'den ince yüz: köşeleri birleşti, yerini komşuları kapatır (dup'ta sayılı)
   }
   if (!tri.length) return bad(t('Yüzlerin hepsi düşey ya da alansız: yüzey kurulamadı'));
