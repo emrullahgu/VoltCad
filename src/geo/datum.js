@@ -73,7 +73,8 @@ export function planarMapper(shift, reverse = false) {
 const viaGeo = (P, Q) => (x, y) => { const g = toGeodetic(P, x, y); return fromGeodetic(Q, g[0], g[1]); };
 
 /**
- * Noktaları bir sistemden ötekine taşır. Üçüncü değer (varsa) elipsoit yüksekliğidir; yoksa 0 alınır ve sonuçta verilmez.
+ * Noktaları bir sistemden ötekine taşır. Üçüncü değer (varsa) elipsoit yüksekliğidir; yoksa (null da yok demektir) 0 alınır
+ * ve sonuçta verilmez. Sayı olmayan yükseklik (NaN) hatadır.
  * @param {number[][]} points [[x, y] | [x, y, h], …]
  * @param {{shift?: object}} o ED50 ile ITRF96 / WGS84 arasında zorunlu dönüşüm nesnesi (makeShift7, fitPlanar, fitGeocentric)
  * @returns {{ok: true, points: number[][], notes: string[]} | {ok: false, problem: string}}
@@ -81,14 +82,15 @@ const viaGeo = (P, Q) => (x, y) => { const g = toGeodetic(P, x, y); return fromG
 export function transformPoints(points, from, to, { shift = null } = {}) {
   const A = crsOf(from), B = crsOf(to);
   if (!A || !B) return fail(t('Koordinat sistemi bilinmiyor'));
-  const notes = new Set(), withH = points.some((p) => p.length > 2);
+  const hasH = (p) => p.length > 2 && p[2] !== null && p[2] !== undefined;
+  const notes = new Set(), withH = points.some(hasH);
   const near = (P, Q) => { if (P.datum !== Q.datum) notes.add(t('WGS84 ile ITRF96 aynı sayıldı; aralarındaki fark metre altındadır')); };
   let step, outside = 0;
-  if (A === B) step = (p) => p.slice();
+  if (A === B) step = (p) => { const g = toGeodetic(A, p[0], p[1]), q = Number.isFinite(g[0]) ? [p[0], p[1]] : g; if (hasH(p)) q.push(p[2]); return q; };
   else if (family(A) === family(B)) {
     near(A, B);
     const g = viaGeo(A, B);
-    step = (p) => { const q = g(p[0], p[1]); if (p.length > 2) q.push(p[2]); return q; };
+    step = (p) => { const q = g(p[0], p[1]); if (hasH(p)) q.push(p[2]); return q; };
   } else {
     const S = crsOf(shift?.from), T = crsOf(shift?.to);
     if (!S || !T || !['planar', 'geocentric'].includes(shift.kind)) return fail(t('dönüşüm parametresi yok'));
@@ -103,16 +105,17 @@ export function transformPoints(points, from, to, { shift = null } = {}) {
         if (ext && (q[0] < ext[0] || q[1] < ext[1] || q[0] > ext[2] || q[1] > ext[3])) outside++;
         q = m(q[0], q[1]);
         if (post) q = post(q[0], q[1]);
-        if (p.length > 2) q.push(p[2]);
+        if (hasH(p)) q.push(p[2]);
         return q;
       };
     } else {
       const m = geocentricMapper(shift, reverse);
-      if (points.some((p) => p.length < 3)) notes.add(t('Yüksekliği olmayan noktalarda elipsoit yüksekliği 0 alındı'));
+      if (points.some((p) => !hasH(p))) notes.add(t('Yüksekliği olmayan noktalarda elipsoit yüksekliği 0 alındı'));
       step = (p) => {
-        const g = toGeodetic(A, p[0], p[1]), X = m(geodeticToGeocentric(A.ellipsoid, g[0], g[1], p[2] || 0));
+        const g = toGeodetic(A, p[0], p[1]), X = m(geodeticToGeocentric(A.ellipsoid, g[0], g[1], hasH(p) ? p[2] : 0)), e = shift.extent;
+        if (e && (g[1] < e[0] || g[0] < e[1] || g[1] > e[2] || g[0] > e[3])) outside++;
         const r = geocentricToGeodetic(B.ellipsoid, X[0], X[1], X[2]), q = fromGeodetic(B, r.lat, r.lon);
-        if (p.length > 2) q.push(r.h);
+        if (hasH(p)) q.push(r.h);
         return q;
       };
     }
@@ -185,6 +188,22 @@ function summary(n, dim, params, residuals, test, notes) {
 const finite = (p, k) => Array.isArray(p) && p.length >= k && p.slice(0, k).every(Number.isFinite);
 const oddSize = () => t('Ölçek ya da dönüklük olağandışı büyük: eksen sırası, dilim ya da nokta eşleşmesi yanlış olabilir');
 
+/**
+ * Ortak noktaların iki sistemdeki yerleri birbirine yakın mı: datumlar arasındaki fark birkaç yüz metredir. Yanlış dilim, ters
+ * eksen ya da yanlış birim, artıkları sıfır olan "kusursuz" bir uydurma verebilir (ör. 45° doğrultudaki noktalarda ters eksen).
+ */
+const MAX_SHIFT_KM = 5;
+function farNote(A, B, pairs) {
+  let worst = 0;
+  for (const { from: p, to: q } of pairs) {
+    const a = toGeodetic(A, p[0], p[1]), b = toGeodetic(B, q[0], q[1]);
+    const km = 111 * Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180));
+    if (!Number.isFinite(km)) return t('Ortak noktanın koordinatı bildirilen sistemin sınırları dışında: eksen sırası, dilim ya da birim yanlış olabilir');
+    worst = Math.max(worst, km);
+  }
+  return worst > MAX_SHIFT_KM ? t('Bir ortak noktanın iki sistemdeki yerleri arasında {km} km var: eksen sırası, dilim, birim ya da nokta eşleşmesi yanlış olabilir', { km: Math.round(worst) }) : null;
+}
+
 // ------------------------------------------------------------------ düzlem benzerlik (4 parametre)
 
 function solvePlanar(list) {
@@ -224,7 +243,7 @@ export function fitPlanar(pairs, { from, to } = {}) {
     const d2 = (p.from[0] - g.c[0]) ** 2 + (p.from[1] - g.c[1]) ** 2;
     return { d2: v2 / (1 + 1 / g.n + d2 / g.S), v: Math.sqrt(v2) };
   });
-  const notes = [], scalePpm = (Math.hypot(f.a, f.b) - 1) * 1e6, rotationSec = Math.atan2(f.b, f.a) / SEC;
+  const far = farNote(A, B, pairs), notes = far ? [far] : [], scalePpm = (Math.hypot(f.a, f.b) - 1) * 1e6, rotationSec = Math.atan2(f.b, f.a) / SEC;
   if (Math.abs(scalePpm) > 1000 || Math.abs(rotationSec) > 3600) notes.push(oddSize());
   const shift = { kind: 'planar', from: A.id, to: B.id, a: f.a, b: f.b, c: f.c, c2: f.c2, extentFrom: extent(pairs.map((p) => p.from)), extentTo: extent(pairs.map((p) => p.to)) };
   return { ok: true, shift, scalePpm, rotationSec, ...summary(pairs.length, 2, 4, residuals, test, notes) };
@@ -249,13 +268,16 @@ function solveGeocentric(list) {
   // Tek doğru üzerindeki noktalarda J tekildir (doğru çevresindeki dönüklük belirsiz)
   if (!(S > 1e-6) || !(ms > 0) || !(det3(J) > 1e-9 * S ** 3)) return null;
   const Ji = inv3(J), m = ms / S, r = mul3(Ji, w).map((v) => v / m);
-  const f = { m, r, c, c2, S, Ji, n, T: null, vv: 0 };
+  const f = { m, r, c, c2, S, Ji, n, T: null, vv: 0, flat: det3(J) / S ** 3 };
   f.T = sub(c2, mul3(matOf(f), c));
   for (const p of list) { const e = residual3(f, p); f.vv += dot(e, e); }
   return f;
 }
 /** Artık, ağırlık merkezine indirgenmiş koordinatla (yuvarlama hatası küçük kalsın) */
 const residual3 = (f, p) => { const q = mul3(matOf(f), sub(p.X, f.c)); return p.Y.map((v, i) => v - f.c2[i] - q[i]); };
+
+/** Ortak noktaların [boylam, enlem] kutusu; pay iki datumun farkından büyüktür */
+const around = (l) => { const e = extent(l), k = 0.01; return [e[0] - k, e[1] - k, e[2] + k, e[3] + k]; };
 
 /**
  * Ortak noktalardan 7 parametreli benzerlik dönüşümü.
@@ -288,8 +310,10 @@ export function fitGeocentric(pairs, { from, to } = {}) {
     const C = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? 1 + 1 / g.n : 0) + d[i] * d[j] / g.S + dot(UJ[i], U[j])));
     return { d2: dot(e, mul3(inv3(C), e)), v: Math.hypot(...e) };
   });
-  const notes = [];
+  const far = farNote(A, B, pairs), notes = far ? [far] : [];
+  // flat ≈ (doğrudan sapma / doğrunun boyu)²: %2'nin altında doğru çevresindeki dönüklüğü ölçü hatası belirler
+  if (f.flat < 4e-4) notes.push(t('Ortak noktalar neredeyse tek doğru üzerinde: doğrunun uzağında sonuç güvenilmez'));
   if (Math.abs(f.m - 1) > 1e-3 || Math.hypot(...f.r) > 3600 * SEC) notes.push(oddSize());
-  const shift = { kind: 'geocentric', from: A.datum, to: B.datum, count: 7, T: f.T, r: f.r, m: f.m };
+  const shift = { kind: 'geocentric', from: A.datum, to: B.datum, count: 7, T: f.T, r: f.r, m: f.m, extent: around(list.map((p) => [p.lon, p.lat])) };
   return { ok: true, shift, ...summary(list.length, 3, 7, residuals, test, notes) };
 }

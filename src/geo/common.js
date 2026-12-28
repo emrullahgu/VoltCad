@@ -8,10 +8,15 @@
 //   sorun:  { level: 'error' | 'warn' | 'info', code, message, feature?: nesne sırası (0'dan) }
 //   complete false: dosyanın bir bölümü okunamadı ya da atlandı; nedeni problems içinde 'error' düzeyindedir.
 import { t } from '../i18n.js';
+import { TURKEY_BOX, toGeodetic } from './crs.js';
 
 const MB = 1024 * 1024;
-/** Sınırlar: dosya boyutu (bayt / karakter), iç içelik, bildirilen sorun sayısı */
-export const GEO_LIMITS = Object.freeze({ maxBytes: 100 * MB, maxDepth: 64, maxProblems: 500 });
+/**
+ * Sınırlar: dosya boyutu (bayt / karakter), iç içelik, bildirilen sorun sayısı; bellek için öğe sayıları (küçük dosya ya da
+ * küçük arşiv milyonlarca boş öğeye açılabilir): maxItems GeoJSON dizi + nesne, maxNodes XML öğesi, maxPoints KML noktası,
+ * maxCells DBF satır × alan; maxWork bir dosyanın halka denetimlerindeki toplam karşılaştırma.
+ */
+export const GEO_LIMITS = Object.freeze({ maxBytes: 100 * MB, maxDepth: 64, maxProblems: 500, maxItems: 1e7, maxNodes: 2e6, maxPoints: 5e6, maxCells: 2e7, maxWork: 5e8 });
 
 /** Okuma sonucu toplayıcısı */
 export function makeResult({ maxProblems = GEO_LIMITS.maxProblems } = {}) {
@@ -24,6 +29,10 @@ export function makeResult({ maxProblems = GEO_LIMITS.maxProblems } = {}) {
   };
   return {
     res,
+    /** Kalan denetim işi; checkRings azaltır */
+    work: GEO_LIMITS.maxWork,
+    /** Nesne sonuca girmediyse: from sırasından sonraki sorunların nesne numarası silinir (numara sonraki nesneyi göstermesin) */
+    unlink(from) { for (const p of res.problems.slice(from)) delete p.feature; },
     error: (code, message, place, feature) => say('error', code, message, place, feature),
     warn: (code, message, place, feature) => say('warn', code, message, place, feature),
     info: (code, message, place, feature) => say('info', code, message, place, feature),
@@ -36,6 +45,9 @@ export function makeResult({ maxProblems = GEO_LIMITS.maxProblems } = {}) {
   };
 }
 export const tooBig = (size, max) => t('Dosya çok büyük ({size} MB); sınır {max} MB', { size: Math.ceil(size / MB), max: Math.round(max / MB) });
+export const tooMany = (max) => t('Dosyada çok fazla öğe var (sınır {max})', { max });
+/** Türün iletide yazılacak adı (dosyadan gelir: dizgi olmayabilir) */
+export const typeName = (v) => (typeof v === 'string' ? v.slice(0, 40) : '?');
 /** Metin → (konum → "satır …, sütun …") işlevi; satır başları ilk kullanımda bir kez taranır */
 export function placer(text) {
   let nl = null;
@@ -102,6 +114,41 @@ export function pointInRing([x, y], p) {
   }
   return inside ? 1 : -1;
 }
+/**
+ * Halkanın içinde, sınırından uzakça bir nokta: köşe yüksekliklerinin en geniş boşluğunun ortasındaki yatay doğrunun en uzun
+ * iç parçasının ortası. Alanı olmayan halkada null.
+ */
+export function interiorPoint(p) {
+  const ys = Float64Array.from(p, (q) => q[1]).sort();
+  let y = NaN, gap = 0;
+  for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] > gap) { gap = ys[i] - ys[i - 1]; y = ys[i - 1] + gap / 2; }
+  const xs = [];
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[j], b = p[i];
+    if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]));
+  }
+  xs.sort((a, b) => a - b);
+  let best = null, w = 0;
+  for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > w) { w = xs[i + 1] - xs[i]; best = [xs[i] + w / 2, y]; }
+  return best;
+}
+/** Halkanın sınır kutusu [minX, minY, maxX, maxY] */
+export function boxOf(p) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const q of p) { if (q[0] < b[0]) b[0] = q[0]; if (q[1] < b[1]) b[1] = q[1]; if (q[0] > b[2]) b[2] = q[0]; if (q[1] > b[3]) b[3] = q[1]; }
+  return b;
+}
+/** Halkaların iç içelik bilgisi: { points, area (mutlak), box, inner: iç nokta } */
+export const ringInfo = (points) => ({ points, area: Math.abs(signedArea(points)), box: boxOf(points), inner: interiorPoint(points) });
+/**
+ * a halkası b'nin içinde mi (kesişmeyen halkalar; değme serbest). Köşeye değil iç noktaya bakılır: eğik kenara değen köşe
+ * yuvarlama yüzünden 1e-10 m dışarıda çıkabilir.
+ */
+export function ringInside(a, b) {
+  const tol = 32 * Number.EPSILON * Math.max(1, Math.abs(b.box[0]), Math.abs(b.box[1]), Math.abs(b.box[2]), Math.abs(b.box[3]));
+  if (!(a.area <= b.area) || a.box[0] < b.box[0] - tol || a.box[1] < b.box[1] - tol || a.box[2] > b.box[2] + tol || a.box[3] > b.box[3] + tol) return false;
+  return !!a.inner && pointInRing(a.inner, b.points) >= 0;
+}
 /** Halkadaki ardışık yinelenen köşelerin sıraları (0'dan; ikinci köşenin sırası) */
 export function duplicateVertices(p) {
   const out = [];
@@ -112,7 +159,7 @@ export function duplicateVertices(p) {
 /**
  * Halkaların kendisiyle ve birbiriyle kesişmesi. Kenarlar x'e göre sıralanır, x aralığı örtüşen çiftler denetlenir.
  * @param {number[][][]} rings nokta dizileri (kapanış köşesi yok)
- * @returns {{hits: {kind: 'cross'|'touch'|'overlap', a: [halka, köşe], b: [halka, köşe], x, y}[], finished: boolean}}
+ * @returns {{hits: {kind: 'cross'|'touch'|'overlap', a: [halka, köşe], b: [halka, köşe], x, y}[], finished: boolean, tests: number}}
  *   köşe: kenarın başladığı köşe (0'dan). finished false: iş sınırı ya da kayıt sınırı aşıldı, denetim bitmedi.
  */
 export function findCrossings(rings, { maxTests = 2e8, maxHits = 200 } = {}) {
@@ -176,19 +223,20 @@ export function findCrossings(rings, { maxTests = 2e8, maxHits = 200 } = {}) {
       test(i, j);
     }
     na = w; active[na++] = i;
-    if (tests > maxTests || hits.length >= maxHits) return { hits, finished: k === m - 1 };
+    if (tests > maxTests || hits.length >= maxHits) return { hits, finished: k === m - 1, tests };
   }
-  return { hits, finished: true };
+  return { hits, finished: true, tests };
 }
 
-/** Çokgen nesnesinin denetimi: yinelenen köşe, kesişme, değme, dışarıda kalan delik. Sorunları out'a yazar, veriyi değiştirmez. */
+/** Çokgen nesnesinin denetimi: yinelenen köşe, kesişme, değme, dışarıda kalan delik, iç içe aynı tür halka. Sorunları out'a yazar, veriyi değiştirmez. */
 export function checkRings(rings, out, place, feature) {
   const pts = rings.map((r) => r.points);
   pts.forEach((p, k) => {
     const d = duplicateVertices(p);
     if (d.length) out.warn('duplicate', t('{ring}. halkada {n} yinelenen köşe (ilki: köşe {v})', { ring: k + 1, n: d.length, v: d[0] + 1 }), place, feature);
   });
-  const { hits, finished } = findCrossings(pts);
+  const { hits, finished, tests } = findCrossings(pts, { maxTests: Math.min(2e8, out.work) });
+  out.work = Math.max(0, out.work - tests);
   for (const h of hits) {
     const v = { a: `${h.a[0] + 1}.${h.a[1] + 1}`, b: `${h.b[0] + 1}.${h.b[1] + 1}`, x: +h.x.toFixed(7), y: +h.y.toFixed(7) };
     if (h.kind === 'cross') out.warn('crossing', t('sınır kendini kesiyor: kenar {a} ile {b} (halka.köşe), yer {x}, {y}', v), place, feature);
@@ -196,25 +244,53 @@ export function checkRings(rings, out, place, feature) {
     else out.info('touch', t('sınır kendine değiyor: kenar {a} ile {b} (halka.köşe), yer {x}, {y}', v), place, feature);
   }
   if (!finished) out.warn('check-stopped', t('Kesişme denetimi bitirilemedi: çok fazla kenar ya da kesişme var'), place, feature);
-  rings.forEach((r, k) => {
-    if (!r.hole) return;
-    const outer = rings.find((q) => !q.hole && q.part === r.part);
-    let side = outer ? 0 : -1;
-    for (let i = 0; i < r.points.length && side === 0; i++) side = pointInRing(r.points[i], outer.points);
-    if (side === -1) out.warn('hole-outside', t('{ring}. halka (delik) dış sınırın dışında', { ring: k + 1 }), place, feature);
-  });
+  if (rings.length < 2) return;
+  const info = pts.map(ringInfo), parts = new Map(); // parça → { outer, holes } (halka sıraları)
+  rings.forEach((r, k) => { let q = parts.get(r.part); if (!q) parts.set(r.part, q = { outer: -1, holes: [] }); if (r.hole) q.holes.push(k); else if (q.outer < 0) q.outer = k; });
+  const inside = (a, b) => { out.work -= 1 + pts[b].length; return ringInside(info[a], info[b]); };
+  // Aynı türden iç içe halka: alan iki kez toplanır ya da düşülür. Deliğin içindeki ada olağandır.
+  const nested = (a, b) => out.warn('nested', t('{a}. halka {b}. halkanın içinde: alan iki kez sayılmış olabilir', { a: a + 1, b: b + 1 }), place, feature);
+  const pairs = (list, fn) => { // x aralığı örtüşen çiftler
+    const s = [...list].sort((a, b) => info[a].box[0] - info[b].box[0]);
+    let active = [];
+    for (const a of s) {
+      active = active.filter((b) => info[b].box[2] >= info[a].box[0]); out.work -= active.length;
+      for (const b of active) { if (out.work <= 0) return; if (info[a].box[1] <= info[b].box[3] && info[b].box[1] <= info[a].box[3]) { if (inside(a, b)) fn(a, b); else if (inside(b, a)) fn(b, a); } }
+      active.push(a);
+    }
+  };
+  for (const { outer, holes } of parts.values()) {
+    for (const k of holes) if (out.work > 0 && (outer < 0 || !inside(k, outer))) out.warn('hole-outside', t('{ring}. halka (delik) dış sınırın dışında', { ring: k + 1 }), place, feature);
+    pairs(holes, nested);
+  }
+  pairs([...parts.values()].map((q) => q.outer).filter((k) => k >= 0), (a, b) => { if (!parts.get(rings[b].part).holes.some((h) => inside(a, h))) nested(a, b); });
+  if (out.work <= 0 && finished) out.warn('check-stopped', t('Kesişme denetimi bitirilemedi: çok fazla kenar ya da kesişme var'), place, feature);
 }
 
 /** Coğrafi aralık ve eksen sırası denetimi: sistemi değiştirmez, yalnız uyarır */
 export function checkRange(out, sys) {
   if (!sys) return;
   const each = (f, fn) => { for (const r of f.rings || []) for (const p of r.points) fn(p); for (const l of f.lines || []) for (const p of l) fn(p); for (const p of f.points || []) fn(p); };
+  const B = TURKEY_BOX, inTurkey = (lon, lat) => lon >= B.minLon && lon <= B.maxLon && lat >= B.minLat && lat <= B.maxLat;
+  // Sistemin beklenen enlemleri: TUREF Türkiye'nin, ED50 Avrupa'nın datumudur; WGS84 dilimleri kuzey yarımküre içindir
+  const lats = { TUREF: [B.minLat - 2, B.maxLat + 2], ED50: [20, 84], WGS84: [0, 84] }[sys.datum];
+  const usual = (p) => { // birim (mm, km), dilim ya da sistem yanlışı: dilimin 1°'den çok dışı
+    const [lat, lon] = toGeodetic(sys, p[0], p[1]);
+    return Number.isFinite(lat) && (sys.kind !== 'tm' || (Math.abs(lon - sys.cm) <= sys.width / 2 + 1 && lat >= lats[0] && lat <= lats[1]));
+  };
   out.res.features.forEach((f, i) => {
-    let bad = null, swap = false;
+    let bad = null, swap = false, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     each(f, (p) => {
+      if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1];
       if (sys.kind === 'geographic') { if (!bad && !(Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)) bad = p; }
-      else if (sys.kind === 'tm' && p[0] > 3e6 && p[1] < 1.2e6 && !sys.prefixed) swap = true;
+      else if (sys.kind === 'tm' && (sys.prefixed ? p[0] < 5e6 && p[1] > 8e6 : p[0] > 3e6 && p[1] < 1.2e6)) swap = true;
     });
+    if (sys.kind === 'geographic') {
+      if (!bad && inTurkey(y0, x0) && inTurkey(y1, x1) && !(inTurkey(x0, y0) && inTurkey(x1, y1))) out.warn('axis', t('Eksen sırası ters olabilir: değerler, önce enlemi yazılmış Türkiye koordinatlarına benziyor'), f.place, i);
+    } else if (!swap) {
+      const p = [[x0, y0], [x1, y1]].find((q) => !usual(q));
+      if (p) out.warn('range', t('koordinat bildirilen sistemin olağan alanının dışında ({x}, {y}): sistem, dilim ya da birim (metre olmalı) yanlış olabilir', { x: p[0], y: p[1] }), f.place, i);
+    }
     if (bad) out.warn('range', t('koordinat derece aralığında değil ({x}, {y}): bildirilen sistem yanlış olabilir', { x: bad[0], y: bad[1] }), f.place, i);
     if (swap) out.warn('axis', t('Eksen sırası ters: önce yukarı değer (ya da enlem) yazılmış'), f.place, i);
   });

@@ -88,7 +88,7 @@ function kruger(el) {
   krugerCache.set(el, k);
   return k;
 }
-/** Merkez meridyenden en büyük açıklık (°): bunun ötesinde sonuç NaN (seri orada denenmedi) */
+/** Merkez meridyenden en büyük açıklık (°): bunun ötesinde iki yönde de sonuç NaN (seri orada denenmedi) */
 export const TM_MAX_DLON = 40;
 const wrap180 = (d) => (d > 180 || d < -180 ? d - 360 * Math.round(d / 360) : d);
 
@@ -130,6 +130,7 @@ export function transverseMercator(el, { cm, k0 = 1, fe = 500000, fn = 0 }) {
     }
     const sh = Math.sinh(y0), cx = Math.cos(x0);
     const tp = Math.sin(x0) / Math.sqrt(sh * sh + cx * cx), l = Math.atan2(sh, cx); // [K] 18
+    if (!(Math.abs(l) / D <= TM_MAX_DLON + 1e-9)) return [NaN, NaN];
     let tau = tp;
     for (let i = 0; i < 6; i++) { // Newton [K] 19-21
       const ti = conformal(tau);
@@ -166,7 +167,8 @@ export const WEB_HALF = Math.PI * RW;
 /** Web Mercator [E]: WGS84 enlemi küre formülüne konur; açı ve alan korumaz, ölçü almaya uygun değildir */
 export const webMercator = freeze({
   forward: (lat, lon) => (Math.abs(lat) < 90 ? [RW * lon * D, RW * Math.asinh(Math.tan(lat * D))] : [NaN, NaN]),
-  inverse: (x, y) => [Math.atan(Math.sinh(y / RW)) / D, x / RW / D],
+  /** Karo dünyasının dışındaki doğu değeri ve kutba taşan kuzey değeri (yanlış birim) NaN verir */
+  inverse: (x, y) => { const lat = Math.atan(Math.sinh(y / RW)) / D; return Math.abs(x) <= WEB_HALF * (1 + 1e-9) && Math.abs(lat) < 90 ? [lat, x / RW / D] : [NaN, NaN]; },
   /** Doğu-batı ve kuzey-güney ölçekleri farklıdır: secφ·a/N ve secφ·a/M; scale = geometrik ortalamaları */
   factors: (lat) => {
     const { M, N } = curvature(ELLIPSOIDS.WGS84, lat), sec = 1 / Math.cos(lat * D);
@@ -195,8 +197,8 @@ export const UTM_MERIDIANS = freeze([27, 33, 39, 45]);
 const DATUM_EL = { TUREF: ELLIPSOIDS.GRS80, WGS84: ELLIPSOIDS.WGS84, ED50: ELLIPSOIDS.INTL1924 };
 
 /**
- * EPSG kodları kayıttan DEĞİL bellekten yazıldı (bu bilgisayarda EPSG veri kümesi yok). Kodu güvenle bilinmeyen sistemde
- * epsg null: TUREF 6° (iki biçim), ED50 ve WGS84 6° dilim numaralı.
+ * EPSG kodları 2026-12-28'de epsg.io ile karşılaştırıldı: karşılaştırma 39 kod bildiriyor, hepsi aynı. (Listede 40 kod var;
+ * sayılmayan kodun hangisi olduğu bildirilmedi.) Kodu bilinmeyen sistemde epsg null: TUREF 6° (iki biçim), ED50 ve WGS84 6° dilim numaralı.
  */
 const LIST = [];
 const add = (id, name, datum, kind, epsg, extra = {}) => LIST.push(freeze({ id, name, datum, kind, epsg, ellipsoid: DATUM_EL[datum], ...extra }));
@@ -241,17 +243,20 @@ export function projectionOf(crs) {
   if (!p) { p = transverseMercator(s.ellipsoid, s); projCache.set(s.id, p); }
   return p;
 }
-/** [x, y] → [enlem, boylam] (sistemin kendi datumunda); tanınmayan sistemde [NaN, NaN] */
+const onEarth = (lat, lon) => Math.abs(lat) <= 90 && Math.abs(lon) <= 360;
+/** [x, y] → [enlem, boylam] (sistemin kendi datumunda); tanınmayan sistemde ve derece olamayacak değerde [NaN, NaN] */
 export function toGeodetic(crs, x, y) {
   const s = crsOf(crs);
   if (!s) return [NaN, NaN];
-  return s.kind === 'geographic' ? [y, x] : projectionOf(s).inverse(x, y);
+  if (s.kind === 'geographic') return onEarth(y, x) ? [y, x] : [NaN, NaN];
+  return projectionOf(s).inverse(x, y);
 }
-/** Enlem, boylam (sistemin kendi datumunda) → [x, y]; tanınmayan sistemde [NaN, NaN] */
+/** Enlem, boylam (sistemin kendi datumunda) → [x, y]; tanınmayan sistemde ve derece olamayacak değerde [NaN, NaN] */
 export function fromGeodetic(crs, lat, lon) {
   const s = crsOf(crs);
   if (!s) return [NaN, NaN];
-  return s.kind === 'geographic' ? [lon, lat] : projectionOf(s).forward(lat, lon);
+  if (s.kind === 'geographic') return onEarth(lat, lon) ? [lon, lat] : [NaN, NaN];
+  return projectionOf(s).forward(lat, lon);
 }
 
 // ------------------------------------------------------------------ sistem tahmini

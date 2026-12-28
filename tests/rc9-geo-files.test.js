@@ -157,7 +157,8 @@ test('SHP + DBF + PRJ: delikli ve çok parçalı çokgen, Türkçe öznitelik', 
   assert.deepEqual({ ...r.features[0].props }, { ILCE: 'Şişli', PARSELNUMA: 12, ALAN: 100.25, TARIH: '2026-12-28', VAR: true, NOT: null });
   const p = r.features[1].props;
   assert.equal(p.ILCE, 'Çankaya', 'boş kayıttan sonra satır eşleşmesi kaymaz'); assert.equal(p.ALAN, 1.5); assert.equal(p.TARIH, null); assert.equal(p.VAR, false);
-  assert.deepEqual(codes(r).sort(), ['deleted', 'empty', 'field-type']); has(r, 'deleted', /kayıt 3/);
+  // örnek koordinatlar (0-30 m) TM33'ün olağan alanında değil: iki nesne de uyarı alır
+  assert.deepEqual(codes(r).sort(), ['deleted', 'empty', 'field-type', 'range', 'range']); has(r, 'deleted', /kayıt 3/);
 });
 test('SHP: nokta, çoklu nokta, çizgi, Z türleri', () => {
   const pt = readShapefile({ shp: shpFile(11, [Buffer.concat([i32(11), f64(1, 2, 3, 0)])]) });

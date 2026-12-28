@@ -6,7 +6,7 @@ import { t } from '../i18n.js';
 import { dict } from '../safeobj.js';
 import { crsOf } from './crs.js';
 import { crsFromPrj } from './wkt.js';
-import { GEO_LIMITS, makeResult, tooBig, recordPlace, nameOf, closeRing, checkRings, checkRange, signedArea, pointInRing } from './common.js';
+import { GEO_LIMITS, makeResult, tooBig, tooMany, recordPlace, nameOf, closeRing, checkRings, checkRange, signedArea, ringInfo, ringInside } from './common.js';
 
 const bytesOf = (b) => (b == null ? null : b instanceof Uint8Array ? b : new Uint8Array(b));
 const viewOf = (u8) => new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -41,7 +41,7 @@ const isUtf8 = (b) => { try { new TextDecoder('utf-8', { fatal: true }).decode(b
  * @param {{cpg?: string, encoding?: string}} o encoding: kullanıcının seçtiği kod sayfası (CPG ve LDID'den önce gelir)
  * @returns {{fields: {name, type, length, decimals}[], rows: object[], deleted: boolean[], encoding, problems: {level, code, message}[], ok: boolean}}
  */
-export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIMITS.maxBytes } = {}) {
+export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIMITS.maxBytes, maxCells = GEO_LIMITS.maxCells } = {}) {
   const u8 = bytesOf(input), out = makeResult(), T = { fields: [], rows: [], deleted: [], encoding: null, ok: false, problems: out.res.problems };
   const fail = (code, message) => { T.fields = []; T.rows = []; T.deleted = []; out.error(code, message, 'DBF'); return T; };
   const damaged = (pos) => fail('dbf', t('dosya bozuk ya da eksik (bayt {pos})', { pos }));
@@ -59,8 +59,9 @@ export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIM
   const width = () => raw.reduce((s, f) => s + f.length, 1);
   // Uzun metin alanı: bazı yazıcılar uzunluğun üst baytını ondalık alanına koyar
   if (width() !== recLen) for (const f of raw) if (f.type === 'C') { f.length += f.decimals * 256; f.decimals = 0; }
-  if (width() !== recLen) return damaged(10);
+  if (width() !== recLen || raw.some((f) => f.length === 0)) return damaged(10);
   if (headLen + count * recLen > u8.length) return damaged(u8.length);
+  if (count * raw.length > maxCells) return fail('size', tooMany(maxCells));
 
   const body = u8.subarray(headLen, headLen + count * recLen);
   let cp = codepage(encoding) || codepage(cpg) || codepage(LDID[ldid]);
@@ -72,7 +73,7 @@ export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIM
   T.encoding = cp.name;
   const text = (b) => { let e = b.length; while (e > 0 && (b[e - 1] === 32 || b[e - 1] === 0)) e--; const c = b.subarray(0, e); return isAscii(c) ? String.fromCharCode(...c) : cp.decode(c); };
   const used = new Set(), skipped = [], badNumbers = new Set();
-  let broken = 0;
+  let broken = 0, icelandic = 0;
   T.fields = raw.map((f, i) => {
     let name = text(f.bytes).trim() || `F${i + 1}`;
     while (used.has(name)) name += '_';
@@ -80,11 +81,12 @@ export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIM
     if (!'CNFDLI'.includes(f.type)) skipped.push(`${name} (${f.type})`);
     return { name, type: f.type, length: f.length, decimals: f.decimals };
   });
+  const west = cp.name === 'windows-1252'; // 1254 ile yalnız altı harfte ayrılır: Ğ İ Ş ğ ı ş yerine Ð Ý Þ ð ý þ çıkar
   const value = (f, b, q) => {
     if (f.type === 'I') return f.length === 4 ? viewOf(body).getInt32(q, true) : null;
     if (!'CNFDL'.includes(f.type)) return null;
     const s = text(b);
-    if (f.type === 'C') { if (s.includes('�')) broken++; return s.trimEnd(); }
+    if (f.type === 'C') { if (s.includes('�')) broken++; else if (west && /[ÐÝÞðýþ]/.test(s)) icelandic++; return s.trimEnd(); }
     const v = s.trim();
     if (!v || v[0] === '*') return null;
     if (f.type === 'L') return /^[TtYy]$/.test(v) ? true : /^[FfNn]$/.test(v) ? false : null;
@@ -104,6 +106,7 @@ export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIM
   if (skipped.length) out.warn('field-type', t('desteklenmeyen alan türü, değerler boş bırakıldı: {list}', { list: skipped.join(', ') }), 'DBF');
   if (badNumbers.size) out.warn('number', t('sayı alanında sayı olmayan değer var: {list}', { list: [...badNumbers].join(', ') }), 'DBF');
   if (broken) out.warn('characters', t('{n} metin değerinde çözülemeyen karakter var ({name})', { n: broken, name: cp.name }), 'DBF');
+  if (icelandic) out.warn('codepage', t('{n} metin değerinde Ð Ý Þ ð ý þ harfleri var: kod sayfası {name} yazıyor ama veri Türkçeyse doğrusu windows-1254 olabilir', { n: icelandic, name: cp.name }), 'DBF');
   T.ok = true;
   return T;
 }
@@ -111,28 +114,50 @@ export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIM
 // ------------------------------------------------------------------ SHP
 
 const KIND = { 1: 'point', 3: 'line', 5: 'polygon', 8: 'multipoint' };
-const boxOf = (p) => p.reduce((b, q) => [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]);
 
-/** Halkaları dış sınır ve delik olarak ayırır (yön: ESRI kuralı; delik, içinde kaldığı en küçük dış halkaya bağlanır) */
+/**
+ * Halkaları dış sınır ve delik olarak ayırır (yön: ESRI kuralı; delik, içinde kaldığı en küçük dış halkaya bağlanır). Kurala
+ * göre açıkta delik kalıyor, bütün yönler ters sayılınca kalmıyorsa dosyanın yönleri terstir. Dönüş: halkalar; çok iş varsa null.
+ */
 function groupRings(list, out, place, feature) {
-  const all = list.map((points) => ({ points, area: signedArea(points), box: boxOf(points), holes: [] }));
-  const outer = all.filter((r) => all.length === 1 || r.area <= 0);
-  let odd = all.length === 1 && all[0].area > 0;
-  for (const r of all) {
-    if (outer.includes(r)) continue;
-    let best = null;
-    for (const o of outer) {
-      if (o.area > 0 || (best && Math.abs(o.area) >= Math.abs(best.area))) continue;
-      if (r.box[0] < o.box[0] || r.box[1] < o.box[1] || r.box[2] > o.box[2] || r.box[3] > o.box[3]) continue;
-      let side = 0;
-      for (let i = 0; i < r.points.length && side === 0; i++) side = pointInRing(r.points[i], o.points);
-      if (side >= 0) best = o;
+  const all = list.map((points) => ({ ...ringInfo(points), sign: Math.sign(signedArea(points)), holes: [] }));
+  let work = 0;
+  // sg: dış halkanın alan işareti. Soldan sağa süpürme: yalnız x aralığı örtüşen dış halkalar denenir
+  const nest = (sg) => {
+    const outer = [], owner = new Map(), stray = [];
+    let active = [];
+    for (const r of all) if (r.sign !== -sg) outer.push(r);
+    const holes = all.filter((r) => r.sign === -sg).sort((a, b) => a.box[2] - b.box[2]), left = [...outer].sort((a, b) => b.box[2] - a.box[2]);
+    // sağdan sola: sağ kenarı deliğin sağından geride kalmayan dış halkalar etkindir; sol kenarı deliğin sağını geçen elenir
+    for (let k = holes.length - 1, q = 0; k >= 0; k--) {
+      const h = holes[k], tol = 1e-6 * Math.max(1, Math.abs(h.box[2]) * 1e-6);
+      while (q < left.length && left[q].box[2] >= h.box[2] - tol) active.push(left[q++]);
+      active = active.filter((o) => o.box[0] <= h.box[2]);
+      let best = null;
+      work += active.length;
+      for (const o of active) {
+        if (best && o.area >= best.area) continue;
+        if (o.box[1] > h.box[3] || o.box[3] < h.box[1]) continue;
+        work += o.points.length;
+        if (ringInside(h, o)) best = o;
+      }
+      if (work > MAX_NEST) return null;
+      if (best) owner.set(h, best); else stray.push(h);
     }
-    if (best) best.holes.push(r); else { outer.push(r); odd = true; }
+    return { outer, owner, stray };
+  };
+  let g = nest(-1);
+  if (g?.stray.length) {
+    const flipped = nest(1);
+    if (flipped && !flipped.stray.length) { g = flipped; out.warn('ring-direction', t('halka yönleri SHP kuralının tersi; dış sınır ve delikler iç içeliğe göre ayrıldı'), place, feature); }
+    else out.warn('ring-direction', t('halka yönü SHP kuralına uymuyor; dış sınır sayıldı'), place, feature);
   }
-  if (odd) out.warn('ring-direction', t('halka yönü SHP kuralına uymuyor; dış sınır sayıldı'), place, feature);
-  return outer.flatMap((o, part) => [{ points: o.points, hole: false, part }, ...o.holes.map((h) => ({ points: h.points, hole: true, part }))]);
+  if (!g) return null;
+  for (const r of all) g.owner.get(r)?.holes.push(r); // dosyadaki sıra
+  return all.filter((r) => !g.owner.has(r)).flatMap((o, part) => [{ points: o.points, hole: false, part }, ...o.holes.map((h) => ({ points: h.points, hole: true, part }))]);
 }
+/** Bir kaydın halkalarını iç içe yerleştirmede en çok karşılaştırma */
+const MAX_NEST = 2e8;
 
 /**
  * @param {{shp: Uint8Array | ArrayBuffer, dbf?: Uint8Array | ArrayBuffer | null, prj?: string | Uint8Array | null, cpg?: string | Uint8Array | null}} files
@@ -162,6 +187,7 @@ export function readShapefile({ shp, dbf = null, prj = null, cpg = null } = {}, 
   }
 
   const stated = dv.getInt32(24, false) * 2;
+  if (stated < 100) return out.fail('truncated', t('dosya bozuk ya da eksik (bayt {pos})', { pos: 24 }), 'SHP');
   const end = Math.min(stated, u8.length);
   let pos = 100, rec = 0, stop = null;
   while (pos < end) {
@@ -171,8 +197,9 @@ export function readShapefile({ shp, dbf = null, prj = null, cpg = null } = {}, 
     if (len < 4 || at + len > end) { stop = pos; break; }
     pos = at + len;
     const st = dv.getInt32(at, true), row = table?.rows[rec - 1], props = row || dict(null);
+    const mark = out.res.problems.length; // nesne düşerse bu kaydın sorunları nesnesiz kalır
     if (st === 0) { out.info('empty', t('geometrisi yok'), place); continue; }
-    const bad = () => out.error('geometry', t('geometri okunamadı ({type}); atlandı', { type: st }), place);
+    const bad = () => { out.unlink(mark); out.error('geometry', t('geometri okunamadı ({type}); atlandı', { type: st }), place); };
     if (st !== type) { bad(); continue; }
     if (table?.deleted[rec - 1]) out.warn('deleted', t('DBF satırı silinmiş olarak işaretli'), place, features.length);
     const add = (kindOf, data) => features.push({ type: kindOf, ...data, props, name: nameOf(props), place });
@@ -206,11 +233,14 @@ export function readShapefile({ shp, dbf = null, prj = null, cpg = null } = {}, 
     if (!fine || (kind === 'line' && parts.some((q) => q.length < 2))) { bad(); continue; }
     if (kind === 'line') { add('line', { lines: parts }); continue; }
     const rings = parts.map((q) => closeRing(q, out, place, features.length)).filter(Boolean);
-    if (rings.length) add('polygon', { rings: groupRings(rings, out, place, features.length) });
+    const grouped = rings.length ? groupRings(rings, out, place, features.length) : [];
+    if (!grouped) out.error('size', tooMany(MAX_NEST), place);
+    if (grouped?.length) add('polygon', { rings: grouped }); else out.unlink(mark);
   }
   if (stop !== null || stated > u8.length) out.error('truncated', t('dosya bozuk ya da eksik (bayt {pos}); buraya kadar {n} nesne okundu', { pos: stop ?? u8.length, n: features.length }), `SHP, ${recordPlace(rec)}`);
   else {
-    if (stated < u8.length) out.warn('extra', t('dosya sonunda başlıkta sayılmayan {n} bayt var; okunmadı', { n: u8.length - stated }), 'SHP');
+    // 12 bayt en küçük kayıttır: o kadar artık, okunmayan nesne olabilir
+    if (stated < u8.length) out[u8.length - stated < 12 ? 'warn' : 'error']('extra', t('dosya sonunda başlıkta sayılmayan {n} bayt var; okunmadı', { n: u8.length - stated }), 'SHP');
     if (table && table.rows.length !== rec) out.error('count', t('DBF satır sayısı ({rows}) SHP kayıt sayısıyla ({records}) aynı değil: öznitelikler yanlış nesneye bağlanmış olabilir', { rows: table.rows.length, records: rec }));
   }
   if (check) features.forEach((f, i) => { if (f.rings) checkRings(f.rings, out, f.place, i); });

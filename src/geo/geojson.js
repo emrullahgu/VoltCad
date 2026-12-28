@@ -3,18 +3,18 @@
 import { t } from '../i18n.js';
 import { dict } from '../safeobj.js';
 import { crsFromEpsg, crsOf } from './crs.js';
-import { GEO_LIMITS, makeResult, tooBig, placer, nameOf, objectPlace, decodeText, closeRing, checkRings, checkRange } from './common.js';
+import { GEO_LIMITS, makeResult, tooBig, tooMany, typeName, placer, nameOf, objectPlace, decodeText, closeRing, checkRings, checkRange } from './common.js';
 
-/** Ayraç derinliği (dizgiler atlanır); sınır aşılırsa yeri, aşılmazsa −1. JSON.parse'tan önce çalışır */
-function tooDeepAt(s, max) {
-  let depth = 0;
+/** Ayraç derinliği ve sayısı (dizgiler atlanır): { deep: derinliğin aşıldığı yer ya da −1, items }. JSON.parse'tan önce çalışır */
+function scanBrackets(s, max) {
+  let depth = 0, items = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     if (c === 34) { for (i++; i < s.length && s.charCodeAt(i) !== 34; i++) if (s.charCodeAt(i) === 92) i++; }
-    else if (c === 91 || c === 123) { if (++depth > max) return i; }
+    else if (c === 91 || c === 123) { items++; if (++depth > max) return { deep: i, items }; }
     else if (c === 93 || c === 125) depth--;
   }
-  return -1;
+  return { deep: -1, items };
 }
 // JSON simgesi (RFC 8259): ayraç | dizgi | sayı ya da sözcük
 const TOKEN = /([[\]{},:])|("[^"\\\u0000-\u001f]*(?:\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})[^"\\\u0000-\u001f]*)*")|(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/y;
@@ -52,15 +52,16 @@ function readCrs(root) {
 
 /**
  * @param {string | Uint8Array | ArrayBuffer} input
- * @param {{maxBytes?: number, maxDepth?: number, check?: boolean}} o check false: halka denetimi (kesişme, yinelenen köşe) yapılmaz
+ * @param {{maxBytes?: number, maxDepth?: number, maxItems?: number, check?: boolean}} o check false: halka denetimi (kesişme, yinelenen köşe) yapılmaz
  */
-export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = GEO_LIMITS.maxDepth, check = true } = {}) {
+export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = GEO_LIMITS.maxDepth, maxItems = GEO_LIMITS.maxItems, check = true } = {}) {
   const out = makeResult(), size = typeof input === 'string' ? input.length : input.byteLength;
   if (size > maxBytes) return out.fail('size', tooBig(size, maxBytes));
   const { text, problem } = decodeText(input);
   if (problem) return out.fail('encoding', problem);
-  const at = placer(text), deep = tooDeepAt(text, maxDepth);
+  const at = placer(text), { deep, items } = scanBrackets(text, maxDepth);
   if (deep >= 0) return out.fail('depth', t('İç içelik sınırı aşıldı (en çok {max})', { max: maxDepth }), at(deep));
+  if (items > maxItems) return out.fail('size', tooMany(maxItems));
   let root;
   try { root = JSON.parse(text); } catch {
     return out.fail('syntax', t('Dosya bozuk ya da eksik; içerik okunamadı'), at(jsonErrorAt(text)));
@@ -77,7 +78,7 @@ export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = 
   const { features } = out.res;
   const addGeometry = (g, props, name, place) => {
     if (g === null) { out.info('empty', t('geometrisi yok'), place); return; }
-    const bad = () => out.error('geometry', t('geometri okunamadı ({type}); atlandı', { type: String(g?.type ?? '?').slice(0, 40) }), place);
+    const bad = () => out.error('geometry', t('geometri okunamadı ({type}); atlandı', { type: typeName(g?.type) }), place);
     const add = (type, data) => { features.push({ type, ...data, props, name, place }); };
     const x = g?.coordinates;
     switch (g?.type) {
@@ -88,16 +89,19 @@ export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = 
       case 'Polygon': case 'MultiPolygon': {
         const polys = g.type === 'Polygon' ? [x] : x;
         if (!list(polys, (p) => list(p, line))) return bad();
-        const rings = [], fi = features.length;
-        polys.forEach((p, part) => p.forEach((r, k) => {
-          const points = closeRing(r.map(pt), out, place, fi);
-          if (points) rings.push({ points, hole: k > 0, part });
-        }));
-        if (!rings.some((r) => !r.hole)) { out.error('geometry', t('dış sınırı olmayan çokgen atlandı'), place); return; }
+        const rings = [], fi = features.length, mark = out.res.problems.length;
+        polys.forEach((p, part) => {
+          const closed = p.map((r) => closeRing(r.map(pt), out, place, fi));
+          // Dış sınırı düşen parçanın delikleri de düşer: yoksa başka parçanın alanından çıkarılırdı
+          if (!closed[0]) { out.error('geometry', t('dış sınırı olmayan çokgen atlandı'), place, fi); return; }
+          closed.forEach((points, k) => { if (points) rings.push({ points, hole: k > 0, part }); });
+        });
+        if (!rings.length) { out.unlink(mark); return; }
         return add('polygon', { rings });
       }
       case 'GeometryCollection':
         if (!Array.isArray(g.geometries)) return bad();
+        if (!g.geometries.length) out.info('empty', t('geometrisi yok'), place);
         for (const q of g.geometries) addGeometry(q, props, name, place);
         return;
       default: bad();
@@ -105,7 +109,7 @@ export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = 
   };
   const addFeature = (f, i) => {
     const place = objectPlace(i + 1);
-    if (f?.type !== 'Feature') { out.error('format', t('geometri okunamadı ({type}); atlandı', { type: String(f?.type ?? '?').slice(0, 40) }), place); return; }
+    if (f?.type !== 'Feature') { out.error('format', t('geometri okunamadı ({type}); atlandı', { type: typeName(f?.type) }), place); return; }
     const props = dict(f.properties);
     addGeometry(f.geometry ?? null, props, nameOf(props), place);
   };

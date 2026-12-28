@@ -4,10 +4,13 @@
 import { t } from '../i18n.js';
 import { SYSTEMS, ELLIPSOIDS, crsOf } from './crs.js';
 
+/** En uzun WKT (karakter): gerçek PRJ birkaç yüz karakterdir; uzun dizgide düzenli ifade yığını taşar */
+const MAX_WKT = 20000;
 /** WKT → { key, args } ağacı; okunamazsa null */
 export function parseWkt(s) {
   const re = /\s*(?:"((?:[^"]|"")*)"|([A-Za-z_]\w*)|([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)|([[\](),]))/y;
   const toks = [];
+  if (s.length > MAX_WKT) return null;
   s = s.trim();
   while (re.lastIndex < s.length) {
     const m = re.exec(s);

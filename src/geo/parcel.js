@@ -31,6 +31,7 @@ export function ellipsoidRingArea(crs, p) {
   if (!s || p.length < 3) return NaN;
   const el = s.ellipsoid, tm = s.kind === 'tm' ? projectionOf(s) : null;
   const pts = s.kind === 'webmercator' ? p.map((q) => toGeodetic(s, q[0], q[1]).reverse()) : p;
+  if (!tm && !pts.every((q) => Number.isFinite(toGeodetic(s.datum, q[0], q[1])[0]))) return NaN; // derece olamayacak değer
   const first = toGeodetic(tm ? s : s.datum, pts[0][0], pts[0][1]), S0 = zoneArea(el, first[0] * D);
   let sum = 0;
   for (let i = 0; i < pts.length; i++) {
