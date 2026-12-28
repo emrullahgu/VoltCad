@@ -503,7 +503,7 @@ function view({ sel = [], notes = [] }, leave) {
 /** Hacim sonucunun satırları: [metin, öznitelik] */
 function volumeLines(A, B, r) {
   if (!Number.isFinite(r.cut) || !Number.isFinite(r.fill)) return [[`${kararMetni(null)}: ${Number.isFinite(r.area) ? t('iki yüzey bu alanda üst üste gelmiyor') : t('sınır çizgisi kullanılamadı')}`, { style: SEV.null }]];
-  const L = [[t('Kazı {k} m³ · dolgu {d} m³ · fark {n} m³ · karşılaştırılamayan alan {a} m²', { k: num(r.cut, 1), d: num(r.fill, 1), n: num(r.net, 1), a: num(r.uncovered, 1) }), { style: 'font-weight:700' }],
+  const L = [[t('Kazı {k} m³ · dolgu {d} m³ · fark {n} m³ · karşılaştırılamayan alan {a} m²', { k: num(r.cut, 1), d: num(r.fill, 1), n: num(r.net, 1), a: num(r.uncovered, r.uncovered > 0 && r.uncovered < 1 ? 2 : 1) }), { style: 'font-weight:700' }],
     [t('Fark = dolgu − kazı. Karşılaştırılan plan alanı {a} m². Sıkışma çarpanı uygulanmadı', { a: num(r.area, 1) }), { class: 'muted', style: SMALL }]];
   if (r.uncovered > 0) L.push([t('Hacim kısmidir: karşılaştırılamayan alan hesaba girmedi'), { style: WARN }]);
   for (const s of [A, B]) if (s.state !== true) L.push([`${kararMetni(null)}: ${s.T.name}: ${stateText(s)}`, { style: SEV.null }]);

@@ -1,4 +1,7 @@
 {
+  " — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)": " — 確認不可: 図面のストリング配線は古い配置のもので、配置後に入力が変更されています (GESYERLES で配置し直してください)",
+  "GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin": "GESDCのケーブル損失は確定値ではありません: 図面のストリング配線は古い配置のものです。GESDCの長さで求めた{v} %を暫定的に使用しました — GESYERLES で配置し直してください",
+  "GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı": "GESDCのケーブル損失は確定値ではありません: ケーブル経路の {gap} m が地形データの外にあります。GESDCの長さで求めた{v} %を暫定的に使用しました",
   "Arazi yüzeyi bulunamadı: {ad}. GESARAZI ile yeniden seçin; düz zemin hesabı yapılmadı": "地形面が見つかりません: {ad}。GESARAZI で選び直してください。平地としての計算は行っていません",
   "Arazi yüzeyi kullanılamıyor: {ad} — {liste}. GESARAZI ile düzeltin; düz zemin hesabı yapılmadı": "地形面を使用できません: {ad} — {liste}。GESARAZI で修正してください。平地としての計算は行っていません",
   "Arazi yüzeyi: {uyari}": "地形面: {uyari}",

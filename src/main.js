@@ -40,7 +40,7 @@ import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { numLang, installNumberInput, boxMax } from './ui/numinput.js';
 import { installSteadyClick } from './ui/keepfocus.js';
-import { raiseToast, watchToast } from './ui/toasttop.js';
+import { raiseToast, watchToast, putToast } from './ui/toasttop.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad } from './vcadfile.js';
 import { fileHead, failAdvice, unsupportedAdvice } from './help/openerror.js';
@@ -897,8 +897,8 @@ window.addEventListener('beforeunload', (e) => { if (anyDirty() && !desktop) { e
 let toastTimer = 0;
 function toast(msg, err = false) {
   const t = $('#toast');
-  t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on'); raiseToast(t);
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), Math.max(err ? 6000 : 3500, Math.min(12000, String(msg).length * 60))); // uzun ileti (kayıt yolu + kayıplar) okunabilsin
+  const ms = putToast(t, msg, err); t.classList.add('on'); raiseToast(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
 }
 
 // ---------- Diyaloglar ----------
@@ -1157,8 +1157,8 @@ async function publishLayouts() {
     const pages = ls.map((L) => layoutPage(doc, L, { base: { mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw } })); // PAGESETUP varsa o
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-    toast(t('{length} sayfalık PDF hazır', { length: ls.length })); if (lost) toast(lost, true);
-    pages.forEach((p, i) => { if (p.note === 'sheet-clipped') toast(`${ls[i].name}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`, true); });
+    const cut = ls.filter((_, i) => pages[i].clipped).map((L) => L.name), warns = [lost, cut.length ? `${cut.join(', ')}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}` : ''].filter(Boolean);
+    toast([t('{length} sayfalık PDF hazır', { length: ls.length }), ...warns].join('\n'), warns.length > 0);
   } catch (err) { console.error(err); toast(t('Paftalar PDF olarak yazılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
 app.publish = publishLayouts;

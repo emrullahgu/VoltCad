@@ -108,7 +108,7 @@ Arazi arkaya doğru yükseldiği için sıralar düz zemindekinden sık durabili
 - **En uzun üçgen kenarı:** bundan uzun kenarlı üçgen arazi verisi sayılmaz; girintilerin ve boşlukların üstü örtülmez. "Öneriyi al" ortanca kenarın 5 katını yazar; çizimde denetleyin.
 - **Kot belirsizliği (±):** ölçüm noktasındaki hata. Büyük Ölçekli Harita ve Harita Bilgileri Üretim Yönetmeliği'nin (Resmî Gazete 26.06.2018, 30460 mükerrer) 91 ve 93. maddelerine göre hata sınırı 1/1000 haritada 29 cm, 1/5000 haritada 89 cm'dir. Ayak boyu ve alt kenar açıklığı bu payla denetlenir. Eğriler arasında kalan yerin hatası daha büyük olabilir.
 - **Kotu 0 olan nesneler:** program karar vermez, sorar. Kotu gerçekten 0 mı, bilinmiyor mu?
-- **Aynı yerde farklı kot, kesişen hatlar, üst üste yüzler, aykırı noktalar:** yerleri listelenir, "Çizimde seç" ile gösterilir. Karar verilene ya da çizim düzeltilene kadar yüzey onaylı sayılmaz.
+- **Aynı yerde farklı kot, kesişen hatlar, üst üste yüzler (1 cm'den derin), aykırı noktalar:** yerleri listelenir, "Çizimde seç" ile gösterilir. Karar verilene ya da çizim düzeltilene kadar yüzey onaylı sayılmaz.
 
 **Durum satırı**
 
@@ -145,7 +145,7 @@ Bir yüzeyi birden çok yerleşim kullanabilir. Yüzeyin adını değiştirmek s
 | Sıra ekseni eğimi | masa bu sınırda tutulur, kalan farkı ayaklar alır |
 | Ayak boyu | her ayak, en az ve en çok; kot belirsizliği payıyla |
 | Alt kenar açıklığı | masanın altındaki en yüksek zemin |
-| Basamak ve kırılma | yan yana iki masa arasında; istenirse kapatılır ve raporda denetimin yapılmadığı yazılır |
+| Basamak ve kırılma | yan yana iki masa arasında; sınırı boşsa tek duran masa da kontrol edilemedi olur; istenirse kapatılır ve raporda denetimin yapılmadığı yazılır |
 | Arazi yüzeyi | onay bekliyorsa bütün masalar kontrol edilemedi |
 
 Bir masanın tek denetimi bile sağlanmıyorsa masa **uygun değil**, bilinmeyeni varsa **kontrol edilemedi**, hepsi sağlanıyorsa **uygun** olur. Çizimde uygun olmayan masanın çerçevesi kırmızı, kontrol edilemeyeninki turuncudur. Modüllerin rengi sonucu değil, bağlı oldukları eviriciyi gösterir. Nedenin yanındaki "Çizimde göster" o masaları seçer.
@@ -154,7 +154,7 @@ Bir masanın tek denetimi bile sağlanmıyorsa masa **uygun değil**, bilinmeyen
 
 **Sıra adımı.** Gölgesiz ölçüt, seçilen saatlerde öndeki bütün sıraların gerçek kotlarıyla aranır. Arkaya doğru alçalan dik yamaçta gölgesiz konum bulunmayabilir; bu yazılır. "Sıra adımı en çok" girilirse o adımda gölgede kalan masa yerleri boş bırakılır. GCR ve elle adımda gölge alan masa sayısı bilgi olarak verilir: öndeki masadan, yandaki masadan, yakın araziden.
 
-**Kablo.** Hatlar arazi yüzeyini izler. Hattın bir bölümü arazi verisi dışındaysa o bölüm planda ölçülür; en uzun hat bilinmez ve `GESDC` gerilim düşümünü "kontrol edilemedi" yazar.
+**Kablo.** Hatlar arazi yüzeyini izler. Hattın bir bölümü arazi verisi dışındaysa o bölüm planda ölçülür; en uzun hat bilinmez ve `GESDC` gerilim düşümünü "kontrol edilemedi" yazar; `GESVERIM` kaybı GESDC'den alıyorsa sonuç EKSİK VERİ olur. Yerleştirmeden sonra arazi, sınır ya da tasarım değiştiyse eski hat boyları da kullanılmaz: `GESYERLES` ile yeniden yerleştirin.
 
 **Metraj.** "Ayak boyu sınıfı" doluysa dikmeler boy sınıfına göre sayılır. "Çakma derinliği" boşsa yalnız üst boy yazılır ve bu belirtilir.
 
@@ -199,7 +199,7 @@ Tasarıma bağlı yerleşim arazideyse gölge üç parçada hesaplanır ve ayrı
 - Masaya bir masa derinliğinden yakın arazi ufuk sayılmaz.
 - Ufuk 5° adımla taranır; bundan dar bir sırt kaçabilir.
 - Arazi verisinin dışındaki tepeler bilinmez. Uzak ufuk verisi de kullanılıyorsa sahadaki tepe iki kez sayılmış olabilir.
-- Gölge, güneş konumu ızgarasından okunur: yıllık toplam için yeterlidir, tek saatin değeri yaklaşıktır.
+- Gölge, güneş konumu ızgarasından okunur: yıllık toplam için yeterlidir, tek saatin değeri yaklaşıktır. Güneşin arazi ufkunu geçtiği anlar doğrudan hesaplanır; masa sayısı çok ya da veri saatten sık adımlıysa bunların en çok masayı etkileyenleri doğrudan hesaplanır, kalanı ızgaradan okunur.
 - Gölge ve yönelim yerleşimin bütün masalarının ortalamasıdır.
 - Masa kalınlığı ve zeminden yansıyan ışınımın gölgesi hesaplanmaz.
 

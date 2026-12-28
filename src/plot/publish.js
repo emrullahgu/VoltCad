@@ -17,7 +17,7 @@ import { outputNote } from '../drawlimit.js';
 import { unitToMeter } from '../calc.js';
 import { pdfOptions } from './plotcalc.js';
 import { shxEnabled, layoutShx } from '../shx/registry.js';
-import { layoutPage, storedPageSetup, overrideSetup, namedSetup } from './layoutpage.js';
+import { layoutPage, storedPageSetup, overrideSetup, namedSetup, overflows } from './layoutpage.js';
 import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
 import { decodePng } from './png.js';
 import { viaSome } from './noplot.js';
@@ -109,7 +109,7 @@ const unitMmOf = (doc) => unitToMeter(doc?.units ?? 4) * 1000;
 
 /**
  * Sayfa → plotPdfMulti girdisi. o: {options, font, resolveImage, group, title}
- * @returns {{doc, opts}|null} pafta bulunamazsa null
+ * @returns {{doc, opts, clipped, note?, styleMissing?, setupMissing?}|null} clipped: sayfada bir yer kesiliyor; pafta bulunamazsa null
  */
 export function pageSpec(sheet, doc, o = {}) {
   const opt = normalizeOptions(o.options);
@@ -127,17 +127,18 @@ export function pageSpec(sheet, doc, o = {}) {
     const ps = namedSetup(doc, s.named) || (opt.pageSetups ? storedPageSetup(doc, null) : null);
     if (ps) {
       const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: { ...o.titleInfo, ...o.title }, viewRect: o.viewRect });
-      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: ps.view } : {}), ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
+      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, clipped: P.layout.clipped, ...setupMissing, ...(P.note ? { note: P.note, view: ps.view } : {}), ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
     }
     const win = doc.extents?.(true) || [0, 0, 1, 1];
     const w = win[2] - win[0], hh = win[3] - win[1];
     const paper = s.paper === 'auto' ? 'A3' : s.paper;
-    return { doc, opts: { ...common, paper, landscape: s.orient === 'auto' ? w >= hh : s.orient === 'landscape', unitMm: unitMmOf(doc), window: win, scaleN: typeof s.scale === 'number' ? s.scale : null, margin: 10, title: o.title || null }, ...setupMissing };
+    const landscape = s.orient === 'auto' ? w >= hh : s.orient === 'landscape', unitMm = unitMmOf(doc), scaleN = typeof s.scale === 'number' ? s.scale : null, [pa, pb] = PAPERS[paper], [PW, PH] = landscape ? [pa, pb] : [pb, pa];
+    return { doc, opts: { ...common, paper, landscape, unitMm, window: win, scaleN, margin: 10, title: o.title || null }, clipped: overflows(w * unitMm, hh * unitMm, scaleN, PW - 20, PH - 20 - (o.title ? 18 : 0)), ...setupMissing };
   }
   const L = (doc.layouts || []).find((x) => String(x.name) === String(sheet.layout));
   if (!L) return null;
   const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, viewRect: o.viewRect, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
-  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: P.setup?.view } : {}), ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
+  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, clipped: P.clipped, ...setupMissing, ...(P.note ? { note: P.note, view: P.setup?.view } : {}), ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim
@@ -264,7 +265,7 @@ const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/
 
 /**
  * Yayın işi. entries = [{sheet, doc, group, viewRect?: "Ekran" alanı (sayfa ekrandaysa), titleInfo?: {date, drawing} antette boş kalanlar}] (yalnız include olanlar sırayla). o: {options, font, resolveImage, meta, title}
- * @returns {{pages: object[], outline: object[], meta: object, files: string[], skipped: string[], notes: {label, note, view}[]}} notes: kullanılamayan çizim alanları (plotWindow)
+ * @returns {{pages: object[], outline: object[], meta: object, files: string[], skipped: string[], notes: {label, note, view, clipped}[]}} notes: kullanılamayan çizim alanları (plotWindow) ve kâğıda sığmayan sayfalar (plotNotes)
  */
 export function publishJob(entries, o = {}) {
   const opt = normalizeOptions(o.options);
@@ -275,7 +276,7 @@ export function publishJob(entries, o = {}) {
     if (!en?.sheet?.include) continue;
     const spec = en.doc ? pageSpec(en.sheet, en.doc, { ...o, group: en.group, viewRect: en.viewRect || null, titleInfo: en.titleInfo || null }) : null;
     if (!spec) { skipped.push(en.sheet.label); continue; }
-    if (spec.note) notes.push({ label: en.sheet.label, note: spec.note, view: spec.view });
+    if (spec.note || spec.clipped) notes.push({ label: en.sheet.label, note: spec.note, view: spec.view, clipped: spec.clipped });
     if (spec.styleMissing) styles.add(spec.styleMissing);
     if (spec.setupMissing) setups.add(spec.setupMissing);
     const idx = pages.length;

@@ -108,32 +108,32 @@ function guard(fn, name) {
 async function drawingsFor(H) {
   const md = H.modelDoc;
   const ls = (md.layouts || []).filter((L) => !isReportLayout(L));
-  if (!ls.length) return { drawings: [], pages: [] };
+  if (!ls.length) return { drawings: [], pages: [], warns: [] };
   const data = ensureData(md);
-  const lost = await registry.imagesNote?.(md, ls.map((L) => L.name)); if (lost) H.toast?.(lost, true);
+  const lost = await registry.imagesNote?.(md, ls.map((L) => L.name));
   const pages = ls.map((L) => layoutPage(md, L));
-  pages.forEach((p, i) => { if (p.note === 'sheet-clipped') H.toast?.(`${ls[i].name}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`, true); });
+  const cut = ls.filter((_, i) => pages[i].clipped).map((L) => L.name), warns = [lost, cut.length ? `${cut.join(', ')}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}` : ''].filter(Boolean);
   const drawings = ls.map((L) => { const m = data.sheets?.[L.name] || {}; return { sheet: L.name, title: m.desc ? `${L.name} — ${m.desc}` : L.name, pageNo: m.pageNo || '' }; });
-  return { drawings, pages: await plotBookPages(pages) };
+  return { drawings, pages: await plotBookPages(pages), warns };
 }
 
-/** Seçili raporların PDF kitabı → baytlar */
+/** Seçili raporların PDF kitabı → baytlar; warns: içeriksiz ya da kırpılarak basılan paftalar */
 export async function makeBook(H = getHost(), o = {}) {
   const st = state();
   const forms = o.forms || pickedForms();
   const all = allForms();
   const tocForm = (o.toc ?? st.toc) ? all.get('icindekiler') || null : null;
-  const dr = (o.drawings ?? st.drawings) ? await drawingsFor(H) : { drawings: [], pages: [] };
+  const dr = (o.drawings ?? st.drawings) ? await drawingsFor(H) : { drawings: [], pages: [], warns: [] };
   const book = composeBook(forms, reportContext(H), { tocForm, drawings: dr.drawings, sources: regSources() });
   const bytes = await bookPdf(book, { base: fieldBase(), title: st.title || baseName(H), drawingPages: dr.pages });
-  return { bytes, book };
+  return { bytes, book, warns: dr.warns };
 }
 export async function exportBook(H = getHost()) {
   H.busy?.(true, t('Rapor kitabı hazırlanıyor…'));
   try {
-    const { bytes, book } = await makeBook(H);
+    const { bytes, book, warns } = await makeBook(H);
     await H.saveBlob(`${baseName(H)}_raporlar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-    H.toast(t('Rapor kitabı: {pages} sayfa, {parts} bölüm (yer imleri ve iç bağlantılarla)', { pages: book.pageCount, parts: book.parts.length }));
+    H.toast([t('Rapor kitabı: {pages} sayfa, {parts} bölüm (yer imleri ve iç bağlantılarla)', { pages: book.pageCount, parts: book.parts.length }), ...warns].join('\n'), warns.length > 0); // uyarılar kayıt penceresinden sonra
   } finally { H.busy?.(false); }
 }
 export function makeXlsx(H = getHost(), forms = pickedForms()) {

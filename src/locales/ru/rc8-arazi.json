@@ -1,4 +1,7 @@
 {
+  " — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)": " — проверить нельзя: линии стрингов на чертеже относятся к старому размещению, данные изменены после размещения (разместите заново командой GESYERLES)",
+  "GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin": "Потери в кабеле GESDC не окончательны: линии стрингов на чертеже относятся к старому размещению. Временно приняты {v} %, найденные по длине из GESDC — разместите заново командой GESYERLES",
+  "GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı": "Потери в кабеле GESDC не окончательны: {gap} м кабельной трассы лежат вне данных рельефа. Временно приняты {v} %, найденные по длине из GESDC",
   "Arazi yüzeyi bulunamadı: {ad}. GESARAZI ile yeniden seçin; düz zemin hesabı yapılmadı": "Поверхность рельефа не найдена: {ad}. Выберите её снова командой GESARAZI; расчёт для ровной земли не выполнен",
   "Arazi yüzeyi kullanılamıyor: {ad} — {liste}. GESARAZI ile düzeltin; düz zemin hesabı yapılmadı": "Поверхность рельефа нельзя использовать: {ad} — {liste}. Исправьте её командой GESARAZI; расчёт для ровной земли не выполнен",
   "Arazi yüzeyi: {uyari}": "Поверхность рельефа: {uyari}",

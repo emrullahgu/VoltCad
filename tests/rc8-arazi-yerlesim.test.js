@@ -317,7 +317,8 @@ test('adım üst sınırı: gölge alan masa boş bırakılır ve sayılır; enl
 test('kablo: aynı masada eğik boy, masalar arasında kot farkı, ana hatta arazi boyu ve boşluk', () => {
   const T = duzlem(0.1, 0.05, 100, [-60, 60], [-60, 400]), L = layoutTerrain({ boundary: dikdortgen(55, 40), module: MOD, lat: 39 }, T, LIM, ENV), rt = terrainRoute(T, L), q = L.tables[1], m = q.modules.map((i) => L.modules[i]);
   yakin(rt(m[0], m[9], 'jumper').len, 9 * (1.134 + 0.02), 1e-9); yakin(rt(m[0], m[9], 'jumper').len, Math.abs(m[9].u - m[0].u) / Math.cos(q.tau * D2R), 1e-9);
-  yakin(rt(m[0], m[10], 'jumper').len, Math.abs(m[10].v - m[0].v), 1e-9);
+  // eskiden yalnız |Δv| bekleniyordu: eğik eksende üst şeridin yana kayması düşüyordu (tasarım 4.4: |Δu|/cos τ + |Δv|)
+  const du10 = Math.abs(m[10].u - m[0].u); assert.ok(du10 > 0.05); yakin(rt(m[0], m[10], 'jumper').len, du10 / Math.cos(q.tau * D2R) + Math.abs(m[10].v - m[0].v), 1e-9);
   const n = L.modules[L.tables[2].modules[0]], du = n.u - m[9].u; yakin(rt(m[9], n, 'jumper').len, Math.hypot(du, 0.1 * du), 1e-6);
   const h = rt(m[0], { u: m[0].u + 20, v: m[0].v + 10 }, 'home'); yakin(h.len, 20 * Math.hypot(1, 0.1) + 10 * Math.hypot(1, 0.05), 1e-9); assert.ok(h.pts.length >= 3 && h.pts.every((p) => Number.isFinite(p[2])));
   const g = rt(m[0], { u: 80, v: m[0].v }, 'home'); yakin(g.gap, 20, 1e-6); yakin(g.len, (60 - m[0].u) * Math.hypot(1, 0.1) + 20, 1e-6);

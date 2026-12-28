@@ -6,7 +6,8 @@
 //   VoltCAD:  %<TARIH>%   %<TARIH|d MMMM yyyy>%   %<PAFTANO|00>%   %<OZEL:Revizyon>%   %<NESNE:F1K2.ALAN|m2;2;+>%   %<HESAP:%<…>%/2|2>%
 // Değerlendirilemeyen alan "####" (AutoCAD gibi) yazılır; değeri boş olan alan boş yazılır.
 // Varlık üzerinde: _fld (alan şablonu = alan kodlu özgün metin), _fldv (son değerlendirilen metin), _fldc (alan başına önbellek:
-// kayıt/çizdirme tarihi), _flds (alan başına kaynak yazı: dosyadan gelen metin; proje bilgisi değer vermediği sürece yazı budur), hedef nesnede _fid (kalıcı alan kimliği). Yazının kendisi (text) her zaman değerlendirilmiş metindir:
+// kayıt/çizdirme tarihi), _flds (alan başına kaynak yazı: dosyadan gelen metin; proje bilgisi değer vermediği sürece yazı budur), _fldp (alan başına
+// son yazı; yalnız yazı tek türlü bölünemiyorsa, ör. yan yana alanlar), hedef nesnede _fid (kalıcı alan kimliği). Yazının kendisi (text) her zaman değerlendirilmiş metindir:
 // ekran, PDF ve DXF/DWG okuyucuları değeri görür; şablon DXF'te VOLTCAD_FIELD XDATA'sı ile taşınır.
 import { formatLength, formatAngle, formatDirection, unitsOf } from './units.js';
 import { ocsMatrix, ocsApply } from './ocs.js';
@@ -20,6 +21,7 @@ import { t, numLocale, getOutLang, brokenDigits } from './i18n.js';
 import { formatN } from './scalelist.js';
 import { sheetMeta } from './projstruct.js';
 import { dateOut, todayIso } from './i18nout.js';
+import { newUid } from './uid.js';
 
 export const FIELD_APPID = 'VOLTCAD_FIELD';
 /** Değerlendirilemeyen alan (AutoCAD gösterimi) */
@@ -415,7 +417,7 @@ const plainText = (s) => String(s).replace(/\\P/g, ' ').replace(/\\[ACFHQTWfhqtw
  */
 const openedMemo = new WeakMap(), DXF = 'dxf'; // model belgesi → değeri görülmüş kaynaklar (Set)
 /** Çizim açıldı (yükleme kancaları). dxf: DXF / DWG, proje bilgisini hiç taşımaz */
-export const noteOpened = (modelDoc, dxf = false) => { openedMemo.set(modelDoc, Object.assign(new Set(dxf ? [DXF] : []), { sheets: new WeakSet(modelDoc.layouts || []) })); }; // sheets: dosyayla gelen paftalar (SAYFANO; sonradan eklenen / kopyalanan pafta sırasını yazar)
+export const noteOpened = (modelDoc, dxf = false) => { drawings.delete(modelDoc); openedMemo.set(modelDoc, Object.assign(new Set(dxf ? [DXF] : []), { sheets: new WeakSet(modelDoc.layouts || []) })); }; // sheets: dosyayla gelen paftalar (SAYFANO; sonradan eklenen / kopyalanan pafta sırasını yazar)
 const have = (ctx, key) => { ctx.opened?.add(key); };
 const lacks = (ctx, key) => !!ctx.opened && !ctx.opened.has(key);
 const meta = (ctx, n, v) => { if (v) have(ctx, n.key); return { text: formatCase(v || '', n.fmt), miss: !v && lacks(ctx, n.key), gone: !v }; };
@@ -559,6 +561,9 @@ function storedValues(parts, stored) {
   const a = cut('([^]*?)'), b = cut('([^]*)');
   return a && b && a.every((x, i) => x === b[i]) ? a : null;
 }
+const joinValues = (parts, vals) => { let i = 0; return parts.map((p) => (p.lit != null ? p.lit : vals[i++])).join(''); };
+/** … bölünemiyorsa yazıyla birlikte tutulan parçalar (_fldp; yazıyla tutmuyorsa sayılmaz) */
+const valuesOf = (parts, stored, pieces) => storedValues(parts, stored) || (Array.isArray(pieces) && pieces.length === parts.filter((p) => p.node).length && pieces.every((x) => typeof x === 'string') && joinValues(parts, pieces) === stored ? pieces : null);
 
 /** Kaynak yazısı tutulan alan: değeri proje bilgisinden, özel özellikten ya da sayfa numarasından gelir */
 const keepsSource = (n) => n.key === 'PAGENO' || usesProject([{ node: n }]);
@@ -570,9 +575,9 @@ const fillSource = (nodes, src, texts, none) => { if (src.some((x) => x != null)
  * Dosyadan okunan yazının kaynak metinleri: alan başına metin, 0 (dosyadan metin gelmedi: boş / dosya adı / sıra) ya da null (bilinmiyor); tek türlü
  * bölünemeyen yazıda bütün metin. saved: dosyadaki _flds (yazıya proje değeri yazılmışsa ondan önceki metin). Tutulacak metin yoksa null
  */
-function sourceOf(template, stored, cache, saved) {
+function sourceOf(template, stored, cache, saved, pieces = null) {
   if (typeof saved === 'string') return saved;
-  const parts = splitFields(template), nodes = parts.filter((p) => p.node).map((p) => p.node), old = storedValues(parts, stored);
+  const parts = splitFields(template), nodes = parts.filter((p) => p.node).map((p) => p.node), old = valuesOf(parts, stored, pieces);
   if (!nodes.some(keepsSource)) return null;
   if (!old) return Array.isArray(saved) && nodes.every((n, i) => !keepsSource(n) || typeof saved[i] === 'string' || saved[i] === 0) ? nodes.map((n, i) => saved[i] ?? null) : nodes.every((n, i) => !keepsSource(n) || follows(n, cache?.[i])) ? null : stored || null;
   const src = nodes.map((n, i) => {
@@ -591,26 +596,27 @@ const mtextEscape = (s) => String(s).replace(/\\/g, '\\\\').replace(/[{}]/g, (c)
  * Şablonu değerlendirir. cache: önceki değerlendirmenin alan başına önbelleği (dizi) — kayıt/çizdirme tarihleri.
  * stored: şablonun yazıdaki son değeri — kaynağı bilinmeyen alan (miss) bu değerdeki metniyle kalır.
  * source: dosyadan gelen metin (_flds) — projenin değer vermediği alan (gone) bu metni yazar.
- * @returns {{text:string, cache:any[]|null, source:(string|any[]|null), bad:number, count:number}}
+ * pieces: stored bölünemiyorsa alanlara düşen parçaları (_fldp); dönen pieces yeni yazınınki (bölünebiliyorsa null).
+ * @returns {{text:string, cache:any[]|null, source:(string|any[]|null), pieces:(string[]|null), bad:number, count:number}}
  */
-export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = null, stored = null, source = null } = {}) {
+export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = null, stored = null, source = null, pieces = null } = {}) {
   const parts = splitFields(template), nodes = parts.filter((p) => p.node).map((p) => p.node);
   const outCache = [], vals = [], miss = [], gone = [];
-  const join = (v) => { let i = 0; return parts.map((p) => (p.lit != null ? p.lit : v[i++])).join(''); };
+  const join = (v) => joinValues(parts, v);
   for (const [i, n] of nodes.entries()) {
     let r;
     try { r = evalNode(n, ctx, Array.isArray(cache) ? cache[i] : undefined); } catch { r = { text: BAD }; }
     outCache[i] = r.cache ?? null;
     vals.push(mtext ? mtextEscape(r.text) : String(r.text).replace(/\r?\n/g, ' ')); miss.push(!!r.miss); gone.push(!!r.gone);
   }
-  const text = join(vals), done = (tx, src, c = outCache) => ({ text: tx, cache: c?.some((x) => x != null) ? c : null, source: typeof src === 'string' || src?.some((x) => x != null) ? src : null, bad: vals.filter((v) => v === BAD).length, count: nodes.length });
+  const text = join(vals), done = (tx, src, c = outCache) => ({ text: tx, cache: c?.some((x) => x != null) ? c : null, source: typeof src === 'string' || src?.some((x) => x != null) ? src : null, pieces: tx === join(vals) && !storedValues(parts, tx) ? [...vals] : null, bad: vals.filter((v) => v === BAD).length, count: nodes.length });
   // DXF / DWG'de dosya adıyla aynı olan, önbelleksiz PROJE yazısı proje adının kendisi olabilir: dosya adını izlemez
   if (stored && ctx.opened?.has(DXF)) nodes.forEach((n, i) => { if (miss[i] && n.key === 'PROJECT') outCache[i] = null; });
   if (typeof source === 'string') { // bölünemeyen yazı: eksik değer varken bütünüyle dosyadaki hâli
     if (miss.some(Boolean) && stored) return { ...done(stored, stored, cache), bad: 0 };
     return gone.some(Boolean) ? { ...done(source, source, cache), bad: 0 } : done(text, source);
   }
-  const old = stored != null && nodes.some((n, i) => miss[i] || keepsSource(n)) ? storedValues(parts, stored) : null;
+  const old = stored != null && nodes.some((n, i) => miss[i] || keepsSource(n)) ? valuesOf(parts, stored, pieces) : null;
   const src = nodes.map((_, i) => source?.[i] ?? null);
   // boş kalmış yazı da değerdir: "####" onun yerine geçmez (ör. revizyon satırının boş KONTROL hücresi)
   const hold = stored != null && (stored || text.includes(BAD)) && miss.some(Boolean);
@@ -618,7 +624,7 @@ export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = nu
   if (hold && !old && miss.some((m, i) => m && src[i] == null)) return { ...done(stored, gone.some(Boolean) ? stored : src, cache), bad: 0 };
   nodes.forEach((n, i) => {
     if (hold && old && miss[i]) {
-      vals[i] = old[i]; if (text !== stored) outCache[i] = null;
+      vals[i] = old[i]; if (text !== stored || typeof src[i] === 'string') outCache[i] = null; // dosyadaki metin dosya adıyla aynı olsa da onu izlemez
       if (gone[i] && old[i] && old[i] !== BAD && !follows(n, outCache[i])) src[i] = old[i]; // dosyadaki metin: sonradan girilen değer geri alınınca döner
     } else if (gone[i]) { if (typeof src[i] === 'string') { vals[i] = src[i]; outCache[i] = null; } } // proje değer vermiyor: dosyadaki metin
     else if (src[i] == null && old && keepsSource(n) && ((follows(n, cache?.[i]) && !follows(n, outCache[i])) || old[i] === BAD)) src[i] = 0; // ilk kez değer geliyor; önceki yazı dosyadan gelen metin değildi
@@ -645,9 +651,12 @@ export function holdersOf(e) {
 /** Varlıkta alan var mı */
 export const hasFields = (e) => holdersOf(e).some(({ h }) => typeof h._fld === 'string');
 
-const clearField = (h) => { delete h._fld; delete h._fldv; delete h._fldc; delete h._flds; };
+const clearField = (h) => { delete h._fld; delete h._fldv; delete h._fldc; delete h._flds; delete h._fldp; };
 /** Değerlendirme sonucunun yazı dışındaki bölümü */
-const putResult = (h, r) => { if (r.cache) h._fldc = r.cache; else delete h._fldc; if (r.source != null) h._flds = r.source; else delete h._flds; h._fldv = r.text; };
+const putResult = (h, r, keep = false) => {
+  // keep: açılan DXF / DWG'de yazı aynı kaldıysa kayda parça eklenmez (açılış alan kaydını değiştirmez, "özgün sürüm" kaydı reddedilmez)
+  if (!r.pieces) delete h._fldp; else if (h._fldp || !keep || r.text !== h._fldv) h._fldp = r.pieces;
+  if (r.cache) h._fldc = r.cache; else delete h._fldc; if (r.source != null) h._flds = r.source; else delete h._flds; h._fldv = r.text; };
 
 /**
  * Taşıyıcıyı şablonla eşitler:
@@ -662,21 +671,21 @@ export function syncHolder(h, ctx, { mtext = false, evaluate = true } = {}) {
   let converted = false, stored = h._fldv;
   if (typeof h._fld === 'string') {
     if (h._fldv == null || norm(raw) !== norm(h._fldv)) {
-      if (isFieldTemplate(raw)) { if (raw !== h._fld) { delete h._fldc; delete h._flds; stored = null; } h._fld = raw; converted = true; }
+      if (isFieldTemplate(raw)) { if (raw !== h._fld) { delete h._fldc; delete h._flds; delete h._fldp; stored = null; } h._fld = raw; converted = true; }
       else {
-        const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored: h._fldv, source: h._flds });
+        const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored: h._fldv, source: h._flds, pieces: h._fldp });
         if (norm(r.text) !== norm(raw)) { clearField(h); return 'dropped'; }
         h._fldv = raw;
       }
     }
-  } else if (isFieldTemplate(raw)) { h._fld = raw; delete h._fldc; delete h._flds; converted = true; }
+  } else if (isFieldTemplate(raw)) { h._fld = raw; delete h._fldc; delete h._flds; delete h._fldp; converted = true; }
   else return 'none';
   if (!evaluate && !converted) {
-    if (ctx.event === 'open' && h._flds == null) { const { source } = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored }); if (source != null) h._flds = source; } // açılışta güncelleme kapalı: dosyadaki metin yine tutulur
+    if (ctx.event === 'open' && h._flds == null) { const { source } = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored, pieces: h._fldp }); if (source != null) h._flds = source; } // açılışta güncelleme kapalı: dosyadaki metin yine tutulur
     return 'same';
   }
-  const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored, source: h._flds });
-  putResult(h, r);
+  const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored, source: h._flds, pieces: h._fldp });
+  putResult(h, r, !!ctx.opened?.has(DXF));
   if (r.text !== raw) { setHolderText(h, r.text); return converted ? 'converted' : 'updated'; }
   return converted ? 'converted' : 'same';
 }
@@ -684,9 +693,9 @@ export function syncHolder(h, ctx, { mtext = false, evaluate = true } = {}) {
 /** Taşıyıcıya şablon atar ve değerlendirir (FIELD komutu); boş/alan içermeyen şablon alanı kaldırır */
 export function applyTemplate(h, template, ctx, { mtext = false } = {}) {
   if (!isFieldTemplate(template)) { clearField(h); setHolderText(h, String(template ?? '')); return false; }
-  const same = h._fld === template, cache = same ? h._fldc : null, stored = same ? h._fldv : null, source = same ? h._flds : null;
+  const same = h._fld === template, cache = same ? h._fldc : null, stored = same ? h._fldv : null, source = same ? h._flds : null, pieces = same ? h._fldp : null;
   h._fld = template;
-  const r = evaluateTemplate(template, ctx, { mtext, cache, stored, source });
+  const r = evaluateTemplate(template, ctx, { mtext, cache, stored, source, pieces });
   putResult(h, r);
   setHolderText(h, r.text);
   return true;
@@ -806,8 +815,24 @@ export function keepPastedText(modelDoc, doc, changes, base = () => ({})) {
   for (const c of changes || []) if (c?.before == null && c?.after?._srcUid) for (const { h, mtext } of holdersOf(c.after)) {
     if (typeof h._fld !== 'string' || h._flds != null || !usesProject(splitFields(h._fld))) continue;
     if (!ctx) { ctx = contextFor(modelDoc, spaceOfDoc(modelDoc, doc), base(), { event: 'regen' }); ctx.sheet = { ...ctx.sheet, ownNo: undefined }; }
-    const { source } = evaluateTemplate(h._fld, { ...ctx, opened: new Set() }, { mtext, cache: h._fldc, stored: h._fldv });
+    const { source } = evaluateTemplate(h._fld, { ...ctx, opened: new Set() }, { mtext, cache: h._fldc, stored: h._fldv, pieces: h._fldp });
     if (source != null) h._flds = source;
+  }
+}
+
+const drawings = new WeakMap(); // model belgesi → bu oturumdaki çizim kimliği (çizim açılınca yenilenir)
+/** Panoya yazılan çizim kimliği: yapıştırılan alan aynı çizimden mi geliyor (belge UID'si şablondan türeyen dosyalarda ortaktır) */
+export const drawingKey = (doc) => { const m = doc?._model || doc; if (!drawings.has(m)) drawings.set(m, newUid()); return drawings.get(m); };
+/**
+ * Başka çizimden gelen varlık: o çizimin dosyasındaki eski metin değil, kopyalanırken görünen yazı kaynak yazıdır (bu çizim değer vermediği sürece
+ * görünür). Pafta numarası yeni yerinin sırasıdır, tutulmaz.
+ */
+export function adoptShownText(e) {
+  for (const { h } of holdersOf(e)) {
+    if (typeof h._fld !== 'string' || (h._flds == null && !usesProject(splitFields(h._fld)))) continue;
+    let src = sourceOf(h._fld, h._fldv ?? holderText(h), h._fldc, null, h._fldp);
+    if (Array.isArray(src)) { const nodes = splitFields(h._fld).filter((p) => p.node); src = src.map((x, i) => (nodes[i].node.key === 'PAGENO' ? null : x)); if (!src.some((x) => x != null)) src = null; }
+    if (src != null) h._flds = src; else delete h._flds;
   }
 }
 
@@ -815,15 +840,16 @@ export function keepPastedText(modelDoc, doc, changes, base = () => ({})) {
  * Tüm çizimde alanları günceller (model + paftalar). event FIELDEVAL maskesinde değilse yalnız dönüştürme/elle değişiklik
  * denetimi yapılır. 'manual' ve 'create' her zaman değerlendirir. Kopyalanmış hedeflerdeki yinelenen _fid'ler (küçük kimlik kalır) temizlenir.
  * keepProject: proje verisi bilinmiyor (PUBLISH'e eklenen çizim): proje alanı içeren yazılar dosyadaki değerleriyle kalır.
- * @returns {{fields:number, changed:number, dropped:number, bad:number, items:Map<doc, Set<id>>}}
+ * track: yazısı aynı kalıp yalnız kaydı (bağ, kaynak yazı) değişen alanlar da sayılır (rebound).
+ * @returns {{fields:number, changed:number, rebound:number, dropped:number, bad:number, items:Map<doc, Set<id>>}}
  */
-export function updateAllFields(modelDoc, { event = 'regen', base = null, mask = null, only = null, now = null, keepProject = false } = {}) {
+export function updateAllFields(modelDoc, { event = 'regen', base = null, mask = null, only = null, now = null, keepProject = false, track = false } = {}) {
   const m = mask ?? fieldEnv.mask;
   const evaluate = event === 'manual' || event === 'create' || !!((EVAL_BITS[event] || 0) & m);
   const spaces = spacesOf(modelDoc);
   const b = base || fieldEnv.base?.() || {};
   const resolve = fieldResolver(modelDoc, spaces);
-  const rep = { fields: 0, changed: 0, dropped: 0, bad: 0, items: new Map() };
+  const rep = { fields: 0, changed: 0, rebound: 0, dropped: 0, bad: 0, items: new Map() };
   const t = now || new Date();
   for (const sp of spaces) {
     const ctx = contextFor(modelDoc, sp, b, { now: t, event, resolve });
@@ -832,11 +858,12 @@ export function updateAllFields(modelDoc, { event = 'regen', base = null, mask =
       if (!mayHold(e) || (only && it && !only.has(it.id))) return;
       let touched = false, has = false;
       for (const { h, mtext } of holdersOf(e)) {
+        const was = track && typeof h._fld === 'string' ? JSON.stringify(holderPayload(h)) : null;
         const st = syncHolder(h, ctx, { mtext, evaluate: evaluate && !(keepProject && typeof h._fld === 'string' && usesProject(splitFields(h._fld))) });
         if (st === 'none') continue;
         if (st === 'dropped') { rep.dropped++; touched = true; continue; }
         has = true; rep.fields++;
-        if (st === 'updated' || st === 'converted') { rep.changed++; touched = true; }
+        if (st === 'updated' || st === 'converted') { rep.changed++; touched = true; } else if (was != null && was !== JSON.stringify(holderPayload(h))) rep.rebound++;
         if (String(h._fldv).includes(BAD)) rep.bad++;
       }
       if (has && it) ids.add(it.id);
@@ -860,9 +887,9 @@ const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (c) => '\\u'
   // '^' de ^ olur: DXF dizgisinde ^ + denetim harfi (ör. ^J) okuyucularda denetim karakterine çözülür, JSON bozulurdu
   .replace(/\^/g, '\\u005e');
 
-const holderPayload = (h) => { const o = { f: h._fld }; if (h._fldv != null) o.v = h._fldv; if (Array.isArray(h._fldc)) o.c = h._fldc; if (h._flds != null) o.s = h._flds; return o; };
+const holderPayload = (h) => { const o = { f: h._fld }; if (h._fldv != null) o.v = h._fldv; if (Array.isArray(h._fldc)) o.c = h._fldc; if (h._flds != null) o.s = h._flds; if (Array.isArray(h._fldp)) o.p = h._fldp; return o; };
 
-/** Varlığın taşınacak alan verisi (yoksa null): {f,v,c,s} (TEXT/MTEXT), {a:{ETİKET:{f,v,c,s}}} (INSERT), id (hedef kimliği) */
+/** Varlığın taşınacak alan verisi (yoksa null): {f,v,c,s,p} (TEXT/MTEXT), {a:{ETİKET:{f,v,c,s,p}}} (INSERT), id (hedef kimliği) */
 export function fieldPayload(e) {
   if (!e) return null;
   const o = {};
@@ -901,7 +928,9 @@ const putHolder = (h, d) => {
   h._fld = d.f;
   if (typeof d.v === 'string') h._fldv = d.v; else h._fldv = holderText(h);
   if (Array.isArray(d.c)) h._fldc = d.c.map((x) => (Number.isFinite(x) ? x : null));
-  const src = sourceOf(d.f, h._fldv, h._fldc, d.s);
+  const parts = Array.isArray(d.p) ? splitFields(d.f) : null;
+  if (parts && !storedValues(parts, h._fldv) && valuesOf(parts, h._fldv, d.p)) h._fldp = [...d.p]; else delete h._fldp;
+  const src = sourceOf(d.f, h._fldv, h._fldc, d.s, h._fldp);
   if (src != null) h._flds = src;
   return true;
 };
@@ -953,7 +982,10 @@ function beginWrite(w) {
   if (!st) {
     st = { busy: new Set(), n: 0 };
     writeState.set(w, st);
-    if (!openedMemo.has(w.doc)) noteOpened(w.doc); // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
+    if (!openedMemo.has(w.doc)) { // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
+      const key = drawings.get(w.doc);
+      noteOpened(w.doc); if (key) drawings.set(w.doc, key); // yeni çizimi kaydetmek onu başka çizim yapmaz: önce kopyalanan yine kendi nesnesidir
+    }
     try { updateAllFields(w.doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
   }
   return st;

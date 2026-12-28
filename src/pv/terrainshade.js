@@ -211,6 +211,8 @@ const LEVELS = [0.25];
 for (let e = 1; e <= 90; e += e < 10 ? 1 : 2.5) LEVELS.push(e);
 const CHUNK = 100; // masa: iki duruş arasındaki iş
 const NODE = 1000; // düğüm anahtarı: azimut no · NODE + yükseklik no
+/** Ufuk geçişinin doğrudan hesabına ayrılan iş (an · masa): süre çok masada ya da saat altı adımlı seride katlanmasın. Önce geçişteki masa payı büyük gözler alınır */
+const EXACT_WORK = 4e5;
 
 /**
  * Yerleşimin gölge yüzeyi. Grup değerleri modül sayısı ağırlıklı ortalamadır.
@@ -304,12 +306,39 @@ export function buildShade(layout, tin, { nb = 1, azimuth, beta } = {}) {
     return [Math.min(1, unionArea(polys) / (B.W * B.L)), closedCells(polys, B, Math.max(1, tabs[i].cols || 1), blocks)];
   }
 
-  const cache = new Map();
-  /** Güneşi çevreleyen düğümler ve ağırlıkları */
-  const around = (el, az, fn) => {
+  const cache = new Map(), exact = new Map(), crossing = new Map(); // exact: 'yükseklik|azimut' → doğrudan hesap; crossing: göz → geçişteki masaların payı
+  let grid = new Set(); // işe sığmayan gözler: son hazırlanan seride ızgaradan okunur
+  /** Güneşin ızgara gözü: yükseklik ve azimut düğümü, göz içindeki yeri */
+  const cellOf = (el, az) => {
     let i = 0, x = 0;
     if (el > LEVELS[0]) { while (i < LEVELS.length - 1 && LEVELS[i + 1] <= el) i++; if (i < LEVELS.length - 1) x = (el - LEVELS[i]) / (LEVELS[i + 1] - LEVELS[i]); }
-    const a = (((az % 360) + 360) % 360) / DAZ, j = Math.floor(a), y = a - j;
+    const a = (((az % 360) + 360) % 360) / DAZ, j = Math.floor(a);
+    return { i, x, j: j % NAZ, y: a - j };
+  };
+  /**
+   * Gözün köşelerinde aynı masa hem arazi ufkunun altında hem üstünde mi: arazi gölgesi orada bir anda kalkar, altındaki masa gölgesi ortaya çıkar; ara
+   * değer ikisini de yanlış verir. O gözdeki güneş doğrudan hesaplanır (dönen değer: geçişteki masaların payı, yoksa 0). Ufuk düğüm azimutları arasında doğrusal olduğundan köşeleri aynı olan gözün içi de aynıdır
+   */
+  const cellKey = ({ i, x, j, y }) => ((i * 2 + (x > 0)) * NAZ + j) * 2 + (y > 0);
+  function* mixed(c) {
+    const { i, x, j, y } = c, key = cellKey(c);
+    let r = crossing.get(key);
+    if (r === undefined) {
+      const lo = LEVELS[i], hi = x > 0 ? LEVELS[i + 1] : lo;
+      r = 0;
+      for (let k = 0; k < n; k++) {
+        if (k % CHUNK === CHUNK - 1) yield;
+        const a = horizonAt(j, k), b = y > 0 ? horizonAt((j + 1) % NAZ, k) : a;
+        if (lo < Math.max(a, b) && hi >= Math.min(a, b)) r += 1 / n;
+      }
+      crossing.set(key, r);
+    }
+    return r;
+  }
+  const isMixed = (c) => { const it = mixed(c); let r = it.next(); while (!r.done) r = it.next(); return r.value; };
+  const sunKey = (el, az) => `${el}|${az}`;
+  /** Güneşi çevreleyen düğümler ve ağırlıkları */
+  const around = ({ i, x, j, y }, fn) => {
     for (const [di, wi] of [[0, 1 - x], [1, x]]) for (const [dj, wj] of [[0, 1 - y], [1, y]]) if (wi * wj > 0) fn(((j + dj) % NAZ) * NODE + i + di, wi * wj);
   };
   const zero = () => ({ hill: new Float64Array(G).fill(1), fs: new Float64Array(G), blk: new Float64Array(G) }); // güneş ufkun altında
@@ -324,8 +353,15 @@ export function buildShade(layout, tin, { nb = 1, azimuth, beta } = {}) {
     },
     at(el, az) {
       if (!(el > 0)) return zero();
+      const c = cellOf(el, az);
+      if (!grid.has(cellKey(c)) && isMixed(c)) {
+        const k = sunKey(el, az);
+        let q = exact.get(k);
+        if (!q) exact.set(k, (q = this.direct(Math.max(el, LEVELS[0]), az)));
+        return { hill: q.hill.slice(), fs: q.fs.slice(), blk: q.blk.slice() };
+      }
       const r = { hill: new Float64Array(G), fs: new Float64Array(G), blk: new Float64Array(G) };
-      around(el, az, (key, w) => {
+      around(c, (key, w) => {
         let q = cache.get(key);
         if (!q) cache.set(key, (q = this.direct(LEVELS[key % NODE], Math.floor(key / NODE) * DAZ)));
         for (let g = 0; g < G; g++) { r.hill[g] += w * q.hill[g]; r.fs[g] += w * q.fs[g]; r.blk[g] += w * q.blk[g]; }
@@ -333,20 +369,38 @@ export function buildShade(layout, tin, { nb = 1, azimuth, beta } = {}) {
       return r;
     },
     *prepare(sun) {
-      const need = new Map();
-      let total = 0, done = 0;
-      for (let i = 0; i < sun.zenith.length; i++) if (sun.zenith[i] < 90 && sun.elevation[i] > 0) around(sun.elevation[i], sun.azimuth[i], (key) => {
+      const need = new Map(), cells = new Map(), alone = []; // cells: göz → [geçişteki pay, o gözdeki anlar]
+      let total = 0, done = 0, work = 0;
+      const node = (key) => {
         const j = Math.floor(key / NODE), k = key % NODE;
         if (cache.has(key)) return;
         if (!need.has(j)) need.set(j, new Set());
         if (!need.get(j).has(k)) { need.get(j).add(k); total++; }
-      });
+      };
+      grid = new Set();
+      for (let i = 0; i < sun.zenith.length; i++) if (sun.zenith[i] < 90 && sun.elevation[i] > 0) {
+        const c = cellOf(sun.elevation[i], sun.azimuth[i]), it = mixed(c);
+        let r = it.next();
+        while (!r.done) { yield { done: 0, total: 1 }; r = it.next(); }
+        if (!r.value) { around(c, node); continue; }
+        const key = cellKey(c);
+        if (!cells.has(key)) cells.set(key, [r.value, []]);
+        cells.get(key)[1].push(i);
+      }
+      for (const [key, [, list]] of [...cells].sort((a, b) => b[1][0] - a[1][0] || a[0] - b[0])) {
+        work += list.length * n;
+        if (work > EXACT_WORK) { grid.add(key); for (const i of list) around(cellOf(sun.elevation[i], sun.azimuth[i]), node); } else for (const i of list) if (!exact.has(sunKey(sun.elevation[i], sun.azimuth[i]))) { alone.push(i); total++; }
+      }
       for (const [j, set] of [...need].sort((a, b) => a[0] - b[0])) {
         const ks = [...set].sort((a, b) => a - b);
         for (const ok of column(j * DAZ, ks.map((k) => LEVELS[k]), (e, q) => cache.set(j * NODE + LEVELS.indexOf(e), q))) { if (ok) done++; yield { done, total }; }
       }
+      for (const i of alone) {
+        const el = sun.elevation[i], az = sun.azimuth[i];
+        for (const ok of column(az, [Math.max(el, LEVELS[0])], (e, q) => exact.set(sunKey(el, az), q))) { if (ok) done++; yield { done, total }; }
+      }
     },
-    get nodes() { return cache.size; },
+    get nodes() { return cache.size + exact.size; },
   };
 }
 
