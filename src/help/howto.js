@@ -20,7 +20,7 @@ export const howtos = () => [
     t('"Tek hat + cetveli çizime yerleştir" düğmesine basın ve çizimde yerini gösterin.')] },
   { title: t('Gerilim düşümü ve kablo kesiti'), cmds: ['GERILIMDUSUMU'], steps: [
     t('Kablo güzergâhını (çizgi ya da polyline) seçin ve GERILIMDUSUMU yazın.'),
-    t('"Seçimden al" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.')] },
+    t('"Seçimden al" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.')] },
   { title: t('Metraj ve hesap raporu'), cmds: ['METRAJ', 'RAPOR'], steps: [
     t('METRAJ kablo boylarını, şalt malzemesini ve sembol adetlerini listeler; CSV olarak kaydedilir ya da çizime konur.'),
     t('RAPOR bütün panoların hesap raporunu PDF olarak yazar.')] },

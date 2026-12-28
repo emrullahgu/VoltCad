@@ -218,7 +218,9 @@ const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', info: 'var(--mute
 const SEVM = { error: '✖', warning: '⚠', info: 'ℹ', unchecked: '?' };
 const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler "TR lisanssız üretim" kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
 
-export function render(el) {
+/** Sekmeyi açmak çizimi değiştirmiş saymaz: render'ın doldurduğu boş ayarlar başlangıçtır */
+export const render = (el) => extOpen([KEY], () => ciz(el));
+function ciz(el) {
   const H = getHost();
   if (!H?.h) return;
   const { h, fmt } = H;

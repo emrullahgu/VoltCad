@@ -583,7 +583,7 @@ function openLayoutDlg(L = null) {
 function pitchView() {
   const H = getHost(), { h, fmt } = H;
   const s = pvlStore();
-  const st = (s.pitchCalc ||= { L: 3.46, tilt: 25, azimuth: 180, lat: s.site?.lat ?? 39, from: 10, to: 14 });
+  const st = s.pitchCalc || { L: 3.46, tilt: 25, azimuth: 180, lat: s.site?.lat ?? 39, from: 10, to: 14 }; // projeye ilk değişiklikte yazılır
   const out = h('div', { 'data-pvl': 'pitch' });
   const render = () => {
     const r = shadingPitch(st);
@@ -594,7 +594,7 @@ function pitchView() {
       h('div', { class: 'muted', style: 'font-size:11px' }, 'd = L·cosβ + L·sinβ·cos(γs − γ)/tan αs ; GCR = L/d ; tan α_lim = L·sinβ/(d − L·cosβ)'),
       ...r.notes.map((n) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n)));
   };
-  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; persist(); render(); } })];
+  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; s.pitchCalc = st; persist(); render(); } })];
   const g = h('div', { class: 'prop-grid' }, ...num('L', t('Masa eğik derinliği L [m]')), ...num('tilt', t('Eğim β [°]')), ...num('azimuth', t('Azimut γ [°]')), ...num('lat', t('Enlem [°]')), ...num('from', t('Başlangıç (güneş saati)')), ...num('to', t('Bitiş (güneş saati)')));
   render();
   return h('div', {}, h('div', { style: 'font-weight:700;margin-top:8px' }, t('Sıra aralığı / GCR (kış gündönümü gölge ölçütü)')), g, out);
@@ -605,7 +605,7 @@ function sunView() {
   const H = getHost(), { h, fmt } = H;
   const s = pvlStore();
   const now = new Date();
-  const st = (s.sunCalc ||= { lat: s.site?.lat ?? 39.93, lon: s.site?.lon ?? 32.86, tz: s.site?.tz ?? 3, year: now.getFullYear(), month: 12, day: 21, hour: 12, minute: 0 });
+  const st = s.sunCalc || { lat: s.site?.lat ?? 39.93, lon: s.site?.lon ?? 32.86, tz: s.site?.tz ?? 3, year: now.getFullYear(), month: 12, day: 21, hour: 12, minute: 0 };
   const out = h('div', { 'data-pvl': 'sun' });
   const render = () => {
     if (SUN_KEYS.some((k) => sayi(st[k]) == null)) { out.replaceChildren(h('div', { style: 'color:var(--unchecked)' }, t('KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)'))); return; }
@@ -620,7 +620,7 @@ function sunView() {
         h('div', { class: 'muted', style: 'font-size:11px' }, t('Meeus (Astronomical Algorithms böl. 25) düşük doğruluk + kırılma düzeltmesi (1010 mbar, 10 °C); azimut kuzeyden saat yönünde.')));
     } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, String(err?.message || err))); }
   };
-  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = sayi(e.target.value) ?? ''; persist(); render(); } })];
+  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = sayi(e.target.value) ?? ''; s.sunCalc = st; persist(); render(); } })];
   render();
   return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', t('Enlem [°]')), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', t('Ay')), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
 }

@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m (einschließlich {pct} % Trassenzuschlag)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "Wird zu den aus der Zeichnung übernommenen Leitungslängen addiert; ein von Hand eingegebenes oder früher übernommenes L ändert sich nicht.",
+  "en az {ik} kA": "mindestens {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "Die Tabelle zeigt nur die Kette des Projekttransformators; im Netzmodell gibt es weitere Quellen. Bei Verteilern mit „mindestens“ ist Ik3 nur eine untere Grenze: Ausschaltvermögen und Selektivität sind nicht vollständig prüfbar. Bei den übrigen Verteilern wurde der größte Strom der berechneten Betriebsarten verwendet.",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Aus Auswahl übernehmen\" trägt die Länge ein. Der Trassenzuschlag wird in der Berechnung zu dieser Länge addiert. Geben Sie Leistung und Spannung ein, um den Spannungsfall und den kleinsten geeigneten Querschnitt anzuzeigen."
+}

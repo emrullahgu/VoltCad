@@ -39,6 +39,9 @@ const missOf = (list) => list.filter(([, ok]) => !ok).map(([n]) => n);
 const inMax = (v, max) => posOf(v) != null && +v <= max;
 
 // ---------- Gerilim düşümü ----------
+// L kutusu ölçülen / yazılan boydur (paysız); güzergâh payı yalnız hesapta, bir kez eklenir. Kullanılan boy sonuçta ve çizime yazılan notta yazılıdır.
+const payUyar = (st) => alanDenetimi([[st.extra, t('Güzergâh payı [%]'), 0, 1000]]);
+const hesapBoyu = (st) => +st.L * (1 + (+st.extra || 0) / 100);
 const calcState = { phase: 3, U: 400, P: 10, I: '', cosphi: 0.9, L: 50, S: 4, mat: 'Cu', x: 0.08, parallel: 1, limit: 3, extra: 0, cable: 'NYY', cores: '' };
 export function selectionLengthM(ids = editor.sel) {
   let L = 0, n = 0, skipped = 0;
@@ -85,11 +88,11 @@ export function renderCalc() {
   const uIn = inp('U');
   const lIn = inp('L');
   const fromSel = h('button', { class: 'btn small', title: t('Seçili çizgi/polyline/yay uzunluklarının toplamı (çizim birimi → metre)'), onclick: () => {
-    const bad = alanDenetimi([[st.extra, t('Güzergâh payı [%]'), 0, 1000]]); // eksi pay boyu (ve %e değerini) küçültürdü
+    const bad = payUyar(st); // eksi pay boyu (ve %e değerini) küçültürdü
     if (bad.length) { toast(bad[0], true); return; }
     const r = selectionLengthM();
     if (!r) { noRoute(editor.sel); return; }
-    st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
+    st.L = +r.m.toFixed(2); lIn.value = String(st.L); update();
     toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: UNIT_NAMES[doc.units] || '?' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
   } }, t('Seçimden al'));
   const grid = h('div', { class: 'prop-grid' });
@@ -110,20 +113,21 @@ export function renderCalc() {
   const insertBtn = h('button', { class: 'btn small', onclick: () => insertCalcNote() }, t('Sonucu çizime yaz'));
   function update() {
     const byI = given(st.I) && +st.I !== 0;
-    const miss = missOf([['U', lvVolt(st.U)], [t('P ya da I'), byI ? posOf(st.I) : posOf(st.P)], ['cos φ', cosGiven(st.cosphi)], ['L', posOf(st.L)], [t('Paralel kablo'), +st.parallel >= 1 && +st.parallel <= 100], [t('Sınır'), inMax(st.limit, 100)], ["x'", given(st.x) && +st.x >= 0]]);
+    const miss = missOf([['U', lvVolt(st.U)], [t('P ya da I'), byI ? posOf(st.I) : posOf(st.P)], ['cos φ', cosGiven(st.cosphi)], ['L', posOf(st.L)], [t('Güzergâh payı [%]'), !payUyar(st).length], [t('Paralel kablo'), +st.parallel >= 1 && +st.parallel <= 100], [t('Sınır'), inMax(st.limit, 100)], ["x'", given(st.x) && +st.x >= 0]]);
     insertBtn.disabled = miss.length > 0;
     if (miss.length) { calcState.last = null; show(res, h('div', {}, unkEl(miss))); return; }
-    const o = { ...st, I: byI ? st.I : 0, P: byI ? 0 : st.P };
+    const L = hesapBoyu(st), o = { ...st, L, I: byI ? st.I : 0, P: byI ? 0 : st.P };
     const r = voltageDrop(o);
     const ok = r.pct <= st.limit;
     const minS = minSection(o, st.limit);
     show(res,
+      h('div', {}, `L  = ${+st.extra > 0 ? t('{L} m (güzergâh payı %{pct} dahil)', { L: fmt(L, 2), pct: fmt(st.extra, 2) }) : `${fmt(L, 2)} m`}`),
       h('div', {}, `I  = ${fmt(r.I, 2)} A   (P = ${fmt(r.P, 2)} kW)`),
       h('div', {}, `R  = ${fmt(r.R, 4)} Ω   X = ${fmt(r.X, 4)} Ω`),
       h('div', {}, `ΔU = ${fmt(r.dU, 2)} V`),
       h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)}  ${ok ? '≤' : '>'} ${pctUi(fmt(st.limit, 2))}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
       h('div', {}, t('Sınırı sağlayan en küçük kesit: {section}', { section: minS ? fmtNum(minS) + ' mm²' : t('> {max} mm² (paralel kablo gerekir)', { max: SECTIONS.at(-1) }) })));
-    calcState.last = { r, ok, minS };
+    calcState.last = { r, ok, minS, L };
   }
   update();
   box.replaceChildren(kindSel, grid, res, h('div', { class: 'row', style: 'margin-top:8px' }, insertBtn),
@@ -332,7 +336,7 @@ export function insertCalcNote() {
   const fo = (v, d) => fmtNumOut(v, d, { group: true });
   const lines = [
     `${st.cable} ${st.parallel > 1 ? st.parallel + 'x(' : ''}${st.phase === 3 ? (st.cores || '4x') : (st.cores || '3x')}${fmtNumOut(st.S)}${st.parallel > 1 ? ')' : ''} mm² ${st.mat}`,
-    `L=${fo(st.L, 1)} m  P=${fo(r.P, 2)} kW  I=${fo(r.I, 1)} A  cosφ=${fo(st.cosphi, 2)}`,
+    `L=${+st.extra > 0 ? tOut('{L} m (güzergâh payı %{pct} dahil)', { L: fo(st.last.L ?? hesapBoyu(st), 1), pct: fo(st.extra, 2) }) : `${fo(st.L, 1)} m`}  P=${fo(r.P, 2)} kW  I=${fo(r.I, 1)} A  cosφ=${fo(st.cosphi, 2)}`,
     tOut('ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}', { dU: fo(r.dU, 2), pct: fo(r.pct, 2), limit: fo(st.limit, 2), verdict: st.last.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }),
   ];
   // güzergâh seçiliyse not onundur: yeniden hesaplanıp yazılınca eskisi (eski "UYGUN") aynı adımda kalkar; seçimsiz not hiçbir nesneye bağlı değildir

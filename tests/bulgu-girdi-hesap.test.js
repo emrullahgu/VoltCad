@@ -129,7 +129,10 @@ test('Hesap sekmesi: eksi güzergâh payı seçimden alınan boyu kısaltmaz', a
   al.click(); const boy = L.value; assert.ok(+boy > 0);
   for (const v of ['-50', '']) { pay.value = v; pay.fire('input'); al.click(); assert.equal(L.value, boy, v); }
   assert.equal(H.bad.length, 2); assert.match(H.bad[0], /Güzergâh payı/);
-  pay.value = '10'; pay.fire('input'); al.click(); assert.ok(Math.abs(+L.value - 1.1 * +boy) < 0.02);
+  // pay kutudaki boya yazılmaz, hesapta bir kez eklenir: kullanılan boy sonuç satırındadır
+  pay.value = '10'; pay.fire('input'); al.click(); assert.equal(L.value, boy);
+  const kullanilan = /L {2}= ([\d.,]+) m \(güzergâh payı %10 dahil\)/.exec(kok.querySelector('.result').textContent)[1];
+  assert.ok(Math.abs(+kullanilan.replaceAll('.', '').replace(',', '.') - 1.1 * +boy) < 0.02);
 });
 
 test('GES verimi, dış alan ve ışık kirliliği: olanaksız model girdisiyle hesap yapılmaz, alanın adı yazılır', async () => {

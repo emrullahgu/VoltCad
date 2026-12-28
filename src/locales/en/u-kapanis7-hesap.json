@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m (including {pct}% route allowance)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "Added to the line lengths taken from the drawing; an L typed by hand or taken earlier does not change.",
+  "en az {ik} kA": "at least {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "The table covers only the project transformer chain; the network model has other sources as well. For panels marked \"at least\", Ik3 is only a lower limit: breaking capacity and selectivity could not be fully checked. For the other panels the highest current of the calculated operating modes was used.",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Take from selection\" fills in the length. The route allowance is added to this length in the calculation. Enter power and voltage to see the drop and the smallest suitable cross-section."
+}

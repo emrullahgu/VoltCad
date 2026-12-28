@@ -301,6 +301,9 @@ export const DEFAULTS = {
   loads: [{ name: tl(N_('Yük {n}'), { n: 1 }), n: 1, mode: 'I', I1: 500, P: '', cos: 1, spec: '6p', pct: {} }],
 };
 
+/** Pencerenin açılışta koyduğu örnek yük değişmemiş ve rapora eklenmemiş: kullanıcı girdisi değildir (src/rules/calc.js ile aynı ölçüt) */
+export const isSampleState = (st) => !!st && !st.report && JSON.stringify(st.loads) === JSON.stringify(DEFAULTS.loads);
+
 /** Varsayılanları tamamlar (aynı nesne korunur) */
 export function normalizeState(st) {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in st)) st[k] = structuredClone(v);

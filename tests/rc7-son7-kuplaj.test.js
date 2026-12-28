@@ -21,6 +21,7 @@ import { ikFromPanelResult } from '../src/tcc/overlays.js';
 import { DEFAULT_STUDY } from '../src/tcc/study.js';
 import { newTccDevice } from '../src/tcc/devices.js';
 import { readPdf, allText } from './_pdfread.js';
+import { electricalReport } from '../src/elreport.js';
 
 const SRC = { SkQ: 500, Sr: 630, uk: 6, Pk: 6.5, Ur: 400, c: 1.1 };
 const hat = (S, L) => ({ cable: `NYY 4x${S}`, S, Spe: S, L, mat: 'Cu' });
@@ -83,4 +84,10 @@ test('proje kaynağının verisi yokken kuplaj "başka kaynak" diye anlatılmaz,
     if (kilit) { const n = netOf(); Object.assign(n.couplings[0], { normal: 'closed', locked: true }); n.modes = [{ id: 'M1', name: 'Açık', active: true, sw: { 'Q:K1': 'open' } }]; commitNet(normalizeNet(n), 'k'); }
     const r = O.res('ADP'), w = icnWhy(icnStatus(O.pn('ADP'), r).why, t, r); assert.match(w, /proje kaynağının verisi eksik/); assert.doesNotMatch(w, /K1|: $/);
   }
+});
+
+test('elektrik raporu: kapalı kuplaj modu yokken Kullanılan Ik3 "en az … kA"dır, not "denetlenmiştir" demez; mod eklenince "ağ"', async () => {
+  const O = kuplajli(50), rapor = async () => { const s = []; class B { build() { return new Uint8Array(); } space() {} newPage() {} heading() {} kv() {} para(x) { s.push(x); } table(k, r) { if (k.at(-1).t === 'Kullanılan Ik3') s.push(...r.map((x) => `IK ${x.cells[0]} ${x.cells.at(-1)}`)); } } await electricalReport(O.P.list, {}, SRC, { Doc: B }); return s.join('\n'); };
+  let s = await rapor(); assert.match(s, /IK ADP en az [\d,]+ kA/); assert.doesNotMatch(s, /elle [—\d]/); assert.doesNotMatch(s, /KISADEVRE\) denetlenmiştir/); assert.match(s, /yalnız alt sınırdır/);
+  O.modlar(); s = await rapor(); assert.match(s, /IK ADP ağ/); assert.match(s, /KISADEVRE\) denetlenmiştir/); assert.doesNotMatch(s, /yalnız alt sınırdır/);
 });

@@ -8,6 +8,7 @@ import {
   registerLispInstaller, extData, getHost, drawingName, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
+import { isSampleState } from '../harmonics.js';
 import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
@@ -100,6 +101,7 @@ function ibProvider(graph) {
 function thdProvider() {
   let prof = [];
   try { prof = getHarmonics() || []; } catch { prof = []; }
+  if (isSampleState(project()?.ext?.harmonics)) prof = prof.filter((x) => x.source !== 'harmonics'); // yalnız açılıp kapatılan HARMONIK penceresi
   if (!prof.length) return null;
   const named = (x, k) => x.key === `circuit:${k}` || x.label === k;
   const list = project()?.list || [];

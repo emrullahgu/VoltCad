@@ -468,10 +468,9 @@ export function busbarForces(p0 = {}) {
   const FdA = VFVr * alphaA * Fm, FdB = VFVr * alphaB * Fm;
   const Fsup = pos(p.Fsupport);
   const okSupport = Fsup ? Math.max(FdA, FdB) <= Fsup + 1e-9 : null;
-  // istenen ama girdisi eksik / geçersiz denetimler: genel sonuç "uygun" olamaz. Boş mesnet dayanımı denetim istenmediği
-  // anlamına gelir; sonucu değiştirmez, özet satırında adıyla yazılır.
+  // girdisi eksik / geçersiz denetimler: genel sonuç "uygun" olamaz (boş mesnet dayanımı da eksik girdidir)
   const missing = [];
-  if (!Fsup && p.Fsupport != null && p.Fsupport !== '') missing.push(t('Mesnet dayanımı (N)'));
+  if (!Fsup) missing.push(t('Mesnet dayanımı (N)'));
   const noTk = p.method === 'dynamic' && !pos(p.Tk); // dinamik yanıt süreye bağlıdır; boşken varsayılan 0,1 s ile hesaplanan sonuç onay sayılmaz
   if (noTk) missing.push('Tk (s)');
   // ısıl

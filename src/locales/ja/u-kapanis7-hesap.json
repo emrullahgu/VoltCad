@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m (ルート余長 {pct}% を含む)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "図面から取得した配線長に加算されます。手入力した L や以前に取得した L は変わりません。",
+  "en az {ik} kA": "少なくとも {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "この表はプロジェクト変圧器の経路のみです。系統モデルには他の電源もあります。「少なくとも」と記載された盤の Ik3 は下限値にすぎず、遮断容量と選択性は完全には確認できません。その他の盤には、計算した運転モードの最大電流を使用しました。",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"選択範囲から取得\"で長さが自動入力されます。ルート余長は計算時にこの長さに加算されます。電力と電圧を入力すると、電圧降下と必要最小断面積が表示されます。"
+}
