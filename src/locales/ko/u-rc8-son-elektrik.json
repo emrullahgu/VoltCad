@@ -20,7 +20,7 @@
   " (girilen Icn: {dev})": " (입력한 Icn: {dev})",
   "enerji sınıfından bilinen sınır yetmiyor, üreticinin I²t değeri gerekli": "에너지 제한 등급으로 알 수 있는 한계로는 부족하며 제조사의 I²t 값이 필요합니다",
   "enerji sınıfı girildi, ama Icn 3, 4,5, 6 ya da 10 kA değil": "에너지 제한 등급은 입력되었지만 Icn이 3, 4.5, 6 또는 10 kA가 아닙니다",
-  "PANO penceresinde devrenin, tali pano beslemesinde o panonun \"Besleme koruması\" bölümünün enerji sınıfını (şalterin üzerindeki küçük karenin içindeki 1, 2 ya da 3) ya da üreticinin I²t değerini girin; Ik3, Icn ya da Ii boşsa onları da girin": "PANO 창에서 회로에, 분기반 간선은 해당 분전반의 \"간선 보호장치\" 부분에 에너지 제한 등급(차단기의 작은 사각형 안의 1, 2 또는 3) 또는 제조사의 I²t 값을 입력하십시오. Ik3, Icn 또는 Ii가 비어 있으면 함께 입력하십시오",
+  "PANO penceresinde devrenin, tali pano beslemesinde o panonun \"Besleme koruması\" bölümünün enerji sınıfını (şalterin üzerindeki küçük karenin içindeki 1, 2 ya da 3) ya da üreticinin I²t değerini girin; Ik3, Icn ya da Ii boşsa onları da girin": "PANO 창에서 회로에, 하위 분전반 간선은 해당 분전반의 \"간선 보호장치\" 부분에 에너지 제한 등급(차단기의 작은 사각형 안의 1, 2 또는 3) 또는 제조사의 I²t 값을 입력하십시오. Ik3, Icn 또는 Ii가 비어 있으면 함께 입력하십시오",
   "Üreticinin verdiği geçirilen I²t değeri, panodaki en büyük Ik için (A²s). \"35 kA²s\" biçiminde de yazılabilir": "분전반의 최대 Ik에 대해 제조사가 제시한 통과 I²t 값(A²s). \"35 kA²s\" 형식으로도 입력할 수 있습니다",
   "I²t birimi belli değil: \"35 kA²s\" ya da \"35000 A²s\" biçiminde yazın": "I²t 단위가 분명하지 않습니다. \"35 kA²s\" 또는 \"35000 A²s\" 형식으로 입력하십시오",
   "I²t değeri anlaşılmadı: \"35 kA²s\" ya da \"35000 A²s\" biçiminde yazın": "I²t 값을 인식할 수 없습니다. \"35 kA²s\" 또는 \"35000 A²s\" 형식으로 입력하십시오",

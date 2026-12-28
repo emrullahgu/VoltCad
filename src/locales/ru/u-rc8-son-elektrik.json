@@ -26,14 +26,14 @@
   "I²t değeri anlaşılmadı: \"35 kA²s\" ya da \"35000 A²s\" biçiminde yazın": "Значение I²t не распознано: введите \"35 kA²s\" или \"35000 A²s\"",
   "I²t tek bir şalterin değeridir: önce \"In A\" alanında anma akımını seçin": "I²t — значение конкретного выключателя: сначала выберите номинальный ток в поле \"In A\"",
   "Elle girilen I²t = {v} A²s önceki şaltere aitti, silindi. Yeni şalterin değerini girin.": "Введённое значение I²t = {v} A²s относилось к прежнему выключателю и удалено. Введите значение нового выключателя.",
-  "Şalterin kendi kesme kapasitesi Icn (kA); boş: panonun Icn değeri": "Собственная отключающая способность выключателя Icn (kA); пусто: значение Icn щита",
+  "Şalterin kendi kesme kapasitesi Icn (kA); boş: panonun Icn değeri": "Собственная отключающая способность выключателя Icn (кА); пусто: значение Icn щита",
   "Enerji sınıfı {v} yazılan otomatik sigorta sayısı: {n}": "Число автоматических выключателей, которым записан класс токоограничения {v}: {n}",
   "Enerji sınıfı boş olan B / C eğrili otomatik sigorta yok": "Нет автоматических выключателей с характеристикой B / C с пустым классом токоограничения",
   "Sınıfın sınır değeri Icn ile bulunur: \"Icn kA\" alanını da girin": "Предел класса зависит от Icn: заполните и поле \"Icn kA\"",
   "Bu panodaki B / C otomatların enerji sınıfı": "Класс токоограничения автоматических выключателей B / C в этом щите",
   "Şalterin üzerindeki küçük karenin içindeki sayı (1, 2 ya da 3). Yalnız boş alanlara yazılır; kablonun kısa devre dayanımı bununla denetlenir.": "Число в маленьком квадрате на выключателе (1, 2 или 3). Записывается только в пустые поля; по нему проверяется стойкость кабеля к КЗ.",
   "Ana şalterin enerji sınıfı ve I²t değeri, üst panodaki sigortayla seçicilikte kullanılır": "Класс токоограничения и значение I²t вводного выключателя используются при проверке селективности с предохранителем вышестоящего щита",
-  "Şalterin kendi kesme kapasitesi Icn (kA); boş: üst panonun Icn değeri": "Собственная отключающая способность выключателя Icn (kA); пусто: значение Icn вышестоящего щита",
+  "Şalterin kendi kesme kapasitesi Icn (kA); boş: üst panonun Icn değeri": "Собственная отключающая способность выключателя Icn (кА); пусто: значение Icn вышестоящего щита",
   "Enerji sınıfı / I²t A²s / Icn kA": "Класс энергии / I²t A²s / Icn kA",
   "Elle girilen I²t önceki şaltere aitti, silindi: {list}. Yeni şalterin değerini PANO penceresinde girin.": "Введённое значение I²t относилось к прежнему выключателю и удалено: {list}. Введите значение нового выключателя в окне PANO."
 }
