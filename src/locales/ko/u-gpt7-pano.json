@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "잠긴 개폐기의 상태를 바꾸는 운전 모드는 계산에 포함되지 않음 ({list}): ISLETMEMODU 창에서 모드를 수정하거나 AGMODELI 창에서 잠금을 수정하세요",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "운전 모드 또는 개폐기의 잠금을 수정하세요",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "다른 분전반에도 관련된 기록은 변경되지 않았습니다. 가져오려면 괄호 안의 분전반도 선택하십시오: {list}"
+}

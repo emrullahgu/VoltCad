@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "режим работы, меняющий положение заблокированного выключателя, не учтён в расчёте ({list}): исправьте режим в окне ISLETMEMODU или блокировку в окне AGMODELI",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "Исправьте режим работы или блокировку выключателя",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "Записи, относящиеся также к другому щиту, не изменены; чтобы перенести их, отметьте и щит, указанный в скобках: {list}"
+}

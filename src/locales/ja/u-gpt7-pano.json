@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "ロックされた開閉器の状態を変える運転モードは計算に含めていません ({list}): ISLETMEMODU ウィンドウで運転モードを、または AGMODELI ウィンドウでロックを修正してください",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "運転モードまたは開閉器のロックを修正してください",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "別の盤にも関係するレコードは変更されていません。取り込むには括弧内の盤にもチェックを入れてください: {list}"
+}

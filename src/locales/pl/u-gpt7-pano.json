@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "tryb pracy zmieniający stan zablokowanego łącznika nie został uwzględniony ({list}): popraw tryb w oknie ISLETMEMODU albo blokadę w oknie AGMODELI",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "Popraw tryb pracy albo blokadę łącznika",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "Rekordy dotyczące także innej rozdzielnicy nie zostały zmienione; aby je pobrać, zaznacz też rozdzielnicę podaną w nawiasie: {list}"
+}
