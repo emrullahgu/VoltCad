@@ -7,8 +7,17 @@ import { buildShade, tauGroups } from '../src/pv/terrainshade.js';
 import { runYield, rowDiffuseLoss, STAGES, yieldIncomplete } from '../src/pv/yield.js';
 import { tablePlane } from '../src/pv/tableplane.js';
 import { makeTin } from '../src/pv/terrain.js';
-import { flatHorizon } from '../src/pv/horizon.js';
+import { flatHorizon, packHorizon } from '../src/pv/horizon.js';
 import { sunPosition } from '../src/pv/sun.js';
+import { registry, setHost } from '../src/ext-api.js';
+import { CadDocument } from '../src/document.js';
+import { packWeather } from '../src/pv/weather.js';
+import { yieldReportModel, yieldXlsxSheets } from '../src/pv/yieldreport.js';
+import * as Y from '../src/ext/pvlayout.js';
+import * as A from '../src/ext/pvterrain.js';
+import * as PY from '../src/ext/pvyield.js';
+import { MOD, INV, SITE } from './pvstrings-fixtures.js';
+import { El, h, installDom } from './_dom.js';
 
 const yakin = (a, b, e, m = '') => assert.ok(Math.abs(a - b) <= e, `${m} ${a}, beklenen ${b} ± ${e}`);
 const oran = (a, b, r, m = '') => yakin(a, b, r * Math.max(Math.abs(b), 1e-12), m);
@@ -149,4 +158,148 @@ test('eksik bilgi: sonuç tamamlanmış sayılmaz', () => {
   const e = bak(kur(OK), {}, { shading: { L: 4, pitch: 6 } }); // elle sıra gölgesi sessizce düşmez
   assert.match(e.missing.join(), /elle adım kullanılamaz/); assert.match(yieldIncomplete(e), /EKSİK VERİ/);
   assert.throws(() => makeTerrainOptics({ shade: kur(OK), own: false, plane: { ...DUZLEM, tilt: 200 } }), /Eğim/);
+});
+
+// ---------------- GESVERIM bağlantısı: arazili yerleşim kaydı, ilerleme, durdurma, rapor, eskime ----------------
+const UX = 482000, UY = 4420000, bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+const SINIR = { tauMax: 15, guMax: 20, gvMax: 20, cMin: 0.5, footF: 0.5, footR: 2.5, legMin: 0.3, legMax: 4, stepMax: 1, kinkMax: 10 };
+let IKLIM = null;
+/** Kotlu nokta ızgarası (10 m), w × d parsel, STRING tasarımına bağlı yerleşim, kurgusal iklim. G null: düz kayıt */
+function saha(f, { w = 60, d = 40, G = {}, T = {}, prm = {}, drop = () => false, ns = 10, np = 2 } = {}) {
+  installDom(); registry.docStates.find((x) => x.key === 'pvyield').restore(null); // yeni çizim sekmesi
+  const doc = new CadDocument(), msgs = [], blobs = [], design = { id: 'fv-1', name: 'Saha A', module: { ...MOD }, inverter: { ...INV }, site: { ...SITE }, config: { ns, np, nInv: 1 } };
+  IKLIM ||= packWeather({ ...W, stamp: 'start', warnings: [] });
+  const project = { list: [], cur: 0, ext: { pvstrings: { v: 1, designs: [design], cur: 'fv-1' },
+    pvweather: { v: 1, sets: [{ id: 'iv-1', name: 'Yıl', data: IKLIM, horizon: null }], cur: 'iv-1', seq: 1, plane: { tilt: 25, surfAz: 180, model: 'perez', albedo: 0.2, iam: 'ashrae', horizonDiffuse: false } } } };
+  doc.units = 6;
+  for (const l of ['KOT', 'PARSEL']) doc.addLayer(l);
+  const P = [];
+  for (let y = -20; y <= d + 20; y += 10) for (let x = -20; x <= w + 20; x += 10) if (!drop(x, y)) P.push({ type: 'POINT', layer: 'KOT', colorIndex: 256, position: { x: x + UX, y: y + UY, z: f(x, y) } });
+  const app = { message: (m, bad) => msgs.push([m, !!bad]), prompt() {} }, K = { doc, project, design, msgs, blobs, dlg: null };
+  const ed = { doc, sel: new Set(), app, selectionChanged() {}, run(n) { return registry.actions[registry.commands[n] || n]?.(this, app); }, finishTool() {} };
+  setHost({ app, editor: ed, renderer: { request() {}, zoomBox() {} }, doc, modelDoc: doc, h, toast: (m, bad) => msgs.push([m, !!bad]), fmt: String, renderLayers() {}, project: () => K.project, saveProject() {}, unitMm: () => 1000, saveBlob: async (...a) => { blobs.push(a); },
+    openDlg: (b) => new Promise((res) => { const g = new El('form'); document.body.append(g); K.dlg = g; b(g, res, () => { g.remove(); if (K.dlg === g) K.dlg = null; }); }) });
+  doc.addEntities('kot', P);
+  const [sinir] = doc.addEntities('parsel', [{ type: 'LWPOLYLINE', layer: 'PARSEL', colorIndex: 256, flag: 1, constantWidth: 0, vertices: [[0, 0], [w, 0], [w, d], [0, d]].map(([x, y]) => ({ x: x + UX, y: y + UY, bulge: 0 })) }]);
+  const S = Object.assign(A.newTerrain({ name: 'Etüt', rule: { layers: ['KOT'], kinds: ['point'] } }), { maxEdge: 30, zErr: 0.02, ...T });
+  const L = Y.newLayout(Y.geomFromEntities([doc.items.get(sinir).e], doc.blocks), 'Saha');
+  Y.linkDesign(L, design); Object.assign(L.prm, { lat: 39.9 }, prm); L.report = true;
+  if (G) { Y.setTerrain(L, S.id); Object.assign(L.terrain, SINIR, G); }
+  const s = PY.yieldStore(); s.planeFrom = 'layout'; s.losses.shadingOn = true; s.losses.dcFromElec = s.losses.acFromElec = false;
+  Object.assign(K, { L, T: S, s, ed, $: (q) => K.dlg?.querySelector(q), $$: (q) => K.dlg?.querySelectorAll(q) || [], metin: () => K.dlg?.textContent || '',
+    hesapla: async (n = 400) => { K.$('[data-act="run"]').click(); for (let i = 0; i < n && !K.$('[data-pvy="summary"]'); i++) await bekle(10); assert.ok(K.$('[data-pvy="summary"]'), K.metin()); } });
+  return K;
+}
+const dalga = (x, y) => 100 + 0.04 * y + 1.2 * Math.sin(x / 9);
+const elekRapor = () => { const s = []; PY.reportSection({ heading: (x) => s.push(x), kv: (r) => s.push(...r.map((x) => x.join(': '))), para: (x) => s.push(x) }); return s.join('\n'); };
+const verimRapor = (R) => { const m = yieldReportModel(R.res, R.self, { systemName: 'Saha A' }), s = []; s.push(...m.meta.map((x) => x.join(': '))); for (const b of m.sections) { s.push(b.title); for (const q of b.blocks) { if (q.text) s.push(q.text); for (const r of q.rows || []) s.push((r.cells || r).join(' | ')); } } return s.join('\n'); };
+
+test('yüzey durumu ile taşıyıcı sonucu ayrıdır: uygun olmayan masa verimi eksik yapmaz, onaysız yüzey yapar', () => {
+  const kur = (terrain, o) => { const O = makeTerrainOptics({ shade: buildShade(yerlesim([{}, { v: 7 }], terrain), duzTin(), { azimuth: 180, beta: 25 }), plane: DUZLEM, ...o }); return kos({ terrain: O }); };
+  const kotu = { state: false, ok: 0, bad: 2, unknown: 0, holes: { ground: 0 } };
+  const a = kur(kotu, { surface: true }); assert.equal(a.complete, true); assert.deepEqual(a.terrain.carrier, { state: false, bad: 2, unknown: 0 });
+  assert.equal(kur({ ...kotu, state: null, bad: 0, unknown: 2 }, { surface: true }).complete, true);
+  for (const surface of [null, false]) assert.match(kur(OK, { surface }).missing.join(), /arazi yüzeyi/); // yerleşim sonucu ne olursa olsun
+  assert.match(kur({ ...kotu, holes: { ground: 1 } }, { surface: true }).missing.join(), /arazi verisi olmayan 1 masa yeri/);
+  assert.equal(kur({ state: true }, { surface: true }).complete, false); // boş yer sayısı bilinmiyor
+});
+
+test('girdiler: arazili kayıtta iz yerleşim anahtarıdır, düz kayıtta alan yoktur', () => {
+  const K = saha(dalga), c = PY.buildInputs(K.s);
+  assert.equal(c.cfg.losses.shading, null);
+  assert.deepEqual(c.cfg.losses.terrain, { key: Y.layoutKey(K.L), shading: true, mode: 'linear', nBlocks: 1, own: true }); assert.equal(c.terrain.L, K.L); assert.deepEqual(c.info.unknown, []);
+  Object.assign(K.s.losses.shading, { mode: 'bypass', nBlocks: 3 }); assert.deepEqual([PY.buildInputs(K.s).cfg.losses.terrain.mode, PY.buildInputs(K.s).cfg.losses.terrain.nBlocks], ['bypass', 3]);
+  Y.setTerrain(K.L, ''); const d = PY.buildInputs(K.s); assert.ok(!('terrain' in d) && !('terrain' in d.cfg.losses) && d.cfg.losses.shading.pitch > 0);
+});
+
+test('elle sıra gölgesi, yabancı düzlem ve kullanılmayan yerleşim sessiz kalmaz', () => {
+  const K = saha(dalga, { prm: { nCols: 4 } }), s = K.s, bak = () => PY.runProjectYield(s).res;
+  s.losses.shadingFromLayout = false; let r = bak();
+  assert.match(r.missing.join(), /arazili yerleşimde elle adım kullanılamaz/); assert.equal(r.complete, false); assert.equal(r.terrain.table_kWh, 0); assert.match(yieldIncomplete(r), /EKSİK VERİ/);
+  s.planeFrom = 'weather'; r = bak(); assert.match(r.missing.join(), /elle adım kullanılamaz/); assert.ok(!r.terrain); assert.match(r.warnings.join(), /arazi yüzeyindedir; verim onun eğimini ve gölgesini kullanmıyor/); assert.equal(kalem(r, 'shadeIrr'), 0);
+  s.losses.shadingFromLayout = true; r = bak(); assert.match(r.missing.join(), /masaların arazideki gerçek düzlemi/); assert.equal(r.terrain.orient_kWh, 0); assert.ok(r.terrain.table_kWh > 0); assert.match(verimRapor({ res: r }), /Masa düzlemi \| \d+ masa, hepsi GESVERIM düzlemiyle hesaplandı/); assert.match(verimRapor({ res: r }), /Düzlem: eğim 25,0°, azimut 180,0°/);
+  s.losses.shadingOn = false; r = bak(); assert.equal(r.complete, true); assert.match(r.warnings.join(), /arazi yüzeyindedir/);
+  s.planeFrom = 'layout'; r = bak(); assert.equal(r.complete, true); assert.ok(r.notes.includes('Gölge hesaba katılmadı')); assert.ok(r.terrain.orient_kWh > 0); assert.doesNotMatch(r.warnings.join(), /arazi yüzeyindedir/);
+});
+
+test('sonuç: ayrıntılar kalemlerin toplamıdır; düz karşılaştırma ayrı yapılan düz hesapla aynıdır; özet kaydı', () => {
+  const K = saha(dalga, { prm: { nCols: 4 } }), R = PY.runProjectYield(K.s), X = R.res.terrain, E0 = R.res.waterfall[0].kWh;
+  assert.equal(R.res.complete, true, R.res.missing.join());
+  yakin(X.hill_kWh + X.table_kWh + X.sky_kWh, kalem(R.res, 'shadeIrr'), 1e-6 * E0); yakin(R.res.waterfall.slice(1).reduce((a, q) => a + q.loss, 0), E0 - R.res.annual.E_grid, 1e-6);
+  assert.ok(X.groups.length > 2 && X.orient_kWh > 0); assert.equal(X.modules, Y.computeLayout(K.L).layout.modules.length); assert.equal(X.name, 'Etüt');
+  const S = K.s.lastSummary.terrain, G = K.L.terrain; assert.deepEqual([S.name, S.state, S.holes, S.bad, S.unknown, S.yf0, S.yf1], ['Etüt', true, 0, 0, 0, X.flat.Yf, R.res.annual.Yf]);
+  delete K.L.terrain; const D = PY.runProjectYield(K.s); K.L.terrain = G;
+  assert.equal(D.res.annual.Yf, X.flat.Yf); assert.equal(D.res.annual.PR, X.flat.PR); assert.equal(X.flat.modules, Y.computeLayout({ ...structuredClone(K.L), terrain: undefined }).layout.totals.modules); assert.ok(!('terrain' in K.s.lastSummary));
+});
+
+test('düz arazi: masa gölgesi düz hesaptakinden büyük değildir, verim yakındır', (c) => {
+  const K = saha(() => 100, { w: 160, d: 60, G: { cont: false }, prm: { pitchMode: 'gcr', gcr: 0.55, nCols: 6 } }), R = PY.runProjectYield(K.s), X = R.res.terrain, a = R.res.waterfall, pay = (w) => { const i = w.findIndex((q) => q.key === 'shadeIrr'); return (100 * w[i].loss) / w[i - 1].kWh; };
+  delete K.L.terrain; const D = PY.runProjectYield(K.s);
+  c.diagnostic(`gölge kaybı arazi %${pay(a).toFixed(3)}, düz %${pay(D.res.waterfall).toFixed(3)}; Yf farkı %${(100 * (R.res.annual.Yf / D.res.annual.Yf - 1)).toFixed(3)}`);
+  assert.equal(X.modules, X.flat.modules); assert.equal(X.hill_kWh, 0); assert.ok(pay(a) <= pay(D.res.waterfall) + 0.03); oran(R.res.annual.Yf, D.res.annual.Yf, 0.005);
+});
+
+test('eskime: nokta, sınır ayarı, onay değişince verim BAYAT; yüzey adı değişince değil; hesap arazi silinince düz yapılmaz', () => {
+  const K = saha(dalga); PY.runProjectYield(K.s);
+  const fp = K.s.lastSummary.fp, eski = () => PY.yieldStale(fp, K.s), id = K.doc.order.find((x) => K.doc.items.get(x).e.type === 'POINT'), e = K.doc.items.get(id).e;
+  assert.equal(eski(), false); K.T.name = 'Başka'; assert.equal(eski(), false);
+  K.doc.commit('taşı', [{ id, before: structuredClone(e), after: { ...e, position: { ...e.position, z: e.position.z + 0.2 } } }]); assert.equal(eski(), true); assert.match(elekRapor(), /BAYAT: arazi/); assert.match(PY.savedYieldState(K.s).text, /BAYAT; arazi/); K.doc.undo(); assert.equal(eski(), false);
+  K.L.terrain.legMax = 3.9; assert.equal(eski(), true); K.L.terrain.legMax = SINIR.legMax; K.T.outK = null; assert.equal(eski(), true); 
+  assert.match(PY.runProjectYield(K.s).res.missing.join(), /arazi yüzeyi/); // onay bekleyen yüzey
+  A.deleteTerrain(K.doc, K.T.id); assert.equal(eski(), true); const once = JSON.stringify(K.s.lastSummary);
+  assert.throws(() => PY.runProjectYield(K.s), /Arazi yüzeyi bulunamadı/); assert.equal(JSON.stringify(K.s.lastSummary), once);
+});
+
+test('taşıyıcı çekincesi pencerede sonucun hemen altında, verim ve elektrik raporunda; veri eksiği EKSİK VERİ', async () => {
+  const K = saha(dalga, { G: { guMax: 1, stepMax: null } }), S = Y.computeLayout(K.L).terrain.sum; assert.ok(S.bad > 0);
+  const M = new RegExp(`Taşıyıcı denetimleri: ${S.bad} masa uygun değil, ${S.unknown} masa kontrol edilemedi; verim, yerleşimin bu hâliyle kurulacağı kabulüyle hesaplandı`);
+  K.ed.run('GESVERIM'); await K.hesapla();
+  const out = K.$('[data-pvy="result"]').children, i = out.findIndex((x) => x.getAttribute('data-pvy') === 'summary');
+  assert.match(out[i + 1].textContent, M); assert.doesNotMatch(K.metin(), /EKSİK VERİ/);
+  const R = PY.runProjectYield(K.s); assert.equal(R.res.complete, true); assert.match(verimRapor(R), M); assert.match(elekRapor(), M); assert.match(JSON.stringify(yieldXlsxSheets(R.res)[0]), M);
+  const Z = saha(dalga, { drop: (x) => x > 40, T: { maxEdge: 15 } }), r = PY.runProjectYield(Z.s); assert.match(r.res.missing.join(), /arazi verisi olmayan \d+ masa yeri/); assert.match(elekRapor(), /EKSİK VERİ/); assert.ok(Z.s.lastSummary.terrain.holes > 0);
+  // başka oturumda açılan kayıt: özet satırında da aynı çekince ve eksik
+  registry.docStates.find((x) => x.key === 'pvyield').restore(null);
+  Z.ed.run('GESVERIM'); assert.match(Z.metin(), /EKSİK VERİ/);
+});
+
+test('pencere: ilerleme, durdurma, hesap sırasında değişen girdi, kapanan pencere', async () => {
+  const K = saha(dalga, { w: 200, d: 120, prm: { nCols: 6 } }), s = K.s; s.losses.shading.mode = 'bypass'; s.losses.shading.nBlocks = 5;
+  K.ed.run('GESVERIM'); K.$('[data-act="run"]').click();
+  for (let i = 0; i < 2000 && !/Gölge hesaplanıyor: %\d/.test(K.metin()); i++) await bekle(1);
+  assert.match(K.metin(), /Gölge hesaplanıyor: %\d/); K.$('[data-act="stop"]').click(); await bekle(60);
+  assert.match(K.metin(), /durduruldu/i); assert.equal(s.lastSummary, null); assert.ok(!K.$('[data-pvy="summary"]') && !K.$('[data-act="stop"]'));
+  await K.hesapla(); assert.ok(s.lastSummary.terrain); assert.match(K.metin(), /yakın arazi .* masalar .* gök yaygını .* kWh/); assert.match(K.metin(), /yönelim farkı .* kWh/); assert.match(K.metin(), /Düz zemin kabulüyle .* arazide .* kWh\/kWp \(fark %/); assert.match(K.metin(), /Düz zeminde \d+, arazide \d+ modül sığıyor/);
+  // durdurulup sürdürülen hesap, baştan yapılan hesapla aynıdır
+  const yf = s.lastSummary.Yf; s.losses.shading.nBlocks = 6; PY.runProjectYield(s); assert.notEqual(s.lastSummary.Yf, yf); s.losses.shading.nBlocks = 5; PY.runProjectYield(s); assert.equal(s.lastSummary.Yf, yf);
+  // hesap sürerken girdi değişir: sonuç başlangıçtaki girdilerindir ve BAYAT yazar
+  s.losses.shading.nBlocks = 7; const at = s.lastSummary.at; K.$('[data-act="run"]').click(); await bekle(12); K.L.terrain.legMax = 3.8;
+  for (let i = 0; i < 400 && s.lastSummary.at === at; i++) await bekle(10);
+  assert.notEqual(s.lastSummary.at, at); assert.ok(K.$('[data-pvy="stale"]')); K.L.terrain.legMax = SINIR.legMax;
+  // pencere kapanınca hesap durur
+  const fp = s.lastSummary.fp; s.losses.shading.nBlocks = 4; K.$('[data-act="run"]').click(); await bekle(12); K.$$('button').find((b) => b.textContent === 'Kapat').click(); await bekle(300); assert.equal(s.lastSummary.fp, fp);
+});
+
+test('pencere: arazili yerleşimde elle adım ve uyumsuzluk alanı uyarır; düz yerleşimde metin değişmez', () => {
+  const K = saha(dalga); K.s.losses.shadingFromLayout = false; K.ed.run('GESVERIM');
+  assert.match(K.metin(), /elle girilen masa derinliği ve adım kullanılmaz/); const ipucu = () => K.$$('label').find((x) => x.textContent === 'Uyumsuzluk [%]').title; assert.match(ipucu(), /Yönelim farkı ayrıca hesaplanır/);
+  const D = saha(dalga, { G: null }); D.s.losses.shadingFromLayout = false; D.ed.run('GESVERIM'); assert.doesNotMatch(D.metin(), /elle girilen/); assert.equal(D.$$('label').find((x) => x.textContent === 'Uyumsuzluk [%]').title, '');
+});
+
+test('rapor: düzlem ve gölge aralıkla, "Arazi" bölümü, sınırlar; kuzeye bakan dizide azimut aralığı 0° çevresinde', () => {
+  const K = saha(dalga), R = PY.runProjectYield(K.s), m = verimRapor(R);
+  assert.match(m, /Düzlem: eğim \d+,\d–\d+,\d°, azimut \d+,\d–\d+,\d°, \d+ masa; albedo/); assert.match(m, /Sıra gölgesi \| arazide masa masa/); assert.match(m, /\d\. Arazi\n/); assert.match(m, /Etüt/); assert.match(m, /arazi verisi dışındaki/); assert.match(m, /Düz zemin kabulüyle/);
+  assert.match(m, /yakın arazi .* masalar .* gök yaygını/); assert.doesNotMatch(m, /iki kez sayılmış/); assert.doesNotMatch(m, /undefined|NaN/);
+  assert.match(elekRapor(), /Etüt/); assert.match(elekRapor(), /Düz zemin kabulüyle/);
+  K.project.ext.pvweather.sets[0].horizon = packHorizon(flatHorizon(3)); assert.match(verimRapor(PY.runProjectYield(K.s)), /iki kez sayılmış/);
+  const X = structuredClone({ ...R.res, hourly: null }); X.meta.plane.surfAz = 0; X.terrain.groups = [{ tilt: 25, az: 350, w: 0.5, tables: [0] }, { tilt: 26, az: 10, w: 0.5, tables: [1] }];
+  assert.match(verimRapor({ res: X }), /azimut 350,0–10,0°/);
+});
+
+test('basit tanım, ikinci bağlı yerleşim ve kullanılamayan yerleşim', async () => {
+  const K = saha(dalga, { prm: { nCols: 4 } }), s = K.s, L2 = structuredClone(K.L); L2.id = 'fy-ikinci'; L2.name = 'Saha 2'; Y.pvlStore().layouts.push(L2);
+  assert.match(PY.runProjectYield(s).res.notes.join(), /yalnız Saha yerleşiminden alındı/); Y.pvlStore().layouts.pop();
+  s.source = 'simple'; const R = PY.runProjectYield(s); assert.equal(R.res.complete, true, R.res.missing.join()); assert.ok(R.res.terrain.table_kWh > 0); s.source = 'design';
+  K.L.prm.mount = 'inplane'; assert.throws(() => PY.runProjectYield(s), /GES yerleşimi hesaplanamadı/); // düz hesaba düşülmez
+  K.ed.run('GESVERIM'); K.$('[data-act="run"]').click(); await bekle(80); assert.match(K.$('[data-pvy="result"]').textContent, /GES yerleşimi hesaplanamadı/); assert.ok(!K.$('[data-pvy="summary"]'));
 });

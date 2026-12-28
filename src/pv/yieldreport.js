@@ -3,7 +3,7 @@
 import { PdfDoc } from '../pdfdoc.js';
 import { toCsv } from '../xlsx.js';
 import { waterfallGroups, yieldIncomplete } from './yield.js';
-import { tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { pctOut, dateOut, nameOut } from '../i18nout.js';
 
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
@@ -23,6 +23,35 @@ const MODEL_LABEL = {
 };
 export const YIELD_DISCLAIMER = N_('Ön fizibilite benzetimidir: sonuçlar kullanıcının yüklediği iklim verisine, katalog / PAN / OND verisine ve girilen kayıp varsayımlarına bağlıdır; bankaya sunulabilir enerji raporu (P50/P90 belirsizlik analizi) yerine geçmez. Algoritmalar pvlib-python (BSD-3-Clause) referans uygulamasıyla aynı tanımları izler; standart madde numaraları lisanslı metinden doğrulanmalıdır.');
 
+// ---------------- arazili yerleşim metinleri (pencere t, rapor tOut ile kurar: ikisi aynı şeyi söyler) ----------------
+/** Taşıyıcı denetimlerinin çekincesi. C: {state, bad, unknown}; bütün masalar uygunsa '' */
+export const carrierText = (C, T = t) => (!C || C.state === true || (C.bad === 0 && C.unknown === 0) ? ''
+  : T(N_('Taşıyıcı denetimleri: {n} masa uygun değil, {m} masa kontrol edilemedi; verim, yerleşimin bu hâliyle kurulacağı kabulüyle hesaplandı'), { n: C.bad ?? '?', m: C.unknown ?? '?' }));
+/** Düz zemin karşılaştırması; düz sonuç yoksa kontrol edilemedi */
+export function flatText(yf0, yf1, T = t) {
+  const g = T === tOut ? f : fmtTR;
+  return yf0 > 0 && Number.isFinite(yf1) ? T(N_('Düz zemin kabulüyle {yf0} kWh/kWp, arazide {yf1} kWh/kWp (fark %{d})'), { yf0: g(yf0, 0), yf1: g(yf1, 0), d: g(+(100 * (yf1 / yf0 - 1)).toFixed(1) + 0, 1) }) : T(N_('Düz zemin karşılaştırması kontrol edilemedi'));
+}
+/** runYield'in arazili sonucunun metinleri; arazisiz sonuçta null */
+export function terrainTexts(res, T = t) {
+  const X = res.terrain;
+  if (!X) return null;
+  const g = T === tOut ? f : fmtTR, P = res.meta.plane, nom = X.own === false ? null : +P.surfAz, D = X.groups.map((q) => (nom == null ? 0 : ((((q.az - nom) % 360) + 540) % 360) - 180)), uc = (a, fn) => a.reduce((m, v) => fn(m, v));
+  const tl = X.groups.map((q) => q.tilt), az = (d) => ((((nom ?? +P.surfAz) + d) % 360) + 360) % 360, tables = X.groups.reduce((s, q) => s + q.tables.length, 0);
+  return {
+    // azimut aralığı dizinin azimutu çevresindedir: kuzeye bakan dizide 350–10° olabilir
+    plane: X.own === false ? T(N_('{n} masa, hepsi GESVERIM düzlemiyle hesaplandı (eğim {a}°, azimut {c}°)'), { a: g(+P.tilt, 1), c: g(+P.surfAz, 1), n: tables }) : T(N_('eğim {a}–{b}°, azimut {c}–{d}°, {n} masa'), { a: g(uc(tl, Math.min), 1), b: g(uc(tl, Math.max), 1), c: g(az(uc(D, Math.min)), 1), d: g(az(uc(D, Math.max)), 1), n: tables }),
+    shade: X.shading ? T(N_('yakın arazi {a} · masalar {b} · gök yaygını {c} kWh'), { a: g(X.hill_kWh, 0), b: g(X.table_kWh, 0), c: g(X.sky_kWh, 0) }) : '',
+    orient: X.own === false ? '' : T(N_('yönelim farkı {d} kWh'), { d: g(X.orient_kWh, 0) }),
+    flat: flatText(X.flat?.Yf, res.annual.Yf, T), fit: X.flat ? T(N_('Düz zeminde {n0}, arazide {n1} modül sığıyor'), { n0: X.flat.modules, n1: X.modules }) : '',
+    carrier: carrierText(X.carrier, T),
+    limits: [T(N_('Hesabın sınırları: gök yaygını sıraya dik düşey kesitte (2B) hesaplanır, önündeki arazi yaygın ışınımı azaltmaz; masadan bir masa derinliğinden yakın arazi ufuk sayılmaz; 5° yön adımından dar sırt kaçabilir; arazi verisi dışındaki tepeler, bina ve ağaçlar bilinmez; masa kalınlığı ve zeminden yansıyan ışınımın gölgesi hesaplanmaz; bir stringe girmeyen modülün yönelim farkı yazılmaz')),
+      X.far && X.shading ? T(N_('Uzak ufuk verisi de kullanıldı: sahadaki tepe iki kez sayılmış olabilir')) : ''].filter(Boolean),
+  };
+}
+/** Şelale kaleminin altındaki arazi ayrıntısı */
+export const terrainDetail = (X, key) => (key === 'shadeIrr' ? X?.shade : key === 'mismatch' ? X?.orient : '') || '';
+
 /**
  * Rapor modeli.
  * @param {object} res runYield çıktısı @param {object|null} self selfConsumption çıktısı (isteğe bağlı)
@@ -30,18 +59,19 @@ export const YIELD_DISCLAIMER = N_('Ön fizibilite benzetimidir: sonuçlar kulla
  */
 export function yieldReportModel(res, self = null, o = {}) {
   const A = res.annual, Z = res.sizes, M = res.models, P = res.meta.plane, Lo = res.meta.losses;
+  const X = terrainTexts(res, tOut), TR = res.terrain;
   const title = tOut('{project} — yıllık enerji verimi', { project: o.project || o.systemName || 'GES' });
   const meta = [
     [tOut('Proje'), o.project || '—'], [tOut('Sistem'), o.systemName || (Z.simple ? tOut('Basit tanım (kWp / kW)') : '—')],
     [tOut('İklim verisi'), nameOut(o.weatherName || res.meta.site.name) || '—'],
     [tOut('Konum'), `${f(res.meta.site.lat, 4)}°, ${f(res.meta.site.lon, 4)}° · UTC${res.tz >= 0 ? '+' : ''}${f(res.tz, 1)}`],
-    [tOut('Düzlem'), tOut('eğim {tilt}°, azimut {surfAz}° (güney 180°), albedo {albedo}', { tilt: f(P.tilt, 1), surfAz: f(P.surfAz, 1), albedo: f(P.albedo, 2) })],
+    [tOut('Düzlem'), X && TR.own !== false ? tOut('{v}; albedo {albedo}', { v: X.plane, albedo: f(P.albedo, 2) }) : tOut('eğim {tilt}°, azimut {surfAz}° (güney 180°), albedo {albedo}', { tilt: f(P.tilt, 1), surfAz: f(P.surfAz, 1), albedo: f(P.albedo, 2) })],
     [tOut('DC kurulu güç'), tOut('{v} kWp ({nMod} modül)', { v: f(Z.Pstc_W / 1000, 2), nMod: Z.nMod })], [tOut('AC güç'), tOut('{v} kW ({nInv} evirici)', { v: f(Z.Pac_W / 1000, 2), nInv: Z.nInv })],
     [tOut('DC/AC oranı'), f(Z.dcac, 2)],
   ];
   const eksik = yieldIncomplete(res, { out: true });
   const summary = [
-    ...(eksik ? [[tOut('Durum'), eksik]] : []),
+    ...(eksik ? [[tOut('Durum'), eksik]] : []), ...(X?.carrier ? [[tOut('Durum'), X.carrier]] : []),
     [tOut('Yatay ışınım (GHI)'), `${f(A.H_ghi, 0)} kWh/m²`], [tOut('Eğik düzlem ışınımı (POA)'), `${f(A.H_poa, 0)} kWh/m²`],
     [tOut('Etkin ışınım (gölge, IAM, kirlenme sonrası)'), `${f(A.H_eff, 0)} kWh/m²`],
     [tOut('Dizi çıkışı (sıcaklık sonrası)'), `${f(A.E_array / 1000, 2)} MWh`], [tOut('Evirici girişi (DC)'), `${f(A.E_dc / 1000, 2)} MWh`],
@@ -59,7 +89,7 @@ export function yieldReportModel(res, self = null, o = {}) {
   const monthlyRows = res.monthly.map((m) => [ayOut(m.month), f(m.H_ghi, 1), f(m.H_poa, 1), f(m.tAir, 1), f(m.E_dc / 1000, 2), f(m.E_ac / 1000, 2), f(m.E_grid / 1000, 2), f(m.Yf, 1), f(m.PR * 100, 1)]);
   monthlyRows.push({ cells: [tOut('Yıl'), f(A.H_ghi, 0), f(A.H_poa, 0), '', f(A.E_dc / 1000, 2), f(A.E_ac / 1000, 2), f(A.E_grid / 1000, 2), f(A.Yf, 0), f(A.PR * 100, 1)], bold: true });
   const wfCols = [{ t: tOut('Kalem'), w: 40 }, { t: tOut('Grup'), w: 14 }, { t: tOut('Kayıp kWh'), w: 16, align: 'right' }, { t: tOut('Kayıp %'), w: 12, align: 'right' }, { t: tOut('Sonra kWh'), w: 18, align: 'right' }];
-  const wfRows = res.waterfall.filter((s) => s.start || Math.abs(s.loss) > 1e-9).map((s) => (s.start ? { cells: [tOut(s.label), tOut(s.group), '', '', f(s.kWh, 0)], bold: true } : [tOut(s.label), tOut(s.group), f(s.loss, 0), f(s.pct, 2), f(s.kWh, 0)]));
+  const wfRows = res.waterfall.filter((s) => s.start || Math.abs(s.loss) > 1e-9).flatMap((s) => [(s.start ? { cells: [tOut(s.label), tOut(s.group), '', '', f(s.kWh, 0)], bold: true } : [tOut(s.label), tOut(s.group), f(s.loss, 0), f(s.pct, 2), f(s.kWh, 0)]), ...(terrainDetail(X, s.key) ? [[`   ${terrainDetail(X, s.key)}`, '', '', '', '']] : [])]);
   wfRows.push({ cells: [tOut('Şebekeye verilen'), '', f(res.waterfall[0].kWh - A.E_grid, 0), f(res.waterfall[0].kWh > 0 ? 100 * (1 - A.E_grid / res.waterfall[0].kWh) : 0, 2), f(A.E_grid, 0)], bold: true });
   const groups = waterfallGroups(res.waterfall);
   const lossRows = [
@@ -69,10 +99,10 @@ export function yieldReportModel(res, self = null, o = {}) {
     [tOut('DC kablo (STC)'), `${pctOut(f(Lo.dcWiring_pct, 2))}${Lo.dcWiringSource ? ` (${Lo.dcWiringSource})` : ''}`], [tOut('AC kablo (anma)'), `${pctOut(f(Lo.acWiring_pct, 2))}${Lo.acWiringSource ? ` (${Lo.acWiringSource})` : ''}`],
     [tOut('Trafo'), Lo.transformer && Lo.transformer.Sn_kVA > 0 ? tOut('{Sn_kVA} kVA, P0 {P0_W} W, Pk {Pk_W} W ({v} enerjili)', { Sn_kVA: f(Lo.transformer.Sn_kVA, 0), P0_W: f(Lo.transformer.P0_W, 0), Pk_W: f(Lo.transformer.Pk_W, 0), v: Lo.transformer.energized === 'production' ? tOut('yalnız üretimde') : tOut('sürekli') }) : tOut('yok')],
     [tOut('Kullanılamazlık'), `${pctOut(f(Lo.availability_pct, 2))}`],
-    [tOut('Sıra gölgesi'), Lo.shading && Lo.shading.L > 0 ? tOut('L {L} m, adım {pitch} m, {nRows} sıra, {v}', { L: f(Lo.shading.L, 2), pitch: f(Lo.shading.pitch, 2), nRows: Lo.shading.nRows || '∞', v: Lo.shading.mode === 'bypass' ? tOut('baypas ({nBlocks} blok)', { nBlocks: Lo.shading.nBlocks || 1 }) : tOut('doğrusal') }) : tOut('yok')],
+    [tOut('Sıra gölgesi'), TR ? (TR.shading ? tOut('arazide masa masa; sıra adımı [m]: {r}; {v}', { r: TR.pitch?.min > 0 ? `${f(TR.pitch.min, 2)}–${f(TR.pitch.max, 2)}` : tOut('tek sıra'), v: TR.mode === 'bypass' ? tOut('baypas ({nBlocks} blok)', { nBlocks: Lo.terrain?.nBlocks || 1 }) : tOut('doğrusal') }) : tOut('hesaba katılmadı')) : Lo.shading && Lo.shading.L > 0 ? tOut('L {L} m, adım {pitch} m, {nRows} sıra, {v}', { L: f(Lo.shading.L, 2), pitch: f(Lo.shading.pitch, 2), nRows: Lo.shading.nRows || '∞', v: Lo.shading.mode === 'bypass' ? tOut('baypas ({nBlocks} blok)', { nBlocks: Lo.shading.nBlocks || 1 }) : tOut('doğrusal') }) : tOut('yok')],
   ];
   const sections = [
-    { id: 'ozet', title: tOut('1. Özet'), blocks: [...(eksik ? [{ t: 'para', text: eksik, warn: true }] : []), { t: 'kv', rows: summary }, { t: 'chart', kind: 'monthly' }] },
+    { id: 'ozet', title: tOut('1. Özet'), blocks: [...(eksik ? [{ t: 'para', text: eksik, warn: true }] : []), ...(X?.carrier ? [{ t: 'para', text: X.carrier, warn: true }] : []), { t: 'kv', rows: summary }, { t: 'chart', kind: 'monthly' }] },
     { id: 'aylik', title: tOut('2. Aylık değerler'), blocks: [{ t: 'table', cols: monthlyCols, rows: monthlyRows }] },
     { id: 'kayip', title: tOut('3. Kayıp şelalesi'), blocks: [
       { t: 'para', text: tOut('Başlangıç: ufuksuz eğik düzlem ışınımı × DC kurulu güç ({v} MWh). Her kalem, zincirin bir önceki aşamasına göre bağıl kayıptır; kalemlerin toplamı başlangıç ile şebeke enerjisi farkına eşittir. Grup toplamları: {v2}. Evirici kalemleri toplamı = DC − AC = {v3} MWh.', { v: f(res.waterfall[0].kWh / 1000, 2), v2: Object.entries(groups).map(([k, v]) => `${tOut(k)} ${f(v / 1000, 2)} MWh`).join(' · '), v3: f(res.inverterSum / 1000, 3) }) },
@@ -98,6 +128,12 @@ export function yieldReportModel(res, self = null, o = {}) {
       { t: 'para', text: tOut('Yıllık %{degradation_pct_yr} yaşlanmayla E_y = E_1·(1 − d)^(y − 1); kırpma gibi doğrusal olmayan etkiler yeniden hesaplanmaz. Toplam {length} yıl: {v} MWh.', { degradation_pct_yr: f(Lo.degradation_pct_yr, 2), length: L.length, v: f(L.reduce((s, x) => s + x.E, 0) / 1000, 1) }) },
       { t: 'table', cols: [{ t: tOut('Yıl'), w: 10 }, { t: 'MWh', w: 20, align: 'right' }, { t: tOut('Yıl'), w: 10 }, { t: 'MWh', w: 20, align: 'right' }],
         rows: Array.from({ length: Math.ceil(L.length / 2) }, (_, i) => { const a = L[i], b = L[i + Math.ceil(L.length / 2)]; return [String(a.year), f(a.E / 1000, 2), b ? String(b.year) : '', b ? f(b.E / 1000, 2) : '']; }) }] });
+  }
+  if (X) {
+    const rows = [[tOut('Arazi yüzeyi'), TR.name || '—'], [tOut('Masa düzlemi'), `${X.plane}; ${tOut('{n} yönelim grubu', { n: TR.groups.length })}`], ...(TR.holes ? [[tOut('Boş bırakılan yerler'), tOut('arazi verisi olmayan {n} masa yeri', { n: TR.holes })]] : []),
+      [tOut('Gölge kaybı'), X.shade || tOut('hesaba katılmadı')], ...(X.orient ? [[tOut('String içi yönelim kaybı'), X.orient]] : []), [tOut('Düz zemin karşılaştırması'), [X.flat, X.fit].filter(Boolean).join('; ')]];
+    sections.push({ id: 'arazi', title: tOut('{v}. Arazi', { v: sections.length + 1 }), blocks: [{ t: 'kv', rows }, ...X.limits.map((text) => ({ t: 'para', text })),
+      { t: 'table', cols: [{ t: tOut('Eğim °'), w: 20, align: 'right' }, { t: tOut('Azimut °'), w: 20, align: 'right' }, { t: tOut('Masa'), w: 20, align: 'right' }, { t: tOut('Modül payı %'), w: 20, align: 'right' }], rows: TR.groups.map((q) => [f(q.tilt, 1), f(q.az, 1), String(q.tables.length), f(q.w * 100, 1)]) }] });
   }
   return { title, meta, sections, date: o.date || '', author: o.author || '' };
 }
@@ -167,13 +203,13 @@ export async function yieldReportPdf(model, res) {
 /** writeXlsx sayfaları: Özet, Aylık, Kayıp şelalesi, (Öz tüketim), Saatlik */
 export function yieldXlsxSheets(res, self = null, model = null, { hourlyLoad = null } = {}) {
   const m = model || yieldReportModel(res, self);
-  const A = res.annual;
+  const A = res.annual, X = terrainTexts(res, tOut), arazi = m.sections.find((s) => s.id === 'arazi');
   const sheets = [];
-  sheets.push({ name: tOut('Özet'), rows: [[tcOut('veri', 'Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })])], widths: [44, 50] });
+  sheets.push({ name: tOut('Özet'), rows: [[tcOut('veri', 'Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })]), ...(arazi ? [...arazi.blocks[0].rows, ...X.limits.map((x) => [x])] : [])], widths: [44, 50] });
   sheets.push({ name: tOut('Aylık'), freeze: true, rows: [[tOut('Ay'), 'GHI kWh/m²', 'POA kWh/m²', tOut('T hava °C'), 'DC kWh', 'AC kWh', tOut('Şebeke kWh'), 'Yf kWh/kWp', 'PR'],
     ...res.monthly.map((x) => [ayOut(x.month), r3(x.H_ghi), r3(x.H_poa), r3(x.tAir), r3(x.E_dc), r3(x.E_ac), r3(x.E_grid), r3(x.Yf), r4(x.PR)]),
     [tOut('Yıl'), r3(A.H_ghi), r3(A.H_poa), '', r3(A.E_dc), r3(A.E_ac), r3(A.E_grid), r3(A.Yf), r4(A.PR)]] });
-  sheets.push({ name: tOut('Kayıp şelalesi'), freeze: true, rows: [[tOut('Kalem'), tOut('Grup'), tOut('Kayıp kWh'), tOut('Kayıp %'), tOut('Sonra kWh')], ...res.waterfall.map((s) => [tOut(s.label), tOut(s.group), s.start ? '' : r3(s.loss), s.start ? '' : r4(s.pct), r3(s.kWh)])], widths: [36, 12, 14, 10, 16] });
+  sheets.push({ name: tOut('Kayıp şelalesi'), freeze: true, rows: [[tOut('Kalem'), tOut('Grup'), tOut('Kayıp kWh'), tOut('Kayıp %'), tOut('Sonra kWh')], ...res.waterfall.flatMap((s) => [[tOut(s.label), tOut(s.group), s.start ? '' : r3(s.loss), s.start ? '' : r4(s.pct), r3(s.kWh)], ...(terrainDetail(X, s.key) ? [[`   ${terrainDetail(X, s.key)}`]] : [])])], widths: [36, 12, 14, 10, 16] });
   if (self) {
     sheets.push({ name: tOut('Öz tüketim'), freeze: true, rows: [[tOut('Ay'), tOut('Üretim kWh'), tOut('Tüketim kWh'), tOut('Öz tüketim kWh'), tOut('İhracat kWh'), tOut('İthalat kWh'), tOut('Kısılan kWh'), tOut('Öz tüketim oranı'), tOut('Öz yeterlilik')],
       ...(self.monthly || []).map((x) => [ayOut(x.month), r3(x.E_prod), r3(x.E_load), r3(x.E_self), r3(x.E_export), r3(x.E_import), r3(x.E_curtailed), r4(x.selfConsumption), r4(x.selfSufficiency)]),

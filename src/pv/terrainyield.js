@@ -39,14 +39,17 @@ export function maxKG(list) {
  * @param {number} [o.svf] verilmezse runYield ile aynı kural; @param {object|null} [o.horizon] uzak ufuk
  * @param {boolean} [o.own] true: her grup kendi düzleminde; false: hepsi plane.tilt / plane.surfAz düzleminde
  * @param {string} [o.name] arazi yüzeyinin adı
+ * @param {true|false|null} [o.surface] arazi yüzeyinin durumu (terrainState.state). Verim yalnız bundan ve arazi verisi olmayan masa yerinden
+ *   eksik sayılır; taşıyıcı denetimlerinin sonucu carrier alanında taşınır. Verilmezse yerleşimin sonucundan okunur (o true ise yüzey de true'dur)
  */
-export function makeTerrainOptics({ shade, comps = [], mode = 'linear', shading = true, plane, svf = null, horizon = null, own = true, name = '' }) {
+export function makeTerrainOptics({ shade, comps = [], mode = 'linear', shading = true, plane, svf = null, horizon = null, own = true, name = '', surface }) {
   if (!own) planeCheck(plane);
   const K = shade.groups.length, model = plane.model || 'perez', bypass = mode === 'bypass', sky = svf ?? (horizon && plane.horizonDiffuse ? skyViewFactor(horizon) : 1);
   const groups = shade.groups.map((g) => ({ ...g, ...(own ? {} : { tilt: +plane.tilt, az: +plane.surfAz }) }));
   const iams = groups.map((g) => (plane.iam && plane.iam !== 'none' ? makeIam(plane.iam, plane.iamParams || {}, g.tilt) : null));
   const T = shade.terrain, notes = [], missing = [];
-  if (!T || T.state !== true || !Number.isFinite(T.holes?.ground)) missing.push(t('arazi yerleşiminin sonucu (uygun değil ya da kontrol edilemedi)'));
+  if (surface !== undefined && surface !== true) missing.push(t('arazi yüzeyi (onay bekliyor ya da kullanılamıyor)'));
+  if (!T || (surface === undefined && T.state !== true) || !Number.isFinite(T.holes?.ground)) missing.push(t('arazi yerleşiminin sonucu (uygun değil ya da kontrol edilemedi)'));
   if (T?.holes?.ground > 0) missing.push(t('arazi verisi olmayan {n} masa yeri', { n: T.holes.ground }));
   if (shading && shade.noTin) missing.push(t('yakın arazi gölgesi (arazi yüzeyi yok ya da masaların altında değil)'));
   if (K > 1 && own && !comps.length) missing.push(t('masaların yönelim farkı (string düzeni yok)'));
@@ -59,7 +62,7 @@ export function makeTerrainOptics({ shade, comps = [], mode = 'linear', shading 
   const none = { hill: new Float64Array(K), fs: new Float64Array(K), blk: new Float64Array(K) }, noDiff = new Float64Array(K);
   const dir = new Float64Array(K), rest = new Float64Array(K);
   return {
-    name, groups, notes, missing, modules: shade.modules, mode: bypass ? 'bypass' : 'linear', shading: !!shading, diff: shading ? groups.reduce((s, g, k) => s + g.w * shade.diff[k], 0) : 0,
+    name, groups, notes, missing, modules: shade.modules, own, far: !!horizon, carrier: { state: T?.state ?? null, bad: T?.bad ?? null, unknown: T?.unknown ?? null }, holes: T?.holes?.ground ?? null, mode: bypass ? 'bypass' : 'linear', shading: !!shading, diff: shading ? groups.reduce((s, g, k) => s + g.w * shade.diff[k], 0) : 0,
     /**
      * @param {object} p sun: {zenith, azimuth, elevation}; ghi, dni, dhi [W/m²]; doy: yılın günü; albedo
      * @returns {object} Gfree (ufuksuz), G, Gsh (gölgeli), Giam [W/m²]; elec, mis: çarpan; hill, table, sky: gölgenin aldığı ışınım [W/m²]

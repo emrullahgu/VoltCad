@@ -448,7 +448,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       monthly, waterfall, inverterSum, lifetime,
       hourly: hr, stepH: dt, tz,
       meta: { site: { lat: w.meta?.lat, lon: w.meta?.lon, tz, elev: w.meta?.elev, name: w.meta?.name || '' }, n, stepMin: w.stepMin || 60, plane, losses: L, svf, shDiff: TR ? TR.diff : shDiff },
-      ...(TR ? { terrain: { name: TR.name, groups: TR.groups, hill_kWh: te.hill, table_kWh: te.table, sky_kWh: te.sky, orient_kWh: te.orient, flat: null, modules: TR.modules } } : {}),
+      ...(TR ? { terrain: { name: TR.name, groups: TR.groups, hill_kWh: te.hill, table_kWh: te.table, sky_kWh: te.sky, orient_kWh: te.orient, flat: null, modules: TR.modules, own: TR.own, shading: TR.shading, mode: TR.mode, far: TR.far, carrier: TR.carrier, holes: TR.holes } } : {}),
     };
   }
 }
