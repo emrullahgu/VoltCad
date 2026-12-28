@@ -20,7 +20,7 @@ Nokta isteminde yazılan koordinat, AutoCAD söz dizimiyle okunur. Komut satır�
 
 Yer sorulurken genişlik ya da boy da yazılabilen istemlerde (KORUMA, TCC, GESSLD, ARKETIKET) `32000,0` ve `33000,4000` noktadır, `12,5` sayıdır.
 
-**Pencerelerdeki sayı kutuları.** Binlik noktayla yazılan `1.600` alandan çıkınca 1600 olur ve bu yorum iletiyle söylenir; ondalık için virgül kullanın (`1,6`). `1.250,5` ve `1.250.000` olduğu gibi okunur, `1.75` ve `0.125` ondalıktır.
+**Pencerelerdeki sayı kutuları.** Binlik noktayla yazılan `1.600` alandan çıkınca 1600 olur ve bu yorum iletiyle söylenir; ondalık için virgül kullanın (`1,6`). `1.250,5` ve `1.250.000` olduğu gibi okunur, `1.75` ve `0.125` ondalıktır. cos φ, verim, eşzamanlılık ve yüzde kutularında `1.000` ondalık kalır.
 
 Bozuk yazım (`1.5.2,3` gibi) nokta üretmez; uyarı verilir ve istem sürer.
 

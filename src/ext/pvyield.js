@@ -5,6 +5,7 @@
 //   OZTUKETIM, ÖZTÜKETİM, PVSELF                          aynı pencere (öz tüketim bölümü)
 // Kalıcılık: extData('pvyield') → .vcad (ayarlar, yük profili Wh tamsayı, son sonuç özeti). DXF'e bir şey yazılmaz.
 // ext-api: registerPvYieldProvider ile son sonuç (ya da ctx.run ile yeni hesap) diğer birimlere verilir.
+import { boxMax } from '../ui/numinput.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, getHost, registerDocState,
 } from '../ext-api.js';
@@ -267,7 +268,7 @@ function openDlg(focus = null) {
   const msg = (tt, bad = false) => H.toast(tt, bad);
   let shownStale = null; // gösterilen sonucun bayatlığı (null: sonuç gösterilmiyor)
   const upd = () => { persist(); if (last && shownStale != null && (settingsKey(s) !== last.key) !== shownStale) showResult(); };
-  const num = (o, k, l, title = null, after = null) => [h('label', { title }, l), h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), 'data-k': k, style: 'width:8em',
+  const num = (o, k, l, title = null, after = null) => [h('label', { title }, l), h('input', { type: 'number', step: 'any', max: boxMax(k), value: o[k] == null ? '' : String(o[k]), 'data-k': k, style: 'width:8em',
     oninput: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; upd(); if (after) after(); } })];
   const sel = (o, k, l, opts, rebuild = false, title = null) => [h('label', { title }, l), h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; upd(); if (rebuild) render(); } },
     ...opts.map(([v, lbl]) => h('option', { value: String(v ?? ''), selected: String(o[k] ?? '') === String(v ?? '') }, lbl)))];

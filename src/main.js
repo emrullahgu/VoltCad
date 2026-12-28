@@ -38,7 +38,7 @@ import { installStaleGuard } from './ui/stale.js';
 import { hasWork } from './tabs/emptydoc.js';
 import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
-import { numLang, installNumberInput } from './ui/numinput.js';
+import { numLang, installNumberInput, boxMax } from './ui/numinput.js';
 import { raiseToast, watchToast } from './ui/toasttop.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad } from './vcadfile.js';
@@ -1033,7 +1033,7 @@ app.lightDialog = (ring) => {
   let res = null;
   openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' });
-    const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; upd(); } });
+    const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; upd(); } });
     const preset = h('select', { onchange: (e) => { const [l, v] = LUX_PRESETS[e.target.selectedIndex] || []; st.room = l; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v], i) => h('option', { value: String(v), selected: i === luxPresetIndex(st.E, st.room) }, v ? `${l} — ${v} lx` : l)));
     const eIn = inp('E');
     const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, symText(n))));
