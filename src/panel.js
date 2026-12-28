@@ -17,6 +17,7 @@ import { rowWithstand, rowI2, reducedNeutral } from './net/withstand.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit, panelProtErrors, rcdDownstream } from './net/protection.js';
 import { toOut } from './i18nout.js';
+import { rowKst } from './net/kst.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, withstandNote, loadFlowNote, mainAmp } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
@@ -90,13 +91,13 @@ export function electricalP(c, kind = kindOf(c)) {
  * IkSrc: kısa devre katkısının üst sınırı (computeProject IkMotor): kst · Ib; çeviricili motorda 3 · Ib (IEC 60909-0, KISADEVRE ile aynı kabul), yol verme akımı daha büyükse o.
  */
 export function motorCheck(row) {
-  const vfd = row.start === 'VFD' || (row.loadType === 'vfd' && (!row.start || row.start === 'DOL')), kDol = +row.kst > 0 ? +row.kst : KST_DEFAULT;
+  const vfd = row.start === 'VFD' || (row.loadType === 'vfd' && (!row.start || row.start === 'DOL')), kRow = rowKst(row, row.eta || ETA_DEFAULT, +row.cos), kDol = kRow ?? KST_DEFAULT;
   const kst = vfd ? (+row.vfdK > 0 ? +row.vfdK : 1) : kDol;
   if (row.I == null) return null; // Ib bilinmiyor
   const Ist = kst * row.I;
   const noTrip = !row.InUsed ? 0 : row.ownDev ? noTripI(tripModel(row.ownDev)) : band(rowDeviceLow(row)).magLo;
   const ok = noTrip == null ? null : noTrip >= 1.2 * Ist - 1e-9;
-  return { kst, Ist, noTrip, ok, kstAssumed: !vfd && !(+row.kst > 0), IkSrc: (vfd ? Math.max(3, kst) : kDol) * row.I };
+  return { kst, Ist, noTrip, ok, kstAssumed: !vfd && kRow == null, IkSrc: (vfd ? Math.max(3, kst) : kDol) * row.I };
 }
 
 /** Yeni pano: devresiz; besleme şekli en sıkı Σ%e sınırını veren "sayaçtan" (kayıtlı projeler kendi değerini korur) */

@@ -25,7 +25,7 @@ import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
-import { driftKeys } from './panelmark.js';
+import { driftKeys, PLACED } from './panelmark.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -1632,7 +1632,7 @@ function placePanel(p, mode = null) {
   const sized = auto ? ' ' + t('Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.', { h: uL({ doc }, auto) }) : '';
   if (mode === 'boq') {
     let ents;
-    try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
+    try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt, PLACED.metraj?.mark(panelProject.list, doc, panelProject.source)); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length }) + (sized && '.' + sized)); renderer.zoomExtents();
     return;
   }

@@ -21,6 +21,7 @@
 //   parçacığını kilitlemez.
 import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
 import { isSpare } from '../panel.js';
+import { rowKst } from './kst.js';
 import { insulationOf } from '../ampacity.js';
 import { srcMissText } from '../rules/panel-level.js';
 import {
@@ -174,9 +175,10 @@ function motorOf(M, load, Un) {
   const row = M.G?.nodes?.get(load.id)?.row || {};
   // η ve kst girilmemişse panel.js kabulleri (ETA_DEFAULT 0,85, KST_DEFAULT 7): sonuçta adıyla bildirilir (assumed)
   const ok1 = (v) => num(v) > 0 && num(v) <= 1;
-  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !load.vfd && !(num(row.kst) > 1) && 'kst = 7'].filter(Boolean);
+  const kst = rowKst(row, ok1(row.eta) ? +row.eta : 0.85, ok1(row.cos) ? +row.cos : ok1(load.cos) ? +load.cos : 0.85);
+  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !load.vfd && !(kst > 1) && 'kst = 7'].filter(Boolean);
   // sürücülü motor (IEC 60909-0, statik çeviriciden beslenen sürücüler): geri besleyebilen çevirici kabulüyle ILR/IrM = 3, RM/XM = 0,10
-  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, Un, ...(load.vfd ? { kst: 3, RX: 0.1 } : { kst: num(row.kst) ?? 7 }) });
+  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, Un, ...(load.vfd ? { kst: 3, RX: 0.1 } : { kst: kst ?? 7 }) });
   return z && { ...z, assumed };
 }
 

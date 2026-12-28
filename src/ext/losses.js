@@ -5,7 +5,7 @@ import { boxMax } from '../ui/numinput.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost, lossLoadSource } from '../ext-api.js';
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
-import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
+import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, loadKVA as runKVA, REFS as SREFS } from '../net/sources.js';
 import { computeProject, isSpare, kindOf, noPower, supplyCos } from '../panel.js';
 import { cosGiven } from '../verdict.js';
 import { classify } from '../demand.js';
@@ -70,7 +70,7 @@ export function computeAll(ctx = {}) {
   const loadKVA = s.load === 'manual' ? +s.loadKVA : net.Sload;
   const capIn = { price: st.toc.price !== '' && st.toc.price != null ? st.toc.price : st.price, years: st.toc.years, rate: st.toc.rate, T: net.lf.T, LLF: net.lf.LLF, Tenergized: +st.Tenergized > 0 ? +st.Tenergized : net.lf.T };
   // pano: gücü o panonun toplam satırına giren devre; motorun kendi satırı vardır
-  const noP = list.flatMap((pn) => noPower(pn).map((c) => ({ pano: kindOf(c) === 'motor' ? null : pn.name, no: `${pn.name}/${c.no}` })));
+  const noP = list.flatMap((pn) => noPower(pn).map((c) => ({ pano: genMotor(c) ? null : pn.name, no: `${pn.name}/${c.no}` })));
   if (noP.length) net.warnings.push(t(NO_POWER, { list: noP.map((x) => x.no).join(', ') }));
   const sel = s.load !== 'manual' && noP.length ? { ok: false, errors: [t('Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın')], warnings: [] } : loadKVA > 0 ? selectTransformer({ loadKVA, diversity: s.diversity, reserve: s.reserve, maxLoading: s.maxLoading, n: s.n, redundant: s.redundant, criterion: s.criterion, alternatives: st.alternatives, cap: capIn, tiers: tiers.rows }) : null;
   // TOC karşılaştırması (alternatifler)
@@ -100,16 +100,18 @@ const NO_POWER = N_('Gücü girilmemiş devreler: {list}. Pano toplamı eksik: k
 /** Listedeki yükün panodan eksik toplanan devreleri; kW elle değiştirildiyse eksik sayılmaz */
 const genNoPower = (l, noP) => (l?.ref != null && +l.kW === +l.refKW ? noP.filter((x) => x.pano === l.ref || x.no === l.ref).map((x) => x.no) : []);
 /** Listenin dilden bağımsız izi (yük adı çıktı dilindedir) */
-export const genLoadsSign = (loads) => JSON.stringify(loads.map((l) => [l.kW, l.cos, l.eta ?? '', l.kst ?? '', !!l.motor, l.start ?? '', ...(l.startFactor != null ? [l.startFactor] : [])]));
+export const genLoadsSign = (loads) => JSON.stringify(loads.map((l) => [l.kW, l.cos, l.eta ?? '', l.kst ?? '', !!l.motor, l.start ?? '', ...(l.startX != null ? [+(l.startX / (+l.kst || 7)).toFixed(4)] : l.startFactor != null ? [+(+l.startFactor).toFixed(4)] : [])])); // startX eski kaydın biçimiyle (kilitli rotor akımına oran) yazılır
 /** Yol verici parametresi: yöntem → [pano satırı alanı, MOTORKALKIS ayarı] */
 const START_PAR = { AT: ['startTap', 'atTap'], SS: ['startLim', 'ssLim'], VFD: ['vfdK', 'vfdK'] };
-/** Motor satırının MOTORKALKIS ile aynı kalkış verisi: {start, kst, startFactor?} — startFactor yalnız yöntemin genel katsayısı geçerli değilse yazılır */
-function genStart(c, ms) {
+/** MOTORKALKIS'ın motor saydığı devre: motor ya da sürücülü yük (motor türünde değilse P şebekeden çekilen güçtür, η = 1) */
+const genMotor = (c) => kindOf(c) === 'motor' || startMethodOf(c) === 'VFD';
+/** Motor satırının MOTORKALKIS ile aynı kalkış verisi: {start, kst, startFactor? (× kilitli rotor), startX? (× anma)} — yalnız yöntemin genel katsayısı geçerli değilse yazılır */
+function genStart(c, ms, run) {
   const m = startMethodOf(c), start = START_METHODS[m] ? m : 'DOL', par = START_PAR[start];
   const md = motorData({ ...c, start }, { conn: c.phase === '3F' ? '3F' : 'L1' }, ms);
   const kst = +c.kst > 0 ? +c.kst : +c.slr > 0 || codeLetterSlr(c.kstCode) != null ? +(md.kst || 0).toFixed(3) || '' : +c.kst || '';
   const given = par ? +c[par[0]] > 0 || ms[par[1]] !== MS_DEFAULTS[par[1]] : start === 'YD' && c.phase !== '3F';
-  return { kst, start, ...(given && md.SLR > 0 ? { startFactor: +(md.Sline / md.SLR).toFixed(4) } : {}) };
+  return { kst, start, ...(given && md.SLR > 0 ? (START_METHODS[start].x ? { startX: +(md.Sline / runKVA(run)).toFixed(6) } : { startFactor: +(md.Sline / md.SLR).toFixed(6) }) : {}) };
 }
 /** Panolardan jeneratör yük listesi (adlar projeye kaydedilir ve rapora yazılır → çıktı dili): motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
 export function genLoadsFromPanels(list, res = null) {
@@ -119,7 +121,11 @@ export function genLoadsFromPanels(list, res = null) {
     let other = 0, S = 0, dem = 0, demS = 0, bad = null; // S, demS: kVA toplamı (cos φ güçle ağırlıklı ortalanırsa kVA eksik çıkar)
     const dm = res?.get?.(pn.name)?.demand || null, fOf = new Map((dm?.classes || []).map((c) => [c.cls, c.f])); // talep profili: her devre kendi sınıfının katsayısıyla
     for (const c of pn.circuits || []) {
-      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P > 0 ? +c.P : isSpare(c) ? 0 : '', cos: +supplyCos(c) || '', eta: +c.eta || '', motor: true, ...genStart(c, ms), ...from(`${pn.name}/${c.no}`, +c.P || 0) });
+      if (genMotor(c)) {
+        const cs = supplyCos({ ...c, cos: +c.cos || 0.85 }), m = kindOf(c) === 'motor' ? c : { ...c, eta: 1 }; // girilmemiş verim ve cos φ boş kalır: sizeGenerator PANO / MOTORKALKIS kabulüyle hesaplar ve adıyla bildirir
+        const l = { name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P > 0 ? +c.P : isSpare(c) ? 0 : '', cos: +c.cos || cs !== 0.85 ? +cs : '', eta: +m.eta || '', motor: true };
+        out.push({ ...l, ...genStart(m, ms, l), ...from(`${pn.name}/${c.no}`, +c.P || 0) });
+      }
       else if (+c.P > 0) {
         const P = +c.P, cos = +supplyCos(c) || 1; if (!cosGiven(c.cos)) bad ??= c.cos ?? ''; // girilmemiş ya da olanaksız: ortalamada kaybolmaz, sizeGenerator bildirir
         other += P; S += P / cos;
@@ -128,7 +134,7 @@ export function genLoadsFromPanels(list, res = null) {
     }
     const ks = dm && other > 0 ? +(dem / other).toFixed(3) : +pn.ks > 0 ? +pn.ks : 1;
     // hiçbir devresinin gücü girilmemiş pano da listede görünür (kW boş); eksik devreler computeAll'da adıyla yazılır
-    if (!(other > 0) && noPower(pn).some((c) => kindOf(c) !== 'motor')) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: '', cos: '', motor: false, ...from(pn.name, 0) });
+    if (!(other > 0) && noPower(pn).some((c) => !genMotor(c))) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: '', cos: '', motor: false, ...from(pn.name, 0) });
     if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: bad ?? +(dem > 0 ? dem / demS : other / S).toFixed(4), motor: false, ...from(pn.name, +(dm ? dem : other * ks).toFixed(3)) });
   }
   return out;
@@ -322,7 +328,7 @@ function resultNodes(A, { update, build }) {
     if (genNoPower(l, A.noP).length) kW.append(h('span', { style: WARN }, ' ⚠ ' + t('eksik')));
     return h('tr', {}, c('name', 120, 'text'), kW, c('cos', 58),
       h('td', {}, h('input', { type: 'checkbox', checked: !!l.motor, onchange: (e) => set(l, 'motor', e.target.checked) })), c('eta', 58), c('kst', 48),
-      h('td', {}, h('select', { style: 'min-width:110px', onchange: (e) => { delete l.startFactor; set(l, 'start', e.target.value); } }, ...Object.entries(START_METHODS).map(([k, m]) => h('option', { value: k, selected: (l.start || 'DOL') === k }, m.label)))),
+      h('td', {}, h('select', { style: 'min-width:110px', onchange: (e) => { delete l.startFactor; delete l.startX; set(l, 'start', e.target.value); } }, ...Object.entries(START_METHODS).map(([k, m]) => h('option', { value: k, selected: (l.start || 'DOL') === k }, m.label)))),
       h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.splice(i, 1); persist(); build(); } }, '×')));
   });
   out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'gen', style: 'font-size:11px' },

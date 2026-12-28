@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "на чертеже нет трассы, L = {L} m — длина удалённой трассы: постройте её заново командой DEVRE или введите L вручную",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "Таблица не соответствует чертежу, общий результат не удалось проверить. Исправьте трассы этих цепей:",
+  "Güzergâhı DEVRE ile yeniden çizin": "Постройте трассу заново командой DEVRE",
+  "METRAJ tablosu": "Таблица METRAJ",
+  "Çizimdeki METRAJ tablosu eski": "Таблица METRAJ на чертеже устарела",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "Таблица METRAJ на чертеже устарела: после её вставки изменился чертёж или таблица щита",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "Удалите таблицу и разместите её заново из окна METRAJ",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "Размещённые на чертеже однолинейная схема, таблица щита, схема стояка или ведомость объёмов показывают старые значения: обновите их на месте командой SEMAGUNCELLE"
+}

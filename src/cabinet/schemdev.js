@@ -11,6 +11,7 @@ import { getTag } from '../devtag.js';
 import { isCardPin } from '../plc/marks.js';
 import { normalizeState, parseMarker, circuitValues, circuitsFromPanels, matchRule, drawnValues, pageHash, DEFAULT_RULES } from '../schemgen.js';
 import { t, tOut, N_ } from '../i18n.js';
+import { electricalP } from '../panel.js';
 
 const up = (s) => String(s ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^\p{L}\p{N}]/gu, ''); // her yazı sistemi (Kiril, Yunan, Arap … pano adları ayrı kalır)
 /** Tipik gövdeler [en çok akım A, G, Y, D] mm */
@@ -114,7 +115,7 @@ export function schemForPanel(md, pn, list = [], shared = {}) {
   for (const [k, list] of perKey) { const trips = list.filter((x) => x.trip).map((x) => x.tag); if (drawnN.get(k) && list.length > drawnN.get(k) && trips.length > 1) out.copies.push({ no: list[0].no, tags: trips }); }
   return out.tags.size ? out : null;
 }
-const estimateI = (c, pn) => (c ? ((+c.P || 0) * 1000) / ((c.phase === '3F' ? Math.sqrt(3) * (+pn.U || 400) : +pn.U1 || 230) * (+c.cos || 0.85)) : 0);
+const estimateI = (c, pn) => (c ? (electricalP(c).Pel * 1000) / ((c.phase === '3F' ? Math.sqrt(3) * (+pn.U || 400) : +pn.U1 || 230) * (+c.cos || 0.85)) : 0);
 
 // ---------------------------------------------------------------- tutarlılık
 

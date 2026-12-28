@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "도면에 경로가 없습니다. L = {L} m는 삭제된 경로의 길이입니다. DEVRE로 다시 그리거나 L을 직접 입력하십시오",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "결선표가 도면과 일치하지 않아 전체 결과를 확인할 수 없습니다. 다음 회로의 경로를 수정하십시오:",
+  "Güzergâhı DEVRE ile yeniden çizin": "DEVRE로 경로를 다시 그리십시오",
+  "METRAJ tablosu": "METRAJ 물량표",
+  "Çizimdeki METRAJ tablosu eski": "도면의 METRAJ 물량표가 오래되었습니다",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "도면의 METRAJ 물량표가 오래되었습니다. 배치 후 도면 또는 분전반 결선표가 변경되었습니다",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "표를 삭제하고 METRAJ 창에서 다시 배치하십시오",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "도면에 배치된 단선결선도, 분전반 결선표, 간선 계통도 또는 물량표는 이전 값을 표시합니다. SEMAGUNCELLE로 제자리에서 갱신하십시오"
+}

@@ -10,7 +10,7 @@ import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, drawingCircuits, auditInstallation, powerGapText, offRouteText, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, drawingCircuits, auditInstallation, driftHead, driftLines, routeOnly, powerGapText, offRouteText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
@@ -394,7 +394,7 @@ async function auditDialog() {
         [...(A.error ? [h('tr', {}, h('td', { colspan: '2', style: 'color:var(--danger);font-family:inherit' }, t('Proje hesaplanamadı: {error}', { error: A.error })))] : []),
           ...A.badRows.map((b) => circ(b, 'var(--danger)'))],
         t('Tüm cetvel satırlarında Ib ≤ In ≤ Iz′, %e sınırı ve (Ze girilmişse) otomatik kesme koşulu sağlanıyor.'), A.scope.rows, A.uncheckedRows.length || A.drift.length,
-        A.drift.length ? t('SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde "Çizimden güncelle" düğmesine basıp denetimi yineleyin') : undefined),
+        routeOnly(A.drift) ? [driftHead(t, A.drift), ...driftLines(A.drift, t)].join(' ') : A.drift.length ? t('SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde "Çizimden güncelle" düğmesine basıp denetimi yineleyin') : undefined),
       ...(A.uncheckedRows.length ? [h('div', { class: 'section-title', style: 'display:flex;gap:8px', 'data-audit': 'unchecked' }, h('span', {}, t('Kontrol edilemeyen devreler (eksik veri)')), h('span', { style: 'color:var(--unchecked)' }, `${A.uncheckedRows.length}`)),
         h('table', { class: 'count-table' }, h('tbody', {}, ...A.uncheckedRows.map((b) => circ(b, 'var(--unchecked)'))))] : []),
     ];

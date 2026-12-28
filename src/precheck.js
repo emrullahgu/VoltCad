@@ -12,7 +12,7 @@
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
 import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
 import { labelText } from './routelabel.js';
-import { auditInstallation, powerGapText, offRouteText, driftLines } from './autocircuit.js';
+import { auditInstallation, powerGapText, offRouteText, driftLines, routeOnly } from './autocircuit.js';
 import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
 import { revStateOf } from './revisions.js';
@@ -321,7 +321,7 @@ export const CHECKS = [
       // cetvel çizimle uyumlu değilse hesap sonucu çizim için geçerli değildir: madde "uygun" olamaz
       const drift = ctx.audit()?.drift || [];
       if (ctx.auditError) out.push(auditFailed(ctx));
-      for (const pano of new Set(drift.map((d) => d.pano))) out.push({ severity: 'warning', key: `drift|${pano}`, message: tOut('Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}', { list: driftLines(drift.filter((d) => d.pano === pano), tOut).join('; ') }), fix: tOut('PANO penceresinde bu panoyu açıp "{button}" düğmesine basın', { button: tOut('Çizimden güncelle') }), refs: { panel: pano } });
+      for (const pano of new Set(drift.map((d) => d.pano))) out.push({ severity: 'warning', key: `drift|${pano}`, message: tOut('Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}', { list: driftLines(drift.filter((d) => d.pano === pano), tOut).join('; ') }), fix: routeOnly(drift.filter((d) => d.pano === pano)) ? tOut('Güzergâhı DEVRE ile yeniden çizin') : tOut('PANO penceresinde bu panoyu açıp "{button}" düğmesine basın', { button: tOut('Çizimden güncelle') }), refs: { panel: pano } });
       for (const e of ev.errors.slice(0, 5)) out.push({ severity: 'warning', key: `err|${e.rule}`, message: tOut('Kural çalıştırılamadı ({rule}): {msg}', { rule: e.rule || e.pack || '?', msg: e.message }) });
       return out;
     },

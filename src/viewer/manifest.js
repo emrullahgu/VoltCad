@@ -227,6 +227,8 @@ export function dropElReport(code) {
 
 /** src/main.js içindeki pano ve metraj penceresi içe aktarması (birebir). */
 export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';";
+/** Metraj hesabı ve tablosu: src/main.js'te yalnız çizime yerleştirme (placePanel, panelplace) kullanır, o da yasaktır (birebir). */
+export const BOQ_IMPORT = "import { projectBoq, boqEntities } from './boq.js';";
 
 /**
  * PANO ve METRAJ görüntüleyicide yasaktır: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
@@ -235,7 +237,9 @@ export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } fr
 export function dropPanelUi(code) {
   const parts = String(code ?? '').split(PANELUI_IMPORT);
   if (parts.length !== 2) throw new Error('web görüntüleyici: pano penceresi içe aktarması bulunamadı (src/main.js)');
-  return parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog;");
+  const out = parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog, projectBoq = boqDialog, boqEntities = boqDialog;").split(BOQ_IMPORT);
+  if (out.length !== 2) throw new Error('web görüntüleyici: metraj içe aktarması bulunamadı (src/main.js)');
+  return out.join('');
 }
 
 /**
