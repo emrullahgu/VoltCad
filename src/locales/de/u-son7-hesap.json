@@ -12,5 +12,6 @@
   "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Keine Betriebsart mit geschlossener Kupplung berechnet: ungünstigster Fall unbekannt",
   "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 ist nur eine untere Grenze (mindestens {ik} kA); {list}",
   "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Querschnitt nicht geändert — Stromkreise, bei denen eine andere Bedingung (Σ%e, automatische Abschaltung …) nicht erfüllt oder nicht prüfbar ist: {list}",
-  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Querschnitt nicht geändert — die Querschnitte der Stromkreise reichen aus; nicht erfüllte oder nicht prüfbare Bedingungen des Verteilers stehen in der Zusammenfassung"
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Querschnitt nicht geändert — die Querschnitte der Stromkreise reichen aus; nicht erfüllte oder nicht prüfbare Bedingungen des Verteilers stehen in der Zusammenfassung",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "teilselektiv: bis Is = {is} A (Ik ≥ {ik} A) – mit der Selektivitätstabelle des Herstellers prüfen"
 }

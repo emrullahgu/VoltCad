@@ -12,5 +12,6 @@
   "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "No operating mode with the coupler closed was calculated: worst case unknown",
   "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 is only a lower limit (at least {ik} kA); {list}",
   "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Section not changed — circuits with another condition (Σ%e, automatic disconnection …) not met or not checkable: {list}",
-  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Section not changed — the circuit sections are sufficient; the panel conditions that are not met or could not be checked are listed in the summary"
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Section not changed — the circuit sections are sufficient; the panel conditions that are not met or could not be checked are listed in the summary",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "partially selective: up to Is = {is} A (Ik ≥ {ik} A) — verify with the manufacturer's selectivity table"
 }

@@ -12,5 +12,6 @@
   "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Nessun modo di esercizio con il congiuntore chiuso è stato calcolato: caso peggiore sconosciuto",
   "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 è solo un limite inferiore (almeno {ik} kA); {list}",
   "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Sezione non modificata — circuiti con un’altra condizione (Σ%e, interruzione automatica …) non soddisfatta o non verificabile: {list}",
-  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Sezione non modificata — le sezioni dei circuiti sono sufficienti; le condizioni del quadro non soddisfatte o non verificabili sono riportate nel riepilogo"
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Sezione non modificata — le sezioni dei circuiti sono sufficienti; le condizioni del quadro non soddisfatte o non verificabili sono riportate nel riepilogo",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "parzialmente selettivo: fino a Is = {is} A (Ik ≥ {ik} A) — verificare con la tabella di selettività del produttore"
 }

@@ -444,7 +444,8 @@ export function computeProject(list, src = null) {
       eff.Ik3 = ikNet = +(netMax / 1000).toFixed(3); res = computePanel(eff, virtual);
     }
     const miss = nk?.srcMiss?.length ? nk.srcMiss : null; // akımı hesaplanamayan ek kaynak: girilen ya da hesaplanan Ik3 onu kapsamaz, yalnız alt sınırdır
-    if (miss && +eff.Ik3 > 0) { eff.IkMin = eff.Ik3 * 1000; res = computePanel(eff, virtual); } // seçicilik de alt sınır akımla "tam" yazılmaz
+    const ikLow = nk?.unk && ikNet ? (ik3Auto ? sc.Ik3 / 1000 : +pn.Ik3) : +eff.Ik3; // verisi eksik kaynakla bulunan ağ akımı üst sınırdır, alt sınır sayılmaz
+    if (miss && ikLow > 0) { eff.IkMin = +(ikLow * 1000).toFixed(0); res = computePanel(eff, virtual); } // seçicilik de alt sınır akımla "tam" yazılmaz
     if ((miss || (nk?.unk && (ik3Auto || (bound && nk.conv == null)))) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) {
       const own = nk.unk && ik3Auto ? +(sc.Ik3 / 1000).toFixed(3) : null; // eksik veriyle bulunan üst sınır (ör. 245 kA) kesin sonucu örtmesin: proje kaynağı tek başına Icn'i aşıyorsa uygunsuzdur
       if (own && icnStatus(pn, { ...res, Ik3: own }).ok === false) { eff.Ik3 = own; ikNet = null; } else { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; }
@@ -512,7 +513,7 @@ export function computeProject(list, src = null) {
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
     const up = rowSelDevice(feederRow(v, p), 'C');
-    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), rc.IkMin ? null : panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : { ...p, Ik3Net: rc.ik3Net }, rc.ZeIk), Math.max(panelIkLow(p, rc.ZeIk) ?? 0, rc.IkMin ?? 0) || null, +p.U || null);
+    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), rc.IkMin ? null : panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : { ...p, Ik3Net: rc.ik3Net }, rc.ZeIk), panelIkLow(p, rc.ZeIk), rc.IkMin, +p.U || null);
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;
@@ -584,9 +585,10 @@ export function panelIk(pn, Ze) {
   return +pn.Ik3 > 0 ? Math.max(+pn.Ik3 * 1000, +pn.Ik3Net > +pn.Ik3 * (1 + 1e-6) ? pn.Ik3Net * 1000 : 0, panelIkLow(pn, Ze) ?? 0) : null;
 }
 /** Panonun Ik'siyle seçicilik; Ik3 bilinmiyorsa "tam" denmez, alt sınır Is'yi aşıyorsa kısmi olduğu kesindir */
-function selAt(up, dn, Ik, low, Un) {
+function selAt(up, dn, Ik, ze, min, Un) {
+  const low = Math.max(ze ?? 0, min ?? 0);
   const s = selectivity(up, dn, Ik, { Un });
-  return Ik == null && low > s.Is && s.level === 'kısmi?' && s.reason !== 'Ik' ? { ...s, level: 'kısmi', Ik: low, ikLow: true } : s;
+  return Ik == null && low > s.Is && s.level === 'kısmi?' && s.reason !== 'Ik' ? { ...s, level: 'kısmi', Ik: low, ikLow: min >= low ? 'min' : 'Ze' } : s;
 }
 /** Her devre için ana şaltere göre seçicilik */
 function applySelectivity(pn, res) {
@@ -594,10 +596,10 @@ function applySelectivity(pn, res) {
   res.IkLow = panelIkLow(pn, Ze);
   if (!res.main) return;
   const up = mainSelDevice(pn, res.main);
-  const Ik = pn.IkMin ? null : panelIk(pn, Ze), low = Math.max(res.IkLow ?? 0, pn.IkMin ?? 0) || null; // IkMin: akımı hesaplanmayan kaynak ya da işletme modu var, bilinen Ik3 yalnız alt sınır
+  const Ik = pn.IkMin ? null : panelIk(pn, Ze); // IkMin: akımı hesaplanmayan kaynak ya da işletme modu var, bilinen Ik3 yalnız alt sınır
   res.Ik = Ik;
   for (const r of res.rows) if (r.InUsed) {
-    const dn = rowSelDevice(r), s = selAt(up, dn, Ik, low, +pn.U || null);
+    const dn = rowSelDevice(r), s = selAt(up, dn, Ik, res.IkLow, pn.IkMin, +pn.U || null);
     r.sel = up.parametric || dn.parametric ? { ...s, devs: [up, dn] } : s; // kendi kaydı kullanılan cihaz metinde adıyla yazılır
   }
 }

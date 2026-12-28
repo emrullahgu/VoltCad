@@ -12,5 +12,6 @@
   "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Режим работы с замкнутым секционным выключателем не рассчитан: наихудший случай неизвестен",
   "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 — только нижняя граница (не менее {ik} кА); {list}",
   "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Сечение не изменено — цепи, в которых другое условие (Σ%e, автоматическое отключение …) не выполнено или не может быть проверено: {list}",
-  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Сечение не изменено — сечения цепей достаточны; невыполненные условия щита и условия, которые нельзя проверить, указаны в сводке"
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Сечение не изменено — сечения цепей достаточны; невыполненные условия щита и условия, которые нельзя проверить, указаны в сводке",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "частичная селективность: до Is = {is} А (Ik ≥ {ik} А) — проверьте по таблице селективности изготовителя"
 }

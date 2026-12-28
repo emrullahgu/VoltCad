@@ -12,5 +12,6 @@
   "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "未计算联络开关闭合的运行方式: 最不利情况未知",
   "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 仅为下限值 (至少 {ik} kA); {list}",
   "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "截面未更改 — 其他条件 (Σ%e、自动切断等) 不满足或无法校验的回路: {list}",
-  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "截面未更改 — 回路截面足够; 配电箱不满足或无法校验的条件列在摘要中"
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "截面未更改 — 回路截面足够; 配电箱不满足或无法校验的条件列在摘要中",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "部分选择性：在 Is = {is} A 以内 (Ik ≥ {ik} A) — 请用制造商的选择性表验证"
 }

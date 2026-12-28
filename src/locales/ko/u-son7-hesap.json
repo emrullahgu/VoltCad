@@ -12,5 +12,6 @@
   "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "모선 연락이 닫힌 운전 모드가 계산되지 않음: 최악 조건을 알 수 없음",
   "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3는 하한값일 뿐입니다(최소 {ik} kA); {list}",
   "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "단면적을 변경하지 않음 — 다른 조건(Σ%e, 자동 차단 등)이 충족되지 않거나 확인할 수 없는 회로: {list}",
-  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "단면적을 변경하지 않음 — 회로 단면적은 충분합니다. 충족되지 않거나 확인할 수 없는 분전반 조건은 요약에 표시됩니다"
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "단면적을 변경하지 않음 — 회로 단면적은 충분합니다. 충족되지 않거나 확인할 수 없는 분전반 조건은 요약에 표시됩니다",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "부분 선택차단: Is = {is} A까지(Ik ≥ {ik} A) — 제조사 선택차단 표로 확인하십시오"
 }

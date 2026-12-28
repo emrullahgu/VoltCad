@@ -15,6 +15,7 @@ import { ratingCheck } from '../src/cabinet.js';
 import { runArcStudy } from '../src/arcflash/study.js';
 import { worstCaseBlock } from '../src/arcflash/labels.js';
 import { t } from '../src/i18n.js';
+import { levelText } from '../src/selectivity.js';
 import { exportPdf } from '../src/ext/tccview.js';
 import { ikFromPanelResult } from '../src/tcc/overlays.js';
 import { DEFAULT_STUDY } from '../src/tcc/study.js';
@@ -67,4 +68,19 @@ test('TCC PDF: kullanılan Ik değerleri ve "Ik değerleri eski" uyarısı pence
   const yaz = async () => { await exportPdf(st); return allText(await readPdf(bytes)); };
   let s = await yaz(); assert.match(s, /Ik maks \/ Ik min/); assert.doesNotMatch(s, /eski/);
   O.pn('ADP').feeder = hat(35, 200); s = await yaz(); assert.match(s, /Ik değerleri eski/);
+});
+
+test('kaynak verisi eksik modun akımı üst sınırdır: alt sınır diye yazılmaz, pano dayanımını kesin uygunsuz yapmaz', () => {
+  const O = kuplajli(50), n = netOf(); n.sources[0] = { id: 'SB', kind: 'grid', name: 'SB', bus: 'ADP', role: 'normal', params: { Ur: 400, SkQmax: '' } }; commitNet(normalizeNet(n), 's');
+  const r = O.res('TP'); assert.ok(Math.abs(r.IkMin - r.sc.Ik3) < 1, `${r.IkMin} / ${r.sc.Ik3}`);
+  assert.equal(ratingCheck(O.pn('TP'), r, { Icw: 10, tcw: 1 }).okIcw, null);
+});
+
+test('proje kaynağının verisi yokken kuplaj "başka kaynak" diye anlatılmaz, eksik veri söylenir; seçicilik akımı Ze değerine bağlanmaz', () => {
+  const O = kuplajli(50), s = levelText(O.res('ADP').rows.find((x) => x.sel?.ikLow).sel); assert.match(s, /\(Ik ≥ [\d.]+ A\)/); assert.doesNotMatch(s, /Ze/);
+  O.P.source = null;
+  for (const kilit of [false, true]) {
+    if (kilit) { const n = netOf(); Object.assign(n.couplings[0], { normal: 'closed', locked: true }); n.modes = [{ id: 'M1', name: 'Açık', active: true, sw: { 'Q:K1': 'open' } }]; commitNet(normalizeNet(n), 'k'); }
+    const r = O.res('ADP'), w = icnWhy(icnStatus(O.pn('ADP'), r).why, t, r); assert.match(w, /proje kaynağının verisi eksik/); assert.doesNotMatch(w, /K1|: $/);
+  }
 });

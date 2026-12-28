@@ -12,5 +12,6 @@
   "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "母線連絡が閉の運転モードが計算されていません: 最悪条件は不明",
   "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 は下限値にすぎません (少なくとも {ik} kA); {list}",
   "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "断面積は変更していません — 他の条件 (Σ%e、自動遮断など) を満たさない、または確認できない回路: {list}",
-  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "断面積は変更していません — 回路の断面積は十分です。満たされない、または確認できない盤の条件は概要に記載されています"
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "断面積は変更していません — 回路の断面積は十分です。満たされない、または確認できない盤の条件は概要に記載されています",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "部分選択性: Is = {is} A まで（Ik ≥ {ik} A） — メーカーの選択性表で確認してください"
 }
