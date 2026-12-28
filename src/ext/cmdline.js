@@ -653,7 +653,7 @@ function attach(H) {
   }
   const toastEl = document.getElementById('toast');
   if (toastEl && typeof MutationObserver === 'function') {
-    new MutationObserver(() => { const s = toastEl.textContent; if (s) logLine(s, toastEl.classList.contains('err') ? 'err' : 'msg'); }).observe(toastEl, { childList: true });
+    new MutationObserver((recs) => { for (const n of recs.flatMap((r) => [...r.addedNodes])) if (n.textContent) logLine(n.textContent, n.className === 'err' ? 'err' : 'msg'); }).observe(toastEl, { childList: true });
   }
   window.addEventListener('keydown', (e) => {
     if (document.getElementById('dlg')?.open) return;
