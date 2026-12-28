@@ -79,9 +79,11 @@
 
 **N (IEC 60364-5-52 524.2):** tek fazda N = faz. Çok fazda N, faz kesiti Cu > 16 / Al > 25 mm², I3 ≤ %15 ve "indirilmiş N" seçiliyse max(16 | 25, S/2) olabilir (524.2.3; nötrün aşırı akım koruması ayrıca değerlendirilmelidir). Aksi halde N = S.
 
+Kablodaki nötr, BOYUTLANDIR'ın yazdığı değerden ya da kablo adından okunur: "NYY 3x25+16+25" adında N = 16 mm². PANO, BOYUTLANDIR, yük akışı ve kayıp hesabı aynı değeri kullanır; tali pano beslemesinde de böyledir. Yalnız nötr değişse de satır değişmiş sayılır, kablo adı yenilenir; pencerede kesitin yanında "N 16" yazar.
+
 **Arama ve belirleyici ölçüt:**
 - Adaylar n = 1…nmax ve S artan sırada; n = 1'de S ≤ "tek kablo en büyük S", n > 1'de S ≥ "paralel en küçük S".
-- "Yalnız büyüt": mevcut yapılandırma tüm ölçütleri sağlıyorsa korunur; aday toplam kesiti (n·S) mevcuttan küçük olamaz.
+- "Yalnız büyüt": mevcut yapılandırma tüm ölçütleri sağlıyorsa korunur; aday toplam kesiti (n·S) mevcuttan küçük olamaz. Nötr de küçültülmez: "İndirilmiş N" açık olsa bile yeni kablonun toplam nötr kesiti kablodakinden küçükse nötr tam alınır.
 - Hiçbir adayla sağlanamayan ölçüt varsa (ör. besleme empedansı çok yüksek: otomatik kesme), o ölçüt yok sayılarak diğerlerini sağlayan ilk aday seçilir ve not yazılır ("koruma cihazını, eğriyi, KAK'ı ya da besleme empedansını gözden geçirin").
 - Belirleyici ölçüt: her ölçütün tek başına sağlandığı ilk aday sırası; en geç sağlanan ölçüt seçimi belirler ("en küçük kesit": ilk aday tümünü sağlıyor).
 - Kilitli (`sizeLock`) ya da Iz tablosu olmayan (Al iletken, 60 °C kauçuk, elle Iz) satırlar yalnız denetlenir.

@@ -58,6 +58,11 @@ export function stripParallel(cable) {
     .replace(/\d+\s*[xX×*]\s*\((?!\s*1\s*[xX×*])((?:[^()]|\([^()]*\))*)\)/, '$1');
 }
 
+/** Nötr kesiti: SN alanı; yoksa kablo adında ayrıca yazılan nötr ("3x25+16+25"); o da yoksa faz kesiti */
+export function neutralS(c) {
+  const S = +c?.S > 0 ? +c.S : null, p = +c?.SN > 0 || c?.busway ? null : parseCableText(c?.cable);
+  return +c?.SN > 0 ? +c.SN : S && p && !p.single && p.extras.length === 2 && p.S === S ? Math.min(p.extras[0], S) : S;
+}
 /** Azaltılmış koruma iletkeni için en küçük kesit (IEC 60364-5-54 Tablo 54.2): S ≤ 16 → S, ≤ 35 → 16, üstü S/2 (üst standart kesit) */
 const STD = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500, 630];
 export const reducedPe = (S) => (S <= 16 ? S : S <= 35 ? 16 : STD.find((x) => x >= S / 2 - 1e-9) ?? S);
@@ -67,7 +72,7 @@ export const reducedPe = (S) => (S <= 16 ? S : S <= 35 ? 16 : STD.find((x) => x 
  * three verilirse damar sayısı devre fazına uymuyorsa düzeltilir (3 faz → en az 4, tek faz → en çok 3 damar).
  * @returns {string|null} metinde damar grubu yoksa null
  */
-export function withSection(cable, { S, Spe = null, three = null }) {
+export function withSection(cable, { S, Spe = null, SN = null, three = null }) {
   const p = parseCableText(cable);
   if (!p) return null;
   const s = String(cable);
@@ -79,6 +84,7 @@ export function withSection(cable, { S, Spe = null, three = null }) {
   if (three === false && total > 3) { cores = 3; ext = ''; }
   if (ext && num(ext.slice(1)) >= S) { cores = total; ext = ''; }
   else if (p.extras.length > 1) ext = `+${nstr(p.extras[0] >= p.S ? S : reducedPe(S))}` + ext;
+  if (SN > 0 && total === 5 && (SN < S || p.extras.length > 1)) { const pe = Spe > 0 ? Math.min(Spe, S) : S; [cores, ext] = SN < S ? [3, `+${nstr(SN)}+${nstr(pe)}`] : pe < S ? [4, `+${nstr(pe)}`] : [5, '']; } // nötr kesiti biliniyor
   const sep = /[gG]/.test(s.slice(...p.at)) ? 'G' : 'x';
   if (/\d\s*\/\s*\d/.test(s.slice(...p.at))) ext = ext.replace(/\+(?=[^+]*$)/, '/'); // eş merkezli iletken: "4x95/50"
   return s.slice(0, p.at[0]) + `${cores}${sep}${nstr(S)}${ext}` + s.slice(p.at[1]);
@@ -105,8 +111,10 @@ export function forgetCable(c) {
 export function setSection(c, S) {
   if (+c.S > 0 && +c.S !== +S) forgetCable(c);
   c.S = S;
+  const p = parseCableText(c.cable);
+  if (+c.SN > 0) { if (p?.extras.length > 1 && p.extras[0] < p.S && reducedPe(S) < S) c.SN = reducedPe(S); else delete c.SN; } // ad withSection ile aynı nötrü yazar
   if (!(+c.Spe > 0)) return;
-  if (parseCableText(c.cable)?.extras.length) c.Spe = reducedPe(S);
+  if (p?.extras.length) c.Spe = reducedPe(S);
   if (+c.Spe >= S) delete c.Spe;
 }
 
@@ -158,6 +166,7 @@ function readCableText(c, old) {
   if (!p || !STD.includes(p.S)) return done;
   set('S', p.S);
   if (p.Spe != null) set('Spe', p.Spe); else if (+c.Spe > 0) { delete c.Spe; done.push('Spe'); }
+  if (p.extras.length === 2 && !p.single && p.extras[0] < p.S) set('SN', p.extras[0]); else if (+c.SN > 0) { delete c.SN; done.push('SN'); }
   if (p.n > 1) set('n', p.n); else if (+c.n > 1 && parseCableText(old)?.n > 1) { delete c.n; done.push('n'); } // eski ad da taşımıyorsa elle girilmiş n korunur
   return done;
 }

@@ -19,7 +19,7 @@ import { t, tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { feederBuswayZ } from './sc60909.js';
-import { parseCableText } from './cabletext.js';
+import { neutralS, parseCableText } from './cabletext.js';
 import { alanDenetimi } from './karar.js';
 
 // ---------------- İletken sabitleri ----------------
@@ -122,7 +122,7 @@ export function cableLoss(p) {
  */
 function lineLoss(f, p) {
   const z = feederBuswayZ(f);
-  if (!z) return cableLoss(p);
+  if (!z) { const r = cableLoss(p), N = neutralS(f), I = p.currents.length > 3 && N < p.S ? p.currents[3] || 0 : 0; return I ? { ...r, P: r.P + I * I * r.Rph * (p.S / N - 1) } : r; } // küçük nötrün kaybı kendi kesitiyle
   const Rph = z.R * (1 + (ALPHA20[f.busway.mat] ?? ALPHA20.Al) * (num(p.theta, 70) - 20)) * (f.busway.dist === 'uniform' ? 1 / 3 : 1);
   return { P: p.currents.reduce((s, I) => s + (I || 0) * (I || 0) * Rph, 0), Rph, theta: p.theta, currents: p.currents };
 }

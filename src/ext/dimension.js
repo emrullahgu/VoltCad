@@ -209,7 +209,7 @@ registerLispInstaller((lisp) => {
 // ---------------- diyalog ----------------
 const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : localeNum(+v, numLocale(loc), d));
 // girilmemiş PE kesiti faz kesitine eşit sayılır (net/dimension.js): ayrıca yazılmaz
-const cfg = (o, loc) => (o?.S != null ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+const cfg = (o, loc) => (o?.S != null ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}${o.SN != null && o.SN !== o.S ? ` N ${nf(o.SN, 1, loc)}` : ''}` : '—');
 /** Uygulanan değişiklik: "TP-1/3 2,5→6, In 10→16 A"; yalnız cihaz değiştiyse kesit yazılmaz */
 export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
 const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };

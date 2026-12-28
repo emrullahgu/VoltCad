@@ -773,6 +773,7 @@ export function applyCable(target, rec, { phase = target?.phase || '3F', where =
   if (+target.Iz > 0 && (+target.S !== c.S || (target.mat || 'Cu') !== c.mat || (target.cableCatalogId && target.cableCatalogId !== rec.id))) clrF(target, 'Iz', changes, where);
   // önceki kablonun PE kesiti yeni kabloya taşınmaz (büyük Spe, Zs değerini olduğundan küçük gösterir)
   if (+target.Spe > 0 && (+target.S !== c.S || +target.Spe > c.S)) clrF(target, 'Spe', changes, where);
+  if (+target.SN > 0) clrF(target, 'SN', changes, where); // kayıttaki kablo tam nötrlüdür
   setF(target, 'S', c.S, changes, where);
   setF(target, 'mat', c.mat, changes, where);
   setF(target, 'cable', c.name, changes, where);

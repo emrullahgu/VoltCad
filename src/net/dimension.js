@@ -47,7 +47,7 @@ import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE } from './protection.js';
-import { withSection, stripParallel, forgetCable, parseCableText } from '../cabletext.js';
+import { withSection, stripParallel, forgetCable, neutralS, parseCableText } from '../cabletext.js';
 import { lowerFirst, t, tOut, N_, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
@@ -136,7 +136,7 @@ export const peAdiabatic = (i2t, k) => (i2t > 0 && k > 0 ? Math.sqrt(i2t) / k : 
 /** Kablo adı (NYM/NYY/N2X… kalıbı; başka bir ad kullanıcınındır, korunur) */
 export function cableLabel(old, three, { S, n = 1, Spe = S, SN = S }) {
   const s = String(old || '').trim();
-  if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) { const w = withSection(stripParallel(s), { S, Spe }); return w ? `${w}${n > 1 ? t(' ({n} paralel)', { n }) : ''}` : s; }
+  if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) { const w = withSection(stripParallel(s), { S, Spe, ...(three ? { SN } : {}) }); return w ? `${w}${n > 1 ? t(' ({n} paralel)', { n }) : ''}` : s; }
   if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) return s;
   const base = s.split(' ')[0] || (three ? 'NYY' : 'NYM');
   const f = (v) => String(v).replace('.', ',');
@@ -263,7 +263,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const cumBase = Math.max(num(res.cumFeed, 0), num(res.cumPh?.[row.phase] ?? res.cumFeedMax, 0));
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
-    pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
+    pn, res, row, target, devRow, three, Ncur: (Math.min(neutralS({ ...target, S: row.S, cable: target.cable ?? row.cable }) ?? 0, num(row.S, 0))) * Math.max(1, Math.round(num(target.n, 1))), loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !(pos(row.busway?.L) && feederBuswayZ(row)) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: (!!B && (Znet ?? 0) > 1.05 * (Zpan ?? 0)) /* girilen (ölçülen) Ze geçerliyken kaynak döngüsü sayılmaz; PANO ile aynı %5 */ || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list, child: row.virtual ? list?.find((p) => p.name === String(row.no).replace(/^→/, '')) || null : null,
     srcMiss: B?.srcMiss || [], zeMetal: !!res.zeMetal, redN: reducedNeutral(pn, new Map((list || []).map((p) => [p.name, p]))),
@@ -294,11 +294,12 @@ function peFor(X, S, n) {
   return Math.min(S, stdCeil(Math.max(tab, ad || 0)) ?? S);
 }
 /** N kesiti (524.2) */
-function nFor(X, S) {
+function nFor(X, S, n = 1) {
   if (!X.three) return S;
   const lim = X.mat === 'Al' ? 25 : 16;
   if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9 || X.thdFree > 15 + 1e-9 || X.harmMiss.length) return S;
-  return Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
+  const N = Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
+  return X.st.onlyIncrease && N * n < X.Ncur - 1e-9 ? S : N; // yalnız büyüt: kablodaki nötr de küçültülmez
 }
 const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') }));
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
@@ -307,7 +308,7 @@ const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') 
 const c2Pass = (c2) => c2.status !== 'bad' && !c2.est;
 /** Adayı dört ölçütle değerlendirir */
 export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
-  const pe = Spe ?? peFor(X, S, n), nn = SN ?? nFor(X, S);
+  const pe = Spe ?? peFor(X, S, n), nn = SN ?? nFor(X, S, n);
   const out = { S, n, Spe: pe, SN: nn };
   // ---- ölçüt 1
   const iz = rowIz(X, S, n);
@@ -526,7 +527,7 @@ export function dimensionRow(args) {
   const nCur = Math.max(1, Math.round(num(target.n, 1)));
   const Scur = num(row.S, num(target.S, 1.5)) || 1.5;
   const SpeCur = pos(target.Spe) ?? Scur;
-  const from = { S: Scur, n: nCur, Spe: SpeCur, SN: pos(target.SN) ?? Scur };
+  const from = { S: Scur, n: nCur, Spe: SpeCur, SN: neutralS({ ...target, S: Scur, cable: target.cable ?? row.cable }) };
   const notes = X.zeNote ? [X.zeNote] : [], kayit = X.devRow.tcc ? null : rowRecordState(X.devRow, args.opts?.catalog, X.In);
   if (kayit && kayit.state !== 'ok') notes.push(recordIssueText(kayit.state, kayit.id, t));
   const diff = args.opts?.differ?.get(`${X.pn.name}/${row.no}`) || null;
@@ -544,7 +545,7 @@ export function dimensionRow(args) {
   if (locked) notes.push(t('Kesit kilitli (kullanıcı) — yalnız denetlendi'));
   const stdCur = SECTIONS.includes(Scur);
   if (!stdCur) notes.push(t('Kesit {Scur} mm² standart dizide değil{v1}', { Scur, v1: evalOnly ? '' : t(' — standart kesite getirildi') }));
-  const cur = evaluateCandidate(X, Scur, nCur, { Spe: Math.min(SpeCur, Scur), SN: pos(target.SN) ?? null });
+  const cur = evaluateCandidate(X, Scur, nCur, { Spe: Math.min(SpeCur, Scur), SN: from.SN }); // kablodaki nötr: "İndirilmiş N" açık diye küçük sayılmaz
   let chosen = cur, mode = 'kept';
   let governing = null;
   if (!evalOnly && X.Ib > 0) {
@@ -586,7 +587,7 @@ export function dimensionRow(args) {
         const rest = candidateList(st, { minTot }).filter((c) => !evals.some((e) => e.S === c.S && e.n === c.n));
         for (const c of rest) { const e = evaluateCandidate(X, c.S, c.n); if (e.cableOk) { pick = e; break; } }
       }
-      if (pick) { chosen = pick; mode = pick.S === cur.S && pick.n === cur.n && pick.Spe === cur.Spe ? 'kept' : 'sized'; }
+      if (pick) { chosen = pick; mode = pick.S === cur.S && pick.n === cur.n && pick.Spe === cur.Spe && pick.SN === cur.SN ? 'kept' : 'sized'; }
       else {
         // hiçbir adayla sağlanamayan ölçütler yok sayılarak (rapor edilir) diğerlerini sağlayan ilk aday
         const never = Object.keys(first).filter((k) => first[k] < 0);
@@ -615,7 +616,7 @@ export function dimensionRow(args) {
   if (unsized) chosen = noSection(X, chosen);
   if (noS) Object.assign(from, { S: null, Spe: pos(target.Spe), SN: pos(target.SN) });
   const to = unsized ? { ...from } : { S: chosen.S, n: chosen.n, Spe: chosen.Spe, SN: chosen.SN };
-  const changed = to.S !== from.S || to.n !== from.n || (to.Spe !== from.Spe && (pos(target.Spe) || to.Spe !== to.S));
+  const changed = to.S !== from.S || to.n !== from.n || to.SN !== from.SN || (to.Spe !== from.Spe && (pos(target.Spe) || to.Spe !== to.S));
   const crit = { c1: chosen.c1, c2: chosen.c2, c3: chosen.c3, c4: chosen.c4 };
   const statuses = Object.values(crit).map((c) => c.status);
   return {
@@ -658,7 +659,7 @@ function targetOf(list, pn, row, index) {
   return child.feeder;
 }
 function applyTo(target, r, three) {
-  if (+target.S !== r.to.S) forgetCable(target); // katalog kaydı eski kesitindir
+  if (+target.S !== r.to.S || neutralS(target) !== r.to.SN) forgetCable(target); // katalog kaydı eski kablonundur
   target.S = r.to.S;
   if (r.to.n > 1) target.n = r.to.n; else if (target.n != null) target.n = 1;
   if (r.to.Spe !== r.to.S || pos(target.Spe)) target.Spe = r.to.Spe;
@@ -694,9 +695,9 @@ export function dimensionProject(project, opts = {}) {
   opts = { ...opts, alts: altSourceMap(work, opts.net ?? null) };
   const orig = new Map();
   for (const p of work) {
-    (p.circuits || []).forEach((c, i) => orig.set(keyOf(p.name, i), { S: pos(c.S), n: Math.max(1, Math.round(num(c.n, 1))), Spe: pos(c.Spe) ?? pos(c.S), SN: pos(c.SN) ?? pos(c.S), cable: c.cable, In: num(c.In, 0) }));
+    (p.circuits || []).forEach((c, i) => orig.set(keyOf(p.name, i), { S: pos(c.S), n: Math.max(1, Math.round(num(c.n, 1))), Spe: pos(c.Spe) ?? pos(c.S), SN: neutralS(c), cable: c.cable, In: num(c.In, 0) }));
   }
-  const origFeeder = new Map(work.map((p) => [p.name, { S: pos(p.feeder?.S), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? pos(p.feeder?.S), SN: pos(p.feeder?.SN) ?? pos(p.feeder?.S), cable: p.feeder?.cable, In: num(p.feeder?.In, 0) }]));
+  const origFeeder = new Map(work.map((p) => [p.name, { S: pos(p.feeder?.S), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? pos(p.feeder?.S), SN: neutralS(p.feeder), cable: p.feeder?.cable, In: num(p.feeder?.In, 0) }]));
   let rows = [], iterations = 0, converged = false, res = null, sc = null;
   const refresh = typeof opts.ib?.refresh === 'function' ? opts.ib.refresh : null, floor = new Map(), ib0 = new Map(); // floor: küçültülünce yük akışı 1,05·In'i aşan satırın en küçük toplam kesiti; ib0: özgün kesitlerle yük akışı
   opts = { ...opts, floor };
@@ -844,7 +845,7 @@ export function applyDimension(project, R, { panels = null } = {}) {
     if (ch.virtual) { const c = list.find((p) => p.name === ch.child); if (!c) continue; c.feeder = c.feeder || {}; target = c.feeder; three = true; }
     else { target = pn.circuits?.[ch.index]; if (!target || String(target.no) !== String(ch.no)) continue; three = target.phase === '3F'; }
     if (target.sizeLock) continue;
-    const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), cable: target.cable }, In = pos(target.In);
+    const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), SN: neutralS(target), cable: target.cable }, In = pos(target.In);
     applyTo(target, { to: ch.to }, three);
     if (ch.In != null) target.In = ch.In;
     done.push({ pano: ch.pano, no: ch.no, from: before, to: { ...ch.to }, cable: target.cable, ...(ch.In != null && ch.In !== In ? { In: [In, ch.In] } : {}) }); // In: değişen cihaz [önce, sonra]

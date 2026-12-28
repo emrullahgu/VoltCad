@@ -32,6 +32,7 @@ import { electricalP, isSpare, kindOf, rowLimits } from '../panel.js';
 import { cosGiven } from '../verdict.js';
 import { requiredQc, stepPlan, resonance, tanOf } from '../compensation.js';
 import { RHO20, ALPHA20 } from '../losses.js';
+import { neutralS } from '../cabletext.js';
 import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
@@ -163,7 +164,7 @@ export function cableImpedance(c = {}, { theta = 55, thetaCut = null, rMode = 'i
   if (!(L > 0) || !S) return { Z: C(), Zn: C(), R20: null, Xkm: xkm, src: '', L, n, mat, ok: false };
   const r = cableR20(S, mat, { rMode, R20: cat?.R20 });
   const Rk = rAtTheta(r.R20, theta, mat);
-  const SN = pos(c.SN) ?? S;
+  const SN = neutralS(c) ?? S;
   const rN = cableR20(SN, mat, { rMode, R20: SN === S ? cat?.R20 : null });
   const RNk = rAtTheta(rN.R20, theta, mat);
   const km = L / 1000;

@@ -7,6 +7,7 @@
 // I²t değerleri alt sınırdır, kullanılmaz.
 // "Yeterli" sonucu yalnız devrenin başındaki ve sonundaki noktayla verilmez: arıza kablonun herhangi bir yerinde olabilir, enerji ara akımda en büyük olabilir.
 // Kanıt, olabilecek bütün akım aralığında aranır (wholeRange).
+import { neutralS } from '../cabletext.js';
 import { given, posOf as pos, wrong } from '../verdict.js';
 import { feederBuswayZ } from '../sc60909.js';
 import { insulationOf, hotFactor, CMIN } from '../ampacity.js';
@@ -150,7 +151,7 @@ const HOT = hotFactor('XLPE'); // üst beslemenin yalıtımı bilinmez: sıcak i
 export function reducedNeutral(pn, byName = null) {
   const r = { pe: 1, ph: 1 };
   for (let p = pn, g = 0; p && g < 50; p = byName?.get(p.parent) || null, g++) {
-    const f = p.feeder || {}, S = pos(f.S), N = Math.min(pos(f.SN) ?? S, S);
+    const f = p.feeder || {}, S = pos(f.S), N = Math.min(neutralS(f) ?? S, S);
     if (S) { r.ph = Math.max(r.ph, (1 + S / N) / 2); r.pe = Math.max(r.pe, (1 + S / N) / (1 + S / Math.min(pos(f.Spe) ?? S, S))); }
   }
   return r;
@@ -234,7 +235,7 @@ export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkT
   const S = pos(row.S), n = Math.max(1, Math.round(+row.n || 1)), bw = feederBuswayZ(row, { loop: true });
   if (!row.InUsed) return un('IN');
   if ((!bw && S == null) || wrong(row.x ?? pn.x) || wrong(row.Spe)) return un('DATA');
-  const model = modelOf(deviceOf({ ...row, ...cat })), mat = row.mat || 'Cu', ins = row.ins || insulationOf(row.cable), Un = pos(pn.U), Spe = bw ? null : Math.min(pos(row.Spe) ?? S, S), SN = pos(row.SN) ?? S;
+  const model = modelOf(deviceOf({ ...row, ...cat })), mat = row.mat || 'Cu', ins = row.ins || insulationOf(row.cable), Un = pos(pn.U), Spe = bw ? null : Math.min(pos(row.Spe) ?? S, S), SN = neutralS(row) ?? S;
   if (!model?.ok || (row.curve !== undefined && !MCB_CURVES.includes(row.curve) && /^dim-mcb-/.test(model.dev.id))) return un('DEV');
   const { k } = kValues({ mat, ins, S }), bwLim = bw ? buswayWithstand(row.busway) : null, { lim, limOk, ph } = bw ? { lim: bwLim, limOk: bwLim, ph: null } : withstandLimits({ k, S, Spe, SN, n });
   const Icn = icnOf(pn, row), o = { Un, Icn }, Ze = pos(pn.Ze), U0 = pos(pn.U1) ?? 230;

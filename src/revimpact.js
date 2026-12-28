@@ -63,7 +63,7 @@ export const FIELD_CALCS = Object.freeze({
   L: ['vd', 'loop', 'boq', 'cost', 'report'],
   cable: ['vd', 'iz', 'prot', 'loop', 'boq', 'cost', 'singleline', 'report'],
   S: ['vd', 'iz', 'prot', 'loop', 'boq', 'cost', 'singleline', 'report'],
-  mat: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], n: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], Spe: ['loop', 'report'],
+  mat: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], n: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], Spe: ['loop', 'report'], SN: ['prot', 'report'], i2t: ['prot', 'report'],
   ins: ['iz', 'prot', 'report'], method: ['iz', 'prot', 'report'], Iz: ['iz', 'prot', 'report'], group: ['iz', 'prot', 'report'],
   groundTemp: ['iz', 'prot', 'report'], ksoil: ['iz', 'prot', 'report'], kgBuried: ['iz', 'prot', 'report'],
   In: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'],
