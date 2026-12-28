@@ -1,4 +1,4 @@
 {
-  "Sınır değeri girilmediği için denetlenmeyen isteğe bağlı koşullar: {list}. Değer girilince denetlenir.": "Optionale Bedingungen, die mangels eingegebenem Grenzwert nicht geprüft wurden: {list}. Sie werden geprüft, sobald ein Wert eingegeben ist.",
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "Optionale Bedingungen, die mangels eingegebenem Grenzwert nicht geprüft wurden: {list}. Sie werden geprüft, sobald ein Wert eingegeben ist.",
   "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "Kabelbezeichnung nicht erkannt: {ad}. Querschnitt, Schutzleiter und Anzahl paralleler Kabel wurden nicht daraus übernommen; die Berechnung läuft mit S = {s} mm² weiter."
 }

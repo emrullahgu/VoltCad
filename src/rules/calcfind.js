@@ -81,7 +81,7 @@ export function sectionFailed(ctx, text) {
 /**
  * Bölümde "Hata" ya da "kontrol edilemedi" olarak yazılan hesap bulgularını (yakınsamayan akış, aşılan sınır, eksik girdi) sonuç
  * listesine ekler; uyarı ve bilgiler yalnız bölümde kalır. Kullanıcının sınır girmediği isteğe bağlı koşul (optional: adı) eksik
- * girdi sayılmaz: sonuçta tek satırda "denetlenmedi" diye yazılır (ctx.optional, src/elreport.js).
+ * girdi sayılmaz: sonuçta tek satırda adıyla yazılır (ctx.optional, src/elreport.js).
  * @param {string} title çalışmanın adı (belge dilinde)
  * @param {{severity: string, text: string}[]} issues hesap çekirdeğinin bulguları
  * @param {(s: string) => string} out iletiyi belge diline çevirir (toOut)

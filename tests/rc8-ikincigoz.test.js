@@ -148,6 +148,11 @@ test('arazide sıra arama: ön sıranın gölgesindeki veri boşluğu sıra kayb
   assert.deepEqual(L.terrain.holes.ground, 0); yakin(L.rows[1].v0, 7.38, 0.05); yakin(L.rows[2].v0, 14.76, 0.1);
   // boşluk ikinci sıranın yerinde: sıra boşluğun arkasına geçer (10,2 m) ama eksik veri yazılır
   const M = koy([8, 10.2]); assert.ok(M.terrain.holes.ground >= 1); assert.ok(M.terrain.state !== true);
+  yakin(M.rows[1].v0, 10.2, 0.01); assert.equal(M.rows.length, 2); // 10,2 + 7,38 + 3,63 = 21,2 > 20
+  // boşluk [5; 8,1]: sıra yeri 7,38 boşlukta; sonraki sıra hemen arkasında 8,1 m'de, üçüncüsü 8,1 + 7,38 = 15,48 m'de (15,48 + 3,63 = 19,1 ≤ 20).
+  // İlk onarım boşluktan sonra bir adım daha atlayıp 14,76 m'ye geçiyordu: önceki sürümden bile az sıra
+  const K = koy([5, 8.1]); assert.equal(K.rows.length, 3, JSON.stringify(K.rows.map((r) => r.v0))); yakin(K.rows[1].v0, 8.1, 0.01); yakin(K.rows[2].v0, 15.48, 0.1);
+  assert.equal(K.terrain.holes.ground, 1, 'aynı boşluk bir kez sayılır'); assert.ok(K.terrain.state !== true);
 });
 
 test('düz GES verimi: sıra gölgesi yokken gölgeli ışınım gölgesize eşittir (Perez: çevre güneş payı gök toplamından büyük)', () => {

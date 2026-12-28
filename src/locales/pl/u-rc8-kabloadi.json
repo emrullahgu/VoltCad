@@ -1,4 +1,4 @@
 {
-  "Sınır değeri girilmediği için denetlenmeyen isteğe bağlı koşullar: {list}. Değer girilince denetlenir.": "Warunki opcjonalne niesprawdzone z powodu braku wartości granicznej: {list}. Zostaną sprawdzone po wprowadzeniu wartości.",
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "Warunki opcjonalne niesprawdzone z powodu braku wartości granicznej: {list}. Zostaną sprawdzone po wprowadzeniu wartości.",
   "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "Nie rozpoznano nazwy kabla: {ad}. Przekroju, przewodu ochronnego i liczby kabli równoległych nie odczytano z nazwy; obliczenia są kontynuowane dla S = {s} mm²."
 }

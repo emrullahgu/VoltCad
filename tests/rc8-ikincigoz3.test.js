@@ -50,7 +50,7 @@ test('hesap raporu: girilmemiş isteğe bağlı sınır "eksik girdi" sayılmaz 
     try { await electricalReport([], { project: 'P', date: '2026-12-28' }, {}, { Doc }); } finally { registry.reportSections.splice(0, registry.reportSections.length, ...save); setHost(null); }
     return { log, son: log.slice(log.findIndex((s) => /^4\. Sonuç/.test(s)) + 1) };
   };
-  const r = await rapor([bolum]), satir = r.son.filter((s) => /isteğe bağlı koşullar/.test(s));
+  const r = await rapor([bolum]), satir = r.son.filter((s) => /^İsteğe bağlı sınır/.test(s));
   assert.equal(satir.length, 1, JSON.stringify(r.son)); assert.ok(!r.son.some((s) => s.startsWith('• ') && /değer girilmemiş/.test(s)));
   // adlar: kural kümesinde değeri boş olan denetimlerin hepsi
   const { computeGridConn } = await import('../src/ext/gridconn.js');
@@ -59,7 +59,7 @@ test('hesap raporu: girilmemiş isteğe bağlı sınır "eksik girdi" sayılmaz 
   assert.ok(bos.length >= 1); for (const b of bos) { assert.equal(b.severity, 'unchecked', 'pencerede kontrol edilemedi kalır'); assert.ok(satir[0].includes(b.optional), b.optional); }
   // gerçek eksik girdi sonuçta sayılır; ctx.optional vermeyen çağıran hiçbir şey kaybetmez
   const q = await rapor([(D, ctx) => sectionErrors(ctx, 'X', [{ severity: 'unchecked', text: 'kablo boyu yok' }])]);
-  assert.ok(q.son.includes('• X: kablo boyu yok')); assert.ok(!q.son.some((s) => /isteğe bağlı/.test(s)));
+  assert.ok(q.son.includes('• X: kablo boyu yok')); assert.ok(!q.son.some((s) => /İsteğe bağlı/.test(s)));
   const c = { issues: [], findings: [] }; sectionErrors(c, 'X', [{ severity: 'unchecked', text: 'sınır yok', optional: 'S1' }]); assert.deepEqual(c.issues, ['X: sınır yok']);
 });
 

@@ -153,7 +153,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
   bunlara dayandırılmadı.
 - "Bağlanabilirlik oranı" için alan raporlarındaki Ik3/In tanımı doğrulanamadığından formül adıyla kodlanmadı; kullanıcı
   tanımlı oran olarak durur (varsayılan kapalı).
-- Değeri boş açık denetim `GEN.REG.UNSET` ("kontrol edilemedi") üretir. Hesap raporunun sonucunda bu denetimler eksik girdi sayılmaz, "sınır değeri girilmediği için denetlenmeyen isteğe bağlı koşullar" satırında adlarıyla yazılır. Kullanıcı değişiklikleri `project.ext.gridconn.regs`
+- Değeri boş açık denetim `GEN.REG.UNSET` ("kontrol edilemedi") üretir. Hesap raporunun sonucunda bu denetimler eksik girdi sayılmaz, "isteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar" satırında adlarıyla yazılır. Kullanıcı değişiklikleri `project.ext.gridconn.regs`
   içinde `{id: {value, enabled}}` olarak saklanır; GESKURAL ile yüklenen küme `customRegs` olarak saklanır.
 
 ## Bulgular (kural paketi `gridconn`)

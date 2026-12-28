@@ -541,7 +541,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
       return q;
     };
     search: while (from + dp <= vEnd) {
-      let v = from, bad = null, cap = C.pitchMax > 0 && last() ? last().v0 + C.pitchMax : Infinity, q = null, gaps = null;
+      let v = from, bad = null, cap = C.pitchMax > 0 && last() ? last().v0 + C.pitchMax : Infinity, q = null, gaps = null, seen = null;
       for (let k = 0; ; k++) {
         if (newBlock(v)) { const w = last().vt + fireW; if (v < w) v = w; cap = Math.max(cap, w); }
         if (v + dp > vEnd) { if (gaps) R.holes.push(...gaps); break search; }
@@ -549,7 +549,15 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
         if (!q.tables.length) {
           const near = last() ? Math.min(last().v0 + P0.pitch, cap) : v; // düz zemindeki gölgesiz yerden önce: ön sıranın gölgesinde olabilir, sıra yeri sayılmaz
           if (q.holes.length && v < near - EPS) { gaps ||= q.holes; bad = v; v = Math.min(v + 0.25, near); continue; }
-          if (q.holes.length) { R.holes.push(...q.holes); from = v + P0.pitch; continue search; } // yer var, arazi (ya da uygun masa) yok: bir kez sayılır
+          if (q.holes.length) { // yer var, arazi (ya da uygun masa) yok: adım başına bir kez sayılır, sıra boşluğun hemen arkasına konur
+            if (seen == null || v >= seen - EPS) {
+              const next = v + P0.pitch;
+              R.holes.push(...q.holes); gaps = null; seen = next;
+              if (next + dp <= vEnd && !rowAt(next).tables.length) { from = next; continue search; } // geniş boşluk: sık aranmaz
+            }
+            bad = v; v = Math.min(v + 0.25, seen); if (v > cap) cap = v;
+            continue;
+          }
           bad = v; v += 0.25; if (v > cap) cap = v; // yol, engel ya da girinti: sıra sayılmaz
           continue;
         }
