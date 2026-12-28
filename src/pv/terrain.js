@@ -1,5 +1,6 @@
 // Arazi yüzeyi (TIN): kot sorgusu, masa altı zemin, arazi üzerindeki boy, ufuk açısı. Saf, DOM'suz; metre. Belge: docs/features/pvterrain.md
-// Tin = {org:[x,y], X, Y, Z: Float64Array, tri: Int32Array(3m), flag: Uint8Array(m), grid, kind, map}. kind: köşe türü, map: kaynak nokta → köşe (yoksa null). X ve Y köke (org) göredir; bütün işlevler
+// Tin = {org:[x,y], X, Y, Z: Float64Array, tri: Int32Array(3m), flag: Uint8Array(m), grid, kind, map, thin}. thin: verinin kenarında, neredeyse tek doğrudaki noktalar arasında kalan ince üçgenler (kotu
+// kullanılır, eğimi ölçüm değildir) 1, yalnız yuvarlamadan doğanlar 2; yoksa null. kind: köşe türü, map: kaynak nokta → köşe (yoksa null). X ve Y köke (org) göredir; bütün işlevler
 // dünya koordinatı (tinToFrame'den sonra (u, v)) alır. Üçgenler saat yönü tersine çevrilmiş tutulur.
 // Veri yoksa sayı da yoktur: NaN, −Infinity (ufuk) ya da null (özet) döner; hiçbir yerde arazi dışına uzatma yapılmaz.
 import { t, localeNum, numLocale } from '../i18n.js';
@@ -9,6 +10,10 @@ export const FLAG = Object.freeze({ flat: 1, long: 2 });
 const KIND_POINT = 1, KIND_CONTOUR = 2, KIND_BRK = 3, KIND_FACE = 5; // src/pv/terrainsrc.js KIND
 /** Kenara tam değen noktada UTM yuvarlaması (yaklaşık 1e-9 m) üçgeni kaçırmasın */
 const EPS = 1e-8;
+/** Üçgenleme köşeleri 0,1 mm ızgaraya oturtur: verinin tam kenarındaki nokta ve çizgi, iki uç birlikte, en çok bu kadar [m] dışarıda kalır; arazi dışı sayılmaz */
+export const RIM = 2e-4;
+/** Kenarına göre yüksekliği bu orandan az olan kenar üçgeni incedir: ölçü saçılması eğimini belirler */
+const THIN = 0.02;
 
 // ---------------- hücre ızgarası ----------------
 /** Kenar hücreleri dışa doğru sonsuzdur: uzaktaki tek bir yanlış yüz hücre boyunu büyütemez */
@@ -65,16 +70,16 @@ const cross = (X, Y, a, b, c) => (X[b] - X[a]) * (Y[c] - Y[a]) - (Y[b] - Y[a]) *
 
 // ---------------- kurma ----------------
 /** Hazır üçgenlerden yüzey. X, Y: org'a göre; tri: köşe üçlüleri (yönü önemsiz) */
-export function makeTin(X0, Y0, Z0, tri0, { org = [0, 0], flag: flag0 = null, kind = null, map = null } = {}) {
+export function makeTin(X0, Y0, Z0, tri0, { org = [0, 0], flag: flag0 = null, kind = null, map = null, thin = null } = {}) {
   const X = Float64Array.from(X0), Y = Float64Array.from(Y0), Z = Float64Array.from(Z0), tri = Int32Array.from(tri0), flag = flag0 ? Uint8Array.from(flag0) : new Uint8Array(tri.length / 3);
   for (let i = 0; i < tri.length; i += 3) if (cross(X, Y, tri[i], tri[i + 1], tri[i + 2]) < 0) { const q = tri[i + 1]; tri[i + 1] = tri[i + 2]; tri[i + 2] = q; }
-  return { org: [org[0], org[1]], X, Y, Z, tri, flag, grid: makeGrid(X, Y, Z, tri, flag), kind, map };
+  return { org: [org[0], org[1]], X, Y, Z, tri, flag, grid: makeGrid(X, Y, Z, tri, flag), kind, map, thin };
 }
 /** Aynı üçgenler dizi çerçevesinde (F: arrayFrame): x yerine u, y yerine v */
 export function tinToFrame(tin, F) {
   const n = tin.X.length, U = new Float64Array(n), V = new Float64Array(n);
   for (let i = 0; i < n; i++) { const p = F.toLocal([tin.X[i], tin.Y[i]]); U[i] = p[0]; V[i] = p[1]; }
-  return makeTin(U, V, tin.Z, tin.tri, { org: F.toLocal(tin.org), flag: tin.flag, kind: tin.kind, map: tin.map });
+  return makeTin(U, V, tin.Z, tin.tri, { org: F.toLocal(tin.org), flag: tin.flag, kind: tin.kind, map: tin.map, thin: tin.thin });
 }
 
 /**
@@ -485,16 +490,26 @@ function fromPoints(pts, kind, segs, n, { maxEdge, tol, dupRule }, issues, bad) 
   if (R.stuck) return bad(t('Kırık hatlar üçgenlenemedi: {x}; {y} çevresini düzeltin', { x: metre(R.stuck[0] / UNIT + org[0]), y: metre(R.stuck[1] / UNIT + org[1]) }));
   issues.crossings = R.crossings.map((c) => ({ ...c, x: c.x / UNIT + org[0], y: c.y / UNIT + org[1] }));
   const m = R.nt, X = R.X.slice(0, R.n).map((v) => v / UNIT), Y = R.Y.slice(0, R.n).map((v) => v / UNIT), Z = R.Z.slice(0, R.n), tri = new Int32Array(3 * m), flag = new Uint8Array(m), { V, C } = R;
+  // kenar üçgenleri: kabuktan başlanır, elenenin ötesindeki de elenebilir; çizilmiş hat aşılmaz. 2: yüksekliği
+  // ızgara yuvarlaması kadar (noktalar gerçekte aynı doğrudadır; kot komşusundan okunur), 1: öteki inceler
+  const side = new Uint8Array(m), { O } = R, real = (e) => { const b = e - (e % 3); return V[b] >= 0 && V[b + 1] >= 0 && V[b + 2] >= 0; }, rim = [];
+  for (let e = 0; e < 3 * m; e++) if (!real(e) && real(O[e])) rim.push(O[e]);
+  for (const [mark, few] of [[2, (h) => h < RIM], [1, (h, l) => h < THIN * l]]) for (let i = 0; i < rim.length; i++) {
+    const e = rim[i], b = e - (e % 3), p = V[e], q = V[b + ((e + 1) % 3)], l = Math.hypot(X[q] - X[p], Y[q] - Y[p]);
+    if (C[e] || !real(e) || side[b / 3] || !few(cross(X, Y, p, q, V[b + ((e + 2) % 3)]) / l, l)) continue;
+    side[b / 3] = mark; rim.push(O[b + ((e + 1) % 3)], O[b + ((e + 2) % 3)]);
+  }
+  const thin = new Uint8Array(m);
   let k = 0;
   for (let e = 0; e < 3 * m; e += 3) {
     const v = [V[e], V[e + 1], V[e + 2]];
     if (v[0] < 0 || v[1] < 0 || v[2] < 0) continue;
-    tri.set(v, 3 * k);
+    tri.set(v, 3 * k); thin[k] = side[e / 3];
     if (v.every((q) => R.K[q] === KIND_CONTOUR) && Math.max(Z[v[0]], Z[v[1]], Z[v[2]]) - Math.min(Z[v[0]], Z[v[1]], Z[v[2]]) <= tol) flag[k] |= FLAG.flat;
     if (maxEdge > 0) for (let i = 0; i < 3; i++) { const p = v[i], q = v[(i + 1) % 3]; if (!C[e + i] && Math.hypot(X[q] - X[p], Y[q] - Y[p]) > maxEdge) flag[k] |= FLAG.long; }
     k++;
   }
-  return { ok: true, errors: [], tin: makeTin(X, Y, Z, tri.slice(0, 3 * k), { org, flag: flag.slice(0, k), kind: R.K.slice(0, R.n), map: M.map }), issues };
+  return { ok: true, errors: [], tin: makeTin(X, Y, Z, tri.slice(0, 3 * k), { org, flag: flag.slice(0, k), kind: R.K.slice(0, R.n), map: M.map, thin: thin.slice(0, k) }), issues };
 }
 
 /** Kendinden önceki bir yüzle planda tol'den derin örtüşen yüz sayısı. Yüzler dörde bölünen kutulara dağıtılır: sık ve seyrek bölgesi olan ağda da hızlıdır */
@@ -582,11 +597,18 @@ export function buildTin({ pts, kind = null, segs = null, faces = null }, { maxE
 }
 
 // ---------------- sorgular ----------------
-/** (px, py) köke göre; üçgen içindeki kot. Ağırlıklar kısılır: sonuç üç köşe kotunun arasında kalır */
+/** (px, py) köke göre; üçgen içindeki kot. Nokta yuvarlamayla dışarıdaysa en yakın kenardaki kot: sonuç üç köşe kotunun arasında kalır */
 function zIn(tin, k, px, py) {
   const { X, Y, Z, tri } = tin, a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2];
-  const wa = Math.max(0, (X[b] - px) * (Y[c] - py) - (Y[b] - py) * (X[c] - px)), wb = Math.max(0, (X[c] - px) * (Y[a] - py) - (Y[c] - py) * (X[a] - px)), wc = Math.max(0, (X[a] - px) * (Y[b] - py) - (Y[a] - py) * (X[b] - px));
+  const wa = (X[b] - px) * (Y[c] - py) - (Y[b] - py) * (X[c] - px), wb = (X[c] - px) * (Y[a] - py) - (Y[c] - py) * (X[a] - px), wc = (X[a] - px) * (Y[b] - py) - (Y[a] - py) * (X[b] - px);
+  if (wa < 0) return zEdge(tin, b, c, px, py);
+  if (wb < 0) return zEdge(tin, c, a, px, py);
+  if (wc < 0) return zEdge(tin, a, b, px, py);
   return Z[a] + (wb * (Z[b] - Z[a]) + wc * (Z[c] - Z[a])) / (wa + wb + wc);
+}
+function zEdge({ X, Y, Z }, a, b, px, py) {
+  const dx = X[b] - X[a], dy = Y[b] - Y[a], s = ((px - X[a]) * dx + (py - Y[a]) * dy) / (dx * dx + dy * dy);
+  return Z[a] + Math.min(1, Math.max(0, s)) * (Z[b] - Z[a]);
 }
 /** Üçgenin eğimi (tanjant) */
 function slopeOf(tin, k) {
@@ -596,15 +618,15 @@ function slopeOf(tin, k) {
 /** Noktayı taşıyan üçgen; ortak kenarda kullanılabilir olan, onların içinde de düz (temkinli) olan */
 function locate(tin, px, py) {
   if (!Number.isFinite(px) || !Number.isFinite(py)) return -1;
-  const { X, Y, tri, flag, grid: g } = tin, q = cellY(g, py) * g.nx + cellX(g, px);
+  const { X, Y, tri, flag, thin, grid: g } = tin, q = cellY(g, py) * g.nx + cellX(g, px);
   let best = -1, rank = 0;
   for (let i = g.start[q]; i < g.start[q + 1]; i++) {
     const k = g.items[i], a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2];
-    const e0 = (X[b] - X[a]) * (py - Y[a]) - (Y[b] - Y[a]) * (px - X[a]); if (e0 < 0 && e0 < -EPS * (Math.abs(X[b] - X[a]) + Math.abs(Y[b] - Y[a]))) continue;
-    const e1 = (X[c] - X[b]) * (py - Y[b]) - (Y[c] - Y[b]) * (px - X[b]); if (e1 < 0 && e1 < -EPS * (Math.abs(X[c] - X[b]) + Math.abs(Y[c] - Y[b]))) continue;
-    const e2 = (X[a] - X[c]) * (py - Y[c]) - (Y[a] - Y[c]) * (px - X[c]); if (e2 < 0 && e2 < -EPS * (Math.abs(X[a] - X[c]) + Math.abs(Y[a] - Y[c]))) continue;
-    const r = flag[k] & FLAG.long ? 1 : flag[k] & FLAG.flat ? 3 : 2;
-    if (r > 1 && e0 > 0 && e1 > 0 && e2 > 0) return k;
+    const e0 = (X[b] - X[a]) * (py - Y[a]) - (Y[b] - Y[a]) * (px - X[a]); if (e0 < 0 && e0 < -RIM * (Math.abs(X[b] - X[a]) + Math.abs(Y[b] - Y[a]))) continue;
+    const e1 = (X[c] - X[b]) * (py - Y[b]) - (Y[c] - Y[b]) * (px - X[b]); if (e1 < 0 && e1 < -RIM * (Math.abs(X[c] - X[b]) + Math.abs(Y[c] - Y[b]))) continue;
+    const e2 = (X[a] - X[c]) * (py - Y[c]) - (Y[a] - Y[c]) * (px - X[c]); if (e2 < 0 && e2 < -RIM * (Math.abs(X[a] - X[c]) + Math.abs(Y[a] - Y[c]))) continue;
+    const r = flag[k] & FLAG.long ? 1 : thin?.[k] === 2 ? 2 : flag[k] & FLAG.flat ? 4 : 3;
+    if (r > 2 && e0 > 0 && e1 > 0 && e2 > 0) return k;
     if (r > rank) { rank = r; best = k; }
   }
   return best;
@@ -620,12 +642,12 @@ export function zAt(tin, x, y) {
 /**
  * Dışbükey dörtgenin (masanın plan izi) altındaki zemin; üçgenler kırpılır, örnekleme yoktur.
  * @returns {{cover: number, max: number, flags: number, gMax: number}} cover: kaplanan pay 0…1; max: z − a·(x − x₀) − b·(y − y₀) en büyüğü,
- *   (x₀, y₀) = quad[0]; flags: değilen üçgenlerin işaretleri (long dahil); gMax: en dik üçgenin eğimi (tanjant). Zemin yoksa max ve gMax NaN
+ *   (x₀, y₀) = quad[0]; flags: değilen üçgenlerin işaretleri (long dahil); gMax: en dik üçgenin eğimi (tanjant; ince kenar üçgenleri dışında). Zemin yoksa max ve gMax NaN
  */
 export function groundUnder(tin, quad, a, b) {
   const none = { cover: 0, max: NaN, flags: 0, gMax: NaN }, n = quad?.length || 0;
   if (n < 3) return none;
-  const { X, Y, tri, flag, grid: g } = tin, ox = quad[0][0] - tin.org[0], oy = quad[0][1] - tin.org[1];
+  const { X, Y, tri, flag, thin, grid: g } = tin, ox = quad[0][0] - tin.org[0], oy = quad[0][1] - tin.org[1];
   let P = [], area = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < n; i++) {
     const p = quad[i], q = quad[(i + 1) % n], x = p[0] - quad[0][0], y = p[1] - quad[0][1];
@@ -655,11 +677,11 @@ export function groundUnder(tin, quad, a, b) {
       if (!(s > 1e-10 * area)) continue; // yalnız kenarına değen komşu
       flags |= flag[k];
       if (flag[k] & FLAG.long) continue;
-      sum += s; gMax = Math.max(gMax, slopeOf(tin, k));
+      sum += s; if (!thin?.[k]) gMax = Math.max(gMax, slopeOf(tin, k));
       for (let r = 0; r < Q.length; r += 2) max = Math.max(max, zIn(tin, k, Q[r] + ox, Q[r + 1] + oy) - a * Q[r] - b * Q[r + 1]);
     }
   }
-  return sum > 0 ? { cover: sum / area, max, flags, gMax } : { ...none, flags };
+  return sum > 0 ? { cover: sum / area, max, flags, gMax: gMax === -Infinity ? NaN : gMax } : { ...none, flags };
 }
 /** Çokgenin (x, y, x, y…) yarı düzlemle kesişimi: (px, py) noktasından (dx, dy) yönündeki doğrunun solu */
 function clip(P, px, py, dx, dy) {
@@ -715,7 +737,7 @@ function drapeLine(tin, A, B, L, eps) {
       const k = g.items[q];
       if (g.mark[k] === tick) continue;
       g.mark[k] = tick;
-      if (!(tin.flag[k] & FLAG.long) && rayIn(tin, k, px, py, dx, dy, 0, L, eps)) list.push([S0, S1, k]);
+      if (!(tin.flag[k] & FLAG.long) && tin.thin?.[k] !== 2 && rayIn(tin, k, px, py, dx, dy, 0, L, eps)) list.push([S0, S1, k]);
     }
   });
   list.sort((p, q) => p[0] - q[0] || q[1] - p[1] || p[2] - q[2]);
@@ -755,6 +777,7 @@ export function drape(tin, pts) {
     // önce kesin kırpma; boşluk kalırsa arazi kenarı boyunca yuvarlamayla dışarı düşen parça için genişletilmiş üçgenlerle yeniden
     let r = drapeLine(tin, A, B, L, 0);
     if (r.gap > 0) { const q = drapeLine(tin, A, B, L, EPS); if (q.gap < r.gap - 1e-6) r = q; }
+    if (r.gap > 1e-3) { const q = drapeLine(tin, A, B, L, RIM); if (q.gap < r.gap - 1e-3) r = q; } // verinin kenarındaki noktalara çizilmiş hat
     len += r.len; gap += r.gap;
     const last = out[out.length - 1], first = r.pts[0];
     if (Number.isNaN(last[2])) last[2] = first[2]; else if (Math.abs(first[2] - last[2]) > 1e-4) { len += Math.abs(first[2] - last[2]); out.push(first); }
@@ -806,17 +829,17 @@ export function horizonTan(tin, x, y, z, dx, dy, { from = 0 } = {}) {
 // ---------------- özet ----------------
 /**
  * Yüzey özeti. Alan (plan, m²), kot ve eğim yalnız kullanılabilir üçgenlerden; eğim [%] alan ağırlıklıdır ve düz (flat) üçgenler girmez: onların
- * %0'ı ölçüm değildir, payları flatPct'tedir. Ölçülmüş alan yoksa ilgili değer null.
+ * %0'ı ölçüm değildir, payları flatPct'tedir. İnce kenar üçgenlerinin (thin) eğimi de girmez. Ölçülmüş alan yoksa ilgili değer null.
  */
 export function tinStats(tin) {
-  const { X, Y, Z, tri, flag } = tin, m = tri.length / 3, n = X.length, A = new Float64Array(m), G = new Float64Array(m), idx = [];
+  const { X, Y, Z, tri, flag, thin } = tin, m = tri.length / 3, n = X.length, A = new Float64Array(m), G = new Float64Array(m), idx = [];
   let area = 0, flat = 0, long = 0, longN = 0, zMin = Infinity, zMax = -Infinity;
   for (let k = 0; k < m; k++) {
     A[k] = cross(X, Y, tri[3 * k], tri[3 * k + 1], tri[3 * k + 2]) / 2;
     if (flag[k] & FLAG.long) { longN++; long += A[k]; continue; }
     area += A[k];
     for (let e = 0; e < 3; e++) { const z = Z[tri[3 * k + e]]; if (z < zMin) zMin = z; if (z > zMax) zMax = z; }
-    if (flag[k] & FLAG.flat) flat += A[k]; else if (A[k] > 0) { G[k] = 100 * slopeOf(tin, k); idx.push(k); }
+    if (flag[k] & FLAG.flat) flat += A[k]; else if (A[k] > 0 && !thin?.[k]) { G[k] = 100 * slopeOf(tin, k); idx.push(k); }
   }
   idx.sort((a, b) => G[a] - G[b]);
   const meas = idx.reduce((s, k) => s + A[k], 0), pct = (p) => { let s = 0; for (const k of idx) { s += A[k]; if (s >= p * meas * (1 - 1e-12)) return G[k]; } return null; };
@@ -835,23 +858,24 @@ export const suggestMaxEdge = (tin) => { const e = tinStats(tin).medEdge; return
 // ---------------- aykırı nokta ----------------
 /**
  * Komşularına uymayan noktalar: iç köşenin kotu ile üçgen komşularının en küçük kareler düzlemi arasındaki fark r; |r − ortanca| > k·1,4826·MAD ve
- * |r| > 0,5 m. Beşten az köşede istatistik kurulamaz: yalnız 0,5 m sınırına bakılır. Eğri ve kırık hat köşesine, kabuktaki köşeye ve bütün
+ * |r| > 0,5 m. Beşten az köşede istatistik kurulamaz: yalnız 0,5 m sınırına bakılır. Eğri ve kırık hat köşesine, kabuktaki (ve ondan yalnız ince üçgenle ayrılan) köşeye ve bütün
  * üçgenleri kullanılamaz (long) olana bakılmaz. Arama aracıdır, karar değildir: hatalı noktanın komşusu da listeye girebilir.
  * @returns {{i: number, r: number}[]} i: kaynaktaki nokta numarası (map yoksa köşe numarası), r [m]; |r| büyükten küçüğe
  */
 export function outliers(tin, k) {
-  const { X, Y, Z, tri, flag, kind, map } = tin, n = X.length, S = new Float64Array(10 * n), ring = new Float64Array(2 * n), usable = new Uint8Array(n);
+  const { X, Y, Z, tri, flag, thin, kind, map } = tin, n = X.length, S = new Float64Array(10 * n), ring = new Float64Array(2 * n), usable = new Uint8Array(n), edge = new Uint8Array(n);
   for (let e = 0; e < tri.length; e++) {
     const v = tri[e], b = e - (e % 3), p = tri[b + ((e + 1) % 3)], q = tri[b + ((e + 2) % 3)], x = X[p] - X[v], y = Y[p] - Y[v], z = Z[p] - Z[v], s = 10 * v;
     // üçgen yelpazesi kapalıysa her komşu bir kez p, bir kez q olur
     ring[2 * v] += p - q; ring[2 * v + 1] += p * p - q * q;
+    if (thin?.[b / 3]) edge[v] = 1;
     if (!(flag[b / 3] & FLAG.long)) usable[v] = 1;
     S[s]++; S[s + 1] += x; S[s + 2] += y; S[s + 3] += z; S[s + 4] += x * x; S[s + 5] += x * y; S[s + 6] += y * y; S[s + 7] += x * z; S[s + 8] += y * z;
   }
   const at = [], R = [];
   for (let v = 0; v < n; v++) {
     const s = 10 * v, m = S[s];
-    if (m < 3 || ring[2 * v] || ring[2 * v + 1] || !usable[v] || (kind && (kind[v] === KIND_CONTOUR || kind[v] === KIND_BRK))) continue;
+    if (m < 3 || ring[2 * v] || ring[2 * v + 1] || !usable[v] || edge[v] || (kind && (kind[v] === KIND_CONTOUR || kind[v] === KIND_BRK))) continue;
     const x = S[s + 1] / m, y = S[s + 2] / m, z = S[s + 3] / m, xx = S[s + 4] / m - x * x, xy = S[s + 5] / m - x * y, yy = S[s + 6] / m - y * y, xz = S[s + 7] / m - x * z, yz = S[s + 8] / m - y * z, det = xx * yy - xy * xy, sum = xx + yy;
     // komşular neredeyse tek doğrudaysa eğim yalnız o doğrultuda belirlidir
     const [a, b] = det > 1e-9 * sum * sum ? [(xz * yy - yz * xy) / det, (yz * xx - xz * xy) / det] : [xz / sum, yz / sum];
@@ -961,7 +985,8 @@ export function volumeBetween(tinA, tinB, ring = null) {
     eachIn(lim, Math.min(Q[0], Q[2], Q[4]), Math.min(Q[1], Q[3], Q[5]), Math.max(Q[0], Q[2], Q[4]), Math.max(Q[1], Q[3], Q[5]), (r) => { const R = clipTri(lim, r, Q); if (R.length > 5) piece(k, R.map((v, i) => v - (i % 2 ? cy : cx))); });
   }
   const whole = lim ? usableArea(lim) : usableArea(tinA) + usableArea(tinB) - area, rest = whole - area;
-  // kenarları aynı olan yüzeylerde kalan yalnız yuvarlamadır
-  const uncovered = rest > 1e-8 * (whole + Math.sqrt(Math.abs(whole))) ? rest : 0;
+  // kenarları aynı olan yüzeylerde kalan yalnız yuvarlamadır: verinin kenarına çizilmiş sınırda çevre boyunca RIM
+  const around = lim ? RIM * ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0) : 0;
+  const uncovered = rest > Math.max(around, 1e-8 * (whole + Math.sqrt(Math.abs(whole)))) ? rest : 0;
   return area > 0 ? { cut, fill, net: fill - cut, area, uncovered } : { cut: NaN, fill: NaN, net: NaN, area: 0, uncovered };
 }

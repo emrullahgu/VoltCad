@@ -32,12 +32,13 @@ export function flatText(yf0, yf1, T = t) {
   const g = T === tOut ? f : fmtTR;
   return yf0 > 0 && Number.isFinite(yf1) ? T(N_('Düz zemin kabulüyle {yf0} kWh/kWp, arazide {yf1} kWh/kWp (fark %{d})'), { yf0: g(yf0, 0), yf1: g(yf1, 0), d: g(+(100 * (yf1 / yf0 - 1)).toFixed(1) + 0, 1) }) : T(N_('Düz zemin karşılaştırması kontrol edilemedi'));
 }
-/** runYield'in arazili sonucunun metinleri; arazisiz sonuçta null */
+/** runYield'in arazili sonucunun metinleri; arazisiz sonuçta null. Eğim ve azimut aralığı masalarındır (groups[].range: [eğim, azimut]…, yerleşim
+ *  penceresiyle aynı aralık); grup değeri ortalamadır, yalnız range yoksa kullanılır */
 export function terrainTexts(res, T = t) {
   const X = res.terrain;
   if (!X) return null;
-  const g = T === tOut ? f : fmtTR, P = res.meta.plane, nom = X.own === false ? null : +P.surfAz, D = X.groups.map((q) => (nom == null ? 0 : ((((q.az - nom) % 360) + 540) % 360) - 180)), uc = (a, fn) => a.reduce((m, v) => fn(m, v));
-  const tl = X.groups.map((q) => q.tilt), az = (d) => ((((nom ?? +P.surfAz) + d) % 360) + 360) % 360, tables = X.groups.reduce((s, q) => s + q.tables.length, 0);
+  const g = T === tOut ? f : fmtTR, P = res.meta.plane, nom = X.own === false ? null : +P.surfAz, all = X.groups.flatMap((q) => q.range || [[q.tilt, q.az]]), D = all.map(([, a]) => (nom == null ? 0 : ((((a - nom) % 360) + 540) % 360) - 180)), uc = (a, fn) => a.reduce((m, v) => fn(m, v));
+  const tl = all.map(([a]) => a), az = (d) => ((((nom ?? +P.surfAz) + d) % 360) + 360) % 360, tables = X.groups.reduce((s, q) => s + q.tables.length, 0);
   return {
     // azimut aralığı dizinin azimutu çevresindedir: kuzeye bakan dizide 350–10° olabilir
     plane: X.own === false ? T(N_('{n} masa, hepsi GESVERIM düzlemiyle hesaplandı (eğim {a}°, azimut {c}°)'), { a: g(+P.tilt, 1), c: g(+P.surfAz, 1), n: tables }) : T(N_('eğim {a}–{b}°, azimut {c}–{d}°, {n} masa'), { a: g(uc(tl, Math.min), 1), b: g(uc(tl, Math.max), 1), c: g(az(uc(D, Math.min)), 1), d: g(az(uc(D, Math.max)), 1), n: tables }),

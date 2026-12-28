@@ -245,17 +245,17 @@ export function deleteTerrain(doc, id) {
 }
 
 // ---------------- eğim renkli üçgen ağı ----------------
-/** Eğim sınıfları [%]: alt sınır ve renk (ACI). Düz (yalnız eğriden) üçgenin eğimi ölçüm değildir: gri */
+/** Eğim sınıfları [%]: alt sınır ve renk (ACI). Düz (yalnız eğriden) ve ince kenar üçgeninin eğimi ölçüm değildir: gri */
 export const SLOPE_CLASSES = Object.freeze([[0, 3], [5, 70], [10, 2], [15, 40], [20, 30], [25, 1]].map(([from, color], i, l) => Object.freeze({ from, to: l[i + 1]?.[0] ?? null, color })));
 const FLAT_COLOR = 8;
 const SWATCH = { 3: '#00ff00', 70: '#7fff00', 2: '#ffff00', 40: '#ffbf00', 30: '#ff7f00', 1: '#ff0000', 8: '#808080' };
 /** Üçgen → sınıf no; −1 düz, −2 kullanılamaz (uzun kenarlı) */
 function classesOf(tin) {
-  const { X, Y, Z, tri, flag } = tin, m = flag.length, cls = new Int8Array(m), area = new Float64Array(SLOPE_CLASSES.length + 2), count = new Int32Array(SLOPE_CLASSES.length + 2);
+  const { X, Y, Z, tri, flag, thin } = tin, m = flag.length, cls = new Int8Array(m), area = new Float64Array(SLOPE_CLASSES.length + 2), count = new Int32Array(SLOPE_CLASSES.length + 2);
   for (let q = 0; q < m; q++) {
     const a = tri[3 * q], b = tri[3 * q + 1], c = tri[3 * q + 2], ux = X[b] - X[a], uy = Y[b] - Y[a], vx = X[c] - X[a], vy = Y[c] - Y[a], p = Z[b] - Z[a], r = Z[c] - Z[a], d = ux * vy - uy * vx;
     const g = (100 * Math.hypot(p * vy - r * uy, r * ux - p * vx)) / d;
-    let k = flag[q] & FLAG.long ? -2 : flag[q] & FLAG.flat ? -1 : SLOPE_CLASSES.length - 1;
+    let k = flag[q] & FLAG.long ? -2 : flag[q] & FLAG.flat || thin?.[q] ? -1 : SLOPE_CLASSES.length - 1;
     if (k >= 0) while (k > 0 && g < SLOPE_CLASSES[k].from - 1e-9) k--;
     cls[q] = k; area[k < 0 ? SLOPE_CLASSES.length - 1 - k : k] += d / 2; count[k < 0 ? SLOPE_CLASSES.length - 1 - k : k]++;
   }
@@ -468,7 +468,7 @@ function view({ sel = [], notes = [] }, leave) {
       for (const x of st.warnings) line('• ' + x, { style: `${WARN};${SMALL}`, 'data-ar': 'warn' });
       if (st.tin && q.zMin != null) {
         const C = slopeClasses(st.tin), m = meshStatus(doc, st, k), row = (color, name, a) => h('span', { style: 'white-space:nowrap;margin-right:10px' }, h('span', { style: `display:inline-block;width:10px;height:10px;border:1px solid var(--line);margin-right:4px;background:${SWATCH[color]}` }), `${name}: ${num(a, 0)} m²`);
-        el.push(h('div', { style: `margin-top:6px;${SMALL}`, 'data-ar': 'classes' }, ...C.classes.filter((c) => c.n).map((c) => row(c.color, c.to == null ? t('eğim %{a} ve üstü', { a: c.from }) : t('eğim %{a}–{b}', { a: c.from, b: c.to }), c.area)), ...(C.flat.n ? [row(FLAT_COLOR, t('düz (eğimi ölçülmedi)'), C.flat.area)] : [])));
+        el.push(h('div', { style: `margin-top:6px;${SMALL}`, 'data-ar': 'classes' }, ...C.classes.filter((c) => c.n).map((c) => row(c.color, c.to == null ? t('eğim %{a} ve üstü', { a: c.from }) : t('eğim %{a}–{b}', { a: c.from, b: c.to }), c.area)), ...(C.flat.area >= 0.5 ? [row(FLAT_COLOR, t('düz (eğimi ölçülmedi)'), C.flat.area)] : [])));
         if (m === 'old') line(t('Çizimdeki üçgen ağı bu yüzeyle aynı değil (kaynak, ayar ya da ağın kendisi sonradan değişti): yeniden yazın'), { style: WARN, 'data-ar': 'mesh-old' });
         const others = terrainList().filter((x) => x.id !== T0.id);
         el.push(h('div', { class: 'row', style: 'gap:6px;margin-top:6px;flex-wrap:wrap' }, btn('mesh', t('Üçgen ağını çizime yaz (eğim renkli)'), () => {
