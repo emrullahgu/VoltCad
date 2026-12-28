@@ -112,7 +112,7 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - γ eksi ve büyüklüğü 0,0005–0,02 1/K arasında, kayıplar %0–100 arasında olmalıdır (yalnız modül kalitesi −%5'e kadar eksi olabilir); değilse hesap yapılmaz.
 - Arazili yerleşimde yüzey onay bekliyorsa ya da arazi verisi olmadığı için boş kalan masa yeri varsa sonuç "eksik veri" olur. Taşıyıcı denetimlerinin sonucu verimi durdurmaz; uygun olmayan ve kontrol edilemeyen masa sayısı sonucun altına yazılır.
 - Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.
-- GESDC'den alınan DC ya da AC kablo kaybı bilinmiyorsa (ör. kablo boyu girilmemiş) sonuç "eksik veri" olur; tamamlamak için boyu GESDC'de girin ya da kutuyu kaldırıp kaybı elle yazın.
+- GESDC'den alınan DC ya da AC kablo kaybı bilinmiyorsa (ör. kablo boyu girilmemiş) sonuç "eksik veri" olur; tamamlamak için boyu GESDC'de girin ya da kutuyu kaldırıp kaybı elle yazın. Çizimdeki yerleşim eskidiyse ya da kablo arazi verisi dışından geçiyorsa GESDC'nin bulduğu kayıp yalnız geçici değerdir ve sonuç yine "eksik veri" olur.
 - Seçili yerleşim silinmişse başka yerleşim kullanılmaz, yeniden seçim istenir. Sırası olmayan yerleşimden sıra gölgesi alınmaz.
 - Düzlem GES yerleşiminden istenmiş ama yerleşim yoksa ya da eğimi / azimutu boşsa sonuç "eksik veri" olur: yerleşimi tamamlayın ya da düzlemi elle girin.
 - GESDC'de alüminyum ya da 60 °C kauçuk AC kablo seçiliyse AC kablo kaybı bilinmez: kaybı elle yazın.

@@ -81,10 +81,19 @@ export function chebyshev(u, z, n = u.length) {
 }
 /** Masanın ayak çerçevesi sayısı: structureBoq ile aynı bağıntı */
 const frames = (C, W) => Math.ceil(W / C.spacing) + 1;
+/** Ayaklarının bir bölümü arazi dışında kalan masanın sıra ekseni eğimi tahmini: ön ve arka ayak hizasının ikisi de arazide olan yerlerden; ikiden az yerde null */
+function partAxis(gt, u0, v0, W, C) {
+  const n = Math.max(5, frames(C, W)), u = [], z = []; // iki çerçeveli kısa masada da eğim çıksın
+  for (let i = 0; i < n; i++) { const x = (i * W) / (n - 1), q = zAt(gt, u0 + x, v0 + C.eF) + zAt(gt, u0 + x, v0 + C.eR); if (q === q) { u.push(x); z.push(q / 2); } }
+  if (u.length < 2) return null;
+  const m = chebyshev(u, z).slope;
+  return Math.sign(m) * Math.min(Math.abs(m), C.tanMax);
+}
 /** (u0, v0) alt kenar başındaki masanın sıra ekseni eğimi (tan τ); bir ayağın altında arazi yoksa NaN. C.clipped: sınıra kısıldı.
+ *  C.guess: NaN dönünce eğimin tahmini. Yeri değil eğimi söyler: masa izi yana kaydığından ayak, yer düzeltilince araziye girebilir (spot).
  *  m0, passes: hemen yanındaki yerin eğimi biliniyorsa ondan başlayan tek geçiş yeter */
 function fitAxis(gt, u0, v0, W, C, m0 = 0, passes = 2) {
-  C.clipped = false;
+  C.clipped = false; C.guess = null;
   if (C.follow === 'step') return 0;
   const n = frames(C, W), { eF, eR } = C;
   if (C.fu.length < n) { C.fu = new Float64Array(n); C.fz = new Float64Array(n); }
@@ -93,7 +102,7 @@ function fitAxis(gt, u0, v0, W, C, m0 = 0, passes = 2) {
     const ct = 1 / Math.sqrt(1 + m * m), k = -m * ct * C.tb;
     for (let i = 0; i < n; i++) {
       const x = ((i * W) / (n - 1)) * ct, z = zAt(gt, u0 + x + eF * k, v0 + eF) + zAt(gt, u0 + x + eR * k, v0 + eR);
-      if (z !== z) return NaN;
+      if (z !== z) { C.guess = pass || m0 ? m : partAxis(gt, u0, v0, W, C); return NaN; }
       C.fu[i] = x; C.fz[i] = z / 2;
     }
     const q = chebyshev(C.fu, C.fz, n).slope;
@@ -349,10 +358,9 @@ export function tableChecks(tab, G = {}, env = {}) {
   const lens = tab.legs.map((l) => l.len);
   row('LEG', birlesik(legs), bad ? bad.len : Math.max(...lens), bad ? bad.lim : g.legMax, cause);
   row('CLR', g.cMin == null || d == null || tab.flat ? null : true, tab.clear, g.cMin, g.cMin == null ? 'limit' : d == null ? 'zErr' : 'clrFlat');
-  if (g.cont && tab.nb?.length) {
-    const st = Math.max(...tab.nb.map((x) => x.step)), kk = Math.max(...tab.nb.map((x) => x.kink));
-    row('STEP', sinir(st, '≤', g.stepMax), st, g.stepMax, 'limit');
-    row('KINK', sinir(kk, '≤', g.kinkMax), kk, g.kinkMax, 'limit');
+  if (g.cont) for (const [code, k, lim] of [['STEP', 'step', g.stepMax], ['KINK', 'kink', g.kinkMax]]) { // yan masası olmayan masada da boş sınır uygun sayılmaz
+    const v = tab.nb?.length ? Math.max(...tab.nb.map((x) => x[k])) : null;
+    row(code, v == null ? (lim == null ? null : true) : sinir(v, '≤', lim), v, lim, 'limit');
   }
   if (env.state !== true) row('SURF', null, null, null, 'surf');
   return { state: birlesik(all), why, legs };
@@ -433,11 +441,19 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
 
   /** Alt kenarı lo'dan, üst kenarı hi'den önce başlamayan en soldaki masa yeri (kot aranmaz). Arazi yoksa yer eksene paralel dikdörtgendir. rough: tek oturtma */
   const spot = (v, lo, hi, cols, rough) => {
-    const W = widthOf(C, cols), hole = (u) => ({ u0: u, cols, m: NaN, pw: W, sh: 0, clipped: false });
-    let u = Math.max(lo, hi), m = NaN, ct = 1, sh = 0;
+    // fw, fs: eğim tahminiyle masanın izi. Boş yer eksene paralel çizilir ama aralığa sığıp sığmadığına eğik izle bakılır
+    const W = widthOf(C, cols), hole = (u, q) => ({ u0: u, cols, m: NaN, pw: W, sh: 0, clipped: false, ...(q == null ? {} : { fw: W / Math.hypot(1, q), fs: (-q / Math.hypot(1, q)) * C.tb * dp }) });
+    let u = Math.max(lo, hi), m = NaN, ct = 1, sh = 0, retry = true;
     for (let k = 0; k < 6; k++) {
       m = fitAxis(gt, u, v, W, C, k ? m : 0, k || rough ? 1 : 2);
-      if (m !== m) return hole(Math.max(lo, hi));
+      if (m !== m) {
+        const q = C.guess;
+        if (q == null || !retry) return hole(Math.max(lo, hi), q);
+        retry = false; // tahmin edilen eğimle bir kez daha: iz iki kenarda da aralığın içine alınır
+        m = q; u = Math.max(lo, hi + (q / Math.hypot(1, q)) * C.tb * dp);
+        m = fitAxis(gt, u, v, W, C, q, 1);
+        if (m !== m) return hole(Math.max(lo, hi), q);
+      }
       ct = 1 / Math.sqrt(1 + m * m); sh = -m * ct * C.tb * dp;
       const w = Math.max(lo, hi - sh);
       if (k === 0 ? Math.abs(w - u) < EPS : u + sh >= hi - EPS) break; // ilk geçişte yer iki yana da düzelir, sonra yalnız aralık yetmiyorsa
@@ -446,7 +462,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
     }
     return { u0: u, cols, m, pw: W * ct, sh, clipped: C.clipped };
   };
-  const end = (q) => Math.max(q.u0, q.u0 + q.sh) + q.pw;
+  const end = (q) => q.u0 + Math.max(0, q.fs ?? q.sh) + (q.fw ?? q.pw);
   /** [a, b] serbest aralığına soldan dizer (layoutArray'deki pack ile aynı kurallar) */
   const fill = (v, a, b, rough = false) => {
     const out = [];
@@ -456,7 +472,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
       if (fireRun && run && Math.max(q.u0 - run.u0, q.u0 + q.sh - run.u0 - run.sh) + q.pw > fireRun + EPS) { const g = Math.max(tg, fireW) - tg; q = spot(v, lo + g, hi + g, nCols, rough); lo += g; hi += g; run = null; apart ||= g > EPS; }
       if (end(q) > b + EPS) {
         if (!prm.fillPartial) break;
-        let c = Math.min(nCols - 1, Math.floor((b - Math.max(lo, hi) + C.gx + EPS) / (q.m === q.m ? unit / Math.hypot(1, q.m) : unit)) + 1); // eğik masanın plan izi kısadır
+        let c = Math.min(nCols - 1, Math.floor((b - Math.max(lo, hi) + C.gx + EPS) / (q.m === q.m ? unit / Math.hypot(1, q.m) : q.fw ? (unit * q.fw) / q.pw : unit)) + 1); // eğik masanın plan izi kısadır
         for (q = null; c >= minCols; c--) { const p = spot(v, lo, hi, c, rough); if (end(p) <= b + EPS) { q = p; break; } }
         if (!q) break;
       }
@@ -655,7 +671,9 @@ export function terrainRoute(tin, layout) {
   const F = arrayFrame(layout.frame.azimuth, layout.frame.northDeg);
   const foot = (m) => { const p = layout.tables[m.table].plane; return p.z0 + (m.s0 + m.W / 2) * p.A[2]; };
   return (a, b, kind) => {
-    if (kind === 'jumper') return a.table === b.table ? { len: Math.abs(a.s0 - b.s0) + Math.abs(a.v - b.v), gap: 0 } : { len: Math.hypot(Math.abs(a.u - b.u) + Math.abs(a.v - b.v), foot(a) - foot(b)), gap: 0 };
+    // aynı masada: sıra boyunca + şeritler arası; eğik eksende şeritlerin yana kayması (tan τ·tan β payı) eklenir, sıra boyunca uzaklıkla götürüşmez
+    if (kind === 'jumper' && a.table === b.table) { const q = layout.tables[a.table].plane; return { len: Math.abs(a.s0 - b.s0) + Math.abs(a.v - b.v) * (1 + Math.abs(q.pu) * Math.tan(q.beta * D2R)), gap: 0 }; }
+    if (kind === 'jumper') return { len: Math.hypot(Math.abs(a.u - b.u) + Math.abs(a.v - b.v), foot(a) - foot(b)), gap: 0 };
     const d = drape(tin, [F.toWorld(a.u, a.v), F.toWorld(b.u, a.v), F.toWorld(b.u, b.v)]);
     return { len: d.len, gap: d.gap, pts: d.pts };
   };

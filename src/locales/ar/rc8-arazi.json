@@ -1,4 +1,7 @@
 {
+  " — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)": " — تعذّر الفحص: خطوط السلاسل في الرسم تعود إلى توزيع قديم، وقد تغيّرت المدخلات بعد التوزيع (أعد التوزيع باستخدام GESYERLES)",
+  "GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin": "فقد كابل GESDC ليس نهائيًا: خطوط السلاسل في الرسم تعود إلى توزيع قديم. استُخدمت مؤقتًا القيمة {v} % المحسوبة بطول GESDC — أعد التوزيع باستخدام GESYERLES",
+  "GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı": "فقد كابل GESDC ليس نهائيًا: {gap} m من مسار الكابل خارج بيانات الأرض. استُخدمت مؤقتًا القيمة {v} % المحسوبة بطول GESDC",
   "Arazi yüzeyi bulunamadı: {ad}. GESARAZI ile yeniden seçin; düz zemin hesabı yapılmadı": "لم يُعثر على سطح الأرض: {ad}. اختره من جديد بالأمر GESARAZI؛ لم يُجرَ حساب للأرض المستوية",
   "Arazi yüzeyi kullanılamıyor: {ad} — {liste}. GESARAZI ile düzeltin; düz zemin hesabı yapılmadı": "لا يمكن استخدام سطح الأرض: {ad} — {liste}. صحّحه بالأمر GESARAZI؛ لم يُجرَ حساب للأرض المستوية",
   "Arazi yüzeyi: {uyari}": "سطح الأرض: {uyari}",
