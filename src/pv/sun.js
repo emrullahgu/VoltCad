@@ -28,6 +28,11 @@ export function julianDayFromParts(year, month, day, hour = 0, minute = 0, secon
   const dayFrac = day + (hour + minute / 60 + second / 3600) / 24;
   return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + dayFrac + B - 1524.5;
 }
+/** Takvimde var olan tarih mi (31 Şubat, 1,5. ay değil) */
+export function takvimdeVar(year, month, day) {
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return [year, month, day].every(Number.isInteger) && d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
 /** UTC milisaniye → Julian günü */
 export const julianDayFromMs = (ms) => ms / 86400000 + 2440587.5;
 
