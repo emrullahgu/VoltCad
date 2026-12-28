@@ -95,19 +95,19 @@ export const ROW_RULES = [
     kind: 'In', code: 'PNL.IN', severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
     fix: t('Anma akımı Ib\'den büyük koruma cihazı seçin ya da devreyi bölün'),
     when: (x) => !!x.row.warnIn,
-    text: (x) => t('In {InUsed} A < Ib {v1} A (In ≥ Ib sağlanmıyor)', { InUsed: x.row.InUsed, v1: x.nf(Math.max(x.row.I, +x.row.Imax || 0), 1) }),
+    text: (x) => (x.row.IrUsed ? t('Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında', { Ir: x.nf(x.row.IrUsed, 1), In: x.row.InUsed, Ib: x.nf(Math.max(x.row.I, +x.row.Imax || 0), 1) }) : t('In {InUsed} A < Ib {v1} A (In ≥ Ib sağlanmıyor)', { InUsed: x.row.InUsed, v1: x.nf(Math.max(x.row.I, +x.row.Imax || 0), 1) })),
   },
   {
     kind: 'InLf', code: 'PNL.INLF', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
     fix: t('Kesiti büyütün ya da hat boyunu kısaltın'),
     when: (x) => x.row.ILf > 0,
-    text: (x) => t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: x.nf(x.row.ILf, 1) }),
+    text: (x) => (x.row.IrUsed ? t('Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi', { I: x.nf(x.row.ILf, 1), lim: x.nf(1.05 * x.row.IrUsed, 1) }) : t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: x.nf(x.row.ILf, 1) })),
   },
   {
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
     fix: t('Kesiti büyütün (pano düzenleyicisi: Kesitleri boyutlandır) ya da anma akımını düşürün'),
     when: (x) => x.row.okIz === false,
-    text: (x) => t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' }),
+    text: (x) => (x.row.IrUsed ? t('Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük', { Ir: x.nf(x.row.IrUsed, 1), Iz: x.nf(x.row.IzC, 1) }) : t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' })),
   },
   {
     kind: 'i2', code: 'PNL.I2', severity: 'error', clause: 'IEC 60364-4-43 433.1 (I2 ≤ 1,45·Iz)',

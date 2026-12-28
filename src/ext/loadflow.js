@@ -148,10 +148,10 @@ registerLossLoadSource(({ list, source } = {}) => {
   if (a && a.label) a.note = a.transformerKVA != null ? N_(' — RDF ve trafo eşzamanlılık katsayısı uygulanmaz') : N_(' — RDF uygulanmaz');
   return a;
 });
-// Sonraki birimler: ext-api loadFlowResult({mode?, settings?})
+// Sonraki birimler: ext-api loadFlowResult({mode?, settings?, list?, source?})
 registerLoadFlowProvider((opts = {}) => {
   if (!getHost()?.project?.()) return null;
-  return computeLoadFlow({ mode: opts.mode, settings: opts.settings })?.L || null;
+  return computeLoadFlow({ mode: opts.mode, settings: opts.settings, list: opts.list, source: opts.source })?.L || null;
 });
 // LISP: (vc:loadflow-du) → en büyük yük ΔU [%] · (vc:loadflow-bus "ADP") → (U1 U2 U3) V
 registerLispInstaller((lisp) => {

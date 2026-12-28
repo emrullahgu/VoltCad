@@ -2,7 +2,7 @@
 // Satır kuralları src/rules/panel-rows.js'teki tek tanımdan gelir (panel.js rowIssues ile ortak); pano düzeyi
 // kurallarının bir kısmı bildirime dayalıdır (facet), bir kısmı küçük check işlevidir. Belge: docs/features/rules.md
 import { ROW_RULES, cableConflictText } from './panel-rows.js';
-import { PANEL_LEVEL, panelLevelIssues, icnStatus, icnBadText, mainCircuitText, mainModeText } from './panel-level.js';
+import { PANEL_LEVEL, panelLevelIssues, icnStatus, icnBadText, mainCircuitText, mainModeText, mainAmp } from './panel-level.js';
 import { rowRuleContext } from '../panel.js';
 import { levelText } from '../selectivity.js';
 import { t, numLocale, localeNum } from '../i18n.js';
@@ -25,7 +25,7 @@ export default {
     {
       code: 'PNL.MAIN', scope: 'panel', severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
       fix: t('Ana şalter anma akımını talep akımının üstüne çıkarın'),
-      check: (x) => (!x.res.warnMain ? null : { message: x.res.warnMainBy === 'mode' ? mainModeText(x.res, nf, i18n.t) : x.res.warnMainBy === 'circuit' ? mainCircuitText(x.res, nf, i18n.t) : i18n.t('Ana şalter {main} A < talep akımı (Ib = {It:1} A, en yüklü faz {Imax:1} A)').replace('{main}', x.res.main).replace('{It:1}', nf(x.res.It, 1)).replace('{Imax:1}', nf(x.res.Imax, 1)) }),
+      check: (x) => (!x.res.warnMain ? null : { message: x.res.warnMainBy === 'mode' ? mainModeText(x.res, nf, i18n.t) : x.res.warnMainBy === 'circuit' ? mainCircuitText(x.res, nf, i18n.t) : i18n.t('Ana şalter {main} A < talep akımı (Ib = {It:1} A, en yüklü faz {Imax:1} A)').replace('{main}', mainAmp(x.res, nf)).replace('{It:1}', nf(x.res.It, 1)).replace('{Imax:1}', nf(x.res.Imax, 1)) }),
     },
     ...[['PNL.TRAFO', t('Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın')], ['PNL.TRAFOQ', t('Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin')],
       ['PNL.PDATA', t('Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin')], ['PNL.MAINLF', t('Kesiti büyütün ya da hat boyunu kısaltın')], ['PNL.MAINCB', t('Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin')], ['PNL.NOMAIN', t('Yükü birden çok panoya bölün ya da ana şalteri elle girin')], ['PNL.FEEDUNK', t('Besleme kablosunun Iz′ değerini elle girin')], ['PNL.FEEDCABLE', t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır')], ['PNL.FEEDVD', t('Besleme kablosu kesitini büyütün')], ['PNL.ICNMOT', t('Kısa devre akımını motor katkısıyla hesaplayın (KISADEVRE) ya da kesme kapasitesini büyütün')],
@@ -37,7 +37,7 @@ export default {
       code: 'PNL.FEEDIZ', scope: 'panel', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
       fix: t('Besleme kablosu kesitini büyütün'),
       requirements: [{ facet: 'prop', name: 'feedAmp.okIz', value: false, cardinality: 'prohibited' }],
-      message: t('Besleme kablosu {feeder.cable}: ana şalter {main} A > Iz′ {feedAmp.IzC:1} A'),
+      message: (x) => i18n.t('Besleme kablosu {feeder.cable}: ana şalter {main} A > Iz′ {feedAmp.IzC:1} A').replace('{main}', mainAmp(x.res, nf)).replace('{feedAmp.IzC:1}', nf(x.res.feedAmp.IzC, 1)).replace('{feeder.cable}', () => x.pn.feeder?.cable ?? '—'),
     },
     {
       code: 'PNL.ICN', scope: 'panel', severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'),

@@ -1,0 +1,14 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "con una de las posibles corrientes de defecto, la energía (I²t) que deja pasar el dispositivo supera la que soporta el cable",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "el umbral instantáneo de una curva K / Z no está definido en la norma y no se ha introducido la curva del fabricante",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "corriente de defecto a tierra desconocida (no se ha introducido Ze ni RA)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "Demostrado para todas las corrientes de defecto posibles a lo largo de la línea ({a}…{b} kA)",
+  "hat boyunca bir toprak arızasında": "en un defecto a tierra a lo largo de la línea",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "La suposición de I²t no es una prueba: no se puede comprobar sin datos del fabricante",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: el ajuste de sobrecarga del interruptor es inferior a la corriente de carga",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "El flujo de cargas da {I} A > 1,05·Ir = {lim} A: con la tensión reducida al final de la línea la corriente supera la corriente convencional de no disparo del interruptor (IEC 60947-2) — no se pudo comprobar",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: el ajuste de sobrecarga del interruptor supera la intensidad admisible del cable",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — aumente el ajuste de sobrecarga (Ir) del interruptor",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "No se pudo actualizar el flujo de cargas con las secciones elegidas: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "no se puede demostrar el disparo instantáneo en un cortocircuito fase–fase al final de la línea"
+}

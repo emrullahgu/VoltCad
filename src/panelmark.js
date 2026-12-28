@@ -13,8 +13,8 @@ const r1 = (v) => (Number.isFinite(+v) ? Math.round(+v * 10) / 10 : null); // ak
 const cable = (o) => [cableShown(o, (s) => s) ?? '', +o?.n || 1];
 /** Elle seçilen kompakt şalter (125 A'e kadar): şemada adı ve ani açma notu değişir. Seçilmemişse işaret eskisiyle aynı kalır */
 const forced = (kind, In) => (kind === 'MCCB' && !(In > 125) ? ['MCCB'] : []);
-const rowSig = (c) => [String(c.no), c.virtual ? '' : c.desc || '', c.phase, r2(c.P), r2(c.cos), r2(c.I), c.InUsed ?? c.In ?? null, c.curve || '', r2(c.Ii), c.rcd ? [c.rcdIdn, c.rcdType] : 0, cable(c), r2(c.L), r2(c.pct), r2(c.IzC), c.okIz ?? null, ...forced(c.devKind, c.InUsed), ...(c.loadMode ? ['mod', r1(c.Imax)] : [])]; // tali pano çıkışında yazılan akım işletme modundan gelebilir
-const boxSig = (p, r) => [p.name, p.parent || '', r2(r?.Pk), r2(r?.Pt), r?.main ?? null, r2(r?.feed?.pct), r2(r?.cumFeed), cable(p.feeder), r2(p.feeder?.L)];
+const rowSig = (c) => [String(c.no), c.virtual ? '' : c.desc || '', c.phase, r2(c.P), r2(c.cos), r2(c.I), c.InUsed ?? c.In ?? null, c.curve || '', r2(c.Ii), c.rcd ? [c.rcdIdn, c.rcdType] : 0, cable(c), r2(c.L), r2(c.pct), r2(c.IzC), c.okIz ?? null, ...forced(c.devKind, c.InUsed), ...(c.IrUsed ? ['Ir', r1(c.IrUsed)] : []), ...(c.loadMode ? ['mod', r1(c.Imax)] : [])]; // tali pano çıkışında yazılan akım işletme modundan gelebilir
+const boxSig = (p, r) => [p.name, p.parent || '', r2(r?.Pk), r2(r?.Pt), r?.main ?? null, r2(r?.feed?.pct), r2(r?.cumFeed), cable(p.feeder), r2(p.feeder?.L), ...(r?.mainIr ? ['Ir', r1(r.mainIr)] : [])];
 
 /** Cetveli çizimle uyumsuz devreler (autocircuit.js driftFor çıktısı), işaret için dilden bağımsız */
 export const driftKeys = (drift) => [...new Set((drift || []).map((d) => `${d.pano}/${d.no}`))].sort();

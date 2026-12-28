@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newPanel, computeProject, panelStatus, setPanelNet, setPanelSc, setPanelLoad } from '../src/panel.js';
+import { suggestModes } from '../src/net/opmodes.js';
 import { normalizeNet } from '../src/net/model.js';
 import { panelNetSc, scAnalyze } from '../src/net/shortcircuit.js';
 import { buildNetModel } from '../src/net/model.js';
@@ -46,7 +47,10 @@ test('verisi eksik ikinci kaynak: girilen ya da hesaplanan Ik3 onu kapsamaz, kes
     assert.equal(sec(null), 'tam'); assert.equal(sec({ sources: [{ ...kaynak('mvtrafo', { Sr: null }).sources[0], bus: 'T' }] }), 'kısmi?'); }
   // BOYUTLANDIR ölçüt 2: devre başındaki en büyük akım da yalnız alt sınırdır
   const L = [pano('A', 5, { circuits: [devre('1', 5, { i2t: 20000 })] })], c2 = (raw) => { const net = normalizeNet(raw); return dimensionProject({ list: L, source: SRC }, { checkOnly: true, net, sc: (P) => scAnalyze(buildNetModel({ project: P, net }), { settings: { motors: 'off' } }) }).rows[0].criteria.c2; };
-  assert.equal(c2(kaynak('gen', { Sr: 100, xd2: 12 })).status, 'ok'); const x = c2(kaynak('gen', { Sr: null })); assert.equal(x.status, 'unchecked'); assert.match(x.lines.join(), /TR2 \(Sr/);
+  // jeneratörün tek başına beslediği mod da hesaplanmışsa sonuç çıkar. Mod yoksa çıkmaz: önceki beklenti ("ok") jeneratörün küçük faz–nötr akımını aramıyordu; otomatik kesme (ölçüt 3) aynı nedenle zaten "kontrol edilemedi"dir
+  const jen = normalizeNet({ sources: [{ ...kaynak('gen', { Sr: 100, xd2: 12, cosr: 0.8, Ur: 400 }).sources[0], role: 'backup', sw: { poles: 4 } }] }); assert.equal(c2(jen).status, 'unchecked');
+  jen.modes = suggestModes(buildNetModel({ project: { list: L, source: SRC }, net: jen })); assert.equal(c2(jen).status, 'ok');
+  const x = c2(kaynak('gen', { Sr: null })); assert.equal(x.status, 'unchecked'); assert.match(x.lines.join(), /TR2 \(Sr/);
 });
 
 // Elle: A 40 kW, B 30 kW, cos φ 0,8. Normalde T1 → A (50 kVA), T2 → B (37,5 kVA). T2 arızalı, kuplaj kapalı: T1 70 kW / 87,5 kVA taşır.

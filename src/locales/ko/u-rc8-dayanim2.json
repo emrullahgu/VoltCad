@@ -1,0 +1,14 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "가능한 고장 전류 중 하나에서 보호 장치의 통과 에너지(I²t)가 케이블의 내량을 초과함",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "K / Z 곡선의 순시 트립 문턱값은 표준에 없으며 제조사 곡선이 입력되지 않음",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "지락 전류를 알 수 없음(Ze 또는 RA 미입력)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "선로를 따라 가능한 모든 고장 전류({a}…{b} kA)에서 증명됨",
+  "hat boyunca bir toprak arızasında": "선로 중간의 지락 시",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "I²t 가정은 증명이 아님: 제조사 데이터 없이는 확인할 수 없음",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: 차단기의 과부하 설정이 부하 전류보다 낮음",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "조류 계산 {I} A > 1.05·Ir = {lim} A: 선로 말단의 낮아진 전압에서 전류가 차단기의 규약 부동작 전류를 초과(IEC 60947-2) — 확인할 수 없음",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: 차단기의 과부하 설정이 케이블의 허용 전류보다 큼",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — 차단기의 과부하 설정(Ir)을 높이십시오",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "선택한 단면적으로 조류 계산을 갱신하지 못함: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "선로 끝의 상간 단락에서 순시 트립을 증명할 수 없음"
+}

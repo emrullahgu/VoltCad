@@ -1,0 +1,14 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "at one of the possible fault currents the let-through energy (I²t) of the device exceeds the withstand of the cable",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "the instantaneous threshold of a K / Z curve is not defined in the standard and no manufacturer curve was entered",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "earth fault current unknown (Ze or RA not entered)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "Proven for all possible fault currents along the line ({a}…{b} kA)",
+  "hat boyunca bir toprak arızasında": "for an earth fault along the line",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "The I²t assumption is not proof: could not be checked without manufacturer data",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: the overload setting of the circuit-breaker is below the load current",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "Load flow gives {I} A > 1.05·Ir = {lim} A: with the reduced voltage at the end of the line the current exceeds the conventional non-tripping current of the circuit-breaker (IEC 60947-2) — could not be checked",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: the overload setting of the circuit-breaker is above the current-carrying capacity of the cable",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — raise the overload setting (Ir) of the circuit-breaker",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Load flow could not be updated with the selected cross-sections: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "instantaneous tripping cannot be proven for a line-to-line short circuit at the end of the line"
+}

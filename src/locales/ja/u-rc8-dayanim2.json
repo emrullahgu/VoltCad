@@ -1,0 +1,14 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "想定される故障電流のいずれかで、保護装置の通過エネルギー (I²t) がケーブルの耐量を超えます",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "K / Z 特性の瞬時引外ししきい値は規格に定めがなく、メーカー特性曲線が未入力です",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "地絡電流が不明（Ze または RA が未入力）",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "線路上で想定されるすべての故障電流 ({a}…{b} kA) で証明済み",
+  "hat boyunca bir toprak arızasında": "線路途中の地絡時",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "I²t の仮定は証明になりません: メーカーデータがないため確認できません",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: 遮断器の過負荷設定が負荷電流を下回っています",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "潮流計算では {I} A > 1.05·Ir = {lim} A: 線路末端の低下した電圧で、電流が遮断器の規約不動作電流を超えます（IEC 60947-2）— 確認できません",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: 遮断器の過負荷設定がケーブルの許容電流を超えています",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — 遮断器の過負荷設定 (Ir) を上げてください",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "選択した断面積で潮流計算を更新できませんでした: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "線路末端の相間短絡での瞬時引外しを証明できない"
+}

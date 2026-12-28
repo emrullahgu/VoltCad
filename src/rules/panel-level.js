@@ -148,10 +148,12 @@ export const loopMissText = (miss, t, alts = null) => (miss === 'SRC' && alts?.l
 }[miss]?.() ?? '');
 
 /** Ana şalter tek bir devrenin akımından küçük (talep akımından değil) */
-export const mainCircuitText = (res, nf, t) => t('Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})', { main: res.main, I: nf(res.IbMax.I, 1), no: res.IbMax.no });
+/** Ana şalter değeri (ardından " A" yazılır): aşırı yük ayarı anma akımından farklıysa "100 A, Ir = 50" */
+export const mainAmp = (res, nf) => (res.mainIr ? `${res.main} A, Ir = ${nf(res.mainIr, 1)}` : res.main);
+export const mainCircuitText = (res, nf, t) => t('Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})', { main: mainAmp(res, nf), I: nf(res.IbMax.I, 1), no: res.IbMax.no });
 const modeName = (s, t) => (t === tOut ? toOut(s) : s); // program adı ("Normal") belgenin diline çevrilir
 /** Ana şalter kendi yüküne yetiyor, ağ modelindeki en elverişsiz işletme moduna yetmiyor (computeProject res.netLoad) */
-export const mainModeText = (res, nf, t) => t('Ana şalter {main} A < {I} A: "{mode}" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)', { main: res.main, I: nf(res.netLoad.I, 1), mode: modeName(res.netLoad.mode, t) });
+export const mainModeText = (res, nf, t) => t('Ana şalter {main} A < {I} A: "{mode}" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)', { main: mainAmp(res, nf), I: nf(res.netLoad.I, 1), mode: modeName(res.netLoad.mode, t) });
 /** Ana şalterin panonun kendi yüküyle değil bir işletme modunun akımıyla seçildiği; yoksa '' */
 export const mainModeNote = (res, nf, t) => (res?.netLoad?.over ? t('En büyük giriş akımı {I} A, "{mode}" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.', { I: nf(res.netLoad.I, 1), mode: modeName(res.netLoad.mode, t) }) : '');
 /** İşletme modu akımının neden yalnız alt sınır olduğu (net/loadflow.js panelNetLoad unk) */
@@ -164,7 +166,7 @@ const netLoadWhy = ({ k, list = [] }, t) => ({
 }[k] || (() => t('yük akışı çözülemedi')))();
 export const netUnkText = (unk, t) => t('İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}', { list: (unk || []).map((u) => netLoadWhy(u, t)).join('; ') });
 /** Ana şalter en büyük çıkış korumasından küçük: o devre tam yüklenince önce ana şalter açar */
-export const mainCbText = (res, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: res.main, In: res.warnMainCb.In, no: res.warnMainCb.no });
+export const mainCbText = (res, nf, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: mainAmp(res, nf), In: nf(res.warnMainCb.In, 1), no: res.warnMainCb.no });
 /** Kullanılan topraklama sistemlerinin otomatik kesme kuralları (rapor ve pano penceresi) */
 export function loopRules(systems, t, cmin) {
   const out = [], has = (re) => systems.some((s) => re.test(s || 'TN-S'));
@@ -212,6 +214,7 @@ const WST_WHY = {
   MOT: (t) => t('motorların kısa devre katkısıyla kanıtlanamıyor'), I2T: (t) => t('koruma cihazının geçirdiği enerji (I²t) bilinmiyor'), IK: (t) => t('en büyük kısa devre akımı bilinmiyor'), SRC: (t) => t('verisi eksik kaynak var'),
   ICN: (t) => t('koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük'), II: (t) => t('kompakt şalterin ani açma ayarı (Ii) girilmedi'), CURVE: (t) => t('koruma cihazının bu akımdaki açma süresi bilinmiyor'),
   PAR: (t) => t('paralel kablolardan yalnız birindeki arızada kanıtlanamıyor'), N: (t) => t('küçük kesitli nötr iletkeni için kanıtlanamıyor'), PE: (t) => t('PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor'), FAR: (t) => t('hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor'),
+  FAR2: (t) => t('hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor'), ARA: (t) => t('olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor'), KZ: (t) => t('K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi'), ZE: (t) => t('toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)'),
   DEV: (t) => t('koruma cihazının açma eğrisi yok'), ICW: (t) => t('bara kanalı tipinde Icw yok'), DATA: (t) => t('kablo verisi eksik'), IN: (t) => t('koruma cihazı seçilmedi'),
 };
 export const wstWhyText = (k, t) => WST_WHY[k](t);
@@ -256,9 +259,9 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const veri = panelDataProblem(pn, root, !!res.demand && !res.demand.useKs);
   if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}', { liste: veri }) });
   if (Ineed > 0 && !res.main && !res.noU) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
-  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'mode' ? mainModeText(res, nf, t) : res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
-  if (res.mainILf > 0) out.push({ code: 'PNL.MAINLF', text: `${t('Ana şalter')}: ${t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: nf(res.mainILf, 1) })}` });
-  if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
+  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'mode' ? mainModeText(res, nf, t) : res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: mainAmp(res, nf), I: nf(Id, 1) }) });
+  if (res.mainILf > 0) out.push({ code: 'PNL.MAINLF', text: `${t('Ana şalter')}: ${res.mainIr ? t('Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi', { I: nf(res.mainILf, 1), lim: nf(1.05 * res.mainIr, 1) }) : t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: nf(res.mainILf, 1) })}` });
+  if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, nf, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
   const kayit = recordNote(res, t);

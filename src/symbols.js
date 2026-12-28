@@ -273,5 +273,7 @@ export const SCHEM_AUX_SYMBOLS = [
     pins: [] },
 ];
 SYMBOLS.push(...SCHEM_SYMBOLS_D3B, ...SCHEM_AUX_SYMBOLS);
-/** Adı değişen semboller (eski → yeni ad): metraj, fiyat eşlemesi ve sözleşme kalemleri eski projede eski adla kayıtlıdır */
+/** Adı değişen semboller (eski → yeni ad): eski fiyat listesi ve sözleşme metni eski adı taşır */
 export const RENAMED_LABELS = new Map([['Frekans dönüştürücü (sürücü)', 'Frekans çevirici (sürücü)']]);
+/** Bu sembollerin metraj anahtarındaki değişmez adı (blok adı → ilk ad): fiyat eşlemesi ve sözleşme kalemi sembolün kimliğine bağlı kalır; yeni adı taşıyan bir kullanıcı bloğuyla karışmaz */
+export const LABEL_KEYS = new Map([['VC_FREKANS_DONUSTURUCU', 'Frekans dönüştürücü (sürücü)']]);

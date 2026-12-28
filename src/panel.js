@@ -4,7 +4,7 @@ import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, MAGNETIC, groupModesOut } from './ampacity.js';
 import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
 export { mainOwnDevice };
-import { iiLowX, assumedIi, tripModel, tripIa, noTripI } from './tcc/devices.js';
+import { iiLowX, assumedIi, tripModel, tripIa, noTripI, overloadSet } from './tcc/devices.js';
 import { breakingCapacity } from './catalog.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
@@ -13,12 +13,12 @@ import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { panelMark, riserMark, tagDrawing } from './panelmark.js';
 import { phaseDrops } from './feedvd.js';
-import { rowWithstand, rowI2 } from './net/withstand.js';
+import { rowWithstand, rowI2, reducedNeutral } from './net/withstand.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit, panelProtErrors } from './net/protection.js';
 import { toOut } from './i18nout.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, withstandNote, loadFlowNote } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, withstandNote, loadFlowNote, mainAmp } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { textUnits } from './pdftext.js';
@@ -177,8 +177,8 @@ function lineLoad(list, res, ib) {
   const over = (I, In) => (In > 0 && I > 1.05 * In ? I : null);
   for (const pn of list) {
     const r = res.get(pn.name);
-    for (const row of r.rows) { const I = row.warnIn ? null : over(ib.get(`B:${pn.name}/${row.no}`), row.InUsed); if (I) row.ILf = I; }
-    r.mainILf = r.warnMain ? null : over(ib.get(`M:${pn.name}`), r.main);
+    for (const row of r.rows) { const I = row.warnIn ? null : over(ib.get(`B:${pn.name}/${row.no}`), row.IrUsed ?? row.InUsed); if (I) row.ILf = I; }
+    r.mainILf = r.warnMain ? null : over(ib.get(`M:${pn.name}`), r.mainIr ?? r.main);
     if (fail.length && !r.netLoad?.unk.some((u) => u.k === 'calc') && r.rows.some((x) => !x.spare && !x.warnIn && x.InUsed > 0)) r.lfMiss = fail;
   }
 }
@@ -285,14 +285,13 @@ export function computePanel(pn, virtual = []) {
     if (!(lim > 0)) missing.push('lim');
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;
-    const amp = ampCheck(pn, c, three ? 3 : 2, In);
-    const dc = { ...c, ...devRec, kind, InUsed: In }, ownDev = rowOwnDevice(dc), rs = rowRecordState(dc, null, In || 1); // In henüz bilinmese de kaydın Icn'i geçerlidir
+    const dc = { ...c, ...devRec, kind, InUsed: In }, ownDev = rowOwnDevice(dc), Ir = overloadSet(ownDev) /* ayarlı şalterde aşırı yük sınırı gövde anma akımı değil Ir'dir */, amp = ampCheck(pn, c, three ? 3 : 2, Ir ?? In), rs = rowRecordState(dc, null, In || 1); // In henüz bilinmese de kaydın Icn'i geçerlidir
     let { loop, miss } = rowLoop(pn, dc, In, np, ownDev);
     if (zBad && loop && !loop.tt) { loop = null; miss = 'Z'; }
-    const warnIn = !!In && In < Math.max(r.I, +c.Imax || 0) - 1e-9;
+    const warnIn = !!In && (Ir ?? In) < Math.max(r.I, +c.Imax || 0) - 1e-9;
     const pctBad = !zBad && !missing.includes('U') && !missing.includes('load') && !missing.includes('net') && lim > 0 && (c.busway || +c.S > 0) && r.pct > lim + 1e-9;
     const Se = minSection(vdIn, lim);
-    const row = { ...c, kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
+    const row = { ...c, kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, ...(Ir ? { IrUsed: Ir } : {}), warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
     if (In && isMccbRow(row)) { row.mccb = true; row.IiUsed = rowDevice(row).Ii; row.IiAssumed = rowIi(row) == null; }
     if (ownDev) {
       row.ownDev = ownDev;
@@ -347,16 +346,17 @@ export function computePanel(pn, virtual = []) {
   for (const r of rows) {
     const Ib = rowIb(r);
     if (Ib != null && !(Ib <= (big?.I ?? 0))) big = { I: Ib, no: String(r.no) };
-    if (r.InUsed > (bigCb?.In ?? 0)) bigCb = { In: r.InUsed, no: String(r.no) };
+    const In = r.IrUsed ?? r.InUsed; if (In > (bigCb?.In ?? 0)) bigCb = { In, no: String(r.no) };
   }
   const Iload = Math.max(It, Imax), Iown = Math.max(Iload, big?.I ?? 0), nl = pn.netLoad || null;
   const Ineed = Math.max(Iown, nl?.I ?? 0);
   const mainAuto = noU ? null : nextRating(Ineed);
   const main = +pn.mainIn > 0 ? +pn.mainIn : mainAuto;
-  const feedAmp = main ? ampCheck(pn, pn.feeder, 3, main) : {};
+  const mainIr = main ? overloadSet(mainOwnDevice(pn, main)) : null, mainSet = mainIr ?? main; // ayarlı ana şalterde de aşırı yük sınırı Ir'dir (devre satırlarıyla aynı kural)
+  const feedAmp = main ? ampCheck(pn, pn.feeder, 3, mainSet) : {};
   const incomplete = rows.filter((r) => r.missing.some((m) => LOAD_MISS.includes(m))).map((r) => String(r.no));
   if ((nl?.unk.length || incomplete.length) && !(+pn.mainIn > 0) && feedAmp.okIz) feedAmp.okIz = null; // ana şalter alt sınır akımla önerildi: In ≤ Iz′ kanıtlanmadı
-  const res = { rows, incomplete, ...(noU ? { noU } : {}), ks, phases, phS, phQ, Sk: S, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, IbMax: big, warnMain: !!main && main < Ineed - 1e-9, warnMainBy: main && main >= Iload - 1e-9 && main < Iown - 1e-9 ? 'circuit' : main && main >= Iown - 1e-9 && main < Ineed - 1e-9 ? 'mode' : null, warnMainCb: main && bigCb && main < bigCb.In ? bigCb : null };
+  const res = { rows, incomplete, ...(noU ? { noU } : {}), ks, phases, phS, phQ, Sk: S, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, ...(mainIr ? { mainIr } : {}), feedAmp, IbMax: big, warnMain: !!main && mainSet < Ineed - 1e-9, warnMainBy: main && mainSet >= Iload - 1e-9 && mainSet < Iown - 1e-9 ? 'circuit' : main && mainSet >= Iown - 1e-9 && mainSet < Ineed - 1e-9 ? 'mode' : null, warnMainCb: main && bigCb && mainSet < bigCb.In - 1e-9 ? bigCb : null };
   if (dm) res.demand = dm;
   if (nl) res.netLoad = { ...nl, over: nl.I > Iown + 1e-9 };
   const ms = mainRecordState(pn, main), mi = ms?.state === 'ok' ? breakingCapacity(ms.rec) : null;
@@ -446,7 +446,7 @@ export function computeProject(list, src = null) {
     if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
     if (zAlt) { eff.ZeIk ??= ze.z; eff.Ze = zAlt; }
     const alt = altUnproven(alts0, nk?.srcOk, earth.sys, nk?.srcWhy);
-    eff.sys = earth.sys; eff.zeMetal = ze.metal; eff.altSrc = alt.length > 0;
+    eff.sys = earth.sys; eff.zeMetal = ze.metal; eff.altSrc = alt.length > 0; eff.altAny = !!alts0?.length;
     eff.supply = supplyOf(pn);
     eff.netLoad = loads?.get(pn.name) || null;
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3); else if (sc && ikChainOk(pn)) eff.Ik3Net = sc.Ik3 / 1000; // elle girilen Ik3 zincirdekinden küçükse seçicilik büyüğüyle değerlendirilir (panelIk)
@@ -581,9 +581,9 @@ function sameFeederIz(p, rc, v) {
   const open = (x) => !!(x.kgMissing || x.kgOut || x.izMiss?.length), F = ['kgMissing', 'kgOut', 'izMiss'], miss = [a, v].find(open), flags = miss && Object.fromEntries(F.map((k) => [k, miss[k]]));
   const close = () => { if (flags) for (const x of [a, v]) if (!open(x)) { Object.assign(x, flags); if (x.okIz) x.okIz = null; } }; // bir ucun düzeltme girdisi eksikse küçük Iz′ de yalnız üst sınırdır
   if (a.IzC === IzP) return close();
-  if (a.IzC < IzP) { const q = ampCheck(p, p.feeder, 3, v.InUsed); Object.assign(v, q); v.Sneed = Math.max(q.Sin || 0, v.Se || 0) || null; } else {
+  if (a.IzC < IzP) { const q = ampCheck(p, p.feeder, 3, v.IrUsed ?? v.InUsed); Object.assign(v, q); v.Sneed = Math.max(q.Sin || 0, v.Se || 0) || null; } else {
     for (const k of ['Iz', 'IzC', 'kt', 'kg', 'ksoil', 'method', 'kgMissing', 'kgOut', 'izMiss']) a[k] = v[k];
-    a.okIz = rc.main ? judge(rc.main <= IzP + 1e-9, open(v)) : null;
+    a.okIz = rc.main ? judge((rc.mainIr ?? rc.main) <= IzP + 1e-9, open(v)) : null;
   }
   close();
 }
@@ -614,9 +614,10 @@ function selAt(up, dn, Ik, ze, min, Un) {
 function applyWithstand(pn, res, mot = 0, kids = null) {
   const Z = pn.ZeIk ?? pn.Ze, Ze = Z === '' || Z == null ? null : +Z;
   const Ik = pn.IkMin ? null : panelIk(pn, Ze), IkLow = Math.max(panelIkLow(pn, Ze) ?? 0, pn.IkMin ?? 0) || null;
+  const redN = reducedNeutral(pn, kids);
   for (const r of res.rows) if (!r.spare) {
     const kid = r.virtual ? kids?.get(String(r.no).slice(1)) : null, row = kid ? feederRow(r, kid) : r;
-    r.wst = rowWithstand({ pn, row, Ik, IkLow, IkTop: Ik && mot > 0 ? Ik + mot * 1000 : null, src: !!pn.IkMin }); r.i2 = rowI2(row);
+    r.wst = rowWithstand({ pn, row, Ik, IkLow, IkTop: Ik && mot > 0 ? Ik + mot * 1000 : null, src: !!pn.IkMin, redN }); r.i2 = rowI2(row);
   }
 }
 /** Her devre için ana şaltere göre seçicilik */
@@ -843,7 +844,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const head = [tOut('No'), tOut('Açıklama'), tOut('Tür'), tOut('Faz'), 'P (kW)', 'η', 'Pel (kW)', 'cos φ', 'I (A)', tOut('Koruma'), tOut('KAK'), tOut('Kablo'), tOut('Kesit (mm²)'), 'L (m)', '%e', tOut('%e sınırı'), "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', tOut('Otomatik kesme'), tOut('Σ%e kaynaktan'), tOut('Σ%e sınırı'), tOut('Sonuç'), tOut('Notlar')];
   // cetvel çizimle uyumsuzsa sağlanan koşul da denetlenmiş sayılmaz; yedek devrede sonuç yazılmaz
   const yes = (c, s) => (drift ? verdictTextOut(null) : c.spare ? '—' : s);
-  const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), c.busway ? '' : f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
+  const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb || c.IrUsed ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), c.busway ? '' : f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
   rows.push([panelStatusLine(pn, res, drift)]);
   for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), ...scopeLines(pn, res, drift), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
@@ -944,7 +945,7 @@ export function panelStatus(pn, res, out = false) {
   const level = panelLevelIssues(pn, res, n, T, (c) => (out ? inOutLang(() => cableConflictText(c)) : cableConflictText(c)))
     .filter((q) => PANEL_LEVEL[q.code].severity !== 'warning').map((q) => ({ ...q, bad: PANEL_LEVEL[q.code].severity === 'error' }));
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
-  if (res.feedAmp?.okIz === false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: res.main }) });
+  if (res.feedAmp?.okIz === false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: mainAmp(res, n) }) });
   if (st.length) for (const q of panelProtErrors(pn, { sys: res.sys, root: res.itRoot ?? res.rootFeed !== false })) level.push({ code: q.code, bad: !q.unk, text: out ? toOut(q.text) : q.text });
   const bad = pick('bad'), unk = pick('unchecked');
   const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : res.rows.every((r) => r.spare) ? 'spare' : 'ok';

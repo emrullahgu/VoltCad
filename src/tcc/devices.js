@@ -271,6 +271,11 @@ export function noTripI(model, t = P.mcb.magTime) {
   return hi;
 }
 
+/** Ayarlanabilir cihazın (IEC 60947-2) aşırı yük ayarı Ir [A]; In'den farklıysa Ib ≤ In ≤ Iz koşulunda In'in yerine geçer (IEC 60364-4-43 433.1). Ayarsız cihazda ya da Ir = In ise null */
+export const overloadSet = (d) => { const m = d?.parametric?.model, Ir = m === 'TM-60947' || m === 'ETU-LSIG' ? +d.device.settings?.Ir : 0, In = +d?.device?.In; return Ir > 0 && In > 0 && Math.abs(Ir - 1) > 1e-9 ? Ir * In : null; };
+
+/** Cihazın girilmiş eğrisi gerçekten kullanılıyor mu (tripModel ile aynı kural): yok sayılan noktalar (tek nokta, birimi yanlış) kanıt değildir, model standart / kabul değerleriyle çalışır */
+export const ownCurve = (d) => { const c = d?.curves, m = d?.parametric?.model; return !!(c?.min?.length || c?.max?.length) && (m === 'FUSE' || m === 'POINTS' || !overrideIssue(d)); };
 /** K / Z eğrili MCB: ani açma aralığı standartta değil, tipik üretici değeridir */
 export const isTyp = (d) => d?.parametric?.model === 'MCB-60898' && (d.device.curve === 'K' || d.device.curve === 'Z');
 
