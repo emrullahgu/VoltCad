@@ -160,11 +160,24 @@ let panelScFn = null;
 export function setPanelSc(fn) { const prev = panelScFn; panelScFn = typeof fn === 'function' ? fn : null; return () => { if (panelScFn === fn) panelScFn = prev; }; }
 // ---- en elverişsiz işletme modunun giriş akımı ----
 // Bir trafo devre dışı, kuplaj kapalıyken pano komşu baranın yükünü de taşır: YUKAKISI modlarının en büyüğü setPanelLoad ile alınır (src/ext/loadflow.js).
-// fn(list, src, sonuçlar) → Map(pano adı → {I [A], mode, unk: [{k, list}]}) (src/net/loadflow.js panelNetLoad) | null (ağ modelinde ek kaynak / kuplaj yok)
+// fn(list, src, sonuçlar) → Map(pano adı → {I [A], mode, unk: [{k, list}]}) (src/net/loadflow.js panelNetLoad; ek kaynak / kuplaj yoksa boş Map, yalnız .ib: panelLineLoad) | null
 let panelLoadFn = null;
 export function setPanelLoad(fn) { const prev = panelLoadFn; panelLoadFn = typeof fn === 'function' ? fn : null; return () => { if (panelLoadFn === fn) panelLoadFn = prev; }; }
 const LOAD_FAIL = { get: () => ({ I: 0, mode: '', unk: [{ k: 'calc' }] }) };
 function panelLoadOf(list, src, res) { try { return panelLoadFn?.(list, src, res) || null; } catch (err) { console.warn('Pano mod akımı', err); return LOAD_FAIL; } }
+/**
+ * Yük akışında düşen gerilimle bulunan akım 1,05·In'i (en düşük geleneksel açmama akımı, IEC 60947-2) aşıyorsa Ib ≤ In kanıtlanmış sayılmaz: satırda ve
+ * panoda ILf [A] (PNL.INLF, PNL.MAINLF "kontrol edilemedi"; BOYUTLANDIR ölçüt 1 ile aynı kural). Ib tasarım akımı olarak kalır. ib: dal ya da ana şalter ("M:pano") → akım
+ */
+function lineLoad(list, res, ib) {
+  if (!ib?.size) return;
+  const over = (I, In) => (In > 0 && I > 1.05 * In ? I : null);
+  for (const pn of list) {
+    const r = res.get(pn.name);
+    for (const row of r.rows) { const I = row.warnIn ? null : over(ib.get(`B:${pn.name}/${row.no}`), row.InUsed); if (I) row.ILf = I; }
+    r.mainILf = r.warnMain ? null : over(ib.get(`M:${pn.name}`), r.main);
+  }
+}
 const SC_FAIL = { get: () => ({ unk: true }) }; // ağ hesabı yapılamadı: öbür kaynakların akımı bilinmiyor (null "tek kaynak" demektir)
 function panelScOf(list, src) { if (!panelScFn) return null; try { return panelScFn(list, src) || null; } catch (err) { console.warn('Ağ kısa devre kancası', err); const n = panelNet(); return n?.sources?.length || n?.couplings?.length ? SC_FAIL : null; } }
 
@@ -471,7 +484,7 @@ export function computeProject(list, src = null) {
   };
   for (const p of list) calc(p);
   loads = panelLoadOf(list, src, memo);
-  if (loads) { memo.clear(); for (const p of list) calc(p); } // ana şalter değişince üst panonun çıkışı ve seçicilik de değişir
+  if (loads && loads.size !== 0) { memo.clear(); for (const p of list) calc(p); } // ana şalter değişince üst panonun çıkışı ve seçicilik de değişir
   memo.scSource = scMap?.source || null;
   sourceLoad(topo, src, memo, loads?.trafo || []);
   // kümülatif gerilim düşümü (yukarıdan aşağı)
@@ -500,6 +513,7 @@ export function computeProject(list, src = null) {
     return r.cumFeed;
   };
   for (const p of list) cum(p);
+  lineLoad(list, memo, loads?.ib);
   // Ik3 zinciri motorsuzdur: aynı kaynaktaki 3 fazlı motorların katkısının üst sınırı Σ c·kst·IrM (empedanslar yok sayılır) [kA]
   let mot = 0;
   for (const p of list) for (const r of memo.get(p.name).rows) if (r.motor && r.phase === '3F') mot += r.motor.IkSrc;

@@ -98,6 +98,12 @@ export const ROW_RULES = [
     text: (x) => t('In {InUsed} A < Ib {v1} A (In ≥ Ib sağlanmıyor)', { InUsed: x.row.InUsed, v1: x.nf(Math.max(x.row.I, +x.row.Imax || 0), 1) }),
   },
   {
+    kind: 'InLf', code: 'PNL.INLF', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
+    fix: t('Kesiti büyütün ya da hat boyunu kısaltın'),
+    when: (x) => x.row.ILf > 0,
+    text: (x) => t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi', { I: x.nf(x.row.ILf, 1) }),
+  },
+  {
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
     fix: t('Kesiti büyütün (pano düzenleyicisi: Kesitleri boyutlandır) ya da anma akımını düşürün'),
     when: (x) => x.row.okIz === false,

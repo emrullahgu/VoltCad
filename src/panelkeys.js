@@ -15,9 +15,9 @@ export const panelStep = (doc, label, changes, hooks, clean = !doc?.dirty) => do
 /** Geçmiş kayıtlar: onaylı ölçümün yazıldığı pano adı sonradan değişmez */
 export const HISTORY = new Set(['progress']);
 
-/** Jeneratör yük listesi (KAYIP) panodan alınan yükün adını da taşır: başvuru değişince ad da değişir, elle yazılan ad kalır */
+/** Jeneratör yük listesi (KAYIP) panodan alınan yükün adını da taşır: başvuru değişince ad da değişir, elle yazılan ad kalır ("TP-10 …" adı TP-1 başvurusunun değildir) */
 const genRefs = (project) => { const L = project?.ext?.losses?.gen?.loads; return (Array.isArray(L) ? L : []).filter((l) => l?.ref && typeof l.ref === 'string').map((l) => ({ l, ref: l.ref })); };
-const genNames = (refs) => { for (const { l, ref } of refs) if (l.ref && l.ref !== ref && typeof l.name === 'string' && l.name.startsWith(ref)) l.name = l.ref + l.name.slice(ref.length); };
+const genNames = (refs) => { for (const { l, ref } of refs) if (l.ref && l.ref !== ref && typeof l.name === 'string' && l.name.startsWith(ref) && !/^[\p{L}\p{N}_.-]/u.test(l.name.slice(ref.length))) l.name = l.ref + l.name.slice(ref.length); };
 
 /** Pano yeniden adlandırıldı: ayarları yeni ada taşınır (yeni adın sahipsiz eski kaydı varsa yerini alır) */
 export function renamePanelData(project, from, to) {

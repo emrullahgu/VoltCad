@@ -185,6 +185,8 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | Kod | Şiddet | Koşul | Madde |
 |---|---|---|---|
 | `PNL.IN` | error | In < Ib | IEC 60364-4-43 433.1 |
+| `PNL.INLF` | unchecked | Yük akışında (düşen gerilimle) akım > 1,05·In; Ib ≤ In sağlansa da "uygun" denmez | IEC 60364-4-43 433.1 |
+| `PNL.MAINLF` | unchecked | Aynı denetim ana şalterde | IEC 60364-4-43 433.1 |
 | `PNL.IZ` | error | In > Iz′ (düzeltilmiş) | IEC 60364-4-43 433.1 |
 | `PNL.IZEL` | unchecked | Iz′ tablodan bulunamıyor (Al, 60 °C kauçuk, tablo dışı) | IEC 60364-5-52 523 |
 | `PNL.VD` | error | %e > devre türü sınırı | IEC 60364-5-52 525; İç Tesisler Yönetmeliği sınırları |

@@ -12,7 +12,7 @@ import {
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
-import { runLoadFlow, panelNetLoad, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS, VD_REFS, REFS, LF_DEFAULTS } from '../net/loadflow.js';
+import { runLoadFlow, panelNetLoad, panelLineLoad, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS, VD_REFS, REFS, LF_DEFAULTS } from '../net/loadflow.js';
 import { computeProject, setPanelLoad, KINDS } from '../panel.js';
 import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
@@ -109,11 +109,15 @@ export function computeLoadFlow(ctx = {}) {
 let loadMemo = null;
 setPanelLoad((list, src, panelRes) => {
   const H = getHost(), P = H?.project?.(), d = H?.modelDoc || H?.doc, net = d?.net;
-  if (!net?.sources?.length && !net?.couplings?.length) return null;
   const own = new Set((P?.list || []).map((p) => p.name));
   if (own.size !== list.length || list.some((p) => !own.has(p.name))) return null;
-  const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net, settings, P.ext?.demand ?? null, CAT.S.store.version]);
-  if (loadMemo?.key !== key) loadMemo = { key, map: panelNetLoad(list, src, net, { settings, lookup: cableLookup, panelRes }) };
+  const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net ?? null, settings, P.ext?.demand ?? null, CAT.S.store.version]);
+  if (loadMemo?.key !== key) {
+    const o = { settings, lookup: cableLookup, panelRes };
+    // tek kaynaklı ağda yük akışı yalnız ek denetimdir: kurulamazsa cetvelin kendi sonucu geçerli kalır
+    const line = () => { try { return panelLineLoad(list, src, net, o); } catch (err) { console.warn('Pano hat akımı', err); return null; } };
+    loadMemo = { key, map: net?.sources?.length || net?.couplings?.length ? panelNetLoad(list, src, net, o) : line() };
+  }
   return loadMemo.map;
 });
 

@@ -112,7 +112,7 @@ pencere ve rapor nedenini yazar.
 "⚠ eksik" yazar, devrelerin adı listelenir ve jeneratör gücü **kontrol edilemedi** olur. Güçleri PANO cetvelinde girip listeyi yenileyin ya da toplam kW değerini elle yazın.
 Aynı durumda panolardan alınan trafo yükü de kontrol edilemez; kayıp ve TOC değerleri yalnız alt sınır olarak bildirilir.
 
-"Panolardan doldur" listeyi bir kez yazar. Pano yükleri sonradan değişirse pencere ve rapor sonucun eski yüke ait olduğunu yazar.
+"Panolardan doldur" listeyi bir kez yazar. Pano yükleri sonradan değişirse pencere ve rapor sonucun eski yüke ait olduğunu yazar; gücü değişen, silinen ve listede satırı olmayan (sonradan eklenen ya da listeden çıkarılan) yükleri adıyla verir.
 
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
 - Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
