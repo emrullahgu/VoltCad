@@ -363,5 +363,6 @@ registerReportSection((D, ctx = {}) => {
 // ---------------- Sonraki modüllere THDi (ext-api getHarmonics / getHarmonicThdi) ----------------
 registerHarmonicSource(() => {
   const st = getHost()?.project?.()?.ext?.[KEY];
-  return st ? projectHarmonicProfiles(st) : [];
+  // açılışta konan örnek yük değişmediyse kullanıcı girdisi değildir (src/rules/calc.js harmCtxFindings ile aynı ölçüt)
+  return st && (st.report || JSON.stringify(st.loads) !== JSON.stringify(DEFAULTS.loads)) ? projectHarmonicProfiles(st) : [];
 }, KEY);

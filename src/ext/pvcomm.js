@@ -10,7 +10,7 @@
 // (.vcad "panels" / tarayıcı deposu). Bulgular "pvcomm" kural paketiyle (FV.TOPRAK.*, FV.TEST*) BULGULAR / MESAJLAR'a gider.
 // Rapor kaynakları (registerReportSource): fv_kunye, fv_test_listesi, fv_string_olcum, fv_topraklama — RAPORLAR'da da kullanılabilir.
 import {
-  registerCommand, registerAction, registerMenuItem, registerReportSource, extData, getHost,
+  registerCommand, registerAction, registerMenuItem, registerReportSource, extData, extOpen, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
 import { currentPvDesign } from './pvelec.js';
@@ -215,7 +215,7 @@ function earthView() {
     if (!pvDesigns().length) { wrap.replaceChildren(...noDesign(h, H)); return; }
     const d = currentDesign();
     curId = d.id;
-    const c = earthCfg(d.id);
+    const c = extOpen([KEY], () => earthCfg(d.id)); // pencereyi açmak çizimi değiştirmiş saymaz
     const ec = normalizeElec(elecCfgOf(d.id) || {}), as = acSystem(ec.ac, project());
     ec.ac.sys = as.sys;
     const res = h('div', { class: 'result', 'data-pvc': 'result' });
@@ -303,7 +303,7 @@ const devText = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}
 function commView() {
   const H = getHost(), { h } = H;
   const wrap = h('div', { 'data-pvc': 'comm' });
-  const build = () => {
+  const build = () => extOpen([KEY], () => { // pencereyi açmak (boş ölçüm satırları dahil) çizimi değiştirmiş saymaz
     if (!pvDesigns().length) { wrap.replaceChildren(...noDesign(h, H)); return; }
     const d = currentDesign();
     curId = d.id;
@@ -394,7 +394,7 @@ function commView() {
         act(t('Topraklama (GESTOPRAK)'), () => H.editor.run('GESTOPRAK'))),
       h('p', { class: 'note' }, NOTE_COMM));
     summary.replaceChildren(...summaryNodes(model));
-  };
+  });
   build();
   return wrap;
 }

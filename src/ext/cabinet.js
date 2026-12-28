@@ -11,7 +11,7 @@ import {
 import {
   analyzeCabinet, normalizeCabinet, panelRating, frontViewEntities, frontViewSvg, summaryLines, legendRows, bomRows, bomCsv,
   frontBlockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
-  CABINET_SCHEMA, XKEY,
+  CABINET_SCHEMA, XKEY, RATING_DEFAULTS,
 } from '../cabinet.js';
 import { computeProject, computePanel, panelStatus, panelEntities, riserEntities } from '../panel.js';
 import { scheduleDrift, driftFor, driftNote } from '../autocircuit.js';
@@ -99,10 +99,14 @@ let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
 // ---------------- kural paketi (mesaj paleti / MESAJLAR) ----------------
+const ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Yerleşimi yalnız açılıp kapatılmış pano: ayarlar ve anma değerleri açılıştaki gibi, çizimde ön görünüşü ve sanal kablolaması yok → bulgu üretilmez */
+const yalnizAcildi = (pn, cab, ctx) => ayni({ ...cab, uid: 0 }, { ...normalizeCabinet({}), uid: 0 }) && ayni({ ...RATING_DEFAULTS, ...pn.iec61439 }, RATING_DEFAULTS)
+  && !own(getHost()?.project?.()?.ext?.vwire?.panels, pn.name) && ![...(ctx?.doc?.items?.values?.() || [])].some((it) => it?.e?.cabinetPanel === pn.name);
 try {
   registerPack(cabinetRulePack((pn, ctx) => {
     const cab = cabinetOf(pn, false);
-    return cab ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem: schemOf(pn, sharedOf(ctx)) } : null;
+    return cab && !yalnizAcildi(pn, cab, ctx) ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem: schemOf(pn, sharedOf(ctx)) } : null;
   }));
 } catch (err) { console.warn('Pano yerleşimi kural paketi kaydedilemedi', err); }
 
@@ -133,7 +137,7 @@ try {
     if (!cache.has(x.res)) {
       const cab = cabinetOf(x.pn, false);
       const shared = sharedOf(ctx), schem = schemOf(x.pn, shared);
-      cache.set(x.res, schem ? schemConsistency({ md: getHost().modelDoc, pn: x.pn, schem, shared, A: cab ? analyzeFor(x.pn, x.res, cab, schem) : null }) : []);
+      cache.set(x.res, schem ? schemConsistency({ md: getHost().modelDoc, pn: x.pn, schem, shared, A: cab && !yalnizAcildi(x.pn, cab, ctx) ? analyzeFor(x.pn, x.res, cab, schem) : null }) : []);
     }
     return cache.get(x.res);
   };

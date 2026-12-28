@@ -34,7 +34,7 @@ Komutlar: `PANO`
 ## Gerilim düşümü ve kablo kesiti
 
 1. Kablo güzergâhını (çizgi ya da polyline) seçin ve GERILIMDUSUMU yazın.
-2. "Seçimden al" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.
+2. "Seçimden al" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.
 
 Komutlar: `GERILIMDUSUMU`
 

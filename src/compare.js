@@ -583,7 +583,7 @@ export function panelList(p) {
   if (Array.isArray(p.circuits)) return [p];
   return [];
 }
-const PANEL_SKIP = new Set(['circuits', 'name', '_id', 'id']);
+const PANEL_SKIP = new Set(['circuits', 'name', '_id', 'id', 'uid']);
 /**
  * Pano cetveli farkı (ada göre eşleme). Satırlar autocircuit.js panelDiff ile (eklenen satır + alan farkı), silinen satırlar ters
  * yöndeki panelDiff'in "eklenen"leriyle bulunur. Dönüş: [{name, kind, props:[{key,from,to}], rows:{added, deleted, changed}}]

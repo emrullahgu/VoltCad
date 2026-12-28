@@ -262,7 +262,7 @@ export function assembleModel(I = {}) {
     const cfg = cfgFor(R.name, R.key);
     if (cfg.skip) { skipped.push({ key: R.key ?? null, name: R.name }); return; }
     const req = requirementOf({ profile: cfg.profile || R.profile || '', Em: cfg.Em ?? R.reqEm, Uo: cfg.Uo ?? R.reqUo, UGRL: cfg.UGRL, Ra: cfg.Ra, Ez: cfg.Ez }, profiles);
-    if (req.missingProfile) warnings.push(tOut('{name}: profil "{profile}" kural tablosunda yok', { name: R.name, profile: req.profile }));
+    if (req.missingProfile) warnings.push(tOut('{name}: profil "{profile}" kural tablosunda yok', { name: roomOut(R.name), profile: req.profile }));
     const u = ugrFor(R.name);
     R.ugr = u;
     const counts = R.plan?.lums?.length ? countIn(R.plan.lums, R.plan.ring?.length ? R.plan.ring : null) : R.counts || new Map();
@@ -280,24 +280,24 @@ export function assembleModel(I = {}) {
     R.checks = checkRoom({ Em: R.stats?.Em, Uo: R.stats?.Uo, UGR: u?.value ?? null, Ra: R.Ra, Ez: R.Ez ?? null }, req);
     if (u?.stale) {
       R.checks = R.checks.map((c) => (c.key === 'UGR' ? { ...c, ok: null } : c));
-      warnings.push(tOut('{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın', { name: R.name, why: u.stale }));
+      warnings.push(tOut('{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın', { name: roomOut(R.name), why: u.stale }));
     }
     // armatürlerin bir bölümü hesaba katılmadıysa sağlanan sınır kanıt değildir; aşım kalır
     if (R.skipped || u?.skipped) {
       R.checks = R.checks.map((c) => (c.ok === true && (R.skipped || c.key === 'UGR') ? { ...c, ok: null } : c));
-      warnings.push(skippedNote([R.skipped && `${R.name} (${R.src}): ${R.skipped}`, u?.skipped && `${R.name} (UGRNOKTA): ${u.skipped}`].filter(Boolean)));
+      warnings.push(skippedNote([R.skipped && `${roomOut(R.name)} (${R.src}): ${R.skipped}`, u?.skipped && `${roomOut(R.name)} (UGRNOKTA): ${u.skipped}`].filter(Boolean)));
     }
     // gereksinimi olup denetlenmemiş çevre yüzeyi ve kural tablosunda bulunmayan profil de "kontrol edilemedi" sayılır
     const others = (R.surfaces || []).filter((s) => !s.main && (s.ok != null || s.reqEm != null || s.reqUo != null)).map((s) => ({ ok: s.ok }));
     if (req.missingProfile) others.push({ ok: null });
-    if (R.checks.length && !fin(req.Em)) { others.push({ ok: null }); warnings.push(tOut('{name}: gerekli Em girilmemiş — uygunluk kontrol edilemedi', { name: R.name })); }
+    if (R.checks.length && !fin(req.Em)) { others.push({ ok: null }); warnings.push(tOut('{name}: gerekli Em girilmemiş — uygunluk kontrol edilemedi', { name: roomOut(R.name) })); }
     // yüzeylerin yalnız bir bölümü eski: eskiler adıyla yazılır, güncel olanın satırı durur, odanın son kararı verilmez
     const stale = (R.surfaces || []).filter((s) => s.stale);
     R.old = stale.length < (R.surfaces || []).length ? stale.map((s) => ({ name: s.name, why: s.stale })) : [];
     if (R.stale) {
       R.checks = R.checks.map((c) => ({ ...c, ok: null })); others.push({ ok: null });
-      if (!R.old.length) warnings.push(R.src === 'FOTOMETRİ' ? tOut('{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın', { name: R.name, why: R.stale })
-        : tOut('{name}: hesap yüzeyi sonucu BAYAT ({why}) — YUZEYHESAP ile yeniden hesaplayın', { name: R.name, why: R.stale }));
+      if (!R.old.length) warnings.push(R.src === 'FOTOMETRİ' ? tOut('{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın', { name: roomOut(R.name), why: R.stale })
+        : tOut('{name}: hesap yüzeyi sonucu BAYAT ({why}) — YUZEYHESAP ile yeniden hesaplayın', { name: roomOut(R.name), why: R.stale }));
     }
     const karar = verdict([...R.checks, ...others]);
     R.ok = R.old.length ? null : karar;
@@ -346,7 +346,7 @@ export function assembleModel(I = {}) {
     });
   }
   // parmak izi taşımayan eski kayıtlar: karar korunur ama güncelliği bilinmediği söylenir
-  const eski = [['FOTOMETRİ', I.photometry?.runs], ['YUZEYHESAP', res], ['UGRNOKTA', I.ugr?.runs]].flatMap(([src, l]) => (l || []).filter((r) => r?.unverified && !r.parent).map((r) => `${str(r.name || '—', 80)} (${src})`));
+  const eski = [['FOTOMETRİ', I.photometry?.runs], ['YUZEYHESAP', res], ['UGRNOKTA', I.ugr?.runs]].flatMap(([src, l]) => (l || []).filter((r) => r?.unverified && !r.parent).map((r) => `${roomOut(str(r.name || '—', 80))} (${src})`));
   if (eski.length) warnings.push(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — yeniden hesaplayın: {list}', { list: eski.join('; ') }));
   // enerji
   let energy = null;
@@ -533,15 +533,15 @@ export function drawPlan(D, plan, box, { palette = 'viridis', legend = true } = 
 /** Bir bölümü eski mahalin iletisi; güncel bölümün bilinen uygunsuzluğu da yazılır */
 /** Programın verdiği ad ("Alan 1") belge dilinde; kullanıcının verdiği ada dokunulmaz */
 const roomOut = (n) => (/^Alan \d+$/.test(n) ? toOut(n) : n);
-const oldText = (R) => (R.fail ? tOut('{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) })
-  : tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) }));
+const oldText = (R) => (R.fail ? tOut('{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: roomOut(R.name), list: oldList(R) })
+  : tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: roomOut(R.name), list: oldList(R) }));
 /** Mahalin gösterilen sonucu: bilinen uygunsuzluk, son karar verilmese de ✗ */
 export const roomResult = (R) => (R.fail ? false : R.ok);
-const oldList = (R) => R.old.map((x) => `${x.name} (${x.why})`).join('; ');
+const oldList = (R) => R.old.map((x) => `${roomOut(x.name)} (${x.why})`).join('; ');
 /** Eski sonuç içeren tablo ve sayfanın altındaki uyarı */
 function staleNote(D, rooms) {
   const old = rooms.filter((R) => R.stale && !R.old?.length);
-  if (old.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: old.map((R) => `${R.name} (${R.stale})`).join('; ') }), 8.8, { bold: true, color: BADC });
+  if (old.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: old.map((R) => `${roomOut(R.name)} (${R.stale})`).join('; ') }), 8.8, { bold: true, color: BADC });
   for (const R of rooms) if (R.old?.length) D.para(oldText(R), 8.8, { bold: true, color: BADC });
 }
 const chk = (c, d) => (c ? `${fmt(c.value, d)} ${c.op} ${fmt(c.req, d)}` : '—');
@@ -676,7 +676,7 @@ export function buildLightReport(model, opts = {}) {
           const okS = s.main ? R.checks?.filter((c) => c.key === 'Em' || c.key === 'Uo') : null;
           const ok = s.main ? verdict(okS) : s.ok;
           const rEm = s.main ? R.req?.Em : s.reqEm, rUo = s.main ? R.req?.Uo : s.reqUo;
-          const cells = [s.name, s.role, s.measure, fmt(s.Em, 1), fmt(s.Emin, 1), fmt(s.Emax, 1), fmt(s.Uo, 2), fmt(s.g2, 2), rEm != null || rUo != null ? `${fmt(rEm, 0)} / ${fmt(rUo, 2)}` : '—', s.stale ? tOut('BAYAT') : mark(ok)];
+          const cells = [roomOut(s.name), s.role, s.measure, fmt(s.Em, 1), fmt(s.Emin, 1), fmt(s.Emax, 1), fmt(s.Uo, 2), fmt(s.g2, 2), rEm != null || rUo != null ? `${fmt(rEm, 0)} / ${fmt(rUo, 2)}` : '—', s.stale ? tOut('BAYAT') : mark(ok)];
           const colors = []; colors[9] = markColor(ok);
           return { cells, colors };
         }), { pt: 7.5 });
@@ -686,7 +686,7 @@ export function buildLightReport(model, opts = {}) {
             R.checks.map((c) => { const d = c.key === 'Uo' ? 2 : c.key === 'UGR' ? 1 : 0; const colors = []; colors[3] = markColor(c.ok); return { cells: [c.label, c.value == null ? tOut('hesaplanmadı') : fmt(c.value, d), `${c.op} ${fmt(c.req, d)}`, mark(c.ok)], colors }; }), { pt: 8 });
           D.para(tOut('Sonuç: {v}', { v: R.ok === true ? tOut('UYGUN ✓') : roomResult(R) === false ? tOut('UYGUN DEĞİL ✗') : tOut('KONTROL EDİLEMEDİ –') }), 10, { bold: true, color: markColor(roomResult(R)) });
         } else D.para(tOut('Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk kontrol edilemedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.'), 8.8, { color: GREY });
-        if (R.ugr?.runs?.length) D.para(tOut('UGR noktaları: {v}', { v: R.ugr.runs.map((u) => tOut('{name} ({n} nokta, en büyük {v}{v2})', { name: u.name, n: u.n, v: u.below10 ? '<10' : fmt(u.max, 1), v2: u.LbSrc ? `, Lb: ${u.LbSrc}` : '' })).join('; ') }), 8.5);
+        if (R.ugr?.runs?.length) D.para(tOut('UGR noktaları: {v}', { v: R.ugr.runs.map((u) => tOut('{name} ({n} nokta, en büyük {v}{v2})', { name: roomOut(u.name), n: u.n, v: u.below10 ? '<10' : fmt(u.max, 1), v2: u.LbSrc ? `, Lb: ${u.LbSrc}` : '' })).join('; ') }), 8.5);
         if (R.lpd != null) D.para(tOut('Güç yoğunluğu: ΣP = {P} W → LPD = {lpd} W/m²{v}', { P: fmt(R.P, 1), lpd: lpdText(R.lpd, R.lpdBasis), v: R.lpdNorm != null ? `, ${fmt(R.lpdNorm, 2)} W/(m²·100 lx)` : '' }), 8.5);
         if (R.lpd != null && R.lpdBasis === 'calc') D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
         else if (R.lpdBasis === 'task' && R.P != null) D.para(tOut('Görev alanı / çevre yüzeyi: üstündeki armatürler ΣP = {P} W — mahal güç yoğunluğu (LPD) değildir, enerji tablosuna alınmadı.', { P: fmt(R.P, 1) }), 8.5, { color: GREY });
@@ -696,7 +696,7 @@ export function buildLightReport(model, opts = {}) {
     if (M.ugrOther?.length) {
       D.heading(tOut('Mahale bağlanmamış UGR noktaları'), 2);
       D.table([{ t: tOut('Ad'), w: 20 }, { t: tOut('Nokta'), w: 8, align: 'right' }, { t: tOut('UGR maks'), w: 10, align: 'right' }, { t: tOut('Armatür'), w: 30 }, { t: tOut('Lb kaynağı'), w: 22 }],
-        M.ugrOther.map((u) => [u.name, fmt(u.n, 0), u.below10 ? '<10' : fmt(u.max, 1), u.used || '—', u.LbSrc || '—']), { pt: 7.5 });
+        M.ugrOther.map((u) => [roomOut(u.name), fmt(u.n, 0), u.below10 ? '<10' : fmt(u.max, 1), u.used || '—', u.LbSrc || '—']), { pt: 7.5 });
     }
   }
 
@@ -730,7 +730,7 @@ export function buildLightReport(model, opts = {}) {
     D.table([{ t: tcOut('aydınlatma', 'Mahal'), w: 26 }, { t: tOut('Alan m²'), w: 10, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'LPD W/m²', w: 11, align: 'right' }, { t: 'W/(m²·100 lx)', w: 13, align: 'right' },
       ...(hasLeni ? [{ t: tOut('LENI kWh/(m²·a)'), w: 14, align: 'right' }] : []), { t: tOut('Sınır'), w: 10, align: 'right' }, { t: '', w: 5, align: 'center' }],
     EN.rows.map((r) => {
-      const cells = [r.name, fmt(r.area, 1), r.P == null ? (r.partial ? tOut('güç eksik') : '—') : fmt(r.P, 1), lpdText(r.LPD, r.basis), fmt(r.LPDn, 2), ...(hasLeni ? [fmt(r.LENI, 1)] : []), r.limit != null ? `${fmt(r.limit, 2)}${r.limitLabel ? ' ' + r.limitLabel : ''}` : '—', mark(r.ok)];
+      const cells = [roomOut(r.name), fmt(r.area, 1), r.P == null ? (r.partial ? tOut('güç eksik') : '—') : fmt(r.P, 1), lpdText(r.LPD, r.basis), fmt(r.LPDn, 2), ...(hasLeni ? [fmt(r.LENI, 1)] : []), r.limit != null ? `${fmt(r.limit, 2)}${r.limitLabel ? ' ' + r.limitLabel : ''}` : '—', mark(r.ok)];
       const colors = []; colors[cells.length - 1] = markColor(r.ok);
       return { cells, colors };
     }), { pt: 7.5 });

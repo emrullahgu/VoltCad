@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m (شاملة سماحية المسار {pct}%)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "تُضاف إلى أطوال الخطوط المأخوذة من الرسم؛ ولا تتغير قيمة L المكتوبة يدويًا أو المأخوذة سابقًا.",
+  "en az {ik} kA": "على الأقل {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "يغطي الجدول سلسلة محول المشروع فقط، ويحتوي نموذج الشبكة على مصادر أخرى أيضًا. في اللوحات المكتوب فيها «على الأقل» تكون Ik3 حدًا أدنى فقط: تعذّر الفحص الكامل لسعة القطع والانتقائية. وفي اللوحات الأخرى استُخدم أكبر تيار في أوضاع التشغيل المحسوبة.",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "يملأ \"أخذ من التحديد\" حقل الطول. تُضاف سماحية المسار إلى هذا الطول في الحساب. أدخل القدرة والجهد لعرض هبوط الجهد وأصغر مقطع مناسب."
+}

@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m (marge de cheminement de {pct} % comprise)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "S’ajoute aux longueurs de ligne reprises du dessin ; une L saisie à la main ou reprise auparavant ne change pas.",
+  "en az {ik} kA": "au moins {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "Le tableau ne couvre que la chaîne du transformateur du projet ; le modèle de réseau comporte d’autres sources. Pour les tableaux marqués « au moins », Ik3 n’est qu’une limite inférieure : le pouvoir de coupure et la sélectivité ne sont pas entièrement vérifiables. Pour les autres tableaux, le courant maximal des modes d’exploitation calculés a été utilisé.",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "« Reprendre de la sélection » renseigne la longueur. La marge de cheminement s’ajoute à cette longueur dans le calcul. Saisissez la puissance et la tension pour afficher la chute de tension et la section minimale admissible."
+}

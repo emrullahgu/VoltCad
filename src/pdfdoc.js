@@ -106,7 +106,7 @@ export class PdfDoc {
   heading(s, level = 1) {
     const pt = [0, 15, 12.5, 11][level] || 11;
     const lh = pt / PT * 1.25, lines = wrap(s, pt, this.cw, true), h = lh * lines.length;
-    this.ensure(h + (level === 1 ? 14 : 18)); // başlık altındaki tablodan ayrı sayfada kalmaz
+    this.ensure(h + (level === 1 ? 37 : 18)); // başlık altındaki tablodan ayrı sayfada kalmaz; ana başlıkta (1) ardından gelen alt başlığa da (en çok 2 satır + 18) yer aranır
     this.y -= level === 1 ? 4 : 2.5;
     lines.forEach((ln, i) => this.flow(ln, this.y - lh * (i + 0.8), pt, { bold: true }));
     this.y -= h;

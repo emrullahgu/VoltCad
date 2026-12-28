@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m (z zapasem na trasę {pct}%)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "Dodawany do długości linii pobranych z rysunku; L wpisane ręcznie lub pobrane wcześniej nie zmienia się.",
+  "en az {ik} kA": "co najmniej {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "Tabela obejmuje tylko łańcuch transformatora projektu; model sieci zawiera też inne źródła. W rozdzielnicach z zapisem „co najmniej” Ik3 jest tylko dolną granicą: zdolności wyłączania i selektywności nie można w pełni sprawdzić. W pozostałych rozdzielnicach użyto największego prądu obliczonych trybów pracy.",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Pobierz z wyboru\" uzupełnia długość. Zapas na trasę jest w obliczeniach dodawany do tej długości. Po wprowadzeniu mocy i napięcia pojawią się spadek napięcia i najmniejszy dopuszczalny przekrój."
+}

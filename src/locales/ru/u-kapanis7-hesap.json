@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} м (с запасом по трассе {pct} %)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "Добавляется к длинам линий, взятым из чертежа; L, введённая вручную или взятая ранее, не меняется.",
+  "en az {ik} kA": "не менее {ik} кА",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "Таблица охватывает только цепь проектного трансформатора; в модели сети есть и другие источники. Для щитов с пометкой «не менее» Ik3 — только нижняя граница: полностью проверить отключающую способность и селективность нельзя. Для остальных щитов использован наибольший ток рассчитанных режимов работы.",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Взять из набора\" автоматически заполняет поле длины. Запас по трассе добавляется к этой длине при расчёте. Введите мощность и напряжение, чтобы увидеть падение напряжения и минимально допустимое сечение."
+}

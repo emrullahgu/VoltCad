@@ -399,7 +399,7 @@ export function panelDialog({ focusPick = false } = {}) {
       h('label', {}, "x' Ω/km", num(pn, 'x', 60, '0.01', X_DEFAULT)),
       h('label', { title: t('Devre (pano içi) gerilim düşümü sınırları, devre türüne göre (%). Varsayılan: Elektrik İç Tesisleri Yönetmeliği sayaçtan sonraki değerleri — proje şartnamesine göre değiştirilebilir. "Diğer" besleme kabloları için de kullanılır.') }, t('%e aydınl./priz/motor/diğer'),
         h('span', { class: 'row', style: 'gap:2px' }, ...['limitLight', 'limitSocket', 'limitMotor', 'limit'].map((k) => num(pn, k, 50, '0.1', VD_DEFAULTS[k])))),
-      h('label', {}, t('Güzergâh payı %'), num(pn, 'routeExtra', 50)),
+      h('label', { title: t('Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.') }, t('Güzergâh payı %'), num(pn, 'routeExtra', 50)),
       h('label', { title: t('Çizimden alınan linye boylarına her devre için eklenecek düşey iniş/çıkış payı (m). Proje kabulüdür.') }, t('Düşey pay m'), num(pn, 'vertical', 50)),
       h('label', { title: Object.entries(METHODS).map(([k, v]) => v).join('\n') }, t('Döşeme'), (() => { const s = selc(pn, 'method', Object.keys(METHODS), 52, 'C'); s.addEventListener('change', () => izStays(pn.circuits.filter((c) => !c.method))); return s; })()), h('label', { title: t('Hava sıcaklığı (A–F yöntemleri, B.52.14)') }, t('Ortam °C'), num(pn, 'ambient', 50)),
       h('label', { title: t('Aynı güzergâhta yan yana / demet halindeki devre sayısı (IEC 60364-5-52 Tablo B.52.17)') }, t('Gruplama'), num(pn, 'group', 44, '1')),
