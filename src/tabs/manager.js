@@ -12,7 +12,7 @@ import { recKey, newId } from './session.js';
 import { stringifyIdle } from '../bigjson.js';
 import { rememberStart, hasWork } from './emptydoc.js';
 import { projectKeys, projectFor, projectsByName, storeProject, projectSig, readProjects, ownerNote, NO_KEY } from './projects.js';
-import { projectSaved, registry as EXT } from '../ext-api.js';
+import { projectSaved, extOpening, registry as EXT } from '../ext-api.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Kurtarma kaydı: değişiklikten REC_SETTLE sonra, iki kayıt arasında en az REC_EVERY. Yazması uzun süren çizimde aralık sürenin
@@ -319,7 +319,7 @@ export function createTabs(o) {
   const projSigNow = () => { try { return projectSig(H.project?.()); } catch { return ''; } };
   function projectChanged() {
     projectSaved();
-    checkProject();
+    if (!extOpening()) checkProject();
   }
   /** Gecikmeli kaydı (hesap pencereleri 0,3 sn) henüz gelmemiş değişiklik de sayılsın diye geçiş ve kapanıştan önce de çağrılır */
   function checkProject() {
@@ -462,7 +462,7 @@ export function createTabs(o) {
     pathsElsewhere: () => [...new Set(tabs.filter((x) => x !== active).flatMap((x) => [info(x).filePath, info(x).savePath]).filter(Boolean))],
     /** Etkin çizimde boş projeden farklı pano / hesap verisi var mı (yeni çizimin kayıt biçimi: src/savedrawing.js) */
     hasProject: () => { try { return !!H.project && projSigNow() !== projectSig(core.newProject()); } catch { return false; } },
-    saveTab, projectChanged, saved, background, onDoc, tick, recTick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
+    saveTab, projectChanged, checkProject, saved, background, onDoc, tick, recTick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
     _doSwitch: doSwitch,
   };
 }

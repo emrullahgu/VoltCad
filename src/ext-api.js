@@ -71,10 +71,17 @@ export function extContent(o) {
 }
 /** Pencere açılırken kendiliğinden kaydediyorsa: fn'in doldurduğu, daha önce olmayan ya da hâlâ başlangıçtaki veri başlangıç sayılır. fn kullanıcı değeri yazmaz. */
 export function extOpen(keys, fn) {
-  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k))), r = fn();
-  for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
-  return r;
+  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k)));
+  opening++;
+  try {
+    const r = fn();
+    for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
+    return r;
+  } finally { if (!--opening && openSaved) { openSaved = false; registry.fileTabs?.projectChanged?.(); } }
 }
+let opening = 0, openSaved = false;
+/** Pencere açılırken proje kaydedildi (STRING örnek kaydı kataloğa ekler): değişiklik mi, içerik başlangıç olarak işaretlenince bakılır (src/tabs/manager.js) */
+export const extOpening = () => opening > 0 && (openSaved = true);
 function noteDefault(o) {
   if (!o || typeof o !== 'object') return;
   const n = projSaves;

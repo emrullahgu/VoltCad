@@ -510,7 +510,7 @@ export class CadDocument {
   undo() {
     // bağlı adım (src/multicommit.js) dıştaki geri almanın içinden geri alınır: yan durumu yalnız dıştaki bağlar. İç çağrı yarıda kalan durumu yeni değişiklik sanıp adım açardı
     if (undoing) return this._undo(null);
-    undoing = true;
+    undoing = true; this.stepNote = null; // adım tam işlenemediyse kanca nedenini yazar (src/refsweep.js)
     try { return this._undo(EXT.sideState); } finally { undoing = false; }
   }
   _undo(sideState) {
@@ -525,7 +525,8 @@ export class CadDocument {
     this.undoBlocked = vetoOf(top);
     if (this.undoBlocked && this._undoSkip === top) {
       this.undoBlocked = null;
-      if (only(top)) { this.undoStack.pop(); top = this.undoStack.at(-1); this.undoBlocked = vetoOf(top); }
+      const drop = (o) => { o.ops?.forEach(drop); o.hooks?.skip?.(); };
+      if (only(top)) { drop(top); this.undoStack.pop(); top = this.undoStack.at(-1); this.undoBlocked = vetoOf(top); }
     }
     this._undoSkip = this.undoBlocked ? top : null;
     if (this.undoBlocked) return null;
@@ -544,6 +545,7 @@ export class CadDocument {
 
   redo() {
     const op = this.redoStack.pop();
+    this.stepNote = null;
     if (!op) return null;
     op.hooks?.before?.('redo');
     this._applyChanges(op.changes, 'after');

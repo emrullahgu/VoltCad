@@ -281,6 +281,7 @@ export function undoEnd(doc) {
 /** Adımdaki bütün değişiklikler (birleşik adımlar düzleştirilir) */
 export function* eachChange(op) {
   yield* op?.changes || [];
+  yield* op?.hooks?.also || []; // öteki sekmelerde kancayla uygulananlar (LAYDEL, LAYMRG)
   for (const o of op?.ops || []) yield* eachChange(o);
 }
 
