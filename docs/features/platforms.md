@@ -104,7 +104,9 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 | Kod imzası | Yok (SmartScreen uyarısı) | Ad-hoc (Gatekeeper uyarısı) | Gerekmez |
 | Otomatik güncelleme | Yok | Yok | Yok |
 
-Bu davranışlar gerçek Finder / masaüstü ortamında henüz denenmemiştir (geliştirme makinesi yalnız Windows).
+macOS davranışı henüz denenmemiştir. Linux paketleri (`.deb` ve AppImage) 28.12.2026'da Ubuntu 24.04 kapsayıcısında, sanal ekranda (X11) denendi: çizim, kaydetme ve açma, PDF, dosya kilidi, dış değişiklik, ikinci örnek, kurtarma. Gerçek masaüstünde (GNOME, KDE, Wayland), yazıcıda ve anahtarlıkta denenmedi; deneme Chromium korumalı alanı kapalıyken yapıldı.
+
+- **Linux kaydetme penceresi:** var olan bir dosya seçilirse üzerine yazmayı program sorar. Bazı masaüstlerinde sistem penceresi de sorabilir.
 
 - **Pencere simgesi:** `build/icon.png` paket içine (`app.asar`) alınır; Linux'ta pencere / görev çubuğu simgesi buradan gelir (masaüstü dosyasıyla eşleşmeyen doğrudan çalıştırılmış AppImage dahil).
 
