@@ -38,7 +38,7 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - Nokta isteminde `MTP` / `M2P`, `FROM`, `.x` `.y` `.xy` … süzgeçleri ve şeffaf komutlar (`'_ZOOM _E`, `'SETVAR …`, `'_OSNAP …`) betikte ve `(command …)` içinde de çalışır.
 - Bir betiğin bütün değişiklikleri tek geri alma adımıdır (`UNDO Mark` ve açık `UNDO Begin` grubu korunur). Betikten çağrılan LISP komutu hata verirse betik durur; `RESUME` sürdürür.
 - COPY, `COPYMODE` 1 iken tek kopyada biter (`Multiple` sürdürür).
-- `DELAY` (ms), `RSCRIPT` (yalnız betik içinde baştan başlatır), `RESUME` (Esc ya da hatadan sonra kaldığı yerden).
+- `DELAY` (ms), `RSCRIPT` (yalnız betik içinde baştan başlatır), `RESUME` (Esc ya da hatadan sonra kaldığı yerden). Betik yalnız askıya alındığı çizimde sürer: başka sekmede `RESUME` hiçbir şey yapmaz, hangi çizime geçileceğini yazar. O çizim kapatıldıysa ya da yeniden açıldıysa betik baştan çalıştırılır.
 
 ## DIESEL
 `(menucmd "M=$(…)")` ve makrolarda `$M=` ([palettes](palettes.md)): `+ - * / = < > != <= >= and or xor angtos edtime eq eval fix getenv getvar if index linelen nth rtos strlen substr upper`. Hata, sonucun içinde `$(ad)??`, `$(ad,??)` ya da `$?` olarak görünür. Ay ve gün adları İngilizcedir.

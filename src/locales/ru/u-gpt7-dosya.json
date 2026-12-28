@@ -1,0 +1,4 @@
+{
+  "Betik başka bir çizimde askıya alındı ({name}). Sürdürmek için o çizime geçin; çizim kapatıldıysa ya da yeniden açıldıysa betiği baştan çalıştırın.": "Сценарий приостановлен в другом чертеже ({name}). Чтобы продолжить, перейдите в этот чертёж; если он был закрыт или открыт заново, запустите сценарий с начала.",
+  "geçerli katman, renk ve yazı yüksekliği": "текущий слой, цвет и высота текста"
+}

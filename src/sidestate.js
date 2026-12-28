@@ -223,18 +223,22 @@ function quietly(model, fn) {
   if (base.has(model)) settleSide(doc);
   try { return fn(); } finally { acceptSide(doc); }
 }
-let timer = null, typing = null, waiting = null;
+let timer = null, typing = null, waiting = null, due = null;
 /**
  * Proje kaydedildi: değişiklik, onu yapan işin adımına ya da kendi adımına bağlanır. İş sürerken (kaydet, sonra commit) beklenir; her tuşta
  * kaydeden pencerede alan kapanana dek de beklenir: yazılan değer tuş başına değil bir adımdır, pencerenin kendi adımı varsa (panelkeys.js fieldEdits) odur.
  */
 function projectSettle(getDoc) {
   clearTimeout(timer);
-  timer = setTimeout(() => { if (typing?.isConnected) waiting = getDoc; else { waiting = null; settleSide(getDoc()); } }, 0);
+  due = getDoc;
+  timer = setTimeout(() => { due = null; if (typing?.isConnected) waiting = getDoc; else { waiting = null; settleSide(getDoc()); } }, 0);
 }
 /** Alan yazılıyor mu: input → yazılıyor; change, Enter (komut satırı change vermez) ya da odak kaybı → bitti (yakalama aşamasında; ertelenen iş alanın kendi işleyicilerinden sonra çalışır) */
 export function watchTyping(root = globalThis.document) {
-  root?.addEventListener?.('input', (e) => { typing = e.target; }, true);
+  root?.addEventListener?.('input', (e) => {
+    if (due && !typing?.isConnected) { const doc = due(); clearTimeout(timer); due = null; settleSide(doc); } // "+ Devre"den hemen sonra yazılan alan: ekleme kendi adımında kalır, alanın adımına karışmaz
+    typing = e.target;
+  }, true);
   for (const k of ['change', 'focusout', 'keydown']) root?.addEventListener?.(k, (e) => { if (k === 'keydown' && e.key !== 'Enter') return; typing = null; if (waiting) projectSettle(waiting); }, true);
 }
 /** Süren komut bu belgede adım açtı mı (src/cmdundo.js) */
