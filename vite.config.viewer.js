@@ -22,14 +22,14 @@ import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
 import { viewerLocales } from './tools/viewer-locales.mjs';
-import { rewriteExtGlob, dropElReport, dropPanelUi, orphanWorkers, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
+import { rewriteExtGlob, dropElReport, dropPanelUi, viewerImports, lateViolations, startupChunks, orphanWorkers, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, removeGlobalFallback, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
 import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
 import { LICENSE_FILE, NOTICES_FILE } from './src/viewer/dialogs.js';
 import { thirdPartyNotices } from './tools/viewer-notices.mjs';
 
-const MAIN = path.resolve('src/main.js').replace(/\\/g, '/');
+const ROOT = path.resolve('.').replace(/\\/g, '/') + '/', MAIN = ROOT + 'src/main.js';
 
 /** new Function kullanan WASM yapıştırıcıları (libredwg, planegcs) CSP'ye uygun kapanışlara çevrilir; işçilerde de çalışır. */
 export function noEvalPlugin() {
@@ -64,9 +64,10 @@ function noSolver() {
   };
 }
 
-/** Derlemedeki kaynak değişiklikleri (dil süzgeci de aynısını görür): eklenti glob'u, elektrik hesap raporu, pano ve metraj pencereleri. */
+/** Derlemedeki kaynak değişiklikleri (dil süzgeci de aynısını görür): eklenti glob'u, elektrik hesap raporu, pano ve metraj pencereleri, geç yüklenen / düşürülen içe aktarmalar. */
 export function viewerSource(code, file) {
-  return file === MAIN ? rewriteExtGlob(dropPanelUi(dropElReport(code))) : code;
+  const out = file === MAIN ? rewriteExtGlob(dropPanelUi(dropElReport(code))) : code;
+  return file.startsWith(ROOT) ? viewerImports(out, file.slice(ROOT.length)) : out;
 }
 
 /** Başvurulmayan işçi dosyaları çevrimdışı plandan ÖNCE silinir (ör. ışınırlık işçisi: hesap görüntüleyicide yok). */
@@ -122,6 +123,8 @@ export function viewerPlugin({ env = process.env } = {}) {
         for (const o of Object.values(bundle)) if (o.type === 'chunk') ids.push(...(o.moduleIds || Object.keys(o.modules || {})));
         const bad = bundleViolations(ids);
         if (bad.length) this.error(`web görüntüleyici paketine dışlanan eklenti girdi: ${bad.join(', ')} (src/viewer/manifest.js)`);
+        const early = lateViolations(bundle);
+        if (early.length) this.error(`web görüntüleyici: geç yüklenmesi gereken modül ilk yüklemeye girdi: ${early.join(', ')} (src/viewer/manifest.js VIEWER_LATE_MODULES)`);
         for (const [name, o] of Object.entries(bundle)) {
           if (!/\.m?js$/.test(name)) continue;
           const cg = codegenViolations(o.type === 'chunk' ? o.code : String(o.source));
@@ -166,6 +169,6 @@ export default defineConfig(({ mode }) => {
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
     plugins: [noSolver(), noEvalPlugin(), pdfWasm(), viewerPlugin({ env }), noOrphanWorkers(),
       viewerLocales({ entries: ['src/viewer/boot.js', 'viewer.html'], transform: viewerSource }),
-      serviceWorker({ skipPublic: isExcludedPublic, viewer: true }), preloadMain()],
+      serviceWorker({ skipPublic: isExcludedPublic, viewer: true, startup: startupChunks }), preloadMain()],
   };
 });

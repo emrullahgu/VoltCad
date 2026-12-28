@@ -9,7 +9,7 @@
 import { registerCommand, registerTool, registerSysvar, getSysvar, setSysvar, registerToolOption, registerRingFinder, registerLispInstaller, registry, getHost } from '../ext-api.js';
 import { normalizeGapTol, parseGapTolOption, pickRegion, HPGAPTOL_MAX } from '../gaptol.js';
 import { pickRoomRegion } from '../roomboundary.js';
-import { sym, LispError } from '../lisp.js';
+import { sym, LispError } from '../lispbase.js';
 import { sysvarListText, isPattern } from '../sysvars.js';
 import { t, tn, numLocale } from '../i18n.js';
 

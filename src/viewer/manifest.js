@@ -214,6 +214,102 @@ export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
   return src.slice(0, first) + repl + src.slice(first + EXT_GLOB_SOURCE.length);
 }
 
+/**
+ * Görüntüleyicinin ilk yüklemesine girmeyen içe aktarmalar: kaynak dosya → { içe aktarma yolu: karşılığı }. Kaynak dosyalar
+ * değişmez, tam program etkilenmez; satır bulunamazsa derleme durur (viewerImports).
+ *   to:   aynı adları veren geç yükleyici modül (ilk kullanımda iner: src/viewer/late*.js)
+ *   drop: yalnız görüntüleyicide yasak komutların kullandığı modül; adları, çağrılınca hata veren işlevlere döner (sessiz
+ *         kalmaz). Değer verilen adlar açılışta gerçekten çağrılır; değer zararsız karşılıktır.
+ * Dosyaya özgü içe aktarmayı (import('…')) düşürmek için yolun başına 'import:' yazılır.
+ */
+const DROP = Object.freeze({ drop: Object.freeze({}) });
+export const VIEWER_IMPORTS = Object.freeze({
+  'src/main.js': {
+    './lisp.js': { to: './viewer/latelisp.js' }, './cmdengine.js': { to: './viewer/latelisp.js' }, './dcl.js': { to: './viewer/latelisp.js' },
+    './lisp-samples.js': { to: './viewer/latelisp.js' },
+    './dxfwriter.js': DROP, './dxf2004.js': DROP, './boq.js': DROP, './autocircuit.js': DROP, 'import:./docx.js': DROP,
+    './ui/calc-panel.js': { drop: { renderCalc: '() => {}' } }, // gizli hesap sekmesi kayıtlı bir panel düzeninden etkinleşebilir
+    './panel.js': { drop: { newPanel: "() => ({ name: 'TP-1', circuits: [], feeder: {} })" } }, // açılışta boş pano projesi kurulur
+  },
+  'src/ext/compare.js': { '../compare.js': { to: '../viewer/latecompare.js' }, '../boqcost.js': { to: '../viewer/latecompare.js' }, '../comparereport.js': { to: '../viewer/latecompare.js' } },
+  'src/ext/lossreport.js': { '../dxf/patchwriter.js': { to: '../viewer/latepatch.js' } },
+  'src/ext/dxfpatch.js': { '../dxf/patchwriter.js': { to: '../viewer/latepatch.js' } },
+  'src/savedrawing.js': { './dxf/patchwriter.js': { to: './viewer/latepatch.js' }, 'import:./copypaths.js': DROP }, // kaydetme kapalı
+  'src/ext/layouts.js': { '../dxf2004.js': DROP }, // paftayı şablona kaydet
+  'src/ext/blocks.js': { '../block/wblock.js': DROP, '../block/purge.js': DROP, '../block/audit.js': DROP },
+  'src/ext/blockcmds.js': { '../block/purge.js': DROP },
+  'src/ext/blockedit.js': { '../block/wblock.js': DROP, '../autocircuit.js': DROP },
+  'src/ext/mleaderui.js': { '../standards.js': DROP, 'import:../text/editorui.js': DROP, 'import:../text/editoropts.js': DROP },
+  'src/ext/vplayer.js': { '../standards.js': DROP },
+  'src/commands/express2.js': { '../trimmodes.js': DROP },
+  'src/ext/annot.js': { '../rules.js': { drop: { registerPack: '() => {}', getPack: '() => null' } } }, // kural denetimi pakette yok
+  'src/ext/sweeptray.js': { '../rules/tray3d.js': { drop: { registerTray3dPack: '() => {}', TRAY3D_PACK: 'null' } } },
+  'src/workspace/store.js': { '../ui/menu/model.js': { drop: { ribbonPrefs: "(r) => ({ rib: 'full', last: 'full', tab: 'home', hiddenTabs: [], hiddenPanels: [], ...r })" } } }, // şerit yok
+});
+
+/**
+ * VIEWER_IMPORTS satırlarını uygular. Her satır kaynakta tam bir kez bulunmalıdır.
+ * @param {string} code @param {string} file 'src/…' yolu
+ */
+export function viewerImports(code, file, table = VIEWER_IMPORTS) {
+  let out = String(code ?? '');
+  for (const [key, how] of Object.entries(table[file] || {})) {
+    const dyn = key.startsWith('import:'), spec = dyn ? key.slice(7) : key, base = spec.split('/').pop();
+    const q = spec.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+    const re = new RegExp(dyn ? `\\bimport\\('${q}'\\)` : `^import \\{([^{}]*)\\} from '${q}';`, 'gm');
+    if ((out.match(re) || []).length !== 1) throw new Error(`web görüntüleyici: ${file} içindeki '${spec}' içe aktarması bulunamadı (src/viewer/manifest.js VIEWER_IMPORTS)`);
+    out = out.replace(re, (all, names) => {
+      if (how.to) return `import {${names}} from '${how.to}';`;
+      if (dyn) return `Promise.reject(new Error('${base} yok'))`;
+      const local = names.split(',').map((s) => s.trim()).filter(Boolean).map((s) => s.split(/\s+as\s+/));
+      for (const k of Object.keys(how.drop)) if (!local.some(([n]) => n === k)) throw new Error(`web görüntüleyici: ${file} '${spec}' içinden ${k} almıyor; bulunamadı`);
+      return 'const ' + local.map(([n, as = n]) => `${as} = ${how.drop[n] ?? `() => { throw new Error('${base} yok'); }`}`).join(', ') + ';';
+    });
+  }
+  return out;
+}
+
+/**
+ * İlk yüklemeye girmemesi gereken kaynak modüller (src/ altındaki yol). Açılıştan erişilen bir parçada bulunurlarsa derleme durur.
+ * Yeni bir modül eklemek serbest; buradan silmek ilk yüklemeyi büyütür.
+ */
+export const VIEWER_LATE_MODULES = Object.freeze([
+  // LISP ve komut motoru: komut satırına "(…)" yazılınca
+  'lisp.js', 'lispent.js', 'lispext.js', 'lispfmt.js', 'lisp-samples.js', 'cmdengine.js', 'cmdscript.js', 'cmdscript2.js', 'cmdscript3.js', 'dcl.js',
+  // karşılaştırma ve onun çektiği pano / metraj hesabı: KARŞILAŞTIR komutunda
+  'compare.js', 'comparereport.js', 'boqcost.js', 'boq.js', 'panel.js', 'autocircuit.js',
+  // DXF / Word yazıcıları: yazma yok, yama yazıcısı DOSYARAPORU'nda
+  'dxf/patchwriter.js', 'dxf/x2write.js', 'dxf2004.js', 'dxfwriter.js', 'dxf-template.js', 'docx.js', 'block/wblock.js', 'copypaths.js',
+  // düzenleme araçları, çizim denetimi, kural paketleri, menü tanımları, yazı düzenleyici
+  'hygiene.js', 'standards.js', 'trimmodes.js', 'block/purge.js', 'block/audit.js', 'rules.js', 'rules/tray3d.js', 'ui/calc-panel.js',
+  'ui/menu/model.js', 'ui/menu/spec.js', 'text/editorui.js',
+  // 3B görünüm ve katı hesabı
+  'view3d.js', 'hlr.js',
+]);
+
+/**
+ * Açılışta statik olarak yüklenen parçalar: giriş parçaları ve boot.js'in beklediği app.js / main.js, içe aktardıklarıyla.
+ * @param {Record<string, {type: string, isEntry?: boolean, imports?: string[], moduleIds?: string[]}>} bundle
+ * @returns {Set<string>} dosya adları
+ */
+export function startupChunks(bundle) {
+  const seen = new Set();
+  const visit = (f) => { const o = bundle[f]; if (!o || o.type !== 'chunk' || seen.has(f)) return; seen.add(f); (o.imports || []).forEach(visit); };
+  for (const [f, o] of Object.entries(bundle)) {
+    if (o.type === 'chunk' && (o.isEntry || (o.moduleIds || []).some((id) => /\/src\/(?:main|viewer\/app)\.js$/.test(String(id).replace(/\\/g, '/'))))) visit(f);
+  }
+  return seen;
+}
+/** İlk yüklemeye geri dönmüş geç modüller (boş: ihlal yok) */
+export function lateViolations(bundle, late = VIEWER_LATE_MODULES) {
+  const set = new Set(late), out = new Set();
+  for (const f of startupChunks(bundle)) for (const id of bundle[f].moduleIds || []) {
+    const rel = /^(?!.*\/node_modules\/).*\/src\/(.+)$/.exec(String(id).replace(/\\/g, '/').replace(/[?#].*$/, ''))?.[1];
+    if (set.has(rel)) out.add(rel);
+  }
+  return [...out].sort();
+}
+
 /** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */
 export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js';";
 

@@ -97,8 +97,22 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
      (`VIEWER_EXCLUDED_PUBLIC`): görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir.
    Kısıt çözücüsü (PlaneGCS), elektrik hesap raporu (yasak `RAPOR` komutu), pano ve metraj pencereleri (yasak `PANO`, `METRAJ`), yasak olan kural denetimi (`KURALDENETIM`, MESAJLAR) ile hesap kuralı paketleri, 3B katı oluşturma komutları ve hiçbir
    parçanın başvurmadığı işçi dosyaları da pakete girmez. PWA çekirdeği 5 MB'ın altındadır (ham). 3B görünümün çizim motoru ayrı gruptadır: ilk 3B kullanımında ya da *Çevrimdışı kullanım* penceresinden iner. İlk ziyaret için
-   çekirdek ve en büyük dil kataloğu toplamı yaklaşık 1,9 MB (gzip). DWG/DXF işçisi ve WASM (8,4 MB ham),
+   çekirdek ve en büyük dil kataloğu toplamı yaklaşık 2,0 MB (gzip). DWG/DXF işçisi ve WASM (8,4 MB ham),
    pdf.js ve dil katalogları ilk kullanımda iner. Ölçüm `pwa-plan.json` dosyasındadır.
+
+   **İlk yüklemeyi küçük tutan tablo** (`src/viewer/manifest.js` `VIEWER_IMPORTS`). Kaynak dosyalar ve tam program değişmez; derleme şu
+   içe aktarmaları değiştirir, satır bulunamazsa durur:
+   - *geç yüklenen* (`to`): LISP yorumlayıcısı ve komut motoru (komut satırına ilk `(…)` ifadesi, paletteki betik), çizim karşılaştırma
+     (`KARŞILAŞTIR`, `-KARŞILAŞTIR`), DXF yama yazıcısı (yalnız `DOSYARAPORU`). Vekil modüller: `src/viewer/latelisp.js`, `latecompare.js`,
+     `latepatch.js`; komut bekleyişi `late.js`;
+   - *düşürülen* (`drop`): yalnız yasak komutların kullandığı DXF / Word yazıcıları, blok temizleme ve denetim, kural paketleri, kırpma
+     yardımcıları, menü tanımları, yazı düzenleyicisi. Adları, çağrılınca modülü söyleyen hata verir.
+
+   Bu parçalar `ek` önbellek grubundadır (*Ek araçlar*): komutla iner, ilk çizim açıldıktan sonra da çevrimdışı kullanım için arka planda
+   saklanır. İndirilemezse ileti çıkar, komut yeniden verilince yeniden denenir; beklerken Esc LISP ifadesini iptal eder, başlatılmış başka
+   bir aracı geç gelen komut kesmez. `VIEWER_LATE_MODULES` listesindeki bir modül yeniden ilk yüklemeye girerse derleme durur; zinciri
+   `tests/web-viewer-ilkyukleme.test.js` yazar. Yeni bir eklenti yalnız bir sabit için büyük bir modül istiyorsa sabiti küçük bir modüle
+   taşıyın (`src/lispbase.js`, `src/xrefflag.js` gibi).
 
    Pakette kalan yeni birimler (açma / görünüm / çıktı için gerekli): `plot.js` (pafta sayfa ayarı ve yazdırılmayan katman
    bilgisi), `plotstyles.js` (CTB renkleri), `dimstyle.js`, `blocks.js` (iç içe blok koruması), `shxfonts.js`, `tesslimit.js`
@@ -248,6 +262,9 @@ analitik aracına aktarmayın.
 
 `tests/web-viewer-build.test.js`: gerçek Vite derlemesi (geçici klasöre): `index.html` ve CSP, dışlanan modüller, kod
 üretimi, lisans dosyaları, sürüm / kaynak bağlantısı, yayın derlemesinin yer tutucuda durması.
+
+`tests/web-viewer-ilkyukleme.test.js`: ilk yüklemeye girmemesi gereken modüller, içe aktarma tablosu, geç yükleme (hata, yeniden deneme, beklerken
+ikinci komut, Esc), önbellek grubu.
 
 `tests/web-viewer-mobil.test.js`: DWG/DXF örnekleri, dosya açma, PDF sınırları, PDF ölçeği, parola ve hasarlı içerik, yazdırmada resim bekleme, katalog süzgeci, önbellek grupları, telefon düzeni ve pafta baskısı.
 
