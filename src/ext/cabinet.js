@@ -16,7 +16,7 @@ import {
 import { computeProject, computePanel, panelStatus, panelEntities, riserEntities } from '../panel.js';
 import { scheduleDrift, driftFor, driftNote } from '../autocircuit.js';
 import { unitToMeter } from '../calc.js';
-import { stalePlaced, unmarkedPlaced, panelMark, riserMark, driftKeys, PLACED } from '../panelmark.js';
+import { stalePlaced, unmarkedPlaced, panelMark, riserMark, driftKeys, PLACED, PLACED_FLAG, FRONT, frontMark, frontMarkOf, parseFront } from '../panelmark.js';
 import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
@@ -24,7 +24,7 @@ import { lossExtras } from '../cabinet/checks.js';
 import { schemForPanel, schemConsistency, doorPlacements, SCHEM_CODES, schemClause } from '../cabinet/schemdev.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
-import { t, N_, tOut, tc, tcOut } from '../i18n.js';
+import { t, N_, tOut, tc, tcOut, withOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { toOut, clauseOut } from '../i18nout.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı sözlükleri prototipsiz
@@ -155,7 +155,7 @@ try {
       code, scope: 'panel', severity: C.severity, title: C.title, clause: schemClause(), fix: C.fix, fixCmd: C.fixCmd,
       check: (x, ctx) => { const l = run(x, ctx).filter((f) => f.code === code); return l.length ? l.map((f, i) => ({ message: f.message, severity: f.severity, ...(i ? { key: `#${i + 1}` } : {}) })) : null; },
     })).concat({
-      code: 'PANO.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki tek hat, cetvel ya da kolon şeması eski'), clause: schemClause(),
+      code: 'PANO.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski'), clause: schemClause(),
       fix: t('SEMAGUNCELLE ile yerinde yenileyin'), fixCmd: 'SEMAGUNCELLE',
       check: (_, ctx) => [
         ...stalePlaced(ctx.doc, (m) => PLACED[m.kind].now(ctx, m.name)).map((x) => ({
@@ -168,6 +168,13 @@ try {
         ...unmarkedPlaced(ctx.doc).filter((x) => x.kind === 'tek' || x.kind === 'kolon').map((x) => ({
           severity: 'unchecked', key: `eski|${x.kind}|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] },
           message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: x.text || (x.kind === 'tek' ? t('tek hat ve cetvel') : t('Kolon şeması')) }), fix: t('Çizimi silip PANO penceresinden yeniden yerleştirin'), fixCmd: 'PANO',
+        })),
+        ...FRONT.stale(ctx).map((x) => ({
+          key: `gorunus|${x.block}`, refs: { uids: x.uid ? [x.uid] : [] }, ...(x.why === 'old' ? { severity: 'unchecked' } : {}),
+          message: x.why === 'gone' ? t('{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)', { panel: x.name || x.block })
+            : x.why === 'old' ? t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: t('{name}: pano ön görünüşü', { name: x.name }) })
+              : t('{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş', { panel: x.name }),
+          ...(x.why ? { fix: t('Görünüşü silip PANOGORUNUS ile yeniden yerleştirin'), fixCmd: 'PANOGORUNUS' } : {}),
         })),
       ],
     }),
@@ -362,14 +369,48 @@ function blockOwner(doc, n) {
   for (const it of doc.items?.values?.() || []) { const e = it?.e; if (e?.type === 'INSERT' && e.name === n && typeof e.cabinetPanel === 'string') return e.cabinetPanel; }
   return null;
 }
+/** Ön görünüşün içerik özeti: çizilen yazı ve ölçüler, belge dilinden ve çizim biriminden bağımsız */
+const frontSig = (pn, res, n) => frontMark(pn.name, withOutLang('tr', () => JSON.stringify(frontViewEntities(analyzeFor({ ...pn, iec61439: { ...pn.iec61439 } }, res, cabinetOf(pn, false) || normalizeCabinet({}), schemOf(pn))).entities.map((e) => [e.type, e.text ?? '', e.layer, ...[e.startPoint, e.endPoint, ...(e.vertices || [])].filter(Boolean).flatMap((p) => [Math.round(p.x * 10) / 10 + 0, Math.round(p.y * 10) / 10 + 0])]))), n);
+/** Yazıda pano adı ayrı bir sözcük olarak geçiyor mu (başlıkta adın yeri belge diline göre değişir: "TP-1: …", "VISTA FRONTAL TP-1") */
+const hasName = (s, name) => ` ${s} `.replaceAll(': ', ' ').includes(` ${name} `);
+/** Çizimde (model ya da pafta) duran ve güncel olmayan ön görünüşler: {name, block, uid, why: '' eski | 'gone' panosu yok | 'old' işaretsiz} */
+FRONT.stale = (ctx) => {
+  const doc = ctx.doc, out = [], seen = new Map(), list = ctx.list();
+  for (const { e } of ctx.entities()) if (e?.type === 'INSERT' && (typeof e.cabinetPanel === 'string' || String(e.name).startsWith(BLOCK_PREFIX))) { const v = seen.get(e.name); if (!v) seen.set(e.name, e); else if (typeof v.cabinetPanel !== 'string' && typeof e.cabinetPanel === 'string') seen.set(e.name, e); }
+  for (const [n, e] of seen) {
+    const b = doc.blocks.get(n), m = frontMarkOf(b, e), name = b?.cabinetPanel ?? e.cabinetPanel ?? '', x = { kind: 'gorunus', name, block: n, uid: e.uid || '', n: m?.n };
+    if (!b) continue;
+    if (!m && !name) { if ((b.entities || []).some((q) => q.layer === LAYERS.legend)) out.push({ ...x, name: n, why: 'old' }); continue; } // sahibi dosyada taşınmamış (DXF R12): güncelliği bilinemez; lejantı da yoksa ön görünüş bloğu değildir
+    const pn = list.find((p) => p.name === name), res = ctx.panels()?.get(name);
+    if (!pn) out.push({ ...x, why: 'gone' });
+    else if (!m) { const s = (b.entities || []).filter((q) => q.type === 'TEXT').map((q) => String(q.text)); out.push({ ...x, why: s.length && !s.some((q) => hasName(q, name)) ? '' : 'old', unmarked: true }); } // eski sürüm: yalnız başlıktaki ad karşılaştırılabilir
+    else if (frontSig(pn, res || panelResult(pn), m.n) !== m.mark) out.push({ ...x, why: '' });
+  }
+  return out;
+};
+/** Eskiyen ön görünüşlerin blok tanımını yeniler; çizime yazmaz: hooks (undo / redo) çağıranın geri alma adımına bağlanır */
+FRONT.renew = (ctx, views) => {
+  const doc = ctx.doc, done = [], left = [], steps = [];
+  for (const x of views) {
+    const b = doc.blocks.get(x.block), pn = ctx.list().find((p) => p.name === x.name);
+    if (x.why || !pn) { left.push({ ...x, why: x.why || 'gone' }); continue; }
+    if (x.unmarked) { left.push({ ...x, why: 'old' }); continue; }
+    if (x.n !== b.entities.length) { left.push({ ...x, why: 'edited' }); continue; } // BEDIT ile nesne eklenmiş / silinmiş: kaybolmasın
+    try { steps.push([b, frontBlock(doc, pn, x.block).blk]); done.push(x); } catch (err) { left.push({ ...x, why: 'error', msg: err.message }); }
+  }
+  const put = (i) => { for (const s of steps) doc.blocks.set(s[0].name, s[i]); rebuildBlockRefs(doc, steps.map((s) => s[0].name)); };
+  return { done, left, hooks: steps.length ? { undo: () => put(0), redo: () => put(1) } : null };
+};
+function frontBlock(doc, pn, name) {
+  const A = analyzeFor(pn), { entities } = frontViewEntities(A, { k: kOf() }), title = entities.find((e) => e.type === 'TEXT' && e.layer === LAYERS.legend);
+  if (title) title[PLACED_FLAG] = frontSig(pn, panelResult(pn), entities.length);
+  return { A, blk: { ...(doc.blocks.get(name)?.uid ? { uid: doc.blocks.get(name).uid } : {}), name, basePoint: { x: 0, y: 0, z: 0 }, entities, cabinetPanel: pn.name } };
+}
 export function placeFrontView(doc, pn, at = [0, 0], { insert = true } = {}) {
-  const A = analyzeFor(pn);
-  const k = kOf();
-  const { entities } = frontViewEntities(A, { k });
   for (const [key, L] of Object.entries(LAYERS)) if (!doc.layers.has(L)) doc.addLayer(L, LAYER_COLORS[key]);
   const name = frontBlockName(pn.name, (n) => blockOwner(doc, n));
   const old = doc.blocks.get(name) || null;
-  const blk = { name, basePoint: { x: 0, y: 0, z: 0 }, entities, cabinetPanel: pn.name };
+  const { A, blk } = frontBlock(doc, pn, name);
   doc.blocks.set(name, blk);
   const hooks = old
     ? { undo: () => { doc.blocks.set(name, old); rebuildBlockRefs(doc, [name]); }, redo: () => { doc.blocks.set(name, blk); rebuildBlockRefs(doc, [name]); } }
@@ -415,6 +456,13 @@ registerXdataField({
   key: XKEY, label: t('Pano yerleşimi'),
   get: (e) => (e?.type === 'INSERT' && typeof e.cabinetPanel === 'string' ? e.cabinetPanel : ''),
   set: (e, v) => { if (typeof v === 'string' && v.trim()) e.cabinetPanel = v.trim(); },
+});
+
+// görünüşün hangi içerikle çizildiği (src/panelmark.js frontMark): blok nesnelerinin XDATA'sı geri okunmadığından INSERT'te taşınır
+registerXdataField({
+  key: '_cabCiz', label: t('Pano yerleşimi'),
+  get: (e, doc) => (e?.type === 'INSERT' && typeof e.cabinetPanel === 'string' ? frontMarkOf(doc?.blocks?.get(e.name), e)?.mark || '' : ''),
+  set: (e, v) => { if (e?.type === 'INSERT' && parseFront(v)) e._cabCiz = v; },
 });
 
 // ---------------- Elektrik hesap raporu ----------------

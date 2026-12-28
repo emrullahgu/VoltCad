@@ -84,6 +84,8 @@ Sistem değişkeni:
 - UID yoksa nesne kimlikleri,
 - kuralın verdiği ek anahtar.
 
+Pano adıyla tanınır; panonun iç kimliği (`pn.uid`, PANOYERLESIM açılınca verilir) bulgu kimliğine girmez. rc.7 ve öncesinde giriyordu: o sürümde yok sayılan bulgu eski kimliğiyle de tanınır (`oldId`).
+
 Devre satırlarının UID'si yoktur. Aynı panoda devre numarası yinelenen ya da boş olan satırlarda ikinci ve sonraki satırlar sıra anahtarı alır (`#2`, `#3`…). Böylece her satırın bulgusu ayrı listelenir; ilk satırın kimliği değişmez.
 
 Aynı sorun yeniden denetlendiğinde aynı kimliği alır. Yok sayma listesi bu kimlikle tutulur.

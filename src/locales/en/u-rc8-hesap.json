@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: {alan} typed by hand was kept ({elle}; in the drawing {cizim})",
+  "ve {n} değer daha": "and {n} more values",
+  "Cetveli çizimden güncelle": "Update schedule from drawing",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "These values in the schedule do not come from the drawing and will change to the drawing values: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "While a kept value differs from the drawing, the overall result of the panel is \"could not be checked\".",
+  "Elle yazılanı koru": "Keep typed values",
+  "Çizimdekini al": "Use drawing values",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "Single-line diagram, schedule, riser diagram or panel front view in the drawing is out of date",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: the panelboard of the front view in the drawing is not in the project (deleted or renamed)",
+  "{name}: pano ön görünüşü": "{name}: panel front view",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: the panel front view in the drawing is out of date; the panel name, devices or layout changed later",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "Delete the view and place it again with PANOGORUNUS",
+  "pano ön görünüşü": "panel front view",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "the block was edited by hand; delete it and place it again",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "Same transfer as \"Update from drawing\" in the panel schedule for the affected panels (P = ΣGUC, L = route); asks first if a typed value would change; can be undone",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "Added to the line lengths taken from the drawing; the L values are renewed when you press \"Update from drawing\". An L typed by hand does not change without asking.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "Transfers powers (ΣGUC) from symbols assigned with the DEVRE command and lengths from the circuit routes into the schedule; asks first if a typed P or L would change",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "Panel name updated on {n} drawing objects (symbols, routes, labels). Single-line diagrams, schedules, riser diagrams and front views placed earlier keep the old name; redraw them in place with SEMAGUNCELLE."
+}

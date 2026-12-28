@@ -2,7 +2,7 @@
 // Saf mantık: src/panelmark.js · Türleri kaydeden: cabinet.js (tek hat + cetvel, kolon), mvprot.js (KORUMA), pvelec.js (GESSLD) · Belge: docs/features/pano-tutarlilik.md
 import { registry, registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { registerPack, listPacks, evaluate, createContext } from '../rules.js';
-import { PLACED, stalePlaced, unmarkedPlaced, redrawPlaced } from '../panelmark.js';
+import { PLACED, FRONT, stalePlaced, unmarkedPlaced, redrawPlaced } from '../panelmark.js';
 import { transformEntity } from '../document.js';
 import { rotate, translate, mul } from '../geometry.js';
 import { projectElecItems } from '../rules/pv-protection.js';
@@ -58,12 +58,12 @@ registry.staleDrawing = () => {
 };
 
 // ---------------- SEMAGUNCELLE ----------------
-const KIND = { tek: N_('tek hat ve cetvel'), kolon: N_('kolon şeması'), koruma: N_('KORUMA grafiği'), ges: N_('FV tek hat şeması') };
+const KIND = { tek: N_('tek hat ve cetvel'), kolon: N_('kolon şeması'), koruma: N_('KORUMA grafiği'), ges: N_('FV tek hat şeması'), gorunus: N_('pano ön görünüşü') };
 const WHY = {
   gone: N_('kaynağı projede yok'), old: N_('eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin'), locked: N_('kilitli katman'),
-  moved: N_('çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin'), error: N_('hesaplanamadı'),
+  moved: N_('çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin'), error: N_('hesaplanamadı'), edited: N_('blok elle değiştirilmiş; silip yeniden yerleştirin'),
 };
-const nameOf = (x) => x.text || (x.kind === 'tek' && x.name ? `${x.name}: ${t(KIND.tek)}` : t(KIND[x.kind]));
+const nameOf = (x) => x.text || ((x.kind === 'tek' || x.kind === 'gorunus') && x.name ? `${x.name}: ${t(KIND[x.kind])}` : t(KIND[x.kind]));
 
 /** Eskiyen bütün şemaları yerinde, tek geri alma adımıyla yeniden çizer → {done, left} */
 export function refreshPlaced() {
@@ -72,7 +72,15 @@ export function refreshPlaced() {
   const ctx = createContext({ doc, project: H.project?.() || { list: [] } });
   const list = stalePlaced(doc, nowOf(ctx), Object.keys(PLACED));
   const r = redrawPlaced(doc, list, ctx, (e, a, [x, y]) => transformEntity(e, mul(translate(x, y), mul(rotate(a), translate(-x, -y)))));
-  if (r.done.length) { doc.addEntities(t('Şemaları güncelle'), r.ents, r.gone); H.renderLayers?.(); H.editor?.sel?.clear?.(); H.editor?.selectionChanged?.(); }
+  const g = FRONT.renew ? FRONT.renew(ctx, FRONT.stale(ctx)) : { done: [], left: [], hooks: null };
+  r.done.push(...g.done); r.left.push(...g.left);
+  if (g.hooks) g.hooks.redo();
+  if (r.ents.length || r.gone.length) {
+    doc.addEntities(t('Şemaları güncelle'), r.ents, r.gone);
+    const op = doc.undoStack?.at(-1), prev = op?.hooks; // görünüşlerin blok tanımı aynı geri alma adımındadır
+    if (g.hooks && op) op.hooks = { ...prev, undo: () => { prev?.undo?.(); g.hooks.undo(); }, redo: () => { g.hooks.redo(); prev?.redo?.(); } };
+  } else if (g.hooks) doc.commit(t('Şemaları güncelle'), [], g.hooks);
+  if (r.done.length) { H.renderLayers?.(); H.editor?.sel?.clear?.(); H.editor?.selectionChanged?.(); }
   const left = [...r.left, ...unmarkedPlaced(doc).filter((x) => !(x.kind === 'ges' && x.name && PLACED.ges.now(ctx, x.name) === `ges|00|${x.name}`)).map((x) => ({ ...x, why: 'old' }))]; // izli FV şeması yazılarından güncel bulunduysa söylenecek bir şey yok
   H.app.message([
     r.done.length ? tn('{n} şema yerinde yenilendi: {list}. Geri almak için U.', r.done.length, { list: r.done.map(nameOf).join(', ') }) : left.length ? '' : t('Yenilenecek şema yok: çizimdekiler güncel.'),

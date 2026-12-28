@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: введённое вручную {alan} сохранено ({elle}; на чертеже {cizim})",
+  "ve {n} değer daha": "и ещё значений: {n}",
+  "Cetveli çizimden güncelle": "Обновить таблицу щита по чертежу",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "Эти значения таблицы взяты не из чертежа и будут заменены значениями с чертежа: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "Пока сохранённое значение отличается от чертежа, общий результат щита — «проверить нельзя».",
+  "Elle yazılanı koru": "Сохранить введённые",
+  "Çizimdekini al": "Взять с чертежа",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "Однолинейная схема, таблица щита, схема стояков или вид спереди щита на чертеже устарели",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: щита, показанного на виде спереди, нет в проекте (удалён или переименован)",
+  "{name}: pano ön görünüşü": "{name}: вид спереди щита",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: вид спереди щита на чертеже устарел; имя щита, аппараты или компоновка изменились позже",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "Удалите вид и вставьте его заново командой PANOGORUNUS",
+  "pano ön görünüşü": "вид спереди щита",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "блок изменён вручную; удалите и вставьте заново",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "Тот же перенос, что и «Обновить по чертежу» в таблице щита, для соответствующих щитов (P = ΣGUC, L = трасса); перед изменением введённого вручную значения будет запрос; можно отменить",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "Добавляется к длинам линий, взятым из чертежа; значения L обновляются кнопкой «Обновить по чертежу». L, введённая вручную, не меняется без запроса.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "Переносит в таблицу мощности (ΣGUC) из символов, назначенных командой DEVRE, и длины из трасс групп; перед изменением введённых вручную P или L спрашивает",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "Имя щита обновлено в объектах чертежа: {n} (символы, трассы, подписи). Ранее вставленные однолинейные схемы, таблицы, схемы стояков и виды спереди сохраняют старое имя; обновите их на месте командой SEMAGUNCELLE."
+}

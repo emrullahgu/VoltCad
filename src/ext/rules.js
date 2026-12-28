@@ -102,8 +102,7 @@ export function ignore(f, note = '') {
 export function unignore(f) {
   const H = getHost();
   const st = ignoreStore(H);
-  unignoreFinding(st, f.id);
-  saveProjectIgnore(H, f.id, null);
+  for (const id of [f.id, f.oldId]) if (id) { unignoreFinding(st, id); saveProjectIgnore(H, id, null); }
   ignoreVer++;
   if (f.state === 'ignored') f.state = 'open';
   sortFindings(R.findings); R.counts = countFindings(R.findings);

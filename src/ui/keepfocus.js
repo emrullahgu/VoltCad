@@ -30,3 +30,21 @@ export function keepFocus(box, sel = FOCUS) {
     if (el && el.tagName === kind && !el.disabled) el.focus({ preventScroll: true });
   };
 }
+
+/**
+ * Alan kapanınca (değişiklik) pencere büyüyüp basılan düğme farenin altından kayarsa tarayıcı "click" göndermez, ilk tıklama kaybolurdu.
+ * Fare yerinden oynamadan bırakıldıysa ve düğme bastıktan sonra yer değiştirdiyse düğmeye basılmış sayılır. Fareyi düğmenin dışına
+ * çekip bırakmak yine vazgeçmektir; yeniden çizilip kaldırılan düğmeye basılmaz.
+ */
+export function installSteadyClick(root) {
+  let p = null;
+  const top = (b) => { const r = b.getBoundingClientRect(); return [r.left, r.top]; };
+  root.addEventListener('pointerdown', (e) => { const b = e.button === 0 && e.isPrimary !== false ? e.target?.closest?.('button') : null; p = b ? { b, at: top(b), x: e.clientX, y: e.clientY } : null; }, true);
+  root.addEventListener('pointercancel', () => { p = null; }, true);
+  root.addEventListener('pointerup', (e) => {
+    const q = p; p = null;
+    if (!q || q.b.contains(e.target) || !q.b.isConnected || q.b.disabled || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 4) return;
+    const [x, y] = top(q.b);
+    if (Math.abs(x - q.at[0]) > 1 || Math.abs(y - q.at[1]) > 1) q.b.click();
+  }, true);
+}

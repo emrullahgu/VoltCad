@@ -46,8 +46,16 @@ export class DocxDoc extends PdfDoc {
   // --- akış ---
   space(mm) { this._flush(); this.gapNext = (this.gapNext || 0) + mm; }
   _gap() { const g = this.gapNext || 0; this.gapNext = 0; return g; }
-  heading(s, level = 1) { this._flush(); const g = this._gap(); if (g) this.body.push(this._p('', { after: g })); this.body.push(`<w:p><w:pPr><w:pStyle w:val="Heading${Math.min(3, Math.max(1, level))}"/>${this.rtl ? '<w:bidi/>' : ''}</w:pPr>${this._run(s)}</w:p>`); }
-  para(s, pt = 9.5, { bold = false, indent = 0, gap = 1.6, color = null } = {}) { this._flush(); this.body.push(this._p(this._run(s, { pt, bold, color }), { after: Math.max(0, gap), before: this._gap(), indent })); }
+  /** Son yazılan koyu paragraf başlık sayılmasın (ardından yine koyu satır ya da yeni bölüm geldi) */
+  _unkeep(pt) { const k = this._sub, i = this.body.length - 1; if (k?.i === i && k.pt <= pt) this.body[i] = this.body[i].replace('<w:keepNext/>', ''); }
+  heading(s, level = 1) { this._flush(); this._unkeep([0, 15, 12.5, 11][level] || 11); const g = this._gap(); if (g) this.body.push(this._p('', { after: g })); this.body.push(`<w:p><w:pPr><w:pStyle w:val="Heading${Math.min(3, Math.max(1, level))}"/>${this.rtl ? '<w:bidi/>' : ''}</w:pPr>${this._run(s)}</w:p>`); }
+  para(s, pt = 9.5, { bold = false, indent = 0, gap = 1.6, color = null } = {}) {
+    this._flush();
+    const sub = bold && !indent; // koyu, girintisiz paragraf alt başlıktır: ardından gelenle aynı sayfada kalır
+    if (sub) this._unkeep(pt);
+    this.body.push(this._p(this._run(s, { pt, bold, color }), { after: Math.max(0, gap), before: this._gap(), indent, keep: sub }));
+    if (sub) this._sub = { i: this.body.length - 1, pt };
+  }
   flow(s, y, pt, o = {}) { this.para(s, pt, o); }
   _cell(w, inner, { fill = null, borders = '' } = {}) { const f = hex(fill); return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${borders}${f ? `<w:shd w:val="clear" w:color="auto" w:fill="${f}"/>` : ''}</w:tcPr>${inner}</w:tc>`; }
   _table(ws, rows, border) {
@@ -56,13 +64,13 @@ export class DocxDoc extends PdfDoc {
   }
   kv(pairs, pt = 9.5, keyW = 62) {
     this._flush(); if (!pairs.length) return;
-    const g = this._gap(); if (g) this.body.push(this._p('', { after: g }));
+    const g = this._gap(); if (g) this.body.push(this._p('', { after: g, keep: true }));
     const ws = [tw(keyW), tw(this.cw - keyW)];
     this._table(ws, unitPairs(pairs, getOutLang()).map(([k, v]) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${this._cell(ws[0], this._p(this._run(k ?? '', { pt, bold: true }), { after: 0.5 }))}${this._cell(ws[1], this._p(this._run(v ?? '', { pt }), { after: 0.5 }))}</w:tr>`), false);
   }
   table(cols, rows, { pt = 8, head = true, zebra = true } = {}) {
     this._flush();
-    const g = this._gap(); if (g) this.body.push(this._p('', { after: g }));
+    const g = this._gap(); if (g) this.body.push(this._p('', { after: g, keep: true }));
     [cols, rows] = unitTable(cols, rows, getOutLang());
     const ws = fitColumns(cols, rows, { width: this.cw, pad: 2.7, head, measure: (s, b) => textW(s, pt, b) * 1.02 }).map((w) => Math.max(200, tw(w)));
     const row = (cells, { bold, fill, colors, hd } = {}) => `<w:tr><w:trPr><w:cantSplit/>${hd ? '<w:tblHeader/>' : ''}</w:trPr>${cols.map((c, i) => this._cell(ws[i], this._p(this._run(cells[i] ?? '', { pt, bold, color: colors?.[i] }), { align: c.align }), { fill })).join('')}</w:tr>`;

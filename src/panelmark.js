@@ -24,7 +24,7 @@ const modeSig = (q) => (q?.over ? ['mod', r1(q.I), q.modeId === NORMAL_MODE.id ?
 export const panelMark = (pn, res, st, drift = []) => `tek|${hash(JSON.stringify([boxSig(pn, res), res.rows.map(rowSig), r2(res.ks), r2(res.demand?.k), r2(res.It), r2(res.Imax), [pn.mainRcd || 0, pn.mainRcdType || ''], st.status, st.bad, st.unk, st.level.map((q) => q.code), ...forced(pn.mainKind, res.main), ...modeSig(res.netLoad), ...(drift.length ? ['uyumsuz', drift] : [])]))}|${pn.name}`;
 /** Kolon şeması işareti (bütün panolar) */
 export const riserMark = (list, res) => `kolon|${hash(JSON.stringify(list.map((p) => [...boxSig(p, res.get(p.name)), r2(res.get(p.name)?.Ik3), ...(res.get(p.name)?.cumUnk ? ['?'] : [])])))}|`; // bilinmeyen düşüm "?" yazılır; bilinende eski sürümün işareti aynı kalır
-export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
+export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges|gorunus)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
 
 /** KORUMA grafiği işareti. m: chartModel sonucu; hatalı modelde null */
 export const chartMark = (m, st) => {
@@ -38,6 +38,15 @@ export const chartMark = (m, st) => {
  * Kaydeden: src/ext/cabinet.js, mvprot.js, pvelec.js. ctx: kural bağlamı (src/rules.js createContext)
  */
 export const PLACED = {};
+/**
+ * Pano ön görünüşü (PANOGORUNUS) bloktur: işaret bloktaki başlık yazısındadır. sig: çizilen içeriğin özeti (dilden bağımsız), n: bloğun nesne
+ * sayısı (blok elle değiştirildiyse yerinde yenilenmez). Kaydeden: src/ext/cabinet.js {stale(ctx) → görünüşler, renew(ctx, görünüşler) → {done, left, hooks}}
+ */
+export const frontMark = (name, content, n) => `gorunus|${hash(content)}|${n}:${name}`;
+export const parseFront = (v) => { const m = parsePlaced(v), q = m?.kind === 'gorunus' && /^(\d+):/.exec(m.name); return q ? { mark: v, n: +q[1] } : null; };
+/** Bloğun işareti; dosyadan açılan çizimde INSERT'in (ins) XDATA'sından gelir */
+export const frontMarkOf = (b, ins = null) => { for (const e of b?.entities || []) { const m = e?.[PLACED_FLAG] && parseFront(e[PLACED_FLAG]); if (m) return m; } return parseFront(ins?._cabCiz); };
+export const FRONT = { stale: () => [], renew: null };
 const refPoint = (e) => (e.type === 'TEXT' && (e.halign || e.valign) && e.endPoint) || e.startPoint || e.insertionPoint || e.vertices?.[0];
 /** Çizimin nesnelerine üyelik işareti koyar. at, h: çizimi üreten işlevin ekleme noktası ve boyu; mark: anchor yazısının işareti */
 export function tagDrawing(ents, [x, y], h, mark, anchor = ents.find((e) => e.type === 'TEXT')) {

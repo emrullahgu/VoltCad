@@ -166,6 +166,9 @@ export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);
 export const savedOut = (text) => { const s = toOut(text); return s === text ? srcOut(text) : s; };
 /** Saklanan ad → çıktı dili: VoltCAD'in kendi verisiyse (katalog açıklaması, kural tablosu) çevrilir, kullanıcının yazdığı ad aynen kalır */
 export const nameOut = (s) => (isDataText(s) ? srcOut(s) : s);
+const AUTO_NAMES = { Alan: (v) => tOut('Alan {v}', { v }), 'Dış alan': (v) => tOut('Dış alan {v}', { v }), 'Işık kirliliği': (v) => tOut('Işık kirliliği {v}', { v }), Bölge: (n) => tcOut('aydınlatma', 'Bölge {n}', { n }), Çalışma: (n) => tOut('Çalışma {n}', { n }) };
+/** Programın verdiği sıra adı ("Alan 1", "Dış alan 2 1"; Türkçe saklanmış) → çıktı dili; kullanıcının yazdığı başka ad aynen kalır. Arayüz dilinden bağımsızdır */
+export const autoNameOut = (s) => { const m = /^(\D+?) (\d+(?: \d+)?)$/.exec(s ?? ''); return m && Object.hasOwn(AUTO_NAMES, m[1]) ? AUTO_NAMES[m[1]](m[2]) : s; };
 const dynBase = (d) => d.label.replace(' (dinamik)', '');
 const SYM_ITEMS = new Set([...SYMBOLS.map((s) => s.label), ...DYNAMIC_SYMBOLS.flatMap((d) => [dynBase(d), ...d.states.map(([s]) => `${dynBase(d)} — ${s}`)])]);
 /** Sembol / blok adı (Türkçe saklanan etiket) → çıktı dili. Kullanıcının blok adı ("Pano", "TRAFO") program metni sanılıp çevrilmez. */
