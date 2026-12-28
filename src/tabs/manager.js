@@ -297,6 +297,7 @@ export function createTabs(o) {
   const projOf = (x) => (x === active ? H.project?.() : x.state?.project);
   /** Son kayıttan (yoksa açılıştan) beri yazılmış ve yalnız bu cihazda duran proje bilgisi / pano verisi var mı */
   function projEdited(x) { try { return !!x.base && x.baseSig != null && keysOf(x).length > 0 && projectSig(projOf(x)) !== x.baseSig; } catch { return false; } }
+  const losesProject = () => !!active.from || projEdited(active);
   /** Çizim açıldı ya da kaydedildi: "Hayır, kaydetme" bu cihazdaki kaydı bu ana döndürür */
   function rebase(x) { x.base = store ? recordsOf(store, keysOf(x)) : null; }
   const packBase = (x) => Object.fromEntries(Object.entries(x.base || {}).map(([k, r]) => [k, { r, p: x.put }]));
@@ -304,6 +305,7 @@ export function createTabs(o) {
   function setProj(p) { active.projSig = null; H.setProject(p); active.projSig = projSigNow(); }
   /** "Hayır, kaydetme": saklanan proje son kayda / açılışa döner ve sekme kapanana dek yeniden yazılmaz. Ekrandaki "son proje" de (bir sonraki açılışta okunur) */
   function letGo(x) {
+    if (x.from) revertProjects(store, x.from); // kurtarılan kopyadan da vazgeçildi: özgün dosyanın verisi son kaydına döner
     if (!projEdited(x)) return;
     x.gone = true; revert(x);
     if (x === active) try { store.setItem('voltcad.panels', JSON.stringify(projectFor(store, keysOf(x)) || core.newProject())); } catch { /* yer yok */ }
@@ -376,7 +378,7 @@ export function createTabs(o) {
 
   /** Kayıt bitti (src/savedrawing.js, dwginplace.js). native: .vcad yazıldı; edited: kayıt sürerken çizim değişti, kurtarma kaydı durur. Projesi değişmiş .vcad yalnız DXF olarak indirildiyse çizim kaydedilmemiş kalır */
   function saved({ native = false, edited = false } = {}) {
-    active.fresh = false;
+    active.fresh = false; active.from = null; undrop([active]);
     EXT.fileSaved?.(active.doc);
     if (active.projDirty && !native && keysOf(active).length) tellLocal(active, 8000); // önce kayıt sonucu okunur
     if (edited) { active.rev++; keepProject(); rebase(active); active.baseSig = projSigNow(); changed('saved'); return; }
@@ -406,7 +408,7 @@ export function createTabs(o) {
     try {
       const vcad = await stringifyIdle(snapshot(tab)); // görüntü eşzamanlı alınır (sekme değişse de doğru çizim), metin dilim dilim üretilir (büyük çizim donmaz)
       if (tab.dropped) return false; // bu arada vazgeçildi
-      await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time, vcad, ...(projEdited(tab) ? { base: packBase(tab) } : {}) }); // base: kayıt silinirse dosyanın saklanan projesi de döner
+      await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time, vcad, ...(projEdited(tab) ? { base: packBase(tab) } : tab.from ? { base: tab.from } : {}) }); // base: kayıt silinirse dosyanın saklanan projesi de döner
       tab.recRev = sig; tab.rec = true; tab.recCost = now() - time;
       recFailed = false;
       if (tab.closed || !unsaved(tab)) await delRec(tab);
@@ -488,10 +490,10 @@ export function createTabs(o) {
     step: (d) => switchTo(neighbor(tabs, active, d)), move: (tab, i) => { const r = moveTab(tabs, tab, i); if (r) changed('order'); return r; },
     anyDirty: () => tabs.some(unsaved), confirmQuit, discardActive,
     /** Pencere kapanırken çizim çizim sorulsun mu (birden çok çizim ya da görünmeyen çizim); değilse işletim sistemi penceresi yeter */
-    asksOnClose: () => { const l = tabs.filter(unsaved); return l.length > 1 || (l.length === 1 && (l[0] !== active || projEdited(active))); }, // silinecek proje verisi pencerede söylenir
+    asksOnClose: () => { const l = tabs.filter(unsaved); return l.length > 1 || (l.length === 1 && (l[0] !== active || losesProject())); }, // silinecek proje verisi pencerede söylenir
     /** Etkin çizimde DXF / DWG'ye yazılmayan proje verisi, adıyla */
     projectParts: () => parts(), keepCopy,
-    projectEdited: () => projEdited(active),
+    projectEdited: losesProject,
     openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'), handleElsewhere,
     /** Öbür sekmelerin dosyaları: ana süreç, kayıt penceresinde bunlardan biri seçilirse yazmaz */
     pathsElsewhere: () => [...new Set(tabs.filter((x) => x !== active).flatMap((x) => [info(x).filePath, info(x).savePath]).filter(Boolean))],

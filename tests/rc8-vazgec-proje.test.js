@@ -87,3 +87,13 @@ test('kapanma / uyku: kurtarma kaydı veriyi taşır; kurtarma silinirse yalnız
   await w.tabs.switchTo(w.tabs.tabs[0]); await type('BASKA PENCERE');
   revertProjects(w.store, r.base); assert.equal(nameOf(A), 'BASKA PENCERE');
 });
+test('kurtarılan kopya "Hayır" denip kapatılınca özgün dosyanın verisi de döner; kaydedilince durur', async () => {
+  for (const save of [false, true]) {
+    w = world({ ask: () => answer }); await open(A); await type('X'); await w.tabs.writeRec(w.tabs.active); const r = [...w.idb.m.values()][0];
+    const eski = w.store.m; w = world({ ask: () => answer }); for (const [k, v] of eski) w.store.setItem(k, v); // program yeniden açıldı
+    await w.open('a (kurtarılan).vcad', null); await sleep(5); w.doc.dirty = true; w.tabs.active.from = r.base; // src/ext/filetabs.js recoverAll
+    assert.equal(w.tabs.projectEdited(), true);
+    if (save) { w.doc.dirty = false; w.tabs.saved({ native: true }); w.doc.dirty = true; }
+    await w.tabs.closeActive(); assert.equal(nameOf(A), save ? 'X' : undefined);
+  }
+});

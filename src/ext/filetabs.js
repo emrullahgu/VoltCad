@@ -333,7 +333,7 @@ async function recoverAll(idb) {
         await host.tabCore.openAny(name, recordBytes(r.vcad || r.dxf));
         const tab = M.active;
         if (M.info(tab).name !== name || (tab === before && had)) continue; // açılamadı: kayıt durur
-        tab.doc.dirty = true; tab.rev++;
+        tab.doc.dirty = true; tab.rev++; tab.from = r.base || null;
         host.tabCore.titleChanged();
         // Hasarlı kaydın okunamayan bölümleri yeni kopyada yoktur. Eski kayıt yalnız eksiksiz aktarımda silinir.
         if (await M.writeRec(tab) && !tab.doc._damaged) await idb.del(r.key);
