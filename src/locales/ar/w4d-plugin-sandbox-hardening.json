@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "الوصول إلى الشبكة مُعطَّل لهذا المكوّن الإضافي (مدير المكوّنات الإضافية ← الشبكة)",
   "Amaç: {purpose}": "الغرض: {purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "تنبيه: يملك هذا المكوّن الإضافي أيضاً إذن قراءة الرسم؛ وقد يحتوي المحتوى المُرسل على بيانات الرسم.",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "قبل كل طلب تُعرض البيانات المراد إرسالها ويُطلب إذنك؛ يمكنك إيقاف الوصول إلى الشبكة كليًا من مدير الإضافات.",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "قبل كل طلب تُعرض البيانات المراد إرسالها ويُطلب إذنك؛ يمكنك إيقاف الوصول إلى الشبكة كليًا من مدير المكوّنات الإضافية.",
   "Yayımcının gerekçesi: {reason}": "سبب الناشر: {reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "السؤال في كل مرة (يعرض ملخصاً ويطلب موافقتك قبل كل تغيير)",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "إشعار البيانات الشخصية وبيانات الرسم (إقرار الناشر)",

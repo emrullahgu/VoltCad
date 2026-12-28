@@ -25,7 +25,7 @@ test('ters ya da yanlış anlam: açık nötr, sürücü çakışması, kaçak a
   // 4×4 açık (indirgenmemiş) nötr modeli; "обрыв нейтрали" nötr kopması arızasıdır
   assert.deepEqual(having(/[Aa]çık nötr \(4×4\)/, /обрыв|открыт/i), []);
   is('açık nötr (4×4)', /явная нейтраль/);
-  assert.deepEqual(having(/sürücü çakışması|sürücü \/ bağlantı/, /драйвер/), [], 'besleyen kaynak çakışması, yazılım/LED sürücüsü değil');
+  assert.deepEqual(having(/[Dd]evre çakışması|devre \/ bağlantı/, /драйвер/), [], 'besleyen kaynak çakışması, yazılım/LED sürücüsü değil');
   assert.deepEqual(having(/[Kk]açak akım/, /сверхток[а-я]* утечк/), []);
   is('Davet bekliyor', /принятия/);
   is('3B tutamaçla taşı', /ручк/);

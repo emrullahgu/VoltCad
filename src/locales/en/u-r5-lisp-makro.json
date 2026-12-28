@@ -43,7 +43,7 @@
   "Geçerli katman \"{name}\" de kapatılsın mı? [Evet(Y)/Hayır(N)] <N>: ": "Also turn off the current layer \"{name}\"? [Yes/No] <N>: ",
   "geçersiz katman adı: {name}": "invalid layer name: {name}",
   "LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ": "LAYER option [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ",
-  "Yazdır [Plot/No plot]: ": "Plotting [Plot/No plot]: ",
+  "Çizdir [Plot/No plot]: ": "Plotting [Plot/No plot]: ",
   "Katman çizdirme": "Layer plotting",
   "Saydamlık: ": "Transparency: ",
   "Açıklama: ": "Description: ",

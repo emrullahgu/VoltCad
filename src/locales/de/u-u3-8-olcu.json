@@ -101,7 +101,7 @@
   },
   "MLEADERCOLLECT": "MLEADERCOLLECT",
   "Kılavuz kaldır — MLEADER seçin": "Führungslinie entfernen – Multi-Führungslinie wählen",
-  "Yerel MLEADER bulunamadı": "Keine native Multi-Führungslinie gefunden",
+  "VoltCAD MLEADER bulunamadı": "Kein VoltCAD MLEADER gefunden",
   "MLEADER hizala (MLEADERALIGN)": "Multi-Führungslinien ausrichten (MLEADERALIGN)",
   "MLEADER topla (MLEADERCOLLECT)": "Multi-Führungslinien zusammenfassen (MLEADERCOLLECT)",
   "Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>": "Führungslinie entfernen – Spitze der zu entfernenden Führungslinie wählen (Enter: beenden) <beenden>"

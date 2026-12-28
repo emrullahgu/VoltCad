@@ -27,10 +27,10 @@
   "Yok saymayı kaldır": "Dejar de ignorar",
   "Yok say": "Ignorar",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "Ignorar este hallazgo (persistente: .vcad / proyecto / DXF)",
-  "Süzgece uyan bulgu yok.": "Ningún hallazgo coincide con el filtro.",
+  "Filtreye uyan bulgu yok.": "Ningún hallazgo coincide con el filtro.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "Sin hallazgos: se cumplen todas las reglas activadas.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "Pulse Comprobar o escriba KURALDENETIM.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "one": "Se muestran los primeros {max} de {n} hallazgo: acote el filtro o exporte a CSV.",
     "other": "Se muestran los primeros {max} de {n} hallazgos: acote el filtro o exporte a CSV."
   },
@@ -602,7 +602,7 @@
   "Yok sayma: {message}": "Ignorar: {message}",
   "Bağlantı denetimi — {summary}": "Comprobación de conectividad — {summary}",
   "sorun yok": "sin problemas",
-  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "Todas las cargas están conectadas a una fuente; no hay bucles, conflictos de alimentación ni símbolos huérfanos.",
+  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "Todas las cargas están conectadas a una fuente; no hay bucles, conflictos de circuitos ni símbolos huérfanos.",
   "Şalter ağacı": "Árbol de interruptores",
   "Tüm kural bulgularını MESAJLAR paletinde göster": "Mostrar todos los hallazgos de reglas en la paleta MESAJLAR",
   "İşlem günlüğü (1 açık, 0 kapalı)": "Registro de operaciones (1 activado, 0 desactivado)",
@@ -1322,7 +1322,7 @@
   "Eğri bulunamadı": "No se encontraron curvas",
   "Eş aydınlık eğrileri: {name}": "Curvas isolux: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "Curvas isolux — mejoradas",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Las curvas se obtienen con marching squares y se suavizan con el recorte de esquinas de Chaikin (se conservan los puntos extremos; es una mejora visual: las curvas se desplazan como máximo aproximadamente media separación de retícula). La línea Ē se dibuja con 0,50 mm de grosor y la línea relación·Ē con 0,35 mm. La relación 0,6 es un límite de U0 habitual en las tablas EN 12464-1; el valor aplicable al local debe verificarse con la norma.",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Las curvas se obtienen con marching squares y se suavizan con el recorte de esquinas de Chaikin (se conservan los puntos extremos; es una mejora visual: las curvas se desplazan como máximo aproximadamente media separación de retícula). La línea Ē se dibuja con 0,50 mm de grosor y la línea relación·Ē con 0,35 mm. La relación 0,6 es un límite de Uo habitual en las tablas EN 12464-1; el valor aplicable al local debe verificarse con la norma.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "Distribución de intensidad luminosa (polar / cartesiana / cono)…",
   "(dosya) {file}": "(archivo) {file}",
   "(armatür tipi yok)": "(no hay tipos de luminaria)",
@@ -1716,7 +1716,7 @@
     "one": "{n} advertencia",
     "other": "{n} advertencias"
   },
-  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Grafo: {counts} (tolerancia de conexión {tol} unidades). Prioridad de alimentación: fuente > transformador > embarrado de cuadro > circuito; dos circuitos distintos en la misma red son un \"conflicto de alimentación\". Los hallazgos son los mismos que los del paquete \"net\" del motor de reglas (MESAJLAR / KURALDENETIM).",
+  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Grafo: {counts} (tolerancia de conexión {tol} unidades). Orden de prioridad: fuente > transformador > embarrado de cuadro > circuito; dos circuitos distintos en la misma red son un \"conflicto de circuitos\". Los hallazgos son los mismos que los del paquete \"net\" del motor de reglas (MESAJLAR / KURALDENETIM).",
   "{n} pano": {
     "one": "{n} cuadro",
     "other": "{n} cuadros"

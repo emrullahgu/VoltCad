@@ -321,7 +321,7 @@ async function layer(eng) {
     else if (k === 'C' || k === 'COLOR') { const col = await askColor(eng); if (!(col.aci >= 1 && col.aci <= 255)) throw new LispError(t('geçersiz renk: {v}', { v: col.aci })); await patch(t('Katman rengi'), (L) => setLayerColor(L, col.rgb != null ? '#' + col.rgb.toString(16).padStart(6, '0') : ACI[col.aci], col.rgb != null ? undefined : col.aci)); }
     else if (k === 'L' || k === 'LT' || k === 'LTYPE') { const lt = ltypeOf(D, await eng.str(t('Çizgi tipi: '), { def: 'Continuous' })); await patch(t('Çizgi tipi'), (L) => { L.lt = lt; }); }
     else if (k === 'LW' || k === 'LWEIGHT') { const w = layerLw(await eng.str(t('Çizgi kalınlığı: '), { def: 'D' })); await patch(t('Çizgi kalınlığı'), (L) => { L.lw = w; }); }
-    else if (k === 'P' || k === 'PLOT') { const off = /^[_.]*N/i.test(await eng.str(t('Yazdır [Plot/No plot]: '), { def: 'P' })); await patch(t('Katman çizdirme'), (L) => { if (off) L.plot = false; else delete L.plot; }); }
+    else if (k === 'P' || k === 'PLOT') { const off = /^[_.]*N/i.test(await eng.str(t('Çizdir [Plot/No plot]: '), { def: 'P' })); await patch(t('Katman çizdirme'), (L) => { if (off) L.plot = false; else delete L.plot; }); }
     else if (k === 'TR' || k === 'TRANSPARENCY') { const v = await eng.val(t('Saydamlık: '), { def: 0 }); await patch(t('Saydamlık'), (L) => { if (v > 0) L.transparency = Math.min(90, v); else delete L.transparency; }); }
     else if (k === 'D' || k === 'DESCRIPTION') { const v = await eng.str(t('Açıklama: '), { def: '' }); await patch(t('Açıklama'), (L) => { if (v) L.desc = v; else delete L.desc; }); }
     else if (k === '?') await names();

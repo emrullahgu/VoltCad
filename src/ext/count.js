@@ -251,7 +251,7 @@ function renderPalette(el) {
     clearF.style.display = q ? '' : 'none';
   };
   const filtNote = h('span', { class: 'muted', style: 'white-space:nowrap' });
-  const clearF = btn('×', t('Süzgeci temizle'), () => { S.filter = ''; filter.value = ''; fillRows(); });
+  const clearF = btn('×', t('Filtreyi temizle'), () => { S.filter = ''; filter.value = ''; fillRows(); });
   fillRows();
 
   const total = h('div', { class: 'row', style: 'justify-content:space-between;margin-top:6px' },

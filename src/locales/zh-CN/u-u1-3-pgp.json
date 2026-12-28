@@ -68,7 +68,7 @@
   "Saydamlık değerini girin (0–90)": "输入透明度值 (0–90)",
   "Değer 0 ile 90 arasında olmalı.": "值必须介于 0 到 90 之间。",
   "Saydamlık %{v} uygulanacak katman adlarını girin": "输入要应用透明度 {v}% 的图层名称列表",
-  "Yazdırma ayarı": "输入打印首选项",
+  "Çizdirme ayarı": "输入打印首选项",
   "Katman adlarını girin": "输入图层名称",
   "dondurulmuş": "已冻结",
   "kilitli": "已锁定",

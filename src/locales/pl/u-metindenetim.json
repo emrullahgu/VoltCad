@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "Filtry",
+  "ayar\u0004Mod": "Tryb",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "Nie można sprawdzić prądu przy obniżonym napięciu na końcu linii (rozpływ mocy ≤ 1,05·In), nie jest objęty wynikiem: {list}",
+  "yük akışı yakınsamadı": "brak zbieżności rozpływu mocy",
+  "enerjili kaynak yok": "brak źródła pod napięciem",
+  "yük akışı hesaplanamadı": "nie udało się obliczyć rozpływu mocy",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "Otwórz okno YUKAKISI: popraw wartości źródła, długości linii, przekroju i obciążenia"
+}

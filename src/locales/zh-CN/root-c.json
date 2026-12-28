@@ -564,7 +564,7 @@
   "kısmi seçici: Is = {is} A'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın": "部分选择性：在 Is = {is} A 以内 (Ik = {ik} A) — 请用制造商的选择性表验证",
   "Is = {is} A'e kadar seçici (Ik bilinmiyor)": "在 Is = {is} A 以内具有选择性（Ik 未知）",
   "seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A": "无选择性 — 下级电器瞬时脱扣上限 {down} A ≥ 上级电器瞬时脱扣下限 {up} A",
-  "kontrol edilemedi: {note}": "无法评估：{note}",
+  "kontrol edilemedi: {note}": "无法检查：{note}",
   "cihaz verisi eksik": "缺少电器数据",
   "Is = {is}'e kadar seçici (Ik bilinmiyor)": "在 Is = {is} 以内具有选择性（Ik 未知）",
   "üretici tablosu": "制造商表",

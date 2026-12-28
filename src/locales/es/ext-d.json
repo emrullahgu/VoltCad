@@ -818,7 +818,7 @@
   "dolu": "rellenado",
   "Dolu form PDF": "PDF de formulario rellenado",
   "Dolu form XLSX": "XLSX de formulario rellenado",
-  "dondurulmuş": "congelado",
+  "dondurulmuş": "inutilizada",
   "Dondurulmuş sözleşme keşfi ile güncel çizim metrajı": "Mediciones del contrato congeladas frente a la medición del dibujo actual",
   "Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj": "Al congelar, cantidad con desperdicio (igual que el subtotal de MALIYET) o medición neta",
   "Dosya çok büyük": "Archivo demasiado grande",
@@ -1637,7 +1637,7 @@
   "PDF içe aktar: {name}": "Importación de PDF: {name}",
   "PDF içe aktarılamadı: {message}": "No se ha podido importar el PDF: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "Capas de importación de PDF: 0 capas PDF (OCG, prefijo PDF_), 1 tipo de objeto, 2 capa actual, 3 por color, 4 capa con nombre único",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtro de importación de PDF (bit = no importado/desactivado): 1 geometría, 2 texto, 4 rellenos sólidos, 8 ráster; 16 grosor de línea, 32 unión, 64 relleno→sombreado, 128 reconocimiento de arcos, 256 tipo de línea, 512 círculo poligonal",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtro de importación de PDF (bit = no importado/desactivado): 1 geometría, 2 texto, 4 rellenos sólidos, 8 ráster; 16 grosor de línea, 32 unión, 64 relleno→sombreado, 128 reconocimiento de arcos, 256 tipo de línea, 512 círculo poligonal",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "Prefijo para los nombres de capa PDF (OCG); AutoCAD usa \"PDF_\", puede dejarse vacío",
   "PDF katmanı öneki": "Prefijo de capa PDF",
   "PDF katmanları (OCG) — {n} katman": {

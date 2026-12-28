@@ -290,7 +290,7 @@ const SAMPLE_NOTE = t('Gösterilen değerler KURGUSAL örnek veridir; proje sonu
 
 function applyAndToast(cls) {
   const H = getHost();
-  if (applyRiskClass(cls)) H.toast?.(t('YK YKS sınıfı {cls} olarak ayarlandı (IEC 62305-2 risk analizi)', { cls }));
+  if (applyRiskClass(cls)) H.toast?.(t('YK penceresindeki YKS sınıfı {cls} olarak ayarlandı (IEC 62305-2 risk analizi)', { cls }));
   else H.toast?.(t('YKS sınıfı uygulanamadı (proje yok)'), true);
 }
 

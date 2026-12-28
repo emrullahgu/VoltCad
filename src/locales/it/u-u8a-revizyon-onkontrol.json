@@ -237,7 +237,7 @@
   "Ön kontrol raporu (PDF)": "Report del controllo preliminare (PDF)",
   "Bulgular (CSV)": "Rilievi (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Prima di inviare il progetto per approvazione, eseguire il controllo preliminare con \"Controlla\".",
-  "Tümünü göster ({code} süzgecini kaldır)": "Mostra tutto (rimuovi filtro {code})",
+  "Tümünü göster ({code} filtresini kaldır)": "Mostra tutto (rimuovi filtro {code})",
   "… {n} bulgu daha (CSV / PDF)": "… altri {n} rilievi (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "Impossibile visualizzare la scheda Controllo preliminare: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "Nessun progetto dei quadri: le impostazioni vengono salvate nei dati del progetto",

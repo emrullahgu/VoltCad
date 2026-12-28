@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "Network access is turned off for this plug-in (Plug-in manager → Network)",
   "Amaç: {purpose}": "Purpose: {purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "Caution: this plug-in can also read the drawing; the content being sent may contain drawing data.",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Before each request the data to be sent is shown and your permission is asked; you can turn off network access entirely in the Extension manager.",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Before each request the data to be sent is shown and your permission is asked; you can turn off network access entirely in the Plug-in manager.",
   "Yayımcının gerekçesi: {reason}": "Publisher's reason: {reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "Ask every time (shows a summary and asks for your approval before each change)",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "Personal data and drawing data notice (publisher's statement)",

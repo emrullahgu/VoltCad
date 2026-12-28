@@ -243,7 +243,7 @@ test('ek madde kaydı ve hatalı madde yakalanır', () => {
   try {
     const res = run({ doc: cleanDoc() });
     assert.ok(res.items.some((f) => f.code === 'PRE.X.DEMO' && f.pack === 'precheck'));
-    assert.equal(check(res, 'PRE.X.THROW').status, 'skip');
+    assert.equal(check(res, 'PRE.X.THROW').status, 'error', 'hata, "denetlenecek bir şey yok" gibi görünmez');
     assert.ok(res.errors.some((e) => e.code === 'PRE.X.THROW'));
   } finally { off1(); off2(); }
   assert.ok(!run({ doc: cleanDoc() }).checks.some((c) => c.code === 'PRE.X.DEMO'));

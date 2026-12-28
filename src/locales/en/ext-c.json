@@ -27,10 +27,10 @@
   "Yok saymayı kaldır": "Stop ignoring",
   "Yok say": "Ignore",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "Ignore this finding (persistent: .vcad / project / DXF)",
-  "Süzgece uyan bulgu yok.": "No findings match the filter.",
+  "Filtreye uyan bulgu yok.": "No findings match the filter.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "No findings: all enabled rules are satisfied.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "Press Check or type KURALDENETIM.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "one": "Showing the first {max} of {n} finding — narrow the filter or export to CSV.",
     "other": "Showing the first {max} of {n} findings — narrow the filter or export to CSV."
   },
@@ -1322,7 +1322,7 @@
   "Eğri bulunamadı": "No contours found",
   "Eş aydınlık eğrileri: {name}": "Isolux contours: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "Isolux contours — enhanced",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Contours are found with marching squares and smoothed with Chaikin corner cutting (end points are kept; this is a visual enhancement, contours shift by at most about half a grid spacing). The Ē line is drawn 0.50 mm thick, the ratio·Ē line 0.35 mm. The 0.6 ratio is a U0 limit common in EN 12464-1 tables — the value applicable to the room must be verified against the standard.",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Contours are found with marching squares and smoothed with Chaikin corner cutting (end points are kept; this is a visual enhancement, contours shift by at most about half a grid spacing). The Ē line is drawn 0.50 mm thick, the ratio·Ē line 0.35 mm. The 0.6 ratio is a Uo limit common in EN 12464-1 tables — the value applicable to the room must be verified against the standard.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "Luminous intensity distribution (polar / Cartesian / cone)…",
   "(dosya) {file}": "(file) {file}",
   "(armatür tipi yok)": "(no luminaire types)",

@@ -14,7 +14,7 @@
   "kısmen indirildi": "pobrano częściowo",
   "ilk kullanımda iner": "pobierane przy pierwszym użyciu",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "Wersja desktopowa jest zainstalowaną aplikacją; pamięć podręczna offline jest używana tylko w wersji webowej.",
-  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Ta przeglądarka nie obsługuje pracy offline (brak service worker)",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "Ta przeglądarka nie obsługuje pracy offline (brak service worker).",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "Pamięć podręczna offline nie jest jeszcze aktywna (wymagane jest bezpieczne połączenie; odśwież stronę jeden raz).",
   "Önbellek durumu alınamadı": "Nie można pobrać stanu pamięci podręcznej",
   "Uygulamayı yükle": "Zainstaluj aplikację",

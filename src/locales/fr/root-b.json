@@ -602,7 +602,7 @@
   "\"{name}\" adlı iki pano var — yalnız sonuncusu kullanıldı": "Il existe deux tableaux nommés « {name} » — seul le dernier est utilisé",
   "{circuit} devre şalteri": "Disjoncteur du circuit {circuit}",
   "{panel} cetvelinde {no} numaralı iki devre var — ilki kullanıldı": "La nomenclature du tableau {panel} comporte deux circuits numérotés {no} — le premier est utilisé",
-  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Conflit de source : {n} circuits différents sur le même réseau de circuit terminal — {list} (les attributs de cheminement ou de symbole sont reliés entre eux)",
+  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Conflit de circuits : {n} circuits différents sur le même réseau de circuit terminal — {list} (les attributs de cheminement ou de symbole sont reliés entre eux)",
   "Aynı linye ağı iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)": "Le même réseau de circuit terminal est relié à deux tableaux : {list} (les jeux de barres des tableaux sont reliés entre eux)",
   "{circuit} güzergâhı {panel} panosundan başlıyor (devre {owner} panosuna ait)": "Le cheminement de {circuit} part du tableau {panel} (le circuit appartient au tableau {owner})",
   "{panel} panosundan çıkan güzergâhın devresi yok (PANO/DEVRE etiketi ya da öznitelikli sembol yok)": "Le cheminement partant du tableau {panel} n’a pas de circuit (pas d’étiquette PANO/DEVRE ni de symbole avec attributs)",

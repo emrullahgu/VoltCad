@@ -2205,7 +2205,7 @@
   "Esnek (sınıf 5) — yüksüklü": "مرن (الفئة 5) — مع جلب أطراف",
   "Tek telli (sınıf 1/2) — yüksüksüz": "مصمت (الفئة 1/2) — بدون جلب أطراف",
   "Pabuç kesitinden (mm²)": "أطراف الكابلات (Lugs) من المقطع (mm²)",
-  "Konum süzgeci (+)": "مرشّح الموقع (+)",
+  "Konum filtresi (+)": "مرشّح الموقع (+)",
   "boş: tüm şema": "فارغ: المخطط بالكامل",
   "Hesap yapılamadı: {message}": "فشل الحساب: {message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "لم يُعثر على توصيلات طرف → طرف في المخطط (طبقات الأسلاك: POTANSIYEL → الإعدادات).",

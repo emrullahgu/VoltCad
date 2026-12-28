@@ -177,7 +177,7 @@ registerTool('mleaderremove', (ed) => {
     id: selML(ed)[0] ?? null,
     refresh() { ed.setPrompt(tv.id == null ? t('Kılavuz kaldır — MLEADER seçin') : t('Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>')); },
     onPoint(p) {
-      if (tv.id == null) { const id = pickML(ed, p); if (id == null) { msg(ed, t('Yerel MLEADER bulunamadı'), true); return; } tv.id = id; tv.refresh(); return; }
+      if (tv.id == null) { const id = pickML(ed, p); if (id == null) { msg(ed, t('VoltCAD MLEADER bulunamadı'), true); return; } tv.id = id; tv.refresh(); return; }
       const it = ed.doc.items.get(tv.id);
       if (!it) { tv.id = null; tv.refresh(); return; }
       const x = clone(it.e);

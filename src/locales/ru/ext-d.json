@@ -954,7 +954,7 @@
   "dolu": "заполнено",
   "Dolu form PDF": "Заполненный бланк PDF",
   "Dolu form XLSX": "Заполненный бланк XLSX",
-  "dondurulmuş": "заморожено",
+  "dondurulmuş": "заморожен",
   "Dondurulmuş sözleşme keşfi ile güncel çizim metrajı": "Замороженная смета договора и текущий подсчёт объёмов по чертежу",
   "Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj": "При заморозке — количество с учётом отходов (как в промежуточном итоге MALIYET) или чистый объём",
   "Dosya çok büyük": "Файл слишком большой",
@@ -1801,7 +1801,7 @@
   "PDF içe aktar: {name}": "Импорт PDF: {name}",
   "PDF içe aktarılamadı: {message}": "Не удалось импортировать PDF: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "Слои импорта PDF: 0 — слои PDF (OCG, префикс PDF_), 1 — тип объекта, 2 — текущий слой, 3 — по цвету, 4 — один указанный слой",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Фильтр импорта PDF (бит = не импортируется/откл.): 1 геометрия, 2 текст, 4 сплошные заливки, 8 растр; 16 вес линий, 32 соединение, 64 заливка→штриховка, 128 распознавание дуг, 256 тип линий, 512 многоугольник-круг",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Фильтр импорта PDF (бит = не импортируется/откл.): 1 геометрия, 2 текст, 4 сплошные заливки, 8 растр; 16 вес линий, 32 соединение, 64 заливка→штриховка, 128 распознавание дуг, 256 тип линий, 512 многоугольник-круг",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "Префикс имён слоёв PDF (OCG); AutoCAD использует «PDF_», можно оставить пустым",
   "PDF katmanı öneki": "Префикс слоёв PDF",
   "PDF katmanları (OCG) — {n} katman": {

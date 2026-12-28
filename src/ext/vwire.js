@@ -256,7 +256,7 @@ async function openDialog() {
         add(t('AC kumanda rengi'), sel('controlColor', [['RD', t('Kırmızı (RD)')], ['OG', t('Turuncu (OG)')], ['BN', t('Kahverengi (BN)')], ['GY', t('Gri (GY)')], ['WH', t('Beyaz (WH)')]]));
         add(t('İletken'), sel('conductor', [['esnek', t('Esnek (sınıf 5) — yüksüklü')], ['tek', t('Tek telli (sınıf 1/2) — yüksüksüz')]]));
         add(t('Pabuç kesitinden (mm²)'), numIn('lugFrom'));
-        add(t('Konum süzgeci (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
+        add(t('Konum filtresi (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
         let C;
         try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Hesap yapılamadı: {message}', { message: err.message }))); C = null; }
         if (C) {

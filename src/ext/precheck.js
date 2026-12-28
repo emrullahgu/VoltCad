@@ -105,8 +105,8 @@ function showTab() {
   if (b) b.click(); else refresh();
 }
 const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: 'var(--dimfail)', warning: 'var(--warn)', info: 'var(--muted, #888)', unchecked: 'var(--unchecked)' };
-const ST_TXT = () => ({ pass: t('uygun'), fail: t('hata'), warn: t('uyarı'), info: t('bilgi'), skip: t('uygulanmadı'), off: t('kapalı') });
-const ST_COLOR = { pass: 'var(--ok)', fail: 'var(--danger, #d32f2f)', warn: 'var(--warn)', info: 'var(--muted, #888)', skip: 'var(--muted, #888)', off: 'var(--muted, #888)' };
+const ST_TXT = () => ({ pass: t('uygun'), fail: t('hata'), warn: t('uyarı'), info: t('bilgi'), skip: t('uygulanmadı'), off: t('kapalı'), error: t('kontrol edilemedi') });
+const ST_COLOR = { pass: 'var(--ok)', fail: 'var(--danger, #d32f2f)', warn: 'var(--warn)', info: 'var(--muted, #888)', skip: 'var(--muted, #888)', off: 'var(--muted, #888)', error: 'var(--unchecked)' };
 
 function render(el) {
   panelEl = el;
@@ -136,15 +136,15 @@ function render(el) {
     const cs = res.checks.filter((c) => c.cat === cat.id);
     if (!cs.length) continue;
     list.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, catLabel(cat.id))));
-    for (const c of cs) list.append(h('tr', { style: c.count ? 'cursor:pointer' : '', title: c.code, onclick: () => { if (c.count) { PC.cat = c.code; render(el); } } },
-      h('td', {}, c.title), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, c.error ? t('kontrol edilemedi') : ST[c.status] || c.status), h('td', { style: 'text-align:right' }, c.count ? String(c.count) : '')));
+    for (const c of cs) list.append(h('tr', { style: c.count ? 'cursor:pointer' : '', title: c.error ? `${c.code}: ${c.error}` : c.code, onclick: () => { if (c.count) { PC.cat = c.code; render(el); } } },
+      h('td', {}, c.title, c.error ? h('div', { class: 'muted', style: 'font-size:90%' }, t('{code} çalıştırılamadı: {msg}', { code: c.code, msg: c.error })) : ''), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, ST[c.status] || c.status), h('td', { style: 'text-align:right' }, c.count ? String(c.count) : '')));
   }
   el.append(h('details', { open: true }, h('summary', {}, t('Kontrol listesi')), list));
   // bulgular
   const items = res.items.filter((f) => (!PC.cat || f.code === PC.cat) && (PC.filter === 'all' || f.state === 'open'));
   el.append(h('div', { class: 'row', style: 'gap:6px;margin:6px 0' },
     h('b', {}, tn('{n} bulgu', items.length, { n: items.length })),
-    PC.cat ? btn(t('Tümünü göster ({code} süzgecini kaldır)', { code: PC.cat }), '', () => { PC.cat = ''; render(el); }) : null));
+    PC.cat ? btn(t('Tümünü göster ({code} filtresini kaldır)', { code: PC.cat }), '', () => { PC.cat = ''; render(el); }) : null));
   const ul = h('div', { style: 'max-height:46vh;overflow:auto' });
   for (const f of items.slice(0, 400)) {
     ul.append(h('div', { class: 'finding', style: 'padding:3px 2px;border-bottom:1px solid var(--line, #3334);cursor:pointer', title: f.fix || '', onclick: () => goFinding(f) },

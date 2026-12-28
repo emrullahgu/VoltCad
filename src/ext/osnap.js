@@ -7,7 +7,7 @@ import { registerCommand, registerAction, registerMenuItem, getHost } from '../e
 import { linePath } from '../editor.js';
 import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
-import { t, decimalSep } from '../i18n.js';
+import { t, tc, decimalSep } from '../i18n.js';
 import { uiHasKeys } from '../ui/focus.js';
 import { isLightTheme } from '../ui/theme.js';
 import { SYSVARS } from '../sysvars.js';
@@ -487,7 +487,7 @@ function showMenu(H, ev) {
     if (it === '-') return h('hr', {});
     if (it === 'filters') { // AutoCAD "Point Filters" alt menüsü: tek satırda
       return h('div', { class: 'vc-osm-flt', role: 'group', title: t('Nokta filtreleri: koordinatları ayrı noktalardan alır') },
-        h('span', { style: 'width:18px;display:inline-block' }), h('span', {}, t('Filtre')),
+        h('span', { style: 'width:18px;display:inline-block' }), h('span', {}, tc('yakalama', 'Filtre')),
         ...FILTER_KEYS.map((k) => h('button', { type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); run('f:' + k); } }, '.' + k.toUpperCase())));
     }
     const [id, label, abbr] = it;

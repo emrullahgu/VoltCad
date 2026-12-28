@@ -564,7 +564,7 @@
   "kısmi seçici: Is = {is} A'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın": "partially selective: up to Is = {is} A (Ik = {ik} A) — verify with the manufacturer's selectivity table",
   "Is = {is} A'e kadar seçici (Ik bilinmiyor)": "selective up to Is = {is} A (Ik unknown)",
   "seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A": "not selective — upper instantaneous trip limit of the downstream device {down} A ≥ lower instantaneous trip limit of the upstream device {up} A",
-  "kontrol edilemedi: {note}": "could not be evaluated: {note}",
+  "kontrol edilemedi: {note}": "could not be checked: {note}",
   "cihaz verisi eksik": "device data missing",
   "Is = {is}'e kadar seçici (Ik bilinmiyor)": "selective up to Is = {is} (Ik unknown)",
   "üretici tablosu": "manufacturer table",

@@ -402,7 +402,7 @@ export function licenseDialog() {
     const on = new Set(st.features);
     const modeText = { off: t('Kapalı: bütün özellikler açık (hesap sunucusu yok)'), honor: t('Bilgilendirme: Pro özelliklerinde uyarı'), strict: t('Resmî sürüm: Pro özellikleri abonelik ister') }[st.mode];
     f.append(h('h2', {}, t('Lisans durumu')),
-      kv(h, [[t('Mod'), modeText], ...planRows(st), [t('Belirteç bitişi'), fmtDate(st.expiresAt)], [t('Çevrimdışı sınır'), fmtDate(st.graceUntil)]]),
+      kv(h, [[tc('ayar', 'Mod'), modeText], ...planRows(st), [t('Belirteç bitişi'), fmtDate(st.expiresAt)], [t('Çevrimdışı sınır'), fmtDate(st.graceUntil)]]),
       h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' }, h('tbody', {}, ...FEATURES.map((ft) => h('tr', {},
         h('td', { style: 'padding:1px 8px 1px 0' }, labels[ft] || ft),
         h('td', {}, st.mode === 'off' || on.has(ft) ? '✓' : (Object.entries(PLANS).filter(([id, p]) => id !== 'free' && id !== 'trial' && p.features.includes(ft)).map(([id]) => PLAN_LABELS()[id]).join(', ') || 'Team')))))),

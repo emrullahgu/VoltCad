@@ -27,10 +27,10 @@
   "Yok saymayı kaldır": "무시 해제",
   "Yok say": "무시",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "이 검사 결과 무시 (영구: .vcad / 프로젝트 / DXF)",
-  "Süzgece uyan bulgu yok.": "필터와 일치하는 검사 결과가 없습니다.",
+  "Filtreye uyan bulgu yok.": "필터와 일치하는 검사 결과가 없습니다.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "검사 결과 없음: 활성화된 모든 규칙을 충족합니다.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "검사를 누르거나 KURALDENETIM을 입력하십시오.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "one": "검사 결과 {n}개 중 처음 {max}개를 표시합니다 — 필터를 좁히거나 CSV로 내보내십시오.",
     "other": "검사 결과 {n}개 중 처음 {max}개를 표시합니다 — 필터를 좁히거나 CSV로 내보내십시오."
   },
@@ -1322,7 +1322,7 @@
   "Eğri bulunamadı": "곡선을 찾을 수 없습니다",
   "Eş aydınlık eğrileri: {name}": "등조도 곡선: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "등조도 곡선 — 향상됨",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "곡선은 마칭 스퀘어로 찾고 Chaikin 모서리 깎기로 평활화합니다(끝점은 유지됨; 시각적 향상이며 곡선은 최대 약 그리드 간격의 절반만큼 이동함). Ē 선은 0.50 mm 두께, 비율·Ē 선은 0.35 mm로 그립니다. 0.6 비율은 EN 12464-1 표에서 흔한 U0 한계이며, 실에 적용되는 값은 규격과 대조하여 검증해야 합니다.",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "곡선은 마칭 스퀘어로 찾고 Chaikin 모서리 깎기로 평활화합니다(끝점은 유지됨; 시각적 향상이며 곡선은 최대 약 그리드 간격의 절반만큼 이동함). Ē 선은 0.50 mm 두께, 비율·Ē 선은 0.35 mm로 그립니다. 0.6 비율은 EN 12464-1 표에서 흔한 Uo 한계이며, 실에 적용되는 값은 규격과 대조하여 검증해야 합니다.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "광도 분포(극좌표 / 직교 좌표 / 원뿔)…",
   "(dosya) {file}": "(파일) {file}",
   "(armatür tipi yok)": "(조명기구 유형 없음)",

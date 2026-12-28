@@ -1905,7 +1905,7 @@
   "Esnek (sınıf 5) — yüksüklü": "Flessibile (classe 5) — con capicorda a puntale",
   "Tek telli (sınıf 1/2) — yüksüksüz": "Rigido (classe 1/2) — senza capicorda a puntale",
   "Pabuç kesitinden (mm²)": "Capicorda a occhiello a partire dalla sezione (mm²)",
-  "Konum süzgeci (+)": "Filtro posizione (+)",
+  "Konum filtresi (+)": "Filtro posizione (+)",
   "boş: tüm şema": "vuoto: intero schema",
   "Hesap yapılamadı: {message}": "Calcolo non riuscito: {message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "Nessun collegamento morsetto → morsetto trovato nello schema (layer dei fili: POTANSIYEL → impostazioni).",

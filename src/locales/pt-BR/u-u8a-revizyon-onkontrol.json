@@ -237,7 +237,7 @@
   "Ön kontrol raporu (PDF)": "Relatório de pré-verificação (PDF)",
   "Bulgular (CSV)": "Ocorrências (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Antes de enviar o projeto para aprovação, execute a pré-verificação com \"Verificar\".",
-  "Tümünü göster ({code} süzgecini kaldır)": "Mostrar tudo (remover filtro {code})",
+  "Tümünü göster ({code} filtresini kaldır)": "Mostrar tudo (remover filtro {code})",
   "… {n} bulgu daha (CSV / PDF)": "… mais {n} ocorrência(s) (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "Não foi possível desenhar a guia de pré-verificação: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "Nenhum projeto de quadros: as configurações são armazenadas nos dados do projeto",

@@ -15,7 +15,7 @@ import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
 import { renamePanel, removePanel, circuitTracker, removeCircuit, fieldEdits, replaceProject } from '../panelkeys.js';
 import { MED_GROUPS } from '../medical.js';
-import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainModeText, mainModeNote, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ik3UsedText, ownDevText, recordNote, ownLoopText, srcAssumeText, withstandNote } from '../rules/panel-level.js';
+import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainModeText, mainModeNote, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ik3UsedText, ownDevText, recordNote, ownLoopText, srcAssumeText, withstandNote, loadFlowNote } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
 import { isolateLtr, valueGroup } from './bidi.js';
@@ -337,6 +337,7 @@ export function panelDialog({ focusPick = false } = {}) {
             ownDevText(r, fmt, t) ? h('div', { 'data-dev': 'kayit' }, ownDevText(r, fmt, t)) : '',
             recordNote(r, t) ? h('div', { style: 'color:var(--warn)', 'data-kayit': 'yok' }, recordNote(r, t)) : '',
             withstandNote(r, t) ? h('div', { style: UNK, 'data-wst': 'unk' }, withstandNote(r, t)) : '',
+            loadFlowNote(r, t) ? h('div', { style: UNK, 'data-lf': 'unk' }, loadFlowNote(r, t)) : '',
             iiAssumedText(pn, r, fmt, t) ? h('div', { style: 'color:var(--warn)', 'data-ii': 'kabul' }, iiAssumedText(pn, r, fmt, t)) : '',
             warn.length ? h('div', { style: 'color:var(--warn)' }, t('Uyarılar:'), ...lst(warn, (i) => i.warn && !i.unk)) : '');
         })());

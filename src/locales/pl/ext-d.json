@@ -1801,7 +1801,7 @@
   "PDF içe aktar: {name}": "Import PDF: {name}",
   "PDF içe aktarılamadı: {message}": "Nie można zaimportować PDF: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "Warstwy importu PDF: 0 warstwy PDF (OCG, przedrostek PDF_), 1 typ obiektu, 2 bieżąca warstwa, 3 według koloru, 4 pojedyncza nazwana warstwa",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtr importu PDF (bit = nieimportowane/wył.): 1 geometria, 2 tekst, 4 wypełnienia pełne, 8 raster; 16 szerokość linii, 32 łączenie, 64 wypełnienie→kreskowanie, 128 rozpoznawanie łuków, 256 rodzaj linii, 512 okrąg z wieloboku",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtr importu PDF (bit = nieimportowane/wył.): 1 geometria, 2 tekst, 4 wypełnienia pełne, 8 raster; 16 szerokość linii, 32 łączenie, 64 wypełnienie→kreskowanie, 128 rozpoznawanie łuków, 256 rodzaj linii, 512 okrąg z wieloboku",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "Przedrostek nazw warstw PDF (OCG); AutoCAD używa „PDF_”, może pozostać pusty",
   "PDF katmanı öneki": "Przedrostek warstw PDF",
   "PDF katmanları (OCG) — {n} katman": {

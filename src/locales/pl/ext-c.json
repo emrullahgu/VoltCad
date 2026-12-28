@@ -29,10 +29,10 @@
   "Yok saymayı kaldır": "Przestań ignorować",
   "Yok say": "Ignoruj",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "Ignoruj ten wynik (trwale: .vcad / projekt / DXF)",
-  "Süzgece uyan bulgu yok.": "Żaden wynik nie pasuje do filtra.",
+  "Filtreye uyan bulgu yok.": "Żaden wynik nie pasuje do filtra.",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "Brak wyników: wszystkie włączone reguły są spełnione.",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "Naciśnij Sprawdź lub wpisz KURALDENETIM.",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "one": "Wyświetlono pierwsze {max} z {n} wyniku — zawęź filtr lub eksportuj do CSV.",
     "few": "Wyświetlono pierwsze {max} z {n} wyników — zawęź filtr lub eksportuj do CSV.",
     "many": "Wyświetlono pierwsze {max} z {n} wyników — zawęź filtr lub eksportuj do CSV.",
@@ -624,7 +624,7 @@
   "Yok sayma: {message}": "Ignorowanie: {message}",
   "Bağlantı denetimi — {summary}": "Kontrola połączeń — {summary}",
   "sorun yok": "brak problemów",
-  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "Wszystkie odbiorniki są podłączone do źródła; brak pętli, konfliktów zasilania i osieroconych symboli.",
+  "Tüm yükler kaynağa bağlı; döngü, devre çakışması ve sahipsiz sembol yok.": "Wszystkie odbiorniki są podłączone do źródła; brak pętli, konfliktów obwodów i osieroconych symboli.",
   "Şalter ağacı": "Drzewo wyłączników",
   "Tüm kural bulgularını MESAJLAR paletinde göster": "Pokaż wszystkie wyniki reguł w palecie MESAJLAR",
   "İşlem günlüğü (1 açık, 0 kapalı)": "Dziennik operacji (1 wł., 0 wył.)",
@@ -1364,7 +1364,7 @@
   "Eğri bulunamadı": "Nie znaleziono izoluks",
   "Eş aydınlık eğrileri: {name}": "Izoluksy: {name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "Izoluksy — ulepszone",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Izoluksy wyznaczane są metodą marching squares i wygładzane metodą ścinania narożników Chaikina (punkty końcowe są zachowane; jest to poprawa wizualna, izoluksa przesuwa się co najwyżej o około pół rozstawu siatki). Linia Ē rysowana jest grubością 0,50 mm, linia współczynnik·Ē grubością 0,35 mm. Współczynnik 0,6 to częsta granica U0 w tabelach EN 12464-1 — wartość obowiązującą dla pomieszczenia należy zweryfikować z normą.",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "Izoluksy wyznaczane są metodą marching squares i wygładzane metodą ścinania narożników Chaikina (punkty końcowe są zachowane; jest to poprawa wizualna, izoluksa przesuwa się co najwyżej o około pół rozstawu siatki). Linia Ē rysowana jest grubością 0,50 mm, linia współczynnik·Ē grubością 0,35 mm. Współczynnik 0,6 to częsta granica Uo w tabelach EN 12464-1 — wartość obowiązującą dla pomieszczenia należy zweryfikować z normą.",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "Krzywa światłości (LVK: biegunowa / kartezjańska / stożek)…",
   "(dosya) {file}": "(plik) {file}",
   "(armatür tipi yok)": "(brak typów opraw)",
@@ -1764,7 +1764,7 @@
     "many": "{n} ostrzeżeń",
     "other": "{n} ostrzeżenia"
   },
-  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Graf: {counts} (tolerancja połączeń {tol} jedn.). Priorytet źródła: źródło > transformator > szyna rozdzielnicy > obwód; dwa różne obwody w tej samej sieci to \"konflikt źródeł\". Ustalenia są takie same jak w pakiecie \"net\" silnika reguł (MESAJLAR / KURALDENETIM).",
+  "Grafik: {counts} (bağlantı toleransı {tol} birim). Öncelik sırası: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"devre çakışması\"dır. Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "Graf: {counts} (tolerancja połączeń {tol} jedn.). Kolejność priorytetów: źródło > transformator > szyna rozdzielnicy > obwód; dwa różne obwody w tej samej sieci to \"konflikt obwodów\". Ustalenia są takie same jak w pakiecie \"net\" silnika reguł (MESAJLAR / KURALDENETIM).",
   "{n} pano": {
     "one": "{n} rozdzielnica",
     "few": "{n} rozdzielnice",

@@ -235,7 +235,7 @@
   "Ön kontrol raporu (PDF)": "사전 검사 보고서(PDF)",
   "Bulgular (CSV)": "발견 사항(CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "프로젝트를 승인용으로 제출하기 전에 \"검사\"로 사전 검사를 실행하십시오.",
-  "Tümünü göster ({code} süzgecini kaldır)": "모두 표시({code} 필터 제거)",
+  "Tümünü göster ({code} filtresini kaldır)": "모두 표시({code} 필터 제거)",
   "… {n} bulgu daha (CSV / PDF)": "… 발견 사항 {n}개 더(CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "사전 검사 탭을 그릴 수 없음: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "분전반 프로젝트 없음: 설정은 프로젝트 데이터에 저장됩니다",

@@ -1090,7 +1090,7 @@
   "dolu": "ممتلئ",
   "Dolu form PDF": "نموذج مُعبّأ PDF",
   "Dolu form XLSX": "نموذج مُعبّأ XLSX",
-  "dondurulmuş": "مُجمَّد",
+  "dondurulmuş": "مجمَّدة",
   "Dondurulmuş sözleşme keşfi ile güncel çizim metrajı": "جدول كميات العقد المُجمَّد مقابل حصر كميات الرسم الحالي",
   "Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj": "عند التجميد: الكمية شاملة الهدر (مثل المجموع الفرعي في MALIYET) أو الحصر الصافي",
   "Dosya çok büyük": "الملف كبير جدًا",
@@ -1965,7 +1965,7 @@
   "PDF içe aktar: {name}": "استيراد PDF: {name}",
   "PDF içe aktarılamadı: {message}": "تعذّر استيراد PDF: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "طبقات استيراد PDF: 0 طبقات PDF (OCG، بادئة PDF_)، 1 نوع الكائن، 2 الطبقة الحالية، 3 حسب اللون، 4 طبقة واحدة مسمّاة",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "عامل تصفية استيراد PDF (البت = لا يُستورد/إيقاف): 1 الهندسة، 2 النص، 4 التعبئات المصمتة، 8 الصور النقطية؛ 16 سماكة الخط، 32 الضم، 64 التعبئة→التهشير، 128 التعرف على الأقواس، 256 نوع الخط، 512 الدائرة المضلعية",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "عامل تصفية استيراد PDF (البت = لا يُستورد/إيقاف): 1 الهندسة، 2 النص، 4 التعبئات المصمتة، 8 الصور النقطية؛ 16 سماكة الخط، 32 الضم، 64 التعبئة→التهشير، 128 التعرف على الأقواس، 256 نوع الخط، 512 الدائرة المضلعية",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "بادئة أسماء طبقات PDF (OCG)؛ يستخدم AutoCAD \"PDF_\"، ويمكن تركها فارغة",
   "PDF katmanı öneki": "بادئة طبقات PDF",
   "PDF katmanları (OCG) — {n} katman": {

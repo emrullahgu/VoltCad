@@ -18,7 +18,7 @@ import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit, panelProtErrors } from './net/protection.js';
 import { toOut } from './i18nout.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, withstandNote } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, withstandNote, loadFlowNote } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { textUnits } from './pdftext.js';
@@ -168,15 +168,18 @@ const LOAD_FAIL = { get: () => ({ I: 0, mode: '', unk: [{ k: 'calc' }] }) };
 function panelLoadOf(list, src, res) { try { return panelLoadFn?.(list, src, res) || null; } catch (err) { console.warn('Pano mod akımı', err); return LOAD_FAIL; } }
 /**
  * Yük akışında düşen gerilimle bulunan akım 1,05·In'i (en düşük geleneksel açmama akımı, IEC 60947-2) aşıyorsa Ib ≤ In kanıtlanmış sayılmaz: satırda ve
- * panoda ILf [A] (PNL.INLF, PNL.MAINLF "kontrol edilemedi"; BOYUTLANDIR ölçüt 1 ile aynı kural). Ib tasarım akımı olarak kalır. ib: dal ya da ana şalter ("M:pano") → akım
+ * panoda ILf [A] (PNL.INLF, PNL.MAINLF "kontrol edilemedi"; BOYUTLANDIR ölçüt 1 ile aynı kural). Ib tasarım akımı olarak kalır. ib: dal ya da ana şalter ("M:pano") → akım;
+ * ib.fail: çözülemeyen modlar → r.lfMiss (yalnız not, sonucu değiştirmez: panel-level.js loadFlowNote). Hiç akım yoksa 'src' de yazılır
  */
 function lineLoad(list, res, ib) {
-  if (!ib?.size) return;
+  if (!ib) return;
+  const fail = (ib.fail || []).filter((x) => x.k !== 'src' || !ib.size);
   const over = (I, In) => (In > 0 && I > 1.05 * In ? I : null);
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const row of r.rows) { const I = row.warnIn ? null : over(ib.get(`B:${pn.name}/${row.no}`), row.InUsed); if (I) row.ILf = I; }
     r.mainILf = r.warnMain ? null : over(ib.get(`M:${pn.name}`), r.main);
+    if (fail.length && !r.netLoad?.unk.some((u) => u.k === 'calc') && r.rows.some((x) => !x.spare && !x.warnIn && x.InUsed > 0)) r.lfMiss = fail;
   }
 }
 const SC_FAIL = { get: () => ({ unk: true }) }; // ağ hesabı yapılamadı: öbür kaynakların akımı bilinmiyor (null "tek kaynak" demektir)
@@ -827,7 +830,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
-  for (const s of [mainModeNote(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), wstLine(pn, res, drift)]) if (s) sum.push(s);
+  for (const s of [mainModeNote(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), ...scopeLines(pn, res, drift)]) if (s) sum.push(s);
   wrapLines(sum, (tw / (h * 0.9)) * 718).forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
   if (list) tagDrawing(E, at, h, panelMark(pn, res, panelStatus(pn, res), driftKeys), E[0]);
   return { entities: markDiagram(E), res };
@@ -843,7 +846,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), c.busway ? '' : f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
   rows.push([panelStatusLine(pn, res, drift)]);
-  for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), wstLine(pn, res, drift), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
+  for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), ...scopeLines(pn, res, drift), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), lowI(res, f(res.It, 1))], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
@@ -952,12 +955,12 @@ function panelStatusLine(pn, res, drift = '') {
   const q = panelStatus(pn, res, true);
   if (q.status === 'empty') return tOut('Denetim: yapılmadı (devre yok)') + (drift ? ` — ${drift}` : '');
   if (q.status === 'spare') return tOut('Denetim: yapılmadı (yalnız yedek devre)') + (drift ? ` — ${drift}` : '');
-  if (q.status === 'ok' && !drift) { const w = withstandNote(res, tOut); return tOut('Denetim: UYGUN') + (w ? ` — ${w}` : ''); }
+  if (q.status === 'ok' && !drift) { return [tOut('Denetim: UYGUN'), withstandNote(res, tOut), loadFlowNote(res, tOut)].filter(Boolean).join(' — '); }
   const part = (label, nos, bad) => { const w = [...(nos.length ? [tOut('devre {no}', { no: nos.join(', ') })] : []), ...q.level.filter((x) => x.bad === bad).map((x) => x.text), ...(!bad && drift ? [drift] : [])]; return w.length ? `${label} — ${w.join('; ')}` : ''; };
   return tOut('Denetim: {v}', { v: [part(tOut('UYGUN DEĞİL'), q.bad, true), part(tOut('KONTROL EDİLEMEDİ'), q.unk, false)].filter(Boolean).join('.  ') });
 }
-/** Sonuç satırı "UYGUN" değilse dayanım notu ayrı satırdır (UYGUN satırı kapsam dışını kendi içinde yazar) */
-const wstLine = (pn, res, drift) => (panelStatus(pn, res).status === 'ok' && !drift ? '' : withstandNote(res, tOut));
+/** Sonuç satırı "UYGUN" değilse dayanım ve yük akışı notları ayrı satırdır (UYGUN satırı kapsam dışını kendi içinde yazar) */
+const scopeLines = (pn, res, drift) => (panelStatus(pn, res).status === 'ok' && !drift ? [] : [withstandNote(res, tOut), loadFlowNote(res, tOut)]);
 /** Kesme kuralının dayandığı topraklama sistemi; proje belirtmiyorsa kabul olduğu yazılır (T: arayüz t, çıktı tOut) */
 export const sysText = (res, T = tOut) => (res.sys ? `${res.sys}${res.sysAssumed ? ` (${T('kabul')})` : ''}` : '');
 /** Cetvelin altındaki satırlar tablo genişliğini aşınca bölünür: uzun denetim satırı antetin üstüne binmesin. max: 1/1000 yazı boyu */

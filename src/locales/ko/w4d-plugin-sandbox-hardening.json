@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "이 플러그인의 네트워크 액세스가 꺼져 있습니다(플러그인 관리자 → 네트워크)",
   "Amaç: {purpose}": "목적: {purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "주의: 이 플러그인은 도면 읽기 권한도 가지고 있으므로 전송되는 내용에 도면 데이터가 포함될 수 있습니다.",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "각 요청 전에 보낼 데이터를 표시하고 허가를 요청합니다. 확장 기능 관리자에서 네트워크 접근을 완전히 끌 수 있습니다.",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "각 요청 전에 보낼 데이터를 표시하고 허가를 요청합니다. 플러그인 관리자에서 네트워크 접근을 완전히 끌 수 있습니다.",
   "Yayımcının gerekçesi: {reason}": "게시자의 사유: {reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "매번 묻기(변경할 때마다 요약을 표시하고 승인을 요청함)",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "개인 데이터 및 도면 데이터 고지(게시자의 진술)",

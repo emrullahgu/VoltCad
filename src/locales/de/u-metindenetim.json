@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "Filter",
+  "ayar\u0004Mod": "Modus",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "Strom bei der abgesenkten Spannung am Leitungsende (Lastfluss ≤ 1,05·In) nicht prüfbar, im Ergebnis nicht enthalten: {list}",
+  "yük akışı yakınsamadı": "Lastfluss nicht konvergiert",
+  "enerjili kaynak yok": "keine Quelle unter Spannung",
+  "yük akışı hesaplanamadı": "Lastfluss konnte nicht berechnet werden",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "Fenster YUKAKISI öffnen: Werte von Quelle, Leitungslänge, Querschnitt und Last korrigieren"
+}

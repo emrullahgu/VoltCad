@@ -1905,7 +1905,7 @@
   "Esnek (sınıf 5) — yüksüklü": "Flexível (classe 5) — com terminais tubulares",
   "Tek telli (sınıf 1/2) — yüksüksüz": "Rígido (classe 1/2) — sem terminais tubulares",
   "Pabuç kesitinden (mm²)": "Terminais de compressão a partir da seção (mm²)",
-  "Konum süzgeci (+)": "Filtro de localização (+)",
+  "Konum filtresi (+)": "Filtro de localização (+)",
   "boş: tüm şema": "vazio: diagrama inteiro",
   "Hesap yapılamadı: {message}": "Falha no cálculo: {message}",
   "Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).": "Nenhuma conexão borne → borne encontrada no diagrama (camadas de fios: POTANSIYEL → configurações).",

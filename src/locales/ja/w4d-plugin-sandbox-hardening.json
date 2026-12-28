@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "このプラグインのネットワーク アクセスはオフです（プラグイン マネージャー → ネットワーク）",
   "Amaç: {purpose}": "目的: {purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "注意: このプラグインには図面の読み取り権限もあります。送信される内容に図面データが含まれる可能性があります。",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "要求のたびに送信するデータを表示して許可を求めます。拡張機能マネージャーでネットワーク アクセスを完全に無効にできます。",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "要求のたびに送信するデータを表示して許可を求めます。プラグイン マネージャーでネットワーク アクセスを完全に無効にできます。",
   "Yayımcının gerekçesi: {reason}": "発行元の理由: {reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "毎回確認（変更のたびに事前に概要を表示し、承認を求めます）",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "個人データと図面データに関する通知（発行元の申告）",

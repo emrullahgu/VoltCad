@@ -69,7 +69,7 @@
   "Saydamlık değerini girin (0–90)": "Enter transparency value (0–90)",
   "Değer 0 ile 90 arasında olmalı.": "Value must be between 0 and 90.",
   "Saydamlık %{v} uygulanacak katman adlarını girin": "Enter name list of layer(s) for transparency {v}%",
-  "Yazdırma ayarı": "Enter a plotting preference",
+  "Çizdirme ayarı": "Enter a plotting preference",
   "Katman adlarını girin": "Enter layer name(s)",
   "dondurulmuş": "frozen",
   "kilitli": "locked",

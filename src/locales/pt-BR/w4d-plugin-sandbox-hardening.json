@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "O acesso à rede está desativado para este plug-in (Gerenciador de plug-ins → Rede)",
   "Amaç: {purpose}": "Finalidade: {purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "Atenção: este plug-in também tem permissão para ler o desenho; o conteúdo enviado pode conter dados do desenho.",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Antes de cada solicitação, os dados a enviar são exibidos e sua permissão é pedida; você pode desativar totalmente o acesso à rede no Gerenciador de extensões.",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Antes de cada solicitação, os dados a enviar são exibidos e sua permissão é pedida; você pode desativar totalmente o acesso à rede no Gerenciador de plug-ins.",
   "Yayımcının gerekçesi: {reason}": "Motivo do publicador: {reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "Perguntar sempre (mostra um resumo e solicita sua aprovação antes de cada alteração)",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "Aviso sobre dados pessoais e dados do desenho (declaração do publicador)",

@@ -14,7 +14,7 @@
   "kısmen indirildi": "一部ダウンロード済み",
   "ilk kullanımda iner": "初回使用時にダウンロード",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "デスクトップ版はインストール済みのアプリです。オフライン キャッシュは Web 版でのみ使用されます。",
-  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "このブラウザーはオフライン使用に対応していません（service workerなし）",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "このブラウザーはオフライン使用に対応していません（service workerなし）。",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "オフライン キャッシュはまだ有効になっていません（安全な接続が必要です。ページを一度再読み込みしてください）。",
   "Önbellek durumu alınamadı": "キャッシュの状態を取得できませんでした",
   "Uygulamayı yükle": "アプリをインストール",

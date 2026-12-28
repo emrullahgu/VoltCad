@@ -27,10 +27,10 @@
   "Yok saymayı kaldır": "取消忽略",
   "Yok say": "忽略",
   "Bu bulguyu yok say (kalıcı: .vcad / proje / DXF)": "忽略此结果（持久保存：.vcad / 项目 / DXF）",
-  "Süzgece uyan bulgu yok.": "没有符合筛选条件的结果。",
+  "Filtreye uyan bulgu yok.": "没有符合筛选条件的结果。",
   "Bulgu yok: tüm etkin kurallar sağlanıyor.": "无结果：所有已启用的规则均已满足。",
   "Denetle düğmesine basın ya da KURALDENETIM yazın.": "请单击“检查”或输入 KURALDENETIM。",
-  "İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV'ye aktarın.": {
+  "İlk {max} / {n} bulgu gösteriliyor — filtreyi daraltın ya da CSV'ye aktarın.": {
     "one": "显示 {n} 条结果中的前 {max} 条 — 请缩小筛选范围或导出为 CSV。",
     "other": "显示 {n} 条结果中的前 {max} 条 — 请缩小筛选范围或导出为 CSV。"
   },
@@ -1322,7 +1322,7 @@
   "Eğri bulunamadı": "未找到曲线",
   "Eş aydınlık eğrileri: {name}": "等照度线：{name}",
   "Eş aydınlık eğrileri — iyileştirilmiş": "等照度线 — 增强",
-  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "曲线用 marching squares 算法求得，并用 Chaikin 切角法平滑（保留端点；这是视觉增强，曲线最多偏移约半个网格间距）。Ē 线以 0.50 mm 线宽绘制，比率·Ē 线为 0.35 mm。0.6 的比率是 EN 12464-1 表中常见的 U0 限值 — 适用于该房间的数值须对照标准核实。",
+  "Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.": "曲线用 marching squares 算法求得，并用 Chaikin 切角法平滑（保留端点；这是视觉增强，曲线最多偏移约半个网格间距）。Ē 线以 0.50 mm 线宽绘制，比率·Ē 线为 0.35 mm。0.6 的比率是 EN 12464-1 表中常见的 Uo 限值 — 适用于该房间的数值须对照标准核实。",
   "Işık dağılım eğrisi (LVK: polar / kartezyen / koni)…": "配光曲线（极坐标 / 直角坐标 / 光锥）…",
   "(dosya) {file}": "（文件）{file}",
   "(armatür tipi yok)": "（无灯具类型）",

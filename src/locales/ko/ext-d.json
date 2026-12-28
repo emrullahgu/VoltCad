@@ -1637,7 +1637,7 @@
   "PDF içe aktar: {name}": "PDF 가져오기: {name}",
   "PDF içe aktarılamadı: {message}": "PDF를 가져올 수 없습니다: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "PDF 가져오기 도면층: 0 PDF 도면층(OCG, PDF_ 접두사), 1 객체 유형, 2 현재 도면층, 3 색상별, 4 이름 지정 단일 도면층",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF 가져오기 필터(비트 = 가져오지 않음/끄기): 1 형상, 2 문자, 4 솔리드 채우기, 8 래스터; 16 선가중치, 32 결합, 64 채우기→해치, 128 호 인식, 256 선종류, 512 폴리곤 원",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF 가져오기 필터(비트 = 가져오지 않음/끄기): 1 형상, 2 문자, 4 솔리드 채우기, 8 래스터; 16 선가중치, 32 결합, 64 채우기→해치, 128 호 인식, 256 선종류, 512 폴리곤 원",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "PDF 도면층(OCG) 이름의 접두사; AutoCAD는 \"PDF_\"를 사용하며 비워 둘 수 있음",
   "PDF katmanı öneki": "PDF 도면층 접두사",
   "PDF katmanları (OCG) — {n} katman": {

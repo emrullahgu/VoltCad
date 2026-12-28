@@ -6,7 +6,6 @@
   "Nokta süzgeci FROM, M2P ya da TT sürerken kullanılamaz": "Point filters cannot be used while FROM, M2P or TT is in progress",
   "Geçici iz noktası": "Temporary track point",
   "Nokta filtreleri: koordinatları ayrı noktalardan alır": "Point filters: take coordinates from separate points",
-  "Filtre": "Filter",
   "Yakalama ve Izgara": "Snap and Grid",
   "Polar izleme": "Polar Tracking",
   "Nesne Yakalama": "Object Snap",

@@ -1114,7 +1114,7 @@
   "kısmi seçici: Is = {Is}'e kadar{ik}{basis}": "부분 선택차단: Is = {Is}까지{ik}{basis}",
   " (Ik maks {I})": " (Ik max {I})",
   "seçici değil — bantlar {I}'den itibaren örtüşüyor{basis}": "선택차단 안 됨 — {I}부터 대역 중첩{basis}",
-  "kontrol edilemedi: {note}": "평가할 수 없음: {note}",
+  "kontrol edilemedi: {note}": "확인 불가: {note}",
   "değerlendirilemedi": "평가할 수 없음",
   "kapalı": "끄기",
   " — ani açma kapatılınca kablo kısa devre korumasını (I²t) ve Ik maks dayanımını (Icw) denetleyin": " — 순시 트립을 끈 상태에서는 케이블 단락 보호(I²t)와 Ik max 내량(Icw)을 확인하십시오",

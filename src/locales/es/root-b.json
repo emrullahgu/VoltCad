@@ -602,7 +602,7 @@
   "\"{name}\" adlı iki pano var — yalnız sonuncusu kullanıldı": "Hay dos cuadros llamados \"{name}\" — solo se usa el último",
   "{circuit} devre şalteri": "Interruptor automático del circuito {circuit}",
   "{panel} cetvelinde {no} numaralı iki devre var — ilki kullanıldı": "El cuadro de cargas de {panel} tiene dos circuitos con el número {no} — se usa el primero",
-  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Conflicto de origen: {n} circuitos diferentes en la misma red de recorrido de circuito — {list} (los atributos del recorrido o de los símbolos están conectados entre sí)",
+  "Devre çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)": "Conflicto de circuitos: {n} circuitos diferentes en la misma red de recorrido de circuito — {list} (los atributos del recorrido o de los símbolos están conectados entre sí)",
   "Aynı linye ağı iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)": "La misma red de recorrido de circuito está conectada a dos cuadros: {list} (se están conectando entre sí los embarrados de los cuadros)",
   "{circuit} güzergâhı {panel} panosundan başlıyor (devre {owner} panosuna ait)": "El recorrido de {circuit} parte del cuadro {panel} (el circuito pertenece al cuadro {owner})",
   "{panel} panosundan çıkan güzergâhın devresi yok (PANO/DEVRE etiketi ya da öznitelikli sembol yok)": "El recorrido que sale del cuadro {panel} no tiene circuito (no hay etiqueta PANO/DEVRE ni símbolo con atributos)",

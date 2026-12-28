@@ -1637,7 +1637,7 @@
   "PDF içe aktar: {name}": "PDF 导入：{name}",
   "PDF içe aktarılamadı: {message}": "无法导入 PDF：{message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "PDF 导入图层：0 PDF 图层（OCG，PDF_ 前缀），1 对象类型，2 当前图层，3 按颜色，4 单个指定图层",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF 导入过滤器（位 = 不导入/关闭）：1 几何图形，2 文字，4 实心填充，8 光栅；16 线宽，32 合并，64 填充→图案填充，128 圆弧识别，256 线型，512 多边形圆",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "PDF 导入过滤器（位 = 不导入/关闭）：1 几何图形，2 文字，4 实心填充，8 光栅；16 线宽，32 合并，64 填充→图案填充，128 圆弧识别，256 线型，512 多边形圆",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "PDF 图层 (OCG) 名称的前缀；AutoCAD 使用“PDF_”，可留空",
   "PDF katmanı öneki": "PDF 图层前缀",
   "PDF katmanları (OCG) — {n} katman": {

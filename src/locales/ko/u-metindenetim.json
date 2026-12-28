@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "필터",
+  "ayar\u0004Mod": "모드",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "선로 말단의 낮아진 전압에서의 전류(조류 계산 ≤ 1.05·In) 확인 불가, 결과에 포함되지 않음: {list}",
+  "yük akışı yakınsamadı": "조류 계산이 수렴하지 않음",
+  "enerjili kaynak yok": "충전된 전원 없음",
+  "yük akışı hesaplanamadı": "조류 계산을 수행할 수 없음",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "YUKAKISI 창을 열고 전원, 선로 길이, 단면적, 부하 값을 수정하십시오"
+}

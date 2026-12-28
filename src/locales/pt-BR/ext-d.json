@@ -818,7 +818,7 @@
   "dolu": "preenchido",
   "Dolu form PDF": "Formulário preenchido PDF",
   "Dolu form XLSX": "Formulário preenchido XLSX",
-  "dondurulmuş": "congelado",
+  "dondurulmuş": "congelada",
   "Dondurulmuş sözleşme keşfi ile güncel çizim metrajı": "Levantamento de quantitativos contratual congelado vs. quantitativos do desenho atual",
   "Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj": "Ao congelar, quantidade incluindo perdas (igual ao subtotal do MALIYET) ou quantitativo líquido",
   "Dosya çok büyük": "Arquivo grande demais",
@@ -1637,7 +1637,7 @@
   "PDF içe aktar: {name}": "Importação de PDF: {name}",
   "PDF içe aktarılamadı: {message}": "Não foi possível importar o PDF: {message}",
   "PDF içe aktarma katmanları: 0 PDF katmanları (OCG, PDF_ önekli), 1 nesne türü, 2 geçerli katman, 3 renge göre, 4 adlı tek katman": "Camadas da importação de PDF: 0 camadas PDF (OCG, prefixo PDF_), 1 tipo de objeto, 2 camada atual, 3 por cor, 4 camada única nomeada",
-  "PDF içe aktarma süzgeci (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtro da importação de PDF (bit = não importado/desligado): 1 geometria, 2 texto, 4 preenchimentos sólidos, 8 raster; 16 espessura de linha, 32 união, 64 preenchimento→hachura, 128 reconhecimento de arcos, 256 tipo de linha, 512 círculo poligonal",
+  "PDF içe aktarma filtresi (bit = alınmaz/kapalı): 1 geometri, 2 yazı, 4 düz dolgu, 8 raster; 16 kalınlık, 32 birleştirme, 64 dolgu→tarama, 128 yay tanıma, 256 çizgi tipi, 512 çokgen daire": "Filtro da importação de PDF (bit = não importado/desligado): 1 geometria, 2 texto, 4 preenchimentos sólidos, 8 raster; 16 espessura de linha, 32 união, 64 preenchimento→hachura, 128 reconhecimento de arcos, 256 tipo de linha, 512 círculo poligonal",
   "PDF katmanı (OCG) adlarının öneki; AutoCAD \"PDF_\" kullanır, boş bırakılabilir": "Prefixo para nomes de camadas PDF (OCG); o AutoCAD usa \"PDF_\", pode ser deixado vazio",
   "PDF katmanı öneki": "Prefixo de camada PDF",
   "PDF katmanları (OCG) — {n} katman": {

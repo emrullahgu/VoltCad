@@ -21,7 +21,7 @@
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "El acceso a la red está desactivado para este complemento (Administrador de complementos → Red)",
   "Amaç: {purpose}": "Finalidad: {purpose}",
   "Dikkat: bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir.": "Atención: este complemento también tiene permiso para leer el dibujo; el contenido enviado puede incluir datos del dibujo.",
-  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Antes de cada solicitud se muestran los datos que se van a enviar y se pide su permiso; puede desactivar por completo el acceso a la red en el Administrador de extensiones.",
+  "Her istekten önce gönderilecek veri gösterilir ve izniniz sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.": "Antes de cada solicitud se muestran los datos que se van a enviar y se pide su permiso; puede desactivar por completo el acceso a la red en el Administrador de complementos.",
   "Yayımcının gerekçesi: {reason}": "Motivo del editor: {reason}",
   "Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)": "Preguntar cada vez (muestra un resumen y pide su aprobación antes de cada cambio)",
   "Kişisel veri ve çizim verisi aydınlatması (yayımcının beyanı)": "Aviso informativo sobre datos personales y datos del dibujo (declaración del editor)",

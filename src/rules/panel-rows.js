@@ -101,7 +101,7 @@ export const ROW_RULES = [
     kind: 'InLf', code: 'PNL.INLF', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
     fix: t('Kesiti büyütün ya da hat boyunu kısaltın'),
     when: (x) => x.row.ILf > 0,
-    text: (x) => t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi', { I: x.nf(x.row.ILf, 1) }),
+    text: (x) => t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: x.nf(x.row.ILf, 1) }),
   },
   {
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',

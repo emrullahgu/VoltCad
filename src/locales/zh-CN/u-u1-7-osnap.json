@@ -6,7 +6,6 @@
   "Nokta süzgeci FROM, M2P ya da TT sürerken kullanılamaz": "FROM、M2P 或 TT 进行期间不能使用点过滤器",
   "Geçici iz noktası": "临时追踪点",
   "Nokta filtreleri: koordinatları ayrı noktalardan alır": "点过滤器：从不同的点分别获取坐标",
-  "Filtre": "滤波器",
   "Yakalama ve Izgara": "捕捉和栅格",
   "Polar izleme": "极轴追踪",
   "Nesne Yakalama": "对象捕捉",

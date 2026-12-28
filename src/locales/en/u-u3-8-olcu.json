@@ -103,7 +103,7 @@
   "MLEADERCOLLECT": "MLEADERCOLLECT",
   "Kılavuz kaldır — MLEADER seçin": "Remove leader — Select multileader",
   "Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>": "Remove leader — Pick the tip of the leader to remove <finish>",
-  "Yerel MLEADER bulunamadı": "No native multileader found",
+  "VoltCAD MLEADER bulunamadı": "No VoltCAD MLEADER found",
   "MLEADER hizala (MLEADERALIGN)": "Align multileaders (MLEADERALIGN)",
   "MLEADER topla (MLEADERCOLLECT)": "Collect multileaders (MLEADERCOLLECT)"
 }

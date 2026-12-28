@@ -281,7 +281,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
     // SPD
     const spd = spdOf(pn);
     if (isRoot) {
-      if (!spd && st.spdRequired) add('PROT.SPD_MISSING', 'warning', t('{name}: kaynak girişinde aşırı gerilim koruma cihazı (SPD) tanımlı değil{v1}', { name: pn.name, v1: st.lps ? t(' — yapıda yıldırımlık var (Tip 1 gerekir)') : '' }), PROT_CLAUSE.spdNeed, { panel: pn.name }, t('Pano SPD alanlarını doldurun'));
+      if (!spd && st.spdRequired) add('PROT.SPD_MISSING', 'warning', t('{name}: kaynak girişinde aşırı gerilim koruma cihazı (SPD) tanımlı değil{v1}', { name: pn.name, v1: st.lps ? t(' — yapıda dış yıldırımlık (YKS) var (Tip 1 gerekir)') : '' }), PROT_CLAUSE.spdNeed, { panel: pn.name }, t('Pano SPD alanlarını doldurun'));
       if (spd && st.lps && spd.type !== '1' && spd.type !== '1+2') add('PROT.SPD_TYPE', 'error', t('{name}: yapıda dış yıldırımlık (YKS) var; kaynak girişinde Tip 1 (ya da 1+2) SPD gerekir — tanımlı Tip {type}', { name: pn.name, type: spd.type }), PROT_CLAUSE.spd, { panel: pn.name }, t('Tip 1 ya da Tip 1+2 SPD seçin'));
     }
     if (spd) {

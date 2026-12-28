@@ -584,7 +584,7 @@
   "kısmi seçici: Is = {is} A'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın": "частичная селективность: до Is = {is} А (Ik = {ik} А) — проверьте по таблице селективности изготовителя",
   "Is = {is} A'e kadar seçici (Ik bilinmiyor)": "селективность до Is = {is} А (Ik неизвестен)",
   "seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A": "нет селективности — верхний предел мгновенного расцепления нижестоящего аппарата {down} А ≥ нижнего предела мгновенного расцепления вышестоящего аппарата {up} А",
-  "kontrol edilemedi: {note}": "оценка невозможна: {note}",
+  "kontrol edilemedi: {note}": "проверить нельзя: {note}",
   "cihaz verisi eksik": "нет данных аппарата",
   "Is = {is}'e kadar seçici (Ik bilinmiyor)": "селективность до Is = {is} (Ik неизвестен)",
   "üretici tablosu": "таблица изготовителя",

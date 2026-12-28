@@ -57,7 +57,7 @@ export default {
   desc: t('NETDENETIM bulguları: besleme döngüsü, enerjisiz yük, devre çakışması, sahipsiz sembol, eksik pano/devre'),
   rules: [{
     code: 'NET', scope: 'project', severity: 'warning', clause: '',
-    title: t('Bağlantı grafiği bulguları (sürücü / bağlantı denetimi)'),
+    title: t('Bağlantı grafiği bulguları (devre / bağlantı denetimi)'),
     codes: Object.keys(FIX).map((k) => `NET.${k.toUpperCase()}`),
     check: (t, ctx) => {
       const G = ctx.net();

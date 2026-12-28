@@ -236,7 +236,7 @@
   "Ön kontrol raporu (PDF)": "Vorprüfungsbericht (PDF)",
   "Bulgular (CSV)": "Befunde (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Führen Sie vor der Einreichung des Projekts zur Genehmigung die Vorprüfung mit „Prüfen“ aus.",
-  "Tümünü göster ({code} süzgecini kaldır)": "Alle anzeigen (Filter {code} entfernen)",
+  "Tümünü göster ({code} filtresini kaldır)": "Alle anzeigen (Filter {code} entfernen)",
   "… {n} bulgu daha (CSV / PDF)": "… {n} weitere Befunde (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "Die Registerkarte „Vorprüfung“ konnte nicht dargestellt werden: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "Kein Verteilerprojekt: Die Einstellungen werden in den Projektdaten gespeichert",

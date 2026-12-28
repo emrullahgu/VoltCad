@@ -1114,7 +1114,7 @@
   "kısmi seçici: Is = {Is}'e kadar{ik}{basis}": "partial selectivity: up to Is = {Is}{ik}{basis}",
   " (Ik maks {I})": " (Ik max {I})",
   "seçici değil — bantlar {I}'den itibaren örtüşüyor{basis}": "not selective — bands overlap from {I}{basis}",
-  "kontrol edilemedi: {note}": "could not be assessed: {note}",
+  "kontrol edilemedi: {note}": "could not be checked: {note}",
   "değerlendirilemedi": "could not be assessed",
   "kapalı": "off",
   " — ani açma kapatılınca kablo kısa devre korumasını (I²t) ve Ik maks dayanımını (Icw) denetleyin": " — with instantaneous tripping switched off, check the cable short-circuit protection (I²t) and the Ik max withstand (Icw)",

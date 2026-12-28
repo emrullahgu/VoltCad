@@ -584,7 +584,7 @@
   "kısmi seçici: Is = {is} A'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın": "selektywność częściowa: do Is = {is} A (Ik = {ik} A) – sprawdź w tabeli selektywności producenta",
   "Is = {is} A'e kadar seçici (Ik bilinmiyor)": "selektywność do Is = {is} A (Ik nieznany)",
   "seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A": "brak selektywności – górna granica wyzwalania natychmiastowego urządzenia niższego {down} A ≥ dolna granica wyzwalania natychmiastowego urządzenia wyższego {up} A",
-  "kontrol edilemedi: {note}": "nie można ocenić: {note}",
+  "kontrol edilemedi: {note}": "nie można sprawdzić: {note}",
   "cihaz verisi eksik": "brak danych urządzenia",
   "Is = {is}'e kadar seçici (Ik bilinmiyor)": "selektywność do Is = {is} (Ik nieznany)",
   "üretici tablosu": "tabela producenta",

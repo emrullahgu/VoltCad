@@ -10,7 +10,7 @@
 // (girilen Ik3 ya da IEC 60909 kaynak zincirinden I"k3) karşılaştırılır; yalnız Ze varsa U0/Ze alt sınırdır (Ik_low_A): uygunsuzluğu gösterebilir, "uygun" kanıtı olamaz. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { selDeviceText } from '../../selectivity.js';
-import { icnStatus, loopMissText, withstandNote } from '../../rules/panel-level.js';
+import { icnStatus, loopMissText, withstandNote, loadFlowNote } from '../../rules/panel-level.js';
 import { scheduleDrift, driftFor, driftNote } from '../../autocircuit.js';
 import { unitToMeter } from '../../calc.js';
 import { known, computeProject, computePanel, panelStatus, rowIb, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
@@ -98,8 +98,7 @@ export function panelSchedule(project, input = {}, doc = null) {
     tot.status = q.status === 'ok' && note ? 'unchecked' : q.status; // PANO penceresindeki genel sonuç
     for (const x of q.level) if (x.code !== 'PNL.ICN') warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
     if (note) warnings.push(`${pn.name}: (${t('kontrol edilemedi')}) ${note}`);
-    const wst = withstandNote(res.get(pn.name), t);
-    if (wst) warnings.push(`${pn.name}: ${wst}`);
+    for (const s of [withstandNote(res.get(pn.name), t), loadFlowNote(res.get(pn.name), t)]) if (s) warnings.push(`${pn.name}: ${s}`);
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));
     if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi kontrol edilemedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));

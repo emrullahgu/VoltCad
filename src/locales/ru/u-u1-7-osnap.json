@@ -6,7 +6,6 @@
   "Nokta süzgeci FROM, M2P ya da TT sürerken kullanılamaz": "Координатные фильтры нельзя использовать, пока выполняется FROM, M2P или TT",
   "Geçici iz noktası": "Временная точка отслеживания",
   "Nokta filtreleri: koordinatları ayrı noktalardan alır": "Координатные фильтры: получение координат от разных точек",
-  "Filtre": "Фильтр",
   "Yakalama ve Izgara": "Шаг и сетка",
   "Polar izleme": "Полярное отслеживание",
   "Nesne Yakalama": "Объектная привязка",

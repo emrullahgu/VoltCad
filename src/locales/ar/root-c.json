@@ -604,7 +604,7 @@
   "kısmi seçici: Is = {is} A'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın": "انتقائي جزئيًا: حتى Is = {is} A (Ik = {ik} A) — تحقق من جدول الانتقائية للشركة المصنعة",
   "Is = {is} A'e kadar seçici (Ik bilinmiyor)": "انتقائي حتى Is = {is} A (Ik غير معروف)",
   "seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A": "غير انتقائي — الحد الأعلى للفصل اللحظي للجهاز السفلي {down} A ≥ الحد الأدنى للفصل اللحظي للجهاز العلوي {up} A",
-  "kontrol edilemedi: {note}": "تعذّر التقييم: {note}",
+  "kontrol edilemedi: {note}": "تعذّر الفحص: {note}",
   "cihaz verisi eksik": "بيانات الجهاز ناقصة",
   "Is = {is}'e kadar seçici (Ik bilinmiyor)": "انتقائي حتى Is = {is} (Ik غير معروف)",
   "üretici tablosu": "جدول الشركة المصنعة",

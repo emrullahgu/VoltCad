@@ -1487,7 +1487,7 @@
   "Geçerli katman \"{name}\" de kapatılsın mı? [Evet(Y)/Hayır(N)] <N>: ": "現在の画層 \"{name}\" も非表示にしますか? [はい(Y)/いいえ(N)] <N>: ",
   "geçersiz katman adı: {name}": "無効な画層名: {name}",
   "LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ": "LAYER オプション [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ",
-  "Yazdır [Plot/No plot]: ": "印刷 [Plot/No plot]: ",
+  "Çizdir [Plot/No plot]: ": "印刷 [Plot/No plot]: ",
   "Katman çizdirme": "画層の印刷",
   "Saydamlık: ": "透過性: ",
   "Açıklama: ": "説明: ",

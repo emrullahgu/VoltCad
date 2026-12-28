@@ -323,7 +323,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     if (red) c1.lines.push(t('Ek E ile düzeltilmiş kapasite Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A', { k: nf(kH, 3), Iz: nf(iz.IzTot, 1), IzH: nf(IzH, 1), v: okB ? '≥' : '<', In: X.In ?? '?' }));
     c1.lines.push(X.ibSrc === 'lf' ? t('Ib: yük akışından (sürücünün giriş güç katsayısıyla)') : X.ibSrc === 'mode' ? t('Ib: "{mode}" işletme modundaki giriş akımı (PANO ile aynı)', { mode: X.row.loadMode }) : t('Ib: anma gerilimindeki talep akımı (PANO ile aynı)'));
     const lfOver = okA && X.ibLf > X.In + 1e-9, lfTrip = lfOver && X.ibLf > 1.05 * X.In; // 1,05·In: en düşük geleneksel açmama akımı (IEC 60947-2; IEC 60898-1'de 1,13·In)
-    if (lfOver) hot(c1, lfTrip ? t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi', { I: nf(X.ibLf, 1) }) : t('Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor', { I: nf(X.ibLf, 1), In: nf(1.05 * X.In, 1) }));
+    if (lfOver) hot(c1, lfTrip ? t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: nf(X.ibLf, 1) }) : t('Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor', { I: nf(X.ibLf, 1), In: nf(1.05 * X.In, 1) }));
     c1.deviceBad = !okA;
     let okC = true, aM = false;
     if (X.i2?.I2 != null) {

@@ -9,7 +9,7 @@ import { assumedIi } from './tcc/devices.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
-import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ik3ModeText, ik3UpperText, ik3Low, ik3UsedText, ownLoopText, loopRules, mainModeNote, srcAssumeText, withstandNote, withstandText } from './rules/panel-level.js';
+import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ik3ModeText, ik3UpperText, ik3Low, ik3UsedText, ownLoopText, loopRules, mainModeNote, srcAssumeText, withstandNote, withstandText, loadFlowNote } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
@@ -157,7 +157,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     ], 8.5, 34);
     if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, icnStatus(p, r).low ? `${p.name}: ${icnBadText(p, r, f, tOut)}` : tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(icnStatus(p, r).icn, 1) }) + icnDevText(p, r, tOut) + ik3ModeText(r, tOut) + ik3UpperText(r, tOut)));
     if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: r.main })));
-    for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) if (q.code !== 'PNL.WSTUNK') reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
+    for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) if (q.code !== 'PNL.WSTUNK' && q.code !== 'PNL.LFUNK') reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
     const stale = driftFor(drift, list, p).length > 0; // cetvel çizimle uyumsuz: devre "uygun" yazılmaz
     const rows = r.rows.map((c) => {
       const fl = rowFindings(p, c);
@@ -172,6 +172,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     if (r.rows.some((c) => c.sel?.level === 'tam' && c.sel.confirm)) D.para(tOut('* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.'), 7.2, { gap: 0.6 });
 
     if (withstandNote(r, tOut)) D.para(`** ${withstandNote(r, tOut)} (IEC 60364-4-43 434.5.2)`, 7.2, { gap: 0.6 });
+    if (loadFlowNote(r, tOut)) D.para(`** ${loadFlowNote(r, tOut)} (IEC 60364-4-43 433.1)`, 7.2, { gap: 0.6 });
 
     // devre ayrıntıları
     D.para(tOut('Devre hesap ayrıntıları'), 9, { bold: true, gap: 0.8 });

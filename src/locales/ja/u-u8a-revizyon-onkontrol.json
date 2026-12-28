@@ -235,7 +235,7 @@
   "Ön kontrol raporu (PDF)": "事前チェック レポート（PDF）",
   "Bulgular (CSV)": "指摘事項（CSV）",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "プロジェクトを承認申請する前に、「チェック」で事前チェックを実行してください。",
-  "Tümünü göster ({code} süzgecini kaldır)": "すべて表示（{code} フィルタを解除）",
+  "Tümünü göster ({code} filtresini kaldır)": "すべて表示（{code} フィルタを解除）",
   "… {n} bulgu daha (CSV / PDF)": "… 他 {n} 件の指摘事項（CSV／PDF）",
   "Ön kontrol sekmesi çizilemedi: {message}": "事前チェック タブを表示できませんでした: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "分電盤プロジェクトがありません: 設定はプロジェクト データに保存されます",

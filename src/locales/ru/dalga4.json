@@ -1652,7 +1652,7 @@
   "Geçerli katman \"{name}\" de kapatılsın mı? [Evet(Y)/Hayır(N)] <N>: ": "Отключить также текущий слой \"{name}\"? [Да(Y)/Нет(N)] <N>: ",
   "geçersiz katman adı: {name}": "недопустимое имя слоя: {name}",
   "LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ": "Параметр LAYER [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ",
-  "Yazdır [Plot/No plot]: ": "Печать [Plot/No plot]: ",
+  "Çizdir [Plot/No plot]: ": "Печать [Plot/No plot]: ",
   "Katman çizdirme": "Печать слоя",
   "Saydamlık: ": "Прозрачность: ",
   "Açıklama: ": "Описание: ",
