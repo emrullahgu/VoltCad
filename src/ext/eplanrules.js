@@ -33,7 +33,7 @@ import {
   compareForRevision, REV_BLOCKS, dropUnusedRevResources, restoreRevResources,
 } from '../revisions.js';
 import { docFromNative, panelsOfNative, summaryText } from '../compare.js';
-import { titleBlocksOf } from '../titleblock.js';
+import { titleBlocksOf, REV_CURRENT_CODE, REV_CURRENT_PROP } from '../titleblock.js';
 import { ensureData, setSheet } from '../projstruct.js';
 import { listVersionsFor, loadVersion, saveVersion, freeVersionName, checkVersionName } from '../versions.js';
 import { idbStore, memoryStore } from '../histstore.js';
@@ -411,6 +411,9 @@ export function antetSheets(md = model()) {
 const customProps = () => { const d = extData('fields', { custom: {} }); if (!d.custom || typeof d.custom !== 'object') d.custom = {}; return d.custom; };
 const reportState = () => { const st = extData('reports', { selected: [], toc: true, drawings: false, title: '', revisions: [], forms: {} }); if (!Array.isArray(st.revisions)) st.revisions = []; return st; };
 
+/** REV'i canlı alan olan antette yazan indeks (özel özelliği taşımayan DXF / DWG); yoksa undefined */
+const fileRev = (md) => { const L = (md.layouts || []).find((x) => titleBlocksOf(md.paperDoc ? md.paperDoc(x) : x._doc).antets.some(({ e }) => e.attribs?.some((a) => a.tag === 'REV' && a._fld === REV_CURRENT_CODE && a._fldv && a._fldv !== '####'))); return L ? currentAntetRev({ layouts: [L], paperDoc: md.paperDoc && ((x) => md.paperDoc(x)) }) || undefined : undefined; };
+
 /**
  * Revizyonu tamamlar (tek geri alma adımı). form: {rev, date, desc, by, checked, approved, clouds, sheets, base: {id, name, t} | null}
  * native: taban sürümün .vcad anlık görüntüsü (yoksa yalnız antet satırı). Dönüş: {rev (kayıt), res, plan}
@@ -427,7 +430,10 @@ export function completeRevision(form, native = null) {
     res = compareForRevision(md, other, { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
   }
   const r = makeRevision({ ...form, rev, res });
-  r.seq = (st.list.reduce((m, x) => Math.max(m, x.seq || 0), 0) || 0) + 1;
+  // DXF / DWG'de revizyon listesi yoktur: çizimdeki satırların sırası da sayılır, yoksa yeni revizyon dosyadaki satırın alanlarına yazardı
+  const inUse = (md.layouts || []).flatMap((L) => { const pd = md.paperDoc ? md.paperDoc(L) : L._doc; return pd ? titleBlocksOf(pd).rows : []; }).flatMap(({ e }) => (e.attribs || []).map((a) => +(/^%<OZEL:Rev(\d+)\./.exec(a._fld || '')?.[1] || 0)));
+  r.seq = Math.max(0, ...st.list.map((x) => x.seq || 0), ...inUse) + 1;
+  const wasRev = fileRev(md);
   // bu revizyonun yeni oluşturduğu kaynaklar (geri almada kullanılmıyorsa kaldırılır)
   const blocksBefore = new Set(REV_BLOCKS.filter((n) => md.blocks.has(n)));
   const plan = planRevision(md, r, { items: res?.items || [], clouds: form.clouds !== false, sheets: form.sheets || null, newId });
@@ -439,7 +445,7 @@ export function completeRevision(form, native = null) {
   // nesne dışı durum: kayıt listesi, özel özellikler (alan değerleri), RAPORLAR revizyon listesi, pafta revizyon indeksleri
   const props = revisionCustomProps(r);
   const cp = customProps();
-  const propsBefore = Object.fromEntries(Object.keys(props).map((k) => [k, Object.prototype.hasOwnProperty.call(cp, k) ? cp[k] : undefined]));
+  const propsBefore = Object.fromEntries(Object.keys(props).map((k) => [k, Object.prototype.hasOwnProperty.call(cp, k) ? cp[k] : k === REV_CURRENT_PROP ? wasRev : undefined])); // geri alınca antet dosyadaki indeksi gösterir
   const data = ensureData(md);
   const sheetBefore = Object.fromEntries(r.sheets.map((s) => [s, data.sheets?.[s]?.rev ?? '']));
   let ownRow = false; // RAPORLAR'da aynı indeksli elle girilmiş satır varsa geri alma ona dokunmaz

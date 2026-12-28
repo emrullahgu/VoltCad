@@ -431,6 +431,9 @@ export async function resolveXrefsOf(doc, db, path = null) {
   await resolveAll(doc, { silent: true, host: path });
   return listXrefs(doc).filter((x) => x.status === XREF_STATUS.NOTFOUND || x.status === XREF_STATUS.UNRESOLVED).map((x) => x.name);
 }
+// PUBLISH buradan çağırır. import('./xref.js') OLMAZ: paketleyici bu dosyayı (ve images.js'i) ana parçadan ayırır, kancaları dxfcompat / dxfpass'tan önce
+// kaydolur; boşaltılmış referans ve kırpma sınırı açılışta kaybolur, PDF altlığı yüklenmezdi
+registry.resolveXrefsOf = resolveXrefsOf;
 
 /** Diskteki dosyalar değişti mi (FNV-1a özeti) — masaüstü */
 async function checkStatus(doc, { quiet = false, only = null } = {}) {
@@ -858,7 +861,7 @@ function renderPalette(el) {
   for (const q of imgs) {
     const key = 'ref:' + q.id;
     table.append(E('tr', { ...rowAttrs(el, key, () => selectImages(q)), title: `${q.path}${q.found ? t('\nBulunduğu: {found}', { found: q.found }) : ''}` },
-      E('td', {}, q.key || baseName(q.path)), E('td', { style: `color:${q.st === 'ok' && !q.cut ? '' : q.st === 'want' ? 'var(--muted)' : 'var(--danger)'}` }, q.st === 'ok' && q.cut ? t('Dosyanın sonu eksik') : t(IMAGE_STATUS[q.st])), E('td', {}, q.pdf ? 'PDF' : t('Resim')), E('td', { class: 'n' }, String(q.count))));
+      E('td', {}, q.key || baseName(q.path)), E('td', { style: `color:${q.st === 'ok' && !q.cut ? '' : q.st === 'want' ? 'var(--muted)' : 'var(--danger)'}` }, q.st === 'ok' && q.cut ? t('Dosyanın sonu eksik') : t(IMAGE_STATUS[q.idle ? 'idle' : q.st])), E('td', {}, q.pdf ? 'PDF' : t('Resim')), E('td', { class: 'n' }, String(q.count))));
   }
   if (imgs.some((q) => q.st !== 'ok' && q.st !== 'want')) top.append(btn(t('Eksik resimleri klasörde ara…'), t('Seçilen klasör bundan sonra resim ararken de kullanılır'), () => searchFolder()));
   const parts = [E('h3', {}, t('Dış referanslar (XREF)')), top, E('div', { class: 'xr-list', style: 'max-height:45vh;overflow:auto' }, table)];
@@ -894,7 +897,7 @@ function renderPalette(el) {
   } else if (im) {
     const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
     const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));
-    add(t('Ad'), im.key || '—'); add(t('Durum'), t(IMAGE_STATUS[im.st])); add(t('Kayıtlı yol'), im.path || '—'); add(t('Bulunduğu yol'), im.found || '—');
+    add(t('Ad'), im.key || '—'); add(t('Durum'), t(IMAGE_STATUS[im.idle ? 'idle' : im.st])); add(t('Kayıtlı yol'), im.path || '—'); add(t('Bulunduğu yol'), im.found || '—');
     if (im.pdf) {
       add(t('Sayfa'), im.pages ? `${im.page} / ${im.pages}` : String(im.page)); if (im.sized) add(t('Kâğıt (mm)'), `${(im.w * 25.4 / 72).toFixed(0)} × ${(im.h * 25.4 / 72).toFixed(0)}`);
       if (im.why === 'password') add(t('Not'), t('PDF parola korumalı')); else if (im.why === 'page') add(t('Not'), t('PDF bu sayfayı içermiyor'));

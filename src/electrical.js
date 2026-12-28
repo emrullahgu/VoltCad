@@ -65,10 +65,11 @@ export function setAttr(doc, e, tag, value) {
     if (!def) return false;
     const bp = b.basePoint || { x: 0, y: 0 };
     const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y))));
-    const [x, y] = ocsApply(ocsMatrix(e), apply(m, def.startPoint.x, def.startPoint.y)); // aynalı / eğik düzlemdeki blok: çizildiği yer
+    const dt = def.text && typeof def.text === 'object' ? def.text : def; // DXF / DWG'den okunan ATTDEF'in yazı alanları text nesnesindedir
+    const [x, y] = ocsApply(ocsMatrix(e), apply(m, dt.startPoint.x, dt.startPoint.y)); // aynalı / eğik düzlemdeki blok: çizildiği yer
     let rot = planAngle(e, e.rotation || 0); if (ocsMatrix(e) && Math.cos(rot) < -1e-9) rot += Math.PI; // yazı okunur kalır
     // ters (180°) ya da yukarıdan aşağı okunacak yazı çevrilir; sağ üst köşesi eski başlangıcına bağlanır → aynı yerde durur, okunur
-    const c = Math.cos(rot), s = Math.sin(rot), flip = c < -1e-9 || (c < 1e-9 && s < 0), h = def.textHeight * Math.abs(e.yScale ?? 1), w = flip ? String(value).length * h * 0.8 : 0;
+    const c = Math.cos(rot), s = Math.sin(rot), flip = c < -1e-9 || (c < 1e-9 && s < 0), h = dt.textHeight * Math.abs(e.yScale ?? 1), w = flip ? String(value).length * h * 0.8 : 0;
     const start = flip ? { x: x + w * c - h * s, y: y + w * s + h * c } : { x, y };
     a = { type: 'ATTRIB', layer: e.layer, colorIndex: 256, tag, text: '', startPoint: start, endPoint: { x, y }, textHeight: h, rotation: flip ? Math.atan2(-s, -c) : rot, xScale: 1, halign: flip ? 2 : 0, valign: flip ? 3 : 0, flags: def.flags || 0 };
     e.attribs.push(a);

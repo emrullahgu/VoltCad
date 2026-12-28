@@ -210,7 +210,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
   };
 }
 
-/** Liste: [{path, key, count, w, h, st, found, why, fw, fh}] — bulunamayanlar önde */
+/** idle: dosyası daha istenmedi (açılmamış paftadaki resim). Liste: [{path, key, count, w, h, st, found, why, fw, fh}] — bulunamayanlar önde */
 export function imageList(doc) {
   const m = new Map(), st = rasterState(doc.blocks), foreign = new Set();
   for (const b of doc.blocks.values()) if (b?._xref || b?._xdep) for (const e of b.entities || []) foreign.add(e);
@@ -219,7 +219,7 @@ export function imageList(doc) {
     if (!d) continue;
     const pdf = isPdfUnderlay(e), id = `${String(d.key || '').toUpperCase()}\n${recKey(d)}`;
     let r = m.get(id);
-    if (!r) { const f = st.files.get(pdf ? underKey(e) : recKey(d)) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', ...(d.own ? { own: d.own } : {}), w: pdf ? e.imageSize.x : d.w, h: pdf ? e.imageSize.y : d.h, ...(pdf ? { pdf: true, page: pageOf(e), pages: f.pages || 0, sized: !!e._und?.sz } : {}), count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, cut: !!f.cut, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
+    if (!r) { const known = st.files.get(pdf ? underKey(e) : recKey(d)), f = known || {}; m.set(id, (r = { id, ...(known ? {} : { idle: true }), key: d.key || '', path: d.path || '', ...(d.own ? { own: d.own } : {}), w: pdf ? e.imageSize.x : d.w, h: pdf ? e.imageSize.y : d.h, ...(pdf ? { pdf: true, page: pageOf(e), pages: f.pages || 0, sized: !!e._und?.sz } : {}), count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, cut: !!f.cut, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
     r.count++;
     r.xref = r.xref !== false && foreign.has(e);
   }

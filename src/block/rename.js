@@ -118,7 +118,11 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
     }
     for (const s of [...Object.values(model._dimStyles?.tbl || {}), model._dimStyles?.ovr]) for (const k of kind === 'blocks' ? DIM_BLK : ['DIMTXSTY']) put(s, k);
     if (kind === 'blocks') for (const s of Object.values(model._mlStyles || {})) put(s, 'block'); // çoklu kılavuz stilinin içerik bloğu
-    if (kind === 'textStyles') for (const d of model.ltypes.values()) for (const x of d?.elems || []) put(x, 'style');
+    if (kind === 'textStyles') {
+      put(model.header, 'TEXTSTYLE'); // geçerli yazı stili
+      for (const s of Object.values(model._mlStyles || {})) put(s, 'tstyle');
+      for (const d of model.ltypes.values()) for (const x of d?.elems || []) put(x, 'style');
+    }
   };
   // tablo: kayıt nesnesi (tutamacıyla) ve sırası aynı kalır; srcNames: dosyadaki kayıt yerinde adlandırılsın (dxf/patchwriter.js)
   const table = (fwd, pairs) => {

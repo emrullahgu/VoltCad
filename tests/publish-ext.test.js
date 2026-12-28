@@ -15,6 +15,7 @@ import { buildXrefContent } from '../src/xref.js';
 import { runPublish } from '../src/ext/publish.js';
 import '../src/ext/dxfcompat.js';
 import '../src/ext/dxfpass.js';
+import '../src/ext/xref.js'; // dış referanslar PUBLISH'e registry.resolveXrefsOf ile verilir
 import { makeTestFont } from './_ttf-fixture.js';
 
 let libP = null;

@@ -15,6 +15,7 @@ import { saveVersion } from '../src/versions.js';
 import { ensureUid } from '../src/uid.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { createEnv, openDocument } from './roundtrip/harness.js';
+import { writeDwgFromDxf, DWG_DXF_OPTS } from '../src/dwg/pipeline.js';
 
 const row = (no, o = {}) => ({ no, desc: 'Priz', P: 2, phase: 'L1', cable: 'NYM 3x2,5', S: 2.5, L: 20, In: 16, curve: 'B', cos: 1, kind: 'priz', ...o });
 const panel = (name, o = {}) => ({ ...newPanel(name), name, circuits: [row('1'), row('2', { desc: 'Işık', P: 1, phase: 'L2' })], ...o });
@@ -163,4 +164,25 @@ test('"Al" yalnız nesneleri alır: alınmayan katman, blok tanımı ve pano far
   assert.equal(doc.items.get(doc.order[0]).e.endPoint.x, 120);
   assert.match(R.msg, /Alınmayan farklar: 1 katman, 1 pano/);
   _closeCompare(true);
+});
+
+test('DXF / DWG\'den açılan çizime yeni revizyon: dosyadaki revizyon satırı değişmez; geri alınca antetteki indeks de döner', async () => {
+  const env = await createEnv();
+  for (const b of ['dxf', 'js']) {
+    const { R, doc, project } = ortam(['S1']);
+    completeRevision({ rev: 'A', desc: 'ilk yayın', by: 'EG', date: '2026-12-01' }); completeRevision({ rev: 'B', desc: 'ikinci', by: 'EG', date: '2026-12-02' });
+    const dxf = writeDxf2004(doc, b === 'dxf' ? {} : DWG_DXF_OPTS), bytes = b === 'dxf' ? new TextEncoder().encode(dxf) : (await writeDwgFromDxf(dxf, { lib: env.lib, backend: 'js', dwgType: 0 })).bytes;
+    Object.assign(project, { ext: {}, meta: {} }); // başka bilgisayar: proje verisi yok
+    const g = openDocument(env, b === 'dxf' ? 'gelen.dxf' : 'gelen.dwg', bytes).doc, H = getHost(), eski = H.modelDoc;
+    const tanim = Object.getOwnPropertyDescriptor(H, 'modelDoc'), td = Object.getOwnPropertyDescriptor(H, 'doc');
+    Object.defineProperty(H, 'modelDoc', { configurable: true, value: g }); Object.defineProperty(H, 'doc', { configurable: true, value: g });
+    try {
+      const satir = () => titleBlocksOf(g.paperDoc(g.layouts[0])).rows.map(({ e }) => e.attribs.map((a) => (typeof a.text === 'object' ? a.text.text : a.text)).join('|'));
+      const ilk = satir(); assert.equal(ilk.length, 2); assert.match(ilk[0], /^A\|.*ilk yayın/);
+      completeRevision({ rev: 'C', desc: 'üçüncü', by: 'EG', date: '2026-12-03' });
+      assert.deepEqual(satir().slice(0, 2), ilk, b); assert.match(satir()[2], /^C\|.*üçüncü/); assert.equal(rev(g, 0), 'C');
+      g.undo(); assert.deepEqual(satir(), ilk); assert.equal(rev(g, 0), 'B', b + ' geri al');
+      g.redo(); assert.deepEqual(satir().slice(0, 2), ilk); assert.equal(rev(g, 0), 'C');
+    } finally { if (tanim) Object.defineProperty(H, 'modelDoc', tanim); else delete H.modelDoc; if (td) Object.defineProperty(H, 'doc', td); else delete H.doc; assert.equal(H.modelDoc, eski); void R; }
+  }
 });
