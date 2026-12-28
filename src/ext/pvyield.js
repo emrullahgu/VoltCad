@@ -15,7 +15,7 @@ import { panDiodeHints } from '../pv/dcmodel.js';
 import { ondExtras } from '../pv/inverter.js';
 import { parseLoadCsv, alignLoad, selfConsumption, profileFromShape, SAMPLE_PROFILES, packLoad, unpackLoad } from '../pv/selfuse.js';
 import { labelTimes } from '../pv/weather.js';
-import { yieldReportModel, yieldReportPdf, yieldXlsxSheets, hourlyCsv, fmtTR as f, MONTHS_TR } from '../pv/yieldreport.js';
+import { yieldReportModel, yieldReportPdf, yieldXlsxSheets, hourlyCsv, fmtTR as f, fmtOut, MONTHS_TR } from '../pv/yieldreport.js';
 import { writeXlsx, XLSX_MIME } from '../xlsx.js';
 import { registerPack } from '../rules.js';
 import { pvStore } from './pvstrings.js';
@@ -24,7 +24,7 @@ import { elecResult } from './pvelec.js';
 import { pvlStore, computeLayout, layoutGap } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
 import { t, tOut, N_, parseNum } from '../i18n.js';
-import { pctOut, todayIso, nameOut } from '../i18nout.js';
+import { pctOut, todayIso, nameOut, dateTimeOut, dateTimeUi } from '../i18nout.js';
 import { alanDenetimi } from '../karar.js';
 
 const KEY = 'pvyield';
@@ -381,7 +381,7 @@ function openDlg(focus = null) {
     if (last) showResult();
     else if (s.lastSummary?.E_grid != null) { // başka oturumun kaydı: yalnız özeti saklanır
       const S = s.lastSummary, q = savedYieldState(s);
-      out.replaceChildren(h('div', { 'data-pvy': 'saved' }, t('Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0), at: String(S.at || '—').slice(0, 10) })), ...(q ? [h('div', { class: 'bad', 'data-pvy': 'saved-state' }, q.text)] : []));
+      out.replaceChildren(h('div', { 'data-pvy': 'saved' }, t('Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0), at: dateTimeUi(S.at) || '—' })), ...(q ? [h('div', { class: 'bad', 'data-pvy': 'saved-state' }, q.text)] : []));
     }
   };
 
@@ -465,7 +465,7 @@ registerMenuItem({ label: t('GES yıllık verim ve öz tüketim…'), kbd: 'GESV
 // ---------------- elektrik hesap raporu ----------------
 /** Rapor bölümü: son verim özeti (projede kayıtlıysa) */
 export function reportSection(D, ctx = {}) {
-  const S = ctx.summary || getHost()?.project?.()?.ext?.[KEY]?.lastSummary;
+  const S = ctx.summary || getHost()?.project?.()?.ext?.[KEY]?.lastSummary, f = fmtOut; // belge dilinde sayı: "1.699" İngilizce raporda 1,7 okunurdu
   if (!S || !(S.E_grid != null)) return;
   D.heading(tOut('GES yıllık enerji verimi (GESVERIM)'), 2);
   const eksik = yieldIncomplete(S, { out: true });
@@ -483,7 +483,7 @@ export function reportSection(D, ctx = {}) {
     [tOut('Şebekeye verilen'), tOut('{mwh} MWh/yıl ({yf} kWh/kWp)', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0) })],
     ['PR / POA', `${pctOut(f(S.PR * 100, 1))} · ${f(S.H_poa, 0)} kWh/m²`],
     ...(S.selfConsumption != null ? [[tOut('Öz tüketim / öz yeterlilik'), `${pctOut(f(S.selfConsumption * 100, 1))} / ${pctOut(f(S.selfSufficiency * 100, 1))}`]] : []),
-    [tOut('Hesap zamanı'), String(S.at || '').replace('T', ' ').slice(0, 16)],
+    [tOut('Hesap zamanı'), dateTimeOut(S.at)],
   ], 8.5, 40);
   D.para(tOut('Ön fizibilite benzetimi; ayrıntılı kayıp şelalesi GESVERIM PDF raporundadır.'), 7.4, { color: '0.3 0.3 0.35' });
 }

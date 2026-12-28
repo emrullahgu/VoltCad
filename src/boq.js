@@ -103,6 +103,19 @@ export function sourceDevices(src, net = panelNet()) {
   const dev = (kind, S, name = '') => ({ kind, name, S: +S > 0 ? +S : 0, item: DEV_ITEMS[kind].replace('{S}', +S > 0 ? String(round(+S, 3)).replace('.', ',') : '?') });
   return [...(+src?.Sr > 0 ? [dev('trafo', src.Sr)] : []), ...(net?.sources || []).filter((s) => s && (DEV_ITEMS[s.kind] || s.kind === 'mvtrafo')).map((s) => dev(s.kind === 'mvtrafo' ? 'trafo' : s.kind, s.params?.Sr, s.name || s.id))];
 }
+const COUPLER_ITEM = N_('Kuplaj şalteri (anma akımı girilmemiş) {poles}');
+/** Ağ modelindeki kuplaj şalterleri (METRAJ ve MALIYET ortak). Anma akımı modelde yoktur: kalem adında yazılır, fiyatı kullanıcı verir. @returns {{name: string, item: string, poles: string}[]} */
+export function couplerDevices(net = panelNet()) {
+  return (net?.couplings || []).filter(Boolean).map((c) => { const poles = c.poles ? `${c.poles}P` : '?P'; return { name: c.name || c.id, item: COUPLER_ITEM.replace('{poles}', poles), poles }; });
+}
+/** Kuplaj şalterlerinin nasıl sayıldığı ve sayılmayan kaynak giriş şalterleri */
+export function couplerNotes(cps, net = panelNet(), T = tOut) {
+  const inc = (net?.sources || []).filter((s) => s && (DEV_ITEMS[s.kind] || s.kind === 'mvtrafo')).map((s) => s.name || s.id);
+  return [
+    ...(cps.length ? [T(N_('DİKKAT: kuplaj şalterleri ({list}) ağ modelinden adet olarak sayıldı; anma akımı projede yok, kalemi ve fiyatını kendiniz belirleyin.'), { list: cps.map((c) => c.name).join(', ') })] : []),
+    ...(inc.length ? [T(N_('DİKKAT: ağ modelindeki ek kaynakların ({list}) giriş şalterleri ayrıca sayılmadı; panonun ana şalterinden ayrı bir cihazsa ek kalem olarak elle ekleyin.'), { list: inc.join(', ') })] : []),
+  ];
+}
 /** Kaynak cihazlarının nasıl sayıldığı ve sayılamayan OG donanımı; extra: elle eklenen kalemler; T: çıktı tOut, ekran t */
 export function sourceNotes(devs, extra = [], T = tOut) {
   if (!devs.length) return [];
@@ -173,7 +186,10 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of [...spd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...rcbo].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
-  const devs = sourceDevices(src, doc?.net ?? undefined), devQty = new Map();
+  const net = doc?.net ?? panelNet(), cps = couplerDevices(net), cpQty = new Map();
+  for (const c of cps) add(cpQty, c.item, 1);
+  for (const [k, v] of cpQty) rows.push({ grp: tOut('Şalt'), item: srcOut(k), qty: v, unit: tOut('adet'), note: cps.filter((c) => c.item === k).map((c) => c.name).join(', ') });
+  const devs = sourceDevices(src, net), devQty = new Map();
   for (const d of devs) add(devQty, d.item, 1);
   for (const [k, v] of devQty) rows.push({ grp: tOut('Kaynak cihazları'), item: srcOut(k), qty: v, unit: tOut('adet'), note: devs.filter((d) => d.item === k && d.name).map((d) => d.name).join(', ') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
@@ -197,7 +213,7 @@ export function projectBoq(list, doc = null, src = null) {
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
   const notes = [
-    ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs),
+    ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs), ...couplerNotes(cps, net),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
     ...(rcbo.size ? [tOut('Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.')] : []),

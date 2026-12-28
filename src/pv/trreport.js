@@ -8,9 +8,9 @@ import { PdfDoc } from '../pdfdoc.js';
 import { cableLabelOut as cableLabel, INSTALL_SRC, fmtOut as f } from './dccable.js';
 import { EARTHING } from './dcprotect.js';
 
-import { tOut, N_, tcOut } from '../i18n.js';
+import { tOut, N_, tcOut, getOutLang } from '../i18n.js';
 import { SLD_STALE } from './sld.js';
-import { pctOut, dateOut, nameOut } from '../i18nout.js';
+import { pctOut, dateOut, nameOut, toOut, srcOut } from '../i18nout.js';
 export const TR_CHECKLIST = CHECKLIST;
 export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
 export const META_FIELDS = [
@@ -36,10 +36,13 @@ export function checklistStatus(item, allChecks = [], userState = {}) {
 }
 
 /** Dayanak metni: "LÜY (RG …) md. —" — madde bilinmiyorsa "madde no. doğrulanmalı" */
+const SCOPE_NAME = N_('Bakanlık / onay kurumu kesin proje kapsamı ve EDAŞ proje onay şartları');
 export function refText(ref, data = CHECKLIST) {
-  const src = data.sources?.[ref.kaynak];
-  const name = src ? `${src.ad} (RG ${src.rg})` : ref.kaynak;
-  return `${name}${ref.madde ? ` md. ${ref.madde}` : ''}${ref.not ? ` — ${ref.not}` : ref.madde ? '' : tOut(' — madde no. doğrulanmalı')}`;
+  const src = data.sources?.[ref.kaynak], tr = getOutLang() === 'tr';
+  // başka dilde: yönetmeliğin kendi adı ve Resmî Gazete künyesi kalır, Türkçe açıklamaların yerine genel not yazılır
+  const name = !src ? ref.kaynak : tr ? `${src.ad} (RG ${src.rg})` : `${src.ad === SCOPE_NAME ? tOut(SCOPE_NAME) : src.ad}${/^\d/.test(src.rg) ? ` (RG ${src.rg.split(' (')[0]})` : ''}`;
+  const note = ref.not && (tr || !/[a-zçğıöşü]{3}/.test(ref.not)) ? ` — ${ref.not}` : ref.madde && !ref.not ? '' : tOut(' — madde no. doğrulanmalı');
+  return `${name}${ref.madde ? ` md. ${ref.madde}` : ''}${note}`;
 }
 
 /**
@@ -51,7 +54,7 @@ export function refText(ref, data = CHECKLIST) {
  */
 export function trReportModel(input = {}) {
   const res = input.res;
-  if (!res || res.errors?.length || !res.design) throw new Error(tOut('Rapor için hesaplanmış FV tasarımı gerekli{v}', { v: res?.errors?.length ? ': ' + res.errors.join('; ') : '' }));
+  if (!res || res.errors?.length || !res.design) throw new Error(tOut('Rapor için hesaplanmış FV tasarımı gerekli{v}', { v: res?.errors?.length ? ': ' + res.errors.map((e) => toOut(e)).join('; ') : '' }));
   const meta = input.meta || {};
   const d = res.design, m = d.module || {}, v = d.inverter || {}, S = res.strings, L = S.limits, T = S.totals, c = res.cfg, ac = res.ac;
   const allChecks = [...(S.checks || []), ...(res.checks || [])];
@@ -69,7 +72,7 @@ export function trReportModel(input = {}) {
     [tOut('AC kurulu güç'), tOut('{v} kWe ({nInv} evirici)', { v: T.Pac_W == null ? '—' : f(T.Pac_W / 1000, 2), nInv: d.config.nInv })],
     [tOut('DC/AC oranı'), f(T.ratio, 2)],
     [tOut('Dizi topraklaması'), EARTHING[c.earthing] && tOut(EARTHING[c.earthing])],
-    [tOut('Saha sıcaklıkları'), tOut('en düşük {Tmin} °C, en yüksek ortam {TambMax} °C (hücre {Tmin2} … {Tmax} °C, {basis})', { Tmin: f(d.site.Tmin, 1), TambMax: f(d.site.TambMax, 1), Tmin2: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: L.T.basis })],
+    [tOut('Saha sıcaklıkları'), tOut('en düşük {Tmin} °C, en yüksek ortam {TambMax} °C (hücre {Tmin2} … {Tmax} °C, {basis})', { Tmin: f(d.site.Tmin, 1), TambMax: f(d.site.TambMax, 1), Tmin2: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: toOut(L.T.basis) })],
   ]));
   sec('modul', tOut('2. FV modül bilgileri'), table([{ t: tOut('Özellik'), w: 50 }, { t: tOut('Değer'), w: 50 }], [
     [tOut('Modül'), nameOut(d.moduleLabel) || d.moduleId || '—'],
@@ -90,7 +93,7 @@ export function trReportModel(input = {}) {
     para(tOut('Voc(T) = Voc,STC·[1 + βVoc/100·(T − 25)]; Voc,maks = Ns·Voc(T_hücre,min) ≤ min(U_DC,maks evirici, U_sistem modül); Ns·Vmp(T_hücre,maks) ≥ U_MPPT,min; ISC MAX = K_I·ISC STC (K_I ≥ 1,25); Np·ISC MAX ≤ I_SC,maks,MPPT (IEC 62548-1:2023 — madde numaraları doğrulanmalı).'), { pt: 8.5 }),
     kv([[tOut('Ns aralığı'), tOut('{nMin} … {nMax} (gerilim sınırı {vLim} V → N_maks = {nMaxV})', { nMin: L.nMin, nMax: L.nMax, vLim: f(L.vLim, 0), nMaxV: L.nMaxV })], ['ISC MAX', `${f(L.kI, 2)} × ${f(m.Isc_A)} = ${f(L.iscMax, 2)} A`],
       [tOut('Düzen'), d.config.mppts.map((x, i) => `MPPT ${i + 1}: ${x.ns} × ${x.np}`).join('; ')]]),
-    table([{ t: tOut('Kod'), w: 14 }, { t: tOut('Denetim'), w: 70 }, { t: tOut('Durum'), w: 16 }], (S.checks || []).map((k) => [k.code, k.message, st(k)])));
+    table([{ t: tOut('Kod'), w: 14 }, { t: tOut('Denetim'), w: 70 }, { t: tOut('Durum'), w: 16 }], (S.checks || []).map((k) => [k.code, toOut(k.message), st(k)])));
   const dcRows = [];
   for (const g of res.groups) {
     const sc = g.strCable, mc = g.mainCable;
@@ -115,17 +118,17 @@ export function trReportModel(input = {}) {
   }
   sec('koruma', tOut('7. Koruma ve aşırı gerilim'),
     table([{ t: tOut('Grup'), w: 10 }, { t: tOut('String koruması'), w: 30 }, { t: tOut('Birleştirici'), w: 18 }, { t: tOut('DC yük ayırıcı'), w: 22 }, { t: 'DC SPD', w: 20 }], protRows),
-    table([{ t: tOut('Kod'), w: 16 }, { t: tOut('Denetim'), w: 68 }, { t: tOut('Durum'), w: 16 }], res.checks.filter((k) => /^PVE\.(FUSE|SUB|SW|SPD|AC\.SPD|BOX)/.test(k.code)).map((k) => [k.code, k.message, st(k)])));
+    table([{ t: tOut('Kod'), w: 16 }, { t: tOut('Denetim'), w: 68 }, { t: tOut('Durum'), w: 16 }], res.checks.filter((k) => /^PVE\.(FUSE|SUB|SW|SPD|AC\.SPD|BOX)/.test(k.code)).map((k) => [k.code, toOut(k.message), st(k)])));
   sec('topraklama', tOut('8. Topraklama ve yıldırımdan korunma notları'),
-    kv([[tOut('Dış YKS'), `${yesNo(res.sit?.lps)} (${res.sit?.source || '—'})`], [tOut('Ayırma mesafesi'), res.sit?.s != null ? `s = ${f(res.sit.s)} m${res.sit.dist != null ? tOut(', mevcut {dist} m → {v}', { dist: f(res.sit.dist), v: res.sit.sepOk ? tOut('sağlanıyor') : tOut('sağlanmıyor') }) : ''}` : tOut('hesaplanmadı (YILDIRIM komutu)')]]),
+    kv([[tOut('Dış YKS'), `${yesNo(res.sit?.lps)} (${res.sit?.source ? toOut(res.sit.source) : '—'})`], [tOut('Ayırma mesafesi'), res.sit?.s != null ? `s = ${f(res.sit.s)} m${res.sit.dist != null ? tOut(', mevcut {dist} m → {v}', { dist: f(res.sit.dist), v: res.sit.sepOk ? tOut('sağlanıyor') : tOut('sağlanmıyor') }) : ''}` : tOut('hesaplanmadı (YILDIRIM komutu)')]]),
     para(input.notes?.earthing || tOut('Modül çerçeveleri ve taşıyıcı konstrüksiyon eşpotansiyel bağlantıya alınır; iletken kesitleri ve topraklama direnci Topraklamalar Yönetmeliği ve proje topraklama hesabına göre verilir (kullanıcı doğrulamalı).')),
     input.notes?.lps ? para(input.notes.lps) : null);
   sec('sld', tOut('9. Tek hat şeması'), input.sldStale ? para(tOut(SLD_STALE)) : para(tOut('Tek hat şeması: {pafta}. Şemadaki kablo kesitleri ve koruma değerleri bu raporun 5–7. bölümleriyle aynı hesaptan alınmıştır.', { pafta: meta.pafta || input.sldRef || tOut('GESSLD komutuyla üretilen çizim (pafta numarasını girin)') })));
   const checklist = (TR_CHECKLIST.items || []).map((it) => ({ ...it, ...checklistStatus(it, allChecks, input.checklist || {}), refs: (it.dayanak || []).map((r) => refText(r)) }));
   sec('kontrol', tOut('10. Kontrol listesi'),
-    para(TR_CHECKLIST.notice, { pt: 7.8 }),
-    table([{ t: tOut('No'), w: 6 }, { t: tcOut('denetim listesi', 'Madde'), w: 44 }, { t: tOut('Dayanak'), w: 34 }, { t: tOut('Durum'), w: 16 }], checklist.map((it) => [it.id, it.metin + (it.note ? tOut(' — not: {note}', { note: it.note }) : ''), it.refs.join('; '), it.label])));
-  sec('kabul', tOut('11. Kabuller ve sorumluluk'), ...(res.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), ...(S.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), para(tOut(DISCLAIMER), { pt: 8.5 }));
+    para(srcOut(TR_CHECKLIST.notice), { pt: 7.8 }),
+    table([{ t: tOut('No'), w: 6 }, { t: tcOut('denetim listesi', 'Madde'), w: 44 }, { t: tOut('Dayanak'), w: 34 }, { t: tOut('Durum'), w: 16 }], checklist.map((it) => [it.id, srcOut(it.metin) + (it.note ? tOut(' — not: {note}', { note: it.note }) : ''), it.refs.join('; '), it.label])));
+  sec('kabul', tOut('11. Kabuller ve sorumluluk'), ...(res.notes || []).map((n) => para(tOut('Kabul: {n}', { n: toOut(n) }), { pt: 8.5 })), ...(S.notes || []).map((n) => para(tOut('Kabul: {n}', { n: toOut(n) }), { pt: 8.5 })), para(tOut(DISCLAIMER), { pt: 8.5 }));
   const metaRows = META_FIELDS.map(([k, l]) => [tOut(l), meta[k] || '—']);
   const warnings = [];
   if (res.ok === false) warnings.push(tOut('Hesapta UYGUN OLMAYAN denetimler var'));

@@ -108,3 +108,13 @@ test('hakediş: fiyat farkı açık, endeks girilmemiş: tutar "kesin değil" ya
   st.periods[0].esc.idx.a = 120; res = computeAll(st); I = res.icmal[0]; assert.deepEqual(I.gaps, []); assert.equal(I.now.esc, 90.9); assert.equal(I.now.pay, 715.08);
   delete st.periods[0].esc.idx.a; setLocked(st, st.periods[0], true); I = computeAll(st).icmal[0]; assert.ok(I.frozen); assert.equal(I.gaps.length, 1, 'onaydan sonra da yazar');
 });
+
+test('METRAJ ve MALIYET: ağ modelindeki kuplaj şalteri kalem olur ve söylenir; kuplaj yoksa satır ve not yok', async () => {
+  const { projectBoq } = await import('../src/boq.js'), { costQuantities } = await import('../src/boqcost.js');
+  const list = [pano('ADP', { feeder: hat(70, 20) }, [yuk('1', 5, 10, 6)]), pano('ADP-B', { feeder: hat(70, 20) }, [yuk('1', 5, 10, 6)])];
+  const net = { system: 'TN-S', sources: [{ id: 'TR2', kind: 'mvtrafo', name: 'TR2', bus: 'ADP-B', role: 'normal', params: { Sr: 630 } }], couplings: [{ id: 'K1', name: 'K1', a: 'ADP', b: 'ADP-B', poles: 4, normal: 'open' }] };
+  const O = proje(list, net), doc = getHost().modelDoc, a = projectBoq(O.P.list, doc, SRC);
+  const r = a.rows.find((x) => /Kuplaj/.test(x.item)); assert.deepEqual([r.qty, r.note], [1, 'K1']); assert.match(r.item, /4P/); assert.ok(a.notes.some((n) => /K1/.test(n)) && a.notes.some((n) => /TR2.*giriş şalter/.test(n)));
+  const b = costQuantities(O.P.list, doc, SRC, {}), rows = b.rows || b.items; assert.ok(rows.some((x) => /Kuplaj şalteri/.test(x.item)), Object.keys(b).join());
+  commitNet(normalizeNet({}), 'x'); assert.ok(!projectBoq(O.P.list, doc, SRC).rows.some((x) => /Kuplaj/.test(x.item)));
+});

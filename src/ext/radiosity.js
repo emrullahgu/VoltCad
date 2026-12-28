@@ -27,6 +27,7 @@ import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
 import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 import { alanDenetimi } from '../karar.js';
 import { topLeft } from '../light/textspot.js';
 
@@ -192,7 +193,7 @@ export async function solveRoomAsync(doc, room, scene, { params = store().params
   const sol = await job.promise;
   sol.roomFp = roomFingerprint(room);
   sol.sig = sceneSignature(inRoom, room.ring);
-  sol.at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  { const n = new Date(); sol.at = `${todayIso(n)} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; } // yerel saat (UTC değil)
   sol.MF = MF;
   sol.nLum = inRoom.length;
   return sol;

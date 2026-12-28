@@ -7,10 +7,10 @@
 //
 // Veri modeli fikri: IfcOpenShell ifc5d (LGPL-3.0-or-later) — maliyet çizelgesi (IfcCostSchedule) → maliyet kalemi (IfcCostItem)
 // → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
-import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
+import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, DEV_SYMBOLS } from './boq.js';
+import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -141,13 +141,14 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }
   // o.project verilmişse başka bir sürüm sayılıyordur: açık çizimin ağ modeli karışmaz
-  const devs = sourceDevices(src, doc?.net ?? (o.project ? null : undefined));
+  const net = doc?.net ?? (o.project ? null : panelNet()), devs = sourceDevices(src, net), cps = couplerDevices(net);
+  for (const c of cps) add('Şalt', c.item, 'adet', 1, '');
   for (const d of devs) {
     add('Kaynak cihazları', d.item, 'adet', 1, '');
     const sym = DEV_SYMBOLS[d.kind]?.[0]; // önceki sürümde plandaki sembolüyle sayılıyordu: o satıra verilmiş fiyat geçerli kalır (mapOf)
     if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockLabel(sym));
   }
-  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra));
+  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t), ...couplerNotes(cps, net, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra), ...couplerNotes(cps, net));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));

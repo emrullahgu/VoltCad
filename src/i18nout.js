@@ -152,7 +152,9 @@ export function dateOut(iso, lang = getOutLang()) {
   return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' }).replace(/[\u200e\u200f\u061c]/g, ''); // görünmez yön işareti PDF'te "?" basılmasın
 }
 /** Zaman damgası (toISOString, UTC) → belge dilinde yerel gün ve saat; okunamayan metin olduğu gibi kalır */
-export const dateTimeOut = (at) => { const d = new Date(at); return at && Number.isFinite(+d) ? `${dateOut(todayIso(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : String(at ?? ''); };
+export const dateTimeOut = (at, lang = getOutLang()) => { const d = new Date(at); return at && Number.isFinite(+d) ? `${dateOut(todayIso(d), lang)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : String(at ?? ''); };
+/** Zaman damgası → arayüz dilinde yerel gün ve saat */
+export const dateTimeUi = (at) => dateTimeOut(at, getLang());
 /** Tarih → arayüz dilinde (pencereler) */
 export const dateUi = (iso) => dateOut(iso, getLang());
 /**

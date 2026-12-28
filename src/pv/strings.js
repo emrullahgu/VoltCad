@@ -228,7 +228,7 @@ export function normalizeDesign(d = {}) {
   const pg = numv(d.parallelGroup);
   return {
     id: String(d.id || 'fv-1'), name: String(d.name || t('FV dizi tasarımı')),
-    moduleId: d.moduleId ?? null, inverterId: d.inverterId ?? null,
+    moduleId: d.moduleId ?? null, inverterId: d.inverterId ?? null, ...(d.moduleLabel ? { moduleLabel: String(d.moduleLabel) } : {}), ...(d.inverterLabel ? { inverterLabel: String(d.inverterLabel) } : {}),
     module: d.module || {}, inverter: inv, site, opts,
     config: { mppts, nInv },
     stringFuse: !!d.stringFuse, parallelGroup: pg != null && pg >= 1 ? Math.round(pg) : null,

@@ -17,7 +17,7 @@ import { t as tUi, tOut as tOutDoc, tcOut } from '../i18n.js'; // takma ad: yere
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { UP_MARGIN, NEAR_LIMIT_M, UW_KV } from '../pv/spd.js';
 import { buildPvSld, sldDrift, SLD_STALE, SLD_LAYERS, SLD_LAYER_COLORS } from '../pv/sld.js';
-import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST } from '../pv/trreport.js';
+import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST, STATUS } from '../pv/trreport.js';
 import { registerPvProtPack, PV_PROT_PACK } from '../rules/pv-protection.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
@@ -290,7 +290,7 @@ registerAction('pvtrreport', () => {
       ...(model?.checklist || []).map((it) => h('div', { title: it.refs.join('; ') },
         it.status === 'manual' || it.status === 'done'
           ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.checklist[it.id]?.done, 'data-k': `cl-${it.id}`, onchange: (e) => { st.checklist[it.id] = { ...(st.checklist[it.id] || {}), done: e.target.checked }; persist(); } }), `${it.id} ${tData(it.metin)}`)
-          : h('span', {}, `${it.id} ${tData(it.metin)} — `, h('b', {}, it.label)))));
+          : h('span', {}, `${it.id} ${tData(it.metin)} — `, h('b', {}, t(STATUS[it.status]))))));
     const make = async () => {
       try {
         const { bytes } = await buildTrReport(d, st.meta, st.checklist);

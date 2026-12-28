@@ -11,6 +11,7 @@ const ayOut = (m) => tOut(AY[m - 1]);
 export const MONTHS_TR = AY;
 const fmtTR = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d }));
 export { fmtTR };
+export const fmtOut = (v, d) => f(v, d);
 /** Rapor (çıktı dili) sayı biçimi */
 const f = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: d, maximumFractionDigits: d }));
 const MODEL_LABEL = {

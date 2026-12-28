@@ -7,7 +7,7 @@
 import { cableLabelOut as cableLabel, fmtOut as f } from './dccable.js';
 import { elecWorst } from './elecdesign.js';
 
-import { tOut, t, N_ } from '../i18n.js';
+import { tOut, t, N_, LANGS, getOutLang, withOutLang } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 import { tagDrawing } from '../panelmark.js';
 export const SLD_LAYERS = Object.freeze({ sym: 'FV-TEKHAT', wire: 'FV-TEKHAT-HAT', text: 'FV-TEKHAT-YAZI' });
@@ -35,9 +35,13 @@ export function sldDrift(doc, res) {
   if (!drawn.size) return null;
   if (!res.groups?.length) return true;
   for (const [tag, have] of drawn) {
-    const want = buildPvSld(res, { maxInv: +tag.slice(tag.lastIndexOf('|') + 1) || 4 }).ents.reduce(tally, new Map());
-    const [k0, n0] = [...want][0], m = have.get(k0) / n0; // m: şemanın çizimdeki eksiksiz kopya sayısı
-    if (!Number.isInteger(m) || want.size !== have.size || [...want].some(([k, n]) => have.get(k) !== m * n)) return true;
+    const same = () => {
+      const want = buildPvSld(res, { maxInv: +tag.slice(tag.lastIndexOf('|') + 1) || 4 }).ents.reduce(tally, new Map());
+      const [k0, n0] = [...want][0], m = have.get(k0) / n0; // m: şemanın çizimdeki eksiksiz kopya sayısı
+      return Number.isInteger(m) && want.size === have.size && [...want].every(([k, n]) => have.get(k) === m * n);
+    };
+    // çıktı dili şema çizildikten sonra değişmiş olabilir: yazılar başka dilde diye hesap farklı sayılmaz
+    if (!same() && !LANGS.some((l) => l.code !== getOutLang() && withOutLang(l.code, same))) return true;
   }
   return false;
 }

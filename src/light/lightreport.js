@@ -25,7 +25,7 @@ import { luminousFlux } from '../photometry.js';
 import { skippedNote } from './runfp.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
 import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
-import { toOut, nameOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
+import { toOut, nameOut, savedOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ imagePx: 640 });
@@ -375,8 +375,8 @@ export function assembleModel(I = {}) {
   if (engine === 'direct') assumptions.push(tOut(DIRECT_NOTE));
   for (const p of parts) for (const a of p.assume || []) assumptions.push(str(a, 600));
   const P0 = I.photometry?.params || {};
-  const rulesLabel = str(rulesJ?.etiket || '', 120);
-  const gridRule = rulesJ?.izgara ? tOut('p = {katsayi} · {taban}^log10(d) ≤ {p_ust_sinir_m} m; hücre en/boy ≤ {en_boy_orani_ust}; kenar bandı {kenar_bandi_m} m ({v})', { katsayi: fmt(rulesJ.izgara.katsayi ?? 0.2, 2), taban: fmt(rulesJ.izgara.taban ?? 5, 0), p_ust_sinir_m: fmt(rulesJ.izgara.p_ust_sinir_m ?? 10, 1), en_boy_orani_ust: fmt(rulesJ.izgara.en_boy_orani_ust ?? 2, 1), kenar_bandi_m: fmt(rulesJ.izgara.kenar_bandi_m ?? 0.5, 2), v: str(rulesJ.izgara.madde, 140) || tOut('madde doğrulanmalı') }) : '';
+  const rulesLabel = str(nameOut(rulesJ?.etiket || ''), 120);
+  const gridRule = rulesJ?.izgara ? tOut('p = {katsayi} · {taban}^log10(d) ≤ {p_ust_sinir_m} m; hücre en/boy ≤ {en_boy_orani_ust}; kenar bandı {kenar_bandi_m} m ({v})', { katsayi: fmt(rulesJ.izgara.katsayi ?? 0.2, 2), taban: fmt(rulesJ.izgara.taban ?? 5, 0), p_ust_sinir_m: fmt(rulesJ.izgara.p_ust_sinir_m ?? 10, 1), en_boy_orani_ust: fmt(rulesJ.izgara.en_boy_orani_ust ?? 2, 1), kenar_bandi_m: fmt(rulesJ.izgara.kenar_bandi_m ?? 0.5, 2), v: str(savedOut(rulesJ.izgara.madde || ''), 140) || tOut('madde doğrulanmalı') }) : '';
   const MFs = [...new Set(rooms.map((R) => R.MF).filter(fin))];
   return {
     schema: SCHEMA,
@@ -594,7 +594,7 @@ export function buildLightReport(model, opts = {}) {
   if (M.rules?.profiles?.length) {
     D.heading(tOut('Kural tablosu profilleri'), 3);
     D.table([{ t: tOut('Ref.'), w: 12 }, { t: tOut('Ad'), w: 40 }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGRL', w: 8, align: 'right' }, { t: 'Ra', w: 7, align: 'right' }, { t: tOut('Not'), w: 17 }],
-      M.rules.profiles.map((p) => [p.ref, p.name, fmt(p.Em, 0), fmt(p.Uo, 2), fmt(p.UGRL, 0), fmt(p.Ra, 0), p.sample ? tOut('kurgusal örnek') : p.clause || '']), { pt: 7.5 });
+      M.rules.profiles.map((p) => [p.ref, nameOut(p.name), fmt(p.Em, 0), fmt(p.Uo, 2), fmt(p.UGRL, 0), fmt(p.Ra, 0), p.sample ? tOut('kurgusal örnek') : clauseOut(p.clause || '')]), { pt: 7.5 });
   }
   if (M.warnings?.length) { D.heading(tOut('Uyarılar'), 3); for (const w of M.warnings) D.para('! ' + toOut(w), 8.5, { color: BADC, gap: 0.6 }); }
 
@@ -653,7 +653,7 @@ export function buildLightReport(model, opts = {}) {
         D.heading(`3.${idx + 1} ${R.name}`, 2);
         D.kv([[tOut('Kaynak'), tOut('{src} hesabı{v}', { src: R.src, v: R.date ? ` (${dateOut(R.date)})` : '' })], [tOut('Alan'), `${fmt(R.area, 2)} m²`], [tOut('Çalışma düzlemi / ölçü'), `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
           [tOut('Bakım faktörü MF'), fmt(R.MF, 2)], [tOut('Armatür'), tOut('{nLum} adet{v}', { nLum: fmt(R.nLum, 0), v: R.counts?.size ? ` (${[...R.counts].map(([k, v]) => `${k} ×${v}`).join(', ')})` : R.typesText ? ` (${R.typesText})` : '' })],
-          ...(R.grid ? [[tOut('Izgara'), R.grid]] : []), [tOut('Gereksinim profili'), R.req?.profile ? `${R.req.profile}${R.req.profileName ? ` — ${R.req.profileName}` : ''}${R.req.sample ? tOut(' (kurgusal örnek)') : ''}` : tOut('atanmamış')]], 9, 46);
+          ...(R.grid ? [[tOut('Izgara'), R.grid]] : []), [tOut('Gereksinim profili'), R.req?.profile ? `${R.req.profile}${R.req.profileName ? ` — ${nameOut(R.req.profileName)}` : ''}${R.req.sample ? tOut(' (kurgusal örnek)') : ''}` : tOut('atanmamış')]], 9, 46);
         staleNote(D, [R]);
         if (R.plan) {
           const fg = figure(D, 92);
