@@ -51,6 +51,7 @@ registerPackPart({
   build: async (ctx) => {
     const md = ctx.doc, ls = md.layouts || [];
     let bytes;
+    const lost = await registry.imagesNote?.(md, tOut); if (lost) ctx.warn(lost);
     if (ls.length) {
       const pages = ls.map((L) => layoutPage(md, L));
       pages.forEach((p, i) => { if (p.note === 'sheet-clipped') ctx.warn(`${ls[i].name}: ${tOut('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`); });

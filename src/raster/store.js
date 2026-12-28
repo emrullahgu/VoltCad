@@ -130,7 +130,9 @@ export function rebuildImages(doc, extra = []) {
 /**
  * @param {{io: {read: Function}, docOf: (blocks) => object|null, hostOf: () => string|null, dirs: () => string[]|Promise<string[]>, onSettled?: (doc, sum) => void}} o
  */
-export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettled = null }) {
+export function createImageLoader({ io, docOf: activeDoc, hostOf, dirs = () => [], onSettled = null }) {
+  const aside = new WeakMap(); // blocks → {doc, host}: açık sekme olmayan çizim (PUBLISH'e eklenen); resimleri kendi klasöründe aranır
+  const docOf = (blocks) => aside.get(blocks)?.doc || activeDoc(blocks);
   const busy = new Map(); // blocks → çalışan iş
   const kick = (blocks) => {
     if (busy.has(blocks)) return busy.get(blocks);
@@ -150,7 +152,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
     if (!doc) return;
     const sup = (await dirs()) || [];
     if (docOf(blocks) !== doc) return; // başka sekmeye geçildi: resume() dönüşte sürdürür
-    const host = hostOf(), sum = { ok: 0, fail: 0, first: false };
+    const host = aside.has(blocks) ? aside.get(blocks).host : hostOf(), sum = { ok: 0, fail: 0, first: false };
     for (let round = 0; round < 8; round++) {
       const st = rasterState(blocks), gen = st.gen, todo = [...st.files.values()].filter((r) => r.st === 'want');
       if (!todo.length) break;
@@ -185,7 +187,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       await Promise.all(Array.from({ length: PARALLEL }, async () => { while (i < todo.length && st.gen === gen) { const rec = todo[i++]; await one(rec); done(rec); } }));
       rebuildImages(doc);
     }
-    if (sum.ok || sum.fail) onSettled?.(doc, sum);
+    if ((sum.ok || sum.fail) && !aside.has(blocks)) onSettled?.(doc, sum);
   }
   setWantHandler(kick);
   return {
@@ -198,6 +200,15 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       for (const r of st.files.values()) if (!paths || paths.includes(r.path)) { r.st = 'want'; known.add(r.path); }
       for (const p of paths || []) if (!known.has(p) && !/\.pdf$/i.test(p)) st.files.set(p, { path: p, st: 'want' });
       return kick(blocks);
+    },
+    /** Çıktıdan önce: açılmamış paftalardakiler de istenir, hepsi bitene dek beklenir. host verilirse çizim açık sekme değildir (null: yolu bilinmiyor). Dönüş: gösterilemeyenler */
+    async settle(doc, host) {
+      if (host !== undefined) aside.set(doc.blocks, { doc, host });
+      if (rasterEntities(doc).next().done) return [];
+      for (const L of doc.layouts || []) doc.paperDoc?.(L);
+      if (imageList(doc).some((r) => r.idle)) rebuildImages(doc);
+      for (let i = 0; i < 8 && [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want'); i++) await kick(doc.blocks);
+      return imageList(doc).filter((r) => r.st !== 'ok' && !r.idle);
     },
     /** Sekmeye dönüldü (Ü5.9): bakılamamış kayıtlar aranır */
     resume(doc) { return [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want') ? kick(doc.blocks) : null; },

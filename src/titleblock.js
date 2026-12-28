@@ -205,6 +205,7 @@ export function bindRevAttr(doc, antet, value) {
   if (!antet.attribs?.some((a) => a.tag === 'REV') && !setAttr(doc, antet, 'REV', value)) return false;
   const a = antet.attribs.find((x) => x.tag === 'REV');
   if (typeof a.text === 'object') a.text.text = String(value); else a.text = String(value);
+  if (a._fld !== REV_CURRENT_CODE) delete a._flds;
   a._fld = REV_CURRENT_CODE; a._fldv = String(value);
   return true;
 }

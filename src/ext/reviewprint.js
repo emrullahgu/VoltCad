@@ -7,7 +7,7 @@
 // Tam düzenleyicideki "Ölçekli PDF / yazdır" (PLOT) çizim ayarı yazdığı için inceleme modunda yasaktır; buradaki
 // komutlar ayarsızdır: kâğıt ve yön çizim alanına göre seçilir, ölçek "sığdır"dır (paftada kâğıda sığıyorsa 1:1).
 // Çizgi kalınlığı ve siyah-beyaz seçimi REVIEWPUBLISH / PLOT varsayılanlarıyla (main.js plotState) aynıdır.
-import { registerCommand, registerAction, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, getHost, registry } from '../ext-api.js';
 import { plotPdf, PAPERS } from '../pdf.js';
 import { renderImage, printCanvas } from '../exporters.js';
 import { unitToMeter } from '../calc.js';
@@ -72,7 +72,7 @@ async function viewPdf() {
   const H = host();
   const r = H?.renderer, doc = H?.modelDoc || H?.doc;
   if (!r || !doc) return;
-  const inLayout = !!(H.app?.inLayout && r.layout);
+  const inLayout = !!(H.app?.inLayout && r.layout), lost = await registry.imagesNote?.(doc);
   const src = inLayout ? r.layout.paperDoc : doc;
   const job = viewPdfJob({
     inLayout, layout: inLayout ? r.layout : null,
@@ -86,6 +86,7 @@ async function viewPdf() {
     const name = `${baseName(H)}_${job.paper}.pdf`;
     await H.saveBlob?.(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     H.toast?.(t('PDF hazır: {paper} {scaleText}', { paper: job.paper, scaleText: job.scaleText || scaleText }));
+    if (lost) H.toast?.(lost, true);
   } catch (err) {
     console.error(err);
     H.toast?.(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true);
