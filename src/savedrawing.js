@@ -367,7 +367,7 @@ export function createSaver(d) {
         const { copyPaths, rewriteDxfPaths } = await import('./copypaths.js'), maps = copyPaths(D(), r.path, currentPath(app));
         if (maps.size) { m.data = rewriteDxfPaths(m.data, maps); await desktop.saveFile({ path: r.path, data: m.data, backup: false }); }
       }
-      if (m.id !== 'vcad' && !done) EXT.fileTabs?.keepCopy?.(r.path);
+      if (m.id !== 'vcad' && !done) EXT.fileTabs?.keepCopy?.(r.path, readDisk(r.path, m.data)?.sum);
       report(m, r, { moved: false });
       done?.(r, m);
       return true;

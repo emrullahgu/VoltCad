@@ -463,19 +463,25 @@ setRunStale((L, project) => project === getHost()?.project?.() && (!!layoutStale
 
 /** Hiç masa sığmayınca önce birim söylenir: birimsiz metre çiziminde parsel milimetre sayılır */
 const unitHint = (doc) => (unitless(doc) ? `${t('Çizimin birimi tanımsız: program milimetre sayar. Haritacı dosyası çoğunlukla metredir; birimi seçin')} (UNITS). ` : '');
-/** Sınırın içinde kaydı bu projede olmayan modüller (DXF / DWG yerleşim kaydını taşımaz; kayıt silinmiş de olabilir): {n: modül, ids: o yerleşimlerin bütün nesneleri} */
+/** Sınırın içinde kaydı bu projede olmayan modüller (DXF / DWG yerleşim kaydını taşımaz; kayıt silinmiş de olabilir): {n: modül, ids: silinecek nesneler}.
+ *  Kaydın modüllerinden dışarıda kalan varsa (COPY ile çoğaltılmış parsel aynı kimliği taşır) yalnız tamamı sınırın içinde duran nesneler alınır: sorulmayan modül silinmez */
 export function strayModules(doc, L) {
-  const known = new Set(pvlStore().layouts.map((x) => x.id)), ring = L.geom?.boundary || [], keys = new Set(), ids = [];
+  const known = new Set(pvlStore().layouts.map((x) => x.id)), ring = L.geom?.boundary || [], keys = new Map(), ids = []; // keys: kimlik → sınırın içindeki modülleri
+  const out = new Set(), at2 = (e, p) => { const X = e.extrusionDirection, A = X && ocsAxes(X); return A ? ['x', 'y'].map((q) => p.x * A.x[q] + p.y * A.y[q] + (p.z || 0) * A.n[q]) : [p.x, p.y]; }; // arazideki eğik modül kendi düzleminde yazılıdır
   let n = 0;
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'INSERT' || e.name !== MOD_BLOCK || known.has(e.pvLayout)) continue;
-    const p = e.insertionPoint, X = e.extrusionDirection, A = X && ocsAxes(X), at = A ? ['x', 'y'].map((q) => p.x * A.x[q] + p.y * A.y[q] + (p.z || 0) * A.n[q]) : [p.x, p.y]; // arazideki eğik modül kendi düzleminde yazılıdır
-    if (!pointInRing(at, ring)) continue;
+    if (!pointInRing(at2(e, e.insertionPoint), ring)) { out.add(e.pvLayout); continue; }
     n += Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
-    if (e.pvLayout) keys.add(e.pvLayout); else ids.push(id);
+    if (e.pvLayout) keys.set(e.pvLayout, (keys.get(e.pvLayout) || new Set()).add(id)); else ids.push(id);
   }
-  if (keys.size) for (const id of doc.order) if (keys.has(doc.items.get(id)?.e?.pvLayout)) ids.push(id);
+  if (keys.size) for (const id of doc.order) {
+    const e = doc.items.get(id)?.e, mine = keys.get(e?.pvLayout);
+    if (!mine) continue;
+    const pts = e.vertices || [e.insertionPoint || e.startPoint].filter(Boolean);
+    if (mine.has(id) || !out.has(e.pvLayout) || (e.name !== MOD_BLOCK && pts.length && pts.every((p) => pointInRing(at2(e, p), ring)))) ids.push(id);
+  }
   return { n, ids };
 }
 

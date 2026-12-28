@@ -44,6 +44,18 @@ test('GESYERLES: ikisini de sakla / vazgeç; başka parseldeki modüller sorulma
   w = await yerlestir(null); assert.equal(moduller(w.doc), w.n);
   w = await yerlestir(true, ring.map(([x, y]) => [x + 100, y])); assert.equal(w.asked.length, 0); assert.equal(moduller(w.doc), 2 * w.n);
 });
+test('GESYERLES: aynı kimlikle başka parsele kopyalanmış modüller silinmez, silinen sayı sorulan sayıdır', async () => {
+  const { doc, project } = kur(true), L = ext.newLayout({ boundary: ring, obstacles: [], paths: [] });
+  assert.ok(ext.placeLayout(doc, L, 1).ok);
+  const n = moduller(doc), es = doc.order.map((id) => structuredClone(doc.items.get(id).e)).filter((e) => e.pvLayout), dx = (p) => p && { ...p, x: p.x + 100 };
+  doc.addEntities('COPY', es.map((e) => ({ ...e, uid: undefined, ...(e.vertices ? { vertices: e.vertices.map(dx) } : e.insertionPoint ? { insertionPoint: dx(e.insertionPoint) } : { startPoint: dx(e.startPoint), endPoint: dx(e.endPoint) }) })));
+  assert.equal(moduller(doc), 2 * n);
+  project.ext = {};
+  const L2 = ext.newLayout({ boundary: ring, obstacles: [], paths: [] }), old = ext.strayModules(doc, L2);
+  assert.equal(old.n, n); assert.equal(old.ids.length, es.length); assert.equal(new Set(old.ids).size, old.ids.length);
+  assert.ok(ext.placeLayout(doc, L2, 1, old.ids).ok);
+  assert.equal(ext.drawnModules(doc).get(L.id)?.n, n, 'öbür parseldeki kopya durur');
+});
 test('araziye oturan eğik modül de bulunur (nesne düzlemi koordinatı)', () => {
   const { doc } = kur(null), X = ocsAxes({ x: 0.3, y: -0.2, z: 0.9 }), W = { x: 20, y: 10, z: 100 }, on = (a) => W.x * a.x + W.y * a.y + W.z * a.z;
   doc.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'VC_FV_MODUL', insertionPoint: { x: on(X.x), y: on(X.y), z: on(X.n) }, extrusionDirection: { ...X.n }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, pvLayout: 'gy-7' }]);

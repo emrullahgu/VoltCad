@@ -1,0 +1,3 @@
+{
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "This computer holds project data for the copy exported as \"{name}\": {panels} ({when}). The file content has changed since then; it may even be a different drawing. Does this data belong to the file you are opening?"
+}
