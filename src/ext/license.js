@@ -157,12 +157,12 @@ function reasonText(reason) {
   return ({
     not_signed_in: t('Bu özellik için VoltCAD hesabınızla giriş yapın.'),
     no_entitlement: t('Bu özellik mevcut aboneliğinize dahil değil.'),
-    expired: t('Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.', { days: OFFLINE_GRACE_DAYS }),
+    expired: t('İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.', { days: OFFLINE_GRACE_DAYS }),
     trial_ended: t('Deneme süreniz bitti.'),
     revoked: t('Bu cihazın yetkisi kaldırıldı ya da planınız değişti; HESAP penceresinden yenileyin.'),
-    device: t('Yetki belirteci başka bir cihaza ait.'),
+    device: t('Lisans bilgisi başka bir cihaza ait. HESAP penceresinde "Yenile" düğmesine basın.'),
     clock: t('Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.'),
-    invalid: t('Yetki belirteci doğrulanamadı.'),
+    invalid: t('Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde "Yenile" düğmesine basın.'),
   })[reason] || t('Bu özellik mevcut aboneliğinize dahil değil.');
 }
 
@@ -368,7 +368,7 @@ export function accountDialog() {
     const { h } = H();
     f.append(h('h2', {}, t('VoltCAD hesabı')));
     if (!config.issuer) {
-      f.append(h('p', {}, t('Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.')),
+      f.append(h('p', {}, t('Bu sürüm hesap gerektirmez; bütün özellikler açıktır.')),
         h('p', { class: 'muted' }, t('Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.')),
         h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
       return;
@@ -720,7 +720,7 @@ registerInit((host) => {
     ensureTarget();
     await completeWebLogin();
     if (getSysvar('LICAUTOREFRESH', 0) === 1 && st.signedIn && (st.status === 'offline' || st.status === 'expired')) refreshNow({ auto: true });
-    else if (st.status === 'offline' && st.offlineDaysLeft != null && st.offlineDaysLeft <= 3) toast(tn('Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.', 'Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.', st.offlineDaysLeft));
+    else if (st.status === 'offline' && st.offlineDaysLeft != null && st.offlineDaysLeft <= 3) toast(tn('İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.', 'İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.', st.offlineDaysLeft));
   }).catch((err) => console.warn('Lisans durumu yüklenemedi', err));
 });
 

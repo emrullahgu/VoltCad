@@ -57,7 +57,7 @@
   "Seçili katmanlar: {list}": "선택한 도면층: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "병합할 도면층의 객체 선택",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "대상 도면층은 병합할 도면층과 달라야 합니다.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "{list} 도면층을 \"{to}\" 도면층에 병합하려고 합니다. 계속하시겠습니까?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "도면층 {list}을(를) 도면층 \"{to}\"에 병합한 후 삭제합니다. 계속하시겠습니까?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "other": "객체 {n}개가 \"{to}\" 도면층으로 이동되었으며 원본 도면층은 삭제되었습니다."
   },

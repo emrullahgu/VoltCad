@@ -18,7 +18,7 @@ import { buildingProject, buildingNet } from './netmodel-fixtures.js';
 const SQ3 = Math.sqrt(3);
 const near = (a, b, rel = 1e-9, abs = 1e-12, msg = '') => assert.ok(Math.abs(a - b) <= Math.max(abs, rel * Math.max(Math.abs(a), Math.abs(b))), `${msg} beklenen ${b}, bulunan ${a}`);
 
-/** Tek bara: Sk [MVA], R/X, kondansatör Qc [kVAr] (p = 0), ideal 6 darbeli I1 [A] */
+/** Tek bara: Sk [MVA], R/X, kondansatör Qc [kvar] (p = 0), ideal 6 darbeli I1 [A] */
 function oneBus({ Un = 400, Sk = 20, RX = 0.1, Qc = 0, I1 = 500, law = 'arith', spec = idealSpectrum(6) } = {}) {
   const X1 = (Un * Un) / (Sk * 1e6);
   const shunts = [{ id: 'S:Q', node: 'B', name: 'Şebeke', kind: 'source', srcKind: 'grid', R: RX * X1, X: X1, R0: RX * X1, X0: X1 }];
@@ -49,7 +49,7 @@ test('tek bara: THDv ve Vh, harmonics.analyze() ile özdeş (kondansatörlü ve 
 });
 
 test('tek bara: paralel rezonans h_r = √(Xc/X1) = √(Sk/Qc) — frekans taraması tepe noktası', () => {
-  // Sk = 20 MVA, Qc = 200 kVAr → h_r = √(20000/200) = 10 (R/X = 0,01: çok az sönüm, tepe kayması ihmal edilebilir)
+  // Sk = 20 MVA, Qc = 200 kvar → h_r = √(20000/200) = 10 (R/X = 0,01: çok az sönüm, tepe kayması ihmal edilebilir)
   const hn = oneBus({ Qc: 200, RX: 0.01 });
   const sc = frequencyScan(hn, { from: 2, to: 20, step: 0.01, nodes: ['B'] });
   const par = sc.resonances.filter((r) => r.type === 'parallel');

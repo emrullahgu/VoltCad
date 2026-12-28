@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "Cuadro modificado: {name}",
+  "Katalog kaydı uygulandı: {id}": "Registro del catálogo aplicado: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "Interruptor general {main} A < {I} A: corriente de acometida en el modo de explotación «{mode}» (del modelo de red; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "Mayor corriente de acometida {I} A, en el modo de explotación «{mode}» (del modelo de red; YUKAKISI). El interruptor general y la alimentación se verifican con esta corriente.",
+  "yükü eksik devreler: {list}": "circuitos sin datos de carga: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "faltan datos para el reparto de corriente en funcionamiento en paralelo: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "no hay ningún modo de explotación con el acoplamiento de barras ({list}) cerrado: en la ventana ISLETMEMODU pulse «{button}» y guarde; si nunca se cierra, bloquéelo en la ventana AGMODELI",
+  "yük akışı çözülemedi": "no se pudo resolver el flujo de cargas",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "No se pudieron verificar la corriente de acometida en los modos de explotación ni el interruptor general: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Añada el modo de explotación en que el acoplamiento de barras está cerrado",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "el modo «{mode}», con el acoplamiento de barras cerrado, no se incluye en el cálculo: marque «{box}» en ese modo en la ventana ISLETMEMODU"
+}

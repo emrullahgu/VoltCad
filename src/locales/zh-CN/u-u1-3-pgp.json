@@ -1,5 +1,5 @@
 {
-  "** Bu komut şeffaf olarak kullanılamaz **": "** 不能透明地调用该命令 **",
+  "** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **": "** 其他命令执行期间无法使用此命令；请先按 Esc 结束正在执行的命令 **",
   "** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **": "** 透明命令最多可嵌套 {n} 层 **",
   "{cmd} komutu sürdürülüyor.": "正在恢复执行 {cmd} 命令。",
   "YAKINLAŞTIR": "ZOOM",

@@ -159,7 +159,7 @@ test('Hesap sekmesi: olanaksız büyüklükte yeşil yok, tam girdide yargı ayn
   assert.deepEqual(hesap('iz', { 'Hava sıcaklığı [°C] (A–F)': -500 }).cls, []);
   assert.deepEqual(hesap('therm', { 'Seçilen kesit S [mm²]': 1e9 }).cls, []);
   assert.deepEqual(hesap('earth', { 'Hedef R [Ω]': 1e9 }).cls, []);
-  const sinir = 'Reaktif sınır endüktif / kapasitif [%] (EPDK — doğrulayın)', olcum = { 'Ölçülen enerji: aktif kWh / endüktif kVArh / kapasitif kVArh': [1000, 150, 100] };
+  const sinir = 'Reaktif sınır endüktif / kapasitif [%] (EPDK — doğrulayın)', olcum = { 'Ölçülen enerji: aktif kWh / endüktif kvarh / kapasitif kvarh': [1000, 150, 100] };
   assert.deepEqual(hesap('comp', olcum).cls, ['bad', 'ok', 'ok']); // tan(acos 0,98) = %20,3 > %20
   for (const v of ['', 0, 1e9]) { const r = hesap('comp', { ...olcum, [sinir]: [v, v] }); assert.deepEqual(r.cls, [], String(v)); assert.match(r.res, /KONTROL EDİLEMEDİ.*Reaktif sınır/); }
   const re = { 'Reaktör oranı p': '7', 'Şebeke Un / kond. anma Ur [V]': [400, 440] };

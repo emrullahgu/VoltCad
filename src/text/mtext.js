@@ -272,21 +272,24 @@ export function spliceCells(cells, a, b, str, { inherit = 'prev', fmt = null } =
   return [...cells.slice(0, i0), ...mid, ...tail];
 }
 
-/** En uzun ortak önek / sonek farkı: eski → yeni düz metinde değişen aralık */
-export function plainDiff(oldS, newS) {
+/** En uzun ortak önek / sonek farkı: eski → yeni düz metinde değişen aralık. caret: girişten sonraki imleç; yinelenen harflerden hangisinin değiştiğini belirler */
+export function plainDiff(oldS, newS, caret = null) {
   let p = 0;
   const n = Math.min(oldS.length, newS.length);
   while (p < n && oldS.charCodeAt(p) === newS.charCodeAt(p)) p++;
   let s = 0;
   while (s < n - p && oldS.charCodeAt(oldS.length - 1 - s) === newS.charCodeAt(newS.length - 1 - s)) s++;
+  // aynı uzunlukta fark birden çok yere oturuyorsa ("AA" → "A") imlecin gösterdiği yer
+  const pure = p === oldS.length - s || p === newS.length - s; // yalnız ekleme ya da yalnız silme
+  for (let after = caret == null || !pure ? 0 : newS.length - caret; s < after && p > 0 && oldS[p - 1] === (oldS.length > newS.length ? oldS : newS)[Math.max(oldS.length, newS.length) - s - 1]; s++) p--;
   return { start: p, endOld: oldS.length - s, endNew: newS.length - s, text: newS.slice(p, newS.length - s) };
 }
 
 /** Hücrelere yeni düz metni uygular (biçimi korur) */
-export function applyPlainEdit(cells, newPlain) {
+export function applyPlainEdit(cells, newPlain, caret = null) {
   const oldPlain = cellsPlain(cells);
   if (oldPlain === newPlain) return cells;
-  const d = plainDiff(oldPlain, newPlain);
+  const d = plainDiff(oldPlain, newPlain, caret);
   return spliceCells(cells, d.start, d.endOld, d.text, { inherit: 'prev' });
 }
 

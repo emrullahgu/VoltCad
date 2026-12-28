@@ -1,4 +1,5 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
+import { undoneHalf } from './multicommit.js';
 import { annoIns } from './anno/insert.js'; // açıklayıcı blok
 import { currentTextStyle, textFromStyle } from './text/curstyle.js'; // r5
 import { inVp, vpTwist, modelToPaper, vpModelBox } from './layout/vp.js'; // r6-pafta
@@ -64,9 +65,14 @@ import { infDist, itemMiss, forView } from './infline.js'; // XLINE / RAY
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
+/** Yakalamada görünürlük; view (src/vpsnap.js annoIn): ek açıklamalı nesnede pencerenin kararı geçerlidir, modelin ANNOALLVISIBLE'ı değil */
+const shownIn = (doc, it, view) => doc.isVisible(view && it.e._anno ? { id: it.id, e: { layer: it.e.layer } } : it);
+
 /** Sayı biçimi. Boş ('' / null) ya da sayı olmayan değer 0 ya da hata değil '—' olur: alanlar boş bırakılabilir */
 const fmt = (x, d = 3) => { const v = x == null || x === '' ? NaN : +x; return Number.isNaN(v) ? '—' : fmtOf(v, d); };
 const fmtOf = (v, d) => i18n.fmtNum(v, d, { group: true }); // arayüz dilinin biçimi (yalnız görüntü; çizime ve girdiye yazılmaz)
+/** Yeni nesne çizen çekirdek komutlar */
+const DRAWS = new Set(['line', 'pline', 'circle', 'arc', 'ellipse', 'rect', 'polygon', 'spline', 'point', 'xline', 'ray', 'donut', 'text', 'mtext', 'dtext', 'hatch', 'note', 'mline', 'revcloud', 'solid', 'layercl' /* -LAYER: katman adsız sekmede kalmasın */]);
 // İstem değeri: eski +s.replace(',', '.') yalnız tek ayırıcılı sayıyı kabul ediyordu. İki ayırıcılı ya da iç boşluklu
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
@@ -107,7 +113,7 @@ export const COMMANDS = {
   AN: 'areapick', ALANIC: 'areapick',
   B: 'block', BLOCK: 'block', BLOK: 'block',
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
-  PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
+  PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot', EXPORTPDF: 'plot',
   PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq', DEVRE: 'circuit', CIRCUIT: 'circuit', LINYE: 'circuit', DEVREATA: 'circuit', RAPOR: 'elreport', HESAPRAPORU: 'elreport', REPORT: 'elreport', ANTET: 'titleblock', TITLEBLOCK: 'titleblock',
   IMAGE: 'imageattachref', IMAGEATTACH: 'imageattachref', RESIM: 'imageattachref', ALTLIK: 'image', // r6: dosya başvurusu (src/ext/images.js); ALTLIK: gömülü
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
@@ -673,12 +679,12 @@ export class Editor {
     return out;
   }
   /** Bir belgenin (model ya da kâğıt alanı) imleç çevresindeki şekilleri */
-  docShapes(doc, x, y, tol, skip = null) {
-    const out = [], q = [x, y];
-    for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id);
-      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
-      if (!doc.isVisible(it) || skip?.has(id)) continue;
+  docShapes(doc, x, y, tol, skip = null, view = null) {
+    const out = [], q = [x, y], g = tol + (view?.pad() || 0);
+    for (const id of doc.query(x - g, y - g, x + g, y + g)) {
+      const it = view ? view(doc.items.get(id)) : doc.items.get(id);
+      if (!it || itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
+      if (!shownIn(doc, it, view) || skip?.has(id)) continue;
       if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const n of this.underSnap.shapes(it.e, x, y, tol)) out.push({ ...n, id, sid: `${id}:u${n.i}`, blk: true }); // r6
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
@@ -696,12 +702,12 @@ export class Editor {
     return out;
   }
   /** Bir belgenin imleç çevresindeki nokta yakalamaları (END, MID, INS, NOD…): cands'e eklenir */
-  docPoints(doc, x, y, tol, cands, skip = null) {
-    const on = this.snapFilter, rot = !!this.ucs?.a; // UCS dönükse çeyrekler UCS'ye göre shapePointCands'ten gelir
-    for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id);
-      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
-      if (!doc.isVisible(it) || skip?.has(id)) continue;
+  docPoints(doc, x, y, tol, cands, skip = null, view = null) {
+    const g = tol + (view?.pad() || 0), on = this.snapFilter, rot = !!this.ucs?.a; // UCS dönükse çeyrekler UCS'ye göre shapePointCands'ten gelir
+    for (const id of doc.query(x - g, y - g, x + g, y + g)) {
+      const it = view ? view(doc.items.get(id)) : doc.items.get(id);
+      if (!it || itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
+      if (!shownIn(doc, it, view) || skip?.has(id)) continue;
       if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const s of this.underSnap.points(it.e, x, y, tol, (k) => !on || on(k))) cands.push(s); // r6: PDF altlığındaki çizgiler (src/raster/pdfsnap.js)
       let over = null; // r6: INS nesnenin üzerindeyken uzaktan da önerilir (AutoCAD: yazıya ya da bloğa dokunmak yeter)
       for (const s of this.snapsOf(it)) {
@@ -873,6 +879,7 @@ export class Editor {
       return;
     }
     if (['mview', 'vpscale', 'vpclip', 'vprotate', 'vports', 'mvsetup', 'plot', 'preview', 'pagesetup', 'titleblock', 'layoutnew'].includes(name)) app.leaveMspace?.(); // r6-pafta: kâğıt alanında çalışırlar
+    if (!app.fileName && DRAWS.has(name) && !this.doc.items.size) app.ensureDrawing?.(); // başlangıç ekranında çizmeye başlandı: "Boş çizim" gibi yeni çizim açılır, kart kalkar
     if (!app.inLayout && ['mview', 'vpscale', 'vpclip', 'vprotate', 'mvsetup'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch'];
     const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);
@@ -890,10 +897,12 @@ export class Editor {
     if (wantsSel && !this._selDone && !this._transRun) SO.sayPreselected(this); // Ü3.2: ön seçim — "n bulundu"
     SEL.beginCommand(this, name, wantsSel); // Ü3.1: komut bitince seçim bırakılır (finishTool)
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
+    if (!this._transRun) EXT.sideState?.settle(this.doc); // önceki işlemin adımsız kalan katman / değişken / ayar değişikliği ayrı adımdır
+    const note = () => (this.doc.stepNote ? ' — ' + this.doc.stepNote : '');
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
-        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
-      case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) : t('Yinelenecek işlem yok')); return; }
+        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) + note() + (undoneHalf(this.doc) ? ' — ' + t('yalnız bu sekmedeki kısmı; işlemin öteki sekmedeki kısmı duruyor, orada ayrıca geri alın.') : '') : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
+      case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) + note() : t('Yinelenecek işlem yok')); return; }
       case 'zoomext': this.pushView(); this.r.zoomExtents(); return;
       case 'erase': {
         const ids = [...this.sel];

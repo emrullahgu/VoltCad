@@ -1,0 +1,5 @@
+{
+  "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "R20 not entered: conductor resistance calculated from ρ/S; the IEC 60228 value is higher, so the actual current-carrying capacity is lower",
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (grid) — clause number taken from a research document, to be verified against the text; §4.4 in the 2011 edition",
+  "VoltCAD örnek kural tablosu (doğrulanmamış)": "VoltCAD example rule table (not verified)"
+}

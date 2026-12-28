@@ -16,11 +16,12 @@ import { setDefPath, detachDef, rewritePaths } from '../raster/edit.js';
 import { pathKind, IMAGE_EXT, uncAllowed } from '../raster/paths.js';
 import { makeStoredPath } from '../xref.js';
 import { t, tn, N_ } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
 const desk = () => (typeof window !== 'undefined' && window.desktop?.call ? window.desktop : null);
-const hostPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
+const hostPath = () => currentPath(H()?.app);
 const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
 const web = new Map(); // web sürümü: küçük harfli dosya adı → Uint8Array (kullanıcının bu oturumda seçtikleri)
 const listeners = new Set();
@@ -37,7 +38,7 @@ export function dropStale(r) {
   for (const k of r?.adjCache?.keys() || []) { const src = k.split('|').slice(2).join('|'); if (/^blob:/.test(src) && !BLOBS.has(src)) r.adjCache.delete(k); }
 }
 
-export const IMAGE_STATUS = { ok: N_('Bulundu'), missing: N_('Bulunamadı'), blocked: N_('Engellendi (ağ yolu)'), bad: N_('Okunamadı'), big: N_('Çok büyük'), want: N_('Aranıyor…') };
+export const IMAGE_STATUS = { ok: N_('Bulundu'), missing: N_('Bulunamadı'), blocked: N_('Engellendi (ağ yolu)'), bad: N_('Okunamadı'), big: N_('Çok büyük'), want: N_('Aranıyor…'), idle: N_('Henüz aranmadı') };
 
 // ---------------------------------------------------------------- yükleyici ve açılış bildirimi
 
@@ -77,7 +78,12 @@ registerInit(() => {
   });
 });
 const opened = (doc) => { rasterState(doc.blocks).notify = true; loader?.reset(doc); dropStale(H()?.renderer); };
-registerLoadHook((_db, doc) => opened(doc));
+registerLoadHook((_db, doc) => {
+  opened(doc);
+  // PDF altlığını başka bir kanca (src/dxfpass.js) kurar ve pakette bundan SONRA çalışır (images.js ayrı parçada, önce yüklenir): 'load' olayında, hepsi
+  // bittikten sonra, dosyası daha istenmemiş altlık yeniden kurulur; yoksa REGEN'e kadar yalnız çerçevesi görünür ve durumu hep "Aranıyor…" kalırdı
+  const off = doc.on((k) => { if (k !== 'load') return; off(); if (imageList(doc).some((r) => r.idle)) rebuildImages(doc); });
+});
 registerNativeHook({ key: 'rasterui', save: () => undefined, load: (doc) => opened(doc) });
 registerPdfImageResolver(resolveRasterPdf);
 // Ü5.9: kayıtlar belgeye göredir (raster/state.js); arka planda kalan arama dönüşte sürer, kapanan sekmenin kopyaları bırakılır
@@ -208,12 +214,12 @@ export function selectImages(rec) {
 export function relinkPaths(doc, path) {
   const map = new Map(), st = rasterState(doc.blocks), norm = (s) => s.replace(/^\.[\\/]/, '').replace(/\//g, '\\');
   for (const r of imageList(doc)) {
-    if (!r.found || r.st !== 'ok' || pathKind(r.path) !== 'rel') continue;
+    if (r.own || !r.found || r.st !== 'ok' || pathKind(r.path) !== 'rel') continue;
     const np = makeStoredPath(r.found, path, 'relative');
     if (!np || norm(np) === norm(r.path)) continue;
     map.set(r.path, np);
     for (const [k, f] of [...st.files]) { // PDF'te sayfa başına bir kayıt
-      if (f.path !== r.path) continue;
+      if (f.own || f.path !== r.path) continue;
       const nk = np + k.slice(r.path.length);
       if (!st.files.has(nk)) { st.files.delete(k); f.path = np; st.files.set(nk, f); }
     }

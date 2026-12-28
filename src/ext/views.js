@@ -7,6 +7,7 @@ import { linePath } from '../editor.js';
 import { viewsOf, viewKey, sanitizeView, validViewName, isPlanView, viewBox, viewRecord } from '../views.js';
 import { keptViews } from '../dxf/styledicts.js';
 import { enterRuns } from '../ui/dialogs.js';
+import { putTable } from '../tablemerge.js';
 
 export const VW = {
   list: { key: '?', tr: '?', id: 'list' }, delete: { key: 'Delete', tr: 'siL' }, restore: { key: 'Restore', tr: 'Geri çağır' },
@@ -120,7 +121,7 @@ export function viewDialog(ed, H = getHost()) {
       const v = cur(), n = validViewName(nameIn.value);
       if (!v || !n || n === v.name) return;
       if (viewKey(n) !== viewKey(v.name) && viewsOf(doc).has(viewKey(n))) { say(t('"{name}" adlı görünüm zaten var', { name: n })); return; }
-      const m = viewsOf(doc), was = new Map(m), put = (src) => { m.clear(); for (const [k, x] of src) m.set(k, x); };
+      const m = viewsOf(doc), was = new Map(m), put = (src) => putTable(m, src === was ? next : was, src);
       m.delete(viewKey(v.name)); m.set(viewKey(n), { ...v, name: n });
       const next = new Map(m);
       doc.commit(t('Görünümü yeniden adlandır'), [], { undo: () => put(was), redo: () => put(next) });

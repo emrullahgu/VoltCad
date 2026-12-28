@@ -58,6 +58,8 @@ export function ktFunction(table, C) {
   const rows = (table || []).map(([t, I]) => [numOr(t), numOr(I)]).filter(([t, I]) => t > 0 && I > 0).sort((a, b) => a[0] - b[0]);
   const warn = new Set();
   if (rows.length < 2 || !(C > 0)) throw new Error(t('Kt için en az iki noktalı boşalma tablosu ve anma kapasitesi gerekli'));
+  const dup = rows.find((r, j) => j && r[0] === rows[j - 1][0]); // ara değer sıfıra bölünür, gereken kapasite −∞ çıkardı
+  if (dup) throw new Error(t('Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli', { t: dup[0] }));
   for (let j = 1; j < rows.length; j++) if (rows[j][1] > rows[j - 1][1] + 1e-12) warn.add(t('Boşalma tablosunda akım süreyle artıyor (tablo denetlenmeli)'));
   const lt = rows.map((r) => Math.log(r[0])), li = rows.map((r) => Math.log(r[1]));
   const I = (tm) => {
@@ -86,7 +88,7 @@ export function cellCount(p = {}) {
   if (auto) n = Math.floor(Umax / Vmax + 1e-9);
   if (!(n > 0)) { errors.push(t('Hücre sayısı sıfır çıktı')); return { ok: false, errors, warnings }; }
   const Vend = Umin / n;
-  if (Vend < ch.VendMin - 1e-9) warnings.push(t('Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını artırın ya da Umin\'i yükseltin', { Vend: Vend.toFixed(3), VendMin: ch.VendMin, label: ch.label }));
+  if (Vend < ch.VendMin - 1e-9) warnings.push(t('Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin\'i yükseltin', { Vend: Vend.toFixed(3), VendMin: ch.VendMin, label: ch.label }));
   if (n * Vmax > Umax + 1e-9) warnings.push(t('Şarj/eşitleme gerilimi n·Ucell,max = {n} V > Umax = {Umax} V', { n: (n * Vmax).toFixed(1), Umax }));
   return { ok: true, n, Vend, Vfloat_sys: n * ch.Vfloat, Vmax_sys: n * Vmax, Vnom_sys: n * ch.Vnom, auto, errors, warnings };
 }

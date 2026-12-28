@@ -1,6 +1,6 @@
 # İmzalı güncelleme kanalı ve sürüm imzası (Ü7)
 
-Ürünleşme planı §6.1 Y-4 ve §6.2 madde 7 ve 9. Masaüstü sürümü yeni sürümü yalnız kullanıcı isteyince denetler.
+<!-- geliştirici -->Ürünleşme planı §6.1 Y-4 ve §6.2 madde 7 ve 9.<!-- /geliştirici --> Masaüstü sürümü yeni sürümü yalnız kullanıcı isteyince denetler.
 Güncelleme bildirimi Ed25519 ile imzalıdır. Kurulum dosyası boyut ve SHA-256 özetiyle doğrulanır. Kendiliğinden
 denetim, indirme ya da kurulum yoktur.
 
@@ -12,7 +12,7 @@ denetim, indirme ya da kurulum yoktur.
 | Oluşturucu yardımcıları (adres, çıkış hedefi, iletiler) | `src/update/client.js` |
 | Pencere ve komut | `src/ext/appupdate.js` |
 | Sürüm imzalama aracı | `tools/release-sign.mjs` |
-| Sınamalar | `tests/u7-sertlestirme.test.js`, uçtan uca pencere akışı `tests/u7-guncelleme-akis.test.js` |
+| Sınamalar | `tests/u7-sertlestirme.test.js`, `tests/u7-guncelleme-akis.test.js` |
 
 ## Komut
 
@@ -39,11 +39,13 @@ değişince eski kanaldan indirilmiş kurulum dosyası silinir.
    (ör. CDN) bu köken için yeniden izin sorulur. Manifestin `origins` alanındaki yönlendirme kökenleri de izin
    penceresinde gösterilir. Asıl indirme ana süreçte yapılır. Adres ve her yönlendirme hem çıkış izin listesinde hem
    de imzalı manifestin kökenlerinde olmalıdır. Bildirilen boyut aşılırsa indirme kesilir. Sonda SHA-256 özeti denetlenir. Hatalı
-   dosya silinir. Dosya `userData/updates/` altına yazılır.
+   dosya silinir. Dosya kullanıcı profilindeki güncelleme klasörüne yazılır.
 4. **Kur** (düğmeyle). Ana süreç özeti denetler, kendi onay penceresini gösterir ve onaydan sonra, dosyayı açmadan
    hemen önce özeti yeniden denetler. Değişen dosya açılmaz ve silinir.
    Windows kurulumunda (NSIS) kurulum programı açılır ve VoltCAD kapanır. Taşınabilir sürüm, macOS (dmg) ve Linux
    (AppImage / deb) için dosya klasöründe gösterilir; kurulumu kullanıcı başlatır.
+
+<!-- geliştirici -->
 
 ## Biçim
 
@@ -68,6 +70,8 @@ Manifest:
 `origins` isteğe bağlıdır (en çok 8). Dosya adresinin yönlendirebileceği başka https kökenlerini bildirir. Burada
 olmayan bir kökene yönlendirme reddedilir (`NOT_ALLOWED`).
 
+<!-- /geliştirici -->
+
 ## Güvenlik kuralları
 
 | Tehdit | Önlem |
@@ -76,13 +80,15 @@ olmayan bir kökene yönlendirme reddedilir (`NOT_ALLOWED`).
 | `alg` karışıklığı (RFC 8725) | Algoritma sabit Ed25519; zarftaki `alg` yalnız denetlenir |
 | Anahtar sızıntısı | `kid` ile anahtar döndürme; eski anahtar `notAfter` ile süreli |
 | Dondurma (eski bildirimi sonsuza dek sunma) | `expires` zorunlu, en çok 90 gün |
-| Geri alma (eski sürüme indirme) | Yalnız kurulu sürümden yeni sürüm önerilir; daha önce kabul edilenden eski tarihli bildirim reddedilir (`userData/updates/state.json`) |
+| Geri alma (eski sürüme indirme) | Yalnız kurulu sürümden yeni sürüm önerilir; daha önce kabul edilenden eski tarihli bildirim reddedilir |
 | Dosya değiştirme | Boyut + SHA-256; kurulum onayından sonra, açmadan hemen önce yeniden denetim |
 | Rızasız ağ erişimi | Çıkış kapısı: rıza, önizleme, denetim kaydı; ana süreç indirmesi izin listesine bağlı |
-| Anahtarsız derleme | `electron/update-keys.cjs` boşsa her bildirim reddedilir (kapalı başarısız) |
+| Anahtarsız derleme | Güvenilir anahtar yoksa<!-- geliştirici --> (`electron/update-keys.cjs` boş)<!-- /geliştirici --> her bildirim reddedilir (kapalı başarısız) |
 
 Depodaki derlemede anahtar listesi boştur ve besleme adresi çözümlenmeyen `.invalid` alan adıdır. Resmî sürüm
 yapılandırması aşağıdaki gibi yapılır.
+
+<!-- geliştirici -->
 
 ## Resmî sürüm yapılandırması
 
@@ -117,3 +123,5 @@ kanalını ve indirilen dosyanın bütünlüğünü korur.
 
 Not: Ed25519, depodaki eklenti ve mağaza imzalarıyla aynı algoritmadır. Kuantum sonrası imzaya (ML-DSA) geçiş zarf
 biçimindeki `alg` ve `kid` alanlarıyla ileride eklenebilir.
+
+<!-- /geliştirici -->

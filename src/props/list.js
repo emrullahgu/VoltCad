@@ -31,7 +31,7 @@ function valueText(def, v, c, unit, doc) {
 export function listLines(e, o = {}) {
   const c = ctxOf(o.ctx), unit = o.unit || '', f = o.f || ((v) => fmtNum(+(+v).toFixed(3), 12));
   const [head, ...info] = entityInfo(e, f, o.info);
-  const out = [`${typeLabel(e.type)} — ${head}`, `  ${[o.space ? t('alan: {s}', { s: o.space }) : '', e.handle ? t('tutamaç: {h}', { h: String(e.handle).toUpperCase() }) : ''].filter(Boolean).join('   ')}`.trimEnd(), ...info.map((x) => '  ' + x)];
+  const out = [`${typeLabel(e.type)} — ${head}`, `  ${[o.space ? t('alan: {s}', { s: o.space }) : '', e.handle ? t('tanıtıcı: {h}', { h: String(e.handle).toUpperCase() }) : ''].filter(Boolean).join('   ')}`.trimEnd(), ...info.map((x) => '  ' + x)];
   const rows = new Map(CATEGORIES.map(([k]) => [k, []]));
   for (const d of defsFor(e.type, e, c)) {
     if (HIDE.has(d.key) || d.kind === 'nav' || (d.single && /^(vertex|point|startWidth|endWidth)/.test(d.key))) continue;

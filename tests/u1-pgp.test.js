@@ -239,7 +239,7 @@ test("şeffaf komut istemi '>>' ile başlar; Esc yalnız şeffaf komutu kapatır
   assert.equal(ed.cancel(), true, 'Esc: şeffaf komut iptal');
   assert.equal(ed.tool, line);
   ed.input("'ERASE");
-  assert.match(lastMsg(msgs), /şeffaf olarak kullanılamaz/);
+  assert.match(lastMsg(msgs), /başka bir komut sürerken kullanılamaz/);
   assert.equal(ed.tool, line);
   ed.input("'ORTHO"); // anında biter (ya da kendi istemi): ÇİZGİ sürer
   if (ed.tool !== line) ed.enter();

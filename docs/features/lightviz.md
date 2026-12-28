@@ -16,9 +16,9 @@
 Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görünüm → 3B görünüm** altındadır; dördü de şeritte **Aydınlatma → Gösterim** panelindedir. FOTOMETRİ'nin kendi “Eş aydınlık eğrileri çiz” seçeneği **değişmedi** (eski çıktı korunur); iyileştirilmiş eğriler IZOLUKS ile ayrıca yazılır.
 
 ### Akış
-1. FOTOMETRİ diyaloğunda **Hesapla**: ızgara sonucu `registerLightResultHook` ile yayınlanır, lightviz son sonucu proje verisine sıkıştırarak kaydeder.
-2. SAHTERENK / IZOLUKS / FOTOKATI bu son sonucu kullanır. Proje yeniden açıldığında sonuç `extData('lightviz').last` kaydından kurulur. Armatür sahnesi, FOTOMETRİ tip kütüphanesinden (`extData('photometry')`) yeniden hazırlanır; tip silinmişse fotometrik katı ve ince ağ değerlendirmesi kullanılamaz, sahte renk ızgaradan çalışmaya devam eder.
-3. UCS döndürülmüşse hesap UCS eksenlerinde yapılır; çizim nesneleri ve 3B ağlar `rotate(ua)` ile çizime geri döndürülür (FOTOMETRİ ile aynı kural).
+1. FOTOMETRİ diyaloğunda **Hesapla**: ızgara sonucu <!-- geliştirici -->`registerLightResultHook` ile <!-- /geliştirici -->yayınlanır, lightviz son sonucu proje verisine sıkıştırarak kaydeder.
+2. SAHTERENK / IZOLUKS / FOTOKATI bu son sonucu kullanır. Proje yeniden açıldığında son sonuç geri gelir. Armatür sahnesi, FOTOMETRİ tip kütüphanesinden yeniden hazırlanır; tip silinmişse fotometrik katı ve ince ağ değerlendirmesi kullanılamaz, sahte renk ızgaradan çalışmaya devam eder.
+3. UCS döndürülmüşse hesap UCS eksenlerinde yapılır; çizim nesneleri ve 3B ağlar çizime geri döndürülür (FOTOMETRİ ile aynı kural).
 
 ## Modüller
 
@@ -36,7 +36,7 @@ Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görü
 ## Model ve bağıntılar
 
 ### Işık dağılım eğrisi (LVK)
-- Fotometri tip C'dir (tip B dosyalar yüklemede çevrilir, bkz. `illum.md`). I(C, γ) çekirdekteki çift doğrusal enterpolasyonla okunur (`intensityC`).
+- Fotometri tip C'dir (tip B dosyalar yüklemede çevrilir, bkz. `illum.md`). I(C, γ) çekirdekteki çift doğrusal enterpolasyonla okunur.
 - **Polar yerleşim (bu yazılımın kabulü):** γ = 0° aşağı (nadir), γ = 180° yukarı. Düzlem çiftinin **ilk** C açısı (C0, C90) **sağ**, ikincisi (C180, C270) **sol** yarıdadır. Nokta: x = ±r·sin γ, y = −r·cos γ, r = I·f / R_maks. Diyagramda “sağ: C0, sol: C180” açıkça yazılır. Sunum EN 13032-2'deki polar diyagram fikrine benzer, ancak biçimi birebir kopyalanmamıştır; madde numarası verilmez.
 - **cd/klm:** göreli fotometride ayrıştırıcı I'yı 1. lamba setinin akısına göre verir (EULUMDAT: I = değer·Φ₁/1000·CFLI). Bu yüzden cd/klm = I·1000/Φ₁. Mutlak fotometride (IES lamba akısı −1) Φ yerine dağılımdan integrallenen armatür akısı kullanılır: Φ = ∫∫ I(C, γ)·sin γ dγ dC (5° × 1° bölgesel katı açı toplamı). Bu durum etikette “armatür akısına göre” diye yazılır.
 - **cd:** I · (tipin akı ölçeği Φ_kullanıcı/Φ_dosya) · (lamba seti çarpanı). MF ve TILT çarpanı uygulanmaz (diyagram armatürün kendisini gösterir).
@@ -58,23 +58,28 @@ Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görü
 - **2B SOLID:** ızgara hücreleri (düğüm merkezli sx × sy) aynı renk anahtarına göre önce satır boyunca, sonra aynı sütun aralığında düşey olarak dikdörtgenlere birleştirilir. Renk gerçek renktir (colorIndex 257 + `color`, DXF 62 en yakın ACI + 420 gerçek renk). Sürekli ölçekte 64 renk kademesi kullanılır. DXF ile taşınır.
 - **2B IMAGE:** hücre başına k × k piksel, değerler düğümler arasında çift doğrusal enterpole edilir, alan dışı pikseller saydamdır. PNG, fflate zlib ile kodlanır ve altlık resim gibi veri URL'si olarak saklanır. **DXF'e yazılmaz** (mevcut altlık resim sınırı); yalnız .vcad ile korunur.
 - **Lejant:** düşey renk çubuğu (kademede bant başına, süreklide 48 dilim SOLID; açık düzey listesiyle kurulan ölçekte bant sınırları düzeylerin ölçek üzerindeki gerçek konumuna — `S.t(düzey)` — yerleştirilir, böylece düzensiz aralıklı düzeylerde de renk geçişleri işaretlerle çakışır), işaret çizgileri ve değerleri (doğrusal: yuvarlak adım; logaritmik: 1–2–5 × 10ⁿ; kademeli: bant sınırları), başlık (ölçü türü, lx). Hesap alanının sağına yerleştirilir.
-- **3B:** çalışma düzlemi (z = wp) köşe renkli üçgen ağdır. Duvarlar hesap alanı halkasının kenarlarından düşey yüzeylerdir (0 … duvar yüksekliği; boşsa en yüksek armatür). Normal içe bakar (saat yönü tersine halkada kenarın solu). Düğümlerde E_n = Σ k·I·max(0, ŵ·n̂)/d² hesaplanır (illum.js `En` ölçüsü). Aynı renk ölçeği kullanılır. Yüzey başına en çok 20 000 düğüm.
+- **3B:** çalışma düzlemi (z = wp) köşe renkli üçgen ağdır. Duvarlar hesap alanı halkasının kenarlarından düşey yüzeylerdir (0 … duvar yüksekliği; boşsa en yüksek armatür). Normal içe bakar (saat yönü tersine halkada kenarın solu). Düğümlerde E_n = Σ k·I·max(0, ŵ·n̂)/d² hesaplanır<!-- geliştirici --> (illum.js `En` ölçüsü)<!-- /geliştirici -->. Aynı renk ölçeği kullanılır. Yüzey başına en çok 20 000 düğüm.
 
 ### Fotometrik katı
-- Yerel çerçeve (illum.js ile aynı): +X = C0, +Y = C90, +Z yukarı. ŵ(C, γ) = (sin γ·cos C, sin γ·sin C, −cos γ), yüzey noktası r·ŵ, r = I(C, γ)/I_maks. Ağ 5° × 5°'dir; C dikişi yinelenir.
-- Dünyaya yerleşim: p = konum + ölçek · R_dünya · (x, s·y, z). R_dünya = Rz(ua) · R, R illum.js `poseMatrix` duruşudur (dönüş, eğim, yanal eğim). Aynalı eklemede s = −1. Bu yerleşimin `localAngles` ile tutarlılığı testle denetlenir: yerel (C, γ) → dünya → (C, γ).
+- Yerel çerçeve<!-- geliştirici --> (illum.js ile aynı)<!-- /geliştirici -->: +X = C0, +Y = C90, +Z yukarı. ŵ(C, γ) = (sin γ·cos C, sin γ·sin C, −cos γ), yüzey noktası r·ŵ, r = I(C, γ)/I_maks. Ağ 5° × 5°'dir; C dikişi yinelenir.
+- Dünyaya yerleşim: p = konum + ölçek · R_dünya · (x, s·y, z). R_dünya = Rz(ua) · R, R <!-- geliştirici -->illum.js `poseMatrix` <!-- /geliştirici -->duruşudur (dönüş, eğim, yanal eğim). Aynalı eklemede s = −1. 
 - Ölçek: I_maks yönü “solidSize” metre (varsayılan 0,5 m) uzunlukta çizilir. Renk inferno paletinde I/I_maks'a göredir.
 - three.js `IESSpotLight` kullanılmaz (yalnız WebGPU'da çalışır); katı yalnız görsel ağdır.
 
 ### İzolüks iyileştirmeleri
-- Eğriler `src/photometry.js` `isolines` (marching squares) ile bulunur. **İnce ağ** seçeneği, armatür sahnesi varsa ızgara aralığının yarısında yeniden değerlendirir (FOTOMETRİ'deki eğri ağıyla aynı yöntem).
+- <!-- geliştirici -->Eğriler `src/photometry.js` `isolines` (marching squares) ile bulunur.<!-- /geliştirici --> **İnce ağ** seçeneği, armatür sahnesi varsa ızgara aralığının yarısında yeniden değerlendirir (FOTOMETRİ'deki eğri ağıyla aynı yöntem).
 - **Chaikin yumuşatma:** her kenar ¾P_i + ¼P_i+1 ve ¼P_i + ¾P_i+1 noktalarıyla değiştirilir. Açık eğrinin uçları (alan sınırı) korunur. k tekrar ikinci derece B-spline'a yakınsar. Görünüm iyileştirmesidir; eğri en çok yarım ağ aralığı mertebesinde kayar, hesap değerleri değişmez.
 - **Etiketler:** yay uzunluğu boyunca eşit aralıklı (boş: 40 × yazı yüksekliği), her eğride en az bir. Yazı eğriye teğet döndürülür ve açı (−90°, 90°] aralığına getirilir (baş aşağı yazı olmaz). Çizgi etiket genişliği kadar kesilir (≈ 0,7·h·karakter sayısı + 0,8·h). Kapalı eğride başlangıç noktasından geçen parçalar birleştirilir. Etiketi sığmayan kısa eğriler etiketlenmez.
 - **Otomatik düzeyler:** 1–2–5 adımlı yuvarlak düzeyler (Emin < düzey < Emax) + **Ē** (ızgara aritmetik ortalaması) + **oran·Ē** (varsayılan 0,6). Özel düzeylere aralığın %3'ünden yakın yuvarlak düzeyler atılır. Ē eğrisi 0,50 mm, oran·Ē eğrisi 0,35 mm kalınlıkta çizilir. 0,6 değeri TS EN 12464-1:2021 gereksinim tablolarındaki düzgünlük sütununda (U0 = Emin/Ē) sık görülen sınırdır. Mahal için geçerli değer ve tablo/madde numarası standardın yürürlükteki baskısından doğrulanmalıdır; burada madde numarası verilmez.
 - **Renk:** “düzeye göre renk” açıkken eğri ve etiket, SAHTERENK ayarlarındaki ölçekle düzey değerinin rengini alır (gerçek renk). Kapalıyken katman rengindedir.
 
-## Saklama
+## Nerede saklanır
+
+Ayarlar ve son sonuçlar `.vcad` dosyasında saklanır.
+
+<!-- geliştirici -->
 - **Proje verisi** `ext.lightviz` = `{settings, last}`. `settings`: palet, ölçek, kademe, sınırlar, 2B/3B seçenekleri, LVK ve izolüks tercihleri. `last`: son sonucun özeti `{source, name, measure, mSpec, stats, toM, wp, ua, MF, ring, spacing, field: {nx, ny, sx, sy, ox, oy, v}, insts}`. `v`, Float32 değerlerin (alan dışı NaN) fflate deflate + base64 kodlamasıdır. .vcad ve tarayıcı deposunda tutulur.
+<!-- /geliştirici -->
 - **DXF:** LVK, SOLID sahte renk, lejant ve izolüks nesneleri sıradan DXF nesneleridir (LWPOLYLINE, CIRCLE, LINE, TEXT, SOLID; gerçek renk 420 grubu). IMAGE sahte renk DXF'e yazılmaz. 3B ağlar çizim nesnesi değildir.
 
 ## Sınırlar

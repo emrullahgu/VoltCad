@@ -9,6 +9,7 @@ import {
 } from '../standards.js';
 import { t, tn, getLang, tc } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
+import { ensureTable } from './dimstyle.js';
 import { todayIso } from '../i18nout.js';
 
 const KEY = 'standards';
@@ -51,7 +52,7 @@ function parseCad(name, buffer) {
   if (!worker) {
     worker = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data.db) : p.rej(new Error(t(ev.data.error, ev.data.params))); } };
-    worker.onerror = (ev) => { for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
+    worker.onerror = (ev) => { for (const p of pending.values()) p.rej(new Error(ev.message || t('Dosya okunurken beklenmeyen bir hata oluştu.'))); pending.clear(); worker = null; };
   }
   const id = ++reqId;
   return new Promise((res, rej) => { pending.set(id, { res, rej }); worker.postMessage({ id, name, buffer }, [buffer]); });
@@ -142,12 +143,29 @@ function afterFix(plan) {
   for (const id of [...ed.sel]) if (!md.items.has(id) && ed.doc === md) ed.sel.delete(id);
   H.renderLayers?.(); H.renderer?.request?.(); ed.selectionChanged?.();
 }
+/**
+ * Komut geçerli katmanı da değiştirdiyse (silinen / adı değişen katman) geri al ve yinele onu da taşır; sonradan başka katman seçildiyse o kalır.
+ * Komuttan önce çağrılır; dönen işlev geri alma kancasıdır, komut bitince done() ile yeni katman not edilir.
+ */
+export function layerFollows(ed, md, after) {
+  const was = ed.currentLayer;
+  let now = was;
+  const back = (dir) => {
+    const [from, to] = dir === 'undo' ? [now, was] : [was, now];
+    if (getHost().modelDoc === md && md.layers.has(to) && (ed.currentLayer === from || !md.layers.has(ed.currentLayer))) ed.currentLayer = to;
+    setTimeout(after, 0);
+  };
+  back.done = () => { now = ed.currentLayer; };
+  return back;
+}
 function applyFix(std, items) {
-  const md = getHost().modelDoc;
+  const H = getHost(), md = H.modelDoc, back = layerFollows(H.editor, md, () => afterFix(null));
+  if (items.some((x) => x.problem.kind === 'dimstyle')) ensureTable(md); // yönetici ve yazıcılarla aynı tablo düzeltilir
   const plan = fixProblems(md, std, items);
   if (!plan.fixed.length) { msg(plan.skipped.length ? t('Düzeltilemedi: {v}', { v: plan.skipped[0].reason }) : t('Düzeltilecek sorun yok'), true); return plan; }
-  commitFix(md, plan, { onRestore: () => setTimeout(() => afterFix(null), 0) });
+  commitFix(md, plan, { onRestore: back });
   afterFix(plan);
+  back.done();
   msg(tn('{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)', plan.fixed.length, { v: plan.skipped.length ? t(', {n} atlandı', { n: plan.skipped.length }) : '' }));
   return plan;
 }

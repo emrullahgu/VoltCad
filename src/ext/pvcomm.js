@@ -10,7 +10,7 @@
 // (.vcad "panels" / tarayıcı deposu). Bulgular "pvcomm" kural paketiyle (FV.TOPRAK.*, FV.TEST*) BULGULAR / MESAJLAR'a gider.
 // Rapor kaynakları (registerReportSource): fv_kunye, fv_test_listesi, fv_string_olcum, fv_topraklama — RAPORLAR'da da kullanılabilir.
 import {
-  registerCommand, registerAction, registerMenuItem, registerReportSource, extData, getHost,
+  registerCommand, registerAction, registerMenuItem, registerReportSource, extData, extOpen, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
 import { currentPvDesign } from './pvelec.js';
@@ -145,7 +145,7 @@ function bookCtx(H, data) {
 }
 const formList = (forms) => {
   const list = forms || [...FORMS.values()];
-  if (!list.length) throw new Error(t('FV devreye alma şablonu yok (forms/pv/*.vform)'));
+  if (!list.length) throw new Error(t('FV devreye alma şablonu yok'));
   return list;
 };
 
@@ -215,7 +215,7 @@ function earthView() {
     if (!pvDesigns().length) { wrap.replaceChildren(...noDesign(h, H)); return; }
     const d = currentDesign();
     curId = d.id;
-    const c = earthCfg(d.id);
+    const c = extOpen([KEY], () => earthCfg(d.id)); // pencereyi açmak çizimi değiştirmiş saymaz
     const ec = normalizeElec(elecCfgOf(d.id) || {}), as = acSystem(ec.ac, project());
     ec.ac.sys = as.sys;
     const res = h('div', { class: 'result', 'data-pvc': 'result' });
@@ -280,7 +280,7 @@ export function earthNodes(r) {
   if (!r) return [];
   if (r.error) return [h('div', { class: 'bad' }, r.error)];
   const st = r.ok == null ? 'unchecked' : earthWorst(r), out = [];
-  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok == null ? t('Uygunluk kontrol edilemedi — denetlenmeyen ölçüt var (aşağıda ?)') : r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun (uyarılarla / denetlenmeyenlerle)')) : t('UYGUN DEĞİL')}`));
+  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok == null ? t('Uygunluk kontrol edilemedi — kontrol edilemeyen ölçüt var (aşağıda ?)') : r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun; uyarılar var (aşağıda)')) : t('UYGUN DEĞİL')}`));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
   for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, tUi('Not: {n}', { n })));
   return out;
@@ -303,7 +303,7 @@ const devText = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}
 function commView() {
   const H = getHost(), { h } = H;
   const wrap = h('div', { 'data-pvc': 'comm' });
-  const build = () => {
+  const build = () => extOpen([KEY], () => { // pencereyi açmak (boş ölçüm satırları dahil) çizimi değiştirmiş saymaz
     if (!pvDesigns().length) { wrap.replaceChildren(...noDesign(h, H)); return; }
     const d = currentDesign();
     curId = d.id;
@@ -332,7 +332,7 @@ function commView() {
     const numIn = (o, k, w = '5.5em', after = refresh) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), 'data-k': k, style: `width:${w}`,
       onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; after(); } });
     const txtIn = (o, k, w = '10em') => h('input', { value: o[k] || '', 'data-k': k, style: `width:${w}`, onchange: (e) => { o[k] = e.target.value.trim(); persist(); } });
-    const selIn = (o, k, opts) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; refresh(); } },
+    const selIn = (o, k, opts) => h('select', { 'data-k': k, style: 'width:auto;min-width:6em', onchange: (e) => { o[k] = e.target.value; refresh(); } },
       ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(o[k] ?? '') === v }, l)));
     const sec = (tq) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, tq);
 
@@ -394,7 +394,7 @@ function commView() {
         act(t('Topraklama (GESTOPRAK)'), () => H.editor.run('GESTOPRAK'))),
       h('p', { class: 'note' }, NOTE_COMM));
     summary.replaceChildren(...summaryNodes(model));
-  };
+  });
   build();
   return wrap;
 }

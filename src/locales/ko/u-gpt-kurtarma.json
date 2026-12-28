@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "저장된 분전반 데이터",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "이 브라우저에 \"{name}\" 이름으로 저장된 분전반 데이터가 있습니다: {panels} ({when}). 다른 폴더에 있는 같은 이름의 도면 데이터일 수 있습니다. 지금 여는 파일의 데이터입니까?",
+  "Hayır, boş panoyla aç": "아니요, 빈 분전반으로 열기",
+  "Evet, bu dosyanın": "예, 이 파일의 데이터입니다",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "이 이름의 템플릿이 여러 개 있습니다. 전체 경로를 입력하십시오: {list}"
+}

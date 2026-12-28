@@ -8,6 +8,7 @@ import {
   registerLispInstaller, extData, getHost, drawingName, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
+import { isSampleState } from '../harmonics.js';
 import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
@@ -65,7 +66,7 @@ function scProvider(proj) {
   const A = analyze(M);
   return scAnalyze(M, { modes: A.modes, topo: A.topo, settings: normalizeSc(d?.sc2) });
 }
-/** Yük akışından devre akımı: tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
+/** Yük akışından devre akımı (BOYUTLANDIR'da karşılaştırma; Ib PANO'nunkidir): tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
 function ibProvider(graph) {
   const P = project();
   if (!P) return null;
@@ -79,7 +80,7 @@ function ibProvider(graph) {
   const map = new Map();
   for (const id of modes) {
     let L = null;
-    try { L = loadFlowResult(id == null ? {} : { mode: id }); } catch { L = null; }
+    try { L = loadFlowResult({ settings: { diversity: true } /* PANO'daki gibi */, ...(id == null ? {} : { mode: id }) }); } catch { L = null; }
     if (!L?.S?.branches || !L.converged) continue;
     for (const b of L.S.branches.values()) {
       if (b.deenergized || !/^B:/.test(b.id)) continue;
@@ -100,6 +101,7 @@ function ibProvider(graph) {
 function thdProvider() {
   let prof = [];
   try { prof = getHarmonics() || []; } catch { prof = []; }
+  if (isSampleState(project()?.ext?.harmonics)) prof = prof.filter((x) => x.source !== 'harmonics'); // yalnız açılıp kapatılan HARMONIK penceresi
   if (!prof.length) return null;
   const named = (x, k) => x.key === `circuit:${k}` || x.label === k;
   const list = project()?.list || [];
@@ -207,7 +209,7 @@ registerLispInstaller((lisp) => {
 // ---------------- diyalog ----------------
 const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : localeNum(+v, numLocale(loc), d));
 // girilmemiş PE kesiti faz kesitine eşit sayılır (net/dimension.js): ayrıca yazılmaz
-const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+const cfg = (o, loc) => (o?.S != null ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
 /** Uygulanan değişiklik: "TP-1/3 2,5→6, In 10→16 A"; yalnız cihaz değiştiyse kesit yazılmaz */
 export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
 const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };
@@ -252,7 +254,7 @@ async function dialog() {
         h('table', { class: 'count-table' }, h('tbody', {}, ...R.selectivity.map((s) => h('tr', {}, h('td', {}, s.up), h('td', {}, s.down), h('td', {}, s.text)))))) : null;
       out.replaceChildren(
         h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, ...[t('Kilit'), t('Pano'), t('Devre'), t('Açıklama'), 'Ib A', 'In A', t('Önce'), t('Sonra'), t('Ö1'), t('Ö2'), t('Ö3'), t('Ö4'), t('Belirleyici')].map((tl) => h('th', {}, tl)))),
+          h('thead', {}, h('tr', {}, ...[tc('boyut', 'Kilit'), t('Pano'), t('Devre'), t('Açıklama'), 'Ib A', 'In A', t('Önce'), t('Sonra'), t('Ö1'), t('Ö2'), t('Ö3'), t('Ö4'), t('Belirleyici')].map((tl) => h('th', {}, tl)))),
           h('tbody', {}, ...rows)),
         ...(sel2 ? [sel2, ...selN] : []),
         h('p', { class: 'muted', style: 'font-size:10.5px' }, t('Ö1 aşırı yük, Ö2 kısa devre ısıl (I²t), Ö3 otomatik kesme, Ö4 gerilim düşümü. Hücrenin üstüne gelince bağıntının sayısal açılımı görünür. Kesit gösterimi: n×S/S_PE.')));
@@ -295,7 +297,7 @@ async function dialog() {
           if (!R) run();
           if (!R) return;
           const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
     isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır
@@ -316,7 +318,7 @@ registerReportSection((D, ctx = {}) => {
   D.heading(tOut('Kablo ve koruma boyutlandırması — 4 ölçüt (IEC 60364-4-41, 4-43, 5-52, 5-54)'), 2);
   D.kv([
     [tOut('Ölçüt 1 — aşırı yük'), `Ib ≤ In ≤ Iz, I2 ≤ 1,45·Iz (${DIM_CLAUSE.overload}); Iz = n·Iz0·kθ·kg (${DIM_CLAUSE.iz}); I2: ${DIM_CLAUSE.i2}`],
-    [tOut('Ölçüt 2 — kısa devre ısıl'), tOut('I²t ≤ k²·(n·S)² ({thermal}); k: {k}; t ≥ 0,1 s: I²t = Ik²·t (TCC en geç açma), t < 0,1 s: cihaz I²t verisi (yoksa DENETLENEMEDİ)', { thermal: DIM_CLAUSE.thermal, k: DIM_CLAUSE.k })],
+    [tOut('Ölçüt 2 — kısa devre ısıl'), tOut('I²t ≤ k²·(n·S)² ({thermal}); k: {k}; t ≥ 0,1 s: I²t = Ik²·t (TCC en geç açma), t < 0,1 s: cihaz I²t verisi (yoksa KONTROL EDİLEMEDİ)', { thermal: DIM_CLAUSE.thermal, k: DIM_CLAUSE.k })],
     [tOut('Ölçüt 3 — otomatik kesme'), tOut('Ik1 min ≥ Ia(t), t: {table411} (son devre: {v}), dağıtım TN 5 s / TT 1 s; KAK: Zs·IΔn ≤ U0, TT RA·IΔn ≤ 50 V', { table411: PROT_CLAUSE.table411, v: DISCONNECT_TIMES.map((r) => `U0 ≤ ${r.maxU0 === Infinity ? '∞' : r.maxU0} V TN ${nf(r.TN)} / TT ${nf(r.TT)} s`).join('; ') })],
     ['Ik1 min', 'Ik1 = cmin·U0/(Zb + Zkablo), Zb = cmin·U0/Ik1min,bara; Zkablo = c·L/(k·n)·(1/S + 1/S_PE), c = 1,2 (PVC) / 1,28 (XLPE)'],
     [tOut('Ölçüt 4 — gerilim düşümü'), tOut('%e = 100·c·I·(R cosφ + X sinφ)/U; sınırlar: {v}', { v: NORM_PROFILES[st.dim.normProfile] })],
@@ -329,10 +331,10 @@ registerReportSection((D, ctx = {}) => {
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],
     R.rows.map((r) => {
       const c = r.criteria, iz = c.c1.iz;
-      const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: 'D', na: '—' }[s] || s);
+      const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: '?', na: '—' }[s] || s);
       return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
     }), { pt: 7 });
-  D.para(tOut('U: uygun, Y: yetersiz, D: denetlenemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
+  D.para(tOut('U: uygun, Y: yetersiz, ?: kontrol edilemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
   // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)
   const det = R.rows.filter((r) => r.changed || !r.ok);
   for (const r of det) {
@@ -342,7 +344,7 @@ registerReportSection((D, ctx = {}) => {
     if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));
   }
   const unk = R.rows.filter((r) => r.ok && r.status === 'unchecked');
-  if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
+  if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: kontrol edilemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
     D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.upOut ?? s.up, s.downOut ?? s.down, s.textOut ?? toOut(s.text)]), { pt: 6.8 });

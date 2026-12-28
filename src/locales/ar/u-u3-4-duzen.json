@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "الاستمرارية = {v}",
   "Yumuşak": "ناعمة",
   "İki ayrı nesne seçin": "حدِّد كائنين مختلفين",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "لا يمكن إنشاء زاوية بين خط متعدد مغلق وكائن منفصل (إذا كان وضع القص «No trim» فيُضاف القوس أو الشطف فقط)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "لا يمكن إنشاء زاوية بين خط متعدد مغلق وكائن منفصل (إذا كان وضع القص «No trim» فيُضاف القوس أو الشطف فقط)",
   "Çizgiler aynı doğru üzerinde": "الخطان على استقامة واحدة",
   "Pah yalnız doğru parçalar arasında yapılır": "لا يُنشأ الشطف إلا بين القطع المستقيمة",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "حدِّد خطًا أو قوسًا أو دائرة أو قطعًا ناقصًا أو منحنى (Spline) أو خطًا متعددًا",

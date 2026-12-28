@@ -13,7 +13,7 @@
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "구역 전력 {a} W가 도면의 조명기구와 일치하지 않습니다(현재 {b} W) — LENI 창에서 구역을 다시 생성하십시오",
   "Aydınlatma sonuçlarının güncelliği": "조명 결과의 최신 여부",
   "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "조명기구, 유형, 방 또는 보수율 변경 후 다시 계산하지 않은 조명 결과와 평면도의 요약 문자",
-  "Bayat aydınlatma sonucu": "오래된 조명 결과",
+  "Güncel olmayan aydınlatma sonucu": "오래된 조명 결과",
   "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: 오래됨, {why}; 도면의 문자와 저장된 결과가 이전 값입니다",
   "{cmd} ile yeniden hesaplayın": "{cmd}(으)로 다시 계산하십시오",
   "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "이 경계의 기존 배치를 갱신했습니다: {name}{kept} — \"도면에 배치\"를 누르면 이전 모듈이 교체됩니다",

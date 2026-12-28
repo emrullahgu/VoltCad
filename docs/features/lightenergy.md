@@ -7,7 +7,7 @@ Dalga 2d, birim L11. Aydınlatma hesabının enerji tarafını ve elektrik tasar
 - **Sahne / kontrol grubu bağı:** SAHNE çalışmalarından bölge, kontrol grubu başına anma gücü ve sahne kullanım programı,
 - **Elektrik bağı:** armatür gücünden devre bağlı yükü (GUC özniteliği), LED sürücü ani akımına göre MCB başına sürücü sayısı ve kural bulguları.
 
-Saf mantık `src/light/energy.js`, arayüz `src/ext/lightenergy.js`, varsayılanlar `src/rules/en15193-defaults.json` ve `src/rules/lpd-limits.json`. Testler: `tests/lightenergy.test.js`, `tests/lightenergy-ext.test.js`.
+<!-- geliştirici -->Saf mantık `src/light/energy.js`, arayüz `src/ext/lightenergy.js`, varsayılanlar `src/rules/en15193-defaults.json` ve `src/rules/lpd-limits.json`.<!-- /geliştirici --> Testler: `tests/lightenergy.test.js`, `tests/lightenergy-ext.test.js`.
 
 > **Uyarı.** Standart metinleri telifli olduğu için aktarılmamıştır. Bağıntılar yaygın yayımlanmış özetlerden yeniden türetilmiştir. Madde numaraları ve sayısal varsayılanlar **doğrulanmalıdır**. JSON tablolarında her bölümde `kullanici_dogruladi: false` bulunur. VoltCAD hiçbir LPD sınır değeri dağıtmaz. Üretici sürücü verisi kullanıcı tarafından girilir. Örnek sürücü ve örnek darbe tablosu **kurgusaldır**.
 
@@ -16,15 +16,15 @@ Saf mantık `src/light/energy.js`, arayüz `src/ext/lightenergy.js`, varsayılan
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `LENI` | `AYDENERJI`, `AYDINLATMAENERJISI`, `LIGHTENERGY` | Bölgeler, armatür tipi güçleri ve sürücüleri, LED sürücü kütüphanesi, ani akım ayarları ve JSON tablolarının bulunduğu diyaloğu açar. "LENI hesapla" düğmesi sonucu gösterir. |
-| `AYDGUCYAZ` | `ARMATURGUCYAZ`, `ARMATÜRGÜÇYAZ`, `LUMPOWERWRITE` | Armatür gücünü aydınlatma sembollerinin `GUC` özniteliğine yazar. Seçim varsa yalnız seçimdekilere, yoksa tüm çizime uygulanır. Tek geri alma adımıdır. Ardından pano cetveli "çizimden güncelle" ile devre gücünü alır. |
+| `AYDGUCYAZ` | `ARMATURGUCYAZ`, `ARMATÜRGÜÇYAZ`, `LUMPOWERWRITE` | Armatür gücünü aydınlatma sembollerinin `GUC` özniteliğine yazar. Seçim varsa yalnız seçimdekilere, yoksa tüm çizime uygulanır. Cetvelde çizimle aynı olan devre gücü de aynı adımda güncellenir; elle yazılmış güç değişmez. Tek geri alma adımıdır. |
 | `SURUCUDENETIM` | `SÜRÜCÜDENETİM`, `ANIAKIM`, `INRUSHCHECK` | Aydınlatma devrelerinin bağlı yükünü ve sürücü ani akımını tablo olarak gösterir. Bulgular MESAJLAR paletinde `aydinlatma-enerji` paketinde de listelenir. |
 | `LPD` | `GUCYOGUNLUGU`, `GÜÇYOĞUNLUĞU`, `LPDLIST` | Kaydedilmiş FOTOMETRİ sonuçlarının LPD listesini açar. |
 
 Menü: Elektrik → Aydınlatma → "Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…" (şeritte Aydınlatma → Enerji ve rapor).
 
-## Veri modeli ve kalıcılık
+## Veriler ve saklama
 
-Proje verisi `extData('lightenergy')` içinde, `.vcad` dosyasında saklanır:
+Proje verisi `.vcad` dosyasında saklanır:
 
 ```
 { v: 1,
@@ -38,10 +38,14 @@ Proje verisi `extData('lightenergy')` içinde, `.vcad` dosyasında saklanır:
   results: [LPD sonucu], tol: 0.05 }
 ```
 
+<!-- geliştirici -->
 - **Bölge:** `{id, name, A [m²], Pn [W], profile (bina tipi), tD?, tN? [h/a], control (FOC seçeneği), FA?, FO?, daylight (FD,C seçeneği), FDS?, AD? [m²], FD?, fc ('yok'|'yaklasik'|'dogrusal'|'elle'), MF?, FC?, parasitic ('yok'|'guc'|'varsayilan'), Ppc?, Pem? [W], te? [h], study?, groups?: [{id, name, P, n}], schedule?: [{scene, h}]}`.
+<!-- /geliştirici -->
+<!-- geliştirici -->
 - **Sürücü:** `{id, name, Ipeak [A], tw [µs], P [W], Iin? [A], standby? [W], maxPerMcb?: {"B16": n, "C10": n}}`. Üretici "MCB başına en çok sürücü" tablosu varsa tahmin yerine o kullanılır.
+<!-- /geliştirici -->
 - **Armatürdeki sürücü:** `SURUCU` özniteliği (`"ID"` ya da `"ID*2"`; `"ID×2"` ve iki yanı boşluklu `"ID x 2"` da kabul edilir). Boşluksuz `x` çarpan sayılmaz, bu yüzden `"LCA-1X36"` gibi kimlikler bölünmez. Kimlikler yerel ayardan bağımsız büyük harfe çevrilir ve `İ` düz `I` sayılır (JSON'daki `drv-i1` ile öznitelikteki `DRV-I1` eşleşir). Tipe atanmış sürücüden önce gelir. Öznitelik olduğu için DWG/DXF ile taşınır.
-- **Armatür gücü** `GUC` özniteliğine yazılır (DWG/DXF ile taşınır). Dizi eklemesinde GUC = toplam / (satır × sütun) olarak yazılır. Bu, `electrical.js` `collectCircuits` çarpanıyla tutarlıdır.
+- **Armatür gücü** `GUC` özniteliğine yazılır (DWG/DXF ile taşınır). Dizi eklemesinde GUC = toplam / (satır × sütun) olarak yazılır. <!-- geliştirici -->Bu, `electrical.js` `collectCircuits` çarpanıyla tutarlıdır.<!-- /geliştirici -->
 
 Armatür tipi, FOTOMETRİ ile aynı kurallarla çözülür: ARMATURTIPI, `ARMATUR_TIPI` özniteliği, blok eşlemesi, varsayılan tip. Armatürün devresi bağlantı grafiğinden (`netgraph.js`) alınır, yoksa PANO / DEVRE özniteliklerinden okunur. Bu, SAHNE kontrol gruplarıyla aynı kuraldır.
 
@@ -52,7 +56,7 @@ Armatür tipi, FOTOMETRİ ile aynı kurallarla çözülür: ARMATURTIPI, `ARMATU
 - LPD = ΣP / A [W/m²]
 - Normalize LPD = ΣP / (A · Ē / 100) [W/(m²·100 lx)]
 
-ΣP, sonuçtaki armatürlerin tip güçleri toplamıdır. A, hesap alanıdır. Ē, hesap ızgarasının ortalama aydınlık düzeyidir (FOTOMETRİ'de yalnız doğrudan bileşen, gerçek Ē'nin altında kalır). Sonuç, FOTOMETRİ "Hesapla" sırasında `registerLightResultHook` ile alınır ve proje verisine kaydedilir; bildirimde gösterilir.
+ΣP, sonuçtaki armatürlerin tip güçleri toplamıdır. A, hesap alanıdır. Ē, hesap ızgarasının ortalama aydınlık düzeyidir (FOTOMETRİ'de yalnız doğrudan bileşen, gerçek Ē'nin altında kalır). Sonuç, FOTOMETRİ "Hesapla" sırasında <!-- geliştirici -->`registerLightResultHook` ile <!-- /geliştirici -->alınır ve proje verisine kaydedilir; bildirimde gösterilir.
 
 Sınırlar `lpd-limits.json` → `profiller` (`lpd_max`, `lpdn_max`) içindedir. Gömülü tablo **boştur**. `ornek` bölümü yalnız biçimi gösterir: değerleri kurgusaldır ve denetimde **hiç kullanılmaz**. Kullanıcı, doğruladığı değerleri LENI diyaloğunda "LPD sınır tablosu yükle" ile yükler ve profil seçer.
 
@@ -73,7 +77,7 @@ Kabul testi: FD = FO = FC = 1 ise W_L = Pn · (tD + tN) / 1000 (`tests/lightener
   - 0,9 ≤ FA ≤ 1 → FO = (7 − 10·FOC)·(FA − 1)
 
   Bağıntı uç noktalarda süreklidir (testle sabitlenmiştir). FA yoksa FO = FOC alınır (basitleştirme). FO bölgede doğrudan da girilebilir.
-- **FD (gün ışığı):** basit yaklaşımda FD = 1 − FD,S · FD,C · (A_D / A). FD,S bölgede kullanıcı tarafından girilir. A_D girilmemişse gün ışığı tasarrufu sayılmaz (güvenli taraf; uyarı yazılır). FD,C kontrol tipine göre **örnek** değerdir. FD doğrudan da girilebilir. Ayrıntılı FD yöntemi (pencere, DF sınıfı, enlem) Dalga 2f gün ışığı birimine bırakılmıştır.
+- **FD (gün ışığı):** basit yaklaşımda FD = 1 − FD,S · FD,C · (A_D / A). FD,S bölgede kullanıcı tarafından girilir. A_D girilmemişse gün ışığı tasarrufu sayılmaz (güvenli taraf; uyarı yazılır). FD,C kontrol tipine göre **örnek** değerdir. FD doğrudan da girilebilir. Ayrıntılı FD yöntemi (pencere, DF sınıfı, enlem) yoktur; FD elle girilir.
 - **FC (sabit aydınlık düzeyi kontrolü):** kontrol yoksa 1. Seçenekler:
   - yaklaşık: FC ≈ (1 + MF)/2,
   - doğrusal: FC = MF·ln(1/MF)/(1 − MF) (`maintenance.js fcLinear`; MF bakım çevriminde doğrusal düşer kabulü),
@@ -88,14 +92,14 @@ Kabul testi: FD = FO = FC = 1 ise W_L = Pn · (tD + tN) / 1000 (`tests/lightener
 
 - A = hesap alanı,
 - Pn = alandaki armatürlerin tip güçleri toplamı,
-- kontrol grubu başına anma gücü P_g. Grup kimliği `controlGroupOf` ile belirlenir: elle grup ya da devre.
+- kontrol grubu başına anma gücü P_g. Grup, elle verilen gruptur; yoksa devredir.
 
 Bölgeye sahne programı ("Sahne adı=saat; …") girilirse LENI basit yöntem yerine şöyle hesaplanır:
 
 - W_L = FC · Σ_s h_s · Σ_g P_g · p(k_s,g) / 1000
 - p(k) = p0 + (1 − p0)·k (k > 0), p(0) = 0
 
-k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir. Çalışmanın armatürleri bölge kaydından sonra değişmişse sonuç ve rapor, eski güçle hesaplandığını uyarı olarak yazar.
+k_s,g, sahnedeki grup karartma düzeyidir (ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir. Çalışmanın armatürleri bölge kaydından sonra değişmişse sonuç ve rapor, eski güçle hesaplandığını uyarı olarak yazar.
 
 ### Elektrik bağı: devre bağlı yükü
 
@@ -103,7 +107,10 @@ k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p
 - Devre başına Σ armatür gücü ile Σ GUC öznitelikleri karşılaştırılır.
   - GUC boşsa `AYD.GUCYOK` (uyarı) verilir.
   - Fark toleransı (varsayılan %5) aşarsa `AYD.GUC` (uyarı) verilir.
-  - Düzeltme komutu `AYDGUCYAZ`'dır.
+  - Düzeltme komutu `AYDGUCYAZ`'dır: sembol gücünü (GUC) ve cetvelde çizimle aynı olan devre gücünü tek geri alma adımında yazar. Cetvelde elle yazılmış güç değişmez, devrenin adı bildirilir.
+- **Armatür değişince:** tipi açıkça atanmış armatürün (ARMATURTIPI, öznitelik ya da sembol → tip eşlemesi) gücü sembolündeki güçten farklıysa PANO devreyi iki güçle birlikte yazar
+  ("armatürlerin gücü 40 W, sembollerde 72 W") ve genel sonuç "kontrol edilemedi" olur. **Armatür gücüyle güncelle** düğmesi PANO'da o panonun, MESAJLAR'da seçili bulgunun devresini günceller. PANO, `AYD.GUC` ile aynı toleransı (varsayılan %5) kullanır: devrenin toplam farkı bunu aşmıyorsa bildirilmez; GUC boşsa hep bildirilir.
+  Projenin varsayılan fotometri tipi bu karşılaştırmaya girmez. Fotometri dosyası olmayan armatürde yeni güç bilinmez; BLOCKREPLACE bu durumda eski gücün korunduğunu bildirir.
 
 ### Elektrik bağı: LED sürücü ani akımı → MCB başına sürücü
 
@@ -118,9 +125,9 @@ k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p
   - Darbe süresi olarak en uzun darbe alınır (en küçük k).
   - Oran = ΣÎ / Î_açma.
   - Tek tip sürücülü devrede en çok sürücü sayısı n_max = ⌊Î_açma / Ipeak⌋ olur.
-  - Üretici "MCB başına en çok sürücü" tablosu (`maxPerMcb`, ör. `{"B16": 20}`) varsa tahmin yerine o kullanılır. Karışık devrede kullanım oranları toplanır.
+  - Üretici "MCB başına en çok sürücü" tablosu (ör. `{"B16": 20}`) varsa tahmin yerine o kullanılır. Karışık devrede kullanım oranları toplanır.
   - Sürekli akım da denetlenir: Σ Iin ≤ In, Iin = P / (U · λ). Varsayılanlar U = 230 V, λ = 0,95.
-- MCB eğrisi ve anma akımı pano cetvelinden okunur (`computeProject` → `InUsed`, `curve`).
+- MCB eğrisi ve anma akımı pano cetvelinden okunur.
 
 Bulgular (`aydinlatma-enerji` kural paketi, kapsam `project`):
 
@@ -129,10 +136,10 @@ Bulgular (`aydinlatma-enerji` kural paketi, kapsam `project`):
 | `AYD.ANIAKIM` | uyarı (temkinli tahmin) / **hata** (üretici tablosu ya da kullanıcı darbe tablosu) | ΣÎ > Î_açma ya da n > n_max (üretici) |
 | `AYD.ANIAKIMSINIR` | uyarı | oran > uyarı eşiği (varsayılan 0,9) |
 | `AYD.SUREKLI` | uyarı | Σ Iin > In |
-| `AYD.MCB` | denetlenmedi | devrede sürücü var, MCB bilinmiyor ya da sürücü verisi bu MCB için yetersiz |
+| `AYD.MCB` | kontrol edilemedi | devrede sürücü var, MCB bilinmiyor ya da sürücü verisi bu MCB için yetersiz |
 | `AYD.SURUCUTANIMSIZ` | uyarı | kütüphanede olmayan sürücü kimliği |
 | `AYD.SURUCUVERI` | bilgi | bazı armatürlerin sürücü verisi yok (kısmi değerlendirme) |
-| `AYD.GUCYOK` / `AYD.GUC` | uyarı | GUC boş / armatür gücüyle uyuşmuyor (`fixCmd: AYDGUCYAZ`) |
+| `AYD.GUCYOK` / `AYD.GUC` | uyarı | GUC boş / armatür gücüyle uyuşmuyor (düzeltme: `AYDGUCYAZ`) |
 | `AYD.GUCBILINMIYOR` | bilgi | armatür gücü bilinmiyor |
 | `AYD.DEVRESIZ` | bilgi | devresiz armatür |
 | `AYD.LPD` | uyarı | seçili kullanıcı LPD profili aşıldı |

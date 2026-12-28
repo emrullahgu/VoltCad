@@ -40,7 +40,7 @@ export function defaultVersionName(metas = []) {
 
 /**
  * Anlık görüntüyü kaydeder. native: document.toNative(...) çıktısı (docKey yoksa native.uid kullanılır).
- * meta: {name, desc, user, fileName, docKey, journalSeq, now, compress}
+ * meta: {name, desc, user, fileName, docKey, journalSeq, now, compress, approved: onaylayanın adı (boşsa onaysız)}
  * Dönüş: üst veri
  */
 export async function saveVersion(store, native, meta = {}) {
@@ -55,6 +55,7 @@ export async function saveVersion(store, native, meta = {}) {
     fileName: meta.fileName || '', count: (native.entities || []).length, layers: (native.layers || []).length,
     blocks: (native.blocks || []).length, layouts: (native.layouts || []).length,
     enc: rec.enc, bytes: storedBytes(rec), raw: json.length, journalSeq: meta.journalSeq ?? null,
+    ...(meta.approved ? { approved: { by: String(meta.approved).slice(0, 120), t: now } } : {}),
   };
   await store.put('versions', 'd/' + id, { enc: rec.enc, data: rec.data });
   await store.put('versions', 'm/' + id, m);
@@ -96,7 +97,38 @@ export async function loadVersion(store, id) {
   return migrateVcad(o);
 }
 
+/** Onaylı sürüm silinmez ve adı değişmez: önce onayı açıkça kaldırılır (setApproval) */
+function guardApproved(m) {
+  if (m?.approved) throw new Error(t('"{name}" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde "Onayı kaldır" düğmesine basın.', { name: m.name }));
+}
+/** Sürümü onaylar (by: onaylayan) ya da onayını kaldırır (by: null) */
+export async function setApproval(store, id, by, now = Date.now()) {
+  const m = await getVersionMeta(store, id);
+  if (!m) throw new Error(t('Sürüm bulunamadı'));
+  const s = String(by ?? '').trim();
+  if (by != null && !s) throw new Error(t('Onaylayanın adı boş olamaz'));
+  if (s) m.approved = { by: s.slice(0, 120), t: now }; else delete m.approved;
+  await store.put('versions', 'm/' + id, m);
+  return m;
+}
+/** Dışa aktarılan .vcad'in taşıdığı sürüm bilgisi (docExt.version) */
+export const versionStamp = (m) => ({ id: m.id, name: m.name, desc: m.desc || '', user: m.user || '', t: m.t, fileName: m.fileName || '', approved: m.approved || null });
+/** Ad kullanılıyorsa "ad (2)", "ad (3)"… */
+export function freeVersionName(metas, name) {
+  const low = (s) => String(s).toLocaleLowerCase('tr'), taken = new Set(metas.map((m) => low(m.name)));
+  let out = name;
+  for (let i = 2; taken.has(low(out)); i++) out = `${name} (${i})`;
+  return out;
+}
+
+/** Onaylı sürümün adı başka sürüme verilmez: iki sürümden hangisinin onaylı olduğu adından anlaşılamazdı. metas: çizimin sürümleri; id: adı değişen sürüm */
+export function guardApprovedName(metas, name, id = null) {
+  const m = (metas || []).find((x) => x.approved && x.id !== id && freeVersionName([x], name) !== name);
+  if (m) throw new Error(`${t('"{name}" adlı sürüm zaten var', { name: m.name })}. ${t('Onaylı: {by}', { by: m.approved.by })}. ${t('Eski sürüm değişmez; yenisine başka bir ad verin.')}`);
+}
+
 export async function deleteVersion(store, id) {
+  guardApproved(await getVersionMeta(store, id));
   await store.del('versions', 'd/' + id);
   await store.del('versions', 'm/' + id);
 }
@@ -104,15 +136,16 @@ export async function deleteVersion(store, id) {
 export async function renameVersion(store, id, name, desc) {
   const m = await getVersionMeta(store, id);
   if (!m) throw new Error(t('Sürüm bulunamadı'));
+  guardApproved(m);
   m.name = checkVersionName(name);
   if (desc != null) m.desc = String(desc).slice(0, 2000);
   await store.put('versions', 'm/' + id, m);
   return m;
 }
 
-/** Belgeye ait tüm sürümleri siler; silinen sayısı */
+/** Belgeye ait onaysız sürümleri siler; silinen sayısı */
 export async function clearVersions(store, docKey) {
-  const list = await listVersions(store, docKey);
+  const list = (await listVersions(store, docKey)).filter((m) => !m.approved);
   for (const m of list) await deleteVersion(store, m.id);
   return list.length;
 }
@@ -124,7 +157,7 @@ const vcadLayer = (L) => ({ off: false, frozen: false, locked: false, ...L });
 /**
  * Geçerli belgeyi (model alanı) anlık görüntüye döndüren İşlem API işlemleri.
  * Kapsam: model alanı nesneleri (UID eşlemesi), katmanlar, bloklar, LTSCALE / INSUNITS / PSLTSCALE, çizim sırası.
- * Kapsam dışı (bilgi olarak döner): paftalar, kısıtlamalar, gruplar, çizgi tipi / yazı stili tanımları, pano projesi.
+ * Paftalar, kısıtlamalar, gruplar, stil tanımları, saklanan veriler ve pano projesi: src/versionrest.js.
  * Dönüş: {ops, stats: {add, mod, del, layers, blocks, vars, order}}
  */
 export function diffToOps(doc, native) {
@@ -182,14 +215,4 @@ export function diffSets(doc, native) {
     else { removed.delete(e.uid); if (!same(e, s)) changed.add(e.uid); }
   }
   return { added, changed, removed }; // removed: sürümde olup şimdi olmayanlar
-}
-
-/** Kapsam dışı kalan, sürümle farklı bölümler (kullanıcıya bilgi) */
-export function outOfScope(doc, native) {
-  const out = [];
-  const nl = (native.layouts || []).length, cl = (doc.layouts || []).length;
-  if (nl || cl) out.push(t('paftalar'));
-  if ((native.constraints || []).length || (doc.constraints || []).length) out.push(t('kısıtlamalar'));
-  if ((native.groups || []).length || doc.groups?.size) out.push(t('gruplar'));
-  return out;
 }

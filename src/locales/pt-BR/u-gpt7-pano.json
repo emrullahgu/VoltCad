@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "um modo de operação que muda o estado de um disjuntor bloqueado não entrou no cálculo ({list}): corrija o modo na janela ISLETMEMODU ou o bloqueio na janela AGMODELI",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "Corrija o modo de operação ou o bloqueio do disjuntor",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "Os registros que também envolvem outro quadro não foram alterados; para trazê-los, marque também o quadro entre parênteses: {list}"
+}

@@ -83,6 +83,6 @@ geliyor, kapalı katmanın rengi bozuluyordu. Bu alanlar artık doğrudan dosya 
 
 ## Doğrulama
 
-`tests/u2-10a-uyum.test.js`, `tests/u2-10a-dwg.test.js` ve `tests/u2-10a-inceleme.test.js`. Pencere katmanı, sıra tablosu, adlı sayfa ayarı ve dinamik blok sınamaları
+<!-- geliştirici -->`tests/u2-10a-uyum.test.js`, `tests/u2-10a-dwg.test.js` ve `tests/u2-10a-inceleme.test.js`.<!-- /geliştirici --> Pencere katmanı, sıra tablosu, adlı sayfa ayarı ve dinamik blok sınamaları
 **sentetik** dosyayla yapıldı; depodaki örnek çizimlerde bu yapılar yok (yalnız pafta sayfa ayarları ve katman sözlükleri var). Yazılan
 DWG dosyaları LibreDWG ile geri okundu. Sonuçlar AutoCAD'de açılarak denenmedi.

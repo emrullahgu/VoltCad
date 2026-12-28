@@ -21,7 +21,7 @@
     "one": "{n} objet n'a pas pu être mesuré ou est introuvable dans le dessin et n'est pas compris dans le total. Écrire quand même la quantité {qty} ?",
     "other": "{n} objets n'ont pas pu être mesurés ou sont introuvables dans le dessin et ne sont pas compris dans le total. Écrire quand même la quantité {qty} ?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} cote n'a pas pu être vérifiée : la norme ne définit aucun style de cote",
     "other": "{n} cotes n'ont pas pu être vérifiées : la norme ne définit aucun style de cote"
   },

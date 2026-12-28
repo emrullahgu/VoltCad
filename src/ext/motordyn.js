@@ -16,13 +16,14 @@ import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import {
-  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
+  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, endPct, endPctRange, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
 } from '../net/motordyn.js';
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { ayarYaz } from '../karar.js';
+import { toOut, pctOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
@@ -196,12 +197,12 @@ export const PACK = {
   rules: [
     { code: 'MD.KALKIS', scope: 'project', severity: 'error', title: t('Motor kalkışı tamamlanamıyor (durma / dönmeme / yakınsamama)'), clause: 'J·dω/dt = Tm − TL', fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.KALKIS'], 'D') },
     { code: 'MD.SURE', scope: 'project', severity: 'warning', title: t('Hızlanma süresi (kilitli rotor ısıl süresi / statik tst)'), clause: t('üretici verisi'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.SURE'], 'D') },
-    { code: 'MD.EKSIK', scope: 'project', severity: 'unchecked', title: t('Dinamik kalkış denetlenemedi: dal ya da yük verisi eksik'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.EKSIK'], 'D') },
+    { code: 'MD.EKSIK', scope: 'project', severity: 'unchecked', title: t('Dinamik kalkış kontrol edilemedi: dal ya da yük verisi eksik'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.EKSIK'], 'D') },
     { code: 'MD.VERI', scope: 'project', severity: 'info', title: t('Dinamik kalkış verisi kabulleri'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.VERI'], 'D') },
     { code: 'FLK.PST', scope: 'project', severity: 'warning', title: t('Kısa süreli flicker şiddeti Pst'), clause: t('IEC 61000-3-3 (analitik yöntem); IEC TR 61000-3-7'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.PST'], 'F') },
     { code: 'FLK.PLT', scope: 'project', severity: 'warning', title: t('Uzun süreli flicker şiddeti Plt'), clause: 'IEC 61000-3-3; IEC TR 61000-3-7', fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.PLT'], 'F') },
     { code: 'FLK.D', scope: 'project', severity: 'warning', title: t('Gerilim değişimi dmax / dc / Tmax'), clause: t('IEC 61000-3-3 (≤ 16 A sınırları; tesiste kullanıcı eşiği)'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.D'], 'F') },
-    { code: 'FLK.EKSIK', scope: 'project', severity: 'unchecked', title: t('Flicker sınırları denetlenemedi: veri eksik'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.EKSIK'], 'F') },
+    { code: 'FLK.EKSIK', scope: 'project', severity: 'unchecked', title: t('Flicker sınırları kontrol edilemedi: veri eksik'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.EKSIK'], 'F') },
   ],
 };
 if (!getPack(PACK.id)) registerPack(PACK);
@@ -249,7 +250,7 @@ export function renderDyn(el) {
   const st = mdState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); renderDyn(el); refreshRules(); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (e.target.value === '') delete o[k]; else o[k] = +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeMdSettings, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label, def = false) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: o[k] == null ? def : !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
@@ -333,7 +334,7 @@ export function renderFlicker(el) {
   const st = flkState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); renderFlicker(el); refreshRules(); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (e.target.value === '') delete o[k]; else o[k] = +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:60px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeFlkSettings, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = /^\d+$/.test(v) && k === 'alpha' ? +v : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
@@ -406,10 +407,10 @@ export function mdReport(Dd, D) {
   Dd.kv([
     [tOut('İşletme modu'), D.mode?.name || tOut('normal')],
     [tOut('Yöntem'), tOut('J·dω/dt = Tm(s, U) − TL(ω), RK4 (dt = {dt} s); ağ her adımda yük akışıyla çözülür', { dt: rf(st.dt, 4) })],
-    [tOut('Hızlanma süresi'), tOut('%{pct} ns hızına ulaşma anı', { pct: rf(st.endFrac * 100, 0) })],
+    [tOut('Hızlanma süresi'), tOut('%{pct} ns hızına ulaşma anı', { pct: endPctRange(D, (x) => rf(x, 0)) })],
   ], 8.5, 40);
-  if (D.results.length) Dd.table([{ t: tOut('Motor'), w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
-    D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });
+  if (D.results.length) Dd.table([{ t: tOut('Motor'), w: 25 }, { t: tOut('Yöntem'), w: 17 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 16, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
+    D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), r.sim.tAcc == null ? '—' : `${rf(r.sim.tAcc, 2)} (${pctOut(rf(endPct(r), 0))} ns)`, rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });
   for (const i of D.issues.filter((x) => x.severity !== 'info')) Dd.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [MD_REFS.eq, MD_REFS.slr, MD_REFS.guide, MD_REFS.rk4].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

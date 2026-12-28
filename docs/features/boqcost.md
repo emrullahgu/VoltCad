@@ -64,25 +64,33 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
   - Sekme kapalıyken hesap yapılmaz.
 
 ## Miktarlar (`costQuantities`)
-METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanılır. Ek olarak her kalemin pano dağılımı (`byPanel`) tutulur. Testte METRAJ toplamlarıyla birebir karşılaştırılır.
+METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanılır. Ek olarak her kalemin pano dağılımı (`byPanel`) tutulur. 
 Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırda kalır ve ayrı eşlenir.
 - **Lejant:** Adı ya da katmanı LEJANT / LEGEND olan, sembolleri kadar açıklama yazısı taşıyan sembol listesi bloğu malzeme ve armatür sayılmaz; adı notta yazılır (`src/diagsym.js` `isLegend`, aydınlatma hesapları da bunu kullanır). Yazısız ya da devreye atanmış sembol taşıyan blok sayılır.
+- Lejant katmanında blok yapılmadan duran, devresi olmayan semboller sayılır ama notta adıyla yazılır; sembol listesinin parçasıysa düşülmelidir.
 - **Kablolar**:
   - Devre kablosu: cetveldeki `L` değeri devrenin panosuna yazılır.
   - Pano besleme kablosu: beslenen panoya yazılır.
-  - Kablo adı `normCable` ile normalleştirilir (`3X2.5` → `3x2,5`).
+  - Kablo adı tek yazıma çevrilir (`3X2.5` → `3x2,5`).
 - **Şalt**:
   - Her devre için MCB (eğri, `In`, 1P/3P).
   - İşaretli devrede KAK (IΔn, tip, 2P/4P). Katalogdan RCBO atanmış devre tek kalemdir; ayrıca sigorta ve KAK yazılmaz (METRAJ ve şartname de böyle).
   - Pano ana şalteri ve pano girişi KAK'ı.
 - **Pano**: her pano için bir "Dağıtım panosu". Plandaki tali / ana pano sembolü, `PANO` adı cetveldeki bir panoysa ayrıca sayılmaz; adet notta yazılır. Aynı adı taşıyan ikinci sembol sembol satırında görünür.
 - **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.
+- **Kaynak cihazları**: pano kaynağındaki trafo ile ağ modelindeki (AGMODELI) ek trafo, jeneratör, KGK, FV evirici ve depolama eviricisi tür ve güce göre sayılır ("Transformatör 1600 kVA", 2 adet). Gücü girilmemiş cihaz "?" ile yazılır.
+- **Kuplaj şalterleri** ağ modelinden adet olarak "Şalt" grubuna girer. Anma akımı modelde olmadığından kalem adında yazılır ve fiyatı siz verirsiniz. Ek kaynakların giriş şalterleri sayılmaz, not olarak söylenir.
+  - Birim fiyat verilmez; öbür fiyatsız kalemler gibi listeden eşlenir. İşveren ya da dağıtım şirketi sağlıyorsa kalemi hariç tutun.
+  - Plandaki trafo (`VC_TRAFO`) ve evirici (`VC_FV_EVIRICI`) sembolleri modeldeki adede kadar ayrıca sayılmaz; fazlası sembol satırında kalır. Elle eklenmiş "Trafo…" gibi bir kalem varsa çift sayım uyarısı yazılır.
+  - Önceki sürümde trafo ya da evirici sembolünün satırına verdiğiniz fiyat, fire ve "Hariç tut" seçimi yeni kalemde geçerli kalır; yeni kalemde değiştirebilirsiniz.
+  - OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı değildir: sayılmaz, notta "DİKKAT" ile yazılır, ek kalem olarak elle eklenir.
+  - Eski sürümle dondurulmuş sözleşme keşfinde bu kalemler yoktur; metraj farkında "Eklendi" görünürler.
 - **Semboller / bloklar**:
-  - Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).
+  - <!-- geliştirici -->Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).<!-- /geliştirici -->
   - MINSERT `sütun × satır` sayılır.
   - Anonim bloklar ve sayım tabloları sayılmaz.
   - Pano penceresinden çizime yerleştirilen tek hat şemasının sigorta ve KAK sembolleri sayılmaz: bu cihazlar pano cetvelinden sayılır. METRAJ ve Maliyet sekmesi sayılmayan sembol adedini notta yazar (`src/diagsym.js`). Aynı not maliyetin CSV, XLSX, PDF ve Word çıktısında da vardır.
-  - Şema sembolü `_sema` işaretini taşır; işaret `.vcad` ve DXF'te saklanır, kopyalanan şemada da kalır. Şemadan tek başına plana kopyalanan sembol çizgiye bağlı olmadığından malzeme sayılır.
+  - Şema sembolü ayrı işaretlenir (`_sema`); işaret `.vcad` ve DXF'te saklanır, kopyalanan şemada da kalır. Şemadan tek başına plana kopyalanan sembol çizgiye bağlı olmadığından malzeme sayılır.
   - İşaretsiz eski çizimde şema katmanından (`E-TEK-HAT`), bağlı çizgilerden ve etiketin tam yerinden tanınır. Emin olunamayan sembol sayılır ve notla bildirilir.
   - Hiçbir panoda devre yoksa (ör. pano verisi olmayan DXF) şema sembolleri sayılır ve notla bildirilir: cihazlar başka satırda yoktur.
   - İç içe bloklar ayara bağlıdır. Varsayılan kapalıdır; METRAJ gibi yalnız üst düzey eklemeler sayılır.
@@ -94,7 +102,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Kural eşleşen katmanlardaki model uzayı üst düzey LINE, ARC, LWPOLYLINE ve 2B POLYLINE nesnelerinin uzunluğu alınır (`qprops.js` `entLength`; yay ve şişkin kenarlar dahil). Uzunluk çizim biriminden metreye çevrilir (`calc.js` `unitToMeter`).
   - Varsayılan kurallar: `^E[-_].*(KANAL|TAVA|TRAY)` → "Kablo kanalı / tava", `^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)` → "Boru". Kalem adı `etiket — katman` olur.
   - Kurallar Türkçe karakterden ve büyük/küçük harften bağımsızdır. Varsayılan kurallar mimari tesisat katmanlarını almasın diye yalnız `E-` önekli katmanlara bakar.
-- **FV yerleşimi** ve **Yıldırımdan korunma**: `registerBoqSection` bölümlerinin METRAJ'daki kalemleri (modül, masa, ray, kelepçe, DC kablo, konnektör; çubuk, iletken, iniş). Bu bölümlerin saydığı bloklar sembol sayımına ayrıca girmez.
+- **FV yerleşimi** ve **Yıldırımdan korunma**: <!-- geliştirici -->`registerBoqSection` bölümlerinin <!-- /geliştirici -->METRAJ'daki kalemleri (modül, masa, ray, kelepçe, DC kablo, konnektör; çubuk, iletken, iniş). Bu bölümlerin saydığı bloklar sembol sayımına ayrıca girmez.
 - **Ek kalemler**: elle girilen miktarlar.
 - **Kalem anahtarı**: `kategori|kalem adı`. Eşleme bu anahtarla saklanır. Kalem adı değişirse (ör. kablo tipi değişti) eski eşleme yeni kaleme geçmez; yeni kalem "eşlenmedi" olarak görünür.
 
@@ -165,7 +173,8 @@ Her eşlenmiş kalem için:
 
 ## XLSX, PDF ve Word çıktıları (`src/costreport.js`)
 
-- XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür; önbellek değerleri `computeCost` ile aynıdır. Pano dağılımı kuruş dağıtımıyla (en büyük kalan) bulunduğu için değer olarak yazılır.
+- XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür. Pano toplamları da canlıdır: **Pano dağılımı** sayfası her kalemin tutarını miktar payıyla panolara böler, kuruş farkı kalemin bir panosunda kapanır. Miktar ya da fiyat değiştirilince pano toplamları da değişir.
+- Metraj uyarıları (geçersiz katman kuralı, tanımsız pano, birimsiz çizim) CSV, XLSX, PDF ve Word belgelerinde de yazılır. Metrajın bir bölümü alınamadıysa belge keşfin eksik olduğunu belirtir.
 - XLSX'te R sütunu fire payını hesaplar. Fireli tutardan kuruşa yuvarlanmış firesiz tutar çıkarılır. Kategori özeti ve ara toplam bu sütunu toplar.
 - PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz); toplama giren ama birimi uymayan ya da fiyatı başka listeden gelen kalemler "Denetlenecek kalemler" tablosunda.
 - Kalem ve kategori adları Türkçe saklanır (eşleme anahtarı), belgeye çıktı dilinde yazılır; "Ek kalemler" kullanıcı metnidir, çevrilmez.
@@ -185,12 +194,13 @@ Her eşlenmiş kalem için:
 
 Eşlenmiş kalem yoksa yalnız kısa bir not yazılır. Maliyet "uygunsuzluk" listesine bir şey eklemez.
 
-## Kalıcılık
-- Durum `project.ext.boqcost` içinde tutulur: fiyat listeleri (tüm pozlarıyla), eşlemeler (`{poz, list, waste?, auto?, skip?}`), ek kalemler, para birimi, KDV, kurlar, kategori fire oranları, miktar kaynakları ve görünüm.
-- Bu veri pano projesiyle birlikte `.vcad` dosyasına (`panels`) ve tarayıcı deposuna yazılır. Eski ya da elle bozulmuş veri `normalizeState` ile onarılır.
+## Nerede saklanır
+- Proje verisinde saklanır: fiyat listeleri (tüm pozlarıyla), eşlemeler, ek kalemler, para birimi, KDV, kurlar, kategori fire oranları, miktar kaynakları ve görünüm.
+- Bu veri pano projesiyle birlikte `.vcad` dosyasına (`panels`) ve tarayıcı deposuna yazılır. Eski ya da elle bozulmuş veri onarılır.
 - DXF/DWG'ye maliyet verisi yazılmaz. Pano projesi gibi `.vcad`'e özgüdür.
 
 ## Sınırlar
+- Sekme ayraçlı fiyat dosyasında yalnız `12.500` gibi değerler varsa noktanın binlik mi ondalık mı olduğu anlaşılamaz: ondalık okunur ve uyarı verilir. Tutarları denetleyin ya da ondalık ayracını pencerede seçin.
 - Eski `.xls` okunmaz. Çok sayfalı XLSX'te sihirbaz bir seferde bir sayfayı alır; başka sayfa için yeniden yüklenir.
 - Kanal/boru boyu yalnız model uzayı üst düzey doğrusal nesnelerden alınır. Blok içindeki ve 3B nesneler ile SPLINE sayılmaz.
 - Pano dağılımı kablolarda devrenin panosuna, sembollerde `PANO` özniteliğine bağlıdır. Kanal/boru kalemleri panoya bağlanmaz.

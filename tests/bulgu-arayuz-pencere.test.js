@@ -130,3 +130,12 @@ test('kapatılan sanal liste kaydırma ve bekleyen çizimle yeniden canlanmaz', 
   assert.equal(kap.querySelectorAll('i').length, 0); vl.draw();
   const g = createContentGrid(h, { label: 'x', onActivate() {} }); g.set([{ key: 'a', name: 'a' }]); for (const v of ['small', 'list', 'large']) g.setView(v); assert.equal(g.el.ls.scroll.length, 1);
 });
+
+test('onay penceresinin üçüncü seçeneği: her düğme kendi yanıtını verir, Esc vazgeçer, alttaki pencere geri gelir', async () => {
+  const { H, dlg, btn, esc } = pencere();
+  H.openDlg((f) => f.append(h('p', {}, 'AYD penceresi')));
+  for (const [yap, v] of [[() => btn('Değiştir').click(), true], [() => btn('İkisi de').click(), 'alt'], [() => btn('Vazgeç').click(), false], [esc, false]]) {
+    const p = H.confirm('Başlık', 'metin', 'Değiştir', 'İkisi de'); yap(); assert.equal(await p, v); await settle();
+    assert.ok(dlg.open && dlg.textContent.includes('AYD penceresi'));
+  }
+});

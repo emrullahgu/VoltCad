@@ -9,9 +9,9 @@ Her revizyonda neyin değiştiğini ve bunun hangi hesapları, raporları ve mal
 - `src/ext/revimpact.js`: komutlar, kaynak seçimi ve sonuç penceresi.
 - Testler: `tests/revimpact.test.js`.
 
-Mevcut modüllerin üstüne kuruludur: çizim farkı `src/compare.js compareDocs` (KARŞILAŞTIR), pano farkı `comparePanels`,
+<!-- geliştirici -->Mevcut modüllerin üstüne kuruludur: çizim farkı `src/revisions.js compareForRevision` (KARŞILAŞTIR motoru; revizyon bulutları sayılmaz), pano farkı `comparePanels`,
 hesaplar `src/panel.js computeProject`, metraj `src/boqcost.js costQuantities` (MALIYET ile aynı kalem adları), metraj farkı
-`src/progress/revdiff.js quantityDiff` (METRAJFARKI), uygunsuzluklar `src/rules.js` "panel" kural paketi.
+`src/progress/revdiff.js quantityDiff` (METRAJFARKI), uygunsuzluklar `src/rules.js` "panel" kural paketi.<!-- /geliştirici -->
 
 ## Komutlar
 | Komut | Takma adlar | İş |
@@ -67,6 +67,7 @@ Bir hesap yeniden yapılacaksa iç tesisat hesap raporu da listeye eklenir.
 ## Sınırlar ve varsayımlar
 - Eşleme pano adıyla, devre satırı devre numarasıyla yapılır. Pano yeniden adlandırılırsa "kaldırıldı + eklendi" görünür.
 - Rapor hesapları yeniden yapmaz; hangi hesabın yenilenmesi gerektiğini ve sonuçların nasıl değiştiğini gösterir.
+- Çizim farkında revizyon bulutları (REVIZYON) sayılmaz.
 - Aydınlatma, topraklama ve tek hat çizimleri katman adlarından tanınır (VoltCAD'in kendi katman adları ve yaygın eş adlar).
 - Tutar farkı yalnız fiyatı bilinen kalemleri kapsar; fiyatsız kalem sayısı raporda belirtilir. İki
   taraf da yeni revizyonun fiyatlarıyla değerlenir (yalnız eskide kalan kalemler dahil).

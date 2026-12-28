@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "معيار kVA البدء: {Speak} kVA عندما يبدأ {name} أخيرًا → المولد ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "المدة {t} دقيقة مكررة في جدول التفريغ: أدخل كل مدة مرة واحدة فقط",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "يجب أن يكون عدد السلاسل المتوازية عددًا صحيحًا موجبًا",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "حُسبت النتيجة الأخيرة بمدخلات قديمة ولذلك لا تُعرض؛ أعد التشغيل.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "لم يُحتسب التعويض ذو الدرجات التلقائية في حساب البدء: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "جهد نهاية التفريغ لكل خلية {Vend} V < {VendMin} V (الحد الأدنى النموذجي لـ {label}): قلِّل عدد الخلايا أو ارفع Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (المحايد = مقطع الطور) → IzB ≥ I1/k = {iz} A؛ محايد بمقطع مخفّض: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 الملحق E (E.52.1: I1 ≤ k·IzB, I1: التيار الأساسي للكابل): {txt}."
+}

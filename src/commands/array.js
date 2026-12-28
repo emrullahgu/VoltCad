@@ -12,7 +12,7 @@ import { linePath, drawLabel, fmt, newId } from '../editor.js';
 import { apply, translate, rotate, mul } from '../geometry.js';
 import { rectParams, rectOffsets, createRectArray, PATH_TYPES, pathModel, reversePath, pathPoint, pathArrayItems, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { ang, dist } from '../cmdgeom.js';
-import { D2R, msg, ucsA, distOpts, showSel, clearSel } from './util.js';
+import { D2R, msg, ucsA, distOpts, showSel, clearSel, refPick } from './util.js';
 import { forView } from '../infline.js'; // XLINE / RAY
 
 const PREVIEW_ITEMS = 400; // önizlemede çizilen en çok öğe
@@ -143,7 +143,7 @@ export function arrayPathTool(ed) {
     return { ...L, items };
   }
   const select = () => q.ask(t('Yol eğrisini seçin'), { inputKind: 'pick', onEnter: () => ed.finishTool(), onPoint: (p) => {
-    const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => PATH_TYPES.includes(it.e.type) && !src.includes(it.id));
+    const id = refPick(ed, p, (it) => PATH_TYPES.includes(it.e.type) && !src.includes(it.id));
     let P = id != null ? pathModel(doc.items.get(id).e) : null;
     if (!P) { msg(ed, t('Yol olarak çizgi, yay, daire, polyline, spline ya da elips seçin (dizilecek nesneler yol olamaz)'), true); return; }
     // AutoCAD: dizi, yolun seçime yakın ucundan başlar

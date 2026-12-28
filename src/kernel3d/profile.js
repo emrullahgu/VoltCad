@@ -5,6 +5,7 @@
 import { profileOf, isProfile } from '../model3d.js';
 import { isNativeRegion, regionLoops } from '../region.js';
 import { groupRings, pointInRing } from './rings.js';
+import { isTilted } from '../ocs.js';
 
 export { groupRings, pointInRing };
 
@@ -47,6 +48,7 @@ export function solidProfileOf(e, { segments = 64 } = {}) {
     return groups.length ? { groups, z: +e.elevation || 0 } : null;
   }
   if (e.type === 'ELLIPSE' && isFullEllipse(e)) {
+    if (isTilted(e.extrusionDirection)) return null; // eğik düzlem: eğik daire gibi profil değildir (model3d.js profileOf)
     // küçük eksen = N × büyük eksen · oran (N = ekstrüzyon yönü; Z = −1 ise yön döner)
     const c = e.center, M = e.majorAxisEndPoint, k = (e.axisRatio || 1) * (e.extrusionDirection?.z < -0.5 ? -1 : 1);
     const ring = [];

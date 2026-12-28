@@ -13,7 +13,7 @@
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "zone power {a} W does not match the luminaires in the drawing (now {b} W) — generate the zones again in the LENI window",
   "Aydınlatma sonuçlarının güncelliği": "Up-to-dateness of lighting results",
   "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Lighting results and summary texts on the plan that were not recalculated after a luminaire, type, room or maintenance factor change",
-  "Bayat aydınlatma sonucu": "Outdated lighting result",
+  "Güncel olmayan aydınlatma sonucu": "Outdated lighting result",
   "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: OUTDATED, {why}; the text in the drawing and the stored result are old",
   "{cmd} ile yeniden hesaplayın": "Recalculate with {cmd}",
   "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Existing layout of this boundary updated: {name}{kept} — \"Place in drawing\" replaces the previous modules",

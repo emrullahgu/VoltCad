@@ -304,7 +304,7 @@ test('src/update/client.js: kanal adresi, çıkış hedefi, notlar, hata iletile
   assert.equal(spec.consent, undefined, 'rıza varsayılan: gerekli');
   assert.equal(C.notesFor({ tr: 'a', en: 'b' }, 'en-US'), 'b');
   assert.equal(C.notesFor({ tr: 'a' }, 'de'), 'a');
-  assert.match(C.errorMessage('NO_KEYS'), /anahtar/);
+  assert.match(C.errorMessage('NO_KEYS'), /kendini güncelleyemez/);
   assert.match(C.progressText({ received: 512, total: 1024 }), /%50/);
 });
 

@@ -158,12 +158,12 @@ test('3: save-file — "Yine de kaydet" sorusu açıkken kilit sahibi geri döne
   const other = V.identity({ user: 'ali', machine: 'BASKA-PC', pid: 7, session: 's-ali' });
   fs.writeFileSync(f + '.vclock', V.serialize(V.makeInfo(other, f, Date.now() - 2 * V.STALE_MS))); // zaman aşımıyla bayat
   M.ctl.onMsg = (o) => {
-    if (o.title === 'Bayat dosya kilidi') { V.refresh(fs, f, other, Date.now()); return 0; } // soru açıkken sahibi kalp attı → "Yine de kaydet"
+    if (o.title === 'Eski dosya kilidi') { V.refresh(fs, f, other, Date.now()); return 0; } // soru açıkken sahibi kalp attı → "Yine de kaydet"
     return 1; // "Dosya kilitli" → İptal
   };
   assert.equal(await M.handlers['save-file']({}, { path: f, data: 'YENI' }), null);
   assert.equal(fs.readFileSync(f, 'utf8'), 'ESKI');
-  assert.deepEqual(M.ctl.msgs.map((m) => m.title), ['Bayat dosya kilidi', 'Dosya kilitli']);
+  assert.deepEqual(M.ctl.msgs.map((m) => m.title), ['Eski dosya kilidi', 'Dosya kilitli']);
   // kilit değişmeden onaylanırsa yazılır (başka bir çökmüş oturum: beat gözlemi temiz)
   const gone = V.identity({ user: 'ali', machine: 'BASKA-PC', pid: 8, session: 's-ali-2' });
   fs.writeFileSync(f + '.vclock', V.serialize(V.makeInfo(gone, f, Date.now() - 2 * V.STALE_MS)));

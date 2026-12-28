@@ -1,5 +1,7 @@
 # Ortak çalışma veri modeli ve CRDT adaptörü (collab-model, Dalga 4A)
 
+<!-- geliştirici -->
+
 Bu birim gerçek zamanlı ortak çalışmanın **veri katmanıdır**. Arayüz, ağ ve belge bağlama yoktur. Bunlar sonraki birimlerde gelir: collab-binding (4B), collab-transport-core (4B), collab-session-ui (4D). Bu birim ağa hiçbir şey göndermez ve dosya yazmaz. Çizim verisi makineden çıkmaz.
 
 ## Dosyalar

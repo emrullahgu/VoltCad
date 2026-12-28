@@ -1,5 +1,5 @@
 // Komut motoru: AutoLISP (command ...) çağrıları ve .scr betikleri için AutoCAD komut satırı sözdizimi
-import { Ename, PickSet, PAUSE, LispError, toNum, toPoint, show } from './lisp.js';
+import { Ename, PickSet, PAUSE, LispError, toNum, toPoint, show, commentEnd } from './lisp.js';
 import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
@@ -34,6 +34,7 @@ export function parseScript(text) {
       for (; j < lines.length; j++) {
         const c = lines[j];
         if (inStr) { if (c === '\\') j++; else if (c === '"') inStr = false; continue; }
+        if (c === ';') { j = commentEnd(lines, j); continue; }
         if (c === '"') inStr = true; else if (c === '(') depth++; else if (c === ')') { depth--; if (depth === 0) break; }
       }
       toks.push({ lisp: lines.slice(i, j + 1) }); at.push(~i);
@@ -83,9 +84,9 @@ export class CommandEngine {
         if (Date.now() - tick > 50) { await new Promise((r) => setTimeout(r, 0)); tick = Date.now(); if (this.aborted) continue; }
         const tk = this.q.shift();
         if (tk == null || tk === '') continue;
-        if (typeof tk === 'object' && tk.lisp) { await this.oneStep(() => this.withFeed(() => this.host.evalLisp(tk.lisp))); this.q = myQ; continue; } // ifadenin bütün değişiklikleri tek geri alma adımı
+        if (typeof tk === 'object' && tk.lisp) { await this.oneStep(() => this.withFeed(() => this.host.evalLisp(tk.lisp))); this.q = myQ; if (this.script?.q === myQ) this.markScript(); continue; } // ifadenin bütün değişiklikleri tek geri alma adımı
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: show(tk) }));
-        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.oneStep(() => this.exec(tk)); this.host.onCommand?.('end', tk); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
+        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.oneStep(() => this.exec(tk)); this.host.onCommand?.('end', tk); if (this.script?.q === myQ) this.markScript(); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
     } finally {
       this.q = saved; this.inCmd = cmd;
@@ -148,8 +149,8 @@ export class CommandEngine {
   /** .scr betiğini çalıştırır; Esc ya da hata betiği askıya alır, RESUME kaldığı yerden sürdürür */
   async runScript(tokens, name = '') { const S = { tokens: keepLines(tokens, [...tokens]), q: keepLines(tokens, [...tokens]), name }; this.lastScript = S; return this.playScript(S); }
   async playScript(S) {
-    const up = this.script; this.script = S; this.suspended = null;
-    try { await this.run(S.q, true); } catch (err) { if (S.q.length) this.suspended = S; throw err; } finally { this.script = up || null; }
+    const up = this.script; this.script = S; this.suspended = null; this.markScript();
+    try { await this.oneStep(() => this.run(S.q, true)); } catch (err) { if (!err?.lispCancel) this.markScript(); if (S.q.length) this.suspended = S; throw err; } finally { this.script = up || null; } // betik tek geri alma adımıdır (AutoCAD)
   }
   /** RSCRIPT: çalışan betiği baştan başlatır (sürekli gösteri: DELAY + RSCRIPT); betik yoksa sonuncuyu yeniden oynatır */
   async restartScript() {
@@ -160,8 +161,12 @@ export class CommandEngine {
   async resumeScript() {
     if (this.script) return; // betik zaten sürüyor
     if (!this.suspended) throw new LispError(t('Sürdürülecek betik yok'));
+    const { doc, stack, name } = this.suspended.at; // kalan komutlar (ERASE ALL…) başka çizimde ya da yeniden yüklenen dosyada çalışmaz
+    if (doc.deref() !== this.doc || stack.deref() !== this.doc?.undoStack) throw new LispError(t('Betik başka bir çizimde askıya alındı ({name}). Sürdürmek için o çizime geçin; çizim kapatıldıysa ya da yeniden açıldıysa betiği baştan çalıştırın.', { name }));
     await this.playScript(this.suspended);
   }
+  /** Betiğin o an çalıştığı çizim; her komuttan sonra yenilenir (betik OPEN / NEW ile çizim değiştirebilir). Zayıf başvuru: kapatılan çizim bellekte kalmaz */
+  markScript() { const D = this.doc; this.script.at = { doc: new WeakRef(D), stack: new WeakRef(D.undoStack), name: this.host.app?.fileName || D.name || t('adsız') }; }
   /** Esc ile kesilebilen bekleme (ms, en çok 32767 — AutoCAD) */
   async delay(ms) {
     const end = Date.now() + Math.min(32767, Math.max(0, Number(ms) || 0));
@@ -262,6 +267,7 @@ export class CommandEngine {
       if (tk === undefined || tk === PAUSE) {
         tk = await this.host.getPoint(prompt, base, { kw: kws }, true);
         if (tk == null || tk === '') return { end: true };
+        if (Array.isArray(tk)) return { p: this.snapped(toPoint(tk), snap, base) }; // ekrandan alınan nokta zaten dünya koordinatıdır
       }
       if (this.isEnd(tk)) return { end: true };
       if (Array.isArray(tk)) return { p: this.snapped(this.inW(toPoint(tk)), snap, base) };
@@ -281,7 +287,7 @@ export class CommandEngine {
   /** Komut isteminde "'ZOOM", "'SETVAR"… : şeffaf komut çalışır, dış komut aynı istemden sürer */
   async transparent(tk) {
     const u = this.opt(tk.replace(/^'/, '')).replace(/^-/, ''), nm = this.name;
-    if (!/^(Z|ZOOM|P|PAN|SETVAR|OS|OSNAP|ORTHO|SNAP|GRID|LA|LAYER|COLOR|COL|LT|LINETYPE|REDRAW|REDRAWALL)$/.test(u) && !SYSVARS.has(u) && !LISP_VARS[u]) throw new LispError(t('** Bu komut şeffaf olarak kullanılamaz **'));
+    if (!/^(Z|ZOOM|P|PAN|SETVAR|OS|OSNAP|ORTHO|SNAP|GRID|LA|LAYER|COLOR|COL|LT|LINETYPE|REDRAW|REDRAWALL)$/.test(u) && !SYSVARS.has(u) && !LISP_VARS[u]) throw new LispError(t('** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **'));
     try { await this.exec(tk); } finally { this.name = nm; }
   }
   /** Bileşik nokta: _mtp / _m2p (iki nokta ortası), _from (taban + uzaklık), .x .y .xy … (koordinat süzgeci, UCS) → nokta | null */
@@ -351,6 +357,7 @@ export class CommandEngine {
       if (tk === PAUSE) { got = put(await ask()); if (!this.q.length && this.sess?.closed) break; } // LISP bitti: seçim kullanıcınındır
       else if (tk instanceof PickSet) got = put(tk.ids);
       else if (tk instanceof Ename) got = put([tk.id]);
+      else if (Array.isArray(tk) && tk[0] instanceof Ename) got = put([tk[0].id]); // (entsel): (nesne nokta)
       else if (Array.isArray(tk)) got = put(at(this.inW(toPoint(tk))));
       else if (typeof tk === 'string') {
         const id = matchKeyword(tk.replace(/^\./, ''), SELECT_KW)?.id;
@@ -396,7 +403,7 @@ export class CommandEngine {
   async oneStep(fn) {
     const D = this.doc, st = D?.undoStack, top = st?.at(-1);
     if (st) holdSteps(D);
-    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) mergeSince(D, st, top); if (st) releaseSteps(D); }
+    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) { EXT.sideState?.settle(D); mergeSince(D, st, top); } if (st) releaseSteps(D); }
   }
   /** Komutu düzenleyicide sürer (d2x/actrec geri dönüşü); düzenleyicisiz motorda false */
   async drive(raw) {
@@ -420,7 +427,9 @@ export class CommandEngine {
       }
       case 'U': this.doc.undo(); return;
       case 'REDO': this.doc.redo(); return;
-      case 'REGEN': case 'REDRAW': case 'REGENALL': this.host.app?.renderer.request(); return;
+      case 'REGEN': case 'REGENALL': if (EXT.actions?.regen) { EXT.actions.regen(ed, this.host.app); return; } // alanları da yeniler (src/ext/fields.js)
+      // falls through
+      case 'REDRAW': this.host.app?.renderer.request(); return;
       case 'OSNAP': case 'OS': {
         const tk = await this.next();
         const m = parseModeList(tk); // "END,MID,PER" → sürekli yakalama türleri (OSMODE)

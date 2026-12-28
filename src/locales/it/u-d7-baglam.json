@@ -1,0 +1,10 @@
+{
+  "şalter\u0004Aç": "Apri",
+  "şalter\u0004Kapat": "Chiudi",
+  "şalter\u0004Tümünü kapat": "Chiudi tutti",
+  "katman\u0004Tümünü kapat": "Disattiva tutti",
+  "{label} kapalı konumda kilitli ama \"{name}\" modunda açık": "{label} è bloccato in posizione chiusa, ma è aperto nella modalità \"{name}\"",
+  "{label} açık konumda kilitli ama \"{name}\" modunda kapalı": "{label} è bloccato in posizione aperta, ma è chiuso nella modalità \"{name}\"",
+  "kapalı · enerjisiz": "chiuso · non alimentato",
+  " (en erken {v1})": " (al più presto {v1})"
+}

@@ -63,6 +63,6 @@ test('Kesitleri boyutlandır: veri eksikken ya da devre yokken "Tüm kesitler ye
   };
   assert.match(await run({ ...mk(), circuits: [] }), /Panoda devre yok/);
   const one = { ...exampleCircuits()[1], P: 1, L: 10, S: 2.5 };
-  assert.match(await run({ ...mk({}, { L: 5 }), circuits: [{ ...one, L: '' }] }), /denetlenemeyen ya da yetersiz kalan devreler: 2/);
+  assert.match(await run({ ...mk({}, { L: 5 }), circuits: [{ ...one, L: '' }] }), /yetersiz kalan ya da kontrol edilemeyen devreler: 2/);
   assert.match(await run({ ...mk({}, { L: 5 }), circuits: [one] }), /Tüm kesitler yeterli/);
 });

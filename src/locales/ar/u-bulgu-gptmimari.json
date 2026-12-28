@@ -1,0 +1,4 @@
+{
+  "{name}: yüzeyin kotu, yüksekliği ya da yansıtması odanınkiyle uyuşmuyor — oda değiştiyse yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: منسوب السطح أو ارتفاعه أو معامل انعكاسه لا يطابق الغرفة — إذا تغيّرت الغرفة فاحذف السطح وأنشئه من جديد بالأمر ODAYUZEY",
+  "Kotu hiçbir kata uymayan açıklık ya da engel, üst üste duran odalardan bu odaya bağlandı — nesnenin Z kotunu odanın döşeme kotuna getirin": "رُبطت فتحة أو عائق لا يوافق منسوبه أي طابق بهذه الغرفة من بين الغرف المتراكبة — اضبط منسوب Z للكائن على منسوب أرضية الغرفة"
+}

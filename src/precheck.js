@@ -24,6 +24,7 @@ import { tOut, tnOut, N_, fmtNumOut, tcOut } from './i18n.js';
 import { nothingToCheck, emptyText } from './verdict.js';
 import { csvRow } from './csvout.js';
 import { toOut } from './i18nout.js';
+import { UNIT_NAMES as UNIT_CODES } from './units.js';
 
 export const PRECHECK_VERSION = 1;
 export const PACK_ID = 'precheck';
@@ -48,7 +49,7 @@ const tbLabel = (tag) => (TB_LABELS[tag] ? tOut(TB_LABELS[tag]) : tag);
 
 /** INSUNITS adları */
 const UNIT_NAMES = { 0: N_('birimsiz'), 1: N_('inç'), 2: N_('fit'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
-export const unitName = (u) => (UNIT_NAMES[u] ? tOut(UNIT_NAMES[u]) : String(u));
+export const unitName = (u) => (UNIT_NAMES[u] ? tOut(UNIT_NAMES[u]) : UNIT_CODES[u] || String(u));
 
 /**
  * Yerleşik profiller. sev: madde koduna göre şiddet üstüne yazma ('off' maddeyi kapatır).
@@ -300,7 +301,7 @@ export const CHECKS = [
   },
   // ---- hesaplar
   {
-    code: 'PRE.CALC', cat: 'calc', severity: 'error', title: N_('Hesaplar uygun (pano ve ağ denetimi)'),
+    code: 'PRE.CALC', cat: 'calc', severity: 'error', title: N_('Hesapların uygunluğu (pano ve ağ denetimi)'),
     fix: N_('MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir'),
     run(ctx) {
       if (!ctx.list.length) return null;

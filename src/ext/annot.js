@@ -155,7 +155,7 @@ registerTool('dimreassoc', (ed) => {
       }
       return false;
     },
-    onPoint(p) { const q = queue[k]; picks.get(q.id)[q.i] = [p[0], p[1]]; tv.next(); },
+    onPoint(p) { const q = queue[k]; if (!q) return; picks.get(q.id)[q.i] = [p[0], p[1]]; tv.next(); },
     finish() { tv.next(); }, // Enter: bu noktayı atla
     preview(ctx, r) { const p = tv.cur(); if (p) crossMark(ctx, r, p, 8, '#ffb020'); },
   };
@@ -242,7 +242,7 @@ function mleaderTool(ed, mode = 'auto') {
       const sname = t('stil {name}', { name: st.name });
       tv.prompt = tv.phase === 'tip' ? t('{name} ({sname}) — Ok ucu noktası · İ=iniş önce · Y=içerik önce · N=nokta sayısı · T=kılavuz türü · ST=stil', { name, sname })
         : tv.phase === 'npts' ? t('Kılavuzdaki en çok nokta sayısı (0: sınırsız) <{n}>:', { n: tv.maxPts })
-        : tv.phase === 'ltype' ? t('Kılavuz türü [Düz(D)/Eğri(E)/Yok(Y)] <{v}>:', { v: [t('Yok'), tc('çizgi', 'Düz'), t('Eğri')][tv.ltype] })
+        : tv.phase === 'ltype' ? t('Kılavuz türü [Düz(D)/Eğri(E)/Yok(Y)] <{v}>:', { v: [t('Yok'), tc('çizgi', 'Düz'), tc('çizgi', 'Eğri')][tv.ltype] })
         : tv.phase === 'land0' ? t('{name} — İniş (kırılma) noktası · O=ok ucu önce', { name })
         : tv.phase === 'land' && tv.maxPts !== 2 ? t('{name} — Sonraki nokta <Enter: son nokta iniştir>', { name })
         : tv.phase === 'att' ? t('{tag} <{v}>:', { tag: tags()[tv.ti]?.prompt || tags()[tv.ti]?.tag, v: tv.vals[tags()[tv.ti]?.tag] || '' })

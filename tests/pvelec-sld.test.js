@@ -71,11 +71,15 @@ test('tek hat: bağlantılar — her string altından ve her evirici üstüne bi
   const out = buildPvSld(res(), { s, origin: O });
   const L = out.ents.filter((e) => e.type === 'LINE');
   const hasEnd = (x, y) => L.some((l) => (close(l.startPoint.x, x) && close(l.startPoint.y, y)) || (close(l.endPoint.x, x) && close(l.endPoint.y, y)));
+  // MPPT kolu: ayırıcının altından gövdenin (kapalı çerçeve) üst kenarına inen, başka hatta değmeyen tek hat
+  const box = out.ents.filter((e) => e.type === 'LWPOLYLINE');
+  const portOf = (x, y) => { const l = L.find((q) => close(q.startPoint.x, x) && close(q.startPoint.y, y)), p = l?.endPoint; return p && close(p.x, x) && box.some((b) => close(b.vertices[0].y, p.y) && b.vertices[0].x < x && b.vertices[1].x > x) && L.filter((q) => [q.startPoint, q.endPoint].some((r) => close(r.x, p.x) && close(r.y, p.y))).length === 1; };
   for (const e of out.ents.filter((x) => x.type === 'INSERT')) {
     assert.equal(e.xScale, s);
     const { x, y } = e.insertionPoint;
     if (e.name === 'VC_FV_STRING') assert.ok(hasEnd(x, y - 0.5 * s), 'string alt ucu');
-    if (e.name === 'VC_FV_EVIRICI' || e.name === 'VC_SAYAC_CIFT' || e.name === 'VC_SEBEKE') assert.ok(hasEnd(x, y + 0.5 * s), `${e.name} üst ucu`);
+    if (e.name === 'VC_SAYAC_CIFT' || e.name === 'VC_SEBEKE') assert.ok(hasEnd(x, y + 0.5 * s), `${e.name} üst ucu`);
+    if (e.name === 'VC_FV_DC_AYIRICI') assert.ok(portOf(x, y - 0.5 * s), 'her MPPT kolu evirici gövdesinde kendi girişinde biter');
     if (e.name === 'VC_FV_EVIRICI') assert.ok(hasEnd(x, y - 0.5 * s), 'evirici alt ucu');
   }
   assert.ok(out.bbox.x0 >= O[0] - 3 * s && out.bbox.y1 <= O[1] + 4 * s);

@@ -262,7 +262,7 @@ export function cableSize(input) {
     // cetvelin kendi denetimi (reaktans ve paralel kablo dahil): öneri ile check_recommended çelişemez
     for (const S of IZ_SECTIONS) if (rowAt(pn, S).loop?.okAny) { Sads = S; break; }
     if (Sads == null) warnings.push(t('Otomatik kesme 300 mm²\'de de sağlanamıyor: Ze çok büyük ya da hat çok uzun — KAK ya da başka önlem gerekir'));
-  } else assumptions.push(+c.L > 0 ? t('Ze verilmedi ya da 0: otomatik kesme (IEC 60364-4-41) denetlenmedi') : t('Hat boyu 0: gerilim düşümü ve otomatik kesme denetlenmedi'));
+  } else assumptions.push(+c.L > 0 ? t('Ze verilmedi ya da 0: otomatik kesme (IEC 60364-4-41) kontrol edilemedi') : t('Hat boyu 0: gerilim düşümü ve otomatik kesme kontrol edilemedi'));
   if (Srec != null && Sads != null && Sads > Srec) { warnings.push(t('Otomatik kesme için kesit {from} → {to} mm²\'ye büyütüldü', { from: Srec, to: Sads })); Srec = Sads; }
   const rec = Srec != null ? rowAt(pn, Srec) : null;
   if (rec?.kgOut) warnings.push(t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): In ≤ Iz′ doğrulanamadı'));

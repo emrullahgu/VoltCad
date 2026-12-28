@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "число параллельных кабелей должно быть целым",
   "çizimdeki sembollerin bir bölümünün gücü": "мощность части символов на чертеже",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Исправьте отрицательные, дробные или нечисловые значения в полях щита",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Недопустимое значение щита, результат не удалось проверить: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "Недопустимое значение щита, результат не удалось проверить: {liste}"
 }

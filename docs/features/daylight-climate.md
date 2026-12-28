@@ -1,5 +1,7 @@
 # İklim verisinden gün ışığı (Dalga 4, dl-climate)
 
+<!-- geliştirici -->
+
 **Ne yapar:** Kullanıcının iklim dosyasından (EPW) saatlik dış gün ışığı serisi üretir. Dosyada aydınlık alanları varsa onları okur. Yoksa ışınımdan Perez 1990 ışık etkinliği modeliyle aydınlık düzeyini hesaplar. Yıllık metrikler için kullanım takvimi maskesi üretir. EN 17037 hedefleri için gereken dış yaygın aydınlık medyanını (Ev,d,med) kullanıcının kendi EPW'sinden hesaplar.
 
 Bu birimin arayüzü ve komutu yoktur. Saf, DOM'suz modüllerdir, işçi (worker) içinde de çalışır. Kullanan birimler: dl-en17037 (Ev,d,med), dl-annual (saatlik seri, takvim), dl-dc (saatlik gök).

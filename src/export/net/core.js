@@ -4,7 +4,7 @@
 // yani dışa aktarılan ağ VoltCAD'in çözdüğü ağın ta kendisidir (aynı işletme modu, aynı dal empedansları, aynı yükler).
 // Belge: docs/features/netsolver.md · Doğrulama koşumu: tools/validate/
 //
-// vcnet (sürüm 1; birimler: kV hat, Ω, kW, kVAr, m):
+// vcnet (sürüm 1; birimler: kV hat, Ω, kW, kvar, m):
 //   {format: 'vcnet', version, name, f, mode, generator,
 //    buses:   [{key, id, name, kV, kind: 'source'|'bus'|'load', energized}]
 //    sources: [{key, id, name, bus, kind, kV, Epu, angle (°, L1), ideal, R, X, Sr (kVA) | null, connected}]

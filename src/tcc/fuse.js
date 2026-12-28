@@ -37,6 +37,8 @@ export function ggConventional(In) {
 
 const toA = (pts, scale) => (Array.isArray(pts) ? pts.filter((p) => Array.isArray(p) && p.length >= 2).map(([I, t]) => [+I * scale, +t]) : []);
 
+let gates = null; // gg.js fuseLimits (gg.js bu modülü içe aktarır)
+export const setFuseGates = (fn) => { gates = fn; };
 /** Nokta dizisi akımla azalan süre veriyor mu? (uyarı için) */
 export function monotoneIssues(pts) {
   const P2 = [...pts].sort((a, b) => a[0] - b[0]);
@@ -61,7 +63,10 @@ export function pointsModel(dev) {
   const out = { errors: [], warnings: [], notes: [], basis: dev.source?.type === 'digitised' ? t('sayısallaştırılmış eğri') : t('kullanıcı / üretici eğrisi'), breaks: [], handles: [] };
   if (cv.unit === 'xIn' && !(In > 0)) out.errors.push(t('Eğri In katı olarak verilmiş: In gerekli'));
   if (!mn.length && !mx.length) {
-    out.errors.push(isFuse ? t('Sigorta eğrisi yok: üretici ya da sayısallaştırılmış nokta tablosu girin (hazır sigorta eğrisi dağıtılmaz)') : t('Nokta tablosu boş'));
+    const std = isFuse && d.fuseClass === 'gG' && gates?.(In, d.fuseSys); // çiftler standart sınır değerleriyle değerlendirilir: hata değil, bilgi
+    if (std) out.std = true;
+    if (std) out.basis = t('IEC 60269 sınır değerleri');
+    out.errors.push(std ? t('Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez') : isFuse ? t('Sigorta eğrisi yok: üretici ya da sayısallaştırılmış nokta tablosu girin (hazır sigorta eğrisi dağıtılmaz)') : t('Nokta tablosu boş'));
     out.tmin = () => Infinity; out.tmax = () => Infinity;
     return out;
   }

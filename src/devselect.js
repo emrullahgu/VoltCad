@@ -19,7 +19,7 @@ import { t, tc, tn } from './i18n.js';
 /** Rol → katalog türleri */
 export const ROLES = {
   protect: { label: t('Koruma (devre kesici)'), kinds: ['MCB', 'RCBO', 'MCCB', 'ACB'] },
-  mcb: { label: t('Minyatür devre kesici'), kinds: ['MCB'] },
+  mcb: { label: t('Otomatik sigorta'), kinds: ['MCB'] },
   mccb: { label: t('Kompakt / açık tip şalter'), kinds: ['MCCB', 'ACB'] },
   rcd: { label: t('Kaçak akım koruması'), kinds: ['RCD', 'RCBO'] },
   fuse: { label: t('Sigorta'), kinds: ['FUSE'] },
@@ -228,9 +228,9 @@ const KIND_WORDS = {
  * Belirteçler: Np kutup · NNa anma akımı · ib=NN yük akımı · NNka kısa devre · NNma IΔn · NNv(ac|dc) bobin · Nno / Nnc
  * yardımcı kontak · B/C/D eğri · tür sözcüğü (mcb, mccb, şalter, kontaktör, kak, sigorta, parafudr) · "tip a" KAK tipi · ue=400.
  * Ekli olmayan gerilim ("400v") tür kontaktör / röle ise bobin gerilimi Uc, değilse işletme gerilimi Ue sayılır. Sayı ile birim
- * arasında boşluk olabilir ("16 A", "6 kA"). Türkçe harfler katlanır (şalter = salter).
+ * arasında boşluk olabilir ("16 A", "6 kA"). Türkçe harfler katlanır (şalter = salter). Anlaşılmayan belirteçler unknown dizisine yazılır.
  */
-export function parseRequirementText(text) {
+export function parseRequirementText(text, unknown = []) {
   const r = {};
   const raw = String(text ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G')
     .replace(/Ö/g, 'O').replace(/Ü/g, 'U').split(/[\s,;]+/).filter(Boolean);
@@ -261,6 +261,7 @@ export function parseRequirementText(text) {
     else if (/^\d+(?:[.,]\d+)?V/.test(t)) { const u = parseCoilVoltage(t); if (u) { r.Uc = u.Uc; if (u.UcType) r.UcType = u.UcType; } }
     else if ((t === 'TIP' || t === 'TYPE') && /^(AC|A|F|B)$/.test(toks[i + 1] || '')) r.rcdType = toks[++i];
     else if (KIND_WORDS[t]) r.role = KIND_WORDS[t];
+    else unknown.push(t);
   }
   for (const v of bareV) {
     if (r.role === 'contactor' && r.Uc == null) r.Uc = v;

@@ -28,6 +28,11 @@ export function vpFlags(vp, base = vp?.statusBitFlags ?? 32864, clip = null) {
   return f;
 }
 
+/**
+ * Eski sürümün .vcad'inde yanlışlıkla kapalı kalmış olabilecek pencereler. LibreDWG geçerli olmayan paftaların penceresine durum = 0 yazar;
+ * eski sürüm bunu "kapalı" diye saklıyordu. Gerçekten kapalı pencerede bayrak biti (VP_OFF) de vardır. Dönüş: [{L, vps}]
+ */
+export const suspectOff = (layouts) => (layouts || []).map((L) => ({ L, vps: (L.viewports || []).filter((v) => vpOff(v) && v.status === 0 && Number.isInteger(v.statusBitFlags) && !(v.statusBitFlags & VP_OFF)) })).filter((x) => x.vps.length);
 /** Dosyadan okunan pencere → model alanları (yerinde); önceden yazılmış alana dokunulmaz (.vcad) */
 export function normalizeVp(vp) {
   if (vp.off === undefined && (vp.status === 0 || (vp.statusBitFlags | 0) & VP_OFF)) vp.off = true;

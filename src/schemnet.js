@@ -484,6 +484,11 @@ export function otherRefs(sn, node) {
   if (!s) return [];
   return [...new Set(s.pins.filter((n) => n.fn !== node.fn).map((n) => n.ref))].sort(natural);
 }
+/** Listelerde kaynak → hedef yönü çizim yönüne bağlı değildir: yukarıdan aşağı, eşitse soldan sağa. Tel buna göre ters mi çizilmiş */
+export function wireFlipped(w) {
+  const p0 = w.pts[0], p1 = w.pts[w.pts.length - 1];
+  return p1[1] > p0[1] + 1e-9 || (Math.abs(p1[1] - p0[1]) <= 1e-9 && p1[0] < p0[0]);
+}
 /** Telin uç başvuruları: [baş, son] — doğrudan dokunan uçlar; yoksa sinyaldeki öteki uçlar ('…' ile) */
 export function wireEnds(sn, w) {
   const direct = w.ends.map((list) => [...new Set(list.map((n) => n.ref))].sort(natural));
@@ -510,7 +515,7 @@ export const CODES = {
   PECOLOR: { code: 'SCHEM.PERENK', severity: 'error', title: t('Yeşil-sarı renk kuralı: PE yalnız yeşil-sarı, yeşil-sarı yalnız PE'), fix: t('Tel rengini ya da potansiyeli düzeltin (TELOZELLIK)'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (koruma iletkeni yeşil-sarı); IEC 60204-1 Madde 13.2.2') },
   NCOLOR: { code: 'SCHEM.NRENK', severity: 'warning', title: t('Nötr iletkeni mavi değil'), fix: t('N potansiyelindeki telin rengini mavi (BU) yapın'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (nötr mavi); IEC 60204-1 Madde 13.2.3') },
   SAMENAME: { code: 'SCHEM.AYNIAD', severity: 'info', title: t('Aynı adlı potansiyel birbirine bağlı olmayan parçalarda'), fix: t('Parçaları kesinti noktasıyla birleştirin ya da adları ayırın') },
-  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: t('İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı denetlenmedi)'), fix: t('VoltCAD şema sembolü kullanın (Semboller → Şema)') },
+  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: t('İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı kontrol edilemedi)'), fix: t('VoltCAD şema sembolü kullanın (Semboller → Şema)') },
 };
 const ref = (fnOrNode) => {
   if (fnOrNode?.t === 'pin') return { sheet: fnOrNode.fn.sheet, id: fnOrNode.fn.id, uid: fnOrNode.fn.uid || null };

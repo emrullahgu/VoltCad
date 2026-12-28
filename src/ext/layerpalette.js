@@ -170,7 +170,7 @@ export function rename(name, to, ed = H().editor) {
   if (sel.has(name)) { sel.delete(name); sel.add(nn); }
   if (focusName === name) focusName = nn;
   if (anchor === name) anchor = nn;
-  renameLayer({ model: doc, active: ed.doc, ed, refresh: refreshAll }, name, nn, t('Katman adı: {name} → {nn}', { name, nn }), (fwd) => (fwd ? hooks(name, nn) : hooks(nn, name)));
+  renameLayer({ model: doc, active: ed.doc, ed, refresh: refreshAll }, name, nn, t('Katman adı: {name} → {nn}', { name, nn }), (_, a, b) => hooks(a, b));
   return true;
 }
 
@@ -300,7 +300,7 @@ export function startNew() {
     if (v && createLayer(v, src)) {
       sel = new Set([v]); anchor = focusName = v; search = ''; ui.search.value = '';
       redraw();
-      if (names.includes(v)) ui.vl.scrollTo(names.indexOf(v)); else say(t('Yeni katman etkin süzgece uymadığı için listede görünmüyor: {name}', { name: v }));
+      if (names.includes(v)) ui.vl.scrollTo(names.indexOf(v)); else say(t('Yeni katman seçili filtreye uymadığı için listede görünmüyor: {name}. Görmek için filtre ağacında "Tüm katmanlar" seçin.', { name: v }));
       if (again) { startNew(); return; }
     }
     redraw(); ui.list.focus();
@@ -329,7 +329,7 @@ function rowMenu(x, y, focus = false) {
     { label: t('Yeniden adlandır'), kbd: 'F2', disabled: !single, run: () => startRename(one) },
     { label: t('Katmanı sil'), kbd: 'Alt+D', run: () => deleteLayers(list) },
     '-', ...vis,
-    L.locked ? p(t('Kilidi aç'), { locked: false }) : p(t('Kilitle'), { locked: true }), L.plot === false ? p(t('Çizdir'), { plot: true }) : p(t('Çizdirme'), { plot: false }),
+    L.locked ? p(t('Kilidi aç'), { locked: false }) : p(t('Kilitle'), { locked: true }), L.plot === false ? p(t('Çizdir'), { plot: true }) : p(t('Çizdirilmesin'), { plot: false }),
     '-',
     { label: t('Renk…'), run: () => editColor(L.name) },
     { label: t('Çizgi tipi'), items: [...ltypeNames().slice(0, 30).map((k) => ({ label: k, checked: k === (L.lt || 'CONTINUOUS'), run: () => setLt(list, k) })), { label: t('Çizgi tipi yükle…'), run: () => setLt(list, LOAD) }] },
@@ -481,8 +481,12 @@ const visible = (box) => !!box && !box.classList.contains('hidden');
 function render(box) {
   if (!box) return;
   injectCss();
-  if (!visible(box)) { stale = true; return; }
   const doc = mdoc();
+  if (!visible(box)) {
+    stale = true;
+    if (ui?.box === box && shownDoc !== doc) { ui.vl?.destroy(); box.replaceChildren(); ui = shownDoc = edit = null; } // gizli paletin öğeleri kapanan çizimi bellekte tutmasın; açılınca yeniden kurulur
+    return;
+  }
   if (shownDoc !== doc) { shownDoc = doc; sel = new Set(); focusName = anchor = null; edit = null; ui?.draft?.replaceChildren(); }
   if (edit) { stale = true; return; }
   counts = countByLayer(doc);

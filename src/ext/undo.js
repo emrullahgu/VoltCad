@@ -2,6 +2,7 @@
 // Saf mantık: src/undomem.js. Bu dosya yalnız kayıt yapar; DOM'a / localStorage'a çalışma anında dokunur.
 // Çekirdek kancası: editor.js 'undo' durumunda yazılan UNDO komutu (U ve Ctrl+Z değil) 'undoopts' eylemine gider.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerLispInstaller, getHost } from '../ext-api.js';
+import '../sidestate.js'; // nesne dışı değişikliklerin geri alınması
 import { LispError } from '../lisp.js';
 import {
   MB, UNDOMEM_DEFAULT_MB, UNDOMEM_MIN_MB, UNDOMEM_MAX_MB, undoSettings, parseUndoMem, setUndoBudget, formatBytes, undoStats,

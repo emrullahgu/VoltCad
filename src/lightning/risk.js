@@ -171,7 +171,7 @@ export function riskR1(inp = {}, over = null) {
   });
   const nzSum = zones.reduce((a, z) => a + (nzOf(z) || 0), 0);
   const nt = numv(inp.nt) > 0 ? numv(inp.nt) : nzSum;
-  if (!errors.length && numv(inp.nt) > 0 && nzSum < nt - 1e-9) errors.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez', { sum: nzSum, nt }));
+  if (!errors.length && numv(inp.nt) > 0 && nzSum < nt - 1e-9) errors.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik kontrol edilemez', { sum: nzSum, nt }));
   if (!(nt > 0) && !(numv(inp.nt) <= 0)) errors.push(t('Yapıdaki toplam kişi sayısı nt > 0 olmalı'));
   // Verilmiş ama olanaksız değer varsayılana dönüp "kabul edilebilir" vermez (boş alan: çizelge varsayılanı, sonuçta yazılır)
   const typed = (v) => v != null && String(v).trim() !== '';
@@ -190,6 +190,8 @@ export function riskR1(inp = {}, over = null) {
     if (numv(l.UW) >= UW_MAX) errors.push(t('{line}: UW kV olarak girilmeli (ör. 2,5)', { line: lineName(l, i) }));
     if (!isObj(l.adj)) return;
     const n = ['L', 'W', 'H'].filter((k) => numv(l.adj[k]) > 0).length, typed = ['L', 'W', 'H'].some((k) => l.adj[k] != null && l.adj[k] !== '');
+    // on: pencerede "bitişik yapı var" işaretlendi; boş boyut yapının yokluğu sayılmaz. İşaretsiz eski kayıt uyarı verir
+    if (!typed) (l.adj.on ? errors : warnings).push(t('{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)', { line: lineName(l, i) }));
     if (typed && n < 3) errors.push(t('{line}: komşu yapı boyutları L, W, H > 0 olmalı (komşu yapı yoksa üçünü de boş bırakın)', { line: lineName(l, i) }));
   });
   zones.forEach((z, i) => { if (numv(z.UW) >= UW_MAX) errors.push(t('{line}: UW kV olarak girilmeli (ör. 2,5)', { line: z.name || `Z${i + 1}` })); });

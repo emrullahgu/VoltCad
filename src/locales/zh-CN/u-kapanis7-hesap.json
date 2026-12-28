@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m（含 {pct}% 路径余量）",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "会加到从图形获取的线路长度上；手动输入或之前获取的 L 不会改变。",
+  "en az {ik} kA": "至少 {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "本表仅为项目变压器的链路；网络模型中还有其他电源。标有“至少”的配电箱，其 Ik3 仅为下限值：分断能力和选择性无法完全检查。其他配电箱采用已计算运行方式中的最大电流。",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "“从选择集获取”自动填入长度。计算时会将路径余量加到该长度上。输入功率和电压后，将显示电压降和符合要求的最小截面积。"
+}

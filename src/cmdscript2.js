@@ -17,6 +17,7 @@ import { pickRegion } from './gaptol.js';
 import { regionPolylines } from './boundtools.js';
 import { rectParams, createRectArray } from './arrays.js';
 import { purgePreview, purgeApply } from './block/purge.js';
+import { putDimState, namesUsed } from './tablemerge.js';
 import { createGroup, removeGroups, renameGroup, groupsOf, gkey, ungroupIds } from './groups.js';
 import { renameLayer, layerRenamable } from './laytools.js';
 import { dsState, findName, setCurrent, effectiveStyle, nameError, normalizeStyle, applyCurrentChanges, renameDimsChanges, renameStyle, errorText } from './dimstyle.js';
@@ -396,10 +397,10 @@ async function rename(eng) {
     const err = layerRenamable(D, key, to); if (err) throw new LispError(err);
     renameLayer({ model: M, active: D, ed: eng.ed, refresh: () => refresh(eng) }, key, to, t('Katmanı yeniden adlandır'));
   } else if (/^(D|DIMSTYLE)$/.test(k)) {
-    const was = clone(M._dimStyles), work = { _dimStyles: clone(M._dimStyles) }, S = dsState(work), key = findName(S.tbl, from); if (!key) throw new LispError(errorText('missing'));
+    const n0 = namesUsed(M), was = clone(M._dimStyles), work = { _dimStyles: clone(M._dimStyles) }, S = dsState(work), key = findName(S.tbl, from); if (!key) throw new LispError(errorText('missing'));
     const r = renameStyle(S.tbl, key, to); if (r?.error || r === false) throw new LispError(errorText(r?.error || r) || t('geçersiz ad'));
-    if (S.cur === key) S.cur = to; const now = clone(work._dimStyles), set = (v) => { M._dimStyles = clone(v); };
-    set(now); D.commit(t('Ölçü stilleri'), renameDimsChanges(D, key, to), { undo: () => set(was), redo: () => set(now) });
+    if (S.cur === key) S.cur = to; const now = clone(work._dimStyles), set = (v, first) => putDimState(M, v === now ? was : now, v, first ? null : namesUsed(M, v === was ? n0 : null).dimStyles);
+    set(now, true); D.commit(t('Ölçü stilleri'), renameDimsChanges(D, key, to), { undo: () => set(was), redo: () => set(now) });
   } else if (/^(GR|GROUP)$/.test(k)) renameGroup(M, from, to);
   else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'RENAME', tok: raw }));
 }
@@ -419,7 +420,7 @@ async function ungroup(eng) { const ids = await eng.selection(); if (ids.length)
 
 async function dimstyle(eng) {
   const D = eng.doc, M = modelOf(eng), k = eng.opt(await eng.str(t('Ölçü stili seçeneği [Save/Restore/STatus/Variables/Apply/?] <Restore>: '), { def: 'R' }));
-  const put = (work, label, ch = []) => { const was = clone(M._dimStyles), now = clone(work._dimStyles), set = (v) => { if (v) M._dimStyles = clone(v); else delete M._dimStyles; eng.host.app?.onDimStyle?.(); }; set(now); D.commit(label, ch, { undo: () => set(was), redo: () => set(now) }); };
+  const put = (work, label, ch = []) => { const n0 = namesUsed(M), was = clone(M._dimStyles), now = clone(work._dimStyles), set = (v, first) => { putDimState(M, v === now ? was : now, v, first ? null : namesUsed(M, v === was ? n0 : null).dimStyles); eng.host.app?.onDimStyle?.(); }; set(now, true); D.commit(label, ch, { undo: () => set(was), redo: () => set(now) }); };
   dsState(M);
   if (k === '?') { await eng.str('*', { def: '*' }); eng.say(Object.keys(dsState(M).tbl).join(', ')); return; }
   if (/^(ST|V)/.test(k)) { const e = effectiveStyle(M); eng.say(Object.keys(e).map((n) => `${n} = ${JSON.stringify(e[n])}`).join('\n')); if (/^V/.test(k)) await eng.str('', { def: '' }); return; }

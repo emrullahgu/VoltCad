@@ -80,6 +80,7 @@ button { font: inherit; color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* üstte: altta son komut satırları (.cmd-recent) ve pafta sekmeleri var */
 .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--overlay); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; white-space: pre-wrap; }
+.toast[popover] { position: fixed; right: auto; bottom: auto; margin: 0; color: var(--fg); background: var(--bg2); overflow: visible; }
 .toast.on { opacity: 1; }
 .toast.err { border-color: var(--danger); color: var(--toast-error); }
 .rec-notice { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100% - 32px)); padding: 8px 14px; background: var(--overlay); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; }
@@ -108,6 +109,7 @@ input[type=text], input[type=number], input:not([type]), select, textarea {
 }
 textarea { resize: vertical; min-height: 70px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+:where(.dlg div:focus-visible) { outline-offset: 3px; } /* odaklanan kaydırma alanının çerçevesi etiketlerin ilk harfini örtmesin */
 .prop-grid { display: grid; grid-template-columns: 96px 1fr; gap: 6px 8px; align-items: center; }
 .prop-grid label { color: var(--muted); font-size: 12px; }
 .prop-grid .ro { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
@@ -188,6 +190,7 @@ body.light .canvas-wrap { background: #fff; }
 .vc-stale .result, .vc-stale td.n { visibility: hidden; }
 .result .ok { color: var(--ok); font-weight: 700; }
 .result .bad { color: var(--danger); font-weight: 700; }
+:where(.ok) { color: var(--ok); font-weight: 700; } :where(.bad) { color: var(--danger); font-weight: 700; } :where(.warn) { color: var(--warn); } /* sonuç rengi her pencerede: başka kural varsa o geçerli */
 .note { font-size: 11px; color: var(--muted); margin-top: 8px; }
 @media (max-width: 560px) { .toolbar { display: flex; } .toolbar .sep { width: 1px; height: auto; } }
 .recent-list { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }

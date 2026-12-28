@@ -169,6 +169,10 @@ export function ieee80(o) {
   if (!(ts > 0)) errors.push(t('Şok süresi ts > 0 olmalı'));
   const g = gridLayout(o);
   if (g.error) errors.push(g.error);
+  // yazılmış geçersiz değer "girilmedi" sayılıp öntanımlıya / başka kaynağa düşmez
+  const typed = (v) => !(v === '' || v == null);
+  for (const [k, name] of [['Df', 'Df'], ['XR', 'X/R'], ['UTp', 'UTp'], ['rFactor', 'r']]) if (typed(o[k]) && !(num(o[k]) > 0) && (k[0] === 'U' || k[0] === 'r' || o.igMode === 'fault')) errors.push(t('{v} geçersiz ({x}): 0\'dan büyük olmalı ya da boş bırakılmalı', { v: name, x: String(o[k]) }));
+  if (typed(o.nR) && !(num(o.nR) >= 0 && Number.isInteger(num(o.nR)))) errors.push(t('Çubuk sayısı 0 ya da pozitif tam sayı olmalı ({x})', { x: String(o.nR) }));
   const nR = Math.max(0, Math.round(num(o.nR) || 0));
   const Lr = nR ? num(o.Lr) : 0;
   if (nR && !(Lr > 0)) errors.push(t('Çubuk boyu Lr > 0 olmalı'));
@@ -191,6 +195,12 @@ export function ieee80(o) {
   } else {
     IG = num(o.IG);
     if (!(IG > 0)) errors.push(t('En büyük ağ akımı IG > 0 olmalı'));
+  }
+  // çizilemeyen çubuklar LR'yi büyütüp Em/Es/Rg'yi iyimser gösterir: sonuç verilmez
+  const rodFit = g.error ? null : rodPositions(g, nR, rodsPerimeter ? 'perimeter' : 'interior');
+  if (rodFit && rodFit.placed < nR) {
+    warnings.push(tn('{n} çubuğun yalnız {placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)', nR, { placed: rodFit.placed }));
+    errors.push(t('Çubuk sayısı {n}, ağ düğümlerine sığan {placed}: çubuk sayısını azaltın ya da ağ aralığını küçültün', { n: nR, placed: rodFit.placed }));
   }
   if (errors.length) return { ok: false, errors, warnings };
 
@@ -235,8 +245,7 @@ export function ieee80(o) {
   if (Ds.length > 1) warnings.push(t('Aralıklar farklı (Dx = {dx} m, Dy = {dy} m): denklemler eşit aralık varsayar; Em ve Es her iki aralıkla hesaplanıp büyük olan alındı (proje kabulü)', { dx: fmtN(g.Dx), dy: fmtN(g.Dy) }));
   if (surface && rhoS < rho) warnings.push(t('ρs < ρ: yüzey tabakası toprak özdirencinden düşük, Cs > 1 çıkar ve izin verilen gerilimler yüzey tabakasız duruma göre düşer'));
   if (rodsPerimeter && nR < 4) warnings.push(t('Kii = 1 ve çubuklu LM bağıntısı çubukların köşelerde/çevre boyunca bulunduğu ağlar içindir; az sayıda çubukta "iç bölge" seçeneği daha temkinlidir'));
-  const rodFit = rodPositions(g, nR, rodsPerimeter ? 'perimeter' : 'interior');
-  if (rodFit.placed < nR) warnings.push(tn('{n} çubuğun yalnız {placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)', nR, { placed: rodFit.placed }));
+
 
   const checks = { touch: cm.Em <= Etouch, step: cs.Es <= Estep, gpr: GPR <= Etouch };
   // İzin verilen dokunma gerilimi UTp: yöntem profili (src/earthing/method.js — EN 50522 ya da TR Topraklamalar Yönetmeliği eğrisi,
@@ -257,10 +266,13 @@ export function ieee80(o) {
   for (const w of utp.warnings) warnings.push(w);
   const pass = checks.touch && checks.step && (UTp == null || checks.etty);
   // GPR ≤ Edokunma (ve UTp varsa GPR ≤ UTp) ise ağ/adım gerilimi denklemlerine gerek yoktur
-  const valid = rangeTs && (rangeEm || (checks.gpr && (UTp == null || checks.ettyGpr)));
   // Df ve X/R girilmemişse IG alt sınırdır. Df'nin üst sınırı √3'tür (Ta → ∞: 1 + (Ta/tf)·(1 − e^(−2tf/Ta)) → 3); onunla da sağlanıyorsa kesin.
-  const DF_MAX = Math.sqrt(3);
-  const dfUnknown = pass && dfSrc === 'none' && !(cm.Em * DF_MAX <= Etouch && cs.Es * DF_MAX <= Estep && (UTp == null || cm.Em * DF_MAX <= UTp));
+  const DF_MAX = Math.sqrt(3), kDf = dfSrc === 'none' ? DF_MAX : 1;
+  const valid = rangeTs && (rangeEm || (GPR * kDf <= Etouch && (UTp == null || GPR * kDf <= UTp)));
+  // ölçüt başına karar: aşım her zaman uygunsuzdur; sağlanan ölçüt ancak kanıtlanabiliyorsa true, yoksa null (kontrol edilemedi)
+  const judge = (ok, E, lim) => (!ok ? false : valid && E * kDf <= lim ? true : null);
+  const verdict = { touch: judge(checks.touch, cm.Em, Etouch), step: judge(checks.step, cs.Es, Estep), ...(UTp != null ? { etty: judge(checks.etty, cm.Em, UTp) } : {}) };
+  const dfUnknown = pass && !(cm.Em * kDf <= Etouch && cs.Es * kDf <= Estep && (UTp == null || cm.Em * kDf <= UTp));
   return {
     ok: true, errors, warnings, warningsOut, weight,
     rho, rhoS, hs, surface, h, d, ts, tf: tf > 0 ? tf : null,
@@ -269,7 +281,7 @@ export function ieee80(o) {
     Rg, IG, Ig, If, Sf, Df, Ta, dfSrc, f: num(o.f) > 0 ? num(o.f) : 50, GPR,
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
-    checks, UTp, utp, rFactor, IE, UE, tUTp,
+    checks, verdict, UTp, utp, rFactor, IE, UE, tUTp,
     safe: pass && valid && !dfUnknown, undetermined: pass && (!valid || dfUnknown), dfUnknown: dfUnknown && valid, rangeTs, rangeEm,
   };
 }
@@ -380,6 +392,24 @@ export function entityRectFrame(e, ref) {
   return rectFrame(vs.map((q) => ({ x: fl * q.x, y: q.y, bulge: q.bulge || 0 })), ref);
 }
 
+/** Çizimdeki notun sonuç satırı */
+const gridNoteLine = (r, fmt = (v) => fmtNOut(v, 2)) => `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`;
+/**
+ * Sonuç satırı şimdiki hesaba uymayan ağ notlarının nesne kimlikleri. Yalnız rakamlar ve ≤ / > işaretleri karşılaştırılır (dil ve ayırıcı değişse de geçerli). Projede tek
+ * ağ hesabı tutulur: güncel bir not varsa öbürleri başka ağın notu sayılır, bildirilmez.
+ */
+export function gridNoteStale(doc, r) {
+  if (!r?.ok || !doc?.order) return [];
+  const digits = (s) => s.slice(s.indexOf('IEEE 80: Rg')).replace(/\\U\+2264/gi, '≤').replace(/[^\d≤>]/g, ''), now = digits(gridNoteLine(r)), old = [];
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (e?.type !== 'MTEXT' || typeof e.text !== 'string' || !e.text.includes('IEEE 80: Rg')) continue;
+    if (digits(e.text) === now) return [];
+    old.push(id);
+  }
+  return old;
+}
+
 /**
  * Ağ iletkenleri (LINE), çubuklar (INSERT, VC_TOPRAKLAMA_ELEKTROT) ve isteğe bağlı sonuç notu (MTEXT).
  * frame: rectFrame (çizim birimi); r: ieee80 sonucu (m); toM: çizim birimi → m.
@@ -401,7 +431,7 @@ export function gridEntities(frame, r, { toM = 1, layer = LAYER, noteLayer = NOT
     const lines2 = [
       tOut('TOPRAKLAMA AĞI {lx} × {ly} m — {nx}+{ny} iletken (Dx {dx} m, Dy {dy} m), LC = {lc} m, h = {h} m', { lx: fmt(g.Lx), ly: fmt(g.Ly), nx: g.nX, ny: g.nY, dx: fmt(g.Dx), dy: fmt(g.Dy), lc: fmt(g.LC), h: fmt(r.h) }),
       r.nR ? tnOut('{n} çubuk × {lr} m ({place})', r.nR, { lr: fmt(r.Lr), place: r.rodsPerimeter ? tOut('köşe/çevre') : tOut('iç bölge') }) : tOut('Çubuk yok'),
-      `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`,
+      gridNoteLine(r, fmt),
     ];
     ents.push({ type: 'MTEXT', layer: noteLayer, colorIndex: 256, insertionPoint: W([0, -th * 2]), textHeight: th / toM, rectWidth: 0, attachmentPoint: 1, rotation: frame.angle, lineSpacing: 1, text: lines2.join('\\P') });
   }

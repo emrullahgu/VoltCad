@@ -15,6 +15,7 @@ import { pickMany, pickPreview, hitAt, rawPoint } from '../props/picker.js';
 import {
   layerEdits, commitLayerEdits, isolateEdits, unisolateEdits, moveToLayer, layerRemovable, removeLayers, countByLayer, walkEdits, walkView, setWalkView, lockFade,
 } from '../laytools.js';
+import { usedLayerNames } from '../layertable.js';
 
 const H = () => getHost();
 const say = (ed, m, err = false) => ed.app?.message?.(m, err);
@@ -301,7 +302,7 @@ registerTool('laymrg', (ed) => tool(ed, (z) => {
       if (why) { say(ed, why, true); ask(); return; }
       const src = names.filter((n) => n !== to);
       if (!src.length) { say(ed, t('Hedef katman birleştirilecek katmanlardan farklı olmalı.'), true); ask(); return; }
-      confirm(ed, z, title, t('{list} katmanı "{to}" katmanına birleştirilecek. Devam edilsin mi?', { list: src.map((n) => `"${n}"`).join(', '), to }), () => {
+      confirm(ed, z, title, t('{list} katmanı "{to}" katmanıyla birleştirilip silinecek. Devam edilsin mi?', { list: src.map((n) => `"${n}"`).join(', '), to }), () => {
         ed.finishTool();
         const r = removeLayers(env(ed), src, to, t('Katman birleştir → {value}', { value: to }));
         say(ed, tn('{n} nesne "{to}" katmanına taşındı; kaynak katmanlar silindi.', r.n, { to }));
@@ -335,7 +336,10 @@ registerAction('laywalk', (ed) => {
   const h0 = H();
   if (!h0?.h || typeof document === 'undefined') return;
   if (walk) { walk.el.querySelector('select')?.focus(); return; }
-  const { h } = h0, model = h0.modelDoc, known = new Set(model.layers.keys()), counts = countByLayer(model), always = new Set();
+  const { h } = h0, model = h0.modelDoc, known = new Set(model.layers.keys()), always = new Set();
+  let counts, used;
+  const count = () => { counts = countByLayer(model); used = usedLayerNames(model, counts); };
+  count();
   const visible = (L) => !L.off && !L.frozen;
   const shown = new Set([...model.layers.values()].filter(visible).map((L) => L.name));
   const paint = () => { env(ed).refresh(); };
@@ -350,16 +354,16 @@ registerAction('laywalk', (ed) => {
     st.textContent = sel.length === 1 ? tn('{n} nesne', counts.get(sel[0]) || 0) : t('{n} / {m} katman gösteriliyor', { n: new Set([...sel, ...always]).size, m: model.layers.size });
     purge.disabled = !sel.some((n) => empty(n));
   };
-  const inBlocks = new Set([...model.blocks.values()].flatMap((b) => (b.entities || []).map((e) => e.layer)));
-  const empty = (n) => !counts.get(n) && !inBlocks.has(n) && !layerRemovable(model, n, ed.currentLayer);
+  const empty = (n) => !used.has(n) && !layerRemovable(model, n, ed.currentLayer);
   const fill = () => {
     const p = q.value.trim();
     list.replaceChildren(...sorted(model).filter((n) => !p || wcmatch(n, /[*?#@~,]/.test(p) ? p : `*${p}*`)).map((n) => h('option', { value: n, selected: shown.has(n) }, (always.has(n) ? '* ' : '') + n)));
     info();
   };
   const purgeEmpty = () => {
+    count(); // panel açıkken çizilmiş olabilir
     const names = [...shown].filter(empty);
-    if (!names.length) return;
+    if (!names.length) { info(); return; }
     removeLayers(env(ed), names, null, t('Katman sil: {list}', { list: names.join(', ') }));
     names.forEach((n) => { shown.delete(n); known.delete(n); });
     fill(); show();

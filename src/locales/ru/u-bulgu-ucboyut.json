@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "не в горизонтальной плоскости",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "Области находятся на разных уровнях: операция выполняется только с областями в одной плоскости. Чертёж не изменён.",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "замкнутые поверхности пересекаются, общий объём был бы учтён дважды",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "траектория пересекает саму себя или проходит слишком близко к себе, общий объём был бы учтён дважды"
+}

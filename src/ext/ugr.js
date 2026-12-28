@@ -18,7 +18,7 @@ import { linePath } from '../editor.js';
 import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
-import { sayi } from '../karar.js';
+import { sayi, alanDenetimi } from '../karar.js';
 import { todayIso } from '../i18nout.js';
 import { runSource, runFingerprint, checkRun, runNotes } from '../light/runfp.js';
 import { ensureUid } from '../uid.js';
@@ -148,13 +148,17 @@ function computePoint(P, ids, ring, eyes) {
   const scene = prepareScene(R.instances, types, { MF });
   const eyeH = sayi(P.eyeH); // boş alan 0 m (döşeme) sayılmaz
   if (eyeH == null) throw new Error(t('Göz yüksekliği geçersiz'));
+  // yüzde olarak yazılan ρ (70) ya da eksi tavan yüksekliği arka plan parıltısını büyütür, UGR'yi küçültürdü
+  const ACI = t('Bakış açısı başlangıç / bitiş / adım [°] (bitiş ≤ başlangıç: 0° üzerinden sarar; en çok 720 yön)'), RHO = t('Yansıtma ρ tavan / duvar / zemin');
+  const bad = alanDenetimi([[eyeH, t('Göz yüksekliği [m] (oturan 1,2 / ayakta 1,7 — proje kabulü)'), 0, 1000], [P.from, ACI, -360, 720], [P.to, ACI, -360, 720], [P.step, ACI, 0, 360, { acik: true }], ...(P.lbMode === 'Lb' || P.lbMode === 'Eind' ? [] : [[P.rc, RHO, 0, 0.95], [P.rw, RHO, 0, 0.95], [P.rf, RHO, 0, 0.95], [P.Hc, t('Tavan yüksekliği [m] (boş: en yüksek armatür)'), 0, 1000, { acik: true, bos: true }]])]);
+  if (bad.length) throw new Error([...new Set(bad)].join('; '));
   let zMax = -Infinity;
   for (const L of scene) zMax = Math.max(zMax, L.z);
   const noArea = types.filter((T) => R.byType.has(T.id)).filter((T) => { const g = luminousGeometry(T); return !(g.L > 0 || g.W > 0 || g.D > 0); });
   if (noArea.length) throw new Error(t('Işık yayan alan boyutu bilinmeyen tip: {v} — FOTOMETRİ tip tablosunda ışık yayan alanı (C0 × C90, m) girin', { v: noArea.map((T) => T.id).join(', ') }));
   // oda kutusu (m)
   const axis = axisWarning(lums, R.instances, blocks, +PP.c0 || 0);
-  const warnings = [...(axis ? [axis] : []), ...R.issues.slice(0, 3)];
+  const warnings = [...(axis ? [axis] : []), ...R.issues];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ringM = null;
   if (ring) {
     ringM = ring.map((v) => v * toM);
@@ -167,6 +171,9 @@ function computePoint(P, ids, ring, eyes) {
   }
   const zC = +P.Hc > 0 ? +P.Hc : zMax;
   if (!(zC > 0)) throw new Error(t('Tavan yüksekliği > 0 olmalı'));
+  // hiçbir armatürün hesaba girmediği gözlemci "UGR < 10" sayılıp raporda uygun çıkardı
+  if (+P.Hc > 0 && eyeH >= zC) throw new Error(t('Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı', { a: H.fmt(eyeH, 2), b: H.fmt(zC, 2) }));
+  if (zMax <= eyeH) throw new Error(t('Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez', { a: H.fmt(eyeH, 2) }));
   const room = { x0, x1, y0, y1, zF: 0, zC, ring: ringM };
   const rho = { c: +P.rc, w: +P.rw, f: +P.rf };
   let Lb, LbSrc, bg = null, extLb = false;
@@ -189,8 +196,7 @@ function computePoint(P, ids, ring, eyes) {
     for (const w of sw.warnings) if (!warnings.includes(w)) warnings.push(w);
     out.push({ x: ex, y: ey, Lb: lb, LbSrc: src, ...sw });
   }
-  if (zMax <= eyeH) warnings.push(t('Tüm armatürler göz yüksekliğinde ya da altında — kamaştırma katkısı yok'));
-  return { eyes: out, extLb, Hm, R, scene, room, bg, warnings, toM, nLum: R.instances.length, used: types.filter((T) => R.byType.has(T.id)).map((T) => `${T.id} ×${R.byType.get(T.id)}`) };
+  return { eyes: out, extLb, Hm, R, scene, room, bg, warnings, toM, nLum: R.instances.length, skipped: lums.length - R.instances.length, used: types.filter((T) => R.byType.has(T.id)).map((T) => `${T.id} ×${R.byType.get(T.id)}`) };
 }
 
 function openPointDialog() {
@@ -229,7 +235,7 @@ function openPointDialog() {
           h('div', {}, t('{nLum} armatür ({used}); tavan {zC} m; göz {v} m', { nLum: last.nLum, used: last.used.join(', '), zC: fmt(last.room.zC, 2), v: fmt(+P.eyeH, 2) })),
           last.bg ? h('div', { class: 'muted' }, t('Kutu oda {x1} × {y1} × {zC} m: doğrudan akı zemin/duvar/tavan {v} lm; E_ind,duvar {Eind} lx → Lb {Lb} cd/m² (yaklaşık)', { x1: fmt(last.room.x1 - last.room.x0, 2), y1: fmt(last.room.y1 - last.room.y0, 2), zC: fmt(last.room.zC, 2), v: last.bg.split.flux.map((v) => fmt(v, 0)).join(' / '), Eind: fmt(last.bg.Eind, 1), Lb: fmt(last.bg.Lb, 1) })) : '',
           h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, '#'), h('th', {}, t('UGR maks.')), h('th', {}, tc('doğrultu', 'Yön')), h('th', {}, 'Lb cd/m²'), h('th', {}, t('Lb kaynağı')), h('th', {}, t('Yönlere göre'))), ...rows),
-          ...last.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
+          ...last.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)), last.warnings.length > 6 ? h('div', { class: 'bad' }, `⚠ +${last.warnings.length - 6}`) : '');
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
     };
@@ -250,7 +256,7 @@ function openPointDialog() {
       const { ids: yeni, removed } = writeResults(doc, t('UGR noktası: {name}', { name: P.name || autoName }), groups);
       H.renderLayers();
       const run = {
-        name: P.name || autoName, date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
+        name: P.name || autoName, date: todayIso(), ...(last.skipped ? { skipped: last.skipped } : {}), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
         sweep: `${+P.from}–${+P.to}°/${+P.step}°`, eyes: last.eyes.map((E) => ({ x: E.x, y: E.y, UGR: Number.isFinite(E.max.UGR) ? E.max.UGR : null, az: E.max.az, Lb: E.Lb, LbSrc: E.LbSrc })),
       };
       const kul = ids.map((id) => doc.items.get(id)?.e).filter((e) => lumKind(e, doc.blocks));

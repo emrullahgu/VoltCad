@@ -116,7 +116,7 @@ test('iletişim kutuları: sihirbaz adımları, AGGORUNUM ve AGBELGE çizilir', 
   const dlg = S.dialogs.at(-1);
   assert.ok(dlg, 'sihirbaz açıldı');
   assert.match(text(dlg), /Ağ tasarım sihirbazı/);
-  assert.match(text(dlg), /Önizleme: .* tek hat \(dry-run\): \d+ pafta, \+\d+/);
+  assert.match(text(dlg), /Önizleme: .* tek hat \(deneme\): \d+ pafta, \+\d+/);
   // şablon: örnek, sonra her adım
   const selT = find(dlg, (n) => n.tag === 'select' && (n.kids || []).some((o) => text(o) === WIZ_SAMPLE.name))[0];
   selT.attrs.onchange({ target: { value: '__sample' } });
@@ -135,7 +135,7 @@ test('iletişim kutuları: sihirbaz adımları, AGGORUNUM ve AGBELGE çizilir', 
   // AGGORUNUM
   registry.actions.aggorunum();
   await tick(); await tick();
-  assert.match(text(S.dialogs.at(-1)), /Önizleme \(applyOps dry-run\)/);
+  assert.match(text(S.dialogs.at(-1)), /Önizleme \(çizim henüz değişmez\)/);
   // AGBELGE
   registry.actions.agbelge();
   await tick(); await tick();

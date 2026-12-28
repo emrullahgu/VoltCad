@@ -11,6 +11,7 @@ import { t, tn, numLocale } from '../i18n.js';
 import { isMac } from '../platform.js';
 import { showMenu } from './ctxmenu.js';
 import { recoveredName } from '../savesafe.js';
+import { abortable } from '../ui/dialogs.js';
 import { createTabs } from '../tabs/manager.js';
 import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
@@ -103,7 +104,7 @@ const activate = (x) => go(M.switchTo(x).then((ok) => { if (ok) host.$('#cad')?.
 
 async function copyPath(x) {
   const i = M.info(x), text = i.path || i.name;
-  try { await navigator.clipboard.writeText(text); toast(t('Kopyalandı: {text}', { text })); } catch { toast(t('Panoya yazılamadı: {text}', { text }), true); }
+  try { await navigator.clipboard.writeText(text); toast(t('Kopyalandı: {text}', { text })); } catch { toast(t('Kopyalanamadı: {text}', { text }), true); }
 }
 function openMenu(tab, x, y, focus = false) {
   const core = host.tabCore, list = M.visible(), i = list.indexOf(tab), k = shortcutLabels(!desktop(), isMac());
@@ -274,6 +275,16 @@ function askRecover(rows) {
         h('button', { class: 'btn', type: 'button', onclick: done(null) }, t('Sonra sor')), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: done('open') }, t('Kurtar'))));
   });
 }
+/** Tarayıcı klasörü vermez: adıyla saklanmış pano verisi bu dosyanın mı → true | false (sonraki kayıt sorulur) | 'none' (hiçbiri) | null (yanıtsız). r: {t, p}; more: aynı adla kalan kayıt. Odak "Evet"te değildir: Enter başka çizimin panosunu yüklemesin */
+function askProject(name, r, more = 0) {
+  const { h, openDlg } = host, panels = r.p.list.map((p) => p?.name).filter(Boolean);
+  return abortable(openDlg)((f, resolve, close) => {
+    const b = (v, label, cls) => h('button', { class: cls, type: 'button', autofocus: v === (more ? 'none' : false), onclick: () => { resolve(v); close(); } }, label);
+    f.append(h('h2', {}, t('Kayıtlı pano verisi')),
+      h('p', {}, t('Bu tarayıcıda "{name}" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?', { name, panels: panels.slice(0, 6).join(', ') + (panels.length > 6 ? '…' : ''), when: new Date(r.t || 0).toLocaleString(numLocale()) })),
+      h('div', { class: 'actions' }, b(more ? 'none' : false, t('Hayır, boş panoyla aç'), 'btn'), ...(more ? [b(false, t('Önceki kayda bak ({n} kayıt daha)', { n: more }), 'btn')] : []), b(true, t('Evet, bu dosyanın'), 'btn primary')));
+  });
+}
 /** Depo durumu: 'wait' deneniyor · 'off' bu oturumda açılamadı (kalıcı uyarı; yalnız kullanıcı kapatır) · 'ready' uyarı kalkar */
 function storageNotice(state) {
   if (!HAS_DOM) return;
@@ -377,7 +388,7 @@ export function init(H) {
   host = H;
   M = createTabs({
     H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null, storageOk: () => storageState() === 'ready',
-    newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb, commitEdits,
+    newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), fileIdOf: (st) => registry.filePlatform?.fileId?.(st), openingId: () => registry.filePlatform?.openingId?.(), askProject, thumb, commitEdits,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });
   registry.saveAllDrawings = async () => { const n = await M.saveAll(); if (n || !M.anyDirty()) toast(n ? tn('{n} çizim kaydedildi', n) : t('Kaydedilmemiş çizim yok')); return n; }; // SAVEALL: src/ext/filecmds.js

@@ -55,14 +55,14 @@ test('bara kuvveti: istenen ısıl kontrol yapılamadıysa sonuç "kontrol edile
   const v = await pencere({ ...BAR, Fsupport: 1e5, thermal: isil() });
   assert.match(v, /^KONTROL EDİLEMEDİ/); assert.match(v, /Ith/); assert.doesNotMatch(v, /^UYGUN/);
   assert.match(await pencere({ ...BAR, Fsupport: 1e5, thermal: isil({ Ith: 10 }) }), /^UYGUN —/);
-  assert.match(await pencere({ ...BAR, Fsupport: 1, thermal: isil() }), /^UYGUN DEĞİL —.*ısıl kontrol yapılamadı/);
+  assert.match(await pencere({ ...BAR, Fsupport: 1, thermal: isil() }), /^UYGUN DEĞİL —.*ısıl dayanım kontrol edilemedi/);
 });
 
 test('bara kuvveti: denetlenmeyen mesnet sonuç satırında adıyla yazılır; geçersiz dayanım sonucu belirsiz yapar', async () => {
   const s = { ...BAR, thermal: isil({ on: false }) };
-  assert.match(summaryText(busbarForces(s)), /mesnet denetlenmedi/);
-  assert.match(await pencere(s), /mesnet denetlenmedi/);
-  assert.match(rapor(s).text, /mesnet denetlenmedi/);
+  assert.match(summaryText(busbarForces(s)), /mesnet kontrol edilemedi/);
+  assert.match(await pencere(s), /mesnet kontrol edilemedi/);
+  assert.match(rapor(s).text, /mesnet kontrol edilemedi/);
   assert.doesNotMatch(summaryText(busbarForces({ ...s, Fsupport: 1e5 })), /denetlenmedi/);
   for (const Fsupport of [0, -5]) { const r = busbarForces({ ...s, Fsupport }); assert.equal(r.pass, null); assert.equal(r.missing.length, 1); }
 });

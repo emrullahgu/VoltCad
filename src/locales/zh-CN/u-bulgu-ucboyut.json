@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "不在水平面内",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "面域的标高不同：该操作只能用于同一平面内的面域。图形未更改。",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "封闭曲面相互相交，公共体积会被重复计算",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "路径自相交或离自身太近，公共体积会被重复计算"
+}

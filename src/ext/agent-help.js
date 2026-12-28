@@ -2,9 +2,9 @@
 //   - Ajan aracı `search_help` (kind 'read'): README ve docs/features içinde yerel BM25 araması. Ağ yok, çizim verisi yok.
 //   - YARDIMARA / HELPSEARCH komutu: aynı aramayı ajan olmadan, bir pencerede yapar.
 // Dizin (src/agent/help-index.json, ~1 MB) ilk aramada tembel yüklenir; ana pakete girmez.
-import { registerCommand, registerAction, registerAgentTool, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerAgentTool, registry, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
-import { findHowtos } from '../help/howto.js';
+import { findHowtos, orderHelp } from '../help/howto.js';
 import { createSearchHelpTool, MAX_LIMIT, MAX_QUERY_CHARS } from '../agent/tools/help.js';
 
 const loadIndex = () => import('../agent/help-index.json').then((m) => m.default || m);
@@ -50,15 +50,15 @@ export function openHelpSearch(query = null, open = null) { // open: pencereyi b
       }
       if (my !== seq) return;
       const guide = findHowtos(q);
-      if (guide.length) results = results.filter((r) => !/nasil-yapilir\.md$/.test(r.file)); // aynı adımlar yukarıda tam metniyle
+      if (guide.length) results = results.filter((r) => !/nasil-yapilir\.md$/.test(r.file)); // aynı adımlar tam metniyle gösterilir
       status.textContent = results.length + guide.length
         ? tn('{n} sonuç', '{n} sonuç', results.length + guide.length)
         : t('Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.');
-      for (const g of guide) list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' }, h('b', {}, g.title), h('ol', { style: 'margin:4px 0;padding-inline-start:20px;font-size:0.9em' }, ...g.steps.map((x) => h('li', {}, x)))));
-      for (const r of results) {
+      const act = registry.commands[q];
+      for (const { guide: g, doc: r } of orderHelp(q, guide, results, (c) => c === q || (!!act && registry.commands[c] === act))) {
+        if (g) { list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' }, h('b', {}, g.title), h('ol', { style: 'margin:4px 0;padding-inline-start:20px;font-size:0.9em' }, ...g.steps.map((x) => h('li', {}, x))))); continue; }
         list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' },
           h('div', {}, h('b', {}, r.title), r.section ? h('span', { class: 'muted' }, ' › ' + r.section) : ''),
-          h('div', { class: 'muted', style: 'font-size:0.85em' }, r.file + (r.anchor ? '#' + r.anchor : '')),
           r.commands.length ? h('div', { style: 'font-size:0.9em' }, t('Komutlar: {list}', { list: r.commands.join(', ') })) : '',
           h('div', { style: 'font-size:0.9em' }, r.excerpt)));
       }

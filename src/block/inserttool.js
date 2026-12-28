@@ -190,7 +190,7 @@ export function insertTool(ed, st0, o) {
   const askPt = () => {
     phase = 'point';
     prompt(ed, tool, st.repeat ? tn('Ekleme noktasını belirtin (Enter: bitir, {n} eklendi)', n) : t('Ekleme noktasını belirtin'), { title,
-      keywords: INSERT_KW_SETS[0], onKeyword: option, onPoint: (p) => { at = [p[0], p[1]]; askScale(); },
+      keywords: INSERT_KW_SETS[0], onKeyword: option, onPoint: (p) => { at = [p[0], p[1], p[2] || 0]; askScale(); },
       onText: (s) => { // A90 / Ö2 kısa yazımı
         const m = /^([AaÖöSs])\s*(-?\d*[.,]?\d+)$/.exec(s) || /^([Aa])\s*(.*\d.*)$/.exec(s), v = !m ? NaN : /a/i.test(m[1]) ? uAngleIn(ed, m[2]) : parseNum(m[2]);
         if (!Number.isFinite(v) || (!/a/i.test(m[1]) && !v)) return false;

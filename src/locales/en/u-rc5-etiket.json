@@ -4,7 +4,7 @@
   "kilitli katman": "locked layer",
   "elle yazılmış": "edited by hand",
   "Linye etiketi cetveldeki kablodan farklı": "Circuit label differs from the cable in the schedule",
-  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Press \"{button}\" in the PANO window; correct labels inside blocks, on locked layers and edited by hand yourself",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Press \"{button}\" in the PANEL window; correct labels inside blocks, on locked layers and edited by hand yourself",
   "Güncellenen linye etiketi: {n}": "Circuit labels updated: {n}",
   "Güncellenmeyen etiketler: {list}": "Labels not updated: {list}",
   "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "A single-line diagram, schedule, riser diagram or quantity table placed in the drawing still shows the old values: delete it and place it again",

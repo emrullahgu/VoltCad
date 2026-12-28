@@ -11,9 +11,12 @@ import {
 import {
   analyzeCabinet, normalizeCabinet, panelRating, frontViewEntities, frontViewSvg, summaryLines, legendRows, bomRows, bomCsv,
   frontBlockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
-  CABINET_SCHEMA, XKEY,
+  CABINET_SCHEMA, XKEY, RATING_DEFAULTS, BLOCK_PREFIX,
 } from '../cabinet.js';
-import { computeProject, computePanel } from '../panel.js';
+import { computeProject, computePanel, panelStatus, panelEntities, riserEntities } from '../panel.js';
+import { scheduleDrift, driftFor, driftNote } from '../autocircuit.js';
+import { unitToMeter } from '../calc.js';
+import { stalePlaced, unmarkedPlaced, panelMark, riserMark, driftKeys, PLACED } from '../panelmark.js';
 import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
@@ -96,12 +99,42 @@ let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
 // ---------------- kural paketi (mesaj paleti / MESAJLAR) ----------------
+const ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Çizimde panonun ön görünüşü var mı: paftadaki görünüş blok tanımından bilinir; bilinmeyen ad (pano sonradan yeniden adlandırıldı) da var sayılır */
+const gorunusVar = (doc, ad) => {
+  const canli = new Set(panelList().map((p) => p?.name)), bunun = (x) => x === ad || !canli.has(x);
+  for (const it of doc?.items?.values?.() || []) if (typeof it?.e?.cabinetPanel === 'string' && bunun(it.e.cabinetPanel)) return true;
+  for (const [n, b] of doc?.blocks || []) if (String(n).startsWith(BLOCK_PREFIX) && bunun(b?.cabinetPanel)) return true;
+  return false;
+};
+/** Yerleşimi yalnız açılıp kapatılmış pano: ayarlar ve anma değerleri açılıştaki gibi, çizimde ön görünüşü ve sanal kablolaması yok → bulgu üretilmez */
+const yalnizAcildi = (pn, cab, ctx) => ayni({ ...cab, uid: 0 }, { ...normalizeCabinet({}), uid: 0 }) && ayni({ ...RATING_DEFAULTS, ...pn.iec61439 }, RATING_DEFAULTS)
+  && !own(getHost()?.project?.()?.ext?.vwire?.panels, pn.name) && !gorunusVar(ctx?.doc, pn.name);
 try {
   registerPack(cabinetRulePack((pn, ctx) => {
     const cab = cabinetOf(pn, false);
-    return cab ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem: schemOf(pn, sharedOf(ctx)) } : null;
+    return cab && !yalnizAcildi(pn, cab, ctx) ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem: schemOf(pn, sharedOf(ctx)) } : null;
   }));
 } catch (err) { console.warn('Pano yerleşimi kural paketi kaydedilemedi', err); }
+
+// yerleştirilen tek hat + cetvel ve kolon şeması: güncel işareti ve yeniden çizimi (src/panelmark.js)
+const driftOf = (ctx, pn) => { // cetvel ↔ çizim farkı kural değerlendirmesi başına bir kez hesaplanır
+  const s = sharedOf(ctx), list = ctx.list();
+  return driftFor(s.drift ||= scheduleDrift(ctx.doc, list, { unitM: unitToMeter(ctx.doc.units) }), list, pn);
+};
+PLACED.tek = {
+  k: 1.6,
+  now: (ctx, name) => { const pn = ctx.list().find((p) => p.name === name), r = ctx.panels()?.get(name); return pn && r ? panelMark(pn, r, panelStatus(pn, r), driftKeys(driftOf(ctx, pn))) : null; },
+  draw: (ctx, name, at, h) => {
+    const list = ctx.list(), pn = list.find((p) => p.name === name), drift = driftOf(ctx, pn);
+    return panelEntities(ctx.doc, pn, at, h, list, ctx.project.source, { drift: driftNote(drift), driftKeys: driftKeys(drift) }).entities;
+  },
+};
+PLACED.kolon = {
+  k: 2,
+  now: (ctx) => { const res = ctx.panels(); return res && !ctx.panelSkipped?.length ? riserMark(ctx.list(), res) : null; },
+  draw: (ctx, _, at, h) => riserEntities(ctx.doc, ctx.list(), at, h, ctx.project.source).entities,
+};
 
 // şema ↔ cetvel ↔ yerleşim tutarlılığı (yalnız yerleşimi açılmış panolar)
 try {
@@ -111,7 +144,7 @@ try {
     if (!cache.has(x.res)) {
       const cab = cabinetOf(x.pn, false);
       const shared = sharedOf(ctx), schem = schemOf(x.pn, shared);
-      cache.set(x.res, schem ? schemConsistency({ md: getHost().modelDoc, pn: x.pn, schem, shared, A: cab ? analyzeFor(x.pn, x.res, cab, schem) : null }) : []);
+      cache.set(x.res, schem ? schemConsistency({ md: getHost().modelDoc, pn: x.pn, schem, shared, A: cab && !yalnizAcildi(x.pn, cab, ctx) ? analyzeFor(x.pn, x.res, cab, schem) : null }) : []);
     }
     return cache.get(x.res);
   };
@@ -121,7 +154,23 @@ try {
     rules: Object.entries(SCHEM_CODES).map(([code, C]) => ({
       code, scope: 'panel', severity: C.severity, title: C.title, clause: schemClause(), fix: C.fix, fixCmd: C.fixCmd,
       check: (x, ctx) => { const l = run(x, ctx).filter((f) => f.code === code); return l.length ? l.map((f, i) => ({ message: f.message, severity: f.severity, ...(i ? { key: `#${i + 1}` } : {}) })) : null; },
-    })),
+    })).concat({
+      code: 'PANO.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki tek hat, cetvel ya da kolon şeması eski'), clause: schemClause(),
+      fix: t('SEMAGUNCELLE ile yerinde yenileyin'), fixCmd: 'SEMAGUNCELLE',
+      check: (_, ctx) => [
+        ...stalePlaced(ctx.doc, (m) => PLACED[m.kind].now(ctx, m.name)).map((x) => ({
+          key: `${x.kind}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
+          message: x.kind === 'kolon' ? t('Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)')
+            : x.gone ? t('{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)', { panel: x.name })
+              : t('{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil', { panel: x.name }),
+          ...(x.gone && x.kind === 'tek' ? { fix: t('Çizimi silin ya da panoyu yeniden ekleyin') } : {}),
+        })),
+        ...unmarkedPlaced(ctx.doc).filter((x) => x.kind === 'tek' || x.kind === 'kolon').map((x) => ({
+          severity: 'unchecked', key: `eski|${x.kind}|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] },
+          message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: x.text || (x.kind === 'tek' ? t('tek hat ve cetvel') : t('Kolon şeması')) }), fix: t('Çizimi silip PANO penceresinden yeniden yerleştirin'), fixCmd: 'PANO',
+        })),
+      ],
+    }),
   });
 } catch (err) { console.warn('Şema tutarlılığı kural paketi kaydedilemedi', err); }
 
@@ -130,8 +179,8 @@ const SEV_STYLE = { error: 'color:var(--danger)', dimfail: 'color:var(--danger)'
 // out: true → belgenin çıktı dili (rapor), false → arayüz dili
 const sevText = (sev, out = false) => {
   const m = out
-    ? { error: tOut('Hata'), dimfail: tOut('Boyut'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Denetlenmedi') }
-    : { error: t('Hata'), dimfail: t('Boyut'), warning: t('Uyarı'), info: t('Bilgi'), unchecked: t('Denetlenmedi') };
+    ? { error: tOut('Hata'), dimfail: tOut('Boyut'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Kontrol edilemedi') }
+    : { error: t('Hata'), dimfail: t('Boyut'), warning: t('Uyarı'), info: t('Bilgi'), unchecked: t('Kontrol edilemedi') };
   return m[sev] || sev;
 };
 
@@ -185,7 +234,9 @@ function view({ onPlace = null } = {}) {
     sec(t('IEC 61439 anma değerleri'));
     add('InA [A]', num(rt, 'InA', { min: '0', placeholder: t('ana şalter In') }), REFS.InA);
     add(t('Ana bara anma akımı [A]'), num(rt, 'busIn', { min: '0' }), t('InA girilmezse bara ile ana şalterin küçüğü alınır'));
-    add(t('RDF tablosu'), sel(rt, 'rdfTable', Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])));
+    const rdfOf = () => (rt.rdfSel || rt.rdfTable !== '61439-2' ? rt.rdfTable : '');
+    add(t('RDF tablosu'), h('select', { 'data-k': 'rdfTable', onchange: (e) => { rt.rdfSel = !!e.target.value; rt.rdfTable = e.target.value || '61439-2'; update(); } },
+      ...[['', t('— seçilmedi —')], ...Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])].map(([v, l]) => h('option', { value: v, selected: v === rdfOf() }, l))));
     add(t('RDF elle'), num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: t('tablodan') }), REFS.rdfDef);
     add('Icw [kA]', num(rt, 'Icw', { min: '0' }), REFS.Icw);
     add('tcw [s]', num(rt, 'tcw', { min: '0', step: '0.1' }));
@@ -259,7 +310,7 @@ export function pinsOf(A) {
   return out;
 }
 
-const NOTE_MSG = N_('Pano yerleşimi v1: TH35 raylarına first-fit dizme (devre grupları bir arada), en küçük uygun muhafaza, kanal doluluğu tahmini, çakışma ve IEC 61439 anma kontrolleri. Ölçüler (muhafaza, kanal, klemens, MCCB gövdesi, iletken çapı) jenerik TİPİK değerlerdir; gerçek ölçüleri üretici verisinden katalog içe aktarmayla girin. RDF: {rdf}; Ipk: {ipk}; ısıl: {temp}. Bu bir mühendislik yardımcısıdır; IEC 61439 tasarım doğrulamasının (md. 10) ve rutin doğrulamanın (md. 11) yerini tutmaz.');
+const NOTE_MSG = N_('Pano yerleşimi: cihazlar TH35 raylarında ilk sığdıkları yere dizilir (devre grupları bir arada), en küçük uygun muhafaza, kanal doluluğu tahmini, çakışma ve IEC 61439 anma kontrolleri. Ölçüler (muhafaza, kanal, klemens, MCCB gövdesi, iletken çapı) jenerik TİPİK değerlerdir; gerçek ölçüleri üretici verisinden katalog içe aktarmayla girin. RDF: {rdf}; Ipk: {ipk}; ısıl: {temp}. Bu bir mühendislik yardımcısıdır; IEC 61439 tasarım doğrulamasının (md. 10) ve rutin doğrulamanın (md. 11) yerini tutmaz.');
 /** tr: t (arayüz) ya da tOut (rapor) */
 const NOTE = (tr = t) => tr(NOTE_MSG, { rdf: REFS.rdf2, ipk: REFS.Ipk, temp: REFS.temp });
 
@@ -388,12 +439,12 @@ export function reportSection(D, ctx = {}) {
       ['IP / IK', `${R.IP?.ok ? R.IP.code : '—'} / ${R.IK?.ok ? R.IK.code : '—'} (${R.location === 'dis' ? tOut('dış ortam') : tOut('iç ortam')})`],
       ['InA', R.InA ? `${fmtN(R.InA, 0)} A (${R.InAsrc})` : '—'],
       ['RDF', `${fmtN(R.rdfDist, 2)} — ${R.rdfManual ? tOut('elle') : tOut('{tableLabel}, {nDist} dağıtım devresi', { tableLabel: R.tableLabel, nDist: R.nDist })}`],
-      [tOut('Kısa devre'), R.IkA ? `Ik3 = ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : tOut('Ik3 bilinmiyor')],
+      [tOut('Kısa devre'), R.IkA ? `Ik3 ${R.ikMin ? '≥' : '='} ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : tOut('Ik3 bilinmiyor')],
     ], 8.5, 40);
     for (const tv of summaryLines(A)) D.para(tv, 8.5, { gap: 0.3 });
     const rows = R.items.map((x) => [String(x.no), x.phase, fmtN(x.Inc, 0), fmtN(x.rdf, 2), fmtN(x.load, 1), fmtN(x.Ib, 1)]);
     if (rows.length) D.table([{ t: tOut('Devre'), w: 16 }, { t: tOut('Faz'), w: 12 }, { t: 'Inc A', w: 16, align: 'right' }, { t: 'RDF', w: 14, align: 'right' }, { t: 'Inc·RDF A', w: 22, align: 'right' }, { t: 'Ib A', w: 20, align: 'right' }], rows, { pt: 7.2 });
-    D.para(tOut('Σ Inc·RDF (en yüklü faz) = {sumMax} A {v} InA = {InA} A — {v2}', { sumMax: fmtN(R.sumMax, 1), v: R.okInA === false ? '>' : '≤', InA: fmtN(R.InA, 0), v2: R.okInA === false ? tOut('UYGUN DEĞİL') : R.okInA ? tOut('UYGUN') : tOut('kontrol edilemedi') }), 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
+    D.para(tOut('Σ Inc·RDF (en yüklü faz) = {sumMax} A {v} InA = {InA} A — {v2}', { sumMax: fmtN(R.sumMax, 1), v: R.okInA === false ? '>' : R.okInA ? '≤' : '?', InA: fmtN(R.InA, 0), v2: R.okInA === false ? tOut('UYGUN DEĞİL') : R.okInA ? tOut('UYGUN') : tOut('kontrol edilemedi') }), 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
     const leg = legendRows(A).map((r) => [String(r.pos), r.tag, r.label, String(r.modules ?? ''), String(r.qty)]);
     if (leg.length) D.table([{ t: tcOut('pano', 'Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tcOut('pano', 'Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
     for (const f of A.findings) {

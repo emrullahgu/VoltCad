@@ -133,7 +133,7 @@ const OOM_RE = /out of (?:WASM )?memory|OutOfMemory|\bOOM\b|enlarge memory|alloc
 export function parseErrorInfo(err) {
   const s = String(err?.message || err);
   if (OOM_RE.test(s)) return { fresh: true, text: N_('Dosya için bellek yetmedi ya da dosya bozuk. Diğer sekmeleri kapatıp yeniden deneyin.') };
-  if (err instanceof WebAssembly.RuntimeError) return { fresh: true, text: N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).') };
+  if (err instanceof WebAssembly.RuntimeError) return { fresh: true, text: N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya). KURTAR komutuyla deneyin ya da dosyayı AutoCAD\'de DXF 2004 olarak kaydedip açın.') };
   return { fresh: false, text: s };
 }
 
@@ -202,7 +202,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     const more = withModelSpace(forLib instanceof Uint8Array ? forLib : new Uint8Array(forLib));
     if (more) { if (ptr != null) { try { lib.dwg_free(ptr); } catch { /* yok say */ } } ({ ptr, error: readError } = readFile(lib, more, Dwg_File_Type.DXF, true)); }
   }
-  if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
+  if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya). KURTAR komutuyla deneyin ya da dosyayı AutoCAD\'de DXF 2004 olarak kaydedip açın.'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
@@ -230,7 +230,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     if (!isDxf) { try { x2 = x2FromLibredwg(lib, ptr, db, Dwg_Object_Type, dwgVer, { tags: xdataTagsFromLibredwg, groups: xdataGroups, page: pageXFromLibredwg }); } catch { x2 = null; } } // u2-10a: çizim sırası, sayfa ayarı, pencere katmanları
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
   // Yarım inmiş DWG'de LibreDWG hata vermeden boş belge döndürür. Her DWG'de en az '0' katmanı vardır: hiç katman ve nesne yoksa dosya okunamamıştır.
-  if (!isDxf && !db.tables?.LAYER?.entries?.length && !db.entities?.length) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
+  if (!isDxf && !db.tables?.LAYER?.entries?.length && !db.entities?.length) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya). KURTAR komutuyla deneyin ya da dosyayı AutoCAD\'de DXF 2004 olarak kaydedip açın.'));
   const cut = rawT ? missingPlain(db, rawT.plain) : 0; if (cut) console.warn('DXF: okunamayan nesne', cut); // okuma yarıda kaldı: ham türlerin hepsi çıkarılarak bir kez daha denenir
   const noLay = rawT && (db.objects?.LAYOUT?.length || 0) < rawT.lay; // OBJECTS yarıda kaldı: paftalar yiter, içerikleri model uzayına düşerdi
   if ((cut || noLay) && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true, minDims, minLookups });

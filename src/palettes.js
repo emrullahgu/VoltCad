@@ -9,9 +9,10 @@
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
 import { expandMacro, plainParen, VALUE_PAREN } from './diesel.js';
-import { UNIT_METERS } from './units.js';
+import { commentEnd } from './lisp.js';
+import { UNIT_MM } from './units.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox, flatInsert } from './geometry.js';
+import { tess, newTessPass, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
 import { CAD_SANS } from './fontstack.js';
 import { t, N_ } from './i18n.js';
@@ -208,7 +209,7 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
  * 1 yd = 3 ft = 914,4 mm; 1 mi = 5280 ft = 1 609 344 mm; 1 mil (thou) = 0,001 in; 1 µin = 10⁻⁶ in.
  * 0 (birimsiz) çevrilmez.
  */
-export const UNIT_MM = Object.fromEntries(Object.entries(UNIT_METERS).map(([k, m]) => [k, +(m * 1000).toPrecision(15)]));
+export { UNIT_MM };
 export const UNIT_NAMES = { 0: t('birimsiz'), 1: t('inç'), 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: t('mil (0,001 in)'), 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: t('ışık yılı'), 20: 'pc', 21: 'ft (US)', 22: 'in (US)', 23: 'yd (US)', 24: 'mi (US)' };
 /** Kaynak çizim biriminden hedef birime ölçek (biri bilinmiyor / birimsiz ise 1) */
 export function unitFactor(from, to) {
@@ -218,34 +219,7 @@ export function unitFactor(from, to) {
 /** Birimler farklı, ikisi de birimsiz değil ama çarpan tanımsız (AU / ışık yılı / parsek) → ölçek 1 uygulandı uyarısı gerekir */
 export const unitUnconverted = (from, to) => from !== to && !!from && !!to && !(UNIT_MM[from] && UNIT_MM[to]);
 
-/** Blok eklemesi için öznitelikler: sabit olmayan ATTDEF'lerden varsayılan değerli ATTRIB (ekleme dönüşümüyle) */
-export function attribsFor(block, ins) {
-  const defs = (block?.entities || []).filter((x) => x?.type === 'ATTDEF' && !(x.flags & 2));
-  if (!defs.length) return [];
-  ins = flatInsert(ins);
-  const bp = block.basePoint || { x: 0, y: 0 };
-  const sx = ins.xScale ?? 1, sy = ins.yScale ?? 1;
-  const m = mul(translate(ins.insertionPoint.x, ins.insertionPoint.y), mul(rotate(ins.rotation || 0), mul(scale(sx, sy), translate(-bp.x, -bp.y))));
-  return defs.map((d) => {
-    const t = d.text && typeof d.text === 'object' ? d.text : d;
-    const sp = t.startPoint || { x: 0, y: 0 }, ep = t.endPoint || sp;
-    const [x, y] = apply(m, sp.x, sp.y), [ex, ey] = apply(m, ep.x, ep.y);
-    // yazı yönü ve boyu ekleme dönüşümünden: eşit olmayan ölçek genişlik çarpanına, iki eksende ayna 180° dönmeye çevrilir
-    const r = t.rotation || 0, ax = Math.abs(sx), ay = Math.abs(sy), w = Math.hypot(ax * Math.cos(r), ay * Math.sin(r)) || 1;
-    const h = Math.abs(ax - ay) < 1e-12 ? ay : (ax * ay) / w;
-    let rot = Math.abs(ax - ay) < 1e-12 ? r : Math.atan2(ay * Math.sin(r), ax * Math.cos(r));
-    if (sx < 0 && sy < 0) rot += Math.PI;
-    else if (sx < 0 || sy < 0) rot = Math.cos(2 * rot) >= -1e-9 ? -rot : Math.PI - rot; // ayna: yazı okunur kalır
-    const ci = d.colorIndex ?? 256;
-    return {
-      type: 'ATTRIB', layer: d.layer && d.layer !== '0' ? d.layer : ins.layer, colorIndex: ci, ...(d.color != null && (ci < 0 || ci > 256) ? { color: d.color } : {}),
-      ...(d.lineType ? { lineType: d.lineType } : {}), ...(d.lineweight != null ? { lineweight: d.lineweight } : {}),
-      tag: d.tag || '', text: typeof t.text === 'string' ? t.text : '', startPoint: { x, y, z: 0 }, endPoint: { x: ex, y: ey, z: 0 },
-      textHeight: (t.textHeight || 1) * h, rotation: rot + (ins.rotation || 0), xScale: h === ay && ax === ay ? t.xScale || 1 : ((t.xScale || 1) * w) / h,
-      halign: t.halign || 0, valign: t.valign || 0, flags: d.flags || 0, styleName: t.styleName || 'Standard', ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}),
-    };
-  });
-}
+export { attribsFor } from './block/attribs.js';
 
 const escXml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Blok yükü için küçük önizleme SVG'si (metinler kaçışlı; innerHTML'e güvenle konabilir) */
@@ -559,7 +533,7 @@ function lispSpan(s, i) {
     const c = s[j];
     if (inStr) { if (c === '\\') j++; else if (c === '"') inStr = false; continue; }
     if (c === '"') { inStr = true; continue; }
-    if (c === ';') { while (j < s.length && s[j] !== '\n') j++; continue; }
+    if (c === ';') { j = commentEnd(s, j); continue; }
     if (c === '(') { depth++; started = true; }
     else if (c === ')') { depth--; if (depth < 0) return { end: j + 1, depth, inStr }; if (depth === 0 && started) { end = j + 1; return { end, depth, inStr }; } }
   }

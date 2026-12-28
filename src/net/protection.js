@@ -142,8 +142,9 @@ export const altSourcePanels = (list, net = null) => new Set(altSourceMap(list, 
 /**
  * Ek kaynaklardan, otomatik kesmesi KISADEVRE zarfıyla (srcOk: shortcircuit.js) hesaplanmamış olanlar. Boş değilse aşırı akım cihazıyla kesme
  * yalnız proje kaynağı için kanıtlanmıştır: "uygun" verilmez (PANO ve BOYUTLANDIR ortak kuralı). IT'de zarf ikinci arızayı içermez.
+ * why: kaynağın neden sayılmadığı (shortcircuit.js srcWhy; IT'de 'IT'), ileti eksik veriyi onunla söyler (panel-level.js loopMissText).
  */
-export const altUnproven = (alts, srcOk, sys) => (alts || []).filter((s) => sys === 'IT' || !srcOk?.has(s.id));
+export const altUnproven = (alts, srcOk, sys, srcWhy = null) => (alts || []).filter((s) => sys === 'IT' || !srcOk?.has(s.id)).map((s) => ({ ...s, why: sys === 'IT' ? { k: 'IT' } : srcWhy?.get(s.id) || null }));
 
 // ---------------------------------------------------------------- KAK tipi
 export const RCD_RANK = { AC: 0, A: 1, F: 2, B: 3 };
@@ -285,7 +286,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
     if (spd) {
       const Uw = spd.Uw ?? UW_KV[st.uwCat];
       const eff = spdUpEff(spd);
-      if (eff == null) add('PROT.SPD_UP', 'unchecked', t('{name}: SPD koruma seviyesi Up girilmemiş — Up + bağlantı düşümü ≤ Uw denetlenemedi', { name: pn.name }), PROT_CLAUSE.spd, { panel: pn.name });
+      if (eff == null) add('PROT.SPD_UP', 'unchecked', t('{name}: SPD koruma seviyesi Up girilmemiş — Up + bağlantı düşümü ≤ Uw kontrol edilemedi', { name: pn.name }), PROT_CLAUSE.spd, { panel: pn.name });
       else if (eff > Uw + 1e-9) add('PROT.SPD_UP', 'error', `${pn.name}: SPD etkin koruma seviyesi Up + ΔU = ${nf(spd.Up)} + ${nf(spd.lead > 0 ? spd.lead * SPD_LEAD_KV_PER_M : 0)} = ${nf(eff)} kV > Uw = ${nf(Uw)} kV`, PROT_CLAUSE.spd, { panel: pn.name }, t('Daha düşük Up\'li SPD seçin, bağlantı iletkenlerini kısaltın ya da cihaz yakınına Tip 3 ekleyin'));
       if (spd.lead != null && spd.lead > SPD_LEAD_MAX + 1e-9) add('PROT.SPD_LEAD', 'warning', t('{name}: SPD bağlantı iletkenleri toplam boyu {lead} m > {SPD_LEAD_MAX} m', { name: pn.name, lead: nf(spd.lead), SPD_LEAD_MAX: nf(SPD_LEAD_MAX) }), PROT_CLAUSE.spdLead, { panel: pn.name }, t('Bağlantıyı kısaltın ya da V (kelvin) bağlantı yapın'));
       const UcMin = S.sys === 'IT' ? Math.sqrt(3) * U0 : 1.1 * U0;
@@ -312,7 +313,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
         }
         if (S.sys === 'TT') {
           const Ra = +pn.Ra > 0 ? +pn.Ra : null;
-          if (Ra == null) add('PROT.TT_RA', 'unchecked', t('{name}/{no}: TT — topraklayıcı direnci RA girilmemiş, RA·IΔn ≤ 50 V denetlenemedi', { name: pn.name, no: c.no }), PROT_CLAUSE.ttRcd, refs, t('Pano alanına RA (Ω) girin'));
+          if (Ra == null) add('PROT.TT_RA', 'unchecked', t('{name}/{no}: TT — topraklayıcı direnci RA girilmemiş, RA·IΔn ≤ 50 V kontrol edilemedi', { name: pn.name, no: c.no }), PROT_CLAUSE.ttRcd, refs, t('Pano alanına RA (Ω) girin'));
           else if (Ra * r.IdN / 1000 > 50 + 1e-9) add('PROT.TT_RA', 'error', `${pn.name}/${c.no}: TT — RA·IΔn = ${nf(Ra)} Ω × ${nf(r.IdN / 1000, 3)} A = ${nf(Ra * r.IdN / 1000, 1)} V > 50 V`, PROT_CLAUSE.ttRcd, refs, t('RA\'yı düşürün ya da daha küçük IΔn seçin'));
         }
       } else if (S.sys === 'TT' && !mr) {

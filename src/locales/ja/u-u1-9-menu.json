@@ -1,4 +1,5 @@
 {
+  "Kes / kopyala / yapıştır": "クリップボード",
   "Baz noktasıyla kopyala": "基点コピー",
   "Blok olarak yapıştır": "ブロックとして貼り付け",
   "Asıl koordinatlara yapıştır": "元の座標に貼り付け",
@@ -31,7 +32,7 @@
   "Nesne yakalama izleme": "オブジェクト スナップ トラッキング",
   "2B nesne yakalama": "2D オブジェクト スナップ",
   "Grup seçimi": "グループ選択",
-  "Açık zemin": "明るい背景",
+  "Beyaz zemin": "明るい背景",
   "Sağ tık özelleştirme…": "右クリックをカスタマイズ…",
   "Seçenekler": "オプション",
   "Kullanıcı tercihleri": "基本設定",

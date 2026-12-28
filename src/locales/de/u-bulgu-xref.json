@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "Datei für {n} externe Referenz nicht gefunden: {v}. Angezeigt wird weiterhin der zuletzt geladene Inhalt.",
+    "other": "Dateien für {n} externe Referenzen nicht gefunden: {v}. Angezeigt wird weiterhin der zuletzt geladene Inhalt."
+  },
+  "Öteki durumların öznitelik değerleri": "Attributwerte der anderen Status",
+  "Kırpılmış altlık": "Zugeschnittene Unterlage",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "Ein invertierter oder nicht rechteckiger Zuschnitt der Unterlage kann beim Import nicht angewendet werden: Auch derzeit ausgeblendete Linien und Texte werden übernommen. Wenn Sie das nicht möchten, zeichnen Sie zuerst mit PDFCLIP eine rechteckige Begrenzung.",
+  "Yine de içe aktar": "Trotzdem importieren"
+}

@@ -576,6 +576,6 @@ registerLispInstaller((lisp, host) => {
 // ---------------------------------------------------------------- menü
 
 registerMenuItem({ label: t('Parametre yöneticisi…'), kbd: 'PARAMETERS', run: () => paramsDialog() });
-registerMenuItem({ label: t('Kısıt durumu (SD / çelişki)…'), kbd: 'KISITDURUM', run: () => statusDialog() });
+registerMenuItem({ label: t('Kısıt durumu (serbestlik derecesi, çelişki)…'), kbd: 'KISITDURUM', run: () => statusDialog() });
 
 export { deleteParam, allDefs };

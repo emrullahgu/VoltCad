@@ -5,7 +5,7 @@
   "DİKKAT: {text}.": "注意：{text}。",
   "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "已删除没有符号的旧路径并绘制新路径（撤销：U）",
   "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "外部参照图形未计为材料：{list}。其中的符号不在本工程量清单内。",
-  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "注意：名称表示现有或待拆除设施的图层上的符号也已计入：{list}。如不是新材料，请扣除。",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.": "注意：名称表示现有或待拆除设施的图层上的符号也已计入：{list}。如不是新材料，请扣除。",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "\"{name}\" 的单位已改变（{v} → {v1}）；插入比例保持不变。如果平面图大小不对，请用 SCALE 将插入缩放 {k} 倍。",
   "Dış referans sıradan bloğa dönüştü: {list}": "外部参照变成了普通块：{list}",
   "{n} sembol linye güzergâhının dışında": "{n} 个符号不在回路路径上",

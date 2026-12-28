@@ -5,6 +5,7 @@
 // Komutlar: DOSYAKILIDI (VCKILIT, CHECKOUT), WHOHAS (KIMDE), REVERT (YENIDENYUKLE, VCRELOAD), DISKFARK (VCDIFF)
 import { registerCommand, registerAction, registerMenuItem, getHost, onActiveDoc, registerDocState, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
+import { decodeVcad } from '../vcadfile.js';
 import { docPathOf, samePath, baseName, parsePrefs, DEFAULT_PREFS, badgeModel, lockPrompt, changePrompt, diffEntities, diffSummary, fmtTime, fmtBytes } from '../checkout.js';
 import { t } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
@@ -120,7 +121,7 @@ async function claim(p, prompt) {
   if (r.status === 'locked' && r.state === 'stale' && r.own) {
     // aynı kullanıcı + aynı bilgisayardan kalan bayat kilit (ör. program çöktü): sormadan devralınır
     const r2 = await D.acquireLock(p, { force: true });
-    if (r2.status === 'acquired') { r = r2; toast(t('{p}: önceki oturumunuzdan kalan bayat kilit kaldırıldı', { p: baseName(p) })); }
+    if (r2.status === 'acquired') { r = r2; toast(t('{p}: önceki oturumunuzdan kalan eski kilit kaldırıldı', { p: baseName(p) })); }
   }
   if (!samePath(p, S.path)) { if (r.status === 'acquired') D.releaseLock(p).catch(() => {}); return; } // bu arada başka dosya açıldı
   apply(r);
@@ -290,16 +291,19 @@ function parseInWorker(name, buffer) {
     const w = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
     const done = (fn, v) => { w.terminate(); fn(v); };
     w.onmessage = (ev) => (ev.data?.ok ? done(resolve, ev.data.db) : done(reject, new Error(ev.data?.error ? t(ev.data.error, ev.data.params) : t('Ayrıştırılamadı'))));
-    w.onerror = (ev) => done(reject, new Error(ev.message || t('Ayrıştırıcı hatası')));
+    w.onerror = (ev) => done(reject, new Error(ev.message || t('Dosya okunurken beklenmeyen bir hata oluştu.')));
     w.postMessage({ id: 1, name, buffer }, [buffer]);
   });
 }
 async function loadDiskDoc(name, buffer) {
   const d = new CadDocument();
   if (/\.vcad$/i.test(name)) {
-    const o = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buffer)));
+    const o = decodeVcad(buffer).obj; // gömülü resimli proje zip'tir
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
-    d.loadNative(o, name);
+    // geçici belge: eklenti kancaları çalışırsa dosyadaki değişkenler ve makrolar etkin çizime uygulanırdı
+    const hooks = registry.nativeHooks;
+    registry.nativeHooks = [];
+    try { d.loadNative(o, name); } finally { registry.nativeHooks = hooks; }
   } else {
     const db = await parseInWorker(name, buffer);
     await noticeLoss(fileLoss(name, db)); // yarım dosyada eksik nesneler "yalnız sizde" görünür
@@ -335,7 +339,7 @@ async function compareFlow(path, fromPrompt) {
   else choices.push({ key: 'reload', label: t('Diskteki sürüme dön') }, { key: 'close', label: t('Kapat'), primary: true });
   const cf = await D.checkFile().catch(() => null);
   const when = cf && samePath(cf.path, path) && cf.disk ? fmtTime(cf.disk.mtimeMs) + ', ' : '';
-  const k = await ask({ title: t('Diskteki sürümle karşılaştırma — {path}', { path: baseName(path) }), text: [...diffSummary(d, { mineCount: A.list.length, diskCount: B.list.length }), t('Diskteki dosya: {when}{size}. Yalnız model alanı karşılaştırılır; "yalnız diskte" nesneler çizime eklenmez.', { when, size: fmtBytes(size) })] }, extra);
+  const k = await ask({ title: t('Diskteki sürümle karşılaştırma — {path}', { path: baseName(path) }), choices, text: [...diffSummary(d, { mineCount: A.list.length, diskCount: B.list.length }), t('Diskteki dosya: {when}{size}. Yalnız model alanı karşılaştırılır; "yalnız diskte" nesneler çizime eklenmez.', { when, size: fmtBytes(size) })] }, extra);
   if (k === REPLACED) return fromPrompt ? REPLACED : null;
   if (k === 'select') { selectIds(mineDiff); return fromPrompt ? 'select' : null; }
   if (k === 'reload' && !fromPrompt) { await reload(path); return null; }
@@ -365,7 +369,7 @@ function lockLine(q) {
   if (!q || q.status !== 'ok') return t('Kilit bilgisi alınamadı.');
   if (q.state === 'mine') return t('Kilit sizde — {desc}', { desc: q.desc });
   if (q.state === 'foreign') return t('Başkası düzenliyor — {desc}', { desc: q.desc });
-  if (q.state === 'stale') return t('Bayat kilit ({v}) — {desc}', { v: q.reason || t('geçersiz'), desc: q.desc });
+  if (q.state === 'stale') return t('Eski kilit ({v}) — {desc}', { v: q.reason || t('geçersiz'), desc: q.desc });
   return t('Kilit yok — dosya şu anda kimsede açık görünmüyor.');
 }
 

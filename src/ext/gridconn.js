@@ -7,6 +7,7 @@
 //   GESKURAL, GESKURALYUKLE, GRIDCONNREGS                             kullanıcı kural kümesi (JSON) yükler
 // Kalıcılık: ayarlar proje eklenti verisinde (project.ext.gridconn → .vcad "panels" ve tarayıcı proje kaydı); kaynaklar
 // (FV / depolama) doc.net'tedir (AGMODELI). Çizim nesnesi üretmez; DXF'e yazılmaz.
+import { boxMax } from '../ui/numinput.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
   registerCommitHook, registerGridConnSource, extData, extOpen, getHost, registerDocState,
@@ -27,6 +28,7 @@ import { normalizeDesign } from '../pv/strings.js';
 import { studyStamp } from '../ui/studytab.js';
 import * as CAT from './catalog.js';
 import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
+import { ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
@@ -216,14 +218,16 @@ const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', info: 'var(--mute
 const SEVM = { error: '✖', warning: '⚠', info: 'ℹ', unchecked: '?' };
 const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler "TR lisanssız üretim" kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
 
-export function render(el) {
+/** Sekmeyi açmak çizimi değiştirmiş saymaz: render'ın doldurduğu boş ayarlar başlangıçtır */
+export const render = (el) => extOpen([KEY], () => ciz(el));
+function ciz(el) {
   const H = getHost();
   if (!H?.h) return;
   const { h, fmt } = H;
   const st = dgState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); memo = { key: null, val: null }; render(el); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeDg, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (tl) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, tl);
@@ -272,7 +276,7 @@ export function render(el) {
     return h('tr', {},
       td(h('input', { type: 'checkbox', checked: enabled, onchange: (e) => { o.enabled = e.target.checked; rerender(); } }), false),
       td(c.id, false), td(tName(c.label), false, { title: `${REG_KINDS[c.kind]} — ${tData(c.note || '')}` }),
-      td(h('input', { type: 'number', step: 'any', value: val == null ? '' : String(val), placeholder: c.value == null ? t('girilmedi') : String(c.value), style: 'width:60px', onchange: (e) => { o.value = e.target.value === '' ? null : +e.target.value; rerender(); } })),
+      td(h('input', { type: 'number', step: 'any', max: /%/.test(c.unit) ? 1000 : null, value: val == null ? '' : String(val), placeholder: c.value == null ? t('girilmedi') : String(c.value), style: 'width:60px', onchange: (e) => { if (alanDenetimi([[e.target.value, c.id, 0, 1e6, { bos: true }]]).length) { geriAl(e.target, val, H.toast, c.id); return; } o.value = e.target.value === '' ? null : +e.target.value; rerender(); } })),
       td(c.unit, false), td(('value' in o && o.value !== c.value) ? t('kullanıcı tanımlı') : (DURUM_TR[c.durum] || c.durum), false), td([tData(c.dayanak), c.madde ? t('md. {madde}', { madde: tData(c.madde) }) : ''].filter(Boolean).join(' — '), false, { style: 'font-size:10px' }));
   });
   const kids = [
@@ -332,7 +336,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
   out.push(title(t('Kural kümesi denetimleri')));
   out.push(tbl([t('Kimlik'), t('Denetim'), t('Sınır'), t('Bulunan'), t('Sonuç')], A.checks.map((c) => h('tr', {},
     td(c.id, false), td(tName(c.label), false), td(c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`), td(c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`),
-    td(!c.enabled ? t('kapalı') : c.ok == null ? (c.note || t('denetlenmedi')) : c.ok ? t('✓ uygun') : t('✖ uygun değil'), false, { class: c.ok === false ? 'bad' : '' })))));
+    td(!c.enabled ? t('kapalı') : c.ok == null ? (c.note || t('kontrol edilemedi')) : c.ok ? t('✓ uygun') : t('✖ uygun değil'), false, { class: c.ok === false ? 'bad' : '' })))));
   return out;
 }
 
@@ -371,7 +375,7 @@ export function dgReport(D, A) {
       A.sc.buses.map((b) => [b.name, f(b.Ik3a / 1000, 2), f(b.Ik3b / 1000, 2), f(b.convShare == null ? null : b.convShare * 100, 1), f(b.Icn, 1), b.okAfter == null ? '—' : b.okAfter ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
   }
   D.table([{ t: tOut('Denetim'), w: 46 }, { t: tOut('Sınır'), w: 14, align: 'right' }, { t: tOut('Bulunan'), w: 14, align: 'right' }, { t: tOut('Sonuç'), w: 22 }],
-    A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
+    A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('kontrol edilemedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
   for (const i of A.issues.filter((x) => ['error', 'warning', 'unchecked'].includes(x.severity))) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı'), text: toOut(i.textOut ?? i.text) }), 7.8);
   D.para(tOut('Yöntem: {rise}; {inv}; {sc}; {en50160}. Eşik değerleri kullanıcı doğrulamalıdır.', { rise: DG_REFS.rise, inv: DG_REFS.inv, sc: DG_REFS.sc, en50160: DG_REFS.en50160 }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

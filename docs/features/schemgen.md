@@ -5,14 +5,15 @@
 Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §5.3 E20 ("cetvel → makro → sayfa"), `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "schemgen". Bağımlılık: `.vmac` makro biçimi (`docs/features/vmac.md`, `src/macros.js`). Tescilli makro / şablon biçimleri okunmaz; komut ve arayüzde marka adı kullanılmaz; yerleşik makrolar VoltCAD'in kendi kurgusal çizimleridir.
 
 ## Ne yapar
-1. **Devre listesi:** pano projesindeki (PANO) devreler okunur: anahtar `pano/no`, açıklama, yük türü (`src/panel.js kindOf`: aydınlatma / priz / motor / diğer), güç P (kW), anma akımı In, kablo. Devre başına elle **yol verme türü** (Otomatik / DOL / yıldız-üçgen / sürücü / besleme / üretme) ve **sürücü isteği** seçilebilir; seçimler projede saklanır.
+1. **Devre listesi:** pano projesindeki (PANO) devreler okunur: anahtar `pano/no`, açıklama, yük türü (<!-- geliştirici -->`src/panel.js kindOf`: <!-- /geliştirici -->aydınlatma / priz / motor / diğer), güç P (kW), anma akımı In, kablo. Devre başına elle **yol verme türü** (Otomatik / DOL / yıldız-üçgen / sürücü / besleme / üretme) ve **sürücü isteği** seçilebilir; seçimler projede saklanır.
 2. **Makro seçimi (kural tablosu):** ilk eşleşen kural kazanır; kural yük türü + güç aralığı (+ sürücü isteği) → yol verme türü ve isteğe bağlı makro adı. Makro adı `.vmac` kütüphanesinde (proje / kullanıcı / jenerik) aranır; yoksa yerleşik SEMAURET makrosu kullanılır (uyarıyla).
 3. **Sayfa ızgarasına yerleştirme:** sayfa = A3 yatay pafta, 8 sütun × 6 satır ızgara. Her makro genişliğine göre 1–3 sütun kaplar; sütunlar soldan sağa doldurulur (devre sırası korunur; sığmayan makro yeni sayfaya geçer). "Her pano yeni sayfadan" açıkken pano değişince yeni sayfa ve ayrı bara zinciri başlar.
 4. **Kesinti noktaları:** her sayfada L1 L2 L3 N PE baraları yatay tellerdir; sol kenarda (sayfa başı) ve sağ kenarda (sayfa sonu) aynı adlı kesinti noktaları (`VC_KESINTI`, `KESINTI` özniteliği) vardır. Ardışık iki sayfada sağ kenardaki adlar ve yükseklikler sonraki sayfanın sol kenarındakilerle **eşlidir**.
 5. **Cihaz etiketleri:** makronun yer tutucuları (`{=-Q?}`) projede boş olan ilk numarayı alır (`src/macros.js assignDesignations`, yapı başına). Yeniden üretimde aynı devre aynı makroyla üretiliyorsa önceki DT'leri korunur (başka cihazca alınmadıysa).
 6. **Çapraz referans:** CAPRAZREF planı (`src/crossref.js planCrossref`) aynı işlemde uygulanır: kontak görüntüleri, CREF metinleri, kesinti noktası başvuruları. Öteki alanlarda (kilitli sayfalar, kullanıcı paftaları, model) değişen başvurular da aynı adıma bağlanır.
 7. **Tek geri alma:** paftaların eklenmesi / kaldırılması, sayfa kayıtları (`doc.vcRefdes`), SEMAURET durumu ve CREF güncellemeleri tek adımdır (`src/multicommit.js commitAcross`). Öncü adım komutun çalıştırıldığı alandadır (Model ya da korunan bir pafta); etkin pafta yenilenecek bir SEMAURET sayfasıysa komut önce Model'e geçer.
-8. **Kilitli sayfa:** yeniden üretimde elle değiştirilmiş ya da SEMAKILIT ile kilitlenmiş sayfa olduğu gibi korunur; üzerindeki devreler yeniden üretilmez, DT'leri dolu sayılır, sayfa numarası yeni sayfalara verilmez.
+8. **Kilitli sayfa:** yeniden üretimde elle değiştirilmiş ya da SEMAKILIT ile kilitlenmiş sayfa olduğu gibi korunur; üzerindeki devreler yeniden üretilmez, DT'leri dolu sayılır, sayfa numarası yeni sayfalara verilmez. Panonun yeni sayfaları korunan sayfanın bara adlarını kullanır (zincir kopmaz).
+   Yeniden üretilen sayfada tel numaraları ve etiketleri aynı devrenin aynı tellerinde kalır (`src/wirecarry.js`; PLCSAYFA'da aynı kanalın telleri). Devrenin çizimi değiştiyse numarası taşınmaz, kaç telin numarasız kaldığı söylenir.
 
 ## Komutlar
 | Komut | İş |
@@ -35,10 +36,10 @@ Varsayılan (`DEFAULT_RULES`; ilk eşleşen kazanır):
 
 Biçim: `{"id", "label", "when": {"load": ["motor", "pompa", "fan"], "pMin": kW (hariç: P > pMin), "pMax": kW (dahil: P ≤ pMax), "vfd": true|false}, "start": "dol"|"yd"|"vfd"|"feeder"|"skip", "macro": "kütüphanedeki makro adı", "variant", "valueSet"}`. Gücü bilinmeyen motor güç eşikli kurallara uymaz (varsayılan tabloda besleme olur; elle seçin).
 
-**Eşikler proje kabulüdür, standart değeri değildir.** Doğrudan yol vermede kalkış akımı yaklaşık 6–8 × In'dir (`src/panel.js` KST_DEFAULT = 7); yıldız / üçgen kalkışta sargı gerilimi Un/√3 olduğundan şebekeden çekilen kalkış akımı ve momenti yaklaşık üçte bire iner (I_Y = I_Δ / 3). Yol verici türleri IEC 60947-4-1 (elektromekanik kontaktör ve motor yol vericiler), frekans dönüştürücüler IEC 61800 ailesi kapsamındadır; sınır gücü dağıtım şirketinin bağlantı koşulu ve şebeke kısa devre gücüne göre belirlenmelidir — madde numaraları baskıya göre doğrulanmalıdır. Kalkış gerilim düşümü için `docs/features/motorstart.md` (MOTORKALKIS) kullanılır; SEMAURET hesap yapmaz, yalnız şema üretir.
+**Eşikler proje kabulüdür, standart değeri değildir.** Doğrudan yol vermede kalkış akımı yaklaşık 6–8 × In'dir<!-- geliştirici --> (`src/panel.js` KST_DEFAULT = 7)<!-- /geliştirici -->; yıldız / üçgen kalkışta sargı gerilimi Un/√3 olduğundan şebekeden çekilen kalkış akımı ve momenti yaklaşık üçte bire iner (I_Y = I_Δ / 3). Yol verici türleri IEC 60947-4-1 (elektromekanik kontaktör ve motor yol vericiler), frekans dönüştürücüler IEC 61800 ailesi kapsamındadır; sınır gücü dağıtım şirketinin bağlantı koşulu ve şebeke kısa devre gücüne göre belirlenmelidir — madde numaraları baskıya göre doğrulanmalıdır. Kalkış gerilim düşümü için `docs/features/motorstart.md` (MOTORKALKIS) kullanılır; SEMAURET hesap yapmaz, yalnız şema üretir.
 
 ## Yerleşik makrolar (`src/schemgen-macros.js`)
-`src/macros.js captureMacro` ile kaydedilir (SEMAMAKROKAYDET ile aynı yol): DT yer tutucuları, bağlantı noktaları ve başvuru ağı `.vmac` kurallarına uyar; makro dosyası olarak dışa aktarılıp değiştirilebilir ve kural tablosunda adıyla gösterilebilir. Parametreler: `{$BASLIK}` (pano / no / açıklama), `{$P}` (kW), `{$IN}` (A), beslemede `{$KABLO}`.
+<!-- geliştirici -->`src/macros.js captureMacro` ile kaydedilir (SEMAMAKROKAYDET ile aynı yol): DT yer tutucuları, bağlantı noktaları ve başvuru ağı `.vmac` kurallarına uyar; makro dosyası olarak dışa aktarılıp değiştirilebilir ve kural tablosunda adıyla gösterilebilir.<!-- /geliştirici --> Parametreler: `{$BASLIK}` (pano / no / açıklama), `{$P}` (kW), `{$IN}` (A), beslemede `{$KABLO}`.
 
 | Makro (ad) | Sütun | Cihazlar |
 |---|---|---|
@@ -73,7 +74,7 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 - Çapraz başvuru kesinti noktası kipine göre yazılır (varsayılan zincir: her nokta bir sonrakini, sonuncusu bir öncekini gösterir; sayfa N sağ → sayfa N+1 sol). Biçim CAPRAZREF ayarlarıyla değişir (`docs/features/devices.md`).
 
 ## Kilit ve elle düzenleme tespiti
-- Üretimde her sayfanın **içerik özeti** saklanır: türetilmiş nesneler (kontak görüntüsü `_cref`, tel no metni `_wno`), CREF öznitelikleri, tel no alanı, UID / tutamaç ve SEMAURET işaretleri hariç tüm nesnelerin sıradan bağımsız özeti (sayılar 1e-4'e yuvarlanır; FNV tabanlı 64 bit). CAPRAZREF ya da TELNUM'un yeniden yazması sayfayı "değişmiş" yapmaz; nesne ekleme / silme / taşıma, öznitelik (DT dahil — DTNUM) değişikliği yapar.
+- Üretimde her sayfanın **içerik özeti** saklanır: türetilmiş nesneler (kontak görüntüsü, tel no metni), CREF öznitelikleri, tel no alanı, UID / tanıtıcı ve SEMAURET işaretleri hariç tüm nesnelerin sıradan bağımsız özeti (sayılar 1e-4'e yuvarlanır; FNV tabanlı 64 bit). CAPRAZREF ya da TELNUM'un yeniden yazması sayfayı "değişmiş" yapmaz; nesne ekleme / silme / taşıma, öznitelik (DT dahil — DTNUM) değişikliği yapar.
 - Yeniden üretimde: açık kilit (SEMAKILIT; antet çerçevesinin işareti `pid!` ve kayıt) ya da özet farkı → sayfa korunur. Kayıt yoksa (DXF'ten yüklenen proje) işaretsiz kullanıcı nesnesi içeren sayfa korunur.
 - Korunan sayfalardaki CREF metinleri (ör. komşu sayfanın kesinti noktası adresi) aynı geri alma adımında güncellenebilir; bu türetilmiş alandır, kilidi bozmaz.
 - Kaldırılan sayfalardaki devreler yeniden üretilir; elle eklenen notlar yalnız kilitli sayfalarda kalır — korunması gereken sayfayı düzenleyin ya da kilitleyin.
@@ -81,14 +82,20 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 - Pafta sekme sırası: yeni ve korunan SEMAURET paftaları kendi yuvalarında sayfa numarasına göre sıralanır (kilitli sayfa zincirin ortasındaysa da SEMA-1, SEMA-2, SEMA-3); kullanıcı paftaları yerinde kalır.
 - Üretilecek ve kaldırılacak sayfa yoksa (ör. bütün devreler atlandı) belge değişmez, boş geri alma adımı açılmaz.
 
-## Kalıcılık
+## Nerede saklanır
+
+Sayfalar DXF 2004'te de tanınır: dosya yeniden açılınca hangi sayfanın hangi devrelere ait olduğu bilinir. Elle değişiklik DXF'ten sonra
+yalnız sayfaya yeni nesne eklenmişse anlaşılır.
+
 - `.vcad`: `docExt.schemgen` = `{v, settings: {prefix, startPage, byPanel, feeders, desc, fn, loc, rules?, overrides?}, pages: [{pid, name, pageNo, group, hash, locked, circuits: [{key, macro, start, dts, instance, col, span}]}]}`; paftada `_vcSchem = pid`; sayfa kayıtları `docExt.refdes` (YAPI / SAYFA ile aynı).
+<!-- geliştirici -->
 - DXF 2004: nesne başına VOLTCAD XDATA `schemgen` alanı (`_sg`): `pid` (sayfa donatısı), `pid:pano/no` (makro nesneleri), `pid!` (kilitli sayfanın antet çerçevesi). Sayfa ızgarası VOLTCAD_REFDES XRECORD ile taşınır. DXF yüklemesinde SEMAURET kayıtları taşınmaz; sayfalar ve devreleri işaretlerden yeniden tanınır (içerik özeti bilinmediği için yalnız işaretsiz nesne eklenmişse "elle değişmiş" sayılır).
+<!-- /geliştirici -->
 
 ## Varsayımlar ve sınırlar
 - Motor devresinde cetveldeki KAK yol verme makrosuna çizilmez; üretim uyarı verir, elle eklenir.
 - Cetvel sonradan değişirse şema kendiliğinden güncellenmez: MESAJLAR'da `PANO.SEMAESKI` / `PANO.SEMAYOK` bildirir, SEMAURET yeniden çalıştırılır. TELNUM sayfayı "elle değişmiş" yapmaz.
-- Kaynak yalnız pano projesidir (PANO devre listesi); ağ modeli (AGMODEL) yükleri ve tablo içe aktarma bu sürümde yok (saf API `generate(md, {circuits})` her listeyi kabul eder).
+- Kaynak yalnız pano projesidir (PANO devre listesi); ağ modeli (AGMODEL) yükleri ve tablo içe aktarma bu sürümde yok.
 - Sayfa boyu A3 ve 8 sütun sabittir; sayfa başına tek sıra (satır doluluğu yok). Sütun sırası devre sırasıdır (yeniden sıralama / sıkıştırma yapılmaz).
 - Kumanda devresi doğrudan L1–N'den beslenir; makine donanımında kumanda transformatörü ve koruması (IEC 60204-1) gerekiyorsa makro değiştirilmeli ya da kural tablosunda kendi makronuz gösterilmelidir. Motor PE bağlantısı ve motor klemens dizisi çizilmez; kablo / klemens planı ayrıca (KLEMENS, KABLO).
 - Yıldız / üçgen makrosunda L1 / L2 / L3 ayrı potansiyel kalır; kontaklar arasındaki tel parçası en yakın fazın adını taşır (`docs/features/schemnet.md`).

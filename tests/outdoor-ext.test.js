@@ -123,3 +123,19 @@ test('AYDRAPOR katkısı: veri yokken sayfa yok, veri varsa kabuller ve render',
   assert.ok(X.hasData());
   assert.ok(project.ext.outdoor.params && project.ext.outdoor.oparams);
 });
+
+test('tipi çözülemeyen armatür varken GR / Ev / ULR sınırı "uygun" sayılmaz, raporda yazılır; aşım kalır', () => {
+  const { doc, project } = setup();
+  project.ext.photometry.types.push({ ...project.ext.photometry.types[0], id: 'B' }); // iki tip: varsayılan yok
+  doc.addEntities('arm', [ins('ARM1', 5, 5), ins('ARM1', 15, 5)]);
+  const [area] = doc.addEntities('alan', [pl([[0, 0], [20, 0], [20, 10], [0, 10]])]);
+  const P = { rho: 0.2, step: 90, Em: 1, GRL: 90 };
+  assert.equal(cmdOutdoor({ doc }, [area], P).rows[0].res.ok, true);
+  project.ext.photometry.blockMap.ARM2 = { type: 'YOK' }; doc.addEntities('arm', [ins('ARM2', 10, 5)]);
+  const r = cmdOutdoor({ doc }, [area], { ...P, write: true, name: 'Otopark' }).rows[0].res;
+  assert.equal(r.ok, null); assert.ok(r.checks.every((c) => c.ok === null));
+  assert.equal(cmdOutdoor({ doc }, [area], { ...P, Em: 1e4 }).rows[0].res.ok, false);
+  assert.match(reportRows().areas[0].at(-1), /kontrol edilemedi/);
+  const p = []; X.renderReport({ heading() {}, table() {}, para: (s) => p.push(s) }); assert.match(p.join('\n'), /Hesaba katılmayan blok var.*Otopark: 1/);
+  const o = cmdObtrusive({ doc }, [[[0, 30], [5, 30]]], {}); assert.ok(o.res.skipped === 1 && o.res.ok !== true);
+});

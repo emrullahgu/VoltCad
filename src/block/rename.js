@@ -4,7 +4,7 @@
 // (katmanın çizgi tipi, çizgi tipindeki yazı, ölçü stilinin yazısı / ok bloğu). Tablo sırası ve kayıt kimliği (tutamaç)
 // korunur; tek geri alma adımıdır. Belge: docs/features/blocks.md · Testler: tests/r6-blok.test.js
 import { nameOk } from '../ops.js';
-import { commitAcross } from '../multicommit.js';
+import { commitRename, refsOf } from '../refsweep.js';
 import { t, N_ } from '../i18n.js';
 import { blockNameError, nameKey, userBlocks, blockUsage } from './core.js';
 
@@ -14,7 +14,6 @@ export const RENAME_KINDS = Object.freeze([
   { id: 'blocks', label: N_('Bloklar'), map: 'blocks' }, { id: 'dimStyles', label: N_('Ölçü stilleri') }, { id: 'layers', label: N_('Katmanlar') },
   { id: 'ltypes', label: N_('Çizgi tipleri'), map: 'ltypes' }, { id: 'textStyles', label: N_('Yazı stilleri'), map: 'textStyles' },
 ]);
-const DIM_STYLED = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'TOLERANCE', 'MULTILEADER', 'MLEADER']);
 const DIM_BLK = ['DIMBLK', 'DIMBLK1', 'DIMBLK2', 'DIMLDRBLK'];
 
 /** Yeniden adlandırılabilen adlar (sıralı) */
@@ -64,20 +63,6 @@ function nameView(doc, kind) {
 }
 
 /**
- * Nesnedeki başvuruları yerinde değiştirir → değişti mi. map: eski ad → yeni ad (bloklarda birebir, ötekilerde BÜYÜK harf anahtar).
- * dry: yalnız bakar (kopyalamadan önce: büyük çizimde her nesne kopyalanmasın)
- */
-function patcher(kind, map) {
-  const key = kind === 'blocks' ? (s) => s : up, val = kind === 'ltypes' ? up : (s) => s;
-  const put = (o, k, dry) => { if (!o || typeof o[k] !== 'string') return false; const to = map.get(key(o[k])); if (to === undefined) return false; if (!dry) o[k] = val(to); return true; };
-  if (kind === 'blocks') return (e, dry) => { let c = false; if ('name' in e && e.type !== 'IMAGE') c = put(e, 'name', dry); if (e._ml) { c = put(e._ml.ins, 'name', dry) || c; c = put(e._ml, 'block', dry) || c; } return c; };
-  if (kind === 'ltypes') return (e, dry) => { let c = put(e, 'lineType', dry); for (const a of e.attribs || []) c = put(a, 'lineType', dry) || c; return c; };
-  const text = (e, dry) => { let c = DIM_STYLED.has(e.type) ? false : put(e, 'styleName', dry); c = put(e, 'textStyle', dry) || c; if (e.text && typeof e.text === 'object') c = put(e.text, 'styleName', dry) || c; return c; };
-  return (e, dry) => { let c = text(e, dry); for (const a of e.attribs || []) c = text(a, dry) || c; return c; };
-}
-const touched = (list, fix) => { let any = false; const out = (list || []).map((e) => { if (!e || !fix(e, true)) return e; any = true; const c = structuredClone(e); fix(c); return c; }); return any ? out : null; };
-
-/**
  * Blok / çizgi tipi / yazı stili adını değiştirir.
  * @param {{model:object, active?:object, onSide?:(fwd:boolean, from:string, to:string)=>void, refresh?:()=>void}} ctx  active: geri alma adımının yazılacağı belge
  * @returns {{error?:string, name?:string, n?:number}}
@@ -110,23 +95,20 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
   // görünürlük durumlu blokta eski addan türetilmiş statik durum blokları (AD_DURUM, dosya yazılırken kurulur) çöp kalmasın
   const vis = kind === 'blocks' ? steps.filter((s) => s.rec?._vis).map((s) => s.key + '_') : [], use = vis.length ? blockUsage(model) : null;
   const stale = vis.length ? [...map].filter(([k, b]) => b?._derived && !use.has(k) && vis.some((p) => k.startsWith(p))) : [];
-  const fix = patcher(kind, names);
-  const docs = new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)]);
-  const per = new Map(), side = [];
+  const low = kind === 'blocks' ? (x) => x : up, hit = (e) => !!e && refsOf(kind, e).some(([o, k]) => names.has(low(o[k])));
+  const docs = new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)]), own = [];
   let n = 0;
-  const swap = (o, k, after) => { const before = o[k]; side.push((fwd) => { o[k] = fwd ? after : before; }); };
-  for (const d of docs) {
-    const ch = [];
-    for (const [id, it] of d.items) if (fix(it.e, true)) { const after = structuredClone(it.e); fix(after); ch.push({ id, before: structuredClone(it.e), after }); }
-    if (ch.length) per.set(d, ch);
-    n += ch.length;
+  for (const d of docs) for (const [id, it] of d.items) if (hit(it.e)) {
+    n++; if (d !== active) continue;
+    const after = structuredClone(it.e);
+    for (const [o, k] of refsOf(kind, after)) if (names.has(low(o[k]))) o[k] = kind === 'ltypes' ? up(names.get(low(o[k]))) : names.get(low(o[k]));
+    own.push({ id, before: structuredClone(it.e), after });
   }
-  for (const L of model.layouts || []) if (!L._doc) { const a = touched(L.entities, fix); if (a) { swap(L, 'entities', a); n += a.length; } }
-  for (const b of model.blocks.values()) { const a = touched(b?.entities, fix); if (a) swap(b, 'entities', a); }
+  for (const L of model.layouts || []) if (!L._doc) n += (L.entities || []).filter(hit).length;
   // Tablolar arası başvurular. Kayıtlar her seferinde canlı tablodan okunur: aradaki STYLE / DIMSTYLE geri almaları kayıt
   // nesnelerini yenileriyle değiştirebilir.
-  const refs = (fwd) => {
-    const ren = new Map(steps.map((s) => (fwd ? [up(s.old), s.name] : [up(s.name), s.old])));
+  const refs = (pairs) => {
+    const ren = new Map(pairs.map(([a, b]) => [up(a), b]));
     const put = (o, k) => { const v = o && typeof o[k] === 'string' ? ren.get(up(o[k])) : undefined; if (v !== undefined) o[k] = kind === 'ltypes' ? up(v) : v; };
     if (kind === 'ltypes') {
       for (const L of model.layers.values()) put(L, 'lt');
@@ -136,27 +118,27 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
     }
     for (const s of [...Object.values(model._dimStyles?.tbl || {}), model._dimStyles?.ovr]) for (const k of kind === 'blocks' ? DIM_BLK : ['DIMTXSTY']) put(s, k);
     if (kind === 'blocks') for (const s of Object.values(model._mlStyles || {})) put(s, 'block'); // çoklu kılavuz stilinin içerik bloğu
-    if (kind === 'textStyles') for (const d of model.ltypes.values()) for (const x of d?.elems || []) put(x, 'style');
+    if (kind === 'textStyles') {
+      put(model.header, 'TEXTSTYLE'); // geçerli yazı stili
+      for (const s of Object.values(model._mlStyles || {})) put(s, 'tstyle');
+      for (const d of model.ltypes.values()) for (const x of d?.elems || []) put(x, 'style');
+    }
   };
   // tablo: kayıt nesnesi (tutamacıyla) ve sırası aynı kalır; srcNames: dosyadaki kayıt yerinde adlandırılsın (dxf/patchwriter.js)
-  const run = (fwd) => {
+  const table = (fwd, pairs) => {
     if (fwd) for (const [k] of stale) map.delete(k); else for (const [k, b] of stale) map.set(k, b);
-    order(new Map(steps.map((s) => (fwd ? [s.key, s.newKey] : [s.newKey, s.key]))));
-    for (const s of steps) {
-      const rec = map.get(fwd ? s.newKey : s.key);
-      if (!rec) continue;
-      if (s.had != null) rec.name = fwd ? s.name : s.had;
-      if (kind === 'blocks') continue;
-      if (fwd) rec.srcNames = [...(s.was || []), s.key]; else if (s.was) rec.srcNames = s.was; else delete rec.srcNames;
-    }
-    refs(fwd);
-    for (const f of side) f(fwd);
-    for (const s of steps) onSide(fwd, s.old, s.name);
+    steps.forEach((s, i) => {
+      const to = pairs[i][1], rec = map.get(low(to)), home = to === s.old;
+      if (!rec) return;
+      if (s.had != null) rec.name = home ? s.had : to;
+      if (kind === 'blocks') return;
+      if (!home) rec.srcNames = [...(s.was || []), s.key]; else if (s.was) rec.srcNames = s.was; else delete rec.srcNames;
+    });
+    refs(pairs);
+    pairs.forEach(([a, b]) => { if (a !== b) onSide(true, a, b); });
   };
   const redraw = () => { for (const d of new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)])) d.rebuildAll(); refresh(); };
-  run(true);
-  commitAcross(active, per, label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), { undo: () => { run(false); redraw(); }, redo: () => { run(true); redraw(); } });
-  redraw();
+  commitRename({ model, active, label: label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), own, table, refresh: redraw }, kind, steps.map((s) => ({ from: s.old, to: s.name })));
   model.dirty = true; active.dirty = true;
   return { error, done: steps.length, n };
 }

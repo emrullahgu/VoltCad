@@ -329,7 +329,7 @@ test('-HIJYEN: kayıtlı (varsayılan) ayarlarla uygular, tek adım', () => {
   registry.actions.hygienecl(ed, {});
   assert.equal(doc.undoStack.length, u + 1);
   assert.equal(doc.items.size, 4);
-  assert.ok(msgs.some((m) => /Proje hijyeni:/.test(m)));
+  assert.ok(msgs.some((m) => /Proje temizliği:/.test(m)));
   registry.actions.hygienecl(ed, {});
   assert.ok(msgs.some((m) => /temizlenecek bir şey bulunamadı/.test(m)));
 });

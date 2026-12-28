@@ -61,7 +61,7 @@
   "Seçili katmanlar: {list}": "Capas seleccionadas: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Designe un objeto en la capa que desea fusionar",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "La capa de destino debe ser distinta de las capas que se fusionan.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "La capa {list} se fusionará con la capa \"{to}\". ¿Desea continuar?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "La capa {list} se fusionará con la capa «{to}» y después se eliminará. ¿Desea continuar?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "{n} objeto movido a la capa \"{to}\"; capas de origen eliminadas.",
     "many": "{n} objetos movidos a la capa \"{to}\"; capas de origen eliminadas.",

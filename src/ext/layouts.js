@@ -128,7 +128,7 @@ function tabMenu(L, x, y) {
       { label: t('Şablon olarak kaydet…'), disabled: ro, run: () => ops.saveAs(L).catch((err) => say(err.message, true)) },
       { label: t('Sayfa…'), disabled: ro, run: () => { go(L); H().app.leaveMspace?.(); ed.run('refdesSheet'); } },
       { label: t('Sola taşı'), disabled: ro || i <= 0, run: () => ops.move(L, i - 1) }, { label: t('Sağa taşı'), disabled: ro || i >= n - 1, run: () => ops.move(L, i + 1) }, { label: t('Sil'), disabled: ro, run: () => ops.remove(L) }, '-',
-      { label: t('Sayfa ayarı…'), disabled: ro, run: () => { go(L); ed.run('pagesetup'); } }, { label: t('Çizdir…'), disabled: ro, run: () => { go(L); ed.run('plot'); } },
+      { label: t('Sayfa ayarı…'), disabled: ro, run: () => { go(L); ed.run('pagesetup'); } }, { label: t('Yazdır…'), disabled: ro, run: () => { go(L); ed.run('plot'); } },
     ] : [{ label: t('Bütün paftaları yayımla…'), disabled: ro || !n, run: () => ed.run('publish') }]),
   ], { above: true });
 }

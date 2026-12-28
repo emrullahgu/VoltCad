@@ -33,7 +33,7 @@ async function breakCmd(eng, pick) {
   const it = D.items.get(s.id), e = it.e;
   if (D.isLocked(it)) { eng.say(t('Kilitli katmandaki nesne değiştirilemez.')); return; }
   const same = dist(p, r.p) < 1e-9, parts = !BREAKABLE.includes(e.type) ? null : same ? breakAt(e, p) : /^(ELLIPSE|SPLINE)$/.test(e.type) ? breakCurve(e, p, r.p) : breakEntity(e, p, r.p);
-  if (!parts?.length) { eng.say(t('Kopma yapılamadı')); return; }
+  if (!parts?.length) { eng.say(t('Nesne koparılamadı: noktalar aynı ya da nesnenin ucunda. Nesne üzerinde başka nokta gösterin.')); return; }
   D.commit(t('Kopar'), splitChanges(D, s.id, parts));
 }
 

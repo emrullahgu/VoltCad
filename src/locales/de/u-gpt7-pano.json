@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "eine Betriebsart, die die Stellung eines verriegelten Schalters ändert, wurde nicht berücksichtigt ({list}): die Betriebsart im Fenster ISLETMEMODU oder die Verriegelung im Fenster AGMODELI korrigieren",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "Betriebsart oder Verriegelung des Schalters korrigieren",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "Datensätze, die auch einen anderen Verteiler betreffen, wurden nicht geändert; zum Übernehmen auch den Verteiler in Klammern ankreuzen: {list}"
+}

@@ -10,6 +10,8 @@
 //   Q_kum(n) = kum_n[i]  (girilmişse)  |  Q_kum(n−1) + Σ satır_n[i]
 //   Q_bu(n)  = Q_kum(n) − Q_kum(n−1)                      (Q_kum(0) = 0)
 //   T_kum(n) = round₂(Q_kum(n) × P_i),  T_önc = T_kum(n−1),  T_bu = T_kum − T_önc
+// Onaydan sonra birim fiyat değişirse önceden onaylanan işin farkı R = round₂(Q_önc × P) − T_önc de bu döneme girer (redo; ayrı yazılır).
+// contract.keepApproved açıkken girmez: T_kum(n) = T_önc + round₂(Q_bu × P), eski miktar onaylı tutarında kalır.
 // Bu yazım "bu dönem" toplamlarının dönemler boyunca sözleşme bedeline (iş tamamlanınca) tam olarak eklenmesini sağlar.
 // Uyarılar: negatif bu dönem miktarı, negatif kümülatif, sözleşme miktarı aşımı (%), tarih sırası, ifade hatası.
 import { evaluate } from '../params.js';
@@ -96,8 +98,8 @@ export function snapshotOf(P, I) {
   for (const [id, x] of P.items) items[id] = { cum: x.cum, prev: x.prev, amtCum: x.amtCum, amtPrev: x.amtPrev, ...(x.it ? { at: { poz: x.it.poz, desc: x.it.desc, unit: x.it.unit, qty: x.it.qty, price: x.it.price } } : {}) };
   const cp = (o) => JSON.parse(JSON.stringify(o ?? null));
   return {
-    t: new Date().toISOString(), items, ...(P.contract ? { contract: cp(P.contract) } : {}),
-    icmal: { now: cp(I.now), prev: cp(I.prev), cum: cp(I.cum), ded: cp(I.ded), pn: I.pn ?? null, escHow: I.escHow || 'none', escTerms: cp(I.escTerms || []), vatPct: I.vatPct ?? null },
+    t: new Date().toISOString(), items, redo: P.redo || 0, ...(P.contract ? { contract: cp(P.contract) } : {}),
+    icmal: { now: cp(I.now), prev: cp(I.prev), cum: cp(I.cum), ded: cp(I.ded), pn: I.pn ?? null, escHow: I.escHow || 'none', escTerms: cp(I.escTerms || []), vatPct: I.vatPct ?? null, ...(I.gaps?.length ? { gaps: cp(I.gaps), escGap: !!I.escGap } : {}) },
   };
 }
 
@@ -120,6 +122,8 @@ function itemAt(it, s, stale) {
   if (s?.at && typeof s.at === 'object') return { ...it, poz: String(s.at.poz ?? it.poz), desc: String(s.at.desc ?? it.desc), unit: String(s.at.unit || it.unit), qty: num(s.at.qty), price: num(s.at.price) };
   return s && stale && !(Math.abs(num(s.cum, 0)) > 1e-9 && !priceDiffers(it, s)) ? { ...it, qty: null, price: null } : it;
 }
+/** redo saklamayan eski onayda önceki işin birim fiyat farkı: onay anındaki fiyattan geri bulunur (fiyatı da saklanmamış kalem katılmaz) */
+const oldRedo = (S) => round(Object.values(S.items).reduce((s, x) => s + (num(x?.at?.price) != null ? round(num(x.prev, 0) * x.at.price, 2) - num(x.amtPrev, 0) : 0), 0), 2);
 const priceDiffers = (it, s) => Math.abs(itemAmount(it, num(s.cum, 0)) - num(s.amtCum, 0)) > 0.005;
 
 /** Yeni dönem (bir sonraki numara) */
@@ -133,7 +137,7 @@ export function newPeriod(periods = [], date = todayIso()) {
  * Tüm dönemlerin kalem miktarları ve tutarları.
  * @param {object} contract normalizeContract()
  * @param {object[]} periods normalizePeriods()
- * @returns {{periods: {p, items: Map<kalemId, {cum, prev, now, amtCum, amtPrev, amtNow, pct, src, it}>, work: {cum, prev, now}, contract: {total, currency, frozenAt, n}, warnings: string[]}[]}}
+ * @returns {{periods: {p, items: Map<kalemId, {cum, prev, now, amtCum, amtPrev, amtNow, pct, src, it}>, work: {cum, prev, now}, redo: number, contract: {total, currency, frozenAt, n}, warnings: string[]}[]}}
  *   it: satırın geçerli sözleşme bilgisi (onaylı dönemde onay anındaki); contract.total null: onay anındaki bedel bilinmiyor
  */
 export function computeQuantities(contract, periods) {
@@ -161,7 +165,7 @@ export function computeQuantities(contract, periods) {
       inc.set(L.itemId, (inc.get(L.itemId) || 0) + v);
     }
     const rows = new Map();
-    let wc = 0, wp = 0;
+    let wc = 0, wp = 0, redoSum = 0;
     let drift = false;
     for (const it of items) {
       const livePrev = last.get(it.id) || 0;
@@ -179,7 +183,8 @@ export function computeQuantities(contract, periods) {
         const hasCum = Object.prototype.hasOwnProperty.call(p.cum, it.id);
         if (hasCum && inc.has(it.id)) warnings.push(t('{poz}: kümülatif miktar girildiği için ölçüm satırları yok sayıldı', { poz: it.poz || it.desc }));
         cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), qtyDigits(it));
-        amtCum = itemAmount(it, cum);
+        // onaylı tutar güncel fiyattan farklıysa (redo) keepApproved'da yeni miktar güncel fiyatla, eksilen miktar onaylı tutarıyla orantılı
+        amtCum = !contract.keepApproved || Math.abs(itemAmount(it, prev) - amtPrev) <= 0.004 ? itemAmount(it, cum) : round(cum < prev && prev > 0 ? amtPrev * cum / prev : amtPrev + itemAmount(it, cum - prev), 2);
         src = hasCum ? 'cum' : inc.has(it.id) ? 'lines' : 'carry';
       }
       const now = round(cum - prev, qtyDigits(it)), v = S ? itemAt(it, s, stale) : it;
@@ -188,7 +193,12 @@ export function computeQuantities(contract, periods) {
       const tag = v.poz || v.desc || it.id;
       // birim fiyat onaydan sonra değişti: önceki işin fiyat farkı da bu döneme düşer (T_bu = Q_kum × P − T_önc)
       const redo = S ? 0 : round(itemAmount(it, prev) - amtPrev, 2);
-      if (redo) warnings.push(t('{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi', { tag, qty: fmtNum(prev, 6), unit: unitLabel(it.unit), amount: redo.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }));
+      if (redo) {
+        const q = { tag, qty: fmtNum(prev, 6), unit: unitLabel(it.unit), amount: redo.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) };
+        if (!contract.keepApproved) redoSum += redo;
+        warnings.push(contract.keepApproved ? t('{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı', q)
+          : t('{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi', q));
+      }
       if (now < -1e-9) warnings.push(t('{tag}: bu dönem miktarı negatif ({now}) — önceki kümülatiften az ölçüldü', { tag, now }));
       if (cum < -1e-9) warnings.push(t('{tag}: kümülatif miktar negatif', { tag }));
       if (overQty(v, cum)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: fmtNum(cum / v.qty * 100, 1) }));
@@ -199,7 +209,7 @@ export function computeQuantities(contract, periods) {
     }
     if (drift) warnings.push(t('{no} No\'lu hak ediş onaylı: önceki dönem(ler) onaydan sonra değişti — onaylı değerler kullanıldı', { no: p.no }));
     wc = round(wc, 2); wp = round(wp, 2);
-    out.push({ p, items: rows, work: { cum: wc, prev: wp, now: round(wc - wp, 2) }, contract: con, warnings, frozen: !!S });
+    out.push({ p, items: rows, work: { cum: wc, prev: wp, now: round(wc - wp, 2) }, redo: S ? num(S.redo) ?? oldRedo(S) : round(redoSum, 2), contract: con, warnings, frozen: !!S });
   }
   return { periods: out };
 }

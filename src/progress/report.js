@@ -2,7 +2,7 @@
 import { PdfDoc } from '../pdfdoc.js';
 import { unitLabelOut } from '../prices.js';
 import { contractTotal, qtyDigits } from './contract.js';
-import { ICMAL_ROWS, PROGRESS_NOTES } from './model.js';
+import { icmalRows, icmalNow, PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut, dateOut, pctOut, itemOut } from '../i18nout.js';
@@ -45,9 +45,9 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
   }
   D.heading(tOut('İcmal'), lv + 1);
   const ic = [];
-  for (const [label, k] of ICMAL_ROWS) {
+  for (const [label, k] of icmalRows(I)) {
     if (k === 'ded') { for (const d of I.ded) ic.push([`  ${d.label}`, fm(d.cum), fm(d.prev), fm(d.now)]); continue; }
-    ic.push({ cells: [label(I), fm(I.cum[k]), fm(I.prev[k]), fm(I.now[k])], bold: k === 'pay' || k === 'gross' });
+    ic.push({ cells: [label(I), fm(I.cum[k]), fm(I.prev[k]), icmalNow(I, k, fm)], bold: k === 'pay' || k === 'gross' });
   }
   D.table([{ t: tOut('Kalem'), w: 46 }, { t: tOut('Kümülatif ({cur})', { cur }), w: 18, align: 'right' }, { t: tOut('Önceki ({cur})', { cur }), w: 18, align: 'right' }, { t: tOut('Bu dönem ({cur})', { cur }), w: 18, align: 'right' }], ic, { pt: 7.8 });
   const warns = [...new Set(I.warnings)];

@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "Installazione annullata",
   "Yükleme penceresi açılamadı": "Impossibile aprire la finestra di installazione",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "Gli aggiornamenti desktop vengono forniti con il pacchetto di installazione.",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "Impossibile verificare la disponibilità di aggiornamenti (potrebbe essere offline)",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "Impossibile verificare la disponibilità di aggiornamenti (potrebbe essere offline)",
   "Yeni sürüm indiriliyor…": "Download della nuova versione in corso…",
   "En son sürümü kullanıyorsunuz": "È in uso la versione più recente",
   "Çevrimdışı kullanım…": "Uso offline…",

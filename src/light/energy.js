@@ -25,7 +25,7 @@ import { tData } from '../i18n-data.js';
 export const DEFAULTS = DEFAULTS_JSON;
 export const LPD_LIMITS = LPD_JSON;
 export const SAMPLE_LABEL = t('Kurgusal örnek — gerçek ürün verisi değildir');
-export const LIMITS = Object.freeze({ zones: 500, drivers: 200, results: 200, schedule: 64, name: 80, groups: 256 });
+export const LIMITS = Object.freeze({ zones: 500, drivers: 200, schedule: 64, name: 80, groups: 256 });
 export const CLAUSE = Object.freeze({
   leni: t('EN 15193-1:2017 §6 basit yöntem (madde no. doğrulanmalı)'),
   mcb: t('IEC 60898-1 anlık açma aralıkları B 3–5, C 5–10, D 10–20 × In (tablo no. doğrulanmalı)'),
@@ -148,7 +148,8 @@ export function lpdCheck(r, profile) {
   const missing = [];
   if (a == null && b == null) missing.push(t('profilde LPD sınırı'));
   if ((a != null || b != null) && !(r?.lpd > 0)) missing.push(t('armatür gücü ya da alan')) /* 0 W/m²: güç girilmemiş ya da armatür yok */;
-  if (r?.unknown > 0) missing.push(t('{n} armatürün gücü', { n: r.unknown }));
+  const nUnk = (r?.unknown || 0) + (r?.skipped || 0); // skipped: tipi çözülemediği için hesaba hiç katılmayan
+  if (nUnk > 0) missing.push(t('{n} armatürün gücü', { n: nUnk }));
   if (b != null && r?.lpd > 0 && !(r?.lpdn > 0)) missing.push(t('ortalama aydınlık Ē'));
   return { ok: fails.length ? false : missing.length ? null : true, fails, missing, profile };
 }
@@ -615,7 +616,7 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
     const refs = { uids: c.uids || [], panel: c.pano || null, circuit: c.devre || null };
     if (!c.key) {
       if (c.n) out.push({ code: 'AYD.DEVRESIZ', severity: 'info', key: 'devresiz', refs: { uids: c.uids || [] },
-        message: t('{n} armatür hiçbir devreye bağlı değil — bağlı yük ve ani akım denetlenemedi', { n: c.n }), fix: t('AUTODEVRE ya da PANO / DEVRE öznitelikleriyle devre atayın') });
+        message: t('{n} armatür hiçbir devreye bağlı değil — bağlı yük ve ani akım kontrol edilemedi', { n: c.n }), fix: t('AUTODEVRE ya da PANO / DEVRE öznitelikleriyle devre atayın') });
       continue;
     }
     const nm = `${c.pano}/${c.devre}`;
@@ -629,11 +630,11 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
       if (!c.nDeclared) {
         out.push({ code: 'AYD.GUCYOK', severity: 'warning', key: c.key, refs, fixCmd: 'AYDGUCYAZ',
           message: t('{nm}: armatür GUC öznitelikleri boş — armatür gücünden bağlı yük {P} W ({n} armatür)', { nm, P: nf(c.P, 1), n: c.n }),
-          fix: t('AYDGUCYAZ ile armatür güçlerini GUC özniteliğine yazın, sonra pano cetvelini çizimden güncelleyin'), data: { P: c.P } });
+          fix: t('AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın'), data: { P: c.P } });
       } else if (Math.abs(c.declared - c.P) > tol * Math.max(c.P, c.declared)) {
         out.push({ code: 'AYD.GUC', severity: 'warning', key: c.key, refs, fixCmd: 'AYDGUCYAZ',
           message: t('{nm}: GUC öznitelikleri toplamı {declared} W ≠ armatür gücünden {P} W (fark %{v}){v2}', { nm, declared: nf(c.declared, 1), P: nf(c.P, 1), v: nf((100 * (c.declared - c.P)) / c.P, 1), v2: c.nEmptyDeclared ? t('; {nEmptyDeclared} armatürde GUC boş', { nEmptyDeclared: c.nEmptyDeclared }) : '' }),
-          fix: t('AYDGUCYAZ ile GUC özniteliklerini armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin'), data: { P: c.P, declared: c.declared } });
+          fix: t('AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin'), data: { P: c.P, declared: c.declared } });
       }
     }
     // ani akım
@@ -664,7 +665,7 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
       }
     } else if (r.status === 'unchecked') {
       out.push({ code: 'AYD.MCB', severity: 'unchecked', key: c.key, refs,
-        message: t('{nm}: {nTotal} LED sürücü — ani akım denetlenemedi ({text})', { nm, nTotal: r.nTotal, text: r.text }),
+        message: t('{nm}: {nTotal} LED sürücü — ani akım kontrol edilemedi ({text})', { nm, nTotal: r.nTotal, text: r.text }),
         fix: mcb ? t('Sürücünün Ipeak / darbe süresini ya da bu MCB için üretici tablosunu girin') : t('Pano cetvelinde devreyi tanımlayın (eğri B/C/D ve In)') });
     }
     if (r.partial) {

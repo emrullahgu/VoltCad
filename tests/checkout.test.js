@@ -117,7 +117,7 @@ test('diffEntities: aynı / yalnız sizde / yalnız diskte / değişmiş (aynı 
   assert.deepEqual(diffEntities([], []), { same: 0, onlyMine: [], onlyDisk: [], changed: [], byType: {} });
   const s = diffSummary(d, { mineCount: 6, diskCount: 5 });
   assert.equal(s[0], 'Bellekte 6 nesne, diskte 5 nesne; 3 nesne aynı.');
-  assert.match(s[1], /Yalnız sizde: 2 · Yalnız diskte: 1 · Değişmiş \(aynı tutamaç\): 1/);
+  assert.match(s[1], /Yalnız sizde: 2 · Yalnız diskte: 1 · Değişmiş \(aynı tanıtıcı\): 1/);
   assert.match(diffSummary(diffEntities([L('A', 0)], [L('Z', 0)]), {})[1], /fark bulunmadı/);
 });
 

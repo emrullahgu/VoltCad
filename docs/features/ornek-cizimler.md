@@ -10,7 +10,7 @@
 | Pano tek hat şeması | Atölye (mm): 250 kVA trafo, ana pano ve iki tali pano, kolon şeması, dört A3 pafta |
 | Güneş enerjisi santrali | 246,4 kWp arazi santrali (m): 448 modül, 32 dizi, 4 evirici, DC/AC tek hat, iki A3 pafta |
 
-Çizimler hazır dosya değildir; programın kendi sembolleri ve hesaplarıyla açılış anında üretilir. Örnek kaydedilmemiş yeni çizim olarak açılır, açık çizimlerin yerine geçmez. Dosyaya yazmak için: `node tools/ornek-cizimler.mjs <dizin>`.
+Çizimler hazır dosya değildir; programın kendi sembolleri ve hesaplarıyla açılış anında üretilir. Örnek kaydedilmemiş yeni çizim olarak açılır, açık çizimlerin yerine geçmez. <!-- geliştirici -->Dosyaya yazmak için: `node tools/ornek-cizimler.mjs <dizin>`.<!-- /geliştirici -->
 
 ## Hızlı tur
 
@@ -19,6 +19,6 @@ Altı adımlı küçük bir karttır. Çizimi engellemez, odağı almaz; adım y
 ## Sınırlar
 
 - Projeler kurgusaldır. Eşzamanlılık, uzunluk ve cihaz değerleri örnek kabullerdir, gerçek projede kullanılmaz.
-- GES örneğinde korunan donanımın darbe dayanım gerilimi (Uw) girilmediği için aşırı gerilim koruma denetiminin bu satırı "denetlenemedi" kalır.
+- GES örneğinde korunan donanımın darbe dayanım gerilimi (Uw) girilmediği için aşırı gerilim koruma denetiminin bu satırı "kontrol edilemedi" kalır.
 - Örnekler yalnız kendi PDF çıktımızda gözle denetlendi; DXF hâlleri AutoCAD'de açılmadı.
 - Metinler açılıştaki çıktı diliyle üretilir; dil sonradan değişince çizimdeki yazılar değişmez.

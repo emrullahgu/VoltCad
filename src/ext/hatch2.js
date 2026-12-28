@@ -175,6 +175,11 @@ export function fieldsFor(S, paths, keepOrigin = undefined) {
   });
 }
 
+/** Yeni taramanın desen ve gradyan açısı geçerli UCS'nin X ekseninden ölçülür (AutoCAD HPANG, GFANG): dünya açısına çevrilmiş ayarlar */
+export function ucsHatch(ed, S) {
+  const a = ((ed?.ucs?.a || 0) * 180) / Math.PI;
+  return a ? { ...S, angle: (+S.angle || 0) + a, ...(S.gradient ? { gradient: { ...S.gradient, angle: (+S.gradient.angle || 0) + a } } : {}) } : S;
+}
 /**
  * HATCH aracının kurucusu (editor.js → registerHatchBuilder): nesne sınırları + iç nokta bölgeleri (adalarıyla),
  * ilişki kaydı ve "ayrı taramalar".
@@ -204,7 +209,7 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
   for (const g of groups) {
     const paths = [...g.objs.map((o) => clone(o.path)), ...g.regs.flatMap((r) => [ringPath(r.outer), ...r.islands.map(ringPath)])];
     if (!paths.length) continue;
-    const e = { ...ed.newEntityProps(), ...fieldsFor(S, paths) };
+    const e = { ...ed.newEntityProps(), ...fieldsFor(ucsHatch(ed, S), paths) };
     if (S.assoc) {
       const a = makeAssoc(doc, { ids: g.objs.map((o) => o.id), regions: g.regs.filter((r) => r.seed), gapTol, islands: S.style !== 2 });
       if (a && (a.o.length || a.s?.length)) e._hassoc = a; else e.associativity = 0;
@@ -352,12 +357,12 @@ function drawPatternPreview(cv, S) {
     return;
   }
   const px = 4; // piksel / mm (desen ölçek 1'de)
-  const a = -(+S.angle || 0) * Math.PI / 180;
+  const a = (+S.angle || 0) * Math.PI / 180;
   const lines = S.kind === 'user' ? userDefLines({ spacing: (+S.scale || 1) * px, angle: a, double: S.double })
     : patternToDefLines(S.patternObj || lookup(S.patternName) || BUILTIN_PATTERNS.get('ANSI31'), { scale: px, angle: a });
   const segs = patternSegments(ring, lines.map((L) => ({ ...L, dashes: L.dashLengths })), { minStep: 1.5, maxLines: 400, maxSegs: 20000 });
   ctx.strokeStyle = '#1a202c'; ctx.lineWidth = 1; ctx.beginPath();
-  for (const [x0, y0, x1, y1] of segs) { ctx.moveTo(x0, y0); if (x0 === x1 && y0 === y1) ctx.lineTo(x0 + 1, y0); else ctx.lineTo(x1, y1); }
+  for (const [x0, y0, x1, y1] of segs) { ctx.moveTo(x0, H - y0); if (x0 === x1 && y0 === y1) ctx.lineTo(x0 + 1, H - y0); else ctx.lineTo(x1, H - y1); } // desen y yukarı, tuval y aşağı
   ctx.stroke();
 }
 
@@ -659,7 +664,7 @@ registerTool('hatchpath', (ed) => {
       try { S = tool.settings || await hatchDialog({ ...defaults(), separate: false }, { title: t('Yol boyunca tarama — desen'), ok: t('Tara') }); } finally { tool.busy = false; }
       if (!S) { tool.refresh(); return; }
       tool.settings = S; // aynı komutta sonraki yollar aynı ayarlarla
-      const e = { ...ed.newEntityProps(), ...fieldsFor(S, paths) };
+      const e = { ...ed.newEntityProps(), ...fieldsFor(ucsHatch(ed, S), paths) };
       if (S.assoc && src.uid) e._hassoc = { v: 1, p: src.uid, w: pathState.width, j: pathState.just };
       else e.associativity = 0;
       ed.doc.addEntities(t('Yol boyunca tarama'), [e]);

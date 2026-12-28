@@ -3,8 +3,8 @@
 Web sürümü (GitHub Pages) yüklenebilir bir uygulamadır ve ilk açılıştan sonra internetsiz açılır. Bu birim üç şeyi
 güçlendirir: ilk ziyarette inen veri miktarı, yeni sürümün nasıl etkinleştiği ve yükleme deneyimi.
 
-Masaüstü (Electron) sürümü service worker kullanmaz: kayıt `src/main.js` içinde `!desktop` koşuluyla yapılır, `src/ext/pwa.js`
-de Electron'da hiçbir şey yapmaz.
+<!-- geliştirici -->Masaüstü (Electron) sürümü service worker kullanmaz: kayıt `src/main.js` içinde `!desktop` koşuluyla yapılır, `src/ext/pwa.js`
+de Electron'da hiçbir şey yapmaz.<!-- /geliştirici -->
 
 | Dosya | Görev |
 |---|---|
@@ -18,12 +18,27 @@ de Electron'da hiçbir şey yapmaz.
 
 ## Katmanlar
 
+Uygulama ilk açılışta yalnız gerekeni indirir; öteki parçalar ilk kullanımda iner ve sonra çevrimdışı da çalışır:
+
+| Parça | Ne zaman iner |
+|---|---|
+| Çekirdek ve seçili dil | İlk açılışta |
+| DWG okuyucu ve yazıcı | İlk DWG açma ya da kaydetmede, ya da "Çevrimdışı için indir" ile |
+| PDF okuyucu | İlk PDF içe aktarmada |
+| Öteki hesap parçaları | İlk kullanımda |
+| Başka dil | O dil seçilince |
+| B-rep modülü (OCCT) | Yalnız onayınızla; sürüm değişince silinmez |
+
+Yeni sürüme geçerken daha önce kullandığınız parçalar da indirilir: DWG ve seçili dil güncellemeden sonra çevrimdışı çalışır. Çekirdek
+parçalardan biri inmezse yeni sürüm kurulmaz ve eskisi çalışmaya devam eder.
+
+<!-- geliştirici -->
 | Katman | Ne zaman iner | İçerik |
 |---|---|---|
-| Çekirdek | SW kurulumunda (atomik `cache.addAll`) | Kabuk (`index.html`, manifest, ikonlar), giriş ve `main.js`, statik/dinamik uygulama kodu, DXF ayrıştırıcı işçisi, 3B kod, PlaneGCS (açılışta yüklenir) |
-| İsteğe bağlı grup `dwg` | İlk DWG açma/kaydetmede ya da "Çevrimdışı için indir" ile | `libredwg-web` WASM, `dwgwriter` işçisi, `public/wasm/libredwg-write.*` |
-| `pdf` | İlk PDF içe aktarmada | pdf.js ve işçisi |
-| `wasm` | İlk kullanımda | Kurala uymayan diğer WASM ikilileri |
+| Çekirdek | SW kurulumunda (atomik `cache.addAll`) | Kabuk (`index.html`, manifest, ikonlar), giriş, statik/dinamik uygulama kodu, DXF ayrıştırıcı işçisi, 3B kod, PlaneGCS (açılışta yüklenir) |
+| İsteğe bağlı grup `dwg` | İlk DWG açma/kaydetmede ya da "Çevrimdışı için indir" ile | DWG okuyucu ve yazıcı |
+| `pdf` | İlk PDF içe aktarmada | PDF okuyucu |
+| `wasm` | İlk kullanımda | Öteki hesap modülleri |
 | `locale:<dil>` | O dil seçilince | Arayüz kataloğu parçaları (Türkçe kaynak dildir, katalog indirmez) |
 | OCCT | Kullanıcı onayıyla (occt-runtime) | `wasm/occt/**` ön-önbellekte **yoktur**; sürümden bağımsız kalıcı önbellekte durur, sürüm değişince silinmez |
 
@@ -42,12 +57,23 @@ etkinleşmede silinince çevrimdışı açılış bozulurdu. Karmalı `assets/ad
 İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
 grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.
 
-Web görüntüleyicide `dwg` grubu ayrıştırma işçisini ve LibreDWG WASM dosyasını içerir. İlk açılışta yalnız çekirdek
+Web görüntüleyicide `dwg` grubu DWG okuyucusudur. İlk açılışta yalnız çekirdek
 ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncelleme bildirimi açık çizimi yeniden seçmek gerektiğini belirtir.
+<!-- /geliştirici -->
 
 ## Güncelleme
 
-- Kurulumda `skipWaiting` **yoktur**. Yeni sürüm "waiting" durumunda bekler.
+Yeni sürüm kendiliğinden devreye girmez: hazır olunca "Yeni sürüm hazır — yenile" şeridi çıkar.
+- "Yenile": kaydedilmemiş değişiklik varsa önce sorulur, sonra sayfa yenilenir. "Sonra" şeridi kapatır; bütün sekmeler kapanınca yeni sürüm
+  etkinleşir.
+- Sayfadan ayrılma sorusunda kalmayı seçerseniz sayfa yenilenmez; "Yeni sürüm etkinleşti; sayfa henüz yenilenmedi" şeridi ve "Yenile" düğmesi
+  gösterilir.
+- Web görüntüleyicide çizim açıksa ve "Yenile" başka sekmede verildiyse sayfa kendiliğinden yenilenmez. Görüntüleyicide yenilemeden sonra açık
+  çizimi yeniden seçmek gerekir.
+- GUNCELLEMEDENETLE / PWAUPDATE yeni sürümü elle denetler.
+
+<!-- geliştirici -->
+- Yeni sürüm kendiliğinden devreye girmez. Yeni sürüm "waiting" durumunda bekler.
 - Sayfa bunu fark edince "Yeni sürüm hazır — yenile" şeridini gösterir. "Yenile" → (kaydedilmemiş değişiklik varsa onay)
   → `SKIP_WAITING` iletisi → denetleyici değişince sayfa bir kez yenilenir. "Sonra" şeridi kapatır; sekmeler kapanınca yeni
   sürüm zaten etkinleşir.
@@ -69,21 +95,30 @@ tamamlanır, sonraki güncellemeler bildirimle gelir.
 **Kayıt güvencesi.** `src/main.js` SW'yi `load` olayında kaydeder, ama `main.js` `boot.js`'ten dinamik içe aktarıldığı için `load`
 çoğu zaman önceden tetiklenmiş olur ve kayıt yapılmaz (vite preview + Playwright ile görüldü: hiç kayıt yoktu). `src/ext/pwa.js`
 aynı koşulla (yalnız web, https/localhost, geliştirme sunucusu değil) kaydı garanti eder; `main.js`'e dokunulmadı.
+<!-- /geliştirici -->
 
 ## Kurulum (yükleme)
 
+- Chrome, Edge ve Android: "Uygulamayı yükle…" menüsü, UYGULAMAYUKLE komutu ya da PWADURUM penceresindeki düğme.
+- iPhone / iPad: tarayıcı yükleme penceresi sunmaz; komut "Paylaş → Ana Ekrana Ekle" yönergesini gösterir.
+- Yüklü uygulama `.vcad`, `.dwg`, `.dxf` dosyalarını işletim sisteminden açar.
+
+<!-- geliştirici -->
 - Chromium: `beforeinstallprompt` saklanır; "Uygulamayı yükle…" menüsü / UYGULAMAYUKLE komutu ya da PWADURUM penceresindeki
   düğme yükleme penceresini açar.
 - iPhone/iPad: yükleme isteği yoktur; komut "Paylaş → Ana Ekrana Ekle" yönergesini gösterir (iPadOS masaüstü kimliği de tanınır).
-- Yüklü uygulama `.vcad`, `.dwg`, `.dxf` dosyalarını işletim sisteminden açar (`file_handlers` + mevcut `launchQueue` tüketicisi).
+- Yüklü uygulama `.vcad`, `.dwg`, `.dxf` dosyalarını işletim sisteminden açar.
   `.vcad` MIME türü masaüstü paketindekiyle aynıdır: `application/x-voltcad`.
+<!-- /geliştirici -->
 
 ## PWADURUM penceresi
 
 Sürüm, çekirdek boyutu, grupların boyutu ve durumu (çevrimdışı hazır / kısmen / ilk kullanımda iner), seçilen grupları
 "Çevrimdışı için indir" (ilerleme gösterilir), site depolama kullanımı (`navigator.storage.estimate()`), kalıcı depolama durumu
-ve isteği (`navigator.storage.persist()`, WHATWG Storage). Dosyalar yalnız kendi kökenimizden iner; çizim/proje verisi
-gönderilmez, bu yüzden çıkış kapısına (egress) hedef kaydı gerekmez ve CSP değişmez.
+ve isteği. <!-- geliştirici -->Dosyalar yalnız kendi kökenimizden iner; çizim/proje verisi
+gönderilmez, bu yüzden çıkış kapısına (egress) hedef kaydı gerekmez ve CSP değişmez.<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Ölçüm
 
@@ -107,6 +142,10 @@ Not: planda "bugün ≈ 20 MB" yazıyor; aynı derlemede düz liste 40,7 MB ham 
 (2026-12-21: 9,4 MB) sıkıştırılmamış olarak 8 MB'ı geçer; kabul ölçütü ağdan inen gzip bayttır ve bunun yarısının altındadır; çekirdeğin ≈ 7,3 MB'ı sayfa açılışında zaten indirilen dosyalardır (`main.js` 4,8 MB).
 Bütçe aşılırsa derleme uyarı verir.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Doğrulama
 
 - `node --test tests/pwa-plan.test.js`: sınıflama, plan, bütçe, güncelleme/kurulum kararları, manifest/ikonlar, `!desktop`
@@ -116,8 +155,14 @@ Bütçe aşılırsa derleme uyarı verir.
   önbellek silindi; PWADURUM'dan pdf grubu indirildi.
 - Playwright'ın CI'ye bağlanması mobil-e2e biriminin işidir.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Kaynaklar
 
 W3C Web App Manifest (icons `purpose: maskable`, `id`, `display_override`); WICG Manifest Incubations (`file_handlers`,
 `launch_type`; yalnız Chromium); W3C Service Workers (install/waiting/activate yaşam döngüsü, `skipWaiting`, `clients.claim`,
 Cache API); WHATWG Storage (`estimate`, `persist`); Apple "Configuring Web Applications" (apple-touch-icon 180 px).
+
+<!-- /geliştirici -->

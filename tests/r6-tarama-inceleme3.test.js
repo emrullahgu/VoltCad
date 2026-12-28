@@ -36,7 +36,7 @@ test('REGION → FARK: oluşan bölgelerin tümü çıkarılacağı küme sayıl
   ed.run('REGION'); await flush();
   assert.equal(all(doc, 'REGION').length, 3);
   ed.run('SUBTRACT'); await flush();
-  assert.match(prompts.at(-1), /Önce çıkarılacağı/);
+  assert.match(prompts.at(-1), /Önce kalacak/);
   await sel(50, 0); await enter();
   assert.match(prompts.at(-1), /1 bölgeden çıkarılacak/);
   await sel(120, 50); await enter();

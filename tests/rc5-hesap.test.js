@@ -93,7 +93,7 @@ test('yalnız Ze: U0/Ze en büyük kısa devre akımı değildir — uygun kanı
   const a = kur(0.2);
   assert.equal(a.r.Ik, null); yakin(a.r.IkLow, 1150); assert.equal(a.r.rows[0].sel.level, 'kısmi?');
   const b = kur(0.05).r.rows[0].sel; // 4600 A > 1280 A: tam olmadığı kesin
-  assert.equal(b.level, 'kısmi'); assert.match(levelText(b), /Ik ≥ 4600 A/);
+  assert.equal(b.level, 'kısmi'); assert.match(levelText(b), /Ik ≥ 4\.600 A/);
   const c = kur(0.2, { Ik3: 1.2 }); assert.equal(c.r.Ik, 1200); assert.equal(c.r.rows[0].sel.level, 'tam'); // Ik3 girilince aynı
   // kesme kapasitesi
   assert.equal(icnStatus(a.p, a.r).ok, null); assert.equal(panelTotals(a.p, a.r).icn_ok, null);

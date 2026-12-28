@@ -93,6 +93,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
     H.toast?.(n ? t('{count} eşleşme değiştirildi (Ctrl+Z ile geri alınabilir)', { count: patch.count }) : t('Değiştirilecek eşleşme yok'));
     search();
     if (patch.locked) info.textContent += ` — ${tn('{n} eşleşme kilitli katmanda, değiştirilmedi', '{n} eşleşme kilitli katmanda, değiştirilmedi', patch.locked)}`;
+    if (patch.cells) info.textContent += ` — ${tn('{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi', '{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi', patch.cells)}`;
     if (patch.skipped) info.textContent += ` — ${tn('{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', '{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', patch.skipped)}`;
     if (patch.tables) info.textContent += ` — ${t('{n} tablo eşleşmesi değiştirilmedi (tablonun bir hücresindeki blok bulunamadı)', { n: patch.tables })}`;
   };

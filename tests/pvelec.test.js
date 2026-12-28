@@ -207,7 +207,9 @@ test('AC çıkışı: Ib = P/(√3·U), kesici, kablo ve gerilim düşümü', ()
   const a = acSide({ Pac_nom_W: 20000 }, 2, { ...normalizeElec({}).ac, L: 20 });
   near(a.Iac, 20000 / (Math.sqrt(3) * 400));
   assert.equal(a.In, 32);
-  assert.equal(a.S, minSectionForIn(32, { ins: 'XLPE', method: 'C', ambient: 30, group: 1, loaded: 3 }));
+  // akıma göre 4 mm²; 20 m'de ΔU = 12,5·R: 4 mm² %1,297 > %1, 6 mm² (θ = 48,49 °C, R = 0,066189 Ω) %0,827 → 6 mm²
+  assert.equal(acSide({ Pac_nom_W: 20000 }, 2, { ...normalizeElec({}).ac, L: null }).S, minSectionForIn(32, { ins: 'XLPE', method: 'C', ambient: 30, group: 1, loaded: 3 }));
+  assert.equal(a.S, 6); near(a.vd, 0.8274, 1e-3);
   // ΔU iletkenin işletme sıcaklığında (XLPE): θ = 30 + 60·(I/Iz′)², R′ = R′20·(1 + 0,00393·(θ − 20)); 20 °C direnciyle %16'ya varan eksik kalırdı
   const th = 30 + 60 * (a.Iac / a.iz.IzC) ** 2;
   near(a.theta, th); near(a.vd, (100 * Math.sqrt(3) * a.Iac * (20 / (56 * a.S)) * (1 + 0.00393 * (th - 20))) / 400);

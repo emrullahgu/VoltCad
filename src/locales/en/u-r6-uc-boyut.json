@@ -38,7 +38,7 @@
   "Düzlem üzerinde bir nokta belirtin": "Specify a point on the plane",
   "Düzlemin {n}. noktasını belirtin (x,y,z)": "Specify point {n} on the plane (x,y,z)",
   "SLICE: katı (VSOLID) seçilmedi": "SLICE: no solid (VSOLID) selected",
-  "sonuç su geçirmez değil": "the result is not watertight",
+  "sonuç kapalı bir hacim olmadı (yüzeylerde açıklık kaldı)": "the result is not watertight",
   "Katı hacmi geçersiz": "Invalid solid volume",
   "Yüzey alanı: {area}": "Surface area: {area}",
   "Hacmi hesaplanan katılar: {n}/{total}": "Solids with calculated volume: {n}/{total}",

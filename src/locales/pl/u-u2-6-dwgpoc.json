@@ -6,7 +6,7 @@
   "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Obiektu o uchwycie {h} nie można bezpiecznie ponownie zakodować (definicja nie odtwarza dokładnie surowych bitów); odmówiono edycji",
   "Zincirde çözülemeyen varlık: {h}": "Niezdekodowany element w łańcuchu: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "Nie można zdekodować ostatniego elementu; nic nie dodano",
-  "Katman tutamacı belirlenemedi": "Nie udało się ustalić uchwytu warstwy",
+  "Katman tanıtıcısı belirlenemedi": "Nie udało się ustalić identyfikatora warstwy",
   "Varlık çözülemedi: {h}": "Nie udało się zdekodować elementu: {h}",
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: usuwanie obiektów z reaktorami, słownikiem rozszerzeń lub elementami podrzędnymi nie jest dostępne w tej wersji",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Kontener jest odczytywany/zapisywany; pola nagłówka według gałęzi R2000, edycja nieprzetestowana",

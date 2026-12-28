@@ -1,7 +1,7 @@
 # Şema ağı: pin düzeyi potansiyel, klemens / fiş, kablo damarları, tel numaralama (Dalga 2c-11)
 
-Kaynak: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §3.1 (E5 potansiyel, E6 tel numaralama, E7 klemens,
-E8 kablo), §4.3 (Katman 2) ve §4.4 (klemens ve kablo modeli), §5.2 satır 2c-11.
+<!-- geliştirici -->Kaynak: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §3.1 (E5 potansiyel, E6 tel numaralama, E7 klemens,
+E8 kablo), §4.3 (Katman 2) ve §4.4 (klemens ve kablo modeli), §5.2 satır 2c-11.<!-- /geliştirici -->
 
 | Modül | İçerik |
 |---|---|
@@ -12,8 +12,8 @@ E8 kablo), §4.3 (Katman 2) ve §4.4 (klemens ve kablo modeli), §5.2 satır 2c-
 | `src/schemrules.js` | Tüm bulgular tek kural paketinde (`schemnet`), rapor satırları |
 | `src/ext/schemnet.js` | Komutlar, diyaloglar, .vcad / DXF kalıcılığı, rapor kaynakları, MESAJLAR bağlantısı |
 
-Tümü saf mantıktır (DOM yok); testler `tests/schemnet*.test.js`, örnek şema `tests/schemnet-fixture.js` (kurgusal,
-jenerik).
+<!-- geliştirici -->Tümü saf mantıktır (DOM yok); testler `tests/schemnet*.test.js`, örnek şema `tests/schemnet-fixture.js` (kurgusal,
+jenerik).<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -34,12 +34,12 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
 
 ### Düğümler ve bağlantı noktaları
 
-- **İşlev uçları:** `src/devices.js` işlevleri (bobin, kontak, buton, lamba, motor, klemens, kesinti noktası, PE) ve
-  `src/symbols.js` `SCHEM_SYMBOLS` uç meta verisi (`pins: [{n, x, y, dir}]`). Uç dünya konumu ekleme dönüşümüyle bulunur.
+- <!-- geliştirici -->**İşlev uçları:** `src/devices.js` işlevleri (bobin, kontak, buton, lamba, motor, klemens, kesinti noktası, PE) ve
+  `src/symbols.js` `SCHEM_SYMBOLS` uç meta verisi (`pins: [{n, x, y, dir}]`).<!-- /geliştirici --> Uç dünya konumu ekleme dönüşümüyle bulunur.
   Uç adı: BN özniteliğindeki sıra (yoksa sembol varsayılanı, ör. A1/A2); klemenste sembol uç adı (1 üst, 2 alt), başvuru
   metni `-X1:<klemens no>`.
 - **Teller:** tel katmanlarındaki `LINE` / `LWPOLYLINE` / `POLYLINE` (varsayılan katmanlar `E-KUMANDA`, `E-TEL`, `E-TEL-*`,
-  `VC-TEL`, `VC-TEL-*`; `*` joker) ya da `_wire` alanı taşıyan nesneler. Çapraz referans görüntüsü, rapor ve tel no
+  `VC-TEL`, `VC-TEL-*`; `*` joker) ya da tel verisi (TELOZELLIK) taşıyan nesneler. Çapraz referans görüntüsü, rapor ve tel no
   nesneleri tel sayılmaz. Yaylı çoklu çizgi parçaları düz parça kabul edilir.
 - **Potansiyel tanım noktası:** `POT` öznitelikli `INSERT` (VoltCAD sembolü `VC_POTANSIYEL`; isteğe bağlı `POTTUR`).
 - **Bağlantı:** tolerans içinde çakışan iki düğüm birleşir (tel köşesi ↔ uç, tel ucu ↔ tel ucu …). Tel ucu, sembol ucu ya da
@@ -64,9 +64,9 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
 - **Tür:** `POTTUR` özniteliği → ayarlardaki potansiyel listesi (`ad=tür[=renk]`) → addan çıkarım:
   `L1/L2/L3/L → L`, `N → N`, `PE → PE`, `PEN → PEN`, `24V / L+ / +… → DCP`, `0V / M / L- / -… → DCM`, `…VAC → L`, diğerleri `SIG`.
 
-Algoritma fikirleri: birleşim-bul ve sürücü önceliği `src/netgraph.js` ile aynıdır (QElectroTech `conductor.cpp`
+<!-- geliştirici -->Algoritma fikirleri: birleşim-bul ve sürücü önceliği `src/netgraph.js` ile aynıdır (QElectroTech `conductor.cpp`
 eşpotansiyel dolaşımı, KiCad `connection_graph.cpp` sürücü önceliği — GPL-2.0-or-later projeler; yalnız fikir, kod
-kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araştırma belgesi E5); veri biçimi alınmadı.
+kopyalanmadı).<!-- /geliştirici --> Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır<!-- geliştirici --> (araştırma belgesi E5)<!-- /geliştirici -->; veri biçimi alınmadı.
 
 ### Klemens ve fiş (`src/terminals.js`)
 
@@ -82,11 +82,10 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
 ### Kablo (`src/cables.js`)
 
 - Kablo tanımı = `VC_KABLO` sembolü ya da `KABLOTIP` öznitelikli `INSERT`. Öznitelikler: `DT` (-W1), `KABLOTIP`, `KATALOG`
-  (katalog kimliği; `src/catalog.js` kablo kaydı tip ve kesit sağlar), `UZUNLUK` (m; metnin tümü okunur, `1,234` gibi iki anlamlı
+  (katalog kimliği; <!-- geliştirici -->`src/catalog.js` <!-- /geliştirici -->kablo kaydı tip ve kesit sağlar), `UZUNLUK` (m; metnin tümü okunur, `1,234` gibi iki anlamlı
   ya da geçersiz yazım pencerede reddedilir, çizimde kayıtlıysa listeye katılmaz ve `KBL.UZUNLUK` ile bildirilir), `KAYNAK` / `HEDEF` (elle; boşsa bağlı
   uçlardan), `EKRAN` (1), `DAMARLAR` (elle damar listesi).
-- Kablo kimliği `INSERT`'in kalıcı UID'sidir; tel → damar ataması telin `_wire.cable` (UID; çözülemezse DT) ve `_wire.core`
-  alanlarıdır. Araştırma belgesi §4.4'teki `Cable.calcRef` (hesap kablosu bağı) bu birimde yoktur (bkz. sınırlar).
+- Kablo kimliği `INSERT`'in kalıcı UID'sidir; tel → damar ataması telle saklanır. Hesap kablosuyla bağ (`calcRef`) bu birimde yoktur (bkz. sınırlar).
 - Tip ayrıştırma: `5G1,5` (G: yeşil-sarılı), `4x16` (x: yeşil-sarısız; `-J` eki yeşil-sarılı, `-O` eki yeşil-sarısız),
   `2x2x0,5` (çift bükümlü), ekran: tip kodunda `CY` / `CH` / `(St)` / `-C` ya da EKRAN / SHIELD. Bileşik tip
   (`NYY-J 3x2,5 + 2x1,5`, `4x35+1x16`): `+` ile ayrılan grupların damarları toplanır, kesit ilk (ana) grubundur; her grupta
@@ -98,7 +97,7 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
   - Görev: GNYE → PE, BU → N (renk kodlu kablolarda), diğer renkli → L, numaralı → sinyal.
 - Otomatik atama: her sinyal bir damar. PE → yeşil-sarı; N → mavi; L1/L2/L3 → sıradaki faz damarları; öteki potansiyeller →
   sıradaki boş damar (yeşil-sarı ve mavi ayrılır, ekran kullanılmaz). Mevcut kabloya eklemede seçili olmayan tellerin dolu
-  damarları korunur (KABLO diyaloğundan gelen kablo kaydı güncel modelde UID / tam tanım / DT ile yeniden çözülür). Damar
+  damarları korunur; aynı sinyalin o kabloda damarı varsa yeni tel de o damarı alır (KABLO diyaloğundan gelen kablo kaydı güncel modelde UID / tam tanım / DT ile yeniden çözülür). Damar
   kalmazsa kullanıcıya bildirilir.
 - Kaynak / hedef: atanmış teller yukarıdan aşağı (eşitse soldan sağa) yönlendirilir; baş uçlardaki cihazlar kaynak, son
   uçlardakiler hedeftir (elle `KAYNAK` / `HEDEF` önceliklidir).
@@ -111,19 +110,19 @@ Numara birimi **sinyaldir** (bir sinyalin tüm telleri aynı numarayı taşır).
 |---|---|---|
 | Sıralı | `{N}` | Tüm projede sayfa → sütun → yukarıdan aşağı |
 | Sayfa / sütun | `{S}.{C}.{N}` | Sayaç her sayfa + sütunda yeniden başlar |
-| Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç |
+| Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç (aynı adlı ayrı potansiyellerde ortak) |
 
 Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel adı, `{S}` sayfa no, `{C}` sütun, `{R}` satır.
 "Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin yinelenen numarası yenilenir (özgün tel numarasını korur; klemensin iki yanı ve köprülü klemensler aynı numarayı taşıyabilir). Kablo tanımıyla birlikte kopyalanan teller kopya kabloya bağlanır. "Yalnız seçili":
-seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
+seçili tellerin sinyalleri yeniden numaralanır, ötekilerin numarası ve etiketi aynen kalır; önizleme yalnız bu sinyalleri gösterir. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,
-telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)
+telin solunda); yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)
 numara sayaçla değişmez: çakışma aranmaz, aynı numara birden çok sinyale verilir ve önizlemede uyarı gösterilir. Etiket telini izler: taşıma, uzatma, silme, kopyalama ve bölmede aynı geri alma adımında güncellenir (`src/wirelabels.js`).
 
-Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; uç başka tele T bağlantısıyla bağlıysa
+Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; yön kablo listesi ve damar planıyla aynıdır (yukarıdan aşağı, eşitse soldan sağa; çizim yönüne bağlı değildir); uç başka tele T bağlantısıyla bağlıysa
 sinyaldeki öteki uçlar (karşı uçtakiler hariç) `… ` önekiyle yazılır.
 
-## Kalıcılık
+## Nerede saklanır
 
 - **Tel verisi** nesnenin kendisinde: `e._wire = {no, color, cs, cable, core}` → .vcad'de nesneyle; DXF'te VOLTCAD XDATA
   alanı `wire` (JSON, doğrulanır). Tel no etiketi `_wno` → XDATA `wno`.
@@ -134,7 +133,7 @@ sinyaldeki öteki uçlar (karşı uçtakiler hariç) `… ` önekiyle yazılır.
 
 ## Raporlar ve MESAJLAR
 
-Rapor kaynakları (`registerReportSource`, `src/reports.js` yer tutucularını gölgeler):
+Rapor kaynakları<!-- geliştirici --> (`registerReportSource`, `src/reports.js` yer tutucularını gölgeler)<!-- /geliştirici -->:
 
 | Kaynak | Şablon | Satır |
 |---|---|---|
@@ -145,7 +144,7 @@ Rapor kaynakları (`registerReportSource`, `src/reports.js` yer tutucularını g
 
 Bu dört şablon, rapor yöneticisinde açıkça seçilmedikçe varsayılan kitaba girmez.
 
-Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`):
+Kural paketi `schemnet`<!-- geliştirici --> (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`)<!-- /geliştirici -->:
 
 | Kod | Şiddet | Anlam |
 |---|---|---|
@@ -157,7 +156,7 @@ Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`
 | `SCHEM.PERENK` | hata | PE potansiyeli yeşil-sarı değil ya da yeşil-sarı tel PE dışında |
 | `SCHEM.NRENK` | uyarı | N potansiyelindeki tel mavi değil |
 | `SCHEM.AYNIAD` | bilgi | Aynı adlı potansiyel birbirine bağlı olmayan parçalarda (PE / PEN hariç) |
-| `SCHEM.UCGEOMETRI` | denetlenmedi | Sembolün uç geometrisi bilinmiyor |
+| `SCHEM.UCGEOMETRI` | kontrol edilemedi | Sembolün uç geometrisi bilinmiyor |
 | `KLM.KOPRUTEK` | bilgi | Köprü grubunda tek klemens |
 | `KLM.KOPRUPOT` | hata | Köprü farklı adlı potansiyelleri birleştiriyor |
 | `KLM.FISPIN` | uyarı | Fiş pin numarası 1…PINSAYISI dışında |
@@ -176,7 +175,7 @@ Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`
 | `TEL.SINYALNO` | uyarı | Bir sinyalin tellerinde farklı numaralar |
 | `TEL.NOYOK` | bilgi | Numaralama kullanılan projede numarasız teller |
 
-Aynı klemens numarası `src/crossref.js` `CREF.UCCAKISMA` ile bildirilir (yinelenmez).
+Aynı klemens numarası <!-- geliştirici -->`src/crossref.js` <!-- /geliştirici -->`CREF.UCCAKISMA` ile bildirilir (yinelenmez).
 
 ## Standart dayanakları (madde numaraları baskıya göre doğrulanmalıdır; metin aktarılmadı)
 
@@ -190,14 +189,14 @@ Aynı klemens numarası `src/crossref.js` `CREF.UCCAKISMA` ile bildirilir (yinel
 
 ## Varsayımlar ve sınırlar
 
-- Uç geometrisi yalnız VoltCAD şema sembollerinde vardır; `fnMap` ile eşlenen kullanıcı bloklarının uçları bilinmez
+- Uç geometrisi yalnız VoltCAD şema sembollerinde vardır; proje eşlemesiyle tanıtılan kullanıcı bloklarının uçları bilinmez
   (`SCHEM.UCGEOMETRI`). Kara kutu / cihaz bağlantı noktası tanımı (E9) sonraki birimdir.
 - Yaylı tel parçaları düz kabul edilir; T bağlantısı yalnız uç düğümleri için aranır (iç köşe başka telin parçası
   üzerindeyse bağlantı sayılmaz, köşe paylaşımı gerekir).
 - Kontakların konumu (açık / kapalı) potansiyel aktarımını etkilemez: aktarım topolojiktir (EPLAN mantığı).
-- Kablo damar kesiti tipten okunur; IEC 60364-5-52 hesap kablosu bağı (`calcRef`, panel devre satırı UID'si) ve kablo
+- Kablo damar kesiti tipten okunur; IEC 60364-5-52 hesap kablosu bağı ve kablo
   uzunluğunun güzergâhtan hesabı bu birimde yoktur.
 - Klemens, fiş ve kablolar malzeme listesindedir (`src/schembom.js`); klemens dizisi uzunluğu, köprü malzemesi ve klemens / kablo grafiği (KLEMENSPLAN çizimi)
   sonraki birimlere bırakıldı; veriler rapor kaynaklarından alınabilir.
-- IEC 60204-1 en küçük kesit matrisi (araştırma belgesi E13) bu pakete dahil değildir.
+- IEC 60204-1 en küçük kesit matrisi<!-- geliştirici --> (araştırma belgesi E13)<!-- /geliştirici --> bu pakete dahil değildir.
 - Örnek veriler (`tests/schemnet-fixture.js`) kurgusaldır; hiçbir üretici kütüphanesi, makro ya da biçimi kullanılmadı.

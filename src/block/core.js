@@ -203,15 +203,15 @@ export function planBlock(doc, o) {
   if (o.annotative) paperDefinition(doc, entities, transformEntity); // açıklayıcı blok tanımı kâğıt mm'sindedir
   const before = doc.blocks.get(name) || null;
   // _vis (görünürlük durumları) ve sayım tablosu verisi eski nesne listesine aittir: yeni içerikle taşınmaz
-  const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
-    name, basePoint: { x: 0, y: 0, z: 0 }, entities, ...blockProps(o.annotative && !doc.isPaper && o.units ? { ...o, units: 4 } : o) };
+  const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_derived', '_dynOf', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
+    name, basePoint: { x: 0, y: 0, z: +base[2] || 0 }, entities, ...blockProps(o.annotative && !doc.isPaper && o.units ? { ...o, units: 4 } : o) };
   const objects = o.objects || 'convert';
   const changes = [];
   let insert = null, insId = null;
   if (objects === 'convert' || objects === 'delete') for (const id of ids) changes.push({ id, before: clone(doc.items.get(id).e), after: null });
   if (objects === 'convert') {
     insert = { type: 'INSERT', layer: '0', colorIndex: 256, lineType: '', isVisible: true, ...(o.props || {}), name,
-      insertionPoint: { x: base[0], y: base[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+      insertionPoint: { x: base[0], y: base[1], z: +base[2] || 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     const at = attribsFor(def, insert);
     if (at.length) insert.attribs = at;
     annotateInsert(doc, insert, def);
@@ -256,11 +256,11 @@ export function planInsert(doc, name, o = {}) {
     sx *= factor; sy *= factor; sz *= factor;
   }
   const insert = { type: 'INSERT', layer: '0', colorIndex: 256, lineType: '', isVisible: true, ...(o.props || {}), name,
-    insertionPoint: { x: pt[0], y: pt[1], z: 0 }, xScale: sx, yScale: sy, zScale: sz, rotation: Number.isFinite(o.rotation) ? o.rotation : 0,
+    insertionPoint: { x: pt[0], y: pt[1], z: +pt[2] || 0 }, xScale: sx, yScale: sy, zScale: sz, rotation: Number.isFinite(o.rotation) ? o.rotation : 0,
     columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
   if (o.base) { // INSERT "Taban noktası": bloğun bu noktası (blok koordinatı) ekleme noktasına oturur
     const q = apply(insertMatrix(insert, blk), o.base[0], o.base[1]);
-    insert.insertionPoint = { x: 2 * pt[0] - q[0], y: 2 * pt[1] - q[1], z: 0 };
+    insert.insertionPoint = { x: 2 * pt[0] - q[0], y: 2 * pt[1] - q[1], z: +pt[2] || 0 };
   }
   if (o.cols > 1 || o.rows > 1) Object.assign(insert, { columnCount: o.cols || 1, rowCount: o.rows || 1, columnSpacing: o.colSp || 0, rowSpacing: o.rowSp || 0 }); // MINSERT
   const at = attribsFor(blk, insert);

@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "nie leży w płaszczyźnie poziomej",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "Regiony leżą na różnych poziomach: operacja działa tylko na regionach w tej samej płaszczyźnie. Rysunek nie został zmieniony.",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "zamknięte powierzchnie przecinają się, wspólna objętość zostałaby policzona dwa razy",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "ścieżka przecina samą siebie lub przebiega zbyt blisko siebie, wspólna objętość zostałaby policzona dwa razy"
+}

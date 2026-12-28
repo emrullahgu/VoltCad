@@ -10,6 +10,7 @@
 import { shadingPitch, tableDims, gcr as gcrOf, limitAngle } from './rowshade.js';
 
 import { t, fmtNum } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 const D2R = Math.PI / 180;
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const EPS = 1e-9;
@@ -176,10 +177,18 @@ export function layoutArray(prm0 = {}) {
     inplane ? ['rowGap', t('Sıra arası boşluk (eğik) [m]')] : ['minAisle', t('En dar sıra arası geçiş [m]')], fin(prm.fireRun) > 0 && ['fireWidth', t('Geçit genişliği [m]')], ['tilt', t('Eğim β [°]')], ['azimuth', t('Azimut γ [°]')]]
     .filter((x) => x && fin(prm[x[0]]) == null).map((x) => x[1]);
   if (bos.length) errors.push(t('Yerleşim yapılamaz, girilmemiş: {list} (pay yoksa 0 yazın)', { list: bos.join(', ') }));
+  // eksi pay 0 m sayılmaz (yerleşim kenar payı olmadan yapılırdı)
+  const IST = { bos: true };
+  errors.push(...alanDenetimi([[prm.setback, t('Sınır kenar payı [m]'), 0, 1e4, IST], [prm.clearance, t('Engel payı [m]'), 0, 1e4, IST], [prm.pathWidth, t('Yol çizgisi genişliği [m]'), 0, 1e4, IST], [prm.tilt, t('Eğim β [°]'), 0, 89, IST],
+    [prm.fireRun, t('Kesintisiz blok en çok [m]'), 0, 1e6, IST], ...(fin(prm.fireRun) > 0 ? [[prm.fireWidth, t('Geçit genişliği [m]'), 0, 1e4, IST]] : []), [prm.tableGap, t('Masa arası boşluk [m]'), 0, 1e4],
+    [prm.gapX, t('Modül arası boşluk x / y [m]'), 0, 100], [prm.gapY, t('Modül arası boşluk x / y [m]'), 0, 100], [prm.nCols, t('Masa: sütun × şerit'), 1, 1e4], [prm.nRows, t('Masa: sütun × şerit'), 1, 100],
+    inplane ? [prm.rowGap, t('Sıra arası boşluk (eğik) [m]'), 0, 1e4, IST] : [prm.minAisle, t('En dar sıra arası geçiş [m]'), 0, 1e4, IST]]));
   if (errors.length) return { ok: false, errors, notes, tables: [], modules: [], rows: [], totals: null };
   const T = tableDims({ length: +mod.length, width: +mod.width }, prm.orient, prm.nCols, prm.nRows, Math.max(0, +prm.gapX || 0), Math.max(0, +prm.gapY || 0));
   const P = rowPitch(prm, T);
   notes.push(...P.notes);
+  // geçit masaların arasında bırakılır: tek masa sınırı aşıyorsa hiçbir blok sınıra uymaz
+  if (fin(prm.fireRun) > 0 && Math.max(T.width, P.footDepth) > +prm.fireRun + EPS) return { ok: false, errors: [t('Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın', { w: fmtNum(T.width, 2), d: fmtNum(P.footDepth, 2), run: fmtNum(+prm.fireRun, 2) })], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
   if (P.errors.length || !(P.pitch > 0)) return { ok: false, errors: P.errors.length ? P.errors : [t('Sıra adımı belirlenemedi')], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
   const F = arrayFrame(fin(prm.azimuth) ?? 180, fin(prm.northDeg) ?? 90);
   const setback = Math.max(0, fin(prm.setback) ?? 0), clr = Math.max(0, fin(prm.clearance) ?? 0);
@@ -206,7 +215,7 @@ export function layoutArray(prm0 = {}) {
     for (;;) {
       let c = T.nCols;
       let w = widthOf(c);
-      if (fireRun && cur + w - runStart > fireRun + EPS && cur > runStart + EPS) { cur = cur - tg + fireW; runStart = cur; }
+      if (fireRun && cur + w - runStart > fireRun + EPS && cur > runStart + EPS) { cur = cur - tg + Math.max(tg, fireW); runStart = cur; }
       if (cur + w > b + EPS) {
         if (!prm.fillPartial) break;
         c = Math.floor((b - cur + gx + EPS) / (T.along + gx));
@@ -251,6 +260,12 @@ export function layoutArray(prm0 = {}) {
       const r = run(ph), n = count(r);
       if (n > count(best) + 0) { best = r; bestPhase = ph; }
     }
+  }
+  // 0 m geçit: bloklar yalnız masa ve sıra aralığıyla ayrılır; o aralık da yoksa masalar bitişir. Bitişik uzunluk sınırı aşıyorsa sınır uygulanmamıştır
+  if (fireRun && !(fireW > 0)) {
+    const asar = (L) => { let a = null, son = null; return L.some(([x, w]) => { if (a == null || x - son > EPS) a = x; son = x + w; return son - a > fireRun + EPS; }); };
+    if (asar(best.map((r) => [r.v0, dp])) || best.some((r) => asar(r.tables.map((q) => [q.u0, q.w]).sort((p, q) => p[0] - q[0])))) return { ok: false, errors: [t('Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0\'dan büyük değer girin', { run: fmtNum(fireRun, 2) })], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
+    notes.push(t('Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var'));
   }
   // çıktı: masalar ve modüller (dünya koordinatı, m)
   const tables = [], modules = [], rowsOut = [];

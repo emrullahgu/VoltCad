@@ -29,7 +29,10 @@ export function emf(w, h, prims) {
         v.setUint32(24, pts.length, true);
         pts.forEach((_, i) => { v.setInt32(28 + i * 8, xs[i], true); v.setInt32(32 + i * 8, ys[i], true); });
       };
-      const pen = (d) => (p.stroke ? use(1, (i) => ints(38, i, p.dash?.length ? 1 : 0, Math.max(1, Math.round((p.dash?.length ? 0.01 : p.w || 0.1) * U)), 0, rgb(p.stroke)), d, NULL_PEN) : (ints(37, NULL_PEN), d()));
+      const line = (q) => { const v = rec(4, 20 + q.length * 8), xs = q.map((k) => X(k[0])), ys = q.map((k) => Y(k[1])); [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].forEach((x, i) => v.setInt32(8 + i * 4, x, true)); v.setUint32(24, q.length, true); q.forEach((_, i) => { v.setInt32(28 + i * 8, xs[i], true); v.setInt32(32 + i * 8, ys[i], true); }); };
+      // kesikli kalem EMF'te yalnız saç teli kalınlığında olur (Word çıktısında kaybolurdu): kesikler ayrı düz çizgi olarak yazılır
+      const dash = p.stroke && !p.fill && p.dash?.length ? dashes(p.close ? [...pts, pts[0]] : pts, p.dash) : null;
+      const pen = (d) => (p.stroke ? use(1, (i) => ints(38, i, 0, Math.max(1, Math.round((p.w || 0.1) * U)), 0, rgb(p.stroke)), dash ? () => dash.forEach(line) : d, NULL_PEN) : (ints(37, NULL_PEN), d()));
       if (p.fill) use(2, (i) => ints(39, i, 0, rgb(p.fill), 0), () => pen(shape), NULL_BRUSH); else { ints(37, NULL_BRUSH); pen(shape); }
     } else if (p.k === 'text' && p.s) {
       const s = String(p.s), em = Math.max(1, Math.round((p.pt / 72) * 25.4 * U)), x = X(p.x), y = Y(p.y);
@@ -54,6 +57,25 @@ export function emf(w, h, prims) {
   v.setUint32(40, 0x464d4520, true); v.setUint32(44, 0x10000, true); v.setUint32(48, size, true); v.setUint32(52, recs.length + 1, true); v.setUint16(56, 4, true);
   v.setUint32(72, 32000, true); v.setUint32(76, 32000, true); v.setUint32(80, 320, true); v.setUint32(84, 320, true); // aygıt: 100 nokta / mm
   const out = new Uint8Array(size); out.set(head); let o = 100; for (const r of recs) { out.set(r, o); o += r.length; }
+  return out;
+}
+/** Çoklu çizgiyi kesik düzenine (mm: dolu, boş, …) göre parçalara böler */
+export function dashes(pts, pat) {
+  const P = pat.map(Number), out = [], total = P.reduce((a, b) => a + b, 0);
+  if (!(total > 0) || P.some((v) => !(v >= 0))) return [pts];
+  let k = 0, left = P[0], cur = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], L = Math.hypot(x1 - x0, y1 - y0);
+    let at = 0;
+    while (L - at > left + 1e-9) {
+      at += left; const q = [x0 + ((x1 - x0) * at) / L, y0 + ((y1 - y0) * at) / L];
+      if (k % 2 === 0) { if (left > 1e-9) cur.push(q); out.push(cur); }
+      k++; left = P[k % P.length]; cur = [q];
+      if (out.length > 20000) return [pts];
+    }
+    left -= L - at; if (k % 2 === 0) cur.push(pts[i]);
+  }
+  if (k % 2 === 0 && cur.length > 1) out.push(cur);
   return out;
 }
 const adv = (c, bold) => (textUnits(c) / 1000) * (bold ? 1.07 : 1);

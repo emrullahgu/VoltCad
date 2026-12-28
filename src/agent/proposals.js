@@ -101,7 +101,7 @@ export function createProposalStore(opts = {}) {
     reject(id, reason = '') {
       const p = items.get(id);
       if (!p || p.status !== 'pending') return null;
-      p.status = 'rejected'; p.reason = String(reason || '').slice(0, 2000); p.decidedAt = now();
+      p.status = 'rejected'; p.reason = String(reason || ''); if (p.reason.length > 2000) p.reason = p.reason.slice(0, 1999) + '…'; p.decidedAt = now();
       emit(p, 'reject');
       return p;
     },

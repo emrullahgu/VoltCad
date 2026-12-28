@@ -1,5 +1,5 @@
 {
-  "** Bu komut şeffaf olarak kullanılamaz **": "** Impossibile richiamare questo comando in modo trasparente **",
+  "** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **": "** Questo comando non può essere usato mentre è in corso un altro comando; terminare prima quel comando con Esc **",
   "** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **": "** I comandi trasparenti possono essere nidificati al massimo per {n} livelli **",
   "{cmd} komutu sürdürülüyor.": "Ripresa del comando {cmd}.",
   "YAKINLAŞTIR": "ZOOM",

@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan}: no se ha introducido ningún valor",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan}: debe estar en el intervalo {alt} … {ust} (introducido: \"{v}\")",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan}: \"{v}\" no se ha aceptado (no es un número o está fuera de los límites del campo). Se ha conservado el valor anterior.",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — calculado con {v}",
+  "Kullanılan MPPT": "MPPT utilizados",
+  "Yatırım birim maliyeti": "Coste unitario de inversión",
+  "Girilen değer olanaksız: bara hesaplanmadı": "Valor introducido imposible: barra no calculada",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "Corrija el valor y la unidad del campo en la ventana ARKPARLAMA"
+}

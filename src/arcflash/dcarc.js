@@ -24,7 +24,7 @@
 //
 // Ark parlaması sınırı (AFB): E = 5,0 J/cm² (1,2 cal/cm²) uzaklığı.
 import { dcDoan } from './dguv.js';
-import { J_PER_CAL } from './ieee1584.js';
+import { D_MAX_MM, J_PER_CAL } from './ieee1584.js';
 import { t, tOut } from '../i18n.js';
 
 export const AFB_J = 5.0;
@@ -66,6 +66,7 @@ export function stokesArc(p = {}) {
   if (!(z > 0)) errors.push(t('Elektrot aralığı pozitif olmalı'));
   if (!(T > 0)) errors.push(t('Ark süresi pozitif olmalı'));
   if (!(D > 0)) errors.push(t('Çalışma mesafesi pozitif olmalı'));
+  else if (D > D_MAX_MM) errors.push(t('Çalışma mesafesi {v} mm olanaksız büyük — birimi (mm) denetleyin', { v: D }));
   if (errors.length) return { ok: false, errors, method: 'stokes', label: DC_ARC_METHODS.stokes };
   const Ibf_A = Ibf * 1000, R = V / Ibf_A;
   // g(I) = V − R·I − Varc(I) azalan; kök (0, Ibf) aralığında ikiye bölme

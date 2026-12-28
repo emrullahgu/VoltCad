@@ -3,7 +3,7 @@
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "平面图上的配电箱符号未另行计数：{n} 个。这些配电箱已列在“配电箱”行中。",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "SAHNE 研究的灯具已更改；该区域按旧灯具功率（{P} W）计算：请运行 SAHNEHESAP，然后在 LENI 窗口中点击“{button}”",
   "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
-    "other": "{n} 个块参照的已填属性被移除：新块中没有相同的标记（用 U 撤消）"
+    "other": "{n} 个块参照的已填属性被移除：新块中没有相同的标记（用 U 撤销）"
   },
   "ARMYERLES: odada {n} başka armatür duruyor; metraj ve devre gücü ikisini de sayar. Eskileri gerekmiyorsa silin.": {
     "other": "ARMYERLES：房间内还有 {n} 个其他灯具；工程量统计和回路功率会同时计入两者。如不需要，请删除旧灯具。"

@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "수평면에 있지 않음",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "영역의 고도가 서로 다릅니다. 이 작업은 같은 평면에 있는 영역에만 적용됩니다. 도면은 변경되지 않았습니다.",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "닫힌 표면이 서로 교차하여 공통 체적이 두 번 계산됩니다",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "경로가 스스로 교차하거나 자신과 너무 가까워 공통 체적이 두 번 계산됩니다"
+}

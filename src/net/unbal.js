@@ -143,7 +143,7 @@ export function xfModel(t = {}) {
  *   nodes:    [{id, name?, Un (V hat), ks?}]
  *   source:   {node, V?: complex[3] (faz-toprak), E?: number (V faz-nötr; dengeli), ang?: °, Z?: 3×3 | complex, phases?}
  *   branches: [{id, from, to, kind: 'line'|'xf'|'reg'|'switch', phases?, Z?: 3×3 Ω, Z4?: 4×4 Ω, Y?: 3×3 S, tn?, xf?, reg?: {taps:[..], step}, name?, meta?}]
- *   loads:    [{id, node, conn, wiring?: 'Y'|'D', model, P kW, Q kVAr | S: complex[] VA | Pph/Qph, Unom?, fixed?, meta?}]
+ *   loads:    [{id, node, conn, wiring?: 'Y'|'D', model, P kW, Q kvar | S: complex[] VA | Pph/Qph, Unom?, fixed?, meta?}]
  * @param {{maxIt, tol, diversity}} o
  */
 export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true } = {}) {
@@ -558,14 +558,14 @@ export function unbalCsv(U) {
     rows.push([n.name, n.phases, fx(n.mag[0], 2), fx(n.ang[0], 2), fx(n.mag[1], 2), fx(n.ang[1], 2), fx(n.mag[2], 2), fx(n.ang[2], 2), fx(n.pu[0], 4), fx(n.pu[1], 4), fx(n.pu[2], 4), fx(n.ll[0], 1), fx(n.ll[1], 1), fx(n.ll[2], 1), fx(n.vuf, 3) + (n.missing?.length ? ` (${tOut('kontrol edilemedi')})` : ''), fx(n.seq?.V0, 2), fx(n.VnMag, 2)]);
   }
   rows.push([]);
-  rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);
+  rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kvar', tOut('Kayıp kW')]);
   for (const b of S.branches.values()) rows.push([b.name, b.kind, b.phases || '', fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.Ires, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P / 1e3, 4)]);
   rows.push([]);
-  rows.push([tOut('Yük'), tcOut('sargı', 'Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kVAr', 'IN A']);
+  rows.push([tOut('Yük'), tcOut('sargı', 'Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kvar', 'IN A']);
   for (const l of S.loads.values()) rows.push([l.meta?.name || l.id, `${l.conn}${l.wiring ? ' ' + l.wiring : ''}`, l.model || '', fx(l.Umin, 1), fx(l.puMin, 4), fx(l.P, 3), fx(l.Q, 3), fx(l.In, 2)]);
   rows.push([]);
   const t = S.totals;
-  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
+  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kvar', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
   for (const i of U.issues || []) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
   return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }

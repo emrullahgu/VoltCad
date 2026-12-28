@@ -69,7 +69,7 @@ registerGripProvider(['DIMENSION'], {
 `k` `move` ile başlıyorsa tutamaç nesneyi taşır.
 
 ## Sınırlamalar
-- Ölçü tutamaçları bu birimde yoktur; ölçü modülü yukarıdaki kancayla bağlar. Tarama yalnız ortasından taşınır.
+- Ölçülerde uzatma çizgisi başları, ölçü çizgisi (yarıçap ve çapta merkez ile uç) ve yazı tutamaçla taşınır. Yazı tutamacının menüsünde yalnız yazıyı taşıma, kılavuzla taşıma ve ilk yerine döndürme vardır ([dimedit.md](dimedit.md)). Tarama yalnız ortasından taşınır.
 - Pafta penceresinin (VIEWPORT) tutamaçları: `pafta.md`. `GRIPBLOCK`, `GRIPTIPS` ve `GRIPSUBOBJMODE` yoktur, `DYNDIGRIP` yalnız saklanır; dinamik blok parametre tutamaçları gösterilmez.
 - Çoklu kopyada Ctrl ile eşit aralığa oturtma (offset snap) yoktur.
 - Bir nesnede en çok 500 köşe tutamacı gösterilir. Bileşik polyline (spline/eğri uydurmalı) yalnız çerçeve noktalarından esner.

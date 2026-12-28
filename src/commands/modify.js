@@ -17,7 +17,7 @@ import { alignMatrix } from '../modify2.js';
 import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle } from '../cmdgeom.js';
 import { lengthenCurve, lengthenTo, curveLength } from '../editgeom.js'; // Ü3.4
 import { JOIN_TYPES, joinCurves, joinCurveGroups } from '../joincurves.js';
-import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoMark, undoLast, pickType, askObjects } from './util.js';
+import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoMark, undoLast, pickType, refPick, askObjects } from './util.js';
 
 const clone = (o) => structuredClone(o);
 const isPoly = (e) => e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D';
@@ -156,11 +156,15 @@ export function stretchTool(ed) {
     clearSel(ed);
     ed.finishTool(t('{length} nesne uzatıldı/taşındı', { length: n }));
   }
-  const applyU = (u) => { ed.app.lastDisp = [u[0], u[1]]; apply(...ed.rotU(u)); };
+  const applyU = (u) => {
+    ed.app.lastDisp = [u[0], u[1]]; apply(...ed.rotU(u));
+    if (u[2]) msg(ed, t('ESNET yalnız XY düzleminde çalışır: {z} birimlik Z farkı uygulanmadı', { z: fmtNum(u[2]) }), true);
+  };
+  const vecU = (p) => [...ed.toU(p), p[2] || 0];
   const base = () => prompt(ed, tl, t('Baz noktasını belirtin'), {
     title, keywords: [KW.displacement], default: 'displacement',
-    onPoint: (p) => { tl.pts = [p]; prompt(ed, tl, t('İkinci noktayı belirtin'), { title, defaultText: t('ilk noktayı yer değiştirme olarak kullan'), onPoint: (q) => { const a = ed.toU(p), b = ed.toU(q); applyU([b[0] - a[0], b[1] - a[1]]); }, onEnter: () => applyU(ed.toU(p)) }); },
-    onKeyword: () => { const d = ed.app.lastDisp || [0, 0]; prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, defaultText: `${fmtNum(d[0])}; ${fmtNum(d[1])}`, onPoint: (p) => applyU(ed.toU(p)), onEnter: () => applyU(d) }); },
+    onPoint: (p) => { tl.pts = [p]; prompt(ed, tl, t('İkinci noktayı belirtin'), { title, defaultText: t('ilk noktayı yer değiştirme olarak kullan'), onPoint: (q) => { const a = ed.toU(p), b = ed.toU(q); applyU([b[0] - a[0], b[1] - a[1], p.length > 2 || q.length > 2 ? (q[2] || 0) - (p[2] || 0) : 0]); }, onEnter: () => applyU(vecU(p)) }); },
+    onKeyword: () => { const d = ed.app.lastDisp || [0, 0]; prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, defaultText: `${fmtNum(d[0])}; ${fmtNum(d[1])}`, onPoint: (p) => applyU(vecU(p)), onEnter: () => applyU(d) }); },
   });
   function preview(ctx, r, c) {
     if (!tl.pts.length) return;
@@ -193,7 +197,7 @@ export function breakTool(ed, at = false) {
     const same = !q || dist(p, q) < 1e-9;
     const parts = same ? breakAt(e, p) : ['ELLIPSE', 'SPLINE'].includes(e.type) ? breakCurve(e, p, q) : breakEntity(e, p, q);
     clearSel(ed);
-    if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : same && lengthOf(e)?.closed ? t('Tam elips ve kapalı spline tek noktadan koparılamaz') : t('Kopma yapılamadı'), true); ed.finishTool(); return; }
+    if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : same && lengthOf(e)?.closed ? t('Tam elips ve kapalı spline tek noktadan koparılamaz') : t('Nesne koparılamadı: noktalar aynı ya da nesnenin ucunda. Nesne üzerinde başka nokta gösterin.'), true); ed.finishTool(); return; }
     ed.doc.commit(t('Kopar'), [{ id: tl.id, before: clone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x, splitFrom: tl.id }))]);
     ed.finishTool(t('Koparıldı → {length} parça', { length: parts.length }));
   }
@@ -276,7 +280,7 @@ export function lengthenTool(ed) {
     keywords: [KW.delta, KW.percent, KW.total, KW.dynamic], default: st.mode, onKeyword: option,
     onText: legacy,
     onPoint: (p) => {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !!lengthOf(it.e));
+      const id = refPick(ed, p, (it) => !!lengthOf(it.e));
       if (id == null) { msg(ed, t('Çizgi, yay, elips yayı, spline ya da açık polyline seçin')); return; }
       const m = len(ed.doc.items.get(id).e);
       msg(ed, m.angle == null ? t('Geçerli uzunluk: {len}', { len: uL(ed, m.length) }) : unDeg(t('Geçerli uzunluk: {len}, kapsanan açı: {a}°', { len: uL(ed, m.length), a: uA(ed, m.angle) })));

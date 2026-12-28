@@ -6,6 +6,7 @@ import { scanBase } from './plot/basefont.js';
 import { tOut, getOutLang, isRtl } from './i18n.js';
 import { textUnits, wrapUnits, needsFont, PdfFonts } from './pdftext.js';
 import { fitColumns } from './colfit.js';
+import { unitPairs, unitTable } from './birimru.js';
 
 const PT = 72 / 25.4;
 const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
@@ -105,7 +106,7 @@ export class PdfDoc {
   heading(s, level = 1) {
     const pt = [0, 15, 12.5, 11][level] || 11;
     const lh = pt / PT * 1.25, lines = wrap(s, pt, this.cw, true), h = lh * lines.length;
-    this.ensure(h + (level === 1 ? 14 : 8));
+    this.ensure(h + (level === 1 ? 37 : 18)); // başlık altındaki tablodan ayrı sayfada kalmaz; ana başlıkta (1) ardından gelen alt başlığa da (en çok 2 satır + 18) yer aranır
     this.y -= level === 1 ? 4 : 2.5;
     lines.forEach((ln, i) => this.flow(ln, this.y - lh * (i + 0.8), pt, { bold: true }));
     this.y -= h;
@@ -123,7 +124,7 @@ export class PdfDoc {
   /** Anahtar–değer listesi (iki sütun) */
   kv(pairs, pt = 9.5, keyW = 62) {
     const lh = pt / PT * 1.35;
-    for (const [k, v] of pairs) {
+    for (const [k, v] of unitPairs(pairs, getOutLang())) {
       const lines = wrap(v ?? '', pt, this.cw - keyW), keys = wrap(k ?? '', pt, keyW - 2, true);
       const rowsN = Math.max(lines.length, keys.length), pageRows = Math.max(1, Math.floor((this.H - this.mt - (this.header ? 6 : 0) - this.mb - 6) / lh));
       if (rowsN <= pageRows) this.ensure(lh * rowsN);
@@ -141,6 +142,7 @@ export class PdfDoc {
    * Sayfa sonunda bölünür, başlık yinelenir. Sütun genişlikleri içerik alanına ölçeklenir; sığmayan sözcük / tutar varsa dar sütun genişler (colfit.js).
    */
   table(cols, rows, { pt = 8, head = true, zebra = true, fixed = false, onPart } = {}) {
+    [cols, rows] = unitTable(cols, rows, getOutLang());
     const pad = 1.1, lh = pt / PT * 1.25;
     let ws = fixed ? cols.map((c) => c.w * this.cw / cols.reduce((s, col) => s + col.w, 0))
       : fitColumns(cols, rows, { width: this.cw, pad: pad * 2 + 0.05, head, measure: (s, b) => textW(s, pt, b) });

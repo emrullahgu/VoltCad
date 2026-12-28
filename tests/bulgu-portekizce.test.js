@@ -28,7 +28,7 @@ test('yapılamadı "yapılmadı" diye çevrilmez; hüküm tek sözcüktür: conf
   assert.deepEqual(bul(/UYGUN/, /\bOK\b/), []);
   assert.deepEqual(every.filter(([, s]) => /verificável\(s\)/.test(s)), []);
   // tablodaki U / Y / D harfleri çevrilmez, açıklaması hüküm sözcükleriyle aynıdır
-  assert.match(biri(/^U: uygun, Y: yetersiz/)[0], /^U: conforme, Y: insuficiente, D: não verificável/);
+  assert.match(biri(/^U: uygun, Y: yetersiz/)[0], /^U: conforme, Y: insuficiente, \?: não verificável/);
   assert.ok(biri(/'HAYIR — doğrulanmalı' satırları/)[0].includes(`'${pt['HAYIR — doğrulanmalı']}'`));
 });
 

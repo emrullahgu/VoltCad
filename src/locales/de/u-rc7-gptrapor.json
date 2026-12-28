@@ -1,0 +1,7 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "Kostenermittlung unvollständig: Ein Teil der Mengen konnte nicht ermittelt werden, die Beträge sind nicht endgültig.",
+  "Eklenti metraj bölümü alınamadı: {msg}": "Mengenabschnitt der Erweiterung konnte nicht ermittelt werden: {msg}",
+  "Pano dağılımı": "Aufteilung auf Verteiler",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "Die Wärmeberechnung verwendet die ungerundete Summe der Zeilen: P = {P} W.",
+  "Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), \"uygun\" kararı verilmez: {list}": "Einige Blöcke wurden nicht berücksichtigt (Leuchtentyp oder Montagehöhe unbekannt), die Konformität kann nicht bestätigt werden: {list}"
+}

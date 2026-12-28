@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3: 계통 단락 계산 KISADEVRE)",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: 도면의 아크 플래시 라벨은 {was} cal/cm²이지만 모선에 현재 유효한 결과가 없습니다 — 라벨을 검토할 수 없습니다",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}: 도면의 아크 플래시 라벨은 {was} cal/cm²이지만 모선에 현재 유효한 결과가 없습니다 — 라벨을 검토할 수 없습니다",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: 도면의 아크 플래시 라벨이 오래되었습니다 — 표시 {was} cal/cm², 현재 결과 {now} cal/cm². 라벨을 삭제하고 ARKETIKET로 다시 배치하십시오",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: 차단 {v2} < 0.1 s — 통과 에너지(I²t) 데이터 없음. 버스덕트의 Icw²·tcw = {icw} A²s 값을 제조사 데이터로 확인해야 합니다",
   "ağ {ik} kA": "계통 {ik} kA",

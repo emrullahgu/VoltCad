@@ -46,7 +46,7 @@ LISP örneği: `(setvar "WSCURRENT" "Drafting & Annotation")`.
 
 `voltcad-profil.json` bütün çalışma alanlarını, o anki düzeni ve ayarları taşır; çizim verisi, takma ad ya da anahtar içermez. İçe aktarırken aynı adlı ama farklı bir alan varsa sorulur: sizinki korunur ve dosyadaki "Ad (2)" gibi boştaki ilk adla eklenir ya da sizinki değiştirilir. **Dosyadaki düzene ve ayarlara geç** işaretli değilse ekranınız değişmez, yalnız alanlar eklenir.
 
-### Kalıcılık
+### Nerede saklanır
 
 Çalışma alanları bu cihazda saklanır (`voltcad.workspaces`), en çok 100 tane. Kaydedilmemiş düzen değişikliği de uygulama kapanınca kaybolmaz: açılışta en son düzen gelir ([dock](dock.md)).
 

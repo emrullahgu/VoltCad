@@ -5,7 +5,7 @@
   "DİKKAT: {text}.": "ATTENZIONE: {text}.",
   "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "il vecchio percorso senza simboli è stato eliminato e ne è stato disegnato uno nuovo (annulla: U)",
   "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "I disegni in riferimento esterno non sono stati conteggiati come materiale: {list}. I simboli che contengono non compaiono in questo computo.",
-  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ATTENZIONE: sono stati conteggiati anche i simboli sui layer il cui nome indica impianti esistenti o da rimuovere: {list}. Sottrarli se non si tratta di materiale nuovo.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.": "ATTENZIONE: sono stati conteggiati anche i simboli sui layer il cui nome indica impianti esistenti o da rimuovere: {list}. Sottrarli se non si tratta di materiale nuovo.",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "L’unità di \"{name}\" è cambiata ({v} → {v1}); la scala di inserimento è rimasta uguale. Se la pianta appare di dimensioni errate, scalare l’inserimento di {k} con SCALE.",
   "Dış referans sıradan bloğa dönüştü: {list}": "Il riferimento esterno è diventato un blocco ordinario: {list}",
   "{n} sembol linye güzergâhının dışında": "{n} simbolo/i fuori dal percorso del circuito",

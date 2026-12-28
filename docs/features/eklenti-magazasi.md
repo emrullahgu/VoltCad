@@ -1,5 +1,7 @@
 # Eklenti mağazası
 
+<!-- geliştirici -->
+
 Dalga 4 teması: imzalı bir katalogdan eklenti bulma, kurma, güncelleme ve geri alma. Plan:
 `docs/arastirma/2026-12-13-dalga-4-plani.md` §2 ve §3.6. Mağaza birkaç birimden oluşur. Bu belge birimler geldikçe
 büyür. Şimdilik **katalog biçimi** (birim `store-catalog-format`, kademe 4A) ve **güven zinciri** (birim

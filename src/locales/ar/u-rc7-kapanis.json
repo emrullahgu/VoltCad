@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} — صنف {what} \"{text}\" لا يحدد مدة؛ تعذّر التحقق من متطلب {min} min",
+  "sınıf tanımlı": "الصنف محدد",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "لم يُدخل منحنى: تُقيَّم الانتقائية بالقيم الحدّية gG من IEC 60269 ولا يُرسم منحنى",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "يُقيَّم مصهر gG الذي لم يُدخل منحناه بالقيم الحدّية من IEC 60269.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "لم يُدخَل — تعذّر التحقق من الفصل التلقائي",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "الدارات التي تعذّر التحقق من هبوط الجهد والفصل التلقائي فيها لعدم إدخال طول الخط: {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "اللوحات التي تعذّر التحقق من الفصل التلقائي فيها لعدم إدخال Ze: {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: لم يُدخل المنحنى؛ أدخل نقاط I; t من الصانع أو قيمة In لمصهر gG",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (لم يُدخل طول خط التغذية: Ik3 حد أعلى)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "دارات قريبة من حد الفصل التلقائي (0.9·U0 < Zs·Ia ≤ U0): {list}. أصغر تيار قصر محسوب بـ cmin = 0.9 (BOYUTLANDIR) لا يكفي في هذه الدارات؛ راجع المقطع أو المنحنى أو قاطع التسرب."
+}

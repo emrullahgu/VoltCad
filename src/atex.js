@@ -12,6 +12,7 @@
 // Madde numaraları IEC 60079-14:2013 baskısına göredir; standart metni kopyalanmamıştır (yalnız madde numarası ve kural).
 // Sıcaklık sınıfı üst sınırları (T1 450 … T6 85 °C) IEC 60079-0'ın genel kabul görmüş sınıf değerleridir.
 import { t, tOut, N_, numLocale, getOutLang, tcOut } from './i18n.js';
+import { alanDenetimi } from './karar.js';
 import { csvRow } from './csvout.js';
 
 // ---------------------------------------------------------------- sabitler
@@ -447,7 +448,7 @@ export function checkEquipment(ex, req, o = {}) {
   if (!req?.gas && !req?.dust) return { ok: true, issues, checks };
   if (!ex || (!ex.gas && !ex.dust)) {
     const z = [req.gas?.zone, req.dust?.zone].filter((x) => x != null).map((k) => ZONES[k].label).join(' + ');
-    issues.push(issue('EX.VERI', 'warning', t('{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi', { zone: z })));
+    issues.push(issue('EX.VERI', 'warning', t('{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi', { zone: z })));
     return { ok: false, issues, checks };
   }
   for (const key of ['gas', 'dust']) {
@@ -540,7 +541,8 @@ export function suggestZone(grade, atm = 'G') {
  * @param {{d_mm, p_barg, lfl_pct, rd?, k?, C0?, gamma?, K?, pa_bar?}} i
  */
 export function estimateJetExtent(i = {}) {
-  const errors = [];
+  // boşaltılan alan varsayılana dönmez; üst sınırlar birim hatasını yakalar
+  const errors = alanDenetimi([[i.d_mm, t('Delik / sızıntı çapı d [mm]'), 0, 1000, { bos: true }], [i.p_barg, t('İşletme basıncı [bar(g)]'), 0, 1e4, { bos: true }], [i.rd, t('Bağıl yoğunluk (gaz / hava)'), 0, 20], [i.k, t('Güvenlik çarpanı k (0…1)'), 0, 1], [i.C0, t('Kaynakta hacim oranı C0 (saf gaz 1)'), 0, 1], [i.gamma, t('Özgül ısı oranı γ'), 1, 2]]);
   const d = num(i.d_mm), p = num(i.p_barg), lfl = num(i.lfl_pct);
   const rd = num(i.rd) ?? 1, k = num(i.k) ?? 0.5, C0 = num(i.C0) ?? 1, gamma = num(i.gamma) ?? 1.4, K = num(i.K) ?? 5.4, pa = num(i.pa_bar) ?? 1.01325;
   if (!(d > 0)) errors.push(t('delik çapı d [mm] > 0 olmalı'));

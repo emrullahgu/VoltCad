@@ -27,6 +27,9 @@ import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
 import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
+import { alanDenetimi } from '../karar.js';
+import { topLeft } from '../light/textspot.js';
 
 const KEY = 'radiosity';
 const LAYER = 'E-AYD-HESAP';
@@ -190,7 +193,7 @@ export async function solveRoomAsync(doc, room, scene, { params = store().params
   const sol = await job.promise;
   sol.roomFp = roomFingerprint(room);
   sol.sig = sceneSignature(inRoom, room.ring);
-  sol.at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  { const n = new Date(); sol.at = `${todayIso(n)} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; } // yerel saat (UTC değil)
   sol.MF = MF;
   sol.nLum = inRoom.length;
   return sol;
@@ -305,12 +308,6 @@ function surfLabel(s) {
 // ---------------------------------------------------------------- RADYOZITE komutu
 
 /** Odanın plan halkası çizim biriminde, sol üst köşe */
-function topLeft(ring, toM) {
-  let x0 = Infinity, y1 = -Infinity;
-  for (let i = 0; i < ring.length; i += 2) { x0 = Math.min(x0, ring[i]); y1 = Math.max(y1, ring[i + 1]); }
-  return { x: x0 / toM, y: y1 / toM };
-}
-
 registerCommand(['RADYOZITE', 'RADYOZİTE', 'RADIOSITY', 'DOLAYLI', 'DOLAYLIBILESEN'], 'radiosity');
 registerAction('radiosity', (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
@@ -382,6 +379,8 @@ registerAction('radiosity', (ed, app) => {
       if (busy) return;
       const list = all.filter((r) => chosen.has(String(r.id)));
       if (!list.length) { H.toast(t('Oda seçin'), true); return; }
+      const bad = alanDenetimi([[P.maxSize, t('Yama kenarı [m] (0: otomatik ≤ 0,25 m)'), 0, 100], [P.eps, t('Durma ölçütü ε (ateşlenmemiş akı oranı)'), 1e-6, 0.1], [P.rays, t('Final gather ışın sayısı (nokta başına)'), 16, 1e5]]);
+      if (bad.length) { H.toast(bad.join('; '), true); return; }
       let scene;
       const MF = mfNow();
       try { scene = LC.buildScene(doc, MF).scene; } catch (err) { status.textContent = err.message; status.className = 'bad'; return; }
@@ -434,9 +433,9 @@ registerAction('radiosity', (ed, app) => {
       const groups = [];
       for (const sol of m.values()) {
         const k = kindSummary(sol);
-        const tl = topLeft(sol.room.ring, toM);
+        const [x, y] = topLeft(sol.room.ring);
         const text = tOut('{room} — radyozite: tavan Em {ec} lx, duvar Em {ew} lx, döşeme Em {ef} lx (dolaylı {ei}), MF {mf}', { room: sol.room.name, ec: fmt0O(k.ceiling?.E), ew: fmt0O(k.wall?.E), ef: fmt0O(k.floor?.E), ei: fmt0O(k.floor?.Eind), mf: fmtNO(sol.MF, 2) });
-        groups.push({ keys: [resultKey('radyo', String(sol.room.id))], ents: [{ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: tl.x, y: tl.y + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text }] });
+        groups.push({ keys: [resultKey('radyo', String(sol.room.id))], ents: [{ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: x / toM, y: y / toM + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text }] });
       }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
       const { removed } = writeResults(doc, t('Radyozite özeti ({n})', { n: groups.length }), groups);

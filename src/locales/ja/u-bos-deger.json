@@ -19,7 +19,7 @@
   "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
     "other": "{n} 個のオブジェクトを計測できないか図面に見つからず、合計に含まれていません。それでも数量を {qty} として書き込みますか？"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "other": "寸法 {n} 個を確認できません: 標準に寸法スタイルの定義がありません"
   },
   "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "盤データと計算データは DXF / DWG ファイルには書き込まれません。このコンピューターにのみ保存され、このファイルを再び開くと復元されます。ファイルを移動または共有する場合は、図面を .vcad で保存してください。",

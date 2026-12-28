@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "Quadro modificato: {name}",
+  "Katalog kaydı uygulandı: {id}": "Voce di catalogo applicata: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "Interruttore generale {main} A < {I} A: corrente di arrivo nella modalità di esercizio \"{mode}\" (dal modello di rete; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "Corrente di arrivo massima {I} A, nella modalità di esercizio \"{mode}\" (dal modello di rete; YUKAKISI). L’interruttore generale e l’alimentazione sono verificati con questa corrente.",
+  "yükü eksik devreler: {list}": "circuiti con dati di carico mancanti: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "dati mancanti per la ripartizione della corrente in parallelo: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "non esiste una modalità di esercizio con il congiuntore ({list}) chiuso: nella finestra ISLETMEMODU fare clic su \"{button}\" e salvare; se non viene mai chiuso, bloccarlo nella finestra AGMODELI",
+  "yük akışı çözülemedi": "impossibile risolvere il flusso di carico",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "Corrente di arrivo nelle modalità di esercizio e interruttore generale non verificabili: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Aggiungere la modalità di esercizio in cui il congiuntore è chiuso",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "la modalità \"{mode}\", in cui il congiuntore è chiuso, non è inclusa nel calcolo: selezionare \"{box}\" per la modalità nella finestra ISLETMEMODU"
+}

@@ -80,7 +80,7 @@ test('denetlenemedi / kontrol edilemedi / değerlendirilemedi "denetlenmedi" diy
   const cannot = /konnte|möglich|bar\b|could|cannot|pud|vérifiable|évaluable|impossib|verificabil|valutabil|pôde|puderam|possível|można|niemożliw|удалось|невозможн|无法|できません|수 없|불가|تعذ/i;
   const bad = [...every()].filter(([l, k, s]) => /denetlenemedi|kontrol edilemedi|değerlendirilemedi/i.test(k) && notDone[l].test(s) && !cannot.test(s));
   assert.deepEqual(bad, []);
-  assert.match(cats.de.merged['Kesme kapasitesi denetlenemedi: Icn girilmedi'], /nicht prüfbar/);
+  assert.match(cats.de.merged['Kesme kapasitesi kontrol edilemedi: Icn girilmedi'], /nicht prüfbar/);
 });
 
 test('etiketin sonundaki / başındaki boşluk çeviride kaybolmaz (değer etikete bitişmez)', () => {

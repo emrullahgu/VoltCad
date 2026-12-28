@@ -183,6 +183,10 @@ export function checkRow(row, rule, info = {}) {
     out.push({ code: 'YANGIN.SINIF', key: `${info.key || ''}|sinif`, data: { ...data, minutes: best, required: req.minMinutes },
       message: t('{label}: {catLabel} — {what} "{text}" {best} dk < proje gereksinimi {min} dk{v1}', { label: info.label, catLabel, what, text: mc.text, best, min: req.minMinutes, v1: req.system ? ' (E)' : '' }) });
   }
+  if (req.minMinutes && !(best >= 0) && !(req.system && fc.systemMin == null)) { // tanınan ama süre yazmayan sınıf (IEC 60331, EN 50200): süre kanıtlanmış sayılmaz
+    out.push({ code: 'YANGIN.SINIF', severity: 'unchecked', key: `${info.key || ''}|sinif`, data: { ...data, minutes: null, required: req.minMinutes },
+      message: t('{label}: {catLabel} — {what} sınıfı "{text}" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi', { label: info.label, catLabel, what, text: mc.text, min: req.minMinutes }) });
+  }
   if (rule.duMax && row?.fe?.Lfire) {
     const z = fireZoneDrop({ row, I: info.I, U: info.U, cos: info.cos, phase: info.phase, x: info.x, thetaFire: row.fe.thetaFire ?? rule.thetaFire });
     if (z && z.pct > rule.duMax + 1e-9) {

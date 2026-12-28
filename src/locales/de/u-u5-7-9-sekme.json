@@ -14,7 +14,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — nicht gespeicherte Änderungen",
   "{name} çizimini kapat": "Zeichnung {name} schließen",
   "Kopyalandı: {text}": "Kopiert: {text}",
-  "Panoya yazılamadı: {text}": "Konnte nicht in die Zwischenablage geschrieben werden: {text}",
+  "Kopyalanamadı: {text}": "Konnte nicht in die Zwischenablage geschrieben werden: {text}",
   "Yeni çizim": "Neue Zeichnung",
   "Tümünü kaydet": "Alle speichern",
   "Diğerlerini kapat": "Andere schließen",

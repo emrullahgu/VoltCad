@@ -7,6 +7,6 @@
   "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Zestawienie nie zgadza się z rysunkiem, nie można było sprawdzić obliczeń — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Otwórz tę rozdzielnicę w oknie PANO i naciśnij \"{button}\"",
   "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "Nie można było porównać z rysunkiem wartości P obwodów, których mocy nie można w pełni odczytać: {list}",
-  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Nie znaleziono niezgodności; zestawienie nie zgadza się jednak z rysunkiem, wynik nie jest ważny dla narysowanej instalacji",
+  "SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde \"Çizimden güncelle\" düğmesine basıp denetimi yineleyin": "WYNIK NIEWAŻNY: zestawienie nie zgadza się z rysunkiem. Naciśnij „Aktualizuj z rysunku” w oknie PANEL i powtórz kontrolę",
   "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Przekrojów nie zmieniono — zestawienie nie zgadza się z rysunkiem, najpierw naciśnij \"{button}\""
 }

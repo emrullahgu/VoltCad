@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: seuil de déclenchement instantané du disjoncteur (B: 5·In, C: 10·In, D: 20·In, limite supérieure selon IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "Si Ze n’est pas renseignée pour le tableau électrique principal, elle est calculée à partir des données de la source/du transformateur selon la boucle phase-PE de l’IEC 60909 (transformateur Dyn, hypothèse Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Courbe de déclenchement",
-  "Pencere açılamadı: {msg}": "La fenêtre n’a pas pu être ouverte : {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "La fenêtre n’a pas pu être ouverte ({msg}). Enregistrez le dessin et redémarrez le programme.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Puissance Sr ou uk du transformateur non renseignée : le courant de court-circuit n’a pas pu être vérifié",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Choisir un interrupteur général de calibre au moins égal à celui du plus gros départ",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "Les phases ne peuvent pas être mieux équilibrées : aucune phase de circuit n’a été modifiée",
@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Interrupteur général {main} A < courant de circuit le plus élevé {I} A (circuit {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "L’interrupteur général {main} A est inférieur à la plus grosse protection de départ ({In} A, circuit {no}) : il peut déclencher en premier",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT : résistance de la prise de terre RA non renseignée (commande BOYUTLANDIR, section « Protection », champ RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Tension du tableau non renseignée : le courant d’emploi, l’interrupteur général et la chute de tension n’ont pas pu être vérifiés"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Tension du tableau non renseignée : le courant d’emploi, l’interrupteur général et la chute de tension n’ont pas pu être vérifiés"
 }

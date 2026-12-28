@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "Сохранённые данные щитов",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "В этом браузере сохранены данные щитов под именем «{name}»: {panels} ({when}). Они могут относиться к чертежу с таким же именем из другой папки. Относятся ли они к открываемому файлу?",
+  "Hayır, boş panoyla aç": "Нет, открыть с пустым щитом",
+  "Evet, bu dosyanın": "Да, к этому файлу",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "Есть несколько шаблонов с таким именем; введите полный путь: {list}"
+}

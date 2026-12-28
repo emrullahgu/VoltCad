@@ -20,7 +20,8 @@
 import { checkDesign, normalizeDesign, cellTemps, moduleAt, tempCoeffs } from './strings.js';
 
 import { tOut, t, N_, numLocale, getOutLang, tc } from '../i18n.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, nameOut } from '../i18nout.js';
+import { alanDenetimi } from '../karar.js';
 export const COMM_VERSION = 1;
 export const COMM_REF = N_('IEC 62446-1:2016+A1:2018 — Kategori 1 test rejimi (madde no. lisanslı metinden doğrulanmalı)');
 export const K_B = 1.380649e-23, Q_E = 1.602176634e-19;
@@ -121,7 +122,7 @@ export function normalizeComm(c = {}) {
   const meta = {};
   for (const [k] of META_FIELDS) if (o.meta?.[k] != null && str(o.meta[k])) meta[k] = str(o.meta[k]);
   const usysBasis = Object.prototype.hasOwnProperty.call(USYS_BASIS, o.usysBasis ?? '') ? o.usysBasis : COMM_DEFAULTS.usysBasis;
-  return { cond, usysBasis, tol: tol > 0 ? tol : COMM_DEFAULTS.tol, tolSpread: tolSpread > 0 ? tolSpread : COMM_DEFAULTS.tolSpread, riso: normalizeRiso(o.riso), meta, rows, items };
+  return { cond, usysBasis, tol: tol > 0 && tol < 100 ? tol : COMM_DEFAULTS.tol, tolSpread: tolSpread > 0 && tolSpread < 100 ? tolSpread : COMM_DEFAULTS.tolSpread, riso: normalizeRiso(o.riso), meta, rows, items };
 }
 
 /**
@@ -197,6 +198,7 @@ export function systemVoltage(ns, vocStc, vocTmin, basis = COMM_DEFAULTS.usysBas
   return basis === 'stc125' ? a : basis === 'tmin' ? b : Math.max(a, b);
 }
 
+const N_BAD = N_('İdeallik çarpanı n geçersiz: Voc değerlendirilmedi');
 const dev = (meas, exp) => (meas != null && exp ? ((meas - exp) / exp) * 100 : null);
 
 /**
@@ -223,9 +225,14 @@ export function commissioningModel(o = {}) {
   const iso = isoBul || { uMax: null, testV: null, min: null }; // sınır belirlenemedi: hiçbir yalıtım ölçümü onaylanmaz
   if (!isoBul) notes.push(t('Yalıtım direnci sınır tablosunda boş ya da geçersiz değer var: test gerilimi ve en küçük direnç belirlenemedi, yalıtım ölçümleri değerlendirilmedi'));
   notes.push(t('Yalıtım testi sistem gerilimi: {USYS_BASIS} = {Usys} V (dayanak lisanslı metinden doğrulanmalı)', { USYS_BASIS: t(USYS_BASIS[comm.usysBasis]), Usys: f(Usys, 0) }));
+  // %100 ve üstü tolerans her ölçümü onaylardı: geçersiz sayılır (normalizeComm varsayılanı alır)
   const rawTol = numv(o.comm?.tol);
-  if (rawTol != null && !(rawTol > 0)) notes.push(t('Tolerans %{rawTol} geçersiz: varsayılan ±%{tol} kullanıldı', { rawTol: f(rawTol), tol: f(COMM_DEFAULTS.tol) }));
+  for (const [k, alan] of [['n', t('İdeallik çarpanı n')], ['tolSpread', t('Aynı MPPT Voc farkı sınırı [%]')]]) for (const m of alanDenetimi([[k === 'n' ? o.comm?.cond?.n : o.comm?.tolSpread, alan, 0, k === 'n' ? 5 : 99, { acik: true }]])) notes.push(t('{ileti} — {v} ile hesaplandı', { ileti: m, v: f(k === 'n' ? comm.cond.n : comm.tolSpread) }));
+  if (rawTol == null && [null, ''].includes(o.comm?.tol)) notes.push(t('{ileti} — {v} ile hesaplandı', { ileti: alanDenetimi([['', t('Voc / Isc sapma toleransı [%]'), 0, 100]])[0], v: f(comm.tol) }));
+  if (rawTol != null && !(rawTol > 0 && rawTol < 100)) notes.push(t('Tolerans %{rawTol} geçersiz: varsayılan ±%{tol} kullanıldı', { rawTol: f(rawTol), tol: f(COMM_DEFAULTS.tol) }));
   if (!comm.riso.verified) notes.push(t('Yalıtım direnci sınırları doğrulanmamış başlangıç değerleridir ({source}) — proje için doğrulayıp işaretleyin', { source: comm.riso.source }));
+  // yazılmış geçersiz n beklenen Voc'yi kaydırır (n = 10 bozuk stringi "uygun" gösterirdi): düzeltmeye giriyorsa Voc kararı verilmez
+  const badN = !['', null, undefined].includes(o.comm?.cond?.n) && alanDenetimi([[o.comm.cond.n, 'n', 0, 5, { acik: true }]]).length > 0;
   const findings = [];
   const strings = list.map((s, idx) => {
     const m = comm.rows[s.id] || {};
@@ -240,7 +247,9 @@ export function commissioningModel(o = {}) {
     const risoMin = m.risoP != null || m.risoN != null ? Math.min(m.risoP ?? Infinity, m.risoN ?? Infinity) : null;
     const st = { voc: null, isc: null, riso: null, pol: null };
     if (m.voc != null && !tKnown) e.notes.push(t('Ölçüm sıcaklığı girilmedi: Voc değerlendirilmedi (modül ya da ortam sıcaklığını girin)'));
-    if (vocDev != null && tKnown) st.voc = Math.abs(vocDev) <= tol + EPS;
+    const nHata = badN && e.dVocG !== 0;
+    if (nHata) e.notes.push(t(N_BAD));
+    if (vocDev != null && tKnown && !nHata) st.voc = Math.abs(vocDev) <= tol + EPS;
     if (iscDev != null) st.isc = Math.abs(iscDev) <= tol + EPS;
     if (risoMin != null && isoBul) {
       // iki kutup da ölçülmüş ve test gerilimi yazılmış olmalı; eksikse "uygun" denmez (bilinen kötü değer yine uygunsuzdur)
@@ -266,7 +275,7 @@ export function commissioningModel(o = {}) {
     return {
       no: idx + 1, ...s, label: s.id, T: e.T, G: e.G, basis: e.basis, vocMod: e.vocMod, dVocG: e.dVocG, vocStc: e.vocStc, vocExp: e.voc, iscExp: e.isc, iscStc: e.iscStc,
       vocMeas: m.voc, iscMeas: m.isc, vocDev, iscDev, pol: m.pol || '', risoP: m.risoP, risoN: m.risoN, risoMin, testV: m.testV,
-      risoLimit: iso.min, testVReq: iso.testV, status: st, measured, result, note: m.note || '', expNotes: e.notes,
+      risoLimit: iso.min, testVReq: iso.testV, status: st, measured, result, note: m.note || '', nHata, expNotes: e.notes,
     };
   });
   // düzen değişince karşılığı kalmayan ölçümler sessizce düşmez
@@ -338,8 +347,8 @@ export function reportSources(getData) {
         for (const [k, l] of META_FIELDS) row(tOut('1. Künye'), tOut(l), blankIf(blank, c.meta[k]));
         row(tOut('2. Tasarım'), tOut('FV dizi tasarımı'), d.name || d.id);
         const raw = m.source || {};
-        row(tOut('2. Tasarım'), tOut('Modül'), `${raw.moduleLabel || d.moduleId || '—'} — Pmax ${fOut(d.module.Pmax_W, 0)} W, Voc ${fOut(d.module.Voc_V, 2)} V, Isc ${fOut(d.module.Isc_A, 2)} A, βVoc ${fOut(tempCoeffs(d.module, d.opts).bVoc, 3)} %/K`);
-        row(tOut('2. Tasarım'), tOut('Evirici'), `${raw.inverterLabel || d.inverterId || '—'} × ${d.config.nInv}`);
+        row(tOut('2. Tasarım'), tOut('Modül'), `${nameOut(raw.moduleLabel) || d.moduleId || '—'} — Pmax ${fOut(d.module.Pmax_W, 0)} W, Voc ${fOut(d.module.Voc_V, 2)} V, Isc ${fOut(d.module.Isc_A, 2)} A, βVoc ${fOut(tempCoeffs(d.module, d.opts).bVoc, 3)} %/K`);
+        row(tOut('2. Tasarım'), tOut('Evirici'), `${nameOut(raw.inverterLabel) || d.inverterId || '—'} × ${d.config.nInv}`);
         row(tOut('2. Tasarım'), tOut('String sayısı'), String(m.strings.length));
         row(tOut('2. Tasarım'), tOut('Sistem gerilimi Voc,maks'), `${fOut(m.Usys, 0)} V`);
         row(tOut('3. Ölçüm koşulu'), tOut('Işınım G [W/m²]'), blankIf(blank, c.cond.G != null ? fOut(c.cond.G, 0) : ''));
@@ -375,7 +384,7 @@ export function reportSources(getData) {
           T: r2(r.T, 1), G: r2(r.G, 0), vocStc: r2(r.vocStc, 1), vocExp: r2(r.vocExp, 1), iscExp: r2(r.iscExp, 2),
           vocMeas: b ? '' : r2(r.vocMeas, 1), iscMeas: b ? '' : r2(r.iscMeas, 2), vocDev: b ? '' : r2(r.vocDev, 1), iscDev: b ? '' : r2(r.iscDev, 1),
           polLabel: b ? '' : (r.pol ? tOut(POLARITY[r.pol]) : ''), risoP: b ? '' : r2(r.risoP, 2), risoN: b ? '' : r2(r.risoN, 2), risoLimit: r2(r.risoLimit, 2), testV: b ? '' : r2(r.testV, 0),
-          result: b ? '' : (r.result ? tOut(r.result) : ''), note: b ? '' : r.note,
+          result: b ? '' : (r.result ? tOut(r.result) : ''), note: b ? '' : [r.nHata && r.vocMeas != null && tOut(N_BAD), r.note].filter(Boolean).join('; '),
         }));
       },
     },
@@ -384,7 +393,7 @@ export function reportSources(getData) {
       fields: [['code', t('Kod')], ['message', t('Denetim')], ['status', t('Tasarım')], ['field', t('Saha kontrolü')]],
       rows: (ctx) => {
         const x = data(ctx); const e = x?.earth; if (!e?.checks) return [];
-        const lbl = (k) => (k.ok === true ? tOut('uygun') : k.ok === null ? tOut('denetlenmedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi'));
+        const lbl = (k) => (k.ok === true ? tOut('uygun') : k.ok === null ? tOut('kontrol edilemedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi'));
         return e.checks.map((k, i) => ({ no: i + 1, code: k.code, message: k.message, status: lbl(k), clause: k.clause, field: '' }));
       },
     },

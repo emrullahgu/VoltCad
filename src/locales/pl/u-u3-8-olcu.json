@@ -11,7 +11,7 @@
   "Önek / sonek (DIMPOST, <> = değer)": "Przedrostek / przyrostek (DIMPOST, <> = wartość)",
   "Eğik çizgi boyu (DIMTSZ, 0 = ok)": "Rozmiar ukośnej kreski (DIMTSZ, 0 = strzałka)",
   "Stil adı boş olamaz": "Nazwa stylu nie może być pusta",
-  "Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)": "Ta nazwa jest zarezerwowana dla modułu zapisu VoltCAD (VOLTCAD, VOLTCAD_n)",
+  "Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.": "VoltCAD używa tej nazwy dla własnych zapisów (VOLTCAD, VOLTCAD_n). Wpisz inną nazwę.",
   "Stil bulunamadı": "Nie znaleziono stylu",
   "Standard stili silinemez ve yeniden adlandırılamaz": "Stylu Standard nie można usunąć ani zmienić jego nazwy",
   "Geçerli stil silinemez": "Nie można usunąć bieżącego stylu",

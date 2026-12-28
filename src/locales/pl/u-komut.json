@@ -1,5 +1,5 @@
 {
   "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "Przy tym monicie nie ma czego cofnąć. Aby cofnąć wcześniejsze polecenia, najpierw zakończ bieżące polecenie.",
   "Değer gerekli.": "Wymagana wartość.",
-  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "Nie można cofnąć: cofanie jest wyłączone (aby włączyć: UNDO → C → A)"
+  "Geri alınamadı: geri alma kapalı. Açmak için UNDO yazıp sırayla C (Denetim) ve A (Tümü) seçeneklerini girin.": "Nie można cofnąć: cofanie jest wyłączone (aby włączyć: UNDO → C → A)"
 }

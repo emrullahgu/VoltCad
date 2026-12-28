@@ -93,7 +93,7 @@ function blockCl(ed) {
       ed.sel.clear(); refresh(ed); lastInsert = p.name;
       ed.finishTool(t('"{name}" bloğu {how} ({n} nesne)', { name: p.name, how: st.redefine ? t('yeniden tanımlandı') : t('oluşturuldu'), n: p.def.entities.length }));
     };
-    const base = () => prompt(ed, tl, t('Ekleme taban noktasını belirtin'), { title, defaultText: '0,0', onPoint: (p) => pick([p[0], p[1]]), onEnter: () => pick([0, 0]) });
+    const base = () => prompt(ed, tl, t('Ekleme taban noktasını belirtin'), { title, defaultText: '0,0', onPoint: (p) => pick([p[0], p[1], p[2] || 0]), onEnter: () => pick([0, 0]) });
     const pick = (base) => { st.base = base; if (pre.length) make(pre); else askObjects(ed, tl, { title, onDone: (ids) => (ids.length ? make(ids) : ed.finishTool()) }); };
     const ask = () => prompt(ed, tl, t('Blok adını girin veya [?]'), { title, inputKind: 'string', spaces: true, onValue: (raw) => {
       const s = String(raw).trim();

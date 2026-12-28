@@ -7,7 +7,7 @@ gelir, düz dolgular SOLID tarama olur.
 
 - Motor (saf, DOM'suz): `src/pdfimport2.js` — testler `tests/pdfimport2.test.js`
 - Diyalog, komutlar, sistem değişkenleri: `src/ext/pdfimport2.js`
-- Eski API: `src/pdfimport.js` `importPdf()` artık yeni motoru çağırır; `{legacy: true}` ile eski motor (yedek) çalışır.
+- <!-- geliştirici -->Eski API: `src/pdfimport.js` `importPdf()` artık yeni motoru çağırır; `{legacy: true}` ile eski motor (yedek) çalışır.<!-- /geliştirici -->
   Eski API'nin varsayılanı korunur: `fills` verilmezse dolgular kapalı çizgi olarak gelir.
 
 ## Komutlar
@@ -41,7 +41,7 @@ ayarıdır, çizime yazılmaz). Diyalogda yapılan seçim değişkenlere geri ya
 
 | Değer | Kip | Katman |
 |---|---|---|
-| 0 (varsayılan) | PDF katmanları | Her OCG adı `PDF_` önekiyle bir katman (AutoCAD gibi; önek diyalogda değiştirilebilir, motorda `ocgPrefix`). AutoCAD'de yasak `< > / \ " : ; ? * \| = `` ` `` ,` karakterleri `_` olur). Gizli (OFF) OCG → **kapalı** katman. OCG dışındaki içerik nesne türü katmanlarına gider (PDF'te OCG yoksa 1 ile aynı). |
+| 0 (varsayılan) | PDF katmanları | Her OCG adı `PDF_` önekiyle bir katman (AutoCAD gibi; önek diyalogda değiştirilebilir). AutoCAD'de yasak `< > / \ " : ; ? * \| = `` ` `` ,` karakterleri `_` olur). Gizli (OFF) OCG → **kapalı** katman. OCG dışındaki içerik nesne türü katmanlarına gider (PDF'te OCG yoksa 1 ile aynı). |
 | 1 | Nesne türü | Geometri `PDF`, dolgu `PDF-DOLGU`, yazı `PDF-YAZI` (önceki sürümün davranışı). |
 | 2 | Geçerli katman | Her şey çizimin geçerli katmanına (AutoCAD ile aynı). |
 | 3 | Renge göre (VoltCAD) | `ÖNEK-RRGGBB`; katman rengi PDF rengidir (siyah → beyaz/ACI 7), nesneler ByLayer. |
@@ -109,7 +109,7 @@ kapalıda ≥ 16 kenar ve adım ≤ 25°, açıkta ≥ 8 kenar ve adım ≤ 12°
 ortası daireden `s` kadar içeride kalır; bu denetim olmadan büyük düzgün çokgenler daireye dönüşüyordu). Örnek:
 r = 200 pt düzgün 16-gende `s ≈ 1,36 mm` ≫ 0,05 mm → polyline kalır; r = 50 pt 64-gende `s ≈ 0,02 mm` → CIRCLE.
 Düzgün altıgen, sekizgen gibi şekiller de bu koşullara uymaz ve polyline kalır. Bu tanıma `PDFIMPORTFILTER` 512
-biti / diyalogdaki "Kısa doğrularla çizilmiş daire / yayı tanı" ile ayrıca kapatılabilir (`tessArcs: false`).
+biti / diyalogdaki "Kısa doğrularla çizilmiş daire / yayı tanı" ile ayrıca kapatılabilir.
 
 ### Çizgi kalınlığı, renk, çizgi tipi
 
@@ -131,8 +131,7 @@ yaylardan oluşan kapalı zincir CIRCLE olur. Doğrusal ara köşeler kaldırıl
 
 ### PDF katmanları (OCG)
 
-`pdf.getOptionalContentConfig()` grupların adını ve görünürlüğünü verir (PDF §8.11). İşlem listesindeki
-`beginMarkedContentProps('OC', {type: 'OCG', id})` / `endMarkedContent` yığını izlenir; iç içe durumda en içteki grup,
+`pdf.getOptionalContentConfig()` grupların adını ve görünürlüğünü verir (PDF §8.11). İç içe durumda en içteki grup,
 OCMD'de ilk grup kullanılır (görünürlük ifadesinin mantığı katman atamasında yok sayılır). Form XObject ve açıklama
 görünümlerindeki `/OC` de aynı yoldan gelir. Yazılar için ayrıca bkz. aşağı.
 
@@ -156,6 +155,7 @@ kapalıysa (bit 4, AutoCAD) dolgular hiç alınmaz (`B`/`b` gibi dolgu + kontur 
 
 ## Sınırlar
 
+- PDF'teki yeri belirlenemeyen yazı alınır, ama rengini ve katmanını kendinden önceki yazıdan alabilir.
 - Raster resimler, gölgeleme (shading) ve desenli dolgular alınmaz (resim altlık için `IMAGE`).
 - Kırpma yolları (`W`, `W*`), form kutusu ve sayfa kutusu uygulanır (r6): dışarıda kalan çizgi, yay ve dolgu kesilir, dışarıdaki yazı alınmaz. Dikdörtgen
   olmayan kırpma **çevreleyen dikdörtgeniyle** yaklaşık uygulanır; bu durumda biraz fazla içerik gelebilir. Kısmen dışarıda kalan yazı bütün gelir.
@@ -178,5 +178,5 @@ doc.addEntities('PDF içe aktar', r.entities);
 // r: {entities, pages, page, pageList, texts, stats, layers, linetypes, ocgs}
 ```
 
-Eklenti API'si: `registerFileImporter(uzantı, (ad, buffer, {path, ensureDrawing, busy}) => …)` (`src/ext-api.js`,
-`// ---- d2/pdfimport2 ----` bloğu) — `main.js openAny` kayıtlı içe aktarıcıyı yerleşik olandan önce dener.
+<!-- geliştirici -->Eklenti API'si: `registerFileImporter(uzantı, (ad, buffer, {path, ensureDrawing, busy}) => …)` (`src/ext-api.js`,
+`// ---- d2/pdfimport2 ----` bloğu) — `main.js openAny` kayıtlı içe aktarıcıyı yerleşik olandan önce dener.<!-- /geliştirici -->

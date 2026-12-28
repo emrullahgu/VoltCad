@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "El contorno del tejado / terreno de la disposición se ha borrado del dibujo: deshaga el borrado o seleccione el nuevo contorno y ejecute GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "La disposición FV seleccionada no está en el proyecto — seleccione una disposición en la ventana GESVERIM",
+  "DC kablo kaybı (GESDC)": "Pérdida en el cable CC (GESDC)",
+  "AC kablo kaybı (GESDC)": "Pérdida en el cable CA (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "Los strings del dibujo no coinciden con el diseño — duplicados: {dup}; faltan: {miss}. Coloque de nuevo la disposición con GESYERLES",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "{n} strings del diseño ya están colocados en otras disposiciones; en esta se forman los {m} strings restantes",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "No se pudo comprobar el cable de CA del inversor: no hay tabla de intensidad admisible para {v} (aluminio o aislamiento de goma de 60 °C) — elija un cable de cobre con PVC o XLPE",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "Una sola mesa ({w} × {d} m en planta) supera el límite de bloque continuo ({run} m): reduzca las columnas o filas de la mesa",
+  "string sigortası gerekli": "se requiere fusible de string"
+}

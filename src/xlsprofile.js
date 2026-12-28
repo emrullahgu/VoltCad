@@ -11,6 +11,7 @@
 import { writeXlsx, readWorkbook, parseCsv, toCsv } from './xlsx.js';
 import { parseCell, formatCell, sameValue, parseTsv, toTsv } from './ui/grid.js';
 import { csvUnguard } from './csvout.js';
+import { XLSX_UNCACHED } from './catalog-import.js';
 import { MISSING } from './datagrid.js';
 import { decodeBytes } from './prices.js';
 import { t, tn, tOut, tcOut, N_ } from './i18n.js';
@@ -200,6 +201,10 @@ export function diffTable(source, rows) {
   const keyText = (row, keys) => keys.map((k) => fold(cellStr(val(row, colOf.get(k))))).join('\u0001');
   const indexes = alts.map((keys) => { const m = new Map(); for (const r of source.rows) { const kt = keyText(r, keys); if (kt.replace(/\u0001/g, '')) { if (m.has(kt)) m.set(kt, null); else m.set(kt, r); } } return m; });
   const done = new Set();
+  // tabloda bu çizimden bir UID varsa eşleşmeyen UID başka / silinmiş nesnedir; hiç yoksa çizim yeniden açılmış olabilir (UID saklamayan dosya): tutamaca bakılır
+  const uidAt = alts.findIndex((m) => m.length === 1 && m[0] === 'uid'), uidText = (cells) => fold(csvUnguard(cellStr(cells?.[colIdx.get('uid')])));
+  const uidsKnown = uidAt >= 0 && body.some((cells) => indexes[uidAt].has(uidText(cells)));
+  const identity = source.columns.filter((c) => c.differs && colIdx.has(c.key));
   body.forEach((cells, bi) => {
     const rn = bi + 2; // tablo satır numarası (1: başlık)
     if (!cells || !cells.some((c) => cellStr(c).trim() !== '')) return;
@@ -212,6 +217,9 @@ export function diffTable(source, rows) {
       if (hit === undefined) hit = indexes[a].get(alts[a].map((k) => fold(csvUnguard(cellStr(cells[colIdx.get(k)])))).join('\u0001'));
       if (hit === null) { out.errors.push({ row: rn, col: null, message: t('Eşleme değeri belgede birden çok satıra uyuyor: {key}', { key: keyShown }) }); return; }
       if (hit) row = hit;
+      else if (a === uidAt && uidsKnown) break;
+      const clash = hit && a !== uidAt ? identity.find((c) => { const v = csvUnguard(cellStr(cells[colIdx.get(c.key)])).trim(); return v && c.differs(v, hit); }) : null;
+      if (clash) { out.errors.push({ row: rn, col: clash.key, message: t('{key}: çizimdeki nesne "{now}", tabloda "{v}" yazıyor; satır alınmadı', { key: keyShown, now: val(hit, clash), v: cellStr(cells[colIdx.get(clash.key)]) }) }); return; }
     }
     if (!row) { out.unknownKeys.push({ row: rn, key: keyShown || t('(boş)') }); return; }
     if (done.has(row.key)) { out.duplicates++; out.errors.push({ row: rn, col: null, message: t('Aynı satır tabloda yineleniyor: {key} (ilk geçen kullanıldı)', { key: keyShown }) }); return; }
@@ -230,10 +238,14 @@ export function diffTable(source, rows) {
       if (cellStr(text).trim() === '' && formatCell(col, cur, { decimalComma: false }) === '') return;
       // hata hücresi veri değildir: çizimdeki değerin üzerine ne boş ne "#BAŞV!" yazılır
       if (!ro && XL_ERROR.test(cellStr(text).trim()) && cellStr(text).trim() !== cellStr(cur).trim()) { out.errors.push({ row: rn, col: col.key, message: t('Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu', { v: cellStr(text).trim() }) }); return; }
+      if (!ro && cellStr(text) === XLSX_UNCACHED) { out.errors.push({ row: rn, col: col.key, message: t('Formülün kayıtlı sonucu yok: dosyayı Excel\'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu') }); return; }
       const p = parseCell(col, text, row);
       if (ro) {
         const shown = formatCell(col, cur, { decimalComma: false });
-        if (cellStr(text) !== shown && !(p.ok && sameValue(p.value, cur))) out.readOnlyChanged++;
+        if (cellStr(text) !== shown && !(p.ok && sameValue(p.value, cur))) {
+          if (col.readOnly !== true && source.locked?.(row)) out.errors.push({ row: rn, col: col.key, message: t('nesne kilitli katmanda: {layer}', { layer: row.e.layer ?? '0' }) });
+          else out.readOnlyChanged++;
+        }
         return;
       }
       if (!p.ok) { out.errors.push({ row: rn, col: col.key, message: p.error }); return; }

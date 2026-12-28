@@ -108,7 +108,7 @@ test('LAYMRG: bloklar, öznitelikler, paftalar ve pencereler hedefe; katman sili
   const { ed, doc, ids, ins, click, undo } = rich();
   const order = [...doc.layers.keys()], ref = doc.layers.get('A');
   ed.run('LAYMRG'); click(0); ed.enter(); click(20);
-  assert.match(ed.tool.prompt, /"A" katmanı "B" katmanına birleştirilecek/);
+  assert.match(ed.tool.prompt, /"A" katmanı "B" katmanıyla birleştirilip silinecek/);
   ed.input('Evet');
   const check = () => {
     assert.equal(doc.layers.has('A'), false); assert.equal(doc.items.get(ids[0]).e.layer, 'B');
@@ -162,7 +162,7 @@ test('LAYWALK düzenlemeleri, sayımlar; yalıtım donmuş katmanı çözer', ()
   L('A').frozen = true;
   assert.deepEqual(isolateEdits(doc, new Set(['A']), 'off').map((e) => e.name), ['0', 'A', 'B', 'C']);
   assert.deepEqual(walkEdits(doc, new Set(['B']), new Set(['0'])).map((e) => [e.name, e.after.off]), [['A', true], ['C', true]]);
-  assert.deepEqual([...countByLayer(doc)].sort(), [['0', 1], ['A', 3], ['B', 2], ['C', 2]]);
+  assert.deepEqual([...countByLayer(doc)].sort(), [['0', 1], ['A', 4], ['B', 2], ['C', 2]]); // A: açılmamış P1'in penceresi de sayılır (açılınca zaten sayılıyordu)
 });
 
 test('LAYLOCKFADECTL: kilitli katman rengi soldurulur; nesne saydamlığı katmanınkini ezer', () => {

@@ -18,6 +18,7 @@ import { fieldEnv } from '../fields.js';
 import { decodeBytes } from '../prices.js';
 import { ensureData } from '../projstruct.js';
 import { layoutPage } from '../plot/layoutpage.js';
+import { replaceLayouts } from '../layout/list.js';
 import { plotBookPages } from '../plot/bookfont.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { t, tn, getOutLang } from '../i18n.js';
@@ -110,6 +111,7 @@ async function drawingsFor(H) {
   if (!ls.length) return { drawings: [], pages: [] };
   const data = ensureData(md);
   const pages = ls.map((L) => layoutPage(md, L));
+  pages.forEach((p, i) => { if (p.note === 'sheet-clipped') H.toast?.(`${ls[i].name}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`, true); });
   const drawings = ls.map((L) => { const m = data.sheets?.[L.name] || {}; return { sheet: L.name, title: m.desc ? `${L.name} — ${m.desc}` : L.name, pageNo: m.pageNo || '' }; });
   return { drawings, pages: await plotBookPages(pages) };
 }
@@ -156,30 +158,28 @@ export function makeLayouts(H = getHost(), forms = pickedForms(), o = {}) {
   const md = H.modelDoc;
   md.layouts = md.layouts || [];
   const ctx = reportContext(H);
-  const added = [], removed = [];
+  const added = [], removed = [], next = [...md.layouts];
   // etkin pafta nesnesi: silme/ekleme dizinleri kaydırır, sonda yeniden aranır
   const active = H.app?.inLayout ? md.layouts[H.app.layoutIndex] || null : null;
   for (const f of forms) {
     const rep = o.rep && forms.length === 1 ? o.rep : buildReport(f, ctx, { sources: regSources() });
-    for (let i = md.layouts.length - 1; i >= 0; i--) {
-      const L = md.layouts[i];
+    for (let i = next.length - 1; i >= 0; i--) {
+      const L = next[i];
       // işaretli paftada yalnız işaret; işaretsizde ad + içerik yedeği (kullanıcı paftası silinmez)
-      if (L._vcReport ? L._vcReport === f.id : isReportLayoutName(L.name, rep) && isGeneratedReportLayout(L, [f.id])) { removed.push(L.name); md.layouts.splice(i, 1); }
+      if (L._vcReport ? L._vcReport === f.id : isReportLayoutName(L.name, rep) && isGeneratedReportLayout(L, [f.id])) { removed.push(L.name); next.splice(i, 1); }
     }
     if (!md.layers.has('VC-RAPOR')) md.addLayer('VC-RAPOR', '#ffffff');
     for (const L of reportLayouts(rep, { base: fieldBase() })) {
-      md.layouts.push({ name: L.name, tab: md.layouts.length + 1, min: { x: 0, y: 0 }, max: { x: L.W, y: L.H }, entities: L.entities, viewports: [], _vcReport: f.id });
+      next.push({ name: L.name, tab: next.length + 1, min: { x: 0, y: 0 }, max: { x: L.W, y: L.H }, entities: L.entities, viewports: [], _vcReport: f.id });
       added.push(L.name);
     }
   }
-  md.layouts.forEach((L, i) => { L.tab = i + 1; });
-  md.dirty = true;
-  if (H.app?.inLayout) {
-    const idx = active ? md.layouts.indexOf(active) : -1;
-    if (idx < 0) H.app.setLayout?.(-1); // etkin pafta yeniden üretilen rapor paftasıydı
-    else if (idx !== H.app.layoutIndex) H.app.layoutIndex = idx; // kullanıcı paftası kaydı: sekme ve ekran aynı paftada kalır
-  }
-  H.app?.renderLayoutTabs?.();
+  if (H.app?.inLayout && !next.includes(active)) H.app.setLayout?.(-1); // etkin pafta yeniden üretilen rapor paftasıydı: adım model yığınına yazılır
+  replaceLayouts(md, next, { lead: H.doc || md, label: tn('{n} rapor paftası üretildi', added.length), refresh: () => {
+    const idx = H.app?.inLayout ? md.layouts.indexOf(active) : -1;
+    if (idx >= 0) H.app.layoutIndex = idx; // kullanıcı paftası kaydı: sekme ve ekran aynı paftada kalır
+    H.app?.renderLayoutTabs?.();
+  } });
   H.renderer?.request?.();
   return { added, removed };
 }

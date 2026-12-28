@@ -5,7 +5,7 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 ## Komutlar
 | Komut (AutoCAD) | Türkçe takma ad | İş |
 |---|---|---|
-| **H / BH / HATCH** | TARA | Sınır seçerken desen **canlı** çizilir. İmleç bir alanın içinde bekleyince o alanın önizlemesi kesikli çizgiyle gösterilir (HPQUICKPREVIEW). Pafta sekmesinde (kâğıt alanı) de çalışır |
+| H / BH / HATCH | TARA | Sınır seçerken desen **canlı** çizilir. İmleç bir alanın içinde bekleyince o alanın önizlemesi kesikli çizgiyle gösterilir (HPQUICKPREVIEW). Pafta sekmesinde (kâğıt alanı) de çalışır |
 | **HPPALETTE** | TARAMAPALETI, DESENPALETI | Küçük resimli desen paleti: kategori (ANSI, ISO, Genel, VoltCAD, Yüklenen), arama. Seçilen desen HPNAME olur; çift tık ya da **Seç ve tara** TARA'yı başlatır. Seçili taramalar varsa **Seçili taramalara uygula** (ölçek, açı, orijin, ilişki korunur) |
 | **DRAWORDER / DR** | CIZIMSIRASI | Nesnelerin üstüne (Ü / A), altına (AL / U), en üste (ÖN / F), en alta (AR / B; Enter). Geri alınabilir |
 | **TEXTTOFRONT** | METNIONE, YAZIONE | Yazı (M / T), ölçü (OL / D), gösterge (G / L) ya da hepsini (H / A; Enter) öne alır |
@@ -30,7 +30,7 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 - Ada algılama (AD) nokta seçildikten sonra değişirse önizleme de değişir.
 
 ### Çizim sırası
-- Belgenin çizim sırası `doc.order` dizisidir. Sıra değişiklikleri tek geri alma adımıdır (`commit(label, [], {undo, redo})`); değişiklik yoksa adım açılmaz. Geri al / yinele kayıtlı sırayı şimdiki sırayla birleştirir (`mergeOrder`): arada uzak eşten gelen nesneler sıradan düşmez.
+- Belgenin çizim sırası `doc.order` dizisidir. Sıra değişiklikleri tek geri alma adımıdır ; değişiklik yoksa adım açılmaz. Geri al / yinele kayıtlı sırayı şimdiki sırayla birleştirir (`mergeOrder`): arada uzak eşten gelen nesneler sıradan düşmez.
 - Araç çubuğundaki **Alta / Üste** düğmeleri de artık geri alınabilir.
 - **İç nokta önceliklidir:** tık tam sınır çizgisinin üstünde değilse (2 piksel) iç nokta sayılır; ince duvar bandı küçük ölçekte de adasıyla taranır. Bölge bulunamazsa 5 piksel içindeki kapalı nesne seçilir.
 - **HPDRAWORDER** (yeni tarama): 0 Yok, 1 En alta, 2 En üste, 3 Sınırın arkasına (varsayılan, AutoCAD gibi), 4 Sınırın önüne. Sınır nesneleri: seçilen kapalı nesneler, ilişki kaydındaki nesneler ve iç nokta bölgesinin kenarına oturan nesneler. Tarama tek geri alma adımında doğru konuma eklenir; yinelemede de aynı konuma döner.
@@ -44,7 +44,7 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 
 ## Desen kütüphanesi
 - Yerleşik VoltCAD desenlerine (hatch2) ek 31 desen: **ANSI33–ANSI36, ANSI38**, **ISO02W100–ISO15W100**, **BRICK, CROSS, DASH, DOTS, EARTH, HEX, INSUL, NET3, SQUARE, TRIANG, AR-SAND, AR-CONC**.
-- Autodesk `acad.pat` / `acadiso.pat` içeriği kullanılmadı. Desenler geometrik tanımlardan üretilir: ISO 128-20 çizgi tiplerinin öğe dizileri (24 / 12 / 6 çizgi, 3 boşluk, 0,5 nokta; satır aralığı 5 mm), düzgün altıgen ve eşkenar üçgen döşeme, koşu bağı tuğla, sepet örgüsü, ANSI malzeme taramalarının sözlü tarifleri. Ad uyumluluğu için yaygın adlar kullanıldı; aralık ve kesik uzunlukları VoltCAD'e özgüdür. AR-SAND / AR-CONC sabit tohumlu sözde rastgele üretimdir.
+<!-- geliştirici -->- Autodesk `acad.pat` / `acadiso.pat` içeriği kullanılmadı.<!-- /geliştirici --> Desenler geometrik tanımlardan üretilir: ISO 128-20 çizgi tiplerinin öğe dizileri (24 / 12 / 6 çizgi, 3 boşluk, 0,5 nokta; satır aralığı 5 mm), düzgün altıgen ve eşkenar üçgen döşeme, koşu bağı tuğla, sepet örgüsü, ANSI malzeme taramalarının sözlü tarifleri. Ad uyumluluğu için yaygın adlar kullanıldı; aralık ve kesik uzunlukları VoltCAD'e özgüdür. AR-SAND / AR-CONC sabit tohumlu sözde rastgele üretimdir.
 - 6'dan fazla kesik öğeli ISO satırları aynı doğruda evre kaydırmalı satırlara bölünür; dışa aktarılan `.PAT` eski AutoCAD sürümlerinde de okunur, görünüm değişmez.
 - Kütüphane desenleri DXF'te öntanımlı (76 = 1) yazılır; yüklenen `.PAT` desenleri özel (76 = 2).
 - PATSAVE, kullanıcı kütüphanesi boşken yerleşik + kütüphane desenlerini yazar.

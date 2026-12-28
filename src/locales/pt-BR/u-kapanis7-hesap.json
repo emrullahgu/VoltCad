@@ -1,0 +1,7 @@
+{
+  "{L} m (güzergâh payı %{pct} dahil)": "{L} m (incluindo {pct}% de folga do trajeto)",
+  "Çizimden alınan linye boylarına eklenir; elle yazılmış ya da daha önce alınmış L değişmez.": "É somada aos comprimentos de linha obtidos do desenho; um L digitado à mão ou obtido antes não muda.",
+  "en az {ik} kA": "no mínimo {ik} kA",
+  "Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. \"En az\" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.": "A tabela cobre apenas a cadeia do transformador do projeto; o modelo de rede tem outras fontes. Nos quadros com \"no mínimo\", Ik3 é apenas um limite inferior: a capacidade de interrupção e a seletividade não são totalmente verificáveis. Nos demais quadros foi usada a maior corrente dos modos de operação calculados.",
+  "\"Seçimden al\" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Obter da seleção\" preenche o campo de comprimento. A folga do trajeto é somada a este comprimento no cálculo. Informe a potência e a tensão para ver a queda de tensão e a menor seção adequada."
+}

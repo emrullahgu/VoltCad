@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "Zapisane dane rozdzielnic",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "W tej przeglądarce zapisano dane rozdzielnic pod nazwą „{name}”: {panels} ({when}). Mogą należeć do rysunku o tej samej nazwie w innym folderze. Czy należą do otwieranego pliku?",
+  "Hayır, boş panoyla aç": "Nie, otwórz z pustą rozdzielnicą",
+  "Evet, bu dosyanın": "Tak, do tego pliku",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "Istnieje więcej niż jeden szablon o tej nazwie; wpisz pełną ścieżkę: {list}"
+}

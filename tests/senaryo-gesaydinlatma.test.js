@@ -8,6 +8,7 @@ import { dxfRoundtrip } from './_senaryo-denetim.js';
 import { ldtText, iesText, G19, C24 } from './photometry-fixtures.js';
 import { MOD, INV } from './pvstrings-fixtures.js';
 import { setHost, getHost, registry } from '../src/ext-api.js';
+import { settleSide } from '../src/sidestate.js';
 import { addFile } from '../src/light/phfile.js';
 import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
@@ -43,7 +44,7 @@ beforeEach(() => {
   W = cizim(); doc = W.doc; doc.units = 5; P = { list: [], ext: {} }; // cm
   host();
 });
-const host = () => setHost({ ...getHost(), app: W.app, editor: W.ed, renderer: W.app.renderer, get doc() { return doc; }, modelDoc: doc, project: () => P, saveProject() {}, unitMm: () => 10, toast() {}, renderLayers() {}, h: node,
+const host = () => setHost({ ...getHost(), app: W.app, editor: W.ed, renderer: W.app.renderer, get doc() { return doc; }, modelDoc: doc, project: () => P, saveProject() { settleSide(doc); }, /* main.js savePanel gibi */ unitMm: () => 10, toast() {}, renderLayers() {}, h: node,
   fmt: (v, d = 2) => (v == null ? '—' : (+v).toFixed(d)), openDlg: (b) => new Promise((r) => { dlg = node('form'); b(dlg, r, () => {}); }) });
 const btn = async (s) => { const b = all(dlg, (n) => n.tag === 'button' && text(n) === s)[0]; assert.ok(b, `düğme yok: ${s}`); b.attrs.onclick(); await new Promise((r) => { setTimeout(r, 1); }); };
 const cmd = (name, ids = []) => { W.ed.sel.clear(); for (const i of ids) W.ed.sel.add(i); W.ed.run(name); };

@@ -27,7 +27,7 @@ import { FormulaLayer, calcColumn } from '../formula/gridlayer.js';
 import { parse } from '../formula/parser.js';
 import { VC_FUNCTIONS } from './formula.js';
 import { uiNotation, convertFormula, shownFormula } from '../formula/notation.js';
-import { t, numLocale, tc } from '../i18n.js';
+import { t, tn, numLocale, tc, fmtNum } from '../i18n.js';
 import { enterRuns } from '../ui/dialogs.js';
 
 const KEY = 'datagrid';
@@ -77,25 +77,34 @@ export function attachFormulas(model, source, { formulas = null, calc = [], laye
   const st = state();
   const layer = new FormulaLayer(model, {
     locale: 'tr', notation: uiNotation(), formulas: formulas ?? st.formulas[source.key] ?? {}, calc, functions: VC_FUNCTIONS, host: H,
-    rowNames: rowNamesOf(source.kind), aliases: ALIASES[source.kind] || [],
+    rowNames: rowNamesOf(source.kind), aliases: ALIASES[source.kind] || [], rows: source.all || null, recalc: source.recalc || null,
   });
   layerRef.layer = layer;
   return layer;
 }
-/** Katmandaki formüller; tablo yalnız seçili nesneleri gösteriyorsa görünmeyen satırların kayıtlı formülleri de */
+/** Katmandaki formüller; yalnız seçili nesnelerle kurulmuş kaynakta (all yok) görünmeyen satırların kayıtlı formülleri de */
 function allFormulas(source, layer) {
   const out = layer.serialize();
   if (source.params?.uids) for (const [k, m] of Object.entries(state().formulas[source.key] || {})) if (layer.rowIndexOfKey(k) < 0) out[k] = m;
   return out;
 }
-/** Katmandaki formülleri projeye yazar */
+/** Katmandaki formülleri projeye yazar. Dönüş: geri al / yinele kancaları; formüller değişmediyse null */
 export function persistFormulas(source, layer, H = getHost()) {
-  const st = state();
-  const f = allFormulas(source, layer);
-  if (Object.keys(f).length) st.formulas[source.key] = f; else delete st.formulas[source.key];
+  const st = state(), key = source.key, old = st.formulas[key], f = allFormulas(source, layer);
+  const put = (v) => { if (v && Object.keys(v).length) st.formulas[key] = structuredClone(v); else delete st.formulas[key]; H?.saveProject?.(); };
+  put(f);
   layer.dirty = false;
-  H?.saveProject?.();
+  return JSON.stringify(old || {}) === JSON.stringify(f) ? null : { undo: () => put(old), redo: () => put(f) };
 }
+/** Formülleri değerlerle AYNI geri alma adımında kaydeder (step: applyChanges'in adımı; yoksa yeni adım): değer geri alınıp formül kalırsa sonraki Uygula onu yeniden yazardı */
+export function saveFormulas(source, layer, step = null, H = getHost()) {
+  const x = persistFormulas(source, layer, H);
+  if (!x) return;
+  if (!step) { docOf(source, H).commit(t('Tablo formülleri'), [], x); return; }
+  const h = step.hooks;
+  step.hooks = { ...h, undo: () => { h?.undo?.(); x.undo(); }, redo: () => { h?.redo?.(); x.redo(); } };
+}
+const docOf = (source, H) => (source.kind === 'entities' || source.kind === 'attributes' ? H.doc : H.modelDoc);
 /**
  * Hesap sütunu ekler / değiştirir (formül doğrulanır).
  * @returns {{ok: boolean, error?: string, def?: object}}
@@ -167,6 +176,13 @@ export function buildSource(kind, params = {}, H = getHost()) {
   }
 }
 
+/** Izgaranın kaynağı: seçim / pano yalnız gösterilen satırları daraltır, satır numaraları ve formüller bütün satırlara (all) göredir */
+function visibleSource(kind, params, H) {
+  const { uids, panels, ...rest } = params;
+  const src = buildSource(kind, rest, H), sub = uids ? new Set(uids) : panels ? new Set(panels) : null;
+  return sub ? { ...src, all: src.rows, rows: src.rows.filter((r) => sub.has(uids ? r.uid : r.panel)), params: { ...src.params, ...(uids ? { uids } : { panels }) } } : src;
+}
+
 /**
  * Izgaradaki bekleyen değişiklikleri belgeye / projeye uygular (TEK geri alma adımı).
  * @returns {{ok: boolean, message: string, errors: {key, message}[]}}
@@ -187,10 +203,13 @@ export function applyChanges(source, model, H = getHost()) {
     const { patches, errors } = circuitPlan(project, changes);
     if (errors.length) return { ok: false, message: errors[0].message, errors };
     const save = () => { try { H.saveProject?.(); } catch { /* yok say */ } };
-    applyCircuitPatches(project, patches, 'after');
+    const D = H.modelDoc, net0 = D.net ?? null, net1 = applyCircuitPatches(project, patches, 'after', net0, D);
+    const put = (side, net) => { applyCircuitPatches(project, patches, side, null, D); if (net1 !== net0) D.net = net; save(); };
+    if (net1 !== net0) D.net = net1;
     save();
-    H.modelDoc.commit(label, [], { undo: () => { applyCircuitPatches(project, patches, 'before'); save(); }, redo: () => { applyCircuitPatches(project, patches, 'after'); save(); } });
-    return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }), errors: [] };
+    D.commit(label, [], { undo: () => put('before', net0), redo: () => put('after', net1) });
+    const gone = patches.filter((p) => +p.prev.Iz > 0 && !(+p.set.Iz > 0)).map((p) => `${p.set.no ?? project.list[p.pi].circuits[p.ci].no} (${fmtNum(+p.prev.Iz)} A)`);
+    return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }) + (gone.length ? ` · ${t('Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { list: gone.join(', ') })}` : ''), errors: [] };
   }
   if (source.kind === 'catalog') {
     const { records, errors } = catalogPlan(source, changes);
@@ -327,7 +346,7 @@ export function openDataGrid(o = {}) {
       const keep = model ? { sort: model.sort, filters: model.filters, quick: model.quick } : null;
       const p = { ...params };
       if (onlySel && (kind === 'entities' || kind === 'attributes')) p.uids = selUids;
-      try { source = buildSource(kind, p, H); } catch (err) { setInfo(err.message, true); return; }
+      try { source = visibleSource(kind, p, H); } catch (err) { setInfo(err.message, true); return; }
       params = { ...(source.params || params) }; delete params.uids;
       const lay = st.layout[source.key] || {};
       for (const c of source.columns) if (lay.widths?.[c.key]) c.width = lay.widths[c.key];
@@ -353,8 +372,8 @@ export function openDataGrid(o = {}) {
       }
       st.last = { kind, params: { ...params } };
       armedDrop = ''; paramWas = paramSel.value;
-      const fx = layer.formulaCount;
-      setInfo(t('{label} · {n} satır', { label: source.label, n: source.rows.length.toLocaleString(numLocale()) }) + (source.editable ? '' : t(' · salt okunur')) + (onlySel && p.uids ? t(' · yalnız seçili nesneler') : '') + (fx ? (fxEd ? t(' · {fx} formül ({n} hücre yeniden hesaplandı, bekleyen)', { fx, n: fxEd }) : t(' · {fx} formül', { fx })) : '') + (layer.loadErrors.length ? t(' · {n} formül okunamadı', { n: layer.loadErrors.length }) : '') + (source.note ? ` · ${source.note}` : ''));
+      const fx = layer.formulaCount, nLocked = source.locked ? source.rows.filter(source.locked).length : 0;
+      setInfo(t('{label} · {n} satır', { label: source.label, n: source.rows.length.toLocaleString(numLocale()) }) + (source.editable ? '' : t(' · salt okunur')) + (onlySel && p.uids ? t(' · yalnız seçili nesneler') : '') + (nLocked ? ' · ' + tn('{n} nesne kilitli katmanda', nLocked) : '') + (fx ? (fxEd ? t(' · {fx} formül ({n} hücre yeniden hesaplandı, bekleyen)', { fx, n: fxEd }) : t(' · {fx} formül', { fx })) : '') + (layer.loadErrors.length ? t(' · {n} formül okunamadı', { n: layer.loadErrors.length }) : '') + (source.note ? ` · ${source.note}` : ''));
       updateApply(); fillProfiles(); fillCalc();
       grid.focus();
     };
@@ -373,12 +392,12 @@ export function openDataGrid(o = {}) {
 
     const doApply = () => {
       if (!model?.dirty) {
-        if (layer?.dirty) { persistFormulas(source, layer, H); setInfo(t('Formüller projeye kaydedildi')); updateApply(); }
+        if (layer?.dirty) { saveFormulas(source, layer, null, H); setInfo(t('Formüller projeye kaydedildi')); updateApply(); }
         return;
       }
-      const r = applyChanges(source, model, H);
+      const D = docOf(source, H), top = D.undoStack.at(-1), r = applyChanges(source, model, H), step = D.undoStack.at(-1);
       if (!r.ok) { setInfo(r.message, true); grid?.setStatus(r.message, true); return; }
-      if (layer) persistFormulas(source, layer, H);
+      if (layer) saveFormulas(source, layer, step === top ? null : step, H);
       H.toast(r.message);
       H.renderer?.request?.();
       load();
@@ -398,7 +417,7 @@ export function openDataGrid(o = {}) {
       if (same) reloadKeep(res.diff.edits); else load(res.diff.edits);
       setInfo(t('{file} ({sheet}): {summary}{err}. İnceleyip "Uygula" ile tek adımda yazın.', { file: file.name, sheet: res.sheetName, summary: diffSummary(res.diff), err: res.diff.errors.length ? t(' — ilk hata: satır {row}: {msg}', { row: res.diff.errors[0].row, msg: res.diff.errors[0].message }) : '' }), !!res.diff.errors.length);
     }, t('İçe aktarma'));
-    const doExport = (fmt) => guard(() => saveTable(H, source, profileFor(source, profileId), fmt, (row, col) => model.rowValue(row, col), layer), t('Dışa aktarma'));
+    const doExport = (fmt) => guard(() => saveTable(H, source, profileFor(source, profileId), fmt, (row, col) => model.rowValue(row.next && !col.calc && !col.derived ? { ...row, c: row.next } : row, col), layer), t('Dışa aktarma'));
     const saveProfile = () => {
       const name = profName.value.trim();
       if (!name) { setInfo(t('Profil adı girin'), true); return; }

@@ -106,6 +106,9 @@ const EXACT = new Set([
   N_('Konaklama / uyuma amaçlı (otel, yurt, hastane yatakhanesi)'),
   N_('Toplanma amaçlı (sinema, tiyatro, AVM, spor salonu)'),
   N_('Yüksek bina / yer altı katlı otopark'),
+  N_('EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4'),
+  N_('VoltCAD örnek kural tablosu (doğrulanmamış)'),
+  N_('Kullanıcı CSV iklim verisi'),
   N_('EN 50172:2004 madde yapısı; EN 50172:2024 baskısının farkları DOĞRULANMADI'),
   N_('EN 1838:2013 değerleri (2024 farkları doğrulanmalı)'),
   // data/macros/generic
@@ -224,7 +227,7 @@ const TEMPLATES = [
   N_('Kaçak akım rölesi (KAK) {i} mA {x} tipi {p}'),
   N_('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}'),
   N_('Kaçak akım rölesi (KAK) {i} mA {x} tipi 4P (pano girişi)'), N_('Aşırı gerilim koruma cihazı (SPD) Tip {type}'),
-  N_('Pano ana şalteri {a} A'),
+  N_('Pano ana şalteri {a} A'), N_('Transformatör {S} kVA'), N_('Jeneratör {S} kVA'), N_('Kesintisiz güç kaynağı (KGK) {S} kVA'), N_('FV evirici {S} kVA'), N_('Depolama eviricisi {S} kVA'),
   N_('{l} katmanı yoksa oluştur (ACI 1), geçerli yap, polyline çiz'),
 ].map((src) => ({ src, ...compile(src) }));
 

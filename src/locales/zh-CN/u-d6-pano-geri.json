@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "已编辑配电箱：{name}",
+  "Katalog kaydı uygulandı: {id}": "已应用产品目录记录：{id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "总开关 {main} A < {I} A：运行方式“{mode}”下的进线电流（来自网络模型；YUKAKISI）",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "最大进线电流 {I} A，出现在运行方式“{mode}”（来自网络模型；YUKAKISI）。总开关和进线电缆按此电流校验。",
+  "yükü eksik devreler: {list}": "缺少负荷数据的回路：{list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "缺少并联运行电流分配所需的数据：{list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "没有母联（{list}）闭合的运行方式：请在 ISLETMEMODU 窗口中单击“{button}”并保存；如果从不闭合，请在 AGMODELI 窗口中将其锁定",
+  "yük akışı çözülemedi": "潮流计算无法求解",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "无法校验各运行方式下的进线电流和总开关：{list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "请添加母联闭合的运行方式",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "母联闭合的运行方式“{mode}”未纳入计算：请在 ISLETMEMODU 窗口中勾选该方式的“{box}”"
+}

@@ -41,6 +41,11 @@ export class FormulaLayer {
    */
   constructor(model, opt = {}) {
     this.model = model;
+    // rows: ızgara kaynağın bir bölümünü gösterirken bütün satırlar; A1 satır numaraları görünen satırlara göre kaymaz
+    this.full = opt.rows || null;
+    this.fullIndex = this.full && new Map(this.full.map((r, i) => [r, i]));
+    this.recalc = opt.recalc || null; // (değişiklikler) → değişti mi: bekleyen değerlere bağlı sütunları (col.derived) yeniler
+    this.loop = false;
     this.locale = opt.locale || (model.decimalComma === false ? 'en' : 'tr');
     this.notation = opt.notation || this.locale; // girilen ve gösterilen yazım; motor ve kayıt this.locale yazımıyla çalışır (notation.js)
     this.calcDefs = (opt.calc || []).filter((d) => d && d.key && d.formula);
@@ -53,7 +58,7 @@ export class FormulaLayer {
     this.engine = new FormulaEngine({
       locale: this.locale, functions: opt.functions || null, host: opt.host || null,
       getValue: (s, r, c) => this._value(r, c),
-      bounds: () => ({ rows: this.model.rows.length + 1, cols: this.model.columns.length }),
+      bounds: () => ({ rows: this.rows.length + 1, cols: this.model.columns.length }),
       resolveProp: (path, pos) => this.resolveProp(path, pos),
       onValue: (key, value, cell) => this._write(key, value, cell),
     });
@@ -68,9 +73,18 @@ export class FormulaLayer {
   }
 
   // ---------------------------------------------------------------- koordinatlar
-  rowIndexOfKey(key) { const i = this.model.byKey.get(key); return i == null ? -1 : i; }
+  get rows() { return this.full || this.model.rows; }
+  /** Izgara satır dizini → kaynak satır dizini */
+  _src(i) { return this.full ? this.fullIndex.get(this.model.rows[i]) : i; }
+  /** Kaynak satır dizini → ızgara satır dizini (gösterilmiyorsa -1) */
+  _shown(i) { return this.full ? this.model.rowIndex.get(this.full[i]) ?? -1 : i; }
+  rowIndexOfKey(key) {
+    if (!this.full) { const i = this.model.byKey.get(key); return i == null ? -1 : i; }
+    this._fullKeys ||= new Map(this.full.map((r, i) => [this.model.keyOf(r, i), i]));
+    return this._fullKeys.get(key) ?? -1;
+  }
   /** Görünüm satırı → A1 satır dizini (0 tabanlı; başlık 0) */
-  rOfView(vr) { const i = this.model.view[vr]; return i == null ? -1 : i + 1; }
+  rOfView(vr) { const i = this.model.view[vr]; return i == null ? -1 : this._src(i) + 1; }
   cellOf(vr, c) { const r = this.rOfView(vr); return r < 0 ? null : { sheet: 0, r, c }; }
   /** A1 adı (ör. "C5") */
   a1(vr, c) { const r = this.rOfView(vr); return r < 0 ? '' : `${colLetters(c)}${r + 1}`; }
@@ -82,9 +96,10 @@ export class FormulaLayer {
     if (!col) return null;
     if (r === 0) return col.label || col.key;
     const i = r - 1;
-    if (i >= this.model.rows.length) return null;
+    if (i >= this.rows.length) return null;
     if (col.calc) return null; // hesap sütunu motordan okunur
-    const v = this.model._valueByIndex(i, col);
+    if (this.loop && col.derived) return ERR.CYCLE;
+    const k = this._shown(i), v = k < 0 ? this.model.baseOf(this.rows[i], col) : this.model._valueByIndex(k, col);
     if (v === '' && col.type !== 'text') return null;
     return plainOut(v);
   }
@@ -100,10 +115,10 @@ export class FormulaLayer {
   _rowByName(name) {
     if (!this._nameIndex) {
       this._nameIndex = new Map();
-      if (this.rowNames) this.model.rows.forEach((row, i) => { for (const n of this.rowNames(row) || []) { const k = foldName(String(n)); if (k && !this._nameIndex.has(k)) this._nameIndex.set(k, i); } });
+      if (this.rowNames) this.rows.forEach((row, i) => { for (const n of this.rowNames(row) || []) { const k = foldName(String(n)); if (k && !this._nameIndex.has(k)) this._nameIndex.set(k, i); } });
     }
     const t = String(name).trim();
-    if (/^#\d+$/.test(t)) { const i = Number(t.slice(1)) - 2; return i >= 0 && i < this.model.rows.length ? i : -1; }
+    if (/^#\d+$/.test(t)) { const i = Number(t.slice(1)) - 2; return i >= 0 && i < this.rows.length ? i : -1; }
     const i = this._nameIndex.get(foldName(t));
     return i == null ? -1 : i;
   }
@@ -146,12 +161,24 @@ export class FormulaLayer {
         this._setupCalc();
       });
     } finally { this._internal--; }
+    this._settle();
     this.dirty = false;
   }
   _rowKey(rowKey) {
-    let i = this.model.byKey.get(rowKey);
-    if (i == null && /^\d+$/.test(rowKey)) i = this.model.byKey.get(Number(rowKey));
-    return i == null ? -1 : i;
+    const i = this.rowIndexOfKey(rowKey);
+    return i < 0 && /^\d+$/.test(rowKey) ? this.rowIndexOfKey(Number(rowKey)) : i;
+  }
+  /**
+   * Bekleyen değerlere bağlı sütunlar (Ib, %e, Iz denetimi) yenilenir; onları okuyan formüller değişirse yeniden denenir.
+   * Yakınsamazsa (P = Ib·3 gibi) sütunlar döngü hatası verir, denetim "kontrol edilemedi" olur.
+   */
+  _settle() {
+    if (!this.recalc) return;
+    this.loop = false;
+    const keys = () => { const c = []; this.model.columns.forEach((x, i) => { if (x.derived) c.push(i); }); return this.rows.flatMap((_, i) => c.map((x) => cellKey(0, i + 1, x))); };
+    const touch = () => { this._internal++; try { return this.engine.touch(keys()).size; } finally { this._internal--; } };
+    for (let k = 0; k < 20; k++) if (!this.recalc(this.model.changes()) || !touch()) return;
+    this.recalc(null); this.loop = true; touch();
   }
   _setupCalc() {
     for (const def of this.calcDefs) {
@@ -160,7 +187,7 @@ export class FormulaLayer {
       let ast;
       try { ast = parse(def.formula, { locale: this.locale, functions: this.engine.functions }); } catch (err) { def.error = err.message; continue; }
       def.error = null;
-      for (let i = 0; i < this.model.rows.length; i++) {
+      for (let i = 0; i < this.rows.length; i++) {
         const a = i === 0 ? ast : shiftAst(ast, i, 0);
         this.engine.setFormula({ sheet: 0, r: i + 1, c }, '=' + toText(a, { locale: this.locale }), { ast: a });
       }
@@ -172,9 +199,10 @@ export class FormulaLayer {
   _write(key, value, cell) {
     const col = this.model.columns[cell.c];
     if (!col || col.calc || cell.r < 1) return;
-    const i = cell.r - 1, row = this.model.rows[i];
-    if (!row) return;
+    const i = this._shown(cell.r - 1), row = this.model.rows[i];
+    if (!row) return; // gösterilmeyen satır: değeri yalnız formüllerde kullanılır, bekleyen düzenleme olmaz
     const rk = this.model.keyOf(row, i);
+    if (!this._canFormula(i, cell.c)) { this.errors.set(key, t('Salt okunur hücre')); this.model._rawSet(rk, col.key, false); return; } // ör. katman sonradan kilitlendi
     if (isErr(value)) { this.errors.set(key, errText(value, this.notation)); this.model._rawSet(rk, col.key, false); return; }
     // tür uyarlaması: sayı sütununda mantıksal 1/0; metin sütununda sayı ve mantıksal yerel yazımla (1,5 / DOĞRU)
     let out = value;
@@ -192,9 +220,10 @@ export class FormulaLayer {
     const i = this.model.rowIndex.get(row);
     const c = this.model.colIndex(colKey);
     if (i == null || c < 0) return null;
+    const r = this._src(i) + 1;
     const def = this.calcDefs.find((d) => d.key === colKey);
     if (def?.error) return errText(ERR.NAME, this.notation);
-    const f = this.engine.get({ sheet: 0, r: i + 1, c });
+    const f = this.engine.get({ sheet: 0, r, c });
     if (!f) return null;
     const v = f.value;
     if (isErr(v)) return errText(v, this.notation);
@@ -228,7 +257,12 @@ export class FormulaLayer {
     try {
       if (Array.isArray(info)) {
         const keys = [];
-        for (const x of info) { const i = this.model.byKey.get(x.key); const c = this.model.colIndex(x.colKey); if (i != null && c >= 0) keys.push(cellKey(0, i + 1, c)); }
+        for (const x of info) {
+          const i = this.model.byKey.get(x.key), c = this.model.colIndex(x.colKey);
+          if (i == null || c < 0) continue;
+          keys.push(cellKey(0, this._src(i) + 1, c));
+          if (this.model.columns[c].live) this.model.columns.forEach((o, j) => { if (o.live && j !== c) keys.push(cellKey(0, this._src(i) + 1, j)); }); // bağlı alanlar (yarıçap → çap)
+        }
         if (keys.length) this.engine.touch(keys);
       } else {
         // ayrıntısız değişiklik (ör. discard): hepsi yeniden
@@ -238,6 +272,7 @@ export class FormulaLayer {
         for (const f of this.engine.entries()) this._write(f.key, f.value, f.cell);
       }
     } finally { this._internal--; }
+    this._settle();
   }
 
   /** Hücre formül alabilir mi (salt okunur ve hesap sütunu hayır) */
@@ -263,9 +298,10 @@ export class FormulaLayer {
       if (c == null && it.colKey != null) c = m.colIndex(it.colKey);
       const i = it.vr != null ? m.view[it.vr] : m.byKey.get(it.key);
       if (i == null || c == null || c < 0) { plain.push(it); continue; }
-      const cell = { sheet: 0, r: i + 1, c };
+      const cell = { sheet: 0, r: this._src(i) + 1, c };
       const text = 'text' in it ? it.text : undefined;
       const had = this.engine.text(cell);
+      const unlink = () => { for (const k of m.columns[c].links || []) { const j = m.colIndex(k); if (j < 0 || j === c) continue; const at = { ...cell, c: j }, f = this.engine.text(at); if (f != null || m._snap(m.keyOf(m.rows[i], i), k).has) fch.push({ cell: at, i, c: j, before: f, after: null, drop: true }); } }; // son yazılan bağlı alan geçerlidir
       if (isFormulaText(typeof text === 'string' ? text.trim() : text)) {
         if (!this._canFormula(i, c)) { skipped++; continue; }
         let ftext = text.trim(), ast;
@@ -274,11 +310,13 @@ export class FormulaLayer {
           errors.push({ vr: it.vr ?? m.viewIndexOfKey(m.keyOf(m.rows[i], i)), c, key: m.keyOf(m.rows[i], i), colKey: m.columns[c].key, error: t('Formül: {msg}', { msg: err.message }) });
           continue;
         }
-        if (had !== ftext) fch.push({ cell, i, c, before: had, after: ftext, ast });
+        if (had !== ftext) { unlink(); fch.push({ cell, i, c, before: had, after: ftext, ast }); }
         continue;
       }
       if (typeof text === 'string' && text.startsWith("'=")) it = { ...it, text: text.slice(1) };
-      if (had != null) fch.push({ cell, i, c, before: had, after: null });
+      const ok = this._canFormula(i, c) && parseCell(m.columns[c], 'value' in it ? it.value : it.text, m.rows[i]).ok; // geçersiz değer formülü silmez
+      if (ok && had != null) fch.push({ cell, i, c, before: had, after: null });
+      if (ok && m.columns[c].links && this.formulaCount) unlink();
       plain.push(it);
     }
     if (!fch.length) {
@@ -289,6 +327,7 @@ export class FormulaLayer {
     const snaps = fch.map((f) => { const row = m.rows[f.i]; const key = m.keyOf(row, f.i); const colKey = m.columns[f.c].key; return { key, colKey, before: m._snap(key, colKey) }; });
     // 2) formüller motora (toplu, tek yeniden hesap); sonuçlar _write ile bekleyen düzenleme olur
     this._internal++;
+    for (const [k, f] of fch.entries()) if (f.drop) m._rawSet(snaps[k].key, snaps[k].colKey, false);
     try { this.engine.batch(() => { for (const f of fch) { if (f.after) this.engine.setFormula(f.cell, f.after, { ast: f.ast }); else this.engine.removeFormula(f.cell); } }); } finally { this._internal--; }
     // 3) düz değerler (olay → bağımlılar yeniden hesaplanır)
     const depth = m.undoStack.length;
@@ -318,6 +357,7 @@ export class FormulaLayer {
     step.undo = () => { pu?.(); apply('before'); };
     step.redo = () => { pr?.(); apply('after'); };
     this.dirty = true;
+    this._settle();
     this._internal++;
     try { m._emit('edit', extra); } finally { this._internal--; }
     return { applied: res.applied + fch.length, skipped: res.skipped + skipped, errors: [...res.errors, ...errors] };
@@ -353,7 +393,7 @@ export class FormulaLayer {
       const col = this.model.columns[f.cell.c];
       if (!col || col.calc) continue;
       const i = f.cell.r - 1;
-      const row = this.model.rows[i];
+      const row = this.rows[i];
       if (!row) continue;
       const rk = String(this.model.keyOf(row, i));
       (out[rk] = out[rk] || {})[col.key] = f.text;
@@ -373,7 +413,7 @@ export class FormulaLayer {
     const i = this.model.rowIndex.get(row);
     const c = this.model.columns.indexOf(col) >= 0 ? this.model.columns.indexOf(col) : this.model.colIndex(col.key);
     if (i == null || c < 0) return null;
-    const f = this.engine.get({ sheet: 0, r: i + 1, c });
+    const f = this.engine.get({ sheet: 0, r: this._src(i) + 1, c });
     if (!f) return null;
     const pos = new Map(cols.map((x, j) => [x.key, j]));
     let bad = false;
@@ -381,13 +421,15 @@ export class FormulaLayer {
       if (n.sheet) { bad = true; return null; }
       const k = this.model.columns[n.c]?.key;
       const j = k != null ? pos.get(k) : undefined;
-      if (j == null) { bad = true; return null; }
-      return { ...n, c: j };
+      const r = n.r < 1 ? n.r : this._shown(n.r - 1) + 1; // dosyada yalnız gösterilen satırlar var
+      if (j == null || (n.r >= 1 && r < 1)) { bad = true; return null; }
+      return { ...n, c: j, r };
     };
     let hasCol = false, foreign = false;
     const extra = this.engine.functions;
     walk(f.ast, (n) => {
       if (n.t === 'range' && n.col) hasCol = true;
+      else if (n.t === 'range' && this.full) { const a = Math.min(n.a.r, n.b.r), b = Math.max(n.a.r, n.b.r); if (a < 1 || this._shown(b - 1) - this._shown(a - 1) !== b - a) hasCol = true; } // aralıkta gösterilmeyen satır var
       else if (n.t === 'fn' && (!n.known || (extra && extra.has(foldName(n.name))))) foreign = true; // Excel'in tanımadığı işlev (VC.* / eklenti)
       else if (n.t === 'name') foreign = true;
     });

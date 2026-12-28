@@ -1,5 +1,7 @@
 # İşçide geometri (GEOMWORKER) — inceleme düzeltmeleri
 
+<!-- geliştirici -->
+
 Ana belge: `perfworker.md`. Bu belge Dalga 2 incelemesinde bulunan sorunların düzeltmelerini özetler. Yeni komut ya da sistem değişkeni yoktur; `GEOMWORKER` (0/1/2, varsayılan 2) ve `PERFWORKER` aynen kalır.
 
 ## 1. XATTACH işçiye tüm çizimi tesselasyon yaptırıyordu (bellek/CPU gerilemesi)

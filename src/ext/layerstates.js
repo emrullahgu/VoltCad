@@ -11,7 +11,7 @@ import {
 import {
   LS_PROPS, DEFAULT_MASK, MASK_ALL, captureState, saveState, deleteState, renameState, getState, listStates, computeRestore, computePreset,
   applyEdits, hiddenBy, PRESETS, getPreset, BUILTIN_FILTERS, filtersOf, saveFilter, deleteFilter, filterMatchAny, validateName,
-  exportLas, parseLas, layerStatesDxfFinalizer, serializeLayerData, restoreLayerData, applyLoadedStates, fold, renameLayerRefs,
+  exportLas, parseLas, layerStatesDxfFinalizer, serializeLayerData, restoreLayerData, applyLoadedStates, fold, layerKey, renameLayerRefs,
 } from '../layerstates.js';
 import { sym } from '../lisp.js';
 import { t, tn, tc } from '../i18n.js';
@@ -262,8 +262,8 @@ function stateManager() {
         right = h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Yeniden adlandır: {name}', { name: st.name })), nm,
           h('div', { class: 'vc-ls-btns' }, h('button', { class: 'btn small primary', type: 'button', onclick: ok }, t('Uygula')), h('button', { class: 'btn small', type: 'button', onclick: () => { mode = null; render(); } }, t('Vazgeç'))));
       } else if (st) {
-        const present = new Set([...doc.layers.keys()].map(fold));
-        const missing = st.layers.filter((L) => !present.has(fold(L.name)));
+        const present = new Set([...doc.layers.keys()].map(layerKey));
+        const missing = st.layers.filter((L) => !present.has(layerKey(L.name)));
         const pc = propChecks(h, st.mask, st.mask);
         const offMissing = h('input', { type: 'checkbox' });
         const setCur = h('input', { type: 'checkbox', checked: !!st.current });
@@ -276,7 +276,7 @@ function stateManager() {
             st.desc ? h('p', { class: 'muted', style: 'margin:0 0 4px' }, st.desc) : null,
             h('p', { class: 'muted vc-ls-note', style: 'margin:0' }, tn('{n} katman ({vis} görünür){current}{missing}', st.layers.length, { vis, current: st.current ? t(' · geçerli: {current}', { current: st.current }) : '', missing: missing.length ? tn(' · {n} katman çizimde yok', missing.length) : '' })),
             h('details', {}, h('summary', { class: 'muted vc-ls-note' }, t('Katmanlar')),
-              h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(fold(L.name)) ? '' : 'opacity:max(.5, var(--dim-min))' },
+              h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(layerKey(L.name)) ? '' : 'opacity:max(.5, var(--dim-min))' },
                 `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', donuk') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
           h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Geri yüklenecek özellikler')), pc.el,
             h('label', { class: 'chk' }, offMissing, t('Durumda bulunmayan katmanları kapat')),
@@ -362,14 +362,14 @@ function filterManager() {
         const inv = h('input', { type: 'checkbox', checked: !!F.invert });
         let collect;
         if (F.type === 'group') {
-          const chosen = new Set((F.layers || []).map(fold));
+          const chosen = new Set((F.layers || []).map(layerKey));
           const q = h('input', { placeholder: t('Katman ara…') });
           const box = h('div', { class: 'vc-ls-lay' });
           const cbs = [];
           const names = [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
-          for (const n of names) { const cb = h('input', { type: 'checkbox', checked: chosen.has(fold(n)) }); cbs.push([n, cb]); box.append(h('label', { class: 'chk', 'data-n': n }, cb, n)); }
+          for (const n of names) { const cb = h('input', { type: 'checkbox', checked: chosen.has(layerKey(n)) }); cbs.push([n, cb]); box.append(h('label', { class: 'chk', 'data-n': n }, cb, n)); }
           // çizimde artık olmayan üyeler korunur
-          const gone = (F.layers || []).filter((n) => !doc.layers.has(n) && !names.some((x) => fold(x) === fold(n)));
+          const gone = (F.layers || []).filter((n) => !doc.layers.has(n) && !names.some((x) => layerKey(x) === layerKey(n)));
           q.addEventListener('input', () => { const qv = q.value.toLocaleLowerCase('tr'); for (const el of box.children) el.style.display = !qv || el.dataset.n.toLocaleLowerCase('tr').includes(qv) ? '' : 'none'; });
           const fromSel = h('button', { class: 'btn small', type: 'button', title: t('Seçili nesnelerin katmanlarını işaretle'), onclick: () => {
             const ls = new Set([...host.editor.sel].map((id) => host.editor.doc.items.get(id)?.e.layer).filter(Boolean));
@@ -389,7 +389,7 @@ function filterManager() {
           form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? t('Özellik filtresi: {orig}', { orig: edit.orig }) : t('Yeni özellik filtresi')), h('label', {}, t('Ad'), nm),
             h('div', { class: 'row' }, h('label', {}, t('Katman adı'), fName), h('label', {}, t('Renk'), fColor)),
             h('div', { class: 'row' }, h('label', {}, t('Çizgi tipi'), fLt), h('label', {}, t('Kalınlık'), fLw), h('label', {}, t('Saydamlık'), fTr)),
-            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, t('Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, tc('katman', 'Kullanılan'), fUs)),
+            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, tc('katman', 'Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, tc('katman', 'Kullanılan'), fUs)),
             h('label', {}, t('Açıklama'), fDs),
             h('p', { class: 'muted vc-ls-note' }, t('Boş alanlar koşul değildir; dolu koşulların hepsi sağlanmalıdır (VE). Ad deseninde virgül VEYA, ~ DEĞİL anlamındadır.')));
         }

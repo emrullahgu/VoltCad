@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}：{catLabel} —— {what}的等级“{text}”未注明时间，无法检查 {min} min 的要求",
+  "sınıf tanımlı": "已定义等级",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "未输入曲线：选择性按 IEC 60269 的 gG 限值评估，不绘制曲线",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "未输入曲线的 gG 熔断器按 IEC 60269 限值评估。",
+  "girilmedi — otomatik kesme kontrol edilemedi": "未输入 — 无法检查自动切断",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "因未输入线路长度而无法检查电压降和自动切断的回路：{list}。",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "因未输入 Ze 而无法检查自动切断的配电箱：{list}。",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}：未输入曲线；请输入制造商的 I; t 点或 gG 熔断器的 In",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": "（未输入馈线长度：Ik3 为上限值）",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "接近自动切断限值的回路 (0.9·U0 < Zs·Ia ≤ U0)：{list}。按 cmin = 0.9 计算的最小短路电流 (BOYUTLANDIR) 在这些回路中不足；请复核截面、曲线或 RCD。"
+}

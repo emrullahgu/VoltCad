@@ -20,7 +20,7 @@
 //     G = (L_OG^α − T^α·L_YG^α)^(1/α),  E_i = G·(S_i / S_t)^(1/α)  (T: YG → OG aktarım katsayısı).
 //   Gerilim değişimi yaklaşık: d ≈ (R·ΔP + X·ΔQ)/U² (doğrusal; motor kalkışı için src/net/motorstart.js approxDipZ).
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
-import { csvRow } from '../csvout.js';
+import { csvRow, csvValue } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 import { judge, overall } from '../verdict.js';
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -162,8 +162,8 @@ export function normalizeFlkSettings(raw) {
   for (const k of Object.keys(FLK_LIMITS)) r.limits[k] = pos(L[k]) ?? FLK_LIMITS[k];
   for (const s of Array.isArray(o.sources) ? o.sources : []) {
     if (!s || typeof s !== 'object') continue;
-    const d = num(s.d);
-    if (d == null || d < 0) continue;
+    const d = num(s.d) >= 0 ? num(s.d) : null; // d'si silinen kaynak listede kalır: runFlicker sonucu "kontrol edilemedi" yapar
+    if (d == null && !String(s.name ?? '').trim()) continue;
     r.sources.push({ name: String(s.name ?? '').slice(0, 80) || 'Kaynak', d, F: pos(s.F) ?? 1, perHour: pos(s.perHour) ?? 1, dc: num(s.dc) != null && +s.dc >= 0 ? +s.dc : null, tmax: num(s.tmax) != null && +s.tmax >= 0 ? +s.tmax : null });
   }
   return r;
@@ -176,12 +176,14 @@ export function normalizeFlkSettings(raw) {
  * @param {{rows: [{name, d, F?, perHour?, dc?, tmax?, key?, origin?, missing?: string[]}], settings, missing?: string[]}} o
  * @returns {{settings, rows, total: {pst, plt, pstWorst}, ok, issues}}
  */
-export function runFlicker({ rows = [], settings = {}, missing = [] } = {}) {
+export function runFlicker({ rows = [], settings = {}, missing: gone = [] } = {}) {
+  const hasD = (r) => num(r.d) != null;
+  const missing = [...gone, ...rows.filter((r) => r && !hasD(r)).map((r) => `${r.name} (d)`)];
   const st = normalizeFlkSettings(settings);
   const L = st.limits;
   const issues = [];
   const issue = (code, severity, text, extra = {}) => issues.push({ code, severity, text, source: 'flicker', ...extra });
-  const out = rows.filter((r) => r && Number.isFinite(+r.d)).map((r) => {
+  const out = rows.filter((r) => r && hasD(r)).map((r) => {
     const F = pos(r.F) ?? st.F, perHour = pos(r.perHour) ?? st.perHour;
     const a = pstFromRate({ d: r.d, F, perHour, Tp: st.Tp, worst: false });
     const w = pstFromRate({ d: r.d, F, perHour, Tp: st.Tp, worst: true });
@@ -233,10 +235,10 @@ const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (
 /** Flicker sonucu CSV */
 export function flickerCsv(R) {
   const L = R.settings.limits;
-  const rows = [[tOut('VoltCAD flicker (analitik yöntem)'), `Tp = ${R.settings.Tp} s`, `α = ${R.settings.alpha}`, tOut('sınırlar: Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} s', { pst: L.pst, plt: L.plt, dmax: L.dmax, dc: L.dc, tmax: L.tmax })], []];
+  const rows = [[tOut('VoltCAD flicker (analitik yöntem)'), `Tp = ${csvValue(R.settings.Tp)} s`, `α = ${csvValue(R.settings.alpha)}`, tOut('sınırlar: Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} s', { pst: csvValue(L.pst), plt: csvValue(L.plt), dmax: csvValue(L.dmax), dc: csvValue(L.dc), tmax: csvValue(L.tmax) })], []];
   rows.push([tOut('Kaynak'), tOut('Köken'), 'd %', 'F', tOut('Saatte'), 'tf s', 'Pst', tOut('Pst en kötü 10 dk'), 'Plt', 'dc %', 'Tmax s', tOut('İzin verilen d %'), tOut('Durum')]);
   for (const r of R.rows) rows.push([r.name, r.origin || tOut('el ile'), fx(r.d, 3), fx(r.F, 2), fx(r.perHour, 2), fx(r.tf, 2), fx(r.pst, 4), fx(r.pstWorst, 4), fx(r.plt, 4), fx(r.dc, 3), fx(r.tmax, 3), fx(r.dLim, 3), r.ok ? tOut('uygun') : r.ok === null ? tOut('kontrol edilemedi') : tOut('aşıldı')]);
-  rows.push([tOut('Toplam'), `α = ${R.settings.alpha}`, '', '', '', '', fx(R.total.pst, 4), fx(R.total.pstWorst, 4), fx(R.total.plt, 4)]);
+  rows.push([tOut('Toplam'), `α = ${csvValue(R.settings.alpha)}`, '', '', '', '', fx(R.total.pst, 4), fx(R.total.pstWorst, 4), fx(R.total.plt, 4)]);
   rows.push([]);
   for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
   return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';

@@ -421,9 +421,9 @@ const P3 = (p) => (Array.isArray(p) ? [+p[0] || 0, +p[1] || 0, +p[2] || 0] : [+p
  */
 export function cleanPath(pts, closed = false) {
   const P = (pts || []).map(P3).filter((p) => p.every(Number.isFinite));
-  let ext = 1e-12;
-  for (const p of P) ext = Math.max(ext, Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
-  const eps = ext * 1e-10;
+  let ext = 1e-12, far = 0; // yolun kendi boyutu; far: koordinatın yuvarlaması
+  for (const p of P) for (let k = 0; k < 3; k++) { ext = Math.max(ext, Math.abs(p[k] - P[0][k])); far = Math.max(far, Math.abs(p[k])); }
+  const eps = Math.max(ext * 1e-10, far * 1e-15);
   const out = [];
   for (const p of P) if (!out.length || v3len(v3sub(p, out[out.length - 1])) > eps) out.push(p);
   // son nokta ilkine eşitse kapalı yol — yalnız atıldıktan sonra en az 3 nokta kalırsa (A→B→A gidiş-dönüş açık kalır,
@@ -640,7 +640,24 @@ export function sweepProfile(rings, path, o = {}) {
     }
   }
   const area = rs.reduce((s, r, i) => s + (i === 0 ? 1 : -1) * Math.abs(signedArea(r)), 0);
-  return { mesh: { pos, tri: Uint32Array.from(tri) }, length: F.L, sections: n, area, frames: F, warnings };
+  return { mesh: { pos, tri: Uint32Array.from(tri) }, length: F.L, sections: n, area, frames: F, warnings, rings: rs, pts, closed };
+}
+
+/**
+ * Süpürmenin düz yol parçaları (yalnız dış halka) kapalı ağlar olarak: kendini kesen yolun denetimi için.
+ * @param {object} r sweepProfile çıktısı
+ * @returns {{mesh, i: number, loop: boolean, clear: (pos) => boolean}[]} i: parça sırası; loop: kapalı yol; clear: noktaların hepsi parçanın uç düzlemlerinden birinin dışında mı
+ */
+export function sweepPieces(r) {
+  const nr = r.rings.reduce((s, q) => s + q.length, 0), L = r.rings[0].length, P = r.mesh.pos, n = r.sections, T = r.frames.T, caps = triangulate(r.rings[0]), out = [];
+  for (let i = 0; i < (r.closed ? n : n - 1); i++) {
+    const j = (i + 1) % n, tri = [];
+    for (let a = 0; a < L; a++) { const b = (a + 1) % L; if (i % 2 === 0) tri.push(a, L + b, b, a, L + a, L + b); else tri.push(a, L + a, b, L + a, L + b, b); }
+    for (const [a, b, c] of caps) tri.push(a, b, c, L + a, L + c, L + b);
+    const beyond = (pos, k, s) => { for (let q = 0; q < pos.length; q += 3) if (s * v3dot(v3sub([pos[q], pos[q + 1], pos[q + 2]], r.pts[k]), T[k]) < 0) return false; return true; };
+    out.push({ i, loop: r.closed, mesh: { pos: Float64Array.from([...P.subarray(i * nr * 3, (i * nr + L) * 3), ...P.subarray(j * nr * 3, (j * nr + L) * 3)]), tri: Uint32Array.from(tri) }, clear: (pos) => beyond(pos, i, -1) || beyond(pos, j, 1) });
+  }
+  return out;
 }
 
 /** SPLINE'ın 3B noktaları: Z, XY ile aynı parametrelerde (örnek sıklığı XY'den) ikinci kez örneklenir */

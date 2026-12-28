@@ -14,25 +14,26 @@
 // Önizleme: runHygiene() belgenin kopyala-yaz modeli üzerinde çalışır, belge DEĞİŞMEZ; rapor sayaçları + nesne listesi.
 // Uygulama: commitHygiene() modeli belgeyle karşılaştırıp tek commit (+ tablo kancaları) yapar; standart düzeltmesi ayrı
 // commit olur ve ikisi undomem.js combineOps ile TEK geri alma adımında birleştirilir.
-import { overkillEntities, isDegenerate, propKey, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
+import { overkillEntities, isDegenerate, propKey, dataKey, isRoomPart, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
 import { mlBlockRefs } from './mleaderrefs.js';
 import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
 import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './standards.js';
 import { combineOps, isGroupOpen } from './undomem.js';
+import { putTable, namesUsed } from './tablemerge.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { uprightAttr } from './electrical.js';
+import { UNIT_MM } from './units.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
 const norm = (a) => ((a % TAU) + TAU) % TAU;
 const U = (s) => String(s ?? '').toUpperCase();
 
-/** INSUNITS → 1 çizim biriminin mm karşılığı (birimsiz: mm kabul edilir) */
-export const MM_PER_UNIT = { 0: 1, 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 25.4e-6, 9: 0.0254, 10: 914.4, 11: 1e-7, 12: 1e-6, 13: 1e-3, 14: 100, 15: 10000, 16: 100000 };
-export const mmToUnits = (mm, units = 4) => mm / (MM_PER_UNIT[units] ?? 1);
+/** mm → çizim birimi (birimsiz: mm kabul edilir) */
+export const mmToUnits = (mm, units = 4) => mm / (UNIT_MM[units] ?? 1);
 
 export const HYGIENE_DEFAULTS = Object.freeze({
   audit: true,
@@ -461,10 +462,10 @@ function joinStage(M, ids, o, R, eps) {
     // nesne verisi taşıyanlar (genişletme sözlüğü / reaktör: nesneye özgü tutamaç başvuruları) birleştirilmez — birleştirmede
     // silinen parçanın verisi ve UID'si kaybolurdu (ör. aynı katmanda buluşan iki kablo hattının devre XDATA'sı)
     const ext = !!(e.extensionDictionary || (Array.isArray(e.reactors) && e.reactors.length));
-    const ok = !locked && !ext && (poly || (o.joinLines && (e.type === 'LINE' || e.type === 'ARC')));
+    const ok = !locked && !ext && !isRoomPart(e) && (poly || (o.joinLines && (e.type === 'LINE' || e.type === 'ARC')));
     // XDATA farklıysa (biri boş biri dolu dahil) birleştirilmez; birebir aynıysa korunan nesnede aynen kalır
     const xd = Array.isArray(e.xdata) && e.xdata.length ? JSON.stringify(e.xdata) : '';
-    recs.push({ id, e, c, poly, ok, key: 'X' + xd + '|' + propKey(e) + '|w' + (e.constantWidth || 0) + '|z' + (e.type === 'LINE' ? e.startPoint.z || 0 : e.type === 'ARC' ? e.center.z || 0 : e.elevation || 0), order: pos.get(id) ?? 0 });
+    recs.push({ id, e, c, poly, ok, key: 'X' + xd + '|' + propKey(e) + dataKey(e) + '|w' + (e.constantWidth || 0) + '|z' + (e.type === 'LINE' ? e.startPoint.z || 0 : e.type === 'ARC' ? e.center.z || 0 : e.elevation || 0), order: pos.get(id) ?? 0 });
   }
   const pts = [];
   recs.forEach((r, ri) => r.c.ends.forEach((p, end) => pts.push({ ri, end, p })));
@@ -666,7 +667,7 @@ const mapDiff = (a, b) => a.size !== b.size || [...a].some(([k, v]) => b.get(k) 
  */
 export function commitHygiene(doc, result, ctx = {}) {
   const M = result.model;
-  const label = ctx.label || 'Proje hijyeni';
+  const label = ctx.label || 'Proje temizliği';
   const changes = [];
   for (const id of M.touched) {
     const it = doc.items.get(id);
@@ -693,16 +694,14 @@ export function commitHygiene(doc, result, ctx = {}) {
   const before0 = st[st.length - 1];
   let did = false;
   if (changes.length || tablesChanged) {
-    const setSide = (side) => {
-      const fill = (map, list) => { map.clear(); for (const [k, v] of list) map.set(k, v); };
-      fill(doc.layers, T.layers[side]);
-      if (doc.ltypes) fill(doc.ltypes, T.ltypes[side]);
-      if (doc.textStyles) fill(doc.textStyles, T.textStyles[side]);
-      fill(doc.blocks, T.blocks[side]);
+    const was = tablesChanged ? namesUsed(doc) : null;
+    const setSide = (side, first = false) => {
+      const other = side === 'after' ? 'before' : 'after';
       for (const x of ents) x.b.entities = x[side];
+      for (const k of ['blocks', 'layers', 'textStyles', 'ltypes']) if (doc[k]) putTable(doc[k], T[k][other], T[k][side], { used: first ? null : namesUsed(doc, side === 'before' ? was : null)[k], auto: k === 'layers' }); // öteki sekmede sonradan açılan ya da kullanılan tanım kalır
     };
     const rebuild = () => { if (rebuildNeeded) for (const it of doc.items.values()) doc._build(it); };
-    setSide('after');
+    setSide('after', true);
     doc.commit(label, changes, tablesChanged ? {
       undo: () => { setSide('before'); rebuild(); ctx.onRestore?.('undo'); },
       redo: () => { setSide('after'); rebuild(); ctx.onRestore?.('redo'); },

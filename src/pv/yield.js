@@ -12,7 +12,7 @@
 // başlangıç enerjisi ile şebeke enerjisi farkına, evirici kalemlerinin toplamı da DC → AC farkına eşittir.
 // PR (IEC 61724-1:2021, performans oranı tanımı; madde no. lisanslı metinden doğrulanmalı): PR = Yf / Yr,
 //   Yf = E_şebeke / P0 (kWh/kWp), Yr = H_POA / G_STC (h), G_STC = 1 kW/m².
-import { solarPositions, completeComponents, totalIrradiance, makeIam } from './transpose.js';
+import { solarPositions, completeComponents, totalIrradiance, makeIam, planeCheck } from './transpose.js';
 import { dayOfYearUtc } from './decomp.js';
 import { skyViewFactor } from './horizon.js';
 import { shadedFraction } from './rowshade.js';
@@ -154,6 +154,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const S = normalizeSystem(system);
   const tilt = numv(plane.tilt), surfAz = numv(plane.surfAz);
   if (tilt == null || surfAz == null) throw new Error(t('Eğim ve yüzey azimutu gerekli'));
+  planeCheck(plane);
   const tz = numv(w.meta?.tz) ?? 0;
   const n = w.n, dt = (w.stepMin || 60) / 60; // h
   const horizon = opt.horizon || null;

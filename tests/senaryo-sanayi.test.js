@@ -168,7 +168,7 @@ test('bara kanalı: boyutlandırma ve kayıp satırdaki eski kablo kesitini kull
   // R = 0,09·30/1000 = 2,7 mΩ, X = 1,2 mΩ; cosφ panodan
   const q = O.m().get('MCC2'), s = Math.sqrt(1 - q.cos ** 2);
   near(q.feed.pct, (100 * RT3 * q.It * (0.0027 * q.cos + 0.0012 * s)) / 400, 1e-9);
-  near(r.criteria.c4.pct / r.Ib, q.feed.pct / q.It, 2e-3);
+  near(r.criteria.c4.pct, q.feed.pct, 1e-3); near(r.Ib, Math.max(q.It, q.Imax), 1e-3); // düşüm dengeli akımla, aşırı yük en yüklü fazla: ikisi de PANO ile aynı
   assert.equal(r.criteria.c1.Iz, 630); assert.equal(r.changed, false); assert.equal(r.cable, 'BK630');
   assert.ok(!Object.values(r.criteria).some((c) => c.status === 'bad'));
   const satir = dimensionCsv(D).split('\r\n').find((x) => x.includes('→MCC2')); assert.doesNotMatch(satir, /5x16|"16"/);

@@ -144,7 +144,7 @@
   "cetvel": "Verteilerplan",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: Verteilerplan stimmt nicht mit der Zeichnung überein ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: Zeile des Verteilerplans ohne Entsprechung in der Zeichnung ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "Berechnungen sind konform (Verteiler- und Netzprüfung)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "Konformität der Berechnungen (Verteiler- und Netzprüfung)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "Beheben Sie die Befunde in der Liste MESAJLAR / KURALDENETIM; Querschnitt, Schutz und Spannungsfall werden im Verteilerplan korrigiert",
   "Kural çalıştırılamadı ({rule}): {msg}": "Regel konnte nicht ausgeführt werden ({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "Manuell eingegebene Berechnungswerte sind verifiziert",

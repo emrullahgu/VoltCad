@@ -23,7 +23,7 @@
 Boş öznitelikler ve boş hücreler de listelenir, doldurulabilir. Tabloda düzenlenecek yazı yoksa Özellikler açılır.
 `*U` adı tek başına tablo sayılmaz (dinamik blok başvurusu, not içeriği ve dönüştürülmüş nesneler de `*U` kullanır):
 blokta yalnız çizgi / yazı türleri, yatay ve düşey en az 5 çizgi ve ızgara içinde yazı aranır.
-Diğer nesneler önceki işleyiciye gider (MLEADER: `annot.js`, tarama: `hatch2.js`, geri kalanı Özellikler).
+Diğer nesneler önceki işleyiciye gider<!-- geliştirici --> (MLEADER: `annot.js`, tarama: `hatch2.js`, geri kalanı Özellikler)<!-- /geliştirici -->.
 
 ## Biçim kaybı hatası (düzeltildi)
 
@@ -65,7 +65,7 @@ Kilitli katmandaki yazı düzenlenmez; inceleme modunda düzenleyici açılmaz.
 AC1018 DXF'te sütun yoktur: değerler VOLTCAD XDATA'sında saklanır, başka program tek sütun gösterir.
 
 **Diğer ayarlar:** yazı stili, dokuz yaslama noktası, satır aralığı çarpanı ve türü (en az / tam), harf düzeni (seçim ya da bütün
-metin), madde imi ve numara, zemin maskesi, alan ekleme. Alanlı yazıda düzenleyici alan kodunu gösterir; kapanınca değer
+metin), madde imi ve numara (listeye madde girip çıkınca sonraki ardışık numaralar yenilenir), zemin maskesi, alan ekleme. Alanlı yazıda düzenleyici alan kodunu gösterir; kapanınca değer
 hesaplanır ve alan korunur.
 
 ## Yazı araçları (`src/ext/texttools.js`, `src/ext/textdata.js`, `src/text/convert.js`)
@@ -88,7 +88,7 @@ hesaplanır ve alan korunur.
 
 ## Çizimde biçimli MTEXT
 
-`\P` dışında biçim kodu içeren ya da sütunlu MTEXT `layoutMText` ile çizilir: parça başına yükseklik, renk, kalın /
+`\P` dışında biçim kodu içeren ya da sütunlu MTEXT biçimiyle çizilir: parça başına yükseklik, renk, kalın /
 italik / yazı tipi, eğiklik, alt / üst / üstü çizgi, yığınlar (kesir çizgisi, eğik çizgi, tolerans), paragraf hizası,
 genişliğe göre sözcük sarma, girinti, sekme durakları, iki yana yaslama, ekleme noktası (1–9) ve sütunlar. Satır aralığı satırdaki en yüksek parçaya göredir
 (5/3 × yükseklik × satır aralığı çarpanı). Biçimsiz MTEXT eski yoldan çizilir (davranış değişmedi).
@@ -128,7 +128,7 @@ Bloktan çizilen (DXF / DWG'den gelen `*D…`) ölçüde geçersiz kılma metniy
 bloğun yeni bir kopyasında yapılır, çünkü kopyalanan ölçüler aynı bloğu paylaşır. Bloktaki yazı ölçü metniyle eşleşmiyorsa ölçü
 değiştirilmez ve sayısı pencerede yazılır.
 
-Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` anahtarında tutulur; ağa bir şey gitmez.
+Seçenekler (arama metni dışında) bu cihazda tutulur; ağa bir şey gitmez.
 
 ## Sınırlamalar
 
@@ -137,7 +137,7 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
 - SPELL sözlük değildir: yalnız sık görülen Türkçe ve İngilizce yazım hatalarının kısa listesini arar; listede olmayan hatayı
   bulmaz (lisansı uygun sözlük pakette yok).
 - Düşey yazı yalnız TEXT'tedir (SHX stili); MTEXT yatay çizilir. MTEXT ters ya da baş aşağı çizilmez (AutoCAD gibi).
-- Kalın yazı ekranda ve SVG'de gösterilir; PDF çıktısı kalın yazı tipini ayrıca seçmez.
+- Kalın yazı ekranda, SVG'de ve PDF'te gösterilir ([plot.md](plot.md)).
 - Yazı tipi listesi çizimdeki TrueType stilleri ve birkaç yaygın yazı tipidir; sistem yazı tiplerini taramaz.
 
 ## Bağlantı noktaları (başka oturumlar)

@@ -28,6 +28,7 @@ import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
 import * as CAT from './catalog.js';
 import { t, tn, tc, tOut } from '../i18n.js';
+import { ayarYaz } from '../karar.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
 import { releaseOnLoad, studyStamp } from '../ui/studytab.js';
@@ -40,7 +41,9 @@ let fallback = null;
 let panelEl = null;
 let busy = false;
 let lastScan = null; // {key, scan}
-let lastSearch = null;
+let lastSearch = null; // {key, text}
+/** Tarama ve filtre aramasının girdi izi: ağ ya da tarama ayarı değişince sonuç gösterilmez */
+const scanKey = (S) => (S ? JSON.stringify([S.hnet, S.settings.scan]) : null);
 registerDocState({ key: 'harmflow', save: () => ({ lastScan, lastSearch }), restore: (doc, st) => { lastScan = st?.lastScan || null; lastSearch = st?.lastSearch || null; } }); // Ü5.9
 
 // kural paketi (KURALDENETIM / MESAJLAR)
@@ -175,7 +178,7 @@ export function render(el) {
   const st = hfState();
   const f = (v, d = 2) => fmtTR(v, d);
   const rerender = () => { persist(); render(el); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:72px', ...a, onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:72px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeHfSettings, H.toast)) rerender(); } });
   const txtIn = (o, k, a = {}) => h('input', { type: 'text', value: o[k] ?? '', style: 'width:110px', ...a, onchange: (e) => { o[k] = e.target.value; rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
@@ -232,13 +235,13 @@ export function render(el) {
     const o = st.loads[n.id] || {};
     return h('tr', {}, td(`${n.name}${n.desc ? ' ' + n.desc : ''}`, false), td(KINDS[n.loadKind] || n.loadKind || '—', false),
       h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete st.loads[n.id]; else st.loads[n.id] = { spec: v }; rerender(); } },
-        h('option', { value: '', selected: !o.spec }, t('(türden)')), ...specOpts.map(([v, l]) => h('option', { value: v, selected: o.spec === v }, l)), h('option', { value: 'ext', selected: o.spec === 'ext' }, t('HARMONIK profili (C: anahtarı)')))));
+        h('option', { value: '', selected: !o.spec }, t('(türden)')), ...specOpts.map(([v, l]) => h('option', { value: v, selected: o.spec === v }, l)), h('option', { value: 'ext', selected: o.spec === 'ext' }, t('HARMONIK profili')))));
   });
   // ---- enjeksiyonlar ----
   const injRows = st.inj.map((j, i) => h('tr', {},
     h('td', {}, h('input', { type: 'checkbox', checked: j.on !== false, onchange: (e) => { j.on = e.target.checked; rerender(); } })),
     h('td', {}, selIn(j, 'bus', busOpts.length ? busOpts : [[j.bus, j.bus]])), h('td', {}, txtIn(j, 'name')),
-    h('td', {}, numIn(j, 'I1', { placeholder: 'A' })), h('td', {}, numIn(j, 'P', { placeholder: 'kW' })), h('td', {}, selIn(j, 'spec', specOpts.slice(1))),
+    h('td', {}, numIn(j, 'I1', { placeholder: 'A' })), h('td', {}, numIn(j, 'P', { placeholder: 'kW' })), h('td', {}, selIn(j, 'spec', [...(specOpts.some(([v]) => v === j.spec) ? [] : [[j.spec, `? ${j.spec}`]]), ...specOpts.slice(1)])),
     h('td', {}, btn(t('Sil'), () => { st.inj.splice(i, 1); rerender(); }))));
   // ---- filtreler ----
   const filtRows = st.filters.map((x, i) => {
@@ -248,7 +251,7 @@ export function render(el) {
       h('td', {}, h('input', { type: 'checkbox', checked: x.on !== false, onchange: (e) => { x.on = e.target.checked; rerender(); } })),
       h('td', {}, selIn(x, 'bus', busOpts.length ? busOpts : [[x.bus, x.bus]])),
       h('td', {}, h('select', { onchange: (e) => { setFilterType(x, e.target.value); rerender(); } }, ...Object.entries(FILTER_TYPES).map(([v, l]) => h('option', { value: v, selected: x.type === v }, l)))),
-      h('td', {}, numIn(x, 'Qeff', { placeholder: 'kVAr' })),
+      h('td', {}, numIn(x, 'Qeff', { placeholder: 'kvar' })),
       h('td', {}, x.type === 'cap' ? '—' : x.type === 'detuned' ? selIn(x, 'p', [...(DETUNED_P.some((p) => +p === +x.p) ? [] : [[+x.p > 0 ? x.p : null, +x.p > 0 ? `%${f(+x.p, 2)}` : t('— seçin —')]]), ...DETUNED_P.map((p) => [p, `%${f(p, 2)}`])]) : numIn(x, 'hn', { placeholder: 'hn', style: 'width:50px' })),
       h('td', {}, x.type === 'tuned' ? numIn(x, 'q', { placeholder: '40', style: 'width:44px' }) : '—'),
       h('td', {}, numIn(x, 'Ur', { placeholder: t('oto'), style: 'width:56px' })),
@@ -264,6 +267,8 @@ export function render(el) {
     h('label', {}, tc('gerilim', 'Seviye')), selIn(em, 'level', [['', t('Un\'den')], ['MV', t('OG')], ['HV', t('YG')]]),
     h('label', {}, t('Üst şebeke')), selIn(em, 'usLevel', [['', t('Oto (OG → YG)')], ['HV', t('YG')], ['MV', t('OG')], ['none', t('Yok say')]]));
 
+  const key = lastScan || lastSearch ? scanKey(S) : null;
+  const old = () => h('div', { style: `color:${SEVC.warn};font-size:11px` }, t('Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.'));
   const kids = [
     h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
       btn(t('Yeniden hesapla'), () => { memo.clear(); render(el); }, true),
@@ -279,18 +284,19 @@ export function render(el) {
     injRows.length ? tbl(['', t('Bara'), t('Ad'), 'I1 A', 'P kW', t('Spektrum'), ''], injRows) : h('div', { class: 'muted' }, t('Tanımlı enjeksiyon yok.')),
     h('div', { class: 'row' }, btn(t('+ Enjeksiyon'), () => { st.inj.push({ bus: busOpts[0]?.[0] || '', name: t('Enjeksiyon {n}', { n: st.inj.length + 1 }), I1: 100, spec: '6p', on: true }); rerender(); })),
     title(t('Kondansatör / filtre (Qeff: şebekeye verilen etkin güç; Qc: şebeke geriliminde kondansatör gücü; Qr: anma gücü @Ur)')),
-    filtRows.length ? tbl(['', t('Bara'), t('Tür'), 'Qeff kVAr', 'p / hn', 'q', 'Ur V', t('Tasarım'), ''], filtRows) : h('div', { class: 'muted' }, t('Tanımlı filtre yok.')),
+    filtRows.length ? tbl(['', t('Bara'), t('Tür'), 'Qeff kvar', 'p / hn', 'q', 'Ur V', t('Tasarım'), ''], filtRows) : h('div', { class: 'muted' }, t('Tanımlı filtre yok.')),
     h('div', { class: 'row', style: 'gap:6px' },
       btn(t('+ Filtreli kademe'), () => { st.filters.push({ bus: busOpts[0]?.[0] || '', type: 'detuned', Qeff: 50, p: 7, on: true }); rerender(); }),
       btn(t('+ Tek ayarlı filtre'), () => { st.filters.push({ bus: busOpts[0]?.[0] || '', type: 'tuned', Qeff: 100, hn: 4.7, q: 40, on: true }); rerender(); }),
       btn(t('Filtre ara (ızgara)'), () => runFilterSearch(el, busOpts[0]?.[0]))),
-    lastSearch ? h('div', { style: 'font-size:11px' }, lastSearch) : null,
+    lastSearch ? (lastSearch.key === key ? h('div', { style: 'font-size:11px' }, lastSearch.text) : old()) : null,
     title(t('Emisyon tahsisi')), ge,
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (S) kids.push(...resultNodes(S, { h, f, tbl, td, title }));
-  if (lastScan?.scan) {
-    kids.push(title(t('Frekans taraması (tüm baralar)')));
+  if (lastScan) kids.push(title(t('Frekans taraması (tüm baralar)')));
+  if (lastScan && lastScan.key !== key) kids.push(old());
+  else if (lastScan) {
     kids.push(h('div', { style: 'max-width:680px' }, svgNode(scanSvg(lastScan.scan, { theme: themeOf(), orders: S?.orders || [] }))));
     const rs = lastScan.scan.resonances.filter((x) => x.type === 'parallel');
     kids.push(rs.length ? tbl([t('Bara'), 'h', 'f Hz', '|Z| Ω'], rs.slice(0, 60).map((x) => h('tr', {}, td(x.name, false), td(f(x.h, 2)), td(f(x.f, 0)), td(f(x.Z, 4))))) : h('div', { class: 'muted' }, t('Paralel rezonans bulunmadı.')));
@@ -346,11 +352,11 @@ async function runScan(el) {
   const H = getHost();
   const r = computeHarmFlow({ scan: false });
   if (!r?.S) return;
-  const st = r.S.settings;
+  const st = r.S.settings, key = scanKey(r.S); // iz başlangıçta alınır: iş sürerken yapılan değişiklik sonucu eskitir
   try {
     await ensureOps();
     const scan = await sharedSolver().run('harmscan', { hnet: r.S.hnet, from: st.scan.from, to: Math.min(st.scan.to, st.hmax + 0.5), step: Math.max(st.scan.step, 0.05) });
-    lastScan = { scan };
+    lastScan = { key, scan };
     render(el);
   } catch (e) { H.toast(t('Frekans taraması: {message}', { message: e.message }), true); }
 }
@@ -362,14 +368,16 @@ async function runFilterSearch(el, busName) {
   if (!r?.S || !busName) { H.toast(t('Filtre araması için bara ve harmonik kaynağı gerekli'), true); return; }
   const node = [...r.M.nodes.values()].find((n) => n.kind === 'bus' && n.name === busName)?.id;
   if (!node) return;
+  const key = scanKey(r.S);
   const Qlist = [25, 50, 75, 100, 150, 200, 300, 400];
   try {
     await ensureOps();
     const res = await sharedSolver().run('harmfilter', { hnet: r.S.hnet, node, hnList: TUNED_HN, Qlist, type: 'tuned', base: { q: 40 } });
     const b = res.best;
-    lastSearch = b ? tn('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)', res.rows.length, { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2) })
+    let text = b ? tn('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)', res.rows.length, { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2) })
       : tn('Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)', res.rows.length, { busName });
-    if (res.missing?.length) lastSearch += ' · ' + t('KONTROL EDİLEMEDİ — eksik veri: {list}', { list: res.missing.join(', ') });
+    if (res.missing?.length) text += ' · ' + t('KONTROL EDİLEMEDİ — eksik veri: {list}', { list: res.missing.join(', ') });
+    lastSearch = { key, text };
     render(el);
   } catch (e) { H.toast(t('Filtre araması: {message}', { message: e.message }), true); }
 }

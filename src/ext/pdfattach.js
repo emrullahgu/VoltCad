@@ -18,7 +18,7 @@ import { fileOf, isRaster, clipOn, clipInverted, clipPixels, imgU, imgV, imgOrig
 import { rebuildImages } from '../raster/store.js';
 import { rasterState } from '../raster/state.js';
 import { unitToMeter } from '../calc.js';
-import { t, tn, parseNum } from '../i18n.js';
+import { t, tn, tc, parseNum } from '../i18n.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
@@ -199,7 +199,7 @@ async function layersDialog() {
     form.append(el('h2', {}, t('PDF katmanları — {name}', { name: fileOf(e._idef.path) })),
       el('div', { style: 'max-height:50vh;overflow:auto' }, ...rec.layers.map((g, i) => el('label', { class: 'chk' }, box[i], g.name))),
       el('div', { class: 'actions' },
-        el('button', { class: 'btn', type: 'button', onclick: all(true) }, t('Tümünü aç')), el('button', { class: 'btn', type: 'button', onclick: all(false) }, t('Tümünü kapat')),
+        el('button', { class: 'btn', type: 'button', onclick: all(true) }, t('Tümünü aç')), el('button', { class: 'btn', type: 'button', onclick: all(false) }, tc('katman', 'Tümünü kapat')),
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(box.map((c) => c.checked)); close(); } }, t('Tamam'))));
   });
@@ -220,12 +220,20 @@ export function importPreset(e, units) {
   if (r) { const X = r.map((p) => p[0] + 0.5), Y = r.map((p) => e.imageSize.y - p[1] - 0.5); out.clipBox = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; }
   return out;
 }
+/** Görünmeyen ama içe aktarmaya girecek bölüm var mı: içe aktarıcı yalnız dik dikdörtgenle keser (importPreset clipBox) */
+function importsHidden(e) {
+  const r = clipOn(e) ? clipPixels(e) : null;
+  if (!r) return false;
+  const X = r.map((p) => p[0]), Y = r.map((p) => p[1]), at = (v, L) => Math.min(Math.abs(v - Math.min(...L)), Math.abs(v - Math.max(...L))) < 1e-6;
+  return clipInverted(e) || r.length !== 4 || !r.every(([x, y]) => at(x, X) && at(y, Y));
+}
 async function importUnder() {
   const ids = needPdf(), h = H(), m = model();
   if (!ids.length) return;
   const e = h.editor.doc.items.get(ids[0]).e, rec = rasterState(m.blocks).files.get(underKey(e)), pre = importPreset(e, m.units);
   if (rec?.st !== 'ok' || !rec.with) { msg(t('PDF dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin'), true); return; }
   if (!pre) { msg(t('Altlık aynalanmış ya da en ve boyda farklı ölçeklenmiş; çizgiye çevrilemez'), true); return; }
+  if (importsHidden(e) && !(await h.confirm(t('Kırpılmış altlık'), t('Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.'), t('Yine de içe aktar')))) return;
   const data = await rec.with((pdf) => pdf.getData());
   await runPdfImport(fileOf(e._idef.path), data, {}, { ...pre, target: h.editor.doc });
 }

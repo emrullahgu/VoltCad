@@ -72,14 +72,19 @@ Seçili ölçülerde değişken geçersiz kılar: değişken adı → değer (te
 uygulanır. `C` (Temizle) seçili ölçülerin geçersiz kılmalarını kaldırır. Ölçüye özgü geçersiz kılma (`_dovr`) stil güncellenince
 korunur.
 
+Ek açıklamalı ölçüde yazı, ok ve öteki boylar **kâğıt boyudur**, DIMSCALE uygulanmaz: `DIMTXT` 5 kâğıtta 5 mm'dir. Boyla ilgisi
+olmayan bir değişken (ör. `DIMDEC`) kâğıt boylarını değiştirmez.
+
 ## Saklama ve dosya uyumluluğu
 
-- **.vcad**: tablo, geçerli stil ve geçersiz kılmalar `docExt.dimstyle` içinde. Yalnız varsayılan Standard varsa hiçbir şey yazılmaz.
-- **DXF 2004 yazımı**: her stil `DIMSTYLE` tablo kaydı olur (sonlandırıcı kancası, `writeDimStyleTable`). Aynı adlı kayıt (Standard)
+- **.vcad**: tablo, geçerli stil ve geçersiz kılmalar çizimle saklanır. Yalnız varsayılan Standard varsa hiçbir şey yazılmaz.
+<!-- geliştirici -->
+- **DXF 2004 yazımı**: her stil `DIMSTYLE` tablo kaydı olur. Aynı adlı kayıt (Standard)
   yerinde düzeltilir (DIMSCALE dahil). Yazıcının içerik anahtarlı `VOLTCAD_n` kayıtları Standard'ı şablon alır, DIMSCALE = 1 yazar. Otomatik (0) değerler somut değere çevrilerek yazılır. Başlıkta `$DIMSTYLE` geçerli stilin adıdır.
 - Ölçünün stil adı ve geçersiz kılmaları VOLTCAD XDATA'sında `_dimstyle` alanında (ASCII JSON) saklanır; geri okumada `styleName` ve
-  `_dovr` geri gelir. Ölçünün DXF 3 grubu gerçek stil adıdır; stilden farkları (`_dovr`, ek açıklama ölçeği) `ACAD` `DSTYLE`
+  `_dovr` geri gelir. Ölçünün DXF 3 grubu gerçek stil adıdır; stilden farkları (ek açıklama ölçeği dahil) `ACAD` `DSTYLE`
   XDATA'sıdır. Tabloda olmayan ya da kaydı yazılmayan (otomatik Standard) stilde yazıcının `VOLTCAD_n` kaydı kullanılır.
+<!-- /geliştirici -->
 - **DXF / DWG okuması**: `DIMSTYLE` tablosu stillere çevrilir. `VOLTCAD_n` ve dış başvuru (`|`) kayıtları atlanır. Adı geçersiz ya da
   yinelenen kayıt alınmaz ve bildirilir. AutoCAD şablon
   değerlerindeki Standard, VoltCAD otomatik Standard'ı sayılır. Dosyada yalnız böyle bir Standard varsa tablo kurulmamış kalır.
@@ -88,7 +93,7 @@ korunur.
 
 ### Bütünleştirme (dosya uyumluluğu çalışması için)
 
-`src/dimstyle.js` dışa açık arayüzü:
+<!-- geliştirici -->`src/dimstyle.js` dışa açık arayüzü:<!-- /geliştirici -->
 
 - `dimStyleRecords(doc, {h0})` → çözülmüş değerli DIMSTYLE kayıtları `[{name, DIMSCALE, DIMTXT, …}]`.
 - `dimStylePairs(rec, tpl, {handle, num, enc})` → şablon DIMSTYLE kaydından DXF çiftleri (`DXF_CODES` grup kodları).

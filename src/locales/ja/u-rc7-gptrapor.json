@@ -1,0 +1,7 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "見積は不完全です：数量の一部を取得できなかったため、金額は確定値ではありません。",
+  "Eklenti metraj bölümü alınamadı: {msg}": "アドオンの数量セクションを取得できませんでした: {msg}",
+  "Pano dağılımı": "盤別配分",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "熱計算では各行の丸め前の合計を使用します: P = {P} W。",
+  "Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), \"uygun\" kararı verilmez: {list}": "計算に含まれていないブロックがあります（照明器具タイプまたは取付高さが不明）。適合は確認できません: {list}"
+}

@@ -10,7 +10,7 @@ Mimari tasarım ve elektrik projelerinde odalar çoğu zaman tam kapalı çizilm
 - **LISP** — `(getvar "HPGAPTOL")` gerçek sayı döndürür, `(setvar "HPGAPTOL" 0.5)` atar; aralık dışı değerde LISP hatası. Diğer değişkenler (CLAYER, OSMODE, kullanıcı değişkenleri…) eskisi gibi çalışır.
 - **BO / BOUNDARY / SINIR** — iç nokta isteminde **`T`** = boşluk toleransı (değer sorulur; `T0,5` gibi doğrudan değer de verilebilir). Değer değişince o ana kadar seçilmiş bölgeler yeni toleransla yeniden hesaplanır. Köprülenen açıklıklar önizlemede **kesikli kırmızı** çizilir; mesajda "N boşluk köprülendi" yazar. `A` (ada algılama) ve `G` (geri al) değişmedi.
 - **H / BH / HATCH / TARA** — iç nokta isteminde **`T`** = boşluk toleransı (istem sonunda geçerli değer görünür: `T=boşluk toleransı (0,5)`). Kapalı nesne seçimi ve desen iletişim kutusu (askHatch) değişmedi.
-- `Boşluk toleransı (HPGAPTOL) girin <x>:` alt isteminde **Enter** (boş girdi) AutoCAD `<varsayılan>` kuralıyla değeri korur ve iç nokta istemine döner; HATCH/BO bitmez (komutu bitirmek için ikinci Enter). Eklenti API'si: `registerToolOption` işleyicisinin `onEnter` alanı.
+- `Boşluk toleransı (HPGAPTOL) girin <x>:` alt isteminde **Enter** (boş girdi) AutoCAD `<varsayılan>` kuralıyla değeri korur ve iç nokta istemine döner; HATCH/BO bitmez (komutu bitirmek için ikinci Enter). <!-- geliştirici -->Eklenti API'si: `registerToolOption` işleyicisinin `onEnter` alanı.<!-- /geliştirici -->
 - Aynı HPGAPTOL değeri **iç noktadan alan** (`areapick`) ve **aydınlatma yerleşimi** (`light`, oda içine tıklama) için de kullanılır.
 
 ## Oda sınırı: duvar olmayan çizgiler (AYDINLATMA, ODA, AN, EXBOLGE)

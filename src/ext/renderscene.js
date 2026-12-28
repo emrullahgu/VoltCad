@@ -50,7 +50,7 @@ registerNativeHook({
   key: KEY,
   save: (doc) => { const s = states.get(doc); return s && hasContent(s.scene) ? serializeScene(s.scene) : undefined; },
   load: (doc, data) => {
-    if (data === undefined) return;
+    if (data === undefined) { states.delete(doc); return; }
     const { scene, errors } = parseScene(data, { unit: unitFromInsunits(doc?.units) });
     states.set(doc, { scene, fresh: true, issues: errors });
   },

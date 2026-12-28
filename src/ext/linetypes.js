@@ -7,6 +7,8 @@ import { wcmatch } from '../ops.js';
 import { tableTx } from '../tabletx.js';
 import { currentVar } from '../props/common.js';
 import { validateName } from '../layerstates.js';
+import { mergeSince } from '../undomem.js';
+import { settleSide } from '../sidestate.js';
 import { parseLin, parsePattern, toLin, builtinLtypes, addLtypes, ltypeUsage, ltypeBlocker, RESERVED } from '../ltypelib.js';
 
 const R2D = 180 / Math.PI;
@@ -184,11 +186,12 @@ registerAction('ltypeinfo', async (ed) => {
     });
     if (!act) return;
     // pencerede yazılanlar her düğmede uygulanır (yükleme penceresine geçince kaybolmaz)
-    const a = parseNum(lts.value), b = parseNum(cel.value);
+    const a = parseNum(lts.value), b = parseNum(cel.value), st = ed.doc.undoStack, top = st.at(-1);
     if (!(a > 0) || !(b > 0)) { H().toast(t('Ölçek sıfırdan büyük bir sayı olmalı'), true); if (act === 'ok') continue; }
     setLtScales(doc, a > 0 ? a : doc.ltscale || 1, ps.checked ? 1 : 0, ed.doc);
     if (b > 0 && b !== +currentVar(doc, 'CELTSCALE')) setSysvar('CELTSCALE', b);
     if (descs.size) tx(ed, t('Çizgi tipi açıklaması'), () => { for (const [k, v] of descs) { const d = doc.ltypes.get(k); if (d && (d.desc || '') !== v.trim()) doc.ltypes.set(k, { ...d, desc: v.trim() }); } });
+    settleSide(ed.doc); mergeSince(ed.doc, st, top); // bir Tamam = bir geri alma adımı
     if (act === 'ok') return;
     if (act === 'load') await loadDialog(ed);
     else if (act === 'current') setCurrentLtype(ed, sel);

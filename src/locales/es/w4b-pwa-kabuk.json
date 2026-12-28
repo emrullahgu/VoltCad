@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "Instalación cancelada",
   "Yükleme penceresi açılamadı": "No se ha podido abrir el cuadro de diálogo de instalación",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "Las actualizaciones de escritorio se distribuyen con el paquete de instalación.",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "No se han podido buscar actualizaciones (es posible que no tenga conexión)",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "No se han podido buscar actualizaciones (es posible que no tenga conexión)",
   "Yeni sürüm indiriliyor…": "Descargando la nueva versión…",
   "En son sürümü kullanıyorsunuz": "Está utilizando la versión más reciente",
   "Çevrimdışı kullanım…": "Uso sin conexión…",

@@ -1,0 +1,7 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "Смета неполная: часть объёмов получить не удалось, суммы не окончательные.",
+  "Eklenti metraj bölümü alınamadı: {msg}": "Не удалось получить раздел объёмов из расширения: {msg}",
+  "Pano dağılımı": "Распределение по щитам",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "В тепловом расчёте используется неокруглённая сумма строк: P = {P} Вт.",
+  "Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), \"uygun\" kararı verilmez: {list}": "Некоторые блоки не учтены в расчёте (неизвестен тип светильника или высота монтажа), соответствие подтвердить нельзя: {list}"
+}

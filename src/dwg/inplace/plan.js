@@ -95,7 +95,7 @@ function fieldValues(e, doc) {
   const out = [];
   for (const f of EXT.xdataFields || []) {
     if (f.key === '_uid') continue; // kalıcı UID (src/uiddxf.js): kimliktir, her yeni varlıkta vardır; IDENTITY gibi imzaya girmez
-    let v; try { v = f.get(e, doc); } catch { v = '!'; }
+    let v; try { v = f.get ? f.get(e, doc) : f.items(e, doc); if (Array.isArray(v) && !v.length) v = null; } catch { v = '!'; } // get'siz alan (_attv) XDATA çiftlerini items ile verir
     if (v != null && v !== '') out.push([f.key, v]);
   }
   return out;

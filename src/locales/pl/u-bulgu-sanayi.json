@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 z obliczeń zwarciowych sieci, KISADEVRE)",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: etykieta łuku na rysunku podaje {was} cal/cm²; szyna nie ma teraz ważnego wyniku — etykiety nie można sprawdzić",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}: etykieta łuku na rysunku podaje {was} cal/cm²; szyna nie ma teraz ważnego wyniku — etykiety nie można sprawdzić",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: etykieta łuku na rysunku jest nieaktualna — podaje {was} cal/cm², obecny wynik to {now} cal/cm². Usuń etykietę i umieść ją ponownie poleceniem ARKETIKET",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: wyłączenie w {v2} < 0,1 s — brak danych energii przenoszonej (I²t); wartość Icw²·tcw = {icw} A²s szynoprzewodu należy sprawdzić z danymi producenta",
   "ağ {ik} kA": "sieć {ik} kA",

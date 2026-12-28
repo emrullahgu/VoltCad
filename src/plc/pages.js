@@ -28,7 +28,8 @@ import { commitAcross } from '../multicommit.js';
 import { natural } from '../refdes.js';
 import { potDefEntity, ensurePotBlock } from '../schemnet.js';
 import { newUid } from '../uid.js';
-import { t, tOut } from '../i18n.js';
+import { carryWireNumbers } from '../wirecarry.js';
+import { t, tn, tOut } from '../i18n.js';
 
 export const PP_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm) */
@@ -36,6 +37,8 @@ export const PAGE = Object.freeze({
   W: 420, H: 297, rect: Object.freeze([10, 30, 410, 287]), title: Object.freeze([10, 10, 410, 30]), rows: 6, band: 4,
   /** kart kutusunun alt kenarı (kanal makrolarının taban noktası) ve yüksekliği */
   cardY: 230, cardH: 30,
+  /** başlığın alt satırı (kanal ve adres aralığı) */
+  subY: 273,
   /** L+ ve M potansiyel hatları (taban noktasına göre) */
   lp: -55, m: -65,
 });
@@ -157,15 +160,20 @@ export function cardDt(m, c) {
   for (const d of [c.dt, stationByUid(m, c.station)?.dt]) { const lv = productLevels(d); if (lv) return '-' + lv.join('.'); }
   return '';
 }
+/** İstasyon DT'sini kullanan kartın uç öneki: yuva; aynı DT'yi paylaşan kartlar birden çok raftaysa ilk raftan sonrakilerde raf.yuva */
+function slotPrefix(m, c) {
+  const first = Math.min(...m.cards.filter((x) => x.station === c.station && CARD_KINDS[x.kind].io && !productLevels(x.dt)).map((x) => x.rack));
+  return c.rack > first ? `${c.rack}.${c.slot}` : c.slot;
+}
 /**
  * Atama listesi satırı → makro parametreleri.
- * Kart ucu (BN): noktanın klemens alanı; yoksa kanal no (kart DT'si istasyondan geliyorsa "yuva.kanal").
+ * Kart ucu (BN): noktanın klemens alanı; yoksa kanal no (kart DT'si istasyondan geliyorsa "yuva.kanal", ikinci ve sonraki raflarda "raf.yuva.kanal").
  */
 export function channelValues(m, r) {
   const own = !!productLevels(r.card.dt);
   return {
     KANAL: String(r.ch), ADRES: r.address || '', SEMBOL: cut(r.symbol, 40), ACIKLAMA: cut(r.comment, 44), CIHAZ: cut(r.device, 44), SAYFA: r.pageCol || '',
-    UC: r.terminal || (own ? String(r.ch) : `${r.card.slot}.${r.ch}`), KARTDT: cardDt(m, r.card), SINYAL: r.sigType || '', YEDEK: r.spare ? '1' : '',
+    UC: r.terminal || (own ? String(r.ch) : `${slotPrefix(m, r.card)}.${r.ch}`), KARTDT: cardDt(m, r.card), SINYAL: r.sigType || '', YEDEK: r.spare ? '1' : '',
   };
 }
 /** Satırın G/Ç makro türü (DIO kartında yönden) */
@@ -262,7 +270,7 @@ export function pageFurniture(o) {
     A(tOut('Otomatik üretildi; elle değiştirilen sayfa korunur'), 304, 15, 1.8), A(tOut('Sayfa'), 374, 24, 2.5), A(String(o.pageNo ?? ''), 374, 14, 6));
   // başlık
   const xi0 = x0 + PAGE.band, xi1 = x1 - PAGE.band, cw = (xi1 - xi0) / per;
-  out.push(T(o.title || '', xi0 + 2, 280, 3.5, { ha: 0 }), T(o.sub || '', xi0 + 2, 273, 2.5, { ha: 0 }));
+  out.push(T(o.title || '', xi0 + 2, 280, 3.5, { ha: 0 }), T(o.sub || '', xi0 + 2, PAGE.subY, 2.5, { ha: 0 }));
   // kart kutusu (kullanılan kanallar kadar) ve kanal ayraçları
   const y0 = PAGE.cardY, y1 = PAGE.cardY + PAGE.cardH, xr = xi0 + n * cw;
   out.push(R(xi0, y0, xr, y1));
@@ -376,6 +384,8 @@ export function planPages(md, input = {}, opt = {}) {
     pd.reindex?.();
     pages.push({ pid, name, pageNo, L: Ly, pd, card: c.uid, cardLabel: cardLabel(m, c), from: part.from, to: part.to, channels: chans, station: part.station?.name || '' });
   }
+  const lostNo = carryWireNumbers(removed.map((p) => ({ pd: paperOf(md, p.L), group: p.card })), pages.map((p) => ({ pd: p.pd, group: p.card })), (e) => { const mk = parseMarker(e._plcpg); return mk ? mk.ch == null ? '' : `#${mk.ch}` : null; });
+  if (lostNo) warnings.push(tn('{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın', lostNo));
   return { settings, pages, removed, kept, skipped, warnings, state };
 }
 

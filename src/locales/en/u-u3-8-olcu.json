@@ -11,7 +11,7 @@
   "Önek / sonek (DIMPOST, <> = değer)": "Prefix / suffix (DIMPOST, <> = value)",
   "Eğik çizgi boyu (DIMTSZ, 0 = ok)": "Tick size (DIMTSZ, 0 = arrow)",
   "Stil adı boş olamaz": "Style name cannot be empty",
-  "Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)": "This name is reserved for the VoltCAD writer (VOLTCAD, VOLTCAD_n)",
+  "Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.": "VoltCAD uses this name for its own records (VOLTCAD, VOLTCAD_n). Enter another name.",
   "Stil bulunamadı": "Style not found",
   "Standard stili silinemez ve yeniden adlandırılamaz": "The Standard style cannot be deleted or renamed",
   "Geçerli stil silinemez": "The current style cannot be deleted",

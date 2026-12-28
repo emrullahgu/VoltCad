@@ -15,7 +15,6 @@
   "Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin": "تصميم STRING المحدد غير موجود في المشروع — اختر تصميمًا في نافذة GESVERIM",
   "otomatik (tasarıma bağlı yerleşim)": "تلقائي (التخطيط المرتبط بالتصميم)",
   "Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı": "مصادر PV في نموذج الشبكة {a} kVA، وقدرة العواكس في تصاميم STRING {b} kW ({list}): لم يُجرَ حساب الربط بعواكس التصميم",
-  "Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin": "المخطط أحادي الخط في الرسم يختلف عن الحساب الحالي (تغيّر المقطع أو الحماية أو الترتيب) — احذف المخطط القديم وأعد رسمه باستخدام GESSLD",
   "FV tek hat şeması güncel hesaptan farklı": "المخطط أحادي الخط لنظام PV يختلف عن الحساب الحالي",
   "Eski şemayı silip GESSLD ile yeniden çizin": "احذف المخطط القديم وأعد رسمه باستخدام GESSLD",
   "{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin": "{name}: توجد قياسات ميدانية لسلاسل لم تعد في التصميم (العدد {n}: {list}) — لا تظهر في النماذج، تحقق من الترتيب",

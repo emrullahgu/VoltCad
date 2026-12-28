@@ -223,6 +223,38 @@ export function restyleMLeader(e, so, sn, blocks = null, styles = null) {
   layoutMLeader(e, blocks);
   return true;
 }
+/**
+ * Yazı stilinin genişlik çarpanı değişince MLEADER yazısının yeri de yenilenir (soldaki yazı iniş çizgisine binmesin). before / after:
+ * yazı stili tabloları (AD → stil). Dosyadan gelen MLEADER ancak yazısının yeri değişecekse çevrilir.
+ * @returns {{per: Map<object, object[]>, side: (s: 'before'|'after') => void}} per: belge → commit değişiklikleri; side: blok tanımları
+ */
+export function leaderWidthChanges(md, before, after) {
+  const wfOf = (m, k) => { const w = +m?.get?.(k)?.widthFactor; return w > 0 ? w : 1; };
+  const hot = new Set([...after.keys()].filter((k) => wfOf(before, k) !== wfOf(after, k)));
+  const per = new Map(), blocks = [];
+  const next = (e) => {
+    const k = isMLeader(e) ? String(e._mlr?.tstyle || 'Standard').toUpperCase() : '';
+    if (!hot.has(k)) return null;
+    const x = clone(e);
+    if (!nativizeMLeader(x) || x._ml.kind === 'block') return null;
+    const wf = wfOf(after, k);
+    if (wf !== 1) x._ml.wf = wf; else delete x._ml.wf;
+    layoutMLeader(x, md.blocks);
+    const a = e.textAnchor, b = x.textAnchor;
+    return !isNativeML(e) && a && b && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6 * (+x.textHeight || 1) ? null : JSON.stringify(x) === JSON.stringify(e) ? null : x;
+  };
+  if (hot.size) {
+    const scan = (d) => { const ch = []; for (const [id, it] of d.items) { const x = next(it.e); if (x) ch.push({ id, before: clone(it.e), after: x }); } if (ch.length) per.set(d, ch); };
+    scan(md);
+    for (const L of md.layouts || []) if (L._doc || (L.entities || []).some(next)) scan(L._doc || md.paperDoc(L));
+    for (const b of md.blocks?.values() || []) {
+      if (/^\*(model|paper)_space/i.test(b.name || '')) continue;
+      const list = (b.entities || []).map((e) => next(e) || e);
+      if (list.some((e, i) => e !== b.entities[i])) blocks.push({ b, before: b.entities, after: list });
+    }
+  }
+  return { per, side: (s) => { for (const x of blocks) if (x.b.entities === x[s === 'after' ? 'before' : 'after']) x.b.entities = x[s]; } };
+}
 /** Dosyadan okunan MLEADERSTYLE kayıtları (parsecore out.mlstyles) → stil tablosu; tabloda olan (VoltCAD'in sakladığı) stil korunur */
 export function importStyles(doc, list) {
   const tab = (doc._mlStyles ||= {});

@@ -4,6 +4,7 @@ import { t, tn } from '../i18n.js';
 import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerXdataField, getHost, registry, registerDocState } from '../ext-api.js';
 import { dxfWriters, dxfFinalize, restoreFromDxf, entityXdataItems, dynamicIndex, dxfFormOf, foreignAppNames, compatSummary, arcLenGeom, APPID } from '../dxfcompat.js';
 import { splineFields } from '../splinedata.js'; // Ü3.4
+import { PLACED_FLAG, MEMBER_FLAG, parsePlaced, parseMember } from '../panelmark.js';
 
 for (const fn of dxfWriters) registerDxfWriter(fn);
 registerDxfFinalizer(dxfFinalize);
@@ -11,6 +12,15 @@ registerDxfFinalizer(dxfFinalize);
 registerXdataField({ key: '_table', label: t('Tablo işareti'), get: (e) => (e._table === true && e.type === 'INSERT') || e.type === 'ACAD_TABLE' ? '1' : '', set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._table = true; } });
 // programın çizdiği tek hat şemasının sembolü (src/diagsym.js): yeniden açılan çizimde de malzeme sayılmaz
 registerXdataField({ key: '_sema', label: t('Tek hat şeması'), get: (e) => (e.type === 'INSERT' && e._sema ? '1' : ''), set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._sema = '1'; } });
+// yerleştirilen tek hat / kolon şemasının başlığı (src/panelmark.js): cetvel sonradan değişince bildirilir
+registerXdataField({ key: PLACED_FLAG, label: t('Yerleştirilmiş pano cetveli'), get: (e) => (e.type === 'TEXT' && parsePlaced(e[PLACED_FLAG]) ? e[PLACED_FLAG] : ''), set: (e, v) => { if (e.type === 'TEXT' && parsePlaced(v)) e[PLACED_FLAG] = v; } });
+registerXdataField({ key: MEMBER_FLAG, label: t('Yerleştirilmiş çizimin parçası'), get: (e) => (parseMember(e[MEMBER_FLAG]) ? e[MEMBER_FLAG] : ''), set: (e, v) => { if (parseMember(v)) e[MEMBER_FLAG] = v; } });
+// dinamik bloğun etkin olmayan durumlarındaki öznitelik değerleri (src/block/attribs.js setBlockState): ASCII JSON, 240 karakterlik parçalar
+registerXdataField({
+  key: '_attv', label: t('Öteki durumların öznitelik değerleri'),
+  items: (e) => { if (e.type !== 'INSERT' || !e._attv) return []; const s = JSON.stringify(e._attv).replace(/[ \u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), o = []; for (let i = 0; i * 240 < s.length; i++) o.push([`_attv${i}`, s.slice(i * 240, (i + 1) * 240)]); return o; },
+  load: (e, d) => { let s = ''; for (let i = 0; d.has(`_attv${i}`); i++) s += d.get(`_attv${i}`); if (!s || e.type !== 'INSERT') return false; try { const v = Object.entries(JSON.parse(s)).filter(([, q]) => typeof q === 'string'); if (v.length) e._attv = Object.fromEntries(v); } catch { /* bozuk veri yok sayılır */ } return false; },
+});
 for (const f of splineFields) registerXdataField({ ...f, label: t('Spline ağırlıkları') });
 
 let lastRestore = null;
@@ -20,7 +30,7 @@ registerLoadHook((db, doc) => {
   const r = restoreFromDxf(db, doc);
   lastRestore = { name: doc.name, ...r };
   const H = getHost();
-  if (H?.app?.message && (r.fields || r.arcDims || r.tables)) setTimeout(() => H.app.message(t('DXF uyumluluğu — geri yüklendi: {v}', { v: restoreText(r) })), 0);
+  if (H?.app?.message && (r.fields || r.arcDims || r.tables)) setTimeout(() => H.app.message(/\.dwg$/i.test(doc.name) ? t('DWG\'den geri yüklenen VoltCAD verisi: {v}', { v: restoreText(r) }) : t('DXF uyumluluğu — geri yüklendi: {v}', { v: restoreText(r) })), 0);
 });
 
 const LABEL = { _circuit: t('Linye güzergâhı → devre'), _circuitLabel: t('Devre etiketi'), _state: t('Dinamik blok durumu'), block: t('Dinamik blok'), _autoScale: t('Antet otomatik ölçeği') };
@@ -63,8 +73,8 @@ function showSummary() {
     f.append(h('h2', {}, t('DXF uyumluluğu')),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('DXF 2004 kaydında')), h('th', {}, t('Adet')))), h('tbody', {},
         row(t('{APPID} XDATA\'lı nesne', { APPID }), s.objects),
-        row(t('Linye güzergâhı → devre (_circuit)'), s._circuit, true),
-        row(t('Devre etiketi (_circuitLabel)'), s._circuitLabel, true),
+        row(t('Linye güzergâhı → devre'), s._circuit, true),
+        row(t('Devre etiketi'), s._circuitLabel, true),
         row(t('Dinamik blok durumu (_state)'), s._state, true),
         row(t('Antet otomatik ölçeği (_autoScale)'), s._autoScale, true),
         row(t('Yay uzunluğu ölçüsü → yerel ARC_DIMENSION'), s.arcDims),

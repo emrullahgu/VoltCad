@@ -1,0 +1,17 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "щит питает и другой источник модели сети [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "значение {list} источника не задано или недопустимо: AGMODELI, вкладка «{tab}», таблица «{group}»",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "не заданы длина или сечение питающего кабеля: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "режим «{mode}», в котором питает только этот источник, не учитывается: отметьте у режима флажок «{box}» в окне ISLETMEMODU",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "нет режима работы, в котором питает только этот источник: в окне ISLETMEMODU нажмите «{button}» и сохраните либо в одном из режимов отключите вводные выключатели других источников",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "в системе IT ток при втором повреждении для этого источника не рассчитывается, его необходимо проверить вручную",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Введите недостающие данные или режим работы источника, указанного в сообщении; в системах TN-S и TN-C-S для цепей с УЗО эта проверка не зависит от источника",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Неизвестная команда: «{cmd}». Для этого используйте: {list}",
+  "Devre silindi: {no}": "Группа удалена: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z tuşlarına basın.": "Группа {no} удалена. Чтобы отменить, закройте окно и нажмите Ctrl+Z",
+  "Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze рассчитать нельзя, для питающего кабеля щита {pano} отсутствует или недопустимо: {list}",
+  "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze неизвестно; в окне PANEL заполните поле «Ze Ω» или данные «{button}»",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Отключающую способность не удалось проверить: Ik3 неизвестен; в окне PANEL заполните поле «Ik3 kA» или данные «{button}»",
+  "Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Отключающую способность не удалось проверить: в модели сети есть дополнительный источник, но нет данных источника проекта; в окне PANEL нажмите «{button}» и введите мощность трансформатора и uk",
+  "Mod {i}": "Режим {i}"
+}

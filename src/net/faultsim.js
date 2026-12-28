@@ -411,6 +411,9 @@ export function simulateCase(ctx, node, kase, o = {}) {
   }
   const bound = out.cableMissing.length > 0; // akım yalnız üst sınır
   if (bound) out.findings.push(finding('ARIZA.VERI', M, node, kase, t('{v1} ({label}): besleme yolunda eksik veri ({list}) — {v2} yalnız üst sınır; açma süresi, seçicilik ve arızanın temizlenmesi kontrol edilemedi', { v1: netLabel(M, node), label: out.label, list: out.cableMissing.join(', '), v2: fmtA(I) }), { missing: out.cableMissing }));
+  // verisi eksik olduğu için akıma katılamayan kaynak (paralel trafo): gerçek akım daha büyüktür, bulunan akımla "seçici" denmez
+  const lost = kase === 'elle' ? [] : (ctx.sol?.issues || []).filter((i) => i.code === 'sourceData' && T.islandOf.get(i.ids?.[0]) === T.islandOf.get(node)).map((i) => M.nodes.get(i.ids[0])?.name || i.ids[0]);
+  if (lost.length) out.findings.push(finding('ARIZA.VERI', M, node, kase, `${netLabel(M, node)} (${out.label}): ${t('Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır', { list: [...new Set(lost)].join(', ') })}`));
   const nearest = modeled[modeled.length - 1];
   out.nearest = nearest.id;
   const last = out.devices[out.devices.length - 1];
@@ -479,7 +482,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   }
   out.cleared = !E.fed(node);
   out.deenergized = { loads: E.loads, buses: E.buses, kW: E.kW };
-  if (bound) out.selective = null;
+  if (bound || (lost.length && out.selective)) out.selective = null;
   if (out.selective === false) {
     // yalnız en yakın cihaz açsaydı (seçici durum) enerjisiz kalacaklar → seçicilik kaybının ek etkisi
     const S = energize(M, ctx.mode, [nearest.id, ...out.devices.filter((d) => d.feedTrip).map((d) => d.id)], T, { cache: ec });
@@ -544,7 +547,7 @@ function timeline(out, tc) {
   }
   if (tc != null) {
     ev.push({ t: tc, kind: 'clear', text: t('Arıza temizlendi (en geç {v1})', { v1: fmtT(tc) }) });
-    for (const d of out.devices) if (d.model && !d.trips) ev.push({ t: tc, kind: 'reset', sw: d.id, text: t('{label} açmaz{v1} — kapalı kalır', { label: d.label, v1: fin(d.tmin) ? ` (en erken ${fmtT(d.tmin)})` : '' }) });
+    for (const d of out.devices) if (d.model && !d.trips) ev.push({ t: tc, kind: 'reset', sw: d.id, text: t('{label} açmaz{v1} — kapalı kalır', { label: d.label, v1: fin(d.tmin) ? t(' (en erken {v1})', { v1: fmtT(d.tmin) }) : '' }) });
   } else if (out.cleared === false) {
     ev.push({ t: lastTrip, kind: 'fed', text: t('Arıza TEMİZLENMEDİ: {feeds}. besleme yolundan beslenmeye devam ediyor', { feeds: out.feeds }) });
   }

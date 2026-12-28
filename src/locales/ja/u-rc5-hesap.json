@@ -16,7 +16,7 @@
   "Adyabatik bağıntı 0,1 s ≤ t ≤ 5 s için geçerlidir; daha kısa sürede cihazın geçirdiği I²t üretici verisinden alınır. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir, PVC'de 300 mm² üstünde 103 (Cu) / 68 (Al) kullanılır; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.": "断熱式は0.1 s ≤ t ≤ 5 sで有効です。より短い時間では通過エネルギー I²t をメーカーデータから取得します。PVC で 300 mm² を超える場合は k = 103 (Cu) / 68 (Al) です。k値はIEC 60364-4-43による線路導体の値です。保護導体にはIEC 60364-5-54の表のk値を使用してください。tは保護装置の時間-電流特性曲線から読み取ってください。",
   "{rcd} KAK ile sağlanır (yalnız TN-S)": "{rcd}のRCDで達成（TN-Sのみ）",
   "125 A üstü koruma kompakt şalterdir (IEC 60947-2): ani açma Ia = 1,2·Ii, Ii = 10·In kabul edildi": "125 A を超える保護はモールドケース遮断器です（IEC 60947-2）: 瞬時引外し Ia = 1.2·Ii、Ii = 10·In と仮定",
-  "Kısa devre dayanımı denetlenemedi: Ik3 bilinmiyor (Ze değerinden yalnız Ik ≥ {ik} kA) — panoda Ik3 ya da kaynak / trafo verileri girilmeli": "短絡耐量を確認できません: Ik3 が不明です（Ze からは Ik ≥ {ik} kA のみ） — 盤に Ik3 または電源 / 変圧器データを入力してください",
+  "Kısa devre dayanımı kontrol edilemedi: Ik3 bilinmiyor (Ze değerinden yalnız Ik ≥ {ik} kA) — panoda Ik3 ya da kaynak / trafo verileri girilmeli": "短絡耐量を確認できません: Ik3 が不明です（Ze からは Ik ≥ {ik} kA のみ） — 盤に Ik3 または電源 / 変圧器データを入力してください",
   "Kısa devre dayanımı: {v}": "短絡耐量: {v}",
   "(girilmedi: 10·In kabul)": "（未入力: 10·In と仮定）",
   "Ek E ile düzeltilmiş kapasite Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A": "附属書 E による補正後の許容電流 Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A",

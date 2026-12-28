@@ -16,7 +16,7 @@
 //   angle (rad), base {x,y} (çizgi ailesinin geçtiği nokta), offset {x,y} (bir sonraki çizgiye kayma, DÜNYA eksenlerinde),
 //   dashLengths (+ çizgi, − boşluk, 0 nokta). k. çizgi base + k·offset noktasından geçer; kesik desenin evresi bu noktadan başlar.
 import { ACI } from './colors.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI, TAU = Math.PI * 2;
 const normAng = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
@@ -509,7 +509,7 @@ export function patternSegments(rings, lines, { k = 1, minStep = 0, dashed = tru
 // ============================================================ gradyan
 /** AutoCAD gradyan adları (GFNAME 1…9 sırası) */
 export const GRADIENT_NAMES = ['LINEAR', 'CYLINDER', 'INVCYLINDER', 'SPHERICAL', 'INVSPHERICAL', 'HEMISPHERICAL', 'INVHEMISPHERICAL', 'CURVED', 'INVCURVED'];
-export const GRADIENT_LABELS = { LINEAR: t('Doğrusal'), CYLINDER: t('Silindir'), INVCYLINDER: t('Ters silindir'), SPHERICAL: t('Küresel'), INVSPHERICAL: t('Ters küresel'), HEMISPHERICAL: t('Yarım küre'), INVHEMISPHERICAL: t('Ters yarım küre'), CURVED: t('Eğri'), INVCURVED: t('Ters eğri') };
+export const GRADIENT_LABELS = { LINEAR: t('Doğrusal'), CYLINDER: t('Silindir'), INVCYLINDER: t('Ters silindir'), SPHERICAL: t('Küresel'), INVSPHERICAL: t('Ters küresel'), HEMISPHERICAL: t('Yarım küre'), INVHEMISPHERICAL: t('Ters yarım küre'), CURVED: tc('degrade', 'Eğri'), INVCURVED: t('Ters eğri') };
 export function normalizeGradientName(s) {
   const k = String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
   return GRADIENT_NAMES.includes(k) ? k : 'LINEAR';

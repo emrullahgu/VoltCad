@@ -1,0 +1,17 @@
+{
+  "En kötü durum belirlenemedi: {why}": "Le cas le plus défavorable n’a pas pu être déterminé : {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name} : {why} — le cas le plus défavorable ne peut pas être déterminé, aucune étiquette n’est produite",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "Le tableau vide sans circuit ({name}) et son interrupteur général n’ont pas été comptés.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "La tenue aux courts-circuits n’a pas pu être vérifiée : {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → l’appareil ne déclenche pas{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "Les modes d’exploitation proposés pour {name} ont aussi été supprimés : {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "Rien n’a été repris, le projet n’a pas changé.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: sol, conduit, air)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "Le courant de court-circuit maximal n’est qu’une limite inférieure ({buses}) : {why}",
+  "AG (alçak gerilim)": "BT (basse tension)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Aucun mode d’exploitation avec le couplage fermé n’a été calculé : cas le plus défavorable inconnu",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 n’est qu’une limite inférieure (au moins {ik} kA) ; {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Section non modifiée — circuits dont une autre condition (Σ%e, coupure automatique …) n’est pas remplie ou n’a pas pu être vérifiée : {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Section non modifiée — les sections des circuits suffisent ; les conditions du tableau non remplies ou non vérifiables figurent dans le résumé",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "sélectivité partielle : jusqu’à Is = {is} A (Ik ≥ {ik} A) — vérifiez avec le tableau de sélectivité du fabricant"
+}

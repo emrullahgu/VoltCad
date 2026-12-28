@@ -1,7 +1,7 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Не удалось записать в системный буфер обмена; объекты можно вставить только в этом окне",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Не удалось записать в системный буфер обмена; объекты можно вставить только в этом окне",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "Набор слишком велик: его можно вставить только в этом окне",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "one": "{n} объект скопирован в буфер обмена",
     "few": "{n} объекта скопированы в буфер обмена",
     "many": "{n} объектов скопировано в буфер обмена",
@@ -13,7 +13,7 @@
     "many": "Вырезать: {n} объектов",
     "other": "Вырезать: {n} объекта"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "one": "{n} объект вырезан в буфер обмена",
     "few": "{n} объекта вырезаны в буфер обмена",
     "many": "{n} объектов вырезано в буфер обмена",
@@ -27,7 +27,7 @@
   "BLOK OLARAK YAPIŞTIR": "ВСТАВИТЬ КАК БЛОК",
   "ASIL KOORDİNATLARA YAPIŞTIR": "ВСТАВИТЬ С ИСХОДНЫМИ КООРДИНАТАМИ",
   "Metin yapıştır": "Вставить текст",
-  "Pano metni yazı olarak eklendi": "Текст из буфера обмена добавлен как многострочный текст",
+  "Kopyalanan metin yazı olarak eklendi": "Текст из буфера обмена добавлен как многострочный текст",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "one": "{n} объект вставлен как блок «{name}»",
     "few": "{n} объекта вставлены как блок «{name}»",
@@ -40,9 +40,9 @@
     "many": "Вставлено {n} объектов",
     "other": "Вставлено {n} объекта"
   },
-  "Panoda VoltCAD nesnesi yok": "В буфере обмена нет объектов VoltCAD",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "В буфере обмена нет объектов VoltCAD. Сначала выберите объекты и скопируйте их клавишами Ctrl+C.",
   "Ekleme noktasını belirtin": "Укажите точку вставки",
-  "Pano okunuyor…": "Чтение буфера обмена…",
+  "Kopyalama belleği okunuyor…": "Чтение буфера обмена…",
   "Yapıştırılamadı: {msg}": "Не удалось вставить: {msg}",
   "Sürükleyerek taşı": "Перенести перетаскиванием",
   "{n} nesne taşındı": {

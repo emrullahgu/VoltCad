@@ -1,0 +1,16 @@
+{
+  "{gun}.{ay}.{yil} takvimde olmayan bir tarih": "{gun}.{ay}.{yil} 不是日历中存在的日期",
+  "K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0'dan büyük K girin": "K 曲线所有小时均为 0：无法将 {v} kVA 峰值负荷分配到曲线；请至少为一个小时输入大于 0 的 K",
+  "Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı": "眼睛高度（{a} m）必须小于天花板高度（{b} m）",
+  "Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez": "所有灯具都位于眼睛高度（{a} m）或更低：无法校核 UGR",
+  "{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}：部分结果已过期；当前结果未达到要求值（不合格）— 请用 YUZEYHESAP 重新计算：{list}",
+  "Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²": "截面 S = {S} mm² 不可能：直径 {dc} mm 导体的实心面积为 {A} mm²",
+  "R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km": "R20 = {R} Ω/km 不可能：直径 {dc} mm 实心导体的电阻为 {Rmin} Ω/km",
+  "İdeallik çarpanı n geçersiz: Voc değerlendirilmedi": "理想因子 n 无效：未评估 Voc",
+  " — bu sınırı sağlayan tablo kesiti yok: hattı kısaltın, gerilimi yükseltin ya da kesiti elle girin": " — 表中没有截面能满足此限值：请缩短线路、提高电压或手动输入截面",
+  "Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0'dan büyük değer girin": "通道宽度为 0 m 且支架或排之间没有间隙：支架相连，无法应用连续区块限值（{run} m）。请输入大于 0 的通道宽度",
+  "Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var": "通道宽度 0 m：区块之间未留通道，只有支架和排的间距",
+  "{alan}: tam sayı olmalı (girilen \"{v}\")": "{alan}：必须为整数（输入为“{v}”）",
+  "Toplam ve yıllık bedel eksiktir: yalnız bedeli hesaplanabilen dönemleri kapsar.": "总费用和年费用不完整：仅包含能够计算费用的时段。",
+  "{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)": "{line}；无法校核合规性：输入的 θmax = {a} °C 高于所选绝缘的 {b} °C 限值（请用制造商文件核实）"
+}

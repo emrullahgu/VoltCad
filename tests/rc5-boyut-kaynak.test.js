@@ -42,7 +42,7 @@ test('kaynak yok, panoda Ze var: PANO uygun değilse BOYUTLANDIR de uygun değil
   }
 });
 
-test('kaynak bilgisi hiç yok: otomatik kesme ve ısıl dayanım "denetlenemedi", KAK ile de "uygun" değil', () => {
+test('kaynak bilgisi hiç yok: otomatik kesme ve ısıl dayanım "kontrol edilemedi", KAK ile de "uygun" değil', () => {
   for (const devre of [{}, { rcd: true, rcdIdn: 30, rcdType: 'A' }]) {
     const { c, r, p } = kur({ Ze: '', devre });
     assert.equal(p.loopMiss, 'Ze');

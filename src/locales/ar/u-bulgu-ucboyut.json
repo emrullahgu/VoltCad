@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "ليس في مستوٍ أفقي",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "المناطق على ارتفاعات مختلفة: لا تُنفَّذ العملية إلا على مناطق في المستوى نفسه. لم يتغير الرسم.",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "الأسطح المغلقة تتقاطع فيما بينها، وكان الحجم المشترك سيُحسب مرتين",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "المسار يقطع نفسه أو يمر قريبًا جدًا من نفسه، وكان الحجم المشترك سيُحسب مرتين"
+}

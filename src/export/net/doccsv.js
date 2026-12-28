@@ -69,7 +69,8 @@ export const DOC_CSV_SCHEMA = Object.freeze({
 /** Liste anahtarları */
 export const DOC_CSV_KINDS = Object.keys(DOC_CSV_SCHEMA);
 /** Listenin başlık satırı (sütun etiketleri) */
-export const docHeaders = (kind) => (DOC_CSV_SCHEMA[kind]?.columns || []).map((c) => tOut(c[1]));
+const headOf = (c) => (c[0] === 'locked' ? tcOut('şalter', 'Kilitli') : tOut(c[1])); // katmanın ve pencerenin "Kilitli"si başka sözcük ister
+export const docHeaders = (kind) => (DOC_CSV_SCHEMA[kind]?.columns || []).map(headOf);
 
 const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 const kA = (v) => (v == null ? '' : nf(v / 1000, 3));
@@ -82,7 +83,7 @@ export function docCsv(kind, rows, { header = true } = {}) {
   const S = DOC_CSV_SCHEMA[kind];
   if (!S) throw new Error(t('Bilinmeyen belge listesi: {kind}', { kind }));
   const lines = [];
-  if (header) lines.push(csvRow(S.columns.map((c) => tOut(c[1])), csvCellQ));
+  if (header) lines.push(csvRow(S.columns.map(headOf), csvCellQ));
   for (const r of rows || []) lines.push(csvRow(S.columns.map((c) => r[c[0]]), csvCellQ));
   return '﻿' + lines.join('\r\n');
 }

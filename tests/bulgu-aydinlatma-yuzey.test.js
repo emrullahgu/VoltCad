@@ -62,7 +62,7 @@ test('YUZEYHESAP: armatür, yüzey, tip, MF ya da kural değişince rapor eski s
   assert.deepEqual(X.currentResults(d2).map((r) => [r.stale, r.unverified]), k.doc._lightcalc.results.map(() => [undefined, undefined]));
   // parmak izsiz eski kayıt: sessiz geçmez
   delete k.doc._lightcalc.results[0].fp;
-  assert.match(k.rapor().metin, /güncelliği denetlenemedi.*Masa/);
+  assert.match(k.rapor().metin, /güncelliği kontrol edilemedi.*Masa/);
 });
 
 test('GOREVALANI: gerekli Em boşsa yalnız Uo ile "uygun" yazılmaz', () => {
@@ -81,4 +81,16 @@ test('GOREVALANI: gerekli Em boşsa yalnız Uo ile "uygun" yazılmaz', () => {
   }
   const k = kur({ U: 1 }); k.hesap();
   assert.deepEqual(k.rapor().satir, ['UYGUN DEĞİL'], 'Uo sağlanmıyorsa Em bilinmese de uygunsuzdur');
+});
+
+test('YUZEYHESAP: tipi belirsiz armatür sayısıyla kaydedilir; sağlanan sınır "uygun" yazılmaz, aşım kalır', () => {
+  const iki = (x) => { const S = x.project.ext.photometry; S.types.push({ ...S.types[0], id: 'B' }); return x; }; // iki tip: varsayılan tip yok
+  const k = iki(kur({ E: 50, U: 0.1 })); k.hesap(); assert.equal(k.doc._lightcalc.results[0].skipped, undefined);
+  k.doc.addEntities('arm', [{ ...ins(2, 1), name: 'VC_ARMATUR_PANEL' }]); assert.match(k.hesap(), /1 armatür hesaba katılmadı/);
+  const r = k.doc._lightcalc.results[0]; assert.equal(r.skipped, 1); assert.equal(r.ok ?? null, null);
+  assert.deepEqual(k.rapor().satir, ['kontrol edilemedi']); assert.match(k.rapor().metin, /Hesaba katılmayan blok var.*Masa: 1/);
+  const m = currentModel(); assert.equal(m.rooms.find((x) => x.name === 'Masa').ok, null); assert.ok(m.warnings.some((w) => /Hesaba katılmayan blok var.*Masa \(YÜZEYHESAP\): 1/.test(w)));
+  const d2 = new CadDocument(); d2.loadNative(JSON.parse(JSON.stringify(k.doc.toNative())), 'p.vcad'); assert.equal(d2._lightcalc.results[0].skipped, 1);
+  k.hesap('Çizime yaz ve rapora kaydet'); assert.ok([...k.doc.items.values()].some(({ e }) => /kontrol edilemedi: 1 armatür hesaba katılmadı/.test(e.text || '')));
+  const y = iki(kur({ E: 5000, U: 0.1 })); y.doc.addEntities('arm', [{ ...ins(2, 1), name: 'VC_ARMATUR_PANEL' }]); y.hesap(); assert.deepEqual(y.rapor().satir, ['UYGUN DEĞİL']);
 });

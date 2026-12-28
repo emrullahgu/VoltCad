@@ -11,6 +11,8 @@ import { ACI, nearestAci, setLayerColor } from './colors.js';
 import { DEFAULT_STYLE_FONT } from './textltype.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
 import { t } from './i18n.js';
+import { leaderWidthChanges } from './mleader.js';
+import { commitAcross } from './multicommit.js';
 import { lastId } from './selectobj.js';
 import { polySelect } from './selectgeom.js';
 import { commitBlocks } from './block/core.js';
@@ -184,7 +186,7 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
   const put = (o, k, v) => { if (v !== undefined) o[k] = v; };
   put(e, 'layer', S(8));
   const aci = N(62), rgb = N(420);
-  if (rgb !== undefined && !(base && aci !== undefined && aci !== nearestAci('#' + ((base.color ?? 0) & 0xffffff).toString(16).padStart(6, '0')) && base.colorIndex > 256)) { e.colorIndex = 257; e.color = rgb & 0xffffff; delete e._hex; }
+  if (rgb !== undefined) { e.colorIndex = 257; e.color = rgb & 0xffffff; delete e._hex; } // listede 420 varken 62'ye bakılmaz (AutoCAD): ACI vermek için 420 çıkarılır
   else if (aci !== undefined) { if (!(aci >= 0 && aci <= 256)) throw new LispError(t('geçersiz renk: {v}', { v: aci })); e.colorIndex = aci; delete e.color; delete e._hex; }
   put(e, 'lineType', S(6)); put(e, 'lineTypeScale', N(48)); if (N(370) !== undefined) e.lineweight = lwIn(N(370));
   if (N(60) !== undefined) e.isVisible = N(60) !== 1;
@@ -558,8 +560,9 @@ export function installEntityFns(ip) {
       noTables();
       const k = up(name), old = D.textStyles.get(k), n = (code, v) => (get(code) === undefined ? v : toNum(get(code))), s = (code, v) => (get(code) === undefined ? v : str(get(code)));
       const st = { ...(old || { ...DEF_STYLE, bigFont: '', generation: 0, shape: false, vertical: false }), name: old?.name || name, font: s(3, old?.font || DEFAULT_STYLE_FONT), bigFont: s(4, old?.bigFont || ''), fixedHeight: n(40, old?.fixedHeight || 0), widthFactor: n(41, old?.widthFactor || 1) || 1, obliqueAngle: n(50, old?.obliqueAngle || 0) };
-      const set = (v) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); };
-      set(st); D.commit('LISP STYLE', [], { undo: () => set(old), redo: () => set(st) });
+      const ml = leaderWidthChanges(D._model || D, D.textStyles, new Map([[k, st]]));
+      const set = (v, side) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); ml.side(side); };
+      set(st, 'after'); commitAcross(D, ml.per, 'LISP STYLE', { undo: () => set(old, 'before'), redo: () => set(st, 'after') });
       return true;
     }
     return false;

@@ -11,7 +11,7 @@
   "Önek / sonek (DIMPOST, <> = değer)": "接頭表記／接尾表記（DIMPOST、<> = 値）",
   "Eğik çizgi boyu (DIMTSZ, 0 = ok)": "斜線のサイズ（DIMTSZ、0 = 矢印）",
   "Stil adı boş olamaz": "スタイル名は空にできません",
-  "Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)": "この名前は VoltCAD ライター用に予約されています（VOLTCAD、VOLTCAD_n）",
+  "Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.": "この名前は VoltCAD が内部の記録に使用しています（VOLTCAD、VOLTCAD_n）。別の名前を入力してください。",
   "Stil bulunamadı": "スタイルが見つかりません",
   "Standard stili silinemez ve yeniden adlandırılamaz": "Standard スタイルは削除または名前変更できません",
   "Geçerli stil silinemez": "現在のスタイルは削除できません",

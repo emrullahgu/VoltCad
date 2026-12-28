@@ -41,7 +41,7 @@ registerNativeHook({ key: 'dxfpatch', save: () => undefined, load: (doc) => { do
 
 const REASONS = () => ({
   parse: t('kaynak dosya yeniden okunamadı'), version: t('kaynak sürüm R2000 öncesi'), layouts: t('paftalar eklendi, silindi ya da yeniden adlandırıldı'),
-  sections: t('kaynakta gerekli bölümler yok'), error: t('yama sırasında hata'), fresh: t('yazıcı çıktısı okunamadı'),
+  sections: t('kaynakta gerekli bölümler yok'), error: t('yama sırasında hata'), fresh: t('yazılan içerik denetim için okunamadı'),
 });
 
 /** Son yama raporu → kullanıcı iletisi (yoksa null) */
@@ -49,11 +49,11 @@ export function patchMessage(r = lastPatchReport) {
   if (!r) return null;
   if (r.mode === 'fallback') {
     const why = REASONS()[r.reason];
-    return why ? t('DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.', { why }) : null;
+    return why ? t('DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD\'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.', { why }) : null;
   }
   const out = [];
   const n = (r.notWritten || 0) + (r.vpChanged || 0);
-  if (n) out.push(tn('DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).', n, { n, vp: r.vpChanged || 0 }));
+  if (n) out.push(tn('{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.', n, { n, vp: r.vpChanged || 0 }));
   const k = r.tabNotWritten || 0;
   if (k) out.push(tn('DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.', k, { n: k }));
   const s = r.keptSymbols || [];

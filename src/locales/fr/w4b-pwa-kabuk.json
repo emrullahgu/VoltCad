@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "Installation annulée",
   "Yükleme penceresi açılamadı": "Impossible d’ouvrir la fenêtre d’installation",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "Les mises à jour de la version de bureau sont fournies avec le programme d’installation.",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "Impossible de rechercher des mises à jour (vous êtes peut-être hors ligne)",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "Impossible de rechercher des mises à jour (vous êtes peut-être hors ligne)",
   "Yeni sürüm indiriliyor…": "Téléchargement de la nouvelle version…",
   "En son sürümü kullanıyorsunuz": "Vous utilisez la dernière version",
   "Çevrimdışı kullanım…": "Utilisation hors ligne…",

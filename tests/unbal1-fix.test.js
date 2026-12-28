@@ -28,7 +28,7 @@ test('kompanzasyon (YUKAKISI comp): dengesiz akış aynı kondansatörü içerir
   const U = runUnbalanced({ M, lfSettings, compare: true });
   assert.ok(U.converged);
   assert.ok(U.net.loads.some((l) => String(l.id).startsWith('CAP:')), 'kondansatör yükü eklendi');
-  // kaynak reaktif gücü kompanzasyonlu yük akışıyla aynı (kompanzasyonsuzdan ~10 kVAr düşük)
+  // kaynak reaktif gücü kompanzasyonlu yük akışıyla aynı (kompanzasyonsuzdan ~10 kvar düşük)
   assert.ok(Math.abs(U.totals.Qsrc - L.S.totals.Qsrc) < 1e-3, `Qsrc ${U.totals.Qsrc} / ${L.S.totals.Qsrc}`);
   assert.ok(L0.S.totals.Qsrc - U.totals.Qsrc > 8);
   for (const k of ['P:ADP-A', 'P:TP-1']) for (let c = 0; c < 3; c++) assert.ok(Math.abs(U.S.nodes.get(k).mag[c] - L.S.nodes.get(k).mag[c]) < 1e-4, `${k} faz ${c}`);

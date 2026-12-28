@@ -9,7 +9,7 @@
 //   YOKSAYSIFIRLA, RULEIGNORERESET         yok sayma listesini temizler
 import {
   registerCommand, registerAction, registerMenuItem, registerInit, registerCommitHook, registerNativeHook, registerXdataField,
-  registerSysvar, getSysvar, setSysvar, extData, getHost, drawingName, onActiveDoc,
+  registerSysvar, getSysvar, setSysvar, extData, getHost, drawingName, onActiveDoc, registry,
 } from '../ext-api.js';
 import {
   evaluate, createContext, listPacks, getPack, registerPack, unregisterPack, parsePackJson, validatePack, findingsCsv, countFindings,
@@ -20,6 +20,7 @@ import { validUid } from '../uid.js';
 import { dxfUidOptions } from '../uiddxf.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { nothingToCheck, emptyText } from '../verdict.js';
+import { projectSig } from '../tabs/projects.js';
 
 const DEBOUNCE_MS = 600;
 
@@ -239,7 +240,7 @@ export function runCheck({ quiet = false } = {}) {
     const res = evaluate(ctx, evalOptions(H));
     R.findings = res.findings; R.counts = res.counts; R.errors = res.errors; R.stats = res.stats; R.ctx = ctx;
     R.empty = nothingToCheck(modelDoc(H), H.project?.() || null);
-    R.at = new Date(); R.everRun = true; R.stale = false;
+    R.at = new Date(); R.everRun = true; R.stale = false; checkedSig = projSig();
   } catch (err) {
     console.error(err);
     R.errors = [{ pack: null, rule: null, message: String(err?.message || err) }];
@@ -253,8 +254,8 @@ export function runCheck({ quiet = false } = {}) {
 export function findingEnts(f) { return resolveRefs(f, R.ctx); }
 
 /** SEVERITY_TR (src/rules.js) değerlerinin işaretli kopyası: arayüzde t() ile gösterilir */
-const SEV_LABEL = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Denetlenmedi') };
-const SEV_COUNT = { error: N_('{n} hata'), dimfail: N_('{n} boyut yetersiz'), warning: N_('{n} uyarı'), info: N_('{n} bilgi'), unchecked: N_('{n} denetlenmedi') };
+const SEV_LABEL = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Kontrol edilemedi') };
+const SEV_COUNT = { error: N_('{n} hata'), dimfail: N_('{n} boyut yetersiz'), warning: N_('{n} uyarı'), info: N_('{n} bilgi'), unchecked: N_('{n} kontrol edilemedi') };
 const sevLabel = (k) => (SEV_LABEL[k] ? t(SEV_LABEL[k]) : k || '');
 
 export function summaryText(c = R.counts, { stale = true } = {}) {
@@ -297,6 +298,12 @@ export function schedule(ms = liveDelay()) {
 }
 export function cancelSchedule() { clearTimeout(timer); timer = 0; }
 registerCommitHook(() => { schedule(); });
+// Pano projesi çizim işlemi olmadan da değişir (PANO ve hesap pencereleri): kayıtta içerik son denetimdekinden farklıysa bulgular eskidir (src/main.js savePanel)
+let checkedSig = null;
+const projSig = () => { try { const p = getHost()?.project?.(); return projectSig(p?.ext ? { ...p, ext: { ...p.ext, rules: undefined } } : p); } catch { return ''; } }; // ext.rules: yok sayma listesi, denetim girdisi değil
+registry.rulesProject = () => (R.everRun && projSig() !== checkedSig ? schedule() : false);
+/** Proje dışındaki hesap girdisi değişti (src/ext/sweeptray.js) */
+registry.rulesSchedule = () => schedule();
 
 registerInit((H) => {
   const m = H?.modelDoc;

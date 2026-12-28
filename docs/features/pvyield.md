@@ -34,8 +34,8 @@
 ## Benzetim zinciri ve formüller
 Güçler W, enerjiler kWh; Δt adım süresi [h]. Her adımda aşağıdaki aşamalar sırayla uygulanır; **her kayıp kalemi iki ardışık aşamanın enerji farkıdır**.
 
-1. **Işınım:** güneş konumu (`sun.js`), eksik bileşen (Erbs), POA (`totalIrradiance`: izotropik / Hay-Davies / Perez 1990; ayrıntı `pvweather.md`). Ufuk varsa ufuksuz POA ayrıca hesaplanır; fark "Ufuk" kalemidir. Başlangıç enerjisi E₀ = Σ G_POA,ufuksuz·P_STC/1000·Δt.
-2. **Sıra gölgesi (ışınım)** — `rowshade.js` geometrisi (sonsuz uzun sıralar, düz zemin): gölgeli oran f_s = clamp(1 − d·sin αp / (L·sin(αp + β)), 0, 1), profil açısı tan αp = tan αs / cos(γs − γ). N sıralı dizide ilk sıra gölgelenmez: f_s·(N − 1)/N. Direkt ve çevre-güneş bileşeni (1 − f_s) ile çarpılır. Gök yaygınının engellenen payı 2B görüş faktöründen (Hottel çapraz ip yöntemi, burada yeniden türetildi):
+1. **Işınım:** güneş konumu (`sun.js`), eksik bileşen (Erbs), POA (izotropik / Hay-Davies / Perez 1990; ayrıntı `pvweather.md`). Ufuk varsa ufuksuz POA ayrıca hesaplanır; fark "Ufuk" kalemidir. Başlangıç enerjisi E₀ = Σ G_POA,ufuksuz·P_STC/1000·Δt.
+2. **Sıra gölgesi (ışınım)** — <!-- geliştirici -->`rowshade.js` <!-- /geliştirici -->geometrisi (sonsuz uzun sıralar, düz zemin): gölgeli oran f_s = clamp(1 − d·sin αp / (L·sin(αp + β)), 0, 1), profil açısı tan αp = tan αs / cos(γs − γ). N sıralı dizide ilk sıra gölgelenmez: f_s·(N − 1)/N. Direkt ve çevre-güneş bileşeni (1 − f_s) ile çarpılır. Gök yaygınının engellenen payı 2B görüş faktöründen (Hottel çapraz ip yöntemi, burada yeniden türetildi):
    ψ(s) = atan2((L − s)·sin β, d − (L − s)·cos β), engellenen pay(s) = (cos β − cos(ψ + β)) / (1 + cos β), masa derinliği boyunca ortalama (40 nokta). Zemin yansımasının sıra arası engellenmesi yoktur.
 3. **IAM:** direkt + çevre-güneş IAM(θ), kalan gök yaygını IAM_gök, zemin IAM_zemin (ASHRAE / Martin-Ruiz / fizik; `pvweather.md`).
 4. **Kirlenme:** G_eff = G_IAM·(1 − k_kir(ay)).
@@ -50,10 +50,10 @@ Güçler W, enerjiler kWh; Δt adım süresi [h]. Her adımda aşağıdaki aşam
    - **Işınım düzeyi** kalemi = P₀·G_eff/1000 − P(G_eff, 25 °C); **Sıcaklık** kalemi = P(G_eff, 25 °C) − P(G_eff, T_c). PVWatts'ta ışınım düzeyi kaybı 0'dır.
 7. **Sıra gölgesi (elektriksel)**, yalnız "baypas blokları" seçiliyse: eğim yönünde n_b baypas bloğu olan sırada gölgelenen her blok direkt bileşenini tümüyle kaybeder: adım(f) = ⌈f·n_b⌉/n_b; ek kayıp (gölgesiz güce göre) = (N − 1)/N·(adım(f) − f)·b₀, b₀ etkin ışınımın direkt payı (yaklaşık model).
 8. **Modül kalitesi, LID, yaşlanma, uyumsuzluk, diğer DC:** çarpanlar (1 − k). Yaşlanma: (1 − d)^(yıl − 1).
-9. **DC kablo (omik):** kayıp oranı akımın karesiyle orantılı, gerilim sabit kabulüyle k_DC(P) = k_DC,STC·P/P_STC. k_DC,STC, STRING tasarımında GESDC'nin STC işletme akımıyla bulduğu toplam kablo kaybı yüzdesidir (`analyzePvElec().totals.loss_pct`); aksi hâlde elle.
+9. **DC kablo (omik):** kayıp oranı akımın karesiyle orantılı, gerilim sabit kabulüyle k_DC(P) = k_DC,STC·P/P_STC. k_DC,STC, STRING tasarımında GESDC'nin STC işletme akımıyla bulduğu toplam kablo kaybı yüzdesidir; aksi hâlde elle.
 10. **MPPT gerilim penceresi:** MPP gerilimi V_mp·N_s (grup başına) pencere dışındaysa evirici sınır gerilimde çalışır; De Soto'da güç P(V) ile yeniden hesaplanır; PVWatts'ta gerilime bağlı kayıp hesaplanmaz, yalnız saat sayılır (uyarı).
 11. **Evirici** (özdeş eviriciler, evirici başına): başlama eşiği (P < P_eşik → 0), en büyük DC güç (P_dc,max üstü kayıp), verim:
-    - Verim eğrisi: OND / katalog `effCurve` [[P_dc, η]] noktaları arasında doğrusal; gerilime göre birden çok eğri (`effCurves`) varsa V_dc'ye göre doğrusal ara değer; ilk noktanın altında doğrusal kayıp modeli P_kayıp = L₀ + k·P (Schmidt & Sauer kayıp modelinin doğrusal kısmı).
+    - Verim eğrisi: OND / katalog verim noktaları arasında doğrusal; gerilime göre birden çok eğri (`effCurves`) varsa V_dc'ye göre doğrusal ara değer; ilk noktanın altında doğrusal kayıp modeli P_kayıp = L₀ + k·P (Schmidt & Sauer kayıp modelinin doğrusal kısmı).
     - PVWatts (Dobos 2014): ζ = P_dc/P_dc0; η = (η_nom/0,9637)·(−0,0162·ζ − 0,0059/ζ + 0,9858); P_ac ∈ [0, η_nom·P_dc0].
     - Sabit verim: Avrupa verimi (yoksa en yüksek verim).
     AC sınırı (P_ac,max) üstü **kırpma**; üretim yokken **gece tüketimi** (negatif enerji).
@@ -76,12 +76,14 @@ Adım başına: E_öz = min(E_üretim, E_tüketim); ihracat = E_üretim − E_ö
 
 Yük CSV'sinde binlik ayraçlı değerler (`1.234,5`, `1,234.5`) okunur; eğik çizgili tarih sırası iklim CSV'siyle aynı kuralla dosya düzeyinde belirlenir (bkz. `pvweather.md`).
 
-## Veri modeli ve kalıcılık
-`extData('pvyield')` → `.vcad` (pano projesi): `{v:1, source:'design'|'simple', designId, simple:{Pdc_kWp, Pac_kW, gammaPmp_pct, etaNom_pct}, weatherId, planeFrom:'weather'|'layout'|'manual', layoutId, plane, temp, dc, diode:{Rs, Rsh, gamma, Ns, src}|null, inv:{model, etaNom, Pthresh_W, nightLoss_W}, losses:{…, dcFromElec, acFromElec, shadingOn, shadingFromLayout, shading, transformerOn, transformer}, self:{load (packLoad: Wh tamsayı + t0/adım), exportLimit_kW, sampleShape, sampleAnnual_kWh}, lastSummary}`. Saatlik sonuç saklanmaz (her açılışta yeniden hesaplanır); `lastSummary` rapor bölümü ve diğer birimler içindir. DXF'e bir şey yazılmaz (çizim nesnesi üretmez).
+## Veriler ve saklama
+`extData('pvyield')` → `.vcad` (pano projesi): `{v:1, source:'design'|'simple', designId, simple:{Pdc_kWp, Pac_kW, gammaPmp_pct, etaNom_pct}, weatherId, planeFrom:'weather'|'layout'|'manual', layoutId, plane, temp, dc, diode:{Rs, Rsh, gamma, Ns, src}|null, inv:{model, etaNom, Pthresh_W, nightLoss_W}, losses:{…, dcFromElec, acFromElec, shadingOn, shadingFromLayout, shading, transformerOn, transformer}, self:{load (packLoad: Wh tamsayı + t0/adım), exportLimit_kW, sampleShape, sampleAnnual_kWh}, lastSummary}`. Girdiler ve son özet `.vcad` dosyasında saklanır; saatlik sonuç saklanmaz, her açılışta yeniden hesaplanır. DXF'e bir şey yazılmaz (çizim nesnesi üretmez).
 
 **Güncellik:** Sonuçla birlikte girdilerin izi (`fp`) saklanır. Tasarım, yerleşim, iklim, kayıp ya da yük değişirse pencere ve elektrik raporu sonucu BAYAT yazar, PDF / XLSX / CSV yeniden hesaplanana kadar yazılmaz. Çizimdeki yerleşimin modül sayısı STRING tasarımınınkinden farklıysa uyarı verilir (verim tasarımın sayısıyla hesaplanır).
 
-**ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister. Ekonomi / rapor birimleri yıllık üretimi buradan alır.
+MESAJLAR kayıtlı özetin girdileri değişmişse BAYAT, özet eski sürümden kalma ve iz taşımıyorsa "güncelliği kontrol edilemedi" yazar (`GESV.BAYAT`). Pencere yeniden açılınca kayıtlı değer, tarihi ve bu durumla birlikte gösterilir.
+
+<!-- geliştirici -->**ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister.<!-- /geliştirici --> Ekonomi / rapor birimleri yıllık üretimi buradan alır.
 
 ## Rapor
 PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü, kırpma saatleri, en yüksek hücre sıcaklığı) + aylık çubuk grafik, aylık tablo, kayıp şelalesi grafiği ve tablosu, modeller ve kayıp varsayımları (notlar, uyarılar), öz tüketim (aylık), ömür boyu üretim. XLSX: Özet, Aylık, Kayıp şelalesi, Öz tüketim, Saatlik (hesap anı yerel saat, POA, etkin ışınım, hücre sıcaklığı, P_DC, P_AC, P_şebeke, yük). Saatlik CSV `;` ayraçlı, ondalık virgüllü, BOM'lu.
@@ -98,7 +100,7 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 ## Varsayımlar ve sınırlar
 - Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir.
 - Spektral düzeltme, kar, bifasiyal arka yüz kazancı, modül sıcaklığının ısıl ataleti ve rüzgâr yüksekliği düzeltmesi yoktur. Rüzgâr hızı iklim dosyasındaki değerdir (genellikle 10 m); katsayılar bu kabulle seçilmelidir.
-- Sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları, eğimli arazi ve 3B yakın gölge yok — 3B yakın gölge Dalga 4'te ortak BVH işçisiyle). Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
+- Sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları, eğimli arazi ve 3B yakın gölge yok). Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
 - PVsyst'in tek diyot modelindeki ışınıma bağlı R_sh üstel modeli ve μγ kullanılmaz; PAN değerleri De Soto çeviri bağıntılarıyla işlenir (sonuç PVsyst'ten biraz farklı olabilir).
 - DC / AC kablo kaybı gerilim sabit kabulüyle güçle doğrusal ölçeklenir; DC kablo kaybı tüm dizi için tek orandır.
 - Evirici verim eğrisinin ilk noktası altındaki davranış doğrusal kayıp modeliyle tahmin edilir; sıcaklığa bağlı evirici güç düşümü (derating) yoktur.
@@ -108,5 +110,10 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Girdiler (sistem, düzlem, modeller, kayıplar, iklim, ufuk, yük) hesaptan sonra değişirse sonuç "BAYAT" yazılır, PDF / XLSX / CSV verilmez ve elektrik raporunda söylenir.
 - γ eksi ve büyüklüğü 0,0005–0,02 1/K arasında, kayıplar %0–100 arasında olmalıdır (yalnız modül kalitesi −%5'e kadar eksi olabilir); değilse hesap yapılmaz.
 - Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.
+- GESDC'den alınan DC ya da AC kablo kaybı bilinmiyorsa (ör. kablo boyu girilmemiş) sonuç "eksik veri" olur; tamamlamak için boyu GESDC'de girin ya da kutuyu kaldırıp kaybı elle yazın.
+- Seçili yerleşim silinmişse başka yerleşim kullanılmaz, yeniden seçim istenir. Sırası olmayan yerleşimden sıra gölgesi alınmaz.
+- Düzlem GES yerleşiminden istenmiş ama yerleşim yoksa ya da eğimi / azimutu boşsa sonuç "eksik veri" olur: yerleşimi tamamlayın ya da düzlemi elle girin.
+- GESDC'de alüminyum ya da 60 °C kauçuk AC kablo seçiliyse AC kablo kaybı bilinmez: kaybı elle yazın.
+- Çizimdeki modül sayısı çizimden sayılır (metrajdakiyle aynı).
 - Seçili STRING tasarımı silinmişse başka tasarımın verimi verilmez, hata yazılır. Yerleşim seçilmemişse tasarıma bağlı yerleşim kullanılır.
 

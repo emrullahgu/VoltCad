@@ -15,7 +15,7 @@ import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
 import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
-import { sayi } from '../karar.js';
+import { sayi, alanDenetimi } from '../karar.js';
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
 import { runSource, runFingerprint, runInstances, checkRun, runNotes } from '../light/runfp.js';
@@ -238,9 +238,9 @@ export function lightSrc(P, ids, ring, ringUid = null, doc = getHost().doc) {
   const src = runSource({ ents, ring, ringUid, params: P, toM: C.toM });
   return { ...src, fp: runFingerprint(src, C) };
 }
-/** Kaynak bayat mı: '' (güncel ya da kaynağı saklanmamış eski kayıt) | neden. tr: tOut (rapor) ya da t (pencere) */
-export function lightStale(src, doc = getHost()?.modelDoc || getHost()?.doc, tr = tOut) {
-  return src?.fp && doc?.items ? checkRun({ src, fp: src.fp }, () => runCtx(store(), doc), tr).stale || '' : '';
+/** Kaynak bayat mı: '' (güncel ya da kaynağı saklanmamış eski kayıt) | neden. tr: tOut (rapor) ya da t (pencere); areaOnly: armatürlerin ışık verisine bakılmaz */
+export function lightStale(src, doc = getHost()?.modelDoc || getHost()?.doc, tr = tOut, areaOnly = false) {
+  return src?.fp && doc?.items ? checkRun({ src, fp: src.fp, areaOnly }, () => runCtx(store(), doc), tr).stale || '' : '';
 }
 /** Kaynaktaki armatürlerin şimdiki örnekleri (LPD gücü için) */
 export const lightSrcNow = (src, doc = getHost()?.modelDoc || getHost()?.doc) => runInstances(src, runCtx(store(), doc));
@@ -314,6 +314,8 @@ function compute(P, ring, ids) {
   let lums = lumsOf(ents, blocks, +P.c0 || 0);
   if (!lums.length) throw new Error(t('Seçilen armatürler çizimde bulunamadı'));
   const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 m (döşeme) sayılmaz
+  const bad = alanDenetimi([[P.c0, t('C0 açı ofseti [°] (tüm armatürler)'), -3600, 3600], [P.Hm, t('Genel montaj yüksekliği (döşemeden) [m] — proje kabulü'), -100, 1000, { bos: true }], [P.wp, t('Çalışma düzlemi yüksekliği [m] — proje kabulü'), -100, 1000, { bos: true }], ...(P.measure && P.measure !== 'Eh' ? [[P.az, t('Ev / Esz yüz yönü [°] (UCS X ekseninden, saat yönü tersine)'), -3600, 3600]] : [])]);
+  if (bad.length) throw new Error(bad.join('; '));
   if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
@@ -398,7 +400,7 @@ function openDialog() {
         last = compute(P, ring, ids);
         last.src = lightSrc(P, ids, ring, ringUid);
         const r = last.res, m = last.opts.m;
-        publishLightResult({ source: 'FOTOMETRI', name: P.name, field: r.field, stats: r, toM: last.opts.toM, wp: last.opts.wp, ua: last.ua, measure: P.measure || 'Eh', MF: +P.MF, ring: last.opts.ring, spacing: last.opts.spacing, scene: last.opts.scene, instances: last.R.instances, mSpec: m, src: last.src });
+        publishLightResult({ source: 'FOTOMETRI', name: P.name, field: r.field, stats: r, toM: last.opts.toM, wp: last.opts.wp, ua: last.ua, measure: P.measure || 'Eh', MF: +P.MF, ring: last.opts.ring, spacing: last.opts.spacing, scene: last.opts.scene, instances: last.R.instances, skipped: last.skipped, mSpec: m, src: last.src });
         out.replaceChildren(
           h('div', {}, t('{n} armatür ({v}) · {n2} nokta ({v2} × {v3} m) · alan {areaM2} m²', { n: last.R.instances.length, v: last.used.map((u) => `${u.id} ×${u.n}`).join(', '), n2: r.n, v2: fmt(r.field.sx * last.opts.toM, 3), v3: fmt(r.field.sy * last.opts.toM, 3), areaM2: fmt(r.areaM2, 2) })),
           h('div', {}, t('Montaj Z = {zMin} m · çalışma düzlemi {v} m · MF = {v2} · ölçü {v3}', { zMin: fmtRange(last.zMin, last.zMax, fmt), v: fmt(+P.wp, 3), v2: fmt(+P.MF, 3), v3: MEASURE_LABELS[P.measure] || m.label })),
@@ -449,7 +451,7 @@ function openDialog() {
       const single = last.used.length === 1 ? last.used[0] : null;
       const hU = Math.abs(last.zMax - last.zMin) < 1e-9 ? last.zMin - +P.wp : null;
       const run = {
-        name: P.name || tOut('Alan'), date: todayIso(),
+        name: P.name || tOut('Alan'), date: todayIso(), ...(last.skipped ? { skipped: last.skipped } : {}),
         file: last.used.map((u) => u.file).join(', '), lum: last.used.map((u) => `${last.used.length > 1 ? `${u.id}: ` : ''}${u.name || '—'}${last.used.length > 1 ? ` ×${u.n}` : ''}`).join('; '),
         format: [...new Set(last.R.instances.map((i) => i.type.ph.format))].join('/'),
         phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, getOutLang() === getLang() ? fmt : (v, d) => fmtNumOut(v, d, { group: true })) /* rapora çıktı diliyle yazılır */,
@@ -568,6 +570,10 @@ function renderCalc() {
     try {
       const hh = +c.h, MF = +c.MF, dx = +c.dx || 0, dy = +c.dy || 0, D = Math.PI / 180;
       if (!(hh > 0)) throw new Error(t('h > 0 olmalı'));
+      // boş kaydırma / eğim 0 sayılırsa nokta armatürün altına düşer ve E olduğundan büyük çıkar
+      const bad = alanDenetimi([[c.h, t('h [m] armatür–hesap noktası'), 0, 1000], [c.dx, t('dx [m] (C0 yönü)'), -1e4, 1e4], [c.dy, t('dy [m] (C90 yönü)'), -1e4, 1e4], [c.tilt, t('Eğim [°] (C0 yönüne)'), -360, 360], [c.roll, t('Yanal eğim [°] (C90 yönüne)'), -360, 360], [c.az, t('Ev / Esz yüz yönü [°]'), -3600, 3600],
+        ...(c.src === 'file' ? [[c.phi, t('Φ [lm] (boş: tip)'), 0, 1e8, { acik: true, bos: true }]] : [[c.I, t('I [cd] (elle)'), 0, 1e8]])]);
+      if (bad.length) throw new Error(bad.join('; '));
       if (!(MF > 0 && MF <= 1)) throw new Error(t('0 < MF ≤ 1 olmalı'));
       let type, src;
       if (c.src === 'file') {
@@ -620,7 +626,7 @@ registerReportSection((D, ctx) => {
   if (!runs.length) return;
   const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Fotometrik hesap — noktasal aydınlık düzeyi (doğrudan bileşen)'), 2);
-  D.para(tOut('Bağıntı: E = MF · Σ k_i · I_i(C_i, γ_i) · cos ε_i / d_i²  (nokta kaynak; ters kare ve kosinüs kanunları, 3B armatür konumu ve duruşu). Yatay çalışma düzleminde eğimsiz armatürde E = I · cos³γ / h². I(C, γ): armatürün EULUMDAT / IES LM-63 ışık dağılımından C ve γ açılarında çift doğrusal enterpolasyonla, simetri açılımıyla; k: akı ölçeği, lamba seti ve TILT çarpanı; h: armatür ışık merkezi ile çalışma düzlemi arası düşey mesafe. Ez, Esz, Ehs ölçülerinde silindirik / yarı silindirik / yarı küresel bağıntılar kullanılır (bkz. illum.md). Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort (TS EN 12464-1 tanımı). Izgara noktaları hücre merkezleridir.'), 9);
+  D.para(tOut('Bağıntı: E = MF · Σ k_i · I_i(C_i, γ_i) · cos ε_i / d_i²  (nokta kaynak; ters kare ve kosinüs kanunları, 3B armatür konumu ve duruşu). Yatay çalışma düzleminde eğimsiz armatürde E = I · cos³γ / h². I(C, γ): armatürün EULUMDAT / IES LM-63 ışık dağılımından C ve γ açılarında çift doğrusal enterpolasyonla, simetri açılımıyla; k: akı ölçeği, lamba seti ve TILT çarpanı; h: armatür ışık merkezi ile çalışma düzlemi arası düşey mesafe. Ez, Esz, Ehs ölçülerinde silindirik / yarı silindirik / yarı küresel bağıntılar kullanılır. Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort (TS EN 12464-1 tanımı). Izgara noktaları hücre merkezleridir.'), 9);
   D.table([{ t: tOut('Alan'), w: 14 }, { t: tOut('Armatür (dosya)'), w: 24 }, { t: tOut('Adet'), w: 6, align: 'right' }, { t: 'Φ lm', w: 8, align: 'right' }, { t: 'h m', w: 7, align: 'right' }, { t: 'MF', w: 6, align: 'right' },
     { t: tOut('Izgara m'), w: 11, align: 'right' }, { t: tOut('Nokta'), w: 7, align: 'right' }, { t: tOut('Emin lx'), w: 9, align: 'right' }, { t: tOut('Eort lx'), w: 9, align: 'right' }, { t: tOut('Emax lx'), w: 9, align: 'right' }, { t: 'U0', w: 6, align: 'right' }],
   runs.map((r) => [`${r.name}${r.measure && r.measure !== 'Eh' ? ` (${r.measure})` : ''}`, `${r.lum || '—'} (${r.file})`, f(r.nLum, 0), r.phi ? f(r.phi, 0) : (r.types?.length > 1 ? tOut('çeşitli') : tOut('mutlak')), r.hText || f(r.h, 2), f(r.MF, 2), `${f(r.sx, 2)}×${f(r.sy, 2)}`, f(r.n, 0), f(r.Emin, 1), f(r.Eavg, 1), f(r.Emax, 1), f(r.U0, 2)]), { pt: 7.5 });

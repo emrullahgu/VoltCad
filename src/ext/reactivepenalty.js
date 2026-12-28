@@ -5,12 +5,13 @@
 // Fatura verisi ve tablo projeye yazılır (project.ext.reactive): REAKTIFCEZA inceleme modunda yasaktır. Hiçbir veri cihazdan çıkmaz.
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerPackPart, getHost, extData } from '../ext-api.js';
 import {
-  analyzeReactive, buildReactivePdf, reactiveCsv, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
+  analyzeReactive, reactiveVerdict, buildReactivePdf, reactiveCsv, PARTIAL_COST, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
   limitsOf, DEFAULT_TABLE, SIZING_DEFAULTS, BILLING, BILLING_LABEL, ADVICE_TEXT,
 } from '../reactivepenalty.js';
 import { openCompensation } from '../ui/calc-panel.js';
 import { t, tOut, fmtNum, numLocale } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
+import { kararMetni } from '../karar.js';
 
 const KEY = 'reactive';
 const H = () => getHost();
@@ -95,7 +96,7 @@ function openDialog() {
           h('label', {}, t('Abone grubu')), grpSel,
           h('label', {}, t('Sınır endüktif / kapasitif [%]')), h('div', { class: 'row' }, numIn(limitsOf(tb, g), 'ind', { step: '0.5' }), numIn(limitsOf(tb, g), 'cap', { step: '0.5' })),
           h('label', {}, t('Bedellendirme')), bill,
-          h('label', { title: t('Faturadaki reaktif enerji birim fiyatı (fatura satırında ayrıca girilirse o kullanılır)') }, t('Birim fiyat endüktif / kapasitif [{cur}/kVArh]', { cur: st.meta.currency || 'TL' })),
+          h('label', { title: t('Faturadaki reaktif enerji birim fiyatı (fatura satırında ayrıca girilirse o kullanılır)') }, t('Birim fiyat endüktif / kapasitif [{cur}/kvarh]', { cur: st.meta.currency || 'TL' })),
           h('div', { class: 'row' }, numIn(g, 'priceInd', { placeholder: t('faturadan') }), numIn(g, 'priceCap', { placeholder: t('faturadan') }))),
         h('label', { class: 'chk' }, ver, t('Sınırları ve fiyatları yürürlükteki düzenleme ve faturayla doğruladım')),
         h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
@@ -104,7 +105,7 @@ function openDialog() {
           h('button', { class: 'btn small', type: 'button', onclick: () => { st.table = normalizeTable(DEFAULT_TABLE); st.group = st.table.groups[0].key; renderTable(); upd(); } }, t('Varsayılana dön'))));
     };
     // ---- fatura dönemleri ----
-    const COLS = [['period', t('Dönem'), 'text'], ['Wa', t('Aktif kWh')], ['Wri', t('Endüktif kVArh')], ['Wrc', t('Kapasitif kVArh')], ['priceInd', t('End. fiyat')], ['priceCap', t('Kap. fiyat')], ['hours', t('Saat')], ['peakKw', t('Demant kW')]];
+    const COLS = [['period', t('Dönem'), 'text'], ['Wa', t('Aktif kWh')], ['Wri', t('Endüktif kvarh')], ['Wrc', t('Kapasitif kvarh')], ['priceInd', t('End. fiyat')], ['priceCap', t('Kap. fiyat')], ['hours', t('Saat')], ['peakKw', t('Demant kW')]];
     const renderGrid = () => {
       const head = h('tr', {}, ...COLS.map(([, l]) => h('th', {}, l)), h('th', {}, ''));
       const body = st.rows.map((r, i) => h('tr', {},
@@ -122,7 +123,7 @@ function openDialog() {
     const pasteBox = h('div');
     const closePaste = () => pasteBox.replaceChildren();
     const openPaste = () => {
-      const ta = h('textarea', { rows: 8, style: 'width:100%;font-family:ui-monospace,monospace', placeholder: t('Dönem;Aktif kWh;Endüktif kVArh;Kapasitif kVArh[;End. fiyat;Kap. fiyat;Saat;Demant kW]') });
+      const ta = h('textarea', { rows: 8, style: 'width:100%;font-family:ui-monospace,monospace', placeholder: t('Dönem;Aktif kWh;Endüktif kvarh;Kapasitif kvarh[;End. fiyat;Kap. fiyat;Saat;Demant kW]') });
       const go = (replace) => {
         const p = parseInvoiceText(ta.value);
         if (!p.rows.length) { msg(t('Okunabilir satır yok'), true); return; }
@@ -150,31 +151,32 @@ function openDialog() {
         h('label', { title: t('Fatura satırında saat yoksa kullanılır; ortalama güç = aktif enerji / saat') }, t('Dönem çalışma saati')), numIn(S, 'hoursPerPeriod', { step: '1' }),
         h('label', { title: t('Demant girilmemişse ortalama güç bu katsayıyla büyütülür (yük değişkenliği)') }, t('Ortalama güç payı (×)')), numIn(S, 'margin', { step: '0.05' }),
         h('label', {}, t('Kademe sayısı / deseni')), h('div', { class: 'row' }, numIn(S, 'steps', { step: '1', min: '1' }), pat),
-        h('label', {}, t('Birim adım yuvarlama [kVAr]')), numIn(S, 'round', { step: '0.5' }),
-        h('label', {}, t('Yatırım birim maliyeti [{cur}/kVAr] (geri ödeme için)', { cur: st.meta.currency || 'TL' })), numIn(S, 'costPerKvar', { step: '10' })));
+        h('label', {}, t('Birim adım yuvarlama [kvar]')), numIn(S, 'round', { step: '0.5' }),
+        h('label', {}, t('Yatırım birim maliyeti [{cur}/kvar] (geri ödeme için)', { cur: st.meta.currency || 'TL' })), numIn(S, 'costPerKvar', { step: '10' })));
     // ---- sonuç ----
     function upd() {
       const A = analyzeReactive({ rows: st.rows, table: st.table, group: st.group, sizing: st.sizing });
       last = A;
-      const T = A.totals;
-      const out = [];
+      const T = A.totals, girdi = A.girdi(t), verdict = reactiveVerdict(A), okc = (r, lim) => (r == null ? '' : r <= lim ? 'ok' : 'bad');
+      const out = girdi.map((m) => h('div', { style: 'color:var(--unchecked)' }, `${kararMetni(null)}: ${m}`));
       if (T.n) {
-        out.push(h('div', {}, h('b', {}, T.exInd || T.exCap ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : t('Sınır aşılmadı'))));
-        if (!T.penaltyComplete) out.push(h('div', { class: 'bad' }, t('{n} dönemde birim fiyat yok: tutar eksik', { n: T.missingPricePeriods })));
-        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: T.ri <= A.limits.ind ? 'ok' : 'bad' }, `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: T.rc <= A.limits.cap ? 'ok' : 'bad' }, `%${nf(T.rc)}`)));
-        out.push(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Dönem'), t('End. %'), t('Kap. %'), t('Bedellenen kVArh'), t('Bedel')].map((x) => h('th', {}, x)))),
+        out.push(h('div', {}, h('b', {}, verdict === 'over' ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : verdict === 'ok' ? t('Sınır aşılmadı') : T.missingReadings ? t('Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.', { n: T.missingReadings }) : kararMetni(null))));
+        if (verdict === 'over' && !T.penaltyComplete) out.push(h('div', { class: 'bad' }, t(PARTIAL_COST)));
+        if (T.missingPricePeriods) out.push(h('div', { class: 'bad' }, t('{n} dönemde birim fiyat yok: tutar eksik', { n: T.missingPricePeriods })));
+        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: okc(T.ri, A.limits.ind) }, T.ri == null ? '—' : `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: okc(T.rc, A.limits.cap) }, T.rc == null ? '—' : `%${nf(T.rc)}`)));
+        out.push(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Dönem'), t('End. %'), t('Kap. %'), t('Bedellenen kvarh'), t('Bedel')].map((x) => h('th', {}, x)))),
           h('tbody', {}, ...A.periods.map((p) => h('tr', {}, h('td', {}, p.period),
-            h('td', { class: 'n ' + (p.exInd ? 'bad' : 'ok') }, p.valid ? nf(p.ri) : '—'), h('td', { class: 'n ' + (p.exCap ? 'bad' : 'ok') }, p.valid ? nf(p.rc) : '—'),
-            h('td', { class: 'n' }, nf(p.billInd + p.billCap, 0)), h('td', { class: 'n' }, p.valid ? (p.cost == null ? '?' : money(p.cost)) : '—'))))));
+            h('td', { class: 'n ' + (p.exInd ? 'bad' : p.ri == null ? '' : 'ok') }, p.valid ? nf(p.ri) : '—'), h('td', { class: 'n ' + (p.exCap ? 'bad' : p.rc == null ? '' : 'ok') }, p.valid ? nf(p.rc) : '—'),
+            h('td', { class: 'n' }, nf(p.billInd + p.billCap, 0)), h('td', { class: 'n' }, p.valid ? (p.cost == null || (p.missingReading && !p.cost) ? '?' : money(p.cost)) : '—'))))));
       }
       out.push(h('ul', { style: 'margin:4px 0 4px 18px;padding:0' }, ...A.advice.map((k) => h('li', {}, t(ADVICE_TEXT[k])))));
       if (A.ind) {
         const I = A.ind;
-        out.push(h('div', {}, t('Önerilen kompanzasyon: Qc ≈ {q} kVAr ({period}; P = {p} kW{src}, cos φ {c1} → {c2})', { q: nf(I.Qc, 1), period: I.period, p: nf(I.P, 1), src: I.fromPeak ? t(', demant') : t(', ortalama × pay'), c1: nf(I.c1, 3), c2: nf(I.c2, 3) })),
-          h('div', {}, t('Kademe planı: {steps} = {total} kVAr', { steps: I.plan.steps.map((q) => nf(q, 1)).join(' + '), total: nf(I.plan.total, 1) })),
+        out.push(h('div', {}, t('Önerilen kompanzasyon: Qc ≈ {q} kvar ({period}; P = {p} kW{src}, cos φ {c1} → {c2})', { q: nf(I.Qc, 1), period: I.period, p: nf(I.P, 1), src: I.fromPeak ? t(', demant') : t(', ortalama × pay'), c1: nf(I.c1, 3), c2: nf(I.c2, 3) })),
+          h('div', {}, t('Kademe planı: {steps} = {total} kvar', { steps: I.plan.steps.map((q) => nf(q, 1)).join(' + '), total: nf(I.plan.total, 1) })),
           I.invest != null ? h('div', {}, t('Tahmini yatırım {inv}; geri ödeme ≈ {m} ay', { inv: money(I.invest), m: I.paybackMonths != null ? nf(I.paybackMonths, 1) : '—' })) : null);
       }
-      if (A.cap) out.push(h('div', { class: 'bad' }, t('Kapasitif aşım ({list}): düşük yükte ortalama ≈ {q} kVAr fazla kapasitif güç', { list: A.cap.periods.join(', '), q: nf(A.cap.QLavg, 1) })));
+      if (A.cap) out.push(h('div', { class: 'bad' }, t('Kapasitif aşım ({list}): düşük yükte ortalama ≈ {q} kvar fazla kapasitif güç', { list: A.cap.periods.join(', '), q: nf(A.cap.QLavg, 1) })));
       res.replaceChildren(...out.filter(Boolean));
       if (ready) persist(); // açılışta projeyi değiştirilmiş saymaz
     }

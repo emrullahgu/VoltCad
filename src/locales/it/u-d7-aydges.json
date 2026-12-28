@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "Vecchi apparecchi da rimuovere: {n}, insieme al testo di riepilogo. Se si mantengono entrambi, il computo e la potenza del circuito li contano tutti e due.",
+  " — kaldırılan eski armatür: {n}": " — vecchi apparecchi rimossi: {n}",
+  "Silinmeyecekler: {list}": "Non verranno eliminati: {list}",
+  "Bu odada önceki AYD yerleşimi var": "In questo locale esiste già una disposizione AYD",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: gli elementi mantenuti della disposizione precedente sono conteggiati nel computo insieme ai nuovi: {list}",
+  "devreye atanmış: {v}": "assegnato al circuito: {v}",
+  "tipi değiştirilmiş": "tipo modificato",
+  "yeri değiştirilmiş": "spostato",
+  "verisi değiştirilmiş": "dati modificati",
+  "değişip değişmediği bilinmiyor": "non è noto se sia stato modificato",
+  "özet yazısı": "testo di riepilogo",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "Lunghezza del cavo CA non inserita: la sezione automatica di {S} mm² è stata scelta solo in base alla corrente",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "Sezione CA di {S} mm² scelta in base alla corrente: nemmeno {max} mm² rispetta il limite di caduta di tensione del {lim}%",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "Sezione CA di {S} mm²: determinata dalla caduta di tensione (per la corrente basterebbero {Si} mm², ΔU {vd}% > {lim}%)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "Sezione CA di {S} mm²: determinata dalla corrente (anche il limite di caduta di tensione è rispettato)"
+}

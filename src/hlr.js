@@ -101,7 +101,8 @@ export function candidateEdges(V, { featureAngle = 30, tol = 0 } = {}) {
         const s1 = ex * (C1[1] - A[1]) - ey * (C1[0] - A[0]), s2 = ex * (C2[1] - A[1]) - ey * (C2[0] - A[0]);
         const L2 = ex * ex + ey * ey;
         const lim = 1e-12 * L2 * Math.max(1, Math.hypot(C1[0] - A[0], C1[1] - A[1]), Math.hypot(C2[0] - A[0], C2[1] - A[1]));
-        if (L2 > 0 && s1 * s2 > 0 && Math.abs(s1) > lim && Math.abs(s2) > lim) kind = 'silhouette';
+        const f1 = Math.abs(s1) > lim, f2 = Math.abs(s2) > lim; // f: yüz görüşe paralel değil; biri paralelse kenar o yüzün izidir
+        if (L2 > 0 && (f1 && f2 ? s1 * s2 > 0 : f1 || f2)) kind = 'silhouette';
       }
     }
     if (!kind) continue;

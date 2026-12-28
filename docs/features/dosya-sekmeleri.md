@@ -55,7 +55,7 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 - Bir çizim, başka sekmede açık olan dosyanın üzerine kaydedilmez. Kayıt penceresinde (masaüstü ve tarayıcı) seçilen dosya için de geçerlidir.
 - Palette ya da şeritte yazılmakta olan değer geçişten önce kendi çizimine işlenir; kapatırken komut iptal edilir, sonra sorulur.
 - Bir soru açıkken gelen dosya, pencere kapanana dek bekler; sorunun ait olduğu çizim değişmez.
-- Kapanışta "Kaydetme" denen çizim yeniden sorulmaz ve kurtarma kaydı silinir; pencere kapanmazsa ya da çizim değişirse yine sorulur.
+- Kapanışta "Hayır, kaydetme" denen çizim yeniden sorulmaz ve kurtarma kaydı silinir; pencere kapanmazsa ya da çizim değişirse yine sorulur.
 - Yalnız ekrandaki çizim kaydedilmemişse soru işletim sistemi penceresinde sorulur. Orada "Kaydetmeden çık" (macOS: "Kaydetmeden kapat") da o çizimin kurtarma kaydını siler; yeni açılışta sunulmaz. İptal, çökme ve birden çok kaydedilmemiş çizimde yanıtsız kalan soru kayıtlara dokunmaz.
 - `.vcad` çiziminde ve hiç kaydedilmemiş yeni çizimde pano projesi değişince çizim kaydedilmemiş sayılır: pano listesi, kaynak / trafo, rapor kapağı ve ek hesap ayarları. Yalnız pencere açmak, etkin panoyu değiştirmek ya da hesap penceresinin kendiliğinden oluşturduğu başlangıç ayarları sayılmaz. Ctrl+S'te, SAVEALL'da ve kapatırken önce `.vcad` önerilir.
 - Çizim açmadan girilen panolar başka yerde saklanmaz. Bunların ardından bir dosya açılırsa panolar önce yeni bir çizim sekmesine alınır, dosya ayrı sekmede açılır.
@@ -68,7 +68,7 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 Bir eklenti çizime bağlı veriyi modül değişkeninde tutuyorsa sekme değişince başka çizime sızar. Sırayla:
 
 1. Veriyi belge nesnesinde ya da `WeakMap(doc)` içinde tutun. Ek iş gerekmez.
-2. Olmuyorsa `registerDocState({ key, save(doc), restore(doc, durum | undefined), forget? })` ekleyin. `restore` tanımsız durumda sıfırlamalıdır.
+2. <!-- geliştirici -->Olmuyorsa `registerDocState({ key, save(doc), restore(doc, durum | undefined), forget? })` ekleyin.<!-- /geliştirici --> `restore` tanımsız durumda sıfırlamalıdır.
 3. Belge olaylarını `modelDoc.on` yerine `onActiveDoc(fn)` ile dinleyin; geçişte `('load', { switch: true }, doc)` gelir.
 4. Belgeye geç yazan eşzamansız işi `holdTabs(söz)` ile bildirin ya da sonunda `H.modelDoc === doc` olduğunu denetleyin.
 

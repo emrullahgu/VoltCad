@@ -752,7 +752,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Bu oturumda hep izin ver'), () => { resolve('session'); close(); }),
           btn(t('Kaydet'), () => { resolve('once'); close(); }),
-          safeBtn(t('Kaydetme'), () => { resolve('no'); close(); })));
+          safeBtn(t('Hayır, kaydetme'), () => { resolve('no'); close(); })));
     }));
     if (r === 'session') { saveGate.allowSession(); return true; }
     return r === 'once';

@@ -6,6 +6,8 @@ import { CadDocument } from '../src/document.js';
 import { addFile } from '../src/light/phfile.js';
 import '../src/ext/photometry.js';
 import '../src/ext/ugr.js';
+import { freshLpd } from '../src/ext/lightenergy.js';
+import { lpdCheck } from '../src/light/energy.js';
 import { _internal as LC } from '../src/ext/lightcalc.js';
 import * as EM from '../src/ext/emergency.js';
 import { currentModel, _internal as LR } from '../src/ext/lightreport.js';
@@ -72,7 +74,7 @@ test('AYDRAPOR: FOTOMETRİ koşusu armatür, alan, tip ya da yeni armatürle bay
   delete k.project.ext.photometry.runs[0].fp;
   const m = currentModel();
   assert.equal(m.rooms[0].ok, true);
-  assert.ok(m.warnings.some((w) => /güncelliği denetlenemedi.*Ofis \(FOTOMETRİ\)/.test(w)), String(m.warnings));
+  assert.ok(m.warnings.some((w) => /güncelliği kontrol edilemedi.*Ofis \(FOTOMETRİ\)/.test(w)), String(m.warnings));
 });
 
 test('AYDRAPOR: UGR koşusu bayatsa UGR ölçütü ve mahal "uygun" sayılmaz', () => {
@@ -113,4 +115,23 @@ test('Acil aydınlatma raporu silinen armatürle eski sonucu yazmaz', () => {
   // denetlenen her şey silinince bölüm sessizce düşmez, her rapor alışta bayat yazılır
   k.doc.deleteIds('sil', [...k.doc.order]);
   for (let i = 0; i < 2; i++) assert.match(k.rapor(), /BAYAT sonuç.*ACIL/);
+});
+
+test('Tipi çözülemeyen armatürle bulunan sonuç rapora "uygun" yazılmaz; hesaba katılmayan sayısıyla yazılır', () => {
+  const k = kur(); k.S.types.push({ ...k.S.types[0], id: 'B' }); // iki tip: varsayılan tip yok
+  const [yeni] = k.doc.addEntities('arm', [ins(2, 0.8, 'ARM2')]);
+  LR.store().rooms.Ofis = { Em: 50, Uo: 0.1, UGRL: 60 };
+  k.foto(); k.ugr();
+  assert.equal(k.mahal().ok, true, JSON.stringify(k.mahal().checks));
+  const lpd = () => lpdCheck(freshLpd().find((r) => r.name === 'Ofis'), { lpd_max: 1e6 });
+  k.lum.push(yeni); k.ugr();
+  assert.equal(k.project.ext.ugr.runs[0].skipped, 1);
+  let r = k.mahal(); assert.deepEqual(r.checks.filter((c) => c.key !== 'Ra').map((c) => [c.key, c.ok]), [['Em', true], ['Uo', true], ['UGR', null]]); assert.equal(r.ok, null);
+  k.S.params.name = 'Ofis'; k.foto(); r = k.mahal(); assert.ok(r.checks.every((c) => c.ok === null)); assert.equal(r.ok, null);
+  assert.ok(currentModel().warnings.some((w) => /Hesaba katılmayan blok var.*Ofis \(FOTOMETRİ\): 1; Ofis \(UGRNOKTA\): 1/.test(w)), String(currentModel().warnings));
+  assert.equal(k.rapor().match(/Hesaba katılmayan blok var[^\n]*Ofis: 1/g)?.length >= 2, true, k.rapor());
+  assert.match(lpd().missing.join(), /1 armatürün gücü|5 armatürün gücü/); assert.equal(lpd().ok, null);
+  // aşım, eksik armatürle de aşımdır
+  LR.store().rooms.Ofis = { Em: 50, Uo: 0.1, UGRL: 5 };
+  assert.equal(k.mahal().ok, false);
 });

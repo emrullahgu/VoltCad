@@ -15,7 +15,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — modifiche non salvate",
   "{name} çizimini kapat": "Chiudi il disegno {name}",
   "Kopyalandı: {text}": "Copiato: {text}",
-  "Panoya yazılamadı: {text}": "Impossibile scrivere negli Appunti: {text}",
+  "Kopyalanamadı: {text}": "Impossibile scrivere negli Appunti: {text}",
   "Yeni çizim": "Nuovo disegno",
   "Tümünü kaydet": "Salva tutto",
   "Diğerlerini kapat": "Chiudi gli altri",

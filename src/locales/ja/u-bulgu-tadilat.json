@@ -5,7 +5,7 @@
   "DİKKAT: {text}.": "注意: {text}。",
   "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "シンボルのない古い経路を削除し、新しい経路を作図しました (元に戻す: U)",
   "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "外部参照図面は材料として数えていません: {list}。その中のシンボルはこの数量表に含まれません。",
-  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "注意: 名前が既設または撤去予定の設備を示す画層のシンボルも数えています: {list}。新しい材料でない場合は差し引いてください。",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.": "注意: 名前が既設または撤去予定の設備を示す画層のシンボルも数えています: {list}。新しい材料でない場合は差し引いてください。",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "\"{name}\" の単位が変わりました ({v} → {v1})。挿入尺度はそのままです。平面図の大きさが正しくない場合は、SCALE で挿入を {k} 倍してください。",
   "Dış referans sıradan bloğa dönüştü: {list}": "外部参照が通常のブロックになりました: {list}",
   "{n} sembol linye güzergâhının dışında": "{n} 個のシンボルが回路の経路から外れています",

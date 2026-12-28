@@ -1,0 +1,9 @@
+{
+  "Tablo formülleri": "表の数式",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "手入力の Iz′ は以前のケーブルの値のため削除しました: {list}。アルミ導体や表にないケーブルでは新しい値を入力してください。",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}: 図面のオブジェクトは \"{now}\" ですが、表では \"{v}\" です。この行は取り込みませんでした",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "数式の結果が保存されていません。ファイルを Excel で開いて保存してください。値は取り込まず、図面の値を保持しました",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "other": "{n} 件はロックされた表セルまたは数式セルにあるため置換しませんでした"
+  }
+}

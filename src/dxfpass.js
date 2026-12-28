@@ -650,6 +650,7 @@ export function passEntities(doc) {
   return out;
 }
 
+const OWN_APP = /^VOLTCAD(_FIELD|_PDF)?$/i;
 /**
  * Yükleme kancası (document.load sonunda): db.pass (DXF) ya da libredwg verisinden (DWG) e._pass kurar;
  * libredwg-web'in okumadığı ham varlıkları belgeye ekler. opts.voltcad(e, tags): ham varlığın VOLTCAD XDATA'sını uygular.
@@ -793,7 +794,7 @@ export function applyPassthrough(db, doc, opts = {}) {
     const p = e._pass;
     if (p.rec && !p.xd && !p.objs) continue; // yalnız yerel kayıt: VoltCAD'in kendi okuduğu nesne
     rep.entities++;
-    if (p.xd) rep.xdata++;
+    if (p.xd?.some((g) => g[0] === 1001 && !OWN_APP.test(g[1]))) rep.xdata++;
     if (p.objs) rep.xdict++;
     if (p.raw || p.sat) { rep.raw++; rep.types[e.type] = (rep.types[e.type] || 0) + 1; }
     if (p.noData && !p.sab) rep.noData++;
@@ -804,7 +805,7 @@ export function applyPassthrough(db, doc, opts = {}) {
     if (typeof doc.on === 'function') { const off = doc.on((k) => { if (k === 'load') { off(); seal(); } }); }
     else seal();
   }
-  rep.apps = [...rep.apps];
+  rep.apps = [...rep.apps].filter((n) => !OWN_APP.test(n)); // VoltCAD'in kendi alan / PDF verisi "başka uygulama" değildir
   return rep;
 }
 

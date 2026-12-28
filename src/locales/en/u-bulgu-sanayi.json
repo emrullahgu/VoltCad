@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 from the network short-circuit calculation, KISADEVRE)",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: the arc flash label in the drawing reads {was} cal/cm²; the bus has no valid result now — the label could not be checked",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}: the arc flash label in the drawing reads {was} cal/cm²; the bus has no valid result now — the label could not be checked",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: the arc flash label in the drawing is outdated — it reads {was} cal/cm², the current result is {now} cal/cm². Delete the label and place it again with ARKETIKET",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: trips in {v2} < 0.1 s — no let-through energy (I²t) data; the busway value Icw²·tcw = {icw} A²s must be verified with manufacturer data",
   "ağ {ik} kA": "network {ik} kA",

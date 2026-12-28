@@ -109,7 +109,7 @@ test('LIST: her kayıtlı tür için alanlar; 50 sınırı yok; UCS / köşeler'
   ed.selectAll(); ed.run('LIST');
   const s = shown.at(-1);
   assert.equal(s.match(/uzunluk 100/g).length, 64);
-  assert.match(s, /tutamaç: AB/); assert.match(s, /3 köşe/); assert.match(s, /bulge 1/); assert.match(s, /Alan: /); assert.match(s, /alan: Model/);
+  assert.match(s, /tanıtıcı: AB/); assert.match(s, /3 köşe/); assert.match(s, /bulge 1/); assert.match(s, /Alan: /); assert.match(s, /alan: Model/);
   ed.run('DBLIST'); assert.equal(shown.at(-1), s);
   assert.match(listText([{ type: 'BILINMEYEN', layer: '0' }], {}), /BILINMEYEN/); // özel türde çökme yok
   for (const ty of ['CIRCLE', 'TEXT']) assert.ok(defsFor(ty, null, ctxOf()).length > 8);

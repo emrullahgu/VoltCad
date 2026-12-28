@@ -144,7 +144,7 @@
   "cetvel": "таблица",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: таблица не соответствует чертежу ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: строке таблицы больше ничего не соответствует в чертеже ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "Расчёты соответствуют требованиям (проверка щитов и сети)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "Соответствие расчётов требованиям (проверка щитов и сети)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "Устраните замечания из списка MESAJLAR / KURALDENETIM; сечение, защита и падение напряжения исправляются в таблице щита",
   "Kural çalıştırılamadı ({rule}): {msg}": "Не удалось выполнить правило ({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "Введённые вручную расчётные значения проверены",

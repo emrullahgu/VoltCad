@@ -4,7 +4,7 @@ OG kabloların sürekli akım taşıma kapasitesini IEC 60287-1-1 / 60287-2-1 y�
 ve yağlı trafoların üst yağ / sıcak nokta sıcaklıklarını, göreli yaşlanmasını ve ömür kaybını IEC 60076-7 fark denklemleriyle
 24 saatlik yük çevrimi üzerinde bulur. OG kablosunda IEC 60364-5-52 tablosu kullanılırsa `OG.AMPASITE` uyarısı verir.
 
-Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG kablo ampasitesi", "Trafo yüklenmesi ve ısıl yaşlanma".
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG kablo ampasitesi", "Trafo yüklenmesi ve ısıl yaşlanma".<!-- /geliştirici -->
 
 ## Dosyalar
 
@@ -28,17 +28,16 @@ Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG
 Menü çubuğunda **Hesap → Bara, kablo ve trafo** altında "OG kablo akım taşıma kapasitesi (IEC 60287)…" ve "Trafo ısıl yaşlanma (IEC 60076-7)…", Hesap sekmesinde "OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)" türü
 vardır. "Elektrik hesap raporuna ekle" işaretlenirse rapora iki bölüm eklenir.
 
-## Saklama
+## Nerede saklanır
 
-Durum proje eklenti verisinde `project.ext.thermeq` (`.vcad` ve tarayıcı proje kaydı) tutulur:
-`{studies: [{id, name, sample, cable, inst, Iload, nm: {LF, delta}}], active, tx: {enabled, useSource, Sr, peakKVA, input}, report}`.
+Çalışmalar ve trafo girdileri `.vcad` dosyasında saklanır (`project.ext.thermeq`).
 Çizim nesnesi üretilmediği için DXF'e yazılmaz.
 
 ## Kablo modeli (IEC 60287)
 
 Girdiler (mm): iletken çapı `dc`, yalıtım kalınlığı `ti` (iç ve dış yarı iletken dahil — 60287-2-1 §4.1.2'de yarı iletken
 katmanlar yalıtım sayılır), metal ekran (tel/şerit/boru; kesit `A` ya da `Rs20`), yatak `t2`, zırh `t` ve `λ2`, dış kılıf `t3`
-(ya da dış çap `De`). R20 IEC 60228 değeri girilmezse ρ20/S kullanılır.
+(ya da dış çap `De`). R20 IEC 60228 değeri girilmezse ρ20/S kullanılır ve sonuçta uyarı yazılır (gerçek akım kapasitesi daha küçüktür).
 
 | Büyüklük | Bağıntı | Madde |
 |---|---|---|
@@ -56,11 +55,48 @@ katmanlar yalıtım sayılır), metal ekran (tel/şerit/boru; kesit `A` ya da `R
 
 Sürekli akım: I = √{[Δθ − Wd(0,5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]} (60287-1-1 §1.4.1.1).
 Ekran sıcaklığı θs = θ − (I²R + 0,5Wd)·T1, havada yüzey sıcaklık farkı ve borudaki ortalama hava sıcaklığı θm akımla birlikte
-yinelenir. `conductorTemperature` verilen yük akımında iletken sıcaklığını (R(θ) ve λ1(θs) tutarlı) bisection ile bulur.
+yinelenir. Verilen yük akımında iletken sıcaklığını (R(θ) ve λ1(θs) tutarlı) bisection ile bulur.
 
 Neher-McGrath (1957) karşılaştırması: aynı iç dirençlerle toprak ısıl direnci
 Re = ρ/2π·[ln(Dx/De) + LF·ln(4L·F/Dx)], Dx = 1,02·√(δ·24 h) (δ toprak ısıl yayınımı, varsayılan 0,0018 m²/h). LF = 1'de
 IEC değerine çok yakındır (ln(2u) ≈ arcosh u); LF < 1 çevrimsel yükün etkisini gösterir.
+
+## Hat denetimleri (uzunluk, kısa devre, gerilim sınıfı)
+
+OGKABLO penceresindeki **Şebeke ve hat** alanları doldurulunca akım taşıma kapasitesinin yanında üç denetim daha yapılır. Her biri
+"uygun", "uygun değil" ya da "kontrol edilemedi" olur; eksik alan adıyla yazılır ve hiçbir zaman "uygun" sonucu vermez.
+
+| Denetim | Bağıntı | Gereken alanlar |
+|---|---|---|
+| Gerilim düşümü | %e = 100·√3·I·ℓ·(R·cos φ + X·sin φ)/U; R: θmax sıcaklığındaki AC direnç × (1 + λ1), X = 2πf·(0,05 + 0,2·ln(2·GMD/dc)) mΩ/km, GMD üçgende s, düz dizilişte 2^⅓·s | uzunluk (m), yük akımı (A), cos φ, şebeke gerilimi (kV), sınır (%) |
+| Hat sonunda I"k3 | c·U/(√3·abs(Zş + Zk)); Zş = c·U/(√3·I"k3,baş), Rş = 0,1·Xş kabulü, kablo 20 °C, c = 1,1 (IEC 60909-0) | hat başında I"k3 (kA), uzunluk, şebeke gerilimi |
+| İletkenin kısa devre ısıl dayanımı | Ith²·tk ≤ K²·S²·ln[(θf + β)/(θi + β)] (IEC 60949); Cu K = 226, β = 234,5; Al K = 148, β = 228; θi = θmax, θf = 250 °C (XLPE, EPR, HEPR) | hat başında I"k3, arıza süresi tk (s) |
+| Gerilim sınıfı | kablo Um ≥ şebeke Um ve U0 ≥ aşağıdaki değer (IEC 60183, IEC 60502-2 Tablo 1) | şebeke gerilimi, toprak arızası sınıfı |
+
+- Isıl dayanım **hat başındaki** akımla denetlenir: kabloyu en çok ısıtan arıza besleme ucundaki arızadır. Uzunlukla azalan hat sonu akımı
+  bilgi olarak yazılır; hat sonundaki koruma ve teçhizat seçiminde kullanılır.
+- Ith, I"k3 değerinden doğru akım bileşeni eklenerek bulunur (IEC 60909-0, R/X = 0,1). tk 5 s üstündeyse adyabatik bağıntı kullanılmaz.
+  PE yalıtımın kısa devre sıcaklığı programda yoktur: sonuç "kontrol edilemedi" olur. Metal ekranın toprak arızası dayanımı denetlenmez.
+- Gerilim düşümü sınırı için hazır değer yoktur; dağıtım şirketinin ya da projenin sınırını siz girersiniz.
+- Kablo Um alanı boşsa Um kablonun U değerinden (3, 6, 10, 15, 20, 30 kV → 3,6, 7,2, 12, 17,5, 24, 36 kV), şebekenin Um alanı boşsa şebeke
+  geriliminden (ör. 15,8 → 17,5, 34,5 → 36 kV) alınır ve kabul olarak yazılır. Listede olmayan gerilimde Um girilmelidir (ör. 20,3/35 kV kabloda 42).
+
+| Um (kV) | U0 en az, sınıf A ve B (kV) | U0 en az, sınıf C (kV) |
+|---|---|---|
+| 7,2 | 3,6 | 6 |
+| 12 | 6 | 8,7 |
+| 17,5 | 8,7 | 12 |
+| 24 | 12 | 18 |
+| 36 | 18 | verilmez, "kontrol edilemedi" |
+
+U0 alanına 3,5, 5,8, 11,5 ya da 17,3 kV yazılmışsa (ör. 11,5/20 kV) kablo sırasıyla 3,6, 6, 12 ve 18 kV sayılır (IEC 60502-2 4.1 Not 1).
+
+Sınıf A: toprak arızası 1 dakika içinde açılır. Sınıf B: şebeke toprak arızasıyla kısa süre (genellikle en çok 1 saat) çalışır. Sınıf C: öteki
+şebekeler. Um yeterli olduğu hâlde kablonun U değeri şebeke geriliminden küçükse (ör. 34,5 kV şebekede 18/30 kV kablo) sonuç "kontrol
+edilemedi" olur; üreticinin onayı gerekir.
+
+Boş bırakılan alanların yerine kullanılan değerler (R20, θ0, frekans, θmax, derinlik, toprak direnci, eksen aralığı, dış çap) pencerede ve
+raporda "Kabuller" satırında yazılır.
 
 ## Trafo modeli (IEC 60076-7)
 
@@ -73,7 +109,7 @@ Fark denklemleri (IEC 60076-7:2005 Ek C, denklem C.6–C.11; 2018 baskısında E
 - Ömür kaybı (§6.3): L = Σ V·Dt
 
 Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne göre gelir, trafoya özgü değerlerle değiştirilebilir.
-Δθhr verilmezse H·gr (§8.1.2). R = Pk/P0 kaynak trafosu (`project.source.Pk`) ve KAYIPRAPOR P0 değerinden
+Δθhr verilmezse H·gr (§8.1.2). R = Pk/P0 kaynak trafosu ve KAYIPRAPOR P0 değerinden
 (`transformerLossRatio`) alınır; "Kaynak trafosu / proje yükünü kullan" açıkken profil, proje tepe yükü / Sr oranına ölçeklenir.
 24 h çevrim dakikalık adımla (Dt ≤ τw/2) periyodik kalıcı duruma ulaşana dek tekrarlanır (en çok 10 gün). Sınırlar Tablo 4
 (dağıtım / orta / büyük güç; normal çevrimsel, uzun ve kısa süreli acil); θh > 140 °C'de gaz kabarcığı uyarısı (§7).
@@ -84,23 +120,27 @@ Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne gö
 | Kod | Kapsam | Şiddet | Koşul |
 |---|---|---|---|
 | `OG.AMPASITE` | devre, pano beslemesi | uyarı | Hat gerilimi > 1 kV, kablo adında U0/U > 1 kV ya da OG kablo tipi (N2XS…, NA2XS…) varken Iz IEC 60364-5-52 tablosundan alınmış (Iz elle girilmemiş) |
-| `OG.KABLO` | proje | hata | OGKABLO etüdünde yük akımı > IEC 60287 akımı |
-| `TRAFO.ISIL` | proje | uyarı / bilgi | Etüt "kural denetimine ekle" ile açıkken Tablo 4 sınırı aşılıyor ya da ortalama V > 1 |
+| `OG.KABLO` | proje | hata | OGKABLO etüdünde yük akımı > IEC 60287 akımı; gerilim düşümü, kısa devre ısıl dayanımı ya da gerilim sınıfı uygun değil (eksik alanlar etüt başına tek iletide "kontrol edilemedi"; rapora eklenmiş etütte yük akımı girilmemişse "kontrol edilemedi"; pencerenin kendi açtığı, hiç değiştirilmemiş örnek etüt sayılmaz) |
+| `TRAFO.ISIL` | proje | uyarı / bilgi | Etüt "kural denetimine ekle" ile açıkken Tablo 4 sınırı aşılıyor ya da ortalama V > 1. Trafonun yükü bilinmiyor ve profil kurgusal örnekse "kontrol edilemedi" |
 
 Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO / TRAFOYASLANMA'dır.
 
 ## Doğrulama
 
-- IEC 60076-7:2005 Ek C örnek yük çevrimi (girdiler testte): 41 adımın hepsinde sıcak nokta ±2 K içinde (en büyük fark
+- IEC 60076-7:2005 Ek C örnek yük çevrimi : 41 adımın hepsinde sıcak nokta ±2 K içinde (en büyük fark
   ≈ 0,05 K), ömür kaybı 8851 min ±%2.
 - IEC 60287: yayımlanmış basit öğretici örnek (R = 0,387 mΩ/m, ΣT = 8,38 K·m/W, Δθ = 65 K → 142 A) ±%3; 12/20 kV 1×240 Cu
-  üçgen gömülü kablo için testte bağımsız olarak adım adım yazılmış el hesabı (R′, ys, yp, λ1, T1, T3, T4) ±%3.
+  üçgen gömülü kablo için adım adım el hesabı (R′, ys, yp, λ1, T1, T3, T4) ±%3.
   Düz dizilişte iki uçtan topraklı ekran λ1′ değerleri, üç ekran devresinin (ΣIs = 0, eşit ekran gerilimi) doğrudan
   karmaşık sayısal çözümüyle karşılaştırılır: toplam ve orta kablo %1, dış kablolar %15 içinde (tests/thermeq-fix.test.js).
   CIGRE TB 880 vakaları yeniden dağıtım hakkı nedeniyle depoya konmadı; kendi beklenen değerlerimiz kullanıldı.
 
 ## Kabuller ve sınırlar
 
+- Yazılmış olanaksız değer (eksi, 0, θmax = 1e12, ks = −1, Sr = 1e12 …) varsayılana dönmez: hesap yapılmaz, alan ve aralığı yazılır. Boş alan belgelenmiş varsayılanı alır.
+- Kesit S, girilen iletken çapının dolu alanından büyük olamaz; R20 de o çaptaki dolu iletkenin direncinden küçük olamaz (anma kesiti için %10 pay tanınır, standart sınırı değildir). Uymayan yapıda hesap yapılmaz.
+- θmax seçilen yalıtımın sınırından yüksek girilirse akım kapasitesi gösterilir, ama yük akımı "kontrol edilemedi" olur; kapasiteyi aşan yük yine uygun değildir.
+- TRAFOYASLANMA'da K profilinin bütün saatleri 0 ise tepe yük dağıtılamaz, hesap yapılmaz.
 - Boru çapı girilmezse Di = 1,5·De, Do = 1,15·Di kabul edilir; kablo eksen aralığı (λ1, yakınlık etkisi, T4) bu durumda da en az boru dış
   çapıdır. Kullanılamayan boru çapı ya da dış çaptan küçük s girdisi uyarıyla bildirilir.
 - Bitişik dizilişin T4 bağıntıları üçgende u ≥ 4, düzde u ≥ 5 için geçerlidir (u = 2L/De); daha sığ gömmede uyarı verilir.

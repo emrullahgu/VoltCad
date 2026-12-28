@@ -1,0 +1,10 @@
+{
+  "{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})": {
+    "one": "pominięto {n} wiersz: jego adres występuje w kilku kanałach, wymagane kolumny Stacja / Karta / Kanał ({v})",
+    "few": "pominięto {n} wiersze: ich adres występuje w kilku kanałach, wymagane kolumny Stacja / Karta / Kanał ({v})",
+    "many": "pominięto {n} wierszy: ich adres występuje w kilku kanałach, wymagane kolumny Stacja / Karta / Kanał ({v})",
+    "other": "pominięto {n} wiersza: ich adres występuje w kilku kanałach, wymagane kolumny Stacja / Karta / Kanał ({v})"
+  },
+  "Satır {line}: \"{a}\" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli": "Wiersz {line}: adres „{a}” występuje w kilku kanałach ({list}) — wiersz pominięto; wymagana kolumna Identyfikator albo kolumny Stacja, Karta i Kanał",
+  "{name} (kapı)": "{name} (drzwi)"
+}

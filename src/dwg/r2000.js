@@ -45,6 +45,9 @@ export const DWG_MSG_TEMPLATES = [
   N_('{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı'),
   N_('R2000\'e yazılamayan varlıklar atlandı: {list}'),
   N_('{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}'),
+  N_('{n} blok eklemesinin yeri, ölçeği ya da açısı farklı okundu: {list}'),
+  N_('Çizimdeki bu nesneler DWG\'ye yazılamadı, dosyada yok: {list}'),
+  N_('DWG\'ye yazılamayan çizim verisi: {list}'),
   N_('{n} nesne ya da katmanın gerçek rengi R2000\'de yok; en yakın renk indeksi yazıldı'), // r2000loss.js
   N_('{n} nesnenin saydamlığı R2000\'de yok; yazılmadı'), // r2000loss.js
   N_('{n} MTEXT\'in arka planı R2000\'de yok; yazılmadı'), // r2000loss.js

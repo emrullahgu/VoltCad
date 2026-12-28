@@ -274,7 +274,7 @@ export class InplaceR2000 {
     const lastInfo = last ? this.open(last) : null;
     if (lastInfo && (!lastInfo.o || !(lastInfo.complete || lastInfo.partial) || (!lastInfo.o.nolinks && !lastInfo.refs.some((r) => r.key === 'next')))) throw new Error(N_('Son varlık çözülemiyor; ekleme yapılamadı'));
     const lay = layer || lastInfo?.o?.layer;
-    if (!lay || !this.rec(lay) || parseRecord(this.rec(lay), 0).type !== T.LAYER) throw new Error(N_('Katman tutamacı belirlenemedi'));
+    if (!lay || !this.rec(lay) || parseRecord(this.rec(lay), 0).type !== T.LAYER) throw new Error(N_('Katman tanıtıcısı belirlenemedi'));
     return this.atomic(() => {
       const h = this.handseed++;
       const o = { eed: [], picture: 0, entmode, numReactors: 0, nolinks: 0, color, ltscale: 1, ltflags: 0, psflags: 0, invisible: 0, lw: 29,

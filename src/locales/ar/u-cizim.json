@@ -1,13 +1,13 @@
 {
   "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
-    "zero": "لم يُفكَّك {n} تظليل: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
-    "one": "لم يُفكَّك تظليل واحد ({n}): النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
-    "two": "لم يُفكَّك تظليلان ({n}): النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
-    "few": "لم تُفكَّك {n} تظليلات: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
-    "many": "لم يُفكَّك {n} تظليلًا: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
-    "other": "لم يُفكَّك {n} تظليل: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT"
+    "zero": "لم يُفكَّك {n} تهشير: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
+    "one": "لم يُفكَّك تهشير واحد ({n}): النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
+    "two": "لم يُفكَّك تهشيران ({n}): النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
+    "few": "لم تُفكَّك {n} تهشيرات: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
+    "many": "لم يُفكَّك {n} تهشيرًا: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT",
+    "other": "لم يُفكَّك {n} تهشير: النمط كثيف جدًا (200000 قطعة كحد أقصى)؛ كبّر مقياس النمط باستخدام HATCHEDIT"
   },
-  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+  "{n} dinamik blok örneği atlandı: parametreleri değiştirilmiş olduğu için yerine yeni blok konmadı": {
     "zero": "{n} مرجع كتلة ديناميكية بمعلمات معدَّلة: لم يتغير",
     "one": "مرجع كتلة ديناميكية واحد ({n}) بمعلمات معدَّلة: لم يتغير",
     "two": "مرجعا كتلة ديناميكية ({n}) بمعلمات معدَّلة: لم يتغيرا",
@@ -15,8 +15,8 @@
     "many": "{n} مرجع كتلة ديناميكية بمعلمات معدَّلة: لم تتغير",
     "other": "{n} مرجع كتلة ديناميكية بمعلمات معدَّلة: لم تتغير"
   },
-  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — حدِّد أولًا المناطق المراد الطرح منها (تبقى في الرسم)، ثم اضغط Enter (Esc: إلغاء)",
+  "FARK — Önce kalacak bölgeleri seçin (çıkarma bunlardan yapılır), ardından Enter (Esc: iptal)": "SUBTRACT — حدِّد أولًا المناطق المراد الطرح منها (تبقى في الرسم)، ثم اضغط Enter (Esc: إلغاء)",
   "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — حدِّد المناطق المراد توحيدها، ثم اضغط Enter (Esc: إلغاء)",
   "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — حدِّد المناطق المراد إيجاد تقاطعها، ثم اضغط Enter (Esc: إلغاء)",
-  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ مساحة الطباعة «العرض المسمّى» غير مدعومة («{n}») — تُطبع الشاشة أو حدود الرسم بدلًا منها."
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da çizimin kapsamı yazdırılır.": "⚠ مساحة الطباعة «العرض المسمّى» غير مدعومة («{n}») — تُطبع الشاشة أو حدود الرسم بدلًا منها."
 }

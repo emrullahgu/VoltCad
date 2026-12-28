@@ -11,7 +11,7 @@
   "Önek / sonek (DIMPOST, <> = değer)": "البادئة / اللاحقة (DIMPOST، <> = القيمة)",
   "Eğik çizgi boyu (DIMTSZ, 0 = ok)": "حجم الشرطة المائلة (DIMTSZ، 0 = سهم)",
   "Stil adı boş olamaz": "لا يمكن أن يكون اسم النمط فارغًا",
-  "Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)": "هذا الاسم محجوز لكاتب VoltCAD (VOLTCAD، VOLTCAD_n)",
+  "Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.": "يستخدم VoltCAD هذا الاسم لسجلاته الخاصة (VOLTCAD، VOLTCAD_n). أدخل اسمًا آخر.",
   "Stil bulunamadı": "لم يُعثر على النمط",
   "Standard stili silinemez ve yeniden adlandırılamaz": "لا يمكن حذف النمط Standard أو إعادة تسميته",
   "Geçerli stil silinemez": "لا يمكن حذف النمط الحالي",

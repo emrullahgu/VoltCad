@@ -5,7 +5,7 @@
   "DİKKAT: {text}.": "ACHTUNG: {text}.",
   "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "die alte Trasse ohne Symbole wurde gelöscht und neu gezeichnet (rückgängig: U)",
   "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Extern referenzierte Zeichnungen wurden nicht als Material gezählt: {list}. Die darin enthaltenen Symbole fehlen in dieser Mengenermittlung.",
-  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ACHTUNG: Symbole auf Layern, deren Name auf Bestand oder Demontage hinweist, wurden mitgezählt: {list}. Ziehen Sie sie ab, wenn es kein neues Material ist.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.": "ACHTUNG: Symbole auf Layern, deren Name auf Bestand oder Demontage hinweist, wurden mitgezählt: {list}. Ziehen Sie sie ab, wenn es kein neues Material ist.",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "Die Einheit von \"{name}\" hat sich geändert ({v} → {v1}); der Einfügemaßstab blieb gleich. Erscheint der Plan in falscher Größe, skalieren Sie die Einfügung mit SCALE um den Faktor {k}.",
   "Dış referans sıradan bloğa dönüştü: {list}": "Externe Referenz wurde zu einem gewöhnlichen Block: {list}",
   "{n} sembol linye güzergâhının dışında": "{n} Symbol(e) außerhalb der Leitungstrasse",

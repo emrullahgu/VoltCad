@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "بيانات لوحات محفوظة",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "يحتوي هذا المتصفح على بيانات لوحات محفوظة بالاسم \"{name}\": {panels} ({when}). قد تعود إلى رسم يحمل الاسم نفسه في مجلد آخر. هل تعود إلى الملف الذي تفتحه؟",
+  "Hayır, boş panoyla aç": "لا، افتح بلوحة فارغة",
+  "Evet, bu dosyanın": "نعم، تعود إلى هذا الملف",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "يوجد أكثر من قالب بهذا الاسم؛ اكتب المسار الكامل: {list}"
+}

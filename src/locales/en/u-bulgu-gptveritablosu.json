@@ -1,0 +1,10 @@
+{
+  "Tablo formülleri": "Table formulas",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "The manually entered Iz′ belonged to the previous cable and was deleted: {list}. For aluminium conductors and cables not in the table, enter the new value.",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}: the object in the drawing is \"{now}\", the table says \"{v}\"; the row was not imported",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "The formula has no saved result: open the file in Excel and save it. The value was not imported; the value in the drawing was kept",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "one": "{n} match is in a locked or formula table cell and was not replaced",
+    "other": "{n} matches are in locked or formula table cells and were not replaced"
+  }
+}

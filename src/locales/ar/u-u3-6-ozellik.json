@@ -67,7 +67,7 @@
   "Seçili katmanlar: {list}": "الطبقات المحددة: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "حدِّد كائنًا على الطبقة المراد دمجها",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "يجب أن تختلف الطبقة الهدف عن الطبقات المراد دمجها.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "ستُدمج الطبقة {list} في الطبقة \"{to}\". هل تريد المتابعة؟",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "ستُدمج الطبقة {list} في الطبقة «{to}» ثم تُحذف. هل تريد المتابعة؟",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "zero": "تم نقل {n} كائن إلى الطبقة \"{to}\"؛ وحُذفت الطبقات المصدر.",
     "one": "تم نقل كائن واحد ({n}) إلى الطبقة \"{to}\"؛ وحُذفت الطبقات المصدر.",

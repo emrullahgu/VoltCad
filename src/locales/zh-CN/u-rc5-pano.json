@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: 断路器瞬时脱扣阈值 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 上限).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "若总配电箱未输入 Ze, 则根据电源/变压器数据按 IEC 60909 相线-PE 回路计算 (Dyn 变压器, 假定 Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "脱扣曲线",
-  "Pencere açılamadı: {msg}": "无法打开窗口：{msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "无法打开窗口（{msg}）。请保存图形并重新启动程序。",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "未输入变压器容量 Sr 或 uk：无法校验短路电流",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "请选择额定电流不小于最大出线保护电器的总开关",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "三相无法进一步平衡：未更改任何回路的相别",
@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "总开关 {main} A < 最大回路电流 {I} A（回路 {no}）",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "总开关 {main} A 小于最大出线保护电器（{In} A，回路 {no}）：总开关可能先脱扣",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT：未输入接地极电阻 RA（BOYUTLANDIR 命令，“保护”部分，RA 字段）",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "未输入配电箱电压：无法校验需用电流、总开关和电压降"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "未输入配电箱电压：无法校验需用电流、总开关和电压降"
 }

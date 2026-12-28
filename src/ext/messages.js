@@ -6,7 +6,7 @@ import { filterFindings, listPacks, SEVERITIES, SEVERITY_TR, STATE_TR } from '..
 import { R, onFindings, runCheck, ignore, unignore, findingEnts, exportCsv, isLive, summaryText, staleText } from './rules.js';
 import { t, tn, numLocale } from '../i18n.js';
 import { emptyText } from '../verdict.js';
-import { scheduleDrift, driftHead, driftLines } from '../autocircuit.js';
+import { scheduleDrift, driftHead, driftLines, fixLumPower, LUM_BUTTON } from '../autocircuit.js';
 import { unitToMeter } from '../calc.js';
 
 const MAX_ROWS = 400;
@@ -31,7 +31,7 @@ export function visibleFindings() {
 function cleanText() {
   const H = getHost(), doc = H?.modelDoc, list = H?.project?.()?.list || [];
   const drift = doc ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units) }) : [];
-  return drift.length ? [driftHead(t), ...driftLines(drift, t)].join(' ') : R.stale ? t('Denetle düğmesine basın ya da KURALDENETIM yazın.') : t('Bulgu yok: tüm etkin kurallar sağlanıyor.');
+  return drift.length ? [driftHead(t, drift), ...driftLines(drift, t)].join(' ') : R.stale ? t('Denetle düğmesine basın ya da KURALDENETIM yazın.') : t('Bulgu yok: tüm etkin kurallar sağlanıyor.');
 }
 
 let panelEl = null;
@@ -59,6 +59,7 @@ export function liveIdsOf(f, H = getHost()) {
   if (want.size) for (const [id, it] of doc.items) if (want.has(it.e?.uid)) ids.add(id);
   return [...ids];
 }
+const idsByUid = (doc, uids) => { const want = new Set(uids); return [...doc.items].filter(([, it]) => want.has(it.e?.uid)).map(([id]) => id); };
 /** Bulguya git: nesneleri seç ve yakınlaş; çizimde karşılığı yoksa yerini bildir */
 export function goTo(f) {
   const H = getHost(), { editor, renderer } = H;
@@ -123,7 +124,7 @@ function render(el) {
       h('td', { style: 'white-space:normal;font-family:inherit' },
         h('div', {}, f.message),
         h('div', { class: 'muted', style: 'font-size:90%' }, [f.code, where, f.clause, f.state !== 'open' ? STATE_TR[f.state] : ''].filter(Boolean).join(' · ')),
-        f.fix && sel ? h('div', { class: 'muted', style: 'font-size:90%' }, t('Öneri: {fix}', { fix: f.fix })) : ''),
+        f.fix && sel ? h('div', { class: 'muted', style: 'font-size:90%' }, t('Öneri: {fix}', { fix: f.fix }), ' ', f.fixCmd === 'AYDGUCYAZ' ? btn(t(LUM_BUTTON), t('Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)'), (e) => { e?.stopPropagation?.(); H.toast(fixLumPower(H.modelDoc || H.doc, idsByUid(H.modelDoc || H.doc, f.refs.uids))); runCheck(); }) : '') : ''),
       h('td', { style: 'width:1%;white-space:nowrap' },
         f.state === 'fixed' ? '' : f.state === 'ignored'
           ? btn(t('Geri al'), t('Yok saymayı kaldır'), (e) => { e?.stopPropagation?.(); unignore(f); })
@@ -131,7 +132,7 @@ function render(el) {
   });
   const list = vis.length
     ? h('div', { style: 'max-height:60vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
-    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.stale ? cleanText() : R.empty ? emptyText() : R.errors.length ? t('Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.') : cleanText()) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
+    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.stale ? cleanText() : R.empty ? emptyText() : R.errors.length ? t('Denetim eksik: bazı kurallar çalıştırılamadı. Çalışan kurallarda bulgu yok.') : cleanText()) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
   const more = vis.length > MAX_ROWS ? h('p', { class: 'note' }, tn('İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV\'ye aktarın.', vis.length, { max: MAX_ROWS })) : '';
   const errs = R.errors.length ? h('details', {}, h('summary', { class: 'bad', style: 'cursor:pointer' }, tn('{n} kural çalıştırılamadı', R.errors.length)),
     ...R.errors.slice(0, 20).map((x) => h('div', { class: 'muted' }, `${x.pack || ''} ${x.rule || ''}: ${x.message}`))) : '';

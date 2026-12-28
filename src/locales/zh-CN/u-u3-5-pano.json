@@ -1,13 +1,13 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "无法写入系统剪贴板；对象只能在此窗口中粘贴",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "无法写入系统剪贴板；对象只能在此窗口中粘贴",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "选择集过大：只能在此窗口中粘贴",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "other": "已将 {n} 个对象复制到剪贴板"
   },
   "Kes: {n} nesne": {
     "other": "剪切：{n} 个对象"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "other": "已将 {n} 个对象剪切到剪贴板"
   },
   "BAZ NOKTASIYLA KOPYALA": "COPYBASE",
@@ -18,16 +18,16 @@
   "BLOK OLARAK YAPIŞTIR": "PASTEBLOCK",
   "ASIL KOORDİNATLARA YAPIŞTIR": "PASTEORIG",
   "Metin yapıştır": "粘贴文字",
-  "Pano metni yazı olarak eklendi": "剪贴板文字已添加为多行文字",
+  "Kopyalanan metin yazı olarak eklendi": "剪贴板文字已添加为多行文字",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "other": "已将 {n} 个对象粘贴为块 \"{name}\""
   },
   "{n} nesne yapıştırıldı": {
     "other": "已粘贴 {n} 个对象"
   },
-  "Panoda VoltCAD nesnesi yok": "剪贴板中没有 VoltCAD 对象",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "剪贴板中没有 VoltCAD 对象。请先选择对象，然后按 Ctrl+C 复制。",
   "Ekleme noktasını belirtin": "指定插入点",
-  "Pano okunuyor…": "正在读取剪贴板…",
+  "Kopyalama belleği okunuyor…": "正在读取剪贴板…",
   "Yapıştırılamadı: {msg}": "无法粘贴：{msg}",
   "Sürükleyerek taşı": "拖动移动",
   "{n} nesne taşındı": {

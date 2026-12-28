@@ -23,7 +23,7 @@ import {
 import * as EMX from './emergency.js';
 import { reportContext, state as reportsState } from './reports.js';
 import { typesFromLibrary } from '../light/phfile.js';
-import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js';
+import { buildRoom, cleanRingInfo, walls, ringCentroid, signedArea } from '../light/room.js';
 import { getAttr, symbolInfo } from '../electrical.js';
 import { textSpot, textBox } from '../light/textspot.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
@@ -42,6 +42,7 @@ import { validUid } from '../uid.js';
 import { pozitif, sayi } from '../karar.js';
 import { isEmergencyOnly } from '../light/emergonly.js';
 import { hashStr } from '../light/scenes.js';
+import { symText } from '../symtext.js';
 
 export const KEY = 'lightauto';
 export const GEN_LAYER = 'E-AYDINLATMA';
@@ -113,13 +114,29 @@ export function loadNative(doc, data) {
 const roomKey = (r) => [r.H, r.wp, r.susp || 0].map((v) => +(+v).toFixed(4)).join('/');
 /**
  * Yazının dayandığı armatürlerin yeri ve sembolü, bir de odadaki armatür kümesi: fotometri dosyası olmayan projede lightSrc'nin
- * ışık parmak izi boştur, taşınan armatür yalnız buradan anlaşılır.
+ * ışık parmak izi boştur, taşınan armatür yalnız buradan anlaşılır. Kaynaktaki armatürün kendi verisi de (atanan tip, kot, dizi)
+ * ize girer; AYD onu boş yazdığından eski kayıtların izi değişmez. ownOnly: odadaki başka armatürler sayılmaz.
  */
-function lumGeo(doc, src) {
+function lumGeo(doc, src, ownOnly = false) {
   const U = new Set(src.u), ents = modelEnts(doc).map(([, e]) => e), toM = toMOf(), r = (v) => +(+v * toM).toFixed(4);
   const room = src.r ? ents.find((e) => e.uid === src.r && isClosedPoly(e)) : null, ring = room ? ringOf(room, toM) : src.g || null;
-  const list = ents.filter((e) => e.type === 'INSERT' && (U.has(e.uid) || (ring && symbolInfo(e.name)?.cat === 'aydinlatma' && !isEmergencyOnly(e) && insideRingFlat(insXY(e)[0] * toM, insXY(e)[1] * toM, ring))));
-  return hashStr(JSON.stringify(list.map((e) => [e.name, ...insXY(e).map(r)].join()).sort()));
+  const list = ents.filter((e) => e.type === 'INSERT' && (U.has(e.uid) || (!ownOnly && ring && symbolInfo(e.name)?.cat === 'aydinlatma' && !isEmergencyOnly(e) && insideRingFlat(insXY(e)[0] * toM, insXY(e)[1] * toM, ring))));
+  const own = (e) => { const n = (e.columnCount || 1) * (e.rowCount || 1), z = r(e.insertionPoint.z || 0); return U.has(e.uid) && (e._illum || z || n > 1) ? [JSON.stringify(e._illum || 0), z, n] : []; };
+  return hashStr(JSON.stringify(list.map((e) => [e.name, ...insXY(e).map(r), ...own(e)].join()).sort()));
+}
+/** AYD'nin koyduğu armatüre sonradan eklenen veri (devre, tip, katalog, kontrol grubu …); yeni konmuş armatürde '' */
+function lumExtras(doc, e) {
+  const x = (e.attribs || []).map((a) => [a.tag, getAttr(e, a.tag)]).filter(([, v]) => v);
+  for (const f of registry.xdataFields) if (f.get && !f.items && f.key !== '_uid') { let v; try { v = f.get(e, doc); } catch { v = '?'; } if (v) x.push([f.key, v]); }
+  if (e._circuit) x.push(['_circuit', e._circuit]);
+  if (e.layer !== GEN_LAYER) x.push(['layer', e.layer]);
+  const n = (e.columnCount || 1) * (e.rowCount || 1); if (n > 1) x.push(['n', n]);
+  return x.length ? hashStr(JSON.stringify(x)) : '';
+}
+/** Armatürün AYD'den sonra değişip değişmediği: [sembol, yer / duruş / boy, ek veri] */
+function lumMark(doc, e, toM) {
+  const r = (v) => +(+v || 0).toFixed(4);
+  return [e.name, [...insXY(e).map((v) => r(v * toM)), r((e.insertionPoint.z || 0) * toM), r(e.rotation), r((e.xScale ?? 1) * toM), r((e.yScale ?? 1) * toM)].join(), lumExtras(doc, e)];
 }
 /** Oda içine tıklanarak bulunan halka çizimdeki bir kapalı çizginin kendisiyse onun kimliği: köşeleri aynı (başlangıç ve yön farklı olabilir) */
 function ringOwner(doc, ring) {
@@ -130,19 +147,54 @@ function ringOwner(doc, ring) {
 export function recordLabel(doc, textId, lumIds, ring, { cmd, name = '' } = {}) {
   const e = doc.items.get(textId)?.e, src = e && lightSrc(extData('photometry', {}).params || {}, lumIds, [...ring], ring.uid || ringOwner(doc, ring), doc);
   if (!src) return false;
-  docState(doc).labels[e.uid] = { cmd, src, geo: lumGeo(doc, src), room: null, name };
+  const toM = toMOf(), lum = Object.fromEntries(lumIds.map((id) => doc.items.get(id)?.e).filter((x) => x?.uid).map((x) => [x.uid, lumMark(doc, x, toM)]));
+  docState(doc).labels[e.uid] = { cmd, src, geo: lumGeo(doc, src), room: null, name, lum, txt: hashStr(e.text) };
   return true;
 }
 registry.lightLabel = recordLabel;
-/** ARMYERLES ve AYD özet yazılarından çizimin şimdiki armatürlerine / odasına uymayanlar: [{uid, name, why}] */
+/**
+ * AYD'nin aynı odadaki önceki yerleşimi: aynı oda nesnesi ya da (duvarlardan bulunan, biraz değişmiş halkada) armatürlerinin çoğu bu
+ * odada ve alanı en çok iki kat farklı olan. Kullanıcının devreye atadığı, tipini / yerini değiştirdiği armatür silinmez.
+ * @param {number[]} ring çizim biriminde oda halkası @returns {{changes: object[], n: number, kept: string[]}|null} n: silinecek armatür; kept: korunanların adı ve nedeni
+ */
+export function previousAyd(doc, ring) {
+  const labels = docState(doc).labels || {}, toM = toMOf(), uid = ring.uid || ringOwner(doc, ring), ringM = [...ring].map((v) => v * toM), area = (r) => Math.abs(signedArea(r)), A = area(ringM);
+  const ents = modelEnts(doc), byUid = new Map(ents.filter(([, e]) => e.uid).map((x) => [x[1].uid, x])), inside = ([, e]) => insideRingFlat(insXY(e)[0] * toM, insXY(e)[1] * toM, ringM);
+  const changes = [], kept = [], gone = (id, e) => changes.push({ id, before: structuredClone(e), after: null });
+  let found = false, n = 0;
+  for (const [id, e] of ents) {
+    const x = labels[e.uid];
+    if (x?.cmd !== 'AYD' || e.type !== 'MTEXT') continue;
+    const lums = x.src.u.map((u) => byUid.get(u)).filter((q) => q?.[1].type === 'INSERT');
+    if (!(uid && x.src.r === uid)) {
+      const room = x.src.r ? byUid.get(x.src.r)?.[1] : null, old = room && isClosedPoly(room) ? area(ringOf(room, toM)) : x.src.g ? area(x.src.g) : null;
+      const pts = [...lums, [id, e]];
+      if ((old != null && !(Math.min(old, A) >= 0.5 * Math.max(old, A))) || !(pts.filter(inside).length * 2 > pts.length)) continue;
+    }
+    found = true;
+    // rc.6 kaydında armatür başına iz yoktur: bütünün izi tutuyorsa hiçbiri değişmemiştir
+    const same = !x.lum && [lumGeo(doc, x.src), lumGeo(doc, x.src, true)].includes(x.geo);
+    for (const [lid, l] of lums) {
+      const m = lumMark(doc, l, toM), o = x.lum?.[l.uid], pano = getAttr(l, 'PANO'), devre = getAttr(l, 'DEVRE');
+      const why = pano || devre ? t('devreye atanmış: {v}', { v: [pano, devre].filter(Boolean).join('/') }) : doc.isLocked({ e: l }) ? t('kilitli katman')
+        : l._illum?.t || (o && o[0] !== m[0]) ? t('tipi değiştirilmiş') : o ? (o[1] !== m[1] ? t('yeri değiştirilmiş') : o[2] !== m[2] ? t('verisi değiştirilmiş') : '')
+          : m[2] ? t('verisi değiştirilmiş') : same ? '' : t('değişip değişmediği bilinmiyor');
+      if (why) kept.push(`${symText(l.name)} (${why})`); else { gone(lid, l); n++; }
+    }
+    if (doc.isLocked({ e }) || (x.txt && x.txt !== hashStr(e.text))) kept.push(`${t('özet yazısı')} (${doc.isLocked({ e }) ? t('kilitli katman') : t('verisi değiştirilmiş')})`); else gone(id, e);
+  }
+  return found ? { changes, n, kept } : null;
+}
+registry.lightPrev = previousAyd;
+/** ARMYERLES ve AYD özet yazılarından çizimin şimdiki armatürlerine / odasına uymayanlar: [{uid, name, why}]; why '' : eski sürümün kaydı olmayan özet yazısı, güncelliği bilinemez */
 export function staleLabels(doc) {
   const labels = docState(doc).labels || {}, out = [];
-  if (!Object.keys(labels).length) return out;
   let rooms = null;
   for (const [, e] of modelEnts(doc)) {
     const x = labels[e.uid];
+    if (!x && e[FLAG] === 'g' && e.type === 'MTEXT') out.push({ uid: e.uid, name: String(e.text || '').split('\\P')[0].slice(0, 80), why: '' });
     if (!x || (e[FLAG] !== 'g' && !x.cmd) || e.type !== 'MTEXT') continue;
-    let why = lightStale(x.src, doc, t);
+    let why = lightStale(x.src, doc, t, x.cmd === 'AYD'); // AYD akıyı pencereden alır: fotometri tipi yüklenmesi sonucunu değiştirmez
     if (!why && x.geo && x.geo !== lumGeo(doc, x.src)) why = t('armatürler değişti');
     if (!why && x.room) {
       if (!rooms) { try { rooms = getRooms({ doc }); } catch { rooms = []; } }
@@ -491,7 +543,7 @@ setForms(FORM_RAW);
 export async function makeEmergencyBook(H = getHost(), { forms = null, data = null, title = null } = {}) {
   const doc = modelDoc(H);
   const list = forms || [...FORMS.values()];
-  if (!list.length) throw new Error(t('Acil belge şablonu yok (forms/emergency/*.vform)'));
+  if (!list.length) throw new Error(t('Acil belge şablonu yok'));
   let ctx;
   try { ctx = reportContext(H); } catch { ctx = { doc, data: {}, project: { list: [] }, revisions: [], now: new Date() }; }
   ctx.lightauto = data || docData(doc, H);
@@ -704,7 +756,7 @@ async function docDialog(ed) {
         [t('EN 50172 profilini lisanslı nüshadan doğruladım'), chk('en')], [t('TR yangın yönetmeliği profilini doğruladım'), chk('tr')],
       ]),
       status, out,
-      h('p', { class: 'note' }, t('Profil değerleri standart / yönetmelik metninden kopyalanmamıştır ve gömülü hâlleriyle DOĞRULANMAMIŞTIR (kullanici_dogruladi: false). Yürürlükteki Binaların Yangından Korunması Hakkında Yönetmelik ve lisanslı TS EN 50172 / TS EN 1838 nüshasıyla doğrulayın ya da kendi JSON profilinizi yükleyin; profil .vcad dosyasında saklanır.')),
+      h('p', { class: 'note' }, t('Profil değerleri standart / yönetmelik metninden kopyalanmamıştır ve gömülü hâlleriyle DOĞRULANMAMIŞTIR. Yürürlükteki Binaların Yangından Korunması Hakkında Yönetmelik ve lisanslı TS EN 50172 / TS EN 1838 nüshasıyla doğrulayın ya da kendi JSON profilinizi yükleyin; profil .vcad dosyasında saklanır.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => loadJson('tr') }, t('TR profili JSON…')),
         h('button', { class: 'btn', type: 'button', onclick: () => loadJson('en') }, t('EN 50172 profili JSON…')),

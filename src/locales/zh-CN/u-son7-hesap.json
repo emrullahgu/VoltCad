@@ -1,0 +1,17 @@
+{
+  "En kötü durum belirlenemedi: {why}": "无法确定最不利情况: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — 无法确定最不利情况，不生成标签",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "没有回路的空配电箱 ({name}) 及其总开关未计入。",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "无法校验短路耐受能力: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → 装置不动作{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "为 {name} 建议的运行方式也已删除: {modes}。",
+  "Hiçbir şey alınmadı, proje değişmedi.": "未取用任何内容，项目没有变化。",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: 土壤、管道、空气)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "最大短路电流仅为下限值 ({buses}): {why}",
+  "AG (alçak gerilim)": "低压 (LV)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "未计算联络开关闭合的运行方式: 最不利情况未知",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 仅为下限值 (至少 {ik} kA); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "截面未更改 — 其他条件 (Σ%e、自动切断等) 不满足或无法校验的回路: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "截面未更改 — 回路截面足够; 配电箱不满足或无法校验的条件列在摘要中",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "部分选择性：在 Is = {is} A 以内 (Ik ≥ {ik} A) — 请用制造商的选择性表验证"
+}

@@ -53,7 +53,7 @@ async function check(D, info, channel) {
   if (BUSY.has(flow.s)) return;
   const url = channelUrl(info.feed, channel);
   const none = { pending: null, notes: '' };
-  if (!url) { setFlow('idle', t('Güncelleme adresi yapılandırılmamış.'), none); return; }
+  if (!url) { setFlow('idle', t('Bu sürümde otomatik güncelleme yok. Yeni sürümün kurulum dosyasını programı aldığınız yerden edinin.'), none); return; }
   if (!info.keys) { setFlow('idle', errorMessage('NO_KEYS'), none); return; }
   setFlow('checking', t('Denetleniyor…'), none);
   try {

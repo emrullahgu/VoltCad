@@ -15,6 +15,7 @@
 //  6) $DIMSTYLE başlığı tabloda olmayan bir stili gösteriyorsa (şablon: ISO-25) "Standard" yapılır.
 //  7) Satır/sütunlu INSERT'e AcDbMInsertBlock alt sınıf işareti (yoksa LibreDWG diziyi 1 × 1 yazıyordu).
 //  8) Kontrol + uydurma noktalı SPLINE'da uydurma noktaları atılır (LibreDWG ikisini birlikte yazamıyordu: eğri boş kalıyordu).
+//  7b) INSERT ölçeklerinden biri yazılmışsa üçü de yazılır (41/42/43): eksik ölçeği LibreDWG 1 değil ekleme noktasının koordinatı alıyordu.
 //  9) MTEXT'e eksik 73/44 (satır aralığı biçimi / çarpanı) eklenir (yoksa DWG'ye 0 / 0,0 yazılıyordu).
 // LibreDWG kaynağındaki hatalar ise tools/libredwg-web-build/patches/0001-voltcad-libredwg-0.14.patch ile düzeltilir (blok entmode, MTEXT 40/41,
 // hizalı yazı 11, yalnız uydurma noktalı SPLINE, ordinat X bayrağı, DXF okumada karesel strlen).
@@ -210,6 +211,20 @@ export function prepareDxfForDwg(text, { keep: allow = [] } = {}) {
       }
       if (sub >= 0 && (cols > 1 || rows > 1)) { P[sub] = [100, 'AcDbMInsertBlock']; report.minserts++; }
     }
+  }
+
+  // --- 7b) INSERT ölçeği: 1 olan ölçek DXF'te yazılmaz; LibreDWG'nin DXF okuyucusu 41 varken eksik 42 / 43 yerine ekleme noktasının y / z değerini
+  //         alıyordu (ölçüldü: -1, 1, 1 → -1, y, z): aynalı ya da tek yönde büyütülmüş blok çizimin dışına uzanıyordu.
+  {
+    const ins = new Map(); // dizin → önüne eklenecek çiftler
+    for (const r of dxfRecords(P)) {
+      if (r.type !== 'INSERT' || (r.section !== 'ENTITIES' && r.section !== 'BLOCKS')) continue;
+      const at = [-1, -1, -1]; let last = -1;
+      for (let k = r.s + 1; k < r.e && P[k][0] < 1000; k++) { const c = P[k][0]; if (c === 30) last = k; else if (c >= 41 && c <= 43) at[c - 41] = k; }
+      if (last < 0 || at.every((k) => k < 0) || at.every((k) => k >= 0)) continue;
+      at.forEach((k, i) => { if (k >= 0) { last = k; return; } if (!ins.has(last + 1)) ins.set(last + 1, []); ins.get(last + 1).push([41 + i, '1.0']); });
+    }
+    if (ins.size) { const out = []; for (let k = 0; k <= P.length; k++) { for (const x of ins.get(k) || []) out.push(x); if (k < P.length) out.push(P[k]); } P = out; }
   }
 
   // --- 8) SPLINE: hem kontrol hem uydurma noktası taşıyan eğri LibreDWG'de knots/kontrol noktalarını yitiriyordu (ölçüldü:

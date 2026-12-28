@@ -17,7 +17,7 @@
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "قدرة المنطقة {a} W لا تطابق وحدات الإنارة في الرسم (الآن {b} W) — أنشئ المناطق من جديد في نافذة LENI",
   "Aydınlatma sonuçlarının güncelliği": "حداثة نتائج الإنارة",
   "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "نتائج الإنارة ونصوص الملخص على المخطط التي لم يُعَد حسابها بعد تغيير وحدة الإنارة أو النوع أو الغرفة أو معامل الصيانة",
-  "Bayat aydınlatma sonucu": "نتيجة إنارة قديمة",
+  "Güncel olmayan aydınlatma sonucu": "نتيجة إنارة قديمة",
   "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: قديم، {why}؛ النص في الرسم والنتيجة المحفوظة قديمان",
   "{cmd} ile yeniden hesaplayın": "أعد الحساب باستخدام {cmd}",
   "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "حُدِّث التخطيط الموجود لهذه الحدود: {name}{kept} — «وضع في الرسم» يستبدل الألواح السابقة",

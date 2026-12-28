@@ -9,6 +9,7 @@ import { purgeScan, runHygiene } from '../hygiene.js';
 import { getDimStyleTable } from '../standards.js';
 import { blockUsage } from './core.js';
 import { commitAcross } from '../multicommit.js';
+import { putTable, putDimState, namesUsed } from '../tablemerge.js';
 import { t, N_ } from '../i18n.js';
 import { renameVpLayer, vpLayerSnapshot, restoreVpLayers } from '../vplayers.js'; // u2-10a
 
@@ -120,8 +121,7 @@ export function purgeApply(doc, sel, o = {}) {
   const geometry = g.zero + g.emptyText;
   if (!total && !geometry) return null;
   const before = {}, after = {};
-  const dim = v.dimStyles.length ? [doc._dimStyles.tbl, Object.fromEntries(Object.entries(doc._dimStyles.tbl).filter(([n]) => !v.dimStyles.includes(n)))] : null;
-  const setDim = (i) => { if (dim && doc._dimStyles) doc._dimStyles.tbl = structuredClone(dim[i]); };
+  const dim = v.dimStyles.length ? [structuredClone(doc._dimStyles), { ...structuredClone(doc._dimStyles), tbl: Object.fromEntries(Object.entries(doc._dimStyles.tbl).filter(([n]) => !v.dimStyles.includes(n)).map(([n, s]) => [n, structuredClone(s)])) }] : null;
   if (total) for (const { key } of PURGE_KINDS) {
     const map = doc[MAP_OF[key]];
     if (!map) continue;
@@ -129,11 +129,15 @@ export function purgeApply(doc, sel, o = {}) {
     const drop = new Set(v[key]);
     after[key] = [...map].filter(([n]) => !drop.has(n));
   }
-  const setSide = (src) => { for (const k of Object.keys(src)) { const map = doc[MAP_OF[k]]; map.clear(); for (const [n, x] of src[k]) map.set(n, x); } };
+  // yalnız bu adımın sildikleri gider ya da geri gelir: öteki sekmede sonradan açılan tanım kalır, sonradan kullanılan tanım yinelerken silinmez
+  const setSide = (from, to, used = null) => {
+    if (dim) putDimState(doc, dim[to === after ? 0 : 1], dim[to === after ? 1 : 0], used?.dimStyles);
+    for (const k of Object.keys(to)) putTable(doc[MAP_OF[k]], from[k], to[k], { used: used?.[MAP_OF[k]], auto: k === 'layers' });
+  };
   // u2-10a: silinen katmanın pencere ayarları da gider
   const vpWas = v.layers.length ? vpLayerSnapshot(doc) : null, dropVp = () => { for (const n of v.layers) renameVpLayer(doc, n, null); };
-  setSide(after); setDim(1); dropVp();
-  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(before); setDim(0); if (vpWas) restoreVpLayers(vpWas); o.onRestore?.('undo'); }, redo: () => { setSide(after); setDim(1); dropVp(); o.onRestore?.('redo'); } });
+  setSide(before, after); dropVp();
+  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(after, before); if (vpWas) restoreVpLayers(vpWas); o.onRestore?.('undo'); }, redo: () => { setSide(before, after, namesUsed(doc)); dropVp(); o.onRestore?.('redo'); } });
   doc.dirty = true;
   return { counts, geometry };
 }

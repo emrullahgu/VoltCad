@@ -38,11 +38,11 @@ async function myVersions() {
   if (!d) return [];
   try { return await listVersionsFor(await _versionStore(), ensureUid(d), docName()); } catch { return []; }
 }
-/** Sürümden revizyon tarafı: {doc, project, name} */
+/** Sürümden revizyon tarafı: {doc, project, name}. Pano listesi boş projede panolar gerçekten eklenmiştir (list: []); null = pano verisi yok */
 async function sideFromVersion(meta) {
   const native = await loadVersion(await _versionStore(), meta.id);
   const p = panelsOfNative(native);
-  return { doc: docFromNative(native, meta.name), project: p ? { list: p.list || [], source: p.source || null, meta: p.meta || {} } : null, name: t('Sürüm: {name}', { name: meta.name }), cost: native?.panels?.ext?.boqcost || null, extra: extrasOfNative(native) };
+  return { doc: docFromNative(native, meta.name), project: native?.panels ? { list: p?.list || [], source: p?.source || null, meta: p?.meta || {} } : null, name: t('Sürüm: {name}', { name: meta.name }), cost: native?.panels?.ext?.boqcost || null, extra: extrasOfNative(native) };
 }
 function currentSide() {
   const P = H()?.project?.() || null;
@@ -98,7 +98,7 @@ async function run() {
       const f = await pickFile();
       if (!f) return;
       const o = await _otherFromFile(f);
-      oldSide = { doc: o.doc, project: o.panels ? { list: o.panels.list || [], source: o.panels.source || null } : null, name: f.name, extra: o.extra };
+      oldSide = { doc: o.doc, project: o.panels || o.extra ? { list: o.panels?.list || [], source: o.panels?.source || null } : null, name: f.name, extra: o.extra };
     }
     newSide = r.neu.kind === 'version' ? await sideFromVersion(versions.find((m) => m.id === r.neu.id)) : currentSide();
   } catch (err) { console.error(err); msg(t('Revizyon okunamadı: {msg}', { msg: err.message }), true); return; }

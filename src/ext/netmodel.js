@@ -95,6 +95,19 @@ function sized(H, width, build) {
 }
 const newId = (N, prefix) => { const used = new Set([...N.sources.map((s) => s.id), ...N.couplings.map((c) => c.id)]); let i = 1; while (used.has(`${prefix}${i}`)) i++; return `${prefix}${i}`; };
 
+/** Silinen kaynağın / kuplajın şalter durumu modlarda kalmasın: aynı kimliği (K1) alan yeni kuplaj eski modda kendiliğinden kapanırdı. Yalnız bu kuplaj için önerilmiş mod da silinir */
+function dropSwitch(D, x) {
+  if (!x) return;
+  const q = `Q:${x.id}`, hit = D.modes.filter((m) => q in m.sw);
+  for (const m of hit) delete m.sw[q];
+  const cut = D.modes.filter((m) => m.id.startsWith(`CUT-${x.id}-`)), kept = hit.filter((m) => !cut.includes(m)), nm = (L) => L.map((m) => m.name).join(', ');
+  D.modes = D.modes.filter((m) => !cut.includes(m));
+  delete D.switches[q]; for (const k of [`K:${x.id}`, `I:${x.id}`]) delete D.lines[k];
+  const said = [cut.length ? t('{name} için önerilmiş işletme modları da silindi: {modes}.', { name: x.name || x.id, modes: nm(cut) }) : '',
+    kept.length ? t('{name} işletme modlarından da çıkarıldı ({modes}). Modları "İşletme modları" sekmesinde denetleyin.', { name: x.name || x.id, modes: nm(kept) }) : ''].filter(Boolean).join(' ');
+  if (said) getHost().toast?.(said);
+}
+
 /**
  * Tek diyalog, üç görünüm: 'model' (kaynak / kuplaj / sistem), 'modes' (matris), 'check' (bulgular + mod özeti).
  * Düzenlemeler taslak üzerinde yapılır; "Kaydet" doc.net'e tek geri alma adımıyla yazar.
@@ -126,7 +139,7 @@ export async function netDialog(view = 'modes') {
       const S = modelSummary(M);
       body.replaceChildren(
         h('h2', {}, t('Ağ modeli ve işletme modları')),
-        h('p', { class: 'muted', style: 'font-size:12px' }, t('{counts} · Bulgular: {findings}{dirty}', { counts: [tn('{n} kaynak', S.sources), tn('{n} bara', S.buses), tn('{n} kuplaj', S.couplings), tn('{n} devre ({kW} kW bağlı)', S.loads, { kW: nf(S.kW, 3) }), tn('{n} şalter', S.switches)].join(', '), findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked)].join(', '), dirty: dirty ? t(' · kaydedilmemiş değişiklik var') : '' })),
+        h('p', { class: 'muted', style: 'font-size:12px' }, t('{counts} · Bulgular: {findings}{dirty}', { counts: [tn('{n} kaynak', S.sources), tn('{n} bara', S.buses), tn('{n} kuplaj', S.couplings), tn('{n} devre ({kW} kW bağlı)', S.loads, { kW: nf(S.kW, 3) }), tn('{n} şalter', S.switches)].join(', '), findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} kontrol edilemedi', A.counts.unchecked)].join(', '), dirty: dirty ? t(' · kaydedilmemiş değişiklik var') : '' })),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px' }, tabBtn('model', t('Kaynaklar ve sistem')), tabBtn('modes', t('İşletme modları')), tabBtn('check', t('Denetim ({n})', { n: A.counts.error + A.counts.warn }))),
         view === 'model' ? modelView(M) : view === 'modes' ? modesView(M, A) : checkView(M, A),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
@@ -146,19 +159,20 @@ export async function netDialog(view = 'modes') {
       const ds = M.nodes.get(M.defaultSource);
       const dsw = switchList(M).filter((s) => M.branches.get(s.branch)?.source === ds.id);
       const eq = (n) => { const e = sourceEquivalent(n); return !e ? '—' : e.R != null ? `Z ≈ ${nf(Math.hypot(e.R, e.X) * 1000, 2)} mΩ` : `Ilim ≈ ${nf(e.Ilim, 0)} A`; };
+      const WIDE = { style: 'min-width:92px' }, STATE = { style: 'min-width:130px' }; // parametre sütunu geniş: seçim kutuları okunmayacak kadar daralmasın
       const srcRows = draft.sources.map((s, i) => {
         const n = M.nodes.get(`SRC:${s.id}`);
         const keys = Object.keys(SOURCE_DEFAULTS[s.kind]);
         return h('tr', {},
           td(h('b', {}, s.id), h('br'), txtIn(s.name, (v) => edit((D) => { D.sources[i].name = v; }), '80px')),
-          td(sel(s.kind, Object.entries(SOURCE_KINDS), (v) => edit((D) => { D.sources[i].kind = v; D.sources[i].params = { ...SOURCE_DEFAULTS[v] }; D.sources[i].role = SOURCE_ROLE[v]; }))),
-          td(sel(s.role, [['normal', t('asıl')], ['backup', t('yedek')]], (v) => edit((D) => { D.sources[i].role = v; }))),
-          td(sel(s.bus, busOpts, (v) => edit((D) => { D.sources[i].bus = v; }))),
-          td(sel(s.earthing, earthOpts(`(${draft.system || 'TN-S'})`), (v) => edit((D) => { D.sources[i].earthing = v; }))),
+          td(sel(s.kind, Object.entries(SOURCE_KINDS), (v) => edit((D) => { D.sources[i].kind = v; D.sources[i].params = { ...SOURCE_DEFAULTS[v] }; D.sources[i].role = SOURCE_ROLE[v]; }), STATE)),
+          td(sel(s.role, [['normal', t('asıl')], ['backup', t('yedek')]], (v) => edit((D) => { D.sources[i].role = v; }), WIDE)),
+          td(sel(s.bus, busOpts, (v) => edit((D) => { D.sources[i].bus = v; }), WIDE)),
+          td(sel(s.earthing, earthOpts(`(${draft.system || 'TN-S'})`), (v) => edit((D) => { D.sources[i].earthing = v; }), WIDE)),
           td(sel(s.nEarth, nEarthOpts, (v) => edit((D) => { D.sources[i].nEarth = v; }))),
           td(...keys.map((k) => h('label', { style: 'display:inline-block;margin:0 6px 2px 0;font-size:11px' }, PARAM_LABELS[k], ' ', numIn(s.params[k], (v) => edit((D) => { D.sources[i].params[k] = v; }), '62px')))),
-          td(sel(s.sw.poles, polesOpts, (v) => edit((D) => { D.sources[i].sw.poles = v ? +v : null; })), ' ', sel(s.sw.normal, [['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.sources[i].sw.normal = v; })), h('br'), h('span', { class: 'muted', style: 'font-size:11px' }, n ? `${[...M.switches.values()].find((w) => w.branch === `I:${s.id}`)?.id || ''} · ${eq(n)}` : t('bağlanmadı'))),
-          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.sources.splice(i, 1); }) }, t('Sil'))));
+          td(sel(s.sw.poles, polesOpts, (v) => edit((D) => { D.sources[i].sw.poles = v ? +v : null; })), ' ', sel(s.sw.normal, [['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.sources[i].sw.normal = v; }), STATE), h('br'), h('span', { class: 'muted', style: 'font-size:11px' }, n ? `${[...M.switches.values()].find((w) => w.branch === `I:${s.id}`)?.id || ''} · ${eq(n)}` : t('bağlanmadı'))),
+          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { dropSwitch(D, D.sources.splice(i, 1)[0]); }) }, t('Sil'))));
       });
       const cpRows = draft.couplings.map((c, i) => h('tr', {},
         td(h('b', {}, c.id), h('br'), txtIn(c.name, (v) => edit((D) => { D.couplings[i].name = v; }), '80px')),
@@ -166,13 +180,13 @@ export async function netDialog(view = 'modes') {
         td(sel(c.b, busOpts, (v) => edit((D) => { D.couplings[i].b = v; }))),
         td(sel(c.dir, [['none', t('iki yönlü')], ['a2b', t('yönlü (A → B)')]], (v) => edit((D) => { D.couplings[i].dir = v; }))),
         td(sel(c.poles, polesOpts, (v) => edit((D) => { D.couplings[i].poles = v ? +v : null; }))),
-        td(sel(c.normal, [['open', t('normalde açık')], ['closed', t('normalde kapalı')]], (v) => edit((D) => { D.couplings[i].normal = v; }))),
+        td(sel(c.normal, [['open', t('normalde açık')], ['closed', t('normalde kapalı')]], (v) => edit((D) => { D.couplings[i].normal = v; }), STATE)),
         td(h('label', {}, h('input', { type: 'checkbox', checked: c.locked, onchange: (e) => edit((D) => { D.couplings[i].locked = e.target.checked; }) }), ' ' + t('kilitli'))),
-        td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.couplings.splice(i, 1); }) }, t('Sil')))));
+        td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { dropSwitch(D, D.couplings.splice(i, 1)[0]); }) }, t('Sil')))));
       const swRows = switchList(M).filter((s) => s.role !== 'coupling' && !(s.role === 'incomer' && M.branches.get(s.branch)?.source !== M.defaultSource)).map((s) => h('tr', {},
         td(s.label), td(SWITCH_ROLE[s.role] || s.role),
         td(sel(draft.switches[s.id]?.poles ?? '', polesOpts, (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), poles: v ? +v : null }; }))),
-        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; })))));
+        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; }), STATE))));
       const busRows = buses.map((b) => {
         const o = draft.buses.find((x) => x.name === b);
         return h('tr', {}, td(b), td(sel(o?.sys || '', earthOpts(t('(kaynaktan)')), (v) => edit((D) => { const x = D.buses.find((y) => y.name === b); if (x) x.sys = v; else D.buses.push({ name: b, sys: v }); }))));
@@ -212,7 +226,7 @@ export async function netDialog(view = 'modes') {
       });
       const head = h('tr', {}, th(t('Şalter')), th(t('Kutup')), ...modes.map((m, mi) => th(
         h('input', { type: 'radio', name: 'actmode', checked: draft.activeMode === m.id, title: t('Etkin mod'), onchange: () => edit((D) => { D.activeMode = m.id; }) }), ' ',
-        txtIn(m.name, (v) => edit((D) => { D.modes[mi].name = v; }), '120px'), h('br'),
+        txtIn(m.name, (v) => edit((D) => { D.modes[mi].name = v; }), '210px'), h('br'),
         sel(m.kind, Object.entries(MODE_KINDS), (v) => edit((D) => { D.modes[mi].kind = v; })),
         h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.allowParallel, onchange: (e) => edit((D) => { D.modes[mi].allowParallel = e.target.checked; }) }), t(' paralele izin')),
         h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.active, onchange: (e) => edit((D) => { D.modes[mi].active = e.target.checked; }) }), t(' hesaba kat')),
@@ -232,8 +246,8 @@ export async function netDialog(view = 'modes') {
             sumRow(t('Hata'), (T) => (T ? String(T.issues.filter((i) => i.severity === 'error').length) : ''))))
           : h('p', { class: 'muted' }, t('Kayıtlı işletme modu yok — hesaplar şalterlerin normal durumuyla yapılır. "Önerilen modları ekle" normal, kaynak devre dışı (kuplajla aktarma) ve jeneratör/KGK acil modlarını üretir.'))),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;flex-wrap:wrap' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const have = new Set(D.modes.map((m) => m.id)); for (const m of suggestModes(M)) if (!have.has(m.id)) D.modes.push(m); }) }, t('Önerilen modları ekle')),
-          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { let i = D.modes.length + 1; while (D.modes.some((m) => m.id === `M${i}`)) i++; D.modes.push({ id: `M${i}`, name: `Mod ${i}`, kind: 'other', sw: {}, active: true }); }) }, t('+ Boş mod')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const have = new Set((draft.modes || []).map((m) => m.id)), add = suggestModes(M).filter((m) => !have.has(m.id)); if (!add.length) { getHost().toast?.(t('Eklenecek önerilen mod yok: önerilenlerin hepsi listede. Başka bir durum için "+ Boş mod" ile ekleyip hücrelere tıklayın.')); return; } edit((D) => { D.modes.push(...add); }); } }, t('Önerilen modları ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { let i = D.modes.length + 1; while (D.modes.some((m) => m.id === `M${i}`)) i++; D.modes.push({ id: `M${i}`, name: t('Mod {i}', { i }), kind: 'other', sw: {}, active: true }); }) }, t('+ Boş mod')),
           h('label', { style: 'font-size:12px' }, h('input', { type: 'checkbox', checked: showCircuits, onchange: (e) => { showCircuits = e.target.checked; render(); } }), t(' devre şalterlerini göster'))),
         h('p', { class: 'note' }, t('Soluk hücre: şalterin normal durumu (modda yazılmamış). Hücreye tıklamak o modda durumu tersine çevirir; yeniden tıklamak normale döndürür. Etkin mod (radyo) yük akışı ve kısa devre hesaplarına geçer; "hesaba kat" işaretli modlar zarf (en kötü durum) hesabına girer.')));
     }
@@ -251,11 +265,11 @@ export async function netDialog(view = 'modes') {
         return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'))));
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
-        h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
+        h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} kontrol edilemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
         A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, pathRows.length ? t('Bulgu yok.') : t('Ağ modeli boş: denetim yapılmadı.')),
         h('div', { class: 'section-title' }, t('Besleme yolları ve bara sistem tipi — {name}', { name: T0.mode.name })),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(tc('topraklama', 'Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),
-        h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));
+        h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Kontrol edilemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));
     }
 
     f.append(body);

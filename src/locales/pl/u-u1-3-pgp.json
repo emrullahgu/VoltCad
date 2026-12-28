@@ -1,5 +1,5 @@
 {
-  "** Bu komut şeffaf olarak kullanılamaz **": "** Tego polecenia nie można wywołać jako przezroczystego **",
+  "** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **": "** Tego polecenia nie można użyć podczas działania innego polecenia; najpierw zakończ je klawiszem Esc **",
   "** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **": "** Polecenia przezroczyste można zagnieżdżać maksymalnie do {n} poziomów **",
   "{cmd} komutu sürdürülüyor.": "Wznawianie polecenia {cmd}.",
   "YAKINLAŞTIR": "ZOOM",

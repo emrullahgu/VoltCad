@@ -72,7 +72,7 @@ async function start(ed) {
   if (!/^([a-z]:[\\/]|[\\/])/i.test(p)) p = dwgPrefix(getHost().app) + p;
   const f = await D.openPath(p, { why: true });
   if (f?.error) { getHost().toast(f.error, true); return null; }
-  if (!f) getHost().toast(t('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ') + p, true);
+  if (!f) getHost().toast(t('Dosya bulunamadı ya da okuma izni yok. Dosyayı "Aç" penceresinden (Ctrl+O) seçin: ') + p, true);
   return run(f);
 }
 

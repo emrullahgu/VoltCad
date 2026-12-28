@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "Щит изменён: {name}",
+  "Katalog kaydı uygulandı: {id}": "Применена запись каталога: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "Главный выключатель {main} А < {I} А: ток ввода в режиме работы «{mode}» (по модели сети; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "Наибольший ток ввода {I} А, в режиме работы «{mode}» (по модели сети; YUKAKISI). Главный выключатель и питающая линия проверяются по этому току.",
+  "yükü eksik devreler: {list}": "группы без данных о нагрузке: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "не хватает данных для распределения тока при параллельной работе: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "нет режима работы с включённым секционным выключателем ({list}): в окне ISLETMEMODU нажмите «{button}» и сохраните; если он никогда не включается, заблокируйте его в окне AGMODELI",
+  "yük akışı çözülemedi": "расчёт потокораспределения не сошёлся",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "Проверка тока ввода в режимах работы и главного выключателя невозможна: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Добавьте режим работы, в котором секционный выключатель включён",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "режим «{mode}», в котором секционный выключатель включён, не учитывается: отметьте у режима флажок «{box}» в окне ISLETMEMODU"
+}

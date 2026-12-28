@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "o número de cabos em paralelo deve ser inteiro",
   "çizimdeki sembollerin bir bölümünün gücü": "potência de parte dos símbolos do desenho",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Corrija os valores negativos, fracionários ou não numéricos nos campos do quadro",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Valor do quadro inválido, não foi possível verificar o resultado: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "Valor do quadro inválido, não foi possível verificar o resultado: {liste}"
 }

@@ -12,9 +12,9 @@ Projeyi dağıtım şirketine (EDAŞ) ya da belediyeye göndermeden önce kural 
 - `src/ext/precheck.js`: komutlar, "Ön kontrol" sekmesi, proje ayarı penceresi.
 - Testler: `tests/precheck.test.js`.
 
-Mevcut modüllerin üstüne kuruludur: hesap uygunluğu `src/rules.js` kural motoru ("panel" ve "net" paketleri; MESAJLAR /
+<!-- geliştirici -->Mevcut modüllerin üstüne kuruludur: hesap uygunluğu `src/rules.js` kural motoru ("panel" ve "net" paketleri; MESAJLAR /
 KURALDENETIM ile aynı bulgular), çizim ↔ cetvel uyumu `src/autocircuit.js auditInstallation` (TESISATDENETIM), antet
-`src/titleblock.js`, revizyon `src/revisions.js`, ölçek `src/scalelist.js`. Bulgular kural motorunun ortak şemasındadır
+`src/titleblock.js`, revizyon `src/revisions.js`, ölçek `src/scalelist.js`.<!-- /geliştirici --> Bulgular kural motorunun ortak şemasındadır
 (`makeFinding`): kod, şiddet, ileti, öneri, çizim başvuruları.
 
 ## Komutlar
@@ -55,7 +55,7 @@ MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
 | `PRE.CIR.NO` | Devreler | Devre numarası dolu ve panoda tekil | hata |
 | `PRE.CIR.PANEL` | Devreler | Pano adı tekil; sembollerin PANO özniteliği projede tanımlı | hata |
 | `PRE.CIR.AUDIT` | Devreler | TESISATDENETIM: atanmamış yük sembolü, güzergâhsız devre, sembolsüz güzergâh, cetvelle uyumsuz devre, çizimde karşılığı kalmamış satır | uyarı |
-| `PRE.CALC` | Hesaplar | Pano ve ağ kural paketlerinin hata / boyutlandırma bulguları (hata), denetlenemeyenler (uyarı), profil isterse uyarılar | hata |
+| `PRE.CALC` | Hesaplar | Pano ve ağ kural paketlerinin hata / boyutlandırma bulguları (hata), kontrol edilemeyenler (uyarı), profil isterse uyarılar | hata |
 | `PRE.CALC.MANUAL` | Hesaplar | Elle girilen Ze ve Iz değerleri (kaynağı raporda belirtilmeli) | bilgi |
 | `PRE.LAY.MISSING` | Katmanlar | Profilin zorunlu katmanları var ve dolu | uyarı |
 | `PRE.LAY.HIDDEN` | Katmanlar | Dolu katman kapalı / dondurulmuş (bilgi) ya da çizdirilmiyor (uyarı) | uyarı |

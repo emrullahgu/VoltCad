@@ -107,8 +107,12 @@ export function imageRows(dev, opt = DEFAULTS) {
   return rows;
 }
 
-/** 0.9.0-rc.6 ve öncesinin görüntü genişliği (× sembol boyu): uç adı ile adres birbirine giriyordu */
-const OLD_IMAGE_WIDTH = 1.1;
+/** Eski görüntü genişlikleri (× sembol boyu): rc.6 ve öncesi 1.1 (uç adı ile adres birbirine giriyordu), sonrası 1.35 (uzun adres taşıyordu) */
+const OLD_IMAGE_WIDTHS = [1.1, 1.35];
+/** Açtırma elemanı kutusunun yarı yüksekliği (× sembol boyu; src/symbols.js VC_KORUMA_TETIK, VC_KAK_TETIK) */
+const TRIP_HALF = 0.3;
+/** Yazı genişliği / yüksekliği (Arial): her bilgisayarda aynı olmalı, yoksa görüntü her açılışta yeniden yazılır (geometry.js textWidth yazı tipine bağlıdır) */
+const approxWidth = (s) => [...String(s)].reduce((w, c) => w + (/[\/.,:|' ]/.test(c) ? 0.39 : c === '-' ? 0.46 : /\d/.test(c) ? 0.78 : c < '\u2e80' ? 1 : 1.4), 0);
 /** Küçük kontak simgesi (x, y merkez; h satır yüksekliği) */
 function glyph(kind, x, y, h, P) {
   const L = (x1, y1, x2, y2) => ({ type: 'LINE', ...P, startPoint: { x: x + x1 * h, y: y + y1 * h, z: 0 }, endPoint: { x: x + x2 * h, y: y + y2 * h, z: 0 } });
@@ -121,8 +125,9 @@ function glyph(kind, x, y, h, P) {
 }
 
 /**
- * Kontak görüntüsü nesneleri (bobinin alt ucunun altında, dünya eksenine hizalı).
- * Satır: [simge] [uç adları] [adres]. Üstte ayırıcı çizgi, solda dikey eksen.
+ * Kontak görüntüsü nesneleri (bobinin alt ucunun, açtırma elemanında kutunun altında; dünya eksenine hizalı).
+ * Satır: [simge] [uç adları] [adres]. Üstte ayırıcı çizgi, solda dikey eksen. Genişlik en uzun satıra göredir;
+ * opt.oldWidth: eski düzen (sabit genişlik, açtırma elemanında kutunun ortasından başlar).
  */
 export function imageEntities(dev, rows, opt = {}) {
   const main = dev.main;
@@ -131,18 +136,21 @@ export function imageEntities(dev, rows, opt = {}) {
   const P = { layer: opt.layer || CREF_LAYER, colorIndex: 256, _cref: owner };
   const s = symbolSize(main.e);
   const [bx, by] = pinWorld(main.e, main.e && main.def.pins?.length ? main.def.pins.length - 1 : 0);
-  const rh = 0.34 * s, th = 0.15 * s, w = (opt.width || 1.35) * s;
-  const y0 = by - 0.12 * s;
+  const rh = 0.34 * s, th = 0.15 * s, old = opt.oldWidth, box = !main.def.pins?.length && !old; // açtırma elemanı kutusu
+  const left = bx - (box ? 0.3 : 0.35) * s, gx = bx - (box ? 0.22 : 0.2) * s, tx = bx - (box ? 0.12 : 0.02) * s;
+  const label = (r) => r.pins || (r.used ? '?' : fnShortOut(r.kind)), widest = (f) => th * Math.max(...rows.map((r) => approxWidth(f(r))));
+  const w = old ? old * s : Math.max(box ? 0 : 1.35 * s, tx - left + widest(label) + 0.05 * s + widest((r) => r.addr || ''));
+  const y0 = by - (box ? TRIP_HALF + 0.18 : 0.12) * s;
   const out = [
-    { type: 'LINE', ...P, startPoint: { x: bx - 0.35 * s, y: y0, z: 0 }, endPoint: { x: bx - 0.35 * s + w, y: y0, z: 0 } },
-    { type: 'LINE', ...P, startPoint: { x: bx - 0.35 * s, y: y0, z: 0 }, endPoint: { x: bx - 0.35 * s, y: y0 - rows.length * rh, z: 0 } },
+    { type: 'LINE', ...P, startPoint: { x: left, y: y0, z: 0 }, endPoint: { x: left + w, y: y0, z: 0 } },
+    { type: 'LINE', ...P, startPoint: { x: left, y: y0, z: 0 }, endPoint: { x: left, y: y0 - rows.length * rh, z: 0 } },
   ];
   rows.forEach((r, i) => {
     const y = y0 - (i + 0.5) * rh;
-    out.push(...glyph(r.kind, bx - 0.2 * s, y, rh, P));
+    out.push(...glyph(r.kind, gx, y, rh, P));
     const T = (x, str, ha) => ({ type: 'TEXT', ...P, text: str, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: ha, valign: 2 });
-    out.push(T(bx - 0.02 * s, r.pins || (r.used ? '?' : fnShortOut(r.kind)), 0));
-    if (r.addr) out.push(T(bx - 0.35 * s + w, r.addr, 2));
+    out.push(T(tx, label(r), 0));
+    if (r.addr) out.push(T(left + w, r.addr, 2));
   });
   return out;
 }
@@ -195,7 +203,7 @@ export function planCrossref(doc, o = {}) {
       if (hasImg && opt.image && (!only || dev.main.doc === only)) {
         const rows = imageRows(dev, opt);
         const ents = imageEntities(dev, rows, opt);
-        if (ents.length) imgOwners.set(ents[0]._cref, { dev, doc: dev.main.doc, ents, old: () => imageEntities(dev, rows, { ...opt, width: OLD_IMAGE_WIDTH }) });
+        if (ents.length) imgOwners.set(ents[0]._cref, { dev, doc: dev.main.doc, ents, old: () => OLD_IMAGE_WIDTHS.map((oldWidth) => imageEntities(dev, rows, { ...opt, oldWidth })) });
       }
     }
   }
@@ -223,9 +231,9 @@ export function planCrossref(doc, o = {}) {
   }
   for (const [owner, list] of existing) {
     const w = imgOwners.get(owner);
-    // içeriği doğru, dar düzendeki eski görüntü yerinde kalır
+    // içeriği doğru, eski düzendeki görüntü yerinde kalır
     const cur = w && list.every((x) => x.doc === w.doc) ? sig(list.map((x) => x.e)) : null;
-    if (cur != null && (cur === sig(w.ents) || cur === sig(w.old()))) { imgOwners.delete(owner); continue; }
+    if (cur != null && (cur === sig(w.ents) || w.old().some((x) => cur === sig(x)))) { imgOwners.delete(owner); continue; }
     for (const x of list) { push(x.doc, { id: x.id, before: structuredClone(x.e), after: null }); stats.removed++; }
   }
   for (const w of imgOwners.values()) {

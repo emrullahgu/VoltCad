@@ -15,7 +15,7 @@ türünde, ELLIPSE ve SPLINE önceki gibi uydurma SPLINE olarak ötelenir.
 | Mesafe | `T` (ya da `N`) **Noktadan geçen** (Through) | Her ötelemenin mesafesi tıklanan geçiş noktasından ölçülür: LINE, XLINE ve RAY için sonsuz doğruya dik uzaklık (AutoCAD gibi), ARC/CIRCLE için merkeze göre radyal fark, polyline/elips/spline için en kısa uzaklık. Sonraki komutta varsayılan "Noktadan geçen" olur (OFFSETDIST = −1; oturumun ilk varsayılanı da budur). |
 | Mesafe | `E` (ya da `S`) **Sil** (Erase) | "Öteledikten sonra kaynak nesne silinsin mi?" — `E`/`Y` Evet, `H`/`N` Hayır (AutoCAD OFFSETERASE). Kaynak, ötelemeyle aynı geri alma adımında silinir. |
 | Mesafe | `L` (ya da `K`) **Katman** (Layer) | `G`/`C` **Geçerli**: sonuç geçerli katmana konur (renk, çizgi tipi gibi diğer özellikler kaynaktan gelir); `K`/`S` **Kaynak** (varsayılan): kaynağın katmanı. |
-| Nesne | tıklama | Ötelenecek nesne (kilitli/kapalı katmandakiler seçilemez). |
+| Nesne | tıklama | Ötelenecek nesne (kapalı katmandakiler seçilemez; kilitli katmandaki seçilmez, nedeni söylenir). |
 | Nesne | `E`/`B` Bitir, Enter | Komuttan çıkar. |
 | Nesne / Taraf | `U` (ya da `G`) **Geri al** | Bu komuttaki son ötelemeyi geri alır (araç dışında çizim değişmişse reddeder). |
 | Taraf | tıklama | Ötelenecek taraf (Noktadan geçen modunda geçiş noktası). Önizleme imleçle güncellenir. |
@@ -39,8 +39,8 @@ doldurulacağı seçilir (AutoCAD sistem değişkeniyle aynı değerler):
 ## Algoritma
 
 Yöntem CavalierContours'un paralel öteleme algoritmasıdır (Jedidiah Buck McCready, MIT lisansı,
-`include/cavc/polylineoffset.hpp`; Rust sürümü `cavalier_contours`). Kod kopyalanmadı; `src/offset2d.js` içinde
-yeniden yazıldı. Polyline `(x, y, bulge)` dizisidir; bulge = tan(θ/4), θ yay açıklığı (DXF grup kodu 42, CCW > 0).
+`include/cavc/polylineoffset.hpp`; Rust sürümü `cavalier_contours`). <!-- geliştirici -->Kod kopyalanmadı; `src/offset2d.js` içinde
+yeniden yazıldı.<!-- /geliştirici --> Polyline `(x, y, bulge)` dizisidir; bulge = tan(θ/4), θ yay açıklığı (DXF grup kodu 42, CCW > 0).
 
 1. **Ham öteleme parçaları.** Her doğru, birim yönü (uₓ, u_y) için sol normal (−u_y, uₓ) yönünde d kadar kayar.
    Yay merkezi (c) ve yarıçapı (r): kiriş k, θ = 4·atan(b) için r = k / (2·sin(θ/2)); ötelenen yayın yarıçapı

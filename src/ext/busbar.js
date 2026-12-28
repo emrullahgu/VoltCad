@@ -16,6 +16,7 @@ import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js'
 import { computeProject, computePanel } from '../panel.js';
 import { calcInputChanged } from './findings.js';
 import { uncheckedText } from '../verdict.js';
+import { geriAl } from '../karar.js';
 import { t, tOut, getOutLang, numLocale } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { reportFinding, sectionFailed } from '../rules/calcfind.js';
@@ -280,7 +281,7 @@ async function buswayDialog() {
       const saveTypes = () => {
         let arr;
         try { arr = ta.value.trim() ? JSON.parse(ta.value) : []; } catch (err) { msg.textContent = t('JSON okunamadı: {message}', { message: err.message }); return; }
-        if (!Array.isArray(arr)) { msg.textContent = t('Dizi bekleniyor'); return; }
+        if (!Array.isArray(arr)) { msg.textContent = t('Dosya biçimi tanınmadı: bara kanalı tiplerinin listesi bekleniyor'); return; }
         const ok = arr.map(normalizeBuswayType).filter(Boolean);
         const x = storeBusway(true); x.types = ok; persist();
         msg.textContent = t('{okCount} tip kaydedildi{v} — pencereyi yeniden açınca listede görünür', { okCount: ok.length, v: ok.length < arr.length ? t(' ({v} geçersiz kayıt atıldı: id, In, R20 zorunlu)', { v: arr.length - ok.length }) : '' });
@@ -314,18 +315,20 @@ function fireDialog() {
     const build = () => {
       const R = normalizeFireRule(project()?.ext?.[FIRE_KEY]);
       const edit = () => fireRuleState(true);
+      // 0, eksi ya da sınır dışı değer "kural yok" sayılıp denetimi kapatmasın: eski değer kalır, bildirilir
+      const sayiYaz = (el, eski, ust, yaz) => { const v = el.value === '' ? null : +el.value; if (v != null && !(v > 0 && v <= ust)) geriAl(el, eski, getHost().toast); else yaz(v); };
       const catRows = SAFETY_IDS.map((id) => {
         const c = R.cats[id];
         const upd = (k, v) => { const x = edit(); x.cats[id] = { ...(x.cats[id] || c), [k]: v }; persist(); build(); };
         return h('tr', {}, h('td', {}, SAFETY_CATS[id].label),
           h('td', {}, h('input', { type: 'checkbox', checked: c.required, 'data-fr': `${id}.required`, onchange: (e) => upd('required', e.target.checked) })),
-          h('td', {}, h('input', { type: 'number', step: 'any', value: c.minMinutes ?? '', style: 'width:60px', 'data-fr': `${id}.min`, onchange: (e) => upd('minMinutes', e.target.value === '' ? null : +e.target.value) })),
+          h('td', {}, h('input', { type: 'number', step: 'any', value: c.minMinutes ?? '', style: 'width:60px', 'data-fr': `${id}.min`, onchange: (e) => sayiYaz(e.target, c.minMinutes, 1440, (v) => upd('minMinutes', v)) })),
           h('td', {}, h('input', { type: 'checkbox', checked: c.system, 'data-fr': `${id}.system`, onchange: (e) => upd('system', e.target.checked) })));
       });
       const top = h('div', { class: 'prop-grid', style: 'grid-template-columns:220px 1fr' },
         h('label', {}, t('Açıklamadan otomatik algıla')), h('input', { type: 'checkbox', checked: R.autoDetect, 'data-fr': 'auto', onchange: (e) => { edit().autoDetect = e.target.checked; persist(); build(); } }),
-        h('label', {}, t('Yangın bölgesi ΔU sınırı (%)')), h('input', { type: 'number', step: 'any', value: R.duMax ?? '', 'data-fr': 'duMax', onchange: (e) => { edit().duMax = e.target.value === '' ? null : +e.target.value; persist(); build(); } }),
-        h('label', {}, t('Yangın sıcaklığı θf (°C, satırda yoksa)')), h('input', { type: 'number', step: 'any', value: R.thetaFire ?? '', 'data-fr': 'thetaFire', onchange: (e) => { edit().thetaFire = e.target.value === '' ? null : +e.target.value; persist(); build(); } }),
+        h('label', {}, t('Yangın bölgesi ΔU sınırı (%)')), h('input', { type: 'number', step: 'any', value: R.duMax ?? '', 'data-fr': 'duMax', onchange: (e) => sayiYaz(e.target, R.duMax, 100, (v) => { edit().duMax = v; persist(); build(); }) }),
+        h('label', {}, t('Yangın sıcaklığı θf (°C, satırda yoksa)')), h('input', { type: 'number', step: 'any', value: R.thetaFire ?? '', 'data-fr': 'thetaFire', onchange: (e) => sayiYaz(e.target, R.thetaFire, 1500, (v) => { edit().thetaFire = v; persist(); build(); }) }),
         h('label', {}, t('Kaynak (yönetmelik maddesi)')), h('input', { type: 'text', value: R.ref, 'data-fr': 'ref', oninput: (e) => { edit().ref = e.target.value; persist(); } }),
         h('label', {}, t('Değerleri yönetmelik metniyle doğruladım')), h('input', { type: 'checkbox', checked: R.verified, 'data-fr': 'verified', onchange: (e) => { edit().verified = e.target.checked; persist(); } }));
       const cats = h('table', { class: 'count-table' }, h('tr', {}, h('th', {}, t('Güvenlik servisi')), h('th', {}, t('Denetle')), h('th', {}, t('En az süre (dk)')), h('th', {}, t('Sistem (E) zorunlu'))), ...catRows);
@@ -353,9 +356,9 @@ function fireDialog() {
         ...items.map((it) => {
           const k = `${it.pn.name}|${it.isFeeder ? '' : String(it.row.no ?? '')}`;
           const fs = fmap.get(k) || [];
-          const pc = parseFireClass(mediaClass(it.row).text);
+          const pc = parseFireClass(mediaClass(it.row).text), req = R.cats?.[it.cat?.id], rule = req && req.required !== false && (req.minMinutes || req.system); // süre / sistem kuralı yoksa yalnız sınıfın yazıldığı bilinir
           return h('tr', {}, h('td', {}, it.label), h('td', {}, catSel(it)), h('td', {}, mediaClass(it.row).media === 'busway' ? t('bara kanalı') : t('kablo')), h('td', {}, clsIn(it)),
-            h('td', { style: fs.length ? BADC : OKC, title: fs.map((x) => x.message).join('\n') }, fs.length ? fs.map((x) => x.code).join(', ') : pc.recognized ? t('uygun') : '—'));
+            h('td', { style: fs.some((x) => x.severity !== 'unchecked') ? BADC : fs.length ? 'color:var(--unchecked)' : rule ? OKC : '', title: fs.map((x) => x.message).join('\n') }, fs.length ? h('span', {}, h('b', {}, fs.some((x) => x.severity !== 'unchecked') ? t('UYGUN DEĞİL') : t('kontrol edilemedi')), h('div', { class: 'muted', style: 'font-size:11px' }, fs.map((x) => x.code).join(', '))) : pc.recognized ? rule ? t('uygun') : t('sınıf tanımlı') : '—'));
         }));
       body.replaceChildren(top, h('div', { style: 'margin-top:6px' }, cats),
         h('p', { class: 'note', style: 'font-size:11px' }, t('Süre ve sistem gereksinimleri yürürlükteki yangın yönetmeliğinden proje sahibince girilir; program değer dağıtmaz. Kural boşsa yalnız güvenlik devrelerinde bir sınıfın tanımlı olması denetlenir (YANGIN.KABLO).')),

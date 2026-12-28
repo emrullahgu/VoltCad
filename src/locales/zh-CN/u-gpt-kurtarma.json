@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "已保存的配电箱数据",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "此浏览器中有以“{name}”为名保存的配电箱数据：{panels}（{when}）。它可能属于另一个文件夹中的同名图纸。它属于您正在打开的文件吗？",
+  "Hayır, boş panoyla aç": "否，以空配电箱打开",
+  "Evet, bu dosyanın": "是，属于此文件",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "有多个同名样板；请输入完整路径：{list}"
+}

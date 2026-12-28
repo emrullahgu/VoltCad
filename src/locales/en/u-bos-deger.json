@@ -21,7 +21,7 @@
     "one": "{n} object could not be measured or was not found in the drawing and is not in the total. Write the quantity as {qty} anyway?",
     "other": "{n} objects could not be measured or were not found in the drawing and are not in the total. Write the quantity as {qty} anyway?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} dimension could not be checked: the standard has no dimension style definition",
     "other": "{n} dimensions could not be checked: the standard has no dimension style definition"
   },

@@ -67,7 +67,7 @@
   "{n} grup çözüldü": {
     "zero": "تم فك تجميع {n} مجموعة",
     "one": "تم فك تجميع {n} مجموعة",
-    "two": "تم فك تجميع {n} مجموعة",
+    "two": "تم فك تجميع مجموعتين ({n})",
     "few": "تم فك تجميع {n} مجموعات",
     "many": "تم فك تجميع {n} مجموعة",
     "other": "تم فك تجميع {n} مجموعة"
@@ -199,11 +199,11 @@
   "sınır artık kapalı değil": "لم تعد الحدود مغلقة",
   "bölge bulunamadı": "لم يُعثر على المنطقة",
   "tarama sınırından ayrı düzenlendi": "حُرِّر بشكل منفصل عن حدود التهشير",
-  "Geçersiz desen adı: {name}": "اسم نقش غير صالح: {name}",
-  "Geçersiz desen adı: (boş)": "اسم نقش غير صالح: (فارغ)",
-  "Desen başlığından (*AD) önce satır": "سطر قبل ترويسة النقش (*NAME)",
-  "Geçersiz desen satırı ({name}): {line}": "سطر نقش غير صالح ({name}): {line}",
-  "Desen çizgisi yok: {name}": "لا توجد خطوط نقش: {name}",
+  "Geçersiz desen adı: {name}": "اسم نمط غير صالح: {name}",
+  "Geçersiz desen adı: (boş)": "اسم نمط غير صالح: (فارغ)",
+  "Desen başlığından (*AD) önce satır": "سطر قبل ترويسة النمط (*NAME)",
+  "Geçersiz desen satırı ({name}): {line}": "سطر نمط غير صالح ({name}): {line}",
+  "Desen çizgisi yok: {name}": "لا توجد خطوط نمط: {name}",
   "Çizgiler arası uzaklık (dy) 0: {name}": "التباعد بين الخطوط (dy) يساوي 0: {name}",
   "Doğrusal": "خطي",
   "Silindir": "أسطواني",
@@ -218,7 +218,7 @@
   "Geçmiş veritabanı başka bir sekmede kilitli": "قاعدة بيانات السجل مقفلة من علامة تبويب أخرى",
   "İşlem iptal edildi (depolama kotası dolmuş olabilir)": "أُلغيت المعاملة (قد تكون حصة التخزين ممتلئة)",
   "Boş kayıt": "سجل فارغ",
-  "Bu ortamda gzip açılamıyor (DecompressionStream yok)": "يتعذر فك ضغط gzip في هذه البيئة (لا يوجد DecompressionStream)",
+  "Bu ortamda gzip açılamıyor": "يتعذر فك ضغط gzip في هذه البيئة",
   "Ön": "أمامي",
   "Arka": "خلفي",
   "Sol": "يسار",
@@ -368,7 +368,7 @@
   "{n} nesne": {
     "zero": "{n} كائن",
     "one": "{n} كائن",
-    "two": "{n} كائن",
+    "two": "كائنان ({n})",
     "few": "{n} كائنات",
     "many": "{n} كائنًا",
     "other": "{n} كائن"
@@ -488,7 +488,7 @@
   "Yazı: yükseklik ve yazı stili": "النص: الارتفاع ونمط النص",
   "Ölçü: ölçü stili ve ölçü özellikleri": "البُعد: نمط الأبعاد وخصائص البُعد",
   "Ölçü": "بُعد",
-  "Tarama: desen, ölçek, açı": "التهشير: النقش، المقياس، الزاوية",
+  "Tarama: desen, ölçek, açı": "التهشير: النمط، المقياس، الزاوية",
   "hiçbiri": "لا شيء",
   "Yay (kirişle kapalı)": "قوس (مغلق بوتر)",
   "Elips yayı (kirişle kapalı)": "قوس قطع ناقص (مغلق بوتر)",
@@ -691,7 +691,7 @@
   "{n} katman": {
     "zero": "{n} طبقة",
     "one": "{n} طبقة",
-    "two": "{n} طبقة",
+    "two": "طبقتان ({n})",
     "few": "{n} طبقات",
     "many": "{n} طبقة",
     "other": "{n} طبقة"
@@ -699,7 +699,7 @@
   "{n} blok": {
     "zero": "{n} كتلة",
     "one": "{n} كتلة",
-    "two": "{n} كتلة",
+    "two": "كتلتان ({n})",
     "few": "{n} كتل",
     "many": "{n} كتلة",
     "other": "{n} كتلة"
@@ -716,7 +716,7 @@
   "{n} çift": {
     "zero": "{n} مكرر",
     "one": "{n} مكرر",
-    "two": "{n} مكرر",
+    "two": "مكرران ({n})",
     "few": "{n} مكررات",
     "many": "{n} مكررًا",
     "other": "{n} مكرر"
@@ -724,7 +724,7 @@
   "{n} sıfır uzunluklu": {
     "zero": "{n} صفري الطول",
     "one": "{n} صفري الطول",
-    "two": "{n} صفري الطول",
+    "two": "صفريا الطول ({n})",
     "few": "{n} صفرية الطول",
     "many": "{n} صفري الطول",
     "other": "{n} صفري الطول"
@@ -732,7 +732,7 @@
   "{n} örtüşen (içerilen)": {
     "zero": "{n} متداخل (محتوى)",
     "one": "{n} متداخل (محتوى)",
-    "two": "{n} متداخل (محتوى)",
+    "two": "متداخلان (محتويان) ({n})",
     "few": "{n} متداخلة (محتواة)",
     "many": "{n} متداخلًا (محتوى)",
     "other": "{n} متداخل (محتوى)"
@@ -740,7 +740,7 @@
   "{n} birleştirilen": {
     "zero": "{n} مدموج",
     "one": "{n} مدموج",
-    "two": "{n} مدموج",
+    "two": "مدموجان ({n})",
     "few": "{n} مدموجة",
     "many": "{n} مدموجًا",
     "other": "{n} مدموج"
@@ -748,7 +748,7 @@
   "{n} polyline köşesi": {
     "zero": "{n} رأس خط متعدد",
     "one": "{n} رأس خط متعدد",
-    "two": "{n} رأس خط متعدد",
+    "two": "رأسا خط متعدد ({n})",
     "few": "{n} رؤوس خطوط متعددة",
     "many": "{n} رأسًا لخطوط متعددة",
     "other": "{n} رأس خط متعدد"
@@ -950,7 +950,7 @@
   "Parametre: {name}": "المعامل: {name}",
   "{name} şu formüllerde kullanılıyor: {list}": "يُستخدم {name} في هذه الصيغ: {list}",
   "Parametre sil: {name}": "حذف المعامل: {name}",
-  "Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).": "تعذرت قراءة الملف (إصدار غير مدعوم أو ملف تالف).",
+  "Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya). KURTAR komutuyla deneyin ya da dosyayı AutoCAD'de DXF 2004 olarak kaydedip açın.": "تعذرت قراءة الملف (إصدار غير مدعوم أو ملف تالف). جرّب الأمر RECOVER أو احفظ الملف في AutoCAD بصيغة DXF 2004 ثم افتحه.",
   "PROJE": "المشروع",
   "PAFTA / ÇİZİM": "ورقة الرسم / الرسم",
   "ÖLÇEK": "المقياس",

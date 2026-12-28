@@ -136,7 +136,7 @@ export const methodLabel = (id) => METHODS.find((m) => m.id === id)?.label || St
 
 /**
  * İzin verilen dokunma gerilimi kaynağını çözer (tek kural):
- *   1) elle UTp > 0 girilmişse o kullanılır (geriye uyumluluk; eğriden önce gelir)
+ *   1) elle UTp > 0 girilmişse o kullanılır (geriye uyumluluk; eğriden önce gelir); yazılmış geçersiz değerde UTp yok
  *   2) yöntem en50522 / tr ve profilde nokta varsa UTp = eğri(tf)
  *   3) aksi halde UTp yok (denetlenmedi)
  * @param {{method?: string, tf?: number, manual?: number|string, override?: object}} o
@@ -153,6 +153,11 @@ export function resolveUTp(o = {}) {
     return { UTp: manual, source: 'manual', method, profile: head, verified: null, clamped: null, unverified: false, missingCurve: false,
       text: t('UTp = {manual} V (elle girildi{v})', { manual: fmt(manual, 0), v: profile ? t('; {ad} eğrisi yerine', { ad: tData(profile.ad || profile.id) }) : '' }),
       textOut: tOut('UTp = {manual} V (elle girildi{v})', { manual: fmtOut(manual, 0), v: profile ? tOut('; {ad} eğrisi yerine', { ad: profile.ad || profile.id }) : '' }), warnings, warningsOut };
+  }
+  if (!(o.manual === '' || o.manual == null)) { // yazılmış 0 / eksi / okunamayan değer: eğriye düşülmez, UTp yok
+    const a = { UTp: String(o.manual) };
+    return { UTp: null, source: 'none', method, profile: head, verified: null, clamped: null, unverified: false, missingCurve: false,
+      text: t('elle girilen UTp geçersiz ({UTp})', a), textOut: tOut('elle girilen UTp geçersiz ({UTp})', a), warnings, warningsOut };
   }
   if (profile) {
     const tf = num(o.tf);
@@ -226,7 +231,7 @@ export function verifyFinding(utp, where = 'Topraklama') {
   }
   if (utp.source === 'none' && utp.missingCurve) {
     return { code: 'TOPRAK.VERI', severity: 'unchecked', key: `${utp.method}|missing`,
-      message: t('{where}: {ad} profilinde UTp(tf) eğrisi tanımlı değil ve elle UTp girilmedi — dokunma gerilimi yönetmelik sınırıyla denetlenmedi', { where, ad: tData(utp.profile?.ad || utp.method) }) };
+      message: t('{where}: {ad} profilinde UTp(tf) eğrisi tanımlı değil ve elle UTp girilmedi — dokunma gerilimi yönetmelik sınırıyla kontrol edilemedi', { where, ad: tData(utp.profile?.ad || utp.method) }) };
   }
   return null;
 }

@@ -20,6 +20,7 @@ import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { feederBuswayZ } from './sc60909.js';
 import { parseCableText } from './cabletext.js';
+import { alanDenetimi } from './karar.js';
 
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
@@ -255,7 +256,8 @@ function ambientOf(pn, row = null) {
  * @param {Map} resMap computeProject sonucu (pano adı → sonuç)
  * @param {object} st kayıp durumu (fillDefaults)
  * @param {object} opts {source: {Sr, Pk, P0, Ur}, currentOf(kind, pn, row) → number | number[] | null,
- *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü)}
+ *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü),
+ *   transformers: [{name, S: kVA, Sr, Pk, P0, backup}] (yük akışından, proje trafosu dışındakiler)}
  */
 export function networkLosses(list, resMap, st = {}, opts = {}) {
   fillDefaults(st);
@@ -271,6 +273,12 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   if (lf.mode === 'k') for (const [k, v] of [['LF', lf.LF], ['k', lf.k]]) {
     if (st[k] !== '' && st[k] != null && num(st[k]) !== v) warnings.push(t('Yük faktörü {k} = {girilen} 0…1 aralığında değil — {v} ile hesaplandı', { k, girilen: String(st[k]), v: fmtU(v, 2) }));
   }
+  const varsay = (alan, v) => { for (const m of alanDenetimi([alan])) warnings.push(t('{ileti} — {v} ile hesaplandı', { ileti: m, v })); };
+  if (lf.mode === 'k') for (const [k, v] of [['LF', lf.LF], ['k', lf.k]]) if (st[k] === '') varsay(['', k, 0, 1], fmtU(v, 2));
+  varsay([st.hours, t('Yıllık işletme süresi T [h]'), 0, 8784, { acik: true }], fmtU(lf.T, 0));
+  varsay([st.rdf, t('Devre yükleme katsayısı (RDF)'), 0, 1, { acik: true }], fmtU(rdf, 2));
+  if (!auto) varsay([st.theta, 'θ [°C]', -60, 250], fmtU(thetaFixed, 0));
+  varsay([st.price, t('Enerji birim fiyatı [/kWh]'), 0, 1e6, { bos: true }], fmtU(price, 3));
   if (st.mode === 'profile' && lf.mode !== 'profile') warnings.push(t('Yük profilinde geçerli satır yok — LF = {LF}, k = {k} ile hesaplandı', { LF: fmtU(lf.LF, 2), k: fmtU(lf.k, 2) }));
   const cur = (kind, pn, row) => {
     if (typeof opts.currentOf !== 'function') return null;
@@ -373,28 +381,41 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   if (st.includeTrafo !== false && pos(src.Sr)) {
     const S = pos(opts.transformerKVA) ?? Sload * kT;
     const P0 = pos(st.P0) ?? pos(src.P0) ?? 0;
+    varsay([st.P0, t('Boşta kayıp P0 [kW]'), 0, 1e4, { bos: true }], fmtU(P0, 3));
+    varsay([st.trafoKs, t('Trafo yükü eşzamanlılık katsayısı'), 0, 1, { acik: true }], fmtU(kT, 2));
     const Pk = pos(src.Pk) ?? 0;
     const tl = transformerLoss({ Sr: +src.Sr, P0, Pk, S });
     const Ten = pos(st.Tenergized) ?? lf.T;
+    varsay([st.Tenergized, t('Enerjili süre [h/yıl]'), 0, 8784, { acik: true, bos: true }], fmtU(Ten, 0));
     const E0 = (tl.P0 * 1000 * Ten) / 1000, Ek = energy(tl.Pload * 1000);
     trafo = { Sr: +src.Sr, P0: tl.P0, Pk, S, beta: tl.beta, Pload: tl.Pload, P: tl.P, E0, Ek, E: E0 + Ek, Ten,
       eta: transformerEfficiency({ Sr: +src.Sr, P0: tl.P0, Pk, beta: tl.beta, cos: Sload > 0 ? roots.reduce((s, p) => s + (+resMap.get(p.name)?.Pt || 0), 0) / Sload : 1 }),
       betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: pos(opts.transformerKVA) ? 'loadflow' : 'Ib' };
     if (!(P0 > 0)) warnings.push(t('Trafo boşta kaybı P0 girilmedi — yalnız yük kayıpları hesaplandı'));
     if (!(Pk > 0)) warnings.push(t('Trafo yük kaybı Pk (kaynak tanımı) girilmedi'));
+    // ağ modelindeki öbür trafolar: her biri kendi yüküyle P0 + Pk·(S/Sr)²
+    const full = (x) => !!(pos(x.Sr) && pos(x.P0) && pos(x.Pk) && num(x.S, NaN) >= 0); // eksik etiketle kayıp 0 sayılmaz: aşağıdaki "ek kaynak" uyarısında kalır
+    for (const x of opts.transformers || []) if (!full(x)) warnings.push(t('{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi', { name: x.name, list: ['Sr', 'P0', 'Pk'].filter((k) => !pos(x[k])).join(', ') }));
+    trafo.others = (opts.transformers || []).filter(full).map((x) => {
+      const l = transformerLoss({ Sr: +x.Sr, P0: +x.P0, Pk: +x.Pk, S: +x.S }), e0 = l.P0 * Ten, ek = energy(l.Pload * 1000);
+      if (l.beta > 1 + 1e-9) warnings.push(t('{name}: trafo yüklenmesi β = %{pct} > %100', { name: x.name, pct: fmtU(l.beta * 100, 0) }));
+      return { name: x.name, Sr: +x.Sr, S: +x.S, beta: l.beta, P0: l.P0, Pload: l.Pload, P: l.P, E: e0 + ek, cost: isFinite(price) ? (e0 + ek) * price : null };
+    });
+    opts = { ...opts, extraSources: (opts.extraSources || 0) - (opts.transformers || []).filter((x) => full(x) && !x.backup).length };
     if (opts.extraSources > 0) warnings.push(t('Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur', { n: opts.extraSources }));
     if (tl.beta > 1 + 1e-9) warnings.push(t('Trafo yüklenmesi β = %{pct} > %100', { pct: fmtU(tl.beta * 100, 0) }));
   }
 
   const lineW = items.reduce((s, i) => s + i.P, 0);
-  const totalW = lineW + (trafo ? trafo.P * 1000 : 0);
+  const trafoP = trafo ? trafo.P + trafo.others.reduce((s, x) => s + x.P, 0) : 0, trafoE = trafo ? trafo.E + trafo.others.reduce((s, x) => s + x.E, 0) : 0; // kW, kWh
+  const totalW = lineW + trafoP * 1000;
   const Pdemand = roots.reduce((s, p) => s + (+resMap?.get?.(p.name)?.Pt || 0), 0) * 1000;
   const Eline = items.reduce((s, i) => s + i.E, 0);
-  const E = Eline + (trafo ? trafo.E : 0);
+  const E = Eline + trafoE;
   circuits.sort((a, b) => b.P - a.P);
   const byKind = {};
   for (const i of items) byKind[i.kind] = (byKind[i.kind] || 0) + i.P;
-  if (trafo) byKind.trafo = trafo.P * 1000;
+  if (trafo) byKind.trafo = trafoP * 1000;
   return {
     items, circuits, panels, trafo, byKind, lf, rdf, price: isFinite(price) ? price : null, currency: st.currency || 'TL',
     lineW, totalW, Pdemand, pct: Pdemand > 0 ? (totalW / Pdemand) * 100 : null, Eline, E, cost: isFinite(price) ? E * price : null,
@@ -412,6 +433,7 @@ export function lossCsv(r) {
   const KIND = { cable: tOut('kablo'), device: tOut('cihaz'), feeder: tOut('besleme'), main: tOut('ana şalter'), bus: tOut('bara') };
   const rows = r.items.map((i) => [i.key, i.panel, KIND[i.kind] || i.kind, i.label, fmt(i.I, 2), i.In ?? '', i.S ?? '', i.L ?? '', i.theta != null ? fmt(i.theta, 1) : '', fmt(i.P, 2), fmt(i.E, 1), i.cost == null ? '' : fmt(i.cost, 2)]);
   if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = %{pct}', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
+  for (const x of r.trafo?.others || []) rows.push(['trafo', '', tOut('trafo'), `${x.name}: ${tOut('Trafo {sr} kVA, β = %{pct}', { sr: fmt(x.Sr, 0), pct: fmt(x.beta * 100, 1) })}`, '', '', '', '', '', fmt(x.P * 1000, 1), fmt(x.E, 1), x.cost == null ? '' : fmt(x.cost, 2)]);
   rows.push([], ['', '', '', tOut('Toplam'), '', '', '', '', '', fmt(r.totalW, 1), fmt(r.E, 1), r.cost == null ? '' : fmt(r.cost, 2)]);
   rows.push(['', '', '', tOut('LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}', { lf: fmt(r.lf.LF, 3), llf: fmt(r.lf.LLF, 3), k: r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' ' + tOut('(yük profili)'), T: fmt(r.lf.T, 0), src: r.currentSrc === 'loadflow' ? tOut('yük akışı') : tOut('devre Ib') })]);
   return '﻿' + [head, ...rows].map((x) => csvRow(x, csvCellQ)).join('\r\n');

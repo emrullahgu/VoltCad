@@ -19,6 +19,7 @@ import {
   fmtA, fmtT, PRESET_NOTE,
 } from '../net/faultsim.js';
 import { registerFaultPack } from '../rules/faultsim.js';
+import { followName } from '../tcc/devices.js';
 import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { labelKey } from '../electrical.js';
@@ -105,7 +106,7 @@ function simOptions(C, mode) {
   return {
     // çizimdeki güç cetveldekinden büyükse otomatik cihaz akımları da büyük güçle
     mode, project: C.project && { ...C.project, list: withLargerPower(C.project.list, powerMismatches(C.G)) }, settings: settings(), sc: mdoc()?.sc2, catalog: lookup,
-    tcc: Array.isArray(ext.tcc?.devices) ? ext.tcc.devices : [], table: Array.isArray(ext.tcc?.table) ? ext.tcc.table : [],
+    tcc: Array.isArray(ext.tcc?.devices) ? ext.tcc.devices.map(followName) : [], table: Array.isArray(ext.tcc?.table) ? ext.tcc.table : [],
   };
 }
 
@@ -282,7 +283,7 @@ async function simDialog() {
   if (!FS.last) return null;
   const { R, C, mode } = FS.last;
   const st = settings();
-  const tccDevs = Array.isArray(C.project?.ext?.tcc?.devices) ? C.project.ext.tcc.devices : [];
+  const tccDevs = Array.isArray(C.project?.ext?.tcc?.devices) ? C.project.ext.tcc.devices.map(followName) : [];
   return sized(H, 'min(980px, 97vw)', (f, resolve, close) => {
     const end = () => { resolve(null); close(); };
     const rerun = () => { end(); setTimeout(() => { compute(FS.node); guard(simDialog); }, 0); };

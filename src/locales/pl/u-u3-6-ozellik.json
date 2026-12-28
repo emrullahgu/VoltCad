@@ -63,7 +63,7 @@
   "Seçili katmanlar: {list}": "Wybrane warstwy: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Wybierz obiekt na warstwie do scalenia",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "Warstwa docelowa musi być inna niż scalane warstwy.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "Warstwa {list} zostanie scalona z warstwą „{to}”. Kontynuować?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "Warstwa {list} zostanie scalona z warstwą „{to}”, a następnie usunięta. Kontynuować?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "Przeniesiono {n} obiekt na warstwę „{to}”; warstwy źródłowe usunięto.",
     "few": "Przeniesiono {n} obiekty na warstwę „{to}”; warstwy źródłowe usunięto.",

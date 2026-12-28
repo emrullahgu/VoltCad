@@ -36,12 +36,16 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'motorstart.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvcomm.js', 'pvelec.js', 'pvyield.js', 'reactivepenalty.js',
   'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
-  'precheck.js', 'projpack.js', 'revimpact.js',
+  'precheck.js', 'projpack.js', 'revimpact.js', 'panelpick.js',
+  // kural denetimi (KURALDENETIM, MESAJLAR; pano ve ısı hesabını da çeker) ve hesap kuralı paketleri
+  'findings.js', 'rules.js',
   // çizim / düzenleme araçları
   'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
   // komut satırı sürümleri (-ATTDEF, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
   'attdefcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
+  // 3B katı oluşturma / düzenleme komutları (katıların görünümü solid3d.js'tedir, pakette) ve resimden çizgi çıkarma
+  'solid3dcmds.js', 'solid3dmore.js', 'solidface.js', 'imagevector.js',
   // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
   'designcenter.js', 'palhatch.js',
   // menü çubuğu, şerit ve uygulama menüsü: görüntüleyicinin kendi sade kabuğu vardır (src/viewer/app.js)
@@ -61,7 +65,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
   'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
   // pano, PLC, şema, katalog, cihaz etiketi, makro ve raporlar (yalnız düzenleme / üretim komutları)
-  'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'plc.js',
+  'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'placed.js', 'plc.js',
   'plcpages.js', 'refdes.js', 'reports.js', 'schemgen.js', 'schemnet.js', 'vwire.js',
   // IFC alma / verme, bloklaştırma, canlı sayım tablosu, katman araçları, dosya kilidi, CAD standart denetimi
   'blockify.js', 'checkout.js', 'count.js', 'editcmds.js', 'ifc.js', 'ifcout.js', 'laytools.js', 'standards.js',
@@ -93,11 +97,12 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
 export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'arcflash.js': ['xdataFields'], // etiketin bara bağı (etiket yazısı çizimdedir)
   'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
-  'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
+  'dwginplace.js': ['loadHooks', 'dwgSameRest'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek); dwgSameRest seçmeli çağrılır (src/ext/xref.js)
   // xdataFields: VoltCAD'in kendi nesne etiketlerini okur / DXF'e yazar (çizim onlarsız aynı görünür); nativeHooks: yalnız .vcad
-  'actrec.js': ['nativeHooks'],
+  'actrec.js': ['loadHooks', 'nativeHooks'], // önceki belgenin "çizimle sakla" makrolarını unutur
   'agtasarim.js': ['xdataFields'],
   'atex.js': ['xdataFields'],
+  'panelpick.js': ['panelPicker'], // karşılaştırmada pano alma listesi (salt okunur görüntüleyicide pano alınmaz)
   'blockify.js': ['nativeHooks'],
   'autocircuit.js': ['xdataFields'], // etiketteki kablo adını programın yazdığını söyleyen gizli işaret
   'cabinet.js': ['xdataFields'],
@@ -126,6 +131,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'radiosity.js': ['nativeHooks'],
   'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)
   'renderscene.js': ['nativeHooks'],
+  'rules.js': ['xdataFields', 'nativeHooks', 'rulesProject', 'rulesSchedule'], // yok sayma listesi ve yeniden denetim (çizimde görünmez)
   'sc2.js': ['nativeHooks'],
   'scenes.js': ['xdataFields', 'nativeHooks'],
   'schemgen.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
@@ -166,12 +172,14 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
-  'results', 'lightLabel', // hesap sonucunu çizime yazma (src/written.js) ve AYD özet yazısının kaynağı (lightauto.js): görüntüleyicide yazma yok
+  'results', 'lightLabel', 'lightPrev', // hesap sonucunu çizime yazma (src/written.js) ve AYD özet yazısının kaynağı (lightauto.js): görüntüleyicide yazma yok
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
   'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings', 'templates',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
+  'sideState', // nesne dışı değişikliklerin geri alınması (undo.js): görüntüleyicide değişiklik yok
+  'staleDrawing', // yazdırmadan önce eskiyen sonuç uyarısı (placed.js): kuralları çalıştırır, proje görüntüleyicide yoktur
   'layoutRename', // yayın listesindeki pafta adı (publish.js)
   // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
   'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',
@@ -202,20 +210,6 @@ export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
   return src.slice(0, first) + repl + src.slice(first + EXT_GLOB_SOURCE.length);
 }
 
-/** src/ext/findings.js içindeki hesap kuralı paketi içe aktarması (birebir). */
-export const CALC_PACKS_IMPORT = "import { registerCalcPacks, CALC_PACKS } from '../rules/calc.js';";
-
-/**
- * Harmonik / koruma / yıldırım kural paketleri yalnız KURALDENETIM ile çalışır; o komut ve MESAJLAR görüntüleyicide
- * yasaktır, bu yüzden paketler ve arkalarındaki hesap kodu alınmaz. Satır bulunamazsa derleme durur.
- * @param {string} code src/ext/findings.js kaynağı
- */
-export function dropCalcPacks(code) {
-  const parts = String(code ?? '').split(CALC_PACKS_IMPORT);
-  if (parts.length !== 2) throw new Error('web görüntüleyici: hesap kuralı paketi içe aktarması bulunamadı (src/ext/findings.js)');
-  return parts.join('const CALC_PACKS = [], registerCalcPacks = () => [];');
-}
-
 /** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */
 export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js';";
 
@@ -228,6 +222,19 @@ export function dropElReport(code) {
   const parts = String(code ?? '').split(ELREPORT_IMPORT);
   if (parts.length !== 2) throw new Error('web görüntüleyici: elektrik hesap raporu içe aktarması bulunamadı (src/main.js)');
   return parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));");
+}
+
+/** src/main.js içindeki pano ve metraj penceresi içe aktarması (birebir). */
+export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';";
+
+/**
+ * PANO ve METRAJ görüntüleyicide yasaktır: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
+ * @param {string} code src/main.js kaynağı
+ */
+export function dropPanelUi(code) {
+  const parts = String(code ?? '').split(PANELUI_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: pano penceresi içe aktarması bulunamadı (src/main.js)');
+  return parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog;");
 }
 
 /**

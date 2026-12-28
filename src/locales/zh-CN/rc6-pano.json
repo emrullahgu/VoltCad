@@ -2,7 +2,7 @@
   "KAK tipi denetiminde kullanılan yük türü (boş: açıklamadan)": "用于检查 RCD 类型的负载类型（留空：根据说明判断）",
   "6 mA DC algılama": "6 mA 直流检测",
   "Araç şarjında: cihazda 6 mA DC algılama var (RDC-DD); A tipi KAK yeterli sayılır. Cihaz belgesiyle doğrulayın": "用于车辆充电：设备带有 6 mA 直流检测（RDC-DD），此时可采用 A 型 RCD。请根据设备文件核实",
-  "pano cetvelleri, devreler ve pano hesap ayarları": "配电箱表、回路和配电箱计算设置",
+  "pano cetvelleri, devreler ve pano hesap ayarları": "配电箱系统表、回路和配电箱计算设置",
   "Ana şalter eğrisi": "总开关脱扣曲线",
   "Ana şalter Ii (A)": "总开关 Ii (A)",
   "Ana şalter Ii (×In)": "总开关 Ii (×In)",

@@ -24,9 +24,9 @@ Dosyaya güvenilmez. İçe aktarma sırasında hiçbir şey çalıştırılmaz; 
 - Birden çok adımlı makro yalnız tek tek onaylanırsa alınır.
 - Palet öğesine bağlı kısayollar taşınmaz; onlar palet dosyasıyla taşınır.
 
-## Saklama
+## Nerede saklanır
 
-Kullanıcı kısayolları `voltcad.shortcuts`, diğer özelleştirmeler `voltcad.cui` anahtarındadır. Bozuk kayıt temizlenerek okunur. İnceleme modunda özelleştirilmiş tuş, fare ve düğmeler çalışmaz.
+Kısayollar ve öteki özelleştirmeler bu cihazda saklanır. Bozuk kayıt temizlenerek okunur. İnceleme modunda özelleştirilmiş tuş, fare ve düğmeler çalışmaz.
 
 ## Sınırlar
 

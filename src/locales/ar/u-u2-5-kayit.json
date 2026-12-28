@@ -60,7 +60,7 @@
   "Önceki kayıt sürüyor; bitince yeniden deneyin.": "ما زال الحفظ السابق جاريًا؛ حاول مجددًا عند انتهائه.",
   "Adsız çizim": "رسم بلا اسم",
   "{name} çizimindeki değişiklikler kaydedilsin mi?": "هل تريد حفظ التغييرات في الرسم {name}؟",
-  "{name} yeniden açılacak; üzerine yazılmaz. Değişikliklerinizi saklamak için farklı bir adla kaydedin.": "سيُعاد فتح {name}؛ ولن تتم الكتابة فوقه. للاحتفاظ بتغييراتك، احفظها باسم مختلف.",
+  "{name} diskten yeniden açılacak; açık çizimdeki değişiklikler bu dosyaya yazılmaz. Onları saklamak için farklı bir adla kaydedin.": "سيُعاد فتح {name}؛ ولن تتم الكتابة فوقه. للاحتفاظ بتغييراتك، احفظها باسم مختلف.",
   "DXF {ver}": "DXF {ver}",
   "DWG (özgün sürüm)": "DWG (الإصدار الأصلي)",
   "DWG R2000 (deneysel)": "DWG R2000 (تجريبي)",

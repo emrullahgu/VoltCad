@@ -60,7 +60,7 @@
   "Önceki kayıt sürüyor; bitince yeniden deneyin.": "上一次保存仍在进行；请在完成后重试。",
   "Adsız çizim": "未命名图形",
   "{name} çizimindeki değişiklikler kaydedilsin mi?": "是否保存对 {name} 的更改？",
-  "{name} yeniden açılacak; üzerine yazılmaz. Değişikliklerinizi saklamak için farklı bir adla kaydedin.": "{name} 将重新打开，不会被覆盖。要保留您的更改，请以其他名称保存。",
+  "{name} diskten yeniden açılacak; açık çizimdeki değişiklikler bu dosyaya yazılmaz. Onları saklamak için farklı bir adla kaydedin.": "{name} 将重新打开，不会被覆盖。要保留您的更改，请以其他名称保存。",
   "DXF {ver}": "DXF {ver}",
   "DWG (özgün sürüm)": "DWG（原始版本）",
   "DWG R2000 (deneysel)": "DWG R2000（实验性）",

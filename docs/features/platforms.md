@@ -41,7 +41,7 @@ Dosyalar kod imzalı olmadığından SmartScreen ilk çalıştırmada uyarabilir
 
 ### macOS
 
-1. İşlemcinize uygun `.dmg` dosyasını indirin: Apple Silicon (M1/M2/M3/M4) için `…-arm64-mac.dmg`, Intel Mac için `…-x64-mac.dmg`. ( → *Bu Mac Hakkında* → *Çip / İşlemci*.)
+1. İşlemcinize uygun `.dmg` dosyasını indirin: Apple Silicon (M1/M2/M3/M4) için `…-arm64-mac.dmg`, Intel Mac için `…-x64-mac.dmg`. İşlemciyi görmek için sol üstteki Apple menüsü → *Bu Mac Hakkında* → *Çip* ya da *İşlemci* satırına bakın.
 2. `.dmg` dosyasını açın ve **VoltCad 2026** simgesini *Uygulamalar* klasörüne sürükleyin.
 3. Uygulama Apple Developer ID ile imzalı ve noter onaylı (notarized) **değildir**; yalnızca ad-hoc imzalıdır. Bu nedenle ilk açılışta Gatekeeper engeller:
    - **macOS 14 ve öncesi:** *Uygulamalar*'da simgeye **sağ tıklayın (Control-tık) → Aç**, çıkan pencerede yine **Aç** deyin. Bu yalnızca bir kez gerekir.
@@ -88,9 +88,9 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 *Tür adı* Windows'ta kayıt defterindeki ProgID'dir; değiştirilirse önceki sürümlerin ilişkilendirme kayıtları sahipsiz kalır, bu yüzden 0.8 sürümündeki adlar korunur. Gezginde görünen metin *Açıklama*'dır.
 
 - **Windows:** NSIS kurulumu ilişkilendirmeleri kaydeder (taşınabilir sürüm kaydetmez); uzantının çalışan sahibi varsa varsayılan program değişmez ([masaustu](masaustu.md)). Dosya yolu komut satırı argümanıyla gelir; uygulama açıksa tek örnek kilidi dosyayı açık pencereye iletir.
-- **macOS:** `Info.plist` içine `CFBundleDocumentTypes` yazılır; uygulama *Uygulamalar*'a taşınıp bir kez açıldığında Finder'ın *Birlikte Aç* menüsünde görünür. Finder'da çift tıklanan ya da Dock simgesine bırakılan dosya macOS'ta argümanla değil `open-file` olayıyla gelir: `electron/main.cjs` bunu dinler; uygulama henüz hazır değilken gelen dosya saklanıp pencere yüklenince açılır, uygulama açıkken gelen dosya pencereyi öne alır.
+- **macOS:** `Info.plist` içine `CFBundleDocumentTypes` yazılır; uygulama *Uygulamalar*'a taşınıp bir kez açıldığında Finder'ın *Birlikte Aç* menüsünde görünür. Finder'da çift tıklanan ya da Dock simgesine bırakılan dosya macOS'ta argümanla değil `open-file` olayıyla gelir: <!-- geliştirici -->`electron/main.cjs` bunu dinler; <!-- /geliştirici -->uygulama henüz hazır değilken gelen dosya saklanıp pencere yüklenince açılır, uygulama açıkken gelen dosya pencereyi öne alır.
 - **Linux (.deb):** `/usr/share/applications/voltcad-viewer.desktop` dosyası `MimeType=` satırını (yukarıdaki beş tür), `/usr/share/mime/packages/voltcad-viewer.xml` dosyası da yalnız uygulamanın kendi türlerinin (`.vcad`, `.lsp`, `.scr`) `shared-mime-info` tanımını içerir; `image/vnd.dwg` / `image/vnd.dxf` sistemin kendi (yerelleştirilmiş) tanımlarıyla kalır, yalnız masaüstü dosyasında anılır (`linux.mimeTypes`). Kurulumda `update-mime-database` / `update-desktop-database` çalıştırılır. Masaüstü dosyası `Exec=… %F` ile yerel dosya yolu alır.
-- **Linux (AppImage):** `electron-builder` AppImage masaüstü girdisini `AppRun --no-sandbox %U` olarak yazar; AppImageLauncher / Gear Lever gibi araçlar dosyayı `file:///…` adresi olarak verebilir. `electron/platform.cjs` (`fileFromArgv`) bu adresleri `fileURLToPath` ile yerel yola çevirir.
+- **Linux (AppImage):** `electron-builder` AppImage masaüstü girdisini `AppRun --no-sandbox %U` olarak yazar; AppImageLauncher / Gear Lever gibi araçlar dosyayı `file:///…` adresi olarak verebilir. <!-- geliştirici -->`electron/platform.cjs` (`fileFromArgv`) bu adresleri `fileURLToPath` ile yerel yola çevirir.<!-- /geliştirici -->
 
 ## Bilinen platform farkları
 
@@ -103,9 +103,11 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 | Kod imzası | Yok (SmartScreen uyarısı) | Ad-hoc (Gatekeeper uyarısı) | Gerekmez |
 | Otomatik güncelleme | Yok | Yok | Yok |
 
-Bu davranışlar `tests/platform-electron.test.js` içinde sahte Electron nesneleri ve taklit edilen `process.platform` ile sınanır; gerçek Finder / masaüstü ortamında henüz denenmemiştir (geliştirme makinesi yalnız Windows).
+Bu davranışlar gerçek Finder / masaüstü ortamında henüz denenmemiştir (geliştirme makinesi yalnız Windows).
 
 - **Pencere simgesi:** `build/icon.png` paket içine (`app.asar`) alınır; Linux'ta pencere / görev çubuğu simgesi buradan gelir (masaüstü dosyasıyla eşleşmeyen doğrudan çalıştırılmış AppImage dahil).
+
+<!-- geliştirici -->
 
 ### Electron 45 notları
 
@@ -118,18 +120,20 @@ Electron 39 → 45 yükseltmesinde (bkz. `tests/electron-45.test.js`) korunan da
 - **`electron-builder` ≥ 26.18.1.** Electron 45 `electron_wer.dll` getirir; 26.18.1 bunu `VoltCad 2026_wer.dll` olarak yeniden adlandırır (Windows hata raporlama dökümleri için).
 - **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir. Bu sürümden itibaren *Profil sürüm kilidi* (aşağıda) bunu engeller; ancak kilitten ÖNCEKİ derlemeler (ör. Electron 39 ile çıkmış 0.8.x) işaret dosyasını okumaz, onlarla yeni profili açmayın.
 
+<!-- /geliştirici -->
+
 ### Profil sürüm kilidi
 
-Ana süreç (`electron/main.cjs` → `electron/profile-guard.cjs`, sınama `tests/profile-guard.test.js`) kullanıcı profilinde (`app.getPath('userData')`) bir işaret dosyası tutar: `voltcad-profile.json` → `{appVersion, electronVersion, chromeVersion, schema, lastWrite, lang}`.
+Program, kullanıcı profilinde son kullanılan sürümü yazan bir işaret dosyası tutar: `voltcad-profile.json` (`electron/profile-guard.cjs`).
 
-1. **Açılışta, pencere / oturum profile dokunmadan önce** (`ready`'den ve tek örnek kilidinden önce) işaret okunur. Profil daha YENİ bir Electron ya da Chromium ana sürümüyle kullanılmışsa bu (eski) sürüm profili **açmaz**: `userData` hemen kardeş klasöre (`<userData>-v<ana sürüm>`, ör. `%APPDATA%\VoltCAD Viewer-v39`) çevrilir, böylece Chromium asıl profile hiç dokunmaz. Pencere açılmadan şu soru sorulur (işaretteki son arayüz dilinde):
+1. **Açılışta, pencere / oturum profile dokunmadan önce** (`ready`'den ve tek örnek kilidinden önce) işaret okunur. Profil daha YENİ bir Electron ya da Chromium ana sürümüyle kullanılmışsa bu (eski) sürüm profili **açmaz**: ayrı bir profil klasörü kullanır (ör. `%APPDATA%\VoltCAD Viewer-v39`) çevrilir, böylece Chromium asıl profile hiç dokunmaz. Pencere açılmadan şu soru sorulur (işaretteki son arayüz dilinde):
    - **Çık** (varsayılan, Esc) — hiçbir şey açılmaz; güncel VoltCAD sürümünü kullanın.
    - **Ayrı profille aç** — bu sürüm kardeş klasördeki ayrı (ilk açılışta boş) profille çalışır; asıl profilin işareti ve verisi değişmez. Soru her açılışta yeniden sorulur, sessizce devam edilmez.
-2. **İşaret daha eskiyse ya da yoksa** (kilit öncesi bir sürümün profili) ve profilde veri varsa, yeni ana sürümle ilk kullanımdan önce `IndexedDB` ve `Local Storage` klasörleri `<userData>/backups/<zaman>-from-e<eski ana sürüm>/` altına kopyalanır (işaret yoksa `-from-unknown`). Son 3 yedek tutulur, eskiler silinir (yalnız bu adlandırmaya uyan klasörler). İki klasör birlikte 500 MB'tan büyükse yedek atlanır ve günlüğe `[profil] Yedek atlandı…` yazılır. Yedek tek örnek kilidi alındıktan sonra alınır (ikinci örnek kopyalamaz).
+2. **İşaret daha eskiyse ya da yoksa** (kilit öncesi bir sürümün profili) ve profilde veri varsa, yeni ana sürümle ilk kullanımdan önce `IndexedDB` ve `Local Storage` klasörleri profildeki `backups` klasörüne kopyalanır. Son 3 yedek tutulur, eskiler silinir (yalnız bu adlandırmaya uyan klasörler). İki klasör birlikte 500 MB'tan büyükse yedek atlanır ve günlüğe `[profil] Yedek atlandı…` yazılır. Yedek tek örnek kilidi alındıktan sonra alınır (ikinci örnek kopyalamaz).
 3. **İşaretin sürüm alanları, Chromium depolamaya yeni ana sürümle dokunmadan önce** yazılır: `ready`'de, olası soru yanıtlandıktan sonra ve ilk pencere / sayfa yüklemesinden önce. Böylece uygulama ilk sayfa yüklenmeden çökse ya da kapatılsa bile işaret yeni sürümü gösterir ve sonraki eski sürüm açılışı profili açmaz. İlk sayfa yüklenince `lastWrite`, arayüz dili değişince `lang` alanı tazelenir. Yazım atomiktir (geçici dosya + yeniden adlandırma) ve tekdüzedir: daha yeni bir sürümün yazdığı işaret eski bir sürümle asla düşürülmez.
    Yedek budamada az önce alınan yedek hiçbir zaman silinmez; sistem saati mevcut yedeklerden geride olsa da (CMOS pili, elle değiştirilen saat, sanal makine anlık görüntüsü) yeni yedek korunur ve en eski diğer yedek silinir.
 
-Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open-file`) aynen çalışır: kilit ve bekleyen dosya, seçilen profile göre işler; "Çık" seçilirse bekleyen dosya açılmaz. Electron sürümü bilinmeyen ortamda (düz Node, sınamalar) koruma devre dışıdır.
+Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open-file`) aynen çalışır: kilit ve bekleyen dosya, seçilen profile göre işler; "Çık" seçilirse bekleyen dosya açılmaz. <!-- geliştirici -->Electron sürümü bilinmeyen ortamda (düz Node, sınamalar) koruma devre dışıdır.<!-- /geliştirici -->
 
 #### Kurtarma: yedekten geri yükleme
 
@@ -140,6 +144,8 @@ Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open
 5. Yedek eski bir Electron ana sürümünden alındıysa onu **o sürümle ya da daha yenisiyle** açın; daha eski bir sürümle açmak aynı silinmeye yol açar. Gerekirse `voltcad-profile.json` dosyasını silin; sonraki açılışta yeniden yazılır (işaret yoksa açılışta bir yedek daha alınır).
 
 "Ayrı profille aç" ile oluşan `<userData>-v<ana>` klasörü ayrı bir profildir; artık gerekmiyorsa VoltCAD kapalıyken silinebilir.
+
+<!-- geliştirici -->
 
 ### Ana süreç paketi (`dist-electron/`)
 
@@ -154,9 +160,17 @@ Tek örnek kilidi ve dosya açma (komut satırı, `second-instance`, macOS `open
 - Kaynak gerçeği `electron/*.cjs`'tir; testler (`tests/electron-*.test.js`) kaynakları doğrudan yükler. `npm run build` = `vite build` + `node tools/build-electron.mjs`; `npm run electron` ve bütün `dist:*` betikleri bunu çağırır. Yalnız ana süreci yeniden paketlemek için `npm run build:electron`.
 - `npm run verify:release`, `release/` altında **bu derlemeden sonra üretilmiş** (mtime'ı `dist-electron/main.cjs`'ten yeni) her `app.asar`'da `dist-electron/main.cjs`, `preload.cjs`, `dist/index.html` bulunduğunu, `electron/` kaynaklarının ve `node_modules`'ün bulunmadığını denetler (CI paketleme işi ve sürüm paketleri bunu koşar). Yerelde `release/` temizlenmediği için önceki derlemelerden ya da başka platformlardan kalan paketler "eski" diye listelenip atlanır; hepsini denetlemek için `node tools/build-electron.mjs --verify-release release --all`.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ### macOS yerel ağ izni
 
 macOS 15+ yerel ağa (LAN) bağlanan uygulamadan bir kez izin ister. İzin penceresindeki açıklama `build.mac.extendInfo.NSLocalNetworkUsageDescription` ile `Info.plist`'e yazılır (Türkçe + İngilizce tek metin). Bugün VoltCAD yerel ağı kullanmaz; metin Dalga 4'teki LAN ortak çalışma (collab-lan-host) içindir ve o özellik varsayılan kapalıdır: izin penceresi yalnız kullanıcı bir oturum başlattığında çıkar. Bonjour hizmet adı (`NSBonjourServices`) o birim eklendiğinde yazılacaktır.
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Sürekli tümleştirme (CI)
 
@@ -170,6 +184,10 @@ macOS 15+ yerel ağa (LAN) bağlanan uygulamadan bir kez izin ister. İzin pence
 
 Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e yayınlanır.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Sürüm çıkarma
 
 1. `package.json` içindeki `version` alanını artırın (ör. `0.9.0`), değişiklik notlarını README'ye ekleyin ve `main`'e birleştirin.
@@ -182,6 +200,8 @@ Web sürümü ayrıca `pages.yml` ile `main`'e her gönderimde GitHub Pages'e ya
 4. Üçü de başarılı olursa son iş tüm dosyaları indirip **tek** bir GitHub Release oluşturur ve otomatik sürüm notlarını ekler. Biri başarısız olursa yarım sürüm yayınlanmaz; hata giderilip iş yeniden çalıştırılabilir (*Re-run failed jobs*).
 5. İş akışı *Actions* sekmesinden elle de (`workflow_dispatch`) başlatılabilir; bu durumda paketler yalnızca iş akışı çıktısı (artifact) olarak yüklenir, Release oluşturulmaz.
 
+<!-- geliştirici -->
+
 ### Yerelde paketleme
 
 ```bash
@@ -193,13 +213,25 @@ npm run dist:all     # üçü birden — pratikte yalnız macOS'ta (Windows hede
 
 `electron-builder` macOS paketlerini yalnızca macOS'ta üretebilir. Windows'tan Linux `.deb` üretmek için `fpm` gerekir, bu yüzden Linux paketleri için CI ya da bir Linux makinesi kullanın.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ### İmzalama (ileride)
 
 - **macOS:** Developer ID sertifikası alındığında `build.mac.identity` kaldırılıp `CSC_LINK` / `CSC_KEY_PASSWORD` gizli değişkenleri tanımlanmalı, `hardenedRuntime: true` yapılmalı (`build/entitlements.mac.plist` JIT/WASM yetkilerini zaten içerir) ve `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` ile noter onayı açılmalıdır. İş akışındaki `CSC_IDENTITY_AUTO_DISCOVERY: "false"` de kaldırılmalıdır.
 - **Windows:** `CSC_LINK`, `CSC_KEY_PASSWORD` ile kod imzalama sertifikası eklenebilir.
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ### Simge
 
 `build/icon.png` 1024×1024 pikseldir; `electron-builder` bundan macOS `.icns` ve Linux simgelerini üretir. Windows `build/icon.ico` kullanır: 48 px ve altı yazısız, üstü yazılı simge. Hepsi `npx electron tools/marka-ikonlar.cjs` ile yeniden üretilir.
 
 **Kullanıcı klasörünün adı.** Uygulamanın adı *VoltCad 2026* oldu, kullanıcı klasörü `VoltCAD Viewer` adıyla kaldı (`electron/platform.cjs pinUserData`): önceki sürümün ayarları, kurtarma kopyaları ve eklentileri aynen kullanılır.
+
+<!-- /geliştirici -->
+
+<!-- /geliştirici -->

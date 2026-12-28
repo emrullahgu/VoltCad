@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "분전반 편집됨: {name}",
+  "Katalog kaydı uygulandı: {id}": "카탈로그 항목 적용됨: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "주 차단기 {main} A < {I} A: 운전 모드 \"{mode}\"의 인입 전류 (계통 모델 기준; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "최대 인입 전류 {I} A, 운전 모드 \"{mode}\" (계통 모델 기준; YUKAKISI). 주 차단기와 간선은 이 전류로 검증합니다.",
+  "yükü eksik devreler: {list}": "부하 데이터가 누락된 회로: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "병렬 운전의 전류 분담에 필요한 데이터 누락: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "부스 연결({list})이 닫힌 운전 모드가 없음: ISLETMEMODU 창에서 \"{button}\"을 누르고 저장하세요. 닫는 일이 없으면 AGMODELI 창에서 잠그세요",
+  "yük akışı çözülemedi": "조류 계산을 풀 수 없음",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "운전 모드의 인입 전류와 주 차단기 검증 불가: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "부스 연결이 닫힌 운전 모드를 추가하세요",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "부스 연결이 닫힌 \"{mode}\" 모드가 계산에 포함되지 않음: ISLETMEMODU 창에서 해당 모드의 \"{box}\"을 선택하세요"
+}

@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "Stare oprawy do usunięcia: {n}, wraz z tekstem podsumowania. Jeśli zachowasz obie wersje, przedmiar i moc obwodu policzą obie.",
+  " — kaldırılan eski armatür: {n}": " — usunięte stare oprawy: {n}",
+  "Silinmeyecekler: {list}": "Nie zostaną usunięte: {list}",
+  "Bu odada önceki AYD yerleşimi var": "W tym pomieszczeniu jest już rozmieszczenie AYD",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: elementy zachowane z poprzedniego rozmieszczenia są liczone w przedmiarze razem z nowymi: {list}",
+  "devreye atanmış: {v}": "przypisana do obwodu: {v}",
+  "tipi değiştirilmiş": "zmieniony typ",
+  "yeri değiştirilmiş": "zmienione położenie",
+  "verisi değiştirilmiş": "zmienione dane",
+  "değişip değişmediği bilinmiyor": "nie wiadomo, czy została zmieniona",
+  "özet yazısı": "tekst podsumowania",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "Nie podano długości kabla AC: automatyczny przekrój {S} mm² dobrano tylko według prądu",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "Przekrój AC {S} mm² dobrano według prądu: nawet {max} mm² nie spełnia granicy spadku napięcia {lim}%",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "Przekrój AC {S} mm²: zdecydował spadek napięcia (dla prądu wystarczyłoby {Si} mm², ΔU {vd}% > {lim}%)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "Przekrój AC {S} mm²: zdecydował prąd (granica spadku napięcia też jest spełniona)"
+}

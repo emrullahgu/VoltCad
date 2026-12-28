@@ -1,0 +1,8 @@
+{
+  "{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})": {
+    "one": "행 {n}개 건너뜀: 주소가 여러 채널에 있음, 스테이션 / 카드 / 채널 열 필요({v})",
+    "other": "행 {n}개 건너뜀: 주소가 여러 채널에 있음, 스테이션 / 카드 / 채널 열 필요({v})"
+  },
+  "Satır {line}: \"{a}\" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli": "행 {line}: 주소 \"{a}\"이(가) 여러 채널에 있습니다({list}) — 행을 건너뛰었습니다. ID 열 또는 스테이션, 카드, 채널 열이 필요합니다",
+  "{name} (kapı)": "{name}(도어)"
+}

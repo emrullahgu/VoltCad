@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "projet de tableaux (listes, circuits, réglages de calcul)",
+  "çizgi tipi tanımları": "définitions de types de ligne",
+  "yazı stili tanımları": "définitions de styles de texte",
+  "sayfa ve referans kayıtları": "données de feuilles et de références",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " Pour retrouver l’état complet de ce jour-là, exportez la version en .vcad depuis la palette Historique et ouvrez-la.",
+  "Pano özelliği farkı": "Différence de propriétés de tableau",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " Les tableaux n’ont pas été comparés : DWG / DXF ne contient pas de données de tableau.",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": ". Différences non reprises : {list} — « Accepter » ne reprend que les objets du dessin"
+}

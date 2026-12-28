@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "병렬 케이블 수는 정수여야 합니다",
   "çizimdeki sembollerin bir bölümünün gücü": "도면 내 일부 심벌의 용량",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "분전반 필드의 음수, 소수 또는 숫자가 아닌 값을 수정하십시오",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "잘못된 분전반 값, 결과를 확인할 수 없음: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "잘못된 분전반 값, 결과를 확인할 수 없음: {liste}"
 }

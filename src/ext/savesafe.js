@@ -20,7 +20,7 @@ const NS = 'savesafe';
 const desktop = () => (typeof window !== 'undefined' && window.desktop && typeof window.desktop.call === 'function' ? window.desktop : null);
 const S = { dir: '', writing: false, shownAtStart: false, failed: false };
 // Ü5.9: her sekmenin kendi .sv$ oturumu vardır (anahtar, sayaç, dosya)
-const fresh = () => ({ key: newSessionKey(), dirtySince: null, lastWrite: 0, file: '' });
+const fresh = () => ({ key: newSessionKey(), dirtySince: null, lastWrite: 0, file: '', sig: null }); // sig: arka plandaki çizimin yazılan hâli
 let cur = fresh();
 // açılışta gösterilmiş .sv$ listesi (dosya|zaman): yönetici yalnız yeni bir çökme kalıntısı varsa kendiliğinden açılır
 const SEEN_KEY = 'voltcad.drm.seen';
@@ -48,17 +48,25 @@ async function removeCurrent(st = cur) {
   st.file = '';
   try { await D.call(NS, 'remove', { key: st.key }); } catch { /* yok */ }
 }
-async function writeNow() {
-  const H = getHost(), D = desktop();
+/** Açık çizimler: {tab, doc, st}. Arka plandakinin sayacı sekmesiyle saklanan durumdadır */
+function drawings() {
+  const F = registry.fileTabs, H = getHost();
+  if (!F?.tabs) return H?.modelDoc ? [{ tab: null, doc: H.modelDoc, st: cur }] : [];
+  return F.tabs.map((tab) => ({ tab, doc: tab.doc, st: tab === F.active ? cur : tab.modules?.get('savesafe') })).filter((x) => x.st);
+}
+/** Bir çizimin .sv$ dosyasını yazar (verilmezse etkin çizim) */
+async function writeNow({ tab = null, st = cur } = {}) {
+  const H = getHost(), D = desktop(), F = registry.fileTabs, back = !!tab && tab !== F?.active;
   if (!H || !D || S.writing || typeof H.vcadData !== 'function') return false;
   S.writing = true;
-  const st = cur, a = { fileName: H.app?.fileName, filePath: H.app?.filePath }; // yazım sürerken sekme değişebilir
+  const a = back ? F.info(tab) : { fileName: H.app?.fileName, filePath: H.app?.filePath }; // yazım sürerken sekme değişebilir
+  const sig = tab ? F.sigOf(tab) : null;
   try {
-    const pack = await encodeVcadIdle(H.vcadData());
+    const pack = await encodeVcadIdle(back ? F.snapshot(tab) : H.vcadData());
     const bytes = typeof pack.data === 'string' ? new TextEncoder().encode(pack.data) : pack.data; // JSON ya da zip (Uint8Array)
     // yazılırken sekme değişebilir: ad ve yol kaydın başındaki çizimindir
     const r = await D.call(NS, 'write', { key: st.key, name: String(a.fileName || 'Drawing1.dwg').slice(0, 260), path: typeof a.filePath === 'string' ? a.filePath.slice(0, 4096) : null, bytes });
-    st.file = r?.file || st.file; st.lastWrite = Date.now(); S.failed = false;
+    st.file = r?.file || st.file; st.lastWrite = Date.now(); st.sig = sig; S.failed = false;
     if (st.closed) await removeCurrent(st); // yazarken sekme kapandı
     return true;
   } catch (err) {
@@ -69,13 +77,25 @@ async function writeNow() {
   } finally { S.writing = false; }
 }
 function tick() {
-  const H = getHost();
-  const doc = H?.modelDoc;
-  if (!doc) return;
-  if (!doc.dirty) { cur.dirtySince = null; if (cur.file) removeCurrent(); return; } // kaydedildi / yeni çizim: .sv$ gereksiz
-  if (cur.dirtySince == null) cur.dirtySince = Date.now();
-  if (!cur.file && !hasWork(doc)) return; // yeni, dokunulmamış çizim. Boşaltılmış model de yazılır
-  if (autosaveDue({ dirty: true, dirtySince: cur.dirtySince, lastWrite: cur.lastWrite, minutes: getSysvar('SAVETIME', SAVETIME_DEFAULT) })) writeNow();
+  const F = registry.fileTabs, due = [];
+  for (const x of drawings()) {
+    const { tab, doc, st } = x;
+    if (!doc.dirty) { st.dirtySince = null; if (st.file) removeCurrent(st); continue; } // kaydedildi / yeni çizim: .sv$ gereksiz
+    if (st.dirtySince == null) st.dirtySince = Date.now();
+    if (tab && tab !== F.active && st.file && st.sig === F.sigOf(tab)) continue; // arka planda, yazıldığından beri değişmedi
+    if (!st.file && !tab?.projDirty && !hasWork(doc)) continue; // yeni, dokunulmamış çizim. Boşaltılmış model de yazılır
+    if (autosaveDue({ dirty: true, dirtySince: st.dirtySince, lastWrite: st.lastWrite, minutes: getSysvar('SAVETIME', SAVETIME_DEFAULT) })) due.push(x);
+  }
+  // her turda en çok bir çizim yazılır: en uzun bekleyen
+  const x = due.sort((a, b) => Math.max(a.st.dirtySince, a.st.lastWrite) - Math.max(b.st.dirtySince, b.st.lastWrite))[0];
+  if (x) writeNow(x);
+}
+/** İşletim sistemi kapanıyor: kaydedilmemiş bütün çizimler sırayla yazılır */
+async function flushAll() {
+  for (const x of drawings()) {
+    while (S.writing) await new Promise((r) => setTimeout(r, 20));
+    if (x.doc.dirty && !x.tab?.dropped && (x.tab?.projDirty || hasWork(x.doc))) await writeNow(x);
+  }
 }
 
 registerDocState({
@@ -93,7 +113,7 @@ registerInit((H) => {
   try {
     D.onExternalChange?.((ev) => {
       // işletim sistemi kapanıyor: kurtarma deposu kapalıysa filetabs.js yazamaz, son iş .sv$'a yazılır
-      if (ev?.kind === 'flush' && storageState() !== 'ready' && H.modelDoc?.dirty && hasWork(H.modelDoc)) writeNow();
+      if (ev?.kind === 'flush' && storageState() !== 'ready') flushAll();
       if (ev?.kind !== 'backup-failed') return;
       setTimeout(() => toast(t('.bak yedeği alınamadı ({error}): {bak} — çizim yine de kaydedildi.', { error: ev.error || '?', bak: ev.bak || '?' }), true), 1500);
     });
@@ -164,4 +184,4 @@ async function recover(r) {
   } catch (err) { toast(t('Kurtarılamadı: {msg}', { msg: err?.message || err }), true); }
 }
 
-export const _test = { S, get cur() { return cur; }, tick, writeNow, removeCurrent };
+export const _test = { S, get cur() { return cur; }, tick, writeNow, flushAll, removeCurrent };

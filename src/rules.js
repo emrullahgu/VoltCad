@@ -37,7 +37,7 @@ import { toOut, clauseOut } from './i18nout.js';
 
 /** Şiddet sırası (önce en ağır); dimfail ve unchecked §4.3 genişletmesidir */
 export const SEVERITIES = ['error', 'dimfail', 'warning', 'info', 'unchecked'];
-const SEVERITY_SRC = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Denetlenmedi') };
+const SEVERITY_SRC = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Kontrol edilemedi') };
 export const SEVERITY_TR = Object.fromEntries(Object.entries(SEVERITY_SRC).map(([k, v]) => [k, t(v)]));
 export const STATES = ['open', 'ignored', 'fixed'];
 const STATE_SRC = { open: 'Açık', ignored: N_('Yok sayıldı'), fixed: N_('Düzeldi') };

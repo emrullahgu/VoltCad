@@ -147,7 +147,7 @@ test('kilit IPC: güvenilir yol, başkasının kilidi, kaydetme koruması, bıra
     M.ctl.msgs.length = 0; M.ctl.msgResponse = 2;
     assert.equal(await H['save-file']({}, { path: old, data: 'YENI' }), null);
     assert.equal(fs.readFileSync(old, 'utf8'), 'D');
-    assert.equal(M.ctl.msgs.length, 1); assert.equal(M.ctl.msgs[0].title, 'Bayat dosya kilidi'); assert.equal(M.ctl.msgs[0].defaultId, 1);
+    assert.equal(M.ctl.msgs.length, 1); assert.equal(M.ctl.msgs[0].title, 'Eski dosya kilidi'); assert.equal(M.ctl.msgs[0].defaultId, 1);
     assert.match(M.ctl.msgs[0].detail, /saatleri farklıysa/);
     // "Yine de kaydet" → yazılır
     M.ctl.msgResponse = 0;

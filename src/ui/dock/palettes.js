@@ -22,7 +22,7 @@ export const PALETTES = Object.freeze({
   'x-palettes': d('core', N_('Araç paletleri'), 'TOOLPALETTES', 'TP tool palettes'),
   'x-dc': d('core', N_('Tasarım Merkezi'), 'ADCENTER', 'ADC DC design center içerik blok katman stil pafta başka çizim'),
   'x-blocks': d('core', N_('Bloklar'), 'BLOCKSPALETTE', 'INSERT I block ekle kitaplık library'),
-  symbols: d('core', N_('Elektrik sembolleri'), '', 'sembol symbol priz armatür blok metraj'),
+  symbols: d('core', N_('Elektrik sembolleri'), 'SEMBOLLER', 'sembol symbol priz armatür blok metraj'),
   'x-xref': d('core', N_('Dış referanslar'), 'XREF', 'XR external reference'),
   cmd: d('core', N_('Komut satırı'), 'COMMANDLINE', 'CLI command line'),
   find: d('core', N_('Bul ve değiştir'), 'FIND', 'yazı text replace'),

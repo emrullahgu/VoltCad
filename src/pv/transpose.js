@@ -21,6 +21,7 @@ import { extraRadiation, dayOfYearUtc, erbs, closure } from './decomp.js';
 import { beamVisible, skyViewFactor } from './horizon.js';
 import { iamFunction, iamDiffuseIntegrated, iamMartinRuizDiffuse } from './iam.js';
 
+import { alanDenetimi } from '../karar.js';
 import { t } from '../i18n.js';
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const cosd = (x) => Math.cos(x * D2R), sind = (x) => Math.sin(x * D2R);
@@ -241,6 +242,12 @@ export function completeComponents(w, sun = null, { decomposition = 'erbs', forc
   return { ...w, ghi, dni, dhi, filled };
 }
 
+/** Düzlem alanları: boş eğim 0° (yatay), eksi albedo 0,2 sayılmaz; olanaksız değer alanın adıyla hata verir */
+export function planeCheck(p) {
+  const bad = alanDenetimi([[p.tilt, t('Eğim β [°]'), 0, 180], [p.surfAz, t('Yüzey azimutu [°] (güney 180)'), -360, 360], [Array.isArray(p.albedo) ? undefined : p.albedo, 'Albedo ρ', 0, 1]]);
+  if (bad.length) throw new Error(bad.join('; '));
+}
+
 /**
  * İklim serisinden POA serisi.
  * @param {object} w parseWeather() çıktısı
@@ -253,6 +260,7 @@ export function completeComponents(w, sun = null, { decomposition = 'erbs', forc
 export function poaSeries(w, o) {
   const tilt = +o.tilt, surfAz = +o.surfAz;
   if (!Number.isFinite(tilt) || !Number.isFinite(surfAz)) throw new Error(t('Eğim ve yüzey azimutu gerekli'));
+  planeCheck(o);
   const sun = o.sun || solarPositions(w);
   const wc = completeComponents(w, sun, { decomposition: o.decomposition || 'erbs' });
   const n = w.n, model = o.model || 'perez';

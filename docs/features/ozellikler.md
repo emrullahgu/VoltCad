@@ -61,7 +61,7 @@ Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş 
 
 ### LIST (LI), DBLIST
 
-`LIST` seçilen nesnelerin, `DBLIST` bütün çizimin tür, katman, alan, tutamaç, genel ve türe özgü değerlerini yazar; polyline köşeleri ve yay katsayıları da listelenir. En çok 2000 nesne ve nesne başına 2000 köşe yazılır; kalan sayı bildirilir.
+`LIST` seçilen nesnelerin, `DBLIST` bütün çizimin tür, katman, alan, tanıtıcı, genel ve türe özgü değerlerini yazar; polyline köşeleri ve yay katsayıları da listelenir. En çok 2000 nesne ve nesne başına 2000 köşe yazılır; kalan sayı bildirilir.
 
 ### Yeni nesnelerin özellikleri
 

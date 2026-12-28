@@ -162,7 +162,7 @@
   "{op} başlangıcı": "begin {op}",
   "Nesne türü = {type}": "Object type = {type}",
   "alan: {s}": "space: {s}",
-  "tutamaç: {h}": "handle: {h}",
+  "tanıtıcı: {h}": "handle: {h}",
   "yay (bulge {b})": "arc (bulge {b})",
   "{n} köşe daha": {
     "one": "{n} more vertex",

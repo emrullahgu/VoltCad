@@ -10,6 +10,7 @@
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
 import { t, tOut, N_, numLocale, localeNum, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { toOut, pctOut, pctUi } from '../i18nout.js';
 // report: true iken ileti PDF raporuna (ctx.issues) yazılır → çıktı dili. İşlev içinde `const i18n = report ? I18N_OUT : I18N_UI`;
 // çıkarıcı `i18n.t('…')` anahtarlarını toplar, çalışma anında arayüz dili (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;
@@ -124,8 +125,9 @@ export function harmFindings(r, { f = fmtH, report = false } = {}) {
 /**
  * Koruma koordinasyonu (src/mvprot.js coordinate() sonucu) → ham bulgular.
  * Sıra, rapor bölümünün sırasıdır: tüm çiftlerin uygunsuz durumları, ardından trafo kontrolleri.
+ * link: projeyle bağ (src/mvprotproj.js projectLink) — eskiyen akım ve projede karşılığı olmayan trafo.
  */
-export function protFindings(coord, { f = fmtF, report = false } = {}) {
+export function protFindings(coord, { f = fmtF, report = false, link = null } = {}) {
   const i18n = report ? I18N_OUT : I18N_UI;
   const out = [];
   if (!coord) return out;
@@ -142,9 +144,24 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
     const code = (c.key ? c.key === 'inrush' : /^Mıknatıslanma/.test(c.label)) ? 'PROT.INRUSH' : 'PROT.WITHSTAND';
     out.push(mk(code, i18n.t('Koruma koordinasyonu: {name} {label} sağlanmıyor', { name: t.tr.name, label: c.label }), `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
   }
-  // eksik eğri: süre farkı iyimser yönde, "uygun" denemez (aşağıdaki cihaz hatası aynı metinse yinelenmez)
-  const gaps = new Set([...(coord.pairs || []).flatMap((p) => p.cases || []), ...(coord.trafos || []).flatMap((t) => t.checks || [])].map((c) => c.gap).filter((g) => g && !(coord.errors || []).includes(g)));
-  for (const g of gaps) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: g }), `gap:${g}`));
+  // denetlenemeyen çift / trafo: sonuç listesinde sessiz kalmaz. Alt cihazın açmadığı akım eksik girdi değildir; ama çiftin hiçbir durumu
+  // denetlenemediyse ("üst cihaz yedek koruma" dahil) o da yazılır: çift için yargı yoktur
+  const unk = (key, message) => out.push(mk('PROT.INPUT', message, key)), lost = new Set((link?.ik || []).filter((x) => x.now == null).map((x) => x.id));
+  for (const p of coord.pairs || []) {
+    const cs = p.cases || [], names = { name: p.up.name, name2: p.down.name }, id = `${idOf(p.up)}>${idOf(p.down)}`, none = cs.every((c) => c.status === 'na' && !c.unk);
+    if (!cs.length) unk(`noik:${id}`, i18n.t('Koruma koordinasyonu: {name} → {name2}: Ik maks (3 faz) girilmedi, kontrol edilemedi (alt cihaz konumunda arıza akımı girilmedi)', names));
+    else if (!cs.some((c) => c.key === 'max')) unk(`imax:${id}`, i18n.t('Koruma koordinasyonu: {v1}', { v1: `${names.name} → ${names.name2}: ${i18n.t('Ik maks (3 faz) girilmedi')}` }));
+    // kaynağı kalkmış akım aşağıda bir kez, ne yapılacağıyla yazılır (lost)
+    for (const c of cs) if (c.status === 'na' && (!c.noTrip || none) && !(c.srcMiss && lost.has(p.down.id))) unk(`na:${id}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: kontrol edilemedi ({reason})', { ...names, label: c.label, reason: c.reason }));
+  }
+  for (const t of coord.trafos || []) {
+    if (!t.error && !t.prot) unk(`tr:${idOf(t.tr)}:noprot`, i18n.t('Koruma koordinasyonu: {name} kontrol edilemedi (listede trafonun üstünde {U1} kV koruma cihazı yok)', { name: t.tr.name, U1: f(t.calc?.U1, 3) }));
+    for (const c of t.checks || []) if (c.status === 'na') unk(`na:tr:${idOf(t.tr)}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} {label} kontrol edilemedi ({reason})', { name: t.tr.name, label: c.label, reason: c.reason }));
+  }
+  for (const x of link?.ik || []) unk(`link:ik:${x.id}`, x.now == null ? i18n.t('Koruma koordinasyonu: {name} için Ik maks {was} A alındığı kaynakta artık yok — KORUMA penceresinde kaynağı yeniden seçin', { name: x.down, was: f(x.was, 0) })
+    : i18n.t('Koruma koordinasyonu: {name} için Ik maks eski: kayıtta {was} A, projede şimdi {now} A; denetim şimdiki akımla yapıldı — KORUMA penceresinde yenileyin', { name: x.down, was: f(x.was, 0), now: f(x.now, 0) }));
+  for (const x of link?.trafo || []) unk(`link:tr:${x.id}`, x.project ? i18n.t('Koruma koordinasyonu: {name} ({Sr} kVA, uk %{uk}) projedeki trafolarla uyuşmuyor ({list})', { name: x.name, Sr: f(x.Sr, 0), uk: f(x.uk, 2), list: x.project.map((s) => `${f(s.Sr, 0)} kVA, uk ${report ? pctOut(f(s.uk, 2)) : pctUi(f(s.uk, 2))}`).join('; ') })
+    : i18n.t('Koruma koordinasyonu: {name} şebeke S"k {was} MVA, projede şimdi {now} MVA', { name: x.name, was: f(x.SkQ, 0), now: f(x.SkQnow, 0) }));
   // girdisi hatalı cihaz değerlendirilemez: rapor sonucunda da yer alır
   for (const e of coord.errors || []) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: e }), `err:${e}`));
   for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: t.error }), `tr:${idOf(t.tr)}:err`));
@@ -175,6 +192,7 @@ export function lpsFindings(st, sep = null, { f = fmtF, report = false, stale = 
   if (L.mesh && !L.mesh.pass) out.push(mk('LPS.MESH', i18n.t('Yıldırımdan korunma (ağ): göz boyutu/örtü koşulu sağlanmıyor'), 'mesh', lay('LPS.MESH')));
   if (L.down && L.down.n < L.down.nReq) out.push(mk('LPS.DOWN', i18n.t('Yıldırımdan korunma: iniş sayısı {n} < gerekli {nReq}', { n: L.down.n, nReq: L.down.nReq }), 'down', lay('LPS.DOWN')));
   if (sep?.ok && sep.pass === false) out.push(mk('LPS.SEP', i18n.t('Yıldırımdan korunma: ayırma mesafesi d = {v1} m < s = {v2} m', { v1: f(sep.dist, 3), v2: f(sep.s, 3) }), 'sep', lay('LPS.SEP')));
+  if (sep && !sep.ok && !(st?.dist === '' || st?.dist == null)) out.push(mk('LPS.SEP', i18n.t('Yıldırımdan korunma: ayırma mesafesi hesaplanamadı — {v}', { v: (sep.errors || []).map((e) => (report ? toOut(e) : e)).join('; ') }), 'sep|input', { severity: 'unchecked' }));
   for (const [k, why] of Object.entries(stale || {})) out.push(mk('LPS.STALE', i18n.t('Yıldırımdan korunma ({part}): {why}', { part: i18n.t(LPS_PART[k]), why: lpsStaleText(why, i18n.t) }), `stale:${k}`, { data: { why } }));
   return out;
 }

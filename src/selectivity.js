@@ -12,7 +12,7 @@
 
 import { inkOn } from './chartink.js';
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { evaluatePair, confirmText, instantText } from './tcc/coord.js';
+import { evaluatePair, confirmText, instantText, basisText } from './tcc/coord.js';
 import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, getLang } from './i18n.js';
 
@@ -162,13 +162,15 @@ export function selectivity(up, down, Ik = null, opts = null) {
 }
 
 // tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
+const amp = (v, tr) => (tr === tOut ? fmtNumOut : fmtNum)(Math.round(v), 0, { group: true });
 const levelTextIn = (s, tr) => (s.tcc && !s.ikLow ? (tr === t || typeof s.textFor !== 'function' ? s.text : s.textFor(tr)) : {
-  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
-  kısmi: (s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
-    : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
-    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })) + confirmText(s.confirm, tr),
-  'kısmi?': s.reason === 'Ik' ? tr(N_('değerlendirilemedi: {note}'), { note: tr(N_('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin'), { I: `${Math.round(s.Ik)} A`, pick: `${Math.round(s.downPick)} A` }) }) : tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
-  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : instantText(s.downMagHi, s.upMagLo, tr),
+  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: amp(s.Is, tr) }) + confirmText(s.confirm, tr),
+  kısmi: (s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${amp(s.Is, tr)} A`, src: tr(N_('zaman–akım bantları')) })
+    : s.ikLow === 'min' ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: amp(s.Is, tr), ik: amp(s.Ik, tr) })
+    : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: amp(s.Is, tr), ik: amp(s.Ik, tr) })
+    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: amp(s.Is, tr), ik: amp(s.Ik, tr) })) + confirmText(s.confirm, tr),
+  'kısmi?': s.reason === 'Ik' ? tr(N_('değerlendirilemedi: {note}'), { note: tr(N_('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin'), { I: `${amp(s.Ik, tr)} A`, pick: `${amp(s.downPick, tr)} A` }) }) : tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: amp(s.Is, tr) }) + confirmText(s.confirm, tr),
+  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${amp(s.Is, tr)} A`, src: tr(N_('zaman–akım bantları')) }) : instantText(s.downMagHi, s.upMagLo, tr),
 }[s.level]);
 /** Kendi kaydı (katalog / TCC eğrisi) kullanılan cihazların adı: cetvelde görünen addan farklı olabilir */
 const devsText = (s, tr) => { const L = (s.devs || []).filter((d) => d?.parametric).map((d) => deviceLabel(d, { out: tr === tOut })); return L.length ? tr(N_(' — katalog / TCC kaydıyla: {list}'), { list: L.join('; ') }) : ''; };
@@ -189,12 +191,12 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
   const u = tccFromLegacy(up), d = tccFromLegacy(down);
   if (!u || !d) return null;
   if (opts.table?.length) return tccResult(u, d, Ik, opts);
-  const key = JSON.stringify([u, d].map((x) => ({ ...x, id: 0, name: 0, color: 0 })).concat(Ik, opts.Ikmin, opts.dt, getLang()));
+  const key = JSON.stringify([u, d].map((x) => ({ ...x, id: 0, name: 0, color: 0 })).concat(Ik, opts.Ikmin, opts.dt, opts.Un, getLang()));
   if (!PAIR_CACHE.has(key)) { if (PAIR_CACHE.size > 500) PAIR_CACHE.clear(); PAIR_CACHE.set(key, tccResult(u, d, Ik, opts)); }
   return { ...PAIR_CACHE.get(key) };
 }
 function tccResult(u, d, Ik, opts) {
-  const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt });
+  const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt, Un: opts.Un });
   const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'kısmi?' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;
   const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
@@ -203,7 +205,7 @@ function tccResult(u, d, Ik, opts) {
   return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.level === 'bilinmiyor' ? 'Ik' : r.reason || null, ...(r.confirm?.length ? { confirm: r.confirm } : {}), ...(r.reason === 'gecikmeli' ? { first: r.IsCurve } : {}), downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
 }
 function levelTextTcc(r, fa, tr) {
-  const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : tr(N_('zaman–akım bantları'));
+  const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : r.basis === 'sınır' || r.basis === 'oran' ? basisText(r, tr) : tr(N_('zaman–akım bantları'));
   if (r.level === 'tam') return (isFinite(r.Is) && r.Is ? tr(N_('tam seçici ({src}: Is = {is})'), { src, is: fa(r.Is) }) : tr(N_('tam seçici ({src})'), { src })) + confirmText(r.confirm, tr);
   if (r.level === 'kısmi') return (r.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: fa(r.IsCurve), src }) : tr(N_('kısmi seçici: Is = {is}\'e kadar (Ik = {ik}; {src})'), { is: fa(r.Is), ik: fa(r.Ikmax), src }) + (r.below80 && r.basis !== 'tablo' ? ' — ' + tr(N_('< 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın')) : '')) + confirmText(r.confirm, tr);
   if (r.reason === 'ani') return instantText(r.downMagHi, r.upMagLo, tr);

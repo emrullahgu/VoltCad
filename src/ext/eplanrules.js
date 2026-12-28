@@ -32,10 +32,10 @@ import {
   normalizeRevState, revStateOf, REV_LAYER, REV_LAYER_COLOR, CHANGE_FIELDS,
   compareForRevision, REV_BLOCKS, dropUnusedRevResources, restoreRevResources,
 } from '../revisions.js';
-import { docFromNative, panelsOfNative } from '../compare.js';
-import { titleBlocksOf } from '../titleblock.js';
+import { docFromNative, panelsOfNative, summaryText } from '../compare.js';
+import { titleBlocksOf, REV_CURRENT_CODE, REV_CURRENT_PROP } from '../titleblock.js';
 import { ensureData, setSheet } from '../projstruct.js';
-import { listVersionsFor, loadVersion, saveVersion, defaultVersionName, listVersions } from '../versions.js';
+import { listVersionsFor, loadVersion, saveVersion, freeVersionName, checkVersionName } from '../versions.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { ensureUid } from '../uid.js';
 import { commitAcross } from '../multicommit.js';
@@ -45,6 +45,7 @@ import { updateFieldsNow } from './fields.js';
 import { t, tc, tn, numLocale } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { todayIso } from '../i18nout.js';
+import { vcadCurrent } from '../props/current.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -158,7 +159,8 @@ export function assignToTarget(rec, target, ed = H()?.editor) {
 /** -CIHAZSEC metni → en uygun 10 kayıt (komut satırı iletisi) */
 export async function devSelectText(txt) {
   await catalogReady();
-  const req = parseRequirementText(txt);
+  const unknown = [], req = parseRequirementText(txt, unknown);
+  if (unknown.length) msg(t('Anlaşılmayan sözcük dikkate alınmadı: {list}', { list: unknown.join(', ') }), true);
   const r = selectFor(req, { limit: 10 });
   if (!r.results.length) msg(t('Uygun kayıt yok ({req}){v}', { req: requirementText(req), v: r.rejected.length ? t(' — en sık eleyen: {rejected}', { rejected: failStats(r.rejected).slice(0, 3).map((x) => x.key).join(', ') }) : '' }), true);
   else msg(tn('{req} → {n} uygun kayıt: {v}', r.results.length, { req: requirementText(req), v: r.results.map((x, i) => `${i + 1}) ${resultText(x)}`).join(' · ') }));
@@ -307,7 +309,7 @@ async function schemRulesDialog(tab = 'findings') {
     const body = h('div', { style: 'max-height:62vh;overflow:auto' });
     const tabs = h('div', { class: 'row', style: 'gap:4px' });
     const tabBtn = (k, label) => h('button', { class: `btn small${cur === k ? ' primary' : ''}`, type: 'button', onclick: () => { cur = k; draw(); } }, label);
-    const sevTxt = (c) => t('{error} hata, {warning} uyarı, {info} bilgi{v}', { error: c.error, warning: c.warning, info: c.info, v: c.unchecked ? t(', {n} denetlenmedi', { n: c.unchecked }) : '' });
+    const sevTxt = (c) => t('{error} hata, {warning} uyarı, {info} bilgi{v}', { error: c.error, warning: c.warning, info: c.info, v: c.unchecked ? t(', {n} kontrol edilemedi', { n: c.unchecked }) : '' });
     async function drawFindings() {
       const S = await schemSummary();
       const M = await import('./messages.js');
@@ -409,6 +411,9 @@ export function antetSheets(md = model()) {
 const customProps = () => { const d = extData('fields', { custom: {} }); if (!d.custom || typeof d.custom !== 'object') d.custom = {}; return d.custom; };
 const reportState = () => { const st = extData('reports', { selected: [], toc: true, drawings: false, title: '', revisions: [], forms: {} }); if (!Array.isArray(st.revisions)) st.revisions = []; return st; };
 
+/** REV'i canlı alan olan antette yazan indeks (özel özelliği taşımayan DXF / DWG); yoksa undefined */
+const fileRev = (md) => { const L = (md.layouts || []).find((x) => titleBlocksOf(md.paperDoc ? md.paperDoc(x) : x._doc).antets.some(({ e }) => e.attribs?.some((a) => a.tag === 'REV' && a._fld === REV_CURRENT_CODE && a._fldv && a._fldv !== '####'))); return L ? currentAntetRev({ layouts: [L], paperDoc: md.paperDoc && ((x) => md.paperDoc(x)) }) || undefined : undefined; };
+
 /**
  * Revizyonu tamamlar (tek geri alma adımı). form: {rev, date, desc, by, checked, approved, clouds, sheets, base: {id, name, t} | null}
  * native: taban sürümün .vcad anlık görüntüsü (yoksa yalnız antet satırı). Dönüş: {rev (kayıt), res, plan}
@@ -425,7 +430,10 @@ export function completeRevision(form, native = null) {
     res = compareForRevision(md, other, { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
   }
   const r = makeRevision({ ...form, rev, res });
-  r.seq = (st.list.reduce((m, x) => Math.max(m, x.seq || 0), 0) || 0) + 1;
+  // DXF / DWG'de revizyon listesi yoktur: çizimdeki satırların sırası da sayılır, yoksa yeni revizyon dosyadaki satırın alanlarına yazardı
+  const inUse = (md.layouts || []).flatMap((L) => { const pd = md.paperDoc ? md.paperDoc(L) : L._doc; return pd ? titleBlocksOf(pd).rows : []; }).flatMap(({ e }) => (e.attribs || []).map((a) => +(/^%<OZEL:Rev(\d+)\./.exec(a._fld || '')?.[1] || 0)));
+  r.seq = Math.max(0, ...st.list.map((x) => x.seq || 0), ...inUse) + 1;
+  const wasRev = fileRev(md);
   // bu revizyonun yeni oluşturduğu kaynaklar (geri almada kullanılmıyorsa kaldırılır)
   const blocksBefore = new Set(REV_BLOCKS.filter((n) => md.blocks.has(n)));
   const plan = planRevision(md, r, { items: res?.items || [], clouds: form.clouds !== false, sheets: form.sheets || null, newId });
@@ -437,16 +445,18 @@ export function completeRevision(form, native = null) {
   // nesne dışı durum: kayıt listesi, özel özellikler (alan değerleri), RAPORLAR revizyon listesi, pafta revizyon indeksleri
   const props = revisionCustomProps(r);
   const cp = customProps();
-  const propsBefore = Object.fromEntries(Object.keys(props).map((k) => [k, Object.prototype.hasOwnProperty.call(cp, k) ? cp[k] : undefined]));
+  const propsBefore = Object.fromEntries(Object.keys(props).map((k) => [k, Object.prototype.hasOwnProperty.call(cp, k) ? cp[k] : k === REV_CURRENT_PROP ? wasRev : undefined])); // geri alınca antet dosyadaki indeksi gösterir
   const data = ensureData(md);
   const sheetBefore = Object.fromEntries(r.sheets.map((s) => [s, data.sheets?.[s]?.rev ?? '']));
+  let ownRow = false; // RAPORLAR'da aynı indeksli elle girilmiş satır varsa geri alma ona dokunmaz
   const apply = () => {
     const s = revStateOf(md);
     if (!s.list.some((x) => x.id === r.id)) s.list.push(r);
     const c = customProps();
     Object.assign(c, props);
     const rs = reportState();
-    if (!rs.revisions.some((x) => x.rev === r.rev)) rs.revisions.push(reportEntry(r));
+    ownRow = !rs.revisions.some((x) => x.rev === r.rev);
+    if (ownRow) rs.revisions.push(reportEntry(r));
     for (const s2 of r.sheets) setSheet(ensureData(md), s2, { rev: r.rev });
   };
   const revert = () => {
@@ -455,7 +465,7 @@ export function completeRevision(form, native = null) {
     const c = customProps();
     for (const [k, v] of Object.entries(propsBefore)) { if (v === undefined) delete c[k]; else c[k] = v; }
     const rs = reportState();
-    rs.revisions = rs.revisions.filter((x) => x.rev !== r.rev);
+    if (ownRow) rs.revisions = rs.revisions.filter((x) => x.rev !== r.rev);
     for (const [s2, v] of Object.entries(sheetBefore)) setSheet(ensureData(md), s2, { rev: v });
   };
   apply();
@@ -517,7 +527,7 @@ async function revisionDialog() {
         const native = await loadVersion(store, m.id);
         const res = compareForRevision(md, docFromNative(native, m.name), { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
         const rows = makeRevision({ rev: revIn.value || '0', res }).changes;
-        prev.replaceChildren(h('p', {}, h('b', {}, tn('{n} değişiklik', rows.length)), ` — ${res.stats ? Object.entries(res.stats).filter(([k, v]) => v && ['added', 'deleted', 'modified', 'moved', 'props'].includes(k)).map(([k, v]) => `${k} ${v}`).join(', ') : ''}`),
+        prev.replaceChildren(h('p', {}, h('b', {}, tn('{n} değişiklik', rows.length)), ` — ${summaryText(res)}`),
           h('table', { class: 'grid' }, h('tr', {}, ...[t('No'), t('Değişiklik'), t('Nesne'), t('Katman'), t('Ayrıntı')].map((tl) => h('th', {}, tl))),
             ...rows.slice(0, 60).map((c) => h('tr', {}, h('td', {}, String(c.n)), h('td', {}, c.kindLabel), h('td', {}, c.object), h('td', {}, c.layer), h('td', { style: 'white-space:normal' }, c.detail)))));
       } catch (err) { prev.replaceChildren(h('p', {}, t('Karşılaştırılamadı: {message}', { message: err.message }))); }
@@ -550,14 +560,34 @@ async function revisionDialog() {
   msg(t('Revizyon {rev} tamamlandı: {n} değişiklik, {clouds} bulut, {n2} antet satırı{v} — geri almak için U', { rev: out.rev.rev, n: out.rev.changes.length, clouds: out.plan.clouds, n2: out.plan.rows.length, v: out.plan.skipped.length ? t(' (antetsiz: {v})', { v: out.plan.skipped.join(', ') }) : '' }));
   if (r.saveVersion) {
     try {
-      const nm = `Rev ${out.rev.rev}`;
-      const taken = await listVersions(store, docKey()).catch(() => []);
-      const name = taken.some((m) => m.name === nm) ? defaultVersionName(taken) : nm;
-      const native2 = md.toNative({ panels: h0.project?.() ?? null, app: 'VoltCAD', saved: new Date().toISOString() });
-      await saveVersion(store, native2, { name, desc: out.rev.desc, user: out.rev.by, fileName: docName(), docKey: docKey() });
+      const nm = `Rev ${out.rev.rev}`, taken = await listVersionsFor(store, docKey(), docName());
+      const name = freeVersionName(taken, nm) === nm ? nm : await askTakenName(taken, nm);
+      if (!name) msg(t('Revizyon {rev} tamamlandı ama sürüm kaydedilmedi: "{name}" adlı sürüm zaten var. Kaydetmek için SURUM komutunu kullanın.', { rev: out.rev.rev, name: nm }), true);
+      const native2 = md.toNative({ panels: h0.project?.() ?? null, ...(h0.editor ? { current: vcadCurrent(h0.editor), ucs: h0.editor.modelUcs?.() ?? null } : {}), app: 'VoltCAD', saved: new Date().toISOString() });
+      if (name) await saveVersion(store, native2, { name, desc: out.rev.desc, user: out.rev.by, approved: out.rev.approved, fileName: docName(), docKey: docKey() });
     } catch (err) { console.warn('Revizyon sürümü kaydedilemedi', err); msg(t('Sürüm kaydedilemedi: {message}', { message: err.message }), true); }
   }
   if (r.pdf) await exportRevisionPdf(out.rev, md).catch((err) => msg(t('PDF oluşturulamadı: {message}', { message: err.message }), true));
+}
+
+/** "Rev X" adlı sürüm zaten var: yeni ad sorulur (null: sürüm kaydedilmez). Eski sürüm değişmez */
+function askTakenName(taken, nm) {
+  const h0 = H(), { h } = h0, old = taken.find((m) => freeVersionName([m], nm) !== nm);
+  return h0.openDlg((f, resolve, close) => {
+    const n = h('input', { autofocus: true, value: freeVersionName(taken, nm) });
+    const ok = () => {
+      try {
+        const name = checkVersionName(n.value);
+        if (freeVersionName(taken, name) !== name) throw new Error(t('"{name}" adlı sürüm zaten var', { name }));
+        resolve(name); close();
+      } catch (err) { msg(err.message, true); }
+    };
+    n.addEventListener?.('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    f.append(h('h2', {}, t('Aynı adlı sürüm var')),
+      h('p', {}, t('"{name}" adlı sürüm zaten kayıtlı ({date}).', { name: old.name, date: new Date(old.t).toLocaleString(numLocale()) }), old.approved ? ` ${t('Onaylı: {by}', { by: old.approved.by })}.` : '', ` ${t('Eski sürüm değişmez; yenisine başka bir ad verin.')}`),
+      h('label', {}, t('Ad'), n),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Sürümü kaydetmeden bitir')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
+  });
 }
 
 async function revReportDialog() {

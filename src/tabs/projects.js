@@ -6,7 +6,8 @@ import { nameKey } from '../filename.js';
 import { pathKey } from './model.js';
 import { VD_DEFAULTS } from '../panel.js';
 import { RATING_DEFAULTS } from '../cabinet.js';
-import { extContent } from '../ext-api.js';
+import { extContent, isExtStart, extPart } from '../ext-api.js';
+import { t } from '../i18n.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
 export const NO_KEY = '-';
@@ -14,18 +15,37 @@ export const STORE_V = 2; // 2: yeni çizimin projesi dosya adıyla saklanmaz. �
 export const MAX_CHARS = 3e6; // bütün kayıtlar için üst sınır: aynı depodaki uygulama ayarlarına yer kalır
 const isDrawing = (n) => /\.(dwg|dxf)$/i.test(String(n || ''));
 
-/** Çizimin proje anahtarları (açıldığı ve kaydedildiği dosya; ikisi de yoksa adı). .vcad ya da adsız çizim: boş */
-export function projectKeys({ fileName, filePath, savePath } = {}) {
+/** Çizimin proje anahtarları (açıldığı ve kaydedildiği dosya; ikisi de yoksa adı + tarayıcıdaki dosya kimliği). .vcad ya da adsız çizim: boş */
+export function projectKeys({ fileName, filePath, savePath, fileId } = {}) {
   const keys = [...new Set([filePath, savePath].filter(isDrawing).map(pathKey))];
-  return keys.length ? keys : !filePath && isDrawing(fileName) ? ['ad:' + nameKey(fileName)] : [];
+  return keys.length ? keys : !filePath && isDrawing(fileName) ? ['ad:' + nameKey(fileName) + (fileId ? '#' + fileId : '')] : [];
+}
+/** Kimliği tanınmayan dosyanın adıyla saklanmış projeler (yeniden eskiye): kullanıcıya sorulmadan kullanılmaz. others: başka dosya olduğu bilinen kimlikler */
+export function projectsByName(store, fileName, others = []) {
+  const [k0] = projectKeys({ fileName });
+  if (!k0) return [];
+  return Object.entries(readProjects(store).map).filter(([k, r]) => (k === k0 || (k.startsWith(k0 + '#') && !others.includes(k.slice(k0.length + 1)))) && r?.p?.list?.length)
+    .map(([, r]) => r).sort((a, b) => (b.t || 0) - (a.t || 0));
 }
 export function readProjects(store) {
   try { const o = JSON.parse(store.getItem(PROJECTS_KEY) || '{}'); return { v: o.v || 0, owner: typeof o.owner === 'string' ? o.owner : null, map: o.map && typeof o.map === 'object' ? o.map : {} }; } catch { return { v: 0, owner: null, map: {} }; }
 }
+/** Çizim yokken PANO'da yazan sahiplik notu ('' : gerek yok). owner: çizimin anahtarı; NO_KEY (.vcad, yeni çizim) ad taşımaz */
+export function ownerNote(owner) {
+  if (!owner) return '';
+  const name = owner === NO_KEY ? '' : owner.replace(/^ad:(.*\.\w+)#\w+$/, '$1').replace(/^ad:/, '').split('/').pop().replace(/i\u0307/g, 'i'), rest = t('Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.');
+  return `${name ? t('Açık çizim yok. Bu panolar önceki oturumdaki "{name}" çizimine aittir.', { name }) : t('Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.')} ${rest}`;
+}
 /** Saklanan proje (yoksa null) */
 export function projectFor(store, keys) {
   const { map } = readProjects(store);
-  for (const k of keys) { const p = Object.hasOwn(map, k) ? map[k]?.p : null; if (p?.list?.length) return structuredClone(p); }
+  for (const k of keys) {
+    const p = Object.hasOwn(map, k) ? map[k]?.p : null;
+    if (!p?.list?.length) continue;
+    const c = structuredClone(p); // a: saklanırken kendiliğinden oluşmuş durumda olan ayarlar; geri okununca da kullanıcı verisi sayılmaz
+    for (const n of map[k].a || []) if (c.ext?.[n]) extPart(c.ext[n]);
+    return c;
+  }
   return null;
 }
 /**
@@ -35,13 +55,14 @@ export function projectFor(store, keys) {
  */
 export function storeProject(store, keys, project, { blank = '', now = Date.now(), owner = keys[0] || null } = {}) {
   const st = readProjects(store), json = JSON.stringify(project);
+  const auto = Object.keys(project?.ext || {}).filter((n) => isExtStart(project.ext[n])); // projectFor
   let dirty = false;
   const moved = st.owner !== owner || st.v !== STORE_V;
   st.owner = owner; st.v = STORE_V;
   for (const k of keys) {
     const old = Object.hasOwn(st.map, k) ? JSON.stringify(st.map[k].p) : null;
     if (old === json || (old == null && json === blank)) continue;
-    st.map[k] = { t: now, p: JSON.parse(json) }; dirty = true;
+    st.map[k] = { t: now, p: JSON.parse(json), ...(auto.length ? { a: auto } : {}) }; dirty = true;
   }
   if (!dirty && !moved) return true;
   const out = JSON.stringify(st);
@@ -56,6 +77,8 @@ function filled(x) {
   return x === '' || x == null ? undefined : x;
 }
 const LOGS = new Set(['dwgout', 'dwginplace']); // yalnız son DWG yazımının özeti: program yazar, kullanıcı verisi değildir
+/** STANDARDS penceresinin boş hâli: başka oturumda saklanmış ya da .vcad'den okunmuş kayıtta da kullanıcı verisi değildir */
+const blankStd = (k, v) => k === 'standards' && !!v && !v.files?.length && v.builtin !== false && !v.live && !Object.keys(v.ignored || {}).length;
 /** PANO, pano yerleşimi ve boyutlandırma pencereleri panoya bu alanları açılırken ekler; uid iç kimliktir. Boş alanları filled() atar */
 const withDefaults = (p) => (p && typeof p === 'object' ? Object.assign({ ...VD_DEFAULTS, mainRcdType: '', iec61439: null }, p, { mainRcdType: p.mainRcdType || 'A', iec61439: { ...RATING_DEFAULTS, ...p.iec61439 }, uid: null }) : p); // sıra sabit kalsın diye Object.assign
 /** Projenin .vcad'e yazılan içeriğinin imzası. Kendiliğinden oluşan hesap ayarları (ext-api extData) sayılmaz. Etkin pano (cur) görünümdür; kaynak penceresinin açılış değerleri (400 V, c = 1,1) değişiklik değildir */
@@ -64,6 +87,6 @@ export function projectSig(p) {
   const { list, cur, source, ...rest } = p, s = filled(source);
   if (s && +s.Ur === 400) delete s.Ur;
   if (s && +s.c === 1.1) delete s.c;
-  if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([k]) => !LOGS.has(k)).map(([k, v]) => [k, extContent(v)]).filter(([, v]) => v !== undefined));
+  if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([k, v]) => !LOGS.has(k) && !blankStd(k, v)).map(([k, v]) => [k, extContent(v)]).filter(([, v]) => v !== undefined));
   return JSON.stringify([Array.isArray(list) ? list.map((p) => filled(withDefaults(p)) ?? null) : list, filled(s), filled(rest)]);
 }

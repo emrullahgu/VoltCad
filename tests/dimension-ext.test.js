@@ -7,7 +7,7 @@ import '../src/ext/sc2.js';
 import '../src/ext/loadflow.js';
 import { dimState, runDimension } from '../src/ext/dimension.js';
 import { getPack, evaluate } from '../src/rules.js';
-import { sizeCircuits } from '../src/panel.js';
+import { sizeCircuits, computeProject } from '../src/panel.js';
 import { CadDocument } from '../src/document.js';
 import { PdfDoc } from '../src/pdfdoc.js';
 import { Lisp } from '../src/lisp.js';
@@ -47,7 +47,10 @@ test('kısa devre ve yük akışı sağlayıcılarıyla proje boyutlandırması 
   assert.ok(r.Ik1minBus > 0 && r.IkmaxStart > r.Ik1minBus);
   assert.equal(r.sys.sys, 'TN-S');
   assert.equal(r.sys.assumed, false);
-  assert.ok(R.rows.some((x) => x.ibFrom === 'yük akışı'));
+  // aşırı yük PANO'nun akımıyla; yük akışı bağlı (karşılaştırma değeri her enerjili satırda var)
+  const pano = computeProject(project.list, project.source);
+  for (const x of R.rows) { const q = pano.get(x.pano).rows.find((y) => String(y.no) === x.no); assert.ok(Math.abs(x.Ib - Math.max(q.I || 0, q.Imax || 0)) < 0.05, `${x.pano}/${x.no} ${x.Ib}`); }
+  assert.ok(R.rows.some((x) => x.ibLf > 0));
   // uygulamadan önce proje değişmez
   assert.equal(project.list[0].circuits[0].S, 2.5);
 });

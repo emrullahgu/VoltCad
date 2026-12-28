@@ -32,7 +32,7 @@
 - Çizim değiştikçe (ekle, sil, geri al…) palet ~0,25 s içinde kendiliğinden yenilenir.
 
 ## Sayım modeli ve bağıntılar
-- **Örnek**: her INSERT, MINSERT'te her hücre için ayrı örnek verir. Hücre dönüşümü çizimle (`geometry.js` tess) aynıdır: `M = T(ip)·R(rot)·T(c·Δsütun, r·Δsatır)·S(sx, sy)·T(−taban)`. Örnek konumu `M·taban` (= hücrenin ekleme noktası), dünya açısı `atan2(M₁, M₀)`, ölçeği `√|det M|`, aynası `det M < 0`. OCS normali −Z olan eklemelerde önce `FLIP_OCS` uygulanır.
+- **Örnek**: her INSERT, MINSERT'te her hücre için ayrı örnek verir. <!-- geliştirici -->Hücre dönüşümü çizimle (`geometry.js` tess) aynıdır: `M = T(ip)·R(rot)·T(c·Δsütun, r·Δsatır)·S(sx, sy)·T(−taban)`.<!-- /geliştirici --> Örnek konumu `M·taban` (= hücrenin ekleme noktası), dünya açısı `atan2(M₁, M₀)`, ölçeği `√|det M|`, aynası `det M < 0`. OCS normali −Z olan eklemelerde önce `FLIP_OCS` uygulanır.
 - **İç içe**: iç blok dönüşümü `M_iç = M_üst·M_yerel`. Katman mirası: `0` katmanındaki iç blok üst eklemenin katmanını alır (AutoCAD kuralı). Dinamik bloklarda yalnız etkin durumun nesneleri açılır. Derinlik en çok 16'dır; döngüsel blok başvurusu yeniden sayılmaz.
 - **Adet**: `sütun × satır` (`insertCount`, `src/count.js`). Metraj (`src/boq.js`) aynı ortak işlevi kullanır.
 - **Kapsam**: örneğin ekleme noktası alanda ise sayılır (kenar üstü içeride). MINSERT hücre hücre, iç içe örnekler kendi dünya konumuyla değerlendirilir. Pencere için `x₀ ≤ x ≤ x₁, y₀ ≤ y ≤ y₁`, sınır için ışın atma (çift-tek kuralı) kullanılır. Seçim kapsamında seçili üst düzey INSERT'lerin tüm örnekleri sayılır.
@@ -55,9 +55,9 @@
 - **Canlı güncelleme**: model alanında her değişiklikten (ekle, sil, değiştir, geri al, yinele, dosya açma) sonra tablolar yeniden sayılır. İçerik değiştiyse (imza karşılaştırması) blok yeniden kurulur ve ona başvuran INSERT'ler (model ve açık paftalar) yeniden çizilir. Bu güncelleme geri al yığınına girmez: tablo, çizimin o anki durumunun bir fonksiyonudur (AutoCAD alan/FIELD mantığı). Geri al sonrası tablo eski sayıma döner.
 - **Kapsam**: tüm çizim, pencere ya da sınır tabloda saklanır. Seçim kapsamı kalıcı tutulamaz (nesne kimlikleri dosyalar arasında değişir); bu durumda tablo tüm çizimi sayar ve uyarı verilir. Tablo **her zaman model alanını** sayar, paftaya konsa da.
 - **Kalıcılık**:
-  - `.vcad`: ayarlar blok kaydında `_countTable` alanında saklanır.
+  - `.vcad`: ayarlar tablo bloğuyla saklanır.
   - DXF 2004: ayarlar tablo başlık yazısında `VOLTCAD` APPID'li XDATA olarak yazılır (`1001 VOLTCAD`, `1000 _countTable`, `1000 <ayarlar>`). Ayar dizgisi ASCII'dir (`encodeURIComponent`). 240 karakteri aşarsa `_countTable1`, `_countTable2`… anahtarlarına bölünür (DXF 1000 dizgisi en çok 255 bayt).
-  - DXF açılırken yükleme kancası bu XDATA'dan ayarları geri kurar ve tablo ilk güncellemede yeniden canlanır.
+  - <!-- geliştirici -->DXF açılırken yükleme kancası bu XDATA'dan ayarları geri kurar ve tablo ilk güncellemede yeniden canlanır.<!-- /geliştirici -->
   - AutoCAD ve diğer CAD'ler tabloyu sıradan blok (çizgi + yazı) olarak görür. XDATA'yı korurlar ama güncellemezler.
 - Biçim: `v=1;sc=all|window|polygon;n=0|1;s=0|1;l=0|1;h=<yükseklik>;t=<başlık>;a=<etiketler>;w=x0,y0,x1,y1;p=x,y,…`.
 
