@@ -1,12 +1,12 @@
 // Arazi yüzeyi (TIN): kot sorgusu, masa altı zemin, arazi üzerindeki boy, ufuk açısı. Saf, DOM'suz; metre. Belge: docs/features/pvterrain.md
-// Tin = {org:[x,y], X, Y, Z: Float64Array, tri: Int32Array(3m), flag: Uint8Array(m), grid}. X ve Y köke (org) göredir; bütün işlevler
+// Tin = {org:[x,y], X, Y, Z: Float64Array, tri: Int32Array(3m), flag: Uint8Array(m), grid, kind, map}. kind: köşe türü, map: kaynak nokta → köşe (yoksa null). X ve Y köke (org) göredir; bütün işlevler
 // dünya koordinatı (tinToFrame'den sonra (u, v)) alır. Üçgenler saat yönü tersine çevrilmiş tutulur.
 // Veri yoksa sayı da yoktur: NaN, −Infinity (ufuk) ya da null (özet) döner; hiçbir yerde arazi dışına uzatma yapılmaz.
-import { t } from '../i18n.js';
+import { t, localeNum, numLocale } from '../i18n.js';
 
 /** Üçgen işaretleri. flat: üç köşesi aynı eğriden (eğimi ölçüm değildir); long: kenarı sınırdan uzun (kullanılamaz, veri yok sayılır) */
 export const FLAG = Object.freeze({ flat: 1, long: 2 });
-const KIND_FACE = 5; // src/pv/terrainsrc.js KIND.face
+const KIND_POINT = 1, KIND_CONTOUR = 2, KIND_BRK = 3, KIND_FACE = 5; // src/pv/terrainsrc.js KIND
 /** Kenara tam değen noktada UTM yuvarlaması (yaklaşık 1e-9 m) üçgeni kaçırmasın */
 const EPS = 1e-8;
 
@@ -33,9 +33,8 @@ function makeGrid(X, Y, Z, tri, flag) {
     const a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2], xs = [X[a], X[b], X[c]], ys = [Y[a], Y[b], Y[c]];
     if (!(cross(X, Y, a, b, c) > 0)) continue; // alansız üçgen hiçbir noktayı taşımaz
     const i0 = cellX(g, Math.min(...xs) - e), i1 = cellX(g, Math.max(...xs) + e), j0 = cellY(g, Math.min(...ys) - e), j1 = cellY(g, Math.max(...ys) + e);
-    const big = (i1 - i0 + 1) * (j1 - j0 + 1) > 4, zm = flag[k] & FLAG.long ? -Infinity : Math.max(Z[a], Z[b], Z[c]);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      if (big && !touches(g, i, j, xs, ys, e)) continue;
+    const big = i1 - i0 > 0 && j1 - j0 > 0 && (i1 - i0 + 1) * (j1 - j0 + 1) > 4, zm = flag[k] & FLAG.long ? -Infinity : Math.max(Z[a], Z[b], Z[c]);
+    for (let j = j0; j <= j1; j++) for (let [i, l] = big ? span(g, j, xs, ys, e) : [i0, i1]; i <= l; i++) {
       if (n === cells.length) { const p = new Int32Array(2 * n), q = new Int32Array(2 * n); p.set(cells); q.set(tris); cells = p; tris = q; }
       const q = j * nx + i;
       cells[n] = q; tris[n++] = k; g.start[q + 1]++;
@@ -50,30 +49,32 @@ function makeGrid(X, Y, Z, tri, flag) {
 }
 const cellX = (g, x) => { const i = Math.floor((x - g.x0) / g.s); return i < 0 ? 0 : i >= g.nx ? g.nx - 1 : i; };
 const cellY = (g, y) => { const j = Math.floor((y - g.y0) / g.s); return j < 0 ? 0 : j >= g.ny ? g.ny - 1 : j; };
-/** Hücre (kenarda sonsuz) üçgenin üç kenarından birinin tümüyle dışında mı */
-function touches(g, i, j, xs, ys, e) {
-  const xa = i === 0 ? -Infinity : g.x0 + i * g.s, xb = i === g.nx - 1 ? Infinity : g.x0 + (i + 1) * g.s, ya = j === 0 ? -Infinity : g.y0 + j * g.s, yb = j === g.ny - 1 ? Infinity : g.y0 + (j + 1) * g.s;
+/** Üçgenin (her yandan e genişletilmiş) j satırında değdiği hücreler [ilk, son]: ince uzun üçgende kutusunun bütün hücrelerine bakılmaz */
+function span(g, j, xs, ys, e) {
+  const ya = j === 0 ? -Infinity : g.y0 + j * g.s - e, yb = j === g.ny - 1 ? Infinity : g.y0 + (j + 1) * g.s + e;
+  let lo = Infinity, hi = -Infinity;
   for (let k = 0; k < 3; k++) {
-    const l = (k + 1) % 3, nx = ys[k] - ys[l], ny = xs[l] - xs[k]; // iç normal
-    const far = (nx ? nx * ((nx > 0 ? xb : xa) - xs[k]) : 0) + (ny ? ny * ((ny > 0 ? yb : ya) - ys[k]) : 0);
-    if (far < -2 * e * (Math.abs(nx) + Math.abs(ny))) return false;
+    const l = (k + 1) % 3, up = ys[l] >= ys[k], p = up ? k : l, q = up ? l : k, dy = ys[q] - ys[p]; // p altta
+    if (ys[p] > yb || ys[q] < ya) continue;
+    const a = ys[p] >= ya ? xs[p] : xs[p] + ((ya - ys[p]) / dy) * (xs[q] - xs[p]), b = ys[q] <= yb ? xs[q] : xs[p] + ((yb - ys[p]) / dy) * (xs[q] - xs[p]);
+    lo = Math.min(lo, a, b); hi = Math.max(hi, a, b);
   }
-  return true;
+  return lo > hi ? [0, -1] : [cellX(g, lo - e), cellX(g, hi + e)];
 }
 const cross = (X, Y, a, b, c) => (X[b] - X[a]) * (Y[c] - Y[a]) - (Y[b] - Y[a]) * (X[c] - X[a]);
 
 // ---------------- kurma ----------------
 /** Hazır üçgenlerden yüzey. X, Y: org'a göre; tri: köşe üçlüleri (yönü önemsiz) */
-export function makeTin(X0, Y0, Z0, tri0, { org = [0, 0], flag: flag0 = null } = {}) {
+export function makeTin(X0, Y0, Z0, tri0, { org = [0, 0], flag: flag0 = null, kind = null, map = null } = {}) {
   const X = Float64Array.from(X0), Y = Float64Array.from(Y0), Z = Float64Array.from(Z0), tri = Int32Array.from(tri0), flag = flag0 ? Uint8Array.from(flag0) : new Uint8Array(tri.length / 3);
   for (let i = 0; i < tri.length; i += 3) if (cross(X, Y, tri[i], tri[i + 1], tri[i + 2]) < 0) { const q = tri[i + 1]; tri[i + 1] = tri[i + 2]; tri[i + 2] = q; }
-  return { org: [org[0], org[1]], X, Y, Z, tri, flag, grid: makeGrid(X, Y, Z, tri, flag) };
+  return { org: [org[0], org[1]], X, Y, Z, tri, flag, grid: makeGrid(X, Y, Z, tri, flag), kind, map };
 }
 /** Aynı üçgenler dizi çerçevesinde (F: arrayFrame): x yerine u, y yerine v */
 export function tinToFrame(tin, F) {
   const n = tin.X.length, U = new Float64Array(n), V = new Float64Array(n);
   for (let i = 0; i < n; i++) { const p = F.toLocal([tin.X[i], tin.Y[i]]); U[i] = p[0]; V[i] = p[1]; }
-  return makeTin(U, V, tin.Z, tin.tri, { org: F.toLocal(tin.org), flag: tin.flag });
+  return makeTin(U, V, tin.Z, tin.tri, { org: F.toLocal(tin.org), flag: tin.flag, kind: tin.kind, map: tin.map });
 }
 
 /**
@@ -117,6 +118,286 @@ function mergePoints(X, Y, Z, tol0, rule, org) {
   return { X: xs, Y: ys, Z: zs, map, dup, conflicts };
 }
 
+// ---------------- kısıtlı Delaunay ----------------
+// Koordinatlar 0,1 mm ızgarada tamsayıdır. Yöntem: Lawson'ın artımlı eklemesi ve kenar çevirmesi, kabuk dışı için hayalet köşe; noktalar BRIO (Amenta,
+// Choi, Rote) sırasıyla girer. Kısıt, kestiği köşegenler çevrilerek yerleşir (Sloan). Yüklemlerin hata payı Shewchuk'un kayan nokta sınırlarıdır.
+const UNIT = 1e4, SAFE = 2 ** 53, REACH = 1e8; // REACH [m]: bundan geniş yayılan koordinat dünyada olamaz
+/** (a, b, c) saat yönü tersine dönüyorsa artı. Girdi tamsayıysa işareti kesindir */
+export function orient2d(ax, ay, bx, by, cx, cy) {
+  const l = (bx - ax) * (cy - ay), r = (by - ay) * (cx - ax), d = l - r, s = Math.abs(l) + Math.abs(r);
+  if (s < SAFE || Math.abs(d) > 3.4e-16 * s) return d;
+  const B = BigInt;
+  return Number(B(bx - ax) * B(cy - ay) - B(by - ay) * B(cx - ax));
+}
+/** d, saat yönü tersine sıralı (a, b, c) çemberinin içindeyse artı. Girdi tamsayıysa işareti kesindir */
+export function incircle(ax, ay, bx, by, cx, cy, dx, dy) {
+  ax -= dx; ay -= dy; bx -= dx; by -= dy; cx -= dx; cy -= dy;
+  const p = bx * cy, q = cx * by, r = cx * ay, s = ax * cy, u = ax * by, v = bx * ay, al = ax * ax + ay * ay, bl = bx * bx + by * by, cl = cx * cx + cy * cy;
+  const det = al * (p - q) + bl * (r - s) + cl * (u - v), sum = al * (Math.abs(p) + Math.abs(q)) + bl * (Math.abs(r) + Math.abs(s)) + cl * (Math.abs(u) + Math.abs(v)), err = 1.2e-15 * sum;
+  if (sum < SAFE || Math.abs(det) > err) return det;
+  const m = Math.imul;
+  // kesin değer 2·err'den küçüktür: 2^31'e sığıyorsa 2^32'ye göre kalanı değerin kendisidir (düzgün ızgarada BigInt'ten çok daha hızlı)
+  if (err < 2 ** 30) return (m(m(ax, ax) + m(ay, ay), m(bx, cy) - m(cx, by)) + m(m(bx, bx) + m(by, by), m(cx, ay) - m(ax, cy)) + m(m(cx, cx) + m(cy, cy), m(ax, by) - m(bx, ay))) | 0;
+  const B = BigInt, X = B(ax), Y = B(ay), P = B(bx), Q = B(by), R = B(cx), S = B(cy);
+  return Number((X * X + Y * Y) * (P * S - R * Q) + (P * P + Q * Q) * (R * Y - X * S) + (R * R + S * S) * (X * Q - P * Y));
+}
+/** Ekleme sırası: rastgele turlar (her turda nokta sayısı ikiye katlanır), tur içinde sıra numarasına göre Hilbert eğrisi. X artan sırada gelir */
+function insertionOrder(Y, n) {
+  const ys = Float64Array.from(Y).sort(), key = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let lo = 0, hi = 4096;
+    while (hi - lo > 1) { const c = (lo + hi) >> 1; if (ys[Math.floor((c * n) / 4096)] <= Y[i]) lo = c; else hi = c; }
+    let x = Math.floor((i * 4096) / n), y = lo, h = 0, q = Math.imul(i + 1, 0x9e3779b1);
+    for (let s = 2048; s; s >>= 1) { const a = x & s ? 1 : 0, b = y & s ? 1 : 0; h = h * 4 + ((3 * a) ^ b); if (!b) { if (a) { x = 4095 - x; y = 4095 - y; } const w = x; x = y; y = w; } }
+    q = Math.imul(q ^ (q >>> 15), 0x85ebca6b); q ^= q >>> 13;
+    key[i] = ((31 - Math.min(31, Math.clz32(q))) * 2 ** 24 + h) * n + i; // baştaki sıfırı çok olan (az nokta) önce
+  }
+  key.sort();
+  return key.map((v) => v % n);
+}
+
+const STOP = {};
+/**
+ * @param X0,Y0 tamsayı, (x, y) sırasında, hepsi ayrı; Z0; K0: köşe türü; segs: [{a, b, contour}] köşe numaraları, sıralı ve tekrarsız
+ * @returns {{line}: hepsi tek doğruda | {stuck: [x, y]}: kısıtlar yerleşmedi | {X, Y, Z, K, n, V, O, C, nt, crossings}}
+ *   V: yarım kenarın başlangıç köşesi (−1 hayalet), O: karşı yarım kenar, C: kısıt numarası + 1
+ */
+function triangulate(X0, Y0, Z0, K0, segs, tol) {
+  const n0 = X0.length, S = segs.length, order = insertionOrder(Y0, n0), side0 = (a, b, c) => orient2d(X0[a], Y0[a], X0[b], Y0[b], X0[c], Y0[c]);
+  let first = 2;
+  while (first < n0 && side0(order[0], order[1], order[first]) === 0) first++;
+  if (first >= n0) return { line: true };
+  const third = order[first]; order[first] = order[2]; order[2] = third;
+  let X = X0, Y = Y0, Z = Z0, K = K0, nv = n0, nt = 0, cap = 2 * n0 + 64, V = new Int32Array(3 * cap), O = new Int32Array(3 * cap), C = new Int32Array(3 * cap), at = new Int32Array(n0);
+  let work = 0, limit = Infinity, here = 0;
+  const stack = [], crossings = [];
+  const more = (A, l) => { const B = new A.constructor(l); B.set(A); return B; };
+  const nx = (e) => (e % 3 === 2 ? e - 2 : e + 1), pv = (e) => (e % 3 === 0 ? e + 2 : e - 1);
+  const side = (a, b, c) => orient2d(X[a], Y[a], X[b], Y[b], X[c], Y[c]);
+  const tick = () => { if (++work > limit) throw STOP; };
+  const tri = (a, b, c) => {
+    if (nt === cap) { cap *= 2; V = more(V, 3 * cap); O = more(O, 3 * cap); C = more(C, 3 * cap); }
+    const e = 3 * nt++; V[e] = a; V[e + 1] = b; V[e + 2] = c;
+    if (a >= 0) at[a] = e; if (b >= 0) at[b] = e + 1; if (c >= 0) at[c] = e + 2;
+    return e;
+  };
+  const link = (e, f) => { O[e] = f; O[f] = e; };
+  const move = (from, to) => { O[to] = O[from]; O[O[from]] = to; C[to] = C[from]; };
+  const before = (a, b) => X[a] < X[b] || (X[a] === X[b] && Y[a] < Y[b]);
+  /** e: a→b, karşı köşeler c ve d; kenar c–d olur. Yeni üçgenler: (c, a, d) → e2, e, e1 ve (d, b, c) → f2, f, f1 */
+  const flip = (e) => {
+    const f = O[e], e1 = nx(e), f1 = nx(f), c = V[pv(e)], d = V[pv(f)], a = V[e], b = V[f];
+    const oa = O[f1], ca = C[f1], ob = O[e1], cb = C[e1];
+    link(e, oa); C[e] = ca; link(f, ob); C[f] = cb;
+    V[e1] = d; V[f1] = c; link(e1, f1); C[e1] = C[f1] = 0;
+    if (a >= 0) at[a] = e; if (b >= 0) at[b] = f; if (c >= 0) at[c] = f1; if (d >= 0) at[d] = e1;
+  };
+  const bad = (e) => {
+    if (C[e]) return false;
+    const f = O[e], a = V[e], b = V[f], c = V[pv(e)], d = V[pv(f)];
+    if (c < 0 || d < 0) return false;
+    if (a < 0) return side(d, b, c) > 0; // kabuk kenarları d→b→c içbükey: arası üçgen olur
+    if (b < 0) return side(c, a, d) > 0;
+    const s = incircle(X[a], Y[a], X[b], Y[b], X[c], Y[c], X[d], Y[d]);
+    return s > 0 || (s === 0 && before(before(c, d) ? c : d, before(a, b) ? a : b));
+  };
+  const legalize = () => {
+    while (stack.length) {
+      const e = stack.pop(); tick();
+      if (!bad(e)) continue;
+      const f = O[e]; flip(e); stack.push(e, pv(e), f, pv(f));
+    }
+  };
+  /** t üçgeninden başlayıp noktaya yürür: kind 0 içinde, 1 kenarında (e), 2 köşesinde (V[e]) */
+  let foundKind = 0;
+  const locate = (x, y, t) => {
+    let e = 3 * t, r = 0;
+    for (let k = 0; k < 3; k++) if (V[e + k] < 0) { e = O[nx(e + k)]; break; }
+    for (;;) {
+      tick();
+      const b = e - (e % 3), z = []; let go = -1;
+      if (V[b] < 0 || V[b + 1] < 0 || V[b + 2] < 0) { foundKind = 0; return b; }
+      r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; // başlangıç kenarı değişir: Delaunay olmayan ağda da döngüye girmez
+      for (let i = 0; i < 3; i++) {
+        const k = b + ((i + (r >> 16)) % 3), p = V[k], q = V[nx(k)], s = orient2d(X[p], Y[p], X[q], Y[q], x, y);
+        if (s < 0) { go = k; break; }
+        if (s === 0) z.push(k);
+      }
+      if (go >= 0) { e = O[go]; continue; }
+      foundKind = z.length;
+      return z.length === 2 ? (nx(z[0]) === z[1] ? z[1] : z[0]) : z.length ? z[0] : b;
+    }
+  };
+  /** v köşesini locate'in bulduğu yere koyar */
+  const put = (v, e) => {
+    if (foundKind === 0) {
+      const a = V[e], b = V[e + 1], c = V[e + 2], p = tri(b, c, v), q = tri(c, a, v);
+      move(e + 1, p); move(e + 2, q);
+      V[e + 2] = v; at[v] = e + 2; if (a >= 0) at[a] = e; if (b >= 0) at[b] = e + 1; if (c >= 0) at[c] = q;
+      link(e + 1, p + 2); link(p + 1, q + 2); link(q + 1, e + 2); C[e + 1] = C[p + 2] = C[p + 1] = C[q + 2] = C[q + 1] = C[e + 2] = 0;
+      stack.push(e, p, q);
+    } else {
+      const f = O[e], e1 = nx(e), e2 = pv(e), f1 = nx(f), f2 = pv(f), a = V[e], b = V[f], c = V[e2], d = V[f2], k = C[e], p = tri(v, b, c), q = tri(v, a, d);
+      move(e1, p + 1); move(f1, q + 1);
+      V[e1] = v; V[f1] = v; at[v] = e1; if (a >= 0) at[a] = e; if (b >= 0) at[b] = f;
+      link(e, q); link(p, f); link(e1, p + 2); link(f1, q + 2); C[e] = C[q] = C[p] = C[f] = k; C[e1] = C[p + 2] = C[f1] = C[q + 2] = 0;
+      stack.push(e2, p + 1, f2, q + 1);
+    }
+    legalize();
+  };
+
+  { // ilk üçgen ve üç hayaleti
+    let [a, b, c] = order;
+    if (side(a, b, c) < 0) { const w = b; b = c; c = w; }
+    const e = tri(a, b, c), g = [tri(b, a, -1), tri(c, b, -1), tri(a, c, -1)];
+    for (let k = 0; k < 3; k++) { link(e + k, g[k]); link(g[k] + 1, g[(k + 2) % 3] + 2); }
+    for (let i = 3; i < n0; i++) { const v = order[i], h = locate(X[v], Y[v], Math.floor(at[order[i - 1]] / 3)); put(v, h); }
+  }
+
+  // ---- kısıtlar ----
+  limit = work + 2e7 + 300 * (n0 + S);
+  const zLine = (id, x, y) => { const { a, b } = segs[id], dx = X[b] - X[a], dy = Y[b] - Y[a], s = ((x - X[a]) * dx + (y - Y[a]) * dy) / (dx * dx + dy * dy); return Z[a] + Math.min(1, Math.max(0, s)) * (Z[b] - Z[a]); };
+  /** Hat bu köşeden geçiyor: kot uyuşmazlığı yazılır, köşe hattın türünü alır */
+  const pass = (v, id) => {
+    const z = zLine(id, X[v], Y[v]);
+    if (Math.abs(z - Z[v]) > tol) crossings.push({ x: X[v], y: Y[v], z1: z, z2: Z[v] });
+    if (segs[id].contour) K[v] = KIND_CONTOUR; else if (K[v] !== KIND_CONTOUR) K[v] = KIND_BRK;
+  };
+  const mark = (e, id) => { if (!C[e]) C[e] = C[O[e]] = id + 1; };
+  let A = 0, B = 0, onEdge = false;
+  /** A→B yönündeki ilk kenar (onEdge) ya da B→A'nınki; iki uçta birlikte döner: çok kenarlı köşede uzun arama olmaz. Bulunan uç A olur */
+  const aim = () => {
+    let h = at[A], g = at[B];
+    for (;;) {
+      tick();
+      if (ahead(h, A, B)) return h;
+      if (ahead(g, B, A)) { const w = A; A = B; B = w; return g; }
+      h = O[pv(h)]; g = O[pv(g)];
+    }
+  };
+  const ahead = (h, a, b) => {
+    const p = V[nx(h)], q = V[pv(h)];
+    onEdge = true;
+    if (p === b) return true;
+    if (p < 0) return false;
+    const s = side(a, b, p);
+    if (s === 0) return (X[b] - X[a]) * (X[p] - X[a]) + (Y[b] - Y[a]) * (Y[p] - Y[a]) > 0;
+    onEdge = false;
+    return s < 0 && q >= 0 && q !== b && side(a, b, q) > 0;
+  };
+  const todo = [], touched = [], wait = [];
+  /** (A, B) hattı, e kısıt kenarını kesiyor */
+  const cross2 = (e, id) => {
+    const c = V[e], d = V[O[e]], id2 = C[e] - 1, on = (p, q, u, v) => { const s = side(p, q, u), w = s / (s - side(p, q, v)); return [X[u] + w * (X[v] - X[u]), Y[u] + w * (Y[v] - Y[u])]; };
+    // parçaların kesişmesi; hatların kendi kesişmesi oradaysa o alınır: yuvarlamalar uzun hat boyunca birikmesin
+    let [x, y] = on(A, B, c, d);
+    const [x2, y2] = on(segs[id].a, segs[id].b, segs[id2].a, segs[id2].b);
+    if (Math.abs(x2 - x) + Math.abs(y2 - y) < 8) { x = x2; y = y2; }
+    x = Math.round(x); y = Math.round(y);
+    const is = (v) => X[v] === x && Y[v] === y;
+    const free = () => { C[e] = C[O[e]] = 0; };
+    for (const v of [c, d]) if (is(v)) { pass(v, id); todo.push(v, B, id, A, v, id); return; }
+    for (const v of [A, B]) if (is(v)) { pass(v, id2); free(); todo.push(A, B, id, v, d, id2, c, v, id2); return; } // hat, ötekinin ucuna 0,1 mm'den yakın: öteki oradan geçer
+    free();
+    const h = locate(x, y, Math.floor(e / 3));
+    let v = nv;
+    if (foundKind === 2) { v = V[h]; pass(v, id); pass(v, id2); } else {
+      if (nv - n0 >= 300000) throw STOP;
+      if (nv === X.length) { const l = nv + (nv >> 1) + 64; X = more(X, l); Y = more(Y, l); Z = more(Z, l); K = more(K, l); at = more(at, l); }
+      const z1 = zLine(id, x, y), z2 = zLine(id2, x, y), c1 = segs[id].contour, c2 = segs[id2].contour;
+      if (Math.abs(z1 - z2) > tol) crossings.push({ x, y, z1, z2 });
+      X[v] = x; Y[v] = y; Z[v] = c1 === c2 ? (z1 + z2) / 2 : c1 ? z1 : z2; K[v] = c1 || c2 ? KIND_CONTOUR : KIND_BRK; nv++;
+      put(v, h);
+    }
+    todo.push(v, B, id, A, v, id, v, d, id2, c, v, id2);
+  };
+  const place = (id) => {
+    todo.push(segs[id].a, segs[id].b, id);
+    while (todo.length) {
+      const k = todo.pop(); B = todo.pop(); A = todo.pop();
+      while (A !== B) {
+        here = A;
+        const h = aim();
+        if (onEdge) { const w = V[nx(h)]; mark(h, k); if (w !== B) pass(w, k); A = w; continue; }
+        // önce yalnız bakılır: hat hangi köşede biter, yolda kısıt var mı
+        let e = nx(h), w = -1;
+        for (;;) {
+          tick();
+          if (C[e]) break;
+          const f = O[e], d = V[pv(f)], s = d === B ? 0 : side(A, B, d);
+          if (s === 0) { w = d; break; }
+          e = s < 0 ? pv(f) : nx(f);
+        }
+        if (w < 0) { cross2(e, k); break; }
+        // A–w arasını kesen köşegenler: dışbükey dörtgende çevrilir. Kesen sayısı azalınca bir geri dönülür (öncekinin dörtgeni değişti);
+        // kalanlar (wait) sonraki turda
+        let start = nx(h);
+        do {
+          wait.length = 0; e = start;
+          for (;;) {
+            tick();
+            const f = O[e], a = V[e], b = V[f], c = V[pv(e)], d = V[pv(f)], s = d === w ? 0 : side(A, w, d);
+            let to, back = false;
+            if (side(c, a, d) > 0 && side(d, b, c) > 0) {
+              flip(e); touched.push(e, f); to = s < 0 ? pv(f) : e;
+              if (c === A) start = to; else if (s !== 0 && s < 0 !== side(A, w, c) < 0) wait.push(s < 0 ? nx(e) : nx(f)); else back = wait.length > 0;
+            } else { wait.push(e); to = s < 0 ? pv(f) : nx(f); }
+            if (back) e = wait.pop(); else if (s === 0) break; else e = to;
+          }
+        } while (wait.length);
+        const b = B; B = w;
+        mark(aim(), k); // A ile w yer değişmiş olabilir
+        for (const g of touched) stack.push(g, nx(g), pv(g));
+        touched.length = 0; legalize();
+        B = b; A = w;
+        if (w !== b) pass(w, k);
+      }
+    }
+  };
+  try { for (let i = 0; i < S; i++) place(i); } catch (x) { if (x !== STOP) throw x; return { stuck: [X[here], Y[here]] }; }
+  return { X, Y, Z, K, n: nv, V, O, C, nt, crossings };
+}
+
+const metre = (v) => localeNum(v, numLocale(), 2, false); // fmtNum bir milyondan büyük koordinatı üslü yazar
+/** Nokta, eğri ve kırık hattan yüzey (buildTin) */
+function fromPoints(pts, kind, segs, n, { maxEdge, tol, dupRule }, issues, bad) {
+  let broken = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = pts[3 * i], y = pts[3 * i + 1];
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(pts[3 * i + 2])) { broken++; continue; }
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (!broken && !(Math.max(x1 - x0, y1 - y0) < REACH)) broken = n;
+  if (broken || !Number.isInteger(n)) return bad(t('Arazi noktasının koordinatı geçersiz ({n} nokta): yüzey kurulmadı', { n: broken || 1 }));
+  for (const p of segs) if (!(p >= 0 && p < n)) broken++;
+  if (broken || segs.length % 2) return bad(t('Kırık hattın ucu geçersiz ({n} uç): yüzey kurulmadı', { n: broken || 1 }));
+  const org = [Math.floor(x0), Math.floor(y0)], snap = (v) => Math.round(v * UNIT) / UNIT;
+  const M = mergePoints(Float64Array.from({ length: n }, (_, i) => snap(pts[3 * i] - org[0])), Float64Array.from({ length: n }, (_, i) => snap(pts[3 * i + 1] - org[1])), Float64Array.from({ length: n }, (_, i) => pts[3 * i + 2]), tol, dupRule || 'mean', org);
+  issues.dup = M.dup; issues.conflicts = M.conflicts;
+  const N = M.X.length, K = new Uint8Array(N).fill(KIND_POINT);
+  if (kind) for (let i = 0; i < n; i++) { const v = M.map[i]; if (kind[i] === KIND_CONTOUR) K[v] = KIND_CONTOUR; else if (kind[i] === KIND_BRK && K[v] !== KIND_CONTOUR) K[v] = KIND_BRK; }
+  // aynı iki köşe arasındaki kısıt bir kez; eğri olan önce gelir
+  const S = [];
+  for (let i = 0; i < segs.length; i += 2) { const p = M.map[segs[i]], q = M.map[segs[i + 1]]; if (p !== q) S.push({ a: Math.min(p, q), b: Math.max(p, q), contour: kind?.[segs[i]] === KIND_CONTOUR && kind[segs[i + 1]] === KIND_CONTOUR }); }
+  S.sort((p, q) => p.a - q.a || p.b - q.b || q.contour - p.contour);
+  const int = (v) => Float64Array.from(v, (q) => Math.round(q * UNIT));
+  const R = triangulate(int(M.X), int(M.Y), Float64Array.from(M.Z), K, S.filter((s, i) => !i || s.a !== S[i - 1].a || s.b !== S[i - 1].b), tol);
+  if (R.line) return bad(t('Arazi noktaları tek doğru üzerinde ya da üçten az: yüzey kurulamadı'));
+  if (R.stuck) return bad(t('Kırık hatlar üçgenlenemedi: {x}; {y} çevresini düzeltin', { x: metre(R.stuck[0] / UNIT + org[0]), y: metre(R.stuck[1] / UNIT + org[1]) }));
+  issues.crossings = R.crossings.map((c) => ({ ...c, x: c.x / UNIT + org[0], y: c.y / UNIT + org[1] }));
+  const m = R.nt, X = R.X.slice(0, R.n).map((v) => v / UNIT), Y = R.Y.slice(0, R.n).map((v) => v / UNIT), Z = R.Z.slice(0, R.n), tri = new Int32Array(3 * m), flag = new Uint8Array(m), { V, C } = R;
+  let k = 0;
+  for (let e = 0; e < 3 * m; e += 3) {
+    const v = [V[e], V[e + 1], V[e + 2]];
+    if (v[0] < 0 || v[1] < 0 || v[2] < 0) continue;
+    tri.set(v, 3 * k);
+    if (v.every((q) => R.K[q] === KIND_CONTOUR) && Math.max(Z[v[0]], Z[v[1]], Z[v[2]]) - Math.min(Z[v[0]], Z[v[1]], Z[v[2]]) <= tol) flag[k] |= FLAG.flat;
+    if (maxEdge > 0) for (let i = 0; i < 3; i++) { const p = v[i], q = v[(i + 1) % 3]; if (!C[e + i] && Math.hypot(X[q] - X[p], Y[q] - Y[p]) > maxEdge) flag[k] |= FLAG.long; }
+    k++;
+  }
+  return { ok: true, errors: [], tin: makeTin(X, Y, Z, tri.slice(0, 3 * k), { org, flag: flag.slice(0, k), kind: R.K.slice(0, R.n), map: M.map }), issues };
+}
+
 /** Kendinden önceki bir yüzle planda tol'den derin örtüşen yüz sayısı */
 function overlapCount(tin, tol) {
   const { X, Y, tri, grid: g } = tin, m = tri.length / 3;
@@ -138,13 +419,18 @@ function overlapCount(tin, tol) {
 
 /**
  * Toplanan kaynaktan yüzey (src/pv/terrainsrc.js collectTerrain).
- * @param {{pts: Float64Array, kind?: Uint8Array, segs?: Int32Array, faces?: Int32Array}} src pts: x, y, z (m); faces: nokta üçlüleri
- * @returns {{ok, errors: string[], tin: object|null, issues: {dup, conflicts, crossings, vertical, overlap}}} vertical: planda alanı olmayan yüz
+ * Yüz varsa üçgenler aynen alınır; yoksa noktalar kısıtlı Delaunay ile üçgenlenir: segs (eğri ve kırık hat kenarları) üçgen kenarı olur.
+ * @param {{pts: Float64Array, kind?: Uint8Array, segs?: Int32Array, faces?: Int32Array}} src pts: x, y, z (m); segs: nokta ikilileri; faces: nokta üçlüleri
+ * @param {{maxEdge?: number|null, tol?: number, dupRule?: string}} [o] maxEdge: kısıt olmayan kenarı bundan uzun üçgen long olur (yalnız nokta kaynağında)
+ * @returns {{ok, errors: string[], tin: object|null, issues: {dup, conflicts, crossings, vertical, overlap}}} vertical: planda alanı olmayan yüz;
+ *   crossings: aynı yerde iki kot isteyen kısıtlar (kesişen iki hat ya da başka kottaki köşenin üstünden geçen hat). dupRule boşken çelişen nokta
+ *   ortalama kotla gösterilir; conflicts dolu olduğu için yüzey onaylı sayılmaz
  */
 export function buildTin({ pts, kind = null, segs = null, faces = null }, { maxEdge = null, tol = 0.01, dupRule = '' } = {}) {
   const issues = { dup: 0, conflicts: [], crossings: [], vertical: 0, overlap: 0 }, n = (pts?.length || 0) / 3, bad = (e) => ({ ok: false, errors: [e], tin: null, issues });
   if (!n) return bad(t('Arazi kaynağında kotlu nokta yok'));
-  if (!faces?.length) throw new Error('buildTin: nokta ve eğriden üçgenleme henüz yok'); // paket 1, ikinci bölüm (maxEdge orada kullanılır)
+  tol = tol >= 0 && tol < Infinity ? tol : 0.01;
+  if (!faces?.length) return fromPoints(pts, kind, segs || [], n, { maxEdge, tol, dupRule }, issues, bad);
   if (segs?.length || kind?.some((k) => k !== KIND_FACE)) return bad(t('Aynı kayıtta hem yüzey hem nokta / eğri var: birini seçin'));
   let broken = 0;
   for (let i = 0; i < faces.length; i += 3) for (let k = 0; k < 3; k++) { const p = faces[i + k]; if (!(p >= 0 && p < n) || !Number.isFinite(pts[3 * p]) || !Number.isFinite(pts[3 * p + 1]) || !Number.isFinite(pts[3 * p + 2])) { broken++; break; } }
@@ -164,7 +450,7 @@ export function buildTin({ pts, kind = null, segs = null, faces = null }, { maxE
     if (A !== B && B !== C && C !== A) tri.push(A, B, C); // tol'den ince yüz: köşeleri birleşti, yerini komşuları kapatır (dup'ta sayılı)
   }
   if (!tri.length) return bad(t('Yüzlerin hepsi düşey ya da alansız: yüzey kurulamadı'));
-  const tin = makeTin(M.X, M.Y, M.Z, tri, { org });
+  const tin = makeTin(M.X, M.Y, M.Z, tri, { org, map: at.map((q) => (q < 0 ? -1 : M.map[q])) });
   issues.overlap = overlapCount(tin, tol);
   return { ok: true, errors: [], tin, issues };
 }
@@ -419,3 +705,137 @@ export function tinStats(tin) {
 }
 /** En uzun üçgen kenarı önerisi [m]: ortanca kenarın 5 katı, iki anlamlı basamak */
 export const suggestMaxEdge = (tin) => { const e = tinStats(tin).medEdge; return e > 0 ? +(5 * e).toPrecision(2) : null; };
+
+// ---------------- aykırı nokta ----------------
+/**
+ * Komşularına uymayan noktalar: iç köşenin kotu ile üçgen komşularının en küçük kareler düzlemi arasındaki fark r; |r − ortanca| > k·1,4826·MAD ve
+ * |r| > 0,5 m. Beşten az köşede istatistik kurulamaz: yalnız 0,5 m sınırına bakılır. Eğri ve kırık hat köşesine, kabuktaki köşeye ve bütün
+ * üçgenleri kullanılamaz (long) olana bakılmaz. Arama aracıdır, karar değildir: hatalı noktanın komşusu da listeye girebilir.
+ * @returns {{i: number, r: number}[]} i: kaynaktaki nokta numarası (map yoksa köşe numarası), r [m]; |r| büyükten küçüğe
+ */
+export function outliers(tin, k) {
+  const { X, Y, Z, tri, flag, kind, map } = tin, n = X.length, S = new Float64Array(10 * n), ring = new Float64Array(2 * n), usable = new Uint8Array(n);
+  for (let e = 0; e < tri.length; e++) {
+    const v = tri[e], b = e - (e % 3), p = tri[b + ((e + 1) % 3)], q = tri[b + ((e + 2) % 3)], x = X[p] - X[v], y = Y[p] - Y[v], z = Z[p] - Z[v], s = 10 * v;
+    // üçgen yelpazesi kapalıysa her komşu bir kez p, bir kez q olur
+    ring[2 * v] += p - q; ring[2 * v + 1] += p * p - q * q;
+    if (!(flag[b / 3] & FLAG.long)) usable[v] = 1;
+    S[s]++; S[s + 1] += x; S[s + 2] += y; S[s + 3] += z; S[s + 4] += x * x; S[s + 5] += x * y; S[s + 6] += y * y; S[s + 7] += x * z; S[s + 8] += y * z;
+  }
+  const at = [], R = [];
+  for (let v = 0; v < n; v++) {
+    const s = 10 * v, m = S[s];
+    if (m < 3 || ring[2 * v] || ring[2 * v + 1] || !usable[v] || (kind && (kind[v] === KIND_CONTOUR || kind[v] === KIND_BRK))) continue;
+    const x = S[s + 1] / m, y = S[s + 2] / m, z = S[s + 3] / m, xx = S[s + 4] / m - x * x, xy = S[s + 5] / m - x * y, yy = S[s + 6] / m - y * y, xz = S[s + 7] / m - x * z, yz = S[s + 8] / m - y * z, det = xx * yy - xy * xy, sum = xx + yy;
+    // komşular neredeyse tek doğrudaysa eğim yalnız o doğrultuda belirlidir
+    const [a, b] = det > 1e-9 * sum * sum ? [(xz * yy - yz * xy) / det, (yz * xx - xz * xy) / det] : [xz / sum, yz / sum];
+    at.push(v); R.push(a * x + b * y - z);
+  }
+  const median = (l) => { const s = Float64Array.from(l).sort(), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const few = R.length < 5, mid = few ? 0 : median(R), lim = few || !(k > 0) ? 0 : k * 1.4826 * median(R.map((r) => Math.abs(r - mid)));
+  const hit = new Map();
+  R.forEach((r, i) => { if (Math.abs(r - mid) > lim && Math.abs(r) > 0.5) hit.set(at[i], r); });
+  const out = [];
+  if (map) map.forEach((v, i) => { if (hit.has(v)) out.push({ i, r: hit.get(v) }); }); else for (const [i, r] of hit) out.push({ i, r });
+  return out.sort((a, b) => Math.abs(b.r) - Math.abs(a.r) || a.i - b.i);
+}
+
+// ---------------- iki yüzey arası hacim ----------------
+/** Sınır çokgeninin içi, ayrık üçgenlere bölünmüş (tek-çift kuralı: kendini kesen sınırda da tanımlı); kurulamazsa null */
+function ringTin(ring) {
+  const n = ring?.length || 0;
+  if (n < 3 || ring.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return null;
+  const org = [Math.floor(Math.min(...ring.map((p) => p[0]))), Math.floor(Math.min(...ring.map((p) => p[1])))], P = ring.map((p) => [p[0] - org[0], p[1] - org[1]]);
+  if (!(Math.max(...P.map((p) => Math.max(p[0], p[1]))) < REACH)) return null;
+  const col = (i) => Float64Array.from(P, (p) => Math.round(p[i] * UNIT) / UNIT), M = mergePoints(col(0), col(1), new Float64Array(n), 0, '', org), int = (v) => Float64Array.from(v, (q) => Math.round(q * UNIT));
+  const segs = [];
+  for (let i = 0; i < n; i++) { const a = M.map[i], b = M.map[(i + 1) % n]; if (a !== b) segs.push({ a: Math.min(a, b), b: Math.max(a, b), contour: false }); }
+  segs.sort((p, q) => p.a - q.a || p.b - q.b);
+  const R = M.X.length < 3 ? { line: true } : triangulate(int(M.X), int(M.Y), new Float64Array(M.X.length), new Uint8Array(M.X.length), segs.filter((s, i) => !i || s.a !== segs[i - 1].a || s.b !== segs[i - 1].b), 0);
+  if (R.line || R.stuck) return null;
+  // köşeler ızgaraya oturtulmamış yerine döner: arazi kenarına tam oturan sınır dışarı taşmış sayılmasın
+  const X = R.X.slice(0, R.n).map((v) => v / UNIT), Y = R.Y.slice(0, R.n).map((v) => v / UNIT);
+  P.forEach((p, i) => { X[M.map[i]] = p[0]; Y[M.map[i]] = p[1]; });
+  const { V, O, C, nt } = R, seen = new Uint8Array(nt), tri = [], ghost = (k) => V[3 * k] < 0 || V[3 * k + 1] < 0 || V[3 * k + 2] < 0;
+  for (let s = 0; s < nt; s++) if (!seen[s] && !ghost(s)) {
+    // kısıt aşmadan ulaşılan bölge bütünüyle içeride ya da dışarıdadır: en büyük üçgeninin ortasına bakılır
+    const part = [s]; let best = s, top = -1; seen[s] = 1;
+    for (let i = 0; i < part.length; i++) {
+      const k = part[i], a = cross(X, Y, V[3 * k], V[3 * k + 1], V[3 * k + 2]);
+      if (a > top) { top = a; best = k; }
+      for (let e = 3 * k; e < 3 * k + 3; e++) { const q = Math.floor(O[e] / 3); if (!C[e] && !seen[q] && !ghost(q)) { seen[q] = 1; part.push(q); } }
+    }
+    const px = (X[V[3 * best]] + X[V[3 * best + 1]] + X[V[3 * best + 2]]) / 3, py = (Y[V[3 * best]] + Y[V[3 * best + 1]] + Y[V[3 * best + 2]]) / 3;
+    let inside = false;
+    for (let i = 0, j = n - 1; i < n; j = i++) { const [ax, ay] = P[i], [bx, by] = P[j]; if (ay > py !== by > py && px < ax + ((py - ay) * (bx - ax)) / (by - ay)) inside = !inside; }
+    if (inside) for (const k of part) tri.push(V[3 * k], V[3 * k + 1], V[3 * k + 2]);
+  }
+  return tri.length ? makeTin(X, Y, new Float64Array(R.n), tri, { org }) : null;
+}
+/** fn(k): kutuya değen kullanılabilir üçgenler, her biri bir kez */
+function eachIn(tin, x0, y0, x1, y1, fn) {
+  const { X, Y, tri, flag, grid: g } = tin, tick = ++g.tick, i1 = cellX(g, x1), j1 = cellY(g, y1);
+  for (let j = cellY(g, y0); j <= j1; j++) for (let i = cellX(g, x0); i <= i1; i++) {
+    const c = j * g.nx + i;
+    for (let q = g.start[c]; q < g.start[c + 1]; q++) {
+      const k = g.items[q];
+      if (g.mark[k] === tick) continue;
+      g.mark[k] = tick;
+      if (flag[k] & FLAG.long) continue;
+      const a = tri[3 * k], b = tri[3 * k + 1], d = tri[3 * k + 2];
+      if (Math.min(X[a], X[b], X[d]) < x1 && Math.max(X[a], X[b], X[d]) > x0 && Math.min(Y[a], Y[b], Y[d]) < y1 && Math.max(Y[a], Y[b], Y[d]) > y0) fn(k);
+    }
+  }
+}
+/** P çokgeninin (tin köküne göre) k üçgeni içindeki parçası */
+function clipTri(tin, k, P) {
+  const { X, Y, tri } = tin;
+  for (let e = 0; e < 3 && P.length; e++) { const p = tri[3 * k + e], q = tri[3 * k + ((e + 1) % 3)]; P = clip(P, X[p], Y[p], X[q] - X[p], Y[q] - Y[p]); }
+  return P;
+}
+const usableArea = (tin) => { let s = 0; for (let k = 0; k < tin.flag.length; k++) if (!(tin.flag[k] & FLAG.long)) s += cross(tin.X, tin.Y, tin.tri[3 * k], tin.tri[3 * k + 1], tin.tri[3 * k + 2]) / 2; return s; };
+/**
+ * A yüzeyinden B yüzeyine kazı ve dolgu [m³]: δ = z_B − z_A, artı dolgu, eksi kazı. Üçgen çiftleri kesiştirilir; δ her parçada doğrusaldır, sonuç kesindir.
+ * @param {number[][]|null} [ring] sınır [[x, y]…]: yalnız içi hesaplanır
+ * @returns {{cut, fill, net, area, uncovered}} net = fill − cut; area: karşılaştırılan plan alanı; uncovered: sınır içinde (sınır yoksa yüzeylerden en az
+ *   birinde) olup iki yüzeyin birlikte bulunmadığı alan. Hiç örtüşme yoksa hacimler NaN; sınır geçersizse hepsi NaN
+ */
+export function volumeBetween(tinA, tinB, ring = null) {
+  const lim = ring ? ringTin(ring) : null;
+  if (ring && !lim) return { cut: NaN, fill: NaN, net: NaN, area: NaN, uncovered: NaN };
+  const { X, Y, tri, flag } = tinA, bx = tinA.org[0] - tinB.org[0], by = tinA.org[1] - tinB.org[1];
+  let cut = 0, fill = 0, area = 0;
+  /** Parça: A köküne göre çokgen, A'nın ka üçgeni içinde */
+  const piece = (ka, P) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const Q = new Array(P.length);
+    for (let i = 0; i < P.length; i += 2) { const x = P[i] + bx, y = P[i + 1] + by; Q[i] = x; Q[i + 1] = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    eachIn(tinB, x0, y0, x1, y1, (kb) => {
+      const R = clipTri(tinB, kb, Q), m = R.length;
+      if (m < 6) return;
+      const d = (i) => zIn(tinB, kb, R[i], R[i + 1]) - zIn(tinA, ka, R[i] - bx, R[i + 1] - by), d0 = d(0);
+      let d1 = d(2);
+      for (let i = 4; i < m; i += 2) {
+        const d2 = d(i), s = Math.abs((R[i - 2] - R[0]) * (R[i + 1] - R[1]) - (R[i - 1] - R[1]) * (R[i] - R[0])) / 2, net = (s * (d0 + d1 + d2)) / 3;
+        area += s;
+        if (d0 >= 0 && d1 >= 0 && d2 >= 0) fill += net; else if (d0 <= 0 && d1 <= 0 && d2 <= 0) cut -= net; else {
+          // işareti tek olan köşe p; öteki ikisi q ve r
+          const up = (d0 > 0) + (d1 > 0) + (d2 > 0) === 1, own = (v) => (up ? v > 0 : v < 0), [p, q, r] = own(d0) ? [d0, d1, d2] : own(d1) ? [d1, d0, d2] : [d2, d0, d1], a = Math.abs(p), v = (s * a * a * a) / (3 * (a + Math.abs(q)) * (a + Math.abs(r)));
+          if (up) { fill += v; cut += v - net; } else { cut += v; fill += v + net; }
+        }
+        d1 = d2;
+      }
+    });
+  };
+  for (let k = 0; k < flag.length; k++) {
+    if (flag[k] & FLAG.long) continue;
+    const a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2], P = [X[a], Y[a], X[b], Y[b], X[c], Y[c]];
+    if (!lim) { piece(k, P); continue; }
+    const cx = tinA.org[0] - lim.org[0], cy = tinA.org[1] - lim.org[1], Q = P.map((v, i) => v + (i % 2 ? cy : cx));
+    eachIn(lim, Math.min(Q[0], Q[2], Q[4]), Math.min(Q[1], Q[3], Q[5]), Math.max(Q[0], Q[2], Q[4]), Math.max(Q[1], Q[3], Q[5]), (r) => { const R = clipTri(lim, r, Q); if (R.length > 5) piece(k, R.map((v, i) => v - (i % 2 ? cy : cx))); });
+  }
+  const whole = lim ? usableArea(lim) : usableArea(tinA) + usableArea(tinB) - area, rest = whole - area;
+  // kenarları aynı olan yüzeylerde kalan yalnız yuvarlamadır
+  const uncovered = rest > 1e-8 * (whole + Math.sqrt(Math.abs(whole))) ? rest : 0;
+  return area > 0 ? { cut, fill, net: fill - cut, area, uncovered } : { cut: NaN, fill: NaN, net: NaN, area: 0, uncovered };
+}
