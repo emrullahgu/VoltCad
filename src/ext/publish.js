@@ -98,7 +98,7 @@ async function loadDrawing(f) {
   loadQuiet(d, res.db, f.name, await publishLoadSteps());
   d._fieldFile = { name: f.name, path: f.path || null }; // alanlar (dosya adı) geçerli çizime göre değil bu dosyaya göre
   let xrefs = [];
-  try { const { resolveXrefsOf } = await import('./xref.js'); xrefs = await resolveXrefsOf(d, res.db, f.path || null); } catch (err) { console.warn('PUBLISH: dış referans', f.name, err); }
+  try { xrefs = await EXT.resolveXrefsOf(d, res.db, f.path || null); } catch (err) { console.warn('PUBLISH: dış referans', f.name, err); }
   return { doc: d, xrefs, loss: fileLoss(f.name, res.db), hasXref: xrefBlocks(d).size > 0 };
 }
 /** Seçilen dosyayı oturum listesine koyar; dönüş: anahtar (masaüstü: yol, web: ad + içerik özeti) */

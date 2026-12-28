@@ -82,7 +82,7 @@ const ORNEK = {
 };
 /** Veri taşımayan ya da örneği başka sınamada olan kancalar */
 const VERISIZ = {
-  openguard: 'yalnız açılış işareti', dxfpatch: 'kaynak DXF metni bilerek saklanmaz', rasterui: 'açılış denetimi', layerp: 'geri alma yığını', recover: 'yükleme sayacı', xref: 'yalnız çözümleme',
+  openguard: 'yalnız açılış işareti', dxfpatch: 'kaynak DXF metni bilerek saklanmaz', rasterui: 'açılış denetimi', fieldsopen: 'yalnız açılış işareti', layerp: 'geri alma yığını', recover: 'yükleme sayacı', xref: 'yalnız çözümleme',
   vpoff: 'yalnız açılış sorusu: tests/pencere-kapali.test.js', bedit: 'açık oturum: tests/block-ext2.test.js', lightcalc: 'yüzeyi olmayan sonuç düşer: tests/lighting.test.js', lispdict: 'tests/vlisp.test.js',
 };
 /** Belge alanı → nereye yazıldığı: '.vcad üst düzeyi' ya da kanca anahtarı */

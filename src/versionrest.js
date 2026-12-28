@@ -15,7 +15,7 @@ import { t, N_ } from './i18n.js';
 const KEPT = { cloud: DXF_LACKS.cloud.label, srcHdr: 1, dxfpass: 1, dxfnative: 1, x2: 1 };
 const SOURCE = N_('kaynak DWG / DXF dosyasından aynen taşınan veriler');
 /** Çizim içeriği olmayan (oturum, süre, dosya sürümü); actrec ayrıca ele alınır */
-const SESSION = new Set(['time', 'version', 'openguard', 'dxfpatch', 'rasterui', 'layerp', 'recover', 'xref', 'vpoff', 'bedit', 'proxyloss', 'compare', 'actrec']);
+const SESSION = new Set(['time', 'version', 'openguard', 'dxfpatch', 'rasterui', 'fieldsopen', 'layerp', 'recover', 'xref', 'vpoff', 'bedit', 'proxyloss', 'compare', 'actrec']);
 const LABEL = {
   mleader: N_('çoklu kılavuz stilleri'), dimstyle: N_('ölçü stilleri'), constraints2: N_('parametreler ve geometrik kısıtlar'), raster: N_('resim ayarları'), pagesetups: N_('sayfa ayarları'),
   limits: N_('çizim sınırları'), annoscale: N_('ek açıklama ölçeği'), refdes: N_('sayfa ve referans kayıtları'), plc: N_('PLC kartları'), views: N_('adlandırılmış görünümler'),

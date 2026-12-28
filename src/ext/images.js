@@ -38,7 +38,7 @@ export function dropStale(r) {
   for (const k of r?.adjCache?.keys() || []) { const src = k.split('|').slice(2).join('|'); if (/^blob:/.test(src) && !BLOBS.has(src)) r.adjCache.delete(k); }
 }
 
-export const IMAGE_STATUS = { ok: N_('Bulundu'), missing: N_('Bulunamadı'), blocked: N_('Engellendi (ağ yolu)'), bad: N_('Okunamadı'), big: N_('Çok büyük'), want: N_('Aranıyor…') };
+export const IMAGE_STATUS = { ok: N_('Bulundu'), missing: N_('Bulunamadı'), blocked: N_('Engellendi (ağ yolu)'), bad: N_('Okunamadı'), big: N_('Çok büyük'), want: N_('Aranıyor…'), idle: N_('Henüz aranmadı') };
 
 // ---------------------------------------------------------------- yükleyici ve açılış bildirimi
 
@@ -78,7 +78,12 @@ registerInit(() => {
   });
 });
 const opened = (doc) => { rasterState(doc.blocks).notify = true; loader?.reset(doc); dropStale(H()?.renderer); };
-registerLoadHook((_db, doc) => opened(doc));
+registerLoadHook((_db, doc) => {
+  opened(doc);
+  // PDF altlığını başka bir kanca (src/dxfpass.js) kurar ve pakette bundan SONRA çalışır (images.js ayrı parçada, önce yüklenir): 'load' olayında, hepsi
+  // bittikten sonra, dosyası daha istenmemiş altlık yeniden kurulur; yoksa REGEN'e kadar yalnız çerçevesi görünür ve durumu hep "Aranıyor…" kalırdı
+  const off = doc.on((k) => { if (k !== 'load') return; off(); if (imageList(doc).some((r) => r.idle)) rebuildImages(doc); });
+});
 registerNativeHook({ key: 'rasterui', save: () => undefined, load: (doc) => opened(doc) });
 registerPdfImageResolver(resolveRasterPdf);
 // Ü5.9: kayıtlar belgeye göredir (raster/state.js); arka planda kalan arama dönüşte sürer, kapanan sekmenin kopyaları bırakılır

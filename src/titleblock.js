@@ -58,8 +58,12 @@ export function frameEntities(doc, W, H, fields = {}, live = null) {
   const ins = { type: 'INSERT', layer: TB_LAYER, colorIndex: 256, name: TB_NAME, insertionPoint: { x: W - 10, y: 10, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 };
   for (const t of TB_TAGS) setAttr(doc, ins, t, fields[t] ?? '');
   for (const a of codes ? ins.attribs : []) if (codes[a.tag]) { a._fld = codes[a.tag]; a._fldv = String(fields[a.tag] ?? ''); }
+  if (live && 'meta' in live) markFileName(ins, live.meta);
   return [frame, ins];
 }
+
+/** Proje adı yoksa PROJE yazısı dosya adıdır: dosya adını izler (src/fields.js PROJECT önbelleği) */
+const markFileName = (ins, meta) => { const a = ins.attribs.find((x) => x.tag === 'PROJE'); if (a?._fld && !meta?.project) a._fldc = [0]; };
 
 /** ANTET / LAYOUTNEW: SAYFA'daki numara, yoksa sekme sırası. Alfasayısal numara aynen korunur. */
 export function layoutFrame(doc, W, H, fields, { meta, fileBase }) {
@@ -68,7 +72,9 @@ export function layoutFrame(doc, W, H, fields, { meta, fileBase }) {
   const values = { ...fields, PAFTA_NO: /^\d+$/.test(no) ? no.padStart(2, '0') : no };
   const codes = titleFieldCodes(values, meta, fileBase);
   codes.PAFTA_NO = '%<SAYFANO|00>%';
-  return frameEntities(doc, W, H, values, codes);
+  const out = frameEntities(doc, W, H, values, codes);
+  markFileName(out[1], meta);
+  return out;
 }
 
 /** Antet alanlarının canlı alan kodları (src/fields.js VoltCAD sözdizimi) */

@@ -30,7 +30,7 @@ registerLoadHook((db, doc) => {
   const r = restoreFromDxf(db, doc);
   lastRestore = { name: doc.name, ...r };
   const H = getHost();
-  if (H?.app?.message && (r.fields || r.arcDims || r.tables)) setTimeout(() => H.app.message(t('DXF uyumluluğu — geri yüklendi: {v}', { v: restoreText(r) })), 0);
+  if (H?.app?.message && (r.fields || r.arcDims || r.tables)) setTimeout(() => H.app.message(/\.dwg$/i.test(doc.name) ? t('DWG\'den geri yüklenen VoltCAD verisi: {v}', { v: restoreText(r) }) : t('DXF uyumluluğu — geri yüklendi: {v}', { v: restoreText(r) })), 0);
 });
 
 const LABEL = { _circuit: t('Linye güzergâhı → devre'), _circuitLabel: t('Devre etiketi'), _state: t('Dinamik blok durumu'), block: t('Dinamik blok'), _autoScale: t('Antet otomatik ölçeği') };

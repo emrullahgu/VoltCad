@@ -54,7 +54,8 @@ registerLoadHook((db, doc) => {
   if (H?.app?.message && (r.raw || r.xdict || r.xdata)) {
     const parts = [r.xdata && tn('{n} nesnede başka uygulama XDATA\'sı ({apps})', r.xdata, { apps: r.apps.slice(0, 4).join(', ') + (r.apps.length > 4 ? '…' : '') }),
       r.xdict && tn('{n} uzantı sözlüğü', r.xdict), r.raw && tn('{n} ham varlık ({types})', r.raw, { types: Object.entries(r.types).map(([tl, n]) => `${tl}×${n}`).join(', ') })].filter(Boolean);
-    setTimeout(() => H.app.message(t('DXF kayıpsızlığı — korunacak: {parts}{v}', { parts: parts.join('; '), v: r.noData ? tn(' · {noData} varlığın verisi okunamadı (yazılmaz)', r.noData, { noData: r.noData }) : '' })), 0);
+    const p = { parts: parts.join('; '), v: r.noData ? tn(' · {noData} varlığın verisi okunamadı (yazılmaz)', r.noData, { noData: r.noData }) : '' };
+    setTimeout(() => H.app.message(/\.dwg$/i.test(doc.name) ? t('DWG\'den okunan ek veri — DXF kaydında korunur: {parts}{v}', p) : t('DXF kayıpsızlığı — korunacak: {parts}{v}', p)), 0);
   }
 });
 // .vcad yüklemesi: tutamaç tohumu yeniden hesaplanır (veri .vcad'de nesnenin _pass alanında zaten saklı)

@@ -72,7 +72,7 @@ const shownIn = (doc, it, view) => doc.isVisible(view && it.e._anno ? { id: it.i
 const fmt = (x, d = 3) => { const v = x == null || x === '' ? NaN : +x; return Number.isNaN(v) ? '—' : fmtOf(v, d); };
 const fmtOf = (v, d) => i18n.fmtNum(v, d, { group: true }); // arayüz dilinin biçimi (yalnız görüntü; çizime ve girdiye yazılmaz)
 /** Yeni nesne çizen çekirdek komutlar */
-const DRAWS = new Set(['line', 'pline', 'circle', 'arc', 'ellipse', 'rect', 'polygon', 'spline', 'point', 'xline', 'ray', 'donut', 'text', 'mtext', 'dtext', 'hatch', 'note', 'mline', 'revcloud', 'solid']);
+const DRAWS = new Set(['line', 'pline', 'circle', 'arc', 'ellipse', 'rect', 'polygon', 'spline', 'point', 'xline', 'ray', 'donut', 'text', 'mtext', 'dtext', 'hatch', 'note', 'mline', 'revcloud', 'solid', 'layercl' /* -LAYER: katman adsız sekmede kalmasın */]);
 // İstem değeri: eski +s.replace(',', '.') yalnız tek ayırıcılı sayıyı kabul ediyordu. İki ayırıcılı ya da iç boşluklu
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
