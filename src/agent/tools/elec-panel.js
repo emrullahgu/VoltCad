@@ -10,7 +10,7 @@
 // (girilen Ik3 ya da IEC 60909 kaynak zincirinden I"k3) karşılaştırılır; yalnız Ze varsa U0/Ze alt sınırdır (Ik_low_A): uygunsuzluğu gösterebilir, "uygun" kanıtı olamaz. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { selDeviceText } from '../../selectivity.js';
-import { icnStatus, loopMissText } from '../../rules/panel-level.js';
+import { icnStatus, loopMissText, withstandNote } from '../../rules/panel-level.js';
 import { scheduleDrift, driftFor, driftNote } from '../../autocircuit.js';
 import { unitToMeter } from '../../calc.js';
 import { known, computeProject, computePanel, panelStatus, rowIb, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
@@ -55,7 +55,7 @@ export function scheduleRow(pn, r) {
     no: String(r.no), desc: r.desc || '', kind: r.virtual ? 'tali' : r.kind, phase: r.phase, P_kW: rd(r.P, 3), P_el_kW: rd(r.Pel, 3), cos_phi: rd(r.cos, 3),
     Ib_A: rd(rowIb(r), 2), In_A: r.InUsed ?? null, ...(r.mccb ? { curve: null, device: 'MCCB', Ii_A: r.IiUsed, Ii_assumed: r.IiAssumed } : { curve: r.curve || 'B' }), ...(r.ownDev ? { device_record: selDeviceText(r.ownDev), Ia_A: Number.isFinite(r.loop?.Ia) ? rd(r.loop.Ia, 0) : null } : {}), rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
     cable: r.cable || '', S_mm2: +r.S || null, L_m: rd(r.L, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim ?? null, cum_vd_pct: rd(r.cum, 3), cum_limit_pct: r.limT ?? null,
-    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t, r.altMiss) } : {}) }), verdict: rowStatus(pn, r, issues),
+    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t, r.altMiss) } : {}) }), verdict: rowStatus(pn, r, issues), ...(r.wst ? { cable_sc_withstand: r.wst.status } : {}),
     ...(issues.length ? { issues: issues.map((i) => (i.unk ? `(${t('kontrol edilemedi')}) ${i.text}` : i.warn ? `(${t('uyarı')}) ${i.text}` : i.text)) } : {}),
     ...(r.virtual ? { virtual: true } : {}),
   };
@@ -98,6 +98,8 @@ export function panelSchedule(project, input = {}, doc = null) {
     tot.status = q.status === 'ok' && note ? 'unchecked' : q.status; // PANO penceresindeki genel sonuç
     for (const x of q.level) if (x.code !== 'PNL.ICN') warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
     if (note) warnings.push(`${pn.name}: (${t('kontrol edilemedi')}) ${note}`);
+    const wst = withstandNote(res.get(pn.name), t);
+    if (wst) warnings.push(`${pn.name}: ${wst}`);
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));
     if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi kontrol edilemedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));

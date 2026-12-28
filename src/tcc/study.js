@@ -89,7 +89,7 @@ export function runStudy(st, o = {}) {
     if (c.error) { checks.push({ scope: ov.type, name: ov.label || ov.type, items: [{ status: 'bad', text: c.error }] }); continue; }
     if (!dev) continue;
     const m = byId.get(dev.id);
-    const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
+    const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax, Un: opts.Un, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
       : ov.type === 'trafo' ? trafoCheck(m, c) : motorCheck(m, c);
     checks.push({ scope: ov.type, name: `${c.label} ↔ ${dev.name}`, items });
   }

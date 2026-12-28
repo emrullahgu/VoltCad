@@ -44,6 +44,7 @@ export const PANEL_LEVEL = {
   'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
   'PNL.ZENET': { severity: 'warning', clause: 'IEC 60364-4-41 411.4.4' },
   'PNL.RECORD': { severity: 'warning', clause: '' },
+  'PNL.WSTUNK': { severity: 'warning', clause: 'IEC 60364-4-43 434.5.2' },
   'PNL.TRAFO': { severity: 'error', clause: 'IEC 60364-1 311' },
   'PNL.TRAFOQ': { severity: 'unchecked', clause: 'IEC 60364-1 311' },
   'PNL.LOADUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
@@ -206,6 +207,30 @@ export function iiAssumedText(pn, res, nf, t) {
   }
   return L.length ? t('Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}', { list: L.join(', ') }) : '';
 }
+const WST_WHY = {
+  MOT: (t) => t('motorların kısa devre katkısıyla kanıtlanamıyor'), I2T: (t) => t('koruma cihazının geçirdiği enerji (I²t) bilinmiyor'), IK: (t) => t('en büyük kısa devre akımı bilinmiyor'), SRC: (t) => t('verisi eksik kaynak var'),
+  ICN: (t) => t('koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük'), II: (t) => t('kompakt şalterin ani açma ayarı (Ii) girilmedi'), CURVE: (t) => t('koruma cihazının bu akımdaki açma süresi bilinmiyor'),
+  PAR: (t) => t('paralel kablolardan yalnız birindeki arızada kanıtlanamıyor'), N: (t) => t('küçük kesitli nötr iletkeni için kanıtlanamıyor'), PE: (t) => t('PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor'), FAR: (t) => t('hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor'),
+  DEV: (t) => t('koruma cihazının açma eğrisi yok'), ICW: (t) => t('bara kanalı tipinde Icw yok'), DATA: (t) => t('kablo verisi eksik'), IN: (t) => t('koruma cihazı seçilmedi'),
+};
+export const wstWhyText = (k, t) => WST_WHY[k](t);
+/** Kablonun kısa devre dayanımı kanıtlanamayan devreler (row.wst), pano başına tek metin; yoksa ''. PANO satırının "uygun"u bu denetimi kapsamaz */
+export function withstandNote(res, t) {
+  const rows = (res?.rows || []).filter((r) => r.wst), un = rows.filter((r) => r.wst.status === 'unchecked'), by = new Map();
+  for (const r of un) by.set(r.wst.why, [...(by.get(r.wst.why) || []), String(r.no)]);
+  const nos = (L) => (L.length === rows.length ? t('bütün devreler') : L.join(', '));
+  return un.length ? t('Kablonun kısa devre dayanımı (I²t ≤ k²S²) kontrol edilemedi, sonuca dahil değil: {list}', { list: [...by].map(([k, L]) => `${WST_WHY[k](t)} (${nos(L)})`).join('; ') }) : '';
+}
+/** Tek satırın dayanım sonucu (rapor ayrıntısı, uygunsuzluk metni) */
+export function withstandText(row, nf, t) {
+  const w = row.wst, a = w?.at;
+  if (!w || w.status === 'na') return '';
+  const lim = row.busway ? 'Icw²·tcw' : 'k²S²', v = { ik: nf(a?.Ik, 0), lim, w: nf(a?.lim, 0) };
+  if (w.status === 'unchecked') return t('Kablonun kısa devre dayanımı kontrol edilemedi: {list}', { list: WST_WHY[w.why](t) }) + (a?.lim > 0 ? ` (Ik = ${v.ik} A, ${lim} = ${v.w} A²s)` : '');
+  if (a.i2t == null && w.status === 'bad') return t('Ik = {ik} A değerinde koruma cihazı açmıyor: kablonun kısa devre dayanımı sağlanmıyor', v);
+  const ok = w.status === 'ok', e = a.i2t ?? a.bound;
+  return `${ok ? t('Kablonun kısa devre dayanımı sağlanıyor') : t('Kablonun kısa devre dayanımı sağlanmıyor')}: Ik = ${v.ik} A, I²t ${a.i2t == null ? '≤' : '='} ${nf(e, 0)} A²s ${ok ? '≤' : '>'} ${lim} = ${v.w} A²s`;
+}
 /** Trafo yükünün ağırlığı: kesin aşım (ΣP > ΣSr) > görünür güç aşımı > altında; eşitse yüklenme oranı */
 export const trafoRank = (x) => (!x ? -1 : (!x.unk && x.P > x.Sr + 1e-6 ? 2e6 : x.S > x.Sr + 1e-6 ? 1e6 : 0) + x.S / x.Sr);
 /**
@@ -230,6 +255,8 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
   const kayit = recordNote(res, t);
   if (kayit) out.push({ code: 'PNL.RECORD', text: kayit });
+  const wst = withstandNote(res, t);
+  if (wst) out.push({ code: 'PNL.WSTUNK', text: wst });
   const icn = icnStatus(pn, res);
   if (res.IkMotor > 0 && icn.ok && icn.icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(icn.icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });

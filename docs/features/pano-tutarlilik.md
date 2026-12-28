@@ -147,6 +147,9 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 ## Sınırlar
 
 - Pano cetvelindeki Ik3 zinciri motor katkısını içermez. Cetvel, motorların en büyük katkısını (Σ c·kst·IrM) ayrıca yazar; kesme kapasitesi bu katkıyla aşılabiliyorsa `PNL.ICNMOT` uyarısı verilir. Kesin değer KISADEVRE'dedir.
+- Kablonun kısa devre dayanımı (I²t ≤ k²S²) PANO ve BOYUTLANDIR'da aynı işlevle denetlenir. Yetersizse devre "Uygun değil" olur. Cihazın I²t verisi yoksa ve standart üst sınır da yetmez ya da uygulanamazsa (ör. Icn ya da Ii girilmemiş) devrenin sonucu düşmez, ama "Uygun" bu denetimi kapsamaz: PANO, MESAJLAR, CSV, çizilen cetvel ve hesap raporu bunu devre numaraları ve nedeniyle pano başına bir kez yazar. BOYUTLANDIR aynı devrede 2. ölçütü "kontrol edilemedi" gösterir.
+- PANO motorların kısa devre katkısını üst sınırıyla alır; sonuç bu sınır yüzünden değişiyorsa "kontrol edilemedi" yazar. BOYUTLANDIR kısa devre hesabındaki akımla kesin sonuç verebilir.
+- Kaynak verisi yokken girilen Ze besleme hattının kendi döngüsünden küçükse PANO bunu karşılaştırmaz; kısa devre hesabı varken BOYUTLANDIR büyük olanı kullanır ve farkı yazar.
 - Pano cetvelindeki Zs·Ia ≤ U0 ölçütü cmin kullanmaz; boyutlandırma cmin·U0 kullanır ve daha sıkıdır. Sonuç bu iki sınırın arasına düşerse PANO `PNL.LOOPCMIN` uyarısıyla, BOYUTLANDIR 3. ölçütün satırında öbür yöntemin farklı sonuç verdiğini yazar.
 - Ze, üst panonun Ze değeri ile kablo döngü empedansının büyüklükleri toplanarak bulunur (güvenli taraf).
 - %e hesabı 20 °C iletkenlik (Cu 56, Al 35) ile yapılır; işletme sıcaklığında düşüm daha büyüktür. YUKAKISI sıcak iletkenle çözdüğü için senaryolarda 1,1–1,25 kat değer verir; sınıra yakın hatta onu esas alın.

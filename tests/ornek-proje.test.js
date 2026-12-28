@@ -71,14 +71,16 @@ test('pano cetveli çizimle uyuşur', () => {
   for (const c of pn.circuits) assert.ok(txt.has(c.desc), c.desc);
 });
 
-test('hesap ve ön kontrol: hata ve uyarı yok, yalnız Ze bilgisi kalır', () => {
+test('hesap ve ön kontrol: hata yok; Ze bilgisi ve (hesap uyarısı isteyen profilde) kanıtlanamayan kısa devre dayanımı uyarısı kalır', () => {
   const { doc, project } = open(bytes), pn = project.list[0];
   const res = computeProject(project.list, null), r = res.get('DP-1');
   for (const row of r.rows) assert.deepEqual(rowIssues(pn, row), [], row.no);
   assert.ok(!r.warnMain);
   for (const profile of ['genel', 'edas', 'belediye']) {
     const p = runPrecheck({ doc, project: { list: project.list, source: null, meta: project.meta }, profile });
-    assert.deepEqual(p.items.map((i) => [i.severity, i.rule]), [['info', 'PRE.CALC.MANUAL']], profile);
+    const w = p.items.filter((i) => i.rule === 'PRE.CALC'); // örnekte I²t verisi yok: uyarı doğrudur, başka hesap uyarısı olmamalı
+    assert.deepEqual(p.items.filter((i) => i.rule !== 'PRE.CALC').map((i) => [i.severity, i.rule]), [['info', 'PRE.CALC.MANUAL']], profile);
+    assert.deepEqual(w.map((i) => [i.severity, i.data.rule]), profile === 'edas' ? [['warning', 'PNL.WSTUNK']] : [], profile);
   }
 });
 
