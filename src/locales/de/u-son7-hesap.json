@@ -1,0 +1,16 @@
+{
+  "En kötü durum belirlenemedi: {why}": "Ungünstigster Fall konnte nicht bestimmt werden: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — ungünstigster Fall nicht bestimmbar, kein Etikett wird erstellt",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "Der leere Verteiler ohne Stromkreise ({name}) und sein Hauptschalter wurden nicht gezählt.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "Kurzschlussfestigkeit konnte nicht geprüft werden: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → Gerät löst nicht aus{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "Die für {name} vorgeschlagenen Betriebsarten wurden ebenfalls gelöscht: {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "Es wurde nichts übernommen, das Projekt blieb unverändert.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: Erdreich, Rohr, Luft)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "Der größte Kurzschlussstrom ist nur eine untere Grenze ({buses}): {why}",
+  "AG (alçak gerilim)": "NS (Niederspannung)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Keine Betriebsart mit geschlossener Kupplung berechnet: ungünstigster Fall unbekannt",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 ist nur eine untere Grenze (mindestens {ik} kA); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Querschnitt nicht geändert — Stromkreise, bei denen eine andere Bedingung (Σ%e, automatische Abschaltung …) nicht erfüllt oder nicht prüfbar ist: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Querschnitt nicht geändert — die Querschnitte der Stromkreise reichen aus; nicht erfüllte oder nicht prüfbare Bedingungen des Verteilers stehen in der Zusammenfassung"
+}

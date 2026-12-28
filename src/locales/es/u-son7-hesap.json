@@ -1,0 +1,16 @@
+{
+  "En kötü durum belirlenemedi: {why}": "No se pudo determinar el caso más desfavorable: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — no se puede determinar el caso más desfavorable, no se genera etiqueta",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "El cuadro vacío sin circuitos ({name}) y su interruptor general no se contaron.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "No se pudo comprobar la resistencia al cortocircuito: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → el dispositivo no dispara{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "También se eliminaron los modos de operación propuestos para {name}: {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "No se tomó nada, el proyecto no cambió.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: terreno, tubo, aire)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "La corriente máxima de cortocircuito es solo un límite inferior ({buses}): {why}",
+  "AG (alçak gerilim)": "BT (baja tensión)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "No se calculó ningún modo de operación con el acoplamiento cerrado: caso más desfavorable desconocido",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 es solo un límite inferior (al menos {ik} kA); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Sección sin cambios — circuitos con otra condición (Σ%e, desconexión automática …) no cumplida o no comprobable: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Sección sin cambios — las secciones de los circuitos son suficientes; las condiciones del cuadro no cumplidas o no comprobables figuran en el resumen"
+}

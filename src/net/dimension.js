@@ -36,7 +36,7 @@
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feederBuswayZ } from '../sc60909.js';
-import { feedMissText, loopMissText, netUnkText, recordIssueText } from '../rules/panel-level.js';
+import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
 import { computeProject, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tripIa, iaFor, assumedIi, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
@@ -458,7 +458,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
       if (pe !== S || X.kpe !== X.k) c2.lines.push(`  PE: I²t ${okE ? '≤' : '>'} kPE²·(n·SPE)² = ${X.kpe}² × ${n > 1 ? `(${n}×${sec(pe)})` : sec(pe)}² = ${nf(kpe2, 0)} A²s (${X.peBasis})`);
     }
     if (where === 'start' && !X.IkmaxStart && s !== 'bad' && s !== 'unchecked') { s = 'unchecked'; hot(c2, t('En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli')); }
-    else if (where === 'start' && X.srcMiss.length && s === 'ok') { s = 'unchecked'; hot(c2, i18n.t('Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır', { list: X.srcMiss.map((q) => `${q.name} (${q.why.list.join(', ')})`).join('; ') })); }
+    else if (where === 'start' && X.srcMiss.length && s === 'ok') { s = 'unchecked'; hot(c2, srcMissText(X.srcMiss, i18n.t)); }
     c2.checks.push({ where, Ik, lt, status: s });
   }
   if (pts.length) c2.status = worst(c2.checks.map((c) => c.status));
@@ -807,8 +807,8 @@ const ikMaxOf = (B, r) => Math.max((noSourceData(B) ? null : pos(B?.Ik3max)) ?? 
 function pairAt(up, down, upSel, downSel, Ikmax, Un, miss) {
   const at = (Ik) => sameVerdict(evaluatePair(up, down, { Ikmax: Ik, Un }), upSel, downSel, Ik), v = at(Ikmax);
   if (v.level !== 'tam' || !miss?.length) return v;
-  const q = at(null), key = N_('Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır'), list = miss.map((s) => `${s.name} (${s.why.list.join(', ')})`).join('; ');
-  return q.level === 'tam' ? q : { ...q, text: `${q.text} — ${t(key, { list })}`, textOut: `${q.textOut} — ${tOut(key, { list })}` };
+  const q = at(null);
+  return q.level === 'tam' ? q : { ...q, text: `${q.text} — ${srcMissText(miss, t)}`, textOut: `${q.textOut} — ${srcMissText(miss, tOut)}` };
 }
 /** Pano cetvelinin yargısı (selectivity.js) daha temkinliyse o yazılır: aynı çift her pencerede aynı sonucu verir */
 const OUT = { out: true }; // cihaz etiketi belge dilinde

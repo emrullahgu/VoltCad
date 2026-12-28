@@ -1,0 +1,16 @@
+{
+  "En kötü durum belirlenemedi: {why}": "Não foi possível determinar o pior caso: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — o pior caso não pode ser determinado, nenhuma etiqueta é gerada",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "O quadro vazio sem circuitos ({name}) e seu disjuntor geral não foram contados.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "Não foi possível verificar a suportabilidade ao curto-circuito: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → o dispositivo não atua{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "Os modos de operação sugeridos para {name} também foram excluídos: {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "Nada foi importado, o projeto não mudou.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: solo, duto, ar)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "A corrente máxima de curto-circuito é apenas um limite inferior ({buses}): {why}",
+  "AG (alçak gerilim)": "BT (baixa tensão)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Nenhum modo de operação com o acoplamento fechado foi calculado: pior caso desconhecido",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 é apenas um limite inferior (no mínimo {ik} kA); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Seção não alterada — circuitos com outra condição (Σ%e, seccionamento automático …) não atendida ou não verificável: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Seção não alterada — as seções dos circuitos são suficientes; as condições do quadro não atendidas ou não verificáveis estão no resumo"
+}

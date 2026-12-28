@@ -509,7 +509,7 @@ function shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue
     const Icn = pn && pos(pn.Icn) ? Math.min(+pn.Icn, pos(panelRes?.get?.(pn.name)?.icnDev?.icn) ?? Infinity) : null; // kaydı daha düşük cihaz varsa o (PANO icnStatus)
     const Ik3a = a?.infinite ? null : a?.Ik3 ?? null, Ik3b = b?.infinite ? null : b?.Ik3 ?? null;
     const conv = b?.Ik3conv ?? 0;
-    const over = (x, ik) => (Icn == null || ik == null ? null : ik / 1000 <= Icn + 1e-9 ? true : x?.noSource || x?.mvOnly ? null : false); // şebeke verisi yokken akım yalnız üst sınırdır: aşım kanıtı değildir
+    const over = (x, ik) => (Icn == null || ik == null ? null : ik / 1000 <= Icn + 1e-9 ? (panelRes?.get?.(pn.name)?.srcMiss?.length ? null : true) : x?.noSource || x?.mvOnly ? null : false); // şebeke verisi yokken akım yalnız üst sınırdır: aşım kanıtı değildir
     const row = {
       id: n.id, name: n.name, panel: n.panel || null, Ik3a, Ik3b, dIk: Ik3a != null && Ik3b != null ? Ik3b - Ik3a : null, ipa: a?.ip ?? null, ipb: b?.ip ?? null,
       Ik3conv: conv, convShare: Ik3b ? conv / Ik3b : null, Ik3minA: r0.min.buses.get(n.id)?.Ik3 ?? null, infinite: !!(a?.infinite || b?.infinite), Icn,

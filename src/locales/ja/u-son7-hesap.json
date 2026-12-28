@@ -1,0 +1,16 @@
+{
+  "En kötü durum belirlenemedi: {why}": "最悪条件を決定できませんでした: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — 最悪条件を決定できないため、ラベルは作成されません",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "回路のない空の盤 ({name}) とその主開閉器は集計していません。",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "短絡耐量を確認できませんでした: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → 機器は動作しない{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "{name} 用に提案された運転モードも削除しました: {modes}。",
+  "Hiçbir şey alınmadı, proje değişmedi.": "何も取り込まれず、プロジェクトは変更されていません。",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: 土壌、管路、気中)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "最大短絡電流は下限値にすぎません ({buses}): {why}",
+  "AG (alçak gerilim)": "低圧 (LV)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "母線連絡が閉の運転モードが計算されていません: 最悪条件は不明",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 は下限値にすぎません (少なくとも {ik} kA); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "断面積は変更していません — 他の条件 (Σ%e、自動遮断など) を満たさない、または確認できない回路: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "断面積は変更していません — 回路の断面積は十分です。満たされない、または確認できない盤の条件は概要に記載されています"
+}

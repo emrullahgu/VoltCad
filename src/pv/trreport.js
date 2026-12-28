@@ -67,7 +67,7 @@ export function trReportModel(input = {}) {
 
   sec('genel', tOut('1. Genel bilgiler'), kv([
     [tOut('Tesis türü'), meta.tesis || tOut('çatı uygulaması (lisanssız)')],
-    [tOut('Bağlantı'), c.ac.connection === 'OG' ? tOut('OG (dağıtım trafosu üzerinden)') : 'AG'],
+    [tOut('Bağlantı'), c.ac.connection === 'OG' ? tOut('OG (dağıtım trafosu üzerinden)') : tOut('AG (alçak gerilim)')],
     [tOut('DC kurulu güç'), tOut('{v} kWp ({modules} modül, {strings} string)', { v: T.Pdc_W == null ? '—' : f(T.Pdc_W / 1000, 2), modules: T.modules, strings: T.strings })],
     [tOut('AC kurulu güç'), tOut('{v} kWe ({nInv} evirici)', { v: T.Pac_W == null ? '—' : f(T.Pac_W / 1000, 2), nInv: d.config.nInv })],
     [tOut('DC/AC oranı'), f(T.ratio, 2)],

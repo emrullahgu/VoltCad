@@ -332,7 +332,7 @@ function commView() {
     const numIn = (o, k, w = '5.5em', after = refresh) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), 'data-k': k, style: `width:${w}`,
       onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; after(); } });
     const txtIn = (o, k, w = '10em') => h('input', { value: o[k] || '', 'data-k': k, style: `width:${w}`, onchange: (e) => { o[k] = e.target.value.trim(); persist(); } });
-    const selIn = (o, k, opts) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; refresh(); } },
+    const selIn = (o, k, opts) => h('select', { 'data-k': k, style: 'width:auto;min-width:6em', onchange: (e) => { o[k] = e.target.value; refresh(); } },
       ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(o[k] ?? '') === v }, l)));
     const sec = (tq) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, tq);
 

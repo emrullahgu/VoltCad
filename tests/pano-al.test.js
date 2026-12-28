@@ -219,3 +219,13 @@ test('salt okunur çizim (işlem reddedilir): pano verisi değişmeden kalır ve
   assert.deepEqual(J([a.project, doc.net]), once); assert.ok(!H.toasts.some(([m]) => /pano alındı/.test(m)));
   _closeCompare(true);
 });
+
+test('pencere: kuplajın yalnız bir ucu işaretlenince değişen bir şey yoksa boş geri alma adımı yazılmaz, neden söylenir; durumlar Türkçe', async () => {
+  const kup = { couplings: [{ id: 'K1', name: 'K1', a: 'TP1', b: 'TP2', normal: 'open' }] }, a = taban(), b = taban();
+  Object.assign(a.net, structuredClone(kup)); Object.assign(b.net, structuredClone(kup)); b.net.couplings[0].normal = 'closed';
+  const { doc, el, kutu } = await pencere(a, b), once = J([a.project.list, doc.net]), adim = doc.undoStack.length;
+  assert.match(el.textContent, /Kuplajlar \/ K1 \/ Normal durum: açık → kapalı/);
+  const k = kutu('TP1'); k.checked = true; k.onchange?.({ target: k }); k.fire?.('change');
+  assert.equal(await _takeMarked(), false); assert.equal(doc.undoStack.length, adim); assert.deepEqual(J([a.project.list, doc.net]), once);
+  _closeCompare(true);
+});

@@ -1,0 +1,16 @@
+{
+  "En kötü durum belirlenemedi: {why}": "Worst case could not be determined: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — the worst case cannot be determined, no label is produced",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "The empty panel without circuits ({name}) and its main switch were not counted.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "Short-circuit withstand could not be checked: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → device does not trip{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "The suggested operating modes for {name} were also deleted: {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "Nothing was taken, the project was not changed.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: soil, duct, air)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "The maximum short-circuit current is only a lower limit ({buses}): {why}",
+  "AG (alçak gerilim)": "LV (low voltage)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "No operating mode with the coupler closed was calculated: worst case unknown",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 is only a lower limit (at least {ik} kA); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Section not changed — circuits with another condition (Σ%e, automatic disconnection …) not met or not checkable: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Section not changed — the circuit sections are sufficient; the panel conditions that are not met or could not be checked are listed in the summary"
+}

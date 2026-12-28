@@ -229,6 +229,8 @@ export function render(el) {
 
   // geçersiz değer varsayılana döner (normalizeState): hangi alanın hangi değerle hesaplandığı bildirilir
   const varsay = (k, alan, v) => { for (const m of alanDenetimi([[v, alan, 0, k === 'reserve' ? 1000 : k === 'maxLoading' ? 200 : k === 'n' ? 100 : 1, { acik: k !== 'reserve' }]])) H.toast(t('{ileti} — {v} ile hesaplandı', { ileti: m, v: fmt(S()[k], 2) })); };
+  /** Aralık dışı değerle hesap yapılmaz: eski değer korunur ve söylenir (boş alan ve 0 varsayılana döner, varsay bildirir) */
+  const olmaz = (el, k, alan) => { const bad = alanDenetimi([[el.value, alan, 0, k === 'reserve' ? 1000 : k === 'maxLoading' ? 200 : k === 'n' ? 100 : 1, { bos: true }]]).length > 0; if (bad) geriAl(el, st[k], H.toast, alan); return bad; };
   const adetHatali = (el) => alanDenetimi([[el.value, 'n', 1, 1e4, { bos: true }]]).length > 0; // çok büyük adet talep katsayısını küçültür
   const A = computeDemand({ st });
   const { sum, trafo } = A;
@@ -237,7 +239,7 @@ export function render(el) {
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   add(t('Proje talep profili'), h('select', { 'data-k': 'profile', onchange: (e) => { S().profile = e.target.value; rerender(); } }, ...profOpts(st.profile, [['', t('Yok — panonun ks değeri kullanılır')]])), t('Panolarda "Proje varsayılanı" seçiliyse bu profil kullanılır'));
   add(t('ks ek çarpan'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'useKs', checked: st.useKs, onchange: (e) => { S().useKs = e.target.checked; rerender(); } }), t('Profil talebini ayrıca pano ks ile çarp')), t('Kapalı (önerilen): profil etkin panoda ks yok sayılır'));
-  add(t('Kök panolar arası eşzamanlılık'), h('input', { type: 'number', step: '0.05', min: '0', max: '1', 'data-k': 'buildingFactor', value: String(st.buildingFactor), style: 'width:80px', onchange: (e) => { S().buildingFactor = +e.target.value > 0 ? +e.target.value : 1; varsay('buildingFactor', t('Kök panolar arası eşzamanlılık'), e.target.value); rerender(); } }), t('Bina talebi = Σ kök pano talebi × bu katsayı (yalnız yük özeti ve trafo önerisi)'));
+  add(t('Kök panolar arası eşzamanlılık'), h('input', { type: 'number', step: '0.05', min: '0', max: '1', 'data-k': 'buildingFactor', value: String(st.buildingFactor), style: 'width:80px', onchange: (e) => { if (olmaz(e.target, 'buildingFactor', t('Kök panolar arası eşzamanlılık'))) return; S().buildingFactor = +e.target.value > 0 ? +e.target.value : 1; varsay('buildingFactor', t('Kök panolar arası eşzamanlılık'), e.target.value); rerender(); } }), t('Bina talebi = Σ kök pano talebi × bu katsayı (yalnız yük özeti ve trafo önerisi)'));
   add(t('Rapor'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'report', checked: st.report, onchange: (e) => { S().report = e.target.checked; rerender(); } }), t('Elektrik hesap raporuna ekle')));
 
   const out = [h('h3', { style: 'margin:4px 0' }, t('Talep katsayıları ve yük özeti')), g];
@@ -281,7 +283,7 @@ export function render(el) {
     t('Kurulu {v} kW → talep {v2} kW, {v3} kVA, cos φ {v4}, I = {v5} A ({v6} V){v7}; genel katsayı {v8}.', { v: f(b.installed), v2: f(b.Pd), v3: f(b.Sd), v4: f(b.cos, 3), v5: f(b.I, 1), v6: f(b.U, 0), v7: b.buildingFactor !== 1 ? t(', kök panolar arası eşzamanlılık {v}', { v: f(b.buildingFactor, 3) }) : '', v8: f(b.k, 3) })));
   if (sum.byClass.length) out.push(h('div', { style: 'font-size:11px;opacity:.85' }, t('Kurulu güç sınıflara göre: ') + sum.byClass.map((c) => `${c.label} ${f(c.installed)} kW`).join(' · ')));
   const tg = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr;margin-top:6px' });
-  const numS = (k, l, tip) => { tg.append(h('label', { title: tip }, l), h('input', { type: 'number', step: 'any', 'data-k': k, value: String(st[k]), style: 'width:80px', onchange: (e) => { S()[k] = e.target.value; varsay(k, l, e.target.value); rerender(); } })); };
+  const numS = (k, l, tip) => { tg.append(h('label', { title: tip }, l), h('input', { type: 'number', step: 'any', 'data-k': k, value: String(st[k]), style: 'width:80px', onchange: (e) => { if (olmaz(e.target, k, l)) return; S()[k] = e.target.value; varsay(k, l, e.target.value); rerender(); } })); };
   numS('reserve', t('Trafo yedek payı [%]'), t('Sgerek = S · (1 + yedek) / βmax'));
   numS('maxLoading', t('En büyük yükleme βmax [%]'));
   numS('n', t('Trafo sayısı'));

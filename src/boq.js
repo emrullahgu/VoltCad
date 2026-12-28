@@ -1,5 +1,5 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
-import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
+import { computeProject, newPanel, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { isMccbRow } from './selectivity.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount, blockLabel } from './count.js';
@@ -150,11 +150,22 @@ export function lineNotes(list, T = tOut) {
 export const hasLine = (f) => !!(lineName(f) || +f?.L > 0);
 
 /**
+ * Yeni çizimin hiç dokunulmamış tek panosu (devresi yok, alanları varsayılan) malzeme değildir: sayılan panolar ve notu (METRAJ ve MALIYET ortak).
+ * @returns {{list: object[], notes: (T: Function) => string[]}}
+ */
+export function countedPanels(list) {
+  const p = list.length === 1 && !list[0].circuits?.length && !list[0].parent ? list[0] : null, d = p && newPanel();
+  const same = (a, b) => a === b || ((a == null || a === '') && (b == null || b === ''));
+  const bare = !!p && Object.keys({ ...d, ...p }).every((k) => k === 'uid' || k === 'circuits' || (k === 'feeder' ? Object.keys({ ...d.feeder, ...p.feeder }).every((q) => same(p.feeder?.[q], d.feeder[q])) : same(p[k], d[k])));
+  return bare ? { list: [], notes: (T) => [T(N_('Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.'), { name: p.name })] } : { list, notes: () => [] };
+}
+/**
  * @param {object[]} list pano listesi
  * @param {CadDocument|null} doc sembol sayımı için
  * @returns {{rows: {grp:string,item:string,qty:number,unit:string,note?:string}[], notes:string[]}}
  */
-export function projectBoq(list, doc = null, src = null) {
+export function projectBoq(all, doc = null, src = null) {
+  const { list, notes: bare } = countedPanels(all);
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
   const cables = new Map(), titles = new Map(), mcb = new Map(), rcd = new Map(), rcbo = new Map(), mains = new Map(), spd = new Map();
@@ -194,7 +205,7 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of devQty) rows.push({ grp: tOut('Kaynak cihazları'), item: srcOut(k), qty: v, unit: tOut('adet'), note: devs.filter((d) => d.item === k && d.name).map((d) => d.name).join(', ') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
-  const skip = new Set(), extNotes = [], D = doc && diagramFilter(doc, list, devs);
+  const skip = new Set(), extNotes = [], D = doc && diagramFilter(doc, all, devs);
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch (err) { extNotes.push(tOut('Eklenti metraj bölümü alınamadı: {msg}', { msg: err.message })); /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
@@ -213,7 +224,7 @@ export function projectBoq(list, doc = null, src = null) {
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
   const notes = [
-    ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs), ...couplerNotes(cps, net),
+    ...bare(tOut), ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs), ...couplerNotes(cps, net),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
     ...(rcbo.size ? [tOut('Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.')] : []),

@@ -102,7 +102,9 @@ export function icnBadText(pn, res, nf, t, src = '') {
 export const ik3UpperText = (res, t) => (res?.ik3Upper ? t(' (besleme hattının boyu girilmedi: Ik3 üst sınırdır)') : '');
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
 export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
-export const icnWhy = (why, t, res = null) => (why === 'Ik3' && res?.srcMiss ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
+/** Bilinen Ik3 yalnız alt sınır: değeri ve nedeni (computeProject res.srcMiss, res.IkMin) */
+export const ikMinText = (res, t) => t('Ik3 yalnız alt sınır (en az {ik} kA); {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.IkMin / 1000, 2), list: res.srcMiss.map((s) => (s.cpl ? netLoadWhy(s.why, t) : altMissText(s, t))).join('; ') });
+export const icnWhy = (why, t, res = null) => (why === 'Ik3' && res?.IkMin > 0 && res.srcMiss?.some((s) => s.cpl) ? t('Kesme kapasitesi kontrol edilemedi: {list}', { list: ikMinText(res, t) }) : why === 'Ik3' && res?.srcMiss ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
   : res?.zeLack?.S ? t('Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kesiti S (mm²) girilmedi', { pano: res.zeLack.pano })
   : t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor; PANO penceresinde "Ik3 kA" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }) : why === 'net' ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi kontrol edilemedi: Icn girilmedi') : t('Kesme kapasitesi kontrol edilemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Panoyu besleyen ek kaynakla kesmenin neden denetlenemediği (protection.js altUnproven why): eksik alan, pencere ve düğme adıyla; neden bilinmiyorsa '' */
@@ -116,6 +118,11 @@ function altMissText({ name, why }, t) {
     IT: () => t('IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı'),
   }[why?.k]?.();
   return s ? `${head}: ${s}` : '';
+}
+/** En büyük kısa devre akımının neden yalnız alt sınır olduğu (scAnalyze bus.srcMiss: verisi eksik ek kaynak, kapalı modu hesaplanmayan kuplaj) */
+export function srcMissText(miss, t) {
+  const src = miss.filter((s) => !s.cpl);
+  return [...(src.length ? [t('Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır', { list: src.map((s) => `${s.name} (${s.why.list.join(', ')})`).join('; ') })] : []), ...miss.filter((s) => s.cpl).map((s) => netLoadWhy(s.why, t))].join('; ');
 }
 /** Ze neden yok ve nereden girilir (yalnız arayüz; çizim ve raporda kısa metin kalır): besleme kablosu eksikse o kablo, yoksa pano alanı ve kaynak penceresi */
 const zeMissText = (res, t) => (t === tOut ? loopMissText('Ze', t) : res?.zeLack ? t('Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}', { pano: res.zeLack.pano, list: [res.zeLack.L ? 'L (m)' : '', res.zeLack.S ? 'S (mm²)' : ''].filter(Boolean).join(', ') || "S_PE, x'" })
@@ -237,7 +244,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     // nedeni yalnız ek kaynak olan bulguda giderme yolu ağ penceresidir (rules/panel.js)
     const alt0 = by.size === 1 && by.has('SRC') ? res.altMiss?.find((x) => x.why)?.why.k : null;
     if (['data', 'off', 'mode'].includes(alt0)) out.at(-1).alt = alt0;
-    if (icn.ok == null) { add('PNL.ICNUNK', icnWhy(icn.why, t, res)); if (icn.why === 'Ik3' && res.srcMiss) out.at(-1).src = true; }
+    if (icn.ok == null) { add('PNL.ICNUNK', icnWhy(icn.why, t, res)); const cpl = icn.why === 'Ik3' && res.srcMiss?.find((s) => s.cpl); if (cpl) out.at(-1)[cpl.why.k === 'lock' ? 'lock' : 'noMode'] = true; else if (icn.why === 'Ik3' && res.srcMiss) out.at(-1).src = true; }
     if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
   }
   if (!root) return out;

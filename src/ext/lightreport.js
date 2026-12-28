@@ -151,7 +151,7 @@ registerAction('lightreport', (ed, app) => {
     field('name', t('Proje')); field('location', t('Yer')); field('owner', t('Yapı sahibi / işveren')); field('author', t('Hazırlayan')); field('date', t('Tarih')); field('ref', t('Rapor no'));
     g.append(h('label', {}, t('Not (kapak)')), h('textarea', { rows: 2, style: 'width:100%', oninput: (e) => { S.meta.note = e.target.value; } }, S.meta.note || ''));
     const O = S.options;
-    const opt = (k, label) => h('label', { style: 'margin-right:10px' }, h('input', { type: 'checkbox', checked: !!O[k], onchange: (e) => { O[k] = e.target.checked; refresh(); } }), ' ' + label);
+    const opt = (k, label) => h('label', { style: 'margin-right:10px;display:inline-block;white-space:nowrap' }, h('input', { type: 'checkbox', checked: !!O[k], onchange: (e) => { O[k] = e.target.checked; refresh(); } }), ' ' + label);
     const pal = h('select', { onchange: (e) => { O.palette = e.target.value; } }, ...Object.entries(PALETTE_LABELS).map(([k, lbl]) => h('option', { value: k, selected: O.palette === k }, lbl)));
     const opts = h('div', {}, opt('typePages', t('Armatür veri sayfaları')), opt('roomPages', t('Mahal sayfaları')), opt('images', t('Sahte renk görüntüsü')), opt('emergency', t('Acil aydınlatma')),
       opt('energy', t('Enerji')), opt('elreport', t('Elektrik raporuna özet')), h('span', {}, ' ' + tc('renk', 'Palet') + ' '), pal);

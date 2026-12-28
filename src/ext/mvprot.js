@@ -225,6 +225,7 @@ const fmtN = (v, d = 2) => fmtNOut(v, d, getLang());
 /** Projeden alınan akım ve trafo verisi hâlâ geçerli mi */
 const linkOf = (st) => { const H = getHost(); return projectLink(st, H?.project?.(), (H?.modelDoc || H?.doc)?.net); };
 const tS = (tv, out = false) => (tv == null ? '—' : tv === Infinity ? (out ? tOut('açmaz') : t('açmaz')) : (out ? fmtNOut : fmtN)(tv, 3));
+const tSec = (tv, out = false) => (tv == null || tv === Infinity ? tS(tv, out) : `${tS(tv, out)} s`);
 function resultsView(st, coord, onApply) {
   const H = getHost(), { h, fmt } = H;
   const out = [];
@@ -269,7 +270,7 @@ function resultsView(st, coord, onApply) {
     out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, `Trafo ${tr.tr.name}${tr.prot ? t(' — OG koruması: {name}', { name: tr.prot.name }) : ''}`));
     if (tr.error) { out.push(h('div', { class: 'bad', style: 'font-size:12px;color:var(--danger)' }, tr.error)); continue; }
     if (!tr.prot) { out.push(h('div', { class: 'muted', style: 'font-size:12px' }, t('Listede trafonun üstünde {U1} kV koruma cihazı yok — kontroller yapılmadı.', { U1: fmtN(tr.calc.U1, 3) }))); continue; }
-    for (const c of tr.checks) out.push(h('div', { style: 'font-size:12px' }, t('{label}: I = {I} A, t = {t} s → cihaz {tdev} s{stage}  ', { label: c.label, I: fmt(c.I, 1), t: fmtN(c.t, 3), tdev: tS(c.tdev), stage: c.stage ? ` (${c.stage})` : '' }),
+    for (const c of tr.checks) out.push(h('div', { style: 'font-size:12px' }, (c.tdev === Infinity ? t('{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ', { label: c.label, I: fmt(c.I, 1), t: fmtN(c.t, 3), stage: c.stage ? ` (${c.stage})` : '' }) : t('{label}: I = {I} A, t = {t} s → cihaz {tdev} s{stage}  ', { label: c.label, I: fmt(c.I, 1), t: fmtN(c.t, 3), tdev: tS(c.tdev), stage: c.stage ? ` (${c.stage})` : '' })),
       badge(c.status, c.reason)));
   }
   return out;
@@ -568,7 +569,7 @@ registerReportSection((D, ctx = {}) => {
   for (const p of coord.pairs) for (const it of p.sugg?.items || []) D.para(tOut('{name} / {name2}: CTI\'yı sağlayan en küçük {stage} {param} = {value} (şu an {current})', { name: p.up.name, name2: p.down.name, stage: it.stage, param: it.param, value: f(it.value, 3), current: f(it.current, 3) }), 8, { gap: 0.4 });
   for (const t of coord.trafos) for (const c of t.checks) {
     const res = c.status === 'ok' ? tOut('UYGUN') : c.status === 'bad' ? tOut('UYGUN DEĞİL') : tOut('değerlendirilemedi');
-    D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tS(c.tdev, true)} s: ${res}${c.status === 'na' && c.reason ? ` — ${c.reason}` : ''}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });
+    D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tSec(c.tdev, true)}: ${res}${c.status === 'na' && c.reason ? ` — ${c.reason}` : ''}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });
   }
   for (const t of coord.trafos) if (t.calc && !t.prot) D.para(`${t.tr.name}: ${tOut('Listede trafonun üstünde {U1} kV koruma cihazı yok — kontroller yapılmadı.', { U1: f(t.calc.U1, 3) })}`, 8, { color: WARNC, gap: 0.4 });
   // uygunsuzluklar (çiftler, ardından trafo kontrolleri — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)

@@ -11,6 +11,7 @@
 import { arcFlash, suggestTypical, typicalFor, OPEN_AIR, calToJ, levelOf, boundaryForThreshold } from './ieee1584.js';
 import { dguvAssess, dcDoan, defaultDguvSettings, upgradeDguvSettings, DGUV_REV } from './dguv.js';
 import { tripModel } from '../tcc/devices.js';
+import { srcMissText } from '../rules/panel-level.js';
 import { deviceTime } from '../mvprot.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
@@ -190,6 +191,12 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
     }
     const cases = ibfCases(bus, cfg, sc, { useMin: S.useMin !== false });
     if (!cases.length) { issue('ARC.NOSC', 'info', (T) => T('{name}: kısa devre sonucu yok (KISADEVRE) ve elle Ibf girilmedi — hesaplanmadı', { name: bus.name }), bus); continue; }
+    // kuplajın kapalı olduğu mod hesaplanmadı: bu baranın öteki uçtan beslendiği akım ve süre bilinmez, en kötü durum belirlenemez
+    const cpl = num(cfg.Ibf_kA) > 0 ? [] : (bus.sc?.srcMiss || []).filter((s) => s.cpl);
+    if (cpl.length) {
+      ent.unresolved.push({ reason: 'mode', why: (T) => srcMissText(cpl, T) });
+      issue('ARC.MOD', 'unchecked', (T) => T('{name}: {why} — en kötü durum belirlenemez, etiket üretilmez', { name: bus.name, why: srcMissText(cpl, T) }), bus);
+    }
     for (const c of cases) {
       if (c.Ibf_kA == null) {
         // sonsuz kaynak: bara enerjili ama Ibf belirsiz → en kötü durum bilinemez (etiket / LISP değeri engellenir).

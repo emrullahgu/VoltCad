@@ -45,7 +45,7 @@ export function rowDataProblem({ pn, row }) {
 const noRating = (row) => row.I > 0 && !row.InUsed;
 const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), guc: () => t('çizimdeki sembollerin bir bölümünün gücü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
-const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k]);
+const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k] && !(k === 'cos' && row.cos != null && row.cos !== '')); // dolu ama geçersiz cos φ "data" kuralında
 const conflictText = (q) => ({
   mat: () => t('iletken adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
   S: () => t('kesit adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
