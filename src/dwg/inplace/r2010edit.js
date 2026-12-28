@@ -313,7 +313,7 @@ export class InplaceR2010 {
       if (aux) {
         const r = patchAuxHandseed(aux.data, hs.value, this.handseed); this.auxOffset = r.offset;
         // kopya bilinen konumlarda değilse eski değer dosyada kalırdı: bayat $HANDSEED ile yazılmaz
-        if (r.offset < 0) throw new Error(N_('AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz'));
+        if (r.offset < 0) throw new Error(N_('Dosyanın iç yapısı tanınmadığı için yeni nesne eklenemiyor. Dosyanız değişmedi; çizimi DWG R2000 kopyası, DXF ya da .vcad olarak kaydedebilirsiniz.'));
         secs['AcDb:AuxHeader'] = r.data;
       }
     }

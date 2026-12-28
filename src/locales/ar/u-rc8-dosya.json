@@ -1,0 +1,7 @@
+{
+  "Bulunamayan ya da okunamayan resim ve PDF altlıkları içeriksiz basıldı: {list}": "طُبعت الصور وخلفيات PDF المفقودة أو غير القابلة للقراءة بلا محتوى: {list}",
+  "{name}: bulunamayan ya da okunamayan resim ve PDF altlıkları içeriksiz basılır: {list}": "{name}: ستُطبع الصور وخلفيات PDF المفقودة أو غير القابلة للقراءة بلا محتوى: {list}",
+  "VoltCAD projesi (.vcad) başka bir çizimin yayın listesine eklenemez; dosya sağlam. Projeyi açıp kendi sekmesinde yayınlayın ya da DXF / DWG olarak kaydedip o dosyayı ekleyin.": "لا يمكن إضافة مشروع VoltCAD ‏(.vcad) إلى قائمة نشر رسم آخر؛ الملف سليم. افتح المشروع وانشره من علامة تبويبه، أو احفظه بصيغة DXF / DWG وأضف ذلك الملف.",
+  "Dosyanın iç yapısı tanınmadığı için yeni nesne eklenemiyor. Dosyanız değişmedi; çizimi DWG R2000 kopyası, DXF ya da .vcad olarak kaydedebilirsiniz.": "لا يمكن إضافة كائنات جديدة لأن البنية الداخلية للملف غير معروفة. لم يتغير ملفك؛ يمكنك حفظ الرسم كنسخة DWG R2000 أو بصيغة DXF أو ‎.vcad.",
+  "Pano ve hesap verileri ile proje bilgileri (DWGPROPS) DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "لا تُكتب بيانات اللوحات والحسابات ومعلومات المشروع (DWGPROPS) في ملف DXF / DWG؛ تُحفظ على هذا الحاسوب فقط وتعود عند فتح هذا الملف مجددًا. النصوص الظاهرة في جدول العنوان تُكتب في الملف أيضًا عند حفظ الرسم. إذا كنت ستنقل الملف أو تشاركه، فاحفظ الرسم بصيغة ‎.vcad."
+}

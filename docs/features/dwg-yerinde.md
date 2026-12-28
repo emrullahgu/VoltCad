@@ -87,7 +87,7 @@ LibreDWG, R2000'de XDATA uygulama adının sonuna değişken bellek kalıntısı
 karşılaştırılır: kayıt aynıysa (ya da yalnız zincir bağı değişmiş ve fark yalnız bu addaysa) ret nedeni sayılmaz (`report.unstable`).
 
 Eklenen LINE'ın katmanı ve rengi (gerçek renk dahil), değiştirilen LINE'ın uç nokta dışındaki alanları da karşılaştırılır. LibreDWG yüklenemezse ya da
-varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$HANDSEED` kopyası bulunamazsa yazım yapılmaz.
+varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$HANDSEED` kopyası bulunamazsa yazım yapılmaz. VoltCAD'in kendi yazdığı DWG R2000 dosyasında bu bölüm dosyanın sonundadır ve kopya başlıktaki değerin bir fazlasıdır; bu düzen de tanınır.
 
 ## Mimari
 

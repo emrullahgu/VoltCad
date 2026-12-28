@@ -105,7 +105,6 @@
     "other": "将就地保存 {n} 个对象操作"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "图形中存在没有句柄或句柄重复的实体；无法安全地与 DWG 对象匹配",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "未找到 AuxHeader 中的 $HANDSEED 副本；无法添加",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "LibreDWG 无法列出实体；无法进行验证：{msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "已添加的 {h} 不在预期图层上：{got}（预期 {exp}）",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "已添加的 {h} 颜色与预期不符：{got}（预期 {exp}）",

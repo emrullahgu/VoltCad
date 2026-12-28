@@ -105,7 +105,6 @@
     "other": "객체 작업 {n}개가 제자리 저장됩니다"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "도면에 핸들이 없거나 중복된 엔티티가 있어 DWG 객체와 안전하게 대응시킬 수 없음",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "AuxHeader에서 $HANDSEED 사본을 찾을 수 없어 추가할 수 없습니다",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "LibreDWG에서 엔티티 목록을 가져올 수 없어 검증할 수 없습니다: {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "추가된 {h}이(가) 예상 도면층에 없습니다: {got}(예상 {exp})",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "추가된 {h}의 색상이 예상과 다릅니다: {got}(예상 {exp})",

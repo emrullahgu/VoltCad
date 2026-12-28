@@ -92,10 +92,19 @@ function schedule(event, delay = 150) {
   timer = setTimeout(() => { const ev = pending; pending = null; runUpdate(ev); }, delay);
 }
 function runUpdate(event, opts = {}) {
-  const H = getHost();
-  if (!H?.modelDoc) return null;
-  try { return updateAllFields(H.modelDoc, { event, ...opts }); } catch (err) { console.warn('Alan güncellemesi başarısız', err); return null; }
+  const H = getHost(), doc = H?.modelDoc;
+  if (!doc) return null;
+  try {
+    const { project, custom } = fieldEnv.base(), sig = JSON.stringify([project, custom]), was = shownInfo.get(doc);
+    const rep = updateAllFields(doc, { event, ...opts });
+    shownInfo.set(doc, sig);
+    // proje bilgisi değişti ve çizimdeki yazılar da değişti: DXF / DWG'de de dosya artık eskidir (yıldız, kapanışta soru). Açılıştaki güncelleme sayılmaz
+    if (event !== 'open' && was != null && was !== sig && rep.changed && !doc.dirty) { doc.dirty = true; H.tabCore?.titleChanged?.(); }
+    return rep;
+  } catch (err) { console.warn('Alan güncellemesi başarısız', err); return null; }
 }
+/** Çizimin yazılarında görünen proje bilgisi (belge → imza) */
+const shownInfo = new WeakMap();
 
 /** Son işlemde alan kodu geçen yazı var mı (alan yokken her değişiklikte tüm çizimi taramamak için) */
 function lastOpTouchesFields(doc) {

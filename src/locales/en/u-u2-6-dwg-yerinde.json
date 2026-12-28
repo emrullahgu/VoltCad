@@ -106,7 +106,6 @@
     "other": "{n} object operations will be saved in place"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "the drawing has entities without a handle or with duplicate handles; they cannot be matched safely to DWG objects",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "The $HANDSEED copy in AuxHeader was not found; nothing can be added",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "LibreDWG could not list the entities; verification is not possible: {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "Added {h} is not on the expected layer: {got} (expected {exp})",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "Added {h} does not have the expected colour: {got} (expected {exp})",

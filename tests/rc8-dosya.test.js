@@ -1,6 +1,7 @@
 // rc.8 dosya: dosyadan gelen antet yazısının kaynak olarak tutulması, PUBLISH'e eklenen çizimin altlıkları, özgün sürüm DWG, DWGPROPS ve kapanış
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createEnv, openDocument } from './roundtrip/harness.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
@@ -8,8 +9,13 @@ import { writeDwgFromDxf, DWG_DXF_OPTS } from '../src/dwg/pipeline.js';
 import { fieldEnv, updateAllFields, holdersOf, holderText, spacesOf } from '../src/fields.js';
 import { layoutFrame } from '../src/titleblock.js';
 import { registry, setHost, getHost } from '../src/ext-api.js';
+import { snapshotDoc, planInplace } from '../src/dwg/inplace/plan.js';
+import { saveInplace } from '../src/dwg/inplace/save.js';
+import { parseR2000 } from '../src/dwg/inplace/r2000file.js';
+import { canonicalContent } from '../src/dxfident.js';
+import { makePdfUnderlay } from '../src/raster/pdfunder.js';
 
-const env = await createEnv(), P = (x, y) => ({ x, y, z: 0 }), enc = new TextEncoder();
+const env = await createEnv(), { updateFieldsNow } = await import('../src/ext/fields.js'), P = (x, y) => ({ x, y, z: 0 }), enc = new TextEncoder();
 const host = (h) => { const l = registry.inits; registry.inits = []; try { setHost(h); } finally { registry.inits = l; } };
 const META = { project: 'Deneme Konutu', location: 'Ada 1', owner: 'Ali Veli', author: 'Ayşe Demir' };
 const YENI = { project: 'YENİ PROJE', location: 'Yeni yer', owner: 'YENİ SAHİP', author: 'Yeni müellif' };
@@ -107,4 +113,48 @@ test('sayfa numarası (SAYFA): dosyadaki numara, verilen numara geri alınınca 
   const no = () => oku(g).filter((s) => s.includes('PAFTA_NO')); assert.deepEqual(no(), ['PLAN.PAFTA_NO=E-07', 'ŞEMA.PAFTA_NO=02']);
   g.vcRefdes = { sheets: { PLAN: { pageNo: '12' } } }; guncelle(g); assert.equal(no()[0], 'PLAN.PAFTA_NO=12');
   delete g.vcRefdes; guncelle(g); assert.deepEqual(no(), ['PLAN.PAFTA_NO=E-07', 'ŞEMA.PAFTA_NO=02']);
+});
+
+test('"DWG (özgün sürüm)": VoltCAD\'in yazdığı DWG\'ye çizgi eklenir; bütün nesneler yeniden okunup karşılaştırılır, başlıktaki tutamaç sayacı tutarlıdır', async () => {
+  dosya('ornek.vcad', META, { Revizyon: 'B' }); const d = antetli(); guncelle(d);
+  for (const b of ['js', ...(env.hasFork ? ['wasm'] : [])]) {
+    let bytes = (await writeDwgFromDxf(writeDxf2004(d, DWG_DXF_OPTS), { lib: env.lib, backend: b, dwgType: 0, fork: b === 'wasm' ? await env.newFork() : null })).bytes;
+    const oz = bytes.slice();
+    for (let k = 1; k <= 2; k++) {
+      const { doc, db } = openDocument(env, 'a.dwg', bytes), once = [...doc.items.values()].map((i) => canonicalContent(i.e)), pafta = oku(doc), snap = snapshotDoc(doc, { version: db.dwgSource.version, layers: db.layers });
+      doc.addEntities('çiz', [{ type: 'LINE', layer: '0', colorIndex: 256, startPoint: P(k, 0), endPoint: P(100, 100) }]);
+      const plan = planInplace(doc, snap); assert.deepEqual(plan.reasons, [], b);
+      const r = saveInplace(bytes, plan.ops, { lib: env.lib }); assert.ok(r.ok, `${b}: ${r.reason} ${JSON.stringify(r.problems || '')}`); assert.equal(r.report.added, 1);
+      bytes = r.bytes; const g = openDocument(env, 'a.dwg', bytes).doc, now = [...g.items.values()].map((i) => canonicalContent(i.e));
+      assert.equal(now.length, once.length + 1); for (const s of once) assert.ok(now.includes(s), s.slice(0, 200)); assert.deepEqual(oku(g), pafta); assert.equal(g.layouts.length, 2);
+      const p = parseR2000(bytes), aux = p.locators.find((l) => l.nr === 5); assert.equal(p.handseed.value, Math.max(...p.objects.keys()) + 1);
+      if (aux?.size) assert.equal(new DataView(bytes.buffer, bytes.byteOffset).getUint32(aux.at + 79, true), p.handseed.value, b);
+    }
+    // tanınmayan kopya: yazılmaz, anlaşılır neden söylenir
+    const p = parseR2000(oz), aux = p.locators.find((l) => l.nr === 5);
+    if (aux?.size) { const layer = parseInt(openDocument(env, 'a.dwg', oz).db.layers[0].handle, 16); oz[aux.at + 80] ^= 0x40; const r = saveInplace(oz, [{ op: 'add', type: 'LINE', p1: P(0, 0), p2: P(1, 1), layer }], { lib: env.lib }); assert.equal(r.ok, false); assert.match(r.reason, /Dosyanız değişmedi/); assert.doesNotMatch(r.reason, /AuxHeader|HANDSEED/); }
+  }
+});
+
+test('DXF / DWG\'de proje bilgisi antet yazısını değiştirince çizim kaydedilmemiş sayılır; açılış ve etkisiz değişiklik sayılmaz', async () => {
+  const { g } = await gelen('dxf'), eski = getHost(); let n = 0;
+  host({ modelDoc: g, doc: g, app: { message() {} }, tabCore: { titleChanged: () => { n++; } } });
+  try {
+    g.dirty = false; dosya('gelen', YENI); updateFieldsNow('open'); assert.equal(g.dirty, false, 'açılıştaki güncelleme');
+    updateFieldsNow('regen'); assert.equal(g.dirty, false);
+    dosya('gelen', { ...YENI, date: '1.1.2027' }); updateFieldsNow('manual'); assert.equal(g.dirty, false, 'yazıyı değiştirmeyen bilgi');
+    dosya('gelen', { ...YENI, owner: 'Z' }); updateFieldsNow('manual'); assert.equal(g.dirty, true); assert.equal(n, 1);
+    g.dirty = false; updateFieldsNow('regen'); assert.equal(g.dirty, false, 'kayıttan sonra');
+  } finally { host(eski); }
+});
+
+test('yeni pafta: proje adı girilmişse antet başlığı odur ve DWGPROPS değişikliğini izler', () => {
+  assert.match(fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /const title = h\('input', \{ value: panelProject\.meta\?\.project \|\| baseName\(\) \}\)/);
+  dosya('Yeni çizim', { project: 'Benim Proje' }); const d = new CadDocument(); d.layouts = [{ name: 'P1', entities: antet(d, 'P1', base.project, 'Yeni çizim'), viewports: [], min: P(0, 0), max: P(420, 297) }];
+  guncelle(d); assert.ok(oku(d).includes('P1.PROJE=Benim Proje')); dosya('Yeni çizim', { project: 'Başka' }); guncelle(d); assert.ok(oku(d).includes('P1.PROJE=Başka'));
+});
+
+test('PDF altlığının katman durumu yazılan paftalı DXF: pafta sayısı ve sahiplik bozulmaz', () => {
+  const d = antetli(); d.addEntities('x', [makePdfUnderlay({ path: '.\\plan.pdf', key: 'plan - 1', page: 1, wpt: 1191, hpt: 842, x: 0, y: 0, scale: 1, props: { layer: '0', colorIndex: 256 }, lay: ['-Duvar'] })]);
+  const g = openDocument(env, 'a.dxf', enc.encode(writeDxf2004(d, {}))).doc; assert.deepEqual(g.layouts.map((L) => [L.name, L.entities.length]), [['PLAN', 2], ['ŞEMA', 2]]);
 });
