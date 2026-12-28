@@ -882,7 +882,7 @@ export function tinStats(tin) {
     flatPct: area > 0 ? (100 * flat) / area : 0, longN, longPct: area + long > 0 ? (100 * long) / (area + long) : 0, medEdge: L.length ? L[L.length >> 1] : null };
 }
 /** En uzun üçgen kenarı önerisi [m]: ortanca kenarın 5 katı, iki anlamlı basamak */
-export const suggestMaxEdge = (tin) => { const e = tinStats(tin).medEdge; return e > 0 ? +(5 * e).toPrecision(2) : null; };
+export const suggestMaxEdge = (tin, e = tinStats(tin).medEdge) => { return e > 0 ? +(5 * e).toPrecision(2) : null; };
 
 // ---------------- aykırı nokta ----------------
 /**

@@ -146,7 +146,7 @@ function apply(model, list, side) {
 
 const labelOf = (list) => {
   const c = list[0];
-  return c.kind === 'project' ? t('pano cetvelleri, devreler ve pano hesap ayarları') : c.kind === 'vars' ? c.key : c.kind === 'data' ? t(MORE_DATA[c.key] || DXF_LACKS[c.key].label) : c.kind === 'layers' ? t('Katman') : c.kind === 'blocks' ? t('Blok') : c.kind === 'textStyles' ? t('Yazı stili') : t('Çizgi tipi');
+  return c.kind === 'project' ? t('proje kayıtları (pano cetvelleri, hesap, GES ve arazi ayarları)') : c.kind === 'vars' ? c.key : c.kind === 'data' ? t(MORE_DATA[c.key] || DXF_LACKS[c.key].label) : c.kind === 'layers' ? t('Katman') : c.kind === 'blocks' ? t('Blok') : c.kind === 'textStyles' ? t('Yazı stili') : t('Çizgi tipi');
 };
 
 /**

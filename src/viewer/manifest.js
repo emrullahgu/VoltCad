@@ -183,7 +183,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'staleDrawing', // yazdırmadan önce eskiyen sonuç uyarısı (placed.js): kuralları çalıştırır, proje görüntüleyicide yoktur
   'layoutRename', // yayın listesindeki pafta adı (publish.js)
   // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
-  'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',
+  'commands', 'actions', 'tools', 'needsSel', 'emptySel', 'menu', 'toolOptions', 'inits',
 ]);
 
 /** Görüntüleyicide açılabilen dosya türleri (sürükle-bırak ve dosya seçici). */

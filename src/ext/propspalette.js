@@ -117,7 +117,7 @@ function emptyPanel(H, redraw) {
     try { set(v); } catch (err) { H.toast(err.message, true); }
     redraw();
   } }));
-  const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: 'setvar' }); model.dirty = true; };
+  const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: k === 'INSUNITS' ? 'units' : 'setvar' }); model.dirty = true; };
   const general = [
     ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { pickCurrent(ed, 'currentColor', v); }),
     ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Dondurulmuş katman geçerli yapılamaz.')); pickCurrent(ed, 'currentLayer', v); H.renderLayers?.(); }),

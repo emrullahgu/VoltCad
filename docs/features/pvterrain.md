@@ -97,7 +97,7 @@ Arazi arkaya doğru yükseldiği için sıralar düz zemindekinden sık durabili
 9. "Ayak üst boyu en çok" değerini 1,7 yapın. Sonuç "UYGUN DEĞİL — 18 masa uygun, 6 uygun değil, 6 kontrol edilemedi" olur: altı masanın arka ayağı sınırı aşar, altı masanınki sınıra kot belirsizliğinden (0,03 m) yakındır. Bir sınır ancak bu payla birlikte sağlanıyorsa "uygun" yazılır.
 10. Değeri yeniden 3,5 yapıp **Çizime yerleştir** düğmesine basın. 3B görünümde (`3DORBIT`) masalar arazi kotunda durur; parsel çizgisinin kotu olmadığından o altta, 0 kotunda görünür. `Ctrl+Z` yerleşimi tek adımda geri alır.
 11. Bir noktayı taşıyın ya da kotunu değiştirin: `GESYERLES`, metraj ve hesap raporu yerleşimin eskidiğini yazar. Yeniden yerleştirince uyarı kalkar.
-12. Yıllık verim için önce `IKLIMVERISI` ile iklim verisi yükleyin, sonra `GESVERIM` penceresinde Düzlem alanını "GES yerleşiminden" yapın, sıra gölgesini açıp yerleşimden alın ve **Hesapla** düğmesine basın.
+12. Yıllık verim için önce `IKLIMVERISI` ile iklim verisi yükleyin, sonra `GESVERIM` penceresinde **Kaynak** alanında "GES yerleşimi (eğim, azimut)" seçeneğini seçin, sıra gölgesini açıp yerleşimden alın ve **Hesapla** düğmesine basın.
 
 ## Arazi yüzeyi (GESARAZI)
 
@@ -115,7 +115,7 @@ Arazi arkaya doğru yükseldiği için sıralar düz zemindekinden sık durabili
 | Durum | Anlamı |
 |---|---|
 | ARAZİ HAZIR | Yüzey kullanılabilir |
-| ONAY BEKLİYOR | Eksik girdi ya da verilmemiş karar var. Yerleşim taslak olarak yapılabilir; bütün masalar "kontrol edilemedi" olur |
+| ONAY BEKLİYOR | Eksik girdi ya da verilmemiş karar var. Yerleşim taslak olarak yapılabilir; hiçbir masa "uygun" yazılmaz: sınırı aşan "uygun değil", ötekiler "kontrol edilemedi" olur |
 | KULLANILAMAZ | Yüzey kurulamadı. Yerleşim yapılmaz, düz zemin hesabına da geçilmez |
 
 **Düz üçgen.** Üç köşesi aynı eğride olan üçgenin eğimi %0 görünür, ama bu ölçüm değildir. Ayağı böyle bir üçgene gelen masanın eğimi, kotu ve ayak boyu "kontrol edilemedi" yazılır. Çare: araya nokta ya da kırık hat (sırt, dere) eklemek. Verinin kenarında, neredeyse aynı doğrudaki noktalar arasında kalan ince üçgenlerin eğimi de ölçüm sayılmaz: eğim özetine ve aykırı nokta aramasına girmez, ağda gri çizilir.
@@ -146,15 +146,15 @@ Bir yüzeyi birden çok yerleşim kullanabilir. Yüzeyin adını değiştirmek s
 | Ayak boyu | her ayak, en az ve en çok; kot belirsizliği payıyla |
 | Alt kenar açıklığı | masanın altındaki en yüksek zemin |
 | Basamak ve kırılma | yan yana iki masa arasında; sınırı boşsa tek duran masa da kontrol edilemedi olur; istenirse kapatılır ve raporda denetimin yapılmadığı yazılır |
-| Arazi yüzeyi | onay bekliyorsa bütün masalar kontrol edilemedi |
+| Arazi yüzeyi | onay bekliyorsa hiçbir masa uygun yazılmaz; sınırı aşmayanlar kontrol edilemedi olur |
 
-Bir masanın tek denetimi bile sağlanmıyorsa masa **uygun değil**, bilinmeyeni varsa **kontrol edilemedi**, hepsi sağlanıyorsa **uygun** olur. Çizimde uygun olmayan masanın çerçevesi kırmızı, kontrol edilemeyeninki turuncudur. Modüllerin rengi sonucu değil, bağlı oldukları eviriciyi gösterir. Nedenin yanındaki "Çizimde göster" o masaları seçer.
+Bir masanın tek denetimi bile sağlanmıyorsa masa **uygun değil**, bilinmeyeni varsa **kontrol edilemedi**, hepsi sağlanıyorsa **uygun** olur. Çizimde uygun olmayan masanın çerçevesi ve modülleri kırmızı, kontrol edilemeyenin çerçevesi turuncudur. Öteki modüllerin rengi bağlı oldukları eviriciyi gösterir; kırmızı ve turuncu evirici rengi olarak kullanılmaz. Nedenin yanındaki "Çizimde göster" o masaları seçer.
 
 **Boş bırakılan yerler.** Altında arazi verisi olmayan yere masa konmaz; yer `FV-MASA-ARAZIYOK` katmanında çizilir, sayılır ve genel sonuç "kontrol edilemedi" olur. Yüzey verinin dışına uzatılmaz. "Uygun olmayan masaları yerleştirme" açıksa o yerler de boş bırakılıp `FV-MASA-BOS` katmanında gösterilir.
 
 **Sıra adımı.** Gölgesiz ölçüt, seçilen saatlerde öndeki bütün sıraların gerçek kotlarıyla aranır. Arkaya doğru alçalan dik yamaçta gölgesiz konum bulunmayabilir; bu yazılır. "Sıra adımı en çok" girilirse o adımda gölgede kalan masa yerleri boş bırakılır. GCR ve elle adımda gölge alan masa sayısı bilgi olarak verilir: öndeki masadan, yandaki masadan, yakın araziden.
 
-**Kablo.** Hatlar arazi yüzeyini izler. Hattın bir bölümü arazi verisi dışındaysa o bölüm planda ölçülür; en uzun hat bilinmez ve `GESDC` gerilim düşümünü "kontrol edilemedi" yazar; `GESVERIM` kaybı GESDC'den alıyorsa sonuç EKSİK VERİ olur. Yerleştirmeden sonra arazi, sınır ya da tasarım değiştiyse eski hat boyları da kullanılmaz: `GESYERLES` ile yeniden yerleştirin.
+**Kablo.** Hatlar arazi yüzeyini izler. Hattın bir bölümü arazi verisi dışındaysa o bölüm planda ölçülür; en uzun hat bilinmez ve `GESDC` gerilim düşümünü "kontrol edilemedi" yazar; arazi yüzeyi onay beklerken de böyledir; `GESVERIM` kaybı GESDC'den alıyorsa sonuç EKSİK VERİ olur. Yerleştirmeden sonra arazi, sınır ya da tasarım değiştiyse eski hat boyları da kullanılmaz: `GESYERLES` ile yeniden yerleştirin.
 
 **Metraj.** "Ayak boyu sınıfı" doluysa dikmeler boy sınıfına göre sayılır. "Çakma derinliği" boşsa yalnız üst boy yazılır ve bu belirtilir.
 

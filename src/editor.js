@@ -886,7 +886,7 @@ export class Editor {
     SEL.preparePickset(this, name, wantsSel, this._selDone); // Ü3.1: PICKFIRST
     const pre = name === 'stretch' ? SEL.stretchPickset(this) : null; // ESNET: kesişen pencereler ve ön seçim (Ü3.1, Ü3.2)
     if (name === 'stretch' && !pre) SEL.clearSelection(this);
-    if (wantsSel && this.sel.size === 0) {
+    if (wantsSel && this.sel.size === 0 && !(this._selDone && EXT.emptySel.has(name))) {
       this.pendingCommand = name;
       if (name === 'stretch') app.message(t('Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.'));
       SO.begin(this); // Ü3.2
@@ -1149,7 +1149,7 @@ export class Editor {
     if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { softRequest(this.r); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); softRequest(this.r); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
-      if (this.sel.size) {
+      if (this.sel.size || EXT.emptySel.has(c)) {
         this._selDone = true;
         try { this.run(c); } finally { this._selDone = false; }
         if (this.tool || this.pendingCommand || this.lispSelect) return;

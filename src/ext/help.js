@@ -122,6 +122,15 @@ registerInit((H) => {
 .vc-help-body ol { margin: 4px 0; padding-inline-start: 22px; }
 .vc-help-active { border: 1px solid var(--accent); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
 .vc-help-active p { margin: 4px 0 8px; }
+.vc-page { text-align: start; overflow-wrap: anywhere; }
+.vc-page h2 { font-size: 16px; }
+.vc-page h3 { font-size: 14px; margin: 16px 0 6px; }
+.vc-page h4 { font-size: 13px; margin: 12px 0 4px; }
+.vc-page pre { background: #8882; padding: 8px 10px; border-radius: 6px; overflow: auto; font-size: 12px; }
+.vc-page th, .vc-page td { vertical-align: top; text-align: start; padding: 3px 6px; border: 1px solid var(--line); }
+.vc-page li { margin: 4px 0; }
+.vc-hit { background: #ffd54a55; }
+.vc-hit-on { outline: 2px solid var(--accent); }
 .vc-help-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }`;
   document.head?.append(s);
 });

@@ -607,7 +607,7 @@ export function monitorState() {
 }
 function saveMonitor() { try { storage()?.setItem(MONITOR_KEY, JSON.stringify({ list: monitorState().list })); } catch { /* yok say */ } }
 function monitorNotify(ev) {
-  if (!getSysvar('VCSYSMON', 1) || ev.source === 'monitor') return;
+  if (!getSysvar('VCSYSMON', 1) || ev.source === 'monitor' || ev.source === 'units') return; // units: birimi kullanıcı kendi penceresinde seçti, geri aldırılmaz
   const w = monitorState().list.find((x) => x.name === ev.name);
   if (!w || w.value == null) return;
   const e = SYSVARS.entry(ev.name);
