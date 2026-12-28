@@ -1,5 +1,5 @@
 {
-  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "на чертеже нет трассы, L = {L} m — длина удалённой трассы: постройте её заново командой DEVRE или введите L вручную",
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "на чертеже нет трассы, L = {L} м — длина удалённой трассы: постройте её заново командой DEVRE или введите L вручную",
   "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "Таблица не соответствует чертежу, общий результат не удалось проверить. Исправьте трассы этих цепей:",
   "Güzergâhı DEVRE ile yeniden çizin": "Постройте трассу заново командой DEVRE",
   "METRAJ tablosu": "Таблица METRAJ",
