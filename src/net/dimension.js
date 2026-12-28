@@ -803,6 +803,13 @@ export function dimensionProject(project, opts = {}) {
 function noSourceData(B) { return !!(B?.noSource || B?.mvOnly); }
 /** Baradaki en büyük kısa devre akımı: ağ hesabı (kaynak verisi varsa) ile pano değerinin büyüğü */
 const ikMaxOf = (B, r) => Math.max((noSourceData(B) ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
+/** Akımı hesaplanamayan ek kaynak varken baranın akımı yalnız alt sınırdır: ona kadar "tam" olan çift Ik bilinmiyormuş gibi yeniden değerlendirilir, nedeni yazılır */
+function pairAt(up, down, upSel, downSel, Ikmax, Un, miss) {
+  const at = (Ik) => sameVerdict(evaluatePair(up, down, { Ikmax: Ik, Un }), upSel, downSel, Ik), v = at(Ikmax);
+  if (v.level !== 'tam' || !miss?.length) return v;
+  const q = at(null), key = N_('Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır'), list = miss.map((s) => `${s.name} (${s.why.list.join(', ')})`).join('; ');
+  return q.level === 'tam' ? q : { ...q, text: `${q.text} — ${t(key, { list })}`, textOut: `${q.textOut} — ${tOut(key, { list })}` };
+}
 /** Pano cetvelinin yargısı (selectivity.js) daha temkinliyse o yazılır: aynı çift her pencerede aynı sonucu verir */
 const OUT = { out: true }; // cihaz etiketi belge dilinde
 const SEL_RANK = { yok: 0, 'kısmi?': 1, kısmi: 1, tam: 2 };
@@ -828,8 +835,8 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       const down = selDeviceOf({ ...row, In: dr?.In ?? row.InUsed }, { catalog: opts.catalog, In: dr?.In ?? row.InUsed });
       if (!down) continue;
       let e;
-      try { e = evaluatePair(upDev, down, { Ikmax, Un: +p.U || null }); } catch { continue; }
-      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...sameVerdict(e, upSel, rowSelDevice({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }, 'B', opts.catalog), Ikmax) });
+      try { e = pairAt(upDev, down, upSel, rowSelDevice({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }, 'B', opts.catalog), Ikmax, +p.U || null, B?.srcMiss); } catch { continue; }
+      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...e });
     }
     // tali pano ana şalteri ↔ üst panodaki çıkış
     const par = p.parent && byName.get(p.parent);
@@ -841,7 +848,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
         const downSel = mainSelDevice(p, r.main, opts.catalog), down = tccFromLegacy(downSel);
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = ikMaxOf(Bp, r);
-        try { const e = evaluatePair(up, down, { Ikmax: Ikc, Un: +p.U || null }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...sameVerdict(e, rowSelDevice(fr, 'C', opts.catalog), downSel, Ikc) }); } catch { /* yok say */ }
+        try { const e = pairAt(up, down, rowSelDevice(fr, 'C', opts.catalog), downSel, Ikc, +p.U || null, Bp?.srcMiss); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...e }); } catch { /* yok say */ }
       }
     }
   }

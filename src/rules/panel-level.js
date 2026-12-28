@@ -141,6 +141,7 @@ const netLoadWhy = ({ k, list = [] }, t) => ({
   load: () => t('yükü eksik devreler: {list}', { list: list.join(', ') }),
   share: () => t('paralel çalışmada akım paylaşımı için eksik veri: {list}', { list: list.join(', ') }),
   mode: () => t('kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde "{button}" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin', { list: list.join(', '), button: t('Önerilen modları ekle') }),
+  lock: () => t('kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin', { list: list.map((s) => modeName(s, t)).join('; ') }),
   off: () => t('kuplajın kapalı olduğu "{mode}" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun "{box}" kutusunu işaretleyin', { mode: list.map((s) => modeName(s, t)).join(', '), box: t(' hesaba kat').trim() }),
 }[k] || (() => t('yük akışı çözülemedi')))();
 export const netUnkText = (unk, t) => t('İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}', { list: (unk || []).map((u) => netLoadWhy(u, t)).join('; ') });
@@ -228,6 +229,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     else if (res.netLoad?.unk.length) {
       add('PNL.LOADUNK', netUnkText(res.netLoad.unk, t));
       if (res.netLoad.unk.some((u) => u.k === 'mode' || u.k === 'off')) out.at(-1).noMode = true;
+      else if (res.netLoad.unk.some((u) => u.k === 'lock')) out.at(-1).lock = true;
     }
     const by = new Map();
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);

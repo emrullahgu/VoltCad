@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "an operating mode that changes the state of a locked switch was not used in the calculation ({list}): correct the mode in the ISLETMEMODU window or the lock in the AGMODELI window",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "Correct the operating mode or the lock of the switch",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "Records that also concern another panel were not changed; to take them, tick the panel in brackets as well: {list}"
+}

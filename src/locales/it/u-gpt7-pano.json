@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "una modalità di esercizio che cambia lo stato di un interruttore bloccato non è stata inclusa nel calcolo ({list}): correggere la modalità nella finestra ISLETMEMODU o il blocco nella finestra AGMODELI",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "Correggere la modalità di esercizio o il blocco dell’interruttore",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "I record che riguardano anche un altro quadro non sono stati modificati; per prenderli, selezionare anche il quadro tra parentesi: {list}"
+}
