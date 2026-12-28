@@ -32,3 +32,12 @@ test('STRING: açılırken kataloğa örnek kayıt yazılması çizimi değişti
     W.project.ext.pvstrings.designs[0].name = 'Çatı'; W.H.saveProject(); assert.equal(W.doc.dirty, true);
   } finally { EXT.fileTabs = null; }
 });
+
+test('paftada AUDIT ve temizlik, açık dosyanın adını söyler', async () => {
+  const { drawingName } = await import('../src/ext-api.js'), m = new CadDocument();
+  m.layouts = [{ name: 'A3-1', entities: [], viewports: [], min: { x: 0, y: 0 }, max: { x: 420, y: 297 } }];
+  setHost({ app: { fileName: 'g3t.vcad' }, modelDoc: m, doc: m, toast() {} });
+  const p = m.paperDoc(m.layouts[0]); p.name = 'Yeni çizim.dxf';
+  assert.equal(drawingName(p), 'g3t.vcad'); assert.equal(drawingName(m), 'g3t.vcad');
+  const baska = new CadDocument(); baska.name = 'b.dxf'; assert.equal(drawingName(baska), 'b.dxf');
+});

@@ -1,0 +1,6 @@
+{
+  "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "Der Name \"{name}\" wurde durch eine Aktion in einer anderen Registerkarte geändert; diese Umbenennung wurde übersprungen.",
+  "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "Die Umbenennung kann nicht rückgängig gemacht werden: Der Name \"{name}\" wurde durch eine Aktion in einer anderen Registerkarte geändert. Zuerst dort rückgängig machen; zum Überspringen erneut U eingeben.",
+  "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "Die Anwendungsdaten (XDATA) von {n} Objekt(en) wurden vermischt oder nicht geschrieben; das Programm, das sie geschrieben hat, findet sie möglicherweise nicht: {list}",
+  "Nesnelerin uygulama verisi (XDATA) denetlenemedi": "Die Anwendungsdaten (XDATA) der Objekte konnten nicht geprüft werden"
+}

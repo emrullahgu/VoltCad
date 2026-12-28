@@ -238,6 +238,8 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   }
   if (!saved) return true; // vazgeçildi
   if (D && !isDwgPath(saved)) throw new Error(t('dosya adı .dwg ile bitmeli: {path}', { path: saved }));
+  let far = []; // başka klasöre yazıldı: yerinde yazıcı göreli referans yollarını değiştirmez, söylenir
+  if (D && saved !== path) { const { copyPaths } = await import('../copypaths.js'), m = copyPaths(doc, saved, app.filePath); far = [...[...m.xrefs.keys()].map((k) => [...doc.blocks].find(([n]) => n.toUpperCase() === k)?.[1]._xref.path), ...m.files.keys()]; }
   if (doc._dwgSrc !== src) return true; // yazılan dosya önceki çizimindir; yeni açılan çizimin durumuna dokunulmaz
   if (D) { app.filePath = saved; app.fileName = baseName(saved); app.dwgSaved = { path: saved, savePath: app.savePath || null }; } // Farklı kaydet AutoCAD'deki gibi belgeyi yeni dosyaya taşır; dwgSaved: kilit / izleme DWG'yi izlesin (checkout.js docPathOf)
   // yeni varlıklara DWG tutamaçları; sonraki kayıt bu dosyaya göre planlanır
@@ -253,6 +255,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   const c = plan.counts;
   const sum = extData(KEY, {}); sum.last = { date: new Date().toISOString(), ok: true, version: st.version, modify: c.modify, add: c.add, delete: c.delete, bytes: bytes.length };
   H.toast(t('DWG ({label}) özgün sürümle kaydedildi: {mod} değişti, {add} eklendi, {del} silindi; diğer nesneler bayt bayt korundu. {note}', { label: st.label, mod: c.modify, add: c.add, del: c.delete, note: INPLACE_VALIDATION_NOTE }));
+  if (far.length) H.toast(t('DWG kaydedildi ama göreli dosya yolları yeni klasöre göre güncellenemedi ({msg}); dış referans ve resimler bu kopyada bulunamayabilir.', { msg: far.slice(0, 5).join(', ') + (far.length > 5 ? ' …' : '') }), true);
   if (edited) H.toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
   return true;
 }

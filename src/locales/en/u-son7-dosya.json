@@ -1,0 +1,6 @@
+{
+  "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "The name \"{name}\" was changed by an action in another tab; this rename was skipped.",
+  "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "The rename cannot be undone: the name \"{name}\" was changed by an action in another tab. Undo there first, or enter U again to skip this step.",
+  "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "The application data (XDATA) of {n} object(s) was merged or not written; the program that wrote it may not find it: {list}",
+  "Nesnelerin uygulama verisi (XDATA) denetlenemedi": "The application data (XDATA) of the objects could not be checked"
+}

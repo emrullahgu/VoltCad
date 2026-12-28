@@ -373,3 +373,12 @@ test('DXF olarak kaydedilmiş çizim DWG yazılınca o klasöre bağlı kalmaz: 
   assert.equal((await sv.resolveTyped('A_rev.dxf', 'dxf2004')).path, 'D:/rev/A_rev.dxf');
   assert.equal(sv.target().kind, 'ask');
 });
+
+test('özgün sürümle başka klasöre kayıt: göreli dış referans yolu değişmediyse söylenir; aynı klasörde söylenmez', async () => {
+  for (const [to, n] of [['C:/k/b.dwg', 1], ['C:/x/b.dwg', 0]]) {
+    const A = await app0(R2018, { pick: to }), bitti = registry.dwgSameRest(A.doc);
+    A.doc.blocks.set('ref', { name: 'ref', basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: '.\\ref.dxf', pathType: 'relative', found: 'C:\\x\\ref.dxf', file: 'ref.dxf', status: 'loaded' } }); bitti();
+    assert.equal(await A.ui.saveBackDwg({ saveAs: true }), true);
+    assert.equal(A.saves.length, 1, JSON.stringify(A.toasts)); assert.equal(A.toasts.filter(([m, err]) => err && /güncellenemedi \(\.\\ref\.dxf\)/.test(m)).length, n, JSON.stringify(A.toasts));
+  }
+});
