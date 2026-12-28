@@ -28,6 +28,8 @@ const isFn = (n) => !!n && (n.type === 'ArrowFunctionExpression' || n.type === '
 /** env: ad → {fn} (yerel işlev) ya da {nul: true} (varsayılanı null olan parametre) */
 const nully = (n, env = new Map()) => !!n && ((n.type === 'Literal' && n.value === null && !n.regex) || (n.type === 'Identifier' && (n.name === 'undefined' || !!env.get(n.name)?.nul))
   || (n.type === 'ConditionalExpression' && (nully(n.consequent, env) || nully(n.alternate, env))) || (n.type === 'LogicalExpression' && (n.operator === '&&' || nully(n.right, env)))
+  // kutu?.dugum: kutu yoksa undefined, pencerede "undefined" yazar (rc.9 PARSELOKU)
+  || (n.type === 'ChainExpression' && n.expression.type === 'MemberExpression')
   || (n.type === 'SpreadElement' && (n.argument.type === 'ArrayExpression' ? n.argument.elements.some((x) => nully(x, env)) : mapNull(n.argument, env)))
   // (() => { …; return koşul ? öğe : null; })() ve null dönebilen yerel işlevin çağrısı
   || (n.type === 'CallExpression' && (isFn(n.callee) ? fnNull(n.callee, env) : n.callee.type === 'Identifier' && isFn(env.get(n.callee.name)?.fn) && calledNull(env.get(n.callee.name), env))));
@@ -78,6 +80,7 @@ test('DOM ekleme çağrılarına null verilmez', () => {
   assert.equal(nullAppends("function dlg({ extra = null }) { f.append(extra); }").length, 1);
   assert.equal(nullAppends("const row = (x) => { if (!x) return null; return h('p'); }; f.append(row(1), h('div', {}, row(2)));").length, 1);
   assert.deepEqual(nullAppends("const row = (x) => x.map((y) => { if (!y) return null; return y; }); function d({ extra = null, z = '' }) { f.append(row(1), extra || '', z); } f.append((() => h('p'))());"), []);
+  assert.equal(nullAppends("f.replaceChildren(a?.node); f.append(b?.c.d, a?.node || '', h('p', {}, a?.node));").length, 2);
   const bad = [];
   const dir = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) dir(p); else if (/\.m?js$/.test(e.name)) for (const x of nullAppends(fs.readFileSync(p, 'utf8'))) bad.push(`${path.relative(SRC, p).replaceAll('\\', '/')}:${x}`); } };
   dir(SRC);

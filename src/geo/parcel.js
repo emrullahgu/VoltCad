@@ -9,7 +9,7 @@
 //     boylam-enlem doğrusu (RFC 7946 §3.1.1). Çizgi integrali 3 noktalı Gauss-Legendre.
 //   Elipsoit uzunluğu: ∫ ds / k (k: izdüşümün nokta ölçeği); coğrafi sistemde kenarın ortasından geçen yerel TM ile.
 import { t } from '../i18n.js';
-import { crsOf, projectionOf, transverseMercator, curvature, toGeodetic } from './crs.js';
+import { crsOf, projectionOf, transverseMercator, toGeodetic, PROBE } from './crs.js';
 import { transformPoints } from './datum.js';
 import { ringsNested, signedArea } from './common.js';
 
@@ -17,9 +17,35 @@ const D = Math.PI / 180;
 const GAUSS = [[0.5 - Math.sqrt(0.15), 5 / 18], [0.5, 8 / 18], [0.5 + Math.sqrt(0.15), 5 / 18]];
 
 /** Ekvatordan φ enlemine kadar, 1 radyan boylam genişliğindeki elipsoit alanı (m²) */
-function zoneArea(el, latRad) {
-  const s = Math.sin(latRad), e = el.e;
+function zoneArea(el, latRad) { return zoneAreaSin(el, Math.sin(latRad)); }
+function zoneAreaSin(el, s) {
+  const e = el.e;
   return el.b * el.b / 2 * (s / (1 - el.e2 * s * s) + Math.atanh(e * s) / e);
+}
+
+const { SIN, INV_SCALE, LX, LY } = PROBE, at = new Float64Array(4);
+/**
+ * TM halkasının elipsoit alanı (işaretli) ve istenirse kenar uzunlukları (lengths: Float64Array). İki integral aynı noktalardan
+ * geçer: her nokta bir kez hesaplanır, köşe başına nesne üretilmez (100 000 köşeli parsel).
+ */
+function tmRing(s, p, lengths = null) {
+  const el = s.ellipsoid, tm = projectionOf(s), n = p.length;
+  tm.probe(p[0][0], p[0][1], at);
+  const S0 = zoneAreaSin(el, at[SIN]);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const a = p[i], b = p[i + 1 < n ? i + 1 : 0], ax = a[0], ay = a[1], dx = b[0] - ax, dy = b[1] - ay;
+    const L = Math.hypot(dx, dy), parts = Math.min(1000, Math.max(1, Math.ceil(L / 10000)));
+    let len = 0;
+    for (let k = 0; k < parts; k++) for (let j = 0; j < 3; j++) {
+      const u = (k + GAUSS[j][0]) / parts, w = GAUSS[j][1] / parts;
+      tm.probe(ax + u * dx, ay + u * dy, at);
+      len += w * at[INV_SCALE];
+      sum += (zoneAreaSin(el, at[SIN]) - S0) * (dx * at[LX] + dy * at[LY]) * w;
+    }
+    if (lengths) lengths[i] = L === 0 ? 0 : L * len;
+  }
+  return n < 3 ? NaN : -sum;
 }
 
 /**
@@ -29,27 +55,25 @@ function zoneArea(el, latRad) {
 export function ellipsoidRingArea(crs, p) {
   const s = crsOf(crs);
   if (!s || p.length < 3) return NaN;
-  const el = s.ellipsoid, tm = s.kind === 'tm' ? projectionOf(s) : null;
+  if (s.kind === 'tm') return tmRing(s, p);
+  const el = s.ellipsoid;
   const pts = s.kind === 'webmercator' ? p.map((q) => toGeodetic(s, q[0], q[1]).reverse()) : p;
-  if (!tm && !pts.every((q) => Number.isFinite(toGeodetic(s.datum, q[0], q[1])[0]))) return NaN; // derece olamayacak değer
-  const first = toGeodetic(tm ? s : s.datum, pts[0][0], pts[0][1]), S0 = zoneArea(el, first[0] * D);
+  if (!pts.every((q) => Number.isFinite(toGeodetic(s.datum, q[0], q[1])[0]))) return NaN; // derece olamayacak değer
+  const first = toGeodetic(s.datum, pts[0][0], pts[0][1]), S0 = zoneArea(el, first[0] * D);
   let sum = 0;
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1];
-    if (!tm && Math.abs(dx) > 180) return NaN; // ±180° boylamını kesen kenar desteklenmez
-    const parts = Math.min(1000, Math.max(1, Math.ceil(Math.hypot(dx, dy) / (tm ? 10000 : 0.1))));
+    if (Math.abs(dx) > 180) return NaN; // ±180° boylamını kesen kenar desteklenmez
+    const parts = Math.min(1000, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.1)));
     for (let k = 0; k < parts; k++) for (const [g, w] of GAUSS) {
-      const u = (k + g) / parts, x = a[0] + u * dx, y = a[1] + u * dy;
-      if (!tm) { sum += (zoneArea(el, y * D) - S0) * dx * D * w / parts; continue; }
-      const [lat, lon] = tm.inverse(x, y), { convergence, scale } = tm.factors(lat, lon), c = convergence * D;
-      // grid vektörü (dx, dy) → coğrafi doğu bileşeni; dλ = doğu / (k N cosφ)
-      const dlon = (dx * Math.cos(c) + dy * Math.sin(c)) / (scale * curvature(el, lat).N * Math.cos(lat * D));
-      sum += (zoneArea(el, lat * D) - S0) * dlon * w / parts;
+      const y = a[1] + (k + g) / parts * dy;
+      sum += (zoneArea(el, y * D) - S0) * dx * D * w / parts;
     }
   }
   return -sum;
 }
 
+const localTm = new Map(); // elipsoit → orta meridyeni 0 olan TM
 /** İki köşe arasının elipsoit uzunluğu (m); crs bilinmiyorsa NaN */
 export function ellipsoidLength(crs, a, b) {
   const s = crsOf(crs);
@@ -58,15 +82,18 @@ export function ellipsoidLength(crs, a, b) {
   if (s.kind !== 'tm') { // yerel TM: ölçek kenar boyunca 1'e çok yakın
     const g = toGeodetic(s, a[0], a[1]), h = toGeodetic(s, b[0], b[1]);
     if (Math.abs(g[1] - h[1]) > 60) return NaN;
-    P = transverseMercator(s.ellipsoid, { cm: (g[1] + h[1]) / 2 });
-    p = P.forward(g[0], g[1]); q = P.forward(h[0], h[1]);
+    P = localTm.get(s.ellipsoid);
+    if (!P) localTm.set(s.ellipsoid, P = transverseMercator(s.ellipsoid, { cm: 0 }));
+    const half = (h[1] - g[1]) / 2; // orta meridyen kenarın ortasındadır
+    p = P.forward(g[0], -half); q = P.forward(h[0], half);
   }
   const dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), parts = Math.min(1000, Math.max(1, Math.ceil(L / 10000)));
   if (L === 0) return 0;
   let sum = 0;
   for (let k = 0; k < parts; k++) for (const [g, w] of GAUSS) {
-    const u = (k + g) / parts, [lat, lon] = P.inverse(p[0] + u * dx, p[1] + u * dy);
-    sum += w / parts / P.factors(lat, lon).scale;
+    const u = (k + g) / parts;
+    P.probe(p[0] + u * dx, p[1] + u * dy, at);
+    sum += w / parts * at[INV_SCALE];
   }
   return L * sum;
 }
@@ -79,7 +106,7 @@ export function ellipsoidLength(crs, a, b) {
  *   planeCrs: düzlem ölçülerinin istendiği TM sistemi (coğrafi veride zorunlu); datum değişiyorsa shift gerekir
  * @returns {{units: 'm'|null, planeCrs, planeArea, planePerimeter, ellipsoidArea, ellipsoidPerimeter,
  *   sides: {ring, from, to, plane, ellipsoid}[], notes: string[]}}  ring / from / to: 1'den; alanlarda delikler düşülür.
- *   Dış sınırın dışında kalan delikte ve aynı türden iç içe halkalarda alan belirsizdir: iki alan da null
+ *   sides ilk okunduğunda kurulur. Dış sınırın dışında kalan delikte ve aynı türden iç içe halkalarda alan belirsizdir: iki alan da null
  */
 export function measureParcel(feature, { crs = null, planeCrs = null, shift = null } = {}) {
   const s = crsOf(crs), notes = [], rings = feature.rings || [];
@@ -94,22 +121,29 @@ export function measureParcel(feature, { crs = null, planeCrs = null, shift = nu
       else { plane = r.map((q) => q.points); for (const q of r) for (const n of q.notes) if (!notes.includes(n)) notes.push(n); }
     }
   }
-  const nested = ringsNested(rings), sides = [], val = (v) => (Number.isFinite(v) ? v : null);
+  const nested = ringsNested(rings), lengths = [], val = (v) => (Number.isFinite(v) ? v : null);
   let pa = 0, pp = 0, ea = 0, ep = 0;
   rings.forEach((r, k) => {
     const sg = r.hole ? -1 : 1, p = r.points;
     if (plane) pa += sg * Math.abs(signedArea(plane[k]));
-    ea += s ? sg * Math.abs(ellipsoidRingArea(s, p)) : NaN;
-    for (let i = 0; i < p.length; i++) {
-      const j = (i + 1) % p.length;
-      const pl = plane ? Math.hypot(plane[k][j][0] - plane[k][i][0], plane[k][j][1] - plane[k][i][1]) : NaN, e = ellipsoidLength(s, p[i], p[j]);
-      pp += pl; ep += e;
-      sides.push({ ring: k + 1, from: i + 1, to: j + 1, plane: val(pl), ellipsoid: val(e) });
+    const n = p.length, q = plane?.[k], pl = new Float64Array(n).fill(NaN), el = new Float64Array(n).fill(NaN), tm = s?.kind === 'tm' && n > 0;
+    ea += s ? sg * Math.abs(tm ? tmRing(s, p, el) : ellipsoidRingArea(s, p)) : NaN;
+    for (let i = 0; i < n; i++) {
+      const j = i + 1 < n ? i + 1 : 0;
+      if (q) pl[i] = Math.hypot(q[j][0] - q[i][0], q[j][1] - q[i][1]);
+      if (s && !tm) el[i] = ellipsoidLength(s, p[i], p[j]);
+      pp += pl[i]; ep += el[i];
     }
+    lengths.push([pl, el]);
   });
   if (!nested) { pa = ea = NaN; notes.push(t('Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı')); }
   else if (s && !Number.isFinite(ea)) notes.push(t('Elipsoit alanı hesaplanamadı: koordinat bu sistemin sınırları dışında'));
-  return { units: s ? 'm' : null, planeCrs: target?.id ?? null, planeArea: plane ? val(pa) : null, planePerimeter: val(pp), ellipsoidArea: val(ea), ellipsoidPerimeter: val(ep), sides, notes };
+  let sides = null;
+  return {
+    units: s ? 'm' : null, planeCrs: target?.id ?? null, planeArea: plane ? val(pa) : null, planePerimeter: val(pp), ellipsoidArea: val(ea), ellipsoidPerimeter: val(ep),
+    get sides() { return sides ||= lengths.flatMap(([pl, el], k) => Array.from(pl, (v, i) => ({ ring: k + 1, from: i + 1, to: (i + 1) % pl.length + 1, plane: val(v), ellipsoid: val(el[i]) }))); },
+    notes,
+  };
 }
 
 /**

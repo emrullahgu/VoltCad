@@ -201,7 +201,7 @@ const span = (lo, hi, size, n) => { const a = Math.floor(lo / size + 1e-9), b = 
  *   resolution: bir pikselin yerdeki boyu (window metresi);  warp: görüntü dört köşesinden yerleştirilince içinde kalan en büyük kayma (m)
  */
 export function planTiles(source, { window: w, crs, scale, pixelMm = 0.28, maxTiles = 200, maxPixels = 5e7, shift = null } = {}) {
-  if (!source?.origins) return fail('source', t('Harita kaynağı denetlenmemiş'));
+  if (!source?.origins) return fail('source', t('Harita kaynağı kontrol edilmedi'));
   if (!Array.isArray(w) || w.length !== 4 || !w.every(isNum) || !(w[0] < w[2] && w[1] < w[3]) || !(isNum(scale) && scale > 0 && isNum(pixelMm) && pixelMm > 0)) return fail('window', t('Ölçek ya da pafta penceresi geçersiz'));
   if (crsOf(crs)?.kind !== 'tm') return fail('crs', t('Harita penceresi bir düzlem (TM) sisteminde verilmeli'));
   if (!(maxTiles >= 1) || !(maxPixels >= 1)) return fail('limit', t('Karo sınırı geçersiz'));
@@ -344,5 +344,5 @@ export function fitImage(pairs) {
   const world = { ...g, c: x0 - g.a * u0 - g.b * v0, f: y0 - g.d * u0 - g.e * v0 };
   if (!worldOk(world)) return fail('same', t('Eşlenen noktalar aynı yerde'));
   const residuals = q.map(([u, v, x, y]) => Math.hypot(x - g.a * u - g.b * v, y - g.d * u - g.e * v)), free = 2 * n - (n === 2 ? 4 : 6);
-  return { ok: true, world, residuals, rms: free ? Math.sqrt(residuals.reduce((s, r) => s + r * r, 0) / n) : null, notes: free ? [] : [t('Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin')] };
+  return { ok: true, world, residuals, rms: free ? Math.sqrt(residuals.reduce((s, r) => s + r * r, 0) / n) : null, notes: free ? [] : [t('Fazla ölçü yok: eşleşmenin doğruluğu kontrol edilemez; bir nokta daha ekleyin')] };
 }

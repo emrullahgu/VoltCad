@@ -412,13 +412,13 @@ function importView(doc, body, result, place, back) {
       origin.forEach((el, i) => { el.value = start ? String(start[i]) : ''; el.disabled = !!fixed; });
       originFor = key;
     }
-    output.replaceChildren(table, ...messages.map(msg => h('div', {}, msg)), preview.ok ? originRow : null);
+    output.replaceChildren(table, ...messages.map(msg => h('div', {}, msg)), preview.ok ? originRow : '');
     submit.disabled = !preview.ok || !!mismatch;
   }
   function targetChanged() {
     const src = crsOf(source.value), dest = crsOf(target.value);
     shift = src && dest && (src.datum === 'ED50') !== (dest.datum === 'ED50') ? shiftFields(src, dest) : null;
-    settings.replaceChildren(shift?.node);
+    settings.replaceChildren(shift ? shift.node : '');
     refresh();
   }
   source.onchange = () => {

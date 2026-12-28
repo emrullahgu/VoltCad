@@ -94,6 +94,30 @@ test('kesişme denetimi: bütün çiftlerin kaba kuvvet denetimiyle aynı', () =
   const sq = [[0, 0], [10, 0], [10, 10], [0, 10]];
   assert.deepEqual([[0, 5], [1, 5], [11, 5], [10, 10], [-1, 10]].map((q) => pointInRing(q, sq)), [0, 1, -1, 0, -1]);
 });
+test('tek geçişli TM hesabı: rastgele parsellerde inverse ve factors ile kurulan integralle aynı', () => {
+  let s = 11; const u = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, G = [[0.5 - Math.sqrt(0.15), 5 / 18], [0.5, 8 / 18], [0.5 + Math.sqrt(0.15), 5 / 18]];
+  const zone = (el, la) => { const q = Math.sin(la * D); return el.b * el.b / 2 * (q / (1 - el.e2 * q * q) + Math.atanh(el.e * q) / el.e); }, tm = C.SYSTEMS.filter((c) => c.kind === 'tm');
+  for (let k = 0; k < 400; k++) {
+    const c = tm[k % tm.length], el = c.ellipsoid, pr = C.projectionOf(c), R = [1, 50, 2000, 40000][k % 4], n = 3 + Math.floor(12 * u()), [x, y] = pr.forward(k % 9 ? 36 + 6 * u() : 80 * u(), c.cm + (k % 9 ? 4 : 50) * (u() - 0.5));
+    const p = Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n, q = R * (0.3 + 0.7 * u()); return [x + q * Math.cos(a), y + q * Math.sin(a)]; }), S0 = zone(el, pr.inverse(...p[0])[0]);
+    let sum = 0;
+    const sides = p.map((a, i) => {
+      const b = p[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), m = Math.max(1, Math.ceil(L / 10000));
+      let q = 0;
+      for (let j = 0; j < m; j++) for (const [g, w] of G) {
+        const v = (j + g) / m, [la, lo] = pr.inverse(a[0] + v * dx, a[1] + v * dy), f = pr.factors(la, lo), e = f.convergence * D;
+        q += w / m / f.scale; sum += (zone(el, la) - S0) * (dx * Math.cos(e) + dy * Math.sin(e)) / (f.scale * C.curvature(el, la).N * Math.cos(la * D)) * w / m;
+      }
+      return L * q;
+    });
+    const r = P.measureParcel(poly(p), { crs: c.id });
+    near(r.ellipsoidArea, Math.abs(sum), 1e-6 + 1e-10 * Math.abs(sum), `${c.id} ${R} m`); near(P.ellipsoidRingArea(c, p), -sum, 1e-6 + 1e-10 * Math.abs(sum));
+    assert.deepEqual(r.sides.map((q) => [q.ring, q.from, q.to]), p.map((_, i) => [1, i + 1, (i + 1) % n + 1])); assert.equal(r.sides, r.sides);
+    sides.forEach((L, i) => { near(r.sides[i].ellipsoid, L, 1e-9 + 1e-13 * L); near(P.ellipsoidLength(c, p[i], p[(i + 1) % n]), L, 1e-9 + 1e-13 * L); });
+  }
+  // menzil dışı: uzunluk da alan da sayı değil
+  const far = P.measureParcel(poly([[9e9, 0], [9e9 + 1, 0], [9e9, 1]]), { crs: 'TUREF/TM33' }); assert.equal(far.ellipsoidArea, null); assert.equal(far.sides[0].ellipsoid, null); assert.equal(far.planeArea, 0.5);
+});
 test('hız: 100 000 köşeli parselin ölçüleri bir saniyenin altında', () => {
   const n = 100000, p = Array.from({ length: n }, (_, i) => [500000 + 5000 * Math.cos(2 * Math.PI * i / n), 4300000 + 5000 * Math.sin(2 * Math.PI * i / n)]), t0 = performance.now();
   const m = P.measureParcel(poly(p), { crs: 'TUREF/TM33' }), ms = performance.now() - t0;

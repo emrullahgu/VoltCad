@@ -185,7 +185,7 @@ function findOutlier(pairs, dim, params, residuals, fit, predict) {
 }
 function summary(n, dim, params, residuals, test, notes) {
   const vv = residuals.reduce((s, r) => s + r.v * r.v, 0), dof = dim * n - params, o = test.outlier;
-  if (dof === 0) notes.push(t('Fazla ölçü yok: artıklar sıfır çıkar, doğruluk denetlenemez'));
+  if (dof === 0) notes.push(t('Fazla ölçü yok: artıklar sıfır çıkar, doğruluk kontrol edilemez'));
   else if (!test.tested) notes.push(t('Hatalı ortak noktayı ayırt etmek için nokta sayısı yetersiz'));
   if (o) notes.push(t('Uyumsuz ortak nokta olabilir: {name} (ötekilere göre sapması {v} m)', { name: o.name ?? o.index + 1, v: o.deviation.toFixed(3) }));
   return { residuals, dof, rms: Math.sqrt(vv / n), s0: dof > 0 ? Math.sqrt(vv / dof) : null, outlier: o, notes };

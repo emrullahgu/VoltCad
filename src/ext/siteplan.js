@@ -234,7 +234,7 @@ function siteFields(doc, parcel, selection, body, place) {
   const { h } = getHost();
   const live = liveParcel(doc, parcel);
   if (!live.ok) {
-    body.replaceChildren(planOf(parcel) ? h('p', {}, t('Vaziyet planı güncel değil')) : null, h('p', {}, live.problem));
+    body.replaceChildren(planOf(parcel) ? h('p', {}, t('Vaziyet planı güncel değil')) : '', h('p', {}, live.problem));
     return;
   }
   const prior = planOf(parcel);
@@ -282,8 +282,8 @@ function siteFields(doc, parcel, selection, body, place) {
     geoTable([...table.columns, t('Yaklaşma (m)')], rows));
   const system = crsOf(live.placement.crs)?.name || t('Yerel düzlem (m)');
   body.replaceChildren(h('p', {}, system, ' · ', live.placement.unit, ' · ', parcel.title),
-    stale ? h('p', { style: 'color:var(--warn)' }, t('Vaziyet planı güncel değil')) : null,
-    prior ? h('p', {}, t('Yeniden yerleştirme önceki çıktıyı siler')) : null,
+    stale ? h('p', { style: 'color:var(--warn)' }, t('Vaziyet planı güncel değil')) : '',
+    prior ? h('p', {}, t('Yeniden yerleştirme önceki çıktıyı siler')) : '',
     ...notes.map(text => h('p', { style: 'color:var(--warn)' }, text)),
     controls, result, h('div', { class: 'actions' }, geoButton(t('Önizleme'), refresh), submit));
   refresh();

@@ -90,16 +90,18 @@ function kruger(el) {
 }
 /** Merkez meridyenden en büyük açıklık (°): bunun ötesinde iki yönde de sonuç NaN (seri orada denenmedi) */
 export const TM_MAX_DLON = 40;
+const TAN_MAX = Math.tan((TM_MAX_DLON + 1e-9) * D);
 const wrap180 = (d) => (d > 180 || d < -180 ? d - 360 * Math.round(d / 360) : d);
 
 /**
  * Transverse Mercator izdüşümü.
  * @param {object} el elipsoit
  * @param {{cm: number, k0?: number, fe?: number, fn?: number}} o cm: dilim orta meridyeni (°), k0: ölçek, fe / fn: öteleme (m)
- * @returns {{forward, inverse, factors}}
+ * @returns {{forward, inverse, factors, probe}}
  *   forward(lat, lon) → [e, n];  inverse(e, n) → [lat, lon];
  *   factors(lat, lon) → { convergence, scale }: convergence, coğrafi kuzeyden saat yönüne grid kuzeyinin açısı (°; orta
  *   meridyenin doğusunda, kuzey yarımkürede artı), scale = grid uzunluğu / elipsoit uzunluğu.
+ *   probe(e, n, out): inverse ile factors'ın integrallerde gereken büyüklükleri tek geçişte, nesne üretmeden (out: PROBE).
  */
 export function transverseMercator(el, { cm, k0 = 1, fe = 500000, fn = 0 }) {
   const { A, alpha, beta } = kruger(el), e = el.e, kA = k0 * A;
@@ -156,8 +158,41 @@ export function transverseMercator(el, { cm, k0 = 1, fe = 500000, fn = 0 }) {
       scale: k0 * A / el.a * Math.sqrt(p * p + q * q) * Math.sqrt(1 - el.e2 * s * s) * Math.sqrt(1 + tau * tau) / Math.sqrt(h2),
     };
   }
-  return { forward, inverse, factors };
+  const b2 = beta.map((b, i) => 2 * (i + 1) * b), kInv = el.a / kA;
+  /** Grid noktasında out[PROBE.*]; menzil dışında hepsi NaN. Türev β serisinden [K] 24-25: dζ′/dζ = P + iR = 1 / (dζ/dζ′) */
+  function probe(E, N, out) {
+    const xi = (N - fn) / kA, eta = (E - fe) / kA;
+    out[0] = out[1] = out[2] = out[3] = NaN;
+    if (!(Math.abs(eta) < 0.8 && Math.abs(xi) < Math.PI / 2)) return;
+    const s1 = Math.sin(2 * xi), c1 = Math.cos(2 * xi), h1 = Math.sinh(2 * eta), g1 = Math.sqrt(1 + h1 * h1);
+    let x0 = xi, y0 = eta, P = 1, R = 0, s = s1, c = c1, h = h1, g = g1; // sin, cos (2jξ); sinh, cosh (2jη): toplam formülleriyle
+    for (let j = 0; ; j++) {
+      x0 -= beta[j] * s * g; y0 -= beta[j] * c * h;
+      P -= b2[j] * c * g; R += b2[j] * s * h;
+      if (j === 5) break;
+      const sn = s * c1 + c * s1, hn = h * g1 + g * h1;
+      c = c * c1 - s * s1; s = sn; g = g * g1 + h * h1; h = hn;
+    }
+    const sh = Math.sinh(y0), sx = Math.sin(x0), cx = Math.cos(x0), q2 = sh * sh + cx * cx;
+    if (!(Math.abs(sh) <= TAN_MAX * cx)) return; // |λ − λ0| sınırı
+    const tp = sx / Math.sqrt(q2);
+    let tau = tp * (1 + el.e2);
+    for (let i = 0; i < 6; i++) { // Newton [K] 19-21; ikinci derece yakınsar: 1e-9'luk adımdan sonra kalan hata yuvarlamanın altındadır
+      const ti = conformal(tau);
+      const d = (tp - ti) / Math.sqrt(1 + ti * ti) * (1 + (1 - el.e2) * tau * tau) / ((1 - el.e2) * Math.sqrt(1 + tau * tau));
+      tau += d;
+      if (Math.abs(d) <= 1e-9 * Math.max(1, Math.abs(tau))) break;
+    }
+    const r = Math.sqrt(1 + tau * tau), sl = tau / r, ch = Math.sqrt(1 + sh * sh), u = cx * ch, v = sx * sh, m = kA * q2;
+    out[0] = sl;
+    out[1] = kInv * Math.sqrt((P * P + R * R) / (q2 * (1 - el.e2 * sl * sl))) / r;
+    out[2] = (u * P - v * R) / m; // cos γ / (k N cosφ)
+    out[3] = (u * R + v * P) / m; // sin γ / (k N cosφ)
+  }
+  return { forward, inverse, factors, probe };
 }
+/** probe çıktısının sıraları: sinφ; 1/k; grid adımının (dx, dy) boylam karşılığı dλ = dx·LX + dy·LY (radyan / m) */
+export const PROBE = freeze({ SIN: 0, INV_SCALE: 1, LX: 2, LY: 3 });
 
 // ------------------------------------------------------------------ Web Mercator
 
