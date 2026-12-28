@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { GridModel } from '../src/ui/grid.js';
 import { FormulaLayer, calcColumn } from '../src/formula/gridlayer.js';
@@ -277,6 +278,17 @@ test('FORMUL komutu, işlev kataloğu ve eklenti işlevleri (registerFormulaFunc
 // LibreOffice (soffice) kuruluysa: vektör formülleri önbelleksiz XLSX'e yazılır, LibreOffice yeniden hesaplayıp CSV'ye
 // dönüştürür; sonuçlar motorla karşılaştırılır. Kurulu değilse atlanır (Excel denetimi: tools/formula-excel-check.ps1).
 const SOFFICE = findSoffice();
+// LibreOffice'in Excel'den bilerek ayrıldığı yerler (motor Excel'e uyar; vektörlerin beklenen değerleri Excel'indir). Yalnız bu
+// formüllerde ve yalnız bu sonuç kabul edilir; başka bir değer yine hatadır. HATA: hata kodu (metni sürüme göre değişir).
+const HATA = /^(#|Err:|Hata:)/;
+const LO_FARKI = new Map([
+  // hücredeki DOĞRU / YANLIŞ LibreOffice'te 1 / 0 sayısıdır: aralık toplamına, en küçüğe ve sayıma girer
+  ['=SUM(A1:A8)', 151], ['=TOPLA(A:A)', 151], ['=MİN(A1:A8)', 1], ['=BAĞ_DEĞ_SAY(A1:A8)', 6],
+  ['="a"<DOĞRU', false], // aynı nedenle mantıksal değer metinden küçüktür
+  ['=TOPLA("3";DOĞRU;2)', HATA], ['=MIN(5;"3";DOĞRU)', HATA], // doğrudan yazılan metin sayıya çevrilmez
+  ['=FIND("";"abc")', HATA], // boş metin aranmaz
+  ['=SAYIYAÇEVİR("12,5")', HATA], // ayraç verilmedi: yerel ayarın ayracı geçerlidir (burada nokta)
+]);
 test('LibreOffice yeniden hesabı motorla aynı sonucu verir', { skip: !SOFFICE && 'LibreOffice (soffice) bulunamadı' }, () => {
   const dir = tmpDir('vc-formula-');
   try {
@@ -290,15 +302,17 @@ test('LibreOffice yeniden hesabı motorla aynı sonucu verir', { skip: !SOFFICE 
     }
     const x = join(dir, 'v.xlsx');
     writeFileSync(x, writeXlsx([{ name: 'V', rows, header: 0 }]));
-    execFileSync(SOFFICE, ['--headless', '--convert-to', 'csv:Text - txt - csv (StarCalc):44,34,76', '--outdir', dir, x], { timeout: 120000 });
+    // Kendi profili ve ondalık noktalı (C) yerel ayar: Türkçe sistemde CSV'ye "0,5" yazılır; açık duran LibreOffice de profili kilitler
+    execFileSync(SOFFICE, [`-env:UserInstallation=${pathToFileURL(join(dir, 'profil')).href}`, '--headless', '--convert-to', 'csv:Text - txt - csv (StarCalc):44,34,76', '--outdir', dir, x], { timeout: 120000, env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', LANGUAGE: '' } });
     const lines = readFileSync(join(dir, 'v.csv'), 'utf8').split(/\r?\n/);
     const bad = [];
     list.forEach(([f, exp], i) => {
       const cell = (lines[i] || '').split(',').slice(FCOL).join(',').replace(/^"|"$/g, '');
       const want = typeof exp === 'object' && exp ? null : exp;
       if (want == null) return; // hata kodlarının CSV metni sürüme göre değişir
-      const ok = typeof want === 'number' ? Math.abs(Number(cell) - want) <= 1e-9 * Math.max(1, Math.abs(want)) : typeof want === 'boolean' ? /^(TRUE|FALSE|DOĞRU|YANLIŞ)$/i.test(cell) && /^(TRUE|DOĞRU)$/i.test(cell) === want : cell === want;
-      if (!ok) bad.push(`${f} → ${cell} (beklenen ${JSON.stringify(want)})`);
+      const num = /^-?[\d.]+%$/.test(cell) ? parseFloat(cell) / 100 : cell === '' ? NaN : Number(cell); // "=-3%" hücresi yüzde biçimini alır: "-3.00%"
+      const is = (w) => (w instanceof RegExp ? w.test(cell) : typeof w === 'number' ? Math.abs(num - w) <= 1e-9 * Math.max(1, Math.abs(w)) : typeof w === 'boolean' ? /^(TRUE|FALSE|DOĞRU|YANLIŞ)$/i.test(cell) && /^(TRUE|DOĞRU)$/i.test(cell) === w : cell === w);
+      if (!is(want) && !(LO_FARKI.has(f) && is(LO_FARKI.get(f)))) bad.push(`${f} → ${cell} (beklenen ${JSON.stringify(want)})`);
     });
     assert.deepEqual(bad, []);
   } finally { rmSync(dir, { recursive: true, force: true }); }

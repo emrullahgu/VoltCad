@@ -150,10 +150,11 @@ test('reaktif oran: eksik okuma 0 sayılmaz', () => {
 test('hesap raporu: eksik boyda genel sonuç uygun değil; TT panoda TN yazmaz', { skip: !hasPdftotext() }, async () => {
   const metin = async (p) => { const f = tmpFile('hesap-elektrik.pdf'); writeFileSync(f, await electricalReport([p])); return execFileSync('pdftotext', ['-enc', 'UTF-8', '-layout', f, '-']).toString().replace(/\s+/g, ' '); };
   const HEPSI = /Tüm panolar ve devreler için/;
-  assert.match(await metin(pano(dv())), HEPSI);
-  const eksik = await metin(pano(dv({ L: '' })));
+  const ana = { mainIn: 25 }; // önerilen 10 A, 16 A'lik çıkıştan küçük kalır: o ayrı ve gerçek bir uygunsuzluktur (rules/panel-level.js mainCbText)
+  assert.match(await metin(pano(dv(), ana)), HEPSI);
+  const eksik = await metin(pano(dv({ L: '' }), ana));
   assert.doesNotMatch(eksik, HEPSI); assert.match(eksik, /kontrol edilemedi/i);
-  const tt = await metin(pano(dv(), { sys: 'TT', Ra: 2000 }));
+  const tt = await metin(pano(dv(), { ...ana, sys: 'TT', Ra: 2000 }));
   assert.match(tt, /TT sistemi/); assert.doesNotMatch(tt, /TN sistemi/); assert.doesNotMatch(tt, HEPSI);
 });
 
