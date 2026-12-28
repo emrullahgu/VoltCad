@@ -527,5 +527,5 @@ export class Viewer3D {
   renderSoon() { this._raf ||= requestAnimationFrame(() => { this._raf = 0; this.render(); }); }
   render() { this.gl.render(this.scene, this.camera); this.tools?.afterRender(); this._addon('afterRender'); }
   _addon(m) { for (const a of this.addons || []) { try { a[m]?.(); } catch (err) { console.error(err); } } }
-  dispose() { clearTimeout(this._capTimer); this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
+  dispose() { clearTimeout(this._capTimer); if (this._raf) cancelAnimationFrame(this._raf); this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
 }

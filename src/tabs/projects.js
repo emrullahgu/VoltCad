@@ -72,12 +72,25 @@ export function storeProject(store, keys, project, { blank = '', now = Date.now(
 
 /** Çizimin kayıtlarının şimdiki hâli: {anahtar → kayıt | null}. revertProjects'e {anahtar → {r: bu kayıt, p: sekmenin son yazdığı JSON}} verilir */
 export function recordsOf(store, keys) { const { map } = readProjects(store); return Object.fromEntries(keys.map((k) => [k, Object.hasOwn(map, k) ? map[k] : null])); }
-/** "Hayır, kaydetme": kayıtlar eski hâline döner. Başka pencerenin arada yazdığı kayda (p tutmaz) ve öbür dosyalarınkine dokunulmaz */
+/** Kaydın içeriği hâlâ json ise işaretler. s: çizim kaydedildi, "Hayır, kaydetme" bu kaydı geri alamaz; h: dışa aktarılan kopyanın özeti (dosya
+ *  sonradan değiştiyse açılışta sorulur); ikisi de yoksa kullanıcı "bu dosyanın" demiştir, özet silinir */
+export function markRecord(store, keys, json, { s = 0, h = '', now = Date.now() } = {}) {
+  const st = readProjects(store);
+  let n = 0;
+  for (const k of keys) {
+    const r = Object.hasOwn(st.map, k) ? st.map[k] : null;
+    if (!r || (h ? r.s : !s && !r.h) || JSON.stringify(r.p) !== json) continue;
+    delete r.h; if (s) { r.s = 1; r.t = now; } if (h) r.h = h;
+    n++;
+  }
+  if (n) try { store.setItem(PROJECTS_KEY, JSON.stringify(st)); } catch { /* yer yok: kayıt işaretsiz kalır */ }
+}
+/** "Hayır, kaydetme": kayıtlar eski hâline döner. Başka pencerenin arada yazdığı (p tutmaz) ya da kaydedilmiş (s) kayda ve öbür dosyalarınkine dokunulmaz */
 export function revertProjects(store, base) {
   const st = readProjects(store);
   let n = 0;
   for (const [k, { r, p }] of Object.entries(base || {})) {
-    if (Object.hasOwn(st.map, k) && JSON.stringify(st.map[k].p) !== p) continue;
+    if (Object.hasOwn(st.map, k) && (st.map[k].s || JSON.stringify(st.map[k].p) !== p)) continue;
     if (r) st.map[k] = r; else delete st.map[k];
     n++;
   }
@@ -120,6 +133,9 @@ const PARTS = [
   [N_('rapor ve revizyon bilgileri'), { reports: 1 }],
   [N_('yayın listesi ve tablo düzenleri'), { publish: 1, datagrid: 1 }, true],
 ];
+const PLANE = { tilt: 30, surfAz: 180, model: 'perez', albedo: 0.2, iam: 'ashrae', horizonDiffuse: false }; // src/ext/pvweather.js başlangıcı
+/** Asıl verisi (yerleşim, iklim serisi) boşken de girilmiş olabilen ayarlar: konum, aralık ve güneş hesabı, düzlem */
+const SIDE = { pvlayout: (d) => d.site?.lon != null || !!d.pitchCalc || !!d.sunCalc, pvweather: (d) => !!d.plane && Object.keys(PLANE).some((k) => d.plane[k] !== PLANE[k]) };
 const NAMED = new Set(PARTS.flatMap(([, k]) => Object.keys(k)));
 /** Projede gerçekten olan ve DXF / DWG'ye yazılmayan veri, adıyla (arayüz dilinde): {lost, settings}. blank: boş proje */
 export function projectParts(p, blank) {
@@ -131,5 +147,6 @@ export function projectParts(p, blank) {
   if (has({ list: [], meta }) || Object.keys(ext.fields?.custom || {}).length) out.lost.push(t('proje bilgileri (DWGPROPS)'));
   for (const [label, keys, set] of PARTS) if (live.some((k) => (keys[k] === 1 ? true : keys[k]?.(ext[k])))) out[set ? 'settings' : 'lost'].push(t(label));
   if (has({ list: [], ...rest }) || live.some((k) => !NAMED.has(k) && k !== 'fields')) out.lost.push(t('öbür hesap ayarları ve sonuçları'));
+  else if (live.some((k) => SIDE[k]?.(ext[k]))) out.settings.push(t('öbür hesap ayarları ve sonuçları'));
   return out;
 }

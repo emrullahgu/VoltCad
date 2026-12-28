@@ -1,3 +1,4 @@
 {
-  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "La classe de limitation d’énergie et Icn appartenaient à l’ancienne fiche du catalogue et ont été supprimées : {list}"
+  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "La classe de limitation d’énergie et Icn appartenaient à l’ancienne fiche du catalogue et ont été supprimées : {list}",
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "Cet ordinateur conserve les données de projet de la copie exportée sous « {name} » : {panels} ({when}). Le contenu du fichier a changé depuis ; il peut aussi s’agir d’un autre dessin. Ces données appartiennent-elles au fichier que vous ouvrez ?"
 }

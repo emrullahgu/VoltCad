@@ -17,6 +17,11 @@ test('panosuz GES çizimi: arazi, yerleşim ve tasarım adıyla; pano söylenmez
   assert.deepEqual(r.lost, ['arazi yüzeyleri', 'GES yerleşimleri', 'GES string tasarımları ve hesapları']);
   assert.deepEqual(dxfDataLoss({ blocks: new Map() }, [], { project: r }).lost, r.lost);
 });
+test('yerleşim / iklim serisi yokken girilen konum, aralık hesabı ve düzlem ayarı da sessiz kalmaz', () => {
+  const L = ['öbür hesap ayarları ve sonuçları'], plane = { tilt: 30, surfAz: 180, model: 'perez', albedo: 0.2, iam: 'ashrae', horizonDiffuse: false };
+  for (const ext of [{ pvlayout: { layouts: [], site: { lat: 39, lon: 32.8 } } }, { pvlayout: { layouts: [], pitchCalc: { L: 4 } } }, { pvweather: { sets: [], plane: { ...plane, tilt: 20 } } }]) assert.deepEqual(P({ ext }), { lost: [], settings: L });
+  assert.deepEqual(P({ ext: { pvweather: { v: 1, sets: [], plane } } }), { lost: [], settings: [] });
+});
 test('pano, proje bilgisi, ilerleme, aydınlatma, tanınmayan ayar', () => {
   const p = blank(); p.list[0].name = 'PANO-X';
   assert.deepEqual(P({ ...p, meta: { project: 'AD' }, ext: { progress: { periods: [1] }, photometry: { params: { a: 1 } }, yenisi: { x: 1 } } }).lost,

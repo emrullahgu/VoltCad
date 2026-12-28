@@ -1,3 +1,4 @@
 {
-  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "A classe de limitação de energia e o Icn pertenciam ao registro anterior do catálogo e foram excluídos: {list}"
+  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "A classe de limitação de energia e o Icn pertenciam ao registro anterior do catálogo e foram excluídos: {list}",
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "Este computador guarda os dados de projeto da cópia exportada como \"{name}\": {panels} ({when}). O conteúdo do arquivo mudou desde então; também pode ser outro desenho. Esses dados pertencem ao arquivo que você está abrindo?"
 }
