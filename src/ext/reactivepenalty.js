@@ -5,7 +5,7 @@
 // Fatura verisi ve tablo projeye yazılır (project.ext.reactive): REAKTIFCEZA inceleme modunda yasaktır. Hiçbir veri cihazdan çıkmaz.
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerPackPart, getHost, extData } from '../ext-api.js';
 import {
-  analyzeReactive, reactiveVerdict, buildReactivePdf, reactiveCsv, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
+  analyzeReactive, reactiveVerdict, buildReactivePdf, reactiveCsv, PARTIAL_COST, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
   limitsOf, DEFAULT_TABLE, SIZING_DEFAULTS, BILLING, BILLING_LABEL, ADVICE_TEXT,
 } from '../reactivepenalty.js';
 import { openCompensation } from '../ui/calc-panel.js';
@@ -161,6 +161,7 @@ function openDialog() {
       const out = girdi.map((m) => h('div', { style: 'color:var(--unchecked)' }, `${kararMetni(null)}: ${m}`));
       if (T.n) {
         out.push(h('div', {}, h('b', {}, verdict === 'over' ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : verdict === 'ok' ? t('Sınır aşılmadı') : T.missingReadings ? t('Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.', { n: T.missingReadings }) : kararMetni(null))));
+        if (verdict === 'over' && !T.penaltyComplete) out.push(h('div', { class: 'bad' }, t(PARTIAL_COST)));
         if (T.missingPricePeriods) out.push(h('div', { class: 'bad' }, t('{n} dönemde birim fiyat yok: tutar eksik', { n: T.missingPricePeriods })));
         out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: okc(T.ri, A.limits.ind) }, T.ri == null ? '—' : `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: okc(T.rc, A.limits.cap) }, T.rc == null ? '—' : `%${nf(T.rc)}`)));
         out.push(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Dönem'), t('End. %'), t('Kap. %'), t('Bedellenen kvarh'), t('Bedel')].map((x) => h('th', {}, x)))),

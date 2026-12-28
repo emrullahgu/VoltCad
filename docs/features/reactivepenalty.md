@@ -37,6 +37,8 @@ kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inc
 Sütunlar: dönem; aktif kWh; endüktif kvarh; kapasitif kvarh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
 Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; dönem hücresi boşsa satır "#n" adını alır.
 
+CSV çıktısında bedeli hesaplanamayan dönem varsa toplam bedel `?` yazılır. Pencere ve PDF, yazılan toplamın yalnız hesaplanabilen dönemleri kapsadığını bildirir.
+
 Girilmemiş sayaç okuması 0 sayılmaz: o dönemin oranı boş kalır, bilinen aşım yoksa "sınır aşılmadı" yerine "kontrol edilemedi" yazılır. Okuma gerçekten 0 ise 0 girin. Eksi ya da olanaksız değer taşıyan dönem hiç değerlendirilmez, alan adıyla bildirilir.
 - Tek virgül her zaman ondalıktır: `845,250` = 845,25; `0,850` = 0,85. Virgül yalnız birden çok grupta (`1,234,567`) ya da ondalık
   noktadan önce (`1,234.5`) binliktir.

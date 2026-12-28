@@ -255,12 +255,15 @@ export const ADVICE_TEXT = {
 /** Özet yargı: 'over' sınır aşıldı · 'unknown' eksik ya da geçersiz okuma / sınır var, "aşılmadı" denemez · 'ok' */
 export const reactiveVerdict = (A) => (A.totals.exInd || A.totals.exCap ? 'over' : A.totals.missingReadings || A.totals.inputErrors || !A.totals.n ? 'unknown' : 'ok');
 
-/** CSV (; ayraçlı, BOM'lu) */
+/** Bedeli bilinmeyen dönem varken yazılan toplamın açıklaması (pencere ve PDF) */
+export const PARTIAL_COST = N_('Toplam ve yıllık bedel eksiktir: yalnız bedeli hesaplanabilen dönemleri kapsar.');
+
+/** CSV (; ayraçlı, BOM'lu). Bedeli bilinmeyen dönem varsa toplam "?" yazılır */
 export function reactiveCsv(A) {
   const f = (v, d = 2) => (v == null ? '' : String(+(+v).toFixed(d)).replace('.', csvDec()));
   const head = [tOut('Dönem'), tOut('Aktif (kWh)'), tOut('Endüktif (kvarh)'), tOut('Kapasitif (kvarh)'), tOut('Endüktif oran (%)'), tOut('Kapasitif oran (%)'), tOut('Bedellenen endüktif (kvarh)'), tOut('Bedellenen kapasitif (kvarh)'), tOut('Reaktif bedel')];
-  const rows = A.periods.map((p) => [p.period, f(p.Wa, 0), f(p.Wri, 0), f(p.Wrc, 0), f(p.ri), f(p.rc), f(p.billInd, 0), f(p.billCap, 0), p.cost == null ? (p.valid ? '?' : '') : p.missingReading && !p.cost ? '?' : f(p.cost)]);
-  rows.push([tOut('Toplam'), f(A.totals.Wa, 0), f(A.totals.ri == null ? null : A.totals.Wri, 0), f(A.totals.rc == null ? null : A.totals.Wrc, 0), f(A.totals.ri), f(A.totals.rc), f(A.totals.billInd, 0), f(A.totals.billCap, 0), f(A.totals.penalty)]);
+  const rows = A.periods.map((p) => [p.period, f(p.Wa, 0), f(p.Wri, 0), f(p.Wrc, 0), f(p.ri), f(p.rc), f(p.valid && p.ri == null ? null : p.billInd, 0), f(p.valid && p.rc == null ? null : p.billCap, 0), p.cost == null ? (p.valid ? '?' : '') : p.missingReading && !p.cost ? '?' : f(p.cost)]);
+  rows.push([tOut('Toplam'), f(A.totals.Wa, 0), f(A.totals.ri == null ? null : A.totals.Wri, 0), f(A.totals.rc == null ? null : A.totals.Wrc, 0), f(A.totals.ri), f(A.totals.rc), f(A.totals.ri == null ? null : A.totals.billInd, 0), f(A.totals.rc == null ? null : A.totals.billCap, 0), A.totals.penaltyComplete ? f(A.totals.penalty) : '?']);
   return '\ufeff' + [head, ...rows].map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
@@ -286,6 +289,7 @@ export async function buildReactivePdf(A, meta = {}) {
     ? tOut('{n} dönemde sınır aşıldı. Tahmini reaktif bedel: {sum} (yıllık karşılığı ≈ {annual}).', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) })
     : verdict === 'ok' ? tOut('İncelenen dönemlerde reaktif sınır aşılmadı.') : T.missingReadings ? tOut('Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.', { n: T.missingReadings }) : kararMetni(null, { out: true });
   D.para(head, 11, { bold: true });
+  if (verdict === 'over' && !T.penaltyComplete) D.para(tOut(PARTIAL_COST), 9, { color: '0.75 0.1 0.1' });
   if (T.missingPricePeriods) D.para(tOut('Uyarı: {n} dönemde birim fiyat girilmediği için tutar eksiktir.', { n: T.missingPricePeriods }), 9, { color: '0.75 0.1 0.1' });
   D.kv([
     [tOut('Toplam aktif enerji'), `${nf(T.Wa, 0)} kWh`],
