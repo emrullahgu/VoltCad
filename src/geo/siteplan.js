@@ -402,7 +402,7 @@ function endBans(e, i, w, sharp, miter, bans) {
   const m = Math.max(1, Math.ceil(sweep / D - 1e-9)), R = d / Math.cos(sweep / m / 2), arc = [V, plus(V, s.n, d)];
   for (let k = 0; k < m; k++) { const q = (k + 0.5) * sweep / m; arc.push(plus(plus(V, s.n, R * Math.cos(q)), f, R * Math.sin(q))); }
   arc.push(plus(plus(V, s.n, d * Math.cos(sweep)), f, d * Math.sin(sweep)));
-  bans.push(arc);
+  bans.push(Object.assign(arc, { V, d }));
 }
 
 /**
@@ -410,31 +410,31 @@ function endBans(e, i, w, sharp, miter, bans) {
  * yuvarlama yeni kesişme doğurabildiği için bölme, değişiklik kalmayana dek yinelenir (neredeyse doğrusal köşelerde SNAP'tan ince
  * şeritler böyle yok olur). Bir yanı serbest öteki yanı yasak olan parçalar sınırdır ve serbest yan solda kalacak yönde halkalara
  * bağlanır. Halkalar kapanmıyorsa null: yanlış alan verilmez.
+ * Başka bir yasak çokgenin DEEP'ten derin içinde kalan kenar sınır olamaz: bölünmez, düğümü aranmaz (dead); çokgeni kapsama sınamasında kalır.
  */
 function subtract(rings, bans) {
-  const nodes = [], cells = new Map();
+  const nodes = [], cells = new Map(), covered = coverIndex(bans);
   const node = (p) => { // en yakın düğüm; SNAP içinde yoksa yenisi
     const i = Math.round(p[0] / SNAP), j = Math.round(p[1] / SNAP);
     let best = -1, bd = SNAP;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const k of cells.get(`${i + a} ${j + b}`) || []) { const d = len(minus(nodes[k], p)); if (d <= bd) { bd = d; best = k; } }
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = cells.get((i + a) * 1048583 + j + b); if (l) for (const k of l) { const d = len(minus(nodes[k], p)); if (d <= bd) { bd = d; best = k; } } } // anahtar çakışması zararsız: uzaklık sınanır
     if (best >= 0) return best;
-    const key = `${i} ${j}`;
+    const key = i * 1048583 + j;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(nodes.length); nodes.push(p); return nodes.length - 1;
   };
-  let polys = [...rings, ...bans].map((p) => p.map(node));
+  let polys = [...rings, ...bans].map((p) => {
+    const dead = p.map((a, i) => covered(a, p[(i + 1) % p.length])), ids = p.map((a, i) => (dead[i] && dead[(i + p.length - 1) % p.length] ? nodes.push(a) - 1 : node(a)));
+    return Object.assign(ids, { dead });
+  });
   for (let pass = 0, again = true; again && pass < 6; pass++) { again = false; const next = split(polys, nodes, node); if (next.some((p, i) => p.length !== polys[i].length)) again = true; polys = next; }
-  const shapes = polys.map((p) => p.map((k) => nodes[k])), snapped = shapes.slice(0, rings.length), blocks = shapes.slice(rings.length).filter((p) => p.length > 2), boxes = blocks.map(boxOf);
-  const free = (p) => {
-    let inside = false;
-    for (const r of snapped) if (pointInRing(p, r) > 0) inside = !inside;
-    return inside && !blocks.some((b, i) => p[0] > boxes[i][0] && p[0] < boxes[i][2] && p[1] > boxes[i][1] && p[1] < boxes[i][3] && pointInRing(p, b) > 0);
-  };
+  const shapes = polys.map((p) => p.map((k) => nodes[k])), snapped = shapes.slice(0, rings.length), blocks = shapes.slice(rings.length).filter((p) => p.length > 2), boxes = blocks.map(boxOf), inRings = ringIndex(snapped), near = boxIndex(boxes);
+  const free = (p) => !covered(p, p) && inRings(p) && !near(p).some((i) => p[0] > boxes[i][0] && p[0] < boxes[i][2] && p[1] > boxes[i][1] && p[1] < boxes[i][3] && pointInRing(p, blocks[i]) > 0);
   const out = new Map(), seen = new Set(); // out: düğüm → çıkan kenarların varış düğümleri
   let count = 0;
   for (const path of polys) for (let i = 0; i < path.length; i++) {
     const u = path[i], v = path[(i + 1) % path.length], key = u < v ? u * 1e7 + v : v * 1e7 + u;
-    if (u === v || seen.has(key)) continue;
+    if (path.dead[i] || u === v || seen.has(key)) continue;
     seen.add(key);
     const a = nodes[u], q = minus(nodes[v], a), k = PROBE / len(q), m = plus(a, q, 0.5), side = [-q[1] * k, q[0] * k], left = free(plus(m, side, 1));
     if (left === free(plus(m, side, -1))) continue;
@@ -466,10 +466,10 @@ function subtract(rings, bans) {
 function split(polys, nodes, node) {
   const seg = [];
   polys.forEach((p, pi) => p.forEach((u, i) => {
+    if (p.dead[i]) return;
     const v = p[(i + 1) % p.length], a = nodes[u], b = nodes[v];
     if (u !== v) seg.push({ pi, i, u, v, a, b, cut: [], lo: Math.min(a[0], b[0]) - SNAP, hi: Math.max(a[0], b[0]) + SNAP, y0: Math.min(a[1], b[1]) - SNAP, y1: Math.max(a[1], b[1]) + SNAP });
   }));
-  const file = seg.slice();
   seg.sort((p, q) => p.lo - q.lo);
   // e düğümü s kenarının üstündeyse (uçları dışında) kenar orada bölünür
   const touch = (k, s, d, l) => {
@@ -489,11 +489,65 @@ function split(polys, nodes, node) {
       if (u > 0 && u < 1 && v > 0 && v < 1) { const k = node(plus(p.a, r, u)); p.cut.push([u, k]); q.cut.push([v, k]); }
     }
   }
-  const out = polys.map(() => []);
-  const push = (path, k) => { if (path[path.length - 1] !== k) path.push(k); };
-  for (const s of file) { push(out[s.pi], s.u); for (const [, k] of s.cut.sort((a, b) => a[0] - b[0])) push(out[s.pi], k); }
-  for (const p of out) while (p.length > 1 && p[0] === p[p.length - 1]) p.pop();
-  return out;
+  const cuts = polys.map(() => new Map());
+  for (const s of seg) if (s.cut.length) cuts[s.pi].set(s.i, s.cut.sort((a, b) => a[0] - b[0]));
+  return polys.map((p, pi) => {
+    if (p.clean && !cuts[pi].size) return p; // yinelenen düğümü yok, bölünmedi
+    const out = [], dead = [], push = (k, off) => { if (out[out.length - 1] !== k) { out.push(k); dead.push(off); } else dead[dead.length - 1] = off; };
+    p.forEach((u, i) => { if (u === p[(i + 1) % p.length]) return; push(u, p.dead[i]); for (const [, k] of cuts[pi].get(i) || []) push(k, false); });
+    while (out.length > 1 && out[0] === out[out.length - 1]) { out.pop(); dead.pop(); }
+    return Object.assign(out, { dead, clean: true });
+  });
+}
+const DEEP = 1e-3; // m: düğüm kaymasından (SNAP) yüz kat büyük
+/** Kutular → noktanın bulunduğu gözdeki kutuların sıra numaraları (verilen sırayla) */
+function boxIndex(boxes) {
+  const n = boxes.length;
+  if (!n) return () => [];
+  const sum = (k) => boxes.reduce((a, b) => a + b[k + 2] - b[k], 0) / n, all = boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+  const [w, h] = [0, 1].map((k) => Math.max(sum(k) / 2, (all[k + 2] - all[k]) / Math.max(1, Math.min(256, 2 * Math.sqrt(n))), 1e-9)), nx = Math.floor((all[2] - all[0]) / w) + 1, ny = Math.floor((all[3] - all[1]) / h) + 1;
+  const cells = Array.from({ length: nx * ny }), none = [], X = (x) => Math.floor((x - all[0]) / w), Y = (y) => Math.floor((y - all[1]) / h);
+  boxes.forEach((b, i) => { for (let y = Y(b[1]); y <= Y(b[3]); y++) for (let x = X(b[0]); x <= X(b[2]); x++) (cells[y * nx + x] ??= []).push(i); });
+  return ([x, y]) => { const i = X(x), j = Y(y); return (i >= 0 && i < nx && j >= 0 && j < ny && cells[j * nx + i]) || none; };
+}
+/** a-b parçası tek bir dışbükey yasak çokgenin DEEP'ten derin içinde mi: kenarlarının yarı düzlemleri; daire diliminde iki yarıçap ve daire */
+function coverIndex(bans) {
+  const list = [];
+  for (const p of bans) {
+    const sg = Math.sign(signedArea(p)), n = p.length, edge = (i) => { const a = p[i], b = p[(i + 1) % n], v = minus(b, a), l = len(v); return [-v[1] * sg / l, v[0] * sg / l, a]; };
+    if (!sg || p.some((a, i) => !(len(minus(p[(i + 1) % n], a)) > 0) || (!p.V && !(cross(minus(p[(i + 1) % n], a), minus(p[(i + 2) % n], p[(i + 1) % n])) * sg >= 0)))) continue;
+    list.push({ box: boxOf(p), planes: (p.V ? [0, n - 1] : p.map((_, i) => i)).map(edge).map(([x, y, a]) => [x, y, x * a[0] + y * a[1] + DEEP]), V: p.V, r: p.V ? p.d - DEEP : 0 });
+  }
+  const size = (c) => (c.box[2] - c.box[0]) * (c.box[3] - c.box[1]);
+  list.sort((a, b) => size(b) - size(a));
+  const near = boxIndex(list.map((c) => c.box)), has = (c, x, y) => {
+    if (c.V && !(c.r > 0 && (x - c.V[0]) ** 2 + (y - c.V[1]) ** 2 <= c.r * c.r)) return false;
+    for (const q of c.planes) if (q[0] * x + q[1] * y < q[2]) return false;
+    return true;
+  };
+  let last = null; // komşu parçalar çoğunlukla aynı çokgenin içindedir
+  return (a, b) => {
+    const inside = (c) => has(c, a[0], a[1]) && (a === b || has(c, b[0], b[1]));
+    if (last && inside(last)) return true;
+    for (const i of near(a)) if (inside(list[i])) { last = list[i]; return true; }
+    return false;
+  };
+}
+/** Nokta, halkaların tek-çift kuralına göre içinde mi; yalnız noktanın yüksekliğinden geçen kenarlara bakılır (pointInRing ile aynı işlem) */
+function ringIndex(rings) {
+  const n = rings.reduce((s, r) => s + r.length, 0), ys = rings.flat().map((p) => p[1]), y0 = ys.reduce((a, b) => Math.min(a, b)), y1 = ys.reduce((a, b) => Math.max(a, b)), m = Math.min(1024, n), at = (y) => Math.min(m - 1, Math.floor((y - y0) / (y1 - y0) * m) || 0), rows = Array.from({ length: m }, () => []);
+  for (const r of rings) r.forEach((b, i) => { const a = r[(i + r.length - 1) % r.length]; for (let k = at(Math.min(a[1], b[1])), e = at(Math.max(a[1], b[1])); k <= e; k++) rows[k].push(a, b); });
+  return (p) => {
+    if (p[1] < y0 || p[1] > y1) return false;
+    const l = rows[at(p[1])];
+    let inside = false;
+    for (let i = 0; i < l.length; i += 2) {
+      const ax = l[i][0] - p[0], ay = l[i][1] - p[1], bx = l[i + 1][0] - p[0], by = l[i + 1][1] - p[1], c = ax * by - bx * ay;
+      if (c === 0 && ax * bx <= 0 && ay * by <= 0) return rings.reduce((q, r) => (pointInRing(p, r) > 0 ? !q : q), false); // tam kenarın üstünde
+      if ((ay > 0) !== (by > 0) && (c > 0) === (by > ay)) inside = !inside;
+    }
+    return inside;
+  };
 }
 /** Doğrultuyu değiştirmeyen ara köşeleri atar */
 function straighten(p) {
