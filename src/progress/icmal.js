@@ -22,7 +22,7 @@
 // endeks değişse de o dönemin satırları değişmez ve sonraki dönemin "Önceki" sütunları onaylı kümülatiften başlar.
 import { round } from '../boqcost.js';
 import { newId } from './contract.js';
-import { numLocale, t, N_ } from '../i18n.js';
+import { numLocale, t, N_, unpackMessage } from '../i18n.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 // Kesinti tabanı / türü etiketleri: N_ işaretli kaynak metin — arayüzde t(), XLSX/PDF çıktısında tOut() ile çevrilir
@@ -58,7 +58,7 @@ export function normalizeTemplate(t) {
   const d = emptyTemplate();
   const o = t && typeof t === 'object' ? t : d;
   const esc = o.esc && typeof o.esc === 'object' ? o.esc : d.esc;
-  const keys = new Set();
+  const keys = new Set(), ids = new Set();
   return {
     vatPct: (() => { const v = num(o.vatPct); return v == null ? null : Math.min(100, Math.max(0, v)); })(),
     fictional: !!o.fictional,
@@ -68,7 +68,10 @@ export function normalizeTemplate(t) {
         let key = String(x.key || `E${i + 1}`).trim() || `E${i + 1}`;
         while (keys.has(key)) key += '_';
         keys.add(key);
-        return { key, label: String(x.label || key), weight: num(x.weight, 0), base: num(x.base) };
+        let id = String(x.id || key); // dönem endeksleri kimliğe bağlıdır; kimliksiz eski kayıtta değerler terim koduyla saklanmıştı
+        while (ids.has(id)) id = newId('E');
+        ids.add(id);
+        return { id, key, label: String(x.label || key), weight: num(x.weight, 0), base: num(x.base) };
       }),
     },
     deductions: (Array.isArray(o.deductions) ? o.deductions : []).filter((x) => x && typeof x === 'object').map((x) => ({
@@ -78,8 +81,22 @@ export function normalizeTemplate(t) {
   };
 }
 
+/** Yeni endeks terimi: kimliği hep yenidir, silinen terimin dönem değerini almaz */
+export const newTerm = (n) => ({ id: newId('E'), key: `E${n}`, label: t('Endeks'), weight: 0, base: null });
+/** Yüklenen şablon: yalnız eldekiyle aynı terim (kod, ad, temel endeks) kimliğini, dolayısıyla dönem değerlerini korur */
+export function adoptTemplate(tpl, cur) {
+  const T = normalizeTemplate(tpl), old = cur?.esc?.terms || [];
+  for (const x of T.esc.terms) x.id = old.find((o) => o.key === x.key && o.label === x.label && o.base === x.base)?.id ?? newId('E');
+  return T;
+}
+
+const weightNote = (terms) => {
+  const w = terms.reduce((s, x) => s + (num(x.weight, 0)), 0);
+  return Math.abs(w - 1) > 1e-6 ? t('Fiyat farkı ağırlıkları toplamı {wsum} (1 olmalı)', { wsum: (+w.toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 }) }) : '';
+};
+
 /**
- * Dönemin fiyat farkı katsayısı Pn.
+ * Dönemin fiyat farkı katsayısı Pn. gaps: sonucu kesin olmaktan çıkaran eksikler (ağırlık toplamı 1 değilse hesap yapılır ama eksiktir).
  * @returns {{pn: number|null, how: 'none'|'direct'|'index', warnings: string[], terms: {key, label, weight, base, cur, ratio}[]}}
  */
 export function priceIndex(tpl, period) {
@@ -88,16 +105,16 @@ export function priceIndex(tpl, period) {
   if (period?.esc?.pn != null) return { pn: period.esc.pn, how: 'direct', warnings, terms };
   const T = tpl.esc.terms || [];
   if (!T.length) { warnings.push(t('Fiyat farkı açık ama endeks terimi tanımlı değil (Pn girilmeli)')); return { pn: null, how: 'none', warnings, terms, gaps: [...warnings] }; }
-  let pn = 0, wsum = 0, ok = true;
+  let pn = 0, ok = true;
   for (const tm of T) {
-    const cur = num(period?.esc?.idx?.[tm.key]);
+    const cur = num(period?.esc?.idx?.[tm.id ?? tm.key]);
     const ratio = tm.base > 0 && cur != null ? cur / tm.base : null;
     terms.push({ ...tm, cur, ratio });
-    wsum += tm.weight || 0;
     if (ratio == null) { ok = false; warnings.push(tm.base > 0 ? t('{label}: dönem endeksi girilmemiş', { label: tm.label }) : t('{label}: temel endeks girilmemiş', { label: tm.label })); gaps.push(warnings.at(-1)); continue; }
     pn += (tm.weight || 0) * ratio;
   }
-  if (Math.abs(wsum - 1) > 1e-6) warnings.push(t('Fiyat farkı ağırlıkları toplamı {wsum} (1 olmalı)', { wsum: (+wsum.toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 }) }));
+  const wn = weightNote(T);
+  if (wn) { warnings.push(wn); gaps.push(wn); }
   return { pn: ok ? round(pn, 6) : null, how: ok ? 'index' : 'none', warnings, terms, gaps };
 }
 
@@ -106,6 +123,7 @@ export function priceIndex(tpl, period) {
  * @param {object} tpl normalizeTemplate()
  * @param {object} q computeQuantities() sonucu
  * @returns {{rows: object[]}} her dönem için {p, now: {...}, cum: {...}, prev: {...}, pn, ded: [{id,label,now,cum,prev}], warnings, gaps}
+ *   escOn, B, fictional ve ded[].how/rate/base (pct | override: dönemde elle | manual) onaylı dönemde onay kaydındandır; full: kayıt bunları içeriyor
  *   gaps: ödenecek tutarı eksik bırakan girilmemiş değerler (metin); escGap: fiyat farkı açık ama hesaplanamadı (0,00 bir sonuç değildir)
  */
 export function computeIcmal(tpl, q) {
@@ -123,9 +141,20 @@ export function computeIcmal(tpl, q) {
       const now = pick(S.now), prev = pick(S.prev), cum = pick(S.cum);
       if (Object.keys(acc).some((k) => Math.abs(acc[k] - prev[k]) > 0.005)) warnings.push(t('{no} No\'lu hak ediş onaylı: önceki icmal onaydan sonra değişti — onaylı değerler kullanıldı', { no: p.no }));
       for (const k of Object.keys(acc)) acc[k] = cum[k];
-      const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum') }));
+      const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum'), ...(d.how ? { how: String(d.how), rate: num(d.rate), base: DED_BASES[d.base] ? d.base : 'work' } : {}) }));
+      const Z = p.snap, full = Z.v >= 2, escHow = String(S.escHow || 'none'), escTerms = Array.isArray(S.escTerms) ? S.escTerms : [];
+      const gapList = Array.isArray(S.gaps) ? S.gaps.map(String) : [];
+      // onay anındaki uyarılar kayıttadır; bunları saklamayan eski onayda kayıtlı girdilerden bulunabilenler ve eksik bilgi yazılır
+      const said = full ? (Array.isArray(Z.warn) ? Z.warn.map(unpackMessage) : []) : [];
+      if (!full) {
+        const wn = escHow === 'index' ? weightNote(escTerms) : '';
+        if (wn && !gapList.includes(wn)) gapList.push(wn);
+        said.push(...gapList, t('{no} No\'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı', { no: p.no }));
+      }
       for (const d of ded) { dacc.set(d.id, d.cum); dname.set(d.id, d.label); }
-      out.push(addRedo({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, gaps: Array.isArray(S.gaps) ? S.gaps.map(String) : [], escGap: !!S.escGap, warnings: [...P.warnings, ...warnings, ...(Array.isArray(S.gaps) ? S.gaps.map(String) : [])] }, P.redo || 0));
+      out.push(addRedo({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow, escTerms, vatPct: num(S.vatPct), ded, frozen: true, full,
+        escOn: full ? !!Z.esc?.on : escHow !== 'none' || !!S.escGap || escTerms.length > 0 || !!(now.esc || prev.esc || cum.esc), B: full ? num(Z.esc?.B) : null, fictional: full && !!Z.fictional,
+        gaps: gapList, escGap: !!S.escGap, warnings: [...P.warnings, ...said, ...warnings] }, P.redo || 0));
       continue;
     }
     const A = P.work.now;
@@ -136,7 +165,7 @@ export function computeIcmal(tpl, q) {
       if (p.esc?.amount != null) { F = round(p.esc.amount, 2); escHow = 'manual'; }
       else if (pi.pn != null) {
         if (tpl.esc.B == null) { escGap = true; gaps.push(t('Fiyat farkı B katsayısı girilmemiş (fiyat farkı hesaplanmadı)')); warnings.push(gaps.at(-1)); }
-        else { F = round(A * tpl.esc.B * (pi.pn - 1), 2); escHow = pi.how; }
+        else { F = round(A * tpl.esc.B * (pi.pn - 1), 2); escHow = pi.how; gaps.push(...(pi.gaps || [])); }
       } else { escGap = true; gaps.push(...pi.gaps); }
     }
     const T = round(A + F, 2);
@@ -149,12 +178,13 @@ export function computeIcmal(tpl, q) {
     let Dsum = 0;
     for (const d of tpl.deductions || []) {
       let v;
+      const how = d.kind === 'manual' ? 'manual' : p.ded?.[d.id] != null ? 'override' : 'pct';
       if (d.kind === 'manual') v = round(num(p.ded?.[d.id], 0), 2);
       else if (p.ded?.[d.id] != null) v = round(p.ded[d.id], 2); // dönemde elle düzeltme
       else { if (d.rate == null) { gaps.push(t('"{label}": oran girilmemiş', { label: d.label })); warnings.push(gaps.at(-1)); } v = round((bases[d.base] || 0) * (d.rate || 0) / 100, 2); }
       const prev = dacc.get(d.id) || 0, cum = round(prev + v, 2);
       dacc.set(d.id, cum); dname.set(d.id, d.label);
-      ded.push({ id: d.id, label: d.label, now: v, prev, cum });
+      ded.push({ id: d.id, label: d.label, now: v, prev, cum, how, rate: d.rate, base: d.base });
       Dsum += v;
     }
     // şablondan silinmiş ama onaylı dönemde kesilmiş kalem: kümülatif toplamda durduğu için satırı da görünür
@@ -165,7 +195,7 @@ export function computeIcmal(tpl, q) {
     const prev = { ...acc };
     for (const k of Object.keys(acc)) acc[k] = round(acc[k] + now[k], 2);
     if (pay < 0) warnings.push(t('Ödenecek tutar negatif'));
-    out.push(addRedo({ p, now, prev, cum: { ...acc }, pn: pi.pn, escHow, escTerms: pi.terms, vatPct: vp, ded, gaps, escGap, warnings: [...P.warnings, ...warnings] }, P.redo || 0));
+    out.push(addRedo({ p, now, prev, cum: { ...acc }, pn: pi.pn, escHow, escTerms: pi.terms, vatPct: vp, ded, escOn: !!tpl.esc?.on, B: tpl.esc?.B ?? null, fictional: !!tpl.fictional, gaps, escGap, warnings: [...P.warnings, ...warnings] }, P.redo || 0));
   }
   return { rows: out };
 }

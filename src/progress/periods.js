@@ -20,8 +20,8 @@ import { entLength, entArea } from '../qprops.js';
 import { unitToMeter } from '../calc.js';
 import { findByUid } from '../uid.js';
 import { newId, itemAmount, contractTotal, keepIdentity, qtyDigits, overQty } from './contract.js';
-import { unitFactor, unitLabel } from '../prices.js';
-import { t, fmtNum, numLocale } from '../i18n.js';
+import { unitFactor, unitLabel, unitDim } from '../prices.js';
+import { t, fmtNum, numLocale, unpackMessage } from '../i18n.js';
 import { dateUi, todayIso } from '../i18nout.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -92,13 +92,15 @@ function validSnap(s) {
  * sözleşme fiyatı ya da önceki dönem değişse de bu değerlerle raporlanır ve sonraki dönemin "önceki" sütunlarına girer.
  * @param {object} P computeQuantities().periods[n]
  * @param {object} I computeIcmal().rows[n]
+ * @param {object|null} o belgeye yazılan öbür bilgiler (v: 2): {meta, warn, qwarn, diff}. Yalnız gerçek onay anında verilir (model.js setLocked);
+ *   görüntüsüz eski kilitli dönem sonradan dondurulurken verilmez, çünkü o anki değerler onay anınınki değildir
  */
-export function snapshotOf(P, I) {
+export function snapshotOf(P, I, o = null) {
   const items = {};
-  for (const [id, x] of P.items) items[id] = { cum: x.cum, prev: x.prev, amtCum: x.amtCum, amtPrev: x.amtPrev, ...(x.it ? { at: { poz: x.it.poz, desc: x.it.desc, unit: x.it.unit, qty: x.it.qty, price: x.it.price } } : {}) };
+  for (const [id, x] of P.items) items[id] = { cum: x.cum, prev: x.prev, amtCum: x.amtCum, amtPrev: x.amtPrev, ...(x.it ? { at: { no: x.it.no, poz: x.it.poz, desc: x.it.desc, unit: x.it.unit, qty: x.it.qty, price: x.it.price } } : {}) };
   const cp = (o) => JSON.parse(JSON.stringify(o ?? null));
   return {
-    t: new Date().toISOString(), items, redo: P.redo || 0, ...(P.contract ? { contract: cp(P.contract) } : {}),
+    t: new Date().toISOString(), ...(o ? { v: 2, on: todayIso(), ...cp(o), esc: { on: !!I.escOn, B: I.B ?? null }, fictional: !!I.fictional } : {}), items, redo: P.redo || 0, ...(P.contract ? { contract: cp(P.contract) } : {}),
     icmal: { now: cp(I.now), prev: cp(I.prev), cum: cp(I.cum), ded: cp(I.ded), pn: I.pn ?? null, escHow: I.escHow || 'none', escTerms: cp(I.escTerms || []), vatPct: I.vatPct ?? null, ...(I.gaps?.length ? { gaps: cp(I.gaps), escGap: !!I.escGap } : {}) },
   };
 }
@@ -116,11 +118,12 @@ export function normalizePeriods(list) {
 
 /**
  * Onaylı dönemde kalemin onay anındaki sözleşme bilgisi (poz, tanım, birim, miktar, birim fiyat). Bunları saklamayan eski
- * görüntüde güncel fiyat onaylı tutarı vermiyorsa miktar ve fiyat bilinmiyor demektir (null; çıktılarda "—").
+ * görüntüde sözleşme miktarı bilinmez; güncel fiyat da ancak onaylı tutarı veriyorsa yazılır (null: çıktılarda "—").
  */
-function itemAt(it, s, stale) {
-  if (s?.at && typeof s.at === 'object') return { ...it, poz: String(s.at.poz ?? it.poz), desc: String(s.at.desc ?? it.desc), unit: String(s.at.unit || it.unit), qty: num(s.at.qty), price: num(s.at.price) };
-  return s && stale && !(Math.abs(num(s.cum, 0)) > 1e-9 && !priceDiffers(it, s)) ? { ...it, qty: null, price: null } : it;
+function itemAt(it, s) {
+  if (s?.at && typeof s.at === 'object') return { ...it, poz: String(s.at.poz ?? it.poz), desc: String(s.at.desc ?? it.desc), no: String(s.at.no ?? it.no), unit: String(s.at.unit || it.unit), qty: num(s.at.qty), price: num(s.at.price) };
+  if (!s) return { ...it, qty: null, price: null }; // onaydan sonra eklenen kalem onaylı sözleşmede yoktur
+  return { ...it, qty: null, price: Math.abs(num(s.cum, 0)) > 1e-9 && !priceDiffers(it, s) ? it.price : null };
 }
 /** redo saklamayan eski onayda önceki işin birim fiyat farkı: onay anındaki fiyattan geri bulunur (fiyatı da saklanmamış kalem katılmaz) */
 const oldRedo = (S) => round(Object.values(S.items).reduce((s, x) => s + (num(x?.at?.price) != null ? round(num(x.prev, 0) * x.at.price, 2) - num(x.amtPrev, 0) : 0), 0), 2);
@@ -146,15 +149,14 @@ export function computeQuantities(contract, periods) {
   const lastAmt = new Map(); // önceki dönemin kümülatif tutarı (onaylı dönemde anlık görüntüden)
   const known = new Set(items.map((it) => it.id));
   const out = [];
-  const live = { total: contractTotal(contract), currency: contract?.currency || '', frozenAt: contract?.frozenAt ?? null, n: items.length };
+  const live = { total: contractTotal(contract), currency: contract?.currency || '', frozenAt: contract?.frozenAt ?? null, n: items.length, name: contract?.name || '', rounding: contract?.rounding ?? null };
   let prevDate = '', prevCur = '';
   for (const p of periods) {
     const warnings = [];
     if (p.date && prevDate && p.date < prevDate) warnings.push(t('Dönem tarihi ({date}) önceki dönemden ({prevDate}) önce', { date: dateUi(p.date), prevDate: dateUi(prevDate) }));
     if (p.date) prevDate = p.date;
     const S = p.locked && p.snap ? p.snap : null; // onaylı dönem: anlık görüntü
-    const stale = !!S && !S.contract && items.some((it) => S.items[it.id] && !S.items[it.id].at && priceDiffers(it, S.items[it.id]));
-    const con = S?.contract && typeof S.contract === 'object' ? { ...live, ...S.contract } : stale ? { ...live, total: null, frozenAt: null } : live;
+    const con = S?.contract && typeof S.contract === 'object' ? { ...live, name: '', rounding: null, ...S.contract } : S ? { ...live, total: null, frozenAt: null, name: '', rounding: null } : live;
     if (prevCur && con.currency && prevCur !== con.currency) warnings.push(t('{no} No\'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar', { no: p.no, a: prevCur, b: con.currency }));
     prevCur = con.currency;
     const inc = new Map();
@@ -187,7 +189,7 @@ export function computeQuantities(contract, periods) {
         amtCum = !contract.keepApproved || Math.abs(itemAmount(it, prev) - amtPrev) <= 0.004 ? itemAmount(it, cum) : round(cum < prev && prev > 0 ? amtPrev * cum / prev : amtPrev + itemAmount(it, cum - prev), 2);
         src = hasCum ? 'cum' : inc.has(it.id) ? 'lines' : 'carry';
       }
-      const now = round(cum - prev, qtyDigits(it)), v = S ? itemAt(it, s, stale) : it;
+      const now = round(cum - prev, qtyDigits(it)), v = S ? itemAt(it, s) : it;
       const r = { cum, prev, now, amtCum, amtPrev, amtNow: round(amtCum - amtPrev, 2), pct: v.qty > 0 ? cum / v.qty * 100 : null, src, it: v };
       rows.set(it.id, r);
       const tag = v.poz || v.desc || it.id;
@@ -207,11 +209,32 @@ export function computeQuantities(contract, periods) {
       last.set(it.id, cum);
       lastAmt.set(it.id, amtCum);
     }
+    // yeniden dondurmada sözleşmeden çıkan (ölçümsüz) kalem onaylı belgede kalır
+    if (S) for (const [id, s] of Object.entries(S.items)) if (!known.has(id) && s?.at) {
+      const v = itemAt({ id, no: '', poz: '', desc: '', unit: '' }, s), cum = num(s.cum, 0), prev = num(s.prev, 0), amtCum = num(s.amtCum, 0), amtPrev = num(s.amtPrev, 0);
+      rows.set(id, { cum, prev, now: round(cum - prev, 9), amtCum, amtPrev, amtNow: round(amtCum - amtPrev, 2), pct: v.qty > 0 ? cum / v.qty * 100 : null, src: 'snap', it: v });
+    }
+    if (S?.v >= 2) warnings.splice(0, warnings.length, ...(Array.isArray(S.qwarn) ? S.qwarn.map(unpackMessage) : [])); // onay anındaki uyarılar
     if (drift) warnings.push(t('{no} No\'lu hak ediş onaylı: önceki dönem(ler) onaydan sonra değişti — onaylı değerler kullanıldı', { no: p.no }));
     wc = round(wc, 2); wp = round(wp, 2);
     out.push({ p, items: rows, work: { cum: wc, prev: wp, now: round(wc - wp, 2) }, redo: S ? num(S.redo) ?? oldRedo(S) : round(redoSum, 2), contract: con, warnings, frozen: !!S });
   }
   return { periods: out };
+}
+
+/** Dönemin belgelerine yazılan satırlar [{id, x}]: taslakta sözleşme kalemleri, onaylı dönemde onay anındaki sözleşme (sırasıyla) */
+export function printedRows(contract, P) {
+  const items = contract?.items || [];
+  if (!P?.frozen) return items.map((it) => ({ id: it.id, x: P?.items.get(it.id) }));
+  const S = P.p.snap.items;
+  return [...P.items].filter(([id, x]) => S[id] || x.cum || x.prev).map(([id, x]) => ({ id, x })).sort((a, b) => (parseInt(a.x.it.no, 10) || 0) - (parseInt(b.x.it.no, 10) || 0));
+}
+
+/** Ölçüm satırı miktara girdi mi: '' girdi, 'cum' kalemde kümülatif girildi, 'expr' ifade hatalı, 'item' kalem sözleşmede yok. Dönemin kendi (kilitli) girdisinden bulunur */
+export function lineIgnored(P, L) {
+  if (!P.items.has(L.itemId)) return 'item';
+  if (Object.prototype.hasOwnProperty.call(P.p.cum, L.itemId)) return 'cum';
+  return L.expr && evalQtyExpr(L.expr).error ? 'expr' : '';
 }
 
 // ---------------------------------------------------------------- çizimden ölçüm
@@ -261,19 +284,25 @@ export function defaultMeasure(it) {
 }
 
 const MODE_UNIT = { length: 'm', area: 'm²', count: 'adet' };
+/** Ölçüm türü kalemin birimine yazılabilir mi: ölçü aynıysa, dondurmada kabul edilen metraj birimiyse ya da sayılan kalemin birimi tanınmıyorsa (nokta, set) */
+export function measureFits(it, mode = 'length') {
+  const mu = MODE_UNIT[mode] || 'adet', u = it?.unit;
+  return unitFactor(mu, it?.qtyUnit || u).ok || unitFactor(mu, u).ok || (mode === 'count' && unitDim(u) == null);
+}
 /**
  * Çizimden ölçülen değeri (uzunluk m, alan m², adet) kalemin poz birimine çevirir:
  *   ölçüm birimi kalemin metraj birimiyse  q_poz = q × k (kalem çarpanı)
  *   değilse ve birimler dönüşebiliyorsa      q_poz = q × unitFactor(ölçüm birimi, poz birimi)   (ör. m → km: 0,001)
  *   aksi hâlde                               q_poz = q × k
  */
+
 export function measureToPoz(it, value, mode = 'length') {
   const v = +value || 0;
   const k = it?.factor > 0 ? it.factor : 1;
   const mu = MODE_UNIT[mode] || 'adet';
   if (unitLabel(it?.qtyUnit || it?.unit) === unitLabel(mu)) return v * k;
   const uf = unitFactor(mu, it?.unit);
-  return uf.ok ? v * uf.factor : v * k;
+  return uf.ok ? v * uf.factor : v * unitFactor(mu, it?.qtyUnit).factor * k;
 }
 
 /** Ölçüm satırını çizimden yeniden ölçer (sel / layer); değer poz birimine çevrilir. Değişmezse null. */

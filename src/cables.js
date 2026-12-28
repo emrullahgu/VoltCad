@@ -17,7 +17,7 @@ import { inherit, formatRefdes, natural } from './refdes.js';
 import { t, tOut, tnOut, parseNum } from './i18n.js';
 import { leadNum } from './leadnum.js';
 import { parseCableText } from './cabletext.js';
-import { unitFactor } from './prices.js';
+import { unitFactor, unitKey } from './prices.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
 export const CABLE_LAYER = 'E-KUMANDA';
@@ -49,7 +49,7 @@ export function parseLength(v) {
   const m = /^([^a-zçğıöşü]*(?:\de[+-]?\d+)?)\s*([a-zçğıöşü.]*)$/i.exec(s), raw = m?.[1].trim(), num1 = raw?.replace(/\s/g, '');
   if (!m || /^\+?[1-9]\d{0,2}[.,]\d{3}$/.test(num1)) return NaN;
   if (/[\s'_]/.test(raw) && !/^\+?\d{1,3}(?:[\s'_]\d{3})+(?:[.,]\d*)?$/.test(raw)) return NaN; // boşluk yalnız binlik ayırıcıdır: "12 5" 125 değildir
-  const u = m[2] ? unitFactor(m[2], 'm') : { factor: 1, ok: true };
+  const u = !m[2] ? { factor: 1, ok: true } : ['cm', 'mm'].includes(unitKey(m[2])) ? { ok: false } : unitFactor(m[2], 'm'); // "10 mm" boy değil kesit / çap olabilir
   const n = parseNum(num1, { lang: 'tr' });
   return u.ok && n >= 0 && Number.isFinite(n) ? +(n * u.factor).toFixed(6) : NaN;
 }

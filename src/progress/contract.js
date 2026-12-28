@@ -10,11 +10,13 @@
 //   q_poz = q_metraj × k          (k = prices.js unitFactor(metraj birimi, poz birimi).factor)
 // Tutar: T = round₂(q_poz × P)    (P: sözleşme birim fiyatı; kuruşa yuvarlanır, yarım değer sıfırdan uzağa — Excel ROUND)
 import { round, rowKey } from '../boqcost.js';
-import { unitFactor, unitLabel, currencyCode, fold, isRowPoz } from '../prices.js';
+import { unitFactor, unitLabel, unitKey, currencyCode, fold, isRowPoz } from '../prices.js';
 import { t } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 export const CONTRACT_VERSION = 1;
+/** Sözleşme birim fiyatının ondalığı: belgelerde bu haneyle yazılır, tutar yazılan fiyattan bulunur */
+export const PRICE_DIGITS = 4;
 let seq = 0;
 /** Kısa, oturum içinde tekil kimlik (sözleşme kalemi, dönem, satır, kesinti) */
 export const newId = (p = 'K') => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -81,6 +83,7 @@ export function normalizeContract(c) {
   for (const [k, v] of Object.entries(d)) if (c[k] == null) c[k] = v;
   c.currency = currencyCode(c.currency, 'TRY');
   c.name = str(c.name);
+  if (!(num(c.rounding?.from) != null && num(c.rounding?.to) != null)) delete c.rounding;
   c.includeWaste = c.includeWaste !== false;
   c.keepApproved = c.keepApproved === true; // true: onaydan sonra değişen birim fiyat yalnız yeni miktara uygulanır (periods.js)
   const raw = (Array.isArray(c.items) ? c.items : []).filter((x) => x && typeof x === 'object');
@@ -107,7 +110,8 @@ export function contractTotal(c) { return round((c?.items || []).reduce((s, it) 
  * Miktar: includeWaste (varsayılan) ise fire dahil miktar (MALIYET ara toplamı ile aynı), değilse net metraj.
  * @param {object} cost computeCost() sonucu
  * @param {{name?: string, includeWaste?: boolean, keepApproved?: boolean, date?: string, source?: string}} o
- * @returns {{contract: object, skipped: {key: string, item: string, why: string}[]}}
+ * @returns {{contract: object, skipped: {key: string, item: string, why: string}[], rounded: {item: string, from: number, to: number, diff: number}[]}}
+ *   rounded: birim fiyatın 4 ondalığa yuvarlanması tutarını değiştiren kalemler; toplamları contract.rounding {from: keşif, to: sözleşme}
  */
 export function freezeContract(cost, o = {}) {
   const c = emptyContract(cost?.currency || 'TRY');
@@ -115,9 +119,10 @@ export function freezeContract(cost, o = {}) {
   c.includeWaste = o.includeWaste !== false;
   c.keepApproved = o.keepApproved === true;
   c.frozenAt = o.date || todayIso();
+  const rounded = [];
   c.source = str(o.source, t('Keşif / maliyet (MALIYET)'));
   const skipped = [];
-  let i = 0;
+  let i = 0, from = 0;
   for (const L of cost?.lines || []) {
     if (L.status !== 'ok' && L.status !== 'warn') {
       if (L.status !== 'skip') skipped.push({ key: L.key, item: L.item, why: L.status });
@@ -127,13 +132,18 @@ export function freezeContract(cost, o = {}) {
     }
     const factor = L.factor > 0 ? L.factor : 1;
     const q = (c.includeWaste ? L.qtyGross : L.qty) * factor;
+    const exact = (+L.unitPrice || 0) * (L.rate ?? 1);
     c.items.push(normalizeItem({
       id: newId('K'), key: L.key, no: String(++i), poz: L.poz, desc: L.pozDesc || L.item, item: L.item, cat: L.cat,
-      unit: L.priceUnit || L.unit, qtyUnit: L.unit, factor, qty: round(q, 6), waste: c.includeWaste ? L.wastePct || 0 : 0, price: round((+L.unitPrice || 0) * (L.rate ?? 1), 4),
+      unit: L.priceUnit || L.unit, qtyUnit: L.unit, factor, qty: round(q, 6), waste: c.includeWaste ? L.wastePct || 0 : 0, price: round(exact, PRICE_DIGITS),
       src: 'boq', note: L.rate != null && L.rate !== 1 ? `${L.currency} × ${L.rate}` : '',
     }, i - 1));
+    const n = c.items.at(-1), was = round(q * exact, 2), is = itemAmount(n);
+    from += was;
+    if (Math.abs(is - was) > 0.004) rounded.push({ item: L.item, from: exact, to: n.price, diff: round(is - was, 2) });
   }
-  return { contract: c, skipped };
+  if (rounded.length) c.rounding = { from: round(from, 2), to: contractTotal(c) };
+  return { contract: c, skipped, rounded };
 }
 
 /** Kalemin dönemlerdeki ölçümlerini yeni poz birimine çevirir (tutarlar ve onaylı tutarlar değişmez; onay anındaki miktar ve fiyat da aynı birime geçer) */
@@ -207,6 +217,25 @@ export function manualItem({ poz = '', desc = '', unit = 'adet', qty = 0, price 
   const uf = unitFactor('m', unit);
   const len = uf.ok && unitLabel(unit) !== unitLabel('m') && uf.factor !== 1;
   return normalizeItem({ id: newId('K'), key: rowKey(cat, desc || poz), poz, desc, item: desc, cat, unit, qtyUnit: len ? 'm' : unit, factor: len ? uf.factor : 1, qty, price, src: 'manual', note });
+}
+
+const conv = (a, b) => { const u = unitFactor(a, b); return u.ok && !u.warn ? u.factor : null; };
+/**
+ * Kalemin güncel metrajı poz biriminde. Satırın KENDİ birimi çevrilir (dondurmadan sonra m yerine km girilmiş olabilir); poz birimine
+ * çevrilemiyorsa dondurmada kabul edilen metraj birimi ↔ poz birimi çarpanı kullanılır (ör. m ↔ takım 1:1).
+ * Aynı ad birden çok birimle sayılıyorsa (anahtar "…|birim") birimi uyan satır alınır; başka kalemin satırı alınmaz.
+ * @returns {{qty: number|null, row: object|null}} qty null: satır yok (row null) ya da birimi çevrilemiyor
+ */
+export function takeoffToPoz(it, rows, items = []) {
+  const own = new Set(items.filter((x) => x !== it).map((x) => x.key));
+  const tail = (a, b, u) => a.startsWith(`${b}|`) && ['m', unitKey(u)].includes(a.slice(b.length + 1));
+  const list = (rows || []).filter((r) => r.key === it.key || (!own.has(r.key) && (tail(r.key, it.key, r.unit) || tail(it.key, r.key, it.qtyUnit))));
+  list.sort((a, b) => (b.key === it.key) - (a.key === it.key));
+  for (const r of list) {
+    const g = conv(r.unit, it.qtyUnit), f = conv(r.unit, it.unit) ?? (g == null ? null : g * (it.factor > 0 ? it.factor : 1));
+    if (f != null) return { qty: r.qty * f, row: r };
+  }
+  return { qty: null, row: list[0] || null };
 }
 
 /** Metraj miktarı (metraj biriminde) → poz birimine */

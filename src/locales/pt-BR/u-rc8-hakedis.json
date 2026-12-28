@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "O preço unitário do contrato é escrito com 4 casas decimais; por causa do arredondamento, o orçamento de {from} passa a um valor do contrato de {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "Uma quantidade em {a} não pode ser convertida para {b}; nenhuma quantidade foi gravada. Corrija a unidade do item ou informe a quantidade manualmente.",
+  "Onay anındaki fiyat farkı girdileri": "Dados de reajuste de preços na aprovação",
+  "Karşılaştırma tarihi": "Data da comparação",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "No documento de uma medição aprovada é gravada a comparação salva na aprovação, e não esta.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Preços unitários do contrato arredondados para 4 casas decimais: orçamento {from} {cur}, valor do contrato congelado {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "O preço unitário pode ter no máximo 4 casas decimais",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "A medição nº {no} foi aprovada em uma versão anterior: os dados do projeto e das partes, os avisos, o coeficiente B, os percentuais de dedução e a comparação de quantitativos no momento da aprovação não foram registrados e por isso não são mostrados",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "Esta comparação está desatualizada: o levantamento mudou depois dela. Refaça a comparação.",
+  "Onay tarihi": "Data de aprovação",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "não considerada: foi informada uma quantidade acumulada para o item",
+  "hesaba katılmadı: ifade hatalı": "não considerada: erro de expressão",
+  "hesaba katılmadı: kalem sözleşmede yok": "não considerada: item fora do contrato"
+}

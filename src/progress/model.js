@@ -3,12 +3,12 @@
 // Parçalar: contract.js (sözleşme keşfi), periods.js (dönem / ataşman / miktar), icmal.js (fiyat farkı, KDV, kesinti, icmal),
 // revdiff.js (metraj farkı), xlsxf.js + workbook.js (formüllü XLSX), report.js (PDF).
 import { normalizeContract, emptyContract, contractTotal, qtyDigits } from './contract.js';
-import { normalizePeriods, computeQuantities, snapshotOf } from './periods.js';
+import { normalizePeriods, computeQuantities, snapshotOf, printedRows } from './periods.js';
 import { keepIdentity } from './contract.js';
 import { normalizeTemplate, emptyTemplate, computeIcmal } from './icmal.js';
 import { toCsv, csvNum, unitLabelOut } from '../prices.js';
-import { tOut, N_, fmtNumOut } from '../i18n.js';
-import { toOut, dateOut, pctOut } from '../i18nout.js';
+import { tOut, N_, fmtNumOut, withMessageTrace } from '../i18n.js';
+import { toOut, dateOut, pctOut, todayIso } from '../i18nout.js';
 
 export const PROGRESS_KEY = 'progress';
 export const PROGRESS_VERSION = 1;
@@ -43,7 +43,7 @@ export function normalizeProgress(st) {
 /**
  * Tüm hesap: sözleşme bedeli, dönem miktarları, icmal.
  * Onaylı (kilitli) olup anlık görüntüsü bulunmayan dönemler (eski dosya / elle kilitlenmiş) bu hesapta dondurulur:
- * p.snap yazılır (durum değişir, proje kaydında saklanır).
+ * p.snap yazılır (durum değişir, proje kaydında saklanır). Onay anı geçmiş olduğundan künye, B, uyarı ve karşılaştırma yazılmaz (snap.v yok).
  */
 export function computeAll(st) {
   let q = computeQuantities(st.contract, st.periods);
@@ -54,13 +54,44 @@ export function computeAll(st) {
   return { total: contractTotal(st.contract), q: q.periods, icmal: ic.rows, currency: st.contract.currency };
 }
 
-/** Dönemi onaylar (kilitler: o anki değerlerin anlık görüntüsü alınır) ya da onayı kaldırır (anlık görüntü silinir) */
-export function setLocked(st, p, on) {
+/**
+ * Dönemi onaylar (kilitler: o anki değerlerin ve belgeye yazılan bütün bilgilerin anlık görüntüsü alınır) ya da onayı kaldırır (görüntü silinir).
+ * diff: belgeye giren metraj karşılaştırması {label, t, d, stale?} (varsayılan st.lastDiff). Uyarılar dilden bağımsız saklanır.
+ */
+export function setLocked(st, p, on, diff = st.lastDiff) {
   if (!p) return;
   delete p.snap;
-  p.locked = !!on;
-  if (on) computeAll(st);
+  p.locked = false;
+  if (!on) return;
+  withMessageTrace((pack) => {
+    const r = computeAll(st), n = st.periods.indexOf(p), P = r.q[n], I = r.icmal[n];
+    const list = (a) => [...new Set(a)].map((w) => pack(w));
+    if (P) p.snap = snapshotOf(P, I, { meta: st.meta, qwarn: list(P.warnings), warn: list(I.warnings.slice(P.warnings.length)), diff: diff?.d ? diff : null });
+  });
+  p.locked = true;
 }
+
+/** Dönemin belgesine giren metraj karşılaştırması: onaylı dönemde yalnız onayda saklanan; taslakta verilen (güncel) */
+export function diffFor(P, live) {
+  const d = P?.frozen ? P.p.snap.diff : live;
+  return d && Array.isArray(d.d?.rows) && d.d.totals && d.d.counts ? d : null;
+}
+/** Saklanan an (ISO, UTC) → belge dilinde yerel tarih ve saat; an değilse '' */
+export function stampOut(iso, day = dateOut) {
+  const x = new Date(iso);
+  return /^\d{4}-\d\d-\d\dT/.test(String(iso)) && !Number.isNaN(+x) ? `${day(todayIso(x))} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}` : '';
+}
+/** Karşılaştırmanın tarihi ve güncelliği (bütün belgelerde aynı satırlar) */
+export const diffRows = (diff) => [...(stampOut(diff.t) ? [[tOut('Karşılaştırma tarihi'), stampOut(diff.t)]] : []), ...(diff.stale ? [[tOut('Uyarı'), tOut(DIFF_STALE)]] : [])];
+export const DIFF_STALE = N_('Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.');
+
+/** Belge künyesi [[ad, değer]]: onaylı dönemde onay anındaki; saklanmamışsa boş (icmal uyarısı bunu yazar) */
+export function partyRows(st, P) {
+  const m = (P?.frozen ? P.p.snap.meta : st.meta) || {};
+  return [[tOut('İş / proje'), m.project], [tOut('Sözleşme no'), m.contractNo], [tOut('İşveren'), m.employer], [tOut('Yüklenici'), m.contractor]].filter((r) => r[1]).map((r) => [r[0], String(r[1])]);
+}
+/** Onay tarihi satırı; onaylı değilse ya da saklanmamışsa boş */
+export const approvalRows = (P) => (P?.frozen && P.p.snap.on ? [[tOut('Onay tarihi'), dateOut(P.p.snap.on)]] : []);
 
 /** Seçili dönemin indeksi (yoksa son dönem) */
 export function periodIndex(st, id = st.cur) {
@@ -78,16 +109,16 @@ export function progressCsv(st, res, idx) {
   const P = res.q[idx], I = res.icmal[idx];
   if (!P) return toCsv([[tOut('Hak ediş dönemi yok')]]);
   const cur = P.contract.currency;
-  const R = [[tOut('{no} No\'lu hak ediş — {date}', { no: P.p.no, date: dateOut(P.p.date) })], [],
+  const R = [[tOut('{no} No\'lu hak ediş — {date}', { no: P.p.no, date: dateOut(P.p.date) })], ...partyRows(st, P), [tOut('Durum'), P.p.locked ? tOut('onaylı (kilitli){frozen}', { frozen: '' }) : tOut('taslak')], ...approvalRows(P), [],
     [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Sözleşme miktarı'), tOut('Birim fiyat ({cur})', { cur }), tOut('Önceki kümülatif'), tOut('Bu dönem'), tOut('Kümülatif'), tOut('Önceki tutar ({cur})', { cur }), tOut('Kümülatif tutar ({cur})', { cur }), tOut('Bu dönem tutar ({cur})', { cur }), tOut('Gerçekleşme %')]];
-  for (const it of st.contract.items) {
-    const r = P.items.get(it.id), v = r.it; // onaylı dönemde onay anındaki birim fiyat ve miktar
-    R.push([it.no, v.poz, v.desc, unitLabelOut(v.unit), v.qty == null ? '—' : n3(v.qty), v.price == null ? '—' : csvNum(v.price, 4), csvNum(r.prev, qtyDigits(it)), csvNum(r.now, qtyDigits(it)), csvNum(r.cum, qtyDigits(it)), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
+  for (const { x: r } of printedRows(st.contract, P)) {
+    const v = r.it; // onaylı dönemde onay anındaki birim fiyat ve miktar
+    R.push([v.no, v.poz, v.desc, unitLabelOut(v.unit), v.qty == null ? '—' : n3(v.qty), v.price == null ? '—' : csvNum(v.price, 4), csvNum(r.prev, qtyDigits(v)), csvNum(r.now, qtyDigits(v)), csvNum(r.cum, qtyDigits(v)), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
   }
   R.push(['', '', tOut('Toplam'), '', '', '', '', '', '', n2(P.work.prev), n2(P.work.cum), n2(P.work.now), '']);
   R.push([], [tOut('İcmal'), '', '', tOut('Kümülatif'), tOut('Önceki'), tOut('Bu dönem')]);
   for (const [label, k] of icmalRows(I)) {
-    if (k === 'ded') { for (const d of I.ded) R.push([d.label, '', '', n2(d.cum), n2(d.prev), n2(d.now)]); continue; }
+    if (k === 'ded') { for (const d of I.ded) R.push([dedLabel(d), '', '', n2(d.cum), n2(d.prev), n2(d.now)]); continue; }
     R.push([label(I), '', '', n2(I.cum[k]), n2(I.prev[k]), icmalNow(I, k, n2)]);
   }
   if (P.warnings.length || I.warnings.length) { R.push([], [tOut('Uyarılar')]); for (const w of [...new Set(I.warnings)]) R.push(['', toOut(w)]); }
@@ -99,6 +130,10 @@ export function progressCsv(st, res, idx) {
 export const redoLabel = () => `  ${tOut('bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)')}`;
 /** Bu dönemin tutarı: hesaplanamayan fiyat farkı 0,00 yazılmaz */
 export const icmalNow = (I, k, f) => (k === 'esc' && I.escGap ? '—' : f(I.now[k]));
+/** Kesinti adı; orana karşın dönemde elle yazılmış tutar işaretlenir */
+export const dedLabel = (d) => d.label + (d.how === 'override' ? ` — ${tOut('elle (dönem)')}` : '');
+/** Fiyat farkı satırının adı: tutar neyle bulunduysa o yazılır (elle girilen tutarın Pn ile ilgisi yoktur) */
+export const escLabel = (I) => tOut('Fiyat farkı (F){pn}', { pn: I.escHow === 'manual' ? ` — ${tOut('elle girildi')}` : I.pn != null ? ` — Pn = ${fmtNumOut(I.pn, 6)}` : I.escGap ? ` — ${tOut('hesaplanmadı')}` : '' });
 /** Eksik girdiyle bulunan toplamların satır adına eklenen not; eksik yoksa '' */
 export const gapNote = (I) => (I.gaps?.length ? ` — ${tOut('KESİN DEĞİL, eksik girdi var')}` : '');
 /** Dönemin icmal satırları: birim fiyat farkı satırı yalnız tutarı varsa */
@@ -107,7 +142,7 @@ export const icmalRows = (I) => ICMAL_ROWS.filter(([, k]) => k !== 'redo' || I.c
 const ICMAL_ROWS = [
   [() => tOut('Sözleşme fiyatlarıyla yapılan iş (A)'), 'work'],
   [redoLabel, 'redo'],
-  [(I) => tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn = ${fmtNumOut(I.pn, 6)}` : I.escGap ? ` — ${tOut('hesaplanmadı')}` : '' }), 'esc'],
+  [escLabel, 'esc'],
   [() => tOut('Toplam (A + F)'), 'total'],
   [(I) => `${tOut('KDV')} (${pctOut(fmtNumOut(I.vatPct ?? 0))})`, 'vat'],
   [() => tOut('Tahakkuk (KDV dahil)'), 'gross'],

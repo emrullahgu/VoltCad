@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "Umowna cena jednostkowa jest zapisywana z 4 miejscami po przecinku; przez zaokrąglenie kosztorys {from} daje cenę umowną {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "Ilości w jednostce {a} nie można przeliczyć na {b}; ilości nie zapisano. Popraw jednostkę pozycji albo wprowadź ilość ręcznie.",
+  "Onay anındaki fiyat farkı girdileri": "Dane waloryzacji cen w chwili zatwierdzenia",
+  "Karşılaştırma tarihi": "Data porównania",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "W dokumencie zatwierdzonego rozliczenia zapisywane jest porównanie zachowane przy zatwierdzeniu, a nie to.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Umowne ceny jednostkowe zaokrąglono do 4 miejsc po przecinku: kosztorys {from} {cur}, zamrożona cena umowna {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "Cena jednostkowa może mieć najwyżej 4 miejsca po przecinku",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "Rozliczenie częściowe nr {no} zatwierdzono w starszej wersji: dane projektu i stron, ostrzeżenia, współczynnik B, stawki potrąceń i porównanie ilości z chwili zatwierdzenia nie są zapisane, dlatego ich nie podano",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "To porównanie jest nieaktualne: przedmiar zmienił się po jego wykonaniu. Wykonaj je ponownie.",
+  "Onay tarihi": "Data zatwierdzenia",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "nie uwzględniono: dla pozycji wprowadzono ilość narastającą",
+  "hesaba katılmadı: ifade hatalı": "nie uwzględniono: błąd wyrażenia",
+  "hesaba katılmadı: kalem sözleşmede yok": "nie uwzględniono: pozycji nie ma w umowie"
+}

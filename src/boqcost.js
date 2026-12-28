@@ -108,11 +108,12 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
   const fail = (s, p) => { incomplete = true; issue(s, p); };
   const add = (cat, item, unit, qty, panel, note, id = item) => { // id: anahtardaki ad (kabloda normCable; kayıtlı eşlemeler korunur)
     if (!(qty > 0)) return;
-    // aynı kalem başka birimle: uzunluklar (m / km / 100 m) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
+    // aynı kalem başka birimle: aynı ölçüdeki miktarlar (m / km / 100 m, kg / t) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
     // İlk birim eski anahtarı korur (kayıtlı eşlemeler), sonraki birimlerin anahtarına birim eklenir (bütün uzunluklar: m).
     const base = rowKey(cat, id), joins = (x) => { const u = unitFactor(unit, x.unit); return u.ok && !u.warn; };
     let key = base, r = rows.get(key);
     if (r && !joins(r)) { key = `${base}|${unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
+    if (!r && key !== base) { r = [...rows.values()].find((x) => x.key.startsWith(`${base}|`) && joins(x)); key = r?.key ?? key; } // kg satırı varken t
     if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
     const k = unitFactor(unit, r.unit).factor;
     qty *= k;
