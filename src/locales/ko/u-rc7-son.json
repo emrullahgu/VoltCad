@@ -18,7 +18,7 @@
   "LINE yazın ya da \"Çizgi\" düğmesine basın ve ilk noktayı tıklayın. İmleci gideceği yöne götürüp uzunluğu yazın, Enter'a basın.": "LINE을 입력하거나 \"선\" 버튼을 누르고 첫 점을 클릭하십시오. 커서를 원하는 방향으로 옮기고 길이를 입력한 뒤 Enter를 누르십시오.",
   "Bitirmek için yeniden Enter'a basın. F8 çizgiyi yatay ve düşeyde tutar. Dikdörtgen için RECTANG yazıp iki köşe gösterin.": "끝내려면 Enter를 다시 누르십시오. F8은 선을 수평과 수직으로 유지합니다. 직사각형은 RECTANG을 입력하고 두 모서리를 지정하십시오.",
   "priz, anahtar, armatür, lamba, linye, devre": "콘센트, 스위치, 조명기구, 램프, 회로",
-  "pano, sigorta, kaçak akım, KAK, şalter, faz dengeleme": "분전반, 퓨즈, 누전, RCD, 차단기, 상 평형",
+  "pano, sigorta, kaçak akım, KAK, şalter, faz dengeleme": "분전반, 퓨즈, 누전, 누전차단기, 차단기, 상 평형",
   "yazdırma, çıktı, PDF, ölçek": "인쇄, 출력, PDF, 축척",
   "{v1} beslemesi kesik (kuplaj kapalı)": "{v1} 급전 차단(모선 연결 닫힘)",
   "KESİN DEĞİL, eksik girdi var": "확정 아님, 누락된 입력 있음",
