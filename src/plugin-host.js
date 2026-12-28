@@ -11,6 +11,7 @@
 //     anahtar listesi yayımcı güvenini belirler. İlk yüklemede (ve paket her değiştiğinde) izin onayı istenir.
 //   * Açılışta otomatik yüklenen LISP dosyaları için de dosya özeti (SHA-256) başına güven sorulur.
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { entryBytes } from './zipsafe.js';
 import { API_VERSION } from './ext-api.js';
 import { t } from './i18n.js';
 import { parseManifestV2, askDecision, normAnswer, normAsk, cleanText } from './plugin/sandbox-policy.js';
@@ -310,7 +311,7 @@ export function parsePluginPackage(name, data) {
     let files;
     let total = 0;
     try {
-      files = unzipSync(bytes, { filter: (f) => { total += f.originalSize || 0; if (total > LIMITS.packageBytes * 2) throw new Error(t('Arşiv açılınca çok büyük')); return !f.name.endsWith('/'); } });
+      files = unzipSync(bytes, { filter: (f) => { total += entryBytes(f); if (total > LIMITS.packageBytes * 2) throw new Error(t('Arşiv açılınca çok büyük')); return !f.name.endsWith('/'); } });
     } catch (err) { throw new Error(t('Eklenti arşivi okunamadı: {message}', { message: err?.message || err })); }
     const names = Object.keys(files);
     const mf = names.find((n) => n === 'manifest.json') || (names.filter((n) => /^[^/]+\/manifest\.json$/.test(n)).length === 1 ? names.find((n) => /^[^/]+\/manifest\.json$/.test(n)) : null);

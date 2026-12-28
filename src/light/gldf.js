@@ -18,6 +18,7 @@
 //   geometries Map<id, {id, kind:'simple'|'model', shape?, emitterShape?, files?: [{fileId, lod}]}>
 //   product {name, number, description, attrs}   variants [{id, sortOrder, name, number, description, geometry, attrs}]
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { entryBytes } from '../zipsafe.js';
 import { parseXml } from '../catalog-import.js';
 import { t } from '../i18n.js';
 
@@ -69,7 +70,7 @@ export function unzipEntries(bytes, what = 'GLDF') {
       filter: (f) => {
         n++;
         if (n > LIMITS.maxEntries) throw new Error(t('{what}: çok fazla dosya (> {maxEntries})', { what, maxEntries: LIMITS.maxEntries }));
-        total += f.originalSize || 0;
+        total += entryBytes(f);
         if (total > LIMITS.maxUnzipped) throw new Error(t('{what}: açılmış boyut sınırı aşıldı (> {maxUnzipped} MB)', { what, maxUnzipped: LIMITS.maxUnzipped / 1048576 }));
         return !f.name.endsWith('/');
       },
