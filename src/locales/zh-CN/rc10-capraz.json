@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "发现 {c} 处矛盾：已比较 {n} 项，无法比较 {m} 项。",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "布局 {space} 中的平面图未参与比较：其回路已从其他绘图空间读取。",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}：有系统表标题，但无法读取其各行。",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}：有单线图标题，但无法读取其出线。"
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}：有单线图标题，但无法读取其出线。",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "该列在所有回路中都不同：可能表示其他内容，或读取有误",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "文档可能未完整读取：似乎缺少许多回路",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "读取的值自相矛盾：可能误解了该列或单位",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "两个同名文档的内容完全不同",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "在其他文档中未找到该配电箱，或无法读取其名称",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "读取存疑的条目：{k}。请目视检查。",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "这些值与相邻回路的值相同：可能某份文档中的编号发生了错位，或文字被匹配到了错误的回路"
 }

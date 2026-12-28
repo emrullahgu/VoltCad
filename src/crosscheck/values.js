@@ -66,7 +66,7 @@ const POWER = new RegExp(`(?:(\\d{1,3})\\s*X\\s*)?(${NUM})\\s*(KW|MW|W|WATT|KVA|
 export function parsePower(text, { unit = null, bare = false } = {}) {
   const F = fold(text), m = POWER.exec(F);
   const make = (n, u, k, conf) => {
-    if (!n) return bad(text);
+    if (!n || !/^(?:KW|MW|W|WATT)$/.test(u)) return bad(text); // VA / kVA görünür güçtür, "A" güç değildir
     const f = u === 'W' || u === 'WATT' ? 0.001 : u === 'MW' ? 1000 : 1;
     let v = n.v;
     if (n.amb) { conf = PROBABLE; if (f === 0.001) return val(+(v * 1000 * k * f).toFixed(6), text, conf, { tol: 0.0005 }); }
@@ -118,7 +118,8 @@ const RATINGS = new Set([0.5, 1, 1.6, 2, 3, 4, 5, 6, 8, 10, 13, 15, 16, 20, 25, 
 const MOLDED = /(?:^|[^A-Z])(MCCB|ACB|TMS|KTS|TERMIK\s*MANYETIK|KOMPAKT|ACIK\s*TIP)(?![A-Z])/;
 /**
  * Koruma cihazı: {In, curve ('B'…'Z' | null), mccb, poles}. bare: başlığı koruma olan sütunda birimsiz sayı kabul edilir.
- * "3x40/25", "16-25 A" gibi iki akımlı yazım okunamadı sayılır.
+ * "20/1", "20A/3P": eğik çizgiden sonraki 1–4 kutup sayısıdır. "3x40/25 A": gövde 40, ayar 25 A (olası; frame: gövde).
+ * "16-25 A" gibi ayar aralığı okunamadı sayılır.
  */
 export function parseBreaker(text, { bare = false } = {}) {
   const s = String(text ?? '').trim();
@@ -126,12 +127,17 @@ export function parseBreaker(text, { bare = false } = {}) {
   const none = () => (bare ? bad(s) : null);
   if (!/\d/.test(F)) return none();
   F = F.replace(new RegExp(`${NUM}\\s*KA(?![A-Z])`, 'g'), ' ').replace(new RegExp(`(?:/\\s*)?${NUM}\\s*MA(?![A-Z])(?:\\s*(?:TIP|TYPE)?\\s*(?:AC|A|F|B)(?![A-Z0-9]))?`, 'g'), ' ')
-    .replace(new RegExp(`${NUM}(?:/${NUM})?\\s*V(?:AC)?(?![A-Z])`, 'g'), ' ').replace(/\d+\s*HZ/g, ' ');
+    .replace(new RegExp(`${NUM}(?:/${NUM})?\\s*V(?:AC)?(?![A-Z])`, 'g'), ' ').replace(/\d+\s*HZ/g, ' ').replace(/(?:\/\s*)?(?<![\d.,])0[.,]\d{1,3}\s*A(?![A-Z])/g, ' '); // "40/0,03 A": kaçak akım
   let poles = null;
+  if (bare || /A(?![A-Z])/.test(F)) F = F.replace(/(\d\s*A?)\s*\/\s*([1-4])\s*(?:P(?:\s*\+\s*N)?|N)?(?![\dA-Z.,])/, (_, a, p) => { poles = +p; return a; });
   F = F.replace(/(?:^|[^A-Z0-9])([1-4])\s*P(?:\s*\+\s*N)?(?![A-Z0-9])/, (_, p) => { poles = +p; return ' '; });
   F = F.replace(/(?:^|[^A-Z0-9])([1-4])\s*X\s*(?=[A-Z]?\s*\d)/, (_, p) => { poles ??= +p; return ' '; });
-  if (new RegExp(`${NUM}\\s*A?\\s*[-/]\\s*\\d{2,}(?:[.,]\\d+)?\\s*A?(?![\\d])`).test(F)) return bare || /A(?![A-Z])/.test(F) ? bad(s) : null;
-  const mccb = MOLDED.test(F);
+  const mccb = MOLDED.test(F), two = new RegExp(`(${NUM})\\s*A?\\s*([-/])\\s*(\\d{2,}(?:[.,]\\d+)?)\\s*A?(?![\\d])`).exec(F) || new RegExp(`(?:^|[^A-Z0-9.,])(${NUM})\\s*A?\\s*(-|\\.{2,3})\\s*(${NUM})\\s*A(?![A-Z0-9])`).exec(F); // "5-7 A": termik ayar aralığı
+  if (two) {
+    if (!bare && !mccb && !/A(?![A-Z])/.test(F)) return null;
+    const f = parseNum(two[1])?.v, set = parseNum(two[3])?.v;
+    return two[2] === '/' && f > set && RATINGS.has(f) && RATINGS.has(set) ? val({ In: set, curve: null, mccb, poles }, s, PROBABLE, { frame: f }) : bad(s);
+  }
   const c1 = new RegExp(`(?:^|[^A-Z0-9])([BCDKZLG])\\s*-?\\s*(${NUM})(?:\\s*A)?(?:\\s*/\\s*[1-4]N?)?(?![A-Z0-9])`).exec(F);
   const c2 = new RegExp(`(?:^|[^A-Z0-9.,])(${NUM})\\s*A?\\s*[-/]?\\s*\\(?([BCDKZLG])\\)?(?![A-Z0-9])`).exec(F);
   const c3 = /(?:^|[^A-Z0-9])([BCDKZ])\s*(?:TIPI?|TYPE|EGRISI|CURVE)/.exec(F) || /(?:TIP|TYPE|EGRI|CURVE)\s*[-:]?\s*([BCDKZ])(?![A-Z0-9])/.exec(F);
@@ -143,6 +149,8 @@ export function parseBreaker(text, { bare = false } = {}) {
   if (!curve && c3) curve = c3[1];
   const n = In != null ? parseNum(In) : null;
   if (!n || !(n.v > 0) || n.v > 6300) return none();
+  // "K-105", "C107": harf ve tire ya da bitişik sayı, birim yok, sayı da standart akım değil: şalter değil, kablo ya da linye kodudur
+  if (!RATINGS.has(n.v) && c1 && !/\d\s*A(?![A-Z])/.test(F)) return bad(s);
   return val({ In: n.v, curve, mccb, poles }, s, RATINGS.has(n.v) ? CERTAIN : PROBABLE);
 }
 
@@ -152,7 +160,7 @@ const PH = { L1: 'L1', L2: 'L2', L3: 'L3', R: 'L1', S: 'L2', T: 'L3', A: 'L1', B
 /** Faz: {n: 1 | 3, ph: 'L1' | 'L2' | 'L3' | null}. R/S/T = L1/L2/L3; A/B/C yalnız faz sütununda */
 export function parsePhase(text, { column = false } = {}) {
   const s = String(text ?? '').trim(), F = fold(s).replace(/\s+/g, ' ');
-  if (/(?:^|[^A-Z0-9])(?:3\s*F(?:AZ(?:LI)?)?|3\s*PH?(?:ASE)?|3\s*~|TRIFAZE|THREE[- ]PHASE|L1\s*[-/,+ ]\s*L2\s*[-/,+ ]\s*L3|R\s*[-/,+ ]?\s*S\s*[-/,+ ]?\s*T)(?![A-Z0-9])/.test(F) || (column && F === '3')) return val({ n: 3, ph: null }, s);
+  if (/(?:^|[^A-Z0-9])(?:3\s*F(?:AZ(?:LI)?)?|3\s*PH?(?:ASE)?|3\s*~|TRIFAZE|THREE[- ]PHASE|L1\s*[-/,+ ]?\s*L2\s*[-/,+ ]?\s*L3|R\s*[-/,+ ]?\s*S\s*[-/,+ ]?\s*T)(?![A-Z0-9])/.test(F) || (column && /^(?:3|ABC|A[-/, ]B[-/, ]C)$/.test(F))) return val({ n: 3, ph: null }, s);
   const m = column ? /^(?:FAZ\s*)?(L[123]|[RST]|[ABC])(?:\s*[-/+]?\s*N)?$/.exec(F) : /(?:^|[^A-Z0-9])(L[123])(?![A-Z0-9]|\s*=)/.exec(F) || /^([RST])$/.exec(F);
   if (m) return val({ n: 1, ph: PH[m[1]] }, s);
   if (/(?:^|[^A-Z0-9])(?:1\s*F(?:AZ(?:LI)?)?|1\s*PH(?:ASE)?|1\s*~|MONOFAZE|SINGLE[- ]PHASE)(?![A-Z0-9])/.test(F) || (column && F === '1')) return val({ n: 1, ph: null }, s);
@@ -173,48 +181,74 @@ export function parseCable(text, { column = false } = {}) {
   const s = String(text ?? '').trim(), F = fold(s);
   if (!s || /^-+$/.test(s)) return column ? bad(s) : null;
   if (cut(s)) return bad(s);
-  const p = parseCableText(s);
+  const p = parseCableText(s.replace(/(\d)\s*(?:CORES?|C)\s*(?=[x×X]\s*\d)/i, (m, d) => d + ' '.repeat(m.length - 1))); // "3C x 2.5mm²"
   const tail = p ? F.slice(p.at[1]) : '';
   if (!p || /^\s*A(?![A-Z])/.test(tail) || /^\s*(?:K?W|CM|HZ)(?![A-Z])/.test(tail)) return column ? (/\p{L}{2}/u.test(s) ? val({ raw: F.replace(/\s+/g, '') }, s, PROBABLE) : bad(s)) : null;
   const codes = [...F.matchAll(CODE)].map((m) => m[0].replace(/-[JOURK]$/, '')).filter((c) => !GENERIC.has(c));
   // aynı kesitli ek damar ana gruba katılır: 2x2,5+2,5 = 3x2,5
   const red = p.extras.filter((x) => x !== p.S), cores = p.cores + p.extras.length - red.length;
+  const pe = !p.extras.length && /^\s*(?:MM2)?\s*\+\s*(?:TT|T|PE|E|G|SL)(?![A-Z0-9])/.test(tail) ? 1 : 0; // "2x2,5+TT": aynı kesitli koruma iletkeni ayrı söyleniyor
+  const set = p.cores === 1 && /(?:^|[^\d.,])([2-5])\s*\(\s*$/.exec(F.slice(0, p.at[0])); // "3(1x2,5)": üç tek damar
   const std = SECTIONS.has(p.S) && (p.cores <= 5 || p.S <= 4 || p.single);
   if (!std && !codes.length && !column) return null; // "60x60" armatür ölçüsüdür
-  return val({ n: p.n, cores, S: p.S, red, codes, mat: materialOf(s), at: p.at }, s, std ? CERTAIN : PROBABLE);
+  return val({ n: p.n, cores: set ? +set[1] : cores + pe, S: p.S, red, codes, mat: materialOf(s), at: p.at }, s, std ? CERTAIN : PROBABLE);
 }
 /** Kesit sütunundaki "2,5" / "2,5 mm²" → damar sayısı bilinmeyen kablo */
 export function parseSection(text) {
   const c = parseCable(text);
   if (c?.v?.S) return c;
-  const m = new RegExp(`^\\s*(${NUM})\\s*(?:MM2?)?\\s*$`).exec(fold(text)), n = m && parseNum(m[1]);
+  const m = new RegExp(`^\\s*(${NUM})(?:\\s*/\\s*(${NUM}))?\\s*(?:MM2?)?\\s*$`).exec(fold(text)), n = m && parseNum(m[1]), pe = m?.[2] && parseNum(m[2]); // "2.5/1.5": faz / koruma iletkeni
+  if (pe && !(SECTIONS.has(pe.v) && pe.v <= n?.v)) return bad(text);
   return n && SECTIONS.has(n.v) ? val({ n: null, cores: null, S: n.v, red: [], codes: [], mat: null }, text) : bad(text);
 }
 
 // ------------------------------------------------------------------ pano adı, devre numarası
 
+/** Pano adının parçası olmayan görev sözcükleri: "AP-1 AYDINLATMA PANOSU" = "AP-1". "A BLOK DP-1", "KAT 2 DP-1" bütün kalır */
+const ROLE = new Set('AYDINLATMA KUVVET DAGITIM ANA TALI PANO PANOSU PANEL PANELBOARD BOARD ELEKTRIK MEKANIK PRIZ GUC DISTRIBUTION MAIN SUB LIGHTING POWER VERTEILER UNTERVERTEILUNG UNTERVERTEILER HAUPTVERTEILER HAUPTVERTEILUNG STROMKREISVERTEILER TABLEAU DIVISIONNAIRE GENERAL ELECTRIQUE QUADRO ELETTRICO CUADRO ELECTRICO ROZDZIELNICA TABLICA ЩИТ LA LE DE DU OF THE FOR'.split(' '));
+/** Kod + görev sözcükleri → kod; başka sözcük varsa null */
+export function pureCode(n) {
+  const c = boardCode(n);
+  return c && c.rest && fold(c.rest).split(/[^\p{L}\p{N}]+/u).filter(Boolean).every((w) => ROLE.has(w)) ? c.code : null;
+}
 const NAME_TAIL = /[\s-]*(?:PANOSU|PANO|PANEL|PNL)$/;
 /** Pano adının karşılaştırma anahtarı: DP-1 = DP1 = dp 01; TP-1.2 ≠ TP-12 */
 export function boardKey(name) {
-  let F = fold(name).trim();
+  let F = fold(pureCode(name) || name).trim();
   const cutF = F.replace(NAME_TAIL, '');
   if (/[A-Z0-9]/.test(cutF)) F = cutF;
   return F.replace(/(\d)[\s\-_.]+(?=\d)/g, '$1~').replace(/[\s\-_.:"'()]+/g, '').replace(/(^|\D)0+(?=\d)/g, '$1').replace(/~0+(?=\d)/g, '~');
 }
 /** Pano koduna benziyor mu: "DP-1", "TP2", "ADP", "K-3.1" */
-const NOT_BOARD = /^(?:[BCDKZ]\s?(?:2|4|6|10|13|16|20|25|32|40|50|63|80|100|125)A?|L[123])$/; // "C16" pano değil şalter, "L1" fazdır
+const NOT_BOARD = /^(?:[KMCD]?M[23]|[BCDKZ]\s?(?:2|4|6|10|13|16|20|25|32|40|50|63|80|100|125)A?|L[123])$/; // "C16" pano değil şalter, "L1" fazdır
 export const looksLikeBoard = (s) => !NOT_BOARD.test(fold(s).trim()) && /^(?=.{2,16}$)(?:[A-Z]{1,6}(?:[-_. ]?[A-Z]{1,4})?[-_. ]?\d{1,3}(?:[-_.]\d{1,3})?[A-Z]?|ADP|AP|DP|TP|ADB|MDB|SDB|DB|LP|MCC|UPS)$/.test(fold(s).trim());
-/** Devre numarası anahtarı: "01" = "1" = "No:1"; null: numara değil */
-export function circuitNo(s) {
-  const m = /^(?:NO|NR|DEVRE|LINYE|CCT|CKT)?\s*[:.]?\s*([A-Z]{0,3})\s*[-.]?\s*(\d{1,3})\s*([A-Z]?)\s*[.)]?$/.exec(fold(s).trim());
-  return m ? `${m[1]}${+m[2]}${m[3]}` : null;
+const CODE_IN = /(?<![A-Z0-9])(?:[A-Z]{1,6}(?:[-_.][A-Z]{1,4})?[-_.]?\d{1,3}(?:[-_.]\d{1,3})?[A-Z]?|ADP|AP|DP|TP|ADB|MDB|SDB|LP|MCC|UPS)(?![A-Z0-9])/g;
+/** Yazının içindeki tek pano kodu: "AP-1 AYDINLATMA" → {code: 'AP-1', rest: 'AYDINLATMA'}; yoksa ya da birden çoksa null */
+export function boardCode(text) {
+  const s = String(text ?? ''), m = [...fold(s).matchAll(CODE_IN)].filter((x) => looksLikeBoard(x[0]));
+  if (m.length !== 1) return null;
+  const i = m[0].index, j = i + m[0][0].length;
+  return { code: s.slice(i, j), rest: `${s.slice(0, i)} ${s.slice(j)}`.replace(/\s+/g, ' ').trim() };
+}
+/**
+ * Devre numarası anahtarı: "01" = "1" = "No:1", "-F1" = "F1", "1L1", "2F3"; null: numara değil.
+ * column: numara sütunu hücresi; "1.2", "1/L2", "Q1.3" gibi bölümlü numaralar da okunur
+ */
+export function circuitNo(s, { column = false } = {}) {
+  const F = fold(s).trim(), m = /^(?:[-=+](?=[A-Z]))?(?:NO|NR|DEVRE|LINYE|CCT|CKT)?\s*[:.]?\s*([A-Z]{0,3})\s*[-.]?\s*(\d{1,3})\s*([A-Z]?)\s*[.)]?$/.exec(F);
+  if (m) return `${m[1]}${+m[2]}${m[3]}`;
+  const q = /^[-=+]?(\d{1,2})\s*([-./]?)\s*([A-Z]{1,2})\s*[-.]?\s*(\d{1,2})$/.exec(F);
+  if (q && !/[XPGM]/.test(q[3]) && (column || !q[2])) return `${+q[1]}${q[3]}${+q[4]}`;
+  if (!column) return null;
+  const c = /^[-=+]?([A-Z]{0,3})\s*-?\s*(\d{1,2})\s*[-./]\s*(\d{1,2})$/.exec(F);
+  return c ? `${c[1]}${+c[2]}.${+c[3]}` : null;
 }
 /** "DP-1/3" → {board, no}; "→TP-1" → {feed}. Ölçek ("1/50"), tarih ve kesir değildir */
 export function circuitRef(s) {
   const f = /^\s*(?:→|->)\s*(.{1,30}?)\s*$/.exec(String(s ?? ''));
   if (f) return { feed: f[1] };
   const m = /^\s*([^/:]{1,24}?)\s*[/:]\s*([^\s/:]{1,6})(?=\s|$)/.exec(String(s ?? ''));
-  if (!m || !/\p{L}/u.test(m[1])) return null;
+  if (!m || !/\p{L}/u.test(m[1]) || /^\d+\s*X\s*\d+$/.test(fold(m[1]))) return null; // "3x40/25 A" anma akımıdır
   const no = circuitNo(m[2]);
   return no ? { board: m[1].trim(), no, rest: String(s).slice(m[0].length).trim() } : null;
 }
@@ -265,7 +299,7 @@ export function dissect(text) {
     if (cable?.v) {
       r.cable = cable;
       const [a, b] = cable.v.at;
-      const left = F.slice(0, a).replace(/(?:(?:^|(?<=[^A-Z0-9]))\d+\s*[X*]\s*)?\(?\s*$/, (m) => ' '.repeat(m.length)), right = F.slice(b).replace(/^[\s)]*(?:MM2?)?(?:\s*\(\s*\d+\s*PARAL[^)]*\))?/, (m) => ' '.repeat(m.length));
+      const left = F.slice(0, a).replace(/(?:(?:^|(?<=[^A-Z0-9]))\d+\s*(?:[X*]\s*|(?=\()))?\(?\s*$/, (m) => ' '.repeat(m.length)), right = F.slice(b).replace(/^[\s)]*(?:MM2?)?(?:\s*\(\s*\d+\s*PARAL[^)]*\))?/, (m) => ' '.repeat(m.length));
       F = left + ' '.repeat(b - a) + right;
       blank(CODE); blank(/0[.,]6\s*\/\s*1\s*KV/);
     }

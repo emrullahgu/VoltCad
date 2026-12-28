@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "Discordanze trovate: {c}. Elementi confrontati: {n}, elementi non confrontabili: {m}.",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "La pianta nel layout {space} non è stata confrontata: i suoi circuiti sono stati letti da un altro spazio del disegno.",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}: titolo della tabella presente, righe non leggibili.",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: titolo dello schema unifilare presente, partenze non leggibili."
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: titolo dello schema unifilare presente, partenze non leggibili.",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "la colonna differisce in tutti i circuiti: potrebbe indicare altro o essere stata letta male",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "il documento potrebbe non essere stato letto per intero: molti dei suoi circuiti sembrano mancare",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "i valori letti sono incoerenti tra loro: la colonna o l'unità potrebbe essere stata fraintesa",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "due documenti con lo stesso nome hanno contenuti del tutto diversi",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "questo quadro non è stato trovato negli altri documenti o il suo nome non è leggibile",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "Voci di lettura dubbia: {k}. Controllarle a vista.",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "i valori coincidono con quelli del circuito vicino: in un documento i numeri potrebbero essere slittati, oppure i testi sono stati associati al circuito sbagliato"
 }

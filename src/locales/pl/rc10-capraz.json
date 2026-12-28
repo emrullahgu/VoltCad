@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "Znalezione niezgodności: {c}. Pozycje porównane: {n}, pozycje nieporównane: {m}.",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "Rzut z arkusza {space} nie został porównany: jego obwody odczytano z innego obszaru rysunku.",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}: jest tytuł zestawienia, ale nie udało się odczytać wierszy.",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: jest tytuł schematu jednokreskowego, ale nie udało się odczytać odpływów."
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: jest tytuł schematu jednokreskowego, ale nie udało się odczytać odpływów.",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "kolumna różni się we wszystkich obwodach: może oznaczać coś innego albo została źle odczytana",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "dokument mógł nie zostać odczytany w całości: wydaje się, że brakuje wielu obwodów",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "odczytane wartości są wewnętrznie sprzeczne: kolumna lub jednostka mogła zostać źle zrozumiana",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "dwa dokumenty o tej samej nazwie mają zupełnie różną treść",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "tej rozdzielnicy nie znaleziono w pozostałych dokumentach albo nie dało się odczytać jej nazwy",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "Pozycje o wątpliwym odczycie: {k}. Sprawdź je wzrokowo.",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "wartości odpowiadają sąsiedniemu obwodowi: w jednym dokumencie numery mogły się przesunąć albo teksty przypisano do niewłaściwego obwodu"
 }

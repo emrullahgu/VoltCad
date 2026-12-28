@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "불일치 {c}건 발견: 비교한 항목 {n}개, 비교하지 못한 항목 {m}개.",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "{space} 배치의 평면도는 비교에 포함되지 않았습니다. 회로를 다른 도면 공간에서 읽었습니다.",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}: 결선표 제목은 있으나 행을 읽을 수 없습니다.",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: 단선결선도 제목은 있으나 분기를 읽을 수 없습니다."
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: 단선결선도 제목은 있으나 분기를 읽을 수 없습니다.",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "이 열은 모든 회로에서 다릅니다. 다른 내용을 나타내거나 잘못 읽혔을 수 있습니다",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "문서가 완전히 읽히지 않았을 수 있습니다. 많은 회로가 빠진 것으로 보입니다",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "읽은 값이 서로 모순됩니다. 열 또는 단위가 잘못 해석되었을 수 있습니다",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "이름이 같은 두 문서의 내용이 전혀 다릅니다",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "이 분전반을 다른 문서에서 찾지 못했거나 이름을 읽을 수 없습니다",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "판독이 의심스러운 항목: {k}. 눈으로 확인하십시오.",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "값이 이웃 회로의 값과 같습니다. 한 문서에서 번호가 밀렸거나 문자가 잘못된 회로에 연결되었을 수 있습니다"
 }

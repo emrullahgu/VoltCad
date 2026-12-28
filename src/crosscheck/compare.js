@@ -1,7 +1,7 @@
 // Çapraz kontrol — karşılaştırma: belgelerden okunan değerler madde madde (pano, linye, alan) yan yana konur.
 // Sonuç 'same' (aynı) | 'conflict' (çelişki) | 'unknown' (karşılaştırılamadı, nedeniyle). Yazı üretmez (cümleler: index.js). Saf mantık, DOM yok.
 // Belge: docs/arastirma/2026-12-28-capraz-kontrol.md
-import { fold, boardKey, looksLikeBoard, weaker, CERTAIN, PROBABLE, UNREADABLE } from './values.js';
+import { fold, boardKey, boardCode, looksLikeBoard, weaker, CERTAIN, PROBABLE, UNREADABLE } from './values.js';
 import { kindFromText } from '../loadwords.js';
 
 const uniq = (a) => [...new Set(a)];
@@ -17,12 +17,14 @@ const powerTol = (q) => { const t = q.tol ?? 0; return t >= 0.5 - EPS ? Math.min
 /** Aynı işi gören standart karşılıklar (VDE ↔ TS): çelişki de aynı da denmez */
 const TYPE_CLASS = [/^(?:NYY|YVV|E?1VV|U1VV|YE3SV)/, /^(?:NYM|YVMV|NVV|H05VV)/, /^(?:NYA|H07V|H05V(?!V))/, /^(?:N2XY|YXV)/, /^(?:NAYY|YAVV)/, /^(?:NA2XY|YAXV)/, /^(?:N2XH|NHX|YXZ|FG)/];
 const typeClass = (c) => TYPE_CLASS.findIndex((re) => re.test(c));
+const codeOf = (x) => boardKey(boardCode(x.text)?.code || x.v);
 const RULES = {
   P: (a, b) => (Math.abs(a.v - b.v) <= Math.max(powerTol(a), powerTol(b)) + EPS ? 'eq' : 'ne'),
   L: (a, b) => (Math.abs(a.v - b.v) <= Math.min(0.5, Math.max(a.tol ?? 0, b.tol ?? 0)) + EPS ? 'eq' : 'ne'),
-  In: (a, b) => (a.v === b.v ? 'eq' : 'ne'),
+  In: (a, b) => (a.v === b.v ? 'eq' : a.frame || b.frame ? 'na' : 'ne'), // "40/25 A": öteki belge gövdeyi yazmış olabilir
   text: (a, b) => (a.v === b.v ? 'eq' : 'ne'),
-  rcd: ({ v: a }, { v: b }) => (a.idn == null || b.idn == null ? (a.idn === 0 || b.idn === 0 ? 'ne' : 'na') : a.idn !== b.idn ? 'ne' : a.type && b.type && a.type !== b.type ? 'ne' : 'eq'),
+  name: (a, b) => (a.v === b.v ? 'eq' : codeOf(a) === codeOf(b) && [a, b].some((x) => codeOf(x) === x.v) ? 'na' : 'ne'), // "A BLOK DP-1" ile "DP-1": biri ötekinin kısası
+  rcd: ({ v: a, text: s }, { v: b, text: q }) => (a.idn === 0 && b.idn === 0 && !s && !q ? 'na' : a.idn == null || b.idn == null ? (a.idn === 0 || b.idn === 0 ? 'ne' : 'na') : a.idn !== b.idn ? 'ne' : a.type && b.type && a.type !== b.type ? 'ne' : 'eq'),
   phase: ({ v: a }, { v: b }) => (a.n !== b.n ? 'ne' : a.ph && b.ph && a.ph !== b.ph ? 'ne' : a.n === 3 || (a.ph && b.ph) ? 'eq' : 'na'),
   section: ({ v: a }, { v: b }) => {
     if (a.raw || b.raw) return a.raw && b.raw ? (a.raw === b.raw ? 'eq' : 'ne') : 'na';
@@ -32,7 +34,7 @@ const RULES = {
   },
   type: ({ v: a }, { v: b }) => (a.some((x) => b.includes(x)) ? 'eq' : a.some((x) => typeClass(x) >= 0 && b.some((y) => typeClass(y) === typeClass(x))) ? 'na' : 'ne'),
 };
-const RULE = { P: 'P', sum: 'P', demand: 'P', L: 'L', In: 'In', main: 'In', curve: 'text', no: 'text', name: 'text', parent: 'text', board: 'text', circuit: 'text', nPriz: 'In', nLight: 'In', rcd: 'rcd', mainRcd: 'rcd', phase: 'phase', section: 'section', type: 'type' };
+const RULE = { P: 'P', sum: 'P', demand: 'P', L: 'L', In: 'In', main: 'In', curve: 'text', no: 'text', name: 'name', parent: 'text', board: 'text', circuit: 'text', nPriz: 'In', nLight: 'In', rcd: 'rcd', mainRcd: 'rcd', phase: 'phase', section: 'section', type: 'type' };
 
 /** Satırdaki değerin bir alana karşılık gelen kısmı */
 const PART = {
@@ -53,7 +55,7 @@ const CIRCUIT_FIELDS = ['In', 'section', 'rcd', 'phase', 'P', 'curve', 'type', '
 function judge(item) {
   const obs = item.values, ok = obs.filter((o) => o.v != null && o.conf !== UNREADABLE), rule = RULES[RULE[item.field]];
   item.severity = SEVERITY[item.field];
-  if (ok.length < 2) return Object.assign(item, { outcome: 'unknown', reason: obs.length > 1 ? 'unreadable' : 'single' });
+  if (ok.length < 2) return Object.assign(item, { outcome: 'unknown', reason: obs.find((o) => o.why)?.why || (obs.length > 1 ? 'unreadable' : 'single') });
   let eq = 0; const ne = [];
   for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) { const r = rule(ok[i], ok[j]); if (r === 'eq') eq++; else if (r === 'ne') ne.push([ok[i], ok[j]]); }
   if (!ne.length) return Object.assign(item, eq ? { outcome: 'same' } : { outcome: 'unknown', reason: 'notation' });
@@ -69,6 +71,10 @@ function judge(item) {
 // ------------------------------------------------------------------ belgeler → panolar
 
 const rowsOf = (D) => D.rows || [];
+/** Numara dizisinde boşluk var: arada okunamayan bir satır olabilir, toplam satırlarla sınanamaz */
+const numberGap = (rows) => { const n = [...new Set(rows.map((r) => +(/(\d+)$/.exec(String(r.no?.v ?? ''))?.[1] ?? NaN)).filter((v) => v > 0))]; return n.length > 1 && Math.max(...n) - Math.min(...n) + 1 > n.length; };
+/** Başlığı devam parçası olduğunu söyleyen cetvel: toplamı yalnız kendi satırlarının değildir */
+const PART_TITLE = /DEVAMI?(?![A-Z])|(?<![A-Z])(?:CONT(?:INUED|D)?|FORTS|FORTSETZUNG|SUITE|SEGUE|CONTINUACION|CONTINUACAO)(?![A-Z])/;
 const first = (x) => (Array.isArray(x) ? x[0] : x);
 /** İki belgenin aynı panoyu anlatma derecesi: karşılaştırılabilen değerlerin eşit olan payı {n, k, s} */
 function similarity(A, B) {
@@ -89,7 +95,10 @@ function similarity(A, B) {
 function rowSimilarity(a, b) {
   let n = 0, k = 0;
   for (const f of ['In', 'section', 'P', 'phase', 'L', 'rcd']) { const x = first(PART[f](a)), y = first(PART[f](b)); if (x?.v == null || y?.v == null) continue; const r = RULES[RULE[f]](x, y); if (r === 'na') continue; n++; if (r === 'eq') k++; }
-  if (a.desc?.v && b.desc?.v) { n += 2; if (fold(a.desc.v) === fold(b.desc.v)) k += 2; }
+  if (a.desc?.v && b.desc?.v) { // şemada kısaltılmış açıklama ("Bulaşık mak") uzun yazılışın başıdır
+    const [p, q] = [fold(a.desc.v).trim(), fold(b.desc.v).trim()].sort((x, y) => x.length - y.length);
+    n += 2; if (p === q || (p.length >= 5 && q.startsWith(p.replace(/\.+$/, '')))) k += 2;
+  }
   return n >= 3 ? k / n : 0;
 }
 
@@ -114,13 +123,24 @@ const FEED_WORDS = /(?:BESLEME(?:SI)?|FEEDER|PANOSU|PANOSUNA|PANO|PANEL|BOARD|KO
 export function compareDocs(docs, { tags = [] } = {}) {
   const items = [], groups = new Map();
   const add = (it) => { items.push(judge(it)); return items[items.length - 1]; };
-  const obs = (D, x, extra) => (Array.isArray(x) ? x : x ? [x] : []).map((q) => ({ source: D.kind, v: q.v, text: q.text, ids: q.ids || [], conf: q.conf, ...(q.tol != null ? { tol: q.tol } : {}), ...extra }));
+  const obs = (D, x, extra) => (Array.isArray(x) ? x : x ? [x] : []).map((q) => ({ source: D.kind, v: q.v, text: q.text, ids: q.ids || [], conf: q.conf, ...(q.tol != null ? { tol: q.tol } : {}), ...(q.frame ? { frame: q.frame } : {}), ...(q.why ? { why: q.why } : {}), ...extra }));
   const put = (k, name, D) => { const g = groups.get(k) || { key: k, name, docs: [] }; g.docs.push(D); groups.set(k, g); return g; };
 
   // 1. adı okunan belgeler panosuna; adı okunamayan belge ancak tek karşılığı varsa bağlanır (olası)
   const unnamed = [];
   for (const D of docs) if (D.name?.v) put(boardKey(D.name.v), D.name.v, D); else unnamed.push(D);
   for (const g of groups.values()) alignNumbers(g.docs);
+  // 1a. aynı türden iki belge aynı adı taşıyor ama içerikleri büsbütün ayrı: biri başka panonundur ya da adı yanlış okunmuştur → çelişki değil, belirsiz
+  for (const g of groups.values()) {
+    const fit = (D) => Math.max(0, ...g.docs.filter((x) => x.kind !== D.kind).map((x) => similarity(D, x).s));
+    for (let i = 0; i < g.docs.length; i++) for (let j = i + 1; j < g.docs.length; j++) {
+      const A = g.docs[i], B = g.docs[j], q = A.kind === B.kind && A.kind !== 'plan' ? similarity(A, B) : null;
+      if (!q || q.n < 8 || q.s >= 0.5) continue;
+      const out = A.name.conf !== B.name.conf ? (A.name.conf === CERTAIN ? j : i) : fit(A) < fit(B) ? i : j, [D] = g.docs.splice(out, 1);
+      items.push({ field: 'name', board: g.name, circuit: null, outcome: 'unknown', reason: 'twins', severity: SEVERITY.name, values: obs(D, D.name) });
+      j = i; if (out === i) { i--; break; }
+    }
+  }
   const kindsOf = (g) => new Set(g.docs.map((d) => d.kind));
   for (const D of unnamed) {
     const alone = unnamed.filter((x) => x.kind === D.kind).length === 1;
@@ -133,6 +153,16 @@ export function compareDocs(docs, { tags = [] } = {}) {
     D.nameGuess = true;
     if (to) to.docs.push(D);
     else if (!groups.size && unnamed.every((x) => unnamed.filter((y) => y.kind === x.kind).length === 1)) { unnamed.forEach((x) => { x.nameGuess = true; put('?', '', x); }); break; } else items.push({ field: 'name', board: '', circuit: null, outcome: 'unknown', reason: 'noname', severity: SEVERITY.name, values: [{ source: D.kind, v: null, text: '', ids: D.ids || [], conf: UNREADABLE }] });
+  }
+
+  // 1b. "A BLOK DP-1" ile "DP-1": kodu aynı, birinde fazladan sözcük var; o kod başka panoda geçmiyorsa aynı panodur (içerik karşı çıkmıyorsa)
+  const codeKey = (g) => boardKey(boardCode(g.name)?.code || g.name);
+  for (const g of [...groups.values()]) {
+    const ck = codeKey(g), to = groups.get(ck);
+    if (ck === g.key || !to || [...groups.values()].filter((q) => codeKey(q) === ck).length !== 2 || g.docs.some((d) => kindsOf(to).has(d.kind))) continue;
+    if (g.docs.some((d) => to.docs.some((x) => { const q = similarity(d, x); return q.n >= 3 && q.s < 0.5; }))) continue;
+    to.docs.push(...g.docs); to.alias = uniq([...(to.alias || []), g.key]);
+    groups.delete(g.key);
   }
 
   // 2. adı bir belgede farklı yazılmış pano: tek belgede geçen ad ↔ o belge türü eksik olan, içeriği aynı pano
@@ -163,7 +193,13 @@ export function compareDocs(docs, { tags = [] } = {}) {
   } else for (const k of strange) items.push({ field: 'board', board: tagKeys.get(k)[0].v, circuit: null, outcome: 'unknown', reason: 'single', severity: SEVERITY.board, values: tagKeys.get(k).map((x) => obs({ kind: 'plan' }, x)[0]) });
   for (const g of groups.values()) {
     const named = g.docs.filter((x) => x.name?.v && x.kind !== 'plan'), tg = tagKeys.get(g.key) || [];
-    if (named.length + tg.length > 1 && !items.some((x) => x.field === 'name' && x.board === g.name)) add({ field: 'name', board: g.name, circuit: null, values: [...named.flatMap((x) => obs(x, { ...x.name, v: g.key })), ...tg.slice(0, 1).flatMap((x) => obs({ kind: 'plan' }, { ...x, v: g.key }))] });
+    if (named.length + tg.length > 1 && !items.some((x) => x.field === 'name' && x.board === g.name)) add({ field: 'name', board: g.name, circuit: null, values: [...named.flatMap((x) => obs(x, { ...x.name, v: named.length > 1 && !g.alias ? boardKey(x.name.v) : g.key })), ...tg.slice(0, 1).flatMap((x) => obs({ kind: 'plan' }, { ...x, v: g.key }))] });
+  }
+
+  // 2b. öteki panoların hem cetveli hem şeması varken bu panonun biri yok: çelişki değil (başka paftada olabilir) ama söylenir
+  for (const [kind, need] of [['schedule', 'diagram'], ['diagram', 'schedule']]) {
+    if (![...groups.values()].some((g) => kindsOf(g).has(kind) && kindsOf(g).has(need))) continue;
+    for (const g of groups.values()) if (g.key !== '?' && kindsOf(g).has(kind) && !kindsOf(g).has(need)) items.push({ field: 'board', board: g.name, circuit: null, outcome: 'unknown', reason: 'absent', severity: SEVERITY.board, values: g.docs.filter((d) => d.kind === kind && d.name?.v).flatMap((d) => obs(d, { ...d.name, v: g.key })) });
   }
 
   // 3. tali pano çıkışı olan satırlar: "→TP-1", "TP-1 besleme", "TP-1 PANOSU"
@@ -209,6 +245,8 @@ export function compareDocs(docs, { tags = [] } = {}) {
     renumber(T, board);
     const holes = new Set(D.filter((d) => d.badRows || (d.kind === 'plan' ? d.partial : rowsOf(d).some((r) => !keyOf(r)))).map((d) => d.kind));
     const keys = uniq([...T.values()].flatMap((m) => [...m.keys()]));
+    // bir belgede linyelerin önemli bölümü yoksa belge büyük olasılıkla bütünüyle okunmamıştır: "eksik linye" denmez
+    const partial = new Set(kinds.filter((s) => { if (s === 'plan' || s === 'project') return false; const n = keys.filter((k) => !T.get(s).has(k)).length; return n >= 3 && n >= keys.length * 0.3; }));
     for (const k of keys) {
       const all = kinds.flatMap((s) => T.get(s).get(k) || []), child = k.startsWith('→') ? groups.get(k.slice(1))?.name || k.slice(1) : null;
       const where = { board, circuit: child ? null : k, ...(child ? { child } : {}) }, desc = all.map((x) => x.r.desc?.v).find(Boolean) || '';
@@ -224,6 +262,7 @@ export function compareDocs(docs, { tags = [] } = {}) {
         if (!miss.length) items.push({ ...it, outcome: 'same' });
         else if (spare) items.push({ ...it, outcome: 'unknown', reason: 'spare' });
         else if (miss.some((s) => holes.has(s))) items.push({ ...it, outcome: 'unknown', reason: 'unreadable' });
+        else if (miss.some((s) => partial.has(s))) items.push({ ...it, outcome: 'unknown', reason: 'partial' });
         else if (!sure.length) items.push({ ...it, outcome: 'unknown', reason: 'weak' });
         else items.push({ ...it, outcome: 'conflict', conf: seen.some((o) => o.conf === CERTAIN) ? CERTAIN : PROBABLE });
       }
@@ -240,6 +279,38 @@ export function compareDocs(docs, { tags = [] } = {}) {
         if (v.length) add({ field: f, ...where, values: v });
       }
     }
+    systematic(board);
+    shifted(board, D);
+  }
+
+  /** Öteki alanlar tutarken bir alan linyelerin neredeyse hepsinde farklıysa o sütun başka bir şeyi gösteriyordur (talep gücü, gövde akımı…) */
+  function systematic(board) {
+    const own = items.filter((x) => x.board === board && x.circuit && CIRCUIT_FIELDS.includes(x.field) && (x.outcome === 'same' || x.outcome === 'conflict')), bad = new Set();
+    const share = (l) => l.filter((x) => x.outcome === 'conflict').length / (l.length || 1);
+    for (const f of CIRCUIT_FIELDS) { const l = own.filter((x) => x.field === f); if (l.length >= 5 && share(l) >= 0.8) bad.add(f); }
+    const rest = own.filter((x) => !bad.has(x.field));
+    if (!bad.size || rest.length < 5 || share(rest) > 0.25) return; // her şey farklıysa belgeler gerçekten ayrıdır
+    for (const x of own) if (bad.has(x.field) && x.outcome === 'conflict') { x.outcome = 'unknown'; x.reason = 'systematic'; }
+  }
+
+  /** Çelişen değerler öteki belgede hep aynı yöndeki komşu linyede duruyorsa dizi kaymıştır: numara bir belgede kaymış ya da yazılar yanlış çıkışla eşleşmiştir; hangisi olduğu okumadan anlaşılmaz */
+  function shifted(board, D) {
+    const own = items.filter((x) => x.board === board && x.circuit && CIRCUIT_FIELDS.includes(x.field) && RULES[RULE[x.field]] && (x.outcome === 'same' || x.outcome === 'conflict'));
+    const by = new Map(own.map((x) => [`${x.field}|${x.circuit}`, x])), orders = D.map((d) => rowsOf(d).map((r) => r.no?.v || null));
+    const moved = (x, order, s) => {
+      const i = order.indexOf(x.circuit), y = i < 0 ? null : by.get(`${x.field}|${order[i + s]}`);
+      return !!y && x.values.some((a) => y.values.some((b) => a.source !== b.source && a.v != null && b.v != null && RULES[RULE[x.field]](a, b) === 'eq' && x.values.some((c) => c.source === b.source && c.v != null && RULES[RULE[x.field]](a, c) === 'ne')));
+    };
+    const weighList = (list) => {
+      if (uniq(list.map((x) => x.circuit)).length < 3) return;
+      for (const order of orders) for (const s of [1, -1, 2, -2]) {
+        const hit = list.filter((x) => moved(x, order, s));
+        if (uniq(hit.map((x) => x.circuit)).length >= 3 && hit.length >= list.length * 0.75) { for (const x of list) { x.outcome = 'unknown'; x.reason = 'shifted'; } return; }
+      }
+    };
+    const bad = (f) => own.filter((x) => x.outcome === 'conflict' && (!f || x.field === f));
+    weighList(bad());
+    for (const f of CIRCUIT_FIELDS) weighList(bad(f));
   }
 
   /** Bir belgede numarası farklı yazılmış linye: o belgede eksik olan numara ↔ yalnız o belgede olan (ya da iki kez geçen) aynı içerikli satır */
@@ -274,7 +345,7 @@ export function compareDocs(docs, { tags = [] } = {}) {
     let own = 0, open = null;
     for (const D of g.docs) {
       if (D.kind === 'project' || !(D.sumP?.v > 0) || D.sumP.conf === UNREADABLE || !rowsOf(D).length) continue;
-      const rows = rowsOf(D).filter((r) => !r.spare), read = !D.badRows && rows.every((r) => r.P?.v != null && r.P.conf !== UNREADABLE);
+      const rows = rowsOf(D).filter((r) => !r.spare), read = !D.badRows && !PART_TITLE.test(fold(D.name?.text || '')) && !numberGap(rowsOf(D)) && rows.every((r) => r.P?.v != null && r.P.conf !== UNREADABLE);
       if (!read) { open = 'unreadable'; continue; }
       const total = rows.reduce((a, r) => a + r.P.v, 0), tol = rows.reduce((a, r) => a + Math.min(powerTol(r.P), 0.05), 0) + powerTol(D.sumP);
       // motor satırında toplama şebekeden çekilen güç girebilir (verim): akım ve cos φ yazıyorsa ondan bulunur

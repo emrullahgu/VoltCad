@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "Contradictions trouvées : {c}. Éléments comparés : {n}, éléments non comparables : {m}.",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "Le plan de la présentation {space} n’a pas été comparé : ses circuits ont été lus dans un autre espace du dessin.",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name} : titre de nomenclature présent, lignes illisibles.",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name} : titre de schéma unifilaire présent, départs illisibles."
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name} : titre de schéma unifilaire présent, départs illisibles.",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "la colonne diffère pour tous les circuits : elle indique peut-être autre chose ou a été mal lue",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "le document n'a peut-être pas été lu entièrement : beaucoup de ses circuits semblent manquer",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "les valeurs lues sont incohérentes entre elles : la colonne ou l'unité a peut-être été mal comprise",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "deux documents portant le même nom ont des contenus entièrement différents",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "ce tableau n'a pas été trouvé dans les autres documents ou son nom n'a pas pu être lu",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "Éléments dont la lecture est douteuse : {k}. Vérifiez-les à l'œil.",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "les valeurs sont celles du circuit voisin : les numéros sont peut-être décalés dans un document, ou des textes ont été associés au mauvais circuit"
 }

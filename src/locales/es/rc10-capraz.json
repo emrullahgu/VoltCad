@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "Contradicciones encontradas: {c}. Elementos comparados: {n}, elementos no comparables: {m}.",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "El plano de la presentación {space} no se incluyó en la comparación: sus circuitos se leyeron de otro espacio del dibujo.",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}: hay un título de cuadro de cargas, pero no se pudieron leer sus filas.",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: hay un título de esquema unifilar, pero no se pudieron leer sus salidas."
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: hay un título de esquema unifilar, pero no se pudieron leer sus salidas.",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "la columna difiere en todos los circuitos: puede indicar otra cosa o haberse leído mal",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "es posible que el documento no se haya leído por completo: parecen faltar muchos de sus circuitos",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "los valores leídos son incoherentes entre sí: puede haberse interpretado mal la columna o la unidad",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "dos documentos con el mismo nombre tienen contenidos totalmente distintos",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "este cuadro no se encontró en los demás documentos o no se pudo leer su nombre",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "Elementos de lectura dudosa: {k}. Revíselos a simple vista.",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "los valores coinciden con los del circuito vecino: puede que los números estén desplazados en un documento o que los textos se hayan asignado al circuito equivocado"
 }

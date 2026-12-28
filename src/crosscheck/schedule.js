@@ -2,14 +2,16 @@
 // Üç düzen de aynı ara biçime (ızgara) çevrilir; satırları tek okuyucu yorumlar. Saf mantık, DOM yok.
 // Belge: docs/arastirma/2026-12-28-capraz-kontrol.md
 import { fold, boardKey, circuitNo, circuitRef, parsePower, parseBreaker, parseRcd, parsePhase, parseCable, parseSection, parseLength, parseCounts, parseNum, weaker, looksLikeBoard, CERTAIN, PROBABLE, UNREADABLE } from './values.js';
-import { headerType, titleName, isTitle, readSummary, isTotal, isSpareDesc, isDataCell } from './words.js';
-import { tableGrid, range } from './flatten.js';
+import { headerType, titleName, isTitle, readSummary, isTotal, isSubtotal, isGrand, isSpareDesc, isDataCell } from './words.js';
+import { tableGrid, range, reframe } from './flatten.js';
+import { readColumns, readTextTables, readSentences } from './layouts.js';
+import { weigh } from './evidence.js';
 
 const KEY = ['P', 'In', 'cable', 'S', 'pR', 'I', 'L'], MIN_TYPES = 3;
 const uniq = (a) => [...new Set(a)];
 const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
 /** Başlıklar bir cetvel olmaya yetiyor mu: en az üç ayrı tür; biri no ya da açıklama, biri elektriksel değer */
-const enough = (types) => { const s = new Set(types.filter((x) => x && x !== 'x' && x !== 'cos')); return s.size >= MIN_TYPES && (s.has('no') || s.has('desc')) && KEY.some((k) => s.has(k)); };
+export const enough = (types) => { const s = new Set(types.filter((x) => x && x !== 'x' && x !== 'cos')); return s.size >= MIN_TYPES && (s.has('no') || s.has('desc')) && KEY.some((k) => s.has(k)); };
 
 // ------------------------------------------------------------------ ızgaradan cetvel
 
@@ -38,30 +40,62 @@ export function readGrid(rows, { loose = false } = {}) {
     for (let q = r - 1; q >= from && !S.name; q--) for (const x of rows[q]) { const t = x.s && titleName(x.s); if (t) { S.name = { v: t.name, text: x.s, ids: x.ids, conf: t.conf }; break; } }
     let stop = next; // aynı ızgaradaki sonraki cetvelin başlık satırı veri değildir
     if (next < rows.length) while (stop - 1 > end && single(stop - 1) && titleName(single(stop - 1).s)) stop--;
-    for (const g of columnGroups(heads)) readRows(S, rows, end + 1, stop, g, loose);
-    out.push(S);
+    const stray = heads.some((q, c) => { // başlığı silik ama altı dolu sütun
+      if (q || at(end, c) || at(r, c)) return false;
+      let n = 0;
+      for (let i = end + 1; i < stop; i++) if (at(i, c) && !rows[i][c].span) n++;
+      return n >= 2;
+    });
+    S.groups = columnGroups(heads, stray); S.types = heads.map((h) => h?.type || '').join();
+    const more = [];
+    for (const g of S.groups) {
+      const N = { name: null, rows: [], badRows: 0, groups: [g], types: S.types }, had = new Set(S.rows.map((q) => q.no?.v).filter(Boolean));
+      const n = S.rows.length;
+      readRows(S, rows, end + 1, stop, g, loose);
+      const own = S.rows.slice(n), same = own.filter((q) => had.has(q.no?.v)).length;
+      if (n && same >= Math.max(2, own.length * 0.5)) { N.rows = own; S.rows = S.rows.slice(0, n); delete S.totals; more.push(N); } // numaralar baştan başlıyor: yan yana duran başka pano, adı okunamamış
+    }
+    settleTotal(S);
+    out.push(S, ...more);
     from = stop; r = next;
   }
   return out;
 }
 
+/** Birden çok toplam satırı: genel toplam > satırların toplamına eşit olan; ikisi de yoksa hangisi olduğu belli değildir */
+export function settleTotal(S) {
+  const l = S.totals;
+  delete S.totals;
+  if (!l?.length || S.sumP) return;
+  const all = S.rows.filter((x) => !x.spare).reduce((a, x) => a + (x.P?.v || 0), 0), same = uniq(l.map((x) => x.P.v)).length === 1;
+  const pick = l.find((x) => x.grand) || (same ? l[0] : l.find((x) => Math.abs(x.P.v - all) <= 0.01 * all));
+  S.sumP = pick ? pick.P : { ...l[0].P, v: null, conf: UNREADABLE };
+}
+
 /** Sütunlar → kümeler: aynı tür ikinci kez gelirse (yan yana iki yarım cetvel) yeni küme başlar */
-function columnGroups(heads) {
+function columnGroups(heads, stray) {
   const out = [{}];
+  let twin = 0;
   heads.forEach((h, c) => {
     if (!h || h.type === 'x') return;
     const g = out[out.length - 1], had = g[h.type];
     if (!had) { g[h.type] = { c, ...h }; return; }
     if (h.type === 'no' && Object.keys(g).length < MIN_TYPES) { if (h.pri > had.pri) g.no = { c, ...h }; return; } // sıra no + linye no
-    if (enough(Object.keys(g)) && enough(heads.slice(c).map((x) => x?.type))) out.push({ [h.type]: { c, ...h } });
+    if (enough(Object.keys(g)) && enough(heads.slice(c).map((x) => x?.type))) out.push({ [h.type]: { c, ...h } }); else twin++;
   });
+  if (stray && twin >= 2) for (const g of out) { delete g.no; delete g.desc; } // ikinci yarısı tanınamayan yan yana cetvel: numaranın hangi yarıya ait olduğu bilinmez
+  // Başlıksız dolu sütun varken yalnız bir yarıda bulunan tür öbür yarınındır olabilir: hiçbirine yazılmaz
+  if (stray && out.length > 1) for (const g of out) for (const k of Object.keys(g)) if (!out.every((q) => q[k])) delete g[k];
+  // R, S, T'den biri eksikse güçlerin toplamı ve fazı bilinemez
+  for (const g of out) { const n = PHASES.filter(([k]) => g[k]).length; if (n && n < 3 && (stray || (g.pT && n === 2))) for (const [k] of PHASES) if (g[k]) g[k] = { ...g[k], part: true }; }
   return out;
 }
 
+const POWER_ROW = /^(?:TOPLAM\s*)?(?:KURULU\s*GUC|TALEP\s*GUC|INSTALLED\s*(?:POWER|LOAD)|CONNECTED\s*LOAD|(?:MAX\w*\s*)?DEMAND)/;
 const dash = (q) => /^[-–—]*$/.test(q.trim());
 const PHASES = [['pR', 'L1'], ['pS', 'L2'], ['pT', 'L3']];
 
-function readRows(S, rows, r0, r1, g, loose) {
+export function readRows(S, rows, r0, r1, g, loose) {
   const shared = new Map(); // birleşik hücre kaç satırı kaplıyor
   for (let r = r0; r < r1; r++) for (const x of rows[r]) if (x.span) shared.set(x.span, (shared.get(x.span) || new Set()).add(r));
   const cols = uniq(Object.values(g).map((x) => x.c)), whole = cols.length > 2 ? cols : null;
@@ -76,18 +110,26 @@ function readRows(S, rows, r0, r1, g, loose) {
       return { ...v, ids: x.ids, conf: v.conf === UNREADABLE ? UNREADABLE : weaker(v.conf, x.conf), ...(wide ? { merged: true } : {}) };
     };
     const total = anyText.find((x) => isTotal(x.s));
+    if (total && !circuitNo(s('no')) && anyText.some((x) => isSubtotal(x.s))) continue; // ara toplam panonun toplamı değildir
     if (total && !circuitNo(s('no'))) {
       const own = (k) => cell(k)?.s && cell(k).s !== total.s;
       const P = own('P') ? take('P', (q) => parsePower(q, { unit: g.P.unit, bare: true })) : PHASES.some(([k]) => own(k)) ? phaseSum(cell, g) : null;
-      if (P?.v != null) S.sumP ??= P;
+      if (P?.v != null) (S.totals ??= []).push({ P, grand: anyText.some((x) => isGrand(x.s)) });
       for (const x of anyText) addSummary(S, x);
+      continue;
+    }
+    const label = !circuitNo(s('no')) && anyText.find((x) => POWER_ROW.test(fold(x.s)));
+    if (label) { // "KURULU GÜÇ | 12500 W", "TALEP GÜCÜ (%60) | 7,5"
+      const val = uniq(anyText.filter((x) => x.s !== label.s && /\d/.test(x.s))).filter((x, i, a) => a.findIndex((y) => y.s === x.s) === i);
+      if (val.length === 1) { const unit = /[A-Z]/.test(fold(val[0].s)) ? '' : ` ${g.P?.unit || g.pR?.unit || ''}`; addSummary(S, { s: `${label.s.replace(/\([^)]*\)/g, '').trim()}: ${val[0].s}${unit}`, ids: uniq([...label.ids, ...val[0].ids]) }); }
+      else for (const x of anyText) addSummary(S, x);
       continue;
     }
     if (whole && uniq(anyText.map((x) => x.s)).length === 1 && !circuitNo(anyText[0].s)) { // tek yazılı satır: açıklama ya da taşan metin
       if (!addSummary(S, anyText[0]) && loose && cell('desc')?.s && S.rows.length) appendDesc(S.rows[S.rows.length - 1], cell('desc'));
       continue;
     }
-    const noText = s('no'), ref = circuitRef(noText), arrow = /^\s*(→|->)/.test(noText), no = ref?.no || (arrow ? null : circuitNo(noText)), desc = s('desc');
+    const noText = s('no'), ref = circuitRef(noText), arrow = /^\s*(→|->)/.test(noText), no = ref?.no || (arrow ? null : circuitNo(noText, { column: true })), desc = s('desc');
     const data = ['P', 'In', 'cable', 'S', 'pR', 'pS', 'pT', 'L'].filter((k) => s(k)).length;
     if (!noText && !data) { for (const x of anyText) addSummary(S, x); continue; }
     if (!no && !arrow && !desc) { if (filled.length > 2) S.badRows++; continue; }
@@ -127,19 +169,21 @@ function readRows(S, rows, r0, r1, g, loose) {
 const appendDesc = (R, x) => { if (R.desc) R.desc = { ...R.desc, v: `${R.desc.v} ${x.s}`, text: `${R.desc.text} ${x.s}`, ids: uniq([...R.desc.ids, ...x.ids]) }; };
 
 const onPhases = (cell, g) => PHASES.filter(([k]) => g[k] && cell(k)?.s && !/^[-–0]*$/.test(cell(k).s.trim()));
+/** Fazlardan biri okunmamış: sütunu tanınmadı ya da üç kutuplu korumanın gücü tek fazda görünüyor */
+const partial = (cell, g) => PHASES.some(([k]) => g[k]?.part) || (onPhases(cell, g).length < 3 && parseBreaker(cell('In')?.s || '', { bare: true })?.v?.poles >= 3);
 /** R / S / T sütunlarındaki güçlerin toplamı */
 function phaseSum(cell, g) {
   const got = onPhases(cell, g).map(([k]) => [cell(k), parsePower(cell(k).s, { unit: g[k].unit || g.P?.unit, bare: true })]);
   if (!got.length) return undefined;
   const ids = uniq(got.flatMap(([x]) => x.ids)), text = got.map(([x]) => x.s).join(' + ');
-  if (got.some(([, v]) => v.v == null)) return { v: null, text, ids, conf: UNREADABLE };
+  if (got.length === 2 || partial(cell, g) || got.some(([, v]) => v.v == null)) return { v: null, text, ids, conf: UNREADABLE };
   return { v: +got.reduce((a, [, v]) => a + v.v, 0).toFixed(6), text, ids, tol: got.reduce((a, [, v]) => a + v.tol, 0), conf: got.reduce((a, [x, v]) => weaker(weaker(a, v.conf), x.conf), CERTAIN) };
 }
 function phaseFrom(cell, g) {
   const on = onPhases(cell, g);
   if (!on.length) return undefined;
   const ids = uniq(on.flatMap(([k]) => cell(k).ids)), text = on.map(([, p]) => p).join('-'), conf = on.reduce((a, [k]) => weaker(a, cell(k).conf), CERTAIN);
-  return on.length === 2 ? { v: null, text, ids, conf: UNREADABLE } : { v: on.length === 1 ? { n: 1, ph: on[0][1] } : { n: 3, ph: null }, text, ids, conf };
+  return on.length === 2 || partial(cell, g) ? { v: null, text, ids, conf: UNREADABLE } : { v: on.length === 1 ? { n: 1, ph: on[0][1] } : { n: 3, ph: null }, text, ids, conf };
 }
 
 /** Özet yazısını cetvele / şemaya işler; ilk okunan kalır */
@@ -158,7 +202,7 @@ function readTable(q, S) {
   finish(S, list, q.box, q.h, 'table');
   return list;
 }
-function finish(S, list, box, h, kind) {
+export function finish(S, list, box, h, kind) {
   list.forEach((T, i) => { Object.assign(T, { box, h, kind, ids: uniq(T.rows.flatMap((x) => x.ids)) }); if (!T.name && i === 0) T.name = nameAbove(S, box, h); });
   if (list.length === 1) { above(S, list[0], box, h); below(S, list[0], box, h); }
 }
@@ -205,7 +249,7 @@ function headerBands(S) {
     if (near.length < MIN_TYPES) continue;
     near.sort((a, b) => a.t.x0 - b.t.x0);
     let run = [near[0]];
-    const flush = () => { for (const q of splitBoards(S, run, h)) if (enough(q.map((x) => x.h.type))) { out.push(q); q.forEach((x) => done.add(x)); } };
+    const flush = () => { if (run.length > 200) return; for (const q of splitBoards(S, run, h)) if (enough(q.map((x) => x.h.type))) { out.push(q); q.forEach((x) => done.add(x)); } };
     for (let k = 1; k < near.length; k++) { if (near[k].t.x0 - run[run.length - 1].t.x1 > h * 40) { flush(); run = []; } run.push(near[k]); }
     flush();
   }
@@ -252,7 +296,7 @@ function readBand(S, band, bands) {
 }
 
 /** Yazının sütununu belirleyen nokta: genişlik tahminî olduğundan yazının kendi tutma ucu kullanılır */
-const gripX = (t, h) => (Math.abs(t.x - t.x0) < h * 0.05 ? t.x + h * 0.1 : Math.abs(t.x - t.x1) < h * 0.05 ? t.x - h * 0.1 : (t.x0 + t.x1) / 2);
+export const gripX = (t, h) => (Math.abs(t.x - t.x0) < h * 0.05 ? t.x + h * 0.1 : Math.abs(t.x - t.x1) < h * 0.05 ? t.x - h * 0.1 : (t.x0 + t.x1) / 2);
 
 /** Çizgili ızgara: sütun sınırı dikey, satır sınırı yatay çizgidir; bir sütunda eksik yatay çizgi birleşik hücredir */
 function readRuled(S, band, h, cy, next, all, lim) {
@@ -297,10 +341,42 @@ function readRuled(S, band, h, cy, next, all, lim) {
   cells.forEach((row, r) => row.forEach((ts, c) => { const g = groups.get(root[r][c]) || { ts: [], n: 0 }; g.ts.push(...ts); g.n++; groups.set(root[r][c], g); }));
   for (const g of groups.values()) { g.ts.sort((a, b) => (Math.abs(a.y0 - b.y0) > a.h * 0.5 ? b.y0 - a.y0 : a.x0 - b.x0)); g.s = g.ts.map((t) => t.s.trim()).join(' '); g.ids = uniq(g.ts.flatMap((t) => t.ids)); }
   const list = readGrid(cells.map((row, r) => row.map((_, c) => { const k = root[r][c], g = groups.get(k); return { s: g.s, ids: g.ids, conf: CERTAIN, ...(g.n > 1 ? { span: k } : {}) }; })));
-  if (!list.length) return null;
+  if (!list.some((q) => q.rows.length)) return null;
   used.forEach((t) => S.used.add(t));
   finish(S, list, [X0, ys[nR], X1, ys[0]], h, 'ruled');
+  if (list.length === 1) continued(S, list[0], xs, ys, h);
   return list;
+}
+
+/** Başlıksız ikinci sütun: sütun aralıkları başlıklı tablonunkiyle aynı olan yandaki ızgara aynı cetvelin devamıdır */
+function continued(S, T, xs, ys, h) {
+  const X0 = xs[0], X1 = xs[xs.length - 1], eps = h * 0.3, y = ys.length > 2 ? (ys[ys.length - 2] + ys[ys.length - 1]) / 2 : 0;
+  if (ys.length < 3) return;
+  for (let from = X1 - eps, turn = 0; turn < 6; turn++) {
+    const starts = uniq(range(S.vByX, 'x', from, from + h * 60).filter((l) => l.b > ys[ys.length - 1] && l.a < ys[0]).map((l) => l.x));
+    const D = starts.map((x) => x - X0).find((d) => d > eps && xs.every((x) => range(S.vByX, 'x', x + d - eps, x + d + eps).some((l) => l.b > y && l.a < ys[0])));
+    if (D === undefined) return;
+    const x0 = X0 + D, x1 = X1 + D, col = xs.map((x) => x + D), rowsY = [];
+    for (const l of range(S.hByY, 'y', ys[ys.length - 1] - h * 60, ys[0] + h * 4).reverse()) if (l.a <= x0 + eps && l.b >= col[1] - eps && (!rowsY.length || rowsY[rowsY.length - 1] - l.y > eps)) rowsY.push(l.y);
+    if (rowsY.length < 2) return;
+    const cells = rowsY.slice(1).map(() => col.slice(1).map(() => [])), used = [];
+    for (const t of range(S.byY, 'y0', rowsY[rowsY.length - 1] - eps, rowsY[0] + eps)) {
+      const px = gripX(t, h), m = (t.y0 + t.y1) / 2;
+      if (t.d !== 0 || S.used.has(t) || px < x0 || px > x1 || m > rowsY[0]) continue;
+      const c = col.findIndex((x, i) => i + 1 < col.length && px <= col[i + 1]), q = rowsY.findIndex((v, i) => i + 1 < rowsY.length && m >= rowsY[i + 1]);
+      if (c >= 0 && q >= 0) { cells[q][c].push(t); used.push(t); }
+    }
+    const rows = cells.map((row) => row.map((ts) => { ts.sort((a, b) => (Math.abs(a.y0 - b.y0) > a.h * 0.5 ? b.y0 - a.y0 : a.x0 - b.x0)); return { s: ts.map((t) => t.s.trim()).join(' '), ids: uniq(ts.flatMap((t) => t.ids)), conf: CERTAIN }; }));
+    const N = { rows: [], badRows: 0 }, had = new Set(T.rows.map((q) => q.no?.v));
+    for (const g of T.groups) readRows(N, rows, 0, rows.length, g, false);
+    if (!N.rows.length || N.rows.filter((q) => q.no?.v && !had.has(q.no.v)).length < N.rows.length * 0.7) return; // başka bir tablo
+    T.rows.push(...N.rows); T.badRows += N.badRows; T.ids = uniq([...T.ids, ...N.rows.flatMap((q) => q.ids)]);
+    if (!T.sumP && N.totals) { T.totals = N.totals; settleTotal(T); }
+    for (const k of ['sumP', 'demand', 'main', 'mainRcd', 'feedCable', 'feedL', 'parent']) T[k] ??= N[k];
+    T.box = [T.box[0], Math.min(T.box[1], rowsY[rowsY.length - 1]), Math.max(T.box[2], x1), T.box[3]];
+    used.forEach((t) => S.used.add(t));
+    from = x1 - eps;
+  }
 }
 
 /** Çizgisiz düzen: satır = aynı yükseklikteki yazılar, sütun = başlığa göre hizalı yazı. xs verilirse sütun sınırı dikey çizgidir */
@@ -314,14 +390,21 @@ function readLoose(S, band, h, cy, next, xs, lim) {
   const body = range(S.byY, 'y0', Math.max(next, cy - h * 400), cy - h * 0.9).filter((t) => t.d === 0 && !S.used.has(t) && t.x1 > X0 && t.x0 < X1 && t.h < h * 1.9).sort((p, q) => mid(q) - mid(p));
   const lines = [];
   for (const t of body) { const l = lines[lines.length - 1]; if (l && l.m - mid(t) <= h * 0.55) l.ts.push(t); else lines.push({ m: mid(t), ts: [t] }); }
-  let prev = cy, pitch = null;
-  const rows = [], keep = [];
+  // satır aralığı yalnız dolu satırlardan ölçülür; iki satıra kırılmış açıklama aralığı bozmaz
+  let prev = cy, pitch = null, full = null;
+  const rows = [], keep = [], isFull = (l) => l.ts.length > Math.min(2, cols.length - 1);
   for (const l of lines) {
     const gap = prev - l.m;
     if (gap > (pitch ? Math.max(pitch * 2.6, h * 3) : h * 8)) break;
     if (l.ts.some((t) => isTitle(t.s, 'schedule') || isTitle(t.s, 'diagram')) || (l.ts.length === 1 && l.ts[0].h > h * 1.15 && titleName(l.ts[0].s))) break;
-    if (l.ts.length > 1 && keep.length) pitch = pitch ? Math.min(pitch, gap) : gap;
+    if (isFull(l)) { if (full !== null) pitch = pitch ? Math.min(pitch, full - l.m) : full - l.m; full = l.m; }
     prev = l.m; keep.push(l);
+  }
+  // tek yazılı satır altındaki dolu satıra belirgin biçimde daha yakınsa onun ilk satırıdır
+  for (let i = keep.length - 2; i >= 0; i--) {
+    const l = keep[i], n = keep[i + 1], up = keep.slice(0, i).reverse().find(isFull);
+    if (l.ts.length !== 1 || !isFull(n) || l.m - n.m > h * 1.6 || (up && up.m - l.m < (l.m - n.m) * 1.25) || isTotal(l.ts[0].s) || /\d\s*(?:KW|W|A)\b/.test(fold(l.ts[0].s))) continue;
+    n.ts.unshift(l.ts[0]); keep.splice(i, 1);
   }
   const colAt = (t) => {
     if (xs) { const x = gripX(t, h), k = xs.findIndex((v, i) => i + 1 < xs.length && x >= v && x < xs[i + 1]); return [k < 0 ? -1 : cols.findIndex((q) => { const m = (q.x0 + q.x1) / 2; return m >= xs[k] && m < xs[k + 1]; }), CERTAIN]; }
@@ -343,18 +426,51 @@ function readLoose(S, band, h, cy, next, xs, lim) {
 
 /**
  * Bir çizim alanındaki bütün pano cetvelleri. S: flattenDrawing çıktısının bir alanı (okunan yazılar S.used'a girer).
+ * Dönük paftalar yazının yönüne çevrilerek okunur. Sırayla: tablo ve başlık satırı olan düzen, linyeleri sütunda olan düzen,
+ * bütün satırı tek yazı olan düzen, başlığı altta olan düzen.
  * @returns {{list: object[], unread: object[]}} unread: pano cetveli başlığı var, tablosu okunamadı
  */
 export function readSchedules(S) {
   prepare(S);
-  const list = [];
+  const list = [], heads = [0, 0, 0, 0], titles = [0, 0, 0, 0];
   for (const q of S.tables) list.push(...readTable(q, S));
-  const bands = headerBands(S);
-  for (const b of bands) if (!b.some((x) => S.used.has(x.t))) list.push(...(readBand(S, b, bands) || []));
-  const names = new Set(list.map((q) => q.name && boardKey(q.name.v)));
-  const unread = S.texts.filter((t) => t.d === 0 && !S.used.has(t) && isTitle(t.s, 'schedule')).map((t) => ({ t, n: titleName(t.s) }))
+  for (const t of S.texts) if (t.q >= 0 && !S.used.has(t)) { if (headerType(t.s)) heads[t.q]++; if (isTitle(t.s, 'schedule')) titles[t.q]++; }
+  const within = (F) => {
+    const out = [], bands = headerBands(F);
+    for (const b of bands) if (!b.some((x) => F.used.has(x.t))) out.push(...(readBand(F, b, bands) || []));
+    return out;
+  };
+  for (const q of [0, 1, 2, 3].filter((k) => k === 0 || heads[k] >= MIN_TYPES || titles[k]).sort((a, b) => heads[b] - heads[a] || a - b)) {
+    const F = q ? prepare(reframe(S, q)) : S, got = within(F);
+    got.push(...readColumns(F), ...readTextTables(F), ...readSentences(F));
+    if (F.texts.filter((t) => t.d === 0 && !F.used.has(t) && headerType(t.s)).length >= MIN_TYPES) {
+      const M = prepare(reframe(F, 0, true)), up = within(M).filter((T) => T.rows.length >= 3 && T.rows.every((x) => x.no?.v));
+      for (const T of up) T.box = M.back(T.box);
+      if (up.length) { const by = new Map(F.texts.map((x) => [x.o || x, x])); for (const t of M.used) { const o = by.get(t.o); if (o) F.used.add(o); } }
+      got.push(...up);
+    }
+    if (q) { for (const T of got) { T.box = F.back(T.box); if (T.strip) delete T.strip; } for (const t of F.used) S.used.add(t.o); }
+    list.push(...got);
+  }
+  const all = joinParts(list.filter((q) => q.rows.length));
+  for (const T of all) weigh(T);
+  const names = new Set(all.map((q) => q.name && boardKey(q.name.v)));
+  const unread = S.texts.filter((t) => t.d >= 0 && !S.used.has(t) && isTitle(t.s, 'schedule')).map((t) => ({ t, n: titleName(t.s) }))
     .filter(({ n }) => n && looksLikeBoard(n.name) && !names.has(boardKey(n.name))).map(({ t, n }) => ({ name: n.name, ids: t.ids, text: t.s }));
-  return { list: list.filter((q) => q.rows.length), unread };
+  return { list: all, unread };
+}
+
+/** Başlığı yinelenmiş ama pano adı yazılmamış devam parçası: sütunları aynı, numaraları kaldığı yerden süren cetvele katılır */
+function joinParts(list) {
+  const last = (T) => Math.max(0, ...T.rows.map((r) => +(/^\D*(\d+)$/.exec(r.no?.v || '')?.[1] || 0))), first = (T) => +(/^\D*(\d+)$/.exec(T.rows[0].no?.v || '')?.[1] || 0);
+  const out = [];
+  for (const T of list) {
+    const c = !T.types ? [] : out.filter((q) => q.name && (!T.name || boardKey(T.name.v) === boardKey(q.name.v)) && q.types === T.types && first(T) > 1 && first(T) === last(q) + 1);
+    if (c.length !== 1) { out.push(T); continue; }
+    c[0].rows.push(...T.rows); c[0].badRows += T.badRows; c[0].ids = uniq([...(c[0].ids || []), ...(T.ids || [])]);
+    for (const k of ['sumP', 'demand', 'main', 'mainRcd', 'feedCable', 'feedL', 'parent']) c[0][k] ??= T[k];
+  }
+  return out;
 }
 /** Aramada kullanılan sıralı diziler */
 export function prepare(S) {
@@ -363,5 +479,7 @@ export function prepare(S) {
   S.vByX = [...S.vs].sort((a, b) => a.x - b.x);
   S.hByY = [...S.hs].sort((a, b) => a.y - b.y);
   S.used ??= new Set();
+  S.wide = S.texts.reduce((a, t) => Math.max(a, t.x1 - t.x0), 0); // en geniş yazı kutusu
+  S.tall = S.texts.reduce((a, t) => Math.max(a, t.y1 - t.y0), 0); // en yüksek yazı kutusu
   return S;
 }

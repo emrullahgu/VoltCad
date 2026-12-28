@@ -87,11 +87,22 @@ test('elle kurulan başka düzenler', () => {
 test('okunamayan düzen bildirilir, çelişki uydurulmaz', () => {
   const turned = (d) => { T(d, 'DP-1 YÜK CETVELİ', 0, 10, 4); HEAD.forEach((h, k) => { T(d, h, 0, -k * 6); ROWS.forEach((r, i) => T(d, String(r[k]), 50 + i * 50, -k * 6)); }); };
   const joined = (d) => { T(d, 'DP-1 CETVELİ', 0, 10, 4); T(d, 'NO   AÇIKLAMA            SİGORTA   KABLO   GÜÇ', 0, 0); ROWS.forEach((r, i) => T(d, `${r[0]}   ${r[1]}            ${r[2]}   ${r[3]}   ${r[4]} kW`, 0, -(i + 1) * 6)); };
+  // devrik ve tek yazılı düzen artık okunur: temizde çelişki yok, tek değişiklikte yalnız o çelişki
   for (const f of [turned, joined]) {
+    const run = (rows) => { const d = empty(); f(d); diagram(d, rows); return crossCheck(d); }, clean = run(ROWS), r = run(edit(3, 3, '3x16'));
+    assert.deepEqual(clean.conflicts.map((x) => x.message), []); assert.ok(clean.summary.compared >= 25, `${clean.summary.compared}`);
+    assert.deepEqual(r.conflicts.map((x) => x.message), ['DP-1, linye 4: kablo kesiti birbirini tutmuyor: pano cetvelinde 3x4 mm², tek hat şemasında 3x16 mm².']);
+    assert.deepEqual(r.unread, []);
+  }
+  // başlık satırı olmayan ya da sözcükleri tanınmayan tablo okunmaz ama bildirilir
+  const nohead = (d) => { T(d, 'DP-1 YÜK CETVELİ', 0, 10, 4); ROWS.forEach((r, i) => r.forEach((s, c) => T(d, String(s), c * 50, -(i + 1) * 6))); };
+  const strange = (d) => table(d, ROWS, { head: ['Aa', 'Bb', 'Cc', 'Dd', 'Ee'] });
+  const slanted = (d) => { T(d, 'DP-1 YÜK CETVELİ', 0, 10, 4); put(d, [HEAD, ...ROWS].flatMap((r, i) => r.map((s, c) => text('Y', String(s), c * 50 + i * 3, c * 28 - i * 6, 2.5, 0, { rotation: 0.5 })))); };
+  for (const f of [nohead, strange, slanted]) {
     const d = empty(); f(d); diagram(d, edit(3, 3, '3x16'));
     const r = crossCheck(d);
-    assert.deepEqual(r.conflicts.map((x) => x.message), []);
-    assert.deepEqual(r.unread.map((x) => x.message), ['DP-1: cetvel başlığı var, satırları okunamadı.']);
+    assert.deepEqual(r.conflicts.map((x) => x.message), [], f.name);
+    assert.deepEqual(r.unread.map((x) => x.message), ['DP-1: cetvel başlığı var, satırları okunamadı.'], f.name);
   }
 });
 

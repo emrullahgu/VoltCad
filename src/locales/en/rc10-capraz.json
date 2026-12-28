@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "Conflicts found: {c}. Items compared: {n}, items that could not be compared: {m}.",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "The plan on layout {space} was not included in the comparison: its circuits were read from another drawing space.",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}: a schedule title exists, but its rows could not be read.",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: a single-line diagram title exists, but its outgoing circuits could not be read."
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: a single-line diagram title exists, but its outgoing circuits could not be read.",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "the column differs in all circuits: it may show something else or may have been misread",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "the document may not have been read completely: many of its circuits appear to be missing",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "the values read are inconsistent in themselves: the column or unit may have been misunderstood",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "two documents with the same name have entirely different contents",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "this panel was not found in the other documents, or its name could not be read",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "Items where the reading is doubtful: {k}. Check them by eye.",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "the values match those of the neighbouring circuit: numbers may have shifted in one document, or texts may have been matched to the wrong circuit"
 }

@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "矛盾 {c} 件：比較した項目 {n}、比較できなかった項目 {m}。",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "レイアウト {space} の平面図は比較に含まれていません：回路は別の作図空間から読み取られました。",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}：リストの表題はありますが、行を読み取れませんでした。",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}：単線結線図の表題はありますが、分岐を読み取れませんでした。"
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}：単線結線図の表題はありますが、分岐を読み取れませんでした。",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "この列はすべての回路で異なります。別の内容を示しているか、誤って読み取られた可能性があります",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "文書が完全に読み取られていない可能性があります。多くの回路が欠けているように見えます",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "読み取った値が互いに矛盾しています。列または単位が誤って解釈された可能性があります",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "同じ名前の 2 つの文書の内容がまったく異なります",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "この盤は他の文書に見つからないか、名前を読み取れませんでした",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "読み取りが疑わしい項目: {k}。目視で確認してください。",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "値が隣の回路の値と一致しています。いずれかの文書で番号がずれているか、文字が誤った回路に対応付けられた可能性があります"
 }

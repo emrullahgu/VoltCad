@@ -2,25 +2,13 @@
 // Yapay zekâ yok, ağ yok, çizime dokunmaz; yalnız okur ve karşılaştırır. Saf mantık, DOM yok.
 // Belge: docs/arastirma/2026-12-28-capraz-kontrol.md
 import { t, fmtNum } from '../i18n.js';
-import { flattenDrawing, quarterTurn } from './flatten.js';
+import { flattenDrawing } from './flatten.js';
 import { readSchedules } from './schedule.js';
 import { readDiagrams, readRiser } from './diagram.js';
 import { readPlan } from './plan.js';
 import { readProject } from './project.js';
 import { compareDocs, rank } from './compare.js';
-import { headerType } from './words.js';
 import { boardKey, CERTAIN } from './values.js';
-
-/** Dikey yazılmış cetvel (90° çevrilmiş pafta): kağıt çevrilerek okunur */
-function readTurned(S) {
-  if (S.texts.filter((x) => x.d === 1 && !S.used.has(x) && headerType(x.s)).length < 3) return [];
-  const Q = quarterTurn(S);
-  Q.byY = Q.vByX = Q.hByY = null; Q.tables = []; Q.used = new Set(Q.texts.filter((x) => S.used.has(x.o)));
-  const { list } = readSchedules(Q);
-  for (const x of Q.used) S.used.add(x.o);
-  for (const D of list) { const [x0, y0, x1, y1] = D.box; D.box = [-y1, x0, -y0, x1]; }
-  return list;
-}
 
 /**
  * Çizimdeki belgeler (karşılaştırmadan): pencerede "ne okundu" listesi için.
@@ -30,8 +18,8 @@ export function readDocuments(doc, { panels = null, source = null } = {}) {
   const spaces = flattenDrawing(doc), docs = [], unread = [], boxes = new Map();
   for (const S of spaces) {
     const c = readSchedules(S);
-    c.list.push(...readTurned(S));
-    const d = readDiagrams(S, c.list.map((x) => x.box)), r = readRiser(S);
+    const d = readDiagrams(S, c.list), r = readRiser(S);
+    c.list = c.list.filter((x) => !x.taken); // şemanın altındaki şerit cetvel şemanın parçasıdır
     for (const D of c.list) docs.push({ ...D, kind: 'schedule', form: D.kind, space: S.space });
     for (const D of [...d.list, ...r]) docs.push({ ...D, space: S.space });
     unread.push(...c.unread.map((x) => ({ ...x, kind: 'schedule', space: S.space })), ...d.unread.map((x) => ({ ...x, kind: 'diagram', space: S.space })));
@@ -134,10 +122,18 @@ export function message(x) {
   const why = {
     single: t('yalnız bir yerde yazıyor'), unreadable: t('değer okunamadı'), notation: t('yazılışlar karşılaştırılabilir değil'), noname: t('belgenin pano adı okunamadı'),
     duplicate: t('aynı numara birden çok satırda geçiyor'), spare: t('yedek devre'), weak: t('plandaki numaranın linye olduğu kesin değil'), explained: t('güç çelişkisi giderilince yeniden bakılmalı'),
+    systematic: t('sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir'), partial: t('belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor'),
+    doubtful: t('okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir'), twins: t('aynı adı taşıyan iki belgenin içeriği büsbütün ayrı'), shifted: t('değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir'), absent: t('öteki belgelerde bu pano bulunamadı ya da adı okunamadı'),
   }[x.reason];
   return t('{where}: {field} karşılaştırılamadı ({src}): {why}.', { where, field: f, src: names(x.values), why });
 }
-function summaryText({ compared, conflicts, unknown }) {
+/** Okumanın kendisinden kuşkulanılan nedenler: "çelişki yok" cümlesi bunları gizlemez */
+const DOUBT = ['shifted', 'systematic', 'partial', 'doubtful', 'twins'];
+function summaryText(q) {
+  const k = DOUBT.reduce((a, r) => a + (q.reasons[r] || 0), 0), s = countText(q);
+  return k ? `${s} ${t('{k} maddede okuma kuşkulu: bunlara gözle bakın.', { k })}` : s;
+}
+function countText({ compared, conflicts, unknown }) {
   if (!compared) return t('Karşılaştırılacak ortak bilgi bulunamadı; {m} madde karşılaştırılamadı.', { m: unknown });
   if (!conflicts) return t('Çelişki yok: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.', { n: compared, m: unknown });
   return t('{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.', { c: conflicts, n: compared, m: unknown });

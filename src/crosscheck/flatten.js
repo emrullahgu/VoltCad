@@ -8,6 +8,7 @@ import { symbolInfo } from '../electrical.js';
 import { isLegend } from '../diagsym.js';
 import { isTable, cellPlain, cellAt, mergeRoot } from '../table/model.js';
 import { foldDesc, kindFromText } from '../loadwords.js';
+import { fold, dissect } from './values.js';
 
 const MAX_DEPTH = 8, I = [1, 0, 0, 1, 0, 0];
 
@@ -45,9 +46,11 @@ export function flattenDrawing(doc) {
   return out;
 }
 
+/** Daha uzun tek satır bir değer ya da başlık olamaz (şartname metni, bozuk veri) */
+const MAX_TEXT = 600;
 function flattenSpace(doc, list, space) {
   const S = { space, texts: [], hs: [], vs: [], inserts: [], tables: [], count: list.length };
-  const hidden = new Map();
+  const hidden = new Map(), copies = new Map();
   const isHidden = (n) => { let v = hidden.get(n); if (v === undefined) { const L = doc.layers?.get?.(n); v = !!L && (!!L.off || !!L.frozen); hidden.set(n, v); } return v; };
   const catCache = new Map();
   const catOf = (e) => {
@@ -67,7 +70,7 @@ function flattenSpace(doc, list, space) {
     else if (dx <= dy * 0.002) S.vs.push({ x: (ax + bx) / 2, a: Math.min(ay, by), b: Math.max(ay, by), id });
   };
   const push = (M, s, x, y, h, rot, ha, va, id, extra) => {
-    if (!s || !(h > 0)) return;
+    if (!s || !(h > 0) || s.length > MAX_TEXT) return;
     const [px, py] = apply(M, x, y), k = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || 1;
     if (!Number.isFinite(px + py)) return;
     const ang = Math.atan2(M[1] * Math.cos(rot) + M[3] * Math.sin(rot), M[0] * Math.cos(rot) + M[2] * Math.sin(rot));
@@ -75,12 +78,15 @@ function flattenSpace(doc, list, space) {
     const u = ha === 1 || ha === 4 ? -w / 2 : ha === 2 ? -w : 0, v = va === 2 || ha === 4 ? -H / 2 : va === 3 ? -H : 0;
     const c = Math.cos(ang), n = Math.sin(ang), xs = [], ys = [];
     for (const [a, b] of [[u, v], [u + w, v], [u, v + H], [u + w, v + H]]) { xs.push(px + a * c - b * n); ys.push(py + a * n + b * c); }
-    const t = { s, x: px, y: py, h: H, d, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), ids: [id], layer: extra?.layer || '0' };
+    const t = { s, x: px, y: py, h: H, d, q: d < 0 ? -1 : (Math.round(ang / (Math.PI / 2)) % 4 + 4) % 4, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), ids: [id], layer: extra?.layer || '0' };
     if (extra?.attr) t.attr = extra.attr;
+    const k0 = `${s}|${t.q}|${Math.round(px / (H * 0.02))}|${Math.round(py / (H * 0.02))}|${Math.round(Math.log2(H) * 20)}`, twin = copies.get(k0);
+    if (twin && S.texts[twin.at] === twin.t) { if (twin.t.ids.length < 8) twin.t.ids.push(id); return; } // üst üste kopya tek yazıdır
+    copies.set(k0, { t, at: S.texts.length });
     S.texts.push(t);
   };
   const textEnt = (M, e, id, layer, attr = null) => {
-    const o = e.text && typeof e.text === 'object' ? { ...e, ...e.text } : e, s = cleanText(o.text).replace(/\s+$/, '');
+    const o = e.text && typeof e.text === 'object' ? { ...e, ...e.text } : e, s = String(o.text ?? '').length > MAX_TEXT * 8 ? '' : cleanText(o.text).trimEnd();
     if (!s.trim()) return;
     const p = ((o.halign || o.valign) && o.endPoint) || o.startPoint || o.insertionPoint, ha = o.halign === 3 || o.halign === 5 ? 0 : o.halign || 0;
     const q = ha === 0 && o.halign ? o.startPoint : p;
@@ -126,10 +132,11 @@ function flattenSpace(doc, list, space) {
     if (!sym && isLegend(e, doc.blocks)) return;
     const atts = {};
     for (const a of e.attribs || []) {
-      const o = a.text && typeof a.text === 'object' ? a.text : a, s = cleanText(o.text || '').trim();
+      const o = a.text && typeof a.text === 'object' ? a.text : a, s = String(o.text || '').length > MAX_TEXT * 8 ? '' : cleanText(o.text || '').trim();
       if (!s || !a.tag) continue;
       atts[fold1(a.tag)] = s;
-      if (!sym && !inSym && !((a.flags ?? 0) & 1) && a.isVisible !== false) textEnt(M, a, id, layer);
+      const shows = !sym || (sym.cat !== 'priz' && sym.cat !== 'aydinlatma' && dissect(s).dev > 0); // şalter sembolünün "C16A" özniteliği
+      if (shows && !inSym && !((a.flags ?? 0) & 1) && a.isVisible !== false) textEnt(M, a, id, layer);
     }
     const { cells, weight } = cellMatrices(e, blk);
     for (const C of cells) {
@@ -142,6 +149,7 @@ function flattenSpace(doc, list, space) {
     }
   };
   for (const [id, e] of list) visit(e, I, id, 0, e.layer || '0', [], null, false);
+  joinUnits(S);
   return S;
 }
 
@@ -160,13 +168,51 @@ function symbolRadius(blk, m, bp) {
   return r * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
 }
 
-/** Kağıdı 90° çevirir: dikey yazılı cetvel yatay okunur (ids ve özgün yer korunur) */
-export function quarterTurn(S) {
+const UNIT_ONLY = /^\s*[[(]?\s*(?:KW|W|A|MA|MM2?|M|MT|METRE|KVA|VA|V)\s*[\])]?\s*$/;
+/** Sayıdan ayrı yazılmış birim ("2,5" + "kW") sayının yazısına katılır: aynı satır, aradaki boşluk küçük, arada çizgi yok */
+function joinUnits(S) {
+  const units = S.texts.filter((t) => t.q >= 0 && t.s.length < 9 && UNIT_ONLY.test(fold(t.s)));
+  if (!units.length) return;
+  // yazının kendi doğrultusunda: u okuma yönü, v ona dik
+  const loc = (t) => (t.q === 0 ? [t.x0, t.x1, (t.y0 + t.y1) / 2] : t.q === 1 ? [t.y0, t.y1, -(t.x0 + t.x1) / 2] : t.q === 2 ? [-t.x1, -t.x0, -(t.y0 + t.y1) / 2] : [-t.y1, -t.y0, (t.x0 + t.x1) / 2]);
+  const by = [[], [], [], []], gone = new Set(), vs = [...S.vs].sort((a, b) => a.x - b.x), hs = [...S.hs].sort((a, b) => a.y - b.y);
+  for (const t of S.texts) if (t.q >= 0 && /[\d]\s*$/.test(t.s) && t.s.length < 40) { const [u0, u1, v] = loc(t); by[t.q].push({ t, u0, u1, v }); }
+  for (const l of by) l.sort((a, b) => a.v - b.v);
+  for (const n of units) {
+    const [u0, , v] = loc(n);
+    let best = null;
+    for (const c of range(by[n.q], 'v', v - n.h * 0.45, v + n.h * 0.45)) {
+      const g = u0 - c.u1;
+      if (gone.has(c.t) || c.t.unit || g < -n.h || g > n.h * 1.7 || c.t.h > n.h * 2 || c.t.h < n.h * 0.7) continue;
+      if (!best || g < best.g) best = { g, c };
+    }
+    if (!best) continue;
+    const t = best.c.t, m0 = (t.x0 + t.x1) / 2, m1 = (n.x0 + n.x1) / 2, k0 = (t.y0 + t.y1) / 2, k1 = (n.y0 + n.y1) / 2;
+    const cutBy = n.q % 2 ? range(hs, 'y', Math.min(k0, k1), Math.max(k0, k1)).some((l) => l.a <= m0 && l.b >= m0) : range(vs, 'x', Math.min(m0, m1), Math.max(m0, m1)).some((l) => l.a <= k0 && l.b >= k0);
+    if (cutBy) continue;
+    Object.assign(t, { s: `${t.s.trimEnd()} ${n.s.trim()}`, unit: true, ids: [...t.ids, ...n.ids], x0: Math.min(t.x0, n.x0), x1: Math.max(t.x1, n.x1), y0: Math.min(t.y0, n.y0), y1: Math.max(t.y1, n.y1) });
+    gone.add(n);
+  }
+  if (gone.size) S.texts = S.texts.filter((t) => !gone.has(t));
+}
+
+/**
+ * Kağıdı çevirir: q çeyrek dönüşteki yazılar (1: 90°, 2: 180°, 3: 270°) yatay olur; mirror: üst alta gelir (başlığı altta olan cetvel).
+ * ids ve özgün yazı (o) korunur. Dönen .back: kutuyu özgün yere çevirir
+ */
+export function reframe(S, q, mirror = false) {
+  const P = q === 1 ? (x, y) => [y, -x] : q === 2 ? (x, y) => [-x, -y] : q === 3 ? (x, y) => [-y, x] : mirror ? (x, y) => [x, -y] : (x, y) => [x, y];
+  const Q = q === 1 ? (x, y) => [-y, x] : q === 2 ? (x, y) => [-x, -y] : q === 3 ? (x, y) => [y, -x] : mirror ? (x, y) => [x, -y] : (x, y) => [x, y];
+  const flat = q % 2 === 0, H = [], V = [];
+  for (const l of S.hs) { const [a, b] = P(l.a, l.y), [c, d] = P(l.b, l.y); if (flat) H.push({ y: b, a: Math.min(a, c), b: Math.max(a, c), id: l.id }); else V.push({ x: a, a: Math.min(b, d), b: Math.max(b, d), id: l.id }); }
+  for (const l of S.vs) { const [a, b] = P(l.x, l.a), [c, d] = P(l.x, l.b); if (flat) V.push({ x: a, a: Math.min(b, d), b: Math.max(b, d), id: l.id }); else H.push({ y: b, a: Math.min(a, c), b: Math.max(a, c), id: l.id }); }
+  const texts = S.texts.map((t) => {
+    const [x, y] = P(t.x, t.y), [a, b] = P(t.x0, t.y0), [c, d] = P(t.x1, t.y1), n = t.q < 0 ? -1 : (t.q - q + 4) % 4;
+    return { ...t, o: t.o || t, q: n, d: n < 0 || (q && n === 2) ? -1 : n % 2, x, y, x0: Math.min(a, c), x1: Math.max(a, c), y0: Math.min(b, d), y1: Math.max(b, d) };
+  });
   return {
-    ...S, turned: true,
-    texts: S.texts.map((t) => ({ ...t, o: t.o || t, d: t.d === 1 ? 0 : t.d === 0 ? 1 : -1, x: t.y, y: -t.x, x0: t.y0, x1: t.y1, y0: -t.x1, y1: -t.x0 })),
-    hs: S.vs.map((l) => ({ y: -l.x, a: l.a, b: l.b, id: l.id })),
-    vs: S.hs.map((l) => ({ x: l.y, a: -l.b, b: -l.a, id: l.id })),
+    space: S.space, count: S.count, inserts: [], tables: [], texts, hs: H, vs: V, used: new Set(texts.filter((t) => S.used?.has(t.o))),
+    back: ([x0, y0, x1, y1]) => { const [a, b] = Q(x0, y0), [c, d] = Q(x1, y1); return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]; },
   };
 }
 

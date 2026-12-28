@@ -49,5 +49,12 @@
   "{c} çelişki bulundu: {n} madde karşılaştırıldı, {m} madde karşılaştırılamadı.": "التعارضات الموجودة: {c}. البنود التي تمت مقارنتها: {n}، البنود التي تعذرت مقارنتها: {m}.",
   "{space} paftasındaki plan karşılaştırmaya katılmadı: linyeleri başka bir çizim alanından okundu.": "لم يدخل المسقط في التخطيط {space} في المقارنة: قُرئت داراته من مساحة رسم أخرى.",
   "{name}: cetvel başlığı var, satırları okunamadı.": "{name}: يوجد عنوان جدول، لكن تعذرت قراءة صفوفه.",
-  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: يوجد عنوان مخطط أحادي الخط، لكن تعذرت قراءة مخارجه."
+  "{name}: tek hat şeması başlığı var, çıkışları okunamadı.": "{name}: يوجد عنوان مخطط أحادي الخط، لكن تعذرت قراءة مخارجه.",
+  "sütun bütün linyelerde farklı: başka bir şeyi gösteriyor ya da yanlış okunmuş olabilir": "العمود مختلف في جميع الدوائر: قد يدل على شيء آخر أو قد يكون قُرئ خطأً",
+  "belge bütünüyle okunmamış olabilir: birçok linyesi eksik görünüyor": "ربما لم يُقرأ المستند بالكامل: يبدو أن كثيرًا من دوائره مفقود",
+  "okunan değerler kendi içinde tutarsız: sütun ya da birim yanlış anlaşılmış olabilir": "القيم المقروءة غير متسقة فيما بينها: ربما أُسيء فهم العمود أو الوحدة",
+  "aynı adı taşıyan iki belgenin içeriği büsbütün ayrı": "مستندان يحملان الاسم نفسه ومحتواهما مختلف تمامًا",
+  "öteki belgelerde bu pano bulunamadı ya da adı okunamadı": "لم يُعثر على هذه اللوحة في المستندات الأخرى أو تعذرت قراءة اسمها",
+  "{k} maddede okuma kuşkulu: bunlara gözle bakın.": "عدد البنود ذات القراءة المشكوك فيها: {k}. افحصها بالنظر.",
+  "değerler komşu linyedekilerle aynı: numaralar bir belgede kaymış ya da yazılar yanlış linyeyle eşleşmiş olabilir": "القيم مطابقة لقيم الدائرة المجاورة: ربما أُزيحت الأرقام في أحد المستندات أو رُبطت النصوص بدائرة خاطئة"
 }
