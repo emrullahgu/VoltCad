@@ -359,6 +359,10 @@ export function createSaver(d) {
       let r = await put(m, { key: null, name }); // key yok: Kaydet'in tutamağı değişmez
       if (r?.retype) { m = build(r.retype); if (done && m.lost.length && (await askLoss(m, false)) !== 'go') return false; r = await put(m, { key: null, name: r.name, path: r.path, into: r.into, force: true }); }
       if (!r) return false;
+      if (desktop && r.path && dxfVerOf(m.id)) { // kopya başka klasörde: göreli referans yolları oraya göre (açık çizimin yolları değişmez)
+        const { copyPaths, rewriteDxfPaths } = await import('./copypaths.js'), maps = copyPaths(D(), r.path, currentPath(app));
+        if (maps.size) { m.data = rewriteDxfPaths(m.data, maps); await desktop.saveFile({ path: r.path, data: m.data, backup: false }); }
+      }
       report(m, r, { moved: false });
       done?.(r, m);
       return true;

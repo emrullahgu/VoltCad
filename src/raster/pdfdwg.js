@@ -46,6 +46,16 @@ export function underlayFrameWriter(e, owner, w) {
   return true;
 }
 
+/** XDATA'daki çerçeve verisini d ile değiştirir (öbür uygulamaların grupları aynen); src/copypaths.js */
+export function framePairs(xd, d) {
+  const out = [], s = pack(d);
+  let on = false;
+  for (const p of xd) {
+    if (p[0] === 1001) { on = up(p[1]) === APP; out.push(p); if (on) { out.push([1000, MARK]); for (let i = 0; i < s.length; i += CHUNK) out.push([1000, s.slice(i, i + CHUNK)]); } } else if (!on) out.push(p);
+  }
+  return out;
+}
+
 /** XDATA → veri | null */
 export function frameData(xd) {
   let on = false, mark = false, s = '';

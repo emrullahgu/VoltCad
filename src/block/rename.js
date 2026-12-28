@@ -4,7 +4,7 @@
 // (katmanın çizgi tipi, çizgi tipindeki yazı, ölçü stilinin yazısı / ok bloğu). Tablo sırası ve kayıt kimliği (tutamaç)
 // korunur; tek geri alma adımıdır. Belge: docs/features/blocks.md · Testler: tests/r6-blok.test.js
 import { nameOk } from '../ops.js';
-import { commitAcross } from '../multicommit.js';
+import { sweepRefs } from '../refsweep.js';
 import { t, N_ } from '../i18n.js';
 import { blockNameError, nameKey, userBlocks, blockUsage } from './core.js';
 
@@ -110,16 +110,14 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
   // görünürlük durumlu blokta eski addan türetilmiş statik durum blokları (AD_DURUM, dosya yazılırken kurulur) çöp kalmasın
   const vis = kind === 'blocks' ? steps.filter((s) => s.rec?._vis).map((s) => s.key + '_') : [], use = vis.length ? blockUsage(model) : null;
   const stale = vis.length ? [...map].filter(([k, b]) => b?._derived && !use.has(k) && vis.some((p) => k.startsWith(p))) : [];
-  const fix = patcher(kind, names);
+  const fix = patcher(kind, names), low = kind === 'blocks' ? (x) => x : up, back = patcher(kind, new Map(steps.map((s) => [low(s.name), s.old])));
+  const turn = (f) => (e) => { if (!f(e, true)) return null; const c = structuredClone(e); f(c); return c; }, fwdFix = turn(fix), backFix = turn(back);
   const docs = new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)]);
-  const per = new Map(), side = [];
+  const side = [], own = [];
   let n = 0;
   const swap = (o, k, after) => { const before = o[k]; side.push((fwd) => { o[k] = fwd ? after : before; }); };
   for (const d of docs) {
-    const ch = [];
-    for (const [id, it] of d.items) if (fix(it.e, true)) { const after = structuredClone(it.e); fix(after); ch.push({ id, before: structuredClone(it.e), after }); }
-    if (ch.length) per.set(d, ch);
-    n += ch.length;
+    for (const [id, it] of d.items) if (fix(it.e, true)) { n++; if (d === active) own.push({ id, before: structuredClone(it.e), after: fwdFix(it.e) }); }
   }
   for (const L of model.layouts || []) if (!L._doc) { const a = touched(L.entities, fix); if (a) { swap(L, 'entities', a); n += a.length; } }
   for (const b of model.blocks.values()) { const a = touched(b?.entities, fix); if (a) swap(b, 'entities', a); }
@@ -151,11 +149,13 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
     }
     refs(fwd);
     for (const f of side) f(fwd);
+    // etkin belge dışındaki sekmeler (sonradan açılan pafta dahil) ve bütün adımlar aynı anda yeni ada geçer (src/refsweep.js)
+    for (const d of new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)])) sweepRefs(d, fwd ? fwdFix : backFix, d !== active);
     for (const s of steps) onSide(fwd, s.old, s.name);
   };
   const redraw = () => { for (const d of new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)])) d.rebuildAll(); refresh(); };
   run(true);
-  commitAcross(active, per, label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), { undo: () => { run(false); redraw(); }, redo: () => { run(true); redraw(); } });
+  active.commit(label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), own, { undo: () => { run(false); redraw(); }, redo: () => { run(true); redraw(); } });
   redraw();
   model.dirty = true; active.dirty = true;
   return { error, done: steps.length, n };

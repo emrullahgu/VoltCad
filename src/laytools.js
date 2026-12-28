@@ -5,6 +5,9 @@
 import { t } from './i18n.js';
 import { renameVpLayer, vpLayerSnapshot, restoreVpLayers } from './vplayers.js'; // u2-10a
 import { ensureUid } from './uid.js';
+import { sweepRefs } from './refsweep.js';
+import { newItemId } from './itemid.js';
+import { loadVpItems } from './layout/vpitems.js';
 
 const FIELDS = ['off', 'frozen', 'locked'];
 const pick = (L) => Object.fromEntries(FIELDS.map((k) => [k, !!L[k]]));
@@ -110,25 +113,42 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
     return out;
   };
   const relist = (list) => (list || []).filter((e) => target != null || !set.has(e.layer)).map((e) => (target == null ? dropAttribs(e, set) : relayer(e, map)) || e);
+  /** İşlem sırasında açılmamış, sonra açılmış pafta (silme / birleştirme): nesneler kalıcı kimlikle bulunur, sonraki düzenlemeler kalır */
+  const lateSheet = (d, list, fwd) => {
+    const at = new Map([...d.items].map(([id, it]) => [it.e.uid, id])), ch = [];
+    for (const e of list) {
+      const id = at.get(e.uid), cur = id != null ? d.items.get(id).e : null;
+      if (target == null && set.has(e.layer)) { if (fwd ? cur : !cur) ch.push(fwd ? { id, before: cur, after: null } : { id: newItemId(), before: null, after: structuredClone(e) }); continue; }
+      if (!cur || !(target == null ? dropAttribs(e, set) : relayer(e, map))) continue;
+      const after = fwd ? (target == null ? dropAttribs(cur, set) : relayer(cur, map)) : { ...structuredClone(cur), layer: e.layer, ...(e.attribs ? { attribs: structuredClone(e.attribs) } : {}) };
+      if (after) ch.push({ id, before: cur, after });
+    }
+    if (ch.length) { d._applyChanges(ch, 'after'); d.dirty = true; d.emit?.('change'); }
+  };
   let n = 0, own = [];
   const side = []; // etkin belge dışındaki alanlar: {apply(ileri mi)}
+  const swept = rename ? (fwd) => { // yeniden adlandırma: öteki sekmeler (sonradan açılan pafta dahil) ve bütün geri alma adımları (src/refsweep.js)
+    const m = (nm) => (fwd ? map(nm) : nm === target ? names[0] : null);
+    for (const s of spaces(model)) if (s.doc) sweepRefs(s.doc, (e) => relayer(e, m), s.doc !== active);
+  } : null;
   for (const s of spaces(model)) {
     if (s.doc) {
       const ch = changesFor(s.doc);
       n += ch.length;
       if (s.doc === active) own = ch;
-      else if (ch.length) side.push((fwd) => { s.doc._applyChanges(fwd ? ch : [...ch].reverse(), fwd ? 'after' : 'before'); s.doc.emit?.('change'); });
+      else if (ch.length && !swept) side.push((fwd) => { s.doc._applyChanges(fwd ? ch : [...ch].reverse(), fwd ? 'after' : 'before'); s.doc.emit?.('change'); });
     } else {
+      s.layout.entities?.forEach(ensureUid); // sonradan açılan paftada nesne bununla bulunur
       const b = s.layout.entities, a = relist(b);
       const c = a.length !== b.length || a.some((e, i) => e !== b[i]);
-      if (c) { n += b.filter((e) => set.has(e.layer)).length; side.push((fwd) => { s.layout.entities = fwd ? a : b; }); }
+      if (c) { n += b.filter((e) => set.has(e.layer)).length; side.push((fwd) => { s.layout.entities = fwd ? a : b; if (!rename && s.layout._doc) lateSheet(s.layout._doc, b, fwd); }); }
     }
     if (!s.doc && s.layout?.viewports?.some((v) => set.has(v.layer))) {
       const L = s.layout, b = [...L.viewports], a = target == null ? b.filter((v) => !set.has(v.layer)) : b;
       // pencere nesneleri başvuruyla tutulur (görünüm düzenleme): yalnız katman alanı değişir
       const was = b.map((v) => v.layer);
       n += b.filter((v) => set.has(v.layer)).length;
-      side.push((fwd) => { b.forEach((v, i) => { if (target != null && set.has(was[i])) v.layer = fwd ? target : was[i]; }); L.viewports.splice(0, L.viewports.length, ...(fwd ? a : b)); });
+      side.push((fwd) => { b.forEach((v, i) => { if (target != null && set.has(was[i])) v.layer = fwd ? target : was[i]; }); L.viewports.splice(0, L.viewports.length, ...(fwd ? a : b)); if (L._doc) loadVpItems(L._doc, L); });
     }
   }
   const blocks = [];
@@ -168,6 +188,7 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
   const run = (fwd) => {
     if (!fwd) tables(false); // geri alırken katmanlar önce gelir (nesne eklenirken varsayılan katman üretilmesin)
     for (const f of side) f(fwd);
+    swept?.(fwd);
     if (fwd) tables(true);
     onSide(fwd);
     if (blocks.length) for (const s of spaces(model)) s.doc?.rebuildAll();
