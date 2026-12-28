@@ -6,7 +6,7 @@
 
 | Veri | DXF yaması | DXF 2004 tam yazım | DWG yerinde | DWG R2000 |
 |---|---|---|---|---|
-| DIMENSION (bütün türler) | aynen; değişen kendi türünde | kendi türünde | aynen | WASM yazıcısında kendi türünde, JS yazıcısında blok |
+| DIMENSION (bütün türler) | aynen; değişen kendi türünde | kendi türünde | aynen | LibreDWG yazıcısında kendi türünde, yerleşik yazıcıda blok |
 | ARC_DIMENSION, LARGE_RADIAL_DIMENSION | aynen; değişen kendi türünde | kendi türünde | aynen | blok olur (raporlanır) |
 | LEADER | aynen; değişen kendi türünde | kendi türünde | aynen | kendi türünde |
 | MLINE, MLINESTYLE | aynen; değişen kendi türünde | kendi türünde | aynen | patlatılır (raporlanır) |
@@ -35,7 +35,7 @@
 
 - SAB metne çevrilirken topoloji (gövde, topak, kabuk, yüz, halka, kenar, köşe), düzlem, koni, silindir, küre, tor, doğru, elips ve dönüşüm kayıtları taşınır. Öznitelikler ve parametre eğrileri düşer.
 - Spline yüzey ya da eğri, toleranslı kenar, tel ve alt kabuk içeren gövde çevrilmez. Yaklaşık veri yazılmaz; katı kayıp olarak raporlanır. DXF yaması ve DWG yerinde kayıt bu katıları da korur.
-- R2013+ DXF yamasında değişen katının gövdesi özgün kalır. `ACDSRECORD` kaydı yeni tutamacı gösterir. Kopyalanan katıya kaydın kopyası eklenir, silinen katının kaydı kaldırılır.
+- R2013+ DXF yamasında değişen katının gövdesi özgün kalır. `ACDSRECORD` kaydı yeni tanıtıcıyı gösterir. Kopyalanan katıya kaydın kopyası eklenir, silinen katının kaydı kaldırılır.
 - Taşınan katı eskisi gibi anonim blok ve INSERT ile yazılır.
 
 ## Açıklamalı nesneler
@@ -55,17 +55,17 @@
 
 ## Nesneler arası bağlar
 
-- İlişkili ölçü (DIMASSOC): bağlı geometri silinirse ya da ölçü tek başına taşınırsa ilişki kaldırılır. Ölçü kendi değeriyle kalır. Çoklu çizginin köşeleri iki yazımda da tutamacını, uzantı sözlüğünü ve XDATA'sını korur; köşeye bağlı ilişki yaşar.
+- İlişkili ölçü (DIMASSOC): bağlı geometri silinirse ya da ölçü tek başına taşınırsa ilişki kaldırılır. Ölçü kendi değeriyle kalır. Çoklu çizginin köşeleri iki yazımda da tanıtıcısını, uzantı sözlüğünü ve XDATA'sını korur; köşeye bağlı ilişki yaşar.
 - LEADER: bağlı yazısı silinen kılavuz yazısız olur. Kopyalanan kılavuz kopya yazıya bağlanmaz, bağsız yazılır.
-- Başka çizimden yapıştırılan nesnenin eski tutamaçları kullanılmaz; ölçü bloğu ve çoklu çizgi stili hedef çizimde yeniden kurulur. Uzantı sözlüğü taşınmaz.
+- Başka çizimden yapıştırılan nesnenin eski tanıtıcıları kullanılmaz; ölçü bloğu ve çoklu çizgi stili hedef çizimde yeniden kurulur. Uzantı sözlüğü taşınmaz.
 - Hedefte aynı adlı ama farklı tanımlı çoklu çizgi stili varsa yapıştırılan stil `AD_2` adını alır.
 
 ## Bu turda düzelen hatalar
 
 - Yamada taşınan ARC_DIMENSION ve LARGE_RADIAL_DIMENSION'ın yeni `*D` bloğu dosyaya eklenmiyordu; ölçü olmayan bloğa başvuruyordu.
-- Silinen yazıya bağlı LEADER, silinen nesnenin tutamacını yazıyordu. Artık yazısız kılavuz olur.
+- Silinen yazıya bağlı LEADER, silinen nesnenin tanıtıcısını yazıyordu. Artık yazısız kılavuz olur.
 - Yazıcının ürettiği `VOLTCAD_n` ölçü stili dosyadaki aynı adlı stili eziyordu.
-- XRECORD verisi, bloğa dönen ACAD_TABLE'ı göstermeye devam ediyordu. İşaretçi artık boş tutamaç (0) olur.
+- XRECORD verisi, bloğa dönen ACAD_TABLE'ı göstermeye devam ediyordu. İşaretçi artık boş tanıtıcı (0) olur.
 
 - Tam yazım, dosyada özelleştirilmiş `Standard` çoklu çizgi stilinin yerine şablonunkini yazıyordu.
 - Normali aşağı bakan (230 = -1) MLINE ters tarafa çiziliyor, taşınınca MLINE ve LEADER'ın yatay kayması ters dönüyordu.
@@ -77,7 +77,7 @@ Resim, proxy, dinamik blok, sıra tablosu, pencere katmanı, sayfa düzeni ve a�
 
 - Yamada silinen nesneye proxy, tarama, kırpılmış pencere, ACDBASSOC, XRECORD ve XDATA 1005 işaretçileri boşta kalıyordu. Tarama ilişkisiz, pencere dikdörtgen olur; ötekiler 0 yazılır.
 - Yamada uzantı sözlüklü resim taşınınca sözlüğü reaktör nesnesi sanılıyordu.
-- Değişen INSERT / POLYLINE'ın öznitelik ve köşeleri yamada tutamacını, uzantı sözlüğünü ve XDATA'sını yitiriyordu; tam yazımda özniteliğin sözlüğü ve XDATA'sı hiç yazılmıyordu.
+- Değişen INSERT / POLYLINE'ın öznitelik ve köşeleri yamada tanıtıcısını, uzantı sözlüğünü ve XDATA'sını yitiriyordu; tam yazımda özniteliğin sözlüğü ve XDATA'sı hiç yazılmıyordu.
 - Tam yazımda uzantı sözlüklü nesneler çizim sırasına katılmıyor, sıra bozuluyordu.
 - ARC_DIMENSION ve LARGE_RADIAL_DIMENSION tam yazımda CLASS kaydı olmadan yazılıyordu.
 - Geçerli ölçeği desteklemeyen açıklamalı yazı, kaydedilip açılınca boy değiştiriyordu.
@@ -93,5 +93,5 @@ Resim, proxy, dinamik blok, sıra tablosu, pencere katmanı, sayfa düzeni ve a�
 - Örnek dosyalarda açıklamalı bağlam verisi ve `ACDSDATA`'lı DXF yok; bu iki konu yalnız sentetik dosyalarla sınandı.
 - VoltCAD'de sıfırdan ek açıklamalı yapılan nesneye AutoCAD bağlam verisi yazılmaz. Kayıt düzeni gerçek dosyayla doğrulanamadı ve hatalı kayıt AutoCAD'in dosyayı açmasını engelleyebilir. VoltCAD verisi XDATA'da kalır.
 - VoltCAD'de değiştirilen CANNOSCALE DXF'in `CANNOSCALE` değişkenine yazılır; DWG çıktısına yazılmaz.
-- DWG'nin uzantı sözlükleri okunmaz: DWG'den DXF'e geçişte bağlam verisi taşınmaz.
+- DWG'de çizim nesnelerinin uzantı sözlükleri okunmaz: DWG'den DXF'e geçişte ek açıklama bağlam verisi taşınmaz. Katman, blok ve pafta verileri okunur.
 - Işık (LIGHT) DWG'den okunur ve DXF'e yazılır; R2000 DWG'ye yazılmaz (kayıp raporunda sayılır), ACAD_TABLE DWG'den bloğa dönüşür.

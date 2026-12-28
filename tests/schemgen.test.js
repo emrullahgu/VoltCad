@@ -74,7 +74,7 @@ test('yerleşik makrolar: yer tutucular, baraya inen bağlantı noktaları, süt
   // bağlantı noktaları bara yüksekliklerinde ve bara adlarıyla
   const top = (m) => m.connections.filter((c) => c.y <= 0 && c.y >= BUS.PE).map((c) => `${c.x}@${c.y}:${c.pot}`);
   assert.deepEqual(top(M.dol), ['10@0:L1', '56@0:L1', '17@-5:L2', '24@-10:L3', '76@-15:N']);
-  assert.deepEqual(top(M.feeder).slice(-2), ['29@-15:N', '35@-20:PE']);
+  assert.deepEqual(top(M.feeder).slice(-2), ['30@-15:N', '36@-20:PE']);
   assert.deepEqual(Object.fromEntries(Object.entries(M).map(([k, m]) => [k, macroSpan(m).span])), { dol: 2, yd: 3, vfd: 2, feeder: 1 });
   for (const m of Object.values(M)) {
     const back = parseVmac(serializeVmac(m));

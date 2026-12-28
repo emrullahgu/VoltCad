@@ -6,12 +6,12 @@
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "des présentations ont été ajoutées, supprimées ou renommées",
   "kaynakta gerekli bölümler yok": "des sections requises manquent dans la source",
   "yama sırasında hata": "erreur lors de la correction",
-  "yazıcı çıktısı okunamadı": "la sortie du module d’écriture n’a pas pu être lue",
-  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Le correctif de la source DXF n’a pas pu être utilisé ({why}) ; le dessin a été entièrement réécrit — les données non reconnues de la source n’ont peut-être pas été conservées.",
-  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
-    "one": "Correctif de la source DXF : la modification de {n} objet n’a pas pu être écrite ; son état d’origine dans la source a été conservé (fenêtres de présentation : {vp}).",
-    "many": "Correctif de la source DXF : les modifications de {n} objets n’ont pas pu être écrites ; leur état d’origine dans la source a été conservé (fenêtres de présentation : {vp}).",
-    "other": "Correctif de la source DXF : les modifications de {n} objets n’ont pas pu être écrites ; leur état d’origine dans la source a été conservé (fenêtres de présentation : {vp})."
+  "yazılan içerik denetim için okunamadı": "le contenu écrit n’a pas pu être relu pour contrôle",
+  "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "Le DXF a été entièrement réécrit : le fichier d’origine n’a pas pu servir de base ({why}). Les données que VoltCAD ne reconnaît pas n’ont peut-être pas été conservées ; gardez une copie du fichier d’origine.",
+  "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
+    "one": "La modification de {n} objet n’a pas pu être écrite ; son état d’origine dans la source a été conservé (fenêtres de présentation : {vp}). Enregistrez aussi le dessin en .vcad.",
+    "many": "Les modifications de {n} objets n’ont pas pu être écrites ; leur état d’origine dans la source a été conservé (fenêtres de présentation : {vp}). Enregistrez aussi le dessin en .vcad.",
+    "other": "Les modifications de {n} objets n’ont pas pu être écrites ; leur état d’origine dans la source a été conservé (fenêtres de présentation : {vp}). Enregistrez aussi le dessin en .vcad."
   },
   "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "one": "Correctif de la source DXF : la modification de {n} définition (type de ligne inutilisé, état de calque, style de cote, mise en page) n’a pas pu être écrite.",

@@ -17,7 +17,7 @@ import { t, numLocale } from '../i18n.js';
 import { platform } from '../platform.js';
 import { showRecentDesktop } from '../ui/recentdlg.js';
 import {
-  detectFileCaps, createFileService, createRecentStore, opfsBlobs, capabilityRows, shareTargetCount, stripShareParam,
+  detectFileCaps, createFileService, createRecentStore, createFileIds, opfsBlobs, capabilityRows, shareTargetCount, stripShareParam,
   sharedFileName, sniffDrawingExt, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE, fileStamp, diskState,
 } from '../platform/files.js';
 
@@ -36,6 +36,18 @@ let caps = null, svc = null, recent = null, attached = null;
 // Ü5.7: etkin çizimin açıldığı dosya {name, handle, stamp} (Chromium). İlk Kaydet'te sorulur; "Üzerine kaydet" denirse sonraki
 // kayıtlar aynı dosyaya gider. Her çizim sekmesinin kendi kaydı vardır (registerDocState aşağıda).
 let origin = null, opening = null, stamp = null;
+// Etkin çizimin dosya kimliği: aynı adlı iki dosyanın pano verisi ve yerel kopyası karışmasın (yalnız web; masaüstünde yol vardır)
+let fileId = null, ids = null;
+const IDS_KEY = 'file-ids';
+const waiting = new WeakMap(); // dosya tamponu → {name, handle, stamp, id, others, ready}: üst üste gelen açılışlar karışmaz
+/** Sırası gelince açılacak dosya; id verilirse (yerel kopya) o kimlik sürer */
+function expectFile({ name, data, handle = null, file = null, id = null }) {
+  const o = { name: String(name).normalize('NFC'), handle, stamp: fileStamp(file), id: null, others: [] };
+  o.ready = id ? Promise.resolve({ id, others: [] }) : ids.open({ name: o.name, handle, data });
+  o.ready = o.ready.then((r) => Object.assign(o, r), (err) => { console.warn('Dosya kimliği', err); return o; });
+  waiting.set(data, o);
+  return o;
+}
 
 /** İlk yerinde kayıt sorusu → 'over' | 'as' | null (vazgeç) */
 function askOverwrite(name, changed) {
@@ -80,9 +92,9 @@ let copyWarned = false;
  * Rızalı son dosya kopyası. recent.remember baytları EŞZAMANLI kopyalar (snapshotBytes): çağıran tamponu hemen ardından
  * çözümleme işçisine aktarsa (openAny → postMessage transfer) bile kopya sağlam kalır. Beklenmesi gerekmez.
  */
-async function rememberCopy(name, data) {
+async function rememberCopy(name, data, id = null) {
   if (registry.viewerOpen || !recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz (kopya bile alınmaz)
-  try { await recent.remember(name, data); } catch (err) {
+  try { await recent.remember(name, data, id); } catch (err) {
     console.warn('Son dosya kopyası', err);
     if (!copyWarned) { copyWarned = true; toast(t('Son dosya kopyası tutulamadı: {msg}', { msg: err?.message || String(err) }), true); }
   }
@@ -121,7 +133,7 @@ async function consumeShareTarget() {
   // Başka bir site de uygulamaya form POST'u gönderebilir: paylaşılan dosya kullanıcı onaylamadan açılmaz/kopyalanmaz
   const ok = H()?.confirm ? await H().confirm(t('Paylaşılan dosya'), t('Paylaşılan dosya açılsın mı: {name}', { name: f.name }), t('Aç')) : false;
   if (!ok) return;
-  await rememberCopy(f.name, f.data);
+  await rememberCopy(f.name, f.data, expectFile(f).ready.then((o) => o.id));
   await attached?.openAny?.(f.name, f.data);
   if (open.length > 1) toast(t('{n} dosya paylaşıldı; yalnız ilki açıldı: {name}', { n: open.length, name: f.name }));
 }
@@ -144,6 +156,8 @@ if (WEB) {
       return true;
     } });
   if (caps.opfs) recent = createRecentStore({ meta: jsonStore(KEY_RECENT), blobs: opfsBlobs(() => navigator.storage.getDirectory()) });
+  const kv = () => H()?.tabCore?.idb?.();
+  ids = createFileIds({ get: async () => kv()?.get(IDS_KEY), put: async (l) => kv()?.put(IDS_KEY, l) });
   setFilePlatform({
     caps,
     openBackend: () => svc.openBackend(),
@@ -160,14 +174,21 @@ if (WEB) {
         if (o.key === 'dxf') stamp = now;
         if (handle) origin = { name: r.name || o.name, handle, stamp: now };
       }
-      if (r) await rememberCopy(r.name || o.name, o.data);
+      if (r && o.key) { try { fileId = await ids.saved({ id: fileId, name: String(r.name || o.name).normalize('NFC'), handle: r.how === 'fsa' ? svc.handleFor(o.key) : null, data: o.data }); } catch (err) { console.warn('Dosya kimliği', err); } }
+      if (r) await rememberCopy(r.name || o.name, o.data, o.key ? fileId : null);
       return r;
     },
-    /** Açma sürmedi (dosya zaten açık / vazgeçildi): bekleyen tutamak aynı adlı sonraki çizime bağlanmasın */
+    /** Açma bitti ya da sürmedi: tutamak aynı adlı sonraki çizime bağlanmasın */
     notOpened() { opening = null; },
+    /** Açma sırası bu dosyada. Seçiciden gelmeyen (uzak adres, kurtarma) DWG / DXF'in kimliği içerikten bulunur */
+    identify(name, data) { if (!registry.viewerOpen) opening = waiting.get(data) || (/\.(dwg|dxf)$/i.test(name) ? expectFile({ name, data }) : null); },
+    /** Yüklenmek üzere olan dosyanın kimliği → {id, others} | null */
+    openingId: async () => (opening ? opening.ready : null),
+    /** Çizimin dosya kimliği (st: arka plandaki sekmenin durumu) */
+    fileId: (st) => (st === undefined ? fileId : st?.fileId) || null,
     /** Etkin çizimin dosya tutamağı (aynı dosya ikinci kez açılınca sekmesine geçmek için) */
     openHandle: (st) => (st === undefined ? origin?.handle || svc.handleFor('dxf') : st?.origin?.handle || st?.handles?.find(([k]) => k === 'dxf')?.[1]) || null,
-    opened({ name, data, handle, file }) { opening = handle ? { name: String(name).normalize('NFC'), handle, stamp: fileStamp(file) } : null; rememberCopy(name, data); }, // kopya eşzamanlı alınır; ardından openAny tamponu işçiye aktarır
+    opened({ name, data, handle, file }) { const o = expectFile({ name, data, handle, file }); rememberCopy(name, data, o.ready.then((r) => r.id)); }, // kopya eşzamanlı alınır; ardından openAny tamponu işçiye aktarır
     attach(fns) {
       attached = fns || null;
       if (caps.caches) setTimeout(() => { consumeShareTarget(); }, 0);
@@ -179,13 +200,14 @@ if (WEB) {
     if (host.modelDoc?.on) onActiveDoc((k, info, doc) => {
       if (k !== 'load' || info?.switch) return;
       svc.forget(); stamp = null;
-      origin = opening && doc?.name === opening.name ? opening : null; opening = null;
+      const o = opening && !registry.fileTabs?.active?.fresh && doc?.name === opening.name ? opening : null; if (o) opening = null; // başka bir yükleme (çizimsiz panolar için yeni çizim) bekleyeni düşürmez
+      origin = o?.handle ? o : null; fileId = o?.id || null;
     }, host);
   });
   registerDocState({
     key: 'pwafiles',
-    save: () => ({ handles: svc.handles(), origin, stamp }),
-    restore: (doc, st) => { svc.setHandles(st?.handles); origin = st?.origin || null; stamp = st?.stamp || null; },
+    save: () => ({ handles: svc.handles(), origin, stamp, fileId }),
+    restore: (doc, st) => { svc.setHandles(st?.handles); origin = st?.origin || null; stamp = st?.stamp || null; fileId = st?.fileId || null; },
   });
 }
 
@@ -245,6 +267,7 @@ async function showRecent() {
               const r = await recent.load(x.key);
               if (!r) { host.toast(t('Kopya bulunamadı (tarayıcı depolamayı temizlemiş olabilir)'), true); await recent.remove(x.key); render(); return; }
               resolve(null); close();
+              expectFile(r);
               await attached?.openAny?.(r.name, r.data);
             } }, x.name),
             h('small', { class: 'muted' }, `${fmtSize(x.size)} · ${new Date(x.time).toLocaleString(numLocale())}`),

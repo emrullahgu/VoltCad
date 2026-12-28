@@ -12,23 +12,23 @@ Kod:
 - `src/ext-api.js` (`// ---- d2y/ugr ----` bloğu): `registerUgrBackground` / `ugrBackground` kancası. Geçerli `RADYOZITE` çözümü varsa gözdeki dolaylı aydınlık düzeyini buradan verir.
 - `tests/ugr.test.js`: analitik ve yapısal testler.
 
-Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `illum.md`) okunur. Yeni dosya yükleme UGR diyaloglarında yoktur; tipler FOTOMETRİ diyaloğunda eklenir.
+Armatür tipleri FOTOMETRİ kitaplığından (bkz. `illum.md`) okunur. Yeni dosya yükleme UGR diyaloglarında yoktur; tipler FOTOMETRİ diyaloğunda eklenir.
 
 ## Komutlar
 
 - `UGRNOKTA` / `UGRPOINT` / `UGRN` (**Elektrik → Aydınlatma** menüsünde "UGR noktası"): armatürleri seçin. İsterseniz odayı veren kapalı polyline'ı da seçime ekleyin. Komut çalışınca gözlemci noktalarını tıklayın; Enter ile diyalog açılır. Diyalogda şunlar girilir:
   - Göz yüksekliği [m]: oturan gözlemci için 1,2, ayakta duran için 1,7 yaygın kabuldür (proje kabulü).
   - Bakış açısı başlangıç / bitiş / adım [°]. Varsayılan 0–360° / 15°, yani 24 yön. Açı dünya +X ekseninden saat yönünün tersine ölçülür. 360°'lik tam turda bitiş değeri tekrar hesaplanmaz. Bitiş başlangıçtan küçük ya da eşitse aralık 0° üzerinden sarılır (örn. 270 → 90, kuzey üzerinden 270°…450° olarak taranır). Tarama en çok 720 yöndür; daha fazlası gerekiyorsa (örn. 0,1° adım) hesap yapılmaz, hata verilir — kısmi tarama en büyük değeri kaçırabileceğinden kesilmiş sonuç döndürülmez.
-  - Lb kaynağı: "Otomatik" (önce `registerUgrBackground` kaynakları, yoksa kutu oda yaklaşımı), "E_ind [lx]" ya da "Lb [cd/m²]" (kullanıcı değeri).
+  - Lb kaynağı: "Otomatik" (önce RADYOZITE sonucu, yoksa kutu oda yaklaşımı), "E_ind [lx]" ya da "Lb [cd/m²]" (kullanıcı değeri).
   - Yansıtma ρ tavan / duvar / zemin, tavan yüksekliği (boş bırakılırsa en yüksek armatür), görüş alanı sınırı ve "FOTOMETRİ bakım faktörünü uygula" (varsayılan kapalı: UGR yeni durum değeriyle verilir).
   - Armatür tipi, montaj yüksekliği, eğim ve dönüş FOTOMETRİ ile aynı kuralla çözülür: ARMATURTIPI → öznitelik → blok eşlemesi → yükselti → tip → genel.
   - Sonuç tablosunda her nokta için en büyük UGR, bu değerin yönü, Lb, Lb kaynağı ve tüm yönlerdeki değerler gösterilir.
-  - "Çizime yaz ve rapora kaydet" `E-AYD-HESAP` katmanına şunları yazar: gözlemci dairesi, en büyük UGR yönünü gösteren çizgi ve "UGR 19,3" yazısı. İşlem tek geri alma adımıdır. Sonuç `extData('ugr').runs` içine kaydedilir (`.vcad` ile saklanır). Çizim nesneleri sıradan CIRCLE / LINE / TEXT olduğu için DXF'te de kalır.
+  - "Çizime yaz ve rapora kaydet" `E-AYD-HESAP` katmanına şunları yazar: gözlemci dairesi, en büyük UGR yönünü gösteren çizgi ve "UGR 19,3" yazısı. İşlem tek geri alma adımıdır. Sonuç `.vcad` ile saklanır. Tipi ya da montaj yüksekliği belirsiz olduğu için hesaba katılmayan blok varsa sonuç raporda sayısıyla yazılır ve UGR sınırı "uygun" sayılmaz. Çizim nesneleri sıradan CIRCLE / LINE / TEXT olduğu için DXF'te de kalır.
 - `UGRTABLO` / `UGRTABLE` / `UGRT`, ayrıca `LUMINANSTABLO` / `PARILTITABLO` / `LUMINANCETABLE`: armatür tipi seçilir ve iki tablo gösterilir:
   - UGR tablosu: 19 oda × 5 yansıtma birleşimi × enine/boyuna. Değerler 1000 lm'ye normalize edilir; istenirse tipin akısına göre düzeltilir.
   - Parıltı tablosu: C0…C315 ve γ 45…85°. Kullanıcı bir parıltı sınırı girerse γ ≥ 65° değerleri denetlenir ve aşan hücreler işaretlenir.
   - "UGR tablosu CSV" ve "Parıltı tablosu CSV": `;` ayraçlı, ondalık virgüllü (Excel TR) dışa aktarma.
-  - "Rapora kaydet": tablo `extData('ugr').tables` içine kaydedilir ve elektrik hesap raporunun "Ek hesaplar" bölümünde bir özet olarak (7 oda) yer alır.
+  - "Rapora kaydet": tablo projede saklanır ve elektrik hesap raporunun "Ek hesaplar" bölümünde bir özet olarak (7 oda) yer alır.
 
 ## Model
 
@@ -60,9 +60,10 @@ UGR = 8 · log10[(0,25 / Lb) · Σ L² · ω / p²]
   - Görüş koordinatları: R görüş çizgisi boyunca ileri uzaklık, T yanal uzaklık, H göz düzleminin üstündeki yükseklik.
   - σ = atan(√(T²+H²)/R) ve τ = atan(T/H), ikisi de derece.
   - Doğrulama: H/R = 0,5 için p ≈ 2,86, H/R = 1,0 için p ≈ 7,0 (Luckiesh–Guth verisiyle uyumlu; test vardır).
-  - Kullanıcı kendi H/R × T/R çizelgesini verirse (`positionIndex(..., {table})`) çift doğrusal enterpolasyon yapılır. Çizelge dışındaki kaynak alınmaz.
+  - Kullanıcı kendi H/R × T/R çizelgesini verirse  çift doğrusal enterpolasyon yapılır. Çizelge dışındaki kaynak alınmaz.
 - **Görüş alanı:** görüş çizgisi yataydır. Arkadaki (R ≤ 0) ve göz düzleminde ya da altındaki (H ≤ 0) kaynaklar alınmaz. Seçeneğe bağlı olarak (varsayılan açık) H/R > 1,9 ya da T/R > 3 olan kaynaklar da alınmaz; bu sınır Guth çizelgesinin kapsadığı aralıktır.
 - Σ = 0 ise UGR "<10" gösterilir. CIE ölçeği 10…30 aralığındadır.
+- Göz yüksekliği girilen tavandan yüksekse ya da bütün armatürler göz yüksekliğinde veya altındaysa sonuç verilmez ("<10" yazılmaz).
 
 ### Arka plan parıltısı Lb (radyozite yokken: "yaklaşık")
 
@@ -83,7 +84,7 @@ Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite çöz�
    - 3 × 3 sistem doğrudan çözülür.
 4. **Lb = E_ind,duvar / π**, yani duvarlara gelen ortalama dolaylı aydınlık düzeyi. Bu, CIE 117 / CIE 190 tablo yönteminin duvar dolaylı aydınlık düzeyi kabulüdür. Nokta yönteminde de, tabloyla tutarlı olsun diye aynı kabul kullanılır.
 
-`registerUgrBackground` ile kayıtlı bir kaynak (ör. radyozite final gather) dolu yanıt verirse onun E_ind değeri kullanılır.
+RADYOZITE sonucu varsa onun E_ind değeri kullanılır.
 
 ### Tablo yöntemi (CIE 117 §4, CIE 190:2010)
 

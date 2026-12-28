@@ -155,7 +155,7 @@ registerTool('dimreassoc', (ed) => {
       }
       return false;
     },
-    onPoint(p) { const q = queue[k]; picks.get(q.id)[q.i] = [p[0], p[1]]; tv.next(); },
+    onPoint(p) { const q = queue[k]; if (!q) return; picks.get(q.id)[q.i] = [p[0], p[1]]; tv.next(); },
     finish() { tv.next(); }, // Enter: bu noktayı atla
     preview(ctx, r) { const p = tv.cur(); if (p) crossMark(ctx, r, p, 8, '#ffb020'); },
   };

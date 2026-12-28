@@ -105,6 +105,7 @@ function paperUnitOf(doc, L, pd) {
   return unit;
 }
 
+let undoing = false; // geri alma sürüyor (undo)
 export class CadDocument {
   constructor() {
     this.name = t('Yeni çizim.dxf');
@@ -374,7 +375,7 @@ export class CadDocument {
 
   // ---------- Komut tabanlı düzenleme (geri alınabilir) ----------
   /** changes: [{id, before, after}] ; before/after null => ekleme/silme */
-  /** hooks: {undo(), redo()} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
+  /** hooks: {undo(), redo(), before?('undo' | 'redo')} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
   /**
    * opts.remote (ortak çalışma, src/collab/binding.js): değişiklik başka bir eşten geldi. Değişiklikler olduğu gibi
    * uygulanır — UID damgası, tutamaç düzeltmesi, kısıt çözümü ve eklenti işlem kancaları ÇALIŞMAZ (yazan eş bunları
@@ -435,6 +436,7 @@ export class CadDocument {
   _commitRemote(label, changes, hooks, opts) {
     if (!changes?.length && !hooks) return;
     if (changes?.length) this._applyChanges(changes, 'after');
+    EXT.sideState?.accept(this);
     const op = { label, changes: changes || [], hooks, remote: true, ...(opts.peer != null ? { peer: opts.peer } : {}) };
     this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'remote', op);
@@ -506,24 +508,36 @@ export class CadDocument {
   }
 
   undo() {
+    // bağlı adım (src/multicommit.js) dıştaki geri almanın içinden geri alınır: yan durumu yalnız dıştaki bağlar. İç çağrı yarıda kalan durumu yeni değişiklik sanıp adım açardı
+    if (undoing) return this._undo(null);
+    undoing = true; this.stepNote = null; // adım tam işlenemediyse kanca nedenini yazar (src/refsweep.js)
+    try { return this._undo(EXT.sideState); } finally { undoing = false; }
+  }
+  _undo(sideState) {
     // hooks.veto(): adım şimdi geri alınamaz (ör. içinde çizim yapılmış paftanın oluşturulması) → neden undoBlocked'dadır
     // Hemen ardından gelen ikinci GERİ AL o adımı atlar: yalnız reddedilen işten oluşan adım yığından düşer, birleşik adımın
     // öteki parçaları geri alınır (kanca reddettiği parçaya dokunmaz). Yoksa altındaki adımlara bir daha ulaşılamazdı.
+    const side = sideState?.inCommand(this) ? null : sideState; // süren komutun kendi Geri al'ı: komutun açtığı katman kalır, komut bitince adımına bağlanır
+    side?.settle(this); // henüz adımı olmayan katman / değişken / ayar değişikliği önce geri alınır (src/sidestate.js)
+    for (let o; side && this.undoStack.length > 1 && (o = this.undoStack.at(-1)).hooks?.idle?.();) { this.undoStack.pop(); o.hooks.undo(); this.redoStack.push(o); } // hesabın kendiliğinden yazdığı ayar: altındaki iş de geri alınır
     const vetoOf = (o) => o?.hooks?.veto?.() || null, only = (o) => (o.ops ? o.ops.every(only) : !o.changes?.length && !!vetoOf(o));
     let top = this.undoStack.at(-1);
     this.undoBlocked = vetoOf(top);
     if (this.undoBlocked && this._undoSkip === top) {
       this.undoBlocked = null;
-      if (only(top)) { this.undoStack.pop(); top = this.undoStack.at(-1); this.undoBlocked = vetoOf(top); }
+      const drop = (o) => { o.ops?.forEach(drop); o.hooks?.skip?.(); };
+      if (only(top)) { drop(top); this.undoStack.pop(); top = this.undoStack.at(-1); this.undoBlocked = vetoOf(top); }
     }
     this._undoSkip = this.undoBlocked ? top : null;
     if (this.undoBlocked) return null;
     const op = this.undoStack.pop();
     if (!op) return null;
+    op.hooks?.before?.('undo');
     this._applyChanges([...op.changes].reverse(), 'before');
     op.hooks?.undo?.();
     this.redoStack.push(op);
-    this.dirty = true;
+    side?.accept(this);
+    if (!op.hooks?.quiet) this.dirty = true; // quiet: dosyada değişen yoksa kaydetmek sorulmaz (src/sidestate.js)
     if (EXT.commitHooks?.length) notifyCommit(this, 'undo', op);
     this.emit('change');
     return op.label;
@@ -531,20 +545,24 @@ export class CadDocument {
 
   redo() {
     const op = this.redoStack.pop();
+    this.stepNote = null;
     if (!op) return null;
+    op.hooks?.before?.('redo');
     this._applyChanges(op.changes, 'after');
     op.hooks?.redo?.();
     this.undoStack.push(op);
-    this.dirty = true;
+    EXT.sideState?.accept(this);
+    if (!op.hooks?.quiet) this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'redo', op);
     this.emit('change');
     return op.label;
   }
 
-  addEntities(label, ents) {
+  /** pre: aynı geri alma adımında önce uygulanacak değişiklikler (ör. eski sonucun silinmesi) */
+  addEntities(label, ents, pre = []) {
     const ids = [];
     const changes = ents.map((e) => { const id = newItemId(); ids.push(id); return { id, before: null, after: clone(e) }; });
-    this.commit(label, changes);
+    this.commit(label, [...pre, ...changes]);
     return ids;
   }
 
@@ -552,6 +570,8 @@ export class CadDocument {
     return this.commit(label, ids.filter((id) => this.items.has(id)).map((id) => ({ id, before: clone(this.items.get(id).e), after: null })));
   }
 
+  /** Nesneyi yerinde dönüştürür (bu modülü içe aktaramayan çekirdek modüller için: src/symbols.js) */
+  moveEntity(e, m) { return transformEntity(e, m); }
   modifyIds(label, ids, fn) {
     const changes = [];
     for (const id of ids) {
@@ -687,6 +707,7 @@ export function transformEntity(e, m, opts) {
     case 'LWPOLYLINE': case 'POLYLINE2D':
       if (e.constantWidth) e.constantWidth *= sc;
       if (e.startWidth) e.startWidth *= sc; if (e.endWidth) e.endWidth *= sc; // POLYLINE varsayılan genişlikleri
+      if (mir && e._calcsurf?.o === 'v') e._calcsurf = { ...e._calcsurf, f: e._calcsurf.f === -1 ? 1 : -1 }; // düşey hesap yüzeyinin bakış yönü çizim yönüne göredir
       break;
     case 'INSERT': {
       e.xScale = (e.xScale ?? 1) * sc; e.yScale = (e.yScale ?? 1) * sc; e.zScale = (e.zScale ?? 1) * sc;

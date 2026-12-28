@@ -14,9 +14,9 @@ birimlerde bu çalışma zamanını kullanır.
   - indirme boyutu (≈ 7,1 MB; npm erişilemezse yedek kaynaklarda en çok 21,5 MB; açılınca 21,5 MB),
   - kaynak adresleri,
   - ne gönderildiği: yalnız standart indirme isteği; çizim/proje verisi, çerez ve sayfa adresi gönderilmez,
-  - nerede saklanacağı (gerçekten çalışan depo; ör. Firefox gizli pencerede OPFS reddederse "yalnız bu oturum"),
+  - nerede saklanacağı (tarayıcı kalıcı depoya izin vermiyorsa, ör. Firefox gizli penceresinde, "yalnız bu oturum" yazar),
   - lisans,
-  - egress-gate kuruluysa: indirmenin gizlilik kapısından geçtiği (kapı ayrıca izin ve önizleme sorar).
+  - indirmenin gizlilik kapısından geçtiği (kapı ayrıca izin ve önizleme sorar).
 - "İndir" denince dosya indirilir, SHA-256 özetiyle doğrulanır ve bu bilgisayarda saklanır. Sonraki açılışlarda ağ gerekmez (çevrimdışı çalışır).
 - Onay verilmezse hiçbir ağ isteği yapılmaz; katı işlemleri bugünkü ağ (mesh) çekirdeğiyle sürer.
 - Bir `.vcad` açılırken ya da arka planda **kendiliğinden indirme yapılmaz**. İndirme yalnız `OCCT` diyaloğundan ya da bir
@@ -29,13 +29,19 @@ birimlerde bu çalışma zamanını kullanır.
 - **Dene**: modülü yükler, 20×20×20 kutu oluşturup hacmini (8000) ve yükleme süresini gösterir.
 - **Kaldır**: indirilen modülü siler. Yeniden gerektiğinde yeniden onay istenir.
 - **Lisanslar ve kaynak**: LGPL-2.1 metnini, OCCT istisnasını, MIT/Apache metinlerini ve kaynak/yeniden derleme bilgisini gösterir.
+- Tarayıcı ya da bilgisayar modülün gerektirdiği özellikleri desteklemiyorsa modül yüklenmez; bu, onaydan ve indirmeden önce denetlenir,
+  ileti gösterilir ve katı işlemleri ağ çekirdeğiyle sürer.
 
+<!-- geliştirici -->
 Ortam gerekli WebAssembly özelliklerini (SIMD, kuyruk çağrısı, **eski (legacy) önermeli** WASM istisnaları) desteklemiyorsa
 modül yüklenmez; bu denetim onay ve indirmeden **önce** yapılır. Sabit derleme `try`/`delegate` (legacy EH) kullanır: Node 24'te
 `--no-experimental-wasm-legacy-eh` ile ikili doğrulanmaz, `--no-experimental-wasm-exnref` ile doğrulanır. Yalnız exnref
 destekleyen motor bu yüzden "eksik: WASM istisnaları" alır (`OCCT_WASM.eh = 'legacy'`, `detectWasmFeatures(WA, {eh})`). Bu
 durumda Türkçe bir ileti gösterilir ve katı işlemleri ağ çekirdeğiyle sürer. İşçi (Web Worker) çökerse işlemler ana iş
 parçacığında devam eder ve bir kez bilgi iletisi çıkar.
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Dağıtım kararı (K-B2) ve plandan sapmalar
 
@@ -48,6 +54,8 @@ Kullanıcı kararı K-B2 plan satırını geçersiz kılar: OCCT WASM kuruluma v
 | SW önbelleğinden `wasm/occt/**` hariç | Uygulandı: ön-önbellek listesinde yoktur. `wasm/occt/` istekleri kalıcı `voltcad-occt-runtime` önbelleğinden sunulur ve SW sürüm değişiminde silinmez. Böylece web'de de çevrimdışı kullanım sürer. |
 | `package.json` bağımlılığı | `occt-wasm` **devDependency** olarak tam sürümle (`5.27.0`) eklendi. Çalışma zamanında `node_modules`'tan bir şey kullanılmaz. Paket, kopyalama aracı ve Node testleri içindir. |
 | İmzalı modül | İmza kancası hazırdır: `manifest.js` içinde `OCCT_SIGNATURE` ve `createBrepRuntime({verifySignature})`. Mağaza güven zinciri (store-trust, 4D) gelince bağlanır. Bugün bütünlük yalnız sabit SHA-256 (+ npm sha512) ile sağlanır. |
+
+<!-- geliştirici -->
 
 ### Paket doğrulaması (npm, 2026-12-14)
 
@@ -69,6 +77,10 @@ Kullanıcı kararı K-B2 plan satırını geçersiz kılar: OCCT WASM kuruluma v
   WASM'ı `dist/`'e kopyalamasına yol açardı. Yapıştırıcı bu yüzden `public/`'ten çalışma zamanında `import()` edilir.
   CSP `script-src 'self'` buna izin verir.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ### Kaynak adresleri
 
 Kaynaklar sırayla denenir. Hepsi sürüme sabit (immutable) adreslerdir.
@@ -80,8 +92,20 @@ Kaynaklar sırayla denenir. Hepsi sürüme sabit (immutable) adreslerdir.
 Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen içerik kullanılmaz ve sıradaki kaynağa geçilir.
 2026-12-14'te üç kaynak da aynı özeti verdi.
 
+<!-- /geliştirici -->
+
+<!-- /geliştirici -->
+
 ## Gizlilik (KVKK) ve çıkış kapısı
 
+İndirme varsayılan kapalıdır. İki onay birlikte gerekir: OCCT penceresinde o indirme için verdiğiniz onay ve gizlilik kapısının izni.
+- Yalnız dosya isteği gönderilir; çizim, proje verisi, çerez ve sayfa adresi gönderilmez.
+- Kapı her istekte önizleme gösterir. Bir kaynak yanıt vermez ve sıradakine geçilirse yeniden sorulur; vazgeçerseniz başka kaynak denenmez.
+- Kapı çalışmıyorsa indirme yapılmaz.
+- İzinli kaynaklar: `registry.npmjs.org`, `cdn.jsdelivr.net`, `unpkg.com`. Bu adresler kurumunuzda kapalıysa "Dosyadan yükle…" kullanın.
+- Masaüstünde ilerleme çubuğu indirme bitince dolar.
+
+<!-- geliştirici -->
 - İndirme bir ağ çıkışıdır ve **varsayılan kapalıdır**. İki anahtar birlikte gerekir:
   - kullanıcının o indirme için `OCCT` diyaloğunda verdiği açık onay (yerel kapı yalnız bu indirme süresince ve yalnız
     `OCCT_ORIGINS` kökenlerine açılır, bitince kapanır),
@@ -106,6 +130,9 @@ Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen
   kullanıcı yalnız "Dosyadan yükle…" ile kurabilir (masaüstünde istek ana süreçten gittiği için CSP engellemez; ana süreç
   izin listesi rızadan sonra bu kökenleri içerir). `tests/brep-runtime.test.js` içindeki "egress-gate (birleşik)" testi bunu
   denetler.
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Önbellek
 
@@ -127,6 +154,8 @@ Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen
   - Ana süreç SHA-256'yı yeniden hesaplar. Yazım atomiktir; anahtar `occt-wasm-x.y.z` biçimiyle sınırlıdır.
   - Ağ erişimi yoktur.
 
+<!-- /geliştirici -->
+
 ## Geliştirici API'si (`src/brep/runtime.js`)
 
 ```js
@@ -139,7 +168,7 @@ if (r.ok) {
   const vol = await rt.withScope(async (s) => {
     const box = await s.call('makeBox', 20, 20, 20);    // OcctKernel yöntemleri (occt-wasm API'si)
     return s.call('getVolume', box);                    // 8000
-  });                                                    // withScope: s.call ile üretilen tutamaçlar sonunda bırakılır
+  });                                                    // withScope: s.call ile üretilen tanıtıcılar sonunda bırakılır
 }
 
 // Kullanıcı eylemi (B-rep komutu): gerekirse onay diyaloğu → indir → doğrula → yükle
@@ -150,21 +179,21 @@ await rt.ensure({ interactive: true });
   - Yasak yöntemler: `getRawModule`, `getRawKernel`, `releaseAll`, XCAF belge nesneleri. XCAF nesneleri iletiyle taşınamaz;
     step-io bunlar için `src/brep/host.js` `ops` tablosuna bileşik işlem ekler.
   - Ağ sonuçlarındaki tipli diziler (`tessellate`) kopyasız aktarılır.
-- `withScope(fn)`: `fn(s)` çağrılır; **`s.call`** ile üretilen tutamaçlar kapsam bitince bırakılır. 1000 işlem sonunda
-  tutamaç sayısı sabit kalır (test).
-  - **Eşzamanlılık kuralı:** her kapsam yalnız kendi `s.call` çağrılarının ürettiği tutamaçları bırakır. `host.js` her
-    çağrıdan önce ve sonra `checkpoint()` alır; çekirdek tek iş parçacıklıdır ve tutamaç kimlikleri artandır (bırakılan
+- `withScope(fn)`: `fn(s)` çağrılır; **`s.call`** ile üretilen tanıtıcılar kapsam bitince bırakılır. 1000 işlem sonunda
+  tanıtıcı sayısı sabit kalır (test).
+  - **Eşzamanlılık kuralı:** her kapsam yalnız kendi `s.call` çağrılarının ürettiği tanıtıcıları bırakır. `host.js` her
+    çağrıdan önce ve sonra `checkpoint()` alır; çekirdek tek iş parçacıklıdır ve tanıtıcı kimlikleri artandır (bırakılan
     kimlik yeniden kullanılmaz; gerçek WASM ile sınandı). Bu yüzden üst üste binen kapsamlar (ör. arka plan tessellate +
     kullanıcı komutu) ve kapsam dışı `rt.call` çağrıları birbirinin şekillerini silmez.
-  - Kapsam içinde `rt.call` ile üretilen tutamaç kapsama **ait değildir** ve bırakılmaz. İç içe kapsam için `rt.withScope`.
-  - `releaseSince(mark)` işlemi hâlâ vardır ama işaretten sonraki **bütün** tutamaçları bırakır; eşzamanlı kullanımda güvensizdir.
-- `generation` ve tutamaçlar: tutamaçlar çekirdek örneğine özeldir. İşçi çöktüğünde, `terminate()` ya da yeniden yüklemede
-  `generation` artar. Yeni çekirdek tutamaçları yine 1'den sayar; eski bir sayı **başka bir şekli** gösterebilir. Bu yüzden:
+  - Kapsam içinde `rt.call` ile üretilen tanıtıcı kapsama **ait değildir** ve bırakılmaz. İç içe kapsam için `rt.withScope`.
+  - `releaseSince(mark)` işlemi hâlâ vardır ama işaretten sonraki **bütün** tanıtıcıları bırakır; eşzamanlı kullanımda güvensizdir.
+- `generation` ve tanıtıcılar: tanıtıcılar çekirdek örneğine özeldir. İşçi çöktüğünde, `terminate()` ya da yeniden yüklemede
+  `generation` artar. Yeni çekirdek tanıtıcıları yine 1'den sayar; eski bir sayı **başka bir şekli** gösterebilir. Bu yüzden:
   - işçi çöktüğünde işçide bekleyen `call`, `scopeOpen`, `scopeClose`, `releaseSince` istekleri yeniden çalıştırılmaz,
     `STALE_HANDLE` ile reddedilir. Yalnız `info` ve `checkpoint` satır içi yedekte yeniden çalışır. Sonraki istekler satır
     içi yedekte sürer.
-  - `callIn(gen, method, ...args)` ve `s.call` kuşağa bağlıdır: kuşak değiştiyse `STALE_HANDLE`. Kuşaklar arası tutamaç
-    tutan çağıran (`rt.generation`'ı tutamaçla birlikte saklayıp) bunları kullanmalıdır. Düz `call` kuşak denetlemez.
+  - `callIn(gen, method, ...args)` ve `s.call` kuşağa bağlıdır: kuşak değiştiyse `STALE_HANDLE`. Kuşaklar arası tanıtıcı
+    tutan çağıran (`rt.generation`'ı tanıtıcıyla birlikte saklayıp) bunları kullanmalıdır. Düz `call` kuşak denetlemez.
   - Kalıcı veri BRep/STEP metni olarak saklanır ve `STALE_HANDLE` gelince oradan yeniden kurulur (brep-solid-model).
 - `terminate()`: bekleyen istekleri `TERMINATED` ile reddeder. Süren bir `ensure()` da durur: satır içine düşmez, geri düşme
   iletisi çıkmaz, durum `idle` kalır. Sonraki istek modülü önbellekten, onaysız yeniden yükler.
@@ -195,6 +224,8 @@ await rt.ensure({ interactive: true });
 | `electron/ipc/occt.cjs` | Electron userData deposu |
 | `tools/occt-kopyala.mjs` | yapıştırıcı + lisans kopyalama ve `--check` |
 
+<!-- geliştirici -->
+
 ### Sürüm yükseltme
 
 1. `package.json` devDependencies `occt-wasm` sürümünü değiştirin ve `npm install` çalıştırın.
@@ -203,6 +234,8 @@ await rt.ensure({ interactive: true });
    (tarball boyutu ve `integrity`: `npm view occt-wasm@x dist.integrity`).
 4. Eski `public/wasm/occt/<eski>/` klasörünü silin.
 5. `node tools/occt-kopyala.mjs --check` ve `node --test tests/brep-runtime.test.js` çalıştırın.
+
+<!-- /geliştirici -->
 
 ## Testler
 
@@ -244,13 +277,18 @@ await rt.ensure({ interactive: true });
 - **Gerçek WASM** (ikili bulunursa: `node_modules/occt-wasm` ya da `VOLTCAD_OCCT_WASM=<yol>`):
   - kutu hacmi 8000,
   - STEP gidiş-dönüşünde hacim 1e-9 göreli içinde,
-  - 1000 işlemde tutamaç sayısı sabit,
+  - 1000 işlemde tanıtıcı sayısı sabit,
   - eşzamanlı iki kapsam (A kapanınca B'nin şekli yaşar), bırakılan kimliğin yeniden kullanılmadığı,
-    `terminate` sonrası eski kuşak tutamacının `STALE_HANDLE` aldığı,
+    `terminate` sonrası eski kuşak tanıtıcısının `STALE_HANDLE` aldığı,
   - yükleme süresi `t.diagnostic` ile raporlanır (Windows x64, Node 24: ≈ 140 ms).
 
 ## Doğrulanmamış
 
+- macOS ve Linux'ta çalıştırılmadı; Safari / iOS'ta gerekli tarayıcı özelliklerinin desteklendiği doğrulanmadı.
+- Gerçek ağdan indirme otomatik sınamalarda denenmez.
+- Masaüstünde indirme 120 saniyede tamamlanmazsa kesilir: yavaş bağlantıda 21,5 MB'lık yedek kaynak bu sürede inmeyebilir.
+
+<!-- geliştirici -->
 - macOS ve Linux'ta çalıştırma.
 - Gerçek ağdan indirme. Testlerde ağ sahtedir; kaynak adresleri ve özetler 2026-12-14'te `curl` ile ayrıca denetlendi.
 - Elle denendi (2026-12-14, Windows): `vite preview` (Chromium) ve paketlenmemiş Electron 45 (`app://`, ayrı `--user-data-dir`).
@@ -269,3 +307,4 @@ await rt.ensure({ interactive: true });
 - egress-gate ana süreç zaman aşımı 120 sn: yavaş bağlantıda 21,5 MB'lık yedek kaynak bu sürede inmeyebilir.
 - `electron/ipc` yükleyicisinin `register(ipcMain, ctx)` sözleşmesi.
 - Paketlenmiş uygulamada `app://` şemasının `app.asar.unpacked` altındaki yapıştırıcıyı sunması.
+<!-- /geliştirici -->

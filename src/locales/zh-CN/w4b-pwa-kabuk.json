@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "安装已取消",
   "Yükleme penceresi açılamadı": "无法打开安装对话框",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "桌面版更新通过安装包提供。",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "无法检查更新（您可能处于离线状态）",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "无法检查更新（您可能处于离线状态）",
   "Yeni sürüm indiriliyor…": "正在下载新版本…",
   "En son sürümü kullanıyorsunuz": "您使用的是最新版本",
   "Çevrimdışı kullanım…": "离线使用…",

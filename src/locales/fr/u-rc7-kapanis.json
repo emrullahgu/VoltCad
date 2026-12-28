@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label} : {catLabel} — la classe « {text} » de {what} n’indique pas de durée ; exigence de {min} min non vérifiable",
+  "sınıf tanımlı": "classe définie",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "Courbe non saisie : la sélectivité est évaluée avec les valeurs limites gG de la IEC 60269, aucune courbe n’est tracée",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "Un fusible gG sans courbe saisie est évalué avec les valeurs limites de la IEC 60269.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "non saisi — coupure automatique non vérifiable",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "Circuits dont la chute de tension et la coupure automatique ne sont pas vérifiables, faute de longueur de ligne saisie : {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Tableaux dont la coupure automatique n’est pas vérifiable, faute de Ze saisi : {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev} : courbe non renseignée ; saisissez les points I ; t du fabricant ou le In du fusible gG",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (longueur de la ligne d’alimentation non renseignée : Ik3 est une limite supérieure)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "Circuits proches de la limite de coupure automatique (0,9·U0 < Zs·Ia ≤ U0) : {list}. Le courant de court-circuit minimal calculé avec cmin = 0,9 (BOYUTLANDIR) ne suffit pas pour ces circuits ; vérifiez la section, la courbe ou le DDR."
+}

@@ -325,7 +325,7 @@ async function checkUpdate() {
   if (!SW_OK) { host?.toast(DESKTOP ? t('Masaüstü güncellemeleri kurulum paketiyle gelir.') : t('Bu tarayıcı service worker desteklemiyor; çevrimdışı kullanım yok.')); return; }
   const reg = await navigator.serviceWorker.getRegistration();
   if (!reg) { host?.toast(t('Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).'), true); return; }
-  try { await reg.update(); lastCheck = Date.now(); } catch { host?.toast(t('Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)'), true); return; }
+  try { await reg.update(); lastCheck = Date.now(); } catch { host?.toast(t('Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)'), true); return; }
   if (reg.waiting || reg.installing) { if (reg.waiting) showUpdateBanner(reg.waiting); else host?.toast(t('Yeni sürüm indiriliyor…')); } else host?.toast(t('En son sürümü kullanıyorsunuz'));
 }
 

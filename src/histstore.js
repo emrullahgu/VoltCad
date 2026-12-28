@@ -112,7 +112,7 @@ export async function decodeText(rec) {
   if (!rec) throw new Error(t('Boş kayıt'));
   if (rec.enc === 'none' || rec.enc == null) return String(rec.data ?? '');
   if (rec.enc === 'gzip') {
-    if (!canGzip()) throw new Error(t('Bu ortamda gzip açılamıyor (DecompressionStream yok)'));
+    if (!canGzip()) throw new Error(t('Bu ortamda gzip açılamıyor'));
     const bytes = rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data);
     return new TextDecoder().decode(await decompressLimited(bytes, 'gzip'));
   }

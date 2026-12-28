@@ -68,7 +68,7 @@ Doğrulama: daire dilimi, halka dilimi, elips, parabol, iki daire merceği ve da
 - AutoCAD ilişkisi yalnız model uzayındaki taramada okunur ve yazılır; pafta ve blok içindekiler ilişkisizdir. Yol boyunca şerit ve Z = −1 düzlemindeki tarama da AutoCAD'e ilişkisiz gider.
 - Dosyadan gelip henüz sınırı düzenlenmemiş ilişkili taramanın kopyası ilişkisizdir.
 - Kaynak dosyayı koruyan DXF kaydında, değişmemiş eski bir nesneye bağlanan yeni taramada o nesneye tepki kaydı eklenmez.
-- İlişki ve çıktı gerçek AutoCAD'de denenmedi; örnek dosyalar ve libredwg ile doğrulandı.
+- İlişki ve çıktı gerçek AutoCAD'de denenmedi.
 - Aralık toleransı iki ucu da eksik köşeyi düz çizgiyle kapatır (100 × 50 odada 1 birimlik eksik köşe başına alan 0,5 küçük çıkar).
 - Görünümün yaklaşık 10⁻⁶'sından küçük ada boş bırakılmaz, o kadar küçük oda bulunmaz; yakınlaştırıp seçin.
 - Elips/spline kenarlar DXF'e yay parçalı polyline yolu olarak yazılır.

@@ -6,7 +6,7 @@ Bu birim üç şey yapar:
 
 1. Dosya açılmadan **önce**, dosya boyutu, türü ve cihaz bilgisinden tahmini bellek gereksinimini hesaplar. Sonucu üç
    kademeli uyarıyla bildirir: bilgi, uyarı, kritik. Kritik kademede açılış onay ister.
-2. Ayrıştırma bitince ayrıştırıcı işçisini **sonlandırır**. libredwg WASM belleği büyür ama küçülmez. İşçi yaşadıkça
+2. Dosya okunduktan sonra okuyucuyu **kapatır** ve belleğini geri verir. İşçi yaşadıkça
    dosyanın onlarca katı bellek uygulama kapanana dek tutulur. İşçi sonlanınca bu bellek geri verilir.
 3. Ayrıştırmadan sonra gerçek nesne sayısıyla kararı yeniler. Gerekirse **düşük bellek profilini** uygular.
 
@@ -25,11 +25,11 @@ Telefon görüntüleme, ölçme ve yorum içindir (plan §4). Büyük dosyada uy
 
 | Komut | Ne yapar |
 |---|---|
-| `BELLEKBUTCE` / `MEMBUDGET` | Cihaz belleğini, bütçeyi ve kaynağını gösterir. Son açılışın kararını, ayrıştırıcı işçisinin durumunu ve kaç kez sonlandırıldığını gösterir. Ölçüm satırını üretir (aşağıda). Menüde "Bellek bütçesi…". |
+| `BELLEKBUTCE` / `MEMBUDGET` | Cihaz belleğini, bütçeyi ve kaynağını gösterir. Son açılışın kararını, dosya okuyucusunun durumunu ve kaç kez sonlandırıldığını gösterir. Ölçüm satırını üretir (aşağıda). Menüde "Bellek bütçesi…". |
 
 | Değişken | Değer |
 |---|---|
-| `MOBILBELLEK` | 0 kapalı (uyarı yok, işçi sonlandırılmaz, eski davranış). 1 otomatik (varsayılan): cihaza ve dosyaya göre. 2 her zaman düşük bellek profili. Kullanıcı tercihidir, tarayıcıda saklanır. |
+| `MOBILBELLEK` | 0 kapalı (uyarı yok, okuyucu kapatılmaz). 1 otomatik (varsayılan): cihaza ve dosyaya göre. 2 her zaman düşük bellek profili. Kullanıcı tercihidir, tarayıcıda saklanır. |
 
 ## Karar tablosu
 
@@ -69,7 +69,7 @@ yalnız ana iş parçacığı payıyla (JS + tuval) karşılaştırılır. Tepe 
 
 Tahmini tepe bellek (MB) üç bileşenin toplamıdır:
 
-- WASM: `56 MB + 30 × dosya baytı`. Bu pay yalnız ayrıştırma sırasında, işçide tutulur.
+- WASM: 56 MB + 30 × dosya boyutu (ör. 70 MB dosyada 56 + 30 × 70 = 2156 MB). Bu pay yalnız ayrıştırma sırasında, işçide tutulur.
 - JS: `nesne × 4 KiB`.
 - Tuval: `genişlik × yükseklik × dpr² × 4 bayt × 2 tampon`. Tamponlar görüntü tamponu ve önbellek tuvalidir.
 
@@ -84,8 +84,8 @@ Kademe şöyle belirlenir:
 | Uyarı | ≥ 0,8 | ≥ 150 000 | Uyarı bildirimi, düşük bellek profili, telefonda masaüstü önerisi |
 | Kritik | ≥ 1,2 | ≥ 300 000 | Açılmadan önce onay ("Yine de aç" / "Vazgeç"), düşük bellek profili |
 
-Ölçütlerin en yüksek kademesi geçerlidir. Nesne eşikleri yalnız telefon ve tablette uygulanır. 300 000 eşiği planın §4
-"300k nesnelik çizim telefonda açılmayabilir" sınırından gelir. Ara eşikler bunun yarısı ve çeyreğidir (**doğrulanmalı**).
+Ölçütlerin en yüksek kademesi geçerlidir. Nesne eşikleri yalnız telefon ve tablette uygulanır. <!-- geliştirici -->300 000 eşiği planın §4
+"300k nesnelik çizim telefonda açılmayabilir" sınırından gelir.<!-- /geliştirici --> Ara eşikler bunun yarısı ve çeyreğidir (**doğrulanmalı**).
 Kullanıcı kritik açılışı reddederse ayrıştırıcı hiç yüklenmez. Ekranda "Dosya açılamadı: Açılış iptal edildi …" iletisi görünür.
 
 Ayrıştırmadan sonra gerçek nesne sayısı tahminden üst kademe verirse ikinci bir bildirim gösterilir. Örnek: çok sıkışık
@@ -97,12 +97,14 @@ Uyarı ve kritik kademede ya da `MOBILBELLEK=2` iken uygulanır:
 
 | Önlem | Ayrıntı |
 |---|---|
-| Ayrıştırıcıyı sonlandırma | Ayrıştırma sonrası işçi kapatılır. Telefonda her kademede, masaüstünde yalnız düşük bellek profilinde uygulanır. |
+| Ayrıştırıcıyı sonlandırma | Okuma bitince okuyucu kapatılır. Telefonda her kademede, masaüstünde yalnız düşük bellek profilinde uygulanır. |
 | Önden yükleme yok | Telefonda ayrıştırıcı uygulama açılırken önden yüklenmez (≈ 56 MB). Kullanıcı hiç dosya açmasa bu bellek boşa tutulurdu. |
 | Tuval piksel oranı sınırı | Uyarı kademesinde en çok 2, kritik kademede en çok 1,5. 3× ekranda bu sınır tuval tamponlarını yarıdan fazla küçültür. |
 | Öneri | Telefonda düzenleme ve ağır hesaplar (3B, ışık, ağ) için masaüstü sürümü önerilir. |
 
 Daha küçük bir dosya açılınca profil kendiliğinden kalkar.
+
+<!-- geliştirici -->
 
 ## Ayrıştırma sonrası işçi sonlandırma
 
@@ -118,6 +120,8 @@ kuralı gereği sonlandırma şu yolla yapılır:
    Onay bekleyen bir açılış varsa da sonlandırmaz. Sonlandırma ana taraftan yapılır, işçi kendini `self.close()` ile
    kapatmaz. Böylece "kapanmakta olan işçiye giden yeni istek kaybolur" yarışı oluşmaz.
 4. Sonraki açılışta yeni işçi kendiliğinden kurulur. `main.js` bunu fark etmez.
+
+<!-- geliştirici -->
 
 ### Ana açılışı yan ayrıştırmadan ayırma
 
@@ -141,6 +145,12 @@ değiştirmez. Telefonda yan işçiler de ayrıştırma sonrası sonlandırılı
 çıkarılır.
 
 `MOBILBELLEK` değişince son açılışın kararı yeni tercihle yeniden hesaplanır; eski tercihin profili yeniden kullanılmaz.
+
+<!-- /geliştirici -->
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Ölçümler
 
@@ -212,6 +222,8 @@ ve `MOBILE_OBJECTS` tabloları güncellenir. Arayüz ve testler bu adlara bağl�
 | — | iPhone (ölçülecek) | ios | — | — | — | — | — | — | — | — |
 | — | Orta sınıf Android (ölçülecek) | android | — | — | — | — | — | — | — | — |
 
+<!-- /geliştirici -->
+
 ## Doğrulanmalı değerler
 
 Bu katsayılar bir standarttan gelmez, ampirik tahmindir:
@@ -224,7 +236,7 @@ Bu katsayılar bir standarttan gelmez, ampirik tahmindir:
 | `wasmBaseBytes`, `wasmFileFactor` | 56 MB, 30× | Node DXF ölçümü; DWG ve tarayıcı WASM'ı için doğrulanmalı |
 | `mobileFraction` | 0,25 | doğrulanmalı |
 | `iosDefaultMB`, `androidDefaultMB` | 512 | doğrulanmalı |
-| `MOBILE_OBJECTS` | 75k / 150k / 300k | 300k plan §4; ara eşikler doğrulanmalı |
+| `MOBILE_OBJECTS` | 75k / 150k / 300k | ara eşikler doğrulanmalı |
 
 ## Gizlilik (KVKK)
 
@@ -237,6 +249,6 @@ yalnız kullanıcı düğmeye basınca panoya yazılır.
   Bu tarayıcılarda varsayılan bütçe kullanılır.
 - Ayrıştırma öncesi tahmin yalnız dosya boyutuna dayanır. Çok sıkışık DWG'lerde gerçek sayı tahmini aşabilir. Bu durumda
   ayrıştırma sonrası ikinci bildirim gelir, ama tepe bellek o anda zaten harcanmıştır.
-- Tuval piksel oranı sınırı, `src/renderer.js` örneğinin `resize()` yöntemi sarılarak uygulanır. 3B görünüm (`src/view3d.js`)
-  kendi piksel oranını kullanır ve bu sınıra girmez.
-- `.vcadview` hafif görüntüleme paketi ve eklentilerin tembel yüklenmesi Dalga 5'tedir (plan §1.4).
+- <!-- geliştirici -->Tuval piksel oranı sınırı, `src/renderer.js` örneğinin `resize()` yöntemi sarılarak uygulanır. 3B görünüm (`src/view3d.js`)
+  kendi piksel oranını kullanır ve bu sınıra girmez.<!-- /geliştirici -->
+- `.vcadview` hafif görüntüleme paketi ve eklentilerin tembel yüklenmesi yoktur.

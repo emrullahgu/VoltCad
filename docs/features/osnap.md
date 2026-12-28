@@ -1,6 +1,6 @@
 # Nesne yakalama (OSNAP) türleri
 
-**Dosyalar:** `src/snaps.js` (saf geometri: dik, teğet, en yakın, görünür kesişim, uzantı, paralel, ortak teğet, ertelenmiş çözüm, işaret çizimi), `src/ext/osnap.js` (arayüz ve kayıtlar), `tests/snaps.test.js`, `tests/osnap-u17.test.js` (Ü1.7). Çekirdekte küçük kancalar: `editor.js` (`snapFilter`, `snapExtra`, `snapOverride`, `drawSnapGlyph`, `inputHook`), `lisp.js` (`OSMODE` sistem değişkeni gerçek maskeyi okur/yazar), `cmdengine.js` (betikte `OSNAP END,MID,PER`).
+**Dosyalar:** `src/snaps.js` (saf geometri: dik, teğet, en yakın, görünür kesişim, uzantı, paralel, ortak teğet, ertelenmiş çözüm, işaret çizimi), `src/ext/osnap.js` (arayüz ve kayıtlar), `tests/snaps.test.js`, `tests/osnap-u17.test.js` (Ü1.7). <!-- geliştirici -->Çekirdekte küçük kancalar: `editor.js` (`snapFilter`, `snapExtra`, `snapOverride`, `drawSnapGlyph`, `inputHook`), `lisp.js` (`OSMODE` sistem değişkeni gerçek maskeyi okur/yazar), `cmdengine.js` (betikte `OSNAP END,MID,PER`).<!-- /geliştirici -->
 
 ## Ne yapar
 Önceden yalnız uç, orta, merkez, çeyrek, kesişim, ekleme ve düğüm yakalaması vardı. Şimdi AutoCAD'deki eksik türler de var:
@@ -21,7 +21,7 @@ Var olan türler de AutoCAD benzeri işaret ve küçük bir ipucu etiketiyle (so
 - `CIRCLE 3P` ve `2P` istemlerinde `TAN` ertelenir: üç (ya da iki) nesneye teğet daire çizilir; bkz. [koordinat-girisi](koordinat-girisi.md).
 - Nesne seçme istemlerinde sürekli yakalama tıklanan yeri kaydırmaz.
 
-### Ü1.7: AutoCAD eşliği (ürünleşme planı §8.1)
+### AutoCAD eşliği
 - **Blok içi geometri kesin:** INSERT içindeki doğru, yay, daire, elips ve polyline dünya koordinatına kesin olarak dönüştürülür (ölçek, dönme, taban noktası, dizi, iç içe blok, OCS aynası, görünürlük durumu). Eşit olmayan ölçekte daire elips olur. Böylece elektrik sembollerinde (bloklar) **CEN, QUA, TAN, PER, NEA, INT** kesin çalışır. Spline, ölçü gibi türler çizim parçalarıyla yaklaşıktır; tarama ve yazı yakalama geometrisi vermez (AutoCAD `OSNAPHATCH = 0`).
 - **CEN imleç eğrinin üzerindeyken:** AutoCAD'deki gibi dairenin/yayın/elipsin üzerinden geçince merkez önerilir; açıklıkta uç, kesişim, çeyrek gibi gerçek bir nokta varsa her zaman o seçilir, merkez yalnız başka nokta yokken görünür (Tab ile yine seçilebilir).
 - **Kesin INT:** doğru–doğru, doğru–yay/daire (ikinci derece), daire–daire, doğru–elips (afin indirgeme) kesin; elips–daire ve elips–elips sayısal (720 aralık + ikiye bölme). Spline kesişimleri çizim parçalarından yaklaşıktır. Görünür kesişim (APP) artık elipsi de kapsar.
@@ -35,7 +35,7 @@ Var olan türler de AutoCAD benzeri işaret ve küçük bir ipucu etiketiyle (so
 
 ### Sürekli yakalama ve ayarlar
 - **F3** ve durum çubuğundaki **OSNAP** düğmesi eskisi gibi yakalamayı açıp kapatır.
-- **OSNAP** düğmesine sağ tık yakalama türlerinin listesini açar (işaretliler açık; tıklamak türü açar/kapatır, listenin sonunda **Nesne yakalama ayarları…**; Ü1.9, bkz. [context-menus](context-menus.md)). `OSNAP` / `OS` / `DSETTINGS` / `DS` / `SE` / `DDOSNAP` / `NESNEYAKALAMA` / `YAKALAMA` komutu veya **Araçlar → Nesne yakalama ayarları** pencereyi açar. Pencerede her tür için onay kutusu (işaretiyle birlikte), "Tümünü seç / Tümünü temizle / Varsayılan" düğmeleri ve OSNAP aç/kapa kutusu vardır.
+- **OSNAP** düğmesine sağ tık yakalama türlerinin listesini açar (işaretliler açık; tıklamak türü açar/kapatır, listenin sonunda **Nesne yakalama ayarları…**; <!-- geliştirici -->Ü1.9, <!-- /geliştirici -->bkz. [context-menus](context-menus.md)). `OSNAP` / `OS` / `DSETTINGS` / `DS` / `SE` / `DDOSNAP` / `NESNEYAKALAMA` / `YAKALAMA` komutu veya **Araçlar → Nesne yakalama ayarları** pencereyi açar. Pencerede her tür için onay kutusu (işaretiyle birlikte), "Tümünü seç / Tümünü temizle / Varsayılan" düğmeleri ve OSNAP aç/kapa kutusu vardır.
 - `-OSNAP` (`-OS`, `-YAKALAMA`): komut satırından tür listesi, örneğin `END,MID,INT,PER` ya da `NONE` (kapatır).
 - Varsayılan sürekli türler AutoCAD ile aynıdır: uç, merkez, kesişim, uzantı (OSMODE 4133). Seçim tarayıcıda (`voltcad.osnap`) saklanır; kayıtlı seçimi olan kullanıcının seçimi korunur.
 - LISP `(getvar "OSMODE")` gerçek maskeyi döndürür, F3 kapalıyken 16384 biti eklenir; `(setvar "OSMODE" n)` maskeyi ve aç/kapa durumunu ayarlar. Betikte `OSNAP END,MID,PER` sürekli türleri ayarlar.
@@ -53,14 +53,14 @@ Henüz son nokta yokken (`ÇİZGİ`'nin ilk noktası gibi) `TAN` veya `PER` ile 
 - `TAN` + `PER`: daireye teğet, doğruya dik çizgi. `PER` + `TAN`: doğruya dik, daireye teğet.
 - `TAN`/`PER` + herhangi bir nokta: o noktadan teğet / dik.
 
-Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [tutamac.md](tutamac.md).
+<!-- geliştirici -->Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [tutamac.md](tutamac.md).<!-- /geliştirici -->
 
 ## Algoritmalar ve bağıntılar
 - **Dik ayak (doğru):** `F = A + ((Q−A)·d)·d`, `d = (B−A)/|B−A|`. **Daire/yay:** `F = C ± r·(Q−C)/|Q−C|` (yayda kapsam içindekiler).
 - **Elipse dik / en yakın:** `P(t) = C + m·cos t + n·sin t`, `n = (−mᵧ, mₓ)·oran`; `f(t) = (P(t)−Q)·P'(t) = 0` kökleri 144 aralıkta işaret değişimi + ikiye bölme (60 adım) ile bulunur.
 - **Teğet (daire):** `t = φ ± arccos(r/|Q−C|)`, `φ = atan2(Q−C)`; Q daire içindeyse teğet yoktur.
 - **Teğet (elips):** `Q−C = u·m + v·n` ile birim çembere afin indirgeme (teğetlik afin dönüşümde korunur): `t = atan2(v,u) ± arccos(1/√(u²+v²))`.
-- **Ortak teğet:** `n·(C₂−C₁) = r₁ − s·r₂` (`s = +1` dış, `−1` iç), `c = (r₁ − s·r₂)/d`, `n = (vₓc − k·h·vᵧ, vᵧc + k·h·vₓ)`, `h = √(1−c²)`, `k = ±1`; temas noktaları `C₁ + r₁n`, `C₂ + s·r₂n`. Yöntem QCAD `scripts/ShapeAlgorithms.js` `getTangents` (GPL-3.0-or-later) yaklaşımı izlenerek JavaScript'te baştan yazıldı; kod kopyalanmadı.
+- **Ortak teğet:** `n·(C₂−C₁) = r₁ − s·r₂` (`s = +1` dış, `−1` iç), `c = (r₁ − s·r₂)/d`, `n = (vₓc − k·h·vᵧ, vᵧc + k·h·vₓ)`, `h = √(1−c²)`, `k = ±1`; temas noktaları `C₁ + r₁n`, `C₂ + s·r₂n`. <!-- geliştirici -->Yöntem QCAD `scripts/ShapeAlgorithms.js` `getTangents` (GPL-3.0-or-later) yaklaşımı izlenerek JavaScript'te baştan yazıldı; kod kopyalanmadı.<!-- /geliştirici -->
 - **Görünür kesişim:** doğru–doğru (sonsuz), doğru–çember (ikinci derece denklem), çember–çember (`a = (r₁²−r₂²+d²)/2d`). İmlece tolerans içindeki kesişimler; `APP` geçersiz kılmasında ayrıca önce üzerinden geçilen nesneyle uzak kesişim (AutoCAD "uzatılmış görünür kesişim").
 - **Uzantı:** doğru ucunda dış yönlü ışın `p + s·d` (`s > 0`), yayda yayın devamı olan çember parçası. İki doğrusal uzantının kesişimi `s = ((P₂−P₁)×d₂)/(d₁×d₂)`.
 - **Öncelik:** imlece 0,6·tolerans içindeki nokta yakalamaları (uç, orta, kesişim…) dik/teğetten önce gelir; dik/teğet en yakından (0,92·tol), uzantıdan (0,8·tol) ve paralelden (0,85·tol) önce gelir. Eğri üzerinden önerilen merkez ve GCEN, merkez açıklıktaysa `|C−Q|`, değilse `tol·(1−10⁻⁶)` skorunu alır (açıklıktaki her gerçek nokta adayının gerisinde). Blok içi geometride kapalı/donuk katmandaki nesneler yakalanmaz ('0' katmanındakiler INSERT katmanını devralır); 5000 şekli aşan bloklarda yakalama blokların tessellate edilmiş ilkellerine döner. Tolerans `APERTURE` piksel (varsayılan 10).
@@ -69,7 +69,7 @@ Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [
 - **Elips–daire/elips:** `g₂(P₁(t)) = 0`, `g` örtük işlev (daire `(|p−c|²−r²)/r²`, elips `|yerel|²−1`).
 - **Geometrik merkez:** çokgen ağırlık merkezi `C = Σ(pᵢ+pᵢ₊₁)(pᵢ×pᵢ₊₁) / (3·Σ pᵢ×pᵢ₊₁)` (yaylı parçalar tessellate edilmiş ilkelden).
 
-## r6 eklentileri
+## Ek yakalama kuralları
 - **Uç nokta:** tam daire ve tam elips END vermez (AutoCAD). **Orta nokta:** yayda açıdan kesin; elips yayında yay uzunluğunun yarısı.
 - **Büyük koordinat:** kesişim, teğet ve "eğri üzerinde mi" denetimlerinin payı koordinat büyüklüğüyle ölçeklenir (≈ 1,8·10⁻¹⁵·|koordinat|); UTM koordinatlarında T kesişimleri ve teğetler kaçmaz. Doğru–daire: ayak noktası `± √((r−h)(r+h))`.
 - **Çeyrek:** dairede etkin UCS'nin eksenlerine göre; döndürülmüş bloktaki dairede blokla döner.
@@ -84,7 +84,7 @@ Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [
 - **INS:** ortalanmış/sağa yaslı yazıda hizalama noktası, −Z yönlü (aynalı) blok ve yazıda gerçek yeri, blok içindeki yazı ve bloklarda da.
 
 ## Sınırlamalar
-- Teğet ve tam dik hesabı LINE, XLINE, RAY, CIRCLE, ARC, ELLIPSE ve bulge'lı 2B polyline için kesindir; Ü1.7'den beri blok içinde de. Spline, ölçü vb. için çizim parçaları (tessellate edilmiş doğrular) kullanılır: bunlarda NEA/PER/APP/INT yaklaşık çalışır, TAN çalışmaz. XCLIP'li bloklarda kırpılmış çizim parçaları kullanılır (yaklaşık). Blok içinde kapalı/donuk katmandaki geometri yakalanmaz (r6).
+- Teğet ve tam dik hesabı LINE, XLINE, RAY, CIRCLE, ARC, ELLIPSE ve bulge'lı 2B polyline için kesindir; <!-- geliştirici -->Ü1.7'den beri <!-- /geliştirici -->blok içinde de. Spline, ölçü vb. için çizim parçaları (tessellate edilmiş doğrular) kullanılır: bunlarda NEA/PER/APP/INT yaklaşık çalışır, TAN çalışmaz. XCLIP'li bloklarda kırpılmış çizim parçaları kullanılır (yaklaşık). Blok içinde kapalı/donuk katmandaki geometri yakalanmaz (r6).
 - Yapı çizgisi (XLINE) ve ışın (RAY) ekranda, PDF ve SVG çıktısında görünür alana kırpılarak çizilir; tıklama, kesişen pencere, çit ve kesişen çokgenle seçilir (soldan sağa pencere sonsuz çizgiyi kapsayamaz). XLINE kök noktası MID, RAY başlangıcı END verir (r6). KIRP'ta kesici kenar, UZAT'ta sınır olurlar ([xline-ray](xline-ray.md)).
 - Elips–daire ve elips–elips kesişimi sayısaldır. Uzantı elips ve spline için yoktur. Spline orta noktası çizim parçalarından yaklaşıktır.
 - Pencereden yakalamada pencerenin ölçeği ve dönüşü hesaba katılır; 3B bakış yönü katılmaz (böyle pencereler plan olarak çizilir). `DIMASSOC` 2 iken bütün noktaları aynı penceredeki model geometrisinde olan doğrusal, hizalı ve açısal ölçü model uzunluğunu gösterir. Öteki ölçüler kâğıt birimindedir; bunlar için DIMLFAC kullanın ya da `MSPACE` ile pencerenin içinde ölçülendirin ([pafta](pafta.md)).

@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "not in a horizontal plane",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "The regions are at different elevations: the operation works only on regions in the same plane. The drawing was not changed.",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "the closed surfaces intersect each other, the shared volume would be counted twice",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "the path crosses itself or passes too close to itself, the shared volume would be counted twice"
+}

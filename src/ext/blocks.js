@@ -101,7 +101,7 @@ registry.writeView = (doc, run) => {
 registerLoadHook((db, doc) => { endSession(doc); });
 registerNativeHook({
   key: 'bedit',
-  save: (doc) => { const s = S.bedit; if (!s || s.model !== doc || !alive(s)) return undefined; const L = s.doc === doc ? null : (doc.layouts || []).find((x) => x._doc === s.doc); return { ...sessionToNative(s), ...(L ? { space: L.name } : {}) }; },
+  save: (doc) => { const s = S.bedit?.model === doc ? S.bedit : parked.get(doc); if (!s || s.model !== doc || !alive(s)) return undefined; const L = s.doc === doc ? null : (doc.layouts || []).find((x) => x._doc === s.doc); return { ...sessionToNative(s), ...(L ? { space: L.name } : {}) }; },
   load: (doc, data) => { endSession(doc); if (doc === getHost()?.modelDoc) resumeSession(doc, data); },
 });
 
@@ -132,11 +132,12 @@ function resumeSession(doc, data) {
   setTimeout(() => { if (!session()) return; if (S.palEl) renderPalette(S.palEl); getHost()?.toast?.(t('Dosya blok düzenleyici açıkken kaydedilmiş: "{name}" düzenlemesi sürüyor — BSAVE ya da BCLOSE ile bitirin', { name: s.name })); }, 0);
 }
 
-// Ü5.9: açık blok düzenleme oturumu sekmesiyle birlikte saklanır
+// Ü5.9: açık blok düzenleme oturumu sekmesiyle birlikte saklanır; arka plandaki çizimin kurtarma kaydı da oturumu buradan okur
+const parked = new WeakMap(); // belge → oturum
 registerDocState({
   key: 'blocks',
-  save: () => ({ bedit: session(), lastIns: S.lastIns, lastAttdef: S.lastAttdef }),
-  restore: (doc, st) => { S.bedit = st?.bedit || null; S.lastIns = st?.lastIns || null; S.lastAttdef = st?.lastAttdef || null; },
+  save: (doc) => { const s = session(); if (doc && s) parked.set(doc, s); return { bedit: s, lastIns: S.lastIns, lastAttdef: S.lastAttdef }; },
+  restore: (doc, st) => { parked.delete(doc); S.bedit = st?.bedit || null; S.lastIns = st?.lastIns || null; S.lastAttdef = st?.lastAttdef || null; },
 });
 
 // ---------------- yardımcılar ----------------
@@ -214,13 +215,14 @@ async function blockDialog(ed, st0 = null) {
         h('fieldset', {}, h('legend', {}, t('Baz noktası')),
           row('X', h('input', { type: 'text', value: editNum(st.base[0]), style: 'width:8em', oninput: (e) => { st.base[0] = num(e.target.value, st.base[0]); } })),
           row('Y', h('input', { type: 'text', value: editNum(st.base[1]), style: 'width:8em', oninput: (e) => { st.base[1] = num(e.target.value, st.base[1]); } })),
+          row('Z', h('input', { type: 'text', value: editNum(st.base[2] || 0), style: 'width:8em', oninput: (e) => { st.base[2] = num(e.target.value, st.base[2] || 0); } })),
           h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'base' }); close(); } }, t('Noktayı seç ⌖'))),
         h('fieldset', {}, h('legend', {}, t('Nesneler')),
           h('p', { class: 'muted', style: 'margin:2px 0' }, tn('{n} nesne seçili', st.ids.length)),
           h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'objects' }); close(); } }, t('Nesne seç ⬚')),
           radio('retain', t('Koru (çizimde olduğu gibi kalsın)')), radio('convert', t('Bloğa dönüştür')), radio('delete', t('Sil'))),
         h('fieldset', {}, h('legend', {}, t('Davranış')),
-          chk('annotative', t('Açıklayıcı (annotative)'), t('Ölçeğe göre boyutlanan blok işareti (AutoCAD uyumu)')),
+          chk('annotative', t('Ek açıklamalı (annotative)'), t('Ölçeğe göre boyutlanan blok işareti (AutoCAD uyumu)')),
           chk('scaleUniform', t('Eşit ölçekle'), t('Eklemede X, Y ve Z ölçeği eşit olur')),
           chk('explodable', t('Parçalanmaya izin ver'), t('Kapalıysa X / EXPLODE bu bloğun eklemelerini parçalamaz'))),
         h('fieldset', {}, h('legend', {}, t('Ayarlar')),
@@ -231,7 +233,7 @@ async function blockDialog(ed, st0 = null) {
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ ok: true }); close(); } }, t('Tamam'))));
   });
   if (!r) return;
-  if (r.pick === 'base') { const p = await askPoint(ed, t('BLOK — baz noktasını belirtin')); if (p) st.base = [p[0], p[1]]; blockDialog(ed, st); return; }
+  if (r.pick === 'base') { const p = await askPoint(ed, t('BLOK — baz noktasını belirtin')); if (p) st.base = [p[0], p[1], p[2] || 0]; blockDialog(ed, st); return; }
   if (r.pick === 'objects') { const ids = await askSel(ed, t('BLOK — nesneleri seçin, Enter ile bitirin')); if (ids === undefined) return; if (ids) st.ids = ids; blockDialog(ed, st); return; }
   let redefine = false;
   const old = findBlockName(doc, st.name); // büyük/küçük harf duyarsız: "kapi" var olan "KAPI"yı yeniden tanımlar
@@ -593,7 +595,7 @@ async function bclose(ed) {
     f.append(h('h2', {}, t('Blok düzenleyiciyi kapat')), h('p', {}, t('"{name}" bloğundaki değişiklikler kaydedilsin mi?', { name: s.name })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve('discard'); close(); } }, t('Kaydetme')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve('discard'); close(); } }, t('Hayır, kaydetme')),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve('save'); close(); } }, t('Kaydet'))));
   });
   if (!choice || session() !== s) return;
@@ -711,6 +713,7 @@ async function purgeDialog(ed) {
 // ---------------- AUDIT ----------------
 async function auditDialog(ed) {
   const H = getHost(), { h } = H, doc = ed.doc;
+  const L = doc === H.modelDoc ? null : H.modelDoc?.layouts?.find((x) => x._doc === doc), sheet = L ? ` — ${L.name}` : ''; // paftada yalnız o pafta denetlenir
   const rep = auditReport(doc), labels = doc === H.modelDoc ? labelDrift(doc, H.project?.()?.list || []) : [];
   const r = await withDlg('wide', (f, resolve, close) => {
     const rows = [
@@ -720,7 +723,7 @@ async function auditDialog(ed) {
     ];
     f.append(
       h('h2', {}, t('Çizim denetimi (AUDIT)')),
-      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: drawingName(doc), n: rep.total + labels.length, f: rep.fixable })),
+      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: drawingName(doc) + sheet, n: rep.total + labels.length, f: rep.fixable })),
       rows.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Denetim'), t('Bulgu'), t('Sayı'), t('Eylem')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((c) => h('tr', {}, ...c.map((x, i) => h('td', i === 2 ? { class: 'n' } : {}, x)))))))
@@ -751,7 +754,7 @@ async function blockPropsDialog(ed, name0 = null) {
         h('div', { style: 'display:flex;gap:12px' }, previewEl(doc, name, 120), h('div', {},
           row(t('Açıklama'), h('input', { type: 'text', value: st.description, style: 'width:16em', oninput: (e) => { st.description = e.target.value; } })),
           row(t('Blok birimi'), h('select', { onchange: (e) => { st.units = +e.target.value; } }, ...unitOptions(h, st.units))),
-          chk('annotative', t('Açıklayıcı (annotative)')), chk('scaleUniform', t('Eşit ölçekle')), chk('explodable', t('Parçalanmaya izin ver')))),
+          chk('annotative', t('Ek açıklamalı (annotative)')), chk('scaleUniform', t('Eşit ölçekle')), chk('explodable', t('Parçalanmaya izin ver')))),
         h('div', { class: 'actions' },
           h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
           h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ ok: true }); close(); } }, t('Tamam'))));

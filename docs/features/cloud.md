@@ -146,6 +146,8 @@ parmak izi karşılaştırıldıysa). **Korumadıkları:** sunucu dosyaları sil
 yukarıdaki düz üst veriyi görür. Web sürümünde uygulama kodunun kendisi de bir sunucudan gelir; bu koruma imzalı masaüstü
 sürümünde tamdır.
 
+<!-- geliştirici -->
+
 ## Sunucu (server/storage)
 
 Ayrı paket: `server/storage/` (kendi `package.json`, bağımlılık yok, `node --test test/*.test.js`). Ayrıntı:
@@ -157,6 +159,8 @@ Ayrı paket: `server/storage/` (kendi `package.json`, bağımlılık yok, `node 
   `aud` yalnız `voltcad-storage`, `iss` zorunlu, `kid` ile anahtar döndürme. Genel yetki belirteci ve `id_token` kabul edilmez.
 - Hız sınırı, CORS izin listesi, güvenlik başlıkları, kota (plan başına), sürüm budama, denetim kaydı (içerik yok).
 - Gizli değerler (S3 anahtarı) yalnız ortam değişkenlerinden okunur.
+
+<!-- /geliştirici -->
 
 ## Dosyalar
 
@@ -172,6 +176,8 @@ Ayrı paket: `server/storage/` (kendi `package.json`, bağımlılık yok, `node 
 | `server/storage/src/*` | Depo sunucusu: `auth.js`, `service.js`, `http.js`, `blobstore.js`, `s3.js`, `meta.js`, `config.js` |
 | `tests/cloud-*.test.js`, `server/storage/test/*` | Testler (istemci ↔ sunucu uçtan uca, ağ açmadan) |
 
+<!-- geliştirici -->
+
 ## Bağlantı noktaları
 
 - **Hesap / yetki modülü (Ü6.1/Ü6.2):** `src/ext/license.js` `setCloudTokenProvider(async ({refresh}) => belirteç)` çağırır; yalnız
@@ -182,6 +188,8 @@ Ayrı paket: `server/storage/` (kendi `package.json`, bağımlılık yok, `node 
 - **Hesap servisi:** belirteçte `member: {team, role}` talebi vardır (ekip aboneliği bitince okuma sürer). Üye çıkarma ve hesap
   silme depo servis uçlarına bildirilir; depo kapalıysa istek ulaşana kadar yinelenir (`server/src/outbox.js`).
 - **Kayıt komutları (Ü1.3 / Ü2.5):** `SAVE` / `SAVEAS` akışına "Buluta kaydet" seçeneği `BULUTKAYDET` komutuyla bağlanabilir.
+
+<!-- /geliştirici -->
 
 ## Sınırlar
 

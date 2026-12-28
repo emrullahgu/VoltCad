@@ -1,0 +1,4 @@
+{
+  "Betik başka bir çizimde askıya alındı ({name}). Sürdürmek için o çizime geçin; çizim kapatıldıysa ya da yeniden açıldıysa betiği baştan çalıştırın.": "スクリプトは別の図面 ({name}) で一時停止されています。続行するにはその図面に切り替えてください。図面を閉じた場合や開き直した場合は、スクリプトを最初から実行してください。",
+  "geçerli katman, renk ve yazı yüksekliği": "現在の画層、色、文字の高さ"
+}

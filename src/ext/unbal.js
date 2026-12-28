@@ -18,6 +18,7 @@ import { normalizeUbSettings, unbalCsv, UB_DEFAULTS, UB_RULES, UB_REFS, XF_CONNS
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
 import { t, tOut, tnOut, numLocale, getOutLang, tc } from '../i18n.js';
+import { ayarYaz } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { lazyRows, releaseOnLoad } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
@@ -159,7 +160,7 @@ export const PACK = {
     { code: 'UB.NOTR', scope: 'project', severity: 'info', title: t('Yüksek nötr akımı'), clause: t('eşik: kullanıcı; nötr kesiti IEC 60364-5-52 524'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.NOTR']) },
     { code: 'UB.YAKINSAMA', scope: 'project', severity: 'error', title: t('Dengesiz yük akışı yakınsamadı'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.YAKINSAMA']) },
     { code: 'UB.TOPOLOJI', scope: 'project', severity: 'error', title: t('Radyal olmayan ağ / çok kaynak / ters trafo (aşama 1 kapsamı dışı)'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.TOPOLOJI']) },
-    { code: 'UB.EKSIK', scope: 'project', severity: 'unchecked', title: t('Gerilim dengesizliği denetlenemedi: dal ya da yük verisi eksik'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.EKSIK']) },
+    { code: 'UB.EKSIK', scope: 'project', severity: 'unchecked', title: t('Gerilim dengesizliği kontrol edilemedi: dal ya da yük verisi eksik'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.EKSIK']) },
     { code: 'UB.VERI', scope: 'project', severity: 'info', title: t('Faz bağlantısı / hat tanımı veri sorunları'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.VERI']) },
   ],
 };
@@ -177,7 +178,7 @@ export function render(el) {
   const st = ubState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); memo = { lf: null, key: null, val: null }; refreshRules(); render(el); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeUbSettings, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const title = (tt) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, tt);
   let r = null, err = null;
@@ -218,7 +219,7 @@ function resultNodes(U, M, { h, f }) {
   const td = (v, right = true) => h('td', { style: right ? 'text-align:right' : '' }, v);
   out.push(title(t('Sonuç — {name}', { name: U.mode?.name || t('normal') })));
   out.push(h('div', {}, S.converged ? t('Yakınsadı: {iterations} iterasyon', { iterations: S.iterations }) : h('span', { class: 'bad' }, t('Yakınsamadı')),
-    t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kVAr  ·  kaynak P = {Psrc} kW  ·  kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) }),
+    t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kvar  ·  kaynak P = {Psrc} kW  ·  kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) }),
     U.compare ? t('  ·  mevcut yük akışıyla en büyük fark %{maxDiffPu}', { maxDiffPu: f(U.compare.maxDiffPu * 100, 4) }) : ''));
   for (const i of U.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind !== 'load');
@@ -318,12 +319,12 @@ export function ubReport(D, U, M) {
     [tOut('Yöntem'), tOut('İleri-geri süpürme, abc faz koordinatları; hat: kablo R/X ya da Carson + Kron')],
     [tOut('Yakınsama'), S.converged ? tnOut('{n} iterasyon', S.iterations) : tOut('YAKINSAMADI')],
     [tOut('Eşikler'), tOut('VUF ≤ %{vuf}, faz gerilimi %{min}–%{max}', { vuf: f(U.settings.vufMax, 1), min: f(U.settings.Umin, 0), max: f(U.settings.Umax, 0) })],
-    [tOut('Toplamlar'), tOut('Pyük {Pload} kW, Qyük {Qload} kVAr; kaynak P {Psrc} kW; kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) })],
+    [tOut('Toplamlar'), tOut('Pyük {Pload} kW, Qyük {Qload} kvar; kaynak P {Psrc} kW; kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) })],
   ], 8.5, 40);
   const buses = [...S.nodes.values()].filter((n) => n.energized && M.nodes.get(n.id)?.kind === 'bus');
   D.table([{ t: tOut('Bara'), w: 26 }, { t: 'Ua V', w: 12, align: 'right' }, { t: 'Ub V', w: 12, align: 'right' }, { t: 'Uc V', w: 12, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }, { t: 'Vn V', w: 12, align: 'right' }],
     buses.map((n) => [n.name, f(n.mag[0], 1), f(n.mag[1], 1), f(n.mag[2], 1), vufCell(n, f, tOut), f(n.VnMag, 2)]), { pt: 7.5 });
-  const brs = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'switch').sort((a, b) => (b.In ?? 0) - (a.In ?? 0)).slice(0, 30);
+  const brs = [...S.branches.values()].filter((b) => !b.deenergized).sort((a, b) => (b.In ?? 0) - (a.In ?? 0));
   if (brs.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'Ia/Ib/Ic A', w: 26, align: 'right' }, { t: 'IN A', w: 12, align: 'right' }, { t: 'P kW', w: 12, align: 'right' }],
     brs.map((b) => [b.name, b.mag.map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2)]), { pt: 7.2 });
   for (const i of U.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: toOut(i.text) }) : i.severity === 'unchecked' ? `${tOut('Kontrol edilemedi')}: ${toOut(i.text)}` : tOut('Uyarı: {v}', { v: toOut(i.text) }), 7.8);

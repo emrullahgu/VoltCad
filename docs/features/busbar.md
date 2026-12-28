@@ -1,7 +1,7 @@
 # Bara kuvvetleri (IEC 60865-1), bara kanalı (S12) ve yangın dayanımı (S13)
 
-Dalga 3B birimi **busbar**. Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` "busbar"; SIMARIS/EPLAN araştırması §5.3 S12, S13, S26;
-diğer araçlar araştırması §8.3 "Kısa devre kuvvetleri".
+Dalga 3B birimi **busbar**. <!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` "busbar"; SIMARIS/EPLAN araştırması §5.3 S12, S13, S26;
+diğer araçlar araştırması §8.3 "Kısa devre kuvvetleri".<!-- /geliştirici -->
 
 | Dosya | İçerik |
 |---|---|
@@ -26,23 +26,24 @@ diğer araçlar araştırması §8.3 "Kısa devre kuvvetleri".
 Hesap sekmesinde "Bara kuvvetleri (IEC 60865-1)" bulunur. "Elektrik hesap raporuna ekle" işaretli panoların hesabı ve bara kanalı
 tablosu elektrik raporuna eklenir. Bulgular KURALDENETIM / MESAJLAR paletinde görünür (`fire`, `busbar` paketleri).
 
-## Veri modeli ve kalıcılık
+## Veriler ve saklama
 
 Tümü proje verisidir (`.vcad` içinde proje `ext` alanı ve pano listesi; DXF'e yazılmaz):
 
 - `ext.busbar.panels[pano]` — BARAKUVVET girdileri (`ipFrom: 'cabinet'|'manual'`, `ipBasis: 'auto'|'fault'|'rated'`, `barFrom: 'thermal'|'manual'`,
   `a`, `l`, `ls`, `b`, `d`, `n`, `gap`, `subAxis`, `stiff`, `support`, `basis`, `method`, elle katsayılar, `thermal`, `report`).
-- `ext.busway` — `{types: [tip], settings: {duMax, Ta, kH, kM, theta, tk}, report}`. Tip: `{id, name, mat, In, R20, X, Rpe?, X0?, Icw?, tcw?, Ipk?, kT?, fireClass?}`
-  (R20, X, Rpe, X0 mΩ/m = Ω/km; Icw, Ipk kA; kT `[[θ °C, katsayı], …]`).
+- `ext.busway` — `{types: [tip], settings: {duMax, Ta, kH, kM, theta, tk}, report}`. Tip için girilenler: ad, iletken malzemesi, In, R20, X; isteğe bağlı Rpe, X0, Icw, tcw, Ipk, kT ve yangın sınıfı (R20, X, Rpe, X0 mΩ/m = Ω/km; Icw, Ipk kA; kT sıcaklık–katsayı çiftleri).
 - Pano beslemesi `pn.feeder.busway` ya da devre satırı `c.busway` — tipin **kopyası** + `dist: 'end'|'uniform'`, isteğe bağlı `taps: [{pos, I}]`
   (katalog akıllı nesneleri gibi: tip sonradan silinse de hesap çalışır). Uzunluk satırın `L` alanıdır.
 - `ext.fire` — `{autoDetect, cats: {[kategori]: {required, minMinutes, system}}, duMax, thetaFire, ref, verified}`.
-- Satır alanları: `fireClass` (kablo / sistem sınıfı), `busway.fireClass`, `safety` (kategori kimliği ya da `yok`), S13 biçiminde `fe: {class, Lfire, thetaFire}`.
+- Satır alanları: `fireClass` (kablo / sistem sınıfı), `busway.fireClass`, `safety` (kategori kimliği ya da `yok`), `fe: {class, Lfire, thetaFire}`.
 - Pano okunan alanları: `pn.iec61439` (Icw, tcw, Ipk — **değiştirilmez**, `panelRating` çağrılmaz), `ext.thermal.panels[pano].bus`.
 
+<!-- geliştirici -->
 Ağ modelinde besleme / devre satırında geçerli `busway` varsa dal `{type: 'busway', busway}` taşır; `kind` değişmez (`feeder` / `circuit` /
 kök panoda `incomer`), böylece eski tüketiciler etkilenmez. Yük akışı ve kısa devre dal empedansını `buswayImpedance` / `buswaySeqZ`'den alır.
 Alan yoksa dal kablodur ve sonuçlar önceki sürümle aynıdır.
+<!-- /geliştirici -->
 
 ## IEC 60865-1 bağıntıları
 
@@ -61,9 +62,9 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 - Denetim: σtot = σm + σs ≤ q·Rp0,2 ve σs ≤ Rp0,2 (eş. 8–10). q = Zplastik/Zelastik: dikdörtgen 1,5; dolu daire 16/(3π) ≈ 1,70;
   boru 16·D·(D³ − d³)/(3π·(D⁴ − d⁴)).
 - Mesnet kuvveti: Fd = VF·Vr·α·Fm (madde 5.4.4, eş. 11).
-- Sonuç: sağlanmayan denetim varsa "uygun değil"; "Isıl kontrol: yap" seçiliyken Ith (ya da Ik / Icw), Tk, θb veya θe boşsa, ya da yazılan mesnet
-  dayanımı geçersizse "kontrol edilemedi" (pencere, rapor ve `BARA.VERI` bulgusu). Mesnet dayanımı boşsa mesnet denetimi istenmemiş
-  sayılır; sonuç satırında "mesnet denetlenmedi" yazılır.
+- Yazılmış olanaksız değer (eksi, 0, Rp0,2 = 1e12 …) varsayılana dönmez: hesap yapılmaz, alan ve aralığı yazılır. Boş alan belgelenmiş varsayılanı alır.
+- Sonuç: sağlanmayan denetim varsa "uygun değil"; "Isıl kontrol: yap" seçiliyken Ith (ya da Ik / Icw), Tk, θb veya θe boşsa, ya da mesnet
+  dayanımı boş veya geçersizse "kontrol edilemedi" (pencere, rapor ve `BARA.VERI` bulgusu).
 - Doğal frekans: fc = (γ/l²)·√(E·J/m′) (madde 5.4.5, eş. 12).
 - Isıl dayanım (madde 6, adyabatik): Sthr(Tkr) = (1/√Tkr)·√[(κ20·c·ρ/α20)·ln((1 + α20(θe − 20))/(1 + α20(θb − 20)))];
   Sth = Ith/S ≤ Sthr·√(Tkr/Tk). Ith yoksa Ik3 ve κ'dan Ith = Ik·√(m + n), n = 1 (IEC 60909-0 Bölüm 14 m bağıntısı).
@@ -73,8 +74,8 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 - **γ** = λ1²/(2π), λ1 düzgün yükün uyardığı (simetrik) birinci modun öz değeri: basit–basit π (γ = 1,571), ankastre–basit 3,9266
   (2,454), iki ucu ankastre 4,7300 (3,561). Sürekli kirişte her açıklığın basit mesnetli modu (γ = π/2) antisimetriktir ve düzgün
   elektromanyetik yükle uyarılmaz: 2 eşit açıklıkta simetri gereği orta mesnette eğim sıfırdır → her açıklık ankastre–basit (γ ≈ 2,454);
-  ≥ 3 açıklıkta iç açıklıklar aynı yönde eğilir, mesnetlerde eğim sıfırdır → ankastre–ankastre (γ ≈ 3,561). Bu değerler IEC 60865-1
-  Tablo 3 ile uyumludur; frekans denklemlerinin (tan λ = tanh λ, cos λ·cosh λ = 1) bağımsız sayısal kökleriyle test edilir.
+  ≥ 3 açıklıkta iç açıklıklar aynı yönde eğilir, mesnetlerde eğim sıfırdır → ankastre–ankastre (γ ≈ 3,561). <!-- geliştirici -->Bu değerler IEC 60865-1
+  Tablo 3 ile uyumludur; frekans denklemlerinin (tan λ = tanh λ, cos λ·cosh λ = 1) bağımsız sayısal kökleriyle test edilir.<!-- /geliştirici -->
 - **α**: düzgün yayılı yükte statik mesnet tepkileri (basit 0,5/0,5; ankastre–basit 0,625/0,375; iki açıklık 0,375/1,25; üç açıklık 0,4/1,1).
 - **β**: "elastik" esasta en büyük elastik moment/(F·l/8) — basit 1; ankastre–basit 1; iki ucu ankastre 8/12; iki açıklık 1; ≥ 3 açıklık 0,8
   (eğilme gerilmesi için güvenli taraf, **varsayılan**). "Plastik" esasta plastik göçme momenti/(F·l/8) — basit 1; iki ucu ankastre 0,5; ankastre–basit ve sürekli
@@ -106,14 +107,14 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 ## Bara kanalı (S12)
 
 - R(θ) = R′20·(1 + α20·(θ − 20))·L, X = X′·L (faz başına). Nötr faz iletkeniyle aynı kabul edilir.
-- **ΔU kabloyla aynı bağıntıdan**: `src/calc.js voltageDrop` bara kanalının birim boy değerleriyle çağrılır (eşdeğer iletkenlik
+- **ΔU kabloyla aynı bağıntıdan**: <!-- geliştirici -->`src/calc.js voltageDrop` <!-- /geliştirici -->bara kanalının birim boy değerleriyle çağrılır (eşdeğer iletkenlik
   k = 1/R′, S = 1; x = X′): ΔU = √3·I·(R·cosφ + X·sinφ) (tek fazlıda 2·I·…). Eşit dağılmış yükte k = 0,5; çıkış listesinde (`taps`) her
   bölümden geçen akım ile bölüm bölüm toplanır. Varsayılan iletken sıcaklığı 20 °C (kabloyla aynı kabul); BARAKANALI ayarından değiştirilebilir.
   Başvuru: IEC 60364-5-52 md. 525 / Ek G.
-- Sıfır bileşen: R0 = R1 + 3·Rpe, X0 = X0′·L (verilmezse 4·X1 — `sc60909.cableSeqZ` ile aynı kabul; Rpe verilmezse faz direnci).
+- Sıfır bileşen: R0 = R1 + 3·Rpe, X0 = X0′·L (verilmezse 4·X1 — kabloyla aynı kabul; Rpe verilmezse faz direnci).
 - Anma: Ib ≤ Iz = In·kT·kH·kM (kT tip tablosundan doğrusal ara değer; yoksa 1 ve uyarı). IEC 60364-4-43 md. 433, IEC 61439-6.
-- Kısa devre: kanal başındaki kaynak empedansı proje zincirinden (`projectShortCircuit`: kök panoda trafo çıkışı, tali panoda üst pano barası;
-  en büyük akım, c = 1,1). Isıl: Ik²·tk ≤ Icw²·tcw (IEC 61439-1 md. 5.3.4); dinamik: ip ≤ Ipk (md. 5.3.3). Ipk yoksa IEC 60364-4-43
+- Kısa devre: kanal başındaki kaynak empedansı proje zincirinden (kök panoda trafo çıkışı, tali panoda üst pano barası;
+  en büyük akım, c = 1,1). Isıl: Ik²·tk ≤ Icw²·tcw (IEC 61439-1 md. 5.3.4; tcw boşsa 1 s, yazılmış ama geçersizse kontrol edilemedi); dinamik: ip ≤ Ipk (md. 5.3.3). Ipk yoksa IEC 60364-4-43
   md. 434'e göre koruma cihazının akım sınırlamasıyla değerlendirilmesi için uyarı verilir.
 - Tip verisi **kullanıcı verisidir** (katalog `BUSWAY` kaydı: `electrical.In`, `R20_ohm_km`, `X_ohm_km`, `Icw_kA`, ek alanlar `Ipk_kA`, `Rpe_ohm_km`,
   `X0_ohm_km`, `fireClass`, `kT`; ya da proje tip tablosu JSON). Programla yalnız açıkça "KURGUSAL" işaretli üç örnek tip gelir; kullanılırsa
@@ -133,18 +134,18 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
   yönetmelikten (ör. Binaların Yangından Korunması Hakkında Yönetmelik) proje sahibince girilir; program **değer dağıtmaz**. Kural boşsa
   yalnız güvenlik devresinde tanınan bir sınıfın bulunması denetlenir.
 - Sıcak iletken (yangın bölgesi): `fe: {Lfire, thetaFire}` → iki parçalı direnç R = R20·[(L − Lf)·(1 + α(θref − 20)) + Lf·(1 + α(θf − 20))]/L;
-  ΔU yine kabloyla aynı bağıntıdan (`voltageDrop`, eşdeğer k). Sınır `ext.fire.duMax` verilmişse denetlenir.
+  ΔU yine kabloyla aynı bağıntıdan (eşdeğer k). ΔU sınırı girilmişse denetlenir.
 
 | Kod | Şiddet | Koşul |
 |---|---|---|
 | `YANGIN.KABLO` | hata | Güvenlik servisi devresinde / beslemesinde tanınan yangın dayanım sınıfı yok |
-| `YANGIN.SINIF` | hata | Sınıfın süresi proje kuralındaki en az süreden kısa |
+| `YANGIN.SINIF` | hata | Sınıfın süresi proje kuralındaki en az süreden kısa; sınıf süre belirtmiyorsa (ör. IEC 60331, EN 50200) "kontrol edilemedi" |
 | `YANGIN.SISTEM` | uyarı | Kural sistem (E) sınıfı istiyor, yalnız kablo sınıfı var |
-| `YANGIN.DU` | uyarı | Yangın bölgesinde sıcak iletkenle ΔU > `duMax` |
+| `YANGIN.DU` | uyarı | Yangın bölgesinde sıcak iletkenle ΔU > girilen sınır |
 | `BARA.KUVVET` | hata | σtot > q·Rp0,2 ya da σs > Rp0,2 |
 | `BARA.MESNET` | hata | Fd > girilen mesnet dayanımı |
 | `BARA.ISIL` | hata | Sth > Sthr·√(1/Tk) |
-| `BARA.VERI` | denetlenmedi | Hesap için girdi eksik |
+| `BARA.VERI` | kontrol edilemedi | Hesap için girdi eksik |
 | `BARA.KANAL.AKIM` | hata | Ib > In·kT·kH·kM |
 | `BARA.KANAL.ICW` | hata | Ik²·tk > Icw²·tcw |
 | `BARA.KANAL.IPK` | hata | ip > Ipk |
@@ -170,8 +171,8 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
   değerlerle sınırlanır ve uyarı verilir. Alt iletkenlerin bağlantı parçalarıyla bileşik eğilmesi (standarttaki ara değerler) yalnız
   "bağımsız" ve "tam rijit" uçlarıyla temsil edilir; ara değer elle Z/β ile verilmelidir.
 - Pano cetvelindeki besleme satırı ve üst panonun "→" satırı bara kanalının R′20 / X′ değerleriyle hesaplanır (kablo kesiti kullanılmaz).
-- Klasik proje zinciri (`sc60909.projectShortCircuit`, pano cetvelindeki Ik3 ve buna bağlı BARAKUVVET ip'si, kesici denetimleri) pano
-  beslemesi bara kanalıysa kablo bağıntısı yerine tipin R′20 / X′ değerlerini kullanır (`feederBuswayZ`); faz-PE döngüsü (Ze) de
+- Pano cetvelinin kısa devre zinciri (Ik3 ve buna bağlı BARAKUVVET ip'si, kesici denetimleri) pano
+  beslemesi bara kanalıysa kablo bağıntısı yerine tipin R′20 / X′ değerlerini kullanır; faz-PE döngüsü (Ze) de
   c = 1,2·(R′20 + R′pe)·L + j·2·X′·L ile bara kanalından alınır. Besleme satırındaki eski kablo kesiti (S) sonucu etkilemez. Ağ kısa
   devresi (KISADEVRE) ile aynı Ik3 elde edilir (test). BOYUTLANDIR bara kanalını yalnız denetler, kablo kesiti yazmaz (anma akımı, Icw²·tcw,
   R′20 / X′); KAYIPRAPOR kaybı R′20 ile bulur.

@@ -3,6 +3,7 @@
 //
 // Güvenlik ilkesi: geçişin kendisi (doSwitch) tek eşzamanlı bloktur; arada hiçbir iş "yarı eski yarı yeni" belge göremez.
 // Süren kayıt biterken beklenir, süren komut iptal edilir; komut bitmiyorsa kullanıcı geçişi reddedilir.
+import { currentPath, savePathOf } from '../checkout.js';
 import { vcadCurrent } from '../props/current.js';
 import { captureState, applyState, saveModules, restoreModules, forgetModules } from './state.js';
 import { pathKey, neighbor, afterClose, moveTab, uniqueName, memoryPressure } from './model.js';
@@ -10,8 +11,8 @@ import { packView, savedModelView } from '../layout/spaceview.js';
 import { recKey, newId } from './session.js';
 import { stringifyIdle } from '../bigjson.js';
 import { rememberStart, hasWork } from './emptydoc.js';
-import { projectKeys, projectFor, storeProject, projectSig, readProjects, NO_KEY } from './projects.js';
-import { projectSaved } from '../ext-api.js';
+import { projectKeys, projectFor, projectsByName, storeProject, projectSig, readProjects, ownerNote, NO_KEY } from './projects.js';
+import { projectSaved, extOpening, registry as EXT } from '../ext-api.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Kurtarma kaydı: değişiklikten REC_SETTLE sonra, iki kayıt arasında en az REC_EVERY. Yazması uzun süren çizimde aralık sürenin
@@ -30,7 +31,7 @@ export function createTabs(o) {
   const core = H.tabCore, app = H.app, ed = H.editor;
   const now = o.now || Date.now, say = o.say || (() => {}), changed = o.changed || (() => {}), modalOpen = o.modalOpen || (() => false);
   const store = o.store || null, idbOf = o.idb || null, sid = o.sid || newId(), softWait = o.softWait ?? 1500;
-  let seq = 0, entering = null, reloadKey = '', closing = false, memTold = null, recFailed = false, recBusy = false, recJob = null, tellAt = null;
+  let seq = 0, entering = null, reloadKey = '', reloadAt = null, closing = false, memTold = null, recFailed = false, recBusy = false, recJob = null, tellAt = null;
   const mk = (doc) => ({ id: ++seq, doc, state: null, modules: null, thumb: null, rev: 0, recRev: '', recT: 0, recCost: 0, chgT: null, rec: false, closed: false });
   const tabs = [mk(H.modelDoc)];
   let active = tabs[0];
@@ -41,10 +42,12 @@ export function createTabs(o) {
   function safeJson(x) { try { return JSON.stringify(x ?? null); } catch { return ''; } }
 
   /** Sekmenin adı / yolu */
-  const info = (tab) => { const a = tab === active ? app : tab.state?.app || {}; return { name: a.fileName || '', path: a.savePath || a.filePath || null, filePath: a.filePath || null, savePath: a.savePath || null, fileName: a.fileName || null }; };
+  const info = (tab) => { const a = tab === active ? app : tab.state?.app || {}; return { name: a.fileName || '', path: currentPath(a), filePath: a.filePath || null, savePath: savePathOf(a), fileName: a.fileName || null, fileId: o.fileIdOf?.(tab === active ? undefined : tab.modules?.get('pwafiles') || null) || null }; };
   // fresh: NEW ile açılmış, hiç kaydedilmemiş çizim. "Yeni çizim.dxf" bir dosya değildir: projesi o adla saklanmaz, değişikliği sorulur
   const keysOf = (tab) => (tab.fresh || !store ? [] : projectKeys(info(tab)));
   const blank = (tab) => !info(tab).name && !tab.doc.items.size && !tab.doc.dirty;
+  /** Başlangıç ekranında yalnız pano girildi (geri alma adımı oluşsa da çizim yoktur): belge boş kalır, panolar yeni çizime geçer */
+  const onlyPanels = (tab) => { const d = tab.doc, L = [...d.undoStack, ...d.redoStack]; return tabs.length === 1 && !info(tab).name && !d.items.size && !d.net && !tab.projFull && L.length > 0 && L.every((op) => op.hooks?.pano); };
   const isBlank = () => tabs.length === 1 && blank(active);
   const visible = () => (isBlank() ? [] : tabs);
   const byPath = (p) => { const k = pathKey(p); return k ? tabs.find((x) => { const i = info(x); return pathKey(i.filePath) === k || pathKey(i.savePath) === k; }) || null : null; };
@@ -73,6 +76,7 @@ export function createTabs(o) {
     if (target === active) return;
     core.close3D(); cancelAll();
     const from = active;
+    EXT.sideState?.settle(ed.doc); // adımı olmayan değişiklik bu sekmenin yığınına yazılır
     checkProject();
     try { from.thumb = o.thumb?.() ?? null; } catch { from.thumb = null; }
     keepProject();
@@ -116,32 +120,54 @@ export function createTabs(o) {
     const x = byPath(path);
     if (!x) return true;
     if (reloadKey && reloadKey === pathKey(path)) { // yeniden yükleme (REVERT, diskte değişti): kaydedilmemiş değişiklikler sorulmadan silinmez
-      if (!x.doc.dirty || !core.confirmDiscard) return true;
-      if ((await switchTo(x)) && await core.confirmDiscard(path)) return true;
+      if (!x.doc.dirty || !core.confirmDiscard || ((await switchTo(x)) && await core.confirmDiscard(path))) { reloadAt = { sig: sigOf(x), gen: x.doc._dirtyGen }; return true; }
       reloadKey = '';
       return false;
     }
     if (await switchTo(x)) say('already', info(x).name);
     return false;
   }
+  /** Tarayıcı (yol yok): dosyanın kimliğiyle saklanmış pano projesi yoksa, aynı adla saklanmış olan kullanıcıya sorulur → {id, p} | null */
+  async function askOwner(name) {
+    const f = store && H.setProject && /\.(dwg|dxf)$/i.test(name) ? await o.openingId?.() : null;
+    if (!f?.id) return null;
+    keepProject(); // etkin çizimin son hâli de adaylardandır
+    const keys = projectKeys({ fileName: name, fileId: f.id }), none = projectSig(core.newProject());
+    if (projectFor(store, keys)) return { id: f.id };
+    const list = projectsByName(store, name, f.others).filter((r) => projectSig(r.p) !== none);
+    for (const [i, r] of o.askProject ? list.entries() : []) {
+      while (modalOpen()) await sleep(150);
+      const yes = await o.askProject(name, r, list.length - i - 1);
+      if (yes === 'none') break; // öbür kayıtlar sorulmaz
+      if (yes == null) return { id: f.id }; // yanıtsız kapatıldı: bir sonraki açılışta yeniden sorulur
+      if (yes) return { id: f.id, p: structuredClone(r.p) };
+    }
+    return { id: f.id, p: o.askProject && list.length ? core.newProject() : null };
+  }
   /** Çözümleme bitti, belge yüklenmek üzere: hedef sekme etkinleşir. Dönüşten yüklemenin sonuna dek çağıran beklemez. */
   async function enter({ name = '', path = null } = {}) {
-    const key = pathKey(path), reload = !!key && reloadKey === key;
+    const key = pathKey(path), reload = !!key && reloadKey === key, own = path ? null : await askOwner(name);
     const pick = () => { const there = byPath(path); return there && (reload || !there.doc.dirty) ? there : isBlank() ? active : null; };
     let target;
     for (;;) { // beklerken açılan pencere / değişen sekme: koşullar yeniden bakılır, belge açık bir sorunun altından değişmez
       if (modalOpen()) { say('modal'); while (modalOpen()) await sleep(150); }
       target = pick();
       if (target !== active) { while (!(await settle()) && held().hard) await sleep(30); } // süren komut bitmese de iptal edildi; kayıt mutlaka beklenir
-      else while (held().hard) await sleep(30);
-      if (!modalOpen() && pick() === target) break;
+      else { if (reload) await settle(); while (held().hard) await sleep(30); } // yeniden yüklenen çizimde açık alan / yazı da bitirilir: değişiklik sayılsın
+      if (modalOpen() || pick() !== target) continue;
+      if (!reload || !target || !reloadAt || sigOf(target) === reloadAt.sig) break;
+      // izin verildikten sonra (dosya okunurken) düzenlendi: yeniden sorulur. Bu arada kaydedildiyse okunan içerik eskidir, yüklenmez
+      const saved = !target.doc.dirty && target.doc._dirtyGen !== reloadAt.gen;
+      if (saved || (target.doc.dirty && core.confirmDiscard && !((await switchTo(target)) && await core.confirmDiscard(path)))) { reloadKey = ''; throw Object.assign(new Error('reload'), { cancelled: true }); }
+      reloadAt = { sig: sigOf(target), gen: target.doc._dirtyGen };
     }
     if (reload) reloadKey = '';
+    const again = reload && !!target; // değişiklikler başka adla kaydedildiyse dosya yeni sekmede açılır
     entering = { prev: active, tab: target, wasBlank: target ? blank(target) : false };
     if (!target) entering.tab = target = addTab();
     target.fresh = false;
     doSwitch(target);
-    if (!reload && /\.(dwg|dxf)$/i.test(name)) openProject({ fileName: name, filePath: path });
+    if (!again && /\.(dwg|dxf)$/i.test(name)) openProject({ fileName: name, filePath: path, fileId: own?.id }, own?.p);
   }
   /** Yükleme başarısız: yarım kalan sekme kapanır, önceki çizime dönülür */
   function openFailed() {
@@ -160,6 +186,8 @@ export function createTabs(o) {
   };
   /** Başlangıç ekranında çizimsiz girilmiş, başka yerde kopyası olmayan pano var mı: dosya açılmadan önce yeni çizime alınır (main.js), yoksa dosyanınki onu ezer */
   const startTyped = () => !!store && !!H.setProject && isBlank() && !startOwned() && projSigNow() !== projectSig(core.newProject());
+  /** Çizim yokken gösterilen dolu pano projesi önceki oturumun çiziminin mi → sahibinin anahtarı, değilse null */
+  const startOwner = () => (store && H.setProject && isBlank() && startOwned() && projSigNow() !== projectSig(core.newProject()) ? readProjects(store).owner : null);
   function carryStart(keep) {
     if (!keep && startOwned()) { H.setProject?.(core.newProject()); return; }
     const s = projSigNow();
@@ -275,9 +303,10 @@ export function createTabs(o) {
     if (!x.doc.dirty) { x.doc.dirty = true; core.titleChanged?.(); changed('mark'); }
     if (!x.projFull) { x.projFull = true; say('projfull'); }
   }
-  function openProject(f) {
+  function openProject(f, given = null) {
     if (!store || !H.setProject) return;
-    const keys = projectKeys(f), saved = projectFor(store, keys);
+    const keys = projectKeys(f), saved = given || projectFor(store, keys);
+    if (given) storeProject(store, keys, given, { now: now() }); // yanıt saklanır: aynı dosyada yeniden sorulmaz
     if (saved) { H.setProject(saved); return; }
     // başlangıç sekmesindeki "son proje" başka bir çizimin ise taşınmaz (kendi kaydı durur)
     const { owner } = readProjects(store);
@@ -290,7 +319,7 @@ export function createTabs(o) {
   const projSigNow = () => { try { return projectSig(H.project?.()); } catch { return ''; } };
   function projectChanged() {
     projectSaved();
-    checkProject();
+    if (!extOpening()) checkProject();
   }
   /** Gecikmeli kaydı (hesap pencereleri 0,3 sn) henüz gelmemiş değişiklik de sayılsın diye geçiş ve kapanıştan önce de çağrılır */
   function checkProject() {
@@ -316,6 +345,7 @@ export function createTabs(o) {
   /** Kayıt bitti (src/savedrawing.js, dwginplace.js). native: .vcad yazıldı; edited: kayıt sürerken çizim değişti, kurtarma kaydı durur. Projesi değişmiş .vcad yalnız DXF olarak indirildiyse çizim kaydedilmemiş kalır */
   function saved({ native = false, edited = false } = {}) {
     active.fresh = false;
+    EXT.fileSaved?.(active.doc);
     if (active.projDirty && !native && keysOf(active).length) tellLocal(active, 8000); // önce kayıt sonucu okunur
     if (edited) { active.rev++; keepProject(); changed('saved'); return; }
     if (active.projDirty && !native && !keysOf(active).length) { active.doc.dirty = true; core.titleChanged?.(); say('project'); } else { active.projDirty = false; delRec(active); }
@@ -388,6 +418,7 @@ export function createTabs(o) {
   function onDoc(kind, inf) {
     if (inf?.switch) return;
     active.rev++; undrop([active]);
+    if (kind === 'change' && active.doc.dirty && onlyPanels(active)) { active.doc.dirty = false; core.titleChanged?.(); }
     if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); if (!x.doc.dirty) rememberStart(x.doc); markCarried(x); keepProject(); checkMemory(); changed('open'); }, 0); }
   }
   function background(doc, kind) {
@@ -420,7 +451,7 @@ export function createTabs(o) {
   }
 
   return {
-    tabs, sid, info, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, startTyped, newName,
+    tabs, sid, info, snapshot, sigOf, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, startTyped, startNote: () => ownerNote(startOwner()), newName,
     expectReload: (p) => { reloadKey = pathKey(p); }, closeTab, closeActive: () => closeTab(active), closeMany, saveAll,
     step: (d) => switchTo(neighbor(tabs, active, d)), move: (tab, i) => { const r = moveTab(tabs, tab, i); if (r) changed('order'); return r; },
     anyDirty: () => tabs.some(unsaved), confirmQuit, discardActive,
@@ -431,7 +462,7 @@ export function createTabs(o) {
     pathsElsewhere: () => [...new Set(tabs.filter((x) => x !== active).flatMap((x) => [info(x).filePath, info(x).savePath]).filter(Boolean))],
     /** Etkin çizimde boş projeden farklı pano / hesap verisi var mı (yeni çizimin kayıt biçimi: src/savedrawing.js) */
     hasProject: () => { try { return !!H.project && projSigNow() !== projectSig(core.newProject()); } catch { return false; } },
-    saveTab, projectChanged, saved, background, onDoc, tick, recTick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
+    saveTab, projectChanged, checkProject, saved, background, onDoc, tick, recTick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
     _doSwitch: doSwitch,
   };
 }

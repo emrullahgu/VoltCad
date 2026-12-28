@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "연속성 = {v}",
   "Yumuşak": "부드럽게",
   "İki ayrı nesne seçin": "서로 다른 두 객체를 선택하십시오",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "닫힌 폴리선과 별도의 객체 사이에는 모서리를 만들 수 없습니다(자르기 모드가 “자르지 않기”이면 호 또는 모따기만 추가됩니다)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "닫힌 폴리선과 별도의 객체 사이에는 모서리를 만들 수 없습니다(자르기 모드가 “자르지 않기”이면 호 또는 모따기만 추가됩니다)",
   "Çizgiler aynı doğru üzerinde": "선이 동일선상에 있습니다",
   "Pah yalnız doğru parçalar arasında yapılır": "모따기는 직선 세그먼트 사이에만 할 수 있습니다",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "선, 호, 원, 타원, 스플라인 또는 폴리선을 선택하십시오",

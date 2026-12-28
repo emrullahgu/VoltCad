@@ -1,6 +1,10 @@
 // Ek ölçü verisinin DXF'te saklanması, açılışta geri kurulması ve ölçü tutamaçları. Görüntüleyici paketinde de bulunur (çizimi etkiler).
 // SPDX-License-Identifier: GPL-3.0-or-later
-import './dxfcompat.js'; // XDATA geri okuması bu modülün yükleme kancasından önce çalışsın
+// XDATA geri okuması, dosyanın DIMSTYLE kayıtları (doc._nat) ve stil tablosu bu modülün yükleme kancasından önce hazır olsun:
+// yoksa kırıklı / kırılmalı ölçü yeniden açılınca kendi değerlerini (DIMLFAC, birim, yazı boyu) yitirip Standard'a döner
+import './dxfcompat.js';
+import './dxfpass.js';
+import './dimstyle.js';
 import { registerXdataField, registerLoadHook, registerGripProvider } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { dimxPart, dimxSet, dimxRestore, DIMX_KEYS } from '../dim/persist.js';

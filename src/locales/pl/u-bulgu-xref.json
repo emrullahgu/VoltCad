@@ -1,0 +1,12 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "Nie znaleziono pliku {n} odnośnika zewnętrznego: {v}. Na ekranie pozostaje ostatnio wczytana zawartość.",
+    "few": "Nie znaleziono plików {n} odnośników zewnętrznych: {v}. Na ekranie pozostaje ostatnio wczytana zawartość.",
+    "many": "Nie znaleziono plików {n} odnośników zewnętrznych: {v}. Na ekranie pozostaje ostatnio wczytana zawartość.",
+    "other": "Nie znaleziono plików {n} odnośnika zewnętrznego: {v}. Na ekranie pozostaje ostatnio wczytana zawartość."
+  },
+  "Öteki durumların öznitelik değerleri": "Wartości atrybutów pozostałych stanów",
+  "Kırpılmış altlık": "Przycięty podkład",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "Odwróconego lub nieprostokątnego przycięcia podkładu nie można zastosować przy imporcie: zaimportowane zostaną także linie i teksty, które są teraz ukryte. Jeśli tego nie chcesz, najpierw narysuj prostokątną obwiednię poleceniem PDFCLIP.",
+  "Yine de içe aktar": "Importuj mimo to"
+}

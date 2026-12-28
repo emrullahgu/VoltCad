@@ -1,4 +1,6 @@
-# Ölçü çizme ve düzenleme komutları
+# Ölçü düzenleme komutları
+
+Bu sayfa çizilmiş ölçülerin düzenlenmesini anlatır. Ölçü çizme komutları (DIMLINEAR, DIMALIGNED, DIMRADIUS …): [olcu-komutlari.md](olcu-komutlari.md).
 
 **Kod:** `src/commands/dims.js` (çizim istemleri), `src/dim/create.js` (ekleme: DIMASSOC, DIMUPT), `src/ext/dimtools.js` (düzenleme komutları), `src/dim/draw.js` (çizim motoru),
 `src/dim/edit.js` (saf işlemler), `src/dim/nativize.js` (dosyadan gelen ölçüyü çevirme), `src/dim/persist.js` (ek veri).

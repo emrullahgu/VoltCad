@@ -13,9 +13,10 @@
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur; modül yüklenirken yalnız kayıt yapılır.
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerInit, registerLispInstaller, registerNativeHook,
-  registerCommitHook, registerScriptHook, registerDxfHeaderHook, registerSysvar, getSysvar, registry, getHost,
+  registerCommitHook, registerScriptHook, registerLoadHook, registerDxfHeaderHook, registerSysvar, getSysvar, registry, getHost,
 } from '../ext-api.js';
 import { COMMANDS } from '../editor.js';
+import { currentPath } from '../checkout.js';
 import { PickSet, Ename, PAUSE, LispError, T as LISP_T } from '../lisp.js';
 import { parseScript } from '../cmdengine.js';
 import { isSelecting, inSubPrompt, lastId, byCreation } from '../selectobj.js'; // Ü3.2
@@ -66,6 +67,18 @@ registerSysvar('VCSYSMON', { type: 'int', init: 1, values: [0, 1], scope: 'regis
 // ---------------------------------------------------------------- makro deposu
 export function macros() { if (!state.macros) state.macros = loadMacros(storage()); return state.macros; }
 export function setMacros(list) { state.macros = list; persistMacros(); }
+// "Çizimle birlikte sakla" çizime aittir, kitaplık (macros) bu cihazındır: belge → Map(kimlik → makro). Kitaplıkta olmayan (sınır dolu,
+// başka çizim açıkken silinmiş) makro da kendi çiziminde kalır
+const owned = new WeakMap();
+const inDrawing = (doc, m) => !!owned.get(doc)?.has(m.id);
+/** Makro çizimle saklansın / saklanmasın; çizim kaydedilmemiş sayılır */
+function keepInDrawing(doc, m, on) {
+  if (!doc || on === inDrawing(doc, m)) return;
+  if (!owned.has(doc)) owned.set(doc, new Map());
+  if (on) owned.get(doc).set(m.id, m); else owned.get(doc).delete(m.id);
+  doc.dirty = true;
+}
+const drawingMacros = (doc) => [...(owned.get(doc) || new Map())].map(([id, m]) => ({ ...(macros().find((x) => x.id === id) || m), inDrawing: true }));
 function persistMacros() {
   const st = storage();
   if (!st) return false;
@@ -264,7 +277,7 @@ export async function stopRecording(ed, opts = {}) {
   }
   const m = macroFromEvents(events, { name: o.name, desc: o.desc, list });
   if (!m) { msg(t('Makro oluşturulamadı'), true); return null; }
-  m.inDrawing = !!o.inDrawing;
+  if (o.inDrawing) keepInDrawing(H()?.modelDoc || ed.doc, m, true);
   list.push(m);
   persistMacros();
   if (o.palette) addToPalette(m);
@@ -361,7 +374,7 @@ export async function driveCommand(raw, eng) {
   const myQ = eng.q;
   // Takma adla (KAYDET, SAVEALL, SAVEASCL …) kaydetme de QSAVE gibi onay ister: betik habersiz dosya yazamaz (src/lispguard.js)
   if (SAVE_TOOLS.has(name) || (name === 'saveas' && Number(SYSVARS.get('FILEDIA')) === 0)) {
-    if (!(await registry.lispOpenAllowed({ kind: 'save', name: ed.app?.fileName || '', path: ed.app?.savePath || ed.app?.filePath || null }))) { msg(t('Kaydetme reddedildi.'), true); if (eng.sess?.q === myQ) myQ.length = 0; return true; }
+    if (!(await registry.lispOpenAllowed({ kind: 'save', name: ed.app?.fileName || '', path: currentPath(ed.app) }))) { msg(t('Çizim kaydedilmedi: betiğin ya da LISP\'in kaydetmesine izin verilmedi.'), true); if (eng.sess?.q === myQ) myQ.length = 0; return true; }
   }
   let lispDone = true;
   state.feeding = true;
@@ -721,7 +734,7 @@ function managerDialog() {
       left.replaceChildren(
         h('div', { class: 'muted', style: 'font-size:11px;margin-bottom:4px' }, t('{listCount} makro (bu cihazda)', { listCount: list.length })),
         ...(list.length ? list.map((m) => h('div', { class: 'layer' + (m.id === sel ? ' sel' : ''), style: 'cursor:pointer;grid-template-columns:1fr auto;' + (m.id === sel ? 'outline:1px solid var(--accent, #4a9eff)' : ''), onclick: () => { sel = m.id; render(); } },
-          h('span', { class: 'name', title: m.desc || m.name }, (m.inDrawing ? '▣ ' : '') + m.name),
+          h('span', { class: 'name', title: m.desc || m.name }, (inDrawing(host.modelDoc, m) ? '▣ ' : '') + m.name),
           h('button', { class: 'btn small', type: 'button', title: t('Oynat'), onclick: (e) => { e.stopPropagation(); resolve(null); close(); playSafe(m); } }, '▶'))) : [h('p', { class: 'muted' }, t('Kayıtlı makro yok. ACTRECORD ile kayda başlayın, ACTSTOP ile bitirin.'))]));
       const m = list.find((x) => x.id === sel);
       if (!m) { right.replaceChildren(); return; }
@@ -729,7 +742,7 @@ function managerDialog() {
       const desc = h('input', { value: m.desc || '', placeholder: t('Açıklama') });
       const ta = h('textarea', { rows: 14, spellcheck: false, style: 'width:100%;font-family:var(--font-mono);font-size:12px' });
       ta.value = m.script;
-      const inD = h('input', { type: 'checkbox', checked: m.inDrawing, onchange: (e) => { m.inDrawing = e.target.checked; persistMacros(); render(); } });
+      const inD = h('input', { type: 'checkbox', checked: inDrawing(host.modelDoc, m), onchange: (e) => { keepInDrawing(host.modelDoc, m, e.target.checked); render(); } });
       const sum = m.events ? summarize(m.events) : null;
       const save = () => {
         const nm = name.value.trim();
@@ -752,7 +765,7 @@ function managerDialog() {
           h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.lsp', exportLsp(m), 'lsp', 'AutoLISP') }, t('.lsp indir')),
           h('button', { class: 'btn small', type: 'button', onclick: () => addToPalette(m) }, t('Palete ekle')),
           h('button', { class: 'btn small', type: 'button', onclick: () => { const c = sanitizeMacro({ ...m, id: undefined, name: uniqueMacroName(m.name, list) }); if (c) { list.push(c); sel = c.id; persistMacros(); render(); } } }, t('Çoğalt')),
-          h('button', { class: 'btn small danger', type: 'button', onclick: async () => { if (await host.confirm(t('Makroyu sil'), t('"{name}" silinecek. Bu işlem geri alınamaz.', { name: m.name }), t('Sil'))) { setMacros(list.filter((x) => x !== m)); render(); } } }, t('Sil'))));
+          h('button', { class: 'btn small danger', type: 'button', onclick: async () => { if (await host.confirm(t('Makroyu sil'), t('"{name}" silinecek. Bu işlem geri alınamaz.', { name: m.name }), t('Sil'))) { keepInDrawing(host.modelDoc, m, false); setMacros(list.filter((x) => x !== m)); render(); } } }, t('Sil'))));
     };
     render();
     f.append(h('h2', {}, t('Makro yöneticisi (ACTMANAGER)')), grid,
@@ -784,20 +797,23 @@ registerNativeHook({
     const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin kendisinden okunan değişkenler (birimler, FILLETRAD…; perDoc: CELTYPE…). Tabloda duranları src/tabs/manager.js snapshot ekler
     const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && (!other || e.perDoc)));
     for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (v == null || JSON.stringify(v) === JSON.stringify(e.default) || (!v && !e.default))) delete vars[k]; }
-    const ms = other ? [] : (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
+    const ms = drawingMacros(doc);
     if (!Object.keys(vars).length && !ms.length) return undefined;
     return { sysvars: vars, macros: ms };
   },
   load: (doc, data) => {
+    owned.delete(doc);
     if (!data || typeof data !== 'object') return;
     SYSVARS.restore(data.sysvars, { ctx: { doc }, scope: 'drawing', source: 'load' });
     if (Array.isArray(data.macros) && data.macros.length) {
-      const list = macros();
-      const fresh = data.macros.filter((m) => m && !list.some((x) => x.id === m.id));
+      const list = macros(), ms = data.macros.map(sanitizeMacro).filter(Boolean);
+      owned.set(doc, new Map(ms.map((m) => [m.id, m])));
+      const fresh = ms.filter((m) => !list.some((x) => x.id === m.id));
       if (fresh.length) { const r = mergeMacros(list, fresh.map((m) => ({ ...m, inDrawing: true }))); state.macros = r.list; persistMacros(); if (r.added) setTimeout(() => msg(t('Çizimden {added} makro yüklendi (ACTMANAGER)', { added: r.added })), 0); }
     }
   },
 });
+registerLoadHook((db, doc) => { owned.delete(doc); }); // DXF / DWG / yeni çizim makro taşımaz
 registerDxfHeaderHook((doc) => dxfHeaderPairs(SYSVARS, { doc }));
 
 // ---------------------------------------------------------------- başlatma

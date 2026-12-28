@@ -25,10 +25,10 @@
   "{feature}: {plan} aboneliğine dahildir": "{feature}: incluído na assinatura {plan}",
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "Entre com sua conta VoltCAD para usar este recurso.",
   "Bu özellik mevcut aboneliğinize dahil değil.": "Este recurso não está incluído na sua assinatura atual.",
-  "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "O período offline do token de autorização ({days} dias) terminou; conecte-se à internet e renove-o.",
-  "Yetki belirteci başka bir cihaza ait.": "O token de autorização pertence a outro dispositivo.",
+  "İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.": "O período offline do token de autorização ({days} dias) terminou; conecte-se à internet e renove-o.",
+  "Lisans bilgisi başka bir cihaza ait. HESAP penceresinde \"Yenile\" düğmesine basın.": "Os dados da licença pertencem a outro dispositivo. Clique em \"Atualizar\" na janela ACCOUNT.",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "O relógio do sistema parece ter sido atrasado; corrija-o e tente novamente.",
-  "Yetki belirteci doğrulanamadı.": "Não foi possível verificar o token de autorização.",
+  "Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde \"Yenile\" düğmesine basın.": "Não foi possível verificar os dados da licença. Conecte-se à Internet e clique em \"Atualizar\" na janela ACCOUNT.",
   "Giriş yap": "Entrar",
   "{days} günlük denemeyi başlat": "Iniciar a avaliação de {days} dias",
   "Denemeyi {days} gün uzat": "Estender a avaliação por {days} dias",
@@ -77,7 +77,7 @@
   "Eğitim sürümü: çıktılara filigran eklenir": "Versão educacional: uma marca-d'água é adicionada às saídas",
   "İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.": "O sistema operacional não tem cofre de credenciais: as informações de licença são mantidas somente nesta sessão.",
   "VoltCAD hesabı": "Conta VoltCAD",
-  "Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.": "Nenhum servidor de contas está configurado nesta compilação (comunidade / compilada do código-fonte). Todos os recursos estão ativados.",
+  "Bu sürüm hesap gerektirmez; bütün özellikler açıktır.": "Esta versão não precisa de conta; todos os recursos estão ativados.",
   "Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.": "A versão oficial assinada, as atualizações, o suporte e os serviços em nuvem são oferecidos por assinatura.",
   "Sunucu": "Servidor",
   "Giriş sistem tarayıcınızda yapılır. Hesabınız yoksa giriş sayfasından oluşturabilirsiniz; deneme {days} gündür ve kart istenmez.": "O login é feito no navegador do sistema. Se você não tiver conta, pode criá-la na página de login; a avaliação dura {days} dias e não exige cartão.",
@@ -138,7 +138,7 @@
   "Açılışta süresi dolmuş yetki belirtecini yenile (1 açık; her gönderimde önizleme gösterilir)": "Renovar o token de autorização expirado na inicialização (1 ativado; uma visualização é exibida a cada envio)",
   "Hesap ve abonelik…": "Conta e assinatura…",
   "Hakkında…": "Sobre…",
-  "Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.": {
+  "İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.": {
     "one": "O token de autorização atingirá o limite offline em {n} dia; renove-o na janela ACCOUNT.",
     "many": "O token de autorização atingirá o limite offline em {n} dias; renove-o na janela ACCOUNT.",
     "other": "O token de autorização atingirá o limite offline em {n} dias; renove-o na janela ACCOUNT."

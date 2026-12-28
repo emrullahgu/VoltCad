@@ -20,7 +20,7 @@ Kod: `src/options/schema.js` (saf: sekmeler, arama, taslak, profiller) · `src/o
 | Dosyalar | Otomatik kayıt ve günlük klasörü (salt okunur), yedek yazı tipi, SHX yükleme, güvenilir yollar, eklentiler, çizim stili tabloları, PGP |
 | Görünüm | Tema, yazı boyutu, renkler (model, pafta, imleç, ızgara), imleç boyu, kilitli katman soldurması |
 | Aç ve kaydet | Yeni çizimlerin biçimi (`SAVEFORMAT`) ve şablonu, otomatik kayıt aralığı, `.bak`, günlük, DWG kaydı, dış referans, kurtarma yöneticisi |
-| Çizdir ve yayınla | Sayfa ayarı, stil tabloları, toplu yayın, önizleme |
+| Yazdır ve yayınla | Sayfa ayarı, stil tabloları, toplu yayın, önizleme |
 | Sistem | Arka planda geometri, büyük dosya koruması, başlangıç ekranı, dil, dokunmatik, güvenlik |
 | Kullanıcı tercihleri | Çift tık, sağ tık, CUI, tekerlek, ekleme birimleri, çizgi kalınlığı, otomatik tamamlama |
 | Çizim yardımı | AutoSnap işaretçisi, açıklık, AutoTrack |
@@ -42,13 +42,13 @@ Kod: `src/options/schema.js` (saf: sekmeler, arama, taslak, profiller) · `src/o
 | `INSUNITSDEFSOURCE`, `INSUNITSDEFTARGET` | 0, 0 | Birimsiz blok / çizim için varsayılan birim |
 | `STARTMODE` | 1 | 0: başlangıç ekranı yerine boş çizim |
 | `COLORTHEME` | 0 | Arayüz teması; 1: açık |
-| `VCLIGHTBG` | 0 | Çizim alanı zemini; 1: beyaz (AÇIK ZEMİN düğmesi) |
+| `VCLIGHTBG` | 0 | Çizim alanı zemini; 1: beyaz (BEYAZ ZEMİN düğmesi) |
 | `SELECTIONEFFECTCOLOR` | 0 | Seçim vurgusunun rengi (ACI) |
 | `PICKSTYLE` | 1 | Grubu birlikte seç |
 
 AutoCAD'de ortam ayarı olup değişkeni olmayanlar VoltCAD'e özgü `VC` adı taşır: `VCMODELBG`, `VCPAPERBG`, `VCLAYOUTBG`, `VCCURSORCOLOR`, `VCGRIDCOLOR`, `VCTRACKCOLOR`, `VCSNAPCOLOR`, `VCSNAPSIZE`, `VCUIFONT`, `VCCMDFONT`, `VCLWSCALE`. Renk `#RRGGBB` ya da `R,G,B` yazılır; boş değer temaya uyar.
 
-Özel arka plan renginde siyah / beyaz çizgiler rengin parlaklığına göre okunur tarafı seçer. **AÇIK ZEMİN** düğmesi özel arka plan rengini kaldırır.
+Özel arka plan renginde siyah / beyaz çizgiler rengin parlaklığına göre okunur tarafı seçer. **BEYAZ ZEMİN** düğmesi özel arka plan rengini kaldırır.
 
 ## Profiller
 
@@ -60,9 +60,9 @@ Dışa aktarılan dosya `{"format":"voltcad-options","version":1,…}` JSON'dur.
 
 `COLORTHEME` 1 ya da **Seçenekler › Görünüm › Renk teması: Açık**: menü çubuğu, şerit, paletler, pencereler, sağ tık menüleri, komut satırı ve durum çubuğu açık renge geçer. Hemen uygulanır, açık öteki VoltCAD pencerelerine de geçer ve bu cihazda saklanır (`voltcad.theme`).
 
-AutoCAD'deki gibi çizim alanını değiştirmez: beyaz zemin için **AÇIK ZEMİN** düğmesi, `VCLIGHTBG` ya da `VCMODELBG`. Eski sürümde kaydedilen profildeki `COLORTHEME` çizim zemini olarak okunur; görünüm değişmez.
+AutoCAD'deki gibi çizim alanını değiştirmez: beyaz zemin için **BEYAZ ZEMİN** düğmesi, `VCLIGHTBG` ya da `VCMODELBG`. Eski sürümde kaydedilen profildeki `COLORTHEME` çizim zemini olarak okunur; görünüm değişmez.
 
-Geliştirici: renkler `src/ui/theme.css`'teki değişkenlerdedir; açık tema `<html data-theme="light">` ile seçilir (`src/ui/theme.js`: `isLightTheme`, `onThemeChange`). Yazıda `--link`, `--danger`, `--warn`, `--ok`; beyaz yazılı düğmede `--primary` kullanın. Soluk satırda `opacity:max(.55, var(--dim-min))`; grafik yazısında `inkOn(renk, zemin)` (`src/chartink.js`). Tuval (`ctx`) `var()` kabul etmez. `tests/r5-tema.test.js` kontrastları ve koda gömülü durum renklerini denetler.
+<!-- geliştirici -->Geliştirici: renkler `src/ui/theme.css`'teki değişkenlerdedir; açık tema `<html data-theme="light">` ile seçilir (`src/ui/theme.js`: `isLightTheme`, `onThemeChange`).<!-- /geliştirici --> <!-- geliştirici -->Yazıda `--link`, `--danger`, `--warn`, `--ok`; beyaz yazılı düğmede `--primary` kullanın.<!-- /geliştirici --> Soluk satırda `opacity:max(.55, var(--dim-min))`; grafik yazısında `inkOn(renk, zemin)` (`src/chartink.js`). <!-- geliştirici -->Tuval (`ctx`) `var()` kabul etmez.<!-- /geliştirici --> <!-- geliştirici -->`tests/r5-tema.test.js` kontrastları ve koda gömülü durum renklerini denetler.<!-- /geliştirici -->
 
 ## Sınırlar
 

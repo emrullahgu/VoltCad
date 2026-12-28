@@ -13,7 +13,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — 저장되지 않은 변경 사항 있음",
   "{name} çizimini kapat": "{name} 도면 닫기",
   "Kopyalandı: {text}": "복사됨: {text}",
-  "Panoya yazılamadı: {text}": "클립보드에 쓸 수 없습니다: {text}",
+  "Kopyalanamadı: {text}": "클립보드에 쓸 수 없습니다: {text}",
   "Yeni çizim": "새 도면",
   "Tümünü kaydet": "모두 저장",
   "Diğerlerini kapat": "다른 항목 닫기",

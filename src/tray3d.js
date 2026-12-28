@@ -530,7 +530,7 @@ export function listRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS } 
 
 /**
  * Doluluk: kenar başına kablo alanları. results: [{key, ok, route, cable: cableArea sonucu}]
- * @returns {[{edge, segId, tray, keys, area, usableArea, fill, warn, limit, status: 'ok'|'warn'|'over'}]} (yalnız kablo geçen kenarlar)
+ * @returns {[{edge, segId, tray, keys, area, usableArea, fill, warn, limit, unknown: string[], status: 'ok'|'warn'|'unk'|'over'}]} (unk: boyutu bilinmeyen kablo var; yalnız kablo geçen kenarlar)
  */
 export function trayFill(net, results, { fillWarn = TRAY_SETTINGS.fillWarn, fillMax = TRAY_SETTINGS.fillMax, usable = 1 } = {}) {
   const acc = new Map();
@@ -541,8 +541,9 @@ export function trayFill(net, results, { fillWarn = TRAY_SETTINGS.fillWarn, fill
     for (const p of r.route.pieces) {
       if (!(p.len > tolL) || seen.has(p.edge)) continue;
       seen.add(p.edge);
-      const a = acc.get(p.edge) || acc.set(p.edge, { keys: [], area: 0 }).get(p.edge);
+      const a = acc.get(p.edge) || acc.set(p.edge, { keys: [], area: 0, unknown: [] }).get(p.edge);
       a.keys.push(r.key); a.area += r.cable?.area || 0;
+      if (!(r.cable?.area > 0)) a.unknown.push(r.key); // çapı da kesiti de bilinmeyen kablo 0 mm² sayılıp "uygun" vermez
     }
   }
   const out = [];
@@ -551,14 +552,14 @@ export function trayFill(net, results, { fillWarn = TRAY_SETTINGS.fillWarn, fill
     const usableArea = e.tray.w * e.tray.h * usable;
     const limit = e.tray.fill || fillMax, warn = Math.min(fillWarn, limit);
     const fill = usableArea > 0 ? a.area / usableArea : Infinity;
-    out.push({ edge: ei, segId: e.segId, tray: e.tray, keys: a.keys, area: a.area, usableArea, fill, warn, limit, status: fill > limit + 1e-9 ? 'over' : fill > warn + 1e-9 ? 'warn' : 'ok' });
+    out.push({ edge: ei, segId: e.segId, tray: e.tray, keys: a.keys, area: a.area, unknown: a.unknown, usableArea, fill, warn, limit, status: fill > limit + 1e-9 ? 'over' : a.unknown.length ? 'unk' : fill > warn + 1e-9 ? 'warn' : 'ok' });
   }
   return out;
 }
 
 /** Kenar dolulukları → tava parçası (nesne) başına en kötü değer: Map(segId → {fill, status, limit, edge, keys}) */
 export function segmentFill(fills) {
-  const rank = { ok: 0, warn: 1, over: 2 };
+  const rank = { ok: 0, warn: 1, unk: 2, over: 3 };
   const m = new Map();
   for (const f of fills) {
     const c = m.get(f.segId);
@@ -602,7 +603,7 @@ export function applyLengths(project, results) {
   const list = Array.isArray(project?.list) ? project.list : [];
   const changes = [];
   for (const r of results) {
-    if (!r.ok || r.Lm == null) continue;
+    if (!r.ok || r.Lm == null || r.failed) continue; // bağlanamayan yük daha uzak olabilir: kısmi boy cetvele yazılmaz
     const pn = list.find((p) => p?.name === r.panel);
     if (!pn) continue;
     if (r.kind === 'feeder') {

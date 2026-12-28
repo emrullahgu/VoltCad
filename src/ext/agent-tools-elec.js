@@ -34,7 +34,7 @@ const getSelection = () => {
 // ---------------- kayıt ----------------
 export const TOOLS = [
   createElecSizeTool(),
-  createElecPanelTool({ getProject }),
+  createElecPanelTool({ getProject, getDoc: () => H()?.modelDoc ?? getDoc() }),
   ...createElecCircuitTools({ getDoc, getProject, getSelection }),
   ...createElecLightTools({ getDoc, getTypes }),
   createElecAuditTool({ getDoc, getProject }),

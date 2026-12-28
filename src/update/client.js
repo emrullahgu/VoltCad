@@ -31,7 +31,7 @@ export function updateTargetSpec(feed, extraOrigins = []) {
 /** Ana süreç / zarf hata kodu → kullanıcı iletisi */
 export function errorMessage(code, fallback = '') {
   const M = {
-    NO_KEYS: t('Bu derlemede güvenilir güncelleme anahtarı yapılandırılmamış. Güncellemeleri resmî imzalı sürümden alın.'),
+    NO_KEYS: t('Bu sürüm kendini güncelleyemez. Yeni sürümün kurulum dosyasını programı aldığınız yerden edinin.'),
     BAD_SIGNATURE: t('Güncelleme bildiriminin imzası geçersiz; bildirim reddedildi.'),
     UNKNOWN_KEY: t('Güncelleme bildirimi tanınmayan bir anahtarla imzalanmış; reddedildi.'),
     KEY_EXPIRED: t('Güncelleme bildirimini imzalayan anahtarın süresi dolmuş.'),

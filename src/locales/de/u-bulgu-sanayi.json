@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 aus der Netz-Kurzschlussberechnung, KISADEVRE)",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: Das Störlichtbogen-Etikett in der Zeichnung nennt {was} cal/cm²; für die Schiene gibt es derzeit kein gültiges Ergebnis — Etikett nicht prüfbar",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}: Das Störlichtbogen-Etikett in der Zeichnung nennt {was} cal/cm²; für die Schiene gibt es derzeit kein gültiges Ergebnis — Etikett nicht prüfbar",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: Das Störlichtbogen-Etikett in der Zeichnung ist veraltet — es nennt {was} cal/cm², das aktuelle Ergebnis ist {now} cal/cm². Etikett löschen und mit ARKETIKET neu platzieren",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: Abschaltung in {v2} < 0,1 s — keine Daten zur Durchlassenergie (I²t); der Wert Icw²·tcw = {icw} A²s der Stromschiene ist mit Herstellerdaten zu prüfen",
   "ağ {ik} kA": "Netz {ik} kA",

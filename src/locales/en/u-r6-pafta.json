@@ -25,7 +25,7 @@
   "Yeni pafta…": "New layout…",
   "Şablondan pafta…": "Layout from template…",
   "Yeniden adlandır…": "Rename…",
-  "Çizdir…": "Plot…",
+  "Yazdır…": "Plot…",
   "Bütün paftaları yayımla…": "Publish all layouts…",
   "Pencere boyutu sıfırdan büyük olmalı": "The viewport size must be greater than zero",
   "{n} pencere eklendi — ölçek {s}": {
@@ -46,7 +46,7 @@
   "Pencereyi kilitle": "Lock viewport",
   "Pencere kilidini aç": "Unlock viewport",
   "Pencereye dönüşecek kapalı nesneyi seçin": "Select closed object to convert to a viewport",
-  "Kapalı çoklu çizgi, daire, elips, spline ya da bölge seçin": "Select a closed polyline, circle, ellipse, spline or region",
+  "Kapalı polyline, daire, elips, spline ya da bölge seçin": "Select a closed polyline, circle, ellipse, spline or region",
   "Bu nesne zaten bir pencerenin sınırı": "This object is already the boundary of a viewport",
   "Pencere sayısı (1–4)": "Number of viewports (1–4)",
   "1–4 arasında bir sayı girin": "Enter a number from 1 to 4",

@@ -1,5 +1,6 @@
 // Hesap sekmesi (sağ panel): gerilim düşümü, kompanzasyon, trafo kısa devre, topraklama direnci, Iz, ısıl dayanım.
 // main.js'ten ayrıldı; uygulama nesnelerine ext-api host'u üzerinden erişir (h, $, fmt, toast, editor, app, modelDoc).
+import { boxMax } from './numinput.js';
 import { isTiltedOcs, planeCopy } from '../ocs.js';
 import { registry as EXT, getHost } from '../ext-api.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResistanceDwight, parallelRods, meshResistance, thermalCheck, K_THERMAL } from '../calc.js';
@@ -10,6 +11,7 @@ import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
 import { ensureUid } from '../uid.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
+import { alanDenetimi, kararMetni } from '../karar.js';
 import { isolateLtr } from './bidi.js';
 import { noteHeight } from '../schemsize.js';
 import { t, tn, tOut, fmtNum, fmtNumOut, numLocale, tc } from '../i18n.js';
@@ -30,11 +32,16 @@ const doc = proxy(() => H().modelDoc);
 
 // Üç sonuçlu yargı: eksik / geçersiz girdide yeşil ya da kırmızı değil, kehribar "kontrol edilemedi" (eksik girdinin adıyla)
 const unkEl = (missing) => h('span', { style: 'color:var(--unchecked)', 'data-verdict': 'unchecked' }, uncheckedText(missing));
+/** Yazılmış ama kullanılmayan alanların iletileri (alanDenetimi), her biri ayrı satır */
+const badEls = (alanlar) => alanDenetimi(alanlar).map((m) => h('div', { style: 'color:var(--unchecked)', 'data-verdict': 'unchecked' }, `${kararMetni(null)}: ${m}`));
 const missOf = (list) => list.filter(([, ok]) => !ok).map(([n]) => n);
 /** 0 < v ≤ max: max olabilirlik sınırıdır (program ölçütü, standart değeri değildir); üstü birim / yazım hatası sayılır */
 const inMax = (v, max) => posOf(v) != null && +v <= max;
 
 // ---------- Gerilim düşümü ----------
+// L kutusu ölçülen / yazılan boydur (paysız); güzergâh payı yalnız hesapta, bir kez eklenir. Kullanılan boy sonuçta ve çizime yazılan notta yazılıdır.
+const payUyar = (st) => alanDenetimi([[st.extra, t('Güzergâh payı [%]'), 0, 1000]]);
+const hesapBoyu = (st) => +st.L * (1 + (+st.extra || 0) / 100);
 const calcState = { phase: 3, U: 400, P: 10, I: '', cosphi: 0.9, L: 50, S: 4, mat: 'Cu', x: 0.08, parallel: 1, limit: 3, extra: 0, cable: 'NYY', cores: '' };
 export function selectionLengthM(ids = editor.sel) {
   let L = 0, n = 0, skipped = 0;
@@ -65,7 +72,7 @@ export function showCalcKind(k) { calcKind = k; if (typeof document !== 'undefin
 export function renderCalc() {
   const box = $('#tab-calc');
   const kindSel = h('select', { onchange: (e) => { calcKind = e.target.value; renderCalc(); } },
-    h('option', { value: 'vd', selected: calcKind === 'vd' }, t('Gerilim düşümü')), h('option', { value: 'comp', selected: calcKind === 'comp' }, t('Kompanzasyon (kVAr)')), h('option', { value: 'sc', selected: calcKind === 'sc' }, t('Trafo kısa devre akımı')),
+    h('option', { value: 'vd', selected: calcKind === 'vd' }, t('Gerilim düşümü')), h('option', { value: 'comp', selected: calcKind === 'comp' }, t('Kompanzasyon (kvar)')), h('option', { value: 'sc', selected: calcKind === 'sc' }, t('Trafo kısa devre akımı')),
     h('option', { value: 'earth', selected: calcKind === 'earth' }, t('Topraklama direnci')), h('option', { value: 'therm', selected: calcKind === 'therm' }, t('Kısa devre ısıl dayanımı (S ≥ I√t/k)')), h('option', { value: 'iz', selected: calcKind === 'iz' }, t('Akım taşıma kapasitesi (Iz)')));
   for (const c of EXT.calcs) kindSel.append(h('option', { value: 'ext:' + c.key, selected: calcKind === 'ext:' + c.key }, c.label));
   { const xc = EXT.calcs.find((c) => 'ext:' + c.key === calcKind); if (xc) { box.replaceChildren(kindSel, xc.render()); return; } }
@@ -76,14 +83,16 @@ export function renderCalc() {
   if (calcKind === 'sc') { box.replaceChildren(kindSel, renderSc()); return; }
   const st = calcState;
   const res = h('div', { class: 'result' });
-  const inp = (k, attrs = {}) => { const el = h('input', { type: 'number', step: 'any', value: String(st[k]), ...attrs, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; update(); } }); return el; };
+  const inp = (k, attrs = {}) => { const el = h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k]), ...attrs, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; update(); } }); return el; };
   const sel = (k, opts) => { const el = h('select', { onchange: (e) => { st[k] = isNaN(+e.target.value) ? e.target.value : +e.target.value; if (k === 'phase') { st.U = st.phase === 3 ? 400 : 230; uIn.value = String(st.U); } update(); } }); for (const [v, l] of opts) el.append(h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)); return el; };
   const uIn = inp('U');
   const lIn = inp('L');
   const fromSel = h('button', { class: 'btn small', title: t('Seçili çizgi/polyline/yay uzunluklarının toplamı (çizim birimi → metre)'), onclick: () => {
+    const bad = payUyar(st); // eksi pay boyu (ve %e değerini) küçültürdü
+    if (bad.length) { toast(bad[0], true); return; }
     const r = selectionLengthM();
     if (!r) { noRoute(editor.sel); return; }
-    st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
+    st.L = +r.m.toFixed(2); lIn.value = String(st.L); update();
     toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: UNIT_NAMES[doc.units] || '?' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
   } }, t('Seçimden al'));
   const grid = h('div', { class: 'prop-grid' });
@@ -104,20 +113,21 @@ export function renderCalc() {
   const insertBtn = h('button', { class: 'btn small', onclick: () => insertCalcNote() }, t('Sonucu çizime yaz'));
   function update() {
     const byI = given(st.I) && +st.I !== 0;
-    const miss = missOf([['U', lvVolt(st.U)], [t('P ya da I'), byI ? posOf(st.I) : posOf(st.P)], ['cos φ', cosGiven(st.cosphi)], ['L', posOf(st.L)], [t('Paralel kablo'), +st.parallel >= 1 && +st.parallel <= 100], [t('Sınır'), inMax(st.limit, 100)], ["x'", given(st.x) && +st.x >= 0]]);
+    const miss = missOf([['U', lvVolt(st.U)], [t('P ya da I'), byI ? posOf(st.I) : posOf(st.P)], ['cos φ', cosGiven(st.cosphi)], ['L', posOf(st.L)], [t('Güzergâh payı [%]'), !payUyar(st).length], [t('Paralel kablo'), +st.parallel >= 1 && +st.parallel <= 100], [t('Sınır'), inMax(st.limit, 100)], ["x'", given(st.x) && +st.x >= 0]]);
     insertBtn.disabled = miss.length > 0;
     if (miss.length) { calcState.last = null; show(res, h('div', {}, unkEl(miss))); return; }
-    const o = { ...st, I: byI ? st.I : 0, P: byI ? 0 : st.P };
+    const L = hesapBoyu(st), o = { ...st, L, I: byI ? st.I : 0, P: byI ? 0 : st.P };
     const r = voltageDrop(o);
     const ok = r.pct <= st.limit;
     const minS = minSection(o, st.limit);
     show(res,
+      h('div', {}, `L  = ${+st.extra > 0 ? t('{L} m (güzergâh payı %{pct} dahil)', { L: fmt(L, 2), pct: fmt(st.extra, 2) }) : `${fmt(L, 2)} m`}`),
       h('div', {}, `I  = ${fmt(r.I, 2)} A   (P = ${fmt(r.P, 2)} kW)`),
       h('div', {}, `R  = ${fmt(r.R, 4)} Ω   X = ${fmt(r.X, 4)} Ω`),
       h('div', {}, `ΔU = ${fmt(r.dU, 2)} V`),
       h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)}  ${ok ? '≤' : '>'} ${pctUi(fmt(st.limit, 2))}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
       h('div', {}, t('Sınırı sağlayan en küçük kesit: {section}', { section: minS ? fmtNum(minS) + ' mm²' : t('> {max} mm² (paralel kablo gerekir)', { max: SECTIONS.at(-1) }) })));
-    calcState.last = { r, ok, minS };
+    calcState.last = { r, ok, minS, L };
   }
   update();
   box.replaceChildren(kindSel, grid, res, h('div', { class: 'row', style: 'margin-top:8px' }, insertBtn),
@@ -134,18 +144,18 @@ export function openCompensation(o = {}) {
 }
 function renderComp() {
   const st = compState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(st[k]) === v }, l)));
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);
   add(t('Aktif güç P [kW]'), inp('P')); add(t('Mevcut cos φ₁'), inp('c1', { step: '0.01' })); add(t('Hedef cos φ₂'), inp('c2', { step: '0.01' }));
   add(t('Kademe sayısı'), inp('n', { step: '1', min: '1' })); add(t('Kademe deseni'), sel('pat', [['1:1', '1:1:1:…'], ['1:2:2', '1:2:2:…'], ['1:2:4', '1:2:4:4:…']]));
-  add(t('Birim adım yuvarlama [kVAr]'), inp('round', { step: '0.5' }));
+  add(t('Birim adım yuvarlama [kvar]'), inp('round', { step: '0.5' }));
   add(t('Bara kısa devre gücü Sk [MVA] (boş: trafodan)'), inp('Sk')); add(t('Trafo Sr [kVA] / uk [%]'), h('div', { class: 'row' }, inp('Sr'), inp('uk')));
   add(t('Reaktör oranı p'), sel('p', [['0', t('Yok (düz kondansatör)')], ['5.67', pctUi(fmtNum(5.67))], ['7', pctUi(7)], ['14', pctUi(14)]]));
   add(t('Şebeke Un / kond. anma Ur [V]'), h('div', { class: 'row' }, inp('Un'), inp('Ur')));
   add(t('Reaktif sınır endüktif / kapasitif [%] (EPDK — doğrulayın)'), h('div', { class: 'row' }, inp('ind', { step: '0.5' }), inp('cap', { step: '0.5' })));
-  add(t('Ölçülen enerji: aktif kWh / endüktif kVArh / kapasitif kVArh'), h('div', { class: 'row' }, inp('Wa', { placeholder: 'Wa' }), inp('Wri', { placeholder: 'Wri' }), inp('Wrc', { placeholder: 'Wrc' })));
+  add(t('Ölçülen enerji: aktif kWh / endüktif kvarh / kapasitif kvarh'), h('div', { class: 'row' }, inp('Wa', { placeholder: 'Wa' }), inp('Wri', { placeholder: 'Wri' }), inp('Wrc', { placeholder: 'Wrc' })));
   const limOk = (v) => inMax(v, 100); // boşaltılan sınır sessizce %20 / %15 sayılmaz
   function upd() {
     const bad = compInputError(st);
@@ -158,24 +168,28 @@ function renderComp() {
     const det = p > 0 ? detuned({ p, Un: +st.Un, Qr: 1, Ur: +st.Ur || 0 }) : null;
     const out = [
       Qc < 0 ? h('div', {}, t('Mevcut cos φ₁ hedefin üstünde: kompanzasyon gerekmez')) : '',
-      h('div', {}, `Q₁ = P·tanφ₁ = ${fmt(Q1, 2)} kVAr   Qc = P·(tanφ₁ − tanφ₂) = `, h('b', {}, `${fmt(Math.max(0, Qc), 2)} kVAr`)),
+      h('div', {}, `Q₁ = P·tanφ₁ = ${fmt(Q1, 2)} kvar   Qc = P·(tanφ₁ − tanφ₂) = `, h('b', {}, `${fmt(Math.max(0, Qc), 2)} kvar`)),
       (() => { const ri = tanOf(+st.c2) * 100, lim = +st.ind; return h('div', {}, t('Hedefte endüktif reaktif / aktif oranı = tanφ₂ = '), !limOk(st.ind) ? unkEl([t('Reaktif sınır')]) : h('span', { class: ri <= lim + 1e-9 ? 'ok' : 'bad' }, `${pctUi(fmt(ri, 1))} ${ri <= lim + 1e-9 ? '≤' : '>'} ${pctUi(fmt(lim, 1))}`), !limOk(st.ind) ? '' : '  ' + t('(sınırı sağlayan en düşük cos φ₂ = {cos}; kompanzasyon kademesi ve yük değişimi için pay bırakın)', { cos: fmt(cosForRatio(lim), 3) })); })(),
     ];
     const rc = reactiveCheck({ Wa: st.Wa, Wri: st.Wri, Wrc: st.Wrc, ind: limOk(st.ind) ? +st.ind : null, cap: limOk(st.cap) ? +st.cap : null });
     if (rc) out.push(h('div', {}, t('Ölçülen oranlar: endüktif '), rc.okInd == null ? unkEl([rc.ri == null ? 'Wri' : t('Reaktif sınır')]) : h('span', { class: rc.okInd ? 'ok' : 'bad' }, `${pctUi(fmt(rc.ri, 1))} ${rc.okInd ? '≤' : '>'} ${pctUi(fmt(rc.ind, 1))}`), '   ' + t('kapasitif') + ' ', rc.okCap == null ? unkEl([rc.rc == null ? 'Wrc' : t('Reaktif sınır')]) : h('span', { class: rc.okCap ? 'ok' : 'bad' }, `${pctUi(fmt(rc.rc, 1))} ${rc.okCap ? '≤' : '>'} ${pctUi(fmt(rc.cap, 1))}`),
       rc.okCap === false ? '  — ' + t('aşırı kompanzasyon: düşük yükte kademeleri azaltın / sabit kondansatörü küçültün') : rc.okInd === false ? '  — ' + t('kompanzasyon yetersiz') : ''));
     if (plan) {
-      out.push(h('div', {}, t('Kademeler: {steps} = {total} kVAr   (birim {unit} kVAr, {levels} kademe seviyesi, çözünürlük {resolution} kVAr)', { steps: plan.steps.map((q) => fmt(q, 2)).join(' + '), total: fmt(plan.total, 2), unit: fmt(plan.unit, 2), levels: plan.levels, resolution: fmt(plan.resolution, 2) })));
+      out.push(h('div', {}, t('Kademeler: {steps} = {total} kvar   (birim {unit} kvar, {levels} kademe seviyesi, çözünürlük {resolution} kvar)', { steps: plan.steps.map((q) => fmt(q, 2)).join(' + '), total: fmt(plan.total, 2), unit: fmt(plan.unit, 2), levels: plan.levels, resolution: fmt(plan.resolution, 2) })));
       if (Sk) {
-        const tb = h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devredeki Q kVAr'), 'h_r = √(Sk/Q)', 'f_r Hz', t('Durum')].map((x) => h('th', {}, x)))));
+        const tb = h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devredeki Q kvar'), 'h_r = √(Sk/Q)', 'f_r Hz', t('Durum')].map((x) => h('th', {}, x)))));
         const body = h('tbody'); let cum = 0;
         for (const q of plan.steps) { cum += q; const r = resonance(Sk, cum); body.append(h('tr', {}, h('td', { class: 'n' }, fmt(cum, 2)), h('td', { class: 'n' }, fmt(r.hr, 2)), h('td', { class: 'n' }, fmt(r.fr, 0)), h('td', {}, p > 0 ? h('span', { class: 'ok' }, t('filtreli (fr = {fr} Hz)', { fr: fmt(det.fr, 0) })) : r.near.length ? h('span', { class: 'bad' }, t('{harmonics}. harmoniğe yakın — rezonans riski', { harmonics: r.near.join(', ') })) : h('span', { class: 'ok' }, t('karakteristik harmoniklerden uzak'))))); }
         tb.append(body); out.push(h('div', {}, `Sk = ${fmt(Sk, 2)} MVA${+st.Sk > 0 ? '' : ' ' + t('(trafo: Sr·100/uk, şebeke empedansı ihmal)')}`), tb);
       }
     }
+    const bos = { acik: true, bos: true }, yarim = (v) => (String(v ?? '').trim() ? { acik: true } : bos); // trafo verisi yarım kalırsa rezonans denetimi sessizce atlanmaz
+    out.push(...badEls([[st.round, t('Birim adım yuvarlama [kvar]'), 0, 1000], [st.Sk, t('Bara kısa devre gücü Sk [MVA] (boş: trafodan)'), 0, 1e6, bos],
+      [st.Sr, 'Trafo Sr [kVA]', 0, 1e6, yarim(st.uk)], [st.uk, 'uk [%]', 0, 100, yarim(st.Sr)], ...(p > 0 ? [[st.Ur, 'Ur [V]', 0, 1e5, bos]] : []), [st.Wa, 'Wa', 0, 1e12, { bos: !String(`${st.Wri ?? ''}${st.Wrc ?? ''}`).trim(), acik: true }],
+      ...(st.Wa !== '' ? [] : [[st.Wri, 'Wri', 0, 1e12, { bos: true }], [st.Wrc, 'Wrc', 0, 1e12, { bos: true }]])]));
     if (det) {
       out.push(h('div', {}, t('Reaktör p = %{p}: fr = 50/√p = {fr} Hz (h = {hr}), kondansatör gerilimi Uc = Un/(1−p) = ', { p: fmt(p, 2), fr: fmt(det.fr, 1), hr: fmt(det.hr, 2) }), h('span', { class: !posOf(st.Ur) ? '' : det.ok ? 'ok' : 'bad' }, `${fmt(det.Uc, 1)} V${+st.Ur > 0 ? (det.ok ? ` ≤ Ur ${fmt(st.Ur, 0)} V` : ` > Ur ${fmt(st.Ur, 0)} V — ` + t('daha yüksek anma gerilimli kondansatör seçin')) : ''}`)));
-      if (+st.Ur > 0 && plan) out.push(h('div', {}, t('Etiket gücü (Ur\'de) ihtiyacı: her kademe için Qr = Q·(1−p)·(Ur/Un)² → {steps} kVAr', { steps: plan.steps.map((q) => fmt(q * (1 - p / 100) * (+st.Ur / (+st.Un || 400)) ** 2, 2)).join(' / ') })));
+      if (+st.Ur > 0 && plan) out.push(h('div', {}, t('Etiket gücü (Ur\'de) ihtiyacı: her kademe için Qr = Q·(1−p)·(Ur/Un)² → {steps} kvar', { steps: plan.steps.map((q) => fmt(q * (1 - p / 100) * (+st.Ur / (+st.Un || 400)) ** 2, 2)).join(' / ') })));
     }
     show(res, ...out);
   }
@@ -186,13 +200,15 @@ function renderComp() {
 const scState = { Sn: 1000, U: 400, uk: 6, Pk: 0, Ssc: 0, c: 1.1, L: 0, S: 0 };
 function renderSc() {
   const st = scState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const cSel = h('select', { onchange: (e) => { st.c = +e.target.value; upd(); } }, h('option', { value: '1.1', selected: (st.c ?? 1.1) !== 1.05 }, (1.1).toLocaleString(numLocale(), { minimumFractionDigits: 2 })), h('option', { value: '1.05', selected: st.c === 1.05 }, (1.05).toLocaleString(numLocale(), { minimumFractionDigits: 2 })));
   g.append(h('label', {}, t('Trafo gücü SrT [kVA]')), inp('Sn'), h('label', {}, t('AG gerilimi U [V]')), inp('U'), h('label', {}, 'ukr [%]'), inp('uk'), h('label', {}, t('PkrT [kW] (0 = R ihmal)')), inp('Pk'),
     h('label', {}, t('OG S"kQ [MVA] (0 = sonsuz)')), inp('Ssc'), h('label', {}, 'cmax'), cSel, h('label', {}, t('Kablo L [m] (0 = bara)')), inp('L'), h('label', {}, t('Kablo S [mm²] (Cu)')), inp('S'));
   function upd() {
     if (posOf(st.U) == null) { show(res, h('div', {}, unkEl(['U']))); return; }
+    const bad = badEls([[st.U, 'U [V]', 0, 1e6], [st.Pk, t('PkrT [kW] (0 = R ihmal)'), 0, 1e5], [st.Ssc, t('OG S"kQ [MVA] (0 = sonsuz)'), 0, 1e6], [st.L, t('Kablo L [m] (0 = bara)'), 0, 1e6], [st.S, t('Kablo S [mm²] (Cu)'), 0, 1e4, { acik: +st.L > 0 }]]);
+    if (bad.length) { show(res, ...bad); return; }
     const c = st.c ?? 1.1, U = +st.U;
     const Q = networkZ({ SkQ: st.Ssc, Un: U, c: CQ_MV });
     const T = transformerZ({ Sr: st.Sn, uk: st.uk, Pk: st.Pk, Ur: U, cmax: c });
@@ -214,7 +230,7 @@ function renderSc() {
 const earthState = { rho: 100, L: 1.5, d: 0.0254, n: 1, eta: 0.8, A: 400, Lm: 200, target: 5 };
 function renderEarth() {
   const st = earthState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);
   add(t('Toprak özdirenci ρ [Ω·m]'), inp('rho')); add(t('Çubuk boyu L [m]'), inp('L')); add(t('Çubuk çapı d [m]'), inp('d', { step: '0.001' }));
@@ -243,7 +259,7 @@ function renderEarth() {
 const izState = { ins: 'PVC', method: 'C', loaded: 3, ambient: 30, ground: 20, group: 1, groupMode: 'bunch', kgBuried: '', ksoil: '', S: 16, In: 63 };
 function renderIz() {
   const st = izState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = isNaN(+e.target.value) ? e.target.value : +e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)));
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);
@@ -283,7 +299,7 @@ function renderIz() {
 const thermState = { I: 10, t: 0.1, kKey: 'Cu-PVC', S: 16 };
 function renderThermal() {
   const st = thermState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const ksel = h('select', { onchange: (e) => { st.kKey = e.target.value; upd(); } }, ...Object.entries(K_THERMAL).map(([n, v]) => h('option', { value: n, selected: n === st.kKey }, `${n.replace('-', ' / ')} — k=${v}`)));
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);
@@ -320,7 +336,7 @@ export function insertCalcNote() {
   const fo = (v, d) => fmtNumOut(v, d, { group: true });
   const lines = [
     `${st.cable} ${st.parallel > 1 ? st.parallel + 'x(' : ''}${st.phase === 3 ? (st.cores || '4x') : (st.cores || '3x')}${fmtNumOut(st.S)}${st.parallel > 1 ? ')' : ''} mm² ${st.mat}`,
-    `L=${fo(st.L, 1)} m  P=${fo(r.P, 2)} kW  I=${fo(r.I, 1)} A  cosφ=${fo(st.cosphi, 2)}`,
+    `L=${+st.extra > 0 ? tOut('{L} m (güzergâh payı %{pct} dahil)', { L: fo(st.last.L ?? hesapBoyu(st), 1), pct: fo(st.extra, 2) }) : `${fo(st.L, 1)} m`}  P=${fo(r.P, 2)} kW  I=${fo(r.I, 1)} A  cosφ=${fo(st.cosphi, 2)}`,
     tOut('ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}', { dU: fo(r.dU, 2), pct: fo(r.pct, 2), limit: fo(st.limit, 2), verdict: st.last.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }),
   ];
   // güzergâh seçiliyse not onundur: yeniden hesaplanıp yazılınca eskisi (eski "UYGUN") aynı adımda kalkar; seçimsiz not hiçbir nesneye bağlı değildir

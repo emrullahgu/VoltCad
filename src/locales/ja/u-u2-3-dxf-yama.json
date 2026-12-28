@@ -6,10 +6,10 @@
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "レイアウトが追加、削除、または名前変更されました",
   "kaynakta gerekli bölümler yok": "元のファイルに必要なセクションがありません",
   "yama sırasında hata": "パッチ適用中のエラー",
-  "yazıcı çıktısı okunamadı": "ライターの出力を読み取れませんでした",
-  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "DXF ソース パッチを使用できませんでした（{why}）。図面全体を書き直しました — 元のファイルにある認識できないデータは保持されていない可能性があります。",
-  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
-    "other": "DXF ソース パッチ: {n} 個のオブジェクトの変更を書き込めなかったため、元のファイルの状態を保持しました（レイアウト ビューポート: {vp}）。"
+  "yazılan içerik denetim için okunamadı": "書き込んだ内容を確認のために読み込めませんでした",
+  "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "DXF 全体を書き直しました: 元のファイルを基にできませんでした（{why}）。VoltCAD が認識できないデータは保持されていない可能性があります。元のファイルのコピーを保管してください。",
+  "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
+    "other": "{n} 個のオブジェクトの変更を書き込めなかったため、元のファイルの状態を保持しました（レイアウト ビューポート: {vp}）。図面を .vcad としても保存してください。"
   },
   "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "other": "DXF ソース パッチ: {n} 個の定義（未使用の線種、画層状態、寸法スタイル、ページ設定）の変更を書き込めませんでした。"

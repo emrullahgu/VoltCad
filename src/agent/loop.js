@@ -24,6 +24,7 @@ import { validate, formatErrors, parseToolInput } from './schema.js';
 import { makeDocView, limitResult, docHash } from './context.js';
 import { proposalFeedback } from './proposals.js';
 import { t } from '../i18n.js';
+import { registry as EXT } from '../ext-api.js';
 
 export const DEFAULTS = Object.freeze({ maxTurns: 8, maxToolCallsPerTurn: 16, maxTokens: 4096 });
 export const STOP_STATUSES = Object.freeze(['done', 'max_turns', 'cancelled', 'refusal', 'max_tokens', 'budget', 'error']);
@@ -72,7 +73,7 @@ export function normalizeAssistant(content) {
 //    hiçbir şey geri alınmaz, yineleme yığınına dokunulmaz; yalnız {concurrentChange:true} bildirilir.
 //  * commit dışı yerinde değişiklik (doc.layers.get(x).color = …) geçmiş imzasından görünmez; env.verifyHash (hata
 //    ayıklama / test) açıksa docHash karşılaştırmasıyla yakalanır ve geri alınamadığı bildirilir.
-const histSnap = (doc) => ({ undo: doc.undoStack.slice(), redo: doc.redoStack.slice(), size: doc.items?.size ?? 0 });
+const histSnap = (doc) => (EXT.sideState?.settle(doc), { undo: doc.undoStack.slice(), redo: doc.redoStack.slice(), size: doc.items?.size ?? 0 });
 const sameStack = (a, b) => a.length === b.length && a[a.length - 1] === b[b.length - 1] && a[0] === b[0];
 const histSame = (doc, s) => sameStack(doc.undoStack, s.undo) && sameStack(doc.redoStack, s.redo) && (doc.items?.size ?? 0) === s.size;
 

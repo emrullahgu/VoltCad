@@ -2,7 +2,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "The file contains characters that could not be decoded. Some texts or names may be wrong.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "The curve degree is invalid or too large. The drawing was not opened.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "The IFC file contains {n} damaged records. The model may be incomplete.",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "The project structure is damaged. An object, layer or definition list could not be read.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "The project structure is damaged. An object, layer or definition list could not be read. Open the .bak backup next to it with the RECOVER command.",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Object IDs are inconsistent. Groups or constraints may be incomplete.",
   "Proje arşivi çok büyük.": "The project archive is too large.",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

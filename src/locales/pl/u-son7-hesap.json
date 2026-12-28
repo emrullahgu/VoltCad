@@ -1,0 +1,17 @@
+{
+  "En kötü durum belirlenemedi: {why}": "Nie można określić najgorszego przypadku: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — nie można określić najgorszego przypadku, etykieta nie powstanie",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "Pusta rozdzielnica bez obwodów ({name}) i jej wyłącznik główny nie zostały policzone.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "Nie można sprawdzić wytrzymałości zwarciowej: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → aparat nie wyłącza{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "Usunięto także tryby pracy zaproponowane dla {name}: {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "Niczego nie przejęto, projekt się nie zmienił.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: grunt, rura, powietrze)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "Największy prąd zwarciowy jest tylko dolną granicą ({buses}): {why}",
+  "AG (alçak gerilim)": "nn (niskie napięcie)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Nie obliczono trybu pracy z zamkniętym sprzęgłem: najgorszy przypadek nieznany",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 jest tylko dolną granicą (co najmniej {ik} kA); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Przekrój bez zmian — obwody, w których inny warunek (Σ%e, samoczynne wyłączenie …) nie jest spełniony lub nie można go sprawdzić: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Przekrój bez zmian — przekroje obwodów są wystarczające; niespełnione lub niesprawdzone warunki rozdzielnicy podano w podsumowaniu",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "selektywność częściowa: do Is = {is} A (Ik ≥ {ik} A) – sprawdź w tabeli selektywności producenta"
+}

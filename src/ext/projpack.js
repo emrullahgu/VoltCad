@@ -53,6 +53,7 @@ registerPackPart({
     let bytes;
     if (ls.length) {
       const pages = ls.map((L) => layoutPage(md, L));
+      pages.forEach((p, i) => { if (p.note === 'sheet-clipped') ctx.warn(`${ls[i].name}: ${tOut('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`); });
       await bindDrawingFont(pages);
       bytes = await plotPdfMulti(pages, ctx.meta.project || ctx.base);
     } else {
@@ -232,7 +233,7 @@ async function run() {
   if (r.warnings.length) msg(r.warnings.join(' · '), true);
 }
 
-registerCommand(['PROJECTPACK', 'PROJEPAKET', 'PROJEDOSYASI', 'PROJEDOSYA', 'PROJEPAKETI', 'PROJEPAKETİ'], 'projpack');
+registerCommand(['PROJECTPACK', 'PROJEPAKET', 'PROJEDOSYASI', 'PROJEDOSYA', 'PROJEPAKETI', 'PROJEPAKETİ', 'ETRANSMIT'], 'projpack');
 registerAction('projpack', () => { run().catch((err) => msg(err.message, true)); });
 registerMenuItem({ label: t('Tek tık proje dosyası (ZIP + dizinli PDF)…'), kbd: 'PROJEPAKET', run: () => getHost()?.editor.run('projpack') });
 registerExportItem({ label: t('Proje dosyası paketi (ZIP / birleşik PDF)…'), kbd: 'PROJEPAKET', run: () => getHost()?.editor.run('projpack') });

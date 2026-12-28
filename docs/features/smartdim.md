@@ -60,7 +60,7 @@ Bağıntılar (doğrusal; θ döndürme açısı, hizalı tabanda θ = atan2(Δy
 - `C` **Sürekli**: ardışık istasyonlar arası zincir (aks aralıkları, armatür aralıkları).
 - `B` **Taban**: ilk (en küçük) istasyondan — veya `P` referans noktasından — her istasyona; k. ölçü s + k·σ·DIMDLI'de (yakından uzağa).
 - `S` **Kademeli**: simetrik çiftler (i, n−1−i), en içteki çift tıklanan konumda, dışa doğru DIMDLI aralıkla (tek sayıda istasyonda orta istasyon kullanılmaz; AutoCAD ile aynı).
-- `O` **Koordinat**: her istasyon için koordinat ölçüsü; orijin `P` referans noktası, yoksa DOR orijini (varsayılan 0,0). Dünya eksenlerinde (DOR gibi).
+- `O` **Koordinat**: her istasyon için koordinat ölçüsü; orijin `P` referans noktası, yoksa DOR orijini (varsayılan UCS orijini). UCS eksenlerinde (DOR gibi).
 - `R` / `D` **Yarıçap / Çap**: seçimdeki tüm daire ve yaylara, aynı açıda (ilk dairenin merkezinden imlece) yarıçap/çap ölçüsü.
 - `P` **Referans noktası** (datumPoint): taban ve koordinat ölçülerinin başlangıcı.
 
@@ -95,4 +95,4 @@ Taban çizgisi aralığı (DBA, DIM `B`, QDIM taban/kademeli). `0` → otomatik:
 - DIM'de AutoCAD'deki `aLign` (G), `Distribute` (D) seçenekleri yoktur; DIMSPACE ve DIMBREAK ayrı komutlardır.
 - QDIM'de AutoCAD'deki `Edit` (nokta ekle/çıkar) ve `seTtings` (uç nokta / kesişim önceliği) seçenekleri yoktur; kesişim noktaları ölçü noktası olarak alınmaz (yalnız nesnelerin kendi uç, köşe, merkez ve yerleştirme noktaları).
 - Yay boyu ölçüsü (DAR'daki gibi) DXF'e ARC_DIMENSION olarak yazılır ([dxfcompat](dxfcompat.md)); DWG R2000'de blok geometrisidir.
-- Koordinat ölçüleri (DOR gibi) dünya eksenlerindedir; UCS döndürmesi uygulanmaz.
+- Koordinat ölçüleri (DOR gibi) etkin UCS'nin eksenlerinde ölçülür; UCS yoksa dünya eksenlerinde.

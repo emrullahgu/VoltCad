@@ -98,3 +98,9 @@ test('kayıp verisi paylaşımı: R = Pk/P0 (KAYIPRAPOR P0 öncelikli)', () => {
   assert.equal(transformerLossRatio({ Sr: 1000, Pk: 10.5 }, {}).R, null);
   assert.equal(transformerLossRatio(undefined, undefined).R, null);
 });
+
+test('grafik: yanlış yazılan çok büyük yük pencereyi dondurmaz', () => {
+  const r = simulateCycle({ params: { cooling: 'ONAN', R: 6, dThetaOr: 55, dThetaHr: 25 }, profile: Array(24).fill(5000), ambient: 20 });
+  assert.ok(r.ok && r.maxThetaH > 1e5);
+  assert.ok(agingChartSvg(r).match(/<line/g).length < 60);
+});

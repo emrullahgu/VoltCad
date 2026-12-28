@@ -1,12 +1,15 @@
 // Topraklama ağı (IEEE Std 80-2013): Hesap sekmesi, TOPRAKAG komutu ve elektrik raporu bölümü.
 // Hesap mantığı src/earthgrid.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
-import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
+import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, gridNoteStale, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 import { withEarthMethod, METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY } from '../earthing/method.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { reportFinding } from '../rules/calcfind.js';
+import { calcInputChanged } from './findings.js';
 import { toOut } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 // Varsayılanlar yalnız örnek amaçlıdır (proje kabulü değildir); kullanıcı kendi proje verisini girer.
 export const DEFAULTS = {
@@ -37,8 +40,10 @@ function earthSetting(create = false) {
 }
 /** ieee80 hesabı (projenin topraklama yöntemi ve UTp(tf) eğrisiyle) */
 export const egCalc = (st) => ieee80(withEarthMethod(st, getHost()?.project?.()));
+/** Çizimdeki ağ notu şimdiki sonuca uymuyor */
+const noteStale = (r) => { const H = getHost(); return gridNoteStale(H?.modelDoc || H?.doc, r).length > 0; };
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 // ---------------- Form ----------------
 /** Girdi formu; yapısal seçimler (aralık/sayı, akım girişi) değişince kendini yeniden kurar */
@@ -122,12 +127,12 @@ function resultNodes(r, { full = true } = {}) {
 function checkNodes(r) {
   const { h, fmt } = getHost();
   const w = r.weight, out = [h('div', { style: 'margin-top:8px;font-weight:700' }, t('Kontrol ({w} kg ölçütü)', { w }))];
-  const line = (lbl, v, lim, limLbl, ok) => h('div', {}, `${lbl} = ${fmt(v, 1)} V ${ok ? '≤' : '>'} ${limLbl} = ${fmt(lim, 1)} V  `, h('span', { class: ok ? 'ok' : 'bad' }, ok ? t('UYGUN') : t('UYGUN DEĞİL')));
-  out.push(line('Em', r.Em, r.Etouch, `Edokunma,${w}`, r.checks.touch));
-  out.push(line('Es', r.Es, r.Estep, t('Eadım,{w}', { w }), r.checks.step));
+  const line = (lbl, v, lim, limLbl, ok, v3) => h('div', {}, `${lbl} = ${fmt(v, 1)} V ${ok ? '≤' : '>'} ${limLbl} = ${fmt(lim, 1)} V  `, h('span', v3 == null ? { style: WARN } : { class: v3 ? 'ok' : 'bad' }, v3 == null ? t('Kontrol edilemedi') : v3 ? t('UYGUN') : t('UYGUN DEĞİL')));
+  out.push(line('Em', r.Em, r.Etouch, `Edokunma,${w}`, r.checks.touch, r.verdict.touch));
+  out.push(line('Es', r.Es, r.Estep, t('Eadım,{w}', { w }), r.checks.step, r.verdict.step));
   if (r.UTp != null) {
     out.push(h('div', { style: 'color:var(--muted);font-size:11px' }, r.utp?.text || ''));
-    out.push(line('Em', r.Em, r.UTp, `UTp (${utpTag(r)})`, r.checks.etty));
+    out.push(line('Em', r.Em, r.UTp, `UTp (${utpTag(r)})`, r.checks.etty, r.verdict.etty));
     if (r.UE != null) out.push(h('div', {}, `UE = r·IE·ZE = ${fmt(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ue ? t(' — dokunma gerilimi ayrıca kanıtlanmasa da olur (EN 50522)') : t(' — Em ≤ UTp ile kanıtlanmalı')}`));
     out.push(h('div', {}, `GPR = ${fmt(r.GPR, 0)} V ${r.checks.ettyGpr ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ettyGpr ? '' : t(' — yönetmelikteki ek önlemler / ayrıntılı dokunma gerilimi ölçümü gerekir')}`));
   } else out.push(h('div', { style: WARN }, t('⚠ İzin verilen dokunma gerilimi (UTp) belirlenemedi: {text} — TOPRAKYONTEM ile eğri girin ya da elle UTp yazın', { text: r.utp?.text || t('girilmedi') })));
@@ -139,6 +144,7 @@ function checkNodes(r) {
     : r.dfUnknown ? t('Karar verilemez: Df ya da X/R girilmedi, ağ akımı daha büyük olabilir. Asimetri payıyla ölçüt aşılabilir.')
     : r.undetermined ? t('Karar verilemez: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz')
     : t('Tasarım ölçütleri sağlamıyor — aralığı küçültün, çubuk / iletken ekleyin, yüzey tabakası kullanın veya IG\'yi azaltın'))));
+  if (noteStale(r)) out.push(h('div', { style: WARN }, '⚠ ' + t('Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)', { Rg: fmt(r.Rg, 2), Em: fmt(r.Em, 2) })));
   for (const tl of r.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tl));
   return out;
 }
@@ -259,8 +265,9 @@ registerReportSection((D, ctx = {}) => {
   const r = egCalc(st);
   D.heading(tOut('Topraklama ağı — IEEE Std 80-2013 adım ve dokunma gerilimleri'), 2);
   if (!r.ok) {
-    D.para(tOut('Hesap yapılamadı: ') + r.errors.join('; '), 9, { color: BAD });
-    ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): girdiler eksik/hatalı'));
+    const msg = r.errors.map((e) => toOut(e)).join('; ');
+    D.para(tOut('Hesap yapılamadı: ') + msg, 9, { color: BAD });
+    sectionFailed(ctx, `${tOut('Topraklama ağı (IEEE 80): girdiler eksik/hatalı')} — ${msg}`);
     return;
   }
   D.kv([
@@ -278,23 +285,28 @@ registerReportSection((D, ctx = {}) => {
     rows.push([s.sym, s.formula, s.v == null ? '' : `${f(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`, s.eq ? `(${s.eq})` : '']);
   }
   D.table([{ t: tOut('Büyüklük'), w: 15 }, { t: tOut('Bağıntı'), w: 60 }, { t: tOut('Değer'), w: 17, align: 'right' }, { t: tOut('Denk.'), w: 8, align: 'center' }], rows, { pt: 7.2, zebra: false });
-  const w = r.weight;
-  D.para(tOut('Em = {v} V {v2} Edokunma,{w} = {v3} V — {v4}', { v: f(r.Em, 1), v2: r.checks.touch ? '≤' : '>', w, v3: f(r.Etouch, 1), v4: r.checks.touch ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 9, { bold: true, color: r.checks.touch ? OK : BAD, gap: 0.6 });
-  D.para(tOut('Es = {v} V {v2} Eadım,{w} = {v3} V — {v4}', { v: f(r.Es, 1), v2: r.checks.step ? '≤' : '>', w, v3: f(r.Estep, 1), v4: r.checks.step ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 9, { bold: true, color: r.checks.step ? OK : BAD, gap: 0.6 });
+  const w = r.weight, karar = (v) => (v == null ? tOut('Kontrol edilemedi') : v ? tOut('UYGUN') : tOut('UYGUN DEĞİL')), renk = (v) => (v == null ? WARNC : v ? OK : BAD);
+  D.para(tOut('Em = {v} V {v2} Edokunma,{w} = {v3} V — {v4}', { v: f(r.Em, 1), v2: r.checks.touch ? '≤' : '>', w, v3: f(r.Etouch, 1), v4: karar(r.verdict.touch) }), 9, { bold: true, color: renk(r.verdict.touch), gap: 0.6 });
+  D.para(tOut('Es = {v} V {v2} Eadım,{w} = {v3} V — {v4}', { v: f(r.Es, 1), v2: r.checks.step ? '≤' : '>', w, v3: f(r.Estep, 1), v4: karar(r.verdict.step) }), 9, { bold: true, color: renk(r.verdict.step), gap: 0.6 });
   D.para(tOut('GPR = IG·Rg = {v} V {v2} Edokunma,{w}', { v: f(r.GPR, 0), v2: r.checks.gpr ? '≤' : '>', w }), 8.5, { gap: 1 });
   if (r.UTp != null) {
     D.para(tOut('UTp kaynağı: {text}', { text: r.utp?.textOut || '—' }), 8.2, { gap: 0.4 });
-    D.para(`${utpTag(r, true)}: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${r.checks.etty ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: r.checks.etty ? OK : BAD, gap: 0.6 });
+    D.para(`${utpTag(r, true)}: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${karar(r.verdict.etty)}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: renk(r.verdict.etty), gap: 0.6 });
     if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
+    if (r.utp?.method) reportFinding(ctx, { code: 'TOPRAK.VERI', severity: 'unchecked', message: tOut('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı'), clause: '', fix: null });
     D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.textOut || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
   }
   for (const tl of r.warningsOut || r.warnings) D.para(tOut('Uyarı: ') + toOut(tl), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.8, { color: '0.3 0.3 0.35' });
+  if (noteStale(r)) {
+    const m = tOut('Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)', { Rg: f(r.Rg, 2), Em: f(r.Em, 2) });
+    D.para(m, 8.5, { color: WARNC, gap: 0.6 }); reportFinding(ctx, { code: 'TOPRAK.NOT', severity: 'warning', message: m, clause: '', fix: null });
+  }
   if (r.undetermined) {
     const m = r.dfUnknown ? tOut('Topraklama ağı (IEEE 80): kontrol edilemedi, Df ya da X/R girilmedi (ağ akımı daha büyük olabilir)') : tOut('Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz');
-    D.para(m, 9, { bold: true, color: BAD, gap: 1 }); ctx.issues?.push(m);
+    D.para(m, 9, { bold: true, color: WARNC, gap: 1 }); reportFinding(ctx, { code: 'TOPRAK.GIRDI', severity: 'unchecked', message: m, clause: '', fix: null });
   }
   if (!r.checks.touch) ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): Em = {v} V > Edokunma,{w} = {v2} V', { v: f(r.Em, 1), w, v2: f(r.Etouch, 1) }));
   if (!r.checks.step) ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): Es = {v} V > Eadım,{w} = {v2} V', { v: f(r.Es, 1), w, v2: f(r.Estep, 1) }));

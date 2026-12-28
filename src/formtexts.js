@@ -97,7 +97,7 @@ export const FORM_TEXTS = new Set([
   N_('Miktar'),
   N_('Birim'),
   N_('Tanımlayıcılar'),
-  N_('Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.'),
+  N_('Miktarlar çizimdeki cihazlardan ve pano cetvelinde katalog kaydı seçilmiş cihaz ve kablolardan alınır. Aynı katalog kaydı hem çizimde hem cetvelde varsa ikisi toplanmaz, büyük olan yazılır. Kablo miktarı devre boyu × paralel kablo sayısıdır (m); fire ve bağlantı payı eklenmez. Cetvelde katalog kaydı seçilmemiş malzeme bu listede yoktur: keşif ve hak ediş için METRAJ ve MALIYET miktarlarını kullanın.'),
   N_('PANO CETVELLERİ'),
   N_('Pano cetvelleri'),
   N_('Faz'),

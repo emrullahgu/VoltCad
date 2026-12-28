@@ -17,7 +17,7 @@
 //   - PEN bir kez N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez (TN-S'nin aşağısında TN-C olamaz) →
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
 import { natural, resolveBus, switchList, incomerSwitches, netLabel, sourceKindOut } from './model.js';
-import { t, tOut, numLocale, localeNum, getOutLang, tc, tcOut } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -78,7 +78,7 @@ export function topology(M, mode = NORMAL_MODE) {
   // kilitli şalter: durumu modla değiştirilemez
   for (const [id, v] of Object.entries(mode.sw || {})) {
     const s = M.switches.get(id);
-    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? t('açılıyor') : t('kapatılıyor')}`, [id]);
+    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', v === 'open' ? t('{label} kapalı konumda kilitli ama "{name}" modunda açık', { label: s.label, name: mode.name }) : t('{label} açık konumda kilitli ama "{name}" modunda kapalı', { label: s.label, name: mode.name }), [id]);
   }
   // adalar
   const islandOf = new Map(), islands = [];
@@ -245,7 +245,7 @@ export function earthingCheck(M) {
     for (const s of G.sources) {
       const n = M.nodes.get(s);
       if (n.nEarth === 'local') issue('localStarEarth', 'error', t('{name}: yıldız noktası kaynakta ayrıca topraklanmış (N-PE köprüsü) — çok kaynaklı sistemde N-PE bağlantısı yalnız CEP\'te olur, aksi halde nötr akımı PE\'ye kaçar ({multiSource}; {pen})', { name: n.name, multiSource: CLAUSE.multiSource, pen: CLAUSE.pen }), [s]);
-      else if (!n.nEarth) issue('nEarthUnknown', 'unchecked', t('{name}: yıldız noktasının topraklama yeri girilmedi (CEP / kaynakta) — denetlenemedi', { name: n.name }), [s]);
+      else if (!n.nEarth) issue('nEarthUnknown', 'unchecked', t('{name}: yıldız noktasının topraklama yeri girilmedi (CEP / kaynakta) — kontrol edilemedi', { name: n.name }), [s]);
     }
     // 4 kutup: kaynak giriş ve kuplaj şalterleri
     const need = [];
@@ -334,7 +334,9 @@ function closeCouplings(M, mode) {
 }
 /**
  * Önerilen modlar: normal; her asıl kaynak devre dışı (kuplajla aktarma); her yedek kaynak için acil mod
- * (asıl kaynaklar açık, yedek kapalı, kuplajlar gerektiği kadar kapalı).
+ * (asıl kaynaklar açık, yedek kapalı, kuplajlar gerektiği kadar kapalı). Yedek kaynak tali panodaysa o panonun ana şalteri de
+ * açılır: tali panonun KGK'sı ya da jeneratörü üst panoyu geri beslemez.
+ * Bu modların hiçbirinde kapanmayan kuplaj (ör. aynı ana panonun iki tali panosu arasında) için: bir ucun beslemesi kesik, kuplaj kapalı.
  */
 export function suggestModes(M) {
   const out = [{ id: 'NORMAL', name: t('Normal işletme'), kind: 'normal', sw: {}, allowParallel: false, active: true }];
@@ -353,7 +355,38 @@ export function suggestModes(M) {
   for (const g of backup) {
     const m = { id: `EM-${sid(g)}`, name: t('{v1} ile acil besleme', { v1: M.nodes.get(g).name }), kind: 'emergency', sw: {}, allowParallel: false, active: true };
     for (const s of M.sources) for (const sw of incomerSwitches(M, s)) m.sw[sw] = s === g ? 'closed' : 'open';
+    const fed = (M.adj.get(g) || []).map((x) => M.branches.get(x).b);
+    for (const b of M.branches.values()) if (b.kind === 'feeder' && fed.includes(b.b)) for (const sw of b.switches) { const w = M.switches.get(sw); if (w?.role === 'main' && !w.locked) m.sw[sw] = 'open'; }
     out.push(closeCouplings(M, m));
+  }
+  for (const b of M.branches.values()) {
+    if (b.kind !== 'coupling' || b.switches.some((s) => M.switches.get(s).locked) || out.some((m) => branchClosed(M, m, b.id))) continue;
+    for (const end of b.dir === 'a2b' ? [b.b] : [b.a, b.b]) {
+      const n = M.nodes.get(end), sw = `M:${n?.panel}`, s = n?.panel && M.switches.get(sw);
+      if (!s || s.locked) continue;
+      const m = { id: `CUT-${b.id.replace(/^K:/, '')}-${n.panel}`, name: t('{v1} beslemesi kesik (kuplaj kapalı)', { v1: n.name }), kind: 'coupling', sw: { ...out[0].sw, [sw]: 'open' }, allowParallel: false, active: true };
+      for (const q of b.switches) m.sw[q] = 'closed';
+      const T = topology(M, m), I = T.islands[T.islandOf.get(end)];
+      if (T.energized.has(b.a) && T.energized.has(b.b) && I.sources.length === 1) out.push(m);
+    }
+  }
+  return out;
+}
+
+/**
+ * Hesaba katılan hiçbir modda kapanmayan kuplajlar (açık konumda kilitli olanlar dışında): kapalıyken geçen akımlar hesaplanmamıştır.
+ * k: 'mode' (kapalı olduğu mod yok), 'off' (o mod var, hesaba katılmıyor), 'lock' (yalnız kilide aykırı modda kapalı ya da kapalı konumda kilitliyken modda açık).
+ * @param {Map<object, object[]>} locked kilitli şalteri çeviren mod → 'lockedChanged' bulguları
+ * @returns {{b: object, k: string, list: string[]}[]}
+ */
+export function couplingGaps(M, modes, locked) {
+  const out = [];
+  for (const b of M.branches.values()) {
+    if (b.kind !== 'coupling' || modes.some((m) => !locked.has(m) && branchClosed(M, m, b.id))) continue;
+    const bad = [...locked].find(([m, l]) => branchClosed(M, m, b.id) || l.some((i) => b.switches.includes(i.ids[0])))?.[1].map((i) => i.text);
+    if (!bad && b.switches.some((s) => M.switches.get(s).locked)) continue;
+    const off = bad ? null : modesOf(M, { all: true }).find((m) => branchClosed(M, m, b.id));
+    out.push({ b, k: bad ? 'lock' : off ? 'off' : 'mode', list: bad || [off?.name || b.name || b.id] });
   }
   return out;
 }

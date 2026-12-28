@@ -6,23 +6,26 @@
 //   GESRAPOR, FVRAPOR, LISANSSIZRAPOR     lisanssız GES proje dosyası (PDF) — künye + kontrol listesi işaretleri
 // Kalıcılık: pano projesinin eklenti verisi extData('pvelec') = {v, items: {[STRING tasarım kimliği]: ayar}, meta, checklist}
 // (.vcad "panels" ve tarayıcı deposu). Tek hat şeması sıradan çizim nesneleridir (INSERT / LINE / TEXT → DXF / DWG).
+import { typedPoint } from '../cmdline/coord.js';
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, extOpen, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
-import { analyzePvElec, drawnStringRun, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
+import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
 import { t as tUi, tOut as tOutDoc, tcOut } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { UP_MARGIN, NEAR_LIMIT_M, UW_KV } from '../pv/spd.js';
 import { buildPvSld, sldDrift, SLD_STALE, SLD_LAYERS, SLD_LAYER_COLORS } from '../pv/sld.js';
-import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST } from '../pv/trreport.js';
+import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST, STATUS } from '../pv/trreport.js';
 import { registerPvProtPack, PV_PROT_PACK } from '../rules/pv-protection.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 import { t, tOut, tn, tnOut, N_, fmtNum, fmtNumOut, parseNum, numLocale, getOutLang, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { PLACED } from '../panelmark.js';
+import { projectElecItems } from '../rules/pv-protection.js';
 import { planTextHeight } from '../schemsize.js';
 
 const KEY = 'pvelec';
@@ -87,7 +90,7 @@ function view() {
     if (!ds.length) { wrap.replaceChildren(h('div', { class: 'bad' }, t('FV dizi tasarımı yok — önce STRING komutuyla modül, evirici ve düzeni girin.')), h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('STRING') }, t('STRING penceresini aç'))); return; }
     const d = currentPvDesign();
     curId = d.id;
-    const c = elecCfg(d.id);
+    const c = extOpen([KEY], () => elecCfg(d.id)); // pencereyi açmak çizimi değiştirmiş saymaz
     const res = h('div', { class: 'result', 'data-pve': 'result' });
     const update = () => { persist(); render(); };
     const num = (o, k, a = {}, title = null) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), 'data-k': k, title, style: 'width:7em', ...a,
@@ -113,8 +116,8 @@ function view() {
     add(t('Dizi topraklaması'), sel(c, 'earthing', Object.entries(EARTHING).map(([k, l]) => [k, tUi(l)])));
     secT(t('String kablosu (H1Z2Z2-K)'));
     add(t('Uzunluk (tek yön) [m]'), num(c.string, 'L', { min: '0' }), t('En uzun string için modülden birleştirici kutuya / eviriciye'));
-    const run = drawnStringRun(H.project?.(), d.id);
-    if (run != null) full(h('button', { class: 'btn small', type: 'button', 'data-pve': 'run-take', onclick: () => { c.string.L = Math.ceil(run); persist(); build(); } }, t('Çizimdeki en uzun string hattını al ({L} m)', { L: fmtNum(Math.ceil(run)) })));
+    const runBox = h('div', {});
+    full(runBox);
     add(t('Kesit'), sel(c.string, 'S', sOpts));
     add(t('Döşeme'), sel(c.string, 'install', INSTALLS.map((k) => [k, tData(INSTALL_LABEL[k])])));
     add(t('Ortam sıcaklığı [°C]'), num(c.string, 'Tamb'), t('Modül altında / güneşte: 70 °C ve üstü olabilir'));
@@ -163,7 +166,11 @@ function view() {
     add(t('Trafo gücü [kVA]'), num(c.ac, 'trafo_kVA'));
     full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!c.report, 'data-k': 'report', onchange: (e) => { c.report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));
 
-    const render = () => { res.replaceChildren(...resultNodes(elecResult(d, c))); };
+    const render = () => {
+      const r = elecResult(d, c), run = r.totals?.drawnStr_m > 0 ? Math.ceil(r.totals.drawnStr_m) : null; // birleştirici kutu varsa ana DC boyu düşülmüş
+      runBox.replaceChildren(...(run == null ? [] : [h('button', { class: 'btn small', type: 'button', 'data-pve': 'run-take', onclick: () => { c.string.L = run; persist(); build(); } }, t('Çizimdeki en uzun string hattını al ({L} m)', { L: fmtNum(run) }))]));
+      res.replaceChildren(...resultNodes(r));
+    };
     wrap.replaceChildren(g, res,
       h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
         h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('GESSLD') }, t('Tek hat şeması çiz (GESSLD)')),
@@ -221,6 +228,13 @@ export function placeSld(origin, s, design = currentPvDesign(), doc = getHost()?
   const ids = doc.addEntities(t('FV tek hat şeması: {name}', { name: design.name || design.id }), out.ents);
   return { ids, counts: out.counts, bbox: out.bbox, ok: r.ok };
 }
+// yerleştirilen şemanın güncelliği ve yeniden çizimi (src/panelmark.js); ad = "tasarım|en çok evirici", başlık yazısı 0,256·sembol boyu
+const placedRes = (ctx, name) => { const x = projectElecItems(ctx.project).find((q) => String(q.design.id) === name.slice(0, name.lastIndexOf('|'))); return x ? analyzePvElec(clone(x.design), clone(x.cfg), { project: ctx.project }) : null; };
+PLACED.ges = {
+  k: 0.256, whole: true,
+  now: (ctx, name) => { const r = placedRes(ctx, name); return !r?.groups?.length ? null : `ges|0${sldDrift(ctx.doc, r) ? 1 : 0}|${name}`; },
+  draw: (ctx, name, origin, s) => { const out = buildPvSld(placedRes(ctx, name), { s, origin, maxInv: +name.slice(name.lastIndexOf('|') + 1) || 4 }); for (const b of out.blocks) ensureSymbolBlock(ctx.doc, b); return out.ents; },
+};
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 registerCommand(['GESSLD', 'FVTEKHAT', 'GESTEKHAT'], 'pvsld');
 registerAction('pvsld', () => {
@@ -237,7 +251,7 @@ registerTool('pvsldplace', (ed) => {
     s: ((ed.app?.textHeight || planTextHeight(ed.doc)) / 0.16) || ed.tol?.(40) || 10, // şemanın yazısı sembol boyunun 0,16'sı (pv/sld.js)
     text() { return t('GESSLD — şemanın sol üst köşesini seçin (sembol boyu {v}; yeni boy için sayı yazın)', { v: fmtNum(tt.s, 2) }); },
     setP() { ed.setPrompt?.(tt.text()); },
-    onValue(v) { const n = parseNum(String(v)); if (n > 0) { tt.s = n; tt.setP(); return true; } return false; },
+    onValue(v) { const n = typedPoint(v) ? NaN : parseNum(String(v)); if (n > 0) { tt.s = n; tt.setP(); return true; } return false; },
     onPoint(p) {
       try {
         const r = placeSld(p, tt.s);
@@ -277,7 +291,7 @@ registerAction('pvtrreport', () => {
       ...(model?.checklist || []).map((it) => h('div', { title: it.refs.join('; ') },
         it.status === 'manual' || it.status === 'done'
           ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.checklist[it.id]?.done, 'data-k': `cl-${it.id}`, onchange: (e) => { st.checklist[it.id] = { ...(st.checklist[it.id] || {}), done: e.target.checked }; persist(); } }), `${it.id} ${tData(it.metin)}`)
-          : h('span', {}, `${it.id} ${tData(it.metin)} — `, h('b', {}, it.label)))));
+          : h('span', {}, `${it.id} ${tData(it.metin)} — `, h('b', {}, t(STATUS[it.status]))))));
     const make = async () => {
       try {
         const { bytes } = await buildTrReport(d, st.meta, st.checklist);
@@ -312,17 +326,17 @@ export function reportSection(D, ctx = {}) {
     if (!c?.report) continue;
     const r = analyzePvElec(clone(d), clone(c), { project: P });
     D.heading(tOut('FV DC kablo ve koruma — {name}', { name: d.name || d.id }), 2);
-    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV DC ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
+    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.map((e) => toOut(e)).join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV DC ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     D.kv([
       [tcOut('FV', 'Dizi'), tnOut('{earthing}; {n} evirici; {p} kWp', r.totals.nInv, { earthing: EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing]), p: r.totals.Pdc_W == null ? '—' : f(r.totals.Pdc_W / 1000) })],
       [tOut('DC kablo kaybı'), `${f(r.totals.loss_W, 0)} W (${pctOut(f(r.totals.loss_pct))})`],
       [tOut('AC çıkışı'), `${r.ac.label}, In ${f(r.ac.In, 0)} A, ΔU ${pctOut(f(r.ac.vd))}`],
     ], 8.5, 34);
     D.table([{ t: tOut('Kod'), w: 16 }, { t: tOut('Denetim'), w: 70 }, { t: tOut('Durum'), w: 14 }],
-      r.checks.map((k) => ({ cells: [k.code, k.message, k.ok === true ? tOut('uygun') : k.ok === null ? tOut('denetlenmedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[k.ok === true ? 'ok' : k.severity]] })), { pt: 7.2 });
+      r.checks.map((k) => ({ cells: [k.code, toOut(k.message), k.ok === true ? tOut('uygun') : k.ok === null ? tOut('kontrol edilemedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[k.ok === true ? 'ok' : k.severity]] })), { pt: 7.2 });
     D.para(tOut('Sonuç: {v}', { v: elecVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? PDF_SEV.ok : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: elecVerdict(r, { out: true }) }));
-    for (const k of r.checks) if (k.ok === false && k.severity === 'error') ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: k.message }));
+    for (const k of r.checks) if (k.ok === false && k.severity === 'error') ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: toOut(k.message) }));
     if (sldStale(r)) { D.para(tOut(SLD_STALE), 8.5, { color: WARNC }); ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: tOut(SLD_STALE) })); }
     for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, noteParams(fmtNumOut)), 7.4, { color: '0.3 0.3 0.35' });

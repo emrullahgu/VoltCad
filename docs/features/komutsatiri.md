@@ -20,7 +20,7 @@ AutoCAD kullanıcısı aynı tuşlara basınca aynı sonucu almalı. Bu sayfa, k
 - **P / PAN / KAYDIR**: kaydırma. **ZE**: doğrudan tüm çizimi göster.
 
 ## ZOOM (Z) ve "Z ↵ E ↵"
-`Z` AutoCAD istemini açar (Ü1.3'ten beri seçenekler tıklanabilir):
+`Z` AutoCAD istemini açar (<!-- geliştirici -->Ü1.3'ten beri <!-- /geliştirici -->seçenekler tıklanabilir):
 
 `YAKINLAŞTIR — Pencere köşesini belirtin, ölçek çarpanı girin (nX veya nXP) veya [Tümü/Merkez/Dinamik/Kapsam/Önceki/öLçek/penceRe/Nesne] <gerçek zamanlı>:`
 
@@ -69,11 +69,11 @@ Yeni değişkenler:
 | POLARANG | Polar artım açısı (°, 0–180) | 90 |
 | AUTOSNAP | 8: polar izleme, 16: nesne izleme (OTRACK) | 63 |
 | DYNMODE | Dinamik giriş: ≤ 0 kapalı, 1–3 açık | 3 |
-| GRIDMODE | Izgara görüntüsü (F7; Ü1.8'den beri yakalamaz) | 0 |
+| GRIDMODE | Izgara görüntüsü (F7; <!-- geliştirici -->Ü1.8'den beri <!-- /geliştirici -->yakalamaz) | 0 |
 | SHORTCUTMENU | Sağ tık davranışı (yukarı bakın) | 11 |
 | SHORTCUTMENUDURATION | Süreye bağlı sağ tık süresi (ms) | 250 |
 
-`ORTHOMODE = 1` Polar'ı kapatır. `AUTOSNAP`'ta 8 biti açılınca Ortho kapanır. Bu değişkenler durum düğmelerini hemen günceller. Ü1.8 ile eklenen `SNAPMODE`, `SNAPTYPE`, `SNAPUNIT`, `GRIDUNIT`, `POLARADDANG`, `POLARMODE`, `POLARDIST` ve F9 / SNAP / GRID / ORTHO için bkz. [polar-otrack](polar-otrack.md).
+`ORTHOMODE = 1` Polar'ı kapatır. `AUTOSNAP`'ta 8 biti açılınca Ortho kapanır. Bu değişkenler durum düğmelerini hemen günceller. <!-- geliştirici -->Ü1.8 ile eklenen <!-- /geliştirici -->`SNAPMODE`, `SNAPTYPE`, `SNAPUNIT`, `GRIDUNIT`, `POLARADDANG`, `POLARMODE`, `POLARDIST` ve F9 / SNAP / GRID / ORTHO için bkz. [polar-otrack](polar-otrack.md).
 
 ## Yaylı polylinede END/MID
 Tek bir yay parçası olan polylinede ara köşeler artık **END** verir. **MID**, düz parçada parçanın ortasını, yay parçasında yayın orta noktasını verir. Blok içindeki polylinede de aynı kural geçerlidir.

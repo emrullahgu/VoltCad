@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { CadDocument, translate } from '../src/document.js';
 import { memoryStore, canGzip } from '../src/histstore.js';
 import {
-  saveVersion, listVersions, loadVersion, deleteVersion, renameVersion, clearVersions, diffToOps, diffSets, outOfScope,
+  saveVersion, listVersions, loadVersion, deleteVersion, renameVersion, clearVersions, diffToOps, diffSets,
   defaultVersionName, checkVersionName, getVersionMeta,
 } from '../src/versions.js';
 import { applyOps } from '../src/ops.js';
@@ -29,6 +29,8 @@ function sample() {
   doc.undoStack.length = 0;
   return doc;
 }
+
+import { planRest } from '../src/versionrest.js';
 
 test('kaydet → listele → yükle gidiş-dönüşü (gzip, üst veri)', async () => {
   const store = memoryStore();
@@ -132,13 +134,18 @@ test('başka bir belgeye uygulama: UID eşleşmez, tüm nesneler değişir ama y
   assert.equal(JSON.stringify(b.order.map((id) => b.items.get(id).e)), JSON.stringify(a.order.map((id) => a.items.get(id).e)));
 });
 
-test('kapsam dışı bölümler bildirilir', () => {
+test('nesne dışı bölümler: farklı olan adıyla bildirilir, sürümdeki hâline döner ve adımla geri alınır', () => {
   const doc = sample();
-  const n = doc.toNative();
-  assert.deepEqual(outOfScope(doc, n), []);
-  n.layouts = [{ name: 'A1', entities: [] }];
-  n.constraints = [{ id: 1 }];
-  assert.deepEqual(outOfScope(doc, n), ['paftalar', 'kısıtlamalar']);
+  const n = JSON.parse(JSON.stringify(doc.toNative()));
+  assert.deepEqual(planRest(doc, n).parts, []);
+  n.layouts = [{ name: 'A1', entities: [], viewports: [] }];
+  n.constraints = [{ id: 1, type: 'horizontal', a: { id: n.idMap[0] } }];
+  const r = planRest(doc, n);
+  assert.deepEqual([r.parts, r.left], [['paftalar', 'kısıtlamalar'], []]);
+  assert.deepEqual(r.commit(null, 'Sürüme dön'), []);
+  assert.equal(doc.layouts[0].name, 'A1'); assert.equal(doc.constraints[0].a.id, doc.order[0]);
+  doc.undo(); assert.deepEqual([doc.layouts.length, doc.constraints.length], [0, 0]);
+  doc.redo(); assert.deepEqual(planRest(doc, n).parts, []);
 });
 
 // ---- inceleme düzeltmeleri (d2/journal-fix)

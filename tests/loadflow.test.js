@@ -31,7 +31,7 @@ test('cmatrix: temel işlemler, çözüm ve simetrili bileşenler', () => {
   assert.ok(nearC(sol[0], x[0]) && nearC(sol[1], x[1]));
   const I = X.matMul(M, X.invert(M));
   assert.ok(nearC(I[0][0], C(1)) && nearC(I[0][1], C(0)) && nearC(I[1][1], C(1)));
-  assert.throws(() => X.solve([[C(1), C(2)], [C(2), C(4)]], [C(1), C(1)]), /Tekil/);
+  assert.throws(() => X.solve([[C(1), C(2)], [C(2), C(4)]], [C(1), C(1)]), /Ağ çözülemedi/);
   // dengeli üçlü: yalnız pozitif bileşen
   const V = [0, -120, 120].map((d) => X.polarDeg(230, d));
   const [v0, v1, v2] = X.sequence(V);
@@ -77,7 +77,7 @@ test('kaynak modeli: trafo uk / Pk, kademe, şebeke S"kQ, jeneratör ideal', () 
 
 test('elle hesap 1: dengeli 3F sabit empedans yük — V = E·ZY/(ZY + Zk) (kapalı biçim)', () => {
   const Zk = C(0.05, 0.02);
-  const P = 50, Q = 30; // kW, kVAr (400 V'ta)
+  const P = 50, Q = 30; // kW, kvar (400 V'ta)
   const net = { nodes: [{ id: 'S', Un: 400 }, { id: 'A', Un: 400 }], sources: [src()], branches: [{ id: 'k', a: 'S', b: 'A', Z: Zk }],
     loads: [{ id: 'y', node: 'A', conn: '3F', P, Q, model: 'Z', Unom: 400 }] };
   const R = solveLoadFlow(net);

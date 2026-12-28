@@ -9,7 +9,7 @@ import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
 import { tess, I, dimGeometry, fullTessPass, textWidth } from './geometry.js';
 import { primsToEntities } from './modify.js';
-import { staticBlockFor } from './symbols.js';
+import { staticBlockFor, allStateRefs } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
@@ -20,7 +20,7 @@ import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { pathVertices } from './hatchgeom.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
-import { layerColorPairs, layerTrPairs, TR_APP, layerDescPairs, DESC_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
+import { layerColorPairs, layerTrPairs, TR_APP, layerDescPairs, DESC_APP, entityTrCode, blockProps, blockXdataPairs, dynStateItems, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { styleFromDim, dimStylePairs } from './dimstyle.js';
@@ -200,6 +200,7 @@ function writeDxf(doc, opts) {
       if (/^\*|\|/.test(n) || !b || b._xdep || b._xref?.parents?.length || b._derived || b._countTable || names.has(n.toUpperCase()) || dynUsed.has(n)) continue;
       names.add(n.toUpperCase()); visit([dyn({ type: 'INSERT', name: n })]);
     } }
+  for (const n of dynUsed) visit(allStateRefs(doc, n).map(dyn)); // kullanılmayan durumlar da (küme gezilirken büyüyebilir)
   for (const [n, d] of doc.ltypes) if (Array.isArray(d?.pattern) && !d._xdep && !/\|/.test(n) && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n) && String(d.pattern) !== String(DEFAULT_LTYPES[n])) usedLt.add(n); // yüklenmiş ama kullanılmayan çizgi tipi
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
@@ -254,7 +255,8 @@ function writeDxf(doc, opts) {
   const brRecs = used.map((name) => {
     const h = H(); brHandles.set(name, h); x2Note(doc, HP, 'bh', name, h);
     // blok birimi, parçalanamazlık, eşit ölçek: AC1018'de 70/280/281 grupları yok (R2007'de geldi) → AutoCAD'in kendi XDATA'sı
-    const xd = blockXdataPairs(blockProps(doc.blocks.get(name)));
+    const xd = blockXdataPairs(blockProps(doc.blocks.get(name))), ds = dynStateItems(doc.blocks.get(name), enc);
+    if (ds.length) { if (!xd.some((p) => p[0] === 1001 && p[1] === 'VOLTCAD')) xd.push([1001, 'VOLTCAD']); xd.push(...ds); } // dinamik bloğun durum bloğu
     if (xd.some((p) => p[0] === 1001 && p[1] === 'VOLTCAD')) vcApp = true;
     return [[0, 'BLOCK_RECORD'], [5, h], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, enc(name)], [340, '0'], ...xd];
   });

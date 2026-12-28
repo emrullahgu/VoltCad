@@ -193,7 +193,7 @@ test('Farklı kaydet: yalnız yazılabilen biçimler; varsayılan yapma SAVEFORM
 test('kaydedilmemiş değişiklik sorusu: Kaydet / Kaydetme / Vazgeç; kaydetme iptal edilirse çizim açık kalır', async () => {
   const run = async (o, extra) => { const A = mk({ fileName: 'Yeni çizim.dxf', ...o }); A.draw(); return [await A.saver.confirmUnsaved(extra), A]; };
   assert.equal((await run({ answers: ['Vazgeç'] }))[0], false);
-  const [ok, A] = await run({ answers: ['Kaydetme'] }); assert.equal(ok, true); assert.equal(A.saves.length, 0);
+  const [ok, A] = await run({ answers: ['Hayır, kaydetme'] }); assert.equal(ok, true); assert.equal(A.saves.length, 0);
   assert.equal((await run({ answers: ['Kaydet'] }))[0], true);
   assert.equal((await run({ answers: ['Kaydet'], dialogPath: () => null }))[0], false);
   // aynı dosya yeniden açılıyor (diskte değişti): üzerine yazma sunulmaz
@@ -254,7 +254,7 @@ test('DBMOD salt okunur ve belgeyi izler; komut adları ve inceleme sınıfları
 });
 
 test('NEW: kaydedilmemiş değişiklikte üç seçenek; Vazgeç yeni çizim açmaz', async () => {
-  const A = withEditor({ fileName: 'Yeni çizim.dxf', answers: ['Vazgeç', 'Kaydetme'] }); A.draw();
+  const A = withEditor({ fileName: 'Yeni çizim.dxf', answers: ['Vazgeç', 'Hayır, kaydetme'] }); A.draw();
   A.ed.run('NEW'); await new Promise((k) => setTimeout(k, 10)); assert.deepEqual(A.opened, []);
   A.ed.run('NEW'); await new Promise((k) => setTimeout(k, 10)); assert.deepEqual(A.opened, ['new']);
 });
@@ -393,4 +393,13 @@ test('-SAVEAS seçenekleri: DXF yıllarının yanında DWG R2000 adıyla ayrıl�
   assert.equal(kws.find((k) => k.id === 'dwg2000').key, 'DWG2000'); assert.deepEqual(keywordConflicts(kws), []);
   for (const s of ['2000', 'DWG', 'dwg2000', 'R2000', '_DWG2000']) assert.equal(matchKeyword(s, kws)?.id, 'dwg2000', s);
   for (const [s, id] of [['2018', 'dxf2018'], ['DXF', 'dxf2004'], ['DXF2010', 'dxf2010'], ['R12', 'dxfr12'], ['V', 'vcad'], ['Özgün', 'dwgsrc']]) assert.equal(matchKeyword(s, kws)?.id, id, s);
+});
+
+test('şablon kaydı: biçimin taşıyamadığı proje verisi yazılmadan önce sorulur (vazgeç, .vcad ya da yine de)', async () => {
+  const kur = (answers) => { const A = mk({ fileName: 'k.vcad', answers }); A.doc.vcCrossref = undefined; A.doc.addEntities('x', [{ type: 'ACAD_PROXY_ENTITY', layer: '0' }, LINE()]); return A; };
+  const yaz = async (A, f = 'dxfr12') => { let got = null; const ok = await A.saver.exportCopy(f, { name: 's.dxf', empty: true, done: (r, m) => { got = { ...r, id: m.id }; } }); return { ok, got }; };
+  const V = kur([null]); assert.deepEqual(await yaz(V), { ok: false, got: null }); assert.equal(V.saves.length, 0); assert.match(V.dialogs[0], /ACAD_PROXY_ENTITY/);
+  const P = kur(['.vcad olarak kaydet']); assert.equal((await yaz(P)).got.id, 'vcad'); assert.equal(P.saves[0].defaultName, 's.vcad');
+  const G = kur(['DXF R12 olarak kaydet']); assert.equal((await yaz(G)).got.id, 'dxfr12');
+  const K = mk({ fileName: 'k.vcad' }); K.draw(1); await yaz(K, 'dxf2004'); assert.equal(K.dialogs.length, 0, K.dialogs[0]); assert.equal(K.saves.length, 1, 'kayıp yoksa sorulmaz');
 });

@@ -3,6 +3,7 @@
 // kesilince birleştirilir. Yalnız araç açan komutlar izlenir: panel açan komuttan sonraki bağımsız tutamaç / özellik
 // düzenlemeleri birleşmez. Editor kancaları: run() → beginCommandUndo, finishTool()/cancel() → endCommandUndo.
 import { mergeSince, holdSteps, releaseSteps } from './undomem.js';
+import { registry as EXT } from './ext-api.js';
 import * as SEL from './selection.js';
 import * as SO from './selectobj.js';
 import { softRequest } from './render/surface.js';
@@ -19,6 +20,7 @@ export function endCommandUndo(ed) {
   const u = ed._cmdUndo;
   if (!u) return;
   ed._cmdUndo = null;
+  if (u.doc.undoStack === u.stack) EXT.sideState?.settle(u.doc); // komutun açtığı katman, değiştirdiği değişken: aynı adım
   mergeSince(u.doc, u.stack, u.top);
   releaseSteps(u.doc);
 }

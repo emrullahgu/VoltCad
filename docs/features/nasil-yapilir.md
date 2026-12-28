@@ -1,6 +1,13 @@
 # Nasıl yapılır?
 
-Günlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". Bu dosya `src/help/howto.js` listesinden üretilir (`node tools/build-help-index.mjs`); elle düzenlemeyin.
+Günlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". <!-- geliştirici -->Bu dosya `src/help/howto.js` listesinden üretilir (`node tools/build-help-index.mjs`); elle düzenlemeyin.<!-- /geliştirici -->
+
+## Çizgi, dikdörtgen ve duvar çiz
+
+1. LINE yazın ya da "Çizgi" düğmesine basın ve ilk noktayı tıklayın. İmleci gideceği yöne götürüp uzunluğu yazın, Enter'a basın.
+2. Bitirmek için yeniden Enter'a basın. F8 çizgiyi yatay ve düşeyde tutar. Dikdörtgen için RECTANG yazıp iki köşe gösterin.
+
+Komutlar: `LINE`, `RECTANG`
 
 ## Sembolleri devreye bağla
 
@@ -27,7 +34,7 @@ Komutlar: `PANO`
 ## Gerilim düşümü ve kablo kesiti
 
 1. Kablo güzergâhını (çizgi ya da polyline) seçin ve GERILIMDUSUMU yazın.
-2. "Seçimden al" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.
+2. "Seçimden al" uzunluğu doldurur; güzergâh payı hesapta bu uzunluğa eklenir. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.
 
 Komutlar: `GERILIMDUSUMU`
 
@@ -90,6 +97,6 @@ Komutlar: `LAYISO`, `LAYUNISO`
 ## Kaydedilmemiş çizimi kurtar
 
 1. DRAWINGRECOVERY yazın; otomatik kayıtlar listelenir.
-2. Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: uzantısını özgün uzantıya çevirip açın.
+2. Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: KURTAR komutuyla açın.
 
 Komutlar: `DRAWINGRECOVERY`

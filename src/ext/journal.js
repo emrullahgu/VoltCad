@@ -9,14 +9,15 @@
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
 import { CAD_SANS } from '../fontstack.js';
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerCommitHook,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerCommitHook, registerNativeHook,
   registry, setSysvar, getHost, onActiveDoc,
 } from '../ext-api.js';
 import { applyOps, makeVarAdapter, describe } from '../ops.js';
 import { Journal, entryText, exportJournal } from '../journal.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { formatBytes as formatBytesTr } from '../undomem.js';
-import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, diffToOps, diffSets, outOfScope, defaultVersionName, checkVersionName } from '../versions.js';
+import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, setApproval, versionStamp, diffToOps, diffSets, defaultVersionName, checkVersionName, guardApprovedName } from '../versions.js';
+import { planRest } from '../versionrest.js';
 import { CadDocument } from '../document.js';
 import { t, tn, tc, numLocale } from '../i18n.js';
 import { parseStyles } from '../textltype.js';
@@ -24,7 +25,7 @@ import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
 import { forView } from '../infline.js'; // XLINE / RAY
 import { peekModelView } from '../layout/spaceview.js';
-import { vcadCurrent } from '../props/current.js';
+import { vcadCurrent, layerNamed } from '../props/current.js';
 
 // ---------------- Tercihler (tarayıcıda) ----------------
 const PREF = { user: 'voltcad.user', on: 'voltcad.journal' };
@@ -86,6 +87,7 @@ function spaceOf(doc) {
 }
 
 registerCommitHook(({ doc, kind, op }) => {
+  if (mdoc()?.vcVersion) refreshPalette(); // "kaydedilmemiş değişiklik" notu günlük kapalıyken de güncel kalır
   if (!journal.enabled || !H()) return;
   const space = spaceOf(doc);
   if (!space) return;
@@ -97,6 +99,23 @@ registerCommitHook(({ doc, kind, op }) => {
   });
 });
 
+// ---------------- Açılan .vcad'in sürüm bilgisi ----------------
+let stamped = null; // yükleme kancasının bilgisini yeni yazdığı belge: DWG / DXF açılınca önceki dosyanın bilgisi kalmaz
+registerNativeHook({
+  key: 'version',
+  save: (doc) => (doc.vcVersion ? { ...doc.vcVersion, derived: true } : undefined), // yeniden kaydedilen dosya artık onaylanan sürümün kendisi sayılmaz
+  load: (doc, data) => { stamped = doc; doc.vcVersion = typeof data?.name === 'string' && data.name ? data : null; },
+});
+/** Çizim dosyasına yazıldı (src/tabs/manager.js saved): açık çizim de artık sürümün kendisi değil, ondan türetilmiştir */
+registry.fileSaved = (doc) => { if (doc?.vcVersion) doc.vcVersion = { ...doc.vcVersion, derived: true }; refreshPalette(); };
+/** Dosyanın hangi sürümden geldiği (yoksa '') */
+export function fileVersionText(v) {
+  if (!v) return '';
+  const day = (x) => new Date(x).toLocaleDateString(numLocale()), p = { name: v.name, date: day(v.t), by: v.approved?.by || '', when: v.approved ? day(v.approved.t) : '' };
+  if (v.derived) return v.approved ? t('Bu dosya onaylı "{name}" sürümünden türetildi ve sonradan yeniden kaydedildi: içeriği onaylanan hâlden farklı olabilir (onay: {by}, {when}).', p) : t('Bu dosya "{name}" sürümünden ({date}) türetildi ve sonradan yeniden kaydedildi.', p);
+  return v.approved ? t('Bu dosya onaylı sürüm: "{name}" (onay: {by}, {when}). Yeniden kaydedilirse onaylı sürümden türetilmiş sayılır.', p) : t('Bu dosya "{name}" sürümünün kopyası ({date}).', p);
+}
+
 // ---------------- Sürüm işlemleri ----------------
 function snapshotNative() {
   const h = H(), d = mdoc();
@@ -107,7 +126,8 @@ async function saveNamed(name, desc = '') {
   const d = mdoc();
   if (!d) throw new Error(t('Çizim yok'));
   const store = await resolveStore();
-  const nm = name && String(name).trim() ? checkVersionName(name) : defaultVersionName(await listVersions(store, docKey()));
+  const all = await listVersionsFor(store, docKey(), docName()), nm = name && String(name).trim() ? checkVersionName(name) : defaultVersionName(all);
+  guardApprovedName(all, nm);
   const m = await saveVersion(store, snapshotNative(), { name: nm, desc, user: journal.user, fileName: docName(), docKey: docKey(), journalSeq: journal.seq });
   journal.add({ kind: 'version', label: `${m.name} kaydedildi`, cmd: 'SURUM', docKey: m.docKey, docName: docName() });
   refreshPalette();
@@ -120,6 +140,22 @@ async function findVersion(nameOrId) {
   return list.find((m) => m.id === q) || list.find((m) => m.name === q) || list.find((m) => m.name.toLocaleLowerCase('tr') === q.toLocaleLowerCase('tr')) || null;
 }
 
+/** Düzenleyicide duran, .vcad'e yazılan ayarlar (snapshotNative): geri yükleme bunları da geri getirir (src/versionrest.js live) */
+function liveOf(h, d) {
+  const ed = h.editor;
+  if (!ed) return [];
+  const current = (v) => {
+    const n = layerNamed(d, v?.layer);
+    if (n && !d.layers.get(n).frozen) ed.currentLayer = n;
+    ed.currentColor = v?.color ?? 256;
+    if (ed.app) ed.app.textHeight = v?.textSize > 0 ? v.textSize : null;
+    h.renderLayers?.();
+  };
+  const ucs = (v) => { if (ed.app?.inLayout) ed.ucsOf?.set(d, v); else ed.setUcs?.(v); };
+  return [{ key: 'current', label: t('geçerli katman, renk ve yazı yüksekliği'), now: vcadCurrent(ed), put: current },
+    ...(ed.modelUcs ? [{ key: 'ucs', label: 'UCS', now: ed.modelUcs(), put: ucs }] : [])];
+}
+
 /** Sürümü YENİ BİR DEĞİŞİKLİK olarak geri yükler (tek geri alma adımı) */
 async function restoreVersion(meta, { ask = true } = {}) {
   const h = H(), d = mdoc();
@@ -130,21 +166,31 @@ async function restoreVersion(meta, { ask = true } = {}) {
     } else if (ask && !(await h.confirm(t('Başka çizimin sürümü'), t('"{name}" başka bir çizime ({fileName}) ait. Yine de bu çizime uygulansın mı? UID\'ler eşleşmeyeceği için çizim büyük ölçüde değişir.', { name: meta.name, fileName: meta.fileName || t('adsız') }), t('Uygula')))) return false;
   }
   const native = await loadVersion(await resolveStore(), meta.id);
+  registry.sideState?.settle(d); // henüz adımı olmayan katman / ayar / pano değişikliği kendi adımında kalır
   const { ops, stats } = diffToOps(d, native);
-  const scope = outOfScope(d, native);
+  const rest = planRest(d, native, { live: liveOf(h, d), project: h.project?.() ?? null, setProject: (p) => { if (h.setProject) h.setProject(p); else h.saveProject?.(); registry.projectRestored?.(); } });
+  const noteOf = (l) => (l.length ? t(' Geri yüklenmeyen bölümler: {scope}.', { scope: l.join(', ') }) : ''), note = noteOf(rest.left);
   const sum = t('+{add} eklenecek, ~{mod} değişecek, −{del} silinecek{layers}{blocks}{vars}', { add: stats.add, mod: stats.mod, del: stats.del, layers: stats.layers ? tn(', {n} katman', stats.layers) : '', blocks: stats.blocks ? tn(', {n} blok', stats.blocks) : '', vars: stats.vars ? tn(', {n} değişken', stats.vars) : '' });
-  if (ask && !(await h.confirm(t('Sürümü geri yükle'), t('"{name}" ({date}) geri yüklenecek: {sum}. Bu bir değişiklik olarak yapılır; U / Ctrl+Z ile geri alınabilir.{note}', { name: meta.name, date: new Date(meta.t).toLocaleString(numLocale()), sum, note: scope.length ? t(' Not: {scope} geri yüklenmez.', { scope: scope.join(', ') }) : '' }), t('Geri yükle')))) return false;
-  const r = applyOps(d, ops, { label: t('Sürüme dön: {name}', { name: meta.name }), cmd: 'GECMIS', vars: makeVarAdapter(d, registry.sysvars, setSysvar), currentLayer: h.editor?.currentLayer });
+  const also = rest.parts.length ? t(' Çizimle birlikte sürümdeki hâline dönecek bölümler: {parts}. Bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır.', { parts: rest.parts.join(', ') }) : '';
+  if (ask && !(await h.confirm(t('Sürümü geri yükle'), t('"{name}" ({date}) geri yüklenecek: {sum}.{also} Hepsi tek değişikliktir; U / Ctrl+Z ile geri alınabilir.{note}', { name: meta.name, date: new Date(meta.t).toLocaleString(numLocale()), sum, also, note }), t('Geri yükle')))) return false;
+  const label = t('Sürüme dön: {name}', { name: meta.name });
+  const r = applyOps(d, ops, { label, cmd: 'GECMIS', vars: makeVarAdapter(d, registry.sysvars, setSysvar), currentLayer: h.editor?.currentLayer });
   if (!r.ok) { msg(t('Geri yüklenemedi: {errors}', { errors: r.errors.slice(0, 3).map((e) => e.message).join(' · ') }), true); return false; }
+  const bad = rest.commit(r.noop ? null : d.undoStack.at(-1), label);
+  registry.sideState?.accept(d);
   h.editor?.sel?.clear?.(); h.editor?.selectionChanged?.();
   h.renderLayers?.(); h.renderer?.request?.();
   clearPreview();
-  msg(r.noop ? t('"{name}": çizim zaten bu sürümle aynı', { name: meta.name }) : t('"{name}" geri yüklendi ({summary}) — geri almak için U', { name: meta.name, summary: describe(r.summary) }));
+  const tail = noteOf([...rest.left, ...bad]);
+  // geri gelmeyen bölümler işlemden sonra da söylenir (-SURUM onay sormaz)
+  msg((r.noop && !rest.parts.length ? t('"{name}": çizim zaten bu sürümle aynı', { name: meta.name }) : t('"{name}" geri yüklendi ({summary}) — geri almak için U', { name: meta.name, summary: [r.noop ? '' : describe(r.summary), ...rest.parts.filter((p) => !bad.includes(p))].filter(Boolean).join(', ') }))
+    + (tail && `.${tail}${t(' O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.')}`), bad.length > 0);
   return true;
 }
 
 async function exportVersion(meta) {
   const native = await loadVersion(await resolveStore(), meta.id);
+  native.docExt = { ...native.docExt, version: versionStamp(meta) };
   const pack = encodeVcad(native);
   const base = (meta.fileName || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '');
   const safe = meta.name.replace(/[<>\\/":;?*|=,`]/g, '_');
@@ -248,7 +294,8 @@ async function renderPalette(el) {
   const store = await resolveStore();
   let versions = [];
   try { versions = await (showAll ? listVersions(store, null) : listVersionsFor(store, key, docName())); } catch (err) { msg(t('Sürümler okunamadı: {message}', { message: err.message }), true); }
-  const nameIn = h('input', { placeholder: defaultVersionName(versions.filter((m) => m.docKey === key)), style: 'flex:1;min-width:0' });
+  const ofFile = (k, file) => versions.filter((x) => x.docKey === k || sameFileOtherKey(x, k, file)); // çizimin sürümleri (bütün çizimler listelenirken de)
+  const nameIn = h('input', { placeholder: defaultVersionName(ofFile(key, docName())), style: 'flex:1;min-width:0' });
   const save = async () => { try { const m = await saveNamed(nameIn.value); msg(t('Sürüm kaydedildi: {name} ({bytes})', { name: m.name, bytes: formatBytesTr(m.bytes) })); } catch (err) { msg(err.message, true); } };
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
   const allChk = h('input', { type: 'checkbox', checked: showAll, onchange: () => { showAll = allChk.checked; renderPalette(el); } });
@@ -261,18 +308,29 @@ async function renderPalette(el) {
       h('div', { style: 'display:flex;justify-content:space-between;gap:6px' }, h('b', {}, m.name), h('span', { class: 'muted', style: 'font-size:11px' }, fmtT(m.t))),
       h('div', { class: 'muted', style: 'font-size:11px' }, t('{user} · {objects} · {layers} · {bytes}{enc}{other}', { user: m.user || '—', objects: tn('{n} nesne', m.count), layers: tn('{n} katman', m.layers), bytes: formatBytesTr(m.bytes), enc: m.enc === 'gzip' ? ' (gzip)' : '', other: other ? ` · ${m.fileName || t('başka çizim')}` : '' })),
       m.desc ? h('div', { style: 'font-size:12px;margin-top:2px' }, m.desc) : null,
+      m.approved ? h('div', { style: 'font-size:12px;margin-top:2px;color:var(--ok)' }, t('Onaylı: {by}, {when} — silinemez, adı değiştirilemez', { by: m.approved.by, when: fmtT(m.approved.t) })) : null,
       h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px' },
         isPrev ? act(t('Önizlemeyi kapat'), t('Kaplamayı kaldır'), () => clearPreview(), 'btn small primary')
           : act(t('Önizle'), t('Farkları çizim üzerinde göster (salt okunur)'), () => startPreview(m, false)),
         isPrev ? act(preview.all ? t('Yalnız farklar') : t('Tümünü göster'), t('Kaplamada sürümün tamamını / yalnız farkları göster'), () => { preview.all = !preview.all; H().renderer.request(); renderPalette(el); }) : null,
         act(t('Geri yükle'), t('Bu sürüme dön (yeni bir değişiklik olarak; U ile geri alınır)'), () => restoreVersion(m)),
         act('.vcad', t('Sürümü ayrı proje dosyası olarak kaydet (ayrı görünümde açmak için)'), () => exportVersion(m)),
-        act(t('Ad'), t('Yeniden adlandır / açıklama'), async () => {
-          const r = await askVersionName(t('Sürümü yeniden adlandır'), m.name, m.desc);
+        m.approved ? act(t('Onayı kaldır'), t('Korumayı açar: sürüm silinebilir ve yeniden adlandırılabilir'), async () => {
+          if (!(await H().confirm(t('Onayı kaldır'), t('"{name}" sürümünün onayı (onaylayan: {by}) kaldırılsın mı? Onay bilgisi silinir; sürüm bundan sonra silinebilir ve yeniden adlandırılabilir.', { name: m.name, by: m.approved.by }), t('Onayı kaldır')))) return;
+          await setApproval(store, m.id, null);
+          journal.add({ kind: 'version', label: `${m.name}: onay kaldırıldı (${m.approved.by})`, cmd: 'GECMIS', docKey: m.docKey, docName: docName() }); renderPalette(el);
+        }) : act(t('Sürümü onayla'), t('Sürümü onaylı yapar: silinemez, adı değiştirilemez'), async () => {
+          const by = await askApprover(m.name);
+          if (!by) return;
+          await setApproval(store, m.id, by);
+          journal.add({ kind: 'version', label: `${m.name}: onaylandı (${by})`, cmd: 'GECMIS', docKey: m.docKey, docName: docName() }); renderPalette(el);
+        }),
+        m.approved ? null : act(t('Ad'), t('Yeniden adlandır / açıklama'), async () => {
+          const r = await askVersionName(t('Sürümü yeniden adlandır'), m.name, m.desc, (nm) => guardApprovedName(ofFile(m.docKey, m.fileName), nm, m.id));
           if (!r) return;
           await renameVersion(store, m.id, r.name, r.desc); renderPalette(el);
         }),
-        act(t('Sil'), t('Sürümü kalıcı olarak sil'), async () => {
+        m.approved ? null : act(t('Sil'), t('Sürümü kalıcı olarak sil'), async () => {
           if (!(await H().confirm(t('Sürümü sil'), t('"{name}" ({t}) kalıcı olarak silinsin mi? Bu işlem geri alınamaz.', { name: m.name, t: fmtT(m.t) }), t('Sil')))) return;
           if (preview?.meta.id === m.id) clearPreview();
           await deleteVersion(store, m.id); renderPalette(el);
@@ -300,6 +358,7 @@ async function renderPalette(el) {
   const jBtn = (label, title, fn) => h('button', { class: 'btn small', type: 'button', title, onclick: async () => { try { await fn(); } catch (err) { msg(err.message, true); } } }, label);
   el.replaceChildren(...[
     h('div', { class: 'section-title' }, t('Adlandırılmış sürümler')),
+    mdoc()?.vcVersion ? h('p', { style: 'font-size:12px' }, fileVersionText(mdoc().vcVersion), mdoc().dirty ? ` ${t('Kaydedilmemiş değişiklikler var')}.` : '') : null,
     volatile ? h('p', { class: 'muted', style: 'font-size:12px' }, t('Tarayıcı depolaması kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.')) : null,
     h('div', { class: 'row', style: 'display:flex;gap:6px' }, nameIn, h('button', { class: 'btn small primary', type: 'button', onclick: save, title: 'SURUM' }, t('Sürüm kaydet'))),
     h('label', { class: 'chk', style: 'margin:6px 0' }, allChk, t('Tüm çizimlerin sürümleri')),
@@ -325,12 +384,25 @@ async function renderPalette(el) {
   ].filter((x) => x != null && x !== false)); // yerel replaceChildren null değerleri "null" metni yapar
 }
 
-function askVersionName(title, name = '', desc = '') {
+function askApprover(name) {
+  const h = H().h;
+  return H().openDlg((f, resolve, close) => {
+    const by = h('input', { autofocus: true, value: journal.user });
+    const ok = () => { if (!by.value.trim()) { H().toast(t('Onaylayanın adı boş olamaz'), true); return; } resolve(by.value.trim()); close(); };
+    by.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    f.append(h('h2', {}, t('Sürümü onayla: {name}', { name })), h('label', {}, t('Onaylayan'), by),
+      h('p', { class: 'muted' }, t('Onaylı sürüm silinemez ve adı değiştirilemez; gerekirse önce "Onayı kaldır" denir. Dışa aktarılan .vcad adı ve onayı taşır.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Sürümü onayla'))));
+  });
+}
+
+/** guard(ad): uygun olmayan adda hata verir; pencere açık kalır */
+function askVersionName(title, name = '', desc = '', guard = null) {
   const h = H().h;
   return H().openDlg((f, resolve, close) => {
     const n = h('input', { autofocus: true, value: name });
     const d = h('textarea', { rows: 2, placeholder: t('Açıklama (isteğe bağlı)') }); d.value = desc || '';
-    const ok = () => { try { resolve({ name: checkVersionName(n.value || name), desc: d.value.trim() }); close(); } catch (err) { H().toast(err.message, true); } };
+    const ok = () => { try { const nm = checkVersionName(n.value || name); guard?.(nm); resolve({ name: nm, desc: d.value.trim() }); close(); } catch (err) { H().toast(err.message, true); } };
     n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, title), h('label', {}, t('Ad'), n), h('label', {}, t('Açıklama'), d),
       h('p', { class: 'muted' }, t('Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (tarayıcı/uygulama deposunda) saklanır.')),
@@ -350,8 +422,8 @@ registerTab({ key: 'gecmis', label: t('Geçmiş'), render: (el) => { renderPalet
 registerCommand(['SURUM', 'SÜRÜM', 'SNAPSHOT', 'VERSIONSAVE'], 'surum');
 registerAction('surum', async () => {
   if (!mdoc()) return;
-  const list = await listVersions(await resolveStore(), docKey()).catch(() => []);
-  const r = await askVersionName(t('Adlandırılmış sürüm kaydet'), defaultVersionName(list));
+  const list = await listVersions(await resolveStore(), docKey()).catch(() => []), all = await listVersionsFor(await resolveStore(), docKey(), docName()).catch(() => list);
+  const r = await askVersionName(t('Adlandırılmış sürüm kaydet'), defaultVersionName(all), '', (nm) => guardApprovedName(all, nm));
   if (!r) return;
   try { const m = await saveNamed(r.name, r.desc); msg(tn('Sürüm kaydedildi: {name} — {n} nesne, {bytes}{note}', m.count, { name: m.name, bytes: formatBytesTr(m.bytes), note: volatile ? t(' (yalnız bu oturum)') : '' })); } catch (err) { msg(t('Sürüm kaydedilemedi: {message}', { message: err.message }), true); }
 });
@@ -383,6 +455,8 @@ registerInit((h) => {
       if (k !== 'load') return;
       clearPreview(); histFull = null; openEntry = null;
       if (info?.switch) return; // Ü5.9: sekme değişti, dosya açılmadı
+      if (stamped !== d) d.vcVersion = null; else if (d.vcVersion) msg(fileVersionText(d.vcVersion));
+      stamped = null;
       journal.add({ kind: 'load', label: d.name || '', cmd: 'OPEN', docKey: docKey(), docName: d.name || '', counts: { add: 0, mod: 0, del: 0, other: 0 } });
     }, h);
   };

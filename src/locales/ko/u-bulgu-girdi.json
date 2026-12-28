@@ -1,0 +1,10 @@
+{
+  "{alan}: değer girilmedi": "{alan}: 값이 입력되지 않았습니다",
+  "{alan}: {alt} … {ust} aralığında olmalı (girilen \"{v}\")": "{alan}: {alt} … {ust} 범위여야 합니다(입력값: \"{v}\")",
+  "{alan}: \"{v}\" kabul edilmedi (sayı değil ya da alanın sınırları dışında). Eski değer korundu.": "{alan}: \"{v}\" 값이 허용되지 않았습니다(숫자가 아니거나 필드 한계를 벗어남). 이전 값을 유지했습니다.",
+  "{ileti} — {v} ile hesaplandı": "{ileti} — {v}(으)로 계산됨",
+  "Kullanılan MPPT": "사용 MPPT",
+  "Yatırım birim maliyeti": "단위 투자비",
+  "Girilen değer olanaksız: bara hesaplanmadı": "입력한 값이 불가능합니다: 모선이 계산되지 않았습니다",
+  "ARKPARLAMA penceresinde alanın değerini ve birimini düzeltin": "ARKPARLAMA 창에서 필드의 값과 단위를 수정하십시오"
+}

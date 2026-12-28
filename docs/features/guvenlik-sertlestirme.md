@@ -3,6 +3,8 @@
 Ürünleşme planı (`docs/arastirma/2026-12-21-urunlesme-plani.md`) §6.1 bulgularının Ü0'dan ([security](security.md))
 sonra kalan kısmı. Ayrıştırıcı fuzzing: [security](security.md).
 
+<!-- geliştirici -->
+
 | Bulgu | Durum | Ne yapıldı | Kod |
 |---|---|---|---|
 | Y-4 fuse | Tamam | Electron fuse'ları paketlemede yakılır, paket denetiminde okunur | `package.json` `build.electronFuses`, `tools/build-electron.mjs --verify-fuses` |
@@ -14,6 +16,10 @@ sonra kalan kısmı. Ayrıştırıcı fuzzing: [security](security.md).
 | O-6 CI | Tamam | En az yetki, SHA ile sabit action'lar, `npm ci --ignore-scripts`, sürümü sabit `pip`, audit kapısı, Dependabot | `.github/workflows/*.yml`, `.github/dependabot.yml` |
 | D-4 zip `hasOwn` | Tamam | Arşiv girdileri prototipsiz sözlük; `__proto__` adlı girdi atlanır | `src/zipsafe.js` |
 | Açık bildirme | Tamam | `SECURITY.md`, `/.well-known/security.txt` (RFC 9116) | kök dizin, `public/.well-known/` |
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Electron fuse'ları
 
@@ -38,6 +44,10 @@ paketlerinde çalışır.
 Geliştirme ortamında (`npm run electron`) fuse yoktur. Yalnız paketlenmiş uygulama etkilenir. Paketlenmiş uygulamada
 `--inspect` ile hata ayıklama yapılamaz.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Prototip kirliliği (O-1)
 
 Pano adı kullanıcının yazdığı metindir. `"__proto__"` ya da `"constructor"` adlı bir pano düz nesnede
@@ -49,9 +59,11 @@ Pano adı kullanıcının yazdığı metindir. `"__proto__"` ya da `"constructor
   bu anahtarı içeremiyorsa dosya yerel ayrıştırıcıyla, ek maliyet olmadan okunur (`mayHoldProtoKey`).
 * `.vcad` biçimi değişmedi: prototipsiz sözlük düz nesne gibi yazılır.
 
+<!-- /geliştirici -->
+
 ## Hizmet dışı bırakma (O-2)
 
-2B çizim, ayrıştırma işçisi, PARÇALA ve dosya yazımı tek bütçe düzenini kullanır (`src/geometry.js`, `TESS_LIMITS`):
+2B çizim, dosya okuma, PARÇALA ve dosya yazımı tek bütçe düzenini kullanır (`src/geometry.js`, `TESS_LIMITS`):
 
 | Sınır | Değer | Kapsam |
 |---|---|---|
@@ -85,6 +97,8 @@ Kötü niyetli blok silindikten sonra çizim yeniden kurulunca (`REGEN`) kalan b
 
 * Dosya açılmadan önce boyut ve bellek uyarısı [mobil](mobil.md) biriminde zaten vardı.
 
+<!-- geliştirici -->
+
 ## CI sertleştirme (O-6)
 
 * İş akışı geneli `contents: read`. Yazma yetkisi yalnız gereken işte: sürüm yayımlama (`contents: write`,
@@ -97,18 +111,20 @@ Kötü niyetli blok silindikten sonra çizim yeniden kurulunca (`REGEN`) kalan b
 * `npm audit --omit=dev --audit-level=high`: dağıtılan bağımlılıklardaki yüksek ve kritik açık CI'ı durdurur.
   Derleme zinciri yalnız raporlanır.
 
+<!-- /geliştirici -->
+
 ## Kötü niyetli dosya
 
 Çizim, proje ya da fotometri dosyası güvenilmeyen girdidir.
 
 | Yol | Önlem |
 |---|---|
-| `.vcad` içindeki renk, ad ve metin → dışa aktarılan SVG (tarayıcıda açılınca betik çalıştırabilir), TCC grafiği (panelde `innerHTML`) | `exportSvg` ve `tccSvg` her değeri kaçışlar; XML'de geçersiz denetim karakterleri boşluk olur |
-| `.vcad` JSON'undaki base64 + deflate alanlar, DXF tablo XDATA'sı, PNG veri akışı: 1 MB → 1 GB | `src/inflatesafe.js`: ağ 512 MB, hesap alanı bildirilen ızgara kadar, fotometri ve tablo 64 MB, armatür 32 MB, PNG görüntünün kendi boyutu; sınırda açma kesilir |
+| `.vcad` içindeki renk, ad ve metin → dışa aktarılan SVG (tarayıcıda açılınca betik çalıştırabilir), TCC grafiği | Her değer kaçışlanarak yazılır; XML'de geçersiz denetim karakterleri boşluk olur |
+| `.vcad` JSON'undaki base64 + deflate alanlar, DXF tablo XDATA'sı, PNG veri akışı: 1 MB → 1 GB | <!-- geliştirici -->`src/inflatesafe.js`: <!-- /geliştirici -->ağ 512 MB, hesap alanı bildirilen ızgara kadar, fotometri ve tablo 64 MB, armatür 32 MB, PNG görüntünün kendi boyutu; sınırda açma kesilir |
 | Sürüm geçmişi, şifreli bulut zarfı, elle seçilen OCCT paketi (gzip) | 1536 MB (en büyük proje JSON'u ile aynı), OCCT 256 MB |
 | Aynı `media/` girdisine farklı MIME ile binlerce başvuru | Girdi bir kez base64'e çevrilir |
-| `= + - @` ile başlayan metin → CSV (Excel'de formül) | `src/csvout.js` `csvGuard`: bütün CSV yazıcıları ve TABLEEXPORT. Okuyucular öneki geri alır; özgün metin `'=…` ise ona da `'` eklenir (kayıpsız) |
-| Aynı metin → pano (TSV), ATTOUT metni, SCADA etiket CSV'si | `csvGuardData` (dar kural): yalnız `AD(`, `AD ("…"`, ağ işlevleri, DDE ve dış başvuru. `=A1+K1-F2`, `-M1 Pompa (yedek)` aynen kalır; `-` ya da `+` ile başlayan etikette (`-MCB(C16)`, `- DİKKAT! …`) yalnız ağ / komut işlevi, DDE ve gerçek dış başvuru aranır. Nedeni: AutoCAD / SCADA `'` işaretini silmez |
+| `= + - @` ile başlayan metin → CSV (Excel'de formül) | <!-- geliştirici -->`src/csvout.js` `csvGuard`: <!-- /geliştirici -->bütün CSV yazıcıları ve TABLEEXPORT. Okuyucular öneki geri alır; özgün metin `'=…` ise ona da `'` eklenir (kayıpsız) |
+| Aynı metin → kopyalama panosu (TSV), ATTOUT metni, SCADA etiket CSV'si | Dar kural: yalnız `AD(`, `AD ("…"`, ağ işlevleri, DDE ve dış başvuru. `=A1+K1-F2`, `-M1 Pompa (yedek)` aynen kalır; `-` ya da `+` ile başlayan etikette (`-MCB(C16)`, `- DİKKAT! …`) yalnız ağ / komut işlevi, DDE ve gerçek dış başvuru aranır. Nedeni: AutoCAD / SCADA `'` işaretini silmez |
 | CSV Excel'de açılıp XLSX kaydedilirse `'` hücrede metin olarak kalır | İçe aktarma (`diffTable`) öneki kaldırır; çizimdeki değer `'` ile başlıyorsa dokunmaz |
 | Form gönderimi, WebRTC, yazım denetimi sözlüğü (Google CDN), `app://baska/…` | CSP `form-action 'self'`; `disable_non_proxied_udp`; yazım denetimi kapalı; yalnız `app://local` |
 
@@ -116,11 +132,17 @@ Bilinen sınırlar: dar kural listede olmayan bir işlevin boşluklu, tırnaksı
 başınadır; çok sayıda büyük ağ taşıyan dosyanın toplamı sınırlanmaz. Electron ayarları sahte nesnelerle ve kaynak denetimiyle
 sınandı; paketli uygulamada ağ trafiği ölçülmedi. Koruma öneki Excel ve LibreOffice'te elle denenmedi.
 
+<!-- geliştirici -->
+
 ## Açık bildirme
 
 `SECURITY.md` bildirim yolunu (GitHub özel güvenlik bildirimi), süreleri ve kapsamı anlatır.
 `public/.well-known/security.txt` web sürümüyle yayımlanır. `Expires` alanı en geç bir yıl içinde yenilenmelidir
 (sınama denetler).
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Kalanlar
 
@@ -134,3 +156,5 @@ sınandı; paketli uygulamada ağ trafiği ölçülmedi. Koruma öneki Excel ve 
 
 D-1 (occt IPC şeması), D-2 (`save-file` güvenilmeyen yolda pencere) ve D-5 (Linux'ta anahtarlık yoksa anahtar diske
 yazılmaz) önceki birimlerde kapatılmıştı.
+
+<!-- /geliştirici -->

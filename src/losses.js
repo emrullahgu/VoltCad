@@ -20,6 +20,7 @@ import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { feederBuswayZ } from './sc60909.js';
 import { parseCableText } from './cabletext.js';
+import { alanDenetimi } from './karar.js';
 
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
@@ -256,7 +257,7 @@ function ambientOf(pn, row = null) {
  * @param {object} st kayıp durumu (fillDefaults)
  * @param {object} opts {source: {Sr, Pk, P0, Ur}, currentOf(kind, pn, row) → number | number[] | null,
  *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü),
- *   transformers: [{name, S: kVA, Sr, Pk, P0}] (yük akışından, proje trafosu dışındakiler)}
+ *   transformers: [{name, S: kVA, Sr, Pk, P0, backup}] (yük akışından, proje trafosu dışındakiler)}
  */
 export function networkLosses(list, resMap, st = {}, opts = {}) {
   fillDefaults(st);
@@ -272,6 +273,12 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   if (lf.mode === 'k') for (const [k, v] of [['LF', lf.LF], ['k', lf.k]]) {
     if (st[k] !== '' && st[k] != null && num(st[k]) !== v) warnings.push(t('Yük faktörü {k} = {girilen} 0…1 aralığında değil — {v} ile hesaplandı', { k, girilen: String(st[k]), v: fmtU(v, 2) }));
   }
+  const varsay = (alan, v) => { for (const m of alanDenetimi([alan])) warnings.push(t('{ileti} — {v} ile hesaplandı', { ileti: m, v })); };
+  if (lf.mode === 'k') for (const [k, v] of [['LF', lf.LF], ['k', lf.k]]) if (st[k] === '') varsay(['', k, 0, 1], fmtU(v, 2));
+  varsay([st.hours, t('Yıllık işletme süresi T [h]'), 0, 8784, { acik: true }], fmtU(lf.T, 0));
+  varsay([st.rdf, t('Devre yükleme katsayısı (RDF)'), 0, 1, { acik: true }], fmtU(rdf, 2));
+  if (!auto) varsay([st.theta, 'θ [°C]', -60, 250], fmtU(thetaFixed, 0));
+  varsay([st.price, t('Enerji birim fiyatı [/kWh]'), 0, 1e6, { bos: true }], fmtU(price, 3));
   if (st.mode === 'profile' && lf.mode !== 'profile') warnings.push(t('Yük profilinde geçerli satır yok — LF = {LF}, k = {k} ile hesaplandı', { LF: fmtU(lf.LF, 2), k: fmtU(lf.k, 2) }));
   const cur = (kind, pn, row) => {
     if (typeof opts.currentOf !== 'function') return null;
@@ -374,9 +381,12 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   if (st.includeTrafo !== false && pos(src.Sr)) {
     const S = pos(opts.transformerKVA) ?? Sload * kT;
     const P0 = pos(st.P0) ?? pos(src.P0) ?? 0;
+    varsay([st.P0, t('Boşta kayıp P0 [kW]'), 0, 1e4, { bos: true }], fmtU(P0, 3));
+    varsay([st.trafoKs, t('Trafo yükü eşzamanlılık katsayısı'), 0, 1, { acik: true }], fmtU(kT, 2));
     const Pk = pos(src.Pk) ?? 0;
     const tl = transformerLoss({ Sr: +src.Sr, P0, Pk, S });
     const Ten = pos(st.Tenergized) ?? lf.T;
+    varsay([st.Tenergized, t('Enerjili süre [h/yıl]'), 0, 8784, { acik: true, bos: true }], fmtU(Ten, 0));
     const E0 = (tl.P0 * 1000 * Ten) / 1000, Ek = energy(tl.Pload * 1000);
     trafo = { Sr: +src.Sr, P0: tl.P0, Pk, S, beta: tl.beta, Pload: tl.Pload, P: tl.P, E0, Ek, E: E0 + Ek, Ten,
       eta: transformerEfficiency({ Sr: +src.Sr, P0: tl.P0, Pk, beta: tl.beta, cos: Sload > 0 ? roots.reduce((s, p) => s + (+resMap.get(p.name)?.Pt || 0), 0) / Sload : 1 }),
@@ -391,7 +401,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       if (l.beta > 1 + 1e-9) warnings.push(t('{name}: trafo yüklenmesi β = %{pct} > %100', { name: x.name, pct: fmtU(l.beta * 100, 0) }));
       return { name: x.name, Sr: +x.Sr, S: +x.S, beta: l.beta, P0: l.P0, Pload: l.Pload, P: l.P, E: e0 + ek, cost: isFinite(price) ? (e0 + ek) * price : null };
     });
-    opts = { ...opts, extraSources: (opts.extraSources || 0) - trafo.others.length };
+    opts = { ...opts, extraSources: (opts.extraSources || 0) - (opts.transformers || []).filter((x) => full(x) && !x.backup).length };
     if (opts.extraSources > 0) warnings.push(t('Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur', { n: opts.extraSources }));
     if (tl.beta > 1 + 1e-9) warnings.push(t('Trafo yüklenmesi β = %{pct} > %100', { pct: fmtU(tl.beta * 100, 0) }));
   }

@@ -11,6 +11,7 @@
 // Arayüz: src/ext/blocks.js · Testler: tests/block-audit.test.js
 import { runHygiene, commitHygiene, reportRows } from '../hygiene.js';
 import { blockNameOk } from '../ops.js';
+import { attribsFor } from './attribs.js';
 import { attdefList, syncChanges, commitBlocks, userBlocks, dropEntities } from './core.js';
 import { combineOps, isGroupOpen } from '../undomem.js';
 import { t, N_ } from '../i18n.js';
@@ -74,7 +75,8 @@ export function blockAudit(doc) {
     let d = defsOf.get(e.name);
     if (!d) { const L = attdefList(doc.blocks.get(e.name)); d = { all: new Set(L.map((x) => U(x.tag))), need: L.filter((x) => !x.modes.constant).map((x) => U(x.tag)) }; defsOf.set(e.name, d); }
     const have = new Set((e.attribs || []).filter((a) => a && a.type !== 'ATTDEF').map((a) => U(a.tag)));
-    const miss = d.need.filter((tg) => !have.has(tg));
+    const now = doc.blocks.get(e.name)._vis ? new Set(attribsFor(doc.blocks.get(e.name), e).map((a) => U(a.tag))) : null; // dinamik blok: öteki durumların etiketi eksik değildir
+    const miss = d.need.filter((tg) => !have.has(tg) && (!now || now.has(tg)));
     if (miss.length) issues.push({ code: 'missingAttrib', block: e.name, id, desc: t('"{name}" eklemesinde eksik: {tags}', { name: e.name, tags: miss.join(', ') }), fixable: true });
     const orphan = [...have].filter((tg) => !d.all.has(tg));
     if (orphan.length) issues.push({ code: 'orphanAttrib', block: e.name, id, desc: t('"{name}" eklemesinde tanımsız: {tags}', { name: e.name, tags: orphan.join(', ') }), fixable: false });

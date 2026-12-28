@@ -1,5 +1,7 @@
 # Gün ışığı faktörü: pencere tümlevi ve BRE bölünmüş akı (Dalga 4, dl-df-splitflux)
 
+<!-- geliştirici -->
+
 **Ne yapar:** Bir noktadaki gün ışığı faktörünü (DF) hesaplar. DF, iç mekândaki aydınlık düzeyinin engelsiz dış yatay aydınlık düzeyine oranıdır (%). Varsayılan gök CIE geleneksel kapalı göktür. Üç bileşen ayrı ayrı verilir:
 
 - **SC (gök bileşeni):** Pencereden doğrudan görülen gökten gelen ışık. Pencere çokgeni üzerinden tümlenir.

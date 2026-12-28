@@ -55,7 +55,7 @@ test('qodo #13: ATEX denetiminde madde verisi eksik satır "partial" — toplamd
   assert.equal(a.rows.length, 1);
   const r = a.rows[0];
   assert.ok(r.issues.some((q) => q.code === 'EX.MADDE'));
-  assert.equal(r.result, 'Kısmen denetlendi');
+  assert.equal(r.result, 'Kontrol edilemedi: madde verisi eksik');
   assert.equal(r.status, 'partial');
   assert.equal(a.rows.filter((x) => x.status !== 'ok').length, 1, 'uygun değil / denetlenemedi toplamı');
 });

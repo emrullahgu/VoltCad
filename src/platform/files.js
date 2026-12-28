@@ -241,6 +241,59 @@ export function createFileService(env) {
   };
 }
 
+// ------------------------------------------------------------------ dosya kimliği (tarayıcı klasör yolunu vermez)
+
+async function sumOf(data) {
+  try {
+    const u8 = typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? await data.arrayBuffer() : data;
+    return Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', u8)), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch { return null; } // güvenli olmayan bağlam: içerikle tanınmaz
+}
+const sameHandle = async (a, b) => { try { return !!(a && b && await a.isSameEntry(b)); } catch { return false; } };
+export const FILE_IDS_MAX = 500;
+/**
+ * Aynı adlı iki dosyayı ayıran kalıcı kimlik. Tutamak varsa (Chromium) dosyanın kendisiyle, yoksa ad + içerikle tanınır.
+ * Kayıtlar bu tarayıcıda durur: [{id, name, handle?, sums}] (yeniden eskiye). kv = {get(), put(liste)}
+ * shortcut: tutamaksız tarayıcıda içeriği birebir aynı, aynı adlı iki dosya tek dosya sayılır; tarayıcı klasör bilgisi verirse ayrılır
+ */
+export function createFileIds({ get, put: write, wait = 3000, newId = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('') }) {
+  let queue = Promise.resolve();
+  const serial = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+  async function find(list, { name, handle, sum }) {
+    if (handle) for (const r of list) if (r.name === name && await sameHandle(r.handle, handle)) return r;
+    return list.find((r) => r.name === name && !r.handle && sum && r.sums.includes(sum)) || null;
+  }
+  const add = (r, sum) => { if (sum && !r.sums.includes(sum)) r.sums = [sum, ...r.sums].slice(0, 8); };
+  /** Depo yanıt vermeyebilir (tarayıcı IndexedDB'yi açamaz ve hata da bildirmez): dosya açma ve kaydetme onu bekleyip durmaz */
+  const within = (p) => { let tm; return Promise.race([p, new Promise((_, no) => { tm = setTimeout(() => no(new Error('IndexedDB yanıt vermiyor')), wait); })]).finally(() => clearTimeout(tm)); };
+  const read = async () => { try { return (await within(get())) || []; } catch (err) { console.warn('Dosya kimliği', err); return null; } }; // null: depo okunamadı, üzerine yazılmaz
+  const store = async (list, r) => { if (list) try { await within(write([r, ...list.filter((x) => x !== r)].slice(0, FILE_IDS_MAX))); } catch (err) { console.warn('Dosya kimliği', err); } };
+  return {
+    /** Açılan dosya → {id, others}. others: aynı adlı BAŞKA dosya olduğu kesin bilinen kimlikler. İçerik özeti hemen alınır (tampon sonra işçiye aktarılır) */
+    open({ name, handle = null, data }) {
+      const s = sumOf(data);
+      return serial(async () => {
+        const sum = await s, all = await read(), list = all || [], r = (await find(list, { name, handle, sum })) || { id: newId(), name, handle: null, sums: [] };
+        if (handle) r.handle = handle;
+        add(r, sum);
+        await store(all, r);
+        return { id: r.id, others: handle ? list.filter((x) => x !== r && x.handle && x.name === name && x.id !== r.id).map((x) => x.id) : [] };
+      });
+    },
+    /** Yazılan dosya → kimliği. İndirilen dosya çizimin kimliğini sürdürür; başka bir dosyaya yazıldıysa o dosyanınki */
+    saved({ id = null, name, handle = null, data }) {
+      const s = sumOf(data);
+      return serial(async () => {
+        const sum = await s, all = await read(), list = all || [];
+        const r = (handle ? await find(list, { name, handle, sum: null }) : list.find((x) => x.id === id && x.name === name)) || { id: (!handle && id) || newId(), name, handle, sums: [] };
+        add(r, sum);
+        await store(all, r);
+        return r.id;
+      });
+    },
+  };
+}
+
 // ------------------------------------------------------------------ son dosyalar (rızalı yerel kopya, K-M8)
 
 /**
@@ -267,20 +320,21 @@ export function recentEligible({ name, size }, consent) {
 }
 
 /** Kısa, çakışmasız depolama anahtarı (yalnız [a-z0-9-]) */
-export function recentKey(name, time) {
+export function recentKey(name, time, id = '') {
   let hsh = 2166136261;
-  for (const ch of String(name)) { hsh ^= ch.codePointAt(0); hsh = Math.imul(hsh, 16777619) >>> 0; }
+  for (const ch of String(name) + (id || '')) { hsh ^= ch.codePointAt(0); hsh = Math.imul(hsh, 16777619) >>> 0; }
   return 'r' + Number(time).toString(36) + '-' + hsh.toString(36);
 }
 
 /**
- * Listeye ekler (aynı adlı eski kayıt çıkar), sınırları uygular. Dönüş: {list, evicted: [kayıt]}
+ * Listeye ekler (aynı dosyanın eski kaydı çıkar: ad ve dosya kimliği; başka klasördeki aynı adlı çizimin kopyası kalır), sınırları uygular. Dönüş: {list, evicted: [kayıt]}
  * list: [{key, name, size, time}] (yeniden eskiye)
  */
 export function addRecent(list, entry, { max = RECENT_MAX, maxTotal = RECENT_MAX_TOTAL } = {}) {
   const prev = Array.isArray(list) ? list : [];
-  const evicted = prev.filter((x) => x.name === entry.name);
-  let next = [entry, ...prev.filter((x) => x.name !== entry.name)];
+  const same = (x) => x.name === entry.name && (x.id || null) === (entry.id || null);
+  const evicted = prev.filter(same);
+  let next = [entry, ...prev.filter((x) => !same(x))];
   let total = next.reduce((s, x) => s + (x.size || 0), 0);
   while (next.length > 1 && (next.length > max || total > maxTotal)) { const x = next.pop(); evicted.push(x); total -= x.size || 0; }
   return { list: next, evicted };
@@ -317,7 +371,7 @@ export function createRecentStore({ meta, blobs, now = () => Date.now() }) {
       write({ consent: false, list: [] }); // hemen: sonraki remember'lar rızayı kapalı görür
       await serial(() => dropAll(s.list.map((x) => x.key)));
     },
-    remember(name, data) {
+    remember(name, data, fileId = null) { // fileId: dosya kimliği ya da sözü (createFileIds)
       const s0 = read();
       const size = data?.byteLength ?? data?.size ?? 0;
       const el = recentEligible({ name, size }, s0.consent);
@@ -325,8 +379,8 @@ export function createRecentStore({ meta, blobs, now = () => Date.now() }) {
       const bytes = snapshotBytes(data); // eşzamanlı: tampon sonradan işçiye aktarılsa da kopya sağlam kalır
       return serial(async () => {
         if (read().consent !== true) return { ok: false, reason: 'consent' };
-        const time = now();
-        const entry = { key: recentKey(name, time), name: String(name), size, time };
+        const time = now(), id = await fileId;
+        const entry = { key: recentKey(name, time, id), name: String(name), size, time, ...(id ? { id } : {}) };
         await blobs.put(entry.key, bytes);
         const s = read(); // yazım sürerken rıza geri alınmış olabilir
         if (s.consent !== true) { try { await blobs.del(entry.key); } catch { /* yok say */ } return { ok: false, reason: 'consent' }; }
@@ -336,7 +390,7 @@ export function createRecentStore({ meta, blobs, now = () => Date.now() }) {
         return { ok: true, entry };
       });
     },
-    async load(key) { const x = read().list.find((r) => r.key === key); if (!x) return null; const data = await blobs.get(key); return data ? { name: x.name, data } : null; },
+    async load(key) { const x = read().list.find((r) => r.key === key); if (!x) return null; const data = await blobs.get(key); return data ? { name: x.name, data, id: x.id || null } : null; },
     remove(key) {
       return serial(async () => { const s = read(); write({ consent: s.consent, list: s.list.filter((x) => x.key !== key) }); try { await blobs.del(key); } catch { /* yok say */ } });
     },

@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "并联电缆数必须为整数",
   "çizimdeki sembollerin bir bölümünün gücü": "图中部分符号的功率",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "请更正配电箱字段中的负值、小数或非数字值",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "配电箱数值无效，无法校验结果：{liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "配电箱数值无效，无法校验结果：{liste}"
 }

@@ -13,7 +13,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — 有未保存的更改",
   "{name} çizimini kapat": "关闭图形 {name}",
   "Kopyalandı: {text}": "已复制：{text}",
-  "Panoya yazılamadı: {text}": "无法写入剪贴板：{text}",
+  "Kopyalanamadı: {text}": "无法写入剪贴板：{text}",
   "Yeni çizim": "新建图形",
   "Tümünü kaydet": "全部保存",
   "Diğerlerini kapat": "关闭其他",

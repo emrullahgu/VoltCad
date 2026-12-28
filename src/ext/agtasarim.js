@@ -17,7 +17,8 @@ import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, normalizeNet, EARTHING } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
-import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy } from '../net/views.js';
+import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy, modePages } from '../net/views.js';
+import { registerPack } from '../rules.js';
 import {
   WIZ_STEPS, WIZ_SOURCE_KINDS, WIZ_BACKUP_KINDS, WIZ_SAMPLE, WIZ_KEY, CIRCUIT_DEFAULTS, normalizeWizard, buildWizardProject, wizardDimension,
   wizardReport, reportLines, reportCsv, viewOps, mergeBuild, normalizeFavorites, wizardModel, nextCircuitNo, setSourceKind,
@@ -30,6 +31,7 @@ import { VD_REFS } from '../net/loadflow.js';
 import { describe, applyOps as opsApply } from '../ops.js';
 import * as CAT from './catalog.js';
 import { t, tc } from '../i18n.js';
+import { geriAl } from '../karar.js';
 
 const FAV_KEY = 'voltcad.agtasarim.fav';
 let fallback = null;
@@ -160,6 +162,42 @@ export function generateViews(o = {}, { apply = false, M = null, doc = null } = 
 /** ops.js applyOps (getApi yalnız geçerli belgede çalışır; önizleme / model belgesi için doğrudan) */
 const applyOpsOn = (d, ops, opts) => opsApply(d, ops, opts);
 
+// ---------------------------------------------------------------- eskiyen pafta
+let staleMemo = { key: null, val: null };
+/** Paftadaki değer yazılarının sayımı: yalnız rakamlar (çıktı dili ve ayırıcı değişse de aynı), antet hariç */
+const pageDigits = (ents) => { const m = new Map(); for (const e of ents) if (e.type === 'TEXT' && !/ANTET$/i.test(e.layer)) { const k = `${e.layer.toUpperCase()}|${String(e.text).replace(/\D/g, '')}`; m.set(k, (m.get(k) || 0) + 1); } return m; };
+/**
+ * Değerleri (trafo gücü, kablo, yük, Ik…) şimdiki ağa uymayan paftalar. Pafta aynı görünümlerle yeniden kurulur, çizim değişmez.
+ * @returns {{key: string, name: string}[]} name: işletme modu; mod artık yoksa ''
+ */
+export function stalePages(doc = mdoc()) {
+  const drawn = new Map();
+  for (const it of doc?.items?.values?.() || []) { const m = String(it.e?._vcnet ?? ''); if (PAGE_MARK_RE.test(m)) { if (!drawn.has(m.slice(3))) drawn.set(m.slice(3), []); drawn.get(m.slice(3)).push(it.e); } }
+  if (!drawn.size) return [];
+  const P = getHost()?.project?.(), have = [...drawn].map(([k, E]) => [k, pageDigits(E), VIEW_KEYS.filter((v) => E.some((e) => e.layer?.toUpperCase() === VIEW_KINDS[v].layer))]);
+  let key = null;
+  try { key = JSON.stringify([P?.list, P?.source, P?.ext?.loadflow, doc.net ?? null, doc.sc2 ?? null, doc.items.size, have.map(([k, m, v]) => [k, [...m], v])]); } catch { key = null; }
+  if (key && staleMemo.key === key) return staleMemo.val;
+  const M = currentNetModel(), modes = modesOf(M, { all: true }), out = [];
+  for (const [k, now, views] of have) {
+    const mode = modes.find((m) => pageKey(m.id) === k || pageKeyLegacy(m.id) === k);
+    if (!mode) { out.push({ key: k, name: '' }); continue; }
+    let sc = null;
+    if (views.includes('sc')) { try { sc = getShortCircuit() || null; } catch { sc = null; } }
+    const pg = modePages(M, { modes: [mode], views, sc, lf: views.includes('load') ? (id) => { try { return loadFlowResult({ mode: id }); } catch { return null; } } : null }).pages[0], want = pageDigits(pg.entities);
+    if (want.size !== now.size || [...want].some(([t, n]) => now.get(t) !== n)) out.push({ key: k, name: mode.name });
+  }
+  staleMemo = { key, val: out };
+  return out;
+}
+registerPack({
+  id: 'agview', name: t('İşletme modu tek hat paftaları'), version: '1', source: 'net', builtin: true, desc: t('Çizimdeki AGGORUNUM paftası projedeki değerlere uymuyor'),
+  rules: [{
+    code: 'NET.PAFTA', scope: 'project', severity: 'warning', clause: '', title: t('Çizimdeki AGGORUNUM paftası projedeki değerlere uymuyor'), fix: t('Paftayı AGGORUNUM ile yeniden çizin'), fixCmd: 'AGGORUNUM',
+    check: (_, ctx) => (ctx?.doc && ctx.doc === mdoc() && ctx.project === getHost()?.project?.() ? stalePages(ctx.doc).map((p) => ({ key: p.key, message: p.name ? t('"{name}" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil', { name: p.name }) : t('"{key}" tek hat paftasının işletme modu artık yok', { key: p.key }) })) : null),
+  }],
+});
+
 // ---------------------------------------------------------------- AGGORUNUM iletişim kutusu
 async function viewsDialog() {
   const H = getHost(), { h } = H;
@@ -183,7 +221,7 @@ async function viewsDialog() {
         h('div', {}, ...all.map((m) => h('label', { class: 'chk', style: 'display:block' }, h('input', { type: 'checkbox', checked: sel.has(m.id), onchange: (e) => { if (e.target.checked) sel.add(m.id); else sel.delete(m.id); render(); } }), ` ${m.name}${m.active === false ? t(' (etkin değil)') : ''}${ex.has(pageKey(m.id)) ? t(' — pafta var, yenilenir') : ''}`))),
         h('div', { class: 'section-title' }, t('Görünümler (etiket katmanları)')),
         h('div', {}, ...VIEW_KEYS.map((k) => h('label', { class: 'chk', style: 'margin-right:12px' }, h('input', { type: 'checkbox', checked: views.has(k), onchange: (e) => { if (e.target.checked) views.add(k); else views.delete(k); render(); } }), ` ${VIEW_KINDS[k].label} (${VIEW_KINDS[k].layer})`))),
-        h('div', { class: 'section-title' }, t('Önizleme (applyOps dry-run)')),
+        h('div', { class: 'section-title' }, t('Önizleme (çizim henüz değişmez)')),
         pv.ok ? h('div', { style: 'font-size:12px' }, t('{length} pafta ({v}) · {text}{v2}', { length: pv.pages.length, v: pv.pages.map((p) => `${p.paper}${p.scale < 1 ? t(' küçültülmüş') : ''}`).join(', '), text: pv.text, v2: pv.removed ? t(' · {removed} eski nesne silinir', { removed: pv.removed }) : '' }))
           : h('div', { class: 'bad', style: 'font-size:12px' }, (pv.errors || []).map((e) => e.message).join('; ')),
         ...(pv.ok ? pv.pages.map((p) => h('div', { class: 'muted', style: 'font-size:11px' }, t('{name}: {v} açık · enerjisiz {length} düğüm', { name: p.name, v: p.switches.filter((s) => s.state === 'open').map((s) => s.id).join(', ') || t('açık şalter yok'), length: p.deenergized.length }))) : []),
@@ -304,7 +342,7 @@ export function appendNotes(W) {
 
 const STEP_HELP = {
   source: t('Kaynak verileri KULLANICI verisidir: S"kQ dağıtım şirketinden, trafo Sr / uk / Pk etiketten. RQ/XQ = 0,1 ve S"kQ min boşsa en küçük akımlar S"kQ max ile hesaplanır. Sistem tipi IEC 60364-1 312.2; çok kaynaklı TN-S’de tek CEP ve 4 kutuplu giriş şalterleri (IEC 60364-4-44 444.4.6 / 444.4.7) kendiliğinden kurulur.'),
-  main: t('Ana pano: kaynaktan gelen besleme hattı ve doğrudan bağlı devreler. Tek fazlı "otomatik" devreler L1 → L2 → L3 sırasıyla dağıtılır. Kalkış yöntemi VFD olan motor sürücülü yük (vfdload) sayılır.'),
+  main: t('Ana pano: kaynaktan gelen besleme hattı ve doğrudan bağlı devreler. Tek fazlı "otomatik" devreler L1 → L2 → L3 sırasıyla dağıtılır. Kalkış yöntemi VFD olan motor sürücülü yük (VFD) sayılır.'),
   feeders: t('Tali panolar: üst pano (boşsa ana pano), besleme kablosu ve devreler. Kesitler BOYUTLANDIR adımında seçilir (yalnız artırma).'),
   dimension: t('BOYUTLANDIR: dört ölçüt (aşırı yük, I²t, otomatik kesme, gerilim düşümü) ve işletme modları zarfıyla kısa devre — mevcut motor. Sonuç sihirbaz kopyasına uygulanır; projeye "Uygula" ile yazılır.'),
   report: t('Rapor: kısa devre, BOYUTLANDIR, arıza simülasyonu (ARIZASIM), VFD yükleri (SURUCUYUK), bara kanalı (BARAKANALI) ve dengesiz akış (DENGESIZAKIS) özetleri. Uygula: proje + ağ verisi tek geri alma adımı, paftalar ayrı adım.'),
@@ -321,8 +359,17 @@ async function wizardDialog() {
   const f2 = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   return sized(H, 'min(1100px, 98vw)', (f, resolve, close) => {
     const body = h('div', {});
-    const set = (fn) => { fn(W); W = normalizeWizard(W); dimRes = null; report = null; render(); };
-    const numIn = (value, onchange, w = '70px', attrs = {}) => h('input', { type: 'number', step: 'any', value: value == null ? '' : String(value), style: `width:${w}`, onchange: (e) => onchange(e.target.value === '' ? null : +e.target.value), ...attrs });
+    let sayiYaz = null; // sayı alanı denetimi (numIn): false → değer reddedildi
+    const set = (fn) => { fn(W); if (sayiYaz && !sayiYaz()) { sayiYaz = false; return; } W = normalizeWizard(W); dimRes = null; report = null; render(); };
+    const numIn = (value, onchange, w = '70px', attrs = {}) => h('input', { type: 'number', step: 'any', value: value == null ? '' : String(value), style: `width:${w}`, onchange: (e) => {
+      // düzenleyicinin değiştireceği (sınır dışı) sayı yazılmaz: eski değer kalır ve bildirilir
+      const once = structuredClone(W);
+      sayiYaz = () => JSON.stringify(W) === JSON.stringify(normalizeWizard(structuredClone(W)));
+      onchange(e.target.value === '' ? null : +e.target.value);
+      const red = sayiYaz === false || Math.abs(+e.target.value) > 1e6; // üstü birim hatasıdır
+      sayiYaz = null;
+      if (red) { W = once; geriAl(e.target, value, getHost().toast); render(); }
+    }, ...attrs });
     const txtIn = (value, onchange, w = '110px') => h('input', { type: 'text', value: value ?? '', style: `width:${w}`, onchange: (e) => onchange(e.target.value) });
     const sel = (value, opts, onchange, attrs = {}) => h('select', { onchange: (e) => onchange(e.target.value), ...attrs }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l)));
     const row = (label, ...k) => h('tr', {}, h('td', {}, label), h('td', {}, ...k));
@@ -390,7 +437,7 @@ async function wizardDialog() {
         if (dimRes.error) return h('div', { class: 'bad' }, dimRes.error);
         const R = dimRes.R;
         return h('div', {},
-          h('p', {}, t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}', { rows: R.counts.rows, changed: R.counts.changed, bad: R.counts.bad, unchecked: R.counts.unchecked, iterations: R.iterations, v: R.converged ? '' : tc('yakınsama', ' (kararsız)') })),
+          h('p', {}, t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}', { rows: R.counts.rows, changed: R.counts.changed, bad: R.counts.bad, unchecked: R.counts.unchecked, iterations: R.iterations, v: R.converged ? '' : tc('yakınsama', ' (kararsız)') })),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: W.settings.applyDimension, onchange: (e) => { W.settings.applyDimension = e.target.checked; report = null; render(); } }), t(' Sonucu projeye uygula')),
           h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' },
             h('thead', {}, h('tr', {}, ...[t('Pano'), t('Devre'), 'Ib A', 'In A', t('Kesit önce'), t('Kesit sonra'), t('Belirleyici'), t('Durum')].map((x) => h('th', {}, x)))),
@@ -428,7 +475,7 @@ async function wizardDialog() {
         const dr = applyOpsOn(H.doc, ops.ops, { dryRun: true, label: t('AGTASARIM önizleme') });
         const iss = B.issues.map((i) => `${i.severity === 'error' ? '✖' : '⚠'} ${i.text}`);
         return h('div', { class: 'muted', style: 'font-size:11px;border-top:1px solid var(--line,#444);margin-top:6px;padding-top:4px' },
-          t('Önizleme: {length} pano, {nC} devre, {length2} kaynak, {length3} işletme modu · bulgular {error} hata / {warn} uyarı · tek hat (dry-run): {v}', { length: B.project.list.length, nC, length2: M.sources.length, length3: A.modes.length, error: A.counts.error, warn: A.counts.warn, v: dr.ok ? t('{length} pafta, {summary}', { length: ops.pages.length, summary: describe(dr.summary) }) : (dr.errors || []).map((e) => e.message).join('; ') }),
+          t('Önizleme: {length} pano, {nC} devre, {length2} kaynak, {length3} işletme modu · bulgular {error} hata / {warn} uyarı · tek hat (deneme): {v}', { length: B.project.list.length, nC, length2: M.sources.length, length3: A.modes.length, error: A.counts.error, warn: A.counts.warn, v: dr.ok ? t('{length} pafta, {summary}', { length: ops.pages.length, summary: describe(dr.summary) }) : (dr.errors || []).map((e) => e.message).join('; ') }),
           ...iss.map((tv) => h('div', { class: 'bad' }, tv)));
       } catch (err) { return h('div', { class: 'bad', style: 'font-size:11px' }, t('Önizleme: {message}', { message: err.message })); }
     };

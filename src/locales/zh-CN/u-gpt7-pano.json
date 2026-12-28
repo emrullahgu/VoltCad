@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "改变已锁定开关状态的运行方式未纳入计算（{list}）：请在 ISLETMEMODU 窗口中更正运行方式，或在 AGMODELI 窗口中更正锁定",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "请更正运行方式或开关的锁定",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "同时涉及其他配电箱的记录未更改；如需取用，请同时勾选括号中的配电箱：{list}"
+}

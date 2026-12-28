@@ -42,7 +42,7 @@ export function buildInplace(srcBytes, ops) {
       } else if (op.op === 'add') {
         if (op.type !== 'LINE') throw new Error(interpolate(N_('Desteklenmeyen ekleme: {type}'), { type: op.type }));
         const color = op.color == null ? 256 : op.color;
-        if (!op.layer) throw new Error(N_('Katman tutamacı belirlenemedi')); // sessiz varsayılan katman yok
+        if (!op.layer) throw new Error(N_('Katman tanıtıcısı belirlenemedi')); // sessiz varsayılan katman yok
         const h = s instanceof InplaceR2000
           ? s.addLine(pt(op.p1), pt(op.p2), { layer: op.layer, color })
           : s.addLine(pt(op.p1), pt(op.p2), { layer: op.layer, color });
@@ -85,7 +85,7 @@ export function saveInplace(srcBytes, ops, { lib } = {}) {
   let built;
   try { built = buildInplace(srcBytes, ops); } catch (err) { return { ok: false, stage: 'build', version: sup.version, label: sup.label, reason: String(err?.message || err) }; }
   const cont = verifyContainer(srcBytes, built.bytes, built.session);
-  if (!cont.ok) return { ok: false, stage: 'container', version: sup.version, label: sup.label, reason: N_('Kap denetimi tutmadı; yerinde yazım iptal edildi'), problems: cont.problems };
+  if (!cont.ok) return { ok: false, stage: 'container', version: sup.version, label: sup.label, reason: N_('Yazılan DWG denetimden geçmedi; kayıt iptal edildi, özgün dosya değişmedi'), problems: cont.problems };
   let lv;
   try { lv = verifyWithLibredwg(lib, srcBytes, built.bytes, built.expect, { srcSnap: libredwgSnapshot(lib, srcBytes), compare: recordComparer(srcBytes, built.bytes) }); } catch (err) { return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: String(err?.message || err) }; }
   if (!lv.ok) return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: N_('LibreDWG yeniden okuması beklenenle uyuşmadı; yerinde yazım iptal edildi'), problems: lv.problems };

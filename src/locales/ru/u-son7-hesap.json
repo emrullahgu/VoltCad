@@ -1,0 +1,17 @@
+{
+  "En kötü durum belirlenemedi: {why}": "Не удалось определить наихудший случай: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — наихудший случай определить нельзя, этикетка не создаётся",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "Пустой щит без цепей ({name}) и его вводной аппарат не учтены.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "Не удалось проверить стойкость к короткому замыканию: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} А, t = {t} с → аппарат не отключается{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "Предложенные для {name} режимы работы также удалены: {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "Ничего не взято, проект не изменён.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: грунт, труба, воздух)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "Наибольший ток короткого замыкания — только нижняя граница ({buses}): {why}",
+  "AG (alçak gerilim)": "НН (низкое напряжение)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "Режим работы с замкнутым секционным выключателем не рассчитан: наихудший случай неизвестен",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 — только нижняя граница (не менее {ik} кА); {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "Сечение не изменено — цепи, в которых другое условие (Σ%e, автоматическое отключение …) не выполнено или не может быть проверено: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "Сечение не изменено — сечения цепей достаточны; невыполненные условия щита и условия, которые нельзя проверить, указаны в сводке",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "частичная селективность: до Is = {is} А (Ik ≥ {ik} А) — проверьте по таблице селективности изготовителя"
+}

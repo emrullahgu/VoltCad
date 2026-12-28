@@ -239,7 +239,7 @@ export function computeObtrusive(scene, o = {}) {
   const lims = checks.filter((c) => c.limit != null);
   // sınırı tabloya girilmemiş ölçüt denetlenmemiştir: ötekiler sağlansa da genel karar "uygun" olmaz
   const noLim = checks.filter((c) => c.limit == null);
-  if (lims.length && noLim.length) warnings.push(t('Sınırı girilmemiş ölçüt denetlenmedi: {list}', { list: noLim.map((c) => c.key).join(', ') }));
+  if (lims.length && noLim.length) warnings.push(t('Sınırı girilmemiş ölçüt kontrol edilemedi: {list}', { list: noLim.map((c) => c.key).join(', ') }));
   const ok = birlesik(checks.map((c) => c.ok));
   return { zone: lim, windows: wins, ulr, Ev, I, checks, ok, warnings };
 }

@@ -13,6 +13,8 @@ import { registerCommand, registerAction, registerSysvar, getSysvar, registerIni
 import { runButton } from '../cmdundo.js';
 import { COMMANDS } from '../editor.js';
 import { t, tn, N_ } from '../i18n.js';
+import { hintFirst } from '../cmdline/wordhints.js';
+import { resolveCommand } from '../editor.js';
 import { buildEntries, searchEntries, createReviewFilter, parsePromptOptions, chipAction, pushRecent, parseRecent } from '../touch/palette.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -35,7 +37,7 @@ const CORE_SRC = Object.freeze({
 });
 const coreLabels = () => Object.fromEntries(Object.entries(CORE_SRC).map(([k, v]) => [k, t(v)]));
 const extraLabels = () => ({ APPLOAD: t('LISP yükle'), SCRIPT: t('Betik çalıştır'), PDFIMPORT: t('PDF içe aktar'), LISP: t('LISP konsolu') });
-const SOURCE_LABEL = () => ({ core: '', ext: t('eklenti'), menu: t('menü'), lisp: t('LISP komutu') });
+const SOURCE_LABEL = () => ({ core: '', ext: '', menu: t('menü'), lisp: t('LISP komutu') });
 
 let lispRef = null;
 registerLispInstaller((l) => { lispRef = l; });
@@ -188,7 +190,7 @@ function refresh() {
   const review = isReviewMode();
   const filter = review ? createReviewFilter(reviewPolicy) : null;
   const q = input.value;
-  results = searchEntries(entries, q, { limit: MAX_RESULTS, recent: loadRecent(), filter });
+  results = hintFirst(entries, searchEntries(entries, q, { limit: MAX_RESULTS, recent: loadRecent(), filter }), q, resolveCommand, filter);
   const srcName = SOURCE_LABEL();
   list.replaceChildren(...results.map(({ entry }, i) => el('li', {
     id: list.id + '-o' + i, role: 'option', class: 'tp-opt', 'data-i': i, 'aria-selected': 'false',

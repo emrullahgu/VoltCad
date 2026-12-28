@@ -20,6 +20,9 @@ export function spaceSubmits(value, tool = null) {
   return true;
 }
 
+/** Tuvaldeyken basılan tuş yazı mı (odak komut satırına geçer)? Türkçe klavyede # { [ AltGr iledir (Ctrl + Alt görünebilir). Boşluk ayrı işlenir. */
+export const typesText = (e) => e.key.length === 1 && e.key !== ' ' && (!!e.getModifierState?.('AltGraph') || (!e.ctrlKey && !e.metaKey && !e.altKey));
+
 /** Çizim yardımcısı F tuşları → durum düğmesi anahtarı (main.js toggles) */
 export const F_KEYS = Object.freeze({ F3: 'osnap', F7: 'grid', F8: 'ortho', F9: 'snap', F10: 'polar', F11: 'otrack', F12: 'dyn' }); // Ü1.8: F9 yakalama
 

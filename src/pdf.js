@@ -550,7 +550,7 @@ export const basePdfFonts = (pages) => baseFontParts(pages, PDF_ENC, deflate);
 /** Ü7 O-2: çıktı öncesi denetim (ör. sınırda kesilmiş çizim onayı); vazgeçilirse hata */
 async function outputAllowed(pages) {
   const docs = [...new Set(pages.flatMap((p) => [p.doc, p.opts?.layout?.modelDoc]).filter(Boolean))];
-  for (const fn of EXT.outputGuards || []) if ((await fn(docs, 'pdf')) === false) throw new Error(t('Vazgeçildi: çizim eksik'));
+  for (const fn of EXT.outputGuards || []) if ((await fn(docs, 'pdf')) === false) throw new Error(t('çizim eksik gösterildiği için vazgeçtiniz'));
 }
 /** Çizdirme kancaları (ör. alanların güncellenmesi): yazı tipi seçiminden de önce çalışır, seçim güncel metne göre olur */
 export function plotHooks(doc, o) { for (const fn of EXT.plotHooks || []) { try { fn(doc, o); } catch (err) { console.warn('Çizdirme kancası hatası', err); } } }

@@ -105,8 +105,9 @@ async function commandLine(ed) {
   if (typed == null) return false;
   if (!typed) return createFrom(list.def);
   if (typed === '.') return createFrom('mm');
-  const x = list.items.find((i) => i.name.toLowerCase() === typed.toLowerCase() || stemOf(i.name).toLowerCase() === typed.toLowerCase());
-  if (x) return createFrom(x.id);
+  const q = typed.toLowerCase(), hits = list.items.filter((i) => i.name.toLowerCase() === q || stemOf(i.name).toLowerCase() === q);
+  if (hits.length > 1) { msg(t('Bu adda birden çok şablon var; tam yolunu yazın: {list}', { list: hits.map((i) => i.path || i.name).join(' · ') }), true); return false; }
+  if (hits.length) return createFrom(hits[0].id);
   const f = await desktop()?.openPath(typed); // ana süreç yalnız daha önce seçilmiş dosyaları yoldan okur
   if (!f) { msg(t('Şablon bulunamadı: {name}. Önce ŞABLONLAR komutuyla ekleyin.', { name: typed }), true); return false; }
   try { return create(await readTemplate(f.data, H().app.parseCad), f.name); } catch (err) { msg(t('Şablon okunamadı: {msg}', { msg: err.message }), true); return false; }

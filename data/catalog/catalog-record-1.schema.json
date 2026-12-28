@@ -388,6 +388,17 @@
             "maxItems": 2
           }
         },
+        "i2tPre": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
         "ipeak": {
           "type": "array",
           "items": {

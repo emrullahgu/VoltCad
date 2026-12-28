@@ -1,4 +1,5 @@
 // Karşılaştırma raporu (PDF) — saf mantık, DOM yok. Veri: src/compare.js compareDocs sonucu. Düzen motoru: src/pdfdoc.js.
+import { fieldLabelOut } from './panelfields.js';
 import { PdfDoc } from './pdfdoc.js';
 import { KINDS, kindLabelOut, matchLabelOut, summaryText, describeChange, entityLabel, fmtValue, fieldLabel, statsOf } from './compare.js';
 import { tOut, numLocale, getOutLang, tcOut } from './i18n.js';
@@ -30,7 +31,7 @@ export async function buildComparePdf(res, meta = {}) {
     [tOut('Eşleme'), Object.entries(res.byMatch || {}).map(([k, v]) => `${MATCH_LABEL[k] || k} ${v}`).join(', ') || '—'],
     ...(res.ignore?.length ? [[tOut('Yok sayılan'), res.ignore.join(', ')]] : []),
   ]);
-  if (res.handlesUnrelated) D.para(tOut('Not: iki dosyanın tutamaçları (handle) ilişkisiz göründüğü için tutamaç eşlemesi kullanılmadı.'), 8.5, { color: '0.45 0.3 0' });
+  if (res.handlesUnrelated) D.para(tOut('Not: iki dosyanın tanıtıcıları (handle) ilişkisiz göründüğü için tanıtıcı eşlemesi kullanılmadı.'), 8.5, { color: '0.45 0.3 0' });
   D.para(summaryText(res, O), 10, { bold: true });
 
   D.heading(tOut('Özet'), 2);
@@ -40,6 +41,7 @@ export async function buildComparePdf(res, meta = {}) {
     [tOut('Katman farkı'), String(s.layers || 0)],
     [tOut('Blok tanımı farkı'), String(s.blocks || 0)],
     [tOut('Pano satırı farkı'), String(s.panelRows || 0)],
+    [tOut('Pano özelliği farkı'), String(s.panelProps || 0)],
   ]);
 
   const max = meta.maxRows > 0 ? meta.maxRows : 2000;
@@ -78,10 +80,10 @@ export async function buildComparePdf(res, meta = {}) {
     for (const p of res.panels) {
       D.para(`${p.name} — ${KIND_LABEL[p.kind]}`, 9.5, { bold: true });
       const rows = [];
-      for (const f of p.props) rows.push([tOut('Pano'), '', f.key, fv(f.from), fv(f.to)]);
+      for (const f of p.props) rows.push([tOut('Pano'), '', fieldLabelOut(f.key), fv(f.from), fv(f.to)]);
       for (const r of p.rows.added) rows.push({ cells: [KIND_LABEL.added, String(r.no ?? ''), String(r.desc ?? ''), '—', `${r.P ?? ''} kW`], colors: [RGB.added] });
       for (const r of p.rows.deleted) rows.push({ cells: [KIND_LABEL.deleted, String(r.no ?? ''), String(r.desc ?? ''), `${r.P ?? ''} kW`, '—'], colors: [RGB.deleted] });
-      for (const c of p.rows.changed) rows.push({ cells: [KIND_LABEL.modified, String(c.no), c.field, fv(c.from), fv(c.to)], colors: [RGB.modified] });
+      for (const c of p.rows.changed) rows.push({ cells: [KIND_LABEL.modified, String(c.no), fieldLabelOut(c.field), fv(c.from), fv(c.to)], colors: [RGB.modified] });
       if (rows.length) D.table([{ t: tOut('Satır'), w: 20 }, { t: tOut('No'), w: 12 }, { t: tOut('Alan / açıklama'), w: 46 }, { t: tOut('Önce'), w: 40 }, { t: tOut('Sonra'), w: 40 }], rows, { pt: 7.5 });
     }
   }

@@ -1,5 +1,7 @@
 # Ortak çalışma aktarımı ve uçtan uca şifreleme (collab-transport-core, Dalga 4B)
 
+<!-- geliştirici -->
+
 Bu birim ortak çalışmanın **aktarım katmanıdır**. CRDT belgesini (collab-model) bir aktarıma bağlar, her iletiyi uçtan uca şifreler ve aynı makinedeki pencereler arasında BroadcastChannel ile taşır. Arayüz, komut ve KVKK rıza diyaloğu yoktur; bunlar collab-session-ui (4D) biriminde gelir. LAN aktarıcısı collab-lan-host (4E) biriminde aynı arayüzü uygular.
 
 Bu birim ağa hiçbir şey göndermez. BroadcastChannel veriyi yalnız aynı tarayıcı profilindeki / aynı Electron uygulamasındaki aynı kökenli pencerelere iletir, makineden çıkarmaz. Bu yüzden çıkış kapısına (`src/privacy/egress.js`) kayıt gerekmez. Ağ kullanan aktarımlar (LAN) `registerEgressTarget` + `egressSend` ile kapıdan geçmek zorundadır ve varsayılan olarak kapalıdır.

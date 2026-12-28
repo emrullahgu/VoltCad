@@ -29,7 +29,7 @@ test('motor kalkışı: cihaz kaydında eğri yoksa "uygun değil" değil "kontr
   const p = pano({ Ze: 0.2 }, motor({ curve: 'D', rcd: true, rcdIdn: 30, tcc: newTccDevice('FUSE', { In: 20 }) }));
   const { x, text } = first(p);
   assert.equal(x.loop.viaRcd, true); assert.equal(x.motor.ok, null); near(x.motor.Ist, 76.9);
-  assert.equal(rowStatus(p, x), 'unchecked'); assert.match(text, /Motor kalkışı denetlenemedi: cihaz kaydında geçerli açma eğrisi yok/); assert.doesNotMatch(text, /sınırı 0 A/);
+  assert.equal(rowStatus(p, x), 'unchecked'); assert.match(text, /Motor kalkışı kontrol edilemedi: cihaz kaydında geçerli açma eğrisi yok/); assert.doesNotMatch(text, /sınırı 0 A/);
 });
 const near = (a, b, e = 0.1) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
 

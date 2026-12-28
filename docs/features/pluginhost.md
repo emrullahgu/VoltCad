@@ -34,6 +34,12 @@ sürümlü bir ileti protokolüyle konuşur. Ne yapabilecekleri manifestte isted
 
 ## Paket biçimi
 
+Eklenti bir klasör, `.zip`, `.vcplugin` ya da tek `.js` dosyası olarak gelir. Paketin içindeki tanım dosyası (manifest) adını, sürümünü,
+istediği izinleri, bağlanacağı adresleri ve komutlarını bildirir; hatalı ya da eksik tanımlı paket kurulmaz.
+- Sınırlar: paket 8 MB, kod 4 MB, tanım 64 KB; arşiv açıldığında 16 MB'ı aşarsa reddedilir. En çok 32 komut, komut başına 4 kısa ad.
+- Ağ izni için en az bir HTTPS adresi bildirilmelidir.
+
+<!-- geliştirici -->
 * **Klasör / zip / .vcplugin:** kökte (ya da tek bir üst klasörde) `manifest.json` ve manifestteki `main` dosyası
   (varsayılan `main.js`). İmza isteğe bağlı olarak `signature.json` dosyasında ya da manifestin `signature` alanında.
 * **Tek .js:** dosya `/* voltcad-plugin { …manifest JSON… } */` yorum bloğuyla başlar; kod bloğun ardından gelir.
@@ -62,9 +68,17 @@ sürümlü bir ileti protokolüyle konuşur. Ne yapabilecekleri manifestte isted
 Doğrulama kuralları (`validateManifest`): bilinmeyen izin → hata; `network` izni varsa en az bir HTTPS kökeni zorunlu, izin
 yoksa köken bildirilemez; komut bildirmek `commands` izni, panel bildirmek `ui-panels` izni ister; komut adları
 `^[A-Z][A-Z0-9_]{1,31}$`, en çok 32 komut × 4 kısa ad, tekrarsız. Bilinmeyen alanlar uyarıyla yok sayılır.
+<!-- /geliştirici -->
 
 ## İzinler ve API
 
+Varsayılan olarak eklentinin hiçbir izni ve ağ erişimi yoktur; ne isterse kurulumda size sorulur.
+- Eklenti yerleşik bir komutu, başka eklentinin komutunu ya da kısa adınızı değiştiremez.
+- SECURELOAD ve TRUSTEDPATHS'i hiçbir eklenti ya da LISP değiştiremez.
+- Eklenti paneli yalnız başlık, metin, düğme, giriş alanı, onay kutusu, liste ve tablo gösterebilir (panel başına 200 öğe, tabloda 20 sütun ×
+  2000 satır).
+
+<!-- geliştirici -->
 Varsayılan: **hiçbir izin yok**; ağ yok. Eklenti `voltcad` nesnesini kullanır; her çağrı bir Promise döner.
 
 | İzin | Risk | `voltcad` yöntemleri | Uygulama tarafı |
@@ -103,9 +117,16 @@ Tüm iletiler düz JSON nesnesidir ve `vc: 1` taşır (`src/plugin-host.js` → 
   Worker sonlandırılarak kesilir.
 * Yanıtlar JSON gidiş-dönüşüyle düz veriye çevrilir: uygulama nesnelerine başvuru sızmaz. `change` olayı yalnız
   `read-drawing` izinli ve `onChange` ile abone olmuş eklentiye gider.
+<!-- /geliştirici -->
 
 ## Korumalı alan
 
+Eklenti kodu uygulamadan yalıtılmış çalışır; çizime ve ekrana yalnız verdiğiniz izinlerle ulaşır.
+**Sınırlar:** üçüncü taraf kod yalıtıma rağmen *tamamen* güvenli sayılamaz. İşlemci ve belleği çok kullanabilir (yöneticideki "Durdur" keser)
+ya da çizimi okuma ve ağ izinleri birlikteyse okuduğunu bildirdiği adrese gönderebilir. İzin onayındaki riskleri okuyun, tanımadığınız
+yayımcının eklentisini kurmayın.
+
+<!-- geliştirici -->
 Eklenti, `Blob` URL'den oluşturulan klasik bir **Web Worker**'da çalışır (ana iş parçacığını kilitlemez; DOM'a, çizime, çerezlere
 ve uygulamanın `localStorage`'ına erişemez). Önyükleyici eklenti kodundan önce şu genel adları, prototip zincirindeki
 karşılıklarıyla birlikte yazılamaz / silinemez biçimde `undefined` yapar: `fetch`, `XMLHttpRequest`, `WebSocket`,
@@ -121,12 +142,13 @@ uygulama nesneleri olmadan çalışır), CPU / bellek tüketebilir (yönetici "D
 `read-drawing` izniyle okuduğunu `network` izni varsa bildirdiği kökene gönderebilir. Bu yüzden izin onayında riskler
 gösterilir ve imza / güvenilir konum mekanizması vardır.
 
-### Dalga 4D sertleştirmesi
+### Ek güvenlik önlemleri
 
 Nabız bekçisi (yanıt vermeyen eklenti uyarıyla durdurulur), eklenti ağ günlüğü (`PLUGINNETLOG`), eklenti başına ağ
 ilkesi (sor / kapalı), `modify-drawing` için "her seferinde sor", yanıt bekleyen çağrı sınırı ve manifest v2
 (`manifestVersion: 2`: izin gerekçeleri, köken amaçları, KVKK md. 10 aydınlatma bilgisi) eklendi. `apiVersion` 1
 değişmedi; v1 manifestler aynen geçerlidir. Ayrıntı: `docs/features/plugin-sandbox-hardening.md`.
+<!-- /geliştirici -->
 
 ## SECURELOAD, TRUSTEDPATHS ve imza
 
@@ -153,15 +175,27 @@ SECURELOAD'u düşürmek onay ister; ayar değişince çalışan eklentiler yeni
 
 ### TRUSTEDPATHS
 
+Noktalı virgülle ayrılmış tam klasör yolları. Sonunda `\...` (ya da `/...`) olan girdi alt klasörleri de kapsar, olmayan yalnız o klasörü.
+Göreli yol ve bir sürücünün tamamı (`C:\...`) kabul edilmez. Tarayıcıda klasör olmadığından güvenilir konum yoktur: güven yalnız imza ya da
+onayla verilir.
+
+<!-- geliştirici -->
 `;` ile ayrılmış mutlak klasörler. Sonda `\...` (ya da `/...`) olan girdi alt klasörleri de kapsar; olmayan yalnız o klasörü.
 Yollar sözcüksel olarak normalleştirilir (`.` / `..` çözülür, Windows'ta büyük / küçük harf duyarsız), böylece
 `C:\Guvenli\..\Kotu` ya da önek çakışması (`C:\GuvenliDegil`) güvenilir sayılmaz. Göreli yollar ve bir sürücünün tamamı
 (`C:\...`) reddedilir. Masaüstünde eklenti klasörü `userData/plugins` varsayılan olarak **güvenilir değildir**; isteyen
 "Eklenti klasörünü ekle" düğmesiyle ekler. Tarayıcıda eklentiler klasörden değil IndexedDB'den yüklendiği için güvenilir
 konum yoktur; güven yalnız imza ya da onayla verilir.
+<!-- /geliştirici -->
 
 ### Ed25519 imzası
 
+İmza, paketin yayımcıdan çıktığı gibi geldiğini gösterir; imzadan sonra değişen paket hiçbir güvenlik düzeyinde yüklenmez.
+- Güvendiğiniz yayımcı anahtarlarını TRUSTEDKEYS ile ya da izin onayındaki kutuyla eklersiniz. Güvenilir anahtar izin onayının yerini tutmaz.
+- İmza bu ortamda doğrulanamıyorsa eklenti imzasız sayılır; SECURELOAD = 2'de engellenir.
+- Anahtarı listeden çıkarınca, SECURELOAD = 2 ise o anahtara dayanan eklenti hemen durdurulur.
+
+<!-- geliştirici -->
 * İmzalanan ileti (UTF-8):
   `"VOLTCAD-PLUGIN-v1\n" + kanonikJSON(manifest − signature) + "\n" + hex(SHA-256(kod))`
   Kanonik JSON: anahtarlar sıralı, boşluksuz (RFC 8259 JSON sözdizimi). SHA-256: FIPS 180-4 §6.2 (saf JS, WebCrypto
@@ -189,18 +223,33 @@ node tools/eklenti-imzala.mjs dogrula <klasör|.js>
 Klasör paketinde araç önce manifesti doğrular, kodu ancak sonra okur; `manifest.json`, kod dosyası ve `signature.json`
 klasörün içinde, sembolik bağ olmayan düz dosya olmalıdır. `signature.json` pakette özel olarak oluşturulan geçici dosyaya
 yazılıp yeniden adlandırılır; böylece yerinde bir bağ (sembolik / sabit) varsa gösterdiği dosya ezilmez.
+<!-- /geliştirici -->
 
 ## Otomatik yüklenen LISP için güven
 
+"Açılışta otomatik yükle" işaretli LISP dosyaları, elle açılan LISP ve `.scr` betikleri güvenlik denetiminden geçer. Güven dosyanın
+içeriğine verilir: dosya değişirse yeniden sorulur.
+- SECURELOAD = 0: sorulmadan yüklenir. SECURELOAD = 1: "Yükleme / Bir kez yükle / Her zaman yükle" sorulur. SECURELOAD = 2: güvenilen listede
+  değilse yüklenmez.
+- Güvenilen dosyalar LISPTRUST ile listelenir ve unutturulur. Kütüphaneye yeni eklenen dosya otomatik yüklemeye kendiliğinden girmez.
+
+<!-- geliştirici -->
 LISP sekmesindeki kütüphanede "Açılışta otomatik yükle" işaretli dosyalar (acad.lsp benzeri) artık açılışta
-`registerLispAutoloadGuard` koruyucusundan geçer. Güven **dosya içeriğinin SHA-256 özetine** verilir (`decideLispAutoload`):
+güvenlik denetiminden geçer. Güven **dosya içeriğinin SHA-256 özetine** verilir (`decideLispAutoload`):
 SECURELOAD = 0 → yüklenir; özet güvenilir listedeyse → yüklenir; SECURELOAD = 2 → yüklenmez; SECURELOAD = 1 → "Yükleme /
 Bir kez yükle / Her zaman yükle" sorulur. Dosya değişirse yeniden sorulur. Koruyucu hata verirse dosya yüklenmez.
 Ü0 (Y-3) ile elle açılan LISP (APPLOAD, LISP sekmesi, dosya açma) ve `.scr` betikleri de aynı kurala ve aynı güvenilir listeye
 bağlandı; yeni kütüphane kaydı otomatik yüklemeye eklenmez, betikten kayıt onay ister. Ayrıntı: `docs/features/security.md`.
+<!-- /geliştirici -->
 
 ## Saklama yerleri
 
+Masaüstünde paketler `%APPDATA%\VoltCAD Viewer\plugins` klasöründe, tarayıcıda bu cihazın tarayıcı deposunda tutulur. Güvenlik ayarları
+çizime yazılmaz: açılan bir çizim güvenlik düzeyini düşüremez. Masaüstünde kurulum ve kaldırma ayrıca onaylanır; yarıda kalan kurulum iz
+bırakmaz.
+Aynı eklenti birden çok klasörde varsa PLUGINLOAD'ın kurduğu yüklenir; ötekiler yöneticide "⚠ Aynı kimlikli yüklenmeyen kopya" olarak gösterilir.
+
+<!-- geliştirici -->
 | Veri | Yer |
 |---|---|
 | Masaüstü paketleri | `%APPDATA%\VoltCAD Viewer\plugins\<eklenti-kimliği>\` (manifest.json, main.js, isteğe bağlı signature.json) |
@@ -221,6 +270,7 @@ adlandırılır (yarım kurulum kalmaz).
 Aynı manifest kimliği birden çok klasörde bulunursa (ör. örnek eklenti elle `plugins\ornek-sayac` olarak kopyalanıp sonra
 PLUGINLOAD ile güncellendiyse) **kimlikle aynı adlı klasör** (PLUGINLOAD'ın kurduğu yer) yüklenir; yoksa listeleme sırasındaki ilki.
 Yüklenmeyen kopyalar eklenti yöneticisinde "⚠ Aynı kimlikli yüklenmeyen kopya" olarak gösterilir, kurulumdan sonra da uyarı verilir.
+<!-- /geliştirici -->
 
 ## Varsayımlar ve sınırlar
 

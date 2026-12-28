@@ -118,7 +118,8 @@ export function normalizeHfSettings(raw) {
     const id = str(s?.id);
     if (!/^[\w.-]{1,40}$/.test(id) || ids.has(id) || id === 'none') continue;
     ids.add(id);
-    r.spectra.push({ id, name: str(s.name) || id, ...normSpec(s, hmax), note: str(s.note) });
+    r.spectra.push({ id, name: str(s.name) || id, ...normSpec(s), // tam saklanır; hmax yalnız hesapta (resolveSpectrum) uygulanır
+      note: str(s.note) });
   }
   const specOk = (v) => v === 'none' || v === 'ext' || ids.has(v);
   if (o.byKind && typeof o.byKind === 'object') for (const [k, v] of Object.entries(o.byKind)) if (specOk(v) && v !== 'ext') r.byKind[k] = v;
@@ -130,7 +131,8 @@ export function normalizeHfSettings(raw) {
   if (lostK.length) r.lostKind = Object.fromEntries(lostK);
   for (const j of Array.isArray(o.inj) ? o.inj : []) {
     if (!j || !str(j.bus)) continue;
-    r.inj.push({ bus: str(j.bus), name: str(j.name) || 'Enjeksiyon', I1: pos(j.I1), P: pos(j.P), cos: Math.min(1, Math.max(0.05, num(j.cos, 1))), spec: specOk(j.spec) && j.spec !== 'ext' ? j.spec : '6p', on: j.on !== false });
+    const gone = !!j.lost && !specOk(j.spec); // dropSpectrum yazar; yeni seçim yapılınca ya da spektrum geri gelince düşer
+    r.inj.push({ bus: str(j.bus), name: str(j.name) || 'Enjeksiyon', I1: pos(j.I1), P: pos(j.P), cos: Math.min(1, Math.max(0.05, num(j.cos, 1))), spec: gone || (specOk(j.spec) && j.spec !== 'ext') ? j.spec : '6p', on: j.on !== false, ...(gone ? { lost: true } : {}) });
   }
   for (const f of Array.isArray(o.filters) ? o.filters : []) {
     if (!f || !str(f.bus)) continue;
@@ -144,6 +146,7 @@ export function normalizeHfSettings(raw) {
 export function dropSpectrum(st, id) {
   st.spectra = (st.spectra || []).filter((s) => s.id !== id);
   for (const [k, v] of Object.entries(st.byKind || {})) if (v === id) { delete st.byKind[k]; (st.lostKind ||= {})[k] = id; }
+  for (const j of st.inj || []) if (j.spec === id) j.lost = true;
 }
 
 /** Spektrum çözümleme: yerleşik / kullanıcı / dış kaynak (getHarmonics profili) → {pct, ang, name} | null */
@@ -153,7 +156,7 @@ export function resolveSpectrum(id, st, ext = null) {
   const b = BUILTIN_SPECTRA[id];
   if (b) return { name: b.name, pct: Object.fromEntries(Object.entries(b.pct).filter(([h]) => +h <= st.hmax)), ang: {} };
   const u = (st.spectra || []).find((s) => s.id === id);
-  return u ? { name: u.name, pct: u.pct, ang: u.ang || {} } : null;
+  return u ? { name: u.name, ...normSpec(u, st.hmax) } : null;
 }
 
 // ---- d3c/vfdload ----
@@ -268,7 +271,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   };
   st.filters.forEach((f, i) => { if (f.on) addFilter(f.bus, f, f.name || `${{ cap: t('Kondansatör'), detuned: t('Filtreli kademe'), tuned: t('Filtre') }[f.type]} ${i + 1} (${f.bus})`, 'user'); });
   if (st.useLfComp && Array.isArray(lf?.comp)) {
-    for (const c of lf.comp) if (c.Qsw > 0) addFilter(c.bus, { type: st.lfCompP > 0 ? 'detuned' : 'cap', Qeff: c.Qsw, p: st.lfCompP || null }, `${c.name} kompanzasyonu (YUKAKISI, ${nf(c.Qsw, 1)} kVAr)`, 'lf');
+    for (const c of lf.comp) if (c.Qsw > 0) addFilter(c.bus, { type: st.lfCompP > 0 ? 'detuned' : 'cap', Qeff: c.Qsw, p: st.lfCompP || null }, `${c.name} kompanzasyonu (YUKAKISI, ${nf(c.Qsw, 1)} kvar)`, 'lf');
   }
   // yükler: harmonik kaynağı ya da (isteğe bağlı) doğrusal sönüm
   const injections = [], fund = [], vfdAuto = [], lost = [];
@@ -299,6 +302,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     const U = Un.get(k) ?? 400;
     const I1 = j.I1 ?? (j.P ? (j.P * 1e3) / (SQ3 * U * j.cos) : null);
     const sp = resolveSpectrum(j.spec, st);
+    if (I1 && j.lost) { lost.push(`${j.name} (${j.spec})`); fund.push({ node: k, I1, ang: -Math.acos(j.cos) }); return; }
     if (!I1 || !sp) { issue('injData', 'warn', t('{name}: I1 (ya da P) ve spektrum gerekli', { name: j.name }), [k]); return; }
     const phi1 = Math.acos(j.cos);
     injections.push({ id: `J:${i}`, node: k, name: j.name, I1, phi1, pct: sp.pct, ang: sp.ang, spec: j.spec, specName: sp.name, kind: 'inj' });
@@ -312,7 +316,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   if (!injections.length) issue('noInjection', 'info', t('Harmonik kaynağı atanmış yük yok — yük spektrumlarını (tür ya da devre bazında) ya da bara enjeksiyonu tanımlayın'));
   // yük akışından yalnız kaynak akımı (IEEE 519 IL varsayılanı: eşzamanlılık katsayılı en büyük talep yaklaşığı)
   let ILsrc = null;
-  if (lf?.converged && lf?.S?.sources) {
+  if (st.useLf && lf?.converged && lf?.S?.sources) { // useLfComp tek başına yük akışını çalıştırır ama IL'yi değiştirmez
     ILsrc = {};
     for (const s of lf.S.sources.values()) if (s.mag) ILsrc[s.id] = (s.mag[0] + s.mag[1] + s.mag[2]) / 3;
   }

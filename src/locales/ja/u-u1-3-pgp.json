@@ -1,5 +1,5 @@
 {
-  "** Bu komut şeffaf olarak kullanılamaz **": "** このコマンドは割り込み実行できません **",
+  "** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **": "** このコマンドは他のコマンドの実行中には使用できません。先に Esc で実行中のコマンドを終了してください **",
   "** Şeffaf komutlar en çok {n} düzey iç içe kullanılabilir **": "** 割り込みコマンドは最大 {n} レベルまでネストできます **",
   "{cmd} komutu sürdürülüyor.": "{cmd} コマンドを再開します。",
   "YAKINLAŞTIR": "ZOOM",

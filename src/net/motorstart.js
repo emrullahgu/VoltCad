@@ -31,11 +31,12 @@ import { overall } from '../verdict.js';
 import * as X from './cmatrix.js';
 import { topology } from './opmodes.js';
 import {
-  solveLoadFlow, summarize, buildLfNetwork, normalizeLfSettings, pickMode, busSk, LF_SOLVERS, PHASES,
+  solveLoadFlow, summarize, buildLfNetwork, normalizeLfSettings, pickMode, busSk, LF_SOLVERS, PHASES, addCapLoad,
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
-import { csvRow } from '../csvout.js';
+import { csvRow, csvValue } from '../csvout.js';
+import { resolveBus } from './model.js';
 import { idealSourceNodes } from './eksikboy.js';
 import { toOut } from '../i18nout.js';
 
@@ -320,9 +321,18 @@ export function msPrepare({ M, mode = null, lfSettings = {}, settings = {}, look
   const st = normalizeMsSettings(settings);
   const md0 = mode && typeof mode === 'object' ? mode : pickMode(M, mode ?? st.mode ?? lst.mode);
   const T = topology(M, md0);
-  const B = buildLfNetwork(M, T, lst, { lookup, panelRes });
   const issues = [];
   const issue = (code, severity, text, ids = [], extra = {}) => issues.push({ code, severity, text, ids, source, mode: md0.id, ...extra });
+  // YUKAKISI kompanzasyonu: sabit gruplar kalkıştan önce de sonra da devrededir; otomatik kademe kalkış süresinde değişmez, devredeki gücü bilinmez
+  const caps = [], auto = [];
+  for (const c of lst.comp) {
+    const k = c.on ? resolveBus(M, c.bus) : null;
+    if (!k || !T.energized.has(k)) continue;
+    if (c.mode !== 'fixed') auto.push(M.nodes.get(k)?.name || k);
+    else if (c.Qc > 0) addCapLoad(caps, M, k, c.Qc, pos(M.nodes.get(k)?.Un) ?? 400);
+  }
+  if (auto.length) issue('msAutoComp', 'info', t('Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}', { list: [...new Set(auto)].join(', ') }));
+  const B = buildLfNetwork(M, T, lst, { lookup, panelRes, extraLoads: caps });
   const solver = LF_SOLVERS[lst.solver] || solveLoadFlow;
   const u1 = new Map(B.net.loads.filter((l) => l.conn !== '3F').map((l) => [l.node, l.Unom]));
   const so = { solver, maxIt: lst.maxIt, tol: lst.tol, diversity: lst.diversity, vdRef: lst.vdRef, U0: (k) => u1.get(k) ?? null };
@@ -466,7 +476,7 @@ const fx = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function motorStartCsv(R) {
   const st = R.settings;
-  const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: st.dipMotor, uMinMotor: st.uMinMotor }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: st.dipOther, uMinOther: st.uMinOther })], []];
+  const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: csvValue(st.dipMotor), uMinMotor: csvValue(st.uMinMotor) }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: csvValue(st.dipOther), uMinOther: csvValue(st.uMinOther) })], []];
   rows.push([tOut('Motorlar'), tcOut('kayıt', 'Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', tOut('Kabuller')]);
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), toOut(m.md.kstSrc), fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), toOut(m.md.methodLabel), fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.map((x) => toOut(x)).join(', ')]);
   const caseRows = (c) => {
@@ -487,5 +497,5 @@ export function motorStartCsv(R) {
 /** Kural motoru için bulgu listesi (ham; ext katmanı kurallara dağıtır) */
 export const MS_RULES = {
   'MS.MOTOR': ['msMotorDip'], 'MS.DIGER': ['msBusDip', 'msLoadDip'], 'MS.YAKINSAMA': ['msNotConverged', 'msNoSource'], 'MS.MOMENT': ['msTorque'],
-  'MS.VERI': ['msAssumed', 'msGenXd', 'msGenData', 'msInverter', 'msSeqUnknown', 'msSeqDup'],
+  'MS.VERI': ['msAssumed', 'msGenXd', 'msGenData', 'msInverter', 'msAutoComp', 'msSeqUnknown', 'msSeqDup'],
 };

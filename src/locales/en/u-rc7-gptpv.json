@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "The roof / site boundary of the layout has been deleted from the drawing: undo the deletion, or select the new boundary and run GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "The selected PV layout is not in the project — select a layout in the GESVERIM window",
+  "DC kablo kaybı (GESDC)": "DC cable loss (GESDC)",
+  "AC kablo kaybı (GESDC)": "AC cable loss (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "The strings in the drawing do not match the design — duplicated: {dup}; missing: {miss}. Place the layout again with GESYERLES",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "{n} strings of the design are already placed in other layouts; the remaining {m} strings are formed in this layout",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "Inverter AC cable could not be checked: there is no current-carrying capacity table for {v} (aluminium or 60 °C rubber insulation) — select a copper PVC or XLPE cable",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "A single table ({w} × {d} m in plan) exceeds the continuous block limit ({run} m): reduce the columns or rows of the table",
+  "string sigortası gerekli": "string fuse required"
+}

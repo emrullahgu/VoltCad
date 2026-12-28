@@ -57,7 +57,7 @@
   "Seçili katmanlar: {list}": "選択した画層: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "合成する画層上のオブジェクトを選択",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "合成先の画層は、合成する画層と異なる必要があります。",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "画層 {list} を画層「{to}」に合成します。続行しますか?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "画層 {list} を画層「{to}」に合成し、元の画層を削除します。続行しますか?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "other": "{n} 個のオブジェクトを画層「{to}」に移動し、元の画層を削除しました。"
   },

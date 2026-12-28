@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Continuità = {v}",
   "Yumuşak": "Levigata",
   "İki ayrı nesne seçin": "Selezionare due oggetti diversi",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Impossibile creare un angolo tra una polilinea chiusa e un altro oggetto (con la modalità Taglia impostata su \"Non tagliare\" viene aggiunto solo l'arco o la cimatura)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "Impossibile creare un angolo tra una polilinea chiusa e un altro oggetto (con la modalità Taglia impostata su \"Non tagliare\" viene aggiunto solo l'arco o la cimatura)",
   "Çizgiler aynı doğru üzerinde": "Le linee sono collineari",
   "Pah yalnız doğru parçalar arasında yapılır": "È possibile cimare solo segmenti rettilinei",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Selezionare una linea, un arco, un cerchio, un'ellisse, una spline o una polilinea",

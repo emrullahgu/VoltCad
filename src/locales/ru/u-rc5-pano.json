@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: порог мгновенного срабатывания автоматического выключателя (B: 5·In, C: 10·In, D: 20·In, верхний предел по IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "Если Ze для главного щита не задано, его рассчитывают по данным источника/трансформатора для петли фаза-PE по IEC 60909 (трансформатор Dyn, принято Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Характеристика расцепления",
-  "Pencere açılamadı: {msg}": "Не удалось открыть окно: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "Не удалось открыть окно ({msg}). Сохраните чертёж и перезапустите программу.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Не заданы мощность Sr или uk трансформатора: ток короткого замыкания проверить не удалось",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Выберите главный выключатель с номиналом не ниже наибольшего аппарата отходящей линии",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "Лучше сбалансировать фазы невозможно: фаза ни одной группы не изменена",
@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Главный выключатель {main} А < наибольший ток группы {I} А (группа {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "Главный выключатель {main} А меньше наибольшего аппарата отходящей линии ({In} А, группа {no}): он может сработать первым",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: не задано сопротивление заземлителя RA (команда BOYUTLANDIR, раздел «Защита», поле RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Не задано напряжение щита: расчётный ток, главный выключатель и падение напряжения проверить не удалось"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Не задано напряжение щита: расчётный ток, главный выключатель и падение напряжения проверить не удалось"
 }

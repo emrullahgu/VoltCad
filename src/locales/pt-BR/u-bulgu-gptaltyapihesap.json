@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "Critério de kVA de partida: {Speak} kVA quando {name} parte por último → gerador ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "{t} min aparece mais de uma vez na tabela de descarga: informe cada tempo apenas uma vez",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "O número de strings em paralelo deve ser um inteiro positivo",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "O último resultado foi obtido com dados antigos e não é exibido; execute novamente.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "A compensação com estágios automáticos não foi incluída no cálculo de partida: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "Tensão de fim de descarga por elemento {Vend} V < {VendMin} V (limite inferior típico para {label}): reduza o número de elementos ou eleve Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (neutro = seção da fase) → IzB ≥ I1/k = {iz} A; neutro reduzido: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 Anexo E (E.52.1: I1 ≤ k·IzB, I1: corrente fundamental do cabo): {txt}."
+}

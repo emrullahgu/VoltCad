@@ -144,7 +144,7 @@
   "cetvel": "결선표",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: 결선표가 도면과 일치하지 않음({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: 도면에 대응 항목이 없는 결선표 행({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "계산이 적합함(분전반 및 계통 검사)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "계산의 적합성(분전반 및 계통 검사)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "MESAJLAR / KURALDENETIM 목록의 발견 사항을 해결하십시오. 단면적, 보호 및 전압강하는 분전반 결선표에서 수정합니다",
   "Kural çalıştırılamadı ({rule}): {msg}": "규칙을 실행할 수 없음({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "수동으로 입력한 계산 값이 확인됨",

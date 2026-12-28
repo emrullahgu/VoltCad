@@ -144,7 +144,7 @@
   "cetvel": "quadro de cargas",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: quadro de cargas inconsistente com o desenho ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: linha do quadro de cargas sem correspondência no desenho ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "Os cálculos estão em conformidade (verificação de quadros e rede)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "Conformidade dos cálculos (verificação de quadros e rede)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "Resolva as ocorrências da lista MESAJLAR / KURALDENETIM; seção, proteção e queda de tensão são corrigidas no quadro de cargas",
   "Kural çalıştırılamadı ({rule}): {msg}": "Não foi possível executar a regra ({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "Os valores de cálculo inseridos manualmente estão verificados",

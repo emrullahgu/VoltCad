@@ -1,16 +1,20 @@
 // Kayıp / enerji verimliliği raporu (KAYIPRAPOR), trafo seçimi, TOC/PEI karşılaştırması ve temel jeneratör boyutlandırması.
 // Hesap mantığı DOM'suzdur: src/losses.js (kayıplar, yıllık enerji) ve src/net/sources.js (seçim, TOC, PEI, jeneratör).
 // Durum proje kapsamlı eklenti verisinde (project.ext.losses → .vcad) saklanır. Belge: docs/features/losses.md
+import { boxMax } from '../ui/numinput.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost, lossLoadSource } from '../ext-api.js';
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
-import { computeProject, kindOf } from '../panel.js';
+import { computeProject, isSpare, kindOf, noPower, supplyCos } from '../panel.js';
+import { cosGiven } from '../verdict.js';
 import { classify } from '../demand.js';
 import { startMethodOf } from '../net/vfdload.js';
+import { motorData, normalizeMsSettings, codeLetterSlr, MS_DEFAULTS } from '../net/motorstart.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -65,10 +69,14 @@ export function computeAll(ctx = {}) {
   const s = st.sel;
   const loadKVA = s.load === 'manual' ? +s.loadKVA : net.Sload;
   const capIn = { price: st.toc.price !== '' && st.toc.price != null ? st.toc.price : st.price, years: st.toc.years, rate: st.toc.rate, T: net.lf.T, LLF: net.lf.LLF, Tenergized: +st.Tenergized > 0 ? +st.Tenergized : net.lf.T };
-  const sel = loadKVA > 0 ? selectTransformer({ loadKVA, diversity: s.diversity, reserve: s.reserve, maxLoading: s.maxLoading, n: s.n, redundant: s.redundant, criterion: s.criterion, alternatives: st.alternatives, cap: capIn, tiers: tiers.rows }) : null;
+  // pano: gücü o panonun toplam satırına giren devre; motorun kendi satırı vardır
+  const noP = list.flatMap((pn) => noPower(pn).map((c) => ({ pano: kindOf(c) === 'motor' ? null : pn.name, no: `${pn.name}/${c.no}` })));
+  if (noP.length) net.warnings.push(t(NO_POWER, { list: noP.map((x) => x.no).join(', ') }));
+  const sel = s.load !== 'manual' && noP.length ? { ok: false, errors: [t('Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın')], warnings: [] } : loadKVA > 0 ? selectTransformer({ loadKVA, diversity: s.diversity, reserve: s.reserve, maxLoading: s.maxLoading, n: s.n, redundant: s.redundant, criterion: s.criterion, alternatives: st.alternatives, cap: capIn, tiers: tiers.rows }) : null;
   // TOC karşılaştırması (alternatifler)
-  const Sload = +st.toc.beta > 0 ? null : (loadKVA > 0 ? loadKVA * (+s.diversity > 0 ? Math.min(1, +s.diversity) : 1) / Math.max(1, Math.round(+s.n || 1)) : null);
-  const cmp = st.alternatives.length ? compareAlternatives(st.alternatives, { ...capIn, beta: +st.toc.beta > 0 ? +st.toc.beta : 1, Sload, tiers: tiers.rows.length ? tiers.rows : null }) : null;
+  const betaElle = String(st.toc.beta ?? '').trim() !== ''; // yazılmış ama geçersiz β yükten bulunanla değiştirilmez (compareAlternatives bildirir)
+  const Sload = betaElle ? null : (loadKVA > 0 ? loadKVA * (+s.diversity > 0 ? Math.min(1, +s.diversity) : 1) / Math.max(1, Math.round(+s.n || 1)) : null);
+  const cmp = st.alternatives.length ? compareAlternatives(st.alternatives, { ...capIn, beta: betaElle ? st.toc.beta : 1, Sload, tiers: tiers.rows.length ? tiers.rows : null }) : null;
   // mevcut trafo (kaynak tanımı)
   let cur = null;
   if (+source?.Sr > 0) {
@@ -76,30 +84,50 @@ export function computeAll(ctx = {}) {
     const Pk = +source.Pk > 0 ? +source.Pk : null;
     cur = { Sr: +source.Sr, P0, Pk, pei: P0 && Pk ? pei({ Sr: +source.Sr, P0, Pk }) : null, tier: P0 && Pk && tiers.rows.length ? tierCheck({ Sr: +source.Sr, P0, Pk }, tiers.rows) : null };
   }
-  const gen = st.gen.loads.length ? sizeGenerator(st.gen) : null;
+  const gen = st.gen.loads.length ? sizeGenerator({ ...st.gen, incomplete: [...new Set(st.gen.loads.flatMap((l) => genNoPower(l, noP)))] }) : null;
   // liste panolardan bir kez doldurulur; cetvel sonradan değiştiyse (yük, cos φ, verim, kalkış ya da yeni devre) seçilen güç eski yüke göredir
   if (gen) {
     gen.stale = !!st.gen.from && st.gen.from !== genLoadsSign(genLoadsFromPanels(list, res)); // elle yazılan liste karşılaştırılmaz
     const old = gen.stale ? genStaleLoads(st.gen.loads, list, res) : []; // gücü değişen ya da silinenler adıyla yazılır
     if (gen.stale && gen.warnings) gen.warnings.push(old.length ? staleText(old) : t('Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — "{button}" ile yenileyin', { button: t('Panolardan doldur') }));
   }
-  return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn };
+  return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn, noP };
 }
 
+const NO_POWER = N_('Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır');
+/** Listedeki yükün panodan eksik toplanan devreleri; kW elle değiştirildiyse eksik sayılmaz */
+const genNoPower = (l, noP) => (l?.ref != null && +l.kW === +l.refKW ? noP.filter((x) => x.pano === l.ref || x.no === l.ref).map((x) => x.no) : []);
 /** Listenin dilden bağımsız izi (yük adı çıktı dilindedir) */
-export const genLoadsSign = (loads) => JSON.stringify(loads.map((l) => [l.kW, l.cos, l.eta ?? '', l.kst ?? '', !!l.motor, l.start ?? '']));
+export const genLoadsSign = (loads) => JSON.stringify(loads.map((l) => [l.kW, l.cos, l.eta ?? '', l.kst ?? '', !!l.motor, l.start ?? '', ...(l.startFactor != null ? [l.startFactor] : [])]));
+/** Yol verici parametresi: yöntem → [pano satırı alanı, MOTORKALKIS ayarı] */
+const START_PAR = { AT: ['startTap', 'atTap'], SS: ['startLim', 'ssLim'], VFD: ['vfdK', 'vfdK'] };
+/** Motor satırının MOTORKALKIS ile aynı kalkış verisi: {start, kst, startFactor?} — startFactor yalnız yöntemin genel katsayısı geçerli değilse yazılır */
+function genStart(c, ms) {
+  const m = startMethodOf(c), start = START_METHODS[m] ? m : 'DOL', par = START_PAR[start];
+  const md = motorData({ ...c, start }, { conn: c.phase === '3F' ? '3F' : 'L1' }, ms);
+  const kst = +c.kst > 0 ? +c.kst : +c.slr > 0 || codeLetterSlr(c.kstCode) != null ? +(md.kst || 0).toFixed(3) || '' : +c.kst || '';
+  const given = par ? +c[par[0]] > 0 || ms[par[1]] !== MS_DEFAULTS[par[1]] : start === 'YD' && c.phase !== '3F';
+  return { kst, start, ...(given && md.SLR > 0 ? { startFactor: +(md.Sline / md.SLR).toFixed(4) } : {}) };
+}
 /** Panolardan jeneratör yük listesi (adlar projeye kaydedilir ve rapora yazılır → çıktı dili): motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
 export function genLoadsFromPanels(list, res = null) {
   const out = [], from = (ref, kW) => ({ ref, refKW: kW }); // alındığı pano / devre ve o andaki güç (genStaleLoads)
+  const ms = normalizeMsSettings(getHost()?.project?.()?.ext?.motorstart);
   for (const pn of list) {
-    let other = 0, cosW = 0, dem = 0;
+    let other = 0, S = 0, dem = 0, demS = 0, bad = null; // S, demS: kVA toplamı (cos φ güçle ağırlıklı ortalanırsa kVA eksik çıkar)
     const dm = res?.get?.(pn.name)?.demand || null, fOf = new Map((dm?.classes || []).map((c) => [c.cls, c.f])); // talep profili: her devre kendi sınıfının katsayısıyla
     for (const c of pn.circuits || []) {
-      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: START_METHODS[startMethodOf(c)] ? startMethodOf(c) : 'DOL', ...from(`${pn.name}/${c.no}`, +c.P || 0) });
-      else { const P = +c.P || 0; other += P; cosW += P * (+c.cos || 1); if (dm) dem += P * (fOf.get(classify(c, { panelClass: pn.demand?.cls })) ?? 1) * (dm.ks ?? 1); }
+      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P > 0 ? +c.P : isSpare(c) ? 0 : '', cos: +supplyCos(c) || '', eta: +c.eta || '', motor: true, ...genStart(c, ms), ...from(`${pn.name}/${c.no}`, +c.P || 0) });
+      else if (+c.P > 0) {
+        const P = +c.P, cos = +supplyCos(c) || 1; if (!cosGiven(c.cos)) bad ??= c.cos ?? ''; // girilmemiş ya da olanaksız: ortalamada kaybolmaz, sizeGenerator bildirir
+        other += P; S += P / cos;
+        if (dm) { const d = P * (fOf.get(classify(c, { panelClass: pn.demand?.cls })) ?? 1) * (dm.ks ?? 1); dem += d; demS += d / cos; }
+      }
     }
     const ks = dm && other > 0 ? +(dem / other).toFixed(3) : +pn.ks > 0 ? +pn.ks : 1;
-    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false, ...from(pn.name, +(dm ? dem : other * ks).toFixed(3)) });
+    // hiçbir devresinin gücü girilmemiş pano da listede görünür (kW boş); eksik devreler computeAll'da adıyla yazılır
+    if (!(other > 0) && noPower(pn).some((c) => kindOf(c) !== 'motor')) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: '', cos: '', motor: false, ...from(pn.name, 0) });
+    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: bad ?? +(dem > 0 ? dem / demS : other / S).toFixed(4), motor: false, ...from(pn.name, +(dm ? dem : other * ks).toFixed(3)) });
   }
   return out;
 }
@@ -114,6 +142,7 @@ const staleText = (list) => { const f = (v) => (v == null ? '—' : (+v).toLocal
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
 const WARN = 'color:var(--warn)';
+const CAP_STEP = N_('Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA');
 const KIND = { cable: N_('Kablolar'), device: N_('Çıkış cihazları'), feeder: N_('Kök besleme kabloları'), main: N_('Ana şalterler'), bus: N_('Baralar'), trafo: N_('Trafo') };
 
 function view(focus = null) {
@@ -210,7 +239,7 @@ function resultNodes(A, { update, build }) {
   out.push(title(t('Trafo seçimi'), 'trafo'));
   const g = h('div', { class: 'prop-grid' });
   const set = (o, k, v, rebuild = true) => { o[k] = v; persist(); if (rebuild) build(); else update(); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), ...a, onchange: (e) => set(o, k, e.target.value === '' ? '' : +e.target.value) });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: o[k] === '' || o[k] == null ? '' : String(o[k]), ...a, onchange: (e) => set(o, k, e.target.value === '' ? '' : +e.target.value) });
   const selIn = (o, k, opts) => h('select', { onchange: (e) => set(o, k, e.target.value) }, ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(o[k]) === String(v) }, l)));
   g.append(h('label', {}, t('Yük')), selIn(s, 'load', [['auto', t('Panolardan (kök panolar, {Sload} kVA)', { Sload: fmt(net.Sload, 1) })], ['manual', t('Elle')]]));
   if (s.load === 'manual') g.append(h('label', {}, t('Yük gücü [kVA]')), numIn(s, 'loadKVA', { min: '0' }));
@@ -281,10 +310,12 @@ function resultNodes(A, { update, build }) {
   gg.append(h('label', { title: t('Kalkışta kısa süreli verilebilen kVA / anma kVA (üretici verisi)') }, t('Kalkış kVA kapasitesi [×Sr]')), numIn(gs, 'startCap', { min: '1', step: '0.1' }));
   out.push(gg);
   const gRows = gs.loads.map((l, i) => {
-    const c = (k, w = 56, type = 'number') => h('td', {}, h('input', { type, step: 'any', value: l[k] ?? '', style: `width:${w}px`, onchange: (e) => set(l, k, type === 'text' ? e.target.value : e.target.value === '' ? '' : +e.target.value) }));
-    return h('tr', {}, c('name', 120, 'text'), c('kW'), c('cos', 46),
-      h('td', {}, h('input', { type: 'checkbox', checked: !!l.motor, onchange: (e) => set(l, 'motor', e.target.checked) })), c('eta', 46), c('kst', 40),
-      h('td', {}, h('select', { onchange: (e) => set(l, 'start', e.target.value) }, ...Object.entries(START_METHODS).map(([k, m]) => h('option', { value: k, selected: (l.start || 'DOL') === k }, m.label)))),
+    const c = (k, w = 56, type = 'number') => h('td', {}, h('input', { type, step: 'any', max: boxMax(k), value: l[k] ?? '', style: `width:${w}px`, onchange: (e) => set(l, k, type === 'text' ? e.target.value : e.target.value === '' ? '' : +e.target.value) }));
+    const kW = c('kW');
+    if (genNoPower(l, A.noP).length) kW.append(h('span', { style: WARN }, ' ⚠ ' + t('eksik')));
+    return h('tr', {}, c('name', 120, 'text'), kW, c('cos', 58),
+      h('td', {}, h('input', { type: 'checkbox', checked: !!l.motor, onchange: (e) => set(l, 'motor', e.target.checked) })), c('eta', 58), c('kst', 48),
+      h('td', {}, h('select', { style: 'min-width:110px', onchange: (e) => { delete l.startFactor; set(l, 'start', e.target.value); } }, ...Object.entries(START_METHODS).map(([k, m]) => h('option', { value: k, selected: (l.start || 'DOL') === k }, m.label)))),
       h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.splice(i, 1); persist(); build(); } }, '×')));
   });
   out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'gen', style: 'font-size:11px' },
@@ -297,6 +328,7 @@ function resultNodes(A, { update, build }) {
   else if (G) {
     out.push(h('div', {}, t('Ssürekli = {Srun} kVA / {bmax} = {Scont} kVA', { Srun: fmt(G.Srun, 1), bmax: fmt(G.bmax, 2), Scont: fmt(G.Scont, 1) })));
     if (G.step) out.push(h('div', {}, t('En büyük kalkış basamağı: {name} — Skalkış = {Sstart} kVA ({method}); gerilim çökmesi ölçütü Sgen ≥ {Sdip} kVA; kalkış kVA ölçütü ≥ {Scap} kVA', { name: G.step.name, Sstart: fmt(G.step.Sstart, 1), method: START_METHODS[G.step.method]?.label, Sdip: fmt(G.Sdip, 1), Scap: fmt(G.Scap, 1) })));
+    if (G.capStep !== G.step) out.push(h('div', {}, t(CAP_STEP, { name: G.capStep.name, Speak: fmt(G.Speak, 1), Scap: fmt(G.Scap, 1) })));
     out.push(h('div', {}, t('Belirleyici: {governing} → ', { governing: G.governing }), h('b', { class: !G.Sgen ? 'bad' : G.stale ? '' : 'ok' }, G.Sgen ? t('{Sgen} kVA jeneratör', { Sgen: fmt(G.Sgen, 0) }) : t('listede uygun anma yok')), G.Sgen && G.step ? t('  ·  seçilen güçte çökme ≈ %{dip}', { dip: fmt(G.dipAt * 100, 1) }) : ''));
     for (const w of G.warnings) out.push(h('div', { style: WARN }, '⚠ ' + w));
   }
@@ -376,12 +408,17 @@ export function reportSection(D, ctx = {}) {
     if (tf.beta > 1) ctx.issues?.push(tOut('Trafo aşırı yüklü: β = %{beta}', { beta: f(tf.beta * 100, 0) }));
   }
   if (A.sel?.ok && A.sel.Sr) D.para(tOut('Trafo seçimi: Sgerek = {load} kVA × kd {kd} × (1 + {reserve}) = {Sreq} kVA, βmax = %{bmax}{redundant} → {count}{Sr} kVA{criterion}.', { load: f(A.sel.load, 1), kd: f(A.sel.kd, 2), reserve: f(A.sel.reserve, 2), Sreq: f(A.sel.Sreq, 1), bmax: f(A.sel.bmax * 100, 0), redundant: A.sel.redundant ? tOut(', n−1 yedekli') : '', count: A.sel.n > 1 ? A.sel.n + ' × ' : '', Sr: f(A.sel.Sr, 0), criterion: A.sel.criterion === 'toc' ? tOut(' (en düşük TOC: {name})', { name: A.sel.best.name }) : '' }), 8.5, { bold: true });
+  for (const w of A.sel?.warnings || []) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
+  if (A.sel && !A.sel.Sr) sectionFailed(ctx, `${tOut('Trafo seçimi')}: ${[...A.sel.errors, ...A.sel.warnings].map((w) => toOut(w)).join('; ')}`);
   if (A.cmp?.rows?.length) {
     D.table([{ t: '#', w: 5 }, { t: tOut('Alternatif'), w: 27 }, { t: 'Sr kVA', w: 10, align: 'right' }, { t: 'P0/Pk kW', w: 14, align: 'right' }, { t: tOut('Fiyat'), w: 13, align: 'right' }, { t: 'TOC', w: 15, align: 'right' }, { t: 'PEI %', w: 16, align: 'right' }],
-      A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', r.error, ''])), { pt: 7.2 });
+      A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', r.error.split('; ').map((x) => toOut(x)).join('; '), ''])), { pt: 7.2 });
+    if (!(+capFrom(A) > 0)) D.para(tOut('⚠ Enerji fiyatı girilmedi: A = B = 0, TOC yalnız satın alma fiyatıdır'), 7.8, { color: WARNC, gap: 0.3 });
     D.para(tnOut('TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.', +st.toc.years, { pvf: f(A.cmp.pvf, 3), years: f(st.toc.years, 0), rate: f(st.toc.rate, 1) }), 7.6, { color: '0.3 0.3 0.35' });
   }
   if (A.gen?.ok) D.para(tOut('Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).', { Scont: f(A.gen.Scont, 1), step: A.gen.step ? tOut(', en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)', { Sstart: f(A.gen.step.Sstart, 1), Sdip: f(A.gen.Sdip, 1) }) : '', size: A.gen.Sgen ? f(A.gen.Sgen, 0) + ' kVA' : tOut('uygun anma yok'), governing: A.gen.governing }), 8.5, { bold: true, color: !A.gen.Sgen ? BAD : A.gen.stale ? WARNC : OK });
+  if (A.gen && !A.gen.ok) sectionFailed(ctx, `${tOut('Jeneratör')}: ${A.gen.errors.map((w) => toOut(w)).join('; ')}`);
+  if (A.gen?.ok && A.gen.capStep !== A.gen.step) D.para(tOut(CAP_STEP, { name: A.gen.capStep.name, Speak: f(A.gen.Speak, 1), Scap: f(A.gen.Scap, 1) }), 8.5);
   for (const w of A.gen?.ok ? A.gen.warnings : []) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   D.para(tOut(NOTE, noteParams()), 7.4, { color: '0.3 0.3 0.35' });

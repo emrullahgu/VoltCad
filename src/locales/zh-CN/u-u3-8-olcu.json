@@ -11,7 +11,7 @@
   "Önek / sonek (DIMPOST, <> = değer)": "前缀/后缀 (DIMPOST，<> = 值)",
   "Eğik çizgi boyu (DIMTSZ, 0 = ok)": "小斜线大小 (DIMTSZ，0 = 箭头)",
   "Stil adı boş olamaz": "样式名不能为空",
-  "Bu ad VoltCAD yazıcısına ayrılmış (VOLTCAD, VOLTCAD_n)": "此名称为 VoltCAD 写入器保留 (VOLTCAD，VOLTCAD_n)",
+  "Bu adı VoltCAD kendi kayıtları için kullanıyor (VOLTCAD, VOLTCAD_n). Başka bir ad yazın.": "VoltCAD 将此名称用于自身记录 (VOLTCAD，VOLTCAD_n)。请输入其他名称。",
   "Stil bulunamadı": "未找到样式",
   "Standard stili silinemez ve yeniden adlandırılamaz": "不能删除或重命名 Standard 样式",
   "Geçerli stil silinemez": "不能删除当前样式",

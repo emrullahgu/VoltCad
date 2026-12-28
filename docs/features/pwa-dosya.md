@@ -23,8 +23,8 @@ dosya bekletme (v0.9.0-rc.1 `renderer-ready` düzeltmesi) eskisi gibi çalışı
 |---|---|---|
 | Electron (masaüstü) | İşletim sistemi penceresi (`desktop.openFile`) | İşletim sistemi penceresi (`desktop.saveFile`, `app.savePath`) |
 | Chrome / Edge (masaüstü) | File System Access seçicisi (`showOpenFilePicker`) | Kaydetme seçicisi (`showSaveFilePicker`); "Kaydet" aynı dosyaya yazar |
-| Android Chrome | Tarayıcı sürümüne göre: `showOpenFilePicker` varsa FSA, yoksa tarayıcı dosya seçici (**doğrulanmalı**) | `showSaveFilePicker` varsa FSA, yoksa indirme (**doğrulanmalı**) |
-| iPhone / iPad (Safari, ana ekran) | Tarayıcı dosya seçici (`<input type=file>`); dosya **her zaman kopya** olarak açılır | Paylaş sayfası (`navigator.share({files})`): "Dosyalar'a Kaydet", AirDrop… |
+| Android Chrome | Tarayıcı sürümüne göre: destekliyorsa doğrudan dosya erişimi, yoksa tarayıcı dosya seçici (**doğrulanmalı**) | Destekliyorsa aynı dosyaya kayıt, yoksa indirme (**doğrulanmalı**) |
+| iPhone / iPad (Safari, ana ekran) | Tarayıcı dosya seçici; dosya **her zaman kopya** olarak açılır | Paylaş sayfası: "Dosyalar'a Kaydet", AirDrop… |
 | Firefox, masaüstü Safari | Tarayıcı dosya seçici | İndirme (`<a download>`) |
 
 Güvenli olmayan bağlamda (http) ve kökenler arası çerçevede File System Access ve paylaşım kapalı sayılır; eski yola düşülür.
@@ -57,6 +57,15 @@ hiçbir şey göndermez.
 
 ## Paylaşım hedefi (share_target)
 
+Yüklü uygulama (Android Chrome, masaüstü Chrome / Edge) işletim sisteminin paylaşım listesinde görünür. Dosya gelince "Paylaşılan dosya açılsın
+mı: <ad>" sorulur; onaylamadan açılmaz ve kopyalanmaz. Onaylarsanız DWG, DXF ya da VCAD dosyası açılır (son dosyalar açıksa oraya da
+kopyalanır); web görüntüleyici DWG, DXF ve PDF alır.
+- Birden çok dosya paylaşılırsa yalnız ilki açılır ve bu bildirilir. Tek paylaşımda en çok 8 dosya, toplam 200 MiB.
+- Paylaşılan dosyanın geçici kopyası en geç bir sonraki açılışta silinir. Ağ isteği yapılmaz.
+- iPhone / iPad'de uygulama paylaşım listesinde görünmez (Apple sınırı).
+- Android'de bazı dosya yöneticileri DWG'yi genel dosya türüyle bildirir; VoltCAD o listede görünmeyebilir. Gerçek Android cihazda denenmedi.
+
+<!-- geliştirici -->
 Yüklü uygulama (Android Chrome, masaüstü Chromium) işletim sisteminin paylaşım listesinde görünür. Akış:
 
 1. Başka uygulama dosyayı `./?share-target=1` adresine `POST multipart/form-data` ile gönderir.
@@ -84,6 +93,7 @@ Android'de DWG dosyalarının MIME türü uygulamaya göre değişir (`applicati
 çoğu zaman `application/octet-stream`). `octet-stream` her türlü dosyayı eşleyeceği için kabul listesine konmadı; bazı dosya
 yöneticilerinde VoltCAD paylaşım listesinde görünmeyebilir. **Doğrulanmalı:** gerçek Android cihazda dosya yöneticisi ve
 e-posta uygulamasıyla paylaşım (plan §3.9, §6 K-M7).
+<!-- /geliştirici -->
 
 ## Son dosyalar (yerel kopya) — yalnız açık rızayla
 
@@ -94,12 +104,12 @@ Plan §6 K-M8 kararı: **yalnız açık rızayla (KVKK).**
 - Açıkken açtığınız, paylaştığınız ve kaydettiğiniz DWG/DXF/VCAD dosyalarının kopyası tarayıcının cihaza özel
   depolamasında (OPFS, `voltcad-recent/`) tutulur. En çok 8 dosya, dosya başına 50 MiB, toplam 200 MiB; sınır aşılınca en
   eskisi silinir.
-- Liste (ad, boyut, zaman) `localStorage` içinde `voltcad.files.recent` anahtarında durur. Kopyalar hiçbir yere gönderilmez.
+- Liste (ad, boyut, zaman) bu cihazda durur. Kopyalar hiçbir yere gönderilmez.
 - Kapatınca (onaylı) bütün kopyalar ve liste silinir. "Tümünü sil" ve tek tek silme de vardır.
 - OPFS'yi desteklemeyen tarayıcıda özellik görünmez. OPFS'ye ana iş parçacığından `FileSystemFileHandle.createWritable`
   ile yazılır; OPFS'si olup `createWritable`'ı olmayan tarayıcılarda (eski Safari/WebKit; yalnız işçide
   `createSyncAccessHandle` vardı, Safari 26 ile eklendi — sürüm **doğrulanmalı**) özellik de görünmez.
-- Kopya baytları dosya açılırken **eşzamanlı** alınır (açılan tampon hemen ardından çözümleme işçisine aktarılır).
+- <!-- geliştirici -->Kopya baytları dosya açılırken **eşzamanlı** alınır (açılan tampon hemen ardından çözümleme işçisine aktarılır).<!-- /geliştirici -->
 - Rıza kapatma hemen yazılır; o sırada süren bir kopya yazımı biterse kopya silinir ve listeye eklenmez. Depolama işleri
   tek kuyrukta sırayla çalışır (eş zamanlı aç + kaydet iki kaydı da tutar).
 - Bir kopya yazılamazsa (depolama dolu vb.) oturumda bir kez uyarı gösterilir.
@@ -107,26 +117,29 @@ Plan §6 K-M8 kararı: **yalnız açık rızayla (KVKK).**
 
 ## Standartlar
 
+<!-- geliştirici -->
 - WICG File System Access (`showOpenFilePicker`, `showSaveFilePicker`, `FileSystemFileHandle.createWritable`,
   `queryPermission` / `requestPermission`)
 - WHATWG File System (Origin Private File System, `navigator.storage.getDirectory`)
 - W3C Web Share API Level 2 (`navigator.share({files})`, `navigator.canShare`)
 - W3C Web Share Target (manifest `share_target`, POST `multipart/form-data`)
 - WICG File Handling (`launchQueue`; işleyici pwa-kabuk birimindedir, burada yalnız tutamak aktarılır)
+<!-- /geliştirici -->
 
 ## Bağımlılık ve lisans
 
+<!-- geliştirici -->
 Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağlı geçen browser-fs-access (Apache-2.0) kullanılmadı.
+<!-- /geliştirici -->
 
 ## Sınırlar
 
 - Yerinde kayıt yalnız DXF içindir; DWG'den açılan çizim ilk "Kaydet"te `_rev.dxf` önerir. Böylece özgün DWG ezilmez.
 - Chromium dışında "aynı dosyaya kaydet" yoktur (Firefox ve Safari File System Access seçicilerini sunmaz).
 - Android Chrome: seçim özellik algılamayla yapılır; hangi sürümde hangi seçicinin bulunduğu gerçek cihazda **doğrulanmalı**.
-- Paylaşım hedefi `sw.js` etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
-- Service worker yeni sürümde etkinleşirken `voltcad-share` önbelleğini siler (yalnız geçici aktarım önbelleği).
-- **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi (plan §3.9 test
-  satırı; K-M7 kararı bekleniyor).
+- Paylaşım hedefi çevrimdışı çalışma bileşeni (service worker) etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
+- <!-- geliştirici -->Service worker yeni sürümde etkinleşirken `voltcad-share` önbelleğini siler (yalnız geçici aktarım önbelleği).<!-- /geliştirici -->
+- **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi<!-- geliştirici -->  (plan §3.9 test satırı; K-M7 kararı bekleniyor)<!-- /geliştirici -->.
 
 ## Dosyayla açılma ve kısayollar (Ü5.7)
 
@@ -136,3 +149,9 @@ Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağl�
 - Tarayıcı Ctrl+N, Ctrl+T, Ctrl+W ve Ctrl+Tab'ı kendine ayırır. Karşılıkları: Alt+N yeni çizim, Alt+W kapat, Alt+PageDown /
   Alt+PageUp sonraki / önceki çizim. İpuçları ve menüler çalışılan ortamın kısayolunu gösterir.
 - Herhangi bir sekmede kaydedilmemiş değişiklik varsa sayfadan ayrılırken, sürüm yenilenirken ve dil değişirken uyarılır.
+
+## Dosya kimliği (aynı adlı iki dosya)
+Tarayıcı klasör yolunu vermez. Aynı adlı iki DWG / DXF'in pano verisi ve yerel kopyası karışmasın diye her dosyaya kalıcı kimlik verilir (`createFileIds`; IndexedDB `file-ids`, yalnız bu tarayıcıda):
+- Chromium'da dosya tutamağıyla (`isSameEntry`), tutamak yoksa ad ve içerik özetiyle tanınır. İndirilen kopya çizimin kimliğini sürdürür.
+- Dosya tanınmıyor ama aynı adla saklanmış pano verisi varsa kullanıcıya sorulur. "Hayır" denirse boş panoyla açılır; eski kayıt silinmez.
+- Sınır: tutamaksız tarayıcıda adı ve içeriği birebir aynı iki dosya tek dosya sayılır.

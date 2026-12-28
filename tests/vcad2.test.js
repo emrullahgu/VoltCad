@@ -319,7 +319,7 @@ test('Kapsayıcı: eksik resim uyarı verir, bozuk dosyalar açıklayıcı hata 
   assert.equal(r.obj.entities[0]._src, undefined);
   assert.match(r.warnings[0], /bulunamadı: media\/1\.png/);
   assert.throws(() => decodeVcad(new Uint8Array([0x50, 0x4b, 3, 4, 9, 9, 9])), /bozuk/);
-  assert.throws(() => decodeVcad('{yarım'), /JSON değil/);
+  assert.throws(() => decodeVcad('{yarım'), /bozuk ya da eksik/);
   assert.throws(() => decodeVcad(42), /okunamadı/);
   assert.deepEqual([...base64ToBytes(bytesToBase64(new Uint8Array([0, 255, 128])))], [0, 255, 128]);
   assert.equal(parseDataUrl('data:image/png,ham'), null, 'base64 olmayan data URL çıkarılmaz');

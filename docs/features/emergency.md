@@ -17,6 +17,8 @@ Hesap çekirdeği `src/light/illum.js`'tir (3B armatür konumu ve duruşu, I(C, 
 
 ## Komutlar
 
+Menü: **Elektrik → Aydınlatma → Acil aydınlatma** (kaçış yolu, denetim, tip ve belge komutları); şeritte **Aydınlatma → Acil aydınlatma**. Öteki komutlar yazılarak çalıştırılır. Önce nesneyi seçin, sonra komutu verin: kaçış yolu için çizgi ya da polyline, alanlar için kapalı polyline. Komut kaçış yolunda genişliği w [m], yüksek riskli alanda görev düzlemi yüksekliğini [m], işarette piktogram yüksekliğini h [m] sorar.
+
 | Komut (Türkçe / İngilizce) | İşlev |
 |---|---|
 | `KACISYOLU`, `KAÇIŞYOLU` / `ESCAPEROUTE` | Seçili polyline ya da çizgiyi kaçış yolu merkez hattı olarak etiketler (genişlik w) ve denetler |
@@ -29,7 +31,7 @@ Hesap çekirdeği `src/light/illum.js`'tir (3B armatür konumu ve duruşu, I(C, 
 | `ACILKURAL`, `ACİLKURAL` / `EMRULES` | Sınır tablosu işlemleri: kullanıcı JSON'u yükle, varsayılana dön, indir |
 | `ACILETIKETSIL` / `EMUNTAG` | Seçili nesnelerin acil etiketini kaldırır |
 
-Etiketleme komutları (KACISYOLU, ANTIPANIK, YUKSEKRISK, VURGUNOKTA, ISARETKONTROL) etiketi ve denetim işaretleyicilerini tek commit'te yazar: komut başına tek geri alma adımı vardır, bir `U` ikisini birlikte geri alır. `ACILDENETIM` yalnız işaretleyiciler değiştiğinde bir adım ekler; sonuç aynıysa geri alma yığınına dokunmaz. Etiket nesnenin `_acil` alanında durur, örneğin `{k:'route', w:1.2, ad:'K1'}`. Bu alan .vcad'de nesneyle birlikte, DXF 2004'te VOLTCAD XDATA'sında (`_acil`) saklanır.
+Etiketleme komutları (KACISYOLU, ANTIPANIK, YUKSEKRISK, VURGUNOKTA, ISARETKONTROL) etiketi ve denetim işaretleyicilerini birlikte yazar: komut başına tek geri alma adımı vardır, bir `U` ikisini birlikte geri alır. `ACILDENETIM` yalnız işaretleyiciler değiştiğinde bir adım ekler; sonuç aynıysa geri alma yığınına dokunmaz. Etiket nesneyle saklanır. Bu alan .vcad'de nesneyle birlikte, DXF 2004'te VOLTCAD XDATA'sında (`_acil`) saklanır.
 
 Belge ayarları .vcad belge verisinde (`registerNativeHook('emergency')`) saklanır: parametreler, tip başına acil kayıtları ve kullanıcı sınır tablosu.
 
@@ -48,16 +50,16 @@ Aşağıdakilerden birini sağlayan eklemeler acil armatür sayılır:
 
 İlişkili diziler (`VC_ARRAY_n`) ve bu tür armatürleri içeren bloklar açılarak taranır. Tip, montaj yüksekliği ve eğim, FOTOMETRI'deki sırayla çözülür (`resolveInstances`): ARMATURTIPI → öznitelik → … → genel değer. Tipi çözülemeyen armatür ACILTIP'te seçilen tipi alır. Hiç tip seçilmemişse kurgusal örnek tip `ACIL-ORNEK` kullanılır (Lambert dağılımı, I(γ) = Φ/π · cos γ). Bu tip gerçek ürün verisi değildir ve kullanıldığında `EM.ORNEK` bilgi bulgusu üretilir.
 
-### Veri modeli
+### Veriler
 
-Tip başına kayıt `{emFlux, blf, durationMin, mode, supply, responseS}` alanlarından oluşur. `mode` `maintained` ya da `non-maintained`, `supply` `self` ya da `central` değerini alır.
+Tip başına acil akı, BLF, süre (dk), işletme (sürekli / kesintili), besleme (kendinden akülü / merkezi) ve devreye girme süresi (s) girilir.
 
 ```text
 Φ_anma  = Φ_dağılım · lamba seti ölçeği · kullanıcı akı ölçeği     (Φ_dağılım = ∫∫ I sin γ dγ dC)
 k_acil  = Φ_acil / Φ_anma      (Φ_acil verilmişse)
         = BLF                  (yalnız BLF verilmişse)
         = tipin kendi verisi   (LuminaireType.emergency; şimdilik yalnız örnek tipte dolu)
-        = 1                    (veri yok → EM.AKI "denetlenmedi" bulgusu)
+        = 1                    (veri yok → EM.AKI "kontrol edilemedi" bulgusu)
 ```
 
 Acil hesapta tipin akı çarpanı k_acil ile çarpılır. Özgün tip nesnesi değişmez.
@@ -77,12 +79,12 @@ Yansıma 0 alınır, engel ve gölge hesaba katılmaz. MF ACILTIP'te girilir; va
 | Denetim | EN 1838:2013 madde | Yöntem |
 |---|---|---|
 | Kaçış yolu | 4.2 | Merkez hattı adım aralıklı kesitlere bölünür (varsayılan 0,5 m, köşeler dahil). Her kesitte merkez noktası ve orta bant üzerinde 5 nokta alınır; orta bant genişliğin %50'sidir (yarı genişlik w/4). Zeminde Eh hesaplanır. Koşullar: merkez Emin ≥ 1 lx, bant Emin ≥ 0,5 lx, merkez hattında Emax/Emin ≤ 40. w > 2 m ise yol n = ⌈w/2⌉ eşit şeride bölünür ve her şerit kendi merkez hattı ve bandıyla denetlenir. |
-| Anti-panik | 4.3 | Hücre merkezli ızgara kurulur, kenara 0,5 m'den yakın noktalar atılır. Çekirdek alanda Emin ≥ 0,5 lx ve Emax/Emin ≤ 40 aranır. Alan ≤ 60 m² ise bilgi notu üretilir (risk değerlendirmesine bağlıdır). Çekirdek nokta kalmazsa sonuç "denetlenmedi" olur. |
+| Anti-panik | 4.3 | Hücre merkezli ızgara kurulur, kenara 0,5 m'den yakın noktalar atılır. Çekirdek alanda Emin ≥ 0,5 lx ve Emax/Emin ≤ 40 aranır. Alan ≤ 60 m² ise bilgi notu üretilir (risk değerlendirmesine bağlıdır). Çekirdek nokta kalmazsa sonuç "kontrol edilemedi" olur. |
 | Yüksek risk | 4.4 | Gerekli değer E_req = max(0,1 · E_görev, 15 lx), görev düzleminde hesaplanır. Varsayılan ölçüt Emin ≥ E_req'tir (güvenli yönde yorum); tablodaki `olcut: 'ort'` ile Ē seçilebilir. Ayrıca düzgünlük ≥ 0,1 aranır. Düzgünlüğün tanımı doğrulanmadı: varsayılan `uo_tanim: 'max'` ile Emin/Emax kullanılır (en büyük:en küçük ≤ 10:1 okuması, güvenli yönde); `uo_tanim: 'ort'` ile EN 12665'in genel tanımı U0 = Emin/Ē (daha gevşek) seçilebilir. Sonuçta ikisi de (U0, Umax) raporlanır. |
 | Vurgu noktası | 4.1 | En yakın acil armatüre yatay uzaklık ≤ 2 m olmalıdır. Ekipman noktalarında (yangın, ilk yardım, alarm) E ≥ 5 lx aranır. Ölçü türü `Eh` (zeminde; tablonun taşıdığı 2013 değerleriyle tutarlı varsayılan) ya da `Ev` (ekipman yüzünde, 1,2 m'de, bakış yönü az; 2024 okuması, doğrulanmadı) olabilir. az verilmezse yüz yönü işaretlerle aynı kabulle ekleme dönüşü − 90°'dir (dönüş 0'da planda −Y). |
 | Kamaşma | 4.2 / 4.3 | Dünya çerçevesinde düşeyden 60°–90° bölgesi aranır. Her yön yerel (C, γ) açısına çevrilir, böylece eğimli armatür de doğru değerlendirilir. I(C, γ) ölçüm hücrelerinde çift doğrusal olduğundan en büyük değer ya bölgedeki bir ölçüm düğümünde ya da bölge sınırındadır: simetriyle açılmış tüm C düzlemlerinin ölçülmüş γ düğümleri (dünya γ'sı bölgedeyse) ve sınır değerlendirilir. Eğimsiz armatürde sınır köşeleri (C düzlemi, 60° / 90°) kesindir; eğimli armatürde sınır eğrisi 0,1° azimut adımla taranır (tek yaklaşım budur). Ek olarak azimut 5° × γ 1° kaba ızgara da taranır. Böylece armatür döndürülmüş olsa da ızgara arasına düşen dar tepe kaçırılmaz. Bulunan Imax, montaj yüksekliği kademesinin sınırıyla karşılaştırılır. Tip × yükseklik × duruş başına bir kez hesaplanır. |
 | Güvenlik işareti | 5 | Görüş mesafesi d = Z · h (Z = 100 dıştan, 200 içten aydınlatmalı). Kaçış yolu merkez hattının her noktası (≥ 1 m aralık) şu koşulları sağlayan bir işaretten görülmelidir: uzaklık ≤ d, işaret yüzünün dikiyle açı ≤ 80° (VoltCAD kabulü), duvar katmanlarıyla (`DUVAR`, `WALL`, `A-WALL`) kesişme yok. İşaret yüzü, dönüş 0'da planda −Y yönüne bakar (yön = dönüş − 90°). |
-| Süre | 4.2 / 4.3 | Anma süresi ≥ gerekli süre (varsayılan 60 dk). Kayıt yoksa "denetlenmedi" bulgusu üretilir. |
+| Süre | 4.2 / 4.3 | Anma süresi ≥ gerekli süre (varsayılan 60 dk). Kayıt yoksa "kontrol edilemedi" bulgusu üretilir. |
 | Ra | 4.2 / 4.3 | EULUMDAT lamba setinde CRI varsa Ra ≥ 40 aranır. |
 
 Anti-panik ve yüksek risk ızgarası: EN 1838 hesap ızgarası tanımlamaz. Bu yüzden EN 12464-1 kuralı ödünç alınır: p = 0,2 · 5^log10(d), d uzun kenardır, p en çok 10 m'dir. Arayüz bunu belirtir. Düğüm sayısı 40 000'i aşarsa aralık büyütülür.
@@ -101,11 +103,11 @@ Anti-panik ve yüksek risk ızgarası: EN 1838 hesap ızgarası tanımlamaz. Bu 
 | `EM.KAMASMA` | `EM.KAMASMA` |
 | `EM.ARMATUR` | `EM.SURE`, `EM.RA`, `EM.AKI`, `EM.ORNEK` |
 
-Bulgu başvurusu etiketli nesnenin UID'sidir, kamaşma bulgularında armatürlerin UID'leridir. Bu sayede MESAJLAR paletinden nesneye yakınlaşılabilir. Bulgu kimliği kararlıdır: yok sayma listesiyle uyumludur. `ACILDENETIM` başarısız noktaları `E-ACIL-HESAP` katmanında daire ve değer yazısıyla işaretler; yeniden çalıştırılınca eski işaretler silinir. Yalnız VoltCAD'in yazdığı işaretleyiciler (`_acilIsaret` bayrağı; DXF'te VOLTCAD XDATA'sında) silinir; kullanıcının bu katmana çizdiği nesneler korunur.
+Bulgu başvurusu etiketli nesnenin UID'sidir, kamaşma bulgularında armatürlerin UID'leridir. Bu sayede MESAJLAR paletinden nesneye yakınlaşılabilir. Bulgu kimliği kararlıdır: yok sayma listesiyle uyumludur. `ACILDENETIM` başarısız noktaları `E-ACIL-HESAP` katmanında daire ve değer yazısıyla işaretler; yeniden çalıştırılınca eski işaretler silinir. Yalnız VoltCAD'in yazdığı işaretleyiciler (DXF'te VOLTCAD XDATA'sında) silinir; kullanıcının bu katmana çizdiği nesneler korunur.
 
 ## Sınır tablosu ve sürümler
 
-`src/rules/en1838.json` yalnız madde numaralarını, sayıları ve VoltCAD'in kendi notlarını içerir; standart metni aktarılmamıştır.
+Kural dosyası yalnız madde numaralarını, sayıları ve VoltCAD'in kendi notlarını içerir; standart metni aktarılmamıştır.
 
 Değerler EN 1838:2013'ün yaygın olarak yayımlanmış sınırlarıdır. EN 1838:2024 yayımlanmış ve 2013 baskısının yerini almıştır. Kamuya açık özetlere göre 2024 baskısındaki değişiklikler şunlardır:
 

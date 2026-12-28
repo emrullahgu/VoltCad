@@ -7,6 +7,7 @@
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registerLayoutRename, registry as EXT } from '../ext-api.js';
 import { t, tc } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 import { fileLoss, noticeLoss } from './openguard.js';
 import { liveViewRect, plotDate, plotNotes } from './plot.js';
 import { plotPdfMulti, plotHooks } from '../pdf.js';
@@ -58,7 +59,7 @@ registerLayoutRename((doc, from, to) => {
   if (Array.isArray(st.known)) st.known = [...new Set(st.known.map((n) => (String(n) === from ? to : n)))];
   if (back) { st.list.splice(back.at, 0, ...back.rows); if (Array.isArray(st.known)) st.known.push(from); }
 });
-const curPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
+const curPath = () => currentPath(H()?.app);
 async function pickFile(accept, filters) {
   const dk = desk();
   if (dk?.openFile) { const r = await dk.openFile(filters); return r ? { name: r.name, path: r.path || null, data: r.data } : null; }
@@ -90,14 +91,14 @@ async function publishLoadSteps() {
  */
 async function loadDrawing(f) {
   const app = H()?.app;
-  if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
+  if (!app?.parseCad) throw new Error(t('DWG / DXF okuyucu hazır değil; programı yeniden başlatın'));
   const buf = f.data instanceof ArrayBuffer ? f.data.slice(0) : toBytes(f.data).slice().buffer;
   const res = await app.parseCad(f.name, buf);
   const d = new CadDocument();
   loadQuiet(d, res.db, f.name, await publishLoadSteps());
   d._fieldFile = { name: f.name, path: f.path || null }; // alanlar (dosya adı) geçerli çizime göre değil bu dosyaya göre
   let xrefs = [];
-  try { const { resolveXrefsOf } = await import('./xref.js'); xrefs = await resolveXrefsOf(d, res.db, f.path || null); } catch (err) { console.warn('PUBLISH: dış referans', f.name, err); }
+  try { xrefs = await EXT.resolveXrefsOf(d, res.db, f.path || null); } catch (err) { console.warn('PUBLISH: dış referans', f.name, err); }
   return { doc: d, xrefs, loss: fileLoss(f.name, res.db), hasXref: xrefBlocks(d).size > 0 };
 }
 /** Seçilen dosyayı oturum listesine koyar; dönüş: anahtar (masaüstü: yol, web: ad + içerik özeti) */
@@ -193,7 +194,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.stale) stale.push(baseOf(k));
     if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`)), loss };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: [...[EXT.staleDrawing?.()].filter(Boolean), ...job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`))], loss };
 
 }
 
@@ -364,7 +365,7 @@ async function openPublish() {
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();
             await noticeLoss(r.loss); // eksik okunan çizim basıldı: kapatılana kadar durur
-          } catch (err) { console.error(err); host.toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); }
+          } catch (err) { console.error(err); host.toast(t('Paftalar PDF olarak yazılamadı: {msg}', { msg: err.message }), true); }
           finally { btn.disabled = false; }
         } }, t('Yayınla'))));
     render(); refreshFont();

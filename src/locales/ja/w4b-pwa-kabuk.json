@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "インストールがキャンセルされました",
   "Yükleme penceresi açılamadı": "インストール ダイアログを開けませんでした",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "デスクトップ版の更新はインストーラー パッケージで提供されます。",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "更新を確認できませんでした（オフラインの可能性があります）",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "更新を確認できませんでした（オフラインの可能性があります）",
   "Yeni sürüm indiriliyor…": "新しいバージョンをダウンロードしています…",
   "En son sürümü kullanıyorsunuz": "最新バージョンを使用しています",
   "Çevrimdışı kullanım…": "オフライン使用…",

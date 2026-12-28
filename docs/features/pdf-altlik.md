@@ -2,7 +2,7 @@
 
 PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATTACH` gibi). Çizim yalnız PDF'in yolunu, sayfasını, yerini ve görünüm ayarlarını taşır. DXF'te `PDFUNDERLAY` / `PDFDEFINITION` nesneleridir.
 
-> **Doğrulama durumu:** Sınamalar sentetik PDF ve kamuya açık DXF başvurusuna göre elle kurulan çizimle, sayfalar pdf.js ile gerçekten çizilerek yapıldı. **Yazılan dosyalar AutoCAD'de açılmadı, Electron penceresinde görsel deneme yapılmadı.** Ölçekte "1 altlık birimi = PDF'te 1 inç" varsayılır; AutoCAD'de doğrulanmadı. Önemli işte bilinen bir ölçüyü denetleyin.
+<!-- geliştirici -->> **Doğrulama durumu:** Sınamalar sentetik PDF ve kamuya açık DXF başvurusuna göre elle kurulan çizimle, sayfalar pdf.js ile gerçekten çizilerek yapıldı.<!-- /geliştirici --> **Yazılan dosyalar AutoCAD'de açılmadı, Electron penceresinde görsel deneme yapılmadı.** Ölçekte "1 altlık birimi = PDF'te 1 inç" varsayılır; AutoCAD'de doğrulanmadı. Önemli işte bilinen bir ölçüyü denetleyin.
 
 ## Komutlar
 
@@ -13,7 +13,7 @@ PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATT
 | `PDFCLIP` | `PDFKIRP` | Kırpma: aç, kapat, sil, dikdörtgen, çokgen, ters |
 | `PDFADJUST` | `PDFAYAR` | Karşıtlık (20–100), soldurma (0–80), tek renk, zemine uydurma |
 | `PDFLAYERS` | `ULAYERS`, `PDFKATMAN` | PDF içindeki katmanları açar / kapatır (aynı PDF'in seçili altlıklarında) |
-| `PDFALTLIKAL` | `PDFIMPORTUNDERLAY` | Seçili altlığın vektörlerini aynı yer, ölçek, dönüklük, katman ve kırpma dikdörtgeniyle nesneye çevirir ([pdfimport2](pdfimport2.md)) |
+| `PDFALTLIKAL` | `PDFIMPORTUNDERLAY` | Seçili altlığın vektörlerini aynı yer, ölçek, dönüklük, katman ve kırpma dikdörtgeniyle nesneye çevirir ([pdfimport2](pdfimport2.md)). Ters ya da dikdörtgen olmayan kırpma uygulanamaz; gizli bölümün de alınacağı önce sorulur |
 | `ALTLIKOLCEK` | `UNDERLAYSCALE`, `RESIMOLCEK` | İki nokta + gerçek uzunluk → altlık ilk nokta çevresinde ölçeklenir. `Hizala`: ölçü doğrusu yatay / düşeye oturur. PDF, resim ve gömülü altlıkta çalışır |
 | `RESIMCIZGI` | `IMAGEVECTORIZE` | Taranmış resmin koyu çizgilerinin orta hattını çizgi / polyline yapar |
 | `PDFFRAME` | – | Sistem değişkeni: 0 çerçeve yok, 1 ekranda ve çıktıda, 2 yalnız ekranda |
@@ -46,7 +46,7 @@ XREF ile bağlanan DXF / DWG'nin içindeki PDF altlığı da gösterilir (model 
 
 ## Resimden çizgi
 
-Eşikleme (Otsu) → inceltme (Zhang–Suen) → iskelet izleme → sadeleştirme (Douglas–Peucker). Kavşaktan düz geçen kollar tek çizgi olur. Kırpılmış resimde yalnız görünen bölge işlenir. En çok 25 milyon piksel ve 50 000 çizgi. Yazı, sembol, dolgu, yay ve çizgi kalınlığı tanınmaz; sonuç elle denetlenmelidir.
+Resimdeki koyu çizgiler incelir, orta hatları çizgiye çevrilir ve sadeleştirilir. Kavşaktan düz geçen kollar tek çizgi olur. Kırpılmış resimde yalnız görünen bölge işlenir. En çok 25 milyon piksel ve 50 000 çizgi. Yazı, sembol, dolgu, yay ve çizgi kalınlığı tanınmaz; sonuç elle denetlenmelidir.
 
 ## Sınırlar
 

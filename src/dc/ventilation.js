@@ -14,6 +14,7 @@
 // Igas için verilen değerler TİPİKTİR (standart tablosundan kullanıcı doğrulamalıdır).
 import { CHEMS } from './battery.js';
 import { t } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 export const VENT_REF = {
   std: 'IEC 62485-2 (EN IEC 62485-2)',
@@ -38,6 +39,7 @@ export function ventilation(p = {}) {
   const n = numOr(p.n), C = numOr(p.Crt_Ah);
   if (!(n > 0)) errors.push(t('Hücre sayısı n pozitif olmalı'));
   if (!(C > 0)) errors.push(t('Anma kapasitesi Crt pozitif olmalı'));
+  errors.push(...alanDenetimi([[p.Igas, 'Igas [mA/Ah]', 0, 1000, { acik: true, bos: true }]]));
   let Igas = numOr(p.Igas), src = 'girdi';
   if (!(Igas > 0)) {
     const Ic = numOr(p.Icharge), fg = numOr(p.fg), fs = numOr(p.fs, 5);

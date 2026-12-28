@@ -1,5 +1,7 @@
 # Belge ↔ CRDT çift yönlü bağlama (collab-binding, Dalga 4B)
 
+<!-- geliştirici -->
+
 Bu birim açık çizimi (CadDocument) ortak çalışma modelinin CRDT belgesine bağlar. Yerel her adım CRDT'ye yazılır. Başka bir eşten gelen her değişiklik çizime uygulanır. Arayüz, ağ ve rıza diyaloğu bu birimde yoktur. Onlar collab-transport-core (4B) ve collab-session-ui (4D) birimlerindedir. Bu birim ağa hiçbir şey göndermez. Çizim verisi makineden çıkmaz.
 
 ## Dosyalar
@@ -78,7 +80,7 @@ Ayrıntılı başarım tezgâhı ve 300 bin nesne ölçümü collab-sim-tests bi
 ## Sınırlar
 
 - Commit dışında nesneyi yerinde değiştiren eklenti kodu fark edilmez. Bu durumda `resync()` çağrılmalıdır. Commit dışında eklenen nesne ise sıra denetiminde yakalanır ve yazılır.
-- Uzak eklemede DXF tutamacı (handle) çakışması düzeltilmez. Düzeltilseydi eşler ayrışırdı. DXF yazımı kendi tutamaç denetimini yapar.
+- Uzak eklemede DXF tanıtıcısı (handle) çakışması düzeltilmez. Düzeltilseydi eşler ayrışırdı. DXF yazımı kendi tanıtıcı denetimini yapar.
 - Uzak adım, bir komut sürerken (ör. tutamaçla sürükleme) gelebilir. Komutun kendi önizlemesiyle çakışmayı oturum arayüzü (collab-session-ui) yönetir.
 - `src/ext/actrec.js` (eylem kaydı) uzak adımda oluşturulan nesneleri kayda almaz. `src/ext/devices.js` uzak adımı yok sayar. Diğer kancalar yalnız önbellek temizler.
 - İşlem günlüğünde uzak adımın kullanıcı ve `peer` alanları kaynak eşin takma adıdır (`peer-1`, `peer-2` …; `remotePeer` etiketinden günlük örneği başına bellekte üretilir), komut alanı boştur. Yerel kullanıcının adı, o an açık olan aracı ve eşin etiketi uzak adıma yazılmaz.

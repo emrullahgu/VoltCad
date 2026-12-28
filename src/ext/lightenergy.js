@@ -6,7 +6,7 @@
 //   LPD, GUCYOGUNLUGU, GÜÇYOĞUNLUĞU                          hesap sonuçlarının LPD listesi
 // Kalıcılık: proje verisi extData('lightenergy') (.vcad). Armatür gücü GUC, sürücü SURUCU özniteliğinde (DWG/DXF ile taşınır).
 // FOTOMETRİ sonucu registerLightResultHook ile alınır → LPD hesaplanır ve saklanır. Kural paketi 'aydinlatma-enerji'.
-import { kararImi, kararMetni } from '../karar.js';
+import { alanDenetimi, geriAl, kararImi, kararMetni } from '../karar.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
@@ -25,7 +25,8 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { resolveInstances, lampSetFlux, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { luminairesFromInserts, ringArea } from '../photometry.js';
 import { buildNetGraph } from '../netgraph.js';
-import { getAttr, setAttr, parsePowerW, ensureAttdefs, isLoadSymbol } from '../electrical.js';
+import { commitPower, setLumPower } from '../autocircuit.js';
+import { getAttr, parsePowerW, isLoadSymbol, circuitKey } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum, tc, tcOut } from '../i18n.js';
@@ -126,7 +127,8 @@ export function collectLums(doc, { ids = null, G = undefined } = {}) {
     let Psum = 0, unknownP = 0, noDriver = 0;
     const drivers = {};
     // tipi atanmamış acil armatür projenin varsayılan (genel) tipine düşmez: gücü bilinmiyor sayılır
-    const emNoType = isEmergencyOnly(t.e) && !sanitizeOverride(t.e._illum)?.t && !attrOf(t.e, ATTR_TAGS.type) && !phStore().blockMap[t.e.name]?.type;
+    const typed = !!(sanitizeOverride(t.e._illum)?.t || attrOf(t.e, ATTR_TAGS.type) || phStore().blockMap[t.e.name]?.type);
+    const emNoType = isEmergencyOnly(t.e) && !typed;
     const leafTypes = leaves.map((leaf) => (types.length && !emNoType ? resolveInstances([leaf], rctx).instances[0] || null : null));
     leaves.forEach((leaf, i) => {
       const inst = leafTypes[i];
@@ -140,7 +142,7 @@ export function collectLums(doc, { ids = null, G = undefined } = {}) {
     const g = numAttr(t.e, 'GUC');
     out.push({
       id: t.id, uid: t.uid, e: t.e, pano: c.pano, devre: c.devre, n: leaves.length, P: unknownP === leaves.length ? null : Psum, unknownP,
-      declared: g != null && g > 0 ? g * nArr : null, drivers, noDriver, nArr, typeIds: [...new Set(leafTypes.filter(Boolean).map((x) => x.typeId))],
+      declared: g != null && g > 0 ? g * nArr : null, drivers, noDriver, nArr, typed: leafTypes.every((x) => x && x.src.type !== 'varsayılan'), typeIds: [...new Set(leafTypes.filter(Boolean).map((x) => x.typeId))],
     });
   }
   return out;
@@ -197,7 +199,7 @@ export function lpdFromResult(res, S = store()) {
   const r = lpd({ P: pw.unknown === pw.n ? null : pw.P, A, Eavg: res.stats?.Eavg });
   return {
     name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: todayIso(),
-    n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh', ...(res.src ? { src: res.src } : {}),
+    n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh', ...(res.skipped > 0 ? { skipped: res.skipped } : {}), ...(res.src ? { src: res.src } : {}),
   };
 }
 /** LPD kayıtları + bayatlık: armatürler, alan ya da tip gücü sonradan değiştiyse stale nedeni */
@@ -219,7 +221,7 @@ registerLightResultHook((res) => {
   const S = store();
   const rec = lpdFromResult(res, S);
   if (!rec) return;
-  S.results = S.results.filter((x) => x.name !== rec.name).concat(rec).slice(-LIMITS.results);
+  S.results = S.results.filter((x) => x.name !== rec.name).concat(rec);
   save();
   if (rec.lpd != null) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
@@ -296,30 +298,52 @@ export function computeLeni(doc = mdoc(), S = store()) {
 /**
  * Armatür gücünü GUC özniteliğine yazar (tek geri alma adımı). Yalnız aydınlatma sembolleri (yük sembolü) yazılır;
  * dizi eklemesinde GUC = toplam / (satır × sütun) (electrical.js collectCircuits çarpanıyla tutarlı).
- * @returns {{written: number, skipped: number, unknown: number}}
+ * Cetveldeki devre gücü de aynı adımda güncellenir (autocircuit.js commitPower); elle yazılmış P korunur.
+ * @returns {{written: number, skipped: number, unknown: number, rows: string[], kept: string[]}}
  */
 export function writeLumPower(doc = mdoc(), ids = null) {
   const lums = collectLums(doc, { ids });
-  const todo = [];
+  const todo = new Map();
   let skipped = 0, unknown = 0;
   for (const L of lums) {
     if (!isLoadSymbol(L.e)) { skipped++; continue; }
     if (L.P == null || L.unknownP) { unknown++; continue; }
-    const v = +(L.P / L.nArr).toFixed(1);
+    const v = lumW(L);
     if (numAttr(L.e, 'GUC') === v) continue;
-    todo.push({ id: L.id, v });
+    todo.set(L.id, v);
   }
-  if (!todo.length) return { written: 0, skipped, unknown };
-  for (const t of todo) { const e = doc.items.get(t.id)?.e; if (e?.name) ensureAttdefs(doc, e.name); }
-  let written = 0;
-  // modifyIds işlevi kimlik sırasıyla çağırır (tümü az önce bulundu): değerler aynı sırayla tüketilir
-  const queue = todo.map((t) => t.v);
-  doc.modifyIds(t('Armatür gücü → GUC ({length})', { length: todo.length }), todo.map((t) => t.id), (e) => {
-    const v = queue.shift();
-    if (v != null && setAttr(doc, e, 'GUC', String(v).replace('.', ','))) written++;
-  });
-  return { written, skipped, unknown };
+  if (!todo.size) return { written: 0, skipped, unknown, rows: [], kept: [] };
+  const r = commitPower(H_(), doc, t('Armatür gücü → GUC ({length})', { length: todo.size }), todo);
+  return { written: r.n, skipped, unknown, rows: r.rows, kept: r.kept };
 }
+const lumW = (L) => +(L.P / L.nArr).toFixed(1);
+/**
+ * Armatürü değişmiş ama sembol gücü eski kalmış devreler (autocircuit.js scheduleDrift). Yalnız tipi açıkça atanmış armatüre bakılır
+ * (ARMATURTIPI, öznitelik ya da sembol → tip eşlemesi): projenin varsayılan tipi bütün sembollere güç önermesin.
+ * Devrenin toplam farkı MESAJLAR'daki AYD.GUC sınırını (electricalFindings tol, varsayılan %5) aşmıyorsa bildirilmez; GUC boşsa hep bildirilir.
+ */
+export function lumPowerDiff(doc) {
+  const out = new Map(), empty = new Set(), ext = H_()?.project?.()?.ext;
+  if (!doc || doc.items !== mdoc()?.items || !ext?.photometry?.types?.length) return out;
+  const had = KEY in ext, lums = collectLums(doc, { G: null });
+  if (!had) delete ext[KEY]; // karşılaştırma proje verisine boş kayıt eklemesin
+  for (const L of lums) {
+    if (!L.typed || !L.pano || !L.devre || L.P == null || L.unknownP || !isLoadSymbol(L.e)) continue;
+    const g = numAttr(L.e, 'GUC'), v = lumW(L);
+    if (g != null && Math.abs(g - v) <= 0.051) continue;
+    const k = circuitKey(L.pano, L.devre), d = out.get(k) || { ids: [], from: 0, to: 0 };
+    if (!(g > 0)) empty.add(k);
+    d.ids.push(L.id); d.from += (g || 0) * L.nArr; d.to += v * L.nArr;
+    out.set(k, d);
+  }
+  const tol = +ext[KEY]?.tol || 0.05;
+  for (const c of circuitLoads(lums).values()) {
+    const k = circuitKey(c.pano, c.devre);
+    if (out.has(k) && !empty.has(k) && !c.unknownP && Math.abs(c.declared - c.P) <= tol * Math.max(c.P, c.declared)) out.delete(k);
+  }
+  return out;
+}
+setLumPower(lumPowerDiff, (doc, ids) => writeText(writeLumPower(doc, ids)));
 
 // ---------------- komutlar ----------------
 registerCommand(['LENI', 'AYDENERJI', 'AYDENERJİ', 'AYDINLATMAENERJISI', 'AYDINLATMAENERJİSİ', 'LIGHTENERGY'], 'lightenergy');
@@ -328,15 +352,20 @@ registerCommand(['SURUCUDENETIM', 'SÜRÜCÜDENETİM', 'ANIAKIM', 'INRUSHCHECK']
 registerCommand(['LPD', 'GUCYOGUNLUGU', 'GÜÇYOĞUNLUĞU', 'LPDLIST'], 'lpdlist');
 registerMenuItem({ label: t('Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…'), kbd: 'LENI', run: () => H_().editor.run('lightenergy') });
 
+/** Cetvelde ne olduğu: güncellenen devreler, elle yazıldığı için bırakılanlar */
+const panelText = (r) => [r.rows.length ? t(' — cetvelde gücü güncellenen devreler: {list}', { list: r.rows.join(', ') }) : '', r.kept.length ? t(' — cetvelde gücü elle yazılmış ya da eksik olduğu için değiştirilmeyen devreler: {list}', { list: r.kept.join(', ') }) : ''].join('');
+function writeText(r) {
+  return r.written
+    ? tn('{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown}{panel}', r.written, { panel: panelText(r), unknown: r.unknown ? tn('; {n} armatürün gücü bilinmiyor', r.unknown) : '' })
+    : t('Yazılacak GUC yok{unknown}', { unknown: r.unknown ? tn(' ({n} armatürün gücü bilinmiyor — LENI → armatür güçleri)', r.unknown) : '' });
+}
 registerAction('lumpowerwrite', (ed) => {
   const H = H_();
   const doc = mdoc(H);
   if (!doc) return;
   const sel = ed?.sel?.size ? [...ed.sel] : null;
   const r = writeLumPower(doc, sel);
-  H.toast?.(r.written
-    ? tn('{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin', r.written, { unknown: r.unknown ? tn('; {n} armatürün gücü bilinmiyor', r.unknown) : '' })
-    : t('Yazılacak GUC yok{unknown}', { unknown: r.unknown ? tn(' ({n} armatürün gücü bilinmiyor — LENI → armatür güçleri)', r.unknown) : '' }), !r.written && !!r.unknown);
+  H.toast?.(writeText(r), !r.written && !!r.unknown);
 });
 
 /** Devre özeti satırları (rapor / diyalog) */
@@ -397,7 +426,7 @@ function lpdTableEl(h, results, prof) {
   return h('table', { class: 'tbl', style: 'font-size:12px' },
     h('tr', {}, ...[t('Alan'), t('Armatür'), 'ΣP W', 'A m²', 'Ē lx', 'LPD W/m²', 'W/(m²·100 lx)', t('Sınır')].map((x) => h('th', {}, x))),
     ...results.map((r) => { const c = lpdVerdict(r, prof, t); return h('tr', { class: c?.ok === false ? 'bad' : '' },
-      h('td', {}, r.stale ? `${r.name} ⚠ ${t('BAYAT')} (${r.stale})` : r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
+      h('td', {}, r.stale ? `${r.name} ⚠ ${t('BAYAT')} (${r.stale})` : r.unverified ? `${r.name} ⚠ ${t('güncelliği kontrol edilemedi (eski sürümün kaydı)')}` : r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
       h('td', {}, fmtTr(r.lpd, 2)), h('td', {}, fmtTr(r.lpdn, 2)), h('td', { title: c?.missing?.join(', ') || '' }, c ? kararImi(c.ok) + (c.ok === null ? ` ${t('eksik: {list}', { list: c.missing.join(', ') })}` : '') : '—')); }));
 }
 
@@ -464,7 +493,7 @@ export function openLeniDialog() {
         const fw = lampSetFlux(ty.ph, ty.lampSet ?? 0).watt;
         const d = S.typeDrv[ty.id] || {};
         return h('tr', {}, h('td', {}, ty.id), h('td', {}, ty.ph?.info?.lumName || ty.file || ''), h('td', {}, fw > 0 ? fmtTr(fw, 1) : '—'),
-          h('td', {}, h('input', { value: S.typeP[ty.id] ?? '', placeholder: fw > 0 ? t('dosya') : t('gerekli'), style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (v === '') delete S.typeP[ty.id]; else S.typeP[ty.id] = v; save(); } })),
+          h('td', {}, h('input', { value: S.typeP[ty.id] ?? '', placeholder: fw > 0 ? t('dosya') : t('gerekli'), style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (String(e.target.value).trim() && !(v !== '' && v >= 0 && v <= 1e5)) { geriAl(e.target, S.typeP[ty.id], H.toast, 'P [W]'); return; } if (v === '') delete S.typeP[ty.id]; else S.typeP[ty.id] = v; save(); } })),
           h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete S.typeDrv[ty.id]; else S.typeDrv[ty.id] = { d: v, n: d.n || 1 }; save(); } },
             h('option', { value: '', selected: !d.d }, t('(yok)')), ...S.drivers.map((x) => h('option', { value: x.id, selected: d.d === x.id }, x.id)))),
           h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = Math.max(1, Math.min(64, Math.round(+num(e.target.value) || 1))); if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
@@ -503,9 +532,9 @@ export function openLeniDialog() {
           h('label', {}, t('Darbe tablosu üretici / ölçüm verisinden (aşım = hata)')),
           h('input', { type: 'checkbox', checked: !!S.inrush.pulseUser, onchange: (e) => { S.inrush.pulseUser = e.target.checked; save(); } }),
           h('label', {}, t('Uyarı eşiği (oran, 0–1)')),
-          h('input', { value: cfg.warn, style: 'width:60px', onchange: (e) => { S.inrush.warn = num(e.target.value); save(); } }),
+          h('input', { value: cfg.warn, style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (alanDenetimi([[v, 'warn', 0, 1, { acik: true }]]).length) { geriAl(e.target, cfg.warn, H.toast, 'warn'); return; } S.inrush.warn = v; save(); } }),
           h('label', {}, t('GUC karşılaştırma toleransı (oran)')),
-          h('input', { value: S.tol, style: 'width:60px', onchange: (e) => { const v = num(e.target.value); S.tol = v > 0 && v < 1 ? v : 0.05; save(); } })));
+          h('input', { value: S.tol, style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (!(v > 0 && v < 1)) { geriAl(e.target, S.tol, H.toast, 'tol'); return; } S.tol = v; save(); } })));
     };
     // --- tablolar (JSON)
     const renderTables = () => {
@@ -593,7 +622,7 @@ registerReportSection((D, ctx) => {
   if (hasZones) {
     const r = computeLeni(doc, S);
     const tb = table(S);
-    D.para(tOut('LENI (EN 15193-1:2017 basit yöntem; {surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır (kullanici_dogruladi: {verified}).', { surum: tb.surum, verified: S.defaultsUser ? tOut('kullanıcı tablosu') : 'false' }), 9);
+    D.para(tOut('LENI (EN 15193-1:2017 basit yöntem; {surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır.', { surum: tb.surum }), 9);
     D.table([{ t: tOut('Bölge'), w: 16 }, { t: tOut('Yöntem'), w: 9 }, { t: 'A m²', w: 8, align: 'right' }, { t: 'Pn W', w: 8, align: 'right' }, { t: 'tD/tN h', w: 11, align: 'right' }, { t: 'FO', w: 6, align: 'right' },
       { t: 'FD', w: 6, align: 'right' }, { t: 'FC', w: 6, align: 'right' }, { t: 'W_L kWh/a', w: 10, align: 'right' }, { t: 'W_P kWh/a', w: 9, align: 'right' }, { t: 'LENI', w: 8, align: 'right' }],
     [...r.zones.map((z) => [z.name, z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),

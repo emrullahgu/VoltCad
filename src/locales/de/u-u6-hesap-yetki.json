@@ -25,10 +25,10 @@
   "{feature}: {plan} aboneliğine dahildir": "{feature}: im {plan}-Abonnement enthalten",
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "Melden Sie sich für diese Funktion mit Ihrem VoltCAD-Konto an.",
   "Bu özellik mevcut aboneliğinize dahil değil.": "Diese Funktion ist in Ihrem aktuellen Abonnement nicht enthalten.",
-  "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "Die Offline-Frist des Berechtigungstokens ({days} Tage) ist abgelaufen; stellen Sie eine Internetverbindung her und erneuern Sie es.",
-  "Yetki belirteci başka bir cihaza ait.": "Das Berechtigungstoken gehört zu einem anderen Gerät.",
+  "İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.": "Die Offline-Frist des Berechtigungstokens ({days} Tage) ist abgelaufen; stellen Sie eine Internetverbindung her und erneuern Sie es.",
+  "Lisans bilgisi başka bir cihaza ait. HESAP penceresinde \"Yenile\" düğmesine basın.": "Die Lizenzdaten gehören zu einem anderen Gerät. Klicken Sie im Fenster ACCOUNT auf „Aktualisieren“.",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "Die Systemuhr wurde offenbar zurückgestellt; korrigieren Sie die Uhrzeit und versuchen Sie es erneut.",
-  "Yetki belirteci doğrulanamadı.": "Das Berechtigungstoken konnte nicht verifiziert werden.",
+  "Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde \"Yenile\" düğmesine basın.": "Die Lizenzdaten konnten nicht überprüft werden. Stellen Sie eine Internetverbindung her und klicken Sie im Fenster ACCOUNT auf „Aktualisieren“.",
   "Giriş yap": "Anmelden",
   "{days} günlük denemeyi başlat": "{days}-Tage-Testversion starten",
   "Denemeyi {days} gün uzat": "Testversion um {days} Tage verlängern",
@@ -75,7 +75,7 @@
   "Eğitim sürümü: çıktılara filigran eklenir": "Bildungsversion: Ausgaben werden mit einem Wasserzeichen versehen",
   "İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.": "Kein Schlüsselspeicher des Betriebssystems: Die Lizenzinformationen werden nur für diese Sitzung vorgehalten.",
   "VoltCAD hesabı": "VoltCAD-Konto",
-  "Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.": "In diesem Build ist kein Kontoserver konfiguriert (Community / aus dem Quellcode erstellt). Alle Funktionen sind freigeschaltet.",
+  "Bu sürüm hesap gerektirmez; bütün özellikler açıktır.": "Diese Version benötigt kein Konto; alle Funktionen sind freigeschaltet.",
   "Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.": "Die offizielle signierte Version, Updates, Support und Cloud-Dienste werden im Abonnement angeboten.",
   "Sunucu": "Server",
   "Giriş sistem tarayıcınızda yapılır. Hesabınız yoksa giriş sayfasından oluşturabilirsiniz; deneme {days} gündür ve kart istenmez.": "Die Anmeldung erfolgt in Ihrem Systembrowser. Wenn Sie kein Konto haben, können Sie auf der Anmeldeseite eines erstellen; die Testversion läuft {days} Tage, eine Karte ist nicht erforderlich.",
@@ -136,7 +136,7 @@
   "Açılışta süresi dolmuş yetki belirtecini yenile (1 açık; her gönderimde önizleme gösterilir)": "Abgelaufenes Berechtigungstoken beim Start erneuern (1 ein; bei jedem Senden wird eine Vorschau angezeigt)",
   "Hesap ve abonelik…": "Konto und Abonnement…",
   "Hakkında…": "Info…",
-  "Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.": {
+  "İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.": {
     "one": "Das Berechtigungstoken erreicht in {n} Tag seine Offline-Grenze; erneuern Sie es im Fenster ACCOUNT.",
     "other": "Das Berechtigungstoken erreicht in {n} Tagen seine Offline-Grenze; erneuern Sie es im Fenster ACCOUNT."
   },

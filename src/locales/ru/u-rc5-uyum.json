@@ -7,6 +7,6 @@
   "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Таблица не соответствует чертежу, расчёты не удалось проверить — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Откройте этот щит в окне PANO и нажмите \"{button}\"",
   "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "Значение P групп, мощность которых считывается не полностью, не удалось сравнить с чертежом: {list}",
-  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Несоответствий не найдено; однако таблица не соответствует чертежу, результат недействителен для установки на чертеже",
+  "SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde \"Çizimden güncelle\" düğmesine basıp denetimi yineleyin": "РЕЗУЛЬТАТ НЕДЕЙСТВИТЕЛЕН: таблица не соответствует чертежу. Нажмите «Обновить по чертежу» в окне PANEL и повторите проверку",
   "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Сечения не изменены — таблица не соответствует чертежу, сначала нажмите \"{button}\""
 }

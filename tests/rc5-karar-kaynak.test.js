@@ -33,6 +33,6 @@ test('KISADEVRE: "∞" yerine "kaynak verisi yok", bulgu denetlenemedi', async (
   assert.ok(R.buses.some((b) => b.infinite));
   assert.equal(R.issues.find((i) => i.code === 'infiniteSource').severity, 'unchecked'); assert.ok(R.counts.unchecked >= 1);
   const csv = scCsv(M, R); assert.match(csv, /kaynak verisi yok/); assert.doesNotMatch(csv, /∞/);
-  const el = await openTab('sc2'); assert.match(el.textContent, /kaynak verisi yok/); assert.match(el.textContent, /denetlenemedi/); assert.doesNotMatch(el.textContent, /∞/);
+  const el = await openTab('sc2'); assert.match(el.textContent, /kaynak verisi yok/); assert.match(el.textContent, /kontrol edilemedi/); assert.doesNotMatch(el.textContent, /∞/);
   for (const v of ['buses', 'circuits']) { const f = await openDialog(H, () => scDialog(v)); assert.match(f.textContent, /kaynak verisi yok/, v); assert.doesNotMatch(f.textContent, /∞/, v); }
 });

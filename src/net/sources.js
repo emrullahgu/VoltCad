@@ -19,6 +19,7 @@
 import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor, HOURS_YEAR } from '../losses.js';
 import { t, numLocale, localeNum, brokenDigits } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 export const REFS = {
   pei: t('IEC TS 60076-20:2017 (PEI tanımı, kayıp kapitalizasyonu yaklaşımı); AB Komisyon Tüzüğü 548/2014 Ek I, 2019/1783 ile değişik'),
@@ -35,6 +36,7 @@ export const GEN_KVA = [20, 30, 45, 60, 80, 100, 125, 150, 200, 250, 300, 350, 4
 export const START_METHODS = {
   DOL: { label: t('Doğrudan yol verme'), k: 1 },
   YD: { label: t('Yıldız-üçgen'), k: 1 / 3 },
+  AT: { label: t('Oto-trafo (a²)'), k: 0.65 ** 2 },
   SS: { label: t('Yumuşak yol verici'), k: 0.5 },
   VFD: { label: t('Frekans çevirici'), k: 0.2 },
 };
@@ -145,9 +147,16 @@ export function toc({ price = 0, P0 = 0, Pk = 0 }, { A, B }) {
  */
 export function compareAlternatives(alts, p = {}) {
   const Sload = pos(p.Sload);
+  const errors = alanDenetimi([[p.years, i18n.t('Değerlendirme süresi [yıl]'), 0, 100, { acik: true }], [p.rate, i18n.t('İskonto oranı [%]'), 0, 100],
+    [p.price, i18n.t('Enerji fiyatı [/kWh]'), 0, 1e6, { bos: true }], ...(Sload ? [] : [[p.beta, i18n.t('Tepe yük oranı β (elle)'), 0, 10, { acik: true, bos: true }]])]);
   const rows = (alts || []).map((a, idx) => {
-    const Sr = pos(a.Sr), P0 = Math.max(0, num(a.P0, 0)), Pk = Math.max(0, num(a.Pk, 0)), price = Math.max(0, num(a.price, 0));
+    const Sr = pos(a.Sr), P0 = pos(a.P0), Pk = pos(a.Pk), price = num(a.price);
     if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sr girilmeli') };
+    // girilmeyen kayıp ya da fiyat 0 sayılırsa verisi olmayan seçenek en ucuz çıkar
+    const kayip = { acik: true }, bos = (v) => String(v ?? '').trim() === '';
+    const alan = [[a.Sr, 'Sr', 0, 1e6], [a.P0, 'P0', 0, 1e4, kayip], [a.Pk, 'Pk', 0, 1e4, kayip], [a.price, i18n.t('Fiyat'), 0, 1e9]], miss = alan.filter((x) => bos(x[0]));
+    const bad = [...errors, ...(miss.length ? [t('Sıralamaya alınmadı, eksik ya da geçersiz: {list}', { list: miss.map((x) => x[1]).join(', ') })] : []), ...alanDenetimi(alan.filter((x) => !bos(x[0])))];
+    if (bad.length) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: bad.join('; ') };
     const beta = Sload ? Sload / Sr : Math.max(0, num(p.beta, 1));
     const cap = capitalization({ ...p, beta });
     const T = toc({ price, P0, Pk }, cap);
@@ -164,7 +173,7 @@ export function compareAlternatives(alts, p = {}) {
   sorted.forEach((r, i) => { r.rank = i + 1; });
   const best = sorted[0] || null;
   for (const r of valid) r.delta = best ? r.TOC - best.TOC : null;
-  return { rows, best, pvf: pvFactor(p.rate, p.years) };
+  return { rows, best, errors, pvf: pvFactor(p.rate, p.years) };
 }
 
 // ---------------- Trafo seçimi ----------------
@@ -177,27 +186,34 @@ export function selectTransformer(p) {
   const errors = [], warnings = [];
   const load = num(p.loadKVA, NaN);
   if (!(load > 0)) errors.push(t('Yük gücü (kVA) sıfırdan büyük olmalı'));
+  errors.push(...alanDenetimi([[p.diversity, i18n.t('Eşzamanlılık kd'), 0, 1, { acik: true }], [p.reserve, i18n.t('Yedek / büyüme payı [%]'), 0, 1000],
+    [p.maxLoading, i18n.t('En büyük yüklenme βmax [%]'), 0, 200, { acik: true }], [p.n, i18n.t('Paralel trafo sayısı'), 1, 100]]));
   const kd = num(p.diversity, 1) > 0 ? Math.min(1, num(p.diversity, 1)) : 1;
   const reserve = Math.max(0, num(p.reserve, 0)) / 100;
   const bmax = (num(p.maxLoading, 100) > 0 ? num(p.maxLoading, 100) : 100) / 100;
-  const n = Math.max(1, Math.round(num(p.n, 1)));
+  const nIn = num(p.n, 1), nBad = !(Number.isInteger(nIn) && nIn >= 1);
+  const n = Math.max(1, Math.round(nIn));
   const redundant = !!p.redundant && n > 1;
-  if (p.redundant && n < 2) warnings.push(t('Yedekli (n−1) seçim için en az 2 trafo gerekir — yedeksiz hesaplandı'));
-  if (errors.length) return { ok: false, errors, warnings };
+  const blocked = nBad || (p.redundant && n < 2); // istenen koşul sağlanmadan güç önerilmez
+  if (nBad) warnings.push(t('Paralel trafo sayısı 1 ya da daha büyük tam sayı olmalı ({n})', { n: String(p.n) }));
+  else if (blocked) warnings.push(t('Yedekli (n−1) seçim için en az 2 trafo gerekir: trafo önerilmedi, sayıyı artırın ya da yedekliyi kapatın'));
+  if (errors.length) return { ok: false, errors, warnings, Sr: null };
   const Sreq = load * kd * (1 + reserve);
   const nEff = redundant ? n - 1 : n;
   const SperUnit = Sreq / (nEff * bmax);
   const ratings = (Array.isArray(p.ratings) && p.ratings.length ? p.ratings : TRAFO_KVA).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
-  const Sr = ratings.find((r) => r >= SperUnit - 1e-9) ?? null;
-  if (Sr == null) warnings.push(t('Gereken birim güç {SperUnit} kVA en büyük anma gücünü ({v1} kVA) aşıyor — trafo sayısını artırın', { SperUnit: fmt(SperUnit, 0), v1: fmt(ratings[ratings.length - 1], 0) }));
+  const Sr = blocked ? null : ratings.find((r) => r >= SperUnit - 1e-9) ?? null;
+  if (Sr == null && !blocked) warnings.push(t('Gereken birim güç {SperUnit} kVA en büyük anma gücünü ({v1} kVA) aşıyor — trafo sayısını artırın', { SperUnit: fmt(SperUnit, 0), v1: fmt(ratings[ratings.length - 1], 0) }));
   const beta = Sr ? (load * kd) / (n * Sr) : null; // normal işletmede (tüm trafolar çalışırken) yük oranı
   const out = { ok: true, errors, warnings, load, kd, reserve, bmax, n, redundant, nEff, Sreq, SperUnit, Sr, beta, criterion: 'technical' };
-  if (p.criterion === 'toc' && Array.isArray(p.alternatives) && p.alternatives.length) {
+  if (!blocked && p.criterion === 'toc' && Array.isArray(p.alternatives) && p.alternatives.length) {
     const okAlts = p.alternatives.filter((a) => pos(a.Sr) && +a.Sr >= SperUnit - 1e-9);
     if (!okAlts.length) warnings.push(t('Alternatiflerin hiçbiri gereken birim gücü karşılamıyor — teknik seçim gösterildi'));
     else {
       const cmp = compareAlternatives(okAlts, { ...(p.cap || {}), Sload: (load * kd) / n, tiers: p.tiers });
       if (cmp.best) { out.criterion = 'toc'; out.best = cmp.best; out.compare = cmp; out.Sr = cmp.best.Sr; out.beta = cmp.best.beta; }
+      else if (cmp.errors.length) warnings.push(...cmp.errors.map((neden) => t('TOC ile seçilemedi, teknik seçim gösterildi: {neden}', { neden })));
+      else warnings.push(t('Gereken gücü karşılayan alternatiflerin P0, Pk ya da fiyatı eksik: TOC ile seçilemedi, teknik seçim gösterildi'));
     }
   }
   return out;
@@ -238,6 +254,15 @@ export function voltageDip(Sstep, Sgen, xd = 0.25) {
  */
 export function sizeGenerator(p) {
   const errors = [], warnings = [];
+  if (p.incomplete?.length) errors.push(t('Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın', { list: p.incomplete.join(', ') }));
+  // boş / okunamayan yük satırı listeden sessizce düşerse ve cos φ varsayılana dönerse jeneratör küçük seçilir
+  for (const [i, l] of (p.loads || []).entries()) {
+    const ad = l.name || i18n.t('Yük {n}', { n: i + 1 });
+    errors.push(...alanDenetimi([[l.kW ?? '', `${ad}, kW`, 0, 1e5]]));
+    if (num(l.kW, 0) > 0) errors.push(...alanDenetimi([[l.cos, `${ad}, cos φ`, 0, 1, { acik: true, bos: !!l.motor }], ...(l.motor ? [[l.eta, `${ad}, η`, 0, 1, { acik: true, bos: true }], [l.kst, `${ad}, Ist/In`, 0, 20, { acik: true, bos: true }]] : [])]));
+  }
+  errors.push(...alanDenetimi([[p.diversity, i18n.t('Eşzamanlılık kd'), 0, 1, { acik: true }], [p.maxLoading, i18n.t('Sürekli yüklenme sınırı [%]'), 0, 150, { acik: true }],
+    [p.xd, 'x′d [p.u.]', 0, 2, { acik: true }], [p.dip, i18n.t('İzin verilen gerilim çökmesi [%]'), 0, 99, { acik: true }], [p.startCap, i18n.t('Kalkış kVA kapasitesi [×Sr]'), 0, 20, { acik: true }]]));
   const loads = (p.loads || []).filter((l) => num(l.kW, 0) > 0);
   if (!loads.length) errors.push(t('En az bir yük (kW > 0) girilmeli'));
   const kd = num(p.diversity, 1) > 0 ? Math.min(1, num(p.diversity, 1)) : 1;
@@ -245,7 +270,7 @@ export function sizeGenerator(p) {
   const xd = num(p.xd, 0.25) > 0 ? num(p.xd, 0.25) : 0.25;
   const dip = (num(p.dip, 15) > 0 && num(p.dip, 15) < 100 ? num(p.dip, 15) : 15) / 100;
   const startCap = num(p.startCap, 2.5) > 0 ? num(p.startCap, 2.5) : 2.5;
-  if (errors.length) return { ok: false, errors, warnings };
+  if (errors.length) return { ok: false, errors, warnings, incomplete: p.incomplete };
   const rows = loads.map((l) => ({ name: l.name || '', kW: +l.kW, motor: !!l.motor, S: loadKVA(l), Sstart: startKVA(l), method: l.motor ? (START_METHODS[l.start] ? l.start : 'DOL') : null }));
   const asm = loads.map((l) => ({ name: l.name || 'Motor', a: motorAssumed(l) })).filter((x) => x.a.length);
   if (asm.length) warnings.push(t('Motor verisi girilmedi, kabul edilen: {list}', { list: asm.map((x) => `${x.name} (${x.a.join(', ')})`).join('; ') }));
@@ -255,7 +280,10 @@ export function sizeGenerator(p) {
   const motors = rows.filter((r) => r.motor);
   const step = motors.length ? motors.reduce((a, b) => (b.Sstart > a.Sstart ? b : a)) : null;
   const Sdip = step ? (step.Sstart * xd * (1 - dip)) / dip : 0;
-  const Speak = step ? Math.max(0, Srun - step.S * kd) + step.Sstart : 0;
+  // kalkış kVA kapasitesi: en ağır toplamı en büyük kalkışlı motor vermeyebilir (çalışırken büyük pay alan motor çıkarılır)
+  const peakOf = (r) => Math.max(0, Srun - r.S * kd) + r.Sstart;
+  const capStep = motors.length ? motors.reduce((a, b) => (peakOf(b) > peakOf(a) ? b : a)) : null;
+  const Speak = capStep ? peakOf(capStep) : 0;
   const Scap = step ? Speak / startCap : 0;
   const Sreq = Math.max(Scont, Sdip, Scap);
   const governing = Sreq === Scont ? t('sürekli yük') : Sreq === Sdip ? t('kalkışta gerilim çökmesi') : t('kalkış kVA kapasitesi');
@@ -264,7 +292,7 @@ export function sizeGenerator(p) {
   if (Sgen == null) warnings.push(t('Gereken güç {Sreq} kVA listedeki en büyük jeneratörü aşıyor — paralel jeneratör ya da kalkış yöntemi değişikliği düşünün', { Sreq: fmt(Sreq, 0) }));
   const dipAt = step && Sgen ? voltageDip(step.Sstart, Sgen, xd) : 0;
   if (step && step.method === 'DOL' && Sdip > 2 * Scont) warnings.push(t('{v1} doğrudan yol vermede jeneratörü büyütüyor — yumuşak yol verici / frekans çevirici değerlendirin', { v1: step.name || t('En büyük motor') }));
-  return { ok: true, errors, warnings, rows, kd, bmax, xd, dip, startCap, Srun, Scont, step, Sdip, Speak, Scap, Sreq, governing, Sgen, dipAt, loadAt: Sgen ? Srun / Sgen : null };
+  return { ok: true, errors, warnings, rows, kd, bmax, xd, dip, startCap, Srun, Scont, step, capStep, Sdip, Speak, Scap, Sreq, governing, Sgen, dipAt, loadAt: Sgen ? Srun / Sgen : null };
 }
 
 // ---- d3a/thermeq ----

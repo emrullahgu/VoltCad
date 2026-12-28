@@ -9,7 +9,7 @@ export default {
       code: 'DRW.GUC', scope: 'load', severity: 'info',
       title: t('Yük sembolünde GUC özniteliği boş'),
       requirements: [{ facet: 'prop', name: 'gucMissing', value: true, cardinality: 'prohibited' }],
-      message: t('{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır'),
+      message: t('{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre "kontrol edilemedi" olur'),
       fix: t('Sembolün GUC özniteliğine gücü (W) yazın'),
     },
     {

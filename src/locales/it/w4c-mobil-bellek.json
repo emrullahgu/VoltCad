@@ -38,10 +38,10 @@
   "Bellek bütçesi": "Budget di memoria",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "Questo disegno è grande per questo dispositivo: è adatto alla visualizzazione e alla misurazione; per la modifica e i calcoli onerosi si consiglia la versione desktop.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "Il profilo a memoria ridotta limita la risoluzione dell'area di disegno; la vista 3D e i calcoli illuminotecnici/di rete aumentano rapidamente l'uso della memoria.",
-  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "I coefficienti sono empirici. La riga di misurazione viene scritta negli Appunti solo se la si copia e non viene mai inviata altrove.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız kopyalama belleğine yazılır, hiçbir yere gönderilmez.": "I coefficienti sono empirici. La riga di misurazione viene scritta negli Appunti solo se la si copia e non viene mai inviata altrove.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "Modello del dispositivo (facoltativo, solo per la riga di misurazione)",
-  "Ölçüm satırı panoya kopyalandı": "Riga di misurazione copiata negli Appunti",
-  "Pano kullanılamadı; metni seçip kopyalayın": "Appunti non disponibili; selezionare il testo e copiarlo",
+  "Ölçüm satırı kopyalandı (Ctrl+V ile yapıştırın)": "Riga di misurazione copiata negli Appunti",
+  "Kopyalanamadı; seçili metni Ctrl+C ile kopyalayın": "Appunti non disponibili; selezionare il testo e copiarlo",
   "Ölçüm satırını kopyala": "Copia riga di misurazione",
   "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (quota del thread principale; worker WASM escluso)",
   "Ayrıştırma süresi": "Tempo di analisi"

@@ -1,7 +1,7 @@
 {
   "\"manifestVersion\" 1 ya da 2 olmalı": "يجب أن تكون قيمة \"manifestVersion\" 1 أو 2",
   "\"{field}\" yalnız \"manifestVersion\": 2 ile geçerli — yok sayıldı": "\"{field}\" صالح فقط مع \"manifestVersion\": 2 — تم تجاهله",
-  "\"permissionReasons\" {izin: gerekçe} nesnesi olmalı": "يجب أن يكون \"permissionReasons\" كائناً بالشكل {izin: gerekçe}",
+  "\"permissionReasons\" {izin: gerekçe} nesnesi olmalı": "يجب أن يكون \"permissionReasons\" كائناً بالشكل {الإذن: السبب}",
   "İstenmeyen izin için gerekçe yok sayıldı: {permission}": "تم تجاهل سبب لإذن غير مطلوب: {permission}",
   "\"{permission}\" izninin gerekçesi 1–300 karakter metin olmalı (denetim karakteri yok)": "يجب أن يكون سبب الإذن \"{permission}\" نصاً من 1–300 حرف (دون أحرف تحكّم)",
   "manifestVersion 2: \"{permission}\" izni için \"permissionReasons\" içinde gerekçe zorunlu": "manifestVersion 2: السبب في \"permissionReasons\" إلزامي للإذن \"{permission}\"",

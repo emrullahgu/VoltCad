@@ -5,7 +5,7 @@
   "DİKKAT: {text}.": "ВНИМАНИЕ: {text}.",
   "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "старая трасса без символов удалена, построена новая (отмена: U)",
   "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Чертежи внешних ссылок не учтены как материал: {list}. Символов из них в этой ведомости нет.",
-  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ВНИМАНИЕ: учтены и символы на слоях, название которых указывает на существующие или демонтируемые установки: {list}. Вычтите их, если это не новый материал.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse metrajdan çıkarın.": "ВНИМАНИЕ: учтены и символы на слоях, название которых указывает на существующие или демонтируемые установки: {list}. Вычтите их, если это не новый материал.",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "Единицы файла \"{name}\" изменились ({v} → {v1}); масштаб вставки остался прежним. Если план отображается не в том размере, измените масштаб вставки в {k} раз командой SCALE.",
   "Dış referans sıradan bloğa dönüştü: {list}": "Внешняя ссылка превратилась в обычный блок: {list}",
   "{n} sembol linye güzergâhının dışında": "символов вне трассы группы: {n}",

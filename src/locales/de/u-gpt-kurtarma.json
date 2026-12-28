@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "Gespeicherte Verteilerdaten",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "In diesem Browser sind Verteilerdaten unter dem Namen „{name}“ gespeichert: {panels} ({when}). Sie können zu einer gleichnamigen Zeichnung in einem anderen Ordner gehören. Gehören sie zu der Datei, die Sie öffnen?",
+  "Hayır, boş panoyla aç": "Nein, mit leerem Verteiler öffnen",
+  "Evet, bu dosyanın": "Ja, zu dieser Datei",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "Es gibt mehrere Vorlagen mit diesem Namen; geben Sie den vollständigen Pfad ein: {list}"
+}

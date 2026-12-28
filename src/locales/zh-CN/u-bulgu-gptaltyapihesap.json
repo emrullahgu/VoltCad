@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "启动 kVA 判据：{name} 最后启动时为 {Speak} kVA → 发电机 ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "放电表中 {t} 分钟出现多次：每个时间只能输入一次",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "并联电池串数必须为正整数",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "上次结果基于旧输入，未显示；请重新运行。",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "自动投切补偿未计入启动计算：{list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "单体放电终止电压 {Vend} V < {VendMin} V（{label} 典型下限）：请减少单体数或提高 Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k}（中性线 = 相导体截面）→ IzB ≥ I1/k = {iz} A；减小截面中性线：{half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 附录 E（E.52.1：I1 ≤ k·IzB, I1: 电缆的基波电流）：{txt}。"
+}

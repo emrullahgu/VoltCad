@@ -55,7 +55,7 @@ Menü (`Görünüm → 3B görünüm`): `RSAHNE`, `RKAMERA`.
 }
 ```
 
-Sahne koordinatları **metre** ve **Y yukarıdır** (glTF 2.0 kuralı). Çizim noktasından dönüşüm `src/export3d.js` ile aynıdır:
+Sahne koordinatları **metre** ve **Y yukarıdır** (glTF 2.0 kuralı). <!-- geliştirici -->Çizim noktasından dönüşüm `src/export3d.js` ile aynıdır:<!-- /geliştirici -->
 
 ```
 p_sahne = ((x − ox)·s, (z − oz)·s, −(y − oy)·s)      s = unit.m, o = origin
@@ -122,11 +122,11 @@ I_etkin = intensity · dim · k_g
 
 `k_g`, bağlı sahnede ışığın kontrol grubunun karartma düzeyidir (`src/light/scenes.js` `levelOf`). Sahnede tanımsız grup, sahnenin varsayılan düzeyini alır. Grupsuz ışık ya da bağ yoksa `k_g = 1` olur. Örnek: %50 kısılmış grupta 1000 cd'lik ışık 500 cd verir.
 
-Bu birim ışıkları armatürlerden üretmez. Armatür → render ışığı dönüşümü (IES/LDT, spot yaklaşığı) `src/render/photolights.js` modülündedir (bkz. [photolights](photolights.md)).
+Bu birim ışıkları armatürlerden üretmez. <!-- geliştirici -->Armatür → render ışığı dönüşümü (IES/LDT, spot yaklaşığı) `src/render/photolights.js` modülündedir (bkz. [photolights](photolights.md)).<!-- /geliştirici -->
 
 ## `.vcad` kalıcılığı ve göç
 
-Sahne `.vcad` dosyasında `docExt.renderscene` altında saklanır (`registerNativeHook`). Boş sahne (kamera, ışık, bağ, malzeme ve ek alanı yok) yazılmaz. DXF ya da DWG açılınca önceki çizimin sahnesi temizlenir.
+Sahne `.vcad` dosyasında saklanır (`registerNativeHook`). Boş sahne (kamera, ışık, bağ, malzeme ve ek alanı yok) yazılmaz. DXF ya da DWG açılınca önceki çizimin sahnesi temizlenir.
 
 Okumada şu adımlar uygulanır:
 
@@ -152,7 +152,7 @@ v0 koordinatları çizim birimi ve Z yukarıdır. Karartma yüzde (0–100) olar
 
 ## Birim
 
-Sahne birimi çizimin `$INSUNITS` değerinden alınır: 1 → in, 2 → ft, 4 → mm, 5 → cm, 6 → m. Tanımsız ya da desteklenmeyen birimde, uygulamanın geri kalanı gibi mm kabul edilir. VoltCAD'de birim değişikliği yalnız etikettir: nesne koordinatları aynı sayılarla kalır. Bu yüzden çizim birimi değişince `origin` olduğu gibi korunur. Metre cinsinden bütün uzunluklar k = yeni birim (m) / eski birim (m) ile ölçeklenir: kamera ve ışık konumu (`translation`), `targetDistance`, `znear` / `zfar`, dik izdüşümde `xmag` / `ymag` ve ışık erimi (`range`). Böylece kameralar ve ışıklar geometriye göre aynı yerde kalır. Dönüşler, açılar, ışık şiddeti ve pozlama değişmez.
+Sahne birimi çizimin `$INSUNITS` değerinden alınır: bütün birimler (1–24) tanınır. Birimsiz çizimde, uygulamanın geri kalanı gibi mm kabul edilir. VoltCAD'de birim değişikliği yalnız etikettir: nesne koordinatları aynı sayılarla kalır. Bu yüzden çizim birimi değişince `origin` olduğu gibi korunur. Metre cinsinden bütün uzunluklar k = yeni birim (m) / eski birim (m) ile ölçeklenir: kamera ve ışık konumu (`translation`), `targetDistance`, `znear` / `zfar`, dik izdüşümde `xmag` / `ymag` ve ışık erimi (`range`). Böylece kameralar ve ışıklar geometriye göre aynı yerde kalır. Dönüşler, açılar, ışık şiddeti ve pozlama değişmez.
 
 ## Gizlilik
 
@@ -160,7 +160,7 @@ Sahne yalnız yerel belgeye (`.vcad`) yazılır. Bu birim ağ erişimi yapmaz.
 
 ## Sınırlamalar
 
-- Gökyüzü ortamı (`environment.kind = 'sky'`) yalnız bir seçenek olarak saklanır. Gökyüzü modeli dl-sky birimindedir.
+- Gökyüzü ortamı yalnız bir seçenek olarak saklanır. Gökyüzü modeli dl-sky birimindedir.
 - `materials` alanını `MALZEME` komutu yazar (bkz. [materials](materials.md)); bu birim içeriğini doğrulamaz.
 - Işık listesi diyalogda düzenlenmez; armatürlerden üretimin de arayüz komutu yoktur (bkz. [photolights](photolights.md)).
 - Etkin şiddet doğrusal kabul edilir. Sürücü verimi ve kısmada renk sıcaklığı kayması yok sayılır (SAHNE ile aynı kabul).

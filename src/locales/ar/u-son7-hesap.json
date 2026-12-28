@@ -1,0 +1,17 @@
+{
+  "En kötü durum belirlenemedi: {why}": "تعذّر تحديد أسوأ حالة: {why}",
+  "{name}: {why} — en kötü durum belirlenemez, etiket üretilmez": "{name}: {why} — لا يمكن تحديد أسوأ حالة، ولن تُنشأ لافتة",
+  "Devresi olmayan boş pano ({name}) ve ana şalteri sayılmadı.": "لم تُحسب اللوحة الفارغة التي لا دارات فيها ({name}) ولا مفتاحها الرئيسي.",
+  "Kısa devre dayanımı kontrol edilemedi: {list}": "تعذّر التحقق من تحمّل القصر: {list}",
+  "{label}: I = {I} A, t = {t} s → cihaz açmıyor{stage}  ": "{label}: I = {I} A, t = {t} s → الجهاز لا يفصل{stage}  ",
+  "{name} için önerilmiş işletme modları da silindi: {modes}.": "حُذفت أيضًا أوضاع التشغيل المقترحة لـ {name}: {modes}.",
+  "Hiçbir şey alınmadı, proje değişmedi.": "لم يُؤخذ أي شيء، ولم يتغير المشروع.",
+  "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)": "IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: تربة، أنبوب، هواء)",
+  "En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}": "أكبر تيار قصر هو حد أدنى فقط ({buses}): {why}",
+  "AG (alçak gerilim)": "جهد منخفض (LV)",
+  "Kuplajın kapalı olduğu işletme modu hesaplanmadı: en kötü durum belirsiz": "لم يُحسب وضع تشغيل يكون فيه الرابط مغلقًا: أسوأ حالة غير معروفة",
+  "Ik3 yalnız alt sınır (en az {ik} kA); {list}": "Ik3 حد أدنى فقط (على الأقل {ik} kA)؛ {list}",
+  "Kesit değiştirilmedi — başka bir koşulu (Σ%e, otomatik kesme …) sağlanmayan ya da kontrol edilemeyen devreler: {list}": "لم يتغير المقطع — دارات لم يتحقق فيها شرط آخر (Σ%e، الفصل التلقائي …) أو تعذّر التحقق منه: {list}",
+  "Kesit değiştirilmedi — devre kesitleri yeterli, panonun sağlanmayan ya da kontrol edilemeyen koşulları özet bölümünde yazıyor": "لم يتغير المقطع — مقاطع الدارات كافية؛ شروط اللوحة غير المحققة أو التي تعذّر التحقق منها مذكورة في الملخص",
+  "kısmi seçici: Is = {is} A'e kadar (Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın": "انتقائي جزئيًا: حتى Is = {is} A (Ik ≥ {ik} A) — تحقق من جدول الانتقائية للشركة المصنعة"
+}

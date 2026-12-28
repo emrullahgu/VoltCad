@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "Критерий пусковой мощности: {Speak} кВ·А, когда {name} пускается последним → генератор ≥ {Scap} кВ·А",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "{t} мин встречается в таблице разряда более одного раза: укажите каждое время один раз",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "Число параллельных ветвей должно быть целым положительным",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "Последний результат получен по старым данным и не показан; запустите расчёт заново.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "Компенсация с автоматическими ступенями не учтена в расчёте пуска: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "Конечное напряжение разряда на элемент {Vend} В < {VendMin} В (типичный нижний предел для {label}): уменьшите число элементов или повысьте Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (нейтраль = сечению фазы) → IzB ≥ I1/k = {iz} А; уменьшенная нейтраль: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024, приложение E (E.52.1: I1 ≤ k·IzB, I1: ток основной частоты кабеля): {txt}."
+}

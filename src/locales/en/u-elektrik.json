@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "the number of parallel cables must be a whole number",
   "çizimdeki sembollerin bir bölümünün gücü": "power of some symbols in the drawing",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Correct the negative, fractional or non-numeric values in the panel fields",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Invalid panel value, result could not be checked: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "Invalid panel value, result could not be checked: {liste}"
 }

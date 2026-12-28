@@ -1,0 +1,5 @@
+{
+  "Güç (GUC) eski sembolden taşındı ({n} ekleme): yeni sembolün gücü farklıysa GUC değerini güncelleyin": "A potência (GUC) foi mantida do símbolo antigo ({n} inserções): atualize o valor GUC se a potência do novo símbolo for diferente",
+  "Anlaşılmayan sözcük dikkate alınmadı: {list}": "Palavras não reconhecidas foram ignoradas: {list}",
+  "ESNET yalnız XY düzleminde çalışır: {z} birimlik Z farkı uygulanmadı": "STRETCH atua somente no plano XY: a diferença em Z de {z} unidades não foi aplicada"
+}

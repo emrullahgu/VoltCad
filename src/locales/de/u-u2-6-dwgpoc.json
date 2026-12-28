@@ -6,7 +6,7 @@
   "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Objekt mit Handle {h} kann nicht sicher neu kodiert werden (die Definition reproduziert die Rohbits nicht exakt); Bearbeitung abgelehnt",
   "Zincirde çözülemeyen varlık: {h}": "Nicht dekodierbares Objekt in der Kette: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "Das letzte Objekt kann nicht dekodiert werden; es wurde nichts hinzugefügt",
-  "Katman tutamacı belirlenemedi": "Layer-Handle konnte nicht ermittelt werden",
+  "Katman tanıtıcısı belirlenemedi": "Layer-Handle konnte nicht ermittelt werden",
   "Varlık çözülemedi: {h}": "Objekt konnte nicht dekodiert werden: {h}",
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: Das Löschen von Objekten mit Reaktoren, Erweiterungswörterbuch oder Unterobjekten ist in dieser Version nicht verfügbar",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Container wird gelesen/geschrieben; Header-Felder folgen dem R2000-Zweig, Bearbeitung nicht getestet",

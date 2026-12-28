@@ -1,18 +1,18 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "CAUTION: symbols on a legend layer that are not in a block and have no circuit were also counted: {list}. Subtract them if they are part of the symbol list.",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "CAUTION: symbols on a legend layer that are not in a block and have no circuit were also counted: {list}. Subtract them if they are part of the symbol list.",
   "katman\u0004Kilitli": "Locked",
   "ok ucu\u0004Kapalı": "Closed",
   "şalter\u0004Kilitli": "Locked",
   "çizgi\u0004Eğri": "Curved",
   "degrade\u0004Eğri": "Curved",
   "boyut\u0004Kilit": "Lock",
-  "görünüş\u0004Gecerli": "Current",
+  "görünüş\u0004Geçerli": "Current",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "one": "The description of {n} circuit in the schedule was updated to the new symbol",
     "other": "The descriptions of {n} circuits in the schedule were updated to the new symbol"
   },
   "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Single-line diagram, schedule or riser diagram in the drawing is out of date",
-  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Delete the old drawing and place it again from the PANO window",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Delete the old drawing and place it again from the PANEL window",
   "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "The riser diagram in the drawing does not match the panel project (name, power, cable or main breaker changed)",
   "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: the panelboard of the single-line diagram and schedule in the drawing is not in the project (deleted or renamed)",
   "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: the single-line diagram and schedule in the drawing are out of date; the result written there is not the result of the current schedule",

@@ -1,4 +1,5 @@
 {
+  "Kes / kopyala / yapıştır": "Clipboard",
   "Baz noktasıyla kopyala": "Copy with Base Point",
   "Blok olarak yapıştır": "Paste as Block",
   "Asıl koordinatlara yapıştır": "Paste to Original Coordinates",
@@ -31,7 +32,7 @@
   "Nesne yakalama izleme": "Object Snap Tracking",
   "2B nesne yakalama": "2D Object Snap",
   "Grup seçimi": "Selection Grouping",
-  "Açık zemin": "Light Background",
+  "Beyaz zemin": "Light Background",
   "Sağ tık özelleştirme…": "Right-Click Customization…",
   "Seçenekler": "Options",
   "Kullanıcı tercihleri": "User Preferences",

@@ -1,5 +1,7 @@
 # Gün ışığı gök modelleri ve gök bölütlemesi (Dalga 4, dl-sky)
 
+<!-- geliştirici -->
+
 **Ne yapar:** Gün ışığı hesaplarının ortak çekirdeğidir. Gökyüzünün parıltı dağılımını beş modelle verir: düzgün gök, CIE geleneksel kapalı gök, CIE genel gök (ISO 15469 / CIE S 011'in 15 standart tipi), CIE açık gök ve Perez tüm-hava gök modeli. Gök yarıküresini Tregenza (145 parça) ya da Reinhart MF n alt bölütlemesiyle parçalara ayırır. Her parçaya parıltı ve aydınlık düzeyi payı atanır. Buna **gök vektörü** denir.
 
 Bu birimin arayüzü ve komutu yoktur. Saf, DOM'suz modüllerdir, işçi (worker) içinde de çalışır. Kullanan birimler: dl-climate, dl-df-splitflux, dl-skyrad, dl-dc, render-gltf-blender-bundle.

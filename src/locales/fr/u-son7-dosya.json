@@ -1,0 +1,6 @@
+{
+  "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "Le nom « {name} » a été modifié par une action dans un autre onglet ; ce renommage a été ignoré.",
+  "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "Impossible d’annuler le renommage : le nom « {name} » a été modifié par une action dans un autre onglet. Annulez d’abord dans cet onglet ; saisissez de nouveau U pour ignorer cette étape.",
+  "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "Les données d’application (XDATA) de {n} objet(s) ont été mélangées ou n’ont pas été écrites ; le programme qui les a écrites risque de ne pas les trouver : {list}",
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "Les données d’application (XDATA) des objets n’ont pas pu être vérifiées"
+}

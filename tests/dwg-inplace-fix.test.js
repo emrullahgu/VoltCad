@@ -198,7 +198,7 @@ test('8: eklenen LINE\'ın katmanı ve rengi de denetlenir; modify yalnız uç n
 
 test('8: katman yerine başka nesnenin tutamacı verilirse ekleme reddedilir (R2000 ve R2018)', () => {
   for (const [C, bytes] of [[InplaceR2010, R2018], [InplaceR2000, R2000]]) {
-    for (const layer of [0x8B, 0x1F, 0xFFFFFF]) assert.throws(() => new C(bytes).addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer }), /Katman tutamacı/);
+    for (const layer of [0x8B, 0x1F, 0xFFFFFF]) assert.throws(() => new C(bytes).addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer }), /Katman tanıtıcısı/);
   }
 });
 
@@ -333,7 +333,7 @@ test('3b: DWG kaydı app.savePath\'i değiştirmez (sonraki DXF kaydı DWG\'nin 
 test('6: denenmemiş sürüm (R2010/R2013): varsayılan yedek yazıcı, yerinde kayıt açık seçimle ve yeni dosya adıyla', async () => {
   const mark = (A) => { A.doc._dwgSrc.version = 'AC1027'; };
   const A = await app0(); mark(A); A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg();
-  assert.equal(A.saves.length, 0); assert.equal(A.dialogs.length, 1); assert.match(A.dialogs[0].title, /denenmedi/); assert.deepEqual(A.dialogs[0].primary, ['Yedek yazıcıyla DWG (R2000) kaydet']);
+  assert.equal(A.saves.length, 0); assert.equal(A.dialogs.length, 1); assert.match(A.dialogs[0].title, /denenmedi/); assert.deepEqual(A.dialogs[0].primary, ['DWG R2000 kopyası olarak kaydet']);
   assert.equal(A.doc.dirty, true);
   const B = await app0(R2018, { pick: 'C:/x/kopya.dwg', choose: (_t, bs) => bs.find((b) => /Yine de yerinde/.test(b)) }); mark(B); B.doc.addEntities('x', [LINE(1)]); await B.ui.saveBackDwg();
   assert.equal(B.saves.length, 1); assert.equal(B.saves[0].path, null, 'özgün dosyanın üzerine sessizce yazılmaz');
@@ -362,4 +362,23 @@ test('DXF kaydından sonra DWGSAVEBACK: kilit / izleme yolu DWG\'ye, sonraki DXF
   const A = await app0(); A.app.savePath = 'C:/x/a.dxf'; assert.equal(docPathOf(A.app), 'C:/x/a.dxf');
   A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg(); assert.equal(docPathOf(A.app), 'C:/x/a.dwg');
   savePathNeedsRewrite(A.app.savePath); assert.equal(docPathOf(A.app), 'C:/x/a.dxf');
+});
+
+test('DXF olarak kaydedilmiş çizim DWG yazılınca o klasöre bağlı kalmaz: göreli ad DWG\'nin klasöründedir, eski DXF ezilmez', async () => {
+  const { createSaver } = await import('../src/savedrawing.js');
+  const A = await app0(R2018, { path: 'D:/source/A.dxf', pick: 'D:/rev/B.dwg' }); A.app.fileName = 'A_rev.dxf'; A.app.savePath = 'D:/source/A_rev.dxf'; A.app.filePath = 'D:/source/A_rev.dxf';
+  A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg();
+  assert.equal(A.app.filePath, 'D:/rev/B.dwg');
+  const sv = createSaver({ doc: A.doc, app: A.app, EXT: registry, h() {}, toast() {}, openDlg() {}, getSysvar: (_n, d) => d, desktop: { openPath: async () => null } });
+  assert.equal((await sv.resolveTyped('A_rev.dxf', 'dxf2004')).path, 'D:/rev/A_rev.dxf');
+  assert.equal(sv.target().kind, 'ask');
+});
+
+test('özgün sürümle başka klasöre kayıt: göreli dış referans yolu değişmediyse söylenir; aynı klasörde söylenmez', async () => {
+  for (const [to, n] of [['C:/k/b.dwg', 1], ['C:/x/b.dwg', 0]]) {
+    const A = await app0(R2018, { pick: to }), bitti = registry.dwgSameRest(A.doc);
+    A.doc.blocks.set('ref', { name: 'ref', basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: '.\\ref.dxf', pathType: 'relative', found: 'C:\\x\\ref.dxf', file: 'ref.dxf', status: 'loaded' } }); bitti();
+    assert.equal(await A.ui.saveBackDwg({ saveAs: true }), true);
+    assert.equal(A.saves.length, 1, JSON.stringify(A.toasts)); assert.equal(A.toasts.filter(([m, err]) => err && /güncellenemedi \(\.\\ref\.dxf\)/.test(m)).length, n, JSON.stringify(A.toasts));
+  }
 });

@@ -86,25 +86,34 @@ export function progressCsv(st, res, idx) {
   }
   R.push(['', '', tOut('Toplam'), '', '', '', '', '', '', n2(P.work.prev), n2(P.work.cum), n2(P.work.now), '']);
   R.push([], [tOut('İcmal'), '', '', tOut('Kümülatif'), tOut('Önceki'), tOut('Bu dönem')]);
-  for (const [label, k] of ICMAL_ROWS) {
+  for (const [label, k] of icmalRows(I)) {
     if (k === 'ded') { for (const d of I.ded) R.push([d.label, '', '', n2(d.cum), n2(d.prev), n2(d.now)]); continue; }
-    R.push([label(I), '', '', n2(I.cum[k]), n2(I.prev[k]), n2(I.now[k])]);
+    R.push([label(I), '', '', n2(I.cum[k]), n2(I.prev[k]), icmalNow(I, k, n2)]);
   }
   if (P.warnings.length || I.warnings.length) { R.push([], [tOut('Uyarılar')]); for (const w of [...new Set(I.warnings)]) R.push(['', toOut(w)]); }
   R.push([], [tOut('Not'), tOut(PROGRESS_NOTES[0])]);
   return toCsv(R);
 }
 
+/** A satırının altında bilgi satırı: tutar A'nın içindedir, toplama ayrıca girmez */
+export const redoLabel = () => `  ${tOut('bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)')}`;
+/** Bu dönemin tutarı: hesaplanamayan fiyat farkı 0,00 yazılmaz */
+export const icmalNow = (I, k, f) => (k === 'esc' && I.escGap ? '—' : f(I.now[k]));
+/** Eksik girdiyle bulunan toplamların satır adına eklenen not; eksik yoksa '' */
+export const gapNote = (I) => (I.gaps?.length ? ` — ${tOut('KESİN DEĞİL, eksik girdi var')}` : '');
+/** Dönemin icmal satırları: birim fiyat farkı satırı yalnız tutarı varsa */
+export const icmalRows = (I) => ICMAL_ROWS.filter(([, k]) => k !== 'redo' || I.cum.redo || I.prev.redo || I.now.redo);
 /** İcmal satır sırası: [etiket(I), alan] ('ded' → şablondaki kesintiler) */
-export const ICMAL_ROWS = [
+const ICMAL_ROWS = [
   [() => tOut('Sözleşme fiyatlarıyla yapılan iş (A)'), 'work'],
-  [(I) => tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn = ${fmtNumOut(I.pn, 6)}` : '' }), 'esc'],
+  [redoLabel, 'redo'],
+  [(I) => tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn = ${fmtNumOut(I.pn, 6)}` : I.escGap ? ` — ${tOut('hesaplanmadı')}` : '' }), 'esc'],
   [() => tOut('Toplam (A + F)'), 'total'],
   [(I) => `${tOut('KDV')} (${pctOut(fmtNumOut(I.vatPct ?? 0))})`, 'vat'],
   [() => tOut('Tahakkuk (KDV dahil)'), 'gross'],
   [() => '', 'ded'],
   [() => tOut('Kesintiler toplamı'), 'dedTotal'],
-  [() => tOut('Ödenecek tutar'), 'pay'],
+  [(I) => tOut('Ödenecek tutar') + gapNote(I), 'pay'],
 ];
 
 /** Kabuller ve sınırlar (rapor / XLSX / arayüz) */

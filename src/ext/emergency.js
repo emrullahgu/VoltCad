@@ -34,7 +34,7 @@ import { validUid } from '../uid.js';
 import { t, tn, tOut, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
-import { kararImi, sayi } from '../karar.js';
+import { alanDenetimi, geriAl, kararImi, sayi } from '../karar.js';
 
 export const LAYER = 'E-ACIL-HESAP';
 const SAMPLE_ID = 'ACIL-ORNEK';
@@ -640,7 +640,9 @@ async function typeDialog(ed) {
         const cur = { ...(st.recs[T.id] || {}) };
         const v = e.target.value.trim().replace(',', '.');
         if (v === '') delete cur[k]; else cur[k] = +v;
-        st.recs[T.id] = normEmergency(cur); markDirty(doc);
+        const yeni = normEmergency(cur), eski = st.recs[T.id]?.[k];
+        if (v !== '' && yeni?.[k] !== +v) { geriAl(e.target, eski, H.toast, k); return; }
+        st.recs[T.id] = yeni; markDirty(doc);
       } });
       const sel = (k, opts) => h('select', { onchange: (e) => { st.recs[T.id] = normEmergency({ ...(st.recs[T.id] || {}), [k]: e.target.value }); markDirty(doc); } },
         ...Object.entries(opts).map(([v, tl]) => h('option', { value: v, selected: (rec[k] || (k === 'mode' ? 'non-maintained' : 'self')) === v }, tl)));
@@ -649,7 +651,11 @@ async function typeDialog(ed) {
         h('td', {}, inp('emFlux', T.sample ? String(P.sampleFlux) : 'lm')), h('td', {}, inp('blf', '0…1')), h('td', {}, inp('durationMin', '60')),
         h('td', {}, sel('mode', MODES)), h('td', {}, sel('supply', SUPPLIES)));
     });
-    const num = (k, label) => { const el = h('input', { value: String(P[k]), style: 'width:80px', onchange: (e) => { const v = e.target.value.trim().replace(',', '.'); P[k] = k === 'spacing' && (v === '' || v === 'auto') ? 'auto' : sayi(v); Object.assign(P, cleanParams(P)); el.value = String(P[k]); markDirty(doc); } }); return h('div', { class: 'row' }, h('label', {}, label + ' '), el); };
+    // büyük örnek aralığı, akı ya da 0 dakika denetimi yumuşatır: olabilirlik sınırı dışındaki değer yazılmaz
+    const UST = { MF: 1, Hm: 100, step: 10, spacing: 10, sampleFlux: 1e5, requiredMin: 1440 };
+    const num = (k, label) => { const el = h('input', { value: String(P[k]), style: 'width:80px', onchange: (e) => { const v = e.target.value.trim().replace(',', '.');
+      if (!(k === 'spacing' && (v === '' || v === 'auto')) && alanDenetimi([[v, label, 0, UST[k], { acik: true }]]).length) { geriAl(e.target, P[k], H.toast, k); return; }
+      P[k] = k === 'spacing' && (v === '' || v === 'auto') ? 'auto' : sayi(v); Object.assign(P, cleanParams(P)); el.value = String(P[k]); markDirty(doc); } }); return h('div', { class: 'row' }, h('label', {}, label + ' '), el); };
     const defSel = h('select', { onchange: (e) => { P.defType = e.target.value; markDirty(doc); } },
       h('option', { value: '', selected: !P.defType }, t('({SAMPLE_ID} — kurgusal örnek)', { SAMPLE_ID })), ...types.filter((tl) => !tl.sample).map((tl) => h('option', { value: tl.id, selected: P.defType === tl.id }, tl.id)));
     const eqSel = h('select', { onchange: (e) => { P.equipMeasure = e.target.value; markDirty(doc); } },
@@ -683,7 +689,7 @@ async function rulesDialog(ed) {
       i.click();
     };
     f.append(h('h2', {}, t('EN 1838 sınır tablosu')), status,
-      h('p', { class: 'note' }, t('Gömülü değerler doğrulanmamıştır (kullanici_dogruladi: false). Lisanslı TS EN 1838 nüshanızla doğrulayıp değiştirdiğiniz tabloyu yükleyin; tablo .vcad dosyasında saklanır.')),
+      h('p', { class: 'note' }, t('Gömülü değerler doğrulanmamıştır. Lisanslı TS EN 1838 nüshanızla doğrulayıp değiştirdiğiniz tabloyu yükleyin; tablo .vcad dosyasında saklanır.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: load }, t('JSON yükle…')),
         h('button', { class: 'btn', type: 'button', onclick: () => { st.rules = null; markDirty(doc); status.textContent = t('Varsayılan tabloya dönüldü.'); } }, t('Varsayılana dön')),
@@ -713,6 +719,6 @@ registerReportSection((D) => {
   for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtO(g.h), Imax: fmtO(g.Imax, 0), limit: fmtO(g.limit, 0), v: kararImi(g.ok) }), 8.5);
   // eksik girdiler ve denetlenemeyen ölçütler raporda da adıyla yazılır (süre, acil akı, Ra, örnek fotometri)
   for (const f of toFindings(last.results, { out: true }).filter((x) => x.severity === 'unchecked' || x.code === 'EM.SURE' || x.code === 'EM.ORNEK')) D.para(`${f.severity === 'unchecked' ? '? ' : ''}${f.message}`, 8.5);
-  for (const x of (last.issues || []).slice(0, 20)) D.para(`⚠ ${toOut(x)}`, 8.5);
+  for (const x of last.issues || []) D.para(`⚠ ${toOut(x)}`, 8.5);
   D.para(tOut('Not: ') + disclaimerOut(), 8.5, { color: '0.3 0.3 0.35' });
 });

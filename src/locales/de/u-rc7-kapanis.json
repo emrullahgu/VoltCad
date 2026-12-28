@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} – Klasse „{text}“ von {what} nennt keine Dauer; Anforderung {min} min nicht prüfbar",
+  "sınıf tanımlı": "Klasse angegeben",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "Keine Kennlinie eingegeben: Selektivität wird mit den gG-Grenzwerten der IEC 60269 bewertet, es wird keine Kennlinie gezeichnet",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "Eine gG-Sicherung ohne eingegebene Kennlinie wird mit den Grenzwerten der IEC 60269 bewertet.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "nicht eingegeben – automatische Abschaltung nicht prüfbar",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "Stromkreise, deren Spannungsfall und automatische Abschaltung wegen fehlender Leitungslänge nicht prüfbar sind: {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Verteiler, deren automatische Abschaltung nicht prüfbar ist, weil Ze nicht eingegeben ist: {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: Kennlinie nicht eingegeben; I; t-Punkte des Herstellers oder In der gG-Sicherung eingeben",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (Länge der Zuleitung nicht eingegeben: Ik3 ist ein oberer Grenzwert)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "Stromkreise nahe am Grenzwert der automatischen Abschaltung (0,9·U0 < Zs·Ia ≤ U0): {list}. Der mit cmin = 0,9 berechnete kleinste Kurzschlussstrom (BOYUTLANDIR) reicht hier nicht aus; Querschnitt, Kennlinie oder RCD überprüfen."
+}

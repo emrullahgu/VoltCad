@@ -98,7 +98,7 @@ export function subArrayProtection(o = {}) {
   const lo = iscMaxSa, hi = Math.min(FUSE_FACTORS.hi * iscSa, IzC ?? Infinity);
   const options = DC_RATINGS.filter((x) => x >= lo - EPS && x <= hi + EPS);
   const mode = o.mode === 'yes' || o.mode === 'none' ? o.mode : 'auto';
-  const provided = nSub > 1 && (mode === 'yes' || (mode === 'auto' && required === true));
+  const provided = mode === 'yes' || (mode === 'auto' && required === true); // elle seçilen cihaz tek kutuda da denetlenir
   const In = provided ? (numv(o.In) ?? options[0] ?? null) : null;
   const checks = [];
   if (required === true && !provided) checks.push({ code: 'PVE.SUB.NEED', ok: false, severity: 'error', value: Irev, limit: IzC, unit: 'A', clause: PROT_REFS.sub });

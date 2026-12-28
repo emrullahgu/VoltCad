@@ -93,7 +93,7 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES, dwg = fal
     } catch (err) {
       // dönüştürme WASM belleğini yalnız okur: okuma kapanı (RuntimeError) da o varlık atlanarak aşılabilir
       if (!(err instanceof TypeError || err instanceof RangeError || err instanceof WebAssembly.RuntimeError)) throw err;
-      if (last == null || bad.has(last) || bad.size >= maxBad) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
+      if (last == null || bad.has(last) || bad.size >= maxBad) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya). KURTAR komutuyla deneyin ya da dosyayı AutoCAD\'de DXF 2004 olarak kaydedip açın.'));
       bad.add(last);
     }
   }

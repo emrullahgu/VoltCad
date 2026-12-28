@@ -28,13 +28,14 @@
 // Kapsam / sınırlar: tek damarlı kablolar (üçgen, düz) ve tek tek ekranlı üç damarlı kablolar (SL tipi yaklaşımı); zırh kaybı λ2
 // kullanıcı girdisidir (manyetik olmayan zırh/zırhsız: 0); beton kanal bloğu, toprak kuruması (iki bölge modeli), çok devreli
 // gruplar ve kısmi transpozisyon kapsam dışıdır. Örnek kablo yapıları (data/mvcable) KURGUSALDIR.
+import { alanDenetimi } from '../karar.js';
 import { t, N_, numLocale } from '../i18n.js';
 
 // REFS / FORMATIONS / INSTALLS / BONDINGS / AIR etiketleri / T4 yöntemi: N_ işaretli kaynak metin —
 // arayüzde t(), rapora (PDF) yazarken tOut() ile çevrilir.
 export const REFS = {
   rating: N_('IEC 60287-1-1:2006+A1:2014 §1.4 (sürekli akım), §2.1 (R_ac), §2.2 (Wd), §2.3 (λ1), §2.4 (λ2)'),
-  thermal: 'IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)',
+  thermal: N_('IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)'),
   nm: 'J. H. Neher, M. H. McGrath, "The calculation of the temperature rise and load capability of cable systems", AIEE Trans. PAS-76, 1957',
   lv: N_('IEC 60364-5-52 tabloları 0,6/1 kV kablolar içindir; OG kablolarda IEC 60287 hesabı (ya da üretici/IEC 60502-2 verisi) gerekir'),
 };
@@ -272,6 +273,7 @@ export function geometry(c) {
   return { dc, ti, Di, tsc, Dsc, dmean, Rs20, alphaS: sm.alpha, rhoS20: sm.rho, three, t2, ta, Dcore, Dlaid, Dbed, Da, t3, De, tube: sc.type === 'tube' };
 }
 
+const DOLU_PAY = 1.1;
 /** Yapı doğrulaması: hata listesi */
 export function validateCable(c) {
   const e = [];
@@ -281,7 +283,23 @@ export function validateCable(c) {
   if (!(num(c?.U0) > 0)) e.push('U0 (kV) girilmeli');
   const g = c && num(c.dc) > 0 && num(c.ti) > 0 ? geometry(c) : null;
   if (g && num(c.De) > 0 && num(c.De) < g.Da - 1e-6) e.push(t('Dış çap De ({De} mm) iç katmanların toplamından ({Da} mm) küçük', { De: c.De, Da: g.Da.toFixed(1) }));
+  // Kesit ve direnç çapla bağdaşmalı: dc çaplı dolu daireden büyük kesit, onun direncinden küçük R20 olanaksızdır. Anma kesiti gerçek alandan biraz
+  // büyük olabilir (sıkıştırılmış iletkende birkaç %): DOLU_PAY kadar pay tanınır (program ölçütü, standart değeri değildir)
+  if (num(c?.dc) > 0) {
+    const A = (PI * num(c.dc) ** 2) / 4, Rmin = (METALS[c.mat === 'Al' ? 'Al' : 'Cu'].rho / (A * 1e-6)) * 1000, nf = (v, d) => v.toLocaleString(numLocale(), { maximumFractionDigits: d });
+    if (num(c.S) > A * DOLU_PAY) e.push(t('Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²', { S: nf(num(c.S), 1), dc: nf(num(c.dc), 2), A: nf(A, 1) }));
+    if (num(c.R20) > 0 && num(c.R20) < Rmin / DOLU_PAY) e.push(t('R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km', { R: nf(num(c.R20), 5), dc: nf(num(c.dc), 2), Rmin: nf(Rmin, 5) }));
+  }
   if (g && !(g.Rs20 > 0)) e.push(t('Metal ekran direnci ya da kesiti girilmeli (Rs20 veya A)'));
+  // yazılmış olanaksız değer öntanımlıya dönmez: ks = −1 ya da R20 = 1e-9 akım kapasitesini yükseltirdi. Yukarıda istenen alanların yalnız üst sınırı burada
+  const bos = { bos: true }, poz = { bos: true, acik: true }, ust = (v) => (pos(v) ? v : ''), sc = c?.screen || {};
+  e.push(...alanDenetimi([
+    [ust(c?.S), t('Kesit S'), 0, 5000, bos], [ust(c?.dc), t('İletken çapı dc'), 0, 200, bos], [ust(c?.ti), t('Yalıtım kalınlığı ti (yarı iletkenler dahil)'), 0, 100, bos], [ust(c?.U0), 'U0', 0, 500, bos], [c?.U, 'U', 0, 1000, poz],
+    [c?.R20, 'R20 (IEC 60228)', 1e-3, 1000, bos], [c?.ks, 'ks', 0, 2, bos], [c?.kp, 'kp', 0, 2, bos],
+    [sc.A, `${t('Ekran kesiti A / kalınlık t')} [A]`, 0, 5000, poz], [sc.t, `${t('Ekran kesiti A / kalınlık t')} [t]`, 0, 50, { acik: true }], [sc.Rs20, t('Ekran R20 (boş: A\'dan)'), 0, 1e4, poz],
+    [c?.t2, `${t('Yatak t2 / dış kılıf t3')} [t2]`, 0, 100, bos], [c?.t3, `${t('Yatak t2 / dış kılıf t3')} [t3]`, 0, 100, { bos: pos(c?.De) != null }], [c?.De, t('Dış çap De (boş: hesap)'), 0, 1000, poz],
+    [c?.armour?.t, `${t('Zırh t / λ2 (elle)')} [t]`, 0, 100, bos], [c?.armour?.lambda2, `${t('Zırh t / λ2 (elle)')} [λ2]`, 0, 10, bos],
+  ]));
   return e;
 }
 
@@ -300,10 +318,26 @@ function buildCtx(cable, inst0) {
   const f = pos(inst.f, 50);
   const three = g?.three;
   const formation = three ? 'single' : (FORMATIONS[inst.formation] && inst.formation !== 'single' ? inst.formation : 'trefoil');
-  const thetaMax = pos(inst.thetaMax, ins.theta);
-  const theta0 = num(inst.theta0, 20);
+  // yazılmış geçersiz değer ve silinmiş ortam sıcaklığı öntanımlıya dönmez: akım kapasitesi iyimser çıkardı
+  const thetaMax = inst.thetaMax === '' || inst.thetaMax == null ? ins.theta : num(inst.thetaMax);
+  const theta0 = inst.theta0 === undefined ? 20 : num(inst.theta0);
+  if (!Number.isFinite(theta0)) errors.push(t('Ortam sıcaklığı θ0 (°C) girilmeli'));
+  else if (theta0 < -90) errors.push(t('Ortam sıcaklığı θ0 = {v} °C gerçekçi değil', { v: theta0 }));
+  else
   if (!(thetaMax > theta0)) errors.push(t('İletken en yüksek sıcaklığı ortam sıcaklığından büyük olmalı'));
-  const install = INSTALLS[inst.install] ? inst.install : 'ground';
+  const install = INSTALLS[inst.install] ? inst.install : 'ground', toprak = install !== 'air', poz = { bos: true, acik: true };
+  errors.push(...alanDenetimi([
+    [inst.f, t('Frekans'), 0, 1000, { acik: true }], [inst.s, t('Eksenler arası s (boş: bitişik)'), 0, 1e4, { bos: true }], [inst.thetaMax ?? '', t('İletken θmax (boş: yalıtım)'), -90, 400, { bos: true }],
+    ...(toprak ? [[pos(inst.L) ?? '', t('Derinlik L (grup ekseni)'), 0, 50, poz], [pos(inst.rhoSoil) ?? '', t('Toprak ısıl direnci ρ'), 0.05, 20, poz]] : []),
+    ...(install === 'duct' ? [[inst.ductDi, `${t('Boru iç / dış çap')} [Di]`, 0, 5000, { bos: true }], [inst.ductDo, `${t('Boru iç / dış çap')} [Do]`, 0, 5000, { bos: true }]] : []),
+  ]));
+  const ductErrors = [];
+  if (g && install === 'duct') {
+    const { Di } = ductDims({ g, inst }), di = num(inst.ductDi, 0), dOut = num(inst.ductDo, 0);
+    if (di !== 0 && !(di > g.De)) ductErrors.push(t('Boru iç çapı {Di} mm kablo dış çapından ({De} mm) büyük olmalı', { Di: di, De: g.De.toFixed(1) }));
+    else if (dOut !== 0 && !(dOut > Di)) ductErrors.push(t('Boru dış çapı {Do} mm iç çaptan ({Di} mm) büyük olmalı', { Do: dOut, Di }));
+    errors.push(...ductErrors);
+  }
   if (install !== 'air' && !(num(inst.L) > 0)) errors.push(t('Gömme derinliği L (m) girilmeli'));
   if (install !== 'air' && !(num(inst.rhoSoil) > 0)) errors.push(t('Toprak ısıl direnci ρ (K·m/W) girilmeli'));
   if (g && install !== 'air' && num(inst.L) > 0) {
@@ -317,7 +351,7 @@ function buildCtx(cable, inst0) {
       if (!(num(inst.L) * 1000 - top > rMm)) errors.push(t('Üçgen dizilişte tepe kablo toprak yüzeyinin üstünde kalıyor: L ({L} m) en az {min} mm olmalı (s/√3 + yarıçap)', { L: inst.L, min: (top + rMm).toFixed(0) }));
     }
   }
-  return { inst, g, ins, jk, f, three, formation, thetaMax, theta0, install, errors };
+  return { inst, g, ins, jk, f, three, formation, thetaMax, theta0, install, errors, ductErrors };
 }
 
 /** Eksenler arası uzaklık (mm): girilmemişse bitişik (kablo dış çapı ya da boru dış çapı) */
@@ -343,7 +377,7 @@ function ductDims(ctx) {
  */
 export function rateCable(cable, inst = {}) {
   const ctx = buildCtx(cable, inst);
-  if (ctx.errors.length) return { ok: false, errors: ctx.errors, warnings: [] };
+  if (ctx.errors.length) return { ok: false, errors: ctx.errors, warnings: ctx.ductErrors };
   const { g, ins, jk, f, three, formation, thetaMax, theta0, install } = ctx;
   const warnings = [];
   const n = three ? 3 : 1;
@@ -351,6 +385,7 @@ export function rateCable(cable, inst = {}) {
   const mat = cable.mat === 'Al' ? 'Al' : 'Cu';
   // iletken direnci θmax'ta
   const Rdc = conductorRdc({ S: +cable.S, mat, R20: cable.R20, theta: thetaMax });
+  if (!(pos(cable.R20) > 0)) warnings.push(t('R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur'));
   const sMm = three ? g.Dcore : spacingMm(ctx); // iletken eksenleri arası (yakınlık etkisi ve λ1)
   const sp = skinProximity({ Rp: Rdc, f, ks: num(cable.ks, 1), kp: num(cable.kp, 1), dc: g.dc, s: sMm, proximity: true });
   const R = Rdc * (1 + sp.ys + sp.yp);
@@ -421,8 +456,7 @@ export function rateCable(cable, inst = {}) {
   const l1 = sl.l1;
   const sIn = three ? null : pos(ctx.inst.s, null);
   if (sIn && sIn < sMm - 1e-6) warnings.push(t('Eksenler arası s = {s} mm, kablo/boru dış çapından küçük: bitişik ({min} mm) alındı — birim (mm) denetlenmeli', { s: sIn, min: sMm.toFixed(1) }));
-  if (install === 'duct' && pos(ctx.inst.ductDi, null) && Dx.assumed) warnings.push(t('Boru iç çapı {Di} mm kablo dış çapından ({De} mm) büyük olmalı — girilen değer kullanılmadı', { Di: ctx.inst.ductDi, De: g.De.toFixed(1) }));
-  if (install === 'duct' && pos(ctx.inst.ductDo, null) && Dx.Do !== +ctx.inst.ductDo) warnings.push(t('Boru dış çapı {Do} mm iç çaptan ({Di} mm) büyük olmalı — {Do2} mm ile hesaplandı', { Do: ctx.inst.ductDo, Di: Dx.Di, Do2: Dx.Do }));
+
   // bitişik dizilişin kısaltılmış T4 bağıntılarının geçerlilik sınırı (60287-2-1): üçgen u ≥ 4, düz u ≥ 5
   const uMin = T4meta?.touching ? (formation === 'flat' ? 5 : 4) : 0;
   if (uMin && T4meta.u < uMin) warnings.push(t('Sığ gömme: u = 2L/De = {u} < {min}, bitişik dizilişin T4 bağıntısının geçerlilik aralığı dışında — sonuç yaklaşıktır, derinliği artırın ya da ayrıntılı hesap yapın', { u: T4meta.u.toFixed(2), min: uMin }));
@@ -430,7 +464,7 @@ export function rateCable(cable, inst = {}) {
   if (!three && formation === 'flat' && ctx.inst.bonding === 'both') warnings.push(t('Düz dizilişte iki uçtan topraklı ekran: λ1 en kayıplı kablonun (dış, geride kalan faz) değeri alındı, T4 orta kablonun (güvenli yan)'));
   if (sp.xs > 2.8) warnings.push(t('xs = {xs} > 2,8: büyük kesit — bölümlü (Milliken) iletken için ks/kp değerlerini üreticiden alın', { xs: sp.xs.toFixed(2) }));
   const out = {
-    ok: true, errors: [], warnings, I, n, f, thetaMax, theta0, install, formation, bonding: three ? 'both' : ctx.inst.bonding,
+    ok: true, errors: [], warnings, assumptions: assumedInputs(cable, inst, { f, thetaMax, theta0, install, three, sMm, De: g.De }), inst: ctx.inst, I, n, f, thetaMax, thetaIns: ins.theta, theta0, install, formation, bonding: three ? 'both' : ctx.inst.bonding,
     Rdc, R, ys: sp.ys, yp: sp.yp, xs: sp.xs, xp: sp.xp, C: dl.C, WdCalc: dl.Wd, Wd, wdIncluded: wdMode, Wc,
     Ws: Wc * l1, Wa: Wc * lambda2, Wtot: n * (Wc * (1 + l1 + lambda2) + Wd),
     lambda1: l1, lambda1p: sl.l1p, lambda1pp: sl.l1pp, lambda1Cases: sl.cases, X: sl.X, Rs: RsAt(thetaS), lambda2,
@@ -438,6 +472,18 @@ export function rateCable(cable, inst = {}) {
     thetaS, thetaE: theta0 + (n * (Wc * (1 + l1 + lambda2) + Wd) + (sun ? sigma * De * Hsun : 0)) * T4,
     geom: g, spacing: sMm, duct: Dx, iterations: iter + 1, sun, refs: REFS,
   };
+  return out;
+}
+
+/** Boş bırakılan ve hesabın kabul ettiği değerlerle doldurulan alanlar: sonuçta adıyla yazılır (boru çapı kendi uyarısında) */
+function assumedInputs(c, inst, { f, thetaMax, theta0, install, three, sMm, De }) {
+  const out = [], bos = (v) => v == null || String(v).trim() === '', nf = (v, d = 2) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }), add = (v, text) => { if (bos(v)) out.push(text); };
+  add(c.R20, t('R20 girilmedi, ρ20/S = {v} Ω/km', { v: nf(conductorRdc({ S: +c.S, mat: c.mat === 'Al' ? 'Al' : 'Cu', theta: 20 }) * 1000, 4) }));
+  add(inst.theta0, t('ortam sıcaklığı θ0 girilmedi, {v} °C', { v: nf(theta0) })); add(inst.f, t('frekans girilmedi, {v} Hz', { v: nf(f) })); add(inst.thetaMax, t('θmax girilmedi, yalıtımdan {v} °C', { v: nf(thetaMax) }));
+  if (install !== 'air') { add(inst.L, t('gömme derinliği girilmedi, {v} m', { v: nf(DEFAULT_INSTALL.L) })); add(inst.rhoSoil, t('toprak ısıl direnci girilmedi, {v} K·m/W', { v: nf(DEFAULT_INSTALL.rhoSoil) })); }
+  if (bos(c.ks) || bos(c.kp)) out.push(t('ks / kp girilmedi, 1'));
+  if (!three && !(+inst.s > 0)) out.push(t('eksen aralığı girilmedi, bitişik ({v} mm)', { v: nf(sMm, 1) }));
+  if (!(+c.De > 0)) out.push(t('dış çap girilmedi, katmanlardan {v} mm', { v: nf(De, 1) }));
   return out;
 }
 
@@ -470,9 +516,12 @@ export function conductorTemperature(cable, inst, Iload) {
  * @param {object} base rateCable sonucu (iç dirençler, λ, Wd buradan alınır)
  * @param {object} opts {LF (0…1, kayıp yük katsayısı; varsayılan 1), delta (m²/h toprak ısıl yayınımı; varsayılan 0,0018), rho, L}
  */
+/** Kayıp yük katsayısı alanının denetimi (alanDenetimi satırı) */
+export const lfAlan = (LF) => [[LF, t('N-M kayıp yük katsayısı LF'), 0, 1, { bos: true, acik: true }]];
 export function neherMcGrath(base, opts = {}) {
   if (!base?.ok || base.install === 'air') return null;
-  const LF = Math.min(1, Math.max(0.01, num(opts.LF, 1)));
+  if (alanDenetimi(lfAlan(opts.LF)).length) return null; // 0,01'e çekilen LF akımı büyütürdü
+  const LF = Math.max(0.01, num(opts.LF, 1));
   const delta = pos(opts.delta, 0.0018);
   const rho = pos(opts.rho, null), L = pos(opts.L, null);
   if (!rho || !L) return null;

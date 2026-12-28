@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "Panel edited: {name}",
+  "Katalog kaydı uygulandı: {id}": "Catalogue record applied: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "Main switch {main} A < {I} A: incoming current in operating mode \"{mode}\" (from the network model; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "Largest incoming current {I} A, in operating mode \"{mode}\" (from the network model; YUKAKISI). The main switch and the feeder are checked with this current.",
+  "yükü eksik devreler: {list}": "circuits with missing load data: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "data missing for the current sharing in parallel operation: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "there is no operating mode with the bus coupling ({list}) closed: in the ISLETMEMODU window click \"{button}\" and save; if it is never closed, lock it in the AGMODELI window",
+  "yük akışı çözülemedi": "the load flow could not be solved",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "Incoming current in the operating modes and main switch could not be checked: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Add the operating mode in which the bus coupling is closed",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "the mode \"{mode}\", in which the bus coupling is closed, is not included in the calculation: tick \"{box}\" for the mode in the ISLETMEMODU window"
+}

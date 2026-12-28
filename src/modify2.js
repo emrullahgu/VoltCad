@@ -4,6 +4,7 @@ import { tameAngle } from './angle.js'; // Ü7
 import { tess, I, mul, translate, rotate, scale } from './geometry.js';
 import { normalizeOcs } from './document.js';
 import { t } from './i18n.js';
+import { alongPath } from './editgeom.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -18,7 +19,9 @@ export function pathOf(e, blocks = new Map()) {
   const pts = [];
   for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1]]);
   if (p.closed && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1])) pts.push([...pts[0]]);
-  const closed = !!p.closed || (e.type === 'CIRCLE') || ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.flag & 1) === 1);
+  const a = pts[0], b = pts[pts.length - 1];
+  const joined = (e.type === 'ELLIPSE' || e.type === 'SPLINE') && pts.length > 3 && Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1e-9 * Math.max(1, Math.abs(a[0]), Math.abs(a[1])); // tam elips, kapalı spline
+  const closed = !!p.closed || joined || (e.type === 'CIRCLE') || ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.flag & 1) === 1);
   return { pts, closed };
 }
 export function pathLength(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
@@ -44,20 +47,23 @@ export const MEASURE_MAX = 32767;
  * DIVIDE: n eşit parçaya böler (açık yolda n−1, kapalı yolda n nokta);
  * MEASURE: başlangıçtan (from: 'start'|'end') her d mesafede nokta.
  */
-export function divideMeasure(e, { n = null, d = null, fromEnd = false, blocks } = {}) {
-  const P = pathOf(e, blocks);
-  if (!P) return null;
-  let pts = P.pts;
-  if (fromEnd) pts = [...pts].reverse();
-  const L = pathLength(pts);
+export function divideMeasure(e, { n = null, d = null, fromEnd = false, from = null, blocks } = {}) { // from: seçim noktası (açık nesnede yakın uçtan başlanır)
+  let P = alongPath(e);
+  if (!P) {
+    const Q = pathOf(e, blocks); // eğik düzlem vb.: çizilen yol
+    if (!Q) return null;
+    P = { L: pathLength(Q.pts), closed: Q.closed, at: (s) => pointAt(Q.pts, s) };
+  }
+  const { L } = P, eps = 1e-9 * Math.max(1, L);
+  if (from && !P.closed) { const a = P.at(0), b = P.at(L); fromEnd = Math.hypot(b.x - from[0], b.y - from[1]) < Math.hypot(a.x - from[0], a.y - from[1]); }
+  const at = (s) => { if (!fromEnd) return P.at(s); const q = P.at(L - s); return q && { ...q, angle: Math.atan2(-Math.sin(q.angle), -Math.cos(q.angle)) }; };
   const out = [];
   if (n != null) {
     const k = Math.max(2, Math.round(n));
-    const cnt = P.closed ? k : k - 1;
-    for (let i = P.closed ? 0 : 1; i <= (P.closed ? k - 1 : cnt); i++) out.push(pointAt(pts, (L * i) / k));
+    for (let i = P.closed ? 0 : 1; i < k; i++) out.push(at((L * i) / k));
   } else if (d > 0) {
     if (L / d > MEASURE_MAX) return { points: [], length: L, tooMany: true }; // çok küçük aralık belleği tüketirdi
-    for (let s = d; s < L - 1e-9 || (P.closed ? false : Math.abs(s - L) < 1e-9); s += d) out.push(pointAt(pts, s));
+    for (let i = 1; P.closed ? i * d < L - eps : i * d <= L + eps; i++) out.push(at(Math.min(i * d, L)));
   }
   return { points: out.filter(Boolean), length: L };
 }
@@ -115,6 +121,13 @@ export function alignMatrix(s1, d1, s2 = null, d2 = null, doScale = false) {
   return mul(translate(d1[0], d1[1]), mul(rotate(a), mul(scale(k, k), translate(-s1[0], -s1[1]))));
 }
 
+/** Oda sınırı ters çevrilince duvar başına ρ aynı duvarda kalır. Numara kiriş sırasıdır: yaylı kenar flattenLoop gibi en çok 10°'lik kirişlere bölünür */
+function reverseWalls(wr, verts) {
+  const n = verts.map((v) => Math.max(1, Math.ceil(Math.abs(4 * Math.atan(v.bulge || 0)) / (10 * (Math.PI / 180)))));
+  const N = n.reduce((a, b) => a + b, 0), last = N - n.at(-1);
+  return Object.fromEntries(Object.entries(wr).map(([k, v]) => [+k < N ? (last - 1 - k + N) % N : k, v]));
+}
+
 /** REVERSE: LINE, LWPOLYLINE (yay işaretleri dahil), SPLINE, POLYLINE3D */
 export function reverseEntity(e0) {
   const e = clone(e0);
@@ -137,6 +150,7 @@ export function reverseEntity(e0) {
       });
     };
     const all = e.vertices || []; // spline çerçevesi (16) eğri köşelerinden ayrı bir dizidir
+    if (closed && e._room?.wr) e._room.wr = reverseWalls(e._room.wr, all);
     e.vertices = [...rev(all.filter((q) => !(q.flag & 16))), ...rev(all.filter((q) => q.flag & 16))];
     return e;
   }

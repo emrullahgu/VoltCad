@@ -99,6 +99,20 @@ test('writeResults: işaretsiz eski yazı aynı noktadaysa kalkar, kopyanın sah
   assert.equal(writeResults(doc, 'boş', [{ keys: k, ents: [] }]).removed, 2, 'hesaplanamayan yüzeyin eski yazısı kalkar');
 });
 
+test('MESAJLAR: yalnız çevre yüzeyi eskiyse o yazılır, görev alanı da eskiyse mahal bir kez yazılır', async () => {
+  const { doc, ed } = setup();
+  doc.addEntities('s', [box(1, 1, 3, 3, { layer: 'E-AYD-HESAP', _calcsurf: { r: 'task', o: 'h', z: 0.85, E: 100, n: 'Salon' } })]);
+  const [, uzak, yakin] = doc.addEntities('a', [ins('VC_ARMATUR_PANEL', 2, 2), ins('VC_ARMATUR_PANEL', 900, 900), ins('VC_ARMATUR_PANEL', 2, 3)]);
+  await ed.run('YUZEYHESAP');
+  const cur = () => staleLight(doc, {}).map((x) => x.name);
+  assert.deepEqual(cur(), []);
+  const cevre = doc._lightcalc.results.find((r) => r.parent); cevre.Em *= 2; // görev alanının sonucu aynı, çevreninki farklı
+  doc.modifyIds('t', [uzak], (e) => { e.insertionPoint.x = 901; });
+  assert.deepEqual(cur(), [cevre.name]);
+  doc.modifyIds('t', [yakin], (e) => { e.insertionPoint.x = 30; });
+  assert.deepEqual(cur(), ['Salon']);
+});
+
 for (const types of [true, false]) test(`AYD özeti: armatür taşınınca, silinince, eklenince ve oda değişince BAYAT (fotometri dosyası ${types ? 'var' : 'yok'})`, () => {
   const { doc } = setup({ types });
   const [oda] = doc.addEntities('o', [box(0, 0, 6, 4)]);

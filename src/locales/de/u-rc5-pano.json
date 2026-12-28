@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: Schwelle für die unverzögerte Auslösung des Leitungsschutzschalters (B: 5·In, C: 10·In, D: 20·In, Obergrenze nach IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "Ist für den Hauptverteiler kein Ze eingegeben, wird Ze aus den Quellen-/Transformatordaten für die Außenleiter-PE-Schleife nach IEC 60909 abgeleitet (Dyn-Transformator, Annahme Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Auslösekennlinie",
-  "Pencere açılamadı: {msg}": "Das Fenster konnte nicht geöffnet werden: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "Das Fenster konnte nicht geöffnet werden ({msg}). Speichern Sie die Zeichnung und starten Sie das Programm neu.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Transformatorleistung Sr oder uk nicht eingegeben: Kurzschlussstrom konnte nicht geprüft werden",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Hauptschalter mindestens so groß wie das größte Abgangsschutzgerät wählen",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "Die Außenleiter lassen sich nicht besser symmetrieren: Kein Stromkreis wurde geändert",
@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Hauptschalter {main} A < größter Stromkreisstrom {I} A (Stromkreis {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "Hauptschalter {main} A ist kleiner als das größte Abgangsschutzgerät ({In} A, Stromkreis {no}): Der Hauptschalter kann zuerst auslösen",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: Erdungswiderstand RA nicht eingegeben (Befehl BOYUTLANDIR, Abschnitt „Schutz“, Feld RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Verteilerspannung nicht eingegeben: Bedarfsstrom, Hauptschalter und Spannungsfall konnten nicht geprüft werden"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Verteilerspannung nicht eingegeben: Bedarfsstrom, Hauptschalter und Spannungsfall konnten nicht geprüft werden"
 }

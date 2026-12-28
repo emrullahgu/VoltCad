@@ -22,6 +22,7 @@ import { lpsFindings, reportFinding, lpsStaleText } from '../rules/calcfind.js';
 import { lpsSource, lpsStale } from '../lightning/fresh.js';
 import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
+import { toOut } from '../i18nout.js';
 import { riskOutcome, fmtE } from '../lightning/risk.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI, tc } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
@@ -171,7 +172,7 @@ function hubDialog() {
     f.append(h('h2', {}, t('Yıldırımdan korunma — dış YKS (IEC 62305-3)')),
       h('div', { class: 'prop-grid', style: 'grid-template-columns:220px 1fr' }, h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, () => tbl.replaceChildren(classTable(st.cls)))),
       tbl,
-      (() => { const ro = riskOf(st); return ro ? h('div', { 'data-yk': 'risk', style: 'margin-top:4px' }, t('IEC 62305-2 risk analizi: R1 = {R1} — {result}', { R1: fmtE(ro.R1), result: ro.required ? t('önerilen LPS {cls}{selected}', { cls: ro.cls, selected: ro.cls && ro.cls !== st.cls ? t(' (seçili {cls})', { cls: st.cls }) : '' }) : t('YKS gerekmez') })) : ''; })(),
+      (() => { const ro = riskOf(st); return ro ? h('div', { 'data-yk': 'risk', style: 'margin-top:4px' }, t('IEC 62305-2 risk analizi: R1 = {R1} — {result}', { R1: fmtE(ro.R1), result: !ro.achieved ? t('LPS {cls} ile bile R1 > RT: ek önlem gerekir (YILDIRIMRISK)', { cls: ro.cls }) : ro.required ? t('önerilen LPS {cls}{selected}', { cls: ro.cls, selected: ro.cls && ro.cls !== st.cls ? t(' (seçili {cls})', { cls: st.cls }) : '' }) : t('YKS gerekmez') })) : ''; })(),
       h('p', { class: 'note' }, t(SRC_NOTE)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:8px' },
         btn('YKCUBUK', t('Çubuk yerleştir (YKCUBUK)'), t('Planda yakalama çubuğu; yükseklik çatı referans düzleminden')),
@@ -748,7 +749,7 @@ registerReportSection((D, ctx = {}) => {
     [tOut('Yuvarlanan küre yarıçapı R'), tOut('{R} m (Tablo 2)', { R: c.R })],
     [tOut('En büyük göz boyutu'), tOut('{w} × {w} m (Tablo 2)', { w: c.w })],
     [tOut('İniş iletkenleri arası tipik uzaklık'), tOut('{d} m (Tablo 4); yalıtılmamış YKS\'de en az 2 iniş (5.3.3)', { d: c.d })],
-    ...(() => { const ro = riskOf(st); return ro ? [[tOut('IEC 62305-2 risk analizi'), tOut('R1 = {R1} 1/yıl; {result} (YILDIRIMRISK)', { R1: fmtE(ro.R1, 2, true), result: ro.required ? tOut('önerilen LPS {cls}', { cls: ro.cls }) : tOut('YKS gerekmez') })]] : []; })(),
+    ...(() => { const ro = riskOf(st); return ro ? [[tOut('IEC 62305-2 risk analizi'), tOut('R1 = {R1} 1/yıl; {result} (YILDIRIMRISK)', { R1: fmtE(ro.R1, 2, true), result: !ro.achieved ? tOut('LPS {cls} ile bile R1 > RT: ek önlem gerekir (YILDIRIMRISK)', { cls: ro.cls }) : ro.required ? tOut('önerilen LPS {cls}', { cls: ro.cls }) : tOut('YKS gerekmez') })]] : []; })(),
   ], 8.5, 52);
   const L = st.last || {}, stale = lpsStale(st, H.modelDoc || H.doc);
   const unk = (k) => D.para(lpsStaleText(stale[k], tOut), 8.5, { bold: true, color: UNKC, gap: 1 }); // girdisi değişmiş olumlu sonuç yazılmaz
@@ -783,6 +784,7 @@ registerReportSection((D, ctx = {}) => {
     D.para(tOut('s = ki·(kc/km)·l = {ki}·({kc}/{km})·{l} = {s} m (ki Tablo 10, km {kmSrc}, kc {kcSrc})', { ki: f(r.ki, 2), kc: f(r.kc, 2), km: f(r.km, 2), l: f(r.l, 2), s: f(r.s, 3), kmSrc: st.kmKey === 'user' ? tOut('üretici verisi') : tOut('Tablo 11'), kcSrc: st.kcMode === 'user' ? tOut('kullanıcı girdisi') : tOut('Tablo 12, n = {n}', { n: Math.round(num(st.nDown)) }) })
       + (r.pass != null ? tOut('; mevcut d = {dist} m — {result}', { dist: f(r.dist, 3), result: r.pass ? tOut('uygun') : tOut('UYGUN DEĞİL') }) : ''), 8.5, { gap: 1, color: r.pass === false ? BADC : null });
   }
+  if (!r.ok && !(st.dist === '' || st.dist == null)) D.para(tOut('Yıldırımdan korunma: ayırma mesafesi hesaplanamadı — {v}', { v: r.errors.map((e) => toOut(e)).join('; ') }), 8.5, { gap: 1, color: BADC });
   // uygunsuzluklar (plan, kesit, ağ, iniş, ayırma — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
   for (const x of lpsFindings(st, r, { f, report: true, stale })) if (x.data?.why !== 'none') reportFinding(ctx, x); // izsiz eski kayıt yalnız bölümde yazılır
   const b = lpsBoq(H.modelDoc || H.doc, { toM: toM(), defaultL: st.Hb });

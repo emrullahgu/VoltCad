@@ -6,6 +6,8 @@ import { scanDxf } from './dxfscan.js';
 import { expectedFromDxf, inventoryFromLibredwg, compareInventories } from './selfcheck.js';
 import { prepareDxfForDwg, dwgErrorNames, fixChains, parseDxfPairs, serializeDxfPairs } from './forkprep.js';
 import { fixForkColors } from './forkfix.js';
+import { parseR2000, parseRecord } from './inplace/r2000file.js';
+import { BitReader } from './bits.js';
 import { r2000LossNotes } from './r2000loss.js';
 import { N_ } from '../i18n.js';
 
@@ -117,6 +119,29 @@ export function rereadDwg(lib, bytes, dwgType = 0) {
 }
 
 /**
+ * Yazılan baytlarda uygulama verisi (XDATA) grubu beklenenden az olan nesnelerin tutamaçları: çatal LibreDWG ikinci ve sonraki uygulamanın
+ * verisini ilkinin arkasına yazıyor, sahibi olan program onu bulamaz. VoltCAD'in kendi alan / PDF verisi + VOLTCAD çifti sayılmaz: okurken
+ * ayrılır (src/dxfcompat.js splitOwnXdata). Rapora src/ext/dwgout.js noteXdata yazar
+ */
+export function xdataMerged(bytes, scan, native = true) {
+  const want = new Map(), list = [], visit = (e) => {
+    const g = e.xdata().filter((x) => x.items.length && (native || e.type !== 'DIMENSION' || x.app !== 'ACAD')), // JS yazıcıda ölçü blok eklemesidir, DSTYLE bilerek yazılmaz
+      n = g.length === 2 && /^VOLTCAD_(FIELD|PDF)$/.test(g[0].app) && g[1].app === 'VOLTCAD' ? 1 : g.length, h = parseInt(e.handle, 16);
+    if (n && h > 0) want.set(h, n);
+    e.children?.forEach(visit);
+  };
+  scan.entities.forEach(visit); for (const b of scan.blocks) b.ents.forEach(visit);
+  if (!want.size) return list;
+  for (const o of parseR2000(bytes).objects.values()) {
+    const need = want.get(o.h); if (!need) continue;
+    const p = parseRecord(bytes, o.at), r = new BitReader(bytes, p.body * 8 + p.headerBits);
+    let n = 0; for (let k; (k = r.BS()); n++) { r.H(); r.pos += k * 8; }
+    if (n < need) list.push(o.h.toString(16).toUpperCase());
+  }
+  return list;
+}
+
+/**
  * @param {string} dxfText VoltCAD DXF 2004 çıktısı
  * @param {{lib: object, fork?: object, backend?: 'auto'|'js'|'wasm', dwgType?: number, lost?: {fill?: number}}} opt lost: DXF yazılırken bırakılanlar (writeDxf2004 opts.lost; metinde izi yoktur)
  * @returns {{bytes: Uint8Array, writer: string, version: string, report: object, check: object, notes: string[], ms: number}}
@@ -160,6 +185,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
     if (got.error) check.warnings.push(dwgMsg(N_('LibreDWG okuma uyarı kodu {code} (kritik değil)'), { code: got.error }));
     if (got.version && !/2000|R_2000|AC1015/i.test(got.version)) check.warnings.push(dwgMsg(N_('Okunan sürüm beklenmedik: {version}'), { version: got.version }));
     check.objects = got.numObjects;
+    try { check.xdata = xdataMerged(bytes, scan, native); } catch { check.errors.push(N_('Nesnelerin uygulama verisi (XDATA) kontrol edilemedi')); check.ok = false; }
   }
   return { bytes, writer, writerVersion, version: DWG_VERSION_LABEL, report, check, notes, ms: Date.now() - t0 };
 }

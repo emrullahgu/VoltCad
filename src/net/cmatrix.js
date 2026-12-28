@@ -90,7 +90,7 @@ export function solve(X, b, eps = 1e-14) {
   for (let c = 0; c < n; c++) {
     let p = c, best = abs(M[c][c]);
     for (let r = c + 1; r < n; r++) { const v = abs(M[r][c]); if (v > best) { best = v; p = r; } }
-    if (!(best > tol)) throw new Error(t('Tekil karmaşık matris'));
+    if (!(best > tol)) throw new Error(t('Ağ çözülemedi: bir dalın empedansı sıfır ya da kaynağa bağlı olmayan bara var. Kablo boyu ve kesiti ile kaynak bağlantılarını denetleyin.'));
     if (p !== c) { [M[p], M[c]] = [M[c], M[p]]; [B[p], B[c]] = [B[c], B[p]]; }
     const piv = M[c][c];
     for (let r = c + 1; r < n; r++) {

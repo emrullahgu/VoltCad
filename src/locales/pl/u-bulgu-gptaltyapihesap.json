@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "Kryterium rozruchowe kVA: {Speak} kVA, gdy {name} rusza jako ostatni → agregat ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "{t} min występuje w tabeli rozładowania więcej niż raz: każdy czas podaj tylko raz",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "Liczba gałęzi równoległych musi być dodatnią liczbą całkowitą",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "Ostatni wynik uzyskano dla starych danych i nie jest pokazywany; uruchom ponownie.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "Kompensacja z automatycznymi stopniami nie została uwzględniona w obliczeniu rozruchu: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "Napięcie końcowe rozładowania na ogniwo {Vend} V < {VendMin} V (typowa dolna granica dla {label}): zmniejsz liczbę ogniw lub podnieś Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (przewód neutralny = przekrój fazowy) → IzB ≥ I1/k = {iz} A; zredukowany przewód neutralny: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 Załącznik E (E.52.1: I1 ≤ k·IzB, I1: prąd podstawowej harmonicznej kabla): {txt}."
+}

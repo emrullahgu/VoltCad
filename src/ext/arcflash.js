@@ -1,5 +1,6 @@
 // Ark parlaması (IEEE 1584-2018) arayüzü: ARKPARLAMA penceresi, "Ark" sekmesi, etiket yerleştirme / PDF, CSV, rapor bölümü,
 // kural paketi (MESAJLAR) ve LISP. Hesap çekirdeği: src/arcflash/*.js (DOM'suz). Belge: docs/features/arcflash.md
+import { typedPoint } from '../cmdline/coord.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerReportSection, registerExportItem,
   registerLispInstaller, registerXdataField, extData, getHost, getShortCircuit,
@@ -52,7 +53,7 @@ export function computeArc(st = peekState()) {
   const R = runArcStudy({ sc, state: st, tcc, mv, lookup });
   for (const s of staleLabels(getHost()?.modelDoc || getHost()?.doc, R)) {
     const bus = s.bus.replace(/^[A-Z]+:/, ''), n = (v, T) => fmt(v, 1, T === tOut ? getOutLang() : getLang());
-    const text = (T) => (s.now == null ? T(N_('{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi'), { bus, was: n(s.was, T) })
+    const text = (T) => (s.now == null ? T(N_('{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi'), { bus, was: n(s.was, T) })
       : T(N_('{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin'), { bus, was: n(s.was, T), now: n(s.now, T) }));
     R.issues.push({ code: 'ARC.LABEL', severity: s.severity, text: text(t), textOut: text(tOut), busId: s.bus, bus, data: { was: s.was, now: s.now } });
   }
@@ -79,15 +80,17 @@ function collectLabels(R, st) {
   }
   return { ok, skipped };
 }
+/** Atlanan her baranın adı ve nedeni (en çok 5) */
+const skipText = (L) => L.slice(0, 5).join('; ') + (L.length > 5 ? ` … +${L.length - 5}` : '');
 async function exportLabelsPdf() {
   const H = getHost();
   const st = peekState();
   const { R } = computeArc(st);
   const { ok, skipped } = collectLabels(R, st);
-  if (!ok.length) { H.toast(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipped[0]}` : '' }), true); return null; }
+  if (!ok.length) { H.toast(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipText(skipped)}` : '' }), true); return null; }
   try {
     const bytes = await labelsPdf(ok, { W: +st.settings.labelW || 148, H: +st.settings.labelH || 105 });
-    if (skipped.length) H.toast(t('{okCount} etiket; {skippedCount} bara atlandı ({v})', { okCount: ok.length, skippedCount: skipped.length, v: skipped[0] }), true);
+    if (skipped.length) H.toast(t('{okCount} etiket; {skippedCount} bara atlandı ({v})', { okCount: ok.length, skippedCount: skipped.length, v: skipText(skipped) }), true);
     return H.saveBlob(`ark_etiketleri_${today()}.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } catch (err) { H.toast(t('PDF oluşturulamadı: {message}', { message: err.message }), true); return null; }
 }
@@ -98,6 +101,8 @@ function startPlace() {
   const H = getHost();
   if (H.app.inLayout) { H.app.message(t('Etiketler model alanına yerleştirilir — Model sekmesine geçin'), true); return; }
   if (!drawingOpen()) { H.app.message(t('Önce bir çizim açın ya da "Boş çizim" oluşturun'), true); return; }
+  const st = peekState(), q = collectLabels(computeArc(st).R, st);
+  if (!q.ok.length) { H.toast(t('Üretilecek etiket yok{v}', { v: q.skipped.length ? ` — ${skipText(q.skipped)}` : '' }), true); return; } // boşuna nokta istenmez
   H.editor.run('arclabelplace');
 }
 registerTool('arclabelplace', (ed) => {
@@ -110,9 +115,9 @@ registerTool('arclabelplace', (ed) => {
     size() { return [tv.W, (tv.W * (+st.settings.labelH || 105)) / (+st.settings.labelW || 148)]; },
     text() { return t('ARKETIKET — {okCount} etiket: ilk etiketin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { okCount: ok.length, v: String(+tv.W.toFixed(2)).replace('.', decimalSep()) }); },
     setP() { ed.setPrompt(tv.text()); },
-    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
+    onValue(s) { const v = typedPoint(s) ? NaN : +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
     onPoint(p) {
-      if (!ok.length) { ed.finishTool(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipped[0]}` : '' })); return; }
+      if (!ok.length) { ed.finishTool(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipText(skipped)}` : '' })); return; }
       const [Wd, Hd] = tv.size();
       const ents = [];
       ok.forEach((L, i) => ents.push(...labelEntities(L, { x: p[0] + i * Wd * 1.1, y: p[1], W: Wd, H: Hd })));
@@ -120,7 +125,7 @@ registerTool('arclabelplace', (ed) => {
       if (!doc.layers.has(LABEL_LAYER)) doc.addLayer(LABEL_LAYER, '#ff8000');
       doc.addEntities(t('Ark parlaması etiketleri'), ents);
       H.renderLayers?.();
-      ed.finishTool(t('{okCount} ark parlaması etiketi {LABEL_LAYER} katmanına yerleştirildi{v}', { okCount: ok.length, LABEL_LAYER, v: skipped.length ? t(' ({skippedCount} bara atlandı: {v})', { skippedCount: skipped.length, v: skipped[0] }) : '' }));
+      ed.finishTool(t('{okCount} ark parlaması etiketi {LABEL_LAYER} katmanına yerleştirildi{v}', { okCount: ok.length, LABEL_LAYER, v: skipped.length ? t(' ({skippedCount} bara atlandı: {v})', { skippedCount: skipped.length, v: skipText(skipped) }) : '' }));
     },
     finish() { ed.finishTool(t('İptal edildi')); },
     preview(ctx, r, c) { const [Wd, Hd] = tv.size(); const n = Math.max(1, ok.length); linePath(ctx, r, [c, [c[0] + Wd * (1.1 * n - 0.1), c[1]], [c[0] + Wd * (1.1 * n - 0.1), c[1] + Hd], [c[0], c[1] + Hd], c]); },
@@ -168,7 +173,7 @@ function busCard(st, bus, R, ctx) {
   add('Ip [kA]', num(cfg.iac, 'Ip_kA'));
   add('t [s]', num(cfg.iac, 't_s'));
   add(t('Ölçütler'), txt(cfg.iac, 'criteria', { placeholder: t('ör. 1–5') }));
-  add(t('Katalog kaydı (internalArc)'), txt(cfg, 'enclosureId', { placeholder: t('katalog kimliği') }));
+  add(t('Katalog kaydı (IAC)'), txt(cfg, 'enclosureId', { placeholder: t('katalog kimliği') }));
   sec(t('DC bara (Doan yöntemi — IEEE 1584 DC kapsamaz)'));
   add('', chk(cfg.dc, 'on', t('DC bara'), true));
   if (cfg.dc.on) {

@@ -7,10 +7,10 @@ import { detuned } from '../src/compensation.js';
 
 const near = (a, b, rel = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= rel * Math.max(1, Math.abs(a), Math.abs(b)), `${msg} beklenen ${b}, bulunan ${a}`);
 
-test('filtreli kademe p = %7, Qeff = 50 kVAr, U = 400 V: Qc, Xc, XL, L, hn, fn, Uc1, Qr', () => {
+test('filtreli kademe p = %7, Qeff = 50 kvar, U = 400 V: Qc, Xc, XL, L, hn, fn, Uc1, Qr', () => {
   const F = designFilter({ type: 'detuned', U: 400, Qeff: 50, p: 7, Ur: 440 });
   assert.ok(F.ok);
-  // Qc = Qeff·(1 − p) = 50·0,93 = 46,5 kVAr (kondansatörün ŞEBEKE gerilimindeki gücü)
+  // Qc = Qeff·(1 − p) = 50·0,93 = 46,5 kvar (kondansatörün ŞEBEKE gerilimindeki gücü)
   near(F.Qc, 46.5);
   // Qeff = Qc·hn²/(hn² − 1): hn² = 1/0,07 = 14,2857 → 46,5·14,2857/13,2857 = 50
   near(F.Qc * F.hn ** 2 / (F.hn ** 2 - 1), 50);
@@ -28,10 +28,10 @@ test('filtreli kademe p = %7, Qeff = 50 kVAr, U = 400 V: Qc, Xc, XL, L, hn, fn, 
   near(F.Uc1, 400 / 0.93);
   near(F.Uc1, detuned({ p: 7 }).Uc);
   assert.equal(F.Ur, 440);
-  // anma (etiket) gücü 440 V'ta: Qr = Qc·(440/400)² = 46,5·1,21 = 56,265 kVAr — Qc'den ve Qeff'ten AYRI
+  // anma (etiket) gücü 440 V'ta: Qr = Qc·(440/400)² = 46,5·1,21 = 56,265 kvar — Qc'den ve Qeff'ten AYRI
   near(F.Qr, 46.5 * 1.21);
   assert.ok(F.Qr > F.Qeff && F.Qeff > F.Qc);
-  // reaktör gücü QL = Qeff·p/(1 − p) = 50·0,07/0,93 = 3,7634 kVAr
+  // reaktör gücü QL = Qeff·p/(1 − p) = 50·0,07/0,93 = 3,7634 kvar
   near(F.QL, 50 * 0.07 / 0.93);
   // temel bileşen akımı I1 = Qeff/(√3·U) = 72,169 A; Z(hn) saf dirençli (R), Z(1) kapasitif
   near(F.I1, 50000 / (Math.sqrt(3) * 400));
@@ -41,9 +41,9 @@ test('filtreli kademe p = %7, Qeff = 50 kVAr, U = 400 V: Qc, Xc, XL, L, hn, fn, 
   near(detuned({ p: 7, Qr: F.Qr, Ur: 440 }).Q, 50);
 });
 
-test('tek ayarlı filtre hn = 4,7, Qeff = 300 kVAr, q = 40; Qc verilerek ters yön; R ve paralel rezonans', () => {
+test('tek ayarlı filtre hn = 4,7, Qeff = 300 kvar, q = 40; Qc verilerek ters yön; R ve paralel rezonans', () => {
   const F = designFilter({ type: 'tuned', U: 400, Qeff: 300, hn: 4.7, q: 40 });
-  // p = 1/4,7² = 0,045269; Qc = 300·(1 − p) = 286,419 kVAr; Xc = 0,558622 Ω; XL = Xc/hn² = 0,025288 Ω
+  // p = 1/4,7² = 0,045269; Qc = 300·(1 − p) = 286,419 kvar; Xc = 0,558622 Ω; XL = Xc/hn² = 0,025288 Ω
   near(F.p, 100 / 4.7 ** 2);
   near(F.Qc, 300 * (1 - 1 / 4.7 ** 2));
   near(F.XL, F.Xc / 4.7 ** 2);

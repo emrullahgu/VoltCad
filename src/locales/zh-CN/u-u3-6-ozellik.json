@@ -57,7 +57,7 @@
   "Seçili katmanlar: {list}": "选定的图层：{list}",
   "Birleştirilecek katmandaki nesneyi seçin": "选择要合并的图层上的对象",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "目标图层必须与要合并的图层不同。",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "将要把图层 {list} 合并到图层 \"{to}\" 中。是否继续？",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "图层 {list} 将合并到图层“{to}”并被删除。是否继续？",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "other": "{n} 个对象已移动到图层 \"{to}\"；源图层已删除。"
   },

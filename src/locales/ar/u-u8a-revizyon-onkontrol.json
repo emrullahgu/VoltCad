@@ -144,7 +144,7 @@
   "cetvel": "الجدول",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: الجدول غير متوافق مع الرسم ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: صف في الجدول لم يعد له مقابل في الرسم ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "الحسابات مطابقة (فحص اللوحات والشبكة)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "مطابقة الحسابات (فحص اللوحات والشبكة)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "عالج النتائج الواردة في قائمة MESAJLAR / KURALDENETIM؛ يُصحَّح المقطع والحماية وهبوط الجهد في جدول اللوحة",
   "Kural çalıştırılamadı ({rule}): {msg}": "تعذّر تشغيل القاعدة ({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "تم التحقق من قيم الحساب المُدخلة يدويًا",

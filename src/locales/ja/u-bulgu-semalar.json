@@ -1,0 +1,7 @@
+{
+  "{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})": {
+    "other": "{n}行をスキップしました: アドレスが複数のチャンネルにあります。ステーション / カード / チャンネル列が必要です（{v}）"
+  },
+  "Satır {line}: \"{a}\" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli": "行{line}: アドレス「{a}」は複数のチャンネルにあります（{list}）— 行をスキップしました。ID列、またはステーション・カード・チャンネル列が必要です",
+  "{name} (kapı)": "{name}（扉）"
+}

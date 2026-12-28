@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "O contorno do telhado / terreno do posicionamento foi apagado do desenho: desfaça a exclusão ou selecione o novo contorno e execute GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "O posicionamento FV selecionado não está no projeto — selecione um na janela GESVERIM",
+  "DC kablo kaybı (GESDC)": "Perda no cabo CC (GESDC)",
+  "AC kablo kaybı (GESDC)": "Perda no cabo CA (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "As strings do desenho não correspondem ao projeto — duplicadas: {dup}; faltantes: {miss}. Posicione novamente com GESYERLES",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "{n} strings do projeto já estão em outros posicionamentos; neste são formadas as {m} strings restantes",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "Não foi possível verificar o cabo CA do inversor: não há tabela de capacidade de corrente para {v} (alumínio ou isolação de borracha 60 °C) — escolha um cabo de cobre PVC ou XLPE",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "Uma única mesa ({w} × {d} m em planta) excede o limite de bloco contínuo ({run} m): reduza as colunas ou fileiras da mesa",
+  "string sigortası gerekli": "fusível de string necessário"
+}

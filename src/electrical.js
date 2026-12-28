@@ -45,10 +45,11 @@ export function ensureAttdefs(doc, blockName) {
   if (!b) return null;
   const have = new Set((b.entities || []).filter((x) => x.type === 'ATTDEF').map((x) => x.tag));
   const mk = (tag, x, y, h, flags) => ({ type: 'ATTDEF', layer: '0', colorIndex: 0, tag, prompt: tag, text: '', startPoint: { x, y }, endPoint: { x, y }, textHeight: h, rotation: 0, xScale: 1, halign: 0, valign: 0, flags });
-  if (!have.has('DEVRE')) b.entities.push(mk('DEVRE', 0.45, 0.35, 0.28, 0));
-  if (!have.has('PANO')) b.entities.push(mk('PANO', 0.45, -0.1, 0.2, 1));
-  if (!have.has('GUC')) b.entities.push(mk('GUC', 0.45, -0.4, 0.2, 1));
-  return b;
+  const add = [['DEVRE', 0.45, 0.35, 0.28, 0], ['PANO', 0.45, -0.1, 0.2, 1], ['GUC', 0.45, -0.4, 0.2, 1]].filter(([tag]) => !have.has(tag)).map((x) => mk(...x));
+  if (!add.length) return b;
+  const next = { ...b, entities: [...(b.entities || []), ...add] }; // yeni tanım: yerinde eklenseydi geri alınamazdı (src/sidestate.js)
+  doc.blocks.set(blockName, next);
+  return next;
 }
 
 const attrText = (a) => (typeof a.text === 'object' ? a.text.text : a.text) ?? '';
@@ -64,10 +65,11 @@ export function setAttr(doc, e, tag, value) {
     if (!def) return false;
     const bp = b.basePoint || { x: 0, y: 0 };
     const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y))));
-    const [x, y] = ocsApply(ocsMatrix(e), apply(m, def.startPoint.x, def.startPoint.y)); // aynalı / eğik düzlemdeki blok: çizildiği yer
+    const dt = def.text && typeof def.text === 'object' ? def.text : def; // DXF / DWG'den okunan ATTDEF'in yazı alanları text nesnesindedir
+    const [x, y] = ocsApply(ocsMatrix(e), apply(m, dt.startPoint.x, dt.startPoint.y)); // aynalı / eğik düzlemdeki blok: çizildiği yer
     let rot = planAngle(e, e.rotation || 0); if (ocsMatrix(e) && Math.cos(rot) < -1e-9) rot += Math.PI; // yazı okunur kalır
     // ters (180°) ya da yukarıdan aşağı okunacak yazı çevrilir; sağ üst köşesi eski başlangıcına bağlanır → aynı yerde durur, okunur
-    const c = Math.cos(rot), s = Math.sin(rot), flip = c < -1e-9 || (c < 1e-9 && s < 0), h = def.textHeight * Math.abs(e.yScale ?? 1), w = flip ? String(value).length * h * 0.8 : 0;
+    const c = Math.cos(rot), s = Math.sin(rot), flip = c < -1e-9 || (c < 1e-9 && s < 0), h = dt.textHeight * Math.abs(e.yScale ?? 1), w = flip ? String(value).length * h * 0.8 : 0;
     const start = flip ? { x: x + w * c - h * s, y: y + w * s + h * c } : { x, y };
     a = { type: 'ATTRIB', layer: e.layer, colorIndex: 256, tag, text: '', startPoint: start, endPoint: { x, y }, textHeight: h, rotation: flip ? Math.atan2(-s, -c) : rot, xScale: 1, halign: flip ? 2 : 0, valign: flip ? 3 : 0, flags: def.flags || 0 };
     e.attribs.push(a);
@@ -471,6 +473,6 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no)) && !nested.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
   if (skippedL) changes.push(lengthUnknownText());
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
-  pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
+  if (added.length) pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
   return { changes, added, stale };
 }

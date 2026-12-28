@@ -22,7 +22,8 @@ import {
   VSOLID, isSolid, isSolidProfile, solidMesh, solidWorldMesh, makeSolidEntity, styleProps, solidInfo,
   extrudeSolid, revolveSolid, booleanSolids, sharedKernel, setAnalytic,
 } from '../kernel3d/api.js';
-import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientOutward, checkClosed, meshVolume, triCount } from '../kernel3d/mesh.js';
+import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientOutward, checkClosed, meshBBox, meshVolume, triCount } from '../kernel3d/mesh.js';
+import { toleranceOf } from '../kernel3d/csg.js';
 import { separateSheets } from '../kernel3d/localcsg.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // brep-solid-model
@@ -66,10 +67,7 @@ function edgesOf(e) {
   const m = solidMesh(e), P = m.pos;
   // plan: özellik kenarlarının XY izdüşümü; noktaya inen (düşey) ve çakışan izdüşümler atılır, zincirlenir
   const fe = featureEdges(m, 1);
-  let L = 1e-12;
-  for (let i = 0; i < P.length; i++) { const a = Math.abs(P[i]); if (a > L) L = a; }
-  L *= 1e-9;
-  const W = makeWelder(L);
+  const W = makeWelder(toleranceOf(meshBBox(m) || [0, 0, 0, 0, 0, 0])); // boyuta göre: harita koordinatında küçük katı tek noktaya kaynaklanmasın
   const map = new Map(), seen = new Set(), flat = [];
   const id2 = (v) => { let k = map.get(v); if (k === undefined) { k = W.add(P[v * 3], P[v * 3 + 1], 0); map.set(v, k); } return k; };
   for (let i = 0; i < fe.length; i += 2) {
@@ -81,7 +79,7 @@ function edgesOf(e) {
   }
   const Q = W.pos;
   const plan = chainEdges(flat).map((ch) => ch.flatMap((k) => [Q[k * 3], Q[k * 3 + 1]]));
-  c = { plan, e3: Uint32Array.from(featureEdges(m, 20)) };
+  c = { plan, e3: Uint32Array.from(featureEdges(m, 20, true)) };
   edgeCache.set(e.mesh, c);
   if (edgeCache.size > 64) edgeCache.delete(edgeCache.keys().next().value);
   return c;
@@ -108,7 +106,7 @@ export const solidView3dProvider = {
     if (Math.abs(zk - 1) > 1e-12) m = xf3Mesh(m, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, zk, z0 - zk * z0]);
     const P = m.pos, T = m.tri, arr = new Array(T.length * 3);
     for (let i = 0; i < T.length; i++) { const v = T[i] * 3; arr[i * 3] = P[v]; arr[i * 3 + 1] = P[v + 1]; arr[i * 3 + 2] = P[v + 2]; }
-    if (api.triArray) api.triArray(api.col, arr);
+    if (api.triArray) api.triArray(api.col, arr, true);
     else for (let i = 0; i < arr.length; i += 9) api.tri(api.col, arr.slice(i, i + 3), arr.slice(i + 3, i + 6), arr.slice(i + 6, i + 9));
     let c = null;
     try { c = edgesOf(e); } catch { c = null; }
@@ -226,7 +224,7 @@ function solidFromGroup(items, keepUid) {
   const first = items[0].e;
   const { type: _t, handle, _pass, [VSOLID_XKEY]: _k, _vsop, _vsopr, uid, vertices: _v, ...rest } = first;
   const props = { ...styleProps(rest), ...(handle ? { handle } : {}) };
-  for (const k of ['_circuit', '_circuitLabel']) if (rest[k] !== undefined) props[k] = rest[k];
+  for (const k of ['_circuit', '_circuitLabel', 'isVisible']) if (rest[k] !== undefined) props[k] = rest[k];
   const hist = _vsop ? { op: _vsop, operands: typeof _vsopr === 'string' && _vsopr ? _vsopr.split(',') : [] } : null;
   const s = makeSolidEntity(mergeChunks(meshes), props, hist);
   if (keepUid && uid) s.uid = uid;
@@ -369,7 +367,7 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   const name = OP_TR[kind] || kind;
   if (isAborted(signal)) return cancelled(name);
   if (kind === 'subtract') {
-    if (!A.length) return { ok: false, msg: t('{name}: çıkarılacağı katı seçilmedi', { name }) };
+    if (!A.length) return { ok: false, msg: t('{name}: içinden çıkarma yapılacak katı seçilmedi', { name }) };
     if (!B.length) return { ok: false, msg: t('{name}: çıkarılacak katı seçilmedi', { name }) };
   } else if (A.length < 2) return { ok: false, msg: t('{name}: en az iki katı (VSOLID) seçin', { name }) };
   const all = [...A, ...B];
@@ -657,7 +655,7 @@ async function runBoolean(ed, kind) {
   const start = (job) => runSolidJob(ed, null, OP_TR[kind], job, report);
   if (kind === 'subtract') {
     const from = bodyIds(doc, sel);
-    if (!from.length) { ed.app.message(t('ÇIKAR: önce çıkarılacağı katıları seçin (seçimde VSOLID yok)'), true); return; }
+    if (!from.length) { ed.app.message(t('ÇIKAR: önce içinden çıkarma yapılacak katıları seçin (seçimde 3B katı yok)'), true); return; }
     ed.sel.clear(); ed.selectionChanged();
     const sub = ed.askSelection ? await ed.askSelection(t('ÇIKAR — {n} katıdan çıkarılacak katıları seçin, ardından Enter (Esc: iptal)', { n: from.length })) : null;
     if (!sub) { ed.app.message(t('ÇIKAR iptal edildi')); return; }

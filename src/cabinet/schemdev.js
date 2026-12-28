@@ -100,7 +100,8 @@ export function schemForPanel(md, pn, list = [], shared = {}) {
       const map = block === 'VC_KAK_TETIK' ? out.rcd : out.protect;
       if (!map.has(no)) { map.set(no, tag); continue; }
     }
-    const x = { key: `s:${uid || tag}`, tag, no, uid, catalogId: e.catalogId || null };
+    const n = out.devices.filter((v) => v.tag === tag).length; // anahtar etikettir: şema yeniden üretilince (yeni UID) kilitli konum kaybolmaz
+    const x = { key: `s:${tag}${n ? `#${n + 1}` : ''}`, tag, no, uid, catalogId: e.catalogId || null };
     if (kind === 'coil') {
       const pw = d.capacity?.power > 0 || d.contacts.some((f) => f.kind === 'power');
       if (pw) Object.assign(x, { name: tOut('Kontaktör {cap}', { cap: d.capText }).trim(), mount: 'rail', kind: 'CONTACTOR' }, pick(CONTACTOR, +c?.In || estimateI(c, pn)));

@@ -38,7 +38,9 @@ function helpOverDialog(H) {
 
 export function openHelp(tab = 'start') {
   const H = getHost();
-  const active = commandInfo(H?.editor?.tool?.name || H?.editor?.pendingCommand, [COMMANDS, registry.commands]); // pencere komutu iptal etmez
+  const ed = H?.editor, T = [COMMANDS, registry.commands], busy = ed?.tool?.name || ed?.pendingCommand || (ed?.lispSelect ? 'select' : null); // pencere komutu iptal etmez
+  // DEVRE, ODA, AUTODEVRE: seçim istemini komutun kendisi açar, aracın adı komut adı değildir → istemi açan son komut
+  const active = commandInfo(busy, T) || (busy ? commandInfo(ed.lastCommand, T) : null);
   if (!H) return null;
   if (document.getElementById('dlg')?.open) return helpOverDialog(H);
   const { h } = H;

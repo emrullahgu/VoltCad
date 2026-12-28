@@ -1,5 +1,6 @@
 // Harmonik analizi: Hesap sekmesi türü, HARMONIK komutu (ayrıntılı diyalog + çizime yerleştirme) ve elektrik raporu bölümü.
 // Hesap mantığı src/harmonics.js içindedir (DOM'suz, test edilir). Proje verisi: extData('harmonics').
+import { boxMax } from '../ui/numinput.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerHarmonicSource, extData, getHost } from '../ext-api.js';
 import {
   analyze, normalizeState, DEFAULTS, SPECTRUM_KINDS, H_MAX, idealSpectrum, parseSpectrumCsv, resultsCsv, spectrumSvg, impedanceSvg,
@@ -44,7 +45,7 @@ function formView(st, { onChange, labelW = '45%' }) {
   const build = () => {
     const grid = () => h('div', { class: 'prop-grid', style: `grid-template-columns:minmax(96px,${labelW}) 1fr;margin-top:6px` });
     const sec = (tl) => h('div', { class: 'section-title', style: 'margin:10px 0 2px' }, tl);
-    const num = (obj, k, a = {}) => h('input', { type: 'number', step: 'any', value: obj[k] === '' || obj[k] == null ? '' : String(obj[k]), 'data-k': k, ...a,
+    const num = (obj, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: obj[k] === '' || obj[k] == null ? '' : String(obj[k]), 'data-k': k, ...a,
       oninput: (e) => { obj[k] = e.target.value === '' ? '' : +e.target.value; onChange(); } });
     const sel = (obj, k, opts, rebuild = false) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; obj[k] = v !== '' && !isNaN(+v) && k !== 'src' && k !== 'sum' ? +v : v; if (rebuild) build(); onChange(); } },
       ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(obj[k]) === String(v) }, l)));
@@ -63,7 +64,7 @@ function formView(st, { onChange, labelW = '45%' }) {
     add(g1, t('R/X (kullanıcı girdisi)'), num(st, 'RX', { min: '0', placeholder: t('boş: 0 (sönümsüz)') }), t('R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)'));
 
     const g2 = grid();
-    add(g2, t('Devredeki Qc [kVAr]'), num(st, 'Qc', { min: '0', placeholder: t('boş: kondansatör yok') }), t('Devredeki kademelerin Un\'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)'));
+    add(g2, t('Devredeki Qc [kvar]'), num(st, 'Qc', { min: '0', placeholder: t('boş: kondansatör yok') }), t('Devredeki kademelerin Un\'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)'));
     add(g2, t('Reaktör oranı p [%]'), num(st, 'p', { min: '0', placeholder: t('0: reaktörsüz') }), t('p = XL/XC (üretici kademe verisi); filtreli kademe seri rezonansı h_s = 1/√p'));
 
     const g3 = grid();

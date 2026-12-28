@@ -11,7 +11,9 @@
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { selDeviceText } from '../../selectivity.js';
 import { icnStatus, loopMissText } from '../../rules/panel-level.js';
-import { known, computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
+import { scheduleDrift, driftFor, driftNote } from '../../autocircuit.js';
+import { unitToMeter } from '../../calc.js';
+import { known, computeProject, computePanel, panelStatus, rowIb, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
 import { t } from '../../i18n.js';
 
@@ -37,7 +39,7 @@ export function panelTotals(pn, r) {
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,
     Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(r.ks, 3), cos_phi: rd(r.cos, 3),
-    It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain,
+    It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain, ...(r.netLoad?.over ? { worst_mode: r.netLoad.mode, worst_mode_A: rd(r.netLoad.I, 1) } : {}),
     phases_kW: { L1: rd(r.phases.L1, 3), L2: rd(r.phases.L2, 3), L3: rd(r.phases.L3, 3) }, unbalance_pct: rd(r.unbalance, 1),
     feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),
@@ -51,9 +53,9 @@ export function scheduleRow(pn, r) {
   const issues = rowIssues(pn, r);
   return {
     no: String(r.no), desc: r.desc || '', kind: r.virtual ? 'tali' : r.kind, phase: r.phase, P_kW: rd(r.P, 3), P_el_kW: rd(r.Pel, 3), cos_phi: rd(r.cos, 3),
-    Ib_A: rd(r.I, 2), In_A: r.InUsed ?? null, ...(r.mccb ? { curve: null, device: 'MCCB', Ii_A: r.IiUsed, Ii_assumed: r.IiAssumed } : { curve: r.curve || 'B' }), ...(r.ownDev ? { device_record: selDeviceText(r.ownDev), Ia_A: Number.isFinite(r.loop?.Ia) ? rd(r.loop.Ia, 0) : null } : {}), rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
+    Ib_A: rd(rowIb(r), 2), In_A: r.InUsed ?? null, ...(r.mccb ? { curve: null, device: 'MCCB', Ii_A: r.IiUsed, Ii_assumed: r.IiAssumed } : { curve: r.curve || 'B' }), ...(r.ownDev ? { device_record: selDeviceText(r.ownDev), Ia_A: Number.isFinite(r.loop?.Ia) ? rd(r.loop.Ia, 0) : null } : {}), rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
     cable: r.cable || '', S_mm2: +r.S || null, L_m: rd(r.L, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim ?? null, cum_vd_pct: rd(r.cum, 3), cum_limit_pct: r.limT ?? null,
-    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t) } : {}) }), verdict: rowStatus(pn, r, issues),
+    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t, r.altMiss) } : {}) }), verdict: rowStatus(pn, r, issues),
     ...(issues.length ? { issues: issues.map((i) => (i.unk ? `(${t('kontrol edilemedi')}) ${i.text}` : i.warn ? `(${t('uyarı')}) ${i.text}` : i.text)) } : {}),
     ...(r.virtual ? { virtual: true } : {}),
   };
@@ -80,8 +82,8 @@ export function panelSuggestions(pn, kinds = []) {
   return out;
 }
 
-/** elec_panel_schedule çekirdeği. project: {list, source}; input: araç girdisi */
-export function panelSchedule(project, input = {}) {
+/** elec_panel_schedule çekirdeği. project: {list, source}; input: araç girdisi; doc: model belgesi (cetvel çizimle uyumsuzsa sonuç PANO gibi "uygun" olmaz) */
+export function panelSchedule(project, input = {}, doc = null) {
   const list = Array.isArray(project?.list) ? project.list : [];
   if (!list.length) throw new Error(t('Pano projesi yok (PANO komutuyla pano tanımlayın)'));
   const assumptions = [], warnings = [];
@@ -89,17 +91,22 @@ export function panelSchedule(project, input = {}) {
   const engine = ['src/panel.js computeProject / computePanel / rowIssues', 'src/rules/panel-rows.js', 'src/sc60909.js projectShortCircuit', 'src/selectivity.js'];
   const res = computeProject(list, project.source || null);
   if (project.source && +project.source.Sr > 0) sources.push(...srcs('sc', 'scTable1'));
+  const drift = doc?.items && doc.order ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units) }) : [];
+  const verdictOf = (pn, row) => { const s = rowStatus(pn, row); return s === 'ok' && driftFor(drift, list, pn).length ? 'unchecked' : s; }; // rapor ve PANO ile aynı kural
   const totalsOf = (pn) => {
-    const tot = panelTotals(pn, res.get(pn.name));
+    const tot = panelTotals(pn, res.get(pn.name)), q = panelStatus(pn, res.get(pn.name)), note = driftNote(driftFor(drift, list, pn), t);
+    tot.status = q.status === 'ok' && note ? 'unchecked' : q.status; // PANO penceresindeki genel sonuç
+    for (const x of q.level) if (x.code !== 'PNL.ICN') warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
+    if (note) warnings.push(`${pn.name}: (${t('kontrol edilemedi')}) ${note}`);
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));
-    if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi denetlenmedi', { name: pn.name }));
+    if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi kontrol edilemedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));
     return tot;
   };
   if (!input.panel) {
     const panels = list.map((pn) => {
       const r = res.get(pn.name);
-      const st = r.rows.map((row) => rowStatus(pn, row));
+      const st = r.rows.map((row) => verdictOf(pn, row));
       return { ...totalsOf(pn), bad_rows: st.filter((x) => x === 'bad').length, unchecked_rows: st.filter((x) => x === 'unchecked').length };
     });
     warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
@@ -115,10 +122,10 @@ export function panelSchedule(project, input = {}) {
   if (r.rows.some((x) => x.motor?.kstAssumed)) assumptions.push(t('Kalkış akımı oranı girilmemiş motorlarda kst = 7 alındı'));
   if (r.rows.some((x) => x.needIz)) warnings.push(t('Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli'));
   warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
-  let rows = r.rows.map((x) => scheduleRow(pn, x));
+  let rows = r.rows.map((x) => ({ ...scheduleRow(pn, x), verdict: verdictOf(pn, x) }));
   const bad = rows.filter((x) => x.verdict === 'bad').length, unk = rows.filter((x) => x.verdict === 'unchecked').length;
   if (unk) warnings.push(t('{name}: {n} devrede en az bir koşul kontrol edilemedi (eksik girdi) — uygun sayılmaz', { name: pn.name, n: unk }));
-  if (bad) warnings.push(t('{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)', { name: pn.name, n: bad }));
+  if (bad) warnings.push(t('{name}: {n} devrede uygunsuzluk var', { name: pn.name, n: bad }));
   if (input.only_issues) rows = rows.filter((x) => x.issues?.length || x.verdict === 'unchecked');
   const offset = Math.max(0, Math.floor(input.offset ?? 0));
   const head = { panel: totals, kinds: Object.fromEntries(Object.entries(KINDS_SRC).map(([k, v]) => [k, t(v)])), total_rows: rows.length, offset };
@@ -130,12 +137,12 @@ export function panelSchedule(project, input = {}) {
   return fitElec({ ...head, ...elecMeta({ assumptions, warnings, sources, engine }) }, rows.slice(offset), 'rows', ELEC_BUDGET);
 }
 
-/** deps: {getProject: () => {list, source}} */
+/** deps: {getProject: () => {list, source}, getDoc?: () => model belgesi} */
 export function createElecPanelTool(deps = {}) {
   return {
     name: 'elec_panel_schedule', title: t('Pano cetveli'), kind: 'read', source: ELEC_SOURCE, maxResultBytes: ELEC_MAX_BYTES, timeoutMs: 20000,
     description: 'VoltCAD pano projesinin hesap cetvelini döndürür. panel verilmezse tüm panoların toplamları (kurulu/talep gücü, akım, ana şalter, faz dengesizliği, besleme %e, kaynaktan Σ%e, Ze, kısa devre, kesme kapasitesi denetimi, uygunsuz satır sayısı). panel verilirse o panonun devre satırları: Ib, In, eğri, KAK, kablo, kesit, boy, %e ve sınırı, Σ%e, Iz′, Zs ve otomatik kesme, uygunsuzluklar (issues). suggest ile kesit büyütme (size) ve faz dengeleme (balance) önerileri pano kopyasında hesaplanır; proje değişmez. Sayılar PANO cetveliyle aynıdır; kendin hesaplama.',
     input_schema: PANEL_SCHEMA,
-    run: async (input) => panelSchedule(deps.getProject?.() || null, checkInput(PANEL_SCHEMA, input)),
+    run: async (input) => panelSchedule(deps.getProject?.() || null, checkInput(PANEL_SCHEMA, input), deps.getDoc?.() || null),
   };
 }

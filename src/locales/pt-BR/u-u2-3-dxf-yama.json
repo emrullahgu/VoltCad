@@ -6,12 +6,12 @@
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "layouts foram adicionados, excluídos ou renomeados",
   "kaynakta gerekli bölümler yok": "faltam seções necessárias na origem",
   "yama sırasında hata": "erro ao aplicar o patch",
-  "yazıcı çıktısı okunamadı": "não foi possível ler a saída do gravador",
-  "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Não foi possível usar o patch da origem DXF ({why}); o desenho foi regravado do zero — dados não reconhecidos da origem podem não ter sido preservados.",
-  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
-    "one": "Patch da origem DXF: não foi possível gravar a alteração de {n} objeto; o estado original da origem foi mantido (viewports de layout: {vp}).",
-    "many": "Patch da origem DXF: não foi possível gravar as alterações de {n} objetos; o estado original da origem foi mantido (viewports de layout: {vp}).",
-    "other": "Patch da origem DXF: não foi possível gravar as alterações de {n} objetos; o estado original da origem foi mantido (viewports de layout: {vp})."
+  "yazılan içerik denetim için okunamadı": "não foi possível reler o conteúdo gravado para verificação",
+  "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "O DXF foi regravado do zero: não foi possível usar o arquivo original como base ({why}). Dados que o VoltCAD não reconhece podem não ter sido preservados; guarde uma cópia do arquivo original.",
+  "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
+    "one": "Não foi possível gravar a alteração de {n} objeto; o estado original da origem foi mantido (viewports de layout: {vp}). Salve o desenho também como .vcad.",
+    "many": "Não foi possível gravar as alterações de {n} objetos; o estado original da origem foi mantido (viewports de layout: {vp}). Salve o desenho também como .vcad.",
+    "other": "Não foi possível gravar as alterações de {n} objetos; o estado original da origem foi mantido (viewports de layout: {vp}). Salve o desenho também como .vcad."
   },
   "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "one": "Patch da origem DXF: não foi possível gravar a alteração de {n} definição (tipo de linha não usado, estado de camada, estilo de cota, configuração de página).",

@@ -12,7 +12,8 @@
 //   redo     yeniden yapılması gereken hesaplar / raporlar: değişen alan → hesap eşlemesi (FIELD_CALCS, PANEL_CALCS, katman
 //            kuralları), her birinin gerekçe satırlarıyla
 // Varsayım: eşleme pano adıyla, devre satırı devre numarasıyla yapılır (compare.js / autocircuit.js panelDiff ile aynı).
-import { compareDocs, comparePanels, panelList, statsOf, KINDS } from './compare.js';
+import { comparePanels, panelList, statsOf, KINDS } from './compare.js';
+import { compareForRevision } from './revisions.js';
 import { computeProject } from './panel.js';
 import { costQuantities, computeCost, normalizeState as normalizeCost } from './boqcost.js';
 import { quantityDiff, pricesFromCost, mergePrices } from './progress/revdiff.js';
@@ -24,6 +25,7 @@ import { csvRow } from './csvout.js';
 import { srcOut, itemOut } from './i18nout.js';
 import { unitLabelOut } from './prices.js';
 import { cableShown } from './cabletext.js';
+import { fieldLabelOut } from './panelfields.js';
 
 export const REVIMPACT_FORMAT = 'voltcad-revimpact';
 export const REVIMPACT_VERSION = 1;
@@ -106,15 +108,7 @@ export const LAYER_RULES = Object.freeze([
 const TR_FOLD = { 'İ': 'I', 'ı': 'I', 'Ş': 'S', 'ş': 'S', 'Ğ': 'G', 'ğ': 'G', 'Ü': 'U', 'ü': 'U', 'Ö': 'O', 'ö': 'O', 'Ç': 'C', 'ç': 'C' };
 export const foldLayer = (s) => String(s ?? '').replace(/[İıŞşĞğÜüÖöÇç]/g, (c) => TR_FOLD[c]).toUpperCase();
 
-/** Devre alanlarının okunur adları (rapor dili) */
-const FIELD_LABELS = {
-  P: N_('Güç (kW)'), cos: 'cos φ', kind: N_('Tür'), eta: N_('Verim'), kst: 'Ist/In', L: N_('Boy (m)'), cable: N_('Kablo'), S: N_('Kesit (mm²)'),
-  mat: N_('İletken'), n: N_('Paralel kablo'), Spe: N_('PE kesiti (mm²)'), method: N_('Döşeme yöntemi'), Iz: 'Iz (A)', In: N_('Sigorta In (A)'), curve: N_('Eğri'), devKind: N_('Kompakt şalter (MCCB)'), Ii: 'Ii (A)',
-  rcd: N_('KAK'), rcdIdn: N_('KAK IΔn (mA)'), rcdType: N_('KAK tipi'), loadType: N_('Yük türü'), rcd6dc: N_('6 mA DC algılama'), phase: N_('Faz'), desc: N_('Açıklama'), no: N_('No'),
-  U: N_('Gerilim U (V)'), U1: N_('Faz gerilimi U₀ (V)'), ks: N_('Eşzamanlılık katsayısı'), feeder: N_('Besleme hattı'), busway: N_('Bara kanalı'), Ze: 'Ze (Ω)', Ik3: 'Ik3 (kA)', Icn: 'Icn (kA)',
-  mainIn: N_('Ana şalter In (A)'), mainKind: N_('Ana şalter tipi'), mainRcd: N_('Giriş KAK (mA)'), parent: N_('Üst pano'), supply: N_('Besleme şekli'),
-};
-export const fieldLabelOut = (k) => (k === 'curve' ? tcOut('açma', 'Eğri') : FIELD_LABELS[k] ? tOut(FIELD_LABELS[k]) : String(k));
+export { fieldLabelOut };
 
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
 const fin = (v) => (Number.isFinite(+v) && v !== '' && v != null ? +v : null);
@@ -181,6 +175,8 @@ function panelChanges(listN, listO) {
     .map((d) => ({ ...d, props: d.props.filter((p) => !isInternal(p.key)), rows: { ...d.rows, changed: d.rows.changed.filter((c) => !isInternal(c.field)) } }))
     .filter((d) => d.kind !== 'modified' || d.props.length || d.rows.added.length || d.rows.deleted.length || d.rows.changed.length);
 }
+/** Numaranın nth. geçişi (panelDiff nth): yinelenen devre numarasında ilk satırın sonucu ikincisine yazılmasın */
+const nthRow = (rows, no, nth = 0) => (rows || []).filter((x) => x && !x.virtual && String(x.no) === String(no))[nth];
 const calcsForPanelField = (f) => PANEL_CALCS[pathHead(f)] || ['panel', 'report'];
 
 /** Gerekçe toplayıcı: calc → [{text, panel, circuit}] (yinelenen metin bir kez) */
@@ -238,7 +234,7 @@ export function revisionImpact(input = {}, opts = {}) {
   let drawing = null;
   if (O.doc && N.doc) {
     let res = null;
-    try { res = compareDocs(N.doc, O.doc, { ...(input.compare || {}), panels: false }); }
+    try { res = compareForRevision(N.doc, O.doc, { ...(input.compare || {}), panels: false }); }
     catch (err) { warnings.push(tOut('Çizim karşılaştırılamadı: {msg}', { msg: err.message })); }
     if (res) {
       const byLayer = new Map();
@@ -286,15 +282,15 @@ export function revisionImpact(input = {}, opts = {}) {
     for (const r of d.rows.deleted) redo.add(ROW_DEL_CALCS, tOut('{panel}/{no}: devre kaldırıldı ({desc}, {P} kW)', { panel: name, no: r.no ?? '?', desc: r.desc || '—', P: fmtNum(fin(r.P)) }), { panel: name, circuit: r.no });
     // değişen satırlar: alan → hesap; kablo listesi
     const byNo = new Map();
-    for (const c of d.rows.changed) { if (!byNo.has(c.no)) byNo.set(c.no, []); byNo.get(c.no).push(c); }
-    for (const [no, chs] of byNo) {
-      const rowO = cO.res?.get?.(name)?.rows?.find((x) => !x.virtual && String(x.no) === String(no));
-      const rowN = cN.res?.get?.(name)?.rows?.find((x) => !x.virtual && String(x.no) === String(no));
+    for (const c of d.rows.changed) { const k = JSON.stringify([c.no, c.nth || 0]); if (!byNo.has(k)) byNo.set(k, []); byNo.get(k).push(c); }
+    for (const chs of byNo.values()) {
+      const { no, nth } = chs[0];
+      const rowO = nthRow(cO.res?.get?.(name)?.rows, no, nth), rowN = nthRow(cN.res?.get?.(name)?.rows, no, nth);
       const cref = { panel: name, circuit: no };
       for (const c of chs) redo.add(calcsForCircuitField(c.field), tOut('{panel}/{no}: {field} {from} → {to}', { panel: name, no, field: fieldLabelOut(c.field), from: fmtVal(c.from), to: fmtVal(c.to) }), cref);
       const cab = chs.find((c) => c.field === 'cable'), sec = chs.find((c) => c.field === 'S' || c.field === 'busway');
       if (cab || sec) {
-        const cO2 = pO?.circuits?.find((x) => String(x.no) === String(no)), cN2 = pN?.circuits?.find((x) => String(x.no) === String(no));
+        const cO2 = nthRow(pO?.circuits, no, nth), cN2 = nthRow(pN?.circuits, no, nth);
         cables.push({ panel: name, circuit: String(no), desc: cN2?.desc || cO2?.desc || '', from: lineText(cO2), to: lineText(cN2), Sfrom: fin(lineS(cO2)), Sto: fin(lineS(cN2)), dir: sectionDir(lineS(cO2), lineS(cN2)), feeder: false });
       }
       entry.circuits.push({ no: String(no), desc: rowN?.desc || rowO?.desc || '', fields: chs.map((c) => ({ field: c.field, from: c.from, to: c.to })), before: rowSummary(rowO), after: rowSummary(rowN) });
@@ -319,10 +315,13 @@ export function revisionImpact(input = {}, opts = {}) {
   for (const pn of listN) {
     const name = String(pn.name), rowsO = cO.res?.get?.(name)?.rows;
     if (!rowsO) continue;
-    const typed = new Set((pdiff.find((d) => String(d.name) === name)?.rows.changed || []).filter((c) => c.field === 'In').map((c) => String(c.no)));
+    const typed = new Set((pdiff.find((d) => String(d.name) === name)?.rows.changed || []).filter((c) => c.field === 'In').map((c) => JSON.stringify([String(c.no), c.nth || 0])));
+    const seen = new Map();
     for (const row of cN.res?.get?.(name)?.rows || []) {
-      if (row.virtual || typed.has(String(row.no))) continue;
-      const old = rowsO.find((x) => !x.virtual && String(x.no) === String(row.no));
+      if (row.virtual) continue;
+      const nth = seen.get(String(row.no)) || 0; seen.set(String(row.no), nth + 1);
+      if (typed.has(JSON.stringify([String(row.no), nth]))) continue;
+      const old = nthRow(rowsO, row.no, nth);
       if (!old || fin(old.InUsed) === fin(row.InUsed)) continue;
       redo.add(FIELD_CALCS.In, tOut('{panel}/{no}: In {a} → {b} A (otomatik)', { panel: name, no: row.no, a: fmtNum(fin(old.InUsed), 0), b: fmtNum(fin(row.InUsed), 0) }), { panel: name, circuit: row.no });
     }

@@ -21,7 +21,7 @@ test('impact.js src/ext/rules.js modülünü statik içe aktarmaz; Araçlar men�
 });
 
 test('hesap penceresi girdisi değişince canlı kural denetimi planlanır (calcInputChanged)', async () => {
-  const { setSysvar } = await import('../src/ext-api.js');
+  const { setSysvar, registry } = await import('../src/ext-api.js');
   const { R, cancelSchedule } = await import('../src/ext/rules.js');
   const { calcInputChanged } = await import('../src/ext/findings.js');
   const ever = R.everRun;
@@ -32,6 +32,11 @@ test('hesap penceresi girdisi değişince canlı kural denetimi planlanır (calc
     setSysvar('RULELIVE', 1);
     assert.equal(await calcInputChanged(), true, 'RULELIVE = 1 → yeniden denetim planlanır');
     cancelSchedule();
+    // kablo tavası (sweeptray.js) aynı denetimi kayıt defterinden ister: web görüntüleyicide kural denetimi yoktur
+    R.stale = false;
+    assert.equal(registry.rulesSchedule(), true);
+    assert.equal(R.stale, true, 'bulgular eski işaretlenir');
+    cancelSchedule();
     setSysvar('RULELIVE', 0);
     assert.equal(await calcInputChanged(), false, 'RULELIVE = 0 → planlanmaz');
   } finally { cancelSchedule(); R.everRun = ever; setSysvar('RULELIVE', 1); }
@@ -40,6 +45,7 @@ test('hesap penceresi girdisi değişince canlı kural denetimi planlanır (calc
     const s = readFileSync(new URL(`../src/ext/${f}.js`, import.meta.url), 'utf8');
     assert.match(s, /const persist = [^\n]*calcInputChanged\(\)/, f);
   }
+  assert.match(readFileSync(new URL('../src/ext/sweeptray.js', import.meta.url), 'utf8'), /const findingsChanged = \(\) => registry\.rulesSchedule\?\.\(\)/);
 });
 
 test('PROT.WITHSTAND / PROT.INRUSH kimliği trafo tk değişince korunur (yok sayma kaybolmaz)', () => {

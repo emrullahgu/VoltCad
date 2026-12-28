@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "die Anzahl paralleler Kabel muss eine ganze Zahl sein",
   "çizimdeki sembollerin bir bölümünün gücü": "Leistung einiger Symbole in der Zeichnung",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Negative, gebrochene oder nicht numerische Werte in den Verteilerfeldern korrigieren",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Ungültiger Verteilerwert, Ergebnis konnte nicht geprüft werden: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "Ungültiger Verteilerwert, Ergebnis konnte nicht geprüft werden: {liste}"
 }

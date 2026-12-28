@@ -31,6 +31,7 @@ import { RHO20, ALPHA20 } from './losses.js';
 import { barGeometry } from './thermal.js';
 import { overall } from './verdict.js';
 import { ratingCheck } from './cabinet.js';
+import { alanDenetimi } from './karar.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const MU0 = 4e-7 * Math.PI;
@@ -392,7 +393,7 @@ export function busbarForces(p0 = {}) {
   const p = { ...DEFAULTS, ...(p0 || {}), thermal: { ...DEFAULTS.thermal, ...(p0?.thermal || {}) } };
   const errors = [], warnings = [];
   const phases = +p.phases === 2 ? 2 : 3;
-  const ipkA = phases === 2 ? pos(p.ip2) ?? pos(p.ip) : pos(p.ip);
+  const ipkA = pos(phases === 2 ? p.ip2 : p.ip); // iki fazlıda formda görünmeyen ip3 kullanılmaz
   if (!ipkA) errors.push(t('Darbe kısa devre akımı ip girilmedi (pano Ipk/Icw alanından ya da elle)'));
   const l = pos(p.l), a = pos(p.a);
   if (!l) errors.push(t('Mesnet aralığı l girilmedi'));
@@ -407,6 +408,17 @@ export function busbarForces(p0 = {}) {
   if (kIn != null && !(kIn >= 1 && kIn <= 2)) errors.push(t('Darbe katsayısı κ 1 ile 2 arasında olmalı (girilen: {v})', { v: fmt(kIn, 3) }));
   const D = effectiveDistances({ a, b: p.b, d: p.d, n: p.n, gap: p.gap, subAxis: p.subAxis });
   if (!D.ok) errors.push(D.error);
+  // boş bırakılabilen alan boşken belgelenmiş varsayılanı alır; yazılmış olanaksız değer varsayılana dönmez, sonucu da yumuşatmaz (Rp0,2 = 1e12)
+  const bos = { bos: true }, poz = { bos: true, acik: true }, dyn0 = p.method === 'dynamic', isil = p.thermal.on;
+  errors.push(...alanDenetimi([
+    [pos(p.b) ?? '', t('b (mm) — kuvvete dik'), 0, 1000, bos], [pos(p.d) ?? '', t('d (mm) — kuvvet yönünde'), 0, 1000, bos],
+    [p.n, t('Alt iletken sayısı n'), 1, 8], ...(+p.n > 1 ? [[p.gap, t('Alt iletken açıklığı (mm)'), 0, 1000, bos], [p.ls, t('Bağlantı parçası aralığı ls (m)'), 0, 100, poz]] : []),
+    [p.Rp02, t('Rp0,2 (N/mm²)'), 0, 2000, poz], [p.Rp02max, t('R′p0,2 üst (N/mm²)'), 0, 2000, poz], [p.E, 'E (Pa)', 1e9, 5e11, bos], [p.mExtra, t('Ek kütle (kg/m)'), 0, 1000, bos],
+    [p.beta, t('β (Tablo 3, elle)'), 0, 2, poz], [p.gamma, t('γ (Tablo 3, elle)'), 0, 10, poz], [p.alpha, t('α dış mesnet (elle)'), 0, 2, poz], [p.Vsigma, t('Vσ (elle)'), 0, 5, poz], [p.VF, t('VF (elle)'), 0, 5, poz],
+    ...(pos(p.Fsupport) ? [[p.Fsupport, t('Mesnet dayanımı (N)'), 0, 1e7]] : []),
+    ...(dyn0 || isil ? [[p.f, 'f (Hz)', 0, 1000, { acik: true }]] : []), ...(dyn0 && pos(p.Tk) ? [[p.Tk, 'Tk (s)', 0, 60]] : []),
+    ...(isil ? [[p.thermal.Ith, t('Isıl kontrol Ith (kA)'), 0, 1000, poz], ...(pos(p.thermal.Tk) ? [[p.thermal.Tk, t('Tk ısıl (s)'), 0, 60]] : []), [p.thermal.thetaB, 'θb (°C)', -60, 400, bos], [p.thermal.thetaE, 'θe (°C)', -60, 600, bos]] : []),
+  ]));
   if (errors.length) return { ok: false, errors, warnings };
   const L = D.layout;
   const S = sectionProps(L, p.stiff);
@@ -456,10 +468,9 @@ export function busbarForces(p0 = {}) {
   const FdA = VFVr * alphaA * Fm, FdB = VFVr * alphaB * Fm;
   const Fsup = pos(p.Fsupport);
   const okSupport = Fsup ? Math.max(FdA, FdB) <= Fsup + 1e-9 : null;
-  // istenen ama girdisi eksik / geçersiz denetimler: genel sonuç "uygun" olamaz. Boş mesnet dayanımı denetim istenmediği
-  // anlamına gelir; sonucu değiştirmez, özet satırında adıyla yazılır.
+  // girdisi eksik / geçersiz denetimler: genel sonuç "uygun" olamaz (boş mesnet dayanımı da eksik girdidir)
   const missing = [];
-  if (!Fsup && p.Fsupport != null && p.Fsupport !== '') missing.push(t('Mesnet dayanımı (N)'));
+  if (!Fsup) missing.push(t('Mesnet dayanımı (N)'));
   const noTk = p.method === 'dynamic' && !pos(p.Tk); // dinamik yanıt süreye bağlıdır; boşken varsayılan 0,1 s ile hesaplanan sonuç onay sayılmaz
   if (noTk) missing.push('Tk (s)');
   // ısıl
@@ -513,9 +524,9 @@ export function summaryText(r, T = t) {
   const parts = [`Fm = ${fmt(r.Fm, 0)} N`, `σtot = ${fmt(r.sigmaTot, 1)} N/mm² ${r.okMain ? '≤' : '>'} q·Rp0,2 = ${fmt(r.limMain, 1)} N/mm²`];
   if (r.okSub != null) parts.push(`σs = ${fmt(r.sigmaS, 1)} N/mm² ${r.okSub ? '≤' : '>'} Rp0,2`);
   parts.push(`Fd = ${fmt(Math.max(r.FdA, r.FdB), 0)} N${r.okSupport == null ? '' : r.okSupport ? ` (${T(N_('mesnet uygun'))})` : ` > ${fmt(r.Fsupport, 0)} N (${T(N_('mesnet yetersiz'))})`}`);
-  if (r.okSupport == null) parts.push(T(N_('mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)')));
+  if (r.okSupport == null) parts.push(T(N_('mesnet kontrol edilemedi (dayanım girilmedi ya da geçersiz)')));
   if (r.thermal?.ok != null) parts.push(`Sth = ${fmt(r.thermal.Sth, 1)} A/mm² ${r.thermal.ok ? '≤' : '>'} Sthr = ${fmt(r.thermal.SthrTk, 1)} A/mm²`);
-  else if (r.thermal) parts.push(T(N_('ısıl kontrol yapılamadı')));
+  else if (r.thermal) parts.push(T(N_('ısıl dayanım kontrol edilemedi')));
   return parts.join(' · ');
 }
 
@@ -530,6 +541,7 @@ export function panelBusbarInput(pn, res, st = {}, thermalSt = null) {
   const p = { ...DEFAULTS, ...s, thermal: { ...DEFAULTS.thermal, ...(s.thermal || {}) } };
   const notes = [];
   let cab = null, bar = null;
+  if ((s.ipFrom ?? 'cabinet') === 'cabinet') p.ip = p.ip2 = ''; // kaynak pano iken alan gizli: eski elle değer hesaba girmez
   if ((s.ipFrom ?? 'cabinet') === 'cabinet' && pn) {
     cab = ipFromCabinet(pn, res, { basis: s.ipBasis || 'auto' });
     if (cab.ip) {

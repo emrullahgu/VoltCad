@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "Anlauf-kVA-Kriterium: {Speak} kVA, wenn {name} zuletzt anläuft → Generator ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "{t} min kommt in der Entladetabelle mehrfach vor: jede Zeit nur einmal eingeben",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "Die Anzahl paralleler Stränge muss eine positive ganze Zahl sein",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "Das letzte Ergebnis beruht auf alten Eingaben und wird nicht angezeigt; bitte erneut ausführen.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "Automatisch geschaltete Kompensation wurde in der Anlaufberechnung nicht berücksichtigt: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "Entladeschlussspannung je Zelle {Vend} V < {VendMin} V (typische Untergrenze für {label}): verringern Sie die Zellenzahl oder erhöhen Sie Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (Neutralleiter = Außenleiterquerschnitt) → IzB ≥ I1/k = {iz} A; reduzierter Neutralleiter: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 Anhang E (E.52.1: I1 ≤ k·IzB, I1: Grundschwingungsstrom des Kabels): {txt}."
+}

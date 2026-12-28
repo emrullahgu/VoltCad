@@ -160,7 +160,7 @@ test('açık sonuç ve sıfır hacim: kaynaklar ve geri alma geçmişi korunur',
     await loftCommand(R.doc, [a, b], opts),
   ]) {
     assert.equal(r.ok, false, r.msg);
-    assert.match(r.msg, /su geçirmez değil|hacmi geçersiz/);
+    assert.match(r.msg, /kapalı bir hacim olmadı|hacmi geçersiz/);
   }
   assert.deepEqual(R.doc.toNative(), before);
   assert.equal(R.doc.undoStack.length, n);
@@ -169,7 +169,7 @@ test('açık sonuç ve sıfır hacim: kaynaklar ve geri alma geçmişi korunur',
   const original = structuredClone(S.all());
   const r = await solidBooleanCommand(S.doc, 'union', S.ids, [], opts);
   assert.equal(r.ok, false);
-  assert.match(r.msg, /su geçirmez değil/);
+  assert.match(r.msg, /kapalı bir hacim olmadı/);
   assert.equal(S.doc.undoStack.length, 1);
   assert.deepEqual(S.all(), original);
 });

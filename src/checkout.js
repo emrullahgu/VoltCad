@@ -9,15 +9,21 @@ import { t, numLocale } from './i18n.js';
 /** Kilitlenen / izlenen çizim türleri */
 export const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
 
+/** DXF / .vcad kayıt yolu; çizim ondan sonra DWG olarak yazıldıysa null (o dosya artık bu çizim değildir) */
+export function savePathOf(app) {
+  const d = app?.dwgSaved, inDwg = !!d && !!app.filePath && d.savePath === (app.savePath || null) && samePath(d.path, app.filePath);
+  return (!inDwg && app?.savePath) || null;
+}
+/** Çizimin şimdiki dosyası (her tür): klasörü, göreli adlar ve "zaten açık" denetimi buna bakar */
+export const currentPath = (app) => savePathOf(app) || app?.filePath || null;
+
 /**
  * Açık belgenin diskteki yolu: kaydedilmişse kaydedilen yol (Farklı kaydet AutoCAD'deki gibi belgeyi o dosyaya taşır),
  * yoksa açılan yol. DXF kaydından sonra çizim yine DWG olarak yerinde kaydedildiyse (Ü2.6, app.dwgSaved: src/ext/dwginplace.js)
  * belge DWG dosyasındadır; kilit ve izleme oraya döner. Yalnız DWG/DXF/VCAD; yeni (kaydedilmemiş) çizimde null.
  */
 export function docPathOf(app) {
-  const d = app?.dwgSaved;
-  const inDwg = !!d && !!app.filePath && d.savePath === (app.savePath || null) && samePath(d.path, app.filePath);
-  const p = (app && ((!inDwg && app.savePath) || app.filePath)) || null;
+  const p = currentPath(app);
   return typeof p === 'string' && LOCKABLE.test(p) ? p : null;
 }
 
@@ -78,8 +84,8 @@ export function lockPrompt(res, name) {
   if (res.state === 'stale') {
     const why = { 'zaman aşımı': t('kilit sahibinin programı uzun süredir yanıt vermiyor (ağ kopmuş ya da bilgisayar kapanmış olabilir; bilgisayarların saatleri farklıysa hâlâ çalışıyor da olabilir)'), 'süreç kapalı': t('kilidi tutan program bu bilgisayarda artık çalışmıyor'), bozuk: t('kilit dosyası okunamıyor') }[res.reason] || t('kilit geçersiz görünüyor');
     return {
-      title: t('Bayat dosya kilidi'),
-      text: [t('{name} için eski bir kilit bulundu: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Kilit bayat görünüyor: {why}.', { why }), t('Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.')],
+      title: t('Eski dosya kilidi'),
+      text: [t('{name} için eski bir kilit bulundu: {desc}.', { name, desc: res.desc || t('bilinmiyor') }), t('Kilit artık geçerli görünmüyor: {why}.', { why }), t('Kilidi devralırsanız çizim sizin adınıza kilitlenir. Kilit sahibi gerçekten çalışıyorsa kaydettiği değişiklikler sizinkilerle çakışabilir.')],
       // zaman aşımı kesin değildir (saat farkı): varsayılan güvenli seçenek; süreç kapalı / bozuk kilitte devral
       choices: res.reason === 'zaman aşımı' && !res.own
         ? [{ key: 'takeover', label: t('Kilidi devral') }, { key: 'readonly', label: t('Salt okunur aç'), primary: true }]
@@ -223,6 +229,6 @@ export function diffEntities(mine, disk) {
 export function diffSummary(d, { mineCount, diskCount } = {}) {
   const lines = [t('Bellekte {mine} nesne, diskte {disk} nesne; {same} nesne aynı.', { mine: mineCount ?? '?', disk: diskCount ?? '?', same: d.same })];
   if (!d.onlyMine.length && !d.onlyDisk.length && !d.changed.length) { lines.push(t('Model alanında fark bulunmadı (değişiklik yalnız pafta, katman/blok tanımı ya da dosya biçiminde olabilir).')); return lines; }
-  lines.push(t('Yalnız sizde: {mine} · Yalnız diskte: {disk} · Değişmiş (aynı tutamaç): {changed}', { mine: d.onlyMine.length, disk: d.onlyDisk.length, changed: d.changed.length }));
+  lines.push(t('Yalnız sizde: {mine} · Yalnız diskte: {disk} · Değişmiş (aynı tanıtıcı): {changed}', { mine: d.onlyMine.length, disk: d.onlyDisk.length, changed: d.changed.length }));
   return lines;
 }

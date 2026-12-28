@@ -59,7 +59,7 @@
   "Seçili katmanlar: {list}": "Gewählte Layer: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Objekt auf dem zusammenzuführenden Layer wählen",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "Der Ziellayer muss sich von den zusammenzuführenden Layern unterscheiden.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "Layer {list} wird mit dem Layer „{to}“ zusammengeführt. Fortfahren?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "Layer {list} wird mit dem Layer „{to}“ zusammengeführt und danach gelöscht. Fortfahren?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "{n} Objekt auf den Layer „{to}“ verschoben; Quelllayer gelöscht.",
     "other": "{n} Objekte auf den Layer „{to}“ verschoben; Quelllayer gelöscht."

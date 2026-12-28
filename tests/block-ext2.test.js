@@ -93,7 +93,7 @@ test('Paftada açılmış BEDIT oturumu dosyayla döner', () => {
 
 test('BCLOSE > Kaydetme: oturumda bölünen model çizgisi silinmez', async () => {
   const d = new CadDocument(); d.loadNative(native(), 'a.vcad');
-  const { ed } = host(d, d, (f) => button(f, 'Kaydetme').attrs.onclick());
+  const { ed } = host(d, d, (f) => button(f, 'Hayır, kaydetme').attrs.onclick());
   ext._startBedit(ed, 'B');
   const id = d.order[0], e = d.items.get(id).e;
   d.commit('Kopar', [{ id, before: structuredClone(e), after: null }, ...breakEntity(e, [0.4, 0], [0.6, 0]).map((x, i) => ({ id: 9e9 + i, before: null, after: x }))]);

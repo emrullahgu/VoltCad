@@ -21,7 +21,7 @@ denetim kaydı `GIZLILIK` komutundadır ([privacy](privacy.md)).
   sağlayıcı ve proje başınadır. Metnin sürümü değişirse rıza yeniden sorulur.
 - **Tam önizleme.** Her gönderimden önce ağa gidecek baytların tamamı kırpılmadan gösterilir. Ayrıca iletilere ayrılmış görünüm,
   gizlenen değerler (gerçek değer yalnız bu bilgisayarda görünür) ve gizlemeden kaçmış olabilecek desenler listelenir.
-- **Telemetri yok.** Birimin hiçbir dosyası ağa çıkmaz. Bunu bir test denetler.
+- **Telemetri yok.** Birimin hiçbir dosyası ağa çıkmaz. 
 
 ## Dosyalar
 
@@ -65,15 +65,15 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 
 - Electron 45.7'de safeStorage'ın senkron yöntemleri (`encryptString`, `decryptString`, `isEncryptionAvailable`) kullanımdan kalkmış
   durumda. Electron 46'da kaldırılıyorlar. Kasa yalnız asenkron yöntemleri kullanır: `isAsyncEncryptionAvailable`,
-  `encryptStringAsync`, `decryptStringAsync`. `decryptStringAsync` `shouldReEncrypt` döndürürse kayıt yeniden şifrelenir. Bunu bir
-  test denetler (kaynakta senkron çağrı olmamalı).
+  `encryptStringAsync`, `decryptStringAsync`. `decryptStringAsync` `shouldReEncrypt` döndürürse kayıt yeniden şifrelenir. <!-- geliştirici -->Bunu bir
+  test denetler (kaynakta senkron çağrı olmamalı).<!-- /geliştirici -->
 - Dosya: `<userData>/agent-keys.json`. Biçim: `{v:1, entries: {sağlayıcı: {origin, auth, at, blob}}}`. `blob` şifreli içeriktir:
   `{v, provider, key, origin, auth}`. Köken ve şema şifrenin içinde de durur. Dosyadaki dış `origin` elle değiştirilse de anahtar
   başka bir kökene bağlanamaz. Başka sağlayıcı adına kopyalanan kayıt çözülmez. Yazım atomiktir (geçici dosya ve yeniden
   adlandırma), dosya izni 0600'dür. Kasa boşalınca dosya silinir.
 - IPC yöntemleri (`secrets` ad alanı): `status`, `list`, `store`, `remove`, `removeAll`. Hiçbiri anahtarı döndürmez. Anahtarı
   döndüren bir yöntem yoktur.
-- Kullanım: `secrets.cjs` yüklenince `agent.cjs`'in `setKeyResolver` kancasına bağlanır. Ajan isteği anahtarı bellekte bulamazsa
+- <!-- geliştirici -->Kullanım: `secrets.cjs` yüklenince `agent.cjs`'in `setKeyResolver` kancasına bağlanır.<!-- /geliştirici --> Ajan isteği anahtarı bellekte bulamazsa
   kasaya sorar. Anahtar yalnız bağlı olduğu kökene eklenir (agent-providers kuralı).
 - Sağlayıcı silinirse ya da adresi / kimlik şeması değişirse kalıcı anahtar da silinir. Eski kökene bağlı anahtar kalmaz.
 - AJANSAGLAYICI penceresinde girilen anahtar masaüstünde yalnız oturum belleğine gider (anahtar ana süreçte durur, arayüz onu geri
@@ -95,9 +95,9 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 
 ## Web kasası
 
-- Varsayılan: anahtar yalnız sekmenin belleğindedir (`createMemoryKeyStore`, agent-providers).
-- "Anahtarları bu tarayıcıda şifreli hatırla" kutusu işaretlenirse anahtar AES-256-GCM ile şifrelenir. Şifre anahtarı
-  `extractable:false` bir CryptoKey olarak IndexedDB'de durur. Şifreli kayıt `localStorage`'dadır. Sağlayıcı kimliği şifrenin ek
+- Varsayılan: anahtar yalnız sekmenin belleğindedir (`createMemoryKeyStore`).
+- "Anahtarları bu tarayıcıda şifreli hatırla" kutusu işaretlenirse anahtar AES-256-GCM ile şifrelenir. <!-- geliştirici -->Şifre anahtarı
+  `extractable:false` bir CryptoKey olarak IndexedDB'de durur.<!-- /geliştirici --> Şifreli kayıt `localStorage`'dadır. Sağlayıcı kimliği şifrenin ek
   verisidir (AAD), kayıt başka kimliğe taşınamaz.
 - Kutu kaldırılınca bütün şifreli kayıtlar ve şifre anahtarı silinir.
 - Sınır: aynı kökende çalışan bir betik (XSS) ya da tarayıcı profiline erişen biri anahtarı çözebilir. Bu yüzden önerilmez ve
@@ -115,17 +115,17 @@ bekler.** Hepsi varsayılan açıktır, ayar penceresinden tek tek kapatılabili
 | E-posta | `ad@alan.uzantı` | `[EPOSTA_n]` | |
 | IBAN | ISO 13616 mod-97 doğrulamalı, TR'de 26 karakter | `[IBAN_n]` | Geçersiz sağlama gizlenmez |
 | Antet alanları | Etiketli değerler: ÇİZEN, TASARLAYAN, KONTROL EDEN, ONAYLAYAN, MÜELLİF, İŞVEREN, DRAWN BY … (ad); SİCİL, TC, VKN … (numara); TEL, ADRES, E-POSTA … (iletişim). Metin (`ÇİZEN: …`), öznitelik anahtarı (`{CIZEN: …}`) ve öznitelik çifti (`{tag, value}`) biçimleri | `[AD_n]`, `[NO_n]`, `[ILETISIM_n]` | Genel `NAME` / `AD` etiketi yalnız öznitelik çiftinde geçerlidir: katman ve blok adları (`name`) gizlenmez. Zayıf etiketler (TASARIM, KONTROL, ONAY, SORUMLU, ÇİZİM, DESIGNED, CHECKED, APPROVED) teknik anlamda da kullanıldığı için değer yalnız kişi adına benziyorsa gizlenir (`KONTROL: uygun`, `Tasarım: 4x16 mm² NYY`, `Sorumlu: Hat 3` kalır) ve JSON anahtarı olarak sayılmaz |
-| Unvanlı adlar | Müh., Elk. Müh., Mimar, Dr., Doç., Prof., Av., Sn., Sayın, Bay, Bayan … + en çok 4 büyük harfli sözcük | `[AD_n]` | |
-| Dosya yolu | `C:\Users\<ad>\`, `/home/<ad>/`, `/Users/<ad>/` | `[KULLANICI_n]` | |
-| Kendi listem | Kullanıcının yazdığı terimler (firma, kişi, adres), büyük / küçük harf duyarsız | `[GIZLI_n]` | Büyük-küçük harf eşlemesi Türkçe İ/ı için duyarlı değildir |
+| Unvanlı adlar | Müh., Elk. Müh., Mimar, Dr., Doç., Prof., Av., Sn., Sayın, Bay, Bayan … + en çok 4 büyük harfli sözcük | `[AD_n]` | Tümü büyük harfle yazılmış unvan da tanınır (`SN. AHMET YILMAZ`) |
+| Dosya yolu | `C:\Users\<ad>\`, `/home/<ad>/`, `/Users/<ad>/` | `[KULLANICI_n]` | Windows yolunda harf büyüklüğü fark etmez |
+| Kendi listem | Kullanıcının yazdığı terimler (firma, kişi, adres), büyük / küçük harf ayrımı yapılmaz | `[GIZLI_n]` | Terimi bir kez, doğru yazımıyla eklemek yeter. `Işık Elektrik` terimi `IŞIK ELEKTRİK`, `ışık elektrik`, `Işık Elektrik'in`, `ISIK_ELEKTRIK.dwg`, `E-IŞIK-ELEKTRİK` ve `isikelektrik.com` yazımlarını da gizler. Sözcükler ayrı satırlarda ya da biçim kodlarının arasında olsa da bulunur. Uzun metin `…` ile kırpılmışsa terimin kalan başı da gizlenir (en az 3 harf). Beş harften kısa terim aksansız yazılmış biçimde aranmaz: `Şen` terimi `sen` sözcüğünü gizlemez. Yalnız tam sözcük eşleşir: `İzmir` terimi `izmirli` sözcüğünü gizlemez. Çince ve Japoncada sözcükler bitişik yazıldığı için terim metnin içinde de bulunur |
 
 Ek kurallar:
 
-- JSON araç sonuçlarında yalnız dize değerleri taranır. Sayılar, mantıksal değerler ve anahtar adları hiç değişmez (geometri
+- JSON araç sonuçlarında dize değerleri ve anahtar adları taranır (anahtar bir katman adı olabilir). Sayılar ve mantıksal değerler hiç değişmez (geometri
   bozulmaz; testte bütün sayıların birebir aynı kaldığı denetlenir).
 - Aynı değer aynı proje içinde hep aynı yer tutucuyu alır. Model `[AD_1]`'e tutarlı biçimde başvurabilir.
 - Çok turlu sohbet: model yanıtı yerelde geri açılıp geçmişe öyle girdiği için, bir kez gizlenmiş her değer sonraki gönderimlerde
-  etiketsiz geçse de aynı yer tutucuyla değiştirilir (en uzun değer önce, harf duyarlı, yalnız sözcük / sayı sınırında). Örnek: 1. turda
+  etiketsiz geçse de aynı yer tutucuyla değiştirilir (en uzun değer önce, yalnız sözcük / sayı sınırında). Birden çok sözcüklü ad başka harf biçiminde de bulunur (`AHMET YILMAZ`); tek sözcük aynı yazımla aranır. Örnek: 1. turda
   `ÇİZEN: Ahmet Yılmaz` → `[AD_1]`; model "Çizen [AD_1]." der, bu yerelde "Çizen Ahmet Yılmaz." olur; 2. turda gövdeye yine `[AD_1]` gider.
 - Model yanıtı ve araç girdileri yerel olarak geri açılır. Akışta iki parçaya bölünmüş yer tutucu da birleştirilerek açılır.
 - Yerel sunucuya (Ollama vb.) giden istekte gizleme varsayılan kapalıdır, ayardan açılabilir.
@@ -134,6 +134,9 @@ Ek kurallar:
 
 - Gizleme desen tabanlıdır, kaçırma olur. Hiç etiketle ya da unvanla görülmemiş serbest metindeki ad ("Mehmet Kaya kontrol etti")
   yakalanmaz. Bu yüzden önizleme zorunludur ve önizleme kalan şüpheli desenleri (e-posta, IBAN, telefon, TCKN, yol) ayrıca listeler.
+- "Kendi listem"deki terim çekim ekiyle bitişik yazılmışsa (`Иванова`, `Kowalskiego`, `YILMAZLAR`) gizlenmez; böyle biçimleri ayrı terim olarak ekleyin.
+- Kendi listenizde yalnız ad (`Ahmet`) varsa etiketsiz ve unvansız metindeki soyadı açık kalır. Etiketli alanda ve unvandan sonra adın tamamı gizlenir.
+- Etiketli alanda bir kez gizlenen tek sözcüklü ad (`Kaya`) başka yerde büyük harfle (`KAYA`) geçerse gizlenmez; böyle adları "Kendi listem"e ekleyin.
 - Öneksiz cep numarası etiketsiz düz metinde ("ara 532 123 45 67") yakalanmaz; ölçü listeleriyle karışmaması için bilinçli seçimdir.
 - Yanlış pozitif olabilir: güçlü ad etiketlerinde (ÇİZEN, ONAYLAYAN …) değer ne olursa olsun gizlenir; bir kez gizlenen kısa bir değer
   (ör. 4 haneli sicil numarası) metnin başka yerinde sayı olarak geçerse orada da gizlenir (JSON sayıları etkilenmez).
@@ -141,7 +144,7 @@ Ek kurallar:
 
 ## KVKK metni
 
-Metin `src/agent/consent.js` → `consentText()` içindedir, sürümü `CONSENT_TEXT_VERSION`'dır (`2026-12-21.1`). İçerik: ne gönderilir,
+<!-- geliştirici -->Metin `src/agent/consent.js` → `consentText()` içindedir, sürümü `CONSENT_TEXT_VERSION`'dır (`2026-12-21.1`).<!-- /geliştirici --> İçerik: ne gönderilir,
 kime ve nereye (yurt dışına aktarım, KVKK md. 9), amaç, kişisel veriler (gizleme durumu, md. 6 uyarısı), saklama, haklar (md. 11),
 kapsam.
 
@@ -152,6 +155,8 @@ doğrulanmalı) dikkate alınmalıdır. GDPR md. 44 ve devamı.
 Md. 9 değişikliğinin ayrıntıları (standart sözleşme, bildirim yükümlülüğü) ve "açık rıza"nın yurt dışı aktarımda tek dayanak olarak
 yeterliliği hukukçuyla doğrulanmalıdır. Metin değişince `CONSENT_TEXT_VERSION` artırılır, kayıtlı rızalar yeniden sorulur.
 
+<!-- geliştirici -->
+
 ## Uzantılar için
 
 ```js
@@ -160,6 +165,8 @@ const p = agentPrivacy()?.provider();          // etkin sağlayıcının gizleye
 const r = await p.complete({ system, messages, tools }, { signal, onEvent });
 agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 ```
+
+<!-- /geliştirici -->
 
 ## Testler
 
@@ -175,8 +182,8 @@ agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 
 - Windows'ta gerçek Electron 45.7 ile kasa denendi (geçici profil): `isAsyncEncryptionAvailable` true, şifreli yazım, diskte düz
   metin yok, yeni örnekte çözme ve silme çalıştı. Arayüz (AJANGIZLILIK penceresi, rıza ve önizleme diyalogları) elle denenmedi.
-- Paketlenmiş uygulamada `ipc/` klasörü yoktur; `secrets`, `agent` ve öteki masaüstü modülleri `electron/main.cjs` içindeki
-  `STATIC_IPC` listesiyle pakete girer (`tests/electron-ipc-bundle.test.js` denetler). Modül yine de yüklenemezse arayüz
+- <!-- geliştirici -->Paketlenmiş uygulamada `ipc/` klasörü yoktur; `secrets`, `agent` ve öteki masaüstü modülleri `electron/main.cjs` içindeki
+  `STATIC_IPC` listesiyle pakete girer (`tests/electron-ipc-bundle.test.js` denetler).<!-- /geliştirici --> Modül yine de yüklenemezse arayüz
   "anahtar kasası bu derlemede yüklenmedi" uyarısını gösterir; anahtar diske yazılmaz, yalnız oturum belleğinde durur.
 - macOS ve Linux'ta deneme yapılmadı.
-- KVKK metni ve K-A8 varsayılan listesi onay bekliyor.
+- KVKK metni ve varsayılan gizleme listesi onay bekliyor.

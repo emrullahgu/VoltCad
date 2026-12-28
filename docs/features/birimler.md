@@ -15,7 +15,7 @@ Değerler DXF ve DWG başlığından okunur, DXF, DWG ve .vcad'e yazılır. WBLO
 
 ## Komutlar
 
-- **UNITS (UN, BİRİMLER):** Uzunluk türü ve duyarlığı, açı türü ve duyarlığı, saat yönü, 0 açısının yönü, ekleme birimi (INSUNITS 0–20) ve örnek çıktı.
+- **UNITS (UN, BİRİMLER):** Uzunluk türü ve duyarlığı, açı türü ve duyarlığı, saat yönü, 0 açısının yönü, ekleme birimi (INSUNITS 0–20; çizimde 21–24 varsa o da görünür) ve örnek çıktı.
 - **-UNITS (-UN):** AutoCAD istem sırası: uzunluk biçimi, duyarlık (mimari ve kesirlide payda), açı biçimi (1–5), açı duyarlığı, 0 yönü, saat yönü. Değerler son istemden sonra uygulanır; Esc hiçbirini değiştirmez. İlk istemde ekleme birimi seçilirse (`-UNITS _Millimeters`) komut hemen biter.
 
 ## Yazım
@@ -42,7 +42,7 @@ Birimler durum çubuğu koordinatlarında, dinamik girdide, izleme ipucunda, DIS
 
 ## Ekleme birimi
 
-INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bütün kodlar (1–24) çevrilir; taraflardan biri birimsizse INSUNITSDEFSOURCE / INSUNITSDEFTARGET kullanılır. Birim değişikliği çizimi kaydedilmemiş sayar; paftada yapılsa da modele yazılır.
+INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bütün kodlar (1–24; 21–24 ABD ölçme birimleri) çevrilir; taraflardan biri birimsizse INSUNITSDEFSOURCE / INSUNITSDEFTARGET kullanılır. Birim değişikliği çizimi kaydedilmemiş sayar; paftada yapılsa da modele yazılır.
 
 Paftada ölçülen uzunluk ve alan (DIST, AREA, MEASUREGEOM, LIST, özellikler) kâğıt birimiyle (mm ya da inç; sayfa ayarı, PLOT ile aynı) yazılır, çizim birimiyle değil. mm paftada fit-inç yazımı kullanılmaz. Model sekmesinde ve etkin pencerenin içinde çizim birimi geçerlidir.
 

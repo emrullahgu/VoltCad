@@ -190,7 +190,7 @@ export function openCui(tab = 'keys') {
       function status() {
         const v = combo ? check() : null;
         over.hidden = !v?.conflict; add.disabled = !v?.ok;
-        say(!v ? '' : v.ok ? (v.builtin ? t('Dikkat: VoltCAD kısayolu "{name}" değiştirilecek', { name: v.builtin }) : t('{c}: uygun', { c: v.combo })) : `${v.combo || combo}: ${v.reason}`);
+        say(!v ? '' : v.ok ? (v.builtin ? t('Dikkat: VoltCAD kısayolu "{name}" değiştirilecek', { name: v.builtin }) : t('{c}: boşta, kullanılabilir', { c: v.combo })) : `${v.combo || combo}: ${v.reason}`);
       }
       function put(force) {
         const v = check();

@@ -33,7 +33,7 @@ import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
 import { isEmergencyOnly, dropEmergency } from '../light/emergonly.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, dateTimeUi } from '../i18nout.js';
 
 const KEY = 'scenes';
 const TAB = 'sahne';
@@ -645,7 +645,7 @@ function studyPanel(H, doc, st, study, rerender) {
   return h('div', {},
     h('h4', {}, t('Çalışma')),
     h('div', { class: 'row' }, h('label', {}, t('Ad') + ' '), studyName),
-    h('div', { class: 'muted' }, t('Alan {v} m² · {n} armatür eklemesi · hesap {v1}', { v: fmt(ringArea(study.ring) * (study.toM || 1) ** 2, 2), n: study.lums.length, v1: study.computedAt ? study.computedAt.slice(0, 16).replace('T', ' ') : '—' })),
+    h('div', { class: 'muted' }, t('Alan {v} m² · {n} armatür eklemesi · hesap {v1}', { v: fmt(ringArea(study.ring) * (study.toM || 1) ** 2, 2), n: study.lums.length, v1: study.computedAt ? dateTimeUi(study.computedAt) : '—' })),
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('label', {}, t('Çalışma düzlemi m ')), pin('wp'), h('label', {}, ' MF '), pin('MF', { min: '0', max: '1', step: '0.01' }),
       h('label', {}, t(' Izgara m ')), pin('spacing', { min: '0', step: '0.05' }), h('label', {}, t(' Genel Hm m ')), pin('Hm'), h('label', {}, t(' Ölçü ')), msel),
@@ -734,5 +734,7 @@ registerReportSection((D, ctx) => {
     }
   }
   D.table([{ t: tOut('Çalışma'), w: 14 }, { t: tOut('Sahne'), w: 12 }, { t: tOut('Grup düzeyleri'), w: 34 }, { t: 'Emin lx', w: 8, align: 'right' }, { t: 'Eort lx', w: 8, align: 'right' }, { t: 'Emax lx', w: 8, align: 'right' }, { t: 'U0', w: 6, align: 'right' }, { t: tOut('Durum'), w: 8 }], rows, { pt: 7.5 });
+  const bayat = studies.filter((x) => x.stale?.stale);
+  if (bayat.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: bayat.map((x) => x.name).join('; ') }), 9, { bold: true });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

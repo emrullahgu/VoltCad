@@ -11,6 +11,7 @@ import { offsetEntities, entityDistance, plineFromEntity, plineSide, OFFSET_TYPE
 import { t, tn } from '../i18n.js';
 import { undoOwn } from '../undomem.js';
 import { prompt, matchKeyword } from '../prompt.js';
+import { saidLocked } from '../commands/util.js';
 import { offsetSettings, gv, sv } from '../cmdvars.js';
 
 // Ayarlar ve OFFSETDIST / OFFSETGAPTYPE sistem değişkenleri: src/cmdvars.js
@@ -151,6 +152,7 @@ export function offsetTool(ed) {
   function pick(p) {
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => OFFSET_TYPES.includes(it.e.type));
     if (id == null) {
+      if (saidLocked(ed, p, OFFSET_TYPES)) return;
       const any = ed.hitTest(p[0], p[1], ed.tol(8));
       if (any != null) msg(t('{v} ötelenemez (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE desteklenir)', { v: ed.doc.items.get(any).e.type }), true);
       else msg(t('Nesne bulunamadı'));

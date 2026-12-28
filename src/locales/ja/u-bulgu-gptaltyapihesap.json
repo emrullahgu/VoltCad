@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "始動kVA基準: {name}が最後に始動するとき {Speak} kVA → 発電機 ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "放電表に {t} 分が複数回あります: 各時間は1回だけ入力してください",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "並列ストリング数は正の整数でなければなりません",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "前回の結果は古い入力によるものなので表示していません。再実行してください。",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "自動段切替の力率補償は始動計算に含まれていません: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "セルあたり放電終止電圧 {Vend} V < {VendMin} V（{label}の一般的な下限）: セル数を減らすかUminを上げてください",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k}（中性線 = 相導体断面積） → IzB ≥ I1/k = {iz} A、中性線縮小断面積: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 附属書E（E.52.1: I1 ≤ k·IzB, I1: ケーブルの基本波電流）: {txt}。"
+}

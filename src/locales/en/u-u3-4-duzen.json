@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Continuity = {v}",
   "Yumuşak": "Smooth",
   "İki ayrı nesne seçin": "Select two different objects",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Cannot make a corner between a closed polyline and a separate object (with Trim mode set to \"No trim\" only the arc or chamfer is added)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "Cannot make a corner between a closed polyline and a separate object (with Trim mode set to \"No trim\" only the arc or chamfer is added)",
   "Çizgiler aynı doğru üzerinde": "The lines are collinear",
   "Pah yalnız doğru parçalar arasında yapılır": "Only straight segments can be chamfered",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Select a line, arc, circle, ellipse, spline or polyline",

@@ -1,0 +1,4 @@
+{
+  "{name}: yüzeyin kotu, yüksekliği ya da yansıtması odanınkiyle uyuşmuyor — oda değiştiyse yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: a cota, a altura ou a refletância da superfície não corresponde à do ambiente — se o ambiente mudou, exclua a superfície e crie-a novamente com ODAYUZEY",
+  "Kotu hiçbir kata uymayan açıklık ya da engel, üst üste duran odalardan bu odaya bağlandı — nesnenin Z kotunu odanın döşeme kotuna getirin": "Uma abertura ou um obstáculo cuja cota não corresponde a nenhum pavimento foi atribuído a este entre os ambientes sobrepostos — ajuste sua cota Z para a cota do piso do ambiente"
+}

@@ -140,7 +140,7 @@ export function openFormulaDialog(H = getHost()) {
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, search, h('span', { class: 'muted', style: 'font-size:12px' }, tn('{n} işlev', functionCatalog().length))),
       list,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { const r = calc(); if (r.ok) { try { navigator.clipboard?.writeText(r.text); H.toast?.(t('Sonuç panoya kopyalandı')); } catch { /* pano yok */ } } } }, t('Sonucu kopyala')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { const r = calc(); if (r.ok) { try { navigator.clipboard?.writeText(r.text); H.toast?.(t('Sonuç kopyalandı (Ctrl+V ile yapıştırın)')); } catch { /* pano yok */ } } } }, t('Sonucu kopyala')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
     fill();
     setTimeout(() => input.focus(), 0);

@@ -14,10 +14,11 @@ import { setColor } from '../props/common.js';
 import { commitBlocks, findBlockName, userBlocks, allocId } from '../block/core.js';
 import { planReplace, matchAttribs, editMatched, replaceText, setText, editableTags, fileBlockName, wholeAsBlock, nestedAt, applyProps, spacesWith } from '../block/refops.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
-import { symbolInfo, ensureAttdefs, ATTR_TAGS, getAttr, circuitKey } from '../electrical.js';
+import { symbolInfo, ensureAttdefs, ATTR_TAGS, getAttr, circuitKey, parsePowerW } from '../electrical.js';
 import { refreshAutoDesc } from '../autocircuit.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
+import { settleImage } from '../xref.js';
 import { noteErased } from '../oops.js';
 import { isReviewActive } from './review.js';
 import * as C from './contentsrc.js';
@@ -99,6 +100,8 @@ function applyReplace(ed, plan, label) {
   else commitAcross(ed.doc, plan.per, label, { undo: () => desc?.replay('undo'), redo: () => desc?.replay('redo') });
   desc = refreshAutoDesc(getHost(), md, keys);
   if (desc.n) msg(ed, tn('{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi', desc.n));
+  const eski = keys.size ? (plan.per.get(md) || []).some((c) => symbolInfo(c.after?.name)?.cat === 'aydinlatma' && parsePowerW(getAttr(c.after, 'GUC')) > 0) : false;
+  if (eski) msg(ed, t('Eski armatürün gücü (GUC) korundu, devreler: {list}. Yeni armatürün gücü farklıysa ARMATURTIPI ile tipini atayın ya da GUC değerini düzeltin, sonra PANO penceresinde cetveli güncelleyin', { list: [...keys].join(', ') }), true);
   refresh(ed);
 }
 registerCommand(['BLOCKREPLACE', 'BLOKDEGISTIR', 'BLOKDEĞİŞTİR'], 'blockreplace');
@@ -114,14 +117,16 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
       const blk = md.blocks.get(to); let ext = null;
       if (symbolInfo(to) && (md.blocks.get(from)?.entities || []).some((x) => x.type === 'ATTDEF' && ATTR_TAGS.includes(x.tag))) { ext = { ...blk, entities: [...(blk.entities || [])] }; md.blocks.set(to, ext); }
       let p;
-      try { if (ext) ensureAttdefs(md, to); p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {}); } finally { md.blocks.set(to, blk); }
+      try { if (ext) ext = ensureAttdefs(md, to); p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {}); } finally { md.blocks.set(to, blk); }
       if (p.n && ext && ext.entities.length !== (blk.entities || []).length) p.blockChanges.push({ name: to, before: blk, after: ext }); // eklenen öznitelik tanımları da aynı geri alma adımında
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
       if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);
-      if (p.dyn) msg(ed, tn('{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi', p.dyn), true);
+      if (p.dyn) msg(ed, tn('{n} dinamik blok örneği atlandı: parametreleri değiştirilmiş olduğu için yerine yeni blok konmadı', p.dyn), true);
       if (p.lost) msg(ed, tn('{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)', p.lost), true);
       if (!p.n) { ed.finishTool(p.locked || p.dyn ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
+      const guc = !symbolInfo(to) ? 0 : [...p.per.values()].flat().filter((c) => String(getAttr(c.after, 'GUC') ?? '').trim()).length;
       applyReplace(ed, p, t('Blok değiştir: {from} → {to}', { from, to }));
+      if (guc) msg(ed, t('Güç (GUC) eski sembolden taşındı ({n} ekleme): yeni sembolün gücü farklıysa GUC değerini güncelleyin', { n: guc }), true);
       ed.finishTool(tn('{n} ekleme değiştirildi: {from} → {to}', p.n, { from, to }));
     };
     kw(ed, tl, title, t('Hangi eklemeler değişsin?'), SCOPE, 'all', (id) => {
@@ -194,6 +199,7 @@ registerTool('ncopy', (ed) => {
     const tol = ed.tol(8), id = ed.hitTest(p[0], p[1], tol), e = ed.doc.items.get(id)?.e;
     const n = !e ? null : e.type === 'INSERT' ? nestedAt(ed.doc, e, p[0], p[1], tol) : structuredClone(e);
     if (!n) { msg(ed, t('Bu noktada nesne yok'), true); return; }
+    if (n._idef) n._idef = settleImage(n)._idef; // dış referanstaki resmin yolu o dosyanın klasörüne göredir
     delete n.handle; delete n.uid;
     if (got.some((x) => JSON.stringify(x) === JSON.stringify(n))) return; // aynı nesne ikinci kez seçildi
     got.push(n); msg(ed, tn('{n} nesne seçildi', got.length));

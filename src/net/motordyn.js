@@ -29,7 +29,7 @@ import { busSk } from './loadflow.js';
 import { judge } from '../verdict.js';
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
-import { csvRow } from '../csvout.js';
+import { csvRow, csvValue } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
 const { C } = X;
@@ -684,7 +684,7 @@ export function runDynamicStart({ M, mode = null, lfSettings = {}, msSettings = 
       opts: {
         dt: st.dt, tMax: st.tMax, tAfter: st.tAfter, endFrac: dyn.endFrac ?? st.endFrac, netTol: st.netTol,
         ydSwitch: dyn.ydSwitch ?? st.ydSwitch, atSwitch: dyn.atSwitch ?? st.atSwitch, ydTime: dyn.ydTime, atTime: dyn.atTime, ssU0: dyn.ssU0 ?? st.ssU0, ssRamp: dyn.ssRamp ?? st.ssRamp,
-        vfdRamp: dyn.vfdRamp ?? st.vfdRamp, vfdT: dyn.vfdT ?? st.vfdT, a: md.tap, Ilim: md.ssLim * md.In, vfdCos: mst.vfdCos,
+        vfdRamp: dyn.vfdRamp ?? st.vfdRamp, vfdT: dyn.vfdT ?? st.vfdT, a: md.tap, Ilim: md.ssLim * md.In, vfdCos: md.cosLine, // VFD: satırdaki giriş cos φ, yoksa MOTORKALKIS ayarı (motorData)
       },
     }) : { status: 'notConverged', ok: false, samples: { t: [] }, solves: [], events: [] };
     // bara gerilim zaman serisi (çözüm anlarında)
@@ -750,11 +750,19 @@ export function mdStatusOut(k) {
 }
 /** Sonuç durumu (çıktı dili): eksik dal verisinde "tamamlandı" yazılmaz */
 export const mdResultOut = (r) => (r.ok === null ? tOut('kontrol edilemedi') : mdStatusOut(r.sim.status));
+/** Hızlanma süresinin ait olduğu hız [% ns]: anma kayması büyük motorda ayardaki son hızdan düşüktür (endSpeed) */
+export const endPct = (r) => (r.sim.nEnd != null ? (100 * r.sim.nEnd) / r.mdl.ns : null);
+/** Etüttekilerin son hız aralığı [% ns] ("89" ya da "89–95") */
+export function endPctRange(D, f) {
+  const a = D.results.map(endPct).filter((x) => x != null);
+  if (!a.length) a.push(D.settings.endFrac * 100);
+  return [...new Set([f(Math.min(...a)), f(Math.max(...a))])].join('–');
+}
 /** Sonuç CSV (noktalı virgül, ondalık virgül); her motor için özet + zaman serisi (seyreltilmiş) */
 export function motorDynCsv(D, { points = 500 } = {}) {
-  const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${D.settings.dt} s`, tOut('son hız = %{v1} ns', { v1: D.settings.endFrac * 100 })], []];
-  rows.push([tOut('Motor'), tcOut('kayıt', 'Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
-  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
+  const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${csvValue(D.settings.dt)} s`, tOut('son hız = %{v1} ns', { v1: endPctRange(D, (x) => fx(x, 1).replace(/[.,]0$/, '')) })], []];
+  rows.push([tOut('Motor'), tcOut('kayıt', 'Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A', 'n/ns %']);
+  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1), fx(endPct(r), 1)]);
   for (const r of D.results) {
     if (!r.sim.samples?.t?.length) continue;
     rows.push([]);
@@ -772,7 +780,7 @@ export const MD_RULES = {
   'MD.KALKIS': ['mdStall', 'mdNoStart', 'mdTimeout', 'mdNotConverged', 'mdNoSource'],
   'MD.SURE': ['mdThermal', 'mdLongStart'],
   'MD.EKSIK': ['cableMissing'],
-  'MD.VERI': ['mdAssumed', 'mdFit', 'mdUnknown', 'mdLimit', 'msGenXd', 'msGenData', 'msInverter'],
+  'MD.VERI': ['mdAssumed', 'mdFit', 'mdUnknown', 'mdLimit', 'msGenXd', 'msGenData', 'msInverter', 'msAutoComp'],
 };
 export const REFS = {
   eq: tOut('Hareket denklemi J·dω/dt = Tm − TL; asenkron makine eşdeğer devresi (IEC 60034-28 eşdeğer devre parametreleri — tanım)'),

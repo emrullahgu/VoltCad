@@ -1,15 +1,15 @@
 # Formül motoru (ızgara katmanı) — Dalga 3
 
-VERITABLO ızgarasına (Dalga 2e-12, `docs/features/datagrid.md`) Excel benzeri formül katmanı ekler: hücreye `=` ile
+VERITABLO ızgarasına (<!-- geliştirici -->Dalga 2e-12, <!-- /geliştirici -->`docs/features/datagrid.md`) Excel benzeri formül katmanı ekler: hücreye `=` ile
 başlayan formül yazılır, sonuç sütun türüne göre doğrulanıp **bekleyen düzenleme** olarak tutulur ve "Uygula" ile tek
 geri alma adımında belgeye / projeye yazılır. Formüller Türkçe Excel yazımıyla girilir (ondalık virgül, `;` ayırıcı,
 Türkçe işlev adları) ama İngilizce adlar da tanınır; XLSX'e Excel / LibreOffice'in yeniden hesaplayabileceği formül
 olarak yazılır. `eval` / `Function` kullanılmaz: metin önce belirteçlere, sonra Pratt ayrıştırıcıyla sözdizim ağacına
 çevrilir ve yalnız ağaç üzerinde yürünür.
 
-Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "formula — Formül motoru (ızgara katmanı)";
+<!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "formula — Formül motoru (ızgara katmanı)";
 `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md` §8.2 "Formül motoru (ızgara katmanı)" ve §6.1. HyperFormula
-(GPL-3.0) değerlendirildi; paket boyutu ve Türkçe işlev adları nedeniyle kendi motorumuz yazıldı. Excel / LibreOffice
+(GPL-3.0) değerlendirildi; paket boyutu ve Türkçe işlev adları nedeniyle kendi motorumuz yazıldı.<!-- /geliştirici --> Excel / LibreOffice
 kodu ya da belgesi kopyalanmadı: işlev anlamları kamuya açık davranıştan yeniden türetildi ve 330 test vektörüyle
 Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
 
@@ -65,7 +65,7 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
     Alan adı sütun anahtarı, etiketi ya da "etiket [birim]" olabilir (`[Ib]`, `[calc:I]`, `[P]`, `[L [m]]`). Başvuru
     içindeki köşeli parantezler dengeli olmalıdır (`[L [m]]` geçerli, `[L [m]` kapanmamış başvuru hatası).
   - `[ad.alan]` — adı verilen satırın alanı. Satır adları kaynağa göre: devrelerde `TP-1/3` (pano/devre no) ve devre no;
-    nesne / öznitelik satırlarında UID ve DXF tutamacı; katalogda kayıt kimliği. `[#5.alan]`: A1'de 5. satır.
+    nesne / öznitelik satırlarında UID ve DXF tanıtıcısı; katalogda kayıt kimliği. `[#5.alan]`: A1'de 5. satır.
   - Örnek: `=[Devre.Ib]*1,25`, `=YUVARLA([TP-1/3.Ib];1)`, `=EĞER([P]>3;"3F";"1F")`.
 
 ## Model
@@ -92,7 +92,7 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
    çıkar. Tek düğümlü ve kendine başvurmayan bileşen değerlendirilir; döngü bileşenindeki her hücre `#DÖNGÜ!` olur ve
    hata döngüye bağlı hücrelere yayılır. Döngü yapısaldır (Excel gibi: `EĞER` dalı seçilmese de başvuru döngü sayılır).
    Döngü kırılınca (formül değişince / silinince) hücreler normal hesaplanır.
-4. Yalnız değeri **değişen** formüller için `onValue` çağrılır; ızgara katmanı sonucu bekleyen düzenleme olarak yazar.
+4. Yalnız değeri **değişen** formüller güncellenir (`onValue`); ızgara katmanı sonucu bekleyen düzenleme olarak yazar.
 5. `batch()` içindeki kurma / silmeler tek yeniden hesapla sonuçlanır (yükleme, yapıştırma, aşağı doldurma).
 6. **Büyüyen aralıklar** (aşağı doldurulmuş birikimli toplam `=TOPLA($B$2:B2)`, `…B3`, …): aralık öncülleri kirli
    hücrelerin (sayfa, sütun) kovalarındaki sıralı satır listesinden ikili aramayla bulunur (maliyet aralık alanıyla
@@ -101,10 +101,10 @@ Excel çıktısına karşı denetlendi (bkz. "Doğrulama").
    değeri değiştikçe güncellenir. Tek aralıklı `TOPLA` aynı başlangıçlı bir önceki toplamı kaldığı yerden sürdürür
    (soldan katlama aynı sırayla yapıldığından sonuç birebir aynıdır; değeri değişen satırı kapsayan kayıt silinir).
 
-Başarım (Node 24, geliştirme makinesi): 10 000 hücrelik zincirde (`A2=A1+1` …) tek girdi değişikliği ≈ 4–13 ms
-(test sınırı < 50 ms); zincirin toplu kurulması ≈ 20–40 ms; 10 000 hücrenin tek aralığa bağlı olduğu yelpaze < 200 ms.
+<!-- geliştirici -->Başarım (Node 24, geliştirme makinesi): 10 000 hücrelik zincirde (`A2=A1+1` …) tek girdi değişikliği ≈ 4–13 ms
+(test sınırı < 50 ms); zincirin toplu kurulması ≈ 20–40 ms; 10 000 hücrenin tek aralığa bağlı olduğu yelpaze < 200 ms.<!-- /geliştirici -->
 10 000 satırlık birikimli toplamda (`=TOPLA($B$2:Bn)`, ızgara üzerinden) doldurma ≈ 0,4–0,6 s (önce ≈ 12 s), tek
-girdi değişikliği (10 000 formülün tümü değişir) ≈ 0,1–0,2 s (önce ≈ 8–26 s) — `tests/formula-fix.test.js`.
+girdi değişikliği (10 000 formülün tümü değişir) ≈ 0,1–0,2 s (önce ≈ 8–26 s)<!-- geliştirici --> — `tests/formula-fix.test.js`<!-- /geliştirici -->.
 
 ## Izgara katmanı (src/formula/gridlayer.js)
 
@@ -161,6 +161,8 @@ girdi değişikliği (10 000 formülün tümü değişir) ≈ 0,1–0,2 s (önce
 `METNEÇEVİR` biçim alt kümesi: `0`, `0,00`, `#.##0,00`, `0%`, `0,00E+00`, `"metin"`, `Genel` (Türkçe yerel ayarda `,`
 ondalık, `.` binlik; İngilizcede tersi). Tarih / saat biçimleri desteklenmez.
 
+<!-- geliştirici -->
+
 ## Eklenti işlevleri (ext-api)
 
 ```js
@@ -175,6 +177,8 @@ const kaldir = registerFormulaFunction({
 Yerleşik Excel adlarını gölgelememek için `VC.` ya da eklenti önekiyle adlandırın. `formulaFunctionDefs()` kayıtlı
 tanımları verir.
 
+<!-- /geliştirici -->
+
 ## Doğrulama
 
 - `tests/formula-vectors.js`: 330 formül (127 yerleşik işlevin tümü, işleçler, tür dönüşümleri, sınır durumları, hata
@@ -183,12 +187,12 @@ tanımları verir.
   olarak yazar (Excel hesaplamak zorundadır; aynı zamanda XLSX formül dilini sınar), `tools/formula-excel-check.ps1`
   Excel'i COM ile açıp `CalculateFull` sonrası değerleri okur ve motorla karşılaştırır. Son çalıştırma (2026-12-05):
   330 vektör, 0 uyuşmazlık (yaklaşık sayılarda göreli 1e-12).
-- LibreOffice: `tests/formula-grid.test.js` son testi `soffice` bulunursa (`SOFFICE` ortam değişkeni ya da varsayılan
+- <!-- geliştirici -->LibreOffice: `tests/formula-grid.test.js` son testi `soffice` bulunursa (`SOFFICE` ortam değişkeni ya da varsayılan
   kurulum yolları) aynı vektörleri önbelleksiz XLSX'e yazıp CSV'ye dönüştürür ve sonuçları karşılaştırır (yerel ayara
-  bağlı metin biçimleri ve hata kodları hariç); kurulu değilse atlanır. Bu makinede LibreOffice kurulu olmadığından
+  bağlı metin biçimleri ve hata kodları hariç); kurulu değilse atlanır.<!-- /geliştirici --> Bu makinede LibreOffice kurulu olmadığından
   çalıştırılmadı.
-- `npm test`: ayrıştırıcı / yazıcı gidiş-dönüşü, döngü, 10⁴ zincir başarımı, ızgara katmanı (geri al, yapıştır,
-  aşağı doldur, sıralama, hesap sütunu, kalıcılık), XLSX çıktısı, VERITABLO devre kaynağı, FORMUL ve eklenti işlevleri.
+- <!-- geliştirici -->`npm test`: ayrıştırıcı / yazıcı gidiş-dönüşü, döngü, 10⁴ zincir başarımı, ızgara katmanı (geri al, yapıştır,
+  aşağı doldur, sıralama, hesap sütunu, kalıcılık), XLSX çıktısı, VERITABLO devre kaynağı, FORMUL ve eklenti işlevleri.<!-- /geliştirici -->
 
 ## Varsayımlar ve sınırlar
 

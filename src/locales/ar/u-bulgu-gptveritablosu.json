@@ -1,0 +1,14 @@
+{
+  "Tablo formülleri": "صيغ الجدول",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "القيمة المدخلة يدويًا Iz′ كانت تخص الكابل السابق وقد حُذفت: {list}. أدخل القيمة الجديدة لموصلات الألمنيوم وللكابلات غير الموجودة في الجدول.",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}: الكائن في الرسم هو \"{now}\" بينما يذكر الجدول \"{v}\"؛ لم يُستورد الصف",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "لا توجد نتيجة محفوظة للصيغة: افتح الملف في Excel واحفظه. لم تُستورد القيمة وبقيت القيمة الموجودة في الرسم",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "zero": "لم تُستبدل {n} مطابقة في خلايا جدول مقفلة أو تحتوي على صيغة",
+    "one": "لم تُستبدل مطابقة واحدة ({n}) في خلية جدول مقفلة أو تحتوي على صيغة",
+    "two": "لم تُستبدل مطابقتان ({n}) في خلايا جدول مقفلة أو تحتوي على صيغة",
+    "few": "لم تُستبدل {n} مطابقات في خلايا جدول مقفلة أو تحتوي على صيغة",
+    "many": "لم تُستبدل {n} مطابقةً في خلايا جدول مقفلة أو تحتوي على صيغة",
+    "other": "لم تُستبدل {n} مطابقة في خلايا جدول مقفلة أو تحتوي على صيغة"
+  }
+}

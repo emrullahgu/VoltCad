@@ -7,7 +7,7 @@
   "Birden çok kaynak ortak dal direnci Rc üzerinden besliyor: toplam akım bara gerilimi denklemiyle bulundu; IEC 61660-1 ortak dal düzeltme çarpanlarıyla doğrulanmadı. Kesme kapasitesi sınıra yakınsa Rc = 0 ile de denetleyin": "複数の電源が共通分岐の抵抗 Rc を通じて給電しています：合計電流は母線電圧の方程式から求めました。IEC 61660-1 の共通分岐補正係数では検証していません。遮断容量が限界に近い場合は、Rc = 0 でも確認してください",
   "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "弾性（曲げ応力に対してのみ安全側）",
   "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "{n} 本並列の母線の電流を検証できませんでした：メーカーの {n} 本分の合計電流を「表の電流を手動入力」欄に入力してください",
-  "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "並列母線：単一母線の電流（{lo} A）まで適合、理想的な熱平衡の上限（{hi} A）を超えると不適合とします。概算係数は判定に使用しません",
+  "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil, arada kontrol edilemedi sayılır; yaklaşık katsayı sonuçta kullanılmaz": "並列母線：単一母線の電流（{lo} A）まで適合、理想的な熱平衡の上限（{hi} A）を超えると不適合、その間は確認不可とします。概算係数は結果に使用しません",
   "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "主母線 ({name}): I = {I} A — 未確認: {why}",
   "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "遮断容量は未確認：Ik = {Ik} kA ≤ {Icu} kA ですが、共通分岐抵抗の仮定により実際の Ik は最大 {IkMax} kA になる可能性があります（ip = {ip} kA）"
 }

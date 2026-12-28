@@ -1,0 +1,15 @@
+{
+  "— seçilmedi —": "— nie wybrano —",
+  "tablo seçilmedi, IEC 61439-2 değeri": "nie wybrano tabeli, wartość wg IEC 61439-2",
+  "RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": "Nie wybrano tabeli RDF, a wynik od niej zależy: Σ Inc·RDF (najbardziej obciążona faza) wynosi {a} A wg IEC 61439-2 i {b} A wg IEC 61439-3; InA {ina} A. Wybierz „Tabela RDF” w oknie PANOYERLESIM",
+  "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
+    "one": "Nie wybrano tabeli RDF; w {n} obwodzie wynik Ib ≤ RDF·Inc od niej zależy: {list}. Wybierz „Tabela RDF” w oknie PANOYERLESIM",
+    "few": "Nie wybrano tabeli RDF; w {n} obwodach wynik Ib ≤ RDF·Inc od niej zależy: {list}. Wybierz „Tabela RDF” w oknie PANOYERLESIM",
+    "many": "Nie wybrano tabeli RDF; w {n} obwodach wynik Ib ≤ RDF·Inc od niej zależy: {list}. Wybierz „Tabela RDF” w oknie PANOYERLESIM",
+    "other": "Nie wybrano tabeli RDF; w {n} obwodu wynik Ib ≤ RDF·Inc od niej zależy: {list}. Wybierz „Tabela RDF” w oknie PANOYERLESIM"
+  },
+  "{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: częściowo NIEAKTUALNE, brak oceny końcowej — oblicz ponownie poleceniem YUZEYHESAP: {list}",
+  "Açık çizim yok. Bu panolar önceki oturumdaki \"{name}\" çizimine aittir.": "Brak otwartego rysunku. Te rozdzielnice należą do rysunku „{name}” z poprzedniej sesji.",
+  "Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.": "Brak otwartego rysunku. Te rozdzielnice należą do rysunku używanego w poprzedniej sesji.",
+  "Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.": "Nowy rysunek zaczyna się z pustą listą rozdzielnic; jeśli coś tu zmienisz, rozdzielnice przejdą do nowego rysunku."
+}

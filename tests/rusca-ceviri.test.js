@@ -17,7 +17,7 @@ test('denetimi geçemeyen bara kanalı "denetim yapılmadı" diye yazılmaz', ()
 test('denetlenemedi / hesaplanamadı: "denetlenmedi" ya da "sağlanmadı" okunan Rusça yok', () => {
   assert.deepEqual(having(/denetlenemedi$|denetlenemeyen|[Kk]ontrol edilem|denetim(ler)?i yapılamadı/, /[Нн]епровер|не проверя|проверка не выполнен|[Нн]е выполнено проверок|не выполнена проверка|проверки таблицы не выполнен/), []);
   assert.deepEqual(having(/^Hesap yapılamadı|hesaplanamadı/, /[Нн]е рассчитан|[Рр]асчёт не выполнен/), []);
-  for (const f of Object.values(ru['{n} denetlenemedi'])) assert.match(f, /нельзя проверить: \{n\}/);
+  for (const f of Object.values(ru['{n} kontrol edilemedi'])) assert.match(f, /нельзя проверить: \{n\}/);
 });
 
 test('ters ya da yanlış anlam: açık nötr, sürücü çakışması, kaçak akım, davet, 3B tutamaç, katı ağı', () => {
@@ -61,7 +61,7 @@ test('pano devresi "группа"dır: aynı PANO ekranında "цепь" ile kar�
 // Kullanıcının Latin birim yazdığı alanlar (GUC yalnız W / kW okur), başlık birimi okuyan içe aktarma ve dış araç dosyasının birimleri
 const LATIN_OK = /GUC|başlık|kWh kabul|^Birimler: kV|^\{buses\} bara|Birim sonekleri|UNITS/;
 test('birimler ГОСТ 8.417 Rusça gösterimle: Latin ve Kiril birim karışmaz', () => {
-  const unit = '(?:[kM]?VA|kV?Ar|kvar|[kM]?Wh|kVArh|kWp|Wp|[kmM]?W|[km]?V|[km]?A|[kmM]?Ω|k?Hz|lx|lm|cd|mm²?|cm²?|km|m²?|ms|s|kJ|MB|KB|GB|KiB|rpm)';
+  const unit = '(?:[kM]?VA|kV?Ar|kvar|[kM]?Wh|kvarh|kWp|Wp|[kmM]?W|[km]?V|[km]?A|[kmM]?Ω|k?Hz|lx|lm|cd|mm²?|cm²?|km|m²?|ms|s|kJ|MB|KB|GB|KiB|rpm)';
   const after = new RegExp(`\\} ${unit}(?![\\p{L}\\d_=²³·(/′])`, 'u'), brack = new RegExp(`\\[${unit}\\]|\\((?:kA|mA|kW|kVA|MVA|kV|mm²?|m²|kWh|MWh|Hz|ms)\\)`, 'u');
   const bad = all.filter(([, k, s]) => !LATIN_OK.test(k) && (after.test(s) || brack.test(s))).map(([g, k, s]) => `${g} | ${k.slice(0, 80)} → ${s.slice(0, 120)}`);
   assert.deepEqual(bad, []);

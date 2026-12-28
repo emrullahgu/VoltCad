@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: soglia di intervento istantaneo dell'interruttore automatico (B: 5·In, C: 10·In, D: 20·In, limite superiore IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "Se Ze non è inserita per il quadro principale, è ricavata dai dati della sorgente/del trasformatore tramite l'anello di guasto fase-PE secondo IEC 60909 (trasformatore Dyn, si assume Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Curva di intervento",
-  "Pencere açılamadı: {msg}": "Impossibile aprire la finestra: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "Impossibile aprire la finestra ({msg}). Salvare il disegno e riavviare il programma.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Potenza Sr o uk del trasformatore non inserita: corrente di cortocircuito non verificabile",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Scegliere un interruttore generale di taglia almeno pari a quella della maggiore protezione in partenza",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "Le fasi non possono essere bilanciate meglio: nessuna fase dei circuiti è stata modificata",
@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Interruttore generale {main} A < corrente di circuito massima {I} A (circuito {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "L’interruttore generale {main} A è inferiore alla maggiore protezione in partenza ({In} A, circuito {no}): può intervenire per primo",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: resistenza del dispersore RA non inserita (comando BOYUTLANDIR, sezione \"Protezione\", campo RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Tensione del quadro non inserita: corrente di impiego, interruttore generale e caduta di tensione non verificabili"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Tensione del quadro non inserita: corrente di impiego, interruttore generale e caduta di tensione non verificabili"
 }

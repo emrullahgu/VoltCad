@@ -93,7 +93,7 @@ function clipboardMenu(ctx) {
   const sel = (ctx.selCount | 0) > 0, has = ctx.has || (() => false);
   const it = (id, label, cmd, kbd, needSel) => ({ id, label, kbd, act: run(cmd), disabled: !has(cmd) || (needSel && !sel) });
   return {
-    id: 'clipboard', label: t('Pano'), items: [
+    id: 'clipboard', label: t('Kes / kopyala / yapıştır'), items: [
       it('cutclip', t('Kes'), 'CUTCLIP', 'Ctrl+X', true),
       it('copyclip', t('Kopyala'), 'COPYCLIP', 'Ctrl+C', true),
       it('copybase', t('Baz noktasıyla kopyala'), 'COPYBASE', 'Ctrl+Shift+C', true),

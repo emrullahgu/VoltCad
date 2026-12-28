@@ -1,0 +1,8 @@
+{
+  "{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})": {
+    "one": "{n} Zeile übersprungen: Adresse kommt auf mehreren Kanälen vor, Spalten Station / Baugruppe / Kanal erforderlich ({v})",
+    "other": "{n} Zeilen übersprungen: Adresse kommt auf mehreren Kanälen vor, Spalten Station / Baugruppe / Kanal erforderlich ({v})"
+  },
+  "Satır {line}: \"{a}\" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli": "Zeile {line}: Adresse „{a}“ kommt auf mehreren Kanälen vor ({list}) — Zeile übersprungen; Spalte ID oder die Spalten Station, Baugruppe und Kanal erforderlich",
+  "{name} (kapı)": "{name} (Tür)"
+}

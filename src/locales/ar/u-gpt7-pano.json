@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "لم يُحتسب نمط تشغيل يغيّر حالة قاطع مقفل ({list}): صحّح النمط في نافذة ISLETMEMODU أو القفل في نافذة AGMODELI",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "صحّح نمط التشغيل أو قفل القاطع",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "لم تتغيّر السجلات التي تخص لوحة أخرى أيضًا؛ لأخذها حدّد كذلك اللوحة المذكورة بين القوسين: {list}"
+}

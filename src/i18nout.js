@@ -7,6 +7,7 @@
 // kullanıcının yazdığı alanlara (tanım, ad, not) uygulanmaz.
 import { getLang, getOutLang, tOut, tnOut, tcOut, catalogOf, catalogRevision, numLocale, SOURCE_LANG } from './i18n.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { isDataText } from './i18n-data.js';
 
 const CTX = '\u0004';
 const RX = /[.*+?^${}()|[\]\\]/g;
@@ -87,7 +88,11 @@ export function toOut(text, depth = 0, from = getLang()) {
     for (const e of [...cand].sort((a, b) => a.i - b.i)) {
       const p = match(e, text);
       if (!p) continue;
-      if (depth < 2) for (const k of Object.keys(p)) if (p[k].length >= 8 && /\s/.test(p[k])) p[k] = toOut(p[k], depth + 1, from); // iç içe ileti
+      if (depth < 2) for (const k of Object.keys(p)) {
+        const m = k === 'alan' && !cache.exact.has(p[k]) && /^(.*\S)( \[[^\]]*\])$/.exec(p[k]); // alan adı ("Frekans", "Ekran kesiti [A]") kısa da olsa çevrilir
+        if (m) p[k] = toOut(m[1], depth + 1, from) + m[2];
+        else if (k === 'alan' || (p[k].length >= 8 && /\s/.test(p[k]))) p[k] = toOut(p[k], depth + 1, from); // iç içe ileti
+      }
       for (const k of Object.keys(p)) {
         const m = /^( ?\()(.+)(\))$/.exec(p[k]); // " (aydınlatma)": küçük harfe çevrilmiş etiket
         const lk = m && cache.lower.get(m[2].toLocaleLowerCase(from));
@@ -147,7 +152,9 @@ export function dateOut(iso, lang = getOutLang()) {
   return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' }).replace(/[\u200e\u200f\u061c]/g, ''); // görünmez yön işareti PDF'te "?" basılmasın
 }
 /** Zaman damgası (toISOString, UTC) → belge dilinde yerel gün ve saat; okunamayan metin olduğu gibi kalır */
-export const dateTimeOut = (at) => { const d = new Date(at); return at && Number.isFinite(+d) ? `${dateOut(todayIso(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : String(at ?? ''); };
+export const dateTimeOut = (at, lang = getOutLang()) => { const d = new Date(at); return at && Number.isFinite(+d) ? `${dateOut(todayIso(d), lang)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : String(at ?? ''); };
+/** Zaman damgası → arayüz dilinde yerel gün ve saat */
+export const dateTimeUi = (at) => dateTimeOut(at, getLang());
 /** Tarih → arayüz dilinde (pencereler) */
 export const dateUi = (iso) => dateOut(iso, getLang());
 /**
@@ -155,6 +162,10 @@ export const dateUi = (iso) => dateOut(iso, getLang());
  * arayüz dili ne olursa olsun Türkçe saklanır ("Şalt", "Otomatik sigorta (MCB) C16 A 1P"); belgeye bu işlevle yazılır.
  */
 export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);
+/** Saklanan program iletisi → çıktı dili: arayüz dilinde ya da (kaydedildiğinde arayüz Türkçeyken) kaynak dilde yazılmış olabilir */
+export const savedOut = (text) => { const s = toOut(text); return s === text ? srcOut(text) : s; };
+/** Saklanan ad → çıktı dili: VoltCAD'in kendi verisiyse (katalog açıklaması, kural tablosu) çevrilir, kullanıcının yazdığı ad aynen kalır */
+export const nameOut = (s) => (isDataText(s) ? srcOut(s) : s);
 const dynBase = (d) => d.label.replace(' (dinamik)', '');
 const SYM_ITEMS = new Set([...SYMBOLS.map((s) => s.label), ...DYNAMIC_SYMBOLS.flatMap((d) => [dynBase(d), ...d.states.map(([s]) => `${dynBase(d)} — ${s}`)])]);
 /** Sembol / blok adı (Türkçe saklanan etiket) → çıktı dili. Kullanıcının blok adı ("Pano", "TRAFO") program metni sanılıp çevrilmez. */

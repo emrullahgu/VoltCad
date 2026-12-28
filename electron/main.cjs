@@ -113,7 +113,7 @@ async function checkoutGuard(target, filters) {
     if (c.state === 'stale' && c.reason === 'zaman aşımı' && !c.own) {
       // kalp atışı eski: sahibi kapanmış olabilir ama saati bizimkinden gerideyse hâlâ çalışıyor da olabilir — sor
       const r = await dialog.showMessageBox(win, {
-        type: 'warning', buttons: [t('Yine de kaydet'), t('Farklı kaydet…'), t('İptal')], defaultId: 1, cancelId: 2, noLink: true, title: t('Bayat dosya kilidi'),
+        type: 'warning', buttons: [t('Yine de kaydet'), t('Farklı kaydet…'), t('İptal')], defaultId: 1, cancelId: 2, noLink: true, title: t('Eski dosya kilidi'),
         message: t('{name} için eski bir kilit var.', { name: path.basename(target) }),
         detail: t('{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.', { desc: vclock.describe(info) }),
       });
@@ -242,7 +242,7 @@ function createWindow() {
     title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
     icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false }, // pencere arkada / küçültülmüşken açılan, kaydedilen çizim durmasın
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false, enableBlinkFeatures: 'LangAttributeAwareFormControlUI' /* sayı kutusu ayracı arayüz diliyle: src/ui/numinput.js */ }, // pencere arkada / küçültülmüşken açılan, kaydedilen çizim durmasın
   });
   rendererReady = false;
   try {
@@ -548,7 +548,7 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
       }
     }, { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
     if (r.status === 'error' && /^(ENOSPC|EDQUOT|EROFS|EIO|ENOENT|EACCES|EPERM)$/.test(r.error)) throw new Error(savesafe.ioMessage(t, { code: r.error }));
-    if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
+    if (r.status === 'error') throw new Error(t('Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
     if (disk === 'conflict') return { conflict: true, path: target };
     trust(target); recentDoc(target);
@@ -568,7 +568,7 @@ ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = fal
 let printing = false; // aynı anda tek hızlı yazdırma: açık yazdırma penceresinin arkasında ikinci gizli iş kalmasın
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı
-  if (!pl) throw new Error(t('Yazdırma verisi geçersiz'));
+  if (!pl) throw new Error(t('Yazdırma görüntüsü hazırlanamadı. PLOT penceresinde "VoltCAD PDF" aygıtını seçip PDF olarak kaydedin.'));
   // Geçici dosyadan yüklenir: Chromium 2 MB'tan uzun data: adresini açmaz (büyük çizimin görüntüsü basılmıyordu)
   if (printing) return { ok: false, busy: true };
   printing = true;

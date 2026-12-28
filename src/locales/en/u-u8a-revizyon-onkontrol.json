@@ -147,7 +147,7 @@
   "cetvel": "schedule",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: schedule inconsistent with the drawing ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: schedule row with no counterpart in the drawing ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "Calculations comply (panel and network check)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "Compliance of the calculations (panel and network check)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "Resolve the findings in the MESAJLAR / KURALDENETIM list; cross-section, protection and voltage drop are corrected in the panel schedule",
   "Kural çalıştırılamadı ({rule}): {msg}": "Rule could not be run ({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "Manually entered calculation values are verified",

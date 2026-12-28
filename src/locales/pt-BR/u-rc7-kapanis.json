@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} — a classe \"{text}\" de {what} não indica duração; requisito de {min} min não verificável",
+  "sınıf tanımlı": "classe definida",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "Curva não informada: a seletividade é avaliada com os valores-limite gG da IEC 60269; a curva não é desenhada",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "Um fusível gG sem curva informada é avaliado com os valores-limite da IEC 60269.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "não informado — seccionamento automático não verificável",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "Circuitos cuja queda de tensão e seccionamento automático não são verificáveis por falta de comprimento: {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Quadros cujo seccionamento automático não é verificável porque Ze não foi informado: {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: curva não informada; informe os pontos I; t do fabricante ou a In do fusível gG",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (comprimento do alimentador não informado: Ik3 é um limite superior)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "Circuitos próximos do limite do seccionamento automático (0,9·U0 < Zs·Ia ≤ U0): {list}. A corrente mínima de curto-circuito calculada com cmin = 0,9 (BOYUTLANDIR) não é suficiente nesses circuitos; revise a seção, a curva ou o DR."
+}

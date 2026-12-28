@@ -167,7 +167,7 @@ export function statusText(ed) {
   const ext = d.extents?.(), V = ed.r.view, W = (ed.r.W || 0) / 2 / V.s, H = (ed.r.H || 0) / 2 / V.s;
   const rows = [
     [t('Dosya'), g('DWGNAME') || t('Adsız çizim')], [t('Nesne sayısı'), d.order.length], [t('Gizlenen nesne'), d._isoHidden?.size || 0],
-    [t('Model uzamı'), ext ? `${f([ext[0], ext[1]])}  —  ${f([ext[2], ext[3]])}` : t('çizim boş')], [tc('görüntü', 'Ekran'), `${f([V.cx - W, V.cy - H])}  —  ${f([V.cx + W, V.cy + H])}`],
+    [t('Çizimin kapladığı alan (model)'), ext ? `${f([ext[0], ext[1]])}  —  ${f([ext[2], ext[3]])}` : t('çizim boş')], [tc('görüntü', 'Ekran'), `${f([V.cx - W, V.cy - H])}  —  ${f([V.cx + W, V.cy + H])}`],
     [t('Yakalama aralığı'), f(g('SNAPUNIT'))], [t('Izgara aralığı'), f(g('GRIDUNIT'))], [t('Geçerli katman'), f(g('CLAYER'))], [t('Geçerli renk'), f(g('CECOLOR'))],
     [t('Geçerli çizgi tipi'), f(g('CELTYPE'))], [t('Geçerli çizgi kalınlığı'), f(g('CELWEIGHT'))],
     [t('Yardımcılar'), `${t('ızgara')} ${onoff(g('GRIDMODE'))}, ${t('yakalama')} ${onoff(g('SNAPMODE'))}, ortho ${onoff(ed.ortho)}, polar ${onoff(ed.polar)}, osnap ${onoff(ed.osnap)}`],
@@ -230,7 +230,7 @@ ro('TDINDWG', 'real', t('Toplam düzenleme süresi (gün)'), (c) => { const d = 
 ro('TDUSRTIMER', 'real', t('Kullanıcı kronometresi (gün)'), (c) => { const d = docOf(c); return d ? timerMs(timeOf(d)) / 86400000 : undefined; });
 ro('VIEWSIZE', 'real', t('Görünümün yüksekliği (çizim birimi)'), (c) => { const r = c?.editor?.r; return r?.view?.s > 0 ? r.H / r.view.s : undefined; });
 ro('SCREENSIZE', 'point', t('Tuval boyutu (piksel)'), (c) => { const r = c?.editor?.r; return r ? [r.W, r.H] : undefined; });
-ro('HANDLES', 'int', t('Nesne tutamaçları (her zaman açık)'), () => 1);
+ro('HANDLES', 'int', t('Nesne tanıtıcıları (her zaman açık)'), () => 1);
 // Komut motoru (LISP / betik) çalışıyorsa onun durumu geçerlidir (src/cmdengine.js); yalnız etkileşimli kullanımda etkin araç sorulur
 const engine = (c, k) => (c?.host?.[k] || getHost()?.[k])?.();
 ro('CMDNAMES', 'string', t('Çalışan komutun adı'), (c) => engine(c, 'commandName') ?? (c?.editor ? String(c.editor.tool?.name || '').toUpperCase() : undefined));

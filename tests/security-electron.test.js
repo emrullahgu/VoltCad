@@ -264,9 +264,9 @@ test('main.cjs: print-image yalnız resim data adresi kabul eder; yazdırma penc
   const w = M.windows[0];
   const good = { sender: w.wc, senderFrame: APP_FRAME };
   for (const dataUrl of ['javascript:alert(1)', 'data:text/html;base64,PHNjcmlwdD4=', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:image/png;base64,AA" onerror="x']) {
-    await assert.rejects(M.handlers['print-image'](good, { dataUrl, title: 'x' }), /Yazdırma verisi geçersiz/, dataUrl);
+    await assert.rejects(M.handlers['print-image'](good, { dataUrl, title: 'x' }), /Yazdırma görüntüsü hazırlanamadı\. PLOT penceresinde "VoltCAD PDF" aygıtını seçip PDF olarak kaydedin\./, dataUrl);
   }
-  await assert.rejects(M.handlers['print-image'](good, null), /geçersiz/);
+  await assert.rejects(M.handlers['print-image'](good, null), /görüntüsü hazırlanamadı/);
   assert.equal(M.windows.length, 1, 'geçersiz yükte pencere açılmaz');
   await M.handlers['print-image'](good, { dataUrl: 'data:image/png;base64,iVBORw0KGgo=', title: '<b>Pano</b>' });
   const pw = M.windows[1];

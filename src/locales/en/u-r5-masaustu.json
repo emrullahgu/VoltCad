@@ -35,5 +35,5 @@
   "Çiziminizi kaydedip programı yeniden başlatın. Ayrıntı şu dosyaya yazıldı: {path}": "Save your drawing and restart the program. Details were written to: {path}",
   "Yazıcıya gönderildi": "Sent to printer",
   "Yazıcıya ulaşılamıyor ya da ayarları geçersiz. Yazıcının açık ve bağlı olduğunu denetleyin.": "The printer cannot be reached or its settings are invalid. Check that it is on and connected.",
-  "Yazıcı işi kabul etmedi ({reason}).": "The printer did not accept the job ({reason})."
+  "Yazıcı işi kabul etmedi ({reason}). Yazıcının açık ve kâğıdının takılı olduğunu denetleyin ya da çizimi PDF olarak kaydedin.": "The printer did not accept the job ({reason}). Check that the printer is on and has paper, or save the drawing as PDF."
 }

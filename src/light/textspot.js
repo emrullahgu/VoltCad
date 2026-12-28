@@ -47,5 +47,12 @@ export function textSpot(ring, w, h) {
   const r = near || deep || [cx, cy];
   return [r[0] + ox, r[1] + oy];
 }
+/** Üst kenarın sol köşesi [x, y] (düz dizi: x0, y0, x1, y1 …). Sınır kutusunun köşesi L biçimli alanda alanın dışına, komşu odaya düşer */
+export function topLeft(pts) {
+  let y1 = -Infinity, y0 = Infinity, x0 = Infinity;
+  for (let i = 1; i < pts.length; i += 2) { y1 = Math.max(y1, pts[i]); y0 = Math.min(y0, pts[i]); }
+  for (let i = 0; i < pts.length; i += 2) if (pts[i + 1] >= y1 - (y1 - y0) * 1e-3) x0 = Math.min(x0, pts[i]);
+  return [x0, y1];
+}
 /** MTEXT içeriğinin (\P ayraçlı) yaklaşık boyu [genişlik, yükseklik] */
 export const textBox = (text, th) => { const L = String(text).split('\\P'); return [Math.max(...L.map((s) => s.length)) * th * 0.75, L.length * th * 1.67]; };

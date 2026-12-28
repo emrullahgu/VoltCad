@@ -8,7 +8,7 @@ import { gv, sv } from '../cmdvars.js';
 import { previewEntity, fmt, newId } from '../editor.js';
 import { cornerPolyline } from '../modify.js';
 import { cornerEntities, sharpenArcs, CORNER_TYPES } from '../editgeom.js';
-import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoLast, pickType } from './util.js';
+import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoLast, pickType, saidLocked } from './util.js';
 
 const clone = (o) => structuredClone(o);
 const isPoly = (e) => e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D';
@@ -65,7 +65,7 @@ function cornerTool(ed, c) {
   }
   function pickFirst(p) {
     const id = pickType(ed, p, c.types);
-    if (id == null) { msg(ed, c.need()); return; }
+    if (id == null) { if (!saidLocked(ed, p, c.types)) msg(ed, c.need()); return; }
     tl.first = { id, p }; showSel(ed, [id]);
     second();
   }
@@ -82,12 +82,12 @@ function cornerTool(ed, c) {
   }
   function pickSecond(p, ev) {
     const id = pickType(ed, p, c.types);
-    if (id == null) { msg(ed, c.need()); return; }
+    if (id == null) { if (!saidLocked(ed, p, c.types)) msg(ed, c.need()); return; }
     const shift = !!ev?.shiftKey, f = tl.first, { e1, e2, ...res } = solve(id, p, shift);
     if (res.error) {
       fail({
         segments: isPoly(e1 || {}) ? t('Polyline üzerinde komşu iki parça seçin') : t('İki ayrı nesne seçin'),
-        closed: t('Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu "kırpMa" ise yalnız yay ya da pah eklenir)'),
+        closed: t('Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)'),
         parallel: c.chamfer ? t('Çizgiler paralel') : t('Çizgiler aynı doğru üzerinde'),
         lines: t('Pah yalnız doğru parçalar arasında yapılır'),
       }[res.error] || c.unfit(shift));
@@ -124,7 +124,7 @@ export function filletTool(ed) {
     chamfer: false, types: CORNER_TYPES,
     kwFirst: [KW.undo, KW.polyline, KW.radius, KW.trim, KW.multiple], kwSecond: [KW.radius],
     title: (tl) => (tl.multiple ? t('YUVARLA (R={r}, çoklu)', { r: fmt(R()) }) : t('YUVARLA (R={r})', { r: fmt(R()) })),
-    show: () => msg(ed, trim() ? t('Geçerli ayarlar: Mod = KIRP, Yarıçap = {r}', { r: fmt(R()) }) : t('Geçerli ayarlar: Mod = KIRPMA, Yarıçap = {r}', { r: fmt(R()) })),
+    show: () => msg(ed, trim() ? t('Geçerli ayarlar: Mod = KIRP, Yarıçap = {r}', { r: fmt(R()) }) : t('Geçerli ayarlar: Mod = KIRPMA YOK, Yarıçap = {r}', { r: fmt(R()) })),
     // eski "R5" kısayolu sürer
     legacy: (s, back) => { const m = s.match(/^[Rr]\s*([\d.,]+)$/), v = m ? parseVal(m[1]) : NaN; if (!(v >= 0)) return false; sv(ed, 'FILLETRAD', v); back(); return true; },
     onOption: (id, back, tl) => prompt(ed, tl, t('Yuvarlatma yarıçapını belirtin'), distOpts(ed, tl, { title: t('YUVARLA'), default: R(), onValue: nonNeg(ed, (v) => { sv(ed, 'FILLETRAD', v); back(); }) })),
@@ -146,7 +146,7 @@ export function chamferTool(ed) {
     chamfer: true, types: ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY'],
     kwFirst: [KW.undo, KW.polyline, KW.distance, KW.angle, KW.trim, KW.chMethod, KW.multiple], kwSecond: [KW.distance, KW.angle, KW.chMethod],
     title: (tl) => (tl.multiple ? t('PAH ({v}, çoklu)', { v: cur() }) : t('PAH ({v})', { v: cur() })),
-    show: () => msg(ed, trim() ? t('(KIRP modu) Geçerli pah {v}', { v: cur() }) : t('(KIRPMA modu) Geçerli pah {v}', { v: cur() })),
+    show: () => msg(ed, trim() ? t('(KIRP modu) Geçerli pah {v}', { v: cur() }) : t('(KIRPMA YOK modu) Geçerli pah {v}', { v: cur() })),
     // eski tek satır: "U5" / "U5/3"
     legacy: (s, back) => { const m = s.match(/^[UuDd]\s*([\d.,]+)(?:\s*[/;x*]\s*([\d.,]+))?$/); if (!m) return false; const a = parseVal(m[1]), b = m[2] ? parseVal(m[2]) : a; if (!(a >= 0 && b >= 0)) return false; setD(a, b); back(); return true; },
     onOption(id, back, tl) {

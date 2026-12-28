@@ -20,7 +20,7 @@ test('yapılamayan denetim "bekliyor / bakılmadı" diye çevrilmez', () => {
   dilde(() => {
     assert.equal(tn(' · {n} denetim kontrol edilemedi', 1), ' · no se pudo realizar 1 comprobación');
     assert.equal(tn('ACILDENETIM: {n} denetim kontrol edilemedi', 3), 'ACILDENETIM: no se pudieron realizar 3 comprobaciones');
-    assert.equal(t('karar verilemedi –'), 'no se pudo determinar –');
+    assert.equal(t('KONTROL EDİLEMEDİ –'), 'no se pudo determinar –');
   });
 });
 

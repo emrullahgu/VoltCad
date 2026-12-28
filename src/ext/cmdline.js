@@ -15,9 +15,12 @@ import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
 import { sayi } from '../karar.js';
+import { numLang } from '../ui/numinput.js';
 import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
+import { hintWords, wordHint } from '../cmdline/wordhints.js';
+import { shownCommand } from '../cmdnames.js';
 import {
   AC, AUTOCOMPLETEMODE_DEFAULT, AUTOCOMPLETEDELAY_DEFAULT, CMDINPUTHISTORYMAX_DEFAULT, CLIPROMPTLINES_DEFAULT, COMMAND_HISTORY_MAX, TIER,
   normalizeSearchOptions, buildIndex, suggest, preferLearned, typedPart, isKnownInput, corrections, parseCorrections, learnCorrection, autoCorrected,
@@ -99,14 +102,16 @@ function index() {
   const H = getHost();
   const doc = H?.doc || null;
   const now = Date.now();
-  if (S.index && S.indexDoc === doc && now - S.indexAt < 2000) return S.index;
+  if (S.index && (S.indexDoc?.deref() ?? null) === doc && now - S.indexAt < 2000) return S.index;
   let commands = [];
-  try { commands = currentEntries(); } catch { commands = []; }
+  try { const w = hintWords(resolveCommand); commands = currentEntries().map((e) => (w.has(e.name) ? { ...e, words: w.get(e.name) } : e)); } catch { commands = []; }
+  // app.lispCommand'ın (src/main.js) karşıladığı, tabloda olmayan adlar: başka komuta düzeltilmez
+  for (const [n, label] of [['RESUME', t('Askıdaki betiği sürdür')], ['RSCRIPT', t('Betiği yeniden başlat')], ['SCR', t('Betik çalıştır (.scr)…')], ['VLIDE', '']]) commands.push({ name: n, aliases: [n], label });
   const sysvars = SYSVARS.list().map((e) => ({ name: e.name, desc: e.desc, readOnly: !!e.readOnly }));
   const blocks = doc?.blocks ? [...doc.blocks.keys()].filter((n) => n && !n.startsWith('*') && !/^VC_/.test(n)) : [];
   const layers = doc?.layers ? [...doc.layers.keys()] : [];
   S.index = buildIndex({ commands, sysvars, blocks, layers });
-  S.indexAt = now; S.indexDoc = doc;
+  S.indexAt = now; S.indexDoc = doc && new WeakRef(doc); // kapanan çizim bellekte kalmasın
   return S.index;
 }
 
@@ -302,6 +307,7 @@ export const api = {
     const kinds = contextKinds(ed?.tool);
     let chosen = null;
     if (items.length && (navigated || (idle && !isKnownInput(index(), s)) || (kinds && items[0].tier <= TIER.prefix))) chosen = items[navigated ? sel : 0];
+    if (chosen && !navigated && (chosen.tier === TIER.mid || chosen.tier === TIER.correct) && wordHint(s).length) chosen = null; // MLINE, DIMLINEAR değildir: ileti o işin komutunu söyler
     if (chosen) {
       if (chosen.tier === TIER.correct) {
         const typo = query || s;
@@ -394,6 +400,8 @@ function wrapRun(ed) {
       const up = String(raw ?? '').trim().toUpperCase();
       const shown = String(app?.aliases?.[up] || up).toUpperCase();
       if (last.m === t('Bilinmeyen komut: "{cmd}"', { cmd: shown })) {
+        const hint = wordHint(shown);
+        if (hint.length) { toast(t('Bilinmeyen komut: "{cmd}". Bu iş için: {list}', { cmd: shown, list: hint.map(shownCommand).join(', ') }), true); return r; }
         const c = corrections(index(), shown, { options: acMode() & AC.NOSYSVARS ? { ...S.opts, sysvars: false } : S.opts, usage: S.usage, limit: 3 });
         if (c.length) toast(t('Bilinmeyen komut: "{cmd}". Bunu mu demek istediniz: {list}?', { cmd: shown, list: c.map((x) => x.text).join(', ') }), true);
       }
@@ -431,7 +439,7 @@ function buildWin() {
   const btn = (label, fn, title) => { const b = mk('button', { class: 'btn small', type: 'button', title: title || label }, label); b.addEventListener('click', fn); return b; };
   const head = mk('div', { class: 'chw-head' });
   head.append(mk('b', {}, t('Komut geçmişi (F2)')), q, count,
-    btn(t('Kopyala'), () => copyHistory(), t('Tüm geçmişi panoya kopyala (COPYHIST)')),
+    btn(t('Kopyala'), () => copyHistory(), t('Tüm geçmişi kopyala (COPYHIST)')),
     btn(t('Günlük'), () => logAction(), t('Komut günlüğü dosyası (LOGFILEON / LOGFILEOFF)')),
     btn('×', () => openWin(false), t('Kapat (F2 / Esc)')));
   const body = mk('pre', { class: 'chw-body', tabindex: '0' });
@@ -466,8 +474,8 @@ function appendWin(l) {
 }
 async function copyHistory() {
   const text = S.lines.map((l) => l.text).join('\n');
-  try { await navigator.clipboard.writeText(text); toast(t('Komut geçmişi panoya kopyalandı ({n} satır)', { n: S.lines.length })); }
-  catch { toast(t('Panoya erişilemedi — F2 penceresinden seçip kopyalayın'), true); }
+  try { await navigator.clipboard.writeText(text); toast(t('Komut geçmişi kopyalandı ({n} satır)', { n: S.lines.length })); }
+  catch { toast(t('Kopyalanamadı — F2 penceresinde seçip Ctrl+C ile kopyalayın'), true); }
 }
 
 // ---- günlük dosyası
@@ -528,7 +536,7 @@ async function optionsDialog() {
     return { el: l, get: () => i.checked };
   };
   const num = (label, v, min, max, step = 1) => {
-    const i = mk('input', { type: 'number', min: String(min), max: String(max), step: String(step), style: 'width:5em' });
+    const i = mk('input', { type: 'number', ...(numLang() ? { lang: numLang() } : {}), min: String(min), max: String(max), step: String(step), style: 'width:5em' });
     i.value = String(v);
     const l = mk('label', { class: 'isr-row' });
     l.append(document.createTextNode(label + ' '), i);

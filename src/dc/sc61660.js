@@ -324,6 +324,7 @@ export function customContribution(p = {}) {
 
 /** Kaynak tanımından katkı (tür alanına göre) */
 export function contribution(src = {}) {
+  if (src.girdi?.length) return { ok: false, kind: src.kind, errors: src.girdi, warnings: [] }; // study.js: aralık dışı alan varsayılanla hesaplanmaz
   if (src.kind === 'battery') return batteryContribution(src);
   if (src.kind === 'rectifier') return rectifierContribution(src);
   return customContribution(src);

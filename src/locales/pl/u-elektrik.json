@@ -11,5 +11,5 @@
   "paralel kablo sayısı tam sayı olmalı": "liczba kabli równoległych musi być całkowita",
   "çizimdeki sembollerin bir bölümünün gücü": "moc części symboli na rysunku",
   "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Popraw ujemne, ułamkowe lub nieliczbowe wartości w polach rozdzielnicy",
-  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Nieprawidłowa wartość rozdzielnicy, nie można sprawdzić wyniku: {liste}"
+  "Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}": "Nieprawidłowa wartość rozdzielnicy, nie można sprawdzić wyniku: {liste}"
 }

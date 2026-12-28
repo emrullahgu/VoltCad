@@ -4,7 +4,7 @@
 yer imli tek bir birleşik PDF'te toplar (ürünleşme planı §7.2 madde 3, Ü8A).
 
 > Paket bir derlemedir. İçeriğin doğruluğu ve onayı proje müellifinin sorumluluğundadır. Birleşik PDF **PDF/A değildir**
-> (gömülü yazı tipi, XMP ve OutputIntent yok); "onaya hazır" ya da "kabul garantili" denmez.
+> (XMP üst verisi ve OutputIntent yoktur; yazı tipleri gömülür); "onaya hazır" ya da "kabul garantili" denmez.
 
 **Dosyalar:**
 - `src/projpack.js`: saf mantık (DOM yok). Yerleşim, dizin PDF'i / CSV'si, manifest, ZIP.
@@ -43,6 +43,8 @@ satırına tıklayınca ilgili dosyanın ilk sayfasına gidilir. Başlıklar diz
 
 Bir bölüm üretilemezse paket yine yazılır ve uyarı gösterilir. PDF okunamazsa (şifreli, nesne akışlı, akış uzunluğu yanlış) dosya yalnız ZIP'te kalır.
 
+<!-- geliştirici -->
+
 ## Bölüm eklemek (`registerPackPart`)
 ```js
 registerPackPart({
@@ -53,6 +55,8 @@ registerPackPart({
 ```
 `section`: `drawing`, `sheets`, `calc`, `reports`, `boq`, `revisions`, `other`. `ctx`: `{host, doc, project, meta, revisions, base, warn}`.
 Aynı `key` ile ikinci kayıt öncekinin yerine geçer. `makePackage({keys, zip, combined, meta})` paketi arayüzsüz üretir.
+
+<!-- /geliştirici -->
 
 ## Sınırlar
 - Açılan özgün DWG pakete kopyalanmaz; çizim DXF 2004 ve .vcad olarak yazılır.

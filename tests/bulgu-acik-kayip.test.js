@@ -11,11 +11,11 @@ import { computeAll } from '../src/ext/losses.js';
 import { lossCsv } from '../src/losses.js';
 
 const near = (a, b, tol, ad = '') => assert.ok(Math.abs(a - b) <= tol, `${ad} beklenen ${b}, bulunan ${a}`);
-const kur = (p2) => {
+const kur = (p2, role = 'normal', more = []) => {
   const c = cizim(), P = { cur: 0, ext: { losses: { report: true } }, source: { kind: 'trafo', SkQ: 500, Sr: 1000, uk: 6, Pk: 10.5, P0: 1.7, Ur: 400, c: 1.1 },
     list: [{ ...newPanel(), name: 'ADP', supply: 'trafo', ks: 1, mainIn: 2000, feeder: { cable: 'NYY', S: 240, L: 1, n: 6, mat: 'Cu' }, circuits: [{ no: '1', desc: 'Yük', kind: 'diger', phase: '3F', P: 900, cos: 0.9, L: 1, cable: 'NYY', S: 240, n: 5, In: 1600, curve: 'C' }] }] };
   setHost({ ...getHost(), modelDoc: c.doc, project: () => P, saveProject() {} });
-  if (p2) commitNet(normalizeNet({ system: 'TN-S', sources: [{ id: 'TR2', kind: 'mvtrafo', name: 'TR2', bus: 'ADP', role: 'normal', params: { Ur: 400, SkQmax: 500, Sr: 1000, uk: 6, ...p2 } }] }), 'k');
+  if (p2) commitNet(normalizeNet({ system: 'TN-S', sources: [{ id: 'TR2', kind: 'mvtrafo', name: 'TR2', bus: 'ADP', role, params: { Ur: 400, SkQmax: 500, Sr: 1000, uk: 6, ...p2 } }, ...more] }), 'k');
   return computeAll().net;
 };
 
@@ -33,4 +33,9 @@ test('ikinci trafonun etiketi eksikse kayıp 0 sayılmaz: eksik alan ve toplamı
   const N = kur({ Pk: 10.5 });
   assert.deepEqual(N.trafo.others, []); assert.ok(N.warnings.some((w) => /TR2.*P0/.test(w))); assert.ok(N.warnings.some((w) => /1 ek kaynak/.test(w)));
   assert.deepEqual(kur(null).trafo.others, []);
+});
+
+test('yedek trafo hesaba girince başka bir asıl kaynağın toplam dışında kaldığı uyarısı kaybolmaz', () => {
+  const N = kur({ Pk: 10.5, P0: 1.7 }, 'backup', [{ id: 'GES', kind: 'pv', name: 'GES', bus: 'ADP', role: 'normal', params: { Ur: 400, Sr: 100 } }]);
+  assert.ok(N.warnings.some((w) => /1 ek kaynak/.test(w)), N.warnings.join('\n'));
 });

@@ -4,9 +4,9 @@
 
 ## Pencere
 
-- Boyut, konum, ekran, büyütülmüş ve tam ekran durumu `userData/window-state.json` dosyasında tutulur. Değişiklikten 0,5 sn sonra ve kapanırken yazılır; süreç öldürülse de son yer kalır.
+- Boyut, konum, ekran, büyütülmüş ve tam ekran durumu bu cihazda saklanır. Değişiklikten 0,5 sn sonra ve kapanırken yazılır; süreç öldürülse de son yer kalır.
 - Pencerenin ekranı artık yoksa (dizüstü yuvadan çıktı, çözünürlük değişti) pencere var olan bir ekrana taşınır; başlık çubuğu her zaman görünür.
-- Pencere arkadayken ya da küçültülmüşken açma, kaydetme ve kurtarma kaydı yavaşlamaz (`backgroundThrottling: false`).
+- Pencere arkadayken ya da küçültülmüşken açma, kaydetme ve kurtarma kaydı yavaşlamaz.
 
 ## Dosya açma
 
@@ -34,12 +34,12 @@ Açık bütün çizimler 2 saniyede bir denetlenir. Arka plandaki dosya değişi
 ## Çökme ve kapanma
 
 - Kaydedilmemiş çizimin kurtarma kaydı ilk değişiklikten yaklaşık 3 sn sonra, çalışma sürdükçe en az 15 sn arayla yazılır ve diske işlenir (`src/tabs/manager.js`). Aralık ölçülen yazma süresine uyar: sürenin 30 katı, en çok 60 sn. Ölçülen: 50.000 nesnede yaklaşık 85 ms, 200.000 nesnede yaklaşık 350 ms; ikisinde de aralık 15 sn kalır. Süreç öldürülür ya da elektrik kesilirse sonraki açılışta sunulur.
-- Program kapanırken ya da çöktükten hemen sonra yeniden açılırsa önceki süreç profil dosyalarını birkaç saniye tutabilir. Pencere bunu beklemez. Depo arka planda artan aralıklarla en çok 60 sn denenir (`src/storageready.js`) ve açılınca kurtarma sorulur; 1,5 sn'yi aşan beklemede ekranda söylenir. Dosyalar kilitliyken depoya dokunulmaz, çünkü Chromium kilitli kota veritabanına rastlarsa IndexedDB'yi süreç boyunca kapatır; bunu ana süreç denetler (`storageBusy`, `electron/profile-guard.cjs`). Süre dolarsa kalıcı bir uyarı görünür: otomatik kurtarma bu oturumda kapalıdır, eski kayıtlar silinmez ve programı yeniden açınca kurtarılabilir.
+- Program kapanırken ya da çöktükten hemen sonra yeniden açılırsa önceki süreç profil dosyalarını birkaç saniye tutabilir. Pencere bunu beklemez. Depo arka planda artan aralıklarla en çok 60 sn denenir (`src/storageready.js`) ve açılınca kurtarma sorulur; 1,5 sn'yi aşan beklemede ekranda söylenir. <!-- geliştirici -->Dosyalar kilitliyken depoya dokunulmaz, çünkü Chromium kilitli kota veritabanına rastlarsa IndexedDB'yi süreç boyunca kapatır; bunu ana süreç denetler (`storageBusy`, `electron/profile-guard.cjs`).<!-- /geliştirici --> Süre dolarsa kalıcı bir uyarı görünür: otomatik kurtarma bu oturumda kapalıdır, eski kayıtlar silinmez ve programı yeniden açınca kurtarılabilir.
 - Depoyu kullanan yeni kod açmadan önce `needStorage()` / `idbReady()` bekler (Web Locks da depoyu açar). Yerel ayarların kilidi tutuluyorsa sayfa en çok 1 sn bekletilir. Okunamayan katalog kütüphanesinin ve LISP sanal klasörünün üzerine yazılmaz.
 - Çöken ya da öldürülen süreç tek örnek kilidini hemen bırakmazsa yeni açılış kapanmaz; kilit bırakılana dek en çok 45 sn beklenir (bu sürede pencere görünmez) ve dosya açılır (`electron/instance.cjs`).
 - Arayüz süreci çökerse (ör. bellek yetmedi) boş pencere yerine *Yeniden başlat* sorulur.
 - Çizim penceresi yanıt vermezse *Bekle / Yeniden başlat / Kapat* sorulur (kapatma denemesinden 5 sn sonra ya da işletim sistemi pencereyi yanıtsız sayınca). Pencere kendine gelirse soru kapanır; *Bekle* denirse bir dakika yeniden sorulmaz.
-- Ana süreçte beklenmeyen hata `userData/hata.log` dosyasına yazılır (256 KB'ta döner, makineden çıkmaz) ve oturumda bir kez söylenir; program çalışmayı sürdürür.
+- Beklenmeyen hata kullanıcı profilindeki `hata.log` dosyasına yazılır (256 KB'ta döner, makineden çıkmaz) ve oturumda bir kez söylenir; program çalışmayı sürdürür.
 - İşletim sistemi oturumu kapanırken kaydedilmemiş çizim varsa kapanış bekletilir ve kurtarma kaydı hemen yazılır. Kurtarma deposu bu oturumda açılamadıysa etkin çizim `.sv$` olarak yazılır.
 - Bilgisayar yeniden başladıysa aynı kullanıcının önceki oturumdan kalan kilidi hemen bayat sayılır; süre dolması beklenmez.
 

@@ -4,6 +4,7 @@
 // Formül zinciri (n. dönem, satır i):
 //   Hak ediş n : G (önceki kümülatif) = 'Hak ediş n−1'!I  (ilk dönemde 0) · H (bu dönem) = I − G
 //                J (önceki tutar) = 'Hak ediş n−1'!K (ilk dönemde ROUND(G·F;2)) · K = ROUND(I·F;2) · L = K − J · M = I / E · toplamlar SUM
+//                Onaylı iş eski fiyatında bırakılmışsa K = J + ROUND(H·F;2).
 //                Onaylı dönemde (anlık görüntü) değer formülle tutmuyorsa (fiyat / oran sonradan değişti) hücreye değer yazılır.
 //   Fiyat farkı n: oran = a·In/I0 · Pn = ROUND(SUM(oran);6) · F = ROUND(A_n·B·(Pn−1);2), A_n = 'Hak ediş n'!L(toplam)
 //   İcmal n    : A kümülatif/önceki = 'Hak ediş n'!K/J(toplam) · bu dönem = kümülatif − önceki (A satırı) ya da
@@ -17,7 +18,7 @@ import { unitLabelOut } from '../prices.js';
 import { contractTotal } from './contract.js';
 import { evalQtyExpr, qtyExprSyntax } from './periods.js';
 import { DED_BASES } from './icmal.js';
-import { PROGRESS_NOTES } from './model.js';
+import { PROGRESS_NOTES, redoLabel, gapNote } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut, tcOut, fmtNumOut } from '../i18n.js';
 import { toOut, srcOut, dateOut, itemOut, todayIso } from '../i18nout.js';
@@ -91,7 +92,7 @@ export function progressSheets(st, res, o = {}) {
       const J = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 10)}`, x.amtPrev, xp?.amtCum ?? 0) : noPrice ? money(x.amtPrev) : Fx(`ROUND(${A1(r, 6)}*${A1(r, 5)},2)`, x.amtPrev, round(x.prev * v.price, 2));
       rows.push([it.no, v.poz, wrap(v.desc), unitLabelOut(v.unit), v.qty == null ? '—' : qty(v.qty), noPrice ? '—' : price(v.price), G,
         F(`${A1(r, 8)}-${A1(r, 6)}`, x.now, ST.qty), qty(x.cum),
-        J, noPrice ? money(x.amtCum) : Fx(`ROUND(${A1(r, 8)}*${A1(r, 5)},2)`, x.amtCum, round(x.cum * v.price, 2)), F(`${A1(r, 10)}-${A1(r, 9)}`, x.amtNow),
+        J, noPrice ? money(x.amtCum) : Math.abs(round(x.cum * v.price, 2) - x.amtCum) > 0.005 ? Fx(`${A1(r, 9)}+ROUND(${A1(r, 7)}*${A1(r, 5)},2)`, x.amtCum, round(x.amtPrev + round(x.now * v.price, 2), 2)) : Fx(`ROUND(${A1(r, 8)}*${A1(r, 5)},2)`, x.amtCum, round(x.cum * v.price, 2)), F(`${A1(r, 10)}-${A1(r, 9)}`, x.amtNow),
         v.qty > 0 ? F(`${A1(r, 8)}/${A1(r, 4)}`, x.cum / v.qty, ST.pct) : '']);
     });
     const rt = rows.length, last = rt - 1;
@@ -179,10 +180,11 @@ export function progressSheets(st, res, o = {}) {
       // A
       const rA = rows.length;
       at.work = row(tOut('Sözleşme fiyatlarıyla yapılan iş (A)'), F(tot(10), I.cum.work), F(tot(9), I.prev.work), F(`${A1(rA, 1)}-${A1(rA, 2)}`, I.now.work));
+      if (I.now.redo || I.prev.redo || I.cum.redo) row(note(redoLabel()), money(I.cum.redo), money(I.prev.redo), money(I.now.redo));
       // F
       const rF = rows.length;
       const Dnow = escCell ? F(`${sheetRef(escCell.sheet)}${A1(escCell.r, escCell.c)}`, I.now.esc) : money(I.now.esc);
-      at.esc = row(tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn ${fmtNumOut(I.pn, 6)}` : '' }), F(`${A1(rF, 2)}+${A1(rF, 3)}`, I.cum.esc), money(I.prev.esc), Dnow);
+      at.esc = row(tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn ${fmtNumOut(I.pn, 6)}` : I.escGap ? ` — ${tOut('hesaplanmadı')}` : '' }), F(`${A1(rF, 2)}+${A1(rF, 3)}`, I.cum.esc), money(I.prev.esc), Dnow);
       const rT = rows.length;
       at.total = row(bold(tOut('Toplam (A + F)')), F(`${A1(rA, 1)}+${A1(rF, 1)}`, I.cum.total), F(`${A1(rA, 2)}+${A1(rF, 2)}`, I.prev.total), F(`${A1(rA, 3)}+${A1(rF, 3)}`, I.now.total));
       const rV = rows.length;
@@ -202,7 +204,7 @@ export function progressSheets(st, res, o = {}) {
       const rD = rows.length;
       const sumD = (c, v) => (I.ded.length ? F(`SUM(${A1(d0, c)}:${A1(d1, c)})`, v) : money(0));
       at.dedTotal = row(bold(tOut('Kesintiler toplamı')), sumD(1, I.cum.dedTotal), sumD(2, I.prev.dedTotal), sumD(3, I.now.dedTotal));
-      at.pay = row(bold(tOut('Ödenecek tutar')), F(`${A1(rG, 1)}-${A1(rD, 1)}`, I.cum.pay, ST.totalMoney), F(`${A1(rG, 2)}-${A1(rD, 2)}`, I.prev.pay, ST.totalMoney), F(`${A1(rG, 3)}-${A1(rD, 3)}`, I.now.pay, ST.totalMoney));
+      at.pay = row(bold(tOut('Ödenecek tutar') + gapNote(I)), F(`${A1(rG, 1)}-${A1(rD, 1)}`, I.cum.pay, ST.totalMoney), F(`${A1(rG, 2)}-${A1(rD, 2)}`, I.prev.pay, ST.totalMoney), F(`${A1(rG, 3)}-${A1(rD, 3)}`, I.now.pay, ST.totalMoney));
       if (I.warnings.length) { rows.push([]); rows.push([bold(tOut('Uyarılar'))]); for (const w of [...new Set(I.warnings)]) rows.push([note(toOut(w))]); }
       if (st.template.fictional) rows.push([], [note(tOut('UYARI: KURGUSAL örnek şablon kullanılıyor — oranlar gerçek değildir.'))]);
       sheets.push({ name: tOut('İcmal {no}', { no: p.no }), rows, widths: [46, 18, 18, 18, 9, 22], freeze: 0 });
@@ -222,7 +224,7 @@ export function progressSheets(st, res, o = {}) {
       const cumCell = Math.abs(run - I.cum.work) <= 0.005 ? F(k === 0 ? A1(r, 2) : `${A1(r - 1, 8)}+${A1(r, 2)}`, I.cum.work)
         : Fx(`${sheetRef(periodRefs[k].name)}${A1(periodRefs[k].totalRow, 10)}`, I.cum.work, res.q[k].work.cum);
       rows.push([I.p.no, dateCell(I.p.date), money(I.now.work), money(I.now.esc), money(I.now.vat), money(I.now.gross), money(I.now.dedTotal), money(I.now.pay),
-        cumCell, T > 0 ? F(`${A1(r, 8)}/${T}`, I.cum.work / T, ST.pct) : '']);
+        cumCell, T > 0 ? F(`${A1(r, 8)}/${T}`, I.cum.work / T, ST.pct) : '', ...(I.gaps?.length ? [note(gapNote(I).replace(/^ — /, ''))] : [])]);
     }
     if (n >= 0) {
       const last = rows.length - 1;

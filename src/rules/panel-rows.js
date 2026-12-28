@@ -14,7 +14,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { usedDeviceText } from '../selectivity.js';
-import { loopMissText } from './panel-level.js';
+import { loopMissText, netUnkText } from './panel-level.js';
 import { medicalOf } from '../medical.js';
 import { panelProtErrors } from '../net/protection.js';
 import { toOut } from '../i18nout.js';
@@ -45,7 +45,7 @@ export function rowDataProblem({ pn, row }) {
 const noRating = (row) => row.I > 0 && !row.InUsed;
 const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), guc: () => t('çizimdeki sembollerin bir bölümünün gücü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
-const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k]);
+const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k] && !(k === 'cos' && row.cos != null && row.cos !== '')); // dolu ama geçersiz cos φ "data" kuralında
 const conflictText = (q) => ({
   mat: () => t('iletken adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
   S: () => t('kesit adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
@@ -76,8 +76,8 @@ export const ROW_RULES = [
   {
     kind: 'miss', code: 'PNL.MISSING', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1',
     fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
-    when: (x) => missingOf(x.row).length > 0,
-    text: (x) => t('Kontrol edilemedi — girilmedi: {list}', { list: missingOf(x.row).map((k) => MISSING[k]()).join(', ') }),
+    when: (x) => missingOf(x.row).length > 0 || !!x.row.missing?.includes('net'),
+    text: (x) => [missingOf(x.row).length ? t('Kontrol edilemedi — girilmedi: {list}', { list: missingOf(x.row).map((k) => MISSING[k]()).join(', ') }) : '', x.row.missing.includes('net') ? netUnkText(x.row.netUnk, t) : ''].filter(Boolean).join('; '),
   },
   {
     kind: 'cable', code: 'PNL.CABLE', severity: 'error', clause: 'IEC 60364-5-52 523',
@@ -87,7 +87,7 @@ export const ROW_RULES = [
   },
   {
     kind: 'dup', code: 'PNL.DUPNO', severity: 'error', clause: 'IEC 60364-5-51 514.1',
-    fix: t('Devrelere pano içinde tekil numara verin'),
+    fix: t('Pano içinde her devreye farklı bir numara verin'),
     when: (x) => !x.row.virtual && x.row.no !== '' && x.row.no != null && (x.pn.circuits || []).filter((c) => String(c.no) === String(x.row.no)).length > 1,
     text: (x) => t('{no} numaralı devre panoda birden çok', { no: x.row.no }),
   },
@@ -131,7 +131,7 @@ export const ROW_RULES = [
     kind: 'len', code: 'PNL.LEN', severity: 'unchecked', warn: true, unk: true, clause: 'IEC 60364-5-52 525',
     fix: t('Hat boyunu girin ya da çizimden güncelleyin'),
     when: (x) => +x.row.P > 0 && !(Math.abs(+x.row.L) > 0),
-    text: () => t('Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için denetlenmedi'),
+    text: () => t('Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için kontrol edilemedi'),
   },
   {
     kind: 'loop', code: 'PNL.LOOP', severity: 'error', clause: 'IEC 60364-4-41 411.4.4 (Zs·Ia ≤ U0)',
@@ -162,7 +162,7 @@ export const ROW_RULES = [
   {
     kind: 'rcd', code: 'PNL.RCD', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',
     fix: t('Priz devresine ≤ 30 mA kaçak akım koruma (KAK) ekleyin'),
-    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row) && !(String(x.pn.med) === '2' && x.row.sys === 'IT'), // tıbbi IT'de KAK istenmez (PNL.MED "denetlenemedi" yazar)
+    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row) && !(String(x.pn.med) === '2' && x.row.sys === 'IT'), // tıbbi IT'de KAK istenmez (PNL.MED "kontrol edilemedi" yazar)
     text: () => t('Priz devresinde ≤ 30 mA KAK yok (IEC 60364-4-41 411.3.3 ek koruma)'),
   },
   {
@@ -194,7 +194,7 @@ export const ROW_RULES = [
     kind: 'motorUnk', code: 'PNL.MOTORUNK', severity: 'unchecked', unk: true, get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
     fix: t('Ani açma sınırlarını üretici verisinden doğrulayın'),
     when: (x) => !!x.row.motor && x.row.motor.ok == null,
-    text: () => t('Motor kalkışı denetlenemedi: {list}', { list: loopMissText('DEV', t) }),
+    text: () => t('Motor kalkışı kontrol edilemedi: {list}', { list: loopMissText('DEV', t) }),
   },
   {
     kind: 'eta', code: 'PNL.ETA', severity: 'warning', warn: true, clause: '',
@@ -224,7 +224,7 @@ export const ROW_RULES = [
     kind: 'kg', code: 'PNL.IZIN', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
     fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
     when: (x) => x.row.izMiss?.length > 0,
-    text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi', { list: izMissText(x.row.izMiss, t) }),
+    text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — kontrol edilemedi', { list: izMissText(x.row.izMiss, t) }),
   },
   {
     // programda 710 kuralı yok: öbür denetimler sağlansa da tıbbi mekân devresi "uygun" olamaz

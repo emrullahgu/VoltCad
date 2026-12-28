@@ -24,8 +24,8 @@ let host = null;
 /** main.js tarafından: {app, editor, renderer, doc (getter), h, openDlg, toast, saveBlob, fmt, project(), saveProject(), unitMm()} */
 export function setHost(h) { host = h; runInits(h); }
 export function getHost() { return host; }
-/** Çizimin şimdiki dosya adı. doc.name açılış adıdır: başka adla kaydedilince değişmez */
-export const drawingName = (doc = host?.modelDoc) => (doc && doc === host?.modelDoc && host.app?.fileName) || doc?.name || '';
+/** Çizimin (pafta belgesinde de) şimdiki dosya adı. doc.name açılış adıdır: başka adla kaydedilince değişmez */
+export const drawingName = (doc = host?.modelDoc) => (doc && host?.modelDoc && [doc, doc._model].includes(host.modelDoc) && host.app?.fileName) || doc?.name || '';
 
 export function registerCommand(aliases, name) { for (const a of [].concat(aliases)) registry.commands[String(a).toUpperCase()] = name; }
 export function registerTool(name, factory, { needsSel = false } = {}) { registry.tools[name] = factory; if (needsSel) registry.needsSel.add(name); }
@@ -54,6 +54,9 @@ const EXT_START = new WeakMap(); // nesne → başlangıç içeriği (JSON)
 let projSaves = 0;
 export const projectSaved = () => { projSaves++; };
 export const isExtStart = (o) => !!o && typeof o === 'object' && EXT_START.has(o) && EXT_START.get(o) === JSON.stringify(o);
+const EXT_FRESH = new WeakMap(); // nesne → {s, n}: oluştuğu işin sonundaki içerik (iş sürerken null); 1 sn'de kayıt gelmezse başlangıç olacak
+/** Yeni oluştu, henüz kaydedilmedi: büyük olasılıkla başlangıç içeriği (src/sidestate.js) */
+export const isExtFresh = (o) => { const q = o && typeof o === 'object' ? EXT_FRESH.get(o) : null; return !!q && q.n === projSaves && (q.s == null || q.s === JSON.stringify(o)); };
 /** Kaydın içindeki pano durumu (panels[ad]) kendiliğinden oluştu: şimdiki içeriği başlangıçtır */
 export const extPart = (o) => { EXT_START.set(o, JSON.stringify(o)); return o; };
 /** Kaydın imzaya giren hali: yalnız açılmış panoların başlangıç durumu (extPart) çıkarılır; geriye başlangıç kalırsa undefined */
@@ -68,15 +71,22 @@ export function extContent(o) {
 }
 /** Pencere açılırken kendiliğinden kaydediyorsa: fn'in doldurduğu, daha önce olmayan ya da hâlâ başlangıçtaki veri başlangıç sayılır. fn kullanıcı değeri yazmaz. */
 export function extOpen(keys, fn) {
-  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k))), r = fn();
-  for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
-  return r;
+  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k)));
+  opening++;
+  try {
+    const r = fn();
+    for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
+    return r;
+  } finally { if (!--opening && openSaved) { openSaved = false; registry.fileTabs?.projectChanged?.(); } }
 }
+let opening = 0, openSaved = false;
+/** Pencere açılırken proje kaydedildi (STRING örnek kaydı kataloğa ekler): değişiklik mi, içerik başlangıç olarak işaretlenince bakılır (src/tabs/manager.js) */
+export const extOpening = () => opening > 0 && (openSaved = true);
 function noteDefault(o) {
   if (!o || typeof o !== 'object') return;
   const n = projSaves;
-  EXT_START.set(o, JSON.stringify(o));
-  queueMicrotask(() => { const s = JSON.stringify(o); setTimeout(() => { if (n === projSaves) EXT_START.set(o, s); }, 1000)?.unref?.(); });
+  EXT_START.set(o, JSON.stringify(o)); EXT_FRESH.set(o, { s: null, n });
+  queueMicrotask(() => { const s = JSON.stringify(o); EXT_FRESH.set(o, { s, n }); setTimeout(() => { EXT_FRESH.delete(o); if (n === projSaves) EXT_START.set(o, s); }, 1000)?.unref?.(); });
 }
 
 // Ek kayıt türü (.vcad v2 / kalıcı UID):
@@ -552,7 +562,7 @@ export function bvhService() {
 //   registerView3dProvider({entity?, scene?}) → çıkış işlevi (kaydı kaldırır)
 //     entity(e, api) → true: nesne sağlayıcıca çizildi (yerleşik çizim atlanır). Model ve blok içi (INSERT) her nesne için;
 //         api = {tri(col, a, b, c), quad(col, a, b, c, d), edge(col, p, q), seg(col, p, q),
-//                triArray(col, [x,y,z ×3 …]) (toplu üçgen), m (2B afin; blok dönüşümü),
+//                triArray(col, [x,y,z ×3 …], solid?) (toplu üçgen; solid: tek katının tamamı, iç kabukları boşluktur), m (2B afin; blok dönüşümü),
 //                zOff, col (çözülmüş renk), layer, depth, doc, colorOf, stats}  (noktalar [x, y, z] WCS)
 //     scene(api) → model gezildikten sonra bir kez: nesneye bağlı olmayan geometri (ör. tava ağı, IFC); api.m/zOff/col yok
 //   Hatalı sağlayıcı yok sayılır (uyarı yazılır).

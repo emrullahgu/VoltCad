@@ -4,7 +4,7 @@ Dalga 4B, iş birimi **render-materials** (bkz. `docs/arastirma/2026-12-13-dalga
 
 Elektrik tesisine özgü bir PBR malzeme kütüphanesi ve ışık rengi (renk sıcaklığı) kütüphanesidir. Malzemeler nesnelere, bloklara ve katman desenlerine atanır. Atamalar render sahnesinde (`vcrender/1`, bkz. [renderscene](renderscene.md)) saklanır. Sonraki render birimleri (gerçekçi raster, glTF / Blender paketi) malzemeyi buradan okur.
 
-- Saf mantık: `src/render/materials.js` (renk ve ρ dönüşümü, CCT, EN 12464-1 aralıkları, şema, atama çözümü, glTF / three.js çıktısı). DOM ve three.js kullanmaz.
+- Saf mantık: `src/render/materials.js` (renk ve ρ dönüşümü, CCT, EN 12464-1 aralıkları, şema, atama çözümü, glTF / three.js çıktısı). <!-- geliştirici -->DOM ve three.js kullanmaz.<!-- /geliştirici -->
 - Yerleşik kütüphane: `data/render/materials.json` (35 malzeme, 9 ışık rengi).
 - Arayüz ve kayıt: `src/ext/materials.js` (komut, diyalog, geri alma, katman adı değişimi kancası).
 - Test: `tests/materials.test.js`.
@@ -57,7 +57,7 @@ glTF 2.0 metallic-roughness (ISO/IEC 12113:2022) ve şu eklentiler: `KHR_materia
 }
 ```
 
-Kütüphane dosyasında difüz malzeme `rho` + `hex` ile yazılabilir: `hex` yalnız renk tonunu verir, `baseColor` tonun Y = ρ olacak biçimde ölçeklenmesiyle bulunur. Bir kanal 1'i aşarsa renk aynı Y'yi koruyarak griye doğru doygunluk kaybeder.
+Kütüphane dosyasında difüz malzeme `rho` + `hex` ile yazılabilir: `hex` yalnız renk tonunu verir; renk, Y = ρ olacak biçimde ölçeklenir. Bir kanal 1'i aşarsa renk aynı Y'yi koruyarak griye doğru doygunluk kaybeder.
 
 ### ρ ↔ baseColor
 
@@ -74,7 +74,7 @@ Difüz malzemede (metal 0, geçirgenlik 0) ρ = Y(baseColor). Gidiş-dönüş 1e
 - xy → XYZ → doğrusal sRGB: IEC 61966-2-1 matrisi (D65). Gamut dışı negatif kanallar 0'a kırpılır.
 - Işık rengi en büyük kanal 1 olacak biçimde verilir (`KHR_lights_punctual` `color` 0…1). Dönüşteki `y = Y(color)`; render şiddeti `cd / y` ile düzeltilirse fotometrik şiddet korunur. `applyCctToLight` bunu yapar: `intensity ← intensity · Y(eski renk) / Y(yeni renk)`. `normalize: 'Y'` seçeneği Y = 1 verir.
 - Ters yön (xy → CCT): Planck eğrisine en yakın nokta, mired ekseninde altın oran araması. Duv işaretlidir; |Duv| > 0,05 ise CCT geçersiz sayılır (**doğrulanmalı**).
-- Test: 2700 / 4000 / 6500 K xy ve RGB, Planck tablo değerleriyle 0,01 içinde (gerçekte 1e-3). CIE A kaynağı (2856 K, c2 = 1,435e-2) x = 0,44757, y = 0,40745 ile 5e-4 içinde.
+- <!-- geliştirici -->Test: 2700 / 4000 / 6500 K xy ve RGB, Planck tablo değerleriyle 0,01 içinde (gerçekte 1e-3).<!-- /geliştirici --> CIE A kaynağı (2856 K, c2 = 1,435e-2) x = 0,44757, y = 0,40745 ile 5e-4 içinde.
 - Gerçek lambaların eğriden sapması (Duv) ve renksel geriverim hesaba katılmaz. Yüksek basınçlı sodyum gibi kaynaklar eğriden belirgin sapar; renkleri yaklaşıktır.
 
 ### EN 12464-1 yararlı yansıtma aralıkları
@@ -88,9 +88,11 @@ Difüz malzemede (metal 0, geçirgenlik 0) ρ = Y(baseColor). Gidiş-dönüş 1e
 
 Değerler EN 12464-1:2011 §4.2.2 ile aynıdır. 2021 baskısındaki madde numarası ve çalışma yüzeyi aralığı **doğrulanmalı**. Rolü olan katman kuralı (kural rolü, yoksa malzeme rolü) ve rolü olan proje malzemeleri denetlenir. Uyarı kodları `MAT.RHO.LOW` ve `MAT.RHO.HIGH`'dır. Yerleşik kütüphanede bilinçli tek istisna koyu halıdır (ρ 0,12), uyarı örneği olarak durur.
 
-## Saklama
+## Nerede saklanır
 
-Render sahnesinin `materials` alanı (`.vcad` `docExt.renderscene`). Boş durum yazılmaz.
+Silinen nesnenin ataması kendiliğinden kalkmaz; "Seçimden kaldır" ile kaldırılır.
+
+Atamalar render sahnesiyle `.vcad` dosyasında saklanır. Boş durum yazılmaz.
 
 ```js
 {
@@ -105,11 +107,15 @@ Render sahnesinin `materials` alanı (`.vcad` `docExt.renderscene`). Boş durum 
 }
 ```
 
-Okumada bozuk girdiler atlanır ve hata listesine yazılır (diyalog "Kayıtta düzeltilen sorun sayısı" gösterir). Sınırlar: 2048 proje malzemesi, 20 000 nesne ataması, 20 000 blok ataması, 1024 katman kuralı. Asıl sınır alanın JSON boyutudur: render sahnesi `materials` alanını en çok 200 000 karakter saklar (`src/render/scene.js` `LIMITS.extrasChars`; aşan alan kayıtta boşalırdı). Bu yüzden her değişiklik `fitsScene()` ile denetlenir; sığmayan değişiklik uygulanmaz ve uyarı verilir. 25 karakterlik UID ile gruplu biçimde yaklaşık 7 000 nesne ataması sığar; daha büyük çizimlerde katman / blok kuralı kullanın.
+Okumada bozuk girdiler atlanır ve hata listesine yazılır (diyalog "Kayıtta düzeltilen sorun sayısı" gösterir). Sınırlar: 2048 proje malzemesi, 20 000 nesne ataması, 20 000 blok ataması, 1024 katman kuralı. Asıl sınır alanın JSON boyutudur: render sahnesi `materials` alanını en çok 200 000 karakter saklar (`src/render/scene.js` `LIMITS.extrasChars`; aşan alan kayıtta boşalırdı). Sığmayan değişiklik uygulanmaz ve uyarı verilir. 25 karakterlik UID ile gruplu biçimde yaklaşık 7 000 nesne ataması sığar; daha büyük çizimlerde katman / blok kuralı kullanın.
 
+<!-- geliştirici -->
 Silinen nesnelerin atamaları otomatik budanmaz: UID'ler model ve paftalar boyunca tek kapsamdadır ve model belgesinde görünmeyen (pafta, blok içi) nesnelerin ataması yanlışlıkla silinebilirdi. "Seçimden kaldır" ile elle kaldırılır.
+<!-- /geliştirici -->
 
+<!-- geliştirici -->
 Kütüphane anahtarları malzeme kimliği kurallarına uyar (1–64 karakter); `__proto__`, `constructor`, `prototype` kimlik olarak, `__proto__` nesne / blok anahtarı olarak reddedilir.
+<!-- /geliştirici -->
 
 ## Diğer birimler için arayüz
 
@@ -129,7 +135,7 @@ Doku başvuruları (`maps`) glTF çıktısına yazılmaz; dokuları paketleyen t
 - Kod GPL-3.0-or-later. Yeni bağımlılık yoktur.
 - Yerleşik kütüphanedeki değerler VoltCAD tarafından yazılmış yaklaşık değerlerdir. Metal F0 renkleri gerçek zamanlı PBR literatüründeki yaygın tablolardan alınmıştır (**doğrulanmalı**).
 - **Doku dağıtılmaz.** Doku dosyaları kullanıcıdan gelir. ambientCG ve Poly Haven CC0 dokularının kullanım koşulları **doğrulanmalı** (plan §5).
-- Ticari renk sistemi adları (ör. RAL) kullanılmaz. Kullanıcı kendi renk tablosunu `vcmatlib` JSON olarak içe aktarabilir (K-R3 kararı bekleniyor).
+- Ticari renk sistemi adları (ör. RAL) kullanılmaz. Kullanıcı kendi renk tablosunu `vcmatlib` JSON olarak içe aktarabilir<!-- geliştirici --> (K-R3 kararı bekleniyor)<!-- /geliştirici -->.
 - Ağ erişimi yoktur. İçe ve dışa aktarma yalnız yerel dosyadır. Doku girdisi yalnız dosya adıdır; yol ya da adres reddedilir.
 
 ## Sınırlar

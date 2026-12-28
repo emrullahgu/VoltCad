@@ -29,11 +29,11 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S6 ve S17, §5.2 satır 2c-9.
 **Hesap** menüsünde "Kayıp raporu, trafo/jeneratör seçimi, TOC…" öğesi ve Hesap sekmesinde "Kayıplar, trafo/jeneratör seçimi, TOC" hesap türü vardır.
 "Elektrik hesap raporuna ekle" işaretlenirse rapora (3A. Ek hesaplar) bölüm eklenir.
 
-## Saklama
+## Nerede saklanır
 
 Durum proje eklenti verisinde (`project.ext.losses`) tutulur; `.vcad` ve tarayıcı proje kaydıyla saklanır. DXF'e yazılmaz
 (çizim nesnesi üretmez). Trafo anma verisi (Sr, uk, Pk) mevcut kaynak tanımından (`project.source`) okunur; P0 kaynak
-tanımında olmadığı için kayıp durumunda (`P0`, kW) girilir. Kısa devre birimi (2c-6) kaynağa P0 alanı eklediğinde
+tanımında olmadığı için kayıp durumunda (`P0`, kW) girilir. Kısa devre birimi<!-- geliştirici --> (2c-6)<!-- /geliştirici --> kaynağa P0 alanı eklediğinde
 `source.P0` otomatik kullanılır (kayıp durumundaki değer önceliklidir).
 
 ## Model ve bağıntılar
@@ -85,7 +85,8 @@ değerler (kabul). Değerler pano ısıl hesabıyla aynı tablodan gelir.
 
 Sgerek = Syük·kd·(1 + yedek). Birim anma gücü Sr ≥ Sgerek / (n′·βmax); n′ = n (paralel eşit trafolar) ya da yedekli
 seçimde n − 1. Sr, tercih edilen anma güçleri dizisinden (50…3150 kVA, R10) seçilir. "En düşük TOC" ölçütünde, gereken
-birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li olan seçilir.
+birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li olan seçilir. Yedekli seçimde n < 2 ya da n tam sayı değilse güç önerilmez;
+pencere ve rapor nedenini yazar.
 
 ### PEI ve verim kademeleri
 
@@ -102,21 +103,27 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
 - Bugünkü değer çarpanı PVF = ((1 + i)^n − 1)/(i·(1 + i)^n) (i = 0'da n).
 - A = ce·Tenerji·PVF (para/kW boşta kayıp), B = ce·T·LLF·β²·PVF (para/kW yük kaybı); ce enerji birim fiyatı, β tepe yük/Sr.
 - **TOC = fiyat + A·P0 + B·Pk** (IEC TS 60076-20'deki kayıp kapitalizasyonu yaklaşımı). Her alternatif kendi Sr'si ile
-  yükten β alır (ya da elle β). %100 üzeri yüklenen alternatif sıralamaya girmez.
+  yükten β alır (ya da elle β). %100 üzeri yüklenen ya da P0, Pk, fiyat alanlarından biri boş olan alternatif
+  sıralamaya girmez (elde bulunan trafo için fiyata 0 yazın).
 
 ### Jeneratör (temel)
+
+"Panolardan doldur" gücü girilmemiş devreyi 0 kW saymaz. Yedek devre dışında gücü boş, 0 ya da çizimden eksik okunmuş bir devre varsa pano toplamının yanında
+"⚠ eksik" yazar, devrelerin adı listelenir ve jeneratör gücü **kontrol edilemedi** olur. Güçleri PANO cetvelinde girip listeyi yenileyin ya da toplam kW değerini elle yazın.
+Aynı durumda panolardan alınan trafo yükü de kontrol edilemez; kayıp ve TOC değerleri yalnız alt sınır olarak bildirilir.
 
 "Panolardan doldur" listeyi bir kez yazar. Pano yükleri sonradan değişirse pencere ve rapor sonucun eski yüke ait olduğunu yazar.
 
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
 - Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
-  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
+  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, oto-trafo 0,65², yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
 - Geçici gerilim çökmesi basitleştirilmiş eşdeğer devreyle d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen; izin verilen d için
   Sgen ≥ Skalkış·x′d·(1 − d)/d. İzin verilen çökme proje şartnamesinden seçilir (ISO 8528-5 geçici başarım sınıfları);
   x′d üretici verisidir (0,25 kabul).
-- Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul).
+- Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul). Toplam her motor için
+  ayrı hesaplanır, en büyüğü alınır; bu motor en büyük kalkış basamağını veren motordan farklıysa adı yazılır.
 - Sgen = üç ölçütün en büyüğünü karşılayan ilk liste değeri; belirleyici ölçüt raporlanır.
-- "Panolardan doldur" devrenin kalkış yöntemini de alır. Alınan yük sonradan panoda değişirse pencere ve rapor bunu yazar; liste kendiliğinden değişmez.
+- "Panolardan doldur" devrenin kalkış yöntemini ve MOTORKALKIS'ta girilen a / k değerini de alır; diğer yüklerin cos φ'si ΣkW / ΣkVA'dır. Alınan yük sonradan panoda değişirse pencere ve rapor bunu yazar; liste kendiliğinden değişmez.
 
 ## Yük akışından akım
 
@@ -133,7 +140,7 @@ registerLossLoadSource(({ list, res, source }) => ({
 }));
 ```
 
-`currentOf` `null` dönerse o eleman için Ib yedeği kullanılır. Kayıp raporu kaynağın etiketini yazar.
+Yük akışında akımı bulunamayan eleman için Ib kullanılır. Kayıp raporu kaynağın etiketini yazar.
 
 ## Varsayımlar ve sınırlar
 

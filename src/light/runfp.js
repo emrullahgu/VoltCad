@@ -53,24 +53,28 @@ export function runFingerprint(src, ctx) {
   return [full ? sig(sel) : '', near ? sig(near, ring) : '', ring ? hashStr(ring.join()) : '', src.rm ? hashStr(ctx.rooms().map((r) => `${r.id}:${roomFingerprint(r)}`).sort().join(';')) : ''].join('.');
 }
 
-/** Koşu + stale (bayatlık nedeni) ya da unverified (parmak izi taşımayan eski kayıt). tr: tOut (rapor) ya da t (pencere) */
+/** Koşu + stale (bayatlık nedeni) ya da unverified (parmak izi taşımayan eski kayıt). tr: tOut (rapor) ya da t (pencere). run.areaOnly: yalnız alan denetlenir */
 export function checkRun(run, ctx, tr = tOut) {
   if (!run?.fp || !Array.isArray(run.src?.u)) return { ...run, unverified: true };
   let now;
   try { now = runFingerprint(run.src, ctx()).split('.'); } catch { now = []; }
   const old = String(run.fp).split('.'), S = run.src;
   const why = [
-    (!now[0] || now[0] !== old[0] || now[1] !== old[1]) && (now[2] === old[2] || now[0] !== old[0]) && tr('armatürler değişti'),
+    !run.areaOnly && (!now[0] || now[0] !== old[0] || now[1] !== old[1]) && (now[2] === old[2] || now[0] !== old[0]) && tr('armatürler değişti'),
     (S.r || S.g) && now[2] !== old[2] && tr('hesap alanı değişti'),
     S.rm && now[3] !== old[3] && tr('oda değişti'),
   ].filter(Boolean);
   return why.length ? { ...run, stale: why.join(', ') } : { ...run };
 }
 
-/** Elektrik raporu notları: bayat ve denetlenemeyen koşular */
+/** Hesaba katılamayan armatürü olan koşu: sonuç eksik ışıkla bulunmuştur, sağlanan sınır kanıt sayılmaz (pencere uyarısının rapordaki karşılığı) */
+export const skippedNote = (list) => tOut('Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), "uygun" kararı verilmez: {list}', { list: list.join('; ') });
+/** Elektrik raporu notları: bayat, eksik armatürlü ve denetlenemeyen koşular */
 export function runNotes(D, runs) {
   const list = (l) => l.map((r) => `${r.name || '—'}${r.stale ? ` (${r.stale})` : ''}`).join('; ');
   const bayat = runs.filter((r) => r.stale), eski = runs.filter((r) => r.unverified);
   if (bayat.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: list(bayat) }), 9, { bold: true });
-  if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}', { list: list(eski) }), 9, { bold: true });
+  const eksik = runs.filter((r) => r.skipped > 0);
+  if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
+  if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — yeniden hesaplayın: {list}', { list: list(eski) }), 9, { bold: true });
 }

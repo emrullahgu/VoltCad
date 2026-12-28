@@ -14,11 +14,12 @@ Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komu
 - Mesafe ve açı istemlerinde (yarıçap, dönme açısı…) `a,b` ondalık ayırıcısı virgül olan dillerde (Türkçe) sayıdır, ötekilerde AutoCAD'deki gibi noktadır. Türkçede `0,0`, `30.5,40` ve `10,-5` her zaman noktadır; kesin nokta için `#30,40` ya da `@dx,dy` yazın. Virgüllü sayı ilk kez okunduğunda komut satırı bunu bildirir.
 - PLINE iki noktadan sonra **Kapat** sunar. BREAK'te ikinci nokta dairenin üstüne tıklanınca Merkez yakalaması yok sayılır, imlecin yeri alınır.
 - ZOOM ölçeği kesirli yazılabilir: `1/50XP`, `1/2X`. Betikte ve LISP `command` içinde de bütün seçenekler geçerlidir.
+- `ALANIC` (`AN`) kapalı bir alanın içine tıklanınca alanını ve çevresini yazar; köşe köşe ölçmek için `AREA` kullanılır.
 - Çok adımlı komutlarda `U` (Geri al) komuttan çıkmadan son adımı geri alır.
 
 ## Komut tablosu
 
-Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi var. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
+Durum: **tam** — istem sırası ve seçenekler karşılandı. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
 
 İstemler AutoCAD'in İngilizce metniyle verilmiştir. `→` sonraki istem demektir.
 
@@ -127,10 +128,12 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
 - **FILLET, CHAMFER, LENGTHEN, JOIN, BLEND, EXPLODE.** Kurallar ve sınırlamalar: [duzenleme-secenekleri.md](duzenleme-secenekleri.md).
-- **MIRROR.** MIRRTEXT 0 ve 1 desteklenir: [duzenleme-secenekleri.md](duzenleme-secenekleri.md) ("Aynada yazı").
+- **MIRROR.** MIRRTEXT 0 (varsayılan: yazı okunur kalır) ve 1 (yazı da aynalanır) desteklenir: [text-editor.md](text-editor.md) ("Ters ve baş aşağı TEXT").
 
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve **Değiştir → Dizi** menüsündedir.
-- **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
+- **DIVIDE, MEASURE.** Noktalar yay, elips ve spline'ın tam üstündedir; aralık gerçek eğri uzunluğudur. MEASURE açık nesnede seçime yakın uçtan başlar.
+- **Kilitli katman.** Nesneyi yalnız okuyan tekil seçimler (DIVIDE, MEASURE, CIRCLE teğeti, AREA, MEASUREGEOM, LENGTHEN ölçümü, MATCHPROP kaynağı, dizi yolu) kilitli katmanda da çalışır; seçim kümeleri kilitli nesneyi almaz.
+- **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (değen yaylar tam kapladıkları yay olur; aradaki boşluk ilk yaydan saat yönünün tersine dolar) (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
 - **ALIGN.** Üçüncü nokta çifti yalnız 3B'de anlamlıdır; istem sorulur, nokta kabul edilmez.
 - **Seçim istemi.** Select objects isteminin seçenekleri (W, C, F, WP, CP, ALL, P, L, R, A, U) için bkz. [secim.md](secim.md).

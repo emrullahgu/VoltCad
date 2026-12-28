@@ -144,7 +144,7 @@
   "cetvel": "zestawienie",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: zestawienie niezgodne z rysunkiem ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: wiersz zestawienia bez odpowiednika na rysunku ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "Obliczenia są zgodne (kontrola rozdzielnic i sieci)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "Zgodność obliczeń (kontrola rozdzielnic i sieci)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "Usuń problemy z listy MESAJLAR / KURALDENETIM; przekrój, zabezpieczenie i spadek napięcia poprawia się w zestawieniu obwodów rozdzielnicy",
   "Kural çalıştırılamadı ({rule}): {msg}": "Nie można uruchomić reguły ({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "Ręcznie wprowadzone wartości obliczeniowe są zweryfikowane",

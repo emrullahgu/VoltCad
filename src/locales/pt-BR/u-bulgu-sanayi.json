@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 do cálculo de curto-circuito da rede, KISADEVRE)",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: a etiqueta de arco no desenho indica {was} cal/cm²; a barra não tem agora um resultado válido — a etiqueta não pôde ser verificada",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}: a etiqueta de arco no desenho indica {was} cal/cm²; a barra não tem agora um resultado válido — a etiqueta não pôde ser verificada",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: a etiqueta de arco no desenho está desatualizada — indica {was} cal/cm², o resultado atual é {now} cal/cm². Exclua a etiqueta e posicione-a novamente com ARKETIKET",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: atuação em {v2} < 0,1 s — sem dados de energia passante (I²t); o valor Icw²·tcw = {icw} A²s do barramento blindado deve ser verificado com dados do fabricante",
   "ağ {ik} kA": "rede {ik} kA",

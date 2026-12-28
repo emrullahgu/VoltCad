@@ -114,7 +114,7 @@ test('kapanış: her kaydedilmemiş çizim sorulur; Vazgeç hepsini bırakır, K
   assert.equal(await w.tabs.confirmQuit(), false);
   assert.equal(w.dialogs.length, 2); assert.equal(A.doc.dirty, false); assert.equal(B.doc.dirty, true); assert.equal(w.tabs.active, B);
   await w.tabs.switchTo(A); w.edit(); await w.tabs.writeRec(A); assert.ok(w.idb.m.has(recKey(w.tabs.sid, A.id)));
-  w.answers.push('Kaydetme', 'Kaydet');
+  w.answers.push('Hayır, kaydetme', 'Kaydet');
   assert.equal(await w.tabs.confirmQuit(), true);
   assert.equal(w.tabs.anyDirty(), false, 'kaydetme denen çizim yeniden sorulmaz'); assert.equal(A.doc.dirty, true, 'ama içeriği durur');
   assert.equal(w.idb.m.has(recKey(w.tabs.sid, A.id)), false); assert.equal(w.tabs.tabs.length, 2);

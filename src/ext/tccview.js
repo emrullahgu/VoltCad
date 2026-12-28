@@ -2,9 +2,11 @@
 // Ik çizgileri), seçicilik değerlendirmesi + ayar önerileri, tablo içe aktarma (seçicilik CSV, eğri CSV, sigorta kapı
 // tablosu, açık JSON), SVG / PDF dışa aktarma, çizime yerleştirme, Hesap sekmesi ve elektrik hesap raporu bölümü.
 // Hesap çekirdeği: src/tcc/*.js (DOM'suz, tests/tcc*.test.js). Ayrıntı: docs/features/tcc.md
+import { boxMax } from '../ui/numinput.js';
+import { typedPoint } from '../cmdline/coord.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
-  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, tripModel, stepsOf, applySetting, normalizeTccDevice, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
+  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, followName, tripModel, stepsOf, applySetting, normalizeTccDevice, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
 } from '../tcc/devices.js';
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
@@ -15,10 +17,12 @@ import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } fro
 import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainSelDevice } from '../panel.js';
 import { rowSelDevice, rowDeviceText } from '../selectivity.js';
+import { CLASS3, ICN3 } from '../tcc/gg.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
-import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang, numLocale } from '../i18n.js';
+import { alanDenetimi, geriAl } from '../karar.js';
 import { recordText } from '../catalog.js';
 import { tData } from '../i18n-data.js';
 
@@ -48,16 +52,18 @@ const statusOut = (s) => (STATUS[s] ? tOut(STATUS[s][0]) : '');
 const LEVEL_STYLE = { tam: OKS, kısmi: WARNS, yok: BADS, bilinmiyor: 'opacity:.7' };
 /** Seçicilik düzeyi veri anahtarı (tam / kısmi / kısmi? / yok / bilinmiyor) → görüntü metni; anahtarın kendisi çevrilmez */
 const LEVEL_LABEL = { tam: N_('tam'), kısmi: N_('kısmi'), 'kısmi?': N_('kısmi?'), yok: N_('yok'), bilinmiyor: N_('bilinmiyor') };
+const SOURCE_LABEL = { standard: N_('standart'), parametric: N_('parametrik'), catalog: N_('katalog'), user: N_('kullanıcı'), digitised: N_('sayısallaştırılmış') };
 const levelText = (l) => (LEVEL_LABEL[l] ? t(LEVEL_LABEL[l]) : l ?? '');
 const levelTextOut = (l) => (LEVEL_LABEL[l] ? tOut(LEVEL_LABEL[l]) : l ?? '');
 
-// arayüzde t(NOTE), PDF / raporda tOut(NOTE)
+// arayüzde `${t(NOTE)} ${t(NOTE_GG)}`, PDF / raporda `${tOut(NOTE)} ${tOut(NOTE_GG)}`
 export const NOTE = N_('Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, kapı değerleri kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.');
+const NOTE_GG = N_('Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.');
 
 // ---------------------------------------------------------------- küçük form yardımcıları
 function inputs(onChange) {
   const { h } = getHost();
-  const num = (obj, k, a = {}) => h('input', { type: 'number', step: 'any', value: obj[k] === '' || obj[k] == null ? '' : String(obj[k]), 'data-k': k, ...a,
+  const num = (obj, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: obj[k] === '' || obj[k] == null ? '' : String(obj[k]), 'data-k': k, ...a,
     onchange: (e) => { obj[k] = e.target.value === '' ? '' : +e.target.value; onChange(true); } });
   const txt = (obj, k, a = {}) => h('input', { value: obj[k] ?? '', 'data-k': k, ...a, onchange: (e) => { obj[k] = e.target.value; onChange(true); } });
   const sel = (obj, k, opts, a = {}) => h('select', { 'data-k': k, ...a, onchange: (e) => { const v = e.target.value; obj[k] = v !== '' && !isNaN(+v) && typeof opts[0][0] === 'number' ? +v : v; onChange(true); } },
@@ -118,13 +124,28 @@ function deviceCard(st, d, i, onChange) {
     g.append(...settingRow(d, 'Ii', onChange, { offable: true }), ...settingRow(d, 'Ig', onChange, { offable: true }), ...settingRow(d, 'tg', onChange));
     g.append(h('label', {}, ''), h('label', { class: 'chk', style: 'margin:0' }, h('input', { type: 'checkbox', checked: d.device.settings.i2tG, disabled: dis, onchange: (e) => { applySetting(d, 'i2tG', e.target.checked); onChange(true); } }), SETTING_LABEL.i2tG));
   }
-  if (m === 'FUSE') g.append(h('label', {}, t('Sınıf')), I.sel(d.device, 'fuseClass', [['gG', t('gG (tam aralık)')], ['aM', t('aM (yalnız kısa devre)')]], { disabled: dis }));
+  if (m === 'FUSE') g.append(h('label', {}, t('Sınıf')), I.sel(d.device, 'fuseClass', [['gG', t('gG (tam aralık)')], ['aM', t('aM (yalnız kısa devre)')]], { disabled: dis }), h('label', { title: t('Eğri girilmemişse standart sınır değerleri kullanılır; 16 A altı ve NH I²t sınırları yalnız NH gövde içindir') }, t('Gövde')), I.sel(d.device, 'fuseSys', [['', t('belirtilmedi')], ['NH', 'NH (IEC 60269-2)'], ['D', 'D / D0 (IEC 60269-3)']], { disabled: dis }));
+  if (m === 'MCB-60898' && d.device.In <= 63 && CLASS3[d.device.curve]) g.append(h('label', { title: t('Şalterin üzerindeki kare içinde 3 işareti: EN 60898-1 Ek ZA sınırı, üstteki sigortayla I²t karşılaştırmasında kullanılır') }, t('Enerji sınıfı 3, Icn [A]')), I.sel(d.device, 'icn3', [[0, t('belirtilmedi')], ...ICN3.map((x) => [x, String(x)])], { disabled: dis }));
   const body = h('div', {}, g);
   if (m === 'FUSE' || m === 'POINTS' || d.curves.min.length || d.curves.max.length) body.append(pointsEditor(d, onChange));
+  body.append(energyEditor(d, onChange));
   const M = tripModel(d);
-  const msgs = [...M.errors.map((e) => [e, BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [t('Temel: {basis}', { basis: M.basis }), 'opacity:.75']];
+  const msgs = [...M.errors.map((e) => [e, M.std ? WARNS : BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [t('Temel: {basis}', { basis: M.basis }), 'opacity:.75']];
   body.append(h('div', { style: 'font-size:11px;margin-top:3px;line-height:1.45' }, ...msgs.map(([tt, s]) => h('div', { style: s }, tt))));
   return h('div', { class: 'tcc-dev', 'data-dev': d.id, style: `border:1px solid var(--border,#d0d7de);border-left:4px solid ${c.hex};border-radius:6px;padding:6px;margin-top:6px` }, head, body);
+}
+
+/** Üreticinin geçirilen enerji / tepe akımı verisi: seçiciliğin kısa devre bölgesi (src/tcc/gg.js) */
+function energyEditor(d, onChange) {
+  const H = getHost(), { h } = H, I = inputs(onChange), L = d.letThrough, fuse = d.parametric.model === 'FUSE';
+  const ta = (k) => h('textarea', { rows: 2, 'data-lt': k, placeholder: '6000; 25000', disabled: d.locked, style: 'width:100%;font-family:monospace;font-size:11px',
+    onchange: (e) => { const r = parsePointText(e.target.value); if (r.errors.length) H.toast(tn('{n} satır atlandı — {v}', r.errors.length, { v: r.errors[0] }), true); L[k] = r.pts; onChange(true); } }, L[k].map((p) => p.join('; ')).join('\n'));
+  const cell = (label, k) => h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, label), ta(k));
+  return h('details', { open: L.i2t.length + L.i2tPre.length + L.ipeak.length > 0, style: 'margin-top:4px' }, h('summary', { style: 'font-size:11.5px;cursor:pointer' }, t('Geçirilen I²t ve tepe akımı (üretici verisi)')),
+    h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
+      cell(t('en çok geçirilen I²t — Ik [A]; I²t [A²s]'), 'i2t'),
+      ...(fuse ? [cell(t('en az erime öncesi I²t — Ik [A]; I²t [A²s]'), 'i2tPre'), cell(t('geçirilen tepe akımı — Ik [A]; tepe [A]'), 'ipeak')] : []),
+      h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('I²t değerinin gerilimi [V]')), I.num(L, 'U', { min: '0', disabled: d.locked }))));
 }
 
 /** Nokta tablosu düzenleyicisi (min / max) + CSV içe aktarma */
@@ -155,7 +176,7 @@ function pointsEditor(d, onChange) {
     h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en erken / erime öncesi (min)')), ta('min', t('boş: en geç eğriden türetilir'))),
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en geç / toplam kesme (max)')), ta('max', t('ör. 160; 7200')))),
-    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${d.source.type}${d.source.ref ? ' — ' + tData(d.source.ref) : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
+    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${SOURCE_LABEL[d.source.type] ? t(SOURCE_LABEL[d.source.type]) : d.source.type}${d.source.ref ? ' — ' + tData(d.source.ref) : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
 }
 
 // ---------------------------------------------------------------- kaplama kartı
@@ -237,7 +258,7 @@ function panelDevice(ref, list, map) {
   const c = splitCircuitKey(key, new Set(list.map((p) => p.name))), r = c && map.get(c.pano)?.rows?.find((x) => !x.virtual && x.InUsed && String(x.no) === c.devre);
   return r ? { dev: tccFromLegacy(rowSelDevice(r)), name: `${c.pano} / ${r.no} ${rowDeviceText(r)}` } : null;
 }
-const tripKey = (d) => JSON.stringify([d.parametric, d.device.In, d.parametric.model === 'MCB-60898' ? d.device.curve : '', d.parametric.model === 'FUSE' ? d.device.fuseClass : '', d.device.settings, d.curves]);
+const tripKey = (d) => JSON.stringify([d.parametric, d.device.In, d.parametric.model === 'MCB-60898' ? d.device.curve : '', d.parametric.model === 'FUSE' ? d.device.fuseClass : '', d.device.settings, d.curves, d.device.fuseSys || '', +d.device.icn3 || 0, d.letThrough]);
 /**
  * Panodan kopyalanıp burada (ya da sonradan panoda) değiştirilen cihazlar: kopya panoya yazılmaz, fark sessiz kalmaz.
  * @returns {{dev: object, now: {dev: object, name: string}|null, text: string}[]} T: t ya da tOut
@@ -314,7 +335,7 @@ function resultsView(st, R, onChange) {
   if (R.pairs.length) {
     const rows = R.pairs.map((p) => h('tr', { 'data-pair': `${p.up.id}>${p.down.id}` },
       h('td', { style: 'white-space:normal;font-weight:600' }, `${p.up.name} → ${p.down.name}${p.auto ? '' : t(' (seçilmiş)')}`),
-      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, levelText(p.res.level).toUpperCase()), farkli.has(p.up.id) || farkli.has(p.down.id) ? h('div', { 'data-fark': 'pano', style: `${WARNS};font-size:10.5px;white-space:normal` }, t('panodaki ayardan farklı')) : null),
+      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, levelText(p.res.level).toLocaleUpperCase(numLocale())), farkli.has(p.up.id) || farkli.has(p.down.id) ? h('div', { 'data-fark': 'pano', style: `${WARNS};font-size:10.5px;white-space:normal` }, t('panodaki ayardan farklı')) : null),
       h('td', { class: 'n' }, fA(p.res.Is)),
       h('td', { style: 'white-space:normal;font-size:11.5px' }, p.text, ...[...p.res.notes, ...p.res.warnings].map((n) => h('div', { class: 'muted', style: 'font-size:10.5px' }, n)),
         p.res.ground ? h('div', { style: 'font-size:10.5px' }, `G: ${levelText(p.res.ground.level)}${p.res.ground.Is ? `, Is ${fA(p.res.ground.Is)}` : ''}`) : null),
@@ -392,7 +413,7 @@ function editorView(st) {
   const H = getHost(), { h } = H;
   const left = h('div', { class: 'tcc-left', style: 'max-height:70vh;overflow:auto;padding-right:6px' });
   const right = h('div', { class: 'tcc-right', style: 'max-height:70vh;overflow:auto' });
-  const onChange = (rebuild) => { persist(); if (rebuild) build(); else refreshRight(); };
+  const onChange = (rebuild) => { if (rebuild) st.devices.forEach(followName); persist(); if (rebuild) build(); else refreshRight(); };
   const refreshRight = () => {
     const R = runStudy(st);
     right.replaceChildren(chartView(st, () => { persist(); build(); }), h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Tutamakları (○) sürükleyin: yatay alma akımı, düşey süre; adımlara oturur (Shift: serbest). Kilitli cihazlarda tutamak yoktur.')),
@@ -402,12 +423,14 @@ function editorView(st) {
     const I = inputs(onChange);
     const g = grid('150px 1fr');
     const ik = st.Ik;
-    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', onchange: (e) => { ik[k] = e.target.value === '' ? '' : +e.target.value * 1000; ik.from = 'elle'; onChange(true); } });
+    // boş / eksi Δt sıfır sayılıp seçiciliği kolaylaştırmaz
+    const sinirli = (k, ust, acik = false) => h('input', { type: 'number', step: 'any', min: '0', 'data-k': k, value: String(st[k] ?? ''), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, ust, { acik }]]).length) { geriAl(e.target, st[k], H.toast, k); return; } st[k] = +e.target.value; onChange(true); } });
+    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, 1000, { acik: true, bos: true }]]).length) { geriAl(e.target, ik[k] > 0 ? ik[k] / 1000 : '', H.toast, `Ik ${k}`); return; } ik[k] = e.target.value === '' ? '' : +e.target.value * 1000; ik.from = 'elle'; onChange(true); } });
     g.append(h('label', {}, t('Başlık')), I.txt(st, 'title', { placeholder: t('grafik başlığı') }),
-      h('label', {}, t('Gerilim Un [V]')), I.num(st, 'Un', { min: '0' }),
+      h('label', {}, t('Gerilim Un [V]')), sinirli('Un', 1e6, true),
       h('label', { title: t('Alt cihaz konumundaki en büyük kısa devre akımı (I"k3)') }, t('Ik maks [kA]')), ikIn('max'),
       h('label', { title: t('En küçük arıza akımı (I"k1min, faz-PE)') }, t('Ik min [kA]')), ikIn('min'),
-      h('label', { title: t('Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)') }, t('Ek pay Δt [s]')), I.num(st, 'dt', { min: '0', step: '0.01' }));
+      h('label', { title: t('Eğriler arası ek zaman payı (bantlar toleransları zaten içerir)') }, t('Ek pay Δt [s]')), sinirli('dt', 60));
     const add = (model, label) => small(label, () => { st.devices.push(newTccDevice(model)); onChange(true); }, { 'data-add': model });
     const impJson = async () => {
       const f = await readText('.json');
@@ -477,7 +500,8 @@ export async function exportPdf(st = tccState()) {
   const H = getHost();
   try {
     const R = runStudy(st, { suggest: false });
-    const notes = [...panelDrift(st, tOut).map((q) => q.text), ...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: tOut(NOTE) })];
+    const eski = ikDriftText(st, tOut), ik = `${tOut('Ik maks / Ik min')}: ${fA(R.Ikmax, true)} / ${fA(R.Ikmin, true)}${st.Ik.from === 'pano' ? tOut(' (pano {panel})', { panel: st.Ik.panel }) : ''}`;
+    const notes = [ik, ...(eski ? [eski] : []), ...panelDrift(st, tOut).map((q) => q.text), ...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: `${tOut(NOTE)} ${tOut(NOTE_GG)}` })];
     const bytes = await tccPdf(R.chart, { title: st.title || tOut('Zaman–akım (TCC) çalışması'), table: pairTable(R), notes });
     return H.saveBlob(`TCC_${clean(st.title)}.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } catch (err) { H.toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
@@ -512,7 +536,7 @@ function openWindow() {
     const rep = h('input', { type: 'checkbox', checked: !!st.report, 'data-k': 'report', onchange: (e) => { st.report = e.target.checked; persist(); } });
     f.append(h('h2', {}, t('Zaman–akım eğrileri (TCC) ve seçicilik')),
       holder,
-      h('p', { class: 'note', style: 'max-height:8vh;overflow:auto' }, t(NOTE)),
+      h('p', { class: 'note', style: 'max-height:8vh;overflow:auto' }, `${t(NOTE)} ${t(NOTE_GG)}`),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', 'data-act': 'example', onclick: ex }, t('Kurgusal örnek')),
         h('button', { class: 'btn', type: 'button', 'data-act': 'svg', onclick: () => exportSvg(st) }, t('SVG kaydet')),
@@ -544,7 +568,7 @@ registerTool('tccplace', (ed) => {
     W: ed.tol(520),
     size() { return [tt.W, tt.W * 2 / 3]; },
     setP() { ed.setPrompt(t('TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { v: fmtNum(tt.W, 2) })); },
-    onValue(s) { const v = parseNum(s); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
+    onValue(s) { const v = typedPoint(s) ? NaN : parseNum(s); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
     onPoint(p) {
       const R = runStudy(tccState(), { suggest: false });
       const [Wd, Hd] = tt.size();
@@ -583,7 +607,7 @@ function renderCalc() {
     h('button', { class: 'btn small', type: 'button', onclick: () => exportSvg(st), disabled: !st.devices.length }, 'SVG'),
     h('button', { class: 'btn small', type: 'button', onclick: () => exportPdf(st), disabled: !st.devices.length }, 'PDF'),
     h('button', { class: 'btn small', type: 'button', onclick: startPlace, disabled: !st.devices.length }, t('Çizime yerleştir'))),
-  h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle')), ...body, h('p', { class: 'note' }, t(NOTE)));
+  h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle')), ...body, h('p', { class: 'note' }, `${t(NOTE)} ${t(NOTE_GG)}`));
   return box;
 }
 registerCalc({ key: 'tcc', label: t('Zaman–akım eğrileri ve seçicilik (TCC)'), render: renderCalc });
@@ -611,7 +635,7 @@ registerReportSection((D, ctx = {}) => {
     D.para(`${c.name}: ${statusOut(it.status)} — ${it.text}`, 8, { color: it.status === 'ok' ? OKC : it.status === 'bad' ? BADC : WARNC, gap: 0.4 });
     if (it.status === 'bad') ctx.issues?.push(`TCC: ${c.name} — ${it.text}`);
   }
-  D.para(tOut('Kabuller ve sınırlamalar: {text}', { text: tOut(NOTE) }), 7.6, { color: '0.3 0.3 0.35' });
+  D.para(tOut('Kabuller ve sınırlamalar: {text}', { text: `${tOut(NOTE)} ${tOut(NOTE_GG)}` }), 7.6, { color: '0.3 0.3 0.35' });
 });
 
 export { openWindow, renderCalc };

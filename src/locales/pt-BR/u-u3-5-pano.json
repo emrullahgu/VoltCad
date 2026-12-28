@@ -1,7 +1,7 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Não foi possível gravar na área de transferência do sistema; os objetos só podem ser colados nesta janela",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Não foi possível gravar na área de transferência do sistema; os objetos só podem ser colados nesta janela",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "A seleção é grande demais: só pode ser colada nesta janela",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "one": "{n} objeto copiado para a área de transferência",
     "many": "{n} objetos copiados para a área de transferência",
     "other": "{n} objetos copiados para a área de transferência"
@@ -11,7 +11,7 @@
     "many": "Recortar: {n} objetos",
     "other": "Recortar: {n} objetos"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "one": "{n} objeto recortado para a área de transferência",
     "many": "{n} objetos recortados para a área de transferência",
     "other": "{n} objetos recortados para a área de transferência"
@@ -24,7 +24,7 @@
   "BLOK OLARAK YAPIŞTIR": "COLAR COMO BLOCO",
   "ASIL KOORDİNATLARA YAPIŞTIR": "COLAR NAS COORDENADAS ORIGINAIS",
   "Metin yapıştır": "Colar texto",
-  "Pano metni yazı olarak eklendi": "Texto da área de transferência adicionado como texto",
+  "Kopyalanan metin yazı olarak eklendi": "Texto da área de transferência adicionado como texto",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "one": "{n} objeto colado como bloco \"{name}\"",
     "many": "{n} objetos colados como bloco \"{name}\"",
@@ -35,9 +35,9 @@
     "many": "{n} objetos colados",
     "other": "{n} objetos colados"
   },
-  "Panoda VoltCAD nesnesi yok": "Não há objetos do VoltCAD na área de transferência",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "Não há objetos do VoltCAD na área de transferência. Primeiro selecione objetos e copie com Ctrl+C.",
   "Ekleme noktasını belirtin": "Especifique o ponto de inserção",
-  "Pano okunuyor…": "Lendo a área de transferência…",
+  "Kopyalama belleği okunuyor…": "Lendo a área de transferência…",
   "Yapıştırılamadı: {msg}": "Não foi possível colar: {msg}",
   "Sürükleyerek taşı": "Mover arrastando",
   "{n} nesne taşındı": {

@@ -6,7 +6,7 @@
 import { PdfDoc } from './pdfdoc.js';
 import { STATUS_TEXT, UNASSIGNED, COST_NOTES } from './boqcost.js';
 import { unitLabelOut } from './prices.js';
-import { writeXlsxF, ST, sheetRef } from './progress/xlsxf.js';
+import { writeXlsxF, ST, sheetRef, A1 } from './progress/xlsxf.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 import { pctOut, srcOut, itemOut, dateOut } from './i18nout.js';
 
@@ -33,7 +33,7 @@ const metaRows = (cost, st) => {
 
 function costTables(D, cost) {
   const cur = cost.currency, m = (v) => money(v, cur);
-  const rows = cost.lines.filter(priced).map((L) => [itemOut(L), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? pctOut(num(L.wastePct, 0, 2)) : '', L.unitPrice == null ? '' : `${money(L.unitPrice, L.currency, 4)} / ${unitLabelOut(L.priceUnit || L.unit)}`, m(L.amount)]);
+  const rows = cost.lines.filter(priced).map((L) => [itemOut(L), `${num(L.qty, 0, 6)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? pctOut(num(L.wastePct, 0, 2)) : '', L.unitPrice == null ? '' : `${money(L.unitPrice, L.currency, 4)} / ${unitLabelOut(L.priceUnit || L.unit)}`, m(L.amount)]);
   D.table([{ t: tOut('Kalem'), w: 42 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Poz No'), w: 14 }, { t: tOut('Fire'), w: 7, align: 'right' }, { t: tOut('Birim fiyat'), w: 15, align: 'right' }, { t: tOut('Tutar'), w: 18, align: 'right' }], rows, { pt: 7.2 });
   D.table([{ t: tOut('Kategori'), w: 40 }, { t: tOut('Tutar'), w: 20, align: 'right' }, { t: tOut('İşçilik'), w: 20, align: 'right' }, { t: tOut('Fire payı'), w: 20, align: 'right' }],
     cost.byCat.map((c) => [srcOut(c.cat), m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });
@@ -49,9 +49,13 @@ function checkTable(D, cost) {
 const noteList = (cost) => [...(cost.notes || []), ...COST_NOTES.map((n) => tOut(n))];
 const notes = (D, cost) => { for (const n of noteList(cost)) D.para(n, 7.8, { color: '0.3 0.3 0.35', gap: 0.4 }); };
 
+/** Pencerede görünen metraj uyarıları (alınamayan kural, tanımsız pano…) */
+const issueParas = (D, cost) => { for (const s of cost.issues || []) D.para(tOut('Uyarı: {v}', { v: s }), 9, { bold: true, color: '0.78 0.1 0.1', gap: 0.6 }); };
+
 /** Elektrik hesap raporu bölümü */
 export function costSection(D, cost, st) {
   D.heading(tOut('Keşif ve maliyet özeti'), 2);
+  issueParas(D, cost);
   if (!cost.counts.mapped) { D.para(tOut('Fiyat listesi pozlarıyla eşlenmiş metraj kalemi yok; maliyet hesaplanmadı.'), 9); for (const n of cost.notes || []) D.para(n, 7.8); return; }
   D.kv(metaRows(cost, st), 8.5, 40);
   costTables(D, cost);
@@ -72,6 +76,7 @@ export async function costDocument(cost, st, o = {}) {
   D.bookmark(title, 0);
   D.heading(title, 1);
   D.kv([...[[tOut('Proje'), o.project], [tOut('Tarih'), dateOut(o.date)], [tOut('Hazırlayan'), o.author]].filter(([, v]) => v), ...metaRows(cost, st)], 9, 40);
+  issueParas(D, cost);
   D.space(2);
   if (cost.counts.mapped) {
     D.kv(summaryRows(cost), 10, 60);
@@ -84,18 +89,39 @@ export async function costDocument(cost, st, o = {}) {
   if (open.length) {
     D.heading(tOut('Toplama girmeyen kalemler ({n})', { n: open.length }), 2);
     D.table([{ t: tOut('Kategori'), w: 20 }, { t: tOut('Kalem'), w: 40 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Durum'), w: 36 }],
-      open.map((L) => [srcOut(L.cat), itemOut(L), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, statusOut(L)]), { pt: 7.5 });
+      open.map((L) => [srcOut(L.cat), itemOut(L), `${num(L.qty, 0, 6)} ${unitLabelOut(L.unit)}`, statusOut(L)]), { pt: 7.5 });
   }
   D.heading(tOut('Kabuller ve sınırlar'), 2);
   notes(D, cost);
   return D.build();
 }
 
+/**
+ * Kalem tutarlarının panolara dağılımı: her hücre keşif sayfasındaki canlı tutardan (M sütunu) miktar payıyla hesaplanır, kuruş farkı
+ * kalemin bir panosunda kapanır. Dosya açıldığında değerler allocate() ile aynıdır.
+ */
+function panelSheet(cost, ref, first) {
+  const name = tOut('Pano dağılımı'), cols = cost.byPanel.map((p) => p.panel);
+  const rows = [[tOut('Kalem'), ...cols.map(panelOut)].map((v) => ({ v, s: ST.head }))];
+  cost.lines.forEach((L, i) => {
+    const M = `${ref}M${first + i}`, A = L.byPanelAmount || {}, w = L.byPanel || {}, ks = cols.filter((c) => c in A);
+    if (!ks.length) return;
+    const n = rows.length + 1, W = ks.reduce((s, k) => s + w[k], 0) || 1;
+    const off = (k) => Math.abs(L.amount * w[k] / W - A[k]) > 0.00499; // kuruşu en büyük kalana giden (ya da yarım kuruşta kalan) pano
+    const rest = ks.find(off) ?? ks[0], at = cols.indexOf(rest);
+    const share = (k) => (off(k) ? A[k] / L.amount : w[k] / W);
+    const others = [[1, at], [at + 2, cols.length]].filter(([a, b]) => a <= b).map(([a, b]) => `-SUM(${A1(n - 1, a)}:${A1(n - 1, b)})`).join('');
+    rows.push([{ v: itemOut(L), s: ST.wrap }, ...cols.map((k) => (!ks.includes(k) ? '' : { f: k !== rest ? `ROUND(${M}*${share(k).toFixed(15)},2)` : ks.length > 1 ? `ROUND(${M}${others},2)` : M, v: A[k], s: ST.money }))]);
+  });
+  const S = sheetRef(name);
+  return { sheet: { name, rows, widths: [46, ...cols.map(() => 16)], freeze: 1, landscape: true }, sum: (i) => (rows.length > 1 ? `SUM(${S}${A1(1, i + 1)}:${A1(rows.length - 1, i + 1)})` : '0') };
+}
+
 /** Formüllü çalışma kitabının sayfaları (writeXlsxF / checkFormulas girdisi) */
 export function costSheets(cost, st, o = {}) {
   const cur = cost.currency, h = (v) => ({ v, s: ST.head });
   const name = tOut('Keşif'), rows = [[{ v: o.title || tOut('Keşif ve maliyet özeti'), s: ST.title }],
-    metaRows(cost, st).flatMap(([k, v]) => [{ v: k, s: ST.bold }, v]), []];
+    metaRows(cost, st).flatMap(([k, v]) => [{ v: k, s: ST.bold }, v]), ...(cost.issues || []).map((s) => [{ v: tOut('Uyarı: {v}', { v: s }), s: ST.bold }]), []];
   rows.push([tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fire %'), tOut('Birim çarpanı'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'),
     tOut('Tutar ({cur})', { cur }), tOut('İşçilik %'), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum'), tOut('Fire payı ({cur})', { cur })].map(h));
   const first = rows.length + 1; // Excel satır numarası (1 tabanlı)
@@ -121,6 +147,7 @@ export function costSheets(cost, st, o = {}) {
   // özet: kategori (keşif sayfasındaki satır aralığının toplamı) ve pano dağılımı
   const S = [[{ v: tOut('Kategori toplamları'), s: ST.title }], [tOut('Kategori'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Fire payı ({cur})', { cur })].map(h)];
   const ref = sheetRef(name), s0 = S.length + 1;
+  let split = null;
   for (const c of cost.byCat) {
     // satırlar kategoriye göre sıralıdır: her ardışık küme için bir SUM
     const runs = [];
@@ -131,11 +158,13 @@ export function costSheets(cost, st, o = {}) {
   if (cost.byCat.length) S.push([{ v: tOut('Toplam'), s: ST.bold }, ...[['B', cost.subtotal], ['C', cost.labor], ['D', cost.material], ['E', cost.waste]].map(([c, v]) => ({ f: `SUM(${c}${s0}:${c}${S.length})`, v, s: ST.moneyB }))]);
   if (cost.byPanel.length) {
     S.push([], [{ v: tOut('Pano toplamları'), s: ST.title }], [tOut('Pano'), tOut('Tutar ({cur})', { cur })].map(h));
-    const p0 = S.length + 1;
-    for (const p of cost.byPanel) S.push([panelOut(p.panel), { v: p.amount, s: ST.money }]);
+    const p0 = S.length + 1, D = panelSheet(cost, ref, first);
+    cost.byPanel.forEach((p, i) => S.push([panelOut(p.panel), { f: D.sum(i), v: p.amount, s: ST.money }]));
+    split = D.sheet;
     S.push([{ v: tOut('Toplam'), s: ST.bold }, { f: `SUM(B${p0}:B${S.length})`, v: cost.subtotal, s: ST.moneyB }]);
   }
   sheets.push({ name: tOut('Özet'), rows: S, widths: [34, 18, 18, 18, 18] });
+  if (split) sheets.push(split);
   return sheets;
 }
 export const costXlsx = (cost, st, o = {}) => writeXlsxF(costSheets(cost, st, o), { title: o.title || tOut('Keşif ve maliyet özeti') });

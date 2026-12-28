@@ -4,9 +4,9 @@ import { registerCommand, registerTool, registerMenuItem, getSysvar, getHost } f
 import { newId } from '../editor.js';
 import { prompt, promptTool } from '../prompt.js';
 import { msg } from '../commands/util.js';
-import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
+import { runSolidJob, cancelled, isAborted, partsOverlap } from '../solidjob.js';
 import { isSolid, isSolidProfile, makeSolidEntity, setAnalytic, extrudeSolid, solidWorldMesh, sharedKernel, styleProps } from '../kernel3d/api.js';
-import { encodeMesh, makeMesh, meshBBox, meshVolume, checkClosed } from '../kernel3d/mesh.js';
+import { encodeMesh, makeMesh, meshBBox, meshVolume, checkClosed, splitShells } from '../kernel3d/mesh.js';
 import { healMesh, toleranceOf } from '../kernel3d/csg.js';
 import { faceAt, topFaceAt, faceRegion, facePrism } from '../kernel3d/face.js';
 import { isPolyMeshEntity, polyMeshWorld } from '../acis/doc.js';
@@ -54,7 +54,7 @@ export async function presspullCommand(doc, face, h, { signal = null, kernel = s
   if (isAborted(signal)) return cancelled(N);
   if (doc.items.get(face.id)?.e !== src) return fail(t('işlem sırasında çizim değişti — yeniden deneyin'));
   if (!r.mesh.tri.length) return fail(t('Katının tamamı silinirdi; çizim değiştirilmedi'));
-  if (!r.closed) return fail(t('sonuç su geçirmez değil'));
+  if (!r.closed) return fail(t('sonuç kapalı bir hacim olmadı (yüzeylerde açıklık kaldı)'));
   const v0 = meshVolume(m), v1 = meshVolume(r.mesh), a = dropBrep(clone(e));
   if (Math.abs(v1 - v0) <= 1e-12 * v0) return fail(t('Katı değişmedi'));
   delete a._xf;
@@ -119,6 +119,9 @@ export async function convToSolidCommand(doc, ids, { signal = null, delobj = get
     } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
     const c = checkClosed(mesh);
     if (!mesh.tri.length || !c.closed) { errs.push(t('yüzler kapalı bir hacim oluşturmuyor ({n} açık kenar)', { n: c.boundary + c.nonManifold })); continue; }
+    try {
+      if (j.mesh && await partsOverlap(splitShells(mesh), { nested: true, kernel, signal })) { errs.push(t('kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı')); continue; }
+    } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
     const id = newId(); out.push(id); vol += exact?.volume ?? meshVolume(mesh);
     changes.push({ id, before: null, after: setAnalytic(makeSolidEntity(mesh, styleProps(e), { op: 'import', operands: j.from.slice(0, 64).map(([, q]) => q.uid).filter(Boolean) }), exact) });
     if (delobj) for (const [i, q] of j.from) changes.push({ id: i, before: clone(q), after: null });

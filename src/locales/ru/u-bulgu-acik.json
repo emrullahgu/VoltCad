@@ -1,12 +1,12 @@
 {
-  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "ВНИМАНИЕ: учтены и символы на слое условных обозначений, не входящие в блок и не имеющие группы: {list}. Вычтите их, если они относятся к перечню символов.",
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa metrajdan çıkarın.": "ВНИМАНИЕ: учтены и символы на слое условных обозначений, не входящие в блок и не имеющие группы: {list}. Вычтите их, если они относятся к перечню символов.",
   "katman\u0004Kilitli": "Заблокирован",
   "ok ucu\u0004Kapalı": "Закрытая",
   "şalter\u0004Kilitli": "Заблокирован",
   "çizgi\u0004Eğri": "Кривая",
   "degrade\u0004Eğri": "Кривая",
   "boyut\u0004Kilit": "Закрепить",
-  "görünüş\u0004Gecerli": "Текущий",
+  "görünüş\u0004Geçerli": "Текущий",
   "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
     "one": "Описание {n} группы в таблице щита обновлено по новому символу",
     "few": "Описания {n} групп в таблице щита обновлены по новому символу",

@@ -1,0 +1,6 @@
+{
+  "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "名前「{name}」は別のタブの操作で変更されました。この名前変更はスキップされました。",
+  "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "名前の変更を元に戻せません: 名前「{name}」は別のタブの操作で変更されました。先にそのタブで元に戻してください。この手順をスキップするには、もう一度 U を入力します。",
+  "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "{n} 個のオブジェクトのアプリケーション データ (XDATA) が混ざったか、書き込まれませんでした。書き込んだプログラムがデータを見つけられない可能性があります: {list}",
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "オブジェクトのアプリケーション データ (XDATA) を確認できませんでした"
+}

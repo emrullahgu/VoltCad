@@ -1,0 +1,9 @@
+{
+  "Tablo formülleri": "表格公式",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "手动输入的 Iz′ 属于之前的电缆，已删除：{list}。对于铝导体和表中没有的电缆，请输入新值。",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}：图形中的对象为\"{now}\"，表中为\"{v}\"；未导入该行",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "公式没有已保存的结果：请在 Excel 中打开并保存该文件。未导入该值，保留图形中的值",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "other": "{n} 个匹配项位于锁定或含公式的表格单元格中，未替换"
+  }
+}

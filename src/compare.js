@@ -35,6 +35,7 @@ import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { t, tOut, numLocale, getOutLang, tn, tnOut, tc, tcOut } from './i18n.js';
 import { csvCell, csvSep } from './csvout.js';
+import { fieldLabelOut } from './panelfields.js';
 
 export const COMPARE_VERSION = 1;
 export const KIND = Object.freeze({ ADDED: 'added', DELETED: 'deleted', MODIFIED: 'modified', MOVED: 'moved', PROPS: 'props' });
@@ -46,7 +47,7 @@ export const KIND_LABEL = kindLabelsIn(t);
 export const kindLabelOut = () => kindLabelsIn(tOut);
 /** Kaplama renkleri (koyu ve açık arka planda okunur) */
 export const KIND_COLOR = { added: '#34c759', deleted: '#ff453a', modified: '#ffcc00', moved: '#2f9bff', props: '#d26bff' };
-const matchLabelsIn = (t) => ({ uid: 'UID', handle: t('Tutamaç'), hash: t('İçerik özeti'), tol: t('Toleranslı içerik'), geom: t('Geometri'), move: t('Taşıma'), prox: t('Yakınlık') });
+const matchLabelsIn = (t) => ({ uid: 'UID', handle: t('Tanıtıcı'), hash: t('İçerik özeti'), tol: t('Toleranslı içerik'), geom: t('Geometri'), move: t('Taşıma'), prox: t('Yakınlık') });
 export const MATCH_LABEL = matchLabelsIn(t);
 /** Rapora / CSV'ye yazılan eşleme adımı adları (çıktı dili) */
 export const matchLabelOut = () => matchLabelsIn(tOut);
@@ -88,7 +89,7 @@ export const COMPARE_DEFAULTS = Object.freeze({
 // Kimlik / dosya düzeni alanları (her düzeyde): dxfident.js VOLATILE kümesi + kopya kaynağı + LibreDWG köşe sıra no'su (id)
 const IDENT = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', '_srcUid', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
   'ownerDictionarySoftId', 'ownerHandle', 'ownerSoftId', 'ownerHardId', 'reactors', 'softPointers', 'hardPointers', 'isInPaperSpace', 'extensionDictionary', 'id',
-  'secondaryAttrsHardId', 'styleHandle', 'layerHandle', 'lineTypeHandle']);
+  'secondaryAttrsHardId', 'styleHandle', 'layerHandle', 'lineTypeHandle', 'subclassMarker', '_seq']);
 const TOP_SKIP = new Set(['data', 'id']);
 // türetilmiş sayaçlar (numberOfVertices, numberOfBoundaryPaths…): her düzeyde atlanır — dizinin kendisi karşılaştırılır
 const isDerived = (k) => k.length > 8 && k.startsWith('numberOf');
@@ -111,7 +112,13 @@ const upStr = (v) => String(v ?? '').toUpperCase();
  * 370 → −1 (BYLAYER; LibreDWG'de 29), 48 → 1, 60 → 0 (görünür), 210 → (0, 0, 1), INSERT 41/42/43 → 1, 70/71 → 1 (sütun/satır),
  * 7 → STANDARD, MTEXT 71 → 1 (sol üst), 72 → 1 (soldan sağa), 44 → 1, 73 → 1, 11 → (1, 0, 0); TEXT 11 → (0, 0) (hizasız).
  */
+const tiny = (v, e) => e.type === 'SPLINE' && v >= 0 && v <= 1e-6; // SPLINE 42/43/44: yazıcının varsayılan toleransları
+const zeroDir = (v, e) => e.type === 'SPLINE' && isVec(v, 0, 0, 0);
 const DEFAULTS = {
+  controlTolerance: tiny, fitTolerance: tiny, knotTolerance: tiny, startTangent: zeroDir, endTangent: zeroDir,
+  textLineSpacingFactor: (v) => v === 1,
+  insertionPoint: (v, e) => DIM_TYPES.has(e.type) && e.type !== 'ACAD_TABLE' && isVec(v, 0, 0, 0), // ölçüde grup 12: baseline kopya kayması
+  patternType: (v, e) => e.type === 'HATCH' && v === 1,
   colorIndex: (v) => v === 256,
   isVisible: (v) => v === true,
   invisible: (v) => v === 0 || v === false,
@@ -180,6 +187,10 @@ export function normView(e, doc = null) {
     const v = src[k];
     if (v === undefined || typeof v === 'function') continue;
     if (DEFAULTS[k] && DEFAULTS[k](v, e)) continue;
+    if (e.type === 'DIMENSION') {
+      if (k === 'measurement') continue; // 42: ölçü noktalarından türetilir, bellekteki ölçüde yoktur
+      if (k === 'dimensionType' && typeof v === 'number') { o[k] = v & (e._kind ? 128 : ~32); continue; } // 32: bloğa yalnız bu ölçü başvurur; _kind ölçüsünde tür ayrıca tutulur
+    }
     if ((k === 'name' || k === 'blockName' || k === 'block') && isAnon(v)) {
       if (DIM_TYPES.has(e.type)) continue; // ölçü bloğu ölçü geometrisinden türetilir
       o[k] = doc ? blockContentHash(doc, v) : '#anon';
@@ -572,15 +583,20 @@ export function panelList(p) {
   if (Array.isArray(p.circuits)) return [p];
   return [];
 }
-const PANEL_SKIP = new Set(['circuits', 'name', '_id', 'id']);
+const PANEL_SKIP = new Set(['circuits', 'name', '_id', 'id', 'uid']);
 /**
  * Pano cetveli farkı (ada göre eşleme). Satırlar autocircuit.js panelDiff ile (eklenen satır + alan farkı), silinen satırlar ters
  * yöndeki panelDiff'in "eklenen"leriyle bulunur. Dönüş: [{name, kind, props:[{key,from,to}], rows:{added, deleted, changed}}]
  */
 export function comparePanels(projA, projB) {
   const LA = panelList(projA), LB = panelList(projB);
-  const key = (p, i) => String(p.name ?? `#${i + 1}`);
-  const mA = new Map(LA.map((p, i) => [key(p, i), p])), mB = new Map(LB.map((p, i) => [key(p, i), p]));
+  // aynı adlı ikinci pano "P (2)" olur: ada göre eşlemede ilkinin yerine geçip farkını gizlemesin
+  const byName = (L) => {
+    const m = new Map();
+    L.forEach((p, i) => { const n = String(p.name ?? `#${i + 1}`); let k = n; for (let j = 2; m.has(k) || (k !== n && L.some((q) => q.name === k)); j++) k = `${n} (${j})`; m.set(k, p); });
+    return m;
+  };
+  const mA = byName(LA), mB = byName(LB);
   const out = [];
   const rowsOf = (p) => ({ circuits: (p.circuits || []).filter(isObj) });
   for (const name of new Set([...mB.keys(), ...mA.keys()])) {
@@ -674,17 +690,20 @@ export function statsOf(res) {
   for (const it of res.items) { s[it.kind]++; if (it.attribs?.length) s.attribs++; }
   s.layers = res.layers.length; s.blocks = res.blocks.length; s.panels = res.panels.length;
   s.panelRows = res.panels.reduce((n, p) => n + p.rows.added.length + p.rows.deleted.length + p.rows.changed.length, 0);
+  s.panelProps = res.panels.reduce((n, p) => n + (p.props?.length || 0), 0);
   return s;
 }
 
+// satırı da özelliği de olmayan pano farkı: boş pano eklendi / silindi
+const panelParts = (s, tn) => [s.panelRows && tn('{n} pano satırı', s.panelRows), s.panelProps && tn('{n} pano özelliği', s.panelProps), s.panels && !s.panelRows && !s.panelProps && tn('{n} pano', s.panels)];
 /** Kısa özet metni; out: true → rapor / CSV için belgenin çıktı dilinde */
 export function summaryText(res, { out = false } = {}) {
   const s = res.stats || statsOf(res);
   const L = out ? kindLabelOut() : KIND_LABEL, loc = out ? numLocale(getOutLang()) : numLocale();
   const parts = KINDS.filter((k) => s[k]).map((k) => `${L[k].toLocaleLowerCase(loc)} ${s[k]}`);
   const extra = out
-    ? [s.attribs && tnOut('{n} öznitelik farkı', s.attribs), s.layers && tnOut('{n} katman', s.layers), s.blocks && tnOut('{n} blok tanımı', s.blocks), s.panelRows && tnOut('{n} pano satırı', s.panelRows)].filter(Boolean)
-    : [s.attribs && tn('{n} öznitelik farkı', s.attribs), s.layers && tn('{n} katman', s.layers), s.blocks && tn('{n} blok tanımı', s.blocks), s.panelRows && tn('{n} pano satırı', s.panelRows)].filter(Boolean);
+    ? [s.attribs && tnOut('{n} öznitelik farkı', s.attribs), s.layers && tnOut('{n} katman', s.layers), s.blocks && tnOut('{n} blok tanımı', s.blocks), ...panelParts(s, tnOut)].filter(Boolean)
+    : [s.attribs && tn('{n} öznitelik farkı', s.attribs), s.layers && tn('{n} katman', s.layers), s.blocks && tn('{n} blok tanımı', s.blocks), ...panelParts(s, tn)].filter(Boolean);
   if (!parts.length && !extra.length) return out ? tOut('Fark yok — iki çizimin model alanı aynı') : t('Fark yok — iki çizimin model alanı aynı');
   return [parts.join(', '), extra.join(', ')].filter(Boolean).join(' · ');
 }
@@ -759,7 +778,7 @@ export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   P('# ' + tcOut('doğrultu', 'Yön'), res.reverse ? tOut('B yeni, A eski') : tOut('B eski, A yeni'));
   P('# ' + tOut('Tolerans'), numOut(res.tol));
   P('# ' + tOut('Özet'), summaryText(res, O));
-  P(tOut('Bölüm'), tOut('No'), tOut('Değişiklik'), tOut('Eşleme'), tOut('Nesne'), tOut('Katman'), 'UID (A)', tOut('Tutamaç (A)'), 'UID (B)', tOut('Tutamaç (B)'), 'X', 'Y', tOut('Ayrıntı'));
+  P(tOut('Bölüm'), tOut('No'), tOut('Değişiklik'), tOut('Eşleme'), tOut('Nesne'), tOut('Katman'), 'UID (A)', tOut('Tanıtıcı (A)'), 'UID (B)', tOut('Tanıtıcı (B)'), 'X', 'Y', tOut('Ayrıntı'));
   for (const it of res.items) {
     P(tOut('Nesne'), it.n, KL[it.kind], it.by ? ML[it.by] : '', entityLabel(it), it.layer, it.a?.uid || '', it.a?.handle || '', it.b?.uid || '', it.b?.handle || '', ...xy(it.bbox), describeChange(it, O));
   }
@@ -768,10 +787,10 @@ export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   for (const b of res.blocks) P(tOut('Blok tanımı'), '', KL[b.kind], '', b.name, '', '', '', '', '', '', '', tOut('nesne sayısı {from} → {to}', { from: b.countB, to: b.countA }));
   for (const p of res.panels) {
     if (p.kind !== KIND.MODIFIED) P(tOut('Pano'), '', KL[p.kind], '', p.name, '', '', '', '', '', '', '', tnOut('{n} satır', p.rows.added.length || p.rows.deleted.length));
-    for (const f of p.props) P(tOut('Pano'), '', KL.modified, '', p.name, '', '', '', '', '', '', '', `${f.key}: ${fv(f.from)} → ${fv(f.to)}`);
+    for (const f of p.props) P(tOut('Pano'), '', KL.modified, '', p.name, '', '', '', '', '', '', '', `${fieldLabelOut(f.key)}: ${fv(f.from)} → ${fv(f.to)}`);
     for (const r of p.rows.added) P(tOut('Pano satırı'), r.no, KL.added, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
     for (const r of p.rows.deleted) P(tOut('Pano satırı'), r.no, KL.deleted, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
-    for (const c of p.rows.changed) P(tOut('Pano satırı'), c.no, KL.modified, '', p.name, '', '', '', '', '', '', '', `${c.field}: ${fv(c.from)} → ${fv(c.to)}`);
+    for (const c of p.rows.changed) P(tOut('Pano satırı'), c.no, KL.modified, '', p.name, '', '', '', '', '', '', '', `${fieldLabelOut(c.field)}: ${fv(c.from)} → ${fv(c.to)}`);
   }
   return '﻿' + rows.join('\r\n') + '\r\n';
 }

@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "该布置的屋顶 / 场地边界已从图形中删除：请撤销删除，或选择新边界并运行 GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "所选光伏布置不在项目中 — 请在 GESVERIM 窗口中选择布置",
+  "DC kablo kaybı (GESDC)": "直流电缆损耗 (GESDC)",
+  "AC kablo kaybı (GESDC)": "交流电缆损耗 (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "图形中的组串与设计不一致 — 重复：{dup}；缺少：{miss}。请用 GESYERLES 重新布置",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "设计中有 {n} 个组串已用于其他布置；本布置组成其余 {m} 个组串",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "无法校核逆变器交流电缆：{v} 没有载流量表（铝导体或 60 °C 橡胶绝缘） — 请选择铜芯 PVC 或 XLPE 电缆",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "单个支架（平面 {w} × {d} m）超过连续阵列块上限（{run} m）：请减少支架的列数或行数",
+  "string sigortası gerekli": "需要组串熔断器"
+}

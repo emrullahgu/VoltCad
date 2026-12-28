@@ -46,7 +46,7 @@
   "VoltCAD profili": "ملف تعريف VoltCAD",
   "Profili içe aktar": "استيراد ملف التعريف",
   "Dosyada {n} kayıtlı çalışma alanı var: {names}": {
-    "zero": "في الملف {n} مساحة عمل محفوظة في الملف: {names}",
+    "zero": "في الملف {n} مساحة عمل محفوظة: {names}",
     "one": "في الملف مساحة عمل محفوظة واحدة ({n}): {names}",
     "two": "في الملف مساحتا عمل محفوظتان ({n}): {names}",
     "few": "في الملف {n} مساحات عمل محفوظة: {names}",

@@ -1,4 +1,5 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
+import { undoneHalf } from './multicommit.js';
 import { annoIns } from './anno/insert.js'; // açıklayıcı blok
 import { currentTextStyle, textFromStyle } from './text/curstyle.js'; // r5
 import { inVp, vpTwist, modelToPaper, vpModelBox } from './layout/vp.js'; // r6-pafta
@@ -70,6 +71,8 @@ const shownIn = (doc, it, view) => doc.isVisible(view && it.e._anno ? { id: it.i
 /** Sayı biçimi. Boş ('' / null) ya da sayı olmayan değer 0 ya da hata değil '—' olur: alanlar boş bırakılabilir */
 const fmt = (x, d = 3) => { const v = x == null || x === '' ? NaN : +x; return Number.isNaN(v) ? '—' : fmtOf(v, d); };
 const fmtOf = (v, d) => i18n.fmtNum(v, d, { group: true }); // arayüz dilinin biçimi (yalnız görüntü; çizime ve girdiye yazılmaz)
+/** Yeni nesne çizen çekirdek komutlar */
+const DRAWS = new Set(['line', 'pline', 'circle', 'arc', 'ellipse', 'rect', 'polygon', 'spline', 'point', 'xline', 'ray', 'donut', 'text', 'mtext', 'dtext', 'hatch', 'note', 'mline', 'revcloud', 'solid', 'layercl' /* -LAYER: katman adsız sekmede kalmasın */]);
 // İstem değeri: eski +s.replace(',', '.') yalnız tek ayırıcılı sayıyı kabul ediyordu. İki ayırıcılı ya da iç boşluklu
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
@@ -110,7 +113,7 @@ export const COMMANDS = {
   AN: 'areapick', ALANIC: 'areapick',
   B: 'block', BLOCK: 'block', BLOK: 'block',
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
-  PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
+  PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot', EXPORTPDF: 'plot',
   PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq', DEVRE: 'circuit', CIRCUIT: 'circuit', LINYE: 'circuit', DEVREATA: 'circuit', RAPOR: 'elreport', HESAPRAPORU: 'elreport', REPORT: 'elreport', ANTET: 'titleblock', TITLEBLOCK: 'titleblock',
   IMAGE: 'imageattachref', IMAGEATTACH: 'imageattachref', RESIM: 'imageattachref', ALTLIK: 'image', // r6: dosya başvurusu (src/ext/images.js); ALTLIK: gömülü
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
@@ -876,6 +879,7 @@ export class Editor {
       return;
     }
     if (['mview', 'vpscale', 'vpclip', 'vprotate', 'vports', 'mvsetup', 'plot', 'preview', 'pagesetup', 'titleblock', 'layoutnew'].includes(name)) app.leaveMspace?.(); // r6-pafta: kâğıt alanında çalışırlar
+    if (!app.fileName && DRAWS.has(name) && !this.doc.items.size) app.ensureDrawing?.(); // başlangıç ekranında çizmeye başlandı: "Boş çizim" gibi yeni çizim açılır, kart kalkar
     if (!app.inLayout && ['mview', 'vpscale', 'vpclip', 'vprotate', 'mvsetup'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch'];
     const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);
@@ -893,10 +897,12 @@ export class Editor {
     if (wantsSel && !this._selDone && !this._transRun) SO.sayPreselected(this); // Ü3.2: ön seçim — "n bulundu"
     SEL.beginCommand(this, name, wantsSel); // Ü3.1: komut bitince seçim bırakılır (finishTool)
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
+    if (!this._transRun) EXT.sideState?.settle(this.doc); // önceki işlemin adımsız kalan katman / değişken / ayar değişikliği ayrı adımdır
+    const note = () => (this.doc.stepNote ? ' — ' + this.doc.stepNote : '');
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
-        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
-      case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) : t('Yinelenecek işlem yok')); return; }
+        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) + note() + (undoneHalf(this.doc) ? ' — ' + t('yalnız bu sekmedeki kısmı; işlemin öteki sekmedeki kısmı duruyor, orada ayrıca geri alın.') : '') : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
+      case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) + note() : t('Yinelenecek işlem yok')); return; }
       case 'zoomext': this.pushView(); this.r.zoomExtents(); return;
       case 'erase': {
         const ids = [...this.sel];

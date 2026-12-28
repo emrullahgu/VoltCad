@@ -17,7 +17,7 @@ import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tName } from '../i18n-data.js';
-import { toOut } from '../i18nout.js';
+import { toOut, savedOut, nameOut } from '../i18nout.js';
 
 const KEY = 'pvstrings';
 let fallback = null;
@@ -84,7 +84,7 @@ export function newDesign(name = null) {
   if (m.length) assignRecord(d, m[m.length > 1 ? 1 : 0]);
   if (v.length) assignRecord(d, v[0]);
   if (d.module && d.inverter) {
-    const o = stringOptions(d.module, d.inverter, d.site, d.opts, { max: 1 });
+    const o = stringOptions(d.module, d.inverter, d.site, d.opts, { max: 1, stringFuse: d.stringFuse });
     if (o.options[0]) Object.assign(d.config, { ns: o.options[0].ns, np: o.options[0].np, mpptsUsed: o.options[0].mpptsUsed });
   }
   s.designs.push(d);
@@ -165,7 +165,7 @@ const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error
 function view(onClose = null) {
   const H = getHost(), { h, fmt } = H;
   const wrap = h('div', { 'data-pv': 'root' });
-  extOpen([KEY, 'catalog'], currentDesign);
+  extOpen([KEY, 'catalog'], () => { const d = currentDesign(); pvStore().cur = d.id; });
   const build = () => {
     const s = pvStore();
     const d = currentDesign();
@@ -267,7 +267,7 @@ function resultNodes(r) {
 function optionNodes(d, rebuild) {
   const { h, fmt } = getHost();
   if (!d.module || !d.inverter) return [];
-  const o = stringOptions(d.module, d.inverter, d.site, d.opts, { nInv: Math.max(1, Math.round(+d.config?.nInv || 1)), max: 12 });
+  const o = stringOptions(d.module, d.inverter, d.site, d.opts, { nInv: Math.max(1, Math.round(+d.config?.nInv || 1)), max: 12, stringFuse: !!d.stringFuse, parallelGroup: normalizeDesign(d).parallelGroup });
   if (!o.ok) return [];
   if (!o.options.length) return [h('div', { class: 'bad', style: 'margin-top:6px' }, t('Uygun düzen yok ({empty}): modül/evirici eşleşmesini değiştirin', { empty: o.empty || t('sınırlar') }))];
   return [
@@ -315,22 +315,22 @@ export function reportSection(D, ctx = {}) {
     if (!d?.report) continue;
     const r = designResult(d);
     D.heading(tOut('FV string boyutlandırma — {name}', { name: d.name || d.id }), 2);
-    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV string ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
+    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.map((e) => toOut(e)).join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV string ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     const L = r.limits, T = r.totals, m = d.module, v = d.inverter;
     D.kv([
-      [tOut('Modül'), `${d.moduleLabel || d.moduleId || '—'}: Pmax ${f(m.Pmax_W, 0)} W, Voc ${f(m.Voc_V)} V, Isc ${f(m.Isc_A)} A, Vmp ${f(m.Vmp_V)} V, Imp ${f(m.Imp_A)} A, βVoc ${f(m.betaVoc_pct, 3)} %/K`],
-      [tOut('Evirici'), tOut('{inverterLabel}: {v} kW AC, {nMppt} MPPT {Vmppt_min_V}–{Vmppt_max_V} V, en çok {Vdc_max_V} V DC', { inverterLabel: d.inverterLabel || d.inverterId || '—', v: v.Pac_nom_W > 0 ? f(v.Pac_nom_W / 1000, 1) : '—', nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0), Vdc_max_V: f(v.Vdc_max_V, 0) })],
+      [tOut('Modül'), `${nameOut(d.moduleLabel) || d.moduleId || '—'}: Pmax ${f(m.Pmax_W, 0)} W, Voc ${f(m.Voc_V)} V, Isc ${f(m.Isc_A)} A, Vmp ${f(m.Vmp_V)} V, Imp ${f(m.Imp_A)} A, βVoc ${f(m.betaVoc_pct, 3)} %/K`],
+      [tOut('Evirici'), tOut('{inverterLabel}: {v} kW AC, {nMppt} MPPT {Vmppt_min_V}–{Vmppt_max_V} V, en çok {Vdc_max_V} V DC', { inverterLabel: nameOut(d.inverterLabel) || d.inverterId || '—', v: v.Pac_nom_W > 0 ? f(v.Pac_nom_W / 1000, 1) : '—', nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0), Vdc_max_V: f(v.Vdc_max_V, 0) })],
       [tOut('Saha'), tOut('Hücre {Tmin} … {Tmax} °C ({basis}); K_I = {kI}', { Tmin: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: L.T.basis, kI: f(L.kI, 2) })],
       [tOut('Düzen'), tOut('{v}; {nInv} evirici → {modules} modül, {v2} kWp, DC/AC {ratio}', { v: r.design.config.mppts.map((x, i) => `MPPT ${i + 1}: ${x.ns} × ${x.np}`).join('; '), nInv: r.design.config.nInv, modules: T.modules, v2: T.Pdc_W == null ? '—' : f(T.Pdc_W / 1000, 2), ratio: f(T.ratio, 2) })],
       [tOut('Ns aralığı'), tOut('{nMin} … {nMax} (N_maks gerilim = {nMaxV}); MPPT başına Np ≤ {v}', { nMin: L.nMin, nMax: L.nMax, nMaxV: L.nMaxV, v: L.npMax.map((x) => (x == null ? '?' : x)).join('/') })],
     ], 8.5, 34);
     D.table([{ t: tOut('Kod'), w: 14 }, { t: tOut('Denetim'), w: 72 }, { t: tOut('Durum'), w: 14 }],
-      r.checks.map((c) => ({ cells: [c.code, c.message, c.ok === true ? tOut('uygun') : c.ok === null ? tOut('denetlenmedi') : c.severity === 'error' ? tOut('UYGUN DEĞİL') : c.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
+      r.checks.map((c) => ({ cells: [c.code, toOut(c.message), c.ok === true ? tOut('uygun') : c.ok === null ? tOut('kontrol edilemedi') : c.severity === 'error' ? tOut('UYGUN DEĞİL') : c.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
     D.para(tOut('Sonuç: {v}', { v: designVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? OK : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: designVerdict(r, { out: true }) }));
-    for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: c.message }));
+    for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: toOut(c.message) }));
     for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
-    D.para(tOut(NOTE, NOTE_P), 7.4, { color: '0.3 0.3 0.35' });
+    D.para(tOut(NOTE, { std: savedOut(NOTE_P.std), inst: savedOut(NOTE_P.inst) }), 7.4, { color: '0.3 0.3 0.35' });
   }
 }
 registerReportSection(reportSection);

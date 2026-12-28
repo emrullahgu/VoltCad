@@ -77,7 +77,7 @@ export function cosForRatio(ratioPct) { return Math.cos(Math.atan(ratioPct / 100
 /**
  * Ölçülen (veya hedef) enerjilerle oran kontrolü.
  * Girilmemiş (ya da eksi) okuma 0 sayılmaz: ilgili oran ve yargı null döner ("okuma girilmedi").
- * @param {object} o {Wa: aktif kWh, Wri: endüktif kVArh, Wrc: kapasitif kVArh, ind, cap: sınırlar %}
+ * @param {object} o {Wa: aktif kWh, Wri: endüktif kvarh, Wrc: kapasitif kvarh, ind, cap: sınırlar %}
  */
 export function reactiveCheck({ Wa, Wri, Wrc, ind = REACTIVE_LIMITS.ind, cap = REACTIVE_LIMITS.cap }) {
   if (!(+Wa > 0)) return null;

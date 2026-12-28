@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Continuité = {v}",
   "Yumuşak": "Lisse",
   "İki ayrı nesne seçin": "Sélectionnez deux objets différents",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Impossible de créer un angle entre une polyligne fermée et un autre objet (en mode d’ajustement « Non ajusté », seul l’arc ou le chanfrein est ajouté)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (kırpma kapalıysa yalnız yay ya da pah eklenir)": "Impossible de créer un angle entre une polyligne fermée et un autre objet (en mode d’ajustement « Non ajusté », seul l’arc ou le chanfrein est ajouté)",
   "Çizgiler aynı doğru üzerinde": "Les lignes sont colinéaires",
   "Pah yalnız doğru parçalar arasında yapılır": "Seuls des segments droits peuvent être chanfreinés",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Sélectionnez une ligne, un arc, un cercle, une ellipse, une spline ou une polyligne",

@@ -10,15 +10,17 @@
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
 import { eachChange } from '../undomem.js';
 import { textFromStyle } from '../text/curstyle.js';
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
-  fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
+  fieldEnv, noteOpened, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
   evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
   propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
+import { SYSVARS } from '../sysvars.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
 import { t, tn, tc } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 
 const PREF_KEY = 'voltcad.fields';
 /** Kullanıcı ayarları: display (FIELDDISPLAY), mask (FIELDEVAL), syntax (yeni kodların sözdizimi) */
@@ -29,6 +31,9 @@ export const fieldPrefs = (() => {
 })();
 const savePrefs = () => { try { globalThis.localStorage?.setItem(PREF_KEY, JSON.stringify(fieldPrefs)); } catch { /* yok say */ } };
 fieldEnv.mask = fieldPrefs.mask;
+// (setvar "FIELDEVAL" …) ve SETVAR pencereyle aynı ayarı değiştirir
+SYSVARS.define('FIELDEVAL', { type: 'int', scope: 'registry', default: DEFAULT_FIELDEVAL, min: 0, max: 31, desc: t('Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 çizdirme, 8 eTransmit, 16 yeniden oluşturma)'), get: () => fieldPrefs.mask, set: (v) => { fieldPrefs.mask = fieldEnv.mask = v; savePrefs(); } });
+SYSVARS.define('FIELDDISPLAY', { type: 'int', scope: 'registry', default: 1, values: [0, 1], desc: t('Alanların gri arka planı (0 kapalı, 1 açık)'), get: () => fieldPrefs.display, set: (v) => { fieldPrefs.display = v; savePrefs(); getHost()?.renderer?.request?.(); } });
 
 /** Proje kapsamlı özel çizim özellikleri (DWGPROPS "Özel") — .vcad ve tarayıcıda proje verisiyle saklanır */
 const customProps = () => { const d = extData('fields', { custom: {} }); if (!d.custom || typeof d.custom !== 'object') d.custom = {}; return d.custom; };
@@ -42,7 +47,7 @@ fieldEnv.base = () => {
   const H = getHost();
   if (!H) return {};
   const app = H.app || {};
-  const path = app.savePath || app.filePath || null;
+  const path = currentPath(app);
   lastBasePath = path;
   const meta = metaOf();
   return { file: { name: baseOfPath(path) || app.fileName || H.modelDoc?.name || '', path }, project: { ...meta }, custom: { ...customProps() }, login: meta.author || '' };
@@ -64,6 +69,7 @@ fieldEnv.after = (rep) => {
 registerDxfWriter(fieldDxfWriter);
 registerDxfFinalizer(fieldDxfFinalizer);
 registerLoadHook((db, doc) => { restoreFieldsFromDxf(doc); });
+registerNativeHook({ key: 'fieldsopen', save: () => undefined, load: (doc) => noteOpened(doc) });
 // Masaüstü kaydı: DXF diyalogdan önce yazılır (eski dosya adıyla). Hedef farklıysa, kayıtta değerlendirme açıksa ve
 // çizimde dosya adına bağlı alan varsa DXF yeni adla yeniden yazılır (AutoCAD vb. kaydedilen dosyanın adını görür).
 registerSavePathHook((p) => p !== lastBasePath && !!(fieldEnv.mask & EVAL_BITS.save) && !!getHost()?.modelDoc && usesFileFields(getHost().modelDoc));
@@ -445,7 +451,7 @@ function fieldDialog(ed) {
       ui.template = tplArea.value; tplArea.focus(); tplArea.selectionStart = tplArea.selectionEnd = s + code.value.length;
       refresh();
     };
-    const copy = () => { try { navigator.clipboard?.writeText(code.value); msg(t('Alan kodu panoya kopyalandı — bir yazıya ya da özniteliğe yapıştırabilirsiniz')); } catch { /* yok say */ } };
+    const copy = () => { try { navigator.clipboard?.writeText(code.value); msg(t('Alan kodu kopyalandı — bir yazıya ya da özniteliğe yapıştırabilirsiniz (Ctrl+V)')); } catch { /* yok say */ } };
     const reset = () => { ui.template = null; ui.targetId = null; ui.targetDoc = null; };
     const apply = () => {
       const s = tgt.kind === 'new' ? code.value : tplArea.value;

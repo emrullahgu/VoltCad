@@ -14,25 +14,25 @@ Dalga 3C, birim **eplanrules** (SIMARIS/EPLAN araştırması §5.3 E12, E13, E14
 - `src/ext/eplanrules.js`: komutlar, diyaloglar, `.vcad` kalıcılığı, rapor kaynağı.
 - Testler: `tests/eplanrules.test.js` (saf mantık), `tests/eplanrules-ext.test.js` (sahte ana makineyle eklenti).
 
-Çekirdek dosyalara (`editor.js`, `main.js`, `document.js`, `ext-api.js` …) dokunulmadı; yeni kanca açılmadı. Kullanılan kancalar:
+<!-- geliştirici -->Çekirdek dosyalara (`editor.js`, `main.js`, `document.js`, `ext-api.js` …) dokunulmadı; yeni kanca açılmadı. Kullanılan kancalar:
 `registerPack` (kural motoru), `registerNativeHook` (`erc`, `revisions`), `registerXdataField` (`revid`), `registerReportSource`
-(`revizyon_degisiklik`), `registerInit`.
+(`revizyon_degisiklik`), `registerInit`.<!-- /geliştirici -->
 
 ## Komutlar
 
 | Komut | Takma adlar | İş |
 |---|---|---|
-| `DEVSELECT` | `CIHAZSEC`, `CİHAZSEÇ`, `PARTSELECT` | Cihaz seçimi penceresi. Seçili şema işlevinin cihazından (bobin → kontaktör, açtırıcı → koruma) ya da seçilen pano devresinden gereksinim alınır; elle düzenlenir. Sonuç listesi sıralıdır; "Ata" kaydı cihazın ana işlevine (yoksa seçili sembollere) `catalogId` olarak yazar, "Devreye" kaydı pano devresine uygular (KATALOG ile aynı `applyToProject`). Tek geri alma adımı. |
+| `DEVSELECT` | `CIHAZSEC`, `CİHAZSEÇ`, `PARTSELECT` | Cihaz seçimi penceresi. Seçili şema işlevinin cihazından (bobin → kontaktör, açtırıcı → koruma) ya da seçilen pano devresinden gereksinim alınır; elle düzenlenir. Sonuç listesi sıralıdır; "Ata" kaydı cihazın ana işlevine (yoksa seçili sembollere) yazar, "Devreye" kaydı pano devresine uygular (KATALOG ile aynı). Tek geri alma adımı. |
 | `-DEVSELECT` | `-CIHAZSEC` | Komut satırı: `3p 16a 6ka c`, `kontaktör 3p ib=20 24vdc 1no 1nc`, `kak 4p 40a 30ma tip a` → en uygun 10 kayıt iletide. Eki olmayan gerilim (`400v`) tür kontaktör / röle ise bobin gerilimi Uc, değilse işletme gerilimi Ue sayılır; sayı ile birim arasında boşluk olabilir (`16 A`); Türkçe harfler katlanır (`şalter`). |
 | `SEMADENETIM` | `ŞEMADENETİM` | Şema denetimi penceresi: kurallar çalışır; şema bağlantı ("schemnet") ve ERC bulgu sayıları, ERC bulguları (tıklayınca nesneye gider), MESAJLAR kısayolları; "ERC matrisi" ve "Uç tipleri" sekmeleri. |
 | `ERCMATRIS` | `ERCMATRIX`, `UCTIPI` | Aynı pencere, matris sekmesiyle açılır. |
 | `REVISION` | `REVIZYON`, `REVİZYON` | Revizyon tamamla: taban sürüm, indeks, tarih, açıklama, hazırlayan / kontrol / onay, bulut, paftalar, sürüm kaydet, PDF. |
 | `REVREPORT` | `REVRAPOR` | Tamamlanmış bir revizyonun değişiklik listesi PDF'i. |
 
-`SCHEMCHECK` eski davranışını korur (yalnız "schemnet" paketi süzülü MESAJLAR). `SEMADENETIM` adını `src/ext/schemnet.js` de
-kaydeder; eklentiler alfabetik yüklendiği için bu birim başlatmada (`registerInit`) adı geniş pencereye bağlar.
+`SCHEMCHECK` eski davranışını korur (yalnız "schemnet" paketi süzülü MESAJLAR). <!-- geliştirici -->`SEMADENETIM` adını `src/ext/schemnet.js` de
+kaydeder; eklentiler alfabetik yüklendiği için bu birim başlatmada (`registerInit`) adı geniş pencereye bağlar.<!-- /geliştirici -->
 
-## E12 — Cihaz seçimi
+## Cihaz seçimi
 
 ### İşlev gereksinimi
 
@@ -45,10 +45,10 @@ kaydeder; eklentiler alfabetik yüklendiği için bu birim başlatmada (`registe
 |---|---|---|
 | Anma akımı | İstenen `In` kaydın In listesinde; `Ib` verilmişse seçilen In ≥ Ib (en küçük uygun değer) | IEC 60364-4-43 Madde 433.1 (Ib ≤ In ≤ Iz; Iz koşulu kablo boyutlandırmasında denetlenir) |
 | Kesme kapasitesi | Icap ≥ Ik; Icap = MCB/RCBO için Icn (IEC 60898-1), diğerleri için Icu (IEC 60947-2) | IEC 60364-4-43 Madde 434.5.1 (kesme kapasitesi kurulum yerindeki en büyük beklenen kısa devre akımından küçük olamaz; kaskad / yedek koruma bu birimde değerlendirilmez) |
-| Kutup | Tam eşleşme (`polesMin` ile en az; dizi ile seçeneklerden biri: tek fazlı devrede 1 ya da 2) | Proje kabulü |
+| Kutup | Tam eşleşme (tek fazlı devrede 1 ya da 2) | Proje kabulü |
 | Eğri, Ue, IΔn, KAK tipi | Eşitlik / Ue ≥ istenen | IEC 60898-1, IEC 61008/61009 |
 | Bobin | `Uc` kaydın `Uc_V` listesinde; `UcType` eşit (AC/DC bobin her ikisine uyar) | IEC 60947-4-1 (kontaktör), IEC 60947-5-1 (kumanda devresi aygıtları) |
-| Yardımcı kontak | `auxNO ≥ NO`, `auxNC ≥ NC` (yalnız yerleşik kontaklar; ek kontak blokları sayılmaz) | Proje kabulü |
+| Yardımcı kontak | NO ve NC sayısı istenenden az olamaz (yalnız yerleşik kontaklar; ek kontak blokları sayılmaz) | Proje kabulü |
 
 Kesme kapasitesi denetimi kısa devre akımını kesmeyen türlerde (kontaktör, klemens, kablo, RCCB, parafudr …) uygulanmaz. Parafudrun
 Icu / Icn değeri yoktur; kısa devre dayanımı ayrı bir anma değeridir (IEC 61643-11) ve bu birimde denetlenmez.
@@ -66,14 +66,14 @@ gösterir; "Elenenleri göster" ile her kaydın neden elendiği listelenir.
 
 ### Gereksinim türetme
 
-- **Şema cihazı** (`requirementFromDevice`, `src/devices.js` cihaz modeli): bobin → kontaktör. Kutup = max(`KONTAKLAR` ana kutup
+- **Şema cihazı**<!-- geliştirici --> (`requirementFromDevice`, `src/devices.js` cihaz modeli)<!-- /geliştirici -->: bobin → kontaktör. Kutup = max(`KONTAKLAR` ana kutup
   kapasitesi, çizilmiş ana kontak sayısı); NO / NC = kapasite ile çizilmiş yardımcı kontakların büyüğü; değişken (CO) kontak hem bir
   NO hem bir NC sayılır. Ana işlevin öznitelikleri: `UC` (bobin gerilimi: `24VDC`, `230 V~`, `110 V AC/DC`), `IN`, `IB`, `IK`.
   Açtırıcı (`VC_KORUMA_TETIK`) → koruma; kutup = ana kontak sayısı.
 - **Pano devresi** (`requirementFromCircuit`): `3F` → 3 kutup, tek faz → 1 ya da 2; sabit `In`, eğri; KAK'lı devrede RCBO da
   aday; `Ik` devre başı kısa devre akımı verilirse.
 
-## E13 — Şema kuralları: ERC uç tipi matrisi
+## Şema kuralları: ERC uç tipi matrisi
 
 Her işlev ucunun bir **uç tipi** vardır: giriş (IN), itme-çekme çıkış (OUT), çift yönlü (BIDI), üç durumlu (TRI), pasif (PAS),
 besleme girişi (PWRIN), besleme çıkışı (PWROUT), açık kollektör (OC), bağlantısız (NC), belirsiz (UNSPEC). Fikir KiCad ERC pin tipi
@@ -107,19 +107,18 @@ L1–L3 → PWRIN, U/V/W → PWROUT. Varsayılan şemalarda (yalnız pasif uçla
 | `ERC.BESLEMESIZ` | bilgi | Besleme girişi beslenmiyor |
 
 **Matrisin düzenlenmesi:** SEMADENETIM → "ERC matrisi" sekmesinde her hücre `uygun / bilgi / uyarı / hata` seçilir (projeye özel
-hücre mavi çerçeveli); blok uç tipi eşlemesi eklenir (ör. `PLC_DO` → `CIKIS`). Değişiklikler tek geri alma adımıdır ve
-`doc.vcErc = {matrix: {'OUT|OUT': 'warning'}, blocks: {BLOK: 'OUT' | {uç: tip}}}` olarak `.vcad` docExt `erc` içinde saklanır.
+hücre mavi çerçeveli); blok uç tipi eşlemesi eklenir (ör. `PLC_DO` → `CIKIS`). Değişiklikler tek geri alma adımıdır ve `.vcad` dosyasında saklanır.
 `UCTUR` özniteliği ATTRIB olduğundan DWG/DXF ile taşınır. Bulgular MESAJLAR'da "erc" paketindedir (yok sayma, "düzeldi" durumu ve CSV
 kural motorunun ortak özellikleridir; `docs/features/rules.md`).
 
-## E14 — Revizyon yönetimi
+## Revizyon yönetimi
 
 **Akış** (`REVIZYON`):
 1. Taban sürüm: bu çizimin adlandırılmış sürümlerinden biri (`SURUM`, `src/versions.js`). Geçerli çizim (A, yeni) taban sürümle
    (B, eski) KARŞILAŞTIR motoruyla (`src/compare.js compareDocs`; pano cetvelleri dahil) karşılaştırılır. Taban seçilmezse yalnız
    antet satırı eklenir.
 2. Değişiklik listesi (`changeRows`): nesne farkları (eklendi / silindi / değişti / taşındı / özellik; nesne, katman, konum,
-   ayrıntı), katman, blok tanımı ve pano cetveli farkları. Kayıtta en çok 2000 satır tutulur. Revizyon açıklaması, imzalar ve saklanan satırların ayrıntıları tam olarak kaydedilir. Yeni kayıtlarda varsayılan tarih ISO biçimindedir. Rapor tarihi ve değişiklik türleri belge dilinde gösterilir.
+   ayrıntı), katman, blok tanımı ve pano cetveli farkları (pano alanlarının eski → yeni değeriyle). Kayıtta en çok 2000 satır tutulur. Revizyon açıklaması, imzalar ve saklanan satırların ayrıntıları tam olarak kaydedilir. Yeni kayıtlarda varsayılan tarih ISO biçimindedir. Rapor tarihi ve değişiklik türleri belge dilinde gösterilir.
 3. Revizyon bulutu (`compare.js revcloudEntities`): değişiklik kümelerinin çevresine, `REVİZYON` katmanına (yoksa kırmızı
    oluşturulur). Bulutlar `_revId` taşır (DXF: VOLTCAD XDATA `revid`).
 4. Antet satırı: antetli her pafta (ya da seçilenler) için antetin hemen üstüne başlık satırı (bir kez) ve revizyon satırı
@@ -127,11 +126,13 @@ kural motorunun ortak özellikleridir; `docs/features/rules.md`).
    Sütunlar: Rev. · Tarih · Açıklama · Hazırlayan · Kontrol.
 5. Satır öznitelikleri **canlı alandır** (FIELD, `docs/features/fields.md`): `%<OZEL:Rev3.Tarih>%` gibi özel çizim özelliklerine
    bağlıdır; değerler proje özel özelliklerine (`Rev3.No`, `Rev3.Tarih`, `Rev3.Aciklama`, `Rev3.Hazirlayan`, `Rev3.Kontrol`) yazılır.
-   Antetin REV özniteliği `%<OZEL:Revizyon>%` alanına bağlanır (en yüksek indeks). Özellik `DWGPROPS` (`OZELOZELLIK`) penceresinden
+   Antetin REV özniteliği `%<OZEL:Revizyon>%` alanına bağlanır (paftanın girdiği en yüksek indeks). Yeni revizyona girmeyen
+   paftanın anteti kendi son satırının alanına (`%<OZEL:RevN.No>%`) bağlanır, indeksi değişmez. Özellik `DWGPROPS` (`OZELOZELLIK`) penceresinden
    değiştirilirse satır alan güncellemesiyle (`ALANGUNCELLE`) yenilenir.
-6. RAPORLAR revizyon listesine satır eklenir; satır eklenen paftaların sayfa revizyon indeksi (`projstruct` sayfa verisi `rev`)
-   yeni indeks olur. Revizyon kaydı `.vcad` docExt `revisions` içinde saklanır.
-7. İsteğe bağlı: tamamlanmış hâl "Rev N" adıyla sürüm olarak kaydedilir; değişiklik listesi PDF'i (`buildRevisionPdf`: revizyon
+6. RAPORLAR revizyon listesine satır eklenir (aynı indeksli elle girilmiş satır varsa eklenmez, geri almada da silinmez); satır eklenen paftaların sayfa revizyon indeksi (`projstruct` sayfa verisi `rev`)
+   yeni indeks olur. <!-- geliştirici -->Revizyon kaydı `.vcad` docExt `revisions` içinde saklanır.<!-- /geliştirici -->
+7. İsteğe bağlı: tamamlanmış hâl "Rev N" adıyla sürüm olarak kaydedilir ("Onay" doluysa onaylı ve korumalı). Bu ad doluysa yeni ad sorulur;
+   eski sürüm değişmez, vazgeçilirse sürümün kaydedilmediği söylenir; değişiklik listesi PDF'i (revizyon
    bilgisi, taban sürüm, özet tablosu, değişiklik listesi, revizyon geçmişi, PDF yer imleri) kaydedilir.
 
 Bulutlar, başlık / revizyon satırları ve antet REV alanı **tek geri alma adımıdır** (`src/multicommit.js`; model ve paftalar);
@@ -139,7 +140,7 @@ kayıt listesi, özel özellikler, RAPORLAR listesi ve sayfa indeksleri aynı ad
 oluşturduğu `REVİZYON` katmanı ve `VC_REV_BASLIK` / `VC_REV_SATIR` blok tanımları geri almada (başka nesne kullanmıyorsa)
 kaldırılır, yinelemede geri konur.
 
-**Revizyonun kendi nesneleri karşılaştırılmaz** (`compareForRevision`): `REVİZYON` katmanındaki ya da `_revId` taşıyan nesneler,
+**Revizyonun kendi nesneleri karşılaştırılmaz** (`compareForRevision`): `REVİZYON` katmanındaki ya da revizyon işareti taşıyan nesneler,
 `REVİZYON` katmanı ve `VC_REV_*` blok tanımları değişiklik listesine girmez ve bulut almaz — taban sürüm önceki bir revizyondan
 eskiyse önceki bulutlar / antet satırları "eklendi" sayılmaz.
 
@@ -154,7 +155,7 @@ revizyonların değişiklik listesi.
 - Seçim önerisi yalnız katalogdaki teknik verilere dayanır; seçicilik, kaskad (yedek koruma), I²t ve kablo Iz koordinasyonu ayrı
   modüllerde (TCC / seçicilik, boyutlandırma) denetlenir. Jenerik kayıtlar "tipik değer"dir; üretici verisi kullanıcı kütüphanesine
   aktarılmalıdır (KATALOGAL). Kontaktör örnekleri kurgusaldır.
-- Kontaktörde `In` alanı, `utilCat` kullanım kategorisindeki (varsayılan AC-3) anma işletme akımı Ie olarak yorumlanır. AC-1 / AC-4
+- Kontaktörde In, seçilen kullanım kategorisindeki (varsayılan AC-3) anma işletme akımı Ie olarak yorumlanır. AC-1 / AC-4
   dönüşümü yapılmaz.
 - ERC uç tipleri şema sembollerinde varsayılan olarak pasiftir; anlamlı ERC için PLC / kaynak / sürücü uçlarına `UCTUR` ya da blok
   eşlemesi verilmelidir. ERC iletken kesiti / renk kuralları içermez (renk kuralları `SCHEM.PERENK` / `SCHEM.NRENK`).

@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "Installation cancelled",
   "Yükleme penceresi açılamadı": "Could not open the installation dialog",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "Desktop updates come with the installer package.",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "Could not check for updates (you may be offline)",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "Could not check for updates (you may be offline)",
   "Yeni sürüm indiriliyor…": "Downloading new version…",
   "En son sürümü kullanıyorsunuz": "You are using the latest version",
   "Çevrimdışı kullanım…": "Offline use…",

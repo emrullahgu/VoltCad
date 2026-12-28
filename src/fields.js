@@ -15,7 +15,7 @@ import { fieldEnd } from './text/fieldcode.js';
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
-import { decodeAppName } from './dxfcompat.js';
+import { decodeAppName, splitOwnXdata } from './dxfcompat.js';
 import { t, numLocale, getOutLang, brokenDigits } from './i18n.js';
 import { formatN } from './scalelist.js';
 import { sheetMeta } from './projstruct.js';
@@ -379,7 +379,7 @@ export function objectProperty(e, prop, { blocks = new Map(), tag = '' } = {}) {
   switch (prop) {
     case 'AREA': { const r = entityAreaInfo(e, blocks); return r ? r.area : null; }
     case 'LENGTH': case 'PERIMETER': {
-      if (e.type === 'LINE') return Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y);
+      if (e.type === 'LINE') return Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, (e.endPoint.z || 0) - (e.startPoint.z || 0));
       if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') return bulgePolyInfo(e.vertices, (e.flag & 1) === 1).perimeter;
       if (e.type === 'POLYLINE3D') { let s = 0; const v = e.vertices || []; for (let i = 1; i < v.length + ((e.flag & 1) && v.length > 2 ? 1 : 0); i++) { const a = v[i - 1], b = v[i % v.length]; s += Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)); } return s; }
       if (e.type === 'ELLIPSE') { const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.majorAxisEndPoint.z || 0); let t0 = e.startAngle || 0, sw = ((e.endAngle ?? TAU) - t0) % TAU; if (sw <= 1e-12) sw += TAU; return ellipseArcLength(a, a * e.axisRatio, t0, t0 + sw); }
@@ -408,6 +408,20 @@ const plainText = (s) => String(s).replace(/\\P/g, ' ').replace(/\\[ACFHQTWfhqtw
 // ------------------------------------------------------------------ değerlendirme
 
 /**
+ * Dosyadan açılan çizimde kaynağı bulunmayan değerler: DWG / DXF proje bilgisini, özel özellikleri taşımaz. Bu oturumda bir kez bile değeri
+ * görülmemiş kaynak "bilinmiyor" sayılır ve yazı dosyadaki değeriyle kalır (sonuçta miss); görülüp sonra silinen kaynak boş / #### olur.
+ */
+const openedMemo = new WeakMap(), DXF = 'dxf'; // model belgesi → değeri görülmüş kaynaklar (Set)
+/** Çizim açıldı (yükleme kancaları). dxf: DXF / DWG, proje bilgisini hiç taşımaz */
+export const noteOpened = (modelDoc, dxf = false) => { openedMemo.set(modelDoc, Object.assign(new Set(dxf ? [DXF] : []), { sheets: new WeakSet(modelDoc.layouts || []) })); }; // sheets: dosyayla gelen paftalar (SAYFANO; sonradan eklenen / kopyalanan pafta sırasını yazar)
+const have = (ctx, key) => { ctx.opened?.add(key); };
+const lacks = (ctx, key) => !!ctx.opened && !ctx.opened.has(key);
+const meta = (ctx, n, v) => { if (v) have(ctx, n.key); return { text: formatCase(v || '', n.fmt), miss: !v && lacks(ctx, n.key) }; };
+/** Nesne / formül alanının (iç içe alanlar dahil) kaynağı bilinmiyor mu */
+const absent = (n, ctx) => (n.kind === 'object' ? !ctx.resolve?.(n.arg)?.e && lacks(ctx, `OBJECT:${n.arg}`)
+  : n.parts ? n.parts.some((p) => p.node && absent(p.node, ctx)) : !!evalNode(n, ctx, undefined).miss);
+
+/**
  * Bağlam (ctx):
  *   now: Date · event: 'open'|'save'|'plot'|'regen'|'manual'|'create' · file: {name, path}
  *   sheet: {name, number, count} (model alanında number boş) · scales: [N…] (paftanın pencere ölçekleri)
@@ -431,8 +445,10 @@ function evalNode(n, ctx, cached) {
     case 'FILENAME': case 'FILEBASE': case 'FILEPATH': case 'FILEDIR': return { text: formatFile(ctx.file, n.fmt) };
     case 'SHEETNAME': return { text: formatCase(ctx.sheet?.name ?? 'Model', n.fmt) };
     case 'PAGENO': {
-      const value = String(ctx.sheet?.pageNo ?? ctx.sheet?.number ?? '');
-      return { text: /^\d+$/.test(value) && /^0+$/.test(n.fmt) ? value.padStart(n.fmt.length, '0') : value };
+      const value = String(ctx.sheet?.pageNo ?? ctx.sheet?.number ?? ''), own = ctx.sheet?.ownNo;
+      const text = /^\d+$/.test(value) && /^0+$/.test(n.fmt) ? value.padStart(n.fmt.length, '0') : value;
+      if (own) { have(ctx, `PAGENO:${ctx.sheet.name}`); return { text }; }
+      return { text, cache: 0, miss: own === false && cached !== 0 && lacks(ctx, `PAGENO:${ctx.sheet.name}`) }; // önbellek 0: numara paftanın sırasıdır
     }
     case 'SHEETNUM': case 'SHEETCOUNT': {
       const v = n.key === 'SHEETNUM' ? ctx.sheet?.number : ctx.sheet?.count ?? 0;
@@ -441,27 +457,31 @@ function evalNode(n, ctx, cached) {
     }
     case 'SCALE': return { text: formatScale(ctx.scales, n.fmt) };
     case 'PROJECT': {
-      const p = ctx.project?.project || String(ctx.file?.name || '').replace(/\.(dwg|dxf|vcad)$/i, '');
-      return { text: formatCase(p, n.fmt) };
+      if (ctx.project?.project) { have(ctx, 'PROJECT'); return { text: formatCase(ctx.project.project, n.fmt) }; }
+      // önbellek 0: yazı dosya adıdır, dosya adını izler
+      return { text: formatCase(String(ctx.file?.name || '').replace(/\.(dwg|dxf|vcad)$/i, ''), n.fmt), cache: 0, miss: cached !== 0 && lacks(ctx, 'PROJECT') };
     }
-    case 'LOCATION': return { text: formatCase(ctx.project?.location || '', n.fmt) };
-    case 'OWNER': return { text: formatCase(ctx.project?.owner || '', n.fmt) };
-    case 'AUTHOR': return { text: formatCase(ctx.project?.author || ctx.login || '', n.fmt) };
-    case 'PROJDATE': return { text: ctx.reportDates && !n.fmt ? dateOut(ctx.project?.date) : formatCase(ctx.project?.date || '', n.fmt) };
+    case 'LOCATION': return meta(ctx, n, ctx.project?.location);
+    case 'OWNER': return meta(ctx, n, ctx.project?.owner);
+    case 'AUTHOR': return meta(ctx, n, ctx.project?.author || ctx.login);
+    case 'PROJDATE': return ctx.reportDates && !n.fmt ? { text: dateOut(ctx.project?.date) } : meta(ctx, n, ctx.project?.date);
     case 'CUSTOM': {
-      const c = ctx.custom || {};
+      const c = ctx.custom || {}, id = `CUSTOM:${foldKey(n.arg)}`;
       const k = Object.keys(c).find((x) => foldKey(x) === foldKey(n.arg));
-      return { text: k == null ? BAD : formatCase(String(c[k] ?? ''), n.fmt) };
+      if (k == null) return { text: BAD, miss: lacks(ctx, id) };
+      have(ctx, id);
+      return { text: formatCase(String(c[k] ?? ''), n.fmt) };
     }
     case 'OBJECT': {
       const v = objectValue(n, ctx);
-      if (v == null) return { text: BAD };
+      if (v == null) return { text: BAD, miss: absent(n, ctx) };
       if (typeof v === 'number') return { text: formatNumber(v, parseNumberFormat(n.fmt, ctx, { syntax: n.syntax, prec: OBJECT_PROPS[n.prop]?.num === 'angle' ? 0 : 2 })) };
       return { text: formatCase(v, n.fmt) };
     }
     case 'EXPR': {
       const v = exprValue(n, ctx, 0);
-      return { text: v == null ? BAD : formatNumber(v, parseNumberFormat(n.fmt, ctx, { syntax: n.syntax, prec: 2 })) };
+      if (v == null) return { text: BAD, miss: absent(n, ctx) };
+      return { text: formatNumber(v, parseNumberFormat(n.fmt, ctx, { syntax: n.syntax, prec: 2 })) };
     }
     default: return { text: BAD };
   }
@@ -470,6 +490,7 @@ function evalNode(n, ctx, cached) {
 function objectValue(n, ctx) {
   const t = ctx.resolve?.(n.arg);
   if (!t?.e) return null;
+  have(ctx, `OBJECT:${n.arg}`);
   return objectProperty(t.e, n.prop, { blocks: t.blocks, tag: n.tag });
 }
 
@@ -526,17 +547,27 @@ export function evalArithmetic(src) {
   try { const v = sum(); if (i !== s.length || !Number.isFinite(v)) return null; return v; } catch { return null; }
 }
 
+/** Son değerin alanlara düşen parçaları; tek türlü bölünemiyorsa null (yazı bütünüyle kalır) */
+function storedValues(parts, stored) {
+  const n = parts.filter((p) => p.node).length;
+  if (n > 4) return null;
+  const cut = (any) => new RegExp('^' + parts.map((p) => (p.lit != null ? p.lit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : any)).join('') + '$').exec(stored)?.slice(1);
+  const a = cut('([^]*?)'), b = cut('([^]*)');
+  return a && b && a.every((x, i) => x === b[i]) ? a : null;
+}
+
 /** MTEXT içinde değer: ters bölü, süslü parantez ve satır sonu kaçışlanır */
 const mtextEscape = (s) => String(s).replace(/\\/g, '\\\\').replace(/[{}]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\P');
 
 /**
  * Şablonu değerlendirir. cache: önceki değerlendirmenin alan başına önbelleği (dizi) — kayıt/çizdirme tarihleri.
+ * stored: şablonun yazıdaki son değeri — kaynağı bilinmeyen alan (miss) bu değerdeki metniyle kalır.
  * @returns {{text:string, cache:any[]|null, bad:number, count:number}}
  */
-export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = null } = {}) {
+export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = null, stored = null } = {}) {
   const parts = splitFields(template);
   let text = '', bad = 0, count = 0, anyCache = false;
-  const outCache = [];
+  const outCache = [], vals = [], miss = [];
   for (const p of parts) {
     if (p.lit != null) { text += p.lit; continue; }
     const i = count++;
@@ -545,9 +576,18 @@ export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = nu
     if (r.text === BAD) bad++;
     if (r.cache !== undefined) { outCache[i] = r.cache; anyCache = true; } else outCache[i] = null;
     const v = mtext ? mtextEscape(r.text) : String(r.text).replace(/\r?\n/g, ' ');
-    text += v;
+    text += v; vals.push(v); miss.push(!!r.miss);
   }
-  return { text, cache: anyCache ? outCache : null, bad, count };
+  // DXF / DWG'de dosya adıyla aynı olan, önbelleksiz PROJE yazısı proje adının kendisi olabilir: dosya adını izlemez
+  if (stored && ctx.opened?.has(DXF)) parts.filter((p) => p.node).forEach((p, i) => { if (miss[i] && p.node.key === 'PROJECT') outCache[i] = null; });
+  // boş kalmış yazı da değerdir: "####" onun yerine geçmez (ör. revizyon satırının boş KONTROL hücresi)
+  if (stored != null && (stored || text.includes(BAD)) && text !== stored && miss.some(Boolean)) {
+    const old = storedValues(parts, stored);
+    if (!old) return { text: stored, cache, bad: 0, count };
+    let i = 0; text = '';
+    for (const p of parts) { if (p.lit != null) { text += p.lit; continue; } text += miss[i] ? old[i] : vals[i]; if (miss[i]) outCache[i] = null; i++; }
+  }
+  return { text, cache: anyCache && outCache.some((x) => x != null) ? outCache : null, bad, count };
 }
 
 // ------------------------------------------------------------------ alan taşıyıcıları (TEXT, MTEXT, INSERT öznitelikleri)
@@ -579,12 +619,12 @@ const clearField = (h) => { delete h._fld; delete h._fldv; delete h._fldc; };
  */
 export function syncHolder(h, ctx, { mtext = false, evaluate = true } = {}) {
   const raw = holderText(h);
-  let converted = false;
+  let converted = false, stored = h._fldv;
   if (typeof h._fld === 'string') {
     if (h._fldv == null || norm(raw) !== norm(h._fldv)) {
-      if (isFieldTemplate(raw)) { if (raw !== h._fld) delete h._fldc; h._fld = raw; converted = true; }
+      if (isFieldTemplate(raw)) { if (raw !== h._fld) { delete h._fldc; stored = null; } h._fld = raw; converted = true; }
       else {
-        const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc });
+        const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored: h._fldv });
         if (norm(r.text) !== norm(raw)) { clearField(h); return 'dropped'; }
         h._fldv = raw;
       }
@@ -592,7 +632,7 @@ export function syncHolder(h, ctx, { mtext = false, evaluate = true } = {}) {
   } else if (isFieldTemplate(raw)) { h._fld = raw; delete h._fldc; converted = true; }
   else return 'none';
   if (!evaluate && !converted) return 'same';
-  const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc });
+  const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored });
   if (r.cache) h._fldc = r.cache; else delete h._fldc;
   h._fldv = r.text;
   if (r.text !== raw) { setHolderText(h, r.text); return converted ? 'converted' : 'updated'; }
@@ -602,8 +642,9 @@ export function syncHolder(h, ctx, { mtext = false, evaluate = true } = {}) {
 /** Taşıyıcıya şablon atar ve değerlendirir (FIELD komutu); boş/alan içermeyen şablon alanı kaldırır */
 export function applyTemplate(h, template, ctx, { mtext = false } = {}) {
   if (!isFieldTemplate(template)) { clearField(h); setHolderText(h, String(template ?? '')); return false; }
+  const same = h._fld === template, cache = same ? h._fldc : null, stored = same ? h._fldv : null;
   h._fld = template; delete h._fldc;
-  const r = evaluateTemplate(template, ctx, { mtext });
+  const r = evaluateTemplate(template, ctx, { mtext, cache, stored });
   if (r.cache) h._fldc = r.cache;
   h._fldv = r.text;
   setHolderText(h, r.text);
@@ -640,8 +681,8 @@ export function contextFor(modelDoc, sp, base = {}, extra = {}) {
   const unitMm = unitToMeter(modelDoc.units) * 1000;
   return {
     now: new Date(), file: { name: modelDoc.name || '', path: null }, project: {}, custom: {}, login: '',
-    ...base, ...extra, units: modelDoc.units ?? 4, unitCfg: unitsOf(modelDoc),
-    sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, pageNo: sheetMeta(modelDoc.vcRefdes, sp.layout.name, sp.index).pageNo, count: n } : { name: 'Model', number: '', count: n },
+    ...base, ...extra, opened: openedMemo.get(modelDoc), units: modelDoc.units ?? 4, unitCfg: unitsOf(modelDoc),
+    sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, pageNo: sheetMeta(modelDoc.vcRefdes, sp.layout.name, sp.index).pageNo, ownNo: modelDoc.vcRefdes?.sheets?.[sp.layout.name]?.pageNo ? true : openedMemo.get(modelDoc)?.sheets.has(sp.layout) ? false : undefined, count: n } : { name: 'Model', number: '', count: n },
     scales: sp.layout ? viewportScales(sp.layout.viewports, unitMm / layoutPageUnitMm(modelDoc, sp.layout.name)) : [],
   };
 }
@@ -790,6 +831,7 @@ export function fieldXdataPairs(payload) {
 /** LibreDWG'den okunan varlığın VOLTCAD_FIELD XDATA'sı → alan verisi (take: kayıt e.xdata'dan çıkarılır) */
 export function readFieldXdata(e, take = false) {
   if (!Array.isArray(e?.xdata)) return null;
+  splitOwnXdata(e);
   const i = e.xdata.findIndex((x) => decodeAppName(x?.appName).toUpperCase() === FIELD_APPID);
   if (i < 0) return null;
   const vals = (e.xdata[i].value || []).filter((v) => v?.code === 1000).map((v) => String(v.value ?? ''));
@@ -815,10 +857,17 @@ export function applyFieldPayload(e, p) {
   return n;
 }
 
+/** Geçiş verisindeki (e._pass, src/dxfpass.js) alan kaydı bırakılır: güncelini fieldDxfWriter yazar, yoksa her kayıtta nesneye bir eski kopya daha eklenirdi */
+function dropCarried(e) {
+  if (!e?._pass?.xd) return;
+  let on = true; const xd = e._pass.xd.filter(([c, v]) => { if (c === 1001) on = String(v).toUpperCase() !== FIELD_APPID; return on; });
+  if (xd.length) e._pass.xd = xd; else delete e._pass.xd;
+}
 /** Yükleme kancası: model ve pafta varlıklarındaki alan verisini geri yükler */
 export function restoreFieldsFromDxf(doc) {
   let n = 0;
-  const each = (e) => { const p = readFieldXdata(e, true); if (p) n += applyFieldPayload(e, p); };
+  noteOpened(doc, true);
+  const each = (e) => { const p = readFieldXdata(e, true); if (p) { n += applyFieldPayload(e, p); dropCarried(e); } };
   for (const it of doc.items.values()) each(it.e);
   for (const L of doc.layouts || []) for (const e of L.entities || []) each(e);
   return n;
@@ -846,6 +895,7 @@ function beginWrite(w) {
   if (!st) {
     st = { busy: new Set(), n: 0 };
     writeState.set(w, st);
+    if (!openedMemo.has(w.doc)) noteOpened(w.doc); // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
     try { updateAllFields(w.doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
   }
   return st;

@@ -13,7 +13,7 @@
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "区域功率 {a} W 与图形中的灯具不符（现为 {b} W）— 请在 LENI 窗口中重新生成区域",
   "Aydınlatma sonuçlarının güncelliği": "照明结果的时效性",
   "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "灯具、类型、房间或维护系数更改后未重新计算的照明结果及平面图上的摘要文字",
-  "Bayat aydınlatma sonucu": "照明结果已过期",
+  "Güncel olmayan aydınlatma sonucu": "照明结果已过期",
   "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}：已过期，{why}；图形中的文字和保存的结果是旧的",
   "{cmd} ile yeniden hesaplayın": "请用 {cmd} 重新计算",
   "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "已更新该边界的现有布置：{name}{kept} — “放置到图形中”将替换原有组件",

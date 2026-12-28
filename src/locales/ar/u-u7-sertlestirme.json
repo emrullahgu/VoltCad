@@ -5,7 +5,7 @@
   "Güncellemeyi denetle": "التحقق من التحديث",
   "Kur…": "تثبيت…",
   "Denetleniyor…": "جارٍ التحقق…",
-  "Güncelleme adresi yapılandırılmamış.": "لم يُضبط عنوان التحديث.",
+  "Bu sürümde otomatik güncelleme yok. Yeni sürümün kurulum dosyasını programı aldığınız yerden edinin.": "لا يوجد تحديث تلقائي في هذا الإصدار. احصل على ملف تثبيت الإصدار الجديد من المكان الذي حصلت منه على البرنامج.",
   "Güncelleme bildirimi ({channel})": "بيان التحديث ({channel})",
   "Sunucu yanıtı: HTTP {status}": "استجابة الخادم: HTTP {status}",
   "Yeni sürüm: {version} ({size}, {kind}). İmza doğrulandı.": "إصدار جديد: {version} ({size}، {kind}). تم التحقق من التوقيع.",
@@ -20,7 +20,7 @@
   "Güncellemeleri denetle…": "التحقق من التحديثات…",
   "Güncelleme denetimi": "التحقق من التحديث",
   "Yeni sürüm bilgisini ve (onaylarsanız) kurulum dosyasını indirmek için. Çiziminiz, kullanıcı ya da cihaz bilgisi gönderilmez; sunucu yalnız IP adresinizi görür.": "لتنزيل معلومات الإصدار الجديد و(إذا وافقت) ملف التثبيت. لا يُرسل رسمك أو معلومات المستخدم أو الجهاز؛ ويرى الخادم عنوان IP الخاص بك فقط.",
-  "Bu derlemede güvenilir güncelleme anahtarı yapılandırılmamış. Güncellemeleri resmî imzalı sürümden alın.": "لم يُضبط مفتاح تحديث موثوق في هذا الإصدار. احصل على التحديثات من الإصدار الرسمي الموقَّع.",
+  "Bu sürüm kendini güncelleyemez. Yeni sürümün kurulum dosyasını programı aldığınız yerden edinin.": "لا يمكن لهذا الإصدار تحديث نفسه. احصل على ملف تثبيت الإصدار الجديد من المكان الذي حصلت منه على البرنامج.",
   "Güncelleme bildiriminin imzası geçersiz; bildirim reddedildi.": "توقيع بيان التحديث غير صالح؛ رُفض البيان.",
   "Güncelleme bildirimi tanınmayan bir anahtarla imzalanmış; reddedildi.": "بيان التحديث موقَّع بمفتاح غير معروف؛ رُفض.",
   "Güncelleme bildirimini imzalayan anahtarın süresi dolmuş.": "انتهت صلاحية المفتاح الذي وقَّع بيان التحديث.",
@@ -61,7 +61,7 @@
   "Kurulum onayı bekleniyor…": "بانتظار تأكيد التثبيت…",
   "Kurulum onayı bekleniyor": "بانتظار تأكيد التثبيت",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "التنزيل أو التثبيت جارٍ؛ انتظر حتى ينتهي.",
-  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: blokların içindeki nesne sayısı sınırı aştığı için {n} blok tam çizilmedi ({names}).": {
     "zero": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في {n} مرجع من مراجع الكتل ({names}).",
     "one": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في مرجع واحد ({n}) من مراجع الكتل ({names}).",
     "two": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في مرجعين ({n}) من مراجع الكتل ({names}).",
@@ -82,7 +82,7 @@
   "Çıktı eksik olacak": "ستكون المخرجات ناقصة",
   "Eksik çıktı alınsın mı? Sayfaya \"eksik çıktı\" notu basılır.": "هل تريد إنشاء المخرجات الناقصة؟ تُطبع على الصفحة ملاحظة \"مخرجات ناقصة\".",
   "Yine de çıktı al": "إنشاء المخرجات على أي حال",
-  "Vazgeçildi: çizim eksik": "تم الإلغاء: الرسم ناقص",
+  "çizim eksik gösterildiği için vazgeçtiniz": "تم الإلغاء: الرسم ناقص",
   "3B geometri EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi": {
     "zero": "الهندسة ثلاثية الأبعاد ناقصة: قُطع محتوى الكتل عند حد التوسيع في {n} كائن",
     "one": "الهندسة ثلاثية الأبعاد ناقصة: قُطع محتوى الكتل عند حد التوسيع في كائن واحد ({n})",

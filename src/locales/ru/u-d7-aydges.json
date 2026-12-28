@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "Старых светильников к удалению: {n}, вместе с итоговым текстом. Если сохранить оба варианта, в ведомости и мощности цепи учитываются оба.",
+  " — kaldırılan eski armatür: {n}": " — удалено старых светильников: {n}",
+  "Silinmeyecekler: {list}": "Не будут удалены: {list}",
+  "Bu odada önceki AYD yerleşimi var": "В этом помещении уже есть расстановка AYD",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: сохранённое из прежней расстановки учитывается в ведомости вместе с новым: {list}",
+  "devreye atanmış: {v}": "назначен в цепь: {v}",
+  "tipi değiştirilmiş": "тип изменён",
+  "yeri değiştirilmiş": "перемещён",
+  "verisi değiştirilmiş": "данные изменены",
+  "değişip değişmediği bilinmiyor": "неизвестно, изменялся ли",
+  "özet yazısı": "итоговый текст",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "Длина кабеля AC не введена: автоматическое сечение {S} мм² выбрано только по току",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "Сечение AC {S} мм² выбрано по току: даже {max} мм² не обеспечивает предел падения напряжения {lim} %",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "Сечение AC {S} мм²: определило падение напряжения (по току хватило бы {Si} мм², ΔU {vd} % > {lim} %)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "Сечение AC {S} мм²: определил ток (предел падения напряжения тоже соблюдён)"
+}

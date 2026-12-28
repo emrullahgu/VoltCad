@@ -1,0 +1,4 @@
+{
+  "{name}: yüzeyin kotu, yüksekliği ya da yansıtması odanınkiyle uyuşmuyor — oda değiştiyse yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: 면의 레벨, 높이 또는 반사율이 방과 일치하지 않습니다 — 방이 변경되었다면 면을 삭제하고 ODAYUZEY로 다시 만드십시오",
+  "Kotu hiçbir kata uymayan açıklık ya da engel, üst üste duran odalardan bu odaya bağlandı — nesnenin Z kotunu odanın döşeme kotuna getirin": "레벨이 어느 층에도 맞지 않는 개구부 또는 장애물이 위아래로 겹친 방 중 이 방에 연결되었습니다 — 객체의 Z 레벨을 방의 바닥 레벨에 맞추십시오"
+}

@@ -33,6 +33,11 @@ Eklenti yöneticisinde (`PLUGINS`) ağ izni isteyen her eklentinin satırında i
 
 ## Nabız (heartbeat)
 
+Uygulama çalışan her eklentiyi düzenli aralıkla yoklar. Sonsuz döngüye giren ya da takılan eklenti yanıt veremez; 15 saniye yanıt
+vermezse (açılışta 30 saniye) durdurulur, komutları ve panelleri kaldırılır, durumu "yanıt vermiyor" olur ve uyarı gösterilir. Neden, eklentinin günlüğüne yazılır; verdiğiniz izinler
+silinmez. Eklentiyi yöneticideki ▶ ya da "Yenile" ile yeniden başlatabilirsiniz. Arka plandaki sekmede çalışan eklenti haksız yere durdurulmaz.
+
+<!-- geliştirici -->
 Uygulama her eklentiye düzenli aralıkla `{t:'ping', n}` iletisi yollar. `n` 128 bitlik rastgele bir sayıdır.
 Worker'daki önyükleyici aynı sayıyla `{t:'pong', n}` döner. Önyükleyiciyi uygulama ürettiği için eski (v1)
 eklentiler de nabzı yanıtlar, eklenti yazarının bir şey yapması gerekmez.
@@ -54,9 +59,20 @@ Süre dolunca Worker sonlandırılır (`terminate`) ve eklentinin komutları ile
 "yanıt vermiyor" olur ve kullanıcıya uyarı gösterilir. Eklentinin günlüğüne neden yazılır. Onay kaydı silinmez.
 Kullanıcı yöneticideki ▶ ya da "Yenile" ile eklentiyi yeniden başlatabilir. Güvenlik ayarı değiştiğinde nabzı kesilen
 eklenti kendiliğinden yeniden başlatılmaz.
+<!-- /geliştirici -->
 
 ## "Her seferinde sor"
 
+İzin onayında `modify-drawing` (çizimi değiştirme) izninin altında "Her seferinde sor" kutusu vardır. İşaretliyken eklentinin her değişikliği
+uygulanmadan önce sorulur: kaç nesnenin ekleneceği, değişeceği ve silineceği, hangi katman, değişken ve blokların değişeceği yazılır.
+- Düğmeler: "Reddet" (varsayılan), "Uygula", "Bu oturumda sorma". Reddedilen değişiklik çizime hiç uygulanmaz.
+- "Bu oturumda sorma" yalnız o çalışma için geçerlidir; eklenti yeniden başlayınca yine sorulur.
+- Soru açıkken gelen ikinci değişiklik reddedilir. Bir reddin ardından 10 saniye boyunca aynı istek sorulmadan reddedilir.
+- Seçim bu cihazda tutulur, çizime yazılmaz.
+- Dosya izninde dosyayı her zaman siz seçersiniz; ağ izninde her gönderim önizlemeyle sorulur, "her zaman izin ver" yoktur.
+- Eklenti hem çizimi okuma hem ağ iznine sahipse her ağ önizlemesinde "gönderilen içerik çizim verisi içerebilir" uyarısı çıkar.
+
+<!-- geliştirici -->
 İzin onayında `modify-drawing` izninin altında "Her seferinde sor" kutusu vardır. Seçilirse izin verilir ama
 eklentinin her değişiklik çağrısından önce (`applyOps`, `entmod`, `setvar`) kullanıcıya sorulur:
 
@@ -88,9 +104,18 @@ uygulandı. `read-drawing` ve `network` izinleri birlikte verilmiş eklentinin h
 "bu eklenti çizimi okuma iznine de sahip; gönderilen içerik çizim verisi içerebilir". Yasaklama ya da insan
 incelemesi zorunluluğu mağaza tarafının (store-catalog-ci, "insan incelemesi zorunlu" etiketi) işidir.
 Kullanıcı başka bir kural seçerse burada değiştirilir.
+<!-- /geliştirici -->
 
 ## Ağ günlüğü ve ağ ilkesi
 
+Eklentinin her ağ isteği sırayla denetlenir: izin verilmiş ve adresi paketinde bildirilmiş mi, yöneticide o eklenti için "Ağ: kapalı"
+seçilmiş mi, siz gönderimi onayladınız mı. Engellenen denemeler de günlüğe yazılır.
+- Sonuçlar: gönderildi, rıza yok, önizlemede vazgeçildi, engellendi, hata.
+- En çok 500 kayıt tutulur; 90 günden eski kayıt silinir. Günlüğü istediğiniz an tümüyle ya da eklenti başına temizleyebilirsiniz.
+- Saklanan: zaman, eklenti, yöntem, adres (sorgu kısmı olmadan, en çok 200 karakter), gövde boyutu, sonuç ve neden.
+- Saklanmayan (KVKK md. 4 ölçülülük): istek içeriği, başlıklar, anahtarlar ve adresin sorgu kısmı.
+
+<!-- geliştirici -->
 Her eklenti ağ isteği şu sırayla geçer:
 
 1. **Kanal denetimi** (`createHostChannel`): izin verilmemişse ya da adres manifestte yoksa istek reddedilir.
@@ -115,10 +140,16 @@ PLUGINNETLOG penceresinde etkin dile çevrilir; yalnız `error` sonucunun nedeni
 
 Bu günlük çıkış kapısının denetim kaydından ayrıdır. Denetim kaydı kapıdan geçen her gönderimi (hedef, boyut, SHA-256)
 tutar. Ağ günlüğü kapıya ulaşmadan engellenen eklenti denemelerini de gösterir.
+<!-- /geliştirici -->
 
 ## Manifest v2
 
-`manifestVersion` yoksa manifest 1 sayılır ve Dalga 2 kuralları aynen geçerlidir. `apiVersion` değişmedi: hâlâ yalnız
+Ağ izni isteyen yeni eklenti paketleri, bağlandıkları her adresin amacını ve KVKK md. 10 aydınlatma bilgisini (veri sorumlusu, amaç,
+aktarılan taraf; isteğe bağlı saklama süresi ve iletişim) bildirmek zorundadır. İzin onayında bu bilgi "yayımcının beyanı" başlığıyla
+gösterilir; VoltCAD doğruluğunu denetlemez. Bu bilgiyi bildirmeyen eski paketlerde kırmızı bir not çıkar.
+
+<!-- geliştirici -->
+`manifestVersion` yoksa manifest 1 sayılır ve eski kurallar aynen geçerlidir. `apiVersion` değişmedi: hâlâ yalnız
 `1` (getApi() v1). Manifest sürümü ile API sürümü ayrı şeylerdir. Mağaza kataloğundaki `apiVersion` eşleşmesi
 (`src/store/catalog.js`) etkilenmez.
 
@@ -162,6 +193,9 @@ onay kayıtlarını ve imzaları geçersiz kılmaz.
 İzin onayında gerekçe her iznin altında "Yayımcının gerekçesi" olarak gösterilir. `privacy` ayrı bir kutuda
 "yayımcının beyanı" başlığıyla gösterilir ve VoltCAD tarafından denetlenmediği belirtilir. Ağ isteyip `privacy`
 bildirmeyen (v1) eklentide kırmızı bir not çıkar.
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Protokol ekleri (sürüm 1 içinde, geriye uyumlu)
 
@@ -172,6 +206,10 @@ bildirmeyen (v1) eklentide kırmızı bir not çıkar.
 - `createHostChannel` yeni seçenekleri: `ask`, `confirm`, `onPong`, `onNetAttempt`. Yeni yöntemler: `ping(nonce)`,
   `allowSession(izin)`. Seçenekler verilmezse eski davranış aynen sürer.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Electron ve CSP
 
 Bu birim `electron/main.cjs`, `electron/preload.cjs` ve `index.html` CSP'sine dokunmaz. Eklenti kodu oluşturucudaki
@@ -180,8 +218,16 @@ Worker'da çalışır. Pencere ayarları ürünleşme güvenlik düzeltmeleriyle
 (`electron/main.cjs` `sec.guardIpc`; ad alanlı kanallarda ipc hub `isTrustedSender`). Eklenti ağ isteği masaüstünde ana süreçten ve çıkış kapısının izin listesiyle gider
 (Electron Security Checklist: bağlam yalıtımı, korumalı alan, IPC gönderen doğrulaması).
 
+<!-- /geliştirici -->
+
 ## Sınırlar (bilerek)
 
+- Eklentinin işlemci ve bellek kullanımı sınırlanamaz. Yanıt vermeye devam edip çok iş yapan eklentiyi yöneticideki "Durdur" ile kesin.
+- Yayımcının verdiği gerekçe ve aydınlatma bilgisinin doğruluğunu VoltCAD denetleyemez.
+- "Bu oturumda sorma" kalıcı değildir. Hiç sorulmasın isterseniz izin onayında kutunun işaretini kaldırın.
+- Sonsuz döngülü eklentiyle gerçek tarayıcıda uçtan uca deneme yapılmadı.
+
+<!-- geliştirici -->
 - Worker'da gerçek CPU ve bellek kotası yoktur, tarayıcı böyle bir API sunmaz. Nabız yalnız yanıt veremeyen eklentiyi
   yakalar. Arada yanıt verip yine de çok iş yapan eklentiyi durdurmaz, bunun için yöneticide "Durdur" düğmesi vardır.
 - Yapısal kopya (structured clone) maliyeti boyut denetiminden önce tarayıcıda oluşur (Dalga 2 notu, değişmedi).
@@ -190,6 +236,7 @@ Worker'da çalışır. Pencere ayarları ürünleşme güvenlik düzeltmeleriyle
 - "Bu oturumda sorma" kalıcı değildir. Kalıcı "her zaman uygula" isteyen kullanıcı izin onayında kutuyu kaldırır.
 - Gerçek Worker ile nabız davranışı birim testinde vm üzerinden sınandı. Gerçek Chromium'da sonsuz döngülü eklentiyle
   uçtan uca deneme yapılmadı (**doğrulanmalı**).
+<!-- /geliştirici -->
 
 ## Testler
 

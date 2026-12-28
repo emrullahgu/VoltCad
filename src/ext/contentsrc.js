@@ -89,7 +89,7 @@ async function parse(name, data, whole = false) {
     return d;
   }
   const app = H()?.app;
-  if (!app?.parseCad) throw new Error(t('DWG/DXF ayrıştırıcısı hazır değil'));
+  if (!app?.parseCad) throw new Error(t('DWG / DXF okuyucu hazır değil; programı yeniden başlatın'));
   const { db } = await app.parseCad(name, buf);
   // model alanı nesneleri tanım listesinde gösterilmez: büyük çizimde geometri hesabı yapılmasın
   const ms = (db.blocks || []).find((b) => /^\*model_space$/i.test(b.name))?.handle;

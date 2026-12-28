@@ -21,8 +21,10 @@ import { PAPERS, buildPdf, basePdfFonts } from './pdf.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { rowDeviceText } from './selectivity.js';
-import { computeProject, computePanel, mainRcdLabel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
+import { computeProject, computePanel, mainRcdLabel, KINDS as PANEL_KINDS, rcdLabel, rowIb, rowStatus, rowStatusText } from './panel.js';
 import { parallelCount } from './boq.js';
+import { scheduleDrift, driftFor } from './autocircuit.js';
+import { unitToMeter } from './calc.js';
 import { diagramClassifier } from './diagsym.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
@@ -387,18 +389,21 @@ function panelRows(ctx) {
   const list = ctx.project?.list || [];
   if (!list.length) return [];
   let res;
-  try { res = computeProject(list, ctx.project?.source || null); } catch { res = new Map(list.map((pn) => { try { return [pn.name, computePanel(pn)]; } catch { return [pn.name, null]; } })); }
+  try { res = computeProject(list, ctx.project?.source || null); } catch { res = new Map(list.map((pn) => { try { return [pn, computePanel(pn)]; } catch { return [pn, null]; } })); } // pano nesnesiyle: aynı adlı panolar birbirini ezmez
+  const drift = ctx.doc?.items ? scheduleDrift(ctx.doc, list, { unitM: unitToMeter(ctx.doc.units ?? 4) }) : [];
   const out = [];
   for (const pn of list) {
-    const r = res.get(pn.name);
+    const r = res.get(pn) || res.get(pn.name);
     if (!r) continue;
+    const stale = driftFor(drift, list, pn).length > 0; // cetvel çizimle uyumsuz: sağlanan koşul "uygun" yazılmaz
     for (const c of r.rows || []) {
+      const st = rowStatus(pn, c);
       const rec = catOf(ctx, c.catalogId);
       out.push({
         panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
-        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(c.I, null), protection: c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
+        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
         cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
-        okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : c.okIz ? tOut('uygun') : tOut('YETERSİZ'), catalogId: c.catalogId || '', description: rec?.description || '',
+        okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : !c.okIz ? tOut('YETERSİZ') : stale ? tOut('kontrol edilemedi') : tOut('uygun'), result: rowStatusText(stale && st === 'ok' ? 'unchecked' : st, tOut), catalogId: c.catalogId || '', description: rec?.description || '',
         panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',
       });
     }
@@ -438,7 +443,7 @@ export const SOURCES = {
   },
   panels: {
     label: t('Pano cetvelleri'), rows: panelRows,
-    fields: [['panel', t('Pano')], ['no', t('Devre')], ['desc', t('Açıklama')], ['kind', t('Tür')], ['phase', t('Faz')], ['P', 'P (kW)'], ['Pel', 'Pel (kW)'], ['I', 'I (A)'], ['protection', t('Koruma')], ['rcd', t('KAK')], ['cable', t('Kablo')], ['L', 'L (m)'], ['pct', '%e'], ['okIz', t('Iz denetimi')]],
+    fields: [['panel', t('Pano')], ['no', t('Devre')], ['desc', t('Açıklama')], ['kind', t('Tür')], ['phase', t('Faz')], ['P', 'P (kW)'], ['Pel', 'Pel (kW)'], ['I', 'I (A)'], ['protection', t('Koruma')], ['rcd', t('KAK')], ['cable', t('Kablo')], ['L', 'L (m)'], ['pct', '%e'], ['okIz', t('Iz denetimi')], ['result', t('Sonuç')]],
   },
   revisions: {
     label: t('Revizyon listesi'), rows: revisionRows,

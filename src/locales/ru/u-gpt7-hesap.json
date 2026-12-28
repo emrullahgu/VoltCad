@@ -1,0 +1,16 @@
+{
+  "{gun}.{ay}.{yil} takvimde olmayan bir tarih": "{gun}.{ay}.{yil} — такой даты нет в календаре",
+  "K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0'dan büyük K girin": "Все часы профиля K равны 0: пиковую нагрузку {v} кВА нельзя распределить по профилю; введите K больше 0 хотя бы для одного часа",
+  "Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı": "Высота глаз ({a} м) должна быть меньше высоты потолка ({b} м)",
+  "Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez": "Все светильники находятся на высоте глаз ({a} м) или ниже: UGR проверить нельзя",
+  "{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: частично УСТАРЕЛО; текущий результат не достигает требуемого значения (не соответствует) — пересчитайте командой YUZEYHESAP: {list}",
+  "Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²": "Сечение S = {S} мм² невозможно: полная площадь жилы диаметром {dc} мм равна {A} мм²",
+  "R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km": "R20 = {R} Ом/км невозможно: сплошная жила диаметром {dc} мм имеет сопротивление {Rmin} Ом/км",
+  "İdeallik çarpanı n geçersiz: Voc değerlendirilmedi": "Недопустимый коэффициент идеальности n: Voc не оценено",
+  " — bu sınırı sağlayan tablo kesiti yok: hattı kısaltın, gerilimi yükseltin ya da kesiti elle girin": " — ни одно сечение из таблицы не обеспечивает этот предел: сократите линию, повысьте напряжение или введите сечение вручную",
+  "Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0'dan büyük değer girin": "Ширина прохода 0 м, и между столами или рядами нет зазора: столы смыкаются, предел непрерывного блока ({run} м) применить нельзя. Введите ширину прохода больше 0",
+  "Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var": "Ширина прохода 0 м: проход между блоками не оставлен, есть только зазоры между столами и рядами",
+  "{alan}: tam sayı olmalı (girilen \"{v}\")": "{alan}: должно быть целым числом (введено «{v}»)",
+  "Toplam ve yıllık bedel eksiktir: yalnız bedeli hesaplanabilen dönemleri kapsar.": "Общая и годовая суммы неполные: они охватывают только периоды, для которых плату удалось рассчитать.",
+  "{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)": "{line}; соответствие проверить нельзя: введённая θmax = {a} °C выше предела {b} °C выбранной изоляции (проверьте по документу изготовителя)"
+}

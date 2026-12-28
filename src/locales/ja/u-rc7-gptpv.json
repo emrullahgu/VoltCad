@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "この配置の屋根 / 敷地境界が図面から削除されています: 削除を元に戻すか、新しい境界を選択して GESYERLES を実行してください",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "選択された太陽光配置がプロジェクトにありません — GESVERIMウィンドウで配置を選択してください",
+  "DC kablo kaybı (GESDC)": "DCケーブル損失 (GESDC)",
+  "AC kablo kaybı (GESDC)": "ACケーブル損失 (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "図面のストリングが設計と一致しません — 重複: {dup}、不足: {miss}。GESYERLES で配置し直してください",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "設計のうち{n}ストリングは他の配置で使用済みです。この配置では残りの{m}ストリングを構成します",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "インバータのACケーブルを確認できませんでした: {v} の許容電流表がありません（アルミニウムまたは60 °Cゴム絶縁） — 銅のPVCまたはXLPEケーブルを選択してください",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "架台1台（平面で {w} × {d} m）が連続ブロックの上限（{run} m）を超えています: 架台の列数または段数を減らしてください",
+  "string sigortası gerekli": "ストリング ヒューズが必要"
+}

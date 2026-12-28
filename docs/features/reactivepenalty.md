@@ -27,15 +27,19 @@ kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inc
 | AG, kurulu güç 50 kVA altı | %33 | %20 | boş |
 | OG | %20 | %15 | boş |
 
-- **Fiyat verilmez.** Birim fiyat (TL/kVArh) faturadan ya da tarife tablosundan girilir. Fiyat yoksa tutar hesaplanmaz, yalnız
-  bedellenecek kVArh gösterilir. Fatura satırındaki fiyat, grup fiyatının yerine geçer.
+- **Fiyat verilmez.** Birim fiyat (TL/kvarh) faturadan ya da tarife tablosundan girilir. Fiyat yoksa tutar hesaplanmaz, yalnız
+  bedellenecek kvarh gösterilir. Fatura satırındaki fiyat, grup fiyatının yerine geçer.
 - **Bedellendirme:** sınır aşılınca dönemin tüm reaktif enerjisi (varsayılan) ya da yalnız aşan kısım.
 - Tablo JSON olarak yüklenir ve kaydedilir (`voltcad.reaktifceza/1`). Grubun `limits` alanı `null` ise tablonun genel sınırı geçerlidir.
 - "Doğruladım" kutusu işaretlenene kadar pencere ve rapor "DOĞRULANMALI" yazar.
 
 ## Fatura verisi
-Sütunlar: dönem; aktif kWh; endüktif kVArh; kapasitif kVArh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
+Sütunlar: dönem; aktif kWh; endüktif kvarh; kapasitif kvarh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
 Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; dönem hücresi boşsa satır "#n" adını alır.
+
+CSV çıktısında bedeli hesaplanamayan dönem varsa toplam bedel `?` yazılır. Pencere ve PDF, yazılan toplamın yalnız hesaplanabilen dönemleri kapsadığını bildirir.
+
+Girilmemiş sayaç okuması 0 sayılmaz: o dönemin oranı boş kalır, bilinen aşım yoksa "sınır aşılmadı" yerine "kontrol edilemedi" yazılır. Okuma gerçekten 0 ise 0 girin. Eksi ya da olanaksız değer taşıyan dönem hiç değerlendirilmez, alan adıyla bildirilir.
 - Tek virgül her zaman ondalıktır: `845,250` = 845,25; `0,850` = 0,85. Virgül yalnız birden çok grupta (`1,234,567`) ya da ondalık
   noktadan önce (`1,234.5`) binliktir.
 - Tek noktalı üç hane enerji, saat ve demant sütunlarında binlik (`1.234` = 1234), fiyat sütunlarında ondalık (`2.145` = 2,145) okunur.
@@ -46,7 +50,7 @@ Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; d�
 - Yıllık karşılık = toplam bedel · 12 / dönem sayısı (dönem bir ay kabul edilir).
 - Güç P = demant; demant yoksa aktif enerji / saat × pay (varsayılan 720 saat, ×1,25).
 - Qc = P · (tanφ₁ − tanφ₂), hedef cos φ₂ = 0,99. En büyük Qc isteyen dönem belirleyicidir. Girilen hedef, uygulanan endüktif sınırın %90'ını
-  sağlamıyorsa hesap bunu sağlayan daha yüksek hedefle yapılır ve öneride yazılır. Kademe planı `src/compensation.js` ile aynıdır.
+  sağlamıyorsa hesap bunu sağlayan daha yüksek hedefle yapılır ve öneride yazılır. <!-- geliştirici -->Kademe planı `src/compensation.js` ile aynıdır.<!-- /geliştirici -->
 - Kapasitif aşımda fazla güç = (kapasitif − sınır · aktif) / saat; reaktör ya da kademe azaltma önerilir.
 - Yatırım birim maliyeti girilirse geri ödeme süresi yazılır.
 

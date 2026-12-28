@@ -30,6 +30,9 @@ import { LAYER as EARTH_LAYER, NOTE_LAYER } from './earthgrid.js';
 import { TB_LAYER } from './titleblock.js';
 import { t, tn, tOut, tnOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { defaultStyle, normalizeStyle, dsState, findName, STANDARD } from './dimstyle.js';
+import { forEachEntity, skipBlock } from './entitywalk.js';
+import { putTable, putDimState, namesUsed } from './tablemerge.js';
 
 export const FORMAT = 'voltcad-standards';
 export const FILE_EXT = 'vcstd';
@@ -355,24 +358,30 @@ export function setDimStyleTable(doc, entries) {
   DIM_TABLES.set(doc, m);
   return m;
 }
-export function getDimStyleTable(doc) { let m = DIM_TABLES.get(doc); if (!m) { m = new Map(); DIM_TABLES.set(doc, m); } return m; }
-
-// ---------------------------------------------------------------- kullanım taraması
-const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB']);
-const textObj = (e) => ((e.type === 'ATTDEF' || e.type === 'ATTRIB') && e.text && typeof e.text === 'object' ? e.text : e);
-const skipBlock = (n) => /^\*(model|paper)_space/i.test(String(n || ''));
-
-/** Belgedeki varlıkları (model, blok tanımları, pafta) ziyaret eder: fn(e, where) — where: {id} | {block} | {layout} */
-export function forEachEntity(doc, fn) {
-  const visit = (e, w) => { if (!e) return; fn(e, w); for (const a of e.attribs || []) fn(a, w); };
-  for (const [id, it] of doc.items) visit(it.e, { id });
-  for (const b of doc.blocks.values()) { if (skipBlock(b.name)) continue; for (const e of b.entities || []) visit(e, { block: b.name }); }
-  for (const l of doc.layouts || []) {
-    if (l._doc) for (const it of l._doc.items.values()) visit(it.e, { layout: l.name });
-    else for (const e of l.entities || []) visit(e, { layout: l.name });
+/** Çizimin ölçü stilleri: ad → DIM… değerleri. Dosyaya yazılan tablo doc._dimStyles'tır (src/dimstyle.js); o kurulmadıysa dosyadan okunan kayıtlar */
+export function getDimStyleTable(doc) {
+  let raw = DIM_TABLES.get(doc);
+  if (!raw) { raw = new Map(); DIM_TABLES.set(doc, raw); }
+  if (!doc._dimStyles) return raw;
+  const m = new Map(), auto = JSON.stringify(defaultStyle());
+  for (const [n, s] of Object.entries(doc._dimStyles.tbl || {})) {
+    const own = n === STANDARD && JSON.stringify(normalizeStyle(s, n)) === auto ? raw.get(key(n)) : { name: n, ...dimRec(s) }; // otomatik Standard yazılmaz: dosyadaki kayıt geçerlidir
+    if (own) m.set(key(n), own);
   }
+  return m;
+}
+/** Düzeltilecek stil tablosunun kopyası (doc._dimStyles biçimi) */
+function dimStateOf(doc) {
+  if (doc._dimStyles) return dsState({ _dimStyles: clone(doc._dimStyles) });
+  const s = dsState({});
+  for (const r of getDimStyleTable(doc).values()) if (key(r.name) !== key(STANDARD)) s.tbl[r.name] = normalizeStyle(r, r.name);
+  return s;
 }
 
+// ---------------------------------------------------------------- kullanım taraması
+export { forEachEntity };
+const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB']);
+const textObj = (e) => ((e.type === 'ATTDEF' || e.type === 'ATTRIB') && e.text && typeof e.text === 'object' ? e.text : e);
 /** Ad → {name, count} haritaları: katmanlar, çizgi tipleri (katman + nesne), yazı stilleri, ölçü stilleri (VoltCAD dışı ölçüler) */
 export function scanUsage(doc) {
   const add = (m, n) => { const k = key(n); const r = m.get(k); if (r) r.count++; else m.set(k, { name: String(n), count: 1 }); };
@@ -494,7 +503,7 @@ export function nativeDimDiffs(e, d) {
 }
 export const defaultDimStyle = (std) => std.dimStyles.find((d) => d.default) || std.dimStyles.find((d) => key(d.name) === 'STANDARD') || std.dimStyles[0] || null;
 
-/** Sorun anahtarı (yok sayma listesi için kalıcı kimlik) */
+/** Sorun anahtarı (yok sayma listesi için kalıcı kimlik); özellik sorununa istenen değerler eklenir: standart değişince yok sayma geçmez */
 export const problemKey = (kind, code, name) => `${kind}|${code}|${key(name)}`;
 
 /**
@@ -509,7 +518,7 @@ export function checkStandards(doc, std, opts = {}) {
   const problems = [];
   const stats = {};
   const preps = {};
-  const push = (p) => { p.key = problemKey(p.kind, p.code, p.name); p.ignored = ignored.has(p.key); p.text = problemText(p); problems.push(p); };
+  const push = (p) => { p.key = problemKey(p.kind, p.code, p.name) + (p.code === 'props' ? '|' + p.diffs.map((d) => `${d.prop}=${JSON.stringify(d.expected)}`).join(';') : ''); p.ignored = ignored.has(p.key); p.text = problemText(p); problems.push(p); };
   const checkName = (kind, name, count, propsFn) => {
     const def = findDef(std, kind, name);
     const st = stats[kind];
@@ -611,7 +620,6 @@ function renameKey(map, oldK, newK, val) {
 }
 const findLayerKey = (layers, name, except = null) => { const u = key(name); for (const k of layers.keys()) if (k !== except && key(k) === u) return k; return null; };
 const snap = (m) => [...m.entries()].map(([k, v]) => [k, clone(v)]);
-const restore = (m, s) => { m.clear(); for (const [k, v] of s) m.set(k, clone(v)); };
 
 /**
  * Düzeltme planı: belgeyi DEĞİŞTİRMEZ; commitFix() ile uygulanır.
@@ -619,14 +627,14 @@ const restore = (m, s) => { m.clear(); for (const [k, v] of s) m.set(k, clone(v)
  * @returns {{label, changes, tables:{before, after}, mutations, renames:{layer: Map}, fixed: object[], skipped: object[], rebuild: boolean}}
  */
 export function fixProblems(doc, std, items) {
-  const dimT = getDimStyleTable(doc);
-  const before = { layers: snap(doc.layers), textStyles: snap(doc.textStyles), ltypes: snap(doc.ltypes), dim: snap(dimT) };
+  const dim = dimStateOf(doc);
+  const before = { layers: snap(doc.layers), textStyles: snap(doc.textStyles), ltypes: snap(doc.ltypes) };
   const W = { layers: new Map(before.layers.map(([k, v]) => [k, clone(v)])), textStyles: new Map(before.textStyles.map(([k, v]) => [k, clone(v)])),
-    ltypes: new Map(before.ltypes.map(([k, v]) => [k, clone(v)])), dim: new Map(before.dim.map(([k, v]) => [k, clone(v)])) };
+    ltypes: new Map(before.ltypes.map(([k, v]) => [k, clone(v)])) };
   const ren = { layer: new Map(), linetype: new Map(), textstyle: new Map(), dimstyle: new Map() }; // KAYNAK (büyük harf) → hedef ad
   const nativeEdits = new Map(); // id → {prop: değer}
   const fixed = [], skipped = [];
-  let rebuild = false;
+  let rebuild = false, dimEdited = false;
   for (const it of items || []) {
     const p = it.problem;
     const target = String(it.target ?? p.recommended ?? '').trim();
@@ -665,11 +673,13 @@ export function fixProblems(doc, std, items) {
       fixed.push(p);
     } else if (p.kind === 'dimstyle') {
       const u = key(p.name), def = findDef(std, 'dimstyle', target);
-      if (p.code === 'props' && key(target) === u) { const r = W.dim.get(u); if (r && def) for (const v of Object.keys(DIM_VARS)) if (def[v] !== undefined) r[v] = def[v]; fixed.push(p); continue; }
-      const tu = key(target);
-      if (!W.dim.has(tu)) { const rec = { name: def && !def.wildcard ? def.name : target }; if (def) for (const v of Object.keys(DIM_VARS)) if (def[v] !== undefined) rec[v] = def[v]; W.dim.set(tu, rec); }
-      if (!ALWAYS.dimstyle.has(u)) W.dim.delete(u);
-      ren.dimstyle.set(u, W.dim.get(tu).name);
+      const from = findName(dim.tbl, p.name), old = dim.tbl[from];
+      if (p.code === 'props' && key(target) === u) { if (def) { const n = from || p.name; dim.tbl[n] = normalizeStyle({ ...old, ...dimRec(def) }, n); dimEdited = true; } fixed.push(p); continue; }
+      let to = findName(dim.tbl, target);
+      if (!to) { to = def && !def.wildcard ? def.name : target; dim.tbl[to] = normalizeStyle({ ...old, ...dimRec(def) }, to); }
+      if (from && !ALWAYS.dimstyle.has(u)) { delete dim.tbl[from]; if (dim.cur === from) dim.cur = to; }
+      dimEdited = true;
+      ren.dimstyle.set(u, to);
       fixed.push(p);
     } else if (p.kind === 'dimension') {
       const d = findDef(std, 'dimstyle', target) || defaultDimStyle(std);
@@ -697,7 +707,7 @@ export function fixProblems(doc, std, items) {
     const L = ren.layer.get(key(e.layer || '0')); if (L != null) o.layer = L;
     const lt = e.lineType && ren.linetype.get(key(e.lineType)); if (lt) o.lineType = lt === 'CONTINUOUS' ? 'CONTINUOUS' : lt;
     if (TEXTY.has(e.type)) { const to = textObj(e); const s = to.styleName && ren.textstyle.get(key(to.styleName)); if (s) o.style = s; }
-    if (e.type === 'DIMENSION' && !e._native && e.styleName) { const d = ren.dimstyle.get(key(e.styleName)); if (d) o.dim = d; }
+    if (e.type === 'DIMENSION' && e.styleName) { const d = ren.dimstyle.get(key(e.styleName)); if (d) o.dim = d; }
     return Object.keys(o).length ? o : null;
   };
   const applyTo = (e, o) => {
@@ -740,7 +750,8 @@ export function fixProblems(doc, std, items) {
     if (l._doc && mutations.length > n0) paperDocs.add(l._doc);
   }
   if (mutations.length) rebuild = true;
-  const after = { layers: snap(W.layers), textStyles: snap(W.textStyles), ltypes: snap(W.ltypes), dim: snap(W.dim) };
+  const after = { layers: snap(W.layers), textStyles: snap(W.textStyles), ltypes: snap(W.ltypes) };
+  if (dimEdited) { before.dim = doc._dimStyles ? clone(doc._dimStyles) : null; after.dim = dim; }
   const n = fixed.length;
   const label = n === 1 ? t('Standart düzeltmesi: {kind} {what}', { kind: KIND_LABEL[fixed[0].kind], what: fixed[0].kind === 'dimension' ? `(${fixed[0].count})` : `"${fixed[0].name}"` }) : tn('Standart düzeltmesi ({n} sorun)', n);
   return { label, changes, tables: { before, after }, mutations, paperDocs: [...paperDocs], renames: { layer: ren.layer }, fixed, skipped, rebuild };
@@ -752,8 +763,12 @@ export function fixProblems(doc, std, items) {
  */
 export function commitFix(doc, plan, opts = {}) {
   if (!plan.fixed.length) return false;
-  const dimT = getDimStyleTable(doc);
-  const setTables = (t) => { restore(doc.layers, t.layers); restore(doc.textStyles, t.textStyles); restore(doc.ltypes, t.ltypes); restore(dimT, t.dim); };
+  const { before, after } = plan.tables, was = namesUsed(doc);
+  const setTables = (from, to, first = false) => { // yalnız düzeltmenin değiştirdikleri: öteki sekmede sonradan açılan tanım kalır
+    const use = () => (first ? null : namesUsed(doc, to === before ? was : null));
+    for (const k of ['layers', 'textStyles', 'ltypes']) putTable(doc[k], from[k], to[k], { records: true, used: use()?.[k], auto: k === 'layers' });
+    if (to.dim !== undefined) putDimState(doc, from.dim, to.dim, use()?.dimStyles);
+  };
   const fwd = () => { for (const m of plan.mutations) m.obj[m.k] = m.after; };
   const back = () => { for (let i = plan.mutations.length - 1; i >= 0; i--) { const m = plan.mutations[i]; if (m.had) m.obj[m.k] = m.before; else delete m.obj[m.k]; } };
   const refresh = () => {
@@ -761,10 +776,10 @@ export function commitFix(doc, plan, opts = {}) {
     for (const it of doc.items.values()) doc._build(it);
     for (const pd of plan.paperDocs) for (const it of pd.items.values()) pd._build(it);
   };
-  setTables(plan.tables.after); fwd();
+  fwd(); setTables(before, after, true);
   doc.commit(plan.label, plan.changes, {
-    undo: () => { setTables(plan.tables.before); back(); refresh(); opts.onRestore?.('undo'); },
-    redo: () => { setTables(plan.tables.after); fwd(); refresh(); opts.onRestore?.('redo'); },
+    undo: () => { back(); setTables(after, before); refresh(); opts.onRestore?.('undo'); },
+    redo: () => { fwd(); setTables(before, after); refresh(); opts.onRestore?.('redo'); },
   });
   refresh();
   doc.dirty = true;
@@ -790,7 +805,7 @@ export function problemIds(doc, p) {
 /** Denetlenemeyen kısım: '' ya da "KONTROL EDİLEMEDİ — …" (out: belge dili). Boş değilken sonuç "ihlal yok" sayılmaz */
 export function uncheckedNote(result, { out = false } = {}) {
   const S = Object.values(result.stats), n = S.reduce((a, s) => a + (s.unchecked || 0), 0), T = out ? tOut : t;
-  if (n) return `${T('KONTROL EDİLEMEDİ')} — ${(out ? tnOut : tn)(N_('{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok'), n)}`;
+  if (n) return `${T('KONTROL EDİLEMEDİ')} — ${(out ? tnOut : tn)(N_('{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok'), n)}`;
   return result.problems.length || S.some((s) => s.checked > 0) ? '' : `${T('KONTROL EDİLEMEDİ')} — ${T(N_('denetlenen öğe yok'))}`;
 }
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */

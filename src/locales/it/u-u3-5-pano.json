@@ -1,7 +1,7 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Impossibile scrivere negli Appunti di sistema; gli oggetti possono essere incollati solo in questa finestra",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Impossibile scrivere negli Appunti di sistema; gli oggetti possono essere incollati solo in questa finestra",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "La selezione è troppo grande: può essere incollata solo in questa finestra",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "one": "{n} oggetto copiato negli Appunti",
     "many": "{n} oggetti copiati negli Appunti",
     "other": "{n} oggetti copiati negli Appunti"
@@ -11,7 +11,7 @@
     "many": "Taglia: {n} oggetti",
     "other": "Taglia: {n} oggetti"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "one": "{n} oggetto tagliato negli Appunti",
     "many": "{n} oggetti tagliati negli Appunti",
     "other": "{n} oggetti tagliati negli Appunti"
@@ -24,7 +24,7 @@
   "BLOK OLARAK YAPIŞTIR": "INCOLLA COME BLOCCO",
   "ASIL KOORDİNATLARA YAPIŞTIR": "INCOLLA SU COORDINATE ORIGINALI",
   "Metin yapıştır": "Incolla testo",
-  "Pano metni yazı olarak eklendi": "Testo degli Appunti aggiunto come testo multilinea",
+  "Kopyalanan metin yazı olarak eklendi": "Testo degli Appunti aggiunto come testo multilinea",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "one": "{n} oggetto incollato come blocco \"{name}\"",
     "many": "{n} oggetti incollati come blocco \"{name}\"",
@@ -35,9 +35,9 @@
     "many": "{n} oggetti incollati",
     "other": "{n} oggetti incollati"
   },
-  "Panoda VoltCAD nesnesi yok": "Negli Appunti non ci sono oggetti VoltCAD",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "Negli Appunti non ci sono oggetti VoltCAD. Selezionare prima gli oggetti e copiarli con Ctrl+C.",
   "Ekleme noktasını belirtin": "Specificare il punto di inserimento",
-  "Pano okunuyor…": "Lettura degli Appunti…",
+  "Kopyalama belleği okunuyor…": "Lettura degli Appunti…",
   "Yapıştırılamadı: {msg}": "Impossibile incollare: {msg}",
   "Sürükleyerek taşı": "Sposta trascinando",
   "{n} nesne taşındı": {

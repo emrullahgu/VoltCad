@@ -30,6 +30,7 @@ const { Editor } = await import('../src/editor.js');
 const { setHost } = await import('../src/ext-api.js');
 const { SYSVARS } = await import('../src/sysvars.js');
 const { dsState, createStyle } = await import('../src/dimstyle.js');
+const { makeImage } = await import('../src/raster/image.js');
 
 const near = (a, b, m = '') => assert.ok(Math.abs(a - b) < 1e-6, `${m} ${a} ≈ ${b}`);
 const line = (a, b, c, d, x = {}) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: a, y: b, z: 0 }, endPoint: { x: c, y: d, z: 0 }, ...x });
@@ -154,6 +155,15 @@ test('NCOPY: iç içe bloktaki tek nesne dünya koordinatında kopyalanır; dı�
   r.go('NCOPY', [105, 50], '', [0, 0], [0, 7]).idle();
   const L = r.all('LINE'); assert.equal(L.length, 1); near(L[0].startPoint.x, 100); near(L[0].startPoint.y, 57); assert.equal(L[0].layer, 'DUVAR'); assert.equal(r.doc.layers.get('DUVAR').color, '#ff0000');
   r.doc.undo(); assert.equal(r.all('LINE').length, 0); assert.ok(!r.doc.layers.has('DUVAR'));
+});
+
+test('NCOPY ile dış referanstan alınan resim kendi dosyasını göstermeyi sürdürür', () => {
+  const im = { ...makeImage({ path: './plan.png', key: 'plan', w: 10, h: 10, x: 0, y: 0, width: 10, props: { layer: '0', colorIndex: 256 } }) };
+  im._idef.own = 'D:/E'; // src/ext/xref.js ownImages
+  const r = rig([blk('E', [im])], [ins('E')]); r.doc.rebuildAll();
+  r.go('NCOPY', [5, 0], '', [0, 0], [0, 7]).idle();
+  const L = r.all('IMAGE'); assert.equal(L.length, 1);
+  assert.equal(L[0]._idef.path.replace(/\\/g, '/'), 'D:/E/plan.png'); assert.equal(L[0]._idef.own, undefined);
 });
 
 test('-ATTDEF, GATTE ve -ATTEDIT', () => {

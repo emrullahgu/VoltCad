@@ -18,6 +18,7 @@
 // Kayıp oranı R = Pk/P0 kayıp verisinden (src/net/sources.js transformerLossRatio) alınır.
 import { inkOn } from '../chartink.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 import { csvRow } from '../csvout.js';
 
 export const REFS = {
@@ -88,6 +89,10 @@ export function normalizeParams(p = {}) {
   if (!(out.dThetaOr > 0)) errors.push(t('Anma yükünde üst yağ sıcaklık artışı Δθor (K) girilmeli'));
   if (!(out.dThetaHr > 0)) errors.push(t('Sıcak nokta–üst yağ gradyanı Δθhr (K) ya da H ve gr girilmeli'));
   if (!(out.k21 >= 1)) errors.push(t('k21 ≥ 1 olmalı'));
+  // yazılmış olanaksız değer tablo değerine dönmez, küçük artış ya da çok uzun zaman sabiti de sıcaklığı düşük göstermez
+  const poz = { bos: true, acik: true }, var_ = (v) => (num(v) > 0 ? v : '');
+  errors.push(...alanDenetimi([[p.R, 'R = Pk/P0', 0, 100, poz], [var_(p.dThetaOr), 'Δθor (K)', 1, 200, poz], [p.dThetaHr, 'Δθhr (K)', 1, 200, poz], ...(num(p.dThetaHr) > 0 ? [] : [[var_(p.H), 'H', 0.5, 10, poz], [var_(p.gr), 'gr (K)', 1, 100, poz]]),
+    [p.x, 'x', 0, 2, poz], [p.y, 'y', 0, 3, poz], [p.k11, 'k11', 0, 10, poz], [p.k21, 'k21', 0, 10, poz], [p.k22, 'k22', 0, 10, poz], [p.tauO, 'τo (min)', 0, 1000, poz], [p.tauW, 'τw (min)', 0, 100, poz]]));
   out.errors = errors;
   return out;
 }
@@ -157,11 +162,11 @@ export function simulateSeries(series, params, opts = {}) {
  */
 export function simulateCycle(input = {}) {
   const p = normalizeParams(input.params || {});
-  if (p.errors.length) return { ok: false, errors: p.errors, warnings: [] };
+  if (p.errors.length || input._hata?.length) return { ok: false, errors: [...(input._hata || []), ...p.errors], warnings: [] };
   // okunamayan değer sessizce 0 yük / 20 °C sayılmaz: sonuç iyimser çıkardı
-  const bad = (v, min) => !(num(v) >= min);
+  const bad = (v, min, max = Infinity) => !(num(v) >= min && num(v) <= max);
   if (Array.isArray(input.profile) && input.profile.some((v) => bad(v, 0))) return { ok: false, errors: [t('Yük profilinde okunamayan ya da negatif değer var (K ≥ 0 girin)')], warnings: [] };
-  if (input.ambient != null && (Array.isArray(input.ambient) ? input.ambient : [input.ambient]).some((v) => bad(v, -273))) return { ok: false, errors: [t('Ortam sıcaklığında okunamayan değer var')], warnings: [] };
+  if (input.ambient != null && (Array.isArray(input.ambient) ? input.ambient : [input.ambient]).some((v) => bad(v, -90, 100))) return { ok: false, errors: [t('Ortam sıcaklığında okunamayan değer var')], warnings: [] };
   const prof = (Array.isArray(input.profile) ? input.profile : []).map((v) => Math.max(0, num(v, 0)));
   if (prof.length !== 24) return { ok: false, errors: [t('Yük profili 24 saatlik değer içermeli')], warnings: [] };
   const amb = Array.isArray(input.ambient) ? input.ambient.map((v) => num(v, 20)) : Array(24).fill(num(input.ambient, 20));
@@ -253,9 +258,11 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   const X = (t) => L + (t / 1440) * W, Y = (v) => T + H - ((v - y0) / (y1 - y0)) * H, YK = (k) => T + H - (k / kMax) * H;
   const path = (f, ys = Y) => rows.map((r, i) => `${i ? 'L' : 'M'}${X(r.t).toFixed(1)},${ys(f(r)).toFixed(1)}`).join('');
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="sans-serif" font-size="10">`];
-  for (let v = y0; v <= y1; v += 10) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" fill="${fg}">${v}</text>`);
+  // yanlış yazılan yük (K = 5000) ekseni milyonlarca dereceye çıkarır: çizgi sayısı sınırlı kalır
+  const dv = Math.max(10, Math.ceil((y1 - y0) / 250) * 10), dk = Math.max(0.5, Math.ceil(kMax / 6) * 0.5);
+  for (let v = y0; v <= y1; v += dv) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" fill="${fg}">${v}</text>`);
   for (let hh = 0; hh <= 24; hh += 3) parts.push(`<text x="${X(hh * 60).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="${fg}">${String(hh).padStart(2, '0')}</text>`);
-  for (let k = 0; k <= kMax + 1e-9; k += 0.5) parts.push(ink(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', decimalSep(getOutLang()))}</text>`));
+  for (let k = 0; k <= kMax + 1e-9; k += dk) parts.push(ink(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', decimalSep(getOutLang()))}</text>`));
   if (lim) parts.push(ink(tOut('<line x1="{L}" x2="{v1}" y1="{v2}" y2="{v2}" stroke="#c33" stroke-dasharray="5 3"/><text x="{v3}" y="{v4}" fill="#c33">θh sınırı {lim} °C</text>', { L, v1: L + W, v2: Y(lim).toFixed(1), v3: L + 4, v4: (Y(lim) - 3).toFixed(1), lim })));
   parts.push(`<path d="${path((r) => r.K, YK)}" fill="none" stroke="#7a5" stroke-width="1"/>`);
   parts.push(`<path d="${path((r) => r.thetaA)}" fill="none" stroke="#888" stroke-width="1"/>`);

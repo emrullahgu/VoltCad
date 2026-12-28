@@ -1,8 +1,9 @@
 # Komut denetimiyle eklenen komutlar
 
-AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan denetimin sonucu
+Bu sayfadaki komutlar AutoCAD'in 2B komut listesiyle karşılaştırılarak eklendi.
+<!-- geliştirici -->AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan denetimin sonucu
 [docs/arastirma/2026-12-24-komut-denetimi.md](../arastirma/2026-12-24-komut-denetimi.md) dosyasındadır. Tablo
-`node tools/komut-denetimi.mjs --write` ile her adı gerçekten çalıştırarak yeniden üretilir.
+`node tools/komut-denetimi.mjs --write` ile her adı gerçekten çalıştırarak yeniden üretilir.<!-- /geliştirici -->
 
 ## Çizim
 
@@ -34,7 +35,6 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 | `ARCTEXT` | Yazıyı bir yay ya da daire üzerine, dıştan ya da içten yerleştirir. |
 | `TCOUNT` | Seçilen yazılara X, Y ya da seçim sırasıyla numara: üzerine yaz, ön ek, son ek ya da bulunan metnin yerine. |
 | `FLATTEN` | Seçilenleri Z = 0 düzlemine indirir; kot ve kalınlığı sıfırlar. |
-
 | `COPYM` | Çoklu kopya: Yinele (son ötelemeyi sürdürür), Böl (aralığı eşit böler), Ölç (belli aralıkla doldurur), Dizi (satır × sütun), Geri al. Bir adımda en çok 100 000 nesne. |
 | `MOCORO` | Seçimi tek komutta taşır, kopyalar, döndürür, ölçekler; baz noktası nesneyle birlikte gider. |
 | `EXTRIM` | Seçilen kenarın (çizgi, polyline, daire, yay, elips, spline) gösterilen yanındaki her şeyi kenara kadar kırpar. Kenara değmeyen nesne kalır. |
@@ -86,7 +86,7 @@ LISP rutinleri için değişkenler: `DATE`, `TDCREATE`, `TDUPDATE`, `TDINDWG`, `
 - WIPEOUTFRAME'in 2 (görünür, yazdırılmaz) değeri yoktur. UCSICON yalnız model alanındaki 2B simgeyi yönetir.
 - FLATTEN 3B katı / ağları, eğik düzlemdeki nesneleri ve blokların içini değiştirmez; atlananların sayısını bildirir.
 - VIEW: UCS, katman durumu ve görsel stil saklanmaz; 3B ya da döndürülmüş görünüm listelenir ama 2B tuvalde geri çağrılmaz.
-  DWG'deki görünümler okunur, ama libredwg yeni sürüm (R2018) kaydını çözemeyebilir: o görünüm listelenmez. DWG çıktısına VoltCAD'de eklenen görünüm yazılmaz.
+  DWG'deki görünümler okunur, ama yeni sürüm (R2018) kaydı çözülemeyebilir: o görünüm listelenmez. DWG çıktısına VoltCAD'de eklenen görünüm yazılmaz.
 - Nesne yalıtımı oturumla sınırlıdır; dosyaya yazılmaz (`OBJECTISOLATIONMODE` 0).
 - TIME: DXF / DWG'nin oluşturma ve son kayıt tarihi ile düzenleme süresi okunur; VoltCAD'de geçen süre yalnız .vcad'de saklanır.
   VoltCAD'in yeni yazdığı DXF gerçek tarih taşımaz, oluşturma "bilinmiyor" görünür.

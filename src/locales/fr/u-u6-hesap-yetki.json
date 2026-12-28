@@ -25,10 +25,10 @@
   "{feature}: {plan} aboneliğine dahildir": "{feature} : inclus dans l’abonnement {plan}",
   "Bu özellik için VoltCAD hesabınızla giriş yapın.": "Connectez-vous à votre compte VoltCAD pour utiliser cette fonctionnalité.",
   "Bu özellik mevcut aboneliğinize dahil değil.": "Cette fonctionnalité n’est pas incluse dans votre abonnement actuel.",
-  "Yetki belirtecinin çevrimdışı süresi ({days} gün) doldu; internete bağlanıp yenileyin.": "La période hors ligne du jeton d’autorisation ({days} jours) est terminée ; connectez-vous à Internet et actualisez-le.",
-  "Yetki belirteci başka bir cihaza ait.": "Le jeton d’autorisation appartient à un autre appareil.",
+  "İnternetsiz kullanım süresi ({days} gün) doldu. İnternete bağlanıp HESAP penceresinden yenileyin.": "La période hors ligne du jeton d’autorisation ({days} jours) est terminée ; connectez-vous à Internet et actualisez-le.",
+  "Lisans bilgisi başka bir cihaza ait. HESAP penceresinde \"Yenile\" düğmesine basın.": "Les informations de licence appartiennent à un autre appareil. Cliquez sur « Actualiser » dans la fenêtre ACCOUNT.",
   "Sistem saati geri alınmış görünüyor; saati düzeltip yeniden deneyin.": "L’horloge système semble avoir été reculée ; corrigez-la et réessayez.",
-  "Yetki belirteci doğrulanamadı.": "Le jeton d’autorisation n’a pas pu être vérifié.",
+  "Lisans bilgisi doğrulanamadı. İnternete bağlanıp HESAP penceresinde \"Yenile\" düğmesine basın.": "Les informations de licence n’ont pas pu être vérifiées. Connectez-vous à Internet et cliquez sur « Actualiser » dans la fenêtre ACCOUNT.",
   "Giriş yap": "Se connecter",
   "{days} günlük denemeyi başlat": "Commencer l’essai de {days} jours",
   "Denemeyi {days} gün uzat": "Prolonger l’essai de {days} jours",
@@ -77,7 +77,7 @@
   "Eğitim sürümü: çıktılara filigran eklenir": "Version éducation : un filigrane est ajouté aux sorties",
   "İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.": "Aucun trousseau du système d’exploitation : les informations de licence ne sont conservées que pour cette session.",
   "VoltCAD hesabı": "Compte VoltCAD",
-  "Bu derlemede hesap sunucusu yapılandırılmamış (topluluk / kaynak koddan derleme). Bütün özellikler açıktır.": "Aucun serveur de comptes n’est configuré dans cette version (communautaire / compilée depuis les sources). Toutes les fonctionnalités sont activées.",
+  "Bu sürüm hesap gerektirmez; bütün özellikler açıktır.": "Cette version ne nécessite pas de compte ; toutes les fonctionnalités sont activées.",
   "Resmî imzalı sürüm, güncelleme, destek ve bulut hizmetleri abonelikle sunulur.": "La version officielle signée, les mises à jour, l’assistance et les services cloud sont proposés par abonnement.",
   "Sunucu": "Serveur",
   "Giriş sistem tarayıcınızda yapılır. Hesabınız yoksa giriş sayfasından oluşturabilirsiniz; deneme {days} gündür ve kart istenmez.": "La connexion s’effectue dans votre navigateur système. Si vous n’avez pas de compte, vous pouvez en créer un sur la page de connexion ; l’essai dure {days} jours et aucune carte n’est demandée.",
@@ -138,7 +138,7 @@
   "Açılışta süresi dolmuş yetki belirtecini yenile (1 açık; her gönderimde önizleme gösterilir)": "Actualiser au démarrage un jeton d’autorisation expiré (1 activé ; un aperçu est affiché à chaque envoi)",
   "Hesap ve abonelik…": "Compte et abonnement…",
   "Hakkında…": "À propos…",
-  "Yetki belirteci {n} gün içinde çevrimdışı sınırına ulaşacak; HESAP penceresinden yenileyin.": {
+  "İnternetsiz kullanım süreniz {n} gün içinde dolacak. İnternete bağlanıp HESAP penceresinden yenileyin.": {
     "one": "Le jeton d’autorisation atteindra sa limite hors ligne dans {n} jour ; actualisez-le dans la fenêtre ACCOUNT.",
     "many": "Le jeton d’autorisation atteindra sa limite hors ligne dans {n} jours ; actualisez-le dans la fenêtre ACCOUNT.",
     "other": "Le jeton d’autorisation atteindra sa limite hors ligne dans {n} jours ; actualisez-le dans la fenêtre ACCOUNT."

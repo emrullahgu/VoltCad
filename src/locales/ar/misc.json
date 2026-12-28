@@ -2,7 +2,7 @@
   "Kilit dosyası bozuldu veya başkası tarafından değiştirildi": "ملف القفل تالف أو عدّله شخص آخر",
   "Yine de kaydet": "حفظ على أي حال",
   "Farklı kaydet…": "حفظ باسم…",
-  "Bayat dosya kilidi": "قفل ملف قديم",
+  "Eski dosya kilidi": "قفل ملف قديم",
   "{name} için eski bir kilit var.": "يوجد قفل قديم على {name}.",
   "{desc}\n\nKilit sahibinin programı uzun süredir yanıt vermiyor görünüyor; ancak bilgisayarların saatleri farklıysa hâlâ çalışıyor olabilir. Üzerine yazmak onun çalışmasını bozabilir.": "{desc}\n\nيبدو أن برنامج صاحب القفل توقف عن الاستجابة منذ مدة طويلة؛ لكن إذا كانت ساعات الحواسيب مختلفة فقد يكون لا يزال يعمل. قد تؤدي الكتابة فوق الملف إلى إتلاف عمله.",
   "Farklı kaydet": "حفظ باسم",
@@ -13,7 +13,7 @@
   "Tüm dosyalar": "كل الملفات",
   "CAD çizimleri": "رسومات CAD",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / برنامج نصي / إحداثيات / صورة",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "تعذّر التحقق من قفل الملف ({error})؛ لم يُحفظ الملف.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "تعذّر التحقق من قفل الملف ({error})؛ لم يُحفظ الملف.",
   "Kimde? — kilit durumu sorulacak çizim": "لدى من؟ — الرسم المطلوب الاستعلام عن حالة قفله",
   "Güncelle": "تحديث",
   "Kur": "سعر الصرف",
@@ -92,7 +92,7 @@
   "{n} ACIS varlığı": {
     "zero": "{n} كيان ACIS",
     "one": "{n} كيان ACIS",
-    "two": "{n} كيانان ACIS",
+    "two": "كيانا ACIS ({n})",
     "few": "{n} كيانات ACIS",
     "many": "{n} كيانًا ACIS",
     "other": "{n} كيان ACIS"
@@ -100,7 +100,7 @@
   "{n} POLYFACE/ağ": {
     "zero": "{n} POLYFACE/شبكة",
     "one": "{n} POLYFACE/شبكة",
-    "two": "{n} POLYFACE/شبكتان",
+    "two": "كائنا POLYFACE/شبكة ({n})",
     "few": "{n} POLYFACE/شبكات",
     "many": "{n} POLYFACE/شبكةً",
     "other": "{n} POLYFACE/شبكة"
@@ -109,7 +109,7 @@
   "{n} desteklenmeyen yüz ({kinds})": {
     "zero": "{n} وجه غير مدعوم ({kinds})",
     "one": "{n} وجه غير مدعوم ({kinds})",
-    "two": "{n} وجهان غير مدعومين ({kinds})",
+    "two": "وجهان غير مدعومين ({n}) ({kinds})",
     "few": "{n} أوجه غير مدعومة ({kinds})",
     "many": "{n} وجهًا غير مدعوم ({kinds})",
     "other": "{n} وجه غير مدعوم ({kinds})"
@@ -117,7 +117,7 @@
   "{n} yüz üçgenlenemedi": {
     "zero": "تعذّر تثليث {n} وجه",
     "one": "تعذّر تثليث {n} وجه",
-    "two": "تعذّر تثليث {n} وجهين",
+    "two": "تعذّر تثليث وجهين ({n})",
     "few": "تعذّر تثليث {n} أوجه",
     "many": "تعذّر تثليث {n} وجهًا",
     "other": "تعذّر تثليث {n} وجه"
@@ -125,7 +125,7 @@
   "{n} yaklaşık kenar": {
     "zero": "{n} حافة تقريبية",
     "one": "{n} حافة تقريبية",
-    "two": "{n} حافتان تقريبيتان",
+    "two": "حافتان تقريبيتان ({n})",
     "few": "{n} حواف تقريبية",
     "many": "{n} حافةً تقريبية",
     "other": "{n} حافة تقريبية"
@@ -133,7 +133,7 @@
   "{n} varlık okunamadı": {
     "zero": "تعذّرت قراءة {n} كيان",
     "one": "تعذّرت قراءة {n} كيان",
-    "two": "تعذّرت قراءة {n} كيانين",
+    "two": "تعذّرت قراءة كيانين ({n})",
     "few": "تعذّرت قراءة {n} كيانات",
     "many": "تعذّرت قراءة {n} كيانًا",
     "other": "تعذّرت قراءة {n} كيان"
@@ -307,7 +307,7 @@
   "VoltCAD ağ dışa aktarımı — OpenDSS betiği (vcnet sürüm {v})": "تصدير شبكة VoltCAD — برنامج OpenDSS النصي (إصدار vcnet {v})",
   "Ad: {name}{mode} · {buses} bara, {lines} dal, {loads} yük": "الاسم: {name}{mode} · {buses} قضيب توزيع، {lines} فرع، {loads} حِمل",
   " · İşletme modu: {mode}": " · نمط التشغيل: {mode}",
-  "Birimler: kV, Ω (dal toplamı; length=1 units=none), kW, kVAr. 4 iletkenli (L1 L2 L3 N) dengesiz model.": "الوحدات: kV، Ω (إجمالي الفرع؛ length=1 units=none)، kW، kvar. نموذج غير متوازن رباعي الموصلات (L1 L2 L3 N).",
+  "Birimler: kV, Ω (dal toplamı; length=1 units=none), kW, kvar. 4 iletkenli (L1 L2 L3 N) dengesiz model.": "الوحدات: kV، Ω (إجمالي الفرع؛ length=1 units=none)، kW، kvar. نموذج غير متوازن رباعي الموصلات (L1 L2 L3 N).",
   "Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.": "البيانات ملك لمستخدم المشروع؛ أمثلة VoltCAD افتراضية (خيالية).",
   "Not: {text}": "ملاحظة: {text}",
   "Enerjili kaynak yok — devre tanımlanamadı": "لا يوجد مصدر مُكهرَب — تعذّر تعريف الدارة",
@@ -332,7 +332,7 @@
   "dal verisi": "بيانات الفروع",
   "bara adları (vcnet anahtarları)": "أسماء قضبان التوزيع (مفاتيح vcnet)",
   "VoltCAD ağ dışa aktarımı — pandapower betiği (vcnet sürüm {v}).": "تصدير شبكة VoltCAD — برنامج pandapower النصي (إصدار vcnet {v}).",
-  "{buses} bara, {lines} dal, {loads} yük, {sources} kaynak. Birimler: kV, Ω, kW, kVAr.": "{buses} قضيب توزيع، {lines} فرع، {loads} حِمل، {sources} مصدر. الوحدات: kV، Ω، kW، kvar.",
+  "{buses} bara, {lines} dal, {loads} yük, {sources} kaynak. Birimler: kV, Ω, kW, kvar.": "{buses} قضيب توزيع، {lines} فرع، {loads} حِمل، {sources} مصدر. الوحدات: kV، Ω، kW، kvar.",
   "Kullanım:  python -I {file}.py [--3ph] [--json dosya.json]": "الاستخدام:  python -I {file}.py [--3ph] [--json file.json]",
   "Gereksinim: pip install pandapower  (VoltCAD'in bağımlılığı DEĞİLDİR; pandapower BSD-3 lisanslıdır)": "المتطلبات: pip install pandapower  (ليست من تبعيات VoltCAD؛ pandapower مرخّصة بموجب BSD-3)",
   "pandapower kurulu değil — pip install pandapower": "pandapower غير مثبتة — pip install pandapower",
@@ -344,7 +344,7 @@
   "{n} formül": {
     "zero": "{n} صيغة",
     "one": "{n} صيغة",
-    "two": "{n} صيغتان",
+    "two": "صيغتان ({n})",
     "few": "{n} صيغ",
     "many": "{n} صيغةً",
     "other": "{n} صيغة"
@@ -409,7 +409,7 @@
   "{n} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)": {
     "zero": "لم يُصدَّر {n} رمز مخطط أحادي الخط / مخطط (تُكتب أجهزة الحماية من جدول اللوحة)",
     "one": "لم يُصدَّر {n} رمز مخطط أحادي الخط / مخطط (تُكتب أجهزة الحماية من جدول اللوحة)",
-    "two": "لم يُصدَّر {n} رمزا مخطط أحادي الخط / مخطط (تُكتب أجهزة الحماية من جدول اللوحة)",
+    "two": "لم يُصدَّر رمزا مخطط أحادي الخط / مخطط ({n}) (تُكتب أجهزة الحماية من جدول اللوحة)",
     "few": "لم تُصدَّر {n} رموز مخطط أحادي الخط / مخطط (تُكتب أجهزة الحماية من جدول اللوحة)",
     "many": "لم يُصدَّر {n} رمزًا من رموز المخطط أحادي الخط / المخطط (تُكتب أجهزة الحماية من جدول اللوحة)",
     "other": "لم يُصدَّر {n} رمز مخطط أحادي الخط / مخطط (تُكتب أجهزة الحماية من جدول اللوحة)"
@@ -417,7 +417,7 @@
   "{n} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin": {
     "zero": "تم تخطي {n} إدراج كتلة غير معروف — أضفه إلى تعيين الكتل عند الحاجة",
     "one": "تم تخطي {n} إدراج كتلة غير معروف — أضفه إلى تعيين الكتل عند الحاجة",
-    "two": "تم تخطي {n} إدراجَي كتل غير معروفين — أضفهما إلى تعيين الكتل عند الحاجة",
+    "two": "تم تخطي إدراجَي كتل غير معروفين ({n}) — أضفهما إلى تعيين الكتل عند الحاجة",
     "few": "تم تخطي {n} إدراجات كتل غير معروفة — أضفها إلى تعيين الكتل عند الحاجة",
     "many": "تم تخطي {n} إدراجًا لكتل غير معروفة — أضفها إلى تعيين الكتل عند الحاجة",
     "other": "تم تخطي {n} إدراج كتلة غير معروف — أضفها إلى تعيين الكتل عند الحاجة"
@@ -425,7 +425,7 @@
   "{n} nesnede kalıcı UID yok — GlobalId nesne numarasından türetildi (kaydedip yeniden dışa aktarın)": {
     "zero": "{n} كائن ليس له UID دائم — اشتُق GlobalId من رقم الكائن (احفظ الملف ثم صدِّره مجدداً)",
     "one": "{n} كائن ليس له UID دائم — اشتُق GlobalId من رقم الكائن (احفظ الملف ثم صدِّره مجدداً)",
-    "two": "{n} كائنان ليس لهما UID دائم — اشتُق GlobalId من رقم الكائن (احفظ الملف ثم صدِّره مجدداً)",
+    "two": "كائنان ({n}) ليس لهما UID دائم — اشتُق GlobalId من رقم الكائن (احفظ الملف ثم صدِّره مجدداً)",
     "few": "{n} كائنات ليس لها UID دائم — اشتُق GlobalId من رقم الكائن (احفظ الملف ثم صدِّره مجدداً)",
     "many": "{n} كائنًا ليس لها UID دائم — اشتُق GlobalId من رقم الكائن (احفظ الملف ثم صدِّره مجدداً)",
     "other": "{n} كائن ليس لها UID دائم — اشتُق GlobalId من رقم الكائن (احفظ الملف ثم صدِّره مجدداً)"

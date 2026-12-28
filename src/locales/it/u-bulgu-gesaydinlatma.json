@@ -13,7 +13,7 @@
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "la potenza della zona, {a} W, non corrisponde agli apparecchi nel disegno (ora {b} W) — rigenerare le zone nella finestra LENI",
   "Aydınlatma sonuçlarının güncelliği": "Aggiornamento dei risultati illuminotecnici",
   "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Risultati illuminotecnici e testi di riepilogo in pianta non ricalcolati dopo una modifica di apparecchio, tipo, locale o fattore di manutenzione",
-  "Bayat aydınlatma sonucu": "Risultato illuminotecnico non aggiornato",
+  "Güncel olmayan aydınlatma sonucu": "Risultato illuminotecnico non aggiornato",
   "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: NON AGGIORNATO, {why}; il testo nel disegno e il risultato salvato sono vecchi",
   "{cmd} ile yeniden hesaplayın": "Ricalcolare con {cmd}",
   "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Posizionamento esistente di questo contorno aggiornato: {name}{kept} — \"Inserisci nel disegno\" sostituisce i moduli precedenti",

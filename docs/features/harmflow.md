@@ -50,17 +50,17 @@ menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Ağ harmonik ak�
   seçilebilir; `HARMONIK` profillerinden anahtarı `C:<pano>/<devre>` olan varsa "HARMONIK profili" seçeneği), bara enjeksiyonları
   (I1 ya da P, spektrum).
 - **Kondansatör / filtre**: bara, tür (reaktörsüz / filtreli kademe / tek ayarlı), Qeff, p ya da hn, q, Ur; satırda tasarım
-  sonucu (Qc, Qr @Ur, Uc1, hn, L, C). "Filtre ara (ızgara)" ilk barada hn ∈ {4,3; 4,7; 6,7} × Qeff ∈ {25 … 400 kVAr}
-  adaylarını işçide dener; IEEE 18 görevini sağlayan en küçük THDv'li adayı yazar.
+  sonucu (Qc, Qr @Ur, Uc1, hn, L, C). "Filtre ara (ızgara)" ilk barada hn ∈ {4,3; 4,7; 6,7} × Qeff ∈ {25 … 400 kvar}
+  adaylarını arka planda dener; IEEE 18 görevini sağlayan en küçük THDv'li adayı yazar.
 - **Emisyon tahsisi**: Si, St, T_hUS, seviye ve üst şebeke seviyesi.
 - **Sonuç**: bulgular, bara tablosu, dal tablosu, PCC tablosu, kondansatör görevi, otomatik rezonans (kondansatörlü baralar),
-  emisyon tablosu; "Frekans taraması (tüm baralar)" düğmesi işçide tarar, |Zkk(h)| grafiği ve paralel rezonans listesi verir.
+  emisyon tablosu; "Frekans taraması (tüm baralar)" düğmesi arka planda tarar, |Zkk(h)| grafiği ve paralel rezonans listesi verir.
 
-### Kalıcılık
+### Nerede saklanır
 
-Ayarlar proje eklenti verisindedir (`project.ext.harmflow` → `.vcad` ve tarayıcı proje kaydı). Sekme açılana kadar veri
+Ayarlar projededir (`.vcad`). Sekme açılana kadar veri
 oluşturulmaz; kural paketi ve `getHarmonics` profilleri yalnız bu veri varsa hesaplanır. Çizim nesnesi üretilmez (DXF'e bir şey
-yazılmaz). Ağ verisi (kaynaklar, kuplajlar, modlar) `doc.net`'tedir.
+yazılmaz). Ağ verisi (kaynaklar, kuplajlar, modlar) AGMODELI'ndedir.
 
 ## Model
 
@@ -70,7 +70,7 @@ Dengeli tek faz eşdeğeri (pozitif bileşen; 3k mertebeleri seçenekle sıfır 
 | Eleman | Z(h) ya da enjeksiyon |
 |---|---|
 | Doğrusal olmayan yük | Norton akım kaynağı: \|Ih\| = I1·(Ih/I1)/100, I1 = \|S\|/(√3·Un); fazör toplamada θh = h·θ1 + θh,spektrum |
-| Şebeke / trafo | R·kR + j·h·X (yük akışı `sourceModel` R, X); 3k: Dyn trafoda yalnız ZT (üçgen sargı OG'yi ayırır) |
+| Şebeke / trafo | R·kR + j·h·X (yük akışındaki R, X); 3k: Dyn trafoda yalnız ZT (üçgen sargı OG'yi ayırır) |
 | Jeneratör | RG + j·h·X″d, X″d = x″d·Ur²/Sr, RG = (RGf/X″d)·X″d (negatif bileşen ≈ X″d kabulü) |
 | Evirici (KGK / FV / depolama) | açık devre (yüksek empedans kabulü) |
 | Kablo | R·kR(h) + j·h·X; 3k: Zf + 3·Zn (nötr dönüşü) |
@@ -79,8 +79,10 @@ Dengeli tek faz eşdeğeri (pozitif bileşen; 3k mertebeleri seçenekle sıfır 
 | Doğrusal yük (isteğe bağlı) | R = U²/P ∥ j·h·X, X = U²/Q |
 | Motor (isteğe bağlı) | X″/10 + j·h·X″, X″ = x″·U²/S |
 
+<!-- geliştirici -->
 Sıfır empedanslı dallar (kuplaj, kablosuz giriş) ve ideal kaynaklar 1e-7 Ω sayısal tabanla temsil edilir (birleştirilmez):
 dal akımları da hesaplanır. Dönüş yolu (şönt eleman) olmayan adalar hesap dışı bırakılır ve bilgi bulgusu verilir.
+<!-- /geliştirici -->
 
 Çözüm her h için `Y(h)·V(h) = I(h)`: Y-bus `SparseBuilder` ile kurulur, `luFactor` / `luSolve` (seyrek karmaşık LU, AMD
 sıralama) ile çözülür. Toplama yasası:
@@ -112,8 +114,7 @@ uygulanmaz). Böylece THDi'nin pay ve paydası aynı kabullere dayanır. Yük ak
 
 ### Frekans taraması
 
-Birim akım enjeksiyonuyla sürüş noktası empedansı: Y(h) her frekansta yeniden kurulur, aynı örüntüde `refactor` ile yeniden
-ayrıştırılır (simgesel analiz korunur), Zbus köşegeni `zbusView(F).diag(i)` ile ters alınmadan okunur. Yerel tepe = paralel,
+Birim akım enjeksiyonuyla sürüş noktası empedansı: Y(h) her frekansta yeniden kurulur, yeniden çözülür. Yerel tepe = paralel,
 yerel çukur = seri rezonans; tepe konumu log|Z| üzerinde parabolik ara değerle iyileştirilir (belirginlik oranı ≥ 1,2).
 Otomatik tarama kondansatör / filtre bulunan baralarda (yoksa PCC'de) h = 1…hmax, adım 0,05 ile yapılır; akım bulunan
 harmoniğe ±%10 yakın paralel rezonans `HFLOW.RES` bulgusudur (yakınlık eşiği proje kabulüdür).
@@ -132,8 +133,8 @@ Diğer bağıntılar: p = XL/Xc = 1/hn², fn = hn·f1, XL = p·Xc, L = XL/(2π·
 kondansatör uç gerilimi **Uc1 = U/(1 − p)** → Ur ≥ Uc1 (+ isteğe bağlı pay; listeden ilk uygun değer), R = XL·hn/q
 (q: ayar frekansında kalite katsayısı), reaktör gücü QL = Qeff·p/(1 − p), temel akım I1 = Qeff/(√3·U).
 
-Örnek (testte): U = 400 V, p = %7, Qeff = 50 kVAr → Qc = 46,5 kVAr, Xc = 3,4409 Ω, XL = 0,24086 Ω, L = 0,7667 mH,
-hn = 3,780, fn = 188,98 Hz, Uc1 = 430,1 V → Ur = 440 V, Qr = 56,27 kVAr.
+Örnek (testte): U = 400 V, p = %7, Qeff = 50 kvar → Qc = 46,5 kvar, Xc = 3,4409 Ω, XL = 0,24086 Ω, L = 0,7667 mH,
+hn = 3,780, fn = 188,98 Hz, Uc1 = 430,1 V → Ur = 440 V, Qr = 56,27 kvar.
 
 **Görev denetimi** (IEEE 18-2012 sürekli sınırlar; uygulama IEEE 1531-2020): faz (yıldız eşdeğeri) Vc,h = Ic,h·Xc/h;
 Vrms = √ΣVc,h² ≤ %110, Vtepe (aritmetik toplam) ≤ %120, Irms ≤ %135, kvar = 3·Vrms·Irms ≤ %135 (anma Ur/√3, Ir = Qr/(√3·Ur),
@@ -142,13 +143,13 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 ## Sınırlar ve emisyon tahsisi (`src/net/harmlimits.js`)
 
 - **IEEE 519-2022**: gerilim (Tablo 1: ≤ 1 kV %5 / %8, 1–69 kV %3 / %5) ve 120 V – 69 kV akım sınırları (Tablo 2, Isc/IL
-  sınıfları, h ≤ 6 çift harmonikler %50). Değerler `src/harmonics.js` ile aynıdır (testle sabitlenir).
+  sınıfları, h ≤ 6 çift harmonikler %50). <!-- geliştirici -->Değerler `src/harmonics.js` ile aynıdır (testle sabitlenir).<!-- /geliştirici -->
 - **IEC TR 61000-3-6 planlama seviyeleri**: OG (1–35 kV) ve YG-ÇYG gösterge değerleri; tek tek değerler ve kural satırları
   (v = k·ref/h + c), 2008 baskısı (ör. h = 2: OG %1,8, YG-ÇYG %1,4). AG barada planlama denetimi yapılmaz.
 - **Aşama 2 tahsis** (IEC TR 61000-3-6:2008, anlaşma gücüne orantılı tahsis: OG madde 8.2, YG-ÇYG madde 9.2 — eşitlik
   numaraları lisanslı kopyadan doğrulanmalıdır). **Yalnız OG / YG PCC'de (Un > 1 kV)** yapılır: AG PCC'de (ör. proje trafosu
   kaynağı, 400 V) OG planlama seviyeleri ve PCC'de görülen (trafo dahil) kaynak empedansı geçerli temel olmadığından tahsis
-  reddedilir (`lv: true`, `HFLOW.EMISLV` "denetlenmedi"); değerlendirme OG barasında, yalnız şebeke empedansıyla yapılmalıdır:
+  reddedilir (`lv: true`, `HFLOW.EMISLV` "kontrol edilemedi"); değerlendirme OG barasında, yalnız şebeke empedansıyla yapılmalıdır:
   - küresel katkı **G_h = (L_hMV^α − (T_hUS·L_hUS)^α)^(1/α)** (üst şebekeden aktarılan pay çıkarılır; L_hMV'yi doğrudan kullanmak
     tahsisi aşırı cömert yapar). T_hUS·L_hUS ≥ L_hMV ise G_h = 0 (`HFLOW.EMISX`),
   - tesis gerilim emisyon sınırı **E_Uhi = G_h·(Si/St)^(1/α)** [% Un],
@@ -156,7 +157,7 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
     empedansı.
   - Karşılaştırma: PCC barasının Vh'si (tesisin kendi katkısı) ↔ E_Uhi, kaynağa akan Ih ↔ E_Ihi.
 - **TR şablonu** (`tr-epdk-sablon.json`) bilerek boştur; yürürlükteki yönetmelik / işletmeci şartnamesi değerleri kullanıcı
-  tarafından kaynak ve tarihle girilir. Kullanıcı profilleri `settings.userLimits` ile verilebilir (`validateLimits`).
+  tarafından kaynak ve tarihle girilir. 
 
 ## Bulgular (kural paketi `harmflow`)
 
@@ -170,13 +171,13 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 | `HFLOW.RES` | uyarı | Paralel rezonans akım bulunan harmoniğe ±%10 yakın |
 | `HFLOW.CAPDUTY` | hata | Kondansatör görev sınırı aşımı |
 | `HFLOW.EMIS` | hata | PCC emisyonu aşama 2 tahsisini aşıyor |
-| `HFLOW.EMISLV` | denetlenmedi | Emisyon tahsisi istendi ama PCC AG (OG/YG PCC gerekir) |
+| `HFLOW.EMISLV` | kontrol edilemedi | Emisyon tahsisi istendi ama PCC AG (OG/YG PCC gerekir) |
 | `HFLOW.EMISX` | uyarı | Üst şebeke payı planlama seviyesini dolduruyor (G_h = 0) |
-| `HFLOW.INPUT` | denetlenmedi | Çalışma hesaplanamadı |
+| `HFLOW.INPUT` | kontrol edilemedi | Çalışma hesaplanamadı |
 
-Kural paketi, arayüz yüklüyken sekmeyle aynı çalıştırıcıyı (`setHarmflowStudyProvider` → `computeHarmFlow`) kullanır: kablo
+<!-- geliştirici -->Kural paketi, arayüz yüklüyken sekmeyle aynı çalıştırıcıyı (`setHarmflowStudyProvider` → `computeHarmFlow`) kullanır: kablo
 kataloğu, HARMONIK 'ext' spektrumları ve YUKAKISI sonucu aynıdır; sonuç önbellekten paylaşılır (bağlamlar arası tek hesap).
-Arayüz yoksa (saf testler) yedek yol katalog ve 'ext' spektrumu olmadan hesaplar.
+Arayüz yoksa (saf testler) yedek yol katalog ve 'ext' spektrumu olmadan hesaplar.<!-- /geliştirici -->
 
 Bulgu kimliği kod + düğüm anahtarıdır (çizim nesnesinden bağımsız; yok sayma kalıcıdır). Bara bulgusu pano başvurusu taşır
 (MESAJLAR'da panoya yakınlaşma).
@@ -208,9 +209,8 @@ Bulgu kimliği kod + düğüm anahtarıdır (çizim nesnesinden bağımsız; yok
   modellenmez.
 - 69 kV üstü IEEE 519 akım tabloları ve AG uyumluluk seviyeleri (IEC 61000-2-2) profillerde yoktur.
 - Ara harmonikler ve h > 50 hesaplanmaz (tarama 100'e kadar yapılabilir).
-- Hesap aritmetik / IEC yasasında enjeksiyon düğümü × mertebe kadar LU çözümü gerektirir ve sekme, rapor, kural paketi ve
-  `getHarmonics` için ana iş parçacığında (önbellekli, tek hesap) yapılır; çok büyük projelerde (yüzlerce pano) saniyeler
-  sürebilir. Tüm baralar taraması ve filtre araması işçidedir.
-- Filtre ızgara araması yalnız tek ayarlı filtre için ve ilk barada sekmeden çalışır (API her bara için `filterSearch`).
+- Hesap aritmetik / IEC yasasında enjeksiyon düğümü × mertebe kadar LU çözümü gerektirir ve arayüzü bekleterek yapılır; çok büyük projelerde (yüzlerce pano) saniyeler
+  sürebilir. Tüm baralar taraması ve filtre araması arka planda çalışır.
+- Filtre ızgara araması yalnız tek ayarlı filtre için ve ilk barada çalışır.
 - Doğrulama: tek bara `harmonics.analyze()` ile 1e-9 bağıl özdeşlik ve analitik rezonans; IEEE 519 örnek sistemi ve OpenDSS
-  harmonik kip çapraz testi henüz yapılmadı (araştırma belgesi önerisi, Dalga 3).
+  harmonik kip çapraz testi henüz yapılmadı.

@@ -6,7 +6,7 @@
   "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Object with handle {h} cannot be re-encoded safely (the definition does not reproduce the raw bits exactly); edit refused",
   "Zincirde çözülemeyen varlık: {h}": "Undecodable entity in the chain: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "The last entity cannot be decoded; nothing was added",
-  "Katman tutamacı belirlenemedi": "Could not determine the layer handle",
+  "Katman tanıtıcısı belirlenemedi": "Could not determine the layer handle",
   "Varlık çözülemedi: {h}": "Entity could not be decoded: {h}",
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: deleting objects with reactors, an extension dictionary or sub-entities is not available in this version",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Container is read/written; header fields follow the R2000 branch, editing not tested",

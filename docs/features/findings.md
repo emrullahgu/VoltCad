@@ -1,6 +1,6 @@
 # Bulguların kural motoruna taşınması (Dalga 2c-14b)
 
-**Ne yapar:** Bağlantı denetimi (NETDENETIM), harmonik analizi, OG/AG koruma koordinasyonu, yıldırımdan korunma ve pano cetveli uygunsuzlukları tek bulgu şemasıyla (SIMARIS/EPLAN araştırması §4.3; `src/rules.js`) üretilir. Sonuç olarak:
+**Ne yapar:** Bağlantı denetimi (NETDENETIM), harmonik analizi, OG/AG koruma koordinasyonu, yıldırımdan korunma ve pano cetveli uygunsuzlukları tek bulgu şemasıyla<!-- geliştirici --> (SIMARIS/EPLAN araştırması §4.3; `src/rules.js`)<!-- /geliştirici --> üretilir. Sonuç olarak:
 
 - **MESAJLAR** paleti (KURALDENETIM ile) bu hesapların bulgularını da gösterir: şiddet, kod, madde başvurusu, düzeltme önerisi, yok say / geri al, CSV ve tıklayınca çizimde yakınlaş + seç.
 - **NETDENETIM** diyaloğu, kural motorunun `net` paketiyle aynı bulguların görünümüdür: her satırda kod ve öneri, "Seç (n)" ve **Yok say / Geri al** (MESAJLAR ile ortak yok sayma listesi; .vcad ve DXF XDATA ile saklanır); "Mesajlar" düğmesi paleti açar.
@@ -20,6 +20,14 @@ Yeni komut yoktur; mevcut komutlar genişletildi.
 
 ## Model
 
+Bulgular hesap pencerelerindeki sonuçlardan üretilir: elektrik ağı, pano, harmonik, koruma, yıldırım. "Yok say" dediğiniz bulgu yeniden
+hesapta yok sayılmış kalır; düzelen bulgu bir değerlendirme boyunca "Düzeldi" görünür.
+- "Yakınlaş / seç" bulgunun çizimdeki karşılığını seçer (bulgu başına en çok 2000 nesne). Çizimde karşılığı yoksa palet "çizimde karşılığı yok"
+  der.
+- Hesaplar proje verisini değiştirmez. Hiç kullanılmamış pencerenin örnek verisi bulgu üretmez: örnek yük değiştirilmeden harmonik, cihaz
+  eklenmeden koruma, analiz yapılmadan yıldırım bulgusu çıkmaz.
+
+<!-- geliştirici -->
 Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, text, pack, source, rule, clause, fix, fixCmd, state, mode, refs: {uids, panel, circuit, ents}, uid, data}`.
 
 | Paket (`source`) | Dosya | Veri | Kodlar |
@@ -30,7 +38,7 @@ Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, tex
 | `prot` (`tcc`) | `src/rules/calc.js` | `project.ext.mvprot` | `PROT.CTI`, `PROT.INRUSH`, `PROT.WITHSTAND`, `PROT.INPUT`, `PROT.NOTE` |
 | `lps` (`lps`) | `src/rules/calc.js` | `project.ext.lightning` (`last` analiz özetleri + ayırma mesafesi girdileri) | `LPS.PLAN`, `LPS.SECT`, `LPS.MESH`, `LPS.DOWN`, `LPS.SEP` |
 
-- Bağdaştırıcılar (`src/rules/calcfind.js`, içe aktarmasız): `harmFindings(r)`, `protFindings(coord)`, `lpsFindings(st, sep)` hesap sonucundan ham bulgu üretir. `report: true` yalnız raporun uygunsuzluklarını verir; varsayılan kipte palet için bilgi (`*.NOTE`) ve denetlenemedi (`*.INPUT`) bulguları da eklenir.
+- Bağdaştırıcılar (`src/rules/calcfind.js`, içe aktarmasız): `harmFindings(r)`, `protFindings(coord)`, `lpsFindings(st, sep)` hesap sonucundan ham bulgu üretir. `report: true` yalnız raporun uygunsuzluklarını verir; varsayılan kipte palet için bilgi (`*.NOTE`) ve kontrol edilemedi (`*.INPUT`) bulguları da eklenir.
 - Rapor bölümleri (`registerReportSection`) eskisi gibi `ctx.issues` dizisine **metin** ekler (eklentilerle geriye uyumlu); `reportFinding(ctx, bulgu)` aynı anda `ctx.findings` dizisine şemalı bulguyu (`at` = metnin sırası) ekler. `issueFindings(issues, findings)` Sonuç listesini kurar; şemalı bulgusu olmayan düz metinler `textFinding` ile metnin başına göre sınıflanır (pano ısıl hesabı `THERM.*`, topraklama ağı `EARTH.*`, kayıplar `LOSS.*`, bilinmeyen `RPT`).
 - Bölüm hata verirse ya da hesabı yapılamazsa `sectionFailed(ctx, ileti)` sonuç listesine `RPT.SECTION` (`unchecked`) bulgusu ekler: denetimi yapılmamış bölüm varken rapor koşulların sağlandığını yazmaz. Bölüm kendi hatasını yutmamalıdır. Hata fırlatmadan sonuç vermeyen çalışmalar da (yakınsamayan akış, geçersiz röle / akü / kablo girdisi) aynı yolla bildirilir; bölümde “Hata” yazılan hesap bulguları (`severity: 'error'`: yük akışı, dengesiz akış, ağ harmonik, motor kalkışı, GES bağlantı, DC kısa devre, akü, trafo yüklenmesi) `sectionErrors(ctx, başlık, bulgular, toOut)` ile `RPT.CALC` olarak sonuca girer; uyarılar yalnız bölümde kalır. Çizim yalnız `D.path` / `D.text` ile yapılır (`D.ops` Word belgesinde yoktur).
 - Pano satırı: `rowFindings(pn, row)` = `rowIssues` ile aynı kurallar, sıra ve metin + kod / madde / öneri; `rowReportFinding` raporun eski "Pano / devre N (açıklama): …" satırını verir (birden çok kural: kod `PNL.ROW`, kodlar `data.codes` içinde, maddeler birleşik).
@@ -38,6 +46,7 @@ Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, tex
 - **Yakınlaş / seç:** harmonik → `E-HARMONIK`, koruma → `E-KORUMA-TCC` katmanındaki yerleştirilmiş grafik; yıldırım → `YK-KORUNMAYAN` (plan), `YK-KESIT-TEMAS` (kesit), `YK-AG-HATA` (ağ), `YK-INIS` (iniş), `YK-INIS` + `YK-ILETKEN` (ayırma). Bulgu başına en çok 2000 nesne. Çizimde karşılığı yoksa palet "çizimde karşılığı yok" der.
 - Hesaplar proje verisinin **kopyası** üzerinde yapılır; proje değişmez. Harmonik paketi, diyaloğun açılışta koyduğu örnek yük değiştirilmemiş ve çalışma rapora eklenmemişse bulgu üretmez. Koruma paketi cihaz yoksa, yıldırım paketi analiz yapılmamışsa (boş `last`) bulgu üretmez.
 - Paketler `src/ext/findings.js` tarafından yerleşik olarak kaydedilir (`registerCalcPacks`); aynı kimlikli kullanıcı JSON paketi yüklenemez.
+<!-- /geliştirici -->
 
 ## Bağıntılar ve madde başvuruları
 
@@ -60,13 +69,13 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 | `LPS.SEP` | Hata | d < s = ki·(kc/km)·l | IEC 62305-3:2010 6.3, denklem (4), Tablo 10–12 |
 | `PNL.ICN` | Hata | Icn < Ik3 | IEC 60364-4-43 434.5.1 |
 | `PNL.FEEDIZ` | Hata | ana şalter In > besleme Iz′ | IEC 60364-4-43 433.1 |
-| `PNL.*` satır kuralları | — | `src/rules/panel-rows.js` (433.1, 525, 411.4.4, 411.4.5, 411.3.3, IEC 60898-1 bantları) | rules.md |
+| `PNL.*` satır kuralları | — | <!-- geliştirici -->`src/rules/panel-rows.js` <!-- /geliştirici -->(433.1, 525, 411.4.4, 411.4.5, 411.3.3, IEC 60898-1 bantları) | rules.md |
 
 2024 baskısında IEC 62305-3 tablo numaraları değişmiştir (lightning.md); kodlar 2010 numaralandırmasıyla verilir.
 
 ## Kabuller
 
-- Rapordaki uygunsuzluklar `error` (Hata) şiddetindedir; yalnız paralel rezonans yakınlığı `warning` (risk) sayılır. Girdisi eksik hesap `unchecked` (Denetlenmedi), hesap notları (`IL = I1` kabulü, etkin aralık dışı, kademe yok …) `info` şiddetindedir ve rapora eklenmez (raporda zaten "Uyarı:" satırı olarak yazılır).
+- Rapordaki uygunsuzluklar `error` (Hata) şiddetindedir; yalnız paralel rezonans yakınlığı `warning` (risk) sayılır. Girdisi eksik hesap `unchecked` (Kontrol edilemedi), hesap notları (`IL = I1` kabulü, etkin aralık dışı, kademe yok …) `info` şiddetindedir ve rapora eklenmez (raporda zaten "Uyarı:" satırı olarak yazılır).
 - Sonuç listesindeki madde metni aynı kalır; yalnız sonuna madde başvurusu eklenir. Eski bölümler ve üçüncü taraf eklentiler `ctx.issues` dizisine metin eklemeye devam edebilir; o metinler metin başına göre sınıflanır.
 - NETDENETIM başlığındaki sayılar (`hata / uyarı / bilgi`) bağlantı grafiğinin toplamlarıdır (yok sayılanlar dahil); yok sayılan satırlar soluk gösterilir.
 - Örnek veri yoktur; bulgular yalnız kullanıcının girdiği hesap verisinden üretilir.

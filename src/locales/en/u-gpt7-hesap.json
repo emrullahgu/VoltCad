@@ -1,0 +1,16 @@
+{
+  "{gun}.{ay}.{yil} takvimde olmayan bir tarih": "{gun}.{ay}.{yil} is not a calendar date",
+  "K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0'dan büyük K girin": "All hours of the K profile are 0: the {v} kVA peak load cannot be distributed over the profile; enter K greater than 0 for at least one hour",
+  "Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı": "Eye height ({a} m) must be less than the ceiling height ({b} m)",
+  "Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez": "All luminaires are at or below eye height ({a} m): UGR cannot be checked",
+  "{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: partly OUTDATED; the current result does not meet the required value (not compliant) — recalculate with YUZEYHESAP: {list}",
+  "Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²": "Cross-section S = {S} mm² is impossible: the full area of a conductor {dc} mm in diameter is {A} mm²",
+  "R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km": "R20 = {R} Ω/km is impossible: a solid conductor {dc} mm in diameter has a resistance of {Rmin} Ω/km",
+  "İdeallik çarpanı n geçersiz: Voc değerlendirilmedi": "Ideality factor n is invalid: Voc was not assessed",
+  " — bu sınırı sağlayan tablo kesiti yok: hattı kısaltın, gerilimi yükseltin ya da kesiti elle girin": " — no table cross-section meets this limit: shorten the run, raise the voltage or enter the cross-section manually",
+  "Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0'dan büyük değer girin": "The passage width is 0 m and there is no gap between tables or rows: the tables touch and the continuous block limit ({run} m) cannot be applied. Enter a passage width greater than 0",
+  "Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var": "Passage width 0 m: no passage was left between blocks, only the table and row gaps",
+  "{alan}: tam sayı olmalı (girilen \"{v}\")": "{alan}: must be a whole number (entered \"{v}\")",
+  "Toplam ve yıllık bedel eksiktir: yalnız bedeli hesaplanabilen dönemleri kapsar.": "The total and annual charges are incomplete: they cover only the periods whose charge could be calculated.",
+  "{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)": "{line}; compliance could not be checked: the entered θmax = {a} °C is above the {b} °C limit of the selected insulation (verify with the manufacturer’s document)"
+}

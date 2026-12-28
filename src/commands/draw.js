@@ -1,6 +1,6 @@
 // Ü1.10 — Çizim komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // LINE, PLINE, CIRCLE, ARC, ELLIPSE, RECTANG, POLYGON, SPLINE, XLINE, RAY, POINT, DIVIDE, MEASURE
-import { ocsMatrix, ocsApply, isTiltedOcs } from '../ocs.js';
+import { isTiltedOcs } from '../ocs.js';
 import { getElevation } from '../model3d.js';
 import { t, tc } from '../i18n.js';
 import { uL, uU } from '../units.js';
@@ -19,7 +19,7 @@ import { annoIns } from '../anno/insert.js'; // açıklayıcı blok
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from '../symbols.js';
 import { polyPath, polyEntity } from './polypath.js';
 import { isInf, infEntity } from '../infline.js';
-import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType } from './util.js';
+import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType, refPick } from './util.js';
 
 const TAU = Math.PI * 2;
 const CURVES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D'];
@@ -162,7 +162,7 @@ export function circleTool(ed) {
     prompt(ed, tl, tan ? (n === 0 ? t('Dairenin ilk teğeti için nesne üzerinde bir nokta belirtin') : n === 1 ? t('Dairenin ikinci teğeti için nesne üzerinde bir nokta belirtin') : t('Dairenin üçüncü teğeti için nesne üzerinde bir nokta belirtin')) : text, { title, ...(tan ? { inputKind: 'pick' } : {}), onPoint: (p) => {
       let k = through(p);
       if (tan) {
-        const id = pickType(ed, p, CURVES);
+        const id = refPick(ed, p, CURVES);
         k = id != null && tangentTo(ed.doc.items.get(id).e, p);
         if (!k) { msg(ed, t('Çizgi, yay, daire veya polyline seçin'), true); return; }
       }
@@ -185,7 +185,7 @@ export function circleTool(ed) {
   }
   function tangent(k) {
     prompt(ed, tl, k ? t('Dairenin ikinci teğeti için nesne üzerinde bir nokta belirtin') : t('Dairenin ilk teğeti için nesne üzerinde bir nokta belirtin'), { title, inputKind: 'pick', onPoint: (p) => {
-      const id = pickType(ed, p, CURVES);
+      const id = refPick(ed, p, CURVES);
       if (id == null) { msg(ed, t('Çizgi, yay, daire veya polyline seçin')); return; }
       tl.tan = k ? [tl.tan[0], { id, p }] : [{ id, p }];
       if (!k) { tangent(1); return; }
@@ -644,7 +644,7 @@ export function xlineTool(ed) {
   /** Çizgi, polyline kenarı, XLINE ya da RAY seçimi → iki noktası */
   function pickLine(go) {
     ask(t('Bir çizgi nesnesi seçin'), { inputKind: 'pick', onEnter: finish, onPoint: (p) => {
-      const id = pickType(ed, p, ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY']);
+      const id = refPick(ed, p, ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY']);
       const e = id != null ? ed.doc.items.get(id).e : null;
       const g = isInf(e) && infEntity(e);
       if (g) { go([g.x, g.y], [g.x + g.dx, g.y + g.dy]); return; }
@@ -724,7 +724,7 @@ export function divideTool(ed, isMeasure) {
   let tl;
   const ask = (text, opts) => prompt(ed, tl, text, { title, ...opts });
   const select = () => ask(isMeasure ? t('Ölçüyle bölünecek nesneyi seçin') : t('Bölünecek nesneyi seçin'), { inputKind: 'pick', onPoint: (p) => {
-    const id = pickType(ed, p, [...CURVES, 'ELLIPSE', 'SPLINE']);
+    const id = refPick(ed, p, [...CURVES, 'ELLIPSE', 'SPLINE']);
     if (id == null) { msg(ed, t('Çizgi, yay, daire, polyline, elips ya da spline seçin')); return; }
     S.id = id; S.pick = p; value(true);
   } });
@@ -742,22 +742,12 @@ export function divideTool(ed, isMeasure) {
     ask(t('Blok nesneyle hizalansın mı?'), { inputKind: 'keyword', keywords: [KW.yes, KW.no], default: 'yes', onKeyword: (id) => { S.align = id === 'yes'; value(false); } });
     return true;
   } });
-  /** Açık nesnenin uçları (MEASURE seçime yakın uçtan başlar) */
-  function endsOf(e) {
-    if (e.type === 'LINE') return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
-    const M = ocsMatrix(e); // aynalı / eğik düzlem: uçlar çizildikleri yerde
-    if (e.type === 'ARC') return [e.startAngle, e.endAngle].map((a) => ocsApply(M, polar([e.center.x, e.center.y], a, e.radius)));
-    if (e.vertices && !(e.flag & 1)) return [e.vertices[0], e.vertices.at(-1)].map((v) => ocsApply(M, [v.x, v.y]));
-    return null;
-  }
   function make(v) {
     const e = ed.doc.items.get(S.id)?.e;
     if (!e) { ed.finishTool(); return true; }
-    const ends = isMeasure ? endsOf(e) : null;
-    const fromEnd = !!ends && dist(S.pick, ends[1]) < dist(S.pick, ends[0]);
-    const r = divideMeasure(e, isMeasure ? { d: v, fromEnd, blocks: ed.doc.blocks } : { n: v, blocks: ed.doc.blocks });
+    const r = divideMeasure(e, isMeasure ? { d: v, from: S.pick, blocks: ed.doc.blocks } : { n: v, blocks: ed.doc.blocks });
     if (r?.tooMany) { msg(ed, t('Parça sayısı 2 ile 32767 arasında olmalı'), true); return true; }
-    if (!r || !r.points.length) { msg(ed, t('Nokta üretilemedi'), true); return true; }
+    if (!r || !r.points.length) { msg(ed, t('Nokta konamadı: aralık nesnenin boyundan büyük olabilir. Daha küçük bir aralık girin.'), true); return true; }
     // nokta ve blok nesnenin üstündedir: kot ondan gelir, işaretsiz özelliklere geçerli ELEVATION ayrıca eklenmez
     const zAt = zOn(e), props = structuredClone(ed.newEntityProps()), sym = S.block && SYMBOLS.find((x) => x.name === S.block);
     const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : 1;

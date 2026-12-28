@@ -14,7 +14,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — unsaved changes",
   "{name} çizimini kapat": "Close drawing {name}",
   "Kopyalandı: {text}": "Copied: {text}",
-  "Panoya yazılamadı: {text}": "Could not write to the clipboard: {text}",
+  "Kopyalanamadı: {text}": "Could not write to the clipboard: {text}",
   "Yeni çizim": "New drawing",
   "Aç…": "Open…",
   "Tümünü kaydet": "Save all",

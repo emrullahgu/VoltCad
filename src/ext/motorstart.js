@@ -18,7 +18,7 @@ import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdloa
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
-import { girilen } from '../karar.js';
+import { girilen, ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
@@ -158,7 +158,7 @@ export function render(el) {
   const st = msState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); render(el); refreshRules(); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:64px', ...a, onchange: (e) => { if (e.target.value === '') delete o[k]; else o[k] = +e.target.value; rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:64px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeMsSettings, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (x) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, x);
@@ -185,7 +185,11 @@ export function render(el) {
   const genRows = gens.map((n) => { const k = n.id.replace(/^SRC:/, ''); const o = (st.sources[k] ||= {}); return h('tr', {}, td(n.name, false), td(f(n.params?.Sr, 0)), td(numIn(o, 'xdp', { placeholder: String(st.xdp) })), td(numIn(o, 'rx', { placeholder: String(st.genRX) }))); });
   // ---- motor verisi (pano satırına yazılır) ----
   const rows = motorRows(M);
-  const setRow = (c, k) => (e) => { const v = e.target.value; if (v === '') delete c[k]; else c[k] = e.target.type === 'number' ? +v : v; persist(); render(el); refreshRules(); };
+  // sınır dışı satır verisi hesapta sessizce varsayılana dönerdi
+  const SINIR = { kst: 20, slr: 50, cosst: 1, tst: 3600, startTap: 1, startLim: 20, vfdK: 20, tlr: 20 };
+  const setRow = (c, k) => (e) => { const v = e.target.value;
+    if (k in SINIR && alanDenetimi([[v, k, 0, SINIR[k], { acik: k !== 'cosst', bos: true }]]).length) { geriAl(e.target, c[k], H.toast, k); return; }
+    if (v === '') delete c[k]; else c[k] = e.target.type === 'number' ? +v : v; persist(); render(el); refreshRules(); };
   const rin = (c, k, w = 48, ph = '') => h('input', { type: 'number', step: 'any', value: c[k] == null ? '' : String(c[k]), placeholder: ph, style: `width:${w}px`, onchange: setRow(c, k) });
   // d3c/vfdload-fix: seçim ve parametre hücresi ETKİN yöntemden (loadType 'vfd' satırı VFD hesaplanır); DOL seçimi loadType 'vfd'yi de kaldırır
   const setStart = (c) => (e) => { if (setStartMethod(c, e.target.value)) { persist(); render(el); refreshRules(); } };

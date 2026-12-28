@@ -22,7 +22,7 @@ AutoCAD kullanıcısı alıştığı kısaltmaları yazınca aynı komut çalı�
 - **Dışa aktar…**: tablo `acad.pgp` biçiminde yazılır (`L,       *LINE`). AutoCAD'e kopyalanabilir.
 - **Varsayılana dön**: diyalogdaki tablo AutoCAD varsayılanına döner. Değişiklik **Kaydet** ile uygulanır; **İptal** eski tabloyu korur.
 
-Kayıt bu cihazda tutulur (`voltcad.aliases`, `voltcad.pgp.off`). `REINIT` tabloyu kayıttan yeniden yükler. Eski ALIASEDIT takma adları olduğu gibi okunur.
+Kayıt bu cihazda tutulur. `REINIT` tabloyu kayıttan yeniden yükler. Eski ALIASEDIT takma adları olduğu gibi okunur.
 
 Betiklerde (.scr) ve LISP `(command …)` çağrılarında da takma adlar çalışır.
 
@@ -53,7 +53,7 @@ Bir komut çalışırken `'` önekli komut yazılabilir. Dış komut askıya al�
 Şeffaf komut "Nesneleri seçin:" isteminde de çalışır: `M` → `'Z` → `E` → TAŞI seçim istemiyle sürer. LISP `ssget` seçimi için de aynısı geçerlidir.
 
 - Şeffaf çalışan komutlar: ZOOM (`'Z`), PAN (`'P`, `'-P`), CAL, QUICKCALC (`'QC`), DIST, ID, LAYER (`'LA`, `'-LA`), OSNAP (`'OS`, `'-OS`), DSETTINGS, ORTHO, SNAP, GRID, UNITS, PROPERTIES, REDRAW, STYLE, LINETYPE, palet komutları (`'HIDEPALETTES`, `'COMMANDLINE`, `'CLEANSCREENON`, `'ADC`, `'TP` …), yardım ve sistem değişkenleri (`'OSMODE`, `'ORTHOMODE`).
-- Öteki komutlar "** Bu komut şeffaf olarak kullanılamaz **" iletisi verir. Dış komut etkilenmez.
+- Öteki komutlar "** Bu komut başka bir komut sürerken kullanılamaz; önce Esc ile süren komutu bitirin **" iletisi verir. Dış komut etkilenmez.
 - **Esc** yalnız şeffaf komutu kapatır. Dış komut sürer. İkinci Esc dış komutu da iptal eder.
 - Şeffaf komut içinde başka bir şeffaf komut açılabilir (en çok 4 düzey). Araç çubuğundan yeni bir komut başlatmak bütün yığını iptal eder.
 - Şeffaf komut "son komut" olmaz. Boşta Enter dış komutu tekrarlar.

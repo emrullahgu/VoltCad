@@ -254,8 +254,8 @@ export function runCheck({ quiet = false } = {}) {
 export function findingEnts(f) { return resolveRefs(f, R.ctx); }
 
 /** SEVERITY_TR (src/rules.js) değerlerinin işaretli kopyası: arayüzde t() ile gösterilir */
-const SEV_LABEL = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Denetlenmedi') };
-const SEV_COUNT = { error: N_('{n} hata'), dimfail: N_('{n} boyut yetersiz'), warning: N_('{n} uyarı'), info: N_('{n} bilgi'), unchecked: N_('{n} denetlenmedi') };
+const SEV_LABEL = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Kontrol edilemedi') };
+const SEV_COUNT = { error: N_('{n} hata'), dimfail: N_('{n} boyut yetersiz'), warning: N_('{n} uyarı'), info: N_('{n} bilgi'), unchecked: N_('{n} kontrol edilemedi') };
 const sevLabel = (k) => (SEV_LABEL[k] ? t(SEV_LABEL[k]) : k || '');
 
 export function summaryText(c = R.counts, { stale = true } = {}) {
@@ -302,6 +302,8 @@ registerCommitHook(() => { schedule(); });
 let checkedSig = null;
 const projSig = () => { try { const p = getHost()?.project?.(); return projectSig(p?.ext ? { ...p, ext: { ...p.ext, rules: undefined } } : p); } catch { return ''; } }; // ext.rules: yok sayma listesi, denetim girdisi değil
 registry.rulesProject = () => (R.everRun && projSig() !== checkedSig ? schedule() : false);
+/** Proje dışındaki hesap girdisi değişti (src/ext/sweeptray.js) */
+registry.rulesSchedule = () => schedule();
 
 registerInit((H) => {
   const m = H?.modelDoc;

@@ -144,7 +144,7 @@
   "cetvel": "tabella del quadro",
   "{panel}/{no}: cetvel çizimle uyumsuz ({why})": "{panel}/{no}: tabella del quadro non coerente con il disegno ({why})",
   "{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})": "{panel}/{no}: riga della tabella del quadro senza corrispondenza nel disegno ({desc})",
-  "Hesaplar uygun (pano ve ağ denetimi)": "I calcoli sono conformi (verifica di quadri e rete)",
+  "Hesapların uygunluğu (pano ve ağ denetimi)": "Conformità dei calcoli (verifica di quadri e rete)",
   "MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir": "Risolvere i rilievi dell'elenco MESAJLAR / KURALDENETIM; sezione, protezione e caduta di tensione si correggono nella tabella del quadro",
   "Kural çalıştırılamadı ({rule}): {msg}": "Impossibile eseguire la regola ({rule}): {msg}",
   "Elle girilen hesap değerleri doğrulanmış": "I valori di calcolo immessi manualmente sono verificati",

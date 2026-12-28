@@ -1,0 +1,5 @@
+{
+  "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "R20 nicht eingegeben: Leiterwiderstand mit ρ/S berechnet; der Wert nach IEC 60228 ist größer, die tatsächliche Strombelastbarkeit daher kleiner",
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (Raster) — Abschnittsnummer laut Rechercheunterlage, am Normtext zu prüfen; in der Ausgabe 2011 §4.4",
+  "VoltCAD örnek kural tablosu (doğrulanmamış)": "VoltCAD-Beispielregeltabelle (nicht verifiziert)"
+}

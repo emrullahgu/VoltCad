@@ -46,13 +46,26 @@ export function underlayFrameWriter(e, owner, w) {
   return true;
 }
 
+/** XDATA'daki çerçeve verisini d ile değiştirir (öbür uygulamaların grupları aynen); src/copypaths.js */
+export function framePairs(xd, d) {
+  const out = [], s = pack(d);
+  let on = false;
+  for (const p of xd) {
+    if (p[0] === 1001) { on = up(p[1]) === APP; out.push(p); if (on) { out.push([1000, MARK]); for (let i = 0; i < s.length; i += CHUNK) out.push([1000, s.slice(i, i + CHUNK)]); } } else if (!on) out.push(p);
+  }
+  return out;
+}
+
 /** XDATA → veri | null */
 export function frameData(xd) {
   let on = false, mark = false, s = '';
   for (const [c, v] of xd || []) {
     if (c === 1001) { on = up(v) === APP; continue; }
     if (!on || c !== 1000) continue;
-    if (!mark) { if (String(v) !== MARK) return null; mark = true; } else s += v;
+    if (!mark) { if (String(v) !== MARK) return null; mark = true; continue; }
+    if (v === '_uid') break; // LibreDWG ile yazılmış DWG'de sonraki uygulamanın (VOLTCAD) verisi bu grubun arkasına eklenmiştir
+    s += v;
+    if (String(v).length < CHUNK) break; // son parça
   }
   if (!s) return null;
   try { const d = JSON.parse(decodeURIComponent(s.replace(/~/g, '%'))); return d && typeof d === 'object' ? d : null; } catch { return null; }

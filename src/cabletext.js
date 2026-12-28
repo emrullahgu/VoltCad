@@ -13,8 +13,8 @@ const PAIR = new RegExp(`(^|[\\s(])\\d+\\s*[xX×*]\\s*2\\s*[xX×*]\\s*${N}`);
 // " ({n} paralel)" ekinin arayüz dillerindeki karşılıkları; "(2 damar)" gibi başka parantezler paralel sayısı değildir
 const PARALLEL = /[(（]\s*(\d+)\s*[^\d()（）]*(?:paral|równole|паралл|並列|并联|並聯|병렬|التوازي)[^()（）]*[)）]\s*$/iu;
 
-// Al: NAYY / NA2XY…, YAVV, AYKY (CZ), YAKY / YAKXS (PL), AXMK, AR2V (FR), ARG7 (IT), АВВГ (RU)
-const AL_CODE = /^(NA2[XY]|NAY(?=[YCBFRKd-]|$)|NAX|NAKB|NFA|YAV|YAX|YAK[YX]|AYKY|AXMK|AXPK|AR2V|ARG\d|A2X|АВВГ|АВБ)/i;
+// Al: NAYY / NAY2Y / NA2XY…, YAVV, AYKY (CZ), YAKY / YAKXS (PL), AXMK, AR2V (FR), ARG7 (IT), АВВГ (RU)
+const AL_CODE = /^(NA2[XY]|NAY(?=[2YCBFRKd-]|$)|NAX|NAKB|NFA|YAV|YAX|YAK[YX]|AYKY|AXMK|AXPK|AR2V|ARG\d|A2X|АВВГ|АВБ)/i;
 const CU_CODE = /^(NYM|NYY|NYC|N2X|NHXMH|H0[1357]|YVV|YMVK|YXV|NYA|NYAF)/i;
 
 /** Kablo adından iletken malzemesi: 'Al' | 'Cu' | null (bilinmiyor) */

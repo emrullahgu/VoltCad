@@ -1,7 +1,7 @@
 # IFC4 dışa aktarma (elektrik nesneleri + mahaller) ve IDS doğrulama (Dalga 3D, ifcout)
 
-Kaynak: Dalga 3 planı §2.1 "ifcout"; genel yol haritası §4 Dalga 3 "IFC4 dışa aktarma + IDS" ve §5 BIM satırı; diğer araçlar
-araştırması §8.2. VoltCAD kendi veri modelinde kalır. IFC bir değişim biçimidir: çizim ince bir bağdaştırıcıyla IFC4'e
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.1 "ifcout"; genel yol haritası §4 Dalga 3 "IFC4 dışa aktarma + IDS" ve §5 BIM satırı; diğer araçlar
+araştırması §8.2. VoltCAD kendi veri modelinde kalır.<!-- /geliştirici --> IFC bir değişim biçimidir: çizim ince bir bağdaştırıcıyla IFC4'e
 yazılır. Kapsam elektrik nesneleri ve mahallerdir; tam BIM ve iki yönlü senkron yoktur (plan §0 madde 8). İçe aktarma
 (ifcin, `docs/features/ifcin.md`) ile aynı STEP okuyucusu, dışa aktarılan dosyayı yeniden açıp doğrulamak için kullanılır.
 
@@ -67,7 +67,7 @@ Satır sırası ekleme sırasıdır. Aynı girdi ve aynı zaman damgası bayt ba
 - (b₁ b₂ b₃), (b₄ b₅ b₆) … (b₁₃ b₁₄ b₁₅) üçlüleri → 4'er hane (24 bit = 4 × 6).
 - Toplam: 2 + 21 · 6 = 128 bit.
 
-`expandGuid` bu işlemin tersidir. Testte 200 GUID kayıpsız gidiş-dönüş yapar.
+<!-- geliştirici -->`expandGuid` bu işlemin tersidir. Testte 200 GUID kayıpsız gidiş-dönüş yapar.<!-- /geliştirici -->
 
 **UUID sürüm 5 (RFC 9562 §5.5).** u = SHA-1(ad alanı ‖ ad) değerinin ilk 16 baytıdır. Sürüm ve varyant bitleri ayarlanır:
 u₆ = (u₆ ∧ 0x0F) ∨ 0x50 ve u₈ = (u₈ ∧ 0x3F) ∨ 0x80. SHA-1, FIPS 180-4 §6.1'e göre yazıldı ve Node `crypto` ile sınandı.
@@ -104,9 +104,9 @@ IFC4 IfcElectricalDomain ve paylaşılan bina hizmetleri sınıfları kullanıl�
 | `VC_TALI_PANO` / `VC_ANA_PANO` / `VC_KOMPANZASYON` | IfcElectricDistributionBoard | DISTRIBUTIONBOARD / SWITCHBOARD / USERDEFINED (ObjectType KOMPANZASYON) |
 | Pano cetveli: ana şalter, devre kesicileri, tali pano besleme şalterleri | IfcProtectiveDevice | CIRCUITBREAKER |
 | Pano cetveli: devre KAK'ları, ana (yangın) KAK | IfcProtectiveDevice | RESIDUALCURRENTCIRCUITBREAKER |
-| Linye güzergâhı (`E-LINYE`, `_circuit`) | IfcCableSegment | CABLESEGMENT |
+| Linye güzergâhı (`E-LINYE`) | IfcCableSegment | CABLESEGMENT |
 | Tava (`_tray`): tava / tel / merdiven / kanal | IfcCableCarrierSegment | CABLETRAYSEGMENT / CABLELADDERSEGMENT / CABLETRUNKINGSEGMENT |
-| Oda (`_room`, E-AYD-ODA) | IfcSpace | INTERNAL |
+| Oda (E-AYD-ODA) | IfcSpace | INTERNAL |
 | VSOLID | IfcBuildingElementProxy | ELEMENT |
 | `VC_SAYAC`, `VC_BUAT` | IfcFlowMeter ENERGYMETER, IfcJunctionBox POWER | |
 | `VC_DUMAN`, `VC_ISI`, `VC_KAMERA` | IfcSensor SMOKESENSOR / HEATSENSOR, IfcAudioVisualAppliance CAMERA | |
@@ -114,8 +114,8 @@ IFC4 IfcElectricalDomain ve paylaşılan bina hizmetleri sınıfları kullanıl�
 - **Dinamik semboller.** Etkin durum bloğuna göre eşlenir: `VC_DIN_ARMATUR` "Acil" durumu → SECURITYLIGHTING.
 - **Tek hat şeması sembolleri.** `VC_MCB`, `VC_KAK`, `VC_SIGORTA` … ve şema / FV / topraklama kategorileri fiziksel konum taşımaz; **yazılmaz**. Koruma cihazları pano cetvelinden gelir; atlanan sayısı bildirilir.
 - **Tanınmayan bloklar** (mobilya, antet …) atlanır ve sayıları bildirilir.
-- **Gizli katmanlar.** Kapalı / dondurulmuş katmanlar varsayılan olarak atlanır. İçe aktarılmış IFC altlığı (`_ifc` etiketli nesneler) hiç yazılmaz.
-- **IFC odaları.** İçe aktarılmış IFC mahalleri (ifcin `getRooms`) yazılmaz; yalnız çizimdeki ODA nesneleri yazılır. Mimarın mahalleri onun modelindedir.
+- **Gizli katmanlar.** Kapalı / dondurulmuş katmanlar varsayılan olarak atlanır. İçe aktarılmış IFC altlığı hiç yazılmaz.
+- **IFC odaları.** İçe aktarılmış IFC mahalleri yazılmaz; yalnız çizimdeki ODA nesneleri yazılır. Mimarın mahalleri onun modelindedir.
 
 ### 4.2 Blok eşlemesi
 
@@ -130,7 +130,7 @@ Anlaşılmayan satırlar uyarı olarak bildirilir. Geçersiz tür NOTDEFINED olu
   - **Federasyon.** İçe aktarılmış bir IFC modeli seçilirse onun yerleşimi (ifcin §3: çizim = IFC · k + o) ters çevrilir: s = 1/k, o = (o_x, o_y). Kat adı ve kotu modelin seçilen katından alınır. Böylece elektrik modeli mimarın modeliyle aynı koordinatlarda üst üste biner.
 - **Kat yapısı.** Kat kotu `IfcBuildingStorey` yerleşimindedir. Elemanların Z'si kat döşemesine göredir.
 - **Montaj yüksekliği** (her nesne için ilk dolu değer):
-  1. ARMATURTIPI kotu (`e._illum.z`, m);
+  1. ARMATURTIPI kotu (m);
   2. nesnenin yükseltisi (INSERT Z ≠ 0);
   3. odadaki armatür için oda tavanı (zf + H);
   4. sembol varsayılanı: aplik 2,2 m, acil 2,4 m;
@@ -142,13 +142,13 @@ Anlaşılmayan satırlar uyarı olarak bildirilir. Geçersiz tür NOTDEFINED olu
 
 ### 4.4 Pano cetveli
 
-Her pano (`project.list`) şöyle eşleşir ve yazılır:
+Her pano şöyle eşleşir ve yazılır:
 
 - **Eşleşme.** Pano, PANO özniteliği aynı olan pano sembolüyle eşleşir. Sembol yoksa ve seçenek açıksa gövdesiz, kat orijinine yerleşimli bir pano yazılır ve uyarı verilir.
 - **Koruma cihazları.** Panoya `IfcRelAggregates` ile bağlanır:
-  - ana şalter: In = `pn.mainIn`, yoksa hesaplanan ana şalter (`computeProject`);
+  - ana şalter: In = girilen ana şalter, yoksa hesaplanan ana şalter (`computeProject`);
   - ana KAK (`pn.mainRcd`);
-  - her devre için devre kesicisi: In = `c.In`, yoksa cetvelin seçtiği `InUsed`; eğri, kutup sayısı (3F → 3), gerilim, Icn, katalog kimliği;
+  - her devre için devre kesicisi: In = devrede girilen, yoksa cetvelin seçtiği değer; eğri, kutup sayısı (3F → 3), gerilim, Icn, katalog kimliği;
   - KAK'lı devrede ayrıca KAK: duyarlılık IΔn / 1000 A;
   - her tali pano için besleme şalteri.
 - **Gövde.** Cihazlar pano kutusunun içinde DIN modülü sırası olarak yer tutucu kutulardır (18 × 70 × 90 mm).
@@ -156,10 +156,10 @@ Her pano (`project.list`) şöyle eşleşir ve yazılır:
 ### 4.5 Kablolar ve tavalar
 
 - **Kablo.** Linye güzergâhı 3B yola çevrilir (yaylar örneklenir). Devre anahtarı `circuitOfRoute` ile bulunur. Kablo adı ve kesiti cetveldeki devreden alınır.
-  - Dış çap, devrede `od` girilmişse odur. Girilmemişse `estimateCableOd` tahminidir (`src/tray3d.js`, `docs/features/sweeptray.md`; IEC 60502-1 yaklaşımı, doğrulanmalı).
+  - Dış çap, devrede `od` girilmişse odur. Girilmemişse tahmindir (<!-- geliştirici -->`src/tray3d.js`, <!-- /geliştirici -->`docs/features/sweeptray.md`; IEC 60502-1 yaklaşımı, doğrulanmalı).
   - Gövde, r = d/2 yarıçaplı sekizgen boru `sweepProfile` ağıdır (döndürmesiz çerçeve, `src/model3d.js`). İsteğe bağlı olarak `IfcSweptDiskSolid` ya da yalnız eksen yazılır.
   - Boy L = Σ |pᵢ₊₁ − pᵢ| (m) `Pset_VoltCAD.Uzunluk`'a yazılır.
-- **Tava.** U kesitli süpürme ağıdır. Taban ekseni çizgi üzerindedir; et kalınlığı min(2 mm, w/10, h/4). Ölçüler `_tray` w × h (mm) değerlerinden alınır. Bu, sweeptray'deki 3B görünümle aynı kesittir.
+- **Tava.** U kesitli süpürme ağıdır. Taban ekseni çizgi üzerindedir; et kalınlığı min(2 mm, w/10, h/4). Ölçüler tavanın genişlik × yükseklik (mm) değerleridir. Bu, sweeptray'deki 3B görünümle aynı kesittir.
 
 ### 4.6 Mahaller ve katılar
 
@@ -171,7 +171,7 @@ Her pano (`project.list`) şöyle eşleşir ve yazılır:
 
 ### 4.7 Katkı kancası
 
-`registerIfcExportContributor((ctx) => Item[])` ile başka birimler öğe ekleyebilir. ctx = {doc, xf, heights, project}.
+<!-- geliştirici -->`registerIfcExportContributor((ctx) => Item[])` ile başka birimler öğe ekleyebilir. ctx = {doc, xf, heights, project}.<!-- /geliştirici -->
 Öğe biçimi `collectExport` öğesidir: {key, cls, pre, name, at, rot, body, p …}. `key` kalıcı ve benzersiz olmalıdır, çünkü
 GUID ondan türetilir.
 
@@ -216,7 +216,7 @@ Varsayılan adı `Pset_VoltCAD`'dir. Ad ayarlardan değiştirilebilir; küme tam
 | Pano, Devre, DevreNo, DevreTuru, Faz | IfcLabel | PANO / DEVRE öznitelikleri ya da cetvel ("TP-1/3") |
 | Guc | IfcPowerMeasure | GUC özniteliği (W) |
 | DT, Islev, Konum | IfcIdentifier / IfcLabel | IEC 81346 öznitelikleri (DT, ISLEV, KONUM; refdes) |
-| KatalogKimligi | IfcIdentifier | `e.catalogId`, cetvelde `c.catalogId` / `mainCatalogId` / `cableCatalogId` |
+| KatalogKimligi | IfcIdentifier | Sembolün ya da cetvel satırının katalog kaydı |
 | ArmaturTipi | IfcLabel | ARMATURTIPI (`e._illum.t`) |
 | Kablo, Kesit_mm2, Uzunluk | IfcLabel / IfcReal / IfcPositiveLengthMeasure | Kablo adı, kesit, güzergâh boyu (m) |
 | EgriTipi, Icn_kA | IfcLabel / IfcReal | MCB eğrisi, kısa devre kesme kapasitesi |
@@ -291,7 +291,7 @@ IDS 1.0 belgesindeki kurallar kendi ifademizle şöyledir:
 
 ### 7.2 Örnek IDS ve geliştirici doğrulaması
 
-`tools/validate/ids/ornek-elektrik.ids` KURGUSAL gereksinimler içerir. Örnek çizimde altısı da geçer.
+<!-- geliştirici -->`tools/validate/ids/ornek-elektrik.ids` KURGUSAL gereksinimler içerir.<!-- /geliştirici --> Örnek çizimde altısı da geçer.
 
 | No | Gereksinim |
 |---|---|
@@ -328,13 +328,13 @@ IFCVER kaydettikten sonra dosyayı üç yoldan yeniden açar:
 | Ölçüt | Sınama |
 |---|---|
 | Dışa aktarılan dosya yeniden açılır, nesne sayıları eşit | `ifcout-export`: 9 ürün sınıfında sayımlar ve tüm tür sayıları eşit; ifcin `loadModelSteps` ile eleman / mahal sayıları, kat kotu, mahal alanları Qto ±%1 (gözlenen ≈ 10⁻¹²); `ifcout-ext`: IFCVER sonrası işçi yükleyicisiyle eşitlik; sahte web-ifc API ile sayım karşılaştırması |
-| Örnek IDS (armatürde `Pset_LightFixtureTypeCommon`) geçer | `ifcout-ids`: örnek IDS'in 6 belirtimi GEÇTİ; VoltCAD kümesi kapatılınca E-03 KALDI; armatürsüz modelde E-01 minOccurs nedeniyle KALDI; yüzey ve kısıt sınamaları |
+<!-- geliştirici -->| Örnek IDS (armatürde `Pset_LightFixtureTypeCommon`) geçer | `ifcout-ids`: örnek IDS'in 6 belirtimi GEÇTİ; VoltCAD kümesi kapatılınca E-03 KALDI; armatürsüz modelde E-01 minOccurs nedeniyle KALDI; yüzey ve kısıt sınamaları |<!-- /geliştirici -->
 | Aynı çizim → aynı GUID | `ifcout-export` / `ifcout-ext`: aynı belgeden iki dışa aktarma bayt bayt aynı (aynı zaman damgasıyla); zaman damgası ya da kat değişince GUID'ler aynı; .vcad gidiş-dönüşünde aynı; farklı belge ya da tohum farklı GUID |
 
 ## 9. Kalıcılık
 
 - **Ayarlar.** `.vcad` belge verisi `ifcout` (`registerNativeHook`) olarak saklanır: kat, adlar, hizalama, içerik, yükseklikler, durum, kablo gövdesi, küme adı, blok eşlemesi. Yüklemede değerler doğrulanır (sayılar sınırlanır, küme adındaki geçersiz karakterler atılır).
-- **DXF.** Ayarlar DXF'e yazılmaz. Dışa aktarmanın dayandığı bilgiler (UID, PANO / DEVRE / GUC / DT öznitelikleri, `_tray`, `_room`, `catalogId`, `_illum`) zaten DXF 2004'te ATTRIB ya da VOLTCAD XDATA olarak taşınır. DXF'ten açılan çizim aynı GUID'leri verir.
+- **DXF.** Ayarlar DXF'e yazılmaz. Dışa aktarmanın dayandığı bilgiler (UID, PANO / DEVRE / GUC / DT öznitelikleri, tava, oda, katalog ve armatür tipi) DXF 2004'te de taşınır. DXF'ten açılan çizim aynı GUID'leri verir.
 
 ## 10. Kabuller ve sınırlar
 

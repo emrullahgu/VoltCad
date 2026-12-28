@@ -17,16 +17,16 @@ Yön kilitlenmez (WCAG 2.2 1.3.4). Düzen her yeniden boyutlanmada ve yön deği
 - Tutamağa **dokunun**: küçük → yarım → tam → küçük döngüsü.
 - Tutamağı **sürükleyin**: sayfa parmağı izler. Bırakınca en yakın noktaya oturur. Hızlı fırlatmada yön kazanır. Küçük noktanın altına çekilirse sayfa kapanır.
 - **Klavye**: tutamak odaktayken ↑ büyütür, ↓ küçültür (küçükten ↓ kapatır). Home tam, End küçük yapar. Enter/Boşluk döngüyü çalıştırır.
-- **Yardımcı teknolojiler**: VoiceOver/TalkBack çift dokunma, Switch Control ve sesle denetim tutamağa işaretçi olayı olmadan `click` gönderebilir. Bu click de döngüyü çalıştırır. Yalnız parmak/fare dokunmasının ardından gelen click yutulur, çünkü o dokunma `pointerup`'ta zaten işlendi (`createActivationGuard`, 700 ms içinde tek click).
+- **Yardımcı teknolojiler**: VoiceOver/TalkBack çift dokunma, Switch Control ve sesle denetim tutamağa işaretçi olayı olmadan `click` gönderebilir. Bu click de döngüyü çalıştırır. Yalnız parmak/fare dokunmasının ardından gelen click yutulur, çünkü o dokunma `pointerup`'ta zaten işlendi .
 - Esc (panelde, yazı alanı dışında) paneli kapatır.
 - Panel düğmesi ve sekme kısayolları eskisi gibi çalışır. Panel dışarıdan açılınca sayfa yarım noktada açılır.
-- Küçük durumda sekme gövdesi gizlidir. Sekme değişince sayfa yarıma açılır. Bu, sekmeye dokunmayı ve `showTab` çağıran her yolu kapsar: araç çubuğundaki Katman/Sembol düğmeleri, çift tıklamayla Özellik, Ctrl+F (bul), APPLOAD/LISP. Etkin sekmeye yeniden dokunmak ya da sekme gövdesinde bir öğenin odak alması da sayfayı yarıma açar (Ctrl+F odağı gizli girdiye düşmez).
+- Küçük durumda sekme gövdesi gizlidir. Sekme değişince sayfa yarıma açılır. Bu, sekmeye dokunmayı ve sekme açan her yolu kapsar: araç çubuğundaki Katman/Sembol düğmeleri, çift tıklamayla Özellik, Ctrl+F (bul), APPLOAD/LISP. Etkin sekmeye yeniden dokunmak ya da sekme gövdesinde bir öğenin odak alması da sayfayı yarıma açar (Ctrl+F odağı gizli girdiye düşmez).
 
 Sürükleme zorunlu değildir: aynı işlemler dokunma ve klavyeyle yapılır (WCAG 2.2 2.5.7).
 
 ### Güvenli alan
 
-`index.html` zaten `viewport-fit=cover` taşır. Dar düzende üst çubuk, alt çubuk, araç çubuğu ve panel `env(safe-area-inset-top|right|bottom|left)` kadar iç boşluk alır. Böylece çentik, yuvarlak köşe ve ev çubuğu düğmeleri örtmez. Sağdan soldan yazılan dillerde (`dir="rtl"`) tablet çekmecesi sol kenardadır; payı da sol (dış) kenara uygulanır.
+`index.html` zaten `viewport-fit=cover` taşır. Dar düzende üst çubuk, alt çubuk, araç çubuğu ve panel ekranın güvenli alanı kadar iç boşluk alır. Böylece çentik, yuvarlak köşe ve ev çubuğu düğmeleri örtmez. Sağdan soldan yazılan dillerde (`dir="rtl"`) tablet çekmecesi sol kenardadır; payı da sol (dış) kenara uygulanır.
 
 ### Yazılım klavyesi
 
@@ -40,7 +40,7 @@ Pay 120 px'i geçerse klavye açık sayılır. Bu durumda `body.kb-open` ve `--k
 
 ### Dokunma hedefleri (≥ 44 px)
 
-Birincil işaretçi kaba ise (`(pointer: coarse)`, yani parmak) `body.touch-ui` sınıfı konur. Bu sınıfla şunlar en az 44 × 44 px olur: araç düğmeleri, üst çubuk düğmeleri, sekmeler, pafta sekmeleri, menü öğeleri, butonlar, katman satırındaki göz/kilit/renk, otomatik tamamlama öğeleri, alt çubuktaki eklenti düğmeleri, metin kutuları ve açılır listeler. Renk örneği 24 px görünür, dokunma alanı 44 px'tir. Girdilerde yazı en az 16 px'tir (iOS odakta otomatik yakınlaştırmaz).
+Birincil işaretçi parmaksa dokunmatik arayüz açılır. Bu sınıfla şunlar en az 44 × 44 px olur: araç düğmeleri, üst çubuk düğmeleri, sekmeler, pafta sekmeleri, menü öğeleri, butonlar, katman satırındaki göz/kilit/renk, otomatik tamamlama öğeleri, alt çubuktaki eklenti düğmeleri, metin kutuları ve açılır listeler. Renk örneği 24 px görünür, dokunma alanı 44 px'tir. Girdilerde yazı en az 16 px'tir (iOS odakta otomatik yakınlaştırmaz).
 
 Dayanak: WCAG 2.2 2.5.5 (AAA, 44 px) ve 2.5.8 (AA, 24 px); Apple HIG 44 pt; Material 48 dp.
 

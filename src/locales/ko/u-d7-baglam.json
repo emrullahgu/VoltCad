@@ -1,0 +1,10 @@
+{
+  "şalter\u0004Aç": "개방",
+  "şalter\u0004Kapat": "투입",
+  "şalter\u0004Tümünü kapat": "모두 투입",
+  "katman\u0004Tümünü kapat": "모두 끄기",
+  "{label} kapalı konumda kilitli ama \"{name}\" modunda açık": "{label}: 투입 위치에서 잠겨 있으나 \"{name}\" 모드에서는 개방 상태입니다",
+  "{label} açık konumda kilitli ama \"{name}\" modunda kapalı": "{label}: 개방 위치에서 잠겨 있으나 \"{name}\" 모드에서는 투입 상태입니다",
+  "kapalı · enerjisiz": "투입됨 · 무전압",
+  " (en erken {v1})": " (빨라도 {v1})"
+}

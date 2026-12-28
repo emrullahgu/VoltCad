@@ -12,8 +12,8 @@ Santral, trafo merkezi ve endüstriyel tesislerin DC yardımcı sistemleri (110 
 - **KGK özerkliği** — IEC 62040-3 "depolanmış enerji süresi" için tasarım tahmini (Peukert ya da sabit güç tablosu),
 - **akü odası havalandırması** — IEC 62485-2: Q = 0,05·n·Igas·Crt·10⁻³ m³/h, doğal havalandırma açıklığı, güvenlik mesafesi.
 
-Kaynak: Dalga 3 planı (2026-12-02) "dcsys" birimi ve §4 madde 4–5; diğer araçlar araştırma belgesi (2026-12-01) §8.2
-"IEC 61660-1 DC kısa devre + DC ark + UPS/akü".
+<!-- geliştirici -->Kaynak: Dalga 3 planı (2026-12-02) "dcsys" birimi ve §4 madde 4–5; diğer araçlar araştırma belgesi (2026-12-01) §8.2
+"IEC 61660-1 DC kısa devre + DC ark + UPS/akü".<!-- /geliştirici -->
 
 > **Sorumluluk.** Sonuçlar tasarım yardımıdır. Standart şekillerinden okunan değerler girilmediğinde kestirim kullanılır ve
 > sonuçta "yaklaşık" yazılır. Madde/şekil numaraları belirtilen baskılara göredir ve kullanıcı tarafından doğrulanmalıdır.
@@ -57,10 +57,10 @@ LISP: `(vc:dcsc-ip)`, `(vc:dcsc-ik)` → A · `(vc:dcark-e)` → J/cm² · `(vc:
 Menü (`Hesap → DC ve akü`): "DC kısa devre (IEC 61660-1) ve DC ark", "Akü boyutlandırma, KGK özerkliği, akü odası
 havalandırması". "DC kısa devre eğrisi (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir.
 
-## Veri modeli ve kalıcılık
+## Veriler ve saklama
 
-Durum `project.ext.dcsys` içinde tutulur (proje eklenti verisi → `.vcad` ve tarayıcı proje kaydı). Çizim nesnesi
-üretilmez; DXF'e yazılacak veri yoktur. Pencere açılmadan proje verisi oluşturulmaz (`dcRead` salt okunur).
+Girdiler proje verisidir ve `.vcad` dosyasında saklanır. Çizim nesnesi
+üretilmez; DXF'e yazılacak veri yoktur. Pencere açılmadan proje verisi oluşturulmaz.
 
 ```
 { version: 1, report: true, usedSc, usedBatt,
@@ -89,7 +89,7 @@ Rapor yalnız kullanılan pencerenin bölümünü yazar (`usedSc`, `usedBatt`); 
 | RECTIFIER | `Udc_V`, `Idc_A`, `Ilim_A`, `Uac_V`, `phases`, `pulses`, `eta`, `RD_mOhm`, `LD_mH`, `Sr_kVA`, `uk_pct` |
 
 Pencerelerde katalog kaydı seçilince kayıt projeye gömülür (`.vcad` kendi başına yeterli olur) ve kaydın değerleri
-**alanlara yazılır** (`applyCatalogRecord`; örnek varsayılanlarla önceden dolu alanların üzerine): akü kaynağında `Ri`
+**alanlara yazılır** (örnek değerlerle dolu alanların üzerine de): akü kaynağında `Ri`
 (ya da `Vnom/Isc`), anma gerilimi `UnB = hücre/blok sayısı · Vnom` (doğrudan girilmiş RB silinir, RB = n·Ri + bağlantılar
 yeniden hesaplanır); doğrultucuda `UnN = Uac`, `Sr`, `uk`, `RDBr = RD`, `LDBr = LD`, `Ilim`; KGK'da `C`, `H = Crt` ve kimya;
 akü boyutlandırmada kimya. Kayıtta olmayan alanlara dokunulmaz; kullanıcı sonradan değiştirebilir. Hesap sırasında boş
@@ -191,12 +191,12 @@ IEEE 1584-2018'de DC yöntemi yoktur.
 
 ```
 Iarc = 0,5 · Ibf,  Parc = 0,25 · Vsys · Ibf
-E [cal/cm²] = 0,01 · Vsys [V] · Iarc [A] · T [s] / D² [cm]     (açık hava; 1/(8π) ≈ 0,01)
+E [cal/cm²] = 0,01 · Vsys [V] · Iarc [A] · T [s] / D² [cm]     (açık hava; 1/(8π·4,184) ≈ 0,0095 ≈ 0,01; 1 cal = 4,184 J)
 AFB : E = 1,2 cal/cm² (5,0 J/cm²) uzaklığı
 ```
 
-Muhafaza içi ark için isteğe bağlı ~3 kat çarpan. Hesap `src/arcflash/dguv.js dcDoan` ile aynıdır (ARKPARLAMA'nın DC
-bara satırıyla tutarlı). Rapor ve pencere etiketi: **"Yöntem: Doan (muhafazakâr yaklaşım, Iarc = 0,5·Ibf)"**.
+Muhafaza içi ark için isteğe bağlı ~3 kat çarpan. Hesap ARKPARLAMA'nın DC
+bara satırıyla aynıdır. Rapor ve pencere etiketi: **"Yöntem: Doan (muhafazakâr yaklaşım, Iarc = 0,5·Ibf)"**.
 
 **Stokes–Oppenlander (isteğe bağlı):**
 
@@ -230,7 +230,7 @@ C  = F · Tt · DM · AF                     gereken anma kapasitesi [Ah]
 
 - Bölümün son periyodundan sonra akım artıyorsa o bölüm belirleyici olamaz; yine de hesaplanır ve işaretlenir.
 - **Kt tablosu üretici verisidir** (katalogdaki `discharge` ya da pencereye "dk;A" satırları; ayırıcı `;`, sekme, boşluk ya da "virgül + boşluk" —
-`1, 620` — olabilir, ondalık virgül desteklenir: `parseDischargeTable`). Girilmezse kurgusal
+`1, 620` — olabilir, ondalık virgül desteklenir). Girilmezse kurgusal
   Peukert eğrisi I(t) = C/H · (H/t)^(1/k) kullanılır ve sonuç "kurgusal tipik eğri — ön boyutlandırma" uyarısı taşır.
   Tablo dışındaki süreler log–log uzatılır ve uyarılır.
 - **Tt** (sıcaklık): girilen değer tercih edilir; girilmezse tipik doğrusal katsayıyla Tt = 1/(1 − kT·(25 − T)),
@@ -275,7 +275,7 @@ A = 28 · Q  [cm²]                       doğal havalandırma giriş/çıkış 
 d = 28,8 · ∛Igas · ∛Crt  [mm]           akü yakınında güvenlik mesafesi
 ```
 
-Varsayılan 0,05 standarttaki yuvarlanmış katsayıdır (testte elle hesaplanan değere tam eşit); `exact` seçeneğiyle
+Varsayılan 0,05 standarttaki yuvarlanmış katsayıdır ; `exact` seçeneğiyle
 0,0504 kullanılabilir. Igas doğrudan ya da I·fg·fs olarak girilir; girilmezse kimya profilinin **tipik** değeri
 kullanılır ve "standart tablosundan doğrulayın" uyarısı verilir. n ve Crt boş bırakılırsa akü boyutlandırmasından
 (hücre sayısı, seçilen / gereken kapasite) alınır.

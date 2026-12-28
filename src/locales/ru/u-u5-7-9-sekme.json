@@ -16,7 +16,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — есть несохранённые изменения",
   "{name} çizimini kapat": "Закрыть чертёж {name}",
   "Kopyalandı: {text}": "Скопировано: {text}",
-  "Panoya yazılamadı: {text}": "Не удалось записать в буфер обмена: {text}",
+  "Kopyalanamadı: {text}": "Не удалось записать в буфер обмена: {text}",
   "Yeni çizim": "Новый чертёж",
   "Tümünü kaydet": "Сохранить все",
   "Diğerlerini kapat": "Закрыть остальные",

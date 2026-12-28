@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "حُذف حد السطح / الأرض الخاص بالتخطيط من الرسم: تراجع عن الحذف أو حدّد الحد الجديد وشغّل GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "التخطيط الكهروضوئي المحدد غير موجود في المشروع — اختر تخطيطًا في نافذة GESVERIM",
+  "DC kablo kaybı (GESDC)": "فقد كابل DC (GESDC)",
+  "AC kablo kaybı (GESDC)": "فقد كابل AC (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "السلاسل في الرسم لا تطابق التصميم — المكررة: {dup}؛ الناقصة: {miss}. أعد التوزيع باستخدام GESYERLES",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "عدد سلاسل التصميم الموضوعة في تخطيطات أخرى: {n}؛ وتُشكَّل في هذا التخطيط السلاسل المتبقية: {m}",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "تعذّر التحقق من كابل AC للعاكس: لا يوجد جدول سعة تيار لـ {v} (ألومنيوم أو عزل مطاطي 60 °C) — اختر كابلًا نحاسيًا بعزل PVC أو XLPE",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "الطاولة الواحدة ({w} × {d} m في المسقط) تتجاوز حد الكتلة المتصلة ({run} m): قلّل أعمدة الطاولة أو صفوفها",
+  "string sigortası gerekli": "مصهر السلسلة مطلوب"
+}

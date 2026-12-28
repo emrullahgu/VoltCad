@@ -51,12 +51,21 @@ export function defaultSettings(model) {
 }
 
 /** Yeni cihaz kaydı */
+/** Yeni cihaza verilen ad: anma akımını ve türü taşır */
+const autoName = (m, In, curve, cls) => (m === 'MCB-60898' ? `${curve}${In}` : m === 'FUSE' ? `${cls} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : tc('açma', 'Eğri')} ${In} A`);
+const AUTO_NAME = { 'MCB-60898': /^[BCDKZ]\d+(\.\d+)?$/, FUSE: /^(gG|aM) \d+(\.\d+)? A$/, 'ETU-LSIG': /^ETU \d+(\.\d+)? A$/, 'TM-60947': /^TM \d+(\.\d+)? A$/ };
+/** Kendiliğinden verilmiş ad anma akımını, eğriyi ve sınıfı izler: 250 A yapılan sigorta raporda "gG 63 A" kalmasın. Kullanıcının yazdığı ada dokunulmaz (yerinde) */
+export function followName(d) {
+  const m = d?.parametric?.model, v = d?.device;
+  if (v?.In > 0 && AUTO_NAME[m]?.test(String(d.name ?? ''))) { const n = autoName(m, v.In, v.curve || 'C', v.fuseClass || 'gG'); if (n !== d.name) d.name = n; }
+  return d;
+}
 export function newTccDevice(model = 'MCB-60898', o = {}) {
   const m = MODELS[model] ? model : 'MCB-60898';
   const In = num(o.In, m === 'MCB-60898' ? 16 : m === 'TM-60947' ? 160 : m === 'ETU-LSIG' ? 400 : m === 'FUSE' ? 63 : 100);
   return normalizeTccDevice({
     id: o.id || newId(),
-    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : tc('açma', 'Eğri')} ${In} A`),
+    name: o.name || autoName(m, In, o.curve || 'C', o.fuseClass || 'gG'),
     color: o.color ?? null,
     locked: !!o.locked,
     device: { catalogId: o.catalogId || null, type: MODELS[m].type, In, curve: o.curve || 'C', fuseClass: o.fuseClass || 'gG', settings: { ...defaultSettings(m), ...(o.settings || {}) } },
@@ -95,6 +104,8 @@ export function normalizeTccDevice(raw) {
     device: {
       catalogId: dev.catalogId ?? null, type: dev.type || MODELS[model].type, In: num(dev.In, 0),
       curve: String(dev.curve || 'C').toUpperCase(), fuseClass: dev.fuseClass === 'aM' ? 'aM' : 'gG', settings: set,
+      ...(dev.fuseSys === 'NH' || dev.fuseSys === 'D' ? { fuseSys: dev.fuseSys } : {}), // gövde: NH (IEC 60269-2) | D / D0 (IEC 60269-3)
+      ...(+dev.icn3 > 0 ? { icn3: +dev.icn3 } : {}), // otomatik sigortada enerji sınıfı 3'ün Icn değeri (A)
     },
     parametric: {
       model,
@@ -106,7 +117,7 @@ export function normalizeTccDevice(raw) {
       ...(normAssumed(pm.assumedSet)),
     },
     curves: { min: pts(cv.min), max: pts(cv.max), unit: cv.unit === 'xIn' ? 'xIn' : 'A' },
-    letThrough: { i2t: pts(lt.i2t), i2tPre: pts(lt.i2tPre), ipeak: pts(lt.ipeak) },
+    letThrough: { i2t: pts(lt.i2t), i2tPre: pts(lt.i2tPre), ipeak: pts(lt.ipeak), ...(+lt.U > 0 ? { U: +lt.U } : {}) },
     source: { type: SOURCE_TYPES.includes(r.source?.type) ? r.source.type : 'user', ref: String(r.source?.ref || ''), date: String(r.source?.date || ''), license: String(r.source?.license || '') },
   };
 }
@@ -116,7 +127,7 @@ export function toOpenJson(dev) {
   const d = normalizeTccDevice(dev);
   return {
     schema: TCC_SCHEMA,
-    device: { catalogId: d.device.catalogId, type: d.device.type, In: d.device.In, curve: d.parametric.model === 'MCB-60898' ? d.device.curve : undefined, fuseClass: d.parametric.model === 'FUSE' ? d.device.fuseClass : undefined, settings: d.device.settings },
+    device: { catalogId: d.device.catalogId, type: d.device.type, In: d.device.In, curve: d.parametric.model === 'MCB-60898' ? d.device.curve : undefined, fuseClass: d.parametric.model === 'FUSE' ? d.device.fuseClass : undefined, fuseSys: d.device.fuseSys, icn3: d.device.icn3, settings: d.device.settings },
     parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}), ...(d.parametric.assumedIi ? { assumedIi: d.parametric.assumedIi } : {}), ...(d.parametric.assumedSet ? { assumedSet: d.parametric.assumedSet } : {}) },
     curves: d.curves,
     letThrough: d.letThrough,
@@ -248,10 +259,10 @@ export function iaFor(model, t) {
  * değil proje kabulüyse (t6 girilmemiş) kesin açma yalnız ani bölgede sayılır: 1,2·Ii. Model geçersizse null, sürede açmıyorsa Infinity
  */
 export const tripIa = (model, t) => (model?.ok && model.model === 'TM-60947' && model.std && !model.dev.parametric.t6 ? model.breaks[1] : iaFor(model, t));
-/** Ani açmama sınırı: cihazın 0,1 s'den kısa sürede açabileceği en küçük akım (A); hiç açmıyorsa Infinity, model geçersizse null */
-export function noTripI(model) {
+/** Ani açmama sınırı: cihazın t'den (0,1 s) kısa sürede açabileceği en küçük akım (A); hiç açmıyorsa Infinity, model geçersizse null */
+export function noTripI(model, t = P.mcb.magTime) {
   if (!model?.ok) return null;
-  const fast = (I) => model.tmin(I) < P.mcb.magTime * (1 - 1e-6);
+  const fast = (I) => model.tmin(I) < t * (1 - 1e-6);
   let lo = model.pickLo * 0.99, hi = lo * 2, g = 0;
   while (!fast(hi) && g++ < 40) hi *= 2;
   if (!fast(hi)) return Infinity;
@@ -351,7 +362,11 @@ function etuModel(d) {
 }
 
 /** Kısa etiket. out: çizime / rapora yazılır (belgenin çıktı dili) — varsayılan arayüz dili */
-export function deviceLabel(d, { out = false } = {}) {
+export function deviceLabel(d, o = {}) {
+  const lt = d.letThrough, icn3 = d.parametric?.model === 'MCB-60898' && d.device.icn3;
+  return `${baseLabel(d, o)}${d.device?.fuseSys && d.parametric.model === 'FUSE' ? ` ${d.device.fuseSys}` : ''}${icn3 ? ` [${icn3}/3]` : ''}${lt?.i2t?.length || lt?.i2tPre?.length || lt?.ipeak?.length ? ' + I²t' : ''}`;
+}
+function baseLabel(d, { out = false } = {}) {
   const T = out ? tOut : t, ds = out ? decimalSep(getOutLang()) : decimalSep();
   const m = d.parametric?.model, In = d.device?.In, s = d.device?.settings || {};
   const f = (v) => (v == null ? T('kapalı') : String(+(+v).toFixed(3)).replace('.', ds));
@@ -454,6 +469,7 @@ export function tccFromCatalog(rec, In = null) {
   } else return null;
   if (tr.tol && typeof tr.tol === 'object') d.parametric.tol = { ...d.parametric.tol, ...tr.tol };
   if (Array.isArray(tr.i2t)) d.letThrough.i2t = tr.i2t.filter((x) => Array.isArray(x));
+  if (Array.isArray(tr.i2tPre)) d.letThrough.i2tPre = tr.i2tPre.filter((x) => Array.isArray(x));
   if (Array.isArray(tr.ipeak)) d.letThrough.ipeak = tr.ipeak.filter((x) => Array.isArray(x));
   return normalizeTccDevice(d);
 }

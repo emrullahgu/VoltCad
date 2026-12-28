@@ -13,7 +13,7 @@
   "{name} — kaydedilmemiş değişiklik var": "{name} — 未保存の変更があります",
   "{name} çizimini kapat": "図面 {name} を閉じる",
   "Kopyalandı: {text}": "コピーしました: {text}",
-  "Panoya yazılamadı: {text}": "クリップボードに書き込めませんでした: {text}",
+  "Kopyalanamadı: {text}": "クリップボードに書き込めませんでした: {text}",
   "Yeni çizim": "新規図面",
   "Tümünü kaydet": "すべて保存",
   "Diğerlerini kapat": "他を閉じる",

@@ -1,7 +1,7 @@
 {
-  "Sistem panosuna yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Schreiben in die Systemzwischenablage nicht möglich; Objekte können nur in diesem Fenster eingefügt werden",
+  "Kopyalama belleğine yazılamadı; nesneler yalnız bu pencerede yapıştırılabilir": "Schreiben in die Systemzwischenablage nicht möglich; Objekte können nur in diesem Fenster eingefügt werden",
   "Seçim çok büyük: yalnız bu pencerede yapıştırılabilir": "Auswahl zu groß: Einfügen nur in diesem Fenster möglich",
-  "{n} nesne panoya kopyalandı": {
+  "{n} nesne kopyalandı (Ctrl+V ile yapıştırın)": {
     "one": "{n} Objekt in die Zwischenablage kopiert",
     "other": "{n} Objekte in die Zwischenablage kopiert"
   },
@@ -9,7 +9,7 @@
     "one": "Ausschneiden: {n} Objekt",
     "other": "Ausschneiden: {n} Objekte"
   },
-  "{n} nesne panoya kesildi": {
+  "{n} nesne kesildi (Ctrl+V ile yapıştırın)": {
     "one": "{n} Objekt in die Zwischenablage ausgeschnitten",
     "other": "{n} Objekte in die Zwischenablage ausgeschnitten"
   },
@@ -21,7 +21,7 @@
   "BLOK OLARAK YAPIŞTIR": "ALS BLOCK EINFÜGEN",
   "ASIL KOORDİNATLARA YAPIŞTIR": "MIT ORIGINALKOORDINATEN EINFÜGEN",
   "Metin yapıştır": "Text einfügen",
-  "Pano metni yazı olarak eklendi": "Text aus der Zwischenablage als Textobjekt eingefügt",
+  "Kopyalanan metin yazı olarak eklendi": "Text aus der Zwischenablage als Textobjekt eingefügt",
   "{n} nesne \"{name}\" bloğu olarak yapıştırıldı": {
     "one": "{n} Objekt als Block „{name}“ eingefügt",
     "other": "{n} Objekte als Block „{name}“ eingefügt"
@@ -30,9 +30,9 @@
     "one": "{n} Objekt eingefügt",
     "other": "{n} Objekte eingefügt"
   },
-  "Panoda VoltCAD nesnesi yok": "Keine VoltCAD-Objekte in der Zwischenablage",
+  "Kopyalama belleğinde VoltCAD nesnesi yok. Önce nesne seçip Ctrl+C ile kopyalayın.": "Keine VoltCAD-Objekte in der Zwischenablage. Wählen Sie zuerst Objekte und kopieren Sie sie mit Strg+C.",
   "Ekleme noktasını belirtin": "Einfügepunkt angeben",
-  "Pano okunuyor…": "Zwischenablage wird gelesen…",
+  "Kopyalama belleği okunuyor…": "Zwischenablage wird gelesen…",
   "Yapıştırılamadı: {msg}": "Einfügen nicht möglich: {msg}",
   "Sürükleyerek taşı": "Durch Ziehen verschieben",
   "{n} nesne taşındı": {

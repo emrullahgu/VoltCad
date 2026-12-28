@@ -19,6 +19,7 @@ import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } f
 import { typesFromLibrary } from '../light/phfile.js';
 import { axisWarning } from '../light/axischeck.js';
 import { sceneSignature, roomFingerprint } from '../light/radiosity.js';
+import { walls } from '../light/room.js';
 import { hashStr } from '../light/scenes.js';
 import { birlesik, kararImi, kararMetni } from '../karar.js';
 import { luminairesFromInserts, fmtLux } from '../photometry.js';
@@ -28,15 +29,19 @@ import { linePath } from '../editor.js';
 import { isEmergencyOnly, droppedNote } from '../light/emergonly.js';
 import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
-import { todayIso } from '../i18nout.js';
+import { todayIso, srcOut, nameOut } from '../i18nout.js';
 import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
+import { topLeft } from '../light/textspot.js';
+import { skippedNote } from '../light/runfp.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
 /** Başlangıç değerleri — PROJE KABULÜDÜR (standart değeri değildir). MF boş: FOTOMETRİ'deki proje bakım faktörü izlenir */
 const DEFAULTS = { z: 0.85, MF: '', values: true, outlines: true, textH: 0.1 };
 /** Kabuller metni (N_ ile işaretli; gösterirken t() / raporda tOut()) */
+// yerleşik kural tablosunun (src/rules/en12464-1.json) ekranda ve raporda görünen metinleri
+N_('VoltCAD örnek kural tablosu (doğrulanmamış)'); N_('EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4');
 const ASSUME = N_('Yalnız doğrudan bileşen hesaplanır (yansımalar yok) — sonuç gerçek aydınlık düzeyinin altında kalır; engel/gölge dikkate alınmaz. Izgara: EN 12464-1 p = 0,2·5^log10(d) üst sınırı, hücre en/boy ≤ 2, hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı (0,5 m) çıkarılır. Yakın çevre (0,5 m) ve arka plan (3 m) bantları görev alanından yaylı dış öteleme ile türetilir ve mahal sınırıyla kırpılır. Gereksinim tablosu ikincil kaynaklara dayanır ve kullanıcı tarafından yürürlükteki TS EN 12464-1 ile doğrulanmalıdır; etkinlik profilleri yalnız kurgusal örnektir. Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır. Armatür olarak yalnız VoltCAD aydınlatma sembolleri, FOTOMETRİ blok eşlemesindeki bloklar ve ARMATURTIPI / tip özniteliği taşıyan eklemeler sayılır.');
 
 // ---------------------------------------------------------------- saklama
@@ -62,7 +67,7 @@ registerXdataField({
 
 /** Belge kapsamlı sonuçlar (yüzey UID'sine göre); .vcad'de saklanır */
 function results(doc) { doc._lightcalc = doc._lightcalc || { results: [] }; return doc._lightcalc; }
-const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no', 'fp'];
+const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no', 'fp', 'skipped'];
 function cleanResult(r) {
   if (!r || typeof r !== 'object') return null;
   const o = {};
@@ -421,7 +426,7 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
         h('div', {}, t('Yakın çevre: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.surround.Em != null ? fmt(req.surround.Em, 0) : '—', Uo: fmt(req.surround.Uo, 2) })),
         h('div', {}, t('Arka plan: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.background.Em != null ? fmt(req.background.Em, 0) : '—', Uo: fmt(req.background.Uo, 2) })),
         roomInfo ? h('div', { class: 'muted' }, roomInfo) : '',
-        R.verified ? '' : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label || t('örnek') })));
+        R.verified ? '' : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label ? t(R.label) : t('örnek') })));
     };
     upd();
     const apply = () => {
@@ -529,29 +534,42 @@ function roomLoops(doc, uid) {
   return null;
 }
 
-/** ODAYUZEY yüzeyinin bağlı olduğu odanın şimdiki biçimi: {key, fits: yüzey hâlâ odanın sınırında mı} | null */
+/** ODAYUZEY yüzeyinin bağlı olduğu odanın şimdiki biçiminin parmak izi: {key} | null */
 function roomTie(doc, e, toM) {
   const uid = e._calcsurf.r !== 'task' && e._calcsurf.rm;
   if (!uid) return null;
   for (const it of doc.items.values()) if (it.e?.uid === uid && isClosedPoly(it.e)) {
-    const { H, wp, zf } = it.e._room || {}, v = vertsOf(it.e), box = (q) => [Math.min(...q.map((p) => p.x)), Math.min(...q.map((p) => p.y)), Math.max(...q.map((p) => p.x)), Math.max(...q.map((p) => p.y)), Math.sqrt(ringAreaOf({ ...it.e, vertices: q.map((p) => ({ x: p.x, y: p.y, bulge: p.b || 0 })), extrusionDirection: undefined }))];
-    const a = box(v), b = box(vertsOf(e));
-    return { key: hashStr(JSON.stringify([v.map((p) => [p.x, p.y, p.b || 0].map((n) => +(n * toM).toFixed(4))), H, wp, zf])), fits: a.every((n, i) => Math.abs(n - b[i]) * toM < 0.005) };
+    const { H, wp, zf } = it.e._room || {}, v = vertsOf(it.e);
+    return { key: hashStr(JSON.stringify([v.map((p) => [p.x, p.y, p.b || 0].map((n) => +(n * toM).toFixed(4))), H, wp, zf])) };
   }
   return null;
+}
+/** Yüzey, ODAYUZEY'in odanın şimdiki biçiminden üreteceği yüzeyden farklı mı: 'edge' (sınır) | 'value' (kot, yükseklik, ρ) | null */
+function tieIssue(room, e, toM) {
+  const d = e._calcsurf, v = vertsOf(e).map((p) => [p.x * toM, p.y * toM]), eq = (a, b) => Math.abs(a - b) <= 1e-4;
+  if (d.o === 'v') {
+    const near = (p, q) => p && Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.005;
+    const w = walls(room).find(({ p0, p1 }) => (near(v[0], p0) && near(v[1], p1)) || (near(v[0], p1) && near(v[1], p0)));
+    return !w ? 'edge' : eq(d.z, room.zF) && eq(d.h, room.H) && eq(d.rho, w.rho) ? null : 'value';
+  }
+  const box = (r) => { const x = r.filter((_, i) => i % 2 === 0), y = r.filter((_, i) => i % 2); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y), Math.sqrt(Math.abs(flatArea(r)))]; };
+  const a = box(room.ring), b = box(v.flat());
+  if (a.some((n, i) => !(Math.abs(n - b[i]) < 0.005))) return 'edge';
+  if (d.o !== 'h') return null;
+  return (d.f === -1 ? eq(d.z, room.zF + room.H) && eq(d.rho, room.rho.ceil) : eq(d.z, room.zF + room.wp)) ? null : 'value';
 }
 
 /** Tüm yüzeyleri hesaplar. @returns {{rows, scene, toM, warnings}} rows: {e, s, r (evalSurface), checks, parent} */
 function computeAll(doc, list, MF, { indirect = false } = {}) {
   const { scene, R, toM, skipped, ignNote, nEm, axis } = buildScene(doc, MF);
   const rules = rulesNow();
-  const rows = [], warnings = [];
+  const rows = [], warnings = [], rooms = new Map(getRooms({ doc }).map((r) => [r.id, r]));
   if (ignNote) warnings.push(ignNote);
   if (nEm) warnings.push(droppedNote(nEm));
   if (axis) warnings.push(axis);
   if (skipped) warnings.push(tn('{n} armatür hesaba katılmadı: {issues}', skipped, { issues: R.issues.slice(0, 2).join('; ') }));
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
-  if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label || t('örnek') }));
+  if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label ? t(rules.label) : t('örnek') }));
   let nInd = 0;
   const fpL = sceneFp(scene, MF);
   for (const [, e] of list) {
@@ -563,11 +581,12 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
       let surfs;
       if (def.r === 'task' && def.o === 'h') {
         const room = roomLoops(doc, def.rm);
-        if (def.rm && !room) warnings.push(t('{name}: mahal sınırı (UID {rm}) bulunamadı — bantlar kırpılmadı', { name, rm: def.rm }));
+        if (def.rm && !room) warnings.push(t('{name}: mahal sınırı bulunamadı — bantlar kırpılmadı', { name }));
         surfs = taskSurfaces({ ...def, n: name }, geom, room, { toM, rules, id: e.uid || '' }).surfaces;
       } else surfs = [surfaceFromDef({ ...def, n: name }, geom, { toM, rules, id: e.uid || '' })];
       const tie = roomTie(doc, e, toM);
-      if (tie && !tie.fits) warnings.push(t('{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun', { name }));
+      const room = tie && rooms.get(def.rm), diff = tie && (room ? tieIssue(room, e, toM) : 'edge');
+      if (diff) warnings.push(diff === 'edge' ? t('{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun', { name }) : t('{name}: yüzeyin kotu, yüksekliği ya da yansıtması odanınkiyle uyuşmuyor — oda değiştiyse yüzeyi silip ODAYUZEY ile yeniden oluşturun', { name }));
       surfs.forEach((s, k) => {
         try {
           const r = evalSurface(s, scene, { rules });
@@ -578,6 +597,8 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
     } catch (err) { rows.push({ e, err: err.message, name }); }
   }
   if (indirect && !nInd) warnings.push(t('Dolaylı bileşen istendi ama geçerli radyozite çözümü yok (RADYOZITE ile hesaplayın) — yalnız doğrudan bileşen'));
+  // hesaba katılmayan armatür varsa sağlanan sınır kanıt değildir (FOTOMETRİ ve UGRNOKTA ile aynı kural); aşım kalır
+  if (skipped > 0) for (const x of rows) { x.skipped = skipped; if (x.checks) x.checks = x.checks.map((k) => (k.ok === true ? { ...k, ok: null } : k)); }
   return { rows, scene, toM, warnings, nLum: R.instances.length, nInd };
 }
 /** Dolaylı bileşen kaynağı (ör. RADYOZITE final gather) varsa ızgara değerlerine ekler: Etoplam = Edir + Eind */
@@ -600,7 +621,7 @@ function resultRecord(row, MF, nLum) {
     uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.nameOut ?? row.name, base: row.base, no: row.no, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
-    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null, fp: row.fp || null,
+    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null, fp: row.fp || null, skipped: row.skipped || null,
   });
 }
 
@@ -613,12 +634,11 @@ function resultEntities(rows, toM, P) {
     if (!row.r) continue;
     const { s, r } = row;
     if (P.values && s.orient === 'h') r.grid.pts.forEach((p, k) => ents.push(T(fmtLux(r.values[k]), p.x / toM, p.y / toM, th)));
-    // özet: yüzeyin plandaki en üst-sol köşesi
-    let x0 = Infinity, y1 = -Infinity;
-    for (const l of s.loops) for (let i = 0; i < l.length; i += 2) { const w = toWorldPlan(s, l[i], l[i + 1]); x0 = Math.min(x0, w[0]); y1 = Math.max(y1, w[1]); }
+    // özet: yüzeyin plandaki üst kenarının sol köşesi
+    const [x0, y1] = topLeft(s.loops.flatMap((l) => { const p = []; for (let i = 0; i < l.length; i += 2) p.push(...toWorldPlan(s, l[i], l[i + 1])); return p; }));
     const st = r.stats;
     const ok = birlesik(row.checks);
-    const chk = !row.checks.length ? '' : ` ${ok === true ? tOut('uygun') : ok === false ? tOut('UYGUN DEĞİL') : tOut('kontrol edilemedi: gerekli Em girilmemiş')}`;
+    const chk = !row.checks.length ? '' : ` ${ok === true ? tOut('uygun') : ok === false ? tOut('UYGUN DEĞİL') : row.skipped && row.checks.every((k) => k.req != null) ? tOut('kontrol edilemedi: {n} armatür hesaba katılmadı', { n: row.skipped }) : tOut('kontrol edilemedi: gerekli Em girilmemiş')}`;
     const dsep = decimalSep(getOutLang());
     const text = `${clean(row.nameOut ?? row.name)} (${r.measure}): Em ${fmtLux(st.Em)} lx, Emin ${fmtLux(st.Emin)}, Emax ${fmtLux(st.Emax)}, Uo ${st.Uo.toFixed(2).replace('.', dsep)}, g2 ${st.g2.toFixed(2).replace('.', dsep)}${chk}`;
     if (s.role === 'surround' || s.role === 'background') {
@@ -755,15 +775,17 @@ registerReportSection((D, ctx) => {
   D.heading(tOut('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)'), 2);
   D.para(tOut('Izgara: p = 0,2 x 5^log10(d) (d: hesap alanının uzun kenarı, p <= 10 m; hücre en/boy <= 2; hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı çıkarılır). ')
     + tOut('Em: nokta değerlerinin aritmetik ortalaması, Uo = Emin / Em, g2 = Emin / Emax. Yakın çevre ve arka plan görev alanının dış ötelemesiyle türetilir ve mahal sınırıyla kırpılır. ')
-    + tOut('Kural tablosu: {label}{unverified}; madde: {clause}.', { label: R.label || tOut('kullanıcı'), unverified: R.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)'), clause: R.grid.clause || '—' }), 9);
+    + tOut('Kural tablosu: {label}{unverified}; madde: {clause}.', { label: nameOut(R.label) || tOut('kullanıcı'), unverified: R.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)'), clause: srcOut(R.grid.clause) || '—' }), 9);
   const rows = [...res].sort((a, b) => String(a.parent || a.uid).localeCompare(String(b.parent || b.uid)) || (a.parent ? 1 : 0) - (b.parent ? 1 : 0));
   D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],
   rows.map((r) => [r.name || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
     r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale ? tOut('BAYAT') : r.ok === true ? tOut('uygun') : r.ok === false ? tOut('UYGUN DEĞİL') : r.reqEm != null || r.reqUo != null ? kararMetni(null, { out: true }) : '—']), { pt: 7.5 });
   const bayat = res.filter((r) => r.stale), eski = res.filter((r) => r.unverified);
-  if (bayat.length) D.para(tOut('BAYAT sonuç, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: bayat.map((r) => `${r.name || '—'} (${r.stale})`).join('; ') }), 9, { bold: true });
-  if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: eski.map((r) => r.name || '—').join('; ') }), 9, { bold: true });
+  const eksik = res.filter((r) => r.skipped > 0);
+  if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
+  if (bayat.length) D.para(tOut('BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: bayat.map((r) => `${r.name || '—'} (${r.stale})`).join('; ') }), 9, { bold: true });
+  if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: eski.map((r) => r.name || '—').join('; ') }), 9, { bold: true });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });
 

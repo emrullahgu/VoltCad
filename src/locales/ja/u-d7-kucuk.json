@@ -1,0 +1,12 @@
+{
+  "— seçilmedi —": "— 未選択 —",
+  "tablo seçilmedi, IEC 61439-2 değeri": "表が未選択、IEC 61439-2 の値",
+  "RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": "RDF表が未選択で、結果は表によって変わります: Σ Inc·RDF（最大負荷相）は IEC 61439-2 で {a} A、IEC 61439-3 で {b} A、InA {ina} A。PANOYERLESIM ウィンドウで「RDF表」を選択してください",
+  "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
+    "other": "RDF表が未選択です。{n}回路で Ib ≤ RDF·Inc の結果が表によって変わります: {list}。PANOYERLESIM ウィンドウで「RDF表」を選択してください"
+  },
+  "{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: 一部の結果が古いため最終判定はありません — YUZEYHESAP で再計算してください: {list}",
+  "Açık çizim yok. Bu panolar önceki oturumdaki \"{name}\" çizimine aittir.": "図面が開かれていません。これらの盤は前回のセッションの図面「{name}」のものです。",
+  "Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.": "図面が開かれていません。これらの盤は前回のセッションで使用した図面のものです。",
+  "Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.": "新しい図面は空の盤リストで始まります。ここで変更すると、盤は新しい図面に移ります。"
+}

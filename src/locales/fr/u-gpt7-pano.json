@@ -1,0 +1,5 @@
+{
+  "kilitli şalterin durumunu değiştiren işletme modu hesaba alınmadı ({list}): modu ISLETMEMODU ya da kilidi AGMODELI penceresinde düzeltin": "un mode d’exploitation qui change l’état d’un appareil verrouillé n’a pas été pris en compte ({list}) : corrigez le mode dans la fenêtre ISLETMEMODU ou le verrouillage dans la fenêtre AGMODELI",
+  "İşletme modunu ya da şalterin kilidini düzeltin": "Corrigez le mode d’exploitation ou le verrouillage de l’appareil",
+  "Başka panoyu da ilgilendiren kayıtlar değişmedi; almak için ayraç içindeki panoyu da işaretleyin: {list}": "Les enregistrements qui concernent aussi un autre tableau n’ont pas été modifiés ; pour les reprendre, cochez aussi le tableau entre parenthèses : {list}"
+}

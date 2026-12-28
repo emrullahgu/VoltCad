@@ -7,6 +7,6 @@
   "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "El cuadro de cargas no coincide con el dibujo; no se pudieron comprobar los cálculos — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Abra este cuadro en la ventana PANO y pulse \"{button}\"",
   "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "No se pudo comparar con el dibujo el valor P de los circuitos cuya potencia no se puede leer por completo: {list}",
-  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "No se encontraron incumplimientos; sin embargo, el cuadro de cargas no coincide con el dibujo y el resultado no es válido para la instalación dibujada",
+  "SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde \"Çizimden güncelle\" düğmesine basıp denetimi yineleyin": "RESULTADO NO VÁLIDO: el cuadro de cargas no coincide con el dibujo. Pulse «Actualizar desde el dibujo» en la ventana PANEL y repita la comprobación",
   "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Secciones sin cambios — el cuadro de cargas no coincide con el dibujo; pulse primero \"{button}\""
 }

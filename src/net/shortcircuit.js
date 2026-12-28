@@ -22,6 +22,7 @@
 import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
 import { isSpare } from '../panel.js';
 import { insulationOf } from '../ampacity.js';
+import { srcMissText } from '../rules/panel-level.js';
 import {
   transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
   peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
@@ -29,8 +30,8 @@ import {
 } from '../sc60909.js';
 import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
-import { topology, modesOf, envelope, modeKindOut } from './opmodes.js';
-import { natural, sourceKindOut, buildNetModel } from './model.js';
+import { topology, modesOf, envelope, modeKindOut, couplingGaps } from './opmodes.js';
+import { natural, sourceKindOut, buildNetModel, PARAM_LABELS } from './model.js';
 import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -139,6 +140,12 @@ export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
     return { type: 'i', Ilim: C.Ilim, Ilim1: C.Ilim1, U, Ir: C.Ir, note: t('akım sınırlı {v1}·Ir (ürün / kullanıcı verisi)', { v1: (C.Ilim / C.Ir).toLocaleString(numLocale(), { maximumFractionDigits: 2 }) }) };
   }
   return { type: null, error: t('bilinmeyen kaynak türü {kind}', { kind }) };
+}
+
+/** Kısa devresi hesaplanamayan ek kaynağın AGMODELI'nde eksik alanları (etiketleriyle); eksik yoksa [] */
+export function sourceLack(node, S) {
+  const need = { grid: ['SkQmax'], mvtrafo: ['Sr', 'uk', 'SkQmax'], trafo: ['Sr', 'uk'], gen: ['Sr', 'xd2'] }[node?.srcKind] || ['Sr'], L = need.filter((k) => pos(node?.params?.[k]) == null);
+  return (L.length || sourceModel(node, S, 'min').type ? L : ['Pk', 'uk']).map((k) => PARAM_LABELS[k]);
 }
 
 // ---------------------------------------------------------------- yardımcılar
@@ -446,14 +453,34 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const pick = (where, kase, id, q) => (r) => r[kase][where].get(id)?.[q] ?? null;
   // Ik1min'i bir modda kaynak verisiyle bulunmuş kaynaklar (protection.js altUnproven): jeneratör, KGK ve depolama yalnız şebekesiz (ada) modda
   // sayılır; şebekeyle paralel modun akımı onların tek başına verdiği akım değildir
+  // verisi eksik kaynak (sourceLack) başka kaynakla aynı adada olsa da sayılmaz
+  const lack = new Map(M.sources.map((s) => [s, sourceLack(M.nodes.get(s), S)])), weak = (s) => ['gen', ...CONV].includes(M.nodes.get(s)?.srcKind);
   const coveredSources = (id) => {
-    const ok = new Set(), weak = (s) => ['gen', ...CONV].includes(M.nodes.get(s)?.srcKind);
+    const ok = new Set();
     for (const r of perMode.values()) {
       const b = r.min.buses.get(id), sup = r.T.supply.get(id) || [];
-      if (b?.Ik1 > 0 && !b.noSource && !b.mvOnly && !b.missing.length) for (const s of sup) if (!weak(s) || sup.every(weak)) ok.add(s.replace(/^SRC:/, ''));
+      if (b?.Ik1 > 0 && !b.noSource && !b.mvOnly && !b.missing.length) for (const s of sup) if (!(M.nodes.get(s)?.rec && lack.get(s)?.length) && (!weak(s) || sup.every(weak))) ok.add(s.replace(/^SRC:/, ''));
     }
     return ok;
   };
+  // sayılmayan kaynağın nedeni: 'data' (alanlar) | 'cable' (boyu / kesiti eksik kablolar) | 'off' (modu var, hesaba katılmıyor) | 'mode' (modu yok)
+  const alone = (T, id, s) => { const sup = T.supply.get(id) || []; return sup.includes(s) && (!weak(s) || sup.every(weak)); };
+  const uncoveredWhy = (id, ok) => new Map((M.net?.sources || []).filter((s) => !ok.has(s.id)).map((s) => {
+    const k = `SRC:${s.id}`, on = [...perMode.values()].filter((r) => alone(r.T, id, k)), miss = [...new Set(on.flatMap((r) => r.min.buses.get(id)?.missing || []))];
+    if (lack.get(k)?.length) return [s.id, { k: 'data', list: lack.get(k) }];
+    if (miss.length) return [s.id, { k: 'cable', list: miss }];
+    const off = on.length ? null : (M.net.modes || []).find((m) => m.active === false && alone(topology(M, m), id, k));
+    return [s.id, on.length ? null : off ? { k: 'off', mode: off.name } : { k: 'mode' }];
+  }));
+  // verisi eksik olduğu için en büyük akıma hiç katılamayan ek kaynaklar: onların beslediği barada Ik3max yalnız alt sınırdır
+  const noCurrent = (M.net?.sources || []).filter((s) => M.nodes.has(`SRC:${s.id}`) && !sourceModel(M.nodes.get(`SRC:${s.id}`), S, 'max').type).map((s) => ({ id: s.id, name: s.name || s.id, why: { k: 'data', list: lack.get(`SRC:${s.id}`) || [] } }));
+  // kapalı olduğu mod hesaplanmayan kuplaj: aktarmada öteki uçtan gelen akım bilinmez, kuplajın iki yanındaki panolarda (tali panolarıyla) Ik3max yalnız alt sınırdır
+  const chain = (id) => { const L = []; for (let k = id; k && !L.includes(k); k = [...M.branches.values()].find((b) => b.kind === 'feeder' && b.b === k)?.a) L.push(k); return L; };
+  const locked = new Map(ms.map((m) => [m, perMode.get(m.id).T.issues.filter((i) => i.code === 'lockedChanged')]).filter((x) => x[1].length));
+  const gaps = couplingGaps(M, ms, locked).map(({ b, k, list }) => {
+    const A = chain(b.a), B = chain(b.b);
+    return { ends: [...A.filter((x) => !B.includes(x)), ...B.filter((x) => !A.includes(x))], miss: { id: b.id, name: b.name || b.id, cpl: true, why: { k, list } } };
+  });
   const env = (where, id) => {
     const o = {};
     // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (null)
@@ -473,7 +500,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     // kaynak verisi (S"kQ) girilmemiş mod: akımlar kaynak empedansı olmadan bulunur, yalnız üst sınırdır
     o.noSource = [...perMode.values()].some((r) => r.max[where].get(id)?.noSource);
     o.mvOnly = [...perMode.values()].some((r) => r.max[where].get(id)?.mvOnly);
-    if (where === 'buses') o.srcOk = coveredSources(id);
+    if (where === 'buses') { o.srcOk = coveredSources(id); o.srcWhy = uncoveredWhy(id, o.srcOk); o.srcMiss = [...noCurrent.filter((s) => [...perMode.values()].some((r) => r.T.supply.get(id)?.includes(`SRC:${s.id}`))), ...gaps.filter((g) => chain(id).some((x) => g.ends.includes(x))).map((g) => g.miss)]; }
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));
@@ -492,6 +519,10 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const seen = new Set();
   for (const r of perMode.values()) for (const i of r.issues) { const k = i.code + '|' + i.text; if (seen.has(k)) continue; seen.add(k); issues.push(i); }
   for (const b of buses) if (b.energizedIn.length && b.Ik1min == null && b.atMin && isTN(b.atMin.sys) && !b.infinite) issues.push({ code: 'noIk1', severity: 'warn', text: t('{name}: faz-toprak (Ik1) hesaplanamadı — {v1}', { name: b.name, v1: b.atMin.ik1Reason || t('sıfır bileşen yolu yok') }), ids: [b.id], source: 'sc' });
+  for (const { miss } of gaps) {
+    const on = buses.filter((b) => b.srcMiss.includes(miss));
+    if (on.length) issues.push({ code: 'couplingMode', severity: 'unchecked', text: t('En büyük kısa devre akımı yalnız alt sınır ({buses}): {why}', { buses: on.map((b) => b.name).join(', '), why: srcMissText([miss], t) }), ids: [miss.id], source: 'sc' });
+  }
   const sev = { error: 0, warn: 1, unchecked: 2, info: 3 };
   issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));
   const counts = issues.reduce((m, i) => { m[i.severity] = (m[i.severity] || 0) + 1; return m; }, { error: 0, warn: 0, info: 0 });
@@ -501,7 +532,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, conv: number|null, convIsl: number|null}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, srcMiss: object[] (akımı hesaplanamayan ek kaynaklar ve kapalı modu hesaplanmayan kuplajlar), conv: number|null, convIsl: number|null}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
@@ -520,7 +551,7 @@ export function panelNetSc(list, source, net, sc = null) {
     }
     return { conv, convIsl };
   };
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, ...convOf(b.id) }]));
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, srcMiss: b.srcMiss, ...convOf(b.id) }]));
 }
 
 // ---------------------------------------------------------------- CSV

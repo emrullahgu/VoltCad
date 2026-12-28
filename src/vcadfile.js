@@ -205,7 +205,7 @@ const BIG_JSON = { name: VCAD_ZIP_JSON, maxBytes: 1536 * 1024 * 1024, maxRatio: 
 export function vcadInput(buf, decodeText) { return isZip(buf) || buf.byteLength > MAX_TEXT ? buf : decodeText(buf); }
 const parseBytes = (bytes, reviver) => (bytes.length <= MAX_TEXT ? parseJson(decodeUtf8(bytes), reviver) : bigObject(bytes, reviver));
 function bigObject(bytes, reviver) {
-  try { return parseBigJson(bytes, (s) => JSON.parse(s, mayHoldProtoKey(s) ? protoSafeReviver(reviver) : reviver)); } catch (err) { throw new Error(t('Proje dosyası JSON değil ya da bozuk: {err}', { err: err?.message || err })); }
+  try { return parseBigJson(bytes, (s) => JSON.parse(s, mayHoldProtoKey(s) ? protoSafeReviver(reviver) : reviver)); } catch (err) { throw new Error(t('Proje dosyasının içeriği bozuk ya da eksik: {err}', { err: err?.message || err })); }
 }
 function decodeUtf8(bytes) {
   let s = new TextDecoder('utf-8').decode(bytes);
@@ -216,5 +216,5 @@ function parseJson(s, reviver) {
   if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
   // Canlandırıcı her anahtar için JS çağrısıdır (büyük projede ≈ 9 kat yavaş): yalnız "__proto__" düz ya da kaçışlı
   // (\u005f, \u0070 …) yazılmış OLABİLİRSE eklenir; olağan dosya yerel ayrıştırıcıyla okunur.
-  try { return JSON.parse(s, mayHoldProtoKey(s) ? protoSafeReviver(reviver) : reviver); } catch (err) { throw new Error(t('Proje dosyası JSON değil ya da bozuk: {err}', { err: err?.message || err })); }
+  try { return JSON.parse(s, mayHoldProtoKey(s) ? protoSafeReviver(reviver) : reviver); } catch (err) { throw new Error(t('Proje dosyasının içeriği bozuk ya da eksik: {err}', { err: err?.message || err })); }
 }

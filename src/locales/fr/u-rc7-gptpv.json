@@ -1,0 +1,11 @@
+{
+  "Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın": "Le contour du toit / terrain de l’implantation a été supprimé du dessin : annulez la suppression ou sélectionnez le nouveau contour et lancez GESYERLES",
+  "Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin": "L’implantation PV sélectionnée n’est pas dans le projet — choisissez-en une dans la fenêtre GESVERIM",
+  "DC kablo kaybı (GESDC)": "Perte dans le câble CC (GESDC)",
+  "AC kablo kaybı (GESDC)": "Perte dans le câble CA (GESDC)",
+  "Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin": "Les chaînes du dessin ne correspondent pas à la conception — en double : {dup} ; manquantes : {miss}. Replacez l’implantation avec GESYERLES",
+  "Tasarımın {n} stringi başka yerleşimlerde kurulu; bu yerleşimde kalan {m} string kurulur": "{n} chaînes de la conception sont déjà placées dans d’autres implantations ; les {m} chaînes restantes sont formées dans celle-ci",
+  "Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin": "Vérification du câble CA de l’onduleur impossible : aucun tableau de courant admissible pour {v} (aluminium ou isolation caoutchouc 60 °C) — choisissez un câble cuivre PVC ou XLPE",
+  "Tek masa ({w} × {d} m, planda) kesintisiz blok sınırını ({run} m) aşıyor: masanın sütun ya da şerit sayısını azaltın": "Une seule table ({w} × {d} m en plan) dépasse la limite de bloc continu ({run} m) : réduisez le nombre de colonnes ou de rangées de la table",
+  "string sigortası gerekli": "fusible de chaîne requis"
+}

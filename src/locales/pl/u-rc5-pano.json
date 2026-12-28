@@ -7,7 +7,7 @@
   "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: próg zadziałania członu bezzwłocznego wyłącznika (B: 5·In, C: 10·In, D: 20·In, górna granica wg IEC 60898-1).",
   "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "Jeżeli dla rozdzielnicy głównej nie podano Ze, wyznacza się je z danych źródła/transformatora dla pętli faza-PE wg IEC 60909 (transformator Dyn, przyjęto Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
   "açma\u0004Eğri": "Charakterystyka wyzwalania",
-  "Pencere açılamadı: {msg}": "Nie można otworzyć okna: {msg}",
+  "Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.": "Nie można otworzyć okna ({msg}). Zapisz rysunek i uruchom program ponownie.",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Nie podano mocy Sr lub uk transformatora: nie można sprawdzić prądu zwarciowego",
   "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Wybierz wyłącznik główny o prądzie znamionowym nie mniejszym niż największe zabezpieczenie odpływu",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "Faz nie można lepiej zrównoważyć: nie zmieniono fazy żadnego obwodu",
@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Wyłącznik główny {main} A < największy prąd obwodu {I} A (obwód {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "Wyłącznik główny {main} A jest mniejszy niż największe zabezpieczenie odpływu ({In} A, obwód {no}): może zadziałać jako pierwszy",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: nie podano rezystancji uziomu RA (polecenie BOYUTLANDIR, sekcja „Ochrona”, pole RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Nie podano napięcia rozdzielnicy: nie można sprawdzić prądu obliczeniowego, wyłącznika głównego ani spadku napięcia"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Nie podano napięcia rozdzielnicy: nie można sprawdzić prądu obliczeniowego, wyłącznika głównego ani spadku napięcia"
 }

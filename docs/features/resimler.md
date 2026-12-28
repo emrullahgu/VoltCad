@@ -2,7 +2,7 @@
 
 DXF ve DWG çizimlerindeki dosya başvurulu resimler (vaziyet planı, taranmış pafta, logo) ekranda ve çıktıda gösterilir, kayıtta korunur. Resim çizime gömülmez: çizim yalnız dosyanın **yolunu** taşır (AutoCAD gibi).
 
-> **Doğrulama durumu:** Bilgisayardaki örnek çizimlerde gerçek IMAGE nesnesi yok. IMAGE sınamaları, kamuya açık DXF başvurusuna göre elle kurulan sentetik çizimle yapıldı (`tests/raster-fixture.js`). DWG kayıt düzeni aynı yapıdaki gerçek WIPEOUT kayıtlarıyla (`samples/example_2000.dwg`) doğrulandı. **Yazılan DXF ve DWG dosyaları AutoCAD'de açılarak denenmedi.** Electron penceresinde görsel deneme de yapılmadı.
+> **Doğrulama durumu:** <!-- geliştirici -->Bilgisayardaki örnek çizimlerde gerçek IMAGE nesnesi yok. IMAGE sınamaları, kamuya açık DXF başvurusuna göre elle kurulan sentetik çizimle yapıldı (`tests/raster-fixture.js`).<!-- /geliştirici --> DWG kayıt düzeni aynı yapıdaki gerçek WIPEOUT kayıtlarıyla (`samples/example_2000.dwg`) doğrulandı. **Yazılan DXF ve DWG dosyaları AutoCAD'de açılarak denenmedi.** Electron penceresinde görsel deneme de yapılmadı.
 
 ## Komutlar
 
@@ -32,7 +32,7 @@ DXF ve DWG çizimlerindeki dosya başvurulu resimler (vaziyet planı, taranmış
 
 Yol değişikliği ve ayırma, aynı tanımı kullanan bütün resimlerde (model, paftalar, bloklar) tek adımda geri alınır.
 
-Arama sırası: çizimin yanındaki göreli yol → çizimin klasöründe aynı ad → kayıtlı tam yol → dış referansın klasörü ve arama klasörleri.
+Arama sırası: çizimin yanındaki göreli yol → çizimin klasöründe aynı ad → kayıtlı tam yol → dış referansın klasörü ve arama klasörleri. Dış referansın içindeki göreli yollu resim önce o referansın klasöründe aranır; aynı göreli yolu kullanan iki referans kendi resimlerini gösterir.
 
 Web sürümünde dosya sistemi okunamaz; resimler **Gözat…** ile seçilir ve yalnız o oturumda gösterilir.
 
@@ -50,7 +50,7 @@ Resim yolu çizim dosyasından gelir, yani güvenilmez:
 
 PNG, JPEG, BMP, GIF, WebP ve TIFF. TIFF kendi çözücümüzle açılır (şerit düzeni; sıkıştırmasız, PackBits, LZW, Deflate, CCITT Grup 4). Karo düzenli, JPEG sıkıştırmalı, CMYK, Grup 3 ve BigTIFF dosyaları açılmaz. PDF için [pdf-altlik](pdf-altlik.md). ECW, MrSID ve JPEG 2000 desteklenmez; bu dosyalar "Okunamadı" ya da "Engellendi" olarak listelenir ama çizimdeki kayıtları korunur.
 
-JPEG'in EXIF yönü uygulanmaz (AutoCAD gibi ham piksel düzeni kullanılır).
+JPEG'in EXIF yönü uygulanmaz (AutoCAD gibi ham piksel düzeni kullanılır); PDF'te de ekrandaki gibi basılır. Dik çekilmiş fotoğraf yan görünürse resmi `ROTATE` ile çevirin.
 
 ## Kayıt
 
@@ -89,4 +89,4 @@ Parlaklık ve karşıtlık doğrusal yaklaşımdır; AutoCAD'in kesin formülü 
 | `src/raster/edit.js` | Yol değiştirme, ayırma |
 | `src/ext/images.js`, `src/ext/xref.js` | Komutlar ve palet |
 
-Testler: `tests/raster-save.test.js`, `tests/raster-audit.test.js` (AUDIT benzeri tutamaç / başvuru denetimi), `tests/raster-display.test.js`, `tests/raster-tiff.test.js` (örnekler `tools/make-tiff-fixtures.py` ile Pillow / libtiff'ten üretildi).
+Testler: `tests/raster-save.test.js`, `tests/raster-audit.test.js` (AUDIT benzeri tanıtıcı / başvuru denetimi), `tests/raster-display.test.js`, `tests/raster-tiff.test.js` (örnekler `tools/make-tiff-fixtures.py` ile Pillow / libtiff'ten üretildi).

@@ -8,7 +8,7 @@ makineden hiçbir şey çıkmaz. Bu yüzden egress-gate rızası gerekmez.
 
 | Komut | İş |
 |---|---|
-| `YARDIMARA`, `YARDIMBUL` / `HELPSEARCH` | Yardım araması penceresini açar. Konu yazılır (ör. "armatür yerleştir", "kablo kesiti"); en çok 10 sonuç belge yolu, bölüm, ilgili komut adları ve kısa alıntıyla listelenir. |
+| `YARDIMARA`, `YARDIMBUL` / `HELPSEARCH` | Yardım araması penceresini açar. Konu yazılır (ör. "armatür yerleştir", "kablo kesiti"); en çok 10 sonuç başlık, bölüm, ilgili komut adları ve kısa alıntıyla listelenir. |
 
 Ajan tarafında araç adı `search_help`, türü `read`'dir (belgeyi değiştirmez). Girdi:
 `{query: dizgi (1–300 karakter), limit?: 1–10 (varsayılan 5)}`. Çıktı:
@@ -36,8 +36,17 @@ Ajan tarafında araç adı `search_help`, türü `read`'dir (belgeyi değiştirm
 - Tablo satırı girdisinin gövdesi satırın tamamıdır; satırın konusu (ilk hücre) alıntıda görünür.
 - README tablosunda `docs/features/<ad>.md` bağlantısı olan satır, o belgenin giriş bölümüne eklenir. Böylece kısa
   kullanıcı özeti de belgeyi bulmaya yardım eder.
-- Kod blokları dizine girmez. Bölüm metninde geçen kayıtlı komut adları (en çok 8) sonuçta `commands` alanında döner.
+- Program kodu ve JSON blokları dizine girmez. Bölüm metninde geçen kayıtlı komut adları (en çok 8) sonuçta `commands` alanında döner.
 - Alıntı en çok 240 karakterdir.
+- **İç adlar:** ters tırnak içinde yazılan program adı (`syncPanel`, `_tray`, `project.ext.tcc`) kullanıcı metninde kalmaz. Yalnız ayraç
+  içindeyse ayraç, değilse o cümle ya da tablo satırı atılır. Kullanıcının bileceği sınır ya da uyarı bu yüzden iç ad geçmeden yazılır:
+  "kanal doluluk sınırı (`fillMax`) %50". Bağıntı ve komut istemi içeren kod blokları kalır; program kodu, JSON ve veri kalıbı gider.
+- **Komut tabloları:** ilk hücresi komut adı olan her satır ayrı girdidir; arama komutun kendi satırını gösterir.
+- **Yalnız kullanıcı metni:** belgedeki kod notları dizine girmez (`userText`). Atılanlar: `<!-- geliştirici -->` … `<!-- /geliştirici -->`
+  arası (kapanışı yoksa sayfanın sonuna kadar; başlığın hemen altındaysa bütün sayfa), "Dosyalar", "Testler", "Geliştirici …" gibi
+  başlıklar (`DEV_HEADING`), kod dosyasıyla başlayan maddeler, "Kod: …" ve "Kaynak: …" cümleleri, ayraçtaki kod ve plan kodu başvuruları.
+  Kalan metinde kod yolu, test adı, kanca ya da plan kodu varsa `tests/yardim-kullanici.test.js` düşer: notu işaretlerin arasına alın.
+  Kullanıcının bilmesi gereken adım, sınır ve uyarı işaretlerin dışında kalır.
 - **Belirlenimci:** dosyalar kod noktası sırasıyla okunur, tarih/saat ya da mutlak yol yazılmaz, anahtarlar sıralıdır.
   Aynı girdi her makinede aynı baytı üretir. JSON satır başına bir belge / bir sözcük yazılır (fark dostu).
 - Biçim (`voltcad-help-index`, sürüm 1): `{format, version, note, sources, avgLen, files: [{file, title}],

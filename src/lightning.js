@@ -70,8 +70,8 @@ export const maxSpacing = (R, h) => 2 * protectedRadius(R, h);
 
 /** Tablo 12 — kc (basit düzen): n = 1 → 1 (yalnız yalıtılmış YKS), 2 → 0,66, ≥ 3 → 0,44 */
 export function kcSimple(n) {
-  const k = Math.round(num(n));
-  if (!(k >= 1)) return null;
+  const k = num(n);
+  if (!(k >= 1) || !Number.isInteger(k)) return null; // 2,5 iniş 3 sayılıp kc küçültülmez
   return k === 1 ? 1 : k === 2 ? 0.66 : 0.44;
 }
 
@@ -88,6 +88,7 @@ export function separationDistance(o) {
   if (!(kc > 0 && kc <= 1)) errors.push(t('0 < kc ≤ 1 olmalı'));
   if (!(km > 0 && km <= 1)) errors.push(t('0 < km ≤ 1 olmalı'));
   if (!(l >= 0)) errors.push(t('l ≥ 0 olmalı (iletken boyunca en yakın eş potansiyel bağlantı noktasına uzunluk)'));
+  if (!(o.dist === '' || o.dist == null) && !(num(o.dist) >= 0 && num(o.dist) <= 1000)) errors.push(t('Mevcut uzaklık d geçersiz ({v})', { v: String(o.dist) }));
   if (errors.length) return { ok: false, errors };
   const s = ki * (kc / km) * l;
   const dist = num(o.dist);
@@ -315,6 +316,7 @@ export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {
   if (!(R > 0)) return { ok: false, errors: [t('Küre yarıçapı R > 0 olmalı')] };
   const segs = (segs0 || []).filter((s) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 0).map((s) => ({ a: [...s.a], b: [...s.b], lps: !!s.lps, ground: !!s.ground }));
   if (!segs.length) return { ok: false, errors: [t('Kesit profili için çizgi/polyline seçin')] };
+  if (segs.every((s) => s.lps)) return { ok: false, errors: [t('Seçimde yapı profili yok: yalnız yakalama ucu/iletkeni seçildi, korunma değerlendirilemez')] };
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (const s of segs) for (const p of [s.a, s.b]) { xmin = Math.min(xmin, p[0]); xmax = Math.max(xmax, p[0]); ymin = Math.min(ymin, p[1]); ymax = Math.max(ymax, p[1]); }
   const ext = Math.max(xmax - xmin, ymax - ymin, R);

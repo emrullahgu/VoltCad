@@ -121,6 +121,25 @@ export function reverseRing(r) {
   return o;
 }
 
+/**
+ * Köşe sayısı değişen sınırda duvar başına ρ: her yeni duvar, orta noktasına en yakın eski duvarın değerini alır.
+ * was / now: çizim sırasındaki düz halkalar  @returns {object|undefined} yeni wr
+ */
+export function remapWallRho(wr, was, now) {
+  const edges = (r) => { const R = cleanRingInfo(r), n = R.ring.length / 2; return Array.from({ length: n }, (_, i) => ({ no: R.reversed ? n - 1 - i : i, ...edgeOf(R.ring, i) })); };
+  const old = edges(was), out = {};
+  for (const w of edges(now)) {
+    const x = (w.x0 + w.x1) / 2, y = (w.y0 + w.y1) / 2;
+    let best = null, bd = Infinity;
+    for (const o of old) {
+      const u = Math.max(0, Math.min(o.L, (x - o.x0) * o.ux + (y - o.y0) * o.uy)), d = Math.hypot(o.x0 + o.ux * u - x, o.y0 + o.uy * u - y);
+      if (d < bd - 1e-9) { bd = d; best = o; }
+    }
+    if (wr[best.no] != null) out[w.no] = wr[best.no];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 // ------------------------------------------------------------------ çizim nesnesi tanımları (XDATA ≤ 250 karakter)
 
 const fin = (o, k, lo, hi, r, out = k) => { const v = +o?.[k]; if (o?.[k] !== '' && o?.[k] != null && Number.isFinite(v) && v >= lo && v <= hi) r[out] = v; };
@@ -855,8 +874,8 @@ export function orientedFootprint(pts, angle = 0) {
   return [...W(u0, v0), ...W(u1, v0), ...W(u1, v1), ...W(u0, v1)];
 }
 
-/** Kısa metin özeti (palet / rapor) */
-export function describeRoom(room, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', decimalSep())) {
+/** Kısa metin özeti (palet / rapor). area: yaylı sınırın tam alanı (yoksa duvar kirişlerinin alanı) */
+export function describeRoom(room, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', decimalSep()), area = null) {
   const s = roomStats(room);
-  return t('{name}: A {A} m², H {H} m, k {k}, ρ {rc}/{rw}/{rf}, {nOpen} açıklık, {nObs} engel', { name: room.name, A: fmt(s.A), H: fmt(room.H), k: s.k != null ? fmt(s.k) : '—', rc: fmt(room.rho.ceil, 2), rw: fmt(room.rho.wall, 2), rf: fmt(room.rho.floor, 2), nOpen: room.openings.length, nObs: room.obstacles.length });
+  return t('{name}: A {A} m², H {H} m, k {k}, ρ {rc}/{rw}/{rf}, {nOpen} açıklık, {nObs} engel', { name: room.name, A: fmt(area ?? s.A), H: fmt(room.H), k: s.k != null ? fmt(s.k) : '—', rc: fmt(room.rho.ceil, 2), rw: fmt(room.rho.wall, 2), rf: fmt(room.rho.floor, 2), nOpen: room.openings.length, nObs: room.obstacles.length });
 }

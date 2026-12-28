@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "Old luminaires to remove: {n}, together with the summary text. If both are kept, quantities and circuit power count both.",
+  " — kaldırılan eski armatür: {n}": " — old luminaires removed: {n}",
+  "Silinmeyecekler: {list}": "Will not be deleted: {list}",
+  "Bu odada önceki AYD yerleşimi var": "This room already has an AYD layout",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: items kept from the previous layout are counted in the quantities together with the new ones: {list}",
+  "devreye atanmış: {v}": "assigned to circuit: {v}",
+  "tipi değiştirilmiş": "type changed",
+  "yeri değiştirilmiş": "moved",
+  "verisi değiştirilmiş": "data changed",
+  "değişip değişmediği bilinmiyor": "not known whether it was changed",
+  "özet yazısı": "summary text",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "AC cable length not entered: automatic size {S} mm² was chosen by current only",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "AC size {S} mm² chosen by current: even {max} mm² does not meet the {lim}% voltage drop limit",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "AC size {S} mm²: decided by voltage drop ({Si} mm² would be enough for the current, ΔU {vd}% > {lim}%)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "AC size {S} mm²: decided by current (the voltage drop limit is also met)"
+}

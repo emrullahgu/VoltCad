@@ -295,7 +295,7 @@ export function computeOutdoor(area, scene, o = {}) {
   const checks = checkOutdoor(values, req);
   // Ra gereksinimi var ama kurulu (armatür) Ra verilmedi: gereksinimlerden biri denetlenmemiştir, alan kararı “kontrol edilemedi” olur
   const raOpen = checks.find((c) => c.key === 'Ra' && c.value == null);
-  if (raOpen) warnings.push(t('Ra gereksinimi {limit}: kurulu (armatür) Ra girilmedi — Ra denetlenmedi', { limit: raOpen.limit }));
+  if (raOpen) warnings.push(t('Ra gereksinimi {limit}: kurulu (armatür) Ra girilmedi — Ra kontrol edilemedi', { limit: raOpen.limit }));
   const ok = verdictOf(checks);
   if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış'));
   if (req.sample) warnings.push(t('Profil {ref} KURGUSAL örnektir — gerçek değerleri TS EN 12464-2\'den girin', { ref: req.ref }));
