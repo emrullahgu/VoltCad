@@ -173,3 +173,32 @@ test('gerçek geri al / yinele yolu: DWGPROPS tek adımdır; Ctrl+Z dosyadaki an
     g.undo(); updateFieldsNow('regen'); assert.deepEqual(oku(g), ilk);
   } finally { fieldEnv.base = tut; host(eski); }
 });
+
+// denetim: bölünemeyen yazıda (bitişik / boş alanlar) dosyadan gelmeyen, elle girilmiş değer kaynak sayılmaz
+test('yan yana alanlar: girilip kaydedilen değer silinince dosyadaki hâl döner; girilen öteki değer görünür', async () => {
+  const kur = (s) => { const d = new CadDocument(); d.name = 'ornek.vcad'; d.addEntities('x', [{ type: 'TEXT', layer: '0', colorIndex: 256, text: s, styleName: 'STANDARD', startPoint: P(0, 0), textHeight: 1 }]); return d; };
+  const yazi = (d) => holderText([...d.items.values()][0].e);
+  for (const b of BICIM) {
+    dosya('ornek.vcad'); let g = kur('S: %<YAPISAHIBI>%%<YER>% -'); guncelle(g); g = await aktar(g, b, 'g'); dosya('g'); guncelle(g); assert.equal(yazi(g), 'S:  -');
+    dosya('g', { owner: 'A' }); guncelle(g); assert.equal(yazi(g), 'S: A -');
+    dosya('g', { owner: 'B b', location: 'C' }); guncelle(g); assert.equal(yazi(g), 'S: B bC -', b);
+    g = await aktar(g, b, 'g'); guncelle(g); dosya('g', { location: 'C' }); guncelle(g); assert.equal(yazi(g), 'S: C -', b);
+    dosya('g'); guncelle(g); assert.equal(yazi(g), 'S:  -', b);
+  }
+  // proje adı yokken dosya adını izleyen yazı bölünemese de izlemeyi sürdürür
+  dosya('ornek.vcad'); let g = kur('%<PROJE>%-%<PROJE>%-'); guncelle(g); g = await aktar(g, 'dxf', 'yeni'); dosya('yeni'); guncelle(g); assert.equal(yazi(g), 'yeni-yeni-');
+  dosya('yeni', { project: 'Ad' }); guncelle(g); dosya('yeni'); guncelle(g); assert.equal(yazi(g), 'yeni-yeni-');
+});
+
+test('açılıştaki güncelleme alan kaydını değiştirmez: antetli DWG\'de "özgün sürüm" kaydı reddedilmez', async () => {
+  for (const meta of [META, {}]) {
+    dosya('ornek.vcad', meta, { Revizyon: 'B' }); const d = antetli(meta); guncelle(d);
+    const bytes = (await writeDwgFromDxf(writeDxf2004(d, DWG_DXF_OPTS), { lib: env.lib, backend: 'js', dwgType: 0 })).bytes;
+    for (const [m, c] of [[{}, {}], [meta, { Revizyon: 'B' }]]) {
+      const { doc, db } = openDocument(env, 'ornek.dwg', bytes), snap = snapshotDoc(doc, { version: db.dwgSource.version, layers: db.layers });
+      dosya('ornek.dwg', m, c); updateAllFields(doc, { event: 'open' });
+      doc.addEntities('çiz', [{ type: 'LINE', layer: '0', colorIndex: 256, startPoint: P(1, 0), endPoint: P(100, 100) }]);
+      const plan = planInplace(doc, snap); assert.deepEqual(plan.reasons, []); assert.ok(saveInplace(bytes, plan.ops, { lib: env.lib }).ok);
+    }
+  }
+});

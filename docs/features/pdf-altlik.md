@@ -39,7 +39,7 @@ XREF ile bağlanan DXF / DWG'nin içindeki PDF altlığı da gösterilir (model 
 
 | Yol | Sonuç |
 |---|---|
-| DXF (kaynak yaması ve tam yazım) | Altlık, tanım, kırpma, karşıtlık, soldurma, tek renk, katman durumu yazılır. Bilinen sayfa boyu da yazılır: PDF bulunamazsa çerçeve doğru boyda görünür. Yüzlerce katman seçimi 16 KB XDATA sınırına sığacak biçimde kısaltılır; yine sığmazsa ya da altlık eğilmişse kayıt raporunda “dönüştürülür” görünür |
+| DXF (kaynak yaması ve tam yazım) | Altlık, tanım, kırpma, karşıtlık, soldurma, tek renk, katman durumu yazılır. Bilinen sayfa boyu da yazılır: PDF bulunamazsa çerçeve doğru boyda görünür. (Başka programdan ya da eski sürümden gelen DXF'te değiştirilmemiş altlık kaynak dosyadaki gibi kalır, boyu eklenmez.) Yüzlerce katman seçimi 16 KB XDATA sınırına sığacak biçimde kısaltılır; yine sığmazsa ya da altlık eğilmişse kayıt raporunda “dönüştürülür” görünür |
 | DWG R2000 | Görünen **çerçevesi** kapalı polyline olarak yazılır, altlığın verisi çerçevenin XDATA'sındadır. VoltCAD açarken altlığı geri kurar (çerçeve başka programda taşınmış, döndürülmüş ya da eşit ölçeklenmişse yeni yerine); AutoCAD yalnız çerçeveyi gösterir. Köşe sayısı ya da biçimi değişmiş çerçeve çizgi kalır. AutoCAD'in nesne başına 16 KB XDATA sınırı aşılmaz: sığmayan çok köşeli kırpma çerçevenin köşelerinden kurulur, ters / kapalı kırpma az sayıda köşeye sadeleşir, katman adları kısaltılır, yine sığmazsa seçimin sığan kısmı yazılır |
 | DWG, yerinde kayıt | Altlık değiştiyse yapılmaz, nedeni gösterilir |
 | `.vcad` | Bütün alanlar ve `PDFFRAME` |

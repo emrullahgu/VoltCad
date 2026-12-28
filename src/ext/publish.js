@@ -107,9 +107,9 @@ async function loadDrawing(f) {
   const images = await imagesOf(d, f.path || null);
   return { doc: d, xrefs, images, loss: fileLoss(f.name, res.db), linked: xrefBlocks(d).size > 0 || !rasterEntities(d).next().done };
 }
-/** Resim ve PDF altlıkları çıktıdan önce yüklenir (sayfa kapsamı PDF'in boyuna da bağlıdır). Dönüş: gösterilemeyenler. path: açık sekme olmayan çizimin yolu */
-async function imagesOf(doc, path) {
-  try { return (await EXT.imagesReady?.(doc, path)) || []; } catch (err) { console.warn('PUBLISH: resimler', doc?.name, err); return []; }
+/** Resim ve PDF altlıkları çıktıdan önce yüklenir (sayfa kapsamı PDF'in boyuna da bağlıdır). Dönüş: gösterilemeyenler (sheets verilirse yalnız o sayfalarda). path: açık sekme olmayan çizimin yolu */
+async function imagesOf(doc, path, sheets) {
+  try { return (await EXT.imagesReady?.(doc, path, sheets)) || []; } catch (err) { console.warn('PUBLISH: resimler', doc?.name, err); return []; }
 }
 /** Seçilen dosyayı oturum listesine koyar; dönüş: anahtar (masaüstü: yol, web: ad + içerik özeti) */
 async function addFile(fl) {
@@ -162,7 +162,8 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     const d = s.src === 'file' ? loaded.get(s.file) : { doc: host.modelDoc, live: true };
     if (!d?.doc || seen.has(d.doc)) continue;
     seen.add(d.doc);
-    imgs.push(...(d.live ? await imagesOf(d.doc) : d.images || []).map((n) => `${baseOf(s.src === 'file' ? s.file : curName)}: ${n}`));
+    const own = inc.filter((x) => (x.src === 'file') === (s.src === 'file') && (s.src !== 'file' || x.file === s.file)).map((x) => x.layout ?? null);
+    imgs.push(...(await imagesOf(d.doc, d.live ? undefined : d.path || null, own)).map((n) => `${baseOf(s.src === 'file' ? s.file : curName)}: ${n}`));
   }
   const groups = uniqueGroups(inc.map(keyOf));
   const entries = inc.map((s) => {

@@ -167,7 +167,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   const s = normalizePageSetup(setup), asked = normalizePageSetup(setup);
   if (!s.title.drawing) s.title.drawing = baseName(H);
   // açılmamış paftadaki ya da daha yüklenmemiş altlık beklenir; çizimin kapsamı PDF'in boyuna da bağlıdır
-  const lost = await registry.imagesNote?.(ctx.modelDoc || ctx.doc);
+  const lost = await registry.imagesNote?.(ctx.modelDoc || ctx.doc, [ctx.layout ? ctx.layoutName ?? ctx.layout.name : null]);
   const P = pdfOptions(ctx.doc, s, ctx);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
   if (lost) say(lost, true);

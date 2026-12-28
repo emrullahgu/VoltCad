@@ -564,6 +564,8 @@ function storedValues(parts, stored) {
 const keepsSource = (n) => n.key === 'PAGENO' || usesProject([{ node: n }]);
 /** Dosya adını / pafta sırasını izleyen alan (önbellek 0) */
 const follows = (n, cached) => cached === 0 && (n.key === 'PROJECT' || n.key === 'PAGENO');
+/** Kaynak yazısı tutulan yazıda, dosyadan metin gelmemiş öteki alanlar da yazılır ('' ya da 0): yazı sonradan bölünemese de hangi metnin dosyadan geldiği bellidir */
+const fillSource = (nodes, src, texts, none) => { if (src.some((x) => x != null)) nodes.forEach((n, i) => { if (src[i] == null && keepsSource(n) && none(n, i)) src[i] = texts[i] ? 0 : ''; }); };
 /**
  * Dosyadan okunan yazının kaynak metinleri: alan başına metin, 0 (dosyadan metin gelmedi: boş / dosya adı / sıra) ya da null (bilinmiyor); tek türlü
  * bölünemeyen yazıda bütün metin. saved: dosyadaki _flds (yazıya proje değeri yazılmışsa ondan önceki metin). Tutulacak metin yoksa null
@@ -572,12 +574,13 @@ function sourceOf(template, stored, cache, saved) {
   if (typeof saved === 'string') return saved;
   const parts = splitFields(template), nodes = parts.filter((p) => p.node).map((p) => p.node), old = storedValues(parts, stored);
   if (!nodes.some(keepsSource)) return null;
-  if (!old) return stored || null;
+  if (!old) return Array.isArray(saved) && nodes.every((n, i) => !keepsSource(n) || typeof saved[i] === 'string' || saved[i] === 0) ? nodes.map((n, i) => saved[i] ?? null) : nodes.every((n, i) => !keepsSource(n) || follows(n, cache?.[i])) ? null : stored || null;
   const src = nodes.map((n, i) => {
     const s = Array.isArray(saved) ? saved[i] : null;
     if (typeof s === 'string' || s === 0) return s;
     return keepsSource(n) && !follows(n, cache?.[i]) && old[i] && old[i] !== BAD ? old[i] : null;
   });
+  fillSource(nodes, src, old, (n, i) => !old[i] || old[i] === BAD || follows(n, cache?.[i]));
   return src.some((x) => x != null) ? src : null;
 }
 
@@ -611,15 +614,17 @@ export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = nu
   const src = nodes.map((_, i) => source?.[i] ?? null);
   // boş kalmış yazı da değerdir: "####" onun yerine geçmez (ör. revizyon satırının boş KONTROL hücresi)
   const hold = stored != null && (stored || text.includes(BAD)) && miss.some(Boolean);
-  if (hold && !old) return { ...done(stored, gone.some(Boolean) ? stored : src, cache), bad: 0 };
+  // bölünemeyen yazı bütünüyle kalır; eksik alanların hepsinin dosyadaki metni biliniyorsa bölmek gerekmez (girilen öteki değerler görünür)
+  if (hold && !old && miss.some((m, i) => m && src[i] == null)) return { ...done(stored, gone.some(Boolean) ? stored : src, cache), bad: 0 };
   nodes.forEach((n, i) => {
-    if (hold && miss[i]) {
+    if (hold && old && miss[i]) {
       vals[i] = old[i]; if (text !== stored) outCache[i] = null;
       if (gone[i] && old[i] && old[i] !== BAD && !follows(n, outCache[i])) src[i] = old[i]; // dosyadaki metin: sonradan girilen değer geri alınınca döner
     } else if (gone[i]) { if (typeof src[i] === 'string') { vals[i] = src[i]; outCache[i] = null; } } // proje değer vermiyor: dosyadaki metin
-    else if (src[i] == null && old && keepsSource(n) && (follows(n, cache?.[i]) || old[i] === BAD)) src[i] = 0; // ilk kez değer geliyor; önceki yazı dosyadan gelen metin değildi
+    else if (src[i] == null && old && keepsSource(n) && ((follows(n, cache?.[i]) && !follows(n, outCache[i])) || old[i] === BAD)) src[i] = 0; // ilk kez değer geliyor; önceki yazı dosyadan gelen metin değildi
     else if (src[i] == null && old && old[i] === '' && keepsSource(n) && vals[i]) src[i] = '';
   });
+  fillSource(nodes, src, vals, (n, i) => gone[i] || follows(n, outCache[i]));
   return done(join(vals), src);
 }
 

@@ -4,7 +4,7 @@
 import { rasterState, resetState, release, setWantHandler, setReleaseHandler, BLOBS, recKey } from './state.js';
 import { imageCandidates } from './paths.js';
 import { isAbsPath, dirName, joinPath } from '../xref.js';
-import { adjustPixels, needsAdjust, rasterEntities, isRaster, isSpaceBlock } from './image.js';
+import { adjustPixels, needsAdjust, rasterEntities, isRaster, isSpaceBlock, printedRasters } from './image.js';
 import { isPdfUnderlay, underKey, pageOf } from './pdfunder.js';
 import { env, BASE_MAX, PLOT_MAX, fitK, withPdf, dropPdfs, pageInfo, pdfLayers, renderPart, registerTiles, dropTiles, underRec } from './pdfrender.js';
 import { tiffInfo, decodeTiff } from './tiff.js';
@@ -201,14 +201,14 @@ export function createImageLoader({ io, docOf: activeDoc, hostOf, dirs = () => [
       for (const p of paths || []) if (!known.has(p) && !/\.pdf$/i.test(p)) st.files.set(p, { path: p, st: 'want' });
       return kick(blocks);
     },
-    /** Çıktıdan önce: açılmamış paftalardakiler de istenir, hepsi bitene dek beklenir. host verilirse çizim açık sekme değildir (null: yolu bilinmiyor). Dönüş: gösterilemeyenler */
-    async settle(doc, host) {
+    /** Çıktıdan önce: açılmamış paftalardakiler de istenir, hepsi bitene dek beklenir. host verilirse çizim açık sekme değildir (null: yolu bilinmiyor). sheets: basılan paftalar (null öğe: model); verilmezse bütün çizim. Dönüş: bunlarda gösterilemeyenler */
+    async settle(doc, host, sheets) {
       if (host !== undefined) aside.set(doc.blocks, { doc, host });
       if (rasterEntities(doc).next().done) return [];
       for (const L of doc.layouts || []) doc.paperDoc?.(L);
       if (imageList(doc).some((r) => r.idle)) rebuildImages(doc);
       for (let i = 0; i < 8 && [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want'); i++) await kick(doc.blocks);
-      return imageList(doc).filter((r) => r.st !== 'ok' && !r.idle);
+      return imageList(doc, sheets && printedRasters(doc, sheets)).filter((r) => r.st !== 'ok' && !r.idle);
     },
     /** Sekmeye dönüldü (Ü5.9): bakılamamış kayıtlar aranır */
     resume(doc) { return [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want') ? kick(doc.blocks) : null; },
@@ -222,10 +222,10 @@ export function createImageLoader({ io, docOf: activeDoc, hostOf, dirs = () => [
 }
 
 /** idle: dosyası daha istenmedi (açılmamış paftadaki resim). Liste: [{path, key, count, w, h, st, found, why, fw, fh}] — bulunamayanlar önde */
-export function imageList(doc) {
+export function imageList(doc, ents = null) {
   const m = new Map(), st = rasterState(doc.blocks), foreign = new Set();
   for (const b of doc.blocks.values()) if (b?._xref || b?._xdep) for (const e of b.entities || []) foreign.add(e);
-  for (const e of rasterEntities(doc)) {
+  for (const e of ents || rasterEntities(doc)) {
     const d = e._idef;
     if (!d) continue;
     const pdf = isPdfUnderlay(e), id = `${String(d.key || '').toUpperCase()}\n${recKey(d)}`;

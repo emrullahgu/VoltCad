@@ -1151,7 +1151,7 @@ async function publishLayouts() {
   if (!ls.length) { toast(t('Çizimde pafta (layout) yok — model için Ctrl+P kullanın'), true); return; }
   busy(true, t('{length} pafta PDF\'e aktarılıyor…', { length: ls.length }));
   try {
-    const lost = await EXT.imagesNote?.(doc);
+    const lost = await EXT.imagesNote?.(doc, ls.map((L) => L.name));
     const pages = ls.map((L) => layoutPage(doc, L, { base: { mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw } })); // PAGESETUP varsa o
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
@@ -1410,7 +1410,7 @@ function plotDialog() {
       resolve(true); close(); // modal açıkken indirme bağlantısı devre dışı kalır
       busy(true, t('PDF oluşturuluyor…'));
       try {
-        const lay = st.area === 'layout' && renderer.layout, lost = await EXT.imagesNote?.(doc);
+        const lay = st.area === 'layout' && renderer.layout, lost = await EXT.imagesNote?.(doc, [lay ? renderer.layout.name : null]);
         const { bytes, scaleText } = await plotPdf(lay ? renderer.layout.paperDoc : doc, { layout: lay ? { viewports: renderer.layout.viewports, modelDoc: doc } : null, margin: lay ? 0 : undefined, noFrame: !!lay, window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
           title: lay ? null : { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString(numLocale(getOutLang())) } });
         const name = `${st.drawing || baseName()}${lay ? `_${renderer.layout.name}` : ''}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;

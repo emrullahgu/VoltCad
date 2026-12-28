@@ -104,3 +104,21 @@ test('PDF bulunamayınca DXF\'teki altlık çerçevesi PDF sayfasının boyundad
   const h = openDocument(env, 'alt2.dxf', enc.encode(writeDxf2004(g, {}))).doc; assert.deepEqual([...h.items.values()].map((i) => i.e).find((x) => x.type === 'PDFUNDERLAY').imageSize, { x: 1191, y: 842 });
   assert.equal(imageList(g).filter((r) => r.pdf).length, 1);
 });
+
+test('eksik altlık yalnız basılan sayfada görünüyorsa bildirilir (pafta, model, kapalı katman, blok)', { skip }, async () => {
+  const kur = () => { const d = cizim({ pafta: true }); d.layouts.push({ name: 'P2', entities: [{ type: 'LINE', ...PR, startPoint: P(0, 0), endPoint: P(99, 9) }], viewports: [], min: P(0, 0), max: P(420, 297) }); return d; };
+  const files = { [DIR + 'alt.dxf']: await yaz(kur(), 'dxf'), [DIR + 'plan.pdf']: PDF, [DIR + 'res.png']: new Uint8Array(png) }; // logo.png (P1) yok
+  await ortam(files, async ({ open, H, say }) => {
+    const y = async (...s) => (await runPublish(s)).images, F = (l) => ({ ...satir(DIR + 'alt.dxf', l), id: String(l) });
+    assert.deepEqual(await y(F('P2')), []); assert.deepEqual(await y(F(null)), []); assert.deepEqual(await y(F('P2'), F('P1')), ['alt: logo.png']);
+    const o = openDocument(env, 'alt.dxf', files[DIR + 'alt.dxf']).doc; open(o, 'alt.dxf');
+    assert.deepEqual(await y(kendi('P2')), []); assert.deepEqual(await y(kendi('P1')), ['alt: logo.png']);
+    const bas = async (ad) => { say.length = 0; assert.equal(await runPlot(currentPageSetup(o, ad), plotContext(H, ad), H, { toFile: true }), true); return say.some((s) => s.includes('logo.png')); };
+    assert.equal(await bas('P2'), false); assert.equal(await bas(null), false); assert.equal(await bas('P1'), true);
+    o.layers.get('0').plot = false; assert.deepEqual(await registry.imagesReady(o, undefined, ['P1']), []); o.layers.get('0').plot = true;
+    o.blocks.set('LOGO', { name: 'LOGO', basePoint: P(0, 0), entities: [makeImage({ path: '.\\yok.png', key: 'yok', w: 20, h: 10, x: 0, y: 0, width: 5, props: PR })] });
+    assert.deepEqual(await registry.imagesReady(o, undefined, [null]), []);
+    o.addEntities('b', [{ type: 'INSERT', ...PR, name: 'LOGO', insertionPoint: P(0, 0), xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+    assert.deepEqual(await registry.imagesReady(o, undefined, [null]), ['yok.png']);
+  });
+});

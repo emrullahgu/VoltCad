@@ -72,7 +72,7 @@ async function viewPdf() {
   const H = host();
   const r = H?.renderer, doc = H?.modelDoc || H?.doc;
   if (!r || !doc) return;
-  const inLayout = !!(H.app?.inLayout && r.layout), lost = await registry.imagesNote?.(doc);
+  const inLayout = !!(H.app?.inLayout && r.layout), lost = await registry.imagesNote?.(doc, [inLayout ? r.layout.name : null]);
   const src = inLayout ? r.layout.paperDoc : doc;
   const job = viewPdfJob({
     inLayout, layout: inLayout ? r.layout : null,

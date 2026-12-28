@@ -87,10 +87,10 @@ registerLoadHook((_db, doc) => {
 });
 registerNativeHook({ key: 'rasterui', save: () => undefined, load: (doc) => opened(doc) });
 registerPdfImageResolver(resolveRasterPdf);
-/** Çıktıdan önce resim ve PDF altlıkları yüklenir; dönüş: gösterilemeyenlerin dosya adları. host: açık sekme olmayan çizimin yolu (bilinmiyorsa null) */
-registry.imagesReady = async (doc, host) => [...new Set((doc && await loader?.settle(doc, host) || []).map((r) => fileOf(r.path) || r.key))];
+/** Çıktıdan önce resim ve PDF altlıkları yüklenir; dönüş: gösterilemeyenlerin dosya adları. host: açık sekme olmayan çizimin yolu (bilinmiyorsa null); sheets: basılan paftaların adları, null: model */
+registry.imagesReady = async (doc, host, sheets) => [...new Set((doc && await loader?.settle(doc, host, sheets) || []).map((r) => fileOf(r.path) || r.key))];
 /** Aynısı, ileti olarak: '' = hepsi basılıyor. tr: t ya da tOut (belge dili) */
-registry.imagesNote = async (doc, tr = t) => { const l = await registry.imagesReady(doc).catch(() => []); return l.length ? tr(IMAGES_LOST, { list: imageNames(l) }) : ''; };
+registry.imagesNote = async (doc, sheets, tr = t) => { const l = await registry.imagesReady(doc, undefined, sheets).catch(() => []); return l.length ? tr(IMAGES_LOST, { list: imageNames(l) }) : ''; };
 registry.dropImages = (doc) => { if (doc?.blocks) loader?.forget(doc); };
 // Ü5.9: kayıtlar belgeye göredir (raster/state.js); arka planda kalan arama dönüşte sürer, kapanan sekmenin kopyaları bırakılır
 registerDocState({
