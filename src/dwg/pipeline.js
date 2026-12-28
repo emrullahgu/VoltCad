@@ -120,12 +120,13 @@ export function rereadDwg(lib, bytes, dwgType = 0) {
 
 /**
  * Yazılan baytlarda uygulama verisi (XDATA) grubu beklenenden az olan nesnelerin tutamaçları: çatal LibreDWG ikinci ve sonraki uygulamanın
- * verisini ilkinin arkasına yazıyor, sahibi olan program onu bulamaz. Rapora src/ext/dwgout.js noteXdata yazar
+ * verisini ilkinin arkasına yazıyor, sahibi olan program onu bulamaz. VoltCAD'in kendi alan / PDF verisi + VOLTCAD çifti sayılmaz: okurken
+ * ayrılır (src/dxfcompat.js splitOwnXdata). Rapora src/ext/dwgout.js noteXdata yazar
  */
 export function xdataMerged(bytes, scan, native = true) {
   const want = new Map(), list = [], visit = (e) => {
-    const n = e.xdata().filter((x) => x.items.length && (native || e.type !== 'DIMENSION' || x.app !== 'ACAD')).length, // JS yazıcıda ölçü blok eklemesidir, DSTYLE bilerek yazılmaz
-      h = parseInt(e.handle, 16);
+    const g = e.xdata().filter((x) => x.items.length && (native || e.type !== 'DIMENSION' || x.app !== 'ACAD')), // JS yazıcıda ölçü blok eklemesidir, DSTYLE bilerek yazılmaz
+      n = g.length === 2 && /^VOLTCAD_(FIELD|PDF)$/.test(g[0].app) && g[1].app === 'VOLTCAD' ? 1 : g.length, h = parseInt(e.handle, 16);
     if (n && h > 0) want.set(h, n);
     e.children?.forEach(visit);
   };

@@ -5,6 +5,7 @@ import { CadDocument } from '../src/document.js';
 import { renameInDrawing } from '../src/block/rename.js';
 import { renameLayer, removeLayers } from '../src/laytools.js';
 import { tableTx } from '../src/tabletx.js';
+import { undoBegin, undoEnd } from '../src/undomem.js';
 
 const P = (x, y) => ({ x, y, z: 0 });
 const LN = (o) => ({ type: 'LINE', layer: '0', colorIndex: 256, vertices: [P(0, 0), P(1, 1)], ...o });
@@ -59,6 +60,12 @@ for (const kind of Object.keys(TUR)) {
     const n = cizim(), r = n.paperDoc(n.layouts[0]);
     kur(n, n, kind, 'X'); ciz(n, kind, 'X'); T.ren(n, n, 'X', 'Y'); ciz(n, kind, 'Y'); n.undo(); n.undo(); kur(n, r, kind, 'Y'); const g = hal(n, kind);
     n.redo(); assert.match(n.stepNote, /"Y"/); assert.deepEqual(hal(n, kind), g); n.redo(); assert.equal(adlar(n), 'X,X');
+  });
+  test(`${kind}: aynı komutta (birleşik adım) boşalan ad yeniden kullanılınca geri alma reddedilmez`, () => {
+    const m = cizim();
+    kur(m, m, kind, 'KA'); kur(m, m, kind, 'KKA'); ciz(m, kind, 'KA'); ciz(m, kind, 'KKA'); const ilk = hal(m, kind);
+    undoBegin(m, 'g'); T.ren(m, m, 'KA', 'A'); T.ren(m, m, 'KKA', 'KA'); kur(m, m, kind, 'KKA'); undoEnd(m); const son = hal(m, kind);
+    assert.equal(m.undo(), 'g', m.undoBlocked); assert.deepEqual(hal(m, kind), ilk); m.redo(); assert.deepEqual(hal(m, kind), son);
   });
   test(`${kind}: rastgele zincirler, her durumun tam kopyasıyla`, () => {
     for (let tohum = 1; tohum <= 60; tohum++) {

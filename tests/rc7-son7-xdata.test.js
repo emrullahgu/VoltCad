@@ -35,3 +35,13 @@ test('PDF altlığı DWG R2000\'den geri açılır; veri parçası tam 240 karak
   }
   assert.ok(tam > 0, 'sınır durumu denendi');
 });
+
+test('antetli çizim: DWG R2000\'den alanlar ve kalıcı kimlik geri gelir, denetim geçer', async () => {
+  for (const b of BACK) for (const n of [1, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 700]) {
+    const d = new CadDocument(), v = 'a'.repeat(n);
+    d.addEntities('x', [{ type: 'TEXT', layer: '0', colorIndex: 256, text: v, styleName: 'STANDARD', startPoint: P(0, 0), textHeight: 1, _fld: '%<PROJE>%', _fldv: v }]);
+    const e = [...d.items.values()][0].e, r = await yaz(d, b); noteXdata(r.check);
+    const g = [...openDocument(env, 'k.dwg', r.bytes).doc.items.values()][0].e;
+    assert.deepEqual([r.check.ok, g._fld, g.uid], [true, '%<PROJE>%', e.uid], `${b} ${n} ${r.check.errors.join()}`);
+  }
+});

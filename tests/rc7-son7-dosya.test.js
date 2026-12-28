@@ -35,6 +35,7 @@ test('STRING: açılırken kataloğa örnek kayıt yazılması çizimi değişti
 
 test('paftada AUDIT ve temizlik, açık dosyanın adını söyler', async () => {
   const { drawingName } = await import('../src/ext-api.js'), m = new CadDocument();
+  setHost(null); m.name = 'tek.dxf'; assert.equal(drawingName(m), 'tek.dxf'); // uygulama kurulmadan (araçlar)
   m.layouts = [{ name: 'A3-1', entities: [], viewports: [], min: { x: 0, y: 0 }, max: { x: 420, y: 297 } }];
   setHost({ app: { fileName: 'g3t.vcad' }, modelDoc: m, doc: m, toast() {} });
   const p = m.paperDoc(m.layouts[0]); p.name = 'Yeni çizim.dxf';

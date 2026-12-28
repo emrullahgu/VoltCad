@@ -119,7 +119,8 @@ export function commitRename({ model, active, label, own, table, refresh = () =>
     sweepOps(fwd ? active.redoStack : active.undoStack, kind, T, !fwd);
     active.stepNote = t('"{name}" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.', { name: bad });
   };
-  const veto = () => { const bad = clash(false); return bad == null ? null : t('Ad değişikliği geri alınamaz: "{name}" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.', { name: bad }); };
+  const veto = (later) => { const bad = later ? null : clash(false); // later: birleşik adımın sonraki parçaları (aynı komutta eski adla yeni katman) önce geri alınır; çakışma sürerse before atlar ve söyler
+    return bad == null ? null : t('Ad değişikliği geri alınamaz: "{name}" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.', { name: bad }); };
   EXT.sideState?.settle(active); // bekleyen tablo değişikliği kendi adımına; bu adımın tabloları yalnız burada geri alınır (src/sidestate.js)
   const inner = run(true);
   op = active.commit(label, own, { names: { kind, steps }, veto, before, skip: () => before('undo'), undo: () => refresh(run(false)), redo: () => refresh(run(true)) }) || null;

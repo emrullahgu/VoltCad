@@ -77,8 +77,23 @@ export function parseXdataValues(values) {
   return m;
 }
 
+/**
+ * LibreDWG ile yazılmış DWG'de VOLTCAD grubu, nesnedeki alan (VOLTCAD_FIELD) ya da PDF altlığı (VOLTCAD_PDF) verisinin arkasına eklenmiş gelir;
+ * yerinde ayrılır. O veriler 240 karakterlik parçalardır, sonuncusu } (PDF'te ~7D) ile biter.
+ */
+export function splitOwnXdata(e) {
+  if (!Array.isArray(e?.xdata) || appIndex(e.xdata) >= 0) return;
+  const v = e.xdata.find((x) => /^VOLTCAD_(FIELD|PDF)$/i.test(decodeAppName(x?.appName)))?.value;
+  if (!Array.isArray(v)) return;
+  let i = 1;
+  while (i < v.length && String(v[i]?.value).length >= 240) i++;
+  if (/(\}|~7D)$/.test(v.slice(i - 1, i + 1).map((x) => String(x?.value)).join(''))) i++; // sonek iki parçaya bölünmüş olabilir
+  if (i < v.length) e.xdata.push({ appName: APPID, value: v.splice(i) });
+}
+
 /** Varlığın VOLTCAD XDATA'sı (Map) — take=true ise kayıt e.xdata'dan çıkarılır (diğer uygulamalarınki korunur) */
 export function voltcadXdata(e, take = false) {
+  splitOwnXdata(e);
   const i = appIndex(e?.xdata);
   if (i < 0) return null;
   const d = parseXdataValues(e.xdata[i].value);
