@@ -34,6 +34,7 @@ import { installKeyTips } from '../ui/menu/keytips.js';
 import { arrowGroup, installRegionKeys, installTopMenus, installTabs, installDialogKeys, installPressed, installPaletteEscape } from '../ui/focus.js';
 import { setMainIcons, cmdIcon } from '../ui/menu/icons.js';
 import { layerMenu } from '../ui/menu/layermenu.js';
+import { hintFirst } from '../cmdline/wordhints.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 export const MENUS_KEY = 'voltcad.menus';
@@ -217,8 +218,8 @@ export function menuItemsOf(items) {
 }
 /** Uygulama menüsünün araması: bütün komutlar, menüdeki yeriyle */
 export function searchMenu(q) {
-  const m = menuModel();
-  return searchEntries(currentEntries(), q, { limit: 30 }).map(({ entry }) => {
+  const m = menuModel(), all = currentEntries();
+  return hintFirst(all, searchEntries(all, q, { limit: 30 }), q, resolveCommand).map(({ entry }) => {
     const pub = m.publicName(resolveCommand(entry.primary)); // menüdeki kısa etiket ve AutoCAD adı; menüde olmayan komut kendi adıyla
     return { label: pub ? m.label(pub) : entry.label || entry.primary, cmd: shownCommand(pub || entry.primary), path: m.pathOf(entry.primary), run: () => { runEntry(entry); toCanvas(false); } };
   });

@@ -144,3 +144,10 @@ test('kaynakta S"kQ ve PkrT boşken yapılan kabul pencerede ve raporda yazar', 
   const r = computeProject(p(), { Sr: 400, uk: 4, Ur: 400, c: 1.1, SkQ: '', Pk: '' }).get('A'); assert.match(srcAssumeText(r, t), /S"kQ girilmedi.*PkrT girilmedi/);
   assert.equal(srcAssumeText(computeProject(p(), { ...SRC }).get('A'), t), ''); assert.equal(srcAssumeText(computeProject(p(), null).get('A'), t), '');
 });
+
+test('komut arama kutusu: gündelik sözcük o işin komutunu öne getirir', async () => {
+  const { hintFirst } = await import('../src/cmdline/wordhints.js'), { resolveCommand } = await import('../src/editor.js');
+  const E = ['MSPACE', 'EXTRUDE', 'DEVRE', 'PANO'].map((primary) => ({ primary })), R = [{ entry: E[0] }, { entry: E[2] }], ad = (q, f) => hintFirst(E, R, q, resolveCommand, f).map((r) => r.entry.primary);
+  assert.deepEqual(ad('priz'), ['DEVRE', 'MSPACE']); assert.deepEqual(ad('kaçak akım'), ['PANO', 'MSPACE', 'DEVRE']); assert.deepEqual(ad('çizgi'), ['MSPACE', 'DEVRE']);
+  assert.deepEqual(ad('priz', (e) => e.primary !== 'DEVRE'), ['MSPACE', 'DEVRE'], 'inceleme süzgeci');
+});

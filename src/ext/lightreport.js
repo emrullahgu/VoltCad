@@ -168,7 +168,7 @@ registerAction('lightreport', (ed, app) => {
       const rows = names.map((name) => {
         const R = M.rooms.find((x) => (x.key ?? x.name) === name);
         const c = (own(S.rooms, name) && S.rooms[name]) || {};
-        const sel = h('select', { onchange: (e) => { const cc = cfgOf(name); if (e.target.value) cc.profile = e.target.value; else delete cc.profile; prune(name); refresh(); } },
+        const sel = h('select', { style: 'min-width:130px', onchange: (e) => { const cc = cfgOf(name); if (e.target.value) cc.profile = e.target.value; else delete cc.profile; prune(name); refresh(); } },
           h('option', { value: '', selected: !c.profile }, R?.req?.profile && !c.profile ? t('(yüzeyden: {profile})', { profile: R.req.profile }) : t('(yok)')),
           ...profiles.map((p) => h('option', { value: p.ref, selected: c.profile === p.ref }, `${p.ref}${p.sample ? t(' (örnek)') : ''}`)));
         return h('tr', {},

@@ -206,7 +206,7 @@ export function panelDialog({ focusPick = false } = {}) {
         const extra = (sl, v) => { if (+v > 0 && ![...sl.options].some((o) => +o.value === +v)) sl.append(h('option', { value: String(v), selected: true }, fmtNum(+v))); }; // listede olmayan değer gizlenmez
         for (const s of [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]) sIn.append(h('option', { value: String(s), selected: +c.S === s }, fmtNum(s)));
         extra(sIn, c.S);
-        const inSel = h('select', { style: 'width:66px', onchange: (e) => { c.In = +e.target.value; refresh(); } }, h('option', { value: '0', selected: !c.In }, t('oto')));
+        const inSel = h('select', { style: 'width:84px', onchange: (e) => { c.In = +e.target.value; refresh(); } }, h('option', { value: '0', selected: !c.In }, t('oto')));
         for (const r of [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125]) inSel.append(h('option', { value: String(r), selected: +c.In === r }, String(r)));
         extra(inSel, c.In);
         const Icell = h('td', { class: 'n' }), eCell = h('td', { class: 'n' }), cumCell = h('td', { class: 'n' }), zCell = h('td', { class: 'n' }), lCell = h('td', { class: 'n' }), sCell = h('td', { class: 'n' });
@@ -214,7 +214,7 @@ export function panelDialog({ focusPick = false } = {}) {
         const kSel = h('select', { style: 'width:86px', title: t('Devre türü: %e sınırını belirler; motorda P mil gücüdür (Pel = P/η). Boş: açıklamadan tahmin'), onchange: (e) => { c.kind = e.target.value; rows(); } }, h('option', { value: '', selected: !c.kind }, t('oto')));
         for (const [k, v] of Object.entries(KINDS)) kSel.append(h('option', { value: k, selected: c.kind === k }, v));
         const isMotor = kindOf(c) === 'motor';
-        const etaIn = h('input', { type: 'number', step: '0.01', min: '0.3', max: '1', value: c.eta ? String(c.eta) : '', placeholder: isMotor ? fmtNum(0.85) : '—', disabled: !isMotor, title: t('Motor verimi η (etiket / IE sınıfı). Boş: 0,85 kabul'), style: 'width:44px', oninput: (e) => { c.eta = e.target.value === '' ? '' : +e.target.value; refresh(); } });
+        const etaIn = h('input', { type: 'number', step: '0.01', min: '0.3', max: '1', value: c.eta ? String(c.eta) : '', placeholder: isMotor ? fmtNum(0.85) : '—', disabled: !isMotor, title: t('Motor verimi η (etiket / IE sınıfı). Boş: 0,85 kabul'), style: 'width:56px', oninput: (e) => { c.eta = e.target.value === '' ? '' : +e.target.value; refresh(); } });
         const kstIn = h('input', { type: 'number', step: '0.5', min: '1', value: c.kst ? String(c.kst) : '', placeholder: isMotor ? '7' : '—', disabled: !isMotor, title: t('Kalkış akımı oranı Ist/In (doğrudan yol verme). Boş: 7 kabul; yumuşak yolvericide ~3, sürücüde ~1,5'), style: 'width:38px', oninput: (e) => { c.kst = e.target.value === '' ? '' : +e.target.value; refresh(); } });
         const idnSel = h('select', { style: 'width:52px', disabled: !c.rcd, title: t('KAK anma kaçak akımı IΔn (mA)'), onchange: (e) => { c.rcdIdn = +e.target.value; refresh(); } });
         for (const v of [10, 30, 100, 300, 500]) idnSel.append(h('option', { value: String(v), selected: (+c.rcdIdn || 30) === v }, String(v)));
@@ -403,7 +403,7 @@ export function panelDialog({ focusPick = false } = {}) {
       h('label', { title: t('D1/D2: toprak ısıl direnci düzeltmesi (IEC 60364-5-52 B.52.16). Boş: 1 (2,5 K·m/W)') }, 'kρ', num(pn, 'ksoil', 44, '0.01')),
       h('label', { title: t('D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre). Boş: 1') }, t('kg göm.'), num(pn, 'kgBuried', 44, '0.01')),
       h('label', { title: t('Pano baralarındaki en büyük üç faz kısa devre akımı (Hesap → Trafo kısa devre akımı veya dağıtım şirketi verisi)') }, 'Ik3 kA', ik3In = num(pn, 'Ik3', 50, '0.1')),
-      h('label', { title: t('Devre kesicilerin anma kısa devre kesme kapasitesi (IEC 60898-1 Icn / IEC 60947-2 Icu)') }, 'Icn kA', num(pn, 'Icn', 44, '0.5')),
+      h('label', { title: t('Devre kesicilerin anma kısa devre kesme kapasitesi (IEC 60898-1 Icn / IEC 60947-2 Icu)') }, 'Icn kA', num(pn, 'Icn', 56, '0.5')),
       h('label', { title: t('Panoya kadar faz-PE döngü empedansı (ölçüm veya hesap). Boş: tali panoda üst panodan türetilir (Ze üst + kablo döngü empedansı); kök panoda kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsünden (Dyn, Z(0)T = Z(1)T) türetilir') }, 'Ze Ω', zeIn = num(pn, 'Ze', 60, '0.01')),
       h('label', { title: t('Pano girişindeki ana / yangın KAK (4P). Boş: yok') }, t('Ana KAK mA / tip'), h('span', { class: 'row', style: 'gap:2px' }, (() => { const sl = h('select', { style: 'width:62px', onchange: (e) => { pn.mainRcd = e.target.value === '' ? '' : +e.target.value; refresh(); } }, h('option', { value: '', selected: !(+pn.mainRcd > 0) }, t('yok'))); for (const v of [30, 100, 300, 500]) sl.append(h('option', { value: String(v), selected: +pn.mainRcd === v }, String(v))); return sl; })(), selc(pn, 'mainRcdType', RCD_TYPES, 44, 'A'))),
       h('label', { title: t('Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir') }, t('Ana şalter'), selc(pn, 'mainKind', ['MCB', 'MCCB'], 64)), h('label', {}, tc('açma', 'Eğri'), selc(pn, 'mainCurve', curveOpts(pn.mainCurve), 44, MAIN_CURVE)),

@@ -29,6 +29,13 @@ const BY_WORD = new Map(WORD_HINTS.flatMap((x) => x.words.map((w) => [foldTr(w),
 /** Yazılan ad bir iş / nesne adıysa o işi yapan komutlar; değilse [] */
 export const wordHint = (typed) => BY_WORD.get(foldTr(String(typed ?? '').trim().replace(/^[_.]+/, ''))) || [];
 
+/** Komut araması: gündelik sözcük ("priz", "kaçak akım") yazıldıysa o işi yapan komutlar öne alınır. entries: [{primary}], results: [{entry}] */
+export function hintFirst(entries, results, q, resolve, filter = null) {
+  const cmds = wordHint(String(q ?? '').replace(/\s+/g, '')), ids = new Set();
+  const first = cmds.map((c) => entries.find((e) => resolve(e.primary) === resolve(c))).filter((e) => e && !ids.has(e) && (!filter || filter(e)) && ids.add(e)).map((entry) => ({ entry, score: 1e6 }));
+  return first.length ? [...first, ...results.filter((r) => !ids.has(r.entry))] : results;
+}
+
 /** Komutun iç adı → arama sözcükleri (öneri listesi). resolve: editor.js resolveCommand */
 export function hintWords(resolve) {
   const m = new Map();
