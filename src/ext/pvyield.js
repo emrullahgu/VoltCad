@@ -24,7 +24,7 @@ import { elecResult } from './pvelec.js';
 import { pvlStore, computeLayout, layoutGap } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
 import { t, tOut, N_, parseNum } from '../i18n.js';
-import { pctOut, todayIso, nameOut, dateTimeOut, dateTimeUi } from '../i18nout.js';
+import { pctOut, todayIso, nameOut, dateTimeOut } from '../i18nout.js';
 import { alanDenetimi } from '../karar.js';
 
 const KEY = 'pvyield';
@@ -381,7 +381,7 @@ function openDlg(focus = null) {
     if (last) showResult();
     else if (s.lastSummary?.E_grid != null) { // başka oturumun kaydı: yalnız özeti saklanır
       const S = s.lastSummary, q = savedYieldState(s);
-      out.replaceChildren(h('div', { 'data-pvy': 'saved' }, t('Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0), at: dateTimeUi(S.at) || '—' })), ...(q ? [h('div', { class: 'bad', 'data-pvy': 'saved-state' }, q.text)] : []));
+      out.replaceChildren(h('div', { 'data-pvy': 'saved' }, t('Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0), at: S.at ? todayIso(new Date(S.at)) : '—' })), ...(q ? [h('div', { class: 'bad', 'data-pvy': 'saved-state' }, q.text)] : []));
     }
   };
 

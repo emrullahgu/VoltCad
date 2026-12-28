@@ -23,6 +23,7 @@ türlerinin (ölçü, MLEADER, VSOLID…) DXF eşlemesi tek yerde kalır.
   Kaydetme biçimleri ve `SAVEFORMAT` / `DWGCTRLS`: [kayit-akisi](kayit-akisi.md).
 - "Deneysel" uyarı kutusu hem başlangıç penceresinde hem rapor penceresinde **her seferinde** gösterilir.
 - Öz denetim farklar bulursa düğme "Farklara rağmen kaydet" olur; dosya hiç yeniden okunamazsa kayıt düğmesi gösterilmez.
+- DWG başka bir klasöre kaydedilirse göreli dış referans, resim ve PDF yolları o klasöre göre yazılır. Açık çizimin kendi yolları değişmez.
 - "Raporu kopyala" düğmesi düz metin raporu panoya alır.
 - Sistem değişkeni `DWGYAZICI` (kullanıcı kapsamı, varsayılan 0):
   `0` otomatik (çatal LibreDWG WASM varsa o, yoksa yerleşik JS R2000), `1` yalnız yerleşik JS, `2` yalnız çatal WASM.
@@ -160,6 +161,8 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   adları yanlışlıkla "eksik" raporlanmaz.
 - **Tanıtıcılar**: kaynak DXF'teki her varlık tanıtıcısı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
+- **Blok eklemeleri**: yeri, ölçekleri ve açısı da karşılaştırılır. Fark varsa denetim "geçti" demez.
+- Çizimde olup DWG'ye hiç yazılamayan nesneler (ör. AutoCAD'in yeni biçimli REGION'ı) adı ve sayısıyla "yazılmadı" satırı ve hata olarak listelenir; denetim geçmiş sayılmaz.
 - R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). MTEXT arka planı DXF aşamasında bırakıldığından sayısı yazıcının `opts.lost` alanıyla gelir. Not edilmeyen kayıp: taramanın sınıra bağı.
 - R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 

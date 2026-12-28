@@ -79,6 +79,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Pano**: her pano için bir "Dağıtım panosu". Plandaki tali / ana pano sembolü, `PANO` adı cetveldeki bir panoysa ayrıca sayılmaz; adet notta yazılır. Aynı adı taşıyan ikinci sembol sembol satırında görünür.
 - **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.
 - **Kaynak cihazları**: pano kaynağındaki trafo ile ağ modelindeki (AGMODELI) ek trafo, jeneratör, KGK, FV evirici ve depolama eviricisi tür ve güce göre sayılır ("Transformatör 1600 kVA", 2 adet). Gücü girilmemiş cihaz "?" ile yazılır.
+- **Kuplaj şalterleri** ağ modelinden adet olarak "Şalt" grubuna girer. Anma akımı modelde olmadığından kalem adında yazılır ve fiyatı siz verirsiniz. Ek kaynakların giriş şalterleri sayılmaz, not olarak söylenir.
   - Birim fiyat verilmez; öbür fiyatsız kalemler gibi listeden eşlenir. İşveren ya da dağıtım şirketi sağlıyorsa kalemi hariç tutun.
   - Plandaki trafo (`VC_TRAFO`) ve evirici (`VC_FV_EVIRICI`) sembolleri modeldeki adede kadar ayrıca sayılmaz; fazlası sembol satırında kalır. Elle eklenmiş "Trafo…" gibi bir kalem varsa çift sayım uyarısı yazılır.
   - Önceki sürümde trafo ya da evirici sembolünün satırına verdiğiniz fiyat, fire ve "Hariç tut" seçimi yeni kalemde geçerli kalır; yeni kalemde değiştirebilirsiniz.

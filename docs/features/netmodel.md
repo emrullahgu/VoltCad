@@ -129,6 +129,8 @@ Bir mod şu biçimdedir: `{id, name, kind: normal|emergency|coupling|parallel|ot
 - `NORMAL`: yedek kaynaklar açık.
 - `OUT-<kaynak>`: birden çok asıl kaynak ve en az bir kuplaj varsa, her asıl kaynak için o kaynak devre dışıdır.
 - `EM-<yedek>`: her yedek kaynak için acil mod. Asıl kaynaklar açık, yedek kaynak kapalı. Yedek kaynak tali panoya bağlıysa o panonun ana şalteri (`M:<pano>`) de açılır: tali panonun KGK'sı ya da jeneratörü üst panoyu geri beslemez. Kilitli ana şaltere dokunulmaz.
+- Yukarıdaki modların hiçbirinde kapanmayan kuplaj için (ör. aynı ana panonun iki tali panosu arasındaki kuplaj) iki mod: bir ucun beslemesi kesik, kuplaj kapalı. Kilitli kuplaj için mod önerilmez.
+- Silinen kaynağın ya da kuplajın şalteri modlardan da çıkarılır; aynı adı alan yeni kuplaj eski modda kendiliğinden kapanmaz.
 
 Kuplajlar **açgözlü** biçimde kapatılır: kaynaksız bir adayı kaynaklı adaya bağlayan ve paralel çalışma oluşturmayan kuplaj kapanır. Kilitli kuplajlara ve yönlü kuplajın ters yönüne dokunulmaz.
 

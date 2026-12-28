@@ -86,6 +86,8 @@ Hangi yöntemin geçerli olduğu sözleşmeye bağlıdır; program varsayılan o
 
 **Uyarılar.** Negatif bu dönem miktarı (önceki kümülatiften az ölçüm), negatif kümülatif, sözleşme miktarı aşımı (yüzdesiyle; iş artışı onayı gerekir), sözleşme miktarı 0 iken ölçüm, tarih sırası hatası, ifade hatası, sözleşmede olmayan kaleme bağlı satır, onaydan sonra değişen birim fiyat (önceki işin fiyat farkı bu döneme girer; tutarı yazılır). Kümülatif girilen kalemde satırlar varsa yok sayıldıkları da bildirilir.
 
+**Eksik girdi.** Fiyat farkı açıkken dönem endeksi, B katsayısı, KDV oranı ya da kesinti oranı girilmemişse ödenecek tutarın yanında "KESİN DEĞİL, eksik girdi var" yazar; hesaplanamayan fiyat farkı 0,00 değil "—" görünür. Pencere, PDF, Word, Excel ve CSV aynı notu taşır, onaylanan dönemde de kalır.
+
 **Seçimden / katmandan ölçümün birimi.** Ölçülen değer (uzunluk m, alan m², adet) poz birimine şöyle çevrilir: ölçüm birimi kalemin metraj birimiyse `q × k`; değilse ve birimler dönüşebiliyorsa `q × unitFactor(ölçüm birimi, poz birimi)` (ör. 100 m → 0,1 km); aksi hâlde `q × k` (`periods.js measureToPoz`).
 
 **Onaylı dönem.** "Onaylı" işaretlenince dönemin girdileri kilitlenir ve o anki hesap **anlık görüntü** olarak saklanır (`snap`: kalem başına önceki/kümülatif miktar ve tutar ile onay anındaki poz, tanım, birim, sözleşme miktarı ve birim fiyat; sözleşme bedeli ve para birimi; icmalin Kümülatif / Önceki / Bu dönem satırları, kesintiler, Pn, KDV %). Bundan sonra şablondaki KDV %, kesinti oranı, B, endeks terimleri değişse, keşif yeniden dondurulsa (yeni fiyat) ya da önceki taslak bir dönem düzenlense bile onaylı dönemin tutarları değişmez; sonraki dönemin "Önceki" miktar ve tutarları onaylı kümülatiften başlar:

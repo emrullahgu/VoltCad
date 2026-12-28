@@ -17,7 +17,6 @@ Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komu
 - `ALANIC` (`AN`) kapalı bir alanın içine tıklanınca alanını ve çevresini yazar; köşe köşe ölçmek için `AREA` kullanılır.
 - Çok adımlı komutlarda `U` (Geri al) komuttan çıkmadan son adımı geri alır.
 
-<!-- geliştirici -->
 ## Komut tablosu
 
 Durum: **tam** — istem sırası ve seçenekler karşılandı. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
@@ -104,7 +103,6 @@ Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesn
 
 Yalnız VoltCAD'de: `ALANIC` (`AN`) tıklanan iç noktayı çevreleyen kapalı bölgenin alanını verir, `ZE` tüm çizimi ekrana sığdırır.
 
-<!-- /geliştirici -->
 ## Hatırlanan değerler
 
 Hepsi komut satırına adı yazılarak ya da SETVAR ile okunur ve değiştirilir.

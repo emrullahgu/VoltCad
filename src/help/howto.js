@@ -71,6 +71,8 @@ export function orderHelp(q, guides, results, isCmd = () => false) {
   const doc = (x) => ({ doc: x }), guide = (x) => ({ guide: x }), own = results.filter((r) => r.level >= 3);
   const w = [...new Set(tokenize(q))], titled = (g) => { const s = new Set(tokenize(`${g.title} ${g.tags || ''}`)); return w.filter((k) => s.has(k)).length * 3 >= w.length * 2; };
   const near = guides.filter((g) => (own.length ? g.cmds.some(isCmd) : g.cmds.some(isCmd) || titled(g)));
+  // komutun sayfası yalnız AutoCAD istem tablosuysa (İngilizce istemler) kısa adımlar önce gelir
+  if (near.length && own.length && own.every((r) => /komut-esligi\.md$/.test(r.file))) return [...near.map(guide), ...own.map(doc), ...results.filter((r) => !own.includes(r)).map(doc), ...guides.filter((g) => !near.includes(g)).map(guide)];
   return [...own.map(doc), ...near.map(guide), ...results.filter((r) => !own.includes(r)).map(doc), ...guides.filter((g) => !near.includes(g)).map(guide)];
 }
 
