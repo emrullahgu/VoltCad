@@ -136,6 +136,23 @@ test('package.json: pencere simgesi app.asar içinde; dosya türü adları (Wind
   assert.equal(fa.vcad.mimeType, 'application/x-voltcad');
 });
 
+test('package.json: Linux simgeleri menünün bulduğu boylarda; AppImage FUSE 2 istemez, masaüstü girdisi korumalı alanı kapatmaz', () => {
+  const b = pkg.build, dir = new URL('../' + b.linux.icon + '/', import.meta.url), names = fs.readdirSync(dir);
+  // hicolor simge teması en çok 512x512 tanır (hicolor-icon-theme index.theme); 1024'lük tek simge uygulama menüsünde boş görünürdü
+  for (const n of [16, 24, 32, 48, 64, 128, 256, 512]) assert.ok(names.includes(`${n}x${n}.png`), n + ' px');
+  for (const f of names) {
+    const d = fs.readFileSync(new URL(f, dir)), w = d.readUInt32BE(16);
+    assert.equal(f, `${w}x${d.readUInt32BE(20)}.png`); assert.ok(w <= 512, f);
+  }
+  // eski araç takımı ("0.0.0" ya da boş) libfuse2 ister ve .desktop'a --no-sandbox yazar
+  assert.match(b.toolsets?.appimage || '', /^[1-9]/);
+  // boşluklu /opt/VoltCad 2026: kullanıcı ad alanı kapalı sistemde "failed to execvp: /opt/VoltCad" ile hiç açılmıyordu
+  assert.equal(b.linux.desktop.entry.Name, b.productName);
+  for (const s of ['dist:linux', 'dist:all']) assert.match(pkg.scripts[s], /--linux -c\.productName=[\w-]+ /, s);
+  for (const f of ['ci', 'release']) for (const m of fs.readFileSync(new URL(`../.github/workflows/${f}.yml`, import.meta.url), 'utf8').matchAll(/args: --linux(.*)/g)) assert.match(m[1], / -c\.productName=[\w-]+$/, f);
+  for (const t of ['linux', 'appImage', 'deb']) assert.ok(!(b[t]?.executableArgs || []).some((a) => /sandbox/.test(a)), t);
+});
+
 let yaml = null;
 try { yaml = require('js-yaml'); } catch { /* electron-builder ile gelir; yoksa atlanır */ }
 const wf = (n) => yaml.load(fs.readFileSync(new URL(`../.github/workflows/${n}`, import.meta.url), 'utf8'));

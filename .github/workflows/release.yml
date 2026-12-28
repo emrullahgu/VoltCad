@@ -50,7 +50,8 @@ jobs:
           # AppImage + deb (x64)
           - name: Linux
             os: ubuntu-latest
-            args: --linux
+            # kurulum klasörü boşluksuz: Chromium'un setuid korumalı alanı "/opt/VoltCad 2026" yolunu boşlukta böler
+            args: --linux -c.productName=VoltCad-2026
             files: |
               release/*.AppImage
               release/*.deb

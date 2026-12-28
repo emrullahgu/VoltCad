@@ -149,6 +149,17 @@ test('Linux kayıt penceresi: adındaki nokta uzantı sanılmaz ("Kat 1.5" → "
   assert.equal(await save('liste.csv'), 'liste.csv'); assert.equal(await save('m.ifc', { filters: [{ name: 'IFC', extensions: ['ifc'] }] }), 'm.ifc');
   M.fake.dialog.showMessageBox = async () => ({ response: 1 }); assert.equal(await save('Kat 1.5'), null, 'tamamlanan ad varsa üzerine yazma sorulur');
 });
+// gerçek programda görüldü (Ubuntu 24.04, GTK penceresi): var olan "Var Olan.dxf" seçilince hiç soru gelmeden eskisinin üzerine yazılıyordu
+test('Linux kayıt penceresi var olan dosyayı sormadan verir: üzerine yazma her adda sorulur, vazgeçilince dosya durur; Windows penceresi kendisi sorar', async () => {
+  const filters = [{ name: 'DXF', extensions: ['dxf'] }];
+  for (const [platform, sorulur] of [['linux', true], ['win32', false]]) {
+    const tmp = tmpDir(), f = path.join(tmp, 'Var Olan.dxf'), M = await boot(tmp, { platform }); fs.writeFileSync(f, 'eski');
+    let yanit = 1, soru = 0; M.fake.dialog.showSaveDialog = async () => ({ filePath: f }); M.fake.dialog.showMessageBox = async () => { soru++; return { response: yanit }; };
+    const save = () => M.H['save-file']({}, { data: 'yeni', filters });
+    if (sorulur) { assert.equal(await save(), null); assert.equal(fs.readFileSync(f, 'utf8'), 'eski'); yanit = 0; }
+    assert.equal(await save(), f); assert.equal(fs.readFileSync(f, 'utf8'), 'yeni'); assert.equal(soru, sorulur ? 2 : 0, platform);
+  }
+});
 
 // ---------------------------------------------------------------- işletim sistemi oturumu kapanıyor
 test('oturum kapanırken kurtarma deposu kapalıysa etkin çizim hemen .sv$ olarak yazılır; depo açıksa ikinci kopya yazılmaz', async () => {

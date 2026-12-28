@@ -99,6 +99,14 @@ function statNow(p) { try { return vclock.statOf(fs.statSync(p)); } catch { retu
 const watcher = require('./filewatch.cjs').createWatcher({ fsp: fs.promises, statOf: vclock.statOf, sameStat: vclock.sameStat, keyOf, emit: sendFileEvent });
 /** Kendi kaydımız dış değişiklik sayılmaz */
 const noteSelfWrite = (p) => watcher.wrote(p, statNow(p));
+/** Kaydetme penceresinin sormadığı durumda var olan dosya için onay; true: yazılabilir */
+async function overwriteOk(target) {
+  if (!fs.existsSync(target)) return true;
+  const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
+  return q.response === 0;
+}
+/** Linux (GTK) penceresi var olan adı sormadan verir, uzantıyı da kendisi ekleyebilir: her var olan hedef sorulur. Windows ve macOS penceresi kendisi sorar */
+const linuxOverwriteOk = async (target) => PLATFORM !== 'linux' || overwriteOk(target);
 /**
  * Kaydetme hedefi başkasının geçerli kilidindeyse: uyarı + "Farklı kaydet…" penceresi; vazgeçilirse null.
  * Dönüş {target, approved}: approved, kullanıcının "Yine de kaydet" dediği bayat kilittir. Bu yalnız bir ön denetimdir
@@ -121,7 +129,7 @@ async function checkoutGuard(target, filters) {
       if (r.response === 0) return { target, approved: info };
       if (r.response !== 1) return null;
       const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
-      if (s.canceled || !s.filePath) return null;
+      if (s.canceled || !s.filePath || !(await linuxOverwriteOk(s.filePath))) return null;
       target = s.filePath;
       continue;
     }
@@ -135,7 +143,7 @@ async function checkoutGuard(target, filters) {
     });
     if (r.response !== 0) return null;
     const s = await dialog.showSaveDialog(win, { title: t('Farklı kaydet'), defaultPath: target, filters: Array.isArray(filters) ? filters : undefined });
-    if (s.canceled || !s.filePath) return null;
+    if (s.canceled || !s.filePath || !(await linuxOverwriteOk(s.filePath))) return null;
     target = s.filePath;
   }
   return null;
@@ -508,17 +516,14 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
     const r = await dialog.showSaveDialog(win, { title: t('Kaydet'), defaultPath: def, filters: Array.isArray(filters) ? filters : undefined });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
-    // Linux penceresi uzantı eklemez: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
+    // Linux penceresi uzantı eklemeyebilir: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
     const known = SAVE_EXT.test(target) || (Array.isArray(filters) && filters.some((f) => f?.extensions?.some?.((x) => target.toLowerCase().endsWith('.' + String(x).toLowerCase())))); // "Kat 1.5": noktadan sonrası uzantı değildir
     const ext = known ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
     const other = retype === 'dxf' ? 'vcad' : retype === 'vcad' ? 'dxf' : null; // çizim kaydı: pencerede öbür biçimin adı da seçilebilir
     const twice = other && target.toLowerCase().endsWith(`.${other}.${retype}`); // Windows, tanımadığı uzantının ardına süzgeçtekini ekler: "ev.vcad" → "ev.vcad.dxf"
     if (twice) target = target.slice(0, -(retype.length + 1));
     else if (typeof ext === 'string' && /^[a-z0-9]{1,8}$/i.test(ext)) target += '.' + ext;
-    if ((twice || ext) && fs.existsSync(target)) {
-      const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
-      if (q.response !== 0) return null;
-    }
+    if ((twice || ext || PLATFORM === 'linux') && !(await overwriteOk(target))) return null;
     // içerik seçilen ada uymuyor: hiçbir şey yazılmaz; oluşturucu doğru içeriği üretip bu yola yeniden kaydeder (yol pencerede seçildi: güvenilir)
     if (other && path.extname(target).toLowerCase() === '.' + other) { trust(target); return { retype: target }; }
   }
