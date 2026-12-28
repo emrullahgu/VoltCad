@@ -328,6 +328,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     const parts = [sc.drop?.pct ?? null, ...(g.mainCable ? [g.mainCable.drop?.pct ?? null] : [])];
     const known = parts.reduce((a, x) => a + (x ?? 0), 0), partial = parts.some((x) => x == null);
     g.vdTotal = partial ? null : known;
+    g.vdDrawn = partial || pctDrawn == null ? null : known - sc.drop.pct + pctDrawn; // çizimdeki uzun boyla
     const totMax = c.vd.total <= 100 ? c.vd.total : null; // null da null kalır; %100 üstü sınır sayılmaz
     const okTot0 = partial && sinir(known, '≤', totMax) !== false ? null : sinir(known, '≤', totMax);
     const okTot = okTot0 && pctDrawn != null && known - sc.drop.pct + pctDrawn > totMax + EPS ? false : okTot0;

@@ -36,6 +36,7 @@ test('GESDC: çizimdeki uzun boy sınırı aşıyorsa "Uygun (uyarılarla)" denm
   assert.notEqual(uzun.ok, true); assert.equal(uzun.ok, false); assert.equal(elecWorst(uzun), 'error'); assert.match(elecVerdict(uzun), /UYGUN DEĞİL/);
   assert.ok(kod(uzun, 'PVE.STR.LEN').length > 0);
   for (const k of kod(uzun, 'PVE.STR.LEN')) { assert.doesNotMatch(k.message, /girilmiş/); assert.match(k.message, /ayarda 30 m, çizimdeki en uzun string hattı 400 m .*çizimdeki boyla değerlendirildi/); }
+  assert.ok(uzun.groups.every((g) => g.vdDrawn > g.vdTotal * 5) && kisa.groups.every((g) => g.vdDrawn == null), 'MPPT satırı da çizimdeki boyu yazar');
   assert.equal(kod(kisa, 'PVE.STR.LEN').length, 0); assert.notEqual(kisa.ok, false);
   assert.ok(kod(orta, 'PVE.STR.LEN').every((k) => k.severity === 'warning')); assert.equal(orta.ok, kisa.ok, 'sınır aşılmıyorsa yalnız uyarı');
   assert.equal(elek(400, { string: { L: 400 } }).ok, kisa.ok, 'doğru boy girilince kesit ona göre seçilir');

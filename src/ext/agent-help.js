@@ -21,7 +21,7 @@ const pageName = (file) => file.replace(/^docs\/features\//, '').replace(/\.md$/
 function pageView(h, onLeave) {
   const stack = [], body = h('div', { class: 'vc-page', tabindex: '0', style: 'max-height:60vh;overflow:auto;user-select:text' }), count = h('span', { class: 'muted', role: 'status' });
   const q = h('input', { type: 'search', placeholder: t('Sayfada ara…'), 'aria-label': t('Sayfada ara…'), style: 'flex:1', oninput: () => mark(0), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); mark(e.shiftKey ? -1 : 1); } } });
-  const btn = (label, onclick) => h('button', { class: 'btn small', type: 'button', onclick }, label);
+  const btn = (label, onclick) => h('button', { class: 'btn small', type: 'button', style: 'flex:none', onclick }, label);
   const box = h('div', { hidden: true }, h('div', { class: 'row', style: 'display:flex;gap:6px;align-items:center;margin-bottom:6px' }, btn(t('Geri'), () => back()), q, btn(t('Sonraki'), () => mark(1)), count),
     getLang() === 'tr' ? '' : h('p', { class: 'muted' }, t('Yardım sayfaları Türkçedir.')), body);
   let parts = [], hits = [], at = 0, seq = 0;

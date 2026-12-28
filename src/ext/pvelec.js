@@ -191,7 +191,7 @@ function resultNodes(r) {
   const st = r.ok == null ? 'unchecked' : elecWorst(r), out = [];
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${elecVerdict(r)}`));
   for (const g of r.groups) {
-    out.push(h('div', { style: 'font-size:12px' }, `MPPT ${g.mppt + 1}: ${g.np} × ${g.ns} · string ${g.strCable?.S ? cableLabel(g.strCable.S) : '—'}${g.fuse.provided ? ` · gPV ${fmt(g.fuse.In, 0)} A × ${g.fuse.poles}` : ''}${g.combinerUsed ? t(' · {boxes} kutu', { boxes: g.layout.boxes }) : ''}${g.mainCable?.S ? t(' · ana {S}', { S: cableLabel(g.mainCable.S) }) : ''} · ΔU ${pctUi(fmt(g.vdTotal, 2))}`));
+    out.push(h('div', { style: 'font-size:12px' }, `MPPT ${g.mppt + 1}: ${g.np} × ${g.ns} · string ${g.strCable?.S ? cableLabel(g.strCable.S) : '—'}${g.fuse.provided ? ` · gPV ${fmt(g.fuse.In, 0)} A × ${g.fuse.poles}` : ''}${g.combinerUsed ? t(' · {boxes} kutu', { boxes: g.layout.boxes }) : ''}${g.mainCable?.S ? t(' · ana {S}', { S: cableLabel(g.mainCable.S) }) : ''} · ΔU ${pctUi(fmt(g.vdTotal, 2))}${g.vdDrawn == null ? '' : t(' — çizimdeki {L} m ile %{pct}', { L: fmt(g.drawnL, 1), pct: fmt(g.vdDrawn, 2) })}`));
   }
   out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, t('Denetimler')));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
