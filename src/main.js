@@ -39,6 +39,7 @@ import { hasWork } from './tabs/emptydoc.js';
 import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { numLang, installNumberInput } from './ui/numinput.js';
+import { raiseToast, watchToast } from './ui/toasttop.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad } from './vcadfile.js';
 import { fileHead, failAdvice, unsupportedAdvice } from './help/openerror.js';
@@ -114,7 +115,8 @@ function h(tag, attrs = {}, ...kids) {
 }
 const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.', { msg: err.message }), true));
 installStaleGuard(h);
-installNumberInput(document, desktop);
+installNumberInput(document, desktop, (m) => toast(m));
+watchToast($('#toast'));
 
 // ---------- İkonlar (sabit SVG) ----------
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -893,7 +895,7 @@ window.addEventListener('beforeunload', (e) => { if (anyDirty() && !desktop) { e
 let toastTimer = 0;
 function toast(msg, err = false) {
   const t = $('#toast');
-  t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on');
+  t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on'); raiseToast(t);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), Math.max(err ? 6000 : 3500, Math.min(12000, String(msg).length * 60))); // uzun ileti (kayıt yolu + kayıplar) okunabilsin
 }
 

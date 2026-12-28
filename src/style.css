@@ -80,6 +80,7 @@ button { font: inherit; color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* üstte: altta son komut satırları (.cmd-recent) ve pafta sekmeleri var */
 .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--overlay); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; white-space: pre-wrap; }
+.toast[popover] { position: fixed; right: auto; bottom: auto; margin: 0; color: var(--fg); background: var(--bg2); overflow: visible; }
 .toast.on { opacity: 1; }
 .toast.err { border-color: var(--danger); color: var(--toast-error); }
 .rec-notice { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100% - 32px)); padding: 8px 14px; background: var(--overlay); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; }
