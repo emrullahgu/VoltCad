@@ -27,7 +27,7 @@ import { registerPack } from '../rules.js';
 import { pvStore } from './pvstrings.js';
 import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
-import { pvlStore, computeLayout, layoutGap, layoutKey } from './pvlayout.js';
+import { pvlStore, computeLayout, layoutGap, layoutKey, drawnModules } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
 import { t, tOut, N_, parseNum } from '../i18n.js';
 import { pctOut, todayIso, nameOut, dateTimeOut } from '../i18nout.js';
@@ -82,6 +82,13 @@ const layouts = () => { try { return pvlStore().layouts || []; } catch { return 
 const weatherSets = () => { try { return pvwStore().sets || []; } catch { return []; } };
 /** Tasarıma bağlı yerleşimler */
 const linkedLayouts = (design) => layouts().filter((x) => design && x.strings?.source === 'design' && x.strings.designId === design.id);
+/** Bu arazili yerleşimin tasarımından öteki yerleşimlerde çizilmiş string adları: kalan stringler yönelim farkını belirler, yerleşim anahtarında yazmaz */
+function takenIz(L) {
+  const other = L.strings?.source === 'design' ? linkedLayouts({ id: L.strings.designId }).filter((x) => x.id !== L.id) : [];
+  if (!other.length) return null;
+  const drawn = drawnModules(), names = other.flatMap((x) => [...(drawn.get(x.id)?.str.keys() || [])]);
+  return names.length ? hashStr([...new Set(names)].sort().join(';')) : null;
+}
 /** Ayarın kullandığı yerleşim. Otomatik: tasarıma bağlı yerleşim; başka tasarımın yerleşimi bu tasarımınmış gibi alınmaz */
 const pickLayout = (s, design) => (s.layoutId ? layouts().find((x) => x.id === s.layoutId) : linkedLayouts(design)[0] || layouts().find((x) => !(design && x.strings?.source === 'design' && x.strings.designId !== design.id))) || null;
 const usesLayout = (s) => s.planeFrom === 'layout' || !!(s.losses.shadingOn && s.losses.shadingFromLayout);
@@ -160,8 +167,8 @@ export function buildInputs(s = yieldStore()) {
   }
   if (Ls.shadingOn && !Ls.shadingFromLayout && onLand(s, design)) unknown.push(t('sıra gölgesi (arazili yerleşimde elle adım kullanılamaz)'));
   if (land) { // gölge ve yönelim masa masa; layoutKey: yüzey, sınırlar, yerleşim ya da string düzeni değişince iz de değişir
-    const own = s.planeFrom === 'layout', shading = !!(Ls.shadingOn && Ls.shadingFromLayout), bypass = shading && Ls.shading.mode === 'bypass';
-    losses.terrain = { key: layoutKey(land), shading, mode: bypass ? 'bypass' : 'linear', nBlocks: bypass ? Math.max(1, Math.round(numv(Ls.shading.nBlocks) ?? 1)) : 1, own };
+    const own = s.planeFrom === 'layout', taken = takenIz(land), shading = !!(Ls.shadingOn && Ls.shadingFromLayout), bypass = shading && Ls.shading.mode === 'bypass';
+    losses.terrain = { key: layoutKey(land), shading, mode: bypass ? 'bypass' : 'linear', nBlocks: bypass ? Math.max(1, Math.round(numv(Ls.shading.nBlocks) ?? 1)) : 1, own, ...(taken ? { taken } : {}) };
     if (!own) unknown.push(t('masaların arazideki gerçek düzlemi (Düzlem: GES yerleşiminden)'));
     if (linkedLayouts(design).length > 1) notes.push(tOut('Gölge ve yönelim yalnız {name} yerleşiminden alındı', { name: land.name }));
   } else if (linkedLayouts(design).some((x) => x.terrain)) warnings.push(tOut('Bu tasarımın yerleşimi arazi yüzeyindedir; verim onun eğimini ve gölgesini kullanmıyor'));
@@ -251,6 +258,8 @@ function* terrainYield(I, Sh) {
   const res = runYield(I.w, I.system, I.cfg, { horizon: I.horizon, sun, terrain: optics });
   yield {};
   const flat = F && runYield(I.w, I.system, flatCfg, { horizon: I.horizon, sun, hourly: false });
+  // çizilmiş yerleşimde aynı farkı gapText yazar; birden çok yerleşimde tek yerleşimin alındığı nottadır
+  if (!res.sizes.simple && res.sizes.nMod !== lay.modules.length && !I.info.gap && linkedLayouts({ id: I.info.designId }).length < 2) res.warnings.push(tOut('STRING tasarımı {need} modül, arazili yerleşim {have} modüldür: yıllık verim tasarımın modül sayısıyla, gölge ve yönelim yerleşimin bütün masalarıyla hesaplanır; tasarımı ya da yerleşimi düzeltin', { need: res.sizes.nMod, have: lay.modules.length }));
   Object.assign(res.terrain, { flat: flat && { Yf: flat.annual.Yf, PR: flat.annual.PR, modules: F.totals.modules, pitch: F.pitch.pitch }, pitch: { min: lay.pitch.min, max: lay.pitch.max } });
   return res;
 }

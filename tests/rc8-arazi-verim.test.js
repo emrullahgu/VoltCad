@@ -303,3 +303,20 @@ test('basit tanım, ikinci bağlı yerleşim ve kullanılamayan yerleşim', asyn
   K.L.prm.mount = 'inplane'; assert.throws(() => PY.runProjectYield(s), /GES yerleşimi hesaplanamadı/); // düz hesaba düşülmez
   K.ed.run('GESVERIM'); K.$('[data-act="run"]').click(); await bekle(80); assert.match(K.$('[data-pvy="result"]').textContent, /GES yerleşimi hesaplanamadı/); assert.ok(!K.$('[data-pvy="summary"]'));
 });
+
+test('aynı tasarımın öteki yerleşimi çizilip stringleri alınca kayıtlı verim BAYAT', () => {
+  const K = saha(dalga, { prm: { nCols: 4 } }), s = K.s, L2 = structuredClone(K.L); PY.runProjectYield(s); assert.equal(s.lastSummary.complete, true);
+  const { fp } = s.lastSummary; L2.id = 'fy-ikinci'; L2.name = 'Saha 2'; Y.pvlStore().layouts.push(L2); assert.equal(PY.yieldStale(fp, s), false); // yalnız kayıt: string alınmadı
+  assert.equal(Y.placeLayout(K.doc, L2).ok, true); assert.equal(PY.yieldStale(fp, s), true); assert.match(elekRapor(), /BAYAT: arazi/);
+  const r = PY.runProjectYield(s).res; assert.match(r.missing.join(), /string düzeni yok/); assert.equal(PY.yieldStale(s.lastSummary.fp, s), false);
+  K.doc.undo(); assert.equal(PY.yieldStale(fp, s), false);
+});
+
+test('tasarım ile arazili yerleşimin modül sayısı farklıysa verim uyarır', () => {
+  const uyari = /STRING tasarımı (\d+) modül, arazili yerleşim (\d+) modüldür/;
+  for (const np of [2, 40]) { // tasarım yerleşimden küçük; tasarım sahaya sığmıyor
+    const K = saha(dalga, { prm: { nCols: 4 }, np }), R = PY.runProjectYield(K.s), n = Y.computeLayout(K.L).layout.modules.length, m = R.res.warnings.join('\n').match(uyari);
+    assert.ok(m, R.res.warnings.join()); assert.deepEqual([+m[1], +m[2]], [R.res.sizes.nMod, n]); assert.match(verimRapor(R), uyari);
+    K.s.source = 'simple'; assert.doesNotMatch(PY.runProjectYield(K.s).res.warnings.join(), uyari); // basit tanımda modül sayısı yok
+  }
+});
