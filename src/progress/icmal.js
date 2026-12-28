@@ -143,7 +143,7 @@ export function computeIcmal(tpl, q) {
       for (const k of Object.keys(acc)) acc[k] = cum[k];
       const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum'), ...(d.how ? { how: String(d.how), rate: num(d.rate), base: DED_BASES[d.base] ? d.base : 'work' } : {}) }));
       const Z = p.snap, full = Z.v >= 2, escHow = String(S.escHow || 'none'), escTerms = Array.isArray(S.escTerms) ? S.escTerms : [];
-      const gapList = Array.isArray(S.gaps) ? S.gaps.map(String) : [];
+      const gapList = full && Array.isArray(Z.gaps) ? Z.gaps.map(unpackMessage) : Array.isArray(S.gaps) ? S.gaps.map(String) : []; // dilden bağımsız kayıt yoksa onay dilindeki metin
       // onay anındaki uyarılar kayıttadır; bunları saklamayan eski onayda kayıtlı girdilerden bulunabilenler ve eksik bilgi yazılır
       const said = full ? (Array.isArray(Z.warn) ? Z.warn.map(unpackMessage) : []) : [];
       if (!full) {

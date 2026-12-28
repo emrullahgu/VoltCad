@@ -61,6 +61,9 @@ export function progressSheets(st, res, o = {}) {
   // onaylı dönemin kitabı onay anındaki sözleşmeyle yazılır: kalemler, miktarlar, birim fiyatlar, bedel, ad ve tarih
   const Z = upTo >= 0 ? res.q[upTo] : null, C = Z ? Z.contract : { ...st.contract, total: contractTotal(st.contract) }, cur = C.currency;
   const items = Z?.frozen ? printedRows(st.contract, Z).map(({ id, x }) => ({ ...x.it, id })) : st.contract.items;
+  // onaylı sözleşmede olmayan ama önceki açık dönemde ölçülen kalem: yalnız dönem sayfalarında (o dönemin toplamı tutsun)
+  const inC = new Set(items.map((it) => it.id));
+  const perItems = !Z?.frozen ? items : [...items, ...st.contract.items.filter((it) => !inC.has(it.id) && res.q.slice(0, upTo).some((P) => { const x = P.items.get(it.id); return x && (x.cum || x.prev); }))];
   const sheets = [];
   const hdr = (t) => [title(t)];
 
@@ -89,7 +92,7 @@ export function progressSheets(st, res, o = {}) {
       [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Sözleşme miktarı'), tOut('Birim fiyat ({cur})', { cur }), tOut('Önceki kümülatif miktar'), tOut('Bu dönem miktar'), tOut('Kümülatif miktar'),
         tOut('Önceki tutar ({cur})', { cur }), tOut('Kümülatif tutar ({cur})', { cur }), tOut('Bu dönem tutar ({cur})', { cur }), tOut('Gerçekleşme %')].map(head)];
     const r0 = rows.length;
-    items.forEach((it, k) => {
+    perItems.forEach((it, k) => {
       const r = r0 + k, x = P.items.get(it.id) || bare(it), xp = n > 0 ? res.q[n - 1].items.get(it.id) : null;
       const G = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 8)}`, x.prev, xp?.cum ?? 0, ST.qty, 1e-9) : qty(x.prev);
       const v = x.it, noPrice = v.price == null; // onaylı dönemde onay anındaki miktar / birim fiyat (bilinmiyorsa —)
@@ -100,7 +103,7 @@ export function progressSheets(st, res, o = {}) {
         v.qty > 0 ? F(`${A1(r, 8)}/${A1(r, 4)}`, x.cum / v.qty, ST.pct) : '']);
     });
     const rt = rows.length, last = rt - 1;
-    const sum = (c, v) => (items.length ? F(`SUM(${A1(r0, c)}:${A1(last, c)})`, v, ST.totalMoney) : { v: 0, s: ST.totalMoney });
+    const sum = (c, v) => (perItems.length ? F(`SUM(${A1(r0, c)}:${A1(last, c)})`, v, ST.totalMoney) : { v: 0, s: ST.totalMoney });
     rows.push(['', '', bold(tOut('Toplam')), '', '', '', '', '', '', sum(9, P.work.prev), sum(10, P.work.cum), sum(11, P.work.now), '']);
     if (P.warnings.length) { rows.push([]); rows.push([bold(tOut('Uyarılar'))]); for (const w of P.warnings) rows.push(['', note(toOut(w))]); }
     sheets.push({ name, rows, widths: [6, 14, 44, 8, 12, 12, 13, 12, 12, 15, 15, 15, 11], freeze: r0, landscape: true });

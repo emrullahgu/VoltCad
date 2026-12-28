@@ -66,7 +66,7 @@ export function setLocked(st, p, on, diff = st.lastDiff) {
   withMessageTrace((pack) => {
     const r = computeAll(st), n = st.periods.indexOf(p), P = r.q[n], I = r.icmal[n];
     const list = (a) => [...new Set(a)].map((w) => pack(w));
-    if (P) p.snap = snapshotOf(P, I, { meta: st.meta, qwarn: list(P.warnings), warn: list(I.warnings.slice(P.warnings.length)), diff: diff?.d ? diff : null });
+    if (P) p.snap = snapshotOf(P, I, { meta: st.meta, qwarn: list(P.warnings), gaps: list(I.gaps), warn: list(I.warnings.slice(P.warnings.length)), diff: diff?.d ? diff : null });
   });
   p.locked = true;
 }

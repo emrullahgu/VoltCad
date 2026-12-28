@@ -15,6 +15,8 @@ import { measureToPoz } from '../src/progress/periods.js';
 import { DocxDoc } from '../src/docx.js';
 import { unitFactor, parsePriceList } from '../src/prices.js';
 import { defaultState, costQuantities, computeCost } from '../src/boqcost.js';
+import { setLang, setOutLang, addCatalog } from '../src/i18n.js';
+import { readdirSync, readFileSync } from 'node:fs';
 import '../src/ext/progress.js';
 
 const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `beklenen ${b}, bulunan ${a}`);
@@ -247,4 +249,59 @@ test('onaylı kitabın sözleşme sayfası onay anındaki sözleşmedir; sonrada
   assert.equal(val(C.rows.at(-1)[6]), 120); assert.match(flat(C), /Eski ad/);
   st.periods.push({ no: 2, date: '2026-02-28', cum: { [id]: 6 } }); normalizeProgress(st);
   const S2 = progressSheets(st, computeAll(st), { upTo: 1 }); denet(S2); assert.match(flat(sheet(S2, /^Sözleşme/)), /CCC/);
+});
+
+// ---------------------------------------------------------------- denetim: işlem sırası, eski dosya, dil
+test('eski dosya: 1:1 dondurulmuş kg ↔ ton sözleşmede Metrajdan sözleşme ölçeğinde kalır', async () => {
+  const o = ortam('kg', 2500, 30, 'ton'); await kesif(); registry.actions.progressperiod();
+  const st = o.st(), it = st.contract.items[0]; Object.assign(it, { factor: 1, qty: 2500, unit: 'ton' }); // rc.7 kaydı: birim uyumsuz, 1:1 alındı ve uyarıldı
+  await metrajdan(o); near(st.periods[0].cum[it.id], 2500); near(computeAll(st).icmal[0].now.work, computeAll(st).total); // 2500 × 30 = 75.000, %100
+  o.cs.extra[0] = { ...o.cs.extra[0], unit: 't', qty: 2.5 }; await metrajdan(o); near(st.periods[0].cum[it.id], 2500); // 2,5 t = 2500 kg
+});
+
+test('eski dosyanın "…|ton" satır eşlemesi ve sözleşme anahtarı geçerli kalır', () => {
+  const x = (unit, qty) => ({ cat: 'Ek kalemler', item: 'Demir', unit, qty });
+  const st = defaultState(); st.lists = [FIYAT('ton', 20000)];
+  st.map = { 'Ek kalemler|Demir|ton': { poz: 'T.1' }, 'Ek kalemler|Demir|cm': { poz: 'T.1' } };
+  const say = (extra) => computeCost(costQuantities([], null, null, { extra }).rows, st).lines;
+  const L = say([x('adet', 3), x('ton', 1.5)]); assert.equal(L[1].key, 'Ek kalemler|Demir|ton'); near(L[1].amount, 30000); // 1,5 × 20.000
+  assert.equal(say([x('adet', 3), x('cm', 5)])[1].key, 'Ek kalemler|Demir|cm');
+  // rc.7'de ayrı satır olan ton, eşlenmemiş kg satırına katılınca fiyatsız kalmaz: (500 + 1500) kg = 2 t × 20.000
+  const B = say([x('kg', 500), x('ton', 1.5)]); assert.equal(B.length, 1); near(B[0].amount, 40000);
+});
+
+test('onaylı dönemden sonra eklenen kalem önceki açık dönemde ölçülürse onaylı toplam değişmez, iş sonraki dönemde ödenir', async () => {
+  const st = bin(null, {}), a = st.contract.items[0], x = manualItem({ poz: 'X', desc: 'yeni', unit: 'm', qty: 100, price: 7 });
+  st.periods[0].cum[a.id] = 10; st.periods.push({ no: 2, date: '2026-02-28', cum: { [a.id]: 20 } }); normalizeProgress(st);
+  setLocked(st, st.periods[1], true);
+  st.contract.items.push(x); st.periods[0].cum[x.id] = 5; st.periods.push({ no: 3, date: '2026-03-31', cum: { [a.id]: 20, [x.id]: 5 } }); normalizeProgress(st);
+  const r = computeAll(st);
+  assert.deepEqual(r.q[1].work, { cum: 200, prev: 100, now: 100 }); near(r.icmal[1].cum.work, 200); assert.match(r.icmal[1].warnings.join(), /onaydan sonra değişti/);
+  near(r.icmal[2].prev.work, 200); near(r.icmal[2].now.work, 35); near(r.q[2].work.cum, 235); // 5 × 7
+  for (const [b, m] of Object.entries(await belgeler(st, 1))) if (b !== 'xlsx') assert.doesNotMatch(m, /yeni/, b); // kitapta yalnız 1. dönemin (açık) sayfasında ölçüldüğü için yazar
+  assert.doesNotMatch(flat(sheet(progressSheets(st, r, { upTo: 1 }), /^Sözleşme/)), /yeni/);
+  denet(progressSheets(st, r, { upTo: 2 }));
+});
+
+test('başka dilde onaylanan dönemin uyarı ve eksik girdileri arayüz diliyle yazılır', async () => {
+  const st = bin({ on: true, B: null, terms: [] }, { esc: { pn: 1.1 } });
+  dilYukle('en');
+  try { setLang('en', { persist: false }); setLocked(st, st.periods[0], true); assert.doesNotMatch(computeAll(st).icmal[0].gaps.join(), /girilmemiş/); } finally { setLang('tr', { persist: false }); }
+  const I = computeAll(st).icmal[0]; assert.match(I.gaps.join(), /B katsayısı girilmemiş/); assert.match(I.warnings.join(), /B katsayısı girilmemiş/);
+});
+
+const dilYukle = (c) => { const d = new URL(`../src/locales/${c}/`, import.meta.url); for (const f of readdirSync(d)) if (f.endsWith('.json') && !f.startsWith('_')) addCatalog(c, JSON.parse(readFileSync(new URL(f, d), 'utf8'))); };
+
+test('İngilizce ve Arapça belge: yeni satırlar çevrilir, tutarlar aynıdır', async () => {
+  const st = bin({ on: true, B: 1, terms: [{ key: 'E', label: 'Idx', weight: 0.8, base: 100 }] }, { esc: { idx: { E: 100 } } });
+  st.periods[0].lines.push({ id: 'a', itemId: st.contract.items[0].id, desc: 'x', expr: '2 x 10', value: 20, src: 'manual' }); normalizeProgress(st);
+  setLocked(st, st.periods[0], true);
+  for (const [c, on, uy] of [['en', /Approval date/, /not counted: a cumulative/], ['ar', /تاريخ الاعتماد/, /لم يُحتسب/]]) {
+    dilYukle(c); setLang(c, { persist: false }); setOutLang(c);
+    try {
+      const B = await belgeler(st, 0);
+      for (const [b, m] of Object.entries(B)) { assert.match(m, on, `${c} ${b}`); assert.doesNotMatch(m, /Onay tarihi|KESİN DEĞİL|ağırlıkları toplamı|yok sayıldı/, `${c} ${b}`); }
+      assert.match(B.xlsx, uy); near(computeAll(st).icmal[0].now.pay, 960);
+    } finally { setLang('tr', { persist: false }); setOutLang('tr'); }
+  }
 });

@@ -175,11 +175,11 @@ export function computeQuantities(contract, periods) {
       let prev = livePrev, amtPrev = liveAmtPrev, cum, amtCum, src;
       const s = S?.items?.[it.id];
       if (S) {
-        // onaylı dönem: miktar ve tutarlar onay anındaki değerler (sonradan eklenen kalem: önceki değer taşınır)
+        // onaylı dönem: miktar ve tutarlar onay anındaki değerler (sonradan eklenen kalem: onaylı kümülatifte yoktur)
         if (s) {
           prev = num(s.prev, livePrev); amtPrev = num(s.amtPrev, liveAmtPrev); cum = num(s.cum, prev); amtCum = num(s.amtCum, itemAmount(it, cum));
           if (Math.abs(prev - livePrev) > 1e-6 || Math.abs(amtPrev - liveAmtPrev) > 0.005) drift = true;
-        } else { cum = prev; amtCum = amtPrev; }
+        } else { if (livePrev || liveAmtPrev) drift = true; prev = amtPrev = cum = amtCum = 0; } // onaylı belgede olmayan kalem onun toplamına girmez
         src = 'snap';
       } else {
         const hasCum = Object.prototype.hasOwnProperty.call(p.cum, it.id);

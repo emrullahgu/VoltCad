@@ -221,18 +221,19 @@ export function manualItem({ poz = '', desc = '', unit = 'adet', qty = 0, price 
 
 const conv = (a, b) => { const u = unitFactor(a, b); return u.ok && !u.warn ? u.factor : null; };
 /**
- * Kalemin güncel metrajı poz biriminde. Satırın KENDİ birimi çevrilir (dondurmadan sonra m yerine km girilmiş olabilir); poz birimine
- * çevrilemiyorsa dondurmada kabul edilen metraj birimi ↔ poz birimi çarpanı kullanılır (ör. m ↔ takım 1:1).
+ * Kalemin güncel metrajı poz biriminde. Satırın KENDİ birimi (dondurmadan sonra m yerine km girilmiş olabilir) kalemin metraj birimine,
+ * oradan sözleşmenin çarpanıyla poz birimine çevrilir: miktar sözleşme miktarıyla aynı ölçekte kalır (m ↔ takım 1:1; rc.7'nin 1:1 dondurduğu
+ * kg ↔ ton da). Metraj birimine çevrilemiyorsa doğrudan poz birimine çevrilir.
  * Aynı ad birden çok birimle sayılıyorsa (anahtar "…|birim") birimi uyan satır alınır; başka kalemin satırı alınmaz.
  * @returns {{qty: number|null, row: object|null}} qty null: satır yok (row null) ya da birimi çevrilemiyor
  */
 export function takeoffToPoz(it, rows, items = []) {
   const own = new Set(items.filter((x) => x !== it).map((x) => x.key));
-  const tail = (a, b, u) => a.startsWith(`${b}|`) && ['m', unitKey(u)].includes(a.slice(b.length + 1));
+  const tail = (a, b, u) => a.startsWith(`${b}|`) && ['m', unitKey(u)].includes(unitKey(a.slice(b.length + 1)));
   const list = (rows || []).filter((r) => r.key === it.key || (!own.has(r.key) && (tail(r.key, it.key, r.unit) || tail(it.key, r.key, it.qtyUnit))));
   list.sort((a, b) => (b.key === it.key) - (a.key === it.key));
   for (const r of list) {
-    const g = conv(r.unit, it.qtyUnit), f = conv(r.unit, it.unit) ?? (g == null ? null : g * (it.factor > 0 ? it.factor : 1));
+    const g = conv(r.unit, it.qtyUnit), f = g == null ? conv(r.unit, it.unit) : g * (it.factor > 0 ? it.factor : 1);
     if (f != null) return { qty: r.qty * f, row: r };
   }
   return { qty: null, row: list[0] || null };
