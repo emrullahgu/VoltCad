@@ -127,11 +127,12 @@ export function earthingResolver(project, net = null) {
  */
 export function altSourceMap(list, net = null) {
   const out = new Map(), low = (s) => String(s ?? '').trim().replace(/^[PN]:/, '').toLocaleLowerCase('tr-TR');
+  const L = list.map((p) => [p, low(p?.name), p?.parent ? low(p.parent) : null]); // adlar bir kez katlanır: katlama her pano çiftinde yinelenirse 70 panoda hesabın yarısından uzun sürer
   for (const s of Array.isArray(net?.sources) ? net.sources : []) {
     if (!s?.bus || s.kind === 'pv') continue;
     const q = [low(s.bus)], seen = new Set(q), go = (k) => { if (k && !seen.has(k)) { seen.add(k); q.push(k); } };
     for (let i = 0; i < q.length; i++) {
-      for (const p of list) { if (low(p?.name) === q[i]) out.set(p.name, [...(out.get(p.name) || []), { id: String(s.id), name: s.name || String(s.id) }]); if (p?.parent && low(p.parent) === q[i]) go(low(p.name)); }
+      for (const [p, name, parent] of L) { if (name === q[i]) out.set(p.name, [...(out.get(p.name) || []), { id: String(s.id), name: s.name || String(s.id) }]); if (parent !== null && parent === q[i]) go(name); }
       for (const c of Array.isArray(net?.couplings) ? net.couplings : []) { if (low(c?.a) === q[i]) go(low(c.b)); else if (low(c?.b) === q[i] && c.dir !== 'a2b') go(low(c.a)); }
     }
   }

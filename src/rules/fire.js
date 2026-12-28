@@ -19,6 +19,8 @@ import { findingId, registerPack, getPack } from '../rules.js';
 import { voltageDrop, K } from '../calc.js';
 import { ALPHA20 } from '../losses.js';
 import { dropSegment } from '../net/busway.js';
+import { classify } from '../demand.js';
+import { foldDesc } from '../loadwords.js';
 import { t, numLocale, localeNum } from '../i18n.js';
 
 export const FIRE_KEY = 'fire';
@@ -32,7 +34,7 @@ export const FIRE_CODES = {
 
 /** Güvenlik servisi kategorileri ve açıklamada aranan anahtar kelimeler (Türkçe karakterler katlanmış) */
 export const SAFETY_CATS = {
-  'acil-aydinlatma': { label: t('Acil / güvenlik aydınlatması'), kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'exit', 'yonlendirme ayd', 'emergency light'] },
+  'acil-aydinlatma': { label: t('Acil / güvenlik aydınlatması'), kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'exit', 'yonlendirme ayd', 'panik onleyici', 'antipanik', 'anti panik', 'anti-panik', 'emergency light', 'safety lighting', 'escape light', 'escape route', 'antipanic', 'anti-panic', 'anti panic'] },
   'yangin-pompasi': { label: t('Yangın pompası / sprinkler'), kw: ['yangin pomp', 'sprink', 'jokey', 'fire pump'] },
   'duman-kontrol': { label: t('Duman tahliye / basınçlandırma'), kw: ['duman', 'basinclandirma', 'smoke'] },
   'yangin-alarm': { label: t('Yangın algılama / alarm'), kw: ['yangin alarm', 'yangin ihbar', 'yangin algil', 'fire alarm'] },
@@ -40,6 +42,14 @@ export const SAFETY_CATS = {
   diger: { label: t('Diğer güvenlik servisi'), kw: [] },
 };
 export const SAFETY_IDS = Object.keys(SAFETY_CATS);
+/** Öbür arayüz dillerinin sözcükleri: foldDesc'ten geçmiş (küçük harfli, aksansız) metinde aranır */
+const SAFETY_RX = {
+  'acil-aydinlatma': /(?:not|sicherheits)-?beleucht|notlicht|fluchtweg|rettungsweg|antipani|anti-pani|alumbrado de (?:emergencia|evacuacion)|ilumina(?:cion|cao) de (?:emergencia|seguranca)|eclairage (?:de )?(?:secours|securite)|illuminazione (?:di )?(?:emergenza|sicurezza)|via di esodo|rota de fuga|oswietlenie (?:awaryjn|ewakuacyjn)|аварииное осв|эвакуационн|(?:انارة|اضاءة) الطوار[يىئ]|应急照明|疏散照明|疏散指示|应急 ?[/、和] ?安全照明|非常用?照明|非常用? ?[/・] ?(?:防災|安全)照明|防災照明|誘導灯|비상 ?조명|비상 ?[/·] ?안전 ?조명|유도등|مكافحة الذعر|パニック防止|패닉 ?방지|antypanicz|защит[а-я]* от паники|防恐慌/u,
+  'yangin-pompasi': /(?:feuerlosch|loschwasser)-?pumpe|bombas? (?:contra|de) incendio|rociadores(?!.*(?:riego|jardin|cesped))(?<!(?:riego|jardin|cesped).*)|pompe (?:a |d')?incendie|(?:pompa|pressurizzazione) (?:\p{L}+ )?antincendio|pompa pozarowa|tryskacz|пожарн[а-я]* насос|спринклер|مضخة ال?حريق|مرشات(?! ?(?:ال)?(?:حدي|حدا|ري|زراع))|消防泵|消防水泵|(?<!冷却.*)喷淋(?!塔|冷却|.*冷却)|消火ポンプ|スプリンクラー|소방 ?펌프|스프링클러/u,
+  'duman-kontrol': /rauchabzug|entrauchung|druckbeluftung(?!.*(?:klar|wasser|becken))(?<!(?:klar|wasser|becken).*)|extraccion de humos?|desenfumage|evacuazione (?:dei )?fum[oi]|pressurizzazione(?!.*(?:acqua|idric|autoclave))(?<!(?:acqua|idric|autoclave).*)|oddymiani|extracao de fumaca|дымоудален|سحب الدخان|排烟|排煙|제연/u,
+  'yangin-alarm': /fire detection|brandmelde|brandmeldung|(?:deteccion|alarma) (?:de |contra )?incendio|(?:detection|alarme) incendie|(?:rivelazione|allarme) incendi|sygnalizacja pozarowa|(?:deteccao|alarme) de incendio|пожарная сигнализ|انذار ال?حريق|火灾(?:探测|报警|自动报警)|火災(?:感知|報知|警報)|화재 ?(?:감지|경보)/u,
+  'itfaiye-asansoru': /(?:feuerwehr|not)-?aufzug|ascensor de bomberos|ascenseur (?:de )?pompiers|ascensore antincendio|dzwig dla strazy|elevador de bombeiros|лифт для пожарных|مصعد رجال ال?اطفاء|消防电梯|应急电梯|非常用エレベーター|비상용 승강기|소방관용/u,
+};
 /** Açıkça güvenlik servisi değil (anahtar kelime eşleşse bile denetlenmez) */
 export const SAFETY_NONE = ['yok', 'none', '-'];
 
@@ -111,7 +121,27 @@ export function safetyCategory(obj, rule = defaultFireRule(), text = null) {
   const hay = fold(text ?? `${obj?.desc ?? ''} ${obj?.name ?? ''}`);
   if (!hay.trim()) return null;
   for (const id of SAFETY_IDS) if (SAFETY_CATS[id].kw.some((k) => hay.includes(k))) return { id, auto: true };
+  const w = foldDesc(text ?? `${obj?.desc ?? ''} ${obj?.name ?? ''}`).replace(/’/g, "'");
+  for (const id of SAFETY_IDS) if (SAFETY_RX[id]?.test(w)) return { id, auto: true };
   return null;
+}
+
+/**
+ * Pano beslemesinin güvenlik kategorisi: panonun kendi işareti / adı; yoksa panodan yalnız güvenlik servisi besleniyorsa (tali panolar dahil) onların
+ * kategorisi — besleme yanınca hepsi durur. Karışık yüklü pano ve kök pano algılanmaz. @returns {{id, auto: boolean}|null}
+ */
+export function panelSafety(pn, rule = defaultFireRule(), list = [], seen = new Set()) {
+  const own = safetyCategory({ safety: pn.safety }, rule, `${pn.name} ${pn.desc ?? ''}`);
+  if (own || String(pn.safety ?? '').trim() || rule.autoDetect === false || seen.has(pn)) return own;
+  seen.add(pn); // çevrimli bağ
+  const kids = list.filter((p) => p !== pn && p.parent === pn.name);
+  if (!list.some((p) => p !== pn && p.name === pn.parent)) return null;
+  const cats = [...(pn.circuits || []).filter((c) => c && !c.virtual).map((c) => safetyCategory(c, rule) ?? (classify(c) === 'yedek' ? undefined : null)).filter((x) => x !== undefined), ...kids.map((k) => panelSafety(k, rule, list, seen))];
+  if (!cats.length || cats.includes(null)) return null;
+  // birden çok kategori: süre ya da sistem isteyen varsa besleme en ağırına uyar; yoksa "diğer"
+  const ids = [...new Set(cats.map((c) => c.id))], q = (id) => rule.cats?.[id] || {}, need = ids.filter((id) => q(id).required !== false).sort((a, b) => (q(b).minMinutes || 0) - (q(a).minMinutes || 0) || !!q(b).system - !!q(a).system);
+  const top = need[0] ?? ids[0], heavy = q(top).minMinutes || q(top).system || !need.length || q('diger').required === false;
+  return { id: ids.length === 1 || heavy ? top : 'diger', auto: true };
 }
 
 /** Satırın iletim ortamı ve sınıf metni: bara kanalı varsa onun sınıfı, yoksa kablo `fireClass` / `fe.class` */
@@ -159,7 +189,7 @@ export function fireZoneDrop(o = {}) {
  * @param {{label, text?, I?, U?, cos?, phase?, x?, key?}} info
  */
 export function checkRow(row, rule, info = {}) {
-  const cat = safetyCategory(row, rule, info.text);
+  const cat = info.cat !== undefined ? info.cat : safetyCategory(row, rule, info.text);
   if (!cat) return [];
   const req = rule.cats[cat.id] || { required: true };
   if (req.required === false) return [];
@@ -207,7 +237,7 @@ export function fireFindings(project, panels = null) {
   for (const pn of Array.isArray(project?.list) ? project.list : []) {
     if (!pn?.name) continue;
     const res = panels?.get?.(pn.name) || null;
-    out.push(...panelFindings(pn, res, rule));
+    out.push(...panelFindings(pn, res, rule, project.list));
     const rows = res?.rows || pn.circuits || [];
     for (const row of rows) if (!row?.virtual) out.push(...circuitFindings(pn, row, rule));
   }
@@ -215,10 +245,10 @@ export function fireFindings(project, panels = null) {
 }
 
 /** Pano beslemesinin denetimi (pano adı / açıklaması güvenlik servisi ise besleme kablosu / bara kanalı) */
-export function panelFindings(pn, res, rule) {
+export function panelFindings(pn, res, rule, list = []) {
   const f = pn?.feeder || {};
   const row = { ...f, safety: pn.safety, desc: pn.desc };
-  return checkRow(row, rule, { label: t('{name} besleme', { name: pn.name }), text: `${pn.name} ${pn.desc ?? ''}`, I: res?.It, U: pn.U, cos: res?.cos, phase: 3, x: pn.x, key: `P:${pn.name}` })
+  return checkRow(row, rule, { label: t('{name} besleme', { name: pn.name }), cat: panelSafety(pn, rule, list), I: res?.It, U: pn.U, cos: res?.cos, phase: 3, x: pn.x, key: `P:${pn.name}` })
     .map((x) => ({ ...x, refs: { uids: [], panel: pn.name, circuit: null, ents: [] } }));
 }
 

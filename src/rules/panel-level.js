@@ -35,6 +35,7 @@ export const feedMissText = (miss, t, net = []) => ({
 export const PANEL_LEVEL = {
   'PNL.PDATA': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1' },
   'PNL.MAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
+  'PNL.MAINLF': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.MAINCB': { severity: 'warning', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.NOMAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.FEEDUNK': { severity: 'unchecked', clause: 'IEC 60364-5-52 523' },
@@ -216,6 +217,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}', { liste: veri }) });
   if (Ineed > 0 && !res.main && !res.noU) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
   if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'mode' ? mainModeText(res, nf, t) : res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
+  if (res.mainILf > 0) out.push({ code: 'PNL.MAINLF', text: `${t('Ana şalter')}: ${t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi', { I: nf(res.mainILf, 1) })}` });
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });

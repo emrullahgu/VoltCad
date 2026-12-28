@@ -11,7 +11,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
 import { busbarForces, panelBusbarInput, summaryText, SUPPORTS, MATERIALS, DEFAULTS as BB_DEFAULTS, REFS as BB_REFS } from '../busbar-calc.js';
 import { SAMPLE_TYPES, normalizeBuswayStore, normalizeBuswayType, buswayRefFromType, buswayFromRecord, projectBusways, BUSWAY_KEY, REFS as BW_REFS } from '../net/busway.js';
-import { FIRE_KEY, SAFETY_CATS, SAFETY_IDS, normalizeFireRule, defaultFireRule, fireFindings, safetyCategory, mediaClass, parseFireClass, registerFirePack, FIRE_PACK } from '../rules/fire.js';
+import { FIRE_KEY, SAFETY_CATS, SAFETY_IDS, normalizeFireRule, defaultFireRule, fireFindings, safetyCategory, panelSafety, mediaClass, parseFireClass, registerFirePack, FIRE_PACK } from '../rules/fire.js';
 import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js';
 import { computeProject, computePanel } from '../panel.js';
 import { calcInputChanged } from './findings.js';
@@ -336,7 +336,7 @@ function fireDialog() {
       const P = panelsResult();
       const items = [];
       for (const pn of panelList()) {
-        const pc = safetyCategory({ safety: pn.safety, desc: pn.desc }, R, `${pn.name} ${pn.desc ?? ''}`);
+        const pc = panelSafety(pn, R, panelList());
         if (pc || pn.safety) items.push({ pn, row: pn.feeder || {}, label: t('{name} besleme', { name: pn.name }), cat: pc, isFeeder: true });
         for (const c of pn.circuits || []) { const cc = safetyCategory(c, R); if (cc || c.safety) items.push({ pn, row: c, label: `${pn.name}/${c.no} ${c.desc || ''}`, cat: cc }); }
       }

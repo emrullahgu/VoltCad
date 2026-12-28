@@ -798,9 +798,10 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
   const load = [...M.nodes.values()].filter((n) => n.kind === 'load').map((n) => ({ id: n.id, up: up(`P:${n.pano}`) }));
   const gaps = [...M.nodes.values()].filter((n) => n.kind === 'load' && panelRes?.get(n.pano)?.incomplete.includes(String(n.devre)));
   for (const p of list) if (M.switches.has(`M:${p.name}`)) out.set(p.name, { I: 0, mode: '', unk: [] });
-  out.trafo = [];
+  out.trafo = []; out.ib = new Map();
   for (const mode of modes) {
     const L = runLoadFlow({ M, mode, settings, lookup, panelRes }), isl = (k) => L.T.islandOf.get(k), lock = L.T.issues.filter((i) => i.code === 'lockedChanged');
+    branchMax(out.ib, L, M);
     if (lock.length) locked.set(mode, lock); else if (panelRes) out.trafo.push(...modeTrafoLoad(M, L.T, mode, list, panelRes));
     for (const [name, r] of out) {
       const bus = `P:${name}`, bid = M.switches.get(`M:${name}`).branch;
@@ -826,6 +827,23 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
     const A = up(b.a), B = up(b.b), ends = [...A.filter((x) => !B.includes(x)), ...B.filter((x) => !A.includes(x))].filter((n) => out.has(n));
     for (const n of ends) add(out.get(n), k, names);
   }
+  return out;
+}
+
+/** Dal ve pano ana şalteri ("M:pano") başına en büyük faz akımı; çözülemeyen mod katılmaz */
+function branchMax(map, L, M) {
+  if (L.converged) for (const b of L.S.branches.values()) if (!b.deenergized) { const I = Math.max(...b.mag.slice(0, 3)); if (I > (map.get(b.id) || 0)) map.set(b.id, I); }
+  for (const [id, s] of M.switches) if (id.startsWith('M:') && map.has(s.branch)) map.set(id, map.get(s.branch)); // pano ana şalteri
+  return map;
+}
+/**
+ * Ek kaynağı ve kuplajı olmayan ağda panelNetLoad'un karşılığı: mod akımı yoktur (boş Map), yalnız ib = dal → yük akışı akımı [A]. Cetvel düşen
+ * gerilimdeki akımı 1,05·In ile karşılaştırır (panel.js), BOYUTLANDIR ölçüt 1 ile aynı kural.
+ */
+export function panelLineLoad(list, source, net, { settings = {}, lookup = null, panelRes = null } = {}) {
+  const M = buildNetModel({ project: { list, source }, net: net ?? null }), modes = modesOf(M), out = new Map();
+  out.ib = new Map();
+  for (const mode of modes.length ? modes : [null]) branchMax(out.ib, runLoadFlow({ M, mode, settings, lookup, panelRes }), M);
   return out;
 }
 

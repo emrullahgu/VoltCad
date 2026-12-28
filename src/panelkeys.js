@@ -15,6 +15,10 @@ export const panelStep = (doc, label, changes, hooks, clean = !doc?.dirty) => do
 /** Geçmiş kayıtlar: onaylı ölçümün yazıldığı pano adı sonradan değişmez */
 export const HISTORY = new Set(['progress']);
 
+/** Jeneratör yük listesi (KAYIP) panodan alınan yükün adını da taşır: başvuru değişince ad da değişir, elle yazılan ad kalır ("TP-10 …" adı TP-1 başvurusunun değildir) */
+const genRefs = (project) => { const L = project?.ext?.losses?.gen?.loads; return (Array.isArray(L) ? L : []).filter((l) => l?.ref && typeof l.ref === 'string').map((l) => ({ l, ref: l.ref })); };
+const genNames = (refs) => { for (const { l, ref } of refs) if (l.ref && l.ref !== ref && typeof l.name === 'string' && l.name.startsWith(ref) && !/^[\p{L}\p{N}_.-]/u.test(l.name.slice(ref.length))) l.name = l.ref + l.name.slice(ref.length); };
+
 /** Pano yeniden adlandırıldı: ayarları yeni ada taşınır (yeni adın sahipsiz eski kaydı varsa yerini alır) */
 export function renamePanelData(project, from, to) {
   if (!from || !to || from === to) return;
@@ -24,6 +28,7 @@ export function renamePanelData(project, from, to) {
     delete m[from];
     put(m, to, v);
   }
+  const gen = genRefs(project);
   const pn = project?.list?.find((p) => p.name === from || p.name === to), nos = new Set((pn?.circuits || []).map((c) => String(c.no)));
   const id = idRenamer(from, to, (project?.list || []).map((p) => p.name), nos);
   for (const [sec, x] of Object.entries(project?.ext || {})) {
@@ -36,6 +41,8 @@ export function renamePanelData(project, from, to) {
     for (const k of Object.keys(x)) if (k !== 'panels' && !Object.hasOwn(rest, k)) delete x[k];
     for (const k of Object.keys(rest)) put(x, k, rest[k]);
   }
+  for (const { l, ref } of gen) if (ref === from) l.ref = to; // pano toplamı: başvuru adın kendisidir
+  genNames(gen);
 }
 /** Panonun kendi bölümündeki numara anahtarı: "c:1", "r:1#2" (yinelenen numara), klemenste sırasıyla "x:1:3" → [bütün, baş, numara, son]. Şema cihazı, klemensi ve ek cihaz ("s:K1", "xs:X1", "e:0:0") devre değildir: "K1" numaralı devreyle karışmaz */
 const localNo = (s) => /^(x:)(.+?)((?:#\d+)?:\d+)$/.exec(s) || /^((?!(?:s|xs|e|d):)[a-z]+:)(.+?)(#\d+)?$/.exec(s);
@@ -317,7 +324,9 @@ export function renumberCircuitData(project, panel, map, net = null) {
     else for (const [k, v, , v0] of ent) if (v !== v0) o[k] = v;
     for (const v of Object.values(o)) visit(v, f, depth + 1);
   };
+  const gen = genRefs(project);
   for (const [sec, x] of Object.entries(project?.ext || {})) if (!HISTORY.has(sec)) visit(x, id);
+  genNames(gen);
   for (const m of stores(project)) visit(own(m, panel), local);
   if (!net) return net;
   const N = structuredClone(net);

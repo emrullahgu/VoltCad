@@ -89,7 +89,9 @@ export function computeAll(ctx = {}) {
   if (gen) {
     gen.stale = !!st.gen.from && st.gen.from !== genLoadsSign(genLoadsFromPanels(list, res)); // elle yazılan liste karşılaştırılmaz
     const old = gen.stale ? genStaleLoads(st.gen.loads, list, res) : []; // gücü değişen ya da silinenler adıyla yazılır
+    const yeni = gen.stale ? genNewLoads(st.gen.loads, list, res) : [];
     if (gen.stale && gen.warnings) gen.warnings.push(old.length ? staleText(old) : t('Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — "{button}" ile yenileyin', { button: t('Panolardan doldur') }));
+    if (yeni.length && gen.warnings) gen.warnings.push(t('Panolarda olup jeneratör listesinde olmayan yükler: {list}', { list: yeni.slice(0, 10).join('; ') + (yeni.length > 10 ? ` … (${yeni.length})` : '') }));
   }
   return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn, noP };
 }
@@ -136,7 +138,12 @@ export function genLoadsFromPanels(list, res = null) {
 /** "Panolardan doldur" ile alınmış, sonra panoda değişmiş ya da silinmiş yükler: [{name, from, to: kW | null}]. Listede elle değiştirilen güç sorun değildir. */
 export function genStaleLoads(loads, list, res = null) {
   const now = new Map(genLoadsFromPanels(list, res).map((x) => [x.ref, x.kW]));
-  return (loads || []).filter((l) => l?.ref != null && Math.abs((now.get(l.ref) ?? 0) - l.refKW) > 1e-3).map((l) => ({ name: l.ref, from: l.refKW, to: now.get(l.ref) ?? null }));
+  return (loads || []).filter((l) => l?.ref != null && Math.abs((now.get(l.ref) ?? 0) - l.refKW) > 1e-3).map((l) => ({ name: l.ref || l.name, from: l.refKW, to: now.get(l.ref) ?? null }));
+}
+/** Panolarda gücü olan, listede satırı bulunmayan yükler (sonradan eklenen ya da listeden silinen); başvurusuz eski listede bilinmez */
+export function genNewLoads(loads, list, res = null) {
+  const has = new Set((loads || []).map((l) => l?.ref).filter((r) => r != null));
+  return has.size ? genLoadsFromPanels(list, res).filter((x) => !(x.kW <= 0 && x.kW !== '') && !has.has(x.ref)).map((x) => x.name) : [];
 }
 const staleText = (list) => { const f = (v) => (v == null ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: 2 })); return t('Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, "Panolardan doldur" ile yenileyin.', { list: list.map((x) => `${x.name} (${f(x.from)} → ${f(x.to)} kW)`).join('; ') }); };
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
