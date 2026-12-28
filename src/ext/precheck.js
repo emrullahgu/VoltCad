@@ -1,6 +1,7 @@
 // Onaya göndermeden ön kontrol (Ü8A): ONKONTROL / PRECHECK. "Ön kontrol" sekmesi: profil seçimi, kontrol listesi (madde
 // durumu), bulgular (tıkla → nesneyi seç ve yakınlaş), PDF / CSV. ONKONTROLAYAR / PRECHECKSET: projeye özel profil ayarı.
 // Saf mantık: src/precheck.js · PDF: src/precheckreport.js · Belge: docs/features/precheck.md
+// Yok sayılmış bulgular ve değiştirilen profil ayarları gizlenmez: sekmede, PDF'te ve CSV'de ayrı listelenir, sonuç "temiz" çıkmaz.
 // ONKONTROL çizimi değiştirmez (inceleme modunda çalışır); seçilen profil uygulama tercihidir (tarayıcıda saklanır).
 // ONKONTROLAYAR proje verisine yazar (project.ext.precheck) — inceleme modunda yasaktır.
 import { registerCommand, registerAction, registerMenuItem, registerTab, getHost, getSysvar, extData } from '../ext-api.js';
@@ -129,6 +130,11 @@ function render(el) {
     h('p', { class: 'muted', style: 'margin:0 0 6px' }, t(PROFILES[activeProfile().id]?.desc || '')));
   if (!res) { el.append(h('p', { class: 'muted' }, t('Projeyi onaya göndermeden önce "Kontrol et" ile ön kontrolü çalıştırın.'))); return; }
   el.append(h('div', { class: 'result', style: 'margin-top:0' }, h('b', { class: res.status === 'blocked' ? 'bad' : res.status === 'ready' ? 'ok' : '' }, statusText(res))));
+  // sonucun hangi ayar ve istisnalarla çıktığı (PDF ve CSV'de de vardır)
+  const extra = (label, rows) => (rows.length ? h('details', { open: true }, h('summary', {}, `${label} (${rows.length})`), ...rows) : null);
+  const line = (f) => h('div', { class: 'finding', style: 'padding:3px 2px;cursor:pointer', onclick: () => goFinding(f) }, h('span', { style: `color:${SEV_COLOR[f.severity] || 'inherit'};margin-right:4px` }, '●'), h('span', {}, f.message), f.note ? h('div', { class: 'muted', style: 'font-size:90%;margin-left:14px' }, f.note) : null);
+  for (const x of [extra(t('Değiştirilen profil ayarları'), res.profile.changes.map((c) => h('div', { class: 'muted' }, c))), extra(t('Yok sayılan bulgular'), res.ignored.slice(0, 400).map(line)),
+    extra(t('Değiştirilen ayar yüzünden listelenmeyen bulgular'), res.suppressed.slice(0, 400).map(line))]) if (x) el.append(x);
   // kontrol listesi
   const ST = ST_TXT();
   const list = h('table', { class: 'grid', style: 'width:100%' });
@@ -137,7 +143,7 @@ function render(el) {
     if (!cs.length) continue;
     list.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, catLabel(cat.id))));
     for (const c of cs) list.append(h('tr', { style: c.count ? 'cursor:pointer' : '', title: c.error ? `${c.code}: ${c.error}` : c.code, onclick: () => { if (c.count) { PC.cat = c.code; render(el); } } },
-      h('td', {}, c.title, c.error ? h('div', { class: 'muted', style: 'font-size:90%' }, t('{code} çalıştırılamadı: {msg}', { code: c.code, msg: c.error })) : ''), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, ST[c.status] || c.status), h('td', { style: 'text-align:right' }, c.count ? String(c.count) : '')));
+      h('td', {}, c.title, c.error ? h('div', { class: 'muted', style: 'font-size:90%' }, t('{code} çalıştırılamadı: {msg}', { code: c.code, msg: c.error })) : ''), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, ST[c.status] || c.status), h('td', { style: 'text-align:right' }, [c.count ? String(c.count) : '', c.ignored ? t('+{n} yok sayılan', { n: c.ignored }) : ''].filter(Boolean).join(' '))));
   }
   el.append(h('details', { open: true }, h('summary', {}, t('Kontrol listesi')), list));
   // bulgular
@@ -207,7 +213,7 @@ async function settingsDialog() {
   });
   if (!r) return;
   st.base = r.base;
-  st.profiles[r.base] = r.prof;
+  st.profiles[r.base] = { ...(st.profiles[r.base] || {}), ...r.prof }; // pencerede olmayan alanlar (şiddet, birim, ölçek) kaybolmaz
   Object.assign(extData(KEY, {}), st);
   PC.choice = null; // projede kaydedilen temel profil geçerli
   try { h0.saveProject?.(); } catch { /* yok say */ }

@@ -5,7 +5,7 @@
 // "açılışta yeniden hesapla" (calcPr fullCalcOnLoad) işaretlidir.
 // Formül dili: dosya içi biçim (İngilizce işlev adları, ',' ayırıcı, '.' ondalık) — Excel Türkçe arayüzde TOPLA/YUVARLA gösterir.
 // checkFormulas(): yazılan formüllerin küçük bir alt kümesini (+ − × ÷, hücre/aralık başvurusu, başka sayfa, SUM, ROUND,
-// SUMPRODUCT, ABS, MIN, MAX) değerlendirip önbellek değerleriyle karşılaştırır (testlerde ve dışa aktarım öncesi öz denetim).
+// SUMPRODUCT, ABS, INT, RANK, MIN, MAX) değerlendirip önbellek değerleriyle karşılaştırır (testlerde ve dışa aktarım öncesi öz denetim).
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { xmlEscape, colName, cellRef, sheetName, checkSheetLimits, xlsxText, PAGE_FOOT, printTitle, definedNames } from '../xlsx.js';
 import { t, tOut, isRtl, getOutLang, numLocale } from '../i18n.js';
@@ -228,6 +228,8 @@ export function checkFormulas(sheets, o = {}) {
         switch (mf[1]) {
           case 'SUM': return flat().reduce((s, v) => s + v, 0);
           case 'ROUND': return xround(vals(a[0])[0], a[1] == null ? 0 : vals(a[1])[0]);
+          case 'INT': return Math.floor(vals(a[0])[0]);
+          case 'RANK': { const x = vals(a[0])[0]; return 1 + vals(a[1]).filter((v) => v > x).length; } // azalan sıra
           case 'ABS': return Math.abs(vals(a[0])[0]);
           case 'MIN': return Math.min(...flat());
           case 'MAX': return Math.max(...flat());

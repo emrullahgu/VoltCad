@@ -9,8 +9,9 @@ Projeyi dağıtım şirketine (EDAŞ) ya da belediyeye göndermeden önce kural 
 **Dosyalar:**
 - `src/precheck.js`: saf mantık (DOM yok). Profiller, maddeler, değerlendirme, CSV.
 - `src/precheckreport.js`: PDF raporu (kontrol listesi + bulgular).
+- `src/sheetvis.js`: paftanın PDF'inde gerçekten ne göründüğü (çizdirme ile aynı görünürlük kuralları).
 - `src/ext/precheck.js`: komutlar, "Ön kontrol" sekmesi, proje ayarı penceresi.
-- Testler: `tests/precheck.test.js`.
+- Testler: `tests/precheck.test.js`, `tests/rc8-teslim.test.js`.
 
 <!-- geliştirici -->Mevcut modüllerin üstüne kuruludur: hesap uygunluğu `src/rules.js` kural motoru ("panel" ve "net" paketleri; MESAJLAR /
 KURALDENETIM ile aynı bulgular), çizim ↔ cetvel uyumu `src/autocircuit.js auditInstallation` (TESISATDENETIM), antet
@@ -33,7 +34,10 @@ Profil seçimi, "Kontrol et", PDF, CSV ve Ayarlar düğmeleri; durum satırı (h
 kontrol listesi (uygun / hata / uyarı / bilgi / uygulanmadı / kontrol edilemedi / kapalı; tıklanınca o maddenin bulguları süzülür); bulgu listesi.
 Bulguya tıklamak ilgili nesneleri seçer ve yakınlaştırır (MESAJLAR ile aynı yol; devre bulgularında yük sembolleri ve güzergâh).
 PDF ve CSV her zaman güncel çizimi yeniden denetler; başka çizim açılınca eski bulgular silinir.
-MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
+MESAJLAR'da yok sayılan hesap bulguları hata sayımına girmez ama gizlenmez: sekmede, PDF'te ve CSV'de notuyla "Yok sayılan bulgular"
+başlığında listelenir; madde "uygun", sonuç "hazır" olmaz. `ONKONTROLAYAR` ile değiştirilen her profil ayarı da varsayılanıyla birlikte
+yazılır. Varsayılan profilde çıkacak ama değiştirilen ayar yüzünden listelenmeyen bulgular ayrıca gösterilir; aralarında hata varsa
+sonuç "hazır" olmaz.
 
 ## Profiller
 | Profil | Zorunlu antet alanları | Zorunlu katmanlar | Pafta | Hesap uyarıları |
@@ -45,33 +49,36 @@ MESAJLAR'da yok sayılan hesap bulguları ön kontrolde de atlanır.
 İzinli çizim birimleri her üç profilde mm, cm, m. Profil ayrıca madde şiddetini değiştirebilir (`sev`; `off` maddeyi kapatır).
 
 ## Maddeler
+Hiçbir madde, denetlediği şey yokken, boşken, kapalı / donuk / çizdirilmeyen katmandayken ya da görünmeyen penceredeyken "uygun" olmaz:
+nedeni bulgu olarak yazılır ya da madde "uygulanmadı" görünür. Görünürlük, paftanın PDF'ini yazan kurallarla belirlenir.
+
 | Kod | Kategori | Kontrol | Varsayılan şiddet |
 |---|---|---|---|
 | `PRE.TB.NONE` | Antet | Her paftada antet var, eksik paftalar adıyla listelenir; pafta yoksa model alanına bakılır (VC_ANTET ya da PROJE / PAFTA_NO / OLCEK gibi en az 3 antet özniteliği taşıyan blok: DWG'den gelen antetler) | hata (genel: uyarı) |
-| `PRE.TB.FIELD` | Antet | Zorunlu alan boşsa hata, önerilen alan boşsa uyarı | hata |
-| `PRE.TB.SHEETNO` | Antet | Pafta numaraları tekil | uyarı |
+| `PRE.TB.FIELD` | Antet | Zorunlu alan boşsa hata, önerilen alan boşsa uyarı; alan dolu ama gizli öznitelikte ya da görünmeyen katmandaysa uyarı | hata |
+| `PRE.TB.SHEETNO` | Antet | Pafta numaraları yazılmış ve tekil | uyarı |
 | `PRE.TB.REV` | Antet | Antetteki REV. son REVIZYON kaydıyla aynı | uyarı |
 | `PRE.CIR.LABEL` | Devreler | Devre açıklaması dolu | uyarı |
 | `PRE.CIR.NO` | Devreler | Devre numarası dolu ve panoda tekil | hata |
 | `PRE.CIR.PANEL` | Devreler | Pano adı tekil; sembollerin PANO özniteliği projede tanımlı | hata |
-| `PRE.CIR.AUDIT` | Devreler | TESISATDENETIM: atanmamış yük sembolü, güzergâhsız devre, sembolsüz güzergâh, cetvelle uyumsuz devre, çizimde karşılığı kalmamış satır | uyarı |
-| `PRE.CALC` | Hesaplar | Pano ve ağ kural paketlerinin hata / boyutlandırma bulguları (hata), kontrol edilemeyenler (uyarı), profil isterse uyarılar | hata |
+| `PRE.CIR.AUDIT` | Devreler | TESISATDENETIM: atanmamış yük sembolü, güzergâhsız devre, sembolsüz güzergâh, cetvelle uyumsuz devre, çizimde karşılığı kalmamış satır, PDF'te görünmeyen elektrik sembolü | uyarı |
+| `PRE.CALC` | Hesaplar | Pano ve ağ kural paketlerinin hata / boyutlandırma bulguları (hata), kontrol edilemeyenler (uyarı), profil isterse uyarılar; istemiyorsa listelenmeyen uyarı sayısı sonuç satırında yazılır | hata |
 | `PRE.CALC.MANUAL` | Hesaplar | Elle girilen Ze ve Iz değerleri (kaynağı raporda belirtilmeli) | bilgi |
-| `PRE.LAY.MISSING` | Katmanlar | Profilin zorunlu katmanları var ve dolu | uyarı |
-| `PRE.LAY.HIDDEN` | Katmanlar | Dolu katman kapalı / dondurulmuş (bilgi) ya da çizdirilmiyor (uyarı) | uyarı |
+| `PRE.LAY.MISSING` | Katmanlar | Profilin zorunlu katmanları var, dolu ve çıktıda görünür | uyarı |
+| `PRE.LAY.HIDDEN` | Katmanlar | Model ya da paftada dolu katman kapalı / dondurulmuş / bütün pencerelerde donuk (bilgi) ya da çizdirilmiyor (uyarı) | uyarı |
 | `PRE.LAY.SYMBOL` | Katmanlar | Elektrik sembolleri E-… katmanlarında | uyarı |
 | `PRE.LAY.ZERO` | Katmanlar | 0 katmanında model nesnesi | bilgi |
 | `PRE.UNIT` | Ölçek / birim | Çizim birimi tanımlı (birimsiz: hata) ve profilin izin verdiği birim | hata |
-| `PRE.SHEETS` | Ölçek / birim | Pafta var (profil zorunlu tutuyorsa hata); her paftada görünüm penceresi | uyarı |
+| `PRE.SHEETS` | Ölçek / birim | Pafta var (profil zorunlu tutuyorsa hata); her paftada açık, geçerli, kâğıdın içinde ve modeli gösteren görünüm penceresi (pafta zorunluysa ve hiçbir pafta modeli göstermiyorsa hata) | uyarı |
 | `PRE.SCALE` | Ölçek / birim | Pencere ölçeği standart (ölçek listesi); antetteki ÖLÇEK'te yazan her ölçek paftadaki bir pencerede var (serbest metin atlanır) | uyarı |
 | `PRE.PRJ.META` | Proje | Proje bilgileri (proje adı, yer, yapı sahibi, müellif) | bilgi (edas: uyarı) |
-| `PRE.PRJ.NOPANEL` | Proje | Çizimde yük sembolü var ama pano cetveli yok | uyarı (edas: hata) |
+| `PRE.PRJ.NOPANEL` | Proje | Devresi olan pano cetveli var. `edas` ve `belediye` her zaman arar, `genel` yalnız çizimde yük sembolü varsa. Dokunulmamış varsayılan pano cetvel sayılmaz; öbür panolar doluyken devresiz pano uyarıdır | uyarı (edas: hata) |
 
 Uygulanamayan madde (ör. revizyon kaydı yoksa `PRE.TB.REV`) "uygulanmadı" görünür. Çalışırken hata veren madde
 "kontrol edilemedi" olur; nedeni sekmede, PDF raporunda ve CSV'de yazılır, sonuç "hazır" olamaz. Diğer maddeler etkilenmez.
 
-**Durum:** en az bir hata → "hata var" (gönderilmesi önerilmez); yalnız uyarı → "uyarılar var"; ikisi de yoksa "hazır görünüyor
-(son kararı müellif verir)".
+**Durum:** en az bir hata → "hata var" (gönderilmesi önerilmez); yalnız uyarı, yok sayılan bulgu ya da ayarla gizlenen hata → "uyarılar var"; hiçbiri yoksa "hazır görünüyor
+(son kararı müellif verir)"; uygulanmayan madde sayısı aynı satırda yazılır.
 
 ## Genişletme
 Eklenti ek madde kaydedebilir:

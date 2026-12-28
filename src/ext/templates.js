@@ -8,6 +8,7 @@ import { registry, registerCommand, registerAction, registerMenuItem, registerSy
 import { TEMPLATE_EXTS, LIST_KEY, BLANKS, readTemplate, blankTemplate, parseList, addTemplate, removeTemplate } from '../templates.js';
 import { FORMATS, formatLabel, dxfVerOf, idOfSaveFormat } from '../savefmt.js';
 import { stemOf, extOf } from '../filename.js';
+import { encodeVcad } from '../vcadfile.js';
 import { t, tn } from '../i18n.js';
 
 const H = () => getHost();
@@ -137,22 +138,24 @@ registerAction('savetemplate', () => { saveTemplate().catch((err) => { console.e
 async function saveTemplate() {
   const host = H(), sv = host?.app?.fileOps?.saver;
   if (!sv) { msg(t('Bu ortamda dosya işlemi yok.'), true); return; }
+  const { commercialParts, withoutCommercial } = await import('../commercial.js'), found = commercialParts({ panels: host.project?.() });
   const { h } = host, cur = idOfSaveFormat(getSysvar('SAVEFORMAT', 'DXF2004')), n = host.modelDoc?.items?.size || 0;
   const v = await host.openDlg((f, resolve, close) => {
     const stem = (s) => (TEMPLATE_EXTS.includes(extOf(s)) ? stemOf(s) : s);
     const name = h('input', { autofocus: true, value: stem(host.app.fileName || t('Yeni çizim.dxf')) + '_sablon' });
     const fmt = h('select', {}, ...FORMATS.filter((x) => x.id === 'vcad' || dxfVerOf(x.id)).map((x) => h('option', { value: x.id, selected: x.id === (cur === 'dxfr12' ? 'dxf2004' : cur) }, formatLabel(x.id))));
-    const def = h('input', { type: 'checkbox' });
-    const ok = () => { const s = name.value.trim().replace(/[\\/:*?"<>|]/g, '_'); if (!s) { name.focus(); return; } resolve({ name: stem(s), fmt: fmt.value, def: def.checked }); close(); };
+    const def = h('input', { type: 'checkbox' }), full = h('input', { type: 'checkbox' });
+    const ok = () => { const s = name.value.trim().replace(/[\\/:*?"<>|]/g, '_'); if (!s) { name.focus(); return; } resolve({ name: stem(s), fmt: fmt.value, def: def.checked, full: full.checked }); close(); };
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, t('Şablon olarak kaydet')), h('label', {}, t('Ad'), name), h('label', {}, t('Dosya biçimi'), fmt),
       h('label', { class: 'chk' }, def, t('Varsayılan şablon yap (QNEW ve + düğmesi)')),
+      ...(found.length ? [h('div', { class: 'note' }, h('p', {}, t('Bu projede ticari veri var: {list}. VCAD şablona yazılmaz; DXF zaten taşımaz.', { list: found.join(', ') })), h('label', { class: 'chk' }, full, t('Ticari verileri şablonda bırak')))] : []),
       h('p', { class: 'muted' }, tn('Katmanlar, stiller, bloklar, paftalar ve çizimdeki {n} nesne şablona yazılır. DWT biçimi yazılmaz; DXF ya da VCAD şablon kullanılır.', n, { n })),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
   });
   if (!v) return;
   let saved = null;
-  await sv.exportCopy(v.fmt, { name: v.name + (v.fmt === 'vcad' ? '.vcad' : '.dxf'), empty: true, done: (r, m) => { saved = { name: r.name, path: r.path || null, data: m.data }; } });
+  await sv.exportCopy(v.fmt, { name: v.name + (v.fmt === 'vcad' ? '.vcad' : '.dxf'), empty: true, ...(found.length && !v.full ? { vcad: () => encodeVcad(withoutCommercial(host.vcadData())).data } : {}), done: (r, m) => { saved = { name: r.name, path: r.path || null, data: m.data }; } });
   if (!saved) return;
   const id = await remember(saved);
   if (v.def) { list.def = id; persist(); }

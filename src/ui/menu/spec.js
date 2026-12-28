@@ -14,7 +14,7 @@ const L = (label, items) => ({ label, items });
 export const MENUS = Object.freeze([
   { id: 'file', label: N_('Dosya'), items: [
     ['NEW', N_('Yeni…')], ['QNEW', N_('Yeni (varsayılan şablonla)')], ['OPEN', N_('Aç…')], { label: N_('Son açılanlar'), dynamic: 'recent' }, ['DRAWINGRECOVERY', N_('Çizim kurtarma…')], ['RECOVER', N_('Hasarlı dosyayı kurtar…')], ['CLOSE', N_('Çizimi kapat')], '-',
-    ['QSAVE', N_('Kaydet')], ['SAVEAS', N_('Farklı kaydet…')], ['VCADOUT', N_('VoltCAD projesi (.vcad) olarak kaydet…')], ['SAVEALL', N_('Tüm çizimleri kaydet')], ['SAVETEMPLATE', N_('Şablon olarak kaydet…')], ['TEMPLATES', N_('Çizim şablonları…')], '-',
+    ['QSAVE', N_('Kaydet')], ['SAVEAS', N_('Farklı kaydet…')], ['VCADOUT', N_('VoltCAD projesi (.vcad) olarak kaydet…')], ['TICARISIZKOPYA', N_('Ticari verisiz proje kopyası (.vcad)…')], ['SAVEALL', N_('Tüm çizimleri kaydet')], ['SAVETEMPLATE', N_('Şablon olarak kaydet…')], ['TEMPLATES', N_('Çizim şablonları…')], '-',
     L(N_('İçe aktar'), [['VCADIN', N_('VoltCAD projesi (.vcad)…')], ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], ['IMAGEATTACH', N_('Resim / PDF altlığı ekle…')], ['COORDIN', N_('Koordinat dosyası (CSV / TXT)…')], 'IFCAL', 'GLDFIMPORT', 'PVIMPORT', 'IKLIMVERISI', 'XLSXAL', 'OZNICE', 'FIYATAL', 'KATALOGAL']),
     L(N_('Dışa aktar'), [
       ['PNGOUT', N_('PNG: tüm çizim')], ['PNGVIEW', N_('PNG: mevcut görünüm')], ['SVGOUT', N_('SVG (vektörel)')], ['DXFR12OUT', N_('DXF R12 (eski yazılımlar için)…')], '-',

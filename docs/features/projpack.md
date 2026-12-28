@@ -10,12 +10,14 @@ yer imli tek bir birleşik PDF'te toplar (ürünleşme planı §7.2 madde 3, Ü8
 - `src/projpack.js`: saf mantık (DOM yok). Yerleşim, dizin PDF'i / CSV'si, manifest, ZIP.
 - `src/pdfmerge.js`: PDF birleştirici (yer imleri, dizin bağlantıları).
 - `src/ext/projpack.js`: komut, pencere, yerleşik bölümler.
-- Testler: `tests/projpack.test.js`.
+- `src/commercial.js`: projedeki ticari veriyi bulur, ticari verisiz kopyayı kurar.
+- Testler: `tests/projpack.test.js`, `tests/rc8-teslim.test.js`.
 
 ## Komut
 | Komut | Takma adlar | İş |
 |---|---|---|
-| `PROJECTPACK` | `PROJEPAKET`, `PROJEDOSYASI`, `PROJEDOSYA`, `PROJEPAKETI` | Pencereyi açar, seçilen bölümlerden paketi yazar. |
+| `PROJECTPACK` | `PROJEPAKET`, `PROJEDOSYASI`, `PROJEDOSYA`, `PROJEPAKETI`, `ETRANSMIT` | Pencereyi açar, seçilen bölümlerden paketi yazar. |
+| `SHARECOPY` | `TICARISIZKOPYA` | Projenin ticari verisiz `.vcad` kopyasını yazar (e-posta, bulut paylaşımı için). |
 
 Menüde ve dışa aktarma listesinde de vardır. Proje adı, yer, yapı sahibi, hazırlayan ve tarih pano projesinin bilgisinden, son
 revizyon revizyon listesinden dolar; pencerede değiştirilebilir (değişiklik yalnız pakete yazılır). Varsayılandan farklı seçtiğiniz
@@ -23,17 +25,28 @@ bölümler ve çıktı türü hatırlanır; önceki pakette verisi olmayan ya da
 
 Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. Dosyalar cihazda üretilir, hiçbir yere gönderilmez.
 
+## Ticari veri
+`.vcad` dosyası çizimle birlikte fiyat listelerini, tedarikçi notlarını, keşif / maliyet eşlemelerini, elle eklenen kalemleri, sözleşme ve hak ediş
+verisini, katalog kayıtlarındaki fiyatları ve hesap girdilerindeki birim fiyatları taşır. Bunlar projede varsa pencere adlarıyla yazar ve
+paketteki `.vcad` kopyasına yazılmaz; dizinde dosyanın başlığı "ticari veriler hariç" olur. **Ticari verileri .vcad kopyasında bırak**
+işaretlenirse tam kopya girer; bu seçim hatırlanmaz. Kendi dosyanız ve açık çizim her zaman tam kalır; pano cetvelleri, hesap girdileri ve
+çizim kopyada aynen vardır. "Metraj ve keşif / maliyet" bölümü seçiliyse fiyatlar o belgelerde yer alır; istemiyorsanız bölümü kaldırın.
+
+Aynı ayıklama `.vcad` şablon kaydında (`SABLONKAYDET`) da yapılır. Bulut paylaşım bağlantısı buluttaki dosyanın tamamını açar: pencere bunu
+söyler; ticari veri gitmesin istiyorsanız `TICARISIZKOPYA` ile yazılan kopyayı buluta kaydedip onu paylaşın. DXF ve DWG bu verileri taşımaz.
+Çizime yazı ya da öznitelik olarak girilmiş fiyatlar ayıklanmaz.
+
 ## Paket yapısı
 | Yol | İçerik |
 |---|---|
 | `00_DIZIN.pdf` | Kapak, dosya dizini, revizyon listesi |
 | `00_DIZIN.csv` | Dizin tablosu (ayırıcı belge diline göre) |
 | `manifest.json` | Şema `voltcad.projepaket/1`, proje bilgisi, her dosyanın boyutu, sayfa sayısı, SHA-256 özeti |
-| `01_Cizim/` | DXF 2004, kayıpsız `.vcad` (pano ve hesap verisi dahil) |
+| `01_Cizim/` | DXF 2004, `.vcad` (pano ve hesap verisi dahil; ticari veri yalnız istenirse) |
 | `02_Paftalar/` | Bütün paftalar tek PDF; pafta yoksa model A3'e sığdırılır (ölçeksiz) |
 | `03_Hesaplar/` | Elektrik hesap raporu, aydınlatma raporu, GES raporu, reaktif ceza analizi |
 | `04_Raporlar/` | RAPORLAR şablonlarından rapor kitabı (varsayılan kapalı) |
-| `05_Metraj_ve_kesif/` | Metraj CSV ve XLSX, keşif / maliyet CSV, formüllü XLSX ve PDF |
+| `05_Metraj_ve_kesif/` | Metraj CSV ve XLSX, keşif / maliyet CSV, formüllü XLSX ve PDF (yalnız elle eklenen kalem varken de) |
 | `06_Revizyonlar/` | Revizyon listesi, değişiklik satırları (CSV), son revizyonun değişiklik raporu (PDF) |
 | `07_Diger/` | Eklentilerin eklediği diğer dosyalar |
 | `<proje>_proje_dosyasi.pdf` | Birleşik PDF: kapak + dizin + bütün PDF'ler |
@@ -41,7 +54,7 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 Klasör adları çıktı dilindedir. Dosya adlarında Türkçe ve aksanlı Latin harfler ASCII'ye çevrilir, Kiril, Arapça, Çince gibi yazılar korunur; aynı ad ikinci kez gelirse `_2` eklenir. Birleşik PDF'te dizin
 satırına tıklayınca ilgili dosyanın ilk sayfasına gidilir. Başlıklar dizinde ve manifestte tam olarak saklanır. Dizin satırı birden fazla sayfaya yayılırsa her parça aynı dosyaya bağlanır.
 
-Bir bölüm üretilemezse paket yine yazılır ve uyarı gösterilir. PDF okunamazsa (şifreli, nesne akışlı, akış uzunluğu yanlış) dosya yalnız ZIP'te kalır.
+Bir bölüm üretilemezse ya da yazacak verisi yoksa paket yine yazılır ve uyarı gösterilir. PDF okunamazsa (şifreli, nesne akışlı, akış uzunluğu yanlış) dosya yalnız ZIP'te kalır.
 
 <!-- geliştirici -->
 
@@ -54,7 +67,7 @@ registerPackPart({
 });
 ```
 `section`: `drawing`, `sheets`, `calc`, `reports`, `boq`, `revisions`, `other`. `ctx`: `{host, doc, project, meta, revisions, base, warn}`.
-Aynı `key` ile ikinci kayıt öncekinin yerine geçer. `makePackage({keys, zip, combined, meta})` paketi arayüzsüz üretir.
+Aynı `key` ile ikinci kayıt öncekinin yerine geçer. `makePackage({keys, zip, combined, meta, commercial})` paketi arayüzsüz üretir (`commercial: true`: tam `.vcad`).
 
 <!-- /geliştirici -->
 
