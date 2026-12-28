@@ -49,6 +49,7 @@ export const PALETTES = Object.freeze({
   'x-blockify': d('proje', N_('Bloklaştır'), '', 'blockify'),
   'x-compare': d('belge', N_('Karşılaştır'), 'COMPARE', 'DWGCOMPARE'),
   'x-precheck': d('belge', N_('Ön kontrol'), 'PRECHECK', 'onay kontrol approval check'),
+  'x-crosscheck': d('belge', N_('Çapraz kontrol'), 'CAPRAZKONTROL', 'çelişki cetvel tek hat plan cross check'),
   'x-gecmis': d('belge', N_('Sürüm geçmişi'), '', 'history journal'),
   'x-messages': d('belge', N_('Denetim mesajları'), '', 'messages kural hata uyarı'),
   'x-sahne': d('belge', N_('Aydınlatma sahneleri'), '', 'scenes DALI'),

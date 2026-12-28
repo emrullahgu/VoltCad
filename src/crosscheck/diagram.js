@@ -396,6 +396,6 @@ export function readRiser(S) {
       if (up) { B.parent = { v: up.name.v, text: `${up.name.text} → ${B.name.text}`, ids: uniq([...up.name.ids, ...B.name.ids]), conf: CERTAIN }; break; }
     }
   }
-  for (const B of list) { B.ts.forEach((t) => S.used.add(t)); B.ids = uniq(B.ts.flatMap((t) => t.ids)); delete B.ts; delete B.n; }
+  for (const B of list) { B.ts.forEach((t) => S.used.add(t)); B.ids = uniq(B.ts.flatMap((t) => t.ids)); B.box = B.ts.reduce((b, t) => [Math.min(b[0], t.x0), Math.min(b[1], t.y0), Math.max(b[2], t.x1), Math.max(b[3], t.y1)], [Infinity, Infinity, -Infinity, -Infinity]); delete B.ts; delete B.n; }
   return list;
 }

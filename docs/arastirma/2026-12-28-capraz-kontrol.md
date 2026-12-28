@@ -1,6 +1,6 @@
 # Çapraz kontrol: projenin parçaları birbirini tutuyor mu
 
-Tarih: 2026-12-28. Durum: hesap çekirdeği ve sınamaları hazır; pencere ve komut yok. rc.10 "Canlı Proje" özelliğinin ilk adımıdır.
+Tarih: 2026-12-28. Durum: hesap çekirdeği, penceresi (CAPRAZKONTROL, deneme) ve sınamaları var; gerçek çizimle denenmedi. Kullanım: `docs/features/capraz-kontrol.md`. rc.10 "Canlı Proje" özelliğinin ilk adımıdır.
 
 Bitmiş bir projede aynı bilgi birkaç yerde yazar: planda, pano cetvelinde, tek hat şemasında, kolon şemasında ve PANO verisinde. Bu modül bu yerleri okur, yan yana koyar ve birbirini tutmayanları söyler. Yapay zekâ ve ağ kullanmaz, çizimi değiştirmez. Çizim başka bir programdan geldiyse ve içinde yalnız çizgi, blok ve yazı varsa da çalışır.
 
@@ -51,9 +51,9 @@ const r = crossCheck(doc, { panels, source }); // panels, source: PANO verisi, i
 | Alan | İçerik |
 |---|---|
 | `text` | sonuç cümlesi |
-| `summary` | `{compared, same, conflicts, unknown, reasons}` |
+| `summary` | `{compared, same, conflicts, unknown, reasons, unread}` |
 | `conflicts`, `unknown`, `items` | önem sırasında maddeler |
-| `documents` | ne okundu: tür, pano adı, satır sayısı, okunamayan satır sayısı |
+| `documents` | ne okundu: tür, pano adı, yer, satır sayısı, okunamayan satır sayısı, `status` (`ok` / `part`) ve `why` |
 | `unread` | başlığı görülüp içi okunamayan belgeler, cümlesiyle |
 | `orphans` | linyesi olmayan semboller |
 
@@ -85,6 +85,10 @@ Madde: `{field, board, circuit, outcome, conf, severity, values, message}`. Her 
 | `plan.js` | linye başına semboller, priz ve armatür sayısı, hat etiketleri, pano etiketleri |
 | `project.js` | PANO verisi aynı biçime getirilir |
 | `compare.js` | eşleştirme, kurallar, sıralama |
+| `read.js` | okuma ve karşılaştırma adımları, elle gösterilen alanlar, belgenin durumu (metin üretmez) |
+| `text.js` | sonucun cümleleri, arayüz ve çıktı dilinde |
+| `run.js`, `worker.js` | dilimli çalıştırma, işçi, durdurma |
+| `report.js` | pencere ve raporun ortak görünümü, PDF, CSV |
 
 ## 4. Eşitlik ve yuvarlama kuralları
 
@@ -251,20 +255,22 @@ Bu 58 düzen onarımda kullanıldı; sayılar yalnız hasarın yeni olduğunu g�
 - Plan tek çizim alanından okunur, en çok linyesi olandan. Öteki paftadaki plan `unread` içinde bildirilir.
 - Plandaki hat uzunluğu karşılaştırılmaz; bunu TESISATDENETIM yapar.
 - Birbirinin aynı daire panolarının adı bir belgede değişmişse hangisi olduğu bulunamaz.
-- Sonuç cümlesi yalnız madde sayılarını söyler; başlığı görülüp içi okunamayan belgeler `unread` içindedir, pencere onları yanında göstermelidir.
+- Sonuç cümlesi, başlığı görülüp içi okunamayan belgelerin sayısını söyler; başlığı da tanınmayan belge hiç haber verilmez.
 - PANO verisinde beslendiği pano yazmıyorsa o madde karşılaştırılmaz.
 - İki belgede aynı yanlış yazıyorsa çelişki yoktur; modül bunu göremez.
 
 ## 7. Pencere ne göstermeli
 
+Altı madde de pencerede karşılandı (`src/ext/crosscheckui.js`); "biliniyor" işareti gerekçe metni sormaz.
+
 1. En üstte `text`: çelişki sayısı, karşılaştırılan ve karşılaştırılamayan madde sayısı birlikte. Yeşil işaret tek başına gösterilmemeli.
 2. "Okunan belgeler" listesi (`documents`): tür, pano, satır sayısı. Kullanıcı eksik okunan belgeyi buradan görür. Yanında `unread` uyarıları.
 3. Çelişkiler, önem sırasıyla; olası olanlar ayrı işaretle. Satır seçilince iki kaynağa yakınlaşılmalı (`values[].ids`) ve çizimdeki özgün yazı gösterilmeli (`values[].text`).
 4. "Karşılaştırılamadı" bölümü kapalı gelsin, nedene göre toplansın (`summary.reasons`).
-5. Kullanıcı bir çelişkiyi gerekçesiyle "biliniyor" diye işaretleyebilsin. Modülde bunun karşılığı henüz yok.
+5. Kullanıcı bir çelişkiyi gerekçesiyle "biliniyor" diye işaretleyebilsin.
 6. Otomatik düzeltme önerilmemeli: hangi belgenin doğru olduğu bilinmez.
 
-Pencereden önce yapılması önerilen: izinli birkaç gerçek çizimle deneme ve isabetin orada ölçülmesi.
+Hâlâ yapılması önerilen: izinli birkaç gerçek çizimle deneme ve isabetin orada ölçülmesi.
 
 ## 8. Sınamalar
 
@@ -276,6 +282,7 @@ Pencereden önce yapılması önerilen: izinli birkaç gerçek çizimle deneme v
 | `tests/rc10-capraz-ortak.test.js` | kör takımların ölçü aleti |
 | `tests/rc10-capraz-kor1.test.js`, `kor2` | 40 ve 18 kör düzen |
 | `tests/rc10-capraz-kural.test.js` | karşılaştırma kuralları |
+| `tests/rc10-capraz-pencere.test.js` | pencere: çalıştırma, işçi, sonuç, elle alan, işaret, eskime, PDF, CSV |
 | `tests/rc10-capraz-hasar.test.js` | rastgele hasar, bozuk sayılar, aşırı uzun yazılar, 40.000 nesne |
 
 Ölçümü yinelemek için: `CAPRAZ_TOHUM` tohum, `CAPRAZ_PROJE` proje ya da tur sayısı, `CAPRAZ_DOKUM=1` sayıları ve kaçanları yazdırır.

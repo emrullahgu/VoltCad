@@ -53,7 +53,7 @@ export const MENUS = Object.freeze([
     ['CMDPALETTE', N_('Komut ara…')], ['QUICKCALC', N_('Hızlı hesap')], 'FORMUL', '-',
     L(N_('Ölç ve sorgula'), [['DIST', N_('Mesafe')], ['AREA', N_('Alan')], ['ALANIC', N_('İç noktadan alan')], 'MEASUREGEOM', ['ID', N_('Nokta koordinatı')], ['LIST', N_('Nesne listesi')], 'MASSPROP']),
     ['DRAWORDER', N_('Çizim sırası…')], L(N_('Yalıt'), ['ISOLATEOBJECTS', 'HIDEOBJECTS', 'UNISOLATEOBJECTS']), L(N_('Grup'), ['GROUP', 'UNGROUP', 'GRUPLAR', ['PICKSTYLE', N_('Grup seçimi aç/kapa')]]), '-',
-    L(N_('Karşılaştır ve sürümler'), ['COMPARE', 'REVETKI', 'REVISION', 'SURUM', 'GECMIS', 'PRECHECK']), L(N_('Sayım ve veri'), ['COUNT', 'COUNTTABLE', 'VERITABLO', 'BLOKLASTIR', 'BLOKLASTIRTUMU']), '-',
+    L(N_('Karşılaştır ve sürümler'), ['COMPARE', 'REVETKI', 'REVISION', 'SURUM', 'GECMIS', 'PRECHECK', 'CAPRAZKONTROL']), L(N_('Sayım ve veri'), ['COUNT', 'COUNTTABLE', 'VERITABLO', 'BLOKLASTIR', 'BLOKLASTIRTUMU']), '-',
     L(N_('LISP, betik ve makro'), [['APPLOAD', N_('LISP / DCL yükle…')], ['SCRIPT', N_('Betik çalıştır (.scr)…')], ['RSCRIPT', N_('Betiği yeniden başlat')], ['RESUME', N_('Askıdaki betiği sürdür')], '-', 'ACTRECORD', 'ACTSTOP', 'ACTPLAY', 'ACTMANAGER']), 'PLUGINS',
     L(N_('Yapay zekâ ajanı'), ['AJAN', 'AJANSAGLAYICI', 'AJANGIZLILIK', 'AJANARACLARI', 'AJANELEKTRIK']), '-',
     'KISAYOL', ['DSETTINGS', N_('Çizim yardımcısı ayarları…')], 'OSNAP', ['ISODRAFT', N_('İzometrik çizim kipi')], 'QPROPS', 'SYSVARMONITOR',
@@ -102,7 +102,7 @@ export const MENUS = Object.freeze([
     L(N_('Güneş enerjisi (GES)'), ['GESYERLES', 'GESSIRA', 'GUNESKONUM', '-', 'STRING', 'GESDC', 'GESSLD', 'GESVERIM', 'GESBAGLANTI', '-', 'GESTOPRAK', 'GESTEST', 'GESRAPOR', '-', 'IKLIMVERISI', 'PVIMPORT']),
     L(N_('Topraklama ve yıldırım'), ['TOPRAKAG', 'TOPRAKYONTEM', '-', 'YK', 'YILDIRIMRISK']),
     L(N_('Tehlikeli bölgeler (ATEX)'), ['EXBOLGE', 'EXLISTE', 'EXISARET']), '-',
-    L(N_('Ürün kataloğu'), ['KATALOG', 'KATALOGAL', 'KATALOGESITLE']), L(N_('Kural ve denetim'), ['KURALDENETIM', 'SEMADENETIM', 'MESAJLAR', 'KURALLAR', 'PRECHECK']),
+    L(N_('Ürün kataloğu'), ['KATALOG', 'KATALOGAL', 'KATALOGESITLE']), L(N_('Kural ve denetim'), ['KURALDENETIM', 'SEMADENETIM', 'MESAJLAR', 'KURALLAR', 'PRECHECK', 'CAPRAZKONTROL']),
   ] },
   { id: 'calc', label: N_('Hesap'), items: [
     ['GERILIMDUSUMU', N_('Gerilim düşümü ve kesit')], 'BOYUTLANDIR', '-',
@@ -161,7 +161,7 @@ export const RIBBON = Object.freeze([
   ] },
   { id: 'manage', label: N_('Yönet'), panels: [
     P('macro', N_('Makro ve LISP'), ['!ACTRECORD', 'ACTPLAY', 'ACTMANAGER', 'APPLOAD', 'SCRIPT', 'PLUGINS']), P('std', N_('CAD standartları'), ['STANDARDS', 'CHECKSTANDARDS', 'LAYTRANS']), P('clean', N_('Temizle'), ['PURGEDLG', 'OVERKILL', 'AUDIT', 'HIJYEN']),
-    P('review', N_('Karşılaştır'), ['!COMPARE', 'REVETKI', 'GECMIS', 'SURUM', 'PRECHECK']), P('custom', N_('Özelleştir'), ['OPTIONS', 'KISAYOL', 'DSETTINGS']),
+    P('review', N_('Karşılaştır'), ['!COMPARE', 'REVETKI', 'GECMIS', 'SURUM', 'PRECHECK', 'CAPRAZKONTROL']), P('custom', N_('Özelleştir'), ['OPTIONS', 'KISAYOL', 'DSETTINGS']),
   ] },
   { id: 'output', label: N_('Çıktı'), panels: [
     P('plot', N_('Çizdir'), ['!PLOT', '!PUBLISH', 'PREVIEW', 'PAGESETUP', 'STYLESMANAGER']), P('export', N_('Dışa aktar'), ['SAVEAS', 'VCADOUT', 'DWGOUT', 'PNGOUT', 'SVGOUT', '3DEXPORT', 'IFCVER', 'PROJEPAKET']),
@@ -223,7 +223,7 @@ export const SHORT_LABELS = Object.freeze({
   FIELD: N_('Alan (metin)'), UPDATEFIELD: N_('Alanları güncelle'), VERITABLO: N_('Veri tablosu'), DWGPROPS: N_('Çizim özellikleri'), COUNTTABLE: N_('Sayım tablosu'), TABLEDIT: N_('Düzenle'), TABLESTYLE: N_('Stiller'), TABLEEXPORT: N_('CSV aktar'), COUNT: N_('Sayım'), CANNOSCALE: N_('Ölçek'), SCALELISTEDIT: N_('Ölçek listesi'), HPPALETTE: N_('Desenler'), TEXTEDIT: N_('Düzenle'), HATCHEDIT: N_('Düzenle'), HATCH: N_('Tarama'),
   VPOINT: N_('Görünüşler'), MTEXT: N_('Yazı'), DTEXT: N_('Tek satır'), STYLE: N_('Yazı stilleri'), FIND: N_('Bul ve değiştir'), DEVREBALON: N_('Devre balonu'), WIPEOUT: N_('Maske'), ARRAYRECTDLG: N_('Dizi'), MODULLER: N_('Modüller'), NAVVCUBE: N_('Görünüm küpü'), VSCURRENT: N_('Görsel stil'), KESITDUZLEM: N_('Kesit'), FLATSHOT: N_('Düz görünüş'), RSAHNE: N_('Render'), WSSETTINGS: N_('Çalışma alanı'), TEXTSCR: N_('Geçmiş'),
   SPELL: N_('Yazım denetimi'), TCASE: N_('Harf düzeni'), TXT2MTXT: N_('Yazıları birleştir'), JUSTIFYTEXT: N_('Yaslama'), SCALETEXT: N_('Yazı ölçekle'), TEXTMASK: N_('Yazı maskesi'),
-  ACTRECORD: N_('Kaydet'), ACTPLAY: N_('Oynat'), ACTMANAGER: N_('Makrolar'), APPLOAD: N_('LISP yükle'), SCRIPT: N_('Betik çalıştır'), PLUGINS: N_('Eklentiler'), STANDARDS: N_('Standartlar'), CHECKSTANDARDS: N_('Denetle'), LAYTRANS: N_('Katman çevir'), PURGEDLG: N_('Temizle'), OVERKILL: N_('Çiftleri sil'), AUDIT: N_('Denetle ve onar'), HIJYEN: N_('Proje temizliği'), COMPARE: N_('Karşılaştır'), REVETKI: N_('Revizyon etkisi'), GECMIS: N_('Geçmiş'), SURUM: N_('Sürüm kaydet'), PRECHECK: N_('Ön kontrol'),
+  ACTRECORD: N_('Kaydet'), ACTPLAY: N_('Oynat'), ACTMANAGER: N_('Makrolar'), APPLOAD: N_('LISP yükle'), SCRIPT: N_('Betik çalıştır'), PLUGINS: N_('Eklentiler'), STANDARDS: N_('Standartlar'), CHECKSTANDARDS: N_('Denetle'), LAYTRANS: N_('Katman çevir'), PURGEDLG: N_('Temizle'), OVERKILL: N_('Çiftleri sil'), AUDIT: N_('Denetle ve onar'), HIJYEN: N_('Proje temizliği'), COMPARE: N_('Karşılaştır'), REVETKI: N_('Revizyon etkisi'), GECMIS: N_('Geçmiş'), SURUM: N_('Sürüm kaydet'), PRECHECK: N_('Ön kontrol'), CAPRAZKONTROL: N_('Çapraz kontrol'),
   KISAYOL: N_('Kısayollar'), DSETTINGS: N_('Çizim ayarları'), OPTIONS: N_('Seçenekler'), PLOT: N_('Yazdır'), PUBLISH: N_('Yayınla'), PREVIEW: N_('Önizleme'), PAGESETUP: N_('Sayfa ayarı'), STYLESMANAGER: N_('Çizim stilleri'), VCADOUT: '.vcad', DWGOUT: 'DWG', PNGOUT: 'PNG', SVGOUT: 'SVG', '3DEXPORT': N_('3B model'), IFCVER: 'IFC', PROJEPAKET: N_('Proje paketi'),
   PARAMETERS: N_('Parametreler'), KISITDURUM: N_('Durum'), CSHOW: N_('Simgeler'), AUTOCONSTRAIN: N_('Otomatik'), DCLEN: N_('Uzunluk'), DCALIGNED: N_('Hizalı'), DCRAD: N_('Yarıçap'), DCDIAMETER: N_('Çap'), DCANGULAR: N_('Açı'), GCO: N_('Çakışık'), GROUP: N_('Grupla'), UNGROUP: N_('Grubu çöz'), GRUPLAR: N_('Grup yöneticisi'), QPROPS: N_('Hızlı özellikler'), COPYBASE: N_('Bazla kopyala'), RAPORPDF: N_('Rapor kitabı'),
   BEDIT: N_('Blok düzenle'), DYNBLOCK: N_('Dinamik blok'), BSAVE: N_('Bloğu kaydet'), BCLOSE: N_('Düzenleyiciyi kapat'), DIMSTYLE: N_('Ölçü stili'), DIMOVERRIDE: N_('Geçersiz kıl'), DIMREASSOCIATE: N_('Geometriye bağla'), DIMDISASSOCIATE: N_('İlişkiyi kaldır'), ARRAYEDIT: N_('Diziyi düzenle'), MLEADEREDIT: N_('Kılavuz ekle'), TABLE: N_('Tablo'), ARC: N_('Yay'), SAVEAS: N_('Farklı kaydet'), DRAWORDER: N_('Çizim sırası'), QSELECT: N_('Hızlı seçim'), PALETLER: N_('Araç paletleri'), VPSCALE: N_('Pencere ölçeği'),

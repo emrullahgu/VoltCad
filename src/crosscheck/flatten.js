@@ -35,20 +35,35 @@ export function tableGrid(T) {
  * @returns {{texts, hs, vs, inserts, tables, boxes, spaces: number, count: number}[]} çizim alanı (model, her pafta) başına bir liste
  */
 export function flattenDrawing(doc) {
-  const out = [];
-  const model = [];
-  for (const id of doc.order || []) { const e = doc.items.get(id)?.e; if (e) model.push([id, e]); }
-  out.push(flattenSpace(doc, model, ''));
+  const g = flattenSteps(doc);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** Aynı iş dilimler halinde (pencere donmasın): her adımda {done, total} nesne. spaces: yalnız bu alanlar ('' model, pafta adları); null: hepsi */
+export function* flattenSteps(doc, spaces = null) {
+  const out = [], lists = [], want = (n) => !spaces || spaces.includes(n);
+  if (want('')) {
+    const model = [];
+    for (const id of doc.order || []) { const e = doc.items.get(id)?.e; if (e) model.push([id, e]); }
+    lists.push(['', model]);
+  }
   for (const l of doc.layouts || []) {
+    if (!want(l.name)) continue;
     const ents = l._doc ? l._doc.order.map((id) => l._doc.items.get(id)?.e) : l.entities;
-    if (ents?.length) out.push(flattenSpace(doc, ents.map((e, i) => [`${l.name}:${i}`, e]), l.name));
+    if (ents?.length) lists.push([l.name, ents.map((e, i) => [`${l.name}:${i}`, e])]);
+  }
+  const total = lists.reduce((a, [, list]) => a + list.length, 0);
+  let base = 0;
+  for (const [space, list] of lists) {
+    const g = flattenSpace(doc, list, space);
+    for (;;) { const r = g.next(); if (r.done) { out.push(r.value); break; } yield { done: base + r.value, total }; }
+    base += list.length;
   }
   return out;
 }
 
 /** Daha uzun tek satır bir değer ya da başlık olamaz (şartname metni, bozuk veri) */
 const MAX_TEXT = 600;
-function flattenSpace(doc, list, space) {
+function* flattenSpace(doc, list, space) {
   const S = { space, texts: [], hs: [], vs: [], inserts: [], tables: [], count: list.length };
   const hidden = new Map(), copies = new Map();
   const isHidden = (n) => { let v = hidden.get(n); if (v === undefined) { const L = doc.layers?.get?.(n); v = !!L && (!!L.off || !!L.frozen); hidden.set(n, v); } return v; };
@@ -148,7 +163,8 @@ function flattenSpace(doc, list, space) {
       if (blk && depth < MAX_DEPTH && !(sym && info.sure)) for (const k of blockEntities(blk, e)) if (k?.type !== 'ATTDEF') visit(k, m, id, depth + 1, layer, [...stack, e.name], blk.entities, inSym || !!sym);
     }
   };
-  for (const [id, e] of list) visit(e, I, id, 0, e.layer || '0', [], null, false);
+  let n = 0;
+  for (const [id, e] of list) { visit(e, I, id, 0, e?.layer || '0', [], null, false); if (!(++n & 31)) yield n; }
   joinUnits(S);
   return S;
 }

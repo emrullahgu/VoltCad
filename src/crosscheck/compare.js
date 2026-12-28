@@ -72,7 +72,7 @@ function judge(item) {
 
 const rowsOf = (D) => D.rows || [];
 /** Numara dizisinde boşluk var: arada okunamayan bir satır olabilir, toplam satırlarla sınanamaz */
-const numberGap = (rows) => { const n = [...new Set(rows.map((r) => +(/(\d+)$/.exec(String(r.no?.v ?? ''))?.[1] ?? NaN)).filter((v) => v > 0))]; return n.length > 1 && Math.max(...n) - Math.min(...n) + 1 > n.length; };
+export const numberGap = (rows) => { const n = [...new Set(rows.map((r) => +(/(\d+)$/.exec(String(r.no?.v ?? ''))?.[1] ?? NaN)).filter((v) => v > 0))]; return n.length > 1 && Math.max(...n) - Math.min(...n) + 1 > n.length; };
 /** Başlığı devam parçası olduğunu söyleyen cetvel: toplamı yalnız kendi satırlarının değildir */
 const PART_TITLE = /DEVAMI?(?![A-Z])|(?<![A-Z])(?:CONT(?:INUED|D)?|FORTS|FORTSETZUNG|SUITE|SEGUE|CONTINUACION|CONTINUACAO)(?![A-Z])/;
 const first = (x) => (Array.isArray(x) ? x[0] : x);
