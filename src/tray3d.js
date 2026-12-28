@@ -400,7 +400,12 @@ export function cableArea(c = {}) {
     if (est) { od = est.od; estimated = true; }
   }
   if (!od) return { area: 0, od: null, estimated: false, count: nPar };
-  return { area: nPar * Math.PI * od * od / 4, od, estimated, count: nPar };
+  let area = nPar * Math.PI * od * od / 4, count = nPar;
+  for (const q of p?.sep || []) { // yanında ayrı çekilen koruma iletkeni / nötr: "3x(1x240)+1x120"
+    const k = (q.n * nPar) / (p.single ? p.cores : 1), d = estimateCableOd({ cores: 1, S: q.S }).od;
+    area += k * Math.PI * d * d / 4; count += k; estimated = true;
+  }
+  return { area, od, estimated, count };
 }
 
 // ---------------------------------------------------------------- devreler / beslemeler

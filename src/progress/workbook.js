@@ -125,7 +125,7 @@ export function progressSheets(st, res, o = {}) {
       const cums = items.filter((it) => Object.prototype.hasOwnProperty.call(p.cum, it.id));
       if (cums.length) {
         rows.push([], [bold(tOut('Doğrudan girilen kümülatif miktarlar'))], [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), '', '', tOut('Kümülatif'), tOut('Birim'), ''].map(head));
-        cums.forEach((it, j) => rows.push([j + 1, it.poz, wrap(it.desc), '', '', qty(P.items.get(it.id)?.cum ?? p.cum[it.id]), unitLabelOut(it.unit), '']));
+        cums.forEach((it, j) => { const x = P.items.get(it.id), v = x?.it || it; rows.push([j + 1, v.poz, wrap(v.desc), '', '', qty(x?.cum ?? p.cum[it.id]), unitLabelOut(v.unit), '']); }); // onaylı dönemde onay anındaki poz / tanım / birim
       }
       if (!p.lines.length && !cums.length) rows.push(['', note(tOut('Bu dönemde ölçüm satırı yok (miktarlar önceki dönemden taşındı)'))]);
       sheets.push({ name: tOut('Ataşman {no}', { no: p.no }), rows, widths: [6, 14, 40, 30, 20, 12, 8, 12], freeze: 3, landscape: true });

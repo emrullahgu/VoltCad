@@ -89,7 +89,8 @@ export function quantityDiff(oldRows, newRows, o = {}) {
   if (!o.keepSame) for (const { k, a, b } of list) {
     if (!a || !b || rows.some((r) => r.key === k)) continue;
     const pr = priceIn(prices, k, b.unit);
-    if (pr) { const v = round((+a.qty || 0) * pr.price, 2); tOld += v; tNew += round((+b.qty || 0) * pr.price, 2); }
+    const n = dig(b.unit); // yazılan (yuvarlanmış) miktarla: değişmeyen kalem tutar farkı üretmez
+    if (pr) { tOld += round(round(+a.qty || 0, n) * pr.price, 2); tNew += round(round(+b.qty || 0, n) * pr.price, 2); }
   }
   const ord = { added: 0, changed: 1, removed: 2, same: 3 };
   rows.sort((x, y) => String(x.cat).localeCompare(String(y.cat), 'tr') || ord[x.status] - ord[y.status] || String(x.item).localeCompare(String(y.item), 'tr', { numeric: true }));

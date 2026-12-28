@@ -115,7 +115,7 @@ export function ensureBalloonBlock(doc) {
 export function sectionText(row) {
   if (!row) return '';
   const s = String(row.cable || ''), p = parseCableText(s) || parsePairs(s);
-  if (p) { const g = s.slice(...p.at).replace(/\s+/g, '').replace(/×/g, 'x').replace(/\./g, ','); return p.single && p.cores > 1 ? `${p.cores}x(${g})` : g; }
+  if (p) { const g = s.slice(...p.at).replace(/\s+/g, '').replace(/[×хХ]/g, 'x').replace(/\./g, ','); return (p.single && p.cores > 1 ? `${p.cores}x(${g})` : g) + (p.sep || []).map((x) => (x.n > 1 ? `+${x.n}x(1x${x.S})` : `+1x${x.S}`).replace('.', ',')).join(''); }
   return row.S ? `${String(row.S).replace('.', ',')} mm²` : '';
 }
 

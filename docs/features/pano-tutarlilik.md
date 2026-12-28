@@ -41,6 +41,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 ## Kablo adı ve hesap kesiti
 
 - Kablo adı yazılınca kesit, koruma iletkeni, paralel sayısı ve malzeme hesaba alınır: `NYY 3x95+50`, `2x(5x120)`, `NAYY 4x150`.
+- Tek damarlı takımın yanındaki küçük iletken de okunur: `3x(1x240)+1x120` ve `NYY 4x95 + H07V-K 1x50` adlarında koruma iletkeni 120 ve 50 mm²'dir. `4C x 95`, `NYCWY 3x95 SM/50` ve Kiril harfli `5х16` yazımları da tanınır.
+- Anlaşılmayan ad tahmin edilmez (`3,5x95`, `3x12 AWG`, `NYY 4x16 + NYM 3x2,5`, iki kabloya tek koruma iletkeni yazan `2x(4x120)+1x120`): PANO penceresi bunu söyler, hesap S alanındaki kesitle sürer.
 - Ad paralel sayısını artık taşımıyorsa (`2x(5x120)` → `5x120`) n de 1 olur. `(2 damar)` gibi başka parantezler paralel sayısı değildir. Tek damarlı kablo adı (`NYY 1x240`) çok damarlıya çevrilmez; `4x1x240` ve `3x NYA 1x240` tek devrenin takımıdır, paralel sayılmaz. Tip kodu başta olmasa da malzeme okunur (`2x NAYY 4x150` → Al).
 - Kesit seçilince ad da değişir (`NYY 3x95+50` → `NYY 3x120+70`); azaltılmış koruma iletkeni hesapta da IEC 60364-5-54 Tablo 54.2'ye göre yenilenir. Hesaptaki paralel sayısı adda yazmıyorsa tek hat, cetvel ve rapor ada "(2 paralel)" ekler. Faz 3F yapılınca damar sayısı 5 olur.
 - Hattın ürünü değişince (ad, S, katalog kaydı, BOYUTLANDIR) elle girilen Iz′ silinir ve bildirilir; eski katalog kaydının bağı da kalkar. Yoksa önceki ürünün akımıyla "Uygun" çıkar, katalog listesi ve yük akışı önceki ürünü alırdı. Aynı adın yeniden yazılması ve gerilim eki (`0,6/1 kV`) değişiklik sayılmaz. n ya da faz sayısı (1F / 3F) değişince de Iz′ yeniden girilir. Döşeme yöntemi değişince girilen Iz′ korunur; değeri siz denetleyin.

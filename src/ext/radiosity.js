@@ -131,6 +131,16 @@ function validSolutions(doc, scene) {
 }
 
 /** Çözümün bayatlık durumu (güncel belge ve armatürlere göre): '' geçerli, aksi hâlde neden */
+/**
+ * Radyozite ve yaklaşık kullanım faktörü. Sahne güncel MF (ya da akı ölçeği) ile kuruludur, çözüm kendi MF'siyle: armatürler önce çözümün
+ * ölçeğine getirilir (ratio = güncel / çözüm, sceneScale), yoksa doğrudan ve dolaylı bileşen ayrı MF ile toplanırdı. UF MF'den bağımsızdır.
+ */
+export function solutionUf(room, sol, inRoom, ratio = 1) {
+  const mf = sol.MF > 0 ? sol.MF : 1, own = inRoom.map((L) => ({ ...L, k: L.k / (ratio > 0 ? ratio : 1) }));
+  const ap = utilisationFactor(room, own.map((L) => ({ ...L, k: L.k / mf }))); // lamba akısı MF = 1 sahnesiyle (room.js)
+  const r = utilisationFromRadiosity(room, sol, own, { lampFlux: ap.lampFlux, spacing: Math.max(0.25, sol.patchSize), rays: 64 });
+  return { rad: r.UF / mf, ap: ap.UF };
+}
 function staleReason(doc, sol, scene) {
   const room = roomsById(doc).get(String(sol.room.id));
   if (!room) return N_('oda silindi');
@@ -355,11 +365,7 @@ registerAction('radiosity', (ed, app) => {
             const room = roomsById(doc).get(String(sol.room.id));
             const inRoom = scene.filter((L) => inRoomPlan(sol.room.ring, L.x, L.y));
             if (room && inRoom.length && !st) {
-              // UF yaklaşığı ve lamba akısı MF = 1 sahnesiyle (room.js); radyozite Ē_wp MF ile çözüldüğünden MF'ye bölünür
-              const mf = sol.MF > 0 ? sol.MF : 1;
-              const ap = utilisationFactor(room, inRoom.map((L) => ({ ...L, k: L.k / mf })));
-              const r = utilisationFromRadiosity(room, sol, inRoom, { lampFlux: ap.lampFlux, spacing: Math.max(0.25, sol.patchSize), rays: 64 });
-              sol._uf = { rad: r.UF / mf, ap: ap.UF };
+              sol._uf = solutionUf(room, sol, inRoom, sceneScale(sol.sig, sceneSignature(scene, room.ring)));
             }
           }
           if (sol._uf) uf = sol._uf.ap != null ? t('{uf} (yaklaşık {ap})', { uf: fmtN(sol._uf.rad, 3), ap: fmtN(sol._uf.ap, 3) }) : fmtN(sol._uf.rad, 3);

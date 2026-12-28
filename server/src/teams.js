@@ -24,6 +24,9 @@ export function createTeams(ctx) {
     return { user, tm, role };
   }
 
+  /** Süresi bitmiş ekibin koltuk sayısı kayıtta durur ama yeni üye alınmaz; var olan üyeler ve bekleyen davetler silinmez */
+  const requireLive = (tm) => { if (!(Number(tm.until) > ctx.now())) throw new HttpError(409, 'team_expired', 'Ekip aboneliğinin süresi dolmuş'); };
+
   function view(tm) {
     return {
       id: tm.id, name: tm.name, owner: tm.owner, seats: tm.seats, seats_used: seatsUsed(tm), min_seats: PLANS.team.minSeats,
@@ -56,6 +59,7 @@ export function createTeams(ctx) {
     if (!email) throw new HttpError(400, 'invalid_email');
     const role = ROLES.includes(req.body.role) ? req.body.role : 'member';
     if (seatsUsed(tm) >= tm.seats) throw new HttpError(409, 'no_seats', 'Boş koltuk yok', { seats: tm.seats, seats_used: seatsUsed(tm) });
+    requireLive(tm);
     const existing = ctx.store.userByEmail(email);
     if (existing && memberRole(tm, existing.id)) throw new HttpError(409, 'already_member');
     if (pendingInvites(tm.id).some((i) => i.email === email)) throw new HttpError(409, 'already_invited');
@@ -86,6 +90,7 @@ export function createTeams(ctx) {
     const tm = ctx.store.get('teams', inv.team);
     if (!tm) throw new HttpError(400, 'invalid_token');
     if (Object.keys(tm.members).length >= tm.seats) throw new HttpError(409, 'no_seats', 'Boş koltuk yok'); // davet harcanmaz
+    requireLive(tm); // yenilenince aynı davet kabul edilir
     ctx.store.del('invites', id);
     tm.members[user.id] = inv.role;
     ctx.audit.append('team.joined', { actor: user.id, ip: req.ip, details: { team: tm.id, role: inv.role } });

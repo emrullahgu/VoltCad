@@ -576,6 +576,17 @@ test('r6-pafta: pafta yeniden adlandırma, kopyalama ve pencere değişikliği k
   a.doc.undo(); assert.deepEqual(sizes(), [['Zemin', 1, 1], ['Zemin (2)', 1, 1]]);
 });
 
+test('r6-pafta: commit dışı pafta silme ve ad değiştirme eski adlı nesne bırakmaz (katılan eşte silinen pafta dirilmez)', () => {
+  const seed = new CadDocument();
+  seed.layouts = ['P1', 'P2'].map((name, i) => ({ name, tab: i + 1, entities: [line(i, 0)], viewports: [] }));
+  const { peers: [a] } = session(2, { seedDoc: seed });
+  a.doc.layouts = a.doc.layouts.filter((L) => L.name !== 'P2'); a.doc.emit('change');
+  const katil = () => { const y = createCrdtDoc({ clientId: 77 }), doc = new CadDocument(); A.applyUpdate(y, A.encodeState(a.y), 'net'); bindDocument(doc, y, { mode: 'join', peer: 'K', remotePeer: 'peer' }); return doc.layouts.map((L) => [L.name, L._doc ? L._doc.order.length : L.entities.length]); };
+  assert.deepEqual(katil(), [['P1', 1]]);
+  a.doc.layouts[0].name = 'Zemin'; a.doc.emit('change');
+  assert.deepEqual(katil(), [['Zemin', 1]]);
+});
+
 test('r6-pafta: CHSPACE ve pafta adı çakışması karşı eşte nesne kaybettirmez', async () => {
   const { changeSpace } = await import('../src/ext/paper.js');
   const { renameLayout } = await import('../src/layout/list.js');

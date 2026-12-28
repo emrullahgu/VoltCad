@@ -146,11 +146,11 @@ function groupOfLeaf(leaf, top, circ) {
   return { group: controlGroupOf({ group: lg.g, pano: c.pano, devre: c.devre }), lg };
 }
 /** Alan içinde (en az bir yaprağı) bulunan üst düzey armatürlerin UID'leri */
-function insideUids(doc, ring, tops = topLums(doc)) {
+function insideUids(doc, ring, tops = topLums(doc), give = false) { // give: kimliği olmayan armatüre kimlik verilir (yoksa seçilmeyen armatür sonradan "yeni" sanılır, alana eklenen de sessizce sayılmaz)
   const out = [];
   for (const tt of tops) {
-    if (!tt.uid || isEmergencyOnly(tt.e)) continue;
-    if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid);
+    if ((!tt.uid && !give) || isEmergencyOnly(tt.e)) continue;
+    if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid ||= ensureUid(tt.e));
   }
   return out;
 }
@@ -180,7 +180,7 @@ export function createStudy(doc, ids, ring, { name = '' } = {}) {
     id: shortId('st'), name: String(name || '').trim() || tOut('Çalışma {n}', { n: st.studies.length + 1 }), ring: ring.slice(), params: P,
     toM: (H?.unitMm?.() || 1) / 1000,
     lums: tops.map((tt) => ({ uid: tt.uid, fp: fpOf(tt.e, doc.blocks), n: leavesOf(tt.e, doc.blocks).length })),
-    excluded: insideUids(doc, ring).filter((u) => !sel.has(u)),
+    excluded: insideUids(doc, ring, undefined, true).filter((u) => !sel.has(u)),
     typesFp: null, groups: [], scenes: defaultScenes(), activeScene: null, computedAt: null, issues: [], stale: null, field: null, perGroup: null, paramsDirty: false,
   };
   study.activeScene = study.scenes[0].id;
@@ -209,12 +209,13 @@ export function computeStudy(doc, study) {
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   if (!MEASURES.includes(P.measure)) P.measure = 'Eh';
   const tops = topLums(doc);
+  const inside = insideUids(doc, study.ring, tops, true);
   const byUid = new Map(tops.filter((tt) => tt.uid).map((tt) => [tt.uid, tt]));
   // armatür kümesi: hâlâ var olanlar + alana yeni girenler (dışarıda bırakılanlar hariç)
   const excl = new Set(study.excluded || []);
   const keep = study.lums.map((l) => byUid.get(l.uid)).filter(Boolean);
   const have = new Set(keep.map((tt) => tt.uid));
-  for (const u of insideUids(doc, study.ring, tops)) if (!have.has(u) && !excl.has(u)) { keep.push(byUid.get(u)); have.add(u); }
+  for (const u of inside) if (!have.has(u) && !excl.has(u)) { keep.push(byUid.get(u)); have.add(u); }
   if (!keep.length) throw new Error(t('Çalışmanın armatürleri çizimde yok'));
   study.excluded = (study.excluded || []).filter((u) => byUid.has(u));
   const circ = circuitResolver(doc);

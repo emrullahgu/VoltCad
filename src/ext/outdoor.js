@@ -240,8 +240,8 @@ export function cmdObtrusive(ed, lines, over = {}) {
   const z0 = numOr(P.z0, 1), z1 = numOr(P.z1, 2.5);
   if (!(z1 > z0)) throw new Error(t('Pencere üst kotu alt kotundan büyük olmalı'));
   const { scene, R, toM, ignNote, skipped } = sceneOf(doc, 1);
-  const windows = (lines || []).map(([a, b], i) => ({ p0: [a[0] * toM, a[1] * toM], p1: [b[0] * toM, b[1] * toM], z0, z1, face: P.face || 'auto', name: `${P.name || tcOut('bina', 'Pencere')} ${i + 1}` }))
-    .filter((w) => Math.hypot(w.p1[0] - w.p0[0], w.p1[1] - w.p0[1]) > 1e-6);
+  lines = (lines || []).filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) * toM > 1e-6); // sıfır boylu çizgi pencere değildir; çizime yazılan sonuç kendi çizgisinde kalır
+  const windows = lines.map(([a, b], i) => ({ p0: [a[0] * toM, a[1] * toM], p1: [b[0] * toM, b[1] * toM], z0, z1, face: P.face || 'auto', name: `${P.name || tcOut('bina', 'Pencere')} ${i + 1}` }));
   const rules = obtrusiveRulesNow();
   const res = eksikse(computeObtrusive(scene, { windows, zone: P.zone, period: P.period, rules, spacing: numOr(P.spacing, 0.5) }), skipped);
   const warnings = [...res.warnings, ...(R.issues || [])];

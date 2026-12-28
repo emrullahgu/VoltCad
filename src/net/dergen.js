@@ -556,7 +556,7 @@ function finish(A, regs, addIssue) {
     A.checks.push(out);
     if (!c.enabled) { out.note = t('kapalı'); continue; }
     const needValue = c.kind !== 'exportLimit';
-    if (needValue && c.value == null) { out.note = t('değer girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş ({v1}) — kontrol edilemedi', { id: c.id, label: label, v1: DURUM_TR[c.durum] || c.durum }), [], { rule: c.id }); continue; }
+    if (needValue && c.value == null) { out.note = t('değer girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş ({v1}) — kontrol edilemedi', { id: c.id, label: label, v1: DURUM_TR[c.durum] || c.durum }), [], { rule: c.id, optional: `${c.id} ${c.label}` }); continue; }
     const fail = (text, ids = []) => { out.ok = false; issue('GEN.REG', `${c.id} ${label}: ${text} [${out.clause}]`, ids, { severity: c.severity, rule: c.id, clause: out.clause }); };
     switch (c.kind) {
       // kurulu güç eşikleri evirici anma gücü Sr ile karşılaştırılır (ayarlanan P ya da Sr·cos φ değil: cos φ düşürmek ya da
@@ -619,7 +619,7 @@ function finish(A, regs, addIssue) {
         const lim = A.export?.limit;
         out.value = lim;
         out.actual = A.export?.P ?? null;
-        if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — kontrol edilemedi', { id: c.id, label: label }), [], { rule: c.id }); break; }
+        if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — kontrol edilemedi', { id: c.id, label: label }), [], { rule: c.id, optional: `${c.id} ${c.label}` }); break; }
         out.ok = (A.export.P ?? 0) <= lim + 1e-9;
         A.export.ok = out.ok; A.export.checkedBy = c.id;
         if (!out.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: A.export.from === 'ayar' ? t('GESBAGLANTI ayarı') : out.clause }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });

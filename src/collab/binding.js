@@ -453,6 +453,7 @@ export function bindDocument(doc, crdtDoc, opts = {}) {
     A.transact(crdtDoc, () => {
       syncOrder(doc, MODEL_SPACE, F);
       for (const L of doc.layouts || []) if (L._doc) syncOrder(L._doc, String(L.name), F);
+      syncLayoutNames(F); // commit dışı pafta ekleme / ad değiştirme / silme: nesneleri eski adla kalmasın
       writeRest(F);
     }, origin);
   });

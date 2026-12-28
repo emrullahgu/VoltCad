@@ -151,7 +151,7 @@ export function typeRecord(T) {
   const ls = lampSetFlux(ph, T.lampSet);
   const lampFlux = ls.flux != null ? ls.flux * (T.fluxScale ?? 1) : null;
   // dosyadaki şiddetler 1. lamba setine göredir: seçili set (ya da 'sum') ve kullanıcı Φ ölçeği akıya ve Imax'a birlikte uygulanır
-  const k = ph?.absolute ? 1 : lampSetScale(ph, T.lampSet ?? 0) * (T.fluxScale ?? 1);
+  const k = (ph?.absolute ? 1 : lampSetScale(ph, T.lampSet ?? 0)) * (T.fluxScale ?? 1); // mutlak fotometride de hesabın çarpanı (illum.js)
   let lumFlux = null;
   try { lumFlux = luminousFlux(ph) * k; } catch { lumFlux = null; }
   const set = Array.isArray(i.sets) && i.sets.length ? i.sets[Math.max(0, Math.min(i.sets.length - 1, T.lampSet === 'sum' ? 0 : +T.lampSet || 0))] : null;

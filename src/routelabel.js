@@ -10,7 +10,7 @@ const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const typeOf = (s) => (/\p{L}[\p{L}\p{N}-]+/u.exec(s)?.[0] || '').toUpperCase();
 /** Yalnız kablo adından mı oluşuyor (not eklenmiş etiket elle yazılmış sayılır) */
 function pure(s, p) {
-  const tail = s.slice(p.at[1]).replace(/\s*0[.,]6\s*\/\s*1\s*kV/i, '').trim();
+  const tail = s.slice(p.end).replace(/\s*0[.,]6\s*\/\s*1\s*kV/i, '').trim();
   return /^[\p{L}\p{N}-]*\s*(?:\d+\s*[xX×*]\s*\(?\s*)*$/u.test(s.slice(0, p.at[0])) && (/^\)?$/.test(tail) || (p.n > 1 && /^\)?\s*[(（][^()（）]*[)）]$/.test(tail)));
 }
 /** Etiketteki kablo cetveldekinden farklı mı; ondalık ayırıcı, boşluk ve dil farkı (2,5 / 2.5) fark değildir */

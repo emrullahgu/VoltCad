@@ -69,14 +69,14 @@ const yes = (s) => /^(1|E|EVET|Y|YES|TRUE|VAR)$/i.test(String(s ?? '').trim());
  * parts = [{n, cs}] grupları).
  */
 export function parseCableType(s) {
-  const t = String(s ?? '').replace(/×/g, 'x');
+  const t = String(s ?? '').replace(/[×хХ]/g, 'x');
   if (!t.trim()) return null;
   let m = /(\d+)\s*[xX*]\s*2\s*[xX*]\s*(\d+(?:[.,]\d+)?)/.exec(t);
   let n, cs, pe, pairs = 0, parts = null;
   const p = parseCableText(t);
   if (m) { pairs = +m[1]; n = pairs * 2; cs = num(m[2]); pe = false; }
   else if (p) {
-    const g = p.single ? [{ n: p.cores, S: p.S }] : p.parts.filter((x) => !x.conc); // eş merkezli iletken ("3x95/50") damar sayılmaz
+    const g = [...(p.single ? [{ n: p.cores, S: p.S }] : p.parts.filter((x) => !x.conc)), ...p.sep]; // eş merkezli iletken ("3x95/50") damar sayılmaz
     n = g.reduce((a, x) => a + x.n, 0); cs = p.S; pe = /g/i.test(t.slice(...p.at)) || /-J[ZB]?\b/i.test(t);
     if (g.length > 1) parts = g.map((x) => ({ n: x.n, cs: x.S }));
   } else {

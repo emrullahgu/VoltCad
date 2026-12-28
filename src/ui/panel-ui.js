@@ -10,7 +10,7 @@ import { projectBoq, boqCsv } from '../boq.js';
 import { syncPanel, syncAsking, markHand, collectCircuits, lightestPhase, getAttr } from '../electrical.js';
 import { suggestStartNo, scheduleDrift, commitCables, drawingCircuits, driftFor, driftHead, driftLines, driftNote, fixLumPower, LUM_BUTTON } from '../autocircuit.js';
 import { cableLabels, labelDrift, labelUpdates, labelText, labelTitle, labelFix, labelReport } from '../routelabel.js';
-import { applyCableText, setSection, withSection } from '../cabletext.js';
+import { applyCableText, cableUnread, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
 import { renamePanel, removePanel, circuitTracker, removeCircuit, fieldEdits, replaceProject } from '../panelkeys.js';
@@ -196,7 +196,7 @@ export function panelDialog({ focusPick = false } = {}) {
     /** Döşeme şekli değişti: elle girilen düzeltilmiş Iz′ eski döşemenindir; ürün değişmediği için silinmez, söylenir */
     const izStays = (list) => { const l = list.filter((c) => +c.Iz > 0); if (l.length) toast(t('Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.', { list: l.map((c) => `${c.no} (${fmtNum(+c.Iz)} A)`).join(', ') }), true); };
     /** Kablo adı: yazarken yalnız metin; bitince kesit / PE / paralel sayısı / malzeme addan alınır */
-    const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { izKeep(obj, () => applyCableText(obj, old)); old = obj.cable; refresh(); after(); } }); };
+    const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { izKeep(obj, () => applyCableText(obj, old)); if (obj.cable !== old && cableUnread(obj)) toast(t('Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.', { ad: obj.cable, s: +obj.S > 0 ? fmtNum(+obj.S) : '—' }), true); old = obj.cable; refresh(); after(); } }); };
     const cells = [], track = circuitTracker(() => C.project, pn, () => H().modelDoc, () => C.save()); // devre no değişince / devre silinince numaraya bağlı ayarlar
     const keep = keepFocus(f, 'input,select'), rows = () => keep(() => { buildRows(); refresh(); }); // satırlar ve sonuçlar yenilenir, klavye odağı aynı alanda kalır
     function buildRows() {

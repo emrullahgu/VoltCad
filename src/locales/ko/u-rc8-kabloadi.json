@@ -1,0 +1,4 @@
+{
+  "Sınır değeri girilmediği için denetlenmeyen isteğe bağlı koşullar: {list}. Değer girilince denetlenir.": "한계값이 입력되지 않아 검토하지 않은 선택 조건: {list}. 값을 입력하면 검토합니다.",
+  "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "케이블 이름을 해석할 수 없습니다: {ad}. 단면적, 보호 도체, 병렬 수를 이 이름에서 가져오지 않았으며 계산은 S = {s} mm²로 계속됩니다."
+}

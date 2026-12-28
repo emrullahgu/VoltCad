@@ -334,7 +334,9 @@ test('kablo adı: tek damarlı, iç içe paralel, damar notu, ayrı PE; paralel 
   assert.equal(parseCableText('2x(3x(1x150))').n, 2); assert.equal(parseCableText('2xNYY 4x120').n, 2);
   assert.equal(parseCableText('NYY 4x120 （2 根并联）').n, 2); assert.equal(parseCableText('NYY 3x70/35 (2 damar)').n, 1);
   assert.equal(withSection('NYY 1x240', { S: 150, three: true }), 'NYY 1x150');
-  assert.deepEqual(cableConflicts({ cable: 'NYY 3x95 + H07V 1x50', S: 95, phase: '3F' }), []);
+  // ayrı çekilen PE 50 mm² hesaba girmişse uyuşmazlık yok (damar sayısı eksik sayılmaz); girmemişse PE 95 mm² sayılmıştır, "NYY 3x95+50" gibi söylenir
+  assert.deepEqual(cableConflicts({ cable: 'NYY 3x95 + H07V 1x50', S: 95, Spe: 50, phase: '3F' }), []);
+  assert.deepEqual(cableConflicts({ cable: 'NYY 3x95 + H07V 1x50', S: 95, phase: '3F' }), cableConflicts({ cable: 'NYY 3x95+50', S: 95, phase: '3F' }));
   const c = { cable: '2x(5x120)', S: 120, n: 2 }; c.cable = '5x120'; applyCableText(c, '2x(5x120)'); assert.equal(c.n, undefined);
   const e = { cable: '5x150', S: 120, n: 2 }; applyCableText(e, '5x120'); assert.equal(e.n, 2, 'elle girilmiş n korunur');
   const l = cableLabel('2x(4x120) YVV', true, { S: 150, n: 3 }); assert.deepEqual([parseCableText(l).n, parseCableText(l).S], [3, 150]);

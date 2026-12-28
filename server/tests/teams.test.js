@@ -124,3 +124,20 @@ test('davet süresi 7 gün', async () => {
     assert.equal(r.status, 400);
   } finally { await s.close(); }
 });
+
+test('ekip: süresi dolan abonelikte yeni üye alınmaz; bekleyen davet harcanmaz, yenilenince kabul edilir', async () => {
+  const s = await startServer();
+  try {
+    const owner = await loginDesktop(s, 'sahip@firma.com', await registerAndVerify(s, 'sahip@firma.com'));
+    const teamId = (await req(s.base, 'POST', '/v1/teams', { token: owner.access_token, body: { name: 'Ekip' } })).json.id;
+    const abone = (until) => req(s.base, 'POST', `/v1/admin/teams/${teamId}/subscription`, { token: 'admin-test-token', body: { seats: 3, until } });
+    const davet = (email) => req(s.base, 'POST', `/v1/teams/${teamId}/invites`, { token: owner.access_token, body: { email } });
+    await abone(s.now() + 86400e3); assert.equal((await davet('uye1@firma.com')).status, 201);
+    const uye = await loginDesktop(s, 'uye1@firma.com', await registerAndVerify(s, 'uye1@firma.com')), token = lastMail(s.mailer, 'invite', 'uye1@firma.com').token;
+    const kabul = () => req(s.base, 'POST', '/v1/teams/invites/accept', { token: uye.access_token, body: { token } });
+    s.ctx.store.get('teams', teamId).until = s.now() - 1; // süre doldu, koltuk sayısı kayıtta duruyor
+    let r = await davet('uye2@firma.com'); assert.deepEqual([r.status, r.json.error], [409, 'team_expired']);
+    r = await kabul(); assert.deepEqual([r.status, r.json.error], [409, 'team_expired']);
+    await abone(s.now() + 86400e3); assert.equal((await kabul()).status, 200);
+  } finally { await s.close(); }
+});

@@ -127,7 +127,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
 
   // ---------- 3. Panolar ----------
   // uygunsuzluklar: metin (issues — eklenti bölümleriyle geriye uyumlu) + bulgu şeması (findings; src/rules/report.js)
-  const issues = [], findings = [];
+  const issues = [], findings = [], optional = []; // optional: sınır değeri girilmemiş isteğe bağlı koşullar (sectionErrors)
   const RC = { issues, findings };
   D.heading(tOut('3. Pano hesap cetvelleri'));
   order.forEach(({ p }, pi) => {
@@ -226,7 +226,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const open = () => { if (!opened) { opened = true; D.heading(tOut('3A. Ek hesaplar')); } };
     const DX = new Proxy(D, { get: (t, k) => (typeof t[k] === 'function' ? (...a) => { open(); return t[k](...a); } : t[k]) });
     for (const fn of EXT.reportSections) {
-      const ctx = { list, res, meta, src, order, f, issues, findings };
+      const ctx = { list, res, meta, src, order, f, issues, findings, optional };
       try { fn(DX, ctx); } catch (err) {
         // yarım kalan bölümün denetimleri sonuca katılmamıştır: rapor "tüm koşullar sağlanmaktadır" diyemez
         const msg = tOut('Bölüm oluşturulamadı: {msg}', { msg: err?.message || String(err) });
@@ -254,6 +254,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   if (unk.length) listOf(UNK, tnOut('{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', '{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', unk.length), unk);
   if (empty.length) D.para(tOut('Devre girilmediği için denetlenmeyen panolar: {list}.', { list: empty.join(', ') }), 9.5, { bold: true, color: UNK });
   if (spare.length) D.para(tOut('Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.', { list: spare.join(', ') }), 9.5, { bold: true, color: UNK });
+  if (optional.length) D.para(tOut('Sınır değeri girilmediği için denetlenmeyen isteğe bağlı koşullar: {list}. Değer girilince denetlenir.', { list: [...new Set(optional)].join('; ') }), 8.5, { color: '0.45 0.35 0.1' });
   const rowName = (p, c) => (c.virtual ? `${p.name} → ${String(c.no).replace(/^→/, '')}` : `${p.name}/${c.no}`);
   const noLen = order.flatMap(({ p }) => (res.get(p.name)?.rows || []).filter((c) => +c.P > 0 && !(+c.L > 0)).map((c) => rowName(p, c)));
   if (noLen.length) D.para(tOut('Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.', { list: noLen.join(', ') }), 8.5, { color: '0.45 0.35 0.1' });
