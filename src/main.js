@@ -1151,10 +1151,11 @@ async function publishLayouts() {
   if (!ls.length) { toast(t('Çizimde pafta (layout) yok — model için Ctrl+P kullanın'), true); return; }
   busy(true, t('{length} pafta PDF\'e aktarılıyor…', { length: ls.length }));
   try {
+    const lost = await EXT.imagesNote?.(doc, ls.map((L) => L.name));
     const pages = ls.map((L) => layoutPage(doc, L, { base: { mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw } })); // PAGESETUP varsa o
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-    toast(t('{length} sayfalık PDF hazır', { length: ls.length }));
+    toast(t('{length} sayfalık PDF hazır', { length: ls.length })); if (lost) toast(lost, true);
     pages.forEach((p, i) => { if (p.note === 'sheet-clipped') toast(`${ls[i].name}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`, true); });
   } catch (err) { console.error(err); toast(t('Paftalar PDF olarak yazılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
@@ -1292,7 +1293,7 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
   const vpOn = h('input', { type: 'checkbox', checked: true });
   const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === 'A3' }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
   const orient = h('select', {}, h('option', { value: '1', selected: true }, tc('kağıt yönü', 'Yatay')), h('option', { value: '0' }, tc('kağıt yönü', 'Dikey')));
-  const title = h('input', { value: baseName() });
+  const title = h('input', { value: panelProject.meta?.project || baseName() }); // proje adı girilmişse o: antet DWGPROPS'u izler
   const ok = () => {
     const bad = layoutNameError(nm.value, doc.layouts || []);
     if (bad) { err.textContent = bad; nm.focus(); return; }
@@ -1409,12 +1410,12 @@ function plotDialog() {
       resolve(true); close(); // modal açıkken indirme bağlantısı devre dışı kalır
       busy(true, t('PDF oluşturuluyor…'));
       try {
-        const lay = st.area === 'layout' && renderer.layout;
+        const lay = st.area === 'layout' && renderer.layout, lost = await EXT.imagesNote?.(doc, [lay ? renderer.layout.name : null]);
         const { bytes, scaleText } = await plotPdf(lay ? renderer.layout.paperDoc : doc, { layout: lay ? { viewports: renderer.layout.viewports, modelDoc: doc } : null, margin: lay ? 0 : undefined, noFrame: !!lay, window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
           title: lay ? null : { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString(numLocale(getOutLang())) } });
         const name = `${st.drawing || baseName()}${lay ? `_${renderer.layout.name}` : ''}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;
         await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-        toast(t('PDF hazır: {paper} {scaleText}', { paper: st.paper, scaleText }));
+        toast(t('PDF hazır: {paper} {scaleText}', { paper: st.paper, scaleText })); if (lost) toast(lost, true);
       } catch (err) { console.error(err); toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
     };
     f.append(h('h2', {}, t('Ölçekli PDF / yazdırma')),

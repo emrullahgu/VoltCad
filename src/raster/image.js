@@ -6,6 +6,7 @@
 //   key: ACAD_IMAGE_DICT anahtarı, path: kaydedilen dosya yolu, w × h: piksel, px/py: bir pikselin varsayılan boyu (11/21), h0: özgün tutamaç.
 // Böylece kopyalama, geri alma, pano ve .vcad ayrı bir tabloya gerek duymadan çalışır; aynı key'li resimler dosyada tek IMAGEDEF olur.
 // Kırpma sınırı piksel koordinatındadır: orijin SOL ÜST pikselin merkezi, y aşağı. Dünya: W = position + u·(px + 0,5) + v·(H − py − 0,5)
+import { isPlotLayer } from '../plot/noplot.js';
 
 export const IMG_SHOW = 1, IMG_SHOW_ROTATED = 2, IMG_CLIP = 4, IMG_TRANSPARENT = 8;
 /** Boyutu saçma olan (bozuk / kötü niyetli) dosyalar için piksel boyutu üst sınırı: yalnız geçerlilik, bellek ayrılmaz */
@@ -137,6 +138,21 @@ export function* rasterEntities(doc) {
   for (const it of doc?.items?.values?.() || []) yield* one(it?.e);
   for (const L of doc?.layouts || []) { if (L?._doc) { for (const it of L._doc.items.values()) yield* one(it?.e); } else for (const e of L?.entities || []) yield* one(e); }
   for (const [name, b] of doc?.blocks || []) if (!isSpaceBlock(name)) for (const e of b?.entities || []) yield* one(e);
+}
+/**
+ * Basılan sayfalarda görünen IMAGE / PDFUNDERLAY varlıkları. sheets: pafta adları (null: model alanı). Pafta, penceresi varsa modeli de basar; kapalı,
+ * donuk ya da yazdırılmayan katmandaki sayılmaz (blok başvurusunun kendi katmanı yalnız donuksa gizler). Bloklar yalnız kullanıldıkları yerde sayılır.
+ */
+export function printedRasters(doc, sheets) {
+  const out = new Set(), done = new Set(), L = doc.layers, prints = (e) => { const y = L?.get?.(e.layer); return !y?.frozen && (e.type === 'INSERT' || (!y?.off && isPlotLayer(e.layer, y))); };
+  const walk = (list) => { for (const e of list) { if (!e || !prints(e)) continue; if (isRaster(e)) out.add(e); else if (e.type === 'INSERT' && !done.has(e.name)) { done.add(e.name); walk(doc.blocks?.get(e.name)?.entities || []); } } };
+  const space = (d) => walk([...d.items.values()].map((it) => it.e));
+  for (const n of sheets) {
+    const S = n == null ? null : (doc.layouts || []).find((x) => x.name === n);
+    if (S) { if (S._doc) space(S._doc); else walk(S.entities || []); }
+    if (n == null || S?.viewports?.length) space(doc);
+  }
+  return out;
 }
 /** Çizimdeki resim tanımları: [{key, path, w, h, count, ents}] (key'e göre) */
 export function rasterDefs(doc) {

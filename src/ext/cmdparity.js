@@ -49,7 +49,7 @@ function tcountTool(ed) {
     const at = new Map(l.map((id, i) => [id, String(+(start + i * inc).toFixed(8))]));
     ed.doc.commit(t('Yazıları numarala'), l.map((id) => {
       const before = clone(ed.doc.items.get(id).e), after = clone(before), n = at.get(id);
-      delete after._fld; delete after._fldv; // canlı alan numarayı geri silerdi
+      for (const k of ['_fld', '_fldv', '_fldc', '_flds']) delete after[k]; // canlı alan numarayı geri silerdi
       after.text = find ? before.text.replace(find, () => n) : place === 'overwrite' ? n : place === 'prefix' ? `${n} ${before.text}` : `${before.text} ${n}`;
       return { id, before, after };
     }));

@@ -1,0 +1,7 @@
+{
+  "Bulunamayan ya da okunamayan resim ve PDF altlıkları içeriksiz basıldı: {list}": "누락되었거나 읽을 수 없는 이미지와 PDF 언더레이가 내용 없이 플롯됨: {list}",
+  "{name}: bulunamayan ya da okunamayan resim ve PDF altlıkları içeriksiz basılır: {list}": "{name}: 누락되었거나 읽을 수 없는 이미지와 PDF 언더레이는 내용 없이 플롯됩니다: {list}",
+  "VoltCAD projesi (.vcad) başka bir çizimin yayın listesine eklenemez; dosya sağlam. Projeyi açıp kendi sekmesinde yayınlayın ya da DXF / DWG olarak kaydedip o dosyayı ekleyin.": "VoltCAD 프로젝트(.vcad)는 다른 도면의 게시 목록에 추가할 수 없습니다. 파일은 정상입니다. 프로젝트를 열어 해당 탭에서 게시하거나, DXF / DWG로 저장한 뒤 그 파일을 추가하세요.",
+  "Dosyanın iç yapısı tanınmadığı için yeni nesne eklenemiyor. Dosyanız değişmedi; çizimi DWG R2000 kopyası, DXF ya da .vcad olarak kaydedebilirsiniz.": "파일의 내부 구조를 인식할 수 없어 새 객체를 추가할 수 없습니다. 파일은 변경되지 않았습니다. 도면을 DWG R2000 사본, DXF 또는 .vcad로 저장할 수 있습니다.",
+  "Pano ve hesap verileri ile proje bilgileri (DWGPROPS) DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "분전반 및 계산 데이터와 프로젝트 정보(DWGPROPS)는 DXF / DWG 파일에 기록되지 않습니다. 이 컴퓨터에만 저장되며 이 파일을 다시 열면 나타납니다. 표제란에 보이는 문자는 도면을 저장하면 파일에도 기록됩니다. 파일을 옮기거나 공유하려면 도면을 .vcad로 저장하세요."
+}

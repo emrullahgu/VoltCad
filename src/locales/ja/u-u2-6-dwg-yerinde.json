@@ -105,7 +105,6 @@
     "other": "{n} 件のオブジェクト操作をインプレース保存します"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "図面にハンドルのない図形またはハンドルが重複する図形があり、DWG オブジェクトと安全に対応付けできません",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "AuxHeader 内の $HANDSEED のコピーが見つかりません。追加はできません",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "LibreDWG で図形の一覧を取得できないため、検証できません: {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "追加された {h} が期待される画層にありません: {got}（期待値 {exp}）",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "追加された {h} の色が期待値と異なります: {got}（期待値 {exp}）",

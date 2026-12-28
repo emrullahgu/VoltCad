@@ -13,7 +13,7 @@ import { textFromStyle } from '../text/curstyle.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   fieldEnv, noteOpened, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
-  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
+  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, keepPastedText, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
   propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
 import { SYSVARS } from '../sysvars.js';
@@ -92,10 +92,19 @@ function schedule(event, delay = 150) {
   timer = setTimeout(() => { const ev = pending; pending = null; runUpdate(ev); }, delay);
 }
 function runUpdate(event, opts = {}) {
-  const H = getHost();
-  if (!H?.modelDoc) return null;
-  try { return updateAllFields(H.modelDoc, { event, ...opts }); } catch (err) { console.warn('Alan güncellemesi başarısız', err); return null; }
+  const H = getHost(), doc = H?.modelDoc;
+  if (!doc) return null;
+  try {
+    const { project, custom } = fieldEnv.base(), sig = JSON.stringify([project, custom]), was = shownInfo.get(doc);
+    const rep = updateAllFields(doc, { event, ...opts });
+    shownInfo.set(doc, sig);
+    // proje bilgisi değişti ve çizimdeki yazılar da değişti: DXF / DWG'de de dosya artık eskidir (yıldız, kapanışta soru). Açılıştaki güncelleme sayılmaz
+    if (event !== 'open' && was != null && was !== sig && rep.changed && !doc.dirty) { doc.dirty = true; H.tabCore?.titleChanged?.(); }
+    return rep;
+  } catch (err) { console.warn('Alan güncellemesi başarısız', err); return null; }
 }
+/** Çizimin yazılarında görünen proje bilgisi (belge → imza) */
+const shownInfo = new WeakMap();
 
 /** Son işlemde alan kodu geçen yazı var mı (alan yokken her değişiklikte tüm çizimi taramamak için) */
 function lastOpTouchesFields(doc) {
@@ -191,7 +200,7 @@ function currentContext(doc, event = 'manual') {
   return contextFor(md, spaceOfDoc(md, doc), fieldEnv.base(), { event, resolve: fieldResolver(md) });
 }
 
-registerTxHook({ before: (doc, changes) => followCopiedTargets(doc._model || doc, changes) }); // oda + alan etiketi birlikte kopyalanınca
+registerTxHook({ before: (doc, changes) => { followCopiedTargets(doc._model || doc, changes); keepPastedText(doc._model || doc, doc, changes, () => fieldEnv.base?.() || {}); } }); // oda + alan etiketi birlikte kopyalanınca
 
 /** Nesneye kalıcı alan kimliği verir (geri al/yinele kayıtlarına da işlenir: geri alınan değişiklik kimliği silmesin) */
 function ensureFid(doc, id) {
@@ -235,7 +244,7 @@ registerAction('fieldtotext', (ed) => {
   const ids = [...ed.sel].filter((id) => doc.items.has(id) && hasFields(doc.items.get(id).e));
   if (!ids.length) { msg(t('Seçimde alan yok'), true); return; }
   let n = 0;
-  doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; n++; } });
+  doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; delete h._flds; n++; } });
   msg(tn('{n} alan düz metne çevrildi', n));
 }, { needsSel: true });
 

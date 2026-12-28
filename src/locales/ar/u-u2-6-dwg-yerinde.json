@@ -110,7 +110,6 @@
     "other": "سيتم حفظ {n} عملية على الكائنات موضعيًا"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "يحتوي الرسم على كيانات بلا معرّف (Handle) أو بمعرّفات مكررة؛ لا يمكن مطابقتها بأمان مع كائنات DWG",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "لم يُعثر على نسخة $HANDSEED في AuxHeader؛ لا يمكن الإضافة",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "تعذّر الحصول على قائمة الكيانات من LibreDWG؛ التحقق غير ممكن: {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "المُضاف {h} ليس على الطبقة المتوقعة: {got} (المتوقع {exp})",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "المُضاف {h} ليس باللون المتوقع: {got} (المتوقع {exp})",

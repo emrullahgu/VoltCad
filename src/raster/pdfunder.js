@@ -5,7 +5,8 @@
 //   _und  {mono, bg, lay: ['-ad' | '+ad'], sz, hi, x}   tek renk, zemine uydur, kapatılan / açılan PDF katmanları, sz: sayfa boyu biliniyor,
 //                                     hi: bizim yorumlamadığımız 280 bitleri (32+), x: yorumlanmayan gruplar (aynen yazılır)
 // DXF ölçeği (41/42): çizim birimi / PDF inçi. Kırpma köşeleri (11/21) ölçeksiz inç, sol alt köşeden, y yukarı.
-// Sayfa boyu dosyada yoktur; PDF okununca fitPage ile oturur. Dosyaya yazılan değerler sayfa boyundan bağımsızdır.
+// Sayfa boyu PDFUNDERLAY'de yoktur; PDF okununca fitPage ile oturur. Bilinen boy XDATA'ya da yazılır (1040 genişlik, 1040 yükseklik, punto): PDF bulunamayınca
+// çerçeve doğru boyda görünür. Dosyaya yazılan öbür değerler sayfa boyundan bağımsızdır.
 import { isPdfUnderlay, hasClip, underlayIdentity, imgOrigin, imgU, imgV, clipPixels, clipOn, stemOf, isSpaceBlock, IMG_SHOW, IMG_SHOW_ROTATED, IMG_CLIP } from './image.js';
 
 export const PT_IN = 72;
@@ -101,17 +102,18 @@ export function underlayFromRaw(raw, defs, xd = []) {
   if ((v[230] != null && Math.abs(v[230] - 1) > 1e-9) || Math.abs(v[210] || 0) > 1e-9 || Math.abs(v[220] || 0) > 1e-9) return null;
   const sx = v[41] ?? 1, sy = v[42] ?? 1, a = (v[50] || 0) / R2D, fl = v[280] ?? 2;
   if (!sx || !sy) return null;
-  // sayfa boyu henüz bilinmiyor: kırpma kutusu ya da A4 (PDF okununca fitPage düzeltir)
-  const W = Math.max(...clip.map((p) => p.x * PT_IN), clip.length ? 1 : 595.28), H = Math.max(...clip.map((p) => p.y * PT_IN), clip.length ? 1 : 841.89);
-  const lay = [];
-  for (let i = 0, on = false; i < xd.length; i++) { if (xd[i][0] === 1001) on = up(xd[i][1]) === APP; else if (on && xd[i][0] === 1000) lay.push(decU(xd[i][1])); }
+  const lay = [], page = [];
+  for (let i = 0, on = false; i < xd.length; i++) { if (xd[i][0] === 1001) on = up(xd[i][1]) === APP; else if (on && xd[i][0] === 1000) lay.push(decU(xd[i][1])); else if (on && xd[i][0] === 1040) page.push(Number(xd[i][1])); }
+  const known = page.length === 2 && page.every((n) => n > 0 && n < 1e6);
+  // sayfa boyu yazılmamışsa: kırpma kutusu ya da A4 (PDF okununca fitPage düzeltir)
+  const W = known ? page[0] : Math.max(...clip.map((p) => p.x * PT_IN), clip.length ? 1 : 595.28), H = known ? page[1] : Math.max(...clip.map((p) => p.y * PT_IN), clip.length ? 1 : 841.89);
   const g = {
     position: { x: v[10], y: v[20], z: v[30] || 0 },
     uPixel: { x: (sx / PT_IN) * Math.cos(a), y: (sx / PT_IN) * Math.sin(a), z: 0 }, vPixel: { x: (-sy / PT_IN) * Math.sin(a), y: (sy / PT_IN) * Math.cos(a), z: 0 }, imageSize: { x: W, y: H },
     flags: (fl & 2 ? IMG_SHOW | IMG_SHOW_ROTATED : 0) | (fl & 1 ? IMG_CLIP : 0), clipping: fl & 1 && clip.length > 1 ? 1 : 0, clipMode: fl & 16 ? 1 : 0, contrast: v[281] ?? 100, fade: v[282] ?? 0,
     clippingBoundaryType: clip.length > 2 ? 2 : 1, countBoundaryPoints: clip.length || 2,
     clippingBoundaryPath: clip.length > 1 ? clip.map((p) => ({ x: p.x * PT_IN - 0.5, y: H - p.y * PT_IN - 0.5 })) : fullPath(W, H),
-    _idef: { ...d }, _und: { mono: fl & 4 ? 1 : 0, bg: fl & 8 ? 1 : 0, lay: unpackLay(lay), sz: 0, ...(fl & ~31 ? { hi: fl & ~31 } : {}), ...(x.length ? { x } : {}), ...(Math.abs((v[43] ?? sx) - sx) > 1e-9 ? { sz3: v[43] } : {}) },
+    _idef: { ...d }, _und: { mono: fl & 4 ? 1 : 0, bg: fl & 8 ? 1 : 0, lay: unpackLay(lay), sz: known ? 1 : 0, ...(fl & ~31 ? { hi: fl & ~31 } : {}), ...(x.length ? { x } : {}), ...(Math.abs((v[43] ?? sx) - sx) > 1e-9 ? { sz3: v[43] } : {}) },
   };
   if (x.some((p) => p[0] === 12)) g._und.cs = clipSig({ type: 'PDFUNDERLAY', ...g });
   return g;
@@ -196,7 +198,8 @@ export function underlayDxfWriter(e, owner, w) {
   const st = stateOf(w), def = defFor(w, st, e._idef), a = w.out.a, h = w.common('PDFUNDERLAY', e, owner, 'AcDbUnderlayReference');
   a.push([340, def.h]);
   for (const [c, v] of underlayGroups(e)) a.push([c, typeof v === 'number' ? w.num(v) : w.enc(v)]);
-  if (layOf(e).length) { w.ensureApp(APP); a.push([1001, APP]); for (const n of layXdata(e)) a.push([1000, w.enc(n)]); }
+  const sized = !!e._und?.sz && e.imageSize.x > 0 && e.imageSize.y > 0;
+  if (layOf(e).length || sized) { w.ensureApp(APP); a.push([1001, APP]); if (sized) a.push([1040, w.num(e.imageSize.x)], [1040, w.num(e.imageSize.y)]); for (const n of layXdata(e)) a.push([1000, w.enc(n)]); }
   def.re.push(h); st.n++;
   return true;
 }

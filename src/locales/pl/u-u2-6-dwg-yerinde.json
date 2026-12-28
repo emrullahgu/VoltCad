@@ -108,7 +108,6 @@
     "other": "{n} operacji na obiektach do zapisania w miejscu"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "rysunek zawiera elementy bez identyfikatora (handle) lub z powtórzonym identyfikatorem; nie można ich bezpiecznie dopasować do obiektów DWG",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "Nie znaleziono kopii $HANDSEED w AuxHeader; dodawanie jest niemożliwe",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "Nie udało się uzyskać listy elementów z LibreDWG; weryfikacja jest niemożliwa: {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "Dodany {h} nie jest na oczekiwanej warstwie: {got} (oczekiwano {exp})",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "Dodany {h} nie ma oczekiwanego koloru: {got} (oczekiwano {exp})",

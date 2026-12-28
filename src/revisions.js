@@ -269,7 +269,7 @@ function freezeRevAttrs(tb) {
     const no = tb.rows.find(({ e }) => nearPt(e.insertionPoint, last, tol))?.e.attribs?.find((a) => a.tag === 'REV_NO');
     if (!no?._fld) continue;
     const after = clone(antet), rev = after.attribs.find((a) => a.tag === 'REV');
-    rev._fld = no._fld; rev._fldv = no._fldv;
+    rev._fld = no._fld; rev._fldv = no._fldv; if (no._flds != null) rev._flds = clone(no._flds); else delete rev._flds;
     if (isObj(rev.text)) rev.text.text = attText(no); else rev.text = attText(no);
     out.push({ id, before: clone(antet), after });
   }

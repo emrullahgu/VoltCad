@@ -166,8 +166,11 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   if (readOnly()) return false;
   const s = normalizePageSetup(setup), asked = normalizePageSetup(setup);
   if (!s.title.drawing) s.title.drawing = baseName(H);
+  // açılmamış paftadaki ya da daha yüklenmemiş altlık beklenir; çizimin kapsamı PDF'in boyuna da bağlıdır
+  const lost = await registry.imagesNote?.(ctx.modelDoc || ctx.doc, [ctx.layout ? ctx.layoutName ?? ctx.layout.name : null]);
   const P = pdfOptions(ctx.doc, s, ctx);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
+  if (lost) say(lost, true);
   lastSetup = asked; // boş çizim adı boş kalır: çizim başka adla kaydedilirse yeni ad basılır
   for (const m of [...plotNotes(P, s), registry.staleDrawing?.()]) if (m) say(m, true);
   P.opts.onMissing = missingFont;
@@ -490,6 +493,7 @@ async function previewDlg(H, setup, ctx, wait, copies = 1) {
   const c = ctx || plotContext(H);
   const asked = setup || currentPageSetup(docOf(H), c.layoutName), s = normalizePageSetup(asked);
   if (!s.title.drawing) s.title.drawing = baseName(H);
+  await registry.imagesReady?.(c.modelDoc || c.doc).catch(() => []); // eksik altlık çizdirirken söylenir
   const P = pdfOptions(c.doc, s, c);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return null; }
   for (const m of [...plotNotes(P, s), registry.staleDrawing?.()]) if (m) say(m, true);

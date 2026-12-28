@@ -286,12 +286,16 @@ export function writeR2000(doc, changes = {}) {
   const out = new Uint8Array(pos);
   let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
   const dv = new DataView(out.buffer);
-  // AuxHeader (kayıt 5) HANDSEED kopyası: ODA düzeninde 79. bayttaki RL (TDCREATE/TDUPDATE'ten sonra); yalnız eski değere eşitse yazılır
+  // AuxHeader (kayıt 5) HANDSEED kopyası: ODA düzeninde 79. bayttaki RL (TDCREATE/TDUPDATE'ten sonra); yalnız eski değere eşitse yazılır.
+  // LibreDWG (VoltCAD'in kendi DWG yazıcısı) bölümü nesne haritasının ARDINA koyar ve kopyaya başlıktaki değerin bir fazlasını yazar: orada ikisi de kabul
+  // edilir, yeni değer başlıkla aynı yazılır. Sonuç yine save.js'in iki denetiminden (bütün nesneler yeniden okunup karşılaştırılır) geçer.
   const aux = doc.locators.find((l) => l.nr === 5);
   if (changes.handseed != null && doc.handseed && changes.handseed !== doc.handseed.value && aux?.size) {
     // kopya beklenen yerde değilse eski değer dosyada kalırdı: bayat $HANDSEED ile yazılmaz
-    if (aux.size < 83 || aux.at >= R.headerAt || u32(b, aux.at + 79) !== doc.handseed.value) throw new Error(N_('AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz'));
-    dv.setUint32(aux.at + 79, changes.handseed >>> 0, true);
+    const before = aux.at < R.headerAt, after = aux.at >= tailFrom && aux.at + aux.size <= b.length, ahead = aux.size < 83 ? -1 : u32(b, aux.at + 79) - doc.handseed.value;
+    const known = b[aux.at] === 0xFF && b[aux.at + 1] === 0x77 && b[aux.at + 2] === 0x01;
+    if (!(before && ahead === 0) && !(after && known && (ahead === 0 || ahead === 1))) throw new Error(N_('Dosyanın iç yapısı tanınmadığı için yeni nesne eklenemiyor. Dosyanız değişmedi; çizimi DWG R2000 kopyası, DXF ya da .vcad olarak kaydedebilirsiniz.'));
+    dv.setUint32(locators.find((l) => l.nr === 5).at + 79, changes.handseed >>> 0, true);
   }
   // 4) dosya başlığı konumlayıcıları + CRC
   locators.forEach((l, i) => { const o = 0x19 + i * 9; out[o] = l.nr; dv.setUint32(o + 1, l.at >>> 0, true); dv.setUint32(o + 5, l.size >>> 0, true); });

@@ -106,7 +106,6 @@
     "other": "{n} Objektvorgänge werden direkt gespeichert"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "die Zeichnung enthält Objekte ohne Handle oder mit doppelten Handles; sie können den DWG-Objekten nicht sicher zugeordnet werden",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "Die $HANDSEED-Kopie in AuxHeader wurde nicht gefunden; Hinzufügen nicht möglich",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "LibreDWG konnte die Objekte nicht auflisten; Verifizierung nicht möglich: {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "Das hinzugefügte {h} liegt nicht auf dem erwarteten Layer: {got} (erwartet {exp})",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "Das hinzugefügte {h} hat nicht die erwartete Farbe: {got} (erwartet {exp})",

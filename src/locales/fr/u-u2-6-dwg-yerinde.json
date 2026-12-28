@@ -107,7 +107,6 @@
     "other": "{n} opérations sur objets seront enregistrées sur place"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "le dessin contient des entités sans handle ou avec des handles en double ; elles ne peuvent pas être associées de façon sûre aux objets DWG",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "La copie de $HANDSEED dans AuxHeader est introuvable ; aucun ajout possible",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "LibreDWG n’a pas pu lister les entités ; vérification impossible : {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "L’élément ajouté {h} n’est pas sur le calque attendu : {got} (attendu : {exp})",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "L’élément ajouté {h} n’a pas la couleur attendue : {got} (attendu : {exp})",

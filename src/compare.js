@@ -87,7 +87,7 @@ export const COMPARE_DEFAULTS = Object.freeze({
 // ---------------------------------------------------------------- normalleştirme
 
 // Kimlik / dosya düzeni alanları (her düzeyde): dxfident.js VOLATILE kümesi + kopya kaynağı + LibreDWG köşe sıra no'su (id)
-const IDENT = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', '_srcUid', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
+const IDENT = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', '_srcUid', '_flds', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
   'ownerDictionarySoftId', 'ownerHandle', 'ownerSoftId', 'ownerHardId', 'reactors', 'softPointers', 'hardPointers', 'isInPaperSpace', 'extensionDictionary', 'id',
   'secondaryAttrsHardId', 'styleHandle', 'layerHandle', 'lineTypeHandle', 'subclassMarker', '_seq']);
 const TOP_SKIP = new Set(['data', 'id']);

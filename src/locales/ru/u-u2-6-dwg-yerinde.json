@@ -108,7 +108,6 @@
     "other": "На месте будет сохранено {n} операции с объектами"
   },
   "çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor": "в чертеже есть примитивы без дескриптора или с одинаковыми дескрипторами; их нельзя надёжно сопоставить с объектами DWG",
-  "AuxHeader içindeki $HANDSEED kopyası bulunamadı; ekleme yapılamaz": "Копия $HANDSEED в AuxHeader не найдена; добавление невозможно",
   "LibreDWG varlık dökümü alınamadı; doğrulama yapılamaz: {msg}": "Не удалось получить список примитивов LibreDWG; проверка невозможна: {msg}",
   "Eklenen {h} beklenen katmanda değil: {got} (beklenen {exp})": "Добавленный {h} не на ожидаемом слое: {got} (ожидался {exp})",
   "Eklenen {h} beklenen renkte değil: {got} (beklenen {exp})": "Цвет добавленного {h} не соответствует ожидаемому: {got} (ожидался {exp})",

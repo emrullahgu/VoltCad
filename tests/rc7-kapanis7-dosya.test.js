@@ -72,15 +72,18 @@ test('alan kaydı her kayıtta çoğalmaz: nesnede tek ve güncel VOLTCAD_FIELD 
   }
 });
 
-test('proje bilgisi sonradan girilince görünür, girilmeyen alan kalır; girilip silinen boşalır', async () => {
+test('proje bilgisi sonradan girilince görünür, girilmeyen alan kalır; girilip silinince dosyadaki yazı döner', async () => {
   dosya('ornek.vcad', META, { Revizyon: 'B' });
   const d = antetli(); guncelle(d);
   const g = await baskaYerde(d, 'js'); guncelle(g);
   dosya('gelen.dwg', { project: 'Yeni ad', location: '', owner: '', author: 'Can' }, {}); guncelle(g);
   let o = oku(g); assert.deepEqual([o.PROJE, o.YER, o.YAPI_SAHIBI, o.MUELLIF, o['%<OZEL:Revizyon>%']], ['Yeni ad', 'Ada 1', 'Ali Veli', 'Can', 'B']);
   dosya('gelen.dwg', { project: '', location: '', owner: '', author: '' }, { Revizyon: 'C' }); guncelle(g);
-  o = oku(g); assert.deepEqual([o.PROJE, o.YER, o.MUELLIF, o['%<OZEL:Revizyon>%']], ['gelen', 'Ada 1', '', 'C']);
-  dosya('gelen.dwg'); guncelle(g); assert.equal(oku(g)['%<OZEL:Revizyon>%'], '####');
+  o = oku(g); assert.deepEqual([o.PROJE, o.YER, o.MUELLIF, o['%<OZEL:Revizyon>%']], [META.project, 'Ada 1', META.author, 'C']); // rc.8: önceden dosya adı ve boş oluyordu, dosyadaki yazı siliniyordu
+  dosya('gelen.dwg'); guncelle(g); assert.equal(oku(g)['%<OZEL:Revizyon>%'], 'B');
+  // yazısı dosyadan gelmeyen alanda (bu programda eklenen antet) silinen değer boşalır
+  dosya('ornek.vcad', META, { Revizyon: 'B' }); const y = antetli(); guncelle(y); dosya('ornek.vcad'); guncelle(y);
+  o = oku(y); assert.deepEqual([o.PROJE, o.YER, o.MUELLIF, o['%<OZEL:Revizyon>%']], ['ornek', '', '', '####']);
 });
 
 test('proje adı yokken PROJE yazısı dosya adını izlemeyi sürdürür', async () => {

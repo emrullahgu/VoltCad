@@ -7,13 +7,14 @@
 //   IMAGE / IMAGEATTACH / RESIM (src/editor.js) aynı akıştır; pencerede "Çizime göm" seçilebilir. Gömülü altlık: ALTLIK. PDF: src/ext/pdfattach.js
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerLoadHook, registerNativeHook, registerInit, registerSysvar,
-  registerSavePathHook, registerPdfImageResolver, getHost, registerDocState,
+  registerSavePathHook, registerPdfImageResolver, getHost, registerDocState, registry,
 } from '../ext-api.js';
 import { isRaster, isImageRef, clipPatch, clipPixels, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
 import { createImageLoader, imageList, sniffImage, resolveRasterPdf, rebuildImages, MAX_FILE } from '../raster/store.js';
 import { rasterState, BLOBS } from '../raster/state.js';
 import { setDefPath, detachDef, rewritePaths } from '../raster/edit.js';
 import { pathKind, IMAGE_EXT, uncAllowed } from '../raster/paths.js';
+import { IMAGES_LOST, imageNames } from '../raster/lostnote.js';
 import { makeStoredPath } from '../xref.js';
 import { t, tn, N_ } from '../i18n.js';
 import { currentPath } from '../checkout.js';
@@ -86,6 +87,11 @@ registerLoadHook((_db, doc) => {
 });
 registerNativeHook({ key: 'rasterui', save: () => undefined, load: (doc) => opened(doc) });
 registerPdfImageResolver(resolveRasterPdf);
+/** Çıktıdan önce resim ve PDF altlıkları yüklenir; dönüş: gösterilemeyenlerin dosya adları. host: açık sekme olmayan çizimin yolu (bilinmiyorsa null); sheets: basılan paftaların adları, null: model */
+registry.imagesReady = async (doc, host, sheets) => [...new Set((doc && await loader?.settle(doc, host, sheets) || []).map((r) => fileOf(r.path) || r.key))];
+/** Aynısı, ileti olarak: '' = hepsi basılıyor. tr: t ya da tOut (belge dili) */
+registry.imagesNote = async (doc, sheets, tr = t) => { const l = await registry.imagesReady(doc, undefined, sheets).catch(() => []); return l.length ? tr(IMAGES_LOST, { list: imageNames(l) }) : ''; };
+registry.dropImages = (doc) => { if (doc?.blocks) loader?.forget(doc); };
 // Ü5.9: kayıtlar belgeye göredir (raster/state.js); arka planda kalan arama dönüşte sürer, kapanan sekmenin kopyaları bırakılır
 registerDocState({
   key: 'raster',
