@@ -96,10 +96,11 @@ function runUpdate(event, opts = {}) {
   if (!doc) return null;
   try {
     const { project, custom } = fieldEnv.base(), sig = JSON.stringify([project, custom]), was = shownInfo.get(doc);
-    const rep = updateAllFields(doc, { event, ...opts });
+    const info = event !== 'open' && was != null && was !== sig, rep = updateAllFields(doc, { event, track: info && !doc.dirty, ...opts });
     shownInfo.set(doc, sig);
-    // proje bilgisi değişti ve çizimdeki yazılar da değişti: DXF / DWG'de de dosya artık eskidir (yıldız, kapanışta soru). Açılıştaki güncelleme sayılmaz
-    if (event !== 'open' && was != null && was !== sig && rep.changed && !doc.dirty) { doc.dirty = true; H.tabCore?.titleChanged?.(); }
+    // proje bilgisi değişti ve çizimdeki yazılar ya da alan bağları (ör. antet artık dosya adını değil proje adını izliyor) da değişti: DXF / DWG'de de
+    // dosya artık eskidir (yıldız, kapanışta soru). Açılıştaki güncelleme sayılmaz
+    if (info && (rep.changed || rep.rebound) && !doc.dirty) { doc.dirty = true; H.tabCore?.titleChanged?.(); }
     return rep;
   } catch (err) { console.warn('Alan güncellemesi başarısız', err); return null; }
 }
@@ -244,7 +245,7 @@ registerAction('fieldtotext', (ed) => {
   const ids = [...ed.sel].filter((id) => doc.items.has(id) && hasFields(doc.items.get(id).e));
   if (!ids.length) { msg(t('Seçimde alan yok'), true); return; }
   let n = 0;
-  doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; delete h._flds; n++; } });
+  doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; delete h._flds; delete h._fldp; n++; } });
   msg(tn('{n} alan düz metne çevrildi', n));
 }, { needsSel: true });
 

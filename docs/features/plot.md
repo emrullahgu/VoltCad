@@ -39,7 +39,7 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 | Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve kendi eklediğiniz tablolar |
 | Gölgeli görünüm | Görüntülendiği gibi, tel kafes, gizli çizgi, tarama; kalite ve DPI (ayar saklanır; bkz. sınırlar) |
 | Seçenekler | Saydamlığı yazdır (varsayılan kapalı, AutoCAD gibi), PDF katmanları (varsayılan açık), Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |
-| Kısmi önizleme | Kâğıt, yazdırılabilir alan (kesikli) ve çizimin yeri (mavi; sığmıyorsa kırmızı); alan, kâğıt, ölçek ve uyarılar |
+| Kısmi önizleme | Kâğıt, yazdırılabilir alan (kesikli) ve çizimin yeri (mavi; sığmıyorsa kırmızı); alan, kâğıt, ölçek ve uyarılar. Uyarılar (kırpma, eksik altlık, eksik karakter) çıktı bitince sonuç iletisinde yeniden yazılır |
 
 "Sayfa ayarına kaydet" ayarları geçerli paftanın (ya da modelin) sayfa ayarı yapar. "Önizleme…" tam önizlemeyi açar ve
 kapatınca diyaloğa döner.

@@ -244,7 +244,7 @@ export function createSaver(d) {
     d.download(name, m.data, m.mime);
     return { name, how: 'download' };
   }
-  function report(m, r, { from = '', moved = true } = {}) {
+  function report(m, r, { from = '', moved = true, edited = false } = {}) {
     const p = { path: r.path || r.name, fmt: m.label };
     let s = r.how === 'share' ? t('Paylaşıldı: {path} — biçim: {fmt}.', p) : r.how === 'download' ? t('İndirildi: {path} — biçim: {fmt}.', p) : t('Kaydedildi: {path} — biçim: {fmt}.', p);
     if (m.note) s += m.note;
@@ -252,7 +252,8 @@ export function createSaver(d) {
     else if (extOf(from) === 'dwg') s += ' ' + t('Özgün {name} değiştirilmedi.', { name: from });
     const loss = [...m.lost, ...m.changed];
     if (loss.length) s += ' ' + loss.join('; ') + (dxfVerOf(m.id) ? '. ' + t('Ayrıntı: DOSYARAPORU') : '.');
-    toast(s, m.lost.length > 0);
+    if (edited) s += '\n' + t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.');
+    toast(s, edited || m.lost.length > 0);
   }
   /** Dosya adının uzantısı içerikle uyuşmuyor (kullanıcı pencerede değiştirdi): çizim o dosyaya taşınmaz */
   const wrongExt = (m, r) => extOf(r.name) !== m.ext && r.how !== 'share';
@@ -305,8 +306,7 @@ export function createSaver(d) {
     doc.dirty = edited; doc._damaged = null; // kurtarılan içerik artık kendi dosyasında
     d.saved?.({ native: id === 'vcad', edited }); // sekme: kurtarma kaydı, pano projesi
     d.updateTitle();
-    report(m, r, { from: from !== r.name ? from : '' });
-    if (edited) toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
+    report(m, r, { from: from !== r.name ? from : '', edited });
     return !doc.dirty;
   }
 

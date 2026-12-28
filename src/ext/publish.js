@@ -143,6 +143,13 @@ async function docForFile(file, { fresh = false } = {}) {
   return had;
 }
 
+/** Sayfa uyarıları; aynı uyarı bir kez, sayfa adlarıyla */
+function noteLines(notes) {
+  const by = new Map();
+  for (const n of notes) for (const m of plotNotes(n, n)) by.set(m, [...(by.get(m) || []), n.label]);
+  return [...by].map(([m, l]) => `${l.join(', ')}: ${m}`);
+}
+
 // ---------------------------------------------------------------- yayınlama
 
 /**
@@ -216,7 +223,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.stale) stale.push(baseOf(k));
     if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, images: opt.images === false ? [] : imgs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: [...[EXT.staleDrawing?.()].filter(Boolean), ...job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`))], loss };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, images: opt.images === false ? [] : imgs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: [...[EXT.staleDrawing?.()].filter(Boolean), ...noteLines(job.notes)], loss };
 
 }
 
@@ -378,15 +385,16 @@ async function openPublish() {
           try {
             const r = await runPublish(list, { options, meta, global, title: meta.title });
             if (r.file == null) return; // kayıt iptal
-            host.toast(t('{n} sayfa yayınlandı{font}', { n: r.pages, font: r.font ? t(' — gömülü yazı tipi: {name}', { name: r.font }) : '' }));
-            if (r.skipped.length) host.toast(t('Atlanan sayfalar: {list}', { list: r.skipped.join(', ') }), true);
-            if (r.missing) host.toast(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }), true);
-            if (r.xrefs.length) host.toast(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }), true);
-            if (r.images.length) host.toast(t(IMAGES_LOST, { list: imageNames(r.images) }), true);
-            for (const n of r.stylesMissing) host.toast(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }), true);
-            for (const m of r.notes) host.toast(m, true);
-            if (r.setupsMissing.length) host.toast(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }), true);
-            if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
+            const warns = [], warn = (m) => { warns.push(m); }; // tek bildirim: ileti kutusu tektir, art arda yazılanlar birbirini silerdi
+            if (r.skipped.length) warn(t('Atlanan sayfalar: {list}', { list: r.skipped.join(', ') }));
+            if (r.missing) warn(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }));
+            if (r.xrefs.length) warn(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }));
+            if (r.images.length) warn(t(IMAGES_LOST, { list: imageNames(r.images) }));
+            for (const n of r.stylesMissing) warn(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }));
+            for (const m of r.notes) warn(m);
+            if (r.setupsMissing.length) warn(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }));
+            if (r.stale.length) warn(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }));
+            host.toast([t('{n} sayfa yayınlandı{font}', { n: r.pages, font: r.font ? t(' — gömülü yazı tipi: {name}', { name: r.font }) : '' }), ...warns].join('\n'), warns.length > 0);
             resolve(r); close();
             await noticeLoss(r.loss); // eksik okunan çizim basıldı: kapatılana kadar durur
           } catch (err) { console.error(err); host.toast(t('Paftalar PDF olarak yazılamadı: {msg}', { msg: err.message }), true); }

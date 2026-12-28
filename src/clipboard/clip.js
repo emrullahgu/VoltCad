@@ -11,6 +11,7 @@ import { transformEntity, newItemId } from '../document.js';
 import { translate, scale as scaleM } from '../geometry.js';
 import { freshIdentity } from '../dxfident.js';
 import { newUid } from '../uid.js';
+import { drawingKey, adoptShownText } from '../fields.js';
 import { infAnchor } from '../infline.js'; // XLINE / RAY
 import { vpValid, vpBox, scaleVpModel } from '../layout/vp.js'; // r6-pafta
 import { mapOvr } from '../vplayers.js';
@@ -102,7 +103,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   const b = base || (bbox ? [bbox[0], bbox[1]] : infAnchor(items) || [0, 0]);
   const annoN = customScales(doc, [...entities, ...[...blocks.values()].flatMap((x) => x.entities)]);
   return {
-    format: 'voltcad-clip', version: 1, id: newUid(), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,
+    format: 'voltcad-clip', version: 1, id: newUid(), from: drawingKey(doc), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,
     base: [b[0], b[1]], entities, ...(groups.length ? { groups } : {}), ...(viewports.length ? { viewports } : {}), ...(doc.isPaper ? { paper: true } : {}), blocks: [...blocks.values()],
     layers: [...layers.values()].map((L) => { const o = jsonSafe(L); delete o.uid; delete o.handle; delete o._pass; return o; }),
     ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)), ...(Object.keys(tableStyles).length ? { tableStyles } : {}), ...(hasStyles(named) ? { named } : {}),
@@ -175,7 +176,7 @@ export function decodeClip(text, mem = null) {
   cleanTables(entities);
   const base = Array.isArray(o.base) && o.base.length === 2 && o.base.every(Number.isFinite) ? o.base : [0, 0];
   return {
-    format: o.format, version: 1, id: m[1], name: String(o.name || '').slice(0, 260), units: Number.isInteger(o.units) ? o.units : 0, base, entities, ...(viewports.length ? { viewports } : {}), ...(o.paper === true ? { paper: true } : {}),
+    format: o.format, version: 1, id: m[1], from: String(o.from || '').slice(0, 40), name: String(o.name || '').slice(0, 260), units: Number.isInteger(o.units) ? o.units : 0, base, entities, ...(viewports.length ? { viewports } : {}), ...(o.paper === true ? { paper: true } : {}),
     blocks: arr(o.blocks).filter((b) => isObj(b) && nameOk(b.name)).map((b) => ({ ...b, entities: cleanTables(arr(b.entities).filter(entOk).map(trimSrc)) })),
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
@@ -311,8 +312,9 @@ export function planPaste(doc, clip) {
   const uidMap = new Map(), olds = src.entities.map((e) => reidentify(doc, e, uidMap));
   const uids = new Set(uidMap.values());
   const m = factor !== 1 ? scaleM(factor, factor) : null;
-  const redraw = [];
+  const redraw = [], foreign = clip.from !== drawingKey(doc);
   src.entities.forEach((e, i) => {
+    if (foreign) adoptShownText(e);
     if (redrawOnPaste(doc, clip.tableStyles, e, factor)) { redraw.push(e); eachLayered(e, (o) => { o.layer = typeof o.layer === 'string' && o.layer ? mapLayer(o.layer) : '0'; }); for (const row of e._tbl.cells) for (const x of row || []) if (x?.blk) x.blk.name = mapBlock(x.blk.name); } else fix(e); // r5/tablo
     remapUids(e, uidMap);
     e = dropLooseAssoc(e, uids);
