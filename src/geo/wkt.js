@@ -55,10 +55,16 @@ export function crsFromPrj(text) {
   if (root.key === 'GEOGCS') return found(datum);
   const unit = kid(root, 'UNIT'), kind = norm(kid(root, 'PROJECTION')?.args[0]), par = Object.create(null);
   if (!near(unit?.args[1], 1, 1e-12)) return unknown;
-  for (const p of root.args) if (p?.key === 'PARAMETER') par[norm(p.args[0])] = p.args[1];
+  // Tanınmayan parametre (sıfır değilse) koordinatı değiştirir; adı bilinmediği için yok sayılamaz. Aynı adın iki değeri de çelişkidir
+  const known = kind === 'mercatorauxiliarysphere' ? ['falseeasting', 'falsenorthing', 'centralmeridian', 'standardparallel1', 'auxiliaryspheretype'] : ['falseeasting', 'falsenorthing', 'centralmeridian', 'scalefactor', 'latitudeoforigin'];
+  for (const p of root.args) if (p?.key === 'PARAMETER') {
+    const k = norm(p.args[0]), v = p.args[1];
+    if ((!known.includes(k) && v !== 0) || (par[k] !== undefined && par[k] !== v)) return unknown;
+    par[k] = v;
+  }
   const val = (k, def) => (par[k] === undefined ? def : par[k]);
   if (kind === 'mercatorauxiliarysphere') {
-    const plain = datum === 'WGS84' && el === ELLIPSOIDS.WGS84 && ['falseeasting', 'falsenorthing', 'centralmeridian', 'standardparallel1', 'auxiliaryspheretype'].every((k) => val(k, 0) === 0);
+    const plain = datum === 'WGS84' && el === ELLIPSOIDS.WGS84 && known.every((k) => val(k, 0) === 0);
     return plain ? found('WEBMERC') : unknown;
   }
   if (!['transversemercator', 'gausskruger'].includes(kind)) return unknown;

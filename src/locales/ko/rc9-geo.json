@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "짝지은 점 중 하나의 좌표가 없거나 잘못되었습니다",
   "Eşlenen noktalar aynı yerde": "짝지은 점들이 같은 위치에 있습니다",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "짝지은 점들이 한 직선 위에(또는 매우 가까이) 있습니다",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "잉여 측정이 없습니다: 대응의 정확도를 검사할 수 없습니다. 점을 하나 더 추가하십시오"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "잉여 측정이 없습니다: 대응의 정확도를 검사할 수 없습니다. 점을 하나 더 추가하십시오",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "파일에 여러 좌표계가 있습니다 ({list}). 좌표를 함께 읽을 수 없습니다",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "이름이 같은 필드의 값이 서로 달라 나머지는 접미사를 붙인 이름으로 읽었습니다: {list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "레코드 번호가 순서대로가 아닙니다 (여기에는 {no}). 속성이 잘못된 객체에 연결되었을 수 있습니다",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "이 격자 간격에 비해 좌표가 너무 큽니다. 배치와 단위를 확인하세요",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "구멍이 외부 경계 안에 없거나 같은 종류의 경계가 서로 포함되어 있습니다. 건축 가능 영역을 계산할 수 없습니다"
 }

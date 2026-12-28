@@ -11,7 +11,7 @@
   "Okuma ya da sınır denetimi tamamlanamadı": "읽기 또는 경계 검사를 완료하지 못했습니다",
   "Parsel alanı hesaplanamadı": "필지 면적을 계산할 수 없습니다",
   "Yükseklikler kayıtta saklanır. Çizim iki boyutludur.": "높이는 기록에 저장됩니다. 도면은 2차원입니다.",
-  "Katmanı açın, çözün ve kilidini kaldırın ({name})": "레이어를 켜고 동결 및 잠금을 해제하세요 ({name})",
+  "Katmanı açın, çözün ve kilidini kaldırın ({name})": "도면층을 켜고 동결 및 잠금을 해제하세요 ({name})",
   "Çizimdeki yerleşimin sistemi ya da birimi farklı": "도면의 배치 좌표계 또는 단위가 다릅니다",
   "Parsel oku": "필지 가져오기",
   "Çizim değişti": "도면이 변경되었습니다",
@@ -42,5 +42,16 @@
   "Vaziyet planı güncel değil": "배치도를 업데이트해야 합니다",
   "Bir parsel ya da kapalı çoklu çizgi seçin": "필지 또는 닫힌 폴리선을 선택하세요",
   "Harita": "지도",
-  "Yeniden yerleştirme önceki çıktıyı siler": "다시 배치하면 이전 결과가 삭제됩니다"
+  "Yeniden yerleştirme önceki çıktıyı siler": "다시 배치하면 이전 결과가 삭제됩니다",
+  "{what}: \"{name}\" adlı girdi birden çok kez var": "{what}: \"{name}\" 항목이 두 번 이상 있습니다",
+  "{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir": "이미 도면에 있는 필지: {n}. 배치하면 같은 자리에 두 번 그려집니다",
+  "Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin": "새 필지가 도면의 필지에서 {km} km 떨어져 있습니다. 좌표계와 축 순서를 확인하세요",
+  "Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın": "도면 필지의 좌표계와 단위: {system} · {unit}. 다른 설정으로 가져오려면 먼저 해당 필지를 삭제하거나 새 도면을 여세요",
+  "Girdiler değişti. Önizleme düğmesine basın.": "입력이 변경되었습니다. 미리보기를 누르세요.",
+  "Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır": "필지에 배치 기록이 없습니다. 좌표는 도면 자체의 좌표입니다",
+  "Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş": "필지 경계가 가져온 좌표와 다릅니다. 이동되었거나 편집되었습니다",
+  "Önceki planda ölçülen {n} nesne çizimde yok": "이전 배치도에서 측정했으나 도면에 없는 객체: {n}",
+  "{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez": "이전 결과의 사본 또는 분해된 부분: {n}. 삭제되지 않습니다",
+  "Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)": "축척 분모를 천 단위 구분 기호 없이 입력하세요 (예: 1000)",
+  "Önceki planda ölçülen nesneleri de ölç ({n})": "이전 배치도의 객체도 측정 ({n})"
 }

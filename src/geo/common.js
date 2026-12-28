@@ -58,6 +58,16 @@ export function placer(text) {
     return t('satır {line}, sütun {col}', { line: a + 1, col: pos - nl[a] });
   };
 }
+/** Yinelenen alan adlarına ek: ilk ad olduğu gibi, sonra "ad_", "ad_2", "ad_3" …; sayaç ada bağlıdır, her yinelemede baştan aranmaz */
+export function uniqueNamer() {
+  const used = new Set(), next = new Map();
+  return (name) => {
+    let k = name, n = next.get(name) || 0;
+    while (used.has(k)) { n++; k = n === 1 ? `${name}_` : `${name}_${n}`; }
+    next.set(name, n); used.add(k);
+    return k;
+  };
+}
 const NAME_KEYS = ['name', 'ad', 'adi'];
 /** Nesnenin adı: name / ad / adi özelliği (büyük küçük harf ayrımsız), yoksa null */
 export function nameOf(props) {

@@ -42,5 +42,16 @@
   "Vaziyet planı güncel değil": "Planimetria da aggiornare",
   "Bir parsel ya da kapalı çoklu çizgi seçin": "Selezionare una particella o una polilinea chiusa",
   "Harita": "Mappa",
-  "Yeniden yerleştirme önceki çıktıyı siler": "Il nuovo posizionamento elimina il risultato precedente"
+  "Yeniden yerleştirme önceki çıktıyı siler": "Il nuovo posizionamento elimina il risultato precedente",
+  "{what}: \"{name}\" adlı girdi birden çok kez var": "{what}: la voce \"{name}\" è presente più volte",
+  "{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir": "Particelle già presenti nel disegno: {n}. Inserendole verranno disegnate due volte sovrapposte",
+  "Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin": "Le nuove particelle distano {km} km da quelle del disegno; controllare il sistema e l’ordine degli assi",
+  "Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın": "Sistema e unità delle particelle del disegno: {system} · {unit}. Per usarne altri, eliminare prima quelle particelle o aprire un nuovo disegno",
+  "Girdiler değişti. Önizleme düğmesine basın.": "I dati sono cambiati. Premere Anteprima.",
+  "Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır": "La particella non ha un record di posizionamento: le coordinate sono quelle proprie del disegno",
+  "Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş": "Il confine della particella è diverso dalle coordinate importate: è stato spostato o modificato",
+  "Önceki planda ölçülen {n} nesne çizimde yok": "Oggetti misurati nella planimetria precedente e assenti dal disegno: {n}",
+  "{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez": "Copie o parti esplose del risultato precedente: {n}. Non verranno eliminate",
+  "Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)": "Inserire il denominatore della scala senza separatore delle migliaia (ad es. 1000)",
+  "Önceki planda ölçülen nesneleri de ölç ({n})": "Misurare anche gli oggetti della planimetria precedente ({n})"
 }

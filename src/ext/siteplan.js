@@ -2,15 +2,16 @@
 import { registerAction, registerCommand, getHost } from '../ext-api.js';
 import { t, fmtNum } from '../i18n.js';
 import { crsOf } from '../geo/crs.js';
-import { boxOf, checkRange, checkRings, makeResult } from '../geo/common.js';
-import { measureParcel } from '../geo/parcel.js';
+import { boxOf, checkRange, checkRings, makeResult, ringInfo, ringInside } from '../geo/common.js';
+import { TYPE_TR } from '../qprops.js';
+import { measureParcel, removeDuplicateVertices } from '../geo/parcel.js';
 import {
   borderDistances, coordinateGrid, DRAWING_UNITS, makePlacement, northArrow, parcelLabel,
   readPlacement, roundStep, scaleBar, setbackArea, sideLabels, toDrawing, toGrid, vertexTable,
 } from '../geo/siteplan.js';
 import {
   commitGeo, decimal, drawingUnit, geoButton, geoDialog, geoField, geoSelect, geoStore,
-  geoTable, geoTag, polyline, writing,
+  geoTable, geoTag, layers as parcelLayers, liveParcels, livePlacement, polyline, writing,
 } from './geomap.js';
 
 const layers = { grid: 'VC-VAZIYET-AG', text: 'VC-VAZIYET-YAZI', setback: 'VC-VAZIYET-YAKLASMA', distance: 'VC-VAZIYET-MESAFE' };
@@ -28,12 +29,23 @@ function straight(e) {
     (!e.extrusionDirection || (e.extrusionDirection.x === 0 && e.extrusionDirection.y === 0 && e.extrusionDirection.z === 1));
 }
 
-// Elle çizilmiş tek kapalı sınırın kayıtlı sistemi yoksa çizimin kendi sıfırı kullanılır.
+// Elle çizilmiş (ya da DXF ile kaydı olmadan gelmiş) sınırın kayıtlı sistemi yoksa çizimin kendi sıfırı kullanılır.
+// Parsel etiketi taşıyan sınırın delikleri, aynı etiketle delik katmanında ve sınırın içinde duranlardır.
 function drawingParcel(doc, entity) {
   const unit = drawingUnit(doc);
-  const placement = geoStore().parcels[0]?.placement || makePlacement({ origin: [0, 0], unit }).placement;
-  return { id: entity.uid, title: t('Parsel {no}', { no: entity.handle || entity.uid }), data: {},
-    placement, uids: [entity.uid], rings: [{ part: 0, hole: false }] };
+  const known = geoStore().parcels.find(p => p.id === entity.geoParcel)?.placement || livePlacement(doc);
+  const placement = known || makePlacement({ origin: [0, 0], unit }).placement;
+  const uids = [entity.uid], rings = [{ part: 0, hole: false }];
+  if (entity.geoParcel) {
+    const outer = ringInfo(entity.vertices.map(xy));
+    for (const { e } of doc.items.values()) {
+      if (e.geoParcel !== entity.geoParcel || e.layer !== parcelLayers.hole || !straight(e) || !(e.flag & 1)) continue;
+      if (!ringInside(ringInfo(e.vertices.map(xy)), outer)) continue;
+      uids.push(e.uid);
+      rings.push({ part: 0, hole: true });
+    }
+  }
+  return { id: entity.uid, title: t('Parsel {no}', { no: entity.handle || entity.uid }), data: {}, placement, uids, rings, drawn: true, unplaced: !known };
 }
 
 export function liveParcel(doc, parcel, items = lookup(doc)) {
@@ -47,18 +59,24 @@ export function liveParcel(doc, parcel, items = lookup(doc)) {
       return fail(t('Parsel sınırı eksik, açık ya da eğri'));
     }
     const { hole, part } = parcel.rings[i];
-    const points = e.vertices.map(v => toGrid(pl.placement, xy(v)));
-    if (points.some(p => !p.every(Number.isFinite))) return fail(t('Parsel sınırı eksik, açık ya da eğri'));
+    const { points } = removeDuplicateVertices(e.vertices.map(v => toGrid(pl.placement, xy(v))));
+    if (points.length < 3 || points.some(p => !p.every(Number.isFinite))) return fail(t('Parsel sınırı eksik, açık ya da eğri'));
     rings.push({ hole, part, points });
   }
   const check = makeResult();
   checkRings(rings, check, '', 0);
   check.res.features.push({ rings });
   checkRange(check, crsOf(pl.placement.crs));
-  if (check.res.problems.length) return fail(check.res.problems.map(p => p.message).join('\n'));
+  const problems = check.res.problems.filter(p => p.level !== 'info');
+  if (problems.length) return fail(problems.map(p => p.message).join('\n'));
   const area = measureParcel({ rings }, { crs: pl.placement.crs }).planeArea;
   if (!(area > 0)) return fail(t('Parsel alanı hesaplanamadı'));
-  return { ok: true, placement: pl.placement, rings, area, signature: JSON.stringify(rings) };
+  // Okunan parselin sınırı taşınmış ya da düzenlenmişse koordinatlar artık dosyadakiler değildir
+  const edited = !!parcel.source && rings.some((r, i) => {
+    const was = parcel.rings[i].points;
+    return was.length !== r.points.length || r.points.some((p, j) => Math.hypot(p[0] - was[j][0], p[1] - was[j][1]) > 1e-3);
+  });
+  return { ok: true, placement: pl.placement, rings, area, edited, signature: JSON.stringify(rings) };
 }
 
 function objectAt(entity, placement) {
@@ -66,9 +84,9 @@ function objectAt(entity, placement) {
   if (entity.type === 'POINT') vertices = [entity.position];
   if (entity.type === 'LINE') vertices = [entity.startPoint, entity.endPoint];
   if (straight(entity)) vertices = entity.vertices;
-  return { name: entity.type + ' ' + (entity.handle || entity.uid), closed: !!(entity.flag & 1),
-    points: vertices?.map(v => toGrid(placement, xy(v))) };
+  return { closed: !!(entity.flag & 1), points: vertices?.map(v => toGrid(placement, xy(v))) };
 }
+const objectName = e => (TYPE_TR[e.type] || e.type) + ' ' + (e.handle || e.uid);
 
 export function siteStale(doc, parcel) {
   const plan = planOf(parcel);
@@ -185,7 +203,7 @@ export function previewSite(doc, parcel, options, selected = []) {
   for (const uid of selected) {
     const e = items.get(uid)?.entity;
     if (!e) return fail(t('Çizim değişti'));
-    objects.push({ uid, ...objectAt(e, placement) });
+    objects.push({ uid, name: objectName(e), ...objectAt(e, placement) });
   }
   const distances = borderDistances(rings, objects);
   const report = [parcel.title, '1:' + scale, ...label.lines.filter(l => l.kind !== 'title').map(l => l.text),
@@ -197,19 +215,18 @@ export function placeSite(doc, parcel, plan) {
   if (!plan.ok) return plan;
   const items = lookup(doc);
   const live = liveParcel(doc, parcel, items);
-  if (!live.ok || live.signature !== plan.signature || plan.objects.some(({ uid, ...obj }) => {
+  if (!live.ok || live.signature !== plan.signature || plan.objects.some(({ uid, name, ...obj }) => {
     const e = items.get(uid)?.entity;
     return !e || JSON.stringify(objectAt(e, live.placement)) !== JSON.stringify(obj);
   })) return fail(t('Çizim değişti'));
-  const store = geoStore();
-  const before = store.plans || [];
+  const before = geoStore().plans || [];
   const previous = planOf(parcel);
   const old = (previous?.output || []).map(uid => items.get(uid)).filter(o => o?.entity.geoPlan === parcel.id);
   const entities = drawPlan(plan).map(e => ({ ...e, geoPlan: parcel.id }));
-  const objects = plan.objects.map(({ uid, ...obj }) => ({ uid, signature: JSON.stringify(obj) }));
+  const objects = plan.objects.map(({ uid, name, ...obj }) => ({ uid, signature: JSON.stringify(obj) }));
   return commitGeo(doc, t('Vaziyet planı'), entities, old, (redo, output) => {
-    store.plans = redo ? [...before.filter(p => p.parcel !== parcel.id),
-      { parcel: parcel.id, signature: plan.signature, options: plan.options, objects, output }] : before;
+    geoStore().plans = redo ? [...before.filter(p => p.parcel !== parcel.id),
+      { parcel: parcel.id, signature: plan.signature, options: plan.options, objects, output, ...(parcel.drawn ? { drawn: parcel } : {}) }] : before;
   });
 }
 
@@ -230,7 +247,19 @@ function siteFields(doc, parcel, selection, body, place) {
     input(prior?.signature === live.signature ? saved.setbacks?.[i]?.[j] : null)));
   const table = vertexTable(live.rings, { start: 'file', direction: 'file', digits: 3 });
   const rows = table.rows.map(r => [...r.cells, distances[r.ring - 1][r.index]]);
-  const selected = selection.filter(e => !parcel.uids.includes(e.uid) && !e.geoParcel && !e.geoPlan);
+  const selected = selection.filter(e => !parcel.uids.includes(e.uid) && !e.geoParcel && !e.geoPlan).map(e => e.uid);
+  // Yenileme, önceki planda ölçülen nesneleri sessizce bırakmaz
+  const items = lookup(doc), measured = (prior?.objects || []).map(o => o.uid).filter(uid => !selected.includes(uid));
+  const earlier = measured.filter(uid => items.has(uid)), lost = measured.length - earlier.length;
+  const keep = h('input', { type: 'checkbox', checked: true });
+  keep.checked = true;
+  const strays = [...items.values()].filter(({ entity: e }) => e.geoPlan === parcel.id && !prior?.output.includes(e.uid)).length;
+  const notes = [
+    parcel.unplaced ? t('Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır') : null,
+    live.edited ? t('Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş') : null,
+    lost ? t('Önceki planda ölçülen {n} nesne çizimde yok', { n: lost }) : null,
+    strays ? t('{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez', { n: strays }) : null,
+  ].filter(Boolean);
   const result = h('div', {});
   const submit = geoButton(t('Çizime işle'), () => {
     if (plan?.ok) place(() => placeSite(doc, parcel, plan));
@@ -239,19 +268,23 @@ function siteFields(doc, parcel, selection, body, place) {
   const refresh = () => {
     const options = { scale: decimal(scale.value), step: decimal(step.value), deedArea: decimal(deed.value),
       north: north.value, setbacks: distances.map(r => r.map(v => decimal(v.value))) };
-    plan = previewSite(doc, parcel, options, selected.map(e => e.uid));
+    // 1.000 → 1:1 olurdu
+    plan = /^\d{1,3}(?:[.,]\d{3})+$/.test(scale.value.trim()) ? fail(t('Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)'))
+      : previewSite(doc, parcel, options, keep.checked ? [...selected, ...earlier] : selected);
     submit.disabled = !plan.ok;
     result.replaceChildren(...(plan.ok ? plan.report : [plan.problem]).map(text => h('div', {}, text)));
   };
-  const invalidate = () => { plan = null; submit.disabled = true; result.replaceChildren(); };
+  const invalidate = () => { plan = null; submit.disabled = true; result.replaceChildren(h('div', {}, t('Girdiler değişti. Önizleme düğmesine basın.'))); };
   const controls = h('div', { oninput: invalidate, onchange: invalidate },
     geoField(t('Ölçek') + ' 1 :', scale), geoField(t('Ağ aralığı (m)'), step),
     geoField(t('Tapu alanı (m²)'), deed), north,
+    earlier.length ? geoField(t('Önceki planda ölçülen nesneleri de ölç ({n})', { n: earlier.length }), keep) : null,
     geoTable([...table.columns, t('Yaklaşma (m)')], rows));
   const system = crsOf(live.placement.crs)?.name || t('Yerel düzlem (m)');
   body.replaceChildren(h('p', {}, system, ' · ', live.placement.unit, ' · ', parcel.title),
     stale ? h('p', { style: 'color:var(--warn)' }, t('Vaziyet planı güncel değil')) : null,
     prior ? h('p', {}, t('Yeniden yerleştirme önceki çıktıyı siler')) : null,
+    ...notes.map(text => h('p', { style: 'color:var(--warn)' }, text)),
     controls, result, h('div', { class: 'actions' }, geoButton(t('Önizleme'), refresh), submit));
   refresh();
 }
@@ -260,10 +293,14 @@ export function siteDialog(ed) {
   const doc = ed.doc, { h } = getHost();
   const selection = [...ed.sel].map(id => doc.items.get(id)?.e).filter(Boolean);
   const selected = new Set(selection.map(e => e.uid));
-  const parcels = [...geoStore().parcels];
+  // Silinmiş parsel ancak çizimde planı kaldıysa listelenir
+  const alive = new Set(liveParcels(doc)), parcels = geoStore().parcels.filter(p => alive.has(p) || planOf(p));
+  const recorded = new Set(parcels.flatMap(p => p.uids));
   for (const e of selection) {
-    if (!e.geoParcel && !e.geoPlan && straight(e) && (e.flag & 1)) parcels.push(drawingParcel(doc, e));
+    if (e.geoPlan || recorded.has(e.uid) || e.geoParcel && e.layer === parcelLayers.hole) continue;
+    if (straight(e) && (e.flag & 1)) parcels.push(drawingParcel(doc, e));
   }
+  for (const { drawn } of geoStore().plans || []) if (drawn && !parcels.some(p => p.id === drawn.id)) parcels.push(drawn);
   if (!parcels.length) return getHost().toast(t('Bir parsel ya da kapalı çoklu çizgi seçin'), true);
   const chosen = parcels.filter(p => p.uids.some(uid => selected.has(uid)));
   return geoDialog(doc, t('Vaziyet planı'), (body, place) => {

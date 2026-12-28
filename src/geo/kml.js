@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { dict } from '../safeobj.js';
 import { unzipLimited } from '../zipsafe.js';
 import { crsOf } from './crs.js';
-import { GEO_LIMITS, makeResult, tooBig, tooMany, placer, objectPlace, decodeText, closeRing, checkRings, checkRange } from './common.js';
+import { GEO_LIMITS, makeResult, tooBig, tooMany, placer, objectPlace, decodeText, closeRing, checkRings, checkRange, uniqueNamer } from './common.js';
 
 const ENT = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 class XmlError extends Error { constructor(message, pos) { super(message); this.pos = pos; } }
@@ -79,10 +79,10 @@ export function parseXml(s, maxDepth = GEO_LIMITS.maxDepth, maxNodes = GEO_LIMIT
 
 const kid = (n, tag) => n.kids.find((k) => k.tag === tag);
 const kidText = (n, tag) => { const k = kid(n, tag); return k ? k.text.trim() : ''; };
-/** <coordinates> metni → noktalar; okunamayan üçlü varsa null. budget.left: dosyada kalan nokta hakkı */
+/** <coordinates> metni → noktalar; okunamayan üçlü ya da ikinci bir liste varsa null. budget.left: dosyada kalan nokta hakkı */
 function coords(n, budget) {
-  const s = kid(n, 'coordinates')?.text;
-  if (!s) return null;
+  const lists = n.kids.filter((k) => k.tag === 'coordinates'), s = lists[0]?.text;
+  if (!s || lists.length > 1) return null;
   const out = [];
   for (const [w] of s.matchAll(/\S+/g)) {
     if (--budget.left < 0) throw new LimitError(tooMany(budget.max));
@@ -160,6 +160,8 @@ function readKmlText(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = GEO_LIM
     for (const b of g.kids) {
       const hole = b.tag === 'innerBoundaryIs';
       if (!hole && b.tag !== 'outerBoundaryIs') continue;
+      // Çerçevesi (LinearRing) eksik sınır: içindeki koordinatlar delik olarak kaybolmasın
+      if (b.kids.length && !b.kids.some((r) => r.tag === 'LinearRing')) out.error('geometry', t('geometri okunamadı ({type}); atlandı', { type: b.tag }), place, fi);
       for (const r of b.kids) if (r.tag === 'LinearRing') {
         const p = coords(r, budget);
         if (!p) { out.error('geometry', t('geometri okunamadı ({type}); atlandı', { type: b.tag }), place, fi); continue; }
@@ -177,11 +179,20 @@ function readKmlText(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = GEO_LIM
     const desc = kidText(n, 'description');
     if (desc) raw.description = desc;
     const ext = kid(n, 'ExtendedData');
-    const put = (k, v) => { if (!k) return; while (Object.hasOwn(raw, k) && raw[k] !== v) k += '_'; Object.defineProperty(raw, k, { value: v, enumerable: true, writable: true, configurable: true }); };
+    const unique = uniqueNamer(), values = new Map(), twice = new Set(); // values: ad → görülen değerler
+    const put = (k, v) => {
+      if (!k) return;
+      const had = values.get(k);
+      if (had?.has(v)) return;
+      if (had) { had.add(v); twice.add(k); } else values.set(k, new Set([v]));
+      Object.defineProperty(raw, unique(k), { value: v, enumerable: true, writable: true, configurable: true });
+    };
+    if (desc) { unique('description'); values.set('description', new Set([desc])); }
     if (ext) for (const k of ext.kids) {
       if (k.tag === 'Data') put(k.attrs.name, kidText(k, 'value'));
       if (k.tag === 'SchemaData') for (const q of k.kids) if (q.tag === 'SimpleData') put(q.attrs.name, q.text.trim());
     }
+    if (twice.size) out.warn('duplicate-field', t('aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}', { list: [...twice].slice(0, 10).join(', ') }), place);
     const base = { props: dict(raw), name: kidText(n, 'name') || null }, geo = n.kids.filter((k) => GEOM.has(k.tag));
     if (!geo.length) out.info('empty', t('geometrisi yok'), place);
     for (const g of geo) addGeometry(g, base, place);

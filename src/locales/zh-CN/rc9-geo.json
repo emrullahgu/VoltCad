@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "某个配对点的坐标缺失或无效",
   "Eşlenen noktalar aynı yerde": "配对点位于同一位置",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "配对点位于同一直线上（或非常接近）",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "没有多余观测：无法检查配对的精度；请再添加一个点"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "没有多余观测：无法检查配对的精度；请再添加一个点",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "文件包含多个坐标系 ({list})；无法一起读取这些坐标",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "同名字段的值不同，其余字段已加后缀读取：{list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "记录号未按顺序排列（此处为 {no}）：属性可能关联到错误的对象",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "坐标对于此网格间距过大；请检查定位和单位",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "有孔洞不在外边界内，或两个同类边界相互嵌套：无法计算可建区域"
 }

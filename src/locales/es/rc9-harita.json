@@ -42,5 +42,16 @@
   "Vaziyet planı güncel değil": "El plano de emplazamiento está desactualizado",
   "Bir parsel ya da kapalı çoklu çizgi seçin": "Seleccione una parcela o una polilínea cerrada",
   "Harita": "Mapa",
-  "Yeniden yerleştirme önceki çıktıyı siler": "Al volver a colocar el plano se elimina el resultado anterior"
+  "Yeniden yerleştirme önceki çıktıyı siler": "Al volver a colocar el plano se elimina el resultado anterior",
+  "{what}: \"{name}\" adlı girdi birden çok kez var": "{what}: la entrada \"{name}\" aparece más de una vez",
+  "{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir": "Parcelas que ya están en el dibujo: {n}. Si las coloca, se dibujarán dos veces superpuestas",
+  "Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin": "Las parcelas nuevas están a {km} km de las del dibujo; compruebe el sistema y el orden de los ejes",
+  "Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın": "Sistema y unidad de las parcelas del dibujo: {system} · {unit}. Para usar otros, elimine antes esas parcelas o abra un dibujo nuevo",
+  "Girdiler değişti. Önizleme düğmesine basın.": "Los datos han cambiado. Pulse Vista previa.",
+  "Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır": "La parcela no tiene registro de ubicación: las coordenadas son las propias del dibujo",
+  "Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş": "El límite de la parcela difiere de las coordenadas importadas: se ha movido o editado",
+  "Önceki planda ölçülen {n} nesne çizimde yok": "Objetos medidos en el plano anterior que no están en el dibujo: {n}",
+  "{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez": "Copias o partes descompuestas del resultado anterior: {n}. No se eliminarán",
+  "Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)": "Escriba el denominador de la escala sin separador de miles (p. ej., 1000)",
+  "Önceki planda ölçülen nesneleri de ölç ({n})": "Medir también los objetos del plano anterior ({n})"
 }

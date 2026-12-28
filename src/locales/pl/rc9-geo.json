@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "Brak współrzędnych jednego z dopasowanych punktów lub są nieprawidłowe",
   "Eşlenen noktalar aynı yerde": "Dopasowane punkty leżą w tym samym miejscu",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "Dopasowane punkty leżą na jednej prostej (lub bardzo blisko niej)",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "Brak pomiarów nadliczbowych: nie można sprawdzić dokładności dopasowania; dodaj jeszcze jeden punkt"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "Brak pomiarów nadliczbowych: nie można sprawdzić dokładności dopasowania; dodaj jeszcze jeden punkt",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "Plik zawiera kilka układów współrzędnych ({list}); współrzędnych nie można odczytać razem",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "pola o tej samej nazwie mają różne wartości; pozostałe odczytano z przyrostkiem w nazwie: {list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "numery rekordów nie są po kolei (tutaj zapisano {no}): atrybuty mogą być przypisane do niewłaściwego obiektu",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Współrzędne są zbyt duże dla tego odstępu siatki; sprawdź położenie i jednostkę",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Otwór nie leży wewnątrz granicy zewnętrznej albo dwie granice tego samego rodzaju są zagnieżdżone: nie można obliczyć obszaru zabudowy"
 }

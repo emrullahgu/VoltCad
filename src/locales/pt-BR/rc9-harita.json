@@ -42,5 +42,16 @@
   "Vaziyet planı güncel değil": "A planta de implantação está desatualizada",
   "Bir parsel ya da kapalı çoklu çizgi seçin": "Selecione um lote ou uma polilinha fechada",
   "Harita": "Mapa",
-  "Yeniden yerleştirme önceki çıktıyı siler": "Ao inserir novamente, o resultado anterior será removido"
+  "Yeniden yerleştirme önceki çıktıyı siler": "Ao inserir novamente, o resultado anterior será removido",
+  "{what}: \"{name}\" adlı girdi birden çok kez var": "{what}: a entrada \"{name}\" aparece mais de uma vez",
+  "{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir": "Lotes que já estão no desenho: {n}. Se forem inseridos, serão desenhados duas vezes, sobrepostos",
+  "Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin": "Os novos lotes estão a {km} km dos lotes do desenho; verifique o sistema e a ordem dos eixos",
+  "Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın": "Sistema e unidade dos lotes do desenho: {system} · {unit}. Para usar outros, exclua primeiro esses lotes ou abra um novo desenho",
+  "Girdiler değişti. Önizleme düğmesine basın.": "Os dados foram alterados. Clique em Visualização.",
+  "Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır": "O lote não tem registro de posicionamento: as coordenadas são as do próprio desenho",
+  "Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş": "O limite do lote difere das coordenadas importadas: foi movido ou editado",
+  "Önceki planda ölçülen {n} nesne çizimde yok": "Objetos medidos na planta anterior que não estão no desenho: {n}",
+  "{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez": "Cópias ou partes explodidas do resultado anterior: {n}. Elas não serão excluídas",
+  "Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)": "Digite o denominador da escala sem separador de milhar (ex.: 1000)",
+  "Önceki planda ölçülen nesneleri de ölç ({n})": "Medir também os objetos da planta anterior ({n})"
 }

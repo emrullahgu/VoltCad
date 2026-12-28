@@ -41,13 +41,31 @@ function jsonErrorAt(s) {
   }
 }
 /** "crs" üyesi → sistem (RFC 7946 §4: üye yoksa WGS84 boylam / enlem) */
-function readCrs(root) {
+function crsMember(root) {
   if (!('crs' in root)) return { crs: 'WGS84', reason: t('Dosyada sistem yazmıyor; GeoJSON kuralı WGS84 boylam / enlemdir') };
   const name = root.crs?.type === 'name' ? root.crs.properties?.name : null;
   if (typeof name !== 'string') return { crs: null, reason: t('Koordinat sistemi bilinmiyor') };
   const m = /(?:^|:)EPSG:(?:[\d.]*:)?(\d+)$/i.exec(name.trim());
   const s = /(?:^|:)CRS84$/i.test(name.trim()) ? crsOf('WGS84') : m ? crsFromEpsg(m[1]) : null;
   return s ? { crs: s.id, reason: t('Dosyada yazan sistem: {name}', { name }) } : { crs: null, reason: t('Dosyadaki sistem tanınmıyor: {name}', { name }) };
+}
+/**
+ * Dosyanın sistemi. Eski biçimde "crs" nesnede ve geometride de yazabilir ve en yakın bildirim geçerlidir. Bütün geometriler aynı
+ * sistemdeyse o; değilse null ve mixed: farklı sistemdeki koordinatlar tek sistem sayılmaz.
+ */
+function readCrs(root) {
+  const base = crsMember(root), found = new Map(), own = (o, c) => (o && typeof o === 'object' && 'crs' in o ? crsMember(o) : c);
+  const visit = (g, outer) => {
+    if (!g || typeof g !== 'object') return;
+    const c = own(g, outer);
+    if (g.type === 'GeometryCollection' && Array.isArray(g.geometries)) for (const q of g.geometries) visit(q, c);
+    else found.set(c.crs ?? c.reason, c);
+  };
+  const feature = (f, outer) => visit(f?.geometry, own(f, outer));
+  if (root.type === 'FeatureCollection') { if (Array.isArray(root.features)) for (const f of root.features) feature(f, base); } else if (root.type === 'Feature') feature(root, base); else visit(root, base);
+  if (found.size && 'crs' in root) found.set(base.crs ?? base.reason, base); // kökle çelişen bildirim: hangisinin doğru olduğu bilinemez
+  if (found.size > 1) return { crs: null, mixed: true, reason: t('Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz', { list: [...found.values()].slice(0, 5).map((c) => c.crs || '?').join(', ') }) };
+  return found.size ? [...found.values()][0] : base;
 }
 
 /**
@@ -69,7 +87,7 @@ export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = 
   if (!root || typeof root !== 'object' || Array.isArray(root) || typeof root.type !== 'string') return out.fail('format', t('Bu bir {name} dosyası değil', { name: 'GeoJSON' }));
   const c = readCrs(root);
   out.res.crs = c.crs; out.res.crsReason = c.reason;
-  if (!c.crs) out.warn('crs', c.reason);
+  if (!c.crs) out[c.mixed ? 'error' : 'warn']('crs', c.reason);
 
   const pos = (p) => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite);
   const line = (l) => Array.isArray(l) && l.every(pos);

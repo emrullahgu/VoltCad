@@ -6,13 +6,13 @@ import { t, fmtNum } from '../i18n.js';
 import { readGeoJson } from '../geo/geojson.js';
 import { readKml, readKmz } from '../geo/kml.js';
 import { readShapefile } from '../geo/shp.js';
-import { GEO_LIMITS, tooBig, tooMany, makeResult, checkRange, checkRings, closeRing, decodeText } from '../geo/common.js';
+import { GEO_LIMITS, boxOf, tooBig, tooMany, makeResult, checkRange, checkRings, closeRing, decodeText } from '../geo/common.js';
 import { SYSTEMS, crsOf, guessCrs } from '../geo/crs.js';
 import { fitPlanar, makeShift7, transformPoints } from '../geo/datum.js';
-import { measureParcel, recogniseParcel } from '../geo/parcel.js';
+import { measureParcel, recogniseParcel, removeDuplicateVertices } from '../geo/parcel.js';
 import { labelPoint, makePlacement, readPlacement, suggestOrigin, toDrawing, toGrid, DRAWING_UNITS, parcelLabel } from '../geo/siteplan.js';
 
-const layers = { outer: 'VC-PARSEL', hole: 'VC-PARSEL-DELIK', label: 'VC-PARSEL-YAZI' };
+export const layers = { outer: 'VC-PARSEL', hole: 'VC-PARSEL-DELIK', label: 'VC-PARSEL-YAZI' };
 const readers = { geojson: readGeoJson, json: readGeoJson, kml: readKml, kmz: readKmz };
 const fail = (problem) => ({ ok: false, problem });
 const local = 'local';
@@ -21,6 +21,12 @@ const needsChoice = (r) => !r.crs || r.problems.some(p => p.code === 'axis' || p
 
 export const drawingUnit = doc => ({ 4: 'mm', 5: 'cm', 6: 'm' })[doc.units];
 export const geoStore = () => extData('geomap', { v: 1, parcels: [] });
+/** Sınırı hâlâ çizimde olan kayıtlar. Silinen parselin kaydı Geri al için durur ama yeni okumayı bağlamaz */
+export function liveParcels(doc) {
+  const uids = new Set([...doc.items.values()].map(it => it.e.uid));
+  return geoStore().parcels.filter(p => p.uids.some(uid => uids.has(uid)));
+}
+export const livePlacement = doc => liveParcels(doc)[0]?.placement;
 
 export function decimal(value) {
   const s = String(value ?? '').trim();
@@ -61,7 +67,11 @@ export async function readParcelFiles(files) {
   const out = makeResult();
   const parts = new Map();
   let base;
+  // SHP takımının okunmayan üyeleri (dizinler, QGIS tanımı, üst veri) seçimde kalabilir
+  const companion = name => /^(.+)\.(?:shx|sbn|sbx|qix|qpj|qmd|shp\.xml)$/i.exec(name)?.[1].toLowerCase();
+  const shapes = new Set([...files].map(f => /^(.+)\.shp$/i.exec(f.name)?.[1].toLowerCase()));
   for (const file of files) {
+    if (companion(file.name) != null && shapes.has(companion(file.name))) continue;
     const m = /^(.+)\.(geojson|json|kmz|kml|shp|dbf|prj|cpg)$/i.exec(file.name);
     const key = m?.[2].toLowerCase();
     if (!m || parts.has(key) || (base != null && base !== m[1].toLowerCase())) {
@@ -129,7 +139,8 @@ function datum(source, target, input) {
 }
 
 const fields = ['il', 'ilce', 'mahalle', 'ada', 'parsel'];
-const invalid = r => r.problems.some(p => ['duplicate', 'crossing', 'overlap', 'touch', 'nested',
+// Yinelenen köşe alanı değiştirmez ve ayıklanır; delik sınıra değebilir ('touch', bilgi)
+const blocking = r => r.problems.filter(p => p.level === 'error' || ['crossing', 'overlap', 'nested',
   'hole-outside', 'check-stopped', 'more', 'deleted'].includes(p.code));
 
 // Önizleme ve çizim aynı dönüştürülmüş halkaları kullanır. Eksik okuma veya bozuk halka ile yerleşim yapılmaz.
@@ -143,8 +154,9 @@ export function previewParcels(result, options = {}) {
   const skipped = result.features.length - polygons.length;
   if (skipped) warnings.add(t('{n} nokta ya da çizgi çizime alınmayacak', { n: skipped }));
   if (!polygons.length) errors.add(t('Parsel bulunamadı'));
-  const valid = result.complete && !invalid(result);
-  if (!valid) errors.add(t('Okuma ya da sınır denetimi tamamlanamadı'));
+  const blocks = blocking(result);
+  const valid = result.complete && !blocks.length;
+  if (!valid) errors.add([t('Okuma ya da sınır denetimi tamamlanamadı'), ...blocks.slice(0, 3).map(p => p.message)].join(' · '));
   if (!src && source !== local) errors.add(t('Koordinat sistemi bilinmiyor'));
   if (source === local ? target !== local : dest?.kind !== 'tm') errors.add(t('Yerleşim için bir düzlem (TM) sistemi seçilmeli'));
   const transform = datum(src, dest, options.datum);
@@ -158,7 +170,8 @@ export function previewParcels(result, options = {}) {
     const data = Object.fromEntries(fields.map(k => [k, info[k]?.value ?? null]));
     const parcel = { data, name: f.name, area: null, rings: [], place: f.place };
     parcels.push(parcel);
-    const input = swapped ? f.rings.map(r => ({ ...r, points: r.points.map(([x, y, ...z]) => [y, x, ...z]) })) : f.rings;
+    const rings = f.rings.map(r => ({ ...r, points: removeDuplicateVertices(r.points).points }));
+    const input = swapped ? rings.map(r => ({ ...r, points: r.points.map(([x, y, ...z]) => [y, x, ...z]) })) : rings;
     sourceCheck.res.features.push({ ...f, rings: input });
     if (!transform.ok || !(src && dest?.kind === 'tm' || source === local && target === local)) {
       if (src && src.kind !== 'tm' && valid) {
@@ -188,7 +201,7 @@ export function previewParcels(result, options = {}) {
   checkRange(sourceCheck, src);
   for (const p of sourceCheck.done().problems) errors.add(p.message);
   checkRange(check, dest);
-  for (const p of check.done().problems) errors.add(p.message);
+  for (const p of check.done().problems) if (p.level !== 'info') errors.add(p.message);
   return { ok: !errors.size, source, swapped, target, transform, parcels,
     notes: [...result.problems.map(p => p.message), ...warnings], errors: [...errors] };
 }
@@ -218,7 +231,10 @@ export function commitGeo(doc, label, entities, old, update) {
     ...entities.map(after => ({ id: newId(), before: null, after })),
   ];
   const apply = (redo) => {
-    if (!redo) for (const name of created) doc.layers.delete(name);
+    if (!redo) {
+      const used = new Set([...doc.items.values()].map(it => it.e.layer));
+      for (const name of created) if (!used.has(name) && H.editor?.currentLayer !== name) doc.layers.delete(name);
+    }
     update(redo, changes.slice(old.length).map(c => c.after.uid));
     H.saveProject?.();
     H.renderLayers?.();
@@ -235,7 +251,7 @@ export function placeParcels(doc, preview, origin) {
   const store = geoStore();
   const unit = drawingUnit(doc);
   const crs = preview.target === local ? null : preview.target;
-  const first = store.parcels[0]?.placement;
+  const first = livePlacement(doc);
   const pl = first ? readPlacement(first) : makePlacement({ unit, origin, crs });
   if (!pl.ok) return pl;
   const { placement } = pl;
@@ -263,10 +279,27 @@ export function placeParcels(doc, preview, origin) {
   }
   const before = store.parcels;
   return commitGeo(doc, t('Parsel oku'), entities, [], (redo, uids) => {
-    store.parcels = redo ? [...before, ...records.map(({ start, ...r }) => ({
+    geoStore().parcels = redo ? [...before, ...records.map(({ start, ...r }) => ({
       ...r, uids: uids.slice(start, start + r.rings.length),
     }))] : before;
   });
+}
+
+const FAR = 5000; // m: bir işin parselleri arasında olağan sayılmayan boşluk
+
+/** Yeni parsellerin çizimdeki parsellere göre durumu: aynı parsel yeniden ya da çok uzakta */
+export function placementNotes(doc, preview) {
+  const notes = [], old = liveParcels(doc);
+  if (!old.length || !preview.ok) return notes;
+  const key = rings => JSON.stringify(rings.map(r => r.points.map(([x, y]) => [x, y])));
+  const known = new Set(old.map(p => key(p.rings)));
+  const again = preview.parcels.filter(p => known.has(key(p.rings))).length;
+  if (again) notes.push(t('{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir', { n: again }));
+  const box = list => boxOf(list.flatMap(p => p.rings.flatMap(r => { const [a, b, c, d] = boxOf(r.points); return [[a, b], [c, d]]; })));
+  const a = box(old), b = box(preview.parcels);
+  const gap = Math.hypot(Math.max(0, a[0] - b[2], b[0] - a[2]), Math.max(0, a[1] - b[3], b[1] - a[3]));
+  if (gap > FAR) notes.push(t('Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin', { km: fmtNum(gap / 1000, 0) }));
+  return notes;
 }
 
 export function geoField(label, input) {
@@ -318,7 +351,9 @@ export function geoDialog(doc, title, build) {
 function shiftFields(src, dest) {
   const { h } = getHost();
   const panel = h('div', {});
-  const method = geoSelect([['', '—'], ['parameters', t('Dönüşüm parametreleri')], ['points', t('Ortak noktalar')]], '');
+  // Ortak nokta dönüşümü düzlemdedir: coğrafi kaynakta yalnız parametre
+  const method = geoSelect([['', '—'], ['parameters', t('Dönüşüm parametreleri')],
+    ...(src.kind === 'tm' && dest.kind === 'tm' ? [['points', t('Ortak noktalar')]] : [])], '');
   const values = {};
   const convention = geoSelect([['', '—'], ['position-vector', 'Position vector'], ['coordinate-frame', 'Coordinate frame']], '');
   const points = h('textarea', { rows: 4, style: 'width:100%' });
@@ -342,7 +377,7 @@ function shiftFields(src, dest) {
 
 function importView(doc, body, result, place, back) {
   const { h } = getHost();
-  const fixed = geoStore().parcels[0]?.placement;
+  const fixed = livePlacement(doc);
   const source = geoSelect([['', '—'], [local, systemName(local)], ...SYSTEMS.map(s => [s.id, s.name])],
     needsChoice(result) ? '' : result.crs);
   const order = geoSelect([['yx', 'Y X'], ['xy', 'X Y']], 'yx');
@@ -361,17 +396,22 @@ function importView(doc, body, result, place, back) {
   const submit = geoButton(t('Çizime işle'), () => {
     if (preview?.ok) place(() => placeParcels(doc, preview, origin.map(el => decimal(el.value))));
   }, true);
-  let preview, shift;
+  let preview, shift, originFor;
   function refresh() {
     preview = previewParcels(result, { source: source.value, target: target.value, swapped: order.value === 'xy', datum: shift?.read() });
     const areaTitle = preview.parcels.some(p => p.ellipsoid) ? t('Elipsoit alanı (m²)') : t('Alan (m²)');
     const table = geoTable([t('İl'), t('İlçe'), t('Mahalle'), t('Ada'), t('Parsel'), areaTitle],
       preview.parcels.map(p => [...fields.map(k => p.data[k]), p.area == null ? '—' : fmtNum(p.area, 3)]));
-    const messages = [...preview.notes.slice(result.problems.length), ...preview.errors];
+    const messages = [...preview.notes.slice(result.problems.length), ...preview.errors, ...(fixed ? placementNotes(doc, preview) : [])];
     const mismatch = fixed && (fixed.unit !== drawingUnit(doc) || (fixed.crs || local) !== preview.target);
     if (mismatch) messages.push(t('Çizimdeki yerleşimin sistemi ya da birimi farklı'));
     const start = fixed?.origin || (preview.ok && suggestOrigin(preview.parcels.flatMap(p => p.rings.flatMap(r => r.points))));
-    origin.forEach((el, i) => { el.value = start ? String(start[i]) : ''; el.disabled = !!fixed; });
+    // Kullanıcının yazdığı sıfır, sistem ve eksen aynı kaldıkça korunur
+    const key = [source.value, target.value, order.value].join();
+    if (fixed || preview.ok && originFor !== key) {
+      origin.forEach((el, i) => { el.value = start ? String(start[i]) : ''; el.disabled = !!fixed; });
+      originFor = key;
+    }
     output.replaceChildren(table, ...messages.map(msg => h('div', {}, msg)), preview.ok ? originRow : null);
     submit.disabled = !preview.ok || !!mismatch;
   }
@@ -391,9 +431,13 @@ function importView(doc, body, result, place, back) {
   settings.oninput = settings.onchange = () => {
     preview = null;
     submit.disabled = true;
-    output.replaceChildren(h('div', {}, t('Önizleme')));
+    output.replaceChildren(h('div', {}, t('Girdiler değişti. Önizleme düğmesine basın.')));
   };
   info.append(geoField(t('Kaynak sistem'), source), geoField(t('Eksen sırası'), order), geoField(t('Hedef sistem'), target));
+  if (fixed) {
+    info.append(h('p', {}, t('Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın',
+      { system: systemName(fixed.crs || local), unit: fixed.unit })));
+  }
   body.replaceChildren(reason, info, settings, output, problems,
     h('div', { class: 'actions' }, geoButton(t('Geri'), back), geoButton(t('Önizleme'), refresh), submit));
   source.onchange();

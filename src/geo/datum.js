@@ -34,9 +34,13 @@ export function makeShift7(p = {}) {
   if (bad.length) return fail(t('Eksik ya da geçersiz dönüşüm parametresi: {list}', { list: bad.join(', ') }));
   const seven = want.length === 7, r = seven ? [p.rx, p.ry, p.rz] : [0, 0, 0];
   if (r.some((v) => v !== 0) && !CONVENTIONS.includes(p.convention)) return fail(t('Dönüklük işaret kuralı belirtilmeli: position vector ya da coordinate frame'));
+  if (!shiftOk({ kind: 'geocentric', T: [p.dx, p.dy, p.dz], r, m: 1 + (seven ? p.s : 0) * 1e-6 })) return fail(t('Eksik ya da geçersiz dönüşüm parametresi: {list}', { list: 's' }));
   const sg = p.convention === 'coordinate-frame' ? -SEC : SEC;
   return { ok: true, shift: { kind: 'geocentric', from: A.datum, to: B.datum, count: want.length, T: [p.dx, p.dy, p.dz], r: r.map((v) => v * sg), m: 1 + (seven ? p.s : 0) * 1e-6 } };
 }
+/** Dönüşüm nesnesi kullanılabilir mi: sayılar tam ve ölçek çarpanı sıfırdan büyük (değilse bütün noktalar tek noktaya düşer ya da ters döner) */
+const shiftOk = (s) => (s.kind === 'planar' ? [s.a, s.b, ...(s.c || [NaN]), ...(s.c2 || [NaN])].every(Number.isFinite) && s.a * s.a + s.b * s.b > 0
+  : Number.isFinite(s.m) && s.m > 0 && [...(s.T || [NaN]), ...(s.r || [NaN])].every(Number.isFinite));
 /** Yer merkezli dönüşümün parametreleri seçilen işaret kuralıyla: { dx, dy, dz (m), rx, ry, rz (″), s (ppm), convention } */
 export function shiftParameters(shift, convention = 'position-vector') {
   const sg = convention === 'coordinate-frame' ? -1 : 1, [rx, ry, rz] = shift.r.map((v) => sg * v / SEC);
@@ -86,6 +90,7 @@ export function transformPoints(points, from, to, { shift = null } = {}) {
   const notes = new Set(), withH = points.some(hasH);
   const near = (P, Q) => { if (P.datum !== Q.datum) notes.add(t('WGS84 ile ITRF96 aynı sayıldı; aralarındaki fark metre altındadır')); };
   let step, outside = 0;
+  const beyond = (x, y, box, hull) => { if ((box && (x < box[0] || y < box[1] || x > box[2] || y > box[3])) || (hull && outsideHull(x, y, hull))) outside++; };
   if (A === B) step = (p) => { const g = toGeodetic(A, p[0], p[1]), q = Number.isFinite(g[0]) ? [p[0], p[1]] : g; if (hasH(p)) q.push(p[2]); return q; };
   else if (family(A) === family(B)) {
     near(A, B);
@@ -93,27 +98,27 @@ export function transformPoints(points, from, to, { shift = null } = {}) {
     step = (p) => { const q = g(p[0], p[1]); if (hasH(p)) q.push(p[2]); return q; };
   } else {
     const S = crsOf(shift?.from), T = crsOf(shift?.to);
-    if (!S || !T || !['planar', 'geocentric'].includes(shift.kind)) return fail(t('dönüşüm parametresi yok'));
+    if (!S || !T || !['planar', 'geocentric'].includes(shift.kind) || !shiftOk(shift)) return fail(t('dönüşüm parametresi yok'));
     const reverse = family(S) !== family(A), P = reverse ? T : S, Q = reverse ? S : T;
     near(A, P); near(Q, B);
     if (shift.kind === 'planar') {
       const m = planarMapper(shift, reverse), pre = A === P ? null : viaGeo(A, P), post = Q === B ? null : viaGeo(Q, B);
-      const ext = reverse ? shift.extentTo : shift.extentFrom;
+      const ext = reverse ? shift.extentTo : shift.extentFrom, hull = reverse ? shift.hullTo : shift.hullFrom;
       if (withH) notes.add(t('Düzlem dönüşümü yüksekliği değiştirmez'));
       step = (p) => {
         let q = pre ? pre(p[0], p[1]) : p;
-        if (ext && (q[0] < ext[0] || q[1] < ext[1] || q[0] > ext[2] || q[1] > ext[3])) outside++;
+        beyond(q[0], q[1], ext, hull);
         q = m(q[0], q[1]);
         if (post) q = post(q[0], q[1]);
         if (hasH(p)) q.push(p[2]);
         return q;
       };
     } else {
-      const m = geocentricMapper(shift, reverse);
+      const m = geocentricMapper(shift, reverse), hull = reverse ? shift.hullTo : shift.hullFrom;
       if (points.some((p) => !hasH(p))) notes.add(t('Yüksekliği olmayan noktalarda elipsoit yüksekliği 0 alındı'));
       step = (p) => {
-        const g = toGeodetic(A, p[0], p[1]), X = m(geodeticToGeocentric(A.ellipsoid, g[0], g[1], hasH(p) ? p[2] : 0)), e = shift.extent;
-        if (e && (g[1] < e[0] || g[0] < e[1] || g[1] > e[2] || g[0] > e[3])) outside++;
+        const g = toGeodetic(A, p[0], p[1]), X = m(geodeticToGeocentric(A.ellipsoid, g[0], g[1], hasH(p) ? p[2] : 0));
+        beyond(g[1], g[0], shift.extent, hull);
         const r = geocentricToGeodetic(B.ellipsoid, X[0], X[1], X[2]), q = fromGeodetic(B, r.lat, r.lon);
         if (hasH(p)) q.push(r.h);
         return q;
@@ -220,6 +225,20 @@ function solvePlanar(list) {
   return f;
 }
 const extent = (l) => l.reduce((e, p) => [Math.min(e[0], p[0]), Math.min(e[1], p[1]), Math.max(e[2], p[0]), Math.max(e[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+/**
+ * Ortak noktaların dış çokgeni (saat yönünün tersi); kapsam dışı uyarısı kutuya değil buna bakar. Noktalar tek doğru üzerindeyse çokgen
+ * yoktur: null, yalnız kutu kullanılır.
+ */
+function hullOf(points) {
+  const s = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1]), turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const half = (l) => { const h = []; for (const p of l) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push([p[0], p[1]]); } h.pop(); return h; };
+  const h = [...half(s), ...half(s.reverse())];
+  return h.length > 2 ? h : null;
+}
+/** Nokta çokgenin dışında mı; sınırdaki nokta (yuvarlama payıyla) içeridedir */
+function outsideHull(x, y, h) {
+  return h.some((a, i) => { const b = h[(i + 1) % h.length], dx = b[0] - a[0], dy = b[1] - a[1]; return dx * (y - a[1]) - dy * (x - a[0]) < -1e-9 * Math.max(1, Math.abs(x), Math.abs(y)) * Math.hypot(dx, dy); });
+}
 
 /**
  * Ortak noktalardan düzlem benzerlik dönüşümü (Helmert, 4 parametre).
@@ -245,7 +264,7 @@ export function fitPlanar(pairs, { from, to } = {}) {
   });
   const far = farNote(A, B, pairs), notes = far ? [far] : [], scalePpm = (Math.hypot(f.a, f.b) - 1) * 1e6, rotationSec = Math.atan2(f.b, f.a) / SEC;
   if (Math.abs(scalePpm) > 1000 || Math.abs(rotationSec) > 3600) notes.push(oddSize());
-  const shift = { kind: 'planar', from: A.id, to: B.id, a: f.a, b: f.b, c: f.c, c2: f.c2, extentFrom: extent(pairs.map((p) => p.from)), extentTo: extent(pairs.map((p) => p.to)) };
+  const shift = { kind: 'planar', from: A.id, to: B.id, a: f.a, b: f.b, c: f.c, c2: f.c2, extentFrom: extent(pairs.map((p) => p.from)), extentTo: extent(pairs.map((p) => p.to)), hullFrom: hullOf(pairs.map((p) => p.from)), hullTo: hullOf(pairs.map((p) => p.to)) };
   return { ok: true, shift, scalePpm, rotationSec, ...summary(pairs.length, 2, 4, residuals, test, notes) };
 }
 
@@ -295,7 +314,7 @@ export function fitGeocentric(pairs, { from, to } = {}) {
     const p = pairs[i], ok = finite(p?.from, 3) && finite(p?.to, 3);
     const g = ok ? toGeodetic(A, p.from[0], p.from[1]) : [NaN], h = ok ? toGeodetic(B, p.to[0], p.to[1]) : [NaN];
     if (!Number.isFinite(g[0]) || !Number.isFinite(h[0])) return fail(t('{n}. ortak noktanın koordinatı eksik ya da geçersiz', { n: i + 1 }));
-    list.push({ name: p.name ?? null, X: geodeticToGeocentric(A.ellipsoid, g[0], g[1], p.from[2]), Y: geodeticToGeocentric(B.ellipsoid, h[0], h[1], p.to[2]), lat: h[0], lon: h[1] });
+    list.push({ name: p.name ?? null, X: geodeticToGeocentric(A.ellipsoid, g[0], g[1], p.from[2]), Y: geodeticToGeocentric(B.ellipsoid, h[0], h[1], p.to[2]), lat: h[0], lon: h[1], at: [g[1], g[0]] });
   }
   const f = solveGeocentric(list);
   if (!f) return fail(t('Ortak noktalar üst üste ya da tek doğru üzerinde: dönüşüm hesaplanamaz'));
@@ -314,6 +333,6 @@ export function fitGeocentric(pairs, { from, to } = {}) {
   // flat ≈ (doğrudan sapma / doğrunun boyu)²: %2'nin altında doğru çevresindeki dönüklüğü ölçü hatası belirler
   if (f.flat < 4e-4) notes.push(t('Ortak noktalar neredeyse tek doğru üzerinde: doğrunun uzağında sonuç güvenilmez'));
   if (Math.abs(f.m - 1) > 1e-3 || Math.hypot(...f.r) > 3600 * SEC) notes.push(oddSize());
-  const shift = { kind: 'geocentric', from: A.datum, to: B.datum, count: 7, T: f.T, r: f.r, m: f.m, extent: around(list.map((p) => [p.lon, p.lat])) };
+  const shift = { kind: 'geocentric', from: A.datum, to: B.datum, count: 7, T: f.T, r: f.r, m: f.m, extent: around(list.map((p) => [p.lon, p.lat])), hullFrom: hullOf(list.map((p) => p.at)), hullTo: hullOf(list.map((p) => [p.lon, p.lat])) };
   return { ok: true, shift, ...summary(list.length, 3, 7, residuals, test, notes) };
 }

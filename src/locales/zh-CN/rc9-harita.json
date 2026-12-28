@@ -42,5 +42,16 @@
   "Vaziyet planı güncel değil": "总平面图需要更新",
   "Bir parsel ya da kapalı çoklu çizgi seçin": "请选择地块或闭合多段线",
   "Harita": "地图",
-  "Yeniden yerleştirme önceki çıktıyı siler": "重新放置将删除上一次的输出"
+  "Yeniden yerleştirme önceki çıktıyı siler": "重新放置将删除上一次的输出",
+  "{what}: \"{name}\" adlı girdi birden çok kez var": "{what}：条目“{name}”出现多次",
+  "{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir": "图纸中已有的地块：{n}。放置后会重叠绘制两次",
+  "Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin": "新地块距图纸中的地块 {km} km；请检查坐标系和轴顺序",
+  "Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın": "图纸中地块的坐标系和单位：{system} · {unit}。如需使用其他设置，请先删除这些地块或打开新图纸",
+  "Girdiler değişti. Önizleme düğmesine basın.": "输入已更改。请按“预览”。",
+  "Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır": "该地块没有定位记录：坐标为图纸自身的坐标",
+  "Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş": "地块边界与导入的坐标不同：已被移动或编辑",
+  "Önceki planda ölçülen {n} nesne çizimde yok": "上一总平面图中测量过但图纸中已不存在的对象：{n}",
+  "{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez": "上一次输出的副本或分解部分：{n}。它们不会被删除",
+  "Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)": "输入比例分母时不要使用千位分隔符（例如 1000）",
+  "Önceki planda ölçülen nesneleri de ölç ({n})": "同时测量上一总平面图中的对象 ({n})"
 }

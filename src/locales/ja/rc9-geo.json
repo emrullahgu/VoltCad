@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "対応付けた点のいずれかの座標がないか無効です",
   "Eşlenen noktalar aynı yerde": "対応付けた点が同じ位置にあります",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "対応付けた点が一直線上 (またはそのすぐ近く) にあります",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "余剰観測がありません: 対応付けの精度を確認できません。もう 1 点追加してください"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "余剰観測がありません: 対応付けの精度を確認できません。もう 1 点追加してください",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "ファイルに複数の座標系があります ({list})。座標をまとめて読み込むことはできません",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "同名のフィールドに異なる値があり、残りは名前に接尾辞を付けて読み込みました: {list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "レコード番号が順番どおりではありません (ここでは {no})。属性が別のオブジェクトに結び付いている可能性があります",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "このグリッド間隔に対して座標が大きすぎます。配置と単位を確認してください",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "穴が外側境界の内側にないか、同じ種類の境界が入れ子になっています。建築可能範囲を計算できません"
 }

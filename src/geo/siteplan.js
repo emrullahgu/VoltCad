@@ -153,6 +153,8 @@ export function coordinateGrid({ placement: pl, scale, window: w, style = 'cross
   const range = (lo, hi) => [Math.ceil(lo / h - 1e-9), Math.floor(hi / h + 1e-9)], [i0, i1] = range(b[0], b[2]), [j0, j1] = range(b[1], b[3]);
   const nx = Math.max(0, i1 - i0 + 1), ny = Math.max(0, j1 - j0 + 1), n = nx + ny + (style === 'cross' ? nx * ny : 0);
   if (!(n <= max)) return fail('count', t('Koordinat ağı çok sık: {n} öğe çıkıyor (sınır {max}); aralığı büyütün', { n, max }));
+  // Bu büyüklükte sıra numarasına 1 eklemek ya da değeri yazmak bir sonrakini vermez: döngü ilerlemezdi
+  if (![i0, i1, j0, j1].every((i) => Math.abs(i) < 1e14)) return fail('range', t('Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin'));
   const k = DRAWING_UNITS[pl.unit], [c, s] = turn(pl.rotation), ex = [c, s], ey = [-s, c], arm = crossMm * scale / 1000 * k / 2;
   const lines = [], crosses = [], labels = [], digits = Number.isInteger(h) ? 0 : 3, at = (i) => +(i * h).toPrecision(15);
   const add = (axis, value) => {
@@ -255,7 +257,8 @@ export function parcelLabel({ ada = null, parsel = null, deedArea = null, area =
   }
   const difference = calc - deed, percent = 100 * difference / deed, sign = difference > 0 ? '+' : '';
   lines.push({ kind: 'difference', text: t('Alan farkı: {v}', { v: `${sign}${m2(difference)} (${sign}${num(percent)} %)` }) });
-  const known = isNum(tolerance) && tolerance >= 0, status = !known ? 'unchecked' : Math.abs(difference) <= tolerance ? 'within' : 'over';
+  // 1 mm²: ikili sayıların çıkarma artığı, sınıra tam eşit farkı aşmış göstermesin
+  const known = isNum(tolerance) && tolerance >= 0, status = !known ? 'unchecked' : Math.abs(difference) <= tolerance + 1e-6 ? 'within' : 'over';
   lines.push({ kind: 'status', text: !known ? t('Kabul edilen fark girilmedi: {v}', { v: unchecked() }) : status === 'within' ? t('Fark, girilen sınırın içinde ({v} m²)', { v: num(tolerance) }) : t('Fark, girilen sınırı aşıyor ({v} m²)', { v: num(tolerance) }) });
   return { title, lines, deed, area: calc, difference, percent, status };
 }
@@ -329,15 +332,18 @@ export function setbackArea(rings, distances, { corners = 'sharp', miter = 4 } =
   const pts = rings.map((r) => r.points);
   if (!pts.length || pts.some((p) => p.length < 3 || !p.every(isPt) || !signedArea(p))) return res('error', t('Parsel sınırı alan oluşturmuyor'));
   const sides = setbackSides(rings), missing = [];
-  if (sides.length > SETBACK_MAX_SIDES) return res('error', t('Parselde çok fazla kenar var ({n}); sınır {max}', { n: sides.length, max: SETBACK_MAX_SIDES }));
   for (const { ring, side } of sides) {
     const d = distances?.[ring]?.[side];
     if (d === null || d === undefined || d === '') missing.push({ ring, side });
     else if (!isNum(d) || d < 0) return res('error', t('{ring}. halkanın {side}. kenarında yaklaşma mesafesi geçersiz', { ring: ring + 1, side: side + 1 }));
   }
   if (missing.length) return res('unchecked', t('{n} kenarın yapı yaklaşma mesafesi girilmedi: {v}', { n: missing.length, v: unchecked() }), { missing });
+  if (sides.length > SETBACK_MAX_SIDES) return res('error', t('Parselde çok fazla kenar var ({n}); sınır {max}', { n: sides.length, max: SETBACK_MAX_SIDES }));
   const x = findCrossings(pts);
   if (!x.finished || x.hits.some((h) => h.kind !== 'touch')) return res('error', t('Parsel sınırı kendini kesiyor ya da üst üste biniyor: yapı alanı hesaplanamaz'));
+  // Tek-çift kuralı dışarıdaki deliği arsa, delikteki deliği ada sayardı: her deliğin hemen dışında bir dış sınır, her dış sınırın hemen dışında ya bir delik ya da hiçbir şey olmalı
+  const info = pts.map(ringInfo), around = info.map((a, i) => info.reduce((best, b, j) => (j !== i && ringInside(a, b) && (best < 0 || b.area < info[best].area) ? j : best), -1));
+  if (rings.some((r, i) => (around[i] < 0 ? !!r.hole : !!rings[around[i]].hole === !!r.hole))) return res('error', t('Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz'));
 
   // İç taraf solda kalacak yönde, ilk köşeye indirgenmiş kenarlar: a → b, u yön, n iç dikme
   const [ox, oy] = pts[0][0], loops = rings.map((r, ri) => {

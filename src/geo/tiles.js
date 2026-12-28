@@ -28,15 +28,29 @@ export const MAX_URL = 2000;
 const MASK = '•••', HOLDERS = '{z} {x} {y} {-y} {s}';
 /** Değeri gizli olamayacak sorgu alanları; listede olmayan her alanın değeri metinlerde örtülür */
 const OPEN_KEYS = new Set(['service', 'request', 'version', 'layer', 'layers', 'style', 'styles', 'format', 'tilematrixset', 'tilematrix', 'tilerow', 'tilecol', 'srs', 'crs', 'bbox', 'width', 'height', 'transparent', 'x', 'y', 'z']);
+/** Açık değerde yeni bir alan başlatan ya da anahtara benzeyen parça varsa o da örtülür (LAYERS=a;key=…) */
+const hideValue = (s) => (/[;?&=]|%(3b|26|3d|3f)/i.test(s) ? MASK : hideSegment(s));
+/** Kendisinden sonraki yol parçası anahtar olan sözcükler */
+const KEY_WORD = /^(api|access|map|user|subscription)?[-_]?(key|token|auth|secret|sig|signature|pass|password|pwd|anahtar|jeton|parola|sifre|session|id)$/i;
+/** Açıkça genel olan yol parçaları: yer tutucu, sözcükler, sürüm ve karo sayıları, uzantı. Ötekiler (kısa anahtar da) örtülür */
+function hidePath(s, before = '') {
+  if (hideSegment(s) === MASK) return MASK;
+  const rest = s.replace(/\{-?[xyzs]\}/g, '').replace(/\.[a-z][a-z0-9]{1,4}$/i, '');
+  if (!rest) return s;
+  if (KEY_WORD.test(before)) return MASK;
+  let text; try { text = decodeURIComponent(rest); } catch { return MASK; }
+  const parts = text.split(/[-_. ,:+]/), mixed = parts.filter((p) => p && !/^(\p{L}{1,24}|\d{1,9})$/u.test(p));
+  return !mixed.length || (mixed.length === 1 && /^([a-z]{1,2}\d{1,3}|epsg\d{4,5})$/i.test(mixed[0])) ? s : MASK;
+}
 const hideSegment = (s) => (s.includes('@') || (/^[\w.~%=+-]{20,}$/.test(s) && /\d/.test(s) && /[a-z]/i.test(s)) || /^[\w~%=+-]{32,}$/.test(s) ? MASK : s);
-/** Metinlerde gösterilecek adres: kullanıcı bilgisi atılır; tanınmayan sorgu değerleri ve anahtara benzeyen yol parçaları örtülür */
+/** Metinlerde gösterilecek adres: kullanıcı bilgisi atılır; tanınmayan sorgu değerleri ve yol parçaları örtülür */
 export function displayUrl(url) {
   const m = /^([a-z][a-z0-9+.-]*):\/\/([^/?#\\]+)([^?#]*)(\?[^#]*)?/i.exec(String(url ?? ''));
   if (!m) return MASK;
   const host = m[2].slice(m[2].lastIndexOf('@') + 1);
   if (!/^(\[[0-9a-f:.]+\]|[^:[\]]+)(:\d*)?$/i.test(host)) return MASK;
-  const query = (m[4] || '').slice(1).split('&').filter(Boolean).map((p) => { const i = p.indexOf('='), k = i < 0 ? '' : p.slice(0, i); return i < 0 ? MASK : `${hideSegment(k)}=${OPEN_KEYS.has(k.toLowerCase()) ? p.slice(i + 1) : MASK}`; }).join('&');
-  return `${m[1]}://${host}${m[3].split('/').map(hideSegment).join('/')}${query ? `?${query}` : ''}`;
+  const query = (m[4] || '').slice(1).split('&').filter(Boolean).map((p) => { const i = p.indexOf('='), k = i < 0 ? '' : p.slice(0, i); return i < 0 ? MASK : `${hideSegment(k)}=${OPEN_KEYS.has(k.toLowerCase()) ? hideValue(p.slice(i + 1)) : MASK}`; }).join('&');
+  return `${m[1]}://${host}${m[3].split('/').map((s, i, l) => hidePath(s, l[i - 1])).join('/')}${query ? `?${query}` : ''}`;
 }
 
 /** Adresin genel denetimi → { problem } ya da { holders }: yer tutucular */
@@ -194,13 +208,19 @@ export function planTiles(source, { window: w, crs, scale, pixelMm = 0.28, maxTi
   const cap = Math.min(maxTiles, TILE_LIMITS.maxTiles), pxCap = Math.min(maxPixels, TILE_LIMITS.maxPixels), notes = new Set();
   const move = (points, from, to) => { const r = transformPoints(points, from, to, { shift }); if (!r.ok) return r; r.notes.forEach((n) => notes.add(n)); return r.points.every(isPt) ? r : fail('range', t('Harita penceresi koordinat sisteminin sınırları dışında')); };
 
-  // Pencerenin kaynak sistemindeki kutusu: kenarlar eğrilebilir, bu yüzden 16'şar parçaya bölünür
+  // Pencerenin kaynak sistemindeki kutusu: kenarlar eğrilebilir: 16'şar parçaya bölünür, iki örnek arasında kalan tepe parabolle bulunur
   const W = w[2] - w[0], H = w[3] - w[1], c = [(w[0] + w[2]) / 2, (w[1] + w[3]) / 2], h = Math.min(W, H) / 100, border = [];
   for (let i = 0; i <= 16; i++) { const u = w[0] + W * i / 16, v = w[1] + H * i / 16; border.push([u, w[1]], [u, w[3]], [w[0], v], [w[2], v]); }
   const m = move([...border, c, [c[0] + h, c[1]], [c[0], c[1] + h]], crs, source.crs);
   if (!m.ok) return fail(m.code || 'transform', m.problem);
   const [o, ex, ey] = m.points.splice(-3), B = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of m.points) { B[0] = Math.min(B[0], x); B[1] = Math.min(B[1], y); B[2] = Math.max(B[2], x); B[3] = Math.max(B[3], y); }
+  for (let e = 0; e < 4; e++) for (const j of [0, 1]) for (let i = 1; i < 16; i++) { // border: her adımda dört kenardan birer nokta
+    const [a, b, d] = [i - 1, i, i + 1].map((q) => m.points[4 * q + e][j]), bend = a - 2 * b + d, slope = (d - a) / 2;
+    if (!bend || Math.abs(slope) > Math.abs(bend)) continue; // tepe bu üç örneğin arasında değil
+    const rise = -slope * slope / (2 * bend), v = b + rise * 1.01; // %1 pay: eğri tam parabol değildir
+    if (v < B[j]) B[j] = v; else if (v > B[j + 2]) B[j + 2] = v;
+  }
   // k: kaynak birimi / pencere metresi (alan ölçeğinin karekökü): Web Mercator'da 39° enlemde ≈ 1,29
   const k = Math.sqrt(Math.abs((ex[0] - o[0]) * (ey[1] - o[1]) - (ex[1] - o[1]) * (ey[0] - o[0]))) / h, want = scale * pixelMm / 1000 * k;
   if (!(k > 0 && want > 0)) return fail('range', t('Harita penceresi koordinat sisteminin sınırları dışında'));

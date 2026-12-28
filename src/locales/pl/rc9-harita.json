@@ -42,5 +42,16 @@
   "Vaziyet planı güncel değil": "Plan zagospodarowania jest nieaktualny",
   "Bir parsel ya da kapalı çoklu çizgi seçin": "Wybierz działkę lub zamkniętą polilinię",
   "Harita": "Mapa",
-  "Yeniden yerleştirme önceki çıktıyı siler": "Ponowne wstawienie usuwa poprzedni wynik"
+  "Yeniden yerleştirme önceki çıktıyı siler": "Ponowne wstawienie usuwa poprzedni wynik",
+  "{what}: \"{name}\" adlı girdi birden çok kez var": "{what}: wpis \"{name}\" występuje więcej niż raz",
+  "{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir": "Działki już obecne na rysunku: {n}. Po wstawieniu zostaną narysowane dwukrotnie, jedna na drugiej",
+  "Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin": "Nowe działki leżą {km} km od działek na rysunku; sprawdź układ i kolejność osi",
+  "Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın": "Układ i jednostka działek na rysunku: {system} · {unit}. Aby użyć innych, najpierw usuń te działki lub otwórz nowy rysunek",
+  "Girdiler değişti. Önizleme düğmesine basın.": "Dane zostały zmienione. Naciśnij Podgląd.",
+  "Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır": "Działka nie ma zapisu położenia: współrzędne są współrzędnymi rysunku",
+  "Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş": "Granica działki różni się od wczytanych współrzędnych: została przesunięta lub zmieniona",
+  "Önceki planda ölçülen {n} nesne çizimde yok": "Obiekty zmierzone w poprzednim planie, których nie ma na rysunku: {n}",
+  "{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez": "Kopie lub rozbite części poprzedniego wyniku: {n}. Nie zostaną usunięte",
+  "Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)": "Wpisz mianownik skali bez separatora tysięcy (np. 1000)",
+  "Önceki planda ölçülen nesneleri de ölç ({n})": "Zmierz także obiekty z poprzedniego planu ({n})"
 }

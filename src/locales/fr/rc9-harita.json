@@ -42,5 +42,16 @@
   "Vaziyet planı güncel değil": "Le plan de masse est périmé",
   "Bir parsel ya da kapalı çoklu çizgi seçin": "Sélectionnez une parcelle ou une polyligne fermée",
   "Harita": "Carte",
-  "Yeniden yerleştirme önceki çıktıyı siler": "Un nouveau placement supprime le résultat précédent"
+  "Yeniden yerleştirme önceki çıktıyı siler": "Un nouveau placement supprime le résultat précédent",
+  "{what}: \"{name}\" adlı girdi birden çok kez var": "{what} : l’entrée \"{name}\" existe plusieurs fois",
+  "{n} parsel çizimde zaten var; işlenirse üst üste iki kez çizilir": "Parcelles déjà présentes dans le dessin : {n}. Leur placement les dessinera deux fois l’une sur l’autre",
+  "Yeni parseller çizimdeki parsellerden {km} km uzakta; sistemi ve eksen sırasını denetleyin": "Les nouvelles parcelles sont à {km} km de celles du dessin ; vérifiez le système et l’ordre des axes",
+  "Çizimdeki parsellerin sistemi ve birimi: {system} · {unit}. Başkasıyla okumak için önce o parselleri silin ya da yeni çizim açın": "Système et unité des parcelles du dessin : {system} · {unit}. Pour en utiliser d’autres, supprimez d’abord ces parcelles ou ouvrez un nouveau dessin",
+  "Girdiler değişti. Önizleme düğmesine basın.": "Les données saisies ont changé. Cliquez sur Aperçu.",
+  "Parselin yerleşim kaydı yok: koordinatlar çizimin kendi koordinatlarıdır": "La parcelle n’a pas d’enregistrement de placement : les coordonnées sont celles du dessin",
+  "Parsel sınırı okunan koordinatlardan farklı: taşınmış ya da düzenlenmiş": "La limite de la parcelle diffère des coordonnées importées : elle a été déplacée ou modifiée",
+  "Önceki planda ölçülen {n} nesne çizimde yok": "Objets mesurés dans le plan précédent et absents du dessin : {n}",
+  "{n} nesne önceki çıktının kopyası ya da parçalanmış hâli; bunlar silinmez": "Copies ou parties décomposées du résultat précédent : {n}. Elles ne seront pas supprimées",
+  "Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)": "Saisissez le dénominateur de l’échelle sans séparateur de milliers (p. ex. 1000)",
+  "Önceki planda ölçülen nesneleri de ölç ({n})": "Mesurer aussi les objets du plan précédent ({n})"
 }

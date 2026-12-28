@@ -10,6 +10,9 @@ const MB = 1024 * 1024;
 /** Varsayılan sınırlar: girdi başına 512 MB (V8 dizgi sınırına yakın), toplam 1 GB, 20000 girdi */
 export const ZIP_LIMITS = Object.freeze({ maxEntries: 20000, maxEntryBytes: 512 * MB, maxTotalBytes: 1024 * MB });
 
+/** Girdinin bellekte tutacağı yer. fflate sıkıştırılmadan saklanan girdide bildirilen boyuta bakmaz, arşivdeki bayt sayısını kopyalar */
+export const entryBytes = (f) => Math.max(f.originalSize || 0, f.compression === 0 ? f.size || 0 : 0);
+
 /**
  * @param {Uint8Array} u8
  * @param {{what?: string, onBadCrc?: (name: string) => void, keep?: (name: string) => boolean, maxEntries?: number, maxEntryBytes?: number, maxTotalBytes?: number}} o
@@ -18,12 +21,14 @@ export const ZIP_LIMITS = Object.freeze({ maxEntries: 20000, maxEntryBytes: 512 
  *   keep: yalnız gereken girdiler açılır (atlanan girdiler toplam boyuta sayılmaz, girdi sayısına sayılır)
  * @returns {Record<string, Uint8Array>} prototipsiz nesne (Object.create(null)); '__proto__' adlı girdi açılmaz (Ü7: prototip
  *   kirliliği — fflate sonucu düz nesneye yazar, bu ad nesnenin prototipini değiştiriyordu)
+ *   Açılan iki girdinin adı aynıysa biri ötekini sessizce silerdi: bozuk sağlama gibi ele alınır (hata ya da onBadCrc).
  * @throws {Error} girdinin sağlaması tutmuyorsa (onBadCrc verilmediyse) ya da sınır aşılırsa (açma başlamadan / o girdiden önce)
  */
 export function unzipLimited(u8, o = {}) {
   const what = o.what || t('Arşiv');
   const maxEntries = o.maxEntries ?? ZIP_LIMITS.maxEntries, maxEntry = o.maxEntryBytes ?? ZIP_LIMITS.maxEntryBytes, maxTotal = o.maxTotalBytes ?? ZIP_LIMITS.maxTotalBytes;
   let n = 0, total = 0;
+  const seen = new Set();
   // Ü7 D-4: sonuç prototipsiz sözlük (files['constructor'] gibi aramalar kalıtılan üyeye düşmez)
   const out = dict(unzipSync(u8, {
     filter: (f) => {
@@ -31,7 +36,12 @@ export function unzipLimited(u8, o = {}) {
       if (f.name.endsWith('/')) return false;
       if (isUnsafeKey(f.name)) return false; // Ü7 D-4: "__proto__" adlı girdi sonuç nesnesinin prototipini değiştiremez
       if (o.keep && !o.keep(f.name)) return false;
-      const size = f.originalSize || 0;
+      if (seen.has(f.name)) {
+        if (!o.onBadCrc) throw new Error(t('{what}: "{name}" adlı girdi birden çok kez var', { what, name: f.name }));
+        o.onBadCrc(f.name);
+      }
+      seen.add(f.name);
+      const size = entryBytes(f);
       if (o.big && f.name === o.big.name && size > maxEntry && size <= o.big.maxBytes && size <= (f.size || 0) * o.big.maxRatio) return true;
       if (size > maxEntry) throw new ZipLimitError(t('{what}: "{name}" açılınca çok büyük ({size} MB > {max} MB)', { what, name: f.name, size: Math.ceil(size / MB), max: Math.round(maxEntry / MB) }));
       total += size;

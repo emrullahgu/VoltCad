@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "إحداثيات إحدى النقاط المطابقة ناقصة أو غير صالحة",
   "Eşlenen noktalar aynı yerde": "النقاط المطابقة في الموضع نفسه",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "النقاط المطابقة على خط مستقيم واحد (أو قريبة جدًا منه)",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "لا توجد قياسات زائدة: لا يمكن التحقق من دقة المطابقة؛ أضف نقطة أخرى"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "لا توجد قياسات زائدة: لا يمكن التحقق من دقة المطابقة؛ أضف نقطة أخرى",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "يحتوي الملف على عدة أنظمة إحداثيات ({list})؛ لا يمكن قراءة الإحداثيات معًا",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "توجد حقول بالاسم نفسه وقيم مختلفة؛ قُرئت البقية باسم مضاف إليه لاحقة: {list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "أرقام السجلات غير مرتبة (المكتوب هنا {no}): قد تكون السمات مرتبطة بالكائن الخطأ",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "الإحداثيات كبيرة جدًا بالنسبة إلى تباعد الشبكة هذا؛ تحقق من الموضع والوحدة",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "توجد فتحة ليست داخل الحد الخارجي أو حدّان من النوع نفسه متداخلان: لا يمكن حساب مساحة البناء"
 }

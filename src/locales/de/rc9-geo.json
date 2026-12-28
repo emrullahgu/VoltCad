@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "Die Koordinaten eines der zugeordneten Punkte fehlen oder sind ungültig",
   "Eşlenen noktalar aynı yerde": "Die zugeordneten Punkte liegen an derselben Stelle",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "Die zugeordneten Punkte liegen auf einer Geraden (oder sehr nahe daran)",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "Keine überzählige Messung: Die Genauigkeit der Zuordnung ist nicht prüfbar; einen weiteren Punkt hinzufügen"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "Keine überzählige Messung: Die Genauigkeit der Zuordnung ist nicht prüfbar; einen weiteren Punkt hinzufügen",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "Die Datei enthält mehrere Koordinatensysteme ({list}); die Koordinaten können nicht zusammen gelesen werden",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "gleichnamige Felder haben unterschiedliche Werte; die übrigen wurden mit Namenszusatz gelesen: {list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "Datensatznummern sind nicht in Reihenfolge (hier steht {no}): Attribute können dem falschen Objekt zugeordnet sein",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Die Koordinaten sind für diesen Gitterabstand zu groß; Platzierung und Einheit prüfen",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Ein Loch liegt nicht innerhalb der Außengrenze oder zwei gleichartige Grenzen liegen ineinander: Die bebaubare Fläche kann nicht berechnet werden"
 }

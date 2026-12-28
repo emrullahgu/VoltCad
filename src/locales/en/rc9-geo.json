@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "The coordinates of one of the paired points are missing or invalid",
   "Eşlenen noktalar aynı yerde": "The paired points are at the same place",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "The paired points lie on one straight line (or very close to it)",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "No redundant measurement: the accuracy of the match cannot be checked; add one more point"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "No redundant measurement: the accuracy of the match cannot be checked; add one more point",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "The file contains several coordinate systems ({list}); the coordinates cannot be read together",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "fields with the same name have different values; the others were read under a suffixed name: {list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "record numbers are out of order (this one says {no}): attributes may be linked to the wrong object",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "The coordinates are too large for this grid spacing; check the placement and the unit",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "A hole is not inside the outer boundary, or two boundaries of the same kind are nested: the buildable area cannot be calculated"
 }

@@ -6,7 +6,7 @@ import { t } from '../i18n.js';
 import { dict } from '../safeobj.js';
 import { crsOf } from './crs.js';
 import { crsFromPrj } from './wkt.js';
-import { GEO_LIMITS, makeResult, tooBig, tooMany, recordPlace, nameOf, closeRing, checkRings, checkRange, signedArea, ringInfo, ringInside } from './common.js';
+import { GEO_LIMITS, makeResult, tooBig, tooMany, recordPlace, nameOf, closeRing, checkRings, checkRange, signedArea, ringInfo, ringInside, uniqueNamer } from './common.js';
 
 const bytesOf = (b) => (b == null ? null : b instanceof Uint8Array ? b : new Uint8Array(b));
 const viewOf = (u8) => new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -72,12 +72,10 @@ export function readDbf(input, { cpg = null, encoding = null, maxBytes = GEO_LIM
   }
   T.encoding = cp.name;
   const text = (b) => { let e = b.length; while (e > 0 && (b[e - 1] === 32 || b[e - 1] === 0)) e--; const c = b.subarray(0, e); return isAscii(c) ? String.fromCharCode(...c) : cp.decode(c); };
-  const used = new Set(), skipped = [], badNumbers = new Set();
+  const unique = uniqueNamer(), skipped = [], badNumbers = new Set();
   let broken = 0, icelandic = 0;
   T.fields = raw.map((f, i) => {
-    let name = text(f.bytes).trim() || `F${i + 1}`;
-    while (used.has(name)) name += '_';
-    used.add(name);
+    const name = unique(text(f.bytes).trim() || `F${i + 1}`);
     if (!'CNFDLI'.includes(f.type)) skipped.push(`${name} (${f.type})`);
     return { name, type: f.type, length: f.length, decimals: f.decimals };
   });
@@ -156,6 +154,16 @@ function groupRings(list, out, place, feature) {
   for (const r of all) g.owner.get(r)?.holes.push(r); // dosyadaki sıra
   return all.filter((r) => !g.owner.has(r)).flatMap((o, part) => [{ points: o.points, hole: false, part }, ...o.holes.map((h) => ({ points: h.points, hole: true, part }))]);
 }
+/**
+ * Öznitelikler dosyadaki sıraya göre bağlanır. Kayıt numaraları aynı kayıtların BAŞKA bir sırasını veriyorsa hangisinin doğru olduğu
+ * bilinemez: hata. Atlayan ya da yinelenen numara bir sıra bildirmez, yalnız uyarılır; sabit fark (0'dan sayan yazıcı) olağandır.
+ */
+function checkOrder(numbers, out) {
+  const n = numbers.length, i = numbers.findIndex((v, k) => v - k !== numbers[0]), low = numbers.reduce((a, b) => Math.min(a, b), Infinity);
+  // [2, 3, 1]: ilk numaradan sayınca bozulan yer değil, olması gereken numaradan ilk ayrılan yer
+  const other = i >= 0 && new Set(numbers).size === n && numbers.every((v) => v - low < n), at = other ? numbers.findIndex((v, k) => v - k !== low) : i;
+  if (i >= 0) out[other ? 'error' : 'warn']('record-order', t('kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir', { no: numbers[at] }), recordPlace(at + 1));
+}
 /** Bir kaydın halkalarını iç içe yerleştirmede en çok karşılaştırma */
 const MAX_NEST = 2e8;
 
@@ -189,12 +197,14 @@ export function readShapefile({ shp, dbf = null, prj = null, cpg = null } = {}, 
   const stated = dv.getInt32(24, false) * 2;
   if (stated < 100) return out.fail('truncated', t('dosya bozuk ya da eksik (bayt {pos})', { pos: 24 }), 'SHP');
   const end = Math.min(stated, u8.length);
+  const numbers = [];
   let pos = 100, rec = 0, stop = null;
   while (pos < end) {
     rec++;
     if (pos + 12 > end) { stop = pos; break; }
     const len = dv.getInt32(pos + 4, false) * 2, at = pos + 8, place = recordPlace(rec);
     if (len < 4 || at + len > end) { stop = pos; break; }
+    numbers.push(dv.getInt32(pos, false));
     pos = at + len;
     const st = dv.getInt32(at, true), row = table?.rows[rec - 1], props = row || dict(null);
     const mark = out.res.problems.length; // nesne düşerse bu kaydın sorunları nesnesiz kalır
@@ -243,6 +253,7 @@ export function readShapefile({ shp, dbf = null, prj = null, cpg = null } = {}, 
     if (stated < u8.length) out[u8.length - stated < 12 ? 'warn' : 'error']('extra', t('dosya sonunda başlıkta sayılmayan {n} bayt var; okunmadı', { n: u8.length - stated }), 'SHP');
     if (table && table.rows.length !== rec) out.error('count', t('DBF satır sayısı ({rows}) SHP kayıt sayısıyla ({records}) aynı değil: öznitelikler yanlış nesneye bağlanmış olabilir', { rows: table.rows.length, records: rec }));
   }
+  if (table) checkOrder(numbers, out);
   if (check) features.forEach((f, i) => { if (f.rings) checkRings(f.rings, out, f.place, i); });
   checkRange(out, crsOf(out.res.crs));
   return out.done();

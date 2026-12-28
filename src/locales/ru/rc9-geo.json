@@ -176,5 +176,10 @@
   "Eşlenen noktalardan birinin koordinatı eksik ya da geçersiz": "Координаты одной из сопоставленных точек отсутствуют или недопустимы",
   "Eşlenen noktalar aynı yerde": "Сопоставленные точки находятся в одном месте",
   "Eşlenen noktalar tek doğru üzerinde (ya da çok yakınında)": "Сопоставленные точки лежат на одной прямой (или очень близко к ней)",
-  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "Избыточных измерений нет: точность сопоставления проверить нельзя; добавьте ещё одну точку"
+  "Fazla ölçü yok: eşleşmenin doğruluğu denetlenemez; bir nokta daha ekleyin": "Избыточных измерений нет: точность сопоставления проверить нельзя; добавьте ещё одну точку",
+  "Dosyada birden çok koordinat sistemi var ({list}); koordinatlar birlikte okunamaz": "Файл содержит несколько систем координат ({list}); координаты нельзя прочитать вместе",
+  "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "поля с одинаковым именем имеют разные значения; остальные прочитаны с добавкой к имени: {list}",
+  "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "номера записей идут не по порядку (здесь указан {no}): атрибуты могут быть связаны не с тем объектом",
+  "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Координаты слишком велики для этого шага сетки; проверьте размещение и единицу",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Отверстие не находится внутри внешней границы либо две границы одного вида вложены друг в друга: площадь застройки вычислить нельзя"
 }
