@@ -358,7 +358,7 @@ function fireDialog() {
           const fs = fmap.get(k) || [];
           const pc = parseFireClass(mediaClass(it.row).text), req = R.cats?.[it.cat?.id], rule = req && req.required !== false && (req.minMinutes || req.system); // süre / sistem kuralı yoksa yalnız sınıfın yazıldığı bilinir
           return h('tr', {}, h('td', {}, it.label), h('td', {}, catSel(it)), h('td', {}, mediaClass(it.row).media === 'busway' ? t('bara kanalı') : t('kablo')), h('td', {}, clsIn(it)),
-            h('td', { style: fs.some((x) => x.severity !== 'unchecked') ? BADC : fs.length ? 'color:var(--unchecked)' : rule ? OKC : '', title: fs.map((x) => x.message).join('\n') }, fs.length ? fs.map((x) => x.code).join(', ') : pc.recognized ? rule ? t('uygun') : t('sınıf tanımlı') : '—'));
+            h('td', { style: fs.some((x) => x.severity !== 'unchecked') ? BADC : fs.length ? 'color:var(--unchecked)' : rule ? OKC : '', title: fs.map((x) => x.message).join('\n') }, fs.length ? h('span', {}, h('b', {}, fs.some((x) => x.severity !== 'unchecked') ? t('UYGUN DEĞİL') : t('kontrol edilemedi')), h('div', { class: 'muted', style: 'font-size:11px' }, fs.map((x) => x.code).join(', '))) : pc.recognized ? rule ? t('uygun') : t('sınıf tanımlı') : '—'));
         }));
       body.replaceChildren(top, h('div', { style: 'margin-top:6px' }, cats),
         h('p', { class: 'note', style: 'font-size:11px' }, t('Süre ve sistem gereksinimleri yürürlükteki yangın yönetmeliğinden proje sahibince girilir; program değer dağıtmaz. Kural boşsa yalnız güvenlik devrelerinde bir sınıfın tanımlı olması denetlenir (YANGIN.KABLO).')),

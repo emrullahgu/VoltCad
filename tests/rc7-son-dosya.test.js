@@ -166,3 +166,20 @@ test('Word grafiği: kesikli çizgi kendi kalınlığında parçalara bölünür
   const kalem = (o) => { const u = emf(20, 20, [{ k: 'path', pts: [[0, 0], [10, 0]], w: 0.3, stroke: '1 0 0', ...o }]), v = new DataView(u.buffer); for (let i = 0; i < u.length; i += v.getUint32(i + 4, true)) if (v.getUint32(i, true) === 38) return [v.getUint32(i + 12, true), v.getInt32(i + 16, true)]; return null; };
   assert.deepEqual(kalem({ dash: [2, 1.2] }), [0, 30]); assert.deepEqual(kalem({}), [0, 30]);
 });
+
+test('yerinde DWG kaydı: açılışta yüklenen dış referans değişiklik sayılmaz; kullanıcının katmanı sayılır', async () => {
+  const { planInplace } = await import('../src/dwg/inplace/plan.js');
+  const ac = async () => { const d = new CadDocument(); d.addEntities('x', [LN()]); const b = (await dwg(writeDxf2004(d, DWG_DXF_OPTS), 'js')).bytes, o = openDocument(env, 'k.dwg', b).doc; assert.ok(o._dwgInplace, 'anlık görüntü'); assert.ok(planInplace(o, o._dwgInplace).ok); o.dirty = false; return o; };
+  const yukle = (o) => { o.layers.set('ref|A', { name: 'ref|A', color: '#ffffff' }); o.blocks.set('ref', block('ref', [LN()])); };
+  let o = await ac(), bitti = registry.dwgSameRest(o); yukle(o); assert.equal(planInplace(o, o._dwgInplace).ok, false); bitti(); assert.ok(planInplace(o, o._dwgInplace).ok);
+  o.layers.set('YENI', { name: 'YENI', color: '#ffffff' }); assert.equal(planInplace(o, o._dwgInplace).ok, false); assert.equal(registry.dwgSameRest(o), null);
+  o = await ac(); bitti = registry.dwgSameRest(o); yukle(o); o.dirty = true; bitti(); assert.equal(planInplace(o, o._dwgInplace).ok, false, 'arada düzenlendi');
+});
+
+test('iki sekmeyi değiştiren adım yarım geri alınırsa söylenir', async () => {
+  const { commitAcross, undoneHalf } = await import('../src/multicommit.js');
+  const kurul = () => { const a = new CadDocument(), b = new CadDocument(), [i] = a.addEntities('x', [LN()]), [j] = b.addEntities('x', [LN()]), ch = (d, id) => { const e = d.items.get(id).e; return [{ id, before: structuredClone(e), after: { ...structuredClone(e), layer: 'Z' } }]; }; commitAcross(a, new Map([[a, ch(a, i)], [b, ch(b, j)]]), 'ortak'); return [a, b]; };
+  let [a, b] = kurul(); a.undo(); assert.equal(undoneHalf(a), false);
+  [a, b] = kurul(); b.addEntities('sonra', [LN(9)]); a.undo(); assert.equal(undoneHalf(a), true, 'öteki sekmede iş yapılmış');
+  [a, b] = kurul(); b.undo(); assert.equal(undoneHalf(b), true, 'yalnız bağlı parça'); a.undo(); assert.equal(undoneHalf(a), false);
+});

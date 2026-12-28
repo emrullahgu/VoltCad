@@ -118,3 +118,29 @@ test('METRAJ ve MALIYET: ağ modelindeki kuplaj şalteri kalem olur ve söylenir
   const b = costQuantities(O.P.list, doc, SRC, {}), rows = b.rows || b.items; assert.ok(rows.some((x) => /Kuplaj şalteri/.test(x.item)), Object.keys(b).join());
   commitNet(normalizeNet({}), 'x'); assert.ok(!projectBoq(O.P.list, doc, SRC).rows.some((x) => /Kuplaj/.test(x.item)));
 });
+
+test('BOYUTLANDIR kablo adı: 4 damarlı motor hattı 5 damara dönmez; damarı yazılmamış hat 5 damarlı', async () => {
+  const { cableLabel } = await import('../src/net/dimension.js');
+  assert.equal(cableLabel('NYY 4x4', true, { S: 10 }), 'NYY 4x10'); assert.equal(cableLabel('NYY 3x25+16', true, { S: 35, Spe: 16 }), 'NYY 3x35+16'); assert.equal(cableLabel('NYY 4x16', true, { S: 25, Spe: 16 }), 'NYY 3x25+16');
+  assert.equal(cableLabel('NYY 5x4', true, { S: 10 }), 'NYY 5x10'); assert.equal(cableLabel('NYY', true, { S: 10 }), 'NYY 5x10'); assert.equal(cableLabel('NYM 3x2,5', false, { S: 4 }), 'NYM 3x4');
+});
+
+test('çizime konan cetvel: uzun denetim satırı tablo genişliğinde bölünür', async () => {
+  const { panelEntities, examplePanel } = await import('../src/panel.js'), { CadDocument } = await import('../src/document.js'), { textUnits } = await import('../src/pdftext.js');
+  const p = examplePanel(); p.circuits.forEach((c) => { c.L = ''; c.P = ''; }); const h = 2.5, E = panelEntities(new CadDocument(), p, [0, 0], h, [p], null).entities;
+  const cizgi = E.filter((e) => e.type === 'LINE' && Math.abs(e.startPoint.y - e.endPoint.y) < 1e-9), tw = Math.max(...cizgi.map((e) => Math.abs(e.endPoint.x - e.startPoint.x)));
+  const i = E.findIndex((e) => e.type === 'TEXT' && /^Denetim:/.test(e.text)); assert.ok(i > 0); assert.ok(E.filter((e) => e.type === 'TEXT' && /^ {4}\S/.test(e.text)).length > 0, 'bölündü');
+  for (const e of E) if (e.type === 'TEXT' && (/^Denetim:/.test(e.text) || /^ {4}\S/.test(e.text))) assert.ok((textUnits(e.text) / 1000) * (e.textHeight / 0.718) <= tw * 1.02, e.text);
+});
+
+test('"Çizimden güncelle": değişiklik yoksa devre sırası da değişmez', async () => {
+  const { syncPanel } = await import('../src/electrical.js'), { CadDocument } = await import('../src/document.js');
+  const p = pano('X', {}, [yuk('50', 1, 5, 2.5), yuk('6', 1, 5, 2.5)]), r = syncPanel(p, new CadDocument(), 0.001, {});
+  assert.deepEqual([r.added, r.changes, p.circuits.map((c) => c.no)], [[], [], ['50', '6']]);
+});
+
+test('kaynakta S"kQ ve PkrT boşken yapılan kabul pencerede ve raporda yazar', async () => {
+  const { srcAssumeText } = await import('../src/rules/panel-level.js'), { t } = await import('../src/i18n.js'), p = () => [pano('A', { feeder: hat(70, 10) }, [yuk('1', 5, 10, 6)])];
+  const r = computeProject(p(), { Sr: 400, uk: 4, Ur: 400, c: 1.1, SkQ: '', Pk: '' }).get('A'); assert.match(srcAssumeText(r, t), /S"kQ girilmedi.*PkrT girilmedi/);
+  assert.equal(srcAssumeText(computeProject(p(), { ...SRC }).get('A'), t), ''); assert.equal(srcAssumeText(computeProject(p(), null).get('A'), t), '');
+});

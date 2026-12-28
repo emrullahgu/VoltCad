@@ -240,7 +240,9 @@ function scheduleResolve(doc, { check = false } = {}) {
     if (!h || model() !== doc) return;
     applyUnloadMarks(doc);
     try {
+      const quiet = registry.dwgSameRest?.(doc); // yerinde DWG kaydı: referansın kendiliğinden yüklenmesi çizimde değişiklik değildir
       const r = await resolveAll(doc, { silent: true });
+      quiet?.();
       if (check) await checkStatus(doc, { quiet: true });
       const nf = listXrefs(doc).filter((x) => x.status === XREF_STATUS.NOTFOUND || (x.status === XREF_STATUS.UNRESOLVED && !waitsParent(doc, x.name)));
       const rl = listXrefs(doc).filter((x) => x.status === XREF_STATUS.RELOAD);

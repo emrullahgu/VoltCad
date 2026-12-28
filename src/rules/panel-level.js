@@ -157,6 +157,8 @@ export function loopRules(systems, t, cmin) {
   return out.join(' ');
 }
 
+/** Kaynak verisinin boş bırakılan alanları ve yapılan kabul (computeProject res.srcAssume): otomatik kesmede güvenli tarafta değildir; yoksa '' */
+export const srcAssumeText = (res, t) => (!res?.srcAssume ? '' : t('Kabul: {list}. Gerçek Ze bundan büyük olabilir; otomatik kesme sınıra yakınsa değeri girin (PANO, Kaynak / trafo).', { list: res.srcAssume.map((k) => (k === 'SkQ' ? t('S"kQ girilmedi, şebeke sonsuz güçlü alındı') : t('PkrT girilmedi, trafo direnci 0 alındı'))).join('; ') }));
 /** Panoya girilen Ze, ağdan hesaplanan değerden küçük (computeProject res.zeNet): otomatik kesmede büyük olan kullanıldı. BOYUTLANDIR ile aynı ileti; yoksa '' */
 export function zeMismatchText(pn, res, nf, t) {
   return res?.zeNet == null ? '' : t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: pn.name, a: nf(res.zeNet), b: nf(res.Ze), c: nf(res.zeNet) });

@@ -20,6 +20,7 @@ import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ownDevText, recordNote, mainModeNote, trafoRank } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { textUnits } from './pdftext.js';
 import { kindFromText, isSpareText } from './loadwords.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
@@ -460,6 +461,7 @@ export function computeProject(list, src = null) {
     if (miss) { res.srcMiss = miss; if (ikUnk && +pn.Ik3 > 0) res.ik3Typed = +pn.Ik3; }
     if (nk?.unk) res.netSrcUnk = true; // panoya Ik3 girmek yetmez: ağ zarfı proje kaynağının verisini ister (icnWhy)
     if (alt.length) { res.altSrc = alt.map((s) => s.name); res.altMiss = alt; for (const r of res.rows) if (r.loopMiss === 'SRC') r.altMiss = alt; }
+    if (ze.metal && ze.derived && srcLoop) { const a = [...(posOf(src?.SkQ) == null ? ['SkQ'] : []), ...(posOf(src?.Pk) == null ? ['Pk'] : [])]; if (a.length) res.srcAssume = a; } // girilmemiş kaynak verisi: Ze olduğundan küçük çıkabilir
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
     busy.delete(pn.name);
     memo.set(pn.name, res);
@@ -794,7 +796,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   ];
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
   for (const s of [mainModeNote(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut)]) if (s) sum.push(s);
-  sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
+  wrapLines(sum, (tw / (h * 0.9)) * 718).forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
   if (list) tagDrawing(E, at, h, panelMark(pn, res, panelStatus(pn, res), driftKeys), E[0]);
   return { entities: markDiagram(E), res };
 }
@@ -924,6 +926,14 @@ function panelStatusLine(pn, res, drift = '') {
 }
 /** Kesme kuralının dayandığı topraklama sistemi; proje belirtmiyorsa kabul olduğu yazılır (T: arayüz t, çıktı tOut) */
 export const sysText = (res, T = tOut) => (res.sys ? `${res.sys}${res.sysAssumed ? ` (${T('kabul')})` : ''}` : '');
+/** Cetvelin altındaki satırlar tablo genişliğini aşınca bölünür: uzun denetim satırı antetin üstüne binmesin. max: 1/1000 yazı boyu */
+function wrapLines(list, max) {
+  return list.flatMap((s) => {
+    const out = [];
+    for (const w of String(s).split(' ')) { const q = out.length ? `${out.at(-1)} ${w}` : w; if (out.length && textUnits(q) > max) out.push('    ' + w); else if (out.length) out[out.length - 1] = q; else out.push(w); }
+    return out;
+  });
+}
 /** Satırın denetlenememe nedeni (CSV; çıktı dili) */
 function rowWhy(pn, row) {
   const w = inOutLang(() => rowRuleHits(rowRuleContext(pn, row, true))).filter((h) => !h.rule.warn || h.rule.unk).map((h) => h.text);

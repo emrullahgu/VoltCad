@@ -465,7 +465,7 @@ function renderTab(el) {
   syncProjectLayer();
   const { h } = H, ed = H.editor;
   const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
-  const listBox = h('div'), detailBox = h('div');
+  const listBox = h('div', { style: 'max-height:45vh;overflow:auto' }), detailBox = h('div'); // liste kendi içinde kayar: ayrıntı ve düğmeler hemen altında kalır
   const counts = LAYERS.map((l) => `${LAYER_LABEL[l].toLocaleLowerCase(numLocale())} ${S.store.size(l)}`).join(', ');
 
   const search = h('input', { value: S.q.text, placeholder: t('Ara: c16, 30ma, 2,5mm2, 630kva, parça no…'), style: 'flex:1;min-width:120px', oninput: (e) => { S.q.text = e.target.value; drawList(); } });
@@ -474,7 +474,7 @@ function renderTab(el) {
 
   function drawList() {
     const res = S.store.search(queryNow());
-    const shown = res.slice(0, MAX_ROWS);
+    const shown = res.slice(0, MAX_ROWS), at = listBox.scrollTop;
     listBox.replaceChildren(
       h('div', { class: 'muted', style: 'font-size:11px;margin:2px 0' }, t('{resCount} sonuç{v} · katalog: {counts}', { resCount: res.length, v: res.length > MAX_ROWS ? t(' (ilk {n})', { n: MAX_ROWS }) : '', counts })),
       h('table', { class: 'count-table' }, h('tbody', {}, ...shown.map(({ rec, layer }) => h('tr', {
@@ -483,6 +483,7 @@ function renderTab(el) {
         onclick: () => { S.sel = rec.id; drawList(); drawDetail(); },
         ondblclick: () => { S.sel = rec.id; placeSelected(ed); },
       }, h('td', {}, rec.kind), h('td', {}, recordText(rec), h('div', { class: 'muted', style: 'font-size:11px' }, recordSummary(rec))), h('td', { class: 'muted' }, layer === 'generic' ? t('jen.') : layer === 'user' ? t('kull.') : t('proje')))))));
+    listBox.scrollTop = at;
   }
 
   function drawDetail() {

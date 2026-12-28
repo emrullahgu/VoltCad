@@ -389,7 +389,7 @@ function openDlg(focus = null) {
     shownStale = null;
     out.replaceChildren(h('div', { class: 'muted' }, t('Hesaplanıyor…')));
     setTimeout(() => {
-      try { runProjectYield(s); showResult(); } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
+      try { runProjectYield(s); showResult(); out.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }, 10);
   };
   // bayat sonuç dosyaya yazılmaz (yerleşim, tasarım ya da iklim başka pencerede değişmiş olabilir)

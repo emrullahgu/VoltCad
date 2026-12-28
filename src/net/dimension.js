@@ -48,7 +48,7 @@ import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE } from './protection.js';
-import { withSection, stripParallel, forgetCable } from '../cabletext.js';
+import { withSection, stripParallel, forgetCable, parseCableText } from '../cabletext.js';
 import { lowerFirst, t, tOut, N_, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
@@ -152,7 +152,9 @@ export function cableLabel(old, three, { S, n = 1, Spe = S, SN = S }) {
   const base = s.split(' ')[0] || (three ? 'NYY' : 'NYM');
   const f = (v) => String(v).replace('.', ',');
   let core;
-  if (three) core = SN === S && Spe === S ? `5x${f(S)}` : SN === S ? `4x${f(S)}+${f(Spe)}` : `3x${f(S)}+${f(SN)}+${f(Spe)}`;
+  const p = three && SN === S ? parseCableText(s) : null, four = p && !p.single && p.cores + p.extras.length === 4; // nötrsüz motor hattı (4x4) 5 damara çevrilmez
+  if (four) core = Spe === S ? `4x${f(S)}` : `3x${f(S)}+${f(Spe)}`;
+  else if (three) core = SN === S && Spe === S ? `5x${f(S)}` : SN === S ? `4x${f(S)}+${f(Spe)}` : `3x${f(S)}+${f(SN)}+${f(Spe)}`;
   else core = Spe === S ? `3x${f(S)}` : `2x${f(S)}+${f(Spe)}`;
   return `${base} ${core}${n > 1 ? t(' ({n} paralel)', { n }) : ''}`;
 }

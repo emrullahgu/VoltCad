@@ -10,7 +10,7 @@
 import { eachChange } from '../undomem.js';
 import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, registry, holdTabs } from '../ext-api.js';
 import { abortable } from '../ui/dialogs.js';
-import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
+import { snapshotDoc, planInplace, bindFresh, docRestSig } from '../dwg/inplace/plan.js';
 import { inplaceSupport } from '../dwg/inplace/source.js';
 import { trInplaceMsg } from '../dwg/inplace/messages.js';
 import { normHandle, noteHandle } from '../dxfident.js';
@@ -144,6 +144,16 @@ function adoptHandle(doc, id, temp, h) {
   for (const op of [...(doc.undoStack || []), ...(doc.redoStack || [])]) for (const c of eachChange(op)) if (c.id === id) { fix(c.before); fix(c.after); }
   noteHandle(doc, h); // sonraki yeni varlık bu tutamacı almasın
 }
+
+/**
+ * Açılıştan beri değişmemiş çizimde program kendisi bir şey yükleyecekse (dış referans içeriği) çağrılır; dönen işlev, bittiğinde katman / blok
+ * imzasını yeniler. Arada kullanıcı çizimi değiştirdiyse yenilenmez. Özgün baytlar aynen yazıldığından referansın içeriği DWG'ye girmez.
+ */
+registry.dwgSameRest = (doc) => {
+  const snap = doc?._dwgInplace;
+  if (!snap || doc.dirty || snap.rest !== docRestSig(doc)) return null;
+  return () => { if (!doc.dirty && doc._dwgInplace === snap) snap.rest = docRestSig(doc); };
+};
 
 let saving = false;
 /**
