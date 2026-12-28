@@ -71,6 +71,22 @@ test('devre numaraları karşılıklı değişince (ara değer ayrı adımken) g
   for (let tur = 0; tur < 2; tur++) { for (let i = 0; i < k; i++) doc.undo(); assert.deepEqual(J(hal()), ilk); for (let i = 0; i < k; i++) doc.redo(); assert.deepEqual(J(hal()), son); }
 });
 
+test('proje arada kopyalanmışken de numara değişimini yinelemek iki devreye aynı numarayı vermez', () => {
+  const O = ikiKok(), A = O.pn('A'), doc = O.doc; A.circuits.push(yuk('2', 5, 1, 6), yuk('3', 6, 1, 6), yuk('4', 7, 1, 6)); let P = O.P;
+  setHost({ ...getHost(), project: () => P }); settleSide(doc);
+  const top = doc.undoStack.length, track = circuitTracker(() => P, A, () => doc), no = () => P.list[0].circuits.map((c) => c.no).join();
+  for (const [i, v] of [[2, '4'], [1, '3'], [2, '6']]) { A.circuits[i].no = v; track(); settleSide(doc); } // 3 → 4 (yinelenen ara değer), 2 → 3, 4 → 6
+  const k = doc.undoStack.length - top; assert.equal(no(), '1,3,6,4');
+  for (let tur = 0; tur < 2; tur++) { for (let i = 0; i < k; i++) { P = structuredClone(P); doc.undo(); } assert.equal(no(), '1,2,3,4'); for (let i = 0; i < k; i++) { P = structuredClone(P); doc.redo(); } assert.equal(no(), '1,3,6,4'); }
+});
+
+test('devre numarasıyla aynı etiketi taşıyan şema cihazının kilitli yeri devre silinince ve numarası değişince yerinde kalır', () => {
+  const pins = { 'c:K1': { rail: 1, x: 5 }, 'x:K1:1': { rail: 3, x: 5 }, 's:K1': { rail: 2, x: 7 }, 'xs:K1': { rail: 3, x: 8 }, 'e:0:0': { rail: 2, x: 9 } }, kur = () => proje([pano('A', {}, [yuk('K1', 3, 5, 6), yuk('2', 3, 5, 6)])], null, SRC, { cabinet: { panels: { A: { pins: J(pins) } } } });
+  const O = kur(), A = O.pn('A'); removeCircuit({ project: () => O.P, doc: O.doc, pn: A, c: A.circuits[0], track: circuitTracker(() => O.P, A, () => O.doc) });
+  assert.deepEqual(Object.keys(O.P.ext.cabinet.panels.A.pins).sort(), ['e:0:0', 's:K1', 'xs:K1']);
+  const Q = kur(); renumberCircuitData(Q.P, 'A', new Map([['K1', '7']])); assert.deepEqual(Object.keys(Q.P.ext.cabinet.panels.A.pins).sort(), ['c:7', 'e:0:0', 's:K1', 'x:7:1', 'xs:K1']);
+});
+
 test('silinen devrenin kilitli pano yeri, klemensi ve elle kaybı yeni devreye geçmez; numara değişince klemens de taşınır', () => {
   const pins = { 'c:1': { rail: 1, x: 5 }, 'r:1': { rail: 1, x: 1 }, 'x:1:2': { rail: 3, x: 9 }, 'c:2': { rail: 1, x: 40 }, 'c:12': { rail: 2, x: 0 }, 'x:12:1': { rail: 3, x: 1 }, main: { rail: 0, x: 0 } };
   const ext = { cabinet: { panels: { A: { pins: J(pins) }, B: { pins: { 'c:1': { rail: 7, x: 7 } } } } }, losses: { over: { 'c:A:1': { Pman: 4 }, 'c:B:1': { Pman: 5 } } } }, O = proje([pano('A', {}, [yuk('1', 3, 5, 6), yuk('2', 3, 5, 6)]), pano('B', {}, [yuk('1', 3, 5, 6)])], null, SRC, ext), A = O.pn('A'), once = J(O.P.ext);
@@ -106,6 +122,14 @@ test('ortak kuplaj yalnız iki panosu birlikte alınınca değişir; tek pano al
   O.doc.undo(); assert.deepEqual(J(O.doc.net), once);
   // karşıda silinmiş pano alınınca kuplajı da gider, geri alınca döner
   const sil = J(other), sn = structuredClone(net); sil.list = sil.list.filter((p) => p.name !== 'B'); sn.couplings = []; al(O, sil, sn, ['B']); assert.equal(O.doc.net?.couplings?.length || 0, 0); O.doc.undo(); assert.deepEqual(J(O.doc.net), once);
+});
+
+test('kuplajın bir ucu başka panoya geçmişse üç pano birlikte alınmadan ne kuplaj ne moddaki şalteri değişir; hepsi adıyla söylenir', () => {
+  const N = (b, sw) => normalizeNet({ system: 'TN-S', couplings: [{ id: 'K1', name: 'K1', a: 'A', b, normal: 'open' }], modes: MOD({ 'Q:K1': sw }) });
+  const O = proje(['A', 'B', 'C'].map((n) => pano(n, {}, [yuk('1', 2, 5, 6)])), N('B', 'open')), other = J(O.P), net = N('C', 'closed'), once = J(O.doc.net);
+  assert.deepEqual(panelChoices(O.P, O.doc.net, other, net).map((d) => d.name).sort(), ['A', 'B', 'C']);
+  for (const L of [['A'], ['B'], ['C'], ['A', 'B'], ['A', 'C']]) { const r = al(O, other, net, L); assert.deepEqual(J(O.doc.net), once, L.join()); for (const n of ['A', 'B', 'C'].filter((x) => !L.includes(x))) assert.match(r.notes.join(), new RegExp(`K1 \\([^)]*${n}`), `${L} → ${n}`); O.doc.undo(); }
+  assert.deepEqual(al(O, other, net, ['A', 'B', 'C']).notes, []); assert.equal(O.doc.net.couplings[0].b, 'C'); assert.equal(O.doc.net.modes[0].sw['Q:K1'], 'closed'); O.doc.undo(); assert.deepEqual(J(O.doc.net), once);
 });
 
 test('panolar arasında taşınan trafo iki panoda da listelenir, birlikte alınınca taşınır; tek pano alınınca ne yapılacağı yazılır', () => {

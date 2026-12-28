@@ -37,8 +37,8 @@ export function renamePanelData(project, from, to) {
     for (const k of Object.keys(rest)) put(x, k, rest[k]);
   }
 }
-/** Panonun kendi bölümündeki numara anahtarı: "c:1", "r:1#2" (yinelenen numara), klemenste sırasıyla "x:1:3" → [bütün, baş, numara, son] */
-const localNo = (s) => /^(x:)(.+?)((?:#\d+)?:\d+)$/.exec(s) || /^([a-z]+:)(.+?)(#\d+)?$/.exec(s);
+/** Panonun kendi bölümündeki numara anahtarı: "c:1", "r:1#2" (yinelenen numara), klemenste sırasıyla "x:1:3" → [bütün, baş, numara, son]. Şema cihazı, klemensi ve ek cihaz ("s:K1", "xs:X1", "e:0:0") devre değildir: "K1" numaralı devreyle karışmaz */
+const localNo = (s) => /^(x:)(.+?)((?:#\d+)?:\d+)$/.exec(s) || /^((?!(?:s|xs|e|d):)[a-z]+:)(.+?)(#\d+)?$/.exec(s);
 /** Pano silindi: ayarları da silinir (yoksa raporda sahipsiz kalır) */
 export function dropPanelData(project, name) { for (const m of stores(project)) if (own(m, name) !== undefined) delete m[name]; }
 
@@ -348,12 +348,13 @@ export function circuitTracker(project, pn, doc = () => null, save = () => {}) {
     const after = S.take(), put = (next) => { // proje nesnesi arada kopyayla değişmiş olabilir: pano adıyla bulunur
       const P = project(), p = P?.list?.find((x) => x.name === name), M = new Map(next ? moved : moved.map(([a, b]) => [b, a]));
       // satır nesnesiyle bilinir: karşılıklı değişimde önce yazılan numara başka adımda geri gelmiştir (1, 2 → 2, 2 → 2, 1), numarayla aranınca iki satır da değişirdi.
-      // Kopyalanmış projede satır numarasıyla bulunur, aynı numara birden çoksa o sıradaki; satır zaten yeni numarasındaysa dokunulmaz
-      const L = p?.circuits || [], rows = moved.flatMap(([a, b]) => {
-        const [x, y] = next ? [a, b] : [b, a], c = who.get(a), i = at.get(a);
-        if (L.includes(c)) return String(c.no) === x ? [[c, y]] : [];
-        const same = L.filter((q) => String(q.no) === x && ![...who.values()].includes(q)), q = same.length > 1 ? L[i] : same[0];
-        return q && String(q.no) === x ? [[q, y]] : [];
+      // Kopyalanmış projede satır önce sırasıyla, orada değilse numarasıyla bulunur; satır zaten yeni numarasındaysa dokunulmaz
+      const L = p?.circuits || [], own = (a) => (L.includes(who.get(a)) ? who.get(a) : null), at0 = (a) => L[at.get(a)], here = new Set(moved.map(([a, b]) => own(a) || (String(at0(a)?.no) === (next ? b : a) ? at0(a) : null))); // yeri belli satırlar başka numarayla karışmaz
+      const rows = moved.flatMap(([a, b]) => {
+        const [x, y] = next ? [a, b] : [b, a], c = own(a) || at0(a), no = String(c?.no);
+        if (own(a) || no === y) return no === x ? [[c, y]] : [];
+        const q = no === x ? c : L.find((r) => String(r.no) === x && !here.has(r));
+        return q ? [[q, y]] : [];
       });
       for (const [c, no] of rows) c.no = no;
       // numaranın sahipsiz eski kaydı da geri gelsin diye ayarlar görüntüden döner; arada değişen bölümde yalnız numara çevrilir

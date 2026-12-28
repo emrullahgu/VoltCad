@@ -88,7 +88,7 @@ function sides(A, netA, B, netB, { skip, ticked = new Set(), known = null } = {}
       every.set(k, [...new Set([...(every.get(k) || []), ...L])]);
     }
   }
-  for (const [k, L] of every) if (L.every((b) => ticked.has(b))) gear.set(k, L);
+  for (const [k, L] of every) if (gear.get(k).length || L.every((b) => ticked.has(b))) gear.set(k, L); // yalnız bir ucu değişen kuplajın şalteri iki kopyadaki bütün panolarınındır
   const who = (s) => { const n = owner(s), q = n ? null : gear.get(s); return n ? [n] : q?.length ? q : null; };
   const roots = (P, n) => ({ ext: P?.ext || {}, net: n });
   const all = (P, n, s) => ({ ext: collect(P?.ext, names, who, false, s), net: collect(n, names, who, true) });
@@ -196,7 +196,10 @@ export function takePanels(P, net, other, otherNet, names, { exact = false, doc 
   P.ext ||= {};
   const plans = ['ext', 'net'].map((k) => [k, plan(mine(S.have[k]), mine(S.want[k]), S.b[k], exact)]);
   const joint = new Map(), hold = (e, L) => { const k = pathText(e).join(' / '); joint.set(k, [...new Set([...(joint.get(k) || []), ...L])]); }, ownersIn = (L, e) => { const k = keyOf(e); return others(L.find((x) => keyOf(x) === k)?.owners || []); };
-  if (!exact) for (const k of ['ext', 'net']) { const p = plan(mine(S.have[k], true), mine(S.want[k], true), S.b[k], false); for (const e of [...p.del, ...p.set]) { const L = others(e.owners); if (L.length) hold(e, L); } }
+  if (!exact) for (const k of ['ext', 'net']) {
+    const p = plan(mine(S.have[k], true), mine(S.want[k], true), S.b[k], false);
+    for (const e of [...p.del, ...p.set, ...p.kept]) if (others(e.owners).length) hold(e, [...new Set([...others(e.owners), ...ownersIn(S.have[k], e), ...ownersIn(S.want[k], e)])]);
+  }
   if (!exact) P.list.forEach((p, i) => { if (set.has(p.name)) P.list[i] = { ...p }; }); // geri almanın sakladığı nesneye silinen üst panonun bağlaması yazılmaz
   for (const n of names) if (inSrc(n) < 0) { const i = P.list.findIndex((p) => p.name === n); if (i >= 0) { if (exact) P.list.splice(i, 1); else deletePanel(P, P.list[i], net); } }
   for (const n of names.filter((x) => inSrc(x) >= 0).sort((a, b) => inSrc(a) - inSrc(b))) {
