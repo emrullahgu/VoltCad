@@ -103,8 +103,8 @@ export function primaryA(dev, Is, group = 'ph') {
 
 const STAGE_NAMES = { ph: { I1: 'I>', I2: 'I>>', I3: 'I>>>' }, e: { I1: 'I0>', I2: 'I0>>' } };
 
-/** GT/Is ve GD/Is: boş alan öntanımlıdır (1 ve 20), yazılmış olanaksız değer öntanımlıya dönmez */
-export const gtGdHata = (s, T = t, ad = '') => alanDenetimi([[s.gt, `${ad}GT/Is`, 0, 10, { acik: true, bos: true }], [s.gd, `${ad}GD/Is`, 0, 1000, { acik: true, bos: true }]], T);
+/** GT/Is ve GD/Is: boş alan öntanımlıdır (1 ve 20), yazılmış olanaksız değer öntanımlıya dönmez. GD ≤ Is olamaz: bağımlı zaman eğrisi I/Is > 1'de tanımlıdır */
+export const gtGdHata = (s, T = t, ad = '') => alanDenetimi([[s.gt, `${ad}GT/Is`, 0, 10, { acik: true, bos: true }], [s.gd, `${ad}GD/Is`, 1, 1000, { acik: true, bos: true }]], T);
 
 /** Rölenin etkin kademeleri (normalleştirilmiş) ve girdi hataları */
 export function relayStages(dev) {
@@ -398,8 +398,8 @@ export function coordinatePair(pair, pin, cti) {
     if (gap && r.status === 'ok') { r.status = 'na'; r.unk = true; r.gap = gap; r.reason = gap; }
     else if (r.status === 'bad' && (td.late || tu.late) && !((td.alt != null || tu.alt != null) && !(td.late && td.alt == null) && (tu.alt ?? tu.t) - (td.alt ?? td.t) < cti - 1e-9)) { r.status = 'na'; r.unk = true; r.gap = r.reason = td.late || tu.late; } // alt cihaz daha erken açabilir: yetersizlik kesin değil
   }
-  const ev = cases.filter((c) => c.status !== 'na');
-  return { cases, ok: ev.some((c) => c.status === 'bad') ? false : !ev.length || cases.some((c) => c.unk) ? null : true };
+  const ev = cases.filter((c) => c.status !== 'na'), noMax = cases.length > 0 && !cases.some((c) => c.key === 'max'); // en büyük akım bilinmeden çift onaylanmaz
+  return { cases, ok: ev.some((c) => c.status === 'bad') ? false : !ev.length || noMax || cases.some((c) => c.unk) ? null : true };
 }
 
 const roundUp = (x, step) => {
@@ -422,6 +422,7 @@ export function suggestTms(pair, res, cti, { step = 0.01, tStep = 0.01, min = Na
   if (!adj.length) return null;
   const lost = res.cases.find((c) => c.downGap || (c.unk && (c.tdown == null || c.Iup == null || (c.tdown === Infinity && !c.noTrip))));
   if (lost) return { items: [], blocked: [], miss: `${lost.label}: ${lost.downGap || lost.reason}` };
+  if (res.cases.length && !res.cases.some((c) => c.key === 'max')) return { items: [], blocked: [], miss: L(N_('Ik maks (3 faz) girilmedi')) };
   const req = new Map(adj.map((s) => [s, { need: 0, cases: [] }]));
   const blocked = [];
   for (const c of res.cases) {

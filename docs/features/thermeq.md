@@ -138,6 +138,9 @@ Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO 
 ## Kabuller ve sınırlar
 
 - Yazılmış olanaksız değer (eksi, 0, θmax = 1e12, ks = −1, Sr = 1e12 …) varsayılana dönmez: hesap yapılmaz, alan ve aralığı yazılır. Boş alan belgelenmiş varsayılanı alır.
+- Kesit S, girilen iletken çapının dolu alanından büyük olamaz; R20 de o çaptaki dolu iletkenin direncinden küçük olamaz (anma kesiti için %10 pay tanınır, standart sınırı değildir). Uymayan yapıda hesap yapılmaz.
+- θmax seçilen yalıtımın sınırından yüksek girilirse akım kapasitesi gösterilir, ama yük akımı "kontrol edilemedi" olur; kapasiteyi aşan yük yine uygun değildir.
+- TRAFOYASLANMA'da K profilinin bütün saatleri 0 ise tepe yük dağıtılamaz, hesap yapılmaz.
 - Boru çapı girilmezse Di = 1,5·De, Do = 1,15·Di kabul edilir; kablo eksen aralığı (λ1, yakınlık etkisi, T4) bu durumda da en az boru dış
   çapıdır. Kullanılamayan boru çapı ya da dış çaptan küçük s girdisi uyarıyla bildirilir.
 - Bitişik dizilişin T4 bağıntıları üçgende u ≥ 4, düzde u ≥ 5 için geçerlidir (u = 2L/De); daha sığ gömmede uyarı verilir.

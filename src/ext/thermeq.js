@@ -17,7 +17,7 @@ import { untouchedStudy, DEFAULT_SAMPLE, PACK, lineFindings, cableLoad, setTxInp
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
-import { alanDenetimi } from '../karar.js';
+import { alanDenetimi, sayi } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors, reportFinding } from '../rules/calcfind.js';
 import { isLightTheme } from '../ui/theme.js';
@@ -97,7 +97,8 @@ export function txInput(tx, pd = null) {
   const Sr = +tx.Sr > 0 ? +tx.Sr : d.Sr;
   const Spk = +tx.peakKVA > 0 ? +tx.peakKVA : (tx.useSource ? d.Sload : null);
   if (tx.useSource && !(+tx.peakKVA > 0) && d.noP?.length) inp._hata.push(t('Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın', { list: d.noP.join(', ') }));
-  if (Sr > 0 && Spk > 0 && inp.profile) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => (v === '' || v == null ? v : +v * k)); inp._scaled = { Sr, Spk, k }; } // boş saat 0 yük olmaz, hesap bildirir
+  if (Sr > 0 && Spk > 0 && inp.profile?.length && inp.profile.every((v) => sayi(v) === 0)) inp._hata.push(t('K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0\'dan büyük K girin', { v: fmt(Spk, 0) }));
+  else if (Sr > 0 && Spk > 0 && inp.profile) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => (v === '' || v == null ? v : +v * k)); inp._scaled = { Sr, Spk, k }; } // boş saat 0 yük olmaz, hesap bildirir
   else if (inp.profile && JSON.stringify(inp.profile.map(Number)) === JSON.stringify(SAMPLE_PROFILE)) inp._sample = true; // yük yok: kurgusal profil yargı üretmez
   return inp;
 }
@@ -124,7 +125,7 @@ function cableResultView(h, s) {
   if (!r.ok) return h('div', { class: 'bad', 'data-og': 'err' }, ...r.errors.map((e) => h('div', {}, e)));
   const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: r.inst.rhoSoil, L: r.inst.L });
   const IL = +s.Iload > 0 ? +s.Iload : null;
-  const thL = IL ? conductorTemperature(s.cable, s.inst, IL) : null;
+  const thL = IL ? conductorTemperature(s.cable, s.inst, IL) : null, L = cableLoad(s, r);
   const tr = (a, b) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right' }, b));
   const tt = h('table', { class: 'count-table', style: 'font-size:11px', 'data-og': 'res' }, h('tbody', {},
     tr(t('Sürekli akım I (IEC 60287)'), h('b', {}, `${fmt(r.I, 0)} A`)),
@@ -134,8 +135,7 @@ function cableResultView(h, s) {
     tr('T1 / T2 / T3', `${fmt(r.T1, 3)} / ${fmt(r.T2, 3)} / ${fmt(r.T3, 3)} K·m/W`), tr(`T4 (${t4MethodText(r, t)})`, `${fmt(r.T4, 3)} K·m/W${r.T4parts?.T4a != null ? ` = ${fmt(r.T4parts.T4a, 3)} + ${fmt(r.T4parts.T4b, 3)} + ${fmt(r.T4parts.T4c, 3)}` : ''}`),
     tr(t('Ekran sıcaklığı θs'), `${fmt(r.thetaS, 1)} °C`), tr(t('Dış yüzey θe'), `${fmt(r.thetaE, 1)} °C`),
     nm ? tr(`Neher-McGrath (LF = ${fmt(nm.LF, 2)}, F = ${fmt(nm.F, 2)})`, `${fmt(nm.I, 0)} A (${nm.diffPct >= 0 ? '+' : ''}${fmt(nm.diffPct, 1)} %)`) : null,
-    IL ? tr(t('Yük {IL} A\'de iletken sıcaklığı', { IL: fmt(IL, 0) }), h('span', { class: IL > r.I ? 'bad' : 'ok' }, thL == null ? '> 400 °C' : t('{thL} °C (%{IL} yük)', { thL: fmt(thL, 1), IL: fmt(IL / r.I * 100, 0) }))) : null));
-  const L = cableLoad(s, r);
+    IL ? tr(t('Yük {IL} A\'de iletken sıcaklığı', { IL: fmt(IL, 0) }), h('span', { class: L.ok === false ? 'bad' : L.ok ? 'ok' : '' }, thL == null ? '> 400 °C' : t('{thL} °C (%{IL} yük)', { thL: fmt(thL, 1), IL: fmt(IL / r.I * 100, 0) }))) : null));
   const line = lineChecks(s, r).map((q) => h('div', { class: q.ok ? 'ok' : q.ok === false || q.invalid ? 'bad' : '', style: `font-size:11px${q.ok == null && !q.invalid ? ';color:var(--unchecked)' : ''}`, 'data-line': q.key }, q.text));
   const kabul = r.assumptions.length ? h('div', { class: 'note', 'data-og': 'kabul' }, t('Kabuller: {v}', { v: r.assumptions.join('; ') })) : null;
   const lf = r.install === 'air' ? [] : alanDenetimi(lfAlan(s.nm?.LF));
