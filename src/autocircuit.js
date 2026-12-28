@@ -497,8 +497,8 @@ export function commitPower(H, doc, label, watts) {
     for (const pn of pns) for (const r of pn.circuits || []) {
       const k = circuitKey(pn.name, r.no), a = old.get(k), b = now.get(k);
       if (!a || !b || !has(b) || kW(b) === +r.P) continue;
-      if (b.badPower || nested.has(k) || +(+r.P || 0) !== kW(a)) { kept.push(`${pn.name}/${r.no}`); continue; }
-      r.P = kW(b); delete r._gucEksik; delete r._gucIz; rows.push(`${pn.name}/${r.no}`);
+      if (b.badPower || nested.has(k) || r._ciz?.el?.P || +(+r.P || 0) !== kW(a)) { kept.push(`${pn.name}/${r.no}`); continue; }
+      r.P = kW(b); if (r._ciz) r._ciz = { ...r._ciz, P: r.P }; /* çizimden geldi, elle yazılmış sayılmaz (syncPanel) */ delete r._gucEksik; delete r._gucIz; rows.push(`${pn.name}/${r.no}`);
     }
   });
   return { n: changes.length, rows, kept };

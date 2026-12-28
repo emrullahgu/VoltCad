@@ -19,7 +19,8 @@ import { evaluate, createContext, listPacks, findingId } from '../src/rules.js';
 import { placeFrontView } from '../src/ext/cabinet.js';
 import { refreshPlaced } from '../src/ext/placed.js';
 import { renamePanel } from '../src/panelkeys.js';
-import { syncPanel, syncAsking, ensureAttdefs, setAttr, LINYE_LAYER } from '../src/electrical.js';
+import { commitPower } from '../src/autocircuit.js';
+import { syncPanel, syncAsking, markHand, ensureAttdefs, setAttr, LINYE_LAYER } from '../src/electrical.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { installSteadyClick } from '../src/ui/keepfocus.js';
 import { setOutLang, addCatalog } from '../src/i18n.js';
@@ -73,6 +74,15 @@ test('elle yazılan boy çizimdekiyle bir kez aynı çıkınca elle yazılmış 
   const H = setup([g.pn], g.doc), f = await openDialog(H, () => panelDialog()), kutu = f.querySelectorAll('input').find((x) => x.getAttribute('type') === 'number' && x.value === '5'); assert.ok(kutu);
   kutu.value = '10'; kutu.fire('input'); await settle(); const c = H.project().list[0].circuits[0]; assert.equal(c.L, 10);
   syncPanel(H.project().list[0], g.doc, 0.001); assert.equal(c.L, 10); assert.equal(syncPanel(H.project().list[0], g.doc, 0.001, { extraPct: 50, hand: 'keep' }).hand.length, 1); assert.equal(c.L, 10);
+});
+test('programın çizimden yazdığı güç elle yazılmış sayılmaz; elle yazılan, rastlantı sonucu aynıyken de değiştirilmez', () => {
+  const kur = () => { const { doc, pn } = guzergahli(); syncPanel(pn, doc, 0.001); const H = setup([pn], doc), id = [...doc.items].find(([, x]) => x.e.type === 'INSERT')[0]; return { doc, H, id, row: () => H.project().list[0].circuits[0] }; };
+  const a = kur(), W = (k, w) => commitPower(k.H, k.doc, 'güç', new Map([[k.id, w]]));
+  assert.equal(W(a, 450).rows.length, 1); assert.equal(a.row().P, 0.45);
+  assert.deepEqual(syncPanel(a.H.project().list[0], a.doc, 0.001, { hand: 'keep' }).hand, []); assert.equal(a.row()._ciz.el, undefined);
+  for (const e of a.doc.items.values()) if (e.e.type === 'INSERT') setAttr(a.doc, e.e, 'GUC', '600');
+  assert.deepEqual(syncPanel(a.H.project().list[0], a.doc, 0.001, { hand: 'keep' }).hand, [], 'hiç elle yazılmadı: sorulmaz'); assert.equal(a.row().P, 0.6);
+  const b = kur(); markHand(b.row(), 'P'); const r = W(b, 450); assert.deepEqual([r.rows.length, r.kept.length, b.row().P], [0, 1, 0.3]);
 });
 test('PANO "Çizimden güncelle": elle yazılmış L sorulmadan değişmez; vazgeçince hiçbir şey değişmez', async () => {
   for (const [yanit, L1, L2] of [[true, 50, 20], ['alt', 10, 20], [false, 50, 7]]) {

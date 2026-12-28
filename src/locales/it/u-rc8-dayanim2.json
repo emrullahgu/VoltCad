@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "Il flusso di potenza dà {I} A > 1,05·Ir = {lim} A: con la tensione ridotta a fine linea la corrente supera la corrente convenzionale di non intervento dell'interruttore (IEC 60947-2) — non verificabile",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: la regolazione di sovraccarico dell'interruttore supera la portata del cavo",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — aumentare la regolazione di sovraccarico (Ir) dell'interruttore",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Impossibile aggiornare il flusso di potenza con le sezioni scelte: {message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Impossibile aggiornare il flusso di potenza con le sezioni scelte: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "intervento istantaneo non dimostrabile per un cortocircuito fase–fase a fine linea"
 }

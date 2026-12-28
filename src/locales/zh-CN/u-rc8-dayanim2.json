@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "潮流计算为 {I} A > 1.05·Ir = {lim} A：线路末端电压降低时，电流超过断路器的约定不脱扣电流（IEC 60947-2）— 无法检查",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A：断路器的过载整定值大于电缆的载流量",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — 请提高断路器的过载整定值 (Ir)",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "无法用所选截面更新潮流计算：{message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "无法用所选截面更新潮流计算：{message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "线路末端相间短路时无法证明瞬时脱扣"
 }

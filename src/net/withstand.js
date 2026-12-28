@@ -10,7 +10,7 @@
 import { given, posOf as pos, wrong } from '../verdict.js';
 import { feederBuswayZ } from '../sc60909.js';
 import { insulationOf, hotFactor, CMIN } from '../ampacity.js';
-import { newTccDevice, tripModel, isTyp } from '../tcc/devices.js';
+import { newTccDevice, tripModel, isTyp, assumedIi, ownCurve } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowOwnDevice } from '../selectivity.js';
 import { i2tInRange, provenBound, timeAssumed, class3 } from '../tcc/gg.js';
 import { ggConventional } from '../tcc/fuse.js';
@@ -62,7 +62,7 @@ export function letThrough(model, row, Ik, { fallback = false, Un = null, Icn = 
   if (!model?.ok || !(Ik > 0)) return null;
   const t = model.tmax(Ik);
   if (!isFinite(t)) return { t, i2t: null, basis: 'açmıyor', adiabatic: false };
-  const proof = () => provenBound(model, Ik, { Un, Icn, iiUnset: !row?.tcc && /^dim-tm-/.test(model.dev.id) && rowIi(row) == null });
+  const iiUnset = !row?.tcc && /^dim-tm-/.test(model.dev.id) && rowIi(row) == null, proof = () => provenBound(model, Ik, { Un, Icn, iiUnset });
   const cut = Icn > 0 && Ik > Icn * (1 + 1e-9) && model.model !== 'FUSE' ? { no: 'ICN' } : null; // kesemediği akımda cihazın kendi verisi de kanıt değildir
   if (t >= 0.1) {
     const r = { t, i2t: Ik * Ik * t, basis: 'süre', adiabatic: t <= 5 + 1e-9 };
@@ -71,8 +71,9 @@ export function letThrough(model, row, Ik, { fallback = false, Un = null, Icn = 
   }
   const d = i2tInRange(model.dev, Ik, Un);
   if (d != null) return { t, i2t: d, basis: 'veri', adiabatic: true, ...cut };
-  const typ = isTyp(model.dev) && !model.dev.curves.min.length && !model.dev.curves.max.length;
-  if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true, ...(typ ? { no: 'KZ' } : cut) };
+  // tek I²t değeri yalnız ani açmadaki enerjidir: ani açma eşiği kabulse (K / Z, Ii girilmemiş kompakt şalter) cihazın bu akımda ani açtığı bilinmez
+  const own = ownCurve(model.dev), typ = own ? null : isTyp(model.dev) ? 'KZ' : model.model === 'TM-60947' && (iiUnset || assumedIi(model.dev)?.[1] === 10) ? 'II' : null;
+  if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true, ...(typ ? { no: typ } : cut) };
   const est = Ik * Ik * Math.max(t, 0.01), b = proof();
   return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true, ...b } : { t, i2t: null, basis: 'yok', adiabatic: true, estimate: est, ...b };
 }
@@ -144,20 +145,27 @@ export function rangeGap(model, row, lo, hi, { lim, limOk, ...o }) {
   return gap;
 }
 const CMAX = 1.1; // IEC 60909-0 Tablo 1
-/** Üst beslemelerin birinde nötr PE'den küçük mü: faz–nötr döngüsü o zaman faz–PE döngüsüyle (Ze) sınırlanamaz. byName: pano adı → pano */
+const HOT = hotFactor('XLPE'); // üst beslemenin yalıtımı bilinmez: sıcak iletkende en büyük direnç artışı
+/** Üst beslemelerin küçük nötrü: {pe: faz–nötr direncinin faz–PE direncine, ph: iki faz iletkenininkine en büyük oranı}; 1: nötr küçük değil. byName: pano adı → pano */
 export function reducedNeutral(pn, byName = null) {
-  for (let p = pn, g = 0; p && g < 50; p = byName?.get(p.parent) || null, g++) { const f = p.feeder || {}, S = pos(f.S), N = pos(f.SN); if (S && N && N < Math.min(pos(f.Spe) ?? S, S) * (1 - 1e-9)) return true; }
-  return false;
+  const r = { pe: 1, ph: 1 };
+  for (let p = pn, g = 0; p && g < 50; p = byName?.get(p.parent) || null, g++) {
+    const f = p.feeder || {}, S = pos(f.S), N = Math.min(pos(f.SN) ?? S, S);
+    if (S) { r.ph = Math.max(r.ph, (1 + S / N) / 2); r.pe = Math.max(r.pe, (1 + S / N) / (1 + S / Math.min(pos(f.Spe) ?? S, S))); }
+  }
+  return r;
 }
 /**
  * "Yeterli"nin kanıtı bütün arıza akımlarında aranır; {ok: true, lo, hi} | {status: 'bad'|'unchecked', why, Ik, lt}.
- *   faz–nötr, faz–faz, üç faz: hat sonundaki faz–nötr kısa devresinden (en küçük) devre başındaki en büyük Ik'ye kadar;
+ *   faz–nötr, faz–faz, üç faz: hat sonundaki faz–nötr ve (üç fazlı devrede) iki faz kısa devresinin küçüğünden devre başındaki en büyük Ik'ye kadar;
  *   faz–PE: TN ve IT'de hat sonundaki toprak arızasından aynı Ik'ye kadar; TT'de yalnız topraklayıcıların geçirdiği akım (araya girmeyen akımlar aranmaz).
- * Hat sonundaki faz–nötr akımı için kaynak döngüsünün üst sınırı: TN ve metal döngüde Ze (üstte nötr PE'den küçükse 1,5·Ze: N ≥ S/2 — IEC 60364-5-52 524.2); TT'de ya da Ze yokken Ik'den
- * k·cmax·U0/Ik, k = 2,5 (faz ve nötr eşit, iletken sıcak 1,25), küçük nötrde 3,75. Ze yokken faz–PE döngüsü de 3,75 ile alınır (PE ≥ S/2, IEC 60364-5-54 Tablo 54.2).
- * @param {object} a {Ik: motorsuz en büyük Ik, top: motorlarla en büyük Ik, Ze, Ra, tt: TT, it: IT'de ikinci arıza akımının payı (0,5 nötr dağıtılmış, 0,866 dağıtılmamış; 0: IT değil), metal: Ze metal döngü, alt: enerjisi bilinmeyen başka kaynak, redN}
+ * Hat sonundaki faz–nötr akımı için kaynak döngüsünün üst sınırı: TN ve metal döngüde Ze (üstte nötr PE'den küçükse direnç oranıyla büyütülür: reducedNeutral); TT'de ya da Ze yokken Ik'den
+ * k·cmax·U0/Ik, k = 2·1,28 (iletken sıcak), küçük nötrde yine direnç oranıyla. Ze yokken faz–PE döngüsü 1,6 katıyla alınır (35/16 mm² en elverişsizi, IEC 60364-5-54 Tablo 54.2).
+ * İki faz kısa devresi √3/2·cmin·U0/Zfaz: trafonun hemen yanında (Z0 ≈ Z1, kablo kısa) faz–nötrden küçüktür. Zfaz kaynakta hem Ze'yi hem 1,28·cmax·U0/Ik'yi aşmaz.
+ * Başka kaynak da besleyebiliyorsa en büyük Ik (alts) öbür kaynağın küçük akımını sınırlamaz; akımı hesaplanmamış kaynak (alt) hiçbir yolla sınırlanamaz.
+ * @param {object} a {Ik: motorsuz en büyük Ik, top: motorlarla en büyük Ik, Ze, Ra, tt: TT, it: IT'de ikinci arıza akımının payı (0,5 nötr dağıtılmış, 0,866 dağıtılmamış; 0: IT değil), metal: Ze metal döngü, alt: akımı hesaplanmamış başka kaynak, alts: başka kaynak da besleyebiliyor, redN: reducedNeutral, three: üç fazlı devre}
  */
-export function wholeRange(model, row, { Ik, top = Ik, Ze = null, Ra = null, tt = false, metal = false, it = 0, alt = false, redN = false, U0, S, Spe = S, SN = S, n = 1, mat, L, loopC, x, bw = null, Un, Icn, lim, limOk }) {
+export function wholeRange(model, row, { Ik, top = Ik, Ze = null, Ra = null, tt = false, metal = false, it = 0, alt = false, alts = alt, redN = { pe: 1, ph: 1 }, three = row?.phase === '3F', U0, S, Spe = S, SN = S, n = 1, mat, L, loopC, x, bw = null, Un, Icn, lim, limOk }) {
   const o = { Un, Icn, lim, limOk }, Zc = (r) => loopImpedance({ L, S, Spe: r, n, mat, loopC, x, bw }).Zc, I = (Zs, r) => (CMIN * U0) / (Zs + Zc(r)), zIk = (k) => (k * CMAX * U0) / Ik;
   const loop = !it && (!tt || metal), end = Ze ? I(Ze, Spe) * (it || 1) : null;
   const fail = (g, why = null) => ({ status: g.status === 'bad' ? 'bad' : 'unchecked', why: g.status === 'bad' ? null : why ?? (g.lt?.i2t > limOk && !g.lt.soft && !g.lt.guess ? 'ARA' : withstandWhy(g.lt, lim, { limOk, n })), Ik: g.Ik, lt: g.lt });
@@ -165,15 +173,18 @@ export function wholeRange(model, row, { Ik, top = Ik, Ze = null, Ra = null, tt 
   const near = Ze ? ((CMIN * U0) / Ze) * (it || 1) : null, sure = Ze && rangeGap(model, row, end, near, o);
   if (sure?.status === 'bad') return fail(sure);
   if (!Ik) return { status: 'unchecked', why: 'IK' };
-  const Zn = loop && Ze ? Ze * (redN ? 1.5 : 1) : zIk(redN ? 3.75 : 2.5), far = alt && !(loop && Ze) ? 0 : I(Zn, Math.min(SN, S)), soft = (g) => ({ ...g, status: 'unchecked' }); // aradaki akımın gerçekten akacağı kesin değildir
+  const Zn = loop && Ze ? Ze * redN.pe : zIk(2 * HOT * redN.ph), far = alt || (alts && !(loop && Ze)) ? 0 : I(Zn, Math.min(SN, S)), soft = (g) => ({ ...g, status: 'unchecked' }); // aradaki akımın gerçekten akacağı kesin değildir
   const pt = far > 0 ? letThrough(model, row, far, o) : null;
   if (withstandVerdict(pt, lim, false, { limOk }) !== 'ok') return fail(soft({ Ik: far || null, lt: pt }), 'FAR');
+  // iki faz: TT, IT ve Ze'siz panoda faz–nötr kaynağı iki katıdır (yukarıdaki akım daha küçük kalır), ayrıca aranmaz
+  const far2 = three && loop && Ze ? ((Math.sqrt(3) / 2) * CMIN * U0) / (Math.min(Ze, alts ? Infinity : zIk(HOT)) + Zc(S) / (bw ? 1 : 2)) : Infinity;
+  if (far2 < far) { const p2 = letThrough(model, row, far2, o); if (withstandVerdict(p2, lim, false, { limOk }) !== 'ok') return fail(soft({ Ik: far2, lt: p2 }), 'FAR2'); }
   if (tt && !metal) {
     if (!Ze && !Ra) return { status: 'unchecked', why: 'ZE' };
-    const hi = Math.min(top, (CMAX * U0) / (Ze || Ra)), g = rangeGap(model, row, Math.min(end ?? hi / 1000, hi), hi, o);
+    const hi = Math.min(top, (CMAX * U0) / Math.min(Ze ?? Infinity, Ra ?? Infinity) /* işletme topraklayıcısının direnci girilen Ze'dekinden küçük olabilir, RA'dan küçük döngü olamaz */), g = rangeGap(model, row, Math.min(end ?? hi / 1000, hi), hi, o);
     if (g) return fail(soft(g));
   }
-  const lo = tt && !metal ? far : Math.min(far, end ?? I(zIk(3.75), Spe)), g = rangeGap(model, row, Math.min(lo, top), top, o);
+  const lo = tt && !metal ? far : Math.min(far, far2, end ?? I(zIk(3.2 * HOT), Spe)), g = rangeGap(model, row, Math.min(lo, top), top, o);
   return g ? fail(soft(g), g.Ik > Ik * (1 + 1e-9) ? 'MOT' : null) : { ok: true, lo, hi: top };
 }
 /** Bara kanalının dayanımı Icw²·tcw (A²s); tipte geçerli Icw yoksa null */
@@ -216,7 +227,7 @@ export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.
  * PANO satırının dayanım yargısı (BOYUTLANDIR ölçüt 2 ile aynı noktalar: devre başında en büyük, devre sonunda en küçük Ik; "ok" için aradaki bütün akımlar — wholeRange).
  * @param {object} a {pn: Ze ve x′ alanları etkin pano, row: cetvel satırı (InUsed, ownDev), cat: {catalogId, tcc}, Ik: en büyük Ik (A) | null, IkLow: yalnız alt sınır | null, src: akımı hesaplanamayan kaynak var (Ik null)}
  * IkTop: motor katkısıyla olabilecek en büyük Ik'nin üst sınırı (A): yalnız "ok" / "na" sonucunu düşürür, uygunsuzluk vermez.
- * @returns {{status: 'ok'|'bad'|'unchecked'|'na', why: string|null, at?: object}} why: 'I2T' | 'MOT' | 'IK' | 'SRC' | 'DEV' | 'ICW' | 'IN' | 'ICN' | 'II' | 'CURVE' | 'PAR' | 'N' | 'PE' | 'FAR' | 'ARA' | 'KZ' | 'ZE' (eksik L / S / x′ zaten kendi kuralında yazılır)
+ * @returns {{status: 'ok'|'bad'|'unchecked'|'na', why: string|null, at?: object}} why: 'I2T' | 'MOT' | 'IK' | 'SRC' | 'DEV' | 'ICW' | 'IN' | 'ICN' | 'II' | 'CURVE' | 'PAR' | 'N' | 'PE' | 'FAR' | 'FAR2' | 'ARA' | 'KZ' | 'ZE' (eksik L / S / x′ zaten kendi kuralında yazılır)
  */
 export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkTop = null, src = false, redN = reducedNeutral(pn) }) {
   const un = (why, at) => ({ status: 'unchecked', why, ...(at ? { at } : {}) });
@@ -240,7 +251,7 @@ export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkT
   });
   const bad = R.find((r) => r.status === 'bad'); if (bad) return bad;
   // uç noktalar yetmez: aralığın bütünü (motor katkısının üst sınırına kadar)
-  const rng = R.some((r) => r.status === 'ok') || R.some((r) => r.status === 'unchecked') ? wholeRange(model, row, { Ik, top: Math.max(Ik || 0, IkTop || 0), Ze, Ra: pos(pn.Ra), tt: pn.sys === 'TT', metal: !!pn.zeMetal, it: pn.sys === 'IT' ? (pn.itNeutral ? 0.5 : 0.866) : 0, alt: !!pn.altSrc, redN, U0, S, Spe: Spe ?? undefined, SN, n, mat, L: +row.L || 0, loopC, x, bw, ...o, lim, limOk }) : null;
+  const rng = R.some((r) => r.status === 'ok') || R.some((r) => r.status === 'unchecked') ? wholeRange(model, row, { Ik, top: Math.max(Ik || 0, IkTop || 0), Ze, Ra: pos(pn.Ra), tt: pn.sys === 'TT', metal: !!pn.zeMetal, it: pn.sys === 'IT' ? (pn.itNeutral ? 0.5 : 0.866) : 0, alt: !!pn.altSrc, alts: !!pn.altAny, redN, U0, S, Spe: Spe ?? undefined, SN, n, mat, L: +row.L || 0, loopC, x, bw, ...o, lim, limOk }) : null;
   const at = rng && !rng.ok ? { where: 'range', Ik: rng.Ik, lim: rng.status === 'bad' ? lim : limOk, t: rng.lt?.t, i2t: rng.lt?.i2t, bound: rng.lt?.bound } : null;
   if (rng?.status === 'bad') return { status: 'bad', why: null, at };
   const q = R.find((r) => r.status === 'unchecked'); if (q) return q;

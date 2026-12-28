@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "يعطي سريان الأحمال {I} A > 1.05·Ir = {lim} A: مع انخفاض الجهد في نهاية الخط يتجاوز التيار التيار الاصطلاحي لعدم الفصل للقاطع (IEC 60947-2) — تعذر التحقق",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: ضبط الحمل الزائد للقاطع أكبر من سعة حمل التيار للكابل",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — ارفع ضبط الحمل الزائد (Ir) للقاطع",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "تعذر تحديث سريان الأحمال بالمقاطع المختارة: {message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "تعذر تحديث سريان الأحمال بالمقاطع المختارة: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "لا يمكن إثبات الفصل اللحظي عند قصر طور–طور في نهاية الخط"
 }

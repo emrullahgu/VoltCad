@@ -269,7 +269,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
     srcMiss: B?.srcMiss || [], zeMetal: !!res.zeMetal, redN: reducedNeutral(pn, new Map((list || []).map((p) => [p.name, p]))),
     IkCalm: pos(res.Ik) && pos(res.Ik) < (IkmaxStart || 0) * (1 - 1e-9) ? pos(res.Ik) : null, // motorlar çalışmazken panodaki en büyük Ik: gecikmeli açmada enerjisi daha büyük olabilir
     ZeIT: pos(pn.Ze) ?? (res.zeDerived ? pos(res.Ze) : null), // PANO ile aynı: girilmemişse IT bölümü içinde üst panodan / kaynaktan türetilen döngü
-    altMiss: altUnproven(opts.alts?.get(pn.name), B?.srcOk, sys.sys, B?.srcWhy), // PANO 'SRC' ile aynı kural
+    altAny: !!opts.alts?.get(pn.name)?.length, altMiss: altUnproven(opts.alts?.get(pn.name), B?.srcOk, sys.sys, B?.srcWhy), // PANO 'SRC' ile aynı kural
     bwLoop: feederBuswayZ(row, { loop: true }), // bara kanalı: kesit değil, tipin R′ / X′ / Icw değerleri
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback, Un: pos(pn.U), Icn: icnOf(pn, row) }), Ik: IkmaxStart || IkLowStart } : null,
     IefStart: Math.max(scIk('Ik1max') ?? 0, Ik1minBus ?? 0) || null, // devre başındaki toprak arızası akımı: PE'den geçen
@@ -408,7 +408,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (pts.length && !X.IkmaxStart && !X.IkLowStart && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Kısa devre akımı yok (kısa devre hesabı ya da pano Ze / Ik3 girilmeli)')); }
   // uç noktalar yetmez: arıza hattın her yerinde olabilir (PANO ile ortak: withstand.js wholeRange)
   if (pts.length && X.model?.ok && lim2 != null && c2.status !== 'bad' && c2.status !== 'na') {
-    const q = wholeRange(X.model, X.devRow, { Ik: X.IkCalm ?? X.IkmaxStart, top: X.IkmaxStart, Ze: X.sys.sys === 'IT' ? X.ZeIT : X.Zb, Ra: pos(X.pn.Ra), tt: X.sys.sys === 'TT', metal: X.zeMetal, it: X.sys.sys === 'IT' ? (X.pn.itNeutral ? 0.5 : 0.866) : 0, alt: X.altMiss.length > 0, redN: X.redN, U0: X.U0, S, Spe: bw ? undefined : pe, SN: nn, n, mat: X.mat, L: X.L, loopC: X.loopC, x: X.x, bw: X.bwLoop, ...ltO, lim: lim2, limOk });
+    const q = wholeRange(X.model, X.devRow, { Ik: X.IkCalm ?? X.IkmaxStart, top: X.IkmaxStart, Ze: X.sys.sys === 'IT' ? X.ZeIT : X.Zb, Ra: pos(X.pn.Ra), tt: X.sys.sys === 'TT', metal: X.zeMetal, it: X.sys.sys === 'IT' ? (X.pn.itNeutral ? 0.5 : 0.866) : 0, alt: X.altMiss.length > 0, alts: X.altAny, redN: X.redN, U0: X.U0, S, Spe: bw ? undefined : pe, SN: nn, n, mat: X.mat, L: X.L, loopC: X.loopC, x: X.x, bw: X.bwLoop, ...ltO, lim: lim2, limOk });
     const v = q.Ik ? `Ik = ${nf(q.Ik / 1000, 3)} kA${q.lt?.i2t > 0 ? `, I²t = ${nf(q.lt.i2t, 0)} A²s` : ''}: ` : '';
     if (q.status === 'bad') { c2.status = 'bad'; hot(c2, `${v}I²t > ${bw ? 'Icw²·tcw' : 'k²·S²'} = ${nf(lim2, 0)} A²s (${t('hat boyunca bir toprak arızasında')})`); }
     else if (q.ok) { if (c2.status === 'ok') { c2.range = [q.lo, q.hi]; c2.lines.push(t('Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı', { a: nf(q.lo / 1000, 3), b: nf(q.hi / 1000, 3) })); } }
@@ -620,7 +620,7 @@ export function dimensionRow(args) {
   const statuses = Object.values(crit).map((c) => c.status);
   return {
     pano: X.pn.name, no: String(row.no), index: args.index, virtual: !!row.virtual, child: row.virtual ? String(row.no).replace(/^→/, '') : null,
-    desc: row.desc || '', three: X.three, phase: row.phase, kind: row.kind, Ib: X.Ib, ibFrom: X.ibFrom, ibSrc: X.ibSrc, ibLf: X.ibLf, ...(row.loadMode ? { ibMode: row.loadMode } : {}), In: X.In, inChanged: X.inChanged && !evalOnly,
+    desc: row.desc || '', three: X.three, phase: row.phase, kind: row.kind, Ib: X.Ib, ibFrom: X.ibFrom, ibSrc: X.ibSrc, ibLf: X.ibLf, ...(row.loadMode ? { ibMode: row.loadMode } : {}), In: X.In, Iset: X.Iset, inChanged: X.inChanged && !evalOnly,
     device: X.dev ? deviceLabel(X.dev) : '—', deviceModel: X.model?.model || null, sys: X.sys, tA: X.tA, Ia: X.Ia, IkmaxStart: X.IkmaxStart, Ik1minBus: X.Ik1minBus, ikFrom: X.ikFrom, zeNote: X.zeNote,
     ...(X.bwLoop ? { busway: true } : {}), k: X.k, kpe: X.kpe, thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : X.bwLoop ? row.busway.name || row.busway.type || '' : (target.cable ?? row.cable),
     criteria: crit, governing, status: worst(statuses) === 'na' ? 'ok' : worst(statuses), ok: !statuses.includes('bad'), notes,
@@ -698,7 +698,7 @@ export function dimensionProject(project, opts = {}) {
   }
   const origFeeder = new Map(work.map((p) => [p.name, { S: pos(p.feeder?.S), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? pos(p.feeder?.S), SN: pos(p.feeder?.SN) ?? pos(p.feeder?.S), cable: p.feeder?.cable, In: num(p.feeder?.In, 0) }]));
   let rows = [], iterations = 0, converged = false, res = null, sc = null;
-  const refresh = typeof opts.ib?.refresh === 'function' ? opts.ib.refresh : null, floor = new Map(); // floor: küçültülünce yük akışı 1,05·In'i aşan satırın en küçük toplam kesiti
+  const refresh = typeof opts.ib?.refresh === 'function' ? opts.ib.refresh : null, floor = new Map(), ib0 = new Map(); // floor: küçültülünce yük akışı 1,05·In'i aşan satırın en küçük toplam kesiti; ib0: özgün kesitlerle yük akışı
   opts = { ...opts, floor };
   let stale = false; // önceki turda kesit değişti: ilk kablonun akımı artık geçerli değildir
   for (let it = 0; it < st.maxIter; it++) {
@@ -722,7 +722,14 @@ export function dimensionProject(project, opts = {}) {
         catch (err) { issues.push({ code: 'row', severity: 'error', text: `${p.name}/${row.no}: ${err.message}` }); return; }
         rows.push(out);
         const o0 = out.virtual ? origFeeder.get(out.child) : orig.get(keyOf(p.name, index)), k = keyOf(p.name, index), tot = out.to.S * out.to.n;
-        if (refresh && !out.evalOnly && !out.changed /* akım bu kesitle bulundu */ && out.criteria.c1.lfTrip && o0?.S && tot < o0.S * o0.n - 1e-9) { floor.set(k, tot * (1 + 1e-6)); changes++; } // küçültme kendi yarattığı aşımla bitmez: bir üst kesit denenir
+        if (!it) ib0.set(k, out.ibLf);
+        // küçültme kendi yarattığı aşımla bitmez: daha büyük kesit denenir. Özgün kabloda da aşılıyorsa bu kablonun kesiti çözmez, aranmaz
+        const I0 = ib0.get(k), lim = 1.05 * out.Iset, T0 = o0?.S * o0?.n;
+        if (refresh && !out.evalOnly && !out.changed /* akım bu kesitle bulundu */ && out.criteria.c1.lfTrip && tot < T0 - 1e-9 && I0 > 0 && I0 <= lim) {
+          // düşüm kesitle ters orantılıdır: I(S) ≈ I0 + b·(1/S − 1/S0); sınırı sağlayan kesitin biraz altından başlanır (adım sayısı kesit sayısıyla artmaz)
+          const y = 1 / T0 + ((lim - I0) / (out.ibLf - I0)) * (1 / tot - 1 / T0);
+          floor.set(k, Math.min(T0, Math.max(tot * (1 + 1e-6), 0.9 / y))); changes++;
+        }
         if (out.changed) { applyTo(target, out, out.three); changes++; }
         if (out.inChanged) { target.In = out.In; changes++; }
       });

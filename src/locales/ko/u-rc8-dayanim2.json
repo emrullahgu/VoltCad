@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "조류 계산 {I} A > 1.05·Ir = {lim} A: 선로 말단의 낮아진 전압에서 전류가 차단기의 규약 부동작 전류를 초과(IEC 60947-2) — 확인할 수 없음",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: 차단기의 과부하 설정이 케이블의 허용 전류보다 큼",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — 차단기의 과부하 설정(Ir)을 높이십시오",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "선택한 단면적으로 조류 계산을 갱신하지 못함: {message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "선택한 단면적으로 조류 계산을 갱신하지 못함: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "선로 끝의 상간 단락에서 순시 트립을 증명할 수 없음"
 }

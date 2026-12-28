@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "潮流計算では {I} A > 1.05·Ir = {lim} A: 線路末端の低下した電圧で、電流が遮断器の規約不動作電流を超えます（IEC 60947-2）— 確認できません",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: 遮断器の過負荷設定がケーブルの許容電流を超えています",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — 遮断器の過負荷設定 (Ir) を上げてください",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "選択した断面積で潮流計算を更新できませんでした: {message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "選択した断面積で潮流計算を更新できませんでした: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "線路末端の相間短絡での瞬時引外しを証明できない"
 }

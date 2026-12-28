@@ -55,7 +55,7 @@ const SAFETY_RX = {
 /** Duman dedektörü / algılaması yangın algılamanın parçasıdır (EN 54-7), duman tahliyesi değildir: genel "duman" / "smoke" sözcüğünden önce bakılır */
 const SMOKE_DETECT = /(?:duman|(?<!\p{Script=Latin})smoke)[\s-]*(?:ve isi |and heat )?(?:ded|det|alg|sens|alarm|ihbar)/u;
 /** Duman kontrolünün kendisini anlatan söz; yoksa algılama sözü geçen satırdaki "duman" / "smoke" yalnız dedektörü anlatır */
-const SMOKE_CONTROL = /basinclandirma|duman[\s-]*(?:tahliye|kontrol|egzoz|egsoz|atma|perde|damper|fan)|smoke[\s-]*(?:extract|exhaust|control|vent|damper|curtain|fan|evacuat|removal|clear)/u;
+const SMOKE_CONTROL = /basinclandirma|duman[\s-]*(?:tahliye|kontrol|egzo|egso|at[iım]|emis|aspirat|bosalt|cek|perde|damper|klape|kapa[gkğ]|fan|havaland)|smoke (?:and|&) heat (?:extract|exhaust|control|vent)|smoke[\s-]*(?:extract|exhaust|control|vent|pressur|damper|curtain|fan|evacuat|removal|clear)/u;
 /** Açıkça güvenlik servisi değil (anahtar kelime eşleşse bile denetlenmez) */
 export const SAFETY_NONE = ['yok', 'none', '-'];
 

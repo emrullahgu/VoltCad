@@ -9,7 +9,7 @@ import { assumedIi } from './tcc/devices.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
-import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ik3ModeText, ik3UpperText, ik3Low, ik3UsedText, ownLoopText, loopRules, mainModeNote, srcAssumeText, withstandNote, withstandText, loadFlowNote } from './rules/panel-level.js';
+import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ik3ModeText, ik3UpperText, ik3Low, ik3UsedText, ownLoopText, loopRules, mainModeNote, srcAssumeText, withstandNote, withstandText, loadFlowNote, mainAmp } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
@@ -156,7 +156,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       ['Ze / Ik3 / Icn', `${zeText}; Ik3 ${ikText}; Icn ${f(icnStatus(p, r).icn ?? p.Icn, 1)} kA${icnDevText(p, r, tOut)}${icnOk}`],
     ], 8.5, 34);
     if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, icnStatus(p, r).low ? `${p.name}: ${icnBadText(p, r, f, tOut)}` : tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(icnStatus(p, r).icn, 1) }) + icnDevText(p, r, tOut) + ik3ModeText(r, tOut) + ik3UpperText(r, tOut)));
-    if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: r.main })));
+    if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: mainAmp(r, f) })));
     for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) if (q.code !== 'PNL.WSTUNK' && q.code !== 'PNL.LFUNK') reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
     const stale = driftFor(drift, list, p).length > 0; // cetvel çizimle uyumsuz: devre "uygun" yazılmaz
     const rows = r.rows.map((c) => {
@@ -191,7 +191,8 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       if (c.loadMode) lines.push(`Ib = ${f(c.Imax, 2)} A (${tOut('işletme modu: {mode}', { mode: toOut(c.loadMode) })})`);
       else if (c.Imax > c.I * 1.0001) lines.push(tOut('En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir', { i: f(c.Imax, 2) }));
       lines.push(`In = ${c.InUsed ?? '?'} A (${c.mccb ? 'MCCB' : c.curve || 'B'})${c.IrUsed ? `, Ir = ${f(c.IrUsed, 1)} A` : ''} ${c.I == null ? `— ${tOut('KONTROL EDİLEMEDİ')}` : `${c.warnIn ? '<' : '≥'} Ib`}`);
-      if (c.IzC != null) lines.push(c.izManual ? tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz === false ? '<' : '≥' }) : tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz === false ? '<' : c.okIz == null ? '?' : '≥', ins: c.ins, method: c.method, n: three ? 3 : 2 }));
+      const inIr = (s) => (c.IrUsed ? s.replace(/ In(?= {2}|$)/, ' Ir') : s); // koşul Ir ile denetlendi
+      if (c.IzC != null) lines.push(c.izManual ? inIr(tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz === false ? '<' : '≥' })) : inIr(tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz === false ? '<' : c.okIz == null ? '?' : '≥', ins: c.ins, method: c.method, n: three ? 3 : 2 })));
       if (c.pct != null) lines.push(`R = ${c.busway ? `R′20 · ${f(c.L, 1)}` : `${f(c.L, 1)} / (${k} · ${np > 1 ? `${np} · ` : ''}${f(c.S, 1)})`} = ${f(vd.R, 4)} Ω, X = ${f(vd.X, 4)} Ω → %e = 100 · ${three ? '√3' : '2'} · ${f(Ivd, 2)} · (${f(vd.R, 4)}·${f(cos, 2)} + ${f(vd.X, 4)}·${f(sin, 2)}) / ${f(U, 0)} = ${f(c.pct, 3)} ${c.pct <= c.lim + 1e-9 ? '≤' : '>'} ${pctOut(f(c.lim, 1))} (${c.virtual ? tOut('besleme') : lowOut(KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '')})  (Σ%e = ${f(c.cum, 3)}${c.limT != null && c.cum != null ? ` ${c.cum <= c.limT + 1e-9 ? '≤' : '>'} ${pctOut(f(c.limT, 1))}` : ''})`);
       if (c.sel) lines.push(tOut('Seçicilik (ana şalter ile): {sel}', { sel: levelText(c.sel) }) + (c.sel.overload || c.sel.first ? '' : '; ' + tOut('aşırı yük bantları örtüşüyor')));
       if (c.loop?.tt) lines.push(`TT: RA·IΔn = ${f(c.loop.Ra, 1)} Ω × ${f(c.loop.IdN / 1000, 3)} A = ${f(c.loop.V, 1)} V ${c.loop.ok ? '≤' : '>'} 50 V (IEC 60364-4-41 411.5.3)`);

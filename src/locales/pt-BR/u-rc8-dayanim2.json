@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "O fluxo de potência dá {I} A > 1,05·Ir = {lim} A: com a tensão reduzida no fim da linha, a corrente ultrapassa a corrente convencional de não atuação do disjuntor (IEC 60947-2) — não foi possível verificar",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: o ajuste de sobrecarga do disjuntor é maior que a capacidade de condução de corrente do cabo",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — aumente o ajuste de sobrecarga (Ir) do disjuntor",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Não foi possível atualizar o fluxo de potência com as seções escolhidas: {message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Não foi possível atualizar o fluxo de potência com as seções escolhidas: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "o disparo instantâneo não pode ser comprovado para curto-circuito fase–fase no fim da linha"
 }

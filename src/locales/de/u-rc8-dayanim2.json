@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "Lastfluss ergibt {I} A > 1,05·Ir = {lim} A: bei der abgesenkten Spannung am Leitungsende überschreitet der Strom den konventionellen Nichtauslösestrom des Leistungsschalters (IEC 60947-2) — nicht prüfbar",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: die Überlasteinstellung des Leistungsschalters liegt über der Strombelastbarkeit des Kabels",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — Überlasteinstellung (Ir) des Leistungsschalters erhöhen",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Lastfluss konnte mit den gewählten Querschnitten nicht aktualisiert werden: {message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Lastfluss konnte mit den gewählten Querschnitten nicht aktualisiert werden: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "unverzögerte Auslösung beim Kurzschluss zwischen zwei Außenleitern am Leitungsende nicht nachweisbar"
 }

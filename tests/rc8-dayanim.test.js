@@ -6,6 +6,9 @@ import { computeProject, newPanel, setPanelNet } from '../src/panel.js';
 import { dimensionProject } from '../src/net/dimension.js';
 import { newTccDevice, tripModel } from '../src/tcc/devices.js';
 import { rowWithstand } from '../src/net/withstand.js';
+import { setDeviceCatalog, rowDeviceText } from '../src/selectivity.js';
+import { electricalReport } from '../src/elreport.js';
+import { panelCsv } from '../src/panel.js';
 import { fireFindings, safetyCategory, panelSafety } from '../src/rules/fire.js';
 import { runStudy, DEFAULT_STUDY, newOverlay } from '../src/tcc/study.js';
 import { evaluate } from '../src/rules.js';
@@ -30,12 +33,12 @@ const veri = (pts, o = {}) => { const d = newTccDevice('MCB-60898', { In: 16, cu
 
 test('TT: toprak arızası döngüsü yetse de faz–nötr kısa devresi ayrıca kanıtlanır', () => {
   // Ze = 1,1 Ω; 4 m 1,5 mm²: Rfaz+PE = 1,2·4/56·(2/1,5) = 0,1143 Ω → toprak arızası cmin·U0/Zs = 0,9·230/1,2143 = 170,5 A ≥ 160 A (C16 üst sınırı).
-  // Faz–nötr kaynağı: 2,5·1,1·230/360 = 1,757 Ω → 207/1,871 = 110,6 A < 160 A: 2,55·In zarfı 40,8²·60 = 99 878 A²s > (115·1,5)² = 29 756 A²s
+  // Faz–nötr kaynağı: 2·1,28·1,1·230/360 = 1,799 Ω → 207/1,913 = 108,2 A < 160 A: 2,55·In zarfı 40,8²·60 = 99 878 A²s > (115·1,5)² = 29 756 A²s
   const { r } = esit(tek({ sys: 'TT', Ra: 1.1, Ze: 1.1, Ik3: 0.36 }, { L: 4 }), 'unchecked', 'FAR', 'TT');
-  near(r.wst.at.Ik, 110.6, 0.2);
-  esit(tek({ sys: 'TT', Ra: 1.1, Ze: 1.1, Ik3: 0.36 }, { L: 4, curve: 'B' }), 'ok', null, 'TT, B16: 80 A'); // 110,6 A > 80 A; 0,2·360² = 25 920 A²s
+  near(r.wst.at.Ik, 108.2, 0.2);
+  esit(tek({ sys: 'TT', Ra: 1.1, Ze: 1.1, Ik3: 0.36 }, { L: 4, curve: 'B' }), 'ok', null, 'TT, B16: 80 A'); // 108,2 A > 80 A; 0,2·360² = 25 920 A²s
   esit(tek({ sys: 'TN-S', Ze: 1.1, Ik3: 0.36 }, { L: 4 }), 'ok', null, 'TN: faz–nötr kaynağı Ze\'den büyük değildir');
-  // üst beslemede küçük nötr: 1,5·1,1 = 1,65 Ω → 207/1,764 = 117 A
+  // üst beslemede küçük nötr: (1 + 35/16)/2 = 1,594 · 1,1 = 1,753 Ω → 207/1,868 = 110,8 A
   esit(tek({ sys: 'TN-S', Ze: 1.1, Ik3: 0.36, feeder: { cable: 'NYY', L: 1, S: 35, SN: 16, Spe: 35, mat: 'Cu' } }, { L: 4 }), 'unchecked', 'FAR', 'TN, küçük nötr');
 });
 
@@ -135,7 +138,7 @@ test('4000 rastgele devre: "ok" her zaman kaba taramada da sağlanır; tarama ra
     const w = rowWithstand({ pn: { sys: tt ? 'TT' : 'TN-S', Ze, U: 400, U1: 230, Icn, x: 0.08 }, row: { InUsed: D.In, S, Spe, SN, n, L, mat: 'Cu', cable: 'NYY', tcc: D.dev }, Ik });
     // hat sonu: R = 1,25·L/56·(1/S + 1/Sdönüş)/n en büyük döngü (denetim 1,2 alır: burada aynı 1,2), X = 2·0,08·L/1000/n
     const Z = (q) => Math.hypot((1.2 * L * (1 / S + 1 / q)) / 56 / n, (0.16 * L) / 1000 / n), pen = 0.9 * 230;
-    const uzak = pen / ((tt ? (2.75 * 230) / Ik : Ze) + Z(Math.min(SN, S))), son = pen / (Ze + Z(Spe)), lim = (115 * Math.min(S, Spe, SN)) ** 2;
+    const uzak = pen / ((tt ? (2 * 1.28 * 1.1 * 230) / Ik : Ze) + Z(Math.min(SN, S))), son = pen / (Ze + Z(Spe)), lim = (115 * Math.min(S, Spe, SN)) ** 2;
     const tara = (a, b) => { let e = 0; const N = 1500; for (let k = 0; k <= N; k++) e = Math.max(e, enKotu(D, a * (b / a) ** (k / N), Icn * 1000)); return e; };
     const e = Math.max(tara(tt ? uzak : Math.min(uzak, son), Ik), tt ? tara(son, Math.max(son, Math.min(Ik, (1.1 * 230) / Ze))) : 0);
     if (w.status === 'ok') { ok++; say[D.tur] = (say[D.tur] || 0) + 1; assert.ok(e <= lim * (1 + 1e-5), `#${i} ${D.tur}${D.In} ${S} mm² Ik ${Ik.toFixed(0)}: ${e} > ${lim}`); near(w.range[1], Ik, 1e-6); }
@@ -172,4 +175,61 @@ test('TCC penceresi: iki uç sağlansa da aradaki tepe söylenir', () => {
   const S = (pts) => { const d = veri(pts); return runStudy({ ...DEFAULT_STUDY(), devices: [d], overlays: [newOverlay('cable', { S: 1.5, Iz: 20, dev: d.id })], Ik: { max: 420, min: 200 } }, { suggest: false }).checks[0].items; };
   const x = S([[200, 9000], [280, 35000], [420, 18000]]).find((i) => i.key === 'Ik'); assert.equal(x?.status, 'unchecked'); assert.match(x.text, /akımlarının birinde/);
   assert.equal(S([[200, 9000], [280, 29000], [420, 18000]]).find((i) => i.key === 'Ik'), undefined);
+});
+
+// ---------------------------------------------------------------- bağımsız denetimin bulguları
+test('yok sayılan eğri noktası (tek nokta) kabulü kanıta çevirmez', () => {
+  // tripModel tek noktayı eğri saymaz, model K10'un tipik 14·In eşiğiyle çalışır: ürün eğrisi yokmuş gibi yargılanmalı
+  const tekN = (m, o, x = {}) => { const d = newTccDevice(m, o); d.curves = { unit: 'xIn', min: [[1.05, 7200]], max: [] }; Object.assign(d.parametric, x); return d; };
+  esit(tek({ Ze: 1, Ik3: 0.35 }, { curve: 'K', In: 10, S: 2.5, tcc: tekN('MCB-60898', { In: 10, curve: 'K' }) }), 'unchecked', 'KZ', 'K10');
+  const M = { phase: '3F', In: 63, S: 50, P: 20 }, pn = { Ze: 0.05, Ik3: 6, Icn: 10 };
+  esit(tek(pn, { ...M, tcc: tekN('TM-60947', { In: 63 }, { assumedIi: [4, 10] }) }), 'unchecked', 'II', 'Ii kabul');
+  // Ii bilinmiyorken tek I²t değeri de ani açmayı kanıtlamaz (K / Z ile aynı); Ii girilince geçerlidir
+  esit(tek(pn, { ...M, In: 160, S: 70, i2t: 1e6 }), 'unchecked', 'II', 'Ii boş, I²t yazılmış');
+  esit(tek(pn, { ...M, In: 160, S: 70, i2t: 1e6, Ii: 800, tcc: undefined }), 'ok', null, 'Ii girilmiş, I²t yazılmış');
+});
+test('üst beslemedeki küçük nötr gerçek oranıyla, başka kaynak küçük akımıyla hesaba girer', () => {
+  // 1 Ω; 95/6 mm²: R(faz+N)/R(faz+PE) = (1 + 95/6)/2 = 8,4 → faz–nötr akımı ≈ 24 A, C13'ün 130 A eşiğinin çok altında (1,5 katı 136 A verirdi)
+  const f = (SN, S = 95) => ({ Ze: 1, Ik3: 0.36, feeder: { cable: 'NYY', L: 1, S, SN, Spe: S, mat: 'Cu' } }), row = { L: 1, In: 13 };
+  esit(tek(f(95), row), 'ok', null, 'eşit nötr'); const { r } = esit(tek(f(6), row), 'unchecked', 'FAR', '95/6'); near(r.wst.at.Ik, 207 / (8.417 + 0.0286), 0.1);
+  esit(tek({ ...f(50), Ze: 0.9 }, row), 'ok', null, '95/50: 1,45 · 0,9 = 1,305 Ω → 155 A ≥ 130 A');
+  // ikinci kaynak (akımı hesaplanmamış) ne TN'de Ze ile ne de Ik ile sınırlanır; hesaplanmışsa TN'de Ze onu da kapsar, TT'de faz–nötr yolunu kapsamaz
+  const d = newTccDevice('MCB-60898', { In: 16, curve: 'B' }), W = (pn) => { const w = rowWithstand({ pn: { U: 400, U1: 230, Icn: 6, Ze: 1, sys: 'TN-S', ...pn }, row: { InUsed: 16, S: 1.5, L: 4, mat: 'Cu', cable: 'NYM', curve: 'B', tcc: d }, Ik: 360 }); return [w.status, w.why]; };
+  assert.deepEqual(W({}), ['ok', null]); assert.deepEqual(W({ altSrc: true, altAny: true }), ['unchecked', 'FAR']); assert.deepEqual(W({ altAny: true }), ['ok', null]);
+  assert.deepEqual(W({ sys: 'TT', Ra: 1 }), ['ok', null]); assert.deepEqual(W({ sys: 'TT', Ra: 1, altAny: true }), ['unchecked', 'FAR']);
+});
+test('trafonun yanında iki faz kısa devresi faz–nötrden küçüktür: üç fazlı devrede ayrıca aranır', () => {
+  // Ze = 0,62 Ω, 1,2 m 4 mm²: faz–nötr 207/0,633 = 327 A ≥ 315 A (B63). İki faz: 0,866·207/(0,62 + 0,0064) = 286 A < 315 A: 2,55·In zarfı 3,1·10⁶ A²s > 211 600 A²s
+  const pn = { Ze: 0.62, Ik3: 0.424 }, row = { In: 63, curve: 'B', S: 4, L: 1.2, P: 1 };
+  esit(tek(pn, row), 'ok', null, 'tek fazlı devrede iki faz kısa devresi yoktur');
+  const { r } = esit(tek(pn, { ...row, phase: '3F' }), 'unchecked', 'FAR2', 'üç fazlı'); near(r.wst.at.Ik, 286.2, 0.5);
+  esit(tek({ ...pn, Ze: 0.5, Ik3: 0.47 }, { ...row, phase: '3F' }), 'ok', null, '0,866·207/0,506 = 354 A ≥ 315 A');
+});
+test('ayarlı ana şalterde de aşırı yük sınırı Ir\'dir; pencere, rapor ve CSV aynı değeri yazar', async () => {
+  const geri = setDeviceCatalog((id) => ({ M: { id: 'M', kind: 'MCCB', partNo: 'X', electrical: { In: [100] }, trip: { kind: 'TM', params: { Ir: 0.5, Ii: 10 } } } }[id] || null));
+  try {
+    const P = (S, kW, In) => tek({ ks: 1, Ze: 0.05, Ik3: 6, Icn: 10, mainIn: 100, mainKind: 'MCCB', mainCatalogId: 'M', feeder: { cable: 'NYY', L: 10, S, mat: 'Cu' } }, { phase: '3F', In, S: 35, P: kW });
+    const bul = (p) => evaluate({ project: p }, { packs: ['panel'] }).findings.filter((f) => /^PNL\.(MAIN|MAINCB|FEEDIZ)$/.test(f.code)).map((f) => f.code + ' ' + f.message);
+    // 50 kW / (√3·400) = 72,2 A > Ir = 50 A (In = 100 A yeterli görünürdü)
+    const a = P(35, 50, 80), ra = computeProject(a.list, null).get('A'); near(ra.It, 72.17, 0.01); assert.equal(ra.warnMain, true); assert.equal(ra.mainIr, 50); assert.ok(bul(a).some((x) => /^PNL\.MAIN .*100 A, Ir = 50 A </.test(x)), bul(a).join());
+    // 20 kW: 28,9 A ≤ 50 A ≤ Iz′ (16 mm², 100 A gövdeye yetmezdi): yanlış uyarı yok
+    const b = P(16, 20, 40), rb = computeProject(b.list, null).get('A'); assert.ok(rb.feedAmp.IzC > 50 && rb.feedAmp.IzC < 100); assert.equal(rb.feedAmp.okIz, true); assert.deepEqual(bul(b), []);
+    const c = P(6, 20, 40), rc = computeProject(c.list, null).get('A'); assert.equal(rc.feedAmp.okIz, false); assert.match(bul(c).join(), /FEEDIZ .*100 A, Ir = 50 A > Iz′/);
+  } finally { geri(); }
+  // devre satırı: 63 A gövde, Ir = 31,5 A
+  const p = tek({ Ze: 0.3, Ik3: 0.7, mainIn: 80 }, { P: 5, S: 6, In: 63, tcc: newTccDevice('TM-60947', { In: 63, settings: { Ir: 0.5, Ii: 10 } }) }), r = computeProject(p.list, null).get('A').rows[0];
+  assert.match(rowDeviceText(r), /63 \(Ir 31,5\)$/); assert.match(panelCsv(p.list[0], p.list), /Ir 31,5/);
+  const yazi = []; class Doc { build() { return new Uint8Array(); } space() {} newPage() {} heading() {} para(x) { yazi.push(x); } kv(x) { yazi.push(JSON.stringify(x)); } table() {} }
+  await electricalReport(p.list, {}, null, { Doc }); assert.match(yazi.join('\n'), /Iz′ = .* A ≥ Ir {2}\[/); assert.match(yazi.join('\n'), /In = 63 A .*, Ir = 31,5 A ≥ Ib/);
+});
+test('küçültülen kesit az adımda bulunur; kablonun çözemediği aşımda kesit tırmandırılmaz', () => {
+  const kos = (pn, row, lf) => { const p = konak({ ...tek({ ks: 1, Icn: 10, ...pn }, row), ext: { loadflow: lf } }); return { R: runDimension({ onlyIncrease: false }), p }; };
+  // 240 mm²'de de Uop %88 ile 173 A > 168 A: kesit bunu çözmez
+  const a = kos({ Ze: 0.05, Ik3: 6, mainIn: 400 }, { phase: '3F', P: 105, In: 160, S: 240, L: 20 }, { Uop: 88 }).R; assert.ok(a.converged); assert.ok(a.rows[0].to.S <= 95, String(a.rows[0].to.S)); assert.equal(a.rows[0].criteria.c1.status, 'unchecked');
+  const { R: b, p } = kos({ Ze: 0.05, Ik3: 6, mainIn: 400, limit: 8 }, { phase: '3F', P: 42, In: 63, S: 240, L: 95 }, { Uop: 93 }); assert.ok(b.converged && b.iterations <= 5, String(b.iterations)); assert.equal(b.rows[0].criteria.c1.status, 'ok');
+  p.list[0].circuits[0].S = b.rows[0].to.S; assert.equal(computeProject(p.list, null).get('A').rows[0].ILf, undefined);
+});
+test('yangın alarmıyla kumandalı duman tahliyesinin öbür adları da duman kontrolüdür', () => {
+  for (const s of ['Duman atış fanı, yangın alarm kumandalı', 'Duman egzost fanı (yangın ihbar)', 'Duman klapesi - yangın alarm', 'Duman emiş aspiratörü yangın algılama', 'Smoke and heat exhaust, fire alarm']) assert.equal(safetyCategory({ desc: s })?.id, 'duman-kontrol', s);
+  for (const s of ['Yangın alarm - duman ve ısı dedektörleri', 'Smoke and heat detectors']) assert.equal(safetyCategory({ desc: s })?.id, 'yangin-alarm', s);
 });

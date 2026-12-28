@@ -9,5 +9,6 @@
   "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "Rozpływ mocy daje {I} A > 1,05·Ir = {lim} A: przy obniżonym napięciu na końcu linii prąd przekracza umowny prąd niezadziałania wyłącznika (IEC 60947-2) — nie można sprawdzić",
   "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: nastawa przeciążeniowa wyłącznika przekracza obciążalność prądową kabla",
   "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — zwiększ nastawę przeciążeniową (Ir) wyłącznika",
-  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Nie udało się zaktualizować rozpływu mocy dla wybranych przekrojów: {message}"
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Nie udało się zaktualizować rozpływu mocy dla wybranych przekrojów: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "nie można wykazać wyzwolenia bezzwłocznego przy zwarciu faza–faza na końcu linii"
 }
