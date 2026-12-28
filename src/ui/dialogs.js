@@ -17,6 +17,13 @@ export function enterRuns(run, ...els) {
   for (const el of els) el.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (!e.repeat) run(); });
 }
 
+/**
+ * Pencere kapanınca odak yazı kutusuna (komut satırı) döner, ama tarayıcı imleci ancak bir sonraki ekran çiziminde koyar; ekran geç çizilirse
+ * o arada basılan harfler kaybolurdu. İmleç hemen konur.
+ */
+function caretBack(a = globalThis.document?.activeElement) {
+  try { a?.setSelectionRange?.(a.value.length, a.value.length); } catch { /* sayı kutusu: imleç konumu yok */ }
+}
 /** @param {Function} h DOM oluşturucu  @param {() => HTMLDialogElement} getDlg */
 /** onFail(err): pencere kurulamadı (sessizce hiçbir şey açılmamasın) */
 export function createDialogs(h, getDlg, onFail = null) {
@@ -27,7 +34,7 @@ export function createDialogs(h, getDlg, onFail = null) {
     dlg.oncancel = null; // önceki LISP (DCL) penceresinin Esc işleyicisi bu pencereyi engellemesin
     return new Promise((resolve) => {
       const form = h('form', { method: 'dialog' });
-      try { build(form, resolve, () => dlg.close()); } catch (err) { console.error(err); onFail?.(err); throw err; }
+      try { build(form, resolve, () => { dlg.close(); caretBack(); }); } catch (err) { console.error(err); onFail?.(err); throw err; }
       dlg.append(form);
       // 'close' olayı görev olarak kuyruklanır: art arda açılan iki pencerede ilkinin olayı ikinci açıkken gelir;
       // pencere açıksa olay öncekine aittir ve bu pencereyi yanıtlamaz

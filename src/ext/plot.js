@@ -228,6 +228,8 @@ export function partialPreviewEl(lay, size = 180) {
  * mode 'plot': PLOT diyaloğu (Tamam = çizdir); mode 'setup': sayfa ayarı düzenleme (Tamam = onResult(ayar)).
  * Pencere seçimi / önizleme diyaloğu kapatıp yeniden açar; onResult bu geçişlerde taşınır. Dönüş Promise<ayar | null>.
  */
+/** Yazdırma alanının ekrandaki adı (Yazdır penceresi ve sayfa ayarı özeti aynı adı yazar) */
+const areaName = (k, paper) => ({ layout: t('Pafta'), extents: t('Kapsam (extents)'), display: t('Ekran (display)'), limits: paper ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)'), window: t('Pencere') })[k] || k;
 export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null, copies: copies0 = 1 } = {}) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
@@ -271,7 +273,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     cw.min = chh.min = String(CUSTOM_MIN); cw.max = chh.max = String(CUSTOM_MAX);
     const customRow = h('span', { style: 'display:inline-flex;gap:4px;align-items:center' }, cw, '×', chh, 'mm');
     // --- alan
-    const areaOpts = () => [...(c.layout ? [['layout', t('Pafta')]] : []), ['extents', t('Kapsam (extents)')], ['display', t('Ekran (display)')], ['limits', c.layout ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)')], ['window', s.window ? t('Pencere ✓') : t('Pencere')]];
+    const areaOpts = () => [...(c.layout ? ['layout'] : []), 'extents', 'display', 'limits', 'window'].map((k) => [k, k === 'window' && s.window ? t('Pencere ✓') : areaName(k, c.layout)]);
     const area = sel(areaOpts(), s.area);
     const winBtn = h('button', { class: 'btn small', type: 'button', title: t('Çizimde iki köşe seçin') }, t('Pencere <'));
     winBtn.addEventListener('click', () => { if (!oku()) { area.value = s.area; return; } resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
@@ -548,7 +550,7 @@ export function pageSetupManager(H = getHost()) {
     const pick = () => (list.value ? namedPageSetups(doc).find((x) => x.name === list.value) : currentPageSetup(doc, c.layoutName));
     const show = () => {
       const s = pick(); if (!s) { det.textContent = ''; return; }
-      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: s.device, p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? tc('kağıt yönü', 'Yatay') : tc('kağıt yönü', 'Dikey'), a: s.area, sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
+      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: { pdf: t('VoltCAD PDF (vektörel dosya)'), svg: t('VoltCAD SVG (vektörel dosya)'), system: t('Sistem yazdırma diyaloğu') }[s.device] || s.device.replace(/^printer:/, ''), p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? tc('kağıt yönü', 'Yatay') : tc('kağıt yönü', 'Dikey'), a: areaName(s.area, c.layout), sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
     };
     list.addEventListener('change', show);
     const reopen = () => setTimeout(() => pageSetupManager(H), 30);
@@ -569,7 +571,7 @@ export function pageSetupManager(H = getHost()) {
     const del = () => { if (!list.value) return; putNamedPageSetup(doc, list.value, null); render(); };
     const b = (tt, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, tt);
     f.append(h('h2', {}, t('Sayfa ayarı yöneticisi (PAGESETUP)')),
-      h('p', { class: 'muted' }, t('Geçerli: {k}. Sayfa ayarları çizimle (.vcad) kaydedilir.', { k: key })),
+      h('p', { class: 'muted' }, t('Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).', { k: key })),
       h('div', { style: 'display:flex;gap:10px' }, h('div', { style: 'flex:1;min-width:280px' }, list),
         h('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:130px' }, b(t('Geçerli yap'), setCurrent), b(t('Yeni…'), create), b(t('Değiştir…'), modify), b(t('Sil'), del))),
       det,

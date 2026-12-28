@@ -123,7 +123,7 @@ const pointLike = (s) => { const m = /^([-+]?\d*\.?\d+),([-+]?\d*\.?\d+)$/.exec(
 /** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); virgüllü dilde '1,2' sayıdır (nokta isteyen '#1,2' ya da '@1,2' yazar) */
 const numOf = (s) => { const v = String(s ?? '').trim(); const f = fractionNum(v); if (f != null) return f; return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 /** İstemdeki sayı: arayüz dilinin ondalık ayırıcısı, binlik ayırıcı yok (gösterilen değer aynen yazılınca aynı sayı okunur) */
-export const fmtNum = (v, d = 4) => (v == null || v === '' || Number.isNaN(+v) ? '—' : Math.abs(v) >= 1e6 ? (+v).toExponential(4) : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d, useGrouping: false }));
+export const fmtNum = (v, d = 4) => (v == null || v === '' || Number.isNaN(+v) ? '—' : Math.abs(v) >= 1e15 ? (+v).toExponential(4) : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d, useGrouping: false }));
 
 /**
  * Girdi ayrıştırıcı. Dönüş:

@@ -452,7 +452,7 @@ registerInit((H) => {
 
 registerMenuItem({ label: t('Çok kılavuzlu not (MLEADER)'), kbd: 'MLEADER', run: () => getHost().editor.run('MLEADER') });
 registerMenuItem({ label: t('Devre balonu'), kbd: 'DEVREBALON', run: () => getHost().editor.run('DEVREBALON') });
-registerMenuItem({ label: t('MLEADER stilleri…'), kbd: 'MLEADERSTYLE', run: () => getHost().editor.run('MLEADERSTYLE') });
+registerMenuItem({ label: t('Çok kılavuzlu not stilleri (MLEADERSTYLE)…'), kbd: 'MLEADERSTYLE', run: () => getHost().editor.run('MLEADERSTYLE') });
 registerMenuItem({ label: t('Ölçüyü geometriye bağla'), kbd: 'DIMREASSOCIATE', run: () => getHost().editor.run('DIMREASSOCIATE') });
 registerMenuItem({ label: t('Ölçü ilişkisini kaldır'), kbd: 'DIMDISASSOCIATE', run: () => getHost().editor.run('DIMDISASSOCIATE') });
 

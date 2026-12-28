@@ -1,0 +1,29 @@
+{
+  "Çok kılavuzlu not stilleri (MLEADERSTYLE)…": "マルチ引出線注記のスタイル（MLEADERSTYLE）…",
+  "Çok kılavuzlu notları hizala (MLEADERALIGN)": "マルチ引出線注記を整列（MLEADERALIGN）",
+  "Çok kılavuzlu notları topla (MLEADERCOLLECT)": "マルチ引出線注記を集約（MLEADERCOLLECT）",
+  "DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "DXF / DWG ファイルに書き込まれないもの: {list}。このコンピューターにのみ保存され、このファイルを再度開くと戻ります。表題欄に表示されている文字は、図面を保存するとファイルにも書き込まれます。ファイルを移動または共有する場合は、図面を .vcad で保存してください。",
+  "Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).": "現在: {k}。ページ設定は図面とともに保存されます（.vcad と DXF）。",
+  "Bu sınırın içinde önceki modüller var": "この境界内に以前のモジュールがあります",
+  "Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.": "このプロジェクトに記録がないモジュールが図面に {n} 枚あります（DXF と DWG は配置の記録を保持しません）。両方を残すとモジュールが重なり、数量集計は両方を数えます。",
+  "Eskileri sil ve yerleştir": "古いものを削除して配置",
+  "Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.": "保存しない場合、前回の保存以降（保存がない場合は開いて以降）に入力したプロジェクト情報と分電盤データも削除されます。",
+  "arazi yüzeyleri": "地形面",
+  "GES yerleşimleri": "PV 配置",
+  "GES string tasarımları ve hesapları": "PV ストリング設計と計算",
+  "ilerleme ve hakediş kayıtları": "進捗と出来高の記録",
+  "keşif, maliyet ve şartname verisi": "数量、費用、仕様書のデータ",
+  "aydınlatma verisi": "照明データ",
+  "pano yerleşimi ve kablolaması": "盤面配置と盤内配線",
+  "proje kataloğu": "プロジェクトカタログ",
+  "rapor ve revizyon bilgileri": "レポートと改訂の情報",
+  "yayın listesi ve tablo düzenleri": "発行リストと表のレイアウト",
+  "proje bilgileri (DWGPROPS)": "プロジェクト情報（DWGPROPS）",
+  "öbür hesap ayarları ve sonuçları": "その他の計算設定と結果",
+  "Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.": "帯: 実線は最も遅い動作（全遮断）、破線は最も早い動作（溶断前）、塗りつぶし領域は許容差の包絡線です。MCB: IEC 60898-1 箇条 8.6.1 の点。MCCB の TM: IEC 60947-2 の規約電流（1.05 / 1.30·Ir）および Ii ±20% — 熱動領域の形状はプロジェクトの前提です。ETU: L t = tr·(6·Ir/I)²、S 一定 tsd または I²t、I 瞬時、G 地絡 — 許容差は編集可能な既定値です。ヒューズ曲線は同梱されていません。メーカーまたはデジタル化した点の表を入力してください。gG には IEC 60269-1 表2の規約点が適用され、ゲート値はユーザーの表と照合されます。ケーブル: IEC 60364-4-43 434.5.2 t = (k·S/I)²（t ≤ 5 s、k は表43A）。変圧器の耐量は IEC 60076-5 4.1.2–4.1.3（2 s）、励磁突入電流と電動機始動の点はプロジェクトの前提です。80 ms 未満の重なりでは曲線の比較は有効ではありません。メーカーの選択性表（CSV）に従ってください。",
+  "Sınır noktası tablosu okunamadı": "ゲート表を読み取れませんでした",
+  "Sigorta sınır noktası tablosu (IEC 60269-2'den sayısallaştırdığınız): {n} satır": {
+    "other": "ヒューズのゲート表（お客様が IEC 60269-2 からデジタル化）: {n}行"
+  },
+  "{dev}: sizin sınır noktası tablonuz kullanıldı": "{dev}：ユーザーのゲート表を使用しました"
+}

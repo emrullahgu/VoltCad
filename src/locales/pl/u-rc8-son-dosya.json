@@ -1,0 +1,32 @@
+{
+  "Çok kılavuzlu not stilleri (MLEADERSTYLE)…": "Style notatek z wieloma liniami odniesienia (MLEADERSTYLE)…",
+  "Çok kılavuzlu notları hizala (MLEADERALIGN)": "Wyrównaj notatki z wieloma liniami odniesienia (MLEADERALIGN)",
+  "Çok kılavuzlu notları topla (MLEADERCOLLECT)": "Zbierz notatki z wieloma liniami odniesienia (MLEADERCOLLECT)",
+  "DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Nie zapisano w pliku DXF / DWG: {list}. Dane te są przechowywane tylko na tym komputerze i wrócą po ponownym otwarciu tego pliku. Teksty widoczne w tabelce rysunkowej są zapisywane w pliku przy zapisie rysunku. Jeśli plik ma zostać przeniesiony lub udostępniony, zapisz rysunek jako .vcad.",
+  "Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).": "Bieżące: {k}. Ustawienia strony są zapisywane z rysunkiem (.vcad i DXF).",
+  "Bu sınırın içinde önceki modüller var": "Wewnątrz tej granicy są wcześniejsze moduły",
+  "Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.": "Liczba modułów na rysunku bez zapisu w tym projekcie: {n} (DXF i DWG nie zawierają zapisu układu). Jeśli pozostaną oba zestawy, moduły nałożą się, a przedmiar policzy oba.",
+  "Eskileri sil ve yerleştir": "Usuń stare i rozmieść",
+  "Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.": "Jeśli nie zapiszesz, usunięte zostaną także informacje o projekcie i dane rozdzielnic wprowadzone od ostatniego zapisu (a jeśli go nie było – od otwarcia).",
+  "arazi yüzeyleri": "powierzchnie terenu",
+  "GES yerleşimleri": "układy PV",
+  "GES string tasarımları ve hesapları": "projekty łańcuchów PV i obliczenia",
+  "ilerleme ve hakediş kayıtları": "zapisy postępu i rozliczeń robót",
+  "keşif, maliyet ve şartname verisi": "dane przedmiaru, kosztów i specyfikacji",
+  "aydınlatma verisi": "dane oświetlenia",
+  "pano yerleşimi ve kablolaması": "rozmieszczenie i okablowanie rozdzielnicy",
+  "proje kataloğu": "katalog projektu",
+  "rapor ve revizyon bilgileri": "informacje o raportach i rewizjach",
+  "yayın listesi ve tablo düzenleri": "lista publikacji i układy tabel",
+  "proje bilgileri (DWGPROPS)": "informacje o projekcie (DWGPROPS)",
+  "öbür hesap ayarları ve sonuçları": "pozostałe ustawienia i wyniki obliczeń",
+  "Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.": "Pasma: linia ciągła — najpóźniejsze wyzwolenie (całkowity czas wyłączania), linia przerywana — najwcześniejsze wyzwolenie (czas przedłukowy); wypełniony obszar to obwiednia tolerancji. MCB: punkty z IEC 60898-1 pkt 8.6.1; kompaktowe TM: prądy umowne z IEC 60947-2 (1,05 / 1,30·Ir) i Ii ±20 % — kształt obszaru termicznego jest założeniem projektowym; ETU: L t = tr·(6·Ir/I)², S stałe tsd lub I²t, I bezzwłoczny, G ziemnozwarciowy — tolerancje to edytowalne wartości domyślne. Charakterystyki bezpieczników nie są dostarczane: wprowadza się tabelę punktów producenta lub zdigitalizowaną; dla gG obowiązują punkty umowne z IEC 60269-1 Tablica 2, a wartości bramkowe są sprawdzane względem tabeli użytkownika. Kabel: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k z Tablicy 43A); wytrzymałość transformatora IEC 60076-5 4.1.2–4.1.3 (2 s), punkty prądu załączania i rozruchu silnika są założeniami projektowymi. Porównanie charakterystyk nie jest miarodajne dla nakładania się poniżej 80 ms: decyduje tabela selektywności producenta (CSV).",
+  "Sınır noktası tablosu okunamadı": "Nie udało się odczytać tabeli bramek",
+  "Sigorta sınır noktası tablosu (IEC 60269-2'den sayısallaştırdığınız): {n} satır": {
+    "one": "Tabela bramek bezpieczników (zdigitalizowana przez użytkownika z IEC 60269-2): {n} wiersz",
+    "few": "Tabela bramek bezpieczników (zdigitalizowana przez użytkownika z IEC 60269-2): {n} wiersze",
+    "many": "Tabela bramek bezpieczników (zdigitalizowana przez użytkownika z IEC 60269-2): {n} wierszy",
+    "other": "Tabela bramek bezpieczników (zdigitalizowana przez użytkownika z IEC 60269-2): {n} wiersza"
+  },
+  "{dev}: sizin sınır noktası tablonuz kullanıldı": "{dev}: użyto Twojej tabeli bramek"
+}

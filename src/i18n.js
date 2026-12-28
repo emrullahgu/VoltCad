@@ -303,7 +303,7 @@ export function localeNum(v, locale, digits, group) {
 }
 
 /**
- * editor.js fmt() kuralları (≥1e6 üstel, en çok `digits` ondalık), dil seçilebilir. fmt() bu birimde DEĞİŞTİRİLMEDİ.
+ * editor.js fmt() kuralları (en çok `digits` ondalık; harita koordinatı ve alan okunsun diye ancak ≥1e15 üstel), dil seçilebilir.
  * Varsayılan GRUPLAMASIZ: fmtNum(1234.5) → tr "1234,5", en "1234.5" — parseNum ile her dilde gidiş-dönüş güvenli,
  * düzenlenebilir alanlara bu yazılır. { group: true } yalnız GÖRÜNTÜ içindir (rapor, etiket, durum çubuğu):
  * tr "1.234,5", en "1,234.5" (= fmt). tr'de gruplu "1.234" geri okununca 1.234 olur (bkz. parseNum) — girdiye yazmayın.
@@ -312,7 +312,7 @@ export function fmtNum(v, digits = 3, { lang: code = lang, group = false } = {})
   if (v == null || v === '') return ''; // boş alan 0 değildir
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
-  if (Math.abs(n) >= 1e6) return n.toExponential(4);
+  if (Math.abs(n) >= 1e15) return n.toExponential(4);
   return localeNum(+n.toFixed(digits), numLocale(code), digits, group);
 }
 /**
@@ -325,10 +325,7 @@ export function lowerFirst(s, code = lang) {
 }
 /** Çıktı dilinde sayı (rapor/çizim metni) */
 export function fmtNumOut(v, digits = 3, { group = false } = {}) {
-  const n = Number(v), a = Math.abs(n), code = getOutLang();
-  // belgede tutar ve miktar üslü yazılmaz ("1.2346e+6" değil "1.234.567,8")
-  if (a >= 1e6 && a < 1e15) return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
-  return fmtNum(v, digits, { group, lang: code });
+  return fmtNum(v, digits, { group, lang: getOutLang() });
 }
 
 /** Dilin binlik ayırıcısı (tr '.', en ',') */
