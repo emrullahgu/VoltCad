@@ -35,7 +35,7 @@ import { t, N_, numLocale } from '../i18n.js';
 // arayüzde t(), rapora (PDF) yazarken tOut() ile çevrilir.
 export const REFS = {
   rating: N_('IEC 60287-1-1:2006+A1:2014 §1.4 (sürekli akım), §2.1 (R_ac), §2.2 (Wd), §2.3 (λ1), §2.4 (λ2)'),
-  thermal: 'IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)',
+  thermal: N_('IEC 60287-2-1:2015 §4.1 (T1, T2, T3), §4.2 (T4: toprak, boru, hava)'),
   nm: 'J. H. Neher, M. H. McGrath, "The calculation of the temperature rise and load capability of cable systems", AIEE Trans. PAS-76, 1957',
   lv: N_('IEC 60364-5-52 tabloları 0,6/1 kV kablolar içindir; OG kablolarda IEC 60287 hesabı (ya da üretici/IEC 60502-2 verisi) gerekir'),
 };

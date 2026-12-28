@@ -18,6 +18,7 @@
 import { voltageDrop } from '../calc.js';
 import { RHO20, ALPHA20 } from '../losses.js';
 import { shortCircuit, projectShortCircuit } from '../sc60909.js';
+import { ikMinText } from '../rules/panel-level.js';
 import { overall, judge, given, cosGiven, lvVolt } from '../verdict.js';
 import { t, numLocale, localeNum } from '../i18n.js';
 
@@ -253,14 +254,17 @@ export function buswayCheck(o = {}) {
   else if (IkStart != null && !bw.Icw) warnings.push(t('Tipte Icw yok — ısıl kısa devre dayanımı kontrol edilemedi'));
   if (ipStart != null && bw.Ipk && !ipkBad.length) okIpk = ipStart <= bw.Ipk + 1e-9;
   else if (ipStart != null && !bw.Ipk) warnings.push(t('Tipte Ipk yok — dinamik dayanım kontrol edilemedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)', { sc434: REFS.sc434 }));
+  // kanal başındaki akım yalnız alt sınır (akımı hesaplanmayan kaynak ya da işletme modu): dayanım kanıtlanmış değildir
+  const ikMin = !!o.ikMin && (okIcw || okIpk);
+  if (ikMin) { if (okIcw) okIcw = null; if (okIpk) okIpk = null; warnings.push(t('Kısa devre dayanımı kontrol edilemedi: {list}', { list: o.ikMin })); }
   if (bw.sample) warnings.push(t('KURGUSAL örnek tip kullanılıyor — gerçek ürün verisini katalogdan girin'));
   if (tk > (bw.tcw ?? 1) + 1e-9) warnings.push(t('Arıza süresi tk = {tk} s > tcw = {tcw} s — I²t eşdeğeri kullanıldı', { tk: fmt(tk, 2), tcw: fmt(bw.tcw ?? 1, 2) }));
   const sc = { IkStart, ipStart, IkEnd, ipEnd, tk, Icw: bw.Icw ?? null, tcw: bw.tcw ?? null, Ipk: bw.Ipk ?? null, Z: zb };
   const checks = { rating: rating.ok, drop: okDrop, icw: okIcw, ipk: okIpk };
   // zorunlu denetimler: anma, Icw, Ipk (ΔU yalnız sınır girildiyse); biri yapılamadıysa genel sonuç null (kontrol edilemedi)
   const orOf = (list, d) => (list.length ? list : [d]);
-  const missing = [...new Set([...(rating.ok == null ? (Ib == null ? ['Ib'] : rateBad) : []), ...(okIcw == null ? (IkStart == null ? ['Ik'] : orOf(icwBad, 'Icw')) : []),
-    ...(okIpk == null ? (ipStart == null ? ['ip'] : orOf(ipkBad, 'Ipk')) : []), ...(duGiven && okDrop == null ? ['ΔU', ...dropBad, ...(noX ? ['X′'] : [])] : [])])];
+  const missing = [...new Set([...(rating.ok == null ? (Ib == null ? ['Ib'] : rateBad) : []), ...(okIcw == null ? (IkStart == null || ikMin ? ['Ik'] : orOf(icwBad, 'Icw')) : []),
+    ...(okIpk == null ? (ipStart == null || ikMin ? ['ip'] : orOf(ipkBad, 'Ipk')) : []), ...(duGiven && okDrop == null ? ['ΔU', ...dropBad, ...(noX ? ['X′'] : [])] : [])])];
   return { ok: true, errors, warnings, rating, drop, sc, checks, L, missing, pass: overall([rating.ok, okIcw, okIpk, ...(duGiven ? [okDrop] : [])]) };
 }
 
@@ -294,7 +298,7 @@ export function projectBusways(project, panels = null) {
   try { chain = projectShortCircuit(project?.source, list); } catch { chain = null; }
   const zAt = (name) => (name ? chain?.get?.(name)?.Z : chain?.source?.Z0) || null;
   // ağda başka kaynak varsa kanal başındaki akım zincirdekinden büyüktür (panel.js IkNet, KISADEVRE zarfı)
-  const srcAt = (name) => { const r = name ? panels?.get?.(name) : null; return r?.IkNet > 0 ? { IkStart: r.IkNet, ipStart: r.ipNet } : { Zs: zAt(name) }; };
+  const srcAt = (name) => { const r = name ? panels?.get?.(name) : null; return { ...(r?.IkNet > 0 ? { IkStart: r.IkNet, ipStart: r.ipNet } : { Zs: zAt(name) }), ...(r?.IkMin > 0 && r.srcMiss?.length ? { ikMin: ikMinText(r, t) } : {}) }; };
   const out = [];
   for (const pn of list) {
     if (!pn?.name) continue;

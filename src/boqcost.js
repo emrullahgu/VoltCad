@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
+import { countedPanels, normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -98,7 +98,8 @@ function compileRules(rules, fail) {
  * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[], project?:object}} o project: çizimin kendi pano projesi (eski sürüm karşılaştırmasında; verilmezse açık proje)
  * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], issuesOut: string[], notes: string[], notesOut: string[]}} issues: uyarılar (issuesOut: belge dilinde); notes: bilgi (şema sembolleri; notesOut: belge dilinde)
  */
-export function costQuantities(list = [], doc = null, src = null, o = {}) {
+export function costQuantities(all = [], doc = null, src = null, o = {}) {
+  const { list, notes: bare } = countedPanels(all);
   const rows = new Map(), issues = [], issuesOut = [], notes = [], notesOut = [], fine = new Set(); // fine: birimi çevrilen satırlar (km'de 3 ondalık metreyi yutar)
   let incomplete = false;
   const issue = (s, p) => { issues.push(t(s, p)); issuesOut.push(tOut(s, p)); };
@@ -148,13 +149,13 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const sym = DEV_SYMBOLS[d.kind]?.[0]; // önceki sürümde plandaki sembolüyle sayılıyordu: o satıra verilmiş fiyat geçerli kalır (mapOf)
     if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockLabel(sym));
   }
-  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t), ...couplerNotes(cps, net, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra), ...couplerNotes(cps, net));
+  notes.push(...bare(t), ...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t), ...couplerNotes(cps, net, t)); notesOut.push(...bare(tOut), ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra), ...couplerNotes(cps, net));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const { diag, skip: skipDiag } = diagramFilter(doc, list, devs);
+    const { diag, skip: skipDiag } = diagramFilter(doc, all, devs);
     // eklenti metraj bölümleri (registerBoqSection: FV yerleşimi, yıldırımlık): METRAJ ile aynı kalemler, kaynak dilinde saklanır
     const own = new Set(), sections = (lang, use, n = 1) => { for (const fn of EXT.boqSections || []) { try { const r = lang ? withOutLang(lang, () => fn(doc, { project: o.project })) : fn(doc, { project: o.project }); if (r) use(r); } catch (err) { console.warn('Eklenti metraj bölümü', err); if (n < 1) fail(N_('Eklenti metraj bölümü alınamadı: {msg}'), { msg: err.message }); } } };
     sections('tr', (r) => {

@@ -500,7 +500,8 @@ export async function exportPdf(st = tccState()) {
   const H = getHost();
   try {
     const R = runStudy(st, { suggest: false });
-    const notes = [...panelDrift(st, tOut).map((q) => q.text), ...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: `${tOut(NOTE)} ${tOut(NOTE_GG)}` })];
+    const eski = ikDriftText(st, tOut), ik = `${tOut('Ik maks / Ik min')}: ${fA(R.Ikmax, true)} / ${fA(R.Ikmin, true)}${st.Ik.from === 'pano' ? tOut(' (pano {panel})', { panel: st.Ik.panel }) : ''}`;
+    const notes = [ik, ...(eski ? [eski] : []), ...panelDrift(st, tOut).map((q) => q.text), ...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: `${tOut(NOTE)} ${tOut(NOTE_GG)}` })];
     const bytes = await tccPdf(R.chart, { title: st.title || tOut('Zaman–akım (TCC) çalışması'), table: pairTable(R), notes });
     return H.saveBlob(`TCC_${clean(st.title)}.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } catch (err) { H.toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); return null; }

@@ -11,6 +11,9 @@ import { _compareState as S, _runCompare as runCompare, _msg as msg } from './co
 const model = () => H()?.modelDoc || H()?.doc;
 /** Ayar bölümünün görünen adı (bilinmeyen bölüm kendi anahtarıyla) */
 const SECTION = { net: t('Ağ modeli'), busbar: t('Bara'), thermal: t('Isıl hesap'), cabinet: t('Pano yerleşimi'), vwire: t('Sanal kablolama'), loadflow: t('Yük akışı'), arcflash: t('Ark parlaması'), tcc: t('Seçicilik'), losses: t('Kayıplar'), faultsim: t('Arıza simülasyonu'), dimension: t('Boyutlandırma'), motorstart: t('Motor kalkışı'), harmflow: t('Harmonik'), demand: t('Talep') };
+/** Ağ verisi alanlarının ve şalter durumlarının görünen adı (saklanan anahtar İngilizcedir) */
+const PART = { couplings: t('Kuplajlar'), sources: t('Kaynaklar'), modes: t('İşletme modları'), normal: t('Normal durum'), bus: t('Bara') }, STATE = { open: t('açık'), closed: t('kapalı') };
+const part = (x) => (Object.hasOwn(PART, x) ? PART[x] : x);
 const choices = () => { const P = H()?.project?.(); return P?.list && S.otherPanels ? panelChoices(P, model()?.net, S.otherPanels, S.otherNet, { skip: isExtStart }) : []; };
 /** İşaretli panoları karşı kopyadaki hâline getirir (tek geri alma adımı) */
 export async function takeMarked() {
@@ -20,7 +23,10 @@ export async function takeMarked() {
   const list = choices().filter((d) => S.take.has(d.name) && !d.blocked), names = list.map((d) => d.name), of = (k) => list.filter((d) => d.kind === k).map((d) => d.name).join(', ') || '—';
   if (!names.length) { msg(t('Alınacak panoyu listede işaretleyin'), true); return false; }
   const other = S.otherPanels, otherNet = S.otherNet;
-  const { notes } = takePanels(structuredClone({ list: P.list, ext: P.ext }), structuredClone(m.net ?? null), other, otherNet, names, { doc: m }); // deneme: eksik başvurular önceden söylenir
+  const trial = structuredClone({ list: P.list, ext: P.ext }), net0 = JSON.stringify(m.net ?? null), was = JSON.stringify([trial.list, trial.ext || {}]);
+  const { notes, net } = takePanels(trial, structuredClone(m.net ?? null), other, otherNet, names, { doc: m }); // deneme: eksik başvurular önceden söylenir
+  // kuplaj gibi iki panoyu ilgilendiren farkın yalnız bir ucu işaretlendi: değişen bir şey yok, boş geri alma adımı yazılmaz
+  if (JSON.stringify([trial.list, trial.ext || {}]) === was && JSON.stringify(net) === net0) { msg([t('Hiçbir şey alınmadı, proje değişmedi.'), ...notes].join(' '), true); return false; }
   const ok = await h0.confirm(t('Panoları al'), t('Eklenecek: {added}. Değişecek: {modified}. Silinecek: {deleted}. Değişen panonun bütün devreleri ve ayarları karşıdaki hâline döner. Tek geri alma adımıdır (U).', { added: of('added'), modified: of('modified'), deleted: of('deleted') }) + (notes.length ? ` ${t('Uyarı')}: ${notes.join('. ')}.` : ''), t('Panoları al'));
   if (!ok || S.otherPanels !== other || model() !== m) return false;
   const save = () => { if (h0.setProject) h0.setProject(h0.project()); else h0.saveProject?.(); };
@@ -43,7 +49,7 @@ registry.panelPicker = function panelPicker(h, btn) {
     ...cut([
       ...d.rows.added.map((r) => line(`+ ${r.no} ${r.desc ?? ''}`)), ...d.rows.deleted.map((r) => line(`− ${r.no} ${r.desc ?? ''}`)),
       ...d.rows.changed.map((c) => line(`~ ${c.no} ${fieldLabel(c.field)}: ${v(c.from)} → ${v(c.to)}`)), ...d.props.map((f) => line(`~ ${fieldLabel(f.key)}: ${v(f.from)} → ${v(f.to)}`)),
-      ...d.settings.map((f) => line(`~ ${[SECTION[f.path[0]] || f.path[0], ...f.path.slice(1).filter((x) => x !== 'panels' && x !== d.name)].join(' / ')}: ${v(f.from)} → ${v(f.to)}`)),
+      ...d.settings.map((f) => line(`~ ${[SECTION[f.path[0]] || f.path[0], ...f.path.slice(1).filter((x) => x !== 'panels' && x !== d.name).map(part)].join(' / ')}: ${STATE[f.from] ?? v(f.from)} → ${STATE[f.to] ?? v(f.to)}`)),
     ], 150));
   return [h('h4', { style: 'margin:8px 0 2px' }, t('Panolar ({n})', { n: L.length })),
     h('div', { class: 'muted' }, t('Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.')),

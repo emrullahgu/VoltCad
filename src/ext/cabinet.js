@@ -428,7 +428,7 @@ export function reportSection(D, ctx = {}) {
       ['IP / IK', `${R.IP?.ok ? R.IP.code : '—'} / ${R.IK?.ok ? R.IK.code : '—'} (${R.location === 'dis' ? tOut('dış ortam') : tOut('iç ortam')})`],
       ['InA', R.InA ? `${fmtN(R.InA, 0)} A (${R.InAsrc})` : '—'],
       ['RDF', `${fmtN(R.rdfDist, 2)} — ${R.rdfManual ? tOut('elle') : tOut('{tableLabel}, {nDist} dağıtım devresi', { tableLabel: R.tableLabel, nDist: R.nDist })}`],
-      [tOut('Kısa devre'), R.IkA ? `Ik3 = ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : tOut('Ik3 bilinmiyor')],
+      [tOut('Kısa devre'), R.IkA ? `Ik3 ${R.ikMin ? '≥' : '='} ${fmtN(R.IkA, 2)} kA; ip ≈ n·Ik = ${fmtN(R.ip, 1)} kA (n = ${fmtN(R.n, 1)}); Icw = ${R.Icw ? fmtN(R.Icw, 1) + ' kA / ' + fmtN(R.tcw, 2) + ' s' : '—'}; Ipk = ${R.Ipk ? fmtN(R.Ipk, 1) + ' kA' : '—'}${R.Icc ? `; Icc = ${fmtN(R.Icc, 1)} kA` : ''}` : tOut('Ik3 bilinmiyor')],
     ], 8.5, 40);
     for (const tv of summaryLines(A)) D.para(tv, 8.5, { gap: 0.3 });
     const rows = R.items.map((x) => [String(x.no), x.phase, fmtN(x.Inc, 0), fmtN(x.rdf, 2), fmtN(x.load, 1), fmtN(x.Ib, 1)]);

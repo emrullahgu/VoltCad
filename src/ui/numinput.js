@@ -19,7 +19,7 @@ export function groupedText(data) {
   return /^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) ? s.replace(/,/g, '').replace('.', ',') : null;
 }
 /** Birimsiz katsayı ve yüzde alanlarının fiziksel üst sınırı (alan adı → max): bu kutuda "1.000" binlik değil ondalıktır (cos φ 1000, uk %4000 olmaz). Bilinmeyen alanda null */
-const BOX_MAX = { cos: 1, cosphi: 1, pf: 1, eta: 1, ks: 1, UF: 2, MF: 1, kgBuried: 1, ksoil: 10, x: 10, uk: 100, limit: 100, limitLight: 100, limitSocket: 100, limitMotor: 100, limitTotal: 100, routeExtra: 100 };
+const BOX_MAX = { cos: 1, cosphi: 1, pf: 1, eta: 1, ks: 1, UF: 2, MF: 1, kgBuried: 1, ksoil: 10, x: 10, uk: 100, limit: 100, limitLight: 100, limitSocket: 100, limitMotor: 100, limitTotal: 100, routeExtra: 100, extra: 1000, minLoad: 1000, maxLoad: 1000 };
 export const boxMax = (k) => (Object.hasOwn(BOX_MAX, k) ? BOX_MAX[k] : null);
 const GROUP = /^[+-]?[1-9]\d{0,2}\.\d{3}$/; // kutunun değeri (her dilde noktalı): "1.600"
 

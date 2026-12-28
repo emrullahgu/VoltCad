@@ -25,7 +25,7 @@
 //   Gerilim dengesizliği: VUF = |V2|/|V1| (simetrili bileşenler)
 import { affectedNodes, buswayXUnknown, cableUnknown, connectedNodes } from './eksikboy.js';
 import * as X from './cmatrix.js';
-import { topology, followsGrid, branchClosed, NORMAL_MODE, modesOf } from './opmodes.js';
+import { topology, followsGrid, branchClosed, NORMAL_MODE, modesOf, couplingGaps } from './opmodes.js';
 import { resolveBus, buildNetModel } from './model.js';
 import { powerMismatchText } from '../netgraph.js';
 import { electricalP, isSpare, kindOf, rowLimits } from '../panel.js';
@@ -822,14 +822,9 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
     }
   }
   // hiçbir modda kapanmayan kuplaj: aktarma akımı hesaplanmamıştır (açık konumda kilitli kuplaj hiç kapanmaz)
-  for (const b of M.branches.values()) {
-    if (b.kind !== 'coupling' || modes.some((m) => !locked.has(m) && branchClosed(M, m, b.id))) continue;
+  for (const { b, k, list: names } of couplingGaps(M, modes, locked)) {
     const A = up(b.a), B = up(b.b), ends = [...A.filter((x) => !B.includes(x)), ...B.filter((x) => !A.includes(x))].filter((n) => out.has(n));
-    // kuplaj yalnız kilide aykırı modda kapalı ya da kapalı konumda kilitliyken modda açık: girdiler çelişkili, aktarma denetlenmemiştir
-    const bad = [...locked].find(([m, l]) => branchClosed(M, m, b.id) || l.some((i) => b.switches.includes(i.ids[0])))?.[1].map((i) => i.text);
-    if (!bad && b.switches.some((s) => M.switches.get(s).locked)) continue;
-    const off = bad ? null : modesOf(M, { all: true }).find((m) => branchClosed(M, m, b.id));
-    for (const n of ends) add(out.get(n), bad ? 'lock' : off ? 'off' : 'mode', bad || [off?.name || b.name || b.id]);
+    for (const n of ends) add(out.get(n), k, names);
   }
   return out;
 }

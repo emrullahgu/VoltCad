@@ -100,9 +100,12 @@ function dropSwitch(D, x) {
   if (!x) return;
   const q = `Q:${x.id}`, hit = D.modes.filter((m) => q in m.sw);
   for (const m of hit) delete m.sw[q];
-  D.modes = D.modes.filter((m) => !m.id.startsWith(`CUT-${x.id}-`));
+  const cut = D.modes.filter((m) => m.id.startsWith(`CUT-${x.id}-`)), kept = hit.filter((m) => !cut.includes(m)), nm = (L) => L.map((m) => m.name).join(', ');
+  D.modes = D.modes.filter((m) => !cut.includes(m));
   delete D.switches[q]; for (const k of [`K:${x.id}`, `I:${x.id}`]) delete D.lines[k];
-  if (hit.length) getHost().toast?.(t('{name} işletme modlarından da çıkarıldı ({modes}). Modları "İşletme modları" sekmesinde denetleyin.', { name: x.name || x.id, modes: hit.map((m) => m.name).join(', ') }));
+  const said = [cut.length ? t('{name} için önerilmiş işletme modları da silindi: {modes}.', { name: x.name || x.id, modes: nm(cut) }) : '',
+    kept.length ? t('{name} işletme modlarından da çıkarıldı ({modes}). Modları "İşletme modları" sekmesinde denetleyin.', { name: x.name || x.id, modes: nm(kept) }) : ''].filter(Boolean).join(' ');
+  if (said) getHost().toast?.(said);
 }
 
 /**

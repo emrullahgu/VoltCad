@@ -321,7 +321,7 @@ function render(el) {
   const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
   const set = (fn) => { fn(); persist(); render(el); };
   const locked = !!p?.locked;
-  const numIn = (value, onchange, o = {}) => h('input', { type: 'number', step: 'any', value: value ?? '', style: `width:${o.w || 90}px`, placeholder: o.ph || '', title: o.title || '', disabled: !!o.disabled, onchange: (e) => onchange(e.target.value === '' ? null : +e.target.value) });
+  const numIn = (value, onchange, o = {}) => h('input', { type: 'number', step: 'any', max: o.max ?? null, value: value ?? '', style: `width:${o.w || 90}px`, placeholder: o.ph || '', title: o.title || '', disabled: !!o.disabled, onchange: (e) => onchange(e.target.value === '' ? null : +e.target.value) });
 
   // özet
   const sum = h('div', { class: 'result', style: 'margin-top:0' },
@@ -459,7 +459,7 @@ function render(el) {
     const tpl = st.template;
     const perEsc = tpl.esc.on ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px' }, t('Bu dönemin fiyat farkı girdileri')),
-      h('label', { title: t('Doğrudan Pn (girilirse endeksler kullanılmaz)') }, 'Pn'), numIn(p.esc.pn, (v) => set(() => { p.esc.pn = v; }), { ph: I.pn != null ? String(I.pn) : '', disabled: locked }),
+      h('label', { title: t('Doğrudan Pn (girilirse endeksler kullanılmaz)') }, 'Pn'), numIn(p.esc.pn, (v) => set(() => { p.esc.pn = v; }), { max: 100, ph: I.pn != null ? String(I.pn) : '', disabled: locked }),
       ...tpl.esc.terms.flatMap((tt) => [h('label', {}, t('{key} endeksi (In)', { key: tt.key })), numIn(p.esc.idx[tt.key], (v) => set(() => { if (v == null) delete p.esc.idx[tt.key]; else p.esc.idx[tt.key] = v; }), { ph: `I0 = ${tt.base ?? '?'}`, disabled: locked })]),
       h('label', { title: t('Fiyat farkı tutarı elle (girilirse formül kullanılmaz)') }, t('F tutarı (elle)')), numIn(p.esc.amount, (v) => set(() => { if (v == null) delete p.esc.amount; else p.esc.amount = v; }), { disabled: locked })) : null;
     const perDed = tpl.deductions.length ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },

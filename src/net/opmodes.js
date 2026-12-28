@@ -373,6 +373,24 @@ export function suggestModes(M) {
   return out;
 }
 
+/**
+ * Hesaba katılan hiçbir modda kapanmayan kuplajlar (açık konumda kilitli olanlar dışında): kapalıyken geçen akımlar hesaplanmamıştır.
+ * k: 'mode' (kapalı olduğu mod yok), 'off' (o mod var, hesaba katılmıyor), 'lock' (yalnız kilide aykırı modda kapalı ya da kapalı konumda kilitliyken modda açık).
+ * @param {Map<object, object[]>} locked kilitli şalteri çeviren mod → 'lockedChanged' bulguları
+ * @returns {{b: object, k: string, list: string[]}[]}
+ */
+export function couplingGaps(M, modes, locked) {
+  const out = [];
+  for (const b of M.branches.values()) {
+    if (b.kind !== 'coupling' || modes.some((m) => !locked.has(m) && branchClosed(M, m, b.id))) continue;
+    const bad = [...locked].find(([m, l]) => branchClosed(M, m, b.id) || l.some((i) => b.switches.includes(i.ids[0])))?.[1].map((i) => i.text);
+    if (!bad && b.switches.some((s) => M.switches.get(s).locked)) continue;
+    const off = bad ? null : modesOf(M, { all: true }).find((m) => branchClosed(M, m, b.id));
+    out.push({ b, k: bad ? 'lock' : off ? 'off' : 'mode', list: bad || [off?.name || b.name || b.id] });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- matris ve rapor
 /** Mod matrisi: satır = şalter (devre şalterleri hariç), sütun = mod → {sw, cells: [{state, explicit}]} */
 export function modeMatrix(M, modes = modesOf(M, { all: true }), { circuits = false } = {}) {

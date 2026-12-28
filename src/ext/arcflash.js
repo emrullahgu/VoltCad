@@ -80,15 +80,17 @@ function collectLabels(R, st) {
   }
   return { ok, skipped };
 }
+/** Atlanan her baranın adı ve nedeni (en çok 5) */
+const skipText = (L) => L.slice(0, 5).join('; ') + (L.length > 5 ? ` … +${L.length - 5}` : '');
 async function exportLabelsPdf() {
   const H = getHost();
   const st = peekState();
   const { R } = computeArc(st);
   const { ok, skipped } = collectLabels(R, st);
-  if (!ok.length) { H.toast(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipped[0]}` : '' }), true); return null; }
+  if (!ok.length) { H.toast(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipText(skipped)}` : '' }), true); return null; }
   try {
     const bytes = await labelsPdf(ok, { W: +st.settings.labelW || 148, H: +st.settings.labelH || 105 });
-    if (skipped.length) H.toast(t('{okCount} etiket; {skippedCount} bara atlandı ({v})', { okCount: ok.length, skippedCount: skipped.length, v: skipped[0] }), true);
+    if (skipped.length) H.toast(t('{okCount} etiket; {skippedCount} bara atlandı ({v})', { okCount: ok.length, skippedCount: skipped.length, v: skipText(skipped) }), true);
     return H.saveBlob(`ark_etiketleri_${today()}.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } catch (err) { H.toast(t('PDF oluşturulamadı: {message}', { message: err.message }), true); return null; }
 }
@@ -99,6 +101,8 @@ function startPlace() {
   const H = getHost();
   if (H.app.inLayout) { H.app.message(t('Etiketler model alanına yerleştirilir — Model sekmesine geçin'), true); return; }
   if (!drawingOpen()) { H.app.message(t('Önce bir çizim açın ya da "Boş çizim" oluşturun'), true); return; }
+  const st = peekState(), q = collectLabels(computeArc(st).R, st);
+  if (!q.ok.length) { H.toast(t('Üretilecek etiket yok{v}', { v: q.skipped.length ? ` — ${skipText(q.skipped)}` : '' }), true); return; } // boşuna nokta istenmez
   H.editor.run('arclabelplace');
 }
 registerTool('arclabelplace', (ed) => {
@@ -113,7 +117,7 @@ registerTool('arclabelplace', (ed) => {
     setP() { ed.setPrompt(tv.text()); },
     onValue(s) { const v = typedPoint(s) ? NaN : +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
     onPoint(p) {
-      if (!ok.length) { ed.finishTool(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipped[0]}` : '' })); return; }
+      if (!ok.length) { ed.finishTool(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipText(skipped)}` : '' })); return; }
       const [Wd, Hd] = tv.size();
       const ents = [];
       ok.forEach((L, i) => ents.push(...labelEntities(L, { x: p[0] + i * Wd * 1.1, y: p[1], W: Wd, H: Hd })));
@@ -121,7 +125,7 @@ registerTool('arclabelplace', (ed) => {
       if (!doc.layers.has(LABEL_LAYER)) doc.addLayer(LABEL_LAYER, '#ff8000');
       doc.addEntities(t('Ark parlaması etiketleri'), ents);
       H.renderLayers?.();
-      ed.finishTool(t('{okCount} ark parlaması etiketi {LABEL_LAYER} katmanına yerleştirildi{v}', { okCount: ok.length, LABEL_LAYER, v: skipped.length ? t(' ({skippedCount} bara atlandı: {v})', { skippedCount: skipped.length, v: skipped[0] }) : '' }));
+      ed.finishTool(t('{okCount} ark parlaması etiketi {LABEL_LAYER} katmanına yerleştirildi{v}', { okCount: ok.length, LABEL_LAYER, v: skipped.length ? t(' ({skippedCount} bara atlandı: {v})', { skippedCount: skipped.length, v: skipText(skipped) }) : '' }));
     },
     finish() { ed.finishTool(t('İptal edildi')); },
     preview(ctx, r, c) { const [Wd, Hd] = tv.size(); const n = Math.max(1, ok.length); linePath(ctx, r, [c, [c[0] + Wd * (1.1 * n - 0.1), c[1]], [c[0] + Wd * (1.1 * n - 0.1), c[1] + Hd], [c[0], c[1] + Hd], c]); },

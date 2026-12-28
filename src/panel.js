@@ -245,7 +245,7 @@ export function computePanel(pn, virtual = []) {
     const { kind, lim, limT } = rowLimits(pn, c);
     const pe = electricalP(c, kind);
     const np = Math.max(1, Math.round(+c.n || 1)); // paralel kablo sayısı (d2w/dimension; yoksa 1 — eski sonuçlar aynı)
-    const vdIn = { phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: pe.Pel, cosphi: +c.cos || 1, L: +c.L || 0, mat: c.mat || 'Cu', x: numOr(c.x ?? pn.x, 0.08), parallel: np };
+    const vdIn = { phase: three ? 3 : 1, U: three ? pn.U : pn.U1, P: pe.Pel, cosphi: cosGiven(c.cos) ? +c.cos : 1, L: +c.L || 0, mat: c.mat || 'Cu', x: numOr(c.x ?? pn.x, 0.08), parallel: np };
     const r = dropOf(c, vdIn, +c.S || 1.5);
     if (c.loadMode && +c.Imax > r.I) { vdIn.I = +c.Imax; const m = dropOf(c, vdIn, +c.S || 1.5); r.pct = m.pct; r.dU = m.dU; } // başka panonun yükünü de taşıyan işletme modu: %e de o modun akımıyla (BOYUTLANDIR ile aynı)
     const spare = isSpare(c);
@@ -292,7 +292,7 @@ export function computePanel(pn, virtual = []) {
   let Pk = 0, S = 0;
   for (const r of rows) {
     const P = +r.Pel || 0;
-    const Sr = P / Math.max(0.05, +r.cos || 1);
+    const Sr = P / Math.max(0.05, cosGiven(r.cos) ? +r.cos : 1); // olanaksız cos φ (14) akımı küçültmez: boş gibi 1, toplam alt sınırdır
     const Qr = Math.sqrt(Math.max(0, Sr * Sr - P * P));
     Pk += P; S += Sr;
     if (r.ph) for (const k of Object.keys(phases)) { phases[k] += P * (r.ph[k] || 0); phS[k] += Sr * (r.phS?.[k] ?? r.ph[k] ?? 0); phQ[k] += r.phQ ? Sr * (r.phQ[k] || 0) : Qr * (r.ph[k] || 0); } // tali pano: gerçek faz payları
@@ -337,8 +337,8 @@ export function computePanel(pn, virtual = []) {
   const mainAuto = noU ? null : nextRating(Ineed);
   const main = +pn.mainIn > 0 ? +pn.mainIn : mainAuto;
   const feedAmp = main ? ampCheck(pn, pn.feeder, 3, main) : {};
-  if (nl?.unk.length && !(+pn.mainIn > 0) && feedAmp.okIz) feedAmp.okIz = null; // ana şalter alt sınır akımla önerildi: In ≤ Iz′ kanıtlanmadı
   const incomplete = rows.filter((r) => r.missing.some((m) => LOAD_MISS.includes(m))).map((r) => String(r.no));
+  if ((nl?.unk.length || incomplete.length) && !(+pn.mainIn > 0) && feedAmp.okIz) feedAmp.okIz = null; // ana şalter alt sınır akımla önerildi: In ≤ Iz′ kanıtlanmadı
   const res = { rows, incomplete, ...(noU ? { noU } : {}), ks, phases, phS, phQ, Sk: S, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, IbMax: big, warnMain: !!main && main < Ineed - 1e-9, warnMainBy: main && main >= Iload - 1e-9 && main < Iown - 1e-9 ? 'circuit' : main && main >= Iown - 1e-9 && main < Ineed - 1e-9 ? 'mode' : null, warnMainCb: main && bigCb && main < bigCb.In ? bigCb : null };
   if (dm) res.demand = dm;
   if (nl) res.netLoad = { ...nl, over: nl.I > Iown + 1e-9 };
@@ -444,6 +444,8 @@ export function computeProject(list, src = null) {
       eff.Ik3 = ikNet = +(netMax / 1000).toFixed(3); res = computePanel(eff, virtual);
     }
     const miss = nk?.srcMiss?.length ? nk.srcMiss : null; // akımı hesaplanamayan ek kaynak: girilen ya da hesaplanan Ik3 onu kapsamaz, yalnız alt sınırdır
+    const ikLow = nk?.unk && ikNet ? (ik3Auto ? sc.Ik3 / 1000 : +pn.Ik3) : +eff.Ik3; // verisi eksik kaynakla bulunan ağ akımı üst sınırdır, alt sınır sayılmaz
+    if (miss && ikLow > 0) { eff.IkMin = +(ikLow * 1000).toFixed(0); res = computePanel(eff, virtual); } // seçicilik de alt sınır akımla "tam" yazılmaz
     if ((miss || (nk?.unk && (ik3Auto || (bound && nk.conv == null)))) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) {
       const own = nk.unk && ik3Auto ? +(sc.Ik3 / 1000).toFixed(3) : null; // eksik veriyle bulunan üst sınır (ör. 245 kA) kesin sonucu örtmesin: proje kaynağı tek başına Icn'i aşıyorsa uygunsuzdur
       if (own && icnStatus(pn, { ...res, Ik3: own }).ok === false) { eff.Ik3 = own; ikNet = null; } else { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; }
@@ -458,7 +460,7 @@ export function computeProject(list, src = null) {
     if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > (1 + 1e-6) * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
     if (ikUnk) res.IkUnk = true;
     if (ik3Auto && !ikNet && !ikLenOk(pn)) res.ik3Upper = true;
-    if (miss) { res.srcMiss = miss; if (ikUnk && +pn.Ik3 > 0) res.ik3Typed = +pn.Ik3; }
+    if (miss) { res.srcMiss = miss; res.IkMin = eff.IkMin ?? null; if (ikUnk && +pn.Ik3 > 0) res.ik3Typed = +pn.Ik3; }
     if (nk?.unk) res.netSrcUnk = true; // panoya Ik3 girmek yetmez: ağ zarfı proje kaynağının verisini ister (icnWhy)
     if (alt.length) { res.altSrc = alt.map((s) => s.name); res.altMiss = alt; for (const r of res.rows) if (r.loopMiss === 'SRC') r.altMiss = alt; }
     if (ze.metal && ze.derived && srcLoop) { const a = [...(posOf(src?.SkQ) == null ? ['SkQ'] : []), ...(posOf(src?.Pk) == null ? ['Pk'] : [])]; if (a.length) res.srcAssume = a; } // girilmemiş kaynak verisi: Ze olduğundan küçük çıkabilir
@@ -511,7 +513,7 @@ export function computeProject(list, src = null) {
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
     const up = rowSelDevice(feederRow(v, p), 'C');
-    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : { ...p, Ik3Net: rc.ik3Net }, rc.ZeIk), panelIkLow(p, rc.ZeIk), +p.U || null);
+    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), rc.IkMin ? null : panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : { ...p, Ik3Net: rc.ik3Net }, rc.ZeIk), panelIkLow(p, rc.ZeIk), rc.IkMin, +p.U || null);
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;
@@ -583,9 +585,10 @@ export function panelIk(pn, Ze) {
   return +pn.Ik3 > 0 ? Math.max(+pn.Ik3 * 1000, +pn.Ik3Net > +pn.Ik3 * (1 + 1e-6) ? pn.Ik3Net * 1000 : 0, panelIkLow(pn, Ze) ?? 0) : null;
 }
 /** Panonun Ik'siyle seçicilik; Ik3 bilinmiyorsa "tam" denmez, alt sınır Is'yi aşıyorsa kısmi olduğu kesindir */
-function selAt(up, dn, Ik, low, Un) {
+function selAt(up, dn, Ik, ze, min, Un) {
+  const low = Math.max(ze ?? 0, min ?? 0);
   const s = selectivity(up, dn, Ik, { Un });
-  return Ik == null && low > s.Is && s.level === 'kısmi?' && s.reason !== 'Ik' ? { ...s, level: 'kısmi', Ik: low, ikLow: true } : s;
+  return Ik == null && low > s.Is && s.level === 'kısmi?' && s.reason !== 'Ik' ? { ...s, level: 'kısmi', Ik: low, ikLow: min >= low ? 'min' : 'Ze' } : s;
 }
 /** Her devre için ana şaltere göre seçicilik */
 function applySelectivity(pn, res) {
@@ -593,10 +596,10 @@ function applySelectivity(pn, res) {
   res.IkLow = panelIkLow(pn, Ze);
   if (!res.main) return;
   const up = mainSelDevice(pn, res.main);
-  const Ik = panelIk(pn, Ze);
+  const Ik = pn.IkMin ? null : panelIk(pn, Ze); // IkMin: akımı hesaplanmayan kaynak ya da işletme modu var, bilinen Ik3 yalnız alt sınır
   res.Ik = Ik;
   for (const r of res.rows) if (r.InUsed) {
-    const dn = rowSelDevice(r), s = selAt(up, dn, Ik, res.IkLow, +pn.U || null);
+    const dn = rowSelDevice(r), s = selAt(up, dn, Ik, res.IkLow, pn.IkMin, +pn.U || null);
     r.sel = up.parametric || dn.parametric ? { ...s, devs: [up, dn] } : s; // kendi kaydı kullanılan cihaz metinde adıyla yazılır
   }
 }
@@ -687,6 +690,9 @@ export function balancePhases(pn, base = {}) {
 /** Korumanın seçildiği akım: tali panoda en yüklü faz (cetvel, CSV, rapor ortak) */
 export const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
 /** Besleme %e / Σ%e yalnız hesaplanabildiyse; eksik boyda 0 yazılmaz ('—') */
+/** Yükü eksik panoda akımlar yalnız alt sınır, ortalama cos φ bilinmez (pencere, cetvel, rapor, CSV) */
+export const lowI = (res, s) => (res?.incomplete?.length && s !== '—' ? `≥ ${s}` : s);
+export const cosAvg = (res, f) => (res?.incomplete?.length ? '?' : f(res.cos, 3));
 export const known = (res, v) => (res?.cumUnk ? null : v);
 const f = (v, d = 2) => (given(v) ? localeNum(+v, numLocale(getOutLang()), d) : '—');
 
@@ -789,8 +795,8 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, ty, LT); if (k < cols.length) cx += cols[k][1] * h; }
   // özet
   const sum = [
-    tOut('Kurulu güç: {pk} kW   {demand}   Talep gücü: {pt} kW   cos φ (ort.): {cos}', { pk: f(res.Pk), demand: res.demand ? tOut('Talep katsayısı ({profile}): {k}', { profile: res.demand.profileName, k: f(res.demand.k, 3) }) : tOut('Eşzamanlılık: {ks}', { ks: f(res.ks) }), pt: f(res.Pt), cos: f(res.cos) }),
-    tOut('Talep akımı: {it} A (dengeli)   En yüklü faz: {imax} A   Ana şalter: 3x{main} A', { it: f(res.It, 1), imax: f(res.Imax, 1), main: res.main ?? '?' }),
+    tOut('Kurulu güç: {pk} kW   {demand}   Talep gücü: {pt} kW   cos φ (ort.): {cos}', { pk: f(res.Pk), demand: res.demand ? tOut('Talep katsayısı ({profile}): {k}', { profile: res.demand.profileName, k: f(res.demand.k, 3) }) : tOut('Eşzamanlılık: {ks}', { ks: f(res.ks) }), pt: f(res.Pt), cos: res.incomplete.length ? '?' : f(res.cos) }),
+    tOut('Talep akımı: {it} A (dengeli)   En yüklü faz: {imax} A   Ana şalter: 3x{main} A', { it: lowI(res, f(res.It, 1)), imax: lowI(res, f(res.Imax, 1)), main: res.main ?? '?' }),
     tOut('Faz yükleri (kurulu): L1={l1} kW  L2={l2} kW  L3={l3} kW   Dengesizlik: %{u}', { l1: f(res.phases.L1), l2: f(res.phases.L2), l3: f(res.phases.L3), u: f(res.unbalance, 1) }),
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
@@ -813,7 +819,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   rows.push([panelStatusLine(pn, res, drift)]);
   for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
-  rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), f(res.It, 1)], [tOut('Ana şalter (A)'), res.main ?? ''],
+  rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), lowI(res, f(res.It, 1))], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
     [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: f(pn.groundTemp ?? 20) }) : f(pn.ambient ?? 30)} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${res.ik3Auto && res.Ik3 > 0 ? `${f(res.Ik3, 3)} (IEC 60909)${ik3ModeText(res, tOut)}` : pn.Ik3 ? f(pn.Ik3, 3) : '-'} / ${pn.Icn ? f(icnStatus(pn, res).icn ?? pn.Icn, 3) + icnDevText(pn, res, tOut) : '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
     [tOut('Iz kaynağı'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1–D2), B.52.10 / B.52.12 (E, F), Cu; kθ B.52.14 (hava) / B.52.15 (toprak), kg B.52.17')]);

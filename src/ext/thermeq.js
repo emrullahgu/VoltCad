@@ -22,7 +22,7 @@ import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors, reportFinding } from '../rules/calcfind.js';
 import { isLightTheme } from '../ui/theme.js';
 const tLabels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tUi(v)]));
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 
 const KEY = 'thermeq';
@@ -136,10 +136,10 @@ function cableResultView(h, s) {
     tr(t('Ekran sıcaklığı θs'), `${fmt(r.thetaS, 1)} °C`), tr(t('Dış yüzey θe'), `${fmt(r.thetaE, 1)} °C`),
     nm ? tr(`Neher-McGrath (LF = ${fmt(nm.LF, 2)}, F = ${fmt(nm.F, 2)})`, `${fmt(nm.I, 0)} A (${nm.diffPct >= 0 ? '+' : ''}${fmt(nm.diffPct, 1)} %)`) : null,
     IL ? tr(t('Yük {IL} A\'de iletken sıcaklığı', { IL: fmt(IL, 0) }), h('span', { class: L.ok === false ? 'bad' : L.ok ? 'ok' : '' }, thL == null ? '> 400 °C' : t('{thL} °C (%{IL} yük)', { thL: fmt(thL, 1), IL: fmt(IL / r.I * 100, 0) }))) : null));
-  const line = lineChecks(s, r).map((q) => h('div', { class: q.ok ? 'ok' : q.ok === false || q.invalid ? 'bad' : '', style: `font-size:11px${q.ok == null && !q.invalid ? ';color:var(--unchecked)' : ''}`, 'data-line': q.key }, q.text));
+  const line = lineChecks(s, r).map((q) => h('div', { class: q.ok ? 'ok' : q.ok === false || q.invalid ? 'bad' : '', style: `font-size:11px${q.ok == null && !q.invalid ? ';color:var(--unchecked)' : ''}`, 'data-line': q.key }, q.ok == null || q.invalid ? q.text : `${q.text} — ${q.ok ? t('UYGUN') : t('UYGUN DEĞİL')}`));
   const kabul = r.assumptions.length ? h('div', { class: 'note', 'data-og': 'kabul' }, t('Kabuller: {v}', { v: r.assumptions.join('; ') })) : null;
   const lf = r.install === 'air' ? [] : alanDenetimi(lfAlan(s.nm?.LF));
-  return h('div', {}, tt, ...lf.map((e) => h('div', { class: 'bad' }, e)), L.invalid ? h('div', { class: 'bad' }, L.text) : null, ...line, kabul, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
+  return h('div', {}, tt, ...lf.map((e) => h('div', { class: 'bad' }, e)), L.invalid ? h('div', { class: 'bad' }, L.text) : L.ok != null ? h('div', { class: L.ok ? 'ok' : 'bad', 'data-og': 'yuk' }, `${L.line} — ${L.ok ? t('UYGUN') : t('UYGUN DEĞİL')}`) : L.text ? h('div', { style: 'color:var(--unchecked)', 'data-og': 'yuk' }, L.text) : null, ...line, kabul, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
 }
 
 function cableEditor(h, st, rebuild) {
@@ -339,10 +339,10 @@ registerReportSection((D, ctx = {}) => {
   const st = thermState();
   const f = ctx.f || fmtOut;
   D.heading(tOut('OG kablo akım taşıma kapasitesi — IEC 60287'), 2);
-  D.kv([[tOut('Bağıntı'), 'I = √{[Δθ − Wd(0,5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]}'], [tOut('Kaynak'), `${tOut(CREFS.rating)}; ${CREFS.thermal}`]], 8.5, 34);
+  D.kv([[tOut('Bağıntı'), `I = √{[Δθ − Wd(0${decimalSep(getOutLang())}5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]}`], [tOut('Kaynak'), `${tOut(CREFS.rating)}; ${tOut(CREFS.thermal)}`]], 8.5, 34);
   const rows = [], notes = [];
-  for (const s of st.studies) {
-    const r = rateCable(s.cable, s.inst);
+  for (const s0 of st.studies) {
+    const s = { ...s0, name: /^OG kablo \d+$/.test(s0.name) ? toOut(s0.name) : s0.name }, r = rateCable(s.cable, s.inst); // programın verdiği ad ("OG kablo 1") bölümde de sonuçta da belge dilinde
     if (!r.ok) {
       const msg = r.errors.map((e) => toOut(e)).join('; ');
       rows.push([s.name, '—', msg, '', '', '']);
@@ -360,7 +360,7 @@ registerReportSection((D, ctx = {}) => {
       const bad = q.ok === false;
       notes.push([`${s.name}: ${q.text}${q.ok == null ? '' : ` — ${bad ? tOut('UYGUN DEĞİL') : tOut('UYGUN')}`}`, bad ? '0.78 0.1 0.1' : q.ok ? '0.05 0.5 0.2' : '0.55 0.4 0.05']);
     }
-    for (const q of lineFindings(s, r, !untouchedStudy(st, s), tOut)) reportFinding(ctx, { code: 'OG.KABLO', severity: q.severity, message: q.message, clause: q.clause, fix: q.fix });
+    for (const q of lineFindings(s, r, !untouchedStudy(st, s0), tOut)) reportFinding(ctx, { code: 'OG.KABLO', severity: q.severity, message: q.message, clause: q.clause, fix: q.fix });
     if (r.assumptions.length) notes.push([`${s.name}: ${tOut('Kabuller: {v}', { v: r.assumptions.map((x) => toOut(x)).join('; ') })}`, '0.3 0.3 0.35']);
     for (const w of r.warnings) notes.push([`${s.name}: ${tOut('Uyarı: {v}', { v: toOut(w) })}`, '0.55 0.4 0.05']);
   }

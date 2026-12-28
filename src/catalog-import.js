@@ -208,7 +208,7 @@ export function mapRows(rows, o = {}) {
         v *= m.scale || 1;
         if (f.type === 'int') v = Math.round(v);
       } else if (f.type === 'list') {
-        v = typeof raw === 'number' ? [raw] : decs[i] === '.' ? toNumList(String(raw).replace(/,/g, '/')) : toNumList(raw);
+        v = typeof raw === 'number' ? [raw] : decs[i] === '.' ? toNumList(String(raw).replace(/,/g, '/')) : toNumList(decs[i] === ',' ? ungroup(raw) : raw);
         if (!v.length) { warnings.push({ row: rowNo, msg: t('{field}: sayı listesi değil ("{raw}")', { field: f.label, raw }) }); return; }
         if (m.scale && m.scale !== 1) v = v.map((x) => x * m.scale);
       } else if (f.type === 'tags') v = String(raw).split(/[,;]/).map((s) => s.trim()).filter(Boolean);
@@ -235,6 +235,9 @@ export function mapRows(rows, o = {}) {
   });
   return { records, errors, warnings, mapping };
 }
+
+/** Ondalığı virgül olan liste sütununda "1.600" binliktir (1600 A; 1,6 değil); "0.030" ondalık kalır */
+const ungroup = (s) => String(s).replace(/(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/g, (x) => x.replace(/\./g, ''));
 
 /** Açıklamadaki "C16", "30 mA tip A" gibi bilgiyle eksik alanları tamamlar (yalnız boş alanlar) */
 export function completeFromText(rec) {

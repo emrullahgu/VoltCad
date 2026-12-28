@@ -274,7 +274,7 @@ export function render(el) {
     return h('tr', {},
       td(h('input', { type: 'checkbox', checked: enabled, onchange: (e) => { o.enabled = e.target.checked; rerender(); } }), false),
       td(c.id, false), td(tName(c.label), false, { title: `${REG_KINDS[c.kind]} — ${tData(c.note || '')}` }),
-      td(h('input', { type: 'number', step: 'any', value: val == null ? '' : String(val), placeholder: c.value == null ? t('girilmedi') : String(c.value), style: 'width:60px', onchange: (e) => { if (alanDenetimi([[e.target.value, c.id, 0, 1e6, { bos: true }]]).length) { geriAl(e.target, val, H.toast, c.id); return; } o.value = e.target.value === '' ? null : +e.target.value; rerender(); } })),
+      td(h('input', { type: 'number', step: 'any', max: /%/.test(c.unit) ? 1000 : null, value: val == null ? '' : String(val), placeholder: c.value == null ? t('girilmedi') : String(c.value), style: 'width:60px', onchange: (e) => { if (alanDenetimi([[e.target.value, c.id, 0, 1e6, { bos: true }]]).length) { geriAl(e.target, val, H.toast, c.id); return; } o.value = e.target.value === '' ? null : +e.target.value; rerender(); } })),
       td(c.unit, false), td(('value' in o && o.value !== c.value) ? t('kullanıcı tanımlı') : (DURUM_TR[c.durum] || c.durum), false), td([tData(c.dayanak), c.madde ? t('md. {madde}', { madde: tData(c.madde) }) : ''].filter(Boolean).join(' — '), false, { style: 'font-size:10px' }));
   });
   const kids = [
