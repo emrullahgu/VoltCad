@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "La tavola unifilare \"{name}\" non è aggiornata: potenze, cavi o valori di cortocircuito riportati differiscono dal progetto",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "La modalità di esercizio della tavola unifilare \"{key}\" non esiste più",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "Maglia di terra: la nota nel disegno riporta un risultato vecchio (ora Rg = {Rg} Ω, Em = {Em} V)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "Maglia di terra: la tensione di contatto ammissibile (UTp) non è stata determinata, la verifica normativa non è stata eseguita",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "Maglia di terra: la tensione di contatto ammissibile (UTp) non è stata determinata, non è stato possibile verificare la conformità normativa",
   "Ik maks yenile ({Ik} kA)": "Aggiorna Ik max ({Ik} kA)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "Impossibile verificare il limite di reattiva: mancano le letture del contatore in {n} periodo/i.",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "Invecchiamento termico del trasformatore non verificabile: il carico del trasformatore non è noto (profilo di esempio fittizio)",

@@ -101,7 +101,7 @@ export function transformMany3Command(doc, label, ids, Ms, { copy = true } = {})
   const note = (tilt ? tn(' — {n} 2B nesne eğik düzleme yatırılamadığı için atlandı', tilt) : '')
     + (noz ? tn(' — {n} nesnenin türü yükseklik saklamıyor: yalnız XY uygulandı', noz) : '')
     + (rawSkip.size ? tn(' — {n} ACIS katısı / ağ nesnesi yalnız XY düzleminde taşınabilir, atlandı: önce CONVTOSOLID', rawSkip.size) : '')
-    + (brep ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', brep) : '');
+    + (brep ? tn(' — {n} katının kesin B-rep verisi korunamadı (ağ katısı olarak kaldı)', brep) : '');
   return { ok: changes.length > 0, ids: out, n: changes.length, tilt, noz, brep, note };
 }
 export { similarity3 };

@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Cor da alça sob o cursor (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Cor do contorno da alça (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "As alças ficam ocultas quando a seleção tem mais objetos que este valor (0: sem limite)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Alças multifuncionais (máscara de bits): 1 alternar opções com Ctrl, 2 menu ao pairar",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Alças multifuncionais (máscara de bits): 1 alternar opções com Ctrl, 2 menu ao pairar",
   "Tutamaç: esnet": "Alça: esticar",
   "Tutamaç seçeneği uygulanamadı": "Não foi possível aplicar a opção da alça",
   "Esnetme noktasını belirtin": "Especifique o ponto de esticamento",

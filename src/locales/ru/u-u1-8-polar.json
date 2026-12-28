@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "Шаг сетки равен шагу привязки",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "Этот параметр не поддерживается (сетка всегда адаптивная, основная линия через каждые 5 шагов)",
   "Geçersiz ızgara seçeneği: {s}": "Недопустимый параметр сетки: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Введите режим [ВКЛ (ON) / ОТКЛ (OFF)] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Введите режим [ВКЛ (ON) / ОТКЛ (OFF)] <{v}>:",
   "AÇ": "ВКЛ",
   "KAPAT": "ОТКЛ",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "Ожидалось ВКЛ (ON) или ОТКЛ (OFF)",

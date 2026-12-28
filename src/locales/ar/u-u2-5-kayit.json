@@ -75,7 +75,7 @@
   "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "لا تُكتب الألوان الحقيقية، ويُستخدم أقرب فهرس لون: {n} طبقة، {m} كائن",
   "Saydamlık yazılmaz: {n} katman ya da nesne": "لا تُكتب الشفافية: {n} طبقة أو كائن",
   "Nesne grupları yazılmaz: {list}": "لا تُكتب مجموعات الكائنات: {list}",
-  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "قُرئت {n} خطوط متعددة بعلامة إغلاق أو استمرارية نوع خط مختلفة: {list}",
+  "{n} polyline'ın kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "قُرئت {n} خطوط متعددة بعلامة إغلاق أو استمرارية نوع خط مختلفة: {list}",
   "Atılan uzantı sözlüğü: {n}": "قواميس الامتداد المحذوفة: {n}",
   "Yazılmayan XDATA: {n} nesne": "بيانات XDATA التي لم تُكتب، عدد الكائنات: {n}",
   "Henüz son dosya yok.": "لا توجد ملفات حديثة بعد.",

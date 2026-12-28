@@ -28,7 +28,7 @@
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "在过载区标准限值未分开",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}：能量等级 3，Icn {Icn} A 时最多 {a} A²s（EN 60898-1:2019 附录 ZA）",
   "{dev}: girilen I²t verisi kullanıldı": "{dev}：已使用输入的 I²t 数据",
-  "{dev}: sizin kapı tablonuz kullanıldı": "{dev}：已使用您的门限表",
+  "{dev}: sizin sınır noktası (gate) tablonuz kullanıldı": "{dev}：已使用您的门限表",
   "{dev}: aM sigortanın standart sınırları kullanılmaz": "{dev}：aM 熔断器不使用标准限值",
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}：没有 {In} A 的经核实标准限值（16 A 以下请选择 NH 型）",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "标准限值可证明 {I} 以内具有选择性，超过部分无法检查",

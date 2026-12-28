@@ -21,7 +21,7 @@
   "İlk gönderim": "Erste Übermittlung",
   "Yalnız bu proje: {scope}": "Nur dieses Projekt: {scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "Diese Berechtigung ist standardmäßig deaktiviert. Auch wenn Sie sie erteilen, wird vor jeder Übermittlung angezeigt, was gesendet wird, und Ihre Bestätigung angefordert. Sie können die Berechtigung jederzeit in der Registerkarte „Datenschutz“ (Befehl GIZLILIK) widerrufen.",
-  "İzin verme": "Nicht erlauben",
+  "İzin verilmesin": "Nicht erlauben",
   "İzin ver": "Erlauben",
   "Gönderim önizlemesi": "Vorschau der Übermittlung",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "Die Adresse ist dieser Computer (lokaler Server); die Daten verlassen den Computer nicht.",

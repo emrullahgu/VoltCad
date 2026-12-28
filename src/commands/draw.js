@@ -465,7 +465,7 @@ export function rectTool(ed) {
   /** Alan + bir kenar; pah/yuvarlatmada kesilen köşeler hesaba katılır (AutoCAD) */
   function byArea(A) {
     const corner = o.fillet ? (4 - Math.PI) * o.fillet ** 2 : 2 * o.ch1 * o.ch2;
-    prompt(ed, tl, t('Dikdörtgen boyutları neye göre hesaplansın'), { title, or: false, keywords: [KW.recLength, KW.width], default: 'length', inputKind: 'keyword', onKeyword: (id) => {
+    prompt(ed, tl, t('Dikdörtgen boyutları neye göre hesaplansın?'), { title, or: false, keywords: [KW.recLength, KW.width], default: 'length', inputKind: 'keyword', onKeyword: (id) => {
       if (id === 'length') pos(t('Dikdörtgenin uzunluğunu girin'), o.len, (L) => { o.len = L; o.wid = (A + corner) / L; drawNow(); });
       else pos(t('Dikdörtgenin genişliğini girin'), o.wid, (W) => { o.wid = W; o.len = (A + corner) / W; drawNow(); });
     } });
@@ -635,7 +635,7 @@ export function xlineTool(ed) {
     },
   });
   function askAng() {
-    const text = t('Sonsuz çizginin açısını girin');
+    const text = t('Yapı çizgisinin açısını girin');
     ask(text, {
       ...angOpts(ed, tl, { title, onValue: (a) => { through((p) => [p, a]); return true; } }), keywords: [KW.reference], default: 0,
       onKeyword: () => pickLine((a, b) => ask(text, { inputKind: 'angle', angle: 'rot', default: 0, onValue: (d) => { through((p) => [p, ang(a, b) + d * D2R]); return true; } })),
@@ -702,7 +702,7 @@ export function rayTool(ed) {
 export function pointTool(ed) {
   return promptTool(ed, {
     start(tl) {
-      msg(ed, t('Geçerli nokta kipleri: PDMODE={m}  PDSIZE={s}', { m: gv(ed, 'PDMODE'), s: fmt(gv(ed, 'PDSIZE')) }));
+      msg(ed, t('Geçerli nokta modları: PDMODE={m}  PDSIZE={s}', { m: gv(ed, 'PDMODE'), s: fmt(gv(ed, 'PDSIZE')) }));
       prompt(ed, tl, t('Bir nokta belirtin'), { title: t('NOKTA'), onPoint: (p) => { ed.doc.addEntities(t('Nokta'), [{ type: 'POINT', ...ed.newEntityProps(), position: XY(p) }]); ed.finishTool(); } });
     },
   });

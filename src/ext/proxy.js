@@ -39,7 +39,7 @@ registerLoadHook((db, doc) => {
     try {
       const H = getHost();
       if (!H?.app?.message || getSysvar('PROXYNOTICE', 1) !== 1) return;
-      if (ent) H.app.message(tn('DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez', ent), true);
+      if (ent) H.app.message(tn('DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez', ent), true);
       const s = proxySummary(allEntities(doc));
       if (!s.total) return;
       const L = Object.entries(s.apps), apps = L.slice(0, 4).map(([a, n]) => `${t(a)}×${n}`).join(', ') + (L.length > 4 ? '…' : '');
@@ -62,7 +62,7 @@ registerTxHook({
 });
 
 registerExploder('ACAD_PROXY_ENTITY', (doc, e) => explodeProxy(doc, e));
-proxyNotify.fn = ({ code }) => { if (code === 'explode') getHost()?.app?.message?.(t('Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor'), true); };
+proxyNotify.fn = ({ code }) => { if (code === 'explode') getHost()?.app?.message?.(t('Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor'), true); };
 
 function showInfo() {
   const H = getHost(), doc = H.modelDoc || H.doc, say = (m) => H.app?.message?.(m);

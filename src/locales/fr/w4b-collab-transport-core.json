@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Collaboration : mise à jour trop volumineuse ({mb} Mo)",
   "Ortak çalışma: ileti yükü ikili olmalı": "Collaboration : la charge utile du message doit être binaire",
   "Ortak çalışma: parola boş olamaz": "Collaboration : le mot de passe ne peut pas être vide",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "Collaboration : le mode mot de passe nécessite un nombre d’itérations PBKDF2",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "Collaboration : le mode mot de passe nécessite un nombre d’itérations PBKDF2",
   "Ortak çalışma: tutarsız parça": "Collaboration : fragment incohérent",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "Collaboration : trame en double rejetée",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "Collaboration : impossible d’authentifier la trame (clé incorrecte ou données modifiées)",

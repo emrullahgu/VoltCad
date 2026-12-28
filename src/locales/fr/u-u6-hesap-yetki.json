@@ -48,7 +48,7 @@
   "Masaüstü": "Bureau",
   "Tarayıcı": "Navigateur",
   "Giriş yapıldı: {plan}": "Connecté : {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "Aucun serveur de comptes configuré (version communautaire).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "Aucun serveur de comptes configuré (version communautaire).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "Le stockage de session du navigateur est désactivé ; connexion impossible.",
   "Tarayıcıda giriş": "Connexion dans le navigateur",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "La page de connexion VoltCAD s’est ouverte dans votre navigateur système. Terminez-y la connexion ; cette fenêtre se ferme d’elle-même.",

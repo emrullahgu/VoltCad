@@ -267,7 +267,7 @@ export function rewriteBlockOwned2010(b, bh, { add = [], remove = new Set() } = 
   const kept = bh.entities.filter((e) => !remove.has(e.abs));
   if (kept.length + remove.size !== bh.entities.length && remove.size) {
     const miss = [...remove].filter((h) => !bh.entities.some((e) => e.abs === h));
-    if (miss.length) throw err(N_('{h} varlığı blok kaydının sahiplik listesinde yok'), { h: hex(miss[0]) });
+    if (miss.length) throw err(N_('{h} nesnesi blok kaydının sahiplik listesinde yok'), { h: hex(miss[0]) });
   }
   const n = kept.length + add.length;
   const dw = new BitWriter(p.size + 16);

@@ -2,7 +2,7 @@
   "bilinmeyen uygulama": "unbekannte Anwendung",
   "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW muss 0, 1 oder 2 sein",
   "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Anzeige von Proxy-Objekten (anderer Anwendungen): 0 nicht anzeigen, 1 gespeicherte Grafik, 2 nur Begrenzungsrahmen",
-  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+  "DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
     "one": "{n} benutzerdefiniertes Objekt (Proxy) in der DWG konnte in dieser Version nicht gelesen werden: Es wird nicht angezeigt und nicht in DXF geschrieben",
     "other": "{n} benutzerdefinierte Objekte (Proxy) in der DWG konnten in dieser Version nicht gelesen werden: Sie werden nicht angezeigt und nicht in DXF geschrieben"
   },
@@ -20,7 +20,7 @@
   "çizgi kalınlığı değiştirilemez": "Linienstärke nicht änderbar",
   "görünürlüğü değiştirilemez": "Sichtbarkeit nicht änderbar",
   "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Proxy-Objekt: aufgrund der Berechtigungsflags der erzeugenden Anwendung {list} — der Vorgang wurde auf diese Objekte nicht angewendet",
-  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "Das Proxy-Objekt kann nicht aufgelöst werden: Die erzeugende Anwendung lässt das Löschen nicht zu",
+  "Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor": "Das Proxy-Objekt kann nicht aufgelöst werden: Die erzeugende Anwendung lässt das Löschen nicht zu",
   "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "Die Zeichnung enthält keine benutzerdefinierten Objekte (Proxy) anderer Anwendungen",
   "taşı/döndür/ölçekle": "schieben/drehen/skalieren",
   "kopyala": "kopieren",

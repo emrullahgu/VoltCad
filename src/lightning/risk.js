@@ -41,7 +41,7 @@ export const CT_OPTS = [opt('lv', t('AG enerji, haberleşme ya da veri hattı'),
 /** Tablo A.4 — çevre katsayısı CE */
 export const CE_OPTS = [opt('rural', t('Kırsal'), 1), opt('suburban', t('Banliyö'), 0.5), opt('urban', t('Kentsel'), 0.1), opt('urban_tall', t('Kentsel, yüksek yapılar (> 20 m)'), 0.01)];
 /** Tablo B.1 — PTA (dokunma/adım koruma önlemi) */
-export const PTA_OPTS = [opt('none', t('Önlem yok'), 1), opt('notice', t('Uyarı levhaları'), 0.1), opt('insul', t('Açıktaki kısmın elektriksel yalıtımı'), 0.01), opt('equip', t('Etkin zemin eş potansiyellemesi'), 0.01), opt('restrict', t('Fiziksel engel / yapı iskeleti iniş iletkeni'), 0)];
+export const PTA_OPTS = [opt('none', t('Önlem yok'), 1), opt('notice', t('Uyarı levhaları'), 0.1), opt('insul', t('Açıktaki kısmın elektriksel yalıtımı'), 0.01), opt('equip', t('Etkin zemin eşpotansiyellemesi'), 0.01), opt('restrict', t('Fiziksel engel / yapı iskeleti iniş iletkeni'), 0)];
 /** Tablo B.2 — PB (YKS sınıfına göre fiziksel hasar olasılığı) */
 export const PB_OPTS = [opt('none', t('YKS yok'), 1), opt('IV', t('YKS sınıf IV'), 0.2), opt('III', t('YKS sınıf III'), 0.1), opt('II', t('YKS sınıf II'), 0.05), opt('I', t('YKS sınıf I'), 0.02),
   opt('I+', t('Sınıf I yakalama + sürekli metal iskelet iniş'), 0.01), opt('metal', t('Metal çatı + tam metal iskelet (doğal bileşen)'), 0.001)];
@@ -305,8 +305,8 @@ export function protectionSelection(inp = {}, { plain = false } = {}) {
     if (r.tolerable) {
       return { ok: true, base, required: true, cls, achieved: true, R1: r.R1, trials,
         text: base.special
-          ? tx(N_('YKS sınıf {cls} + LPL {lpl} eş potansiyel bağlama SPD\'si ve koordineli SPD ile R1 = {R1} ≤ RT = {RT}'), { cls, lpl: lvl, R1: E(r.R1), RT: E(base.RT) })
-          : tx(N_('YKS sınıf {cls} + LPL {lpl} eş potansiyel bağlama SPD\'si ile R1 = {R1} ≤ RT = {RT}'), { cls, lpl: lvl, R1: E(r.R1), RT: E(base.RT) }) };
+          ? tx(N_('YKS sınıf {cls} + LPL {lpl} eşpotansiyel bağlama SPD\'si ve koordineli SPD ile R1 = {R1} ≤ RT = {RT}'), { cls, lpl: lvl, R1: E(r.R1), RT: E(base.RT) })
+          : tx(N_('YKS sınıf {cls} + LPL {lpl} eşpotansiyel bağlama SPD\'si ile R1 = {R1} ≤ RT = {RT}'), { cls, lpl: lvl, R1: E(r.R1), RT: E(base.RT) }) };
     }
   }
   const last = trials[trials.length - 1];

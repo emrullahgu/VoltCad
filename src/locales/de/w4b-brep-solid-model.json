@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "one": " — Warnung: Die exakten B-rep-Daten von {n} Volumenkörper wurden verworfen (Netz-Boolesche Operation); das Ergebnis ist ein Netzvolumenkörper. Für exakte Operationen das B-rep-Modul: Befehl OCCT.",
     "other": " — Warnung: Die exakten B-rep-Daten von {n} Volumenkörpern wurden verworfen (Netz-Boolesche Operation); das Ergebnis ist ein Netzvolumenkörper. Für exakte Operationen das B-rep-Modul: Befehl OCCT."
   },

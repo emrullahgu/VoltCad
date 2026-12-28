@@ -43,7 +43,7 @@ E_sahne(p) = Σ_g k_g · E_g(p),  E_g: grubun %100 düzeydeki sonucu.
 
 <!-- geliştirici -->Her grubun sonucu (`Float32Array`, ızgara noktası başına) bir kez hesaplanır; sahne değiştirmek yalnız ağırlıklı toplamdır (anında). Test: karartılmış sahne, akı çarpanlı doğrudan hesapla nokta nokta karşılaştırılır (`tests/scenes.test.js`, `tests/scenes-ext.test.js`).<!-- /geliştirici --> SAHNE yalnız doğrudan bileşeni hesaplar. Dolaylı bileşen `RADYOZITE` ile bulunur; o da kaynak terimine göre doğrusaldır ve kontrol grupları ayrı çözülebilir (bkz. [radiosity](radiosity.md)). **UGR doğrusal değildir**, sahne başına ayrıca hesaplanmalıdır (bu birimde UGR yok).
 
-İstatistikler: Eort = ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort, g2 = Emin / Emax (TS EN 12464-1 tanımları; FOTOMETRİ ile aynı).
+İstatistikler: Eort = ızgara noktalarının aritmetik ortalaması, Uo = Emin / Eort, g2 = Emin / Emax (TS EN 12464-1 tanımları; FOTOMETRİ ile aynı).
 
 **DALI ark düzeyi** (gösterim için): IEC 62386-102 logaritmik karartma eğrisi
 

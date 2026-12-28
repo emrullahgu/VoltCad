@@ -17,7 +17,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "plusieurs tableaux portent le même nom : renommez-les d'abord",
   "Panolar ({n})": "Tableaux électriques ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "Valeurs : ce projet → autre copie. Un tableau coché est repris avec ses circuits, ses réglages et ses données de réseau ; les autres ne sont pas touchés. L'historique des situations de travaux et les réglages généraux du projet ne sont pas repris.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "Valeurs : ce projet → autre copie. Un tableau coché est repris avec ses circuits, ses réglages et ses données de réseau ; les autres ne sont pas touchés. L'historique des situations de travaux et les réglages généraux du projet ne sont pas repris.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "Les données de source (réseau / transformateur) diffèrent entre les deux copies et ne sont pas reprises : les résultats de court-circuit et de chute de tension peuvent différer de ceux de l'autre copie.",
   "İşaretli panoları al": "Reprendre les tableaux cochés",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "Mettre les tableaux cochés dans l'état de l'autre copie (une seule étape d'annulation)",

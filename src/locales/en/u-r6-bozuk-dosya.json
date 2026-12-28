@@ -15,7 +15,7 @@
     "one": "The project file is cut off or damaged: {n} object was recovered from the beginning; the rest of the file could not be read.",
     "other": "The project file is cut off or damaged: {n} objects were recovered from the beginning; the rest of the file could not be read."
   },
-  "Proje dosyasının içeriği bozulmuş (sağlama tutmuyor: {names}); çizimde yanlış veri olabilir.": "The contents of the project file are corrupted (checksum mismatch: {names}); the drawing may contain wrong data.",
+  "Proje dosyasının içeriği bozulmuş (sağlama toplamı tutmuyor: {names}); çizimde yanlış veri olabilir.": "The contents of the project file are corrupted (checksum mismatch: {names}); the drawing may contain wrong data.",
   "Dosyanın sonu eksik (yarım kopyalanmış ya da indirilmiş olabilir): yalnız okunabilen kısım açıldı.": "The end of the file is missing (it may have been copied or downloaded only partly): only the readable part was opened.",
   "Dosya bozuk: {n} kayıt okunamadı ve atlandı (nesne, katman ya da başka bir tanım olabilir).": {
     "one": "Damaged file: {n} record could not be read and was skipped (it may be an object, a layer or another definition).",
@@ -57,7 +57,7 @@
   "{name} hasarlı okundu; elinizdeki tek kopya olabileceği için üzerine yazılmaz. Farklı bir ad seçin.": "{name} was read as damaged; it may be your only copy, so it is not overwritten. Choose a different name.",
   "Okuma uzun sürüyor. Dosya çok büyük ya da bozuk olabilir; beklemeyi sürdürebilir ya da vazgeçebilirsiniz.": "Reading is taking a long time. The file may be very large or damaged; you can keep waiting or cancel.",
   "Hasarlı dosyayı kurtar…": "Recover damaged file…",
-  "{what}: \"{name}\" bozuk (sağlama tutmuyor)": "{what}: \"{name}\" is corrupted (checksum mismatch)",
+  "{what}: \"{name}\" bozuk (sağlama toplamı tutmuyor)": "{what}: \"{name}\" is corrupted (checksum mismatch)",
   "Diskte yer kalmadı ya da kotanız doldu. Dosyanın önceki hali duruyor; yer açıp yeniden kaydedin ya da başka bir sürücü seçin.": "The disk is full or your quota is used up. The previous version of the file is intact; free some space and save again, or choose another drive.",
   "Sürücü salt okunur; başka bir klasöre kaydedin.": "The drive is read-only; save to another folder.",
   "Dosyaya yazılamadı: salt okunur, başka bir programda açık ya da yazma izniniz yok. Dosyanın önceki hali duruyor.": "Could not write to the file: it is read-only, open in another program, or you do not have write permission. The previous version of the file is intact.",

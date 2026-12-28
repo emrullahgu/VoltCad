@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "La rejilla sigue el intervalo de resolución",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "Esta opción no es compatible (la rejilla es siempre adaptativa, con una línea principal cada 5 intervalos)",
   "Geçersiz ızgara seçeneği: {s}": "Opción de rejilla no válida: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Indique el modo [Activar (ON) / Desactivar (OFF)] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Indique el modo [Activar (ON) / Desactivar (OFF)] <{v}>:",
   "AÇ": "ON",
   "KAPAT": "OFF",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "Se esperaba ON u OFF",

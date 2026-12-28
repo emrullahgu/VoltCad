@@ -239,10 +239,10 @@ export function scanDocAcis(doc, opts = {}) {
 /** Rapor özeti (tek satır, Türkçe) */
 export function summaryText(total) {
   if (!total.entities) return t('Çizimde ACIS katısı ya da POLYFACE/ağ yok.');
-  const parts = [tn('{n} ACIS varlığı', total.acis), tn('{n} POLYFACE/ağ', total.polyfaces), t('{drawn}/{faces} yüz çizildi', { drawn: total.drawn, faces: total.faces })];
+  const parts = [tn('{n} ACIS nesnesi', total.acis), tn('{n} POLYFACE/ağ', total.polyfaces), t('{drawn}/{faces} yüz çizildi', { drawn: total.drawn, faces: total.faces })];
   if (total.unsupported) parts.push(tn('{n} desteklenmeyen yüz ({kinds})', total.unsupported, { kinds: kindsText(total.kinds, t) }));
   if (total.failed) parts.push(tn('{n} yüz üçgenlenemedi', total.failed));
   if (total.approxEdges) parts.push(tn('{n} yaklaşık kenar', total.approxEdges));
-  if (total.unread) parts.push(tn('{n} varlık okunamadı', total.unread));
+  if (total.unread) parts.push(tn('{n} nesne okunamadı', total.unread));
   return parts.join(' · ');
 }

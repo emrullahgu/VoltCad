@@ -25,7 +25,7 @@
   "İlk gönderim": "أول عملية إرسال",
   "Yalnız bu proje: {scope}": "هذا المشروع فقط: {scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "هذا الإذن معطّل افتراضيًا. حتى إن سمحت به، يُعرض ما سيُرسَل قبل كل عملية إرسال ويُطلب تأكيدك. يمكنك سحب الإذن في أي وقت من علامة التبويب «الخصوصية» (الأمر GIZLILIK).",
-  "İzin verme": "عدم السماح",
+  "İzin verilmesin": "عدم السماح",
   "İzin ver": "السماح",
   "Gönderim önizlemesi": "معاينة الإرسال",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "العنوان هو هذا الحاسوب (خادم محلي)؛ لا تغادر البيانات الجهاز.",

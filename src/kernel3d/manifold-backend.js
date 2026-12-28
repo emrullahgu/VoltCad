@@ -39,7 +39,7 @@ export async function loadManifold() {
     const factory = typeof mod === 'function' ? mod : mod.default || mod.Module || mod;
     const w = typeof factory === 'function' ? await factory() : factory;
     w?.setup?.();
-    if (!w?.Manifold || !w?.Mesh) throw new Error(N_('manifold-3d API bulunamadı'));
+    if (!w?.Manifold || !w?.Mesh) throw new Error(N_('Katı modelleme bileşeni (manifold-3d) yüklenemedi'));
     wasm = w;
   } catch (err) { wasm = null; loadErr = String(err?.message || err); }
   return wasm;

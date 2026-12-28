@@ -2,7 +2,7 @@
   "bilinmeyen uygulama": "неизвестное приложение",
   "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW: допустимы значения 0, 1 или 2",
   "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Отображение прокси-объектов (других приложений): 0 — не показывать, 1 — сохранённая графика, 2 — только габаритная рамка",
-  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+  "DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
     "one": "{n} пользовательский (proxy) примитив в DWG не удалось прочитать в этой версии: он не отображается и не попадёт в DXF при сохранении",
     "few": "{n} пользовательских (proxy) примитива в DWG не удалось прочитать в этой версии: они не отображаются и не попадут в DXF при сохранении",
     "many": "{n} пользовательских (proxy) примитивов в DWG не удалось прочитать в этой версии: они не отображаются и не попадут в DXF при сохранении",
@@ -24,7 +24,7 @@
   "çizgi kalınlığı değiştirilemez": "нельзя изменить вес линий",
   "görünürlüğü değiştirilemez": "нельзя изменить видимость",
   "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Прокси-объект: {list} из-за флагов разрешений, заданных создавшим его приложением — операция к этим объектам не применена",
-  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "Прокси-объект нельзя расчленить: создавшее его приложение не разрешает его стирать",
+  "Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor": "Прокси-объект нельзя расчленить: создавшее его приложение не разрешает его стирать",
   "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "В чертеже нет пользовательских (proxy) объектов других приложений",
   "taşı/döndür/ölçekle": "перемещение/поворот/масштаб",
   "kopyala": "копирование",

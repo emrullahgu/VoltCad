@@ -28,7 +28,7 @@ registerTool('attdefcl', (ed) => {
 
   function askModes() {
     const state = MODES.map((m) => `${t(m.tr)}=${modes[m.id] ? t('Evet') : t('Hayır')}`).join('  ');
-    ask(t('Kipler: {state} — değiştirilecek seçeneği girin', { state }), {
+    ask(t('Modlar: {state} — değiştirilecek seçeneği girin', { state }), {
       inputKind: 'keyword', keywords: MODES, defaultText: t('bitti'),
       onKeyword: (id) => { modes[id] = !modes[id]; askModes(); }, onEnter: () => { askTag(); return true; },
     });

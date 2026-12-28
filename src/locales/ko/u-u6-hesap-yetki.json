@@ -48,7 +48,7 @@
   "Masaüstü": "데스크톱",
   "Tarayıcı": "브라우저",
   "Giriş yapıldı: {plan}": "로그인됨: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "계정 서버가 구성되지 않았습니다(커뮤니티 빌드).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "계정 서버가 구성되지 않았습니다(커뮤니티 빌드).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "브라우저 세션 저장소가 비활성화되어 로그인할 수 없습니다.",
   "Tarayıcıda giriş": "브라우저에서 로그인",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "시스템 브라우저에서 VoltCAD 로그인 페이지가 열렸습니다. 거기서 로그인을 완료하십시오. 이 창은 자동으로 닫힙니다.",

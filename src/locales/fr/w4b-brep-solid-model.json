@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "one": " — Avertissement : les données B-rep exactes de {n} solide ont été perdues (booléenne maillée) ; le résultat est un solide maillé. Pour des opérations exactes, module B-rep : commande OCCT.",
     "many": " — Avertissement : les données B-rep exactes de {n} solides ont été perdues (booléenne maillée) ; le résultat est un solide maillé. Pour des opérations exactes, module B-rep : commande OCCT.",
     "other": " — Avertissement : les données B-rep exactes de {n} solides ont été perdues (booléenne maillée) ; le résultat est un solide maillé. Pour des opérations exactes, module B-rep : commande OCCT."

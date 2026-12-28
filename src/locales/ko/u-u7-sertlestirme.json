@@ -13,7 +13,7 @@
   "İndirme başlıyor…": "다운로드 시작 중…",
   "Kurulum dosyası indirme ({size})": "설치 파일 다운로드({size})",
   "Kurulum başlatıldı; VoltCAD kapanıyor.": "설치가 시작되었습니다. VoltCAD를 닫는 중입니다.",
-  "Kurulum dosyası klasöründe gösterildi.": "설치 파일을 해당 폴더에 표시했습니다.",
+  "Kurulum dosyası, bulunduğu klasörde gösterildi.": "설치 파일을 해당 폴더에 표시했습니다.",
   "Güncellemeler": "업데이트",
   "Kurulu sürüm: {version} ({platform}, {arch})": "설치된 버전: {version}({platform}, {arch})",
   "VoltCAD güncellemeleri kendiliğinden denetlemez ve indirmez. Denetim yalnız bu düğmeyle, izninizle yapılır; çiziminiz ya da kişisel veriniz gönderilmez. Bildirim ve kurulum dosyası Ed25519 imzası ve SHA-256 özetiyle doğrulanır.": "VoltCAD는 스스로 업데이트를 확인하거나 다운로드하지 않습니다. 확인은 이 버튼과 사용자의 허가로만 수행되며 도면이나 개인정보는 전송되지 않습니다. 매니페스트와 설치 파일은 Ed25519 서명과 SHA-256 체크섬으로 검증됩니다.",
@@ -40,7 +40,7 @@
   "İndirme sürüyor.": "다운로드가 진행 중입니다.",
   "Güncelleme denetimi için izin verilmedi; hiçbir şey gönderilmedi.": "업데이트 확인이 허가되지 않아 아무것도 전송하지 않았습니다.",
   "İptal edildi.": "취소되었습니다.",
-  "Güncelleme işlemi başarısız.": "업데이트 작업에 실패했습니다.",
+  "Güncelleme tamamlanamadı.": "업데이트 작업에 실패했습니다.",
   "VoltCAD güncel ({current}).": "VoltCAD가 최신 버전입니다({current}).",
   "Sunucu daha önce görülenden eski bir bildirim verdi; geri alma saldırısına karşı reddedildi.": "서버가 이전에 확인한 것보다 오래된 매니페스트를 보냈습니다. 롤백 공격일 수 있어 거부했습니다.",
   "{version} sürümüne bu sürümden doğrudan geçilemez; önce ara sürümü kurun.": "이 버전에서 {version}(으)로 바로 업데이트할 수 없습니다. 먼저 중간 버전을 설치하십시오.",
@@ -55,7 +55,7 @@
   "Güncellemeyi kur": "업데이트 설치",
   "VoltCAD {version} kurulsun mu?": "VoltCAD {version}을(를) 설치하시겠습니까?",
   "Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.": "설치 프로그램이 열리고 VoltCAD가 닫힙니다. 저장하지 않은 도면이 있으면 먼저 저장하십시오.",
-  "İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.": "다운로드한 파일이 해당 폴더에 표시됩니다. 설치는 직접 시작하십시오.",
+  "İndirilen dosya, bulunduğu klasörde gösterilecek; kurulumu siz başlatırsınız.": "다운로드한 파일이 해당 폴더에 표시됩니다. 설치는 직접 시작하십시오.",
   "{version} indirildi ve SHA-256 özeti doğrulandı.": "{version} 다운로드 완료, SHA-256 체크섬 확인됨.",
   "İndirme izni bekleniyor…": "다운로드 허가 대기 중…",
   "Kurulum onayı bekleniyor…": "설치 확인 대기 중…",
@@ -64,8 +64,8 @@
   "Çizim EKSİK gösteriliyor: blokların içindeki nesne sayısı sınırı aştığı için {n} blok tam çizilmedi ({names}).": {
     "other": "도면이 불완전하게 표시됩니다: 블록 참조 {n}개가 확장 한도를 초과했습니다({names})."
   },
-  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "불완전한 출력: 블록 참조 {n}개가 확장 한도에서 잘림",
-  "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "플롯, 이미지 및 3D 출력도 불완전하게 됩니다. 객체 데이터는 손실되지 않습니다. 도면을 저장하면 블록이 그대로 기록됩니다.",
+  "EKSİK ÇIKTI: {n} blok çok fazla nesne içerdiği için tam basılmadı": "불완전한 출력: 블록 참조 {n}개가 확장 한도에서 잘림",
+  "Yazdırma, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "플롯, 이미지 및 3D 출력도 불완전하게 됩니다. 객체 데이터는 손실되지 않습니다. 도면을 저장하면 블록이 그대로 기록됩니다.",
   "{n} nesne seçildi": {
     "other": "객체 {n}개 선택됨"
   },

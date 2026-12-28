@@ -51,7 +51,7 @@ export function buildInplace(srcBytes, ops) {
       } else if (op.op === 'delete') {
         if (s instanceof InplaceR2000) {
           const i = s.open(op.h);
-          if (!R2000_DELETABLE.has(i.type) || !ENTITY_TYPES.has(i.type)) throw new Error(interpolate(N_('{h}: bu varlık türünün silinmesi yerinde kayıtta desteklenmiyor'), { h: hexs(op.h) }));
+          if (!R2000_DELETABLE.has(i.type) || !ENTITY_TYPES.has(i.type)) throw new Error(interpolate(N_('{h}: bu nesne türünün silinmesi yerinde kayıtta desteklenmiyor'), { h: hexs(op.h) }));
         }
         s.deleteEntity(op.h);
         expect.removed.push(op.h);
@@ -88,7 +88,7 @@ export function saveInplace(srcBytes, ops, { lib } = {}) {
   if (!cont.ok) return { ok: false, stage: 'container', version: sup.version, label: sup.label, reason: N_('Yazılan DWG denetimden geçmedi; kayıt iptal edildi, özgün dosya değişmedi'), problems: cont.problems };
   let lv;
   try { lv = verifyWithLibredwg(lib, srcBytes, built.bytes, built.expect, { srcSnap: libredwgSnapshot(lib, srcBytes), compare: recordComparer(srcBytes, built.bytes) }); } catch (err) { return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: String(err?.message || err) }; }
-  if (!lv.ok) return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: N_('LibreDWG yeniden okuması beklenenle uyuşmadı; yerinde yazım iptal edildi'), problems: lv.problems };
+  if (!lv.ok) return { ok: false, stage: 'libredwg', version: sup.version, label: sup.label, reason: N_('Yazılan dosya kontrol için yeniden okununca beklenenden farklı çıktı; kayıt iptal edildi'), problems: lv.problems };
   return {
     ok: true, bytes: built.bytes, version: sup.version, label: sup.label, tested: sup.tested, added: built.added,
     report: { modified: built.expect.modified.length, added: built.expect.added.length, removed: built.expect.removed.length, preserved: cont.preserved, total: cont.total, objects: lv.objects, delta: lv.delta, unstable: lv.unstable, ms: Date.now() - t0 },

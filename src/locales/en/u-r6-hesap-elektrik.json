@@ -46,7 +46,7 @@
   "Denetim: {v}": "Check: {v}",
   "Otomatik kesme kontrol edilemedi: {list}": "Automatic disconnection could not be checked: {list}",
   "Kontrol edilemedi": "Could not be checked",
-  "Bara kanalı denetimi yapılamadı (eksik girdi)": "Busway check could not be made (missing input)",
+  "Bara kanalı kontrol edilemedi (eksik girdi)": "Busway check could not be made (missing input)",
   "Bara kanalı tipinin Icw / Ipk değerlerini, uzunluğunu ve panonun kısa devre akımını tamamlayın": "Complete the Icw / Ipk values of the busway type, its length and the short-circuit current of the panelboard",
   "Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor": "Breaking capacity could not be checked: Ik3 unknown",
   "Kesme kapasitesi kontrol edilemedi: Icn girilmedi": "Breaking capacity could not be checked: Icn not entered",

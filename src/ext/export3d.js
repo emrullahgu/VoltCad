@@ -94,7 +94,7 @@ async function exportDialog(preset = null) {
         '3mf': t('3MF: 3B baskı (PrusaSlicer, Cura, Bambu Studio). Katman → nesne, renk → temel malzeme. Z yukarı.'),
       };
       const pbr = fmtSel.value === 'glb' || fmtSel.value === 'gltf';
-      info.textContent = notes[fmtSel.value] + (pbr ? t(' Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.') : '') + (sel ? '' : t(' Seçim yok: tüm Model (kapalı/donuk katmanlar hariç) aktarılır.'));
+      info.textContent = notes[fmtSel.value] + (pbr ? t(' Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.') : '') + (sel ? '' : t(' Seçim yok: tüm Model (kapalı/dondurulmuş katmanlar hariç) aktarılır.'));
     };
     let lastUnit = o.unit;
     unitSel.addEventListener('change', () => { if (!unitSel.disabled) lastUnit = unitSel.value; });

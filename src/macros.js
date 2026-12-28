@@ -181,7 +181,7 @@ export function migrateMacro(input) {
   if (v > VMAC_VERSION) throw new Error(t('Makro sürümü {v}: bu VoltCAD en çok {max} okur (programı güncelleyin)', { v, max: VMAC_VERSION }));
   while (v < VMAC_VERSION) {
     const f = MIGRATIONS[v];
-    if (!f) throw new Error(t('Sürüm {v} için göç yok', { v }));
+    if (!f) throw new Error(t('Sürüm {v} için dönüşüm tanımlı değil', { v }));
     o = f(o);
     v = o.version;
   }

@@ -18,7 +18,7 @@
   "{provider}: beklenmeyen yanıt": "{provider}: 予期しない応答",
   "{provider}: akış hatası": "{provider}: ストリーム エラー",
   "{provider}: veri gönderme rızası yok": "{provider}: データ送信の同意がありません",
-  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "送信ゲートが設定されていないため、ネットワーク要求は行われませんでした",
+  "Ağ izni denetimi kurulu değil; ağ isteği yapılmadı": "ネットワーク許可の確認が設定されていません。ネットワーク要求は行われませんでした",
   "{provider}: API anahtarı girilmemiş": "{provider}: API キーが入力されていません",
   "{provider}: bağlantı kurulamadı": "{provider}: 接続できませんでした",
   "{provider}: yanıt JSON değil": "{provider}: 応答が JSON ではありません",

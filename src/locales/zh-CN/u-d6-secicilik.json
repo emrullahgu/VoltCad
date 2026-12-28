@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "电子脱扣器的公差为假定（制造商数据）",
   "Seçici olmayan çiftler": "无选择性的组合",
   "Kısmen seçici çiftler": "部分选择性的组合",
-  "Seçiciliği değerlendirilemeyen çiftler": "无法评估选择性的组合",
+  "Seçiciliği kontrol edilemeyen çiftler": "无法评估选择性的组合",
   "Tam seçici, ama kabuller doğrulanacak": "完全选择性，但需确认假定",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "未输入 Ii 整定值：{kabul}。请输入断路器的实际整定值；可以与假定值相同",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": "（{curve} 曲线：制造商典型上限 {m}·In，请用制造商数据确认）",

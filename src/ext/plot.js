@@ -134,7 +134,7 @@ const styleTableNames = () => {
 };
 
 // ---------------------------------------------------------------- çizdirme
-let lastSetup = null; // "<Önceki çizim>"
+let lastSetup = null; // "<Önceki yazdırma>"
 /** İstenen alan / stil kullanılamadıysa uyarı metinleri (diyalog, -PLOT, PREVIEW ve app.plotSetup.run aynı metni verir) */
 export function plotNotes(P, s) {
   const out = [];
@@ -243,7 +243,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const numIn = (v, w = 70, step = 'any') => h('input', { type: 'number', step, value: String(v), style: `width:${w}px` });
     // --- sayfa ayarı adı
     const named = namedPageSetups(doc);
-    const psSel = sel([['', t('<Yok>')], ...(lastSetup ? [['@prev', t('<Önceki çizim>')]] : []), ...named.map((x) => ['n:' + x.name, x.name])], s.name ? 'n:' + s.name : '');
+    const psSel = sel([['', t('<Yok>')], ...(lastSetup ? [['@prev', t('<Önceki yazdırma>')]] : []), ...named.map((x) => ['n:' + x.name, x.name])], s.name ? 'n:' + s.name : '');
     psSel.addEventListener('change', () => {
       const v = psSel.value;
       const src = v === '@prev' ? lastSetup : v.startsWith('n:') ? named.find((x) => x.name === v.slice(2)) : null;
@@ -292,7 +292,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const plotLw = chk(s.plotLw, t('Nesne çizgi kalınlıklarıyla yazdır'));
     const lineMm = numIn(s.lineMm, 60, '0.01');
     const psLast = chk(s.paperspaceLast, t('Kâğıt alanını en son çiz'));
-    const transp = chk(s.transparency, t('Saydamlığı çizdir'));
+    const transp = chk(s.transparency, t('Saydamlığı yazdır'));
     const pdfLay = chk(s.pdfLayers, t('PDF katmanları'));
     const hidePs = chk(s.hidePaperspace, t('Kâğıt alanı nesnelerini gizle'));
     const frame = chk(s.frame, t('Çerçeve'));
@@ -418,7 +418,7 @@ export const fmtFactor = (v) => (+v).toLocaleString(numLocale(), { maximumSignif
 let pendingWindow = null; // çekirdek 'plotwin' (setPlotWindow → hemen plotDialog)
 let loadSeq = 0;          // yükleme sayacı: seçim sürerken başka çizim açıldı mı
 let pick = null;          // başlatılmakta olan pencere seçimi: yalnız 'plotwinpick' aracı devralır
-registerDocState({ key: 'plot', save: () => lastSetup, restore: (doc, st) => { lastSetup = st || null; pendingWindow = null; pick = null; loadSeq++; } }); // Ü5.9: "<Önceki çizim>" ayarı ve pencere seçimi çizimindir
+registerDocState({ key: 'plot', save: () => lastSetup, restore: (doc, st) => { lastSetup = st || null; pendingWindow = null; pick = null; loadSeq++; } }); // Ü5.9: "<Önceki yazdırma>" ayarı ve pencere seçimi çizimindir
 /** Diyaloğu kapatıp iki köşe sorar; bitince ya da Esc ile diyalog aynı ayarlarla yeniden açılır (AutoCAD) */
 function pickWindow(H, back) {
   pick = back;

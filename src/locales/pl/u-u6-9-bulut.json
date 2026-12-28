@@ -124,7 +124,7 @@
   "Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.": "Uwaga: usunięci członkowie mogą zachować kopie pobrane przed usunięciem. Dla poufnego projektu utwórz nowy folder i przenieś projekty.",
   "Oluşturma": "Utworzono",
   "Onay sözcüğü eşleşmiyor.": "Słowo potwierdzenia nie jest zgodne.",
-  "Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.": "Sesja wygasła lub token dostępu jest nieprawidłowy. Zaloguj się ponownie.",
+  "Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.": "Sesja wygasła lub token dostępu jest nieprawidłowy. Zaloguj się ponownie.",
   "Parola": "Hasło",
   "Parola (yeniden)": "Hasło (ponownie)",
   "Parola en az 10 karakter olmalı.": "Hasło musi mieć co najmniej 10 znaków.",

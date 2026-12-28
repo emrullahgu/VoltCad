@@ -298,7 +298,7 @@ const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.a
 /** Süzgeç ağacını bir kez derler: (nesne listesi) → bool. Bozuk -4 yapısında LispError */
 export function compileFilter(filter) {
   const list = asList(filter); let k = 0;
-  const bad = () => { throw new LispError(t('ssget: hatalı süzgeç listesi')); };
+  const bad = () => { throw new LispError(t('ssget: hatalı filtre listesi')); };
   const value = (f) => (f instanceof Cons ? f.cdr : cdr(f));
   const group = (end) => {
     const parts = [];
@@ -670,7 +670,7 @@ export function installEntityFns(ip) {
     const isFilter = (x) => Array.isArray(x) && x.length && x.every((y) => y instanceof Cons || (Array.isArray(y) && typeof y[0] === 'bigint' && y[0] > -5n && (Array.isArray(y[1]) || y.length > 2 || typeof y[1] !== 'number' && typeof y[1] !== 'bigint')));
     // kip + ":S" ":E" ":L" ":N" ekleri: "+.:E:S", "_:L", "X", "WP" …
     const [mode, ...flags] = raw == null ? [''] : raw.replace(/^[+.-]+/, '').split(':');
-    for (const f of flags) if (!/^(S|E|L|N|D|P|U|V|R|A)$/.test(f)) throw new LispError(t('ssget: desteklenmeyen kip "{mode}"', { mode: a[0] }));
+    for (const f of flags) if (!/^(S|E|L|N|D|P|U|V|R|A)$/.test(f)) throw new LispError(t('ssget: desteklenmeyen mod "{mode}"', { mode: a[0] }));
     if (rest.length > (/^(F|WP|CP)$/.test(mode) ? 1 : 0) && isFilter(rest[rest.length - 1])) filter = rest.pop();
     else if (rest.length && rest[rest.length - 1] == null) rest.pop();
     const one = flags.includes('S'), noLock = flags.includes('L');
@@ -694,7 +694,7 @@ export function installEntityFns(ip) {
           const r = await pick(t('Nesne seçin: ')); if (!Array.isArray(r)) return null; ids = [r[0].id];
         } else ids = await host.getSelection(t('Nesneleri seçin (Enter: bitir): '));
         break;
-      default: throw new LispError(t('ssget: desteklenmeyen kip "{mode}"', { mode: a[0] }));
+      default: throw new LispError(t('ssget: desteklenmeyen mod "{mode}"', { mode: a[0] }));
     }
     if (!ids) return null;
     if (noLock) ids = ids.filter((id) => !D.isLocked?.(D.items.get(id)));

@@ -120,7 +120,7 @@ function emptyPanel(H, redraw) {
   const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: 'setvar' }); model.dirty = true; };
   const general = [
     ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { pickCurrent(ed, 'currentColor', v); }),
-    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); pickCurrent(ed, 'currentLayer', v); H.renderLayers?.(); }),
+    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Dondurulmuş katman geçerli yapılamaz.')); pickCurrent(ed, 'currentLayer', v); H.renderLayers?.(); }),
     ctl({ key: 'c-ltype', label: t('Çizgi tipi'), kind: 'ltype' }, String(currentVar(model, 'CELTYPE')).toUpperCase(), sv('CELTYPE')),
     ctl({ key: 'c-ltscale', label: t('Çizgi tipi ölçeği'), kind: 'num', valid: (v) => v > 0 }, +currentVar(model, 'CELTSCALE'), sv('CELTSCALE')),
     ctl({ key: 'c-lw', label: t('Çizgi kalınlığı'), kind: 'lw', opts: LW_OPTIONS }, lwFromCel(+currentVar(model, 'CELWEIGHT')), (v) => sv('CELWEIGHT')(celFromLw(v))),

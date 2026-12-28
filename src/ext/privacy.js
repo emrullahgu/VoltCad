@@ -103,7 +103,7 @@ export function askConsent(target, info) {
       ]),
       h('p', { class: 'muted' }, t('Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(false); close(); } }, t('İzin verme')),
+        h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(false); close(); } }, t('İzin verilmesin')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('İzin ver'))));
   }).then((v) => v === true);
 }

@@ -1,11 +1,11 @@
 {
-  "Açı geçersiz kılma için önce baz noktası gerekli.": "Per la sostituzione dell'angolo è necessario prima un punto base.",
-  "Açı geçersiz kılma: {a}°": "Sostituzione angolo: {a}°",
+  "Açıyı kilitlemek için önce baz noktası gerekli.": "Per la sostituzione dell'angolo è necessario prima un punto base.",
+  "Açı kilitlendi: {a}°": "Sostituzione angolo: {a}°",
   "Açı kilidi": "Blocco angolo",
   "İşaretçi girişini aç": "Attiva input puntatore",
   "Mümkünse boyut girişini aç": "Attiva input di quota quando possibile",
   "Komut istemlerini ve seçenekleri imleç yanında göster": "Mostra messaggi di richiesta e input dei comandi accanto al puntatore a croce",
-  "Kutupsal biçim": "Formato polare",
+  "Polar biçim": "Formato polare",
   "Kartezyen biçim": "Formato cartesiano",
   "Göreli koordinatlar": "Coordinate relative",
   "Mutlak koordinatlar": "Coordinate assolute",
@@ -19,6 +19,6 @@
   "Dinamik giriş (DYN): 0 kapalı, 1 işaretçi girişi, 2 boyut girişi, 3 ikisi; eksi değer geçici kapalı (F12)": "Input dinamico (DYN): 0 disattivato, 1 input puntatore, 2 input di quota, 3 entrambi; valore negativo: temporaneamente disattivato (F12)",
   "Dinamik girişte istem ve seçenekler imleç yanında (0 kapalı, 1 açık)": "Messaggi di richiesta e opzioni dell'input dinamico accanto al puntatore a croce (0 disattivato, 1 attivato)",
   "İşaretçi girişinde ikinci nokta: 0 göreli (@ varsayılır), 1 mutlak": "Input puntatore per il secondo punto: 0 relativo (@ implicito), 1 assoluto",
-  "İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 kutupsal, 1 kartezyen": "Formato input puntatore (secondo punto quando l'input di quota è disattivato): 0 polare, 1 cartesiano",
-  "Tutamaçla uzatmada gösterilen boyut alanları (bit maskesi: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)": "Campi di quota visualizzati durante lo stiramento con i grip (codice a bit: 1 quota risultante, 2 variazione di lunghezza, 4 angolo risultante, 8 variazione di angolo, 16 raggio dell'arco)"
+  "İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 polar, 1 kartezyen": "Formato input puntatore (secondo punto quando l'input di quota è disattivato): 0 polare, 1 cartesiano",
+  "Tutamaçla uzatmada gösterilen boyut alanları (değerler toplanır: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)": "Campi di quota visualizzati durante lo stiramento con i grip (codice a bit: 1 quota risultante, 2 variazione di lunghezza, 4 angolo risultante, 8 variazione di angolo, 16 raggio dell'arco)"
 }

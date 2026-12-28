@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "共同作業: 更新が大きすぎます（{mb} MB）",
   "Ortak çalışma: ileti yükü ikili olmalı": "共同作業: メッセージのペイロードはバイナリである必要があります",
   "Ortak çalışma: parola boş olamaz": "共同作業: パスワードを空にすることはできません",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "共同作業: パスワード モードでは PBKDF2 反復回数が必要です",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "共同作業: パスワード モードでは PBKDF2 反復回数が必要です",
   "Ortak çalışma: tutarsız parça": "共同作業: 不整合なチャンク",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "共同作業: 重複したフレームを拒否しました",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "共同作業: フレームを認証できませんでした（キーが間違っているか、データが改ざんされています）",

@@ -44,7 +44,7 @@
   "liste": "リスト",
   "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: プロジェクト ID を特定できなかったため、画像の許可は要求されず、画像も生成されませんでした。",
   "wcmatch kalıbı": "wcmatch パターン",
-  "ssget süzgeç kalıbı": "ssget フィルター パターン",
+  "ssget filtre kalıbı": "ssget フィルター パターン",
   "render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.": "render_view: 画像の添付はまだサポートされていません（プロバイダー接続は画像を送信できません）。画像は生成されませんでした。テキスト ツールで続行してください。",
   "Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.": "まだ使用できません: プロバイダー接続は画像の添付を送信できません。画像は生成されず、許可も要求されず、画像は一切送信されません。"
 }

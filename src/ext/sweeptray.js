@@ -364,7 +364,7 @@ function tray3dAction(ed) {
         h('table', { class: 'tbl', style: 'width:100%;margin-top:8px;font-size:12px' },
           h('thead', {}, h('tr', {}, ...['', t('Kablo'), t('Tip'), t('Çap (mm)'), t('Cetvel L (m)'), t('3B L (m)'), t('Tavada (m)'), t('Durum')].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...rows)),
-        h('p', { class: 'muted', style: 'font-size:11px' }, t('Boy = iniş + tava güzergâhı (Dijkstra) + iniş; devrede en uzak yüke kadar (yük sonda toplu kabulü). L = boy × (1 + rezerv) + ek boy; pano "güzergâh payı / düşey pay" bu boya eklenmez. Çap boşsa tahmin edilir (TAVA.CAP).')),
+        h('p', { class: 'muted', style: 'font-size:11px' }, t('Boy = iniş + tava güzergâhı (en kısa yol) + iniş; devrede en uzak yüke kadar (yük sonda toplu kabulü). L = boy × (1 + rezerv) + ek boy; pano "güzergâh payı / düşey pay" bu boya eklenmez. Çap boşsa tahmin edilir (TAVA.CAP).')),
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', type: 'button', disabled: !ok.length, onclick: () => { const r = applyTrayLengths(doc, H, A.results); say(r.msg, !r.ok); render(); } }, t('Devrelere yaz ({n})', { n: ok.filter((r) => !r.failed).length })),
           h('button', { class: 'btn', type: 'button', disabled: !ok.length, onclick: () => { const n = drawRoutes(doc, A.results); say(tn('TAVA3B: {n} güzergâh VC-KABLO3B katmanına çizildi', n)); } }, t('Güzergâhları çiz')),

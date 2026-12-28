@@ -523,7 +523,7 @@ export function writeScene(doc, study, scene, { contours = false, onRemoved = nu
   const levels = sceneArcTable(study, scene).map((x) => `${clean(x.name)} ${pctOut(Math.round(x.k * 100))}`).join(', ');
   const s = r.stats;
   const summary = [
-    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: fmtNumOut(s.U0, 2) }),
+    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, Uo {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: fmtNumOut(s.U0, 2) }),
     tOut('Gruplar: {levels}', { levels }),
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });
@@ -723,7 +723,7 @@ registerReportSection((D, ctx) => {
   try { recheckAll(doc); } catch (err) { console.warn('Sahne bayatlık denetimi', err); } // rapor güncel bayatlık durumunu yazsın
   const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Işık sahneleri ve kontrol grupları (doğrudan bileşen)'), 2);
-  D.para(tOut('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). Varsayılan kontrol grubu armatürün elektrik devresidir. Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort. "Bayat": hesaptan sonra armatür taşınmış / silinmiş / eklenmiş ya da tipler değişmiştir.'), 9);
+  D.para(tOut('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). Varsayılan kontrol grubu armatürün elektrik devresidir. Eort: ızgara noktalarının aritmetik ortalaması, Uo = Emin / Eort. "Bayat": hesaptan sonra armatür taşınmış / silinmiş / eklenmiş ya da tipler değişmiştir.'), 9);
   const rows = [];
   for (const s of studies) {
     for (const sc of s.scenes) {

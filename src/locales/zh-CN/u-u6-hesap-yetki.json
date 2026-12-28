@@ -48,7 +48,7 @@
   "Masaüstü": "桌面版",
   "Tarayıcı": "浏览器",
   "Giriş yapıldı: {plan}": "已登录：{plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "未配置帐户服务器（社区版本）。",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "未配置帐户服务器（社区版本）。",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "浏览器会话存储已禁用；无法登录。",
   "Tarayıcıda giriş": "在浏览器中登录",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "VoltCAD 登录页面已在您的系统浏览器中打开。请在那里完成登录；此窗口将自动关闭。",

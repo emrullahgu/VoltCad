@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Colaboração: atualização muito grande ({mb} MB)",
   "Ortak çalışma: ileti yükü ikili olmalı": "Colaboração: a carga útil da mensagem deve ser binária",
   "Ortak çalışma: parola boş olamaz": "Colaboração: a senha não pode ficar vazia",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "Colaboração: o modo de senha exige um número de iterações PBKDF2",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "Colaboração: o modo de senha exige um número de iterações PBKDF2",
   "Ortak çalışma: tutarsız parça": "Colaboração: fragmento inconsistente",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "Colaboração: quadro duplicado rejeitado",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "Colaboração: não foi possível autenticar o quadro (chave incorreta ou dados modificados)",

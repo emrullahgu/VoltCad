@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "電子式引外し装置の許容差は仮定値（メーカー公表値）",
   "Seçici olmayan çiftler": "選択性のない組合せ",
   "Kısmen seçici çiftler": "部分選択性の組合せ",
-  "Seçiciliği değerlendirilemeyen çiftler": "選択性を評価できない組合せ",
+  "Seçiciliği kontrol edilemeyen çiftler": "選択性を評価できない組合せ",
   "Tam seçici, ama kabuller doğrulanacak": "完全選択性、ただし仮定の確認が必要",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ii 設定が未入力です: {kabul}。遮断器の実際の設定値を入力してください。仮定値と同じでもかまいません",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": "（{curve} 特性: メーカーの代表的な上限値 {m}·In、メーカーデータで確認してください）",

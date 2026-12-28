@@ -531,7 +531,7 @@ export function openDataGrid(o = {}) {
         btn(t('İçe aktar…'), t('XLSX / TXT / CSV: değişen hücreler bekleyen düzenleme olarak yüklenir'), doImport),
         profName, btn(t('Profil kaydet'), t('Geçerli kaynak ve parametrelerle proje profili'), saveProfile)),
       h('p', { class: 'muted', style: 'margin:4px 0 0;font-size:11px' },
-        t('Klavye: oklar, Shift (genişlet), Ctrl (kenara), Enter/F2 düzenle, yazmaya başla, Del temizle, Ctrl+C/X/V (Excel ile), Ctrl+D aşağı doldur, Ctrl+Z/Y. Başlık: sırala (Shift: ikincil), kenar: genişlik. Süzgeç: metin, =tam, !içermez, >5, <=3, a*b, (boş). Formül: "=" ile başlayın (=[Ib]*1,25 ; =TOPLA(G2:G20) ; =EĞER([P]>3;"T";"M")); \'= düz metindir. "Uygula" tüm değişiklikleri tek geri alma adımıyla yazar.')),
+        t('Klavye: oklar, Shift (genişlet), Ctrl (kenara), Enter/F2 düzenle, yazmaya başla, Del temizle, Ctrl+C/X/V (Excel ile), Ctrl+D aşağı doldur, Ctrl+Z/Y. Başlık: sırala (Shift: ikincil), kenar: genişlik. Filtre: metin, =tam, !içermez, >5, <=3, a*b, (boş). Formül: "=" ile başlayın (=[Ib]*1,25 ; =TOPLA(G2:G20) ; =EĞER([P]>3;"T";"M")); \'= düz metindir. "Uygula" tüm değişiklikleri tek geri alma adımıyla yazar.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { if (model?.dirty || layer?.dirty) { model.discard(); load(); setInfo(t('Bekleyen değişiklikler ve kaydedilmemiş formüller atıldı')); } } }, t('Değişiklikleri at')),
         applyBtn,

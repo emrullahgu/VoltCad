@@ -180,7 +180,7 @@ export function headerHandlesWith(fields, b, hdrAt, hdrEnd = b.length) {
 export function parseR2000(input, { headerFields = HEADER_R2000, map: givenMap = null } = {}) {
   const b = input instanceof Uint8Array ? input : new Uint8Array(input);
   const version = dwgVersionOf(b);
-  if (!R2000_VERSIONS.includes(version)) throw new Error(N_('Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar'));
+  if (!R2000_VERSIONS.includes(version)) throw new Error(N_('Bu okuyucu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar'));
   const n = u32(b, 0x15);
   const locators = [];
   for (let i = 0; i < n; i++) { const o = 0x19 + i * 9; locators.push({ nr: b[o], at: u32(b, o + 1), size: u32(b, o + 5) }); }

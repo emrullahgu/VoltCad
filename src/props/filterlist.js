@@ -38,7 +38,7 @@ function test(n, e, c, defs) {
 /** Süzgece uyan nesne kimlikleri. scope: 'all' | 'sel' */
 export function filterIds(doc, sel, list, scope, ctx) {
   const root = parseList(list), c = ctxOf({ doc, ...ctx }), cache = new Map();
-  if (!root.kids.length) throw new Error(t('Süzgeç listesi boş.'));
+  if (!root.kids.length) throw new Error(t('Filtre listesi boş.'));
   const defs = (e) => { let m = cache.get(e.type); if (!m) cache.set(e.type, (m = new Map(defsFor(e.type, null, c).map((d) => [d.key, d])))); return m; };
   return scopeIds(doc, sel, scope).filter((id) => test(root, doc.items.get(id).e, c, defs));
 }

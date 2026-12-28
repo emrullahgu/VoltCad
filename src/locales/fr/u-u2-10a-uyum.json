@@ -23,7 +23,7 @@
   "çizgi tipi {c}": "type de ligne {c}",
   "kalınlık {c}": "épaisseur de ligne {c}",
   "saydamlık %{c}": "transparence {c} %",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Fenêtre {n} : gelés {list} ; remplacés {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Fenêtre {n} : gelés {list} ; remplacés {list2}",
   "Pencerede dondur": "Geler dans la fenêtre",
   "Pencerede çöz": "Libérer dans la fenêtre",
   "Pencere görünürlüğünü sıfırla": "Réinitialiser la visibilité de la fenêtre",
@@ -44,11 +44,11 @@
   "Saydamlık 0–90 arasında olmalı": "La transparence doit être comprise entre 0 et 90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Noms des calques (séparés par des virgules ; * ? autorisés)",
   "Bu paftada pencere yok.": "Cette présentation ne contient aucune fenêtre.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Noms des nouveaux calques gelés dans toutes les fenêtres",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Noms des nouveaux calques gelés dans toutes les fenêtres",
   "Geçersiz katman adı: {c}": "Nom de calque non valide : {c}",
   "Bu adlarda katman zaten var.": "Des calques portant ces noms existent déjà.",
-  "Pencerelerde donuk yeni katman": "Nouveau calque gelé dans les fenêtres",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "Nouveau calque gelé dans les fenêtres",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "{n} calque ajouté ; gelé dans toutes les fenêtres",
     "many": "{n} calques ajoutés ; gelés dans toutes les fenêtres",
     "other": "{n} calques ajoutés ; gelés dans toutes les fenêtres"
@@ -72,7 +72,7 @@
   "Yeni pencerelerde dondur": "Geler dans les nouvelles fenêtres",
   "Kalınlık (mm)": "Épaisseur de ligne (mm)",
   "Saydamlık %": "Transparence %",
-  "Yeni pencerede donuk": "Gelé dans les nouvelles fenêtres",
+  "Yeni pencerede dondurulmuş": "Gelé dans les nouvelles fenêtres",
   "{n} katman daha var; aramayla daraltın": {
     "one": "{n} calque de plus ; affinez la liste avec la recherche",
     "many": "{n} calques de plus ; affinez la liste avec la recherche",

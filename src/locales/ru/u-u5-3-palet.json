@@ -71,7 +71,7 @@
     "other": "{n} видового экрана"
   },
   "Çizime ekle": "Добавить в чертёж",
-  "Donuk katman geçerli yapılamaz: {name}": "Замороженный слой нельзя сделать текущим: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "Замороженный слой нельзя сделать текущим: {name}",
   "{n} tanım": {
     "one": "{n} описание",
     "few": "{n} описания",
@@ -139,7 +139,7 @@
   "Geçerli: {name}": "Текущий: {name}",
   "Kapalı: aç": "Отключён: включить",
   "Açık: kapat": "Включён: отключить",
-  "Donuk: çöz": "Заморожен: разморозить",
+  "Dondurulmuş: çöz": "Заморожен: разморозить",
   "Çözük: dondur": "Разморожен: заморозить",
   "Kilitli: kilidi aç": "Заблокирован: разблокировать",
   "Kilitsiz: kilitle": "Разблокирован: заблокировать",
@@ -173,7 +173,7 @@
   },
   "Sütunları varsayılana döndür": "Восстановить столбцы по умолчанию",
   "Katmanları buraya sürükleyerek gruba ekleyin": "Перетащите слои сюда, чтобы добавить их в группу",
-  "Süzgeç ağacı": "Дерево фильтров",
+  "Filtre ağacı": "Дерево фильтров",
   "Yeni katman (Alt+N)": "Новый слой (Alt+N)",
   "Katmanı sil (Alt+D)": "Удалить слой (Alt+D)",
   "Geçerli yap (Alt+C)": "Сделать текущим (Alt+C)",
@@ -207,11 +207,11 @@
   "Araç paletinden bir tarama öğesi seçin": "Выберите штриховку на инструментальной палитре",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "ШТРИХОВКА {pattern} — щёлкните внутри заштриховываемой области (Enter: завершить)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "На слое «{name}» есть объекты; чтобы удалить слой, используйте LAYDEL, чтобы перенести объекты — LAYMRG.",
-  "Sonsuz çizgi": "Прямая",
+  "Yapı çizgisi": "Прямая",
   "Paragraf yazı": "Многострочный текст",
   "desensiz tarama öğesi atlandı": "элемент штриховки без образца пропущен",
   "Elektrik sembolleri": "Электрические символы",
   "Semboller": "Символы",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "«{name}» нельзя переопределить: его содержит вложенный блок чертежа (циклическая ссылка)",
-  "sayfa\u0004Çizdirme": "Печать"
+  "sayfa\u0004Yazdırma": "Печать"
 }

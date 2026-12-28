@@ -253,7 +253,7 @@ function resultsView(st, coord, onApply) {
     const sug = [];
     for (const p of coord.pairs) {
       if (!p.sugg) continue;
-      if (p.sugg.miss) sug.push(h('div', { style: 'font-size:12px;color:var(--unchecked)', 'data-tms': 'yok' }, t('{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})', { up: p.up.name, down: p.down.name, reason: p.sugg.miss })));
+      if (p.sugg.miss) sug.push(h('div', { style: 'font-size:12px;color:var(--unchecked)', 'data-tms': 'yok' }, t('{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})', { up: p.up.name, down: p.down.name, reason: p.sugg.miss })));
       for (const it of p.sugg.items) {
         const name = it.param === 't' ? `${it.stage} t` : `${it.stage} ${it.param}`;
         const same = Math.abs(it.value - it.current) < 1e-9;

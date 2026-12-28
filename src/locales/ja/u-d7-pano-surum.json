@@ -15,7 +15,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "同名の分電盤が複数あります: 先に名前を変更してください",
   "Panolar ({n})": "分電盤 ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "値: このプロジェクト → 相手側。選択した分電盤は回路、設定、系統データとともに取り込まれ、選択していないものは変更されません。出来高請求の履歴とプロジェクト全体の設定は取り込みません。",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "値: このプロジェクト → 相手側。選択した分電盤は回路、設定、系統データとともに取り込まれ、選択していないものは変更されません。出来高請求の履歴とプロジェクト全体の設定は取り込みません。",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "電源（系統 / 変圧器）データが2つのコピーで異なり、取り込まれません: 短絡と電圧降下の結果が相手側と異なる場合があります。",
   "İşaretli panoları al": "選択した分電盤を取り込む",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "選択した分電盤を相手側の状態にします（元に戻す操作1回）",

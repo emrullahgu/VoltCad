@@ -172,7 +172,7 @@ export function errorText(e) {
   if (c === 'BAD_LINK') return t('Paylaşım bağlantısı tanınmadı. Bağlantıyı # işaretinden sonrasıyla birlikte eksiksiz yapıştırın.');
   if (c === 'DECRYPT' || c === 'FORMAT') return t('Şifre çözülemedi: veri bozulmuş ya da bu kasaya ait değil.');
   if (c === 'INTEGRITY') return t('İndirilen veri doğrulanamadı (bozuk aktarım). Yeniden deneyin.');
-  if (st === 401) return t('Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.');
+  if (st === 401) return t('Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.');
   if (st === 402) return t('Buluta kaydetmek için abonelik ya da deneme gerekli. Projelerinizi okumaya ve indirmeye devam edebilirsiniz.');
   if (st === 403) return t('Bu işlem için yetkiniz yok.');
   if (st === 404 || c === 'SHARE_UNAVAILABLE') return t('Bulunamadı: silinmiş, süresi dolmuş ya da erişiminiz kaldırılmış olabilir.');

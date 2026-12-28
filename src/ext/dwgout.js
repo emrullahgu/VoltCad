@@ -18,12 +18,12 @@ import { t, N_ } from '../i18n.js';
 const trMsg = (s) => trDwgMsg(s, t);
 
 const KEY = 'dwgout';
-const DWG_NOTICE_BODY = t('DWG kaydı deneme aşamasındadır ve yalnız AutoCAD 2000 (R2000) biçiminde yazılır. Gerçek renkler en yakın AutoCAD rengine döner; gradyan taramalar, malzemeler, çoklu kılavuz (MLEADER) stilleri, adlandırılmış görünümler ve UCS\'ler korunmaz; bazı ölçüler patlatılmış bloğa dönüşebilir. Yazılan dosya yeniden okunup karşılaştırılır, ancak AutoCAD\'de açıldığı doğrulanmamıştır. Önemli çizimleri ayrıca DXF 2004 olarak saklayın.');
+const DWG_NOTICE_BODY = t('DWG kaydı deneme aşamasındadır ve yalnız AutoCAD 2000 (R2000) biçiminde yazılır. Gerçek renkler en yakın AutoCAD rengine döner; gradyan taramalar, malzemeler, çoklu kılavuz (MLEADER) stilleri, adlandırılmış görünümler ve UCS\'ler korunmaz; bazı ölçüler parçalanmış bloğa dönüşebilir. Yazılan dosya yeniden okunup karşılaştırılır, ancak AutoCAD\'de açıldığı doğrulanmamıştır. Önemli çizimleri ayrıca DXF 2004 olarak saklayın.');
 export const DWG_NOTICE = t('DENEYSEL: {text}', { text: DWG_NOTICE_BODY });
 
 registerSysvar('DWGYAZICI', {
   type: 'int', init: 0, values: [0, 1, 2], scope: 'registry',
-  desc: t('Deneysel DWG yazıcısı: 0 otomatik (çatal LibreDWG WASM varsa o, yoksa yerleşik JS R2000), 1 yalnız yerleşik JS, 2 yalnız çatal WASM'),
+  desc: t('Deneysel DWG kayıt modülü: 0 otomatik (LibreDWG bileşeni varsa o, yoksa yerleşik R2000 modülü), 1 yalnız yerleşik modül, 2 yalnız LibreDWG bileşeni'),
 });
 
 let worker = null; let seq = 0; const pending = new Map();
@@ -53,7 +53,7 @@ function reportView(h, res) {
   const list = (title, items, color) => (items.length ? h('div', { style: `margin-top:6px;color:${color}` }, h('b', {}, title), h('ul', { style: 'margin:2px 0 0 18px;padding:0' }, ...items.map((x) => h('li', {}, trMsg(x))))) : null);
   return h('div', {},
     h('p', {}, h('b', { style: `color:${c.ok ? 'var(--ok)' : 'var(--danger)'}` }, c.ok ? t('Öz denetim geçti') : (c.fatal ? t('Öz denetim başarısız — dosya yeniden okunamadı') : t('Öz denetim farklar buldu'))),
-      t(' — {version}, {kb} KB, yazıcı: {writer}, {ms} ms', { version: res.version, kb: (res.bytes?.length / 1024 || 0).toFixed(1), writer: res.writer === 'libredwg-wasm' ? t('{writerVersion} WASM (çatal)', { writerVersion: res.writerVersion || 'LibreDWG' }) : t('yerleşik JS R2000'), ms: res.ms })),
+      t(' — {version}, {kb} KB, kayıt modülü: {writer}, {ms} ms', { version: res.version, kb: (res.bytes?.length / 1024 || 0).toFixed(1), writer: res.writer === 'libredwg-wasm' ? t('{writerVersion} WASM (çatal)', { writerVersion: res.writerVersion || 'LibreDWG' }) : t('yerleşik JS R2000'), ms: res.ms })),
     h('p', { class: 'muted' }, t('Katman {layers}/{layersExp} · Blok {blocks}/{blocksExp} · Korunan nesne kimliği (handle) {kept}/{handlesExp}', { layers: c.layers.actual, layersExp: c.layers.expected, blocks: c.blocks.actual, blocksExp: c.blocks.expected, kept: c.handles.kept, handlesExp: c.handles.expected })),
     h('div', { style: 'max-height:40vh;overflow:auto' }, tbl),
     list(t('Hatalar'), c.errors, 'var(--danger)'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], 'var(--warn)'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));

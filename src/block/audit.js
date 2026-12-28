@@ -19,7 +19,7 @@ import { t, N_ } from '../i18n.js';
 const U = (s) => String(s ?? '').trim().toUpperCase();
 export const ISSUE_LABELS = {
   cycle: N_('Döngüsel blok referansı'),
-  badBase: N_('Geçersiz blok taban noktası'),
+  badBase: N_('Geçersiz blok baz noktası'),
   missingAttrib: N_('Eklemede eksik öznitelik'),
   orphanAttrib: N_('Tanımı olmayan öznitelik'),
   dupTag: N_('Yinelenen öznitelik etiketi'),
@@ -59,7 +59,7 @@ export function blockAudit(doc) {
   for (const [name, b] of doc.blocks) {
     if (/^\*/.test(name)) continue;
     const bp = b?.basePoint;
-    if (bp && (!Number.isFinite(+bp.x || 0) || !Number.isFinite(+bp.y || 0) || [bp.x, bp.y].some((v) => v != null && !Number.isFinite(v)))) issues.push({ code: 'badBase', block: name, desc: t('"{name}" taban noktası sonlu değil', { name }), fixable: true });
+    if (bp && (!Number.isFinite(+bp.x || 0) || !Number.isFinite(+bp.y || 0) || [bp.x, bp.y].some((v) => v != null && !Number.isFinite(v)))) issues.push({ code: 'badBase', block: name, desc: t('"{name}" bloğunun baz noktası geçersiz', { name }), fixable: true });
     if (!blockNameOk(name)) issues.push({ code: 'badName', block: name, desc: t('"{name}" geçersiz karakter içeriyor', { name }), fixable: false });
     const seen = new Set();
     for (const a of attdefList(b)) {

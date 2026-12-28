@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "one": " — Warning: the exact B-rep data of {n} solid was dropped (mesh boolean); the result is a mesh solid. For exact operations use the B-rep module: OCCT command.",
     "other": " — Warning: the exact B-rep data of {n} solids was dropped (mesh boolean); the result is a mesh solid. For exact operations use the B-rep module: OCCT command."
   },

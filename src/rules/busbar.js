@@ -19,7 +19,7 @@ export const BUSBAR_CODES = {
   'BARA.KANAL.ICW': { severity: 'error', title: t('Bara kanalı ısıl kısa devre dayanımı (Icw) yetersiz'), clause: WREFS.icw, fix: t('Daha yüksek Icw değerli tip seçin ya da akım sınırlayıcı koruma kullanın') },
   'BARA.KANAL.IPK': { severity: 'error', title: t('Bara kanalı dinamik dayanımı (Ipk) yetersiz'), clause: WREFS.ipk, fix: t('Daha yüksek Ipk değerli tip seçin ya da akım sınırlayıcı koruma kullanın') },
   'BARA.KANAL.DU': { severity: 'warning', title: t('Bara kanalı gerilim düşümü sınırı aşıyor'), clause: WREFS.drop, fix: t('Daha düşük empedanslı tip seçin ya da besleme noktasını yükün ortasına alın') },
-  'BARA.KANAL.VERI': { severity: 'unchecked', title: t('Bara kanalı denetimi yapılamadı (eksik girdi)'), clause: WREFS.product, fix: t('Bara kanalı tipinin Icw / Ipk değerlerini, uzunluğunu ve panonun kısa devre akımını tamamlayın') },
+  'BARA.KANAL.VERI': { severity: 'unchecked', title: t('Bara kanalı kontrol edilemedi (eksik girdi)'), clause: WREFS.product, fix: t('Bara kanalı tipinin Icw / Ipk değerlerini, uzunluğunu ve panonun kısa devre akımını tamamlayın') },
   'BARA.KANAL.ORNEK': { severity: 'warning', title: t('Bara kanalında KURGUSAL örnek tip kullanılıyor'), clause: t('Gerçek ürün verisi kullanıcı tarafından girilir (katalog / tip tablosu)'), fix: t('BARAKANALI penceresinde gerçek tipi seçin ya da tip tablosunu içe aktarın') },
 };
 

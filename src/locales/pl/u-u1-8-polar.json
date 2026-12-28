@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "Siatka jest zgodna z odstępem skoku",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "Ta opcja nie jest obsługiwana (siatka jest zawsze adaptacyjna, linia główna co 5 odstępów)",
   "Geçersiz ızgara seçeneği: {s}": "Nieprawidłowa opcja siatki: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Wprowadź tryb [WŁ (ON) / WYŁ (OFF)] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Wprowadź tryb [WŁ (ON) / WYŁ (OFF)] <{v}>:",
   "AÇ": "WŁ",
   "KAPAT": "WYŁ",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "Oczekiwano WŁ (ON) lub WYŁ (OFF)",

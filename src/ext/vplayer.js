@@ -32,7 +32,7 @@ const describe = (o) => [o.color ? (o.aci ? t('renk {c}', { c: o.aci }) : t('ren
   o.lw != null ? t('kalınlık {c}', { c: o.lw < 0 ? t('Varsayılan') : (o.lw / 100).toFixed(2) }) : '', o.tr != null ? t('saydamlık %{c}', { c: o.tr }) : ''].filter(Boolean).join(', ');
 export const vpSummary = (vp, i) => {
   const fr = vp.frozenLayers || [], ov = Object.entries(vp.layerOvr || {});
-  return t('Pencere {n}: donuk {list}; geçersiz kılınan {list2}', { n: i + 1, list: fr.join(', ') || '—', list2: ov.map(([k, o]) => `${k} (${describe(o)})`).join(', ') || '—' });
+  return t('Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}', { n: i + 1, list: fr.join(', ') || '—', list2: ov.map(([k, o]) => `${k} (${describe(o)})`).join(', ') || '—' });
 };
 
 // ------------------------------------------------------------------ VPLAYER
@@ -42,7 +42,7 @@ export const VPLAYER_KEYS = {
   clear: { key: 'CLear', tr: 'teMizle', id: 'clear' }, fresh: { key: 'Newfrz', tr: 'Yeni donuk katman', id: 'fresh' }, dflt: { key: 'Vpvisdflt', tr: 'Varsayılan', id: 'dflt' },
 };
 const WHERE = { all: { key: 'All', tr: 'Tümü', id: 'all' }, pick: { key: 'Select', tr: 'seÇ', id: 'pick' }, current: { key: 'Current', tr: 'Etkin', id: 'current' } };
-const ONOFF = { frozen: { key: 'Frozen', tr: 'Donuk', id: 'frozen' }, thawed: { key: 'Thawed', tr: 'Çözük', id: 'thawed' } };
+const ONOFF = { frozen: { key: 'Frozen', tr: 'Dondurulmuş', id: 'frozen' }, thawed: { key: 'Thawed', tr: 'Çözük', id: 'thawed' } };
 const DONE = { freeze: N_('Pencerede dondur'), thaw: N_('Pencerede çöz'), reset: N_('Pencere görünürlüğünü sıfırla'), clear: N_('Pencere geçersiz kılmalarını kaldır'), props: N_('Pencere katman özelliği') };
 
 registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
@@ -86,7 +86,7 @@ registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
     } });
   };
   const list = () => { const L = layout(); if (!L?.viewports?.length) say(ed, t('Bu paftada pencere yok.')); else L.viewports.forEach((vp, i) => say(ed, vpSummary(vp, i))); };
-  const fresh = () => prompt(ed, z, t('Bütün pencerelerde donuk eklenecek yeni katmanların adları'), { title, inputKind: 'string', spaces: true, onEnter: () => { main(); return true; }, onValue: (s) => {
+  const fresh = () => prompt(ed, z, t('Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları'), { title, inputKind: 'string', spaces: true, onEnter: () => { main(); return true; }, onValue: (s) => {
     const names = [...new Set(String(s).split(',').map((x) => x.trim()).filter(Boolean))], bad = names.find((x) => /[<>/\\":;?*|=`]/.test(x) || x.length > 255);
     if (bad) { say(ed, t('Geçersiz katman adı: {c}', { c: bad }), true); return true; }
     const add = names.filter((x) => ![...doc.layers.keys()].some((k) => upName(k) === upName(x)));
@@ -95,8 +95,8 @@ registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
     const mk = () => { for (const n of add) { doc.addLayer(n, '#ffffff'); doc.layers.get(n).vpFrozenNew = true; for (const vp of vps) applyVpOp(doc, [vp], [n], 'freeze'); } refresh(ed); };
     const rm = () => { for (const n of add) { for (const vp of vps) applyVpOp(doc, [vp], [n], 'thaw'); doc.layers.delete(n); } refresh(ed); };
     mk();
-    ed.doc.commit(t('Pencerelerde donuk yeni katman'), [], { undo: rm, redo: mk });
-    say(ed, tn('{n} katman eklendi; bütün pencerelerde donuk', add.length, { n: add.length }));
+    ed.doc.commit(t('Pencerelerde dondurulmuş yeni katman'), [], { undo: rm, redo: mk });
+    say(ed, tn('{n} katman eklendi; bütün pencerelerde dondurulmuş', add.length, { n: add.length }));
     main(); return true;
   } });
   const dflt = () => askNames(t('Varsayılanı değişecek katmanlar'), (l) => prompt(ed, z, t('Yeni pencerelerde'), { title, keywords: [ONOFF.frozen, ONOFF.thawed], default: 'thawed', inputKind: 'keyword', onKeyword: (id) => {
@@ -159,7 +159,7 @@ registerLayerPanel({ render: () => {
     };
     body.replaceChildren(h('div', { class: 'layer-tools' }, sel, q),
       h('div', { style: 'max-height:260px;overflow:auto', onscroll: (e) => { S.top = e.target.scrollTop; } }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...[t('Katman'), t('Donuk'), t('Renk'), t('Çizgi tipi'), t('Kalınlık (mm)'), t('Saydamlık %'), t('Yeni pencerede donuk'), ''].map((x) => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, ...[t('Katman'), t('Dondurulmuş'), t('Renk'), t('Çizgi tipi'), t('Kalınlık (mm)'), t('Saydamlık %'), t('Yeni pencerede dondurulmuş'), ''].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.slice(0, MAX_ROWS).map(row)))),
       rows.length > MAX_ROWS ? h('p', { class: 'muted' }, tn('{n} katman daha var; aramayla daraltın', rows.length - MAX_ROWS, { n: rows.length - MAX_ROWS })) : '');
   };

@@ -237,7 +237,7 @@ export const ROW_RULES = [
     kind: 'med', code: 'PNL.MED', severity: 'unchecked', unk: true, clause: 'IEC 60364-7-710',
     fix: t('Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde "Tıbbi mekân" alanından belirtin'),
     when: (x) => !!medicalOf(x.pn, x.row),
-    text: (x) => { const g = medicalOf(x.pn, x.row).group; return t('Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın', { grup: g ? t('grup {n}', { n: g }) : t('grubu seçilmedi') }); },
+    text: (x) => { const g = medicalOf(x.pn, x.row).group; return t('Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eşpotansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın', { grup: g ? t('grup {n}', { n: g }) : t('grubu seçilmedi') }); },
   },
 ];
 

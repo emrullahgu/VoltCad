@@ -628,7 +628,7 @@ export function sweepProfile(rings, path, o = {}) {
     let caps;
     if (typeof capTris === 'function') caps = capTris(rs);
     else if (rs.length === 1) caps = triangulate(rs[0]);
-    else throw new Error(t('Delikli profil kapağı için üçgenleyici (capTris) gerekli'));
+    else throw new Error(t('Delikli profilin uç yüzeyi oluşturulamadı'));
     if (!caps?.length) throw new Error(t('Profil kapağı üçgenlenemedi'));
     const flat = rs.flat();
     const last = (n - 1) * nr;

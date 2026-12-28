@@ -107,7 +107,7 @@ export function mapTransportError(err, provider = '') {
     case 'CANCELLED': return new ProviderError('cancelled', msg || t('Gönderim iptal edildi'));
     case 'CSP': return new ProviderError('csp', msg);
     case 'ORIGIN': return new ProviderError('origin', msg);
-    case 'NO_GATE': return new ProviderError('no_gate', t('Çıkış kapısı kurulu değil; ağ isteği yapılmadı'));
+    case 'NO_GATE': return new ProviderError('no_gate', t('Ağ izni denetimi kurulu değil; ağ isteği yapılmadı'));
     case 'NO_KEY': return new ProviderError('no_key', t('{provider}: API anahtarı girilmemiş', { provider }));
     case 'NOT_ALLOWED': return new ProviderError('origin', msg);
     default: return new ProviderError('network', t('{provider}: bağlantı kurulamadı', { provider }) + (msg ? ` — ${clip(msg, 200)}` : ''), { cause: err });

@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}: no value suggested, the pair could not be evaluated for every fault case ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}: no value suggested, the pair could not be evaluated for every fault case ({reason})",
   "Kablo Um (kV)": "Cable Um (kV)",
   "Kablo uzunluğu": "Cable length",
   "Gerilim düşümü sınırı (%)": "Voltage drop limit (%)",

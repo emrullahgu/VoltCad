@@ -140,7 +140,7 @@ export function serializeBlock(doc, name) {
 
 /** İçe aktarılan / depodan okunan blok yükünü denetler (geçersizse null) */
 export function sanitizeBlockPayload(b, warn = () => {}) {
-  if (!b || typeof b !== 'object' || typeof b.name !== 'string' || !b.name || /^\*/.test(b.name) || !Array.isArray(b.entities)) { warn(t('geçersiz blok yükü atlandı')); return null; }
+  if (!b || typeof b !== 'object' || typeof b.name !== 'string' || !b.name || /^\*/.test(b.name) || !Array.isArray(b.entities)) { warn(t('geçersiz blok verisi atlandı')); return null; }
   let size;
   try { size = JSON.stringify(b).length; } catch { warn(t('blok "{name}" JSON\'a dönüştürülemedi', { name: b.name })); return null; }
   if (size > LIMITS.blockJson) { warn(t('blok "{name}" çok büyük ({size} KB)', { name: b.name, size: Math.round(size / 1024) })); return null; }
@@ -256,7 +256,7 @@ function ownProps(it) {
 }
 /** Seçili nesneden araç (AutoCAD: nesneyi palete sürüklemek): INSERT → blok, HATCH → tarama, ötekiler → çizim komutu + katman + renk */
 const DRAW_CMD = { LINE: 'LINE', LWPOLYLINE: 'PLINE', POLYLINE: 'PLINE', CIRCLE: 'CIRCLE', ARC: 'ARC', ELLIPSE: 'ELLIPSE', SPLINE: 'SPLINE', POINT: 'POINT', XLINE: 'XLINE', RAY: 'RAY', TEXT: 'TEXT', MTEXT: 'MTEXT', DIMENSION: 'DIMLINEAR', LEADER: 'QLEADER', MULTILEADER: 'MLEADER', MLEADER: 'MLEADER' };
-export const DRAW_LABEL = { LINE: N_('Çizgi'), PLINE: N_('Polyline'), CIRCLE: N_('Daire'), ARC: N_('Yay'), ELLIPSE: N_('Elips'), SPLINE: N_('Spline'), POINT: N_('Nokta'), XLINE: N_('Sonsuz çizgi'), RAY: N_('Işın'), TEXT: N_('Yazı'), MTEXT: N_('Paragraf yazı'), DIMLINEAR: N_('Doğrusal ölçü'), QLEADER: N_('Kılavuz'), MLEADER: N_('Çoklu kılavuz') };
+export const DRAW_LABEL = { LINE: N_('Çizgi'), PLINE: N_('Polyline'), CIRCLE: N_('Daire'), ARC: N_('Yay'), ELLIPSE: N_('Elips'), SPLINE: N_('Spline'), POINT: N_('Nokta'), XLINE: N_('Yapı çizgisi'), RAY: N_('Işın'), TEXT: N_('Yazı'), MTEXT: N_('Paragraf yazı'), DIMLINEAR: N_('Doğrusal ölçü'), QLEADER: N_('Kılavuz'), MLEADER: N_('Çoklu kılavuz') };
 export function toolFromEntity(doc, e, { ucsAngle = 0 } = {}) {
   if (!e) return null;
   const color = Number.isInteger(e.colorIndex) ? e.colorIndex : 256;

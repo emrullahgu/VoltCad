@@ -163,7 +163,7 @@ function noteUsed(res, f, U, D, Un) {
   for (const x of f.used) {
     if (x.k === 'cls') res.notes.push(t('{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)', { dev: x.d, Icn: x.Icn, a: energy(x.i2t) }));
     else if (x.k === 'let') res.notes.push(t('{dev}: girilen I²t verisi kullanıldı', { dev: x.d }));
-    else if (x.k === 'own') res.notes.push(t('{dev}: sizin kapı tablonuz kullanıldı', { dev: x.d }));
+    else if (x.k === 'own') res.notes.push(t('{dev}: sizin sınır noktası (gate) tablonuz kullanıldı', { dev: x.d }));
   }
   if (!f.i2t) return;
   const lt = D.dev.letThrough, end = f.first ?? res.Ikmax ?? 1e5;
@@ -244,7 +244,7 @@ export function pairText(r, { out = false } = {}) {
   if (r.level === 'kısmi') return (r.reason === 'gecikmeli' ? T('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: A(r.IsCurve), fast: A(r.fastI), basis: b }) : T('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: A(r.Is), ik: r.Ikmax ? T(' (Ik maks {I})', { I: A(r.Ikmax) }) : '', basis: b })) + confirmText(r.confirm, T);
   if (r.level === 'yok' && r.reason === 'ani') return instantText(r.downMagHi, r.upMagLo, T);
   if (r.level === 'yok') return T('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: A(r.Is), basis: b });
-  return r.notes.length ? T('değerlendirilemedi: {note}', { note: r.notes[0] }) : T('değerlendirilemedi');
+  return r.notes.length ? T('kontrol edilemedi: {note}', { note: r.notes[0] }) : T('değerlendirilemedi');
 }
 
 /** Çalışmadaki ardışık çiftler (cihaz listesi kaynaktan yüke sıralı) ve özel çiftler */

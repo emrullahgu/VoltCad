@@ -43,5 +43,5 @@
   "Baş aşağı devre numarası okunur yapıldı": "تم تعديل رقم دارة مقلوب ليصبح مقروءًا",
   "Baş aşağı devre numaralarını okunur yap": "جعل أرقام الدارات المقلوبة مقروءة",
   "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "كانت الإصدارات القديمة قد تكتب رقم الدارة مقلوبًا عند الرمز المُدوَّر. يُقلب النص في مكانه نفسه.",
-  "sonlu olmayan koordinat": "إحداثية غير منتهية"
+  "geçersiz koordinat": "إحداثيات غير صالحة"
 }

@@ -321,7 +321,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     addBranch({ id, kind: 'incomer', a: dsrc.id, b: bus, dir: 'a2b', source: dsrc.id }, [addSwitch(`M:${pn.name}`, id, 'incomer', t('{name} ana şalteri ({name2} girişi)', { name: pn.name, name2: dsrc.name }))]);
     withBusway(M.branches.get(id), pn.feeder); // d3b/busbar: kök pano beslemesi bara kanalı (trafo → ADP)
   }
-  if (rootBuses.size && !(M.adj.get(dsrc.id) || []).length) issue('projectSourceIdle', 'info', t('{name} (proje kaynağı) hiçbir kök panoyu beslemiyor — kök panoların ana şalterleri ek kaynaklara devredilmiş (sw.id)', { name: dsrc.name }), [dsrc.id]);
+  if (rootBuses.size && !(M.adj.get(dsrc.id) || []).length) issue('projectSourceIdle', 'info', t('{name} (proje kaynağı) hiçbir kök panoyu beslemiyor — kök panoların ana şalterleri ek kaynaklara devredilmiş', { name: dsrc.name }), [dsrc.id]);
   for (const p of T.missingParent) if (T.byName.get(p.name) === p) issue('missingParent', 'warn', t('{name} panosunun üst panosu "{parent}" projede yok — ağ modelinde beslenmiyor', { name: p.name, parent: p.parent }), [`P:${p.name}`]);
   for (const c of T.cycles) issue('loop', 'error', t('Pano besleme döngüsü: {v1}', { v1: [...c, c[0]].join(' → ') }), c.map((n) => `P:${n}`));
 

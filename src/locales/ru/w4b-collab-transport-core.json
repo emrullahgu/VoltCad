@@ -15,7 +15,7 @@
   "Ortak çalışma: güncelleme çok büyük ({mb} MB)": "Совместная работа: слишком большое обновление ({mb} МБ)",
   "Ortak çalışma: ileti yükü ikili olmalı": "Совместная работа: полезная нагрузка сообщения должна быть двоичной",
   "Ortak çalışma: parola boş olamaz": "Совместная работа: пароль не может быть пустым",
-  "Ortak çalışma: parola kipinde PBKDF2 tur sayısı gerekli": "Совместная работа: в режиме пароля требуется число итераций PBKDF2",
+  "Ortak çalışma: parola modunda PBKDF2 tur sayısı gerekli": "Совместная работа: в режиме пароля требуется число итераций PBKDF2",
   "Ortak çalışma: tutarsız parça": "Совместная работа: несогласованный фрагмент",
   "Ortak çalışma: yinelenen çerçeve reddedildi": "Совместная работа: повторный кадр отклонён",
   "Ortak çalışma: çerçeve doğrulanamadı (yanlış anahtar ya da değiştirilmiş veri)": "Совместная работа: не удалось проверить подлинность кадра (неверный ключ или изменённые данные)",

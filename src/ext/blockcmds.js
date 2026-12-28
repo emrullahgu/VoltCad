@@ -93,7 +93,7 @@ function blockCl(ed) {
       ed.sel.clear(); refresh(ed); lastInsert = p.name;
       ed.finishTool(t('"{name}" bloğu {how} ({n} nesne)', { name: p.name, how: st.redefine ? t('yeniden tanımlandı') : t('oluşturuldu'), n: p.def.entities.length }));
     };
-    const base = () => prompt(ed, tl, t('Ekleme taban noktasını belirtin'), { title, defaultText: '0,0', onPoint: (p) => pick([p[0], p[1], p[2] || 0]), onEnter: () => pick([0, 0]) });
+    const base = () => prompt(ed, tl, t('Ekleme baz noktasını belirtin'), { title, defaultText: '0,0', onPoint: (p) => pick([p[0], p[1], p[2] || 0]), onEnter: () => pick([0, 0]) });
     const pick = (base) => { st.base = base; if (pre.length) make(pre); else askObjects(ed, tl, { title, onDone: (ids) => (ids.length ? make(ids) : ed.finishTool()) }); };
     const ask = () => prompt(ed, tl, t('Blok adını girin veya [?]'), { title, inputKind: 'string', spaces: true, onValue: (raw) => {
       const s = String(raw).trim();
@@ -124,11 +124,11 @@ function setVar(ed, name, v, label) {
 }
 registerCommand(['BASE', 'TABANNOKTASI'], 'base');
 registerTool('base', (ed) => {
-  if (ed.doc !== modelOf(ed)) { msg(ed, t('BASE yalnız model alanının taban noktasını ayarlar: Model sekmesine geçin'), true); return null; }
+  if (ed.doc !== modelOf(ed)) { msg(ed, t('BASE yalnız model alanının baz noktasını ayarlar: Model sekmesine geçin'), true); return null; }
   // saklanan nokta dünya, gösterilen ve yazılan nokta UCS koordinatıdır
   const w = gv(ed, 'INSBASE'), show = (p) => ed.toU(p).map((v) => +v.toFixed(4) + 0), cur = [...show(w), +(w[2] || 0).toFixed(4)];
-  const set = (p) => { setVar(ed, 'INSBASE', [p[0], p[1], p[2] || 0], t('Taban noktası')); const [x, y] = show(p); ed.finishTool(t('Taban noktası: {x}; {y}', { x, y })); };
-  return promptTool(ed, { start: (tl) => prompt(ed, tl, t('Taban noktasını girin'), { title: 'BASE', defaultText: cur.join(','), onPoint: set, onEnter: () => ed.finishTool() }) });
+  const set = (p) => { setVar(ed, 'INSBASE', [p[0], p[1], p[2] || 0], t('Baz noktası')); const [x, y] = show(p); ed.finishTool(t('Baz noktası: {x}; {y}', { x, y })); };
+  return promptTool(ed, { start: (tl) => prompt(ed, tl, t('Baz noktasını girin'), { title: 'BASE', defaultText: cur.join(','), onPoint: set, onEnter: () => ed.finishTool() }) });
 });
 registerCommand(['ATTDISP', 'OZNGORUNUM', 'ÖZNGÖRÜNÜM'], 'attdisp');
 registerTool('attdisp', (ed) => {

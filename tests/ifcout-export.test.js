@@ -293,5 +293,5 @@ test('web-ifc ile sayım (sahte API): sözleşme ve tür kodları', async () => 
   }
   const cnt = await webIfcCounts(new TextEncoder().encode(res.text), { IfcAPI, ...codes }, ['IFCLIGHTFIXTURE', 'IFCOUTLET', 'IFCSPACE', 'IFCYOK']);
   assert.deepEqual(cnt, { IFCLIGHTFIXTURE: 4, IFCOUTLET: 2, IFCSPACE: 2 });
-  await assert.rejects(() => webIfcCounts(new Uint8Array(1), {}, []), /IfcAPI/);
+  await assert.rejects(() => webIfcCounts(new Uint8Array(1), {}, []), /web-ifc bileşeni geçersiz/);
 });

@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "zero": " — تحذير: لم تُفقد بيانات B-rep الدقيقة لأي مجسم ({n}) (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",
     "one": " — تحذير: فُقدت بيانات B-rep الدقيقة لمجسم واحد ({n}) (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",
     "two": " — تحذير: فُقدت بيانات B-rep الدقيقة لمجسمين ({n}) (عملية بوليانية على الشبكة)؛ النتيجة مجسم شبكي. للعمليات الدقيقة استخدم وحدة B-rep: الأمر OCCT.",

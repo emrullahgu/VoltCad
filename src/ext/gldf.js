@@ -331,7 +331,7 @@ export async function importBytes(name, data) {
   const H = getHost();
   const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
   if (/\.l3d$/i.test(name)) return l3dAttachDialog(name, u8);
-  if (!isZip(u8)) throw new Error(t('{name}: GLDF kabı değil (ZIP imzası yok)', { name }));
+  if (!isZip(u8)) throw new Error(t('{name}: GLDF dosyası değil (ZIP imzası yok)', { name }));
   const M = readGldf(u8);
   if (!M.variants.length) throw new Error(t('{name}: ürün varyantı yok', { name }));
   H.app?.message?.(tn('GLDF: {v} — {n} varyant okundu', M.variants.length, { v: M.product.name || name }));

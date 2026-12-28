@@ -217,11 +217,11 @@ async function mtext(eng) {
 async function moveCopy(eng) {
   const copy = !eng.name.startsWith('M'), label = copy ? t('Kopyala') : t('Taşı'), sel = await eng.selection(); if (eng.noSel(sel)) return; const ids = copy ? sel : eng.unlocked(sel);
   const kws = copy ? ['Displacement', 'Multiple', 'mOde'] : ['Displacement'];
-  let multi = false, r = await eng.ask(t('Baz nokta: '), { kws });
+  let multi = false, r = await eng.ask(t('Baz noktası: '), { kws });
   while (r.kw === 'Multiple' || r.kw === 'mOde') {
     if (r.kw === 'Multiple') multi = true;
     else { const m = eng.opt(await eng.str(''))[0]; if (m === 'M' || m === 'S') { multi = m === 'M'; eng.setVar('COPYMODE', multi ? 0 : 1); } }
-    r = await eng.ask(t('Baz nokta: '), { kws });
+    r = await eng.ask(t('Baz noktası: '), { kws });
   }
   const O = eng.inW([0, 0]), vec = (p) => [p[0] - O[0], p[1] - O[1]]; // yer değiştirme: UCS başlangıcından ölçülen vektör
   const go = (d) => eng.doc.transformIds(label, ids, translate(d[0], d[1]), copy);
@@ -246,7 +246,7 @@ async function moveCopy(eng) {
 
 async function rotateScale(eng) {
   const rot = eng.name.startsWith('R'), ids = await eng.selection(); if (eng.noSel(ids)) return;
-  const b = await eng.point(null, t('Baz nokta: ')); let copy = false;
+  const b = await eng.point(null, t('Baz noktası: ')); let copy = false;
   for (;;) {
     const r = await eng.ask(rot ? t('Açı: ') : t('Ölçek: '), { base: b, num: true, angle: rot ? 'rot' : null, kws: ['Copy', 'Reference'] });
     if (r.end) return;
@@ -310,7 +310,7 @@ async function layer(eng) {
     if (JSON.stringify(before) !== JSON.stringify(after)) D.commit(label, [], { undo: () => put(before), redo: () => put(after) });
   };
   const make = (v) => { v = v.trim(); if (!v || /[<>/\\":;?*|,=`]/.test(v)) throw new LispError(t('geçersiz katman adı: {name}', { name: v })); const k = findKey(D.layers, v); if (!k) newLayer(D, eng.host, v); return k || v; };
-  const use = (key) => { if (D.layers.get(key).frozen) throw new LispError(t('Donuk katman geçerli yapılamaz: {name}', { name: key })); if (key.includes('|')) throw new LispError(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: key })); pickCurrent(ed, 'currentLayer', key); };
+  const use = (key) => { if (D.layers.get(key).frozen) throw new LispError(t('Dondurulmuş katman geçerli yapılamaz: {name}', { name: key })); if (key.includes('|')) throw new LispError(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: key })); pickCurrent(ed, 'currentLayer', key); };
   for (;;) {
     if (await eng.scriptEnd()) break;
     const raw = await eng.str(t('LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: '), { def: '' }), k0 = eng.opt(raw), k = k0 && (LAYER_OPTS.find(([ab, full]) => full.startsWith(k0) && k0.startsWith(ab))?.[1] || k0);
@@ -321,7 +321,7 @@ async function layer(eng) {
     else if (k === 'C' || k === 'COLOR') { const col = await askColor(eng); if (!(col.aci >= 1 && col.aci <= 255)) throw new LispError(t('geçersiz renk: {v}', { v: col.aci })); await patch(t('Katman rengi'), (L) => setLayerColor(L, col.rgb != null ? '#' + col.rgb.toString(16).padStart(6, '0') : ACI[col.aci], col.rgb != null ? undefined : col.aci)); }
     else if (k === 'L' || k === 'LT' || k === 'LTYPE') { const lt = ltypeOf(D, await eng.str(t('Çizgi tipi: '), { def: 'Continuous' })); await patch(t('Çizgi tipi'), (L) => { L.lt = lt; }); }
     else if (k === 'LW' || k === 'LWEIGHT') { const w = layerLw(await eng.str(t('Çizgi kalınlığı: '), { def: 'D' })); await patch(t('Çizgi kalınlığı'), (L) => { L.lw = w; }); }
-    else if (k === 'P' || k === 'PLOT') { const off = /^[_.]*N/i.test(await eng.str(t('Çizdir [Plot/No plot]: '), { def: 'P' })); await patch(t('Katman çizdirme'), (L) => { if (off) L.plot = false; else delete L.plot; }); }
+    else if (k === 'P' || k === 'PLOT') { const off = /^[_.]*N/i.test(await eng.str(t('Yazdır [Plot/No plot]: '), { def: 'P' })); await patch(t('Katman çizdirme'), (L) => { if (off) L.plot = false; else delete L.plot; }); }
     else if (k === 'TR' || k === 'TRANSPARENCY') { const v = await eng.val(t('Saydamlık: '), { def: 0 }); await patch(t('Saydamlık'), (L) => { if (v > 0) L.transparency = Math.min(90, v); else delete L.transparency; }); }
     else if (k === 'D' || k === 'DESCRIPTION') { const v = await eng.str(t('Açıklama: '), { def: '' }); await patch(t('Açıklama'), (L) => { if (v) L.desc = v; else delete L.desc; }); }
     else if (k === '?') await names();
@@ -368,7 +368,7 @@ async function block(eng) {
   const D = eng.doc, raw = await eng.str(t('Blok adı: ')), had = findKey(D.blocks, raw), name = had || raw;
   if (had) { const a = await eng.trailing(t('"{name}" bloğu var; yeniden tanımlansın mı [Evet(Y)/Hayır(N)] <N>: ', { name }), /^[_.]*(Y|YES|E|EVET|N|NO|H|HAYIR)$/i); if (!/^[_.]*[YE]/i.test(a || '')) { eng.say(t('Blok yeniden tanımlanmadı.')); if (a == null) { /* istem yanıtsız */ } return; } }
   const err = blockNameError(D, name, { redefine: true }); if (err) throw new LispError(err);
-  const p = await eng.point(null, t('Baz nokta: ')), ids = await eng.selection(); if (!ids.length) throw new LispError(t('seçim boş'));
+  const p = await eng.point(null, t('Baz noktası: ')), ids = await eng.selection(); if (!ids.length) throw new LispError(t('seçim boş'));
   const plan = planBlock(D, { name, base: p, ids, objects: 'delete', redefine: true, units: D.units });
   if (plan.error) throw new LispError(plan.error);
   eng.commitBlockPlan(plan, t('Blok oluştur: {name}', { name }));

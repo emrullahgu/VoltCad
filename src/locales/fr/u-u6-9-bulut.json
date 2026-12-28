@@ -124,7 +124,7 @@
   "Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.": "Remarque : les membres retirés peuvent conserver les copies téléchargées avant leur retrait. Pour un projet confidentiel, créez un nouveau dossier et déplacez-y les projets.",
   "Oluşturma": "Création",
   "Onay sözcüğü eşleşmiyor.": "Le mot de confirmation ne correspond pas.",
-  "Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.": "Votre session a expiré ou le jeton d’accès n’est pas valide. Reconnectez-vous.",
+  "Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.": "Votre session a expiré ou le jeton d’accès n’est pas valide. Reconnectez-vous.",
   "Parola": "Mot de passe",
   "Parola (yeniden)": "Mot de passe (confirmation)",
   "Parola en az 10 karakter olmalı.": "Le mot de passe doit comporter au moins 10 caractères.",

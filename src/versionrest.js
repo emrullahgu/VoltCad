@@ -99,7 +99,7 @@ export function planRest(doc, native, { project = null, setProject = null, live 
   if (project && !native.panels?.list?.length) { if (project.list?.length) left.push(t('pano projesi (sürümde kayıtlı değil)')); }
   else if (project && projectDiffers(native.panels, project)) {
     let other = structuredClone(json(native.panels));
-    if (!same(native.panels.ext?.progress, project.ext?.progress)) parts.push(t('hakediş ölçümleri'));
+    if (!same(native.panels.ext?.progress, project.ext?.progress)) parts.push(t('hak ediş ölçümleri'));
     const act = () => { const was = { ...project }; for (const k of Object.keys(project)) delete project[k]; Object.assign(project, other); other = was; project.cur = Math.max(0, Math.min(project.cur || 0, project.list.length - 1)); setProject?.(project); };
     add(data, t('pano projesi (cetveller, devreler, hesap ayarları)'), { do: act, undo: act });
   }

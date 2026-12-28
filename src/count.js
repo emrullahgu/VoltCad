@@ -703,7 +703,7 @@ export function restoreCountTables(doc, readXdata) {
 /** Sayım sonucunu CSV (Excel, ; ayraçlı, UTF-8 BOM) olarak verir */
 export function countCsv(res) {
   const o = res.options;
-  const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
+  const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Parçalanmış?')];
   const lines = [head, ...res.rows.map((r) => [r.name, outNames(r)[0], ...(o.states ? [outNames(r)[1]] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
     [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
   return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');

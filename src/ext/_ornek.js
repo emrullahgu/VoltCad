@@ -4,4 +4,4 @@ import { registerCommand, registerAction, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
 
 registerCommand(['VOLTCADSURUM', 'VCVER'], 'vcversion');
-registerAction('vcversion', () => { const H = getHost(); H.toast(t('VoltCAD eklenti altyapısı etkin — {size} nesne', { size: H.doc.items.size })); });
+registerAction('vcversion', () => { const H = getHost(); H.toast(t('Çizimde {size} nesne var; eklentiler çalışıyor', { size: H.doc.items.size })); });

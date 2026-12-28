@@ -28,7 +28,7 @@ registerTool('mleaderalign', (ed) => mleaderAlignTool(ed), { needsSel: true });
 export function mleaderAlignTool(ed) {
   const ids = selML(ed);
   if (ids.length < 2) {
-    msg(ed, t('MLEADERALIGN: en az iki yerel MLEADER seçin'), true);
+    msg(ed, t('MLEADERALIGN: en az iki VoltCAD MLEADER seçin'), true);
     return { prompt: t('MLEADERALIGN — En az iki MLEADER gerekli (Esc)'), onPoint() { ed.finishTool(); } };
   }
   const NAMES = { align: t('Hizala'), distribute: t('Dağıt'), parallel: t('Paralel'), spacing: t('Aralık') };
@@ -116,7 +116,7 @@ const CNAMES = { vertical: t('Düşey'), horizontal: t('Yatay'), wrap: t('Sarmal
 export function mleaderCollectTool(ed) {
   const ids = selML(ed);
   const fail = (s) => { msg(ed, s, true); return { prompt: t('MLEADERCOLLECT — {s} (Esc)', { s }), onPoint() { ed.finishTool(); } }; };
-  if (ids.length < 2) return fail(t('en az iki yerel MLEADER seçin'));
+  if (ids.length < 2) return fail(t('en az iki VoltCAD MLEADER seçin'));
   const ents0 = ids.map((id) => native(ed.doc.items.get(id).e));
   if (!ents0.every((e) => e._ml.kind === ents0[0]._ml.kind)) return fail(t('hepsi yazı ya da hepsi blok içerikli olmalı'));
   const tv = {

@@ -94,7 +94,7 @@ export function justifyTextTool(ed) {
 }
 export function scaleTextTool(ed) {
   const title = t('YAZI ÖLÇEKLE');
-  return withTexts(ed, title, (ids, tl) => prompt(ed, tl, t('Ölçekleme için taban noktası seçeneğini girin'), {
+  return withTexts(ed, title, (ids, tl) => prompt(ed, tl, t('Ölçekleme için baz noktası seçeneğini girin'), {
     title, inputKind: 'keyword', default: 'E', keywords: justKeys([{ key: 'Existing', tr: 'Varolan', id: 'E' }]),
     onKeyword: (j) => {
       const apply = (fac) => {

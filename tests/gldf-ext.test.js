@@ -154,7 +154,7 @@ test('3B eklentisi: sahneye grup ekler, gösterim kapalıyken eklemez, dispose t
 
 test('importBytes: varyant diyaloğu, seçim ve ekleme; ZIP olmayan dosya hatası', async () => {
   const { dialogs, project, msgs } = setup();
-  await assert.rejects(importBytes('x.gldf', new Uint8Array([1, 2, 3, 4])), /GLDF kabı değil/);
+  await assert.rejects(importBytes('x.gldf', new Uint8Array([1, 2, 3, 4])), /GLDF dosyası değil/);
   const p = importBytes('ornek.gldf', gldfBytes());
   await new Promise((r) => setTimeout(r, 0));
   const { f } = dialogs.at(-1);

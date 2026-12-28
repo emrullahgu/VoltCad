@@ -14,7 +14,7 @@ test('dondurulmuş katman "zamrożona", kilitli katman "zablokowana": iki durum 
   const only = /^(?!.*[Kk]ili[td]).*([Dd]onu[kğ]|[Dd]ondur|[Dd]onmuş|[Çç]özü?[kl]|katmanları çöz|Pencerede çöz)/s;
   assert.deepEqual(having(only, /(warstw|rzutni|^).*(zablok|odblok)/is), []);
   assert.deepEqual(having(/[Kk]ili[td].*katman|katman.*[Kk]ili[td]/s, /zamkni|otwart|otwarci|do edycji/i), []);
-  for (const [k, v] of Object.entries({ Dondur: 'Zamroź', Donuk: 'Zamrożona', donmuş: 'zamrożona', Kilitli: 'Zablokowana', kilitli: 'zablokowana', 'Donuk: çöz': 'Zamrożona: odmroź', 'Kilitli: kilidi aç': 'Zablokowana: odblokuj', [`katman${CTX}Çöz`]: 'Odmroź', [`menü${CTX}Kilitle`]: 'Zablokuj' })) assert.equal(pl[k], v, k);
+  for (const [k, v] of Object.entries({ Dondur: 'Zamroź', Dondurulmuş: 'Zamrożona', dondurulmuş: 'zamrożona', Kilitli: 'Zablokowana', kilitli: 'zablokowana', 'Dondurulmuş: çöz': 'Zamrożona: odmroź', 'Kilitli: kilidi aç': 'Zablokowana: odblokuj', [`katman${CTX}Çöz`]: 'Odmroź', [`menü${CTX}Kilitle`]: 'Zablokuj' })) assert.equal(pl[k], v, k);
   assert.match(pl['Tüm katmanlar açık, çözük, kilitsiz ve opak'], /odmrożone, odblokowane/);
 });
 
@@ -31,10 +31,10 @@ test('anlamı kaymış çeviriler', () => {
 });
 
 test('yazılacak sözcük programın kabul ettiği sözcüktür', () => {
-  const hint = pl['Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
+  const hint = pl['Filtre: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
   assert.equal(words.length, 2);
   assert.deepEqual(words.map((w) => ['', 'x'].map((t) => compileFilter(w)(t, t))), [[true, false], [false, true]]);
-  for (const [, s] of all.filter(([k]) => /Süzgeç: metin, =tam/.test(k))) assert.match(s, /\(bos\)/);
+  for (const [, s] of all.filter(([k]) => /Filtre: metin, =tam/.test(k))) assert.match(s, /\(bos\)/);
   const [, head] = all.find(([k]) => k.startsWith('up_id;down_id'));
   const { rows } = parseSelectivityTable(`${head.split(' ')[0]}\nQ1;Q2;5;;Katalog 7;2026-01-02`);
   assert.deepEqual([rows[0].source, rows[0].date], ['Katalog 7', '2026-01-02']);

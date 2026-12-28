@@ -124,7 +124,7 @@
   "Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.": "Nota: los miembros eliminados pueden conservar las copias que descargaron antes. Para un proyecto confidencial, cree una carpeta nueva y traslade los proyectos.",
   "Oluşturma": "Creado",
   "Onay sözcüğü eşleşmiyor.": "La palabra de confirmación no coincide.",
-  "Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.": "La sesión ha caducado o el token de acceso no es válido. Inicie sesión de nuevo.",
+  "Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.": "La sesión ha caducado o el token de acceso no es válido. Inicie sesión de nuevo.",
   "Parola": "Contraseña",
   "Parola (yeniden)": "Contraseña (repetir)",
   "Parola en az 10 karakter olmalı.": "La contraseña debe tener al menos 10 caracteres.",

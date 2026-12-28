@@ -184,7 +184,7 @@ export class InplaceR2000 {
    */
   setColor(h, color) {
     const info = this.open(h);
-    if (info.kind !== 'entity' || !info.colorBits || (!info.complete && !info.partial)) throw new Error(msg(N_('Varlık çözülemedi: {h}'), { h: hex(h) }));
+    if (info.kind !== 'entity' || !info.colorBits || (!info.complete && !info.partial)) throw new Error(msg(N_('Nesne çözülemedi: {h}'), { h: hex(h) }));
     const [a, b] = info.colorBits, w = new BitWriter(info.size + 16);
     copyBits(w, info.rec, info.base, info.base + a);
     w.CMC(color);
@@ -201,7 +201,7 @@ export class InplaceR2000 {
       seen.add(h); out.push(h);
       if (h === bh.o.lastEnt) break;
       const e = this.open(h);
-      if (!e.o) throw new Error(msg(N_('Zincirde çözülemeyen varlık: {h}'), { h: hex(h) }));
+      if (!e.o) throw new Error(msg(N_('Zincirde çözülemeyen nesne: {h}'), { h: hex(h) }));
       h = e.o.nolinks ? h + 1 : e.o.next;
     }
     return out;
@@ -236,7 +236,7 @@ export class InplaceR2000 {
   ownerBlock(info) {
     const m = info.o.entmode | 0;
     const b = m === 2 ? this.modelSpace() : m === 1 ? this.paperSpace() : (info.o.owner | 0);
-    if (!this.isBlock(b)) throw new Error(msg(N_('{h} varlığının sahibi olan blok kaydı bulunamadı'), { h: hex(info.handle) }));
+    if (!this.isBlock(b)) throw new Error(msg(N_('{h} nesnesinin sahibi olan blok kaydı bulunamadı'), { h: hex(info.handle) }));
     return b;
   }
   /** Blok kaydının uzantı sözlüğünde çizim sırası tablosu (ACAD_SORTENTS) var mı? Sözlük çözülemezse güvenli yanıt: var. */
@@ -272,7 +272,7 @@ export class InplaceR2000 {
     const bh = this.open(block);
     const last = bh.o.lastEnt | 0;
     const lastInfo = last ? this.open(last) : null;
-    if (lastInfo && (!lastInfo.o || !(lastInfo.complete || lastInfo.partial) || (!lastInfo.o.nolinks && !lastInfo.refs.some((r) => r.key === 'next')))) throw new Error(N_('Son varlık çözülemiyor; ekleme yapılamadı'));
+    if (lastInfo && (!lastInfo.o || !(lastInfo.complete || lastInfo.partial) || (!lastInfo.o.nolinks && !lastInfo.refs.some((r) => r.key === 'next')))) throw new Error(N_('Son nesne çözülemiyor; ekleme yapılamadı'));
     const lay = layer || lastInfo?.o?.layer;
     if (!lay || !this.rec(lay) || parseRecord(this.rec(lay), 0).type !== T.LAYER) throw new Error(N_('Katman tanıtıcısı belirlenemedi'));
     return this.atomic(() => {
@@ -300,10 +300,10 @@ export class InplaceR2000 {
    */
   deleteEntity(h, { block } = {}) {
     const e = this.open(h);
-    if (!e.o || e.spec?.kind !== 'entity') throw new Error(msg(N_('Varlık çözülemedi: {h}'), { h: hex(h) }));
-    if (e.o.numReactors || e.o.xdic || e.o.firstVertex || e.o.firstAttrib || e.o.seqend) throw new Error(msg(N_('{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok'), { h: hex(h) }));
+    if (!e.o || e.spec?.kind !== 'entity') throw new Error(msg(N_('Nesne çözülemedi: {h}'), { h: hex(h) }));
+    if (e.o.numReactors || e.o.xdic || e.o.firstVertex || e.o.firstAttrib || e.o.seqend) throw new Error(msg(N_('{h}: reaktörü, uzantı sözlüğü ya da alt nesnesi olan nesnelerin silinmesi bu sürümde yok'), { h: hex(h) }));
     const owner = this.ownerBlock(e);
-    if (block != null && block !== owner) throw new Error(msg(N_('{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi'), { h: hex(h), b: hex(block), o: hex(owner) }));
+    if (block != null && block !== owner) throw new Error(msg(N_('{h} nesnesi {b} blok kaydına ait değil (sahibi {o}); silme reddedildi'), { h: hex(h), b: hex(block), o: hex(owner) }));
     if (this.hasSortents(owner)) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok'), { h: hex(h) }));
     const prev = e.o.nolinks ? h - 1 : e.o.prev; const next = e.o.nolinks ? h + 1 : e.o.next;
     const bh = this.open(owner);

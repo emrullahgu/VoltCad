@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Couleur de la poignée sous le curseur (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Couleur du contour des poignées (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Les poignées sont masquées lorsque la sélection contient plus d’objets que cette valeur (0 : pas de limite)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Poignées multifonctions (masque binaire) : 1 changement d’option avec Ctrl, 2 menu au survol",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Poignées multifonctions (masque binaire) : 1 changement d’option avec Ctrl, 2 menu au survol",
   "Tutamaç: esnet": "Poignée : étirer",
   "Tutamaç seçeneği uygulanamadı": "L’option de poignée n’a pas pu être appliquée",
   "Esnetme noktasını belirtin": "Spécifiez le point d’étirement",

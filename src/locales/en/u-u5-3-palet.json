@@ -63,7 +63,7 @@
     "other": "{n} viewports"
   },
   "Çizime ekle": "Add to drawing",
-  "Donuk katman geçerli yapılamaz: {name}": "A frozen layer cannot be made current: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "A frozen layer cannot be made current: {name}",
   "{n} tanım": {
     "one": "{n} definition",
     "other": "{n} definitions"
@@ -117,7 +117,7 @@
   "Geçerli: {name}": "Current: {name}",
   "Kapalı: aç": "Off: turn on",
   "Açık: kapat": "On: turn off",
-  "Donuk: çöz": "Frozen: thaw",
+  "Dondurulmuş: çöz": "Frozen: thaw",
   "Çözük: dondur": "Thawed: freeze",
   "Kilitli: kilidi aç": "Locked: unlock",
   "Kilitsiz: kilitle": "Unlocked: lock",
@@ -149,7 +149,7 @@
   },
   "Sütunları varsayılana döndür": "Reset columns to default",
   "Katmanları buraya sürükleyerek gruba ekleyin": "Drag layers here to add them to the group",
-  "Süzgeç ağacı": "Filter tree",
+  "Filtre ağacı": "Filter tree",
   "Yeni katman (Alt+N)": "New layer (Alt+N)",
   "Katmanı sil (Alt+D)": "Delete layer (Alt+D)",
   "Geçerli yap (Alt+C)": "Set current (Alt+C)",
@@ -181,11 +181,11 @@
   "Araç paletinden bir tarama öğesi seçin": "Choose a hatch item from the tool palette",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "HATCH {pattern} — click inside the area to hatch (Enter: finish)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "Layer \"{name}\" contains objects; use LAYDEL to delete it or LAYMRG to move them.",
-  "Sonsuz çizgi": "Construction line",
+  "Yapı çizgisi": "Construction line",
   "Paragraf yazı": "Multiline text",
   "desensiz tarama öğesi atlandı": "hatch item without a pattern skipped",
   "Elektrik sembolleri": "Electrical symbols",
   "Semboller": "Symbols",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "\"{name}\" cannot be redefined: a nested block in the drawing contains it (circular reference)",
-  "sayfa\u0004Çizdirme": "Plotting"
+  "sayfa\u0004Yazdırma": "Plotting"
 }

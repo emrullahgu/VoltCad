@@ -418,7 +418,7 @@ test('çıkış kapısı + indirme: rıza/önizleme reddi başka kaynağı denem
   assert.equal(m.direct.calls.length, 0, 'kapıyı atlayan fetch yok');
   assert.deepEqual(m.gate.audit.map((a) => [a.origin, a.result]), [['https://registry.npmjs.org', 'sent']]);
   assert.equal(m.egress.isOpen(), false);
-  // kapının rıza diyaloğunda "İzin verme" → NO_CONSENT, ikinci kaynak denenmez, durum idle
+  // kapının rıza diyaloğunda "İzin verilmesin" → NO_CONSENT, ikinci kaynak denenmez, durum idle
   m = mk({ consent: false });
   await assert.rejects(() => m.rt.ensure({ interactive: true }), (e) => e.code === BREP_ERR.NO_CONSENT);
   assert.deepEqual(m.gate.audit.map((a) => a.result), ['denied']);

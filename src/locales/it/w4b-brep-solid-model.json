@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "one": " — Avviso: i dati B-rep esatti di {n} solido sono stati scartati (booleana su mesh); il risultato è un solido mesh. Per operazioni esatte usare il modulo B-rep: comando OCCT.",
     "many": " — Avviso: i dati B-rep esatti di {n} solidi sono stati scartati (booleana su mesh); il risultato è un solido mesh. Per operazioni esatte usare il modulo B-rep: comando OCCT.",
     "other": " — Avviso: i dati B-rep esatti di {n} solidi sono stati scartati (booleana su mesh); il risultato è un solido mesh. Per operazioni esatte usare il modulo B-rep: comando OCCT."

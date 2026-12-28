@@ -43,5 +43,5 @@
   "Baş aşağı devre numarası okunur yapıldı": "Odwrócony numer obwodu ustawiono czytelnie",
   "Baş aşağı devre numaralarını okunur yap": "Ustaw odwrócone numery obwodów czytelnie",
   "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Starsze wersje mogły zapisać numer obwodu obróconego symbolu do góry nogami. Tekst jest obracany w tym samym miejscu.",
-  "sonlu olmayan koordinat": "nieskończona lub nieokreślona współrzędna"
+  "geçersiz koordinat": "nieprawidłowa współrzędna"
 }

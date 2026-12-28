@@ -150,7 +150,7 @@ export function installVlaApp(lisp, host, base) {
   };
   const putX = (o, name, v) => {
     const k = kindOf(o), n = name.toUpperCase();
-    if (k === 'DOC' && n === 'ACTIVELAYER') { const l = val(v); if (!(l instanceof VlaObject) || !String(l.id).startsWith('T|LAYER|')) fail(t('dize bekleniyordu: {x}', { x: show(l) })); if (layer(l).frozen) fail(t('Donuk katman geçerli yapılamaz: {name}', { name: layer(l).name })); pickCurrent(host.editor, 'currentLayer', layer(l).name); return null; }
+    if (k === 'DOC' && n === 'ACTIVELAYER') { const l = val(v); if (!(l instanceof VlaObject) || !String(l.id).startsWith('T|LAYER|')) fail(t('dize bekleniyordu: {x}', { x: show(l) })); if (layer(l).frozen) fail(t('Dondurulmuş katman geçerli yapılamaz: {name}', { name: layer(l).name })); pickCurrent(host.editor, 'currentLayer', layer(l).name); return null; }
     if (k === 'REC' && rec(o).tbl === 'LAYER') { const f = by(LAYER, n); if (!f?.set) known(name); commitLayer(doc(), host, `VLA ${name}`, layer(o), (L) => f.set(L, v)); return null; }
     return known(name);
   };
@@ -183,7 +183,7 @@ export function installVlaApp(lisp, host, base) {
   };
   const names = (list, kind, n) => list().find((x) => up(nameOf(x)) === up(n)) || fail(t('Anahtar bulunamadı: {name}', { name: n }));
   const COLL = {
-    Item: (o, k) => { const x = val(k), l = items(o); if (typeof x === 'string') return names(() => l, null, x); const i = num(x); return l[i] || fail(t('dizin sınır dışında: {i}', { i })); },
+    Item: (o, k) => { const x = val(k), l = items(o); if (typeof x === 'string') return names(() => l, null, x); const i = num(x); return l[i] || fail(t('indis sınır dışında: {i}', { i })); },
   };
   const tr = (o, label, m) => { const r = ref(o); r.write(label, (e) => { normalizeOcs(e); transformEntity(e, m); }); return null; };
   const about = (p, m) => mul(translate(p[0], p[1]), mul(m, translate(-p[0], -p[1])));
@@ -195,7 +195,7 @@ export function installVlaApp(lisp, host, base) {
     if (!b) { const o = []; tess(r.e, { m: I, layer: null, color: null, blocks: doc().blocks, depth: 0, styles: doc().textStyles }, o); b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of o) for (const q of p.rings || [p.pts || (p.t === 'text' ? [p.x, p.y, p.x + (p.h || 0) * 0.8 * String(p.str || '').length, p.y + (p.h || 0)] : [])]) for (let i = 0; i + 1 < q.length; i += 2) { b[0] = Math.min(b[0], q[i]); b[1] = Math.min(b[1], q[i + 1]); b[2] = Math.max(b[2], q[i]); b[3] = Math.max(b[3], q[i + 1]); } }
     return Number.isFinite(b[0]) ? b : fail(t('Nesnenin sınır kutusu yok'));
   };
-  const vert = (e, i) => (e.vertices || []).filter((q) => !(q.flag & 16))[num(i)] || fail(t('dizin sınır dışında: {i}', { i: num(i) }));
+  const vert = (e, i) => (e.vertices || []).filter((q) => !(q.flag & 16))[num(i)] || fail(t('indis sınır dışında: {i}', { i: num(i) }));
   const ENT = {
     Delete: (o) => { const r = own(o); if (doc().isLocked?.(r.it)) fail(t('nesne kilitli katmanda: {layer}', { layer: r.e.layer })); doc().deleteIds('VLA Delete', [r.id]); return null; },
     Erase: (o) => ENT.Delete(o), Update: () => null, Highlight: () => null,
@@ -220,7 +220,7 @@ export function installVlaApp(lisp, host, base) {
     SetBulge: (o, i, v) => { ref(o).write('VLA SetBulge', (e) => { vert(e, i).bulge = num(v); }); return null; },
     GetWidth: (o, i, a, b) => { const e = ref(o).e, q = vert(e, i); setOut(a, q.startWidth ?? e.constantWidth ?? 0); setOut(b, q.endWidth ?? e.constantWidth ?? 0); return null; },
     SetWidth: (o, i, a, b) => { ref(o).write('VLA SetWidth', (e) => { for (const q of e.vertices) { q.startWidth ??= e.constantWidth || 0; q.endWidth ??= e.constantWidth || 0; } e.constantWidth = 0; Object.assign(vert(e, i), { startWidth: num(a), endWidth: num(b) }); }); return null; },
-    AddVertex: (o, i, p) => { const q = nums(p); ref(o).write('VLA AddVertex', (e) => { const k = num(i); if (!(k >= 0 && k <= e.vertices.length)) fail(t('dizin sınır dışında: {i}', { i: k })); e.vertices.splice(k, 0, { x: q[0], y: q[1], bulge: 0 }); }); return null; },
+    AddVertex: (o, i, p) => { const q = nums(p); ref(o).write('VLA AddVertex', (e) => { const k = num(i); if (!(k >= 0 && k <= e.vertices.length)) fail(t('indis sınır dışında: {i}', { i: k })); e.vertices.splice(k, 0, { x: q[0], y: q[1], bulge: 0 }); }); return null; },
     IntersectWith: (o, other, ext) => { // 0 yok, 1 bu nesne, 2 öteki, 3 ikisi uzatılır
       const A = ref(o), B = ref(val(other)), m = num(ext), out = [];
       for (const x of itemShapes(A.e, doc().blocks) || []) for (const y of itemShapes(B.e, doc().blocks) || []) for (const p of extIntersectionsAll(x.sh, y.sh)) { if (!(m & 1) && !onShape(x.sh, p, 1e-8)) continue; if (!(m & 2) && !onShape(y.sh, p, 1e-8)) continue; if (!out.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-8)) out.push(p); }

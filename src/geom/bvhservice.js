@@ -138,7 +138,7 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
     if (!p) return;
     pending.delete(m.id);
     if (m.type === 'done') p.resolve(m.result);
-    else { const err = new Error(trMsg(m.error?.message || N_('BVH hatası'))); err.name = m.error?.name || 'Error'; p.reject(err); }
+    else { const err = new Error(trMsg(m.error?.message || N_('Görünürlük hesabında hata'))); err.name = m.error?.name || 'Error'; p.reject(err); }
   };
   let local = null;
   const inlineHandler = () => local || (local = createBvhHandler((msg) => settle(msg)));
@@ -150,11 +150,11 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
       w = null;
       const list = [...pending.values()];
       pending.clear();
-      for (const p of list) p.reject(new Error(trMsg(N_('BVH arka plan işlemi durdu; BVH yeniden kurulmalı'))));
+      for (const p of list) p.reject(new Error(trMsg(N_('Görünürlük hesabı yarıda kaldı; hesabı yeniden başlatın'))));
     };
   }
   function send(msg, transfer = []) {
-    if (dead) return Promise.reject(new Error(trMsg(N_('BVH istemcisi kapatıldı'))));
+    if (dead) return Promise.reject(new Error(trMsg(N_('Görünürlük hesabı kapatıldı'))));
     const id = ++seq;
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject });
@@ -188,7 +188,7 @@ export function createBvhClient({ worker = 'auto', WorkerImpl = null } = {}) {
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const p of pending.values()) p.reject(new Error(trMsg(N_('BVH istemcisi kapatıldı'))));
+      for (const p of pending.values()) p.reject(new Error(trMsg(N_('Görünürlük hesabı kapatıldı'))));
       pending.clear();
     },
   };

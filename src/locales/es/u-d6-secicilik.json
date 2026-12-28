@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolerancias de la unidad de disparo electrónica supuestas (datos del fabricante)",
   "Seçici olmayan çiftler": "Pares no selectivos",
   "Kısmen seçici çiftler": "Pares parcialmente selectivos",
-  "Seçiciliği değerlendirilemeyen çiftler": "Pares cuya selectividad no se pudo evaluar",
+  "Seçiciliği kontrol edilemeyen çiftler": "Pares cuya selectividad no se pudo evaluar",
   "Tam seçici, ama kabuller doğrulanacak": "Selectividad total, pero hay que confirmar los supuestos",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ajuste Ii no introducido: {kabul}. Introduzca el ajuste real del interruptor; puede ser igual al valor supuesto",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (curva {curve}: límite superior típico del fabricante {m}·In, confirme con los datos del fabricante)",

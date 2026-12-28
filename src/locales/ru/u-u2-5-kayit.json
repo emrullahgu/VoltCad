@@ -75,7 +75,7 @@
   "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "Полноцветные значения не записываются, используется ближайший индекс цвета: слоёв: {n}, объектов: {m}",
   "Saydamlık yazılmaz: {n} katman ya da nesne": "Прозрачность не записывается, слоёв или объектов: {n}",
   "Nesne grupları yazılmaz: {list}": "Группы объектов не записываются: {list}",
-  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "У {n} полилиний при повторном чтении отличается признак замкнутости или непрерывности типа линий: {list}",
+  "{n} polyline'ın kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "У {n} полилиний при повторном чтении отличается признак замкнутости или непрерывности типа линий: {list}",
   "Atılan uzantı sözlüğü: {n}": "Отброшено словарей расширений: {n}",
   "Yazılmayan XDATA: {n} nesne": "Не записаны XDATA, объектов: {n}",
   "Henüz son dosya yok.": "Недавних файлов пока нет.",

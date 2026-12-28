@@ -13,7 +13,7 @@
   "İndirme başlıyor…": "正在开始下载…",
   "Kurulum dosyası indirme ({size})": "安装程序下载 ({size})",
   "Kurulum başlatıldı; VoltCAD kapanıyor.": "安装程序已启动；VoltCAD 正在关闭。",
-  "Kurulum dosyası klasöründe gösterildi.": "已在文件夹中显示安装程序。",
+  "Kurulum dosyası, bulunduğu klasörde gösterildi.": "已在文件夹中显示安装程序。",
   "Güncellemeler": "更新",
   "Kurulu sürüm: {version} ({platform}, {arch})": "已安装版本：{version}（{platform}，{arch}）",
   "VoltCAD güncellemeleri kendiliğinden denetlemez ve indirmez. Denetim yalnız bu düğmeyle, izninizle yapılır; çiziminiz ya da kişisel veriniz gönderilmez. Bildirim ve kurulum dosyası Ed25519 imzası ve SHA-256 özetiyle doğrulanır.": "VoltCAD 不会自行检查或下载更新。仅在您点击此按钮并许可后才进行检查；不会发送您的图形和个人数据。更新清单和安装程序通过 Ed25519 签名和 SHA-256 校验和进行验证。",
@@ -40,7 +40,7 @@
   "İndirme sürüyor.": "正在下载。",
   "Güncelleme denetimi için izin verilmedi; hiçbir şey gönderilmedi.": "未授予更新检查的许可；未发送任何内容。",
   "İptal edildi.": "已取消。",
-  "Güncelleme işlemi başarısız.": "更新操作失败。",
+  "Güncelleme tamamlanamadı.": "更新操作失败。",
   "VoltCAD güncel ({current}).": "VoltCAD 已是最新版本 ({current})。",
   "Sunucu daha önce görülenden eski bir bildirim verdi; geri alma saldırısına karşı reddedildi.": "服务器提供的清单比之前见过的更旧；为防范回滚攻击已拒绝。",
   "{version} sürümüne bu sürümden doğrudan geçilemez; önce ara sürümü kurun.": "无法从此版本直接更新到 {version}；请先安装中间版本。",
@@ -55,7 +55,7 @@
   "Güncellemeyi kur": "安装更新",
   "VoltCAD {version} kurulsun mu?": "是否安装 VoltCAD {version}？",
   "Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.": "将打开安装程序并关闭 VoltCAD。如有未保存的图形，请先保存。",
-  "İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.": "将在文件夹中显示下载的文件；由您自行启动安装。",
+  "İndirilen dosya, bulunduğu klasörde gösterilecek; kurulumu siz başlatırsınız.": "将在文件夹中显示下载的文件；由您自行启动安装。",
   "{version} indirildi ve SHA-256 özeti doğrulandı.": "{version} 已下载；SHA-256 校验和已验证。",
   "İndirme izni bekleniyor…": "正在等待下载许可…",
   "Kurulum onayı bekleniyor…": "正在等待安装确认…",
@@ -64,8 +64,8 @@
   "Çizim EKSİK gösteriliyor: blokların içindeki nesne sayısı sınırı aştığı için {n} blok tam çizilmedi ({names}).": {
     "other": "图形显示不完整：{n} 个块参照超出展开限制（{names}）。"
   },
-  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "输出不完整：{n} 个块参照在限制处被截断",
-  "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "打印、图像和三维输出也将不完整。对象数据不会丢失：保存图形时块将原样写入。",
+  "EKSİK ÇIKTI: {n} blok çok fazla nesne içerdiği için tam basılmadı": "输出不完整：{n} 个块参照在限制处被截断",
+  "Yazdırma, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "打印、图像和三维输出也将不完整。对象数据不会丢失：保存图形时块将原样写入。",
   "{n} nesne seçildi": {
     "other": "已选择 {n} 个对象"
   },

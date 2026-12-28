@@ -1,11 +1,11 @@
 {
-  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "Quando un disegno aperto da DXF viene salvato di nuovo in DXF, applica una patch al file di origine (1: tutto ciò che è invariato viene scritto tale e quale) / riscrivi da zero (0)",
+  "DXF'ten açılan çizimi DXF olarak kaydederken: 1 kaynak dosyada yalnız değişenleri yaz (değişmeyen her şey aynen kalır), 0 dosyayı baştan yaz": "Quando un disegno aperto da DXF viene salvato di nuovo in DXF, applica una patch al file di origine (1: tutto ciò che è invariato viene scritto tale e quale) / riscrivi da zero (0)",
   "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH deve essere 0 o 1",
   "kaynak dosya yeniden okunamadı": "impossibile rileggere il file di origine",
   "kaynak sürüm R2000 öncesi": "la versione di origine è anteriore a R2000",
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "sono stati aggiunti, eliminati o rinominati dei layout",
   "kaynakta gerekli bölümler yok": "nell'origine mancano sezioni obbligatorie",
-  "yama sırasında hata": "errore durante l'applicazione della patch",
+  "dosyadaki değişiklikler işlenirken hata oluştu": "errore durante l'applicazione della patch",
   "yazılan içerik denetim için okunamadı": "impossibile rileggere il contenuto scritto per il controllo",
   "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "Il DXF è stato riscritto da zero: non è stato possibile usare come base il file originale ({why}). I dati che VoltCAD non riconosce potrebbero non essere stati conservati; tenere una copia del file originale.",
   "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
@@ -13,17 +13,17 @@
     "many": "Impossibile scrivere le modifiche di {n} oggetti; è stato mantenuto lo stato originale dell'origine (finestre di layout: {vp}). Salvare il disegno anche come .vcad.",
     "other": "Impossibile scrivere le modifiche di {n} oggetti; è stato mantenuto lo stato originale dell'origine (finestre di layout: {vp}). Salvare il disegno anche come .vcad."
   },
-  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+  "DXF kaydı: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "one": "Patch dell'origine DXF: impossibile scrivere la modifica di {n} definizione (tipo di linea non usato, stato layer, stile di quota, imposta pagina).",
     "many": "Patch dell'origine DXF: impossibile scrivere le modifiche di {n} definizioni (tipo di linea non usato, stato layer, stile di quota, imposta pagina).",
     "other": "Patch dell'origine DXF: impossibile scrivere le modifiche di {n} definizioni (tipo di linea non usato, stato layer, stile di quota, imposta pagina)."
   },
-  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+  "DXF kaydı: {n} tanım silinmedi, çünkü kaynak dosyadan aynen korunan nesneler bunları kullanıyor: {list}.": {
     "one": "Patch dell'origine DXF: {n} definizione non è stata eliminata perché usata da oggetti conservati dall'origine: {list}.",
     "many": "Patch dell'origine DXF: {n} definizioni non sono state eliminate perché usate da oggetti conservati dall'origine: {list}.",
     "other": "Patch dell'origine DXF: {n} definizioni non sono state eliminate perché usate da oggetti conservati dall'origine: {list}."
   },
-  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "Patch dell'origine (ultimo salvataggio): {kept} oggetti copiati tali e quali dall'origine, {changed} modificati, {added} nuovi, {deleted} eliminati; {foreign} record non riconosciuti conservati tali e quali.",
+  "Son kayıt: {kept} nesne aynen korundu, {changed} nesne değişti, {added} nesne eklendi, {deleted} nesne silindi; tanınmayan {foreign} kayıt aynen korundu.": "Patch dell'origine (ultimo salvataggio): {kept} oggetti copiati tali e quali dall'origine, {changed} modificati, {added} nuovi, {deleted} eliminati; {foreign} record non riconosciuti conservati tali e quali.",
   "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "Alcuni indici di colore e flag di stampa di layer o oggetti non sono stati scritti nel DWG",
   "Tablo işareti": "Indicatore di tabella"
 }

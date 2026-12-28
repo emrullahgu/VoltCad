@@ -181,7 +181,7 @@ registerMenuItem({ label: t('Çizim durumu (STATUS)'), kbd: 'STATUS', run: () =>
 // ---------------------------------------------------------------- REGENAUTO
 ses('REGENMODE', 'int', 1, t('Otomatik yeniden oluşturma (VoltCAD çizimi her zaman güncel tutar; değer uyumluluk içindir)'), { values: [0, 1] });
 registerTool('regenauto', (ed) => promptTool(ed, { start(tl) {
-  prompt(ed, tl, t('Kip girin'), { title: 'REGENAUTO', inputKind: 'keyword', keywords: TM_SETS[1], default: gv(ed, 'REGENMODE') ? 'on' : 'off', onKeyword: (id) => { sv(ed, 'REGENMODE', id === 'on' ? 1 : 0); ed.finishTool(t('VoltCAD çizimi her zaman güncel tutar; ayar yalnız uyumluluk için saklanır')); } });
+  prompt(ed, tl, t('Mod girin'), { title: 'REGENAUTO', inputKind: 'keyword', keywords: TM_SETS[1], default: gv(ed, 'REGENMODE') ? 'on' : 'off', onKeyword: (id) => { sv(ed, 'REGENMODE', id === 'on' ? 1 : 0); ed.finishTool(t('VoltCAD çizimi her zaman güncel tutar; ayar yalnız uyumluluk için saklanır')); } });
 } }));
 registerCommand(['REGENAUTO'], 'regenauto');
 

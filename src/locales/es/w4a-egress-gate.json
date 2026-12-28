@@ -21,7 +21,7 @@
   "İlk gönderim": "Primer envío",
   "Yalnız bu proje: {scope}": "Solo este proyecto: {scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "Este permiso está desactivado de forma predeterminada. Aunque lo conceda, antes de cada envío se le mostrará qué se va a enviar y se le pedirá su confirmación. Puede retirarlo en cualquier momento en la pestaña Privacidad (comando GIZLILIK).",
-  "İzin verme": "No permitir",
+  "İzin verilmesin": "No permitir",
   "İzin ver": "Permitir",
   "Gönderim önizlemesi": "Vista previa del envío",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "La dirección es este equipo (servidor local); los datos no salen del equipo.",

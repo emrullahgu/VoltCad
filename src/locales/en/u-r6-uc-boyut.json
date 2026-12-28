@@ -52,7 +52,7 @@
     "one": " — {n} solid skipped ({v})",
     "other": " — {n} solids skipped ({v})"
   },
-  " — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)": {
+  " — {n} katının kesin B-rep verisi korunamadı (ağ katısı olarak kaldı)": {
     "one": " — {n} solid lost its exact B-rep data (kept as a mesh solid)",
     "other": " — {n} solids lost their exact B-rep data (kept as mesh solids)"
   },
@@ -113,7 +113,7 @@
   "Koniklik açısı bu profil ve yükseklik için çok büyük": "The taper angle is too large for this profile and height",
   "Katı ölçüleri sıfırdan büyük olmalı": "Solid dimensions must be greater than zero",
   "Düzlem tanımlanamadı": "Could not define the plane",
-  "Katı su geçirmez değil (açık yüzey); işlem yapılamadı": "The solid is not watertight (open surface); operation failed",
+  "Katı kapalı hacim değil (açık yüzey); işlem yapılamadı": "The solid is not watertight (open surface); operation failed",
   "Loft için en az iki kesit gerekir": "Loft needs at least two cross sections",
   "Loft kesitleri sırayla artan ya da azalan kotlarda olmalı": "Loft cross sections must be at steadily rising or falling elevations",
   "Loft: nokta yalnız ilk ya da son kesit olabilir": "Loft: a point can only be the first or last cross section",

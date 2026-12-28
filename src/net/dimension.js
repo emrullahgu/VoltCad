@@ -858,7 +858,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
 /** Seçici olmayan / kısmen seçici / değerlendirilemeyen ve kabulle "tam" çiftlerin adları: [{label, list}] (özet satırları). out: belge dili */
 export function selectivityNames(pairs, { out = false } = {}) {
   const T = out ? tOut : t;
-  const L = [['yok', T(N_('Seçici olmayan çiftler'))], ['kısmi', T(N_('Kısmen seçici çiftler'))], ['bilinmiyor', T(N_('Seçiciliği değerlendirilemeyen çiftler'))], ['tam', T(N_('Tam seçici, ama kabuller doğrulanacak'))]];
+  const L = [['yok', T(N_('Seçici olmayan çiftler'))], ['kısmi', T(N_('Kısmen seçici çiftler'))], ['bilinmiyor', T(N_('Seçiciliği kontrol edilemeyen çiftler'))], ['tam', T(N_('Tam seçici, ama kabuller doğrulanacak'))]];
   return L.map(([l, label]) => ({ level: l, label, list: (pairs || []).filter((p) => p.level === l && (l !== 'tam' || p.confirm)).map((p) => (out ? `${p.upOut ?? p.up} → ${p.downOut ?? p.down}` : `${p.up} → ${p.down}`)) })).filter((x) => x.list.length);
 }
 

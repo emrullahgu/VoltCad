@@ -412,7 +412,7 @@ export function reportSection(D, ctx = {}) {
       D.para(tOut('ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.'), 7.6, { color: '0.3 0.3 0.35' });
       for (const u of rows) if (u.check.ok && u.check.pass == null) reportFinding(ctx, { code: 'BUSWAY.UNCHECKED', severity: 'unchecked', message: tOut('Bara kanalı ({label}): kontrol edilemedi — eksik: {list}', { label: u.label, list: u.check.missing.map((x) => toOut(x)).join(', ') }), clause: '', fix: null });
       for (const u of rows) if (!u.check.ok) sectionFailed(ctx, `${tOut('Bara kanalları (IEC 61439-6)')} — ${u.label}: ${u.check.errors.map((e) => toOut(e)).join('; ')}`);
-      for (const u of rows) if (u.check.ok && u.check.pass === false) ctx.issues?.push(tOut('Bara kanalı ({label}): denetim başarısız', { label: u.label }));
+      for (const u of rows) if (u.check.ok && u.check.pass === false) ctx.issues?.push(tOut('Bara kanalı ({label}): uygun değil', { label: u.label }));
     }
   }
 }

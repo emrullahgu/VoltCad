@@ -16,13 +16,13 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.<!-- /geliştirici -->
 
 | Komut | Takma adlar | İşlev |
 |---|---|---|
-| `DWGSAVEBACK` | `DWGYERINDE`, `DWGGERIKAYDET` | Çizimi özgün DWG sürümüyle yerinde kaydeder; yapılamazsa nedenini gösterir ve yedek yazıcıyı önerir |
+| `DWGSAVEBACK` | `DWGYERINDE`, `DWGGERIKAYDET` | Çizimi özgün DWG sürümüyle yerinde kaydeder; yapılamazsa nedenini gösterir ve yedek kayıt yolunu önerir |
 
 - Menü: **Dosya → Dışa aktar → DWG: özgün sürümle kaydet (yerinde)…** (üst çubuktaki **Dışa aktar ▾** listesinde de vardır)
 - `Ctrl+S`: yalnız `DWGCTRLS = 1` iken bu yolu kullanır (kullanıcı kapsamı, varsayılan `0`; ayrıntı aşağıda, §Kaydet bağlantısı).
   **Farklı kaydet** listesindeki "DWG (özgün sürüm)" bu ayardan bağımsızdır; çizim yerinde kaydedilebilen bir DWG'den açıldıysa sunulur.
   Varsayılan, çıktılar AutoCAD / ODA'da denetlenene kadar kapalı kalır. `0` iken pencere açılmaz, mevcut DXF kaydı sürer.
-- Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek yazıcı kullanılır
+- Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek kayıt yolu kullanılır
   (`DWGSAVEBACK` yedek seçenekler penceresini açar).
 - Kapatma anahtarı (geliştirici): `localStorage['voltcad.dwgInplace'] = '0'` ya da Node'da `VOLTCAD_DWG_INPLACE=0`.
 - Masaüstünde dosya, kullanıcının açtığı `.dwg` yoluna pencere açılmadan yazılır (`ISAVEBAK` açıksa önce `.bak` yedeği alınır,
@@ -65,9 +65,9 @@ gelindiyse **DXF 2004 olarak kaydet**, ya da **Vazgeç**. Özgün dosyaya dokunu
 | R2000 (AC1015) | değiştir / ekle / sil | `samples/example_2000.dwg` |
 | R2018 (AC1032) | değiştir / ekle / sil | `samples/example_2018.dwg` |
 | R2010 (AC1024), R2013 (AC1027) | değiştir / ekle / sil (kod düzeyinde, açık onayla) | **örnek dosya yok, sınanmadı** |
-| R13/R14, R2004 (AC1018), R2007 (AC1021) | hayır | Kullanıcıya "bu sürüm desteklenmiyor" bildirimi + yedek yazıcı |
+| R13/R14, R2004 (AC1018), R2007 (AC1021) | hayır | Kullanıcıya "bu sürüm desteklenmiyor" bildirimi + yedek kayıt yolu |
 
-R2010 ve R2013'te varsayılan seçenek yedek yazıcıdır. Kullanıcı uyarı penceresinde "Yine de yerinde kaydet (farklı adla)" seçerse
+R2010 ve R2013'te varsayılan seçenek yedek kayıt yoludur. Kullanıcı uyarı penceresinde "Yine de yerinde kaydet (farklı adla)" seçerse
 yerinde kayıt yapılır ve dosya adı her seferinde sorulur; özgün dosyanın üzerine sessizce yazılmaz.
 
 Desteklenmeyen sürümde bildirim dosya sürümünü, nedenini ve desteklenen sürümleri gösterir.
@@ -138,4 +138,4 @@ listede bu biçim seçili gelir.
 - `TDUPDATE` ve AcDb:ObjFreeSpace güncellenmez.
 - R2004+ sayfa düzeni AutoCAD'inkiyle aynı değildir (yeniden numaralama, boşluk sayfası yok); bölüm içerikleri aynıdır.
 - Paftayı görüntülemek (kâğıt uzayı belgesinin kurulması) belge özetini değiştirebilir; o durumda yerinde kayıt yerine yedek
-  yazıcı önerilir (güvenli taraf).
+  kayıt yolu önerilir (güvenli taraf).

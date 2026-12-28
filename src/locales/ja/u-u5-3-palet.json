@@ -59,7 +59,7 @@
     "other": "{n} 個のビューポート"
   },
   "Çizime ekle": "図面に追加",
-  "Donuk katman geçerli yapılamaz: {name}": "フリーズされた画層は現在の画層にできません: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "フリーズされた画層は現在の画層にできません: {name}",
   "{n} tanım": {
     "other": "{n} 個の定義"
   },
@@ -106,7 +106,7 @@
   "Geçerli: {name}": "現在: {name}",
   "Kapalı: aç": "非表示: 表示する",
   "Açık: kapat": "表示: 非表示にする",
-  "Donuk: çöz": "フリーズ: フリーズ解除する",
+  "Dondurulmuş: çöz": "フリーズ: フリーズ解除する",
   "Çözük: dondur": "フリーズ解除: フリーズする",
   "Kilitli: kilidi aç": "ロック: ロック解除する",
   "Kilitsiz: kilitle": "ロック解除: ロックする",
@@ -137,7 +137,7 @@
   },
   "Sütunları varsayılana döndür": "列を既定に戻す",
   "Katmanları buraya sürükleyerek gruba ekleyin": "ここに画層をドラッグしてグループに追加します",
-  "Süzgeç ağacı": "フィルター ツリー",
+  "Filtre ağacı": "フィルター ツリー",
   "Yeni katman (Alt+N)": "新規画層（Alt+N）",
   "Katmanı sil (Alt+D)": "画層を削除（Alt+D）",
   "Geçerli yap (Alt+C)": "現在に設定（Alt+C）",
@@ -168,11 +168,11 @@
   "Araç paletinden bir tarama öğesi seçin": "ツール パレットからハッチング項目を選択してください",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "HATCH {pattern} — ハッチングする領域の内側をクリック（Enter: 終了）",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "画層「{name}」にはオブジェクトがあります。画層を削除するには LAYDEL、オブジェクトを移動するには LAYMRG を使用してください。",
-  "Sonsuz çizgi": "構築線",
+  "Yapı çizgisi": "構築線",
   "Paragraf yazı": "マルチテキスト",
   "desensiz tarama öğesi atlandı": "パターンのないハッチング項目をスキップしました",
   "Elektrik sembolleri": "電気シンボル",
   "Semboller": "シンボル",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "「{name}」は再定義できません。図面内のネストされたブロックに含まれています（循環参照）",
-  "sayfa\u0004Çizdirme": "印刷"
+  "sayfa\u0004Yazdırma": "印刷"
 }

@@ -241,7 +241,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
     if (wr) {
       if (wr.E_cal > S.thresholdCal) issue('ARC.THRESH', 'warning', (T) => T('{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)', { name: bus.name, E_cal: wr.E_cal.toFixed(1), thresholdCal: S.thresholdCal }), bus, { E_cal: wr.E_cal });
       ent.thresholdBoundary_mm = boundaryForThreshold(wr.res, calToJ(S.thresholdCal));
-      if (cfg.config !== 'VCB') issue('ARC.COEF', 'info', (T) => T('{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın', { name: bus.name, config: cfg.config }), bus);
+      if (cfg.config !== 'VCB') issue('ARC.COEF', 'info', (T) => T('{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — programdaki katsayıları IEEE 1584-2018 metniyle karşılaştırıp doğrulayın', { name: bus.name, config: cfg.config }), bus);
       if (S.dguv && levelOf(wr.Un_V / 1000) === 'lv') {
         const maxRow = ent.rows.filter((r) => r.res.ok && r.kase !== 'min').reduce((a, b) => (!a || b.Ibf_kA > a.Ibf_kA ? b : a), null) || wr;
         const tk = num(cfg.dguv?.tk_s) ?? (maxRow.res.full?.T_ms ?? maxRow.T_ms) / 1000;

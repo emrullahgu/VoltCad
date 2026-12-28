@@ -28,7 +28,7 @@ test('ters ya da kaymış anlam', () => {
 });
 
 test('yazılacak sözcük programın kabul ettiği sözcüktür', () => {
-  const hint = ar['Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
+  const hint = ar['Filtre: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
   assert.deepEqual(words, ['(فارغ)', '(غير فارغ)']);
   assert.deepEqual(words.map((w) => ['', 'x'].map((t) => compileFilter(w)(t, t))), [[true, false], [false, true]]);
   assert.match(ar['{cable}: damarlar belirlenemedi — tip ("5G1,5") ya da DAMARLAR girin'], /DAMARLAR/);

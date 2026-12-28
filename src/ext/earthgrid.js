@@ -141,8 +141,8 @@ function checkNodes(r) {
     : t('GPR = {GPR} V > Edokunma,{w}: ağ (Em) ve adım (Es) kontrolü belirleyicidir', { GPR: fmt(r.GPR, 0), w })));
   out.push(h('div', { style: 'margin-top:4px' }, h('span', { class: r.safe ? 'ok' : 'bad' }, r.safe
     ? t('Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini{v} sağlıyor', { v: r.UTp != null ? t(' ve UTp sınırını ({v})', { v: utpTag(r) }) : '' })
-    : r.dfUnknown ? t('Karar verilemez: Df ya da X/R girilmedi, ağ akımı daha büyük olabilir. Asimetri payıyla ölçüt aşılabilir.')
-    : r.undetermined ? t('Karar verilemez: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz')
+    : r.dfUnknown ? t('Kontrol edilemedi: Df ya da X/R girilmedi, ağ akımı daha büyük olabilir. Asimetri payıyla ölçüt aşılabilir.')
+    : r.undetermined ? t('Kontrol edilemedi: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz')
     : t('Tasarım ölçütleri sağlamıyor — aralığı küçültün, çubuk / iletken ekleyin, yüzey tabakası kullanın veya IG\'yi azaltın'))));
   if (noteStale(r)) out.push(h('div', { style: WARN }, '⚠ ' + t('Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)', { Rg: fmt(r.Rg, 2), Em: fmt(r.Em, 2) })));
   for (const tl of r.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tl));
@@ -295,7 +295,7 @@ registerReportSection((D, ctx = {}) => {
     if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
-    if (r.utp?.method) reportFinding(ctx, { code: 'TOPRAK.VERI', severity: 'unchecked', message: tOut('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı'), clause: '', fix: null });
+    if (r.utp?.method) reportFinding(ctx, { code: 'TOPRAK.VERI', severity: 'unchecked', message: tOut('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi'), clause: '', fix: null });
     D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.textOut || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
   }
   for (const tl of r.warningsOut || r.warnings) D.para(tOut('Uyarı: ') + toOut(tl), 8, { color: WARNC, gap: 0.4 });

@@ -218,7 +218,7 @@ registerTool('ncopy', (ed) => {
       };
       const pick = () => prompt(ed, tl, t('Kopyalanacak iç nesneleri seçin'), { title, onPoint: (p) => { add(p); pick(); }, onEnter: () => {
         if (!got.length) { ed.finishTool(); return; }
-        prompt(ed, tl, t('Taban noktasını belirtin'), { title, defaultText: t('yerinde kopyala'), onEnter: () => put([0, 0]), onPoint: (b) => {
+        prompt(ed, tl, t('Baz noktasını belirtin'), { title, defaultText: t('yerinde kopyala'), onEnter: () => put([0, 0]), onPoint: (b) => {
           base = [b[0], b[1]];
           prompt(ed, tl, t('İkinci noktayı belirtin'), { title, onEnter: () => put(base), onPoint: (q) => put([q[0] - base[0], q[1] - base[1]]) });
         } });
@@ -318,7 +318,7 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
       const n = findBlockName(md, s === '=' ? file : s.trim());
       if (n == null || /^\*/.test(n)) { msg(ed, t('Blok yok: {name}', { name: s === '=' ? file : s }), true); return; }
       write(file, { source: 'block', name: n });
-    }, { onEnter: () => prompt(ed, tl, t('Taban noktasını belirtin'), { title, onPoint: (p) => askObjects(ed, tl, { title, onDone: (ids) => (ids.length ? write(file, { source: 'objects', ids, base: [p[0], p[1]] }) : ed.finishTool()) }) }) });
+    }, { onEnter: () => prompt(ed, tl, t('Baz noktasını belirtin'), { title, onPoint: (p) => askObjects(ed, tl, { title, onDone: (ids) => (ids.length ? write(file, { source: 'objects', ids, base: [p[0], p[1]] }) : ed.finishTool()) }) }) });
   });
 } }));
 

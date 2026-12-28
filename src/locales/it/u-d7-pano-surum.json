@@ -17,7 +17,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "più quadri hanno lo stesso nome: rinominarli prima",
   "Panolar ({n})": "Quadri di distribuzione ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "Valori: questo progetto → altra copia. Il quadro selezionato viene preso con circuiti, impostazioni e dati di rete; gli altri non vengono toccati. Lo storico degli stati di avanzamento e le impostazioni generali del progetto non vengono presi.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "Valori: questo progetto → altra copia. Il quadro selezionato viene preso con circuiti, impostazioni e dati di rete; gli altri non vengono toccati. Lo storico degli stati di avanzamento e le impostazioni generali del progetto non vengono presi.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "I dati della sorgente (rete / trasformatore) differiscono tra le due copie e non vengono presi: i risultati di cortocircuito e caduta di tensione possono differire da quelli dell'altra copia.",
   "İşaretli panoları al": "Prendi quadri selezionati",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "Porta i quadri selezionati allo stato dell'altra copia (un solo passo di annullamento)",

@@ -27,7 +27,7 @@
   "çizgi tipi {c}": "тип линий {c}",
   "kalınlık {c}": "вес линий {c}",
   "saydamlık %{c}": "прозрачность {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Видовой экран {n}: заморожены {list}; переопределены {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Видовой экран {n}: заморожены {list}; переопределены {list2}",
   "Pencerede dondur": "Заморозить на видовом экране",
   "Pencerede çöz": "Разморозить на видовом экране",
   "Pencere görünürlüğünü sıfırla": "Сбросить видимость на видовом экране",
@@ -49,11 +49,11 @@
   "Saydamlık 0–90 arasında olmalı": "Прозрачность должна быть от 0 до 90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Имена слоёв (через запятую; допускаются * ?)",
   "Bu paftada pencere yok.": "На этом листе нет видовых экранов.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Имена новых слоёв, замороженных на всех видовых экранах",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Имена новых слоёв, замороженных на всех видовых экранах",
   "Geçersiz katman adı: {c}": "Недопустимое имя слоя: {c}",
   "Bu adlarda katman zaten var.": "Слои с такими именами уже существуют.",
-  "Pencerelerde donuk yeni katman": "Новый слой, замороженный на видовых экранах",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "Новый слой, замороженный на видовых экранах",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "Добавлен {n} слой; заморожен на всех видовых экранах",
     "few": "Добавлено {n} слоя; заморожены на всех видовых экранах",
     "many": "Добавлено {n} слоёв; заморожены на всех видовых экранах",
@@ -79,7 +79,7 @@
   "Yeni pencerelerde dondur": "Заморозить на новых видовых экранах",
   "Kalınlık (mm)": "Вес линий (мм)",
   "Saydamlık %": "Прозрачность %",
-  "Yeni pencerede donuk": "Заморожен на новых видовых экранах",
+  "Yeni pencerede dondurulmuş": "Заморожен на новых видовых экранах",
   "{n} katman daha var; aramayla daraltın": {
     "one": "Есть ещё {n} слой; сузьте список с помощью поиска",
     "few": "Есть ещё {n} слоя; сузьте список с помощью поиска",

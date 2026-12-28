@@ -61,7 +61,7 @@ export const LIMITS = { maxUnzipped: 200 * 1024 * 1024, maxEntries: 5000 };
 /** ZIP'i açar; anahtarlar '/' ile normalize edilir. Sınır aşılırsa Error. */
 export function unzipEntries(bytes, what = 'GLDF') {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (!isZip(u8)) throw new Error(t('{what}: ZIP kabı değil (dosya imzası PK bulunamadı)', { what }));
+  if (!isZip(u8)) throw new Error(t('{what}: ZIP dosyası değil (dosya imzası PK bulunamadı)', { what }));
   let total = 0, n = 0;
   let files;
   try {
@@ -287,7 +287,7 @@ export function parseProductXml(xml, { langs = ['tr', 'en'] } = {}) {
 export function readGldf(bytes, o = {}) {
   const entries = unzipEntries(bytes, 'GLDF');
   const px = [...entries.keys()].find((k) => k.toLowerCase() === 'product.xml') || [...entries.keys()].find((k) => /(^|\/)product\.xml$/i.test(k));
-  if (!px) throw new Error(t('GLDF: product.xml bulunamadı (GLDF kabı değil)'));
+  if (!px) throw new Error(t('GLDF: product.xml bulunamadı (GLDF dosyası değil)'));
   const model = parseProductXml(decodeBytes(entries.get(px)), o);
   for (const f of model.files.values()) {
     if (f.type === 'url') { continue; }

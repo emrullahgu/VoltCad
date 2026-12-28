@@ -18,7 +18,7 @@
   "{provider}: beklenmeyen yanıt": "{provider}: unexpected response",
   "{provider}: akış hatası": "{provider}: stream error",
   "{provider}: veri gönderme rızası yok": "{provider}: no consent to send data",
-  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "Egress gate is not set up; no network request was made",
+  "Ağ izni denetimi kurulu değil; ağ isteği yapılmadı": "Network permission control is not set up; no network request was made",
   "{provider}: API anahtarı girilmemiş": "{provider}: no API key entered",
   "{provider}: bağlantı kurulamadı": "{provider}: could not connect",
   "{provider}: yanıt JSON değil": "{provider}: response is not JSON",

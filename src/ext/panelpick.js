@@ -52,7 +52,7 @@ registry.panelPicker = function panelPicker(h, btn) {
       ...d.settings.map((f) => line(`~ ${[SECTION[f.path[0]] || f.path[0], ...f.path.slice(1).filter((x) => x !== 'panels' && x !== d.name).map(part)].join(' / ')}: ${STATE[f.from] ?? v(f.from)} → ${STATE[f.to] ?? v(f.to)}`)),
     ], 150));
   return [h('h4', { style: 'margin:8px 0 2px' }, t('Panolar ({n})', { n: L.length })),
-    h('div', { class: 'muted' }, t('Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.')),
+    h('div', { class: 'muted' }, t('Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.')),
     src(P) !== src(S.otherPanels) ? h('div', { style: 'color:var(--warn)' }, t('Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.')) : '',
     loose.length ? h('div', { style: 'color:var(--warn)' }, t('Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}', { list: loose.join(', ') })) : '',
     ...S.takeNotes.map((n) => h('div', { style: 'color:var(--warn)' }, n)),

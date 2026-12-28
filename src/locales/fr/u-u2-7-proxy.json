@@ -2,7 +2,7 @@
   "bilinmeyen uygulama": "application inconnue",
   "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW doit valoir 0, 1 ou 2",
   "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Affichage des objets proxy (d’une autre application) : 0 ne pas afficher, 1 graphisme enregistré, 2 cadre englobant uniquement",
-  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+  "DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
     "one": "{n} entité personnalisée (proxy) du DWG n’a pas pu être lue dans cette version : elle n’est pas affichée et ne sera pas écrite dans le DXF",
     "many": "{n} entités personnalisées (proxy) du DWG n’ont pas pu être lues dans cette version : elles ne sont pas affichées et ne seront pas écrites dans le DXF",
     "other": "{n} entités personnalisées (proxy) du DWG n’ont pas pu être lues dans cette version : elles ne sont pas affichées et ne seront pas écrites dans le DXF"
@@ -22,7 +22,7 @@
   "çizgi kalınlığı değiştirilemez": "épaisseur de ligne non modifiable",
   "görünürlüğü değiştirilemez": "visibilité non modifiable",
   "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Objet proxy : {list}, en raison des indicateurs d’autorisation définis par l’application d’origine — l’opération n’a pas été appliquée à ces objets",
-  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "Impossible de décomposer l’objet proxy : l’application d’origine n’autorise pas son effacement",
+  "Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor": "Impossible de décomposer l’objet proxy : l’application d’origine n’autorise pas son effacement",
   "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "Le dessin ne contient aucun objet personnalisé (proxy) d’une autre application",
   "taşı/döndür/ölçekle": "déplacer/faire pivoter/mettre à l’échelle",
   "kopyala": "copier",

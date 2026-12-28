@@ -12,7 +12,7 @@
   - **PE:** faz kesitine eşit (çok damarlı kablo, varsayılan) / Tablo 54.2 + adyabatik / mevcut değeri koru. **Ek E:** 2009 tablosu ya da AMD1:2024.
   - En çok paralel kablo (varsayılan 4), paralelde en küçük kesit (50 mm²), tek kabloda en büyük kesit (240 mm²), son devre sınırı (2017 / 2005).
   - Kutular: yalnız büyüt (varsayılan), cihazı da boyutlandır (In < Ib ise In = sonraki anma akımı), indirilmiş N (524.2.3), ayrı PE (k Tablo A.54.1), I²t verisi yoksa Ik²·t kabulü, pano düğmesi bu motoru kullansın, Mesajlar'a bulgu, elektrik raporuna ekle.
-  - **Koruma** bölümü (pano başına): sistem tipi (boş: üst pano / ağ / kaynaktan), TT topraklayıcı direnci RA [Ω], IT yalıtım izleme (IMD), ana KAK S tipi, SPD tipi / Up [kV] / Uc [V] / bağlantı iletkeni toplam boyu [m]; proje geneli: yapıda yıldırımlık (LPS), kaynak girişinde SPD zorunlu, Uw kategorisi.
+  - **Koruma** bölümü (pano başına): sistem tipi (boş: üst pano / ağ / kaynaktan), TT topraklayıcı direnci RA [Ω], IT yalıtım izleme (IMD), ana KAK S tipi, SPD tipi / Up [kV] / Uc [V] / bağlantı iletkeni toplam boyu [m]; proje geneli: yapıda yıldırımlık (YKS), kaynak girişinde SPD zorunlu, Uw kategorisi.
   - **Hesapla** sonucu uygulamadan gösterir: satır başına Ib, In, önce / sonra kesit (`n×S/S_PE`), Ö1…Ö4 durumu (hücrenin üstüne gelince bağıntının sayısal açılımı), belirleyici ölçüt, **kilit** kutusu (kesit kilidi), TCC seçicilik özeti. **Uygula** değişiklikleri pano cetveline yazar (kesit, `n`, `Spe`, `SN`, kablo adı; "cihazı da boyutlandır" seçiliyse devrenin ya da tali pano beslemesinin `In` değeri; kilitli ya da yalnız denetlenen satır ve DENETLE girilen `In` ile yargılanır). **CSV** kablo hesap cetvelini kaydeder.
 - **BOYUTLANDIRCSV** (KABLOCETVELI, SIZINGCSV; **Hesap → Sonuç listeleri (CSV / XLSX)** menüsü): kablo hesap cetveli — Ib, Ib kaynağı, In, cihaz, kesit önce/sonra, PE, N, Iz, kθ, kg, %e, Σ%e, Ik maks, Ik1 min, I²t, k²S², kesme süresi ve izin verilen süre, dört ölçüt durumu, belirleyici ölçüt, notlar (`;` ayraçlı, UTF-8 BOM).
 - **VCBOYUTMOTOR** (sistem değişkeni, 0/1): 1 iken pano düzenleyicisindeki "Kesitleri boyutlandır" düğmesi (`panel.js sizeCircuits`) bu motoru kullanır (seçili pano kapsamı, kayıtlı ayarlar); 0 iken eski yol (Iz + %e) aynen çalışır. Motor hata verirse eski yola düşülür.
@@ -90,8 +90,8 @@
 | PROT.TT_RA | hata / kontrol edilemedi | TT: RA·IΔn > 50 V (411.5.3); RA girilmemiş |
 | PROT.TT_NORCD | uyarı | TT'de devrede ve panoda KAK yok (411.5.4) |
 | PROT.IT_IMD | hata | IT bölümünün başladığı panoda (kök ya da TN / TT panodan beslenen) yalıtım izleme yok (411.6.3.1) |
-| PROT.SPD_MISSING | uyarı | Kaynak girişinde SPD yok (LPS varsa ya da "SPD zorunlu") (IEC 60364-4-44 443.4, doğrulanmalı) |
-| PROT.SPD_TYPE | hata | LPS var, kaynak girişinde Tip 1 / 1+2 değil (IEC 60364-5-53 534.4, doğrulanmalı) |
+| PROT.SPD_MISSING | uyarı | Kaynak girişinde SPD yok (YKS varsa ya da "SPD zorunlu") (IEC 60364-4-44 443.4, doğrulanmalı) |
+| PROT.SPD_TYPE | hata | YKS var, kaynak girişinde Tip 1 / 1+2 değil (IEC 60364-5-53 534.4, doğrulanmalı) |
 | PROT.SPD_UP | hata / kontrol edilemedi | Up + ΔU(bağlantı) > Uw; ΔU ≈ 1 kV/m (kabul); Uw: IEC 60364-4-44 Tablo 443.2 (230/400 V: I 1,5, II 2,5, III 4, IV 6 kV) |
 | PROT.SPD_LEAD | uyarı | Bağlantı iletkenleri toplam boyu a + b > 0,5 m (534.4.8, doğrulanmalı) |
 | PROT.SPD_UC | hata | Uc < 1,1·U0 (TN / TT) ya da < √3·U0 (IT) |

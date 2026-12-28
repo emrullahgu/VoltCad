@@ -52,7 +52,7 @@ export function setAttribText(e, tag, value) {
 
 /** Nesne katman adı doğrulaması (ızgara sütunu validate) */
 const layerValid = (v) => (String(v).trim() === '' ? t('boş olamaz') : layerNameOk(String(v)) ? null : t('geçersiz katman adı (< > / \\ " : ; ? * | = , ` yasak)'));
-const colorValid = (v) => (Number.isInteger(v) && v >= 0 && v <= 256 ? null : t('0–256 (0: BLOK, 256: KATMAN)'));
+const colorValid = (v) => (Number.isInteger(v) && v >= 0 && v <= 256 ? null : t('0–256 (0: BYBLOCK, 256: BYLAYER)'));
 const unitLabel = (u) => (u === 'deg' ? '°' : u === 'A' ? t('birim²') : u === 'L' ? t('birim') : '');
 
 /** Yinelenen kaynak satırı (UID'siz nesneler düzenlenemez) */
@@ -110,7 +110,7 @@ export function entitySource(doc, { type = '*', layer = null, uids = null } = {}
     { key: 'handle', label: t('Tanıtıcı'), xh: 'HANDLE', type: 'text', readOnly: true, width: 70, get: (r) => (r.e.handle != null ? String(r.e.handle) : '') },
     { key: 'type', label: t('Tür'), xh: 'TYPE', type: 'text', readOnly: true, width: 100, get: (r) => TYPE_TR[r.e.type] || r.e.type, differs: (v, r) => v !== (TYPE_TR[r.e.type] || r.e.type) && Object.values(TYPE_TR).includes(v) }, // başka dilde yazılmış tür adı fark sayılmaz
     { key: 'layer', label: t('Katman'), xh: 'LAYER', type: 'text', width: 120, readOnly: noUid, get: (r) => r.e.layer ?? '0', validate: layerValid },
-    { key: 'color', label: t('Renk'), xh: 'COLOR', type: 'int', width: 60, readOnly: noUid, get: (r) => (r.e.colorIndex >= 0 && r.e.colorIndex <= 256 ? r.e.colorIndex : 256), validate: colorValid, title: t('ACI renk numarası (256: KATMAN, 0: BLOK)') },
+    { key: 'color', label: t('Renk'), xh: 'COLOR', type: 'int', width: 60, readOnly: noUid, get: (r) => (r.e.colorIndex >= 0 && r.e.colorIndex <= 256 ? r.e.colorIndex : 256), validate: colorValid, title: t('ACI renk numarası (256: BYLAYER, 0: BYBLOCK)') },
   ];
   const single = type && type !== '*' && !/[*?,#@~]/.test(type);
   if (single) {

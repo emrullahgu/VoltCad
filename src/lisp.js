@@ -477,7 +477,7 @@ export class Lisp {
     const base = (n) => String(n).split(/[\\/]/).pop();
     d('OPEN', ([name, mode]) => {
       const n = base(str(name)), md = str(mode).toLowerCase()[0];
-      if (!'rwa'.includes(md)) throw new LispError(t('open: kip "r", "w" veya "a" olmalı'));
+      if (!'rwa'.includes(md)) throw new LispError(t('open: mod "r", "w" veya "a" olmalı'));
       const cur = vfs().get(n);
       if (md === 'r' && cur == null) return null;
       const f = new LFile(n, md, cur ?? ''); if (md !== 'r') this.files.add(f);

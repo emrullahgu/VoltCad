@@ -391,7 +391,7 @@ async function manageDialog() {
       p ? h('p', {}, lockLine(q) + (S.mode === 'error' ? t(' (bu oturumda kilit yazılamadı: {error})', { error: S.error }) : '') + (S.mode === 'readonly' ? t(' — çizim salt okunur.') : '')) : '',
       h('label', { class: 'chk' }, lockChk, t('Açtığım çizimleri kilitle (yanına <ad>.vclock yazılır)')),
       h('label', { class: 'chk' }, watchChk, t('Dosya diskte dışarıdan değişince haber ver')),
-      h('p', { class: 'muted' }, t('Kilit dosyası çizimle aynı klasördedir; aynı dosyayı açan diğer VoltCAD kullanıcıları kimin, hangi bilgisayardan, ne zamandan beri çalıştığını görür ve dosyanın üzerine kaydedemez. Program kapanınca kilit silinir; çökme ya da ağ kopmasında 30 dk sonra bayat sayılır.')),
+      h('p', { class: 'muted' }, t('Kilit dosyası çizimle aynı klasördedir; aynı dosyayı açan diğer VoltCAD kullanıcıları kimin, hangi bilgisayardan, ne zamandan beri çalıştığını görür ve dosyanın üzerine kaydedemez. Program kapanınca kilit silinir; çökme ya da ağ kopmasında 30 dk sonra geçersiz sayılır.')),
       h('div', { class: 'actions' }, ...acts.map((c) => h('button', { class: 'btn' + (c.primary ? ' primary' : ''), type: 'button', autofocus: !!c.primary, onclick: () => { resolve(c.key); close(); } }, c.label))));
   });
   await setPrefs({ lock: lockChk.checked, watch: watchChk.checked });
@@ -423,7 +423,7 @@ async function whoHas() {
     const info = q.info && !q.info.corrupt && !q.info.unreadable ? q.info : null;
     const rows = info ? [[t('Kullanıcı'), info.user], [t('Bilgisayar'), info.machine], [t('Açılış'), fmtTime(Date.parse(info.opened))], [t('Son etkinlik'), fmtTime(Date.parse(info.beat))], ['Program', info.app || 'VoltCAD']] : [];
     const k = await H.openDlg((f, resolve, close) => {
-      f.append(h('h2', {}, t('Kimde? — {path}', { path: baseName(q.path) })), h('p', { class: 'muted co-path' }, q.path), h('p', {}, lockLine(q)),
+      f.append(h('h2', {}, t('Dosya kimde açık? — {path}', { path: baseName(q.path) })), h('p', { class: 'muted co-path' }, q.path), h('p', {}, lockLine(q)),
         rows.length ? h('table', { class: 'co-table' }, ...rows.map(([a, b]) => h('tr', {}, h('th', {}, a), h('td', {}, b || '?')))) : '',
         q.autocad ? h('p', {}, t('AutoCAD (.dwl): {desc}', { desc: q.autocad.desc || '?' })) : '', // Ü2.8: AutoCAD kilidi
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve('other'); close(); } }, t('Başka çizim seç…')),

@@ -29,7 +29,7 @@ const W = {
 const OK = ['uygun', 'Uygun', 'UYGUN', 'UYGUN ✓', '✓ uygun', '{level} uygun', 'yeterli', 'sağlanıyor', 'sağlandı', 'seçici', 'tam seçici', ', tümü uygun', 'Tasarım uygun', 'Denetim: UYGUN', 'UYGUN — {summary}'];
 const BAD = ['uygun değil', 'Uygun değil', 'UYGUN DEĞİL', 'UYGUN DEĞİL ✗', '✖ uygun değil', '✗ uygun değil', 'yetersiz', 'sağlanmıyor', 'sağlanmadı', 'SEÇİCİ DEĞİL', ', uygun olmayan: {list}', 'Tasarım UYGUN DEĞİL', 'UYGUN DEĞİL — {summary}'];
 const UNK = ['kontrol edilemedi', 'Kontrol edilemedi', ' · kontrol edilemedi', 'değerlendirilemedi', 'seçicilik kontrol edilemedi', 'KONTROL EDİLEMEDİ –', ', kontrol edilemeyen: {list}', 'Kontrol edilemeyen devreler (eksik veri)',
-  'Kontrol edilemeyen ya da sağlanmayan koşullar:', '{n} kontrol edilemedi', '{n} satır kontrol edilemedi', ' · {n} denetim kontrol edilemedi', 'ACILDENETIM: {n} denetim kontrol edilemedi', '{n} madde çalıştırılamadı: kontrol edilemedi.', 'Bara kontrolü yapılamadı: {v}'];
+  'Kontrol edilemeyen ya da sağlanmayan koşullar:', '{n} kontrol edilemedi', '{n} satır kontrol edilemedi', ' · {n} denetim kontrol edilemedi', 'ACILDENETIM: {n} denetim kontrol edilemedi', '{n} madde çalıştırılamadı: kontrol edilemedi.', 'Bara kontrol edilemedi: {v}'];
 
 test('karar sözcükleri: uygun, uygun değil, kontrol edilemedi her dilde ayrı ve doğru yönde', () => {
   const bad = [];
@@ -73,7 +73,7 @@ test('kontrol edilemeyen / denetlenemeyen "kontrol edilmedi" diye çevrilmez (or
 
 test('bara kanalı denetimden geçmediyse "denetlenmedi / denetim yapılamadı" okunmaz', () => {
   const fail = { ar: /لم يجتز/, de: /nicht bestanden/, en: /does not pass/, es: /no supera/, fr: /non satisfaite/, it: /non superata/, ja: /不適合/, ko: /부적합/, pl: /negatywny/, 'pt-BR': /reprovado/, ru: /не пройдена/, 'zh-CN': /不合格/ };
-  for (const l of LANGS12) for (const s of get(l, 'Bara kanalı ({label}): denetim başarısız')) {
+  for (const l of LANGS12) for (const s of get(l, 'Bara kanalı ({label}): uygun değil')) {
     assert.match(s, fail[l], l); assert.doesNotMatch(s, NOTDONE[l], l); assert.doesNotMatch(s, W[l][2], l);
   }
 });

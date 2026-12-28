@@ -48,7 +48,7 @@
   "Masaüstü": "سطح المكتب",
   "Tarayıcı": "المتصفح",
   "Giriş yapıldı: {plan}": "تم تسجيل الدخول: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "لم يُضبط خادم حسابات (إصدار المجتمع).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "لم يُضبط خادم حسابات (إصدار المجتمع).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "تخزين الجلسة في المتصفح مُعطَّل؛ لا يمكن تسجيل الدخول.",
   "Tarayıcıda giriş": "تسجيل الدخول في المتصفح",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "فُتحت صفحة تسجيل الدخول إلى VoltCAD في متصفح النظام. أكمل تسجيل الدخول هناك؛ ستُغلق هذه النافذة تلقائيًا.",

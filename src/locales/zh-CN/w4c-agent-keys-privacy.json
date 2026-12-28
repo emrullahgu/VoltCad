@@ -82,5 +82,5 @@
   "Bu Linux oturumunda güvenli anahtarlık (libsecret / KWallet) yok; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.": "此 Linux 会话中没有安全密钥环（libsecret / KWallet）；密钥未写入磁盘。仅在本次会话期间保存在内存中。",
   "İşletim sistemi şifrelemesi kullanılamıyor; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.": "操作系统加密不可用；密钥未写入磁盘。仅在本次会话期间保存在内存中。",
   "Yeni anahtar yalnız bu oturum için geçerli; kayıtlı eski anahtar silindi. Kalıcı saklamak için AJANGIZLILIK komutundan kaydedin.": "新密钥仅在本次会话中有效；已删除先前存储的旧密钥。如需持久保存，请通过 AJANGIZLILIK 命令保存。",
-  "Uyarı: anahtar kasası bu derlemede yüklenmedi (masaüstü IPC modülü eksik). Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.": "警告：此版本中未加载密钥库（缺少桌面 IPC 模块）。密钥不会写入磁盘；仅在本次会话期间保存在内存中。请报告此错误。"
+  "Uyarı: anahtar kasası bu sürümde yüklenemedi. Anahtarlar diske yazılmaz; yalnız bu oturum boyunca bellekte tutulur. Lütfen bu hatayı bildirin.": "警告：此版本中未加载密钥库。密钥不会写入磁盘；仅在本次会话期间保存在内存中。请报告此错误。"
 }

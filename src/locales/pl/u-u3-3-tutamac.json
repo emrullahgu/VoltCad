@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "Kolor uchwytu pod kursorem (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "Kolor obrysu uchwytu (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "Uchwyty nie są pokazywane, gdy wybór zawiera więcej obiektów niż podano (0: bez limitu)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Uchwyty wielofunkcyjne (maska bitowa): 1 zmiana opcji klawiszem Ctrl, 2 menu po zatrzymaniu kursora",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "Uchwyty wielofunkcyjne (maska bitowa): 1 zmiana opcji klawiszem Ctrl, 2 menu po zatrzymaniu kursora",
   "Tutamaç: esnet": "Uchwyt: rozciągnij",
   "Tutamaç seçeneği uygulanamadı": "Nie można zastosować opcji uchwytu",
   "Esnetme noktasını belirtin": "Określ punkt rozciągnięcia",

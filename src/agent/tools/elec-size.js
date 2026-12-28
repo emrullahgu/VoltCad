@@ -134,7 +134,7 @@ export const SRC = Object.freeze({
   icn: N_('IEC 60898-1 Icn / IEC 60947-2 Icu: koruma elemanının kesme kapasitesi baradaki en büyük kısa devre akımından küçük olmamalı'),
   assembly: N_('IEC 61439-1 madde 5.3 (Icw, Ipk, Icc anma kısa devre akımları) ve madde 10.11 (kısa devre dayanımı tasarım doğrulaması) — madde numaraları doğrulanmalı'),
   assembly2: N_('IEC 61439-2 (güç anahtarlama ve kontrol düzeni panoları): pano anma değerleri üreticinin tasarım doğrulamasıyla verilir'),
-  light: N_('EN 12464-1:2021 madde 4.3 (Em, U0 = Emin/Em) ve madde 5 / Ek (hesap ızgarası, kenar bandı)'),
+  light: N_('EN 12464-1:2021 madde 4.3 (Em, Uo = Emin/Em) ve madde 5 / Ek (hesap ızgarası, kenar bandı)'),
   lumen: N_('CIE 40 / CIE 52 lümen yöntemi: N = Ē·A/(Φ·UF·MF)'),
   shr: N_('SHR_max üretici değeridir (armatür ışık dağılımı); varsayılan 1,5 proje kabulüdür'),
   em1838: N_('EN 1838:2013 madde 4.1 (vurgu noktaları), 4.2 (kaçış yolu), 4.3 (anti-panik alanı)'),

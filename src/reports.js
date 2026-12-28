@@ -124,7 +124,7 @@ export function normalizeForm(o, { sources = null } = {}) {
   f.sort = normalizeSort(o.sort);
   f.filter = (Array.isArray(o.filter) ? o.filter : o.filter ? [o.filter] : []).filter((x) => isObj(x) && x.field).map((x) => {
     const op = FILTER_OPS.includes(x.op) ? x.op : 'eq';
-    if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(t('Süzgeç işleci "{op}" tanınmadı, "eq" kullanıldı', { op: x.op }));
+    if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(t('Filtre işleci "{op}" tanınmadı, "eq" kullanıldı', { op: x.op }));
     return { field: str(x.field), op, value: x.value };
   });
   f.totals = isObj(o.totals) ? { label: str(o.totals.label || N_('TOPLAM')), fields: (Array.isArray(o.totals.fields) ? o.totals.fields : []).map(str), count: !!o.totals.count } : null;
@@ -882,7 +882,7 @@ export async function reportPdf(rep, { base = null } = {}) {
 
 async function blankPage(title) {
   const D = new PdfDoc({ W: 297, H: 210, chrome: false, title });
-  D.text(20, 105, tOut('{title} — pafta çizdirilemedi', { title }), 12);
+  D.text(20, 105, tOut('{title} — pafta yazdırılamadı', { title }), 12);
   return (await D.render()).pages[0];
 }
 

@@ -672,7 +672,7 @@ export function dgCsv(A) {
   rows.push([tOut('VoltCAD — Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), A.mode?.name || '', tOut('en düşük yük %{minLoad}', { minLoad: csvValue(A.settings.minLoad) }), tOut('en yüksek yük %{maxLoad}', { maxLoad: csvValue(A.settings.maxLoad) })]);
   rows.push([REFS_LINE]);
   rows.push([]);
-  rows.push([tOut('Üretim kaynakları'), tOut('Tür'), tOut('Bara'), 'Sr kVA', 'Pmax kW', 'cos φ', 'Q', tOut('Bağlantı'), tOut('BESS kipi'), 'Ir A', 'k', tOut('Ik sınırı A')]);
+  rows.push([tOut('Üretim kaynakları'), tOut('Tür'), tOut('Bara'), 'Sr kVA', 'Pmax kW', 'cos φ', 'Q', tOut('Bağlantı'), tOut('BESS modu'), 'Ir A', 'k', tOut('Ik sınırı A')]);
   for (const d of A.dg) rows.push([d.name, toOut(d.kindLabel) || d.kind, d.busName || '', fx(d.Sr, 1), fx(d.Pmax, 1), fx(d.pf, 3), d.q, d.conn, d.bess || '', fx(d.Ir, 1), fx(d.k, 2), fx(d.Ilim, 1)]);
   rows.push([]);
   const p = A.pcc;

@@ -322,7 +322,7 @@ export function cmdLayout(ed, ids, o = {}) {
   // boş alan 0 sayılmaz, sessizce varsayılana da dönmez: değer istenir (st.params değişmeden)
   const ham = { ...st.params, ...o }, toM = toMOf(H);
   const bosMu = (L) => { const b = L.filter(([k]) => sayi(ham[k]) == null).map(([, ad]) => ad); if (b.length) throw new Error(t('Boş bırakılamaz: {list} — değer girin (0 yazılabilir)', { list: b.join(', ') })); };
-  bosMu([['E', t('Hedef Ē [lx]')], ['U0min', t('En küçük U0')], ['MF', t('Bakım faktörü MF')], ['shrMax', t('SHR_max (üretici değeri)')]]);
+  bosMu([['E', t('Hedef Ē [lx]')], ['U0min', t('En küçük Uo')], ['MF', t('Bakım faktörü MF')], ['shrMax', t('SHR_max (üretici değeri)')]]);
   if (targetRooms(doc, ids, cleanParams(ham), toM).some((r) => r.def)) bosMu([['H', t('Oda yüksekliği H [m] (ODA yoksa)')], ['wp', t('Çalışma düzlemi [m] (ODA yoksa)')], ['susp', t('Sarkma [m] (ODA yoksa)')]]);
   const P = Object.assign(st.params, cleanParams(ham));
   const { types } = generalTypes(doc, P);
@@ -366,7 +366,7 @@ export function cmdLayout(ed, ids, o = {}) {
         placed++;
       }
       const v = r.res.verify;
-      const text = [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? tOut(' (örnek)') : ''}`, tOut('Em={Em} lx (hedef {E})  U0={U0}  UF={UF}  MF={MF}', { Em: fmtO(v.Em, 0), E: fmtO(r.res.E, 0), U0: fmtO(v.U0), UF: fmtO(r.res.UF, 2), MF: fmtO(r.res.MF) }), `SHR=${fmtO(r.res.shr)} ≤ ${fmtO(r.res.shrMax)}  ${r.res.Ptot > 0 ? fmtO(r.res.LPD, 1) : '—'} W/m²`].join('\\P');
+      const text = [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? tOut(' (örnek)') : ''}`, tOut('Em={Em} lx (hedef {E})  Uo={U0}  UF={UF}  MF={MF}', { Em: fmtO(v.Em, 0), E: fmtO(r.res.E, 0), U0: fmtO(v.U0), UF: fmtO(r.res.UF, 2), MF: fmtO(r.res.MF) }), `SHR=${fmtO(r.res.shr)} ≤ ${fmtO(r.res.shrMax)}  ${r.res.Ptot > 0 ? fmtO(r.res.LPD, 1) : '—'} W/m²`].join('\\P');
       const [cx, cy] = textSpot(r.room.ring, ...textBox(text, 0.18)); // L biçimli odada da odanın içinde
       changes.push({ id: allocId(doc), before: null, after: {
         type: 'MTEXT', layer: HESAP_LAYER, colorIndex: 256, insertionPoint: { x: cx / toM, y: cy / toM, z: 0 }, textHeight: 0.18 / toM, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, [FLAG]: 'g', text,
@@ -656,7 +656,7 @@ async function layoutDialog(ed, ids) {
     };
     f.append(h('h2', {}, tn('Otomatik armatür yerleşimi ({n} oda)', ids.length)),
       grid(h, [
-        [t('Armatür tipi'), selectFor(h, P, 'type', typeOpts)], [t('Hedef Ē [lx]'), inputFor(h, P, 'E')], [t('En küçük U0'), inputFor(h, P, 'U0min')],
+        [t('Armatür tipi'), selectFor(h, P, 'type', typeOpts)], [t('Hedef Ē [lx]'), inputFor(h, P, 'E')], [t('En küçük Uo'), inputFor(h, P, 'U0min')],
         [t('Bakım faktörü MF'), inputFor(h, P, 'MF')], [t('SHR_max (üretici değeri)'), inputFor(h, P, 'shrMax')],
         [t('UF (boş: yaklaşık hesap)'), inputFor(h, P, 'UF')], [t('Lamba akısı Φ [lm] (boş: tipten)'), inputFor(h, P, 'phi')], [t('Armatür gücü [W]'), inputFor(h, P, 'P')],
         [t('Oda yüksekliği H [m] (ODA yoksa)'), inputFor(h, P, 'H')], [t('Çalışma düzlemi [m] (ODA yoksa)'), inputFor(h, P, 'wp')], [t('Sarkma [m] (ODA yoksa)'), inputFor(h, P, 'susp')],

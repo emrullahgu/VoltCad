@@ -17,7 +17,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "mehrere Verteiler mit gleichem Namen: zuerst umbenennen",
   "Panolar ({n})": "Verteiler ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "Werte: dieses Projekt → andere Kopie. Ein markierter Verteiler wird mit Stromkreisen, Einstellungen und Netzdaten übernommen; nicht markierte bleiben unberührt. Abrechnungsverlauf und projektweite Einstellungen werden nicht übernommen.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "Werte: dieses Projekt → andere Kopie. Ein markierter Verteiler wird mit Stromkreisen, Einstellungen und Netzdaten übernommen; nicht markierte bleiben unberührt. Abrechnungsverlauf und projektweite Einstellungen werden nicht übernommen.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "Die Quellendaten (Netz / Transformator) unterscheiden sich in den beiden Kopien und werden nicht übernommen: Kurzschluss- und Spannungsfallergebnisse können von der anderen Kopie abweichen.",
   "İşaretli panoları al": "Markierte Verteiler übernehmen",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "Markierte Verteiler auf den Stand der anderen Kopie bringen (ein Rückgängig-Schritt)",

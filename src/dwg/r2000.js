@@ -16,10 +16,10 @@ import { N_, interpolate } from '../i18n.js';
  * geri tanıyıp parametreleriyle çevirir. Yeni değişkenli ileti eklerken şablonu buraya da yazın.
  */
 export const DWG_MSG_TEMPLATES = [
-  N_('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)'),
+  N_('{type} tablo kayıtları R2000 biçiminde henüz yazılamıyor (atlandı)'),
   N_('{type} nesneleri R2000\'e yazılmadı (sözlük girdileri kaldırıldı)'),
   N_('XDATA uygulaması APPID tablosunda yok: {app} (atlandı)'),
-  N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'),
+  N_('{type} nesneleri R2000 biçiminde yazılamıyor (atlandı)'),
   N_('LibreDWG çöktü ({err})'),
   N_('LibreDWG yazma hatası (kod {code}: {names})'),
   N_('LibreDWG DWG dosyası üretmedi (kod {code})'),
@@ -32,7 +32,7 @@ export const DWG_MSG_TEMPLATES = [
   N_('Tabloda olmayan katmanlar eklendi: {list}'),
   N_('$DIMSTYLE düzeltildi: {value}'),
   N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'),
-  N_('LibreDWG bileşeni yazamadı ({err}); yerleşik yazıcıya geçildi'),
+  N_('LibreDWG bileşeni yazamadı ({err}); yerleşik kayıt modülüne geçildi'),
   N_('Yazılan DWG LibreDWG ile yeniden okunamadı (hata kodu {code})'),
   N_('LibreDWG okuma uyarı kodu {code} (kritik değil)'),
   N_('Okunan sürüm beklenmedik: {version}'),
@@ -43,8 +43,8 @@ export const DWG_MSG_TEMPLATES = [
   N_('Nesne kimliğinin (handle) türü uyuşmuyor: {list}'),
   N_('Kayıp nesne kimliği (handle): {n} ({list})'),
   N_('{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı'),
-  N_('R2000\'e yazılamayan varlıklar atlandı: {list}'),
-  N_('{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}'),
+  N_('R2000\'e yazılamayan nesneler atlandı: {list}'),
+  N_('{n} polyline\'ın kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}'),
   N_('{n} blok eklemesinin yeri, ölçeği ya da açısı farklı okundu: {list}'),
   N_('Çizimdeki bu nesneler DWG\'ye yazılamadı, dosyada yok: {list}'),
   N_('DWG\'ye yazılamayan çizim verisi: {list}'),
@@ -192,7 +192,7 @@ class Ctx {
     this.dimstyles = new Map(); this.vports = [];
     for (const r of recs('DIMSTYLE')) if (r.type === 'DIMSTYLE' && !this.dimstyles.has(up(r.s(2)))) this.dimstyles.set(up(r.s(2)), { rec: r, h: this.claim(r) });
     for (const r of recs('VPORT')) if (r.type === 'VPORT') this.vports.push({ rec: r, h: this.claim(r) });
-    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, dwgMsg(N_('{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)'), { type: tn })); }
+    for (const tn of ['VIEW', 'UCS']) for (const r of recs(tn)) { void r; this.skip(tn, dwgMsg(N_('{type} tablo kayıtları R2000 biçiminde henüz yazılamıyor (atlandı)'), { type: tn })); }
     // zorunlu kayıtlar
     const need = (m, name, mk) => { if (!m.has(name)) m.set(name, { rec: null, h: this.alloc(), mk }); };
     need(this.layers, '0'); need(this.ltypes, 'BYBLOCK'); need(this.ltypes, 'BYLAYER'); need(this.ltypes, 'CONTINUOUS'); need(this.styles, 'STANDARD');
@@ -434,7 +434,7 @@ class Ctx {
         Object.assign(o, { block: this.brs.get(bn).h, ins: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, rotation: 0, extrusion: ZAXIS, hasAttribs: 0 });
         const acad = this.appids.get('ACAD')?.h; // DSTYLE (ölçü stili farkları) eklemede anlamsız
         if (acad) o.eed = o.eed.filter((x) => x.app !== acad);
-        this.note(N_('DIMENSION nesneleri blok eklemesi (patlatılmış ölçü) olarak yazıldı'));
+        this.note(N_('DIMENSION nesneleri blok eklemesi (parçalanmış ölçü) olarak yazıldı'));
         this.dimAsInsert = (this.dimAsInsert || 0) + 1;
         return [{ key: 'INSERT', handle: h, o, srcType: 'DIMENSION' }];
       }
@@ -468,7 +468,7 @@ class Ctx {
         return one(r.type);
       }
       default:
-        this.skip(r.type, dwgMsg(N_('{type} varlıkları R2000 yazıcısında desteklenmiyor (atlandı)'), { type: r.type }));
+        this.skip(r.type, dwgMsg(N_('{type} nesneleri R2000 biçiminde yazılamıyor (atlandı)'), { type: r.type }));
         return [];
     }
   }

@@ -68,8 +68,8 @@ test('LISP / betik / kaydetme sorularında klavye odağı güvenli düğmede', a
     a[0]?.fire('click'); assert.equal(await r, false, 'odaktaki düğme izin vermez');
     return a.map((b) => b.textContent);
   };
-  assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'lsp', name: 'a.lsp', code: '(princ)' })), ['Yükleme']);
+  assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'lsp', name: 'a.lsp', code: '(princ)' })), ['Yüklenmesin']);
   assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'scr', name: 'a.scr', code: 'QSAVE\n' })), ['İptal']);
   assert.deepEqual(await odak(() => PH.lispOpenGuard({ kind: 'save', path: 'C:/a.dxf' })), ['Hayır, kaydetme']);
-  assert.deepEqual(await odak(() => PH.lispGuard('b.lsp', '(princ)')), ['Yükleme']);
+  assert.deepEqual(await odak(() => PH.lispGuard('b.lsp', '(princ)')), ['Yüklenmesin']);
 });

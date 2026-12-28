@@ -105,7 +105,7 @@ registerCommand(['COPYTOLAYER', 'KATMANAKOPYALA'], 'copytolayer');
 registerTool('copytolayer', (ed) => {
   let z = null;
   const title = 'COPYTOLAYER';
-  const place = (ids, layer) => prompt(ed, z, t('Baz noktayı belirtin ya da yerinde kopyalamak için Enter'), { title, onEnter: () => { done(ids, layer, [0, 0]); return true; },
+  const place = (ids, layer) => prompt(ed, z, t('Baz noktasını belirtin ya da yerinde kopyalamak için Enter'), { title, onEnter: () => { done(ids, layer, [0, 0]); return true; },
     onPoint: (p) => { prompt(ed, z, t('İkinci noktayı belirtin'), { title, onEnter: () => { done(ids, layer, [0, 0]); return true; }, onPoint: (q) => { done(ids, layer, [q[0] - p[0], q[1] - p[1]]); } }); } });
   const done = (ids, layer, d) => { ed.finishTool(); const n = copyToLayer(ed, ids, layer, d).length; say(ed, tn('{n} nesne "{name}" katmanına kopyalandı', n, { name: layer })); };
   const target = (ids) => prompt(ed, z, t('Hedef katmandaki bir nesneyi seçin'), { title, keywords: [{ key: 'Name', tr: 'Ad', id: 'name' }],

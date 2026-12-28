@@ -13,7 +13,7 @@
   "İndirme başlıyor…": "Download wird gestartet…",
   "Kurulum dosyası indirme ({size})": "Download der Installationsdatei ({size})",
   "Kurulum başlatıldı; VoltCAD kapanıyor.": "Installation gestartet; VoltCAD wird geschlossen.",
-  "Kurulum dosyası klasöründe gösterildi.": "Die Installationsdatei wird in ihrem Ordner angezeigt.",
+  "Kurulum dosyası, bulunduğu klasörde gösterildi.": "Die Installationsdatei wird in ihrem Ordner angezeigt.",
   "Güncellemeler": "Updates",
   "Kurulu sürüm: {version} ({platform}, {arch})": "Installierte Version: {version} ({platform}, {arch})",
   "VoltCAD güncellemeleri kendiliğinden denetlemez ve indirmez. Denetim yalnız bu düğmeyle, izninizle yapılır; çiziminiz ya da kişisel veriniz gönderilmez. Bildirim ve kurulum dosyası Ed25519 imzası ve SHA-256 özetiyle doğrulanır.": "VoltCAD sucht und lädt Updates nicht selbstständig. Die Prüfung erfolgt nur über diese Schaltfläche und mit Ihrer Erlaubnis; weder Ihre Zeichnung noch personenbezogene Daten werden gesendet. Manifest und Installationsdatei werden mit Ed25519-Signatur und SHA-256-Prüfsumme verifiziert.",
@@ -40,7 +40,7 @@
   "İndirme sürüyor.": "Ein Download läuft bereits.",
   "Güncelleme denetimi için izin verilmedi; hiçbir şey gönderilmedi.": "Die Erlaubnis für die Update-Prüfung wurde nicht erteilt; es wurde nichts gesendet.",
   "İptal edildi.": "Abgebrochen.",
-  "Güncelleme işlemi başarısız.": "Der Update-Vorgang ist fehlgeschlagen.",
+  "Güncelleme tamamlanamadı.": "Der Update-Vorgang ist fehlgeschlagen.",
   "VoltCAD güncel ({current}).": "VoltCAD ist aktuell ({current}).",
   "Sunucu daha önce görülenden eski bir bildirim verdi; geri alma saldırısına karşı reddedildi.": "Der Server hat ein älteres Manifest als ein bereits bekanntes gesendet; es wurde zum Schutz vor einem Rollback-Angriff abgelehnt.",
   "{version} sürümüne bu sürümden doğrudan geçilemez; önce ara sürümü kurun.": "Von dieser Version ist kein direktes Update auf {version} möglich; installieren Sie zuerst die Zwischenversion.",
@@ -55,7 +55,7 @@
   "Güncellemeyi kur": "Update installieren",
   "VoltCAD {version} kurulsun mu?": "VoltCAD {version} installieren?",
   "Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.": "Das Installationsprogramm wird geöffnet und VoltCAD wird geschlossen. Speichern Sie zuvor alle nicht gespeicherten Zeichnungen.",
-  "İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.": "Die heruntergeladene Datei wird in ihrem Ordner angezeigt; die Installation starten Sie selbst.",
+  "İndirilen dosya, bulunduğu klasörde gösterilecek; kurulumu siz başlatırsınız.": "Die heruntergeladene Datei wird in ihrem Ordner angezeigt; die Installation starten Sie selbst.",
   "{version} indirildi ve SHA-256 özeti doğrulandı.": "{version} heruntergeladen; SHA-256-Prüfsumme verifiziert.",
   "İndirme izni bekleniyor…": "Warten auf Download-Erlaubnis…",
   "Kurulum onayı bekleniyor…": "Warten auf Installationsbestätigung…",
@@ -65,8 +65,8 @@
     "one": "Die Zeichnung wird UNVOLLSTÄNDIG angezeigt: {n} Blockreferenz hat das Auflösungslimit überschritten ({names}).",
     "other": "Die Zeichnung wird UNVOLLSTÄNDIG angezeigt: {n} Blockreferenzen haben das Auflösungslimit überschritten ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "UNVOLLSTÄNDIGE AUSGABE: {n} Blockreferenz(en) am Auflösungslimit abgeschnitten",
-  "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Auch Plots, Bilder und 3D-Ausgaben sind unvollständig. Es gehen keine Objektdaten verloren: Beim Speichern der Zeichnung werden die Blöcke unverändert geschrieben.",
+  "EKSİK ÇIKTI: {n} blok çok fazla nesne içerdiği için tam basılmadı": "UNVOLLSTÄNDIGE AUSGABE: {n} Blockreferenz(en) am Auflösungslimit abgeschnitten",
+  "Yazdırma, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Auch Plots, Bilder und 3D-Ausgaben sind unvollständig. Es gehen keine Objektdaten verloren: Beim Speichern der Zeichnung werden die Blöcke unverändert geschrieben.",
   "{n} nesne seçildi": {
     "one": "{n} Objekt ausgewählt",
     "other": "{n} Objekte ausgewählt"

@@ -29,7 +29,7 @@ const G_KM = 1e-4; // Ω/km — μ0/(4π)·1000
 const K_M = 6.49038; // ln(De)'nin metre cinsinden sabit kısmı (7,6786 − ln(1/0,3048))
 export const PHASE_IDX = { a: 0, b: 1, c: 2 };
 export const LC_REFS = {
-  carson: t('Değiştirilmiş Carson denklemleri (J. R. Carson 1926; W. H. Kersting, Distribution System Modeling and Analysis, bl. 4) — yöntem, metin kopyalanmadı'),
+  carson: t('Değiştirilmiş Carson denklemleri (J. R. Carson 1926; W. H. Kersting, Distribution System Modeling and Analysis, bl. 4)'),
   kron: t('Kron indirgemesi (nötr her iki uçta topraklı, çok noktadan topraklı nötr)'),
   cap: t('Potansiyel katsayıları ve görüntü yöntemi (Kersting bl. 5)'),
 };

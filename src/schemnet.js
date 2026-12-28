@@ -542,7 +542,7 @@ export function netFindings(sn) {
     w.endHit.forEach((hit, side) => {
       if (hit || w.e._plcpg) return; // PLC sayfası donatısı: bara hattı ve verici / eyleyici kutusunda biten kanal teli
       const p = side ? w.pts[w.pts.length - 1] : w.pts[0];
-      F(CODES.OPENEND, [w], (side ? t('Tel {no}({where}): son ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) }) : t('Tel {no}({where}): baş ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) })), `${side}`);
+      F(CODES.OPENEND, [w], (side ? t('Tel {no} ({where}): son ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) }) : t('Tel {no} ({where}): baş ucu boşta', { no: w.data?.no ? `${w.data.no} ` : '', where: where(sn, sn.locate(w.sp, p[0], p[1]), w.sheet) })), `${side}`);
     });
   }
   // kısa devre

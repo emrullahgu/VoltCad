@@ -48,7 +48,7 @@ AutoCAD'in dinamik girişi. F12 ya da durum çubuğundaki **DYN** düğmesi aça
 - Ondalık ayırıcı noktadır; virgül koordinat ayırıcıdır (AutoCAD gibi).
 
 ### Açı geçersiz kılma (`<45`)
-- Nokta isteminde `<45` yazıp Enter: komut satırında `Açı geçersiz kılma: 45°` görünür. Sonraki nokta tabandan 45° ışınındadır.
+- Nokta isteminde `<45` yazıp Enter: komut satırında `Açı kilitlendi: 45°` görünür. Sonraki nokta tabandan 45° ışınındadır.
 - İmleç ışına kilitlenir; ipucu `Açı kilidi: 12 < 45°` gösterir. Sayı yazmak ışın boyunca o uzaklığı verir.
 - Yalnız bir nokta için geçerlidir. Esc ya da nokta kabulü kilidi kaldırır. DYN kapalıyken de çalışır.
 - Açı UCS'ye göredir.

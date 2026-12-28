@@ -43,5 +43,5 @@
   "Baş aşağı devre numarası okunur yapıldı": "Перевёрнутый номер группы сделан читаемым",
   "Baş aşağı devre numaralarını okunur yap": "Сделать перевёрнутые номера групп читаемыми",
   "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Старые версии могли записать номер группы повёрнутого символа вверх ногами. Текст переворачивается на том же месте.",
-  "sonlu olmayan koordinat": "неконечная координата"
+  "geçersiz koordinat": "недопустимая координата"
 }

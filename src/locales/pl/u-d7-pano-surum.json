@@ -21,7 +21,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "kilka rozdzielnic ma tę samą nazwę: najpierw zmień nazwy",
   "Panolar ({n})": "Rozdzielnice ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "Wartości: ten projekt → druga kopia. Zaznaczona rozdzielnica jest pobierana z obwodami, ustawieniami i danymi sieci; niezaznaczone pozostają bez zmian. Historia rozliczeń robót i ustawienia ogólne projektu nie są pobierane.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "Wartości: ten projekt → druga kopia. Zaznaczona rozdzielnica jest pobierana z obwodami, ustawieniami i danymi sieci; niezaznaczone pozostają bez zmian. Historia rozliczeń robót i ustawienia ogólne projektu nie są pobierane.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "Dane źródła (sieć / transformator) różnią się w obu kopiach i nie są pobierane: wyniki zwarć i spadków napięcia mogą różnić się od wyników w drugiej kopii.",
   "İşaretli panoları al": "Pobierz zaznaczone rozdzielnice",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "Ustaw zaznaczone rozdzielnice według drugiej kopii (jeden krok cofania)",

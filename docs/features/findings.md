@@ -82,7 +82,7 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 
 ## Sınırlamalar
 
-- HARMONIK / KORUMA / YK pencerelerindeki girdi değişiklikleri çizim değişikliği üretmez; bu nedenle pencerelerin proje kaydı (`persist`) `calcInputChanged()` (src/ext/findings.js) ile canlı denetimi (`RULELIVE = 1` ve denetim en az bir kez çalışmışsa) gecikmeli olarak yeniden planlar — MESAJLAR'daki HARM./PROT./LPS. bulguları güncel kalır.
+- HARMONIK / KORUMA / YK pencerelerindeki girdi değişiklikleri çizim değişikliği üretmez; bu nedenle pencerelerin proje kaydı (`persist`) `calcInputChanged()` (src/ext/findings.js) ile canlı denetimi (`RULELIVE = 1` ve denetim en az bir kez çalışmışsa) gecikmeli olarak yeniden planlar — MESAJLAR'daki HARM./PROT./YKS. bulguları güncel kalır.
 - Yıldırım bulguları son analiz özetinden (`last`) gelir; YK katmanları sonradan elle değiştirilirse analiz komutu yeniden çalıştırılmalıdır.
 - Hesap bulgularının pano / devre başvurusu yoktur (proje kapsamlı); harmonik çalışmasının hangi baraya ait olduğu modelde tutulmaz.
 - `PANOISI` penceresinin ısıl hesabı ve kayıplar ayrı paket olarak MESAJLAR paletine taşınmadı (yalnız rapor Sonuç listesinde sınıflanır). Pano yerleşiminin ısıl denetimi (`PANO.ISI`, `PANO.ISI.CIHAZ`) `cabinet` paketiyle paletin içindedir ([cabcheck](cabcheck.md)). Topraklama ağından yalnız UTp(tf) eğrisinin doğrulanması ve dokunma gerilimi denetimi (`TOPRAK.VERI`, `TOPRAK.UTP`) `earthlp` paketiyle paletin içindedir ([earthlp](earthlp.md)).

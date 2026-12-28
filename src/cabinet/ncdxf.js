@@ -44,7 +44,7 @@ export const NC_DEFAULTS = Object.freeze({
 
 /** Bulgu kodları (yalnız bilgi; kural paketi değildir) */
 export const NC_CODES = {
-  'NC.SABLON': t('Plakaya vidalanan cihazın katalog delik şablonu (mech.drillPatterns) yok — delik üretilmedi'),
+  'NC.SABLON': t('Plakaya vidalanan cihazın katalogda delik şablonu yok — delik üretilmedi'),
   'NC.VARSAYIM': t('Kapı kesimi katalogdan değil kuraldan türetildi — üretici montaj talimatıyla doğrulayın'),
   'NC.DISARI': t('Delik / kesim parça konturunun dışına taşıyor'),
   'NC.CAKISMA': t('Delikler / kesimler arasında et kalınlığı en küçük değerin altında'),

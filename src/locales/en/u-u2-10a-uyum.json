@@ -19,7 +19,7 @@
   "çizgi tipi {c}": "linetype {c}",
   "kalınlık {c}": "lineweight {c}",
   "saydamlık %{c}": "transparency {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Viewport {n}: frozen {list}; overridden {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Viewport {n}: frozen {list}; overridden {list2}",
   "Pencerede dondur": "Freeze in viewport",
   "Pencerede çöz": "Thaw in viewport",
   "Pencere görünürlüğünü sıfırla": "Reset viewport visibility",
@@ -39,11 +39,11 @@
   "Saydamlık 0–90 arasında olmalı": "Transparency must be between 0 and 90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Layer names (comma-separated; * ? allowed)",
   "Bu paftada pencere yok.": "This layout has no viewports.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Names of new layers frozen in all viewports",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Names of new layers frozen in all viewports",
   "Geçersiz katman adı: {c}": "Invalid layer name: {c}",
   "Bu adlarda katman zaten var.": "Layers with these names already exist.",
-  "Pencerelerde donuk yeni katman": "New layer frozen in viewports",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "New layer frozen in viewports",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "{n} layer added; frozen in all viewports",
     "other": "{n} layers added; frozen in all viewports"
   },
@@ -65,7 +65,7 @@
   "Yeni pencerelerde dondur": "Freeze in new viewports",
   "Kalınlık (mm)": "Lineweight (mm)",
   "Saydamlık %": "Transparency %",
-  "Yeni pencerede donuk": "Frozen in new viewports",
+  "Yeni pencerede dondurulmuş": "Frozen in new viewports",
   "{n} katman daha var; aramayla daraltın": {
     "one": "{n} more layer; narrow the list with search",
     "other": "{n} more layers; narrow the list with search"

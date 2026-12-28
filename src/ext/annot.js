@@ -32,9 +32,9 @@ const clone = (o) => (o == null ? o : structuredClone(o));
 // ================================================================ sistem değişkenleri
 const intIn = (a, b) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (!(x >= a && x <= b)) throw new Error(t('{a}–{b} arası tam sayı girin', { a, b })); return x; };
 const SV = [
-  ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel, 1 ilişkisiz, 0 patlatılmış'), intIn(0, 2), 'drawing'],
+  ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel, 1 ilişkisiz, 0 parçalanmış'), intIn(0, 2), 'drawing'],
   ['MLEADERDXF', 'int', 1, t('MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)'), intIn(0, 1), 'registry'], // u2-1-ole: varsayılan 1
-  ['NOTEMLEADER', 'int', 1, t('NOT / QLEADER aracı: 1 yerel MLEADER kurar, 0 polyline + ok + yazı (eski)'), intIn(0, 1), 'registry'],
+  ['NOTEMLEADER', 'int', 1, t('NOT / QLEADER aracı: 1 VoltCAD MLEADER nesnesi kurar, 0 polyline + ok + yazı (eski)'), intIn(0, 1), 'registry'],
   ['CMLEADERSTYLE', 'string', 'Standard', t('Geçerli MLEADER stili'), (v) => cleanStyleName(v) || 'Standard', 'drawing'],
 ];
 for (const [name, type, init, desc, normalize, scope] of SV) {

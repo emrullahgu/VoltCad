@@ -42,7 +42,7 @@ export function unzipLimited(u8, o = {}) {
   // fflate CRC denetlemez: bit kayması sessizce yanlış veri verirdi (r6 bozuk-dosya)
   for (const [name, crc] of centralCrcs(u8)) {
     if (!out[name] || crc32(out[name]) === crc) continue;
-    if (!o.onBadCrc) throw new Error(t('{what}: "{name}" bozuk (sağlama tutmuyor)', { what, name }));
+    if (!o.onBadCrc) throw new Error(t('{what}: "{name}" bozuk (sağlama toplamı tutmuyor)', { what, name }));
     o.onBadCrc(name);
   }
   return out;

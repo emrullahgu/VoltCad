@@ -369,7 +369,7 @@ async function attdefDialog(ed) {
     f.append(
       h('h2', {}, t('Öznitelik tanımı (ATTDEF)')),
       h('div', { style: 'display:grid;grid-template-columns:1fr 1.4fr;gap:4px 18px' },
-        h('fieldset', {}, h('legend', {}, t('Kip')),
+        h('fieldset', {}, h('legend', {}, t('Mod')),
           chk('invisible', t('Görünmez')), chk('constant', tc('özellik', 'Sabit')), chk('verify', tc('özellik', 'Doğrula')), chk('preset', t('Ön ayarlı')), chk('lockPosition', t('Konumu kilitle'))),
         h('fieldset', {}, h('legend', {}, t('Öznitelik')),
           row(tc('öznitelik', 'Etiket'), inp('tag', { autofocus: true, style: 'width:14em' })), row(t('İstem'), inp('prompt', { style: 'width:14em' })), row(t('Varsayılan'), inp('value', { style: 'width:14em' }))),
@@ -465,7 +465,7 @@ async function battmanDialog(ed, startName = null) {
           h('span', { class: 'muted' }, usage ? tn('{n} eklemede', usage.model + usage.layouts) : t('eklemesi yok'))),
         h('div', { style: 'display:grid;grid-template-columns:2fr 1fr;gap:12px' },
           h('div', { style: 'overflow:auto;max-height:45vh' }, L.length ? h('table', { class: 'count-table' },
-            h('thead', {}, h('tr', {}, ...[tc('öznitelik', 'Etiket'), t('İstem'), t('Varsayılan'), t('Kip')].map((x) => h('th', {}, x)))),
+            h('thead', {}, h('tr', {}, ...[tc('öznitelik', 'Etiket'), t('İstem'), t('Varsayılan'), t('Mod')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...L.map((a) => h('tr', { style: a.tag === selTag ? 'background:var(--sel,rgba(80,160,255,.25));cursor:pointer' : 'cursor:pointer', onclick: () => { selTag = a.tag; render(); } },
               h('td', {}, a.tag), h('td', {}, a.prompt), h('td', {}, a.value),
               h('td', {}, [a.modes.invisible && t('G'), a.modes.constant && t('S'), a.modes.verify && t('D'), a.modes.preset && t('Ö')].filter(Boolean).join(' ')))))) : h('p', { class: 'muted' }, t('Bu blokta öznitelik tanımı yok (ATTDEF ile ekleyip BLOCKDLG / BEDIT ile bloğa katın).'))),

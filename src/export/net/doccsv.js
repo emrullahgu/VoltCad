@@ -30,7 +30,7 @@ export const DOC_CSV_VERSION = 1;
 /** Sütun şeması: liste → {title, columns: [{key, label}]} (etiket = CSV başlığı) */
 export const DOC_CSV_SCHEMA = Object.freeze({
   devices: {
-    title: N_('Kategorize cihaz listesi'),
+    title: N_('Türe göre cihaz listesi'),
     columns: [
       ['category', N_('Kategori')], ['id', N_('Kimlik')], ['label', N_('Cihaz')], ['bus', N_('Bara')], ['feeds', N_('Beslediği')], ['role', N_('Rol')],
       ['poles', N_('Kutup')], ['normal', N_('Normal durum')], ['locked', N_('Kilitli')], ['type', N_('Cihaz tipi')], ['In', 'In (A)'], ['data', N_('Cihaz verisi kaynağı')], ['note', N_('Not')],
@@ -244,7 +244,7 @@ export function unevaluatedRows(M, pairs = [], { resolver = null } = {}) {
     else if (sw.role === 'coupling') reason = tOut('kuplaj şalteri: seçicilik çifti tanımlı değil (cihaz ataması ARIZASIM ayarlarında)');
     else if (!r.dev) reason = r.note ? tOut('cihaz verisi yok ({note})', { note: r.note }) : tOut('cihaz verisi yok');
     else if (sw.role === 'circuit') reason = tOut('devre şalteri: pano ana şalteri modeli yok ya da anma akımı belirsiz');
-    else reason = tOut('çift değerlendirilmedi (üst cihaz verisi yok)');
+    else reason = tOut('kontrol edilemedi (üst cihaz verisi yok)');
     rows.push({ id: sw.id, label: sw.label, role: roleText(sw.role), reason });
   }
   return rows;

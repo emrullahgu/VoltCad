@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "Single-line sheet \"{name}\" is out of date: the ratings, cables or short-circuit values on it differ from the project",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "The operating mode of single-line sheet \"{key}\" no longer exists",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "Earthing grid: the note in the drawing shows an old result (now Rg = {Rg} Ω, Em = {Em} V)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "Earthing grid: the permissible touch voltage (UTp) could not be determined; the regulation check was not performed",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "Earthing grid: the permissible touch voltage (UTp) could not be determined; compliance with the regulation could not be checked",
   "Ik maks yenile ({Ik} kA)": "Refresh Ik max ({Ik} kA)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "The reactive limit could not be checked: meter readings are missing in {n} period(s).",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "Transformer thermal ageing could not be checked: the transformer load is unknown (fictional sample profile)",

@@ -1,6 +1,6 @@
 # Blok sayımı: COUNT / SAY ve canlı sayım tablosu (COUNTTABLE)
 
-Çizimdeki blok eklemelerini (semboller dahil) sayar, sonuçları **Sayım** paletinde listeler, örnekleri çizimde vurgular ve olası çizim hatalarını (üst üste binen kopya, patlatılmış sembol, tanımsız blok) işaretler. `COUNTTABLE` çizime, çizim değiştikçe kendiliğinden güncellenen bir sayım tablosu ekler. Kod: `src/count.js` (saf sayım, hata arama, tablo üretimi ve kalıcılık), `src/ext/count.js` (komutlar, palet, vurgulama, canlı güncelleme). Testler: `tests/count.test.js`, `tests/count-dxf.test.js`.
+Çizimdeki blok eklemelerini (semboller dahil) sayar, sonuçları **Sayım** paletinde listeler, örnekleri çizimde vurgular ve olası çizim hatalarını (üst üste binen kopya, parçalanmış sembol, tanımsız blok) işaretler. `COUNTTABLE` çizime, çizim değiştikçe kendiliğinden güncellenen bir sayım tablosu ekler. Kod: `src/count.js` (saf sayım, hata arama, tablo üretimi ve kalıcılık), `src/ext/count.js` (komutlar, palet, vurgulama, canlı güncelleme). Testler: `tests/count.test.js`, `tests/count-dxf.test.js`.
 
 ## Komutlar
 - `COUNT` / `SAY` / `BLOKSAYIM`
@@ -21,13 +21,13 @@
   - *Dinamik blok durumları ayrı satır* (varsayılan açık): görünürlük durumlu bloklarda (ör. VoltCAD dinamik prizi: Topraklı/Çift/Etanj/Trifaze) her durum ayrı satırdır: `Priz — Çift`. Kapalıyken durumlar birleşik sayılır.
   - *Katmana göre ayır*: aynı blok farklı katmanlarda ayrı satırdadır.
   - *Öznitelikle grupla*: virgülle etiket listesi (ör. `PANO,DEVRE`). Her etiket tabloya sütun olur ve değer kombinasyonları ayrı satırdır. Etiketler büyük/küçük harf duyarsızdır. Değeri olmayan örnek `—` satırına düşer. Çizimde en çok kullanılan öznitelik etiketleri düğme olarak önerilir.
-  - *Üst üste binen kopyaları işaretle*, *Patlatılmış sembolleri ara* (varsayılan açık).
+  - *Üst üste binen kopyaları işaretle*, *Parçalanmış sembolleri ara* (varsayılan açık).
 - **Tablo**: satıra tıklayınca örnekler vurgulanır ve seçilir; çift tıklayınca örneklere yakınlaşılır. İç içe örneklerde seçime bunları içeren üst düzey bloklar girer (iç blok tek başına seçilemez). `⚠` işaretli satırda olası hata vardır. **Süz…** alanı ad, açıklama, öznitelik ve katmanda arar; süzülen toplam yanında yazılır.
 - **Toplam**: tüm satırların toplamı (üst düzey ve iç içe ayrı).
 - Düğmeler: **Yakınlaş**, **Tablo ekle** (COUNTTABLE), **CSV** (Excel, `;` ayraçlı, UTF-8 BOM), **Vurguyu kaldır**.
 - **Olası hatalar** bölümü:
   - *Üst üste kopya*: `Fazlayı seç` ilk örnek dışındakileri seçer (Del ile silinir).
-  - *Patlatılmış olabilir*: `Bloğa çevir`, eşleşen nesneleri silip yerine aynı konum, açı, ölçek ve aynada bloğu ekler. Bu tek geri al adımıdır; dinamik blokta bulunan durum da korunur.
+  - *Parçalanmış olabilir*: `Bloğa çevir`, eşleşen nesneleri silip yerine aynı konum, açı, ölçek ve aynada bloğu ekler. Bu tek geri al adımıdır; dinamik blokta bulunan durum da korunur.
   - *Tanımsız blok*: blok tanımı olmayan başvuruları seçer.
 - Çizim değiştikçe (ekle, sil, geri al…) palet ~0,25 s içinde kendiliğinden yenilenir.
 
@@ -40,7 +40,7 @@
 - **Sayılmayanlar**: anonim bloklar (`*U`, `*D`, `*T`…; içlerindeki adlı bloklar iç içe olarak sayılır) ve sayım tablolarının kendisi.
 - **Tolerans**: `t = max(10⁻⁹, 10⁻⁷ × çizim kapsamı köşegeni)`.
 - **Üst üste kopya**: aynı ad ve durum, aynı ayna, `|Δölçek| ≤ 10⁻⁹·ölçek`, açı farkı `≤ 10⁻⁷ rad` (2π modunda) ve konum farkı `≤ t` olan üst düzey örnekler (MINSERT hücreleri dahil) birleşim-bul ile gruplanır. Fazla adet `n − 1`'dir. Aynı noktada farklı açılı ekler kopya sayılmaz (ör. duvarın iki yüzündeki sırt sırta prizler).
-- **Patlatılmış sembol arama**:
+- **Parçalanmış sembol arama**:
   1. Blok tanımı karşılaştırma öğelerine ayrılır: doğru parçası (LINE, polyline düz kenarı, SOLID/TRACE kenarı), daire, yay (ARC ve polyline yaylı kenarı: `θ = 4·atan(bulge)`, `r = |c / (2·sin(θ/2))|`), yazı (TEXT/MTEXT konumu + metni). ATTDEF ve tarama yok sayılır.
   2. Çapa, bloğun en uzun doğru parçasıdır (a→b). Çizimdeki üst düzey (INSERT olmayan) nesnelerin parçalarından boyu `s·|ab|` (± 2t) olanlar aday seçilir; `s` bu bloğun çizimde kullanılan ekleme ölçekleri ile 1 kümesidir.
   3. Her aday (p, q) için 2 yön × (aynasız / aynalı) benzerlik dönüşümü kurulur: `H = T(p)·R(θ)·S(s, ±s)·T(−a)`, `θ = atan2(q − p) − atan2(±(b_y − a_y), b_x − a_x)`.
@@ -68,8 +68,8 @@
 - Vurgulama en çok 20 000 işaret çizer. Satır başına en çok 20 000 konum saklanır (yakınlaştırma ve vurgulama için).
 
 ## Sınırlamalar
-- Patlatılmış sembol araması yalnız bloğun çizimde **zaten kullanılan bir ölçeğinde** (ya da ölçek 1'de) ve eşit X/Y ölçekte arar. Bloğun en az bir doğru parçası ve en az iki geometrik öğesi olmalıdır. Yalnız daire, yay ve yazıdan oluşan semboller aranmaz. Yerleşik 36 VoltCAD sembolünden 6'sı bu yüzden patlatılmış hâlde bulunamaz: `VC_BUAT` (buat), `VC_BUTON` (buton), `VC_DUMAN` (duman dedektörü), `VC_ISI` (ısı dedektörü), `VC_MOTOR` (motor), `VC_TV` (TV prizi). Diğer 30 sembol bulunur.
-- Patlatıldıktan sonra kısmen değiştirilen (silinen, uzatılan) semboller bulunmaz. Patlatılmış bloğun içindeki iç içe bloklar karşılaştırmaya girmez.
+- Parçalanmış sembol araması yalnız bloğun çizimde **zaten kullanılan bir ölçeğinde** (ya da ölçek 1'de) ve eşit X/Y ölçekte arar. Bloğun en az bir doğru parçası ve en az iki geometrik öğesi olmalıdır. Yalnız daire, yay ve yazıdan oluşan semboller aranmaz. Yerleşik 36 VoltCAD sembolünden 6'sı bu yüzden parçalanmış hâlde bulunamaz: `VC_BUAT` (buat), `VC_BUTON` (buton), `VC_DUMAN` (duman dedektörü), `VC_ISI` (ısı dedektörü), `VC_MOTOR` (motor), `VC_TV` (TV prizi). Diğer 30 sembol bulunur.
+- Patlatıldıktan sonra kısmen değiştirilen (silinen, uzatılan) semboller bulunmaz. Parçalanmış bloğun içindeki iç içe bloklar karşılaştırmaya girmez.
 - Başka CAD'de oluşturulmuş anonim dinamik blok örnekleri (`*U…`) asıl blok adıyla eşleştirilmez. Anonim blok sayılmaz, içindeki adlı bloklar sayılır. VoltCAD'in kendi dinamik blokları (ve DXF'ten geri kurulan dinamik bloklar) adıyla ve durumuyla sayılır.
 - Sınır kapsamı tabloya nokta listesi olarak kaydedilir. Sınır nesnesi sonradan değişirse tablo eski sınırla saymaya devam eder (yeni tablo ekleyin).
 

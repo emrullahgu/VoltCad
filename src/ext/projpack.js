@@ -210,7 +210,7 @@ async function run() {
         h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date'), h('label', {}, t('Son revizyon')), inp('revision'),
         h('label', {}, t('Çıktı')), out),
       h('h3', {}, t('Bölümler')), list,
-      h('p', { class: 'muted' }, t('Birleşik PDF PDF/A değildir. Onay ve imza süreçleri için ilgili kurumun istediği biçimi kontrol edin.')),
+      h('p', { class: 'muted' }, t('Birleşik dosya PDF/A biçiminde değildir. Onay ve imza süreçleri için ilgili kurumun istediği biçimi kontrol edin.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Paketi oluştur'))));

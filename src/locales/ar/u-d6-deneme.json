@@ -8,5 +8,5 @@
     "other": " — أُزيل {n} كائن من النتيجة السابقة (يمكن التراجع)"
   },
   "Hesap sonucu yazısı": "نص نتيجة الحساب",
-  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu patlatın.": "لم تُحتسب قائمة الرموز (مفتاح الرموز): {list}. إذا كانت رموزها وحدات إنارة أو مواد حقيقية ففكّك البلوك."
+  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu parçalayın.": "لم تُحتسب قائمة الرموز (مفتاح الرموز): {list}. إذا كانت رموزها وحدات إنارة أو مواد حقيقية ففكّك البلوك."
 }

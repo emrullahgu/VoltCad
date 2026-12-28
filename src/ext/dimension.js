@@ -284,7 +284,7 @@ async function dialog() {
         chk(D, 'i2tFallback', t('I²t verisi yoksa Ik²·t kabulü'), t('Akım sınırlayıcı cihazlarda aşırı güvenli taraf; üretici verisi önerilir')),
         chk(D, 'engine', t('Pano "Kesitleri boyutlandır" bu motoru kullansın')), chk(D, 'findings', t('Mesajlar\'a bulgu')), chk(D, 'report', t('Elektrik raporuna ekle'))),
       h('details', {}, h('summary', {}, t('Koruma: sistem tipi, TT RA, IT IMD, KAK, SPD (pano başına)')),
-        h('div', { style: 'margin:4px 0' }, chk(PR, 'lps', t('Yapıda yıldırımlık (LPS) var')), chk(PR, 'spdRequired', t('Kaynak girişinde SPD zorunlu')),
+        h('div', { style: 'margin:4px 0' }, chk(PR, 'lps', t('Yapıda dış yıldırımlık (YKS) var')), chk(PR, 'spdRequired', t('Kaynak girişinde SPD zorunlu')),
           h('label', {}, t(' Uw kategorisi '), sel(Object.entries(UW_KV).map(([k, v]) => [k, `${k} (${nf(v)} kV)`]), PR.uwCat, (v) => { PR.uwCat = v; }))),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), tc('topraklama', 'Sistem'), 'RA Ω', 'IMD', t('Ana KAK S'), 'SPD', 'Up kV', 'Uc V', t('Bağlantı m')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...protRows()))),
       info, out,
