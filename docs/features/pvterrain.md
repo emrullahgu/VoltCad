@@ -118,7 +118,7 @@ Arazi arkaya doğru yükseldiği için sıralar düz zemindekinden sık durabili
 | ONAY BEKLİYOR | Eksik girdi ya da verilmemiş karar var. Yerleşim taslak olarak yapılabilir; bütün masalar "kontrol edilemedi" olur |
 | KULLANILAMAZ | Yüzey kurulamadı. Yerleşim yapılmaz, düz zemin hesabına da geçilmez |
 
-**Düz üçgen.** Üç köşesi aynı eğride olan üçgenin eğimi %0 görünür, ama bu ölçüm değildir. Ayağı böyle bir üçgene gelen masanın eğimi, kotu ve ayak boyu "kontrol edilemedi" yazılır. Çare: araya nokta ya da kırık hat (sırt, dere) eklemek.
+**Düz üçgen.** Üç köşesi aynı eğride olan üçgenin eğimi %0 görünür, ama bu ölçüm değildir. Ayağı böyle bir üçgene gelen masanın eğimi, kotu ve ayak boyu "kontrol edilemedi" yazılır. Çare: araya nokta ya da kırık hat (sırt, dere) eklemek. Verinin kenarında, neredeyse aynı doğrudaki noktalar arasında kalan ince üçgenlerin eğimi de ölçüm sayılmaz: eğim özetine ve aykırı nokta aramasına girmez, ağda gri çizilir.
 
 **Üçgen ağı ve hacim.** "Üçgen ağını çizime yaz" ağı eğim sınıfına göre renkli yazar (`ARAZI-UCGEN` katmanı); kaynak değişince pencere ağın eskidiğini söyler. "Hacim karşılaştır…" iki yüzey arasındaki kazı ve dolguyu verir. Yüzeylerin örtüşmediği alan ayrıca yazılır; o zaman hacim kısmidir.
 

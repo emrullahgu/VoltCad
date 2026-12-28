@@ -8,7 +8,7 @@
 import { arrayFrame, cleanRing, freeIntervals, ringArea, rowPitch, LAYOUT_DEFAULTS } from './layout.js';
 import { shadingPitch, tableDims, gcr as gcrOf } from './rowshade.js';
 import { tablePlane, planePoint, planeAngles } from './tableplane.js';
-import { FLAG, tinToFrame, tinStats, zAt, triAt, groundUnder, drape, horizonTan } from './terrain.js';
+import { FLAG, tinToFrame, tinStats, RIM, zAt, triAt, groundUnder, drape, horizonTan } from './terrain.js';
 import { sayi, sinir, birlesik, alanDenetimi } from '../karar.js';
 import { t, N_, fmtNum } from '../i18n.js';
 
@@ -120,7 +120,7 @@ function fitAxis(gt, u0, v0, W, C, m0 = 0, passes = 2) {
 function sit(gt, u0, v0, cols, m, clipped, C) {
   const W = widthOf(C, cols), ct = 1 / Math.sqrt(1 + m * m), st = m * ct, pv = C.tb / ct, k = -st * C.tb, sh = k * C.dp, pw = W * ct, v1 = v0 + C.dp;
   const g = groundUnder(gt, [[u0, v0], [u0 + pw, v0], [u0 + pw + sh, v1], [u0 + sh, v1]], m, pv);
-  if (!(g.cover >= 1 - 1e-6)) return null;
+  if (!(g.cover >= 1 - Math.max(1e-6, (2 * RIM * (pw + C.dp)) / (pw * C.dp)))) return null; // verinin tam kenarındaki masa: çevresi boyunca 0,2 mm
   const n = frames(C, W), leg = (C.legMin ?? 0) + C.dz, free = g.max + (C.cMin ?? 0) + C.dz;
   let z0 = free, su = 0, sz = 0, sf = 0, sr = 0, suu = 0, suz = 0;
   for (let i = 0; i < n; i++) {

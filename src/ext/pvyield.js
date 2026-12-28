@@ -263,7 +263,7 @@ function* terrainYield(I, Sh) {
   const flat = F && runYield(I.w, I.system, flatCfg, { horizon: I.horizon, sun, hourly: false });
   // çizilmiş yerleşimde aynı farkı gapText yazar; birden çok yerleşimde tek yerleşimin alındığı nottadır
   if (!res.sizes.simple && res.sizes.nMod !== lay.modules.length && !I.info.gap && linkedLayouts({ id: I.info.designId }).length < 2) res.warnings.push(tOut('STRING tasarımı {need} modül, arazili yerleşim {have} modüldür: yıllık verim tasarımın modül sayısıyla, gölge ve yönelim yerleşimin bütün masalarıyla hesaplanır; tasarımı ya da yerleşimi düzeltin', { need: res.sizes.nMod, have: lay.modules.length }));
-  Object.assign(res.terrain, { flat: flat && { Yf: flat.annual.Yf, PR: flat.annual.PR, modules: F.totals.modules, pitch: F.pitch.pitch }, pitch: { min: lay.pitch.min, max: lay.pitch.max } });
+  Object.assign(res.terrain, { flat: flat && { Yf: flat.annual.Yf, PR: flat.annual.PR, modules: F.totals.modules, pitch: F.pitch.pitch }, pitch: { min: lay.pitch.min, max: lay.pitch.max }, groups: res.terrain.groups.map((g) => ({ ...g, range: g.tables.map((id) => { const q = lay.tables[id]; return [q.tilt, q.az]; }) })) });
   return res;
 }
 /** Hesabın adımları; sonuç son adımda yazılır, o ana kadar bırakılan hesap iz bırakmaz. Arazisiz hesap tek adımdır */
