@@ -2,7 +2,7 @@
 
 **Ne yapar:** Çizimdeki çatı ya da arazi sınırının (kapalı polyline) içine, kenar payı, engel payı ve yangın/bakım yollarını gözeterek **N × M modüllük masalar** yerleştirir. Düz çatı / arazide eğimli sehpa ile, eğik çatıda çatı düzleminde (flush) montaj desteklenir. Sıra adımı **kış gündönümü gölge ölçütünden** (seçilen saat aralığında sıradan sıraya gölge yok), **GCR**'den ya da elle belirlenir. Modüller `FV-MODUL` katmanına **INSERT** olarak işlenir; STRING (2e-6) tasarımındaki düzene göre (Ns, MPPT başına string, MPPT ve evirici sayısı) **string ataması** yapılır (yılan / atlamalı / doğrusal desen), her stringin evirici/toplama noktasına **DC kablo boyu** tahmin edilir ve **metraja** modül, masa, ray, kelepçe, ayak/kanca, DC kablo ve konnektör kalemleri eklenir. Ayrıca bağımsız **güneş konumu** ve **sıra aralığı** hesap pencereleri vardır.
 
-> Ön tasarım aracıdır. Sıra adımı 2B profil geometrisinden (sonsuz uzun sıralar, düz ve aynı kotta zemin) türetilir; 3B yakın gölge, eğimli arazi, yıllık gölge kaybı ve elektriksel uyumsuzluk bu birimin dışındadır (Dalga 3–4). Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi **yerel yönetmelik ve idare şartına bağlı proje girdileridir**; VoltCAD bir değer dayatmaz (varsayılanlar yalnız örnek). Örnek modül ölçüleri **kurgusaldır**; gerçek değer katalog kaydının `mech` alanından ya da veri sayfasından girilir.
+> Ön tasarım aracıdır. Sıra adımı 2B profil geometrisinden (sonsuz uzun sıralar, düz ve aynı kotta zemin) türetilir; yıllık gölge kaybı `GESVERIM` komutundadır. **Eğimli arazide** masalar arazi yüzeyine oturtulabilir: `GESARAZI` ile yüzey tanımlayıp pencerenin "Arazi" bölümünde seçin ([eğimli arazide GES](pvterrain.md)). Arazi seçilmediyse hesap düz zemin kabulüyledir. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi **yerel yönetmelik ve idare şartına bağlı proje girdileridir**; VoltCAD bir değer dayatmaz (varsayılanlar yalnız örnek). Örnek modül ölçüleri **kurgusaldır**; gerçek değer katalog kaydının `mech` alanından ya da veri sayfasından girilir.
 
 ## Komutlar
 | Komut | Diğer adlar | İş |
@@ -85,7 +85,7 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - **Elektrik hesap raporu:** "Elektrik hesap raporuna ekle" işaretli ve yerleştirilmiş kayıtlar için modül/masa, montaj, sıra adımı ölçütü, GCR, sınır açısı, sonuç ve string/kablo özeti.
 
 ## Kabuller ve sınırlar
-- Zemin düz ve tüm masalar aynı kotta; eğimli arazide (sıralar arası kot farkı) adım ayrıca düzeltilmelidir.
+- Arazi yüzeyi seçilmediyse zemin düz ve tüm masalar aynı kotta sayılır; eğimli arazide `GESARAZI` ile yüzey tanımlayıp yerleşimde seçin. Aşağıdaki kabuller düz zemin içindir; arazili yerleşimin kabulleri [eğimli arazide GES](pvterrain.md) sayfasındadır.
 - Sonsuz uzun sıra kabulü: sıra uçlarındaki yan gölge ve engel/parapet gölgesi hesaplanmaz (3B yakın gölge hesabı yoktur).
 - Kış gündönümü saat aralığı ölçütü yıllık gölge kaybını sıfırlamaz; düşük güneşte (sabah/akşam) gölge kabul edilir.
 - Pay kare komşuluk olduğundan eğik kenarlı sınırlarda biraz daha geniş boşluk kalabilir (güvenli yan).

@@ -14,6 +14,7 @@
 - **Sistem:** `STRING` tasarımı (modül + evirici kaydı, MPPT başına seri modül / paralel string, evirici sayısı) ya da **basit tanım** (kWp, kW, γ, evirici anma verimi — PVWatts zinciri).
 - **İklim verisi:** IKLIMVERISI'nde yüklenen veriler (etkin veri ya da seçilen kayıt); ufuk profili aynı kayıttan alınır.
 - **Düzlem:** iklim penceresinin POA ayarı, GES yerleşimi (`GESYERLES` kaydının eğim / azimutu) ya da elle (eğim, azimut, albedo, gök modeli, IAM).
+- **Eğimli arazi:** yerleşim bir arazi yüzeyindeyse gölge ve yönelim masa masa hesaplanır; sonuçta yakın arazi, masalar, gök yaygını ve yönelim farkı ayrı yazılır, düz zeminle karşılaştırılır. Büyük sahada ilerleme görünür, hesap durdurulabilir. Elle girilen sıra adımı arazili yerleşimde kullanılamaz. Ayrıntı ve sınırlar: [eğimli arazide GES](pvterrain.md).
 - **Modeller:** hücre sıcaklığı (Faiman, PVsyst Uc/Uv, SAPM, NOCT), DC (PVWatts / De Soto), evirici (verim eğrisi / PVWatts / sabit verim). **PAN tek diyot değerleri…** PAN dosyasından `RSerie`, `RShunt`, `Gamma`, `NCelS` okur (De Soto için). **OND eşik / gece tüketimi…** OND'den başlama eşiği ve gece tüketimini alır.
 - **Eksik iklim verisi:** ışınımı ya da hava sıcaklığı olmayan gündüz adımları sayılır; sonuç, PDF, XLSX ve hesap raporu **EKSİK VERİ** yazar, yıllık değer geçicidir. Hava sıcaklığı yoksa **Sabit hava sıcaklığı** girilebilir (raporda varsayım olarak yazılır). Rüzgâr hızı yoksa 1 m/s alınır ve not düşülür.
 - **Kayıplar:** kirlenme (sabit ya da 12 aylık), modül kalitesi, LID, yaşlanma (%/yıl ve benzetim yılı), uyumsuzluk, diğer DC, DC kablo ve AC kablo (STRING tasarımında **GESDC** kablo hesabından otomatik), sıra gölgesi (GES yerleşiminden ya da elle; doğrusal / baypas blokları), trafo (Sn, P0, Pk, cos φ, sürekli / yalnız üretimde enerjili), kullanılamazlık. **PVWatts kayıp varsayımları** düğmesi PVWatts v5 kalemlerini doldurur.
@@ -98,9 +99,9 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Sıra gölgesi: sıklaşan sıra → artan kayıp; baypas modeli doğrusaldan kötü; uzak sıra → yaygın engeli ≈ 0.
 
 ## Varsayımlar ve sınırlar
-- Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir.
+- Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir. Arazili yerleşimde her masanın kendi eğimi ve azimutu kullanılır; evirici yine ortak çalışıyormuş gibi hesaplanır.
 - Spektral düzeltme, kar, bifasiyal arka yüz kazancı, modül sıcaklığının ısıl ataleti ve rüzgâr yüksekliği düzeltmesi yoktur. Rüzgâr hızı iklim dosyasındaki değerdir (genellikle 10 m); katsayılar bu kabulle seçilmelidir.
-- Sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları, eğimli arazi ve 3B yakın gölge yok). Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
+- Düz zeminde sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları ve 3B yakın gölge yok). Arazili yerleşimde masaların ve yakın arazinin gölgesi 3B hesaplanır, gök yaygını 2B kalır. Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
 - PVsyst'in tek diyot modelindeki ışınıma bağlı R_sh üstel modeli ve μγ kullanılmaz; PAN değerleri De Soto çeviri bağıntılarıyla işlenir (sonuç PVsyst'ten biraz farklı olabilir).
 - DC / AC kablo kaybı gerilim sabit kabulüyle güçle doğrusal ölçeklenir; DC kablo kaybı tüm dizi için tek orandır.
 - Evirici verim eğrisinin ilk noktası altındaki davranış doğrusal kayıp modeliyle tahmin edilir; sıcaklığa bağlı evirici güç düşümü (derating) yoktur.
@@ -109,6 +110,7 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Yıllık ışınım ve AC enerji, motor dışı bağımsız bir zincirle (Astronomical Almanac güneş konumu, Hay-Davies, Faiman, PVWatts, kırpma dahil) ‰5 içinde aynıdır (`tests/r5-aydinlatma-ges-inceleme.test.js`). Perez ve De Soto bu karşılaştırmanın dışındadır.
 - Girdiler (sistem, düzlem, modeller, kayıplar, iklim, ufuk, yük) hesaptan sonra değişirse sonuç "BAYAT" yazılır, PDF / XLSX / CSV verilmez ve elektrik raporunda söylenir.
 - γ eksi ve büyüklüğü 0,0005–0,02 1/K arasında, kayıplar %0–100 arasında olmalıdır (yalnız modül kalitesi −%5'e kadar eksi olabilir); değilse hesap yapılmaz.
+- Arazili yerleşimde yüzey onay bekliyorsa ya da arazi verisi olmadığı için boş kalan masa yeri varsa sonuç "eksik veri" olur. Taşıyıcı denetimlerinin sonucu verimi durdurmaz; uygun olmayan ve kontrol edilemeyen masa sayısı sonucun altına yazılır.
 - Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.
 - GESDC'den alınan DC ya da AC kablo kaybı bilinmiyorsa (ör. kablo boyu girilmemiş) sonuç "eksik veri" olur; tamamlamak için boyu GESDC'de girin ya da kutuyu kaldırıp kaybı elle yazın.
 - Seçili yerleşim silinmişse başka yerleşim kullanılmaz, yeniden seçim istenir. Sırası olmayan yerleşimden sıra gölgesi alınmaz.
