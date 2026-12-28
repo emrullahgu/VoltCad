@@ -318,6 +318,7 @@ function placeKey(L0, doc = getHost()?.modelDoc || getHost()?.doc, k = toM()) {
   const parts = { g: [+k.toPrecision(9), g, ...(boundaryGone(L, doc) ? ['silindi'] : [])], m: [fin(m.length), fin(m.width), fin(m.Pmax_W), m.label || ''], s: stringSlots(stringPlan(L)).slots, l: L.prm, t: L.targets || [], c: [L.cab, L.struct] };
   return Object.keys(SIG_PARTS).map((p) => `${p}:${hashStr(JSON.stringify(parts[p]))}`).join('.');
 }
+export { placeKey as layoutKey };
 const hasKey = (last) => typeof last?.key === 'string' && last.key.startsWith('g:');
 /**
  * Yerleştirilmiş çıktı şimdiki girdilere mi ait: '' | değişen girdileri adıyla yazan uyarı. İzi olmayan eski kayıt yeniden hesaplanıp

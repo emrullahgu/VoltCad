@@ -12,7 +12,7 @@
 // her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
 // köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
-import { t, tOut, N_, fmtNumOut } from '../i18n.js';
+import { t, tOut, N_, fmtNum, fmtNumOut } from '../i18n.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
@@ -92,13 +92,23 @@ export function leapfrogOrder(group) {
 }
 
 const manhattan = (a, b) => Math.abs(a.u - b.u) + Math.abs(a.v - b.v);
+const GAP_EPS = 1e-6; // m: güzergâh toplamının yuvarlama artığı arazi boşluğu sayılmaz
+/** Güzergâh işlevinin yanıtı → {len, gap}; ölçemediği hat planda ölçülür ve tamamı bilinmeyen (gap) sayılır */
+function routed(route, a, b, kind) {
+  const r = route(a, b, kind), ok = Number.isFinite(r?.len) && r.len >= 0 && Number.isFinite(r.gap) && r.gap >= 0;
+  if (ok) return { len: r.len, gap: r.gap > GAP_EPS ? r.gap : 0 };
+  const len = manhattan(a, b);
+  return { len, gap: Math.max(len, 2 * GAP_EPS) };
+}
 
 /**
  * String ataması ve kablo tahmini.
  * @param {object} layout layoutArray() sonucu
  * @param {object} plan stringSlots() girdisi (tasarım ya da elle)
  * @param {object} [opts] CABLING_DEFAULTS + targets: [[x,y]] evirici/toplama kutusu noktaları (dünya, m; evirici sırasıyla,
- *   eksikse sonuncusu) — yoksa yerleşimin ağırlık merkezi; taken: Set, aynı tasarımın başka yerleşimlerinde kurulu string adları
+ *   eksikse sonuncusu) — yoksa yerleşimin ağırlık merkezi; taken: Set, aynı tasarımın başka yerleşimlerinde kurulu string adları;
+ *   route: (a, b, kind) => {len, gap} arazi güzergâhı (a, b yerel {u, v}; kind 'jumper' | 'home'; gap = arazi verisi dışında kalıp planda
+ *   ölçülen boy, m). Verilirse string ve toplamda gap yazılır; gap > 0 ise totals.longest = null, bulunan en uzun totals.longestPlan'dadır
  * @returns {{ok, strings, unassigned, totals, byInverter, notes, errors}}
  */
 export function assignStrings(layout, plan, opts = {}) {
@@ -126,6 +136,7 @@ export function assignStrings(layout, plan, opts = {}) {
   const tgt = (inv) => targets[Math.min(inv, targets.length - 1)];
   const reach = Math.max(0, fin(o.leadReach) ?? 0), riser = Math.max(0, fin(o.riser) ?? 0), k = 1 + Math.max(0, fin(o.slack) ?? 0);
   const cpc = Math.max(0, Math.round(fin(o.connectorsPerCable) ?? 2));
+  const route = typeof o.route === 'function' ? o.route : null;
   const strings = [];
   let pos = 0;
   for (const slot of slots) {
@@ -134,16 +145,17 @@ export function assignStrings(layout, plan, opts = {}) {
     pos += slot.ns;
     if (pattern === 'leapfrog') grp = leapfrogOrder(grp);
     const T = tgt(slot.inv);
-    let jumper = 0, nJ = 0, maxGap = 0;
+    let jumper = 0, nJ = 0, maxGap = 0, gap = 0;
+    const measure = (p, q, kind) => { if (!route) return manhattan(p, q); const r = routed(route, p, q, kind); gap += r.gap; return r.len; };
     for (let i = 1; i < grp.length; i++) {
-      const d = manhattan(grp[i - 1], grp[i]);
+      const d = measure(grp[i - 1], grp[i], 'jumper');
       maxGap = Math.max(maxGap, d);
       if (d > reach + 1e-9) { jumper += d * k; nJ++; }
     }
     const a = grp[0], b = grp[grp.length - 1];
-    const plus = (manhattan(a, T) + riser) * k, minus = (manhattan(b, T) + riser) * k;
+    const plus = (measure(a, T, 'home') + riser) * k, minus = (measure(b, T, 'home') + riser) * k;
     const id = slotId(slot);
-    strings.push({ id, no: strings.length + 1, inv: slot.inv, mppt: slot.mppt, ns: slot.ns, modules: grp.map((m) => m.id), plus, minus, jumper, nJumpers: nJ, maxGap, total: plus + minus + jumper, connectors: (2 + nJ) * cpc, ends: [a.center, b.center] });
+    strings.push({ id, no: strings.length + 1, inv: slot.inv, mppt: slot.mppt, ns: slot.ns, modules: grp.map((m) => m.id), plus, minus, jumper, nJumpers: nJ, maxGap, total: plus + minus + jumper, connectors: (2 + nJ) * cpc, ends: [a.center, b.center], ...(route ? { gap } : {}) });
   }
   const assigned = new Set(strings.flatMap((s) => s.modules));
   const unassigned = layout.modules.filter((m) => !assigned.has(m.id)).map((m) => m.id);
@@ -163,6 +175,13 @@ export function assignStrings(layout, plan, opts = {}) {
     longest: strings.reduce((m, s) => Math.max(m, s.plus, s.minus), 0),
   };
   totals.dcCable = totals.homeRun + totals.jumper;
+  if (route) {
+    totals.gap = sum((s) => s.gap);
+    if (totals.gap > 0) {
+      Object.assign(totals, { longestPlan: totals.longest, longest: null });
+      notes.push(t('Kablo güzergâhının {m} m bölümü arazi verisi dışında, planda ölçüldü: en uzun string hattı bilinmiyor', { m: fmtNum(totals.gap, 1) }));
+    }
+  }
   return { ok: true, errors, notes, pattern, strings, unassigned, totals, byInverter: byInverter.filter(Boolean), targets };
 }
 
