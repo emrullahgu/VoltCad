@@ -13,6 +13,7 @@ import { lowerFirst, t as tUI, tOut } from '../i18n.js';
 import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
+import { lacks } from '../readmark.js';
 import { usedDeviceText } from '../selectivity.js';
 import { loopMissText, netUnkText, withstandText } from './panel-level.js';
 import { medicalOf } from '../medical.js';
@@ -42,8 +43,8 @@ export function rowDataProblem({ pn, row }) {
   return null;
 }
 /** Ib biliniyor ama dizide onu karşılayan anma akımı yok: eksik girdi değil, uygunsuzluktur */
-const noRating = (row) => row.I > 0 && !row.InUsed;
-const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), guc: () => t('çizimdeki sembollerin bir bölümünün gücü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
+const noRating = (row) => row.I > 0 && !row.InUsed && !row.missing?.includes('In');
+const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), guc: () => t('çizimdeki sembollerin bir bölümünün gücü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′'), In: () => t('koruma anma akımı In'), mat: () => t('iletken cinsi (Cu / Al)'), rcd: () => t('KAK var mı'), kind: () => t('devrenin türü'), phase: () => t('faz'), eta: () => t('motor verimi η') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
 const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k] && !(k === 'cos' && row.cos != null && row.cos !== '')); // dolu ama geçersiz cos φ "data" kuralında
 const conflictText = (q) => ({
@@ -186,7 +187,7 @@ export const ROW_RULES = [
   {
     kind: 'rcd', code: 'PNL.RCD', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',
     fix: t('Priz devresine ≤ 30 mA kaçak akım koruma (KAK) ekleyin'),
-    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row) && !(String(x.pn.med) === '2' && x.row.sys === 'IT'), // tıbbi IT'de KAK istenmez (PNL.MED "kontrol edilemedi" yazar)
+    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row) && !lacks(x.row, 'rcd') && !(String(x.pn.med) === '2' && x.row.sys === 'IT'), // tıbbi IT'de KAK istenmez (PNL.MED "kontrol edilemedi" yazar)
     text: () => t('Priz devresinde ≤ 30 mA KAK yok (IEC 60364-4-41 411.3.3 ek koruma)'),
   },
   {
@@ -218,7 +219,7 @@ export const ROW_RULES = [
     kind: 'motorUnk', code: 'PNL.MOTORUNK', severity: 'unchecked', unk: true, get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
     fix: t('Ani açma sınırlarını üretici verisinden doğrulayın'),
     when: (x) => !!x.row.motor && x.row.motor.ok == null,
-    text: () => t('Motor kalkışı kontrol edilemedi: {list}', { list: loopMissText('DEV', t) }),
+    text: (x) => t('Motor kalkışı kontrol edilemedi: {list}', { list: x.row.motor.kstMiss ? t('kalkış akımı oranı (Ist/In) girilmedi') : loopMissText('DEV', t) }),
   },
   {
     kind: 'eta', code: 'PNL.ETA', severity: 'warning', warn: true, clause: '',

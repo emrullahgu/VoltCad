@@ -113,6 +113,8 @@ export const REVIEW_DENY = Object.freeze([
   'precheckset',
   // çapraz kontrol: elle gösterilen alan proje verisine yazılır
   'crosscheckarea',
+  // çizimden pano: okunan değerleri proje verisine alır
+  'readpanels', 'readpanelsarea', 'palet:x-readpanels',
   // Ü8A: proje dosyası paketi çizimi DXF / .vcad olarak içerir (kayıt sayılır); reaktif ceza penceresi proje verisine yazar (project.ext.reactive)
   'projpack', 'reactivepenalty',
   // Ü5.4 menus.js: dosya çıktıları ve içe aktarma; ajan ve araç paletleri (yukarıdaki komutlarıyla aynı karar)

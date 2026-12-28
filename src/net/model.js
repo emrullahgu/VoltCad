@@ -27,6 +27,8 @@ import { normBuswayRef } from './busway.js'; // d3b/busbar
 
 export const NET_VERSION = 1;
 import { t, tOut, fmtNum } from '../i18n.js';
+import { lacks, matLacks } from '../readmark.js';
+import { kindFromText } from '../loadwords.js'; // panel.js buradan alınmaz: ilk yüklemeye girerdi
 /** Sistem topraklama tipleri (IEC 60364-1 312.2) */
 export const EARTHING = ['TN-S', 'TN-C', 'TN-C-S', 'TT', 'IT'];
 export const SOURCE_KINDS = {
@@ -340,6 +342,14 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const par = T.byName.get(n).parent;
     const id = `B:${par}/→${n}`;
     if (M.nodes.has(`P:${par}`)) addBranch({ id, kind: 'feeder', a: `P:${par}`, b: `P:${n}`, dir: 'a2b', cable: {} }, [addSwitch(id, id, 'feeder', t('{par} → {n} besleme şalteri', { par, n })), addSwitch(`M:${n}`, id, 'main', t('{n} ana şalteri', { n }))]);
+  }
+
+  // çizimden okunan panolarda (CIZIMDENPANO) iletken cinsi bilinmeyen kablo: ağ hesabı bakırla yapılır, sessizce değil
+  for (const pn of T.byName.values()) {
+    const nos = [...(pn.circuits || []).filter((c) => matLacks(c)).map((c) => String(c.no)), ...(matLacks(pn.feeder) ? [t('besleme')] : [])];
+    if (nos.length) issue('matUnread', 'warn', t('{name}: iletken cinsi (Cu / Al) çizimden okunamadı ve girilmedi ({list}) — ağ hesabı bakır kabul ediyor, sonucu yalnız yaklaşıktır', { name: pn.name, list: nos.join(', ') }), [`P:${pn.name}`]);
+    const mot = (pn.circuits || []).filter((c) => +c.P > 0 && (c.kind || kindFromText(c.desc)) === 'motor' && (lacks(c, 'eta') || lacks(c, 'kst'))).map((c) => String(c.no));
+    if (mot.length) issue('motorUnread', 'warn', t('{name}: motor verimi (η) ya da kalkış akımı oranı çizimden okunamadı ve girilmedi ({list}) — motorların akımı ve kısa devre katkısı yalnız yaklaşıktır', { name: pn.name, list: mot.join(', ') }), [`P:${pn.name}`]);
   }
 
   // kuplajlar

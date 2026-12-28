@@ -35,6 +35,7 @@ export const B = { topExposed: 1.4, topCovered: 0.7, exposed: 0.9, covered: 0.5 
 export const I_MAX_METHOD = 3150; // A — yöntemin uygulanabildiği en büyük toplam besleme akımı
 // İletken ve cihaz kayıp işlevleri src/losses.js'e taşındı (ağ kaybı raporu da kullanır); geriye uyum için yeniden dışa açılır
 import { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent } from './losses.js';
+import { mainCurveShown } from './readmark.js';
 export { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent };
 import { poleLossOf } from './catalog.js'; // d3c/cabcheck: katalog Pv (kutup başına kayıp, In'de)
 export const DEFAULT_TA = 35; // °C — IEC 61439-1 madde 7.1.1: 24 saat ortalaması ≤ 35 °C
@@ -523,7 +524,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   if (main > 0) {
     const mp = num(st.mainPoles, 3) === 4 ? 4 : 3;
     const cur = mp === 4 ? [...IL, IN] : IL;
-    add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: isMccbMain(pn, main) ? 'MCCB ' : (pn.mainCurve || 'C'), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
+    add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: isMccbMain(pn, main) ? 'MCCB ' : mainCurveShown(pn), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
   }
   const feed = pn.feeder || {};
   const LwF = Math.max(0, num(st.LwFeed, 1));

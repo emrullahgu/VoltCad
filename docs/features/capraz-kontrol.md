@@ -6,6 +6,8 @@ Planı, pano cetvelini, tek hat ve kolon şemasını ve PANO verisini okur, yan 
 
 Komut çizimi değiştirmez, ağ kullanmaz ve inceleme modunda da çalışır.
 
+Okunan cetveli ya da tek hattı PANO'ya almak için: [Çizimden pano](cizimden-pano.md).
+
 ## Komutlar
 | Komut | Takma adlar | İş |
 |---|---|---|

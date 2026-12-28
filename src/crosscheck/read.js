@@ -130,3 +130,31 @@ export function* checkSteps(spaces, o = {}) {
     documents: R.docs.map((D) => ({ kind: D.kind, form: D.form, space: D.space || '', name: D.name?.v || '', rows: D.rows.length, ids: D.ids?.length ? D.ids : D.kind === 'plan' ? D.name.ids : [], badRows: D.badRows || 0, guessed: !!D.nameGuess, box: D.box || null, ...(D.area ? { area: D.area } : {}), ...reading(D, items) })),
   };
 }
+
+// ------------------------------------------------------------------ PANO'ya alma (CIZIMDENPANO, src/readpanel.js)
+
+/** Faz arası / faz gerilimi yazıları: "400/230 V", "3x380 V". Kablo gerilimi (300/500, 450/750 V, 0,6/1 kV) değildir: oran √3 olmalı */
+const VOLT = /(?<![\d.,])(\d{3})\s*\/\s*(\d{3})\s*V(?![A-Z0-9])/gi, VOLT1 = /(?<![A-Z0-9.,])3\s*(?:x|×|~|F)\s*(\d{3})\s*V(?![A-Z0-9])/gi, STAR = { 380: 220, 400: 230, 415: 240, 690: 400 };
+function volts(texts) {
+  const by = new Map(), add = (U, U1, t, conf) => { const k = `${U}/${U1}`, had = by.get(k); if (!had || (had.conf !== CERTAIN && conf === CERTAIN)) by.set(k, { v: { U, U1 }, text: t.s.trim(), ids: t.ids, conf }); };
+  for (const t of texts) {
+    let pair = false;
+    for (const m of t.s.matchAll(VOLT)) { const [b, a] = [+m[1], +m[2]].sort((x, y) => x - y), q = a / b; if (a >= 200 && a <= 690 && q > 1.7 && q < 1.77) { add(a, b, t, CERTAIN); pair = true; } }
+    if (!pair) for (const m of t.s.matchAll(VOLT1)) if (STAR[m[1]]) add(+m[1], STAR[m[1]], t, 'probable');
+  }
+  return [...by.values()];
+}
+const COPY = ['kind', 'form', 'space', 'area', 'name', 'nameGuess', 'box', 'rows', 'badRows', 'rcdSeen', 'main', 'mainRcd', 'sumP', 'demand', 'feedCable', 'feedL', 'parent'];
+/** Karşılaştırmasız okuma: belgelerin hücreleri ve gerilimi. Dönen değer kopyalanabilir düz veridir (işçiden gelir) */
+export function* docSteps(spaces, o = {}) {
+  const R = yield* readSteps(spaces, o), all = volts(spaces.flatMap((S) => S.texts));
+  const docs = R.docs.filter((D) => D.kind !== 'plan' && D.kind !== 'project').map((D) => {
+    const q = Object.fromEntries(COPY.filter((k) => D[k] !== undefined).map((k) => [k, D[k]])), S = D.box && spaces.find((x) => x.space === D.space);
+    const near = S ? volts(S.texts.filter((t) => { const x = (t.x0 + t.x1) / 2, y = (t.y0 + t.y1) / 2; return x >= D.box[0] && x <= D.box[2] && y >= D.box[1] && y <= D.box[3]; })) : [];
+    if (near.length === 1) q.volt = near[0];
+    else if (near.length) q.volt = { v: null, text: near.map((x) => x.text).join(' | '), ids: near.flatMap((x) => x.ids), conf: UNREADABLE };
+    else if (all.length === 1) q.volt = { ...all[0], conf: 'probable' }; // belgenin dışında, bütün çizimde tek gerilim
+    return q;
+  });
+  return { docs, unread: R.unread.filter((x) => !x.skipped && x.kind !== 'plan'), entities: R.entities };
+}

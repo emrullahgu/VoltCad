@@ -1,0 +1,111 @@
+{
+  "Gerilim": "電圧",
+  "Besleme boyu (m)": "幹線の長さ (m)",
+  "olası: onay bekliyor": "推定: 確認待ち",
+  "olası, onaylandı": "推定、確認済み",
+  "elle düzeltildi": "手動で修正",
+  "İnceleme modunda çizimden pano alınmaz.": "レビューモードでは図面から分電盤を取り込めません。",
+  "{n} pano okundu: değerleri denetleyin, sonra PANO'ya alın": {
+    "other": "{n} 面の分電盤を読み取りました。値を確認してから PANO に取り込んでください"
+  },
+  "Okunabilen pano cetveli ya da tek hat şeması bulunamadı": "読み取れる分電盤リストまたは単線結線図が見つかりませんでした",
+  "Çizim okunamadı: {message}": "図面を読み取れませんでした: {message}",
+  "Okuma durduruldu": "読み取りを停止しました",
+  "Önce çizimi okuyun": "先に図面を読み取ってください",
+  "PANO verisi bu arada değişti: karşılaştırmaya yeniden bakıp tekrar deneyin": "その間に PANO のデータが変更されました。比較を見直してからやり直してください",
+  "Alınacak bir fark yok, proje değişmedi": "取り込む差異はなく、プロジェクトは変更されていません",
+  "Çizimden pano: {list}": "図面から分電盤: {list}",
+  "Alındı: {list} — geri almak için U.": "取り込みました: {list} — 元に戻すには U。",
+  "{n} yeni devre.": {
+    "other": "新しい回路: {n}。"
+  },
+  "{n} olası değer onaylanmadığı için boş bırakıldı.": {
+    "other": "未確認のため空欄にした推定値: {n} 件。"
+  },
+  "{n} devreye boş numara verildi: numarası okunamadı ya da çift.": {
+    "other": "番号が読めないか重複していたため空き番号を付けた回路: {n}。"
+  },
+  "Boş kalan değerler PANO'da girilene kadar hesap \"kontrol edilemedi\" der.": "空欄の値を PANO に入力するまで、計算は「確認不可」と表示します。",
+  "Çizimden pano (Deneme): okunan her değeri çizimle karşılaştırın": "図面から分電盤（試行）: 読み取った値をすべて図面と照合してください",
+  "Okumayı durdurur": "読み取りを停止します",
+  "Çizimi oku": "図面を読み取る",
+  "Yeniden oku (düzeltmeler silinir)": "再読み取り（修正は消えます）",
+  "Yeniden oku": "再読み取り",
+  "Alanlar Çapraz kontrol penceresiyle ortaktır; çizim yeniden okunur.": "範囲は相互チェックのウィンドウと共通です。図面を再度読み取ります。",
+  "Çizimdeki pano cetveli ve tek hat şeması okunur, değerler burada denetlenir. \"PANO'ya al\" demeden proje değişmez; hiçbir şey dışarı gönderilmez.": "図面の分電盤リストと単線結線図を読み取り、値をここで確認します。「PANO に取り込む」を押すまでプロジェクトは変わらず、外部には何も送信されません。",
+  "Çizim okunduktan sonra değişti: değerler eski olabilir, yeniden okuyun": "読み取り後に図面が変更されました。値が古い可能性があるため、再度読み取ってください",
+  "{kind} bulundu ama okunamadı{name}": "見つかりましたが読み取れません: {kind}{name}",
+  "Çizimdeki yazı": "図面内の文字",
+  "\"{text}\" anlaşılmadı, değer değişmedi ({field})": "「{text}」を解釈できず、値は変更していません（{field}）",
+  "Bu değeri onayla": "この値を確認済みにする",
+  "Onayı geri al": "確認を取り消す",
+  "{doc}: \"{text}\"": "{doc}:「{text}」",
+  "çizimde yok: {list}": "図面にありません: {list}",
+  "Hangi değer kalsın": "残す値",
+  "PANO": "PANO",
+  "Farklı": "相違",
+  "PANO'ya alınsın": "PANO に取り込む",
+  "Adı okunamadı": "名称を読み取れません",
+  "Okunan değerleri gösterir": "読み取った値を表示します",
+  "Cetvele ya da şemaya yakınlaşır": "リストまたは結線図にズームします",
+  "PANO'da var: karşılaştırılır": "PANO にあり: 比較します",
+  "PANO'ya yeni pano": "PANO への新しい分電盤",
+  "{n} değer alınacak": {
+    "other": "取り込む値 {n} 件"
+  },
+  "{n} değer onay bekliyor": {
+    "other": "確認待ちの値 {n} 件"
+  },
+  "Aynı adlı, içeriği farklı başka bir belge var: hangisinin alınacağını siz seçin": "同じ名称で内容の異なる別の文書があります。どちらを取り込むか選んでください",
+  "Satırların toplam gücü {sum} kW, çizimde yazan {said} kW: satır eksik ya da yanlış okunmuş olabilir (motorda verim farkı da olabilir)": "行の合計は {sum} kW、図面の記載は {said} kW です。行の抜けまたは誤読の可能性があります（電動機では効率の差の場合もあります）",
+  "{n} satır anlaşılamadı ve listede yok: çizimden bakıp PANO'da ekleyin": {
+    "other": "{n} 行を解釈できず、一覧にありません。図面で確認し、PANO で追加してください"
+  },
+  "Farklarda çizimi seç": "相違は図面を選択",
+  "Farklı bütün değerlerde çizimdeki alınır": "相違するすべての値で図面の値を取り込みます",
+  "Farklarda PANO'yu seç": "相違は PANO を選択",
+  "Farklı bütün değerlerde PANO'daki kalır": "相違するすべての値で PANO の値を残します",
+  "Yalnız PANO'da olan devreler (değişmez): {list}": "PANO だけにある回路（変更なし）: {list}",
+  "Bu sütundaki olası değerlerin hepsini onayla": "この列の推定値をすべて確認済みにする",
+  "{name} panosunun beslemesi": "分電盤 {name} への給電",
+  "tali pano çıkışı": "子分電盤への送り",
+  "PANO'ya al": "PANO に取り込む",
+  "İşaretli panoları tek geri alma adımıyla projeye yazar": "チェックした分電盤を 1 回の「元に戻す」操作でプロジェクトに書き込みます",
+  "{n} pano işaretli": {
+    "other": "チェックした分電盤: {n}"
+  },
+  "{n} tanesi PANO'da var": {
+    "other": "うち PANO にあるもの: {n}"
+  },
+  "PANO penceresi": "PANO ウィンドウ",
+  "Onaylanmayan ve okunamayan değerler boş alınır; hesap bunlar için varsayılan kullanmaz, \"kontrol edilemedi\" der. Döşeme şekli, ortam sıcaklığı, gruplama, kesme kapasitesi ve kaynak çizimde okunmaz: PANO'da siz girersiniz.": "承認していない値と読み取れない値は空欄で取り込みます。計算では既定値を使わず「確認不可」と表示します。布設方法、周囲温度、集合布設、遮断容量、電源は図面から読み取らないため、PANO で入力してください。",
+  "Çizimden pano (Deneme)": "図面から分電盤（試行）",
+  "Çizimden pano sekmesi çizilemedi: {message}": "図面から分電盤タブを表示できませんでした: {message}",
+  "Çizimden pano: cetveli ya da tek hattı PANO'ya oku (deneme)…": "図面から分電盤: リストまたは単線結線図を PANO に読み取り（試行）…",
+  "iletken cinsi (Cu / Al)": "導体の材質 (Cu / Al)",
+  "KAK var mı": "RCD の有無",
+  "devrenin türü": "回路の種類",
+  "motor verimi η": "電動機の効率 η",
+  "{name}: iletken cinsi (Cu / Al) çizimden okunamadı ve girilmedi ({list}) — ağ hesabı bakır kabul ediyor, sonucu yalnız yaklaşıktır": "{name}: 導体の材質 (Cu / Al) を図面から読み取れず、入力もありません（{list}）— 系統計算は銅と仮定しており、結果は概算です",
+  "{name}: motor verimi (η) ya da kalkış akımı oranı çizimden okunamadı ve girilmedi ({list}) — motorların akımı ve kısa devre katkısı yalnız yaklaşıktır": "{name}: 電動機の効率 (η) または始動電流比を図面から読み取れず、入力もありません（{list}）— 電動機の電流と短絡寄与は概算です",
+  "{name}/{no}: KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}/{no}: RCD のタイプを図面から読み取れず、入力もないため、確認できませんでした",
+  "{name}: ana KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}: 主RCD のタイプを図面から読み取れず、入力もないため、確認できませんでした",
+  "Giriş KAK tipi": "受電側 RCD のタイプ",
+  "Alınacak pano seçilmedi": "取り込む分電盤が選択されていません",
+  "Adı okunamayan ya da onaylanmayan pano var: önce adını onaylayın ya da yazın": "名称が読めない、または未確認の分電盤があります。先に名称を確認または入力してください",
+  "Aynı adlı iki pano seçili: {name}. Birinin işaretini kaldırın ya da adını değiştirin.": "同じ名称の分電盤が 2 面選択されています: {name}。一方のチェックを外すか名称を変更してください。",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme hattının iletken cinsi (Cu / Al) girilmedi": "電源からの Σ%e を確認できませんでした: 幹線の導体材質 (Cu / Al) が未入力です",
+  "KAK olup olmadığı çizimden okunamadı": "RCD の有無を図面から読み取れませんでした",
+  "iletken cinsi (Cu / Al) çizimden okunamadı": "導体の材質 (Cu / Al) を図面から読み取れませんでした",
+  "Ana şalterin anma akımı çizimden okunamadı ve girilmedi: ana şalter ve besleme kablosu kontrol edilemedi": "主開閉器の定格電流を図面から読み取れず、入力もありません: 主開閉器と幹線ケーブルを確認できませんでした",
+  "Eşzamanlılık katsayısı ks çizimden okunamadı ve girilmedi: talep gücü yalnız alt sınır, ana şalter ve besleme kontrol edilemedi": "同時率 ks を図面から読み取れず、入力もありません: 需要電力は下限値のみで、主開閉器と幹線を確認できませんでした",
+  "koruma anma akımı In": "保護装置の定格電流 In",
+  "kalkış akımı oranı (Ist/In) girilmedi": "始動電流比 (Ist/In) が未入力",
+  "Çizimden okunan değerler": "図面から読み取った値",
+  "{n} değer çizimde bulunamadı ve hâlâ boş": {
+    "other": "図面に見つからず、まだ空欄の値: {n} 件"
+  },
+  "Dosya: {file} · {date}. Sonradan değiştirdiğiniz değer bu listeden düşer.": "ファイル: {file} · {date}。後で変更した値はこの一覧から外れます。",
+  "çizimde bulunamadı": "図面に見つかりません",
+  "Çizimde bulunamadı: siz girene kadar kontrol edilemez": "図面に見つかりません: 入力するまで確認できません"
+}

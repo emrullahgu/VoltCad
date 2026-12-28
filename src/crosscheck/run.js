@@ -1,7 +1,7 @@
 // Çapraz kontrolü pencereyi dondurmadan çalıştırır: çizim kısa dilimlerle düz listeye çevrilir, okuma ve karşılaştırma işçide yapılır.
 // İşçi açılamazsa aynı adımlar burada, aralarında ekrana sıra verilerek yapılır (tek adım 40.000 nesnede bir saniyeyi bulabilir). DOM yok.
 import { flattenSteps } from './flatten.js';
-import { checkSteps } from './read.js';
+import { checkSteps, docSteps } from './read.js';
 import { readProject } from './project.js';
 import { finish } from './index.js';
 
@@ -12,10 +12,11 @@ const openWorker = () => new Worker(new URL('./worker.js', import.meta.url), { t
 
 /**
  * @param {object} doc çizim
- * @param {{panels?, source?, areas?, spaces?, onProgress?: (p: {stage: 'flatten'|'read'|'plan'|'compare', done?, total?, k?, n?}) => void, makeWorker?: Function|null}} o
+ * @param {{panels?, source?, areas?, spaces?, raw?: boolean, onProgress?: (p: {stage: 'flatten'|'read'|'plan'|'compare', done?, total?, k?, n?}) => void, makeWorker?: Function|null}} o
+ * raw: karşılaştırma yapılmaz, okunan belgeler döner (read.js docSteps; CIZIMDENPANO)
  * @returns {{done: Promise<object|null>, stop: Function}} done: crossCheck sonucu (durdurulduysa null); sonucun .slice alanı: ekranın en uzun beklediği süre (ms)
  */
-export function startCheck(doc, { panels = null, source = null, areas = [], spaces = null, onProgress = null, makeWorker = typeof Worker === 'function' ? openWorker : null } = {}) {
+export function startCheck(doc, { panels = null, source = null, areas = [], spaces = null, raw: docsOnly = false, onProgress = null, makeWorker = typeof Worker === 'function' ? openWorker : null } = {}) {
   let stopped = false, worker = null, release = null, slice = 0;
   const say = (p) => { if (!stopped) onProgress?.(p); };
   const timed = (fn) => { const t0 = performance.now(), v = fn(); slice = Math.max(slice, performance.now() - t0); return v; };
@@ -58,15 +59,15 @@ export function startCheck(doc, { panels = null, source = null, areas = [], spac
     if (stopped) return null;
     const flat = await pump(flattenSteps(doc, spaces));
     if (stopped) return null;
-    const go = { project: panels ? timed(() => readProject(panels, source)) : [], areas };
+    const go = { project: panels ? timed(() => readProject(panels, source)) : [], areas, ...(docsOnly ? { raw: true } : {}) };
     let raw = null;
     if (makeWorker) {
       try { raw = await inWorker(flat, go); } catch (err) { if (err.inside) throw err; if (!stopped) console.warn('Çapraz kontrol işçisi açılamadı', err); } finally { worker?.terminate(); worker = null; }
     }
     if (stopped) return null;
-    raw ??= await pump(checkSteps(flat, go));
+    raw ??= await pump((docsOnly ? docSteps : checkSteps)(flat, go));
     if (stopped || !raw) return null;
-    const res = timed(() => finish(raw));
+    const res = docsOnly ? raw : timed(() => finish(raw));
     res.slice = slice;
     return res;
   };

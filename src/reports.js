@@ -34,6 +34,7 @@ import { isCableDef } from './cables.js';
 import { panelCircuits } from './cabinet/schemdev.js';
 import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut, tnOut } from './i18n.js';
 import { toOut, dateOut, pctOut } from './i18nout.js';
+import { curveShown } from './readmark.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
 export const REPORT_LAYER = 'VC-RAPOR';
@@ -401,7 +402,7 @@ function panelRows(ctx) {
       const rec = catOf(ctx, c.catalogId);
       out.push({
         panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
-        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb || c.IrUsed ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
+        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb || c.IrUsed ? rowDeviceText(c) : `${curveShown(c)}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
         cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
         okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : !c.okIz ? tOut('YETERSİZ') : stale ? tOut('kontrol edilemedi') : tOut('uygun'), result: rowVerdictText(stale && st === 'ok' ? 'unchecked' : st, c, tOut), catalogId: c.catalogId || '', description: rec?.description || '',
         panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',

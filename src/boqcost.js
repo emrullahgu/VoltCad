@@ -26,6 +26,7 @@ import { registry as EXT } from './ext-api.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { srcOut, itemOut, pctOut } from './i18nout.js';
 import { round } from './report-round.js';
+import { curveShown } from './readmark.js';
 export { round };
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
@@ -133,7 +134,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c), rcbo = isRcbo(c, In);
-      add('Şalt', rcbo ? rcboName(c.curve || 'B', In, three, k) : deviceName(c.curve || 'B', In, three, c), 'adet', 1, pn.name);
+      add('Şalt', rcbo ? rcboName(curveShown(c), In, three, k) : deviceName(curveShown(c), In, three, c), 'adet', 1, pn.name);
       if (k && !rcbo) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
     for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(v.curve || 'C', v.InUsed, true, v), 'adet', 1, pn.name);

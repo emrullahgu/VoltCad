@@ -17,6 +17,7 @@ import { scheduleDrift, driftNote } from './autocircuit.js';
 import { unitToMeter } from './calc.js';
 import { fold } from './prices.js';
 import { getAttr, symbolInfo } from './electrical.js';
+import { curveShown } from './readmark.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -180,8 +181,8 @@ export function projectBoq(all, doc = null, src = null) {
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c);
-      if (isRcbo(c, In)) { add(rcbo, tOut('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}', { c: `${c.curve || 'B'}${In ?? '?'}`, i: k.IdN, x: k.type, p: three ? '4P' : '2P' }), 1); return; }
-      add(mcb, device(c.curve || 'B', In, three, c), 1);
+      if (isRcbo(c, In)) { add(rcbo, tOut('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}', { c: `${curveShown(c)}${In ?? '?'}`, i: k.IdN, x: k.type, p: three ? '4P' : '2P' }), 1); return; }
+      add(mcb, device(curveShown(c), In, three, c), 1);
       if (k) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi {poles}', { idn: k.IdN, type: k.type, poles: three ? '4P' : '2P' }), 1);
     });
     for (const v of r?.rows || []) if (v.virtual) add(mcb, device(v.curve || 'C', v.InUsed, true, v), 1); // tali pano çıkış koruması

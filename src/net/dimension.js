@@ -300,7 +300,7 @@ function nFor(X, S) {
   if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9 || X.thdFree > 15 + 1e-9 || X.harmMiss.length) return S;
   return Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
 }
-const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') }));
+const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U', mat: t('iletken cinsi (Cu / Al)'), rcd: t('KAK var mı'), kind: t('devrenin türü'), phase: t('faz'), eta: t('motor verimi η') }[k] || k)).join(', ') }));
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
 
 /** Kesit aramasında ölçüt 2: yargı I²t kabulüyle verilmez, ama kullanıcı kabulü açtıysa kesit yine onunla büyütülür (est) */

@@ -1,0 +1,121 @@
+{
+  "Gerilim": "Spannung",
+  "Besleme boyu (m)": "Länge der Zuleitung (m)",
+  "olası: onay bekliyor": "wahrscheinlich: Bestätigung steht aus",
+  "olası, onaylandı": "wahrscheinlich, bestätigt",
+  "elle düzeltildi": "von Hand korrigiert",
+  "İnceleme modunda çizimden pano alınmaz.": "Im Prüfmodus werden keine Verteiler aus der Zeichnung übernommen.",
+  "{n} pano okundu: değerleri denetleyin, sonra PANO'ya alın": {
+    "one": "{n} Verteiler gelesen: Werte prüfen, dann in PANO übernehmen",
+    "other": "{n} Verteiler gelesen: Werte prüfen, dann in PANO übernehmen"
+  },
+  "Okunabilen pano cetveli ya da tek hat şeması bulunamadı": "Kein lesbarer Verteilerplan oder einpoliger Übersichtsschaltplan gefunden",
+  "Çizim okunamadı: {message}": "Die Zeichnung konnte nicht gelesen werden: {message}",
+  "Okuma durduruldu": "Lesen angehalten",
+  "Önce çizimi okuyun": "Zuerst die Zeichnung lesen",
+  "PANO verisi bu arada değişti: karşılaştırmaya yeniden bakıp tekrar deneyin": "Die PANO-Daten haben sich inzwischen geändert: Vergleich erneut ansehen und nochmals versuchen",
+  "Alınacak bir fark yok, proje değişmedi": "Es gibt keinen Unterschied zu übernehmen, das Projekt blieb unverändert",
+  "Çizimden pano: {list}": "Verteiler aus Zeichnung: {list}",
+  "Alındı: {list} — geri almak için U.": "Übernommen: {list} – U zum Rückgängigmachen.",
+  "{n} yeni devre.": {
+    "one": "{n} neuer Stromkreis.",
+    "other": "{n} neue Stromkreise."
+  },
+  "{n} olası değer onaylanmadığı için boş bırakıldı.": {
+    "one": "{n} wahrscheinlicher Wert blieb leer, weil er nicht bestätigt wurde.",
+    "other": "{n} wahrscheinliche Werte blieben leer, weil sie nicht bestätigt wurden."
+  },
+  "{n} devreye boş numara verildi: numarası okunamadı ya da çift.": {
+    "one": "{n} Stromkreis erhielt eine freie Nummer: Nummer nicht lesbar oder doppelt.",
+    "other": "{n} Stromkreise erhielten freie Nummern: Nummern nicht lesbar oder doppelt."
+  },
+  "Boş kalan değerler PANO'da girilene kadar hesap \"kontrol edilemedi\" der.": "Bis die leeren Werte in PANO eingegeben sind, meldet die Berechnung „nicht prüfbar“.",
+  "Çizimden pano (Deneme): okunan her değeri çizimle karşılaştırın": "Verteiler aus Zeichnung (Versuch): jeden gelesenen Wert mit der Zeichnung vergleichen",
+  "Okumayı durdurur": "Hält das Lesen an",
+  "Çizimi oku": "Zeichnung lesen",
+  "Yeniden oku (düzeltmeler silinir)": "Erneut lesen (Korrekturen werden gelöscht)",
+  "Yeniden oku": "Erneut lesen",
+  "Alanlar Çapraz kontrol penceresiyle ortaktır; çizim yeniden okunur.": "Die Bereiche gelten auch im Fenster Kreuzprüfung; die Zeichnung wird erneut gelesen.",
+  "Çizimdeki pano cetveli ve tek hat şeması okunur, değerler burada denetlenir. \"PANO'ya al\" demeden proje değişmez; hiçbir şey dışarı gönderilmez.": "Verteilerplan und einpoliger Übersichtsschaltplan der Zeichnung werden gelesen, die Werte werden hier geprüft. Erst mit „In PANO übernehmen“ ändert sich das Projekt; es wird nichts nach außen gesendet.",
+  "Çizim okunduktan sonra değişti: değerler eski olabilir, yeniden okuyun": "Die Zeichnung wurde nach dem Lesen geändert: Werte können veraltet sein, bitte erneut lesen",
+  "{kind} bulundu ama okunamadı{name}": "{kind} gefunden, aber nicht lesbar{name}",
+  "Çizimdeki yazı": "Text in der Zeichnung",
+  "\"{text}\" anlaşılmadı, değer değişmedi ({field})": "„{text}“ wurde nicht verstanden, der Wert blieb unverändert ({field})",
+  "Bu değeri onayla": "Diesen Wert bestätigen",
+  "Onayı geri al": "Bestätigung zurücknehmen",
+  "{doc}: \"{text}\"": "{doc}: „{text}“",
+  "çizimde yok: {list}": "nicht in der Zeichnung: {list}",
+  "Hangi değer kalsın": "Welcher Wert bleiben soll",
+  "PANO": "PANO",
+  "Farklı": "Abweichend",
+  "PANO'ya alınsın": "In PANO übernehmen",
+  "Adı okunamadı": "Name nicht lesbar",
+  "Okunan değerleri gösterir": "Zeigt die gelesenen Werte",
+  "Cetvele ya da şemaya yakınlaşır": "Zoomt auf den Plan oder das Schema",
+  "PANO'da var: karşılaştırılır": "In PANO vorhanden: wird verglichen",
+  "PANO'ya yeni pano": "Neuer Verteiler für PANO",
+  "{n} değer alınacak": {
+    "one": "{n} Wert wird übernommen",
+    "other": "{n} Werte werden übernommen"
+  },
+  "{n} değer onay bekliyor": {
+    "one": "{n} Wert wartet auf Bestätigung",
+    "other": "{n} Werte warten auf Bestätigung"
+  },
+  "Aynı adlı, içeriği farklı başka bir belge var: hangisinin alınacağını siz seçin": "Es gibt ein weiteres Dokument mit gleichem Namen und anderem Inhalt: wählen Sie selbst, welches übernommen wird",
+  "Satırların toplam gücü {sum} kW, çizimde yazan {said} kW: satır eksik ya da yanlış okunmuş olabilir (motorda verim farkı da olabilir)": "Summe der Zeilen {sum} kW, in der Zeichnung stehen {said} kW: eine Zeile kann fehlen oder falsch gelesen sein (bei Motoren auch wegen des Wirkungsgrads)",
+  "{n} satır anlaşılamadı ve listede yok: çizimden bakıp PANO'da ekleyin": {
+    "one": "{n} Zeile wurde nicht verstanden und fehlt in der Liste: in der Zeichnung nachsehen und in PANO ergänzen",
+    "other": "{n} Zeilen wurden nicht verstanden und fehlen in der Liste: in der Zeichnung nachsehen und in PANO ergänzen"
+  },
+  "Farklarda çizimi seç": "Bei Abweichungen Zeichnung wählen",
+  "Farklı bütün değerlerde çizimdeki alınır": "Bei allen abweichenden Werten wird der aus der Zeichnung übernommen",
+  "Farklarda PANO'yu seç": "Bei Abweichungen PANO wählen",
+  "Farklı bütün değerlerde PANO'daki kalır": "Bei allen abweichenden Werten bleibt der aus PANO",
+  "Yalnız PANO'da olan devreler (değişmez): {list}": "Stromkreise nur in PANO (unverändert): {list}",
+  "Bu sütundaki olası değerlerin hepsini onayla": "Alle wahrscheinlichen Werte dieser Spalte bestätigen",
+  "{name} panosunun beslemesi": "speist Verteiler {name}",
+  "tali pano çıkışı": "Abgang zur Unterverteilung",
+  "PANO'ya al": "In PANO übernehmen",
+  "İşaretli panoları tek geri alma adımıyla projeye yazar": "Schreibt die markierten Verteiler in einem einzigen Rückgängig-Schritt ins Projekt",
+  "{n} pano işaretli": {
+    "one": "{n} Verteiler markiert",
+    "other": "{n} Verteiler markiert"
+  },
+  "{n} tanesi PANO'da var": {
+    "one": "{n} davon in PANO vorhanden",
+    "other": "{n} davon in PANO vorhanden"
+  },
+  "PANO penceresi": "PANO-Fenster",
+  "Onaylanmayan ve okunamayan değerler boş alınır; hesap bunlar için varsayılan kullanmaz, \"kontrol edilemedi\" der. Döşeme şekli, ortam sıcaklığı, gruplama, kesme kapasitesi ve kaynak çizimde okunmaz: PANO'da siz girersiniz.": "Nicht bestätigte und nicht lesbare Werte werden leer übernommen; die Berechnung setzt dafür keinen Vorgabewert ein, sondern meldet „nicht prüfbar“. Verlegeart, Umgebungstemperatur, Häufung, Ausschaltvermögen und Einspeisung werden nicht aus der Zeichnung gelesen: diese geben Sie in PANO ein.",
+  "Çizimden pano (Deneme)": "Verteiler aus Zeichnung (Versuch)",
+  "Çizimden pano sekmesi çizilemedi: {message}": "Die Registerkarte „Verteiler aus Zeichnung“ konnte nicht dargestellt werden: {message}",
+  "Çizimden pano: cetveli ya da tek hattı PANO'ya oku (deneme)…": "Verteiler aus Zeichnung: Verteilerplan oder Übersichtsschaltplan in PANO einlesen (Versuch)…",
+  "iletken cinsi (Cu / Al)": "Leitermaterial (Cu / Al)",
+  "KAK var mı": "ob ein RCD vorhanden ist",
+  "devrenin türü": "Art des Stromkreises",
+  "motor verimi η": "Motorwirkungsgrad η",
+  "{name}: iletken cinsi (Cu / Al) çizimden okunamadı ve girilmedi ({list}) — ağ hesabı bakır kabul ediyor, sonucu yalnız yaklaşıktır": "{name}: Leitermaterial (Cu / Al) aus der Zeichnung nicht lesbar und nicht eingegeben ({list}) – die Netzberechnung nimmt Kupfer an, das Ergebnis ist nur eine Näherung",
+  "{name}: motor verimi (η) ya da kalkış akımı oranı çizimden okunamadı ve girilmedi ({list}) — motorların akımı ve kısa devre katkısı yalnız yaklaşıktır": "{name}: Motorwirkungsgrad (η) oder Anlaufstromverhältnis aus der Zeichnung nicht lesbar und nicht eingegeben ({list}) – Motorströme und Kurzschlussbeitrag sind nur Näherungen",
+  "{name}/{no}: KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}/{no}: RCD-Typ aus der Zeichnung nicht lesbar und nicht eingegeben, nicht prüfbar",
+  "{name}: ana KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}: Typ des Haupt-RCD aus der Zeichnung nicht lesbar und nicht eingegeben, nicht prüfbar",
+  "Giriş KAK tipi": "Typ des Einspeise-RCD",
+  "Alınacak pano seçilmedi": "Kein Verteiler zum Übernehmen ausgewählt",
+  "Adı okunamayan ya da onaylanmayan pano var: önce adını onaylayın ya da yazın": "Ein Verteilername ist nicht lesbar oder nicht bestätigt: zuerst den Namen bestätigen oder eingeben",
+  "Aynı adlı iki pano seçili: {name}. Birinin işaretini kaldırın ya da adını değiştirin.": "Zwei Verteiler mit gleichem Namen ausgewählt: {name}. Bei einem die Markierung entfernen oder den Namen ändern.",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme hattının iletken cinsi (Cu / Al) girilmedi": "Σ%e ab der Quelle nicht prüfbar: Leitermaterial (Cu / Al) der Zuleitung nicht eingegeben",
+  "KAK olup olmadığı çizimden okunamadı": "aus der Zeichnung nicht lesbar, ob ein RCD vorhanden ist",
+  "iletken cinsi (Cu / Al) çizimden okunamadı": "Leitermaterial (Cu / Al) aus der Zeichnung nicht lesbar",
+  "Ana şalterin anma akımı çizimden okunamadı ve girilmedi: ana şalter ve besleme kablosu kontrol edilemedi": "Bemessungsstrom des Hauptschalters aus der Zeichnung nicht lesbar und nicht eingegeben: Hauptschalter und Zuleitung nicht prüfbar",
+  "Eşzamanlılık katsayısı ks çizimden okunamadı ve girilmedi: talep gücü yalnız alt sınır, ana şalter ve besleme kontrol edilemedi": "Gleichzeitigkeitsfaktor ks aus der Zeichnung nicht lesbar und nicht eingegeben: Leistungsbedarf nur als Untergrenze, Hauptschalter und Zuleitung nicht prüfbar",
+  "koruma anma akımı In": "Bemessungsstrom In der Schutzeinrichtung",
+  "kalkış akımı oranı (Ist/In) girilmedi": "Anlaufstromverhältnis (Ist/In) nicht eingegeben",
+  "Çizimden okunan değerler": "Aus der Zeichnung gelesene Werte",
+  "{n} değer çizimde bulunamadı ve hâlâ boş": {
+    "one": "{n} Wert wurde in der Zeichnung nicht gefunden und ist noch leer",
+    "other": "{n} Werte wurden in der Zeichnung nicht gefunden und sind noch leer"
+  },
+  "Dosya: {file} · {date}. Sonradan değiştirdiğiniz değer bu listeden düşer.": "Datei: {file} · {date}. Ein später geänderter Wert entfällt aus dieser Liste.",
+  "çizimde bulunamadı": "in der Zeichnung nicht gefunden",
+  "Çizimde bulunamadı: siz girene kadar kontrol edilemez": "In der Zeichnung nicht gefunden: nicht prüfbar, bis Sie den Wert eingeben"
+}

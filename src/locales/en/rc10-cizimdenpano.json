@@ -1,0 +1,121 @@
+{
+  "Gerilim": "Voltage",
+  "Besleme boyu (m)": "Feeder length (m)",
+  "olası: onay bekliyor": "probable: awaiting confirmation",
+  "olası, onaylandı": "probable, confirmed",
+  "elle düzeltildi": "corrected by hand",
+  "İnceleme modunda çizimden pano alınmaz.": "Panels cannot be taken from the drawing in review mode.",
+  "{n} pano okundu: değerleri denetleyin, sonra PANO'ya alın": {
+    "one": "{n} panel read: check the values, then take it into PANO",
+    "other": "{n} panels read: check the values, then take them into PANO"
+  },
+  "Okunabilen pano cetveli ya da tek hat şeması bulunamadı": "No readable panel schedule or single-line diagram was found",
+  "Çizim okunamadı: {message}": "The drawing could not be read: {message}",
+  "Okuma durduruldu": "Reading stopped",
+  "Önce çizimi okuyun": "Read the drawing first",
+  "PANO verisi bu arada değişti: karşılaştırmaya yeniden bakıp tekrar deneyin": "The PANO data has changed in the meantime: look at the comparison again and retry",
+  "Alınacak bir fark yok, proje değişmedi": "There is no difference to take over; the project was not changed",
+  "Çizimden pano: {list}": "Panels from drawing: {list}",
+  "Alındı: {list} — geri almak için U.": "Taken over: {list} — U to undo.",
+  "{n} yeni devre.": {
+    "one": "{n} new circuit.",
+    "other": "{n} new circuits."
+  },
+  "{n} olası değer onaylanmadığı için boş bırakıldı.": {
+    "one": "{n} probable value was left empty because it was not confirmed.",
+    "other": "{n} probable values were left empty because they were not confirmed."
+  },
+  "{n} devreye boş numara verildi: numarası okunamadı ya da çift.": {
+    "one": "{n} circuit was given a free number: its number was unreadable or duplicated.",
+    "other": "{n} circuits were given free numbers: their numbers were unreadable or duplicated."
+  },
+  "Boş kalan değerler PANO'da girilene kadar hesap \"kontrol edilemedi\" der.": "Until the empty values are entered in PANO, the calculation says \"could not be checked\".",
+  "Çizimden pano (Deneme): okunan her değeri çizimle karşılaştırın": "Panels from drawing (Trial): compare every value read with the drawing",
+  "Okumayı durdurur": "Stops the reading",
+  "Çizimi oku": "Read the drawing",
+  "Yeniden oku (düzeltmeler silinir)": "Read again (corrections are deleted)",
+  "Yeniden oku": "Read again",
+  "Alanlar Çapraz kontrol penceresiyle ortaktır; çizim yeniden okunur.": "The areas are shared with the Cross-check window; the drawing is read again.",
+  "Çizimdeki pano cetveli ve tek hat şeması okunur, değerler burada denetlenir. \"PANO'ya al\" demeden proje değişmez; hiçbir şey dışarı gönderilmez.": "The panel schedule and the single-line diagram in the drawing are read and the values are checked here. The project does not change until you press \"Take into PANO\"; nothing is sent anywhere.",
+  "Çizim okunduktan sonra değişti: değerler eski olabilir, yeniden okuyun": "The drawing has changed since it was read: the values may be out of date, read it again",
+  "{kind} bulundu ama okunamadı{name}": "{kind} was found but could not be read{name}",
+  "Çizimdeki yazı": "Text in the drawing",
+  "\"{text}\" anlaşılmadı, değer değişmedi ({field})": "\"{text}\" was not understood, the value was not changed ({field})",
+  "Bu değeri onayla": "Confirm this value",
+  "Onayı geri al": "Withdraw the confirmation",
+  "{doc}: \"{text}\"": "{doc}: \"{text}\"",
+  "çizimde yok: {list}": "not in the drawing: {list}",
+  "Hangi değer kalsın": "Which value to keep",
+  "PANO": "PANO",
+  "Farklı": "Different",
+  "PANO'ya alınsın": "Take into PANO",
+  "Adı okunamadı": "Name could not be read",
+  "Okunan değerleri gösterir": "Shows the values read",
+  "Cetvele ya da şemaya yakınlaşır": "Zooms to the schedule or diagram",
+  "PANO'da var: karşılaştırılır": "Exists in PANO: will be compared",
+  "PANO'ya yeni pano": "New panel for PANO",
+  "{n} değer alınacak": {
+    "one": "{n} value will be taken over",
+    "other": "{n} values will be taken over"
+  },
+  "{n} değer onay bekliyor": {
+    "one": "{n} value awaits confirmation",
+    "other": "{n} values await confirmation"
+  },
+  "Aynı adlı, içeriği farklı başka bir belge var: hangisinin alınacağını siz seçin": "There is another document with the same name but different content: choose yourself which one to take",
+  "Satırların toplam gücü {sum} kW, çizimde yazan {said} kW: satır eksik ya da yanlış okunmuş olabilir (motorda verim farkı da olabilir)": "The rows add up to {sum} kW, the drawing states {said} kW: a row may be missing or misread (for motors, efficiency can also cause a difference)",
+  "{n} satır anlaşılamadı ve listede yok: çizimden bakıp PANO'da ekleyin": {
+    "one": "{n} row was not understood and is not in the list: look it up in the drawing and add it in PANO",
+    "other": "{n} rows were not understood and are not in the list: look them up in the drawing and add them in PANO"
+  },
+  "Farklarda çizimi seç": "Choose the drawing for differences",
+  "Farklı bütün değerlerde çizimdeki alınır": "For all differing values the one in the drawing is taken",
+  "Farklarda PANO'yu seç": "Choose PANO for differences",
+  "Farklı bütün değerlerde PANO'daki kalır": "For all differing values the one in PANO is kept",
+  "Yalnız PANO'da olan devreler (değişmez): {list}": "Circuits only in PANO (unchanged): {list}",
+  "Bu sütundaki olası değerlerin hepsini onayla": "Confirm all probable values in this column",
+  "{name} panosunun beslemesi": "supplies panel {name}",
+  "tali pano çıkışı": "sub-panel feeder",
+  "PANO'ya al": "Take into PANO",
+  "İşaretli panoları tek geri alma adımıyla projeye yazar": "Writes the ticked panels to the project in a single undo step",
+  "{n} pano işaretli": {
+    "one": "{n} panel ticked",
+    "other": "{n} panels ticked"
+  },
+  "{n} tanesi PANO'da var": {
+    "one": "{n} of them exists in PANO",
+    "other": "{n} of them exist in PANO"
+  },
+  "PANO penceresi": "PANO window",
+  "Onaylanmayan ve okunamayan değerler boş alınır; hesap bunlar için varsayılan kullanmaz, \"kontrol edilemedi\" der. Döşeme şekli, ortam sıcaklığı, gruplama, kesme kapasitesi ve kaynak çizimde okunmaz: PANO'da siz girersiniz.": "Unconfirmed and unreadable values are taken over empty; the calculation uses no default for them and says \"could not be checked\". Installation method, ambient temperature, grouping, breaking capacity and source are not read from the drawing: you enter them in PANO.",
+  "Çizimden pano (Deneme)": "Panels from drawing (Trial)",
+  "Çizimden pano sekmesi çizilemedi: {message}": "The panels-from-drawing tab could not be drawn: {message}",
+  "Çizimden pano: cetveli ya da tek hattı PANO'ya oku (deneme)…": "Panels from drawing: read a schedule or single-line diagram into PANO (trial)…",
+  "iletken cinsi (Cu / Al)": "conductor material (Cu / Al)",
+  "KAK var mı": "whether there is an RCD",
+  "devrenin türü": "type of circuit",
+  "motor verimi η": "motor efficiency η",
+  "{name}: iletken cinsi (Cu / Al) çizimden okunamadı ve girilmedi ({list}) — ağ hesabı bakır kabul ediyor, sonucu yalnız yaklaşıktır": "{name}: the conductor material (Cu / Al) could not be read from the drawing and was not entered ({list}) — the network calculation assumes copper, its result is only approximate",
+  "{name}: motor verimi (η) ya da kalkış akımı oranı çizimden okunamadı ve girilmedi ({list}) — motorların akımı ve kısa devre katkısı yalnız yaklaşıktır": "{name}: the motor efficiency (η) or the starting current ratio could not be read from the drawing and was not entered ({list}) — motor currents and their short-circuit contribution are only approximate",
+  "{name}/{no}: KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}/{no}: the RCD type could not be read from the drawing and was not entered, could not be checked",
+  "{name}: ana KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}: the type of the main RCD could not be read from the drawing and was not entered, could not be checked",
+  "Giriş KAK tipi": "Incoming RCD type",
+  "Alınacak pano seçilmedi": "No panel selected to take over",
+  "Adı okunamayan ya da onaylanmayan pano var: önce adını onaylayın ya da yazın": "There is a panel whose name is unreadable or unconfirmed: confirm or type its name first",
+  "Aynı adlı iki pano seçili: {name}. Birinin işaretini kaldırın ya da adını değiştirin.": "Two panels with the same name are selected: {name}. Untick one of them or change its name.",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme hattının iletken cinsi (Cu / Al) girilmedi": "Σ%e from the source could not be checked: the conductor material (Cu / Al) of the feeder was not entered",
+  "KAK olup olmadığı çizimden okunamadı": "whether there is an RCD could not be read from the drawing",
+  "iletken cinsi (Cu / Al) çizimden okunamadı": "the conductor material (Cu / Al) could not be read from the drawing",
+  "Ana şalterin anma akımı çizimden okunamadı ve girilmedi: ana şalter ve besleme kablosu kontrol edilemedi": "The rated current of the main switch could not be read from the drawing and was not entered: main switch and feeder cable could not be checked",
+  "Eşzamanlılık katsayısı ks çizimden okunamadı ve girilmedi: talep gücü yalnız alt sınır, ana şalter ve besleme kontrol edilemedi": "The diversity factor ks could not be read from the drawing and was not entered: the power demand is only a lower limit, main switch and feeder could not be checked",
+  "koruma anma akımı In": "rated current In of the protective device",
+  "kalkış akımı oranı (Ist/In) girilmedi": "starting current ratio (Ist/In) not entered",
+  "Çizimden okunan değerler": "Values read from the drawing",
+  "{n} değer çizimde bulunamadı ve hâlâ boş": {
+    "one": "{n} value was not found in the drawing and is still empty",
+    "other": "{n} values were not found in the drawing and are still empty"
+  },
+  "Dosya: {file} · {date}. Sonradan değiştirdiğiniz değer bu listeden düşer.": "File: {file} · {date}. A value you change later is removed from this list.",
+  "çizimde bulunamadı": "not found in the drawing",
+  "Çizimde bulunamadı: siz girene kadar kontrol edilemez": "Not found in the drawing: cannot be checked until you enter it"
+}

@@ -36,7 +36,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'motorstart.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvcomm.js', 'pvelec.js', 'pvyield.js', 'reactivepenalty.js',
   'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
-  'precheck.js', 'crosscheckui.js', 'projpack.js', 'revimpact.js', 'panelpick.js',
+  'precheck.js', 'crosscheckui.js', 'readpanels.js', 'projpack.js', 'revimpact.js', 'panelpick.js',
   // kural denetimi (KURALDENETIM, MESAJLAR; pano ve ısı hesabını da çeker) ve hesap kuralı paketleri
   'findings.js', 'rules.js',
   // çizim / düzenleme araçları
