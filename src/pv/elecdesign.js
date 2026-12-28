@@ -172,7 +172,7 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
 }
 
 let runStale = () => false;
-/** Yerleşimin eskidiğini söyleyen işlev (kayıt, proje) => boolean; src/ext/pvlayout.js verir (iz çizime bakar, bu modül bakmaz) */
+/** Yerleşimin eskidiğini (true) ya da arazisinin onay beklediğini ('wait') söyleyen işlev (kayıt, proje); src/ext/pvlayout.js verir (iz çizime bakar, bu modül bakmaz) */
 export const setRunStale = (fn) => { runStale = fn; };
 /** Çizime işlenen yerleşimlerde (GESYERLES) bu tasarımın en uzun string hattı [m] (tek kutup, iniş ve yüzde pay dahil); yerleşim yoksa ya da bir hattın boyu bilinmiyorsa (drawnRunGap) null */
 export function drawnStringRun(project, designId) {
@@ -186,9 +186,11 @@ const longestRun = (list) => { const v = list.map(pozitif).filter((x) => x != nu
  * Kablo güzergâhı arazi verisi dışından geçen yerleşim varsa {gap: planda ölçülen boy [m], min: en uzun hattın bilinen alt sınırı [m]};
  * yoksa null. Arazi üzerindeki boy plandakinden kısa olamaz: alt sınır yalnız "yetmiyor" sonucunu kesinleştirir.
  * Yerleştirmeden sonra girdisi değişen yerleşim varsa {stale: true, gap: 0, min: null}: eski boylar alt sınır bile değildir.
+ * Arazi yüzeyi onay bekliyorsa {wait: true, …}: boylar taslaktır.
  */
 export function drawnRunGap(project, designId) {
-  if (drawnLayouts(project, designId).some((x) => runStale(x, project))) return { stale: true, gap: 0, min: null };
+  const st = drawnLayouts(project, designId).map((x) => runStale(x, project));
+  for (const [v, k] of [[true, 'stale'], ['wait', 'wait']]) if (st.includes(v)) return { [k]: true, gap: 0, min: null };
   const all = drawnStrings(project, designId), gap = all.reduce((a, s) => a + (s.gap > 0 ? s.gap : 0), 0);
   return gap > 0 ? { gap, min: longestRun(all.flatMap((s) => [s.longest, s.longestPlan])) } : null;
 }
@@ -246,7 +248,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   }
   const open = drawnRunGap(env.project, design.id), run = open ? null : longestRun(drawnStrings(env.project, design.id).map((x) => x.longest)), runMin = run ?? open?.min ?? null;
   // çizimdeki en uzun hat bilinmiyorsa girilen boyla bulunan "uygun" kesin değildir
-  const openText = open?.stale ? t(' — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)') : open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
+  const openText = open?.stale ? t(' — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)') : open?.wait ? t(' — kontrol edilemedi: arazi yüzeyi onay bekliyor, çizimdeki string hatlarının boyu taslaktır (GESARAZI)') : open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz
   let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
@@ -285,7 +287,6 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
       add('PVE.STR.IZ', sc.okIz, 'error', t('{tag}String kablosu {cable}: Iz′ = {Iz} × {kt} × {kg} = {IzC} A {op} gerekli {Ireq} A ({basis})', { tag, cable: cableLabel(sc.S), Iz: f(sc.iz.Iz, 0), kt: f(sc.iz.kt), kg: f(sc.iz.kg), IzC: f(sc.iz.IzC, 1), op: sc.okIz !== false ? '≥' : '<', Ireq: f(sc.Ireq, 2), basis: g.strCurrent.basis }) + gapText(sc), CABLE_REFS.iz, g);
       const okVd = sc.okVd && pctDrawn > c.vd.string + EPS ? false : sc.okVd, blind = okVd === true && !!open;
       add('PVE.STR.VD', blind ? null : okVd, noVd(sc) ? 'error' : vdSev(sc.drop?.pct, pctDrawn), okVd === null ? t('{tag}String kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: vdLack(sc) }) : t('{tag}String kablosu ΔU = 2 × {L} m × {I} A × R′({theta} °C) = {dU} V → %{pct} {op} %{limit}', { tag, L: f(sc.L, 1), I: f(g.Imp), theta: f(sc.theta, 0), dU: f(sc.drop.dU), pct: f(sc.drop.pct), op: sc.okVd ? '≤' : '>', limit: f(c.vd.string) }) + drawnText + noVdText(noVd(sc)) + (blind ? openText : ''), CABLE_REFS.vd, g);
-      if (g.drawnL) add('PVE.STR.LEN', false, 'warning', t('{tag}String kablosu boyu {L} m girilmiş, çizimdeki yerleşimde en uzun string hattı {run} m (GESYERLES): kesit, kayıp ve kablo toplamı eksik boyla hesaplandı', { tag, L: f(sc.L, 1), run: f(g.drawnL, 1) }) + (open ? t(' — hattın arazi verisi dışındaki bölümü planda ölçüldü, gerçek boy daha uzun olabilir') : ''), CABLE_REFS.vd, g);
     } else add('PVE.STR.IZ', false, 'error', t('{tag}String kablosu: {notes}', { tag, notes: sc.notes.join('; ') }), CABLE_REFS.iz, g);
     // birleştirici kutu
     g.layout = combinerLayout({ np: m.np, nSub: g.combinerUsed ? c.nSub : 1, fuse: g.fuse, earthing: c.earthing });
@@ -333,6 +334,9 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     const totSev = vdSev(known, pctDrawn == null ? null : known - sc.drop.pct + pctDrawn);
     if (g.vdTotal == null || totMax == null) add('PVE.VD.TOTAL', okTot, totSev, okTot === null ? t('{tag}DC toplam gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: partial ? vdLack(sc.drop?.pct == null ? sc : g.mainCable) : t('gerilim düşümü sınırı') }) : t('{tag}DC toplam gerilim düşümü: bilinen parça tek başına %{known} > %{total}', { tag, known: f(known), total: f(c.vd.total) }), CABLE_REFS.vd, g);
     else add('PVE.VD.TOTAL', okTot && open ? null : okTot, totSev, t('{tag}DC toplam gerilim düşümü %{vdTotal} {v} %{total}', { tag, vdTotal: f(g.vdTotal), v: okTot0 ? '≤' : '>', total: f(c.vd.total) }) + (pctDrawn == null ? '' : t(' — çizimdeki {L} m ile %{pct}', { L: f(g.drawnL, 1), pct: f(known - sc.drop.pct + pctDrawn) })) + (okTot && open ? openText : ''), CABLE_REFS.vd, g);
+    // çizimdeki boyla sınır aşılıyorsa ayardaki kısa boya dayanarak "uygun (uyarılarla)" denmez
+    const over = pctDrawn != null && (pctDrawn > c.vd.string + EPS || (totMax != null && known - sc.drop.pct + pctDrawn > totMax + EPS));
+    if (sc.iz && g.drawnL) add('PVE.STR.LEN', false, over ? 'error' : 'warning', t('{tag}String kablosu boyu ayarda {L} m, çizimdeki en uzun string hattı {run} m (GESYERLES): gerilim düşümü çizimdeki boyla değerlendirildi; kesit, kayıp ve kablo toplamı {L} m ile hesaplandı. GESDC\'de boyu düzeltin', { tag, L: f(sc.L, 1), run: f(g.drawnL, 1) }) + (open ? t(' — hattın arazi verisi dışındaki bölümü planda ölçüldü, gerçek boy daha uzun olabilir') : ''), CABLE_REFS.vd, g);
     // DC yük ayırıcı (evirici girişi; kutu varsa kutu çıkışı da)
     g.sw = dcSwitch({ vocMax: g.vocMax, iMax: m.np * iscMax, Ue: c.sw.Ue, Ie: c.sw.Ie, where: c.sw.integrated ? t('evirici (entegre)') : t('evirici girişi') });
     g.swBox = g.combinerUsed ? dcSwitch({ vocMax: g.vocMax, iMax: (g.spb ?? m.np) * iscMax, where: t('birleştirici kutu çıkışı') }) : null;
@@ -426,11 +430,15 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   };
 }
 
+/** Kontrol edilemeyen ölçütün adı: kod önekine göre ilk eşleşen */
+const CODE_NAMES = [['PVE.STR.IZ', N_('string kablosu akım taşıma')], ['PVE.STR.VD', N_('string kablosu gerilim düşümü')], ['PVE.MAIN.IZ', N_('ana DC kablosu akım taşıma')], ['PVE.MAIN.VD', N_('ana DC kablosu gerilim düşümü')],
+  ['PVE.VD.TOTAL', N_('DC toplam gerilim düşümü')], ['PVE.FUSE', N_('string sigortası')], ['PVE.SUB', N_('alt dizi koruması')], ['PVE.SW', N_('DC yük ayırıcı')], ['PVE.SPD', N_('DC aşırı gerilim koruması')],
+  ['PVE.AC.SPD', N_('AC aşırı gerilim koruması')], ['PVE.AC.TRAFO', N_('trafo gücü')], ['PVE.AC', N_('evirici AC çıkışı')], ['PV', N_('STRING denetimi')]];
 /** Genel karar metni (ekran; out: çizim / rapor dili) */
 export function elecVerdict(res, { out = false } = {}) {
   const T = out ? tOut : t;
   if (res.ok === false) return T(N_('UYGUN DEĞİL'));
-  if (res.ok == null) return T(N_('Uygunluk kontrol edilemedi — eksik girdi ya da kontrol edilemeyen ölçüt: {v}'), { v: [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))].join(', ') });
+  if (res.ok == null) return T(N_('Uygunluk kontrol edilemedi — eksik girdi ya da kontrol edilemeyen ölçüt: {v}'), { v: [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => { const c = k.src || k.code, n = CODE_NAMES.find(([p]) => c.startsWith(p)); return n ? `${T(n[1])} (${c})` : c; }))].join(', ') });
   return elecWorst(res) === 'ok' ? T(N_('DC / AC tasarımı uygun')) : T(N_('Uygun (uyarılarla)'));
 }
 

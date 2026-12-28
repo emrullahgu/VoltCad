@@ -16,7 +16,7 @@ import { setRunStale } from '../pv/elecdesign.js';
 import { layoutTerrain, terrainRoute, terrainSummary, whyText, whyKey } from '../pv/terrainlayout.js';
 import { moduleInsert } from '../pv/tableplane.js';
 import { volumeBetween } from '../pv/terrain.js';
-import { terrainState, terrainList, isTerrainEntity } from './pvterrain.js';
+import { terrainState, terrainList, isTerrainEntity, unitless } from './pvterrain.js';
 import { ocsAxes } from '../ocs.js';
 import { sunPosition, equationOfTime, takvimdeVar } from '../pv/sun.js';
 import { normalizeDesign } from '../pv/strings.js';
@@ -35,6 +35,8 @@ export const LAYERS = { mod: 'FV-MODUL', table: 'FV-MASA', cable: 'FV-KABLO', st
 export const HOLE_LAYERS = { ground: 'FV-MASA-ARAZIYOK', other: 'FV-MASA-BOS' };
 const LAYER_COLORS = { [LAYERS.mod]: '#3399ff', [LAYERS.table]: '#8080ff', [LAYERS.cable]: '#ff8000', [LAYERS.string]: '#ffff00' };
 const INV_COLORS = [1, 3, 5, 6, 4, 2, 30, 140, 210];
+/** Arazide kırmızı "uygun değil", turuncu "kontrol edilemedi" demektir: evirici rengi olarak kullanılmaz */
+const INV_COLORS_T = INV_COLORS.filter((c) => c !== 1 && c !== 30);
 /** Örnek modül ölçüleri (kurgusal, tipik büyüklük): gerçek değer katalog kaydının mech alanından ya da elle */
 export const SAMPLE_MODULE = Object.freeze({ length: 1.722, width: 1.134, Pmax_W: 400 });
 
@@ -399,14 +401,14 @@ function terrainEntities(L, { layout, cabling, terrain }, k) {
   for (const s of cabling?.strings || []) for (const m of s.modules) strOf.set(m, s);
   for (const m of layout.modules) {
     const s = strOf.get(m.id), q = moduleInsert(layout.tables[m.table].plane, m.s0, m.t0, m.W, m.D, F.toWorld, ocsAxes), o = q.insertionPoint;
-    E.push({ type: 'INSERT', layer: LAYERS.mod, colorIndex: s ? INV_COLORS[s.inv % INV_COLORS.length] : 256, name: MOD_BLOCK, ...q, insertionPoint: P([o.x, o.y, o.z]), xScale: q.xScale * inv, yScale: q.yScale * inv, columnCount: 1, rowCount: 1, pvLayout: L.id, pvString: s ? s.id : '' });
+    E.push({ type: 'INSERT', layer: LAYERS.mod, colorIndex: layout.tables[m.table].state === false ? 1 : s ? INV_COLORS_T[s.inv % INV_COLORS_T.length] : 256, name: MOD_BLOCK, ...q, insertionPoint: P([o.x, o.y, o.z]), xScale: q.xScale * inv, yScale: q.yScale * inv, columnCount: 1, rowCount: 1, pvLayout: L.id, pvString: s ? s.id : '' });
   }
   for (const q of layout.tables) E.push(line(LAYERS.table, TABLE_COLOR(q.state), q.corners.map(([x, y], i) => [x, y, q.cornersZ[i]]), true));
   for (const q of layout.holes) E.push({ type: 'LWPOLYLINE', layer: q.why === 'ground' ? HOLE_LAYERS.ground : HOLE_LAYERS.other, colorIndex: 8, flag: 1, constantWidth: 0, vertices: q.corners.map(([x, y]) => ({ x: x * inv, y: y * inv, bulge: 0 })), pvLayout: L.id });
   if (!cabling?.ok) return E;
   const th = Math.max(0.05, layout.table.along * 0.22) * inv, route = terrainRoute(terrain.st.tin, layout);
   for (const s of cabling.strings) {
-    const T = cabling.targets[Math.min(s.inv, cabling.targets.length - 1)], col = INV_COLORS[s.inv % INV_COLORS.length], ms = s.modules.map((id) => layout.modules[id]), c0 = ms[0].center3;
+    const T = cabling.targets[Math.min(s.inv, cabling.targets.length - 1)], col = INV_COLORS_T[s.inv % INV_COLORS_T.length], ms = s.modules.map((id) => layout.modules[id]), c0 = ms[0].center3;
     E.push(line(LAYERS.string, col, ms.map((m) => m.center3), false, { pvString: s.id }));
     [ms[0], ms[ms.length - 1]].forEach((m, i) => { const pts = homePts(route(m, T, 'home').pts, m.center3); if (pts.length > 1) E.push(line(LAYERS.cable, col, pts, false, { pvString: `${s.id}${i ? '−' : '+'}` })); });
     E.push({ type: 'TEXT', layer: LAYERS.string, colorIndex: col, text: s.id, startPoint: { x: c0[0] * inv, y: c0[1] * inv }, endPoint: { x: c0[0] * inv, y: c0[1] * inv }, elevation: c0[2] * inv, textHeight: th, rotation: layout.frame.thetaU, xScale: 1, halign: 1, valign: 2, pvLayout: L.id, pvString: s.id });
@@ -456,16 +458,18 @@ export function layoutGap(designId, doc = getHost()?.modelDoc || getHost()?.doc)
   return have !== need || dup.length || miss.length ? { have, need, dup, miss } : null;
 }
 
-// GESDC ve ona bağlı bütün çıktılar: girdileri yerleştirmeden sonra değişen yerleşimin kablo boyları kullanılmaz
-setRunStale((L, project) => project === getHost()?.project?.() && !!layoutStale(L));
+// GESDC ve ona bağlı bütün çıktılar: girdileri yerleştirmeden sonra değişen yerleşimin ve onay bekleyen arazinin kablo boyları kullanılmaz
+setRunStale((L, project) => project === getHost()?.project?.() && (!!layoutStale(L) || (!!L.terrain && terrainState(L.terrain.id)?.state === null && 'wait')));
 
+/** Hiç masa sığmayınca önce birim söylenir: birimsiz metre çiziminde parsel milimetre sayılır */
+const unitHint = (doc) => (unitless(doc) ? `${t('Çizimin birimi tanımsız: program milimetre sayar. Haritacı dosyası çoğunlukla metredir; birimi seçin')} (UNITS). ` : '');
 /** Yerleşimi çizime işler (önceki çıktısı silinir; tek geri alma adımı) */
 export function placeLayout(doc, L, k = toM()) {
   L.geom = liveGeom(L, doc);
   const res = computeLayout(L, k, doc);
   if (!res.layout.ok) return { ok: false, errors: res.layout.errors, res };
   // eski çıktı ancak yerine konacak bir yerleşim varsa silinir
-  if (!res.layout.totals.modules) return { ok: false, errors: [res.layout.holes?.length ? t('Masa yeri var ama hepsi boş bırakıldı ({n} yer): nedenleri boş bırakılan yerlerde yazılıdır', { n: res.layout.holes.length }) : t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün')], res };
+  if (!res.layout.totals.modules) return { ok: false, errors: [res.layout.holes?.length ? t('Masa yeri var ama hepsi boş bırakıldı ({n} yer): nedenleri boş bırakılan yerlerde yazılıdır', { n: res.layout.holes.length }) : unitHint(doc) + t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün')], res };
   if (res.cabling?.missing) return { ok: false, errors: res.cabling.errors, res };
   ensureBlock(doc); ensureLayers(doc); ensureHoleLayers(doc, res.layout.holes);
   const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id);
@@ -631,12 +635,12 @@ function view(L0 = null, { onPlace = null, onShow = (fn) => fn() } = {}) {
       out.replaceChildren(h('div', { class: 'muted', 'data-pvl': 'busy' }, t('Hesaplanıyor…')));
       timer = setTimeout(run, wait); timer?.unref?.();
     };
-    const buttons = h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
+    const buttons = h('div', { class: 'row', style: 'gap:6px;padding:8px 0;position:sticky;bottom:0;background:var(--panel)' }, // sonuç uzayıp kısalınca düğmeler yerinden oynamaz
       h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L); render(0); } }, t('Çizime yerleştir')),
       h('button', { class: 'btn', type: 'button', 'data-pvl': 'pick', onclick: () => { onPlace ? onPlace(L, true) : startPick(L); } }, t('Noktayı göster ve yerleştir')),
       h('button', { class: 'btn', type: 'button', onclick: () => { L.targets = []; update(); build(); } }, t('Noktayı sıfırla')),
       h('button', { class: 'btn', type: 'button', disabled: s.layouts.length < 1, onclick: () => { s.layouts.splice(s.layouts.indexOf(L), 1); curId = s.cur = s.layouts[0]?.id || null; persist(); build(); } }, t('Kaydı sil')));
-    wrap.replaceChildren(g, out, buttons, h('p', { class: 'note' }, t(L.terrain ? NOTE_T : NOTE)));
+    wrap.replaceChildren(g, out, h('p', { class: 'note' }, t(L.terrain ? NOTE_T : NOTE)), buttons);
     render(30); // önce pencere, sonra hesap
   };
   build();
@@ -660,6 +664,8 @@ function resultNodes(L, onShow = (fn) => fn()) {
     out.push(h('div', {}, t('{strings} string ({v}) · DC ana hat {homeRun} m (+ {plus} / − {minus}) · köprü {jumper} m · konnektör {connectors} · en uzun uç {longest} m', { strings: C.strings, v: PATTERN_LABEL[cabling.pattern], homeRun: fmt(C.homeRun, 1), plus: fmt(C.plus, 1), minus: fmt(C.minus, 1), jumper: fmt(C.jumper, 1), connectors: C.connectors, longest: fmt(C.longest, 1) })));
   } else if (cabling) out.push(...cabling.errors.map((e) => h('div', { style: SEV.warn }, e)));
   if (structure) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Ray {railLength} m · uç kelepçe {endClamps} · ara kelepçe {midClamps}{v}{v2}', { railLength: fmt(structure.railLength, 1), endClamps: structure.endClamps, midClamps: structure.midClamps, v: structure.supports ? t(' · ayak {supports}', { supports: structure.supports }) : '', v2: structure.hooks ? t(' · kanca {hooks}', { hooks: structure.hooks }) : '' })));
+  const hint = T.modules ? '' : unitHint(getHost().modelDoc || getHost().doc);
+  if (hint) out.push(h('div', { style: SEV.warn, 'data-pvl': 'unit' }, hint));
   if (stale) out.push(h('div', { style: SEV.warn, 'data-pvl': 'stale' }, stale));
   for (const n of [...layout.notes, ...(cabling?.notes || [])]) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n));
   return out;
@@ -885,7 +891,7 @@ registerAction('pvlayout', (ed, app) => {
   }
   if (land.length) (app || H.app)?.message?.(tn('Seçimdeki {n} arazi nesnesi sınır ya da engel sayılmadı', land.length));
   return openLayoutDlg(cur || newLayout(geom));
-}, { needsSel: true });
+}, { needsSel: true, emptySel: true });
 registerCommand(['GESSIRA', 'SIRAARALIGI', 'SIRAARALIĞI', 'PVPITCH'], 'pvpitch');
 registerAction('pvpitch', () => {
   const H = getHost(), { h } = H;

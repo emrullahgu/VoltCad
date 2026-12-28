@@ -114,11 +114,16 @@ const sentences = (b) => b.split(/(?<=[.:](?:\*\*|\*)?)(?<!(?<!\p{L})(?:bkz|vb|�
  *   - DEV_HEADING bölümleri, kod dosyasıyla başlayan maddeler, "Kod: …", "Kaynak: …" cümleleri ve ayraçtaki kod başvuruları atılır
  *   - iç ad (INNER) yalnız ayraçtaysa ayraç, değilse o cümle ya da tablo satırı atılır: kullanıcının sınırı, ayarı ya da uyarısı iç ad geçmeden yazılır
  *   - `[yardim.md](yardim.md)` yerine o sayfanın başlığı yazılır (titleOf(dosya adı))
+ * code: kullanıcının okuyacağı kod bloğu çitiyle kalır (programdaki sayfa); dizinde düz metindir
  * Kalan metinde kod yolu, test adı, plan kodu bulunmaz: tests/yardim-kullanici.test.js
  */
-export function userText(md, titleOf = () => '') {
+export function userText(md, titleOf = () => '', { code = false } = {}) {
   const title = (f) => { const x = titleOf(f); return x ? `"${x}"` : ''; };
-  const lines = keepText(md).replace(/<!--\s*geliştirici\s*-->[^]*?(?:<!--\s*\/geliştirici\s*-->|$(?![^]))/g, '')
+  const fences = [], fence = (s) => (code ? s.replace(/^(```|~~~)([^\n]*)\n([\s\S]*?)^\1[^\n]*$/gm, (all, q, lang, body) => {
+    if (!/^(?:text|bash)?\s*$/.test(lang) || CODE_BODY.test(body) || HAS_REF.test(body) || HAS_INNER.test(body)) return all; // dizindeki gibi süzülür
+    return `\n\u0001${fences.push(body) - 1}\u0001\n`;
+  }) : s);
+  const lines = keepText(fence(String(md).replace(/\r\n?/g, '\n'))).replace(/<!--\s*geliştirici\s*-->[^]*?(?:<!--\s*\/geliştirici\s*-->|$(?![^]))/g, '')
     .replace(/\[([\w-]+)\]\((?:docs\/features\/)?\1\.md[^)\n]*\)/g, (all, a) => `[${title(`${a}.md`) || a}](#${a})`)
     .replace(/(\[[^\]\n]*\])\((?!#)(?:[^)\n]*?([\w-]+)\.md)?[^)\n]*\)/g, '$1(#$2)')
     .replace(/\[`?(?:docs\/features\/)?([\w-]+\.md)`?\]\([^)]*\)|`(?:docs\/features\/)?([\w-]+\.md)`/g, (all, a, b) => title(a || b) || all)
@@ -157,7 +162,8 @@ export function userText(md, titleOf = () => '') {
     if (!/^\s*(?:[-*]|\d+\.)\s*$/.test(b)) out.push(b);
   }
   // satırı kalmayan tablonun başlığı ve listesi kalmayan "Kod:" satırı da gider
-  return out.join('\n').replace(/^\|.*\n\|[\s:|-]+$(?!\n\|)/gm, '').replace(/^(?:\*\*)?(?:Kod|Dosyalar|Testler|Şablonlar|Çekirdekteki [^\n]*):(?:\*\*)?$/gm, '');
+  return out.join('\n').replace(/^\|.*\n\|[\s:|-]+$(?!\n\|)/gm, '').replace(/^(?:\*\*)?(?:Kod|Dosyalar|Testler|Şablonlar|Çekirdekteki [^\n]*):(?:\*\*)?$/gm, '')
+    .replace(/^\u0001(\d+)\u0001$/gm, (all, i) => `\`\`\`\n${fences[i]}\`\`\``);
 }
 
 /**
@@ -288,6 +294,22 @@ const commandWeights = (raw, cmdSet, heading) => {
   return out;
 };
 
+const featureDocs = (root) => {
+  const dir = path.join(root, 'docs', 'features');
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md') && !EXCLUDED_DOCS.includes(`docs/features/${f}`)).sort(byCode) : [];
+  const text = new Map(files.map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
+  return { files, text, titleOf: (f) => (text.has(f) ? mdToText(userText(/^# .*$/m.exec(text.get(f))?.[0] || '')).replace(/^# /, '') : '') };
+};
+
+/** Programda okunan yardım sayfaları: Map(ad → kullanıcı metni). Dizindeki dosyalarla aynıdır; bütünüyle geliştirici metni olan sayfa yoktur */
+export function helpPages(root = DEFAULT_ROOT) {
+  const { text, titleOf } = featureDocs(root), out = new Map();
+  const readme = path.join(root, 'README.md');
+  if (fs.existsSync(readme)) text.set('README.md', fs.readFileSync(readme, 'utf8'));
+  for (const [f, md] of text) if (splitSections(userText(md, titleOf)).sections.length) out.set(f.slice(0, -3), userText(md, titleOf, { code: true }).replace(/<!--[^]*?-->/g, '').replace(/\n{3,}/g, '\n\n').trim() + '\n');
+  return out;
+}
+
 /**
  * Dizini kurar. Dönüş: {format, version, note, sources, avgLen, files, docs, postings}
  *   files[i] = {file, title}; docs[i] = {f (files sırası), section, anchor, excerpt, len, commands?}
@@ -300,13 +322,8 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
   const sources = [];
 
   // 1) docs/features/*.md
-  const featDir = path.join(root, 'docs', 'features');
-  const featFiles = fs.existsSync(featDir)
-    ? fs.readdirSync(featDir).filter((f) => f.endsWith('.md') && !EXCLUDED_DOCS.includes(`docs/features/${f}`)).sort(byCode)
-    : [];
+  const { files: featFiles, text: featText, titleOf } = featureDocs(root);
   const introByFile = new Map(), devOnly = new Set();
-  const featText = new Map(featFiles.map((f) => [f, fs.readFileSync(path.join(featDir, f), 'utf8')]));
-  const titleOf = (f) => (featText.has(f) ? mdToText(userText(/^# .*$/m.exec(featText.get(f))?.[0] || '')).replace(/^# /, '') : '');
   for (const f of featFiles) {
     const rel = `docs/features/${f}`;
     const { title, sections } = splitSections(userText(featText.get(f), titleOf));

@@ -5,7 +5,7 @@
 // Kayıt türleri:
 //   registerCommand(['ALIAS1','ALIAS2'], 'toolName')       komut satırı adları → araç/eylem adı
 //   registerTool('toolName', (ed) => tool, {needsSel})       etkileşimli araç (editor.js TOOLS ile aynı arayüz)
-//   registerAction('name', (ed, app) => void, {needsSel})    anında çalışan komut
+//   registerAction('name', (ed, app) => void, {needsSel, emptySel})    anında çalışan komut (emptySel: istem boş geçilince de çalışır)
 //   registerMenuItem({label, kbd, run})                      "Araçlar ▾" menüsü
 //   registerCalc({key, label, render: () => HTMLElement})    Hesap sekmesi hesap türü
 //   registerReportSection((D, ctx) => void)                  elektrik hesap raporu "Ek hesaplar" bölümü (D: PdfDoc)
@@ -16,7 +16,7 @@
 //   registerLispInstaller((lisp, host) => void)              LISP yorumlayıcısına fonksiyon ekleme
 
 export const registry = {
-  commands: {}, tools: {}, actions: {}, needsSel: new Set(),
+  commands: {}, tools: {}, actions: {}, needsSel: new Set(), emptySel: new Set(),
   menu: [], calcs: [], reportSections: [], dxfWriters: [], dxfFinalizers: [], loadHooks: [], tabs: [], lispInstallers: [],
 };
 
@@ -29,7 +29,7 @@ export const drawingName = (doc = host?.modelDoc) => (doc && host?.modelDoc && [
 
 export function registerCommand(aliases, name) { for (const a of [].concat(aliases)) registry.commands[String(a).toUpperCase()] = name; }
 export function registerTool(name, factory, { needsSel = false } = {}) { registry.tools[name] = factory; if (needsSel) registry.needsSel.add(name); }
-export function registerAction(name, fn, { needsSel = false } = {}) { registry.actions[name] = fn; if (needsSel) registry.needsSel.add(name); }
+export function registerAction(name, fn, { needsSel = false, emptySel = false } = {}) { registry.actions[name] = fn; if (needsSel) registry.needsSel.add(name); if (emptySel) registry.emptySel.add(name); }
 export function registerMenuItem(item) { registry.menu.push(item); }
 export function registerCalc(c) { registry.calcs.push(c); }
 export function registerReportSection(fn) { registry.reportSections.push(fn); }

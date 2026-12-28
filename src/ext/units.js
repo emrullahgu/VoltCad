@@ -20,7 +20,7 @@ const INS_NAMES = () => ({
 const LENGTH_TYPES = () => [[4, t('Mimari')], [2, t('Ondalık')], [3, t('Mühendislik')], [5, t('Kesirli')], [1, t('Bilimsel')]];
 const ANGLE_TYPES = () => [[0, t('Ondalık derece')], [1, t('Derece/dakika/saniye')], [2, t('Grad')], [3, t('Radyan')], [4, t('Kerteriz (ölçme)')]];
 
-const setVar = (ed, k, v) => SYSVARS.set(k, v, { ctx: { ...(SYSVARS.ctx || {}), editor: ed, app: ed.app, doc: ed.doc }, source: 'setvar' });
+const setVar = (ed, k, v) => SYSVARS.set(k, v, { ctx: { ...(SYSVARS.ctx || {}), editor: ed, app: ed.app, doc: ed.doc }, source: 'units' });
 /** cfg: unitsOf() alanları; yalnız değişen değişkenler yazılır */
 export function applyUnits(ed, cfg) {
   const u = unitsOf(ed.doc);
