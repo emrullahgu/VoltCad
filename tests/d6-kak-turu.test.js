@@ -11,7 +11,7 @@ const sonuc = (c, p) => { const off = setPanelNet(() => null), pn = kur(c, p); t
 
 test('günlük sözcükler yük türü sanılmaz: A tipi KAK\'lı doğru devre "uygun"', () => {
   for (const desc of ['USB şarjlı priz', 'Telefon şarj prizi', 'Şarjlı süpürge prizi', 'Akü şarj redresörü', 'Güneşlik motoru', 'Güneş kırıcı perde', 'Güneş kolektörü pompası', 'Solaryum', 'Soft starter besleme']) {
-    const q = sonuc({ desc }); assert.equal(q.status, 'ok', desc); assert.match(q.csv, /Denetim: UYGUN"/, desc); assert.deepEqual(q.rapor, []);
+    const q = sonuc({ desc }); assert.equal(q.status, 'ok', desc); assert.match(q.csv, /Denetim: UYGUN(?! DEĞİL)/, desc); assert.deepEqual(q.rapor, []);
   }
 });
 

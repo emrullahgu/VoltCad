@@ -34,14 +34,16 @@ export const FIRE_CODES = {
 
 /** Güvenlik servisi kategorileri ve açıklamada aranan anahtar kelimeler (Türkçe karakterler katlanmış) */
 export const SAFETY_CATS = {
-  'acil-aydinlatma': { label: t('Acil / güvenlik aydınlatması'), kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'exit', 'yonlendirme ayd', 'panik onleyici', 'antipanik', 'anti panik', 'anti-panik', 'emergency light', 'safety lighting', 'escape light', 'escape route', 'antipanic', 'anti-panic', 'anti panic'] },
+  'acil-aydinlatma': { label: t('Acil / güvenlik aydınlatması'), kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'yonlendirme ayd', 'panik onleyici', 'antipanik', 'anti panik', 'anti-panik', 'emergency light', 'safety lighting', 'escape light', 'escape route', 'antipanic', 'anti-panic', 'anti panic'] },
   'yangin-pompasi': { label: t('Yangın pompası / sprinkler'), kw: ['yangin pomp', 'sprink', 'jokey', 'fire pump'] },
-  'duman-kontrol': { label: t('Duman tahliye / basınçlandırma'), kw: ['duman', 'basinclandirma', 'smoke'] },
+  'duman-kontrol': { label: t('Duman tahliye / basınçlandırma'), kw: ['duman', 'basinclandirma'] },
   'yangin-alarm': { label: t('Yangın algılama / alarm'), kw: ['yangin alarm', 'yangin ihbar', 'yangin algil', 'fire alarm'] },
   'itfaiye-asansoru': { label: t('İtfaiye / acil durum asansörü'), kw: ['itfaiye asans', 'acil durum asans', 'acil asans', 'firefighter'] },
   diger: { label: t('Diğer güvenlik servisi'), kw: [] },
 };
 export const SAFETY_IDS = Object.keys(SAFETY_CATS);
+/** Başka sözcüğün içinde de geçen İngilizce sözcükler: başı sözcük başı olmalı ("Flexit" değil; "EXIT1", "Exitleuchte", "EXIT灯" evet), "smoke" ayrıca Smokehouse / smoked / smoker / smokeless içinde sayılmaz */
+const SAFETY_WORD = { 'acil-aydinlatma': /(?<!\p{Script=Latin})exit/u, 'duman-kontrol': /(?<!\p{Script=Latin})smoke(?! ?house|less|stack|(?:d|rs?|y)(?!\p{Script=Latin}))/u };
 /** Öbür arayüz dillerinin sözcükleri: foldDesc'ten geçmiş (küçük harfli, aksansız) metinde aranır */
 const SAFETY_RX = {
   'acil-aydinlatma': /(?:not|sicherheits)-?beleucht|notlicht|fluchtweg|rettungsweg|antipani|anti-pani|alumbrado de (?:emergencia|evacuacion)|ilumina(?:cion|cao) de (?:emergencia|seguranca)|eclairage (?:de )?(?:secours|securite)|illuminazione (?:di )?(?:emergenza|sicurezza)|via di esodo|rota de fuga|oswietlenie (?:awaryjn|ewakuacyjn)|аварииное осв|эвакуационн|(?:انارة|اضاءة) الطوار[يىئ]|应急照明|疏散照明|疏散指示|应急 ?[/、和] ?安全照明|非常用?照明|非常用? ?[/・] ?(?:防災|安全)照明|防災照明|誘導灯|비상 ?조명|비상 ?[/·] ?안전 ?조명|유도등|مكافحة الذعر|パニック防止|패닉 ?방지|antypanicz|защит[а-я]* от паники|防恐慌/u,
@@ -120,7 +122,7 @@ export function safetyCategory(obj, rule = defaultFireRule(), text = null) {
   if (rule.autoDetect === false) return null;
   const hay = fold(text ?? `${obj?.desc ?? ''} ${obj?.name ?? ''}`);
   if (!hay.trim()) return null;
-  for (const id of SAFETY_IDS) if (SAFETY_CATS[id].kw.some((k) => hay.includes(k))) return { id, auto: true };
+  for (const id of SAFETY_IDS) if (SAFETY_CATS[id].kw.some((k) => hay.includes(k)) || SAFETY_WORD[id]?.test(hay)) return { id, auto: true };
   const w = foldDesc(text ?? `${obj?.desc ?? ''} ${obj?.name ?? ''}`).replace(/’/g, "'");
   for (const id of SAFETY_IDS) if (SAFETY_RX[id]?.test(w)) return { id, auto: true };
   return null;

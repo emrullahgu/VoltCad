@@ -13,11 +13,12 @@ import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { panelMark, riserMark, tagDrawing } from './panelmark.js';
 import { phaseDrops } from './feedvd.js';
+import { rowWithstand, rowI2 } from './net/withstand.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit, panelProtErrors } from './net/protection.js';
 import { toOut } from './i18nout.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ownDevText, recordNote, mainModeNote, trafoRank } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ownDevText, recordNote, mainModeNote, trafoRank, withstandNote } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { textUnits } from './pdftext.js';
@@ -361,6 +362,7 @@ export function computePanel(pn, virtual = []) {
   for (const q of [...(mi > 0 ? [{ icn: mi, no: null }] : []), ...rows.filter((r) => r.icnRec > 0).map((r) => ({ icn: r.icnRec, no: String(r.no) }))]) if (!(res.icnDev?.icn <= q.icn)) res.icnDev = q;
   if (posOf(pn.Ze) != null) res.Ik1min = (CMIN * (+pn.U1 || 230)) / +pn.Ze;
   applySelectivity(pn, res);
+  applyWithstand(pn, res);
   return res;
 }
 
@@ -376,7 +378,7 @@ export function computeProject(list, src = null) {
   if (topo.duplicates.length) throw new Error(t('Aynı adlı birden çok pano: {list}. Her panoya farklı bir ad verin.', { list: topo.duplicates.join(', ') }));
   // besleme ağacı: src/netgraph.js (aynı kurallar)
   const byName = topo.byName;
-  const memo = new Map(), busy = new Set();
+  const memo = new Map(), busy = new Set(), effs = new Map();
   // besleme şekli (sayaç / trafo) kaynağa bağlı: kök panonun değeri tali panolara geçer
   const supplyOf = (pn, depth = 0) => { const par = pn.parent && byName.get(pn.parent); return par && depth < 50 ? supplyOf(par, depth + 1) : pn.supply || ''; };
   // etkin Ze: girilmişse o; değilse
@@ -479,7 +481,7 @@ export function computeProject(list, src = null) {
     if (ze.metal && ze.derived && srcLoop) { const a = [...(posOf(src?.SkQ) == null ? ['SkQ'] : []), ...(posOf(src?.Pk) == null ? ['Pk'] : [])]; if (a.length) res.srcAssume = a; } // girilmemiş kaynak verisi: Ze olduğundan küçük çıkabilir
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
     busy.delete(pn.name);
-    memo.set(pn.name, res);
+    memo.set(pn.name, res); effs.set(pn.name, eff);
     return res;
   };
   for (const p of list) calc(p);
@@ -530,6 +532,7 @@ export function computeProject(list, src = null) {
     rc.mainSel = selAt(up, mainSelDevice(p, rc.main), rc.IkMin ? null : panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : { ...p, Ik3Net: rc.ik3Net }, rc.ZeIk), panelIkLow(p, rc.ZeIk), rc.IkMin, +p.U || null);
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
+  for (const p of list) applyWithstand(effs.get(p.name), memo.get(p.name), memo.get(p.name).IkMotor, byName); // motor katkısı ve besleme satırının cihazı ancak burada bilinir
   return memo;
 }
 
@@ -603,6 +606,15 @@ function selAt(up, dn, Ik, ze, min, Un) {
   const low = Math.max(ze ?? 0, min ?? 0);
   const s = selectivity(up, dn, Ik, { Un });
   return Ik == null && low > s.Is && s.level === 'kısmi?' && s.reason !== 'Ik' ? { ...s, level: 'kısmi', Ik: low, ikLow: min >= low ? 'min' : 'Ze' } : s;
+}
+/** BOYUTLANDIR ile ortak iki denetim (src/net/withstand.js): kablonun kısa devre dayanımı row.wst (IEC 60364-4-43 434.5.2) ve I2 ≤ 1,45·Iz′ row.i2 (433.1); yedekte yok. mot: motor katkısının üst sınırı (kA) */
+function applyWithstand(pn, res, mot = 0, kids = null) {
+  const Z = pn.ZeIk ?? pn.Ze, Ze = Z === '' || Z == null ? null : +Z;
+  const Ik = pn.IkMin ? null : panelIk(pn, Ze), IkLow = Math.max(panelIkLow(pn, Ze) ?? 0, pn.IkMin ?? 0) || null;
+  for (const r of res.rows) if (!r.spare) {
+    const kid = r.virtual ? kids?.get(String(r.no).slice(1)) : null, row = kid ? feederRow(r, kid) : r;
+    r.wst = rowWithstand({ pn, row, Ik, IkLow, IkTop: Ik && mot > 0 ? Ik + mot * 1000 : null, src: !!pn.IkMin }); r.i2 = rowI2(row);
+  }
 }
 /** Her devre için ana şaltere göre seçicilik */
 function applySelectivity(pn, res) {
@@ -815,7 +827,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
-  for (const s of [mainModeNote(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut)]) if (s) sum.push(s);
+  for (const s of [mainModeNote(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), wstLine(pn, res, drift)]) if (s) sum.push(s);
   wrapLines(sum, (tw / (h * 0.9)) * 718).forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
   if (list) tagDrawing(E, at, h, panelMark(pn, res, panelStatus(pn, res), driftKeys), E[0]);
   return { entities: markDiagram(E), res };
@@ -831,7 +843,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), c.busway ? '' : f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
   rows.push([panelStatusLine(pn, res, drift)]);
-  for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
+  for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), wstLine(pn, res, drift), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), lowI(res, f(res.It, 1))], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
@@ -940,10 +952,12 @@ function panelStatusLine(pn, res, drift = '') {
   const q = panelStatus(pn, res, true);
   if (q.status === 'empty') return tOut('Denetim: yapılmadı (devre yok)') + (drift ? ` — ${drift}` : '');
   if (q.status === 'spare') return tOut('Denetim: yapılmadı (yalnız yedek devre)') + (drift ? ` — ${drift}` : '');
-  if (q.status === 'ok' && !drift) return tOut('Denetim: UYGUN');
+  if (q.status === 'ok' && !drift) { const w = withstandNote(res, tOut); return tOut('Denetim: UYGUN') + (w ? ` — ${w}` : ''); }
   const part = (label, nos, bad) => { const w = [...(nos.length ? [tOut('devre {no}', { no: nos.join(', ') })] : []), ...q.level.filter((x) => x.bad === bad).map((x) => x.text), ...(!bad && drift ? [drift] : [])]; return w.length ? `${label} — ${w.join('; ')}` : ''; };
   return tOut('Denetim: {v}', { v: [part(tOut('UYGUN DEĞİL'), q.bad, true), part(tOut('KONTROL EDİLEMEDİ'), q.unk, false)].filter(Boolean).join('.  ') });
 }
+/** Sonuç satırı "UYGUN" değilse dayanım notu ayrı satırdır (UYGUN satırı kapsam dışını kendi içinde yazar) */
+const wstLine = (pn, res, drift) => (panelStatus(pn, res).status === 'ok' && !drift ? '' : withstandNote(res, tOut));
 /** Kesme kuralının dayandığı topraklama sistemi; proje belirtmiyorsa kabul olduğu yazılır (T: arayüz t, çıktı tOut) */
 export const sysText = (res, T = tOut) => (res.sys ? `${res.sys}${res.sysAssumed ? ` (${T('kabul')})` : ''}` : '');
 /** Cetvelin altındaki satırlar tablo genişliğini aşınca bölünür: uzun denetim satırı antetin üstüne binmesin. max: 1/1000 yazı boyu */
@@ -960,6 +974,8 @@ function rowWhy(pn, row) {
   if (row.loopMiss && row.loopMiss !== 'L') w.push(tOut('Otomatik kesme kontrol edilemedi: {list}', { list: loopMissText(row.loopMiss, tOut, row.altMiss) }));
   return w.join('; ');
 }
+/** Satır sonucu, kapsamıyla: dayanımı kanıtlanamayan "uygun" satırda kapsam dışı kalan denetim yazılır */
+export const rowVerdictText = (s, row, T = t) => (s === 'ok' && row.wst?.status === 'unchecked' ? T(N_('Uygun (kısa devre dayanımı kontrol edilemedi)')) : rowStatusText(s, T));
 export const rowStatusText = (s, T = t) => (s === 'ok' ? T(N_('Uygun')) : s === 'bad' ? T(N_('Uygun değil')) : s === 'na' ? '—' : T(N_('Kontrol edilemedi')));
 /** Kural motoru için satır bağlamı (src/rules/panel.js); out: PDF raporu — sayı biçimi ve adlar çıktı dilinde */
 export function rowRuleContext(pn, row, out = false) {

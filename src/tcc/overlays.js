@@ -10,6 +10,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { logspace } from './envelope.js';
 import { ggConventional } from './fuse.js';
+import { i2tInRange, i2tBound } from './gg.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
@@ -116,7 +117,7 @@ const tS = (v) => (v == null ? '—' : isFinite(v) ? `${+v.toPrecision(3)} s` : 
  * Kablo koruma kontrolü: aşırı yük (I2 ≤ 1,45·Iz, In ≤ Iz) ve kısa devre (koruyucu en geç açma ≤ (kS/I)², [Ikmin, Ikmax]).
  * 0,1 s altında süre karşılaştırması yerine I²t (letThrough.i2t ≤ k²S²) gerekir; veri yoksa 'unchecked'.
  */
-export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null } = {}) {
+export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null, Un = null } = {}) {
   const out = [];
   if (!model?.ok || !ov || ov.error) return out;
   if (ov.Iz > 0) {
@@ -138,8 +139,9 @@ export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null } 
     const tt = model.tmax(I), tc = cableTime(ov, I);
     if (!isFinite(tt)) { out.push({ key: nm, status: 'bad', text: t('{name} = {I} A: koruyucu açmıyor (kablo {tc} dayanır)', { name: nm, I: Math.round(I), tc: tS(tc) }) }); continue; }
     if (tt < 0.1) {
-      const i2t = i2tFrom(model.dev, I);
-      if (i2t == null) out.push({ key: nm, status: 'unchecked', text: t('{name} = {I} A: açma < 0,1 s — I²t ≤ k²S² = {k2S2} A²s üretici I²t verisiyle doğrulanmalı', { name: nm, I: Math.round(I), k2S2: Math.round(ov.k2S2) }) });
+      const i2t = i2tInRange(model.dev, I, Un), ub = i2t == null ? i2tBound(model, I, Un).bound : null;
+      if (ub != null && ub <= ov.k2S2) out.push({ key: nm, status: 'ok', text: `${nm} = ${Math.round(I)} A: I²t ≤ ${Math.round(ub)} ≤ k²S² = ${Math.round(ov.k2S2)} A²s` });
+      else if (i2t == null) out.push({ key: nm, status: 'unchecked', text: t('{name} = {I} A: açma < 0,1 s — I²t ≤ k²S² = {k2S2} A²s üretici I²t verisiyle doğrulanmalı', { name: nm, I: Math.round(I), k2S2: Math.round(ov.k2S2) }) });
       else out.push({ key: nm, status: i2t <= ov.k2S2 ? 'ok' : 'bad', text: `${nm} = ${Math.round(I)} A: I²t = ${Math.round(i2t)} ${i2t <= ov.k2S2 ? '≤' : '>'} k²S² = ${Math.round(ov.k2S2)} A²s` });
       continue;
     }
@@ -148,15 +150,6 @@ export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null } 
   }
   return out;
 }
-function i2tFrom(dev, I) {
-  const pts = dev?.letThrough?.i2t;
-  if (!Array.isArray(pts) || !pts.length) return null;
-  const S = [...pts].sort((a, b) => a[0] - b[0]);
-  if (I <= S[0][0]) return S[0][1];
-  for (let i = 1; i < S.length; i++) if (I <= S[i][0]) { const [x0, y0] = S[i - 1], [x1, y1] = S[i]; const f = Math.log(I / x0) / Math.log(x1 / x0); return Math.exp(Math.log(y0) + f * Math.log(y1 / y0)); }
-  return S[S.length - 1][1];
-}
-
 /** Trafo koruma kontrolü: ani akımda açmama (tmin > t_ani) ve dayanım noktasında açma (tmax ≤ tk) */
 export function trafoCheck(model, ov) {
   if (!model?.ok || !ov || ov.error) return [];

@@ -132,6 +132,23 @@ export function class3(dev, Un = null) {
   const row = CLASS3[dev.device.curve]?.find(([max]) => In <= max);
   return row ? { Icn, i2t: row[1][Icn] } : null;
 }
+/** Kullanıcının girdiği toplam I²t verisi (A²s), yalnız kanıt olduğu aralıkta: son noktanın ötesi ve şebekeninkinden düşük gerilimin verisi null */
+export function i2tInRange(dev, I, Un = null) {
+  const lt = dev?.letThrough, fuse = dev?.parametric?.model === 'FUSE';
+  if (!lt?.i2t?.length || (Un > 0 && +lt.U > 0 && +lt.U < Un * 0.999)) return null;
+  return at(lt.i2t, I, !fuse, fuse && lt.i2t.length === 1);
+}
+/**
+ * I²t verisi olmayan koruyucuda ani açmanın kanıtlı ÜST SINIRI (A²s) {bound, boundBy: 'sınıf3' | 'süre', tb}. Akım sınırlama sayılmaz: I²t = (m + n)·Ik²·tb,
+ * AG'de κ ≤ 1,8 iken m + n < 2 (IEC 60909-0). tb: ani açmanın standarttaki en uzun süresi — otomatik sigorta 0,1 s (IEC 60898-1 Tablo 7), standart
+ * modelli kompakt şalter 0,2 s (IEC 60947-2 8.3.3.1.2); girilmiş ürün eğrisi 0,1 s altını gösteriyorsa 0,1 s.
+ */
+export function i2tBound(model, I, Un = null) {
+  const own = model.dev?.curves?.min?.length || model.dev?.curves?.max?.length;
+  const tb = !own && (model.model === 'TM-60947' || model.model === 'ETU-LSIG') ? 0.2 : 0.1, up = 2 * I * I * tb;
+  const cls = model.dev?.device ? class3(model.dev, Un) : null;
+  return cls && I >= (model.std?.magHi ?? Infinity) && I <= cls.Icn && cls.i2t < up ? { bound: cls.i2t, boundBy: 'sınıf3', tb } : { bound: up, boundBy: 'süre', tb };
+}
 
 /**
  * Sigortalı çiftin kanıtlanabilen seçicilik sınırı.

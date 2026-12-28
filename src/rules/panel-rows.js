@@ -14,7 +14,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { usedDeviceText } from '../selectivity.js';
-import { loopMissText, netUnkText } from './panel-level.js';
+import { loopMissText, netUnkText, withstandText } from './panel-level.js';
 import { medicalOf } from '../medical.js';
 import { panelProtErrors } from '../net/protection.js';
 import { toOut } from '../i18nout.js';
@@ -110,6 +110,12 @@ export const ROW_RULES = [
     text: (x) => t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' }),
   },
   {
+    kind: 'i2', code: 'PNL.I2', severity: 'error', clause: 'IEC 60364-4-43 433.1 (I2 ≤ 1,45·Iz)',
+    fix: t('Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın'),
+    when: (x) => x.row.i2?.ok === false && x.row.okIz !== false,
+    text: (x) => (x.row.i2.I2 == null ? t('aM sigorta: aşırı yük koruması yok') : t('I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)', { I2: x.nf(x.row.i2.I2, 1), lim: x.nf(x.row.i2.lim, 1) })),
+  },
+  {
     kind: 'IzEl', code: 'PNL.IZEL', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
     fix: t('Kablonun akım taşıma kapasitesini (Iz′) cetvelde elle girin'),
     when: (x) => !!x.row.needIz,
@@ -151,6 +157,12 @@ export const ROW_RULES = [
     fix: t('Bölümün TN-S (PE ayrı) olduğunu doğrulayın'),
     when: (x) => !!x.row.loop?.viaRcd,
     text: (x) => (x.row.mccb ? t('Kompakt şalter ile otomatik kesme sağlanmıyor (Zs·Ia = {v1} V > U0); {v2} KAK ile sağlanır — yalnız TN-S (PE ayrı) bölümde geçerlidir (IEC 60364-4-41 411.4.5)', { v1: x.nf(x.row.loop.Zs * x.row.loop.Ia, 0), v2: x.rcdLabel(x.row) }) : t('MCB ile otomatik kesme sağlanmıyor (Zs·Ia = {v1} V > U0); {v2} KAK ile sağlanır — yalnız TN-S (PE ayrı) bölümde geçerlidir (IEC 60364-4-41 411.4.5)', { v1: x.nf(x.row.loop.Zs * x.row.loop.Ia, 0), v2: x.rcdLabel(x.row) })),
+  },
+  {
+    kind: 'wst', code: 'PNL.WST', severity: 'error', clause: 'IEC 60364-4-43 434.5.2',
+    fix: t('Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin'),
+    when: (x) => x.row.wst?.status === 'bad',
+    text: (x) => withstandText(x.row, x.nf, t),
   },
   {
     // açık uzman sorusu: iki yöntem değiştirilmedi, sonuç ayrışınca söylenir (BOYUTLANDIR 3. ölçüt aynı şeyi ters yönden yazar)
