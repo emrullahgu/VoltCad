@@ -1,4 +1,7 @@
 {
   "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "The energy limiting class and Icn belonged to the previous catalogue record and were deleted: {list}",
-  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "This computer holds project data for the copy exported as \"{name}\": {panels} ({when}). The file content has changed since then; it may even be a different drawing. Does this data belong to the file you are opening?"
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "This computer holds project data for the copy exported as \"{name}\": {panels} ({when}). The file content has changed since then; it may even be a different drawing. Does this data belong to the file you are opening?",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}Cable cross-section increased to meet the total DC voltage drop limit ({total}%): {list}",
+  "String kablosu": "String cable",
+  "Ana DC kablosu": "Main DC cable"
 }

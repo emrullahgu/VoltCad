@@ -38,7 +38,7 @@ Menü: **Elektrik → Güneş enerjisi (GES)** altında "FV DC kablo, koruma ve 
 - **Iz′ = Iz(döşeme) · kθ(ortam) · kg(gruplama)** — Iz ve kθ `data/pv/cable-en50618.json` (60 °C ortam tabanı; tabanın altında kθ = 1, aradaki sıcaklıkta bir üst değer), kg IEC 60364-5-52 Tablo B.52.17 (`src/ampacity.js groupFactor`). Döşeme: havada tek kablo / yüzeyde tek kablo / yüzeyde bitişik iki kablo.
 - İletken sıcaklığı **θ ≈ Ta + (θ_taban − Ta) · (I / Iz′)²** (θ_taban = 120 °C, aşılmaz; elle verilebilir). **R′(θ) = R′20 · [1 + 0,00393 · (θ − 20)]** (IEC 60228 sınıf 5 kalaylı bakır R′20).
 - **ΔU = 2 · L · I · R′(θ)**, %ΔU = 100 · ΔU / (Ns · Vmp,STC), I = Imp (string) ya da n · Imp (ana). **Kayıp = 2 · L · I² · R′(θ)** (STC işletme akımı); toplam = (string kaybı · Np + her kutunun kendi string sayısıyla ana kablo kaybı) · evirici sayısı.
-- Kesit: kullanıcı sabitlemediyse **akım ve ΔU ölçütlerinin büyüğü** (tablodaki en küçük uygun kesit). ΔU sınırları (string / ana / toplam) kullanıcı girdisidir (varsayılan %1 / %1 / %1,5) — standart sınırı değildir.
+- Kesit: kullanıcı sabitlemediyse **akım ve ΔU ölçütlerinin büyüğü** (tablodaki en küçük uygun kesit). String ve ana kablo tek tek uygun olduğu hâlde toplam ΔU sınırı aşılıyorsa otomatik kesitler büyütülür: sınırı sağlayan kesitlerden en az bakır isteyeni seçilir ve notlarda yazılır; elle girilen kesit değişmez. ΔU sınırları (string / ana / toplam) kullanıcı girdisidir (varsayılan %1 / %1 / %1,5) — standart sınırı değildir.
 
 **Alt dizi koruması** (IEC 62548-1:2023 — madde no. ve çarpanlar doğrulanmalı): n_alt > 1 ve **(n_alt − 1) · ISC MAX,alt > Iz′(ana kablo)** → gerekli; aralık **ISC MAX,alt ≤ In ≤ min(2,4 · ISC STC,alt, Iz′)**. İkiden fazla paralel alt dizide bilgi bulgusu (standart metniyle doğrulayın).
 

@@ -1,4 +1,7 @@
 {
   "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "能量限制等级和 Icn 属于之前的目录记录，已删除：{list}",
-  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "此计算机保存了导出为“{name}”的副本的项目数据：{panels}（{when}）。此后文件内容已更改，也可能是另一张图纸。这些数据属于您正在打开的文件吗？"
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "此计算机保存了导出为“{name}”的副本的项目数据：{panels}（{when}）。此后文件内容已更改，也可能是另一张图纸。这些数据属于您正在打开的文件吗？",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}为满足直流总电压降限值（{total}%）已增大电缆截面：{list}",
+  "String kablosu": "组串电缆",
+  "Ana DC kablosu": "直流主电缆"
 }

@@ -1,4 +1,7 @@
 {
   "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "La classe di limitazione dell'energia e Icn appartenevano alla voce di catalogo precedente e sono state eliminate: {list}",
-  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "Questo computer conserva i dati di progetto della copia esportata come \"{name}\": {panels} ({when}). Il contenuto del file è cambiato da allora; potrebbe anche essere un altro disegno. Questi dati appartengono al file che si sta aprendo?"
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "Questo computer conserva i dati di progetto della copia esportata come \"{name}\": {panels} ({when}). Il contenuto del file è cambiato da allora; potrebbe anche essere un altro disegno. Questi dati appartengono al file che si sta aprendo?",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}Sezione del cavo aumentata per rispettare il limite di caduta di tensione c.c. totale ({total}%): {list}",
+  "String kablosu": "Cavo stringa",
+  "Ana DC kablosu": "Cavo c.c. principale"
 }

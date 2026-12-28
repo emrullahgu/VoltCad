@@ -1,4 +1,7 @@
 {
   "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "كانت فئة الحد من الطاقة وقيمة Icn تخصان سجل الكتالوج السابق، وقد حُذفتا: {list}",
-  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "يحتفظ هذا الحاسوب ببيانات مشروع النسخة المصدَّرة باسم \"{name}\": {panels} ({when}). تغيّر محتوى الملف منذ ذلك الحين، وقد يكون رسمًا آخر. هل تخص هذه البيانات الملف الذي تفتحه؟"
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "يحتفظ هذا الحاسوب ببيانات مشروع النسخة المصدَّرة باسم \"{name}\": {panels} ({when}). تغيّر محتوى الملف منذ ذلك الحين، وقد يكون رسمًا آخر. هل تخص هذه البيانات الملف الذي تفتحه؟",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}زِيد مقطع الكابل لتحقيق حد هبوط الجهد الكلي DC ({total}%): {list}",
+  "String kablosu": "كابل السلسلة",
+  "Ana DC kablosu": "كابل DC الرئيسي"
 }
