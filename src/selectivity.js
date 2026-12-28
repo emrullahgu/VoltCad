@@ -14,6 +14,7 @@ import { inkOn } from './chartink.js';
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { evaluatePair, confirmText, instantText, basisText } from './tcc/coord.js';
 import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
+import { breakingCapacity } from './catalog.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, getLang } from './i18n.js';
 
 /** Ani açma bölgesi (×In). K ve Z standart dışıdır: tipik üretici aralığı (tek kaynak: data/tcc/tolerance-presets.json) */
@@ -29,8 +30,12 @@ export const isMccbRow = (r) => isMccbSize(rowIn(r)) || String(r?.devKind || '')
 export const isMccbMain = (pn, In) => pn?.mainKind === 'MCCB' || isMccbSize(In);
 /** Kompakt şalterin girilen ani açma ayarı Ii (A); boşsa ya da In'den küçükse (×In yazılmış) null */
 export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
+/** Otomatik sigortada girilen enerji sınıfı 3 ise cihazın Icn değeri (A), değilse null. kA: cihazın kendi Icn değeri, yoksa panonunki */
+export const class3Icn = (ecl, kA) => (+ecl === 3 && +kA > 0 && +kA <= 200 ? Math.round(+kA * 1000) : null);
+/** Kaydın kendi sınıfı ve I²t verisi yoksa panoda girilen değerler (kaydın verisi önceliklidir) */
+const withLet = (d, icn3, lt = null) => { if (d && icn3 && d.parametric.model === 'MCB-60898') d.device.icn3 ||= icn3; if (d && lt && !d.letThrough.i2t.length) d.letThrough.i2t = [lt]; return d; };
 /** Satırın cihaz tanımı; Ii girilmemiş kompakt şalterde ayar 10·In kabul edilir */
-export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed });
+export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed, ...(r.icn3 ? { icn3: r.icn3 } : {}) });
 /** Ani açmama sınırının (kalkış, üst cihaz olarak seçicilik) cihazı: Ii girilmemişse güvenli taraf — seçili eğrinin alt sınırı, en çok 8·In */
 export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: iiLowX(r.curve || curve) * d.In }; };
 /** Seçicilik görünümlerinin ortak cihazı (pano, BOYUTLANDIR, TCC, ARIZASIM): Ii girilmemişse üst cihaz olarak en küçük (IiLo), alt cihaz olarak en büyük (Ii) kabul */
@@ -69,17 +74,23 @@ export function mainIiOf(pn, In, rec = catalogRecord(pn.mainCatalogId)) {
   const made = (!!rec || !!pn.mainCatalogId) && !(+rec?.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * In : null;
   return +pn.mainIi > 0 && +pn.mainIi >= +(In || 0) /* In'den küçükse A yerine kat yazılmıştır: rowIi gibi girilmemiş sayılır */ && !(made && Math.abs(+pn.mainIi - 10 * In) < 1e-6) ? +pn.mainIi : x;
 }
+/** Ana şalterin panoda girilen enerji sınıfı ve I²t değeri: {icn3?, let?: [Icn (A), I²t]}; Icn'e kadar geçerlidir. Sigortayla korunan panoda seçiciliği kanıtlar */
+export function mainLet(pn, rec = catalogRecord(pn?.mainCatalogId)) {
+  const kA = (rec && breakingCapacity(rec)) || +pn?.Icn, icn3 = class3Icn(pn?.mainEcl, kA);
+  return { ...(icn3 ? { icn3 } : {}), ...(+pn?.mainI2t > 0 && kA > 0 && kA <= 200 ? { let: [kA * 1000, +pn.mainI2t] } : {}) };
+}
 /** Ana şalterin katalog kaydından cihazı (yoksa ya da pano alanlarıyla çelişiyorsa null) */
 export function mainOwnDevice(pn, In, catalog = null) {
   const rec = catalogRecord(pn.mainCatalogId, catalog);
-  return rec && In > 0 ? recordDevice(rec, { In, Ii: mainIiOf(pn, In, rec), curve: pn.mainCurve, kind: isMccbMain(pn, In) ? 'MCCB' : pn.mainKind }) : null;
+  const l = mainLet(pn, rec);
+  return rec && In > 0 ? withLet(recordDevice(rec, { In, Ii: mainIiOf(pn, In, rec), curve: pn.mainCurve, kind: isMccbMain(pn, In) ? 'MCCB' : pn.mainKind }), l.icn3, l.let) : null;
 }
 /** Satırın kendi cihaz kaydı: açık eğri (row.tcc) > katalog kaydı (row.catalogId); yoksa null */
 export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
   if (!(In > 0)) return null;
   if (r?.tcc && typeof r.tcc === 'object') { const d = normalizeTccDevice(r.tcc); d.device.In = d.device.In || In; return d; }
   const dk = String(r?.devKind || '').toUpperCase(), kind = isMccbSize(In) ? 'MCCB' : dk === 'MCB' || dk === 'MCCB' ? dk : '';
-  return recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind });
+  return withLet(recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind }), r?.icn3);
 }
 const recState = (id, catalog, fits) => {
   if (!id || !(typeof catalog === 'function' || catalogFn)) return null; // katalog bağlı değilse kaydın olup olmadığı söylenemez

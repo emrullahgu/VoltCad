@@ -281,7 +281,7 @@ async function dialog() {
         h('label', {}, t('Son devre sınırı'), sel([['2017', t('AMD1:2017 (priz ≤ 63 A, diğer ≤ 32 A)')], ['2005', '2005 (≤ 32 A)']], D.finalLimit, (v) => { D.finalLimit = v; PR.finalLimit = v; }))),
       h('div', { style: 'margin:4px 0' },
         chk(D, 'onlyIncrease', t('Yalnız büyüt')), chk(D, 'sizeDevice', t('Cihazı da boyutlandır (In < Ib)')), chk(D, 'allowReducedN', t('İndirilmiş N (524.2.3)')), chk(D, 'peSeparate', t('Ayrı PE (k Tablo A.54.2)')),
-        chk(D, 'i2tFallback', t('I²t verisi yoksa Ik²·t kabulü'), t('Akım sınırlayıcı cihazlarda aşırı güvenli taraf; üretici verisi önerilir')),
+        chk(D, 'i2tFallback', t('I²t verisi yoksa Ik²·t kabulü'), t('Akım sınırlayıcı cihazlarda aşırı güvenli taraf; şalterin enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir')),
         chk(D, 'engine', t('Pano "Kesitleri boyutlandır" bu motoru kullansın')), chk(D, 'findings', t('Mesajlar\'a bulgu')), chk(D, 'report', t('Elektrik raporuna ekle'))),
       h('details', {}, h('summary', {}, t('Koruma: sistem tipi, TT RA, IT IMD, KAK, SPD (pano başına)')),
         h('div', { style: 'margin:4px 0' }, chk(PR, 'lps', t('Yapıda dış yıldırımlık (YKS) var')), chk(PR, 'spdRequired', t('Kaynak girişinde SPD zorunlu')),
@@ -296,7 +296,7 @@ async function dialog() {
           saveState({ dim: D, prot: PR });
           if (!R) run();
           if (!R) return;
-          const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
+          const { done, labels } = applyToProject(R), gone = done.filter((d) => d.i2tOld).map((d) => `${d.pano}/${d.no}`), note = [gone.length ? t('Elle girilen I²t önceki şaltere aitti, silindi: {list}. Yeni şalterin değerini PANO penceresinde girin.', { list: gone.join(', ') }).replace(/[.。]$/, '') : '', done.length && mdoc()?.order ? labelReport(mdoc(), labels) : ''].filter(Boolean).join('. ');
           H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));

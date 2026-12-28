@@ -316,7 +316,7 @@ export function collectExport(doc, o = {}) {
         const In = +c.In > 0 ? +c.In : r?.InUsed || null;
         const three = c.phase === '3F';
         const ck = `${pn.name}/${c.no}`;
-        dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, ...cb(c, In, 'B'), icn: +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
+        dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, ...cb(c, In, 'B'), icn: +c.Icn || +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
           `${pn.name}-${c.no} ${mccb(c, In) ? 'MCCB ' : c.curve || 'B'}${In || ''} A`, ck);
         if (c.rcd) {
           const idn = +c.rcdIdn > 0 ? +c.rcdIdn : 30;

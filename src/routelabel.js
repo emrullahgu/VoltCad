@@ -81,5 +81,5 @@ export function hasPlacedSchedule(doc) {
 export function labelReport(doc, { changes, skipped }) {
   return [changes.length ? t('Güncellenen linye etiketi: {n}', { n: changes.length }) : '',
     skipped.length ? t('Güncellenmeyen etiketler: {list}', { list: skipped.slice(0, 6).map((d) => labelText(d)).join('; ') + (skipped.length > 6 ? ' …' : '') }) : '',
-    hasPlacedSchedule(doc) ? t('Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin') : ''].filter(Boolean).join('. ');
+    hasPlacedSchedule(doc) ? t('Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: tek hat, cetvel ve kolon şemasını SEMAGUNCELLE ile yerinde yenileyin; metraj tablosunu silip yeniden yerleştirin') : ''].filter(Boolean).join('. ');
 }

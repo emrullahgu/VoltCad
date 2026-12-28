@@ -20,8 +20,10 @@ const boxSig = (p, r) => [p.name, p.parent || '', r2(r?.Pk), r2(r?.Pt), r?.main 
 export const driftKeys = (drift) => [...new Set((drift || []).map((d) => `${d.pano}/${d.no}`))].sort();
 /** Çizimdeki "en büyük giriş akımı" satırı (mainModeNote): akım ve modun adı; satır yazılmıyorsa işaret eskisiyle aynı kalır. Programın verdiği ad dile göre değişir, kimliğiyle girer */
 const modeSig = (q) => (q?.over ? ['mod', r1(q.I), q.modeId === NORMAL_MODE.id ? q.modeId : q.mode] : []);
+/** Sonuç satırındaki kapsam notları (withstandNote, loadFlowNote): dayanımı kanıtlanamayan devreler ve nedeni. Eski sürümün düz "UYGUN" yazısı eski sayılır; not yoksa işaret değişmez */
+const scopeSig = (r) => { const w = r.rows.filter((c) => c.wst?.status === 'unchecked').map((c) => [String(c.no), c.wst.why]), l = (r.lfMiss || []).map((x) => x.k); return w.length || l.length ? ['kapsam', w, l] : []; };
 /** Tek hat + cetvel işareti. st: panelStatus(pn, res). drift: driftKeys; doluyken çizilen sonuç "uygun" değildir, boşken işaret eskisiyle aynı kalır */
-export const panelMark = (pn, res, st, drift = []) => `tek|${hash(JSON.stringify([boxSig(pn, res), res.rows.map(rowSig), r2(res.ks), r2(res.demand?.k), r2(res.It), r2(res.Imax), [pn.mainRcd || 0, pn.mainRcdType || ''], st.status, st.bad, st.unk, st.level.map((q) => q.code), ...forced(pn.mainKind, res.main), ...modeSig(res.netLoad), ...(drift.length ? ['uyumsuz', drift] : [])]))}|${pn.name}`;
+export const panelMark = (pn, res, st, drift = []) => `tek|${hash(JSON.stringify([boxSig(pn, res), res.rows.map(rowSig), r2(res.ks), r2(res.demand?.k), r2(res.It), r2(res.Imax), [pn.mainRcd || 0, pn.mainRcdType || ''], st.status, st.bad, st.unk, st.level.map((q) => q.code), ...scopeSig(res), ...forced(pn.mainKind, res.main), ...modeSig(res.netLoad), ...(drift.length ? ['uyumsuz', drift] : [])]))}|${pn.name}`;
 /** Kolon şeması işareti (bütün panolar) */
 export const riserMark = (list, res) => `kolon|${hash(JSON.stringify(list.map((p) => [...boxSig(p, res.get(p.name)), r2(res.get(p.name)?.Ik3), ...(res.get(p.name)?.cumUnk ? ['?'] : [])])))}|`; // bilinmeyen düşüm "?" yazılır; bilinende eski sürümün işareti aynı kalır
 export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges|gorunus)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };

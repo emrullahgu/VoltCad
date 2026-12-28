@@ -2,7 +2,7 @@
 import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, MAGNETIC, groupModesOut } from './ampacity.js';
-import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
+import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice, mainLet, class3Icn } from './selectivity.js';
 export { mainOwnDevice };
 import { iiLowX, assumedIi, tripModel, tripIa, noTripI, overloadSet } from './tcc/devices.js';
 import { breakingCapacity } from './catalog.js';
@@ -285,7 +285,9 @@ export function computePanel(pn, virtual = []) {
     if (!(lim > 0)) missing.push('lim');
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;
-    const dc = { ...c, ...devRec, kind, InUsed: In }, ownDev = rowOwnDevice(dc), Ir = overloadSet(ownDev) /* ayarlı şalterde aşırı yük sınırı gövde anma akımı değil Ir'dir */, amp = ampCheck(pn, c, three ? 3 : 2, Ir ?? In), rs = rowRecordState(dc, null, In || 1); // In henüz bilinmese de kaydın Icn'i geçerlidir
+    const dc = { ...c, ...devRec, kind, InUsed: In }, rs = rowRecordState(dc, null, In || 1) /* In henüz bilinmese de kaydın Icn'i geçerlidir */, icn = rs?.state === 'ok' ? breakingCapacity(rs.rec) : posOf(c.Icn) /* kayıttan yazılmış ya da elle girilmiş değer */;
+    if (c.ecl) dc.icn3 = class3Icn(c.ecl, icn > 0 ? icn : pn.Icn);
+    const ownDev = rowOwnDevice(dc), Ir = overloadSet(ownDev) /* ayarlı şalterde aşırı yük sınırı gövde anma akımı değil Ir'dir */, amp = ampCheck(pn, c, three ? 3 : 2, Ir ?? In);
     let { loop, miss } = rowLoop(pn, dc, In, np, ownDev);
     if (zBad && loop && !loop.tt) { loop = null; miss = 'Z'; }
     const warnIn = !!In && (Ir ?? In) < Math.max(r.I, +c.Imax || 0) - 1e-9;
@@ -299,8 +301,8 @@ export function computePanel(pn, virtual = []) {
       row.IiUsed = x > 0 ? x * ownDev.device.In : null; row.IiAssumed = assumedIi(ownDev)?.[1] === 10;
     }
     if (rs && rs.state !== 'ok' && !dc.tcc) row.recIssue = { id: rs.id, state: rs.state };
-    const icn = rs?.state === 'ok' ? breakingCapacity(rs.rec) : rs?.state === 'missing' ? posOf(c.Icn) : null; // kayıt bulunamıyorsa devreye kayıttan yazılmış değer
-    if (icn > 0) row.icnRec = icn;
+    if (icn > 0) { row.icnRec = icn; if (!rs) row.icnTyped = true; }
+    if (dc.icn3) row.icn3 = dc.icn3;
     if (kind === 'motor' && !c.virtual && In && row.I != null) row.motor = motorCheck(row);
     return row;
   });
@@ -362,7 +364,7 @@ export function computePanel(pn, virtual = []) {
   const ms = mainRecordState(pn, main), mi = ms?.state === 'ok' ? breakingCapacity(ms.rec) : null;
   if (ms && ms.state !== 'ok') res.mainRecIssue = { id: ms.id, state: ms.state };
   // kesme kapasitesi kaydında en düşük olan cihaz (kA); pano Icn değerinden küçükse denetim onunla yapılır (icnStatus)
-  for (const q of [...(mi > 0 ? [{ icn: mi, no: null }] : []), ...rows.filter((r) => r.icnRec > 0).map((r) => ({ icn: r.icnRec, no: String(r.no) }))]) if (!(res.icnDev?.icn <= q.icn)) res.icnDev = q;
+  for (const q of [...(mi > 0 ? [{ icn: mi, no: null }] : []), ...rows.filter((r) => r.icnRec > 0).map((r) => ({ icn: r.icnRec, no: String(r.no), ...(r.icnTyped ? { typed: true } : {}) }))]) if (!(res.icnDev?.icn <= q.icn)) res.icnDev = q;
   if (posOf(pn.Ze) != null) res.Ik1min = (CMIN * (+pn.U1 || 230)) / +pn.Ze;
   applySelectivity(pn, res);
   applyWithstand(pn, res);
@@ -432,7 +434,7 @@ export function computeProject(list, src = null) {
     if (busy.has(pn.name)) throw new Error(t('Pano besleme döngüsü: {name}', { name: pn.name }));
     busy.add(pn.name);
     const kids = topo.kids(pn);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), ...(r.netLoad?.unk.length ? { netUnk: r.netLoad.unk } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ...(c.feeder.SN ? { SN: c.feeder.SN } : {}), ...(c.feeder.i2t ? { i2t: c.feeder.i2t } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax, r.netLoad?.I ?? 0), ...(r.netLoad?.I > Math.max(r.It, r.Imax) + 1e-9 ? { loadMode: r.netLoad.mode } : {}), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), ...(c.feeder.catalogId || c.feeder.tcc ? { devRec: { catalogId: c.feeder.catalogId, tcc: c.feeder.tcc } } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), ...(r.netLoad?.unk.length ? { netUnk: r.netLoad.unk } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ...(c.feeder.SN ? { SN: c.feeder.SN } : {}), ...(c.feeder.i2t ? { i2t: c.feeder.i2t } : {}), ...(c.feeder.ecl ? { ecl: c.feeder.ecl } : {}), ...(c.feeder.Icn ? { Icn: c.feeder.Icn } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax, r.netLoad?.I ?? 0), ...(r.netLoad?.I > Math.max(r.It, r.Imax) + 1e-9 ? { loadMode: r.netLoad.mode } : {}), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), ...(c.feeder.catalogId || c.feeder.tcc ? { devRec: { catalogId: c.feeder.catalogId, tcc: c.feeder.tcc } } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     let ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)
@@ -594,7 +596,7 @@ export const feederRow = (v, pn) => ({ ...v, catalogId: pn.feeder?.catalogId, tc
 /** Seçicilik görünümlerinin (PANO, BOYUTLANDIR, TCC, ARIZASIM) ortak ana şalter cihazı: katalog kaydı, yoksa mainDeviceSel */
 export const mainSelDevice = (pn, In, catalog = null) => mainOwnDevice(pn, In, catalog) || mainDeviceSel(pn, In);
 /** Ana şalter cihaz tanımı */
-export const mainDevice = (pn, In) => (isMccbMain(pn, In) ? { kind: 'MCCB', In, Ii: mainIiOf(pn, In) ?? 10 * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In });
+export const mainDevice = (pn, In) => ({ ...mainLet(pn), ...(isMccbMain(pn, In) ? { kind: 'MCCB', In, Ii: mainIiOf(pn, In) ?? 10 * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In }) });
 /** Üst cihaz olarak seçicilik: kompakt şalterde (elle seçilmiş ya da 125 A üstü) Ii girilmemişse güvenli taraf (rowDeviceLow ile aynı kural) */
 export const mainDeviceLow = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || mainIiOf(pn, In) != null ? d : { ...d, Ii: iiLowX(pn.mainCurve || MAIN_CURVE) * In }; };
 /** Seçicilik görünümlerinin ortak ana şalter cihazı (rowDeviceSel ile aynı kural): Ii girilmemişse IiLo…Ii kabul aralığıyla */
@@ -776,7 +778,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   line(feedX, y0 - h * 3, feedX, y0 - h * 8);
   text(`${cableShown(pn.feeder, tOut)}  L=${f(pn.feeder.L, 1)} m  %e=${f(known(res, res.feed.pct))}`, feedX + h, y0 - h * 5.5, h * 0.9);
   sym('VC_MCB', feedX, y0 - h * 8 - sz / 2, sz);
-  text(tOut('ANA ŞALTER 3x{a} A', { a: res.main ?? '?' }) + (mainRcdLabel(pn) ? tOut('  +  KAK 4P {rcd}', { rcd: mainRcdLabel(pn) }) : ''), feedX + h * 1.5, y0 - h * 10.5, h);
+  text(tOut('ANA ŞALTER 3x{a} A', { a: mainAmp(res, f) ?? '?' }) + (mainRcdLabel(pn) ? tOut('  +  KAK 4P {rcd}', { rcd: mainRcdLabel(pn) }) : ''), feedX + h * 1.5, y0 - h * 10.5, h);
   let fy = y0 - h * 8 - sz;
   if (mainRcdLabel(pn)) { line(feedX, fy, feedX, fy - h); sym('VC_KAK', feedX, fy - h - sz / 2, sz); fy -= h + sz; }
   line(feedX, fy, feedX, busY);
@@ -827,7 +829,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   // özet
   const sum = [
     tOut('Kurulu güç: {pk} kW   {demand}   Talep gücü: {pt} kW   cos φ (ort.): {cos}', { pk: f(res.Pk), demand: res.demand ? tOut('Talep katsayısı ({profile}): {k}', { profile: res.demand.profileName, k: f(res.demand.k, 3) }) : tOut('Eşzamanlılık: {ks}', { ks: f(res.ks) }), pt: f(res.Pt), cos: res.incomplete.length ? '?' : f(res.cos) }),
-    tOut('Talep akımı: {it} A (dengeli)   En yüklü faz: {imax} A   Ana şalter: 3x{main} A', { it: lowI(res, f(res.It, 1)), imax: lowI(res, f(res.Imax, 1)), main: res.main ?? '?' }),
+    tOut('Talep akımı: {it} A (dengeli)   En yüklü faz: {imax} A   Ana şalter: 3x{main} A', { it: lowI(res, f(res.It, 1)), imax: lowI(res, f(res.Imax, 1)), main: mainAmp(res, f) ?? '?' }),
     tOut('Faz yükleri (kurulu): L1={l1} kW  L2={l2} kW  L3={l3} kW   Dengesizlik: %{u}', { l1: f(res.phases.L1), l2: f(res.phases.L2), l3: f(res.phases.L3), u: f(res.unbalance, 1) }),
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
@@ -850,7 +852,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   rows.push([panelStatusLine(pn, res, drift)]);
   for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), ...scopeLines(pn, res, drift), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
-  rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), lowI(res, f(res.It, 1))], [tOut('Ana şalter (A)'), res.main ?? ''],
+  rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), lowI(res, f(res.It, 1))], [tOut('Ana şalter (A)'), mainAmp(res, f) ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
     [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: f(pn.groundTemp ?? 20) }) : f(pn.ambient ?? 30)} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${ik3Low(res) != null ? `≥ ${f(ik3Low(res), 3)}` : res.ik3Auto && res.Ik3 > 0 ? `${f(res.Ik3, 3)} (IEC 60909)${ik3ModeText(res, tOut)}` : pn.Ik3 ? f(pn.Ik3, 3) : '-'} / ${pn.Icn ? f(icnStatus(pn, res).icn ?? pn.Icn, 3) + icnDevText(pn, res, tOut) : '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
     [tOut('Iz kaynağı'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1–D2), B.52.10 / B.52.12 (E, F), Cu; kθ B.52.14 (hava) / B.52.15 (toprak), kg B.52.17')]);
@@ -879,7 +881,7 @@ export function riserEntities(doc, list, at, h, src = null) {
     line(bx, y, bx + BW, y); line(bx + BW, y, bx + BW, y - BH); line(bx + BW, y - BH, bx, y - BH); line(bx, y - BH, bx, y);
     text(p.name, cx, y - BH * 0.3, h * 1.4, 1);
     text(`Pk=${f(r.Pk)} kW  Pt=${f(r.Pt)} kW`, cx, y - BH * 0.58, h * 0.85, 1);
-    text(tOut('Ana şalter 3x{a} A', { a: r.main ?? '?' }) + `   Σ%e=${f(known(r, r.cumFeed ?? r.feed.pct))}${r.Ik3 ? `   Ik3=${f(r.Ik3)} kA` : ''}`, cx, y - BH * 0.82, h * 0.85, 1);
+    text(tOut('Ana şalter 3x{a} A', { a: mainAmp(r, f) ?? '?' }) + `   Σ%e=${f(known(r, r.cumFeed ?? r.feed.pct))}${r.Ik3 ? `   Ik3=${f(r.Ik3)} kA` : ''}`, cx, y - BH * 0.82, h * 0.85, 1);
     const k = kids(p);
     if (!k.length) return;
     const busY = y - BH - GY * 0.35;

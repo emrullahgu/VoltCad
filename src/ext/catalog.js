@@ -204,7 +204,7 @@ function saveProject() { try { getHost()?.saveProject?.(); } catch { /* yok say 
 /** Değişen alanların pencerelerdeki adları (src/catalog.js setF / clrF) */
 const FIELD_NAME = {
   mainKind: t('Ana şalter tipi'), mainCurve: t('Ana şalter eğrisi'), mainIn: t('Ana şalter In (A)'), mainIi: t('Ana şalter Ii (A)'), mainIix: t('Ana şalter Ii (×In)'),
-  In: 'In (A)', curve: tc('açma', 'Eğri'), Icn: 'Icn (kA)', rcd: t('KAK'), rcdIdn: 'IΔn (mA)', rcdType: t('KAK tipi'),
+  In: 'In (A)', curve: tc('açma', 'Eğri'), Icn: 'Icn (kA)', ecl: t('Enerji sınıfı'), i2t: 'I²t (A²s)', mainEcl: t('Ana şalter enerji sınıfı'), mainI2t: t('Ana şalter I²t (A²s)'), rcd: t('KAK'), rcdIdn: 'IΔn (mA)', rcdType: t('KAK tipi'),
   S: 'S (mm²)', mat: t('İletken'), cable: t('Kablo'), Spe: 'S_PE (mm²)', Iz: 'Iz′ (A)', Sr: 'Sr (kVA)', uk: 'uk (%)', Pk: 'Pk (kW)', P0: 'P0 (kW)', Ur: 'Ur (V)',
 };
 const fieldVal = (v) => (v === '' || v == null ? '—' : v === true ? t('var') : v === false ? t('yok') : typeof v === 'number' ? fmtNum(v) : String(v));

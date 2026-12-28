@@ -8,7 +8,7 @@ import { buswayXKnown } from '../net/busway.js';
 import { izMissText } from '../ampacity.js';
 import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord, selDeviceText } from '../selectivity.js';
 import { iiLowX, assumedIi } from '../tcc/devices.js';
-import { tOut, fmtNum, fmtNumOut } from '../i18n.js';
+import { tOut, fmtNum, fmtNumOut, N_ } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
@@ -93,7 +93,7 @@ export function icnStatus(pn, res) {
 /** Karşılaştırılan Icn pano alanından değil bir cihazın kaydından geliyorsa " (katalog kaydı: devre 3)"; yoksa '' */
 export function icnDevText(pn, res, t) {
   const d = res?.icnDev;
-  return d && d.icn < +pn?.Icn ? t(' (katalog kaydı: {dev})', { dev: d.no == null ? t('Ana şalter') : t('devre {no}', { no: d.no }) }) : '';
+  return d && d.icn < +pn?.Icn ? t(d.typed ? N_(' (girilen Icn: {dev})') : N_(' (katalog kaydı: {dev})'), { dev: d.no == null ? t('Ana şalter') : t('devre {no}', { no: d.no }) }) : '';
 }
 /** Kesme kapasitesi uygunsuzluğunun metni (t: arayüz ya da rapor çevirmeni) */
 export function icnBadText(pn, res, nf, t, src = '') {
@@ -215,6 +215,7 @@ const WST_WHY = {
   ICN: (t) => t('koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük'), II: (t) => t('kompakt şalterin ani açma ayarı (Ii) girilmedi'), CURVE: (t) => t('koruma cihazının bu akımdaki açma süresi bilinmiyor'),
   PAR: (t) => t('paralel kablolardan yalnız birindeki arızada kanıtlanamıyor'), N: (t) => t('küçük kesitli nötr iletkeni için kanıtlanamıyor'), PE: (t) => t('PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor'), FAR: (t) => t('hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor'),
   FAR2: (t) => t('hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor'), ARA: (t) => t('olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor'), KZ: (t) => t('K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi'), ZE: (t) => t('toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)'),
+  CLS: (t) => t('enerji sınıfından bilinen sınır yetmiyor, üreticinin I²t değeri gerekli'), CLSICN: (t) => t('enerji sınıfı girildi, ama Icn 3, 4,5, 6 ya da 10 kA değil'),
   DEV: (t) => t('koruma cihazının açma eğrisi yok'), ICW: (t) => t('bara kanalı tipinde Icw yok'), DATA: (t) => t('kablo verisi eksik'), IN: (t) => t('koruma cihazı seçilmedi'),
 };
 export const wstWhyText = (k, t) => WST_WHY[k](t);

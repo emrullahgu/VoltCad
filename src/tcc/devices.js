@@ -68,7 +68,7 @@ export function newTccDevice(model = 'MCB-60898', o = {}) {
     name: o.name || autoName(m, In, o.curve || 'C', o.fuseClass || 'gG'),
     color: o.color ?? null,
     locked: !!o.locked,
-    device: { catalogId: o.catalogId || null, type: MODELS[m].type, In, curve: o.curve || 'C', fuseClass: o.fuseClass || 'gG', settings: { ...defaultSettings(m), ...(o.settings || {}) } },
+    device: { catalogId: o.catalogId || null, type: MODELS[m].type, In, curve: o.curve || 'C', fuseClass: o.fuseClass || 'gG', icn3: o.icn3, settings: { ...defaultSettings(m), ...(o.settings || {}) } },
     parametric: { model: m },
     curves: o.curves || { min: [], max: [], unit: 'A' },
     source: o.source || { type: m === 'FUSE' || m === 'POINTS' ? 'user' : m === 'ETU-LSIG' ? 'parametric' : 'standard', ref: '', date: '', license: '' },
@@ -484,11 +484,12 @@ export function tccFromLegacy(x) {
   if (!x) return null;
   if (x.schema === TCC_SCHEMA || x.parametric) return normalizeTccDevice(x);
   const k = String(x.kind || '').toUpperCase();
-  if (k === 'MCB') return newTccDevice('MCB-60898', { In: x.In, curve: x.curve || 'C', catalogId: x.catalogId });
+  const lt = (d) => { if (x.let) d.letThrough.i2t = [x.let]; return d; }; // pano ana şalterinin elle girilen I²t değeri [Icn, I²t]
+  if (k === 'MCB') return lt(newTccDevice('MCB-60898', { In: x.In, curve: x.curve || 'C', catalogId: x.catalogId, icn3: x.icn3 }));
   if (k === 'MCCB') {
     const d = newTccDevice('TM-60947', { In: x.In, catalogId: x.catalogId, settings: { Ir: x.Ir ? x.Ir / x.In : 1, Ii: (+x.Ii || 10 * x.In) / x.In } });
     if (+x.IiLo > 0) d.parametric.assumedIi = [x.IiLo / x.In, d.device.settings.Ii];
-    return d;
+    return lt(d);
   }
   if (k === 'ETU') return newTccDevice('ETU-LSIG', { In: x.In, catalogId: x.catalogId, settings: x.settings || {} });
   if (k === 'FUSE') return newTccDevice('FUSE', { In: x.In, catalogId: x.catalogId, curves: x.curves, fuseClass: x.fuseClass });

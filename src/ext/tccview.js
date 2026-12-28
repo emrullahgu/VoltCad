@@ -272,7 +272,7 @@ export function panelDrift(st, T = t) {
     const now = panelDevice(dev.panelRef, P?.list || [], map);
     if (!now?.dev) return [{ dev, now: null, text: T(N_('{name}: panodan alınmıştı, panodaki karşılığı şimdi bulunamıyor'), { name: dev.name }) }];
     if (tripKey(normalizeTccDevice(now.dev)) === tripKey(normalizeTccDevice(dev))) return [];
-    return [{ dev, now, text: T(N_('{name}: panodaki ayardan farklı — burada {tcc}, panoda {pano}. PANO ve BOYUTLANDIR panodaki ayarı kullanır'), { name: dev.name, tcc: deviceLabel(dev, { out }), pano: deviceLabel(now.dev, { out }) }) }];
+    return [{ dev, now, text: T(N_('{name}: panodaki ayardan farklı — burada {tcc}, panoda {pano}. PANO ve BOYUTLANDIR panodaki ayarı kullanır; buradaki değer doğruysa PANO penceresinde de girin'), { name: dev.name, tcc: deviceLabel(dev, { out }), pano: deviceLabel(now.dev, { out }) }) }];
   });
 }
 /** Panodaki değeri yeniden alır; kimlik, renk ve kilit korunur, elle verilmiş ad değişmez */

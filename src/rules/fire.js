@@ -26,7 +26,7 @@ import { t, numLocale, localeNum } from '../i18n.js';
 export const FIRE_KEY = 'fire';
 
 export const FIRE_CODES = {
-  'YANGIN.KABLO': { severity: 'error', title: t('Güvenlik servisi devresinde yangına dayanıklı kablo / bara sınıfı yok'), clause: t('IEC 60364-5-56:2018 md. 560.8 (güvenlik servisi devreleri yangında çalışmayı sürdürmeli); proje kuralı'), fix: t('Devre satırında yangın dayanım sınıfını girin (ör. PH90, E30) ya da yangına dayanıklı kablo / bara kanalı seçin') },
+  'YANGIN.KABLO': { severity: 'error', title: t('Güvenlik servisi devresinde yangına dayanıklı kablo / bara sınıfı yok'), clause: t('IEC 60364-5-56:2018 md. 560.8 (güvenlik servisi devreleri yangında çalışmayı sürdürmeli); proje kuralı'), fix: t('YANGINKURAL penceresindeki "Güvenlik servisi devreleri" tablosunda "Sınıf" alanına kablonun yangın dayanım sınıfını yazın (ör. PH90, E30); kablonun sınıfı yoksa yangına dayanıklı kablo / bara kanalı seçin') },
   'YANGIN.SINIF': { severity: 'error', title: t('Yangın dayanım süresi proje kuralının altında'), clause: t('Proje kuralı (yürürlükteki yangın yönetmeliği maddesi kullanıcıca girilir)'), fix: t('Daha uzun dayanım süreli kablo / sistem seçin (YANGINKURAL penceresindeki gereksinime bakın)') },
   'YANGIN.SISTEM': { severity: 'warning', title: t('Proje sistem (E) fonksiyon dayanımı istiyor, yalnız kablo sınıfı var'), clause: t('DIN 4102-12 (sistem fonksiyon dayanımı E30/E60/E90); proje kuralı'), fix: t('Kablo taşıyıcı sistemiyle birlikte sınanmış E sınıfı sistem seçin ya da kuralı güncelleyin') },
   'YANGIN.DU': { severity: 'warning', title: t('Yangın bölgesinde sıcak iletkenle gerilim düşümü sınırı aşıyor'), clause: t('VoltCAD proje kuralı: yangın kablosu gerilim düşümü sınırı (proje ayarından değiştirilir)'), fix: t('Kesiti büyütün ya da yangın bölgesindeki uzunluğu (Lfire) azaltın') },
@@ -34,16 +34,16 @@ export const FIRE_CODES = {
 
 /** Güvenlik servisi kategorileri ve açıklamada aranan anahtar kelimeler (Türkçe karakterler katlanmış) */
 export const SAFETY_CATS = {
-  'acil-aydinlatma': { label: t('Acil / güvenlik aydınlatması'), kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'yonlendirme ayd', 'panik onleyici', 'antipanik', 'anti panik', 'anti-panik', 'emergency light', 'safety lighting', 'escape light', 'escape route', 'antipanic', 'anti-panic', 'anti panic'] },
-  'yangin-pompasi': { label: t('Yangın pompası / sprinkler'), kw: ['yangin pomp', 'sprink', 'jokey', 'fire pump'] },
+  'acil-aydinlatma': { label: t('Acil / güvenlik aydınlatması'), kw: ['acil ayd', 'guvenlik ayd', 'kacis yolu', 'kacis ayd', 'yonlendirme ayd', 'yonlendirme armat', 'cikis armat', 'acil armat', 'acil isik', 'panik ayd', 'panik armat', 'panik isik', 'panik onleyici', 'antipanik', 'anti panik', 'anti-panik', 'emergency light', 'safety lighting', 'escape light', 'escape route', 'antipanic', 'anti-panic', 'anti panic'] },
+  'yangin-pompasi': { label: t('Yangın pompası / sprinkler'), kw: ['yangin pomp', 'yangin hidrofor', 'sprink', 'jokey', 'fire pump'] },
   'duman-kontrol': { label: t('Duman tahliye / basınçlandırma'), kw: ['duman', 'basinclandirma'] },
-  'yangin-alarm': { label: t('Yangın algılama / alarm'), kw: ['yangin alarm', 'yangin ihbar', 'yangin algil', 'fire alarm'] },
+  'yangin-alarm': { label: t('Yangın algılama / alarm'), kw: ['yangin alarm', 'yangin ihbar', 'yangin algil', 'yangin panel', 'yangin santral', 'acil anons', 'acil durum anons', 'acil seslendirme', 'tahliye anons', 'sesli tahliye', 'fire alarm', 'voice evacuation', 'voice alarm'] },
   'itfaiye-asansoru': { label: t('İtfaiye / acil durum asansörü'), kw: ['itfaiye asans', 'acil durum asans', 'acil asans', 'firefighter'] },
   diger: { label: t('Diğer güvenlik servisi'), kw: [] },
 };
 export const SAFETY_IDS = Object.keys(SAFETY_CATS);
 /** Başka sözcüğün içinde de geçen İngilizce sözcükler: başı sözcük başı olmalı ("Flexit" değil; "EXIT1", "Exitleuchte", "EXIT灯" evet), "smoke" ayrıca Smokehouse / smoked / smoker / smokeless içinde sayılmaz */
-const SAFETY_WORD = { 'acil-aydinlatma': /(?<!\p{Script=Latin})exit/u, 'duman-kontrol': /(?<!\p{Script=Latin})smoke(?! ?house|less|stack|(?:d|rs?|y)(?!\p{Script=Latin}))/u };
+const SAFETY_WORD = { 'acil-aydinlatma': /(?<!\p{Script=Latin})exit|acil (?:durum )?(?:ayd|cikis|yonlendir)(?!.*kapi)/u /* çıkış kapısının kilidi / motoru değil */, 'duman-kontrol': /(?<!\p{Script=Latin})smoke(?! ?house|less|stack|(?:d|rs?|y)(?!\p{Script=Latin}))/u };
 /** Öbür arayüz dillerinin sözcükleri: foldDesc'ten geçmiş (küçük harfli, aksansız) metinde aranır */
 const SAFETY_RX = {
   'acil-aydinlatma': /(?:not|sicherheits)-?beleucht|notlicht|fluchtweg|rettungsweg|antipani|anti-pani|alumbrado de (?:emergencia|evacuacion)|ilumina(?:cion|cao) de (?:emergencia|seguranca)|eclairage (?:de )?(?:secours|securite)|illuminazione (?:di )?(?:emergenza|sicurezza)|via di esodo|rota de fuga|oswietlenie (?:awaryjn|ewakuacyjn)|аварииное осв|эвакуационн|(?:انارة|اضاءة) الطوار[يىئ]|应急照明|疏散照明|疏散指示|应急 ?[/、和] ?安全照明|非常用?照明|非常用? ?[/・] ?(?:防災|安全)照明|防災照明|誘導灯|비상 ?조명|비상 ?[/·] ?안전 ?조명|유도등|مكافحة الذعر|パニック防止|패닉 ?방지|antypanicz|защит[а-я]* от паники|防恐慌/u,
@@ -205,7 +205,7 @@ export function checkRow(row, rule, info = {}) {
   const cat = info.cat !== undefined ? info.cat : safetyCategory(row, rule, info.text);
   if (!cat) return [];
   if (cat.all?.length > 1) { // ortak besleme: en ağır kategori öbürünün gereksinimini kapsamaz (90 dk kablo sınıfı ≠ 30 dk sistem dayanımı)
-    const { all, ...one } = cat, id0 = one.id, out = checkRow(row, rule, { ...info, cat: one });
+    const { all, ...one } = cat, id0 = one.id, out = checkRow(row, rule, { ...info, cat: { ...one, names: all } });
     if (out.some((x) => x.code === 'YANGIN.KABLO')) return out;
     for (const id of all) if (id !== id0) for (const x of checkRow(row, rule, { ...info, cat: { ...one, id } })) if (x.code !== 'YANGIN.DU' || !out.some((y) => y.code === x.code)) out.push({ ...x, key: `${x.key}|${id}` });
     // aynı eksik her kategori için ayrı yazılmaz: kod ve ölçü (kablo / sistem) başına en ağır gereksinim kalır
@@ -216,14 +216,14 @@ export function checkRow(row, rule, info = {}) {
   const req = rule.cats[cat.id] || { required: true };
   if (req.required === false) return [];
   const out = [];
-  const catLabel = SAFETY_CATS[cat.id].label + (cat.auto ? t(', açıklamadan algılandı') : '');
+  const label = (ids) => ids.map((id) => SAFETY_CATS[id].label).join(' + ') + (cat.auto ? t(', açıklamadan algılandı') : ''), catLabel = label(cat.names && cat.id === 'diger' ? cat.names : [cat.id]);
   const mc = mediaClass(row);
   const fc = parseFireClass(mc.text);
   const what = mc.media === 'busway' ? t('bara kanalı ({name})', { name: mc.name }) : t('kablo{v1}', { v1: mc.name && mc.name !== 'kablo' ? ` (${mc.name})` : '' });
   const data = { category: cat.id, auto: cat.auto, media: mc.media, fireClass: mc.text || null };
   if (!fc.recognized) {
     out.push({ code: 'YANGIN.KABLO', key: `${info.key || ''}|kablo`, data,
-      message: t('{label}: {catLabel} — {what} için yangın dayanım sınıfı {v1}', { label: info.label, catLabel, what, v1: mc.text ? t('"{text}" tanınmadı', { text: mc.text }) : t('tanımlı değil') }) });
+      message: t('{label}: {catLabel} — {what} için yangın dayanım sınıfı {v1}', { label: info.label, catLabel: label(cat.names || [cat.id]) /* sınıfsız besleme yanınca hepsi durur */, what, v1: mc.text ? t('"{text}" tanınmadı', { text: mc.text }) : t('tanımlı değil') }) });
     return out;
   }
   const best = req.system ? fc.systemMin : Math.max(fc.cableMin ?? -1, fc.systemMin ?? -1);

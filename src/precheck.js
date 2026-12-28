@@ -333,7 +333,7 @@ export const CHECKS = [
       if (!ctx.list.length) return null;
       const out = [];
       for (const pn of ctx.list) {
-        if (pn.Ze !== '' && pn.Ze != null && +pn.Ze > 0) out.push({ severity: 'info', key: `ze|${pn.name}`, message: tOut('{panel}: Ze elle girilmiş ({v} Ω) — ölçüm / şebeke verisiyle doğrulayın', { panel: pn.name, v: pn.Ze }), refs: { panel: pn.name } });
+        if (pn.Ze !== '' && pn.Ze != null && +pn.Ze > 0) out.push({ severity: 'info', key: `ze|${pn.name}`, message: tOut('{panel}: Ze elle girilmiş ({v} Ω) — ölçüm / şebeke verisiyle doğrulayın', { panel: pn.name, v: fmtNumOut(+pn.Ze, 4) }), refs: { panel: pn.name } });
         for (const c of pn.circuits || []) if (+c.Iz > 0) out.push({ severity: 'info', key: `iz|${pn.name}|${c.no}`, message: tOut('{panel}/{no}: Iz elle girilmiş ({v} A)', { panel: pn.name, no: c.no, v: c.Iz }), refs: { panel: pn.name, circuit: c.no } });
       }
       return out;
