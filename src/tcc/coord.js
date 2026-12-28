@@ -163,7 +163,7 @@ function noteUsed(res, f, U, D, Un) {
   for (const x of f.used) {
     if (x.k === 'cls') res.notes.push(t('{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)', { dev: x.d, Icn: x.Icn, a: energy(x.i2t) }));
     else if (x.k === 'let') res.notes.push(t('{dev}: girilen I²t verisi kullanıldı', { dev: x.d }));
-    else if (x.k === 'own') res.notes.push(t('{dev}: sizin sınır noktası (gate) tablonuz kullanıldı', { dev: x.d }));
+    else if (x.k === 'own') res.notes.push(t('{dev}: sizin sınır noktası tablonuz kullanıldı', { dev: x.d }));
   }
   if (!f.i2t) return;
   const lt = D.dev.letThrough, end = f.first ?? res.Ikmax ?? 1e5;

@@ -14,7 +14,7 @@ Render sahnesi, motordan bağımsız bir tanımdır. Kameraları, pozlamayı, ı
 
 | Komut | Takma adlar | İş |
 |---|---|---|
-| `RSAHNE` | `RENDERSAHNE`, `RENDERSAHNESI`, `RENDERSAHNESİ`, `RENDERSCENE` | Render sahnesi diyaloğunu açar. Burada kamera listesi, kamera adı, pozlama, ışık sahnesi bağı, ortam ve çıktı ayarları düzenlenir. Diyalog şema doğrulamasının sonucunu da gösterir. |
+| `RSAHNE` | `RENDER`, `RENDERSAHNE`, `RENDERSAHNESI`, `RENDERSAHNESİ`, `RENDERSCENE` | Render sahnesi diyaloğunu açar. Burada kamera listesi, kamera adı, pozlama, ışık sahnesi bağı, ortam ve çıktı ayarları düzenlenir. Diyalog şema doğrulamasının sonucunu da gösterir. |
 | `RKAMERA` | `RENDERKAMERA`, `RENDERCAM`, `RENDERCAMERA` | Geçerli 3B görünümü yeni render kamerası olarak ekler. 3B görünüm kapalıysa önce açılır. |
 
 Diyalogdaki **Görünümden kamera ekle** düğmesi `RKAMERA` ile aynı işi yapar. **Görünüme uygula** seçili kamerayı 3B görüntüleyiciye geri yükler; izdüşüm, konum, hedef, yukarı yön, görüş açısı ve dik izdüşüm yüksekliği geri gelir.

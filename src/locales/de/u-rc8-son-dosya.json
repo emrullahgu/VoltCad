@@ -1,0 +1,30 @@
+{
+  "Çok kılavuzlu not stilleri (MLEADERSTYLE)…": "Stile für Multiführungslinien-Notizen (MLEADERSTYLE)…",
+  "Çok kılavuzlu notları hizala (MLEADERALIGN)": "Multiführungslinien-Notizen ausrichten (MLEADERALIGN)",
+  "Çok kılavuzlu notları topla (MLEADERCOLLECT)": "Multiführungslinien-Notizen zusammenfassen (MLEADERCOLLECT)",
+  "DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Nicht in die DXF- / DWG-Datei geschrieben: {list}. Diese Daten werden nur auf diesem Computer gespeichert und sind beim erneuten Öffnen dieser Datei wieder da. Die im Schriftfeld sichtbaren Texte werden beim Speichern der Zeichnung in die Datei geschrieben. Wenn Sie die Datei verschieben oder weitergeben, speichern Sie die Zeichnung als .vcad.",
+  "Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).": "Aktuell: {k}. Seiteneinrichtungen werden mit der Zeichnung gespeichert (.vcad und DXF).",
+  "Bu sınırın içinde önceki modüller var": "Innerhalb dieser Grenze liegen frühere Module",
+  "Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.": "{n} Module in der Zeichnung haben in diesem Projekt keinen Datensatz (DXF und DWG enthalten den Belegungsdatensatz nicht). Bleiben beide erhalten, überlagern sich die Module und die Mengenermittlung zählt beide.",
+  "Eskileri sil ve yerleştir": "Alte löschen und platzieren",
+  "Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.": "Wenn Sie nicht speichern, werden auch die seit dem letzten Speichern (ohne Speichern: seit dem Öffnen) eingegebenen Projektinformationen und Verteilerdaten gelöscht.",
+  "arazi yüzeyleri": "Geländeoberflächen",
+  "GES yerleşimleri": "PV-Belegungen",
+  "GES string tasarımları ve hesapları": "PV-String-Auslegungen und Berechnungen",
+  "ilerleme ve hakediş kayıtları": "Fortschritts- und Abrechnungsdaten",
+  "keşif, maliyet ve şartname verisi": "Mengen-, Kosten- und Leistungsbeschreibungsdaten",
+  "aydınlatma verisi": "Beleuchtungsdaten",
+  "pano yerleşimi ve kablolaması": "Verteileraufbau und Verdrahtung",
+  "proje kataloğu": "Projektkatalog",
+  "rapor ve revizyon bilgileri": "Berichts- und Revisionsangaben",
+  "yayın listesi ve tablo düzenleri": "Publikationsliste und Tabellenlayouts",
+  "proje bilgileri (DWGPROPS)": "Projektinformationen (DWGPROPS)",
+  "öbür hesap ayarları ve sonuçları": "übrige Berechnungseinstellungen und Ergebnisse",
+  "Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.": "Bänder: durchgezogene Linie späteste Auslösung (Gesamtausschaltzeit), gestrichelte Linie früheste Auslösung (Schmelzzeit); die gefüllte Fläche ist das Toleranzband. LS: Punkte nach IEC 60898-1 Abschnitt 8.6.1; Kompaktleistungsschalter TM: konventionelle Ströme nach IEC 60947-2 (1,05 / 1,30·Ir) und Ii ±20 % – die Form des thermischen Bereichs ist eine Projektannahme; ETU: L t = tr·(6·Ir/I)², S konstante tsd oder I²t, I unverzögert, G Erdschluss – Toleranzen sind bearbeitbare Standardwerte. Sicherungskennlinien werden nicht mitgeliefert: eine Hersteller- oder digitalisierte Punktetabelle wird eingegeben; für gG gelten die konventionellen Punkte nach IEC 60269-1 Tabelle 2, und die Torwerte werden gegen die Benutzertabelle geprüft. Kabel: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tabelle 43A); Transformator-Kurzschlussfestigkeit IEC 60076-5 4.1.2–4.1.3 (2 s), Einschaltstrom- und Motoranlaufpunkte sind Projektannahmen. Der Kennlinienvergleich ist für Überlappungen unter 80 ms nicht gültig: maßgebend ist die Selektivitätstabelle (CSV) des Herstellers.",
+  "Sınır noktası tablosu okunamadı": "Tortabelle konnte nicht gelesen werden",
+  "Sigorta sınır noktası tablosu (IEC 60269-2'den sayısallaştırdığınız): {n} satır": {
+    "one": "Sicherungs-Tortabelle (von Ihnen aus IEC 60269-2 digitalisiert): {n} Zeile",
+    "other": "Sicherungs-Tortabelle (von Ihnen aus IEC 60269-2 digitalisiert): {n} Zeilen"
+  },
+  "{dev}: sizin sınır noktası tablonuz kullanıldı": "{dev}: Ihre Tortabelle wurde verwendet"
+}

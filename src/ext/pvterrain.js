@@ -182,7 +182,7 @@ export function terrainState(id, doc = modelDoc(), k = toM()) {
 /** Durumdaki aykırı noktaları doğru sayar */
 export function acceptOutliers(st) { st.T.accept = outKey(st.outliers); persist(); }
 
-/** Ondalık sayısı sabit, binlik ayraçlı: 7 basamaklı koordinat da bütün yazılır (fmt ve fmtNum 10⁶'dan büyüğü 4,4201e+6 yazar) */
+/** Ondalık sayısı sabit, binlik ayraçlı */
 const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : localeNum(+v.toFixed(d) + 0, numLocale(), d, true)); // + 0: "-0" yazılmaz
 
 // ---------------- çizim: tek geri alma adımı ----------------

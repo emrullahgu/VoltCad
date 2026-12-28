@@ -13,6 +13,7 @@ import { showMenu } from './ctxmenu.js';
 import { recoveredName } from '../savesafe.js';
 import { abortable } from '../ui/dialogs.js';
 import { createTabs } from '../tabs/manager.js';
+import { revertProjects } from '../tabs/projects.js';
 import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
 import { idbReady, storageState } from '../storageready.js';
@@ -256,7 +257,7 @@ const SAY = {
   modal: () => toast(t('Dosya, açık pencere kapanınca açılacak.')),
   already: (name) => toast(t('{name} zaten açık; sekmesine geçildi.', { name })),
   project: () => toast(t('Pano projesi DXF dosyasına yazılmaz. Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
-  projlocal: () => toast(t('Pano ve hesap verileri ile proje bilgileri (DWGPROPS) DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.'), true),
+  projlocal: (list) => toast(t('DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.', { list: list.join(', ') }), true),
   projcarry: () => toast(t('Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.')),
   projfull: () => toast(t('Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
   recfail: () => toast(t('Kurtarma kaydı yazılamadı (depolama dolu olabilir). Çizimlerinizi kaydedin.'), true),
@@ -326,13 +327,13 @@ async function recoverAll(idb) {
       while (modalOpen()) await new Promise((r) => setTimeout(r, 300));
       const a = await askRecover(rows);
       for (const r of a?.k ? a.list : []) {
-        if (a.k === 'delete') { await idb.del(r.key); continue; }
+        if (a.k === 'delete') { if (store) revertProjects(store, r.base); await idb.del(r.key); continue; }
         const name = recoveredName(r.name || 'cizim', r.vcad ? 'vcad' : 'dxf');
         const before = M.active, had = M.info(before).name;
         await host.tabCore.openAny(name, recordBytes(r.vcad || r.dxf));
         const tab = M.active;
         if (M.info(tab).name !== name || (tab === before && had)) continue; // açılamadı: kayıt durur
-        tab.doc.dirty = true; tab.rev++;
+        tab.doc.dirty = true; tab.rev++; tab.from = r.base || null;
         host.tabCore.titleChanged();
         // Hasarlı kaydın okunamayan bölümleri yeni kopyada yoktur. Eski kayıt yalnız eksiksiz aktarımda silinir.
         if (await M.writeRec(tab) && !tab.doc._damaged) await idb.del(r.key);
@@ -387,7 +388,7 @@ export function init(H) {
   if (!H?.tabCore || !H.modelDoc?.on) return null; // görüntüleyici / testler: tek belge
   host = H;
   M = createTabs({
-    H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null, storageOk: () => storageState() === 'ready',
+    H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, telling: () => HAS_DOM && !!document.querySelector('#toast.on'), say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null, storageOk: () => storageState() === 'ready',
     newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), fileIdOf: (st) => registry.filePlatform?.fileId?.(st), openingId: () => registry.filePlatform?.openingId?.(), askProject, thumb, commitEdits,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });

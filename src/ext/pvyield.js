@@ -423,7 +423,7 @@ function openDlg(focus = null) {
       ...num(Ls, 'degradation_pct_yr', t('Yaşlanma [%/yıl]')), ...num(Ls, 'year', t('Benzetim yılı')), ...num(Ls, 'availability_pct', t('Kullanılamazlık [%]')),
       chk(Ls, 'dcFromElec', t('DC kablo kaybı GESDC hesabından (STRING tasarımında)')), ...(Ls.dcFromElec && s.source === 'design' ? [] : num(Ls, 'dcWiring_pct', t('DC kablo kaybı STC [%]'))),
       chk(Ls, 'acFromElec', t('AC kablo kaybı GESDC evirici AC kablosundan')), ...(Ls.acFromElec && s.source === 'design' ? [] : num(Ls, 'acWiring_pct', t('AC kablo kaybı (anma) [%]'))),
-      chk(Ls, 'shadingOn', t('Sıra gölgesi (rowshade)')),
+      chk(Ls, 'shadingOn', t('Sıra gölgesi')),
       ...(Ls.shadingOn ? [chk(Ls, 'shadingFromLayout', t('Masa derinliği / adım / sıra sayısı GES yerleşiminden')),
         ...(Ls.shadingFromLayout && layouts().length ? [] : [...num(Ls.shading, 'L', t('Masa derinliği L [m] (eğik)')), ...num(Ls.shading, 'pitch', t('Sıra adımı [m]')), ...num(Ls.shading, 'nRows', t('Sıra sayısı'))]),
         ...(!Ls.shadingFromLayout && land ? [h('div', { class: 'bad', style: 'grid-column:1/-1', 'data-pvy': 'land' }, t('Yerleşim arazi yüzeyinde: elle girilen masa derinliği ve adım kullanılmaz, sonuç EKSİK VERİ olur. Gölgeyi GES yerleşiminden alın'))] : []),

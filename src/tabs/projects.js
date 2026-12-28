@@ -7,7 +7,7 @@ import { pathKey } from './model.js';
 import { VD_DEFAULTS } from '../panel.js';
 import { RATING_DEFAULTS } from '../cabinet.js';
 import { extContent, isExtStart, extPart } from '../ext-api.js';
-import { t } from '../i18n.js';
+import { t, N_ } from '../i18n.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
 export const NO_KEY = '-';
@@ -70,6 +70,21 @@ export function storeProject(store, keys, project, { blank = '', now = Date.now(
   try { store.setItem(PROJECTS_KEY, out); return true; } catch { return !dirty; }
 }
 
+/** Çizimin kayıtlarının şimdiki hâli: {anahtar → kayıt | null}. revertProjects'e {anahtar → {r: bu kayıt, p: sekmenin son yazdığı JSON}} verilir */
+export function recordsOf(store, keys) { const { map } = readProjects(store); return Object.fromEntries(keys.map((k) => [k, Object.hasOwn(map, k) ? map[k] : null])); }
+/** "Hayır, kaydetme": kayıtlar eski hâline döner. Başka pencerenin arada yazdığı kayda (p tutmaz) ve öbür dosyalarınkine dokunulmaz */
+export function revertProjects(store, base) {
+  const st = readProjects(store);
+  let n = 0;
+  for (const [k, { r, p }] of Object.entries(base || {})) {
+    if (Object.hasOwn(st.map, k) && JSON.stringify(st.map[k].p) !== p) continue;
+    if (r) st.map[k] = r; else delete st.map[k];
+    n++;
+  }
+  if (n) try { store.setItem(PROJECTS_KEY, JSON.stringify(st)); } catch { return 0; }
+  return n;
+}
+
 /** Boş alanlar atılmış kopya: pencere açılınca oluşan boş ayarlar değişiklik sayılmaz; açıkça yazılan 0 ve false sayılır */
 function filled(x) {
   if (Array.isArray(x)) return x.length ? x.map((v) => filled(v) ?? null) : undefined;
@@ -89,4 +104,32 @@ export function projectSig(p) {
   if (s && +s.c === 1.1) delete s.c;
   if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([k, v]) => !LOGS.has(k) && !blankStd(k, v)).map(([k, v]) => [k, extContent(v)]).filter(([, v]) => v !== undefined));
   return JSON.stringify([Array.isArray(list) ? list.map((p) => filled(withDefaults(p)) ?? null) : list, filled(s), filled(rest)]);
+}
+
+const some = (k) => (d) => d[k]?.length > 0;
+/** Projenin adıyla söylenen bölümleri: [ad, {ext anahtarı: gerçekten verisi var mı | 1}, yalnız ayar mı] */
+const PARTS = [
+  [N_('arazi yüzeyleri'), { pvterrain: some('terrains') }],
+  [N_('GES yerleşimleri'), { pvlayout: some('layouts') }],
+  [N_('GES string tasarımları ve hesapları'), { pvstrings: some('designs'), pvelec: 1, pvcomm: 1, pvyield: 1, pvweather: some('sets') }],
+  [N_('ilerleme ve hakediş kayıtları'), { progress: 1 }],
+  [N_('keşif, maliyet ve şartname verisi'), { boqcost: 1, budget: 1 }],
+  [N_('aydınlatma verisi'), Object.fromEntries(['photometry', 'ugr', 'lightcalc', 'lightreport', 'lightenergy', 'lightviz', 'maint', 'outdoor', 'gldf', 'radiosity', 'room'].map((k) => [k, 1]))],
+  [N_('pano yerleşimi ve kablolaması'), { cabinet: 1, vwire: 1, cabviews: 1, thermal: 1 }],
+  [N_('proje kataloğu'), { catalog: some('items') }],
+  [N_('rapor ve revizyon bilgileri'), { reports: 1 }],
+  [N_('yayın listesi ve tablo düzenleri'), { publish: 1, datagrid: 1 }, true],
+];
+const NAMED = new Set(PARTS.flatMap(([, k]) => Object.keys(k)));
+/** Projede gerçekten olan ve DXF / DWG'ye yazılmayan veri, adıyla (arayüz dilinde): {lost, settings}. blank: boş proje */
+export function projectParts(p, blank) {
+  const out = { lost: [], settings: [] };
+  if (!p) return out;
+  const { list, cur, source, meta, ext = {}, ...rest } = p, has = (x) => projectSig(x) !== projectSig({ list: [] });
+  const live = Object.keys(ext).filter((k) => has({ list: [], ext: { [k]: ext[k] } }));
+  if (projectSig({ list, source }) !== projectSig({ list: blank?.list, source: blank?.source })) out.lost.push(t('pano cetvelleri, devreler ve pano hesap ayarları'));
+  if (has({ list: [], meta }) || Object.keys(ext.fields?.custom || {}).length) out.lost.push(t('proje bilgileri (DWGPROPS)'));
+  for (const [label, keys, set] of PARTS) if (live.some((k) => (keys[k] === 1 ? true : keys[k]?.(ext[k])))) out[set ? 'settings' : 'lost'].push(t(label));
+  if (has({ list: [], ...rest }) || live.some((k) => !NAMED.has(k) && k !== 'fields')) out.lost.push(t('öbür hesap ayarları ve sonuçları'));
+  return out;
 }

@@ -1,0 +1,30 @@
+{
+  "Çok kılavuzlu not stilleri (MLEADERSTYLE)…": "다중 지시선 주기 스타일(MLEADERSTYLE)…",
+  "Çok kılavuzlu notları hizala (MLEADERALIGN)": "다중 지시선 주기 정렬(MLEADERALIGN)",
+  "Çok kılavuzlu notları topla (MLEADERCOLLECT)": "다중 지시선 주기 모으기(MLEADERCOLLECT)",
+  "DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "DXF / DWG 파일에 기록되지 않는 항목: {list}. 이 컴퓨터에만 저장되며 이 파일을 다시 열면 복원됩니다. 표제란에 보이는 문자는 도면을 저장할 때 파일에도 기록됩니다. 파일을 옮기거나 공유하려면 도면을 .vcad로 저장하십시오.",
+  "Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).": "현재: {k}. 페이지 설정은 도면과 함께 저장됩니다(.vcad 및 DXF).",
+  "Bu sınırın içinde önceki modüller var": "이 경계 안에 이전 모듈이 있습니다",
+  "Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.": "이 프로젝트에 기록이 없는 모듈 {n}개가 도면에 있습니다(DXF와 DWG는 배치 기록을 담지 않습니다). 둘 다 남기면 모듈이 겹치고 물량 산출에서 둘 다 집계됩니다.",
+  "Eskileri sil ve yerleştir": "이전 모듈을 삭제하고 배치",
+  "Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.": "저장하지 않으면 마지막 저장 이후(저장한 적이 없으면 연 이후) 입력한 프로젝트 정보와 분전반 데이터도 삭제됩니다.",
+  "arazi yüzeyleri": "지형면",
+  "GES yerleşimleri": "태양광 배치",
+  "GES string tasarımları ve hesapları": "태양광 스트링 설계 및 계산",
+  "ilerleme ve hakediş kayıtları": "진도 및 기성 기록",
+  "keşif, maliyet ve şartname verisi": "물량, 비용 및 시방서 데이터",
+  "aydınlatma verisi": "조명 데이터",
+  "pano yerleşimi ve kablolaması": "분전반 배치 및 배선",
+  "proje kataloğu": "프로젝트 카탈로그",
+  "rapor ve revizyon bilgileri": "보고서 및 개정 정보",
+  "yayın listesi ve tablo düzenleri": "게시 목록 및 표 레이아웃",
+  "proje bilgileri (DWGPROPS)": "프로젝트 정보(DWGPROPS)",
+  "öbür hesap ayarları ve sonuçları": "기타 계산 설정 및 결과",
+  "Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.": "밴드: 실선은 최대 트립(전차단), 점선은 최소 트립(아크 발생 전). 채워진 영역은 허용오차 포락선입니다. MCB: IEC 60898-1 8.6.1항 점. 배선용 차단기 TM: IEC 60947-2 규약 전류(1.05 / 1.30·Ir) 및 Ii ±20 % — 열동 영역 형상은 프로젝트 가정입니다. ETU: L t = tr·(6·Ir/I)², S 고정 tsd 또는 I²t, I 순시, G 지락 — 허용오차는 편집 가능한 기본값입니다. 퓨즈 곡선은 배포되지 않습니다: 제조사 또는 디지털화된 점 표를 입력합니다. gG의 경우 IEC 60269-1 표 2 규약 점이 적용되며, 게이트 값은 사용자 표와 대조하여 검사합니다. 케이블: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k 표 43A). 변압기 내량 IEC 60076-5 4.1.2–4.1.3 (2 s), 돌입 전류 및 전동기 기동 점은 프로젝트 가정입니다. 80 ms 미만의 중첩에는 곡선 비교가 유효하지 않습니다: 제조사의 선택차단 표(CSV)를 따릅니다.",
+  "Sınır noktası tablosu okunamadı": "게이트 표를 읽을 수 없습니다",
+  "Sigorta sınır noktası tablosu (IEC 60269-2'den sayısallaştırdığınız): {n} satır": {
+    "one": "퓨즈 게이트 표 (사용자가 IEC 60269-2로부터 디지털화): 행 {n}개",
+    "other": "퓨즈 게이트 표 (사용자가 IEC 60269-2로부터 디지털화): 행 {n}개"
+  },
+  "{dev}: sizin sınır noktası tablonuz kullanıldı": "{dev}: 사용자의 게이트 표를 사용함"
+}

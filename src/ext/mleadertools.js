@@ -190,7 +190,7 @@ registerTool('mleaderremove', (ed) => {
   return tv;
 });
 
-registerMenuItem({ label: t('MLEADER hizala (MLEADERALIGN)'), kbd: 'MLA', run: () => getHost().editor.run('mleaderalign') });
-registerMenuItem({ label: t('MLEADER topla (MLEADERCOLLECT)'), kbd: 'MLC', run: () => getHost().editor.run('mleadercollect') });
+registerMenuItem({ label: t('Çok kılavuzlu notları hizala (MLEADERALIGN)'), kbd: 'MLA', run: () => getHost().editor.run('mleaderalign') });
+registerMenuItem({ label: t('Çok kılavuzlu notları topla (MLEADERCOLLECT)'), kbd: 'MLC', run: () => getHost().editor.run('mleadercollect') });
 
 export const _test = { COLLECT_MODES };

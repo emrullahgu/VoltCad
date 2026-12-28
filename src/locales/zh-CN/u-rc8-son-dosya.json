@@ -1,0 +1,30 @@
+{
+  "Çok kılavuzlu not stilleri (MLEADERSTYLE)…": "多重引线注释样式（MLEADERSTYLE）…",
+  "Çok kılavuzlu notları hizala (MLEADERALIGN)": "对齐多重引线注释（MLEADERALIGN）",
+  "Çok kılavuzlu notları topla (MLEADERCOLLECT)": "合并多重引线注释（MLEADERCOLLECT）",
+  "DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "未写入 DXF / DWG 文件：{list}。这些数据仅保存在此计算机上，重新打开此文件时会恢复。标题栏中显示的文字会在保存图形时写入文件。如需移动或共享文件，请将图形另存为 .vcad。",
+  "Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).": "当前：{k}。页面设置随图形保存（.vcad 和 DXF）。",
+  "Bu sınırın içinde önceki modüller var": "此边界内有以前的组件",
+  "Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.": "图形中有 {n} 块组件在此项目中没有记录（DXF 和 DWG 不携带布置记录）。如果两者都保留，组件会重叠，工程量统计会将两者都计入。",
+  "Eskileri sil ve yerleştir": "删除旧组件并布置",
+  "Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.": "如果不保存，自上次保存以来（未保存过则自打开以来）输入的项目信息和配电箱数据也会被删除。",
+  "arazi yüzeyleri": "地形曲面",
+  "GES yerleşimleri": "光伏布置",
+  "GES string tasarımları ve hesapları": "光伏组串设计和计算",
+  "ilerleme ve hakediş kayıtları": "进度和工程款记录",
+  "keşif, maliyet ve şartname verisi": "工程量、成本和技术规格数据",
+  "aydınlatma verisi": "照明数据",
+  "pano yerleşimi ve kablolaması": "配电箱布置和接线",
+  "proje kataloğu": "项目目录",
+  "rapor ve revizyon bilgileri": "报告和修订信息",
+  "yayın listesi ve tablo düzenleri": "发布列表和表格布局",
+  "proje bilgileri (DWGPROPS)": "项目信息（DWGPROPS）",
+  "öbür hesap ayarları ve sonuçları": "其他计算设置和结果",
+  "Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.": "曲线带：实线为最迟脱扣（总分断），虚线为最早脱扣（弧前）；填充区域为容差包络。MCB：IEC 60898-1 第 8.6.1 条各点；塑壳 TM：IEC 60947-2 约定电流（1.05 / 1.30·Ir）及 Ii ±20 % — 热脱扣区形状为项目假定；ETU：L t = tr·(6·Ir/I)²，S 恒定 tsd 或 I²t，I 瞬时，G 接地故障 — 容差为可编辑的默认值。不分发熔断器曲线：需输入制造商或数字化的点表；gG 适用 IEC 60269-1 表 2 约定点，门限值将与用户点表核对。电缆：IEC 60364-4-43 434.5.2 t = (k·S/I)²（t ≤ 5 s，k 见表 43A）；变压器耐受 IEC 60076-5 4.1.2–4.1.3 (2 s)，励磁涌流和电动机启动点为项目假定。80 ms 以下的重叠不适用曲线比较：以制造商选择性表 (CSV) 为准。",
+  "Sınır noktası tablosu okunamadı": "无法读取门限表",
+  "Sigorta sınır noktası tablosu (IEC 60269-2'den sayısallaştırdığınız): {n} satır": {
+    "one": "熔断器门限表（由您依据 IEC 60269-2 数字化）：{n} 行",
+    "other": "熔断器门限表（由您依据 IEC 60269-2 数字化）：{n} 行"
+  },
+  "{dev}: sizin sınır noktası tablonuz kullanıldı": "{dev}：已使用您的门限表"
+}

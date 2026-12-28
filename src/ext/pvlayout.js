@@ -9,7 +9,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, registerXdataField, extData, getHost,
 } from '../ext-api.js';
-import { layoutArray, LAYOUT_DEFAULTS, arrayFrame, ringArea, cleanRing } from '../pv/layout.js';
+import { layoutArray, LAYOUT_DEFAULTS, arrayFrame, ringArea, cleanRing, pointInRing } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
 import { assignStrings, stringSlots, slotId, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
 import { setRunStale } from '../pv/elecdesign.js';
@@ -459,8 +459,24 @@ export function layoutGap(designId, doc = getHost()?.modelDoc || getHost()?.doc)
 // GESDC ve ona bağlı bütün çıktılar: girdileri yerleştirmeden sonra değişen yerleşimin kablo boyları kullanılmaz
 setRunStale((L, project) => project === getHost()?.project?.() && !!layoutStale(L));
 
-/** Yerleşimi çizime işler (önceki çıktısı silinir; tek geri alma adımı) */
-export function placeLayout(doc, L, k = toM()) {
+/** Sınırın içinde kaydı bu projede olmayan modüller (DXF / DWG yerleşim kaydını taşımaz; kayıt silinmiş de olabilir): {n: modül, ids: o yerleşimlerin bütün nesneleri} */
+export function strayModules(doc, L) {
+  const known = new Set(pvlStore().layouts.map((x) => x.id)), ring = L.geom?.boundary || [], keys = new Set(), ids = [];
+  let n = 0;
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (e?.type !== 'INSERT' || e.name !== MOD_BLOCK || known.has(e.pvLayout)) continue;
+    const p = e.insertionPoint, X = e.extrusionDirection, A = X && ocsAxes(X), at = A ? ['x', 'y'].map((q) => p.x * A.x[q] + p.y * A.y[q] + (p.z || 0) * A.n[q]) : [p.x, p.y]; // arazideki eğik modül kendi düzleminde yazılıdır
+    if (!pointInRing(at, ring)) continue;
+    n += Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
+    if (e.pvLayout) keys.add(e.pvLayout); else ids.push(id);
+  }
+  if (keys.size) for (const id of doc.order) if (keys.has(doc.items.get(id)?.e?.pvLayout)) ids.push(id);
+  return { n, ids };
+}
+
+/** Yerleşimi çizime işler (önceki çıktısı ve drop'taki nesneler silinir; tek geri alma adımı) */
+export function placeLayout(doc, L, k = toM(), drop = []) {
   L.geom = liveGeom(L, doc);
   const res = computeLayout(L, k, doc);
   if (!res.layout.ok) return { ok: false, errors: res.layout.errors, res };
@@ -468,7 +484,7 @@ export function placeLayout(doc, L, k = toM()) {
   if (!res.layout.totals.modules) return { ok: false, errors: [res.layout.holes?.length ? t('Masa yeri var ama hepsi boş bırakıldı ({n} yer): nedenleri boş bırakılan yerlerde yazılıdır', { n: res.layout.holes.length }) : t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün')], res };
   if (res.cabling?.missing) return { ok: false, errors: res.cabling.errors, res };
   ensureBlock(doc); ensureLayers(doc); ensureHoleLayers(doc, res.layout.holes);
-  const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id);
+  const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id).concat(drop.filter((id) => doc.items.has(id)));
   const ents = layoutEntities(L, res, k);
   // özet (metraj, rapor) çizimle birlikte geri alınır: geri alınan yerleşimin sayıları kalmasın
   const was = { placed: !!L.placed, last: L.last ?? null }, now = { placed: true, last: { ...summary(L, res), key: placeKey(L, doc, k) } };
@@ -632,7 +648,7 @@ function view(L0 = null, { onPlace = null, onShow = (fn) => fn() } = {}) {
       timer = setTimeout(run, wait); timer?.unref?.();
     };
     const buttons = h('div', { class: 'row', style: 'gap:6px;margin-top:8px' },
-      h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L); render(0); } }, t('Çizime yerleştir')),
+      h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L)?.then?.(() => render(0)); render(0); } }, t('Çizime yerleştir')),
       h('button', { class: 'btn', type: 'button', 'data-pvl': 'pick', onclick: () => { onPlace ? onPlace(L, true) : startPick(L); } }, t('Noktayı göster ve yerleştir')),
       h('button', { class: 'btn', type: 'button', onclick: () => { L.targets = []; update(); build(); } }, t('Noktayı sıfırla')),
       h('button', { class: 'btn', type: 'button', disabled: s.layouts.length < 1, onclick: () => { s.layouts.splice(s.layouts.indexOf(L), 1); curId = s.cur = s.layouts[0]?.id || null; persist(); build(); } }, t('Kaydı sil')));
@@ -783,7 +799,13 @@ function doPlace(L) {
   const H = getHost();
   if (H.app?.inLayout) { H.app.message?.(t('FV yerleşimi paftada yapılamaz — Model sekmesine geçin'), true); return null; }
   if (!drawingOpen()) { H.toast?.(t('Önce bir çizim açın'), true); return null; }
-  const r = placeLayout(H.doc, L);
+  const doc = H.doc, old = strayModules(doc, L);
+  if (!old.n || !H.confirm) return putLayout(L);
+  return H.confirm(t('Bu sınırın içinde önceki modüller var'), t('Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.', { n: old.n }), t('Eskileri sil ve yerleştir'), t('İkisini de sakla'))
+    .then((a) => (a && getHost().doc === doc ? putLayout(L, a === true ? old.ids : []) : null));
+}
+function putLayout(L, drop = []) {
+  const H = getHost(), r = placeLayout(H.doc, L, undefined, drop);
   if (!r.ok) { H.toast?.(r.errors.join('; '), true); return r; }
   H.renderLayers?.(); H.renderer?.request?.();
   const tt = r.res.layout.totals;
@@ -801,7 +823,7 @@ registerTool('pvlayout_target', (ed) => {
     finish() {
       if (L && pts.length) { L.targets = pts; persist(); }
       const r = L ? doPlace(L) : null;
-      ed.finishTool(r?.ok ? t('FV yerleşimi çizime işlendi') : t('FV yerleşimi yapılmadı'));
+      if (r?.then) ed.finishTool(); else ed.finishTool(r?.ok ? t('FV yerleşimi çizime işlendi') : t('FV yerleşimi yapılmadı'));
     },
   };
 });

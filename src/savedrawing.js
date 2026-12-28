@@ -47,7 +47,7 @@ async function digest(data) {
  * "yeni çizim" işareti ve disk özetleri BELGE başına tutulur: bir çizimin yolu ya da özeti başka çizimin kaydında kullanılmaz.
  * Kayıt sürerken d.hold(söz) sekme değişimini durdurur; başarılı kayıttan sonra d.saved({native, edited}) çağrılır.
  * @param {object} d {doc, app, desktop, EXT, h, openDlg, toast, writeDxf2004, writeDxf, vcadPack, platformSave, download,
- *   getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite, updateTitle, pushRecent, untitled?(name) → boolean, hasProject?() → boolean (pano / hesap verisi var mı), hold?(söz), saved?({native, edited})}
+ *   getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite, updateTitle, pushRecent, untitled?(name) → boolean, hasProject?() → boolean (pano / hesap verisi var mı), projectParts?() → {lost, settings} (src/tabs/projects.js), projectEdited?() → boolean (bu cihazda saklanan proje son kayıttan beri değişti mi), hold?(söz), saved?({native, edited})}
  */
 export function createSaver(d) {
   const { app, desktop, EXT, h, toast } = d;
@@ -113,8 +113,10 @@ export function createSaver(d) {
   }
 
   // ---------- içerik ----------
-  const hasProject = () => !!d.hasProject?.();
-  const dataLoss = (doc) => dxfDataLoss(doc, EXT.nativeHooks, { project: hasProject() });
+  const project = () => d.projectParts?.() || !!d.hasProject?.();
+  /** Projenin dosyaya yazılmayan bölümleri: yenisi eklenince yeniden sorulur */
+  const hasProject = () => { const p = project(); return p.lost ? p.lost.join('\n') : p; };
+  const dataLoss = (doc) => dxfDataLoss(doc, EXT.nativeHooks, { project: project() });
   /** {id, data, mime, ext, label, ver, lost, changed} */
   function build(id) {
     const f = formatOf(id), doc = D();
@@ -150,7 +152,7 @@ export function createSaver(d) {
     // Betik kaydı (quiet) bilgi pencerelerini atlar; açılan DXF'in sürümü / içeriği değişecekse üzerine yazma sorusu yine sorulur
     const dwg = !quiet && g.dwg && !S.noticed && Number(d.getSysvar('DWGSAVENOTICE', 1)) === 1;
     const own = direct && g.kind === 'own' && !S.ownOk && (!m.patched || (app.version && acName(app.version) !== acName(m.ver)) || m.lost.length > 0 || m.changed.length > 0 || Number(d.getSysvar('ISAVEBAK', 1)) === 0);
-    const proj = !!m.proj && !S.projOk.has(m.id); // sonradan eklenen pano, önce kabul edilen kayıplarla geçiştirilmez
+    const proj = !!m.proj && !S.projOk.has(m.id + m.proj); // sonradan eklenen pano, önce kabul edilen kayıplarla geçiştirilmez
     const loss = !quiet && m.lost.length > 0 && (proj || !S.lossOk.has(m.id));
     if (!dwg && !own && !loss) return 'go';
     const never = dwg ? h('input', { type: 'checkbox' }) : null;
@@ -170,7 +172,7 @@ export function createSaver(d) {
     if (dwg) S.noticed = true;
     if (own) S.ownOk = true;
     S.lossOk.add(m.id);
-    if (m.proj) S.projOk.add(m.id);
+    if (m.proj) S.projOk.add(m.id + m.proj);
     return 'go';
   }
 
@@ -365,6 +367,7 @@ export function createSaver(d) {
         const { copyPaths, rewriteDxfPaths } = await import('./copypaths.js'), maps = copyPaths(D(), r.path, currentPath(app));
         if (maps.size) { m.data = rewriteDxfPaths(m.data, maps); await desktop.saveFile({ path: r.path, data: m.data, backup: false }); }
       }
+      if (m.id !== 'vcad' && !done) EXT.fileTabs?.keepCopy?.(r.path);
       report(m, r, { moved: false });
       done?.(r, m);
       return true;
@@ -401,6 +404,7 @@ export function createSaver(d) {
     const r = await choose(t('Kaydedilmemiş değişiklikler var'), [
       h('p', {}, t('{name} çizimindeki değişiklikler kaydedilsin mi?', { name })),
       h('p', { class: 'muted' }, clash ? t('{name} diskten yeniden açılacak; açık çizimdeki değişiklikler bu dosyaya yazılmaz. Onları saklamak için farklı bir adla kaydedin.', { name: g.name }) : describe()),
+      d.projectEdited?.() ? h('p', {}, t('Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.')) : null,
     ], [[null, t('Vazgeç')], ['no', t('Hayır, kaydetme')], ['yes', clash ? t('Farklı kaydet…') : t('Kaydet'), true]]);
     return { k: r === 'yes' ? 'save' : r === 'no' ? 'discard' : null, clash };
   }

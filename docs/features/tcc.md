@@ -110,7 +110,7 @@ Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama al
 - Ayıraç kendiliğinden (`;` `,` sekme), tırnaklı alanlar, BOM; ondalık virgül / nokta; binlik ayıraç. Tek noktalı değer ("1.200", "0.006") her zaman ondalık okunur; nokta yalnız ondalık virgülle birlikte ("1.234,5") ya da birden çok grupta ("1.234.567") binlik sayılır. Penceredeki nokta tablosu alanında her satır "akım; süre" çiftidir (ayıraç `;`, sekme, ", ", boşluk ya da tek virgül: "160,7200"); iki sayı vermeyen satırlar atlanır ve bildirilir.
 - **Seçicilik / kaskad:** satır biçimi `up_id;down_id;Is_kA;Icu_backup_kA;kaynak;tarih` (başlık eş anlamlıları: ust/alt, upstream/downstream, sinir_kA, kaskad_kA…) ya da **matris** (ilk sütun alt cihaz, başlık satırı üst cihazlar, hücre Is [kA], `T`/`TAM` = tam). Aynı çift yeniden içe aktarılınca güncellenir. Örnek: `data/tcc/ornek-secicilik-kurgusal.csv` (**kurgusal**).
 - **Sayısallaştırılmış eğri** (WebPlotDigitizer vb.): `I;t` satırları ya da `egri;I;t` (egri: min/max, erken/geç); başlıkta "×In" varsa birim In katı. İçe aktarılan eğri "sayısallaştırılmış" etiketlenir. Örnek: `data/tcc/ornek-sigorta-egrisi-kurgusal.csv` (**kurgusal**, gerçek sigorta eğrisi değildir).
-- **Sigorta sınır noktası (gate) tablosu:** `In;Imin10;Imax5;Imin01;Imax01` (A). Şablon: `data/tcc/sigorta-kapi-sablon.csv` (yalnız başlık). Girilen satır, o anma akımında programın standart sınır değerinin yerine geçer.
+- **Sigorta sınır noktası tablosu:** `In;Imin10;Imax5;Imin01;Imax01` (A). Şablon: `data/tcc/sigorta-kapi-sablon.csv` (yalnız başlık). Girilen satır, o anma akımında programın standart sınır değerinin yerine geçer.
 - **Açık JSON:** tek nesne, dizi ya da `{devices: [...]}`; şema dışı kayıtlar hata listesine yazılır.
 
 ## Kabuller
