@@ -21,6 +21,15 @@
   "Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın": "단면적을 늘리거나 정격전류를 낮추십시오. aM 퓨즈는 과부하 보호를 별도로 마련하십시오",
   "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)": "I2 = {I2} A > 1.45·Iz′ = {lim} A (I2 ≤ 1.45·Iz′ 미충족)",
   "Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin": "단면적을 늘리거나 더 빠르게 트립하는 / 한류형 보호장치를 선택하십시오",
-  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin": "보호장치의 I²t 곡선을 TCC / 카탈로그 레코드에 입력하고(배선용 차단기 MCB는 에너지 제한 등급만으로도 가능) BOYUTLANDIR로 확인하십시오. Ik3를 모르면 전원 데이터를 입력하십시오",
-  ", kablonun kısa devre dayanımı": ", 케이블의 단락 내량"
+  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin; Icn ya da Ii boşsa girin": "보호장치의 I²t 곡선을 TCC / 카탈로그 레코드에 입력하고(배선용 차단기 MCB는 에너지 제한 등급만으로도 가능) BOYUTLANDIR로 확인하십시오. Ik3를 모르면 전원 데이터를 입력하십시오; Icn 또는 Ii가 비어 있으면 입력하십시오",
+  ", kablonun kısa devre dayanımı": ", 케이블의 단락 내량",
+  "koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük": "보호 장치의 차단 용량을 알 수 없거나 Ik보다 작음",
+  "kompakt şalterin ani açma ayarı (Ii) girilmedi": "배선용 차단기의 순시 트립 설정(Ii)이 입력되지 않음",
+  "koruma cihazının bu akımdaki açma süresi bilinmiyor": "이 전류에서 보호 장치의 트립 시간을 알 수 없음",
+  "paralel kablolardan yalnız birindeki arızada kanıtlanamıyor": "병렬 케이블 중 하나에만 고장이 난 경우 증명할 수 없음",
+  "küçük kesitli nötr iletkeni için kanıtlanamıyor": "단면적이 작은 중성선에 대해 증명할 수 없음",
+  "PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor": "PE 단면적이 Ik3에 부족하며 지락 전류에 대해 증명할 수 없음",
+  "hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor": "선로 끝의 상–중성선 단락에서 순시 트립을 증명할 수 없음",
+  "aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi": "과부하 보호를 제공하는 두 번째 장치(열동 계전기)를 확인할 수 없음",
+  "aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin": "aM 퓨즈 회로에서는 과부하 보호(모터는 열동 계전기)를 별도로 마련하고 확인하십시오"
 }

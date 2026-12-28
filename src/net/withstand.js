@@ -2,7 +2,7 @@
 // PANO (panel.js computePanel → row.wst) ve BOYUTLANDIR (dimension.js ölçüt 2) aynı yargıyı buradan alır. Belge: docs/features/dimension.md
 //
 // Cihazın geçirdiği enerji sırayla: en geç açma ≥ 0,1 s ise Ik²·t; kullanıcının girdiği I²t verisi (yalnız verilen aralıkta ve gerilimde);
-// yoksa yalnız ÜST SINIR (src/tcc/gg.js i2tBound): EN 60898-1 enerji sınıfı 3 ya da ani açmanın standart süresiyle 2·Ik²·t. Üst sınır k²S²'nin
+// yoksa yalnız KANITLANAN ÜST SINIR (src/tcc/gg.js provenBound): EN 60898-1 enerji sınıfı 3 ya da ani açmanın standart süresiyle 2·Ik²·t. Üst sınır k²S²'nin
 // altındaysa dayanım kanıtlıdır; üstündeyse bu bir uygunsuzluk değildir, sonuç "kontrol edilemedi" kalır. Sigortanın kapı / en az erime öncesi
 // I²t değerleri alt sınırdır, kullanılmaz.
 import { given, posOf as pos, wrong } from '../verdict.js';
@@ -10,7 +10,7 @@ import { feederBuswayZ } from '../sc60909.js';
 import { insulationOf, hotFactor, CMIN } from '../ampacity.js';
 import { newTccDevice, tripModel } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowOwnDevice } from '../selectivity.js';
-import { i2tInRange, i2tBound } from '../tcc/gg.js';
+import { i2tInRange, provenBound, timeAssumed } from '../tcc/gg.js';
 import { ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { t, localeNum, numLocale } from '../i18n.js';
@@ -52,28 +52,66 @@ export function modelOf(dev) {
   return m;
 }
 /**
- * Koruyucunun Ik'de geçirdiği enerji. i2t null iken bound: kanıtlı üst sınır (gg.js i2tBound).
- * @returns {{t, i2t: number|null, basis: 'süre'|'veri'|'elle'|'kabul'|'yok'|'açmıyor', adiabatic: boolean, estimate?, bound?, boundBy?, tb?}}
+ * Koruyucunun Ik'de geçirdiği enerji. bound: kanıtlı üst sınır, yoksa no: nedeni (gg.js provenBound). soft: i2t standart noktalar arasındaki ara değerdir
+ * ("yeterli" kanıtı değil); guess: süre proje kabulüdür ("yetersiz" kanıtı da değil). Icn: kesme kapasitesi (A) | null: bilinmiyor.
+ * @returns {{t, i2t: number|null, basis: 'süre'|'veri'|'elle'|'kabul'|'yok'|'açmıyor', adiabatic: boolean, estimate?, bound?, boundBy?, tb?, no?, soft?, guess?}}
  */
-export function letThrough(model, row, Ik, { fallback = false, Un = null } = {}) {
+export function letThrough(model, row, Ik, { fallback = false, Un = null, Icn = null } = {}) {
   if (!model?.ok || !(Ik > 0)) return null;
   const t = model.tmax(Ik);
   if (!isFinite(t)) return { t, i2t: null, basis: 'açmıyor', adiabatic: false };
-  if (t >= 0.1) return { t, i2t: Ik * Ik * t, basis: 'süre', adiabatic: t <= 5 + 1e-9 };
+  const proof = () => provenBound(model, Ik, { Un, Icn, iiUnset: !row?.tcc && /^dim-tm-/.test(model.dev.id) && rowIi(row) == null });
+  if (t >= 0.1) {
+    const r = { t, i2t: Ik * Ik * t, basis: 'süre', adiabatic: t <= 5 + 1e-9 };
+    if (timeAssumed(model)) return { ...r, ...proof(), soft: true, guess: model.model === 'TM-60947' };
+    return Icn > 0 && Ik > Icn * (1 + 1e-9) && model.model !== 'FUSE' ? { ...r, no: 'ICN' } : r;
+  }
   const d = i2tInRange(model.dev, Ik, Un);
   if (d != null) return { t, i2t: d, basis: 'veri', adiabatic: true };
   if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true };
-  const est = Ik * Ik * Math.max(t, 0.01), b = i2tBound(model, Ik, Un);
+  const est = Ik * Ik * Math.max(t, 0.01), b = proof();
   return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true, ...b } : { t, i2t: null, basis: 'yok', adiabatic: true, estimate: est, ...b };
 }
-/** Tek noktanın yargısı. start: Ik kesin en büyük akım (yalnız alt sınırsa açmama uygunsuzluk sayılmaz, ölçüt 3'ün işidir). lim: dayanım (A²s; faz ve PE'nin küçüğü ya da bara kanalında Icw²·tcw) | null: bilinmiyor */
-export function withstandVerdict(lt, lim, start) {
+/** Tek noktanın yargısı. start: Ik kesin en büyük akım (yalnız alt sınırsa açmama uygunsuzluk sayılmaz, ölçüt 3'ün işidir). lim: dayanım (A²s; faz ve PE'nin küçüğü ya da bara kanalında Icw²·tcw) | null: bilinmiyor.
+ * limOk: "yeterli" için gereken dayanım (paralel kabloda tek kablo, küçük nötr); ph: yalnız fazın dayanımı, ef: toprak arıza akımındaki enerji (letThrough) — devre başında
+ * en büyük akım (Ik3) PE'den geçmez: yalnız PE yetmiyorsa uygunsuzluk ancak toprak arızası akımıyla kesindir. */
+export function withstandVerdict(lt, lim, start, { limOk = lim, ph = null, ef = null } = {}) {
   if (!lt) return 'unchecked';
   if (lt.basis === 'açmıyor') return start ? 'bad' : 'na';
   if (!lt.adiabatic) return 'na';
   if (lim == null) return 'unchecked';
-  if (lt.bound != null && lt.bound <= lim * (1 + 1e-9)) return 'ok';
-  return lt.i2t == null ? 'unchecked' : lt.i2t <= lim * (1 + 1e-9) ? 'ok' : 'bad';
+  const le = (e, w) => e <= w * (1 + 1e-9);
+  if (lt.bound != null && le(lt.bound, limOk)) return 'ok';
+  if (lt.i2t == null || lt.guess) return 'unchecked';
+  if (!le(lt.i2t, lim)) return ph != null && le(lt.i2t, ph) && withstandVerdict(ef, lim, false) !== 'bad' ? 'unchecked' : 'bad';
+  return lt.soft || (lt.no && lt.basis === 'süre') || !le(lt.i2t, limOk) ? 'unchecked' : 'ok';
+}
+/** "Kontrol edilemedi" sonucunun nedeni (rules/panel-level.js WST_WHY); n: paralel kablo sayısı, N: nötr kesiti küçük */
+export function withstandWhy(lt, lim, { limOk = lim, n = 1 } = {}) {
+  if (lim == null) return 'ICW';
+  if (lt?.no) return lt.no;
+  const e = lt?.i2t ?? lt?.bound;
+  if (lt?.guess || (lt?.soft && !(e > lim))) return 'CURVE';
+  if (lt?.i2t != null && lt.i2t > lim * (1 + 1e-9)) return 'PE';
+  return e != null && e <= lim * (1 + 1e-9) && e > limOk ? (n > 1 ? 'PAR' : 'N') : 'I2T';
+}
+/** Pano / devre kesme kapasitesi (A): pano Icn alanı ile satırın katalog kaydının küçüğü; bilinmiyorsa ya da birimi yanlışsa null (icnStatus ile aynı kural) */
+export function icnOf(pn, row) {
+  const f = pos(pn?.Icn), r = pos(row?.icnRec), k = f != null && r != null ? Math.min(f, r) : f ?? r;
+  return k != null && k <= 200 ? k * 1000 : null;
+}
+/** Dayanım sınırları (A²s): lim: faz ve PE'nin küçüğü, ph: faz, ok: tek kabloda en küçük iletken. Paralel kablolardan birindeki arızada akımın tamamı o kablodan geçebilir (IEC 60364-4-43 434.4) */
+export function withstandLimits({ k, kpe = k, S, Spe = S, SN = S, n = 1 }) {
+  const ph = (k * S * n) ** 2, lim = Math.min(ph, (kpe * Spe * n) ** 2);
+  return { ph, lim, limOk: Math.min(lim, (k * Math.min(SN, S) * n) ** 2) / n ** 2 };
+}
+/**
+ * Hat sonundaki toprak arızası ani açmanın altında kalıyorsa (TT'de hep) ya da nötr PE'den küçükse kısa devre "yeterli" sonucu faz–nötr kısa devresiyle de aranır. Kaynak döngüsü Ik'den üst
+ * sınırıyla alınır: faz ve nötr eşit (2), iletken sıcak (1,25). true: hat sonunda da kanıtlı.
+ */
+export function farShortProven(model, row, Ik, { U0, S, SN = S, n = 1, mat, L, loopC, x, bw = null, Un, Icn, lim, limOk }) {
+  const I = (CMIN * U0) / ((2.5 * U0) / Ik + loopImpedance({ L, S, Spe: Math.min(SN, S), n, mat, loopC, x, bw }).Zc);
+  return withstandVerdict(letThrough(model, row, I, { Un, Icn }), lim, false, { limOk }) === 'ok';
 }
 /** Bara kanalının dayanımı Icw²·tcw (A²s); tipte geçerli Icw yoksa null */
 export function buswayWithstand(bw) {
@@ -95,11 +133,11 @@ export function conventionalI2(model) {
   if (model.model === 'TM-60947' || model.model === 'ETU-LSIG') return { I2: model.pickHi, text: 'I2 = 1,30·Ir', basis: t('IEC 60947-2 Tablo 6') };
   return { I2: model.pickHi, text: t('I2 = en geç eğrinin alma akımı (kabul)'), basis: t('nokta tablosu') };
 }
-/** PANO satırının I2 ≤ 1,45·Iz′ koşulu (IEC 60364-4-43 433.1; BOYUTLANDIR ölçüt 1 ile aynı): MCB / MCCB'de In ≤ Iz′ bunu zaten sağlar. I2 null: aM sigorta, aşırı yük koruması yok. @returns {{I2, lim, ok: boolean}|null} */
+/** PANO satırının I2 ≤ 1,45·Iz′ koşulu (IEC 60364-4-43 433.1; BOYUTLANDIR ölçüt 1 ile aynı): MCB / MCCB'de In ≤ Iz′ bunu zaten sağlar. I2 null: aM sigorta aşırı yükte korumaz; motorda bunu termik röle yapar, o burada bilinmez (ok: null), başka yükte uygunsuzluktur. @returns {{I2, lim, ok: boolean|null}|null} */
 export function rowI2(row, cat = null) {
   if (!row.InUsed || !(row.IzC > 0)) return null;
   const q = conventionalI2(modelOf(deviceOf({ ...row, ...cat }))), lim = 1.45 * row.IzC;
-  return q && { I2: q.I2, lim, ok: q.I2 != null && q.I2 <= lim * (1 + 1e-9) };
+  return q && { I2: q.I2, lim, ok: q.I2 == null ? (row.kind === 'motor' ? null : false) : q.I2 <= lim * (1 + 1e-9) };
 }
 
 /** Kablo döngü empedansı (faz + PE): R sıcak kabulüyle, X = 2·x·L/n; büyüklük döner */
@@ -115,32 +153,35 @@ export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.
  * PANO satırının dayanım yargısı (BOYUTLANDIR ölçüt 2 ile aynı noktalar: devre başında en büyük, devre sonunda en küçük Ik).
  * @param {object} a {pn: Ze ve x′ alanları etkin pano, row: cetvel satırı (InUsed, ownDev), cat: {catalogId, tcc}, Ik: en büyük Ik (A) | null, IkLow: yalnız alt sınır | null, src: akımı hesaplanamayan kaynak var (Ik null)}
  * IkTop: motor katkısıyla olabilecek en büyük Ik'nin üst sınırı (A): yalnız "ok" / "na" sonucunu düşürür, uygunsuzluk vermez.
- * @returns {{status: 'ok'|'bad'|'unchecked'|'na', why: string|null, at?: object}} why: 'I2T' | 'MOT' | 'IK' | 'SRC' | 'DEV' | 'ICW' | 'IN' (eksik L / S / x′ zaten kendi kuralında yazılır)
+ * @returns {{status: 'ok'|'bad'|'unchecked'|'na', why: string|null, at?: object}} why: 'I2T' | 'MOT' | 'IK' | 'SRC' | 'DEV' | 'ICW' | 'IN' | 'ICN' | 'II' | 'CURVE' | 'PAR' | 'N' | 'PE' | 'FAR' (eksik L / S / x′ zaten kendi kuralında yazılır)
  */
 export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkTop = null, src = false }) {
   const un = (why, at) => ({ status: 'unchecked', why, ...(at ? { at } : {}) });
   const S = pos(row.S), n = Math.max(1, Math.round(+row.n || 1)), bw = feederBuswayZ(row, { loop: true });
   if (!row.InUsed) return un('IN');
   if ((!bw && S == null) || wrong(row.x ?? pn.x) || wrong(row.Spe)) return un('DATA');
-  const model = modelOf(deviceOf({ ...row, ...cat })), mat = row.mat || 'Cu', ins = row.ins || insulationOf(row.cable), Un = pos(pn.U), Spe = bw ? null : Math.min(pos(row.Spe) ?? S, S);
-  if (!model?.ok) return un('DEV');
-  const { k } = kValues({ mat, ins, S }), lim = bw ? buswayWithstand(row.busway) : (k * Spe * n) ** 2, Ze = pos(pn.Ze), U0 = pos(pn.U1) ?? 230;
-  const pts = [], A = Ik || IkLow, x = given(row.x ?? pn.x) ? +(row.x ?? pn.x) : 0.08;
+  const model = modelOf(deviceOf({ ...row, ...cat })), mat = row.mat || 'Cu', ins = row.ins || insulationOf(row.cable), Un = pos(pn.U), Spe = bw ? null : Math.min(pos(row.Spe) ?? S, S), SN = pos(row.SN) ?? S;
+  if (!model?.ok || (row.curve !== undefined && !MCB_CURVES.includes(row.curve) && /^dim-mcb-/.test(model.dev.id))) return un('DEV');
+  const { k } = kValues({ mat, ins, S }), bwLim = bw ? buswayWithstand(row.busway) : null, { lim, limOk, ph } = bw ? { lim: bwLim, limOk: bwLim, ph: null } : withstandLimits({ k, S, Spe, SN, n });
+  const Icn = icnOf(pn, row), o = { Un, Icn }, Ze = pos(pn.Ze), U0 = pos(pn.U1) ?? 230;
+  const pts = [], A = Ik || IkLow, x = given(row.x ?? pn.x) ? +(row.x ?? pn.x) : 0.08, loopC = Math.max(1.2, hotFactor(ins)), ef = Ze && letThrough(model, row, (CMIN * U0) / Ze, o);
   if (A) pts.push(['start', A]);
-  if (Ze) pts.push(['end', (CMIN * U0) / (Ze + loopImpedance({ L: +row.L || 0, S, Spe, n, mat, loopC: Math.max(1.2, hotFactor(ins)), x, bw }).Zc)]);
+  if (Ze) pts.push(['end', (CMIN * U0) / (Ze + loopImpedance({ L: +row.L || 0, S, Spe, n, mat, loopC, x, bw }).Zc)]);
   if (!pts.length) return un('IK');
   const R = pts.map(([where, I]) => {
-    const lt = letThrough(model, row, I, { Un }), at = { where, Ik: I, lim, t: lt?.t, i2t: lt?.i2t, bound: lt?.bound };
-    let status = withstandVerdict(lt, lim, where === 'start' && !!Ik), why = status === 'unchecked' ? (lim == null ? 'ICW' : 'I2T') : null;
+    const lt = letThrough(model, row, I, o), at = { where, Ik: I, lim, t: lt?.t, i2t: lt?.i2t, bound: lt?.bound }, start = where === 'start';
+    let status = withstandVerdict(lt, lim, start && !!Ik, { limOk, ...(start ? { ph, ef } : {}) }), why = status === 'unchecked' ? withstandWhy(lt, lim, { limOk, n }) : null;
+    if (status === 'ok') { at.lim = limOk; if (lt.bound != null && lt.bound <= limOk * (1 + 1e-9)) at.i2t = null; }
     if (where === 'start' && status !== 'bad' && status !== 'unchecked' && !Ik) { status = 'unchecked'; why = src ? 'SRC' : 'IK'; }
     return { status, why, at };
   });
   if (Ik && IkTop > Ik) {
-    const s = withstandVerdict(letThrough(model, row, IkTop, { Un }), lim, true), s0 = R[0].status;
+    const s = withstandVerdict(letThrough(model, row, IkTop, o), lim, true, { limOk, ph, ef }), s0 = R[0].status;
     if (s !== s0 /* arada kalan akımlarda enerji en büyük olabilir */ && s0 !== 'bad' && s0 !== 'unchecked') R[0] = { status: 'unchecked', why: 'MOT', at: { where: 'start', Ik: IkTop, lim } };
   }
   for (const s of ['bad', 'unchecked']) { const q = R.find((r) => r.status === s); if (q) return q; }
   if (!A) return un('IK');
   if (!bw && !(+row.L > 0)) return un('DATA');
+  if (Ik && R[0].status === 'ok' && (R[1]?.status !== 'ok' || SN < Spe) && !farShortProven(model, row, Ik, { U0, S, SN, n, mat, L: +row.L || 0, loopC, x, bw, ...o, lim, limOk })) return un('FAR');
   return R.find((r) => r.status === 'ok') || R[0];
 }

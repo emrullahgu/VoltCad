@@ -10,7 +10,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { logspace } from './envelope.js';
 import { ggConventional } from './fuse.js';
-import { i2tInRange, i2tBound } from './gg.js';
+import { i2tInRange, provenBound } from './gg.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
@@ -139,7 +139,7 @@ export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null, U
     const tt = model.tmax(I), tc = cableTime(ov, I);
     if (!isFinite(tt)) { out.push({ key: nm, status: 'bad', text: t('{name} = {I} A: koruyucu açmıyor (kablo {tc} dayanır)', { name: nm, I: Math.round(I), tc: tS(tc) }) }); continue; }
     if (tt < 0.1) {
-      const i2t = i2tInRange(model.dev, I, Un), ub = i2t == null ? i2tBound(model, I, Un).bound : null;
+      const i2t = i2tInRange(model.dev, I, Un), ub = i2t == null ? provenBound(model, I, { Un }).bound ?? null : null;
       if (ub != null && ub <= ov.k2S2) out.push({ key: nm, status: 'ok', text: `${nm} = ${Math.round(I)} A: I²t ≤ ${Math.round(ub)} ≤ k²S² = ${Math.round(ov.k2S2)} A²s` });
       else if (i2t == null) out.push({ key: nm, status: 'unchecked', text: t('{name} = {I} A: açma < 0,1 s — I²t ≤ k²S² = {k2S2} A²s üretici I²t verisiyle doğrulanmalı', { name: nm, I: Math.round(I), k2S2: Math.round(ov.k2S2) }) });
       else out.push({ key: nm, status: i2t <= ov.k2S2 ? 'ok' : 'bad', text: `${nm} = ${Math.round(I)} A: I²t = ${Math.round(i2t)} ${i2t <= ov.k2S2 ? '≤' : '>'} k²S² = ${Math.round(ov.k2S2)} A²s` });

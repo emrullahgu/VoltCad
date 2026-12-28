@@ -21,6 +21,15 @@
   "Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın": "Zwiększ przekrój lub zmniejsz prąd znamionowy; przy wkładce aM zapewnij osobne zabezpieczenie przeciążeniowe",
   "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)": "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ niespełnione)",
   "Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin": "Zwiększ przekrój lub wybierz szybsze / ograniczające prąd urządzenie zabezpieczające",
-  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin": "Wprowadź charakterystykę I²t urządzenia zabezpieczającego w rekordzie TCC / katalogu (dla wyłącznika nadprądowego wystarczy też klasa ograniczenia energii) i sprawdź w BOYUTLANDIR; jeśli Ik3 jest nieznany, wprowadź dane źródła",
-  ", kablonun kısa devre dayanımı": ", wytrzymałość zwarciowa kabla"
+  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin; Icn ya da Ii boşsa girin": "Wprowadź charakterystykę I²t urządzenia zabezpieczającego w rekordzie TCC / katalogu (dla wyłącznika nadprądowego wystarczy też klasa ograniczenia energii) i sprawdź w BOYUTLANDIR; jeśli Ik3 jest nieznany, wprowadź dane źródła; wprowadź Icn lub Ii, jeśli są puste",
+  ", kablonun kısa devre dayanımı": ", wytrzymałość zwarciowa kabla",
+  "koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük": "zdolność wyłączania urządzenia zabezpieczającego jest nieznana lub mniejsza niż Ik",
+  "kompakt şalterin ani açma ayarı (Ii) girilmedi": "nie wprowadzono nastawy bezzwłocznej (Ii) wyłącznika kompaktowego",
+  "koruma cihazının bu akımdaki açma süresi bilinmiyor": "czas wyłączenia urządzenia zabezpieczającego przy tym prądzie jest nieznany",
+  "paralel kablolardan yalnız birindeki arızada kanıtlanamıyor": "nie można wykazać przy zwarciu tylko w jednym z kabli równoległych",
+  "küçük kesitli nötr iletkeni için kanıtlanamıyor": "nie można wykazać dla przewodu neutralnego o zmniejszonym przekroju",
+  "PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor": "przekrój PE niewystarczający dla Ik3, nie można wykazać dla prądu zwarcia doziemnego",
+  "hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor": "nie można wykazać wyzwolenia bezzwłocznego przy zwarciu faza–neutralny na końcu linii",
+  "aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi": "nie można było sprawdzić drugiego urządzenia zapewniającego ochronę przeciążeniową (przekaźnik termiczny)",
+  "aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin": "W obwodzie z bezpiecznikiem aM zapewnij i sprawdź oddzielnie ochronę przeciążeniową (dla silników przekaźnik termiczny)"
 }

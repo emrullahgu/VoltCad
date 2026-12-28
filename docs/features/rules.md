@@ -214,7 +214,8 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.MED` | unchecked | tıbbi mekân devresi: 710 kuralları programda yok | IEC 60364-7-710 |
 | `PNL.WST` | error | kablonun kısa devre dayanımı yetersiz: I²t > k²S² (bara kanalında Icw²·tcw) | IEC 60364-4-43 434.5.2 |
 | `PNL.WSTUNK` | warning | kısa devre dayanımı kontrol edilemeyen devreler; pano başına tek bulgu, nedenleriyle | IEC 60364-4-43 434.5.2 |
-| `PNL.I2` | error | I2 > 1,45·Iz′ (gG sigorta) ya da aM sigorta: aşırı yük koruması yok | IEC 60364-4-43 433.1 |
+| `PNL.I2` | error | I2 > 1,45·Iz′ (gG sigorta) ya da motor dışı devrede aM sigorta: aşırı yük koruması yok | IEC 60364-4-43 433.1 |
+| `PNL.I2AM` | unchecked | motor devresinde aM sigorta: aşırı yük korumasını veren termik röle programda tanımlı değil | IEC 60364-4-43 433.1 |
 | `PNL.LEN` | warning | hat boyu girilmedi: %e ve Zs kontrol edilemedi | IEC 60364-5-52 525 |
 | `PNL.NOMAIN` | error | talep akımı için uygun ana şalter anma akımı yok | IEC 60364-4-43 433.1 |
 | `PNL.FEEDUNK` | unchecked | kök panonun besleme kablosunda Iz′ bilinmiyor | IEC 60364-5-52 523 |

@@ -21,6 +21,15 @@
   "Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın": "زِد المقطع أو قلّل التيار المقنن؛ ومع مصهر aM وفّر الحماية من الحمل الزائد على حدة",
   "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)": "I2 = {I2} A > 1.45·Iz′ = {lim} A (الشرط I2 ≤ 1.45·Iz′ غير مستوفى)",
   "Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin": "زِد المقطع أو اختر جهاز حماية أسرع فصلًا / محدِّدًا للتيار",
-  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin": "أدخل منحنى I²t لجهاز الحماية في سجل TCC / الكتالوج (وللقاطع المصغّر تكفي أيضًا فئة الحد من الطاقة) ثم افحص باستخدام BOYUTLANDIR؛ وإذا كان Ik3 غير معروف فأدخل بيانات المصدر",
-  ", kablonun kısa devre dayanımı": "، تحمّل الكابل لقِصَر الدارة"
+  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin; Icn ya da Ii boşsa girin": "أدخل منحنى I²t لجهاز الحماية في سجل TCC / الكتالوج (وللقاطع المصغّر تكفي أيضًا فئة الحد من الطاقة) ثم افحص باستخدام BOYUTLANDIR؛ وإذا كان Ik3 غير معروف فأدخل بيانات المصدر؛ أدخل Icn أو Ii إذا كانا فارغين",
+  ", kablonun kısa devre dayanımı": "، تحمّل الكابل لقِصَر الدارة",
+  "koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük": "سعة القطع لجهاز الحماية غير معروفة أو أصغر من Ik",
+  "kompakt şalterin ani açma ayarı (Ii) girilmedi": "لم يُدخل ضبط الفصل اللحظي (Ii) للقاطع المقولب",
+  "koruma cihazının bu akımdaki açma süresi bilinmiyor": "زمن فصل جهاز الحماية عند هذا التيار غير معروف",
+  "paralel kablolardan yalnız birindeki arızada kanıtlanamıyor": "لا يمكن إثباته عند حدوث عطل في كابل واحد فقط من الكابلات المتوازية",
+  "küçük kesitli nötr iletkeni için kanıtlanamıyor": "لا يمكن إثباته لموصل المحايد ذي المقطع المخفّض",
+  "PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor": "مقطع PE غير كافٍ لتيار Ik3، ولا يمكن إثباته لتيار العطل الأرضي",
+  "hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor": "لا يمكن إثبات الفصل اللحظي عند قصر طور–محايد في نهاية الخط",
+  "aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi": "تعذّر التحقق من الجهاز الثاني الذي يوفّر الحماية من الحمل الزائد (المرحّل الحراري)",
+  "aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin": "في الدائرة المحمية بمصهر aM وفّر الحماية من الحمل الزائد بشكل منفصل (مرحّل حراري للمحركات) وتحقق منها"
 }

@@ -21,6 +21,15 @@
   "Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın": "Increase the cross-section or reduce the rated current; for an aM fuse provide overload protection separately",
   "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)": "I2 = {I2} A > 1.45·Iz′ = {lim} A (I2 ≤ 1.45·Iz′ not satisfied)",
   "Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin": "Increase the cross-section or select a faster / current-limiting protective device",
-  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin": "Enter the I²t curve of the protective device in the TCC / catalogue record (for a circuit-breaker the energy limiting class is also enough) and check with BOYUTLANDIR; if Ik3 is unknown, enter the source data",
-  ", kablonun kısa devre dayanımı": ", short-circuit withstand of the cable"
+  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin; Icn ya da Ii boşsa girin": "Enter the I²t curve of the protective device in the TCC / catalogue record (for a circuit-breaker the energy limiting class is also enough) and check with BOYUTLANDIR; if Ik3 is unknown, enter the source data; enter Icn or Ii if empty",
+  ", kablonun kısa devre dayanımı": ", short-circuit withstand of the cable",
+  "koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük": "the breaking capacity of the protective device is unknown or lower than Ik",
+  "kompakt şalterin ani açma ayarı (Ii) girilmedi": "the instantaneous setting (Ii) of the moulded-case circuit-breaker was not entered",
+  "koruma cihazının bu akımdaki açma süresi bilinmiyor": "the tripping time of the protective device at this current is unknown",
+  "paralel kablolardan yalnız birindeki arızada kanıtlanamıyor": "cannot be proven for a fault in only one of the parallel cables",
+  "küçük kesitli nötr iletkeni için kanıtlanamıyor": "cannot be proven for the neutral conductor with reduced cross-section",
+  "PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor": "PE cross-section is insufficient for Ik3; cannot be proven for the earth fault current",
+  "hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor": "instantaneous tripping cannot be proven for a line-to-neutral short circuit at the end of the line",
+  "aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi": "the second device providing overload protection (thermal relay) could not be checked",
+  "aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin": "For the circuit with an aM fuse, provide and check the overload protection separately (thermal relay for motors)"
 }

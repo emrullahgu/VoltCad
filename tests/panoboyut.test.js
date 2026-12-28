@@ -35,10 +35,12 @@ const DURUM = [
   ['MCB D: standartta sınıf sınırı yok', tek({ Ik3: 5, Ze: 0.05 }, { curve: 'D', tcc: sinif3('D') }), 'unchecked', 'I2T', 'ok'],
   ['gG sigorta, eğri yok (kapı değerleri alt sınırdır)', tek({}, { tcc: dev('FUSE', 16) }), 'unchecked', 'DEV', 'ok'],
   ['gG sigorta, eğri var', tek({}, { tcc: gG }), 'unchecked', 'I2T', 'ok'],
-  ['kompakt şalter, veri yok, 10 kA', tek({}, TP), 'ok', null, 'ok'],
-  ['kompakt şalter, veri yok, 25 kA', tek({ Ik3: 25, Ze: 0.0092 }, TP), 'unchecked', 'I2T', 'ok'],
+  ['kompakt şalter, Ii girilmiş, 10 kA', tek({}, { ...TP, Ii: 1600 }), 'ok', null, 'ok'],
+  ['kompakt şalter, Ii girilmemiş, 10 kA', tek({}, TP), 'unchecked', 'II', 'ok'],
+  ['kompakt şalter, Ii girilmiş, 25 kA', tek({ Ik3: 25, Ze: 0.0092 }, { ...TP, Ii: 1600 }), 'unchecked', 'I2T', 'ok'],
   ['küçük Ik', tek({ Ik3: 0.6, Ze: 0.385 }, { P: 1, L: 60 }), 'ok', null, 'ok'],
-  ['t ≥ 0,1 s, yeterli', tek({ Ik3: 0.19, Ze: 1.21 }, { curve: 'D', P: 1, L: 5 }), 'ok', null, 'ok'],
+  ['t ≥ 0,1 s, yeterli', tek({ Ik3: 0.19, Ze: 1.21 }, { curve: 'D', P: 1, L: 5, S: 4 }), 'ok', null, 'ok'],
+  ['t ≥ 0,1 s, süre standartta verilmeyen ara değer', tek({ Ik3: 0.19, Ze: 1.21 }, { curve: 'D', P: 1, L: 5 }), 'unchecked', 'CURVE', 'ok'],
   ['t ≥ 0,1 s, yetersiz (PE 2,5 mm²)', tek({ Ik3: 1, Ze: 0.231 }, { In: 63, curve: 'D', phase: '3F', P: 20, S: 16, Spe: 2.5, cable: 'NYY', L: 5 }), 'bad', 'any', 'bad'],
   ['Ik bilinmiyor', tek({ Ik3: undefined, Ze: undefined }, {}), 'unchecked', 'IK', 'unchecked'],
 ];
@@ -86,6 +88,42 @@ test('elle hesap: üst sınır, enerji sınıfı 3, I2', () => {
   // gG 63 A: If = 1,6·63 = 100,8 A; Iz′ = 65 A → 1,45·65 = 94,25 A: In ≤ Iz′ olduğu hâlde I2 koşulu sağlanmaz; 70 A'da 101,5 A sağlanır. MCB 63 A: 91,35 A sağlar
   const q = (tcc, IzC) => rowI2({ InUsed: 63, curve: 'B', IzC, ...(tcc ? { tcc } : {}) });
   const s = q(dev('FUSE', 63), 65); near(s.I2, 100.8, 1e-9); near(s.lim, 94.25, 1e-9); assert.equal(s.ok, false); assert.equal(q(dev('FUSE', 63), 70).ok, true); near(q(null, 65).I2, 91.35, 1e-9); assert.equal(q(null, 65).ok, true);
+});
+
+// Üst sınır yalnız cihaz gerçekten ani açıyorsa ve Ik kesme kapasitesini aşmıyorsa geçerlidir; kalanı "kontrol edilemedi" olur
+const uc = (pn, row) => { const P = tek(pn, { phase: '3F', cable: 'NYY', ...row }), r = computeProject(P.list, null).get('A').rows[0], d = dimensionProject(P, { checkOnly: true, net: null }).rows[0]; return { r, d, P }; };
+const etu = (s) => newTccDevice('ETU-LSIG', { In: 160, settings: { Ir: 1, tr: 10, Ii: null, ...s } });
+test('kanıtlanamayan dayanım "yeterli" olmaz: Icn, Ii, paralel kablo, K / Z, nötr, PE, TT hat sonu, geçersiz eğri', () => {
+  const M = { In: 160, S: 95, P: 60, Ii: 1600 }, k9 = { Ik3: 9, Ze: 0.026 };
+  for (const [ad, pn, row, st, why] of [
+    ['Ik > Icn', { ...k9, Icn: 6 }, { In: 63, S: 35, P: 20 }, 'unchecked', 'ICN'],
+    ['Icn boş', { ...k9, Icn: '' }, { In: 63, S: 35, P: 20 }, 'unchecked', 'ICN'],
+    ['Icn yeterli', { ...k9, Icn: 10 }, { In: 63, S: 35, P: 20 }, 'ok', null],
+    ['kompakt şalter, Icn boş', { Icn: '' }, M, 'unchecked', 'ICN'],
+    ['paralel 2×50', {}, { ...M, S: 50, n: 2 }, 'unchecked', 'PAR'],
+    ['K eğrisi: 0,4·Ik²', { Ik3: 5.5, Ze: 0.042 }, { In: 40, S: 25, P: 15, curve: 'K' }, 'unchecked', 'I2T'],
+    ['K eğrisi, 35 mm²', { Ik3: 5.5, Ze: 0.042 }, { In: 40, S: 35, P: 15, curve: 'K' }, 'ok', null],
+    ['ısıl bölge', { Ik3: 1.8, Ze: 0.13 }, M, 'unchecked', 'CURVE'],
+    ['küçük nötr', {}, { ...M, SN: 16 }, 'unchecked', 'N'],
+    ['TT, sınıf 3, hat sonu', { sys: 'TT', Ze: '', Ra: 10, Ik3: 3, Icn: 6 }, { phase: 'L1', curve: 'C', L: 200, tcc: sinif3('C') }, 'unchecked', 'FAR'],
+    ['nötr PE kesitinden küçük, hat sonu', { Ik3: 2.5, Ze: 0.05 }, { ...M, SN: 35, Spe: 50, L: 80 }, 'unchecked', 'FAR'],
+    ['geçersiz eğri', { Ik3: 0.6, Ze: 0.385 }, { phase: 'L1', curve: 'S', P: 1 }, 'unchecked', 'DEV'],
+  ]) {
+    const { r, d } = uc(pn, row);
+    assert.equal(r.wst.status, st, ad); assert.equal(r.wst.why ?? null, why, ad); assert.equal(d.criteria.c2.status, st, `${ad} BOYUTLANDIR`);
+  }
+});
+test('gecikmeli şalterde yalnız PE yetmiyorsa Ik3 ile hata verilmez; toprak arızası akımı da yetmiyorsa verilir', () => {
+  // 10 kA, 0,335 s: 33,5·10⁶ A²s; faz (115·95)² = 119·10⁶; PE (115·50)² = 33·10⁶. Ze 0,05 Ω: Ik1 = 0,95·230/0,05 = 4,37 kA → en çok 0,44 s: 8,4·10⁶
+  const row = { In: 160, S: 95, Spe: 50, P: 60, tcc: etu({ tr: 30, Isd: 6, tsd: 0.4 }) };
+  for (const [Ze, st] of [[0.05, 'unchecked'], [0.0231, 'bad']]) { const { r, d } = uc({ Ze }, row); assert.equal(r.wst.status, st, `Ze ${Ze}`); assert.equal(d.criteria.c2.status, st, `BOYUTLANDIR Ze ${Ze}`); }
+});
+test('aM sigorta: motorda aşırı yükü termik röle keser (hata değil, kontrol edilemedi); başka yükte hatadır', () => {
+  for (const [kind, st, kod] of [['motor', 'unchecked', 'PNL.I2AM'], ['diger', 'bad', 'PNL.I2']]) {
+    const { r, d, P } = uc({}, { kind, S: 6, P: 4, tcc: newTccDevice('FUSE', { In: 16, fuseClass: 'aM' }) });
+    assert.equal(rowStatus(P.list[0], r), st, kind); assert.equal(d.criteria.c1.status, st, kind);
+    assert.deepEqual(evaluate({ project: P }, { packs: ['panel'] }).findings.map((f) => f.code).filter((c) => /^PNL\.I2/.test(c)), [kod]);
+  }
 });
 
 // ---------------------------------------------------------------- üretilmiş panolar

@@ -202,8 +202,11 @@ export function iiAssumedText(pn, res, nf, t) {
 }
 const WST_WHY = {
   MOT: (t) => t('motorların kısa devre katkısıyla kanıtlanamıyor'), I2T: (t) => t('koruma cihazının geçirdiği enerji (I²t) bilinmiyor'), IK: (t) => t('en büyük kısa devre akımı bilinmiyor'), SRC: (t) => t('verisi eksik kaynak var'),
+  ICN: (t) => t('koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük'), II: (t) => t('kompakt şalterin ani açma ayarı (Ii) girilmedi'), CURVE: (t) => t('koruma cihazının bu akımdaki açma süresi bilinmiyor'),
+  PAR: (t) => t('paralel kablolardan yalnız birindeki arızada kanıtlanamıyor'), N: (t) => t('küçük kesitli nötr iletkeni için kanıtlanamıyor'), PE: (t) => t('PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor'), FAR: (t) => t('hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor'),
   DEV: (t) => t('koruma cihazının açma eğrisi yok'), ICW: (t) => t('bara kanalı tipinde Icw yok'), DATA: (t) => t('kablo verisi eksik'), IN: (t) => t('koruma cihazı seçilmedi'),
 };
+export const wstWhyText = (k, t) => WST_WHY[k](t);
 /** Kablonun kısa devre dayanımı kanıtlanamayan devreler (row.wst), pano başına tek metin; yoksa ''. PANO satırının "uygun"u bu denetimi kapsamaz */
 export function withstandNote(res, t) {
   const rows = (res?.rows || []).filter((r) => r.wst), un = rows.filter((r) => r.wst.status === 'unchecked'), by = new Map();

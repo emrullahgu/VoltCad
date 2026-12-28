@@ -36,12 +36,12 @@
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feederBuswayZ } from '../sc60909.js';
-import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText } from '../rules/panel-level.js';
+import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, wstWhyText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
 import { computeProject, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { normalizeTccDevice, tripIa, iaFor, assumedIi, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowRecordState, mainRecordState, selectivity, levelText, levelTextOut } from '../selectivity.js';
-import { kValues, deviceOf, modelOf, MCB_CURVES, letThrough, loopImpedance, withstandVerdict, buswayWithstand, conventionalI2 } from './withstand.js';
+import { kValues, deviceOf, modelOf, MCB_CURVES, letThrough, loopImpedance, withstandVerdict, withstandWhy, withstandLimits, farShortProven, icnOf, buswayWithstand, conventionalI2 } from './withstand.js';
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
 import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
@@ -271,7 +271,8 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
     ZeIT: pos(pn.Ze) ?? (res.zeDerived ? pos(res.Ze) : null), // PANO ile aynı: girilmemişse IT bölümü içinde üst panodan / kaynaktan türetilen döngü
     altMiss: altUnproven(opts.alts?.get(pn.name), B?.srcOk, sys.sys, B?.srcWhy), // PANO 'SRC' ile aynı kural
     bwLoop: feederBuswayZ(row, { loop: true }), // bara kanalı: kesit değil, tipin R′ / X′ / Icw değerleri
-    ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback, Un: pos(pn.U) }), Ik: IkmaxStart || IkLowStart } : null,
+    ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback, Un: pos(pn.U), Icn: icnOf(pn, row) }), Ik: IkmaxStart || IkLowStart } : null,
+    IefStart: Math.max(scIk('Ik1max') ?? 0, Ik1minBus ?? 0) || null, // devre başındaki toprak arızası akımı: PE'den geçen
   };
 }
 
@@ -324,11 +325,12 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const lfOver = okA && X.ibLf > X.In + 1e-9, lfTrip = lfOver && X.ibLf > 1.05 * X.In; // 1,05·In: en düşük geleneksel açmama akımı (IEC 60947-2; IEC 60898-1'de 1,13·In)
     if (lfOver) hot(c1, lfTrip ? t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi', { I: nf(X.ibLf, 1) }) : t('Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor', { I: nf(X.ibLf, 1), In: nf(1.05 * X.In, 1) }));
     c1.deviceBad = !okA;
-    let okC = true;
+    let okC = true, aM = false;
     if (X.i2?.I2 != null) {
       okC = X.i2.I2 <= 1.45 * IzH * (1 + 1e-9);
       c1.lines.push(`${X.i2.text} = ${nf(X.i2.I2, 1)} A ${okC ? '≤' : '>'} 1,45·${IzN} = ${nf(1.45 * IzH, 1)} A (${X.i2.basis})`);
-    } else if (X.i2?.basis === 'aM') { okC = false; c1.lines.push(X.i2.text); }
+    } else if (X.i2?.basis === 'aM' && X.row.kind !== 'motor') { okC = false; c1.lines.push(X.i2.text); }
+    else if (X.i2?.basis === 'aM') { aM = true; hot(c1, `${X.i2.text} — ${t('aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi')}`); }
     let okD = true;
     if (X.annex) {
       if (X.annex.outOfTable) { c1.lines.push(t('Ek E: I3n/I1 = %{x} tablo dışı — elle değerlendirin', { x: nf(X.annex.x, 1) })); c1.status = 'unchecked'; }
@@ -342,7 +344,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     else if (!okA) c1.status = 'bad';
     else if (iz.kgMissing || iz.kgOut) { c1.status = 'unchecked'; hot(c1, iz.kgMissing ? t('Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — kontrol edilemedi') : t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): Iz yalnız üst sınırdır — kontrol edilemedi')); }
     else if (iz.izMiss?.length) { c1.status = 'unchecked'; hot(c1, t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — kontrol edilemedi', { list: izMissText(iz.izMiss) })); }
-    else if (X.miss.length || lfTrip) c1.status = 'unchecked';
+    else if (X.miss.length || lfTrip || aM) c1.status = 'unchecked';
     if (X.miss.length) hot(c1, missLine(X));
     if (X.harmMiss.length) {
       if (c1.status === 'ok') c1.status = 'unchecked';
@@ -359,26 +361,29 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   }
   // ---- ölçüt 2
   const c2 = { key: 'c2', lines: [], status: 'na', checks: [] };
-  const kS2 = (X.k * S * n) ** 2, kpe2 = (X.kpe * pe * n) ** 2;
-  const bw = X.bwLoop ? X.row.busway : null, icw2 = bw && buswayWithstand(bw), lim2 = bw ? icw2 : Math.min(kS2, kpe2);
+  const kS2 = (X.k * S * n) ** 2, kpe2 = (X.kpe * pe * n) ** 2, W = withstandLimits({ k: X.k, kpe: X.kpe, S, Spe: pe, SN: nn, n });
+  const bw = X.bwLoop ? X.row.busway : null, icw2 = bw && buswayWithstand(bw), lim2 = bw ? icw2 : W.lim, limOk = bw ? icw2 : W.limOk, ltO = { Un: pos(X.pn.U), Icn: icnOf(X.pn, X.row) };
+  const ef = X.IefStart && X.model?.ok ? letThrough(X.model, X.devRow, X.IefStart, ltO) : null, vo = { limOk, ph: bw ? null : W.ph, ef };
   const end = ik1End(X, S, n, pe);
   const pts = [];
   if (X.IkmaxStart) pts.push([t('Ik maks (devre başı)'), X.IkmaxStart, 'start']);
   else if (X.IkLowStart) pts.push([t('Ik alt sınırı U0/Ze (devre başı)'), X.IkLowStart, 'start']);
-  if (X.IkCalm && withstandVerdict(letThrough(X.model, X.devRow, X.IkCalm, { Un: pos(X.pn.U) }), lim2, true) === 'bad') pts.push([t('Ik maks, motorsuz (devre başı)'), X.IkCalm, 'calm']);
+  if (X.IkCalm && withstandVerdict(letThrough(X.model, X.devRow, X.IkCalm, ltO), lim2, true, vo) === 'bad') pts.push([t('Ik maks, motorsuz (devre başı)'), X.IkCalm, 'calm']);
   if (end?.Ik) pts.push([t('Ik1 min (devre sonu)'), end.Ik, 'end']);
   if (!pts.length) { c2.status = 'unchecked'; hot(c2, t('Kısa devre akımı yok (kısa devre hesabı ya da pano Ze / Ik3 girilmeli)')); }
   for (const [lbl, Ik, where] of pts) {
-    const lt = where === 'start' && X.ltStart ? X.ltStart : { ...letThrough(X.model, X.devRow, Ik, { fallback: X.st.i2tFallback, Un: pos(X.pn.U) }), Ik };
-    let s = withstandVerdict(lt?.basis === undefined ? null : lt, lim2, where === 'calm' || (where === 'start' && !!X.IkmaxStart)); // PANO ile ortak yargı (withstand.js); aşağısı yalnız yazı
+    const lt = where === 'start' && X.ltStart ? X.ltStart : { ...letThrough(X.model, X.devRow, Ik, { fallback: X.st.i2tFallback, ...ltO }), Ik };
+    let s = withstandVerdict(lt?.basis === undefined ? null : lt, lim2, where === 'calm' || (where === 'start' && !!X.IkmaxStart), where === 'end' ? { limOk } : vo), why = s === 'unchecked' && lt?.basis !== undefined ? withstandWhy(lt, lim2, { limOk, n }) : null; // PANO ile ortak yargı (withstand.js); aşağısı yalnız yazı
     if (!lt || lt.basis === undefined) { hot(c2, t('{lbl}: koruyucu modeli yok', { lbl })); }
     else if (lt.basis === 'açmıyor') { hot(c2, t('{lbl} = {v1} kA: koruyucu açmıyor{v2}', { lbl, v1: nf(Ik / 1000, 3), v2: where === 'end' ? t(' (ölçüt 3)') : '' })); }
     else if (!lt.adiabatic) { c2.lines.push(t('{lbl} = {v1} kA: t = {v2} > 5 s — adyabatik bağıntı geçerli değil (aşırı yük koşulu, ölçüt 1)', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t) })); }
     else if (bw && icw2 == null) { hot(c2, t('Tipte Icw yok — ısıl kısa devre dayanımı kontrol edilemedi')); }
     // ani açmada akım sınırlamasız üst sınır (gg.js i2tBound) dayanımın altında: dayanım kanıtlıdır
-    else if (s === 'ok' && lt.bound <= lim2 * (1 + 1e-9)) {
+    else if (why && why !== 'I2T' && why !== 'ICW') { hot(c2, `${lbl} = ${nf(Ik / 1000, 3)} kA: ${wstWhyText(why, t)} — ${t('kontrol edilemedi')}`); }
+    else if (s === 'ok' && lt.bound <= limOk * (1 + 1e-9)) {
       const cls = lt.boundBy === 'sınıf3', tb = nf(lt.tb, 1);
-      c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t < ${tb} s: I²t ≤ ${cls ? `${nf(lt.bound, 0)} A²s (${t('EN 60898-1 enerji sınıfı 3')})` : `2·Ik²·${tb} = ${nf(lt.bound, 0)} A²s`} ≤ ${bw ? 'Icw²·tcw' : kpe2 < kS2 ? 'kPE²·(n·SPE)²' : 'k²·(n·S)²'} = ${nf(lim2, 0)} A²s`);
+      if (lt.boundBy === 'zarf') c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA: I²t ≤ ${nf(lt.bound, 0)} A²s (2,55·In, IEC 60898-1 8.6.1) ≤ ${nf(limOk, 0)} A²s`); else
+      c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t < ${tb} s: I²t ≤ ${cls ? `${nf(lt.bound, 0)} A²s (${t('EN 60898-1 enerji sınıfı 3')})` : `2·Ik²·${tb} = ${nf(lt.bound, 0)} A²s`} ≤ ${bw ? 'Icw²·tcw' : kpe2 < kS2 ? 'kPE²·SPE²' : 'k²·S²'} = ${nf(limOk, 0)} A²s`);
     }
     else if (bw && lt.i2t == null) { hot(c2, t('{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t), icw: nf(icw2, 0) })); }
     else if (bw) { c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${nf(lt.i2t, 0)} A²s ${s === 'ok' ? '≤' : '>'} Icw²·tcw = ${nf(icw2, 0)} A²s`); }
@@ -395,6 +400,8 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   }
   if (pts.length) c2.status = worst(c2.checks.map((c) => c.status));
   if (pts.length && !X.IkmaxStart && !X.IkLowStart && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Kısa devre akımı yok (kısa devre hesabı ya da pano Ze / Ik3 girilmeli)')); }
+  if (c2.status === 'ok' && (c2.checks.find((c) => c.where === 'end')?.status !== 'ok' || (!bw && nn < pe)) && X.IkmaxStart && !farShortProven(X.model, X.devRow, X.IkmaxStart, { U0: X.U0, S, SN: nn, n, mat: X.mat, L: X.L, loopC: X.loopC, x: X.x, bw: X.bwLoop, ...ltO, lim: lim2, limOk })) { c2.status = 'unchecked'; hot(c2, wstWhyText('FAR', t)); }
+  if (X.noCurve && /^dim-mcb-/.test(X.dev?.id || '') && c2.status !== 'na') { c2.status = 'unchecked'; hot(c2, wstWhyText('DEV', t)); }
   if (X.noL && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Hat boyu girilmedi: devre sonu kontrol edilemedi')); }
   // ---- ölçüt 3
   const c3 = { key: 'c3', lines: [], status: 'unchecked', Ik1: end?.Ik ?? null, Zs: end?.Zs ?? null, t: null };

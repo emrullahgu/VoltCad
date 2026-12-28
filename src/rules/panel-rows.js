@@ -116,6 +116,12 @@ export const ROW_RULES = [
     text: (x) => (x.row.i2.I2 == null ? t('aM sigorta: aşırı yük koruması yok') : t('I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)', { I2: x.nf(x.row.i2.I2, 1), lim: x.nf(x.row.i2.lim, 1) })),
   },
   {
+    kind: 'i2am', code: 'PNL.I2AM', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1 (I2 ≤ 1,45·Iz)',
+    fix: t('aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin'),
+    when: (x) => x.row.i2?.ok === null,
+    text: (x) => `${t('aM sigorta: aşırı yük koruması yok')} — ${t('aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi')}`,
+  },
+  {
     kind: 'IzEl', code: 'PNL.IZEL', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
     fix: t('Kablonun akım taşıma kapasitesini (Iz′) cetvelde elle girin'),
     when: (x) => !!x.row.needIz,

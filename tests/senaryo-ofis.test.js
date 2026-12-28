@@ -135,7 +135,8 @@ test('bir trafo devre dışı, kuplaj kapalı: karşı baranın akımı besleyen
 });
 
 test('bara kanalı kolon: BOYUTLANDIR kablo kesiti yazmaz, şema ve cetvel eski kablo adını göstermez, kayıp R′20 ile bulunur', () => {
-  let m = hesap(); const D = dimensionProject(P, { sc: kisa, net: N });
+  let m = hesap(); assert.equal(dimensionProject(P, { sc: kisa, net: N }).rows.find((x) => x.child === 'KOLON').criteria.c2.status, 'unchecked', 'Ii girilmemiş: ani açma kanıtlanamaz');
+  ad(P, 'KOLON').feeder.Ii = 8000; m = computeProject(P.list, P.source); const D = dimensionProject(P, { sc: kisa, net: N });
   assert.ok(!D.changes.some((x) => x.child === 'KOLON'), 'bara kanalına kablo kesiti önerilmez'); const r = D.rows.find((x) => x.child === 'KOLON'), v = m.get('ADP-A').rows.find((x) => x.no === '→KOLON');
   assert.deepEqual([r.evalOnly, r.criteria.c1.Iz, r.status], [true, 1600, 'ok']);
   near(r.criteria.c3.Ik1, (0.9 * 230) / (m.get('ADP-A').Ze + 0.048 * Math.hypot(1.2 * 0.08, 0.04)), 1e-6); near(v.loop.Zs, r.criteria.c3.Zs, 0.05);

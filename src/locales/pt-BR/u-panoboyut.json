@@ -21,6 +21,15 @@
   "Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın": "Aumente a seção ou reduza a corrente nominal; com fusível aM, preveja separadamente a proteção contra sobrecarga",
   "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)": "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ não atendido)",
   "Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin": "Aumente a seção ou escolha um dispositivo de proteção mais rápido / limitador de corrente",
-  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin": "Insira a curva I²t do dispositivo de proteção no registro TCC / catálogo (para minidisjuntor, a classe de limitação de energia também basta) e verifique com o BOYUTLANDIR; se Ik3 for desconhecida, insira os dados da fonte",
-  ", kablonun kısa devre dayanımı": ", suportabilidade ao curto-circuito do cabo"
+  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin; Icn ya da Ii boşsa girin": "Insira a curva I²t do dispositivo de proteção no registro TCC / catálogo (para minidisjuntor, a classe de limitação de energia também basta) e verifique com o BOYUTLANDIR; se Ik3 for desconhecida, insira os dados da fonte; informe Icn ou Ii se estiverem vazios",
+  ", kablonun kısa devre dayanımı": ", suportabilidade ao curto-circuito do cabo",
+  "koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük": "a capacidade de interrupção do dispositivo de proteção é desconhecida ou menor que Ik",
+  "kompakt şalterin ani açma ayarı (Ii) girilmedi": "o ajuste instantâneo (Ii) do disjuntor em caixa moldada não foi informado",
+  "koruma cihazının bu akımdaki açma süresi bilinmiyor": "o tempo de disparo do dispositivo de proteção nesta corrente é desconhecido",
+  "paralel kablolardan yalnız birindeki arızada kanıtlanamıyor": "não pode ser comprovado para falta em apenas um dos cabos em paralelo",
+  "küçük kesitli nötr iletkeni için kanıtlanamıyor": "não pode ser comprovado para o condutor neutro de seção reduzida",
+  "PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor": "seção do PE insuficiente para Ik3; não pode ser comprovado para a corrente de falta à terra",
+  "hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor": "o disparo instantâneo não pode ser comprovado para curto-circuito fase–neutro no fim da linha",
+  "aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi": "não foi possível verificar o segundo dispositivo de proteção contra sobrecarga (relé térmico)",
+  "aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin": "No circuito com fusível aM, preveja e verifique separadamente a proteção contra sobrecarga (relé térmico em motores)"
 }

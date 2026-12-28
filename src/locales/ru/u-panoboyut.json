@@ -21,6 +21,15 @@
   "Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın": "Увеличьте сечение или уменьшите номинальный ток; для предохранителя aM предусмотрите отдельную защиту от перегрузки",
   "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)": "I2 = {I2} А > 1,45·Iz′ = {lim} А (условие I2 ≤ 1,45·Iz′ не выполняется)",
   "Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin": "Увеличьте сечение или выберите более быстродействующий / токоограничивающий защитный аппарат",
-  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin": "Введите кривую I²t защитного аппарата в запись TCC / каталога (для автоматического выключателя достаточно и класса токоограничения) и проверьте в BOYUTLANDIR; если Ik3 неизвестен, введите данные источника",
-  ", kablonun kısa devre dayanımı": ", стойкость кабеля к КЗ"
+  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin; Icn ya da Ii boşsa girin": "Введите кривую I²t защитного аппарата в запись TCC / каталога (для автоматического выключателя достаточно и класса токоограничения) и проверьте в BOYUTLANDIR; если Ik3 неизвестен, введите данные источника; введите Icn или Ii, если они пусты",
+  ", kablonun kısa devre dayanımı": ", стойкость кабеля к КЗ",
+  "koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük": "отключающая способность защитного аппарата неизвестна или меньше Ik",
+  "kompakt şalterin ani açma ayarı (Ii) girilmedi": "уставка мгновенного расцепителя (Ii) автомата в литом корпусе не введена",
+  "koruma cihazının bu akımdaki açma süresi bilinmiyor": "время отключения защитного аппарата при этом токе неизвестно",
+  "paralel kablolardan yalnız birindeki arızada kanıtlanamıyor": "не доказывается при повреждении только одного из параллельных кабелей",
+  "küçük kesitli nötr iletkeni için kanıtlanamıyor": "не доказывается для нейтрального проводника уменьшенного сечения",
+  "PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor": "сечение PE недостаточно для Ik3, для тока замыкания на землю не доказывается",
+  "hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor": "мгновенное отключение при КЗ фаза–нейтраль в конце линии не доказывается",
+  "aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi": "второй аппарат, обеспечивающий защиту от перегрузки (тепловое реле), проверить не удалось",
+  "aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin": "В цепи с предохранителем aM отдельно предусмотрите и проверьте защиту от перегрузки (для двигателя — тепловое реле)"
 }

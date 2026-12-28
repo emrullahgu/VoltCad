@@ -28,7 +28,9 @@ function cleanDoc(fields = FULL) {
   return d;
 }
 // temiz projede Ze ve Ik3 de girili olmalı: eksikse otomatik kesme ve kesme kapasitesi denetlenemez
-const run = (o) => runPrecheck({ project: { list: [{ ...examplePanel(), Ze: 0.2, Ik3: 5 }], meta: META }, profile: 'edas', ...o });
+// kısa devre dayanımı için cihazların I²t değeri de (A²s); yoksa EDAŞ profilinde uyarı kalır
+const temizPano = (i2t = 20000) => { const p = { ...examplePanel(), Ze: 0.2, Ik3: 5 }; p.circuits = p.circuits.map((c) => ({ ...c, ...(i2t ? { i2t } : {}) })); return p; };
+const run = (o) => runPrecheck({ project: { list: [temizPano()], meta: META }, profile: 'edas', ...o });
 const codes = (res, sev = null) => res.items.filter((f) => !sev || f.severity === sev).map((f) => f.code);
 const check = (res, code) => res.checks.find((c) => c.code === code);
 
@@ -43,6 +45,9 @@ test('temiz proje: gönderime hazır, maddeler uygun', () => {
   assert.equal(check(res, 'PRE.TB.REV').status, 'skip'); // revizyon kaydı yok
   assert.equal(res.profile.id, 'edas');
   for (const c of res.checks) assert.ok(CATEGORIES.some((k) => k.id === c.cat), c.code);
+  // I²t verisi yoksa ön kontrol "hazır" demez, tek uyarıyla söyler
+  const eksik = run({ doc: cleanDoc(), project: { list: [temizPano(0)], meta: META } });
+  assert.deepEqual(eksik.items.filter((i) => i.severity === 'warning').map((i) => i.data?.rule), ['PNL.WSTUNK']); assert.equal(eksik.status, 'warnings');
 });
 
 test('antet: zorunlu alan boşsa hata, önerilen boşsa uyarı; profil farkı', () => {

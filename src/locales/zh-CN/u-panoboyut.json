@@ -21,6 +21,15 @@
   "Kesiti büyütün ya da anma akımını düşürün; aM sigortada aşırı yük korumasını ayrıca sağlayın": "增大截面积或降低额定电流；aM 熔断器须另设过负荷保护",
   "I2 = {I2} A > 1,45·Iz′ = {lim} A (I2 ≤ 1,45·Iz′ sağlanmıyor)": "I2 = {I2} A > 1.45·Iz′ = {lim} A（不满足 I2 ≤ 1.45·Iz′）",
   "Kesiti büyütün ya da daha hızlı açan / akım sınırlayan koruma cihazı seçin": "增大截面积，或选择动作更快 / 限流型的保护电器",
-  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin": "在 TCC / 产品目录记录中输入保护电器的 I²t 曲线（微型断路器只需能量限制等级亦可），并用 BOYUTLANDIR 检查；若 Ik3 未知，请输入电源数据",
-  ", kablonun kısa devre dayanımı": "，电缆的短路耐受"
+  "Koruma cihazının I²t eğrisini TCC / katalog kaydına girin (otomatik sigortada enerji sınıfı da yeter) ve BOYUTLANDIR ile denetleyin; Ik3 bilinmiyorsa kaynak verisini girin; Icn ya da Ii boşsa girin": "在 TCC / 产品目录记录中输入保护电器的 I²t 曲线（微型断路器只需能量限制等级亦可），并用 BOYUTLANDIR 检查；若 Ik3 未知，请输入电源数据；如果 Icn 或 Ii 为空，请输入",
+  ", kablonun kısa devre dayanımı": "，电缆的短路耐受",
+  "koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük": "保护装置的分断能力未知或小于 Ik",
+  "kompakt şalterin ani açma ayarı (Ii) girilmedi": "未输入塑壳断路器的瞬时脱扣整定值 (Ii)",
+  "koruma cihazının bu akımdaki açma süresi bilinmiyor": "保护装置在该电流下的脱扣时间未知",
+  "paralel kablolardan yalnız birindeki arızada kanıtlanamıyor": "仅一根并联电缆发生故障时无法证明",
+  "küçük kesitli nötr iletkeni için kanıtlanamıyor": "对截面较小的中性导体无法证明",
+  "PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor": "PE 截面对 Ik3 不足，对接地故障电流无法证明",
+  "hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor": "线路末端相–中性线短路时无法证明瞬时脱扣",
+  "aşırı yük korumasını veren ikinci cihaz (termik röle) kontrol edilemedi": "无法检查提供过载保护的第二个装置（热继电器）",
+  "aM sigortalı devrede aşırı yük korumasını (motorda termik röle) ayrıca sağlayın ve denetleyin": "对使用 aM 熔断器的回路，请另行设置并检查过载保护（电动机用热继电器）"
 }
