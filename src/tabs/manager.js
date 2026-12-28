@@ -345,6 +345,7 @@ export function createTabs(o) {
   /** Kayıt bitti (src/savedrawing.js, dwginplace.js). native: .vcad yazıldı; edited: kayıt sürerken çizim değişti, kurtarma kaydı durur. Projesi değişmiş .vcad yalnız DXF olarak indirildiyse çizim kaydedilmemiş kalır */
   function saved({ native = false, edited = false } = {}) {
     active.fresh = false;
+    EXT.fileSaved?.(active.doc);
     if (active.projDirty && !native && keysOf(active).length) tellLocal(active, 8000); // önce kayıt sonucu okunur
     if (edited) { active.rev++; keepProject(); changed('saved'); return; }
     if (active.projDirty && !native && !keysOf(active).length) { active.doc.dirty = true; core.titleChanged?.(); say('project'); } else { active.projDirty = false; delRec(active); }

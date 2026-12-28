@@ -84,9 +84,9 @@ export class CommandEngine {
         if (Date.now() - tick > 50) { await new Promise((r) => setTimeout(r, 0)); tick = Date.now(); if (this.aborted) continue; }
         const tk = this.q.shift();
         if (tk == null || tk === '') continue;
-        if (typeof tk === 'object' && tk.lisp) { await this.oneStep(() => this.withFeed(() => this.host.evalLisp(tk.lisp))); this.q = myQ; continue; } // ifadenin bütün değişiklikleri tek geri alma adımı
+        if (typeof tk === 'object' && tk.lisp) { await this.oneStep(() => this.withFeed(() => this.host.evalLisp(tk.lisp))); this.q = myQ; if (this.script?.q === myQ) this.markScript(); continue; } // ifadenin bütün değişiklikleri tek geri alma adımı
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: show(tk) }));
-        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.oneStep(() => this.exec(tk)); this.host.onCommand?.('end', tk); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
+        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.oneStep(() => this.exec(tk)); this.host.onCommand?.('end', tk); if (this.script?.q === myQ) this.markScript(); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
     } finally {
       this.q = saved; this.inCmd = cmd;
@@ -149,8 +149,8 @@ export class CommandEngine {
   /** .scr betiğini çalıştırır; Esc ya da hata betiği askıya alır, RESUME kaldığı yerden sürdürür */
   async runScript(tokens, name = '') { const S = { tokens: keepLines(tokens, [...tokens]), q: keepLines(tokens, [...tokens]), name }; this.lastScript = S; return this.playScript(S); }
   async playScript(S) {
-    const up = this.script; this.script = S; this.suspended = null;
-    try { await this.oneStep(() => this.run(S.q, true)); } catch (err) { if (S.q.length) this.suspended = S; throw err; } finally { this.script = up || null; } // betik tek geri alma adımıdır (AutoCAD)
+    const up = this.script; this.script = S; this.suspended = null; this.markScript();
+    try { await this.oneStep(() => this.run(S.q, true)); } catch (err) { if (!err?.lispCancel) this.markScript(); if (S.q.length) this.suspended = S; throw err; } finally { this.script = up || null; } // betik tek geri alma adımıdır (AutoCAD)
   }
   /** RSCRIPT: çalışan betiği baştan başlatır (sürekli gösteri: DELAY + RSCRIPT); betik yoksa sonuncuyu yeniden oynatır */
   async restartScript() {
@@ -161,8 +161,12 @@ export class CommandEngine {
   async resumeScript() {
     if (this.script) return; // betik zaten sürüyor
     if (!this.suspended) throw new LispError(t('Sürdürülecek betik yok'));
+    const { doc, stack, name } = this.suspended.at; // kalan komutlar (ERASE ALL…) başka çizimde ya da yeniden yüklenen dosyada çalışmaz
+    if (doc.deref() !== this.doc || stack.deref() !== this.doc?.undoStack) throw new LispError(t('Betik başka bir çizimde askıya alındı ({name}). Sürdürmek için o çizime geçin; çizim kapatıldıysa ya da yeniden açıldıysa betiği baştan çalıştırın.', { name }));
     await this.playScript(this.suspended);
   }
+  /** Betiğin o an çalıştığı çizim; her komuttan sonra yenilenir (betik OPEN / NEW ile çizim değiştirebilir). Zayıf başvuru: kapatılan çizim bellekte kalmaz */
+  markScript() { const D = this.doc; this.script.at = { doc: new WeakRef(D), stack: new WeakRef(D.undoStack), name: this.host.app?.fileName || D.name || t('adsız') }; }
   /** Esc ile kesilebilen bekleme (ms, en çok 32767 — AutoCAD) */
   async delay(ms) {
     const end = Date.now() + Math.min(32767, Math.max(0, Number(ms) || 0));

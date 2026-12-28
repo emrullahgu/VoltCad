@@ -1,0 +1,4 @@
+{
+  "Betik başka bir çizimde askıya alındı ({name}). Sürdürmek için o çizime geçin; çizim kapatıldıysa ya da yeniden açıldıysa betiği baştan çalıştırın.": "The script was suspended in another drawing ({name}). Switch to that drawing to continue; if it was closed or reopened, run the script again from the start.",
+  "geçerli katman, renk ve yazı yüksekliği": "current layer, colour and text height"
+}

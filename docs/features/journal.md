@@ -38,7 +38,7 @@
   - "Tümünü göster" sürümün tamamını soluk çizer.
 - **Geri yükle**: sürüme döner (aşağıya bakın).
 - **.vcad**: sürümü ayrı bir proje dosyası olarak kaydeder. Bu dosya ayrı görünümde açılabilir ve tam bağlamı içerir.
-  Dosya sürümün adını ve onayını taşır; açılınca iletide ve Geçmiş paletinin başında yazılır. Yeniden kaydedilen dosya "onaylı sürümden türetildi" diye gösterilir, onaylı sürümün kendisi sayılmaz.
+  Dosya sürümün adını ve onayını taşır; açılınca iletide ve Geçmiş paletinin başında yazılır. Yeniden kaydedilen dosya "onaylı sürümden türetildi" diye gösterilir, onaylı sürümün kendisi sayılmaz; palet bunu kayıttan hemen sonra, dosya kapatılmadan da gösterir. Kaydedilmemiş değişiklik varsa ayrıca yazılır.
 - **Sürümü onayla**: onaylayanın adı sorulur. Onaylı sürüm silinemez ve adı, açıklaması değiştirilemez (`-SURUM` ile de). `REVIZYON` penceresinde "Onay" alanı doluysa kaydedilen sürüm onaylıdır.
 - **Onayı kaldır**: korumayı açan tek yol budur; ayrıca onay sorulur ve günlüğe yazılır.
 - **Ad**: ad ve açıklamayı değiştirir.
@@ -64,8 +64,9 @@
   - Eksik ya da farklı bloklar geri yazılır. LTSCALE, INSUNITS ve PSLTSCALE geri döner; çizim sırası düzeltilir.
   - Hepsi **tek geri alma adımı** ("Sürüme dön: ad") olarak uygulanır. `U` veya Ctrl+Z ile geri dönülür.
   - Geri yükleme günlüğe de yazılır. Onshape "microversion" fikrinin yerel, tek kullanıcılı karşılığıdır.
-- **Çizimle birlikte her şey döner:** pano projesi (cetveller, devreler, hesap ayarları, hakediş ölçümleri), paftalar, ağ modeli ve işletme modları, revizyon kayıtları, gruplar, kısıtlamalar, çizgi tipi, yazı ve ölçü stilleri, çizim değişkenleri, aydınlatma sonuçları ve çizimle saklanan öteki veriler. Hepsi aynı geri alma adımındadır.
+- **Çizimle birlikte her şey döner:** pano projesi (cetveller, devreler, hesap ayarları, hakediş ölçümleri), paftalar, ağ modeli ve işletme modları, revizyon kayıtları, gruplar, kısıtlamalar, çizgi tipi, yazı ve ölçü stilleri, çizim değişkenleri, geçerli katman, renk ve yazı yüksekliği, UCS, aydınlatma sonuçları ve çizimle saklanan öteki veriler. Hepsi aynı geri alma adımındadır.
   - Onay penceresi, sürümden farklı olup değişecek bölümleri adıyla sayar: bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır. Hayır derseniz hiçbir şey değişmez. `-SURUM` sormaz, değişen bölümleri iletide yazar.
+  - Geçerli katman, renk ve yazı yüksekliğini saklamayan eski bir sürümde (önceki programda `REVIZYON` ile kaydedilen) bu ayarlar olduğu gibi kalır.
   - Değişmemiş pafta kendi geri alma geçmişiyle kalır. Sonradan eklenmiş, kullanılmayan blok, yazı stili ve çizgi tipi tanımları silinmez.
   - **Geri yüklenmeyen:** bulut proje bağı ve kaynak DWG / DXF dosyasından aynen taşınan veriler yerinde kalır; sürümle farklıysa ya da bir bölüm yüklenemezse onay penceresinde ve sonuç iletisinde adıyla yazılır. Tam dönüş için sürümü `.vcad` olarak dışa aktarıp açın.
 - Geri yükleme yalnız Model sekmesinde yapılır.
