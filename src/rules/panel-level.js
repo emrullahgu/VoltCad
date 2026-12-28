@@ -103,6 +103,13 @@ export const ik3UpperText = (res, t) => (res?.ik3Upper ? t(' (besleme hattının
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
 export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
 const missList = (res, t) => res.srcMiss.map((s) => (s.cpl ? netLoadWhy(s.why, t) : altMissText(s, t))).join('; ');
+/** Bilinen Ik3 yalnız alt sınırsa o değer (kA), değilse null: raporun ve pencerelerin ortak ölçütü */
+export const ik3Low = (res) => (res?.srcMiss?.length && res.IkMin > 0 ? res.IkMin / 1000 : null);
+/** "Kullanılan Ik3" hücresi (PDF 2.1, Kaynak / trafo penceresi): alt sınır her kaynaktan önce söylenir; bilinmiyorsa '' */
+export function ik3UsedText(res, nf, t) {
+  const low = ik3Low(res), mode = res.ik3Mode && !(low != null && Math.abs(low - res.IkNet) > 0.001) ? ` (${t === tOut ? toOut(res.ik3Mode) : res.ik3Mode})` : '';
+  return low != null ? t('en az {ik} kA', { ik: nf(low, 2) }) + mode : res.IkUnk ? t('kontrol edilemedi') : res.IkNet ? t('ağ {ik} kA', { ik: nf(res.IkNet, 2) }) + mode : '';
+}
 /** Bilinen Ik3 yalnız alt sınır: değeri ve nedeni (computeProject res.srcMiss, res.IkMin) */
 export const ikMinText = (res, t) => t('Ik3 yalnız alt sınır (en az {ik} kA); {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.IkMin / 1000, 2), list: missList(res, t) });
 export const icnWhy = (why, t, res = null) => (why === 'Ik3' && res?.IkMin > 0 && res.srcMiss?.some((s) => s.cpl) ? t('Kesme kapasitesi kontrol edilemedi: {list}', { list: ikMinText(res, t) }) : why === 'Ik3' && res?.srcMiss?.some((s) => !s.cpl) ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: missList(res, t) }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: missList(res, t) })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })

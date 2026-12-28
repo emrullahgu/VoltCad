@@ -436,7 +436,7 @@ const COLLECTORS = {
       const view = { ...pn, ...res, name: pn.name, pn, res };
       out.push({
         type: 'panel', label: pn.name, pn, res, get: (k) => getPath(view, k), attr: () => null,
-        refs: { uids: validUid(pn.uid) ? [pn.uid] : [], panel: pn.name, circuit: null, ents: [] },
+        refs: { uids: [], ...(validUid(pn.uid) ? { puids: [pn.uid] } : {}), panel: pn.name, circuit: null, ents: [] }, // pano adıyla tanınır: iç kimlik sonradan damgalanabilir (PANOYERLESIM)
       });
     }
     return out;
@@ -504,8 +504,10 @@ export function makeFinding(raw, rule = {}, pack = {}) {
   const uids = [...new Set([...(r.uids || []), ...(raw.uid || []), ...ents.map((x) => x.uid)].filter(validUid))];
   const refs = { uids, panel: r.panel ?? null, circuit: r.circuit != null ? String(r.circuit) : null, ents };
   const message = String(raw.message ?? raw.text ?? rule.title ?? code).slice(0, 2000);
+  const puids = raw.id ? [] : (r.puids || []).filter(validUid);
   const f = {
     id: raw.id || findingId(code, refs, raw.key || ''),
+    ...(puids.length ? { oldId: findingId(code, { ...refs, uids: [...new Set([...uids, ...puids])] }, raw.key || '') } : {}), // rc.7 ve öncesi panonun iç kimliğini de katardı: o sürümde yok sayılan bulgu tanınsın
     code, severity, message, text: message,
     pack: pack.id || raw.pack || null, source: raw.source || rule.source || pack.source || pack.id || null, rule: rule.code || code,
     clause: raw.clause ?? rule.clause ?? '', fix: raw.fix ?? rule.fix ?? null, fixCmd: raw.fixCmd ?? rule.fixCmd ?? null,
@@ -619,7 +621,7 @@ const isIgnored = (ignored, id) => !!ignored && (ignored instanceof Set || ignor
  */
 export function reconcile(next, prev = [], ignored = null, { keepFixed = true, ran = null } = {}) {
   const ids = new Set(next.map((f) => f.id));
-  for (const f of next) f.state = isIgnored(ignored, f.id) ? 'ignored' : 'open';
+  for (const f of next) f.state = isIgnored(ignored, f.id) || (f.oldId && isIgnored(ignored, f.oldId)) ? 'ignored' : 'open';
   if (!keepFixed) return next;
   const out = [...next];
   for (const p of prev) if (p.state === 'open' && !ids.has(p.id) && (!ran || ran.has(`${p.pack}|${p.rule}`))) out.push({ ...p, state: 'fixed' });

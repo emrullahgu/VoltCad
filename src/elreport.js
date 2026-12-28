@@ -9,7 +9,7 @@ import { assumedIi } from './tcc/devices.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
-import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ik3ModeText, ik3UpperText, ownLoopText, loopRules, mainModeNote, srcAssumeText } from './rules/panel-level.js';
+import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ik3ModeText, ik3UpperText, ik3Low, ik3UsedText, ownLoopText, loopRules, mainModeNote, srcAssumeText } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
@@ -119,9 +119,9 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       [tOut('Trafo AG barası'), `I"k3 = ${f(S0.bus.Ik3 / 1000, 2)} kA, κ = ${f(S0.bus.kappa, 3)}, ip = ${f(S0.bus.ip / 1000, 2)} kA`],
     ], 8.5, 34);
     D.table([{ t: tOut('Pano'), w: 14 }, { t: 'Rk mΩ', w: 10, align: 'right' }, { t: 'Xk mΩ', w: 10, align: 'right' }, { t: 'I"k3 kA', w: 10, align: 'right' }, { t: 'κ', w: 8, align: 'right' }, { t: 'ip kA', w: 10, align: 'right' }, { t: 'Icn kA', w: 9, align: 'right' }, { t: tOut('Kullanılan Ik3'), w: 16 }],
-      order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(icnStatus(p, r).icn ?? p.Icn, 1), r.IkNet ? tOut('ağ {ik} kA', { ik: f(r.IkNet, 2) }) + (r.ik3Mode ? ` (${toOut(r.ik3Mode)})` : '') : r.ik3Auto ? 'IEC 60909' : r.srcMiss && r.IkMin > 0 ? tOut('en az {ik} kA', { ik: f(r.IkMin / 1000, 2) }) : +p.Ik3 > 0 ? tOut('elle {ik} kA', { ik: f(p.Ik3, 2) }) : tOut('girilmedi')], colors: { 6: icnColor(p, r) } }; }), { pt: 7.5 });
+      order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(icnStatus(p, r).icn ?? p.Icn, 1), ik3UsedText(r, f, tOut) || (r.ik3Auto ? 'IEC 60909' : +p.Ik3 > 0 ? tOut('elle {ik} kA', { ik: f(p.Ik3, 2) }) : tOut('girilmedi'))], colors: { 6: icnColor(p, r) } }; }), { pt: 7.5 });
     D.para(tOut('Uzak-jeneratör kısa devresi, en büyük akım; kablo dirençleri 20 °C; motor katkısı dikkate alınmamıştır.'), 8, { color: '0.3 0.3 0.35' });
-    if (order.some(({ p }) => { const r = res.get(p.name); return r.srcMiss && r.IkMin > 0; })) D.para(tOut('Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. "En az" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.'), 8, { color: UNK });
+    if (order.some(({ p }) => ik3Low(res.get(p.name)) != null)) D.para(tOut('Tablo yalnız proje trafosunun zinciridir; ağ modelinde başka kaynaklar da var. "En az" yazan panolarda Ik3 yalnız alt sınırdır: kesme kapasitesi ve seçicilik tam kontrol edilemedi. Öbür panolarda hesaplanan işletme modlarının en büyük akımı kullanılmıştır.'), 8, { color: UNK });
     else if (order.some(({ p }) => res.get(p.name).IkNet)) D.para(tOut('Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla ("ağ" değeri, KISADEVRE) denetlenmiştir.'), 8, { color: '0.3 0.3 0.35' });
   }
 
@@ -144,7 +144,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const zeText = r.Ze != null
       ? `${f(r.Ze, 3)} Ω` + (r.zeDerived ? ` (${r.zeFrom === 'IEC 60909' ? tOut('IEC 60909 faz-PE döngüsünden türetildi') : tOut('üst panodan türetildi')})` : '') + (r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : '')
       : r.sys === 'TT' && !r.rows.some((c) => c.loopMiss === 'Ze') ? tOut('girilmedi') : tOut('girilmedi — otomatik kesme kontrol edilemedi');
-    const ikText = r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' + ik3ModeText(r, tOut) : '') : r.IkMin > 0 && r.srcMiss ? `≥ ${f(r.IkMin / 1000, 2)} kA` : tOut('girilmedi');
+    const ikText = ik3Low(r) != null ? `≥ ${f(ik3Low(r), 2)} kA${r.Ik3 > 0 ? ik3ModeText(r, tOut) : ''}` : r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' + ik3ModeText(r, tOut) : '') : tOut('girilmedi');
     const icn = icnStatus(p, r).ok;
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
     D.kv([

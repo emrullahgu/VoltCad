@@ -10,7 +10,7 @@ Kaynak plan: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §5.2 sat
 | Komut | Diğer adlar | İşlev |
 |---|---|---|
 | `PANOYERLESIM` | `PANOYERLEŞİM`, `CABINETLAYOUT`, `PYER` | Pano yerleşimi penceresi (form + önizleme + denetim + lejant + malzeme listesi) |
-| `PANOGORUNUS` | `PANOGÖRÜNÜŞ`, `CABINETVIEW` | Seçili panonun ön görünüşünü çizime yerleştirir (nokta: muhafaza sol alt köşesi) |
+| `PANOGORUNUS` | `PANOGÖRÜNÜŞ`, `CABINETVIEW` | Seçili panonun ön görünüşünü çizime yerleştirir (nokta: muhafaza sol alt köşesi). Pano sonradan değişirse MESAJLAR bildirir, `SEMAGUNCELLE` yeniler |
 
 Ayrıca **Hesap sekmesi → "Pano yerleşimi ve IEC 61439 kontrolleri"** aynı formu gösterir; menü çubuğunda **Elektrik → Pano imalatı** altında "Pano yerleşimi (ray, kanal, IEC 61439)…" vardır. Bulgular **MESAJLAR** paletinde `cabinet` kural paketiyle (kodlar `PANO.*`) görünür; bulgunun düzeltme komutu `PANOYERLESIM`'dir.
 

@@ -219,6 +219,7 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
 <!-- geliştirici -->`src/docx.js` `DocxDoc`, `PdfDoc` ile aynı akış arayüzünü sunar; <!-- /geliştirici -->PDF raporunu üreten kod `Doc` seçeneğiyle aynı içeriği düzenlenebilir Word belgesine yazar.
 
 - Word veren belgeler: elektrik hesap raporu (`RAPOR` penceresi → *Word oluştur*), hak ediş (`HAKEDISWORD`), keşif / maliyet (`MALIYETWORD`), teknik şartname (`SARTNAME` penceresi → *Word*), metraj (`METRAJ` penceresi → *Word*).
+- Koyu alt başlık (ör. "Devre 4 — Motor") PDF'te de Word'de de ardından gelen satırdan ya da tablodan ayrı sayfada kalmaz.
 - Başlıklar gerçek Başlık 1–3 biçimidir, tablo başlığı her sayfada yinelenir, satır sayfa sonunda bölünmez, sayfa numarası alandır. Belge dili yazım denetimini, Arapça sayfa / tablo yönünü belirler.
 - Grafikler vektörel EMF (`src/emf.js`), fotoğraflar PNG / JPEG olarak girer.
 - Sınırlar: aydınlatma, GES verim, revizyon ve rapor yöneticisi formları Word'e yazılmaz (PDF / XLSX). Sayfa düzenini Word belirler; sayfa sayısı PDF'ten farklı olabilir.

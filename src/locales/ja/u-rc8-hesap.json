@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: 手入力の {alan} を保持しました（{elle}、図面では {cizim}）",
+  "ve {n} değer daha": "他 {n} 個の値",
+  "Cetveli çizimden güncelle": "図面から回路一覧表を更新",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "一覧表の次の値は図面から取得したものではなく、図面の値に置き換わります: {list}。",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "保持した値が図面と異なる間、分電盤の総合結果は「確認不可」になります。",
+  "Elle yazılanı koru": "手入力の値を保持",
+  "Çizimdekini al": "図面の値を使用",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "図面の単線結線図、回路一覧表、幹線系統図または分電盤正面図が古くなっています",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: 図面の正面図の分電盤がプロジェクトにありません（削除または名前変更）",
+  "{name}: pano ön görünüşü": "{name}: 分電盤正面図",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: 図面の分電盤正面図は古くなっています。盤名、機器または配置が後から変更されました",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "正面図を削除し、PANOGORUNUSで配置し直してください",
+  "pano ön görünüşü": "分電盤正面図",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "ブロックが手動で変更されています。削除して配置し直してください",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "該当する分電盤について、分電盤リストの「図面から更新」と同じ転送を行います（P = ΣGUC、L = 経路）。手入力の値が変わる場合は先に確認します。元に戻せます",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "図面から取得した配線長に加算されます。L の値は「図面から更新」を押すと更新されます。手入力した L は確認なしには変わりません。",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "DEVREコマンドで割り当てたシンボルの電力（ΣGUC）と回路ルートの長さを分電盤リストに転記します。手入力の P または L が変わる場合は先に確認します",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "図面内の {n} 個のオブジェクトで盤名を更新しました（シンボル、経路、ラベル）。以前に配置した単線結線図、回路一覧表、幹線系統図、正面図は古い名前のままです。SEMAGUNCELLEでその場で更新してください。"
+}

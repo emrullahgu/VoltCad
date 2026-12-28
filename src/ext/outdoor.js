@@ -25,7 +25,7 @@ import { kararImi, alanDenetimi } from '../karar.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, tn, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
-import { pctOut, todayIso } from '../i18nout.js';
+import { autoNameOut, pctOut, todayIso } from '../i18nout.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -517,9 +517,9 @@ export function reportRows(data = projData()) {
   const runs = checkedRecords(data?.runs), obtr = checkedRecords(data?.obtr);
   return {
     runs, list: obtr,
-    areas: runs.map((r) => [r.name, r.ref || '—', fr(r.area, 1), fr(r.Em, 1), fr(r.Emin, 1), fr(r.Uo, 2), r.GR == null ? '—' : fmtGr(r.GR),
+    areas: runs.map((r) => [autoNameOut(r.name), r.ref || '—', fr(r.area, 1), fr(r.Em, 1), fr(r.Emin, 1), fr(r.Uo, 2), r.GR == null ? '—' : fmtGr(r.GR),
       `${fr(r.req?.Em, 0)} / ${fr(r.req?.Uo, 2)} / ${fr(r.req?.GRL, 0)}${r.req?.Ra != null ? ` / Ra ${fr(r.req.Ra, 0)}` : ''}`, verdict(r)]),
-    obtr: obtr.map((o) => [o.name, `${o.zone} ${o.period === 'sonra' ? tOut('(sonra)') : tOut('(önce)')}`, fr(o.Ev, 2), limTxt(o.limits?.Ev, 2), fr(o.I, 0), limTxt(o.limits?.I, 0),
+    obtr: obtr.map((o) => [autoNameOut(o.name), `${o.zone} ${o.period === 'sonra' ? tOut('(sonra)') : tOut('(önce)')}`, fr(o.Ev, 2), limTxt(o.limits?.Ev, 2), fr(o.I, 0), limTxt(o.limits?.I, 0),
       `${fr(o.ULR * 100, 2)} %`, o.limits?.ULR == null ? tOut('sınır yok') : `${fr(o.limits.ULR * 100, 2)} %`, verdict(o)]),
   };
 }

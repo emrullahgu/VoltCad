@@ -25,7 +25,7 @@ import { luminousFlux } from '../photometry.js';
 import { skippedNote } from './runfp.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
 import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
-import { toOut, nameOut, savedOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
+import { toOut, nameOut, autoNameOut, savedOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ imagePx: 640 });
@@ -532,7 +532,7 @@ export function drawPlan(D, plan, box, { palette = 'viridis', legend = true } = 
 
 /** Bir bölümü eski mahalin iletisi; güncel bölümün bilinen uygunsuzluğu da yazılır */
 /** Programın verdiği ad ("Alan 1") belge dilinde; kullanıcının verdiği ada dokunulmaz */
-const roomOut = (n) => (/^Alan \d+$/.test(n) ? toOut(n) : n);
+const roomOut = autoNameOut;
 const oldText = (R) => (R.fail ? tOut('{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: roomOut(R.name), list: oldList(R) })
   : tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: roomOut(R.name), list: oldList(R) }));
 /** Mahalin gösterilen sonucu: bilinen uygunsuzluk, son karar verilmese de ✗ */

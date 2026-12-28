@@ -55,7 +55,23 @@ export class PdfDoc {
   bookmark(title, level = 0, y = this.y) { this.marks.push({ title: String(title ?? ''), level: Math.max(0, level | 0), page: this.pageIndex, y }); }
   /** Tıklanabilir alan (mm, sol-alt köşe + boyut): target {page, y?} (sayfa indeksi, hedef yükseklik mm) ya da {uri} */
   link(x, y, w, h, target = {}) { if (w > 0 && h > 0 && (target.uri || Number.isInteger(target.page))) this.links[this.pageIndex].push({ x, y, w, h, page: target.page, ty: target.y, uri: target.uri || null }); }
-  ensure(h) { if (this.y - h < this.mb + 6) this.newPage(); }
+  ensure(h) {
+    if (this.y - h >= this.mb + 6) return;
+    // sayfanın sonunda yalnız kalan başlık(lar) içeriğiyle birlikte yeni sayfaya taşınır (sayfa başından beri başka içerik yoksa ya da ikisi birden sığmıyorsa taşınmaz)
+    const k = this._keep, from = this.pageIndex;
+    this._keep = null;
+    const move = k?.ops === this.ops && k.end === this.ops.length && k.start > 0 && k.top - this.y + h <= this.H - this.mt - (this.header ? 6 : 0) - this.mb - 6;
+    const y = move ? k.top : this.y;
+    if (move) this.ops.length = k.start;
+    this.newPage();
+    for (const m of this.marks) if (m.page === from && m.y <= y + 1e-6) { m.page = this.pageIndex; m.y = this.y; } // ardındaki başlık / içerik bu sayfaya geçti
+    if (move) for (const f of k.redo) f();
+  }
+  /** Çizilen başlığı izler. pt: yazı boyu; küçük başlık, hemen önündeki büyük başlıkla birlikte taşınır */
+  _heading(start, top, pt, redo) {
+    const k = this._keep, sub = k?.ops === this.ops && k.end === start && k.pt > pt;
+    this._keep = sub ? { ...k, end: this.ops.length, pt, redo: [...k.redo, redo] } : { ops: this.ops, start, end: this.ops.length, top, pt, redo: [redo] };
+  }
   // --- düşük seviye ---
   text(x, y, s, pt = 10, { bold = false, align = 'left', color = null } = {}) {
     const w = textW(s, pt, bold);
@@ -106,20 +122,27 @@ export class PdfDoc {
   heading(s, level = 1) {
     const pt = [0, 15, 12.5, 11][level] || 11;
     const lh = pt / PT * 1.25, lines = wrap(s, pt, this.cw, true), h = lh * lines.length;
+    if (!(this._keep?.pt > pt)) this._keep = null; // önceki bölümün son koyu satırı bu başlıkla taşınmaz
     this.ensure(h + (level === 1 ? 37 : 18)); // başlık altındaki tablodan ayrı sayfada kalmaz; ana başlıkta (1) ardından gelen alt başlığa da (en çok 2 satır + 18) yer aranır
+    const start = this.ops.length, top = this.y;
     this.y -= level === 1 ? 4 : 2.5;
     lines.forEach((ln, i) => this.flow(ln, this.y - lh * (i + 0.8), pt, { bold: true }));
     this.y -= h;
     if (level === 1) { this.line(this.ml, this.y - 0.8, this.W - this.mr, this.y - 0.8, 0.4); this.y -= 2.5; } else this.y -= 1;
+    this._heading(start, top, pt, () => PdfDoc.prototype.heading.call(this, s, level));
   }
+  /** Paragraf. Koyu ve girintisiz paragraf alt başlıktır: sayfa sonunda tek başına kalmaz (ensure) */
   para(s, pt = 9.5, { bold = false, indent = 0, gap = 1.6, color = null } = {}) {
-    const lh = pt / PT * 1.32;
-    for (const ln of wrap(s, pt, this.cw - indent, bold)) {
+    const lh = pt / PT * 1.32, lines = wrap(s, pt, this.cw - indent, bold), sub = bold && !indent && lines.length <= 3;
+    if (sub) { if (!(this._keep?.pt > pt)) this._keep = null; this.ensure(lh * lines.length); }
+    const start = this.ops.length, top = this.y;
+    for (const ln of lines) {
       this.ensure(lh);
       this.flow(ln, this.y - lh * 0.8, pt, { bold, color, indent });
       this.y -= lh;
     }
     this.y -= gap;
+    if (sub) this._heading(start, top, pt, () => PdfDoc.prototype.para.call(this, s, pt, { bold, indent, gap, color }));
   }
   /** Anahtar–değer listesi (iki sütun) */
   kv(pairs, pt = 9.5, keyW = 62) {

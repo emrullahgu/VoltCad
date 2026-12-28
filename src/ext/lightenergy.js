@@ -31,7 +31,7 @@ import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum, tc, tcOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
-import { pctOut, toOut, todayIso } from '../i18nout.js';
+import { autoNameOut, pctOut, toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -625,20 +625,20 @@ registerReportSection((D, ctx) => {
     D.para(tOut('LENI (EN 15193-1:2017 basit yöntem; {surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır.', { surum: tb.surum }), 9);
     D.table([{ t: tOut('Bölge'), w: 16 }, { t: tOut('Yöntem'), w: 9 }, { t: 'A m²', w: 8, align: 'right' }, { t: 'Pn W', w: 8, align: 'right' }, { t: 'tD/tN h', w: 11, align: 'right' }, { t: 'FO', w: 6, align: 'right' },
       { t: 'FD', w: 6, align: 'right' }, { t: 'FC', w: 6, align: 'right' }, { t: 'W_L kWh/a', w: 10, align: 'right' }, { t: 'W_P kWh/a', w: 9, align: 'right' }, { t: 'LENI', w: 8, align: 'right' }],
-    [...r.zones.map((z) => [z.name, z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
+    [...r.zones.map((z) => [autoNameOut(z.name), z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
       [tOut('Toplam'), '', f(r.A, 1), f(r.Pn, 0), '', '', '', '', f(r.WL, 1), f(r.WP, 1), f(r.LENI, 2)]], { pt: 7.5 });
     if (!r.complete) D.para(tOut('LENI hesaplanamadı: en az bir bölgenin girdisi eksik ya da geçersiz (ayrıntı uyarılarda).'), 9, { color: '0.6 0.2 0.1' });
-    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.map((x) => toOut(x)).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
+    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.map((x) => { const z = r.zones.find((q) => q.name && x.startsWith(`${q.name}: `)); return z ? `${autoNameOut(z.name)}: ${toOut(x.slice(z.name.length + 2))}` : toOut(x); }).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (hasRes) {
     const results = freshLpd(S, doc);
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
     D.para(tOut('Aydınlatma güç yoğunluğu: LPD = ΣP/A [W/m²], normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]. Sınır: {profile}.', { profile: prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : tOut('tanımlanmadı') }), 9);
     D.table([{ t: tOut('Alan'), w: 20 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'A m²', w: 10, align: 'right' }, { t: 'Ē lx', w: 9, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'W/(m²·100 lx)', w: 12, align: 'right' }, { t: tOut('Sınır'), w: 11 }],
-      results.map((x) => { const c = lpdVerdict(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok === false ? tOut('AŞIM') : kararMetni(c.ok, { out: true })) : '—']; }), { pt: 7.5 });
+      results.map((x) => { const c = lpdVerdict(x, prof); return [autoNameOut(x.name), `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok === false ? tOut('AŞIM') : kararMetni(c.ok, { out: true })) : '—']; }), { pt: 7.5 });
     runNotes(D, results);
     const eksik = results.map((x) => [x, lpdVerdict(x, prof)]).filter(([, c]) => c?.ok === null);
-    if (eksik.length) D.para(tOut('Kontrol edilemeyen LPD sınırları: {list}', { list: eksik.map(([x, c]) => `${x.name} (${c.missing.join(', ')})`).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
+    if (eksik.length) D.para(tOut('Kontrol edilemeyen LPD sınırları: {list}', { list: eksik.map(([x, c]) => `${autoNameOut(x.name)} (${c.missing.join(', ')})`).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (sum?.rows?.length) {
     D.para(tOut('Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) ({mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).', { mcb: CLAUSE.mcb }), 9);

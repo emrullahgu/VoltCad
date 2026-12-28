@@ -23,7 +23,7 @@ import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
 import { freeName, replacedNote, resultKey, writeResults } from '../written.js';
-import { todayIso, pctUi } from '../i18nout.js';
+import { autoNameOut, todayIso, pctUi } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -629,7 +629,7 @@ registerReportSection((D, ctx) => {
   D.para(tOut('Bağıntı: E = MF · Σ k_i · I_i(C_i, γ_i) · cos ε_i / d_i²  (nokta kaynak; ters kare ve kosinüs kanunları, 3B armatür konumu ve duruşu). Yatay çalışma düzleminde eğimsiz armatürde E = I · cos³γ / h². I(C, γ): armatürün EULUMDAT / IES LM-63 ışık dağılımından C ve γ açılarında çift doğrusal enterpolasyonla, simetri açılımıyla; k: akı ölçeği, lamba seti ve TILT çarpanı; h: armatür ışık merkezi ile çalışma düzlemi arası düşey mesafe. Ez, Esz, Ehs ölçülerinde silindirik / yarı silindirik / yarı küresel bağıntılar kullanılır. Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort (TS EN 12464-1 tanımı). Izgara noktaları hücre merkezleridir.'), 9);
   D.table([{ t: tOut('Alan'), w: 14 }, { t: tOut('Armatür (dosya)'), w: 24 }, { t: tOut('Adet'), w: 6, align: 'right' }, { t: 'Φ lm', w: 8, align: 'right' }, { t: 'h m', w: 7, align: 'right' }, { t: 'MF', w: 6, align: 'right' },
     { t: tOut('Izgara m'), w: 11, align: 'right' }, { t: tOut('Nokta'), w: 7, align: 'right' }, { t: tOut('Emin lx'), w: 9, align: 'right' }, { t: tOut('Eort lx'), w: 9, align: 'right' }, { t: tOut('Emax lx'), w: 9, align: 'right' }, { t: 'U0', w: 6, align: 'right' }],
-  runs.map((r) => [`${r.name}${r.measure && r.measure !== 'Eh' ? ` (${r.measure})` : ''}`, `${r.lum || '—'} (${r.file})`, f(r.nLum, 0), r.phi ? f(r.phi, 0) : (r.types?.length > 1 ? tOut('çeşitli') : tOut('mutlak')), r.hText || f(r.h, 2), f(r.MF, 2), `${f(r.sx, 2)}×${f(r.sy, 2)}`, f(r.n, 0), f(r.Emin, 1), f(r.Eavg, 1), f(r.Emax, 1), f(r.U0, 2)]), { pt: 7.5 });
+  runs.map((r) => [`${autoNameOut(r.name)}${r.measure && r.measure !== 'Eh' ? ` (${r.measure})` : ''}`, `${r.lum || '—'} (${r.file})`, f(r.nLum, 0), r.phi ? f(r.phi, 0) : (r.types?.length > 1 ? tOut('çeşitli') : tOut('mutlak')), r.hText || f(r.h, 2), f(r.MF, 2), `${f(r.sx, 2)}×${f(r.sy, 2)}`, f(r.n, 0), f(r.Emin, 1), f(r.Eavg, 1), f(r.Emax, 1), f(r.U0, 2)]), { pt: 7.5 });
   runNotes(D, runs);
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

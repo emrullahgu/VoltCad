@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: {alan} inserito a mano mantenuto ({elle}; nel disegno {cizim})",
+  "ve {n} değer daha": "e altri {n} valori",
+  "Cetveli çizimden güncelle": "Aggiorna la tabella dal disegno",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "Questi valori della tabella non provengono dal disegno e saranno sostituiti con quelli del disegno: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "Finché un valore mantenuto differisce dal disegno, il risultato generale del quadro è \"non verificabile\".",
+  "Elle yazılanı koru": "Mantieni i valori inseriti",
+  "Çizimdekini al": "Usa quelli del disegno",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "Lo schema unifilare, la tabella, lo schema delle montanti o la vista frontale del quadro nel disegno non è aggiornato",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: il quadro della vista frontale nel disegno non è nel progetto (eliminato o rinominato)",
+  "{name}: pano ön görünüşü": "{name}: vista frontale del quadro",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: la vista frontale del quadro nel disegno non è aggiornata; il nome, gli apparecchi o la disposizione sono cambiati in seguito",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "Eliminare la vista e inserirla di nuovo con PANOGORUNUS",
+  "pano ön görünüşü": "vista frontale del quadro",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "blocco modificato a mano; eliminarlo e posizionarlo di nuovo",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "Stesso trasferimento di \"Aggiorna dal disegno\" della tabella del quadro per i quadri interessati (P = ΣGUC, L = percorso); chiede prima di cambiare un valore inserito a mano; annullabile",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "Si aggiunge alle lunghezze di linea prese dal disegno; i valori L si rinnovano premendo \"Aggiorna dal disegno\". Una L inserita a mano non cambia senza chiedere.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "Trasferisce nella tabella le potenze (ΣGUC) dai simboli assegnati con il comando DEVRE e le lunghezze dai percorsi dei circuiti; chiede prima di cambiare una P o una L inserita a mano",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "Nome del quadro aggiornato su {n} oggetti del disegno (simboli, percorsi, etichette). Gli schemi unifilari, le tabelle, gli schemi delle montanti e le viste frontali già inseriti mantengono il vecchio nome; aggiornarli sul posto con SEMAGUNCELLE."
+}

@@ -24,7 +24,7 @@ export function setup(list = [], doc = new CadDocument()) {
   };
   host.editor = { doc, sel: new Set(), app: host.app, run() {}, setTool() {}, selectionChanged() {}, unitName: () => 'mm', defaultTextHeight: () => 250, commit() {} };
   setHost(host);
-  initPanelUI({ project, get current() { return project.list[project.cur]; }, set current(p) { project.cur = project.list.indexOf(p); }, save() {}, setProject() {}, projectResult: (p) => computeProject(project.list, project.source).get(p.name), descendants: () => new Set([project.list[0].name]), confirm: async () => true, saveBlob() {}, renderLayers() {}, pickRoute() {}, newDrawing() {} });
+  initPanelUI({ project, get current() { return project.list[project.cur]; }, set current(p) { project.cur = project.list.indexOf(p); }, save() {}, setProject() {}, projectResult: (p) => computeProject(project.list, project.source).get(p.name), descendants: () => new Set([project.list[0].name]), confirm: (...a) => host.confirm(...a), saveBlob() {}, renderLayers() {}, pickRoute() {}, newDrawing() {} });
   return host;
 }
 export const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };

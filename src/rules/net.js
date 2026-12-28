@@ -33,12 +33,12 @@ const MAX_ENTS = 5000;
 /** Tek grafik bulgusu → ham bulgu */
 export function netIssueToFinding(G, i) {
   const ents = [...(i.refs || [])];
-  const uids = new Set();
+  const uids = new Set(), puids = new Set();
   const pk = new Set(), ck = new Set();
   let panel = null, circuit = null;
   for (const k of i.keys || []) {
     const n = G.nodes.get(k);
-    if (n?.uid) uids.add(n.uid);
+    if (n?.uid) (n.kind === 'panel' ? puids : uids).add(n.uid); // panonun iç kimliği bulguyu değiştirmez (src/rules.js puids)
     if (n?.refs && ents.length < MAX_ENTS) ents.push(...n.refs);
     if (k.startsWith('P:')) pk.add(k.slice(2));
     else if (k.startsWith('C:')) ck.add(k.slice(2));
@@ -48,7 +48,7 @@ export function netIssueToFinding(G, i) {
   for (const r of ents) if (r?.uid) uids.add(r.uid);
   return {
     code: `NET.${String(i.kind).toUpperCase()}`, severity: i.severity, message: i.text, fix: FIX[i.kind] || null,
-    refs: { uids: [...uids], panel, circuit, ents: ents.slice(0, MAX_ENTS) }, key: (i.keys || []).join(','), data: { kind: i.kind },
+    refs: { uids: [...uids], ...(puids.size ? { puids: [...puids] } : {}), panel, circuit, ents: ents.slice(0, MAX_ENTS) }, key: (i.keys || []).join(','), data: { kind: i.kind },
   };
 }
 

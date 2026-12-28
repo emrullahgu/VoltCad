@@ -9,7 +9,7 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { polyLength as polyLen } from './gripedit.js';
 import { withSection } from './cabletext.js';
 import { blockEntities, insertCount, visState } from './count.js';
-import { lowerFirst, fmtNum, t, brokenDigits } from './i18n.js';
+import { lowerFirst, fmtNum, t, tn, brokenDigits } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 import { UNIT_METERS } from './units.js';
 
@@ -425,19 +425,29 @@ export const lengthUnknownText = () => t('çizimin birimi belirtilmemiş, güzer
  * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
  * snap: çizim tarafı (drawingSnap); çok pano birden güncellenirken bir kez okunur, verilmezse çizim taranır.
- * @returns {{changes: string[], added: string[], stale: string[]}}
+ * Satırda _ciz = {P, L, r}: çizimden gelen son değerler (r: paysız güzergâh, m). Cetveldeki P / L bundan farklıysa elle yazılmıştır.
+ * hand: elle yazılmış değer — 'take' çizimdekiyle değişir; 'keep' korunur; 'same' çizimdeki karşılığı son aktarımdan beri değişmediyse
+ * korunur (DEVRE / AUTODEVRE: başka devreye dokunan komut elle yazılanı silmez). Korunan değer changes'ta söylenir.
+ * @returns {{changes: string[], added: string[], stale: string[], hand: {no, field: 'P'|'L', from: number, to: number}[]}} hand: çizimden gelmediği hâlde çizimdekinden farklı olan değerler
  */
-export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [], snap = drawingSnap(doc, [pn.name, ...panels]) } = {}) {
+export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [], snap = drawingSnap(doc, [pn.name, ...panels]), hand: mode = 'take' } = {}) {
   const { circuits, routes, nested } = snap;
-  const changes = [], added = [], noUnit = lengthUnknown(doc);
+  const hand = [], changes = [], added = [], noUnit = lengthUnknown(doc);
   let skippedL = false;
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
+  const set = (row, field, to, now) => { // now: _ciz'e yazılacak çizim değerleri
+    const z = row._ciz, cur = +row[field], typed = cur > 0 && cur !== to && z?.[field] !== cur, unit = field === 'P' ? 'kW' : 'm';
+    row._ciz = { ...z, ...now };
+    if (typed) hand.push({ no: String(row.no), field, from: cur, to });
+    if (typed && (mode === 'keep' || (mode === 'same' && z?.[field] != null && Object.entries(now).every(([k, v]) => k === 'L' || z[k] === v)))) changes.push(t('{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})', { no: row.no, alan: field, elle: `${num(cur)} ${unit}`, cizim: `${num(to)} ${unit}` }));
+    else if (+row[field] !== to) { changes.push(`${row.no}: ${field} ${num(row[field])} → ${num(to)} ${unit}`); row[field] = to; }
+  };
   const syncL = (row, key) => {
     const r = routes.get(key);
     if (!r) return;
     if (noUnit) { skippedL = true; return; }
     const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
-    if (+row.L !== L) { changes.push(`${row.no}: L ${num(row.L)} → ${num(L)} m`); row.L = L; }
+    set(row, 'L', L, { L, r: +(r * unitM).toFixed(2) });
   };
   for (const c of circuits.values()) {
     if (c.pano !== pn.name) continue;
@@ -454,7 +464,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     const known = gap ? markPowerGap(row, P, powerGapTrace(key, c, nested.get(key))) : false;
     if (!gap) clearPowerGap(row);
     const Pn = gap ? Math.max(+row.P || 0, P) : P; // eksikte bilinen toplam alt sınırdır
-    if (+row.P !== Pn) { changes.push(`${row.no}: P ${num(row.P)} → ${num(Pn)} kW`); row.P = Pn; }
+    set(row, 'P', Pn, { P });
     if (inBlk && !known) changes.push(nestedText(row.no, inBlk));
     if (c.badPower && !known) changes.push(t('{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir', { no: row.no, n: c.badPower, P: num(row.P) }));
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
@@ -474,5 +484,17 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   if (skippedL) changes.push(lengthUnknownText());
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
   if (added.length) pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
-  return { changes, added, stale };
+  return { changes, added, stale, hand };
+}
+
+/**
+ * Cetveli çizimden güncellemeden önce: elle yazılmış P / L değişecekse sorar. run(hand) → sonuç; sorulacak değer yoksa hemen çalışır.
+ * @param {(hand: string) => {name?: string, hand: object[]}[]} trial panoların kopyasında deneme
+ */
+export async function syncAsking(trial, confirm, run) {
+  const num = (v) => fmtNum(v) || '—', by = trial.flatMap(({ name, hand }) => hand.map((x) => `${name ? `${name}/` : ''}${x.no}: ${x.field} ${num(x.from)} → ${num(x.to)} ${x.field === 'P' ? 'kW' : 'm'}`));
+  if (!by.length) return run('take');
+  const more = by.length - 12, list = by.slice(0, 12).join('; ') + (more > 0 ? `; ${tn('ve {n} değer daha', more)}` : '');
+  const a = await confirm(t('Cetveli çizimden güncelle'), `${t('Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.', { list })} ${t('Korunan değer çizimden farklı kaldıkça panonun genel sonucu "kontrol edilemedi" olur.')}`, t('Elle yazılanı koru'), t('Çizimdekini al'));
+  return a ? run(a === 'alt' ? 'take' : 'keep') : undefined;
 }

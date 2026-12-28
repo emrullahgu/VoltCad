@@ -39,6 +39,7 @@ import { hasWork } from './tabs/emptydoc.js';
 import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { numLang, installNumberInput, boxMax } from './ui/numinput.js';
+import { installSteadyClick } from './ui/keepfocus.js';
 import { raiseToast, watchToast } from './ui/toasttop.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad } from './vcadfile.js';
@@ -116,6 +117,7 @@ function h(tag, attrs = {}, ...kids) {
 const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı ({msg}). Çizimi kaydedip programı yeniden başlatın.', { msg: err.message }), true));
 installStaleGuard(h);
 installNumberInput(document, desktop, (m) => toast(m));
+installSteadyClick(document);
 watchToast($('#toast'));
 
 // ---------- İkonlar (sabit SVG) ----------
@@ -1549,7 +1551,7 @@ app.circuitAssign = async () => {
   const pn = panelByName(res.pano);
   const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
   const synced = commitWithPanels({ project: () => panelProject, saveProject: savePanel }, doc, t('Devre ataması {key}', { key }), ch, names,
-    (pns) => { const snap = drawingSnap(doc, panelProject.list.map((q) => q.name)); return pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, snap })]); });
+    (pns) => { const snap = drawingSnap(doc, panelProject.list.map((q) => q.name)); return pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, snap, hand: 'same' })]); });
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
     toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }) + (lone ? ` — ${t('sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)')}` : '') + (redrawnNote ? `. ${redrawnNote}` : ''));

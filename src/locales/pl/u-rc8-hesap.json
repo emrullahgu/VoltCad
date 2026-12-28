@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: zachowano wpisane ręcznie {alan} ({elle}; na rysunku {cizim})",
+  "ve {n} değer daha": "i jeszcze {n} wartości",
+  "Cetveli çizimden güncelle": "Aktualizuj zestawienie z rysunku",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "Te wartości w zestawieniu nie pochodzą z rysunku i zostaną zastąpione wartościami z rysunku: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "Dopóki zachowana wartość różni się od rysunku, ogólny wynik rozdzielnicy to „nie można sprawdzić”.",
+  "Elle yazılanı koru": "Zachowaj wpisane",
+  "Çizimdekini al": "Użyj wartości z rysunku",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "Schemat jednokreskowy, zestawienie obwodów, schemat pionów lub widok z przodu rozdzielnicy na rysunku są nieaktualne",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: rozdzielnicy z widoku z przodu na rysunku nie ma w projekcie (usunięto ją lub zmieniono jej nazwę)",
+  "{name}: pano ön görünüşü": "{name}: widok z przodu rozdzielnicy",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: widok z przodu rozdzielnicy na rysunku jest nieaktualny; nazwa, aparaty lub rozmieszczenie zmieniły się później",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "Usuń widok i wstaw go ponownie poleceniem PANOGORUNUS",
+  "pano ön görünüşü": "widok z przodu rozdzielnicy",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "blok zmieniono ręcznie; usuń i wstaw ponownie",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "To samo przeniesienie co „Aktualizuj z rysunku” w zestawieniu obwodów dla danych rozdzielnic (P = ΣGUC, L = trasa); przed zmianą wartości wpisanej ręcznie program pyta; można cofnąć",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "Dodawany do długości linii pobranych z rysunku; wartości L odświeża przycisk „Aktualizuj z rysunku”. L wpisane ręcznie nie zmienia się bez pytania.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "Przenosi do zestawienia moce (ΣGUC) z symboli przypisanych poleceniem DEVRE oraz długości z tras obwodów; pyta przed zmianą wpisanego ręcznie P lub L",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "Nazwę rozdzielnicy zaktualizowano w obiektach rysunku: {n} (symbole, trasy, etykiety). Wstawione wcześniej schematy jednokreskowe, zestawienia, schematy pionów i widoki z przodu zachowują starą nazwę; odśwież je na miejscu poleceniem SEMAGUNCELLE."
+}
