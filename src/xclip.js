@@ -76,7 +76,7 @@ export function cleanPolygon(pts, eps = 1e-9) {
 /** İşaretli alan (saat yönü tersine pozitif) */
 export function polygonArea(p) {
   let s = 0;
-  for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; s += p[i] * p[j + 1] - p[j] * p[i + 1]; }
+  for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; s += (p[i] - p[0]) * (p[j + 1] - p[1]) - (p[j] - p[0]) * (p[i + 1] - p[1]); } // ilk köşeye göre: UTM koordinatında yuvarlama hatası olmaz
   return s / 2;
 }
 

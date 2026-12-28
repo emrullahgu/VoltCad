@@ -1,0 +1,7 @@
+{
+  "Birden çok adımlı makro: onaylarsanız eklenir ({n})": {
+    "one": "Macro à plusieurs étapes : ajoutée si vous l’approuvez ({n})",
+    "many": "Macros à plusieurs étapes : celles que vous approuvez sont ajoutées ({n})",
+    "other": "Macros à plusieurs étapes : celles que vous approuvez sont ajoutées ({n})"
+  }
+}

@@ -186,7 +186,7 @@ export function entityInfo(e, f = (v) => (+v).toFixed(3), { ang = f, dir = f, ar
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {
       const p = pathOf(e);
       if (p) {
-        let A = 0; if (p.closed) for (let i = 0; i + 1 < p.pts.length; i++) A += p.pts[i][0] * p.pts[i + 1][1] - p.pts[i + 1][0] * p.pts[i][1];
+        let A = 0; if (p.closed) for (let i = 0; i + 1 < p.pts.length; i++) A += (p.pts[i][0] - p.pts[0][0]) * (p.pts[i + 1][1] - p.pts[0][1]) - (p.pts[i + 1][0] - p.pts[0][0]) * (p.pts[i][1] - p.pts[0][1]);
         L.push((p.closed ? t('kapalı   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) }) + '   ' + t('alan {area}', { area: area(Math.abs(A) / 2) }) : t('açık   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) })) + (e.vertices ? '   ' + t('{n} köşe', { n: e.vertices.length }) : ''));
       }
       break;

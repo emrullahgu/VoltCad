@@ -37,7 +37,7 @@ function clip(P, i, lim, sg) {
 }
 function polyArea(P) {
   let a = 0;
-  for (let k = 0, n = P.length; k < n; k++) { const p = P[k], q = P[(k + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; }
+  for (let k = 0, n = P.length; k < n; k++) { const p = P[k], q = P[(k + 1) % n]; a += (p[0] - P[0][0]) * (q[1] - P[0][1]) - (q[0] - P[0][0]) * (p[1] - P[0][1]); }
   return Math.abs(a / 2);
 }
 /**

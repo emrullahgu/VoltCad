@@ -44,7 +44,7 @@ export function layerExtra(id, { ed, z, T, doc, ask, main }) {
     });
   }
   if (id === 'reconcile') {
-    const d = doc(), wait = names(d).filter((n) => isUnreconciled(d, n));
+    const d = mdoc(ed), wait = names(d).filter((n) => isUnreconciled(d, n));
     if (!Number(getSysvar('LAYEREVAL', 0)) && !d._layerEval?.mode) { msg(t('Yeni katman denetimi kapalı (LAYEREVAL = 0); uzlaştırılacak katman yok.')); return main(); }
     if (!wait.length) { msg(t('Uzlaştırılmamış katman yok.')); return main(); }
     msg(t('Uzlaştırılmamış katmanlar: {list}', { list: wait.join(', ') }));

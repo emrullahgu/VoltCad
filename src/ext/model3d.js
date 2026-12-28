@@ -10,6 +10,7 @@ import {
 } from '../model3d.js';
 import { SYSVARS } from '../sysvars.js';
 import { t, tn, parseNum, numLocale } from '../i18n.js';
+import { unlockedIds } from '../selection.js';
 
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
 const cur = { elevation: 0, thickness: 0 };
@@ -228,7 +229,7 @@ function propsSection(box) {
     const same = (arr, fn) => { const v = fn(arr[0][1]); return arr.every(([, e]) => Math.abs(fn(e) - v) < 1e-9) ? v : null; };
     // yalnız değeri gerçekten değişen nesneler değiştirilir (aynı değer: geri al adımı oluşmaz)
     const apply = (label, list, get, set) => (v) => {
-      const ch = list.map(([id]) => id).filter((id) => doc.items.has(id) && Math.abs(get(doc.items.get(id).e) - v) > 1e-12);
+      const ch = unlockedIds(ed, list.map(([id]) => id).filter((id) => doc.items.has(id) && Math.abs(get(doc.items.get(id).e) - v) > 1e-12));
       if (ch.length) doc.modifyIds(label, ch, (e) => { set(e, v); });
     };
     if (ze.length) add(t('Yükseklik (Z)'), numIn(same(ze, getElevation), apply(t('Yükseklik (Z)'), ze, getElevation, setElevation), t('Z yüksekliği — 3B nesnelerde (3DFACE, 3B polyline) tüm noktalar birlikte kaydırılır')));

@@ -459,7 +459,7 @@ registerAction('radiosity', (ed, app) => {
 registerMenuItem({ label: t('Radyozite — dolaylı bileşen (oda yüzeyleri, UF, hesap yüzeyleri)…'), kbd: 'RADYOZITE', run: () => getHost().editor.run('radiosity') });
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-function areaOf(r) { let a = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; } return a / 2; }
+function areaOf(r) { let a = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); } return a / 2; }
 
 // test / iç kullanım
 export const _internal = { solMap, validSolutions, staleReason, groupScene, hostInsert, mfNow, store, surfLabel, hasValid, reportEngineState };

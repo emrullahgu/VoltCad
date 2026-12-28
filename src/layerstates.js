@@ -699,14 +699,14 @@ export function layerStatesDxfFinalizer(w) {
       ...xrecordPairs(s, { layerHandle, ltHandle })]),
   ];
   if (ixd) {
-    objs.push([0, 'DICTIONARY'], [5, ixd], [102, '{ACAD_REACTORS'], [330, nodH], [102, '}'], [330, nodH], [100, 'AcDbDictionary'], [281, '1'],
+    for (const p of [[0, 'DICTIONARY'], [5, ixd], [102, '{ACAD_REACTORS'], [330, nodH], [102, '}'], [330, nodH], [100, 'AcDbDictionary'], [281, '1'],
       ...recs.flatMap(({ s, ih }) => [[3, encDxf(s.name)], [350, ih]]),
       ...recs.flatMap(({ s, ih }) => [[0, 'XRECORD'], [5, ih], [102, '{ACAD_REACTORS'], [330, ixd], [102, '}'], [330, ixd], [100, 'AcDbXrecord'],
-        ...indexPairs(s, s.layers.filter((L) => layerHandle(L.name)))]));
+        ...indexPairs(s, s.layers.filter((L) => layerHandle(L.name)))])]) objs.push(p);
   }
   // ekleme sırası: önce OBJECTS sonu, sonra (daha önceki konumlar) NOD girdisi ve LAYER tablo başlığı
   const oe = find((p) => p[0] === 0 && p[1] === 'ENDSEC', os);
-  P.splice(oe, 0, ...objs);
+  const tail = P.splice(oe); for (const l of [objs, tail]) for (const p of l) P.push(p); // splice(…objs) çok katmanlı çizimde yığını taşırırdı
   if (ixd) { let k = nod + 1; while (k < P.length && P[k][0] !== 0) k++; P.splice(k, 0, [3, INDEX_DICT], [350, ixd]); }
   P.splice(tHi + 1, 0, [102, '{ACAD_XDICTIONARY'], [360, xd], [102, '}']);
 }

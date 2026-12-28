@@ -160,7 +160,7 @@ export function dimCenterTool(ed) {
     prompt(ed, tl, t('Yay veya daire seçin'), { title, inputKind: 'pick', onEnter: () => { ed.finishTool(); return true; }, onPoint: (p) => {
       const id = pickType(ed, p, ['CIRCLE', 'ARC']);
       if (id == null) { msg(ed, t('Daire veya yay seçin')); return; }
-      const e = ed.doc.items.get(id).e, fl = e.extrusionDirection?.z < -0.5 ? -1 : 1, s = effectiveStyle(ed.doc), pr = ed.dimProps(); // DIMCEN 0 ise ok boyu kullanılır
+      const e = ed.doc.items.get(id).e, fl = e.extrusionDirection?.z < -0.5 ? -1 : 1, s = effectiveStyle(ed.doc._model || ed.doc), pr = ed.dimProps(); // DIMCEN 0 ise ok boyu kullanılır
       const np = structuredClone(ed.newEntityProps()); // işaretsiz: kot daireden gelir, üstüne geçerli ELEVATION eklenmez
       const cen = (s.DIMCEN || 0) * (s.DIMSCALE || 1) || pr._dimAsz || 2.5;
       const L = centerLines({ x: e.center.x * fl, y: e.center.y }, e.radius, cen).map(([a, b]) => ({ type: 'LINE', ...np, startPoint: { ...a, z: 0 }, endPoint: { ...b, z: 0 } }));

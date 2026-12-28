@@ -954,8 +954,8 @@ export class Editor {
         const del = overkillIds(this.doc, ids);
         if (!del.length) { app.message(t('Çift veya sıfır uzunluklu nesne bulunamadı')); return; }
         this.doc.deleteIds(t('Overkill: {length} nesne', { length: del.length }), del);
-        this.sel.clear(); this.selectionChanged();
-        app.message((this.sel.size ? t('{n} çift/sıfır uzunluklu nesne silindi (seçimde)', { n: del.length }) : t('{n} çift/sıfır uzunluklu nesne silindi (tüm çizimde)', { n: del.length })));
+        const had = this.sel.size; this.sel.clear(); this.selectionChanged();
+        app.message((had ? t('{n} çift/sıfır uzunluklu nesne silindi (seçimde)', { n: del.length }) : t('{n} çift/sıfır uzunluklu nesne silindi (tüm çizimde)', { n: del.length })));
         return;
       }
       case 'purge': {
@@ -1750,7 +1750,7 @@ const TOOLS = {
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8));
       if (id == null) return;
-      const d = ed.doc, gone = d.constraints.filter((c) => c.a.id === id || c.b?.id === id);
+      const d = ed.doc, gone = d.constraints.filter((c) => c.a.id === id || c.b?.id === id || c.m?.id === id);
       if (!gone.length) { ed.app.message(t('Bu nesnede kısıtlama yok')); return; }
       const drop = () => { d.constraints = d.constraints.filter((c) => !gone.includes(c)); };
       drop();

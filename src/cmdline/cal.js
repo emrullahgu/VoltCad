@@ -60,17 +60,15 @@ export function evalCal(expr, vars = {}) {
     if (q.k === 'n') { p++; return q.v; }
     if (q.k === '(') { p++; const v = expr0(); eat(')'); return v; }
     if (q.k === '[') { p++; const v = [expr0()]; while (peek()?.k === ',') { p++; v.push(expr0()); } eat(']'); if (v.some(isPt) || v.length < 2 || v.length > 3) throw new Error(t('geçersiz nokta')); return v; }
-    if (q.k === '-') { p++; const v = unary(); return isPt(v) ? v.map((x) => -x) : -v; }
-    if (q.k === '+') { p++; return unary(); }
     if (q.k === 'w') {
       p++;
       const n = q.v;
       if (peek()?.k === '(') {
         const a = args();
         if (FN1[n] && a.length === 1 && !isPt(a[0])) return FN1[n](a[0]);
-        if (n === 'dist' && a.length === 2 && isPt(a[0]) && isPt(a[1])) return Math.hypot(...a[0].map((x, i) => x - (a[1][i] || 0)));
+        if (n === 'dist' && a.length === 2 && isPt(a[0]) && isPt(a[1])) return Math.hypot(...bin('-', a[0], a[1]));
         if (n === 'ang' && a.length === 2 && isPt(a[0]) && isPt(a[1])) { const d = (Math.atan2(a[1][1] - a[0][1], a[1][0] - a[0][0]) * 180) / Math.PI; return d < 0 ? d + 360 : d; }
-        if (n === 'mid' && a.length === 2 && isPt(a[0]) && isPt(a[1])) return a[0].map((x, i) => (x + (a[1][i] || 0)) / 2);
+        if (n === 'mid' && a.length === 2 && isPt(a[0]) && isPt(a[1])) return bin('/', bin('+', a[0], a[1]), 2);
         if ((n === 'min' || n === 'max') && a.length && !a.some(isPt)) return Math[n](...a);
         throw new Error(n);
       }
@@ -80,9 +78,14 @@ export function evalCal(expr, vars = {}) {
     }
     throw new Error(q.k);
   }
-  function unary() { return atom(); }
-  function power() { let a = unary(); if (peek()?.k === '^') { p++; a = bin('^', a, power()); } return a; }
-  function term() { let a = power(); while (peek()?.k === '*' || peek()?.k === '/') { const op = tk[p++].k; a = bin(op, a, power()); } return a; }
+  /** Üs işaretten önce gelir: −2^2 = −4; üssün kendisi işaretli olabilir: 2^−2 */
+  function unary() {
+    if (peek()?.k === '-') { p++; const v = unary(); return isPt(v) ? v.map((x) => -x) : -v; }
+    if (peek()?.k === '+') { p++; return unary(); }
+    return power();
+  }
+  function power() { const a = atom(); if (peek()?.k !== '^') return a; p++; return bin('^', a, unary()); }
+  function term() { let a = unary(); while (peek()?.k === '*' || peek()?.k === '/') { const op = tk[p++].k; a = bin(op, a, unary()); } return a; }
   function expr0() { let a = term(); while (peek()?.k === '+' || peek()?.k === '-') { const op = tk[p++].k; a = bin(op, a, term()); } return a; }
   const v = expr0();
   if (p !== tk.length) throw new Error(t('ifadenin sonunda fazlalık var'));

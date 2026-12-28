@@ -66,7 +66,7 @@ registerTool('hatchcl', (ed) => {
     order: () => pickKw(t('Çizim sırasını girin'), ORDER, getSysvar('HPDRAWORDER', 3), (v) => { setv('HPDRAWORDER', v); main(); }),
     origin: () => ask(t('Tarama orijinini belirtin'), { defaultText: t('Geçerli'), onPoint: (p) => { s.origin = { x: p[0], y: p[1] }; main(); }, onEnter: () => { main(); return true; } }),
     layer: () => ask(t('Tarama katmanının adını girin'), { inputKind: 'string', spaces: true, defaultText: s.layer || ed.currentLayer, onEnter: () => { main(); return true; }, onValue: (v) => {
-      const L = [...doc.layers.keys()].find((n) => n.toLocaleLowerCase('tr') === v.toLocaleLowerCase('tr'));
+      const L = [...doc.layers.keys()].find((n) => n.toUpperCase() === v.toUpperCase());
       if (v === '.') s.layer = null; else if (L == null) say(t('Katman yok: {v}', { v }), true); else s.layer = L;
       main(); return true;
     } }),

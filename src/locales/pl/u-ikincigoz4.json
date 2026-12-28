@@ -1,0 +1,8 @@
+{
+  "Birden çok adımlı makro: onaylarsanız eklenir ({n})": {
+    "one": "Makro wieloetapowe: zostanie dodane, jeśli je zatwierdzisz ({n})",
+    "few": "Makra wieloetapowe: zostaną dodane tylko zatwierdzone przez Ciebie ({n})",
+    "many": "Makra wieloetapowe: zostaną dodane tylko zatwierdzone przez Ciebie ({n})",
+    "other": "Makra wieloetapowe: zostaną dodane tylko zatwierdzone przez Ciebie ({n})"
+  }
+}

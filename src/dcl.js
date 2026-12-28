@@ -17,7 +17,7 @@ function btn(key, label, def = false) { return { type: 'button', attrs: { key, l
 
 /** DCL metnini ayrıştırır → Map(ad → ağaç) */
 export function parseDCL(src) {
-  src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  src = src.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => (m[0] === '"' ? m : ' ')); // tırnak içindeki // açıklama değildir (web adresi)
   const toks = [];
   const re = /\s*("(?:\\.|[^"\\])*"|[{}:;=]|[^\s{}:;="]+)/y;
   let m;
@@ -50,13 +50,13 @@ export function parseDCL(src) {
     defs.set(name, { type, name, ...body() });
   }
   // kullanıcı tanımlı alt tanımları çöz
-  const resolve = (n) => {
-    if (n.ref) { const d = defs.get(n.ref); return d ? resolve(structuredClone(d)) : { type: 'spacer', attrs: {}, children: [] }; }
-    if (defs.has(n.type) && n.type !== 'dialog') { const d = structuredClone(defs.get(n.type)); return resolve({ ...d, attrs: { ...d.attrs, ...n.attrs }, children: [...d.children, ...n.children] }); }
-    n.children = (n.children || []).map(resolve);
+  const resolve = (n, path = []) => { // path: açılmakta olan adlar; kendini içeren tanım bir daha açılmaz
+    if (n.ref) { const d = !path.includes(n.ref) && defs.get(n.ref); return d ? resolve(structuredClone(d), [...path, n.ref]) : { type: 'spacer', attrs: {}, children: [] }; }
+    if (defs.has(n.type) && n.type !== 'dialog' && !path.includes(n.type)) { const d = structuredClone(defs.get(n.type)); const r = resolve({ ...d, attrs: { ...d.attrs, ...n.attrs } }, [...path, n.type]); r.children = [...r.children, ...(n.children || []).map((c) => resolve(c, path))]; return r; }
+    n.children = (n.children || []).map((c) => resolve(c, path));
     return n;
   };
-  for (const [k, d] of defs) defs.set(k, resolve(d));
+  for (const [k, d] of defs) defs.set(k, resolve(d, [k]));
   return defs;
 }
 

@@ -17,7 +17,7 @@ function refsOf(kind, e) {
   if (kind === 'blocks') { if (e.type !== 'IMAGE') put(e, 'name'); if (e._ml) { put(e._ml.ins, 'name'); put(e._ml, 'block'); } return out; }
   const one = (x) => {
     if (kind === 'layers') put(x, 'layer'); else if (kind === 'ltypes') put(x, 'lineType');
-    else { if (!DIM_STYLED.has(x.type)) put(x, 'styleName'); put(x, 'textStyle'); if (x.text && typeof x.text === 'object') put(x.text, 'styleName'); }
+    else { if (!DIM_STYLED.has(x.type)) put(x, 'styleName'); put(x, 'textStyle'); put(x._mlr, 'tstyle'); if (x.text && typeof x.text === 'object') put(x.text, 'styleName'); }
   };
   one(e); for (const a of e.attribs || []) one(a);
   return out;
