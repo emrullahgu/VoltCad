@@ -12,7 +12,7 @@
 // her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
 // köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
-import { t, tOut, N_, fmtNumOut } from '../i18n.js';
+import { t, tOut, N_, fmtNum, fmtNumOut } from '../i18n.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
@@ -92,13 +92,23 @@ export function leapfrogOrder(group) {
 }
 
 const manhattan = (a, b) => Math.abs(a.u - b.u) + Math.abs(a.v - b.v);
+const GAP_EPS = 1e-6; // m: güzergâh toplamının yuvarlama artığı arazi boşluğu sayılmaz
+/** Güzergâh işlevinin yanıtı → {len, gap}; ölçemediği hat planda ölçülür ve tamamı bilinmeyen (gap) sayılır */
+function routed(route, a, b, kind) {
+  const r = route(a, b, kind), ok = Number.isFinite(r?.len) && r.len >= 0 && Number.isFinite(r.gap) && r.gap >= 0;
+  if (ok) return { len: r.len, gap: r.gap > GAP_EPS ? r.gap : 0 };
+  const len = manhattan(a, b);
+  return { len, gap: Math.max(len, 2 * GAP_EPS) };
+}
 
 /**
  * String ataması ve kablo tahmini.
  * @param {object} layout layoutArray() sonucu
  * @param {object} plan stringSlots() girdisi (tasarım ya da elle)
  * @param {object} [opts] CABLING_DEFAULTS + targets: [[x,y]] evirici/toplama kutusu noktaları (dünya, m; evirici sırasıyla,
- *   eksikse sonuncusu) — yoksa yerleşimin ağırlık merkezi; taken: Set, aynı tasarımın başka yerleşimlerinde kurulu string adları
+ *   eksikse sonuncusu) — yoksa yerleşimin ağırlık merkezi; taken: Set, aynı tasarımın başka yerleşimlerinde kurulu string adları;
+ *   route: (a, b, kind) => {len, gap} arazi güzergâhı (a, b yerel {u, v}; kind 'jumper' | 'home'; gap = arazi verisi dışında kalıp planda
+ *   ölçülen boy, m). Verilirse string ve toplamda gap yazılır; gap > 0 ise totals.longest = null, bulunan en uzun totals.longestPlan'dadır
  * @returns {{ok, strings, unassigned, totals, byInverter, notes, errors}}
  */
 export function assignStrings(layout, plan, opts = {}) {
@@ -126,6 +136,7 @@ export function assignStrings(layout, plan, opts = {}) {
   const tgt = (inv) => targets[Math.min(inv, targets.length - 1)];
   const reach = Math.max(0, fin(o.leadReach) ?? 0), riser = Math.max(0, fin(o.riser) ?? 0), k = 1 + Math.max(0, fin(o.slack) ?? 0);
   const cpc = Math.max(0, Math.round(fin(o.connectorsPerCable) ?? 2));
+  const route = typeof o.route === 'function' ? o.route : null;
   const strings = [];
   let pos = 0;
   for (const slot of slots) {
@@ -134,16 +145,17 @@ export function assignStrings(layout, plan, opts = {}) {
     pos += slot.ns;
     if (pattern === 'leapfrog') grp = leapfrogOrder(grp);
     const T = tgt(slot.inv);
-    let jumper = 0, nJ = 0, maxGap = 0;
+    let jumper = 0, nJ = 0, maxGap = 0, gap = 0;
+    const measure = (p, q, kind) => { if (!route) return manhattan(p, q); const r = routed(route, p, q, kind); gap += r.gap; return r.len; };
     for (let i = 1; i < grp.length; i++) {
-      const d = manhattan(grp[i - 1], grp[i]);
+      const d = measure(grp[i - 1], grp[i], 'jumper');
       maxGap = Math.max(maxGap, d);
       if (d > reach + 1e-9) { jumper += d * k; nJ++; }
     }
     const a = grp[0], b = grp[grp.length - 1];
-    const plus = (manhattan(a, T) + riser) * k, minus = (manhattan(b, T) + riser) * k;
+    const plus = (measure(a, T, 'home') + riser) * k, minus = (measure(b, T, 'home') + riser) * k;
     const id = slotId(slot);
-    strings.push({ id, no: strings.length + 1, inv: slot.inv, mppt: slot.mppt, ns: slot.ns, modules: grp.map((m) => m.id), plus, minus, jumper, nJumpers: nJ, maxGap, total: plus + minus + jumper, connectors: (2 + nJ) * cpc, ends: [a.center, b.center] });
+    strings.push({ id, no: strings.length + 1, inv: slot.inv, mppt: slot.mppt, ns: slot.ns, modules: grp.map((m) => m.id), plus, minus, jumper, nJumpers: nJ, maxGap, total: plus + minus + jumper, connectors: (2 + nJ) * cpc, ends: [a.center, b.center], ...(route ? { gap } : {}) });
   }
   const assigned = new Set(strings.flatMap((s) => s.modules));
   const unassigned = layout.modules.filter((m) => !assigned.has(m.id)).map((m) => m.id);
@@ -163,6 +175,13 @@ export function assignStrings(layout, plan, opts = {}) {
     longest: strings.reduce((m, s) => Math.max(m, s.plus, s.minus), 0),
   };
   totals.dcCable = totals.homeRun + totals.jumper;
+  if (route) {
+    totals.gap = sum((s) => s.gap);
+    if (totals.gap > 0) {
+      Object.assign(totals, { longestPlan: totals.longest, longest: null });
+      notes.push(t('Kablo güzergâhının {m} m bölümü arazi verisi dışında, planda ölçüldü: en uzun string hattı bilinmiyor', { m: fmtNum(totals.gap, 1) }));
+    }
+  }
   return { ok: true, errors, notes, pattern, strings, unassigned, totals, byInverter: byInverter.filter(Boolean), targets };
 }
 
@@ -191,9 +210,10 @@ export function structureBoq(layout, mount = 'flat', opts = {}) {
 
 /**
  * Metraj satırları (boq.js biçimi: {grp, item, qty, unit, note}); metinler belgenin çıktı dilinde. kind: 'module' → modül satırı.
- * @param {object} L {name, layout, cabling, structure, mount, moduleLabel}
+ * @param {object} L {name, layout, cabling, structure, mount, moduleLabel, terrain}; terrain yalnız arazili yerleşimde:
+ *   {legs: [{len, n}], legN, legSum, drive, lack, hint, volume, gap} (src/ext/pvlayout.js summary)
  */
-export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat', moduleLabel = tOut('FV modülü'), group = null } = {}) {
+export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat', moduleLabel = tOut('FV modülü'), group = null, terrain = null } = {}) {
   const grp = group || tOut('FV yerleşimi — {name}', { name });
   const pcs = tOut('adet');
   const rows = [];
@@ -206,14 +226,23 @@ export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat
   if (S.endClamps) rows.push({ grp, item: tOut('Modül uç kelepçesi'), qty: S.endClamps, unit: pcs });
   if (S.midClamps) rows.push({ grp, item: tOut('Modül ara kelepçesi'), qty: S.midClamps, unit: pcs });
   if (S.supports) rows.push({ grp, item: tOut('Sehpa ayağı (ön-arka dikme çifti)'), qty: S.supports, unit: pcs });
+  if (terrain?.legN) {
+    const lack = terrain.lack ? tOut('açıklık, en az boy ya da ayak yeri girilmedi: boylar geçicidir') : '', note = [tOut('sehpa ayağı satırındaki dikmeler'), terrain.drive == null ? tOut('yalnız üst boy, çakma derinliği girilmedi') : tOut('çakma derinliği {v} m dahil', { v: fmtNumOut(terrain.drive, 2) }), lack].filter(Boolean).join('; ');
+    for (const c of terrain.legs || []) rows.push({ grp, item: tOut('Dikme, boy {len} m sınıfı', { len: fmtNumOut(c.len, 2) }), qty: c.n, unit: pcs, note });
+    rows.push({ grp, item: tOut('Dikme toplam boyu'), qty: r1(terrain.legSum), unit: 'm', note, ...(terrain.legs?.length ? { info: true } : {}) }); // sınıf satırları varsa aynı dikmeler maliyete iki kez girmesin
+  }
   if (S.hooks) rows.push({ grp, item: tOut('Çatı kancası / bağlantı elemanı'), qty: S.hooks, unit: pcs });
   if (cabling?.ok) {
-    const T = cabling.totals;
+    const T = cabling.totals, gapNote = terrain?.gap > 0 ? { note: tOut('hatların toplam {m} m bölümü arazi verisi dışında, planda ölçüldü', { m: fmtNumOut(terrain.gap, 1) }) } : {};
     rows.push({ grp, item: tOut('String sayısı'), kind: 'count', qty: T.strings, unit: pcs, note: PATTERN_SRC[cabling.pattern] ? tOut(PATTERN_SRC[cabling.pattern]) : '' });
-    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (+)'), qty: r1(T.plus), unit: 'm' });
-    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (−)'), qty: r1(T.minus), unit: 'm' });
+    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (+)'), qty: r1(T.plus), unit: 'm', ...gapNote });
+    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (−)'), qty: r1(T.minus), unit: 'm', ...gapNote });
     if (T.jumper > 0) rows.push({ grp, item: tOut('FV DC kablo — modül arası köprü'), qty: r1(T.jumper), unit: 'm', note: tOut('{n} köprü', { n: T.nJumpers }) });
     rows.push({ grp, item: tOut('FV DC konnektör (tek parça, alan montajı)'), qty: T.connectors, unit: pcs, note: tOut('IEC 62852; aynı üretici ve tipte eşleşmiş çiftler kullanılmalı') });
   }
+  // kazı ve dolgu malzeme değildir: bilgi satırı, maliyete girmez
+  const earth = (item, qty, note) => rows.push({ grp, item, qty: r1(qty), unit: 'm³', note, info: true }), H = terrain?.hint, V = terrain?.volume;
+  if (H?.cut != null) { const note = tOut('kaba ipucu, tesviye projesi değildir'); earth(tOut('Kazı, ayak çevresinde'), H.cut, note); earth(tOut('Dolgu, ayak çevresinde'), H.fill, note); }
+  if (V?.cut != null) { const note = V.state === true ? tOut('mevcut zemin: {name}', { name: V.name }) : tOut('mevcut zemin: {name}; hacim kısmi ya da taslaktır', { name: V.name }); earth(tOut('Kazı, mevcut zeminden yerleşim yüzeyine'), V.cut, note); earth(tOut('Dolgu, mevcut zeminden yerleşim yüzeyine'), V.fill, note); }
   return rows;
 }
