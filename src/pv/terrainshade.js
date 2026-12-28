@@ -3,7 +3,8 @@
 // masanın gölgesi birleşim alanıyla alınır. Uzaklık sınırı yoktur. Yakın arazi güneşi kapatıyorsa masanın direkt ışınımı tümüyle yoktur;
 // o anda masa gölgesi ayrıca sayılmaz. Masa kalınlığı, taşıyıcı ve kablo gölgesi yoktur.
 import { planePoint, planeAngles, sunLocal } from './tableplane.js';
-import { tinToFrame, horizonTan } from './terrain.js';
+import { tinToFrame, horizonTan, zAt } from './terrain.js';
+import { arrayFrame } from './layout.js';
 import { t } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -208,20 +209,22 @@ function strips(C, n, hx, hy) {
 const DAZ = 5, NAZ = 360 / DAZ;
 const LEVELS = [0.25];
 for (let e = 1; e <= 90; e += e < 10 ? 1 : 2.5) LEVELS.push(e);
-const CHUNK = 500; // masa: iki duruş arasındaki iş
+const CHUNK = 100; // masa: iki duruş arasındaki iş
 const NODE = 1000; // düğüm anahtarı: azimut no · NODE + yükseklik no
 
 /**
  * Yerleşimin gölge yüzeyi. Grup değerleri modül sayısı ağırlıklı ortalamadır.
  * hill: yakın arazinin güneşi kapattığı pay; fs: masaların gölgelediği alan payı; blk: gölge değen baypas hücresi payı (fs yerine geçer, eklenmez).
  * @param {object} layout tables[i] = {id, plane, cols, modules}; frame (arrayFrame) varsa arazi onunla yerel çerçeveye çevrilir
- * @param {object|null} tin arazi yüzeyi; frame varsa dünya koordinatında. Yoksa yakın arazi bilinmez (hill 0, noTin true)
+ * @param {object|null} tin arazi yüzeyi; frame varsa dünya koordinatında. Yoksa ya da bir masanın altında değilse yakın arazi bilinmez (noTin true)
  * @param {{nb?: number, azimuth: number, beta: number}} o nb: masa derinliğindeki baypas bloğu sayısı
  */
 export function buildShade(layout, tin, { nb = 1, azimuth, beta } = {}) {
   const tabs = layout?.tables || [], n = tabs.length;
   if (!n) throw new Error(t('Arazi yerleşiminde masa yok: gölge hesaplanamaz'));
   if (!Number.isFinite(azimuth) || !Number.isFinite(beta) || tabs.some((x) => !x.plane || !(x.plane.W > 0) || !(x.plane.L > 0) || !Number.isFinite(x.plane.u0 + x.plane.v0 + x.plane.z0 + x.plane.tau))) throw new Error(t('Masa düzlemi bilinmiyor: gölge hesaplanamaz'));
+  const Q = layout.frame, turn = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  if ((Number.isFinite(Q?.azimuth) && turn(Q.azimuth, azimuth) > 1e-6) || tabs.some((x) => Math.abs(x.plane.beta - beta) > 1e-6)) throw new Error(t('Gölge hesabının eğimi ya da azimutu yerleşiminkinden farklı'));
   const blocks = Math.max(1, Math.round(+nb) || 1);
   const groups = tauGroups(tabs, azimuth, beta), G = groups.length, grp = new Int32Array(n), mods = new Float64Array(n), sumW = new Float64Array(G);
   const at0 = new Map(tabs.map((x, i) => [x.id, i]));
@@ -234,7 +237,10 @@ export function buildShade(layout, tin, { nb = 1, azimuth, beta } = {}) {
   });
   if (!sumW.some((x) => x > 0)) throw new Error(t('Arazi yerleşiminde masa yok: gölge hesaplanamaz'));
   const mean = (a) => { for (let g = 0; g < G; g++) a[g] = sumW[g] > 0 ? a[g] / sumW[g] : 0; return a; };
-  const gt = tin ? (layout.frame ? tinToFrame(tin, layout.frame) : tin) : null;
+  // yerleşim çerçevesi kayıtta yalnız açıdır (azimuth, northDeg); dönüşüm işlevleri arrayFrame'den kurulur
+  const gt = tin ? (Q ? tinToFrame(tin, Q.toLocal ? Q : arrayFrame(Q.azimuth, Q.northDeg)) : tin) : null;
+  // arazi masaların altında değilse (başka yer, başka koordinat) ufku bilinmez: "engel yok" sayılmaz
+  const noTin = !gt || tabs.some((x) => { const p = planePoint(x.plane, x.plane.W / 2, 0); return !Number.isFinite(zAt(gt, p[0], p[1])); });
 
   // yakın arazi ufku [°], 72 yönde, yalnız güneşin geçtiği yönler için; masanın alt kenar ortasından, masa derinliğinden uzağı
   const HZ = [], DIR = Array.from({ length: NAZ }, (_, j) => sunLocal(0, j * DAZ, azimuth));
@@ -308,7 +314,7 @@ export function buildShade(layout, tin, { nb = 1, azimuth, beta } = {}) {
   };
   const zero = () => ({ hill: new Float64Array(G).fill(1), fs: new Float64Array(G), blk: new Float64Array(G) }); // güneş ufkun altında
   return {
-    groups, nb: blocks, noTin: !gt, terrain: layout.terrain ?? null, modules: mods.reduce((a, b) => a + b, 0),
+    groups, nb: blocks, noTin, terrain: layout.terrain ?? null, modules: mods.reduce((a, b) => a + b, 0),
     diff: diffuseLoss(tabs, C, n, zLo, zHi, beta, (i, v, a) => { a[grp[i]] += mods[i] * v; }, new Float64Array(G), mean),
     direct(el, az) {
       if (!(el > 0)) return zero();

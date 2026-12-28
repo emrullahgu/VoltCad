@@ -14,7 +14,7 @@ export function stringComps(layout, cabling, groups) {
   groups.forEach((g, k) => { for (const id of g.tables) grp.set(id, k); });
   for (const s of (cabling?.ok && cabling.strings) || []) {
     const c = new Map();
-    for (const id of s.modules) { const g = grp.get(layout.modules[id].table); c.set(g, (c.get(g) || 0) + 1); }
+    for (const id of s.modules) { const g = grp.get(layout.modules[id]?.table); if (g == null) throw new Error(t('String düzeni bu yerleşime ait değil: yönelim farkı hesaplanamaz')); c.set(g, (c.get(g) || 0) + 1); }
     const n = [...c].sort((a, b) => a[0] - b[0]), key = n.join(';');
     if (out.has(key)) out.get(key).count++; else out.set(key, { n, count: 1 });
   }
@@ -46,9 +46,9 @@ export function makeTerrainOptics({ shade, comps = [], mode = 'linear', shading 
   const groups = shade.groups.map((g) => ({ ...g, ...(own ? {} : { tilt: +plane.tilt, az: +plane.surfAz }) }));
   const iams = groups.map((g) => (plane.iam && plane.iam !== 'none' ? makeIam(plane.iam, plane.iamParams || {}, g.tilt) : null));
   const T = shade.terrain, notes = [], missing = [];
-  if (!T || T.state !== true) missing.push(t('arazi yerleşiminin sonucu (uygun değil ya da kontrol edilemedi)'));
+  if (!T || T.state !== true || !Number.isFinite(T.holes?.ground)) missing.push(t('arazi yerleşiminin sonucu (uygun değil ya da kontrol edilemedi)'));
   if (T?.holes?.ground > 0) missing.push(t('arazi verisi olmayan {n} masa yeri', { n: T.holes.ground }));
-  if (shading && shade.noTin) missing.push(t('yakın arazi gölgesi (arazi yüzeyi yok)'));
+  if (shading && shade.noTin) missing.push(t('yakın arazi gölgesi (arazi yüzeyi yok ya da masaların altında değil)'));
   if (K > 1 && own && !comps.length) missing.push(t('masaların yönelim farkı (string düzeni yok)'));
   notes.push(shading
     ? t('Arazide gölge masa masa hesaplanır, güneş konumu ızgarasından (azimut 5°, yükseklik 1–2,5°) ara değerle okunur: yıllık toplam için yeterlidir, tek saatin değeri yaklaşıktır')

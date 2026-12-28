@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { shadedFractionDz, shadowPolygon, unionArea, tauGroups, buildShade } from '../src/pv/terrainshade.js';
 import { tablePlane, planePoint, sunLocal } from '../src/pv/tableplane.js';
 import { makeTin } from '../src/pv/terrain.js';
-import { arrayFrame } from '../src/pv/layout.js';
+import { arrayFrame, layoutArray } from '../src/pv/layout.js';
 import { shadedFraction } from '../src/pv/rowshade.js';
 import { rowDiffuseLoss } from '../src/pv/yield.js';
 import { sunFromSolarTime } from '../src/pv/sun.js';
@@ -168,6 +168,26 @@ test('kaydırma, dönük kuzey ve güney yarıküre: aynı gölge', () => {
     A.diff.forEach((x, i) => yakin(B.diff[i], x, 1e-6));
   }
   assert.ok(tepe > 0);
+});
+
+test('yerleşimin gerçek çerçevesi (yalnız açı) ile arazi yerel koordinata çevrilir', () => {
+  // layoutArray / layoutTerrain frame alanında işlev yoktur: {thetaU, face, azimuth, northDeg}
+  const O = [482000, 4420000], cerceve = layoutArray({ boundary: [[0, 0], [60, 0], [60, 60], [0, 60]].map((p) => [p[0] + O[0], p[1] + O[1]]), module: { length: 2.278, width: 1.134 }, tilt: 25, azimuth: 165, northDeg: 127, setback: 0, pitchMode: 'gcr', gcr: 0.5 }).frame;
+  assert.equal(cerceve.azimuth, 165); assert.equal('toLocal' in cerceve, false);
+  const F = arrayFrame(165, 127), [u, v] = F.toLocal(O), w = [[-3000, -100, 12], [3000, -100, 12], [3000, -90, -1], [-3000, -90, -1], [3000, 100, -1], [-3000, 100, -1]].map(([a, b, z]) => [...F.toWorld(u + a, v + b), z]);
+  const tin = makeTin(w.map((p) => p[0] - O[0]), w.map((p) => p[1] - O[1]), w.map((p) => p[2]), [0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5], { org: O });
+  const L = { ...yerlesim([{ u: u - 5, v }]), frame: cerceve }, S = buildShade(L, tin, { azimuth: 165, beta: 25 });
+  // güneyde 100 m ötede 12 m sırt: ufuk 6,843°
+  assert.equal(S.noTin, false); assert.equal(S.direct(6.79, 165).hill[0], 1); assert.equal(S.direct(6.89, 165).hill[0], 0);
+  // başka yön ya da eğimle çağrı gölgeyi sessizce yanlış hesaplamaz
+  assert.throws(() => buildShade(L, tin, { azimuth: 180, beta: 25 }), /farklı/); assert.throws(() => buildShade(L, tin, { azimuth: 165, beta: 20 }), /farklı/);
+  assert.equal(buildShade(L, tin, { azimuth: 165 - 360, beta: 25 }).groups.length, 1);
+});
+
+test('arazi masaların altında değilse yakın arazi bilinmez', () => {
+  const uzak = makeTin([5000, 5100, 5100], [0, 0, 100], [0, 0, 0], [0, 1, 2]), L = yerlesim([{ v: 0 }, { v: 7 }]);
+  assert.equal(buildShade(L, uzak, { azimuth: 180, beta: 25 }).noTin, true); assert.equal(buildShade(L, duzTin(() => -1), { azimuth: 180, beta: 25 }).noTin, false);
+  assert.equal(buildShade(yerlesim([{ v: 0 }, { v: 700 }]), duzTin(() => -1), { azimuth: 180, beta: 25 }).noTin, true); // bir masanın bile
 });
 
 test('yönelim grupları: 0,5° genişlik, modül payı, gerçek ortalama eğim', () => {

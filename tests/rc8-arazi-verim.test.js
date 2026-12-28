@@ -51,6 +51,8 @@ test('string dağılımı: gruplara göre sayılır, aynı dağılımlar birleş
   const L = yerlesim([{ cols: 6 }, { v: 9, cols: 6, tau: 3 }, { v: 18, cols: 6 }]), G = tauGroups(L.tables, 180, 25);
   assert.deepEqual(stringComps(L, kablo([dizi(0, 4), [4, 5, 6, 7], [8, 9, 12, 13], [14, 15, 16, 17]]), G), [{ n: [[0, 4]], count: 2 }, { n: [[0, 2], [1, 2]], count: 2 }]);
   assert.deepEqual(stringComps(L, null, G), []); assert.deepEqual(stringComps(L, { ok: false, strings: [] }, G), []);
+  // başka yerleşimin stringleri: kayıp sessizce 0 yazılmaz
+  assert.throws(() => stringComps(L, kablo([[0, 1, 99]]), G), /bu yerleşime ait değil/); assert.throws(() => stringComps(L, kablo([dizi(0, 4)]), G.slice(1)), /bu yerleşime ait değil/);
 });
 
 test('ışınım: elle hesaplanmış izotropik değerler, masanın gerçek yönelimiyle', () => {
@@ -138,6 +140,8 @@ test('eksik bilgi: sonuç tamamlanmış sayılmaz', () => {
   const kur = (terrain, tin = duzTin(), list = [{}, { v: 7 }]) => buildShade(yerlesim(list, terrain), tin, { azimuth: 180, beta: 25 }), bak = (shade, o = {}, losses = {}) => { const r = kos({ terrain: makeTerrainOptics({ shade, plane: DUZLEM, ...o }) }, losses); assert.equal(r.complete, !r.missing.length); return r; };
   assert.equal(bak(kur(OK)).complete, true);
   for (const s of [null, false]) assert.match(bak(kur({ ...OK, state: s })).missing.join(), /arazi yerleşiminin sonucu/);
+  assert.match(bak(kur({ state: true })).missing.join(), /arazi yerleşiminin sonucu/); // boş yer sayısı bilinmiyor
+  assert.match(bak(kur(OK, makeTin([5000, 5100, 5100], [0, 0, 100], [0, 0, 0], [0, 1, 2]))).missing.join(), /yakın arazi gölgesi/); // arazi başka yerde
   assert.match(bak({ ...kur(OK), terrain: null }).missing.join(), /arazi yerleşiminin sonucu/);
   assert.match(bak(kur({ state: true, holes: { ground: 3 } })).missing.join(), /arazi verisi olmayan 3 masa yeri/);
   assert.match(bak(kur(OK, null)).missing.join(), /yakın arazi gölgesi/); assert.equal(bak(kur(OK, null), { shading: false }).complete, true);
