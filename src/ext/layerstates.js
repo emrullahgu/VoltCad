@@ -13,7 +13,7 @@ import {
   applyEdits, hiddenBy, PRESETS, getPreset, BUILTIN_FILTERS, filtersOf, saveFilter, deleteFilter, filterMatchAny, validateName,
   exportLas, parseLas, layerStatesDxfFinalizer, serializeLayerData, restoreLayerData, applyLoadedStates, fold, layerKey, renameLayerRefs,
 } from '../layerstates.js';
-import { sym } from '../lisp.js';
+import { sym } from '../lispbase.js';
 import { t, tn, tc } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------

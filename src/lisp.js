@@ -6,16 +6,12 @@ import { t } from './i18n.js';
 import { installEntityFns } from './lispent.js';
 import { installExtraFns } from './lispext.js';
 import { rtos, angtos, distof, angtof, atof } from './lispfmt.js';
+import { commentEnd, Sym, sym, LispError, PAUSE } from './lispbase.js';
+export { commentEnd, Sym, sym, LispError };
 
-/** s[j] === ';' ile başlayan LISP yorumunun son dizini: satır sonuna ya da ;| … |; bloğunun sonuna kadar */
-export function commentEnd(s, j) { const b = s[j + 1] === '|', k = s.indexOf(b ? '|;' : '\n', j + (b ? 2 : 1)); return k < 0 ? s.length : b ? k + 1 : k; }
-export class Sym { constructor(name) { this.name = name; } toString() { return this.name; } }
-const SYMS = new Map();
-export const sym = (n) => { n = n.toUpperCase(); let s = SYMS.get(n); if (!s) { s = new Sym(n); SYMS.set(n, s); } return s; };
 export class Cons { constructor(car, cdr) { this.car = car; this.cdr = cdr; } }
 export class Ename { constructor(id) { this.id = id; } }
 export class PickSet { constructor(ids) { this.ids = [...ids]; } }
-export class LispError extends Error {}
 export class Closure { constructor(name, params, locals, body, env) { Object.assign(this, { name, params, locals, body, env }); } }
 /** (exit) / (quit): komutu sessizce bitirir */
 export class Exit extends LispError { constructor(m = 'quit / exit abort') { super(m); this.lispCancel = true; this.lispExit = true; } }
@@ -29,7 +25,7 @@ const MAX_CALLS = 20000; // sonsuz özyineleme belleği doldurup uygulamayı kap
 export const errorText = (e) => (e?.lispExit ? 'quit / exit abort' : isCancel(e) ? 'Function cancelled' : String(e?.message ?? e));
 export class LFile { constructor(name, mode, text) { this.name = name; this.mode = mode; this.text = mode === 'r' ? text.replace(/\r\n?/g, '\n') : null; this.pos = 0; this.buf = mode === 'a' ? text : ''; this.open = true; } get lines() { return this.text == null ? null : this.text.split('\n'); } }
 
-const T = sym('T'), QUOTE = sym('QUOTE'), PAUSE = '\\', ERROR_FN = sym('*ERROR*'), NUL = sym('');
+const T = sym('T'), QUOTE = sym('QUOTE'), ERROR_FN = sym('*ERROR*'), NUL = sym('');
 const isNum = (x) => typeof x === 'bigint' || typeof x === 'number';
 const num = (x) => { if (typeof x === 'bigint') return Number(x); if (typeof x === 'number') return x; throw new LispError(t('hatalı bağımsız değişken tipi: sayı bekleniyordu: {x}', { x: show(x) })); };
 const int = (x) => { if (typeof x === 'bigint') return x; if (typeof x === 'number' && Number.isInteger(x)) return BigInt(x); throw new LispError(t('hatalı bağımsız değişken tipi: tam sayı bekleniyordu: {x}', { x: show(x) })); };

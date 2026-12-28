@@ -1,6 +1,6 @@
 // Araç paletleri ("Palet" sekmesi) ve klavye kısayolu özelleştirme.
 // Saf mantık (doğrulama, makro ayrıştırma, blok JSON yükü, kısayol denetimi) src/palettes.js içindedir.
-import { dieselEnv } from '../lispmore.js';
+import { dieselEnv } from '../lispbase.js';
 import { registerTab, registerCommand, registerAction, registerMenuItem, registerTool, registerLispInstaller, registry, getHost, registerDocState } from '../ext-api.js';
 import { COMMANDS, previewEntity, fmt } from '../editor.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS, SYMBOL_LAYERS, symbolSvg } from '../symbols.js';
@@ -9,7 +9,7 @@ import { isMod } from '../platform.js';
 import { ACI, nearestAci } from '../colors.js';
 import { colorProps } from '../props/common.js'; // Ü3.6: geçerli renk gerçek renk olabilir
 import { pickCurrent } from '../props/current.js';
-import { PAUSE } from '../lisp.js';
+import { PAUSE } from '../lispbase.js';
 import * as P from '../palettes.js';
 import { annoBlock, annotateInsert, appliedUnit } from '../anno/insert.js';
 import { drawThumb } from '../hatchpalette.js';
@@ -151,7 +151,7 @@ async function runMacro(text, label = t('Makro')) {
       if (cur.t === 'word' && P.isValueWord(cur.text) && ed.tool) { ed.input(cur.text); continue; } // etkin komuta değer
       if (!(await waitIdle(run))) throw CANCEL;
       run.cmd = null;
-      if (cur.t === 'diesel') { steps = [...steps.slice(0, i), ...P.expandDieselStep(cur, dieselEnv(lisp)), ...steps.slice(i + 1)]; i--; continue; }
+      if (cur.t === 'diesel') { await lisp?.ready?.(); steps = [...steps.slice(0, i), ...P.expandDieselStep(cur, dieselEnv(lisp)), ...steps.slice(i + 1)]; i--; continue; }
       if (cur.t === 'lisp') {
         if (!lisp) throw new Error(t('LISP yorumlayıcısı hazır değil'));
         lisp.steps = 0;

@@ -3,20 +3,12 @@
 // GÜVENLİK: işletim sistemi kayıt defteri, ortam değişkeni, dış program ve ObjectARX YOK; ayarlar yalnız VoltCAD'in kendi deposuna yazılır.
 import { Closure, Cons, Exit, LispError, Sym, T, asList, bool, int, listOf, show, str, sym, toNum, truthy } from './lisp.js';
 import { evalDiesel } from './diesel.js';
+import { dieselEnv } from './lispbase.js';
+export { dieselEnv };
 import { t } from './i18n.js';
 
 const CFG_KEY = 'voltcad.lisp.cfg', CFG_MAX = 262144;
 const base = (n) => String(n).split(/[\\/]/).pop();
-
-/** DIESEL ortamı: GETVAR / GETENV ve birim biçimleri yorumlayıcıdan */
-export function dieselEnv(ip) {
-  const g = (n) => ip.globals.get(sym(n));
-  return {
-    getvar: (n) => { try { const v = g('GETVAR')([n], ip); return typeof v === 'bigint' ? String(v) : v; } catch { return null; } },
-    getenv: (n) => g('GETENV')([n], ip),
-    units: { angtos: (a, m, p) => g('ANGTOS')([a, m == null ? null : BigInt(m), p == null ? null : BigInt(p)], ip), rtos: (v, m, p) => g('RTOS')([v, m == null ? null : BigInt(m), p == null ? null : BigInt(p)], ip) },
-  };
-}
 
 export function installLispMore(ip, host) {
   const d = (n, f) => ip.def(n, f), nil = (...n) => n.forEach((x) => d(x, () => null));

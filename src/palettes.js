@@ -9,7 +9,7 @@
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
 import { expandMacro, plainParen, VALUE_PAREN } from './diesel.js';
-import { commentEnd } from './lisp.js';
+import { commentEnd } from './lispbase.js';
 import { UNIT_MM } from './units.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { tess, newTessPass, primsBBox } from './geometry.js';

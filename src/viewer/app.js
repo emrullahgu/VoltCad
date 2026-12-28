@@ -23,6 +23,7 @@ import { printViewer } from './print.js';
 import { installPdfOpen } from './pdfopen.js';
 import { isPdfDoc, openPdfScale } from './pdfscale.js';
 import { openPrivacy, openAbout, openHelp } from './dialogs.js';
+import { installLateCommands } from './late.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
@@ -257,6 +258,7 @@ registerInit((H) => {
   registry.viewerOpen = createViewerOpen(H);
   registry.actions.reviewprint = registry.actions.reviewpdf = () => printViewer(H);
   registry.actions.reviewpublish = () => printViewer(H, true);
+  installLateCommands(H, registry);
   const disabled = new Set(['fileplatform', 'recentfiles', 'sharefile']);
   for (const id of disabled) delete registry.actions[id];
   for (const [alias, id] of Object.entries(registry.commands)) if (disabled.has(id)) delete registry.commands[alias];
@@ -272,7 +274,7 @@ registerInit((H) => {
     H.renderer?.imgCache?.clear();
     H.renderer?.adjCache?.clear();
     const g = readerGroup(model.name);
-    if (g) warmGroup(g);
+    if (g) warmGroup(g).then(() => warmGroup('ek')); // komutla yüklenen parçalar da çevrimdışı hazır olsun
     if (H.app) H.app.lastDistance = undefined; // önceki çizimin ölçümü PDF ölçeğinde kullanılmasın
     scaleButton(H);
     wrapPrompt(H);

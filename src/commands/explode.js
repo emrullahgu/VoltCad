@@ -6,7 +6,7 @@ import { isTiltedOcs } from '../ocs.js';
 import { t, tn } from '../i18n.js';
 import { explodeEntity } from '../modify.js';
 import { newId } from '../editor.js';
-import { isXrefBlock } from '../hygiene.js';
+import { isXrefBlock } from '../xrefflag.js';
 import { msg } from './util.js';
 
 const hasWidth = (e) => /^(LWPOLYLINE|POLYLINE2D)$/.test(e.type) && !!(e.constantWidth || e.startWidth || e.endWidth || e.vertices?.some((v) => v.startWidth || v.endWidth));

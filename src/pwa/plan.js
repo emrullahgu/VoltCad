@@ -40,9 +40,11 @@ export const LAZY_RULES = Object.freeze([
 ]);
 
 /** Grup sırası (arayüzde ve raporda) */
-const GROUP_ORDER = ['dwg', 'pdf', '3b', 'wasm'];
+const GROUP_ORDER = ['dwg', 'pdf', '3b', 'ek', 'wasm'];
 /** Web görüntüleyici: 3B görünümün çizim motoru açılışta yüklenmez (main.js dinamik alır); çevrimdışı önbelleğe ilk kullanımda girer */
 const VIEWER_3D = /^(three\.(core|module)|view3d)\.js$/;
+/** Web görüntüleyici: adında worker geçen işçiler (katı, kesit, seçim ağacı) açılışta çalışmaz */
+const VIEWER_WORKER = /worker(-[\w-]+)?\.js$/;
 
 /**
  * İsteğe bağlı kurallardan önce bakılan çekirdek istisnaları: açılışta zaten yüklenen ikililer. PlaneGCS (kısıt çözücü)
@@ -73,7 +75,7 @@ function ignored(fileName) { return PLAN_IGNORE.some((re) => re.test(fileName));
 
 /**
  * Tek varlığı sınıflar.
- * @param {{fileName:string, moduleIds?:string[]}} entry
+ * @param {{fileName:string, moduleIds?:string[], late?:boolean}} entry late: görüntüleyicide açılışta yüklenmeyen parça
  * @returns {{tier:'core'|'lazy'|'skip', group:string|null}}
  */
 export function classifyAsset(entry, { viewer = false } = {}) {
@@ -86,9 +88,11 @@ export function classifyAsset(entry, { viewer = false } = {}) {
   if (viewer && b === 'parser.worker.js') return { tier: 'lazy', group: 'dwg' };
   if (viewer && VIEWER_3D.test(b)) return { tier: 'lazy', group: '3b' };
   if (CORE_RULES.some((re) => re.test(b))) return { tier: 'core', group: null };
+  const late = viewer && (entry.late || VIEWER_WORKER.test(b));
   // kendi PDF yazıcımızın (src/pdf.js) parçası da 'pdf-….js' adını alabilir; açılışta gerekir, pdf.js değildir
   const own = Array.isArray(entry.moduleIds) && entry.moduleIds.length > 0 && !entry.moduleIds.some((id) => /[\\/]node_modules[\\/]/.test(String(id)));
   for (const r of LAZY_RULES) if (r.test.test(b) && !(own && r.group === 'pdf')) return { tier: 'lazy', group: r.group };
+  if (late) return { tier: 'lazy', group: 'ek' }; // komutla yüklenen parçalar; ilk çizim açılınca önbelleğe alınır (src/viewer/app.js)
   return { tier: 'core', group: null };
 }
 
