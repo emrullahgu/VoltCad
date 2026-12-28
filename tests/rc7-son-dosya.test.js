@@ -152,3 +152,17 @@ test('aynı DXF ikinci kez açılınca kendiliğinden oluşan ayarlar "pano veri
   assert.equal(projectSig(projectFor(store, K)), bos);
   assert.notEqual(projectSig({ ...yeni(), ext: { standards: { files: [{ name: 'a.dws' }], builtin: true } } }), bos);
 });
+
+test('başlangıç ekranında ÇİZGİ: önce yeni çizim açılır; açık çizimde ve başka komutta açılmaz', async () => {
+  const { Editor } = await import('../src/editor.js'), { setHost } = await import('../src/ext-api.js');
+  let n = 0; const doc = new CadDocument(), renderer = { doc, canvas: { addEventListener() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, W: 800, H: 600, viewRect: () => [0, 0, 100, 100], toScreen: (x, y) => [x, y], toWorld: (x, y) => [x, y], request() {}, requestOverlay() {}, zoomExtents() {} };
+  const app = { renderer, doc, fileName: null, prompt() {}, message() {}, onTool() {}, ensureDrawing() { n++; this.fileName = 'Yeni çizim.dxf'; } }, ed = new Editor(app); setHost({ editor: ed, app, doc, modelDoc: doc, renderer });
+  ed.run('ZE'); assert.equal(n, 0); ed.run('L'); assert.equal(n, 1); assert.equal(ed.tool?.name, 'line'); ed.cancel(true); ed.run('L'); assert.equal(n, 1);
+});
+
+test('Word grafiği: kesikli çizgi kendi kalınlığında parçalara bölünür', async () => {
+  const { dashes, emf } = await import('../src/emf.js');
+  const D = dashes([[0, 0], [10, 0], [10, 5]], [4, 2]); assert.deepEqual(D, [[[0, 0], [4, 0]], [[6, 0], [10, 0]], [[10, 2], [10, 5]]]);
+  const kalem = (o) => { const u = emf(20, 20, [{ k: 'path', pts: [[0, 0], [10, 0]], w: 0.3, stroke: '1 0 0', ...o }]), v = new DataView(u.buffer); for (let i = 0; i < u.length; i += v.getUint32(i + 4, true)) if (v.getUint32(i, true) === 38) return [v.getUint32(i + 12, true), v.getInt32(i + 16, true)]; return null; };
+  assert.deepEqual(kalem({ dash: [2, 1.2] }), [0, 30]); assert.deepEqual(kalem({}), [0, 30]);
+});

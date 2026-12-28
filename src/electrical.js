@@ -472,6 +472,6 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no)) && !nested.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
   if (skippedL) changes.push(lengthUnknownText());
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
-  pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
+  if (added.length) pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
   return { changes, added, stale };
 }

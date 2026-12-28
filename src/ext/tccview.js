@@ -2,6 +2,7 @@
 // Ik çizgileri), seçicilik değerlendirmesi + ayar önerileri, tablo içe aktarma (seçicilik CSV, eğri CSV, sigorta kapı
 // tablosu, açık JSON), SVG / PDF dışa aktarma, çizime yerleştirme, Hesap sekmesi ve elektrik hesap raporu bölümü.
 // Hesap çekirdeği: src/tcc/*.js (DOM'suz, tests/tcc*.test.js). Ayrıntı: docs/features/tcc.md
+import { typedPoint } from '../cmdline/coord.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
   MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, followName, tripModel, stepsOf, applySetting, normalizeTccDevice, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
@@ -565,7 +566,7 @@ registerTool('tccplace', (ed) => {
     W: ed.tol(520),
     size() { return [tt.W, tt.W * 2 / 3]; },
     setP() { ed.setPrompt(t('TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { v: fmtNum(tt.W, 2) })); },
-    onValue(s) { const v = parseNum(s); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
+    onValue(s) { const v = typedPoint(s) ? NaN : parseNum(s); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
     onPoint(p) {
       const R = runStudy(tccState(), { suggest: false });
       const [Wd, Hd] = tt.size();

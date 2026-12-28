@@ -1,5 +1,6 @@
 // Ark parlaması (IEEE 1584-2018) arayüzü: ARKPARLAMA penceresi, "Ark" sekmesi, etiket yerleştirme / PDF, CSV, rapor bölümü,
 // kural paketi (MESAJLAR) ve LISP. Hesap çekirdeği: src/arcflash/*.js (DOM'suz). Belge: docs/features/arcflash.md
+import { typedPoint } from '../cmdline/coord.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerReportSection, registerExportItem,
   registerLispInstaller, registerXdataField, extData, getHost, getShortCircuit,
@@ -110,7 +111,7 @@ registerTool('arclabelplace', (ed) => {
     size() { return [tv.W, (tv.W * (+st.settings.labelH || 105)) / (+st.settings.labelW || 148)]; },
     text() { return t('ARKETIKET — {okCount} etiket: ilk etiketin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { okCount: ok.length, v: String(+tv.W.toFixed(2)).replace('.', decimalSep()) }); },
     setP() { ed.setPrompt(tv.text()); },
-    onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
+    onValue(s) { const v = typedPoint(s) ? NaN : +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
     onPoint(p) {
       if (!ok.length) { ed.finishTool(t('Üretilecek etiket yok{v}', { v: skipped.length ? ` — ${skipped[0]}` : '' })); return; }
       const [Wd, Hd] = tv.size();

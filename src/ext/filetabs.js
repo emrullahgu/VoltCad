@@ -275,14 +275,14 @@ function askRecover(rows) {
         h('button', { class: 'btn', type: 'button', onclick: done(null) }, t('Sonra sor')), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: done('open') }, t('Kurtar'))));
   });
 }
-/** Tarayıcı klasörü vermez: adıyla saklanmış pano verisi bu dosyanın mı → true | false | null (yanıtsız). r: {t, p} */
-function askProject(name, r) {
+/** Tarayıcı klasörü vermez: adıyla saklanmış pano verisi bu dosyanın mı → true | false (sonraki kayıt sorulur) | 'none' (hiçbiri) | null (yanıtsız). r: {t, p}; more: aynı adla kalan kayıt. Odak "Evet"te değildir: Enter başka çizimin panosunu yüklemesin */
+function askProject(name, r, more = 0) {
   const { h, openDlg } = host, panels = r.p.list.map((p) => p?.name).filter(Boolean);
   return abortable(openDlg)((f, resolve, close) => {
-    const b = (v, label, cls) => h('button', { class: cls, type: 'button', autofocus: v, onclick: () => { resolve(v); close(); } }, label);
+    const b = (v, label, cls) => h('button', { class: cls, type: 'button', autofocus: v === (more ? 'none' : false), onclick: () => { resolve(v); close(); } }, label);
     f.append(h('h2', {}, t('Kayıtlı pano verisi')),
       h('p', {}, t('Bu tarayıcıda "{name}" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?', { name, panels: panels.slice(0, 6).join(', ') + (panels.length > 6 ? '…' : ''), when: new Date(r.t || 0).toLocaleString(numLocale()) })),
-      h('div', { class: 'actions' }, b(false, t('Hayır, boş panoyla aç'), 'btn'), b(true, t('Evet, bu dosyanın'), 'btn primary')));
+      h('div', { class: 'actions' }, b(more ? 'none' : false, t('Hayır, boş panoyla aç'), 'btn'), ...(more ? [b(false, t('Önceki kayda bak ({n} kayıt daha)', { n: more }), 'btn')] : []), b(true, t('Evet, bu dosyanın'), 'btn primary')));
   });
 }
 /** Depo durumu: 'wait' deneniyor · 'off' bu oturumda açılamadı (kalıcı uyarı; yalnız kullanıcı kapatır) · 'ready' uyarı kalkar */

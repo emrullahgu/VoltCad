@@ -1,5 +1,6 @@
 // OG/AG koruma rölesi koordinasyonu: Hesap sekmesi türü, KORUMA komutu (düzenleyici diyaloğu), zaman–akım grafiği
 // (SVG / PNG / çizime yerleştirme) ve elektrik hesap raporu bölümü. Hesap çekirdeği: src/mvprot.js (DOM'suz, test edilir).
+import { typedPoint } from '../cmdline/coord.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
   CURVES, CURVE_KEYS, RANGE_LO, GD_MIN, FAULT_LABEL, DEFAULT_STATE, newDevice, exampleState, coordinate, chartModel, chartSvg, chartEntities,
@@ -412,7 +413,7 @@ registerTool('mvprotplace', (ed) => {
     prompt: '',
     size() { return [tool.W, tool.W * 2 / 3]; },
     setP() { ed.setPrompt(t('KORUMA — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {W}; yeni genişlik için sayı yazın)', { W: fmtN(tool.W, 2) })); },
-    onValue(s) { const v = parseNum(s); if (v > 0) { tool.W = v; tool.setP(); return true; } return false; },
+    onValue(s) { const v = typedPoint(s) ? NaN : parseNum(s); if (v > 0) { tool.W = v; tool.setP(); return true; } return false; },
     onPoint(p) {
       const st = mpState();
       const m = modelOf(st);

@@ -165,7 +165,7 @@ const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error
 function view(onClose = null) {
   const H = getHost(), { h, fmt } = H;
   const wrap = h('div', { 'data-pv': 'root' });
-  extOpen([KEY, 'catalog'], currentDesign);
+  extOpen([KEY, 'catalog'], () => { const d = currentDesign(); pvStore().cur = d.id; });
   const build = () => {
     const s = pvStore();
     const d = currentDesign();

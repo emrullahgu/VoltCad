@@ -68,6 +68,11 @@ export function planRest(doc, native, { project = null, setProject = null } = {}
   };
   defs(doc.ltypes, (native.ltypes || []).filter((x) => x?.key && x.def).map((x) => [x.key, x.def]), t('çizgi tipi tanımları'));
   defs(doc.textStyles, (native.textStyles || []).filter((s) => s?.name).map((s) => [String(s.name).toUpperCase(), s]), t('yazı stili tanımları'));
+  { // sonradan eklenen tanımlar silinmez (başka yerde kullanılıyor olabilir): adıyla söylenir
+    const has = (l, f) => new Set((l || []).map(f)), up = (n) => String(n).toUpperCase(), L = has(native.layers, (x) => up(x.name)), S = has(native.textStyles, (x) => up(x?.name)), T = has(native.ltypes, (x) => up(x?.key)), B = has(native.blocks, (x) => x?.name);
+    const extra = [...[...doc.layers.keys()].filter((n) => !L.has(up(n))), ...[...doc.textStyles.values()].map((x) => x?.name).filter((n) => n && up(n) !== 'STANDARD' && !S.has(up(n))), ...[...doc.ltypes.keys()].filter((n) => !T.has(up(n)) && !/^(BYLAYER|BYBLOCK|CONTINUOUS)$/i.test(n)), ...[...doc.blocks.keys()].filter((n) => !n.startsWith('*') && !B.has(n))];
+    if (extra.length) left.push(t('sürümden sonra eklenen katman, stil ve blok tanımları ({list})', { list: extra.slice(0, 8).join(', ') + (extra.length > 8 ? '…' : '') }));
+  }
 
   const now = {};
   for (const k of EXT.nativeHooks || []) if (!SESSION.has(k.key)) { try { now[k.key] = json(k.save(doc)); } catch { /* okunamayan veri değiştirilmez */ } }

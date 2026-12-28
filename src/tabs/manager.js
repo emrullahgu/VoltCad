@@ -135,9 +135,10 @@ export function createTabs(o) {
     const keys = projectKeys({ fileName: name, fileId: f.id }), none = projectSig(core.newProject());
     if (projectFor(store, keys)) return { id: f.id };
     const list = projectsByName(store, name, f.others).filter((r) => projectSig(r.p) !== none);
-    for (const r of o.askProject ? list : []) {
+    for (const [i, r] of o.askProject ? list.entries() : []) {
       while (modalOpen()) await sleep(150);
-      const yes = await o.askProject(name, r);
+      const yes = await o.askProject(name, r, list.length - i - 1);
+      if (yes === 'none') break; // öbür kayıtlar sorulmaz
       if (yes == null) return { id: f.id }; // yanıtsız kapatıldı: bir sonraki açılışta yeniden sorulur
       if (yes) return { id: f.id, p: structuredClone(r.p) };
     }

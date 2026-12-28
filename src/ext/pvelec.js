@@ -6,8 +6,9 @@
 //   GESRAPOR, FVRAPOR, LISANSSIZRAPOR     lisanssız GES proje dosyası (PDF) — künye + kontrol listesi işaretleri
 // Kalıcılık: pano projesinin eklenti verisi extData('pvelec') = {v, items: {[STRING tasarım kimliği]: ayar}, meta, checklist}
 // (.vcad "panels" ve tarayıcı deposu). Tek hat şeması sıradan çizim nesneleridir (INSERT / LINE / TEXT → DXF / DWG).
+import { typedPoint } from '../cmdline/coord.js';
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, extOpen, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
 import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
@@ -89,7 +90,7 @@ function view() {
     if (!ds.length) { wrap.replaceChildren(h('div', { class: 'bad' }, t('FV dizi tasarımı yok — önce STRING komutuyla modül, evirici ve düzeni girin.')), h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('STRING') }, t('STRING penceresini aç'))); return; }
     const d = currentPvDesign();
     curId = d.id;
-    const c = elecCfg(d.id);
+    const c = extOpen([KEY], () => elecCfg(d.id)); // pencereyi açmak çizimi değiştirmiş saymaz
     const res = h('div', { class: 'result', 'data-pve': 'result' });
     const update = () => { persist(); render(); };
     const num = (o, k, a = {}, title = null) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), 'data-k': k, title, style: 'width:7em', ...a,
@@ -250,7 +251,7 @@ registerTool('pvsldplace', (ed) => {
     s: ((ed.app?.textHeight || planTextHeight(ed.doc)) / 0.16) || ed.tol?.(40) || 10, // şemanın yazısı sembol boyunun 0,16'sı (pv/sld.js)
     text() { return t('GESSLD — şemanın sol üst köşesini seçin (sembol boyu {v}; yeni boy için sayı yazın)', { v: fmtNum(tt.s, 2) }); },
     setP() { ed.setPrompt?.(tt.text()); },
-    onValue(v) { const n = parseNum(String(v)); if (n > 0) { tt.s = n; tt.setP(); return true; } return false; },
+    onValue(v) { const n = typedPoint(v) ? NaN : parseNum(String(v)); if (n > 0) { tt.s = n; tt.setP(); return true; } return false; },
     onPoint(p) {
       try {
         const r = placeSld(p, tt.s);

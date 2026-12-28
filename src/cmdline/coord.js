@@ -10,6 +10,12 @@ function unitDir(a) {
   return Math.abs(c) < 1e-12 ? [0, Math.sign(s)] : Math.abs(s) < 1e-12 ? [Math.sign(c), 0] : [c, s];
 }
 
+/**
+ * Yer sorulurken yazılan "32000,0" ve "33000,4000" noktadır, genişlik değil: sıfırla ya da dört ve daha çok haneyle biten kısım ondalık olarak yazılmaz.
+ * "12,5" sayı kalır (Türkçe ondalık); kesin nokta her zaman #12,5 ile yazılır.
+ */
+export const typedPoint = (s) => /^\s*[-+]?[\d.]+\s*,\s*(?:[-+]\d|0+\s*$|\d{4,}|\d+\.\d)/.test(String(s ?? ''));
+
 /** Ondalık ayırıcısı nokta olan sayı ya da kesir ("1/2", "1-3/4"); sayı değilse NaN ("1.5.2" gibi bozuk girdi nokta üretmez) */
 export function coordNum(s) {
   if (DEC.test(s)) return +s;
