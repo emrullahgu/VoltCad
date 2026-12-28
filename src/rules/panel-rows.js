@@ -14,7 +14,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { usedDeviceText } from '../selectivity.js';
-import { loopMissText } from './panel-level.js';
+import { loopMissText, netUnkText } from './panel-level.js';
 import { medicalOf } from '../medical.js';
 import { panelProtErrors } from '../net/protection.js';
 import { toOut } from '../i18nout.js';
@@ -76,8 +76,8 @@ export const ROW_RULES = [
   {
     kind: 'miss', code: 'PNL.MISSING', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1',
     fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
-    when: (x) => missingOf(x.row).length > 0,
-    text: (x) => t('Kontrol edilemedi — girilmedi: {list}', { list: missingOf(x.row).map((k) => MISSING[k]()).join(', ') }),
+    when: (x) => missingOf(x.row).length > 0 || !!x.row.missing?.includes('net'),
+    text: (x) => [missingOf(x.row).length ? t('Kontrol edilemedi — girilmedi: {list}', { list: missingOf(x.row).map((k) => MISSING[k]()).join(', ') }) : '', x.row.missing.includes('net') ? netUnkText(x.row.netUnk, t) : ''].filter(Boolean).join('; '),
   },
   {
     kind: 'cable', code: 'PNL.CABLE', severity: 'error', clause: 'IEC 60364-5-52 523',

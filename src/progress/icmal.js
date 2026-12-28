@@ -83,29 +83,30 @@ export function normalizeTemplate(t) {
  * @returns {{pn: number|null, how: 'none'|'direct'|'index', warnings: string[], terms: {key, label, weight, base, cur, ratio}[]}}
  */
 export function priceIndex(tpl, period) {
-  const warnings = [], terms = [];
+  const warnings = [], terms = [], gaps = [];
   if (!tpl?.esc?.on) return { pn: null, how: 'none', warnings, terms };
   if (period?.esc?.pn != null) return { pn: period.esc.pn, how: 'direct', warnings, terms };
   const T = tpl.esc.terms || [];
-  if (!T.length) { warnings.push(t('Fiyat farkı açık ama endeks terimi tanımlı değil (Pn girilmeli)')); return { pn: null, how: 'none', warnings, terms }; }
+  if (!T.length) { warnings.push(t('Fiyat farkı açık ama endeks terimi tanımlı değil (Pn girilmeli)')); return { pn: null, how: 'none', warnings, terms, gaps: [...warnings] }; }
   let pn = 0, wsum = 0, ok = true;
   for (const tm of T) {
     const cur = num(period?.esc?.idx?.[tm.key]);
     const ratio = tm.base > 0 && cur != null ? cur / tm.base : null;
     terms.push({ ...tm, cur, ratio });
     wsum += tm.weight || 0;
-    if (ratio == null) { ok = false; warnings.push(tm.base > 0 ? t('{label}: dönem endeksi girilmemiş', { label: tm.label }) : t('{label}: temel endeks girilmemiş', { label: tm.label })); continue; }
+    if (ratio == null) { ok = false; warnings.push(tm.base > 0 ? t('{label}: dönem endeksi girilmemiş', { label: tm.label }) : t('{label}: temel endeks girilmemiş', { label: tm.label })); gaps.push(warnings.at(-1)); continue; }
     pn += (tm.weight || 0) * ratio;
   }
   if (Math.abs(wsum - 1) > 1e-6) warnings.push(t('Fiyat farkı ağırlıkları toplamı {wsum} (1 olmalı)', { wsum: (+wsum.toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 }) }));
-  return { pn: ok ? round(pn, 6) : null, how: ok ? 'index' : 'none', warnings, terms };
+  return { pn: ok ? round(pn, 6) : null, how: ok ? 'index' : 'none', warnings, terms, gaps };
 }
 
 /**
  * Tüm dönemlerin icmali.
  * @param {object} tpl normalizeTemplate()
  * @param {object} q computeQuantities() sonucu
- * @returns {{rows: object[]}} her dönem için {p, now: {...}, cum: {...}, prev: {...}, pn, ded: [{id,label,now,cum,prev}], warnings}
+ * @returns {{rows: object[]}} her dönem için {p, now: {...}, cum: {...}, prev: {...}, pn, ded: [{id,label,now,cum,prev}], warnings, gaps}
+ *   gaps: ödenecek tutarı eksik bırakan girilmemiş değerler (metin); escGap: fiyat farkı açık ama hesaplanamadı (0,00 bir sonuç değildir)
  */
 export function computeIcmal(tpl, q) {
   const acc = { work: 0, esc: 0, total: 0, vat: 0, gross: 0, dedTotal: 0, pay: 0 };
@@ -114,7 +115,7 @@ export function computeIcmal(tpl, q) {
   const dacc = new Map(), dname = new Map();
   const out = [];
   for (const P of q.periods) {
-    const p = P.p, warnings = [];
+    const p = P.p, warnings = [], gaps = [];
     const S = p.locked && p.snap?.icmal ? p.snap.icmal : null;
     if (S) {
       const n2 = (o, k) => round(num(o?.[k], 0), 2);
@@ -124,23 +125,23 @@ export function computeIcmal(tpl, q) {
       for (const k of Object.keys(acc)) acc[k] = cum[k];
       const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum') }));
       for (const d of ded) { dacc.set(d.id, d.cum); dname.set(d.id, d.label); }
-      out.push(addRedo({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, warnings: [...P.warnings, ...warnings] }, P.redo || 0));
+      out.push(addRedo({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, gaps: Array.isArray(S.gaps) ? S.gaps.map(String) : [], escGap: !!S.escGap, warnings: [...P.warnings, ...warnings, ...(Array.isArray(S.gaps) ? S.gaps.map(String) : [])] }, P.redo || 0));
       continue;
     }
     const A = P.work.now;
     const pi = priceIndex(tpl, p);
     warnings.push(...pi.warnings);
-    let F = 0, escHow = 'none';
+    let F = 0, escHow = 'none', escGap = false;
     if (tpl.esc?.on) {
       if (p.esc?.amount != null) { F = round(p.esc.amount, 2); escHow = 'manual'; }
       else if (pi.pn != null) {
-        if (tpl.esc.B == null) warnings.push(t('Fiyat farkı B katsayısı girilmemiş (fiyat farkı hesaplanmadı)'));
+        if (tpl.esc.B == null) { escGap = true; gaps.push(t('Fiyat farkı B katsayısı girilmemiş (fiyat farkı hesaplanmadı)')); warnings.push(gaps.at(-1)); }
         else { F = round(A * tpl.esc.B * (pi.pn - 1), 2); escHow = pi.how; }
-      }
+      } else { escGap = true; gaps.push(...pi.gaps); }
     }
     const T = round(A + F, 2);
     const vp = p.vatPct != null ? p.vatPct : tpl.vatPct;
-    if (vp == null) warnings.push(t('KDV oranı girilmemiş (0 alındı) — şablonda ya da dönemde girin'));
+    if (vp == null) { gaps.push(t('KDV oranı girilmemiş (0 alındı) — şablonda ya da dönemde girin')); warnings.push(gaps.at(-1)); }
     const V = round(T * (vp || 0) / 100, 2);
     const G = round(T + V, 2);
     const bases = { work: A, total: T, vat: V, gross: G };
@@ -150,7 +151,7 @@ export function computeIcmal(tpl, q) {
       let v;
       if (d.kind === 'manual') v = round(num(p.ded?.[d.id], 0), 2);
       else if (p.ded?.[d.id] != null) v = round(p.ded[d.id], 2); // dönemde elle düzeltme
-      else { if (d.rate == null) warnings.push(t('"{label}": oran girilmemiş', { label: d.label })); v = round((bases[d.base] || 0) * (d.rate || 0) / 100, 2); }
+      else { if (d.rate == null) { gaps.push(t('"{label}": oran girilmemiş', { label: d.label })); warnings.push(gaps.at(-1)); } v = round((bases[d.base] || 0) * (d.rate || 0) / 100, 2); }
       const prev = dacc.get(d.id) || 0, cum = round(prev + v, 2);
       dacc.set(d.id, cum); dname.set(d.id, d.label);
       ded.push({ id: d.id, label: d.label, now: v, prev, cum });
@@ -164,7 +165,7 @@ export function computeIcmal(tpl, q) {
     const prev = { ...acc };
     for (const k of Object.keys(acc)) acc[k] = round(acc[k] + now[k], 2);
     if (pay < 0) warnings.push(t('Ödenecek tutar negatif'));
-    out.push(addRedo({ p, now, prev, cum: { ...acc }, pn: pi.pn, escHow, escTerms: pi.terms, vatPct: vp, ded, warnings: [...P.warnings, ...warnings] }, P.redo || 0));
+    out.push(addRedo({ p, now, prev, cum: { ...acc }, pn: pi.pn, escHow, escTerms: pi.terms, vatPct: vp, ded, gaps, escGap, warnings: [...P.warnings, ...warnings] }, P.redo || 0));
   }
   return { rows: out };
 }

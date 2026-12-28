@@ -95,6 +95,16 @@ function sized(H, width, build) {
 }
 const newId = (N, prefix) => { const used = new Set([...N.sources.map((s) => s.id), ...N.couplings.map((c) => c.id)]); let i = 1; while (used.has(`${prefix}${i}`)) i++; return `${prefix}${i}`; };
 
+/** Silinen kaynağın / kuplajın şalter durumu modlarda kalmasın: aynı kimliği (K1) alan yeni kuplaj eski modda kendiliğinden kapanırdı. Yalnız bu kuplaj için önerilmiş mod da silinir */
+function dropSwitch(D, x) {
+  if (!x) return;
+  const q = `Q:${x.id}`, hit = D.modes.filter((m) => q in m.sw);
+  for (const m of hit) delete m.sw[q];
+  D.modes = D.modes.filter((m) => !m.id.startsWith(`CUT-${x.id}-`));
+  delete D.switches[q]; for (const k of [`K:${x.id}`, `I:${x.id}`]) delete D.lines[k];
+  if (hit.length) getHost().toast?.(t('{name} işletme modlarından da çıkarıldı ({modes}). Modları "İşletme modları" sekmesinde denetleyin.', { name: x.name || x.id, modes: hit.map((m) => m.name).join(', ') }));
+}
+
 /**
  * Tek diyalog, üç görünüm: 'model' (kaynak / kuplaj / sistem), 'modes' (matris), 'check' (bulgular + mod özeti).
  * Düzenlemeler taslak üzerinde yapılır; "Kaydet" doc.net'e tek geri alma adımıyla yazar.
@@ -159,7 +169,7 @@ export async function netDialog(view = 'modes') {
           td(sel(s.nEarth, nEarthOpts, (v) => edit((D) => { D.sources[i].nEarth = v; }))),
           td(...keys.map((k) => h('label', { style: 'display:inline-block;margin:0 6px 2px 0;font-size:11px' }, PARAM_LABELS[k], ' ', numIn(s.params[k], (v) => edit((D) => { D.sources[i].params[k] = v; }), '62px')))),
           td(sel(s.sw.poles, polesOpts, (v) => edit((D) => { D.sources[i].sw.poles = v ? +v : null; })), ' ', sel(s.sw.normal, [['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.sources[i].sw.normal = v; }), STATE), h('br'), h('span', { class: 'muted', style: 'font-size:11px' }, n ? `${[...M.switches.values()].find((w) => w.branch === `I:${s.id}`)?.id || ''} · ${eq(n)}` : t('bağlanmadı'))),
-          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.sources.splice(i, 1); }) }, t('Sil'))));
+          td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { dropSwitch(D, D.sources.splice(i, 1)[0]); }) }, t('Sil'))));
       });
       const cpRows = draft.couplings.map((c, i) => h('tr', {},
         td(h('b', {}, c.id), h('br'), txtIn(c.name, (v) => edit((D) => { D.couplings[i].name = v; }), '80px')),
@@ -169,7 +179,7 @@ export async function netDialog(view = 'modes') {
         td(sel(c.poles, polesOpts, (v) => edit((D) => { D.couplings[i].poles = v ? +v : null; }))),
         td(sel(c.normal, [['open', t('normalde açık')], ['closed', t('normalde kapalı')]], (v) => edit((D) => { D.couplings[i].normal = v; }), STATE)),
         td(h('label', {}, h('input', { type: 'checkbox', checked: c.locked, onchange: (e) => edit((D) => { D.couplings[i].locked = e.target.checked; }) }), ' ' + t('kilitli'))),
-        td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.couplings.splice(i, 1); }) }, t('Sil')))));
+        td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { dropSwitch(D, D.couplings.splice(i, 1)[0]); }) }, t('Sil')))));
       const swRows = switchList(M).filter((s) => s.role !== 'coupling' && !(s.role === 'incomer' && M.branches.get(s.branch)?.source !== M.defaultSource)).map((s) => h('tr', {},
         td(s.label), td(SWITCH_ROLE[s.role] || s.role),
         td(sel(draft.switches[s.id]?.poles ?? '', polesOpts, (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), poles: v ? +v : null }; }))),
@@ -233,7 +243,7 @@ export async function netDialog(view = 'modes') {
             sumRow(t('Hata'), (T) => (T ? String(T.issues.filter((i) => i.severity === 'error').length) : ''))))
           : h('p', { class: 'muted' }, t('Kayıtlı işletme modu yok — hesaplar şalterlerin normal durumuyla yapılır. "Önerilen modları ekle" normal, kaynak devre dışı (kuplajla aktarma) ve jeneratör/KGK acil modlarını üretir.'))),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;flex-wrap:wrap' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const have = new Set(D.modes.map((m) => m.id)); for (const m of suggestModes(M)) if (!have.has(m.id)) D.modes.push(m); }) }, t('Önerilen modları ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { const have = new Set((draft.modes || []).map((m) => m.id)), add = suggestModes(M).filter((m) => !have.has(m.id)); if (!add.length) { getHost().toast?.(t('Eklenecek önerilen mod yok: önerilenlerin hepsi listede. Başka bir durum için "+ Boş mod" ile ekleyip hücrelere tıklayın.')); return; } edit((D) => { D.modes.push(...add); }); } }, t('Önerilen modları ekle')),
           h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { let i = D.modes.length + 1; while (D.modes.some((m) => m.id === `M${i}`)) i++; D.modes.push({ id: `M${i}`, name: t('Mod {i}', { i }), kind: 'other', sw: {}, active: true }); }) }, t('+ Boş mod')),
           h('label', { style: 'font-size:12px' }, h('input', { type: 'checkbox', checked: showCircuits, onchange: (e) => { showCircuits = e.target.checked; render(); } }), t(' devre şalterlerini göster'))),
         h('p', { class: 'note' }, t('Soluk hücre: şalterin normal durumu (modda yazılmamış). Hücreye tıklamak o modda durumu tersine çevirir; yeniden tıklamak normale döndürür. Etkin mod (radyo) yük akışı ve kısa devre hesaplarına geçer; "hesaba kat" işaretli modlar zarf (en kötü durum) hesabına girer.')));

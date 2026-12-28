@@ -4,7 +4,7 @@
 //   {version, title, Un [V], devices: TCC kaydı[] (kaynaktan yüke sıralı), overlays: [{id, type:'cable'|'trafo'|'motor', on, dev, …}],
 //    Ik: {max [A], min [A], from, panel}, table: seçicilik tablosu satırları, gates: sigorta kapı tablosu, extraPairs: [{up, down}],
 //    dt [s], report}
-import { normalizeTccDevice, newTccDevice, tripModel, newId, TCC_SCHEMA } from './devices.js';
+import { normalizeTccDevice, newTccDevice, followName, tripModel, newId, TCC_SCHEMA } from './devices.js';
 import { evaluatePair, suggestSettings, studyPairs, pairText } from './coord.js';
 import { cableCheck, trafoCheck, motorCheck } from './overlays.js';
 import { checkGates, gateFor, checkConventional } from './fuse.js';
@@ -26,7 +26,7 @@ export function normalizeStudy(st) {
   const def = DEFAULT_STUDY();
   for (const [k, v] of Object.entries(def)) if (!(k in st) || st[k] == null) st[k] = v;
   // zaten normal biçimdeki kayıtlar aynı nesne olarak kalır (açık düzenleyicideki başvurular bozulmaz)
-  st.devices = (Array.isArray(st.devices) ? st.devices : []).map((d) => (d?.schema === TCC_SCHEMA && d.device?.settings && d.parametric?.model && d.curves && d.letThrough && d.source ? d : normalizeTccDevice(d)));
+  st.devices = (Array.isArray(st.devices) ? st.devices : []).map((d) => (d?.schema === TCC_SCHEMA && d.device?.settings && d.parametric?.model && d.curves && d.letThrough && d.source ? d : normalizeTccDevice(d))).map(followName);
   st.overlays = (Array.isArray(st.overlays) ? st.overlays : []).filter((o) => OVERLAY_DEFAULTS[o?.type]);
   for (const o of st.overlays) { const def = newOverlay(o.type); for (const [k, v] of Object.entries(def)) if (!(k in o)) o[k] = v; }
   if (!st.Ik || typeof st.Ik !== 'object') st.Ik = def.Ik;

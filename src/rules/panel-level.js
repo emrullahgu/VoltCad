@@ -22,7 +22,9 @@ export function feedDropMiss(pn) {
   const L = !(given(f.L) && +f.L >= 0), S = posOf(f.S) == null;
   return L && S ? 'feedLS' : L ? 'feedL' : S ? 'feedS' : 'feedX';
 }
-export const feedMissText = (miss, t) => ({
+/** net: beslemenin işletme modlarındaki akımı neden bilinmiyor (computeProject res.cumNet) */
+export const feedMissText = (miss, t, net = []) => ({
+  net: () => t('Kaynaktan Σ%e kontrol edilemedi: {list}', { list: (net || []).map((u) => netLoadWhy(u, t)).join('; ') }),
   feedBW: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının X′ değeri girilmedi'),
   feedS: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının kesiti girilmedi'),
   feedLS: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının boyu ve kesiti girilmedi'),
@@ -140,6 +142,7 @@ const netLoadWhy = ({ k, list = [] }, t) => ({
   mode: () => t('kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde "{button}" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin', { list: list.join(', '), button: t('Önerilen modları ekle') }),
   off: () => t('kuplajın kapalı olduğu "{mode}" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun "{box}" kutusunu işaretleyin', { mode: list.map((s) => modeName(s, t)).join(', '), box: t(' hesaba kat').trim() }),
 }[k] || (() => t('yük akışı çözülemedi')))();
+export const netUnkText = (unk, t) => t('İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}', { list: (unk || []).map((u) => netLoadWhy(u, t)).join('; ') });
 /** Ana şalter en büyük çıkış korumasından küçük: o devre tam yüklenince önce ana şalter açar */
 export const mainCbText = (res, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: res.main, In: res.warnMainCb.In, no: res.warnMainCb.no });
 /** Kullanılan topraklama sistemlerinin otomatik kesme kuralları (rapor ve pano penceresi) */
@@ -220,7 +223,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü kontrol edilemedi', { list: res.incomplete.join(', ') }));
     else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi'));
     else if (res.netLoad?.unk.length) {
-      add('PNL.LOADUNK', t('İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}', { list: res.netLoad.unk.map((u) => netLoadWhy(u, t)).join('; ') }));
+      add('PNL.LOADUNK', netUnkText(res.netLoad.unk, t));
       if (res.netLoad.unk.some((u) => u.k === 'mode' || u.k === 'off')) out.at(-1).noMode = true;
     }
     const by = new Map();

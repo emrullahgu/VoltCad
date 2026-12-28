@@ -4,7 +4,7 @@
 // Hesap çekirdeği: src/tcc/*.js (DOM'suz, tests/tcc*.test.js). Ayrıntı: docs/features/tcc.md
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
-  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, tripModel, stepsOf, applySetting, normalizeTccDevice, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
+  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, followName, tripModel, stepsOf, applySetting, normalizeTccDevice, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
 } from '../tcc/devices.js';
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
@@ -19,7 +19,7 @@ import { CLASS3, ICN3 } from '../tcc/gg.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
-import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang, numLocale } from '../i18n.js';
 import { alanDenetimi, geriAl } from '../karar.js';
 import { recordText } from '../catalog.js';
 import { tData } from '../i18n-data.js';
@@ -50,6 +50,7 @@ const statusOut = (s) => (STATUS[s] ? tOut(STATUS[s][0]) : '');
 const LEVEL_STYLE = { tam: OKS, kısmi: WARNS, yok: BADS, bilinmiyor: 'opacity:.7' };
 /** Seçicilik düzeyi veri anahtarı (tam / kısmi / kısmi? / yok / bilinmiyor) → görüntü metni; anahtarın kendisi çevrilmez */
 const LEVEL_LABEL = { tam: N_('tam'), kısmi: N_('kısmi'), 'kısmi?': N_('kısmi?'), yok: N_('yok'), bilinmiyor: N_('bilinmiyor') };
+const SOURCE_LABEL = { standard: N_('standart'), parametric: N_('parametrik'), catalog: N_('katalog'), user: N_('kullanıcı'), digitised: N_('sayısallaştırılmış') };
 const levelText = (l) => (LEVEL_LABEL[l] ? t(LEVEL_LABEL[l]) : l ?? '');
 const levelTextOut = (l) => (LEVEL_LABEL[l] ? tOut(LEVEL_LABEL[l]) : l ?? '');
 
@@ -173,7 +174,7 @@ function pointsEditor(d, onChange) {
     h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en erken / erime öncesi (min)')), ta('min', t('boş: en geç eğriden türetilir'))),
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en geç / toplam kesme (max)')), ta('max', t('ör. 160; 7200')))),
-    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${d.source.type}${d.source.ref ? ' — ' + tData(d.source.ref) : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
+    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${SOURCE_LABEL[d.source.type] ? t(SOURCE_LABEL[d.source.type]) : d.source.type}${d.source.ref ? ' — ' + tData(d.source.ref) : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
 }
 
 // ---------------------------------------------------------------- kaplama kartı
@@ -332,7 +333,7 @@ function resultsView(st, R, onChange) {
   if (R.pairs.length) {
     const rows = R.pairs.map((p) => h('tr', { 'data-pair': `${p.up.id}>${p.down.id}` },
       h('td', { style: 'white-space:normal;font-weight:600' }, `${p.up.name} → ${p.down.name}${p.auto ? '' : t(' (seçilmiş)')}`),
-      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, levelText(p.res.level).toUpperCase()), farkli.has(p.up.id) || farkli.has(p.down.id) ? h('div', { 'data-fark': 'pano', style: `${WARNS};font-size:10.5px;white-space:normal` }, t('panodaki ayardan farklı')) : null),
+      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, levelText(p.res.level).toLocaleUpperCase(numLocale())), farkli.has(p.up.id) || farkli.has(p.down.id) ? h('div', { 'data-fark': 'pano', style: `${WARNS};font-size:10.5px;white-space:normal` }, t('panodaki ayardan farklı')) : null),
       h('td', { class: 'n' }, fA(p.res.Is)),
       h('td', { style: 'white-space:normal;font-size:11.5px' }, p.text, ...[...p.res.notes, ...p.res.warnings].map((n) => h('div', { class: 'muted', style: 'font-size:10.5px' }, n)),
         p.res.ground ? h('div', { style: 'font-size:10.5px' }, `G: ${levelText(p.res.ground.level)}${p.res.ground.Is ? `, Is ${fA(p.res.ground.Is)}` : ''}`) : null),
@@ -410,7 +411,7 @@ function editorView(st) {
   const H = getHost(), { h } = H;
   const left = h('div', { class: 'tcc-left', style: 'max-height:70vh;overflow:auto;padding-right:6px' });
   const right = h('div', { class: 'tcc-right', style: 'max-height:70vh;overflow:auto' });
-  const onChange = (rebuild) => { persist(); if (rebuild) build(); else refreshRight(); };
+  const onChange = (rebuild) => { if (rebuild) st.devices.forEach(followName); persist(); if (rebuild) build(); else refreshRight(); };
   const refreshRight = () => {
     const R = runStudy(st);
     right.replaceChildren(chartView(st, () => { persist(); build(); }), h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Tutamakları (○) sürükleyin: yatay alma akımı, düşey süre; adımlara oturur (Shift: serbest). Kilitli cihazlarda tutamak yoktur.')),

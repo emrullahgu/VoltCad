@@ -65,6 +65,7 @@ export function pointsModel(dev) {
   if (!mn.length && !mx.length) {
     const std = isFuse && d.fuseClass === 'gG' && gates?.(In, d.fuseSys); // çiftler standart sınır değerleriyle değerlendirilir: hata değil, bilgi
     if (std) out.std = true;
+    if (std) out.basis = t('IEC 60269 sınır değerleri');
     out.errors.push(std ? t('Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez') : isFuse ? t('Sigorta eğrisi yok: üretici ya da sayısallaştırılmış nokta tablosu girin (hazır sigorta eğrisi dağıtılmaz)') : t('Nokta tablosu boş'));
     out.tmin = () => Infinity; out.tmax = () => Infinity;
     return out;

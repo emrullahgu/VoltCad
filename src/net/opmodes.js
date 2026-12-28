@@ -336,6 +336,7 @@ function closeCouplings(M, mode) {
  * Önerilen modlar: normal; her asıl kaynak devre dışı (kuplajla aktarma); her yedek kaynak için acil mod
  * (asıl kaynaklar açık, yedek kapalı, kuplajlar gerektiği kadar kapalı). Yedek kaynak tali panodaysa o panonun ana şalteri de
  * açılır: tali panonun KGK'sı ya da jeneratörü üst panoyu geri beslemez.
+ * Bu modların hiçbirinde kapanmayan kuplaj (ör. aynı ana panonun iki tali panosu arasında) için: bir ucun beslemesi kesik, kuplaj kapalı.
  */
 export function suggestModes(M) {
   const out = [{ id: 'NORMAL', name: t('Normal işletme'), kind: 'normal', sw: {}, allowParallel: false, active: true }];
@@ -357,6 +358,17 @@ export function suggestModes(M) {
     const fed = (M.adj.get(g) || []).map((x) => M.branches.get(x).b);
     for (const b of M.branches.values()) if (b.kind === 'feeder' && fed.includes(b.b)) for (const sw of b.switches) { const w = M.switches.get(sw); if (w?.role === 'main' && !w.locked) m.sw[sw] = 'open'; }
     out.push(closeCouplings(M, m));
+  }
+  for (const b of M.branches.values()) {
+    if (b.kind !== 'coupling' || b.switches.some((s) => M.switches.get(s).locked) || out.some((m) => branchClosed(M, m, b.id))) continue;
+    for (const end of b.dir === 'a2b' ? [b.b] : [b.a, b.b]) {
+      const n = M.nodes.get(end), sw = `M:${n?.panel}`, s = n?.panel && M.switches.get(sw);
+      if (!s || s.locked) continue;
+      const m = { id: `CUT-${b.id.replace(/^K:/, '')}-${n.panel}`, name: t('{v1} beslemesi kesik (kuplaj kapalı)', { v1: n.name }), kind: 'coupling', sw: { ...out[0].sw, [sw]: 'open' }, allowParallel: false, active: true };
+      for (const q of b.switches) m.sw[q] = 'closed';
+      const T = topology(M, m), I = T.islands[T.islandOf.get(end)];
+      if (T.energized.has(b.a) && T.energized.has(b.b) && I.sources.length === 1) out.push(m);
+    }
   }
   return out;
 }

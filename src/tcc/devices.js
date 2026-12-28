@@ -51,12 +51,21 @@ export function defaultSettings(model) {
 }
 
 /** Yeni cihaz kaydı */
+/** Yeni cihaza verilen ad: anma akımını ve türü taşır */
+const autoName = (m, In, curve, cls) => (m === 'MCB-60898' ? `${curve}${In}` : m === 'FUSE' ? `${cls} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : tc('açma', 'Eğri')} ${In} A`);
+const AUTO_NAME = { 'MCB-60898': /^[BCDKZ]\d+(\.\d+)?$/, FUSE: /^(gG|aM) \d+(\.\d+)? A$/, 'ETU-LSIG': /^ETU \d+(\.\d+)? A$/, 'TM-60947': /^TM \d+(\.\d+)? A$/ };
+/** Kendiliğinden verilmiş ad anma akımını, eğriyi ve sınıfı izler: 250 A yapılan sigorta raporda "gG 63 A" kalmasın. Kullanıcının yazdığı ada dokunulmaz (yerinde) */
+export function followName(d) {
+  const m = d?.parametric?.model, v = d?.device;
+  if (v?.In > 0 && AUTO_NAME[m]?.test(String(d.name ?? ''))) { const n = autoName(m, v.In, v.curve || 'C', v.fuseClass || 'gG'); if (n !== d.name) d.name = n; }
+  return d;
+}
 export function newTccDevice(model = 'MCB-60898', o = {}) {
   const m = MODELS[model] ? model : 'MCB-60898';
   const In = num(o.In, m === 'MCB-60898' ? 16 : m === 'TM-60947' ? 160 : m === 'ETU-LSIG' ? 400 : m === 'FUSE' ? 63 : 100);
   return normalizeTccDevice({
     id: o.id || newId(),
-    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : tc('açma', 'Eğri')} ${In} A`),
+    name: o.name || autoName(m, In, o.curve || 'C', o.fuseClass || 'gG'),
     color: o.color ?? null,
     locked: !!o.locked,
     device: { catalogId: o.catalogId || null, type: MODELS[m].type, In, curve: o.curve || 'C', fuseClass: o.fuseClass || 'gG', settings: { ...defaultSettings(m), ...(o.settings || {}) } },

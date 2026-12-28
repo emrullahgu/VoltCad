@@ -14,7 +14,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, icmalRows } from '../progress/model.js';
+import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, icmalRows, icmalNow } from '../progress/model.js';
 import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity, qtyDigits, overQty, currencyClash } from '../progress/contract.js';
 import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz } from '../progress/periods.js';
 import { sampleTemplate, normalizeTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
@@ -327,7 +327,7 @@ function render(el) {
   const sum = h('div', { class: 'result', style: 'margin-top:0' },
     h('div', {}, t('Sözleşme bedeli: '), h('b', {}, money(res.total, cur)), h('span', { class: 'muted' }, t(' · {n} kalem{v}', { n: C.items.length, v: C.frozenAt ? t(' · dondurulma {frozenAt}', { frozenAt: dateUi(C.frozenAt) }) : '' }))),
     p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: dateUi(p.date) || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: P.contract.total > 0 ? ` (${pctUi(dec(I.cum.work / P.contract.total * 100, 1))})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
-    p ? h('div', {}, t('Ödenecek (bu dönem): '), h('b', { class: 'ok' }, money(I.now.pay, cur))) : null,
+    p ? h('div', {}, t('Ödenecek (bu dönem): '), I.gaps?.length ? h('b', { style: 'color:var(--unchecked)', 'data-gap': I.gaps.length }, t('{tutar} — kesin değil, eksik girdi: {list}', { tutar: money(I.now.pay, cur), list: [...new Set(I.gaps)].join('; ') })) : h('b', { class: 'ok' }, money(I.now.pay, cur))) : null,
     st.template.fictional ? h('div', { class: 'bad' }, t('KURGUSAL örnek şablon etkin — oranlar gerçek değildir')) : null);
 
   const tools = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:6px 0' },
@@ -454,7 +454,7 @@ function render(el) {
     const tb = h('tbody');
     for (const [label, k] of icmalRows(I)) {
       if (k === 'ded') { for (const d of I.ded) tb.append(h('tr', {}, h('td', {}, `  ${d.label}`), h('td', { class: 'n' }, money(d.now)), h('td', { class: 'n' }, money(d.cum)))); continue; }
-      tb.append(h('tr', {}, h('td', {}, k === 'pay' ? h('b', {}, label(I)) : label(I)), h('td', { class: 'n' }, money(I.now[k])), h('td', { class: 'n' }, money(I.cum[k]))));
+      tb.append(h('tr', {}, h('td', {}, k === 'pay' ? h('b', {}, label(I)) : label(I)), h('td', { class: 'n' }, icmalNow(I, k, money)), h('td', { class: 'n' }, money(I.cum[k]))));
     }
     const tpl = st.template;
     const perEsc = tpl.esc.on ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },

@@ -771,7 +771,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     const m = l.meta || {};
     const pr = panelRes?.get?.(m.pano);
     const row = pr?.rows?.find((r) => !r.virtual && String(r.no) === String(m.devre));
-    l.dUpanel = row?.cum ?? null;
+    l.dUpanel = row?.cum ?? row?.cumLow ?? null;
   }
   for (const nd of S.nodes.values()) {
     const n = M.nodes.get(nd.id);

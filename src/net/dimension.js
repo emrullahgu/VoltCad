@@ -36,7 +36,7 @@
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feederBuswayZ } from '../sc60909.js';
-import { feedMissText, loopMissText, recordIssueText } from '../rules/panel-level.js';
+import { feedMissText, loopMissText, netUnkText, recordIssueText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
 import { computeProject, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tripIa, iaFor, assumedIi, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
@@ -261,7 +261,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const ibLf = typeof opts.ib === 'function' ? pos(opts.ib(pn, row)) : null;
   const lfOnly = ibLf != null && !!row.missing?.includes('cos') && !!vfdOfRow(row); // sürücülü yükte cos φ yerine giriş güç katsayısı: cetvel akımı yok
   const Ib = lfOnly ? ibLf : Math.max(num(row.I, 0), num(row.Imax, 0)); // tali pano beslemesinde en yüklü faz
-  const Ivd = lfOnly ? ibLf : row.loadMode ? Ib : num(row.I, 0); // %e dengeli yük akımıyla (panel.js ile aynı)
+  const Ivd = lfOnly ? ibLf : row.loadMode ? Ib : row.missing?.includes('net') ? num(row.Imax, 0) : num(row.I, 0); // net: alt sınır akım; %e dengeli yük akımıyla (panel.js ile aynı)
   const userIn = pos(target.In);
   // eksik güç ya da cos φ: Ib yalnız alt sınırdır, otomatik In seçilemez (panel.js missing)
   // yük akışı da aynı eksik girdiyi varsayılanla doldurur: Ib yine alt sınırdır (sürücülü yükte cos φ yerine giriş PF kullanılır)
@@ -368,7 +368,7 @@ function nFor(X, S) {
   if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9 || X.thdFree > 15 + 1e-9 || X.harmMiss.length) return S;
   return Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
 }
-const missLine = (X) => t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') });
+const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') }));
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
 
 /** Adayı dört ölçütle değerlendirir */
@@ -529,7 +529,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   else c4.status = okL && okT ? 'ok' : 'bad';
   if (c4.status === 'ok' && !X.spare && (X.noL || X.miss.length || (X.cumUnk && X.limT != null))) {
     c4.status = 'unchecked';
-    hot(c4, X.noL ? t('Hat boyu girilmedi: gerilim düşümü kontrol edilemedi') : X.miss.length ? missLine(X) : X.cumUnk === 'load' ? t('Kaynaktan Σ%e kontrol edilemedi: panoda yükü eksik devre var') : feedMissText(X.cumUnk, t));
+    hot(c4, X.noL ? t('Hat boyu girilmedi: gerilim düşümü kontrol edilemedi') : X.miss.length ? missLine(X) : X.cumUnk === 'load' ? t('Kaynaktan Σ%e kontrol edilemedi: panoda yükü eksik devre var') : feedMissText(X.cumUnk, t, X.res.cumNet));
   }
   if ((X.row.missing || []).includes('bwX')) for (const c of [c3, c4]) if (c.status === 'ok' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — kontrol edilemedi')); }
   if (X.zMiss.length) for (const c of [c2, c3, c4]) if (c.status !== 'na' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Reaktans x′ ya da PE kesiti geçersiz — kontrol edilemedi')); }

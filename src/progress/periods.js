@@ -99,7 +99,7 @@ export function snapshotOf(P, I) {
   const cp = (o) => JSON.parse(JSON.stringify(o ?? null));
   return {
     t: new Date().toISOString(), items, redo: P.redo || 0, ...(P.contract ? { contract: cp(P.contract) } : {}),
-    icmal: { now: cp(I.now), prev: cp(I.prev), cum: cp(I.cum), ded: cp(I.ded), pn: I.pn ?? null, escHow: I.escHow || 'none', escTerms: cp(I.escTerms || []), vatPct: I.vatPct ?? null },
+    icmal: { now: cp(I.now), prev: cp(I.prev), cum: cp(I.cum), ded: cp(I.ded), pn: I.pn ?? null, escHow: I.escHow || 'none', escTerms: cp(I.escTerms || []), vatPct: I.vatPct ?? null, ...(I.gaps?.length ? { gaps: cp(I.gaps), escGap: !!I.escGap } : {}) },
   };
 }
 

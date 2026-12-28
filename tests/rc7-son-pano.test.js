@@ -43,3 +43,68 @@ test('bildirim açık pencerenin üstünde: üst katmana alınır, pencere yokke
   el.on = true; dinle({ newState: 'open', target: { tagName: 'DIALOG' } }); assert.equal(log.length, 5);
   acik = false; raiseToast(el, doc); assert.equal('popover' in el.a, false);
 });
+
+// ---------------------------------------------------------------- kuplaj
+const { cizim } = await import('./_senaryo.js');
+const { getHost, setHost } = await import('../src/ext-api.js');
+const { newPanel, computeProject, panelStatus, rowStatus, rowIssues } = await import('../src/panel.js');
+const { normalizeNet } = await import('../src/net/model.js');
+const { suggestModes } = await import('../src/net/opmodes.js');
+const { commitNet, currentModel, netOf } = await import('../src/ext/netmodel.js');
+const { runDimension } = await import('../src/ext/dimension.js');
+await import('../src/ext/loadflow.js');
+const SRC = { SkQ: 500, Sr: 630, uk: 6, Pk: 6.5, Ur: 400, c: 1.1 };
+const pano = (name, x, circuits) => ({ ...newPanel(), name, supply: x?.parent ? '' : 'sayac', ks: 1, Icn: 50, method: 'E', ...x, circuits });
+const yuk = (no, P, L, S, x = {}) => ({ no, desc: 'Isıtıcı', kind: 'diger', phase: '3F', P, cos: 1, L, S, cable: `NYY 5x${S}`, curve: 'B', In: 0, ...x });
+const hat = (S, L, x = {}) => ({ cable: S >= 35 ? `NYY 4x${S}` : `NYY 5x${S}`, S, Spe: S, L, mat: 'Cu', ...x });
+function proje(list, net) {
+  const P = { cur: 0, ext: {}, source: SRC, list }, c = cizim();
+  setHost({ ...getHost(), modelDoc: c.doc, project: () => P, setProject() {}, saveProject() {} });
+  commitNet(normalizeNet(net), 'a');
+  const m = () => computeProject(P.list, P.source), pn = (n) => P.list.find((p) => p.name === n);
+  return { P, m, pn, st: (n) => panelStatus(pn(n), m().get(n)), modlar: () => { const n = netOf(); n.modes = suggestModes(currentModel()); commitNet(n, 'm'); return n.modes; } };
+}
+
+test('iki trafo + kuplaj, kapalı kuplaj modu yok: Σ%e ve besleme uygun görünmez; mod eklenince gerçek sonuç çıkar', () => {
+  const O = proje([pano('ADP', { feeder: hat(70, 20) }, [yuk('1', 60, 10, 25)]), pano('ADP-B', { feeder: hat(70, 20) }, [yuk('1', 3, 5, 6), yuk('2', 8, 40, 6)])],
+    { system: 'TN-S', sources: [{ id: 'TR2', kind: 'mvtrafo', name: 'TR2', bus: 'ADP-B', role: 'normal', params: { Ur: 400, SkQmax: 500, Sr: 630, uk: 6, Pk: 6.5 } }], couplings: [{ id: 'K1', name: 'K1', a: 'ADP', b: 'ADP-B', normal: 'open' }] });
+  const r = O.m().get('ADP-B'), row = r.rows[1], d = runDimension({}).rows.find((x) => x.pano === 'ADP-B' && String(x.no) === '2');
+  assert.equal(r.cumUnk, 'net'); assert.equal(row.cum, null); assert.equal(rowStatus(O.pn('ADP-B'), row), 'unchecked'); assert.notEqual(r.feedAmp.okIz, true);
+  assert.equal(d.criteria.c4.status, 'unchecked'); assert.ok(d.criteria.c4.lines.concat(d.criteria.c4.hot || []).join().includes('K1'), JSON.stringify(d.criteria.c4)); assert.match(JSON.stringify(d.criteria.c4), /ISLETMEMODU/);
+  O.modlar();
+  const s = O.m().get('ADP-B'); assert.equal(s.cumUnk, null); assert.ok(s.rows[1].cum > r.cumFeed + r.rows[1].pct);
+});
+
+test('aynı ana panonun iki tali panosu arasındaki kuplaj: neden doğru yazılır, "Önerilen modları ekle" gerçekten çözer', () => {
+  const O = proje([pano('ADP', { feeder: hat(70, 20) }, [yuk('1', 5, 10, 6)]), pano('TP-2', { parent: 'ADP', feeder: hat(10, 20) }, [yuk('1', 11, 10, 6)]), pano('TP-3', { parent: 'ADP', feeder: hat(10, 20) }, [yuk('1', 6, 10, 6)])],
+    { system: 'TN-S', couplings: [{ id: 'K1', name: 'K1', a: 'TP-2', b: 'TP-3', normal: 'open' }] });
+  const A = O.m().get('ADP'), v = A.rows.find((x) => x.no === '→TP-2'), metin = [...rowIssues(O.pn('ADP'), v).map((i) => i.text), ...O.st('ADP').level.map((q) => q.text)].join('\n');
+  assert.deepEqual(A.incomplete, []); assert.match(metin, /K1.*ISLETMEMODU/); assert.doesNotMatch(metin, /tali pano yükü|Yükü eksik/);
+  assert.equal(O.st('ADP').status, 'unchecked'); assert.equal(rowStatus(O.pn('ADP'), v), 'unchecked'); assert.equal(rowStatus(O.pn('ADP'), A.rows[0]), 'ok', 'ana panonun kendi devresi etkilenmez');
+  const d = runDimension({}).rows.find((x) => x.no === '→TP-2'); assert.equal(d.criteria.c1.status, 'unchecked'); assert.match(JSON.stringify(d.criteria), /ISLETMEMODU/); assert.doesNotMatch(JSON.stringify(d.criteria), /tali pano yükü/); assert.ok(d.criteria.c4.pct > 0);
+  const M = O.modlar(); assert.equal(M.length, 3); assert.ok(M.slice(1).every((m) => m.sw['Q:K1'] === 'closed'));
+  const B = O.m(); assert.equal(B.get('TP-2').netLoad.unk.length, 0); assert.ok(B.get('TP-3').netLoad.I > B.get('TP-3').It + 10, 'TP-3 beslemesi iki panoyu taşır'); assert.equal(B.get('TP-2').cumUnk, null);
+  assert.equal(suggestModes(currentModel()).length, 3, 'yeniden önerince çoğalmaz');
+});
+
+test('TCC: kendiliğinden verilen ad anma akımını izler, kullanıcının adı kalır; eski kayıt da düzelir', async () => {
+  const { newTccDevice, followName } = await import('../src/tcc/devices.js'), { normalizeStudy, runStudy, DEFAULT_STUDY } = await import('../src/tcc/study.js');
+  const st = DEFAULT_STUDY(); st.devices = [newTccDevice('FUSE'), newTccDevice('FUSE'), newTccDevice('MCB-60898', { In: 16 }), newTccDevice('FUSE', { name: 'F1 gG 63 A giriş' })];
+  [250, 16, 32, 100].forEach((In, i) => { st.devices[i].device.In = In; }); st.devices[2].device.curve = 'B';
+  const n = normalizeStudy(st).devices.map((d) => d.name); assert.deepEqual(n, ['gG 250 A', 'gG 16 A', 'B32', 'F1 gG 63 A giriş']);
+  assert.ok(runStudy(st).pairs.every((p) => p.up.name !== p.down.name));
+  const d = newTccDevice('FUSE'); d.device.fuseClass = 'aM'; assert.equal(followName(d).name, 'aM 63 A');
+});
+
+test('hakediş: fiyat farkı açık, endeks girilmemiş: tutar "kesin değil" yazar, F 0,00 görünmez; endeksle kesinleşir', async () => {
+  const { normalizeProgress, defaultProgress, computeAll, progressCsv, setLocked, icmalRows } = await import('../src/progress/model.js'), { writeProgressSection } = await import('../src/progress/report.js'), { progressWorkbook } = await import('../src/progress/workbook.js').then((m) => ({ progressWorkbook: Object.values(m).find((f) => typeof f === 'function' && /book|xlsx/i.test(f.name)) }));
+  const st = normalizeProgress({ ...defaultProgress(), contract: { items: [{ id: 'k', no: 1, poz: 'P1', desc: 'iş', unit: 'ad', qty: 100, price: 10 }], currency: 'TRY', frozenAt: '2026-12-01' },
+    template: { vatPct: 20, esc: { on: true, B: 0.9, terms: [{ key: 'a', label: 'a', weight: 1, base: 100 }] }, deductions: [] }, periods: [{ id: 'd1', no: 1, date: '2026-12-20', cum: { k: 50.5 }, lines: [], esc: { idx: {} }, ded: {} }] });
+  let res = computeAll(st), I = res.icmal[0];
+  assert.equal(I.gaps.length, 1); assert.ok(I.escGap); assert.match(icmalRows(I).map(([l]) => l(I)).join('|'), /Fiyat farkı \(F\) — hesaplanmadı.*Ödenecek tutar — KESİN DEĞİL/);
+  const csv = progressCsv(st, res, 0); assert.match(csv, /hesaplanmadı;[^\n]*—/); assert.match(csv, /KESİN DEĞİL/);
+  const out = [], D = { heading() {}, kv() {}, para() {}, table: (_c, rows) => out.push(...rows.map((r) => (r.cells || r).join('|'))) }; writeProgressSection(D, st, res, 0, { full: false }); assert.ok(out.some((s) => /KESİN DEĞİL/.test(s)));
+  assert.ok(progressWorkbook);
+  st.periods[0].esc.idx.a = 120; res = computeAll(st); I = res.icmal[0]; assert.deepEqual(I.gaps, []); assert.equal(I.now.esc, 90.9); assert.equal(I.now.pay, 715.08);
+  delete st.periods[0].esc.idx.a; setLocked(st, st.periods[0], true); I = computeAll(st).icmal[0]; assert.ok(I.frozen); assert.equal(I.gaps.length, 1, 'onaydan sonra da yazar');
+});
