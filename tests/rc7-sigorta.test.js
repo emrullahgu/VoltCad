@@ -122,7 +122,7 @@ test('üretici tablolarından daha iyimser değildir (kesici üstte)', () => {
 test('ortak kullanım: TCC çalışması (kapı tablosu öncelikli), PANO, KORUMA, kayıt biçimi', () => {
   const st = normalizeStudy({ ...DEFAULT_STUDY(), devices: [F(63), M('B', 16)], Ik: { max: 600 } });
   assert.equal(runStudy(st).pairs[0].res.level, 'bilinmiyor');
-  st.gates = [{ In: 63, Imin10: 200, Imax5: 300, Imin01: 700, Imax01: 800 }]; const p = runStudy(st).pairs[0].res; assert.equal(p.level, 'tam'); assert.ok(p.notes.some((n) => /sizin sınır noktası \(gate\) tablonuz/.test(n)));
+  st.gates = [{ In: 63, Imin10: 200, Imax5: 300, Imin01: 700, Imax01: 800 }]; const p = runStudy(st).pairs[0].res; assert.equal(p.level, 'tam'); assert.ok(p.notes.some((n) => /sizin sınır noktası tablonuz/.test(n)));
   // PANO: ana şalter MCB C63, devrede 16 A sigorta kaydı (Ik 3 kA) → 315 A'e kadar kanıtlı
   const pn = { ...newPanel(), name: 'A', mainIn: 63, Ik3: 3, feeder: { cable: 'NYY 4x16', L: 10, S: 16, mat: 'Cu' }, circuits: [{ no: '1', desc: 'x', kind: 'guc', phase: '3F', P: 5, cos: 0.9, L: 10, cable: 'NYY 4x6', S: 6, mat: 'Cu', In: 16, tcc: F(16) }] };
   const s = computeProject([pn], null).get('A').rows[0].sel; assert.equal(s.level, 'kısmi?'); assert.match(levelText(s), /315 A değerine kadar seçici/);
