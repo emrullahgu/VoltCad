@@ -58,29 +58,43 @@ function createImageStore({ fs = nodeFs, path = nodePath, platform = process.pla
     const low = p.toLowerCase().replace(/\//g, '\\');
     return !/(^|\\)\.\.(\\|$)/.test(low) && [...c.nets, ...c.dirs.filter((d) => uncRoot(d))].some((d) => low.startsWith(d.toLowerCase().replace(/[\\/]*$/, '\\')));
   };
-  /** Sembolik bağ / kavşakları ağa dokunmadan izler; izin verilmeyen hedefte null */
+  // Windows'ta çizilen projede "Logo.PNG" yazıp dosyanın adı "logo.png" olabilir; Linux'ta ad harf büyüklüğüne duyarlıdır. Tam ad
+  // yoksa klasörde yalnız harf büyüklüğü (ya da Unicode biçimi) farklı TEK ad aranır; birden çoksa belirsizdir, bulunamadı sayılır.
+  const foldName = (s) => s.normalize('NFC').toLowerCase();
+  async function lstatName(dir, name) {
+    try { return { name, st: await fs.promises.lstat(path.join(dir, name)) }; } catch (e) {
+      if (platform === 'win32' || e?.code !== 'ENOENT') throw e;
+      const k = foldName(name), hit = (await fs.promises.readdir(dir)).filter((n) => foldName(n) === k);
+      if (hit.length !== 1) throw e;
+      return { name: hit[0], st: await fs.promises.lstat(path.join(dir, hit[0])) };
+    }
+  }
+  /** Sembolik bağ / kavşakları ağa dokunmadan izler; izin verilmeyen hedefte null. → {real, renamed: diskteki ad harf büyüklüğünde farklı} */
   async function resolveLinks(p, host, c) {
-    let cur = path.resolve(p), hops = 0;
+    let cur = path.resolve(p), hops = 0, renamed = false;
     outer: for (;;) {
       if (!allowed(cur, host, c)) return null;
       const root = path.parse(cur).root, seg = cur.slice(root.length).split(/[\\/]+/).filter(Boolean);
       let at = root;
       for (let i = 0; i < seg.length; i++) {
-        at = path.join(at, seg[i]);
-        const st = await fs.promises.lstat(at);
+        const { name, st } = await lstatName(at, seg[i]);
+        if (name !== seg[i]) { renamed = true; seg[i] = name; }
+        at = path.join(at, name);
         if (!st.isSymbolicLink()) continue;
         if (++hops > 32) return null;
         const to = (await fs.promises.readlink(at)).replace(/^\\\\\?\\(?=[a-z]:)/i, '').replace(/^\\\\\?\\UNC\\/i, '\\\\');
         cur = path.resolve(path.dirname(at), to, ...seg.slice(i + 1));
         continue outer;
       }
-      return cur;
+      return { real: renamed ? at : cur, renamed };
     }
   }
   async function readOne(p, host, c) {
-    let real;
-    try { real = await resolveLinks(p, host, c); } catch { return null; }
-    if (!real) return { path: p, why: 'blocked' };
+    let r;
+    try { r = await resolveLinks(p, host, c); } catch { return null; }
+    if (!r) return { path: p, why: 'blocked' };
+    const real = r.real;
+    if (r.renamed) p = real;
     let fh = null;
     try {
       fh = await fs.promises.open(real, 'r');
@@ -102,6 +116,7 @@ function createImageStore({ fs = nodeFs, path = nodePath, platform = process.pla
       let why = null;
       for (const p of paths) {
         if (!extRe.test(p)) { why ??= { path: p, why: 'blocked' }; continue; }
+        if (platform !== 'win32' && /^[a-z]:[\\/]/i.test(p)) continue; // Windows'ta kaydedilmiş tam yol: burada yok; "ağ yolu, engellendi" denmez
         if (!allowed(p, host, c)) { why ??= { path: p, why: 'blocked' }; continue; }
         const r = await readOne(p, host, c);
         if (r?.bytes) return r;

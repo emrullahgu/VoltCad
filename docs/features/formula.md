@@ -189,8 +189,9 @@ tanımları verir.
   330 vektör, 0 uyuşmazlık (yaklaşık sayılarda göreli 1e-12).
 - <!-- geliştirici -->LibreOffice: `tests/formula-grid.test.js` son testi `soffice` bulunursa (`SOFFICE` ortam değişkeni ya da varsayılan
   kurulum yolları) aynı vektörleri önbelleksiz XLSX'e yazıp CSV'ye dönüştürür ve sonuçları karşılaştırır (yerel ayara
-  bağlı metin biçimleri ve hata kodları hariç); kurulu değilse atlanır.<!-- /geliştirici --> Bu makinede LibreOffice kurulu olmadığından
-  çalıştırılmadı.
+  bağlı metin biçimleri ve hata kodları hariç); kurulu değilse atlanır. Son çalıştırma:
+  2026-12-28, Linux, LibreOffice 26.2.6; Excel'den bilinen 9 ayrılık testte tek tek yazılıdır (`LO_FARKI`).<!-- /geliştirici -->
+  LibreOffice hücredeki DOĞRU / YANLIŞ değerini 1 / 0 sayar: `=TOPLA(A1:A8)` orada Excel'dekinden büyük çıkabilir.
 - <!-- geliştirici -->`npm test`: ayrıştırıcı / yazıcı gidiş-dönüşü, döngü, 10⁴ zincir başarımı, ızgara katmanı (geri al, yapıştır,
   aşağı doldur, sıralama, hesap sütunu, kalıcılık), XLSX çıktısı, VERITABLO devre kaynağı, FORMUL ve eklenti işlevleri.<!-- /geliştirici -->
 

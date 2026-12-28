@@ -15,6 +15,9 @@ const PNGS = [
 ];
 const ICO = [[16, SMALL], [20, SMALL], [24, SMALL], [32, SMALL], [40, SMALL], [48, SMALL], [64, FULL], [128, FULL], [256, FULL]];
 
+// Linux simge teması (hicolor) 512 pikselden büyük klasörü tanımaz: tek 1024'lük simge menüde görünmezdi. electron-builder klasördeki her boyu kurar.
+const LINUX = [16, 24, 32, 48, 64, 128, 256];
+
 function ico(list) {
   const head = Buffer.alloc(6 + 16 * list.length);
   head.writeUInt16LE(1, 2); head.writeUInt16LE(list.length, 4);
@@ -45,5 +48,8 @@ app.whenReady().then(async () => {
   for (const [out, svg, size, opaque] of PNGS) { const p = await draw(svg, size, opaque); fs.writeFileSync(path.join(ROOT, out), p); console.log(out, size, p.length); }
   const list = []; for (const [size, svg] of ICO) list.push({ size, png: await draw(svg, size) });
   fs.writeFileSync(path.join(ROOT, 'build/icon.ico'), ico(list)); console.log('build/icon.ico', list.length);
+  fs.mkdirSync(path.join(ROOT, 'build/icons'), { recursive: true });
+  for (const { size, png } of list) if (LINUX.includes(size)) fs.writeFileSync(path.join(ROOT, `build/icons/${size}x${size}.png`), png);
+  fs.copyFileSync(path.join(ROOT, 'public/icon-512.png'), path.join(ROOT, 'build/icons/512x512.png')); console.log('build/icons', LINUX.length + 1);
   app.exit(0);
 }).catch((e) => { console.error(e); app.exit(1); });

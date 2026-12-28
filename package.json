@@ -23,8 +23,8 @@
     "electron": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
-    "dist:linux": "npm run build && electron-builder --linux --publish never",
-    "dist:all": "npm run build && electron-builder --win --mac --linux --publish never",
+    "dist:linux": "npm run build && electron-builder --linux -c.productName=VoltCad-2026 --publish never",
+    "dist:all": "npm run build && electron-builder --win --mac --publish never && electron-builder --linux -c.productName=VoltCad-2026 --publish never",
     "verify:release": "node tools/build-electron.mjs --verify-release release",
     "verify:fuses": "node tools/build-electron.mjs --verify-fuses release",
     "release:sums": "node tools/release-sign.mjs sums release",
@@ -68,6 +68,9 @@
       "NOTICE",
       "LICENSE"
     ],
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,
@@ -224,7 +227,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icons",
       "category": "Graphics;Engineering",
       "mimeTypes": [
         "image/vnd.dwg",
@@ -238,6 +241,7 @@
       "artifactName": "VoltCad-2026-${version}-${arch}-linux.${ext}",
       "desktop": {
         "entry": {
+          "Name": "VoltCad 2026",
           "GenericName": "CAD Viewer",
           "GenericName[tr]": "CAD Görüntüleyici",
           "Keywords": "CAD;DWG;DXF;elektrik;electrical;"
