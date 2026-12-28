@@ -20,6 +20,7 @@ test('save-file: güvenilmeyen yola pencere açmadan yazılmaz; open-path yalnı
     dialog: {
       showSaveDialog: async (_w, o) => { calls.save.push(o); return chosen ? { canceled: false, filePath: chosen } : { canceled: true }; },
       showOpenDialog: async () => ({ canceled: false, filePaths: [opened] }),
+      showMessageBox: async (_w, o) => { assert.equal(process.platform, 'linux'); assert.match(o.message, /Üzerine yazılsın mı/); return { response: 0 }; }, // yalnız Linux'ta gelir (GTK penceresi sormaz; Windows penceresi kendisi sorar): kullanıcı onaylar
     },
     BrowserWindow: function () {}, shell: {}, Menu: { setApplicationMenu() {} }, net: {},
   };
