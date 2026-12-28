@@ -14,12 +14,12 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, icmalRows, icmalNow } from '../progress/model.js';
-import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity, qtyDigits, overQty, currencyClash } from '../progress/contract.js';
-import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz } from '../progress/periods.js';
-import { sampleTemplate, normalizeTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
+import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, icmalRows, icmalNow, dedLabel, stampOut, diffRows, DIFF_STALE } from '../progress/model.js';
+import { freezeContract, mergeContract, manualItem, contractTotal, takeoffToPoz, keepIdentity, qtyDigits, PRICE_DIGITS, overQty, currencyClash } from '../progress/contract.js';
+import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz, measureFits, printedRows } from '../progress/periods.js';
+import { sampleTemplate, normalizeTemplate, newTerm, adoptTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
 import { t as tUi, tc } from '../i18n.js';
-import { quantityDiff, contractRows, pricesFromContract, pricesFromCost, mergePrices, diffTableRows, DIFF_STATUS } from '../progress/revdiff.js';
+import { quantityDiff, contractRows, pricesFromContract, pricesFromCost, mergePrices, diffTableRows, diffStale, DIFF_STATUS } from '../progress/revdiff.js';
 import { progressXlsx } from '../progress/workbook.js';
 import { buildProgressPdf, writeProgressSection } from '../progress/report.js';
 import { newId } from '../progress/contract.js';
@@ -60,6 +60,7 @@ registerDocState({ key: 'progress', save: () => ({ open: UI.open, diff: UI.diff 
 const dec = (v, d) => (+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const money = (v, cur) => `${(+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
 const qf = (v, it = null) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: qtyDigits(it) });
+const dec6 = (v) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
 const rq = (v, it) => round(v, qtyDigits(it));
 const toast = (tt, bad = false) => getHost()?.toast?.(tt, bad);
 const baseName = () => (getHost()?.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
@@ -132,13 +133,20 @@ async function freezeFromCost() {
     toast(t('Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.', { a: st.contract.currency, b: r.contract.currency }), true);
     return;
   }
+  // birim fiyat sözleşmede 4 ondalıktır: yuvarlama keşif tutarını değiştiriyorsa tutar sorulmadan değişmez
+  const R = r.contract.rounding, cr = r.contract.currency;
+  const yuvarlama = R ? t('Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.', { from: money(R.from, cr), to: money(R.to, cr),
+    list: r.rounded.slice(0, 10).map((x) => `${itemText(x.item)} ${x.from.toLocaleString(numLocale(), { maximumFractionDigits: 10 })} → ${x.to.toLocaleString(numLocale(), { maximumFractionDigits: PRICE_DIGITS })} (${x.diff > 0 ? '+' : ''}${money(x.diff, cr)})`).join('; ') + (r.rounded.length > 10 ? '; …' : '') }) : '';
   if (st.contract.items.length) {
     const ok = H?.confirm ? await H.confirm(t('Sözleşme keşfi yeniden dondurulsun mu?'),
       tn('Mevcut sözleşme ({n} kalem, {v}) güncel keşifle ({n2} kalem, {v2}) değiştirilecek. Ölçümler kalem eşleşmesiyle korunur; elle eklenen kalemler kalır. Onaylı (kilitli) dönemler onay anındaki değerleriyle kalır.', st.contract.items.length, { v: money(contractTotal(st.contract), st.contract.currency), n2: r.contract.items.length, v2: money(contractTotal(r.contract), r.contract.currency) })
-        + (r.skipped.length ? ' ' + tn('{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.', r.skipped.length, { list: r.skipped.slice(0, 10).map((x) => itemText(x.item)).join(', ') + (r.skipped.length > 10 ? ', …' : '') }) : ''), t('Yeniden dondur')) : true;
+        + (r.skipped.length ? ' ' + tn('{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.', r.skipped.length, { list: r.skipped.slice(0, 10).map((x) => itemText(x.item)).join(', ') + (r.skipped.length > 10 ? ', …' : '') }) : '') + (yuvarlama ? ' ' + yuvarlama : ''), t('Yeniden dondur')) : true;
     if (!ok) return;
     st.contract = mergeContract(st.contract, r.contract, measuredIds(st), st.periods);
-  } else st.contract = r.contract;
+  } else {
+    if (yuvarlama && H?.confirm && !(await H.confirm(t('Keşfi dondur'), yuvarlama, t('Keşfi dondur')))) return;
+    st.contract = r.contract;
+  }
   if (st.template.vatPct == null && r.contract && costStateOf(H?.project?.()).vatOn) st.template.vatPct = costStateOf(H?.project?.()).vatPct; // kullanıcının MALIYET girdisi
   persist();
   toast(t('Sözleşme keşfi donduruldu: {n} kalem, {v}{v2}', { n: st.contract.items.length, v: money(contractTotal(st.contract), st.contract.currency), v2: r.skipped.length ? tn(' — {n} kalem fiyatsız olduğu için alınmadı', r.skipped.length) : '' }));
@@ -160,6 +168,10 @@ function addPeriod() {
 }
 
 function curPeriod(st) { const i = periodIndex(st); return i >= 0 ? st.periods[i] : null; }
+
+/** Ölçüm türü poz birimine çevrilemiyor (5 m, 5 kg yazılmasın) */
+const unfit = (it, mode) => noConv(mode === 'length' ? 'm' : mode === 'area' ? 'm²' : 'adet', it?.unit);
+const noConv = (a, b) => t('{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.', { a: unitShown(a), b: unitShown(b) });
 
 /** Seçimden ölçüm satırı: kalem ve ölçüm türü seçilir */
 async function measureSelectionDialog(ed) {
@@ -183,7 +195,9 @@ async function measureSelectionDialog(ed) {
     const upd = () => {
       const it = st.contract.items.find((x) => x.id === sel.value);
       const m = measureEntities(ed.doc, ents, mode.value);
-      addBtn.disabled = !m.n;
+      const fits = measureFits(it, mode.value);
+      addBtn.disabled = !m.n || !fits;
+      if (!fits) { info.textContent = unfit(it, mode.value); return; }
       info.textContent = t('{n} nesne: {value} {v}{v2} → {v3} {unit}', { n: m.n, value: qf(m.value), v: mode.value === 'length' ? 'm' : mode.value === 'area' ? 'm²' : t('adet'), v2: m.skipped ? t(' ({skipped} nesne ölçülemedi)', { skipped: m.skipped }) : '', v3: qf(measureToPoz(it, m.value, mode.value)), unit: unitShown(it?.unit) });
     };
     sel.onchange = () => { const it = st.contract.items.find((x) => x.id === sel.value); mode.value = defaultMeasure(it); upd(); };
@@ -197,6 +211,7 @@ async function measureSelectionDialog(ed) {
   if (!r) return;
   const it = st.contract.items.find((x) => x.id === r.itemId);
   const m = measureEntities(ed.doc, ents, r.mode);
+  if (!measureFits(it, r.mode)) { toast(unfit(it, r.mode), true); return; }
   if (!m.n) { toast(t('Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi'), true); return; }
   p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || tnOut('Seçimden ölçüm ({n} nesne)', m.n), expr: '', value: rq(measureToPoz(it, m.value, r.mode), it), src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
   UI.open.add(it.id);
@@ -206,9 +221,10 @@ async function measureSelectionDialog(ed) {
 }
 
 // ---------------- çıktılar ----------------
+/** Belgeye girecek karşılaştırma; metraj ondan sonra değiştiyse stale. Onaylı dönemin belgesi onayda saklananı yazar (model.js diffFor) */
 function diffForExport(st) {
   const d = UI.diff || st.lastDiff;
-  return d?.d ? d : null;
+  return d?.d ? { label: d.label, t: d.t, d: d.d, ...(diffStale(d.d, currentCost().q.rows) ? { stale: true } : {}) } : null;
 }
 async function exportXlsx() {
   const H = getHost();
@@ -328,7 +344,7 @@ function render(el) {
     h('div', {}, t('Sözleşme bedeli: '), h('b', {}, money(res.total, cur)), h('span', { class: 'muted' }, t(' · {n} kalem{v}', { n: C.items.length, v: C.frozenAt ? t(' · dondurulma {frozenAt}', { frozenAt: dateUi(C.frozenAt) }) : '' }))),
     p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: dateUi(p.date) || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: P.contract.total > 0 ? ` (${pctUi(dec(I.cum.work / P.contract.total * 100, 1))})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
     p ? h('div', {}, t('Ödenecek (bu dönem): '), I.gaps?.length ? h('b', { style: 'color:var(--unchecked)', 'data-gap': I.gaps.length }, t('{tutar} — kesin değil, eksik girdi: {list}', { tutar: money(I.now.pay, cur), list: [...new Set(I.gaps)].join('; ') })) : h('b', { class: 'ok' }, money(I.now.pay, cur))) : null,
-    st.template.fictional ? h('div', { class: 'bad' }, t('KURGUSAL örnek şablon etkin — oranlar gerçek değildir')) : null);
+    (I ? I.fictional : st.template.fictional) ? h('div', { class: 'bad' }, t('KURGUSAL örnek şablon etkin — oranlar gerçek değildir')) : null);
 
   const tools = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:6px 0' },
     btn(C.items.length ? t('Keşfi yeniden dondur') : t('Keşfi dondur'), t('Sözleşme keşfini MALIYET (keşif/maliyet) sonucundan alır — HAKEDISKESIF'), () => freezeFromCost().catch((err) => toast(err.message, true)), C.items.length ? 'btn small' : 'btn small primary'),
@@ -344,7 +360,7 @@ function render(el) {
     h('select', { onchange: (e) => set(() => { st.cur = e.target.value; }), disabled: !st.periods.length },
       ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${t('{no} No\'lu — {date}', { no: x.no, date: dateUi(x.date) || t('tarihsiz') })}${x.locked ? t(' (onaylı)') : ''}`))),
     p ? h('input', { type: 'date', value: p.date, disabled: locked, title: t('Dönem sonu (hak ediş) tarihi'), onchange: (e) => set(() => { p.date = e.target.value; }) }) : null,
-    p ? h('label', { class: 'chk', title: t('Onaylı hak ediş: ölçümler kilitlenir ve miktar / tutar / icmal o anki değerleriyle dondurulur (şablon, fiyat ya da önceki dönem sonradan değişse de değişmez). Onayı kaldırmak dondurulmuş değerleri siler.') }, h('input', { type: 'checkbox', checked: locked, onchange: (e) => set(() => { setLocked(st, p, e.target.checked); }) }), t('Onaylı')) : null,
+    p ? h('label', { class: 'chk', title: t('Onaylı hak ediş: ölçümler kilitlenir ve miktar / tutar / icmal o anki değerleriyle dondurulur (şablon, fiyat ya da önceki dönem sonradan değişse de değişmez). Onayı kaldırmak dondurulmuş değerleri siler.') }, h('input', { type: 'checkbox', checked: locked, onchange: (e) => set(() => { setLocked(st, p, e.target.checked, e.target.checked ? diffForExport(st) : null); }) }), t('Onaylı')) : null,
     p && !locked && idx === st.periods.length - 1 ? btn(t('Sil'), t('Son dönemi siler'), async () => {
       if (H.confirm && !(await H.confirm(t('Hak ediş dönemini sil'), t('{no} No\'lu hak ediş ve ölçüm satırları silinsin mi?', { no: p.no }), t('Sil')))) return;
       set(() => { st.periods = st.periods.filter((x) => x !== p); st.cur = ''; });
@@ -378,8 +394,9 @@ function render(el) {
     function draw() {
       const f = UI.filter.trim().toLocaleLowerCase('tr-TR');
       const tb = h('tbody');
-      for (const it of C.items) {
-        const x = P.items.get(it.id), v = x.it; // onaylı dönemde onay anındaki poz / miktar / fiyat
+      const byId = new Map(C.items.map((x) => [x.id, x]));
+      for (const { id, x } of printedRows(C, P)) {
+        const v = x.it, it = byId.get(id) || { ...v, id }; // onaylı dönemde onay anındaki poz / miktar / fiyat
         if (f && !`${v.poz} ${v.desc} ${it.cat}`.toLocaleLowerCase('tr-TR').includes(f)) continue;
         if (UI.onlyActive && !x.cum && !x.prev) continue;
         const open = UI.open.has(it.id);
@@ -401,21 +418,23 @@ function render(el) {
     const lineIn = { desc: h('input', { placeholder: t('açıklama'), style: 'width:100%' }), expr: h('input', { placeholder: t('miktar ya da ifade (ör. 2 x 12,5)'), style: 'width:100%' }) };
     const doc = H.modelDoc || H.doc;
     return h('div', { class: 'prop-grid', style: 'padding:4px 0', onclick: (e) => e.stopPropagation() },
-      h('label', {}, t('Sözleşme')), h('div', { class: 'ro' }, x.it.price == null ? '—' : `${qf(x.it.qty)} ${unitShown(x.it.unit)} × ${money(x.it.price, cur)} = ${money(x.it.qty * x.it.price, cur)}`),
+      h('label', {}, t('Sözleşme')), h('div', { class: 'ro' }, x.it.price == null || x.it.qty == null ? '—' : `${qf(x.it.qty)} ${unitShown(x.it.unit)} × ${money(x.it.price, cur)} = ${money(x.it.qty * x.it.price, cur)}`),
       h('label', {}, t('Önceki Σ')), h('div', { class: 'ro' }, `${qf(x.prev, it)} ${unitShown(x.it.unit)}`),
       h('label', { title: t('Doğrudan kümülatif miktar (girilirse ölçüm satırları yok sayılır)') }, t('Kümülatif')),
       h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap' },
         numIn(hasCum ? p.cum[it.id] : null, (v) => set(() => { if (v == null) delete p.cum[it.id]; else p.cum[it.id] = v; }), { ph: qf(x.cum, it), disabled: locked, title: t('Boş: önceki Σ + ölçüm satırları') }),
         it.key && !locked ? btn(t('Metrajdan'), t('Kümülatifi güncel çizim metrajından al (as-built çizim varsayımı)'), () => {
           const { q } = currentCost();
-          const row = q.rows.find((r) => r.key === it.key);
-          if (!row) { toast(t('Bu kalem güncel metrajda yok'), true); return; }
-          set(() => { p.cum[it.id] = rq(toPozUnit(it, row.qty), it); });
+          const r = takeoffToPoz(it, q.rows, C.items);
+          if (!r.row) { toast(t('Bu kalem güncel metrajda yok'), true); return; }
+          if (r.qty == null) { toast(noConv(r.row.unit, it.unit), true); return; }
+          set(() => { p.cum[it.id] = rq(r.qty, it); });
         }) : null,
         locked ? null : btn(t('Katmandan'), t('Kümülatifi katman(lar)daki nesnelerden ölç (ör. E-YAPILDI-*)'), async () => {
           const pat = await askText(t('Katmandan kümülatif ölçüm'), t('Katman adı (joker * ve ?; birden çok: virgülle)'), '');
           if (!pat) return;
           const mode = defaultMeasure(it);
+          if (!measureFits(it, mode)) { toast(unfit(it, mode), true); return; }
           const m = measureLayers(doc, pat.split(','), mode);
           if (!m.n) { toast(t('Katmanda ölçülebilir nesne yok'), true); return; }
           if (m.skipped && !(await eksikOnay(m.skipped, `${qf(measureToPoz(it, m.value, mode))} ${unitShown(it.unit)}`))) return;
@@ -453,16 +472,20 @@ function render(el) {
     if (!I) return h('p', { class: 'note' }, t('Dönem yok.'));
     const tb = h('tbody');
     for (const [label, k] of icmalRows(I)) {
-      if (k === 'ded') { for (const d of I.ded) tb.append(h('tr', {}, h('td', {}, `  ${d.label}`), h('td', { class: 'n' }, money(d.now)), h('td', { class: 'n' }, money(d.cum)))); continue; }
+      if (k === 'ded') { for (const d of I.ded) tb.append(h('tr', {}, h('td', {}, `  ${dedLabel(d)}`), h('td', { class: 'n' }, money(d.now)), h('td', { class: 'n' }, money(d.cum)))); continue; }
       tb.append(h('tr', {}, h('td', {}, k === 'pay' ? h('b', {}, label(I)) : label(I)), h('td', { class: 'n' }, icmalNow(I, k, money)), h('td', { class: 'n' }, money(I.cum[k]))));
     }
     const tpl = st.template;
-    const perEsc = tpl.esc.on ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
+    // onaylı dönemin girdileri onay kaydındandır (şablon sonradan değişmiş olabilir)
+    const perEsc = locked ? (I.escOn ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
+      h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px' }, t('Onay anındaki fiyat farkı girdileri')),
+      h('label', {}, t('B katsayısı')), h('div', { class: 'ro' }, I.B == null ? '—' : dec6(I.B)), h('label', {}, 'Pn'), h('div', { class: 'ro' }, I.pn == null || I.escHow === 'manual' ? '—' : dec6(I.pn)),
+      ...I.escTerms.flatMap((x) => [h('label', {}, `${x.key} — ${x.label}`), h('div', { class: 'ro' }, `${dec6(x.weight)} × ${x.cur == null ? '—' : dec6(x.cur)} / ${x.base == null ? '—' : dec6(x.base)}`)])) : null) : tpl.esc.on ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px' }, t('Bu dönemin fiyat farkı girdileri')),
       h('label', { title: t('Doğrudan Pn (girilirse endeksler kullanılmaz)') }, 'Pn'), numIn(p.esc.pn, (v) => set(() => { p.esc.pn = v; }), { max: 100, ph: I.pn != null ? String(I.pn) : '', disabled: locked }),
-      ...tpl.esc.terms.flatMap((tt) => [h('label', {}, t('{key} endeksi (In)', { key: tt.key })), numIn(p.esc.idx[tt.key], (v) => set(() => { if (v == null) delete p.esc.idx[tt.key]; else p.esc.idx[tt.key] = v; }), { ph: `I0 = ${tt.base ?? '?'}`, disabled: locked })]),
+      ...tpl.esc.terms.flatMap((tt) => [h('label', {}, t('{key} endeksi (In)', { key: tt.key })), numIn(p.esc.idx[tt.id], (v) => set(() => { if (v == null) delete p.esc.idx[tt.id]; else p.esc.idx[tt.id] = v; }), { ph: `I0 = ${tt.base ?? '?'}`, disabled: locked })]),
       h('label', { title: t('Fiyat farkı tutarı elle (girilirse formül kullanılmaz)') }, t('F tutarı (elle)')), numIn(p.esc.amount, (v) => set(() => { if (v == null) delete p.esc.amount; else p.esc.amount = v; }), { disabled: locked })) : null;
-    const perDed = tpl.deductions.length ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
+    const perDed = tpl.deductions.length && !locked ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px' }, t('Bu dönemin kesinti tutarları (elle / düzeltme)')),
       ...tpl.deductions.flatMap((d) => [h('label', {}, d.label), numIn(p.ded[d.id], (v) => set(() => { if (v == null) delete p.ded[d.id]; else p.ded[d.id] = v; }), { ph: d.kind === 'manual' ? '0' : t('oranla'), disabled: locked })]),
       h('label', { title: t('Boş: şablondaki KDV oranı') }, t('KDV % (dönem)')), numIn(p.vatPct, (v) => set(() => { p.vatPct = v; }), { ph: tpl.vatPct == null ? '' : String(tpl.vatPct), disabled: locked })) : null;
@@ -492,13 +515,13 @@ function render(el) {
         h('label', {}, t('Fiyat farkı')), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: T.esc.on, onchange: (e) => setT(() => { T.esc.on = e.target.checked; }) }), 'F = A·B·(Pn − 1)'),
         h('label', {}, t('B katsayısı')), numIn(T.esc.B, (v) => setT(() => { T.esc.B = v; }), { ph: t('girilmedi') })),
       h('div', { style: 'font-weight:700;font-size:12px;margin-top:6px' }, t('Endeks terimleri (Pn = Σ a·In/I0)')), ...terms,
-      btn(t('+ terim'), '', () => setT(() => { T.esc.terms.push({ key: `E${T.esc.terms.length + 1}`, label: t('Endeks'), weight: 0, base: null }); })),
+      btn(t('+ terim'), '', () => setT(() => { T.esc.terms.push(newTerm(T.esc.terms.length + 1)); })),
       h('div', { style: 'font-weight:700;font-size:12px;margin-top:6px' }, t('Kesintiler')), ...deds,
       btn(t('+ kesinti'), '', () => setT(() => { T.deductions.push({ id: newId('C'), label: tc('hak ediş', 'Kesinti'), kind: 'pct', base: 'work', rate: null }); })),
       h('div', { class: 'row', style: 'gap:4px;margin-top:8px;flex-wrap:wrap' },
         btn(t('Kurgusal örnek şablon'), t('Biçimi denemek için KURGUSAL şablon (gerçek oran değildir)'), async () => {
           if ((T.deductions.length || T.esc.terms.length) && H.confirm && !(await H.confirm(t('Şablonu değiştir'), t('Mevcut şablon kurgusal örnekle değiştirilsin mi?'), t('Değiştir')))) return;
-          set(() => { st.template = normalizeTemplate(sampleTemplate()); });
+          set(() => { st.template = adoptTemplate(sampleTemplate(), st.template); });
         }),
         T.fictional ? btn(t('"Kurgusal" işaretini kaldır'), t('Şablonu kendi değerlerinizle düzenlediyseniz'), () => setT(() => { T.fictional = false; })) : null,
         btn(t('Şablonu JSON kaydet'), '', () => H.saveBlob('hakedis_sablonu.json', JSON.stringify(T, null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }])),
@@ -516,7 +539,7 @@ function render(el) {
       btn(t('Sözleşme ↔ güncel'), t('Dondurulmuş sözleşme keşfi ile güncel çizim metrajı'), () => go({ kind: 'contract' })),
       verSel, btn(t('Sürüm ↔ güncel'), t('Adlandırılmış sürüm (SÜRÜM) ile güncel çizim'), () => { const m = (verSel._vs || []).find((x) => x.id === verSel.value); if (!m) { toast(t('Sürüm seçin'), true); return; } go({ kind: 'version', id: m.id, name: m.name }); }),
       btn(t('.vcad ↔ güncel'), t('Başka bir VoltCAD proje dosyası (eski revizyon) ile güncel çizim'), () => go({ kind: 'file' })),
-      d?.d ? btn('CSV', '', () => H.saveBlob(`${baseName()}_metraj_farki.csv`, toCsv(diffTableRows(d.d, { currency: cur })), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }])) : null);
+      d?.d ? btn('CSV', '', () => H.saveBlob(`${baseName()}_metraj_farki.csv`, toCsv([[d.label || ''], ...diffRows(diffForExport(st) || d), [], ...diffTableRows(d.d, { currency: cur })]), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }])) : null);
     if (d?.d) {
       const D = d.d, dc = D.currency || cur;
       const tb = h('tbody');
@@ -524,10 +547,12 @@ function render(el) {
         h('td', {}, itemText(r.item), h('div', { class: 'muted', style: 'font-size:11px' }, `${qf(r.qOld)} → ${qf(r.qNew)} ${unitShown(r.unit)}`)),
         h('td', { class: 'n', style: r.dQty < 0 ? 'color:var(--danger)' : '' }, `${r.dQty > 0 ? '+' : ''}${qf(r.dQty)}`),
         h('td', { class: 'n' }, r.dAmt == null ? '—' : money(r.dAmt))));
-      box.append(h('div', { class: 'result' }, h('div', {}, d.label), h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, dc), new: money(D.totals.new, dc) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, dc)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: dec(D.totals.pct, 2) }) : ')'),
+      const when = stampOut(d.t, dateUi);
+      box.append(h('div', { class: 'result' }, h('div', {}, d.label), when ? h('div', { class: 'muted' }, `${t('Karşılaştırma tarihi')}: ${when}`) : null,
+        diffStale(D, currentCost().q.rows) ? h('div', { class: 'bad' }, t(DIFF_STALE)) : null, h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, dc), new: money(D.totals.new, dc) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, dc)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: dec(D.totals.pct, 2) }) : ')'),
         h('div', { class: 'muted' }, t('{added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: D.counts.added, changed: D.counts.changed, removed: D.counts.removed, v: D.counts.unpriced ? t('; {unpriced} fiyatsız', { unpriced: D.counts.unpriced }) : '' }))),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Kalem')), h('th', {}, t('Δ miktar')), h('th', {}, t('Δ tutar')))), tb),
-      h('p', { class: 'note' }, t('Son metraj farkı projede saklanır ve XLSX / PDF çıktısına "Metraj farkı" olarak eklenir.')));
+      h('p', { class: 'note' }, t('Son metraj farkı projede saklanır ve XLSX / PDF çıktısına "Metraj farkı" olarak eklenir.')), h('p', { class: 'note' }, !locked ? '' : t('Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.')));
     } else box.append(h('p', { class: 'note' }, t('Henüz metraj farkı alınmadı.')));
     return h('div', {}, ctl, box);
   }
@@ -551,6 +576,7 @@ function render(el) {
           h('input', { type: 'checkbox', checked: C.includeWaste, onchange: (e) => set(() => { C.includeWaste = e.target.checked; }) }), t('Keşif miktarına fire payı dahil (sonraki dondurmada)')),
         h('label', { class: 'chk', style: 'grid-column:1/-1', title: t('Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.') },
           h('input', { type: 'checkbox', checked: C.keepApproved, onchange: (e) => set(() => { C.keepApproved = e.target.checked; }) }), t('Birim fiyat değişirse onaylı işler onay fiyatında kalsın'))),
+      C.rounding ? h('p', { class: 'note' }, t('Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}', { from: money(C.rounding.from), to: money(C.rounding.to), cur })) : null,
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Poz')), h('th', {}, `${t('Miktar')} / ${t('Fiyat')}`), h('th', {}, t('Tutar ({cur})', { cur })))), tb),
       h('details', {}, h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Elle sözleşme kalemi ekle (ek keşif / yeni birim fiyat)')),
         h('div', { class: 'prop-grid', style: 'margin-top:6px' }, h('label', {}, t('Poz')), xin.poz, h('label', {}, t('Tanım')), xin.desc, h('label', {}, t('Miktar')), h('div', { class: 'row', style: 'gap:4px' }, xin.qty, xin.unit), h('label', {}, t('Birim fiyat')), xin.price),
@@ -558,6 +584,7 @@ function render(el) {
           const q = +xin.qty.value, pr = +xin.price.value;
           if (!xin.desc.value.trim() && !xin.poz.value.trim()) { toast(t('Poz ya da tanım girin'), true); return; }
           if (!(q >= 0) || !(pr >= 0) || sayi(xin.qty.value) == null || sayi(xin.price.value) == null) { toast(t('Miktar ve birim fiyat girin'), true); return; }
+          if (Math.abs(round(pr, PRICE_DIGITS) - pr) > 1e-9) { toast(t('Birim fiyat en çok 4 ondalık olabilir'), true); return; }
           set(() => { C.items.push(manualItem({ poz: xin.poz.value.trim(), desc: xin.desc.value.trim(), unit: unitStored(xin.unit.value), qty: q, price: pr })); C.items.forEach((it, i) => { it.no = String(i + 1); }); });
         })));
   }
@@ -584,8 +611,8 @@ async function loadTemplateFile() {
   const f = await new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => res(i.files?.[0] || null); i.click(); });
   if (!f) return;
   try {
-    const tt = normalizeTemplate(JSON.parse(await f.text()));
     const st = progressState();
+    const tt = adoptTemplate(JSON.parse(await f.text()), st.template);
     st.template = tt; persist(); refresh();
     toast(tn('Şablon yüklendi: {n} kesinti, {n2} endeks terimi', tt.deductions.length, { n2: tt.esc.terms.length }));
   } catch (err) { toast(t('Şablon okunamadı: {message}', { message: err.message }), true); }
@@ -614,7 +641,7 @@ registerReportSource('progress', {
     const res = computeAll(st);
     const P = res.q[periodIndex(st)];
     if (!P) return [];
-    return st.contract.items.map((it) => { const x = P.items.get(it.id), v = x.it; return { no: it.no, poz: v.poz, desc: v.desc, unit: unitLabel(v.unit), contractQty: v.qty, price: v.price, prev: x.prev, now: x.now, cum: x.cum, amountNow: x.amtNow, amountCum: x.amtCum }; });
+    return printedRows(st.contract, P).map(({ x }) => { const v = x.it; return { no: v.no, poz: v.poz, desc: v.desc, unit: unitLabel(v.unit), contractQty: v.qty, price: v.price, prev: x.prev, now: x.now, cum: x.cum, amountNow: x.amtNow, amountCum: x.amtCum }; });
   },
   note: t('HAKEDIS sekmesinde seçili dönem'),
 });

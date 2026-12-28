@@ -83,6 +83,9 @@ export const extrasOfNative = (native) => (native?.panels ? normalizeState({ ext
 export const mapOf = (map, r) => map?.[r.key] ?? (r.from ? map?.[r.from] : null) ?? null;
 export const rowKey = (cat, item) => `${cat}|${item}`;
 
+// rc.8'de tanınan birimler: satır anahtarı eskisi gibi yazıldığı biçimdedir (kayıtlı eşlemeler ve sözleşme kalemleri "…|ton")
+const NEW_UNITS = new Set(['cm', 'mm', 'g', 't', 'cm2', 'lt']);
+const rawUnit = (u) => fold(u).replace(/[\s.]/g, '').replace(/²/g, '2');
 const INCOMPLETE = N_('Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.');
 function compileRules(rules, fail) {
   const out = [];
@@ -108,12 +111,14 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
   const fail = (s, p) => { incomplete = true; issue(s, p); };
   const add = (cat, item, unit, qty, panel, note, id = item) => { // id: anahtardaki ad (kabloda normCable; kayıtlı eşlemeler korunur)
     if (!(qty > 0)) return;
-    // aynı kalem başka birimle: uzunluklar (m / km / 100 m) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
+    // aynı kalem başka birimle: aynı ölçüdeki miktarlar (m / km / 100 m, kg / t) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
     // İlk birim eski anahtarı korur (kayıtlı eşlemeler), sonraki birimlerin anahtarına birim eklenir (bütün uzunluklar: m).
     const base = rowKey(cat, id), joins = (x) => { const u = unitFactor(unit, x.unit); return u.ok && !u.warn; };
     let key = base, r = rows.get(key);
-    if (r && !joins(r)) { key = `${base}|${unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
+    if (r && !joins(r)) { key = `${base}|${NEW_UNITS.has(unitKey(unit)) ? rawUnit(unit) : unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
+    if (!r && key !== base) { r = [...rows.values()].find((x) => x.key.startsWith(`${base}|`) && joins(x)); key = r?.key ?? key; } // kg satırı varken t
     if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
+    else if (NEW_UNITS.has(unitKey(unit)) && r.key !== `${base}|${rawUnit(unit)}`) r.from ??= `${base}|${rawUnit(unit)}`; // rc.7'de ayrı satırdı: eşlemesi aranır
     const k = unitFactor(unit, r.unit).factor;
     qty *= k;
     if (k !== 1 || unitFactor(unit, 'm').factor > 1) fine.add(r); // elle km girilen satır da

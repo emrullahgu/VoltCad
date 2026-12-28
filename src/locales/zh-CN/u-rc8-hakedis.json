@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "合同单价按 4 位小数记录；由于四舍五入，造价估算 {from} 对应的合同价款将为 {to}：{list}。",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "单位为 {a} 的数量无法换算为 {b}；未写入数量。请更正该项的单位或手动输入数量。",
+  "Onay anındaki fiyat farkı girdileri": "批准时的价差调整输入",
+  "Karşılaştırma tarihi": "比较时间",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "已批准进度款的文件中写入的是批准时保存的比较，而不是此比较。",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "合同单价已四舍五入到 4 位小数：造价估算 {from} {cur}，冻结的合同价款 {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "单价最多 4 位小数",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "第 {no} 期进度款在旧版本中批准：批准时的项目和当事方信息、警告、系数 B、扣款比例和工程量比较未记录，因此未写入",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "此比较已过时：比较之后工程量发生了变化。请重新比较。",
+  "Onay tarihi": "批准日期",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "未计入：该项已输入累计数量",
+  "hesaba katılmadı: ifade hatalı": "未计入：表达式错误",
+  "hesaba katılmadı: kalem sözleşmede yok": "未计入：该项不在合同中"
+}

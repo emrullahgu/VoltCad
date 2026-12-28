@@ -65,7 +65,7 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
 
 ## Miktarlar (`costQuantities`)
 METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanılır. Ek olarak her kalemin pano dağılımı (`byPanel`) tutulur. 
-Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırda kalır ve ayrı eşlenir.
+Aynı kalem farklı birimlerle girilmişse aynı ölçüdeki miktarlar (`m`, `km`, `100 m`, `cm`; `kg`, `t`) ilk satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırda kalır ve ayrı eşlenir.
 - **Lejant:** Adı ya da katmanı LEJANT / LEGEND olan, sembolleri kadar açıklama yazısı taşıyan sembol listesi bloğu malzeme ve armatür sayılmaz; adı notta yazılır (`src/diagsym.js` `isLegend`, aydınlatma hesapları da bunu kullanır). Yazısız ya da devreye atanmış sembol taşıyan blok sayılır.
 - Lejant katmanında blok yapılmadan duran, devresi olmayan semboller sayılır ama notta adıyla yazılır; sembol listesinin parçasıysa düşülmelidir.
 - **Kablolar**:
@@ -128,7 +128,7 @@ Dış referans çizimleri malzeme sayılmaz (notta listelenir). Adı mevcut ya d
   - Ondalık ayracı sütundaki değerlerden kestirilir (`detectDecimalInfo`). Kesin kanıt (`1.234,56`, `12,5`, `1.234.567`) çoğunluğu belirler. `12.500` / `1,250` gibi tek ayraç + 3 hane belirsizdir: kesin kanıt yoksa ya da berabereyse CSV ayracı ipucu kullanılır (`;` → ondalık virgül, `.` binlik; `,` → ondalık nokta). Belirsiz hücreler kesin kanıtsız okunduysa uyarı verilir. Sütuna uymayan hücre kendi içinden kestirilir.
   - Binlik grupları 3 haneli olmalıdır; aksi hâlde hücre okunamaz ve uyarı verilir. Sıfırla başlayan ya da 3 haneden uzun ilk grup binlik olamaz: `0.125` ve `1.2345` her sütunda ondalık okunur. Sütunda iki yazım karışıksa belirsiz hücreler için uyarı verilir.
 - **Para birimi**: `TL/₺ → TRY`, `€ → EUR`, `$ → USD`… Fiyat hücresindeki simge de kullanılır. Boşsa listenin para birimi (yüklemede toplam para birimi) geçerlidir. Tanınmayan 3 harfli kod büyük harfle korunur.
-- **Birim**: `m/mt/metre`, `km`, `100 m`, `adet/ad/pcs`, `takım/set`, `kg`, `m²`, `m³`, `götürü` kanonik birimlere çevrilir.
+- **Birim**: `m/mt/metre`, `km`, `100 m`, `adet/ad/pcs`, `takım/set`, `cm`, `mm`, `kg`, `t/ton`, `g`, `m²`, `cm²`, `m³`, `lt`, `götürü` kanonik birimlere çevrilir.
 - **Doğrulama**:
   - Fire % ve İşçilik % 0–100 aralığında olmalıdır.
   - Yinelenen poz uyarı verir ve sonraki kayıt yok sayılır. Poz karşılaştırması Türkçe karakterden ve büyük/küçük harften bağımsızdır.
@@ -155,7 +155,7 @@ Her eşlenmiş kalem için:
 
 - Fire oranı f, şu öncelikle seçilir: kalem düzenleyicideki değer, sonra pozun *Fire %*'si, sonra kategori varsayılanı, sonra 0.
 - Fire dahil miktar: `q′ = q · (1 + f/100)`
-- Birim çarpanı k: metraj birimi → poz birimi (`m → km`: 0,001, `m → 100 m`: 0,01, aynı birim: 1). Uyumsuz birimde k = 1 alınır ve "birim uyumsuz" uyarısı verilir. adet ↔ takım 1:1 alınır ve not edilir.
+- Birim çarpanı k: metraj birimi → poz birimi (`m → km`: 0,001, `m → 100 m`: 0,01, `kg → t`: 0,001, aynı birim: 1). Uyumsuz birimde k = 1 alınır ve "birim uyumsuz" uyarısı verilir. adet ↔ takım 1:1 alınır ve not edilir.
 - Kur r: 1 poz para birimi = r toplam para birimi. Aynı para biriminde r = 1. Kur girilmemişse kalem toplama katılmaz; tutarı kendi para biriminde ayrıca gösterilir.
 - Tutar: `T = round₂(q′ · k · P · r)` (P: birim fiyat)
 - Fire payı: `T − round₂(q · k · P · r)`

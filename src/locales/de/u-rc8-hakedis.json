@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "Der Vertragseinheitspreis wird mit 4 Nachkommastellen geschrieben; durch die Rundung wird aus der Kostensumme {from} die Vertragssumme {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "Eine Menge in {a} kann nicht in {b} umgerechnet werden; es wurde keine Menge eingetragen. Korrigieren Sie die Einheit der Position oder geben Sie die Menge von Hand ein.",
+  "Onay anındaki fiyat farkı girdileri": "Preisgleitungseingaben bei der Freigabe",
+  "Karşılaştırma tarihi": "Vergleichsdatum",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "In das Dokument einer freigegebenen Abschlagsrechnung wird nicht dieser, sondern der bei der Freigabe gespeicherte Vergleich geschrieben.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Vertragseinheitspreise auf 4 Nachkommastellen gerundet: Kostensumme {from} {cur}, eingefrorene Vertragssumme {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "Der Einheitspreis darf höchstens 4 Nachkommastellen haben",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "Abschlagsrechnung Nr. {no} wurde in einer älteren Version freigegeben: Projekt- und Parteiangaben, Warnungen, Koeffizient B, Abzugssätze und Mengenvergleich zum Zeitpunkt der Freigabe sind nicht gespeichert und werden daher nicht angegeben",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "Dieser Vergleich ist nicht aktuell: Die Mengenermittlung hat sich danach geändert. Führen Sie ihn erneut aus.",
+  "Onay tarihi": "Freigabedatum",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "nicht berücksichtigt: für die Position wurde eine kumulierte Menge eingegeben",
+  "hesaba katılmadı: ifade hatalı": "nicht berücksichtigt: Ausdrucksfehler",
+  "hesaba katılmadı: kalem sözleşmede yok": "nicht berücksichtigt: Position nicht im Vertrag"
+}

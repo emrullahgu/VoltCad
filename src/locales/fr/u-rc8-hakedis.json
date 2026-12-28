@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "Le prix unitaire du marché est écrit avec 4 décimales ; à cause de l’arrondi, le devis de {from} devient un montant du marché de {to} : {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "Une quantité en {a} ne peut pas être convertie en {b} ; aucune quantité n’a été inscrite. Corrigez l’unité de l’article ou saisissez la quantité à la main.",
+  "Onay anındaki fiyat farkı girdileri": "Données de révision de prix à l’approbation",
+  "Karşılaştırma tarihi": "Date de la comparaison",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "Le document d’une situation approuvée contient la comparaison enregistrée à l’approbation, et non celle-ci.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Prix unitaires du marché arrondis à 4 décimales : devis {from} {cur}, montant du marché figé {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "Le prix unitaire peut avoir au plus 4 décimales",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "La situation n° {no} a été approuvée dans une version antérieure : les données du projet et des parties, les avertissements, le coefficient B, les taux de déduction et la comparaison des métrés à l’approbation ne sont pas enregistrés et ne sont donc pas indiqués",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "Cette comparaison n’est plus à jour : le métré a changé depuis. Relancez-la.",
+  "Onay tarihi": "Date d’approbation",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "non pris en compte : une quantité cumulée a été saisie pour l’article",
+  "hesaba katılmadı: ifade hatalı": "non pris en compte : erreur d’expression",
+  "hesaba katılmadı: kalem sözleşmede yok": "non pris en compte : article hors marché"
+}

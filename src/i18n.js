@@ -228,7 +228,7 @@ export function catalogRevision() { return catalogRev; }
 /** Ortama göre değişen metinler (masaüstü): Map(kaynak metin → yerine geçen kaynak metin). Yalnız arayüz metni t(); null kaldırır */
 let variants = null;
 export function setTextVariants(map) { variants = map || null; }
-export function t(msg, params) { const s = translateIn(lang, variants?.get(msg) ?? msg, params); if (trace && params) trace.set(s, [msg, params]); return s; }
+export function t(msg, params) { const s = translateIn(lang, variants?.get(msg) ?? msg, params); if (trace && (params || s !== msg)) trace.set(s, [msg, params || {}]); return s; }
 /**
  * İşçide (katalog yok) t() ile üretilmiş, değerleri yerine konmuş ileti ana iş parçacığında çevrilebilsin: fn çalışırken t() çağrıları
  * izlenir; pack(metin) → {msg, params} (params'taki iletiler de), izlenmemiş metin → {msg: metin}. Ana tarafta unpackMessage çevirir.

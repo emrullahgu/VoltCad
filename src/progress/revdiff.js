@@ -102,6 +102,18 @@ export function quantityDiff(oldRows, newRows, o = {}) {
   };
 }
 
+/** Saklanan fark (keepSame ile alınmış) artık güncel metrajı göstermiyor mu: "yeni" sütunu güncel satırlarla karşılaştırılır */
+export function diffStale(diff, rows) {
+  const left = new Map((diff?.rows || []).filter((r) => r.qNew > 0).map((r) => [r.key, r]));
+  for (const x of rows || []) {
+    const r = left.get(x.key), f = r ? sameUnit(x.unit, r.unit) : null, n = dig(r?.unit);
+    if (!r && round(+x.qty || 0, dig(x.unit)) === 0) continue;
+    if (f == null || Math.abs(round((+x.qty || 0) * f, n) - r.qNew) > 1.01 * 10 ** -n) return true;
+    left.delete(x.key);
+  }
+  return left.size > 0;
+}
+
 /**
  * Sözleşme keşfi (dondurulmuş) ↔ güncel metraj. Sözleşme miktarı poz biriminden metraj birimine ve net miktara geri çevrilir:
  *   q_metraj = q_poz / k / (1 + fire/100)   (fire: dondurmada miktara katılan fire %; güncel metraj da net olduğundan)

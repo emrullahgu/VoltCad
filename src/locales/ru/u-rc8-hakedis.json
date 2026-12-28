@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "Цена за единицу в договоре записывается с 4 знаками после запятой; из-за округления сметная сумма {from} даёт цену договора {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "Количество в единице {a} нельзя перевести в {b}; количество не записано. Исправьте единицу позиции или введите количество вручную.",
+  "Onay anındaki fiyat farkı girdileri": "Данные для корректировки цены на момент утверждения",
+  "Karşılaştırma tarihi": "Дата сравнения",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "В документ утверждённого акта записывается сравнение, сохранённое при утверждении, а не это.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Цены за единицу в договоре округлены до 4 знаков: сметная сумма {from} {cur}, замороженная цена договора {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "Цена за единицу может иметь не более 4 знаков после запятой",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "Акт выполненных работ № {no} утверждён в старой версии: сведения о проекте и сторонах, предупреждения, коэффициент B, ставки вычетов и сравнение объёмов на момент утверждения не сохранены, поэтому не указаны",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "Это сравнение устарело: подсчёт объёмов изменился после него. Выполните его заново.",
+  "Onay tarihi": "Дата утверждения",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "не учтено: для позиции введено количество нарастающим итогом",
+  "hesaba katılmadı: ifade hatalı": "не учтено: ошибка выражения",
+  "hesaba katılmadı: kalem sözleşmede yok": "не учтено: позиции нет в договоре"
+}
