@@ -163,3 +163,78 @@ test('dosyadan alınan nokta ve LandXML yüzeyi DXF gidiş-dönüşünde aynı i
   const a = collectTerrain(q, rec(), 1), b = collectTerrain(back(q), rec(), 1);
   assert.equal(a.kind.length, 6); assert.equal(b.key, a.key);
 });
+
+// ---------------------------------------------------------------- bağımsız denetim (rc.8)
+const TY = (o) => rec({}, { textLayer: 'KOTYAZI', textDist: 3, ...o });
+
+test('iki sayılı yazı tek kot sayılmaz: nokta no + kot, iki satırlı MTEXT; olanaksız kot okunmaz', () => {
+  for (const s of ['12 951.23', '12\n951.23', '1 234,5']) assert.ok(Number.isNaN(heightText(s)), s);
+  assert.equal(heightText('- 3,5'), -3.5);
+  const mt = { type: 'MTEXT', layer: 'KOTYAZI', text: '12\\P951.23', insertionPoint: { x: 0.2, y: 0, z: 0 }, textHeight: 1 };
+  const r = collectTerrain(docOf([pt(0, 0, 0), mt, pt(50, 0, 0), txt(50, 0, '482000.12')]), TY(), 1);
+  assert.deepEqual([r.kind.length, r.zero, r.badText], [0, 2, 2]);
+});
+
+test('okunamayan koordinat 0 yapılmaz, sayılır', () => {
+  const r = collectTerrain(docOf([pt(NaN, 5, 950), pt(5, 5, NaN), ins(1, NaN, 950), { type: 'LINE', layer: 'KOT', startPoint: { x: 0, y: 0, z: 950 }, endPoint: { x: 1, y: 1, z: NaN } }, face([0, 0, 1], [9, 0, NaN], [0, 9, 1]), pt(1, 1, 950)], SYMBOL), rec(), 1);
+  assert.deepEqual([r.kind.length, r.count.badGeom, r.zero], [1, 5, 0]);
+  const up = { extrusionDirection: { x: 0, y: 0, z: -1 } }; // normali yazılı nesnede de
+  const q = collectTerrain(docOf([lw([[0, 0], [NaN, 5]], 950, up), lw([[0, 0], [5, 5]], NaN, up), pt(0, 0, 0), { ...txt(NaN, 0, '951'), ...up }]), TY(), 1);
+  assert.deepEqual([q.kind.length, q.count.badGeom, q.badText], [0, 2, 1]);
+});
+
+test('okunmayan kotlu nesne ve Civil 3D yüzeyi sayılır', () => {
+  const c = (z) => ({ type: 'CIRCLE', layer: 'KOT', center: { x: 0, y: 0, z }, radius: 1 });
+  const r = collectTerrain(docOf([pt(0, 0, 950), { type: 'AECC_TIN_SURFACE', layer: 'KOT' }, { type: 'ARC', layer: 'KOT', center: { x: 0, y: 0, z: 955 }, radius: 5, startAngle: 0, endAngle: 1 }, c(0), c(950), { ...c(950), pvLayout: 'gy-1' }]), rec(), 1);
+  assert.deepEqual([r.count.proxy, r.count.other], [1, 2]);
+});
+
+test('kapanış parçası düşeyse kısıt kenarı yazılmaz', () => {
+  const r = collectTerrain(docOf([p3([[0, 0, 1], [5, 0, 2], [5, 5, 3], [0, 0, 5]], { flag: 9 })]), rec(), 1);
+  assert.deepEqual([...r.segs], [0, 1, 1, 2, 2, 3]);
+});
+
+test('yazıdan kot alabilen kotsuz sembol arazi kaynağıdır, kotsuz çizgi değildir', () => {
+  assert.equal(isSourceEntity(ins(0, 0, 0), TY()), true);
+  assert.equal(isSourceEntity(ins(0, 0, 0), TY({ kinds: ['text'] })), true);
+  assert.equal(isSourceEntity(ins(0, 0, 0), TY({ kinds: ['point', 'text'] })), false);
+  assert.equal(isSourceEntity(ins(0, 0, 0), rec()), false);
+  assert.equal(isSourceEntity(lw([[0, 0], [9, 0]], 0, { flag: 1 }), TY()), false);
+});
+
+test('yazı eşleme kaba kuvvetle aynıdır; sınır sahadan büyükken ve tek doğru üstünde süre büyümez', () => {
+  let s = 7; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let q = 0; q < 200; q++) {
+    const at = () => Math.round(rnd() * 20) / 2, dist = q % 4 ? 3 : 1000, C = [...new Map(Array.from({ length: 15 }, () => { const x = at(), y = at(); return [`${x},${y}`, { x, y, z: rnd() < 0.2 ? 5 : 0 }]; })).values()], N = Array.from({ length: 15 }, (_, i) => ({ x: at(), y: at(), v: 900 + (i % 4) }));
+    const own = C.map(() => []);
+    for (const n of N) { const d = C.map((c, i) => [Math.hypot(c.x - n.x, c.y - n.y), i]).filter((a) => a[0] <= dist).sort((a, b) => a[0] - b[0]); if (d.length && !(d[1] && d[1][0] - d[0][0] < 1e-6) && !C[d[0][1]].z) own[d[0][1]].push([d[0][0], n.v]); }
+    const want = C.flatMap((c, i) => { if (c.z) return [[c.x, c.y, c.z]]; const o = own[i].sort((a, b) => a[0] - b[0]); return o.length && new Set(o.filter((a) => a[0] - o[0][0] < 1e-6).map((a) => a[1])).size === 1 ? [[c.x, c.y, o[0][1]]] : []; });
+    const r = collectTerrain(docOf([...C.map((c) => pt(c.x, c.y, c.z)), ...N.map((n) => txt(n.x, n.y, String(n.v)))]), TY({ textDist: dist }), 1);
+    assert.deepEqual(rows(r).map(String).sort(), want.map(String).sort());
+    assert.equal(r.count.text + r.farText, N.length);
+  }
+  const t0 = performance.now();
+  for (const [dx, dy] of [[5, 0], [0, 5], [-5 * Math.sin(1), 5 * Math.cos(1)]]) { const E = []; for (let i = 0; i < 20000; i++) E.push(pt(dx * i, dy * i, 0), txt(dx * i + 0.3, dy * i, '951,2')); assert.equal(collectTerrain(docOf(E), TY({ textDist: 1e6 }), 1).count.text, 20000); }
+  assert.ok(performance.now() - t0 < 5000);
+});
+
+test('çok yüzlü ağ, M×N ağ ve MESH: DXF’ten okunan köşeler, alan ve birim', () => {
+  const g = (...a) => a.map(String), z = (x, y) => 950 + 0.1 * x - 0.05 * y + 0.01 * x * y; let h = 0xc0;
+  const V = (x, y, sub, f) => g(0, 'VERTEX', 5, (h++).toString(16), 100, 'AcDbEntity', 8, 'KOT', 100, 'AcDbVertex', 100, sub, 10, x, 20, y, 30, z(x, y), 70, f), end = () => g(0, 'SEQEND', 5, (h++).toString(16), 8, 'KOT');
+  const pl = (sub, id, f, m, n) => g(0, 'POLYLINE', 5, id, 100, 'AcDbEntity', 8, 'KOT', 100, sub, 66, 1, 10, 0, 20, 0, 30, 0, 70, f, 71, m, 72, n);
+  const out = [...g(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1021', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES'), ...pl('AcDbPolygonMesh', 'B1', 16, 4, 3)];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) out.push(...V(i * 5, j * 5, 'AcDbPolygonMeshVertex', 64));
+  out.push(...end(), ...pl('AcDbPolyFaceMesh', 'B2', 64, 4, 2));
+  for (const [x, y] of [[100, 0], [110, 0], [110, 10], [100, 10]]) out.push(...V(x, y, 'AcDbPolyFaceMeshVertex', 192));
+  for (const f of [[1, 2, -3], [1, 3, 4]]) out.push(...g(0, 'VERTEX', 5, (h++).toString(16), 100, 'AcDbEntity', 8, 'KOT', 100, 'AcDbFaceRecord', 10, 0, 20, 0, 30, 0, 70, 128, 71, f[0], 72, f[1], 73, f[2]));
+  out.push(...end(), ...g(0, 'MESH', 5, 'B3', 100, 'AcDbEntity', 8, 'KOT', 100, 'AcDbSubDMesh', 71, 2, 72, 0, 91, 0, 92, 4));
+  for (const [x, y] of [[200, 0], [210, 0], [210, 10], [200, 10]]) out.push(...g(10, x, 20, y, 30, z(x, y)));
+  out.push(...g(93, 5, 90, 4, 90, 0, 90, 1, 90, 2, 90, 3, 94, 0, 95, 0, 90, 0), ...g(0, 'ENDSEC', 0, 'EOF'));
+  const d = openDxf(out.join('\r\n'));
+  for (const [k, zUnit, kz] of [[1, 'dwg', 1], [0.001, 'm', 1], [0.01, 'dwg', 0.01]]) {
+    const r = collectTerrain(d, rec({ zUnit }), k), P = rows(r).map(([x, y, w]) => [x / k, y / k, w / kz]);
+    for (const [x, y, w] of P) close(w, z(x, y), 1e-9);
+    let A = 0; for (let i = 0; i < r.faces.length; i += 3) { const [a, b, c] = [0, 1, 2].map((j) => P[r.faces[i + j]]); A += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2; }
+    close(A, 350, 1e-6); assert.deepEqual([r.count.face, r.faces.length / 3, r.count.badGeom], [3, 16, 0]);
+  }
+});

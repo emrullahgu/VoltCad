@@ -5,7 +5,7 @@ import { parseNum } from '../i18n.js';
 import { wcsPoint, normalOf } from '../ocs.js';
 import { bulgePts } from '../geometry.js';
 import { splinePts3 } from '../model3d.js';
-import { isPolyMeshEntity, polyMeshWorld } from '../acis/doc.js';
+import { isAcisEntity, isPolyMeshEntity, polyMeshWorld } from '../acis/doc.js';
 import { mtextPlain } from '../text/mtext.js';
 import { isProxyType } from '../proxy/data.js';
 import { hashStr } from '../light/scenes.js';
@@ -18,7 +18,11 @@ const layerKey = (s) => String(s ?? '0').replace(/ı/g, '\uE001').replace(/İ/g,
 /** Aynı adı art arda soran döngüler için (50.000 nesne, birkaç katman) */
 const keyMemo = () => { const m = new Map(); return (s) => { let k = m.get(s); if (k === undefined) m.set(s, k = layerKey(s)); return k; }; };
 const z0 = (z) => Math.abs(z) < 1e-12;
-const n0 = (v) => +v || 0;
+const n0 = (v) => (v == null ? 0 : +v); // yazılmamış koordinat 0'dır; okunamayan (NaN) 0 yapılmaz → badGeom
+
+/** wcsPoint, okunamayan (NaN) koordinatı 0 yapmadan */
+const BAD = { x: NaN, y: NaN, z: NaN };
+const toWcs = (e, p) => (Number.isFinite(n0(p?.x) + n0(p?.y) + n0(p?.z)) ? wcsPoint(e, p) : BAD);
 
 /** Arazi kaynağı olabilecek nesnenin sınıfı: 'point' | 'insert' | 'line' | 'face' | 'text' | null (VoltCAD'in kendi çıktısı: null) */
 function classOf(e) {
@@ -47,7 +51,7 @@ function linePts(e, arcs = true) {
         const a = bulgePts([v[i], { ...v[(i + 1) % n], bulge: 0 }], false);
         for (let j = 2; j < a.length - 2; j += 2) q.push([a[j], a[j + 1]]); // uçlar gerçek köşedir
       }
-      return { pts: normalOf(e) ? q.map(([x, y]) => P(wcsPoint(e, { x, y, z: h }))) : q.map(([x, y]) => [x, y, h]), closed };
+      return { pts: normalOf(e) ? q.map(([x, y]) => P(toWcs(e, { x, y, z: h }))) : q.map(([x, y]) => [x, y, h]), closed };
     }
   }
 }
@@ -59,11 +63,12 @@ function lineClass(pts) {
 }
 const facePts = (e) => ['corner1', 'corner2', 'corner3', 'corner4'].map((c) => e[c]).filter(Boolean).map((p) => [n0(p.x), n0(p.y), n0(p.z)]);
 const textOf = (e) => (e.type === 'MTEXT' ? mtextPlain(e.text) : String(e.text ?? '')).trim();
-/** Kot yazısının değeri; bütün metin tek sayı değilse NaN. Dil "tr" sabittir: aynı çizim her arayüz dilinde aynı kotu verir */
-export const heightText = (s) => (/^[-+\u2212]?\s*[\d.,\s]+$/.test(s) ? parseNum(s, { lang: 'tr' }) : NaN);
+/** Kot yazısının değeri; bütün metin tek sayı değilse NaN ("12 951.23" ya da iki satır: nokta no + kot, tek sayı değildir). Dil "tr"
+ *  sabittir: aynı çizim her arayüz dilinde aynı kotu verir */
+export const heightText = (s) => (/^[-+\u2212]?\s*[\d.,]+$/.test(s) ? parseNum(s, { lang: 'tr' }) : NaN);
 function textPoint(e) {
   const p = e.type === 'MTEXT' ? e.insertionPoint : (e.halign || e.valign) && e.endPoint ? e.endPoint : e.startPoint;
-  return e.type === 'MTEXT' ? { x: n0(p?.x), y: n0(p?.y) } : wcsPoint(e, p);
+  return e.type === 'MTEXT' ? { x: n0(p?.x), y: n0(p?.y) } : toWcs(e, p);
 }
 
 /** Nesnenin sayım türü ve kotunun 0 olup olmadığı: {kind: 'point'|'insert'|'contour'|'brk'|'face'|'text', zero} | null */
@@ -81,6 +86,13 @@ export function terrainKind(e) {
   return { kind: c, zero: true };
 }
 
+/** POINT / INSERT kot yazısı taşıyıcısı mı: türü seçili, ya da ikisi de seçilmemiş (yalnız "Kot yazısı") */
+const isCarrier = (c, kinds, R) => kinds.includes('text') && !!R.textLayer && (kinds.includes(c) || !(kinds.includes('point') || kinds.includes('insert')));
+/** Okunamayan özel nesne (proxy, Civil 3D / Map AEC sınıfları) */
+const isCustom = (e) => isProxyType(e.type) || /^AEC/i.test(e.type || '');
+/** Arazi kaynağı olarak okunmayan ama kot taşıyan nesne: yay, daire, elips, dolu alan, katı / yüzey */
+const isOther = (e) => !e.pvLayout && !e.pvTerrain && (isAcisEntity(e) || !z0(n0((e.center || e.corner1)?.z)));
+
 /** Nesne T kaydının arazi kaynağı mı (kotu 0 olup araziye alınmayan nesne kaynak değildir: parsel sınırı aynı katmanda olabilir) */
 export function isSourceEntity(e, T) {
   const c = classOf(e), R = T?.rule;
@@ -88,6 +100,7 @@ export function isSourceEntity(e, T) {
   const kinds = R.kinds || [];
   if (c === 'text') return kinds.includes('text') && !!R.textLayer && layerKey(e.layer) === layerKey(R.textLayer);
   if (!(R.layers || []).some((l) => layerKey(l) === layerKey(e.layer))) return false;
+  if ((c === 'point' || c === 'insert') && isCarrier(c, kinds, R)) return true; // kotu yazıdan gelebilir
   const q = terrainKind(e);
   return !!q && kinds.includes(RULE_KIND[q.kind]) && (!q.zero || T.zeroZ === 'use');
 }
@@ -170,25 +183,48 @@ function vertexTable(out, add) {
   };
 }
 
+/**
+ * En yakın iki nokta araması (k-d ağacı): süre, noktaların dizilişinden (ızgara, tek doğru, uzak aykırı nokta) ve uzaklık sınırından
+ * bağımsız olarak nokta başına logaritmiktir. → (q) => {hit: en yakının dizini | −1, d1, d2: en yakın iki uzaklık (dist içinde), yoksa ∞}
+ */
+function nearestTwo(C, dist) {
+  const n = C.length, X = Float64Array.from(C, (c) => c.x), Y = Float64Array.from(C, (c) => c.y), I = Int32Array.from(C, (_, i) => i), wide = new Uint8Array(n);
+  for (const st = [[0, n]]; st.length;) {
+    const [a, b] = st.pop();
+    if (b - a < 2) continue;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = a; i < b; i++) { const c = I[i]; x0 = Math.min(x0, X[c]); x1 = Math.max(x1, X[c]); y0 = Math.min(y0, Y[c]); y1 = Math.max(y1, Y[c]); }
+    const m = (a + b) >> 1, V = x1 - x0 >= y1 - y0 ? X : Y;
+    I.subarray(a, b).sort((p, q) => V[p] - V[q]);
+    wide[m] = V === X ? 0 : 1;
+    st.push([a, m], [m + 1, b]);
+  }
+  return (q) => {
+    let d1 = Infinity, d2 = Infinity, hit = -1;
+    const go = (a, b) => {
+      if (a >= b) return;
+      const m = (a + b) >> 1, c = I[m], d = Math.hypot(X[c] - q.x, Y[c] - q.y), s = wide[m] ? q.y - Y[c] : q.x - X[c];
+      if (d <= dist + 1e-9) { if (d < d1) { d2 = d1; d1 = d; hit = c; } else if (d < d2) d2 = d; }
+      if (s < 0) go(a, m); else go(m + 1, b);
+      if (Math.abs(s) <= Math.min(dist, d2) + 1e-6) { if (s < 0) go(m + 1, b); else go(a, m); }
+    };
+    go(0, n);
+    return { hit, d1, d2 };
+  };
+}
+
 /** Kot yazılarını taşıyıcı noktalara bağlar. C0: [{x, y, zero}], X: [{x, y, v}] (m) → taşıyıcı no → yazı no; sayımlar cnt'ye */
 function matchTexts(C0, X, dist, cnt) {
+  if (!X.length) return new Map();
   const spot = new Map(); // aynı yerdeki POINT + sembol tek noktadır (1 mm)
   C0.forEach((c, i) => { const q = `${Math.round(c.x * 1000)},${Math.round(c.y * 1000)}`, g = spot.get(q); if (g) { g.all.push(i); if (!c.zero) g.zero = false; } else spot.set(q, { x: c.x, y: c.y, zero: c.zero, all: [i] }); });
   const C = [...spot.values()];
   const best = new Map();
   if (!(dist > 0) || !C.length) { cnt.far += X.length; return best; }
-  let x0 = Infinity, y0 = Infinity;
-  for (const c of C) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); }
-  const cell = new Map(), ix = (x) => Math.floor((x - x0) / dist), iy = (y) => Math.floor((y - y0) / dist), key = (i, j) => `${i},${j}`;
-  C.forEach((c, i) => { const k = key(ix(c.x), iy(c.y)), a = cell.get(k); if (a) a.push(i); else cell.set(k, [i]); });
+  const near = nearestTwo(C, dist);
   const same = (a, b) => Math.abs(a - b) <= 1e-6;
   X.forEach((q, n) => {
-    let d1 = Infinity, d2 = Infinity, hit = -1;
-    for (let i = ix(q.x) - 1; i <= ix(q.x) + 1; i++) for (let j = iy(q.y) - 1; j <= iy(q.y) + 1; j++) for (const c of cell.get(key(i, j)) || []) {
-      const d = Math.hypot(C[c].x - q.x, C[c].y - q.y);
-      if (d > dist + 1e-9) continue;
-      if (d < d1) { d2 = d1; d1 = d; hit = c; } else if (d < d2) d2 = d;
-    }
+    const { hit, d1, d2 } = near(q);
     if (hit < 0) { cnt.far++; return; }
     if (same(d1, d2)) { cnt.far++; cnt.tie++; return; } // iki noktaya eşit uzak: hangisinin kotu bilinemez
     if (!C[hit].zero) { cnt.far++; cnt.hasZ++; return; } // en yakın noktanın kendi kotu var: yazı onundur, komşusuna verilmez
@@ -211,16 +247,17 @@ function matchTexts(C0, X, dist, cnt) {
  *   pts: x, y, z (m); segs: kısıt kenarı uç nokta çiftleri; faces: üçgen köşe üçlüleri; ids: nokta → doc.order dizini.
  *   count: alınan nesneler {point, insert, contour, brk, face, text}, ayrıca {zeroContour: kotu 0 olan çizgi; zeroVertex: yalnız bazı
  *   köşeleri 0 kotlu alınan nesne; zeroFace: sıfır alanlı üçgen; badGeom: koordinatı ya da ağı okunamayan nesne; proxy: okunamayan özel
- *   nesne; textTie, textSecond, textHasZ: farText'in dökümü (kararsız / aynı noktanın ikinci yazısı / noktanın kotu zaten var);
+ *   nesne; other: okunmayan ama kot taşıyan nesne (yay, daire, elips, dolu alan, katı); textTie, textSecond, textHasZ: farText'in dökümü (kararsız / aynı noktanın ikinci yazısı / noktanın kotu zaten var);
  *   textInt: kullanılan tam sayı yazı}. allZero: alınan kotların tümü 0
  */
 export function collectTerrain(doc, T, k) {
   const R = T?.rule || {}, kinds = new Set(R.kinds || []), layers = new Set((R.layers || []).map(layerKey));
   const tl = kinds.has('text') && R.textLayer ? layerKey(R.textLayer) : null, kz = T?.zUnit === 'm' ? 1 : k, use = T?.zeroZ === 'use';
   const keyOf = keyMemo(), P = [], K = [], I = [], S = [], F = [], memo = new Map(), C = [], X = [];
-  const count = { point: 0, insert: 0, contour: 0, brk: 0, face: 0, text: 0, zeroContour: 0, zeroVertex: 0, zeroFace: 0, badGeom: 0, proxy: 0, textTie: 0, textSecond: 0, textHasZ: 0, textInt: 0 };
+  const count = { point: 0, insert: 0, contour: 0, brk: 0, face: 0, text: 0, zeroContour: 0, zeroVertex: 0, zeroFace: 0, badGeom: 0, proxy: 0, other: 0, textTie: 0, textSecond: 0, textHasZ: 0, textInt: 0 };
   let zero = 0, inBlock = 0, badText = 0, cur = 0;
   const push = (x, y, z, kd) => { P.push(x + 0, y + 0, z + 0); K.push(kd); I.push(cur); return K.length - 1; };
+  const edge = (a, b) => { if (P[3 * a] !== P[3 * b] || P[3 * a + 1] !== P[3 * b + 1]) S.push(a, b); }; // düşey parçanın planda kenarı yoktur
   const vertex = vertexTable(P, (x, y, z) => push(x, y, z, KIND.face));
   const fin3 = (p) => Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
   /** Kotu 0 olan nesne: alınacaksa true */
@@ -234,15 +271,16 @@ export function collectTerrain(doc, T, k) {
     if (c === 'text') {
       if (lk !== tl) continue;
       const v = heightText(textOf(e)), p = textPoint(e);
-      if (Number.isFinite(v) && Number.isFinite(p.x) && Number.isFinite(p.y)) X.push({ x: p.x * k, y: p.y * k, v: v * kz, int: Number.isInteger(v) && !/[.,]/.test(textOf(e)) }); else badText++;
+      if (v * kz > -1000 && v * kz < 9000 && Number.isFinite(p.x) && Number.isFinite(p.y)) X.push({ x: p.x * k, y: p.y * k, v: v * kz, int: Number.isInteger(v) && !/[.,]/.test(textOf(e)) }); else badText++;
       continue;
     }
     if (c === 'insert' && layers.size) { const inner = blockTerrain(doc, e.name, memo); if (inner.size && (layers.has(lk) || [...inner].some((l) => layers.has(l)))) inBlock++; }
     if (!layers.has(lk)) continue;
-    if (!c) { if (isProxyType(e.type)) count.proxy++; continue; }
+    if (!c) { if (isCustom(e)) count.proxy++; else if (isOther(e)) count.other++; continue; }
     if (c === 'point' || c === 'insert') {
       if (!kinds.has(c) && !(tl && both)) continue;
-      const w = c === 'point' ? e.position : wcsPoint(e, e.insertionPoint), x = n0(w?.x) * k, y = n0(w?.y) * k, z = n0(w?.z) * kz;
+      const o = c === 'point' ? e.position : e.insertionPoint;
+      const w = c === 'point' ? o : toWcs(e, o), x = n0(w?.x) * k, y = n0(w?.y) * k, z = n0(w?.z) * kz;
       if (!Number.isFinite(x + y + z)) { count.badGeom++; continue; }
       if (tl) C.push({ x, y, z, zero: z0(z), c, i: cur }); // yazılar okununca karara bağlanır
       else takePoint(c, x, y, z);
@@ -259,13 +297,13 @@ export function collectTerrain(doc, T, k) {
       let first = -1, prev = -1;
       for (const p of q) {
         if (prev >= 0 && P[3 * prev] === p[0] && P[3 * prev + 1] === p[1] && P[3 * prev + 2] === p[2]) continue;
-        if (prev >= 0 && prev !== first && p === q[q.length - 1] && P[3 * first] === p[0] && P[3 * first + 1] === p[1] && P[3 * first + 2] === p[2]) { S.push(prev, first); prev = first; continue; } // son köşe ilk köşenin aynısı
+        if (prev >= 0 && prev !== first && p === q[q.length - 1] && P[3 * first] === p[0] && P[3 * first + 1] === p[1] && P[3 * first + 2] === p[2]) { edge(prev, first); prev = first; continue; } // son köşe ilk köşenin aynısı
         const j = push(p[0], p[1], p[2], KIND[cls]);
-        if (prev >= 0 && (P[3 * prev] !== p[0] || P[3 * prev + 1] !== p[1])) S.push(prev, j); // düşey parçanın planda kenarı yoktur
+        if (prev >= 0) edge(prev, j);
         if (first < 0) first = j;
         prev = j;
       }
-      if (closed && prev !== first && K.length - first > 2) S.push(prev, first);
+      if (closed && prev !== first && K.length - first > 2) edge(prev, first);
       continue;
     }
     if (!kinds.has('face')) continue;

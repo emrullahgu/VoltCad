@@ -178,3 +178,52 @@ test('nokta nesneleri: çizim birimi, yazı ayrı katmanda', () => {
   assert.equal(E[2].text, 'P1 AĞAÇ'); assert.equal(E[2].layer, 'ARAZI-NOKTA-NO'); assert.equal(E[2].textHeight, 100);
   assert.throws(() => pointEntities([], { k: 0, layer: 'A' }), RangeError);
 });
+
+// ---------------------------------------------------------------- bağımsız denetim (rc.8)
+test('virgüllü dosyada çok sözcüklü açıklama ayracı boşluğa çevirmez', () => {
+  const { s, r } = read(FIELD.map((p) => `${p.no},${f3(p.e, '.')},${f3(p.n, '.')},${f3(p.z, '.')},yol kenarı taş duvar`).join('\n'));
+  assert.deepEqual([s.sep, s.sure, r.pts.length, r.bad.length], [',', true, 25, 0]);
+  assert.equal(r.pts[4].desc, 'yol kenarı taş duvar');
+});
+
+test('sağa ile yukarı satırdan satıra yer değiştiriyorsa ters satır alınmaz, nedeni yazılır', () => {
+  for (const nth of [2, 3, 30]) { // yarısı, üçte biri, biri ters
+    const { s, r } = read(FIELD.map((p, i) => (i % nth === 1 ? `${p.no} ${p.n} ${p.e} ${p.z}` : `${p.no} ${p.e} ${p.n} ${p.z}`)).join('\n')), n = FIELD.filter((_, i) => i % nth === 1).length;
+    if (n > 1) { assert.equal(s.sure, false); assert.ok(s.why.includes('iki ayrı sütun sırası'), s.why); }
+    assert.deepEqual([r.pts.length, r.bad.length], [25 - n, n]);
+    for (const p of r.pts) { close(p.x, 482040, 60); close(p.y, 4420040, 60); }
+  }
+});
+
+test('iki TM dilimi karışıksa azınlık alınmaz; aralık sınırındaki saha bölünmez', () => {
+  const mix = read(FIELD.map((p, i) => `${p.no} ${(i < 8 ? 38e6 : 39e6) + p.e} ${p.n} ${p.z}`).join('\n'));
+  assert.deepEqual([mix.r.pts.length, mix.r.bad.length], [17, 8]);
+  const edge = readPoints(Array.from({ length: 100 }, (_, i) => `${i} 482000.5 ${4699905.5 + i} 100`).join('\n'), { no: 0, x: 1, y: 2, z: 3 }, { sep: ' ' }); // son 5 satır 4.700.000'in üstünde
+  assert.deepEqual([edge.pts.length, edge.bad.length], [100, 0]);
+});
+
+test('kot olabilecek birden çok sütun: tahmin kesin değildir ve söylenir', () => {
+  const a = sniffPoints('1;482000,1;4420000,2;12;951,3\n2;482010,1;4420010,2;12;952,3');
+  assert.deepEqual([a.map.z, a.sure], [4, false]); assert.ok(a.why.includes('2 sütun'), a.why);
+  assert.equal(sniffPoints('1 482000,1 4420000,2 951,3 köşe 2\n2 482010,1 4420010,2 952,3\n3 482020,1 4420010,2 952,4').sure, true); // açıklamadaki sayı aday değildir
+});
+
+test('taşan sayı koordinat olmaz', () => {
+  const r = readPoints('1 1e999 200 5\n2 100 -1e999 5\n3 100 200 5', { no: 0, x: 1, y: 2, z: 3 }, { sep: ' ' });
+  assert.deepEqual([r.pts.length, r.bad.length], [1, 2]);
+});
+
+test('LandXML: kapanmamış ya da bozuk etiket yüzünden yüz, nokta ve yüzey sessizce kaybolmaz', () => {
+  const two = (a) => xml(surf('<F>1 2 3</F>').replace('</Surfaces>', `${a}</Surfaces>`)), S2 = (n, f = '<Faces>') => `<Surface name=${n}><Definition surfType="TIN">${PN}${f}<F>1 2 3</F></Faces></Definition></Surface>`;
+  assert.equal(readLandXml(two(S2('"B"'))).surfaces.length, 2);
+  const bad = { 'kapanmayan yüz': xml(surf('<F>1 2 3<F>2 7 3</F>')), 'bozuk yüzey etiketi': two(S2('B')), 'bozuk Faces': two(S2('"B"', '<Faces a=1>')),
+    'ikinci Definition': xml(surf('<F>1 2 3</F>').replace('</Surface>', `<Definition>${PN}<Faces><F>2 7 3</F></Faces></Definition></Surface>`)) };
+  for (const [n, x] of Object.entries(bad)) { const r = readLandXml(x); assert.deepEqual([r.ok, r.errors.length, r.surfaces.length, r.points.length], [false, 1, 0, 0], n); }
+});
+
+test('XML bombası ve yinelenen DOCTYPE: hızlı ret', () => {
+  const t0 = performance.now(), ent = Array.from({ length: 30 }, (_, i) => `<!ENTITY a${i} "${`&a${i - 1};`.repeat(10)}">`).join('');
+  assert.equal(readLandXml(`<!DOCTYPE L [${ent}]>${xml(surf('<F>1 2 3</F>', PN.replace('951', '&a29;')))}`).ok, false);
+  assert.equal(readLandXml('<!DOCTYPE ['.repeat(2e5) + '<LandXML></LandXML>').ok, false);
+  assert.ok(performance.now() - t0 < 3000);
+});

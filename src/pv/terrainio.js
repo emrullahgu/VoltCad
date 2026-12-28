@@ -19,7 +19,8 @@ export function decodeTerrainText(buffer) {
 
 const linesOf = (text) => String(text ?? '').replace(/^\uFEFF/, '').replace(/\x1A/g, '').split(/\r\n|\r|\n/); // \x1A: DOS dosya sonu
 /** Sayı kuralı importPoints ile aynıdır: ondalık ',' ya da '.', binlik ayraç yok. Sayı değilse null */
-const num = (s) => { const q = s.replace(',', '.'); return /^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(q) ? +q : null; };
+const num = (s) => { const q = s.replace(',', '.'); return /^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(q) && Number.isFinite(+q) ? +q : null; };
+const numCount = (r) => r.reduce((n, c) => n + (num(c) != null), 0);
 const isInt = (s) => /^\d+$/.test(s);
 
 function cellsOf(line, sep) {
@@ -40,14 +41,14 @@ function cellsOf(line, sep) {
   }
 }
 
-/** Ayraç: ';' ya da sekme > boşluk > virgül. "1, 482000.1, 4420000.2" (virgül + boşluk, ondalık nokta) virgüldür */
+/** Ayraç: ';' ya da sekme > boşluk > virgül. Hem boşluk hem virgül varsa satırı daha çok sayıya bölen seçilir ("1,482000.1,4420000.2,951.2,yol kenarı" virgüldür) */
 function sepOf(lines) {
   let n = 0, semi = 0, tab = 0, comma = 0, space = 0;
   for (const l of lines) {
     if (!/\d/.test(l)) continue;
     const s = l.trim(); n++;
     if (s.includes(';')) semi++; else if (s.includes('\t')) tab++;
-    else if (/\s/.test(s)) { if (/,\s/.test(s) && /\d\.\d/.test(s) && s.split(',').length > 2) comma++; else space++; } else comma++;
+    else if (/\s/.test(s) && !(s.includes(',') && numCount(cellsOf(s, ',')) > numCount(cellsOf(s, ' ')))) space++; else comma++;
   }
   if (semi + tab > n / 2) return semi >= tab ? ';' : '\t';
   return space >= comma && space > 0 ? ' ' : ',';
@@ -68,6 +69,18 @@ const TITLES = [
   ['no', /^(no|nokta|nokta (no|adi)|ad|adi|id|point|pt|name|number)$/], ['desc', /^(aciklama|kod|kodu|code|desc|description|tur|turu|not|cins|cinsi)$/],
 ];
 
+/** Aynı iki sütunda kimi satır sağa–yukarı, kimi yukarı–sağa ise çoğunluğun sırası [x, y]; değilse null */
+function mixedOrder(data, coord) {
+  coord = coord.filter((s) => s.east && s.north);
+  for (let i = 0; i < coord.length; i++) for (let j = i + 1; j < coord.length; j++) {
+    const a = coord[i].c, b = coord[j].c;
+    let en = 0, ne = 0;
+    for (const r of data) { const p = num(r[a] ?? ''), q = num(r[b] ?? ''); if (p == null || q == null) continue; if (eastZone(p) >= 0 && isNorth(q)) en++; else if (isNorth(p) && eastZone(q) >= 0) ne++; }
+    if (en && ne && en + ne >= 0.95 * data.length) return en >= ne ? [a, b] : [b, a];
+  }
+  return null;
+}
+
 /**
  * Dosyanın ayracını ve sütun sırasını tahmin eder. Tahmindir: sıra dosyada yazılı değildir, kullanıcı onaylar.
  * @returns {{sep: string, cols: number, header: boolean, sample: string[][], map: {no?: number, y?: number, x?: number, z?: number, desc?: number}, sure: boolean, why: string}}
@@ -75,7 +88,7 @@ const TITLES = [
  */
 export function sniffPoints(text) {
   const all = linesOf(text).filter((l) => l.trim()), lines = all.slice(0, 5000), sep = sepOf(lines);
-  const rows = lines.map((l) => cellsOf(l, sep)), isData = (r) => r.reduce((n, c) => n + (num(c) != null), 0) >= 2;
+  const rows = lines.map((l) => cellsOf(l, sep)), isData = (r) => numCount(r) >= 2;
   const first = rows.findIndex(isData), data = rows.filter(isData), sample = rows.slice(0, 8);
   const cols = Math.min(30, [...sample, ...data].reduce((m, r) => Math.max(m, r.length), 0));
   const out = (map, sure, why) => ({ sep, cols, header: first > 0, sample, map, sure, why });
@@ -99,7 +112,7 @@ export function sniffPoints(text) {
     return q;
   };
   const E = pick('east'), N = pick('north'), map = {};
-  let sure = false, why;
+  let sure = false, why, mixed;
   const head = first > 0 ? rows[first - 1] : null, title = {};
   if (head && head.length === data[0].length) head.forEach((h, c) => { const f = foldTr(h), hit = TITLES.find(([, rx]) => rx.test(f)); if (hit && title[hit[0]] == null) title[hit[0]] = c; });
   if (E.length === 1 && N.length === 1) {
@@ -107,6 +120,9 @@ export function sniffPoints(text) {
     why = t('{a}. sütun TM sağa değeri (100.000–900.000), {b}. sütun TM yukarı değeri (3.900.000–4.700.000) aralığında', { a: map.x + 1, b: map.y + 1 });
     if (sep === ',' && Math.abs(map.x - map.y) === 2 && !data.some((r) => r.some((c) => c.includes('.')))) return out({}, false, t('virgül hem ayraç hem ondalık işareti: dosyayı noktalı virgül ayraçla ya da ondalık noktayla yeniden kaydedin')); // 482000,123,4420000,456
     if ((title.x != null && title.x !== map.x) || (title.y != null && title.y !== map.y)) { sure = false; why = t('{why}; sütun başlıkları bununla çelişiyor', { why }); }
+  } else if ((mixed = mixedOrder(data, coord))) {
+    [map.x, map.y] = mixed;
+    why = t('dosyada iki ayrı sütun sırası var: bazı satırlarda sağa, bazılarında yukarı değeri önce yazılmış');
   } else {
     const s0 = coord[0]?.c === 0 ? coord[0] : null;
     const idFirst = title.no === 0 || (s0 && coord.length >= 3 && s0.int === s0.num && s0.uniq);
@@ -119,7 +135,14 @@ export function sniffPoints(text) {
   const free = (c) => c != null && c !== map.x && c !== map.y, lo = Math.min(map.x, map.y), hi = Math.max(map.x, map.y);
   if (free(title.no)) map.no = title.no; else if (free(0) && lo > 0) map.no = 0;
   const zs = st.filter((s) => free(s.c) && s.c !== map.no && s.num > 0 && s.num >= 0.5 * s.full);
-  if (free(title.z)) map.z = title.z; else { const z = zs.find((s) => s.c > hi) || zs[0]; if (z && z.c !== title.desc) map.z = z.c; }
+  if (free(title.z)) map.z = title.z;
+  else {
+    const q = zs.filter((s) => s.c !== title.desc), after = q.filter((s) => s.c > hi), near = after.length ? after : q;
+    const most = near.filter((s) => s.full >= 0.5 * R), pool = most.length ? most : near.slice(0, 1); // "köşe 2" gibi açıklamadaki sayı kot adayı değildir
+    const z = pool.find((s) => s.int < s.num) || pool[0]; // tam sayılı sütun kod olabilir
+    if (z) map.z = z.c;
+    if (pool.length > 1) { sure = false; why = t('{why}; kot olabilecek {n} sütun var, {c}. sütun seçildi', { why, n: pool.length, c: z.c + 1 }); }
+  }
   if (free(title.desc)) map.desc = title.desc;
   else { const d = st.find((s) => free(s.c) && s.c !== map.no && s.c !== map.z && s.c > hi && s.full > 0); if (d) map.desc = d.c; }
   return out(map, sure, why);
@@ -145,7 +168,7 @@ export function readPoints(text, map, { sep, header = false, k = 1 } = {}) {
     res.lines++;
     const c = cellsOf(L[i], S), x = num(c[M.x] ?? ''), y = num(c[M.y] ?? '');
     if (x == null || y == null) {
-      if (header && !at.length && !res.bad.length && c.filter((q) => num(q) != null).length < 2) { res.head++; continue; }
+      if (header && !at.length && !res.bad.length && numCount(c) < 2) { res.head++; continue; }
       bad(i, t('sağa ya da yukarı değeri okunamadı')); continue;
     }
     const zs = M.z == null ? '' : c[M.z] ?? '';
@@ -156,12 +179,21 @@ export function readPoints(text, map, { sep, header = false, k = 1 } = {}) {
     if (z == null) z = null; else z *= k;
     at.push(i); res.pts.push({ no: M.no == null ? '' : c[M.no] ?? '', x: x * k, y: y * k, z, desc });
   }
-  // Satırların en az %90'ı aynı TM diliminde ise ötekiler kaymış sütun ya da başka koordinattır ("P 1 482000 …": ad boşluklu)
-  const zone = (p) => (isNorth(p.y) ? eastZone(p.x) : -1), cnt = new Map();
-  for (const p of res.pts) { const z = zone(p); cnt.set(z, (cnt.get(z) || 0) + 1); }
+  // Sağa ile yukarı yer değiştirmiş satır; satırların çoğu bir TM diliminde iken ondan 100 km'den uzak satır ("P 1 482000 …": ad
+  // boşluklu, ya da başka dilim) okunmuş sayılmaz. Uzaklık koşulu, aralığın sınırındaki sahayı (yukarı ≈ 4.700.000) bölmez
+  const zone = (p) => (isNorth(p.y) ? eastZone(p.x) : -1), turned = (p) => isNorth(p.x) && eastZone(p.y) >= 0, cnt = new Map();
+  let nTurned = 0;
+  for (const p of res.pts) { const z = zone(p); if (z >= 0) cnt.set(z, (cnt.get(z) || 0) + 1); else if (turned(p)) nTurned++; }
   const top = [...cnt].sort((a, b) => b[1] - a[1])[0];
-  if (top && top[0] >= 0 && top[1] < res.pts.length && top[1] >= 0.9 * res.pts.length) {
-    res.pts = res.pts.filter((p, j) => { if (zone(p) === top[0]) return true; bad(at[j], t('koordinat öteki satırların bölgesinde değil: sütun kaymış olabilir')); return false; });
+  if (top && top[1] < res.pts.length) {
+    const core = res.pts.filter((p) => zone(p) === top[0]), mid = (f) => Float64Array.from(core, (p) => p[f]).sort()[core.length >> 1];
+    const mx = mid('x'), my = mid('y'), most = top[1] > (res.pts.length - nTurned) / 2;
+    const why = (p) => {
+      if (turned(p)) return t('sağa ile yukarı değeri bu satırda yer değiştirmiş');
+      const z = zone(p);
+      return z !== top[0] && (most || z >= 0) && (Math.abs(p.x - mx) > 1e5 || Math.abs(p.y - my) > 1e5) ? t('koordinat öteki satırların bölgesinde değil: sütun kaymış olabilir') : null;
+    };
+    res.pts = res.pts.filter((p, j) => { const w = why(p); if (w) bad(at[j], w); return !w; });
     res.bad.sort((a, b) => a.line - b.line);
   }
   for (const p of res.pts) if (p.z == null) res.noZ++;
@@ -201,14 +233,17 @@ function bare(s) {
 export function readLandXml(text, { k: userK = null } = {}) {
   const res = { ok: false, errors: [], unit: null, k: null, surfaces: [], points: [], notes: [] };
   const fail = (m) => { res.errors.push(m); res.surfaces = []; res.points = []; return res; };
-  const src = String(text ?? ''), root = parseXml(src).children[0];
+  const src = String(text ?? ''), dt = src.indexOf('<!DOCTYPE');
+  if (dt >= 0 && src.indexOf('<!DOCTYPE', dt + 9) >= 0) return fail(t('Bu XML bir LandXML dosyası değil')); // yinelenen DOCTYPE geçersizdir ve parseXml'i karesel yavaşlatır
+  const root = parseXml(src).children[0];
   if (root?.name !== 'LandXML') return fail(t('Bu XML bir LandXML dosyası değil'));
   // parseXml hoşgörülüdür (bozuk etiketi atlar); burada eksik okunan dosya reddedilir
   const plain = bare(src);
   if (!/<\/(?:[\w.-]+:)?LandXML\s*>/.test(plain)) return fail(t('LandXML dosyası yarım: kapanış etiketi yok'));
-  for (const tag of ['P', 'F', 'CgPoint']) {
-    const n = (plain.match(new RegExp(`<(?:[\\w.-]+:)?${tag}(?=[\\s/>])`, 'g')) || []).length, got = findAll(root, tag).length;
-    if (n !== got) return fail(t('LandXML dosyası bozuk: {n} {tag} etiketinden {got} tanesi okunabildi', { n, tag, got }));
+  const broken = (tag, n, got) => t('LandXML dosyası bozuk: {n} {tag} etiketinden {got} tanesi okunabildi', { n, tag, got }), have = {};
+  for (const tag of ['Surface', 'Definition', 'Pnts', 'Faces', 'PntList3D', 'P', 'F', 'CgPoint']) {
+    const n = (plain.match(new RegExp(`<(?:[\\w.-]+:)?${tag}(?=[\\s/>])`, 'g')) || []).length, got = have[tag] = findAll(root, tag).length;
+    if (n !== got) return fail(broken(tag, n, got));
   }
   const un = kid(root, 'Units'), U = kid(un, 'Metric') || kid(un, 'Imperial'), lu = U?.attrs.linearUnit || '';
   const fk = UNIT_K[lu.toLowerCase()];
@@ -219,7 +254,7 @@ export function readLandXml(text, { k: userK = null } = {}) {
   const ek = ELEV_K[(U?.attrs.elevationUnit || '').toLowerCase()];
   if (fk && ek && Math.abs(ek / fk - 1) > 1e-3) res.notes.push(t('Kot birimi ({a}) uzunluk biriminden ({b}) farklı yazılmış: kotlar {b} okundu, denetleyin', { a: U.attrs.elevationUnit, b: lu }));
   const k = res.k ?? 1;
-  let swapped = 0, total = 0;
+  let swapped = 0, total = 0, usedP = 0, usedF = 0;
   const seen = (e, n) => { total++; if (isNorth(e * k) && eastZone(n * k) >= 0) swapped++; };
 
   for (const S of findAll(root, 'Surface')) {
@@ -228,6 +263,7 @@ export function readLandXml(text, { k: userK = null } = {}) {
     let hidden = 0, thin = 0;
     for (const p of kids(D, 'Pnts').flatMap((q) => kids(q, 'P'))) {
       const id = (p.attrs.id ?? '').trim(), v = nums(p.text);
+      usedP++;
       if (!id) return fail(t('"{name}" yüzeyinde kimliği olmayan nokta var', { name }));
       if (v.length !== 3 || !v.every(Number.isFinite)) return fail(t('"{name}" yüzeyinde {id} numaralı noktanın koordinatı okunamadı', { name, id }));
       const j = ids.get(id), q = [v[1] * k, v[0] * k, v[2] * k];
@@ -237,6 +273,7 @@ export function readLandXml(text, { k: userK = null } = {}) {
     const F = kids(D, 'Faces').flatMap((q) => kids(q, 'F'));
     for (const f of F) {
       const c = f.text.trim().split(/\s+/);
+      usedF++;
       if (c.length !== 3) return fail(t('"{name}" yüzeyinde üç köşeli olmayan yüz var: {face}', { name, face: f.text.trim().slice(0, 60) }));
       const q = c.map((id) => ids.get(id)), miss = c.find((id) => !ids.has(id));
       if (miss != null) return fail(t('"{name}" yüzeyindeki bir yüz, dosyada olmayan {id} numaralı noktayı kullanıyor', { name, id: miss || '?' }));
@@ -257,6 +294,9 @@ export function readLandXml(text, { k: userK = null } = {}) {
     }
     res.notes.push(t('"{name}": üçgen yok, {n} noktası nokta olarak alındı', { name, n: res.points.length - before }));
   }
+  // kapanmamış etiket ya da ikinci Definition: yerinde olmayan nokta / yüz sessizce kaybolmaz
+  if (usedP !== have.P) return fail(broken('P', have.P, usedP));
+  if (usedF !== have.F) return fail(broken('F', have.F, usedF));
   const nB = findAll(root, 'Breakline').length, nC = findAll(root, 'Contour').length;
   if (nB + nC) res.notes.push(t('Kaynak verideki {b} kırık hat ve {c} eşyükselti eğrisi okunmadı', { b: nB, c: nC }));
   let ref = 0, noZ = 0;
