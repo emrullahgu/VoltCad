@@ -817,6 +817,7 @@ export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = 
     setF(c, 'rcdCatalogId', rec.id, changes, where);
     if (rec.kind === 'RCD') return changes;
   }
+  if (c.catalogId !== rec.id) for (const k of ['ecl', 'i2t']) if (c[k]) clrF(c, k, changes, where); // elle girilen enerji sınıfı ve I²t önceki cihazındır
   setF(c, 'catalogId', rec.id, changes, where);
   return changes;
 }
@@ -844,6 +845,7 @@ export function applyMainDevice(pn, rec, { In = null, where = t('Pano {name} ana
     }
   }
   if (fixedIn) setF(pn, 'mainIn', dev.In, changes, where);
+  if (pn.mainCatalogId !== rec.id) for (const k of ['mainEcl', 'mainI2t']) if (pn[k]) clrF(pn, k, changes, where);
   setF(pn, 'mainCatalogId', rec.id, changes, where);
   return changes;
 }

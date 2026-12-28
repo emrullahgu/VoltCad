@@ -209,7 +209,8 @@ export function applyChanges(source, model, H = getHost()) {
     save();
     D.commit(label, [], { undo: () => put('before', net0), redo: () => put('after', net1) });
     const gone = patches.filter((p) => +p.prev.Iz > 0 && !(+p.set.Iz > 0)).map((p) => `${p.set.no ?? project.list[p.pi].circuits[p.ci].no} (${fmtNum(+p.prev.Iz)} A)`);
-    return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }) + (gone.length ? ` · ${t('Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { list: gone.join(', ') })}` : ''), errors: [] };
+    const let0 = patches.filter((p) => +p.prev.i2t > 0 && 'i2t' in p.set && p.set.i2t === undefined).map((p) => String(p.set.no ?? project.list[p.pi].circuits[p.ci].no));
+    return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }) + (let0.length ? ` · ${t('Elle girilen I²t önceki şaltere aitti, silindi: {list}. Yeni şalterin değerini PANO penceresinde girin.', { list: let0.join(', ') })}` : '') + (gone.length ? ` · ${t('Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { list: gone.join(', ') })}` : ''), errors: [] };
   }
   if (source.kind === 'catalog') {
     const { records, errors } = catalogPlan(source, changes);

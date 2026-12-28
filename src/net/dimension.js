@@ -61,7 +61,7 @@ export const DIM_VERSION = 1;
 export const DIM_CLAUSE = {
   overload: 'IEC 60364-4-43 433.1', thermal: 'IEC 60364-4-43 434.5.2', k: t('IEC 60364-4-43 Tablo 43A'),
   disc: t('IEC 60364-4-41 411 / Tablo 41.1'), vd: 'IEC 60364-5-52 525 / Ek G', vdTR: t('Elektrik İç Tesisleri Yönetmeliği (proje sınırları)'),
-  pe: t('IEC 60364-5-54 Tablo 54.2 / 543.1.2'), peK: t('IEC 60364-5-54 Tablo A.54.1 / A.54.3'), n: 'IEC 60364-5-52 524.2', annexE: 'IEC 60364-5-52 Ek E',
+  pe: t('IEC 60364-5-54 Tablo 54.2 / 543.1.2'), peK: t('IEC 60364-5-54 Tablo A.54.2 / A.54.4'), n: 'IEC 60364-5-52 524.2', annexE: 'IEC 60364-5-52 Ek E',
   iz: 'IEC 60364-5-52 B.52.2–B.52.17', parallel: t('IEC 60364-5-52 523.7 (eşit paylaşım)'), i2: t('IEC 60898-1 8.6.1 / IEC 60947-2 Tablo 6 / IEC 60269-1 Tablo 2'),
 };
 export const CRITERIA = { c1: t('Aşırı yük'), c2: t('Kısa devre ısıl (I²t)'), c3: t('Otomatik kesme'), c4: t('Gerilim düşümü') };
@@ -207,7 +207,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
   if (st.sizeDevice && In != null && In < Ib - 1e-9 && userIn && nextRating(Ib)) { In = nextRating(Ib); inChanged = true; }
-  const devRow = { ...row, InUsed: In, tcc: target.tcc ?? row.tcc, catalogId: target.catalogId ?? row.catalogId, i2t: target.i2t ?? row.i2t, devKind: target.devKind ?? row.devKind, Ii: target.Ii ?? row.Ii };
+  const devRow = { ...row, InUsed: In, tcc: target.tcc ?? row.tcc, catalogId: target.catalogId ?? row.catalogId, i2t: inChanged ? null : target.i2t ?? row.i2t /* değer eski cihazındır */, devKind: target.devKind ?? row.devKind, Ii: target.Ii ?? row.Ii };
   const dev = deviceOf(devRow, { catalog: opts.catalog, In });
   const model = modelOf(dev);
   const i2 = conventionalI2(model), Ir = overloadSet(dev); // ayarlı şalterde (IEC 60947-2) aşırı yük sınırı Ir'dir, In gövde anma akımı olarak kalır (PANO ile aynı)
@@ -263,7 +263,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const cumBase = Math.max(num(res.cumFeed, 0), num(res.cumPh?.[row.phase] ?? res.cumFeedMax, 0));
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
-    pn, res, row, target, devRow, three, Ncur: (Math.min(neutralS({ ...target, S: row.S, cable: target.cable ?? row.cable }) ?? 0, num(row.S, 0))) * Math.max(1, Math.round(num(target.n, 1))), loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
+    pn, res, row, target, devRow, three, Ncur: (Math.min(neutralS({ ...target, S: row.S, cable: target.cable ?? row.cable }) ?? 0, num(row.S, 0))) * Math.max(1, Math.round(num(target.n, 1))), PEcur: Math.min(pos(target.Spe) ?? num(row.S, 0), num(row.S, 0)) * Math.max(1, Math.round(num(target.n, 1))), loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !(pos(row.busway?.L) && feederBuswayZ(row)) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: (!!B && (Znet ?? 0) > 1.05 * (Zpan ?? 0)) /* girilen (ölçülen) Ze geçerliyken kaynak döngüsü sayılmaz; PANO ile aynı %5 */ || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list, child: row.virtual ? list?.find((p) => p.name === String(row.no).replace(/^→/, '')) || null : null,
     srcMiss: B?.srcMiss || [], zeMetal: !!res.zeMetal, redN: reducedNeutral(pn, new Map((list || []).map((p) => [p.name, p]))),
@@ -291,7 +291,7 @@ function peFor(X, S, n) {
   const tab = peTable(S);
   const lt = X.ltStart;
   const ad = lt?.i2t ? peAdiabatic(lt.i2t, X.kpe) / n : 0;
-  return Math.min(S, stdCeil(Math.max(tab, ad || 0)) ?? S);
+  return Math.min(S, stdCeil(Math.max(tab, ad || 0, st.onlyIncrease ? X.PEcur / n : 0)) ?? S); // yalnız büyüt: koruma iletkeni de küçültülmez
 }
 /** N kesiti (524.2) */
 function nFor(X, S, n = 1) {
@@ -415,6 +415,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     else if (q.ok) { if (c2.status === 'ok') { c2.range = [q.lo, q.hi]; c2.lines.push(t('Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı', { a: nf(q.lo / 1000, 3), b: nf(q.hi / 1000, 3) })); } }
     else if (c2.status === 'ok') { c2.status = 'unchecked'; hot(c2, `${v}${wstWhyText(q.why, t)} — ${t('kontrol edilemedi')}`); }
   }
+  if (c2.status === 'unchecked' && !bw && X.model?.ok && c2.checks.some((c) => c.status === 'unchecked' && ['I2T', 'CLS', 'CLSICN'].includes(withstandWhy(c.lt, lim2, { limOk, n })))) c2.lines.push(t('Şalterin enerji sınıfı ve üreticinin I²t değeri PANO penceresinde girilir'));
   if (X.noCurve && /^dim-mcb-/.test(X.dev?.id || '') && c2.status !== 'na') { c2.status = 'unchecked'; hot(c2, wstWhyText('DEV', t)); }
   if (X.noL && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Hat boyu girilmedi: devre sonu kontrol edilemedi')); }
   // ---- ölçüt 3
@@ -847,8 +848,10 @@ export function applyDimension(project, R, { panels = null } = {}) {
     if (target.sizeLock) continue;
     const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), SN: neutralS(target), cable: target.cable }, In = pos(target.In);
     applyTo(target, { to: ch.to }, three);
+    const let0 = ch.In != null && ch.In !== In && pos(target.i2t); // elle girilen I²t değişen cihazındır
+    if (let0) delete target.i2t;
     if (ch.In != null) target.In = ch.In;
-    done.push({ pano: ch.pano, no: ch.no, from: before, to: { ...ch.to }, cable: target.cable, ...(ch.In != null && ch.In !== In ? { In: [In, ch.In] } : {}) }); // In: değişen cihaz [önce, sonra]
+    done.push({ pano: ch.pano, no: ch.no, from: before, to: { ...ch.to }, cable: target.cable, ...(ch.In != null && ch.In !== In ? { In: [In, ch.In] } : {}), ...(let0 ? { i2tOld: let0 } : {}) }); // In: değişen cihaz [önce, sonra]
   }
   return done;
 }

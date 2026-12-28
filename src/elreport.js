@@ -139,6 +139,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const mainIi = mainIiOf(p, r.main, catalogRecord(p.mainCatalogId));
     const mainOwn = mainIi == null && isMccbMain(p, r.main) ? mainOwnDevice(p, r.main) : null; // kaydın ayarı 10·In kabulü değilse cihaz kendi ayarlarıyla yazılır
     const mainText = (mainOwn && assumedIi(mainOwn)?.[1] !== 10 ? selDeviceText(mainOwn, true) : isMccbMain(p, r.main) ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(mainIi ?? 10 * r.main, 0) : '?'} A${r.main > 0 && mainIi == null ? ' ' + tOut('(girilmedi: 10·In kabul)') : ''}` : `MCB ${p.mainCurve || 'C'}${r.main ?? '?'} A`)
+      + (r.mainIr ? `, Ir = ${f(r.mainIr, 1)} A` : '')
       + (mainRcdLabel(p) ? ' + ' + tOut('KAK {rcd}', { rcd: mainRcdLabel(p) }) : '')
       + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null
@@ -149,7 +150,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
     D.kv([
       [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: f(known(r, r.feed.pct)), cum: f(known(r, r.cumFeed)) }) + (!r.cumUnk && r.cumFeedMax > r.cumFeed + 0.005 ? tOut(' (en yüklü fazda {v})', { v: f(r.cumFeedMax) }) : '')],
-      [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(r.ks)}`, pt: f(r.Pt), cos: cosAvg(r, f), it: lowI(r, f(r.It, 1)), imax: lowI(r, f(r.Imax, 1)), main: r.main ?? '?' }) + (mainModeNote(r, f, tOut) ? `. ${mainModeNote(r, f, tOut)}` : '')],
+      [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(r.ks)}`, pt: f(r.Pt), cos: cosAvg(r, f), it: lowI(r, f(r.It, 1)), imax: lowI(r, f(r.Imax, 1)), main: mainAmp(r, f) ?? '?' }) + (mainModeNote(r, f, tOut) ? `. ${mainModeNote(r, f, tOut)}` : '')],
       [tOut('Faz yükleri'), tOut('L1 {l1} kW · L2 {l2} kW · L3 {l3} kW, dengesizlik %{u}', { l1: f(r.phases.L1), l2: f(r.phases.L2), l3: f(r.phases.L3), u: f(r.unbalance, 1) })],
       [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],
       [tOut('Ana şalter'), mainText],
@@ -247,7 +248,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   if (!result.length && !empty.length && !spare.length && !drift.length) D.para(tOut('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları, otomatik kesme ve kesme kapasitesi koşulları sağlanmaktadır.'), 9.5, { color: OK });
   // PANO ve BOYUTLANDIR ile aynı kapsam: kablonun kısa devre dayanımı kanıtlanamayan devre varken üstteki cümle onu içermez
   const wst = order.flatMap(({ p }) => (res.get(p.name)?.rows || []).filter((c) => c.wst).map((c) => [p.name, c.wst.status])), wstUnk = wst.filter((x) => x[1] === 'unchecked');
-  if (wstUnk.length) D.para(tOut('Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Koruma cihazının I²t verisiyle BOYUTLANDIR\'da denetlenmelidir.', { all: wst.length, n: wstUnk.length, list: [...new Set(wstUnk.map((x) => x[0]))].map((n) => `${n} (${wstUnk.filter((x) => x[0] === n).length})`).join(', ') }), 9.5, { bold: true, color: UNK });
+  if (wstUnk.length) D.para(tOut('Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilmelidir.', { all: wst.length, n: wstUnk.length, list: [...new Set(wstUnk.map((x) => x[0]))].map((n) => `${n} (${wstUnk.filter((x) => x[0] === n).length})`).join(', ') }), 9.5, { bold: true, color: UNK });
   else if (wst.length && wst.every((x) => x[1] === 'ok')) D.para(tOut('Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) bütün devrelerde sağlanmaktadır.'), 9.5, { color: OK });
   driftPara();
   if (bad.length) listOf(BAD, tnOut('{n} uygunsuzluk tespit edilmiştir:', '{n} uygunsuzluk tespit edilmiştir:', bad.length), bad);

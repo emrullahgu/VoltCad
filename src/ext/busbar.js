@@ -312,6 +312,7 @@ function fireDialog() {
   const H = getHost(), { h } = H;
   return H.openDlg((f, resolve, close) => {
     const body = h('div', { 'data-fr': 'root' });
+    let every = false; // tanınmayan devre de elle işaretlenebilsin
     const build = () => {
       const R = normalizeFireRule(project()?.ext?.[FIRE_KEY]);
       const edit = () => fireRuleState(true);
@@ -337,8 +338,8 @@ function fireDialog() {
       const items = [];
       for (const pn of panelList()) {
         const pc = panelSafety(pn, R, panelList());
-        if (pc || pn.safety) items.push({ pn, row: pn.feeder || {}, label: t('{name} besleme', { name: pn.name }), cat: pc, isFeeder: true });
-        for (const c of pn.circuits || []) { const cc = safetyCategory(c, R); if (cc || c.safety) items.push({ pn, row: c, label: `${pn.name}/${c.no} ${c.desc || ''}`, cat: cc }); }
+        if (every || pc || pn.safety) items.push({ pn, row: pn.feeder || {}, label: t('{name} besleme', { name: pn.name }), cat: pc, isFeeder: true });
+        for (const c of pn.circuits || []) { const cc = safetyCategory(c, R); if (every || cc || c.safety) items.push({ pn, row: c, label: `${pn.name}/${c.no} ${c.desc || ''}`, cat: cc }); }
       }
       const catSel = (it) => h('select', { onchange: (e) => { const tgt = it.isFeeder ? it.pn : it.row; if (e.target.value === '') delete tgt.safety; else tgt.safety = e.target.value; H.saveProject?.(); calcInputChanged(); build(); } },
         h('option', { value: '', selected: !(it.isFeeder ? it.pn.safety : it.row.safety) }, it.cat?.auto ? t('(otomatik: {v})', { v: (it.cat.all || [it.cat.id]).map((id) => SAFETY_CATS[id].label).join(' + ') }) : t('(otomatik)')),
@@ -362,7 +363,10 @@ function fireDialog() {
         }));
       body.replaceChildren(top, h('div', { style: 'margin-top:6px' }, cats),
         h('p', { class: 'note', style: 'font-size:11px' }, t('Süre ve sistem gereksinimleri yürürlükteki yangın yönetmeliğinden proje sahibince girilir; program değer dağıtmaz. Kural boşsa yalnız güvenlik devrelerinde bir sınıfın tanımlı olması denetlenir (YANGIN.KABLO).')),
-        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Güvenlik servisi devreleri')), items.length ? tbl : h('p', { class: 'muted' }, t('Algılanan güvenlik devresi yok.')));
+        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Güvenlik servisi devreleri')),
+        h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin:4px 0' }, h('select', { 'data-fr': 'filtre', onchange: (e) => { every = e.target.value === '1'; build(); } }, h('option', { value: '0', selected: !every }, t('Tanınan ve işaretlenen devreler')), h('option', { value: '1', selected: every }, t('Bütün devreler ve beslemeler'))),
+          h('span', { class: 'muted', style: 'font-size:11px' }, t('Açıklamasından tanınmayan güvenlik devresi için bütün devreleri gösterip "Kategori" sütunundan seçin.'))),
+        items.length ? tbl : h('p', { class: 'muted' }, t('Algılanan güvenlik devresi yok.')));
     };
     build();
     f.append(h('h2', {}, t('Yangın dayanımı — güvenlik servisi devreleri')), h('div', { style: 'max-height:68vh;overflow:auto;padding-right:6px' }, body),

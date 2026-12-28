@@ -13,19 +13,19 @@ import { feederBuswayZ } from '../sc60909.js';
 import { insulationOf, hotFactor, CMIN } from '../ampacity.js';
 import { newTccDevice, tripModel, isTyp, assumedIi, ownCurve } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowOwnDevice } from '../selectivity.js';
-import { i2tInRange, provenBound, timeAssumed, class3 } from '../tcc/gg.js';
+import { i2tInRange, provenBound, timeAssumed, class3, ICN3 } from '../tcc/gg.js';
 import { ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { t, localeNum, numLocale } from '../i18n.js';
 
-/** IEC 60364-5-54 Tablo A.54.1 (kabloya dahil olmayan yalıtılmış PE) k değerleri; A.54.3 (çok damarlı kablo damarı) = Tablo 43A */
+/** IEC 60364-5-54:2011 Tablo A.54.2 (kabloya dahil olmayan yalıtılmış PE) k değerleri; A.54.4 (çok damarlı kablo damarı) = Tablo 43A */
 export const PE_K_SEPARATE = { PVC: { Cu: 143, Al: 95 }, XLPE: { Cu: 176, Al: 116 } };
 const insForK = (ins) => (ins === 'R60' ? 'RUBBER60' : ins === 'XLPE' ? 'XLPE' : 'PVC');
 /** Faz ve PE k değerleri */
 export function kValues({ mat = 'Cu', ins = 'PVC', S = 0, peSeparate = false } = {}) {
   const k = kValue({ mat, ins: insForK(ins), S });
   const sep = PE_K_SEPARATE[ins === 'XLPE' ? 'XLPE' : ins === 'PVC' ? 'PVC' : null]?.[mat === 'Al' ? 'Al' : 'Cu'] ?? null;
-  return { k, kpe: peSeparate && sep ? sep : k, peBasis: peSeparate && sep ? t('Tablo A.54.1 (ayrı PE)') : t('Tablo A.54.3 (kablo damarı)') };
+  return { k, kpe: peSeparate && sep ? sep : k, peBasis: peSeparate && sep ? t('Tablo A.54.2 (ayrı PE)') : t('Tablo A.54.4 (kablo damarı)') };
 }
 
 export const MCB_CURVES = ['B', 'C', 'D', 'K', 'Z'];
@@ -42,7 +42,7 @@ export function deviceOf(row, { catalog = null, In = null } = {}) {
   if (own) return own;
   const curve = MCB_CURVES.includes(row?.curve) ? row.curve : 'B';
   const mccb = isMccbRow({ ...row, InUsed: I }), Ii = rowIi({ ...row, InUsed: I }) ?? 10 * I;
-  if (!mccb) return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}`, In: I, curve });
+  if (!mccb) return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}${row.icn3 ? `/${row.icn3}` : ''}`, In: I, curve, icn3: row.icn3 });
   return newTccDevice('TM-60947', { id: `dim-tm-${I}-${Ii}`, In: I, settings: { Ir: 1, Ii: Ii / I } });
 }
 /** tripModel (parametrik standart cihazlarda önbellekli) */
@@ -76,7 +76,7 @@ export function letThrough(model, row, Ik, { fallback = false, Un = null, Icn = 
   const own = ownCurve(model.dev), typ = own ? null : isTyp(model.dev) ? 'KZ' : model.model === 'TM-60947' && (iiUnset || assumedIi(model.dev)?.[1] === 10) ? 'II' : null;
   if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true, ...(typ ? { no: typ } : cut) };
   const est = Ik * Ik * Math.max(t, 0.01), b = proof();
-  return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true, ...b } : { t, i2t: null, basis: 'yok', adiabatic: true, estimate: est, ...b };
+  return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true, ...b } : { t, i2t: null, basis: 'yok', adiabatic: true, estimate: est, ...(+row?.ecl > 0 && model.model === 'MCB-60898' ? { cls: +row.ecl === 3 && !ICN3.includes(row.icn3) ? 'CLSICN' : 'CLS' } : {}), ...b };
 }
 /** Tek noktanın yargısı. start: Ik kesin en büyük akım (yalnız alt sınırsa açmama uygunsuzluk sayılmaz, ölçüt 3'ün işidir). lim: dayanım (A²s; faz ve PE'nin küçüğü ya da bara kanalında Icw²·tcw) | null: bilinmiyor.
  * limOk: "yeterli" için gereken dayanım (paralel kabloda tek kablo, küçük nötr); ph: yalnız fazın dayanımı, ef: toprak arıza akımındaki enerji (letThrough) — devre başında
@@ -100,7 +100,7 @@ export function withstandWhy(lt, lim, { limOk = lim, n = 1 } = {}) {
   const e = lt?.i2t ?? lt?.bound;
   if (lt?.guess || (lt?.soft && !(e > lim))) return 'CURVE';
   if (lt?.i2t != null && lt.i2t > lim * (1 + 1e-9)) return 'PE';
-  return e != null && e <= lim * (1 + 1e-9) && e > limOk ? (n > 1 ? 'PAR' : 'N') : 'I2T';
+  return e != null && e <= lim * (1 + 1e-9) && e > limOk ? (n > 1 ? 'PAR' : 'N') : lt?.cls ?? 'I2T';
 }
 /** Pano / devre kesme kapasitesi (A): pano Icn alanı ile satırın katalog kaydının küçüğü; bilinmiyorsa ya da birimi yanlışsa null (icnStatus ile aynı kural) */
 export function icnOf(pn, row) {
@@ -228,7 +228,7 @@ export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.
  * PANO satırının dayanım yargısı (BOYUTLANDIR ölçüt 2 ile aynı noktalar: devre başında en büyük, devre sonunda en küçük Ik; "ok" için aradaki bütün akımlar — wholeRange).
  * @param {object} a {pn: Ze ve x′ alanları etkin pano, row: cetvel satırı (InUsed, ownDev), cat: {catalogId, tcc}, Ik: en büyük Ik (A) | null, IkLow: yalnız alt sınır | null, src: akımı hesaplanamayan kaynak var (Ik null)}
  * IkTop: motor katkısıyla olabilecek en büyük Ik'nin üst sınırı (A): yalnız "ok" / "na" sonucunu düşürür, uygunsuzluk vermez.
- * @returns {{status: 'ok'|'bad'|'unchecked'|'na', why: string|null, at?: object}} why: 'I2T' | 'MOT' | 'IK' | 'SRC' | 'DEV' | 'ICW' | 'IN' | 'ICN' | 'II' | 'CURVE' | 'PAR' | 'N' | 'PE' | 'FAR' | 'FAR2' | 'ARA' | 'KZ' | 'ZE' (eksik L / S / x′ zaten kendi kuralında yazılır)
+ * @returns {{status: 'ok'|'bad'|'unchecked'|'na', why: string|null, at?: object}} why: 'I2T' | 'MOT' | 'IK' | 'SRC' | 'DEV' | 'ICW' | 'IN' | 'ICN' | 'II' | 'CURVE' | 'PAR' | 'N' | 'PE' | 'FAR' | 'FAR2' | 'ARA' | 'KZ' | 'ZE' | 'CLS' | 'CLSICN' (eksik L / S / x′ zaten kendi kuralında yazılır)
  */
 export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkTop = null, src = false, redN = reducedNeutral(pn) }) {
   const un = (why, at) => ({ status: 'unchecked', why, ...(at ? { at } : {}) });
