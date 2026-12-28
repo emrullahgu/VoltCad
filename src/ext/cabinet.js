@@ -371,16 +371,19 @@ function blockOwner(doc, n) {
 }
 /** Ön görünüşün içerik özeti: çizilen yazı ve ölçüler, belge dilinden ve çizim biriminden bağımsız */
 const frontSig = (pn, res, n) => frontMark(pn.name, withOutLang('tr', () => JSON.stringify(frontViewEntities(analyzeFor({ ...pn, iec61439: { ...pn.iec61439 } }, res, cabinetOf(pn, false) || normalizeCabinet({}), schemOf(pn))).entities.map((e) => [e.type, e.text ?? '', e.layer, ...[e.startPoint, e.endPoint, ...(e.vertices || [])].filter(Boolean).flatMap((p) => [Math.round(p.x * 10) / 10 + 0, Math.round(p.y * 10) / 10 + 0])]))), n);
+/** Yazıda pano adı ayrı bir sözcük olarak geçiyor mu (başlıkta adın yeri belge diline göre değişir: "TP-1: …", "VISTA FRONTAL TP-1") */
+const hasName = (s, name) => ` ${s} `.replaceAll(': ', ' ').includes(` ${name} `);
 /** Çizimde (model ya da pafta) duran ve güncel olmayan ön görünüşler: {name, block, uid, why: '' eski | 'gone' panosu yok | 'old' işaretsiz} */
 FRONT.stale = (ctx) => {
   const doc = ctx.doc, out = [], seen = new Map(), list = ctx.list();
   for (const { e } of ctx.entities()) if (e?.type === 'INSERT' && (typeof e.cabinetPanel === 'string' || String(e.name).startsWith(BLOCK_PREFIX))) { const v = seen.get(e.name); if (!v) seen.set(e.name, e); else if (typeof v.cabinetPanel !== 'string' && typeof e.cabinetPanel === 'string') seen.set(e.name, e); }
   for (const [n, e] of seen) {
     const b = doc.blocks.get(n), m = frontMarkOf(b, e), name = b?.cabinetPanel ?? e.cabinetPanel ?? '', x = { kind: 'gorunus', name, block: n, uid: e.uid || '', n: m?.n };
-    if (!b || (!m && !name)) continue; // ön görünüş bloğu değil
+    if (!b) continue;
+    if (!m && !name) { if ((b.entities || []).some((q) => q.layer === LAYERS.legend)) out.push({ ...x, name: n, why: 'old' }); continue; } // sahibi dosyada taşınmamış (DXF R12): güncelliği bilinemez; lejantı da yoksa ön görünüş bloğu değildir
     const pn = list.find((p) => p.name === name), res = ctx.panels()?.get(name);
     if (!pn) out.push({ ...x, why: 'gone' });
-    else if (!m) { const s = (b.entities || []).filter((q) => q.type === 'TEXT').map((q) => String(q.text)); out.push({ ...x, why: s.length && !s.some((q) => q.startsWith(`${name} `)) ? '' : 'old', unmarked: true }); } // eski sürüm: yalnız başlıktaki ad karşılaştırılabilir
+    else if (!m) { const s = (b.entities || []).filter((q) => q.type === 'TEXT').map((q) => String(q.text)); out.push({ ...x, why: s.length && !s.some((q) => hasName(q, name)) ? '' : 'old', unmarked: true }); } // eski sürüm: yalnız başlıktaki ad karşılaştırılabilir
     else if (frontSig(pn, res || panelResult(pn), m.n) !== m.mark) out.push({ ...x, why: '' });
   }
   return out;

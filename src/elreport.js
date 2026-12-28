@@ -144,7 +144,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const zeText = r.Ze != null
       ? `${f(r.Ze, 3)} Ω` + (r.zeDerived ? ` (${r.zeFrom === 'IEC 60909' ? tOut('IEC 60909 faz-PE döngüsünden türetildi') : tOut('üst panodan türetildi')})` : '') + (r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : '')
       : r.sys === 'TT' && !r.rows.some((c) => c.loopMiss === 'Ze') ? tOut('girilmedi') : tOut('girilmedi — otomatik kesme kontrol edilemedi');
-    const ikText = ik3Low(r) != null ? `≥ ${f(ik3Low(r), 2)} kA${r.Ik3 > 0 ? ik3ModeText(r, tOut) : ''}` : r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' + ik3ModeText(r, tOut) : '') : tOut('girilmedi');
+    const ikText = ik3Low(r) != null ? `≥ ${f(ik3Low(r), 2)} kA${r.Ik3 > 0 ? ik3ModeText(r, tOut) : ''}` : r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' + ik3ModeText(r, tOut) : '') : r.IkUnk ? tOut('kontrol edilemedi') : tOut('girilmedi');
     const icn = icnStatus(p, r).ok;
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
     D.kv([

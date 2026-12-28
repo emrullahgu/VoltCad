@@ -13,6 +13,7 @@ import { suggestModes } from '../src/net/opmodes.js';
 import { evaluate, createContext, listPacks } from '../src/rules.js';
 import { placeFrontView } from '../src/ext/cabinet.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { writeDxf } from '../src/dxfwriter.js';
 import { writeDwgFromDxf, DWG_DXF_OPTS } from '../src/dwg/pipeline.js';
 import { t, fmtNum } from '../src/i18n.js';
 
@@ -53,4 +54,26 @@ test('PANOGORUNUS işareti DXF ve DWG gidiş dönüşünde kalır: güncel gör�
     pn.name = 'DP-9'; assert.match(bulgu(d)[0].message, /TP-1.*projede yok/, ad);
     pn.name = 'TP-1'; pn.circuits.push({ ...exampleCircuits()[0], no: '9' }); assert.match(bulgu(d)[0].message, /ön görünüşü eski/, ad); pn.circuits.pop();
   }
+});
+
+test('rapor bölüm 3: Ik3 kontrol edilemiyorsa panoya yazılmış değer varken "girilmedi" denmez', async () => {
+  const O = kuplajli(2), src = { ...SRC, Sr: '' }; O.modlar(); O.P.source = src; for (const p of O.P.list) p.Ik3 = 1;
+  const res = computeProject(O.P.list, src), unk = O.P.list.filter((p) => res.get(p.name).IkUnk && !(res.get(p.name).IkMin > 0)); assert.ok(unk.length);
+  const kv = new Map(); let pn = '';
+  class B { build() { return new Uint8Array(); } space() {} newPage() {} heading(s) { pn = /^3\.\d+ (\S+)/.exec(s)?.[1] || pn; } kv(p) { for (const [k, v] of p) if (k === 'Ze / Ik3 / Icn') kv.set(pn, v); } para() {} table() {} }
+  await electricalReport(O.P.list, {}, src, { Doc: B });
+  for (const p of unk) assert.match(kv.get(p.name), /Ik3 kontrol edilemedi; .*KONTROL EDİLEMEDİ/, p.name);
+});
+
+test('işaretsiz ön görünüş: başlıkta ad sonda ya da ":" ile yazılan dilde güncel görünüş "eski" sayılmaz; DXF R12 sonrası güncelliği bilinemez denir', async () => {
+  const env = await createEnv(), pn = { ...newPanel(), name: 'TP-1', circuits: exampleCircuits() }, P = { cur: 0, ext: {}, source: null, list: [pn] };
+  const packList = listPacks().map((p) => ({ ...p, rules: p.rules.filter((r) => r.code === 'PANO.CIZIMESKI') })).filter((p) => p.rules.length);
+  const bulgu = (doc) => { setHost({ ...getHost(), modelDoc: doc, doc, project: () => P, setProject() {}, saveProject() {} }); return evaluate(createContext({ doc, project: P }), { packList, keepFixed: false }).findings.filter((f) => /ön görünüş/.test(f.message)); };
+  for (const [baslik, sev] of [['TP-1 ÖN GÖRÜNÜŞ', 'unchecked'], ['VISTA FRONTAL TP-1', 'unchecked'], ['TP-1: ВИД СПЕРЕДИ', 'unchecked'], ['VISTA FRONTAL TP-10', 'warning'], ['TP-10: ВИД СПЕРЕДИ', 'warning']]) {
+    const c = cizim(); bulgu(c.doc); placeFrontView(c.doc, pn);
+    const b = [...c.doc.blocks.values()].find((x) => x.cabinetPanel === 'TP-1'), e = b.entities.find((x) => x._panoCiz); delete e._panoCiz; e.text = baslik;
+    const f = bulgu(c.doc); assert.equal(f.length, 1, baslik); assert.equal(f[0].severity, sev, baslik);
+  }
+  const c = cizim(); bulgu(c.doc); placeFrontView(c.doc, pn);
+  const f = bulgu(openDocument(env, 'r12.dxf', new TextEncoder().encode(writeDxf(c.doc))).doc); assert.equal(f.length, 1); assert.equal(f[0].severity, 'unchecked');
 });
