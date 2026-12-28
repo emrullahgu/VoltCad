@@ -11,7 +11,7 @@ import {
 import {
   analyzeCabinet, normalizeCabinet, panelRating, frontViewEntities, frontViewSvg, summaryLines, legendRows, bomRows, bomCsv,
   frontBlockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
-  CABINET_SCHEMA, XKEY, RATING_DEFAULTS,
+  CABINET_SCHEMA, XKEY, RATING_DEFAULTS, BLOCK_PREFIX,
 } from '../cabinet.js';
 import { computeProject, computePanel, panelStatus, panelEntities, riserEntities } from '../panel.js';
 import { scheduleDrift, driftFor, driftNote } from '../autocircuit.js';
@@ -100,9 +100,16 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 
 // ---------------- kural paketi (mesaj paleti / MESAJLAR) ----------------
 const ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Çizimde panonun ön görünüşü var mı: paftadaki görünüş blok tanımından bilinir; bilinmeyen ad (pano sonradan yeniden adlandırıldı) da var sayılır */
+const gorunusVar = (doc, ad) => {
+  const canli = new Set(panelList().map((p) => p?.name)), bunun = (x) => x === ad || !canli.has(x);
+  for (const it of doc?.items?.values?.() || []) if (typeof it?.e?.cabinetPanel === 'string' && bunun(it.e.cabinetPanel)) return true;
+  for (const [n, b] of doc?.blocks || []) if (String(n).startsWith(BLOCK_PREFIX) && bunun(b?.cabinetPanel)) return true;
+  return false;
+};
 /** Yerleşimi yalnız açılıp kapatılmış pano: ayarlar ve anma değerleri açılıştaki gibi, çizimde ön görünüşü ve sanal kablolaması yok → bulgu üretilmez */
 const yalnizAcildi = (pn, cab, ctx) => ayni({ ...cab, uid: 0 }, { ...normalizeCabinet({}), uid: 0 }) && ayni({ ...RATING_DEFAULTS, ...pn.iec61439 }, RATING_DEFAULTS)
-  && !own(getHost()?.project?.()?.ext?.vwire?.panels, pn.name) && ![...(ctx?.doc?.items?.values?.() || [])].some((it) => it?.e?.cabinetPanel === pn.name);
+  && !own(getHost()?.project?.()?.ext?.vwire?.panels, pn.name) && !gorunusVar(ctx?.doc, pn.name);
 try {
   registerPack(cabinetRulePack((pn, ctx) => {
     const cab = cabinetOf(pn, false);

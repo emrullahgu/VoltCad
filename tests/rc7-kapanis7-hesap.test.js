@@ -18,7 +18,8 @@ import { readPdf, allText } from './_pdfread.js';
 import '../src/ext/pvcomm.js';
 import '../src/ext/gridconn.js';
 import '../src/ext/pvlayout.js';
-import { cabinetOf } from '../src/ext/cabinet.js';
+import { cabinetOf, placeFrontView } from '../src/ext/cabinet.js';
+import { renamePanel } from '../src/panelkeys.js';
 
 const bekle = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -78,6 +79,17 @@ test('yalnız açılan pano yerleşimi bulgu üretmez; kullanıcı girince üret
   H.project().ext = structuredClone(H.project().ext); assert.equal(kural().length, 0);
   pn.iec61439.Icw = 0.1; assert.ok(kural().length, 'girilen anma değeri denetlenir'); pn.iec61439.Icw = '';
   H.doc.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'X', cabinetPanel: 'P1', insertionPoint: { x: 0, y: 0 } }]); assert.ok(kural().length, 'çizime konan ön görünüş denetlenir');
+});
+
+test('ön görünüşü çizimde olan panonun bulguları ad değişince ve görünüş paftadayken de kalır', async () => {
+  const pn = { ...newPanel(), name: 'P1', circuits: exampleCircuits() }, q = { ...newPanel(), name: 'P9', circuits: exampleCircuits() }, H = setup([pn, q]);
+  const kural = (p) => { const res = computeProject([pn, q]).get(p.name); return getPack('cabinet').rules.flatMap((r) => r.check({ pn: p, res }, { doc: H.doc, project: H.project() }) || []).length; };
+  await openDialog(H, () => { registry.actions.cabinet(); }); cabinetOf(q); assert.equal(kural(pn), 0);
+  const { ids } = placeFrontView(H.doc, pn), n = kural(pn); assert.ok(n > 0); assert.equal(kural(q), 0, 'öbür pano yalnız açıldı');
+  renamePanel({ project: H.project, doc: H.doc, pn, to: 'P2' }); assert.equal(kural(pn), n);
+  H.doc.undo(); assert.equal(pn.name, 'P1'); assert.equal(kural(pn), n);
+  const e = H.doc.items.get(ids[0]); H.doc.items.delete(ids[0]); assert.equal(kural(pn), n, 'görünüş paftada: yalnız blok tanımı bilinir'); H.doc.items.set(ids[0], e);
+  H.doc.undo(); assert.equal(kural(pn), 0);
 });
 
 test('KARSILASTIR: panonun iç kimliği (uid) fark sayılmaz', () => {
