@@ -12,6 +12,7 @@
 import { wcsPoint } from './ocs.js';
 import { pathOfEntity } from './model3d.js';
 import { collectCircuits, circuitKey, getAttr, symbolInfo } from './electrical.js';
+import { parseCableText, parsePairs } from './cabletext.js';
 import { t, tc } from './i18n.js';
 
 export const TRAY_KEY = '_tray';
@@ -353,18 +354,14 @@ export function routeBetween(net, pA, pB, { mode = 'ortho', maxDrop = Infinity, 
 
 /**
  * Kablo adı → damar sayısı ve kesit. "NYY 4x16", "NYM 3x2,5", "N2XH 4x25+16" (ek damar), "NYY 3x95/50",
- * "4x(1x240)" (paralel tek damarlı: parallel = 4, cores = 1).
- * @returns {{cores, S, extra?: number, parallel: number}|null}
+ * "4x(1x240)" (paralel tek damarlı: parallel = 4, cores = 1). Ek damar birden çoksa ("3x2,5+2x1,5") extra dizidir.
+ * @returns {{cores, S, extra?: number|number[], parallel: number}|null}
  */
 export function parseCable(name) {
-  const s = String(name ?? '').replace(/,/g, '.').replace(/×/g, 'x');
-  let m = /(\d+)\s*x\s*\(\s*1\s*x\s*(\d+(?:\.\d+)?)\s*\)/i.exec(s);
-  if (m) return +m[1] > 0 && +m[2] > 0 ? { cores: 1, S: +m[2], parallel: +m[1] } : null;
-  m = /(\d+)\s*x\s*(\d+(?:\.\d+)?)(?:\s*(?:\+|\/)\s*(\d+(?:\.\d+)?))?/i.exec(s);
-  if (!m) return null;
-  const o = { cores: +m[1], S: +m[2], parallel: 1 };
-  if (m[3]) o.extra = +m[3];
-  return o.cores > 0 && o.cores <= 61 && o.S > 0 ? o : null;
+  const p = parseCableText(name);
+  if (!p) { const q = parsePairs(name); return q && { cores: q.n, S: q.S, parallel: 1 }; }
+  const ek = p.parts.slice(1).flatMap((x) => Array(x.n).fill(x.S));
+  return { cores: p.single ? 1 : p.cores, S: p.S, parallel: p.single ? p.cores * p.n : p.n, ...(ek.length ? { extra: ek.length > 1 ? ek : ek[0] } : {}) };
 }
 
 /**
@@ -381,8 +378,8 @@ export function estimateCableOd({ cores, S, extra } = {}) {
   const core = (q) => 1.08 * Math.sqrt((4 * q) / Math.PI) + 2 * (0.7 + 0.1 * Math.sqrt(q));
   const K = [1, 1, 2, 2.155, 2.414, 2.701, 3, 3];
   // ek (küçük) damar varsa (3x95+50): n + 1 damar, ortalama damar çapıyla
-  const m = extra > 0 ? n + 1 : n;
-  const dc = extra > 0 ? (n * core(s) + core(+extra)) / m : core(s);
+  const ek = [extra ?? []].flat().filter((q) => q > 0), m = n + ek.length;
+  const dc = ek.reduce((d, q) => d + core(+q), n * core(s)) / m;
   // 7'den çok damar (kumanda kablosu): demet alanı ≈ m·dc² / 0,75 doluluk (kabul) → D = dc·√(m / 0,75)
   let D = m <= 7 ? K[m] * dc : dc * Math.sqrt(m / 0.75);
   if (m > 1) D += 1.6;
@@ -395,8 +392,8 @@ export function estimateCableOd({ cores, S, extra } = {}) {
  * @returns {{area, od, estimated, count}}
  */
 export function cableArea(c = {}) {
-  const pc = parseCable(c.cable);
-  const nPar = Math.max(1, Math.round(+c.n || 1)) * (pc?.parallel || 1);
+  const pc = parseCable(c.cable), p = parseCableText(c.cable);
+  const nPar = Math.max(1, Math.round(+c.n || 1), p?.n || 1) * (p?.single ? p.cores : 1); // paralel sayısı adda ve alanda birlikte yazılıysa bir kez
   let od = +c.od > 0 ? +c.od : null, estimated = false;
   if (!od) {
     const est = estimateCableOd({ cores: pc?.cores ?? c.cores ?? 3, S: pc?.S ?? c.S, extra: pc?.extra });

@@ -12,6 +12,7 @@ import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimite
 import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
 import { t, tc } from './i18n.js';
 import { csvDec } from './csvout.js';
+import { parseCableText } from './cabletext.js';
 
 const headKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
 
@@ -260,10 +261,10 @@ export function completeFromText(rec) {
     if (!rec.electrical.rcdType && r.type) rec.electrical.rcdType = r.type;
   }
   if (rec.kind === 'CABLE') {
-    const m = /(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i.exec(text);
+    const p = parseCableText(text);
     rec.electrical = rec.electrical || {};
-    if (m && rec.electrical.S_mm2 == null) rec.electrical.S_mm2 = +m[2].replace(',', '.');
-    if (m && rec.electrical.cores == null) rec.electrical.cores = [+m[1]];
+    if (p && rec.electrical.S_mm2 == null) rec.electrical.S_mm2 = p.S;
+    if (p && rec.electrical.cores == null) rec.electrical.cores = [p.single ? 1 : p.cores];
     if (!rec.series) { const t = /\b(N2XH|NYY|NYM|NHXMH|N2XY|NYAF|H07RN-F|H05VV-F|NAYY|NA2XY)\b/i.exec(text); if (t) rec.series = t[1].toUpperCase(); }
   }
   return rec;

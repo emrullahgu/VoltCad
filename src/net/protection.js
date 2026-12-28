@@ -252,10 +252,20 @@ const circuitRcd = (c) => (c?.rcd ? { IdN: +c.rcdIdn > 0 ? +c.rcdIdn : 30, type:
 const mainRcd = (pn) => (+pn?.mainRcd > 0 ? { IdN: +pn.mainRcd, type: rcdTypeOf(pn.mainRcdType), S: !!pn.mainRcdS } : null);
 
 /**
- * Proje koruma denetimi → ham bulgular [{code, severity, message, clause, fix, refs: {panel, circuit}, key}].
- * @param {{list, source}} project · @param {{net?, settings?}} o
+ * Panonun altındaki bütün tali panoların devreleri: [{no: 'TP1/3', c}]. DC kaçak akımı üst KAK'ların hepsinden geçer; ayırma trafosunu (IT bölümünün sınırı) geçmez.
+ * @param {(name) => {sys}} sysOf earthingResolver sonucu
  */
-export function protectionCheck(project, { net = null, settings = null } = {}) {
+export function rcdDownstream(name, list, sysOf, seen = new Set([name])) {
+  const it = (n) => sysOf(n).sys === 'IT';
+  return list.filter((p) => p?.name && p.parent === name && !seen.has(p.name) && it(p.name) === it(name) && seen.add(p.name))
+    .flatMap((p) => [...(p.circuits || []).filter(Boolean).map((c) => ({ no: `${p.name}/${c.no}`, c })), ...rcdDownstream(p.name, list, sysOf, seen)]);
+}
+
+/**
+ * Proje koruma denetimi → ham bulgular [{code, severity, message, clause, fix, refs: {panel, circuit}, key}].
+ * @param {{list, source}} project · @param {{net?, settings?, down?}} o down: listede olmayan tali panoların devreleri (rcdDownstream)
+ */
+export function protectionCheck(project, { net = null, settings = null, down = null } = {}) {
   const st = normalizeProtSettings(settings);
   const list = (Array.isArray(project?.list) ? project.list : []).filter((p) => p && p.name);
   const names = new Set(list.map((p) => p.name));
@@ -325,7 +335,8 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
         if (+c.S > 0 && +c.S < Smin - 1e-9) add('PROT.TNC_PEN', 'error', t('{name}/{no}: TN-C bölümünde PEN iletkeni {v1} ≥ {Smin} mm² olmalı — kesit {S} mm²', { name: pn.name, no: c.no, v1: c.mat || 'Cu', Smin, S: nf(c.S) }), PROT_CLAUSE.pen, refs, t('Devreyi TN-S (ayrı N ve PE) yapın ya da kesiti büyütün'));
       }
     }
-    // ana KAK tipi ↔ alt devrelerin gerektirdiği tip
+    // ana KAK tipi ↔ alt devrelerin (tali panolardakiler dahil) gerektirdiği tip
+    if (mr) for (const { no, c } of down || rcdDownstream(pn.name, list, sysOf)) { const may = requiredRcdType(c); maxNeed = higher(maxNeed, may, no); maxSure = higher(maxSure, certainRcdType(c, may), no); }
     const low = (q) => !!mr && !!q && RCD_RANK[mr.type] < RCD_RANK[q.type] && RCD_RANK[q.type] >= RCD_RANK.F;
     if (low(maxSure)) {
       add('PROT.RCDUPTYPE', 'error', t('{name}: ana KAK tipi {type}, alt devre {no} {type2} tipi gerektiriyor — DC kaçak akımı üst KAK\'ı körleştirebilir', { name: pn.name, type: mr.type, no: maxSure.no, type2: maxSure.type }), PROT_CLAUSE.rcdType, { panel: pn.name }, t('Ana KAK tipini en az {type} yapın ya da o devreyi ana KAK\'ın önünden besleyin', { type: maxSure.type }), 'main');
@@ -341,13 +352,13 @@ export const protCounts = (x) => (x.severity === 'error' && x.code !== 'PROT.TT_
 
 /**
  * Pano cetvelinin kullandığı kesin uygunsuzluklar (TN-C, KAK tipi, IT yalıtım izleme) ve denetlenemeyen KAK tipi (unk: true): PANO, CSV, TESISATDENETIM ve rapor KURALDENETIM ile aynı sonucu verir.
- * row verilirse yalnız o devre, verilmezse yalnız pano düzeyi. RA·IΔn satırın kendi denetimindedir (PNL.LOOP).
+ * row verilirse yalnız o devre, verilmezse yalnız pano düzeyi; down: tali panoların devreleri (rcdDownstream), ana KAK tipi onlara göre de denetlenir. RA·IΔn satırın kendi denetimindedir (PNL.LOOP).
  * @returns {{code: string, text: string, unk?: boolean}[]} text: pano / devre öneki olmadan, arayüz dilinde
  */
-export function panelProtErrors(pn, { sys = '', root = true, row = null } = {}) {
+export function panelProtErrors(pn, { sys = '', root = true, row = null, down = null } = {}) {
   if (row?.virtual) return [];
   const no = row ? String(row.no ?? '') : null, q = { ...pn, parent: '', sys: sys || pn.sys, ...(row ? { circuits: [row], mainRcd: '' } : {}) };
-  return protectionCheck({ list: [q] }).filter((x) => protCounts(x) && x.refs.circuit === no && (root || x.code !== 'PROT.IT_IMD'))
+  return protectionCheck({ list: [q] }, { down }).filter((x) => protCounts(x) && x.refs.circuit === no && (root || x.code !== 'PROT.IT_IMD'))
     .map((x) => { const pre = `${pn.name}${row ? `/${no}` : ''}: `; return { code: x.code, ...(x.severity === 'unchecked' ? { unk: true } : {}), text: x.message.startsWith(pre) ? x.message.slice(pre.length) : x.message }; });
 }
 

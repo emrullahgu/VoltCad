@@ -178,7 +178,10 @@ test('yakınsamayan yük akışı ve kaynaksız ağ raporda uygunluk iddiasına 
   try { sec({ para: (s) => paras.push(s), heading() {}, table() {}, kv() {} }, { list, src: {}, issues, findings }); } finally { setHost(null); }
   const errs = paras.filter((s) => s.startsWith('Hata: '));
   assert.ok(errs.length >= 1, JSON.stringify(paras));
-  assert.deepEqual(issues, errs.map((s) => s.replace('Hata: ', 'Yük akışı: ')));
+  // sonuç listesi yalnız hataları alıyordu: boyu girilmemiş besleme (kontrol edilemedi) bölümde yazılıp sonuçta kayboluyordu (gemini-yeni-2, 15. bulgunun kardeşi)
+  assert.deepEqual(findings.filter((f) => f.severity === 'error').map((f) => f.message), errs.map((s) => s.replace('Hata: ', 'Yük akışı: ')));
+  assert.deepEqual(findings.filter((f) => f.severity !== 'error').map((f) => [f.severity, /TP-1 besleme: kablo uzunluğu/.test(f.message)]), [['unchecked', true]]);
+  assert.equal(issues.length, findings.length);
 });
 
 test('hesap raporu penceresi: PDF düğmesi PDF, Word düğmesi Word üretir; çizdirme penceresinde Word düğmesi yok', () => {

@@ -11,6 +11,7 @@
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { t, tOut } from './i18n.js';
 import { given } from './verdict.js';
+import { codeWords } from './cabletext.js';
 
 export const IZ_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
 
@@ -90,9 +91,9 @@ export const groupModesOut = () => groupModesIn(tOut);
  *   diğerleri (NYM, NYY, NHXMH, H05VV, H07V…) → 'PVC' (70 °C)
  */
 export function insulationOf(cable) {
-  const s = String(cable || '').trim();
-  if (/^H0[57]R[NR]/i.test(s)) return 'R60';
-  return /^N2X|^NA2X|XLPE|EPR|^YXV|^XV/i.test(s) ? 'XLPE' : 'PVC';
+  const s = String(cable || ''), any = (re) => codeWords(s).some((w) => re.test(w)); // tip kodu başta olmayabilir: "2x(N2XH 4x95)"
+  if (any(/^H0[57]R[NR]/i)) return 'R60';
+  return /XLPE|EPR/i.test(s) || any(/^(NA?2X|Y?XV)/i) ? 'XLPE' : 'PVC';
 }
 /** Bu yalıtım için IEC 60364-5-52 tablosu var mı */
 export const hasTable = (ins) => ins === 'PVC' || ins === 'XLPE';

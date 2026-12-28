@@ -153,8 +153,10 @@ function baseTool(ed) {
     const o = currentOpts(doc);
     const T = buildTemplate(S.sampleEnts, { base: p, name, label: name, sampleTextsAsAttr: o.sampleTextsAsAttr });
     if (T.error) { ed.app.message?.(t('BLOKLAŞTIR: {error}', { error: T.error }), true); return; }
-    if (T.skipped.length) getHost().toast(t('{length} desteklenmeyen nesne örneğe katılmadı ({v})', { length: T.skipped.length, v: [...new Set(T.skipped.map((x) => x.type))].join(', ') }));
-    if (T.geomN === 1) getHost().toast(t('Örnek tek geometrik nesne: aynı türdeki her nesne aday olur — sonuçları önizlemede denetleyin'));
+    const notes = [];
+    if (T.skipped.length) notes.push(t('{length} desteklenmeyen nesne örneğe katılmadı ({v})', { length: T.skipped.length, v: [...new Set(T.skipped.map((x) => x.type))].join(', ') }));
+    if (T.geomN === 1) notes.push(t('Örnek tek geometrik nesne: aynı türdeki her nesne aday olur — sonuçları önizlemede denetleyin'));
+    if (notes.length) getHost().toast(notes.join('\n')); // tek bildirim: ikincisi birincisini silerdi
     S.template = T; S.name = name; S.base = p;
     S.newBlock = blockFromTemplate(T, name);
     runSearch();

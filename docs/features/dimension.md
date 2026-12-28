@@ -99,7 +99,7 @@ Kablodaki nötr, BOYUTLANDIR'ın yazdığı değerden ya da kablo adından okunu
 | PROT.RCDTYPE | hata | Devre KAK tipi yük türünün gerektirdiğinden düşük (AC < A < F < B). VFD 3F → B, 1F → F; EV şarjı → B ya da A + 6 mA DC algılama (IEC 60364-7-722, IEC 62955); FV evirici → B (evirici beyanıyla A); elektronik / genel → A (IEC 60364-5-53 531.3.3, doğrulanmalı). Yük türü yalnız açıklamadan tahmin edilmişse ("inverter klima", "şarj ünitesi", "sürücü"), FV eviricide ve açıklamasında RDC-DD / 6 mA yazan araç şarjında A ya da F tipi için sonuç hata değil "kontrol edilemedi"dir |
 | PROT.RCDAC | uyarı | AC tipi KAK (yalnız sinüs kaçak akım) |
 | PROT.RCDSEL | uyarı | Ardışık KAK: üst KAK S tipi değil ya da IΔn üst / IΔn alt < 3 (ana KAK ↔ devre KAK'ı; tali pano ana KAK'ı ↔ üst pano ana KAK'ı) |
-| PROT.RCDUPTYPE | hata | Ana KAK tipi, alt devrelerin gerektirdiği F / B tipinden düşük (DC kaçak akımı üst KAK'ı körleştirir); alt devrenin gereği tahminse "kontrol edilemedi" |
+| PROT.RCDUPTYPE | hata | Ana KAK tipi, alt devrelerin (tali panolardakiler dahil; ayırma trafosunun arkasındaki IT bölümü hariç) gerektirdiği F / B tipinden düşük (DC kaçak akımı üst KAK'ı körleştirir); alt devrenin gereği tahminse "kontrol edilemedi" |
 | PROT.TNC_RCD | hata | TN-C bölümünde KAK (411.4.5) |
 | PROT.TNC_PEN | hata | TN-C'de PEN kesiti Cu < 10 / Al < 16 mm² (IEC 60364-5-54 543.4.1) |
 | PROT.TT_RA | hata / kontrol edilemedi | TT: RA·IΔn > 50 V (411.5.3); RA girilmemiş |

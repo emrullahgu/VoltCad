@@ -12,6 +12,7 @@
 // iç içe bölümleri, MText / blok içerik verisi, stil özelliklerini ezme bayrakları. Kod alınmadı; DXF grup kodları Autodesk
 // DXF başvurusundaki MULTILEADER / MLEADERSTYLE tanımlarıyla doğrulandı.
 import { textWidth, cleanMText } from './geometry.js';
+import { parseCableText, parsePairs } from './cabletext.js';
 import { t, tOut } from './i18n.js';
 import { mlText, mlTextBox, attachDrop, sideOf, foreignInsert, fromRaw, toRaw, rawToVal, splinePath, splineControls, RGB_BASE, RAW_BYBLOCK, RAW_NONE } from './mleaderdraw.js';
 import { ARROWS, arrowKey, arrowParts } from './dim/vars.js';
@@ -113,8 +114,8 @@ export function ensureBalloonBlock(doc) {
 /** Kablo adından kesit yazısı ('NYM 3x2,5' → '3x2,5'); yoksa S mm² */
 export function sectionText(row) {
   if (!row) return '';
-  const m = /(\d+\s*[xX×]\s*\d+(?:[.,]\d+)?(?:\s*\+\s*\d+(?:[.,]\d+)?)?)/.exec(String(row.cable || ''));
-  if (m) return m[1].replace(/\s+/g, '').replace('×', 'x').replace('.', ',');
+  const s = String(row.cable || ''), p = parseCableText(s) || parsePairs(s);
+  if (p) { const g = s.slice(...p.at).replace(/\s+/g, '').replace(/×/g, 'x').replace(/\./g, ','); return p.single && p.cores > 1 ? `${p.cores}x(${g})` : g; }
   return row.S ? `${String(row.S).replace('.', ',')} mm²` : '';
 }
 

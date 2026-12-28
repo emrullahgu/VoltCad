@@ -13,6 +13,7 @@ import { normCable, lineName, isRcbo } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
 import { blockKey } from '../count.js';
+import { parseCableText } from '../cabletext.js';
 import { fold, unitLabelOut } from '../prices.js';
 import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
@@ -114,8 +115,8 @@ const numTr = (s) => { const v = Number(String(s).replace(',', '.')); return Num
 export function itemHint(row) {
   const cat = str(row?.cat), item = str(row?.item);
   if (cat === 'Kablolar') {
-    const m = /^(?:(\d+)\s*x\s*\(\s*)?([\p{L}\d-]+(?:\s+[\p{L}\d-]+)?)\s+(\d+)\s*x\s*([\d]+(?:[.,]\d+)?)/u.exec(item);
-    if (m) return { type: 'cable', series: m[2].trim(), cores: +m[3], S: numTr(m[4]) };
+    const p = parseCableText(item), m = p && /^(?:\d+\s*x\s*\(?\s*)?([\p{L}\d-]+(?:\s+(?!\d+\s*x)[\p{L}\d-]+)?)/u.exec(item.slice(0, p.at[0]));
+    if (m) return { type: 'cable', series: m[1].trim(), cores: p.single ? 1 : p.cores, S: p.S };
     return { type: 'cable' };
   }
   if (cat === 'Şalt') {

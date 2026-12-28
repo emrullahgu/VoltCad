@@ -36,7 +36,7 @@ export function scaledDb(doc, f) {
   const m = [f, 0, 0, f, 0, 0];
   return {
     header: { ...doc.header, INSUNITS: 4, LTSCALE: doc.ltscale * f },
-    blocks: [],
+    blocks: [], ltypeDefs: new Map(doc.ltypes),
     layers: [...doc.layers.values()].map((L) => ({ name: L.name, color: parseInt(String(L.color).slice(1), 16), off: L.off, frozen: L.frozen })),
     entities: doc.order.map((id) => {
       const { _src, ...rest } = doc.items.get(id).e; // resim verisi (büyük dizge) kopyalanmaz

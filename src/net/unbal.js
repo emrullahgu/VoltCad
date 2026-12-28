@@ -97,6 +97,8 @@ export function elementCurrent(model, U, S, Un) {
   if (model === 'I') return X.scale(X.mul(X.conj(S), X.scale(U, 1 / m)), 1 / Un);
   return X.conj(X.div(S, U));
 }
+/** Regülatörün giriş ucu akımları: faz I·r; fark (r − 1)·I ortak (nötr) uçtan döner, toplam değişmez */
+const regIn = (b, I) => [0, 1, 2].map((c) => X.scale(I[c], b.r[c])).concat([X.sub(I[3], [0, 1, 2].reduce((s, c) => X.add(s, X.scale(I[c], b.r[c] - 1)), C()))]);
 /** Yükün çektiği iletken akımları [Ia, Ib, Ic, In] (düğümden yüke) */
 export function loadCurrents4(ld, V, UnLL = 400) {
   const out = V4();
@@ -301,7 +303,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
           b.T.win.forEach(([x, y], c) => { const t = X.scale(I[c], 1 / b.T.n); o[x] = X.add(o[x], t); o[y] = X.sub(o[y], t); });
           return o;
         }
-        if (b.kind === 'reg') { const o = [0, 1, 2].map((c) => X.scale(I[c], b.r[c])); o.push(X.sub(I[3], [0, 1, 2].reduce((s, c) => X.add(s, X.scale(I[c], b.r[c] - 1)), C()))); return o; }
+        if (b.kind === 'reg') return regIn(b, I);
         return I;
       };
       if (b.coupling) { F.set(p.from, add4(F.get(p.from), up(Ibr.get(k)))); continue; } // kuplaj akımı besleyen panonun ks'siyle küçültülmez (loadflow.js ile aynı)
@@ -364,7 +366,7 @@ export function summarizeUnbal(R) {
     // giriş ucu akımı (üst taraf)
     let Iin = I;
     if (b.kind === 'xf') { Iin = V4(); b.T.win.forEach(([x, y], c) => { const t = X.scale(I[c], 1 / b.T.n); Iin[x] = X.add(Iin[x], t); Iin[y] = X.sub(Iin[y], t); }); }
-    else if (b.kind === 'reg') Iin = [0, 1, 2].map((c) => X.scale(I[c], b.r[c])).concat([I[3]]);
+    else if (b.kind === 'reg') Iin = regIn(b, I);
     const sp = (Vv, Ii) => [0, 1, 2, 3].reduce((s, c) => X.add(s, X.mul(Vv[c], X.conj(Ii[c]))), C());
     const Sf = sp(vf, Iin), St = sp(vt, I);
     const res = X.add(X.add(I[0], I[1]), I[2]);
