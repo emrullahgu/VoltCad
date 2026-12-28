@@ -93,7 +93,8 @@ test('GESDC: girilen string boyu çizimdekinden kısaysa gerilim düşümü "uyg
   // ΔU = 2·L·I·R′ / U; R′ aynı, boyla doğru orantılı
   const g = r.groups[0], yuzde = (g.strCable.drop.pct * uzun) / 30;
   assert.ok(yuzde > c.vd.string && g.strCable.drop.pct < c.vd.string);
-  assert.ok(k('PVE.STR.VD').every((x) => x.ok === false && x.severity === 'warning'), 'çizimdeki boyla sınır aşılıyor');
+  // ürün kararı (rc.8): aşılan gerilim düşümü sınırı, kesit elle girilmiş olsa da uygunsuzluktur (önceden 'warning')
+  assert.ok(k('PVE.STR.VD').every((x) => x.ok === false && x.severity === 'error'), 'çizimdeki boyla sınır aşılıyor');
   assert.ok(k('PVE.VD.TOTAL').every((x) => x.ok === false));
   assert.ok(k('PVE.STR.LEN').length === 10 && k('PVE.STR.LEN')[0].message.includes('30 m'));
   assert.ok(elecFindings(d1, c, P).some((x) => x.code === 'PVE.STR.LEN'), 'MESAJLAR bulgusu');

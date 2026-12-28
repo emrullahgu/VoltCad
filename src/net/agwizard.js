@@ -51,7 +51,7 @@ export const CIRCUIT_DEFAULTS = Object.freeze({
 });
 /** Devre satırına geçirilen ek alanlar (pano cetveli alanları; değer olduğu gibi kopyalanır) */
 const ROW_PASS = ['eta', 'kst', 'start', 'loadType', 'rcd6dc', 'pfIn', 'vfdSpec', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'n', 'Spe', 'SN', 'i2t', 'ecl', 'Icn', 'tcc', 'ins', 'method', 'Iz', 'mat', 'busway', 'rcdIdn', 'rcdType'];
-const FEEDER_PASS = ['Spe', 'SN', 'n', 'mat', 'busway', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'curve', 'i2t', 'tcc', 'ins', 'method', 'Iz'];
+const FEEDER_PASS = ['Spe', 'SN', 'n', 'mat', 'busway', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'curve', 'i2t', 'ecl', 'Icn', 'tcc', 'ins', 'method', 'Iz'];
 
 /** Varsayılan sihirbaz girdisi */
 export const WIZ_DEFAULTS = Object.freeze({

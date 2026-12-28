@@ -802,12 +802,14 @@ export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = 
     setF(c, 'rcd', false, changes, where);
     clrF(c, 'rcdCatalogId', changes, where);
   }
+  const sig = () => `${+c.In || 0}${c.curve || 'B'}`, was = sig();
   if (rec.kind !== 'RCD') {
     const want = In ?? (+c.In > 0 ? +c.In : null);
     const I = pickIn(rec, want);
     if (I != null && (+c.In > 0 || In != null)) setF(c, 'In', I, changes, where);
     if (rec.trip?.params?.curve) setF(c, 'curve', rec.trip.params.curve, changes, where);
     if (el.Icn_kA != null || el.Icu_kA != null) setF(c, 'Icn', el.Icn_kA ?? el.Icu_kA, changes, where);
+    else if (c.catalogId !== rec.id && c.Icn) clrF(c, 'Icn', changes, where);
   }
   if (rec.kind === 'RCD' || rec.kind === 'RCBO') {
     setF(c, 'rcd', true, changes, where);
@@ -818,6 +820,7 @@ export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = 
     if (rec.kind === 'RCD') return changes;
   }
   if (c.catalogId !== rec.id) for (const k of ['ecl', 'i2t']) if (c[k]) clrF(c, k, changes, where); // elle girilen enerji sınıfı ve I²t önceki cihazındır
+  if (c.i2t && was !== sig()) clrF(c, 'i2t', changes, where); // aynı kaydın değişen değeri
   setF(c, 'catalogId', rec.id, changes, where);
   return changes;
 }
@@ -830,7 +833,7 @@ export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = 
 export function applyMainDevice(pn, rec, { In = null, where = t('Pano {name} ana şalter', { name: pn?.name || '' }) } = {}, changes = []) {
   const dev = deviceFromRecord(rec, pickIn(rec, In ?? (+pn.mainIn > 0 ? +pn.mainIn : null)));
   if (!dev) throw new Error(t('{id}: ana şalter olarak kullanılamaz (MCB/MCCB/ACB kaydı gerekli)', { id: rec?.id }));
-  const fixedIn = In != null || +pn.mainIn > 0;
+  const fixedIn = In != null || +pn.mainIn > 0, sig = () => [+pn.mainIn || 0, pn.mainKind || 'MCB', pn.mainCurve || 'C'].join(), was = sig();
   setF(pn, 'mainKind', dev.kind, changes, where);
   if (dev.kind === 'MCB') setF(pn, 'mainCurve', dev.curve, changes, where);
   else {
@@ -846,6 +849,7 @@ export function applyMainDevice(pn, rec, { In = null, where = t('Pano {name} ana
   }
   if (fixedIn) setF(pn, 'mainIn', dev.In, changes, where);
   if (pn.mainCatalogId !== rec.id) for (const k of ['mainEcl', 'mainI2t']) if (pn[k]) clrF(pn, k, changes, where);
+  if (pn.mainI2t && was !== sig()) clrF(pn, 'mainI2t', changes, where);
   setF(pn, 'mainCatalogId', rec.id, changes, where);
   return changes;
 }

@@ -150,7 +150,7 @@ export function i2tBound(model, I, Un = null) {
   return cls && I >= (model.std?.magHi ?? Infinity) && I <= cls.Icn && cls.i2t < up ? { bound: cls.i2t, boundBy: 'sınıf3', tb } : { bound: up, boundBy: 'süre', tb };
 }
 /** En küçük standart Icn (A), IEC 60898-1: kesme kapasitesi girilmemişken otomatik sigortada yalnız buraya kadar kanıt vardır */
-const ICN_MIN = 1500;
+export const ICN_MIN = 1500;
 /**
  * I²t verisi olmayan koruyucuda I akımında KANITLANAN üst sınır (A²s): {bound, boundBy, tb} | {no: neden}. Kanıtlanamayan her hâl nedeniyle döner:
  *   'ICN'   akım kesme kapasitesinin üstünde ya da kesme kapasitesi bilinmiyor (yedek korumayla kesilen arızanın enerjisi de bilinmez)

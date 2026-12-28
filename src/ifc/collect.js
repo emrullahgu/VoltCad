@@ -327,7 +327,7 @@ export function collectExport(doc, o = {}) {
       for (const child of project.list.filter((q) => q.parent === pn.name)) {
         const r = rowOf(`→${child.name}`);
         const In = +child.feeder?.In > 0 ? +child.feeder.In : r?.InUsed || null;
-        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, ...cb(child.feeder, In, 'C'), panel: pn.name, circuit: `${pn.name}/→${child.name}` }, tOut('{name} → {child} besleme şalteri', { name: pn.name, child: child.name }));
+        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, ...(+child.feeder?.Icn > 0 ? { icn: +child.feeder.Icn } : {}), ...cb(child.feeder, In, 'C'), panel: pn.name, circuit: `${pn.name}/→${child.name}` }, tOut('{name} → {child} besleme şalteri', { name: pn.name, child: child.name }));
       }
       // gövde: panonun içinde DIN modülleri sırası (yer tutucu)
       const [bw] = BOX.board;
