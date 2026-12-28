@@ -1,6 +1,8 @@
 // Düz zeminli GES projelerinin altın değerleri (docs/features/pvterrain.md): rc.7'nin çıktıları, arazi kodu yazılmadan önce alındı.
 // Arazi seçilmemiş yerleşimde hesap, çizim nesneleri, metraj, iz, rapor metni ve verim bayt bayt aynı kalmalıdır; kayda eklenen null alan bile yakalanır.
 // Buradaki değerler arazi işi için DEĞİŞTİRİLMEZ. Düz hesap bilerek değiştirilirse nedeni işleme iletisine yazılır.
+// rc.9: şeritten şeride köprü kablosu planda değil masa boyunca ölçülür (tests/rc9-kopru-egik.test.js el hesabı); yalnız köprü boyu, ona bağlı toplamlar ve
+// ardışık modüller arasındaki en büyük uzaklık değişti (köprü sayısı, konnektör ve ana hat aynı). Köprü [m]: elle adım 65,8197 → 66,3318; çatı 41,7288 → 41,8152; STRING 141,1823 → 142,3800.
 // Her parçada: iskelet = sayılar dışında her şeyin özeti (alan adları, metinler, sıra), n = sayı adedi, top = sayıların mutlak toplamı, tam = tam özet.
 // tam yalnız işlemcinin sin / tan / exp … son basamakları kaydı alan bilgisayarla aynıysa karşılaştırılır; öteki üçü her yerde.
 import { test } from 'node:test';
@@ -111,7 +113,7 @@ const ORNEK = {
 const KAYIT_ISLEMCI = '0bb9c4727813df0c';
 const ALTIN = {
   'gölgesiz adım, m': {
-    hesap: { iskelet: 'c38b47f2e6acc167', n: 14122, top: 738145.9990196563, tam: '8bd4464fe56b7703' },
+    hesap: { iskelet: 'c38b47f2e6acc167', n: 14122, top: 738146.6518669962, tam: '2d758087e64b0889' },
     nesne: { iskelet: '212de2cb30c7b966', n: 6598, top: 174354.0845813323, tam: '8c4cdd3dbf65f093' },
     ozet: { iskelet: 'c6eeae61d8ffc72c', n: 80, top: 14159.07370971515, tam: '4b4ff05776fe856d' },
     iz: 'g:0pkf3ca0n25luy.m:0hm1o4w0cmah7n.s:1a7sno006b6kwm.l:1i2rc1h1j42swk.t:1qs8i970zfkjmt.c:1hvlbpw0se7tkx',
@@ -121,7 +123,7 @@ const ALTIN = {
     modul: 576,
   },
   'GCR, m': {
-    hesap: { iskelet: 'bcf6a2ffe482e024', n: 13914, top: 730828.8771048991, tam: '26e142e483ab7ff2' },
+    hesap: { iskelet: 'bcf6a2ffe482e024', n: 13914, top: 730829.529952239, tam: '312af55e4ebd00e8' },
     nesne: { iskelet: '212de2cb30c7b966', n: 6598, top: 175344.2032964282, tam: 'e4a582ceaf5e7192' },
     ozet: { iskelet: '061e716dcc29c058', n: 77, top: 14060.006419981644, tam: '071ba14197069488' },
     iz: 'g:0pkf3ca0n25luy.m:0hm1o4w0cmah7n.s:1a7sno006b6kwm.l:0exwwht0vwndp4.t:1qs8i970zfkjmt.c:1hvlbpw0se7tkx',
@@ -131,27 +133,27 @@ const ALTIN = {
     modul: 576,
   },
   'elle adım, m, UTM, kuzey 97°': {
-    hesap: { iskelet: '6e27759966b89236', n: 10682, top: 16770426113.159204, tam: 'd36eb60471914c17' },
+    hesap: { iskelet: '6e27759966b89236', n: 10682, top: 16770426116.370928, tam: 'bc3bc7bf08b5fdd1' },
     nesne: { iskelet: 'f292705208fb26bf', n: 5148, top: 3176628758.8306775, tam: '7906a2e23a5df29e' },
-    ozet: { iskelet: 'ed860708824a156c', n: 85, top: 11704.69469495567, tam: '5b58261f60248046' },
+    ozet: { iskelet: 'ed860708824a156c', n: 85, top: 11707.243293930547, tam: '4bb4239d88f988d3' },
     iz: 'g:1wa2snx0g50cnn.m:0hm1o4w0cmah7n.s:1a7sno006b6kwm.l:0shbfuj14dp8jr.t:1qs8i970zfkjmt.c:1hvlbpw0se7tkx',
-    metraj: { iskelet: '405e107b5d6e02e8', n: 14, top: 2884.7999999999997, tam: 'ba728bbc8f1cd968' },
-    rapor: { iskelet: '3799995059fba7d3', n: 0, top: 0, tam: '3799995059fba7d3' },
+    metraj: { iskelet: '405e107b5d6e02e8', n: 14, top: 2885.2999999999997, tam: '950c451af53ab866' },
+    rapor: { iskelet: '2c82bd6dcf6de1a4', n: 0, top: 0, tam: '2c82bd6dcf6de1a4' },
     kayit: { iskelet: '5e79ecabf40f72cc', n: 46, top: 19609021.411999997, tam: '229a0d29b9d50b53' },
     modul: 440,
   },
   'çatı düzleminde, mm': {
-    hesap: { iskelet: '3c52b7cf8bf4942c', n: 4570, top: 88849.30514746188, tam: 'f9479ad99f486950' },
+    hesap: { iskelet: '3c52b7cf8bf4942c', n: 4570, top: 88849.8953589137, tam: '02d61d02b802aaf5' },
     nesne: { iskelet: '3002176f97b457a3', n: 2408, top: 7809077.47333404, tam: '34e7231305cc4f90' },
-    ozet: { iskelet: 'e7cea6e8e524c6da', n: 78, top: 5722.205110704013, tam: '881159dcb519bb96' },
+    ozet: { iskelet: 'e7cea6e8e524c6da', n: 78, top: 5722.650570913534, tam: 'a457f34f0b601ee1' },
     iz: 'g:0r9eje80p9jjo4.m:0hm1o4w0cmah7n.s:1a7sno006b6kwm.l:0p6yykj0d3d42s.t:1qs8i970zfkjmt.c:1hvlbpw0se7tkx',
-    metraj: { iskelet: '4b2673fcef0f6d1e', n: 12, top: 1624.8000000000002, tam: 'd91c0dccf6fa0dd0' },
-    rapor: { iskelet: 'b3240f6182f96c6f', n: 0, top: 0, tam: 'b3240f6182f96c6f' },
+    metraj: { iskelet: '4b2673fcef0f6d1e', n: 12, top: 1624.9, tam: '98fc1e84983d19cb' },
+    rapor: { iskelet: 'f2ea4a4a4d04ed7c', n: 0, top: 0, tam: 'f2ea4a4a4d04ed7c' },
     kayit: { iskelet: '41f343f43d2cd814', n: 45, top: 100806.846, tam: 'fb5f5cabe4778eaf' },
     modul: 184,
   },
   'engel, yol, kesintisiz blok, mm': {
-    hesap: { iskelet: 'c676041cab32c141', n: 13175, top: 651194.6654740295, tam: '4fb655513ea90200' },
+    hesap: { iskelet: 'c676041cab32c141', n: 13175, top: 651195.3183213696, tam: '9aec56ded41e5b25' },
     nesne: { iskelet: 'd3e3a1d119c2c870', n: 6193, top: 35929821.58310937, tam: 'ccd32a2197034c4e' },
     ozet: { iskelet: 'a87d561e715f6037', n: 84, top: 13616.224184494335, tam: '5b94cdbef748ac48' },
     iz: 'g:11hpkh71sgzl50.m:0hm1o4w0cmah7n.s:1a7sno006b6kwm.l:0s7q7zv0hxnj9k.t:1qs8i970zfkjmt.c:1hvlbpw0se7tkx',
@@ -161,7 +163,7 @@ const ALTIN = {
     modul: 534,
   },
   'güney yarıküre, m': {
-    hesap: { iskelet: 'c38b47f2e6acc167', n: 14122, top: 757140.3737437131, tam: 'fc4c97bc0f98490c' },
+    hesap: { iskelet: 'c38b47f2e6acc167', n: 14122, top: 757141.3072786995, tam: 'bc4fe7068b77e2ab' },
     nesne: { iskelet: '212de2cb30c7b966', n: 6598, top: 185067.55855818914, tam: 'd0c03639e6060b3f' },
     ozet: { iskelet: 'd41cd98195f21eea', n: 80, top: 13813.03425148833, tam: '47fe4a60efb586bf' },
     iz: 'g:0pkf3ca0n25luy.m:0hm1o4w0cmah7n.s:1a7sno006b6kwm.l:170ya8g0gdmmqd.t:1qs8i970zfkjmt.c:1hvlbpw0se7tkx',
@@ -171,12 +173,12 @@ const ALTIN = {
     modul: 576,
   },
   'STRING tasarımına bağlı, cm': {
-    hesap: { iskelet: 'eee89bc7e081c9b0', n: 14189, top: 741042.7149916188, tam: 'e4a7409a809bfb02' },
+    hesap: { iskelet: 'eee89bc7e081c9b0', n: 14189, top: 741050.0070097079, tam: 'd0fea91a399c8d86' },
     nesne: { iskelet: '9c4bc85aeca923c9', n: 6938, top: 4241707.218929375, tam: '9b76f5006ad58bb4' },
-    ozet: { iskelet: 'bd3502bd35663128', n: 81, top: 16693.39942649389, tam: '6bba9bd5316d0cdb' },
+    ozet: { iskelet: 'bd3502bd35663128', n: 81, top: 16699.38998429647, tam: 'e5660de0b84c6736' },
     iz: 'g:0kfzfx60f2q7ho.m:1ve3tyk1jr926n.s:09sndp112v4tgn.l:1i2rc1h1j42swk.t:1qs8i970zfkjmt.c:1hvlbpw0se7tkx',
-    metraj: { iskelet: 'e34652b2ef44b7e7', n: 12, top: 4090.6, tam: '9b05f1355ae8aefc' },
-    rapor: { iskelet: 'd9b2161417e5c760', n: 0, top: 0, tam: 'd9b2161417e5c760' },
+    metraj: { iskelet: 'e34652b2ef44b7e7', n: 12, top: 4091.8, tam: 'c4914a40fd3b2d64' },
+    rapor: { iskelet: 'e3f1143566142f7d', n: 0, top: 0, tam: 'e3f1143566142f7d' },
     kayit: { iskelet: 'f4e3fffb9ce537f0', n: 45, top: 20819.846, tam: '971b767d02c0c040' },
     modul: 576,
   },

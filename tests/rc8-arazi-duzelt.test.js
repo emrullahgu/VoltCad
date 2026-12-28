@@ -150,14 +150,15 @@ test('arazi parselle aynı kareyken yana eğimde kenar masaları boş kalmaz', (
   assert.ok(L.holes.length > 0 && L.holes.every((q) => q.why === 'ground')); assert.equal(L.terrain.state, null);
 });
 
-test('eğik masada şerit değiştiren köprü: yana kayma da boya girer', () => {
+// rc.9: eskiden plandaki şerit aralığı + yana kayma (1,897139 m) bekleniyordu; kablo masa düzleminde gider, şeritler orada tam bir modül boyu (2 m) aralıklıdır
+test('eğik masada şerit değiştiren köprü: masa düzlemindeki boy', () => {
   const T = yuzler([[-50, -50, 80, 80, (x) => 100 + 0.1 * x]]).tin, L = layoutTerrain({ ...PRM, boundary: kutu(0, 0, 10.2, 5), pitchMode: 'manual', pitch: 5 }, T, SINIR, ORTAM), rt = terrainRoute(T, L), m = L.modules;
   assert.equal(m.length, 20);
-  const dv = 2 * Math.cos(25 * RAD), boy = dv + (2 * Math.sin(Math.atan(0.1)) * Math.sin(25 * RAD)) / Math.cos(Math.atan(0.1));
-  yakin(boy, 1.897139, 1e-6); yakin(rt(m[9], m[19], 'jumper').len, boy, 1e-9);
+  const boy = 2; // modül boyu 2 m, şerit arası boşluk 0
+  yakin(rt(m[9], m[19], 'jumper').len, boy, 1e-9);
   const kur = (leadReach) => assignStrings(L, { ns: 20, stringsPerMppt: 1, mppts: 1, nInv: 1 }, { leadReach, slack: 0, route: rt }).totals;
-  assert.deepEqual([kur(1.85).nJumpers, kur(1.85).connectors, kur(1.9).nJumpers, kur(1.9).connectors], [1, 6, 0, 4]);
-  // sıra boyunca uzaklıkla yana kayma birbirini götürmez; iki yönde aynı boy
+  assert.deepEqual([kur(1.95).nJumpers, kur(1.95).connectors, kur(2.05).nJumpers, kur(2.05).connectors], [1, 6, 0, 4]);
+  // iki çapraz yönde aynı boy
   yakin(rt(m[0], m[11], 'jumper').len, 1 + boy, 1e-9); yakin(rt(m[1], m[10], 'jumper').len, 1 + boy, 1e-9);
 });
 

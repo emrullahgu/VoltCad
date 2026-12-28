@@ -181,5 +181,7 @@
   "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "pola o tej samej nazwie mają różne wartości; pozostałe odczytano z przyrostkiem w nazwie: {list}",
   "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "numery rekordów nie są po kolei (tutaj zapisano {no}): atrybuty mogą być przypisane do niewłaściwego obiektu",
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Współrzędne są zbyt duże dla tego odstępu siatki; sprawdź położenie i jednostkę",
-  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Otwór nie leży wewnątrz granicy zewnętrznej albo dwie granice tego samego rodzaju są zagnieżdżone: nie można obliczyć obszaru zabudowy"
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Otwór nie leży wewnątrz granicy zewnętrznej albo dwie granice tego samego rodzaju są zagnieżdżone: nie można obliczyć obszaru zabudowy",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Otwór nie leży wewnątrz granicy zewnętrznej albo dwie granice tego samego rodzaju są zagnieżdżone: nie udało się obliczyć pola powierzchni",
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "nazwa \"{key}\" powtarza się w tym samym obiekcie; odczytano tylko ostatnią wartość"
 }

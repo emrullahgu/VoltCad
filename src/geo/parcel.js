@@ -11,7 +11,7 @@
 import { t } from '../i18n.js';
 import { crsOf, projectionOf, transverseMercator, curvature, toGeodetic } from './crs.js';
 import { transformPoints } from './datum.js';
-import { signedArea } from './common.js';
+import { ringsNested, signedArea } from './common.js';
 
 const D = Math.PI / 180;
 const GAUSS = [[0.5 - Math.sqrt(0.15), 5 / 18], [0.5, 8 / 18], [0.5 + Math.sqrt(0.15), 5 / 18]];
@@ -78,7 +78,8 @@ export function ellipsoidLength(crs, a, b) {
  *   crs: verinin sistemi (null: bilinmiyor; düzlem ölçüleri dosya biriminde verilir, units null)
  *   planeCrs: düzlem ölçülerinin istendiği TM sistemi (coğrafi veride zorunlu); datum değişiyorsa shift gerekir
  * @returns {{units: 'm'|null, planeCrs, planeArea, planePerimeter, ellipsoidArea, ellipsoidPerimeter,
- *   sides: {ring, from, to, plane, ellipsoid}[], notes: string[]}}  ring / from / to: 1'den; alanlarda delikler düşülür
+ *   sides: {ring, from, to, plane, ellipsoid}[], notes: string[]}}  ring / from / to: 1'den; alanlarda delikler düşülür.
+ *   Dış sınırın dışında kalan delikte ve aynı türden iç içe halkalarda alan belirsizdir: iki alan da null
  */
 export function measureParcel(feature, { crs = null, planeCrs = null, shift = null } = {}) {
   const s = crsOf(crs), notes = [], rings = feature.rings || [];
@@ -93,7 +94,7 @@ export function measureParcel(feature, { crs = null, planeCrs = null, shift = nu
       else { plane = r.map((q) => q.points); for (const q of r) for (const n of q.notes) if (!notes.includes(n)) notes.push(n); }
     }
   }
-  const sides = [], val = (v) => (Number.isFinite(v) ? v : null);
+  const nested = ringsNested(rings), sides = [], val = (v) => (Number.isFinite(v) ? v : null);
   let pa = 0, pp = 0, ea = 0, ep = 0;
   rings.forEach((r, k) => {
     const sg = r.hole ? -1 : 1, p = r.points;
@@ -106,7 +107,8 @@ export function measureParcel(feature, { crs = null, planeCrs = null, shift = nu
       sides.push({ ring: k + 1, from: i + 1, to: j + 1, plane: val(pl), ellipsoid: val(e) });
     }
   });
-  if (s && !Number.isFinite(ea)) notes.push(t('Elipsoit alanı hesaplanamadı: koordinat bu sistemin sınırları dışında'));
+  if (!nested) { pa = ea = NaN; notes.push(t('Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı')); }
+  else if (s && !Number.isFinite(ea)) notes.push(t('Elipsoit alanı hesaplanamadı: koordinat bu sistemin sınırları dışında'));
   return { units: s ? 'm' : null, planeCrs: target?.id ?? null, planeArea: plane ? val(pa) : null, planePerimeter: val(pp), ellipsoidArea: val(ea), ellipsoidPerimeter: val(ep), sides, notes };
 }
 

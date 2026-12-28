@@ -3,6 +3,7 @@
 import { t } from '../i18n.js';
 import { dict } from '../safeobj.js';
 import { crsFromEpsg, crsOf } from './crs.js';
+import { recogniseParcel } from './parcel.js';
 import { GEO_LIMITS, makeResult, tooBig, tooMany, typeName, placer, nameOf, objectPlace, decodeText, closeRing, checkRings, checkRange } from './common.js';
 
 /** Ayraç derinliği ve sayısı (dizgiler atlanır): { deep: derinliğin aşıldığı yer ya da −1, items }. JSON.parse'tan önce çalışır */
@@ -38,6 +39,49 @@ function jsonErrorAt(s) {
     else if ((want === 'after' || want === 'firstKey') && p === '}' && top === '{') { stack.pop(); want = 'after'; }
     else return i;
     i = TOKEN.lastIndex;
+  }
+}
+/** Metindeki JSON değerinin sonu (dizgi ve ayraç eşleşir) */
+function valueEnd(s, i) {
+  for (let depth = 0; ; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 34) { for (i++; s.charCodeAt(i) !== 34; i++) if (s.charCodeAt(i) === 92) i++; }
+    else if (c === 91 || c === 123) depth++;
+    else if (c === 93 || c === 125) { if (!depth) return i; depth--; }
+    else if (c === 44 && !depth) return i;
+  }
+}
+/** Okuyucunun kullandığı üyeler: iki farklı değer varsa hangi geometrinin ya da sistemin doğru olduğu bilinemez */
+const MEMBERS = new Set(['type', 'features', 'geometry', 'geometries', 'coordinates', 'properties', 'crs']);
+/**
+ * Aynı nesnede yinelenen adlar; JSON.parse yalnız son değeri verir. Metin geçerli JSON'dur (JSON.parse'tan sonra çağrılır).
+ * @param {(key: string, pos: number, level: 'error'|'warn'|'info') => void} found error: geometri, sistem ya da ada / parsel bilgisi farklı;
+ *   warn: öteki alanlarda farklı değer; info: değerler aynı, bir şey yitmedi
+ */
+function duplicateNames(s, found) {
+  const stack = [];
+  let top = null, key = false, name = null; // top: { keys: ad → değerin yeri | null (dizi), name: kapsayan ad, props: öznitelikler }
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 34) {
+      const from = i;
+      let esc = false;
+      for (i++; s.charCodeAt(i) !== 34; i++) if (s.charCodeAt(i) === 92) { esc = true; i++; }
+      if (!key) continue;
+      key = false; name = esc ? JSON.parse(s.slice(from, i + 1)) : s.slice(from + 1, i);
+      while (s.charCodeAt(i) !== 58) i++;
+      const at = i + 1, was = top.keys.get(name), text = (p) => s.slice(p, valueEnd(s, p)).trim();
+      top.keys.set(name, at);
+      if (was === undefined) continue;
+      const vital = top.props ? ['ada', 'parsel', 'il', 'ilce', 'mahalle'].some((k) => recogniseParcel({ [name]: '1/1' })[k]) : top.name === 'crs' || top.inCrs || MEMBERS.has(name);
+      found(name, from, text(was) === text(at) ? 'info' : vital ? 'error' : 'warn');
+    } else if (c === 123 || c === 91) {
+      const inCrs = !!top && (top.inCrs || top.name === 'crs');
+      stack.push(top);
+      top = { keys: c === 123 ? new Map() : null, name, inCrs, props: !!top && (top.props || (name === 'properties' && !inCrs && c === 123)) };
+      key = c === 123;
+    } else if (c === 125 || c === 93) { top = stack.pop(); key = false; }
+    else if (c === 44) key = !!top.keys;
   }
 }
 /** "crs" üyesi → sistem (RFC 7946 §4: üye yoksa WGS84 boylam / enlem) */
@@ -85,6 +129,7 @@ export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = 
     return out.fail('syntax', t('Dosya bozuk ya da eksik; içerik okunamadı'), at(jsonErrorAt(text)));
   }
   if (!root || typeof root !== 'object' || Array.isArray(root) || typeof root.type !== 'string') return out.fail('format', t('Bu bir {name} dosyası değil', { name: 'GeoJSON' }));
+  duplicateNames(text, (key, pos, level) => out[level]('duplicate-name', t('"{key}" adı aynı nesnede yineleniyor; yalnız son değer okundu', { key: typeName(key) }), at(pos)));
   const c = readCrs(root);
   out.res.crs = c.crs; out.res.crsReason = c.reason;
   if (!c.crs) out[c.mixed ? 'error' : 'warn']('crs', c.reason);

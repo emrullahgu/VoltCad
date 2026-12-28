@@ -6,6 +6,8 @@
 
 GeoJSON, KML, KMZ veya SHP seçin. SHP ile aynı adlı DBF, PRJ ve CPG dosyalarını aynı seçimde işaretleyin. DBF öznitelikleri, PRJ koordinat sistemini, CPG yazı kodlamasını bildirir. Seçimde kalan SHX, SBN, SBX, QPJ ve SHP.XML dosyaları okunmaz.
 
+GeoJSON dosyasında aynı nesnede bir ad iki kez yazılmışsa yalnız son değer okunur ve pencere bunu yazar. Ada, parsel, il, ilçe, mahalle, geometri ya da koordinat sistemi iki farklı değerle yazılmışsa parsel çizime işlenmez; önce dosyayı düzeltin.
+
 Tek bir sınırı yapıştırmak için her satıra **Y (sağa) X (yukarı)** yazın. Değerleri boşluk veya noktalı virgülle ayırın. Ondalık ayıracı virgül veya nokta olabilir. Son köşe ilkine bağlanır. Ada ve parsel numarasını yazabilirsiniz.
 
 Önizlemede il, ilçe, mahalle, ada, parsel, alan ve okuma iletilerini inceleyin. Sistem belirsizse kaynak sistemi ve eksen sırasını seçin. Adaylar koordinatlardan yapılan tahminlerdir. Yerel düzlem seçeneği metre cinsinden yerel koordinatlar içindir.

@@ -181,5 +181,7 @@
   "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "поля с одинаковым именем имеют разные значения; остальные прочитаны с добавкой к имени: {list}",
   "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "номера записей идут не по порядку (здесь указан {no}): атрибуты могут быть связаны не с тем объектом",
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Координаты слишком велики для этого шага сетки; проверьте размещение и единицу",
-  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Отверстие не находится внутри внешней границы либо две границы одного вида вложены друг в друга: площадь застройки вычислить нельзя"
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Отверстие не находится внутри внешней границы либо две границы одного вида вложены друг в друга: площадь застройки вычислить нельзя",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Отверстие не находится внутри внешней границы либо две границы одного вида вложены друг в друга: площадь вычислить не удалось",
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "имя \"{key}\" повторяется в одном объекте; прочитано только последнее значение"
 }

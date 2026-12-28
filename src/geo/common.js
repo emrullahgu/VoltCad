@@ -159,6 +159,24 @@ export function ringInside(a, b) {
   if (!(a.area <= b.area) || a.box[0] < b.box[0] - tol || a.box[1] < b.box[1] - tol || a.box[2] > b.box[2] + tol || a.box[3] > b.box[3] + tol) return false;
   return !!a.inner && pointInRing(a.inner, b.points) >= 0;
 }
+/**
+ * Alanı olan halka yapısı: her deliğin hemen dışında bir dış sınır, her dış sınırın hemen dışında ya bir delik ya da hiçbir şey olmalı.
+ * Dışarıda kalan delikte ve aynı türden iç içe halkalarda false. Kesişme aranmaz (findCrossings).
+ * @param {{points, hole}[]} rings
+ */
+export function ringsNested(rings) {
+  if (rings.length < 2) return rings.every((r) => !r.hole);
+  const info = rings.map((r) => ringInfo(r.points)), around = rings.map(() => -1);
+  let active = []; // sol kenarı geçilmiş, sağ kenarı geçilmemiş halkalar: saran halka bunlardan biridir
+  const x = (i) => info[i].box, wide = rings.map((_, i) => i).sort((a, b) => x(a)[0] - x(b)[0]);
+  const tol = 1e-12 * info.reduce((m, q) => Math.max(m, Math.abs(q.box[0]), Math.abs(q.box[2])), 1); // ringInside payından geniş
+  for (const a of wide) {
+    active = active.filter((b) => x(b)[2] >= x(a)[0] - tol);
+    for (const b of active) for (const [i, j] of [[a, b], [b, a]]) if ((around[i] < 0 || info[j].area < info[around[i]].area) && ringInside(info[i], info[j])) around[i] = j;
+    active.push(a);
+  }
+  return rings.every((r, i) => (around[i] < 0 ? !r.hole : !rings[around[i]].hole !== !r.hole));
+}
 /** Halkadaki ardışık yinelenen köşelerin sıraları (0'dan; ikinci köşenin sırası) */
 export function duplicateVertices(p) {
   const out = [];

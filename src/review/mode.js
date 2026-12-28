@@ -301,6 +301,7 @@ export const REVIEW_DENY = Object.freeze([
   'pvlayout', 'pvpitch', 'pvsun',
   // pvterrain.js
   'pvterrain', 'pvterrainin', 'pvterrainlen',
+  // geomap.js, siteplan.js
   'geomap', 'siteplan',
   // pvweather.js
   'pvweather', 'pvhorizon',

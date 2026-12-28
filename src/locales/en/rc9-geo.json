@@ -181,5 +181,7 @@
   "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "fields with the same name have different values; the others were read under a suffixed name: {list}",
   "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "record numbers are out of order (this one says {no}): attributes may be linked to the wrong object",
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "The coordinates are too large for this grid spacing; check the placement and the unit",
-  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "A hole is not inside the outer boundary, or two boundaries of the same kind are nested: the buildable area cannot be calculated"
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "A hole is not inside the outer boundary, or two boundaries of the same kind are nested: the buildable area cannot be calculated",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "A hole is not inside the outer boundary, or two boundaries of the same kind are nested: the area could not be calculated",
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "the name \"{key}\" is repeated in the same object; only the last value was read"
 }

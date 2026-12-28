@@ -7,7 +7,7 @@
 // Arazi dışına uzatma yoktur: altında arazi olmayan yer masa almaz, `holes` listesine girer.
 import { arrayFrame, cleanRing, freeIntervals, ringArea, rowPitch, LAYOUT_DEFAULTS } from './layout.js';
 import { shadingPitch, tableDims, gcr as gcrOf } from './rowshade.js';
-import { tablePlane, planePoint, planeAngles } from './tableplane.js';
+import { tablePlane, planePoint, planeAngles, slopeRun } from './tableplane.js';
 import { FLAG, tinToFrame, tinStats, RIM, zAt, triAt, groundUnder, drape, horizonTan } from './terrain.js';
 import { sayi, sinir, birlesik, alanDenetimi } from '../karar.js';
 import { t, N_, fmtNum } from '../i18n.js';
@@ -671,9 +671,9 @@ export function terrainRoute(tin, layout) {
   const F = arrayFrame(layout.frame.azimuth, layout.frame.northDeg);
   const foot = (m) => { const p = layout.tables[m.table].plane; return p.z0 + (m.s0 + m.W / 2) * p.A[2]; };
   return (a, b, kind) => {
-    // aynı masada: sıra boyunca + şeritler arası; eğik eksende şeritlerin yana kayması (tan τ·tan β payı) eklenir, sıra boyunca uzaklıkla götürüşmez
-    if (kind === 'jumper' && a.table === b.table) { const q = layout.tables[a.table].plane; return { len: Math.abs(a.s0 - b.s0) + Math.abs(a.v - b.v) * (1 + Math.abs(q.pu) * Math.tan(q.beta * D2R)), gap: 0 }; }
-    if (kind === 'jumper') return { len: Math.hypot(Math.abs(a.u - b.u) + Math.abs(a.v - b.v), foot(a) - foot(b)), gap: 0 };
+    // aynı masada: eksen boyunca + şeritler arası, ikisi de masa düzlemindeki gerçek uzunluk (düzlemde birbirine diktirler; şeritlerin plandaki yana kayması eğik boyun içindedir)
+    if (kind === 'jumper' && a.table === b.table) return { len: Math.abs(a.s0 - b.s0) + slopeRun(layout, a, b), gap: 0 };
+    if (kind === 'jumper') { const dv = Math.abs(a.v - b.v); return { len: Math.hypot(Math.abs(a.u - b.u) + dv, foot(a) - foot(b)) + slopeRun(layout, a, b) - dv, gap: 0 }; }
     const d = drape(tin, [F.toWorld(a.u, a.v), F.toWorld(b.u, a.v), F.toWorld(b.u, b.v)]);
     return { len: d.len, gap: d.gap, pts: d.pts };
   };

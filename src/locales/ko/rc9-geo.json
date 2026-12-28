@@ -181,5 +181,7 @@
   "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "이름이 같은 필드의 값이 서로 달라 나머지는 접미사를 붙인 이름으로 읽었습니다: {list}",
   "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "레코드 번호가 순서대로가 아닙니다 (여기에는 {no}). 속성이 잘못된 객체에 연결되었을 수 있습니다",
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "이 격자 간격에 비해 좌표가 너무 큽니다. 배치와 단위를 확인하세요",
-  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "구멍이 외부 경계 안에 없거나 같은 종류의 경계가 서로 포함되어 있습니다. 건축 가능 영역을 계산할 수 없습니다"
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "구멍이 외부 경계 안에 없거나 같은 종류의 경계가 서로 포함되어 있습니다. 건축 가능 영역을 계산할 수 없습니다",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "구멍이 외부 경계 안에 없거나 같은 종류의 경계가 서로 포함되어 있습니다. 면적을 계산할 수 없었습니다",
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "같은 객체에 이름 \"{key}\"이(가) 반복됩니다. 마지막 값만 읽었습니다"
 }

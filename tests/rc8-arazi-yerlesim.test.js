@@ -8,7 +8,7 @@ import { assignStrings } from '../src/pv/cabling.js';
 import { shadingPitch } from '../src/pv/rowshade.js';
 import { declinationOn, winterSolstice } from '../src/pv/sun.js';
 import { FLAG, makeTin, zAt, horizonTan } from '../src/pv/terrain.js';
-import { planePoint, planeZ, sunLocal } from '../src/pv/tableplane.js';
+import { planePoint, planeZ, slopeRun, sunLocal } from '../src/pv/tableplane.js';
 
 const D2R = Math.PI / 180, yakin = (a, b, e, m = '') => assert.ok(Math.abs(a - b) <= e, `${m} ${a}, beklenen ${b} ± ${e}`);
 const dizi = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
@@ -126,7 +126,7 @@ test('düz arazi: masa, modül, adım ve kablo düz hesapla aynı', () => {
     if (!ek.fireRun) for (const r of b.rows.slice(1)) yakin(r.pitch, a.pitch.pitch, 1e-9);
     const rt = terrainRoute(T, b), H = { u: 60, v: 50 }, man = (x, y) => Math.abs(x.u - y.u) + Math.abs(x.v - y.v);
     for (const pattern of ['serpentine', 'leapfrog', 'row']) for (const s of assignStrings(a, { ns: 16, stringsPerMppt: 2, mppts: 12, nInv: 1 }, { pattern }).strings) {
-      for (let i = 1; i < s.modules.length; i++) { const x = s.modules[i - 1], y = s.modules[i]; yakin(rt(b.modules[x], b.modules[y], 'jumper').len, man(a.modules[x], a.modules[y]), 1e-9); }
+      for (let i = 1; i < s.modules.length; i++) { const x = s.modules[i - 1], y = s.modules[i]; const p = a.modules[x], q = a.modules[y]; yakin(rt(b.modules[x], b.modules[y], 'jumper').len, Math.abs(p.u - q.u) + slopeRun(a, p, q), 1e-9); }
       const h = rt(b.modules[s.modules[0]], H, 'home'); yakin(h.len, man(a.modules[s.modules[0]], H), 1e-9); assert.equal(h.gap, 0);
     }
   }
@@ -317,8 +317,8 @@ test('adım üst sınırı: gölge alan masa boş bırakılır ve sayılır; enl
 test('kablo: aynı masada eğik boy, masalar arasında kot farkı, ana hatta arazi boyu ve boşluk', () => {
   const T = duzlem(0.1, 0.05, 100, [-60, 60], [-60, 400]), L = layoutTerrain({ boundary: dikdortgen(55, 40), module: MOD, lat: 39 }, T, LIM, ENV), rt = terrainRoute(T, L), q = L.tables[1], m = q.modules.map((i) => L.modules[i]);
   yakin(rt(m[0], m[9], 'jumper').len, 9 * (1.134 + 0.02), 1e-9); yakin(rt(m[0], m[9], 'jumper').len, Math.abs(m[9].u - m[0].u) / Math.cos(q.tau * D2R), 1e-9);
-  // eskiden yalnız |Δv| bekleniyordu: eğik eksende üst şeridin yana kayması düşüyordu (tasarım 4.4: |Δu|/cos τ + |Δv|)
-  const du10 = Math.abs(m[10].u - m[0].u); assert.ok(du10 > 0.05); yakin(rt(m[0], m[10], 'jumper').len, du10 / Math.cos(q.tau * D2R) + Math.abs(m[10].v - m[0].v), 1e-9);
+  // şeritler masa düzleminde modül boyu + boşluk kadar aralıklı; plandaki yana kayma bunun içindedir (rc.9'a kadar plandaki |Δu|/cos τ + |Δv| = 2,18 m bekleniyordu)
+  const du10 = Math.abs(m[10].u - m[0].u); assert.ok(du10 > 0.05); yakin(rt(m[0], m[10], 'jumper').len, 2.278 + 0.02, 1e-9);
   const n = L.modules[L.tables[2].modules[0]], du = n.u - m[9].u; yakin(rt(m[9], n, 'jumper').len, Math.hypot(du, 0.1 * du), 1e-6);
   const h = rt(m[0], { u: m[0].u + 20, v: m[0].v + 10 }, 'home'); yakin(h.len, 20 * Math.hypot(1, 0.1) + 10 * Math.hypot(1, 0.05), 1e-9); assert.ok(h.pts.length >= 3 && h.pts.every((p) => Number.isFinite(p[2])));
   const g = rt(m[0], { u: 80, v: m[0].v }, 'home'); yakin(g.gap, 20, 1e-6); yakin(g.len, (60 - m[0].u) * Math.hypot(1, 0.1) + 20, 1e-6);

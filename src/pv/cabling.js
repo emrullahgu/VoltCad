@@ -10,9 +10,10 @@
 //   'row'        (doğrusal) — şerit boyunca ardışık (uçlar uzak; karşılaştırma için).
 // Kablo tahmini: güzergâh yerel çerçevede dik açılı (|Δu| + |Δv|: önce sıra boyunca kablo kanalı/ray, sonra ana hat),
 // her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
-// köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
+// köprü kablosu konur; köprü masanın üstünde ray boyunca gider, şeritten şeride boyu plandaki değil eğik uzunluktur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
 import { t, tOut, N_, fmtNum, fmtNumOut } from '../i18n.js';
+import { slopeRun } from './tableplane.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
@@ -93,11 +94,11 @@ export function leapfrogOrder(group) {
 
 const manhattan = (a, b) => Math.abs(a.u - b.u) + Math.abs(a.v - b.v);
 const GAP_EPS = 1e-6; // m: güzergâh toplamının yuvarlama artığı arazi boşluğu sayılmaz
-/** Güzergâh işlevinin yanıtı → {len, gap}; ölçemediği hat planda ölçülür ve tamamı bilinmeyen (gap) sayılır */
-function routed(route, a, b, kind) {
+/** Güzergâh işlevinin yanıtı → {len, gap}; ölçemediği hat düz hesapla ölçülür ve tamamı bilinmeyen (gap) sayılır */
+function routed(route, a, b, kind, flat) {
   const r = route(a, b, kind), ok = Number.isFinite(r?.len) && r.len >= 0 && Number.isFinite(r.gap) && r.gap >= 0;
   if (ok) return { len: r.len, gap: r.gap > GAP_EPS ? r.gap : 0 };
-  const len = manhattan(a, b);
+  const len = flat(a, b);
   return { len, gap: Math.max(len, 2 * GAP_EPS) };
 }
 
@@ -137,6 +138,7 @@ export function assignStrings(layout, plan, opts = {}) {
   const reach = Math.max(0, fin(o.leadReach) ?? 0), riser = Math.max(0, fin(o.riser) ?? 0), k = 1 + Math.max(0, fin(o.slack) ?? 0);
   const cpc = Math.max(0, Math.round(fin(o.connectorsPerCable) ?? 2));
   const route = typeof o.route === 'function' ? o.route : null;
+  const bridge = (p, q) => Math.abs(p.u - q.u) + slopeRun(layout, p, q);
   const strings = [];
   let pos = 0;
   for (const slot of slots) {
@@ -146,7 +148,7 @@ export function assignStrings(layout, plan, opts = {}) {
     if (pattern === 'leapfrog') grp = leapfrogOrder(grp);
     const T = tgt(slot.inv);
     let jumper = 0, nJ = 0, maxGap = 0, gap = 0;
-    const measure = (p, q, kind) => { if (!route) return manhattan(p, q); const r = routed(route, p, q, kind); gap += r.gap; return r.len; };
+    const measure = (p, q, kind) => { const flat = kind === 'jumper' ? bridge : manhattan; if (!route) return flat(p, q); const r = routed(route, p, q, kind, flat); gap += r.gap; return r.len; };
     for (let i = 1; i < grp.length; i++) {
       const d = measure(grp[i - 1], grp[i], 'jumper');
       maxGap = Math.max(maxGap, d);

@@ -181,5 +181,7 @@
   "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "同名のフィールドに異なる値があり、残りは名前に接尾辞を付けて読み込みました: {list}",
   "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "レコード番号が順番どおりではありません (ここでは {no})。属性が別のオブジェクトに結び付いている可能性があります",
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "このグリッド間隔に対して座標が大きすぎます。配置と単位を確認してください",
-  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "穴が外側境界の内側にないか、同じ種類の境界が入れ子になっています。建築可能範囲を計算できません"
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "穴が外側境界の内側にないか、同じ種類の境界が入れ子になっています。建築可能範囲を計算できません",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "穴が外側境界の内側にないか、同じ種類の境界が入れ子になっています。面積を計算できませんでした",
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "同じオブジェクト内で名前 \"{key}\" が重複しています。最後の値だけを読み込みました"
 }

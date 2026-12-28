@@ -28,7 +28,7 @@ export function unzipLimited(u8, o = {}) {
   const what = o.what || t('Arşiv');
   const maxEntries = o.maxEntries ?? ZIP_LIMITS.maxEntries, maxEntry = o.maxEntryBytes ?? ZIP_LIMITS.maxEntryBytes, maxTotal = o.maxTotalBytes ?? ZIP_LIMITS.maxTotalBytes;
   let n = 0, total = 0;
-  const seen = new Set();
+  const crcs = centralCrcs(u8), want = new Map(); // want: açılan ad → beklenen sağlama; aynı ad yinelenirse sonuncusu (fflate ile aynı)
   // Ü7 D-4: sonuç prototipsiz sözlük (files['constructor'] gibi aramalar kalıtılan üyeye düşmez)
   const out = dict(unzipSync(u8, {
     filter: (f) => {
@@ -36,11 +36,11 @@ export function unzipLimited(u8, o = {}) {
       if (f.name.endsWith('/')) return false;
       if (isUnsafeKey(f.name)) return false; // Ü7 D-4: "__proto__" adlı girdi sonuç nesnesinin prototipini değiştiremez
       if (o.keep && !o.keep(f.name)) return false;
-      if (seen.has(f.name)) {
+      if (want.has(f.name)) {
         if (!o.onBadCrc) throw new Error(t('{what}: "{name}" adlı girdi birden çok kez var', { what, name: f.name }));
         o.onBadCrc(f.name);
       }
-      seen.add(f.name);
+      want.set(f.name, crcs[n - 1]);
       const size = entryBytes(f);
       if (o.big && f.name === o.big.name && size > maxEntry && size <= o.big.maxBytes && size <= (f.size || 0) * o.big.maxRatio) return true;
       if (size > maxEntry) throw new ZipLimitError(t('{what}: "{name}" açılınca çok büyük ({size} MB > {max} MB)', { what, name: f.name, size: Math.ceil(size / MB), max: Math.round(maxEntry / MB) }));
@@ -49,9 +49,9 @@ export function unzipLimited(u8, o = {}) {
       return true;
     },
   }));
-  // fflate CRC denetlemez: bit kayması sessizce yanlış veri verirdi (r6 bozuk-dosya)
-  for (const [name, crc] of centralCrcs(u8)) {
-    if (!out[name] || crc32(out[name]) === crc) continue;
+  // fflate CRC denetlemez: bit kayması sessizce yanlış veri verirdi (r6 bozuk-dosya). Sağlaması okunamayan girdi de sağlam sayılmaz
+  for (const [name, crc] of want) {
+    if (crc32(out[name]) === crc) continue;
     if (!o.onBadCrc) throw new Error(t('{what}: "{name}" bozuk (sağlama toplamı tutmuyor)', { what, name }));
     o.onBadCrc(name);
   }
@@ -64,17 +64,20 @@ export function crc32(b) {
   for (let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 255] ^ (c >>> 8);
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
-/** Merkezi dizindeki [ad, CRC] çiftleri; aynı ad yinelenirse sonuncusu (fflate ile aynı). Dizin çözülemezse boş */
+/** Merkezi dizindeki sağlamalar, girdi sırasıyla (fflate süzgeci aynı sırayla çağırır). Dizinin yeri fflate ile aynı biçimde bulunur; okunamayan girdiden sonrası yoktur */
 function centralCrcs(u8) {
-  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), m = new Map();
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), m = [];
   let e = u8.length - 22; const min = Math.max(0, u8.length - 65557);
   while (e >= min && dv.getUint32(e, true) !== 0x06054b50) e--;
   if (e < min) return m;
-  const dec = [new TextDecoder('latin1'), new TextDecoder()];
-  for (let p = dv.getUint32(e + 16, true); p + 46 <= u8.length && dv.getUint32(p, true) === 0x02014b50;) {
-    const nl = dv.getUint16(p + 28, true), raw = u8.subarray(p + 46, p + 46 + nl);
-    m.set(dec[(dv.getUint16(p + 8, true) >> 11) & 1].decode(raw), dv.getUint32(p + 16, true));
-    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  let p = dv.getUint32(e + 16, true);
+  if (e >= 20 && dv.getUint32(e - 20, true) === 0x07064b50) { // ZIP64: asıl dizin sonu kaydı başka yerdedir
+    const z = dv.getUint32(e - 12, true);
+    if (z + 56 <= u8.length && dv.getUint32(z, true) === 0x06064b50) p = dv.getUint32(z + 48, true);
+  }
+  while (p + 46 <= u8.length && dv.getUint32(p, true) === 0x02014b50) {
+    m.push(dv.getUint32(p + 16, true));
+    p += 46 + dv.getUint16(p + 28, true) + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
   }
   return m;
 }

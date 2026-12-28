@@ -11,6 +11,16 @@ export function tablePlane({ u0, v0, z0, W, L, beta, tau = 0 }) {
 }
 /** Masa üzerindeki nokta [u, v, z] */
 export const planePoint = (m, s, t) => [m.u0 + s * m.A[0] + t * m.D[0], m.v0 + t * m.D[1], m.z0 + s * m.A[2] + t * m.D[2]];
+/**
+ * İki modül arasındaki köprü kablosunun eğim yönündeki boyu [m]: planda |Δv|, masanın (çatı düzleminde bütün yüzeyin) üstünde kalan bölümü eğik
+ * uzunluğuyla. Masalar arasındaki geçiş planda kalır. @param {object} layout layoutArray ya da layoutTerrain sonucu @param {object} a, b modüller
+ */
+export function slopeRun(layout, a, b) {
+  const lo = Math.min(a.v, b.v), hi = Math.max(a.v, b.v), A = layout.tables[a.table], B = layout.tables[b.table];
+  const on = (v0, v1) => Math.max(0, Math.min(hi, v1) - Math.max(lo, v0));
+  const over = layout.pitch?.mode === 'inplane' ? hi - lo : on(A.v0, A.v0 + A.d) + (A === B ? 0 : on(B.v0, B.v0 + B.d) - on(Math.max(A.v0, B.v0), Math.min(A.v0 + A.d, B.v0 + B.d)));
+  return hi - lo + over * (1 / Math.cos((A.plane?.beta ?? layout.pitch.tilt) * D2R) - 1);
+}
 /** Düzlemin (u, v) noktasındaki kotu */
 export const planeZ = (m, u, v) => m.z0 + m.pu * (u - m.u0) + m.pv * (v - m.v0);
 /** Gerçek eğim ve azimut (K = 0, saat yönü): cos β' = cos τ·cos β; Δγ = atan2(sin τ·cos β, sin β) */

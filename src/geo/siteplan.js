@@ -14,7 +14,7 @@
 //   Noktanın doğru parçasına uzaklığı: dik ayak parametresi [0, 1] aralığına sınırlanır.
 import { t, localeNum, numLocale } from '../i18n.js';
 import { crsOf, projectionOf, toGeodetic } from './crs.js';
-import { boxOf, findCrossings, pointInRing, ringInfo, ringInside, signedArea } from './common.js';
+import { boxOf, findCrossings, pointInRing, ringInfo, ringInside, ringsNested, signedArea } from './common.js';
 import { measureParcel, numberVertices } from './parcel.js';
 
 const D = Math.PI / 180;
@@ -341,9 +341,8 @@ export function setbackArea(rings, distances, { corners = 'sharp', miter = 4 } =
   if (sides.length > SETBACK_MAX_SIDES) return res('error', t('Parselde çok fazla kenar var ({n}); sınır {max}', { n: sides.length, max: SETBACK_MAX_SIDES }));
   const x = findCrossings(pts);
   if (!x.finished || x.hits.some((h) => h.kind !== 'touch')) return res('error', t('Parsel sınırı kendini kesiyor ya da üst üste biniyor: yapı alanı hesaplanamaz'));
-  // Tek-çift kuralı dışarıdaki deliği arsa, delikteki deliği ada sayardı: her deliğin hemen dışında bir dış sınır, her dış sınırın hemen dışında ya bir delik ya da hiçbir şey olmalı
-  const info = pts.map(ringInfo), around = info.map((a, i) => info.reduce((best, b, j) => (j !== i && ringInside(a, b) && (best < 0 || b.area < info[best].area) ? j : best), -1));
-  if (rings.some((r, i) => (around[i] < 0 ? !!r.hole : !!rings[around[i]].hole === !!r.hole))) return res('error', t('Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz'));
+  // Tek-çift kuralı dışarıdaki deliği arsa, delikteki deliği ada sayardı
+  if (!ringsNested(rings)) return res('error', t('Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz'));
 
   // İç taraf solda kalacak yönde, ilk köşeye indirgenmiş kenarlar: a → b, u yön, n iç dikme
   const [ox, oy] = pts[0][0], loops = rings.map((r, ri) => {

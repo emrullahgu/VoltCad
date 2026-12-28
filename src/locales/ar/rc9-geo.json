@@ -181,5 +181,7 @@
   "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "توجد حقول بالاسم نفسه وقيم مختلفة؛ قُرئت البقية باسم مضاف إليه لاحقة: {list}",
   "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "أرقام السجلات غير مرتبة (المكتوب هنا {no}): قد تكون السمات مرتبطة بالكائن الخطأ",
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "الإحداثيات كبيرة جدًا بالنسبة إلى تباعد الشبكة هذا؛ تحقق من الموضع والوحدة",
-  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "توجد فتحة ليست داخل الحد الخارجي أو حدّان من النوع نفسه متداخلان: لا يمكن حساب مساحة البناء"
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "توجد فتحة ليست داخل الحد الخارجي أو حدّان من النوع نفسه متداخلان: لا يمكن حساب مساحة البناء",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "توجد فتحة ليست داخل الحد الخارجي أو حدّان من النوع نفسه متداخلان: تعذر حساب المساحة",
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "الاسم \"{key}\" مكرر في الكائن نفسه؛ قُرئت القيمة الأخيرة فقط"
 }

@@ -13,7 +13,7 @@ import { El, h, installDom } from './_dom.js';
 import { registry } from '../src/ext-api.js';
 import * as A from '../src/ext/pvterrain.js';
 import { boqRows } from '../src/pv/cabling.js';
-import { planePoint } from '../src/pv/tableplane.js';
+import { planePoint, slopeRun } from '../src/pv/tableplane.js';
 import { arrayFrame } from '../src/pv/layout.js';
 import { collect3D } from '../src/view3d.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
@@ -45,11 +45,11 @@ test('layoutKey: dışa verilen iz, yerleştirmede saklanan izdir; kaydı deği�
 // ---------------- assignStrings: route ----------------
 const LAY = layoutArray({ boundary: [[0, 0], [80, 0], [80, 60], [0, 60]], obstacles: [], paths: [], module: { length: 2.278, width: 1.134, Pmax_W: 550 }, lat: 39 });
 const PLAN = { ns: 16, stringsPerMppt: 2, mppts: 6, nInv: 1 };
-const plan = (a, b) => Math.abs(a.u - b.u) + Math.abs(a.v - b.v);
+const plan = (a, b, kind) => Math.abs(a.u - b.u) + (kind === 'jumper' ? slopeRun(LAY, a, b) : Math.abs(a.v - b.v)); // rc.9: köprü masa boyunca (el hesabı rc9-kopru-egik.test.js)
 
 test('assignStrings: route yoksa gap ve longestPlan hiç yazılmaz; düz güzergâh aynı sonucu verir', () => {
   for (const pattern of ['serpentine', 'leapfrog', 'row']) {
-    const A = assignStrings(LAY, PLAN, { pattern }), B = assignStrings(LAY, PLAN, { pattern, route: (a, b) => ({ len: plan(a, b), gap: 0 }) });
+    const A = assignStrings(LAY, PLAN, { pattern }), B = assignStrings(LAY, PLAN, { pattern, route: (a, b, kind) => ({ len: plan(a, b, kind), gap: 0 }) });
     assert.ok(A.ok && A.strings.length === 12);
     assert.ok(!('gap' in A.totals) && !('longestPlan' in A.totals) && A.strings.every((s) => !('gap' in s)));
     assert.equal(B.totals.gap, 0); assert.ok(!('longestPlan' in B.totals)); assert.ok(B.strings.every((s) => s.gap === 0));

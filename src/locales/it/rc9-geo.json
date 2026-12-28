@@ -181,5 +181,7 @@
   "aynı adlı alanın farklı değerleri var, ötekiler ek adla okundu: {list}": "campi con lo stesso nome hanno valori diversi; gli altri sono stati letti con un suffisso nel nome: {list}",
   "kayıt numaraları sıralı değil (burada {no} yazıyor): öznitelikler yanlış nesneye bağlanmış olabilir": "i numeri dei record non sono in ordine (qui è indicato {no}): gli attributi potrebbero essere associati all’oggetto sbagliato",
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Le coordinate sono troppo grandi per questo passo della griglia; controllare il posizionamento e l’unità",
-  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Un foro non è all’interno del confine esterno oppure due confini dello stesso tipo sono annidati: impossibile calcolare l’area edificabile"
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Un foro non è all’interno del confine esterno oppure due confini dello stesso tipo sono annidati: impossibile calcolare l’area edificabile",
+  "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Un foro non è all’interno del confine esterno oppure due confini dello stesso tipo sono annidati: impossibile calcolare l’area",
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "il nome \"{key}\" è ripetuto nello stesso oggetto; è stato letto solo l’ultimo valore"
 }
