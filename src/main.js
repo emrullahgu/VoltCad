@@ -23,7 +23,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 import { driftKeys } from './panelmark.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
@@ -1552,10 +1552,11 @@ app.circuitAssign = async () => {
   const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
   const synced = commitWithPanels({ project: () => panelProject, saveProject: savePanel }, doc, t('Devre ataması {key}', { key }), ch, names,
     (pns) => { const snap = drawingSnap(doc, panelProject.list.map((q) => q.name)); return pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, snap, hand: 'same' })]); });
+  const eski = handLines(synced.filter(([p]) => p !== pn).map(([p, r]) => ({ name: p.name, ...r }))), eskiNot = eski.length ? ` — ${eski.join('; ')}` : ''; // sembolün ayrıldığı panoda elle yazılmış değer de sessizce değişmez
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
-    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }) + (lone ? ` — ${t('sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)')}` : '') + (redrawnNote ? `. ${redrawnNote}` : ''));
-  } else if (redrawnNote) toast(redrawnNote);
+    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }) + (lone ? ` — ${t('sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)')}` : '') + (redrawnNote ? `. ${redrawnNote}` : '') + eskiNot);
+  } else if (redrawnNote || eskiNot) toast(redrawnNote + eskiNot);
   renderLayers();
 };
 

@@ -79,6 +79,20 @@ test('TESISATDENETIM "Cetvelleri çizimden güncelle" de elle yazılmış boyu s
     assert.match(soru, /P1\/1: L 50 → 10 m/); assert.equal(H.project().list[0].circuits[0].L, L1, String(yanit)); assert.deepEqual(H.bad, []);
   }
 });
+test('AUTODEVRE: başka devrenin elle yazılmış boyu değişirse ya da korunursa sonuç penceresi söyler; tek geri alma adımıdır', async () => {
+  await new Promise((r) => setTimeout(r, 5)); await settle(); // önceki testin yeniden açtığı denetim penceresi
+  for (const [eskiKayit, L1, bek] of [[true, 10, /P1\/1: L 50 → 10 m/], [false, 50, /P1\/1: elle yazılmış L korundu \(50 m; çizimde 10 m\)/]]) {
+    const { doc, pn } = guzergahli(); syncPanel(pn, doc, 0.001); pn.circuits[0].L = 50; if (eskiKayit) for (const c of pn.circuits) delete c._ciz; // eski sürümün kaydı: değerin nereden geldiği bilinmez
+    const s = structuredClone([...doc.items.values()].find((x) => x.e.type === 'INSERT').e); for (const k of ['PANO', 'DEVRE']) setAttr(doc, s, k, ''); s.insertionPoint = { x: 3000, y: 9000, z: 0 }; delete s.uid; doc.addEntities('y', [s]);
+    const H = setup([pn], doc), id = [...doc.items].find(([, x]) => x.e.insertionPoint?.y === 9000)[0]; H.renderer.request = () => {};
+    Object.assign(H.editor, { sel: new Set([id]), ask: async () => [0, 0], hitTest: () => null, tol: () => 1 });
+    const f = await openDialog(H, () => { registry.actions.autocircuit(H.editor, H.app); }), n = doc.undoStack.length;
+    f.querySelectorAll('input').find((x) => (x.name || x.getAttribute('name')) === 'maxCount-priz').value = '4';
+    f.querySelectorAll('button').find((x) => x.textContent === 'Oluştur').click(); await settle();
+    assert.deepEqual(H.bad, []); assert.match(H.open.textContent, bek); assert.equal(pn.circuits[0].L, L1); assert.equal(pn.circuits.length, 3);
+    assert.equal(doc.undoStack.length, n + 1); doc.undo(); assert.equal(H.project().list[0].circuits.length, 2); assert.equal(H.project().list[0].circuits[0].L, 50);
+  }
+});
 
 // ---- 4. alt başlık ----
 const yalniz = (r) => r.pages.slice(0, -1).filter((p) => { const g = p.items.filter((x) => x.y > 70), y = Math.min(...g.map((x) => x.y)); return /^(Devre \S+ —|Devre hesap ayrıntıları|\S+ beslemesi —|\d+[A-Z]?\.)/.test(g.filter((x) => Math.abs(x.y - y) < 1).map((x) => x.s).join(' ')); }).length;

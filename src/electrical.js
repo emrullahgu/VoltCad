@@ -487,6 +487,9 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   return { changes, added, stale, hand };
 }
 
+/** Elle yazılmış değerlere ne olduğu (korundu ya da çizimdekiyle değişti): [{name, changes, hand}] → satırlar */
+export const handLines = (list) => list.flatMap(({ name, changes, hand }) => changes.filter((c) => hand.some((x) => c.startsWith(`${x.no}: `))).map((c) => `${name}/${c}`));
+
 /**
  * Cetveli çizimden güncellemeden önce: elle yazılmış P / L değişecekse sorar. run(hand) → sonuç; sorulacak değer yoksa hemen çalışır.
  * @param {(hand: string) => {name?: string, hand: object[]}[]} trial panoların kopyasında deneme
