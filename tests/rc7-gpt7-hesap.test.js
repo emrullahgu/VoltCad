@@ -41,6 +41,7 @@ test('OGKABLO: yalıtım sınırından yüksek θmax ile yük "uygun" sayılmaz,
   assert.ok(r.I > 600); const L = cableLoad(s, r);
   assert.equal(L.ok, null); assert.match(L.text, /θmax = 150 °C.*90 °C/);
   assert.equal(cableStudyFindings({ studies: [s] })[0].severity, 'unchecked');
+  assert.match(cableLoad({ ...s, Iload: 300 }, rateCable(s.cable, { thetaMax: 90.4 })).text, /90,4 °C.*90 °C/, 'küçük aşım da okunur');
   assert.equal(cableLoad({ ...s, Iload: 900 }, r).ok, false);
   assert.equal(cableLoad({ ...s, Iload: 300 }, rateCable(s.cable, { thetaMax: 80 })).ok, true, 'sınırın altı serbest');
 });
@@ -86,6 +87,10 @@ test('GESDC: gerilim düşümü sınırını sağlayan kesit yoksa sonuç uygun 
   assert.equal(kod(ges({ L: 200, S: 4 }), 'PVE.AC.VD').severity, 'warning', 'elle seçilen kesitte sınır aşımı uyarıdır');
   assert.equal(kod(ges({ L: 2000, S: 4 }), 'PVE.AC.VD').severity, 'error');
   const d = kod(ges({}, { string: { L: 20000, S: 4 } }), 'PVE.STR.VD'); assert.equal(d.ok, false); assert.equal(d.severity, 'error', 'DC string kablosu');
+  // otomatik DC kesitinde de sınırı sağlayan kesit yoksa sonuç uygun değildir (8 km: 240 mm² ile %2)
+  const o = ges({}, { string: { L: 8000 } }), q = kod(o, 'PVE.STR.VD'); assert.equal(o.ok, false); assert.equal(q.severity, 'error'); assert.match(q.message, /tablo kesiti yok/);
+  const elle = kod(ges({}, { string: { L: 200, S: 4 } }), 'PVE.STR.VD'); assert.equal(elle.ok, false); assert.equal(elle.severity, 'warning', 'elle seçilen DC kesiti uyarıdır');
+  const kutu = (L) => ges({}, { combiner: 'yes', string: { L: 20 }, main: { L } }); assert.equal(kod(kutu(9000), 'PVE.MAIN.VD').severity, 'error'); assert.equal(kod(kutu(50), 'PVE.MAIN.VD').ok, true);
 });
 
 test('GESTEST: geçersiz idealite çarpanıyla Voc kararı verilmez, nedeni forma yazılır', () => {
@@ -101,6 +106,7 @@ test('STRING: eviricide olmayan MPPT ve kesirli adet onaylanmaz', () => {
   const d = (config) => checkDesign(fv({ config: { ns: 15, np: 2, nInv: 1, ...config } })), m = (r) => r.checks.filter((k) => k.code === 'PV.MPPT');
   assert.equal(m(d({ mpptsUsed: 2 }))[0].ok, true);
   const r = d({ mpptsUsed: 3 }); assert.equal(r.ok, false); assert.match(m(r)[0].message, /3, eviricide 2/);
+  const y = checkDesign(fv({ inverter: { ...INV, nMppt: null }, config: { ns: 15, np: 2, nInv: 1, mpptsUsed: 2 } })); assert.equal(m(y)[0].ok, null); assert.match(m(y)[0].message, /eviricide — MPPT/, 'bilinmeyen sayı 1 yazılmaz');
   for (const o of [{ ns: 15.4 }, { np: 1.6 }, { mpptsUsed: 1.5 }, { nInv: 1.2 }]) { const q = d({ mpptsUsed: 2, ...o }); assert.equal(q.ok, null, JSON.stringify(o)); assert.ok(q.checks.some((k) => k.ok === null && /tam sayı/.test(k.message))); }
 });
 
@@ -127,6 +133,9 @@ test('GESYERLES: geçit ve aralık 0 iken blok sınırı sağlanmış gösterilm
   assert.match(L({ fireWidth: 0, tableGap: 0 }).errors.join(), /Geçit genişliği 0 m/);
   const r = L({ fireWidth: 0, tableGap: 0.5 }); assert.ok(r.ok); assert.ok(r.notes.some((n) => /geçit bırakılmadı/.test(n)));
   assert.ok(L({ fireWidth: 1.2, tableGap: 0 }).ok); assert.ok(L({ fireWidth: 0, fireRun: null, tableGap: 0 }).ok);
+  // çatı blok sınırından küçükse geçit gerekmez: bitişik masalar reddedilmez
+  assert.ok(L({ fireWidth: 0, tableGap: 0, fireRun: 40 }).ok); assert.ok(L({ fireWidth: 0, tableGap: 0, fireRun: 40 }).tables.length);
+  assert.equal(L({ fireWidth: 0, tableGap: 0.5, mount: 'inplane', rowGap: 0, tilt: 10 }).ok, false, 'sıralar bitişik');
 });
 
 test('GUNESKONUM: takvimde olmayan tarih kabul edilmez', () => {

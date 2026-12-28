@@ -103,4 +103,4 @@ GESDC ayarları, künye ve denetim listesi `.vcad` dosyasında saklanır.
 - **AC kablo tipi:** akım taşıma ve işletme sıcaklığı yazılan tipin yalıtımıyla hesaplanır (N2XH, YXV … XLPE 90 °C; NYY, NYM … PVC 70 °C). Alüminyum (NAYY, NA2XY …) ve 60 °C kauçuk (H07RN-F) kablonun tablosu yoktur: AC kablo ve gerilim düşümü "kontrol edilemedi" olur.
 - **Alt dizi koruması "var":** tek kutuda da seçilen cihaz denetlenir ve şemaya yazılır; "otomatik" yalnız birden çok kutuda gerekirse koruma koyar.
 - **Trafo gücü (`PVE.AC.TRAFO`, hata):** OG bağlantıda girilen trafo gücü eviricilerin toplam AC gücünden (cos φ'ye bölünmüş) küçükse. Trafo gücü girilmemişse "kontrol edilemedi" yazılır ve tasarım uygun sayılmaz.
-- **Sağlanamayan gerilim düşümü:** otomatik AC kesitinde sınırı tablodaki hiçbir kesit sağlamıyorsa sonuç uygun değildir. Gerilim düşümü %100 ya da üstüyse (AC, string, ana DC, toplam) uyarı değil hatadır.
+- **Sağlanamayan gerilim düşümü:** otomatik kesitte (AC, string, ana DC) sınırı tablodaki hiçbir kesit sağlamıyorsa sonuç uygun değildir. Gerilim düşümü %100 ya da üstüyse (AC, string, ana DC, toplam) uyarı değil hatadır.

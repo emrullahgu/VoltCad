@@ -43,10 +43,10 @@ export function cableLoad(s, r, T = t) {
   const v1 = s.name || T('OG kablo etüdü'), blank = s.Iload === '' || s.Iload == null, IL = +s.Iload;
   if (blank) return { ok: null, text: T('{v1}: yük akımı girilmedi, akım taşıma kapasitesi kontrol edilemedi', { v1 }) };
   if (!(IL > 0)) return { ok: null, invalid: true, text: T('{v1}: yük akımı geçersiz ({v})', { v1, v: String(s.Iload) }) };
-  const n = T === tOut ? (v) => nf(v, 0, getOutLang()) : (v) => nf(v, 0), a = { v1, IL: n(IL), I: n(r.I), v2: t4MethodText(r, T) || r.install };
+  const n = T === tOut ? (v, d = 0) => nf(v, d, getOutLang()) : (v, d = 0) => nf(v, d), a = { v1, IL: n(IL), I: n(r.I), v2: t4MethodText(r, T) || r.install };
   const ok = !(IL > r.I + 1e-9), line = `${v1}: ${T('yük akımı')} ${a.IL} A ${ok ? '≤' : '>'} ${a.I} A`;
   // yalıtımın sınırından yüksek θmax ile bulunan kapasite "uygun" kanıtı değildir (aşım yine kesindir)
-  if (ok && r.thetaMax > r.thetaIns + 1e-9) return { ok: null, invalid: true, line, text: T(N_('{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)'), { line, a: n(r.thetaMax), b: n(r.thetaIns) }) };
+  if (ok && r.thetaMax > r.thetaIns + 1e-9) return { ok: null, invalid: true, line, text: T(N_('{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)'), { line, a: n(r.thetaMax, 2), b: n(r.thetaIns, 2) }) };
   return ok ? { ok, line, text: line } : { ok, line, text: T('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', a) };
 }
 

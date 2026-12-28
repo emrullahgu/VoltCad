@@ -103,7 +103,7 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Gölge oranı bağımsız ışın yöntemiyle, güneş konumu NREL SPA raporundaki örnekle karşılaştırılmıştır (`tests/r5-ges.test.js`).
 - Aynı STRING tasarımına bağlı birden çok yerleşimde her string bir kez kurulur: sonraki yerleşim, öncekilerde çizili olmayan stringleri alır. Yinelenen ya da eksik string GESVERIM'de yazılır.
 - Sınır nesnesi çizimden silinirse yerleşim yapılamaz ve eskisi güncel sayılmaz: silmeyi geri alın ya da yeni sınırı seçin.
-- Boş bırakılan pay, geçit ve kablo erişimi 0 sayılmaz, istenir (0 yazılabilir). Blok sınırı girilmiş, geçit genişliği 0 ise bloklar yalnız masa ve sıra aralığıyla ayrılır, bu yazılır; o aralık da 0 ise yerleşim yapılmaz. Hiç masa sığmıyorsa eski yerleşim çizimde kalır.
+- Boş bırakılan pay, geçit ve kablo erişimi 0 sayılmaz, istenir (0 yazılabilir). Blok sınırı girilmiş, geçit genişliği 0 ise bloklar yalnız masa ve sıra aralığıyla ayrılır, bu yazılır; o aralık da 0 olup bitişik masalar blok sınırını aşıyorsa yerleşim yapılmaz. Hiç masa sığmıyorsa eski yerleşim çizimde kalır.
 - Rapor, yerleştirme anındaki ayarı yazar; ayar sonradan değiştiyse "GÜNCEL DEĞİL" notu düşülür.
 
 ## Dosyalar

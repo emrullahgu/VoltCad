@@ -266,7 +266,7 @@ export function checkDesign(design = {}) {
   const lastUsed = d.config.mppts.findLastIndex((m) => m.np > 0 && m.ns > 0) + 1, nUsed = lastUsed <= nM ? used.length : lastUsed;
   if (!(inv.nMppt > 0) && lastUsed > 1) missing.add(t('evirici MPPT sayısı'));
   add('PV.MPPT', !(inv.nMppt > 0) && lastUsed > 1 ? null : lastUsed <= nM, 'error', null, nUsed, nM, '',
-    t('Kullanılan MPPT sayısı {length}, eviricide {nM} MPPT var', { length: nUsed, nM }), REFS.mppt);
+    t('Kullanılan MPPT sayısı {length}, eviricide {nM} MPPT var', { length: nUsed, nM: !(inv.nMppt > 0) && lastUsed > 1 ? '—' : nM }), REFS.mppt);
   // yarım doldurulmuş MPPT satırı "kullanılmıyor" sayılıp atlanmaz (Np = 0 açıkça yazılmışsa kullanılmıyordur)
   (Array.isArray(design.config?.mppts) ? design.config.mppts : []).forEach((m, i) => {
     const ns = numv(m?.ns) ?? numv(design.config.ns), np = numv(m?.np);
