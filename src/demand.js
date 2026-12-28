@@ -392,7 +392,7 @@ export function loadSummary(list, resMap, opts = {}) {
       installedOwn: ownInst.get(p.name) || 0, installed: subtree(p), Pk: num(r?.Pk, 0) || 0, Pt, S, cos, I: num(r?.It, 0) || 0,
       k: r?.demand ? r.demand.k : posOr(p.ks, 1), method: r?.demand ? 'profil' : 'ks',
       profileId: r?.demand?.profileId ?? null, profileName: r?.demand?.profileName ?? '', verify: !!r?.demand?.verify,
-      classes: r?.demand?.classes || null, main: r?.main ?? null,
+      classes: r?.demand?.classes || null, main: r?.main ?? null, ...(r?.mainIr ? { mainIr: r.mainIr } : {}),
     };
   });
   const bf = posOr(opts.buildingFactor, 1);
@@ -425,7 +425,7 @@ export function transformerForDemand(summary, o = {}) {
 export function summaryCsv(sum) {
   const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
   const rows = [[tOut('Pano'), tOut('Üst pano'), tOut('Kurulu (kendi) kW'), tOut('Kurulu (alt ağaç) kW'), 'Pk kW', tOut('Yöntem'), tOut('Profil'), 'k', tOut('Talep kW'), tOut('Talep kVA'), 'cos φ', tOut('Talep akımı A'), tOut('Ana şalter A')]];
-  for (const p of sum.panels) rows.push([`${'· '.repeat(p.depth)}${p.name}`, p.parent || tOut('kaynak'), f(p.installedOwn), f(p.installed), f(p.Pk), p.method === 'profil' ? tOut('talep profili') : 'ks', p.profileName, f(p.k, 3), f(p.Pt), f(p.S), f(p.cos, 3), f(p.I, 1), p.main ?? '']);
+  for (const p of sum.panels) rows.push([`${'· '.repeat(p.depth)}${p.name}`, p.parent || tOut('kaynak'), f(p.installedOwn), f(p.installed), f(p.Pk), p.method === 'profil' ? tOut('talep profili') : 'ks', p.profileName, f(p.k, 3), f(p.Pt), f(p.S), f(p.cos, 3), f(p.I, 1), p.mainIr ? `${p.main} A, Ir = ${f(p.mainIr, 1)}` : p.main ?? '']);
   rows.push([]);
   const b = sum.building;
   rows.push([tOut('Bina'), '', '', f(b.installed), '', '', '', f(b.k, 3), f(b.Pd), f(b.Sd), f(b.cos, 3), f(b.I, 1), '']);

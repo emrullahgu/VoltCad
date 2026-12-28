@@ -207,7 +207,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
   if (st.sizeDevice && In != null && In < Ib - 1e-9 && userIn && nextRating(Ib)) { In = nextRating(Ib); inChanged = true; }
-  const devRow = { ...row, InUsed: In, tcc: target.tcc ?? row.tcc, catalogId: target.catalogId ?? row.catalogId, i2t: inChanged ? null : target.i2t ?? row.i2t /* değer eski cihazındır */, devKind: target.devKind ?? row.devKind, Ii: target.Ii ?? row.Ii };
+  const devRow = { ...row, InUsed: In, tcc: target.tcc ?? row.tcc, catalogId: target.catalogId ?? row.catalogId, i2t: inChanged || !userIn ? null : target.i2t ?? row.i2t /* değer eski cihazındır; In otomatikken cihaz belli değildir */, devKind: target.devKind ?? row.devKind, Ii: target.Ii ?? row.Ii };
   const dev = deviceOf(devRow, { catalog: opts.catalog, In });
   const model = modelOf(dev);
   const i2 = conventionalI2(model), Ir = overloadSet(dev); // ayarlı şalterde (IEC 60947-2) aşırı yük sınırı Ir'dir, In gövde anma akımı olarak kalır (PANO ile aynı)

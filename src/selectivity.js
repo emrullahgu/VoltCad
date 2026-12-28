@@ -77,7 +77,7 @@ export function mainIiOf(pn, In, rec = catalogRecord(pn.mainCatalogId)) {
 /** Ana şalterin panoda girilen enerji sınıfı ve I²t değeri: {icn3?, let?: [Icn (A), I²t]}; Icn'e kadar geçerlidir. Sigortayla korunan panoda seçiciliği kanıtlar */
 export function mainLet(pn, rec = catalogRecord(pn?.mainCatalogId)) {
   const kA = (rec && breakingCapacity(rec)) || +pn?.Icn, icn3 = class3Icn(pn?.mainEcl, kA);
-  return { ...(icn3 ? { icn3 } : {}), ...(+pn?.mainI2t > 0 && kA > 0 && kA <= 200 ? { let: [kA * 1000, +pn.mainI2t] } : {}) };
+  return { ...(icn3 ? { icn3 } : {}), ...(+pn?.mainI2t > 0 && +pn.mainIn > 0 && kA > 0 && kA <= 200 ? { let: [kA * 1000, +pn.mainI2t] } : {}) };
 }
 /** Ana şalterin katalog kaydından cihazı (yoksa ya da pano alanlarıyla çelişiyorsa null) */
 export function mainOwnDevice(pn, In, catalog = null) {

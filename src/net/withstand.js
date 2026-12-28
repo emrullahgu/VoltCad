@@ -13,7 +13,7 @@ import { feederBuswayZ } from '../sc60909.js';
 import { insulationOf, hotFactor, CMIN } from '../ampacity.js';
 import { newTccDevice, tripModel, isTyp, assumedIi, ownCurve } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowOwnDevice } from '../selectivity.js';
-import { i2tInRange, provenBound, timeAssumed, class3, ICN3 } from '../tcc/gg.js';
+import { i2tInRange, provenBound, timeAssumed, class3, ICN3, ICN_MIN } from '../tcc/gg.js';
 import { ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { t, localeNum, numLocale } from '../i18n.js';
@@ -74,7 +74,8 @@ export function letThrough(model, row, Ik, { fallback = false, Un = null, Icn = 
   if (d != null) return { t, i2t: d, basis: 'veri', adiabatic: true, ...cut };
   // tek I²t değeri yalnız ani açmadaki enerjidir: ani açma eşiği kabulse (K / Z, Ii girilmemiş kompakt şalter) cihazın bu akımda ani açtığı bilinmez
   const own = ownCurve(model.dev), typ = own ? null : isTyp(model.dev) ? 'KZ' : model.model === 'TM-60947' && (iiUnset || assumedIi(model.dev)?.[1] === 10) ? 'II' : null;
-  if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true, ...(typ ? { no: typ } : cut) };
+  const icn0 = !(Icn > 0) && model.model !== 'FUSE' && Ik > (model.model === 'MCB-60898' ? ICN_MIN : 0) * (1 + 1e-9) ? { no: 'ICN' } : cut; // kesme kapasitesi bilinmiyor: provenBound ile aynı kural
+  if (pos(row?.i2t)) return { t, i2t: +row.i2t, basis: 'elle', adiabatic: true, ...(typ ? { no: typ } : icn0) };
   const est = Ik * Ik * Math.max(t, 0.01), b = proof();
   return fallback ? { t, i2t: est, basis: 'kabul', adiabatic: true, ...b } : { t, i2t: null, basis: 'yok', adiabatic: true, estimate: est, ...(+row?.ecl > 0 && model.model === 'MCB-60898' ? { cls: +row.ecl === 3 && !ICN3.includes(row.icn3) ? 'CLSICN' : 'CLS' } : {}), ...b };
 }

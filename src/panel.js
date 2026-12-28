@@ -285,7 +285,8 @@ export function computePanel(pn, virtual = []) {
     if (!(lim > 0)) missing.push('lim');
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;
-    const dc = { ...c, ...devRec, kind, InUsed: In }, rs = rowRecordState(dc, null, In || 1) /* In henüz bilinmese de kaydın Icn'i geçerlidir */, icn = rs?.state === 'ok' ? breakingCapacity(rs.rec) : posOf(c.Icn) /* kayıttan yazılmış ya da elle girilmiş değer */;
+    const dc = { ...c, ...devRec, kind, InUsed: In }, rs = rowRecordState(dc, null, In || 1) /* In henüz bilinmese de kaydın Icn'i geçerlidir */, rcn = rs?.state === 'ok' ? breakingCapacity(rs.rec) : null, icn = rcn ?? posOf(c.Icn) /* kayıttan yazılmış ya da elle girilmiş değer */;
+    if (!(+c.In > 0)) dc.i2t = null; // I²t tek bir şalterindir: In otomatikken yükle birlikte şalter de değişir
     if (c.ecl) dc.icn3 = class3Icn(c.ecl, icn > 0 ? icn : pn.Icn);
     const ownDev = rowOwnDevice(dc), Ir = overloadSet(ownDev) /* ayarlı şalterde aşırı yük sınırı gövde anma akımı değil Ir'dir */, amp = ampCheck(pn, c, three ? 3 : 2, Ir ?? In);
     let { loop, miss } = rowLoop(pn, dc, In, np, ownDev);
@@ -293,7 +294,7 @@ export function computePanel(pn, virtual = []) {
     const warnIn = !!In && (Ir ?? In) < Math.max(r.I, +c.Imax || 0) - 1e-9;
     const pctBad = !zBad && !missing.includes('U') && !missing.includes('load') && !missing.includes('net') && lim > 0 && (c.busway || +c.S > 0) && r.pct > lim + 1e-9;
     const Se = minSection(vdIn, lim);
-    const row = { ...c, kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, ...(Ir ? { IrUsed: Ir } : {}), warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
+    const row = { ...c, ...(dc.i2t !== c.i2t ? { i2t: null } : {}), kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, ...(Ir ? { IrUsed: Ir } : {}), warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
     if (In && isMccbRow(row)) { row.mccb = true; row.IiUsed = rowDevice(row).Ii; row.IiAssumed = rowIi(row) == null; }
     if (ownDev) {
       row.ownDev = ownDev;
@@ -301,7 +302,7 @@ export function computePanel(pn, virtual = []) {
       row.IiUsed = x > 0 ? x * ownDev.device.In : null; row.IiAssumed = assumedIi(ownDev)?.[1] === 10;
     }
     if (rs && rs.state !== 'ok' && !dc.tcc) row.recIssue = { id: rs.id, state: rs.state };
-    if (icn > 0) { row.icnRec = icn; if (!rs) row.icnTyped = true; }
+    if (icn > 0) { row.icnRec = icn; if (rcn == null) row.icnTyped = true; }
     if (dc.icn3) row.icn3 = dc.icn3;
     if (kind === 'motor' && !c.virtual && In && row.I != null) row.motor = motorCheck(row);
     return row;
@@ -434,7 +435,7 @@ export function computeProject(list, src = null) {
     if (busy.has(pn.name)) throw new Error(t('Pano besleme döngüsü: {name}', { name: pn.name }));
     busy.add(pn.name);
     const kids = topo.kids(pn);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), ...(r.netLoad?.unk.length ? { netUnk: r.netLoad.unk } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ...(c.feeder.SN ? { SN: c.feeder.SN } : {}), ...(c.feeder.i2t ? { i2t: c.feeder.i2t } : {}), ...(c.feeder.ecl ? { ecl: c.feeder.ecl } : {}), ...(c.feeder.Icn ? { Icn: c.feeder.Icn } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax, r.netLoad?.I ?? 0), ...(r.netLoad?.I > Math.max(r.It, r.Imax) + 1e-9 ? { loadMode: r.netLoad.mode } : {}), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), ...(c.feeder.catalogId || c.feeder.tcc ? { devRec: { catalogId: c.feeder.catalogId, tcc: c.feeder.tcc } } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), ...(r.netLoad?.unk.length ? { netUnk: r.netLoad.unk } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ...(c.feeder.SN ? { SN: c.feeder.SN } : {}), ...(c.feeder.i2t && +c.feeder.In > 0 ? { i2t: c.feeder.i2t } : {}), ...(c.feeder.ecl ? { ecl: c.feeder.ecl } : {}), ...(c.feeder.Icn ? { Icn: c.feeder.Icn } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax, r.netLoad?.I ?? 0), ...(r.netLoad?.I > Math.max(r.It, r.Imax) + 1e-9 ? { loadMode: r.netLoad.mode } : {}), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), ...(c.feeder.catalogId || c.feeder.tcc ? { devRec: { catalogId: c.feeder.catalogId, tcc: c.feeder.tcc } } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     let ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)
@@ -596,7 +597,7 @@ export const feederRow = (v, pn) => ({ ...v, catalogId: pn.feeder?.catalogId, tc
 /** Seçicilik görünümlerinin (PANO, BOYUTLANDIR, TCC, ARIZASIM) ortak ana şalter cihazı: katalog kaydı, yoksa mainDeviceSel */
 export const mainSelDevice = (pn, In, catalog = null) => mainOwnDevice(pn, In, catalog) || mainDeviceSel(pn, In);
 /** Ana şalter cihaz tanımı */
-export const mainDevice = (pn, In) => ({ ...mainLet(pn), ...(isMccbMain(pn, In) ? { kind: 'MCCB', In, Ii: mainIiOf(pn, In) ?? 10 * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In }) });
+export const mainDevice = (pn, In) => ({ ...mainLet(pn, mainOwnDevice(pn, In) ? undefined : null /* tür ya da eğri değişmişse kaydın Icn'i bu şalterin değildir */), ...(isMccbMain(pn, In) ? { kind: 'MCCB', In, Ii: mainIiOf(pn, In) ?? 10 * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In }) });
 /** Üst cihaz olarak seçicilik: kompakt şalterde (elle seçilmiş ya da 125 A üstü) Ii girilmemişse güvenli taraf (rowDeviceLow ile aynı kural) */
 export const mainDeviceLow = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || mainIiOf(pn, In) != null ? d : { ...d, Ii: iiLowX(pn.mainCurve || MAIN_CURVE) * In }; };
 /** Seçicilik görünümlerinin ortak ana şalter cihazı (rowDeviceSel ile aynı kural): Ii girilmemişse IiLo…Ii kabul aralığıyla */

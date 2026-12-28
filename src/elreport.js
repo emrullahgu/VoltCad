@@ -99,7 +99,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   order.map(({ p, d }) => {
     const r = res.get(p.name);
     const fa = r.feedAmp || {};
-    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(r.ks), f(r.Pt), cosAvg(r, f), lowI(r, f(r.It, 1)), `3x${r.main ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), f(known(r, r.feed.pct)), f(known(r, r.cumFeed)), fa.IzC == null ? '—' : f(fa.IzC, 1)],
+    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(r.ks), f(r.Pt), cosAvg(r, f), lowI(r, f(r.It, 1)), `3x${mainAmp(r, f) ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), f(known(r, r.feed.pct)), f(known(r, r.cumFeed)), fa.IzC == null ? '—' : f(fa.IzC, 1)],
       colors: { 12: fa.okIz === false ? BAD : null } };
   }), { pt: 7.5 });
 

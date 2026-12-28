@@ -333,6 +333,7 @@ function settleCircuit(c, set) {
   if ('S' in set && +set.S !== +a.S) { setSection(a, set.S); a.cable = cableName(a); applyCableText(a); }
   if ('mat' in set) { if ((set.mat || 'Cu') !== (a.mat || 'Cu')) forgetCable(a); a.mat = set.mat; } // açıkça seçilen malzeme addan okunana üstün
   if (!('i2t' in set) && ['In', 'curve'].some((k) => k in set && String(set[k]) !== String(c[k] ?? ''))) delete a.i2t; // elle girilen I²t önceki şalterindir
+  if (set.catalogId && set.catalogId !== (c.catalogId || '')) for (const k of ['ecl', 'i2t', 'Icn']) if (!(k in set)) delete a[k]; // başka ürün (applyDevice gibi)
   if (set.rcd) { a.rcdIdn = +a.rcdIdn || 30; a.rcdType = a.rcdType || 'A'; }
   return a;
 }
@@ -358,6 +359,7 @@ export function circuitPlan(project, changes) {
     }
     if (!Object.keys(set).length) continue;
     const end = settleCircuit(c, set);
+    if (+set.i2t > 0 && !(+end.In > 0)) errors.push({ key: ch.key, message: t('I²t tek bir şalterin değeridir: önce "In A" alanında anma akımını seçin') });
     for (const k of new Set([...Object.keys(c), ...Object.keys(end)])) if (!(k in set) || end[k] !== set[k]) {
       if (JSON.stringify(end[k]) === JSON.stringify(c[k]) && !(k in set)) continue;
       set[k] = end[k]; prev[k] = Object.prototype.hasOwnProperty.call(c, k) ? clone(c[k]) : undefined;

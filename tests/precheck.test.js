@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
-import { examplePanel } from '../src/panel.js';
+import { examplePanel, computePanel } from '../src/panel.js';
 import { frameEntities, TB_LAYER } from '../src/titleblock.js';
 import {
   runPrecheck, precheckContext, statedScales, customizeProfile, registerPrecheckCheck, isTitleBlock, statusText, precheckCsv, PROFILES, PROFILE_IDS, CHECKS, CATEGORIES,
@@ -28,8 +28,8 @@ function cleanDoc(fields = FULL) {
   return d;
 }
 // temiz projede Ze ve Ik3 de girili olmalı: eksikse otomatik kesme ve kesme kapasitesi denetlenemez
-// kısa devre dayanımı için cihazların I²t değeri de (A²s); yoksa EDAŞ profilinde uyarı kalır
-const temizPano = (i2t = 20000) => { const p = { ...examplePanel(), Ze: 0.2, Ik3: 5 }; p.circuits = p.circuits.map((c) => ({ ...c, ...(i2t ? { i2t } : {}) })); return p; };
+// kısa devre dayanımı için cihazların I²t değeri de (A²s); yoksa EDAŞ profilinde uyarı kalır. I²t tek bir şalterindir: In de seçilmiş olmalı (otomatik In'de kanıt sayılmaz)
+const temizPano = (i2t = 20000) => { const p = { ...examplePanel(), Ze: 0.2, Ik3: 5 }; const r = computePanel(p).rows; p.circuits = p.circuits.map((c, i) => ({ ...c, In: r[i].InUsed, ...(i2t ? { i2t } : {}) })); return p; };
 const run = (o) => runPrecheck({ project: { list: [temizPano()], meta: META }, profile: 'edas', ...o });
 const codes = (res, sev = null) => res.items.filter((f) => !sev || f.severity === sev).map((f) => f.code);
 const check = (res, code) => res.checks.find((c) => c.code === code);
