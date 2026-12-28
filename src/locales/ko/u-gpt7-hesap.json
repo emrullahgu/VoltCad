@@ -1,0 +1,16 @@
+{
+  "{gun}.{ay}.{yil} takvimde olmayan bir tarih": "{gun}.{ay}.{yil}은(는) 달력에 없는 날짜입니다",
+  "K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0'dan büyük K girin": "K 프로파일의 모든 시간이 0입니다: 첨두 부하 {v} kVA를 배분할 수 없습니다. 한 시간 이상에 0보다 큰 K를 입력하세요",
+  "Göz yüksekliği ({a} m) tavan yüksekliğinden ({b} m) küçük olmalı": "눈높이({a} m)는 천장 높이({b} m)보다 작아야 합니다",
+  "Bütün armatürler göz yüksekliğinde ({a} m) ya da altında: UGR kontrol edilemez": "모든 조명기구가 눈높이({a} m) 이하에 있습니다: UGR을 확인할 수 없습니다",
+  "{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: 일부 결과가 오래되었고, 현재 결과는 요구값을 충족하지 않습니다(부적합) — YUZEYHESAP으로 다시 계산하세요: {list}",
+  "Kesit S = {S} mm² olanaksız: {dc} mm çaplı iletkenin dolu alanı {A} mm²": "단면적 S = {S} mm²는 불가능합니다: 지름 {dc} mm 도체의 전체 면적은 {A} mm²입니다",
+  "R20 = {R} Ω/km olanaksız: {dc} mm çaplı dolu iletkenin direnci {Rmin} Ω/km": "R20 = {R} Ω/km는 불가능합니다: 지름 {dc} mm 단선 도체의 저항은 {Rmin} Ω/km입니다",
+  "İdeallik çarpanı n geçersiz: Voc değerlendirilmedi": "이상 계수 n이 잘못되었습니다: Voc를 평가하지 않았습니다",
+  " — bu sınırı sağlayan tablo kesiti yok: hattı kısaltın, gerilimi yükseltin ya da kesiti elle girin": " — 이 한계를 충족하는 표의 단면적이 없습니다: 선로를 줄이거나 전압을 높이거나 단면적을 직접 입력하세요",
+  "Geçit genişliği 0 m ve masa ya da sıra arasında boşluk yok: masalar bitişik kalır, kesintisiz blok sınırı ({run} m) uygulanamaz. Geçit genişliğine 0'dan büyük değer girin": "통로 폭이 0 m이고 어레이 테이블 또는 열 사이에 간격이 없습니다: 테이블이 맞닿아 연속 블록 한계({run} m)를 적용할 수 없습니다. 0보다 큰 통로 폭을 입력하세요",
+  "Geçit genişliği 0 m: bloklar arasında geçit bırakılmadı, yalnız masa ve sıra aralığı var": "통로 폭 0 m: 블록 사이에 통로가 없고 테이블과 열 간격만 있습니다",
+  "{alan}: tam sayı olmalı (girilen \"{v}\")": "{alan}: 정수여야 합니다(입력값 \"{v}\")",
+  "Toplam ve yıllık bedel eksiktir: yalnız bedeli hesaplanabilen dönemleri kapsar.": "총액과 연간 금액이 불완전합니다: 요금을 계산할 수 있는 기간만 포함합니다.",
+  "{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)": "{line}; 적합성을 확인할 수 없습니다: 입력한 θmax = {a} °C가 선택한 절연의 한계 {b} °C보다 높습니다(제조사 문서로 확인하세요)"
+}
