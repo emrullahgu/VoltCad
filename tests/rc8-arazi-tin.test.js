@@ -1,7 +1,7 @@
 // Arazi yüzeyi (src/pv/terrain.js, docs/features/pvterrain.md): kot, kapsama, güzergâh, ufuk ve yüz kaynaklı üçgen ağı; elle hesaplanmış değerler
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLAG, buildTin, makeTin, tinToFrame, zAt, triAt, groundUnder, drape, horizonTan, tinStats, suggestMaxEdge } from '../src/pv/terrain.js';
+import { FLAG, buildTin, makeTin, tinToFrame, zAt, triAt, groundUnder, drape, horizonTan, tinStats, suggestMaxEdge, orient2d, incircle, outliers } from '../src/pv/terrain.js';
 import { arrayFrame } from '../src/pv/layout.js';
 import { tablePlane, planePoint } from '../src/pv/tableplane.js';
 
@@ -218,4 +218,230 @@ test('yüz kaynağı: karışık, boş, bozuk ve hepsi düşey kaynakta yüzey k
   red(yuz([[[0, 0, 0], [10, 0, NaN], [0, 10, 0]]]), /geçersiz/);
   red(buildTin({ pts, kind: new Uint8Array(4).fill(5), segs: bos, faces: Int32Array.from([0, 1, 9]) }), /geçersiz/);
   red(yuz([[[0, 0, 0], [10, 0, 0], [10, 0, 5]]]), /düşey/);
+});
+
+// ---------------- nokta, eğri ve kırık hattan üçgenleme ----------------
+const TUR = { point: 1, contour: 2, brk: 3, text: 4, face: 5 };
+/** P: [x, y, z, tür?]; S: nokta çiftleri */
+const nokta = (P, S = [], o = {}) => buildTin({ pts: Float64Array.from(P.flatMap((p) => p.slice(0, 3))), kind: Uint8Array.from(P, (p) => p[3] ?? TUR.point), segs: Int32Array.from(S.flat()), faces: new Int32Array(0) }, o);
+const karistir = (a, r) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const izgara = (x) => BigInt(Math.round(x * 1e4));
+const yon = (T, a, b, c) => { const [ax, ay, bx, by, cx, cy] = [a, b, c].flatMap((i) => [izgara(T.X[i]), izgara(T.Y[i])]), d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); return d > 0n ? 1 : d < 0n ? -1 : 0; };
+const cember = (T, a, b, c, d) => {
+  const [p, q, r] = [a, b, c].map((i) => { const x = izgara(T.X[i]) - izgara(T.X[d]), y = izgara(T.Y[i]) - izgara(T.Y[d]); return [x, y, x * x + y * y]; });
+  const v = p[2] * (q[0] * r[1] - r[0] * q[1]) + q[2] * (r[0] * p[1] - p[0] * r[1]) + r[2] * (p[0] * q[1] - q[0] * p[1]);
+  return v > 0n ? 1 : v < 0n ? -1 : 0;
+};
+/** Bağımsız denetim: üçgenler ters değil, alanları kabuğu tam doldurur, kısıt olmayan her kenar Delaunay koşulunu sağlar. Kenar haritasını verir */
+function denetle(T, serbest = () => true) {
+  const m = T.tri.length / 3, E = new Map();
+  let alan = 0n;
+  for (let k = 0; k < m; k++) for (let e = 0; e < 3; e++) {
+    const [a, b, c] = [0, 1, 2].map((i) => T.tri[3 * k + ((e + i) % 3)]);
+    if (!e) { assert.equal(yon(T, a, b, c), 1); alan += (izgara(T.X[b]) - izgara(T.X[a])) * (izgara(T.Y[c]) - izgara(T.Y[a])) - (izgara(T.Y[b]) - izgara(T.Y[a])) * (izgara(T.X[c]) - izgara(T.X[a])); }
+    assert.ok(!E.has(`${a},${b}`), 'bir kenarın bir yanında tek üçgen'); E.set(`${a},${b}`, c);
+  }
+  const s = [...T.X.keys()].sort((a, b) => T.X[a] - T.X[b] || T.Y[a] - T.Y[b]), yari = (l) => { const h = []; for (const p of l) { while (h.length > 1 && yon(T, h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } return h.slice(0, -1); }, H = [...yari(s), ...yari(s.reverse())];
+  let kabuk = 0n;
+  H.forEach((a, i) => { const b = H[(i + 1) % H.length]; kabuk += izgara(T.X[a]) * izgara(T.Y[b]) - izgara(T.X[b]) * izgara(T.Y[a]); });
+  assert.equal(alan, kabuk, 'üçgenlerin alanı kabuğun alanıdır');
+  for (const [k, c] of E) {
+    const [a, b] = k.split(',').map(Number), d = E.get(`${b},${a}`);
+    if (d === undefined || a > b || !serbest(a, b)) continue;
+    const q = cember(T, a, b, c, d), kucuk = [a, b, c, d].sort((i, j) => T.X[i] - T.X[j] || T.Y[i] - T.Y[j])[0];
+    assert.ok(q < 0 || (q === 0 && (kucuk === a || kucuk === b)), `Delaunay değil: ${k} ${q}`);
+  }
+  return E;
+}
+const bul = (T, x, y) => { for (let i = 0; i < T.X.length; i++) if (Math.hypot(T.X[i] + T.org[0] - x, T.Y[i] + T.org[1] - y) < 6e-5) return i; return -1; };
+/** Doğru parçası boydan boya üçgen kenarlarından mı geçiyor; kenar anahtarlarını verir */
+function boyunca(T, E, [x0, y0], [x1, y1], e = 2e-4) {
+  const L = Math.hypot(x1 - x0, y1 - y0), on = [];
+  for (let i = 0; i < T.X.length; i++) { const x = T.X[i] + T.org[0] - x0, y = T.Y[i] + T.org[1] - y0, s = (x * (x1 - x0) + y * (y1 - y0)) / L; if (Math.abs(x * (y1 - y0) - y * (x1 - x0)) / L < e && s > -e && s < L + e) on.push([s, i]); }
+  on.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (let i = 1; i < on.length; i++) { const a = on[i - 1][1], b = on[i][1]; assert.ok(E.has(`${a},${b}`) || E.has(`${b},${a}`), `kısıt kopuk: ${x0} ${y0} – ${x1} ${y1}, ${on[i][0]} m`); out.push(`${a},${b}`, `${b},${a}`); }
+  yakin(on[0][0], 0, e); yakin(on.at(-1)[0], L, e);
+  return out;
+}
+
+test('yüklemler: işaret ve kesinlik', () => {
+  assert.equal(orient2d(0, 0, 10, 0, 0, 10), 100, 'y yukarı, saat yönü tersi artı'); assert.equal(orient2d(0, 0, 0, 10, 10, 0), -100); assert.equal(orient2d(0, 0, 5, 5, 9, 9), 0);
+  const c = (x, y) => incircle(0, 0, 10, 0, 0, 10, x, y);
+  assert.deepEqual([c(9, 9), c(11, 11), c(10, 10)], [1800, -2200, 0]);
+  // büyük tamsayılarda BigInt ile aynı işaret (çember üzerinde ve bir birim yanında)
+  const r = rasgele(11), isaret = (x) => (x > 0 ? 1 : x < 0 ? -1 : 0);
+  for (const B of [1e4, 1e6, 1e8, 1e11]) for (let i = 0; i < 200; i++) {
+    const n = () => Math.floor((r() - 0.5) * B), [cx, cy, u, v] = [n(), n(), n(), n()], P = [[cx + u, cy + v], [cx - v, cy + u], [cx - u, cy - v], [cx + v + (i % 3) - 1, cy - u]], T = { X: P.map((p) => p[0] / 1e4), Y: P.map((p) => p[1] / 1e4) };
+    if (P.some((p) => p.some((q) => Math.round((q / 1e4) * 1e4) !== q))) continue;
+    assert.equal(isaret(incircle(...P[0], ...P[1], ...P[2], ...P[3])), cember(T, 0, 1, 2, 3), `${B} ${P}`);
+    const Q = [[cx, cy], [cx + u, cy + v], [cx + 3 * u, cy + 3 * v + (i % 3) - 1]]; T.X = Q.map((p) => p[0] / 1e4); T.Y = Q.map((p) => p[1] / 1e4);
+    if (Q.every((p) => p.every((q) => Math.round((q / 1e4) * 1e4) === q))) assert.equal(isaret(orient2d(...Q.flat())), yon(T, 0, 1, 2));
+  }
+});
+
+test('noktalardan yüzey: tek üçgen değerleri, Delaunay, kabuk tam dolar, sıra sonucu değiştirmez', () => {
+  const u = nokta([[0, 0, 100], [10, 0, 101], [0, 10, 102]]); assert.equal(u.ok, true); yakin(zAt(u.tin, 3, 4), 101.1, 1e-12); yakin(tinStats(u.tin).max, 22.361, 1e-3);
+  const r = rasgele(21), P = [];
+  for (let i = 0; i < 700; i++) { const x = r() * 90, y = r() * 60; P.push([482000 + x, 4420000 + y, 950 + 0.1 * x + 0.2 * y]); }
+  for (let i = 0; i < 60; i++) P.push([482000 + (i % 10) * 3, 4420000 + Math.floor(i / 10) * 3, 950 + 0.3 * (i % 10) + 0.6 * Math.floor(i / 10)]); // aynı çember ve aynı doğru üzerinde olanlar
+  const a = nokta(P); assert.equal(a.ok, true); assert.deepEqual(a.issues.conflicts, []); denetle(a.tin);
+  assert.deepEqual([...new Set(a.tin.flag)], [0]);
+  for (let i = 0; i < 200; i++) { const x = 5 + r() * 80, y = 5 + r() * 50; yakin(zAt(a.tin, 482000 + x, 4420000 + y), 950 + 0.1 * x + 0.2 * y, 5e-5); }
+  for (let k = 0; k < 3; k++) assert.deepEqual(kume(nokta(karistir(P, r)).tin), kume(a.tin));
+  // UTM kaydırması üçgenleri değiştirmez
+  const b = nokta(P.map((p) => [p[0] + 18000, p[1] - 20000, p[2] + 50])); assert.deepEqual([...b.tin.tri], [...a.tin.tri]);
+});
+
+test('noktalardan yüzey: aynı çemberdeki dörtlüde köşegen en küçük (x, y) köşesinden', () => {
+  const P = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) P.push([i * 5, j * 5, i + j]);
+  const T = nokta(P).tin; assert.equal(T.tri.length / 3, 96); denetle(T);
+  const E = new Set(); for (let i = 0; i < T.tri.length; i++) E.add(`${T.tri[i]},${T.tri[i % 3 === 2 ? i - 2 : i + 1]}`);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const a = bul(T, i * 5, j * 5), c = bul(T, i * 5 + 5, j * 5 + 5); assert.ok(E.has(`${a},${c}`) && E.has(`${c},${a}`)); }
+  // düzgün 12 köşeli tam sayılı çember
+  const c = [[5, 0], [4, 3], [3, 4], [0, 5], [-3, 4], [-4, 3], [-5, 0], [-4, -3], [-3, -4], [0, -5], [3, -4], [4, -3]].map(([x, y]) => [x + 5, y + 5, 0]), q = nokta(karistir(c, rasgele(2))).tin; denetle(q);
+  assert.equal(q.tri.length / 3, 10); for (let k = 0; k < 10; k++) assert.ok([...q.tri.subarray(3 * k, 3 * k + 3)].includes(bul(q, 0, 5)));
+});
+
+test('kırık hat: üçgen kenarı olur; köşeden geçen bölünür, üst üste çizilen bir kez alınır, kalan yüzey Delaunay kalır', () => {
+  const r = rasgele(31), P = [], S = [];
+  for (let i = 0; i < 400; i++) P.push([r() * 100, r() * 100, 5]);
+  const hat = (A, B) => { P.push([...A, 5, TUR.brk], [...B, 5, TUR.brk]); S.push([P.length - 2, P.length - 1]); };
+  hat([2, 50], [98, 52]); hat([10, 3], [12, 48]); hat([50, 60], [90, 95]); hat([50, 60], [20, 97]);
+  P.push([40, 20, 5], [50, 20, 5]); hat([30, 20], [70, 20]); hat([45, 20], [60, 20]); hat([70, 20], [30, 20]); // iki noktanın üstünden, üst üste, ters yönde
+  const a = nokta(P, S); assert.equal(a.ok, true); assert.deepEqual(a.issues.crossings, []);
+  const T = a.tin, E = denetle(T, () => false), K = new Set(S.flatMap(([i, j]) => boyunca(T, E, P[i], P[j])));
+  denetle(T, (i, j) => !K.has(`${i},${j}`));
+  assert.equal(T.X.length, P.length - 3, 'ortak uçlar dışında köşe eklenmez, atılmaz');
+  const b = nokta([...P].reverse(), S.map(([i, j]) => [P.length - 1 - j, P.length - 1 - i]).reverse()); assert.deepEqual(kume(b.tin), kume(T));
+  // sırt: kısıt yokken köşegen sırtı keser, varken kesmez
+  const C = [[0, 0, 0], [30, 0, 0], [0, 10, 0], [30, 10, 0], [0, 5, 3, 3], [30, 5, 3, 3]], z = (S1) => zAt(nokta(C, S1).tin, 15, 5);
+  yakin(z([[4, 5]]), 3, 1e-9);
+});
+
+test('kesişen kırık hatlar: kesişme noktası eklenir; kotlar uyuşmuyorsa bildirilir', () => {
+  const X = (dz) => nokta([[0, 0, 10, 3], [20, 20, 12, 3], [0, 20, 10 + dz, 3], [20, 0, 12 + dz, 3]], [[0, 1], [2, 3]]);
+  const a = X(0); assert.deepEqual(a.issues.crossings, []); assert.equal(a.tin.X.length, 5); assert.equal(a.tin.tri.length / 3, 4); yakin(zAt(a.tin, 10, 10), 11, 1e-9);
+  assert.deepEqual(X(0.009).issues.crossings, []);
+  const b = X(1); assert.equal(b.ok, true); assert.equal(b.issues.crossings.length, 1); const c = b.issues.crossings[0];
+  yakin(c.x, 10, 1e-4); yakin(c.y, 10, 1e-4); assert.deepEqual([c.z1, c.z2].map((z) => +z.toFixed(6)).sort(), [11, 12]);
+  // başka kottaki noktanın tam üstünden geçen hat da aynı yerde iki kottur
+  const d = nokta([[0, 0, 10, 3], [20, 0, 10, 3], [10, 0, 14], [10, 9, 10], [10, -9, 10]], [[0, 1]]); assert.equal(d.issues.crossings.length, 1); assert.deepEqual([d.issues.crossings[0].z1, d.issues.crossings[0].z2].sort(), [10, 14]);
+  // ızgara biçiminde 30 × 30 hat, düzlem üzerinde: 900 kesişme, hepsi uyumlu
+  const f = (x, y) => 100 + 0.05 * x - 0.03 * y, P = [], S = [], put = (x, y) => P.push([x, y, f(x, y), 3]) - 1;
+  for (let i = 0; i < 30; i++) { S.push([put(3 * i + 1.37, 0), put(3 * i + 2.911, 100)], [put(0, 3 * i + 1.1), put(100, 3 * i + 2.73)]); }
+  const g = nokta(P, S); assert.equal(g.ok, true); assert.deepEqual(g.issues.crossings, []); assert.equal(g.tin.X.length, 120 + 900);
+  const E = denetle(g.tin, () => false); for (const [i, j] of S) boyunca(g.tin, E, P[i], P[j]);
+  for (let i = 0; i < g.tin.X.length; i++) yakin(g.tin.Z[i], f(g.tin.X[i] + g.tin.org[0], g.tin.Y[i] + g.tin.org[1]), 1e-4);
+});
+
+test('eğri kaynağı: düz üçgen işaretlenir; uzun kenarda kısıt sayılmaz', () => {
+  // y = 0, 10, 20 eğrileri: 950, 951, 952; üstteki eğri kendi içinde kıvrılır (üç köşesi aynı eğriden)
+  const P = [], S = [], egri = (L, z) => { L.forEach(([x, y], i) => { P.push([x, y, z, TUR.contour]); if (i) S.push([P.length - 2, P.length - 1]); }); };
+  egri([[0, 0], [15, 0], [30, 0], [45, 0]], 950); egri([[0, 10], [15, 10], [30, 10], [45, 10]], 951); egri([[0, 20], [20, 20], [20, 34], [25, 34], [25, 20], [45, 20]], 952);
+  const a = nokta(P, S), T = a.tin; assert.equal(a.ok, true);
+  assert.ok(T.flag[triAt(T, 22.5, 30)] & FLAG.flat, 'kıvrımın içi düz'); assert.equal(T.flag[triAt(T, 22, 5)], 0); assert.ok(tinStats(T).flatPct > 0);
+  yakin(zAt(T, 22, 5), 950.5, 1e-9);
+  // eğri üstüne düşen aynı kotlu nokta düz üçgeni gizlemez; kotu farklı nokta gizler
+  const F = (z, x = 22.5) => { const q = nokta([...P, [x, 34, z]], S).tin; return q.flag[triAt(q, 22.4, 33.9)] & FLAG.flat; };
+  assert.equal(F(952), FLAG.flat); assert.equal(F(952.004), FLAG.flat, 'tol içindeki fark eğim ölçümü değildir');
+  assert.equal(nokta([[0, 0, 5], [10, 0, 5], [0, 10, 5]]).tin.flag[0], 0, 'ölçülmüş düzlük düz üçgen sayılmaz');
+  // en uzun kenar: kısıt kenarı 40 m, sınır 15 m
+  const K = [[0, 0, 0, 3], [40, 0, 0, 3], [20, 10, 0]]; assert.equal(nokta(K, [[0, 1]], { maxEdge: 23 }).tin.flag[0], 0); assert.equal(nokta(K, [], { maxEdge: 23 }).tin.flag[0], FLAG.long); assert.equal(nokta(K, [[0, 1]], { maxEdge: 22 }).tin.flag[0], FLAG.long); assert.equal(nokta(K).tin.flag[0], 0);
+  // iki ayrı ölçüm bölgesi: arası veri değildir
+  const B = []; for (const x of [0, 200]) for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) B.push([x + 5 * i, 5 * j, 3]);
+  const n = nokta(B, [], { maxEdge: 25 }).tin; assert.ok(Number.isNaN(zAt(n, 110, 12))); yakin(zAt(n, 12, 12), 3, 1e-12); assert.equal(suggestMaxEdge(nokta(B).tin), 25);
+});
+
+test('yinelenen nokta: tol içinde birleşir ve sayılır; farklı kot bildirilir, kural uygulanır', () => {
+  const P = [[0, 0, 1], [10, 0, 1], [0, 10, 1], [10, 10, 1], [10.004, 10.003, 1.002]], a = nokta(P); assert.equal(a.tin.X.length, 4); assert.equal(a.issues.dup, 1); assert.deepEqual(a.issues.conflicts, []);
+  assert.equal(nokta([...P.slice(0, 4), P[0]]).tin.X.length, 4);
+  const Q = [...P.slice(0, 4), [5, 5, 2], [5, 5, 4]], b = nokta(Q); assert.equal(b.ok, true); assert.deepEqual(b.issues.conflicts, [{ x: 5, y: 5, z: [2, 4], i: [4, 5] }]);
+  for (const [dupRule, z] of [['mean', 3], ['max', 4], ['min', 2]]) { const c = nokta(Q, [], { dupRule }); yakin(zAt(c.tin, 5, 5), z, 1e-12, dupRule); assert.equal(c.issues.conflicts.length, 1); assert.equal(c.tin.X.length, 5); }
+  assert.equal(nokta(P, [], { tol: NaN }).ok, true);
+});
+
+test('yüzey kurulamayan nokta kaynağı: neden yazılır, sayı uydurulmaz', () => {
+  const red = (r, re) => { assert.equal(r.ok, false); assert.equal(r.tin, null); assert.equal(r.errors.length, 1); assert.match(r.errors[0], re); assert.ok(r.issues); };
+  red(nokta([[0, 0, 1], [5, 5, 1]]), /doğru üzerinde/); red(nokta([[0, 0, 1], [5, 5, 1], [7, 7, 3], [482000, 482000, 2]]), /doğru üzerinde/); red(nokta([[0, 0, 1], [0, 0, 1], [0, 0.001, 1]]), /doğru üzerinde/);
+  red(nokta([[0, 0, 1], [5, NaN, 1], [7, 0, 3], [8, 8, 8]]), /geçersiz.*1|1.*geçersiz/); red(nokta([[0, 0, Infinity], [5, 0, 1], [7, 9, 3]]), /geçersiz/); red(nokta([[0, 0, 0], [1e300, 0, 1], [7, 9, 3]]), /geçersiz/);
+  red(nokta([[0, 0, 1], [5, 0, 1], [7, 9, 3]], [[0, 7]]), /geçersiz/); red(nokta([[0, 0, 1], [5, 0, 1], [7, 9, 3]], [[0]]), /geçersiz/);
+});
+
+test('güç girdiler: yıldız, karşılıklı dişli dizi, uzaktaki tek nokta, çok yakın kesişmeler; biter ve ya doğru yüzey ya açık hata verir', () => {
+  const r = rasgele(41), sina = (P, S, ad) => { const t0 = performance.now(), a = nokta(P, S); assert.ok(performance.now() - t0 < 20000, ad); if (a.ok) { const E = denetle(a.tin, () => false); assert.ok(E.size); } else { assert.equal(a.tin, null); assert.match(a.errors[0], /Kırık hatlar üçgenlenemedi: .+; .+ çevresini düzeltin/, ad); } return a; };
+  const yildiz = [[0, 0, 0, 3]], ys = []; for (let i = 0; i < 4000; i++) { const a = r() * 7, l = 10 + r() * 90; yildiz.push([l * Math.cos(a), l * Math.sin(a), 0, 3]); ys.push([0, i + 1]); }
+  assert.equal(sina(yildiz, ys, 'yıldız').ok, true);
+  const dis = [[-1, 0, 0, 3], [2001, 0, 0, 3]]; for (let i = 0; i < 4000; i++) dis.push([r() * 2000, (i % 2 ? 1 : -1) * (0.01 + r() * r() * 3), 0]);
+  const d = sina(dis, [[0, 1]], 'dişli'); assert.equal(d.ok, true); boyunca(d.tin, denetle(d.tin, () => false), dis[0], dis[1]);
+  // tek hat, iki yayın arasından bütün köşegenleri keser: çevirme işi köşegen sayısının karesiyle büyümez
+  const yay = [[-1, 0, 0, 3], [801, 0, 0, 3]]; for (let i = 0; i < 12000; i++) yay.push([i / 15, (i % 2 ? 1 : -1) * (1e-3 + ((i / 15 - 400) / 400) ** 2 * 50), 0]); assert.equal(sina(yay, [[0, 1]], 'yay').ok, true);
+  const uzak = []; for (let i = 0; i < 2000; i++) uzak.push([482000 + r() * 50, 4420000 + r() * 50, 1]); uzak.push([0, 0, 0]); const u = sina(uzak, [], 'uzak'); assert.equal(u.ok, true); assert.equal(u.tin.X.length, 2001);
+  // 0,1 mm ızgarada neredeyse aynı doğrular
+  const P = [], S = []; for (let i = 0; i < 60; i++) { P.push([r() * 0.003, r() * 0.5 + 0.02 * i, 0, 3], [10 + r() * 0.003, r() * 0.5 + 0.02 * i, 0, 3]); S.push([2 * i, 2 * i + 1]); } sina(P, S, 'yakın');
+  const K = [], KS = []; for (let i = 0; i < 40; i++) { K.push([r() * 0.03, r() * 0.03, 0, 3], [r() * 0.03, r() * 0.03, 0, 3]); KS.push([2 * i, 2 * i + 1]); } sina(K, KS, 'üç santimetrelik yumak');
+  // santimetrelik yumak: 300 hat, kesişmeler 0,1 mm ızgarada üst üste biner; yüzey yine kurulur
+  const C = [], CS = []; for (let i = 0; i < 300; i++) { C.push([482000 + r() * 0.03, 4420000 + r() * 0.03, 0, 3], [482000 + r() * 0.03, 4420000 + r() * 0.03, 0, 3]); CS.push([2 * i, 2 * i + 1]); }
+  const c = nokta(C, CS, { tol: 0 }); assert.equal(c.ok, true); denetle(c.tin, () => false);
+  // sınırı (300.000 kesişme) aşan yumak: yüzey yerine, yeri okunur yazılmış hata
+  const D = [], DS = []; for (let i = 0; i < 2500; i++) { D.push([482000 + r() * 0.9, 4420000 + r() * 0.9, 0, 3], [482000 + r() * 0.9, 4420000 + r() * 0.9, 0, 3]); DS.push([2 * i, 2 * i + 1]); }
+  const e = nokta(D, DS, { tol: 0 }); assert.equal(e.ok, false); assert.equal(e.tin, null); assert.match(e.errors[0], /^Kırık hatlar üçgenlenemedi: 48200[01](,\d+)?; 442000[01](,\d+)? çevresini düzeltin$/);
+  // 1.500 rastgele uzun hat: yaklaşık 260 bin kesişme
+  const H = [], HS = []; for (let i = 0; i < 1500; i++) { H.push([r() * 1000, r() * 1000, 0, 3], [r() * 1000, r() * 1000, 0, 3]); HS.push([2 * i, 2 * i + 1]); } sina(H, HS, 'yumak');
+});
+
+test('aykırı nokta: üçgen komşularının düzleminden fark; eğri ve kırık hat noktasına uygulanmaz', () => {
+  const S = [[-10, 0, 100], [10, 0, 101], [0, -10, 99.8], [0, 10, 101.2]], a = outliers(nokta([...S, [0, 0, 110.5]]).tin, 8);
+  assert.equal(a.length, 1); assert.equal(a[0].i, 4, 'kaynaktaki nokta numarası'); yakin(a[0].r, 10, 1e-9);
+  assert.deepEqual(outliers(nokta([...S, [0, 0, 100.9]]).tin, 8), [], '0,5 m altı bildirilmez');
+  const r = rasgele(51), P = []; for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) P.push([482000 + i * 10 + r(), 4420000 + j * 10 + r(), 900 + i - 0.5 * j + r() * 0.1]);
+  assert.deepEqual(outliers(nokta(P).tin, 8), []);
+  const B = P.map((p) => [...p]); B[112][2] += 12; B[37][2] -= 9;
+  const o = outliers(nokta(B).tin, 8); assert.deepEqual(o.slice(0, 2).map((q) => q.i), [112, 37], 'büyükten küçüğe'); yakin(o[0].r, 12, 0.2); yakin(o[1].r, -9, 0.2);
+  assert.ok(o.length < 16, 'yalnız hatalı noktalar ve komşuları');
+  for (const k of [TUR.contour, TUR.brk]) { const C = B.map((p) => [...p]); C[112][3] = k; assert.ok(outliers(nokta(C).tin, 8).every((q) => q.i !== 112)); }
+  const F = arrayFrame(165, 0); assert.deepEqual(outliers(tinToFrame(nokta(B).tin, F), 8).slice(0, 2).map((q) => q.i), [112, 37], 'dizi çerçevesinde de kaynak numarası');
+  // birleşen iki nesnenin ikisi de bildirilir
+  assert.deepEqual(outliers(nokta([...B, B[112]]).tin, 8).slice(0, 2).map((q) => q.i).sort((x, y) => x - y), [112, 225]);
+});
+
+test('aynı noktadan geçen kırık hatlar: yuvarlanan kesişmeler yeni kesişme doğurmaz, yüzey her ölçekte kurulur', () => {
+  const r = rasgele(61);
+  for (const L of [0.2, 5, 100, 1000]) for (const k of [3, 4, 6, 12]) for (let i = 0; i < 12; i++) {
+    const cx = 482000 + r() * L, cy = 4420000 + r() * L, P = [], S = [];
+    for (let j = 0; j < k; j++) { const a = r() * Math.PI, u = L * (0.2 + r()), w = L * (0.2 + r()); P.push([cx + u * Math.cos(a), cy + u * Math.sin(a), 5, 3], [cx - w * Math.cos(a), cy - w * Math.sin(a), 5, 3]); S.push([2 * j, 2 * j + 1]); }
+    const q = nokta(P, S, { tol: 0 }); assert.equal(q.ok, true, `${L} m, ${k} hat: ${q.errors[0]}`); assert.deepEqual(q.issues.crossings, []);
+    const T = q.tin, nb = T.X.reduce((m) => (m.push([]), m), []); for (const e of denetle(T, () => false).keys()) { const [a, b] = e.split(',').map(Number); nb[a].push(b); nb[b].push(a); }
+    // uçtan uca, hattan 0,15 mm'den çok ayrılmayan üçgen kenarlarıyla gidilebilir
+    for (const [a, b] of S) {
+      const A = T.map[a], B = T.map[b], dx = T.X[B] - T.X[A], dy = T.Y[B] - T.Y[A], l = Math.hypot(dx, dy), seen = new Set([A]), ara = [A];
+      while (ara.length) for (const w of nb[ara.pop()]) if (!seen.has(w) && Math.abs((T.X[w] - T.X[A]) * dy - (T.Y[w] - T.Y[A]) * dx) / l < 1.5e-4) { seen.add(w); ara.push(w); }
+      assert.ok(seen.has(B), `kopuk hat: ${L} m, ${k} hat`);
+    }
+  }
+  // sık ızgarada rastgele hatlar: Delaunay koşulu kısıt dışındaki kenarlarda da sürer
+  for (let i = 0; i < 400; i++) {
+    const G = [8, 20, 60, 300][i % 4], n = 8 + Math.floor(r() * 40), g = () => Math.floor(r() * (G + 1)) / 1e4, P = Array.from({ length: n }, () => [g(), g(), 5]), S = Array.from({ length: 12 }, () => [Math.floor(r() * n), Math.floor(r() * n)]), q = nokta(P, S, { tol: 0 });
+    if (!q.ok) { assert.match(q.errors[0], /doğru üzerinde/); continue; }
+    // kısıtlar hattan en çok 0,15 mm ayrılır: ondan uzak bütün kenarlar serbesttir
+    const T = q.tin, uz = (v, [a, b]) => { const A = P[a], B = P[b], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, x = T.X[v] - A[0], y = T.Y[v] - A[1]; return Math.abs(x * dy - y * dx) / l; };
+    denetle(T, (a, b) => !S.some((s) => uz(a, s) < 1.5e-4 && uz(b, s) < 1.5e-4));
+  }
+});
+
+test('hat başka kottaki köşenin yanından geçiyor: kesişmede bölünüp 0,1 mm kaysa da, çizimde birkaç mm uzak olsa da bildirilir', () => {
+  // üçüncü hat (3, 2) noktasında, 5 m kotunda biter; birinci hat aynı noktadan 5,5 m kotunda geçer ama önce ikinciyle kesişip bölünür
+  const q = nokta([[2, 4, 4, 3], [4, 0, 7, 3], [2, 2, 5, 3], [5, 3, 6, 3], [5, 0, 5, 3], [3, 2, 5, 3]], [[0, 1], [2, 3], [4, 5]]);
+  assert.ok(q.issues.crossings.some((c) => Math.hypot(c.x - 3, c.y - 2) < 1e-3 && Math.abs(Math.abs(c.z1 - c.z2) - 0.5) < 1e-3), JSON.stringify(q.issues.crossings));
+  const y = (d, z) => nokta([[0, 0, 10, 3], [20, 0, 10, 3], [10, d, z], [10, 9, 10], [10, -9, 10]], [[0, 1]]).issues.crossings.length;
+  assert.equal(y(0.004, 14), 1); assert.equal(y(-0.004, 14), 1); assert.equal(y(0.004, 10.005), 0); assert.equal(y(0.05, 14), 0, 'tol dışında ayrı yerdir');
+});
+
+test('yüz kaynağı: sık ve seyrek bölgesi olan ağda örtüşme sayımı donmaz; yüzü kalmamış köşeler nokta sayılmaz', () => {
+  const P = [], F = [], ag2 = (x0, L, n) => { const b = P.length / 3; for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) P.push(x0 + (L * i) / n, (L * j) / n, 1); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = b + i * (n + 1) + j; F.push(a, a + n + 1, a + n + 2, a, a + n + 2, a + 1); } };
+  ag2(0, 1000, 100); ag2(2000, 10, 210);
+  const t0 = performance.now(), q = buildTin({ pts: Float64Array.from(P), faces: Int32Array.from(F) }); assert.equal(q.issues.overlap, 0); assert.ok(performance.now() - t0 < 15000, 'eski yöntemde yaklaşık 40 s');
+  ag2(2003, 1, 1); assert.equal(buildTin({ pts: Float64Array.from(P), faces: Int32Array.from(F) }).issues.overlap, 2);
+  const D = Float64Array.from([0, 0, 0, 10, 0, 0, 10, 0, 5, 3, 8, 1]);
+  for (const [k, re] of [[[5, 5, 5, 5], /düşey/], [[5, 5, 5, 1], /hem yüzey hem nokta/]]) { const b = buildTin({ pts: D, kind: Uint8Array.from(k), faces: new Int32Array(0) }); assert.equal(b.ok, false); assert.equal(b.tin, null); assert.match(b.errors[0], re); }
 });
