@@ -19,6 +19,7 @@
 Masaüstünde liste yalnız dosya yolunu tutar ve şablon her seferinde yolundan okunur; ağdaki ortak şablon güncel kalır. Tarayıcıda şablonun bir kopyası o tarayıcıda saklanır. Hiçbir şablon dışarı gönderilmez.
 
 ## Sınırlar
+- Projede fiyat listesi, keşif ya da hak ediş verisi varsa `.vcad` şablona yazılmaz; pencere söyler, istenirse bırakılır (bkz. [PROJEPAKET](projpack.md)).
 - `.dwt` yazılmaz; şablon DXF ya da .vcad olarak kaydedilir. `.dwt` okumanın kapsamı DWG okuma ile aynıdır.
 - Uygulamayla hazır antetli şablon gelmez.
 - Komut satırında yazılan yol masaüstünde yalnız daha önce seçilmiş bir dosyaysa okunur.

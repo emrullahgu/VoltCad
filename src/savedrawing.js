@@ -349,19 +349,20 @@ export function createSaver(d) {
     [[null, t('Vazgeç')], ['go', t('{fmt} olarak kaydet', { fmt: m.label })], ...(vcad ? [['vcad', t('{fmt} olarak kaydet', { fmt: '.vcad' }), true]] : [])]);
 
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
-  function exportCopy(id, { name = nameFor(id), empty = false, done = null } = {}) { // name / empty / done(yazılan, içerik): şablon kaydı (src/ext/templates.js)
+  function exportCopy(id, { name = nameFor(id), empty = false, done = null, vcad = null } = {}) { // name / empty / done(yazılan, içerik) / vcad() → .vcad verisi: şablon kaydı (src/ext/templates.js)
     if (EXT.saveBlocked?.()) return Promise.resolve(false);
     return once(async () => {
       if (!empty && allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }
-      let m = build(id);
+      const made = (x) => (x === 'vcad' && vcad ? { ...build(x), data: vcad() } : build(x));
+      let m = made(id);
       if (done && m.lost.length) { // şablon: kayıp, dosya yazılmadan ve varsayılan yapılmadan önce onaylanır (sonuç iletisi onu örterdi)
         const k = await askLoss(m);
         if (!k) return false;
-        if (k === 'vcad') { m = build('vcad'); name = stemOf(name, ['dxf']) + '.vcad'; }
+        if (k === 'vcad') { m = made('vcad'); name = stemOf(name, ['dxf']) + '.vcad'; }
       }
       let r = await put(m, { key: null, name }); // key yok: Kaydet'in tutamağı değişmez
-      if (r?.retype) { m = build(r.retype); if (done && m.lost.length && (await askLoss(m, false)) !== 'go') return false; r = await put(m, { key: null, name: r.name, path: r.path, into: r.into, force: true }); }
+      if (r?.retype) { m = made(r.retype); if (done && m.lost.length && (await askLoss(m, false)) !== 'go') return false; r = await put(m, { key: null, name: r.name, path: r.path, into: r.into, force: true }); }
       if (!r) return false;
       if (desktop && r.path && dxfVerOf(m.id)) { // kopya başka klasörde: göreli referans yolları oraya göre (açık çizimin yolları değişmez)
         const { copyPaths, rewriteDxfPaths } = await import('./copypaths.js'), maps = copyPaths(D(), r.path, currentPath(app));

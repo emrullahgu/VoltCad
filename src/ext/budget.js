@@ -26,6 +26,7 @@ import { t, tOut } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { itemOut, todayIso } from '../i18nout.js';
 import { DocxDoc, DOCX_MIME } from '../docx.js';
+import { effectiveBlockName } from '../dxf/effname.js';
 
 const KEY = 'budget';
 
@@ -76,7 +77,7 @@ function modelInserts() {
   const d = getHost()?.modelDoc;
   if (!d?.order) return [];
   const out = [];
-  for (const id of d.order) { const e = d.items.get(id)?.e; if (e?.type === 'INSERT' && e.catalogId) out.push(e); }
+  for (const id of d.order) { const e = d.items.get(id)?.e; if (e?.type === 'INSERT' && e.catalogId) { const name = effectiveBlockName(d, e.name); out.push(name === e.name ? e : { ...e, name }); } } // dinamik blok örneği (*U12) keşifte kaynak bloğunun adıyla sayılır
   return out;
 }
 const baseName = (H) => String(H?.app?.fileName || 'proje').replace(/\.[^.]+$/, '');

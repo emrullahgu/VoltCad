@@ -15,6 +15,7 @@ import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { sectionFailed } from '../rules/calcfind.js';
+import { withoutPrices } from '../commercial.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -392,8 +393,10 @@ registerMenuItem({ label: t('Kayıp raporu, trafo/jeneratör seçimi, TOC…'), 
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 /** Rapor bölümü (test edilebilir: ctx.list / ctx.res / ctx.src verilir) */
 export function reportSection(D, ctx = {}) {
-  const raw = getHost()?.project?.()?.ext?.[KEY];
+  let raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw?.report) return;
+  const bare = !!ctx.meta?.noPrices; // PROJEPAKET, keşif bölümü seçilmedi: fiyat ve teklif karşılaştırması yazılmaz
+  if (bare) raw = { ...withoutPrices(raw), alternatives: [] };
   const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const A = computeAll({ list: ctx.list, res: ctx.res, source: ctx.src !== undefined ? ctx.src : undefined, st: raw });
   const { net, st } = A;
@@ -401,7 +404,7 @@ export function reportSection(D, ctx = {}) {
   D.heading(tOut('Kayıplar ve enerji verimliliği'), 2);
   D.kv([
     [tOut('Toplam kayıp (tepe)'), `${f(net.totalW / 1000, 3)} kW${net.pct != null ? tOut(' — talep gücünün %{pct}\'i', { pct: f(net.pct, 2) }) : ''}`],
-    [tOut('Yıllık enerji kaybı'), `${f(net.E, 0)} kWh${net.cost != null ? tOut(' — {cost} {cur}/yıl ({price} {cur}/kWh)', { cost: f(net.cost, 0), cur, price: f(net.price, 4) }) : tOut(' (enerji fiyatı girilmedi)')}`],
+    [tOut('Yıllık enerji kaybı'), `${f(net.E, 0)} kWh${net.cost != null ? tOut(' — {cost} {cur}/yıl ({price} {cur}/kWh)', { cost: f(net.cost, 0), cur, price: f(net.price, 4) }) : bare ? '' : tOut(' (enerji fiyatı girilmedi)')}`],
     [tOut('Yük faktörleri'), `LF = ${f(net.lf.LF, 3)}, LLF = ${f(net.lf.LLF, 3)}${net.lf.k != null ? ` (LLF = k·LF + (1−k)·LF², k = ${f(net.lf.k, 2)})` : tOut(' (yük profilinden)')}, T = ${f(net.lf.T, 0)} h`],
     [tOut('Akım kaynağı'), net.currentSrc === 'loadflow' ? (net.currentLabel || tOut('yük akışı')) : tOut('devre Ib, RDF = {rdf}', { rdf: f(net.rdf, 2) })],
     [tOut('İletken sıcaklığı'), net.thetaMode === 'auto' ? 'θ = θa + (θmax − θa)(I/Iz′)²' : tOut('sabit {theta} °C', { theta: f(st.theta, 0) })],

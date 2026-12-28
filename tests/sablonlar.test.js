@@ -6,9 +6,9 @@ import { fixtureDoc } from './dwgwrite-fixture.js';
 import { parse as parseCad } from './raster-fixture.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { encodeVcad } from '../src/vcadfile.js';
+import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
 import { templateKind, readTemplate, parseList, addTemplate, removeTemplate, blankTemplate } from '../src/templates.js';
-import { registry, setHost, getSysvar, setSysvar } from '../src/ext-api.js';
+import { registry, setHost, getHost, getSysvar, setSysvar } from '../src/ext-api.js';
 import { Editor } from '../src/editor.js';
 import '../src/ext/cmdwrap.js';
 import '../src/ext/filecmds.js';
@@ -106,4 +106,16 @@ test('FILEDIA = 0: aynı adlı iki şablonda biri sessizce seçilmez; tam yollar
   await A.run('NEW'); A.ed.input('Ofis'); await wait();
   assert.equal(A.made.length, 0); assert.match(A.said.at(-1)[0], /C:\/dogu\/Ofis\.dxf · C:\/bati\/Ofis\.dxf/);
   await A.run('NEW'); A.ed.input('C:/bati/Ofis.dxf'); await wait(); await wait(); assert.equal(A.made.length, 1);
+});
+
+test('SAVETEMPLATE: VCAD şablon fiyat listesi ve hak edişi taşımaz; pencere söyler, istenirse bırakılır', async () => {
+  for (const keep of [false, true]) {
+    const A = world(), out = [], proj = { list: [{ name: 'TP-1', circuits: [] }], cur: 0, ext: { boqcost: { lists: [{ id: 'L', name: 'Tedarikçi', items: [{ poz: 'W', price: 987.65 }] }] } } };
+    Object.assign(getHost(), { project: () => proj, vcadData: () => A.doc.toNative({ panels: proj }) });
+    A.app.fileOps.saver = { exportCopy: async (id, o) => { out.push([id, o.vcad?.()]); o.done({ name: o.name }, { data: VCAD }); return true; } };
+    A.act.push((f) => { walk(f).filter((x) => x.tag === 'select')[0].value = 'vcad'; const box = walk(f).find((x) => x.tag === 'label' && /Ticari verileri/.test(textOf(x))).kids.find((x) => x.tag === 'input'); box.checked = keep; btn(f, 'Kaydet').onclick(); });
+    await A.run('SAVETEMPLATE');
+    assert.match(A.dialogs[0], /fiyat listeleri/);
+    if (keep) assert.equal(out[0][1], undefined); else { const n = decodeVcad(out[0][1]).obj; assert.equal(n.panels.list[0].name, 'TP-1'); assert.ok(!JSON.stringify(n).includes('987.65')); }
+  }
 });

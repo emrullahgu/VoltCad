@@ -619,10 +619,10 @@ async function loadTemplateFile() {
 }
 
 // ---------------- elektrik raporu bölümü ----------------
-registerReportSection((D) => {
+registerReportSection((D, ctx = {}) => {
   const H = getHost();
   const raw = H?.project?.()?.ext?.[PROGRESS_KEY];
-  if (!raw?.report) return;
+  if (!raw?.report || ctx.meta?.noPayments) return; // noPayments: PROJEPAKET
   const st = normalizeProgress(raw);
   if (!st.contract.items.length) return;
   const res = computeAll(st);
