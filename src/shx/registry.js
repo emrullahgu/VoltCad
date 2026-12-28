@@ -164,7 +164,7 @@ const LAYOUT_MAX = 6000;
  * opts: {codepage, vertical}
  */
 export function layoutShx(sx, bx, str, opts = {}) {
-  const key = `${sx || ''}|${bx || ''}|${opts.codepage || ''}|${str}`;
+  const key = `${sx || ''}|${bx || ''}|${opts.codepage || ''}|${opts.vertical ? 1 : 0}|${str}`;
   const hit = layoutCache.get(key);
   if (hit) return hit;
   const { main, big } = fontSetFor(sx, bx);

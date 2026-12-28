@@ -6,12 +6,13 @@
 const num = (s) => parseFloat(String(s).replace(',', '.'));
 const nstr = (v) => String(+v).replace('.', ',');
 const N = '\\d+(?:[.,]\\d+)?(?!\\d|[.,]\\d)';
-const TAIL = `((?:\\s*[+/]\\s*(?:\\d+\\s*[xXgG×*]\\s*)?${N})*)(?![\\d.,]*\\s*[kK]?[vV]\\b)`; // ek damarlar; "0,6/1 kV" değil
+const TAIL = `((?:\\s*(?:\\+|/(?!\\s*[\\d.,]+\\s*m(?!m)))\\s*(?:\\d+\\s*[xXgG×*]\\s*)?${N})*)(?![\\d.,]*\\s*[kK]?[vV]\\b)`; // ek damarlar; "0,6/1 kV" ve "/25m" (uzunluk) değil
+// "2XY", "2XSY", "2XS(F)2Y" tip kodudur; "NFA2X" gibi kodun sonundaki 2X de paralel çarpanı değildir
 // damar grubu: tip kodundaki "N2X2Y" gibi parçalar atlanır (önünde boşluk / parantez / satır başı aranır; parantezsiz
 // "4x1x240", "2x5x120" yazımında öndeki sayı takım / paralel çarpanıdır)
-const GROUP = new RegExp(`(^|[\\s(]|(?<=(?:^|[\\s(xX×*])\\d+\\s?[xX×*]\\s?)(?=[1345]\\s*[xX×*]))(\\d+)\\s*([xXgG×*])\\s*(${N})(?!\\s*[xX×*]\\s*\\d)${TAIL}`);
-// bitişik yazılmış ad: "NYY4x16", "N2XH5G16"; "N2X2Y" gibi tip kodu parçaları (arkasında harf) eşleşmez
-const GLUED = new RegExp(`(?<=\\p{L})(?<!\\d\\s*[xX])()(\\d+)([xXgG×*])(${N})(?!\\s*[xX×*]\\s*\\d|(?!mm)\\p{L})${TAIL}`, 'u');
+const GROUP = new RegExp(`(^|[\\s(]|(?<=(?:^|[\\s(xX×*])\\d+\\s?[xX×*]\\s?)(?=[1345]\\s*[xX×*]))(\\d+)\\s*([xXgG×*])\\s*(${N})(?!\\s*[xX×*]\\s*(?:\\d|\\(\\s*\\d))${TAIL}`);
+// bitişik ya da çizgiyle yazılmış ad: "NYY4x16", "N2XH5G16", "NYY-4x16"; "N2X2Y" gibi tip kodu parçaları (arkasında harf) eşleşmez
+const GLUED = new RegExp(`(?<=\\p{L}|[\\p{L}\\d][-_:/])(?<!\\d\\s*[xX])()(\\d+)([xXgG×*])(${N})(?!\\s*[xX×*]\\s*\\d|(?!mm)\\p{L})${TAIL}`, 'u');
 const PAIR = new RegExp(`(?:^|[\\s(])((\\d+)\\s*[xX×*]\\s*2\\s*[xX×*]\\s*(${N}))`);
 // " ({n} paralel)" ekinin arayüz dillerindeki karşılıkları; "(2 damar)" gibi başka parantezler paralel sayısı değildir
 const PARALLEL = /[(（]\s*(\d+)\s*[^\d()（）]*(?:paral|równole|паралл|並列|并联|並聯|병렬|التوازي)[^()（）]*[)）]\s*$/iu;
@@ -49,8 +50,9 @@ export function parseCableText(cable) {
   const parts = [{ n: cores, S }, ...[...(m[5] || '').matchAll(new RegExp(`([+/])\\s*(?:(\\d+)\\s*[xXgG×*]\\s*)?(${N})`, 'g'))].map((x) => ({ n: +(x[2] || 1), S: num(x[3]), ...(x[1] === '/' ? { conc: true } : {}) }))];
   const extras = parts.slice(1).map((x) => x.S);
   const i0 = m.index + m[1].length, i1 = m.index + m[0].length;
-  const outer = /(\d+)\s*[xX×*]\s*\(?\s*$/.exec(s.slice(0, i0));
-  const par = PARALLEL.exec(s.slice(i1)), lead = /^\s*(\d+)\s*[xX×*]\s*\(?\s*(?=\p{L})/u.exec(s.slice(0, i0));
+  const outer = /(?:(?:(?<![\p{L}\d])|(?<=\d\s*[xX×*]))(\d+)\s*[xX×*]\s*\(?|(?<=\p{L})(\d+)[xX×*]\()\s*$/u.exec(s.slice(0, i0));
+  if (outer) outer[1] ??= outer[2];
+  const par = PARALLEL.exec(s.slice(i1)), lead = /^\s*(?!2X[SFRBC()]*2?Y(?!\p{L}))(\d+)\s*[xX×*]\s*\(?\s*(?=\p{L})/u.exec(s.slice(0, i0));
   const single = cores === 1; // tek damarlı takım: "4x(1x240)", "NYAF 1x240"
   const outer2 = single && outer ? /(\d+)\s*[xX×*]\s*\(?\s*$/.exec(s.slice(0, i0 - outer[0].length)) : null;
   const set = single && !outer && lead; // "3xNYA 1x240": üç tek damar bir takımdır, paralel değil
@@ -71,7 +73,7 @@ export function coreCount(cable) {
 /** Addan paralel sayısını atar: "2x(5x120)", "2x NYY 5x120", "NYY 2x5x120", "NYY 5x120 (2 paralel)" → tek kablo; tek damar takımı ("4x(1x240)", "3x NYA 1x240") kalır */
 export function stripParallel(cable) {
   let s = String(cable ?? '').replace(PARALLEL, '').trimEnd();
-  if (!(parseCableText(s)?.single && !/\d\s*[xX×*]\s*\(?\s*1\s*[xX×*]/.test(s))) s = s.replace(/^\s*\d+\s*[xX×*]\s*(?=\p{L})/u, '');
+  if (!(parseCableText(s)?.single && !/\d\s*[xX×*]\s*\(?\s*1\s*[xX×*]/.test(s))) s = s.replace(/^\s*(?!2X[SFRBC()]*2?Y(?!\p{L}))\d+\s*[xX×*]\s*(?=\p{L})/u, '');
   return s.replace(/(^|\s)\d+\s*[xX×*]\s*(?=(?:[345]|\d+\s*[xX×*]\s*1)\s*[xX×*]\s*\d)/, '$1')
     .replace(/\d+\s*[xX×*]\s*\((?!\s*1\s*[xX×*])((?:[^()]|\([^()]*\))*)\)/, '$1');
 }

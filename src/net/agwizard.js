@@ -300,7 +300,7 @@ export function wizardReport(B, { dim = null, catalog = null, lfSettings = null 
     const U = runUnbalanced({ M, lfSettings: lfSettings || { vdRef: B.lf?.vdRef } });
     let vuf = null, at = null;
     for (const n of U.S?.nodes?.values?.() || []) if (n.energized && n.vuf != null && (vuf == null || n.vuf > vuf)) { vuf = n.vuf; at = n.name; }
-    return { converged: !!U.R?.converged, maxVuf: vuf, at, findings: (U.findings || []).length };
+    return { converged: !!U.R?.converged, maxVuf: vuf, at, findings: (U.issues || []).filter((i) => i.severity !== 'info').length };
   });
   return out;
 }

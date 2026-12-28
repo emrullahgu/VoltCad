@@ -232,7 +232,7 @@ export function fillDefaults(st) {
 }
 
 /** Devre satırının yalıtımı (kablo adından; ampacity.js ile aynı kural) */
-function insulationOfRow(row) {
+export function insulationOfRow(row) {
   return row.ins || insulationOf(row.cable);
 }
 

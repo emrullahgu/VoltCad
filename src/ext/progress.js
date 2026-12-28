@@ -406,13 +406,13 @@ function render(el) {
       h('label', { title: t('Doğrudan kümülatif miktar (girilirse ölçüm satırları yok sayılır)') }, t('Kümülatif')),
       h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap' },
         numIn(hasCum ? p.cum[it.id] : null, (v) => set(() => { if (v == null) delete p.cum[it.id]; else p.cum[it.id] = v; }), { ph: qf(x.cum, it), disabled: locked, title: t('Boş: önceki Σ + ölçüm satırları') }),
-        it.key ? btn(t('Metrajdan'), t('Kümülatifi güncel çizim metrajından al (as-built çizim varsayımı)'), () => {
+        it.key && !locked ? btn(t('Metrajdan'), t('Kümülatifi güncel çizim metrajından al (as-built çizim varsayımı)'), () => {
           const { q } = currentCost();
           const row = q.rows.find((r) => r.key === it.key);
           if (!row) { toast(t('Bu kalem güncel metrajda yok'), true); return; }
           set(() => { p.cum[it.id] = rq(toPozUnit(it, row.qty), it); });
         }) : null,
-        btn(t('Katmandan'), t('Kümülatifi katman(lar)daki nesnelerden ölç (ör. E-YAPILDI-*)'), async () => {
+        locked ? null : btn(t('Katmandan'), t('Kümülatifi katman(lar)daki nesnelerden ölç (ör. E-YAPILDI-*)'), async () => {
           const pat = await askText(t('Katmandan kümülatif ölçüm'), t('Katman adı (joker * ve ?; birden çok: virgülle)'), '');
           if (!pat) return;
           const mode = defaultMeasure(it);
@@ -422,7 +422,7 @@ function render(el) {
           set(() => { p.cum[it.id] = rq(measureToPoz(it, m.value, mode), it); });
           toast(tn('{n} nesne → {v} {unit}', m.n, { v: qf(measureToPoz(it, m.value, mode)), unit: unitShown(it.unit) }));
         }),
-        btn(t('Seçimden'), t('Seçili nesnelerden ölçüm satırı — HAKEDISOLC'), () => { UI.open.add(it.id); measureSelectionDialog(H.editor).catch((err) => toast(err.message, true)); })),
+        locked ? null : btn(t('Seçimden'), t('Seçili nesnelerden ölçüm satırı — HAKEDISOLC'), () => { UI.open.add(it.id); measureSelectionDialog(H.editor).catch((err) => toast(err.message, true)); })),
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px;margin-top:4px' }, tn('Ölçüm satırları (ataşman) — {n}', lines.length), hasCum && lines.length ? h('span', { class: 'bad' }, t(' (kümülatif girildiği için yok sayılıyor)')) : null),
       ...lines.flatMap((L) => {
         const ev = L.expr ? evalQtyExpr(L.expr) : { value: L.value };

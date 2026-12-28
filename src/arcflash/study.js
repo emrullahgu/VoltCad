@@ -185,7 +185,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
     if (cfg.dc?.on) {
       const r = dcDoan({ Vsys_V: num(cfg.dc.V), Ibf_kA: num(cfg.dc.Ibf_kA), T_s: num(cfg.dc.T_s), D_mm: num(cfg.D), box: !!cfg.dc.box, boxFactor: num(cfg.dc.boxFactor, 3) });
       ent.dc = r;
-      if (!r.ok) issue('ARC.DC', 'warning', (T) => T('{name}: DC ark hesabı yapılamadı — {errors}', { name: bus.name, errors: r.errors.join('; ') }), bus);
+      if (!r.ok) issue('ARC.DC', 'unchecked', (T) => T('{name}: DC ark hesabı yapılamadı — {errors}', { name: bus.name, errors: r.errors.join('; ') }), bus);
       else if (r.E_cal > S.thresholdCal) issue('ARC.THRESH', 'warning', (T) => T('{name}: DC olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama — standart hükmü değildir)', { name: bus.name, E_cal: r.E_cal.toFixed(1), thresholdCal: S.thresholdCal }), bus, { E_cal: r.E_cal });
       continue;
     }
@@ -203,7 +203,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
         // Ik3 = 0 (bu modda bara beslenmiyor) belirsizlik değildir, atlanır.
         if (c.infinite) {
           ent.unresolved.push({ modeId: c.modeId, modeName: c.modeName, kase: c.kase, reason: 'infinite' });
-          issue('ARC.INF', 'warning', (T) => T('{name} ({modeName}, {kase}): sonsuz kaynak — Ibf belirsiz, hesaplanmadı (S"kQ girin); en kötü durum belirlenemez, etiket üretilmez', { name: bus.name, modeName: c.modeName, kase: c.kase }), bus);
+          issue('ARC.INF', 'unchecked', (T) => T('{name} ({modeName}, {kase}): sonsuz kaynak — Ibf belirsiz, hesaplanmadı (S"kQ girin); en kötü durum belirlenemez, etiket üretilmez', { name: bus.name, modeName: c.modeName, kase: c.kase }), bus);
         }
         continue;
       }
@@ -227,7 +227,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
         Tsource: w?.Tsource ?? res.full?.Tsource ?? '', Tnote: w?.Tnote ?? res.full?.Tnote ?? '', which: res.worst, inRange: res.inRange,
       };
       rows.push(row); ent.rows.push(row);
-      if (!res.ok) { issue('ARC.NOTIME', 'warning', `${bus.name} (${c.modeName}, ${c.kase}): ${res.errors.join('; ')}`, bus); continue; }
+      if (!res.ok) { issue('ARC.NOTIME', 'unchecked', `${bus.name} (${c.modeName}, ${c.kase}): ${res.errors.join('; ')}`, bus); continue; }
       if (!res.inRange) issue('ARC.RANGE', 'warning', (T) => T('{name}: IEEE 1584-2018 model aralığı dışında — etiket üretilmez ({warnings})', { name: bus.name, warnings: res.warnings.join('; ') }), bus);
       for (const s of [res.full, res.reduced]) {
         if (s.noTrip && s.capped) issue('ARC.NOTRIP', 'warning', (T) => T('{name} ({modeName}, {kase}, {v} Iarc {Iarc} kA): koruma bu ark akımında açmıyor — kullanıcı seçimiyle {capT_s} s süre sınırı uygulandı (IEEE 1584 Ek B mühendislik kararı; zorunlu hüküm değildir)', { name: bus.name, modeName: c.modeName, kase: c.kase, v: s.which === 'full' ? T('tam') : T('azaltılmış'), Iarc: s.Iarc.toFixed(3), capT_s: S.capT_s }), bus, { which: s.which, Iarc_kA: s.Iarc });
@@ -250,7 +250,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
         // Ibf yalnız üst sınırsa açma süresi (tk) alt sınır olabilir: beklenen ark enerjisi ve seçilen sınıf kesin değildir
         ent.dguv.missing = maxRow.missing;
         const undone = maxRow.missing.length ? missWhy(maxRow.missing) : !ent.dguv.ok ? ent.dguv.errors.join('; ') : !ent.dguv.pick && ent.dguv.classes.some((c) => c.pass == null) ? ent.dguv.warnings[0] : '';
-        if (undone) issue('ARC.DGUV', maxRow.missing.length ? 'unchecked' : 'warning', (T) => T('{name}: DGUV-I 203-077 değerlendirmesi kontrol edilemedi — {why}', { name: bus.name, why: typeof undone === 'function' ? undone(T) : undone }), bus);
+        if (undone) issue('ARC.DGUV', 'unchecked', (T) => T('{name}: DGUV-I 203-077 değerlendirmesi kontrol edilemedi — {why}', { name: bus.name, why: typeof undone === 'function' ? undone(T) : undone }), bus);
         else if (!ent.dguv.pick) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil', { name: bus.name, W_LB_kJ: ent.dguv.W_LB_kJ.toFixed(0) }), bus, { W_LB_kJ: ent.dguv.W_LB_kJ });
       }
     }

@@ -79,14 +79,14 @@ export function sectionFailed(ctx, text) {
 }
 
 /**
- * Bölümde "Hata" olarak yazılan hesap bulgularını (yakınsamayan akış, aşılan sınır, eksik girdi) sonuç listesine ekler;
- * uyarı ve bilgiler yalnız bölümde kalır.
+ * Bölümde "Hata" ya da "kontrol edilemedi" olarak yazılan hesap bulgularını (yakınsamayan akış, aşılan sınır, eksik girdi) sonuç
+ * listesine ekler; uyarı ve bilgiler yalnız bölümde kalır.
  * @param {string} title çalışmanın adı (belge dilinde)
  * @param {{severity: string, text: string}[]} issues hesap çekirdeğinin bulguları
  * @param {(s: string) => string} out iletiyi belge diline çevirir (toOut)
  */
 export function sectionErrors(ctx, title, issues, out = (s) => s) {
-  for (const i of issues || []) if (i?.severity === 'error') reportFinding(ctx, { code: 'RPT.CALC', severity: 'error', message: `${title}: ${out(i.text)}`, clause: '', fix: null });
+  for (const i of issues || []) if (i?.severity === 'error' || i?.severity === 'unchecked') reportFinding(ctx, { code: 'RPT.CALC', severity: i.severity, message: `${title}: ${out(i.text)}`, clause: '', fix: null });
 }
 
 /** Kod tanımından ham bulgu */

@@ -270,7 +270,7 @@ export function fireFindings(project, panels = null) {
 export function panelFindings(pn, res, rule, list = []) {
   const f = pn?.feeder || {};
   const row = { ...f, safety: pn.safety, desc: pn.desc };
-  return checkRow(row, rule, { label: t('{name} besleme', { name: pn.name }), cat: panelSafety(pn, rule, list), I: res?.It, U: pn.U, cos: res?.cos, phase: 3, x: pn.x, key: `P:${pn.name}` })
+  return checkRow(row, rule, { label: t('{name} besleme', { name: pn.name }), cat: panelSafety(pn, rule, list), I: res ? Math.max(res.It ?? 0, res.Imax ?? 0, res.netLoad?.I ?? 0) : undefined, U: pn.U, cos: res?.cos, phase: 3, x: pn.x, key: `P:${pn.name}` })
     .map((x) => ({ ...x, refs: { uids: [], panel: pn.name, circuit: null, ents: [] } }));
 }
 

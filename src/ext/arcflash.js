@@ -11,6 +11,7 @@ import { defaultDguvSettings } from '../arcflash/dguv.js';
 import { labelData, labelEntities, labelsPdf, LABEL_LAYER, arcValue, arcMarkText, arcMarkSet, staleLabels } from '../arcflash/labels.js';
 import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
+import { reportFinding } from '../rules/calcfind.js';
 import { lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
 import { t, tc, tOut, N_, getLang, getOutLang, numLocale, decimalSep } from '../i18n.js';
@@ -329,11 +330,14 @@ registerReportSection((D, ctx = {}) => {
   for (const b of R.buses) if (b.dc?.ok) D.para(`${b.name} (DC): ${fmt(b.dc.E_cal, 2, getOutLang())} cal/cm², AFB ${fmt(b.dc.AFB_mm, 0, getOutLang())} mm — ${b.dc.method}. ${b.dc.noteOut ?? b.dc.note}`, 7.6);
   for (const b of R.buses) if (b.dguv && !b.dguv.ok) D.para(`${b.name} DGUV-I 203-077: ${tOut('kontrol edilemedi')} — ${b.dguv.errors.map((e) => toOut(e)).join('; ')}`, 7.6);
     else if (b.dguv) D.para(tOut('{name} DGUV-I 203-077: W_LB {W_LB_kJ} kJ, kT = {kT}; {v} (doğrulanacak varsayılan).', { name: b.name, kT: fmt(b.dguv.kT, 1, getOutLang()), W_LB_kJ: fmt(b.dguv.W_LB_kJ, 0, getOutLang()), v: b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0, getOutLang())} kJ ${b.dguv.missing?.length ? tOut('kontrol edilemedi') : x.pass ? tOut('yeterli') : x.pass === false ? tOut('yetersiz') : tOut('kontrol edilemedi')}`).join(', ') }), 7.6);
+  const bos = new Map(), yaz = (i, ek = '') => reportFinding(ctx, { code: i.code, severity: i.severity, message: tOut('Ark parlaması: {text}', { text: (i.textOut ?? i.text) + ek }), clause: '', fix: null });
   for (const i of R.issues) {
     if (i.severity === 'info') continue;
     D.para(`${i.code}: ${i.textOut ?? i.text}`, 7.4, { color: i.severity === 'error' ? '0.78 0.1 0.1' : '0.55 0.4 0.05', gap: 0.4 });
-    if (i.severity === 'error') ctx.issues?.push(tOut('Ark parlaması: {text}', { text: i.textOut ?? i.text }));
+    if (i.severity === 'error') yaz(i);
+    else if (i.severity === 'unchecked') bos.set(i.code, [...(bos.get(i.code) || []), i]);
   }
+  for (const L of bos.values()) yaz(L[0], L.length > 1 ? ` (+${L.length - 1})` : ''); // her bara × mod ayrı satır olmasın: ayrıntı bölümde
   D.para(tOut('Kabuller ve sınırlamalar: {note}', { note: NOTE(tOut) }), 7.4, { color: '0.3 0.3 0.35' });
 });
 
