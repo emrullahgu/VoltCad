@@ -163,12 +163,19 @@ function autodevre(ids, n) {
 const yukler = (ids) => ids.filter((id) => doc.items.has(id) && isLoadSymbol(doc.items.get(id).e));
 const panosu = (n, ad0) => [...doc.items.entries()].filter(([, i]) => i.e.type === 'INSERT' && i.e.name === ad0 && getAttr(i.e, 'PANO') === n).map(([id]) => id);
 
-test('ikinci trafonun aşırı yükü proje trafosununki gibi söylenir; kapalı kuplajda yük paylaşılır, hükmü YUKAKISI verir', () => {
-  kur(); const kod = () => panelStatus(ad('ADP-B2'), hesap().get('ADP-B2')).level.filter((x) => /TRAFO/.test(x.code)).map((x) => x.code), Sr = (v) => { Object.assign(doc.net.sources.find((s) => s.id === 'TRB2').params, { Sr: v, Pk: v / 100 }); };
-  const Pt = 0.8 * (110 + 12 + 11 / 0.9), r = hesap().get('ADP-B2'), S = Pt / r.cos; near(r.trafo.P, Pt, 1e-4); near(r.trafo.S, S, 1e-4); assert.deepEqual(kod(), []);
-  Sr(100); assert.deepEqual(kod(), ['PNL.TRAFO']); assert.equal(durum('ADP-B2'), 'bad'); assert.ok(akis('N').issues.some((q) => q.code === 'sourceOverload'));
-  Sr((Pt + S) / 2); assert.deepEqual(kod(), ['PNL.TRAFOQ']); Sr(100); const k = doc.net.couplings[1]; k.normal = 'closed'; assert.deepEqual(kod(), []); k.normal = 'open';
-  P.source.Sr = ''; assert.deepEqual(kod(), ['PNL.TRAFO'], 'proje trafosu girilmese de'); doc.net.sources.find((s) => s.id === 'TRB2').params.Sr = null; assert.deepEqual(kod(), [], 'güç girilmemişse uydurulmaz');
+test('ikinci trafonun aşırı yükü proje trafosununki gibi söylenir: normal bağlantı, TRB1 devre dışı modu ve kapalı kuplaj', () => {
+  kur(); const trafo = () => panelStatus(ad('ADP-B2'), hesap().get('ADP-B2')).level.filter((x) => /TRAFO/.test(x.code)), kod = () => trafo().map((x) => x.code), T = doc.net.sources.find((s) => s.id === 'TRB2').params, Sr = (v) => Object.assign(T, { Sr: v, Pk: v / 100 });
+  // el hesabı: TRB2 normalde yalnız ADP-B2'yi, TRB1 devre dışıyken kuplajla ADP-B1'i de (30 kiracı) taşır; görünür güçler pano cos φ'siyle toplanır
+  const P2 = 0.8 * (110 + 12 + 11 / 0.9), P1 = 0.8 * 0.7 * 30 * 0.8 * 10, m = hesap(), S2 = P2 / m.get('ADP-B2').cos, S1 = P1 / m.get('ADP-B1').cos;
+  near(m.get('ADP-B2').trafo.P, P2, 1e-4); near(m.get('ADP-B2').trafo.S, S2, 1e-4); near(P1 + P2, 241.778, 1e-5); assert.deepEqual(kod(), []);
+  Sr((P1 + P2 + S1 + S2) / 2); assert.deepEqual(kod(), ['PNL.TRAFOQ'], 'modda yalnız görünür güç aşar'); Sr((S1 + S2) * 1.01); assert.deepEqual(kod(), []);
+  Sr(200); assert.deepEqual(kod(), ['PNL.TRAFO'], 'normalde 107 kW yeter, TRB1 devre dışıyken 242 kW aşar'); assert.match(trafo()[0].text, /TRB1 devre dışı/); assert.equal(durum('ADP-B2'), 'bad'); assert.ok(akis('TB1').issues.some((q) => q.code === 'sourceOverload')); assert.ok(!akis('N').issues.some((q) => q.code === 'sourceOverload'));
+  // kuplaj normalde kapalı: 1600 + 200 kVA birlikte yeter, ama TRB1 devre dışıyken TRB2 yine tek başınadır
+  const k = doc.net.couplings.find((x) => x.id === 'KB'); k.normal = 'closed'; assert.deepEqual(kod(), ['PNL.TRAFO']);
+  // yedekleme modları yoksa yalnız normal bağlantı: açık kuplajda TRB2 yalnız ADP-B2'yi taşır, kapalı kuplajda güçler toplanır
+  doc.net.modes = doc.net.modes.filter((x) => x.kind === 'normal'); assert.deepEqual(kod(), []); near(hesap().get('ADP-B2').trafo.Sr, 1800, 1e-9); k.normal = 'open';
+  Sr((P2 + S2) / 2); assert.deepEqual(kod(), ['PNL.TRAFOQ']); Sr(100); assert.deepEqual(kod(), ['PNL.TRAFO']); k.normal = 'closed'; assert.deepEqual(kod(), []); k.normal = 'open';
+  P.source.Sr = ''; assert.deepEqual(kod(), ['PNL.TRAFO'], 'proje trafosu girilmese de'); T.Sr = null; assert.deepEqual(kod(), [], 'güç girilmemişse uydurulmaz');
 });
 
 test('60 kiracı planı, sayaçlar ve 40 pafta: iki dükkân birleşir, kiracı numaraları kayar; plan, cetvel, kiracı metrajı ve dosyalar uyuşur', async () => {
