@@ -148,7 +148,8 @@ ayarları ve ağ modelindeki kayıtlar (şalter, hat, faz bağlantısı, bara, p
 
 Alınmayanlar: hakediş geçmişi, proje geneli ayarlar (kaynak, hesap seçenekleri, katalog) ve çizim nesneleri ("Al" ile ayrıca alınır). Kaynak verisi iki kopyada
 farklıysa listenin üstünde uyarılır. Karşı kopyada hiç bulunmayan ayar bölümü, ağ modeli ya da işletme modu bu projedeki ayarı silmez. Aynı kimlikli kaynak ya da
-kuplaj bu projede işaretlenmemiş panodaysa üzerine yazılmaz. Üst pano, bara, katalog kaydı ya da işletme modu bu projede yoksa, pano beslemesi döngü
+kuplaj bu projede işaretlenmemiş panodaysa üzerine yazılmaz. İki panoyu ilgilendiren kayıt (iki pano arasındaki kuplaj ve şalterinin durumu, bir panodan ötekine
+taşınan trafo) yalnız iki pano birlikte işaretlenirse alınır; biri işaretliyse kayıt değişmez, ileti öteki panonun adını yazar. TCC cihazları koruma zincirindeki yerlerine girer. Üst pano, bara, katalog kaydı ya da işletme modu bu projede yoksa, pano beslemesi döngü
 oluşturuyorsa ve çizimde artık cetvelde olmayan devreye bağlı nesne kaldıysa adıyla söylenir. Aynı adlı iki pano varsa önce yeniden adlandırılmalıdır.
 Panoya yalnız içindeki listeyle bağlı, kimliği olmayan kayıtlar (motorların sıralı kalkış adımları) alınmaz; iki kopyada farklıysa listede ve iletide yeri söylenir.
 Çizime bağlı seçimler (`SEMAURET` yol verme türleri, 3B tava kablo seçimi) pano verisi değildir, alınmaz.

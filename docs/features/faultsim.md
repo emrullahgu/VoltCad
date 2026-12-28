@@ -60,7 +60,7 @@ Bir düğümde (bara ya da devre ucu) ve bir arıza durumunda:
    açmama = ∞. Modeller ve toleranslar `data/tcc/tolerance-presets.json` (düzenlenebilir proje kabulü): MCB ani açma bölgesi
    IEC 60898-1 8.6.1 (B 3…5, C 5…10, D 10…20·In), kompakt şalter geleneksel akımları IEC 60947-2 7.2.1.2 / Tablo 6, ani açma ±%20.
    Kaynak verisi (S"kQ / trafo) girilmemişse akım yalnız üst sınırdır: açma süresi, seçicilik ve temizlenme "kontrol edilemedi" olur
-   (`ARIZA.VERI`). Panoya Ze girilmişse Ik1 min'de BOYUTLANDIR ile aynı kural geçerlidir: ağdan hesaplanan
+   (`ARIZA.VERI`). Paralel çalışan ek kaynağın verisi eksikse akım yalnız alt sınırdır: "seçici" denmez, kaynağın adı yazılır. Panoya Ze girilmişse Ik1 min'de BOYUTLANDIR ile aynı kural geçerlidir: ağdan hesaplanan
    döngü ile girilen Ze'nin büyüğü kullanılır, belirgin fark (%5) not edilir. Öbür arıza durumları Ze'yi kullanmaz. IT sistemde Ze ikinci arıza
    döngüsüdür; ilk arızanın akımı ondan bulunmaz.
 5. **İlk açan** — tmax(I) en küçük cihaz (eşitlikte arızaya en yakın). Arıza en geç `tc = tmax(ilk açan)` anında temizlenir.
