@@ -2,5 +2,5 @@
   "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "تغيّر الاسم \"{name}\" بسبب إجراء في علامة تبويب أخرى؛ تم تخطي إعادة التسمية هذه.",
   "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "لا يمكن التراجع عن إعادة التسمية: تغيّر الاسم \"{name}\" بسبب إجراء في علامة تبويب أخرى. تراجع هناك أولاً؛ أدخل U مرة أخرى لتخطي هذه الخطوة.",
   "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "اختلطت بيانات التطبيقات (XDATA) لعدد {n} من الكائنات أو لم تُكتب؛ قد لا يجدها البرنامج الذي كتبها: {list}",
-  "Nesnelerin uygulama verisi (XDATA) denetlenemedi": "تعذّر فحص بيانات التطبيقات (XDATA) للكائنات"
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "تعذّر فحص بيانات التطبيقات (XDATA) للكائنات"
 }

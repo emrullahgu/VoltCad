@@ -2,5 +2,5 @@
   "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "El nombre \"{name}\" cambió por una acción en otra pestaña; se omitió este cambio de nombre.",
   "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "No se puede deshacer el cambio de nombre: el nombre \"{name}\" cambió por una acción en otra pestaña. Deshaga primero en esa pestaña; escriba U de nuevo para omitir este paso.",
   "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "Los datos de aplicación (XDATA) de {n} objeto(s) se mezclaron o no se escribieron; es posible que el programa que los escribió no los encuentre: {list}",
-  "Nesnelerin uygulama verisi (XDATA) denetlenemedi": "No se pudieron comprobar los datos de aplicación (XDATA) de los objetos"
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "No se pudieron comprobar los datos de aplicación (XDATA) de los objetos"
 }

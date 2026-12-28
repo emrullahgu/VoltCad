@@ -2,5 +2,5 @@
   "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "Nazwa „{name}” została zmieniona przez działanie na innej karcie; tę zmianę nazwy pominięto.",
   "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "Nie można cofnąć zmiany nazwy: nazwa „{name}” została zmieniona przez działanie na innej karcie. Najpierw cofnij na tamtej karcie; wpisz ponownie U, aby pominąć ten krok.",
   "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "Dane aplikacji (XDATA) obiektów ({n}) zostały pomieszane lub nie zostały zapisane; program, który je zapisał, może ich nie znaleźć: {list}",
-  "Nesnelerin uygulama verisi (XDATA) denetlenemedi": "Nie można sprawdzić danych aplikacji (XDATA) obiektów"
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "Nie można sprawdzić danych aplikacji (XDATA) obiektów"
 }

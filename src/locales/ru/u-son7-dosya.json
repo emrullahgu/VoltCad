@@ -2,5 +2,5 @@
   "\"{name}\" adı başka sekmedeki bir işlemle değişti; bu ad değişikliği atlandı.": "Имя «{name}» изменено действием на другой вкладке; это переименование пропущено.",
   "Ad değişikliği geri alınamaz: \"{name}\" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.": "Невозможно отменить переименование: имя «{name}» изменено действием на другой вкладке. Сначала отмените там; введите U ещё раз, чтобы пропустить этот шаг.",
   "{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}": "Данные приложений (XDATA) объектов ({n}) перемешаны или не записаны; программа, записавшая их, может их не найти: {list}",
-  "Nesnelerin uygulama verisi (XDATA) denetlenemedi": "Не удалось проверить данные приложений (XDATA) объектов"
+  "Nesnelerin uygulama verisi (XDATA) kontrol edilemedi": "Не удалось проверить данные приложений (XDATA) объектов"
 }

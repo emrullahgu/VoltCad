@@ -185,7 +185,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
     if (got.error) check.warnings.push(dwgMsg(N_('LibreDWG okuma uyarı kodu {code} (kritik değil)'), { code: got.error }));
     if (got.version && !/2000|R_2000|AC1015/i.test(got.version)) check.warnings.push(dwgMsg(N_('Okunan sürüm beklenmedik: {version}'), { version: got.version }));
     check.objects = got.numObjects;
-    try { check.xdata = xdataMerged(bytes, scan, native); } catch { check.warnings.push(N_('Nesnelerin uygulama verisi (XDATA) denetlenemedi')); }
+    try { check.xdata = xdataMerged(bytes, scan, native); } catch { check.errors.push(N_('Nesnelerin uygulama verisi (XDATA) kontrol edilemedi')); check.ok = false; }
   }
   return { bytes, writer, writerVersion, version: DWG_VERSION_LABEL, report, check, notes, ms: Date.now() - t0 };
 }
