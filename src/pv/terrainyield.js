@@ -77,7 +77,7 @@ export function makeTerrainOptics({ shade, comps = [], mode = 'linear', shading 
         const x = totalIrradiance({ ...base, horizon }), G = Math.max(0, x.poa_global);
         r.G += w * G;
         r.Gfree += w * (horizon && (!x.beam_visible || sky !== 1) ? Math.max(0, totalIrradiance({ ...base, horizon: null, svf: 1 }).poa_global) : G);
-        const circ = x.poa_circumsolar || 0, beam = x.poa_direct + circ, skyRest = Math.max(0, x.poa_sky_diffuse - circ), gnd = x.poa_ground_diffuse;
+        const circ = Math.min(x.poa_circumsolar || 0, x.poa_sky_diffuse), beam = x.poa_direct + circ, skyRest = x.poa_sky_diffuse - circ /* Perez ufuk bandı eksi olabilir: parçalar gök toplamını aşmaz */, gnd = x.poa_ground_diffuse;
         const lit = 1 - hill[k] - fs[k], fd = 1 - diff[k], fdir = iam ? (x.aoi < 90 ? iam.direct(x.aoi) : 0) : 1;
         r.hill += w * beam * hill[k]; r.table += w * beam * fs[k]; r.sky += w * skyRest * diff[k];
         r.Gsh += w * (beam * lit + skyRest * fd + gnd);

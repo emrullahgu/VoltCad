@@ -1,4 +1,7 @@
 {
+  " — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)": " — could not be checked: the string runs in the drawing belong to an old layout, the inputs changed after placement (place again with GESYERLES)",
+  "GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin": "GESDC cable loss is not final: the string runs in the drawing belong to an old layout. The {v} % found with the GESDC length was used provisionally — place the layout again with GESYERLES",
+  "GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı": "GESDC cable loss is not final: {gap} m of the cable route is outside the terrain data. The {v} % found with the GESDC length was used provisionally",
   "Arazi yüzeyi bulunamadı: {ad}. GESARAZI ile yeniden seçin; düz zemin hesabı yapılmadı": "Terrain surface not found: {ad}. Select it again with GESARAZI; no flat-ground calculation was made",
   "Arazi yüzeyi kullanılamıyor: {ad} — {liste}. GESARAZI ile düzeltin; düz zemin hesabı yapılmadı": "Terrain surface cannot be used: {ad} — {liste}. Correct it with GESARAZI; no flat-ground calculation was made",
   "Arazi yüzeyi: {uyari}": "Terrain surface: {uyari}",

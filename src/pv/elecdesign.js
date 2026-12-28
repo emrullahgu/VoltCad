@@ -171,18 +171,24 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   return { ph, P, Iac, In, S, auto, vdNone, iz, L, theta, vd, loss, lossPct, noTab: noTab ? type : null, Itot, mainIn, spd, label, notes, bad, gap, U, U0, Pac_W: P > 0 ? P * nInv : null };
 }
 
+let runStale = () => false;
+/** Yerleşimin eskidiğini söyleyen işlev (kayıt, proje) => boolean; src/ext/pvlayout.js verir (iz çizime bakar, bu modül bakmaz) */
+export const setRunStale = (fn) => { runStale = fn; };
 /** Çizime işlenen yerleşimlerde (GESYERLES) bu tasarımın en uzun string hattı [m] (tek kutup, iniş ve yüzde pay dahil); yerleşim yoksa ya da bir hattın boyu bilinmiyorsa (drawnRunGap) null */
 export function drawnStringRun(project, designId) {
   return drawnRunGap(project, designId) ? null : longestRun(drawnStrings(project, designId).map((s) => s.longest));
 }
-const drawnStrings = (project, designId) => (project?.ext?.pvlayout?.layouts || []).filter((x) => x?.strings?.source === 'design' && x.strings.designId === designId).map((x) => x.last?.strings).filter(Boolean);
+const drawnLayouts = (project, designId) => (project?.ext?.pvlayout?.layouts || []).filter((x) => x?.strings?.source === 'design' && x.strings.designId === designId && x.last?.strings);
+const drawnStrings = (project, designId) => drawnLayouts(project, designId).map((x) => x.last.strings);
 const longestRun = (list) => { const v = list.map(pozitif).filter((x) => x != null); return v.length ? Math.max(...v) : null; };
 
 /**
  * Kablo güzergâhı arazi verisi dışından geçen yerleşim varsa {gap: planda ölçülen boy [m], min: en uzun hattın bilinen alt sınırı [m]};
  * yoksa null. Arazi üzerindeki boy plandakinden kısa olamaz: alt sınır yalnız "yetmiyor" sonucunu kesinleştirir.
+ * Yerleştirmeden sonra girdisi değişen yerleşim varsa {stale: true, gap: 0, min: null}: eski boylar alt sınır bile değildir.
  */
 export function drawnRunGap(project, designId) {
+  if (drawnLayouts(project, designId).some((x) => runStale(x, project))) return { stale: true, gap: 0, min: null };
   const all = drawnStrings(project, designId), gap = all.reduce((a, s) => a + (s.gap > 0 ? s.gap : 0), 0);
   return gap > 0 ? { gap, min: longestRun(all.flatMap((s) => [s.longest, s.longestPlan])) } : null;
 }
@@ -240,7 +246,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   }
   const run = drawnStringRun(env.project, design.id), open = drawnRunGap(env.project, design.id), runMin = run ?? open?.min ?? null;
   // çizimdeki en uzun hat bilinmiyorsa girilen boyla bulunan "uygun" kesin değildir
-  const openText = open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
+  const openText = open?.stale ? t(' — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)') : open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz
   let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
@@ -416,7 +422,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   const ok = birlesik(checks.map((k) => (k.ok === false && k.severity !== 'error' ? true : k.ok)));
   return {
     ok, errors: [], groups, ac, checks, notes, sit, design: d, cfg: c, strings: r,
-    totals: { loss_W: lossUnknown ? null : lossW, loss_pct: Pdc > 0 && !lossUnknown ? (100 * lossW) / Pdc : null, Pdc_W: Pdc, boxes, fuses, drawnStr_m: run == null ? null : Math.max(...groups.map((g) => stringPart(run, g.combinerUsed, c.main.L))), strLen_m: strLen, mainLen_m: mainLen, nInv, Pac_W: ac.Pac_W },
+    totals: { loss_W: lossUnknown ? null : lossW, loss_pct: Pdc > 0 && !lossUnknown ? (100 * lossW) / Pdc : null, Pdc_W: Pdc, boxes, fuses, runOpen: open, drawnStr_m: run == null ? null : Math.max(...groups.map((g) => stringPart(run, g.combinerUsed, c.main.L))), strLen_m: strLen, mainLen_m: mainLen, nInv, Pac_W: ac.Pac_W },
   };
 }
 

@@ -1,4 +1,7 @@
 {
+  " — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)": " — não verificável: os trechos de string do desenho pertencem a um arranjo antigo, os dados mudaram depois do posicionamento (posicione novamente com GESYERLES)",
+  "GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin": "Perda no cabo GESDC não definitiva: os trechos de string do desenho pertencem a um arranjo antigo. Foram usados provisoriamente os {v} % obtidos com o comprimento do GESDC — posicione novamente com GESYERLES",
+  "GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı": "Perda no cabo GESDC não definitiva: {gap} m do traçado dos cabos estão fora dos dados do terreno. Foram usados provisoriamente os {v} % obtidos com o comprimento do GESDC",
   "Arazi yüzeyi bulunamadı: {ad}. GESARAZI ile yeniden seçin; düz zemin hesabı yapılmadı": "Superfície do terreno não encontrada: {ad}. Selecione-a novamente com GESARAZI; o cálculo com terreno plano não foi feito",
   "Arazi yüzeyi kullanılamıyor: {ad} — {liste}. GESARAZI ile düzeltin; düz zemin hesabı yapılmadı": "A superfície do terreno não pode ser usada: {ad} — {liste}. Corrija-a com GESARAZI; o cálculo com terreno plano não foi feito",
   "Arazi yüzeyi: {uyari}": "Superfície do terreno: {uyari}",

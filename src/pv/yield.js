@@ -275,7 +275,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
         G = Gfree = Math.max(0, x.poa_global);
         if (horizon && (!x.beam_visible || svf !== 1)) Gfree = Math.max(0, totalIrradiance({ ...base, horizon: null, svf: 1 }).poa_global);
         // sıra gölgesi
-        beam = x.poa_direct; circ = x.poa_circumsolar || 0; skyRest = Math.max(0, x.poa_sky_diffuse - circ); gnd = x.poa_ground_diffuse;
+        beam = x.poa_direct; circ = Math.min(x.poa_circumsolar || 0, x.poa_sky_diffuse); skyRest = x.poa_sky_diffuse - circ; /* Perez ufuk bandı eksi olabilir: parçalar gök toplamını aşmaz */ gnd = x.poa_ground_diffuse;
         if (SH && beam + circ > 0) fs = shadedFraction(SH.L, tilt, SH.pitch, sun.elevation[i], sun.azimuth[i], SH.az) * SH.frac;
         const fb = 1 - fs; fd = 1 - shDiff * (SH ? SH.frac : 0);
         Gsh = (beam + circ) * fb + skyRest * fd + gnd;

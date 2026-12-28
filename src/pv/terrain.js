@@ -65,16 +65,16 @@ const cross = (X, Y, a, b, c) => (X[b] - X[a]) * (Y[c] - Y[a]) - (Y[b] - Y[a]) *
 
 // ---------------- kurma ----------------
 /** Hazır üçgenlerden yüzey. X, Y: org'a göre; tri: köşe üçlüleri (yönü önemsiz) */
-export function makeTin(X0, Y0, Z0, tri0, { org = [0, 0], flag: flag0 = null, kind = null, map = null } = {}) {
+export function makeTin(X0, Y0, Z0, tri0, { org = [0, 0], flag: flag0 = null, kind = null, map = null, over = null } = {}) {
   const X = Float64Array.from(X0), Y = Float64Array.from(Y0), Z = Float64Array.from(Z0), tri = Int32Array.from(tri0), flag = flag0 ? Uint8Array.from(flag0) : new Uint8Array(tri.length / 3);
   for (let i = 0; i < tri.length; i += 3) if (cross(X, Y, tri[i], tri[i + 1], tri[i + 2]) < 0) { const q = tri[i + 1]; tri[i + 1] = tri[i + 2]; tri[i + 2] = q; }
-  return { org: [org[0], org[1]], X, Y, Z, tri, flag, grid: makeGrid(X, Y, Z, tri, flag), kind, map };
+  return { org: [org[0], org[1]], X, Y, Z, tri, flag, grid: makeGrid(X, Y, Z, tri, flag), kind, map, over };
 }
 /** Aynı üçgenler dizi çerçevesinde (F: arrayFrame): x yerine u, y yerine v */
 export function tinToFrame(tin, F) {
   const n = tin.X.length, U = new Float64Array(n), V = new Float64Array(n);
   for (let i = 0; i < n; i++) { const p = F.toLocal([tin.X[i], tin.Y[i]]); U[i] = p[0]; V[i] = p[1]; }
-  return makeTin(U, V, tin.Z, tin.tri, { org: F.toLocal(tin.org), flag: tin.flag, kind: tin.kind, map: tin.map });
+  return makeTin(U, V, tin.Z, tin.tri, { org: F.toLocal(tin.org), flag: tin.flag, kind: tin.kind, map: tin.map, over: tin.over });
 }
 
 /**
@@ -497,17 +497,24 @@ function fromPoints(pts, kind, segs, n, { maxEdge, tol, dupRule }, issues, bad) 
   return { ok: true, errors: [], tin: makeTin(X, Y, Z, tri.slice(0, 3 * k), { org, flag: flag.slice(0, k), kind: R.K.slice(0, R.n), map: M.map }), issues };
 }
 
-/** Kendinden önceki bir yüzle planda tol'den derin örtüşen yüz sayısı. Yüzler dörde bölünen kutulara dağıtılır: sık ve seyrek bölgesi olan ağda da hızlıdır */
+/** Yuvarlamadan doğan örtüşme sayılmaz [m] */
+const THIN = 1e-6;
+/**
+ * Kendinden önceki bir yüzle planda tol'den derin örtüşen yüz sayısı. Yüzler dörde bölünen kutulara dağıtılır: sık ve seyrek bölgesi olan ağda da hızlıdır.
+ * tol'den sığ örtüşme yüzeyi geçersiz kılmaz ama ortak alan iki kez sayılamaz: tin.over, yüz → örtüştüğü önceki yüzler (hiç yoksa null).
+ * Derin örtüşmesi bulunan yüzün listesi 32 yüzde biter (üst üste yığılmış yüzler): o yüzey zaten onaylı sayılmaz
+ */
 function overlapCount(tin, tol) {
   const { X, Y, tri } = tin, m = tri.length / 3, hit = new Uint8Array(m), bx0 = new Float64Array(m), bx1 = new Float64Array(m), by0 = new Float64Array(m), by1 = new Float64Array(m);
+  const over = new Map();
   let n = 0;
   for (let k = 0; k < m; k++) {
     const a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2];
     bx0[k] = Math.min(X[a], X[b], X[c]); bx1[k] = Math.max(X[a], X[b], X[c]); by0[k] = Math.min(Y[a], Y[b], Y[c]); by1[k] = Math.max(Y[a], Y[b], Y[c]);
   }
-  const apart = (a, b) => {
+  const apart = (a, b, d) => {
     for (let k = 0; k < 3; k++) {
-      const p = tri[3 * a + k], q = tri[3 * a + ((k + 1) % 3)], L = tol * Math.hypot(X[q] - X[p], Y[q] - Y[p]);
+      const p = tri[3 * a + k], q = tri[3 * a + ((k + 1) % 3)], L = d * Math.hypot(X[q] - X[p], Y[q] - Y[p]);
       if (cross(X, Y, p, q, tri[3 * b]) <= L && cross(X, Y, p, q, tri[3 * b + 1]) <= L && cross(X, Y, p, q, tri[3 * b + 2]) <= L) return true;
     }
     return false;
@@ -527,13 +534,18 @@ function overlapCount(tin, tol) {
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, part = [[x0, y0, cx, cy], [cx, y0, x1, cy], [x0, cy, cx, y1], [cx, cy, x1, y1]].map((b) => [list.filter((k) => touches(k, ...b)), b]);
       if (part.reduce((s, [l]) => s + l.length, 0) < 3 * list.length) { for (const [l, b] of part) look(l, ...b, depth + 1); return; }
     }
-    for (let i = 1; i < list.length; i++) for (let a = list[i], j = 0; j < i && !hit[a]; j++) {
+    for (let i = 1; i < list.length; i++) for (let a = list[i], j = 0; j < i && !(hit[a] && over.get(a).length >= 32); j++) {
       const b = list[j];
-      if (bx0[a] < bx1[b] && bx1[a] > bx0[b] && by0[a] < by1[b] && by1[a] > by0[b] && !apart(a, b) && !apart(b, a)) { hit[a] = 1; n++; }
+      if (bx0[a] < bx1[b] && bx1[a] > bx0[b] && by0[a] < by1[b] && by1[a] > by0[b] && !apart(a, b, THIN) && !apart(b, a, THIN)) {
+        const l = over.get(a);
+        if (!l) over.set(a, [b]); else if (!l.includes(b)) l.push(b);
+        if (!hit[a] && (tol <= THIN || (!apart(a, b, tol) && !apart(b, a, tol)))) { hit[a] = 1; n++; }
+      }
     }
   };
   const low = (v) => v.reduce((p, q) => Math.min(p, q), Infinity), high = (v) => v.reduce((p, q) => Math.max(p, q), -Infinity);
   look(Array.from({ length: m }, (_, k) => k).filter((k) => cross(X, Y, tri[3 * k], tri[3 * k + 1], tri[3 * k + 2]) > 0), low(bx0), low(by0), high(bx1), high(by1), 0);
+  if (over.size) tin.over = over;
   return n;
 }
 
@@ -649,17 +661,34 @@ export function groundUnder(tin, quad, a, b) {
         const p = tri[3 * k + e], q = tri[3 * k + ((e + 1) % 3)];
         Q = clip(Q, X[p] - ox, Y[p] - oy, X[q] - X[p], Y[q] - Y[p]);
       }
-      let s = 0;
-      for (let r = 0, l = Q.length - 2; r < Q.length; l = r, r += 2) s += Q[l] * Q[r + 1] - Q[l + 1] * Q[r];
-      s = Math.abs(s) / 2;
+      const s = areaOf(Q);
       if (!(s > 1e-10 * area)) continue; // yalnız kenarına değen komşu
       flags |= flag[k];
       if (flag[k] & FLAG.long) continue;
-      sum += s; gMax = Math.max(gMax, slopeOf(tin, k));
+      sum += tin.over?.has(k) ? fresh(tin, k, Q, ox, oy).reduce((a, p) => a + areaOf(p), 0) : s; gMax = Math.max(gMax, slopeOf(tin, k));
       for (let r = 0; r < Q.length; r += 2) max = Math.max(max, zIn(tin, k, Q[r] + ox, Q[r + 1] + oy) - a * Q[r] - b * Q[r + 1]);
     }
   }
   return sum > 0 ? { cover: sum / area, max, flags, gMax } : { ...none, flags };
+}
+const areaOf = (Q) => { let s = 0; for (let r = 0, l = Q.length - 2; r < Q.length; l = r, r += 2) s += Q[l] * Q[r + 1] - Q[l + 1] * Q[r]; return Math.abs(s) / 2; };
+/**
+ * k üçgeni içindeki dışbükey Q çokgeninin, k ile örtüşen önceki yüzlerin dışında kalan ayrık parçaları (köke göre koordinat = Q + (ox, oy)).
+ * Örtüşen iki yüzün ortak alanı böylece bir kez, önceki yüzde sayılır
+ */
+function fresh(tin, k, Q, ox = 0, oy = 0) {
+  const { X, Y, tri } = tin;
+  let list = [Q];
+  for (const b of tin.over?.get(k) || []) {
+    const out = [];
+    for (let P of list) for (let e = 0; e < 3 && P.length > 4; e++) { // her kenarın dışındaki parça ayrılır, içeride kalan ortak alandır
+      const p = tri[3 * b + e], q = tri[3 * b + ((e + 1) % 3)], dx = X[q] - X[p], dy = Y[q] - Y[p], R = clip(P, X[q] - ox, Y[q] - oy, -dx, -dy);
+      if (R.length > 4 && areaOf(R) > 0) out.push(R);
+      P = clip(P, X[p] - ox, Y[p] - oy, dx, dy);
+    }
+    list = out;
+  }
+  return list;
 }
 /** Çokgenin (x, y, x, y…) yarı düzlemle kesişimi: (px, py) noktasından (dx, dy) yönündeki doğrunun solu */
 function clip(P, px, py, dx, dy) {
@@ -919,7 +948,8 @@ function clipTri(tin, k, P) {
   for (let e = 0; e < 3 && P.length; e++) { const p = tri[3 * k + e], q = tri[3 * k + ((e + 1) % 3)]; P = clip(P, X[p], Y[p], X[q] - X[p], Y[q] - Y[p]); }
   return P;
 }
-const usableArea = (tin) => { let s = 0; for (let k = 0; k < tin.flag.length; k++) if (!(tin.flag[k] & FLAG.long)) s += cross(tin.X, tin.Y, tin.tri[3 * k], tin.tri[3 * k + 1], tin.tri[3 * k + 2]) / 2; return s; };
+const triPoly = ({ X, Y, tri }, k) => { const a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2]; return [X[a], Y[a], X[b], Y[b], X[c], Y[c]]; };
+const usableArea = (tin) => { let s = 0; for (let k = 0; k < tin.flag.length; k++) if (!(tin.flag[k] & FLAG.long)) s += tin.over?.has(k) ? fresh(tin, k, triPoly(tin, k)).reduce((a, p) => a + areaOf(p), 0) : cross(tin.X, tin.Y, tin.tri[3 * k], tin.tri[3 * k + 1], tin.tri[3 * k + 2]) / 2; return s; };
 /**
  * A yüzeyinden B yüzeyine kazı ve dolgu [m³]: δ = z_B − z_A, artı dolgu, eksi kazı. Üçgen çiftleri kesiştirilir; δ her parçada doğrusaldır, sonuç kesindir.
  * @param {number[][]|null} [ring] sınır [[x, y]…]: yalnız içi hesaplanır
@@ -929,7 +959,7 @@ const usableArea = (tin) => { let s = 0; for (let k = 0; k < tin.flag.length; k+
 export function volumeBetween(tinA, tinB, ring = null) {
   const lim = ring ? ringTin(ring) : null;
   if (ring && !lim) return { cut: NaN, fill: NaN, net: NaN, area: NaN, uncovered: NaN };
-  const { X, Y, tri, flag } = tinA, bx = tinA.org[0] - tinB.org[0], by = tinA.org[1] - tinB.org[1];
+  const { flag } = tinA, bx = tinA.org[0] - tinB.org[0], by = tinA.org[1] - tinB.org[1];
   let cut = 0, fill = 0, area = 0;
   /** Parça: A köküne göre çokgen, A'nın ka üçgeni içinde */
   const piece = (ka, P) => {
@@ -937,28 +967,34 @@ export function volumeBetween(tinA, tinB, ring = null) {
     const Q = new Array(P.length);
     for (let i = 0; i < P.length; i += 2) { const x = P[i] + bx, y = P[i + 1] + by; Q[i] = x; Q[i + 1] = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     eachIn(tinB, x0, y0, x1, y1, (kb) => {
-      const R = clipTri(tinB, kb, Q), m = R.length;
-      if (m < 6) return;
-      const d = (i) => zIn(tinB, kb, R[i], R[i + 1]) - zIn(tinA, ka, R[i] - bx, R[i + 1] - by), d0 = d(0);
-      let d1 = d(2);
-      for (let i = 4; i < m; i += 2) {
-        const d2 = d(i), s = Math.abs((R[i - 2] - R[0]) * (R[i + 1] - R[1]) - (R[i - 1] - R[1]) * (R[i] - R[0])) / 2, net = (s * (d0 + d1 + d2)) / 3;
-        area += s;
-        if (d0 >= 0 && d1 >= 0 && d2 >= 0) fill += net; else if (d0 <= 0 && d1 <= 0 && d2 <= 0) cut -= net; else {
-          // işareti tek olan köşe p; öteki ikisi q ve r
-          const up = (d0 > 0) + (d1 > 0) + (d2 > 0) === 1, own = (v) => (up ? v > 0 : v < 0), [p, q, r] = own(d0) ? [d0, d1, d2] : own(d1) ? [d1, d0, d2] : [d2, d0, d1], a = Math.abs(p), v = (s * a * a * a) / (3 * (a + Math.abs(q)) * (a + Math.abs(r)));
-          if (up) { fill += v; cut += v - net; } else { cut += v; fill += v + net; }
-        }
-        d1 = d2;
-      }
+      const R0 = clipTri(tinB, kb, Q);
+      for (const R of R0.length < 6 ? [] : tinB.over?.has(kb) ? fresh(tinB, kb, R0) : [R0]) prism(ka, kb, R);
     });
+  };
+  /** R: B köküne göre, iki üçgenin ortak parçası */
+  const prism = (ka, kb, R) => {
+    const m = R.length;
+    const d = (i) => zIn(tinB, kb, R[i], R[i + 1]) - zIn(tinA, ka, R[i] - bx, R[i + 1] - by), d0 = d(0);
+    let d1 = d(2);
+    for (let i = 4; i < m; i += 2) {
+      const d2 = d(i), s = Math.abs((R[i - 2] - R[0]) * (R[i + 1] - R[1]) - (R[i - 1] - R[1]) * (R[i] - R[0])) / 2, net = (s * (d0 + d1 + d2)) / 3;
+      area += s;
+      if (d0 >= 0 && d1 >= 0 && d2 >= 0) fill += net; else if (d0 <= 0 && d1 <= 0 && d2 <= 0) cut -= net; else {
+        // işareti tek olan köşe p; öteki ikisi q ve r
+        const up = (d0 > 0) + (d1 > 0) + (d2 > 0) === 1, own = (v) => (up ? v > 0 : v < 0), [p, q, r] = own(d0) ? [d0, d1, d2] : own(d1) ? [d1, d0, d2] : [d2, d0, d1], a = Math.abs(p), v = (s * a * a * a) / (3 * (a + Math.abs(q)) * (a + Math.abs(r)));
+        if (up) { fill += v; cut += v - net; } else { cut += v; fill += v + net; }
+      }
+      d1 = d2;
+    }
   };
   for (let k = 0; k < flag.length; k++) {
     if (flag[k] & FLAG.long) continue;
-    const a = tri[3 * k], b = tri[3 * k + 1], c = tri[3 * k + 2], P = [X[a], Y[a], X[b], Y[b], X[c], Y[c]];
-    if (!lim) { piece(k, P); continue; }
-    const cx = tinA.org[0] - lim.org[0], cy = tinA.org[1] - lim.org[1], Q = P.map((v, i) => v + (i % 2 ? cy : cx));
-    eachIn(lim, Math.min(Q[0], Q[2], Q[4]), Math.min(Q[1], Q[3], Q[5]), Math.max(Q[0], Q[2], Q[4]), Math.max(Q[1], Q[3], Q[5]), (r) => { const R = clipTri(lim, r, Q); if (R.length > 5) piece(k, R.map((v, i) => v - (i % 2 ? cy : cx))); });
+    const T0 = triPoly(tinA, k);
+    for (const P of tinA.over?.has(k) ? fresh(tinA, k, T0) : [T0]) {
+      if (!lim) { piece(k, P); continue; }
+      const cx = tinA.org[0] - lim.org[0], cy = tinA.org[1] - lim.org[1], Q = P.map((v, i) => v + (i % 2 ? cy : cx)), qx = Q.filter((_, i) => !(i % 2)), qy = Q.filter((_, i) => i % 2);
+      eachIn(lim, Math.min(...qx), Math.min(...qy), Math.max(...qx), Math.max(...qy), (r) => { const R = clipTri(lim, r, Q); if (R.length > 5) piece(k, R.map((v, i) => v - (i % 2 ? cy : cx))); });
+    }
   }
   const whole = lim ? usableArea(lim) : usableArea(tinA) + usableArea(tinB) - area, rest = whole - area;
   // kenarları aynı olan yüzeylerde kalan yalnız yuvarlamadır

@@ -159,7 +159,10 @@ export function buildInputs(s = yieldStore()) {
   if (design && (Ls.dcFromElec || Ls.acFromElec)) {
     try {
       const er = elecResult(design);
-      if (er?.totals && Ls.dcFromElec && er.totals.loss_pct != null) { losses.dcWiring_pct = er.totals.loss_pct; losses.dcWiringSource = tOut('GESDC kablo hesabı'); }
+      if (er?.totals && Ls.dcFromElec && er.totals.loss_pct != null) { losses.dcWiring_pct = er.totals.loss_pct; losses.dcWiringSource = tOut('GESDC kablo hesabı');
+        const R = er.totals.runOpen; // çizimdeki hat bilinmiyor: girilen boyla bulunan kayıp yalnız geçici değerdir
+        if (R) unknown.push(t('DC kablo kaybı (GESDC)')), notes.push(R.stale ? tOut('GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin', { v: f(er.totals.loss_pct, 2) }) : tOut('GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı', { gap: f(R.gap, 1), v: f(er.totals.loss_pct, 2) }));
+      }
       else if (Ls.dcFromElec) unknown.push(t('DC kablo kaybı (GESDC)')), notes.push(tOut('GESDC kablo kaybı bilinmiyor (kablo uzunluğu ya da modül gücü eksik): penceredeki DC kablo kaybı %{v} alındı', { v: f(Ls.dcWiring_pct, 1) }));
       if (er?.ac && Ls.acFromElec && er.ac.lossPct != null) { losses.acWiring_pct = er.ac.lossPct; losses.acWiringSource = tOut('GESDC evirici AC kablosu'); }
       else if (Ls.acFromElec) unknown.push(t('AC kablo kaybı (GESDC)')), notes.push(er?.ac?.noTab ? tOut('Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin', { v: er.ac.noTab }) : tOut('GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı', { v: f(Ls.acWiring_pct, 1) }));

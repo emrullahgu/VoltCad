@@ -1,4 +1,7 @@
 {
+  " — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)": " — nie można sprawdzić: odcinki łańcuchów na rysunku należą do starego rozmieszczenia, dane zmieniono po rozmieszczeniu (rozmieść ponownie poleceniem GESYERLES)",
+  "GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin": "Straty w kablu GESDC nie są ostateczne: odcinki łańcuchów na rysunku należą do starego rozmieszczenia. Tymczasowo przyjęto {v} % obliczone dla długości z GESDC — rozmieść ponownie poleceniem GESYERLES",
+  "GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı": "Straty w kablu GESDC nie są ostateczne: {gap} m trasy kabli leży poza danymi terenu. Tymczasowo przyjęto {v} % obliczone dla długości z GESDC",
   "Arazi yüzeyi bulunamadı: {ad}. GESARAZI ile yeniden seçin; düz zemin hesabı yapılmadı": "Nie znaleziono powierzchni terenu: {ad}. Wybierz ją ponownie poleceniem GESARAZI; obliczenia dla płaskiego terenu nie wykonano",
   "Arazi yüzeyi kullanılamıyor: {ad} — {liste}. GESARAZI ile düzeltin; düz zemin hesabı yapılmadı": "Nie można użyć powierzchni terenu: {ad} — {liste}. Popraw ją poleceniem GESARAZI; obliczenia dla płaskiego terenu nie wykonano",
   "Arazi yüzeyi: {uyari}": "Powierzchnia terenu: {uyari}",

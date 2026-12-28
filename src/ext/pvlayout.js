@@ -12,6 +12,7 @@ import {
 import { layoutArray, LAYOUT_DEFAULTS, arrayFrame, ringArea, cleanRing } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
 import { assignStrings, stringSlots, slotId, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
+import { setRunStale } from '../pv/elecdesign.js';
 import { layoutTerrain, terrainRoute, terrainSummary, whyText, whyKey } from '../pv/terrainlayout.js';
 import { moduleInsert } from '../pv/tableplane.js';
 import { volumeBetween } from '../pv/terrain.js';
@@ -251,7 +252,7 @@ export function computeLayout(L, k = toM(), doc = getHost()?.modelDoc || getHost
   syncDesign(L);
   if (boundaryGone(L, doc)) return { layout: { ok: false, errors: [t('Yerleşimin çatı / arazi sınırı çizimden silinmiş: silmeyi geri alın ya da yeni sınırı seçip GESYERLES komutunu çalıştırın')], notes: [], tables: [], modules: [], rows: [], totals: null }, cabling: null, structure: null };
   const sc = (r) => (r || []).map((p) => [p[0] * k, p[1] * k]);
-  const g = L.geom || {};
+  const g = liveGeom(L, doc); // yerleşim izi (placeKey) de bu biçimden: taşınan sınırın sonucu eski yerin olmasın
   const input = {
     ...L.prm,
     boundary: sc(g.boundary), obstacles: (g.obstacles || []).map(sc), paths: (g.paths || []).map((p) => ({ pts: sc(p.pts), width: p.width })),
@@ -389,6 +390,8 @@ function drawnZ(pts) {
     return [x, y, pts[a][2] + ((pts[b][2] - pts[a][2]) * (s[i] - s[a])) / (s[b] - s[a] || 1)];
   });
 }
+/** Ana hattın çizim noktaları. Hedef modülün tam altındaysa planda boy yoktur: hat zeminden modüle düşey çizilir */
+const homePts = (pts, c) => (pts.length === 1 ? [[c[0], c[1], Number.isFinite(pts[0][2]) ? pts[0][2] : c[2]], c] : drawnZ(pts));
 /** Arazili yerleşimin çizim nesneleri: modül, masa, string ve kablo gerçek kotlarındadır */
 function terrainEntities(L, { layout, cabling, terrain }, k) {
   const E = [], inv = 1 / k, F = arrayFrame(layout.frame.azimuth, layout.frame.northDeg), strOf = new Map(), P = ([x, y, z]) => ({ x: x * inv, y: y * inv, z: z * inv });
@@ -405,7 +408,7 @@ function terrainEntities(L, { layout, cabling, terrain }, k) {
   for (const s of cabling.strings) {
     const T = cabling.targets[Math.min(s.inv, cabling.targets.length - 1)], col = INV_COLORS[s.inv % INV_COLORS.length], ms = s.modules.map((id) => layout.modules[id]), c0 = ms[0].center3;
     E.push(line(LAYERS.string, col, ms.map((m) => m.center3), false, { pvString: s.id }));
-    [ms[0], ms[ms.length - 1]].forEach((m, i) => { const pts = drawnZ(route(m, T, 'home').pts); if (pts.length > 1) E.push(line(LAYERS.cable, col, pts, false, { pvString: `${s.id}${i ? '−' : '+'}` })); });
+    [ms[0], ms[ms.length - 1]].forEach((m, i) => { const pts = homePts(route(m, T, 'home').pts, m.center3); if (pts.length > 1) E.push(line(LAYERS.cable, col, pts, false, { pvString: `${s.id}${i ? '−' : '+'}` })); });
     E.push({ type: 'TEXT', layer: LAYERS.string, colorIndex: col, text: s.id, startPoint: { x: c0[0] * inv, y: c0[1] * inv }, endPoint: { x: c0[0] * inv, y: c0[1] * inv }, elevation: c0[2] * inv, textHeight: th, rotation: layout.frame.thetaU, xScale: 1, halign: 1, valign: 2, pvLayout: L.id, pvString: s.id });
   }
   return E;
@@ -452,6 +455,9 @@ export function layoutGap(designId, doc = getHost()?.modelDoc || getHost()?.doc)
   const dup = slots.filter((x) => str.get(slotId(x)) > x.ns).map(slotId), miss = slots.filter((x) => !str.has(slotId(x))).map(slotId);
   return have !== need || dup.length || miss.length ? { have, need, dup, miss } : null;
 }
+
+// GESDC ve ona bağlı bütün çıktılar: girdileri yerleştirmeden sonra değişen yerleşimin kablo boyları kullanılmaz
+setRunStale((L, project) => project === getHost()?.project?.() && !!layoutStale(L));
 
 /** Yerleşimi çizime işler (önceki çıktısı silinir; tek geri alma adımı) */
 export function placeLayout(doc, L, k = toM()) {
