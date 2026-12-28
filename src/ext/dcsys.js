@@ -6,6 +6,7 @@
 // Saf mantık: src/dc/{sc61660,battery,ups,ventilation,study,schema}.js, src/arcflash/dcarc.js · Belge: docs/features/dcsys.md
 // Kalıcılık: proje eklenti verisi project.ext.dcsys (.vcad ve tarayıcı proje kaydı). Çizim nesnesi üretmez; DXF'e yazılmaz.
 // Elektrik hesap raporuna registerReportSection ile bölüm ekler (reports.js / elreport.js düzenlenmez).
+import { boxMax } from '../ui/numinput.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerLispInstaller, extData, extOpen, getHost,
 } from '../ext-api.js';
@@ -75,7 +76,7 @@ const SEVM = { error: '✖', warning: '⚠', info: 'ℹ' };
 function kit(H, rerender) {
   const { h } = H;
   const val = (v) => (v === '' || v == null ? '' : String(v));
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: val(o[k]), 'data-k': k, style: 'width:80px', ...a,
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: val(o[k]), 'data-k': k, style: 'width:80px', ...a,
     onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; rerender(); } });
   const sel = (o, k, opts, a = {}) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); }, ...a },
     ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));

@@ -1,5 +1,6 @@
 // Hesap sekmesi (sağ panel): gerilim düşümü, kompanzasyon, trafo kısa devre, topraklama direnci, Iz, ısıl dayanım.
 // main.js'ten ayrıldı; uygulama nesnelerine ext-api host'u üzerinden erişir (h, $, fmt, toast, editor, app, modelDoc).
+import { boxMax } from './numinput.js';
 import { isTiltedOcs, planeCopy } from '../ocs.js';
 import { registry as EXT, getHost } from '../ext-api.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResistanceDwight, parallelRods, meshResistance, thermalCheck, K_THERMAL } from '../calc.js';
@@ -79,7 +80,7 @@ export function renderCalc() {
   if (calcKind === 'sc') { box.replaceChildren(kindSel, renderSc()); return; }
   const st = calcState;
   const res = h('div', { class: 'result' });
-  const inp = (k, attrs = {}) => { const el = h('input', { type: 'number', step: 'any', value: String(st[k]), ...attrs, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; update(); } }); return el; };
+  const inp = (k, attrs = {}) => { const el = h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k]), ...attrs, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; update(); } }); return el; };
   const sel = (k, opts) => { const el = h('select', { onchange: (e) => { st[k] = isNaN(+e.target.value) ? e.target.value : +e.target.value; if (k === 'phase') { st.U = st.phase === 3 ? 400 : 230; uIn.value = String(st.U); } update(); } }); for (const [v, l] of opts) el.append(h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)); return el; };
   const uIn = inp('U');
   const lIn = inp('L');
@@ -139,7 +140,7 @@ export function openCompensation(o = {}) {
 }
 function renderComp() {
   const st = compState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(st[k]) === v }, l)));
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);
@@ -195,7 +196,7 @@ function renderComp() {
 const scState = { Sn: 1000, U: 400, uk: 6, Pk: 0, Ssc: 0, c: 1.1, L: 0, S: 0 };
 function renderSc() {
   const st = scState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const cSel = h('select', { onchange: (e) => { st.c = +e.target.value; upd(); } }, h('option', { value: '1.1', selected: (st.c ?? 1.1) !== 1.05 }, (1.1).toLocaleString(numLocale(), { minimumFractionDigits: 2 })), h('option', { value: '1.05', selected: st.c === 1.05 }, (1.05).toLocaleString(numLocale(), { minimumFractionDigits: 2 })));
   g.append(h('label', {}, t('Trafo gücü SrT [kVA]')), inp('Sn'), h('label', {}, t('AG gerilimi U [V]')), inp('U'), h('label', {}, 'ukr [%]'), inp('uk'), h('label', {}, t('PkrT [kW] (0 = R ihmal)')), inp('Pk'),
@@ -225,7 +226,7 @@ function renderSc() {
 const earthState = { rho: 100, L: 1.5, d: 0.0254, n: 1, eta: 0.8, A: 400, Lm: 200, target: 5 };
 function renderEarth() {
   const st = earthState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);
   add(t('Toprak özdirenci ρ [Ω·m]'), inp('rho')); add(t('Çubuk boyu L [m]'), inp('L')); add(t('Çubuk çapı d [m]'), inp('d', { step: '0.001' }));
@@ -254,7 +255,7 @@ function renderEarth() {
 const izState = { ins: 'PVC', method: 'C', loaded: 3, ambient: 30, ground: 20, group: 1, groupMode: 'bunch', kgBuried: '', ksoil: '', S: 16, In: 63 };
 function renderIz() {
   const st = izState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = isNaN(+e.target.value) ? e.target.value : +e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)));
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);
@@ -294,7 +295,7 @@ function renderIz() {
 const thermState = { I: 10, t: 0.1, kKey: 'Cu-PVC', S: 16 };
 function renderThermal() {
   const st = thermState, res = h('div', { class: 'result' });
-  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
+  const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: String(st[k]), ...a, oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; upd(); } });
   const ksel = h('select', { onchange: (e) => { st.kKey = e.target.value; upd(); } }, ...Object.entries(K_THERMAL).map(([n, v]) => h('option', { value: n, selected: n === st.kKey }, `${n.replace('-', ' / ')} — k=${v}`)));
   const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
   const add = (l, el) => g.append(h('label', {}, l), el);

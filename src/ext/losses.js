@@ -1,6 +1,7 @@
 // Kayıp / enerji verimliliği raporu (KAYIPRAPOR), trafo seçimi, TOC/PEI karşılaştırması ve temel jeneratör boyutlandırması.
 // Hesap mantığı DOM'suzdur: src/losses.js (kayıplar, yıllık enerji) ve src/net/sources.js (seçim, TOC, PEI, jeneratör).
 // Durum proje kapsamlı eklenti verisinde (project.ext.losses → .vcad) saklanır. Belge: docs/features/losses.md
+import { boxMax } from '../ui/numinput.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost, lossLoadSource } from '../ext-api.js';
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
@@ -238,7 +239,7 @@ function resultNodes(A, { update, build }) {
   out.push(title(t('Trafo seçimi'), 'trafo'));
   const g = h('div', { class: 'prop-grid' });
   const set = (o, k, v, rebuild = true) => { o[k] = v; persist(); if (rebuild) build(); else update(); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), ...a, onchange: (e) => set(o, k, e.target.value === '' ? '' : +e.target.value) });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: o[k] === '' || o[k] == null ? '' : String(o[k]), ...a, onchange: (e) => set(o, k, e.target.value === '' ? '' : +e.target.value) });
   const selIn = (o, k, opts) => h('select', { onchange: (e) => set(o, k, e.target.value) }, ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(o[k]) === String(v) }, l)));
   g.append(h('label', {}, t('Yük')), selIn(s, 'load', [['auto', t('Panolardan (kök panolar, {Sload} kVA)', { Sload: fmt(net.Sload, 1) })], ['manual', t('Elle')]]));
   if (s.load === 'manual') g.append(h('label', {}, t('Yük gücü [kVA]')), numIn(s, 'loadKVA', { min: '0' }));
@@ -309,7 +310,7 @@ function resultNodes(A, { update, build }) {
   gg.append(h('label', { title: t('Kalkışta kısa süreli verilebilen kVA / anma kVA (üretici verisi)') }, t('Kalkış kVA kapasitesi [×Sr]')), numIn(gs, 'startCap', { min: '1', step: '0.1' }));
   out.push(gg);
   const gRows = gs.loads.map((l, i) => {
-    const c = (k, w = 56, type = 'number') => h('td', {}, h('input', { type, step: 'any', value: l[k] ?? '', style: `width:${w}px`, onchange: (e) => set(l, k, type === 'text' ? e.target.value : e.target.value === '' ? '' : +e.target.value) }));
+    const c = (k, w = 56, type = 'number') => h('td', {}, h('input', { type, step: 'any', max: boxMax(k), value: l[k] ?? '', style: `width:${w}px`, onchange: (e) => set(l, k, type === 'text' ? e.target.value : e.target.value === '' ? '' : +e.target.value) }));
     const kW = c('kW');
     if (genNoPower(l, A.noP).length) kW.append(h('span', { style: WARN }, ' ⚠ ' + t('eksik')));
     return h('tr', {}, c('name', 120, 'text'), kW, c('cos', 58),

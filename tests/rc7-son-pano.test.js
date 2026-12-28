@@ -151,3 +151,11 @@ test('komut arama kutusu: gündelik sözcük o işin komutunu öne getirir', asy
   assert.deepEqual(ad('priz'), ['DEVRE', 'MSPACE']); assert.deepEqual(ad('kaçak akım'), ['PANO', 'MSPACE', 'DEVRE']); assert.deepEqual(ad('çizgi'), ['MSPACE', 'DEVRE']);
   assert.deepEqual(ad('priz', (e) => e.primary !== 'DEVRE'), ['MSPACE', 'DEVRE'], 'inceleme süzgeci');
 });
+
+test('PANO: yüzde ve katsayı kutusunda "1.600" / "1.000" ondalık kalır (sınır %1600, cos φ 1000 olmaz); güçte binliktir', async () => {
+  const { boxMax } = await import('../src/ui/numinput.js');
+  assert.deepEqual([boxMax('limitTotal'), boxMax('cos'), boxMax('uk'), boxMax('P'), boxMax('toString')], [100, 1, 100, null, null]);
+  assert.deepEqual(oku('1.600', { max: String(boxMax('limitTotal')) }), [1.6, 0]); assert.deepEqual(oku('4.000', { max: String(boxMax('uk')) }), [4, 0]); assert.deepEqual(oku('1.600', { max: boxMax('P') }), [1600, 1]);
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['ui/panel-ui.js', 'ui/calc-panel.js', 'ext/dcsys.js', 'ext/gridconn.js', 'ext/losses.js', 'ext/mvprot.js', 'ext/tccview.js', 'ext/harmonics.js', 'ext/pvyield.js', 'main.js']) assert.match(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), /max: boxMax\(k\)/, f);
+});

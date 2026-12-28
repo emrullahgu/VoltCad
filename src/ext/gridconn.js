@@ -7,6 +7,7 @@
 //   GESKURAL, GESKURALYUKLE, GRIDCONNREGS                             kullanıcı kural kümesi (JSON) yükler
 // Kalıcılık: ayarlar proje eklenti verisinde (project.ext.gridconn → .vcad "panels" ve tarayıcı proje kaydı); kaynaklar
 // (FV / depolama) doc.net'tedir (AGMODELI). Çizim nesnesi üretmez; DXF'e yazılmaz.
+import { boxMax } from '../ui/numinput.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
   registerCommitHook, registerGridConnSource, extData, extOpen, getHost, registerDocState,
@@ -224,7 +225,7 @@ export function render(el) {
   const st = dgState();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
   const rerender = () => { persist(); memo = { key: null, val: null }; render(el); };
-  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeDg, H.toast)) rerender(); } });
+  const numIn = (o, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: o[k] === '' || o[k] == null ? '' : String(o[k]), style: 'width:70px', ...a, onchange: (e) => { if (ayarYaz(e.target, st, o, k, normalizeDg, H.toast)) rerender(); } });
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; o[k] = v === '' ? null : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (tl) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, tl);

@@ -2,6 +2,7 @@
 // Ik çizgileri), seçicilik değerlendirmesi + ayar önerileri, tablo içe aktarma (seçicilik CSV, eğri CSV, sigorta kapı
 // tablosu, açık JSON), SVG / PDF dışa aktarma, çizime yerleştirme, Hesap sekmesi ve elektrik hesap raporu bölümü.
 // Hesap çekirdeği: src/tcc/*.js (DOM'suz, tests/tcc*.test.js). Ayrıntı: docs/features/tcc.md
+import { boxMax } from '../ui/numinput.js';
 import { typedPoint } from '../cmdline/coord.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
@@ -62,7 +63,7 @@ const NOTE_GG = N_('Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriy
 // ---------------------------------------------------------------- küçük form yardımcıları
 function inputs(onChange) {
   const { h } = getHost();
-  const num = (obj, k, a = {}) => h('input', { type: 'number', step: 'any', value: obj[k] === '' || obj[k] == null ? '' : String(obj[k]), 'data-k': k, ...a,
+  const num = (obj, k, a = {}) => h('input', { type: 'number', step: 'any', max: boxMax(k), value: obj[k] === '' || obj[k] == null ? '' : String(obj[k]), 'data-k': k, ...a,
     onchange: (e) => { obj[k] = e.target.value === '' ? '' : +e.target.value; onChange(true); } });
   const txt = (obj, k, a = {}) => h('input', { value: obj[k] ?? '', 'data-k': k, ...a, onchange: (e) => { obj[k] = e.target.value; onChange(true); } });
   const sel = (obj, k, opts, a = {}) => h('select', { 'data-k': k, ...a, onchange: (e) => { const v = e.target.value; obj[k] = v !== '' && !isNaN(+v) && typeof opts[0][0] === 'number' ? +v : v; onChange(true); } },
