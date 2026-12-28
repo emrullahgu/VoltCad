@@ -1,6 +1,7 @@
 // VoltCad 2026 — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
-const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session } = require('electron');
+const electron = require('electron');
+const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session } = electron;
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -233,7 +234,7 @@ function loadWhenFree(w, left = 20) {
 ipcMain.handle('storage-free', () => (storageFree ||= !profileBusy(false)));
 
 function createWindow() {
-  const screen = require('electron').screen, dataDir = app.getPath('userData'); // screen yalnız 'ready'den sonra kullanılabilir
+  const screen = electron.screen, dataDir = app.getPath('userData'); // screen yalnız 'ready'den sonra kullanılabilir
   const place = winstate.placeWindow(winstate.read(fs, dataDir), winstate.displaysOf(screen));
   win = new BrowserWindow({
     ...(Number.isFinite(place.x) ? { x: place.x, y: place.y } : {}), width: place.width, height: place.height, minWidth: winstate.MIN.width, minHeight: winstate.MIN.height,
@@ -411,7 +412,7 @@ function run() {
     i18n.onLangChange(() => { if (profileMarkerWritten) writeProfileMarker(); }); // açılış iletişim kutusu sonraki açılışta aynı dilde
     i18n.onLangChange(buildMenu); // dil değişince (IPC 'i18n:set') macOS menüsü yeni dilde yeniden kurulur
     // macOS / Linux: bilgisayar kapanıyor — kurtarma kaydı hemen yazılır, sonra kaydetme sorusu (Windows: 'query-session-end')
-    try { require('electron').powerMonitor?.on('shutdown', (e) => { if (!state.dirty) return; e?.preventDefault?.(); sendFileEvent({ kind: 'flush' }); setTimeout(() => app.quit(), 1500); }); } catch { /* desteklenmiyor */ }
+    try { electron.powerMonitor?.on('shutdown', (e) => { if (!state.dirty) return; e?.preventDefault?.(); sendFileEvent({ kind: 'flush' }); setTimeout(() => app.quit(), 1500); }); } catch { /* desteklenmiyor */ }
     appReady = true;
     // Kendi dosyalarımız önde; 'ready'den önce gelen ikinci örnek dosyaları da sırada kalır (biri öbürünü düşürmez).
     // macOS: 'open-file' önceden geldiyse argv'ye bakılmaz (dosyalar orada olayla gelir)

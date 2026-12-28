@@ -12,6 +12,7 @@ const nodePath = require('node:path');
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_LIST = 400;
+const MAX_ENTRIES = 50000;
 const FONT_RE = /\.(ttf|ttc)$/i;
 // Geniş Unicode kapsamlı (Latin + Türkçe + Kiril + Yunanca; bazıları CJK) bilinen dosyalar → öncelik
 const PREFERRED = [
@@ -33,22 +34,28 @@ function fontDirs({ platform = process.platform, env = process.env, home = requi
 }
 
 /** Saf çekirdek (testlerde geçici klasörle sınanır) */
-function createFontStore({ fs, dirs }) {
+// Linux / macOS'ta yazı tipleri alt klasörlere dağılır ve dağıtım yüzlerce dosya kurar: sınır dolunca geniş kapsamlı (PREFERRED) dosyalar
+// yine alınır; yoksa Noto / Liberation sınırın dışında kalır ve PDF'e dar kapsamlı bir yazı tipi gömülürdü.
+function createFontStore({ fs, dirs, platform = process.platform }) {
+  const keepPreferred = platform !== 'win32';
   let index = null; // id → {path, name, file, size, rank}
   const scan = () => {
     const out = new Map();
+    let left = MAX_ENTRIES;
+    const isFull = () => out.size >= MAX_LIST && !keepPreferred;
     const walk = (dir, depth) => {
-      if (depth > 4 || out.size >= MAX_LIST) return;
+      if (depth > 4 || isFull()) return;
       let ents;
       try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
       for (const d of ents) {
-        if (out.size >= MAX_LIST) break;
+        if (isFull() || --left < 0) break;
         const full = nodePath.join(dir, d.name);
         if (d.isDirectory()) { walk(full, depth + 1); continue; }
         if (!d.isFile() || !FONT_RE.test(d.name)) continue;
+        const pi = PREFERRED.findIndex((p) => p.toLowerCase() === d.name.toLowerCase());
+        if (pi < 0 && out.size >= MAX_LIST) continue;
         let st; try { st = fs.statSync(full); } catch { continue; }
         if (!st.isFile() || st.size < 12 || st.size > MAX_BYTES) continue;
-        const pi = PREFERRED.findIndex((p) => p.toLowerCase() === d.name.toLowerCase());
         const id = `f${out.size.toString(36)}`;
         out.set(id, { id, path: full, file: d.name, name: d.name.replace(FONT_RE, ''), size: st.size, rank: pi >= 0 ? pi : 100 });
       }

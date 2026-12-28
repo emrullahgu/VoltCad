@@ -99,7 +99,7 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 | Dosyayı çift tıklayarak açma | Komut satırı argümanı | `open-file` olayı (ilk açılışta da, uygulama açıkken de) | `.deb`: yerel yol (`%F`); AppImage: `file://` adresi de olabilir (`%U`), yola çevrilir |
 | Uygulama menüsü | Yok (gizli; uygulamanın kendi şeridi var) | Asgari menü: *VoltCad 2026* (Hakkında, Gizle ⌘H, Çık ⌘Q), *Düzen* (Geri al, Kes/Kopyala/Yapıştır, Tümünü seç), *Pencere*. macOS'ta ⌘C/⌘V/⌘X/⌘A/⌘Z ve ⌘Q bu menü rolleriyle çalışır | Yok (gizli) |
 | Son pencere kapanınca | Uygulama kapanır | Uygulama kapanır (macOS geleneğinden farklı olarak Dock'ta kalmaz) | Uygulama kapanır |
-| Dosya yolu büyük/küçük harf | Duyarsız | Genellikle duyarsız (APFS varsayılanı) | Duyarlı |
+| Dosya yolu büyük/küçük harf | Duyarsız | Genellikle duyarsız (APFS varsayılanı) | Duyarlı. Çizimin başvurduğu resim, PDF ve dış referansta tam ad yoksa yalnız harf büyüklüğü farklı tek dosya kullanılır; birden çok varsa "Bulunamadı" denir |
 | Kod imzası | Yok (SmartScreen uyarısı) | Ad-hoc (Gatekeeper uyarısı) | Gerekmez |
 | Otomatik güncelleme | Yok | Yok | Yok |
 
