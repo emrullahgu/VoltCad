@@ -622,7 +622,8 @@ const staleRowsOf = (list, circuits, nested) => list.flatMap((pn) => (pn.circuit
  * boyu, aynı eksik için onaylanmış ya da zaten "kontrol edilemedi" işaretli P (electrical.js markPowerGap).
  * off: güzergâhın uğramadığı semboller (electrical.js offRoute): cetveldeki L çizimle aynı olsa da hattın gerçek boyu değildir.
  * lum: armatür değişmiş, sembollerdeki güç eski kalmış (W); "Çizimden güncelle" düzeltmez, sembol gücü de yazılmalıdır.
- * @returns {{pano, no: string, diffs: {field: 'P'|'L', drawing: number, panel: number}[], missing?: true, stale?: true, gap?: {bad: number, nested: number}, off?: {ids: string[], panel: boolean}, lum?: {ids: number[], from: number, to: number}}[]}
+ * lost: çizimden ölçülmüş L'nin güzergâhı silinmiş (eski boy, m); güzergâh yeniden çizilince ya da L elle yazılınca kalkar.
+ * @returns {{pano, no: string, diffs: {field: 'P'|'L', drawing: number, panel: number}[], missing?: true, stale?: true, lost?: number, gap?: {bad: number, nested: number}, off?: {ids: string[], panel: boolean}, lum?: {ids: number[], from: number, to: number}}[]}
  */
 export function scheduleDrift(doc, list = [], { unitM = null, snap = drawingCircuits(doc, list), unsynced = null } = {}) {
   const { circuits, nested } = snap, out = new Map();
@@ -644,6 +645,10 @@ export function scheduleDrift(doc, list = [], { unitM = null, snap = drawingCirc
     const c = circuits.get(key);
     if (c && list.some((p) => p.name === c.pano)) out.set(key, { pano: c.pano, no: String(c.devre), diffs: [], ...out.get(key), lum });
   }
+  if (snap.routes) for (const key of new Set([...circuits.keys(), ...nested.keys()])) { // çizimden ölçülmüş boyun güzergâhı artık yok; elle yazılmış boy kullanıcınındır
+    const { pano, devre } = circuits.get(key) || nested.get(key), row = snap.routes.get(key) ? null : list.find((p) => p.name === pano)?.circuits?.find((r) => String(r.no) === String(devre)), z = row?._ciz;
+    if (z?.L > 0 && +row.L === z.L && !z.el?.L) out.set(key, { pano, no: String(devre), diffs: [], ...out.get(key), lost: z.L });
+  }
   for (const s of staleRowsOf(list, circuits, nested)) out.set(circuitKey(s.pano, s.no), { pano: s.pano, no: s.no, diffs: [], stale: true });
   return [...out.values()].sort((a, b) => natural(a.pano, b.pano) || natural(a.no, b.no));
 }
@@ -656,7 +661,9 @@ export function driftFor(drift, list, pn) {
 const DRIFT_ROWS = 6, DRIFT_PANELS = 8;
 /** PANO penceresindeki düğme: sembol ve cetvel gücünü armatürün gücüne getirir */
 export const LUM_BUTTON = N_('Armatür gücüyle güncelle');
-const lumOnly = (d) => !!d.lum && !d.off && !d.diffs.length && !d.missing && !d.gap;
+/** Yalnız güzergâhı bozuk devreler: "Çizimden güncelle" düzeltmez */
+export const routeOnly = (drift) => drift.length > 0 && drift.every((d) => (d.off || d.lost) && !d.lum && !d.diffs.length && !d.missing && !d.gap);
+const lumOnly = (d) => !!d.lum && !d.off && !d.lost && !d.diffs.length && !d.missing && !d.gap;
 /** Pano başına bir satır: "TP-1: 1 (P cetvelde …), 2 (…)"; uzun liste kısaltılır. brief: yalnız numaralar. T: arayüz t, çıktı tOut */
 export function driftLines(drift, T = t, { brief = false } = {}) {
   const f = (v, d) => (T === tOut ? fmtNumOut : fmtNum)(v, d), by = new Map();
@@ -664,21 +671,22 @@ export function driftLines(drift, T = t, { brief = false } = {}) {
   const why = (d) => [
     d.missing ? T(N_('cetvelde satırı yok')) : '', d.stale ? T(N_('çizimde sembolü yok; gerekmiyorsa cetvelden silin')) : '',
     ...d.diffs.map((x) => (x.field === 'P' ? T(N_('P cetvelde {panel} kW, çizimde {drawing} kW'), { panel: f(x.panel, 3), drawing: f(x.drawing, 3) }) : T(N_('L cetvelde {panel} m, çizimde {drawing} m'), { panel: f(x.panel, 1), drawing: f(x.drawing, 1) }))),
-    d.gap ? powerGapText(d.gap, T) : '', d.off ? offRouteText(d.off, T) : '', d.lum ? T(N_('armatürlerin gücü {to} W, sembollerde {from} W: "{button}"'), { to: f(d.lum.to, 1), from: f(d.lum.from, 1), button: T(LUM_BUTTON) }) : '',
+    d.gap ? powerGapText(d.gap, T) : '', d.off ? offRouteText(d.off, T) : '', d.lost ? T(N_('çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin'), { L: f(d.lost, 1) }) : '', d.lum ? T(N_('armatürlerin gücü {to} W, sembollerde {from} W: "{button}"'), { to: f(d.lum.to, 1), from: f(d.lum.from, 1), button: T(LUM_BUTTON) }) : '',
   ].filter(Boolean).join('; ');
   const out = [...by].slice(0, DRIFT_PANELS).map(([pano, ds]) => `${pano}: ${[...ds.slice(0, DRIFT_ROWS).map((d) => (brief ? d.no : `${d.no} (${why(d)})`)), ...(ds.length > DRIFT_ROWS ? [T(N_('ve {n} devre daha'), { n: ds.length - DRIFT_ROWS })] : [])].join(', ')}`);
   if (by.size > DRIFT_PANELS) out.push(T(N_('ve {n} pano daha'), { n: by.size - DRIFT_PANELS }));
   return out;
 }
 /** Listenin başlığı: genel sonucun yerine yazılır */
-export const driftHead = (T = t, drift = []) => T(N_('Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp "{button}" düğmesine basın:'), { button: T(drift.length && drift.every(lumOnly) ? LUM_BUTTON : N_('Çizimden güncelle')) });
+export const driftHead = (T = t, drift = []) => routeOnly(drift) ? T(N_('Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:')) : T(N_('Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp "{button}" düğmesine basın:'), { button: T(drift.length && drift.every(lumOnly) ? LUM_BUTTON : N_('Çizimden güncelle')) });
 /** Tek satırlık not (CSV ve çizilen cetvel; çıktı dili); fark yoksa '' */
 export const driftNote = (drift, T = tOut) => {
   // güzergâhı eski yerinde kalan devreyi "Çizimden güncelle" düzeltmez: ayrı söylenir
-  const off = drift.filter((d) => d.off), lum = drift.filter((d) => d.lum), rest = drift.filter((d) => (!d.off && !d.lum) || d.diffs.length || d.missing || d.gap), list = (x) => driftLines(x, T, { brief: true }).join('; ');
+  const off = drift.filter((d) => d.off), lost = drift.filter((d) => d.lost), lum = drift.filter((d) => d.lum), rest = drift.filter((d) => (!d.off && !d.lum && !d.lost) || d.diffs.length || d.missing || d.gap), list = (x) => driftLines(x, T, { brief: true }).join('; ');
   return [
     rest.length ? T(N_('cetvel çizimle uyumlu değil ({list}); PANO penceresinde "{button}" düğmesine basın'), { list: list(rest), button: T(N_('Çizimden güncelle')) }) : '',
     off.length ? T(N_('sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin'), { list: list(off) }) : '',
+    driftLines(lost.map((d) => ({ ...d, diffs: [], missing: 0, gap: 0, off: 0, lum: 0 })), T).join('; '),
     lum.length ? T(N_('armatür değişmiş, sembol ve cetvel gücü eski kalan devreler ({list}); PANO penceresinde "{button}" düğmesine basın'), { list: list(lum), button: T(LUM_BUTTON) }) : '',
   ].filter(Boolean).join('; ');
 };
@@ -725,7 +733,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   const off = offRoute(doc, circuits, list.map((p) => p.name));
   for (const [key, o] of off) { const c = circuits.get(key); out.offRoutes.push({ key, pano: c.pano, devre: c.devre, ids: o.ids.length ? o.ids : panelSymbolIds(doc, c.pano), off: o }); }
   out.offRoutes.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
-  out.drift = scheduleDrift(doc, list, { unitM, snap: { circuits, nested, routes, off, lum: lumPowerOf(doc) }, unsynced: out.unsynced });
+  out.drift = scheduleDrift(doc, list, { unitM, snap: { circuits, nested, routes: routes || routeLengths(doc, list.map((p) => p.name)), off, lum: lumPowerOf(doc) }, unsynced: out.unsynced });
 
   // gücü boş / okunamayan ya da blok / dizi içinde kalan sembolü olan devreler: P yalnız alt sınırdır
   for (const key of new Set([...circuits.keys(), ...nested.keys()])) {

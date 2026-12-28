@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "図面に経路がありません。L = {L} m は削除された経路の長さです。DEVRE で描き直すか、L を手入力してください",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "リストが図面と一致しないため、総合結果を確認できませんでした。次の回路の経路を修正してください:",
+  "Güzergâhı DEVRE ile yeniden çizin": "DEVRE で経路を描き直してください",
+  "METRAJ tablosu": "METRAJ 数量表",
+  "Çizimdeki METRAJ tablosu eski": "図面の METRAJ 数量表が古くなっています",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "図面の METRAJ 数量表が古くなっています: 配置後に図面または分電盤リストが変更されました",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "表を削除し、METRAJ ウィンドウから配置し直してください",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "図面に配置済みの単線結線図、分電盤リスト、幹線系統図、数量表は古い値のままです。SEMAGUNCELLE でその場で更新してください"
+}

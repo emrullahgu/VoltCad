@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "brak trasy na rysunku, L = {L} m to długość usuniętej trasy: narysuj ją ponownie poleceniem DEVRE albo wpisz L ręcznie",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "Zestawienie nie zgadza się z rysunkiem, nie można było sprawdzić wyniku ogólnego. Popraw trasę tych obwodów:",
+  "Güzergâhı DEVRE ile yeniden çizin": "Narysuj trasę ponownie poleceniem DEVRE",
+  "METRAJ tablosu": "Tabela METRAJ",
+  "Çizimdeki METRAJ tablosu eski": "Tabela METRAJ na rysunku jest nieaktualna",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "Tabela METRAJ na rysunku jest nieaktualna: później zmieniono rysunek lub zestawienie rozdzielnicy",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "Usuń tabelę i wstaw ją ponownie z okna METRAJ",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "Schemat jednokreskowy, zestawienie, schemat pionu lub tabela przedmiaru wstawione do rysunku nadal pokazują stare wartości: odśwież je na miejscu poleceniem SEMAGUNCELLE"
+}

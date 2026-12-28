@@ -73,7 +73,8 @@ test('jeneratör: MOTORKALKIS yol verici ayarı yük listesine alınır ve deği
   assert.equal(computeAll({ list: [p], source: null, st }).gen.stale, true);
   near(S(genLoadsFromPanels([p])), 5 * 30 / (0.92 * 0.85), 0.05); // 191,8 kVA
   delete c.startLim;
-  near(S(genLoadsFromPanels([p])), 0.5 * 7.5 * 30 / (0.92 * 0.85), 1e-6, 'sınır girilmemişse önceki kabul (0,5·Ist)');
+  // eski beklenti 0,5·Ist = 3,75×In idi: MOTORKALKIS aynı satırda 3×In kabul eder; iki pencere aynı motora iki kalkış gücü veriyordu (senaryo bulgusu 4)
+  near(S(genLoadsFromPanels([p])), 3 * 30 / (0.92 * 0.85), 1e-6, 'sınır girilmemişse MOTORKALKIS kabulü (3×In)');
   Object.assign(c, { start: 'AT', startTap: 0.8 }); // hat tarafı a²: 0,64·7,5·38,36 = 184,1 kVA
   const at = genLoadsFromPanels([p]);
   assert.equal(at[0].start, 'AT'); near(S(at), 0.64 * 7.5 * 30 / (0.92 * 0.85), 0.05);

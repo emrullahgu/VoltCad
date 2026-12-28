@@ -10,7 +10,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 |---|---|
 | `PANO`, `PANEL`, `TEKHAT` | Pano cetveli penceresini açar: devreler, besleme, ana şalter, denetim sonucu, tek hat şeması ve cetveli çizime yerleştirme |
 | `DEVRE`, `CIRCUIT`, `LINYE`, `DEVREATA` | Seçilen priz ve armatür sembollerini bir panonun devresine bağlar: pano, devre no ve sembol başına güç sorulur; güzergâh ve etiket çizilir, güç ve boy cetvele aktarılır |
-| `SEMAGUNCELLE`, `SEMAYENILE`, `UPDATEDIAGRAMS` | Çizimdeki eskimiş tek hat, cetvel, kolon şeması, KORUMA grafiği, FV tek hat şeması ve pano ön görünüşünü yerinde yeniden çizer |
+| `SEMAGUNCELLE`, `SEMAYENILE`, `UPDATEDIAGRAMS` | Çizimdeki eskimiş tek hat, cetvel, kolon şeması, KORUMA grafiği, FV tek hat şeması, pano ön görünüşü ve METRAJ tablosunu yerinde yeniden çizer |
 | `METRAJ`, `BOQ`, `KESIF` | Kablo boyları, şalt malzemesi ve sembol adetlerini listeler |
 
 ## Tek fazlı yükler ve üst pano
@@ -100,6 +100,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip ya da o semboller kaldırılıp yeniden aktarılınca kalkar. P cetvelde elle yazılınca da kalkar (aynı değer yeniden yazılabilir) ve sonraki aktarımlarda geri gelmez; devrenin sembolleri ya da güçleri değişirse yeniden kontrol edilemez olur. Elle yazılan P çizimdeki bilinen toplamdan küçükse geçerli sayılmaz.
 - Blok ya da ilişkili dizi içindeki sembollerin gücü toplanmaz; devre aynı biçimde "kontrol edilemedi" olur. EXPLODE ile parçalayıp yeniden aktarın. TESISATDENETIM iki durumu da "Gücü tam okunamayan devreler" bölümünde listeler. Dış referanstaki semboller sayılmaz.
 - Güzergâh boyuna yay parçaları gerçek uzunluğuyla girer. R12 DXF'ten açılan çizimde çoklu çizgi eski biçimdedir (POLYLINE); güzergâh, kanal ve boru metrajı, şema telleri ondan da okunur. Bu biçimde devre bilgisi yazılmaz, güzergâh etiketinden tanınır: ucu yalnız bir devrenin etiketli güzergâhına değen etiketsiz kol da o devrenin boyuna girer. İki devreye değen ya da güzergâhın başından (pano ucu) çıkan etiketsiz çizgi sayılmaz.
+- Güzergâhı silinen (ya da çizgilere parçalanan) devrede çizimden ölçülmüş L cetvelde kalır ama güncel sayılmaz: PANO, hesap raporu, CSV, METRAJ, MALIYET, TESISATDENETIM, ONKONTROL ve MESAJLAR bunu yazar, genel sonuç "kontrol edilemedi" olur. Güzergâhı DEVRE ile yeniden çizin ya da L değerini elle girin; elle girilen L (aynı sayı da olsa) geçerlidir. Silme geri alınınca uyarı kalkar.
 - Sembol ya da pano taşınıp güzergâh eski yerinde kalırsa "Çizimden güncelle" boyu düzeltemez. Program bunu ayrıca bulur ("güzergâhın dışında"), genel sonuç "uygun" yazılmaz; DEVRE ya da AUTODEVRE ile güzergâh yeniden çizilir. Yalnız programın çizdiği biçimdeki güzergâha bakılır; elle çizilmiş ortak hat bildirilmez. Sınır, sembolün kendi büyüklüğüdür.
 - Üç fazlı priz içeren yeni devre 3F ve 5 damarlı açılır. Yeni tek fazlı devre en az yüklü faza yazılır.
 - Başka programda kaydedilmiş çizimde güzergâh, üzerindeki etiketten tanınır. Pano adında boşluk olabilir: `Zemin Kat/3  NYM 3x2,5`; bu ad yalnız o pano projede ya da çizimde varsa tanınır. Katmandaki kablo yazıları (`NYY 3x25/16`) ve notlar (`kesit 3/4`) devre etiketi sayılmaz.
@@ -113,11 +114,13 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 ## Eskiyen şemaları yenileme (SEMAGUNCELLE)
 
-`SEMAGUNCELLE` (`SEMAYENILE`, `UPDATEDIAGRAMS`; Elektrik menüsü → Tek hat ve pano) çizimdeki eskimiş bütün şemaları yerinde yeniden çizer: PANO tek hat şeması ve cetveli, kolon şeması, KORUMA zaman–akım grafiği, GESSLD FV tek hat şeması, PANOGORUNUS ön görünüşü.
+`SEMAGUNCELLE` (`SEMAYENILE`, `UPDATEDIAGRAMS`; Elektrik menüsü → Tek hat ve pano) çizimdeki eskimiş bütün şemaları yerinde yeniden çizer: PANO tek hat şeması ve cetveli, kolon şeması, KORUMA zaman–akım grafiği, GESSLD FV tek hat şeması, PANOGORUNUS ön görünüşü, METRAJ tablosu.
 
 - Şemanın yeri, boyu, dönüklüğü ve katmanı korunur. Kopyalanmış şemaların her biri kendi yerinde yenilenir. Güncel şemaya dokunulmaz.
 - Yalnız programın çizdiği nesneler değişir; şemanın çevresine elle eklediğiniz çizgi, yazı ve ölçü kalır. Programın yazdığı bir yazıyı elle değiştirdiyseniz yenilenen şemada güncel değer yazar.
 - Ön görünüş bloktur: tanımı yenilenir, bütün kopyaları (paftadakiler de) birlikte değişir. Bloğa elle nesne eklenmiş ya da silinmişse yenilenmez, söylenir.
+- **METRAJ tablosu:** satırları ya da eksik / eski veri uyarıları bugünkü metrajdan farklıysa tablo eskidir (`METRAJ.CIZIMESKI`, uyarı). Belge dilini değiştirmek tabloyu eski yapmaz. Cetvel çizimden güncellenmemişse yenilenen tablonun notunda bu da yazar; önce **Çizimden güncelle**, sonra `SEMAGUNCELLE`. Eski sürümde yerleştirilmiş tablo için "güncelliği kontrol edilemedi" yazılır: silip yeniden yerleştirin.
+- TCC penceresinden çizime konan zaman–akım grafiği (E-TCC) bu kapsamda değildir: projede tek TCC çalışması saklanır, çizimde birden çok çalışmanın grafiği olabilir. Çalışma değişince grafiği silip yeniden yerleştirin.
 - Bütün yenileme tek geri alma adımıdır (`U`).
 - Yenilenemeyen şema olduğu gibi kalır ve nedeni yazılır: panosu projede yok, katmanı kilitli, eski sürümde yerleştirilmiş, başlığı ya da çoğu silinmiş, parçaları (ör. yalnız cetveli) ayrı taşınmış ya da aynalanmış.
 - Bütünüyle sildiğiniz bölüm (ör. cetvel) geri gelmez; yalnız FV tek hat şemasında (GESSLD) silinen parçalar da geri gelir. Şemadan elle kopyaladığınız parçalar yerinde kalır ve yenilenmez.
@@ -135,7 +138,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - BOYUTLANDIR **Uygula** ve PANO **Kesitleri boyutlandır**, programın yazdığı linye etiketlerini (`TP-1/3  NYM 3x6`) cetvelle aynı geri alma adımında yeni kabloya getirir.
 - Etiket başka bir yolla cetvelden ayrılırsa PANO, TESISATDENETIM, DENETLE, KURALDENETIM (`NET.LABEL`) ve ONKONTROL devreyi iki kabloyla birlikte yazar. PANO **Çizimden güncelle** ya da TESISATDENETIM **Etiketleri güncelle** düğmesi etiketi cetvele getirir.
 - Elle değiştirilen, kilitli katmandaki ve blok içindeki etiketlere dokunulmaz; adlarıyla bildirilir. Yalnız yazım farkı (`2,5` / `2.5`) fark sayılmaz. Bu işaret DXF'te de saklanır. Eski sürümle yapılmış çizimin etiketinde yalnız kablo adı yazıyorsa program yazmış sayılır.
-- Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ve metraj tablosu yenilenmez; Uygula bunu söyler. Şema ve cetveli `SEMAGUNCELLE` yeniler; metraj tablosunu silip yeniden yerleştirin.
+- Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ve metraj tablosu kendiliğinden yenilenmez; Uygula bunu söyler. Hepsini `SEMAGUNCELLE` yeniler.
 
 ## Metraj
 

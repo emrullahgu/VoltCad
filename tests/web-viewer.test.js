@@ -229,9 +229,9 @@ test('hesap kuralı paketleri ve başvurulmayan işçi görüntüleyici çıktı
   await assert.rejects(f.electricalReport(), /elreport/);
   assert.throws(() => dropElReport('const x = 1;'), /bulunamadı/); assert.equal(classifyCommand('elreport'), 'deny');
   // pano ve metraj pencereleri: komutları yasak, çağrılırsa hata verir
-  const panosuz = dropPanelUi(main); assert.ok(!panosuz.includes('./ui/panel-ui.js'));
+  const panosuz = dropPanelUi(main); assert.ok(!panosuz.includes('./ui/panel-ui.js') && !panosuz.includes('./boq.js')); assert.equal(main.split('projectBoq(').length, 2, 'metraj hesabı src/main.js içinde yalnız yasak yerleştirme komutunda');
   const g = await import('data:text/javascript,' + encodeURIComponent(/const initPanelUI = [^\n]+/.exec(panosuz)[0].replace('const', 'export const')));
-  g.initPanelUI({}); for (const k of ['panelDialog', 'boqDialog']) assert.throws(() => g[k](), /panel-ui/);
+  g.initPanelUI({}); for (const k of ['panelDialog', 'boqDialog', 'projectBoq', 'boqEntities']) assert.throws(() => g[k](), /panel-ui/);
   assert.throws(() => dropPanelUi('const x = 1;'), /bulunamadı/); for (const k of ['panel', 'boq', 'panelplace']) assert.equal(classifyCommand(k), 'deny', k);
   const bundle = {
     'assets/main-A1.js': { type: 'chunk', code: 'new Worker(new URL("bvhworker-B2.js",import.meta.url))' },

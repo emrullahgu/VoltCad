@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "no route in the drawing, L = {L} m is the length of the deleted route: redraw it with DEVRE or enter L by hand",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "The schedule does not match the drawing, the overall result could not be checked. Correct the route of these circuits:",
+  "Güzergâhı DEVRE ile yeniden çizin": "Redraw the route with DEVRE",
+  "METRAJ tablosu": "METRAJ table",
+  "Çizimdeki METRAJ tablosu eski": "The METRAJ table in the drawing is out of date",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "The METRAJ table in the drawing is out of date: the drawing or the panel schedule changed after the table was placed",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "Delete the table and place it again from the METRAJ window",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "A single-line diagram, schedule, riser diagram or quantity table placed in the drawing still shows the old values: redraw it in place with SEMAGUNCELLE"
+}

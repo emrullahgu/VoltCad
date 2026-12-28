@@ -34,6 +34,7 @@ import {
   solveLoadFlow, summarize, buildLfNetwork, normalizeLfSettings, pickMode, busSk, LF_SOLVERS, PHASES, addCapLoad,
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
+import { CODE_LETTERS, codeLetterSlr } from './kst.js';
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import { csvRow, csvValue } from '../csvout.js';
 import { resolveBus } from './model.js';
@@ -42,7 +43,6 @@ import { toOut } from '../i18nout.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
-const HP_KW = 0.746; // 1 hp (mekanik) ≈ 0,7457 kW
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
@@ -56,16 +56,7 @@ export const MS_METHODS = {
   SS: { label: t('Yumuşak yol verici (akım sınırı)'), model: 'I' },
   VFD: { label: t('Frekans çevirici (≈ anma akımı)'), model: 'I' },
 };
-/** Kod harfi → kilitli rotor kVA/hp aralığı [alt, üst) (V: ≥ 22,4; üst sınır olarak 22,4 alınır) */
-export const CODE_LETTERS = {
-  A: [0, 3.15], B: [3.15, 3.55], C: [3.55, 4.0], D: [4.0, 4.5], E: [4.5, 5.0], F: [5.0, 5.6], G: [5.6, 6.3], H: [6.3, 7.1], J: [7.1, 8.0],
-  K: [8.0, 9.0], L: [9.0, 10.0], M: [10.0, 11.2], N: [11.2, 12.5], P: [12.5, 14.0], R: [14.0, 16.0], S: [16.0, 18.0], T: [18.0, 20.0], U: [20.0, 22.4], V: [22.4, 22.4],
-};
-/** Kod harfinden kilitli rotor gücü oranı sLR [kVA/kW] (aralığın üst sınırı — güvenli taraf) */
-export function codeLetterSlr(letter) {
-  const r = CODE_LETTERS[String(letter ?? '').trim().toUpperCase()];
-  return r ? r[1] / HP_KW : null;
-}
+export { CODE_LETTERS, codeLetterSlr };
 /** Standart / kaynak başvuruları (yalnız numara ve ad) */
 export const REFS = {
   guide: t('IEEE 3002.7-2018 (motor kalkışı etüdü önerilen uygulaması) — yöntem'),
@@ -178,7 +169,7 @@ export function motorData(row = {}, { Unom = 400, conn = '3F' } = {}, st = norma
   } else if (method === 'VFD') {
     // d3c/vfdload: satırda sürücü giriş güç katsayısı (pfIn) varsa o, yoksa etüt ayarı vfdCos
     const vc = num(row.pfIn) > 0 && +row.pfIn <= 1 ? +row.pfIn : st.vfdCos;
-    model = 'I'; Sline = vfdK * Sin; cosLine = vc; kT = null; note = `${nf(vfdK, 2)}×In, cos φ ${nf(vc, 2)}`;
+    model = 'I'; Sline = (vfdK * Pn) / (eta * (num(row.pfIn) > 0 ? Math.min(cos, vc) : cos)); cosLine = vc; /* hattın kVA'sı: panel.js supplyCos kuralı */ kT = null; note = `${nf(vfdK, 2)}×In, cos φ ${nf(vc, 2)}`;
   }
   return {
     Pn, eta, cos, Sin, In, kst, kstSrc, SLR, ILR, ZLR, cosst, method, methodLabel: MS_METHODS[method].label, tap, ssLim, vfdK, tst, tlr,

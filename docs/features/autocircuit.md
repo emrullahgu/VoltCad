@@ -21,6 +21,7 @@ Ayrı ayrı listelenir (her satırda ilgili nesneleri seçen "Seç" düğmesi): 
 - Iz′ = Iz · kθ · kg — Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5 (PVC/XLPE; yüklü iletken 1F: 2, 3F: 3), kθ: Tablo B.52.14, kg: Tablo B.52.17.
 - %e ≤ pano %e sınırı; kaynaktan Σ%e ≤ proje Σ sınırı (girilmişse).
 - Otomatik kesme Zs·Ia ≤ U0 — IEC 60364-4-41, 411.4.4; Ze girilmiş ya da türetilmişse. Zs = Ze + √(R² + X²), R = c·L/(k·S) + c·L/(k·Spe), c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C), X = 2·x′·L, Spe = S; Ia = 5/10/20·In (B/C/D, IEC 60898-1 ani açma üst sınırı), 125 A üstünde kompakt şalter: Ia = 1,2·Ii (IEC 60947-2; Ii girilmemişse 10·In kabul). Besleme döngüsü hatası da raporlanır.
+- Güzergâhı silinmiş devrenin çizimden ölçülmüş L değeri geçerli sayılmaz (`pano-tutarlilik.md`): güzergâhı yeniden çizin ya da L'yi elle girin.
 - Güzergâhın uğramadığı sembol ya da pano varsa L geçersiz sayılır ve panonun sonucu "uygun" olamaz (sınır ve kapsam: `pano-tutarlilik.md`); "Çizimden güncelle" bunu gidermez, güzergâh DEVRE ile yeniden çizilir.
 
 ## Kabuller

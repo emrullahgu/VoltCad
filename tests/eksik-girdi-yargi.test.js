@@ -125,7 +125,8 @@ test('motor kst: girilmemişse 7 kabulü cetvelde, kısa devrede ve jeneratör h
   const m = { name: 'Pompa', kW: 15, cos: 0.85, eta: '', kst: '', motor: true, start: 'DOL' };
   const g = sizeGenerator({ loads: [m] });
   assert.match(g.warnings.join('\n'), /Pompa.*Ist\/In = 7/);
-  assert.equal(sizeGenerator({ loads: [{ ...m, eta: 0.9, kst: 7 }] }).Sreq, g.Sreq); // kabul değerleri sonucu değiştirmez
+  // kabul 0,9 idi; PANO ve MOTORKALKIS 0,85 kabul ettiği için jeneratör küçük seçiliyordu (senaryo bulgusu 3)
+  assert.match(g.warnings.join(), /η = 0,85/); assert.equal(sizeGenerator({ loads: [{ ...m, eta: 0.85, kst: 7 }] }).Sreq, g.Sreq); // kabul değerleri sonucu değiştirmez
   assert.ok(!sizeGenerator({ loads: [{ ...m, eta: 0.9, kst: 7 }] }).warnings.some((w) => /Pompa \(/.test(w)));
 });
 

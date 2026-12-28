@@ -16,6 +16,7 @@ import { diagramClassifier, legendText } from './diagsym.js';
 import { scheduleDrift, driftNote } from './autocircuit.js';
 import { unitToMeter } from './calc.js';
 import { fold } from './prices.js';
+import { tagDrawing } from './panelmark.js';
 import { getAttr, symbolInfo } from './electrical.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
@@ -241,8 +242,8 @@ export function boqCsv(b) {
   return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
-/** Çizime metraj tablosu (çizgi + yazı) */
-export function boqEntities(doc, b, at, h) {
+/** Çizime metraj tablosu (çizgi + yazı); mark: src/ext/placed.js boqMark (tablo sonradan eskiyince bildirilir, SEMAGUNCELLE yerinde yeniler) */
+export function boqEntities(doc, b, at, h, mark = '') {
   const LY = 'E-METRAJ';
   if (!doc.layers.has(LY)) doc.addLayer(LY, '#00ffff');
   const E = [];
@@ -270,7 +271,7 @@ export function boqEntities(doc, b, at, h) {
   let cx = x0;
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, y); if (k < cols.length) cx += cols[k] * h; }
   b.notes.forEach((t, i) => text(tOut('Not {n}: {text}', { n: i + 1, text: t }), x0, y - h * (1.6 + i * 1.4), h * 0.75));
-  return E;
+  return tagDrawing(E, at, h, mark, E[0]);
 }
 
 // Maliyet (src/boqcost.js) aynı kablo adı normalleştirmesini kullanır

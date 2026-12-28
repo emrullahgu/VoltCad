@@ -89,7 +89,7 @@ sources: {kaynakId: {xdp, rx}}, sequence: {on, unlistedOff, steps: [{t, motors: 
    | YD (yıldız-üçgen) | sabit empedans 3·Z_LR | S_LR/3 | 1/3 |
    | AT (oto-trafo, a) | sabit empedans Z_LR/a² | a²·S_LR | a² |
    | SS (yumuşak yol verici) | sabit akım k·In (k·In ≤ I_LR) | k·S_giriş | (k·In/I_LR)² |
-   | VFD (frekans çevirici) | sabit akım k·In, cos φ ≈ 0,95 | k·S_giriş | hesaplanmaz |
+   | VFD (frekans çevirici) | sabit akım k·In, cos φ ≈ 0,95 | k·S_giriş (cos φ: sürücü girişi, motorunkinden büyük alınmaz) | hesaplanmaz |
 
    Yıldız-üçgen geçiş darbesi, oto-trafo kaçak / mıknatıslanma empedansı ve yumuşak yol vericinin harmonikleri modellenmez.
 5. **Diğer yükler** yük akışı ayarındaki yük modelindedir (varsayılan sabit güç: gerilim düştükçe akım artar). Kalkan motor

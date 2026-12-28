@@ -7,7 +7,7 @@ import { cableShown } from './cabletext.js';
 import { NORMAL_MODE } from './net/opmodes.js';
 
 export const PLACED_FLAG = '_panoCiz', MEMBER_FLAG = '_cizim';
-const hash = (s) => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = (Math.imul(b, 33) + c) >>> 0; } return a.toString(36) + b.toString(36); };
+export const hash = (s) => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = (Math.imul(b, 33) + c) >>> 0; } return a.toString(36) + b.toString(36); };
 const r2 = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : Math.round(+v * 100) / 100 + 0); // çizimde en çok iki hane yazılır
 const r1 = (v) => (Number.isFinite(+v) ? Math.round(+v * 10) / 10 : null); // akım bir haneyle yazılır
 const cable = (o) => [cableShown(o, (s) => s) ?? '', +o?.n || 1];
@@ -26,7 +26,7 @@ const scopeSig = (r) => { const w = r.rows.filter((c) => c.wst?.status === 'unch
 export const panelMark = (pn, res, st, drift = []) => `tek|${hash(JSON.stringify([boxSig(pn, res), res.rows.map(rowSig), r2(res.ks), r2(res.demand?.k), r2(res.It), r2(res.Imax), [pn.mainRcd || 0, pn.mainRcdType || ''], st.status, st.bad, st.unk, st.level.map((q) => q.code), ...scopeSig(res), ...forced(pn.mainKind, res.main), ...modeSig(res.netLoad), ...(drift.length ? ['uyumsuz', drift] : [])]))}|${pn.name}`;
 /** Kolon şeması işareti (bütün panolar) */
 export const riserMark = (list, res) => `kolon|${hash(JSON.stringify(list.map((p) => [...boxSig(p, res.get(p.name)), r2(res.get(p.name)?.Ik3), ...(res.get(p.name)?.cumUnk ? ['?'] : [])])))}|`; // bilinmeyen düşüm "?" yazılır; bilinende eski sürümün işareti aynı kalır
-export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges|gorunus)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
+export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges|gorunus|metraj)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
 
 /** KORUMA grafiği işareti. m: chartModel sonucu; hatalı modelde null */
 export const chartMark = (m, st) => {
@@ -37,7 +37,7 @@ export const chartMark = (m, st) => {
 
 /**
  * Yerleştirilen çizim türleri: {whole: silinen bölüm de geri çizilir (eksik şema eski sayılır), k: işaretli yazının boyu / h, now(ctx, ad) → güncel işaret | null, draw(ctx, ad, [x, y], h) → nesneler}.
- * Kaydeden: src/ext/cabinet.js, mvprot.js, pvelec.js. ctx: kural bağlamı (src/rules.js createContext)
+ * Kaydeden: src/ext/cabinet.js, mvprot.js, pvelec.js, placed.js. ctx: kural bağlamı (src/rules.js createContext)
  */
 export const PLACED = {};
 /**
@@ -130,22 +130,23 @@ export function stalePlaced(doc, now, kinds = ['tek', 'kolon']) {
   return out;
 }
 
+const BY_LAYER = { 'E-KOLON': 'kolon', 'E-KORUMA-TCC': 'koruma', 'E-METRAJ': 'metraj' };
 /** İşareti olmayan (eski sürümde yerleştirilmiş ya da başlığı silinmiş) çizimler: güncelliği bilinemez. [{kind, text, uid, name?}]; name: FV şemasının tasarımı, güncelliği yazılarından bilinir (sldDrift) */
 export function unmarkedPlaced(doc) {
-  const out = [], seen = { 'E-KOLON': null, 'E-KORUMA-TCC': null }, ges = new Map(); let fv = null; // fv: tasarım kimliği yazılmamış (rc.5 ve öncesi) FV şeması
+  const out = [], seen = { 'E-KOLON': null, 'E-KORUMA-TCC': null, 'E-METRAJ': null }, ges = new Map(); let fv = null; // fv: tasarım kimliği yazılmamış (rc.5 ve öncesi) FV şeması
   for (const id of doc?.order || []) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'TEXT') continue;
     if (e.pvSld) { const g = ges.get(e.pvSld) || ges.set(e.pvSld, { ok: false, name: e.pvSld, uid: e.uid || '' }).get(e.pvSld); g.ok ||= !!e[PLACED_FLAG]; } else if (e.layer === 'FV-TEKHAT-YAZI') fv ??= e.uid || '';
     if (e.layer === 'E-TEK-HAT') { if (e.colorIndex === 2 && !e[PLACED_FLAG]) out.push({ kind: 'tek', text: String(e.text || ''), uid: e.uid || '' }); } else if (e.layer in seen) { if (e[PLACED_FLAG]) seen[e.layer] = false; else seen[e.layer] ??= e.uid || ''; }
   }
-  for (const [layer, uid] of Object.entries(seen)) if (uid || uid === '') out.push({ kind: layer === 'E-KOLON' ? 'kolon' : 'koruma', text: '', uid });
+  for (const [layer, uid] of Object.entries(seen)) if (uid || uid === '') out.push({ kind: BY_LAYER[layer], text: '', uid });
   for (const x of ges.values()) if (!x.ok) out.push({ kind: 'ges', name: x.name, text: '', uid: x.uid });
   if (fv != null && !ges.size) out.push({ kind: 'ges', text: '', uid: fv });
   const lost = new Map(), told = new Set(out.map((x) => x.uid)); // başlığı silinmiş kopya: çizimin en az yarısı sahipsiz
   for (const m of membersOf(doc).stray) lost.set(m.g.key, [...(lost.get(m.g.key) || []), m]);
   for (const l of lost.values()) {
-    const L = l[0].g.layer, kind = L === 'E-KOLON' ? 'kolon' : L === 'E-KORUMA-TCC' ? 'koruma' : L.startsWith('FV-') ? 'ges' : 'tek';
+    const L = l[0].g.layer, kind = BY_LAYER[L] || (L.startsWith('FV-') ? 'ges' : 'tek');
     if (new Set(l.map((m) => m.g.i)).size * 2 >= l[0].g.n && !l.some((m) => told.has(m.e.uid || ''))) out.push({ kind, text: '', uid: l[0].e.uid || '' });
   }
   return out;

@@ -169,7 +169,7 @@ test('soğutma grubu büyür: sürücülü motorda doğrudan yol verme akımı a
   const Ib = 110e3 / 0.95 / (Math.sqrt(3) * 400 * 0.95), mt = m.get('CHL').rows[0].motor; near(mt.Ist, Ib, 1e-9); assert.equal(mt.ok, true); assert.ok(!rowIssues(chl, m.get('CHL').rows[0]).some((x) => x.kind === 'motor'));
   assert.equal(computePanel({ ...chl, circuits: [{ ...chl.circuits[0], start: '' }] }).rows[0].motor.ok, false, 'doğrudan yol vermede 7·Ib > anma şalterinin sınırı');
   assert.deepEqual(G.filter((x) => x.motor).map((x) => x.start), ['VFD', 'VFD', 'DOL']);
-  near(sizeGenerator({ loads: G.filter((x) => /^CHL/.test(x.name)) }).step.Sstart, (110 / 0.95 / 0.95) * 7 * 0.2, 1e-9);
+  near(sizeGenerator({ loads: G.filter((x) => /^CHL/.test(x.name)) }).step.Sstart, 110 / 0.95 / 0.95, 1e-9); // eski beklenti 7·0,2: sürücünün kalkış gücü kilitli rotor akımından bulunuyordu (senaryo bulgusu 4); MOTORKALKIS 1×In
   for (const x of chl.circuits) x.P = 160; ad(P, 'EV').ks = 1; ad(P, 'EV').Icn = 50; m = computeProject(P.list, P.source); // yük yönetimi de kapatılır
   assert.deepEqual(genStaleLoads(G, P.list, m), [{ name: 'EV', from: 132, to: 440 }, { name: 'CHL/1', from: 110, to: 160 }, { name: 'CHL/2', from: 110, to: 160 }]);
   assert.equal(panelStatus(ad(P, 'ADP-B'), m.get('ADP-B')).status, 'bad', 'beslemeler yetersiz');

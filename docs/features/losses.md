@@ -116,7 +116,11 @@ Aynı durumda panolardan alınan trafo yükü de kontrol edilemez; kayıp ve TOC
 
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
 - Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
-  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, oto-trafo 0,65², yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
+  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, oto-trafo 0,65² (üretici verisiyle değiştirin). Yumuşak yol verici ve frekans çevirici
+  akımı sınırlar: Skalkış = S·k, k = 3 ve 1 (× anma akımı; yumuşak yol verici kilitli rotor akımını aşmaz). Satırda ya da `MOTORKALKIS`
+  ayarında girilen değer listeye alınır; frekans çeviricide sonuç Ist/In değerine bağlı değildir.
+- Girilmeyen motor verisi `PANO` ve `MOTORKALKIS` ile aynı kabul edilir (η = 0,85, cos φ = 0,85, Ist/In = 7) ve sonucun altında yük adıyla yazılır.
+  Motor türünde olmayan frekans çeviricili devre de ayrı kalkış yüküdür (P şebekeden çekilen güçtür).
 - Geçici gerilim çökmesi basitleştirilmiş eşdeğer devreyle d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen; izin verilen d için
   Sgen ≥ Skalkış·x′d·(1 − d)/d. İzin verilen çökme proje şartnamesinden seçilir (ISO 8528-5 geçici başarım sınıfları);
   x′d üretici verisidir (0,25 kabul).
