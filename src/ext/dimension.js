@@ -66,9 +66,9 @@ function scProvider(proj) {
   const A = analyze(M);
   return scAnalyze(M, { modes: A.modes, topo: A.topo, settings: normalizeSc(d?.sc2) });
 }
-/** Yük akışından devre akımı (BOYUTLANDIR'da karşılaştırma; Ib PANO'nunkidir): tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
-function ibProvider(graph) {
-  const P = project();
+/** Yük akışından devre akımı (BOYUTLANDIR'da karşılaştırma; Ib PANO'nunkidir): tüm etkin modlarda dal faz akımlarının en büyüğü (zarf). .refresh(proje): boyutlandırmanın çalışma kopyasıyla yeniden (kesit değişince akım da değişir) */
+function ibProvider(graph, work = null) {
+  const P = work || project();
   if (!P) return null;
   let modes = [null];
   try {
@@ -80,7 +80,7 @@ function ibProvider(graph) {
   const map = new Map();
   for (const id of modes) {
     let L = null;
-    try { L = loadFlowResult({ settings: { diversity: true } /* PANO'daki gibi */, ...(id == null ? {} : { mode: id }) }); } catch { L = null; }
+    try { L = loadFlowResult({ settings: { diversity: true } /* PANO'daki gibi */, ...(id == null ? {} : { mode: id }), ...(work ? { list: work.list, source: work.source } : {}) }); } catch { L = null; }
     if (!L?.S?.branches || !L.converged || L.issues?.some((i) => i.code === 'lockedChanged')) continue; // kilitli şalteri çeviren mod olamaz (PANO ile aynı)
     for (const b of L.S.branches.values()) {
       if (b.deenergized || !/^B:/.test(b.id)) continue;
@@ -89,8 +89,8 @@ function ibProvider(graph) {
       map.set(b.id, I);
     }
   }
-  if (!map.size) return null;
-  return (pn, row) => map.get(`B:${pn.name}/${row.no}`) ?? null;
+  if (!map.size && !work) return null;
+  return Object.assign((pn, row) => map.get(`B:${pn.name}/${row.no}`) ?? null, { refresh: (proj) => ibProvider(() => buildNetGraph(mdoc() && typeof mdoc().items === 'object' ? mdoc() : null, proj), proj) });
 }
 /**
  * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü);

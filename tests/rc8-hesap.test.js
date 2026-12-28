@@ -62,6 +62,18 @@ test('syncPanel: elle yazılmış L / P çizimdekinden ayırt edilir; korunur, s
   assert.equal(syncPanel(structuredClone(pn), doc, 0.001).hand.length, 1);
   for (const [yanit, bek] of [[true, 'keep'], ['alt', 'take'], [false, undefined]]) { let soru = ''; assert.equal(await syncAsking([{ hand: r.hand }], async (_t, s) => { soru = s; return yanit; }, (h) => h), bek); assert.match(soru, /1: L 50 → 12 m/); }
 });
+test('elle yazılan boy çizimdekiyle bir kez aynı çıkınca elle yazılmış olmaktan çıkmaz; çizimdeki alınınca çıkar', async () => {
+  const { doc, pn } = guzergahli(), sync = (extraPct, hand) => syncPanel(pn, doc, 0.001, { extraPct, hand }), [r0] = [sync(0)], a = pn.circuits[0]; assert.equal(r0.hand.length, 0); assert.equal(a.L, 10);
+  a.L = 14; assert.deepEqual(sync(40).hand, []); assert.equal(a.L, 14); // rastlantı: 10 m · 1,4
+  const r = sync(0, 'keep'); assert.deepEqual(r.hand, [{ no: '1', field: 'L', from: 14, to: 10 }]); assert.equal(a.L, 14);
+  sync(40, 'keep'); assert.equal(sync(20, 'keep').hand.length, 1); assert.equal(sync(20, 'take').hand.length, 1); assert.equal(a.L, 12);
+  assert.deepEqual(sync(0, 'keep').hand, []); assert.equal(a.L, 10, 'kabul edilen çizim değeri sonra sorusuz yenilenir');
+  // hiç güncellenmemiş cetvelde pencereden yazılan boy da korunur
+  const g = guzergahli(); g.pn.circuits.push({ no: '1', desc: '', kind: 'priz', phase: 'L1', P: 0.3, cos: 1, L: 5, S: 2.5, cable: 'NYM 3x2,5', curve: 'B', In: 16 });
+  const H = setup([g.pn], g.doc), f = await openDialog(H, () => panelDialog()), kutu = f.querySelectorAll('input').find((x) => x.getAttribute('type') === 'number' && x.value === '5'); assert.ok(kutu);
+  kutu.value = '10'; kutu.fire('input'); await settle(); const c = H.project().list[0].circuits[0]; assert.equal(c.L, 10);
+  syncPanel(H.project().list[0], g.doc, 0.001); assert.equal(c.L, 10); assert.equal(syncPanel(H.project().list[0], g.doc, 0.001, { extraPct: 50, hand: 'keep' }).hand.length, 1); assert.equal(c.L, 10);
+});
 test('PANO "Çizimden güncelle": elle yazılmış L sorulmadan değişmez; vazgeçince hiçbir şey değişmez', async () => {
   for (const [yanit, L1, L2] of [[true, 50, 20], ['alt', 10, 20], [false, 50, 7]]) {
     const { doc, pn } = guzergahli(); syncPanel(pn, doc, 0.001); pn.circuits[0].L = 50; pn.circuits[1].L = 7; (pn.circuits[1]._ciz ||= {}).L = 7;

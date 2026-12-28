@@ -4,7 +4,7 @@ import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, MAGNETIC, groupModesOut } from './ampacity.js';
 import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
 export { mainOwnDevice };
-import { iiLowX, assumedIi, tripModel, tripIa, noTripI } from './tcc/devices.js';
+import { iiLowX, assumedIi, tripModel, tripIa, noTripI, overloadSet } from './tcc/devices.js';
 import { breakingCapacity } from './catalog.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
@@ -13,7 +13,7 @@ import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { panelMark, riserMark, tagDrawing } from './panelmark.js';
 import { phaseDrops } from './feedvd.js';
-import { rowWithstand, rowI2 } from './net/withstand.js';
+import { rowWithstand, rowI2, reducedNeutral } from './net/withstand.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit, panelProtErrors } from './net/protection.js';
 import { toOut } from './i18nout.js';
@@ -177,7 +177,7 @@ function lineLoad(list, res, ib) {
   const over = (I, In) => (In > 0 && I > 1.05 * In ? I : null);
   for (const pn of list) {
     const r = res.get(pn.name);
-    for (const row of r.rows) { const I = row.warnIn ? null : over(ib.get(`B:${pn.name}/${row.no}`), row.InUsed); if (I) row.ILf = I; }
+    for (const row of r.rows) { const I = row.warnIn ? null : over(ib.get(`B:${pn.name}/${row.no}`), row.IrUsed ?? row.InUsed); if (I) row.ILf = I; }
     r.mainILf = r.warnMain ? null : over(ib.get(`M:${pn.name}`), r.main);
     if (fail.length && !r.netLoad?.unk.some((u) => u.k === 'calc') && r.rows.some((x) => !x.spare && !x.warnIn && x.InUsed > 0)) r.lfMiss = fail;
   }
@@ -285,14 +285,13 @@ export function computePanel(pn, virtual = []) {
     if (!(lim > 0)) missing.push('lim');
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;
-    const amp = ampCheck(pn, c, three ? 3 : 2, In);
-    const dc = { ...c, ...devRec, kind, InUsed: In }, ownDev = rowOwnDevice(dc), rs = rowRecordState(dc, null, In || 1); // In henüz bilinmese de kaydın Icn'i geçerlidir
+    const dc = { ...c, ...devRec, kind, InUsed: In }, ownDev = rowOwnDevice(dc), Ir = overloadSet(ownDev) /* ayarlı şalterde aşırı yük sınırı gövde anma akımı değil Ir'dir */, amp = ampCheck(pn, c, three ? 3 : 2, Ir ?? In), rs = rowRecordState(dc, null, In || 1); // In henüz bilinmese de kaydın Icn'i geçerlidir
     let { loop, miss } = rowLoop(pn, dc, In, np, ownDev);
     if (zBad && loop && !loop.tt) { loop = null; miss = 'Z'; }
-    const warnIn = !!In && In < Math.max(r.I, +c.Imax || 0) - 1e-9;
+    const warnIn = !!In && (Ir ?? In) < Math.max(r.I, +c.Imax || 0) - 1e-9;
     const pctBad = !zBad && !missing.includes('U') && !missing.includes('load') && !missing.includes('net') && lim > 0 && (c.busway || +c.S > 0) && r.pct > lim + 1e-9;
     const Se = minSection(vdIn, lim);
-    const row = { ...c, kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
+    const row = { ...c, kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, ...(Ir ? { IrUsed: Ir } : {}), warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
     if (In && isMccbRow(row)) { row.mccb = true; row.IiUsed = rowDevice(row).Ii; row.IiAssumed = rowIi(row) == null; }
     if (ownDev) {
       row.ownDev = ownDev;
@@ -581,7 +580,7 @@ function sameFeederIz(p, rc, v) {
   const open = (x) => !!(x.kgMissing || x.kgOut || x.izMiss?.length), F = ['kgMissing', 'kgOut', 'izMiss'], miss = [a, v].find(open), flags = miss && Object.fromEntries(F.map((k) => [k, miss[k]]));
   const close = () => { if (flags) for (const x of [a, v]) if (!open(x)) { Object.assign(x, flags); if (x.okIz) x.okIz = null; } }; // bir ucun düzeltme girdisi eksikse küçük Iz′ de yalnız üst sınırdır
   if (a.IzC === IzP) return close();
-  if (a.IzC < IzP) { const q = ampCheck(p, p.feeder, 3, v.InUsed); Object.assign(v, q); v.Sneed = Math.max(q.Sin || 0, v.Se || 0) || null; } else {
+  if (a.IzC < IzP) { const q = ampCheck(p, p.feeder, 3, v.IrUsed ?? v.InUsed); Object.assign(v, q); v.Sneed = Math.max(q.Sin || 0, v.Se || 0) || null; } else {
     for (const k of ['Iz', 'IzC', 'kt', 'kg', 'ksoil', 'method', 'kgMissing', 'kgOut', 'izMiss']) a[k] = v[k];
     a.okIz = rc.main ? judge(rc.main <= IzP + 1e-9, open(v)) : null;
   }
@@ -614,9 +613,10 @@ function selAt(up, dn, Ik, ze, min, Un) {
 function applyWithstand(pn, res, mot = 0, kids = null) {
   const Z = pn.ZeIk ?? pn.Ze, Ze = Z === '' || Z == null ? null : +Z;
   const Ik = pn.IkMin ? null : panelIk(pn, Ze), IkLow = Math.max(panelIkLow(pn, Ze) ?? 0, pn.IkMin ?? 0) || null;
+  const redN = reducedNeutral(pn, kids);
   for (const r of res.rows) if (!r.spare) {
     const kid = r.virtual ? kids?.get(String(r.no).slice(1)) : null, row = kid ? feederRow(r, kid) : r;
-    r.wst = rowWithstand({ pn, row, Ik, IkLow, IkTop: Ik && mot > 0 ? Ik + mot * 1000 : null, src: !!pn.IkMin }); r.i2 = rowI2(row);
+    r.wst = rowWithstand({ pn, row, Ik, IkLow, IkTop: Ik && mot > 0 ? Ik + mot * 1000 : null, src: !!pn.IkMin, redN }); r.i2 = rowI2(row);
   }
 }
 /** Her devre için ana şaltere göre seçicilik */

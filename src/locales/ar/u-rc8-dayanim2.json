@@ -1,0 +1,13 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "عند أحد تيارات العطل الممكنة تتجاوز الطاقة (I²t) التي يمررها الجهاز قدرة تحمل الكابل",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "عتبة الفصل اللحظي لمنحنى K / Z غير محددة في المعيار ولم يُدخل منحنى الشركة المصنعة",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "تيار العطل الأرضي غير معروف (لم يُدخل Ze أو RA)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "مُثبت لجميع تيارات العطل الممكنة على طول الخط ({a}…{b} kA)",
+  "hat boyunca bir toprak arızasında": "عند عطل أرضي على طول الخط",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "افتراض I²t ليس إثباتًا: تعذر التحقق دون بيانات الشركة المصنعة",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: ضبط الحمل الزائد للقاطع أقل من تيار الحمل",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "يعطي سريان الأحمال {I} A > 1.05·Ir = {lim} A: مع انخفاض الجهد في نهاية الخط يتجاوز التيار التيار الاصطلاحي لعدم الفصل للقاطع (IEC 60947-2) — تعذر التحقق",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: ضبط الحمل الزائد للقاطع أكبر من سعة حمل التيار للكابل",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — ارفع ضبط الحمل الزائد (Ir) للقاطع",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "تعذر تحديث سريان الأحمال بالمقاطع المختارة: {message}"
+}

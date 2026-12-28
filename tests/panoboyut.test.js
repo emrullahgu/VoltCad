@@ -101,8 +101,9 @@ test('kanıtlanamayan dayanım "yeterli" olmaz: Icn, Ii, paralel kablo, K / Z, n
     ['Icn yeterli', { ...k9, Icn: 10 }, { In: 63, S: 35, P: 20 }, 'ok', null],
     ['kompakt şalter, Icn boş', { Icn: '' }, M, 'unchecked', 'ICN'],
     ['paralel 2×50', {}, { ...M, S: 50, n: 2 }, 'unchecked', 'PAR'],
-    ['K eğrisi: 0,4·Ik²', { Ik3: 5.5, Ze: 0.042 }, { In: 40, S: 25, P: 15, curve: 'K' }, 'unchecked', 'I2T'],
-    ['K eğrisi, 35 mm²', { Ik3: 5.5, Ze: 0.042 }, { In: 40, S: 35, P: 15, curve: 'K' }, 'ok', null],
+    // K / Z eşiği standartta yoktur (yalnız tipik üretici değeri): eski beklenti (35 mm² "ok") kabule dayanıyordu; ürün eğrisi girilince kanıtlanır
+    ['K eğrisi, 35 mm², ürün eğrisi yok', { Ik3: 5.5, Ze: 0.042 }, { In: 40, S: 35, P: 15, curve: 'K' }, 'unchecked', 'KZ'],
+    ['K eğrisi, 35 mm², ürün eğrisi var', { Ik3: 5.5, Ze: 0.042 }, { In: 40, S: 35, P: 15, curve: 'K', tcc: dev('MCB-60898', 40, { curve: 'K', curves: { unit: 'xIn', min: [[1.05, 7200], [10, 0.5], [10, 0.01]], max: [[1.3, 3600], [8, 5], [14, 1], [14, 0.02]] } }) }, 'ok', null],
     ['ısıl bölge', { Ik3: 1.8, Ze: 0.13 }, M, 'unchecked', 'CURVE'],
     ['küçük nötr', {}, { ...M, SN: 16 }, 'unchecked', 'N'],
     ['TT, sınıf 3, hat sonu', { sys: 'TT', Ze: '', Ra: 10, Ik3: 3, Icn: 6 }, { phase: 'L1', curve: 'C', L: 200, tcc: sinif3('C') }, 'unchecked', 'FAR'],

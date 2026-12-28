@@ -1,0 +1,13 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "przy jednym z możliwych prądów zwarciowych energia (I²t) przepuszczana przez aparat przekracza wytrzymałość kabla",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "próg wyzwolenia bezzwłocznego charakterystyki K / Z nie jest określony w normie, a charakterystyki producenta nie wprowadzono",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "nieznany prąd zwarcia doziemnego (nie wprowadzono Ze ani RA)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "Wykazano dla wszystkich możliwych prądów zwarciowych wzdłuż linii ({a}…{b} kA)",
+  "hat boyunca bir toprak arızasında": "przy zwarciu doziemnym na trasie linii",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "Założenie I²t nie jest dowodem: bez danych producenta nie można sprawdzić",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: nastawa przeciążeniowa wyłącznika jest niższa od prądu obciążenia",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "Rozpływ mocy daje {I} A > 1,05·Ir = {lim} A: przy obniżonym napięciu na końcu linii prąd przekracza umowny prąd niezadziałania wyłącznika (IEC 60947-2) — nie można sprawdzić",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: nastawa przeciążeniowa wyłącznika przekracza obciążalność prądową kabla",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — zwiększ nastawę przeciążeniową (Ir) wyłącznika",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Nie udało się zaktualizować rozpływu mocy dla wybranych przekrojów: {message}"
+}

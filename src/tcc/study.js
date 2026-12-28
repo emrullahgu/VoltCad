@@ -9,6 +9,8 @@ import { evaluatePair, suggestSettings, studyPairs, pairText } from './coord.js'
 import { cableCheck, trafoCheck, motorCheck } from './overlays.js';
 import { checkGates, gateFor, checkConventional } from './fuse.js';
 import { overlayOf, tccChartModel } from './chart.js';
+import { rangeGap, withstandWhy } from '../net/withstand.js';
+import { wstWhyText } from '../rules/panel-level.js';
 import { t } from '../i18n.js';
 
 export const STUDY_VERSION = 1;
@@ -91,6 +93,11 @@ export function runStudy(st, o = {}) {
     const m = byId.get(dev.id);
     const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax, Un: opts.Un, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
       : ov.type === 'trafo' ? trafoCheck(m, c) : motorCheck(m, c);
+    // iki uç sağlansa da arıza aradaki akımda olabilir (PANO ve BOYUTLANDIR ile aynı kanıt)
+    if (ov.type === 'cable' && Ikmin && Ikmax > Ikmin && m.ok && c.k2S2 > 0 && ['Ik min', 'Ik maks'].every((k) => items.find((x) => x.key === k)?.status === 'ok')) {
+      const q = rangeGap(m, {}, Ikmin, Ikmax, { Un: opts.Un, lim: c.k2S2, limOk: c.k2S2 }), over = q?.lt?.i2t > c.k2S2 && !q.lt.soft && !q.lt.guess;
+      if (q) items.push({ key: 'Ik', status: 'unchecked', text: `Ik min … Ik maks (${Math.round(q.Ik)} A): ${wstWhyText(over ? 'ARA' : withstandWhy(q.lt, c.k2S2), t)} — ${t('kontrol edilemedi')}` });
+    }
     checks.push({ scope: ov.type, name: `${c.label} ↔ ${dev.name}`, items });
   }
   st.devices.forEach((d, i) => {

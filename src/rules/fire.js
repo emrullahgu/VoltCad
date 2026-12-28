@@ -52,6 +52,10 @@ const SAFETY_RX = {
   'yangin-alarm': /fire detection|brandmelde|brandmeldung|(?:deteccion|alarma) (?:de |contra )?incendio|(?:detection|alarme) incendie|(?:rivelazione|allarme) incendi|sygnalizacja pozarowa|(?:deteccao|alarme) de incendio|пожарная сигнализ|انذار ال?حريق|火灾(?:探测|报警|自动报警)|火災(?:感知|報知|警報)|화재 ?(?:감지|경보)/u,
   'itfaiye-asansoru': /(?:feuerwehr|not)-?aufzug|ascensor de bomberos|ascenseur (?:de )?pompiers|ascensore antincendio|dzwig dla strazy|elevador de bombeiros|лифт для пожарных|مصعد رجال ال?اطفاء|消防电梯|应急电梯|非常用エレベーター|비상용 승강기|소방관용/u,
 };
+/** Duman dedektörü / algılaması yangın algılamanın parçasıdır (EN 54-7), duman tahliyesi değildir: genel "duman" / "smoke" sözcüğünden önce bakılır */
+const SMOKE_DETECT = /(?:duman|(?<!\p{Script=Latin})smoke)[\s-]*(?:ve isi |and heat )?(?:ded|det|alg|sens|alarm|ihbar)/u;
+/** Duman kontrolünün kendisini anlatan söz; yoksa algılama sözü geçen satırdaki "duman" / "smoke" yalnız dedektörü anlatır */
+const SMOKE_CONTROL = /basinclandirma|duman[\s-]*(?:tahliye|kontrol|egzoz|egsoz|atma|perde|damper|fan)|smoke[\s-]*(?:extract|exhaust|control|vent|damper|curtain|fan|evacuat|removal|clear)/u;
 /** Açıkça güvenlik servisi değil (anahtar kelime eşleşse bile denetlenmez) */
 export const SAFETY_NONE = ['yok', 'none', '-'];
 
@@ -122,28 +126,35 @@ export function safetyCategory(obj, rule = defaultFireRule(), text = null) {
   if (rule.autoDetect === false) return null;
   const hay = fold(text ?? `${obj?.desc ?? ''} ${obj?.name ?? ''}`);
   if (!hay.trim()) return null;
-  for (const id of SAFETY_IDS) if (SAFETY_CATS[id].kw.some((k) => hay.includes(k)) || SAFETY_WORD[id]?.test(hay)) return { id, auto: true };
-  const w = foldDesc(text ?? `${obj?.desc ?? ''} ${obj?.name ?? ''}`).replace(/’/g, "'");
+  const alarm = 'yangin-alarm', w = foldDesc(text ?? `${obj?.desc ?? ''} ${obj?.name ?? ''}`).replace(/’/g, "'");
+  const detect = !SMOKE_CONTROL.test(hay) && !SAFETY_RX['duman-kontrol'].test(w) && (SMOKE_DETECT.test(hay) || SAFETY_CATS[alarm].kw.some((k) => hay.includes(k)) || SAFETY_RX[alarm].test(w));
+  for (const id of SAFETY_IDS) if (id === 'duman-kontrol' && detect ? false : SAFETY_CATS[id].kw.some((k) => hay.includes(k)) || SAFETY_WORD[id]?.test(hay)) return { id, auto: true };
+  if (detect) return { id: alarm, auto: true };
   for (const id of SAFETY_IDS) if (SAFETY_RX[id]?.test(w)) return { id, auto: true };
   return null;
 }
 
 /**
  * Pano beslemesinin güvenlik kategorisi: panonun kendi işareti / adı; yoksa panodan yalnız güvenlik servisi besleniyorsa (tali panolar dahil) onların
- * kategorisi — besleme yanınca hepsi durur. Karışık yüklü pano ve kök pano algılanmaz. @returns {{id, auto: boolean}|null}
+ * kategorisi — besleme yanınca hepsi durur. Karışık yüklü pano ve kök pano algılanmaz. all: beslenen bütün kategoriler; besleme her birinin süre ve sistem
+ * gereksinimini ayrı ayrı sağlamalıdır (checkRow). @returns {{id, auto: boolean, all?: string[]}|null}
  */
 export function panelSafety(pn, rule = defaultFireRule(), list = [], seen = new Set()) {
   const own = safetyCategory({ safety: pn.safety }, rule, `${pn.name} ${pn.desc ?? ''}`);
-  if (own || String(pn.safety ?? '').trim() || rule.autoDetect === false || seen.has(pn)) return own;
+  if (seen.has(pn) || (!own && (String(pn.safety ?? '').trim() || rule.autoDetect === false))) return own;
   seen.add(pn); // çevrimli bağ
   const kids = list.filter((p) => p !== pn && p.parent === pn.name);
+  if (own) { // adıyla ya da işaretle bir hizmete ayrılmış panonun beslemesi, panodaki öbür güvenlik devrelerini de taşır
+    const all = new Set([own.id, ...[...(pn.circuits || []).filter((c) => c && !c.virtual).map((c) => safetyCategory(c, rule)), ...kids.map((k) => panelSafety(k, rule, list, seen))].flatMap((c) => (c ? c.all || [c.id] : []))]);
+    return all.size > 1 ? { ...own, all: [...all] } : own;
+  }
   if (!list.some((p) => p !== pn && p.name === pn.parent)) return null;
   const cats = [...(pn.circuits || []).filter((c) => c && !c.virtual).map((c) => safetyCategory(c, rule) ?? (classify(c) === 'yedek' ? undefined : null)).filter((x) => x !== undefined), ...kids.map((k) => panelSafety(k, rule, list, seen))];
   if (!cats.length || cats.includes(null)) return null;
   // birden çok kategori: süre ya da sistem isteyen varsa besleme en ağırına uyar; yoksa "diğer"
-  const ids = [...new Set(cats.map((c) => c.id))], q = (id) => rule.cats?.[id] || {}, need = ids.filter((id) => q(id).required !== false).sort((a, b) => (q(b).minMinutes || 0) - (q(a).minMinutes || 0) || !!q(b).system - !!q(a).system);
+  const ids = [...new Set(cats.flatMap((c) => c.all || [c.id]))], q = (id) => rule.cats?.[id] || {}, need = ids.filter((id) => q(id).required !== false).sort((a, b) => (q(b).minMinutes || 0) - (q(a).minMinutes || 0) || !!q(b).system - !!q(a).system);
   const top = need[0] ?? ids[0], heavy = q(top).minMinutes || q(top).system || !need.length || q('diger').required === false;
-  return { id: ids.length === 1 || heavy ? top : 'diger', auto: true };
+  return { id: ids.length === 1 || heavy ? top : 'diger', auto: true, ...(ids.length > 1 ? { all: ids } : {}) };
 }
 
 /** Satırın iletim ortamı ve sınıf metni: bara kanalı varsa onun sınıfı, yoksa kablo `fireClass` / `fe.class` */
@@ -193,6 +204,15 @@ export function fireZoneDrop(o = {}) {
 export function checkRow(row, rule, info = {}) {
   const cat = info.cat !== undefined ? info.cat : safetyCategory(row, rule, info.text);
   if (!cat) return [];
+  if (cat.all?.length > 1) { // ortak besleme: en ağır kategori öbürünün gereksinimini kapsamaz (90 dk kablo sınıfı ≠ 30 dk sistem dayanımı)
+    const { all, ...one } = cat, id0 = one.id, out = checkRow(row, rule, { ...info, cat: one });
+    if (out.some((x) => x.code === 'YANGIN.KABLO')) return out;
+    for (const id of all) if (id !== id0) for (const x of checkRow(row, rule, { ...info, cat: { ...one, id } })) if (x.code !== 'YANGIN.DU' || !out.some((y) => y.code === x.code)) out.push({ ...x, key: `${x.key}|${id}` });
+    // aynı eksik her kategori için ayrı yazılmaz: kod ve ölçü (kablo / sistem) başına en ağır gereksinim kalır
+    const best = new Map(), g = (x) => `${x.code}|${x.severity || ''}|${x.code === 'YANGIN.SINIF' && !!rule.cats[x.data.category]?.system}`;
+    for (const x of out) if (!best.has(g(x)) || (x.data.required || 0) > (best.get(g(x)).data.required || 0)) best.set(g(x), x);
+    return out.filter((x) => best.get(g(x)) === x);
+  }
   const req = rule.cats[cat.id] || { required: true };
   if (req.required === false) return [];
   const out = [];

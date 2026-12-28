@@ -426,6 +426,7 @@ export const lengthUnknownText = () => t('çizimin birimi belirtilmemiş, güzer
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
  * snap: çizim tarafı (drawingSnap); çok pano birden güncellenirken bir kez okunur, verilmezse çizim taranır.
  * Satırda _ciz = {P, L, r}: çizimden gelen son değerler (r: paysız güzergâh, m). Cetveldeki P / L bundan farklıysa elle yazılmıştır.
+ * _ciz.el = {P?, L?}: değer elle yazıldı (markHand); çizimdekiyle rastlantı sonucu aynı çıksa da öyle kalır, ancak çizimdeki değer alınınca kalkar.
  * hand: elle yazılmış değer — 'take' çizimdekiyle değişir; 'keep' korunur; 'same' çizimdeki karşılığı son aktarımdan beri değişmediyse
  * korunur (DEVRE / AUTODEVRE: başka devreye dokunan komut elle yazılanı silmez). Korunan değer changes'ta söylenir.
  * @returns {{changes: string[], added: string[], stale: string[], hand: {no, field: 'P'|'L', from: number, to: number}[]}} hand: çizimden gelmediği hâlde çizimdekinden farklı olan değerler
@@ -436,11 +437,13 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   let skippedL = false;
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
   const set = (row, field, to, now) => { // now: _ciz'e yazılacak çizim değerleri
-    const z = row._ciz, cur = +row[field], typed = cur > 0 && cur !== to && z?.[field] !== cur, unit = field === 'P' ? 'kW' : 'm';
-    row._ciz = { ...z, ...now };
+    const { el, ...z } = row._ciz || {}, cur = +row[field], typed = cur > 0 && cur !== to && (z[field] !== cur || !!el?.[field]), unit = field === 'P' ? 'kW' : 'm';
+    const own = typed || (cur > 0 && cur === to && (!!el?.[field] || (z[field] != null && z[field] !== cur && now[field] === to))); // önceki çizim değerinden farklıydı: elle yazılmıştı
+    const mark = (on) => { const e = { ...el }; if (on) e[field] = true; else delete e[field]; row._ciz = { ...z, ...now, ...(Object.keys(e).length ? { el: e } : {}) }; };
+    mark(own);
     if (typed) hand.push({ no: String(row.no), field, from: cur, to });
-    if (typed && (mode === 'keep' || (mode === 'same' && z?.[field] != null && Object.entries(now).every(([k, v]) => k === 'L' || z[k] === v)))) changes.push(t('{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})', { no: row.no, alan: field, elle: `${num(cur)} ${unit}`, cizim: `${num(to)} ${unit}` }));
-    else if (+row[field] !== to) { changes.push(`${row.no}: ${field} ${num(row[field])} → ${num(to)} ${unit}`); row[field] = to; }
+    if (typed && (mode === 'keep' || (mode === 'same' && z[field] != null && Object.entries(now).every(([k, v]) => k === 'L' || z[k] === v)))) changes.push(t('{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})', { no: row.no, alan: field, elle: `${num(cur)} ${unit}`, cizim: `${num(to)} ${unit}` }));
+    else if (+row[field] !== to) { changes.push(`${row.no}: ${field} ${num(row[field])} → ${num(to)} ${unit}`); row[field] = to; mark(false); }
   };
   const syncL = (row, key) => {
     const r = routes.get(key);
@@ -486,6 +489,9 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   if (added.length) pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
   return { changes, added, stale, hand };
 }
+
+/** Cetvelde elle yazılan P / L: çizimden güncelleme bu değeri sormadan değiştirmez */
+export function markHand(row, field) { if (field === 'P' || field === 'L') row._ciz = { ...row._ciz, el: { ...row._ciz?.el, [field]: true } }; }
 
 /** Elle yazılmış değerlere ne olduğu (korundu ya da çizimdekiyle değişti): [{name, changes, hand}] → satırlar */
 export const handLines = (list) => list.flatMap(({ name, changes, hand }) => changes.filter((c) => hand.some((x) => c.startsWith(`${x.no}: `))).map((c) => `${name}/${c}`));

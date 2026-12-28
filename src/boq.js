@@ -219,9 +219,9 @@ export function projectBoq(all, doc = null, src = null) {
       if (D.skip(e)) continue;
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? srcOut(`${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}`) : lbl.get(bn) || bn;
-      add(sym, name, n);
+      add(sym, `${name}\0${dyn || lbl.has(bn) ? 's' : 'b'}`, n); // sembolün adını taşıyan kullanıcı bloğu ayrı kalemdir
     }
-    for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
+    for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k.split('\0')[0], qty: v, unit: tOut('adet') });
   }
   const notes = [
     ...bare(tOut), ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs), ...couplerNotes(cps, net),

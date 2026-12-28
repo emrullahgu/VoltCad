@@ -1,0 +1,13 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "bei einem der möglichen Fehlerströme überschreitet die Durchlassenergie (I²t) des Geräts die Festigkeit des Kabels",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "die Schwelle der unverzögerten Auslösung ist für K- / Z-Kurven nicht genormt und es wurde keine Herstellerkennlinie eingegeben",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "Erdschlussstrom unbekannt (Ze oder RA nicht eingegeben)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "Für alle möglichen Fehlerströme entlang der Leitung ({a}…{b} kA) nachgewiesen",
+  "hat boyunca bir toprak arızasında": "bei einem Erdschluss entlang der Leitung",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "Die I²t-Annahme ist kein Nachweis: ohne Herstellerdaten nicht prüfbar",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: die Überlasteinstellung des Leistungsschalters liegt unter dem Laststrom",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "Lastfluss ergibt {I} A > 1,05·Ir = {lim} A: bei der abgesenkten Spannung am Leitungsende überschreitet der Strom den konventionellen Nichtauslösestrom des Leistungsschalters (IEC 60947-2) — nicht prüfbar",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: die Überlasteinstellung des Leistungsschalters liegt über der Strombelastbarkeit des Kabels",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — Überlasteinstellung (Ir) des Leistungsschalters erhöhen",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Lastfluss konnte mit den gewählten Querschnitten nicht aktualisiert werden: {message}"
+}

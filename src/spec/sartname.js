@@ -12,7 +12,7 @@ import { computeCost, resolvePrice, CATS, deviceName, rcboName } from '../boqcos
 import { normCable, lineName, isRcbo } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
-import { blockLabel } from '../count.js';
+import { blockKey } from '../count.js';
 import { fold, unitLabelOut } from '../prices.js';
 import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
@@ -182,7 +182,7 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
     if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId);
     if (pn.enclosureCatalogId) add('Pano|Dağıtım panosu', pn.enclosureCatalogId);
   }
-  for (const e of inserts || []) if (e?.type === 'INSERT' && e.catalogId) add(`Semboller / bloklar|${blockLabel(e.name)}`, e.catalogId);
+  for (const e of inserts || []) if (e?.type === 'INSERT' && e.catalogId) add(`Semboller / bloklar|${blockKey(e.name)}`, e.catalogId);
   return out;
 }
 

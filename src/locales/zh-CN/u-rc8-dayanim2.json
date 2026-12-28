@@ -1,0 +1,13 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "在某一可能的故障电流下，保护装置的允通能量 (I²t) 超过电缆的耐受能力",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "标准未规定 K / Z 曲线的瞬时脱扣阈值，且未输入制造商曲线",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "接地故障电流未知（未输入 Ze 或 RA）",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "对线路沿线所有可能的故障电流（{a}…{b} kA）均已证明",
+  "hat boyunca bir toprak arızasında": "线路沿线发生接地故障时",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "I²t 假定不能作为证明：没有制造商数据，无法检查",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A：断路器的过载整定值低于负载电流",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "潮流计算为 {I} A > 1.05·Ir = {lim} A：线路末端电压降低时，电流超过断路器的约定不脱扣电流（IEC 60947-2）— 无法检查",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A：断路器的过载整定值大于电缆的载流量",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — 请提高断路器的过载整定值 (Ir)",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "无法用所选截面更新潮流计算：{message}"
+}

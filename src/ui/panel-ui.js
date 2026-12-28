@@ -7,7 +7,7 @@ import { GROUP_MODES } from '../ampacity.js';
 import { MAIN_CURVE, sysText, mainSelDevice, newPanel, exampleCircuits, panelStatus, lowI, cosAvg, rowStatus, rowStatusText, isBadIssue, computeProject, balancePhases, panelCsv, sizeCircuits, cableName, METHODS, KINDS, SUPPLY, VD_DEFAULTS, X_DEFAULT, RCD_TYPES, rowIssues, rcdLabel, kindOf } from '../panel.js';
 import { levelText, tccSvg, rowSelDevice, selDeviceText, rowDeviceText, isMccbMain } from '../selectivity.js';
 import { projectBoq, boqCsv } from '../boq.js';
-import { syncPanel, syncAsking, collectCircuits, lightestPhase, getAttr } from '../electrical.js';
+import { syncPanel, syncAsking, markHand, collectCircuits, lightestPhase, getAttr } from '../electrical.js';
 import { suggestStartNo, scheduleDrift, commitCables, drawingCircuits, driftFor, driftHead, driftLines, driftNote, fixLumPower, LUM_BUTTON } from '../autocircuit.js';
 import { cableLabels, labelDrift, labelUpdates, labelText, labelTitle, labelFix, labelReport } from '../routelabel.js';
 import { applyCableText, setSection, withSection } from '../cabletext.js';
@@ -187,7 +187,7 @@ export function panelDialog({ focusPick = false } = {}) {
       if (!labs || labsKey !== key) { labs = cableLabels(doc, list); labsKey = key; }
       return labelDrift(doc, list, labs).filter((d) => d.pano === pn.name);
     };
-    const num = (obj, k, w = 60, step = 'any', def = null) => h('input', { type: 'number', step, max: boxMax(k), placeholder: def == null ? null : fmtNum(def), title: def == null ? null : t('Boş bırakılırsa {v} kullanılır', { v: fmtNum(def) }), value: String(obj[k] ?? ''), style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value === '' ? '' : +e.target.value; if (k === 'P' && obj._gucEksik != null) obj._gucEksik = -1; refresh(); } }); // -1: P elle yazıldı (electrical.js markPowerGap)
+    const num = (obj, k, w = 60, step = 'any', def = null) => h('input', { type: 'number', step, max: boxMax(k), placeholder: def == null ? null : fmtNum(def), title: def == null ? null : t('Boş bırakılırsa {v} kullanılır', { v: fmtNum(def) }), value: String(obj[k] ?? ''), style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value === '' ? '' : +e.target.value; if (k === 'P' && obj._gucEksik != null) obj._gucEksik = -1; if (pn.circuits.includes(obj)) markHand(obj, k); refresh(); } }); // -1: P elle yazıldı (electrical.js markPowerGap)
     const txt = (obj, k, w = 120) => h('input', { value: obj[k] ?? '', style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value; refresh(); } });
     const selc = (obj, k, opts, w = 58, def = opts[0]) => { const s = h('select', { style: `width:${w}px`, onchange: (e) => { obj[k] = e.target.value; refresh(); } }); for (const o of opts) s.append(h('option', { value: o, selected: String(obj[k] || def) === o }, o)); return s; }; // def: alan boşken hesabın kullandığı değer
     const cableFromS = (c) => { c.cable = cableName(c); };

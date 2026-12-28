@@ -9,7 +9,7 @@
 // → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
 import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
-import { collectInstances, blockLabel } from './count.js';
+import { collectInstances, blockLabel, blockKey } from './count.js';
 import { countedPanels, normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
@@ -68,8 +68,6 @@ export function normalizeState(st) {
   st.extra = st.extra.filter((x) => x && typeof x === 'object').map((x) => ({ id: String(x.id || ''), cat: String(x.cat || 'Ek kalemler'), item: String(x.item || ''), unit: String(x.unit || 'adet'), qty: num(x.qty, 0), panel: String(x.panel || '') }));
   for (const [k, m] of Object.entries(st.map)) {
     if (!m || typeof m !== 'object') { delete st.map[k]; continue; }
-    const now = currentKey(k);
-    if (now !== k) { st.map[now] ??= m; delete st.map[k]; }
   }
   st.linearRules = st.linearRules.filter((r) => r && typeof r.pattern === 'string').map((r) => ({ pattern: r.pattern, label: String(r.label || r.pattern) }));
   return st;
@@ -84,11 +82,6 @@ export const extrasOfNative = (native) => (native?.panels ? normalizeState({ ext
 /** Kalemin fiyat eşlemesi: kendi anahtarı, yoksa önceki sürümde sayıldığı satırınki (r.from) */
 export const mapOf = (map, r) => map?.[r.key] ?? (r.from ? map?.[r.from] : null) ?? null;
 export const rowKey = (cat, item) => `${cat}|${item}`;
-/** Kayıtlı kalem anahtarı → bugünkü anahtar (adı sonradan değişen sembol; birim eki korunur) */
-export function currentKey(key) {
-  const [cat, item, ...unit] = String(key ?? '').split('|');
-  return cat === 'Semboller / bloklar' && RENAMED_LABELS.has(item) ? [cat, RENAMED_LABELS.get(item), ...unit].join('|') : String(key ?? '');
-}
 
 const INCOMPLETE = N_('Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.');
 function compileRules(rules, fail) {
@@ -156,7 +149,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
   for (const d of devs) {
     add('Kaynak cihazları', d.item, 'adet', 1, '');
     const sym = DEV_SYMBOLS[d.kind]?.[0]; // önceki sürümde plandaki sembolüyle sayılıyordu: o satıra verilmiş fiyat geçerli kalır (mapOf)
-    if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockLabel(sym));
+    if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockKey(sym));
   }
   notes.push(...bare(t), ...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t), ...couplerNotes(cps, net, t)); notesOut.push(...bare(tOut), ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra), ...couplerNotes(cps, net));
   if (doc) {
@@ -178,7 +171,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
       const d = dyn.get(x.name);
       const item = d ? `${blockLabel(x.name)} — ${x.state || d.states[0][0]}` : blockLabel(x.name);
       const pano = x.attrs?.PANO || '';
-      add('Semboller / bloklar', item, 'adet', x.w, pano, null);
+      add('Semboller / bloklar', item, 'adet', x.w, pano, null, d ? item : blockKey(x.name));
       if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issue(N_('Sembollerde PANO özniteliği "{pano}" projede tanımlı değil (ayrı sütunda gösterilir)'), { pano });
     }
     notes.push(...diagramNotes(diag, t)); notesOut.push(...diagramNotes(diag));
