@@ -200,7 +200,7 @@ function currentContext(doc, event = 'manual') {
   return contextFor(md, spaceOfDoc(md, doc), fieldEnv.base(), { event, resolve: fieldResolver(md) });
 }
 
-registerTxHook({ before: (doc, changes) => { followCopiedTargets(doc._model || doc, changes); keepPastedText(doc._model || doc, doc, changes, fieldEnv.base?.() || {}); } }); // oda + alan etiketi birlikte kopyalanınca
+registerTxHook({ before: (doc, changes) => { followCopiedTargets(doc._model || doc, changes); keepPastedText(doc._model || doc, doc, changes, () => fieldEnv.base?.() || {}); } }); // oda + alan etiketi birlikte kopyalanınca
 
 /** Nesneye kalıcı alan kimliği verir (geri al/yinele kayıtlarına da işlenir: geri alınan değişiklik kimliği silmesin) */
 function ensureFid(doc, id) {

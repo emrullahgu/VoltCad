@@ -793,13 +793,14 @@ export function followCopiedTargets(modelDoc, changes) {
 
 /**
  * commit() başında: başka çizimden yapıştırılan (ya da kopyalanan) yazıda, bu projenin değer vermediği alanın metni kaynak yazı olarak tutulur; bu
- * çizimde o bilgi daha önce girilip silinmiş olsa da yapıştırılan antet boşalmaz. Pafta numarası yeni yerinin sırasıdır, tutulmaz.
+ * çizimde o bilgi daha önce girilip silinmiş olsa da yapıştırılan antet boşalmaz. Pafta numarası yeni yerinin sırasıdır, tutulmaz. base: bağlamı veren
+ * işlev; yalnız alanlı kopyada çağrılır (projede boş kayıt oluşturur).
  */
-export function keepPastedText(modelDoc, doc, changes, base = {}) {
+export function keepPastedText(modelDoc, doc, changes, base = () => ({})) {
   let ctx = null;
   for (const c of changes || []) if (c?.before == null && c?.after?._srcUid) for (const { h, mtext } of holdersOf(c.after)) {
     if (typeof h._fld !== 'string' || h._flds != null || !usesProject(splitFields(h._fld))) continue;
-    if (!ctx) { ctx = contextFor(modelDoc, spaceOfDoc(modelDoc, doc), base, { event: 'regen' }); ctx.sheet = { ...ctx.sheet, ownNo: undefined }; }
+    if (!ctx) { ctx = contextFor(modelDoc, spaceOfDoc(modelDoc, doc), base(), { event: 'regen' }); ctx.sheet = { ...ctx.sheet, ownNo: undefined }; }
     const { source } = evaluateTemplate(h._fld, { ...ctx, opened: new Set() }, { mtext, cache: h._fldc, stored: h._fldv });
     if (source != null) h._flds = source;
   }

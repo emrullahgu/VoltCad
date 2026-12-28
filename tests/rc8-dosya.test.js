@@ -13,6 +13,7 @@ import { snapshotDoc, planInplace } from '../src/dwg/inplace/plan.js';
 import { saveInplace } from '../src/dwg/inplace/save.js';
 import { parseR2000 } from '../src/dwg/inplace/r2000file.js';
 import { canonicalContent } from '../src/dxfident.js';
+import { settleSide } from '../src/sidestate.js';
 import { makePdfUnderlay } from '../src/raster/pdfunder.js';
 
 const env = await createEnv(), { updateFieldsNow } = await import('../src/ext/fields.js'), P = (x, y) => ({ x, y, z: 0 }), enc = new TextEncoder();
@@ -157,4 +158,18 @@ test('yeni pafta: proje adı girilmişse antet başlığı odur ve DWGPROPS değ
 test('PDF altlığının katman durumu yazılan paftalı DXF: pafta sayısı ve sahiplik bozulmaz', () => {
   const d = antetli(); d.addEntities('x', [makePdfUnderlay({ path: '.\\plan.pdf', key: 'plan - 1', page: 1, wpt: 1191, hpt: 842, x: 0, y: 0, scale: 1, props: { layer: '0', colorIndex: 256 }, lay: ['-Duvar'] })]);
   const g = openDocument(env, 'a.dxf', enc.encode(writeDxf2004(d, {}))).doc; assert.deepEqual(g.layouts.map((L) => [L.name, L.entities.length]), [['PLAN', 2], ['ŞEMA', 2]]);
+});
+
+test('gerçek geri al / yinele yolu: DWGPROPS tek adımdır; Ctrl+Z dosyadaki antet yazısını, Ctrl+Y girileni getirir', async () => {
+  const { g, ilk } = await gelen('js'), eski = getHost(), proje = { list: [{ name: 'P', circuits: [] }], cur: 0, meta: {}, ext: {} }, tut = fieldEnv.base;
+  host({ modelDoc: g, doc: g, project: () => proje, saveProject() {}, app: { message() {} } });
+  fieldEnv.base = () => ({ file: { name: 'gelen', path: null }, project: { ...proje.meta }, custom: {} });
+  try {
+    settleSide(g); const n = g.undoStack.length;
+    Object.assign(proje.meta, { project: 'YENİ PROJE', owner: 'YENİ SAHİP' }); settleSide(g); updateFieldsNow('manual');
+    const yeni = oku(g); assert.ok(yeni.includes('ŞEMA.YAPI_SAHIBI=YENİ SAHİP')); assert.equal(g.undoStack.length, n + 1, 'tek adım');
+    g.undo(); updateFieldsNow('regen'); assert.deepEqual(oku(g), ilk);
+    g.redo(); updateFieldsNow('regen'); assert.deepEqual(oku(g), yeni);
+    g.undo(); updateFieldsNow('regen'); assert.deepEqual(oku(g), ilk);
+  } finally { fieldEnv.base = tut; host(eski); }
 });
