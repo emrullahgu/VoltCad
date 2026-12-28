@@ -488,15 +488,21 @@ const netSources = (kinds) => (panelNet()?.sources || []).filter((s) => kinds.in
 const lowName = (p) => String(p.name).toLocaleLowerCase('tr-TR');
 /**
  * Proje trafosunun toplam yüklenmesi (res.trafo = {Sr, S, P, names}, kVA / kW), beslediği kök panolara yazılır. Ağ modelinde kendi şebeke / trafo
- * kaynağı olan kök pano sayılmaz: hangi trafonun ne kadar yük aldığı yalnız YUKAKISI ile bulunur. Panolar arası eşzamanlılık uygulanmaz.
+ * kaynağı olan kök pano sayılmaz; barasındaki tek kaynak gücü girilmiş bir trafoysa pano o trafoyla karşılaştırılır. Normalde kapalı kuplajla
+ * paylaşılan yük yalnız YUKAKISI ile bulunur. Panolar arası eşzamanlılık uygulanmaz.
  */
 function sourceLoad(topo, src, memo) {
+  const mine = netSources(['grid', 'mvtrafo', 'trafo']).filter((s) => s.role !== 'backup'), own = new Set(mine.map((s) => s.ad)), loadOf = (r) => ({ S: r.Pt / Math.max(0.05, r.cos || 1), P: r.Pt });
+  const net = panelNet(), low = (s) => String(s ?? '').replace(/^P:/, '').toLocaleLowerCase('tr-TR'), isClosed = (c) => c.normal === 'closed' || (net.modes || []).some((m) => m?.kind === 'normal' && m.sw?.[`Q:${c.id}`] === 'closed');
+  for (const p of topo.roots) {
+    const ad = lowName(p), at = mine.filter((s) => s.ad === ad), Sr = at.length === 1 && at[0].kind !== 'grid' ? posOf(at[0].params?.Sr) : null, r = memo.get(p.name);
+    if (Sr != null && r?.Pt > 0 && !(net.couplings || []).some((c) => [low(c?.a), low(c?.b)].includes(ad) && isClosed(c))) r.trafo = { Sr, ...loadOf(r), names: [p.name] };
+  }
   const Sr = posOf(src?.Sr);
   if (Sr == null) return;
-  const own = new Set(netSources(['grid', 'mvtrafo', 'trafo']).filter((s) => s.role !== 'backup').map((s) => s.ad));
   const fed = (p, depth = 0) => own.has(lowName(p)) || (depth < 50 && topo.kids(p).some((c) => fed(c, depth + 1)));
   const roots = topo.roots.filter((p) => memo.get(p.name)?.Pt > 0 && !fed(p)), sum = (f) => roots.reduce((s, p) => s + f(memo.get(p.name)), 0);
-  const trafo = { Sr, S: sum((r) => r.Pt / Math.max(0.05, r.cos || 1)), P: sum((r) => r.Pt), names: roots.map((p) => p.name) };
+  const trafo = { Sr, S: sum((r) => loadOf(r).S), P: sum((r) => r.Pt), names: roots.map((p) => p.name) };
   for (const p of roots) memo.get(p.name).trafo = trafo;
 }
 

@@ -11,6 +11,10 @@ const put = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: tr
 /** Geçmiş kayıtlar: onaylı ölçümün yazıldığı pano adı sonradan değişmez */
 const HISTORY = new Set(['progress']);
 
+/** Jeneratör yük listesi (KAYIP) panodan alınan yükün adını da taşır: başvuru değişince ad da değişir, elle yazılan ad kalır */
+const genRefs = (project) => { const L = project?.ext?.losses?.gen?.loads; return (Array.isArray(L) ? L : []).filter((l) => l?.ref && typeof l.ref === 'string').map((l) => ({ l, ref: l.ref })); };
+const genNames = (refs) => { for (const { l, ref } of refs) if (l.ref && l.ref !== ref && typeof l.name === 'string' && l.name.startsWith(ref)) l.name = l.ref + l.name.slice(ref.length); };
+
 /** Pano yeniden adlandırıldı: ayarları yeni ada taşınır (yeni adın sahipsiz eski kaydı varsa yerini alır) */
 export function renamePanelData(project, from, to) {
   if (!from || !to || from === to) return;
@@ -20,6 +24,7 @@ export function renamePanelData(project, from, to) {
     delete m[from];
     put(m, to, v);
   }
+  const gen = genRefs(project);
   const pn = project?.list?.find((p) => p.name === from || p.name === to), nos = new Set((pn?.circuits || []).map((c) => String(c.no)));
   const id = idRenamer(from, to, (project?.list || []).map((p) => p.name), nos);
   for (const [sec, x] of Object.entries(project?.ext || {})) {
@@ -32,6 +37,8 @@ export function renamePanelData(project, from, to) {
     for (const k of Object.keys(x)) if (k !== 'panels' && !Object.hasOwn(rest, k)) delete x[k];
     for (const k of Object.keys(rest)) put(x, k, rest[k]);
   }
+  for (const { l, ref } of gen) if (ref === from) l.ref = to; // pano toplamı: başvuru adın kendisidir
+  genNames(gen);
 }
 /** Pano silindi: ayarları da silinir (yoksa raporda sahipsiz kalır) */
 export function dropPanelData(project, name) { for (const m of stores(project)) if (own(m, name) !== undefined) delete m[name]; }
@@ -170,7 +177,9 @@ export function renumberCircuitData(project, panel, map, net = null) {
     else for (const [k, v, , v0] of ent) if (v !== v0) o[k] = v;
     for (const v of Object.values(o)) visit(v, f, depth + 1);
   };
+  const gen = genRefs(project);
   for (const x of Object.values(project?.ext || {})) visit(x, id);
+  genNames(gen);
   for (const m of stores(project)) visit(own(m, panel), local);
   if (!net) return net;
   const N = structuredClone(net);

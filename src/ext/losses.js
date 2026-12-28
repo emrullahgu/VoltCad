@@ -108,7 +108,7 @@ export function genLoadsFromPanels(list, res = null) {
 /** "Panolardan doldur" ile alınmış, sonra panoda değişmiş ya da silinmiş yükler: [{name, from, to: kW | null}]. Listede elle değiştirilen güç sorun değildir. */
 export function genStaleLoads(loads, list, res = null) {
   const now = new Map(genLoadsFromPanels(list, res).map((x) => [x.ref, x.kW]));
-  return (loads || []).filter((l) => l?.ref != null && Math.abs((now.get(l.ref) ?? 0) - l.refKW) > 1e-3).map((l) => ({ name: l.ref, from: l.refKW, to: now.get(l.ref) ?? null }));
+  return (loads || []).filter((l) => l?.ref != null && Math.abs((now.get(l.ref) ?? 0) - l.refKW) > 1e-3).map((l) => ({ name: l.ref || l.name, from: l.refKW, to: now.get(l.ref) ?? null }));
 }
 const staleText = (list) => { const f = (v) => (v == null ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: 2 })); return t('Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, "Panolardan doldur" ile yenileyin.', { list: list.map((x) => `${x.name} (${f(x.from)} → ${f(x.to)} kW)`).join('; ') }); };
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */

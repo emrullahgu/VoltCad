@@ -123,7 +123,9 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 
 - Güvenlik servisi kategorileri: acil / güvenlik aydınlatması, yangın pompası / sprinkler, duman tahliye / basınçlandırma, yangın algılama /
   alarm, itfaiye asansörü, diğer. Satırda `safety` alanı önceliklidir (`yok` = denetlenmez); yoksa açıklamadaki anahtar kelimelerden
-  (Türkçe karakterler katlanarak) algılanır. Pano adı / açıklaması güvenlik servisiyse **pano beslemesi** denetlenir.
+  (Türkçe ve öbür arayüz dilleri; harfler katlanarak) algılanır. Pano adı / açıklaması güvenlik servisiyse **pano beslemesi** denetlenir.
+  Panodan (tali panoları dahil) yalnız güvenlik servisi besleniyorsa beslemesi de denetlenir; karışık yüklü pano ve kök pano kendiliğinden algılanmaz,
+  gerekiyorsa pano satırında kategori seçilir.
 - Sınıf gösterimi: `PHnn` (EN 50200 / IEC 60331 türü kablo devre bütünlüğü), `FEnnn` (IEC 60331), `Pnn` (EN 50577) — kablo sınıfı;
   `Enn` (DIN 4102-12 sistem fonksiyon dayanımı) — sistem sınıfı. Birden çok sınıf `/`, `,`, `+` ile yazılabilir. Bara kanalı satırında
   sınıf `busway.fireClass`'tan okunur.
