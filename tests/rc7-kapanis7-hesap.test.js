@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, openDialog, settle, change, registry, h, El } from './_diyalog.js';
-import { projectSaved, getHarmonics } from '../src/ext-api.js';
+import { projectSaved } from '../src/ext-api.js';
 import { projectSig } from '../src/tabs/projects.js';
 import { CadDocument } from '../src/document.js';
 import { newPanel, exampleCircuits, computeProject } from '../src/panel.js';
@@ -18,7 +18,6 @@ import { readPdf, allText } from './_pdfread.js';
 import '../src/ext/pvcomm.js';
 import '../src/ext/gridconn.js';
 import '../src/ext/pvlayout.js';
-import '../src/ext/harmonics.js';
 import { cabinetOf } from '../src/ext/cabinet.js';
 
 const bekle = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -71,11 +70,8 @@ test('GESTEST, GESTOPRAK, GESBAGLANTI, GESSIRA, güneş konumu: yalnız açmak p
   }
 });
 
-test('HARMONIK örnek yükü ve yalnız açılan pano yerleşimi bulgu üretmez; kullanıcı girince üretir', async () => {
+test('yalnız açılan pano yerleşimi bulgu üretmez; kullanıcı girince üretir', async () => {
   const pn = { ...newPanel(), name: 'P1', circuits: exampleCircuits() }, H = setup([pn]);
-  await openDialog(H, () => { registry.actions.harmonics(); });
-  const st = H.project().ext.harmonics; assert.equal(st.loads.length, 1); assert.deepEqual(getHarmonics(), []);
-  st.loads[0].I1 = 90; assert.equal(getHarmonics().some((x) => x.source === 'harmonics'), true);
   const kural = () => { const res = computeProject([pn]).get('P1'); return getPack('cabinet').rules.flatMap((r) => r.check({ pn, res }, { doc: H.doc, project: H.project() }) || []); };
   await openDialog(H, () => { registry.actions.cabinet(); }); assert.ok(cabinetOf(pn, false)); assert.equal(kural().length, 0);
   // dosyadan yeniden açılınca da

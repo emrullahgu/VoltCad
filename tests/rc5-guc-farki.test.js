@@ -173,6 +173,11 @@ test('harmonik: devreye bağlanamayan tam satır adıyla yazılır, etkileyeceğ
   assert.equal(satir(R, 'TP-1/3').criteria.c1.status, 'ok', 'elle girilen THDi3');
 });
 
+test('harmonik: pencerenin açılışta koyduğu örnek yük bulgu üretmez; değiştirilince üretir', () => {
+  const ornek = structuredClone(HARM.loads), var_ = (loads) => boyut(loads, [dar('1', { desc: 'Pompa' })]).issues.some((x) => x.code === 'harmUnassigned');
+  assert.equal(var_(ornek), false); assert.equal(var_([{ ...ornek[0], I1: 90 }]), true); assert.equal(var_([{ ...ornek[0], name: 'Sürücü' }]), true);
+});
+
 test('harmonik: tek devrenin açıklamasıyla aynı ad o devreye bağlanır; iki devrede geçen ad bağlanmaz; doğrusal satır etkisiz', () => {
   const R = boyut([yuk({ name: 'Priz X' })], [dar('1', { desc: 'Priz X' }), dar('2')]);
   assert.ok(!R.issues.some((x) => x.code === 'harmUnassigned'));
