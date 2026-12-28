@@ -140,7 +140,7 @@ async function doFetch(net, req) {
       if (req.redirect === 'manual') return { ok: false, status: res.status, url, headers: { location: String(loc) }, body: new Uint8Array(0) };
       const next = new URL(loc, url);
       // kimlik başlıkları başka kökene taşınmaz
-      if (next.origin !== new URL(url).origin) reqHeaders = Object.fromEntries(Object.entries(reqHeaders).filter(([k]) => !/^(authorization|proxy-authorization|cookie|x-api-key)$/i.test(k)));
+      if (next.origin !== new URL(url).origin) reqHeaders = Object.fromEntries(Object.entries(reqHeaders).filter(([k]) => !/^(authorization|proxy-authorization|cookie|x-api-key|api-key)$/i.test(k)));
       url = next.href;
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) { method = 'GET'; body = undefined; }
       continue;

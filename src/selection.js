@@ -429,6 +429,7 @@ const CHANGES_PICKSET = new Set(['move', 'rotate', 'scale', 'stretch', 'mirror',
     + 'arraycl tableconvert field fieldtotext updatefield refdesTag circuit autocircuit catassign fnAssign schemWireProp em_route em_antipanic em_highrisk em_point em_signs em_untag em_type roomopening roomobstacle trayDefine trayFill atex_mark lps_mesh lumtype lscenegroup').split(' ')]);
 /** Değiştirilecek nesnelerden kilitli katmandakileri ayırır ve söyler (paletler, pencereler) */
 export function unlockedIds(ed, ids, doc = ed.doc) {
+  ids = ids.filter((id) => doc.items.has(id)); // bu arada silinen nesne atlanır
   const free = ids.filter((id) => !doc.isLocked(doc.items.get(id)));
   if (free.length < ids.length) ed.app.message?.(tn('{n} nesne kilitli katmanda', ids.length - free.length), true);
   return free;

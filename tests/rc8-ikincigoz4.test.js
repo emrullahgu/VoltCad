@@ -69,7 +69,7 @@ test('39: yönlendirme başka kökene giderse kimlik başlıkları taşınmaz, a
   const eg = require('../electron/ipc/egress.cjs'); eg._reset(); eg.setAllow(['https://a.com', 'https://b.com']);
   const hs = [], mk = (status, loc) => ({ status, headers: { get: (k) => (k === 'location' ? loc : null) ?? null }, arrayBuffer: async () => new ArrayBuffer(0) });
   const net = { fetch: async (u, o) => { hs.push(o.headers); return { 'https://a.com/1': mk(302, '/2'), 'https://a.com/2': mk(302, 'https://b.com/3'), 'https://b.com/3': mk(200) }[u]; } };
-  await eg.doFetch(net, { url: 'https://a.com/1', headers: { Authorization: 'Bearer x', 'X-Api-Key': 'y', Accept: '*/*' } });
+  await eg.doFetch(net, { url: 'https://a.com/1', headers: { Authorization: 'Bearer x', 'X-Api-Key': 'y', 'api-key': 'z', Accept: '*/*' } });
   assert.equal(hs[1].Authorization, 'Bearer x'); assert.deepEqual(hs[2], { Accept: '*/*' }); eg._reset();
 });
 
