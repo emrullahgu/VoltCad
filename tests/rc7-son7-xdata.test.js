@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createEnv, openDocument } from './roundtrip/harness.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { noteXdata } from '../src/ext/dwgout.js';
 import { writeDwgFromDxf, DWG_DXF_OPTS } from '../src/dwg/pipeline.js';
 
 const env = await createEnv(), P = (x, y) => ({ x, y, z: 0 });
@@ -14,9 +15,9 @@ const LN = (o = {}) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint:
 test('birden çok uygulamanın verisi: gruplar ya ayrı yazılır ya da rapor "geçti" demez', async () => {
   for (const b of BACK) {
     const d = new CadDocument(); d.addEntities('x', [LN()]);
-    let r = await yaz(d, b); assert.ok(r.check.ok, b + ' ' + r.check.errors.join());
+    let r = await yaz(d, b); noteXdata(r.check); assert.ok(r.check.ok, b + ' ' + r.check.errors.join());
     d.addEntities('y', [LN({ _pass: { xd: [[1001, 'ACAD'], [1000, 'bir'], [1001, 'BASKA'], [1000, 'iki']] } })]);
-    r = await yaz(d, b);
+    r = await yaz(d, b); noteXdata(r.check);
     const xd = [...openDocument(env, 'k.dwg', r.bytes).doc.items.values()].at(-1).e._pass.xd, ayri = xd.filter((p) => p[0] === 1001).length === 2;
     assert.equal(r.check.ok, ayri, b); if (!ayri) assert.match(r.check.errors.join(), /XDATA.*karıştı/);
   }

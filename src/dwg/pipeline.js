@@ -120,11 +120,12 @@ export function rereadDwg(lib, bytes, dwgType = 0) {
 
 /**
  * Yazılan baytlarda uygulama verisi (XDATA) grubu beklenenden az olan nesnelerin tutamaçları: çatal LibreDWG ikinci ve sonraki uygulamanın
- * verisini ilkinin arkasına yazıyor, sahibi olan program onu bulamaz
+ * verisini ilkinin arkasına yazıyor, sahibi olan program onu bulamaz. Rapora src/ext/dwgout.js noteXdata yazar
  */
-export function xdataMerged(bytes, scan) {
+export function xdataMerged(bytes, scan, native = true) {
   const want = new Map(), list = [], visit = (e) => {
-    const n = e.xdata().filter((x) => x.items.length).length, h = parseInt(e.handle, 16);
+    const n = e.xdata().filter((x) => x.items.length && (native || e.type !== 'DIMENSION' || x.app !== 'ACAD')).length, // JS yazıcıda ölçü blok eklemesidir, DSTYLE bilerek yazılmaz
+      h = parseInt(e.handle, 16);
     if (n && h > 0) want.set(h, n);
     e.children?.forEach(visit);
   };
@@ -183,10 +184,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
     if (got.error) check.warnings.push(dwgMsg(N_('LibreDWG okuma uyarı kodu {code} (kritik değil)'), { code: got.error }));
     if (got.version && !/2000|R_2000|AC1015/i.test(got.version)) check.warnings.push(dwgMsg(N_('Okunan sürüm beklenmedik: {version}'), { version: got.version }));
     check.objects = got.numObjects;
-    try {
-      const m = xdataMerged(bytes, scan);
-      if (m.length) { check.errors.push(dwgMsg(N_('{n} nesnenin uygulama verisi (XDATA) birbirine karıştı ya da yazılmadı; bu veriyi yazan program onu bulamayabilir: {list}'), { n: m.length, list: m.slice(0, 8).join(', ') })); check.ok = false; }
-    } catch { check.warnings.push(N_('Nesnelerin uygulama verisi (XDATA) denetlenemedi')); }
+    try { check.xdata = xdataMerged(bytes, scan, native); } catch { check.warnings.push(N_('Nesnelerin uygulama verisi (XDATA) denetlenemedi')); }
   }
   return { bytes, writer, writerVersion, version: DWG_VERSION_LABEL, report, check, notes, ms: Date.now() - t0 };
 }

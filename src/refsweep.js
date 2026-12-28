@@ -106,7 +106,7 @@ export function commitRename({ model, active, label, own, table, refresh = () =>
       }
     }
     skip = next; live = nextLive;
-    refresh(inner);
+    return inner;
   };
   /** İşlemeden önce: ad çakışıyorsa adım adı değiştirmez, etkin belgenin saklı nesneleri tanımın bugünkü adına geçer (boşta ad kalmaz) */
   const before = (dir) => {
@@ -121,9 +121,10 @@ export function commitRename({ model, active, label, own, table, refresh = () =>
   };
   const veto = () => { const bad = clash(false); return bad == null ? null : t('Ad değişikliği geri alınamaz: "{name}" adı başka sekmedeki bir işlemle değişti. Önce o sekmede geri alın; adımı atlamak için yeniden U.', { name: bad }); };
   EXT.sideState?.settle(active); // bekleyen tablo değişikliği kendi adımına; bu adımın tabloları yalnız burada geri alınır (src/sidestate.js)
-  run(true);
-  op = active.commit(label, own, { names: { kind, steps }, veto, before, skip: () => before('undo'), undo: () => run(false), redo: () => run(true) }) || null;
+  const inner = run(true);
+  op = active.commit(label, own, { names: { kind, steps }, veto, before, skip: () => before('undo'), undo: () => refresh(run(false)), redo: () => refresh(run(true)) }) || null;
   EXT.sideState?.accept(active);
+  refresh(inner);
   return op;
 }
 export { refsOf };

@@ -135,7 +135,6 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
   };
   const redraw = () => { for (const d of new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)])) d.rebuildAll(); refresh(); };
   commitRename({ model, active, label: label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), own, table, refresh: redraw }, kind, steps.map((s) => ({ from: s.old, to: s.name })));
-  redraw();
   model.dirty = true; active.dirty = true;
   return { error, done: steps.length, n };
 }
