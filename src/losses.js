@@ -20,6 +20,7 @@ import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { feederBuswayZ } from './sc60909.js';
 import { parseCableText } from './cabletext.js';
+import { insulationOf } from './ampacity.js';
 import { alanDenetimi } from './karar.js';
 
 // ---------------- İletken sabitleri ----------------
@@ -232,10 +233,7 @@ export function fillDefaults(st) {
 
 /** Devre satırının yalıtımı (kablo adından; ampacity.js ile aynı kural) */
 function insulationOfRow(row) {
-  if (row.ins) return row.ins;
-  const s = String(row.cable || '').trim();
-  if (/^H0[57]R[NR]/i.test(s)) return 'R60';
-  return /^N2X|^NA2X|XLPE|EPR|^YXV|^XV/i.test(s) ? 'XLPE' : 'PVC';
+  return row.ins || insulationOf(row.cable);
 }
 
 /** Panonun ortam sıcaklığı (gömülü döşemede toprak sıcaklığı) */

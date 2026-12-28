@@ -44,6 +44,9 @@ const cz = (z) => ({ re: +z?.re || 0, im: +z?.im || 0 });
 const isZero = (z) => !z || (!(+z.re) && !(+z.im));
 const r6 = (v) => (Number.isFinite(v) ? +v.toPrecision(10) : v);
 
+/** Düğümün 1'den farklı eşzamanlılık katsayısı var mı (0 geçerlidir: talep profilinde o anda yük yok) */
+export const hasKs = (n) => n.ks != null && n.ks !== '' && +n.ks >= 0 && +n.ks < Infinity && +n.ks !== 1;
+
 /**
  * Yük akışı girdisinden (ve isteğe bağlı sonucundan) vcnet kurar.
  * @param {{net: {nodes, sources, branches, loads}, R?: object, S?: object, name?: string, f?: number, mode?: string}} o
@@ -103,7 +106,7 @@ export function buildVcnet({ net, R = null, S = null, name = 'voltcad', f = 50, 
   // Pano eşzamanlılık katsayısı ks (loadflow.js: baranın giriş dalı akımını ölçekler) hedef araçlarda bir ağ elemanı
   // değildir: yükler anma değerleriyle yazılır. Gömülü sonuç ks'li çözümse dış araç sonucu ondan farklıdır (not + bayrak);
   // vcnetFromModel (index.js) bu durumda aynı ağı ks'siz yeniden çözüp o sonucu gömer.
-  const ksNodes = net.nodes.filter((n) => Number.isFinite(+n.ks) && +n.ks > 0 && +n.ks !== 1);
+  const ksNodes = net.nodes.filter(hasKs);
   const ksApplied = !!(R && R.diversity && ksNodes.length);
   if (ksNodes.length) notes.push(tOut('Pano eşzamanlılık katsayıları (ks; {n} bara) hedef araçta karşılığı olmadığından yazılmadı: yükler anma değerleriyle yazıldı.', { n: ksNodes.length }));
   if (ksApplied) notes.push(tOut("UYARI: gömülü VoltCAD sonuçları ks uygulanmış çözümdür — dış araç (ks'siz) sonuçlarıyla karşılaştırılamaz."));

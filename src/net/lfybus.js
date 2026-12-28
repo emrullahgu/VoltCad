@@ -135,7 +135,7 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
   for (const ld of net.loads || []) if (nodes.has(ld.node)) { if (!loadsAt.has(ld.node)) loadsAt.set(ld.node, []); loadsAt.get(ld.node).push(ld); }
   const V = new Map();
   for (const k of order) { const E = srcOf.get(rootOf.get(k)).Ev; V.set(k, [E[0], E[1], E[2], C()]); }
-  const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks > 0 ? +nodes.get(k).ks : 1) : 1);
+  const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks >= 0 ? +nodes.get(k).ks : 1) : 1);
   const Uref = Math.max(1, ...[...srcOf.values()].map((s) => X.abs(s.Ev[0])));
   let it = 0, converged = false, dVmax = Infinity;
   let Iload = new Map();

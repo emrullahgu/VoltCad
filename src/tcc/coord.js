@@ -224,7 +224,7 @@ function shortCircuit(res, U, D, o) {
     if (f.first != null) { res.level = 'bilinmiyor'; res.reason = res.Is = null; res.notes.unshift(whyText(f, U, D)); }
     return;
   }
-  if (f.first == null) { noteUsed(res, f, U, D, o.Un); tm(); if (s != null) { res.level = 'tam'; res.Is = null; res.below80 = false; } if (f.i2t || s != null) res.basis = 'I²t'; return; }
+  if (f.first == null) { noteUsed(res, f, U, D, o.Un); tm(); if (s != null) { res.level = 'tam'; res.Is = null; res.below80 = false; } if (f.i2t || s != null || f.byRatio) res.basis = f.byRatio && !f.i2t ? 'oran' : 'I²t'; return; }
   if (s != null && Math.abs(f.first / s - 1) < 1e-3 && !(f.i2t && f.hard)) return; // eğriler zaten burada örtüşüyor
   noteUsed(res, f, U, D, o.Un); tm();
   res.Is = f.first; res.basis = f.i2t || f.hard ? 'I²t' : 'eğri';

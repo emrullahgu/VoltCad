@@ -16,6 +16,7 @@ import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
 import { t, tOut, tnOut, parseNum } from './i18n.js';
 import { leadNum } from './leadnum.js';
+import { parseCableText } from './cabletext.js';
 import { unitFactor } from './prices.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
@@ -72,8 +73,13 @@ export function parseCableType(s) {
   if (!t.trim()) return null;
   let m = /(\d+)\s*[xX*]\s*2\s*[xX*]\s*(\d+(?:[.,]\d+)?)/.exec(t);
   let n, cs, pe, pairs = 0, parts = null;
+  const p = parseCableText(t);
   if (m) { pairs = +m[1]; n = pairs * 2; cs = num(m[2]); pe = false; }
-  else {
+  else if (p) {
+    const g = p.single ? [{ n: p.cores, S: p.S }] : p.parts.filter((x) => !x.conc); // eş merkezli iletken ("3x95/50") damar sayılmaz
+    n = g.reduce((a, x) => a + x.n, 0); cs = p.S; pe = /g/i.test(t.slice(...p.at)) || /-J[ZB]?\b/i.test(t);
+    if (g.length > 1) parts = g.map((x) => ({ n: x.n, cs: x.S }));
+  } else {
     // her grupta son eşleşme (tip kodundaki "N2X2Y" gibi parçalar atlanır); bileşik tip ("NYY-J 3x2,5 + 2x1,5", "4x35+1x16"):
     // '+' ile ayrılan grupların damarları toplanır, kesit ilk (ana) grubun
     const groups = t.split('+').map((x) => [...x.matchAll(/(\d+)\s*([GgXx*])\s*(\d+(?:[.,]\d+)?)/g)].pop()).filter(Boolean);

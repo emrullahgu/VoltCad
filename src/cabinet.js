@@ -17,6 +17,7 @@ import { alanDenetimi } from './karar.js';
 import { ikMinText } from './rules/panel-level.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
 import { isMccbRow } from './selectivity.js';
+import { coreCount } from './cabletext.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -186,10 +187,7 @@ export function manualEnclosure(o = {}) {
 // ---------------------------------------------------------------- yardımcılar
 
 /** Kablo adından damar sayısı: "NYY 4x4" → 4, "NYM 3x2,5" → 3; bulunamazsa null */
-export function coresOf(cable) {
-  const m = /(\d+)\s*[x×]\s*\d/i.exec(String(cable || ''));
-  return m ? +m[1] : null;
-}
+export const coresOf = coreCount;
 /** İletken dış çapı (mm) — tablo dışı kesitte ≈ 1,6·√S + 1,0 (kabul) */
 export function wireOd(S, table = WIRE_OD) {
   const s = pos(S) ?? 1.5;
