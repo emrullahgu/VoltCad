@@ -10,6 +10,7 @@ import { CadDocument } from '../src/document.js';
 import { registry } from '../src/ext-api.js';
 import { settleSide, watchTyping } from '../src/sidestate.js';
 import { projectSig } from '../src/tabs/projects.js';
+import { SYSVARS } from '../src/sysvars.js';
 import { planRest } from '../src/versionrest.js';
 import '../src/ext/journal.js';
 
@@ -65,6 +66,17 @@ test('onaylı sürümün dosyası kaydedilince açık çizim de "türetildi" olu
   const w = tabWorld(); await w.open('a.vcad', 'C:/a.vcad');
   w.doc.vcVersion = { name: 'Rev A', t: 1, approved: { by: 'Müşteri', t: 2 } };
   w.tabs.saved({ native: true }); assert.equal(w.doc.vcVersion.derived, true); assert.equal(w.doc.vcVersion.approved.by, 'Müşteri');
+});
+
+test('Geçmiş paleti: onaylı sürüm değişince "kaydedilmemiş", kaydedilince "türetildi" yazar; günlük kapalıyken de', async () => {
+  const W = await prepared(), el = new El('div'), tab = registry.tabs.find((x) => x.key === 'gecmis'), { doc } = W; document.body.append(el);
+  SYSVARS.set('VCJOURNAL', 0);
+  try {
+    doc.vcVersion = { name: 'Rev B', t: 1, approved: { by: 'Müşteri', t: 2 } }; doc.dirty = false;
+    tab.render(el); await bekleKi(() => /onaylı sürüm: "Rev B"/.test(el.textContent)); assert.doesNotMatch(el.textContent, /Kaydedilmemiş/);
+    doc.addEntities('çizgi', [{ ...line(0, 0, 9, 4), layer: '0', colorIndex: 256 }]); await bekleKi(() => /Kaydedilmemiş değişiklikler var\./.test(el.textContent));
+    doc.dirty = false; registry.fileSaved(doc); await bekleKi(() => /türetildi/.test(el.textContent)); assert.doesNotMatch(el.textContent, /Kaydedilmemiş|Bu dosya onaylı sürüm/);
+  } finally { SYSVARS.set('VCJOURNAL', 1); el.remove(); }
 });
 
 test('Geçmiş: sürümden sonra değişen geçerli katman, renk, yazı yüksekliği ve UCS geri yüklenir, tek adımda geri alınır', async () => {

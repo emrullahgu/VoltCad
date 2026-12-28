@@ -87,6 +87,7 @@ function spaceOf(doc) {
 }
 
 registerCommitHook(({ doc, kind, op }) => {
+  if (mdoc()?.vcVersion) refreshPalette(); // "kaydedilmemiş değişiklik" notu günlük kapalıyken de güncel kalır
   if (!journal.enabled || !H()) return;
   const space = spaceOf(doc);
   if (!space) return;
