@@ -40,6 +40,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // kural denetimi (KURALDENETIM, MESAJLAR; pano ve ısı hesabını da çeker) ve hesap kuralı paketleri
   'findings.js', 'rules.js',
   // çizim / düzenleme araçları
+  'geomap.js', 'siteplan.js',
   'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
   // komut satırı sürümleri (-ATTDEF, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
@@ -126,6 +127,8 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'plcpages.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
   'pluginhost.js': ['lispAutoloadGuards', 'lispOpenGuards'], // yerine src/viewer/app.js her LISP / betik yüklemesini reddeder
   'pvlayout.js': ['xdataFields'],
+  'geomap.js': ['xdataFields'],
+  'siteplan.js': ['xdataFields'],
   'pvstrings.js': ['fileImporters'],
   'pvweather.js': ['fileImporters'],
   'radiosity.js': ['nativeHooks'],

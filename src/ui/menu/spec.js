@@ -60,6 +60,7 @@ export const MENUS = Object.freeze([
     L(N_('Bakım ve tanılama'), ['DXFPASS', ['DXFUYUM', N_('DXF uyumluluğu…')], 'ACISRAPOR', 'KIMLIK', 'BELLEKBUTCE', 'OCCT', ['MISSINGFONTS', N_('Eksik yazı tipleri…')]]), ['DIL', N_('Arayüz dili (Language)…')], '-', ['CUI', N_('Arayüzü özelleştir…')], ['OPTIONS', N_('Seçenekler…')], { label: N_('Diğer'), dynamic: 'rest' },
   ] },
   { id: 'draw', label: N_('Çiz'), items: [
+    L(N_('Harita'), [['PARSELOKU', N_('Parsel oku')], ['VAZIYET', N_('Vaziyet planı')]]),
     ['LINE', N_('Çizgi')], ['RAY', N_('Işın')], ['XLINE', N_('Yapı çizgisi')], ['PLINE', N_('Polyline')], ['POLYGON', N_('Çokgen')], ['RECTANG', N_('Dikdörtgen')], '-',
     ['ARC', N_('Yay (3 nokta)')], ['CIRCLE', N_('Daire')], ['DONUT', N_('Halka')], ['SPLINE', N_('Spline')], ['ELLIPSE', N_('Elips')], ['POINT', N_('Nokta')], ['DIVIDE', N_('Eşit böl')], ['MEASURE', N_('Aralıkla böl')], '-',
     L(N_('Blok'), ['BLOCKDLG', 'ATTDEF', 'WBLOCK']), L(N_('Tablo'), [['TABLE', N_('Tablo ekle…')], ['TABLEDIT', N_('Tablo düzenle')], ['TABLESTYLE', N_('Tablo stilleri…')], ['TABLOCEVIR', N_('Bloğu tabloya çevir')], ['TABLEEXPORT', N_('Tabloyu CSV olarak aktar…')]]), '-',
