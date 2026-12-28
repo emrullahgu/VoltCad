@@ -36,7 +36,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'motorstart.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvcomm.js', 'pvelec.js', 'pvyield.js', 'reactivepenalty.js',
   'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
-  'precheck.js', 'projpack.js', 'revimpact.js', 'panelpick.js',
+  'precheck.js', 'crosscheckui.js', 'projpack.js', 'revimpact.js', 'panelpick.js',
   // kural denetimi (KURALDENETIM, MESAJLAR; pano ve ısı hesabını da çeker) ve hesap kuralı paketleri
   'findings.js', 'rules.js',
   // çizim / düzenleme araçları
@@ -91,7 +91,7 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
   'pluginnetlog', // eklenti çalıştırıcısı yok (pluginhost.js)
   'crefGo', // yalnız .vcad'de saklanan çapraz referans listesi (devices.js)
   'checkoutwhohas', // dosya kilidi klasör erişimi ister (checkout.js)
-  'precheck', 'precheckpdf', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
+  'precheck', 'precheckpdf', 'crosscheck', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
 ]);
 
 /** Dışlanan modülün, düşürülebilir olmayan türden ama görüntülemeyi etkilemeyen kancaları (modül → kanca alanları). */

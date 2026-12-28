@@ -28,7 +28,7 @@
 export const REVIEW_PALETTES = Object.freeze([
   'props', 'layers', 'find', 'calc', 'lisp', 'x-modules', 'x-blocks', 'x-xref', 'x-quickcalc', 'x-sc2', 'x-loadflow', 'x-unbal', 'x-harmflow', 'x-motorstart',
   'x-motordyn', 'x-flicker', 'x-vfdload', 'x-arc', 'x-demand', 'x-gridconn', 'x-boqcost', 'x-progress', 'x-catalog', 'x-devices', 'x-refdes', 'x-count', 'x-oda',
-  'x-blockify', 'x-compare', 'x-precheck', 'x-gecmis', 'x-messages', 'x-sahne', 'x-plugins', 'x-privacy', 'x-vmac',
+  'x-blockify', 'x-compare', 'x-precheck', 'x-crosscheck', 'x-gecmis', 'x-messages', 'x-sahne', 'x-plugins', 'x-privacy', 'x-vmac',
 ].map((k) => 'palet:' + k));
 
 /** İnceleme modunda izinli iç komut adları: yalnız görüntüleme, gezinme, ölçüm, sorgu, seçim ve uygulama ayarı. */
@@ -49,7 +49,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // karşılaştırma görünümü (kabul / bulut ekleme yasak)
   'compare', 'comparecl', 'compareclose', 'compareexport',
   // Ü8A: revizyon etki raporu ve ön kontrol (yalnız okur, rapor dosyası yazar; çizime ve proje verisine yazmaz)
-  'revimpact', 'revimpactpdf', 'precheck', 'precheckpdf',
+  'revimpact', 'revimpactpdf', 'precheck', 'precheckpdf', 'crosscheck',
   // Ü8A: reaktif ceza PDF'i (projede kayıtlı fatura verisini yalnız okur, rapor dosyası yazar)
   'reactivepenaltypdf',
   // nesne yakalama (ölçümde gerekli; kullanıcı tercihi)
@@ -111,6 +111,8 @@ export const REVIEW_DENY = Object.freeze([
   'agentChat',
   // Ü8A ön kontrol ayarı: proje verisine (project.ext.precheck) yazar
   'precheckset',
+  // çapraz kontrol: elle gösterilen alan proje verisine yazılır
+  'crosscheckarea',
   // Ü8A: proje dosyası paketi çizimi DXF / .vcad olarak içerir (kayıt sayılır); reaktif ceza penceresi proje verisine yazar (project.ext.reactive)
   'projpack', 'reactivepenalty',
   // Ü5.4 menus.js: dosya çıktıları ve içe aktarma; ajan ve araç paletleri (yukarıdaki komutlarıyla aynı karar)
