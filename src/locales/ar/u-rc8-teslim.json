@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "تحذير: لم يُعثر على سجل الكتالوج المختار لـ \"{item}\" ({ids})؛ تعذرت كتابة سماته في المواصفات.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(تقدير: لم يُخصَّص سجل كتالوج، يجب التحقق من القيم)",
   "katalog tahmini": "تقدير من الكتالوج",
-  "denetlenecek": "يلزم الفحص"
+  "denetlenecek": "يلزم الفحص",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "تحذير: خُصّصت لـ \"{item}\" سجلات كتالوج بسمات مختلفة ({ids})؛ قسّم البند.[[ السمات المختلفة التي لم تُكتب: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "لم تُكتب الأقسام التي تتضمن أسعارًا في تقرير الحساب: {list}. للحصول على تقرير بالأسعار استخدم الأمر RAPOR."
 }

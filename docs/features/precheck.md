@@ -65,7 +65,7 @@ nedeni bulgu olarak yazılır ya da madde "uygulanmadı" görünür. Görünürl
 | `PRE.CALC` | Hesaplar | Pano ve ağ kural paketlerinin hata / boyutlandırma bulguları (hata), kontrol edilemeyenler (uyarı), profil isterse uyarılar; istemiyorsa listelenmeyen uyarı sayısı sonuç satırında yazılır | hata |
 | `PRE.CALC.MANUAL` | Hesaplar | Elle girilen Ze ve Iz değerleri (kaynağı raporda belirtilmeli) | bilgi |
 | `PRE.LAY.MISSING` | Katmanlar | Profilin zorunlu katmanları var, dolu ve çıktıda görünür | uyarı |
-| `PRE.LAY.HIDDEN` | Katmanlar | Model ya da paftada dolu katman kapalı / dondurulmuş / bütün pencerelerde donuk (bilgi) ya da çizdirilmiyor (uyarı) | uyarı |
+| `PRE.LAY.HIDDEN` | Katmanlar | Model ya da paftada dolu katman kapalı / dondurulmuş / bütün pencerelerde donuk (bilgi) ya da çizdirilmiyor (uyarı; DEFPOINTS bilgi) | uyarı |
 | `PRE.LAY.SYMBOL` | Katmanlar | Elektrik sembolleri E-… katmanlarında | uyarı |
 | `PRE.LAY.ZERO` | Katmanlar | 0 katmanında model nesnesi | bilgi |
 | `PRE.UNIT` | Ölçek / birim | Çizim birimi tanımlı (birimsiz: hata) ve profilin izin verdiği birim | hata |

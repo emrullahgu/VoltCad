@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "WARNUNG: Der für „{item}“ gewählte Katalogdatensatz wurde nicht gefunden ({ids}); seine Merkmale konnten nicht in die Spezifikation übernommen werden.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(SCHÄTZUNG: kein Katalogdatensatz zugewiesen, Werte sind zu prüfen)",
   "katalog tahmini": "Katalogschätzung",
-  "denetlenecek": "zu prüfen"
+  "denetlenecek": "zu prüfen",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "WARNUNG: „{item}“ sind Katalogdatensätze mit unterschiedlichen Merkmalen zugewiesen ({ids}); teilen Sie die Position auf.[[ Abweichende, daher weggelassene Merkmale: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "Abschnitte mit Preisen wurden nicht in den Berechnungsbericht geschrieben: {list}. Für einen Bericht mit Preisen den Befehl RAPOR verwenden."
 }

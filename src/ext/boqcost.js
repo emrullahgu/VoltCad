@@ -384,7 +384,7 @@ function render(el) {
 registerReportSection((D, ctx = {}) => {
   const H = getHost();
   const st = H?.project?.()?.ext?.[KEY];
-  if (!st?.report) return;
+  if (!st?.report || ctx.meta?.noPrices) return; // noPrices: PROJEPAKET, keşif bölümü seçilmedi
   normalizeState(st);
   const q = costQuantities(ctx.list || H.project().list || [], H.modelDoc || null, ctx.src ?? H.project().source ?? null, { nested: st.nested, linear: st.linear, linearRules: st.linearRules, extra: st.extra });
   const cost = computeCost(q.rows, st, q);

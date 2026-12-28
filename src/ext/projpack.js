@@ -10,7 +10,7 @@ import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from
 import { writeDxf2004 } from '../dxf2004.js';
 import { acName, dxfVersion } from '../savefmt.js';
 import { encodeVcad } from '../vcadfile.js';
-import { commercialParts, withoutCommercial } from '../commercial.js';
+import { commercialParts, withoutCommercial, withoutLink, hasPrices } from '../commercial.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
 import { layoutPage } from '../plot/layoutpage.js';
 import { toOut, dateOut, todayIso } from '../i18nout.js';
@@ -49,7 +49,7 @@ registerPackPart({
   build: async (ctx) => {
     const full = ctx.host.vcadData(), found = commercialParts(full), strip = found.length > 0 && !ctx.commercial;
     if (strip) ctx.warn(t('Paketteki .vcad kopyasından ticari veriler çıkarıldı: {list}. Kendi dosyanız tamdır.', { list: found.join(', ') }));
-    const p = encodeVcad(strip ? withoutCommercial(full) : full);
+    const p = encodeVcad(withoutLink(strip ? withoutCommercial(full) : full));
     return [{ name: `${ctx.base}.vcad`, data: p.data, mime: p.mime, title: !found.length ? tOut('VoltCAD projesi (.vcad)') : strip ? tOut('VoltCAD projesi (.vcad, ticari veriler hariç)') : tOut('VoltCAD projesi (.vcad, ticari veriler dahil)') }];
   },
 });
@@ -80,6 +80,11 @@ registerPackPart({
   build: async (ctx) => {
     const P = ctx.project;
     const meta = { ...(P.meta || {}), project: ctx.meta.project, location: ctx.meta.location, owner: ctx.meta.owner, author: ctx.meta.author, date: ctx.meta.date };
+    // rapora eklenmiş fiyatlı bölümler: maliyet ve enerji / teklif fiyatları keşif bölümü seçiliyse, hak ediş yalnız "tam kopya" istenmişse girer
+    const X = P.ext || {}, C = X.progress?.contract;
+    meta.noPrices = !ctx.commercial && !ctx.withCost; meta.noPayments = !ctx.commercial;
+    const cut = [meta.noPrices && X.boqcost?.report && t('Keşif / maliyet'), meta.noPayments && X.progress?.report && C?.items?.length && t('Hak ediş'), meta.noPrices && X.losses?.report && hasPrices(X.losses) && t('hesap girdilerindeki birim fiyatlar')].filter(Boolean);
+    if (cut.length) ctx.warn(t('Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.', { list: cut.join(', ') }));
     return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source, { drift: ctx.doc ? scheduleDrift(ctx.doc, P.list, { unitM: unitToMeter(ctx.doc.units) }) : [] }), mime: 'application/pdf', title: tOut('Elektrik hesap raporu') }];
   },
 });
@@ -175,6 +180,7 @@ export async function makePackage(o = {}, host = H()) {
   Object.assign(ctx.meta, o.meta || {});
   ctx.commercial = !!o.commercial;
   const parts = packParts(ctx).filter((x) => x.ok && (o.keys ? o.keys.includes(x.part.key) : x.part.defaultOn !== false));
+  ctx.withCost = parts.some((x) => x.part.key === 'boq');
   const files = [];
   for (const { part } of parts) {
     try {
@@ -253,7 +259,7 @@ async function run() {
 /** Açık projenin ticari verisiz .vcad kopyası (başkasına göndermek için); açık çizim ve dosyası değişmez */
 export async function shareCopy(host = H()) {
   if (!host?.vcadData || !model() || registry.saveBlocked?.()) return false;
-  const full = host.vcadData(), found = commercialParts(full), p = encodeVcad(withoutCommercial(full));
+  const full = host.vcadData(), found = commercialParts(full), p = encodeVcad(withoutLink(withoutCommercial(full)));
   const saved = await host.saveBlob(`${baseName()}_ticarisiz.vcad`, p.data, p.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]);
   if (saved) msg(found.length ? t('Kopya yazıldı. Çıkarılan ticari veriler: {list}. Açık çizim tam kalır.', { list: found.join(', ') }) : t('Kopya yazıldı; projede ticari veri yoktu.'));
   return !!saved;

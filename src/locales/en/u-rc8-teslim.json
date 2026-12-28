@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "WARNING: the catalogue record selected for \"{item}\" was not found ({ids}); its attributes could not be written to the specification.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(GUESS: no catalogue record assigned, values to be verified)",
   "katalog tahmini": "catalogue guess",
-  "denetlenecek": "to be checked"
+  "denetlenecek": "to be checked",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "WARNING: catalogue records with different attributes are assigned to \"{item}\" ({ids}); split the item.[[ Differing attributes, left out: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "Sections with prices were not written to the calculation report: {list}. Use the RAPOR command for a report with prices."
 }

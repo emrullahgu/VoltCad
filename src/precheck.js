@@ -426,7 +426,7 @@ export const CHECKS = [
       for (const [name, L] of ctx.doc.layers) {
         if (!used.get(name)) continue;
         if (L.off || L.frozen) out.push({ severity: 'info', key: name, message: tOut('Katman "{name}" {state} ({n} nesne)', { name, state: L.frozen ? tOut('dondurulmuş') : tOut('kapalı'), n: used.get(name) }) });
-        else if (L.noPlot || hiddenLayer(ctx.doc.layers, name) === 'noplot') out.push({ key: name, message: tOut('Katman "{name}" çizdirilmiyor ({n} nesne)', { name, n: used.get(name) }) });
+        else if (L.noPlot || hiddenLayer(ctx.doc.layers, name) === 'noplot') out.push({ ...(/^defpoints$/i.test(name) ? { severity: 'info' } : {}), key: name, /* DEFPOINTS bilerek çizdirilmez */ message: tOut('Katman "{name}" çizdirilmiyor ({n} nesne)', { name, n: used.get(name) }) });
         else if (wins.length && inModel.has(name) && wins.every((w) => isVpFrozen(w.vp, name))) out.push({ severity: 'info', key: `vp|${name}`, message: tOut('Katman "{name}" bütün görünüm pencerelerinde dondurulmuş', { name }) });
       }
       return out;

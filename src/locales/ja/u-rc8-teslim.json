@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "警告: 「{item}」に選択されたカタログレコードが見つかりません（{ids}）。その属性を仕様書に記載できませんでした。",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "（推定: カタログレコード未割り当て、値は要確認）",
   "katalog tahmini": "カタログからの推定",
-  "denetlenecek": "要確認"
+  "denetlenecek": "要確認",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "警告: 「{item}」に属性の異なるカタログレコードが割り当てられています（{ids}）。項目を分けてください。[[ 異なるため記載しなかった属性: {conflicts}。]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "価格を含むセクションは計算レポートに書き込まれませんでした: {list}。価格入りのレポートにはRAPORコマンドを使用してください。"
 }

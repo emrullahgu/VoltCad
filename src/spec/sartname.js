@@ -65,6 +65,7 @@ const DEFAULT_WARN = Object.freeze({
   guess: N_('UYARI: "{item}" kalemine katalog kaydı atanmamış; kalem adında yazmayan nitelikler katalogdaki benzer kayıttan tahmindir, ihaleden önce doğrulayın. KATALOG ile kayıt atayın.[[ Belirlenemediği için yazılmayan nitelikler: {conflicts}.]]'),
   partial: N_('UYARI: "{item}" kaleminin {rest} {unit} bölümüne katalog kaydı atanmamış; aynı kalemde seçilen kaydın nitelikleri yazıldı, ihaleden önce doğrulayın.'),
   conflict: N_('UYARI: "{item}" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); en yüksek kesme kapasitesi yazıldı, kalemi ayırın.[[ Ayrışan nitelikler: {conflicts}.]]'),
+  mixed: N_('UYARI: "{item}" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]'),
   lost: N_('UYARI: "{item}" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.'),
   nocatalog: N_('UYARI: "{item}" kalemi için katalog kaydı bağlı değil; teknik nitelikler kalem adından okunabildiği kadarıyla yazıldı. KATALOG ile kayıt atayın.'),
 });
@@ -309,6 +310,9 @@ function strictest(recs) {
   const max = Object.fromEntries(BREAK.map((k) => [k, Math.max(...recs.map((r) => +r.electrical?.[k] || 0))]).filter(([, v]) => v > 0));
   return recs.length > 1 ? { ...top, electrical: { ...top.electrical, ...max } } : top;
 }
+/** Kayıtların ortak olmayan nitelikleri şart yazılmaz (kesme kapasitesi dışında: strictest en yükseğini yazar) */
+const varying = (conflicts) => conflicts.map((x) => x.key).filter((k) => !/^Ic[nus]$/.test(k));
+const pozVaries = (recs) => new Set(recs.map((r) => str(r.commercial?.poz_no))).size > 1;
 /**
  * Kalemi seçilen katalog kayıtlarına göre maddelere böler: nitelikleri farklı olan her seçim kendi miktarıyla ayrı maddedir.
  * Kaydı olmayan bölüm tek seçim varsa ona katılır (partial), birden çok seçim varsa ayrı maddedir (en yüksek değerlerle, tahmin).
@@ -327,17 +331,17 @@ function splitLine(L, hint, { ids, uses, lookup, records }) {
   const G = [...groups.values()], marks = lost.length ? [{ kind: 'lost', ids: lost.join(', ') }] : [];
   if (!G.length) {
     const C = guessCandidates(hint, records), conflicts = conflictsOf(C, hint);
-    return [{ L, rec: C[0] || null, from: C.length ? 'tahmin' : null, more: 0, marks: C.length ? [...marks, { kind: 'guess', conflicts }] : marks, drop: new Set([...IDENTITY, ...conflicts.map((x) => x.key), ...(hint.type === 'cable' ? [] : ['series'])]) }];
+    return [{ L, rec: C[0] || null, from: C.length ? 'tahmin' : null, more: 0, marks: C.length ? [...marks, { kind: 'guess', conflicts }] : marks, drop: new Set([...IDENTITY, ...conflicts.map((x) => x.key), ...(hint.type === 'cable' ? [] : ['series'])]), noPoz: pozVaries(C) }];
   }
   const tol = 1e-3 * Math.max(1, L.qty), rest = uses ? L.qty - G.reduce((x, g) => x + g.qty, 0) : 0;
   if (G.length === 1) return [{ L, rec: G[0].rec, from: 'bağlı', more: G[0].n - 1, marks: rest > tol ? [...marks, { kind: 'partial', rest }] : marks, drop: new Set() }];
-  const recs = G.map((g) => g.rec);
-  if (!uses || rest < -tol || G.some((g) => !(g.qty > 0))) return [{ L, rec: strictest(recs), from: 'bağlı', more: ids.length - lost.length - 1, marks: [...marks, { kind: 'conflict', ids: G.flatMap((g) => g.ids).join(', '), conflicts: conflictsOf(recs, hint) }], drop: new Set() }];
+  const recs = G.map((g) => g.rec), conflicts = conflictsOf(recs, hint), drop = new Set(varying(conflicts));
+  if (!uses || rest < -tol || G.some((g) => !(g.qty > 0))) return [{ L, rec: strictest(recs), from: 'bağlı', more: ids.length - lost.length - 1, marks: [...marks, { kind: recs.some(breaking) ? 'conflict' : 'mixed', ids: G.flatMap((g) => g.ids).join(', '), conflicts }], drop, noPoz: pozVaries(recs) }];
   const out = G.map((g) => ({ L: { ...L, qty: +g.qty.toFixed(6), byPanel: g.byPanel }, rec: g.rec, from: 'bağlı', more: g.n - 1, marks: [], drop: new Set() }));
   if (rest > tol) {
     const byPanel = { ...L.byPanel };
     for (const g of G) for (const [p, q] of Object.entries(g.byPanel)) if (p in byPanel && (byPanel[p] = +(byPanel[p] - q).toFixed(6)) <= tol) delete byPanel[p];
-    out.push({ L: { ...L, qty: +rest.toFixed(6), byPanel }, rec: strictest(recs), from: 'tahmin', more: 0, marks: [...marks, { kind: 'guess', conflicts: [] }], drop: IDENTITY });
+    out.push({ L: { ...L, qty: +rest.toFixed(6), byPanel }, rec: strictest(recs), from: 'tahmin', more: 0, marks: [...marks, { kind: 'guess', conflicts: conflicts.filter((x) => drop.has(x.key)) }], drop: new Set([...IDENTITY, ...drop]), noPoz: pozVaries(recs) });
   } else out[0].marks.push(...marks);
   return out;
 }
@@ -394,7 +398,7 @@ export function buildSpec(p = {}) {
     const hint = itemHint(L); // katalog: açık başvuru > tahmin
     for (const x of splitLine(L, hint, { ids: links.get(L.key) || [], uses: links.uses?.get(L.key), lookup, records: p.records })) parts.push({ ...x, hint });
   }
-  for (const { L, hint, rec, from: recFrom, more: extra, marks, drop } of parts) {
+  for (const { L, hint, rec, from: recFrom, more: extra, marks, drop, noPoz } of parts) {
     counts.items++;
     if (rec) { if (recFrom === 'bağlı') counts.linked++; else counts.guessed++; }
     // poz: MALIYET eşlemesi > katalog ticari poz_no
@@ -405,7 +409,7 @@ export function buildSpec(p = {}) {
       const hit = resolvePrice(lists, L.ref);
       if (hit) { poz = hit.item.poz; pozDesc = hit.item.desc; pozFrom = 'eşleme'; listName = hit.list.name; } else status = 'missing';
     }
-    if (!poz && rec?.commercial?.poz_no) {
+    if (!poz && !noPoz && rec?.commercial?.poz_no) {
       poz = str(rec.commercial.poz_no); pozFrom = 'katalog';
       const hit = resolvePrice(lists, { poz });
       if (hit) { pozDesc = hit.item.desc; listName = hit.list.name; status = 'ok'; }
@@ -422,7 +426,7 @@ export function buildSpec(p = {}) {
     if (!secMap.has(sec.id)) secMap.set(sec.id, { sec, items: [] });
     const vars = {
       ...mvars, item: itemOut(L), cat: srcOut(L.cat), qty: nf(L.qty, 3), unit: unitLabelOut(L.unit), poz: poz || (status === 'missing' ? str(L.ref?.poz) : ''), pozDesc, list: listName, panels: Object.keys(L.byPanel || {}).join(', '),
-      catId: rec?.id || '', catDesc: recFrom === 'bağlı' ? rec.description || '' : '', catFrom: recFrom || '', attrs: limited(attrs, spec.attrsLimit).map((a) => `${a.label}: ${a.value}`).join('; '),
+      catId: rec?.id || '', catDesc: recFrom === 'bağlı' && !marks.some((m) => m.kind === 'conflict' || m.kind === 'mixed') ? rec.description || '' : '', catFrom: recFrom || '', attrs: limited(attrs, spec.attrsLimit).map((a) => `${a.label}: ${a.value}`).join('; '),
     };
     for (const a of attrs) vars[`attr.${a.key}`] = a.value;
     const tpl = sec.items[hint.sub] || sec.items[hint.type] || (rec ? sec.items[str(rec.kind).toLowerCase()] : '') || sec.items.default || spec.itemDefault;

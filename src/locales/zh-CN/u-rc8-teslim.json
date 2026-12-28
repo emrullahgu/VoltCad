@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "警告：找不到为“{item}”选择的产品目录记录（{ids}）；其属性未能写入技术规格书。",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "（推测：未指定产品目录记录，数值待核实）",
   "katalog tahmini": "目录推测",
-  "denetlenecek": "待检查"
+  "denetlenecek": "待检查",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "警告：“{item}”指定了属性不同的产品目录记录（{ids}）；请拆分该项目。[[ 不同且未写入的属性：{conflicts}。]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "含价格的部分未写入计算报告：{list}。如需含价格的报告，请使用 RAPOR 命令。"
 }

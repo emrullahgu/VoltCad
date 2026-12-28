@@ -32,6 +32,13 @@ paketteki `.vcad` kopyasına yazılmaz; dizinde dosyanın başlığı "ticari ve
 işaretlenirse tam kopya girer; bu seçim hatırlanmaz. Kendi dosyanız ve açık çizim her zaman tam kalır; pano cetvelleri, hesap girdileri ve
 çizim kopyada aynen vardır. "Metraj ve keşif / maliyet" bölümü seçiliyse fiyatlar o belgelerde yer alır; istemiyorsanız bölümü kaldırın.
 
+Elektrik hesap raporuna eklenmiş fiyatlı bölümler de aynı kurala uyar: keşif / maliyet bölümü seçili değilse maliyet özeti, enerji fiyatı ve
+trafo tekliflerinin karşılaştırması rapora yazılmaz; hak ediş yalnız "tam kopya" işaretliyken yazılır. Çıkarılan bölümler uyarıda adıyla
+söylenir. Fiyatlı rapor `RAPOR` komutuyla alınır. **Rapor kitabı** sizin seçtiğiniz raporları olduğu gibi içerir.
+
+Başkasına giden `.vcad` kopyaları (paket ve `TICARISIZKOPYA`) bulut bağını taşımaz: kopya açılıp buluta kaydedilirse yeni bulut projesi olur,
+asıl projenin üzerine yazılmaz.
+
 Aynı ayıklama `.vcad` şablon kaydında (`SABLONKAYDET`) da yapılır. Bulut paylaşım bağlantısı buluttaki dosyanın tamamını açar: pencere bunu
 söyler; ticari veri gitmesin istiyorsanız `TICARISIZKOPYA` ile yazılan kopyayı buluta kaydedip onu paylaşın. DXF ve DWG bu verileri taşımaz.
 Çizime yazı ya da öznitelik olarak girilmiş fiyatlar ayıklanmaz.

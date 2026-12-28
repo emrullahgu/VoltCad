@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "ADVERTENCIA: no se ha encontrado el registro de catálogo elegido para \"{item}\" ({ids}); sus atributos no se han podido escribir en el pliego.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(ESTIMACIÓN: sin registro de catálogo asignado, valores por verificar)",
   "katalog tahmini": "estimación del catálogo",
-  "denetlenecek": "por comprobar"
+  "denetlenecek": "por comprobar",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "ADVERTENCIA: \"{item}\" tiene asignados registros de catálogo con atributos distintos ({ids}); divida la partida.[[ Atributos que difieren y se han omitido: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "No se han escrito las secciones con precios en el informe de cálculo: {list}. Para un informe con precios, use el comando RAPOR."
 }

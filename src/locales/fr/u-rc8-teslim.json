@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "AVERTISSEMENT : la fiche catalogue choisie pour « {item} » est introuvable ({ids}) ; ses caractéristiques n’ont pas pu être écrites dans le cahier des charges.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(ESTIMATION : aucune fiche catalogue affectée, valeurs à vérifier)",
   "katalog tahmini": "estimation du catalogue",
-  "denetlenecek": "à contrôler"
+  "denetlenecek": "à contrôler",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "AVERTISSEMENT : des fiches catalogue aux caractéristiques différentes sont affectées à « {item} » ({ids}) ; scindez l’article.[[ Caractéristiques divergentes, donc omises : {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "Les sections avec prix n’ont pas été écrites dans la note de calcul : {list}. Pour une note avec prix, utilisez la commande RAPOR."
 }

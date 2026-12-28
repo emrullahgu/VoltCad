@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "OSTRZEŻENIE: nie znaleziono rekordu katalogowego wybranego dla „{item}” ({ids}); jego atrybutów nie można było wpisać do specyfikacji.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(SZACUNEK: nie przypisano rekordu katalogowego, wartości do sprawdzenia)",
   "katalog tahmini": "szacunek z katalogu",
-  "denetlenecek": "do sprawdzenia"
+  "denetlenecek": "do sprawdzenia",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "OSTRZEŻENIE: do „{item}” przypisano rekordy katalogowe o różnych atrybutach ({ids}); podziel pozycję.[[ Różniące się atrybuty, pominięte: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "Do raportu obliczeń nie wpisano części z cenami: {list}. Aby uzyskać raport z cenami, użyj polecenia RAPOR."
 }

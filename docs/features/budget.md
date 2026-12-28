@@ -52,7 +52,7 @@ AutoCAD'de bu işlerin komutu yoktur. İngilizce adlar kavramsaldır, Türkçe k
 
       Pano, sembol ve kanal için tahmin yapılmaz, çünkü tür belirsizdir.
 
-   Aynı kaleme (ör. B16 1P) farklı nitelikte kayıtlar atanmışsa kalem, her seçimin kendi miktarıyla ayrı maddelere bölünür (1 adet 6 kA, 1 adet 10 kA). Kaydı atanmamış bölüm işaretlenir ve seçilen kaydın altına inmez. Seçilen kayıt katalogda bulunamazsa uyarı yazılır.
+   Aynı kaleme (ör. B16 1P) farklı nitelikte kayıtlar atanmışsa kalem, her seçimin kendi miktarıyla ayrı maddelere bölünür (1 adet 6 kA, 1 adet 10 kA). Kaydı atanmamış bölüm işaretlenir ve seçilen kaydın altına inmez. Seçilen kayıt katalogda bulunamazsa uyarı yazılır. Kayıtların ayrıştığı öbür nitelikler (ör. anma gerilimi) ortak maddeye yazılmaz, uyarıda söylenir.
 4. **Nitelikler**: Katalog kaydından okunur: tür, üretici, seri, ürün kodu, kutup, eğri, In, Icn/Icu/Ics, IΔn, KAK tipi, Ue, damar, kesit, iletken, yalıtım, U0/U, iletken sınıfı, en yüksek iletken sıcaklığı, Sr, uk, güç, boyutlar, standart. Kalemin kendi değeri, kaydın aralığından önceliklidir. Örneğin "C16" kalemi için "6–63 A" yerine "16 A" yazılır. Kayıt yoksa yalnız kalem adından okunabilen nitelikler yazılır (kaynak "kalem").
 5. **Durum**:
 

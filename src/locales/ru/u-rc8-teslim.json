@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "ВНИМАНИЕ: каталожная запись, выбранная для «{item}», не найдена ({ids}); её характеристики не удалось внести в техническое задание.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(ПРЕДПОЛОЖЕНИЕ: каталожная запись не назначена, значения подлежат проверке)",
   "katalog tahmini": "предположение по каталогу",
-  "denetlenecek": "подлежит проверке"
+  "denetlenecek": "подлежит проверке",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "ВНИМАНИЕ: для «{item}» назначены каталожные записи с разными характеристиками ({ids}); разделите позицию.[[ Различающиеся характеристики, не указаны: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "Разделы с ценами не записаны в расчётный отчёт: {list}. Для отчёта с ценами используйте команду RAPOR."
 }

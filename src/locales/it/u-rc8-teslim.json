@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "AVVISO: il record di catalogo scelto per \"{item}\" non è stato trovato ({ids}); i suoi attributi non sono stati scritti nel capitolato.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(STIMA: nessun record di catalogo assegnato, valori da verificare)",
   "katalog tahmini": "stima dal catalogo",
-  "denetlenecek": "da controllare"
+  "denetlenecek": "da controllare",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "AVVISO: a \"{item}\" sono assegnati record di catalogo con attributi diversi ({ids}); suddividere la voce.[[ Attributi discordanti, omessi: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "Le sezioni con prezzi non sono state scritte nella relazione di calcolo: {list}. Per una relazione con prezzi usare il comando RAPOR."
 }

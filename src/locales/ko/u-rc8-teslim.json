@@ -69,5 +69,7 @@
   "UYARI: \"{item}\" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.": "경고: \"{item}\"에 선택된 카탈로그 레코드를 찾을 수 없습니다({ids}). 해당 속성을 시방서에 쓸 수 없습니다.",
   "(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)": "(추정: 카탈로그 레코드 미지정, 값 확인 필요)",
   "katalog tahmini": "카탈로그 추정",
-  "denetlenecek": "확인 필요"
+  "denetlenecek": "확인 필요",
+  "UYARI: \"{item}\" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]": "경고: \"{item}\"에 속성이 다른 카탈로그 레코드가 지정되었습니다({ids}). 품목을 나누십시오.[[ 서로 달라 쓰지 않은 속성: {conflicts}.]]",
+  "Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.": "가격이 포함된 부분은 계산 보고서에 쓰지 않았습니다: {list}. 가격이 포함된 보고서는 RAPOR 명령을 사용하십시오."
 }
