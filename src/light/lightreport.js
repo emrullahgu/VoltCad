@@ -299,8 +299,10 @@ export function assembleModel(I = {}) {
       if (!R.old.length) warnings.push(R.src === 'FOTOMETRİ' ? tOut('{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın', { name: R.name, why: R.stale })
         : tOut('{name}: hesap yüzeyi sonucu BAYAT ({why}) — YUZEYHESAP ile yeniden hesaplayın', { name: R.name, why: R.stale }));
     }
-    if (R.old.length) warnings.push(tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) }));
-    R.ok = R.old.length ? null : verdict([...R.checks, ...others]);
+    const karar = verdict([...R.checks, ...others]);
+    R.ok = R.old.length ? null : karar;
+    R.fail = karar === false; // eski bölüm varken de geçerli: güncel sonuç bir gereksinimi sağlamıyor (adetlerde uygun değil sayılır)
+    if (R.old.length) warnings.push(oldText(R));
     rooms.push(R);
   };
   // 1) FOTOMETRİ koşuları
@@ -399,7 +401,7 @@ export function complianceRows(model) {
     out.push({
       room: R.name, source: R.src, area: R.area, Em: R.stats?.Em, Emin: R.stats?.Emin, Uo: R.stats?.Uo, g2: R.stats?.g2, UGR: R.ugr?.value ?? null, Ra: R.Ra, LPD: R.lpd,
       profile: R.req?.profile || '', reqEm: R.req?.Em, reqUo: R.req?.Uo, reqUGRL: R.req?.UGRL, reqRa: R.req?.Ra,
-      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(R.ok), resultText: R.stale || R.old?.length ? tOut('BAYAT') : R.ok === true ? tOut('uygun') : R.ok === false ? tOut('UYGUN DEĞİL') : tOut('kontrol edilemedi'),
+      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(roomResult(R)), resultText: R.stale || R.old?.length ? tOut('BAYAT') : R.ok === true ? tOut('uygun') : R.ok === false ? tOut('UYGUN DEĞİL') : tOut('kontrol edilemedi'),
     });
   }
   return out;
@@ -528,12 +530,17 @@ export function drawPlan(D, plan, box, { palette = 'viridis', legend = true } = 
 
 // ------------------------------------------------------------------ PDF düzeni
 
+/** Bir bölümü eski mahalin iletisi; güncel bölümün bilinen uygunsuzluğu da yazılır */
+const oldText = (R) => (R.fail ? tOut('{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) })
+  : tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) }));
+/** Mahalin gösterilen sonucu: bilinen uygunsuzluk, son karar verilmese de ✗ */
+export const roomResult = (R) => (R.fail ? false : R.ok);
 const oldList = (R) => R.old.map((x) => `${x.name} (${x.why})`).join('; ');
 /** Eski sonuç içeren tablo ve sayfanın altındaki uyarı */
 function staleNote(D, rooms) {
   const old = rooms.filter((R) => R.stale && !R.old?.length);
   if (old.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: old.map((R) => `${R.name} (${R.stale})`).join('; ') }), 8.8, { bold: true, color: BADC });
-  for (const R of rooms) if (R.old?.length) D.para(tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) }), 8.8, { bold: true, color: BADC });
+  for (const R of rooms) if (R.old?.length) D.para(oldText(R), 8.8, { bold: true, color: BADC });
 }
 const chk = (c, d) => (c ? `${fmt(c.value, d)} ${c.op} ${fmt(c.req, d)}` : '—');
 
@@ -547,7 +554,7 @@ export function buildLightReport(model, opts = {}) {
   const D = new PdfDoc({ header: tOut('{name} — Aydınlatma Tasarım Raporu', { name: P.name || tOut('Proje') }), footer: [P.author, dateOut(P.date), 'VoltCAD'].filter(Boolean).join(' · '), title: tOut('{name} aydınlatma raporu', { name: P.name || tOut('Proje') }) });
   const pal = M.options?.palette || 'viridis';
   const rooms = M.rooms || [];
-  const nOk = rooms.filter((R) => R.ok === true).length, nBad = rooms.filter((R) => R.ok === false).length;
+  const nOk = rooms.filter((R) => R.ok === true).length, nBad = rooms.filter((R) => roomResult(R) === false).length;
 
   // ---------- kapak ----------
   D.bookmark(tOut('Kapak'), 0);
@@ -640,8 +647,8 @@ export function buildLightReport(model, opts = {}) {
     D.table([{ t: tcOut('aydınlatma', 'Mahal'), w: 24 }, { t: tOut('Alan m²'), w: 9, align: 'right' }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGR', w: 7, align: 'right' },
       { t: 'Ra', w: 6, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Profil'), w: 11 }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
     rooms.map((R) => {
-      const colors = []; colors[8] = markColor(R.ok);
-      return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', R.stale || R.old?.length ? tOut('BAYAT') : mark(R.ok)], colors };
+      const colors = []; colors[8] = markColor(roomResult(R));
+      return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', R.stale || R.old?.length ? tOut('BAYAT') + (R.fail ? ' ✗' : '') : mark(R.ok)], colors };
     }), { pt: 7.5 });
     staleNote(D, rooms);
     D.para(tOut('✓ uygun · ✗ uygun değil · – kontrol edilemedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.'), 8, { color: GREY });
@@ -675,7 +682,7 @@ export function buildLightReport(model, opts = {}) {
         if (R.checks?.length) {
           D.table([{ t: tOut('Ölçüt'), w: 30 }, { t: tOut('Hesaplanan'), w: 14, align: 'right' }, { t: tOut('Koşul'), w: 18, align: 'center' }, { t: tOut('Sonuç'), w: 10, align: 'center' }],
             R.checks.map((c) => { const d = c.key === 'Uo' ? 2 : c.key === 'UGR' ? 1 : 0; const colors = []; colors[3] = markColor(c.ok); return { cells: [c.label, c.value == null ? tOut('hesaplanmadı') : fmt(c.value, d), `${c.op} ${fmt(c.req, d)}`, mark(c.ok)], colors }; }), { pt: 8 });
-          D.para(tOut('Sonuç: {v}', { v: R.ok === true ? tOut('UYGUN ✓') : R.ok === false ? tOut('UYGUN DEĞİL ✗') : tOut('KONTROL EDİLEMEDİ –') }), 10, { bold: true, color: markColor(R.ok) });
+          D.para(tOut('Sonuç: {v}', { v: R.ok === true ? tOut('UYGUN ✓') : roomResult(R) === false ? tOut('UYGUN DEĞİL ✗') : tOut('KONTROL EDİLEMEDİ –') }), 10, { bold: true, color: markColor(roomResult(R)) });
         } else D.para(tOut('Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk kontrol edilemedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.'), 8.8, { color: GREY });
         if (R.ugr?.runs?.length) D.para(tOut('UGR noktaları: {v}', { v: R.ugr.runs.map((u) => tOut('{name} ({n} nokta, en büyük {v}{v2})', { name: u.name, n: u.n, v: u.below10 ? '<10' : fmt(u.max, 1), v2: u.LbSrc ? `, Lb: ${u.LbSrc}` : '' })).join('; ') }), 8.5);
         if (R.lpd != null) D.para(tOut('Güç yoğunluğu: ΣP = {P} W → LPD = {lpd} W/m²{v}', { P: fmt(R.P, 1), lpd: lpdText(R.lpd, R.lpdBasis), v: R.lpdNorm != null ? `, ${fmt(R.lpdNorm, 2)} W/(m²·100 lx)` : '' }), 8.5);
@@ -758,8 +765,8 @@ export function reportSection(D, model, f = fmt) {
     { t: 'UGR / UGRL', w: 11, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
   rooms.map((R) => {
     const c = Object.fromEntries((R.checks || []).map((x) => [x.key, x]));
-    const colors = []; colors[7] = markColor(R.ok);
-    return { cells: [R.name, f(R.stats?.Em, 0), f(R.req?.Em, 0), f(R.stats?.Uo, 2), f(R.req?.Uo, 2), `${R.ugr?.below10 ? '<10' : f(R.ugr?.value, 1)} / ${f(R.req?.UGRL, 0)}`, R.lpd == null ? f(null) : `${f(R.lpd, 2)}${R.lpdBasis === 'calc' ? '*' : ''}`, mark(R.ok)], colors };
+    const colors = []; colors[7] = markColor(roomResult(R));
+    return { cells: [R.name, f(R.stats?.Em, 0), f(R.req?.Em, 0), f(R.stats?.Uo, 2), f(R.req?.Uo, 2), `${R.ugr?.below10 ? '<10' : f(R.ugr?.value, 1)} / ${f(R.req?.UGRL, 0)}`, R.lpd == null ? f(null) : `${f(R.lpd, 2)}${R.lpdBasis === 'calc' ? '*' : ''}`, mark(roomResult(R))], colors };
   }), { pt: 7.5 });
   staleNote(D, rooms);
   if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });

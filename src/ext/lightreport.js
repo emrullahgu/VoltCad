@@ -8,7 +8,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerReportSource, getHost, extData, registry, lightEnergy,
 } from '../ext-api.js';
-import { assembleModel, buildLightReport, reportSection, complianceRows, profileTable, mark, fmt, RESPONSIBILITY } from '../light/lightreport.js';
+import { assembleModel, buildLightReport, reportSection, complianceRows, profileTable, roomResult, mark, fmt, RESPONSIBILITY } from '../light/lightreport.js';
 import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
@@ -175,13 +175,13 @@ registerAction('lightreport', (ed, app) => {
           h('td', {}, labels.get(name) ?? name), h('td', {}, R?.src || '—'), h('td', {}, R ? fmt(R.stats?.Em, 0) : '—'), h('td', {}, sel),
           h('td', {}, num(name, 'Em')), h('td', {}, num(name, 'Uo', 46)), h('td', {}, num(name, 'UGRL', 46)), h('td', {}, num(name, 'Ra', 46)),
           h('td', {}, h('input', { type: 'checkbox', checked: !!c.skip, onchange: (e) => { const cc = cfgOf(name); if (e.target.checked) cc.skip = true; else delete cc.skip; prune(name); refresh(); } })),
-          h('td', { class: R?.ok === false ? 'bad' : '' }, R ? mark(R.ok) : '—'));
+          h('td', { class: R && roomResult(R) === false ? 'bad' : '' }, R ? mark(roomResult(R)) : '—'));
       });
       roomsBox.replaceChildren(h('h3', {}, t('Mahaller ve gereksinimler')),
         rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[tc('aydınlatma', 'Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
           : h('div', { class: 'muted' }, t('Henüz sonuç yok — FOTOMETRİ ("Çizime yaz ve rapora kaydet") ya da YUZEYHESAP ile hesap yapın.')),
         h('div', { class: 'muted' }, t('Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.')));
-      msg.replaceChildren(h('div', {}, t('{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: tn('{n} armatür tipi', M.types.length), rooms: tn('{n} mahal', M.rooms.length), ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => R.ok === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
+      msg.replaceChildren(h('div', {}, t('{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: tn('{n} armatür tipi', M.types.length), rooms: tn('{n} mahal', M.rooms.length), ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => roomResult(R) === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
         ...M.warnings.slice(0, 5).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
     }
     const make = async () => {

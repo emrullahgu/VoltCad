@@ -63,6 +63,7 @@ UGR = 8 · log10[(0,25 / Lb) · Σ L² · ω / p²]
   - Kullanıcı kendi H/R × T/R çizelgesini verirse  çift doğrusal enterpolasyon yapılır. Çizelge dışındaki kaynak alınmaz.
 - **Görüş alanı:** görüş çizgisi yataydır. Arkadaki (R ≤ 0) ve göz düzleminde ya da altındaki (H ≤ 0) kaynaklar alınmaz. Seçeneğe bağlı olarak (varsayılan açık) H/R > 1,9 ya da T/R > 3 olan kaynaklar da alınmaz; bu sınır Guth çizelgesinin kapsadığı aralıktır.
 - Σ = 0 ise UGR "<10" gösterilir. CIE ölçeği 10…30 aralığındadır.
+- Göz yüksekliği girilen tavandan yüksekse ya da bütün armatürler göz yüksekliğinde veya altındaysa sonuç verilmez ("<10" yazılmaz).
 
 ### Arka plan parıltısı Lb (radyozite yokken: "yaklaşık")
 
