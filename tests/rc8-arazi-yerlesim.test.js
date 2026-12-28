@@ -143,12 +143,12 @@ test('yana eğimli yamaçta adım masa sayısıyla büyümez; alt ve üst kenard
 });
 
 /** Bağımsız denetim: B'nin 5 × 5 noktasından güneşe giden ışın öndeki bir masayı deliyor mu */
-function isinla(L, azimuth, shade) {
+function isinla(L, azimuth, shade, ayni = false) {
   const golgeli = new Set(), G = shade.samples.filter((s) => s.elevation > 0).map((s) => sunLocal(s.elevation, s.azimuth, azimuth));
   for (const B of L.tables) for (let i = 0; i < 25; i++) {
     const P = planePoint(B.plane, (B.W * (i % 5)) / 4, (B.plane.L * Math.floor(i / 5)) / 4);
     for (const A of L.tables) {
-      if (A.row >= B.row || B.v0 - A.v0 > 45) continue;
+      if (ayni ? A.row !== B.row || A === B : A.row >= B.row || B.v0 - A.v0 > 45) continue;
       const m = A.plane, N = m.N;
       for (const g of G) {
         const c = g[0] * N[0] + g[1] * N[1] + g[2] * N[2], k = ((m.u0 - P[0]) * N[0] + (m.v0 - P[1]) * N[1] + (m.z0 - P[2]) * N[2]) / c;
@@ -334,4 +334,33 @@ test('ayak sınıfı ve kayıt özeti', () => {
   assert.equal(S.state, true); assert.equal(S.ok, L.tables.length); assert.deepEqual(S.why, {}); assert.deepEqual([S.gu[0], S.gv[1]], [2, 3]); assert.equal(S.legs.reduce((s, x) => s + x.n, 0), S.legN);
   yakin(S.legSum, L.tables.flatMap((q) => q.legs).reduce((s, l) => s + l.len + 1.5, 0), 1e-3); assert.equal(S.hint, null); assert.equal(S.limits.legMax, 3); assert.equal(S.zErr, 0.05); assert.equal(S.src.m, 2);
   assert.equal(tableChecks(L.tables[0], G, ENV).state, true); assert.equal(tableChecks(L.tables[0], {}, {}).state, null);
+});
+
+test('aynı sıradaki yüksek masa yandan gölgelerse masa gölgesiz sayılmaz', () => {
+  const p = { boundary: dikdortgen(90, 30), module: MOD, lat: 39, optimize: false }, G = { ...LIM, follow: 'step', legMax: 6, guMax: 30 }, shade = criterionSuns(p, 4.576, 25).shade;
+  for (const gx of [0.14, -0.14]) {
+    const L = layoutTerrain(p, duzlem(gx, 0), G, ENV), g = isinla(L, 180, shade, true), n = L.tables.filter((q) => q.critBy === 'side');
+    assert.ok(g.size > 5); for (const i of g) { assert.equal(L.tables[i].crit, false, `masa ${i}`); assert.equal(L.tables[i].critBy, 'side'); }
+    assert.ok(n.length <= g.size + 2, `${n.length} / ${g.size}`); assert.equal(L.terrain.stats.crit.side, n.length); assert.equal(L.terrain.stats.crit.n, n.length);
+    for (const r of L.rows) assert.equal(L.tables[gx > 0 ? r.tables.at(-1) : r.tables[0]].crit, true); // en yüksek masanın komşusu ondan alçak
+  }
+  // zemini izleyen kipte aynı yamaçta basamak yok
+  const D = layoutTerrain(p, duzlem(0.14, 0), { ...LIM, guMax: 30 }, ENV); assert.equal(isinla(D, 180, shade, true).size, 0); assert.ok(D.tables.every((q) => q.crit === true));
+});
+
+test('dalgalı arazide yan yana her masa çifti basamak ve kırılma denetimine girer', () => {
+  // eğik masada boşluk birkaç mm büyür: çift bu yüzden denetim dışında kalmaz
+  const T = ag(dizi(-40, 200, 40), dizi(-40, 200, 40), dalgali), p = { boundary: dikdortgen(130, 130), module: MOD, lat: 39, optimize: false }, L = layoutTerrain(p, T, { ...LIM, stepMax: null, kinkMax: null }, ENV);
+  assert.ok(L.tables.length > 90);
+  for (const r of L.rows) r.tables.forEach((i, k) => assert.equal(L.tables[i].nb.length, (k > 0) + (k < r.tables.length - 1), `masa ${i}`));
+  assert.equal(L.terrain.stats.why['STEP:limit'], L.tables.length); assert.equal(L.terrain.ok, 0);
+});
+
+test('büyük yerleşimin ipucu özeti; sütun sayısı verilmeyen oturtma; boş kalan yerleşim ve ölçüt dışı saatler söylenir', () => {
+  const T = duzlem(0, 0), G = { ...LIM, legMax: 1.2, pad: 1 }, p = { boundary: dikdortgen(60, 12), module: MOD, lat: 39, optimize: false }, L = layoutTerrain(p, T, G, ENV), tek = terrainSummary(L, T, { G, zErr: 0.05 }).hint;
+  const S = terrainSummary({ ...L, tables: Array.from({ length: 9000 }, () => L.tables[0]) }, T, { G, zErr: 0.05 }).hint; assert.equal(S.n, 9000); assert.equal(S.max, tek.max);
+  const C = makeCtx(p, LIM, ENV); assert.deepEqual(seatTable(T, { u0: 1, v0: 1 }, C), seatTable(T, { u0: 1, v0: 1, cols: 10 }, C));
+  const B = layoutTerrain(p, T, { ...G, skipBad: true }, ENV); assert.equal(B.tables.length, 0); assert.equal(B.terrain.state, null); assert.ok(B.terrain.holes.bad > 0);
+  assert.match(B.notes.join('\n'), /hepsi boş bırakıldı/); assert.doesNotMatch(B.notes.join('\n'), /hiç masa sığmadı/);
+  const K = layoutTerrain({ ...p, azimuth: 0, pitchMode: 'gcr' }, T, LIM, ENV); assert.match(K.notes.join('\n'), /güneş dizinin arkasında/);
 });

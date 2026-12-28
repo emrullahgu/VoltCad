@@ -81,14 +81,15 @@ export function chebyshev(u, z, n = u.length) {
 }
 /** Masanın ayak çerçevesi sayısı: structureBoq ile aynı bağıntı */
 const frames = (C, W) => Math.ceil(W / C.spacing) + 1;
-/** (u0, v0) alt kenar başındaki masanın sıra ekseni eğimi (tan τ); bir ayağın altında arazi yoksa NaN. C.clipped: sınıra kısıldı */
-function fitAxis(gt, u0, v0, W, C) {
+/** (u0, v0) alt kenar başındaki masanın sıra ekseni eğimi (tan τ); bir ayağın altında arazi yoksa NaN. C.clipped: sınıra kısıldı.
+ *  m0, passes: hemen yanındaki yerin eğimi biliniyorsa ondan başlayan tek geçiş yeter */
+function fitAxis(gt, u0, v0, W, C, m0 = 0, passes = 2) {
   C.clipped = false;
   if (C.follow === 'step') return 0;
   const n = frames(C, W), { eF, eR } = C;
   if (C.fu.length < n) { C.fu = new Float64Array(n); C.fz = new Float64Array(n); }
-  let m = 0;
-  for (let pass = 0; pass < 2; pass++) { // plan yeri s·cos τ olduğundan ikinci geçiş ilk eğimle yapılır
+  let m = m0;
+  for (let pass = 0; pass < passes; pass++) { // plan yeri s·cos τ olduğundan ikinci geçiş ilk eğimle yapılır
     const ct = 1 / Math.sqrt(1 + m * m), k = -m * ct * C.tb;
     for (let i = 0; i < n; i++) {
       const x = ((i * W) / (n - 1)) * ct, z = zAt(gt, u0 + x + eF * k, v0 + eF) + zAt(gt, u0 + x + eR * k, v0 + eR);
@@ -143,8 +144,8 @@ function detail(gt, q, C) {
  * @returns {object|null} {u0, v0, z0, W, cols, pw, sh, tau, plane, legs, cornersZ, gu, gv (tanjant), gMax, clear, flat, clipped, …}; masanın ya da
  *   bir ayağın altında arazi yoksa null
  */
-export function seatTable(gt, { u0, v0, cols = C.T.nCols }, C) {
-  const m = fitAxis(gt, u0, v0, widthOf(C, cols), C), q = m === m ? sit(gt, u0, v0, cols, m, C.clipped, C) : null;
+export function seatTable(gt, { u0, v0, cols: cols0 }, C) {
+  const cols = cols0 ?? C.T.nCols, m = fitAxis(gt, u0, v0, widthOf(C, cols), C), q = m === m ? sit(gt, u0, v0, cols, m, C.clipped, C) : null;
   return q && detail(gt, q, C);
 }
 
@@ -169,9 +170,10 @@ export function criterionSuns(prm = {}, L = 1, beta = fin(prm.tilt) ?? 0) {
  * B masasının, öndeki bütün sıralara göre ölçüt güneşlerindeki payı. Alt kenara bakılır; yandan gelen gölge üst köşeye önce değebildiğinden üst kenara da.
  * @param {object} B oturmuş masa @param {{vt: number, zt: number, tables: object[]}[]} rows öndeki sıralar (masalar u sırasında)
  * @returns {{need: number, margin: number, slack: number}} margin: en küçük düşey pay (gölge varsa eksi; ölçüte yaklaşan masa yoksa Infinity); need: gölgenin
- *   kalkması için tahmini geri gitme [m], Infinity: zemin arkaya güneş açısından dik alçalıyor; slack: gölge yokken tahmini öne gelme payı [m]
+ *   kalkması için tahmini geri gitme [m], Infinity: zemin arkaya güneş açısından dik alçalıyor; slack: gölge yokken tahmini öne gelme payı [m].
+ *   first: yalnız gölge var mı sorulur, ilk gölgede dönülür (need sonsuz, margin en küçük değildir)
  */
-export function rowMargin(B, rows, suns) {
+export function rowMargin(B, rows, suns, first = false) {
   let need = 0, margin = Infinity, slack = Infinity, tMin = Infinity, sMax = 0;
   for (const s of suns) { if (s.ta < tMin) tMin = s.ta; const a = Math.abs(s.sh); if (a > sMax) sMax = a; }
   for (let e = 0; e < 2; e++) {
@@ -207,6 +209,7 @@ export function rowMargin(B, rows, suns) {
           }
           if (m === Infinity) continue;
           if (m < margin) margin = m;
+          if (first && m < -PAY) return { need: Infinity, margin, slack };
           const rate = ta + B.gv;
           if (m < -PAY) need = Math.max(need, rate > 0.005 ? -m / rate : Infinity); else if (rate > 0.005 && m / rate < slack) slack = m / rate;
         }
@@ -261,6 +264,40 @@ function hillTest(gt, seats, suns) {
   };
   const S = suns.map((s) => ({ sh: s.sh, tan: s.ta / Math.hypot(1, s.sh) }));
   return (q) => maybe(q) && [0, 0.5, 1].some((f) => S.some((s) => horizonTan(gt, q.u0 + f * q.pw, q.v0, q.z0 + f * q.m * q.pw, s.sh, -1) > s.tan + 1e-9));
+}
+
+/** Çokgenin f ≥ 0 yanı (f doğrusal) */
+function half(P, f) {
+  const out = [];
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length], a = f(p), b = f(q);
+    if (a >= 0) out.push(p);
+    if (a >= 0 !== b >= 0) { const s = a / (a - b); out.push([p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])]); }
+  }
+  return out;
+}
+/**
+ * Aynı sıradaki daha yüksek bir masa, yandan gelen güneşte B'yi gölgeliyor mu (basamaklı kip, kırılan zemin). Sırayı geri almak bunu gidermez:
+ * sıra yerine etkisi yoktur, yalnız ölçüt sonucuna girer. A'nın B düzleminin üstünde kalan parçası güneş doğrultusunda B'ye izdüşürülür.
+ */
+function sideShaded(B, list, suns, C) {
+  const pv = C.tb * Math.hypot(1, B.m), k = B.sh / C.dp, rate = (s) => s.ta - B.m * s.sh + pv; // B düzleminden birim ilerlemede yükselme
+  const best = (dir) => suns.reduce((x, s) => (rate(s) > EPS ? Math.max(x, (dir * s.sh) / rate(s)) : x), 0), R = best(1), L = best(-1);
+  for (const A of list) {
+    if (A === B) continue;
+    const dir = A.u0 > B.u0 ? 1 : -1, reach = dir > 0 ? R : L, h = (p) => p[2] - B.z0 - B.m * (p[0] - B.u0) - pv * (p[1] - B.v0);
+    const P = [[A.u0, A.v0, A.z0], [A.lu1, A.v0, A.lz1], [A.tu1, A.vt, A.tz1], [A.tu0, A.vt, A.tz0]], H = P.map(h), away = dir > 0 ? Math.min(A.u0 - B.lu1, A.tu0 - B.tu1) : Math.min(B.u0 - A.lu1, B.tu0 - A.tu1);
+    if (!(Math.max(...H) * reach > away)) continue; // en yüksek köşenin gölgesi bile aradaki boşluğu geçmez
+    const hu = (H[1] - H[0]) / (A.lu1 - A.u0), hv = (H[3] - H[0] - hu * (A.tu0 - A.u0)) / (A.vt - A.v0), at = (p) => H[0] + hu * (p[0] - A.u0) + hv * (p[1] - A.v0), up = half(P, at);
+    for (const s of suns) {
+      const r = rate(s);
+      if (!(r > EPS && dir * s.sh > 0)) continue;
+      let Q = up.map((p) => { const d = at(p) / r; return [p[0] - d * s.sh, p[1] + d]; });
+      for (const f of [(p) => p[1] - B.v0, (p) => B.vt - p[1], (p) => p[0] - B.u0 - k * (p[1] - B.v0), (p) => B.lu1 + k * (p[1] - B.v0) - p[0]]) Q = half(Q, f);
+      if (Q.length > 2 && Math.abs(ringArea(Q)) > 1e-4) return true; // 1 cm²
+    }
+  }
+  return false;
 }
 
 // ---------------- masa denetimleri ----------------
@@ -320,9 +357,9 @@ export function tableChecks(tab, G = {}, env = {}) {
   if (env.state !== true) row('SURF', null, null, null, 'surf');
   return { state: birlesik(all), why, legs };
 }
-/** Bitişik (arada yalnız masa boşluğu olan) iki masanın bakan kenarları; bitişik değilse null */
+/** Bitişik (arada yalnız masa boşluğu olan) iki masanın bakan kenarları; bitişik değilse null. Uzaklığa bakılmaz: eğik masada boşluk birkaç mm büyüyebilir */
 function facing(A, B) {
-  if (Math.min(B.u0 - A.lu1, B.tu0 - A.tu1) > A.gap + 1e-6) return null;
+  if (B.seq !== A.seq + 1) return null;
   return { step: Math.max(Math.abs(B.z0 - A.lz1), Math.abs(B.tz0 - A.tz1)), kink: Math.abs(Math.atan(B.m) - Math.atan(A.m)) * R2D };
 }
 
@@ -382,6 +419,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
   if (P0.errors.length || !(P0.pitch > 0)) return fail(P0.errors.length ? P0.errors : t('Sıra adımı belirlenemedi'), base);
   const crit = criterionSuns(prm, L, C.beta), suns = crit.suns, shadeMode = P0.mode === 'shade';
   if (!suns) notes.push(t('Masaların gölgesi seçilen saatlerde kontrol edilemedi: {list}', { list: crit.shade.errors.join('; ') }));
+  else if (!shadeMode && suns.length < crit.shade.samples.length) notes.push(...crit.shade.notes); // ölçüt dışında kalan anlar söylenir
 
   const F = arrayFrame(C.azimuth, C.northDeg), gt = tinToFrame(tin, F), loc = (r) => r.map(F.toLocal), bl = loc(boundary), clr = Math.max(0, fin(prm.clearance) ?? 0), setback = Math.max(0, fin(prm.setback) ?? 0);
   const geo = {
@@ -398,7 +436,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
     const W = widthOf(C, cols), hole = (u) => ({ u0: u, cols, m: NaN, pw: W, sh: 0, clipped: false });
     let u = Math.max(lo, hi), m = NaN, ct = 1, sh = 0;
     for (let k = 0; k < 6; k++) {
-      m = fitAxis(gt, u, v, W, C);
+      m = fitAxis(gt, u, v, W, C, k ? m : 0, k || rough ? 1 : 2);
       if (m !== m) return hole(Math.max(lo, hi));
       ct = 1 / Math.sqrt(1 + m * m); sh = -m * ct * C.tb * dp;
       const w = Math.max(lo, hi - sh);
@@ -412,16 +450,17 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
   /** [a, b] serbest aralığına soldan dizer (layoutArray'deki pack ile aynı kurallar) */
   const fill = (v, a, b, rough = false) => {
     const out = [];
-    let lo = a, hi = a, run = null;
+    let lo = a, hi = a, run = null, apart = true; // apart: soldaki masayla arasında geçit ya da engel var
     for (;;) {
       let q = spot(v, lo, hi, nCols, rough);
-      if (fireRun && run && Math.max(q.u0 - run.u0, q.u0 + q.sh - run.u0 - run.sh) + q.pw > fireRun + EPS) { const g = Math.max(tg, fireW) - tg; q = spot(v, lo + g, hi + g, nCols, rough); lo += g; hi += g; run = null; }
+      if (fireRun && run && Math.max(q.u0 - run.u0, q.u0 + q.sh - run.u0 - run.sh) + q.pw > fireRun + EPS) { const g = Math.max(tg, fireW) - tg; q = spot(v, lo + g, hi + g, nCols, rough); lo += g; hi += g; run = null; apart ||= g > EPS; }
       if (end(q) > b + EPS) {
         if (!prm.fillPartial) break;
-        let c = Math.min(nCols - 1, Math.floor((b - Math.max(lo, hi) + C.gx + EPS) / unit) + 1); // +1: eğik masanın plan izi kısadır
+        let c = Math.min(nCols - 1, Math.floor((b - Math.max(lo, hi) + C.gx + EPS) / (q.m === q.m ? unit / Math.hypot(1, q.m) : unit)) + 1); // eğik masanın plan izi kısadır
         for (q = null; c >= minCols; c--) { const p = spot(v, lo, hi, c, rough); if (end(p) <= b + EPS) { q = p; break; } }
         if (!q) break;
       }
+      q.apart = apart; apart = false;
       out.push(q);
       run ||= q;
       lo = q.u0 + q.pw + tg; hi = lo + q.sh;
@@ -433,6 +472,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
   /** v'deki sıranın yerleri: {tables: oturan masalar (u sırasında), holes} */
   const rowAt = (v) => {
     const tables = [], holes = [];
+    let seq = 0;
     for (const [a, b] of freeIntervals(geo, v, dp)) {
       let list = null;
       if (prm.align === 'center') { // artığı kaba diziliş verir; ortalanmış diziliş onun kadar modül almazsa soldan diziliş kalır
@@ -443,7 +483,8 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
       list ||= fill(v, a, b);
       for (const p of list) {
         const q = p.m === p.m ? sit(gt, p.u0, v, p.cols, p.m, p.clipped, C) : null;
-        if (q) tables.push(q); else holes.push({ ...p, v0: v, why: 'ground' });
+        seq += p.apart ? 2 : 1;
+        if (q) { q.seq = seq; tables.push(q); } else holes.push({ ...p, v0: v, why: 'ground' });
       }
     }
     tables.sort((p, q) => p.u0 - q.u0);
@@ -476,11 +517,11 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
     let from = vmin + phase, block = null;
     const last = () => R.rows[R.rows.length - 1];
     const newBlock = (v) => !!fireRun && block != null && v + dp - block > fireRun + EPS;
-    /** v'deki sıra ve payı; masa yoksa need NaN */
-    const look = (v) => {
+    /** v'deki sıra ve payı; masa yoksa need NaN. atCap: adım üst sınırında yalnız hangi masanın gölgeli olduğu gerekir */
+    const look = (v, atCap = false) => {
       const q = rowAt(v);
       q.v = v; q.need = q.tables.length ? 0 : NaN; q.slack = Infinity;
-      for (const B of q.tables) { const m = rowMargin(B, R.rows, suns); B.shaded = m.need > 0; if (m.need > q.need) q.need = m.need; if (m.slack < q.slack) q.slack = m.slack; if (q.need === Infinity && C.pitchMax == null) break; }
+      for (const B of q.tables) { const m = rowMargin(B, R.rows, suns, atCap); B.shaded = m.need > 0; if (m.need > q.need) q.need = m.need; if (m.slack < q.slack) q.slack = m.slack; if (q.need === Infinity && !atCap) break; }
       return q;
     };
     search: while (from + dp <= vEnd) {
@@ -488,7 +529,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
       for (let k = 0; ; k++) {
         if (newBlock(v)) { const w = last().vt + fireW; if (v < w) v = w; cap = Math.max(cap, w); }
         if (v + dp > vEnd) break search;
-        q = look(v);
+        q = look(v, v >= cap - EPS);
         if (!q.tables.length) {
           if (q.holes.length) { R.holes.push(...q.holes); from = v + P0.pitch; continue search; } // yer var, arazi (ya da uygun masa) yok: bir kez sayılır
           bad = v; v += 0.25; if (v > cap) cap = v; // yol, engel ya da girinti: sıra sayılmaz
@@ -539,14 +580,14 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
   }
 
   // çıktı
-  const tables = [], modules = [], rowsOut = [], hill = suns ? hillTest(gt, best.rows.flatMap((r) => r.tables), suns) : null, cb = Math.cos(C.beta * D2R), nc = { n: 0, table: 0, hill: 0 };
+  const tables = [], modules = [], rowsOut = [], hill = suns ? hillTest(gt, best.rows.flatMap((r) => r.tables), suns) : null, cb = Math.cos(C.beta * D2R), nc = { n: 0, table: 0, hill: 0, side: 0 };
   let clipped = 0, plan = 0;
   best.rows.forEach((r, ri) => {
     const row = { index: ri, v0: r.v0, tables: [], pitch: ri ? r.v0 - best.rows[ri - 1].v0 : null }, side = r.tables.slice(1).map((q, i) => facing(r.tables[i], q));
     r.tables.forEach((q, ti) => {
       const id = tables.length, d = detail(gt, q, C), pl = d.plane, ang = planeAngles(C.beta, d.tau, C.azimuth), nb = [side[ti - 1], side[ti]].filter(Boolean), K = tableChecks({ ...d, nb }, G, env);
-      const m = suns ? rowMargin(q, best.rows.slice(0, ri), suns).margin : null, byTable = suns ? m < -PAY : null, byHill = suns && !byTable ? hill(q) : false;
-      if (byTable || byHill) { nc.n++; nc[byTable ? 'table' : 'hill']++; }
+      const m = suns ? rowMargin(q, best.rows.slice(0, ri), suns).margin : null, byTable = suns ? m < -PAY : null, critBy = byTable ? 'table' : !suns ? null : hill(q) ? 'hill' : sideShaded(q, r.tables, suns, C) ? 'side' : null;
+      if (critBy) { nc.n++; nc[critBy]++; }
       if (q.clipped) clipped++;
       // bu masanın önündeki ilk masa
       let front = null;
@@ -554,7 +595,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
       const tab = {
         id, row: ri, col: ti, u0: q.u0, v0: q.v0, w: q.pw, d: dp, W: q.W, cols: q.cols, lanes: T.nRows, corners: corner(q), modules: [],
         plane: pl, cornersZ: d.cornersZ, tau: d.tau, tilt: ang.tilt, az: ang.az, gu: q.gu, gv: q.gv, gMax: q.gMax, legs: d.legs.map((l, i) => ({ ...l, ok: K.legs[i] })), clear: q.clear, low: q.low, flat: q.flat, nb,
-        pitchV: front ? r.v0 - front.v0 : null, crit: suns ? !(byTable || byHill) : null, critBy: byTable ? 'table' : byHill ? 'hill' : null, critMargin: Number.isFinite(m) ? m : null, state: K.state, why: K.why,
+        pitchV: front ? r.v0 - front.v0 : null, crit: suns ? !critBy : null, critBy /* 'table' öndeki masa, 'hill' yakın arazi, 'side' aynı sıradaki yüksek masa */, critMargin: Number.isFinite(m) ? m : null, state: K.state, why: K.why,
       };
       const w = T.along * pl.A[0], md = T.slope * cb;
       for (let j = 0; j < T.nRows; j++) for (let i = 0; i < q.cols; i++) {
@@ -567,7 +608,8 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
     });
     rowsOut.push(row);
   });
-  if (!tables.length) notes.push(t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün'));
+  if (!tables.length && holes.length) notes.push(t('Masa yeri var ama hepsi boş bırakıldı ({n} yer): nedenleri boş bırakılan yerlerde yazılıdır', { n: holes.length }));
+  else if (!tables.length) notes.push(t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün'));
   if (noShade) notes.push(noShade);
   if (best.capped) notes.push(t('Sıra adımı üst sınırında ({p} m) gölgesiz masa kalmadı: {n} m boyunca sıra konmadı', { p: fmtNum(C.pitchMax, 2), n: fmtNum(best.capped, 0) }));
   if (clipped) notes.push(t('{n} masada sıra ekseni {v}° sınırında tutuldu; kalan zemin farkını ayaklar alıyor', { n: clipped, v: fmtNum(C.tauMax, 1) }));
@@ -637,7 +679,7 @@ export function terrainSummary(layout, tin, extra = {}) {
     state: R.state ?? null, ok: R.ok ?? 0, bad: R.bad ?? 0, unknown: R.unknown ?? 0, why: { ...st.why }, holes: { ground: 0, shade: 0, bad: 0, ...R.holes },
     pitch: { min: r(P.min), mean: r(P.mean), max: r(P.max) }, gcr: P.gcrMin == null ? null : [r(P.gcrMin), r(P.gcrMax)], tilt: rr(st.tilt), az: rr(st.az), gu: rr(st.gu), gv: rr(st.gv), legF: rr(st.legF), legR: rr(st.legR), step: rr(st.step), kink: rr(st.kink),
     legs: legClasses(lens, g.legClass, g.drive), legN: lens.length, legSum: r(sum(lens) + lens.length * (g.drive ?? 0)), crit: st.crit ? { ...st.crit } : null, clipped: st.clipped ?? 0, follow: g.follow,
-    hint: H.length ? { n: H.length, max: r(Math.max(...dep)), cut: g.pad > 0 ? r(g.pad * sum(H.map((h) => h.cutSum))) : null, fill: g.pad > 0 ? r(g.pad * sum(H.map((h) => h.fillSum))) : null } : null,
+    hint: H.length ? { n: H.length, max: r(dep.reduce((m, v) => Math.max(m, v), 0)), cut: g.pad > 0 ? r(g.pad * sum(H.map((h) => h.cutSum))) : null, fill: g.pad > 0 ? r(g.pad * sum(H.map((h) => h.fillSum))) : null } : null,
     volume: extra.volume ?? null, limits,
   };
 }
