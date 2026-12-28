@@ -17,6 +17,8 @@ import { makePdfUnderlay } from '../src/raster/pdfunder.js';
 import { imageList } from '../src/raster/store.js';
 import { renameInDrawing } from '../src/block/rename.js';
 import { currentTextStyle } from '../src/text/curstyle.js';
+import { wblockNative, wblockDxf } from '../src/block/wblock.js';
+import { layoutTemplateDoc } from '../src/layout/template.js';
 
 const env = await createEnv(), P = (x, y) => ({ x, y, z: 0 }), enc = new TextEncoder();
 /** Başlatma kancaları (pencere isteyen) çalıştırılmadan konak bağlanır */
@@ -191,4 +193,19 @@ test('başlangıç ekranında -LAYER önce yeni çizimi açar: katman adsız sek
   const app = { renderer, doc, fileName: null, prompt() {}, message() {}, onTool() {}, ensureDrawing() { n++; this.fileName = 'Yeni çizim.dxf'; } }, ed = new Editor(app), eski = getHost();
   host({ editor: ed, app, modelDoc: doc, renderer });
   try { ed.run('-LAYER'); assert.equal(n, 1); ed.cancel(true); ed.run('-LAYER'); assert.equal(n, 1); } finally { ed.cancel(true); host(eski); }
+});
+
+test('açılan çizimden WBLOCK ve pafta şablonu: yeni dosyada da antet yazıları kalır; açılan çizime antet eklenir', async () => {
+  dosya('ornek.vcad', META, { Revizyon: 'B' }); const d = antetli(); guncelle(d); const ilk = oku(d);
+  for (const b of BICIM) {
+    dosya('ornek.vcad', META, { Revizyon: 'B' });
+    const g = await baskaYerde(d, b); guncelle(g);
+    const ac = (s) => oku(openDocument(env, 'parca.dxf', enc.encode(s)).doc);
+    assert.deepEqual(ac(wblockDxf(wblockNative(g, { source: 'all' }).native)), ilk, b);
+    const { '%<OZEL:Revizyon>%': _, ...antet } = ilk; void _;
+    assert.deepEqual(ac(writeDxf2004(layoutTemplateDoc(g, g.layouts[0]))), antet, b);
+    // blok tanımı dosyadan okunmuş: ATTDEF'in yeri text nesnesindedir (önceden hata verip hiç eklenmiyordu)
+    const y = layoutFrame(g, 420, 297, { PROJE: 'gelen', PAFTA_ADI: 'PLAN' }, { meta: {}, fileBase: 'gelen' })[1], e = d.layouts[0].entities.find((x) => x.attribs);
+    assert.deepEqual(y.attribs.map((a) => [a.tag, a.startPoint, a.textHeight]), e.attribs.map((a) => [a.tag, a.startPoint, a.textHeight]), b);
+  }
 });

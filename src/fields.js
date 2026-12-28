@@ -564,7 +564,7 @@ const mtextEscape = (s) => String(s).replace(/\\/g, '\\\\').replace(/[{}]/g, (c)
  * stored: şablonun yazıdaki son değeri — kaynağı bilinmeyen alan (miss) bu değerdeki metniyle kalır.
  * @returns {{text:string, cache:any[]|null, bad:number, count:number}}
  */
-export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = null, stored = '' } = {}) {
+export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = null, stored = null } = {}) {
   const parts = splitFields(template);
   let text = '', bad = 0, count = 0, anyCache = false;
   const outCache = [], vals = [], miss = [];
@@ -580,7 +580,8 @@ export function evaluateTemplate(template, ctx = {}, { mtext = false, cache = nu
   }
   // DXF / DWG'de dosya adıyla aynı olan, önbelleksiz PROJE yazısı proje adının kendisi olabilir: dosya adını izlemez
   if (stored && ctx.opened?.has(DXF)) parts.filter((p) => p.node).forEach((p, i) => { if (miss[i] && p.node.key === 'PROJECT') outCache[i] = null; });
-  if (stored && text !== stored && miss.some(Boolean)) {
+  // boş kalmış yazı da değerdir: "####" onun yerine geçmez (ör. revizyon satırının boş KONTROL hücresi)
+  if (stored != null && (stored || text.includes(BAD)) && text !== stored && miss.some(Boolean)) {
     const old = storedValues(parts, stored);
     if (!old) return { text: stored, cache, bad: 0, count };
     let i = 0; text = '';
@@ -621,7 +622,7 @@ export function syncHolder(h, ctx, { mtext = false, evaluate = true } = {}) {
   let converted = false, stored = h._fldv;
   if (typeof h._fld === 'string') {
     if (h._fldv == null || norm(raw) !== norm(h._fldv)) {
-      if (isFieldTemplate(raw)) { if (raw !== h._fld) { delete h._fldc; stored = ''; } h._fld = raw; converted = true; }
+      if (isFieldTemplate(raw)) { if (raw !== h._fld) { delete h._fldc; stored = null; } h._fld = raw; converted = true; }
       else {
         const r = evaluateTemplate(h._fld, ctx, { mtext, cache: h._fldc, stored: h._fldv });
         if (norm(r.text) !== norm(raw)) { clearField(h); return 'dropped'; }
@@ -641,7 +642,7 @@ export function syncHolder(h, ctx, { mtext = false, evaluate = true } = {}) {
 /** Taşıyıcıya şablon atar ve değerlendirir (FIELD komutu); boş/alan içermeyen şablon alanı kaldırır */
 export function applyTemplate(h, template, ctx, { mtext = false } = {}) {
   if (!isFieldTemplate(template)) { clearField(h); setHolderText(h, String(template ?? '')); return false; }
-  const same = h._fld === template, cache = same ? h._fldc : null, stored = same ? h._fldv : '';
+  const same = h._fld === template, cache = same ? h._fldc : null, stored = same ? h._fldv : null;
   h._fld = template; delete h._fldc;
   const r = evaluateTemplate(template, ctx, { mtext, cache, stored });
   if (r.cache) h._fldc = r.cache;
@@ -894,6 +895,7 @@ function beginWrite(w) {
   if (!st) {
     st = { busy: new Set(), n: 0 };
     writeState.set(w, st);
+    if (!openedMemo.has(w.doc)) noteOpened(w.doc); // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
     try { updateAllFields(w.doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
   }
   return st;
