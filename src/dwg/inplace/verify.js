@@ -27,6 +27,12 @@ const entKey = (e) => (e && /^(3DSOLID|REGION|BODY)$/.test(e.type) ? JSON.string
  * Ad karşılaştırma dışında bırakılır; XDATA değerleri kalır. Yalnız kaydı kendi okuyucumuzla da doğrulanan varlıkta kullanılır.
  */
 const noAppName = (e) => (Array.isArray(e?.xdata) ? { ...e, xdata: e.xdata.map((x) => ({ ...x, appName: undefined })) } : e);
+/**
+ * Resim ve WIPEOUT'un kırpma köşeleri iki sayılıktır (x, y); LibreDWG sarmalayıcısı üçer sayı okur ve dizinin sonundan taşar: 2n sayıdan sonrası her
+ * okumada değişen bellek kalıntısıdır. Yalnız ilk 2n sayı karşılaştırılır; köşelerin tamamını kendi okuyucumuz (compare) doğrular.
+ */
+const noClipTail = (e) => (Array.isArray(e?.clippingBoundaryPath) ? { ...e, clippingBoundaryPath: e.clippingBoundaryPath.flatMap((p) => [p?.x, p?.y, p?.z]).slice(0, 2 * e.clippingBoundaryPath.length) } : e);
+const stable = (e) => noClipTail(noAppName(e));
 
 /** Tanımı olmayan R2000 varlığı: veri bitleri (nolinks biti hariç), zincir dışı başvurular ve türe özgü tutamaç bitleri aynı mı */
 function sameButLinks(i, j) {
@@ -104,14 +110,14 @@ export function inventoryDelta(a, b) {
 /**
  * Beklenen değişiklikler: {modified: [{h, type:'LINE', p1, p2}], added: [{h, type:'LINE', p1, p2, layer: katman tutamacı, color}], removed: [h]}
  * compare: recordComparer işlevi. Verilirse dökümü farklı ama kaydı bayt bayt aynı olan (ya da R2000'de yalnız zincir bağı değişen ve
- * fark yalnız XDATA uygulama adındaki okuma kalıntısı olan) varlık hata değil 'unstable' (okuyucu kararsızlığı) sayılır.
+ * fark yalnız XDATA uygulama adındaki ya da kırpma köşelerinin sonundaki okuma kalıntısı olan) varlık hata değil 'unstable' (okuyucu kararsızlığı) sayılır.
  * @returns {{ok, problems: string[], delta, objects, unstable: string[]}}
  */
 export function verifyWithLibredwg(lib, srcBytes, outBytes, expect, { srcSnap = null, compare = null } = {}) {
   const unstable = [];
   const flaky = (h, a, b, key, ignore) => {
     const r = compare?.(parseInt(h, 16), ignore);
-    const ok = r === 'raw' || (r === 'links' && key(noAppName(a)) === key(noAppName(b)));
+    const ok = r === 'raw' || (r === 'links' && key(stable(a)) === key(stable(b)));
     if (ok) unstable.push(h);
     return ok;
   };

@@ -81,7 +81,7 @@ function ibProvider(graph) {
   for (const id of modes) {
     let L = null;
     try { L = loadFlowResult({ settings: { diversity: true } /* PANO'daki gibi */, ...(id == null ? {} : { mode: id }) }); } catch { L = null; }
-    if (!L?.S?.branches || !L.converged) continue;
+    if (!L?.S?.branches || !L.converged || L.issues?.some((i) => i.code === 'lockedChanged')) continue; // kilitli şalteri çeviren mod olamaz (PANO ile aynı)
     for (const b of L.S.branches.values()) {
       if (b.deenergized || !/^B:/.test(b.id)) continue;
       const I = Math.max(...b.mag.slice(0, 3));

@@ -84,7 +84,8 @@ düşülür (hasarlı DWG yazılmaz):
    ve eklenen LINE uç noktaları doğru.
 
 LibreDWG, R2000'de XDATA uygulama adının sonuna değişken bellek kalıntısı ekler. Dökümü farklı çıkan varlığın kaydı kendi okuyucumuzla
-karşılaştırılır: kayıt aynıysa (ya da yalnız zincir bağı değişmiş ve fark yalnız bu addaysa) ret nedeni sayılmaz (`report.unstable`).
+karşılaştırılır: kayıt aynıysa (ya da yalnız zincir bağı değişmiş ve fark yalnız bu addaysa) ret nedeni sayılmaz (`report.unstable`). Resim ve WIPEOUT kırpma köşelerinde de aynı kural geçerlidir: sarmalayıcı iki sayılık
+köşeyi üçer sayı okuyup dizinin sonundan taşar; taşan sayılar karşılaştırılmaz, köşelerin tamamını kendi okuyucumuz doğrular.
 
 Eklenen LINE'ın katmanı ve rengi (gerçek renk dahil), değiştirilen LINE'ın uç nokta dışındaki alanları da karşılaştırılır. LibreDWG yüklenemezse ya da
 varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$HANDSEED` kopyası bulunamazsa yazım yapılmaz. VoltCAD'in kendi yazdığı DWG R2000 dosyasında bu bölüm dosyanın sonundadır ve kopya başlıktaki değerin bir fazlasıdır; bu düzen de tanınır.

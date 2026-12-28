@@ -218,6 +218,10 @@ const V4 = () => [C(), C(), C(), C()];
 const add4 = (a, b) => [X.add(a[0], b[0]), X.add(a[1], b[1]), X.add(a[2], b[2]), X.add(a[3], b[3])];
 const sub4 = (a, b) => [X.sub(a[0], b[0]), X.sub(a[1], b[1]), X.sub(a[2], b[2]), X.sub(a[3], b[3])];
 const scale4 = (a, k) => a.map((z) => X.scale(z, k));
+/** a += b (yerinde; a yalnız çözücünün kendi toplamıdır) */
+const acc4 = (a, b) => { for (let c = 0; c < 4; c++) { a[c].re += b[c].re; a[c].im += b[c].im; } };
+/** a − z·i: karmaşık çarpım ara nesnesi olmadan */
+const drop = (a, z, i) => C(a.re - (z.re * i.re - z.im * i.im), a.im - (z.re * i.im + z.im * i.re));
 const ROT = [0, -120, 120];
 
 /** Tek yükün çektiği iletken akımları [Ia, Ib, Ic, In] (kaynaktan yüke yön) — gerilim V = [Va, Vb, Vc, Vn] */
@@ -326,79 +330,63 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
   // yükler
   const loadsAt = new Map();
   for (const ld of net.loads || []) if (nodes.has(ld.node)) { if (!loadsAt.has(ld.node)) loadsAt.set(ld.node, []); loadsAt.get(ld.node).push(ld); }
-  // başlangıç gerilimi: kaynak EMK'sı
-  const V = new Map();
-  for (const k of order) { const E = srcOf.get(rootOf.get(k)).Ev; V.set(k, [E[0], E[1], E[2], C()]); }
   const J = links.map(() => V4());
   const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks >= 0 ? +nodes.get(k).ks : 1) : 1); // ks = 0: talep profili etkin katsayısı 0 (ör. yalnız yedek devreler)
   const Uref = Math.max(1, ...[...srcOf.values()].map((s) => X.abs(s.Ev[0])));
+  // Süpürme düğümün `order` sırasıyla çalışır; üst düğüm, dal ve katsayı bir kez çözülür (büyük projede pano cetveli her değişiklikte yük akışını yeniden ister)
+  const at = new Map(order.map((k, i) => [k, i])), N = order.length;
+  const steps = order.map((k) => { const p = parent.get(k), b = p ? branches.get(p.branch) : null; return { up: p ? at.get(p.from) : -1, b, s: b ? null : srcOf.get(k), ks: ks(k), coupling: b?.kind === 'coupling' }; });
+  const lds = [...loadsAt].filter(([k]) => energized.has(k)).flatMap(([k, arr]) => arr.map((ld) => ({ ld, i: at.get(k) })));
+  const ends = links.map((L) => [at.get(L.a), at.get(L.b)]);
+  // başlangıç gerilimi: kaynak EMK'sı
+  let v = order.map((k) => { const E = srcOf.get(rootOf.get(k)).Ev; return [E[0], E[1], E[2], C()]; });
   let it = 0, converged = false, dVmax = Infinity, mMax = 0;
-  let Ibr = new Map(), Iout = new Map(), Iload = new Map();
+  const ibr = new Array(N), iout = new Array(N); // düğümün üst dal akımı; kökte kaynak akımı
   for (it = 1; it <= maxIt; it++) {
     // yük akımları
-    Iload = new Map();
-    const D = new Map(), F = new Map();
-    for (const k of order) { D.set(k, V4()); F.set(k, V4()); }
-    for (const [k, arr] of loadsAt) {
-      if (!energized.has(k)) continue;
-      for (const ld of arr) {
-        const I = loadCurrents(ld, V.get(k));
-        Iload.set(ld.id, I);
-        if (ld.fixed) F.set(k, add4(F.get(k), I)); else D.set(k, add4(D.get(k), I));
-      }
-    }
-    links.forEach((L, i) => { F.set(L.a, add4(F.get(L.a), J[i])); F.set(L.b, sub4(F.get(L.b), J[i])); });
+    const D = Array.from({ length: N }, V4), F = Array.from({ length: N }, V4);
+    for (const { ld, i } of lds) acc4((ld.fixed ? F : D)[i], loadCurrents(ld, v[i]));
+    ends.forEach(([p, q], i) => { acc4(F[p], J[i]); F[q] = sub4(F[q], J[i]); });
     // geri süpürme
-    Ibr = new Map();
-    for (let i = order.length - 1; i >= 0; i--) {
-      const k = order[i], p = parent.get(k);
-      if (!p) continue;
-      const Dk = scale4(D.get(k), ks(k));
-      Ibr.set(k, add4(Dk, F.get(k)));
+    for (let i = N - 1; i >= 0; i--) {
+      const { up, b, ks: kk, coupling } = steps[i];
+      if (!b) continue;
+      const Dk = scale4(D[i], kk), I = ibr[i] = add4(Dk, F[i]);
       // kuplajdan karşı baraya geçen akım o panonun devresi değildir: kendi ks'si uygulanmıştır, besleyen panonun ks'siyle ikinci kez küçültülmez
-      if (branches.get(p.branch).kind === 'coupling') { F.set(p.from, add4(F.get(p.from), Ibr.get(k))); continue; }
-      D.set(p.from, add4(D.get(p.from), Dk)); F.set(p.from, add4(F.get(p.from), F.get(k)));
+      if (coupling) { acc4(F[up], I); continue; }
+      acc4(D[up], Dk); acc4(F[up], F[i]);
     }
-    Iout = new Map();
-    for (const r of srcOf.keys()) Iout.set(r, add4(D.get(r), F.get(r)));
+    for (let i = 0; i < N; i++) if (steps[i].s) iout[i] = add4(D[i], F[i]);
     // ileri süpürme
     dVmax = 0;
-    const Vn = new Map();
-    for (const k of order) {
-      const p = parent.get(k);
-      let v;
-      if (!p) {
-        const s = srcOf.get(k), I = Iout.get(k);
-        v = [0, 1, 2].map((c) => X.sub(s.Ev[c], X.mul(s.Z, I[c])));
-        v.push(C());
-      } else {
-        const b = branches.get(p.branch), up = Vn.get(p.from), I = Ibr.get(k);
-        v = [0, 1, 2].map((c) => X.sub(up[c], X.mul(b.Z, I[c])));
-        v.push(X.sub(up[3], X.mul(b.Zn, I[3])));
-      }
-      Vn.set(k, v);
-      const o = V.get(k);
-      for (let c = 0; c < 4; c++) dVmax = Math.max(dVmax, X.abs(X.sub(v[c], o[c])));
+    const vn = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const { up, b, s } = steps[i], U = b ? vn[up] : s.Ev, I = b ? ibr[i] : iout[i], Z = b ? b.Z : s.Z, o = v[i];
+      const w = vn[i] = [drop(U[0], Z, I[0]), drop(U[1], Z, I[1]), drop(U[2], Z, I[2]), b ? drop(U[3], b.Zn, I[3]) : C()];
+      for (let c = 0; c < 4; c++) dVmax = Math.max(dVmax, Math.hypot(w[c].re - o[c].re, w[c].im - o[c].im));
     }
-    for (const [k, v] of Vn) V.set(k, v);
+    v = vn;
     // göz dalı akımları
     mMax = 0;
     if (links.length && ZbpInvP) {
-      const m = links.map((L, i) => sub4(sub4(V.get(L.a), V.get(L.b)), [X.mul(L.Z, J[i][0]), X.mul(L.Z, J[i][1]), X.mul(L.Z, J[i][2]), X.mul(L.Zn, J[i][3])]));
-      for (const v of m) for (const z of v) mMax = Math.max(mMax, X.abs(z));
+      const m = links.map((L, i) => sub4(sub4(v[ends[i][0]], v[ends[i][1]]), [X.mul(L.Z, J[i][0]), X.mul(L.Z, J[i][1]), X.mul(L.Z, J[i][2]), X.mul(L.Zn, J[i][3])]));
+      for (const q of m) for (const z of q) mMax = Math.max(mMax, X.abs(z));
       for (let c = 0; c < 4; c++) {
         const inv = c === 3 ? ZbpInvN : ZbpInvP;
-        const dJ = X.matVec(inv, m.map((v) => v[c]));
+        const dJ = X.matVec(inv, m.map((q) => q[c]));
         links.forEach((_, i) => { J[i][c] = X.add(J[i][c], dJ[i]); });
       }
     }
-    const bad = !Number.isFinite(dVmax) || [...V.values()].some((v) => v.some((z) => !X.isFiniteC(z)));
-    if (bad) { dVmax = Infinity; break; }
+    if (!Number.isFinite(dVmax)) { dVmax = Infinity; break; } // sonlu olmayan gerilimin farkı da sonlu değildir
     if (dVmax <= tol * Uref && mMax <= Math.max(tol * Uref, 1e-9)) { converged = true; break; }
   }
+  const V = new Map(), Ibr = new Map(), Iout = new Map(), Iload = new Map();
+  order.forEach((k, i) => V.set(k, v[i]));
+  for (let i = N - 1; i >= 0; i--) if (steps[i].b && ibr[i]) Ibr.set(order[i], ibr[i]);
+  for (const r of srcOf.keys()) if (iout[at.get(r)]) Iout.set(r, iout[at.get(r)]);
   if (it > maxIt) it = maxIt;
   // en son gerilimle yük akımları (raporlanan yük güçleri gerilimle tutarlı olsun)
-  for (const [k, arr] of loadsAt) if (energized.has(k)) for (const ld of arr) Iload.set(ld.id, loadCurrents(ld, V.get(k)));
+  for (const { ld, i } of lds) Iload.set(ld.id, loadCurrents(ld, v[i]));
   if (!converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, dVmax: nf(dVmax, 4) }), ids: [] });
   return { nodes, branches, sources: srcOf, parent, rootOf, order, energized, tree, links, J, V, Ibr, Iout, Iload, loads: net.loads || [], iterations: it, converged, dVmax, mismatch: mMax, issues, diversity };
 }
@@ -830,9 +818,9 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
   return out;
 }
 
-/** Dal ve pano ana şalteri ("M:pano") başına en büyük faz akımı; çözülemeyen mod katılmaz */
+/** Dal ve pano ana şalteri ("M:pano") başına en büyük faz akımı; çözülemeyen mod ve kilitli şalteri çeviren (olamaz) mod katılmaz */
 function branchMax(map, L, M) {
-  if (L.converged) for (const b of L.S.branches.values()) if (!b.deenergized) { const I = Math.max(...b.mag.slice(0, 3)); if (I > (map.get(b.id) || 0)) map.set(b.id, I); }
+  if (L.converged && !L.T.issues.some((i) => i.code === 'lockedChanged')) for (const b of L.S.branches.values()) if (!b.deenergized) { const I = Math.max(...b.mag.slice(0, 3)); if (I > (map.get(b.id) || 0)) map.set(b.id, I); }
   for (const [id, s] of M.switches) if (id.startsWith('M:') && map.has(s.branch)) map.set(id, map.get(s.branch)); // pano ana şalteri
   return map;
 }

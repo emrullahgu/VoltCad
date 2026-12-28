@@ -9,7 +9,7 @@ import { registerCommand, registerAction, registerExportItem, getHost, extData, 
 import { t, tc } from '../i18n.js';
 import { currentPath } from '../checkout.js';
 import { fileLoss, noticeLoss } from './openguard.js';
-import { liveViewRect, plotDate, plotNotes } from './plot.js';
+import { liveViewRect, plotDate, plotNotes, loadPageSetups } from './plot.js';
 import { plotPdfMulti, plotHooks } from '../pdf.js';
 import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
 import { fallbackFonts } from '../plot/basefont.js';
@@ -85,6 +85,7 @@ async function publishLoadSteps() {
   await opt(() => import('./annot.js'), (m) => (db, d) => { m.afterLoad(d); });
   await opt(() => import('../fields.js'), (m) => (db, d) => m.restoreFieldsFromDxf(d));
   await opt(() => import('./annoscale.js'), (m) => (db, d) => { m.afterDxfLoad(d); });
+  steps.push(loadPageSetups); // paftanın kendi sayfa ayarı ve adlandırılmış ayarlar
   return steps;
 }
 /**
