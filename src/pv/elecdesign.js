@@ -244,7 +244,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS' && k.code !== 'PV.REV') add('PVE.STRING', false, 'error', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
     else if (k.ok === null && !(k.code === 'PV.INPUTS' && c.combiner === 'yes')) add('PVE.STRING', null, 'unchecked', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
   }
-  const run = drawnStringRun(env.project, design.id), open = drawnRunGap(env.project, design.id), runMin = run ?? open?.min ?? null;
+  const open = drawnRunGap(env.project, design.id), run = open ? null : longestRun(drawnStrings(env.project, design.id).map((x) => x.longest)), runMin = run ?? open?.min ?? null;
   // çizimdeki en uzun hat bilinmiyorsa girilen boyla bulunan "uygun" kesin değildir
   const openText = open?.stale ? t(' — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)') : open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz

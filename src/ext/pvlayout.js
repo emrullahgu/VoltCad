@@ -708,7 +708,7 @@ function terrainTexts(S, T) {
     if (V.cut == null) o.volume.push(T(N_('Kazı-dolgu ("{name}" → yerleşim yüzeyi) kontrol edilemedi: {neden}'), { name: V.name, neden: say(V.why) }));
     else {
       o.volume.push(T(N_('"{name}" → yerleşim yüzeyi, sınır içinde: kazı {k} m³ · dolgu {d} m³ · net {n} m³'), { name: V.name, k: f(V.cut, 1), d: f(V.fill, 1), n: f(V.net, 1) }));
-      if (V.uncovered > 0) o.volume.push(T(N_('Hacim kısmidir: sınır içinde {a} m² karşılaştırılamadı'), { a: f(V.uncovered, 1) }));
+      if (V.uncovered > 0) o.volume.push(T(N_('Hacim kısmidir: sınır içinde {a} m² karşılaştırılamadı'), { a: f(V.uncovered, V.uncovered < 1 ? 2 : 1) }));
       if (V.why) o.volume.push(T(N_('Hacim taslaktır: {neden}'), { neden: say(V.why) }));
       o.volume.push(V.balance != null ? T(N_('Denge (kazı × {c} − dolgu): {v} m³'), { c: f(g.compact), v: f(V.balance, 1) }) : g.compact == null ? T(N_('Denge kontrol edilemedi: kazının sıkışma çarpanı girilmedi')) : T(N_('Denge kontrol edilemedi: hacim tam ve onaylı yüzeylerden değil')));
     }

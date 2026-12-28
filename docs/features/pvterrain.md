@@ -199,7 +199,7 @@ Tasarıma bağlı yerleşim arazideyse gölge üç parçada hesaplanır ve ayrı
 - Masaya bir masa derinliğinden yakın arazi ufuk sayılmaz.
 - Ufuk 5° adımla taranır; bundan dar bir sırt kaçabilir.
 - Arazi verisinin dışındaki tepeler bilinmez. Uzak ufuk verisi de kullanılıyorsa sahadaki tepe iki kez sayılmış olabilir.
-- Gölge, güneş konumu ızgarasından okunur: yıllık toplam için yeterlidir, tek saatin değeri yaklaşıktır. Güneşin arazi ufkunu geçtiği anlar ızgaradan okunmaz, doğrudan hesaplanır.
+- Gölge, güneş konumu ızgarasından okunur: yıllık toplam için yeterlidir, tek saatin değeri yaklaşıktır. Güneşin arazi ufkunu geçtiği anlar doğrudan hesaplanır; masa sayısı çok ya da veri saatten sık adımlıysa bunların en çok masayı etkileyenleri doğrudan hesaplanır, kalanı ızgaradan okunur.
 - Gölge ve yönelim yerleşimin bütün masalarının ortalamasıdır.
 - Masa kalınlığı ve zeminden yansıyan ışınımın gölgesi hesaplanmaz.
 
