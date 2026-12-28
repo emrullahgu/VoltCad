@@ -45,6 +45,7 @@ import { updateFieldsNow } from './fields.js';
 import { t, tc, tn, numLocale } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { todayIso } from '../i18nout.js';
+import { vcadCurrent } from '../props/current.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -556,7 +557,7 @@ async function revisionDialog() {
       const nm = `Rev ${out.rev.rev}`, taken = await listVersionsFor(store, docKey(), docName());
       const name = freeVersionName(taken, nm) === nm ? nm : await askTakenName(taken, nm);
       if (!name) msg(t('Revizyon {rev} tamamlandı ama sürüm kaydedilmedi: "{name}" adlı sürüm zaten var. Kaydetmek için SURUM komutunu kullanın.', { rev: out.rev.rev, name: nm }), true);
-      const native2 = md.toNative({ panels: h0.project?.() ?? null, app: 'VoltCAD', saved: new Date().toISOString() });
+      const native2 = md.toNative({ panels: h0.project?.() ?? null, ...(h0.editor ? { current: vcadCurrent(h0.editor), ucs: h0.editor.modelUcs?.() ?? null } : {}), app: 'VoltCAD', saved: new Date().toISOString() });
       if (name) await saveVersion(store, native2, { name, desc: out.rev.desc, user: out.rev.by, approved: out.rev.approved, fileName: docName(), docKey: docKey() });
     } catch (err) { console.warn('Revizyon sürümü kaydedilemedi', err); msg(t('Sürüm kaydedilemedi: {message}', { message: err.message }), true); }
   }

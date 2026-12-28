@@ -36,11 +36,12 @@ function projectDiffers(a, b) {
 
 /**
  * @param {object} doc model belgesi @param {object} native sürümün .vcad nesnesi
- * @param {{project?: object|null, setProject?: (p) => void}} o project: açık pano projesi (yerinde değişir)
+ * @param {{project?: object|null, setProject?: (p) => void, live?: {key: string, label: string, now: any, put: (v) => void}[]}} o project: açık pano projesi (yerinde değişir)
+ *   live: düzenleyicide duran çizim ayarları (native[key]: geçerli katman / renk / yazı yüksekliği, UCS); sürümde kaydı yoksa dokunulmaz
  * @returns {{parts: string[], left: string[], commit: (op: object|null, label: string) => string[]}} parts: değişecek bölümler; left: geri gelmeyen farklı bölümler;
  *   commit: değişiklikleri uygular ve nesne adımına (op) ekler; nesne adımı yoksa kendi adımını açar; dönüş: hata verip geri gelmeyen bölümler
  */
-export function planRest(doc, native, { project = null, setProject = null } = {}) {
+export function planRest(doc, native, { project = null, setProject = null, live = [] } = {}) {
   const parts = [], left = [], refs = [], data = [], snap = native.docExt || {};
   const uidOfOld = new Map((native.idMap || []).map((id, i) => [id, native.entities?.[i]?.uid])), uidOf = (id) => doc.items.get(id)?.e?.uid;
   const add = (list, label, act) => { parts.push(label); list.push({ ...act, label }); };
@@ -87,6 +88,8 @@ export function planRest(doc, native, { project = null, setProject = null } = {}
     const put = (o) => SYSVARS.restore(Object.fromEntries(names.map((n) => [n, o[n] ?? SYSVARS.entry(n).default])), { ctx: { doc }, scope: 'drawing', source: 'undo' });
     if (names.length) add(data, t('çizim değişkenleri'), { do: () => put(B), undo: () => put(A) });
   }
+
+  for (const { key, label, now: a, put } of live) if (native[key] !== undefined && !same(a, native[key])) add(data, label, { do: () => put(native[key]), undo: () => put(a) });
 
   if (project && !native.panels?.list?.length) { if (project.list?.length) left.push(t('pano projesi (sürümde kayıtlı değil)')); }
   else if (project && projectDiffers(native.panels, project)) {

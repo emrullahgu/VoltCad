@@ -25,7 +25,7 @@ import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
 import { forView } from '../infline.js'; // XLINE / RAY
 import { peekModelView } from '../layout/spaceview.js';
-import { vcadCurrent } from '../props/current.js';
+import { vcadCurrent, layerNamed } from '../props/current.js';
 
 // ---------------- Tercihler (tarayıcıda) ----------------
 const PREF = { user: 'voltcad.user', on: 'voltcad.journal' };
@@ -105,6 +105,8 @@ registerNativeHook({
   save: (doc) => (doc.vcVersion ? { ...doc.vcVersion, derived: true } : undefined), // yeniden kaydedilen dosya artık onaylanan sürümün kendisi sayılmaz
   load: (doc, data) => { stamped = doc; doc.vcVersion = typeof data?.name === 'string' && data.name ? data : null; },
 });
+/** Çizim dosyasına yazıldı (src/tabs/manager.js saved): açık çizim de artık sürümün kendisi değil, ondan türetilmiştir */
+registry.fileSaved = (doc) => { if (doc?.vcVersion) doc.vcVersion = { ...doc.vcVersion, derived: true }; refreshPalette(); };
 /** Dosyanın hangi sürümden geldiği (yoksa '') */
 export function fileVersionText(v) {
   if (!v) return '';
@@ -137,6 +139,22 @@ async function findVersion(nameOrId) {
   return list.find((m) => m.id === q) || list.find((m) => m.name === q) || list.find((m) => m.name.toLocaleLowerCase('tr') === q.toLocaleLowerCase('tr')) || null;
 }
 
+/** Düzenleyicide duran, .vcad'e yazılan ayarlar (snapshotNative): geri yükleme bunları da geri getirir (src/versionrest.js live) */
+function liveOf(h, d) {
+  const ed = h.editor;
+  if (!ed) return [];
+  const current = (v) => {
+    const n = layerNamed(d, v?.layer);
+    if (n && !d.layers.get(n).frozen) ed.currentLayer = n;
+    ed.currentColor = v?.color ?? 256;
+    if (ed.app) ed.app.textHeight = v?.textSize > 0 ? v.textSize : null;
+    h.renderLayers?.();
+  };
+  const ucs = (v) => { if (ed.app?.inLayout) ed.ucsOf?.set(d, v); else ed.setUcs?.(v); };
+  return [{ key: 'current', label: t('geçerli katman, renk ve yazı yüksekliği'), now: vcadCurrent(ed), put: current },
+    ...(ed.modelUcs ? [{ key: 'ucs', label: 'UCS', now: ed.modelUcs(), put: ucs }] : [])];
+}
+
 /** Sürümü YENİ BİR DEĞİŞİKLİK olarak geri yükler (tek geri alma adımı) */
 async function restoreVersion(meta, { ask = true } = {}) {
   const h = H(), d = mdoc();
@@ -149,7 +167,7 @@ async function restoreVersion(meta, { ask = true } = {}) {
   const native = await loadVersion(await resolveStore(), meta.id);
   registry.sideState?.settle(d); // henüz adımı olmayan katman / ayar / pano değişikliği kendi adımında kalır
   const { ops, stats } = diffToOps(d, native);
-  const rest = planRest(d, native, { project: h.project?.() ?? null, setProject: (p) => { if (h.setProject) h.setProject(p); else h.saveProject?.(); registry.projectRestored?.(); } });
+  const rest = planRest(d, native, { live: liveOf(h, d), project: h.project?.() ?? null, setProject: (p) => { if (h.setProject) h.setProject(p); else h.saveProject?.(); registry.projectRestored?.(); } });
   const noteOf = (l) => (l.length ? t(' Geri yüklenmeyen bölümler: {scope}.', { scope: l.join(', ') }) : ''), note = noteOf(rest.left);
   const sum = t('+{add} eklenecek, ~{mod} değişecek, −{del} silinecek{layers}{blocks}{vars}', { add: stats.add, mod: stats.mod, del: stats.del, layers: stats.layers ? tn(', {n} katman', stats.layers) : '', blocks: stats.blocks ? tn(', {n} blok', stats.blocks) : '', vars: stats.vars ? tn(', {n} değişken', stats.vars) : '' });
   const also = rest.parts.length ? t(' Çizimle birlikte sürümdeki hâline dönecek bölümler: {parts}. Bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır.', { parts: rest.parts.join(', ') }) : '';
@@ -339,7 +357,7 @@ async function renderPalette(el) {
   const jBtn = (label, title, fn) => h('button', { class: 'btn small', type: 'button', title, onclick: async () => { try { await fn(); } catch (err) { msg(err.message, true); } } }, label);
   el.replaceChildren(...[
     h('div', { class: 'section-title' }, t('Adlandırılmış sürümler')),
-    mdoc()?.vcVersion ? h('p', { style: 'font-size:12px' }, fileVersionText(mdoc().vcVersion)) : null,
+    mdoc()?.vcVersion ? h('p', { style: 'font-size:12px' }, fileVersionText(mdoc().vcVersion), mdoc().dirty ? ` ${t('Kaydedilmemiş değişiklikler var')}.` : '') : null,
     volatile ? h('p', { class: 'muted', style: 'font-size:12px' }, t('Tarayıcı depolaması kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.')) : null,
     h('div', { class: 'row', style: 'display:flex;gap:6px' }, nameIn, h('button', { class: 'btn small primary', type: 'button', onclick: save, title: 'SURUM' }, t('Sürüm kaydet'))),
     h('label', { class: 'chk', style: 'margin:6px 0' }, allChk, t('Tüm çizimlerin sürümleri')),
