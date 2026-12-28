@@ -1,4 +1,4 @@
 {
-  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "Необязательные условия, не проверенные из-за отсутствия предельного значения: {list}. Они проверяются после ввода значения.",
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "Условия, которые проверить нельзя, так как не задано необязательное предельное значение: {list}. Они проверяются после ввода значения.",
   "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "Обозначение кабеля не распознано: {ad}. Сечение, защитный проводник и число параллельных кабелей из него не взяты; расчёт продолжается с S = {s} мм²."
 }

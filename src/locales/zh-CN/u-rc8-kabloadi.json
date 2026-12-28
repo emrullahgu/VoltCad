@@ -1,4 +1,4 @@
 {
-  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "因未输入限值而未检查的可选条件：{list}。输入数值后即进行检查。",
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "因未输入可选限值而无法检查的条件：{list}。输入数值后即进行检查。",
   "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "无法识别电缆名称：{ad}。未从该名称读取截面、保护导体和并联根数；计算继续使用 S = {s} mm²。"
 }

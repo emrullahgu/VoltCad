@@ -1,4 +1,4 @@
 {
-  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "Conditions facultatives non vérifiées faute de valeur limite saisie : {list}. Elles sont vérifiées dès qu’une valeur est saisie.",
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "Conditions non vérifiables, faute de valeur limite facultative saisie : {list}. Elles sont vérifiées dès qu’une valeur est saisie.",
   "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "Désignation de câble non reconnue : {ad}. La section, le conducteur de protection et le nombre de câbles en parallèle n’en ont pas été repris ; le calcul continue avec S = {s} mm²."
 }
