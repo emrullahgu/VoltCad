@@ -102,7 +102,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const unit = (a) => { const L = len(a); return L > EPS ? [a[0] / L, a[1] / L] : null; };
 export const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 
-export function midBetween(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+export function midBetween(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ...(a.length + b.length > 4 ? [((a[2] || 0) + (b[2] || 0)) / 2] : [])]; }
 
 /**
  * r6: sonsuz doğrunun / ışının ikinci noktası. p + d yazılsaydı büyük koordinatta doğrultu yuvarlanırdı (Y ≈ 4,5 milyonda
@@ -942,10 +942,10 @@ export function parseFilter(s) {
 /** Süzgeç adımı: acc ({x?, y?, z?}) ← p'nin f harfleri (2B: Z yalnız "alındı" sayılır) */
 export function filterTake(acc, f, p) {
   const o = { ...acc };
-  for (const ch of f) { if (ch === 'x') o.x = p[0]; else if (ch === 'y') o.y = p[1]; else if (ch === 'z') o.z = p[2] ?? 0; }
+  for (const ch of f) { if (ch === 'x') o.x = p[0]; else if (ch === 'y') o.y = p[1]; else if (ch === 'z') { o.z = p[2] ?? 0; o.k = p.length > 2; } }
   return o;
 }
 /** Eksik koordinatlar (AutoCAD "(need YZ)") */
 export function filterNeed(acc) { return ['x', 'y', 'z'].filter((k) => acc[k] === undefined).join('').toUpperCase(); }
-/** X ve Y belli olunca 2B nokta, değilse null */
-export function filterPoint(acc) { return acc.x !== undefined && acc.y !== undefined ? [acc.x, acc.y] : null; }
+/** X ve Y belli olunca nokta (Z'nin alındığı nokta kotluysa üç bileşenli), değilse null */
+export function filterPoint(acc) { return acc.x !== undefined && acc.y !== undefined ? [acc.x, acc.y, ...(acc.k ? [acc.z] : [])] : null; }

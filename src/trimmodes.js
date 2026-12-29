@@ -521,6 +521,7 @@ export function extendAt(e0, x, y, edges, force = null) {
     const A = atEnd ? s : en, B = atEnd ? en : s;
     const q = rayExtend([A.x, A.y], [B.x, B.y], edges);
     if (!q) return null;
+    if (A.z !== B.z) B.z = (A.z || 0) + ((B.z || 0) - (A.z || 0)) * Math.hypot(q[0] - A.x, q[1] - A.y) / Math.hypot(B.x - A.x, B.y - A.y); // eğik çizgi kendi doğrultusunda uzar
     B.x = q[0]; B.y = q[1];
     return { e, end: atEnd ? 'end' : 'start' };
   }

@@ -99,7 +99,7 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Sıra gölgesi: sıklaşan sıra → artan kayıp; baypas modeli doğrusaldan kötü; uzak sıra → yaygın engeli ≈ 0.
 
 ## Varsayımlar ve sınırlar
-- Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir. Arazili yerleşimde her masanın kendi eğimi ve azimutu kullanılır; evirici yine ortak çalışıyormuş gibi hesaplanır.
+- Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir. Düzlem yerleşimden alınıyorsa ve aynı tasarımın yerleşimleri farklı eğim ya da azimuttaysa bu yazılır, sonuç "eksik veri" olur. Arazili yerleşimde her masanın kendi eğimi ve azimutu kullanılır; evirici yine ortak çalışıyormuş gibi hesaplanır.
 - Spektral düzeltme, kar, bifasiyal arka yüz kazancı, modül sıcaklığının ısıl ataleti ve rüzgâr yüksekliği düzeltmesi yoktur. Rüzgâr hızı iklim dosyasındaki değerdir (genellikle 10 m); katsayılar bu kabulle seçilmelidir.
 - Düz zeminde sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları ve 3B yakın gölge yok). Arazili yerleşimde masaların ve yakın arazinin gölgesi 3B hesaplanır, gök yaygını 2B kalır. Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
 - PVsyst'in tek diyot modelindeki ışınıma bağlı R_sh üstel modeli ve μγ kullanılmaz; PAN değerleri De Soto çeviri bağıntılarıyla işlenir (sonuç PVsyst'ten biraz farklı olabilir).

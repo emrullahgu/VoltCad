@@ -5,6 +5,7 @@ import { tess, I, mul, translate, rotate, scale } from './geometry.js';
 import { normalizeOcs } from './document.js';
 import { t } from './i18n.js';
 import { alongPath } from './editgeom.js';
+import { slopeText } from './measuregeom.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -180,7 +181,7 @@ export function entityInfo(e, f = (v) => (+v).toFixed(3), { ang = f, dir = f, ar
   const L = [t('{type}  katman: {layer}', { type: e.type, layer: e.layer || '0' }) + (e.colorIndex != null && e.colorIndex !== 256 ? '  ' + t('renk: {c}', { c: e.colorIndex }) : '') + (e.lineType ? '  ' + t('çizgi tipi: {lt}', { lt: e.lineType }) : '')];
   const P = (p) => `${f(p.x)}, ${f(p.y)}`;
   switch (e.type) {
-    case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: dir((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
+    case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: dir((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); const dz = (e.endPoint.z || 0) - (e.startPoint.z || 0); if (dz) L.push(slopeText(dz, Math.hypot(dx, dy, dz), f)); break; }
     case 'CIRCLE': L.push(t('merkez {c}   yarıçap {r}   çevre {per}   alan {area}', { c: P(e.center), r: f(e.radius), per: f(TAU * e.radius), area: area(Math.PI * e.radius ** 2) })); break;
     case 'ARC': { let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: dir((e.startAngle * 180) / Math.PI), a1: dir((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: ang((sw * 180) / Math.PI) })); break; }
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {

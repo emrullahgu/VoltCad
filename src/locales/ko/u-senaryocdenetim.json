@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: 도면의 배치는 이전 모듈 레코드로 작성되었으며 STRING 설계의 모듈은 {b}입니다 — GESYERLES로 다시 배치하십시오",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "스냅한 점의 고도(0 객체의 Z 값, 1 현재 고도)",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "스냅한 점의 고도를 사용했습니다: Z = {z}(현재 고도에서 그리려면 OSNAPZ = 1)",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   경사 길이 {len}"
+}

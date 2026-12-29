@@ -38,7 +38,7 @@ export function zAt(e, x, y, eps, blocks) {
 /** Yakalanan p'ye [x, y, z]; kot bulunamazsa ya da 0 iken geçerli yükseklik de 0 ise p olduğu gibi */
 export function snappedZ(ed, p, elevation = 0) {
   const [x, y] = p, doc = ed.doc, eps = 1e-9 * (1 + Math.abs(x) + Math.abs(y)) + 1e-6;
-  let line = null;
+  let line = null, mine = false;
   for (const id of doc.query(x - eps, y - eps, x + eps, y + eps)) {
     const it = doc.items.get(id);
     if (!it || !doc.isVisible(it) || ed.tool?.skipSnapIds?.has(id)) continue;
@@ -46,8 +46,9 @@ export function snappedZ(ed, p, elevation = 0) {
     if (!own && line != null) continue;
     const z = zAt(it.e, x, y, eps, doc.blocks);
     if (z == null) continue;
-    if (own) { line = z; break; } // yakalama noktası bu nesnenin kendisinin
-    line = z; // yalnız üzerinden geçiyor (kesişim, en yakın)
+    if (own && z === elevation) { line = z; break; } // aynı noktada geçerli yükseklikte nesne de var: üstüne düşen tek kotlu nesne düz planı bozmasın
+    if (own && mine) continue;
+    line = z; mine = own; // own: yakalama noktası bu nesnenin kendisinin; değilse yalnız üzerinden geçiyor (kesişim, en yakın)
   }
   return line == null || !(line || elevation) ? p : [x, y, line];
 }

@@ -134,7 +134,7 @@ export function buildInputs(s = yieldStore()) {
   if (s.diode && s.dc.model === 'desoto') system.diode = clone(s.diode);
   // düzlem
   const plane = { ...s.plane }, unknown = []; // unknown: sonucu tamamlanmış saydırmayan bilinmeyen kayıplar ve düzlem
-  let layoutRes = null, layoutRec = null, land = null;
+  let layoutRes = null, layoutRec = null, land = null, otherPlane = '';
   if (s.planeFrom === 'weather' && W.plane) Object.assign(plane, { tilt: W.plane.tilt, surfAz: W.plane.surfAz, model: W.plane.model, albedo: W.plane.albedo, iam: W.plane.iam, horizonDiffuse: W.plane.horizonDiffuse });
   if (usesLayout(s)) {
     if (s.layoutId && !layouts().some((x) => x.id === s.layoutId)) throw new Error(t('Seçili GES yerleşimi projede yok — GESVERIM penceresinde yerleşim seçin'));
@@ -146,10 +146,14 @@ export function buildInputs(s = yieldStore()) {
         if (numv(layoutRec.prm?.tilt) == null || numv(layoutRec.prm?.azimuth) == null) unknown.push(t('GES yerleşimi (eğim, azimut)'));
         if (layoutRec.prm?.mount === 'flat' || numv(layoutRec.prm?.tilt) != null) { plane.tilt = numv(layoutRec.prm?.tilt) ?? plane.tilt; plane.surfAz = numv(layoutRec.prm?.azimuth) ?? plane.surfAz; }
       }
+      // aynı tasarımın başka eğim, yön ya da adımla kurulmuş yerleşimi: tek düzlemin verimi bütün santralınmış gibi kesin verilmez
+      const face = (x) => JSON.stringify([x.prm?.mount === 'flat', numv(x.prm?.tilt), numv(x.prm?.azimuth)]), step = (x) => JSON.stringify([x.prm?.mount, numv(x.last?.pitch)?.toFixed(3)]), rest = layoutRec.terrain ? [] : linkedLayouts(design).filter((x) => x.id !== layoutRec.id && !x.terrain && x.last?.modules > 0);
+      if (rest.some((x) => face(x) !== face(layoutRec) || step(x) !== step(layoutRec))) otherPlane = tOut('Gölge ve yönelim yalnız {name} yerleşiminden alındı', { name: layoutRec.name });
+      if (s.planeFrom === 'layout' && rest.some((x) => face(x) !== face(layoutRec))) unknown.push(t('GES yerleşimi (eğim, azimut)'));
     } else if (s.planeFrom === 'layout') unknown.push(t('GES yerleşimi (eğim, azimut)')), notes.push(tOut('GES yerleşimi yok — düzlem ayarı pencereden alındı')); // o ayar pencerede görünmez
   }
   // kayıplar
-  const Ls = s.losses, warnings = [], diffs = design ? designDiffs(design.id, tOut).filter((x) => x.kind !== 'g') : []; // sayı farkı gap'te
+  const Ls = s.losses, warnings = otherPlane ? [otherPlane] : [], diffs = design ? designDiffs(design.id, tOut).filter((x) => x.kind !== 'g') : []; // sayı farkı gap'te
   if (diffs.some((x) => x.open)) unknown.push(t('modül (yerleşim ile STRING farklı)'));
   if (s.diode?.mod && design && s.dc.model === 'desoto' && s.diode.mod !== design.moduleId) warnings.push(tOut('PAN tek diyot değerleri ({src}) başka bir modül seçiliyken alındı; STRING tasarımındaki modülle uyumu kontrol edilemedi', { src: s.diode.src || 'PAN' }));
   // tasarıma bağlı olmayan yerleşim ya da elle yazılan güç: aynı santralın iki ayrı büyüklüğü sessiz kalmaz

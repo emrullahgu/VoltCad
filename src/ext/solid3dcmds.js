@@ -14,6 +14,7 @@ import { applyCurrent3D } from '../model3d.js';
 import { CadDocument } from '../document.js';
 import { setSnapZ } from './osnap.js';
 import { snappedZ } from '../snapz.js';
+import { SYSVARS } from '../sysvars.js';
 import { extrudeHeightFromPoints } from './solid3d.js';
 import { isSolid, isSolidProfile, makeSolidEntity, setAnalytic, solidWorldMesh, sharedKernel, styleProps } from '../kernel3d/api.js';
 import { solidProfileOf } from '../kernel3d/profile.js';
@@ -24,7 +25,15 @@ import { hasBrep, dropBrep } from '../brep/entity.js';
 import { isSolidLike, solidOf, acisNote } from '../acis/solid.js';
 import { t, tn, numLocale, tc } from '../i18n.js';
 
-setSnapZ((ed, p) => snappedZ(ed, p, currentElevation())); // çizim araçları yakalanan noktanın kotunu alır
+SYSVARS.define('OSNAPZ', { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)') });
+let zTold = null;
+/** Çizim araçları yakalanan noktanın kotunu alır; geçerli yükseklikten başka bir kot komut başına bir kez yazılır: düz planda tek kotlu nesne çizimi sezilmeden üç boyutlu yapmasın (snapZ 2: ölçü aracı kotu kendisi yazar) */
+setSnapZ((ed, p) => {
+  if (SYSVARS.get('OSNAPZ') === 1) return p;
+  const q = snappedZ(ed, p, currentElevation());
+  if (q.length > 2 && q[2] !== currentElevation() && ed.tool?.snapZ !== 2 && zTold !== ed.tool) { zTold = ed.tool; msg(ed, t('Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)', { z: f3(q[2]) })); }
+  return q;
+});
 
 // ---------------------------------------------------------------- yeni nesnelere ELEV uygulanması
 // Çizim araçları özellikleri ed.newEntityProps() ile alır; geçerli yükseklik/kalınlık sıfırdan farklıysa bu nesneler

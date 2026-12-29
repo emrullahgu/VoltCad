@@ -254,6 +254,8 @@ function onToolPoint(ed, tt, op, p, e) {
     }
     if (snap?.deferred && !st.chain) { st.deferred = { k: snap.k, sh: snap.def, pick: [p[0], p[1]], ref: p }; newDeferred = true; }
   }
+  const onSnap = snap && !newDeferred && p[0] === sp.x && p[1] === sp.y;
+  if (tt.snapZ && onSnap && p.length < 3) p = snapZ(ed, p); // yakalanan noktanın kotu; süzgeç, FROM ve M2P de onu taşır
   while (st.chain) { // r6: iç içe zincir — biten zincirin noktası dıştakine gider (FROM içinde M2P, M2P içinde .X …)
     const c = st.chain;
     if (c.type === 'tt') { // Ü1.7: geçici iz noktası — araca nokta verilmez, OTRACK hizası için edinilir
@@ -269,15 +271,15 @@ function onToolPoint(ed, tt, op, p, e) {
       c.f = null;
       if (S.filterNeed(c.acc)) { ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
-      p = ed.toW(S.filterPoint(c.acc));
+      const q = S.filterPoint(c.acc);
+      p = [...ed.toW(q), ...q.slice(2)];
     } else if (c.type === 'from') {
-      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      if (c.stage === 0) { c.base = [...p]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
     } else {
-      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      if (c.stage === 0) { c.p1 = [...p]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
-      const m = S.midBetween(c.p1, p);
-      p = [m[0], m[1]];
+      p = S.midBetween(c.p1, p);
     }
   }
   if (st.deferred && !newDeferred) {
@@ -290,7 +292,6 @@ function onToolPoint(ed, tt, op, p, e) {
     st.deferred = null;
     d.ref[0] = a[0]; d.ref[1] = a[1];
   }
-  if (tt.snapZ && snap && !newDeferred && p.length < 3 && p[0] === sp.x && p[1] === sp.y) p = snapZ(ed, p); // yakalanan noktanın kotu
   ed.app.prompt(tt.prompt);
   // TT geçici iz noktası yalnız sonraki nokta içindir (AutoCAD): araca nokta verilince silinir
   if (ed.tracks?.some((q) => q.tmp)) ed.tracks = ed.tracks.filter((q) => !q.tmp);

@@ -4,7 +4,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
 import { linePath, drawLabel, lenLabel, fmt } from '../editor.js';
 import { bulgePts } from '../geometry.js';
-import { distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
+import { slopeText, distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { SYSVARS } from '../sysvars.js';
 import { cmdCtx } from '../cmdvars.js';
 import { msg, ucsA, refPick } from './util.js';
@@ -24,7 +24,9 @@ export function distTool(ed) {
     onPoint: (p) => {
       const i = distanceInfo(a, p, ucsA(ed));
       ed.app.lastDistance = i.d;
-      const lbl = unDeg(t('Mesafe: {d} {u}\nΔX: {dx}  ΔY: {dy}\nAçı: {deg}°', { d: uL(ed, i.d), u: u(), dx: uL(ed, i.dx), dy: uL(ed, i.dy), deg: uD(ed, i.angle) }));
+      let lbl = unDeg(t('Mesafe: {d} {u}\nΔX: {dx}  ΔY: {dy}\nAçı: {deg}°', { d: uL(ed, i.d), u: u(), dx: uL(ed, i.dx), dy: uL(ed, i.dy), deg: uD(ed, i.angle) }));
+      const dz = (p[2] || 0) - (a[2] || 0);
+      if (dz) lbl += `\n${slopeText(dz, Math.hypot(i.d, dz), (v) => uL(ed, v))}`;
       ed.measure = { pts: [a, p], label: lbl, at: p };
       ed.finishTool(lbl.replace(/\n/g, '  |  '));
     },
@@ -43,7 +45,7 @@ export function distTool(ed) {
     ed.finishTool(lbl);
   }
   return promptTool(ed, {
-    base: () => (E ? E.base() : a),
+    snapZ: 2, base: () => (E ? E.base() : a),
     start(tt) { tl = tt; first(); },
     preview(ctx, r, c) {
       if (E) { previewPath(ctx, r, ed, E, c); const w = E.withCursor(c); if (w) drawLabel(ctx, r, [c[0], c[1]], t('Mesafe = {d} {u}', { d: uL(ed, bulgePolyInfo(w.v, false).perimeter), u: u() })); } else if (a) { linePath(ctx, r, [a, c]); lenLabel(ctx, r, a, c, ed); }
