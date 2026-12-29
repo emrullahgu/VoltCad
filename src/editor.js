@@ -1458,8 +1458,8 @@ const TOOLS = {
         ed.app.textHeight = res.height;
         const lines = res.text.split('\n');
         const ents = lines.length > 1
-          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: currentTextStyle(ed.doc), lineSpacing: 1 }]
-          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, halign: 0, valign: 0, ...textFromStyle(ed.doc) }];
+          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: p[2] || 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: currentTextStyle(ed.doc), lineSpacing: 1 }]
+          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1], z: p[2] || 0 }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, halign: 0, valign: 0, ...textFromStyle(ed.doc) }];
         ed.doc.addEntities(t('Yazı'), ents);
       }
       ed.finishTool();

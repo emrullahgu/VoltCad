@@ -67,9 +67,9 @@ export function refitText(t, measure) {
  */
 export function makeTextEntity({ p, p2 = null, text, height, rotation = 0, just = 'L', props = {}, styleName = 'Standard', xScale = 1, obliqueAngle = 0, measure = null }) {
   const [ha, va] = justifyCodes(just);
-  const P = { x: p[0], y: p[1], z: 0 };
+  const z = p[2] || 0, P = { x: p[0], y: p[1], z };
   let rot = rotation, end = ha || va ? { ...P } : { x: 0, y: 0, z: 0 };
-  if (needsTwoPoints(just) && p2) { end = { x: p2[0] || p2[1] ? p2[0] : 1e-9, y: p2[1], z: 0 }; /* tam (0,0) belgede 'nokta yok' demektir */ rot = Math.atan2(p2[1] - p[1], p2[0] - p[0]); }
+  if (needsTwoPoints(just) && p2) { end = { x: p2[0] || p2[1] ? p2[0] : 1e-9, y: p2[1], z }; /* tam (0,0) belgede 'nokta yok' demektir */ rot = Math.atan2(p2[1] - p[1], p2[0] - p[0]); }
   const e = { type: 'TEXT', ...props, text: String(text ?? ''), startPoint: P, endPoint: end, textHeight: height, rotation: rot, xScale, halign: ha, valign: va, styleName };
   if (obliqueAngle) e.obliqueAngle = obliqueAngle;
   return refitText(e, measure);
@@ -84,7 +84,7 @@ export function createDtextSession({ height = 2.5, rotation = 0, just = 'L', spa
     height, rotation, just, spacing, props, styleName,
     point: null, p2: null, lines: [], first: null,
     /** İlk nokta (A/F'de ikinci nokta ayrıca setSecond ile) */
-    start(p) { S.point = [p[0], p[1]]; S.first = [p[0], p[1]]; return S; },
+    start(p) { S.z = p[2]; S.point = [p[0], p[1]]; S.first = [p[0], p[1]]; return S; },
     setSecond(p2) {
       S.p2 = [p2[0], p2[1]];
       S.rotation = Math.atan2(p2[1] - S.point[1], p2[0] - S.point[0]);
@@ -93,7 +93,7 @@ export function createDtextSession({ height = 2.5, rotation = 0, just = 'L', spa
     /** Satır yazarken başka noktaya tıklama: sonraki satır oradan başlar */
     relocate(p) {
       if (S.p2) S.p2 = [S.p2[0] + p[0] - S.point[0], S.p2[1] + p[1] - S.point[1]]; // A/F: aralık ve yön korunur
-      S.point = [p[0], p[1]];
+      S.z = p[2]; S.point = [p[0], p[1]];
       return S;
     },
     /** Satırı bitirir: nesne (ya da boş satırda null) döner ve noktayı sonraki satıra taşır */
@@ -103,7 +103,7 @@ export function createDtextSession({ height = 2.5, rotation = 0, just = 'L', spa
       if (!s.trim()) return null;
       let p2 = null;
       if (needsTwoPoints(S.just) && S.p2) p2 = S.p2;
-      const e = makeTextEntity({ p: S.point, p2, text: s, height: S.height, rotation: S.rotation, just: S.just, props: S.props, styleName: S.styleName, xScale, obliqueAngle, measure });
+      const e = makeTextEntity({ p: S.z == null ? S.point : [...S.point, S.z], p2, text: s, height: S.height, rotation: S.rotation, just: S.just, props: S.props, styleName: S.styleName, xScale, obliqueAngle, measure });
       S.lines.push(e);
       const np = nextLinePoint(S.point, e.textHeight, S.rotation, S.spacing);
       if (p2) S.p2 = [p2[0] + (np[0] - S.point[0]), p2[1] + (np[1] - S.point[1])];

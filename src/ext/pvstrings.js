@@ -9,6 +9,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, registerFileImporter, extData, extOpen, getHost,
 } from '../ext-api.js';
+import { designDiffs } from './pvlayout.js';
 import { S as CAT, commitImport, syncProjectLayer } from './catalog.js';
 import { readPanOnd } from '../pv/import-panond.js';
 import { checkDesign, stringOptions, normalizeDesign, worstStatus, designVerdict, DEFAULTS, REFS, REV_FACTORS, KI_MIN } from '../pv/strings.js';
@@ -238,7 +239,7 @@ function view(onClose = null) {
     const optsBox = h('div', { 'data-pv': 'options' });
     const render = () => {
       const r = designResult(d);
-      res.replaceChildren(...resultNodes(r));
+      res.replaceChildren(...resultNodes(r), ...designDiffs(d.id).map((x) => h('div', { style: `${SEV_STYLE.warning};font-size:12px`, 'data-pv': 'layout-diff' }, `${SEV_MARK.warning} ${x.text}`)));
       optsBox.replaceChildren(...optionNodes(d, () => build()));
     };
     wrap.replaceChildren(g, res, optsBox, h('p', { class: 'note' }, t(NOTE, NOTE_P)));
@@ -329,6 +330,7 @@ export function reportSection(D, ctx = {}) {
     D.para(tOut('Sonuç: {v}', { v: designVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? OK : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: designVerdict(r, { out: true }) }));
     for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: toOut(c.message) }));
+    if (!ctx.designs) for (const x of designDiffs(d.id, tOut)) D.para(tOut('Not: {note}', { note: x.text }), 7.6, { color: WARNC, gap: 0.3 });
     for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, { std: savedOut(NOTE_P.std), inst: savedOut(NOTE_P.inst) }), 7.4, { color: '0.3 0.3 0.35' });
   }

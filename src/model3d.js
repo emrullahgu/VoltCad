@@ -93,9 +93,21 @@ export function setThickness(e, t) {
   return true;
 }
 
-/** Geçerli yükseklik/kalınlık (ELEV) ayarını yeni çizilen nesneye uygular: Z += yükseklik, kalınlık = kalınlık */
-export function applyCurrent3D(e, { elevation = 0, thickness = 0 } = {}) {
-  if (elevation) { const z0 = getElevation(e); if (z0 != null) setElevation(e, z0 + elevation); }
+/** Kotu açıkça verilmiş noktalar (src/commands/util.js XY) */
+export const Z_GIVEN = new WeakSet();
+/** Kotu nokta nokta verilen (3B) türlerin noktaları */
+const PTS3 = /^(LINE|SPLINE|POLYLINE3D|3DFACE)$/;
+const pts3 = (e) => [e.startPoint, e.endPoint, e.corner1, e.corner2, e.corner3, e.corner4, ...(e.controlPoints || []), ...(e.fitPoints || []), ...(e.vertices || [])];
+/**
+ * Geçerli yükseklik/kalınlık (ELEV) ayarını yeni çizilen nesneye uygular. Yükseklik yalnız kotu verilmemiş noktaya yazılır:
+ * yazılan ya da yakalanan Z mutlaktır, üstüne eklenmez (AutoCAD). src: e kopyaysa Z_GIVEN'daki noktaların asıl sahibi.
+ */
+export function applyCurrent3D(e, { elevation = 0, thickness = 0 } = {}, src = e) {
+  if (elevation) {
+    const given = (p) => p?.z || Z_GIVEN.has(p);
+    if (PTS3.test(e.type)) { const S = pts3(src); pts3(e).forEach((p, i) => { if (p && !given(S[i])) p.z = elevation; }); }
+    else if (getElevation(e) === 0 && !('elevation' in src) && !given(src.center || src.insertionPoint || src.position || src.startPoint || src.corner1)) setElevation(e, elevation);
+  }
   if (thickness) setThickness(e, thickness);
   return e;
 }

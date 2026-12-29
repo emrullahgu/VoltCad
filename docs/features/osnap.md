@@ -91,5 +91,6 @@ Henüz son nokta yokken (`ÇİZGİ`'nin ilk noktası gibi) `TAN` veya `PER` ile 
 - GCEN biti 1024 AutoCAD 2016+ OSMODE tanımına göredir; eski AutoCAD'lerde bu bit "hızlı" bayrağıydı.
 - PolarSnap, F9 yakalama ve iz yolunda mesafe girişi: [polar-otrack](polar-otrack.md). 3B (Z) görünür kesişim yoktur — tüm hesaplar XY düzlemindedir.
 - Ertelenmiş dik/teğet yalnız tek seferlik geçersiz kılmayla başlar (sürekli modda son nokta yoksa PER/TAN önerilmez). Çözüm, noktayı aracın sakladığı diziyi yerinde güncelleyerek uygular; noktayı kopyalayan araçlarda ilk nokta seçilen yerde kalır. PER + PER çifti desteklenmez.
+- Yakalanan noktanın kotu (Z) çizim araçlarına ve INSERT'e geçer; eğimli çizgide ara nokta için kot hesaplanır. MOVE, COPY ve ölçü komutları yakalanan kotu almaz: yer değiştirme yatay kalır, düşey pay için `@dx,dy,dz` yazın.
 - Uzantı/paralel edinimi imleç uç noktada / doğru üzerinde ≈0,3 sn bekleyince olur; aynı uca yeniden beklemek edinimi kaldırır. Edinimler araç bitince silinir.
 - Ayarlar penceresindeki tür yerleşimi AutoCAD'in iki sütununu izler; OSMODE bit değerleri aynıdır (END 1, MID 2, CEN 4, NOD 8, QUA 16, INT 32, INS 64, PER 128, TAN 256, NEA 512, GCEN 1024, APP 2048, EXT 4096, PAR 8192, kapalı 16384). İşaret rengi ve boyutu AutoCAD'deki gibi sistem değişkeni değildir; tarayıcıda (`voltcad.osnap`) saklanır.

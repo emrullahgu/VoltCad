@@ -1124,7 +1124,7 @@ registerTool('xclip', (ed) => {
       const w = e && worldClipPolygon({ ...e, _xclip: e._xclip && { ...e._xclip, on: true } }, doc.blocks.get(e.name));
       if (!w) continue;
       const verts = []; for (let i = 0; i < w.length; i += 2) verts.push({ x: w[i], y: w[i + 1], bulge: 0 });
-      ents.push({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, vertices: verts, constantWidth: 0, elevation: 0 });
+      ents.push({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, vertices: verts, constantWidth: 0 });
     }
     if (!ents.length) { ed.finishTool(t('Kırpma sınırı yok')); return; }
     doc.addEntities(t('XCLIP sınır polyline'), ents);
