@@ -110,7 +110,7 @@ Fark denklemleri (IEC 60076-7:2005 Ek C, denklem C.6–C.11; 2018 baskısında E
 
 Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne göre gelir, trafoya özgü değerlerle değiştirilebilir.
 Δθhr verilmezse H·gr (§8.1.2). R = Pk/P0 kaynak trafosu ve KAYIPRAPOR P0 değerinden
-(`transformerLossRatio`) alınır; "Kaynak trafosu / proje yükünü kullan" açıkken profil, proje tepe yükü / Sr oranına ölçeklenir.
+(`transformerLossRatio`) alınır; "Kaynak trafosu / proje yükünü kullan" açıkken profil, proje tepe yükü / Sr oranına ölçeklenir. Örnek profil ölçeklenince de örnektir: saatlerin yarıdan çoğu örnekle aynıysa sıcaklık ve yaşlanma için yargı verilmez.
 24 h çevrim dakikalık adımla (Dt ≤ τw/2 ve k11·τo, k22·τw, τo/k22 sabitlerinin en küçüğünün yarısı) periyodik kalıcı duruma ulaşana dek tekrarlanır (en çok 10–100 gün, adım sayısına göre). Sınırlar Tablo 4
 (dağıtım / orta / büyük güç; normal çevrimsel, uzun ve kısa süreli acil); θh > 140 °C'de gaz kabarcığı uyarısı (§7).
 "İzin verilen yük çarpanı" profili sıcak nokta sınırına ulaşana dek ölçekler (bisection).
@@ -121,7 +121,7 @@ Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne gö
 |---|---|---|---|
 | `OG.AMPASITE` | devre, pano beslemesi | uyarı | Hat gerilimi > 1 kV, kablo adında U0/U > 1 kV ya da OG kablo tipi (N2XS…, NA2XS…) varken Iz IEC 60364-5-52 tablosundan alınmış (Iz elle girilmemiş) |
 | `OG.KABLO` | proje | hata | OGKABLO etüdünde yük akımı > IEC 60287 akımı; gerilim düşümü, kısa devre ısıl dayanımı ya da gerilim sınıfı uygun değil (eksik alanlar etüt başına tek iletide "kontrol edilemedi"; rapora eklenmiş etütte yük akımı girilmemişse "kontrol edilemedi"; pencerenin kendi açtığı, hiç değiştirilmemiş örnek etüt sayılmaz) |
-| `TRAFO.ISIL` | proje | uyarı / bilgi | Etüt "kural denetimine ekle" ile açıkken Tablo 4 sınırı aşılıyor ya da ortalama V > 1. Trafonun yükü bilinmiyor ve profil kurgusal örnekse "kontrol edilemedi" |
+| `TRAFO.ISIL` | proje | uyarı / bilgi | Etüt "kural denetimine ekle" ile açıkken Tablo 4 sınırı aşılıyor ya da ortalama V > 1. Profil kurgusal örnekse (tepe yüke ölçeklenmiş olsa da) "kontrol edilemedi"; yalnız tepe yükün K sınırı denetlenir |
 
 Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO / TRAFOYASLANMA'dır.
 
@@ -142,7 +142,7 @@ Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO 
 - θmax seçilen yalıtımın sınırından yüksek girilirse akım kapasitesi gösterilir, ama yük akımı "kontrol edilemedi" olur; kapasiteyi aşan yük yine uygun değildir.
 - TRAFOYASLANMA'da K profilinin bütün saatleri 0 ise tepe yük dağıtılamaz, hesap yapılmaz.
 - Boru çapı girilmezse Di = 1,5·De, Do = 1,15·Di kabul edilir; kablo eksen aralığı (λ1, yakınlık etkisi, T4) bu durumda da en az boru dış
-  çapıdır. Kullanılamayan boru çapı ya da dış çaptan küçük s girdisi uyarıyla bildirilir.
+  çapıdır. Kullanılamayan boru çapı ve kablo ya da boru dış çapından küçük yazılmış s hatadır, akım verilmez; bitişik diziliş için s boş bırakılır.
 - Bitişik dizilişin T4 bağıntıları üçgende u ≥ 4, düzde u ≥ 5 için geçerlidir (u = 2L/De); daha sığ gömmede uyarı verilir.
 - Üçgen dizilişte L grup ekseninin derinliğidir; tepe kablo (s/√3 yukarıda) toprak yüzeyini aşıyorsa hesap gerekçeyle reddedilir.
 - Yalnız tel ekranlı (ekranı çevreyi kısmen örten) bitişik üçgende T1 için standarttaki küçük artış uygulanmaz (etkisi akımda ~%1).

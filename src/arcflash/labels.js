@@ -29,13 +29,15 @@ const mm = (v) => (fin(+v) && +v > 0 ? `${Math.round(+v)} mm` : '—');
 export const LABEL_BLOCK = 'VC_ARK_ETIKET';
 export const LABEL_LAYER = 'E-ARK';
 
+/** Süresi bilinmeyen senaryonun nedeni (cihaz, eksik eğri …): eksik olan etiketi engelleyen iletide de yazılır */
+const noTime = (r) => { const s = [r?.res?.full, r?.res?.reduced].find((x) => x && !fin(x.E)); return s?.Tnote ? ` (${s.Tnote})` : ''; };
 /**
  * AC en kötü durumun geçerliliği (etiket ve LISP sayısal yardımcıları ortak kullanır).
  * @returns {string|null} engel nedeni; null → ent.worst güvenle kullanılabilir
  */
 export function worstCaseBlock(ent) {
   const w = ent?.worst;
-  if (!w) return t('Hesap sonucu yok (açma süresi ya da kısa devre eksik)');
+  if (!w) return t('Hesap sonucu yok (açma süresi ya da kısa devre eksik)') + noTime((ent?.rows || []).find((r) => !r.res.ok));
   const un = (ent.unresolved || [])[0];
   if (un?.reason === 'missing') return t('Kısa devre akımı belirsiz: kablo uzunluğu / kesiti girilmemiş ({list}) — etiket üretilmez', { list: un.list });
   if (un?.reason === 'mode') return t('En kötü durum belirlenemedi: {why}', { why: un.why(t) });
@@ -43,7 +45,7 @@ export function worstCaseBlock(ent) {
   if (!w.inRange || (ent.rows || []).some((r) => r.res.ok && !r.inRange)) return t('IEEE 1584-2018 model aralığı dışında — etiket üretilmez');
   // Bir mod / Ibf durumu ya da senaryo açma süresiz kaldıysa en kötü durum bilinmiyor: diğer satırlardan etiket basılmaz
   const bad = (ent.rows || []).find((r) => !r.res.ok);
-  if (bad) return t('Açma süresi eksik ({modeName}, {kase}) — en kötü durum belirlenemedi, etiket üretilmez', { modeName: bad.modeName, kase: bad.kase });
+  if (bad) return t('Açma süresi eksik ({modeName}, {kase}) — en kötü durum belirlenemedi, etiket üretilmez', { modeName: bad.modeName, kase: bad.kase }) + noTime(bad);
   return null;
 }
 
@@ -58,6 +60,15 @@ export function arcValue(b, what) {
   return (what === 'E' ? b.worst.E_cal : b.worst.AFB_mm) ?? null;
 }
 
+const r0 = (v) => (fin(+v) && +v > 0 ? Math.round(+v) : null);
+/**
+ * Etikette basılan güvenlik değerleri, basıldıkları basamakta (yerleştirilen etiketle bugünkü sonucu karşılaştırmak için): U gerilim [V], J olay
+ * enerjisi [J/cm²], D çalışma mesafesi, A ark parlaması sınırı, L / R sınırlı / kısıtlı yaklaşma [mm], T açma süresi [s], S 1: TEHLİKE · 0: UYARI
+ */
+function printedVals(ent, fields, danger) {
+  const dc = !!ent.dc, U = dc ? +ent.cfg.dc.V : ent.worst.Un_V, T = dc ? +ent.cfg.dc.T_s : ent.worst.T_ms / 1000, ap = ent.cfg.approach || {};
+  return { U: !dc && U >= 1000 ? Math.round(U / 100) * 100 : Math.round(U), J: +fields.E_J.toFixed(1), D: r0(fields.D_mm), A: r0(fields.AFB_mm), L: r0(ap.limited_mm), R: r0(ap.restricted_mm), T: +T.toFixed(3), S: danger ? 1 : 0 };
+}
 /**
  * Bara sonucu → etiket verisi.
  * @param {object} ent runArcStudy().buses[i] · @param {object} settings · @param {{version, date, project?}} meta
@@ -112,7 +123,7 @@ export function labelData(ent, settings = {}, meta = {}) {
     `${bi(tOut('Hesap tarihi'), 'Study date')}: ${date} · VoltCAD ${meta.version || '?'} · ${bi(tOut('Sorumlu'), 'Engineer')}: ${S.engineer || '—'}`,
     bi(tOut('KKD seçimi olay enerjisine göre yapılır; KKD kategorisi verilmez.'), 'Select PPE by incident energy; no PPE category is given.'),
   ];
-  return { ok: !missing.length, reason: missing.length ? t('Zorunlu alan eksik: {fields}', { fields: missing.join(', ') }) : null, missing, signal, danger, lines, foot, fields, dc: !!ent?.dc, date, busId: ent?.id ?? null };
+  return { ok: !missing.length, reason: missing.length ? t('Zorunlu alan eksik: {fields}', { fields: missing.join(', ') }) : null, missing, signal, danger, lines, foot, fields, vals: printedVals(ent, fields, danger), dc: !!ent?.dc, date, busId: ent?.id ?? null };
 }
 
 /**
@@ -136,7 +147,7 @@ export function labelEntities(L, { x = 0, y = 0, W = 148, H = 105, layer = LABEL
     if (ln.head) { text(ln.k, x + m, cy, 3.5 * k); cy -= 6.5 * k; continue; }
     const ks = wrapChars(ln.k, Math.max(8, Math.floor(kw)));
     ks.forEach((s, i) => text(s, x + m, cy - i * 3.4 * k, 2.6 * k));
-    text(ln.v, vx, cy, (ln.big ? 3.8 : 2.8) * k, ln.big && L.busId && fin(L.fields?.E_cal) ? { _arc: { bus: L.busId, E: +L.fields.E_cal.toFixed(4) } } : {}); // _arc: eskiyen etiketi bulmak için (staleLabels)
+    text(ln.v, vx, cy, (ln.big ? 3.8 : 2.8) * k, ln.big && L.busId && fin(L.fields?.E_cal) ? { _arc: { bus: L.busId, E: +L.fields.E_cal.toFixed(4), ...(L.vals ? { v: L.vals } : {}) } } : {}); // _arc: eskiyen etiketi bulmak için (staleLabels)
     cy -= (ln.big ? 6.5 : 5) * k + (ks.length - 1) * 3.4 * k;
   }
   cy -= 0.5 * k;
@@ -145,15 +156,23 @@ export function labelEntities(L, { x = 0, y = 0, W = 148, H = 105, layer = LABEL
   return ents;
 }
 
+const VAL_KEYS = ['U', 'J', 'D', 'A', 'L', 'R', 'T', 'S'];
 /** Etiket işareti (_arc) XDATA dizgisi ↔ kayıt */
 export const arcMarkText = (e) => (e?._arc && typeof e._arc.bus === 'string' && fin(e._arc.E) ? JSON.stringify({ bus: e._arc.bus.slice(0, 100), E: e._arc.E }) : '');
+/** Basılan öteki değerler ayrı alandadır: XDATA dizgisi 255 karakterle sınırlı, eski sürümler ilk alanı aynı biçimde okur */
+export const arcValsText = (e) => (arcMarkText(e) && e._arc.v ? JSON.stringify(e._arc.v) : '');
+export function arcValsSet(e, s) {
+  try { const o = JSON.parse(String(s)), v = {}; for (const k of VAL_KEYS) v[k] = fin(o[k]) ? o[k] : null; if (e._arc && fin(v.A)) e._arc.v = v; } catch { /* bozuk veri yok sayılır */ }
+}
 export function arcMarkSet(e, v) {
   try { const o = JSON.parse(String(v)); if (typeof o?.bus === 'string' && fin(o.E)) e._arc = { bus: o.bus.slice(0, 100), E: o.E }; } catch { /* bozuk veri yok sayılır */ }
 }
 /**
- * Çizime yerleştirilmiş etiketlerden bugünkü sonuca uymayanlar: enerji artmışsa (etiket tehlikeyi az gösterir) hata, azalmışsa uyarı,
+ * Çizime yerleştirilmiş etiketlerden bugünkü sonuca uymayanlar: etiket tehlikeyi az gösteriyorsa (enerji, sınır, yaklaşma
+ * mesafesi, gerilim ya da çalışma mesafesi büyümüş, UYARI → TEHLİKE) hata, öteki farklarda uyarı,
  * baranın geçerli sonucu yoksa denetlenemedi. Etikette yazılan basamağa (0,1 cal/cm²) yuvarlanınca aynı kalan değer eski sayılmaz.
- * @returns {{severity, bus, was, now: number|null}[]}
+ * Öteki değerleri taşımayan etikette (rc.7 ve öncesi) yalnız enerji karşılaştırılır.
+ * @returns {{severity, bus, was, now: number|null, diff: {k: string, was: number|null, now: number|null}[]}[]} diff: enerji dışında değişen değerler
  */
 export function staleLabels(doc, R) {
   const out = new Map();
@@ -161,8 +180,11 @@ export function staleLabels(doc, R) {
     const m = doc.items.get(id)?.e?._arc;
     if (!m) continue;
     const ent = (R?.buses || []).find((b) => b.id === m.bus), now = arcValue(ent, 'E');
-    if (now != null && now.toFixed(1) === m.E.toFixed(1)) continue;
-    out.set(`${m.bus}|${m.E}`, { severity: now == null ? 'unchecked' : now > m.E ? 'error' : 'warning', bus: m.bus, was: m.E, now });
+    const same = now != null && now.toFixed(1) === m.E.toFixed(1), v = m.v && now != null ? labelData(ent, R.settings).vals : null;
+    const diff = v ? VAL_KEYS.filter((k) => v[k] !== (m.v[k] ?? null)).map((k) => ({ k, was: m.v[k] ?? null, now: v[k] })) : [];
+    if (same && !diff.length) continue;
+    const less = (!same && now > m.E) || diff.some((d) => d.k !== 'T' && d.now != null && d.now > (d.was ?? 0)); // süre tek başına tehlike ölçüsü değildir: enerjiye ve sınıra yansır
+    out.set(`${m.bus}|${m.E}|${JSON.stringify(m.v ?? null)}`, { severity: now == null ? 'unchecked' : less ? 'error' : 'warning', bus: m.bus, was: m.E, now, diff });
   }
   return [...out.values()];
 }

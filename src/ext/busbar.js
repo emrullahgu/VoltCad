@@ -107,16 +107,19 @@ function busbarView() {
     const edit = () => busbarState(name, true);
     const st = view();
     const res = h('div', { class: 'result', 'data-bb': 'result' });
-    const set = (k, v, sub = null) => { const s = edit(); if (sub) (s[sub] ||= {})[k] = v; else s[k] = v; persist(); render(); };
+    // kayıt bu form dışında değiştiyse (öteki pencere, geri alma) alanlar eski değeri gösterir: form yeniden kurulur
+    let shown = JSON.stringify(st);
+    const change = (fn, rebuild) => { const old = JSON.stringify(view()) !== shown; fn(edit()); shown = JSON.stringify(view()); persist(); if (rebuild || old) build(); else render(); };
+    const set = (k, v, sub = null) => change((s) => { if (sub) (s[sub] ||= {})[k] = v; else s[k] = v; });
     const numIn = (k, title = null, sub = null, w = '100%') => {
       const o = sub ? (st[sub] || {}) : st;
       return h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), 'data-k': k, title, style: `width:${w}`, onchange: (e) => set(k, e.target.value === '' ? '' : +e.target.value, sub) });
     };
-    const sel = (k, opts, rebuild = false) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; edit()[k] = v !== '' && !isNaN(+v) && k === 'phases' ? +v : v; persist(); if (rebuild) build(); else render(); } },
+    const sel = (k, opts, rebuild = false) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; change((s) => { s[k] = v !== '' && !isNaN(+v) && k === 'phases' ? +v : v; }, rebuild); } },
       ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)));
     const chk = (k, label, sub = null, rebuild = false) => {
       const o = sub ? (st[sub] || {}) : st;
-      return h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { const s = edit(); if (sub) (s[sub] ||= {})[k] = e.target.checked; else s[k] = e.target.checked; persist(); if (rebuild) build(); else render(); } }), label);
+      return h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { const v = e.target.checked; change((s) => { if (sub) (s[sub] ||= {})[k] = v; else s[k] = v; }, rebuild); } }), label);
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(150px,1fr) minmax(90px,1fr)' });
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
@@ -130,7 +133,7 @@ function busbarView() {
         h('button', { class: 'btn small', type: 'button', onclick: () => { delete project().ext[BUSBAR_KEY].panels[ad]; persist(); build(); } }, t('Sil'))));
     }
     sec(t('Kısa devre'));
-    add(t('Arıza türü'), sel('phases', [[3, t('Üç fazlı (orta iletken)')], [2, t('İki fazlı')]]));
+    add(t('Arıza türü'), sel('phases', [[3, t('Üç fazlı (orta iletken)')], [2, t('İki fazlı')]], true)); // akım alanı arıza türüne göre değişir (ip3 / ip2)
     add(t('ip kaynağı'), sel('ipFrom', [['cabinet', t('Pano Ik3 / Ipk / Icw (salt okuma)')], ['manual', t('Elle')]], true));
     if ((st.ipFrom ?? 'cabinet') === 'cabinet') add(t('Esas'), sel('ipBasis', [['auto', t('Hesaplanan ip, yoksa Ipk')], ['fault', t('Hesaplanan ip = n·Ik3')], ['rated', t('Anma Ipk')]]));
     else add(+st.phases === 2 ? 'ip2 (kA)' : 'ip3 (kA)', numIn(+st.phases === 2 ? 'ip2' : 'ip'));
@@ -181,7 +184,7 @@ function busbarView() {
     };
     render();
     wrap.replaceChildren(g, res,
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => { edit().report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle')),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => { const v = e.target.checked; change((s) => { s.report = v; }); } }), t('Elektrik hesap raporuna ekle')),
       h('p', { class: 'note', style: 'font-size:11px' }, NOTE_BB));
   };
   build();
@@ -211,7 +214,7 @@ registerAction('busbarforce', () => {
     f.append(h('h2', {}, t('Bara kısa devre kuvvetleri — IEC 60865-1')),
       h('div', { style: 'max-height:66vh;overflow:auto;padding-right:6px' }, busbarView()),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
-  });
+  }).then((r) => { H.$?.('#tab-calc [data-bb="root"]')?.replaceWith(busbarView()); return r; }); // Hesap sekmesindeki form eski değerlerle kalmasın
 });
 registerMenuItem({ label: t('Bara kısa devre kuvvetleri (IEC 60865-1)…'), kbd: 'BARAKUVVET', run: () => getHost().editor.run('BARAKUVVET') });
 

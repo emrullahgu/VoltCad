@@ -37,6 +37,7 @@ export const CALC_CODES = {
   'HARM.NOTE': { severity: 'info', title: t('Harmonik analizi notu'), clause: '', fix: null },
   // ---- OG/AG koruma koordinasyonu (IEC 60255-151, IEC 60076-5)
   'PROT.CTI': { severity: 'error', title: t('Koordinasyon aralığı (CTI) sağlanmıyor'), clause: t('IEC 60255-151:2009 4.4.1.3 denklem (1); Δt = t_üst − t_alt ≥ CTI (proje kabulü)'), fix: t('Üst rölenin TMS / t> değerini büyütün (KORUMA → TMS öner) ya da alt cihazı hızlandırın') },
+  'PROT.CLEAR': { severity: 'error', title: t('Arıza akımını hiçbir koruma cihazı kesmiyor'), clause: 'IEC 60364-4-43 430.3', fix: t('Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin') },
   'PROT.INRUSH': { severity: 'error', title: t('OG koruması mıknatıslanma ani akımında açıyor'), clause: t('Mıknatıslanma ani akımı noktası (proje kabulü; üretici verisiyle değiştirin)'), fix: t('OG koruma ani/sabit zaman kademesini mıknatıslanma noktasının üstüne alın') },
   'PROT.WITHSTAND': { severity: 'error', title: t('Trafo ısıl dayanım noktası korunmuyor'), clause: 'IEC 60076-5:2006 4.1.2–4.1.3 (I = U/(√3·(Zt+Zs)), 2 s)', fix: t('OG korumasının ayarını ısıl dayanım süresinden önce açacak şekilde düşürün') },
   'PROT.INPUT': { severity: 'unchecked', title: t('Koruma koordinasyonu girdisi eksik'), clause: '', fix: t('KORUMA düzenleyicisinde eksik cihaz verilerini girin') },
@@ -136,7 +137,9 @@ export function protFindings(coord, { f = fmtF, report = false, link = null } = 
   const idOf = (d) => String(d?.id ?? d?.name ?? '?');
   for (const p of coord.pairs || []) for (const c of p.cases || []) {
     if (c.status !== 'bad') continue;
-    out.push(mk('PROT.CTI', i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: t_üst − t_alt = {v1} s < CTI {v2} s', { name: p.up.name, name2: p.down.name, label: c.label, v1: f(c.dt, 3), v2: f(coord.cti, 3) }),
+    if (c.noClear) { out.push(mk('PROT.CLEAR', i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez', { name: p.up.name, name2: p.down.name, label: c.label, I: f(c.I, 0) }), `clear:${idOf(p.up)}>${idOf(p.down)}:${c.key}`, { data: { up: p.up.name, down: p.down.name, I: c.I } })); continue; }
+    const lim = (p.sugg?.items || []).find((x) => x.over && x.cases.includes(c.label));
+    out.push(mk('PROT.CTI', i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: t_üst − t_alt = {v1} s < CTI {v2} s', { name: p.up.name, name2: p.down.name, label: c.label, v1: f(c.dt, 3), v2: f(coord.cti, 3) }) + (lim ? `; ${i18n.t('gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz', { stage: lim.stage, param: lim.param, v: f(lim.value, 3), max: f(lim.max, 3) })}` : ''),
       `cti:${idOf(p.up)}>${idOf(p.down)}:${c.label}`, { data: { up: p.up.name, down: p.down.name, dt: c.dt, cti: coord.cti } }));
   }
   for (const t of coord.trafos || []) for (const c of t.checks || []) {
@@ -154,7 +157,7 @@ export function protFindings(coord, { f = fmtF, report = false, link = null } = 
     if (!cs.length) unk(`noik:${id}`, i18n.t('Koruma koordinasyonu: {name} → {name2}: Ik maks (3 faz) girilmedi, kontrol edilemedi (alt cihaz konumunda arıza akımı girilmedi)', names));
     else if (!cs.some((c) => c.key === 'max')) unk(`imax:${id}`, i18n.t('Koruma koordinasyonu: {v1}', { v1: `${names.name} → ${names.name2}: ${i18n.t('Ik maks (3 faz) girilmedi')}` }));
     // kaynağı kalkmış akım aşağıda bir kez, ne yapılacağıyla yazılır (lost)
-    for (const c of cs) if (c.status === 'na' && (!c.noTrip || none) && !(c.srcMiss && lost.has(p.down.id))) unk(`na:${id}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: kontrol edilemedi ({reason})', { ...names, label: c.label, reason: c.reason }));
+    for (const c of cs) if (c.status === 'na' && (!c.noTrip || c.unk || none) && !(c.srcMiss && lost.has(p.down.id))) unk(`na:${id}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: kontrol edilemedi ({reason})', { ...names, label: c.label, reason: c.reason }));
   }
   for (const t of coord.trafos || []) {
     if (!t.error && !t.prot) unk(`tr:${idOf(t.tr)}:noprot`, i18n.t('Koruma koordinasyonu: {name} kontrol edilemedi (listede trafonun üstünde {U1} kV koruma cihazı yok)', { name: t.tr.name, U1: f(t.calc?.U1, 3) }));
