@@ -22,6 +22,7 @@ import { validUid } from './uid.js';
 import { isMccbRow, isMccbMain } from './selectivity.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { lineLabel } from './cabletext.js';
 
 // Düğüm adı: label arayüz dilinde (t); labelSrc [Türkçe kaynak, parametreler] çıktıya (CSV) yazarken
 // nodeLabel(G, key, tOut) ile belge çıktı dilinde yeniden çevrilir.
@@ -234,7 +235,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     if (c) return c;
     const pNode = G.nodes.get(`P:${pano}`);
     const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), ...lab(N_('{circuit} devre şalteri'), { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: isMccbRow({ In: row?.In, devKind: row?.devKind }) ? 'MCCB' : row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
-    c = add({ key: `C:${ck}`, kind: 'circuit', pano, devre: String(devre), ck, label: ck, priority: PRIORITY.circuit, row, desc: row?.desc || '', kWRow: row ? +row.P || 0 : null, phase: row?.phase || '', cable: row?.cable || '', noPanel: !pNode, missingRow: !row });
+    c = add({ key: `C:${ck}`, kind: 'circuit', pano, devre: String(devre), ck, label: ck, priority: PRIORITY.circuit, row, desc: row?.desc || '', kWRow: row ? +row.P || 0 : null, phase: row?.phase || '', cable: lineLabel(row), noPanel: !pNode, missingRow: !row });
     if (pNode) link(pNode, b);
     link(b, c);
     return c;

@@ -83,6 +83,7 @@ import { createDialogs } from './ui/dialogs.js';
 import { ownsActivation } from './ui/focus.js';
 import { adoptCurrent, vcadCurrent, bindTextSize } from './props/current.js';
 import { textSpot, textBox } from './light/textspot.js';
+import { lineLabel } from './cabletext.js';
 import * as i18n from './i18n.js';
 import { shownCommand } from './cmdnames.js';
 import { createDropQueue } from './dropqueue.js';
@@ -1617,7 +1618,7 @@ async function pickRoute(i) {
         const th = noteHeight(editor, doc);
         const mx = (a[0] + b[0]) / 2 - Math.sin(ang) * th * 0.6, my = (a[1] + b[1]) / 2 + Math.cos(ang) * th * 0.6;
         if (!doc.layers.has('E-KABLO-ETIKET')) doc.addLayer('E-KABLO-ETIKET', '#00ffff');
-        const txt = `${panelData.name}/${c.no} ${c.cable} L=${fmtNumOut(c.L, 1, { group: true })} m`;
+        const txt = `${panelData.name}/${c.no} ${lineLabel(c)} L=${fmtNumOut(c.L, 1, { group: true })} m`;
         doc.addEntities(t('Güzergâh etiketi'), [{ type: 'TEXT', layer: 'E-KABLO-ETIKET', colorIndex: 256, text: txt, startPoint: { x: mx, y: my }, endPoint: { x: mx, y: my }, textHeight: th, rotation: ang, xScale: 1, halign: 1, valign: 1 }]);
         renderLayers();
       }

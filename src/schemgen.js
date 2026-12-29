@@ -26,6 +26,7 @@
 // (makro nesneleri), kilitli sayfanın antet çerçevesinde "pid!" — DXF'te VOLTCAD XDATA "schemgen" alanı (src/ext/schemgen.js).
 import { newItemId } from './itemid.js';
 import { kindOf } from './panel.js';
+import { lineLabel } from './cabletext.js';
 import { getTag } from './devtag.js';
 import { setAttr, ATTR_PLACE, CREF_TAG, INT_TAG } from './devices.js';
 import { textWidth } from './geometry.js';
@@ -185,7 +186,7 @@ export function circuitsFromPanels(panels, opt = {}) {
       if (!c || c.virtual) continue;
       const key = `${pn.name}/${c.no || c.desc || i + 1}`;
       const ov = opt.overrides?.[key] || {};
-      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, phase: c.phase, rcd: !!c.rcd, rcbo: !!c.rcd && !!c.catalogId && c.rcdCatalogId === c.catalogId, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
+      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: lineLabel(c), phase: c.phase, rcd: !!c.rcd, rcbo: !!c.rcd && !!c.catalogId && c.rcdCatalogId === c.catalogId, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
       if (n) out.push(n);
     }
   }

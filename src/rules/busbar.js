@@ -57,7 +57,7 @@ export function busbarFindings(project, panels = null) {
     if (u.bw.sample) out.push({ code: 'BARA.KANAL.ORNEK', key: `${k}|ornek`, refs, message: t('{label}: "{name}" KURGUSAL örnek tiptir', { label: u.label, name: u.bw.name }) });
     if (!c?.ok) { out.push({ code: 'BARA.KANAL.VERI', key: `${k}|veri`, refs, message: `${u.label}: ${(c?.errors || []).join('; ')}` }); continue; }
     if (c.missing.length) out.push({ code: 'BARA.KANAL.VERI', key: `${k}|veri`, refs, message: `${u.label}: ${uncheckedText(c.missing)}` });
-    if (c.checks.rating === false) out.push({ code: 'BARA.KANAL.AKIM', key: `${k}|akim`, refs, message: `${u.label}: Ib = ${fmt(c.rating.Ib)} A > Iz = In·kT·kH·kM = ${fmt(c.rating.Iz)} A (${u.bw.name})` });
+    if (c.checks.rating === false) out.push({ code: 'BARA.KANAL.AKIM', key: `${k}|akim`, refs, data: { Ib: c.rating.Ib, In: c.rating.Is, Iz: c.rating.Iz }, message: `${u.label}: ${c.rating.Ib > c.rating.Iz + 1e-9 ? `Ib = ${fmt(c.rating.Ib)} A` : `In (Ir) = ${fmt(c.rating.Is)} A`} > Iz = In·kT·kH·kM = ${fmt(c.rating.Iz)} A (${u.bw.name})` });
     if (c.checks.icw === false) out.push({ code: 'BARA.KANAL.ICW', key: `${k}|icw`, refs, message: `${u.label}: Ik = ${fmt(c.sc.IkStart, 2)} kA, tk = ${fmt(c.sc.tk, 2)} s > Icw = ${fmt(c.sc.Icw, 1)} kA (${fmt(c.sc.tcw, 2)} s)` });
     if (c.checks.ipk === false) out.push({ code: 'BARA.KANAL.IPK', key: `${k}|ipk`, refs, message: `${u.label}: ip = ${fmt(c.sc.ipStart, 1)} kA > Ipk = ${fmt(c.sc.Ipk, 1)} kA` });
     if (c.checks.drop === false) out.push({ code: 'BARA.KANAL.DU', key: `${k}|du`, refs, message: `${u.label}: ΔU = %${fmt(c.drop.pct, 2)} > %${fmt(project?.ext?.busway?.settings?.duMax, 1)} (${c.drop.method})` });

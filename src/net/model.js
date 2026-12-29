@@ -461,8 +461,7 @@ export const branchType = (b) => (b?.type === 'busway' && b.busway ? 'busway' : 
 /** Satırın (pano beslemesi / devre) `busway` alanı geçerliyse dala bara kanalı verisini ekler; değilse dal değişmez (kablo). */
 function withBusway(b, row) {
   if (!b || !row?.busway) return;
-  const bw = normBuswayRef(row.busway, num(row.L));
-  if (!bw) return;
+  const bw = normBuswayRef(row.busway, row.L) || { ...(typeof row.busway === 'object' ? row.busway : {}), R20: null, L: null }; // tipi eksik kanal eski kablo sayılmaz: empedansı bilinmiyor
   b.type = 'busway';
   b.busway = bw;
 }

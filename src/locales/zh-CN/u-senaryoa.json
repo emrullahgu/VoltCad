@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "最重负荷相 {faz}：配电箱进线 {giris} + 回路 {devre}；平衡负荷下 Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "无法校核从电源起算的 Σ%e：供电母线槽型号数据不完整（In、R′20）",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": "（未输入供电母线槽的 X′ 值：Ik3 为上限值）",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "供电母线槽 {ad}：总开关 {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "供电母线槽 {ad}：Iz 输入缺失或无效（{list}），无法校核载流量",
+  "bara kanalı In, R′20": "母线槽 In、R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "在 BARAKANALI 窗口中输入环境温度 (Ta)、kH 和 kM，以及该型号的 In 和 kT 数据"
+}

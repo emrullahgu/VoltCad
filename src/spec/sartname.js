@@ -160,10 +160,11 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
   const add = (key, id) => { if (!id || typeof id !== 'string') return; const a = out.get(key) || []; if (!a.includes(id)) a.push(id); out.set(key, a); };
   let res = new Map();
   if (list.length) { try { res = computeProject(list, src); } catch { res = new Map(); } }
+  const lineId = (c) => { if (!c?.busway) return c?.cableCatalogId; try { return lookup?.(c.busway.type) ? c.busway.type : null; } catch { return null; } }; // bara kanalında eski kablonun kaydı değil
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const [ci, c] of (pn.circuits || []).entries()) {
-      if (c.cableCatalogId) add(`Kablolar|${normCable(lineName(c))}`, c.cableCatalogId);
+      if (lineId(c)) add(`Kablolar|${normCable(lineName(c))}`, lineId(c));
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -179,7 +180,7 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       }
       if (k && rid) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, rid);
     }
-    if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(lineName(pn.feeder))}`, pn.feeder.cableCatalogId);
+    if (lineName(pn.feeder) && lineId(pn.feeder)) add(`Kablolar|${normCable(lineName(pn.feeder))}`, lineId(pn.feeder));
     if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId);
     if (pn.enclosureCatalogId) add('Pano|Dağıtım panosu', pn.enclosureCatalogId);
   }

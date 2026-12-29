@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
 import { collectInstances, blockLabel, blockKey } from './count.js';
-import { countedPanels, normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
+import { countedPanels, normCable, cableTitle, lineLen, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -128,7 +128,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const [ci, c] of (pn.circuits || []).entries()) {
-      add('Kablolar', cableTitle(lineName(c)), 'm', (+c.L || 0) * parallelCount(c), pn.name, undefined, normCable(lineName(c)));
+      add('Kablolar', cableTitle(lineName(c)), 'm', lineLen(c), pn.name, undefined, normCable(lineName(c)));
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -137,7 +137,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
       if (k && !rcbo) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
     for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(v.curve || 'C', v.InUsed, true, v), 'adet', 1, pn.name);
-    if (hasLine(pn.feeder)) add('Kablolar', cableTitle(lineName(pn.feeder)), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'), normCable(lineName(pn.feeder)));
+    if (hasLine(pn.feeder)) add('Kablolar', cableTitle(lineName(pn.feeder)), 'm', lineLen(pn.feeder), pn.name, t('pano besleme hatları dahil'), normCable(lineName(pn.feeder)));
     if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     if (spdOf(pn)) add('Şalt', `Aşırı gerilim koruma cihazı (SPD) Tip ${spdOf(pn).type}`, 'adet', 1, pn.name);

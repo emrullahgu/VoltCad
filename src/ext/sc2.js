@@ -12,6 +12,7 @@ import { scAnalyze, scCsv, thetaText, normalizeSc, serializeSc, SC_DEFAULTS, TMI
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
 import { t, tn, tOut, numLocale, localeNum, getOutLang, tc } from '../i18n.js';
+import { lineLabel } from '../cabletext.js';
 import { toOut } from '../i18nout.js';
 
 const KEY = 'sc2';
@@ -195,7 +196,7 @@ export async function scDialog(view = 'buses') {
 
     function circuitsView(R, mn) {
       const busOf = new Map(R.buses.map((b) => [b.id, b]));
-      const rows = R.circuits.map((c) => h('tr', {}, td(c.name), td(c.desc || ''), td(c.phases === 3 ? '3F' : '1F'), td(c.cable?.cable || ''), tdr(nf(c.cable?.L, 1)), tdr(nf(c.cable?.S, 1)),
+      const rows = R.circuits.map((c) => h('tr', {}, td(c.name), td(c.desc || ''), td(c.phases === 3 ? '3F' : '1F'), td(lineLabel(c.cable)), tdr(nf(c.cable?.L, 1)), tdr(c.cable?.busway ? '' : nf(c.cable?.S, 1)),
         h('td', { style: 'text-align:right' }, lim(busOf.get(c.bus), noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max)), limNote(h, busOf.get(c.bus))), tdr(lim(busOf.get(c.bus), kA(c.atBreaker?.ipmax))), tdr(lim(busOf.get(c.bus), kA(c.atBreaker?.Ik1max))),
         tdr(lim(busOf.get(c.bus), kA(c.Ik3min, 3))), tdr(lim(busOf.get(c.bus), kA(c.Ik2min, 3))), tdr(lim(busOf.get(c.bus), kA(c.Ik1min, 3)), c.Ik1min == null ? c.atMin?.ik1Reason || '' : mn(c.Ik1minMode)),
         tdr(c.atMin?.Zloop == null ? '—' : nf(c.atMin.Zloop * 1000, 1))));

@@ -112,7 +112,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
   bölümden geçen akım ile bölüm bölüm toplanır. Varsayılan iletken sıcaklığı 20 °C (kabloyla aynı kabul); BARAKANALI ayarından değiştirilebilir.
   Başvuru: IEC 60364-5-52 md. 525 / Ek G.
 - Sıfır bileşen: R0 = R1 + 3·Rpe, X0 = X0′·L (verilmezse 4·X1 — kabloyla aynı kabul; Rpe verilmezse faz direnci).
-- Anma: Ib ≤ Iz = In·kT·kH·kM (kT tip tablosundan doğrusal ara değer; yoksa 1 ve uyarı). IEC 60364-4-43 md. 433, IEC 61439-6.
+- Anma: Ib ≤ In (Ir) ≤ Iz = In·kT·kH·kM; korumanın anma ya da ayar akımı da düzeltilmiş Iz'yi aşamaz. PANO, BOYUTLANDIR, MESAJLAR ve rapor aynı Iz'yi kullanır. Boyu, R′20 / In ya da X′ değeri eksik kanalda sonuç "uygun" olmaz, "kontrol edilemedi" yazılır. Metrajda kanalın boyu, atamadan önceki kablonun paralel sayısıyla çarpılmaz. (kT tip tablosundan doğrusal ara değer; yoksa 1 ve uyarı). IEC 60364-4-43 md. 433, IEC 61439-6.
 - Kısa devre: kanal başındaki kaynak empedansı proje zincirinden (kök panoda trafo çıkışı, tali panoda üst pano barası;
   en büyük akım, c = 1,1). Isıl: Ik²·tk ≤ Icw²·tcw (IEC 61439-1 md. 5.3.4; tcw boşsa 1 s, yazılmış ama geçersizse kontrol edilemedi); dinamik: ip ≤ Ipk (md. 5.3.3). Ipk yoksa IEC 60364-4-43
   md. 434'e göre koruma cihazının akım sınırlamasıyla değerlendirilmesi için uyarı verilir.
@@ -146,7 +146,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 | `BARA.MESNET` | hata | Fd > girilen mesnet dayanımı |
 | `BARA.ISIL` | hata | Sth > Sthr·√(1/Tk) |
 | `BARA.VERI` | kontrol edilemedi | Hesap için girdi eksik |
-| `BARA.KANAL.AKIM` | hata | Ib > In·kT·kH·kM |
+| `BARA.KANAL.AKIM` | hata | Ib ya da korumanın In (Ir) değeri > In·kT·kH·kM |
 | `BARA.KANAL.ICW` | hata | Ik²·tk > Icw²·tcw |
 | `BARA.KANAL.IPK` | hata | ip > Ipk |
 | `BARA.KANAL.DU` | uyarı | ΔU > ayarlanan sınır |

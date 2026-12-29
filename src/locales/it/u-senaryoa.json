@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "fase più carica {faz}: ingresso quadro {giris} + circuito {devre}; con carico equilibrato Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "Impossibile verificare Σ%e dalla sorgente: tipo del condotto sbarre di alimentazione incompleto (In, R′20)",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": " (X′ del condotto sbarre di alimentazione non immessa: Ik3 è un limite superiore)",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "Condotto sbarre di alimentazione {ad}: interruttore generale {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "Condotto sbarre di alimentazione {ad}: dati per Iz mancanti o non validi ({list}), portata non verificabile",
+  "bara kanalı In, R′20": "condotto sbarre In, R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "Nella finestra BARAKANALI inserire la temperatura ambiente (Ta), kH e kM e i dati In e kT del tipo"
+}
