@@ -18,6 +18,7 @@ import { calcInputChanged } from './findings.js';
 import { uncheckedText } from '../verdict.js';
 import { geriAl } from '../karar.js';
 import { t, tOut, getOutLang, numLocale } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import { toOut } from '../i18nout.js';
 import { reportFinding, reportUnchecked, sectionFailed } from '../rules/calcfind.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
@@ -228,7 +229,7 @@ registerMenuItem({ label: t('Bara kanalı (tip, atama, ΔU, Icw/Ipk)…'), kbd: 
 /** Pano beslemesine (circuit = null) ya da devre satırına tip atar / kaldırır (type = null). Proje verisidir. */
 export function assignBusway(pn, circuitNo, type, extra = {}) {
   if (!pn) return false;
-  const target = circuitNo == null ? (pn.feeder ||= {}) : (pn.circuits || []).find((c) => String(c.no) === String(circuitNo));
+  const target = circuitNo == null ? (pn.feeder ||= {}) : (pn.circuits || []).find((c, i) => rowKey(c, i) === String(circuitNo));
   if (!target) return false;
   if (!type) { delete target.busway; return true; }
   const prev = target.busway && typeof target.busway === 'object' ? target.busway : {};
@@ -256,7 +257,7 @@ async function buswayDialog() {
       const list = panelList();
       const pSel = h('select', { 'data-bw': 'panel' }, ...list.map((p) => h('option', { value: p.name }, p.name)));
       const cSel = h('select', { 'data-bw': 'target' });
-      const fillC = () => { const pn = list.find((p) => p.name === pSel.value); cSel.replaceChildren(h('option', { value: '' }, t('Pano beslemesi')), ...(pn?.circuits || []).map((c) => h('option', { value: String(c.no) }, t('Devre {no} {desc}', { no: c.no, desc: c.desc || '' })))); };
+      const fillC = () => { const pn = list.find((p) => p.name === pSel.value); cSel.replaceChildren(h('option', { value: '' }, t('Pano beslemesi')), ...(pn?.circuits || []).map((c, i) => h('option', { value: rowKey(c, i) }, t('Devre {no} {desc}', { no: rowKey(c, i), desc: c.desc || '' })))); };
       pSel.onchange = fillC; fillC();
       const tSel = h('select', { 'data-bw': 'type' }, h('option', { value: '' }, t('— kaldır (kablo) —')), ...types.map((tv) => h('option', { value: tv.id }, `${tv.name} · ${fmt(tv.In, 0)} A · ${tv.origin}`)));
       const dSel = h('select', { 'data-bw': 'dist' }, h('option', { value: 'end' }, t('Yük uçta (k = 1)')), h('option', { value: 'uniform' }, t('Eşit dağılmış (k = 0,5)')));

@@ -4,7 +4,7 @@ import { boxMax } from '../ui/numinput.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerHarmonicSource, extData, getHost } from '../ext-api.js';
 import {
   analyze, normalizeState, DEFAULTS, SPECTRUM_KINDS, H_MAX, idealSpectrum, parseSpectrumCsv, resultsCsv, spectrumSvg, impedanceSvg,
-  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtUI, voltLabel, projectHarmonicProfiles,
+  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtUI, voltLabel, projectHarmonicProfiles, ieeeMissing,
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
@@ -161,7 +161,7 @@ function formView(st, { onChange, labelW = '45%' }) {
 // ---------------- Sonuçlar ----------------
 /** Penceredeki grafikler: arayüz dilinde (dosyaya kaydedilen SVG belge dilinde kalır) */
 const chartNodes = (r, size = {}) => withOutLang(getLang(), () => [spectrumSvg, impedanceSvg].map((f) => svgNode(f(r, { theme: chartTheme(), ...size }))));
-const okSpan = (h, ok, yes = t('UYGUN'), no = t('UYGUN DEĞİL')) => h('span', { class: ok ? 'ok' : 'bad' }, ok ? yes : no);
+const okSpan = (h, ok, yes = t('UYGUN'), no = t('UYGUN DEĞİL')) => ok == null ? h('span', { style: WARN }, t('KONTROL EDİLEMEDİ')) : h('span', { class: ok ? 'ok' : 'bad' }, ok ? yes : no);
 export function resultNodes(r) {
   const { h } = getHost();
   const f = fmtUI;
@@ -172,13 +172,14 @@ export function resultNodes(r) {
   out.push(h('div', {}, `I1 = ${f(r.I1, 1)} A   IL = ${f(r.IL, 1)} A${r.ILassumed ? t(' (kabul)') : ''}   Irms = ${f(r.Irms, 1)} A`));
   out.push(h('div', {}, 'THDi = ', h('b', {}, pctUi(f(r.THDi, 2)))));
   if (ie.cls) {
-    out.push(h('div', {}, `TDD = ${pctUi(f(r.TDD, 2))} ${ie.tddOk ? '≤' : '>'} ${pctUi(f(ie.cls.tdd, 1))} (Isc/IL = ${f(ie.ratio, 1)} → ${ie.cls.label})  `, okSpan(h, ie.tddOk)));
-    out.push(h('div', {}, t('Bireysel akım: '), ie.indIok ? okSpan(h, true) : h('span', { class: 'bad' }, t('{v}. harmonik sınırı aşıyor', { v: ie.badI.join(', ') }))));
+    out.push(h('div', {}, `TDD = ${pctUi(f(r.TDD, 2))} ${r.TDD <= ie.cls.tdd + 1e-9 ? '≤' : '>'} ${pctUi(f(ie.cls.tdd, 1))} (Isc/IL = ${f(ie.ratio, 1)} → ${ie.cls.label})  `, okSpan(h, ie.tddOk)));
+    out.push(h('div', {}, t('Bireysel akım: '), ie.indIok !== false ? okSpan(h, ie.indIok) : h('span', { class: 'bad' }, t('{v}. harmonik sınırı aşıyor', { v: ie.badI.join(', ') }))));
   }
   if (ie.vlim) {
-    out.push(h('div', {}, `THDv = ${pctUi(f(r.THDv, 2))} ${ie.thdvOk ? '≤' : '>'} ${pctUi(f(ie.vlim.thd, 1))} (${voltLabel(ie.vlim)})  `, Number.isFinite(r.THDv) ? okSpan(h, ie.thdvOk) : h('span', { class: 'bad' }, t('TAM REZONANS'))));
-    out.push(h('div', {}, t('Bireysel gerilim (≤ %{ind}): ', { ind: f(ie.vlim.ind, 1) }), ie.indVok ? okSpan(h, true) : h('span', { class: 'bad' }, t('{v}. harmonik sınırı aşıyor', { v: ie.badV.join(', ') }))));
+    out.push(h('div', {}, `THDv = ${pctUi(f(r.THDv, 2))} ${r.THDv <= ie.vlim.thd + 1e-9 ? '≤' : '>'} ${pctUi(f(ie.vlim.thd, 1))} (${voltLabel(ie.vlim)})  `, Number.isFinite(r.THDv) ? okSpan(h, ie.thdvOk) : h('span', { class: 'bad' }, t('TAM REZONANS'))));
+    out.push(h('div', {}, t('Bireysel gerilim (≤ %{ind}): ', { ind: f(ie.vlim.ind, 1) }), ie.indVok !== false ? okSpan(h, ie.indVok) : h('span', { class: 'bad' }, t('{v}. harmonik sınırı aşıyor', { v: ie.badV.join(', ') }))));
   }
+  if (ie.missing.length && (ie.cls || ie.vlim)) out.push(h('div', { style: WARN }, `${t('IEEE 519 yargısı için eksik girdi')}: ${ieeeMissing(ie)}`));
   if (r.res) out.push(h('div', {}, t('Paralel rezonans h_r = {hr} (fr = {fr} Hz){v}  ', { hr: f(r.res.hr, 2), fr: f(r.res.fr, 0), v: r.res.hs ? t(', filtre h_s = {hs}', { hs: f(r.res.hs, 2) }) : '' }),
     r.res.near.length ? h('span', { class: 'bad' }, t('{v}. harmoniğe yakın', { v: r.res.near.join(', ') })) : h('span', { class: 'ok' }, t('akım bulunan harmoniklerden uzak'))));
   const tl = r.tr;
@@ -204,7 +205,7 @@ function harmonicTable(r, all = false) {
   const body = h('tbody');
   for (const x of rows) {
     body.append(h('tr', {}, h('td', { class: 'n' }, String(x.h)), h('td', { class: 'n' }, f(x.h * r.f, 0)), h('td', { class: 'n' }, f(x.I, 2)), h('td', { class: 'n' }, f(x.pctI1, 2)),
-      h('td', { class: 'n', style: x.okI ? '' : 'color:var(--danger);font-weight:700' }, f(x.pctIL, 2)), h('td', { class: 'n' }, x.lim != null ? f(x.lim, 2) : '—'),
+      h('td', { class: 'n', style: x.okI !== false ? '' : 'color:var(--danger);font-weight:700' }, f(x.pctIL, 2)), h('td', { class: 'n' }, x.lim != null ? f(x.lim, 2) : '—'),
       h('td', { class: 'n' }, f(x.Z * 1000, 3)), h('td', { class: 'n' }, f(x.amp, 2)),
       h('td', { class: 'n', style: x.okV ? '' : 'color:var(--danger);font-weight:700' }, f(x.pctV, 2)), h('td', { class: 'n' }, x.vlim != null ? f(x.vlim, 1) : '—')));
   }

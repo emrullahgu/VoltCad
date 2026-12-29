@@ -23,6 +23,7 @@ import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
 import { reportUnchecked } from '../rules/calcfind.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang, numLocale } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import { alanDenetimi, geriAl, sayi } from '../karar.js';
 import { recordText } from '../catalog.js';
 import { tData } from '../i18n-data.js';
@@ -263,8 +264,8 @@ function panelDevice(ref, list, map) {
     const pn = list.find((p) => p.name === key), res = pn && map.get(key);
     return res?.main ? { dev: tccFromLegacy(mainSelDevice(pn, res.main)), name: tOut('{name} ana şalter', { name: key }) } : null;
   }
-  const c = splitCircuitKey(key, new Set(list.map((p) => p.name))), r = c && map.get(c.pano)?.rows?.find((x) => !x.virtual && x.InUsed && String(x.no) === c.devre);
-  return r ? { dev: tccFromLegacy(rowSelDevice(r)), name: `${c.pano} / ${r.no} ${rowDeviceText(r)}` } : null;
+  const c = splitCircuitKey(key, new Set(list.map((p) => p.name))), r = c && map.get(c.pano)?.rows?.find((x) => !x.virtual && x.InUsed && rowKey(x) === c.devre);
+  return r ? { dev: tccFromLegacy(rowSelDevice(r)), name: `${c.pano} / ${rowKey(r)} ${rowDeviceText(r)}` } : null;
 }
 const tripKey = (d) => JSON.stringify([d.parametric, d.device.In, d.parametric.model === 'MCB-60898' ? d.device.curve : '', d.parametric.model === 'FUSE' ? d.device.fuseClass : '', d.device.settings, d.curves, d.device.fuseSys || '', +d.device.icn3 || 0, d.letThrough]);
 /**
@@ -302,7 +303,7 @@ function panelPicker(st, onChange) {
   const pSel = h('select', { style: 'flex:1' }, ...list.map((p) => h('option', { value: p.name, selected: p.name === st.Ik.panel }, p.name)));
   const rSel = h('select', { style: 'flex:1' });
   let res = null;
-  const calc = () => { try { res = computeProject(list, P.source).get(pSel.value) || null; } catch { res = null; } rSel.replaceChildren(...(res?.rows || []).filter((r) => r.InUsed && !r.virtual).map((r, i) => h('option', { value: String(i) }, `${r.no} ${rowDeviceText(r)} ${r.desc || ''}`))); };
+  const calc = () => { try { res = computeProject(list, P.source).get(pSel.value) || null; } catch { res = null; } rSel.replaceChildren(...(res?.rows || []).filter((r) => r.InUsed && !r.virtual).map((r, i) => h('option', { value: String(i) }, `${rowKey(r)} ${rowDeviceText(r)} ${r.desc || ''}`))); };
   pSel.onchange = calc; calc();
   const takeIk = () => {
     const ik = ikFromPanelResult(res);
@@ -324,8 +325,8 @@ function panelPicker(st, onChange) {
     if (!r) return;
     const d = tccFromLegacy(rowSelDevice(r));
     d.id = newId(); // satırın kendi TCC kaydı iki kez eklenebilir
-    d.name = `${pSel.value} / ${r.no} ${rowDeviceText(r)}`;
-    d.panelRef = `C:${pSel.value}/${r.no}`;
+    d.name = `${pSel.value} / ${rowKey(r)} ${rowDeviceText(r)}`;
+    d.panelRef = `C:${pSel.value}/${rowKey(r)}`;
     addDevices(st, [d]); onChange(true);
   };
   return h('div', { style: 'margin-top:4px' },

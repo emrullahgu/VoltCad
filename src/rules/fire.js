@@ -20,7 +20,7 @@ import { voltageDrop, K } from '../calc.js';
 import { ALPHA20 } from '../losses.js';
 import { dropSegment } from '../net/busway.js';
 import { classify } from '../demand.js';
-import { foldDesc } from '../loadwords.js';
+import { rowKey, foldDesc } from '../loadwords.js';
 import { t, numLocale, localeNum } from '../i18n.js';
 
 export const FIRE_KEY = 'fire';
@@ -282,8 +282,8 @@ export function panelFindings(pn, res, rule, list = []) {
 /** Devre satırının denetimi */
 export function circuitFindings(pn, row, rule) {
   const three = row.phase === '3F';
-  return checkRow(row, rule, { label: `${pn.name}/${row.no}${row.desc ? ' ' + row.desc : ''}`, I: row.I, U: three ? pn.U : pn.U1, cos: row.cos, phase: three ? 3 : 1, x: pn.x, key: `C:${pn.name}/${row.no}` })
-    .map((x) => ({ ...x, refs: { uids: [], panel: pn.name, circuit: String(row.no ?? ''), ents: [] } }));
+  return checkRow(row, rule, { label: `${pn.name}/${rowKey(row)}${row.desc ? ' ' + row.desc : ''}`, I: row.I, U: three ? pn.U : pn.U1, cos: row.cos, phase: three ? 3 : 1, x: pn.x, key: `C:${pn.name}/${rowKey(row)}` })
+    .map((x) => ({ ...x, refs: { uids: [], panel: pn.name, circuit: rowKey(row), ents: [] } }));
 }
 
 const withClause = (x) => ({ ...x, clause: FIRE_CODES[x.code]?.clause || '' });

@@ -138,7 +138,7 @@ test('PANO penceresi: pano işlemi tek geri alma adımı; I²t birimsiz ve oto I
   initPanelUI({ get project() { return P; }, get current() { return cur; }, set current(p) { cur = p; }, save, projectResult: (p) => computeProject(P.list, null).get(p.name), descendants: (n) => new Set([n]), confirm: async () => true });
   H.toast = (m) => ileti.push(m); settleSide(doc); panelDialog(); await bekle();
   const k = (key) => (key === 'i2t' ? H.form.querySelector('tbody') : H.form).querySelectorAll(`[data-k="${key}"]`), ver = async (el, v) => { el.value = v; el.fire('change'); H.form.fire('change'); await bekle(); };
-  const n = doc.undoStack.length; await ver(k('boardEcl')[0], '3');
+  const n = doc.undoStack.length; await ver(k('boardEcl')[0], '1'); assert.equal(doc.undoStack.length, n, 'ok tuşuyla gezilen seçim yazmaz'); await ver(k('boardEcl')[0], '3'); H.form.querySelector('[data-act="boardEcl"]').fire('click'); await new Promise((r) => setTimeout(r, 30));
   assert.equal(doc.undoStack.length, n + 1); assert.deepEqual([P.list[0].circuits[0].ecl, P.list[1].feeder.ecl, P.list[0].mainEcl], [3, 3, 3]);
   doc.undo(); assert.deepEqual([P.list[0].circuits[0].ecl, P.list[1].feeder.ecl, P.list[0].mainEcl], [undefined, undefined, undefined]);
   const c = P.list[0].circuits[0]; await ver(k('i2t')[0], '35'); assert.equal(c.i2t, undefined);

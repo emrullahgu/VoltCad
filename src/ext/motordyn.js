@@ -46,7 +46,7 @@ export function flkRead() {
 const stateOf = (key, norm, fb) => {
   const P = getHost()?.project?.();
   if (!P) return fb();
-  const raw = extData(key, {});
+  const raw = extData(key, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = norm(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);

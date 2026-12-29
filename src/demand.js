@@ -8,7 +8,7 @@
 //   - Pano talebi = Σ sınıf talepleri (isteğe bağlı olarak × ks). Profil seçilmemişse panel.js eski yolu (Pt = Pk · ks) kullanır.
 // Katsayılar mühendislik varsayımıdır: yönetmelik/standart değerleri kullanıcı tarafından yürürlükteki metinden doğrulanmalıdır.
 import { kindOf, noPower } from './panel.js';
-import { foldDesc, demandClassFromText, isSpareText } from './loadwords.js';
+import { rowKey, foldDesc, demandClassFromText, isSpareText } from './loadwords.js';
 import { selectTransformer } from './net/sources.js';
 import TR_PROFILE from '../data/demand/tr-ic-tesisler.json' with { type: 'json' };
 import GENERIC_PROFILE from '../data/demand/genel-sabit.json' with { type: 'json' };
@@ -375,7 +375,7 @@ export function loadSummary(list, resMap, opts = {}) {
     subMemo.set(p.name, v);
     return v;
   };
-  const own = new Map(L.map((p) => [p.name, noPower(p).map((c) => `${p.name}/${c.no}`)]));
+  const own = new Map(L.map((p) => [p.name, noPower(p).map((c) => `${p.name}/${rowKey(c, p.circuits.indexOf(c))}`)]));
   const low = (p, depth = 0) => own.get(p.name).length > 0 || (depth < 50 && kids(p).some((c) => low(c, depth + 1)));
   const roots = L.filter((p) => !p.parent || !byName.has(p.parent));
   const depthOf = (p) => { let d = 0, q = p; while (q?.parent && byName.has(q.parent) && d < 50) { q = byName.get(q.parent); d++; } return d; };

@@ -133,7 +133,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'radiosity.js': ['nativeHooks'],
   'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)
   'renderscene.js': ['nativeHooks'],
-  'rules.js': ['xdataFields', 'nativeHooks', 'rulesProject', 'rulesSchedule'], // yok sayma listesi ve yeniden denetim (çizimde görünmez)
+  'rules.js': ['xdataFields', 'nativeHooks', 'rulesProject', 'rulesSchedule', 'openErrors'], // yok sayma listesi ve yeniden denetim (çizimde görünmez)
   'sc2.js': ['nativeHooks'],
   'scenes.js': ['xdataFields', 'nativeHooks'],
   'schemgen.js': ['loadHooks', 'xdataFields', 'nativeHooks'],

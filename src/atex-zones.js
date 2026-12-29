@@ -362,11 +362,11 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
       sources: [...new Set(zs.map((z) => z.sid).filter(Boolean))],
       req: requirementText(req), marking: x.ex?.marking || exSummary(x.ex) || '', cert: x.ex?.cert || '',
       source: x.from ? `${x.from}${x.from === 'katalog' && e.catalogId ? ` (${e.catalogId})` : ''}` : '—',
-      result: !x.ex ? tOut('Ex verisi yok') : hasErr ? tOut('UYGUN DEĞİL') : res.issues.some((q) => q.code === 'EX.MADDE') ? tOut('Kontrol edilemedi: madde verisi eksik') : res.issues.some((q) => q.key === 'celiski') ? tOut('Kontrol edilemedi: Ex işareti çelişkili') : res.issues.some((q) => q.key === 'thick') ? tOut('Kontrol edilemedi: toz tabakası 5 mm üstünde') : res.issues.length ? tOut('Uygun (uyarılı)') : tOut('Uygun'),
+      result: !x.ex ? tOut('Ex verisi yok') : hasErr ? tOut('UYGUN DEĞİL') : res.issues.some((q) => q.code === 'EX.MADDE') ? tOut('Kontrol edilemedi: madde verisi eksik') : res.issues.some((q) => q.key === 'celiski') ? tOut('Kontrol edilemedi: Ex işareti çelişkili') : res.issues.some((q) => q.key === 'thick') ? tOut('Kontrol edilemedi: toz tabakası 5 mm üstünde') : res.issues.some((q) => q.key === 'ta') ? tOut('Kontrol edilemedi: proje ortam sıcaklığı girilmedi') : res.issues.length ? tOut('Uygun (uyarılı)') : res.taAssumed ? tOut('Uygun (girilmeyen ortam sıcaklığı için −20 … +40 °C kabulüyle)') : tOut('Uygun'),
       // status: 'ok' tam denetlendi ve uygun; 'partial' bir koşul denetlenemedi (madde verisi eksik, kalın toz tabakası, çelişkili işaret);
       // 'fail' uygun değil ya da Ex verisi yok. Liste toplamı "uygun değil / denetlenemedi" ok dışındakileri sayar.
       status: !res.ok ? 'fail' : res.issues.some((q) => q.severity === 'unchecked') ? 'partial' : 'ok',
-      ok: res.ok, codes: codes.join(' '), issues: res.issues, checks: res.checks, reqObj: req, ex: x.ex,
+      ok: res.ok, taAssumed: !!res.taAssumed, codes: codes.join(' '), issues: res.issues, checks: res.checks, reqObj: req, ex: x.ex,
       gasText: partText(x.ex?.gas), dustText: partText(x.ex?.dust, true),
       ref: { sheet, id: it.id ?? null, uid: e.uid ?? null },
     });

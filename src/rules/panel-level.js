@@ -9,6 +9,7 @@ import { izMissText } from '../ampacity.js';
 import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord, selDeviceText } from '../selectivity.js';
 import { iiLowX, assumedIi } from '../tcc/devices.js';
 import { tOut, fmtNum, fmtNumOut, N_ } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import { toOut } from '../i18nout.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
@@ -96,8 +97,12 @@ export function icnStatus(pn, res) {
 }
 /** Karşılaştırılan Icn pano alanından değil bir cihazın kaydından geliyorsa " (katalog kaydı: devre 3)"; yoksa '' */
 export function icnDevText(pn, res, t) {
-  const d = res?.icnDev;
-  return d && d.icn < +pn?.Icn ? t(d.typed ? N_(' (girilen Icn: {dev})') : N_(' (katalog kaydı: {dev})'), { dev: d.no == null ? t('Ana şalter') : t('devre {no}', { no: d.no }) }) : '';
+  const d = res?.icnDev, F = +pn?.Icn, ik = Math.max(+res?.Ik3 || 0, res?.IkLow / 1000 || 0) - 1e-9;
+  if (!(d?.icn < F)) return '';
+  // yetersiz bütün cihazlar (ve yetersizse pano alanı) Icn değeriyle yazılır: biri düzeltilince öbürü yeni hata gibi çıkmasın
+  const bad = [...(res.icnDevs || []), { icn: F, typed: true, pano: pn.name }].filter((x) => x.icn <= F && x.icn < ik && (x.pano || x.icn < F)), many = bad.length > 1;
+  return [N_(' (girilen Icn: {dev})'), N_(' (katalog kaydı: {dev})')].map((m, i) => [m, (many ? bad : [d]).filter((x) => !x.typed === !!i)]).filter((x) => x[1].length)
+    .map(([m, l]) => t(m, { dev: l.map((x) => (x.pano ?? (x.no == null ? t('Ana şalter') : t('devre {no}', { no: x.no }))) + (many ? `: ${(t === tOut ? fmtNumOut : fmtNum)(x.icn, 2)} kA` : '')).join(', ') })).join('');
 }
 /** Kesme kapasitesi uygunsuzluğunun metni (t: arayüz ya da rapor çevirmeni) */
 export function icnBadText(pn, res, nf, t, src = '') {
@@ -199,7 +204,7 @@ export function zeMismatchText(pn, res, nf, t) {
 }
 /** Otomatik kesmesi cetvel alanlarıyla değil kendi kaydıyla (katalog / TCC) denetlenen cihazlar ve kullanılan Ia; yoksa '' */
 export function ownDevText(res, nf, t) {
-  const L = (res?.rows || []).filter((r) => r.ownDev && r.loop?.Ia > 0).map((r) => `${r.no} ${selDeviceText(r.ownDev, t === tOut)} (Ia = ${isFinite(r.loop.Ia) ? nf(r.loop.Ia, 0) : '∞'} A)`);
+  const L = (res?.rows || []).filter((r) => r.ownDev && r.loop?.Ia > 0).map((r) => `${rowKey(r)} ${selDeviceText(r.ownDev, t === tOut)} (Ia = ${isFinite(r.loop.Ia) ? nf(r.loop.Ia, 0) : '∞'} A)`);
   return L.length ? t('Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}', { list: L.join('; ') }) : '';
 }
 /** Kendi kaydı olan satırın döngü sonucu (pano penceresi ipucu ve rapor) */
@@ -218,12 +223,12 @@ export const misfitText = (list, unk, nf, t) => (list || []).filter((q) => q.k.s
 }[k]())).join('; ');
 /** Panodaki kullanılmayan kayıtlar (devre, tali pano çıkışı, ana şalter), her cihaz bir kez; yoksa ''. Anma akımı kayıtta olmayan cihaz kendi kuralındadır */
 export function recordNote(res, t) {
-  const all = [...(res?.rows || []).filter((r) => r.recIssue).map((r) => [String(r.no), r.recIssue]), ...(res?.mainRecIssue ? [[t('Ana şalter'), res.mainRecIssue]] : [])];
+  const all = [...(res?.rows || []).filter((r) => r.recIssue).map((r) => [rowKey(r), r.recIssue]), ...(res?.mainRecIssue ? [[t('Ana şalter'), res.mainRecIssue]] : [])];
   return ['missing', 'changed'].map((s) => [s, all.filter((x) => x[1].state === s).map(([n, q]) => `${n} (${q.id})`)]).filter((x) => x[1].length).map(([s, L]) => recordIssueText(s, L.join(', '), t)).join('. ');
 }
 /** Ii girilmemiş kompakt şalterler (devre, tali pano çıkışı, ana şalter): hesap 10·In kabul eder; yoksa '' */
 export function iiAssumedText(pn, res, nf, t) {
-  const L = (res?.rows || []).filter((r) => (r.mccb || r.ownDev) && r.IiAssumed && r.IiUsed > 0).map((r) => `${r.no} (Ii = ${nf(r.IiUsed, 0)} A)`);
+  const L = (res?.rows || []).filter((r) => (r.mccb || r.ownDev) && r.IiAssumed && r.IiUsed > 0).map((r) => `${rowKey(r)} (Ii = ${nf(r.IiUsed, 0)} A)`);
   if (isMccbMain(pn, res?.main) && res?.main > 0 && mainIiOf(pn, res.main, catalogRecord(pn.mainCatalogId)) == null) {
     // kaydın cihazı (elektronik birim, ayar aralığı) 10·In kabulüne dayanmıyorsa kabul seçicilik metninde yazılır
     const own = mainOwnDevice(pn, res.main), a = own ? assumedIi(own) : [iiLowX(pn.mainCurve || 'C'), 10];
@@ -243,7 +248,7 @@ export const wstWhyText = (k, t) => WST_WHY[k](t);
 /** Kablonun kısa devre dayanımı kanıtlanamayan devreler (row.wst), pano başına tek metin; yoksa ''. PANO satırının "uygun"u bu denetimi kapsamaz */
 export function withstandNote(res, t) {
   const rows = (res?.rows || []).filter((r) => r.wst), un = rows.filter((r) => r.wst.status === 'unchecked'), by = new Map();
-  for (const r of un) by.set(r.wst.why, [...(by.get(r.wst.why) || []), String(r.no)]);
+  for (const r of un) by.set(r.wst.why, [...(by.get(r.wst.why) || []), rowKey(r)]);
   const nos = (L) => (L.length === rows.length ? t('bütün devreler') : L.join(', '));
   return un.length ? t('Kablonun kısa devre dayanımı (I²t ≤ k²S²) kontrol edilemedi, sonuca dahil değil: {list}', { list: [...by].map(([k, L]) => `${WST_WHY[k](t)} (${nos(L)})`).join('; ') }) : '';
 }
@@ -333,7 +338,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
       else if (res.netLoad.unk.some((u) => u.k === 'lock')) out.at(-1).lock = true;
     }
     const by = new Map();
-    for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
+    for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), rowKey(r)]);
     if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme kontrol edilemedi: {list}', { list: [...by].map(([k, nos]) => `${k === 'Ze' ? zeMissText(res, t) : loopMissText(k, t, res.altMiss)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
     // nedeni yalnız ek kaynak olan bulguda giderme yolu ağ penceresidir (rules/panel.js)
     const alt0 = by.size === 1 && by.has('SRC') ? res.altMiss?.find((x) => x.why)?.why.k : null;

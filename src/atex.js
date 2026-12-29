@@ -77,6 +77,7 @@ export const CLAUSES = {
   'EX.GRUP': t('IEC 60079-14:2013 Md. 5.5; IEC 60079-0 (grup alt bölümleri)'),
   'EX.TSINIF': t('IEC 60079-14:2013 Md. 5.6 (gaz: Tmax < tutuşma sıcaklığı, Tmax ≤ gaz T sınıfı sınırı; toz: Tmax ≤ ⅔·TCL, Tmax ≤ T5mm − 75 K)'),
   'EX.TA': t('IEC 60079-0 (Ta işaretsizse −20 °C … +40 °C)'),
+  'EX.TAVERI': t('IEC 60079-0 (Ta işaretsizse −20 °C … +40 °C)'),
   'EX.VERI': t('IEC 60079-14:2013 Md. 4 (belgeler) — ekipman Ex işareti / sertifikası'),
   'EX.MADDE': t('IEC 60079-10-1 / -10-2 (madde özellikleri: grup, tutuşma sıcaklığı) — proje girdisi'),
   'EX.TAHMIN': t('IEC 60079-10-1 (yayılım mesafesi proje girdisidir; VoltCAD tahmini doğrulanmalı)'),
@@ -487,7 +488,7 @@ export function dustGroupOk(equip, need) {
  * @param {object|null} ex normalizeEx sonucu (null: Ex verisi yok)
  * @param {{gas, dust}} req combineRequirement sonucu
  * @param {{ambient?: {min, max}}} [o]
- * @returns {{ok: boolean, issues: {code, severity, message, clause}[], checks: object}}
+ * @returns {{ok: boolean, issues: {code, severity, message, clause}[], checks: object, taAssumed?: boolean}} taAssumed: proje ortam sıcaklığı girilmedi, −20 … +40 °C kabul edildi
  */
 export function checkEquipment(ex, req, o = {}) {
   const issues = [];
@@ -558,16 +559,16 @@ export function checkEquipment(ex, req, o = {}) {
     if (r.missing?.length) push(issue('EX.MADDE', 'unchecked', t('{zone}: madde verisi eksik ({list}) — {what}uygunluğu kontrol edilemedi', { zone: zl, list: r.missing.map((m) => t(m)).join(', '), what: (r.missing.includes('grup') ? t('grup') + ' ' : '') + (r.missing.some((m) => /sıcaklı/.test(m)) ? t('sıcaklık') + ' ' : '') }), { key: `madde-${key}` }));
   }
   // ortam sıcaklığı
-  const amb = o.ambient;
-  if (amb && (num(amb.min) != null || num(amb.max) != null)) {
-    const ta = Array.isArray(ex.ta) ? ex.ta : DEFAULT_TA;
-    const lo = num(amb.min), hi = num(amb.max);
-    if ((lo != null && lo < ta[0]) || (hi != null && hi > ta[1])) {
-      issues.push(issue('EX.TA', 'error', t('Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C', { lo: fmt(lo, 0), hi: fmt(hi, 0), ta0: fmt(ta[0], 0), ta1: fmt(ta[1], 0) }) + (Array.isArray(ex.ta) ? '' : ' ' + t('(işaretsiz: varsayılan)'))));
-    }
-  }
+  const ta = Array.isArray(ex.ta) ? ex.ta : DEFAULT_TA, lo = num(o.ambient?.min), hi = num(o.ambient?.max);
+  let taAssumed = false;
+  if ((lo != null && lo < ta[0]) || (hi != null && hi > ta[1])) {
+    issues.push(issue('EX.TA', 'error', t('Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C', { lo: fmt(lo, 0), hi: fmt(hi, 0), ta0: fmt(ta[0], 0), ta1: fmt(ta[1], 0) }) + (Array.isArray(ex.ta) ? '' : ' ' + t('(işaretsiz: varsayılan)'))));
+  } else if ((lo == null && ta[0] > DEFAULT_TA[0]) || (hi == null && ta[1] < DEFAULT_TA[1])) {
+    // olağan ortamdan (−20 … +40 °C) dar aralık: girilmeyen sıcaklık uygun sayılmaz
+    issues.push(issue('EX.TAVERI', 'unchecked', t('Proje ortam sıcaklığı girilmedi; ekipmanın Ta aralığı ({ta0} … {ta1} °C) kontrol edilemedi', { ta0: fmt(ta[0], 0), ta1: fmt(ta[1], 0) }), { key: 'ta' }));
+  } else taAssumed = lo == null || hi == null; // aralık olağan ortamı kapsıyor: uygunluk −20 … +40 °C kabulüyle yazılır
   const ok = !issues.some((x) => x.severity === 'error' || x.code === 'EX.VERI');
-  return { ok, issues, checks };
+  return { ok, issues, checks, taAssumed };
 }
 
 // ---------------------------------------------------------------- basitleştirilmiş tahminler (doğrulanmalı)

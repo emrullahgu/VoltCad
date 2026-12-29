@@ -22,6 +22,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
 import { tOut, tnOut, N_, fmtNumOut, tcOut } from './i18n.js';
+import { rowKey } from './loadwords.js';
 import { nothingToCheck, emptyText } from './verdict.js';
 import { sheetOutput, hiddenItem, hiddenLayer, unseenItems } from './sheetvis.js';
 import { isVpFrozen } from './vplayers.js';
@@ -289,7 +290,7 @@ export const CHECKS = [
     run(ctx) {
       if (!ctx.panels.length) return null;
       const out = [];
-      for (const pn of ctx.list) for (const c of pn.circuits || []) if (!String(c.desc ?? '').trim()) out.push({ message: tOut('{panel}/{no}: devre açıklaması boş', { panel: pn.name, no: c.no ?? '?' }), refs: { panel: pn.name, circuit: c.no ?? '' } });
+      for (const pn of ctx.list) for (const [i, c] of (pn.circuits || []).entries()) if (!String(c.desc ?? '').trim()) out.push({ message: tOut('{panel}/{no}: devre açıklaması boş', { panel: pn.name, no: rowKey(c, i) }), refs: { panel: pn.name, circuit: rowKey(c, i) } });
       return out;
     },
   },
@@ -389,7 +390,7 @@ export const CHECKS = [
       const out = [];
       for (const pn of ctx.list) {
         if (pn.Ze !== '' && pn.Ze != null && +pn.Ze > 0) out.push({ severity: 'info', key: `ze|${pn.name}`, message: tOut('{panel}: Ze elle girilmiş ({v} Ω) — ölçüm / şebeke verisiyle doğrulayın', { panel: pn.name, v: fmtNumOut(+pn.Ze, 4) }), refs: { panel: pn.name } });
-        for (const c of pn.circuits || []) if (+c.Iz > 0) out.push({ severity: 'info', key: `iz|${pn.name}|${c.no}`, message: tOut('{panel}/{no}: Iz elle girilmiş ({v} A)', { panel: pn.name, no: c.no, v: c.Iz }), refs: { panel: pn.name, circuit: c.no } });
+        for (const [i, c] of (pn.circuits || []).entries()) if (+c.Iz > 0) out.push({ severity: 'info', key: `iz|${pn.name}|${rowKey(c, i)}`, message: tOut('{panel}/{no}: Iz elle girilmiş ({v} A)', { panel: pn.name, no: rowKey(c, i), v: c.Iz }), refs: { panel: pn.name, circuit: rowKey(c, i) } });
       }
       return orSkip(out, false); // elle girilmiş değer yok: doğrulanacak bir şey yok
     },

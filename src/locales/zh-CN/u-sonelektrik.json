@@ -1,0 +1,40 @@
+{
+  "Kontrol edilemedi: proje ortam sıcaklığı girilmedi": "无法校核：未输入项目环境温度",
+  "Uygun (girilmeyen ortam sıcaklığı için −20 … +40 °C kabulüyle)": "合格（未输入的环境温度按 −20 … +40 °C 假定）",
+  "Proje ortam sıcaklığı girilmedi; ekipmanın Ta aralığı ({ta0} … {ta1} °C) kontrol edilemedi": "未输入项目环境温度；无法校核设备的 Ta 范围（{ta0} … {ta1} °C）",
+  "PANOYERLESIM penceresinde iç ayırma biçimini (1…4b) seçin": "请在 PANOYERLESIM 窗口中选择内部隔离形式（1…4b）",
+  "PANOYERLESIM penceresinde IP kodunu girin ya da düzeltin (ör. IP54)": "请在 PANOYERLESIM 窗口中输入或修正 IP 代码（如 IP54）",
+  "PANOYERLESIM penceresinde IK darbe koruma kodunu girin (IK00…IK10)": "请在 PANOYERLESIM 窗口中输入 IK 防撞等级代码（IK00…IK10）",
+  "PANO penceresinde panonun Ik3 değerini ya da kaynak / trafo verilerini tamamlayın": "请在 PANEL 窗口中补全配电箱的 Ik3 值或电源/变压器数据",
+  "PANO penceresinde ana şalterin anma akımını seçin ya da PANOYERLESIM penceresinde InA değerini girin": "请在 PANEL 窗口中选择总开关额定电流，或在 PANOYERLESIM 窗口中输入 InA",
+  "PANOYERLESIM penceresinde montajın Icw (ya da Icc) değerini üretici belgesinden girin": "请在 PANOYERLESIM 窗口中按制造商文件输入成套设备的 Icw（或 Icc）值",
+  "MESAJLAR panelinde bu rapora dahil olmayan {n} açık hata var; sonuç bunları içermez. Teslimden önce MESAJLAR panelini inceleyin.": {
+    "one": "MESSAGES 面板中有 {n} 个未解决的错误不包含在本报告中，结论未计入这些错误。交付前请检查 MESSAGES 面板。",
+    "other": "MESSAGES 面板中有 {n} 个未解决的错误不包含在本报告中，结论未计入这些错误。交付前请检查 MESSAGES 面板。"
+  },
+  "Örnek değerlerle hesaplandı; bu projenin verisi girilmedi.": "按示例值计算；未输入本项目的数据。",
+  "Alanlardaki sayılar örnektir, projenizin verisi değildir. Kendi değerlerinizi girin; rapora eklemek için alttaki kutuyu işaretleyin.": "字段中的数字为示例，并非您项目的数据。请输入实际值；如需加入报告，请勾选下方复选框。",
+  "Akü boyutlandırma": "蓄电池选型",
+  "IEEE 519 yargısı için eksik girdi": "IEEE 519 判定缺少的输入",
+  "IL (en büyük talep akımı) girilmedi": "未输入 IL（最大需量电流）",
+  "şebeke kısa devre gücü S\"kQ girilmedi": "未输入电网短路容量 S\"kQ",
+  "Şebeke kısa devre gücü S\"kQ girilmedi: şebeke sonsuz güçlü alındı. Gerçek Isc/IL sınırı daha düşük, gerilim bozulması daha büyük olabilir": "未输入电网短路容量 S\"kQ：按无穷大电网计算。实际 Isc/IL 限值可能更低，电压畸变可能更大",
+  "Bireysel akım harmonikleri": "单次电流谐波",
+  "Bireysel gerilim harmonikleri": "单次电压谐波",
+  "Proje ortam sıcaklığı girilmedi": "未输入项目环境温度",
+  "EXBOLGE penceresinde proje ortam sıcaklığının en düşük ve en yüksek değerini girin": "请在 EXBOLGE 窗口中输入项目的最低和最高环境温度",
+  "Proje ortam sıcaklığı girilmedi ya da eksik: {n} ekipman −20 … +40 °C kabulüyle değerlendirildi": {
+    "one": "项目环境温度未输入或不完整：{n} 台设备按 −20 … +40 °C 假定评估",
+    "other": "项目环境温度未输入或不完整：{n} 台设备按 −20 … +40 °C 假定评估"
+  },
+  "Bara kanalının tipini BARAKANALI, uzunluğunu PANO penceresinde tamamlayın": "请在 BARAKANALI 窗口补全母线槽型号，在 PANEL 窗口补全其长度",
+  "BARAKANALI penceresindeki tip tablosuna üreticinin sıcaklık katsayılarını (kT) ekleyip tipi yeniden atayın": "请在 BARAKANALI 窗口的型号表中加入制造商的温度系数（kT），然后重新指定型号",
+  "BARAKANALI penceresindeki denetim ayarlarında {list} değerini girin ya da düzeltin": "请在 BARAKANALI 窗口的检查设置中输入或修正 {list}",
+  "BARAKANALI penceresindeki tip tablosuna {list} değerini ekleyip tipi yeniden atayın": "请在 BARAKANALI 窗口的型号表中加入 {list}，然后重新指定型号",
+  "PANO penceresinde beslenen yüklerin gücünü ve cos φ değerini tamamlayın": "请在 PANEL 窗口中补全所供负荷的功率和 cos φ",
+  "PANO penceresinde bara kanalını koruyan şalterin anma akımını seçin": "请在 PANEL 窗口中选择保护母线槽的断路器额定电流",
+  "bireysel akım": "单次电流",
+  "bireysel gerilim": "单次电压",
+  "Harmonik: IEEE 519 sınırları kontrol edilemedi ({list}) — {why}": "谐波：无法校核 IEEE 519 限值（{list}）— {why}",
+  "yalnız G kademesi seçici; üst cihazın faz açması {I} değerinden sonra bu arızada da çalışabilir": "仅 G 段具有选择性；超过 {I} 时，上级设备的相脱扣在此故障下也可能动作"
+}

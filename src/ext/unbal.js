@@ -37,7 +37,7 @@ export function ubRead() {
 export function ubState() {
   const P = getHost()?.project?.();
   if (!P) return (fallback ||= normalizeUbSettings({}));
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = normalizeUbSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);

@@ -64,6 +64,12 @@ export const instantText = (down, up, tr) => tr(N_('seçici değil — alt cihaz
  * @param {{Ikmax?, Ikmin?, Ikearth?, table?: object[], gates?: object[], Un?: number, dt?: number, n?: number}} o Ikearth: en büyük toprak arızası akımı (A), G karşılaştırmasının üst ucu; gates: kullanıcının kapı tablosu; Un: çalışma gerilimi (V)
  */
 export function evaluatePair(up, down, o = {}) {
+  const r = pairOf(up, down, o), g = r.ground;
+  // toprak arızası akımı üst cihazın fazından da geçer: faz açması (S / I) o akıma varmadan karışıyorsa G kademelerinin ayrık olması seçicilik değildir
+  if (g?.level === 'tam' && r.level !== 'tam' && !(r.Is >= g.Ie)) r.ground = { ...g, level: r.level, Is: r.Is, why: 'faz' };
+  return r;
+}
+function pairOf(up, down, o) {
   const U = modelOf(up), D = modelOf(down);
   const Ik3 = +o.Ikmax > 0 ? +o.Ikmax : null, Ikmin = +o.Ikmin > 0 ? +o.Ikmin : null, Ie = +o.Ikearth > 0 ? +o.Ikearth : null;
   const Ikmax = Ik3 && Ie > Ik3 ? Ie : Ik3; // toprak arızası akımı da iki cihazın fazından geçer: Ik maks'tan büyükse faz eğrileri ona kadar taranır
@@ -284,7 +290,7 @@ export const worseGround = (r) => (r.ground && WORSE[r.ground.level] < WORSE[r.l
 /** Toprak arızası (G) sonucunun metni */
 export function groundText(g, { out = false } = {}) {
   const T = out ? tOut : t, A = (I) => fmtA(I, out ? fmtNumOut : fmtNum), none = T(N_('en büyük toprak arızası akımı (Ik1 maks) girilmedi'));
-  const s = g.level === 'tam' ? T(N_('tam seçici — en büyük toprak arızası akımı {I}'), { I: A(g.Ie) })
+  const s = g.why === 'faz' ? (g.Is > 0 ? T(N_('yalnız G kademesi seçici; üst cihazın faz açması {I} değerinden sonra bu arızada da çalışabilir'), { I: A(g.Is) }) : T(N_('kontrol edilemedi: {note}'), { note: 'Isd / Ii' })) : g.level === 'tam' ? T(N_('tam seçici — en büyük toprak arızası akımı {I}'), { I: A(g.Ie) })
     : g.level === 'yok' ? T(N_('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}'), { I: A(g.Is), basis: g.Ie ? '' : ` — ${none}` })
     : g.level === 'kısmi' ? T(N_('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}'), { Is: A(g.Is), ik: '', basis: g.Ie ? '' : ` — ${none}` })
     : T(N_('kontrol edilemedi: {note}'), { note: g.why === 'Ie' ? T(N_('{I} değerine kadar bantlar ayrık, {why}'), { I: A(g.end), why: none })

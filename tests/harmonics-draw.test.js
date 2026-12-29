@@ -66,7 +66,8 @@ test('Çizim varlıkları: türler, katman ve özet metni', () => {
   assert.ok(mt.text.startsWith('HARMONİK ANALİZİ\\P'));
   assert.ok(mt.text.includes('THDi = %'));
   for (const e of ents) for (const p of [e.startPoint, e.endPoint, e.insertionPoint, ...(e.vertices || [])]) if (p) assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), JSON.stringify(e).slice(0, 120));
-  assert.equal(summaryLines(r).length, 5);
+  assert.equal(summaryLines({ ...r, ieee: { ...r.ieee, missing: [], tddOk: false } }).length, 5);
+  assert.ok(summaryLines(analyze({ ...sample(), Qc: '', IL: 900, loads: [{ name: 'A', n: 1, mode: 'I', I1: 60, cos: 1, spec: '12p', pct: {} }] })).some((s) => /^IEEE 519: KONTROL EDİLEMEDİ/.test(s)), 'S"kQ girilmedi: çizimdeki not olumlu okunmaz');
 });
 
 test('DXF 2004: ezdxf recover denetimi 0 hata ve libredwg ile geri okuma', { skip: !hasEzdxf && 'ezdxf yok' }, async () => {
