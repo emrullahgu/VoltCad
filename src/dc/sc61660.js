@@ -42,7 +42,7 @@
 //   tepe için her kaynağın kendi tp anındaki V alınır. Elle girilen kaynağın dal direnci bilinmez: UnDC gerilimli Norton
 //   eşdeğeri i·(1 − V/UnDC) kullanılır (akımı reaktansla sınırlı kaynakta düşük kalabilir). Sonuçtaki σp = Σip,cor/Σip ve
 //   σk = Ik/ΣIk yalnız azalma oranıdır. Ortak dalın endüktansı ihmal edilir (tek kaynakta kaynağın kendi dalına yazılabilir).
-import { t, N_ } from '../i18n.js';
+import { t, N_, numIn } from '../i18n.js';
 
 export const SC61660_REF = {
   std: 'IEC 61660-1:1997',
@@ -270,7 +270,7 @@ export function rectifierContribution(p = {}) {
   if (!kappaIn) {
     if (kappa != null) warnings.push(t('Girilen κD 1\'den küçük olamaz: Ek A denklemiyle hesaplandı'));
     kappa = kappa0; kappaSrc = t('Ek A, Denk. 55');
-  } else if (kappa > 2) warnings.push(t('Girilen κD = {k} fiziksel sınır 2,0\'ın üstünde — değeri kontrol edin', { k: kappa.toFixed(2) }));
+  } else if (kappa > 2) warnings.push(t('Girilen κD = {k} fiziksel sınır 2,0\'ın üstünde — değeri kontrol edin', { k: numIn(t, kappa, 2) }));
   const fs = 50 / f; // süre ölçeği
   let tp = numOr(p.tp_s), tau1 = numOr(p.tau1_s), tau2 = numOr(p.tau2_s), approx = false;
   const tau1Calc = kappa >= KAPPA_LIMIT
@@ -287,7 +287,7 @@ export function rectifierContribution(p = {}) {
   if (Ilim > 0 && Ilim < Ik0) {
     Ik = Ilim; limited = true;
     if (ip < Ik) ip = Ik;
-    warnings.push(t('Akım sınırlaması: yarı kalıcı akım {Ilim} A ile sınırlandı (tepe değer sınırlanmadı — elektronik sınırlama gecikmesi kabulü)', { Ilim: Ilim.toFixed(0) }));
+    warnings.push(t('Akım sınırlaması: yarı kalıcı akım {Ilim} A ile sınırlandı (tepe değer sınırlanmadı — elektronik sınırlama gecikmesi kabulü)', { Ilim: numIn(t, Ilim, 0) }));
   }
   return {
     ok: true, kind: 'rectifier', name: p.name || t('Doğrultucu'), errors, warnings, approx, limited, src: p,

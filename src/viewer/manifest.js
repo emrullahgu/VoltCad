@@ -214,6 +214,8 @@ export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
 
 /** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */
 export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js';";
+/** Aynı raporun Word yazıcısı: yalnız rapor penceresi (REPORT, yasak) çağırır (birebir). */
+export const DOCX_IMPORT = "import('./docx.js')";
 
 /**
  * Elektrik hesap raporu (RAPOR) görüntüleyicide yasaktır: rapor kodu ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
@@ -223,16 +225,20 @@ export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js'
 export function dropElReport(code) {
   const parts = String(code ?? '').split(ELREPORT_IMPORT);
   if (parts.length !== 2) throw new Error('web görüntüleyici: elektrik hesap raporu içe aktarması bulunamadı (src/main.js)');
-  return parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));");
+  const out = parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));").split(DOCX_IMPORT);
+  if (out.length !== 2) throw new Error('web görüntüleyici: Word raporu içe aktarması bulunamadı (src/main.js)');
+  return out.join("Promise.reject(new Error('docx.js yok'))");
 }
 
 /** src/main.js içindeki pano ve metraj penceresi içe aktarması (birebir). */
 export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';";
 /** Metraj hesabı ve tablosu: src/main.js'te yalnız çizime yerleştirme (placePanel, panelplace) kullanır, o da yasaktır (birebir). */
 export const BOQ_IMPORT = "import { projectBoq, boqEntities } from './boq.js';";
+/** Hesap sekmesi görüntüleyicide gizlidir ve paleti açılmaz; routeLength yalnız pano penceresinden çağrılır (birebir). */
+export const CALCUI_IMPORT = "import { renderCalc, routeLength } from './ui/calc-panel.js';";
 
 /**
- * PANO ve METRAJ görüntüleyicide yasaktır: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
+ * PANO ve METRAJ görüntüleyicide yasaktır, Hesap sekmesi gizlidir: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
  * @param {string} code src/main.js kaynağı
  */
 export function dropPanelUi(code) {
@@ -240,7 +246,9 @@ export function dropPanelUi(code) {
   if (parts.length !== 2) throw new Error('web görüntüleyici: pano penceresi içe aktarması bulunamadı (src/main.js)');
   const out = parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog, projectBoq = boqDialog, boqEntities = boqDialog;").split(BOQ_IMPORT);
   if (out.length !== 2) throw new Error('web görüntüleyici: metraj içe aktarması bulunamadı (src/main.js)');
-  return out.join('');
+  const calc = out.join('').split(CALCUI_IMPORT);
+  if (calc.length !== 2) throw new Error('web görüntüleyici: hesap sekmesi içe aktarması bulunamadı (src/main.js)');
+  return calc.join("const renderCalc = () => {}, routeLength = () => Promise.reject(new Error('calc-panel.js yok'));");
 }
 
 /**
@@ -251,6 +259,19 @@ export function dropPanelUi(code) {
 export function dropRulePacks(code) {
   if (!String(code ?? '').includes('export const BUILTIN_PACKS = ')) throw new Error('web görüntüleyici: yerleşik kural paketleri bulunamadı (src/rules/index.js)');
   return 'export const BUILTIN_PACKS = [];';
+}
+
+/** Çalışma alanı deposunun şerit ayarı içe aktarması (birebir): bütün menü ve şerit tablosunu (src/ui/menu/spec.js) çeker. */
+export const RIBBON_IMPORT = "import { ribbonPrefs } from '../ui/menu/model.js';";
+
+/**
+ * Şerit görüntüleyicide yoktur (menus.js dışlanır): çalışma alanındaki şerit ayarı olduğu gibi taşınır, menü tablosu pakete girmez.
+ * @param {string} code src/workspace/store.js kaynağı
+ */
+export function dropRibbonSpec(code) {
+  const parts = String(code ?? '').split(RIBBON_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: şerit ayarı içe aktarması bulunamadı (src/workspace/store.js)');
+  return parts.join('const ribbonPrefs = (r) => r || {};');
 }
 
 /**

@@ -409,7 +409,7 @@ function fieldDialog(ed) {
       if (units && !units.some(([v]) => v === ui.unit)) ui.unit = '';
       return h('div', { class: 'row' },
         units ? h('label', {}, t('Birim'), sel(units, ui.unit, (v) => { ui.unit = v; })) : null,
-        h('label', {}, t('Ondalık'), sel([0, 1, 2, 3, 4, 6].map((n) => [n, String(n)]), ui.prec, (v) => { ui.prec = +v; })),
+        h('label', {}, t('Ondalık hane'), sel([0, 1, 2, 3, 4, 6].map((n) => [n, String(n)]), ui.prec, (v) => { ui.prec = +v; })),
         h('label', {}, t('Ayırıcı'), sel([[',', t('Virgül (12,5)')], ['.', t('Nokta (12.5)')]], ui.dsep, (v) => { ui.dsep = v; })),
         units ? h('label', { class: 'chk', style: 'margin-top:18px' }, h('input', { type: 'checkbox', checked: ui.label, onchange: (e) => { ui.label = e.target.checked; refresh(); } }), t('Birim adını yaz')) : null);
     };

@@ -310,6 +310,52 @@ export function raiseList(st, i) {
 }
 
 /**
+ * Keşifte kullanılan pozlardan, aynı numarayla başka listede farklı fiyatı olanlar (fiyatı boş ve numarasız satırlar sayılmaz).
+ * Fiyatlar metraj birimine çevrilerek karşılaştırılır: 100 m'si 3 000 ile metresi 30 aynı fiyattır.
+ * @param {object[]} lines computeCost().lines
+ * @param {object[]} lists fiyat listeleri
+ * @param {string|null} id yalnız bu listedeki farklar
+ * @returns {{key: string, poz: string, used: object, usedList: object, other: object, otherList: object, same: boolean}[]} same: tanım ve birim de uyuyor
+ */
+export function priceConflicts(lines, lists, id = null) {
+  const out = [];
+  for (const L of lines) {
+    const used = L.item_;
+    if (!used || isRowPoz(used.poz)) continue;
+    const usedList = lists.find((l) => l.items.includes(used));
+    for (const l of lists) {
+      if (l === usedList || (id != null && l.id !== id)) continue;
+      const other = l.items.find((x) => x.price != null && samePoz(x.poz, used.poz));
+      if (!other) continue;
+      const ua = unitFactor(L.unit, used.unit || L.unit), ub = unitFactor(L.unit, other.unit || L.unit);
+      const a = used.price == null ? null : used.price * ua.factor, b = other.price * ub.factor;
+      if (a != null && ua.ok === ub.ok && (used.currency || usedList?.currency) === (other.currency || l.currency) && Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b))) continue;
+      out.push({ key: L.key, ref: L.ref, poz: used.poz, used, usedList, other, otherList: l, same: (ub.ok || !ua.ok) && (samePoz(used.desc, other.desc) || matchScore({ item: used.desc, unit: L.unit }, { ...other, match: '' }) >= 0.5) });
+    }
+  }
+  return out;
+}
+/** Seçilen kalemleri (keys) bu listenin fiyatına geçirir ve listeyi başa alır; seçilmeyenler bugünkü listelerinde kalır */
+export function useList(st, id, conflicts, keys) {
+  const i = st.lists.findIndex((l) => l.id === id);
+  if (i < 0) return;
+  for (const [key, m] of Object.entries(st.map)) { // liste adı yazılmamış eşleme sıraya göre çözülür: sıra değişince kaymasın
+    const hit = m.poz && !m.list ? resolvePrice(st.lists, m) : null;
+    if (hit) st.map[key] = { ...m, list: hit.list.id };
+  }
+  const [up] = st.lists.splice(i, 1);
+  st.lists.unshift(up);
+  const pick = new Set(keys);
+  for (const c of conflicts) if (c.otherList.id === id && pick.has(c.key)) st.map[c.key] = { ...(st.map[c.key] || c.ref || {}), poz: c.other.poz, list: id };
+}
+/** Farkların kısa imzası: kullanıcı "şimdiki fiyatlar kalsın" dedikten sonra bir fiyat değişirse yeniden sorulur */
+export function conflictSig(conflicts) {
+  let x = 0x811c9dc5;
+  for (const c of JSON.stringify(conflicts.map((k) => [k.key, k.poz, k.usedList?.id, k.used.price, k.used.currency, k.used.unit, k.otherList.id, k.other.price, k.other.currency, k.other.unit]))) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0;
+  return x.toString(36);
+}
+
+/**
  * Eşlenmemiş kalemler için poz önerisi.
  * @param {object[]} rows costQuantities().rows
  * @param {object[]} lists fiyat listeleri

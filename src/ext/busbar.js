@@ -251,7 +251,8 @@ async function buswayDialog() {
       const setS = (k, v) => { const x = storeBusway(true); x.settings[k] = v; persist(); build(); };
       const sIn = (k, title) => h('input', { type: 'number', step: 'any', value: st[k] ?? '', title, 'data-bws': k, style: 'width:70px', onchange: (e) => setS(k, e.target.value === '' ? '' : +e.target.value) });
       const settings = h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;align-items:center' },
-        h('span', {}, t('ΔU sınırı %')), sIn('duMax', t('Boş: denetlenmez (proje kuralı)')), h('span', {}, t('Ortam °C')), sIn('Ta'), h('span', {}, 'kH'), sIn('kH', t('Kurulum katsayısı')), h('span', {}, 'kM'), sIn('kM', t('Montaj katsayısı')), h('span', {}, 'θ ΔU °C'), sIn('theta'), h('span', {}, 'tk s'), sIn('tk', t('Arıza süresi (boş: tcw)')));
+        ...[[t('ΔU sınırı %'), sIn('duMax', t('Boş: denetlenmez (proje kuralı)'))], [t('Ortam °C'), sIn('Ta')], ['kH', sIn('kH', t('Kurulum katsayısı'))], ['kM', sIn('kM', t('Montaj katsayısı'))],
+          ['θ ΔU °C', sIn('theta')], ['tk s', sIn('tk', t('Arıza süresi (boş: tcw)'))]].map(([l, el]) => h('label', { class: 'pair', title: el.title || null }, l, el)));
       // atama
       const list = panelList();
       const pSel = h('select', { 'data-bw': 'panel' }, ...list.map((p) => h('option', { value: p.name }, p.name)));
@@ -300,6 +301,7 @@ async function buswayDialog() {
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!store.report, onchange: (e) => { storeBusway(true).report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle')));
     };
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Bara kanalı — IEC 61439-6')), h('div', { style: 'max-height:68vh;overflow:auto;padding-right:6px' }, body),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
@@ -373,6 +375,7 @@ function fireDialog() {
         items.length ? tbl : h('p', { class: 'muted' }, t('Algılanan güvenlik devresi yok.')));
     };
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Yangın dayanımı — güvenlik servisi devreleri')), h('div', { style: 'max-height:68vh;overflow:auto;padding-right:6px' }, body),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });

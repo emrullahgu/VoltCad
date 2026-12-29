@@ -16,12 +16,12 @@ import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import {
-  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, endPct, endPctRange, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
+  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, endPct, endPctRange, LOAD_TYPES, MOTOR_MODELS, motorModelName, REFS as MD_REFS,
 } from '../net/motordyn.js';
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
-import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tcOut, numIn } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { toOut, pctOut } from '../i18nout.js';
 import { releaseOnLoad, staleMark } from '../ui/studytab.js';
@@ -229,7 +229,7 @@ export function plotSvg(r, { W = 420, Hh = 190 } = {}) {
   const ns = r.mdl.ns || 1500, Tn = r.mdl.Tn || 1;
   const px = (t) => (L + (t / t1) * w).toFixed(1), py = (v) => (T + h - Math.max(0, Math.min(1.1, v)) / 1.1 * h).toFixed(1);
   const line = (vals, col, dash = '') => `<polyline fill="none" stroke="${col}" stroke-width="1.4"${dash ? ` stroke-dasharray="${dash}"` : ''} points="${S.t.map((t, i) => `${px(t)},${py(vals[i])}`).join(' ')}"/>`;
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((v) => `<line x1="${L}" x2="${L + w}" y1="${py(v)}" y2="${py(v)}" stroke="currentColor" stroke-opacity="0.15"/><text x="${L - 3}" y="${(+py(v) + 3).toFixed(1)}" font-size="8" text-anchor="end" fill="currentColor">${v.toFixed(2)}</text>`).join('');
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((v) => `<line x1="${L}" x2="${L + w}" y1="${py(v)}" y2="${py(v)}" stroke="currentColor" stroke-opacity="0.15"/><text x="${L - 3}" y="${(+py(v) + 3).toFixed(1)}" font-size="8" text-anchor="end" fill="currentColor">${numIn(t, v, 2)}</text>`).join('');
   const ev = (r.sim.events || []).map((e) => `<line x1="${px(e.t)}" x2="${px(e.t)}" y1="${T}" y2="${T + h}" stroke="#888" stroke-dasharray="2,2"/>`).join('');
   const f = (v, d) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: d });
   return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" xmlns="http://www.w3.org/2000/svg" data-md="plot">`
@@ -288,7 +288,7 @@ export function renderDyn(el) {
     return h('tr', { 'data-motor': m.key },
       h('td', {}, h('input', { type: 'checkbox', checked: o.on !== false, onchange: (e) => { if (e.target.checked) delete o.on; else o.on = false; rerender(); } })),
       td(m.name, false), td(m.method, false),
-      h('td', {}, selIn(o, 'model', Object.entries(MOTOR_MODELS).map(([k, v]) => [k === 'auto' ? null : k, v.split(' (')[0]]))),
+      h('td', {}, selIn(o, 'model', Object.entries(MOTOR_MODELS).map(([k, v]) => [k === 'auto' ? null : k, v.split(/ ?[（(]/)[0]]))),
       td(numIn(o, 'J', { style: 'width:52px', placeholder: 'H' })), td(numIn(o, 'nN', { style: 'width:52px' })), td(numIn(o, 'tlr', { style: 'width:42px' })), td(numIn(o, 'tk', { style: 'width:42px' })),
       h('td', {}, selIn(L, 'type', [[null, '—'], ...Object.entries(LOAD_TYPES).filter(([k]) => k !== 'curve').map(([k, v]) => [k, v.label.split(' (')[0]])])),
       td(numIn(L, 't0', { style: 'width:40px' })), td(numIn(L, 'tn', { style: 'width:40px' })),
@@ -318,7 +318,7 @@ function dynResultNodes(D, { h, f, tbl, td, title }) {
   for (const i of D.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   if (!D.results.length) return out;
   out.push(tbl([t('Motor'), t('Yöntem'), t('Model'), 'J', t('Hızlanma s'), t('Durum'), t('Uç çökme t=0 %'), t('Uç U min %'), t('I tepe A'), t('Olaylar')], D.results.map((r) => h('tr', { 'data-result': r.key },
-    td(r.name, false), td(r.methodLabel, false), td(r.mdl.kind, false), td(f(r.mdl.J, 3)), td(f(r.sim.tAcc, 2), true, { class: r.sim.ok ? '' : 'bad' }),
+    td(r.name, false), td(r.methodLabel, false), td(motorModelName(r.mdl.kind), false), td(f(r.mdl.J, 3)), td(f(r.sim.tAcc, 2), true, { class: r.sim.ok ? '' : 'bad' }),
     td(r.ok === null ? t('kontrol edilemedi') : MD_STATUS[r.sim.status] || r.sim.status, false, { class: r.sim.ok ? '' : 'bad' }), td(f(r.dip0, 2)), td(f(r.sim.Umin, 2)), td(f(r.sim.peak?.I, 1)),
     td((r.sim.events || []).map((e) => `${f(e.t, 2)} s ${e.text}`).join('; '), false)))));
   const sel = D.results.find((r) => r.key === viewKey) || D.results[0];

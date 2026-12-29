@@ -12,7 +12,7 @@ import { loudObjs } from '../lossreport.js';
 import { copyPaths, rewriteDxfPaths } from '../copypaths.js';
 import { currentPath } from '../checkout.js';
 import { projectLoss, projectLossText, saveVcadLater, VCAD_ADVICE } from '../ui/projectloss.js';
-import { t, N_ } from '../i18n.js';
+import { t, N_, numIn } from '../i18n.js';
 
 // İşçiden gelen (N_ / dwgMsg ile işaretli) DWG iletileri ana iş parçacığında arayüz diline çevrilir
 const trMsg = (s) => trDwgMsg(s, t);
@@ -53,7 +53,7 @@ function reportView(h, res) {
   const list = (title, items, color) => (items.length ? h('div', { style: `margin-top:6px;color:${color}` }, h('b', {}, title), h('ul', { style: 'margin:2px 0 0 18px;padding:0' }, ...items.map((x) => h('li', {}, trMsg(x))))) : null);
   return h('div', {},
     h('p', {}, h('b', { style: `color:${c.ok ? 'var(--ok)' : 'var(--danger)'}` }, c.ok ? t('Öz denetim geçti') : (c.fatal ? t('Öz denetim başarısız — dosya yeniden okunamadı') : t('Öz denetim farklar buldu'))),
-      t(' — {version}, {kb} KB, kayıt modülü: {writer}, {ms} ms', { version: res.version, kb: (res.bytes?.length / 1024 || 0).toFixed(1), writer: res.writer === 'libredwg-wasm' ? t('{writerVersion} WASM (çatal)', { writerVersion: res.writerVersion || 'LibreDWG' }) : t('yerleşik JS R2000'), ms: res.ms })),
+      t(' — {version}, {kb} KB, kayıt modülü: {writer}, {ms} ms', { version: res.version, kb: numIn(t, res.bytes?.length / 1024 || 0, 1), writer: res.writer === 'libredwg-wasm' ? t('{writerVersion} WASM (çatal)', { writerVersion: res.writerVersion || 'LibreDWG' }) : t('yerleşik JS R2000'), ms: res.ms })),
     h('p', { class: 'muted' }, t('Katman {layers}/{layersExp} · Blok {blocks}/{blocksExp} · Korunan nesne kimliği (handle) {kept}/{handlesExp}', { layers: c.layers.actual, layersExp: c.layers.expected, blocks: c.blocks.actual, blocksExp: c.blocks.expected, kept: c.handles.kept, handlesExp: c.handles.expected })),
     h('div', { style: 'max-height:40vh;overflow:auto' }, tbl),
     list(t('Hatalar'), c.errors, 'var(--danger)'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], 'var(--warn)'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));

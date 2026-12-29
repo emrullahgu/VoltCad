@@ -10,7 +10,7 @@
 //   Gerekli kapasite    C = Idc · H · (t / H)^(1/k) · AF · Tt
 // Üreticinin sabit güç tablosu (W/hücre — süre) girilirse özerklik tablodan log–log ara değerle okunur (tercih edilen yol).
 import { CHEMS, unreadable } from './battery.js';
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
 
 export const UPS_REF = {
@@ -64,7 +64,7 @@ export function upsAutonomy(p = {}) {
     const Wcell = (b.Pdc * b.AF * b.Tt) / (b.n * b.strings);
     const ws = table.map((r) => r[1]), ts = table.map((r) => r[0]);
     let tt, sinir = null, t_max = null; // tablo dışı uzatılmaz: süre yalnız sınırıyla verilir
-    if (Wcell > ws[0]) { tt = null; t_max = ts[0]; warnings.push(t('Hücre başına güç {Wcell} W, tablonun en kısa süre değerini ({ws} W) aşıyor', { Wcell: Wcell.toFixed(1), ws: ws[0] })); }
+    if (Wcell > ws[0]) { tt = null; t_max = ts[0]; warnings.push(t('Hücre başına güç {Wcell} W, tablonun en kısa süre değerini ({ws} W) aşıyor', { Wcell: numIn(t, Wcell, 1), ws: numIn(t, ws[0]) })); }
     else if (Wcell < ws[ws.length - 1]) { tt = ts[ts.length - 1]; sinir = '≥'; warnings.push(t('Hücre gücü tablonun en uzun süre değerinden küçük: yedekleme süresi ≥ {ts} dk', { ts: ts[ts.length - 1] })); }
     else {
       let j = 0;

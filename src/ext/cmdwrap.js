@@ -11,7 +11,7 @@
 import { rename } from './layerpalette.js';
 import { layerExtra, isUnreconciled } from './layeropts.js';
 import { registerCommand, registerAction, registerTool, getHost, getSysvar, registry } from '../ext-api.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, numIn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { ACI } from '../colors.js';
 import { LW_TABLE } from '../geometry.js';
@@ -268,7 +268,7 @@ export function layerClTool(ed) {
       });
       case 'lweight': return prompt(ed, z, t('Çizgi kalınlığını girin (mm)'), {
         title: T, inputKind: 'real', or: false,
-        onValue: (v) => { const w = LW_TABLE.reduce((a, b) => (Math.abs(b - v * 100) < Math.abs(a - v * 100) ? b : a), LW_TABLE[0]); ask(t('Kalınlık {w} mm uygulanacak katman adlarını girin', { w: (w / 100).toFixed(2) }), (ls) => ls.forEach((L) => { L.lw = w; })); return true; },
+        onValue: (v) => { const w = LW_TABLE.reduce((a, b) => (Math.abs(b - v * 100) < Math.abs(a - v * 100) ? b : a), LW_TABLE[0]); ask(t('Kalınlık {w} mm uygulanacak katman adlarını girin', { w: numIn(t, w / 100, 2) }), (ls) => ls.forEach((L) => { L.lw = w; })); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'transparency': return prompt(ed, z, t('Saydamlık değerini girin (0–90)'), {

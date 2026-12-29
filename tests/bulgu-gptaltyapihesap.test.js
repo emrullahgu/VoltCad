@@ -100,9 +100,9 @@ test('KGK: paralel dizi sayısı pozitif tam sayı olmalıdır', () => {
 
 test('akü: hücre gerilimi bulguları raporda da yazılır, öneri ihlali azaltan yöndedir', () => {
   const s = aku((x) => { Object.assign(x.batt, { Umax_V: 242, Umin_V: 187, n: 110 }); });
-  const r = runBattery(s), w = r.issues.filter((i) => /1\.700 V|258\.5 V/.test(i.text));
+  const r = runBattery(s), w = r.issues.filter((i) => /1,700 V|258,5 V/.test(i.text));
   assert.equal(w.length, 2); assert.ok(w.every((i) => i.severity === 'warning'));
-  assert.match(rapor(s), /258\.5 V/);
+  assert.match(rapor(s), /258,5 V/);
   // Vson = Umin/n: 187/110 = 1,700; 120 hücrede 1,558 V → hücre sayısı AZALTILMALI
   assert.match(w.map((i) => i.text).join(), /hücre sayısını azaltın/);
   const e = aku((x) => { Object.assign(x.batt, { Umax_V: 242, Umin_V: 250 }); x.vent.on = false; });

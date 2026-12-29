@@ -1,0 +1,29 @@
+{
+  "\"{name}\" listesinde fiyatı farklı: {price}": "Inna cena w cenniku „{name}”: {price}",
+  "Ara toplam: {from} → {to}": "Suma częściowa: {from} → {to}",
+  "Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.": "Ten pakiet zawiera ceny: {list}. Sprawdź go przed wysłaniem.",
+  "Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız \"Keşif / maliyet, FİYATLI\" bölümünü seçerseniz pakete girer.": "Ten projekt zawiera dane handlowe: {list}. Nie są zapisywane w kopii .vcad w pakiecie; własny plik pozostaje kompletny. Ceny trafiają do pakietu tylko po wybraniu sekcji „Kosztorys, Z CENAMI”.",
+  "Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.": "Ceny zamrożonej umowy i rozliczeń częściowych nie zmieniają się.",
+  "Fiyatı farklı pozlar": "Pozycje z inną ceną",
+  "Geçerli fiyat": "Cena obowiązująca",
+  "Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)": "Kosztorys, Z CENAMI (CSV + XLSX + PDF)",
+  "Metraj (CSV + XLSX), fiyatsız": "Przedmiar robót (CSV + XLSX), bez cen",
+  "Tanımı ya da birimi farklı: başka malzeme olabilir": "Inny opis lub jednostka: może to być inny materiał",
+  "Yeni fiyatlara geç": "Przejdź na nowe ceny",
+  "fiyatı girilmiş keşif kalemi yok": "brak pozycji kosztorysu z ceną",
+  "nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez": "brak obliczeń oświetlenia metodą punktową; wynik AYD (metoda sprawności) nie wchodzi do tego raportu",
+  "{v} V sistem": "system {v} V",
+  "Şimdiki fiyatlar kalsın": "Zachowaj obecne ceny",
+  "Keşifte kullanılan {n} pozun fiyatı \"{name}\" listesinde farklı. Şu anda geçerli liste: {used}.": {
+    "one": "{n} pozycja użyta w kosztorysie ma inną cenę w cenniku „{name}”. Obecnie obowiązuje cennik: {used}.",
+    "few": "{n} pozycje użyte w kosztorysie mają inną cenę w cenniku „{name}”. Obecnie obowiązuje cennik: {used}.",
+    "many": "{n} pozycji użytych w kosztorysie ma inną cenę w cenniku „{name}”. Obecnie obowiązuje cennik: {used}.",
+    "other": "{n} pozycji użytych w kosztorysie ma inną cenę w cenniku „{name}”. Obecnie obowiązuje cennik: {used}."
+  },
+  "{n} kalem \"{name}\" listesinin fiyatına geçti": {
+    "one": "{n} pozycja korzysta teraz z ceny z cennika „{name}”",
+    "few": "{n} pozycje korzystają teraz z cen z cennika „{name}”",
+    "many": "{n} pozycji korzysta teraz z cen z cennika „{name}”",
+    "other": "{n} pozycji korzysta teraz z cen z cennika „{name}”"
+  }
+}

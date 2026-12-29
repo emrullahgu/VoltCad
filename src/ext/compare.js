@@ -10,7 +10,7 @@
 // .vcad: belge kapsamlı "compare" verisi (ayarlar, son karşılaştırma özeti, eklenen bulutların UID'leri).
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
 import { CAD_SANS } from '../fontstack.js';
-import { t, tn, numLocale, tc } from '../i18n.js';
+import { t, tn, numLocale, tc, numIn } from '../i18n.js';
 import { fieldLabel as panelField } from '../panelfields.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
@@ -141,7 +141,7 @@ async function startWith(src, other, panels, net = null) {
   runCompare();
   openPalette();
   const r = S.res;
-  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: ((Date.now() - t0) / 1000).toFixed(1), extra: (r.handlesUnrelated ? t(' Tanıtıcılar ilişkisiz: tanıtıcı eşlemesi kullanılmadı.') : '')
+  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: numIn(t, (Date.now() - t0) / 1000, 1), extra: (r.handlesUnrelated ? t(' Tanıtıcılar ilişkisiz: tanıtıcı eşlemesi kullanılmadı.') : '')
     + (noPanelData() && H()?.project?.()?.list?.length ? t(' Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.') : '') }));
 }
 

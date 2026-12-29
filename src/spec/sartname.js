@@ -116,6 +116,13 @@ export function parseSpecForm(text, opt = {}) {
 // ---------------------------------------------------------------- kalem adından ipuçları
 
 const numTr = (s) => { const v = Number(String(s).replace(',', '.')); return Number.isFinite(v) ? v : null; };
+/** Kesiti farklı damarlar: "3x70+35" → 4 damar, 3×70 + 1×35 mm²; eş merkezli iletken ("3x95/50") damar sayılmaz, kesiti yazılır */
+function coreSizes(p) {
+  const ek = p.parts.slice(1), g = (n, S) => `${n}×${nf(S)}`;
+  if (!ek.length && !(p.single && p.sep.length)) return {};
+  const conc = ek.filter((x) => x.conc), add = p.single ? p.sep : ek.filter((x) => !x.conc);
+  return { ...(p.single ? {} : { total: p.cores + add.reduce((s, x) => s + x.n, 0) }), size: [g(p.cores, p.S), ...add.map((x) => g(x.n, x.S))].join(' + ') + conc.map((x) => `/${nf(x.S)}`).join('') };
+}
 /**
  * Keşif kalem adından tür ve nitelik ipucu (src/boqcost.js costQuantities kalem adları ile aynı kalıplar).
  * @returns {{type: 'cable'|'mcb'|'rcbo'|'mccb'|'rcd'|'main'|'panel'|'symbol'|'linear'|'other', ...}}
@@ -124,7 +131,7 @@ export function itemHint(row) {
   const cat = str(row?.cat), item = str(row?.item);
   if (cat === 'Kablolar') {
     const p = parseCableText(item), m = p && /^(?:\d+\s*x\s*\(?\s*)?([\p{L}\d-]+(?:\s+(?!\d+\s*x)[\p{L}\d-]+)?)/u.exec(item.slice(0, p.at[0]));
-    if (m) return { type: 'cable', series: m[1].trim(), cores: p.single ? 1 : p.cores, S: p.S };
+    if (m) return { type: 'cable', series: m[1].trim(), cores: p.single ? 1 : p.cores, S: p.S, ...coreSizes(p) };
     return { type: 'cable' };
   }
   if (cat === 'Şalt') {
@@ -222,7 +229,7 @@ export function guessCandidates(hint, records = []) {
   if (hint.type === 'cable' && hint.series && hint.S) {
     const f = fold(hint.series).replace(/[\s-]/g, '');
     return recs.filter((r) => r.kind === 'CABLE' && fold(r.series || '').replace(/[\s-]/g, '') === f && Math.abs((+r.electrical?.S_mm2 || 0) - hint.S) < 1e-9
-      && (!r.electrical?.cores?.length || has(r.electrical.cores, hint.cores)));
+      && (!r.electrical?.cores?.length || has(r.electrical.cores, hint.cores) || has(r.electrical.cores, hint.total)));
   }
   if (hint.type === 'mcb' && hint.In) {
     return recs.filter((r) => r.kind === 'MCB' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles);
@@ -261,8 +268,8 @@ const ATTRS = [
   ['IdN', N_('Anma kaçak akımı (IΔn)'), (r, h) => (h.IdN ? `${nf(h.IdN)} mA` : r?.electrical?.IdN_mA?.length ? rangeText(r.electrical.IdN_mA, 'mA') : '')],
   ['rcdType', N_('Kaçak akım tipi'), (r, h) => h.rcdType || r?.electrical?.rcdType || ''],
   ['Ue', N_('Anma çalışma gerilimi'), (r) => (r?.electrical?.Ue ? `${nf(r.electrical.Ue, 0)} V` : '')],
-  ['cores', N_('Damar sayısı'), (r, h) => (h.cores ? String(h.cores) : r?.electrical?.cores?.length ? r.electrical.cores.join('/') : '')],
-  ['S', N_('İletken kesiti'), (r, h) => { const s = h.S ?? r?.electrical?.S_mm2; return s ? `${nf(s)} mm²` : ''; }],
+  ['cores', N_('Damar sayısı'), (r, h) => (h.cores ? String(h.total || h.cores) : r?.electrical?.cores?.length ? r.electrical.cores.join('/') : '')],
+  ['S', N_('İletken kesiti'), (r, h) => { const s = h.S ?? r?.electrical?.S_mm2; if (h.size) return `${h.size} mm²`; return s ? `${nf(s)} mm²` : ''; }],
   ['mat', N_('İletken malzemesi'), (r) => ({ Cu: tOut('bakır (Cu)'), Al: tOut('alüminyum (Al)') }[r?.electrical?.mat] || '')],
   ['insulation', N_('Yalıtım'), (r) => r?.electrical?.insulation || ''],
   ['U0U', N_('Anma gerilimi (U0/U)'), (r) => r?.electrical?.U0U || ''],

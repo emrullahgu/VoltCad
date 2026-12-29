@@ -350,7 +350,7 @@ test('PROJEPAKET: yalnız elle eklenen kalemi olan keşif pakete girer; dosyası
   setHost({ modelDoc: doc, doc, project: () => proj, vcadData: () => nativeOf(proj, doc), unitMm: () => 1, app: { fileName: 'bos.dxf' } });
   try {
     assert.equal(packParts(packContext()).find((x) => x.part.key === 'boq').ok, true);
-    const r = await makePackage({ keys: ['boq'] });
+    const r = await makePackage({ keys: ['boq', 'cost'] }); // fiyatlı keşif ayrı bölümdür (dosya-2)
     assert.deepEqual(r.rows.map((x) => x.kind).sort(), ['CSV', 'PDF', 'XLSX']);
     proj.ext.boqcost.extra = [];
     assert.equal(packParts(packContext()).find((x) => x.part.key === 'boq').ok, false);

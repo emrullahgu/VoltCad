@@ -14,7 +14,7 @@ import {
   exportLas, parseLas, layerStatesDxfFinalizer, serializeLayerData, restoreLayerData, applyLoadedStates, fold, layerKey, renameLayerRefs,
 } from '../layerstates.js';
 import { sym } from '../lisp.js';
-import { t, tn, tc } from '../i18n.js';
+import { t, tn, tc, numIn } from '../i18n.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerDxfFinalizer(layerStatesDxfFinalizer);
@@ -277,7 +277,7 @@ function stateManager() {
             h('p', { class: 'muted vc-ls-note', style: 'margin:0' }, tn('{n} katman ({vis} görünür){current}{missing}', st.layers.length, { vis, current: st.current ? t(' · geçerli: {current}', { current: st.current }) : '', missing: missing.length ? tn(' · {n} katman çizimde yok', missing.length) : '' })),
             h('details', {}, h('summary', { class: 'muted vc-ls-note' }, t('Katmanlar')),
               h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(layerKey(L.name)) ? '' : 'opacity:max(.5, var(--dim-min))' },
-                `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', dondurulmuş') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
+                `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', dondurulmuş') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : numIn(t, L.lw / 100, 2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
           h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Geri yüklenecek özellikler')), pc.el,
             h('label', { class: 'chk' }, offMissing, t('Durumda bulunmayan katmanları kapat')),
             h('label', { class: 'chk' }, setCur, t('Geçerli katmanı da geri yükle')),

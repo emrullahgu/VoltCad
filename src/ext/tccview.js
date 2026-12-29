@@ -88,7 +88,7 @@ function settingRow(dev, key, onChange, { offable = false } = {}) {
   const s = dev.device.settings, steps = stepsOf(dev, key), dis = dev.locked;
   const on = s[key] != null;
   // girilmemiş ayar: kutu boştur, kabul silik yazılır — aynı değer de yazılıp onaylanabilsin (değişmeyen kutu "change" olayı vermez)
-  const as = assumedOf(dev, key), asText = as && `${as[0] === as[1] ? '' : `${fv(as[0])}…`}${fv(as[1])} ${t('(kabul)')}`;
+  const as = assumedOf(dev, key), asText = as && `${as[0] === as[1] ? '' : `${fmtNum(as[0])}…`}${fmtNum(as[1])} ${t('(kabul)')}`;
   const val = h('input', { type: 'number', step: 'any', value: as ? '' : fv(s[key]), ...(as ? { placeholder: asText, title: key !== 'Ii' ? asText : t('Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir', { kabul: asText }) } : {}), disabled: dis || !on, 'data-set': key, style: 'width:80px;flex:0 0 auto',
     onchange: (e) => { if (!(as && e.target.value === '')) applySetting(dev, key, e.target.value === '' ? null : +e.target.value); onChange(true); } });
   const parts = [val];
@@ -433,7 +433,7 @@ function editorView(st) {
     const ik = st.Ik, proje = panelEarth(st);
     // boş / eksi Δt sıfır sayılıp seçiciliği kolaylaştırmaz
     const sinirli = (k, ust, acik = false) => h('input', { type: 'number', step: 'any', min: '0', 'data-k': k, value: String(st[k] ?? ''), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, ust, { acik }]]).length) { geriAl(e.target, st[k], H.toast, k); return; } st[k] = +e.target.value; onChange(true); } });
-    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', ...(k === 'earth' && proje > 0 ? { placeholder: t('{v} (panodan)', { v: fv(proje / 1000, 3) }) } : {}), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, 1000, { acik: true, bos: true }]]).length) { geriAl(e.target, ik[k] > 0 ? ik[k] / 1000 : '', H.toast, `Ik ${k}`); return; } ik[k] = e.target.value === '' ? '' : sayi(e.target.value) * 1000; if (k !== 'earth') ik.from = 'elle'; onChange(true); } });
+    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', ...(k === 'earth' && proje > 0 ? { placeholder: t('{v} (panodan)', { v: fmtNum(proje / 1000, 3) }) } : {}), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, 1000, { acik: true, bos: true }]]).length) { geriAl(e.target, ik[k] > 0 ? ik[k] / 1000 : '', H.toast, `Ik ${k}`); return; } ik[k] = e.target.value === '' ? '' : sayi(e.target.value) * 1000; if (k !== 'earth') ik.from = 'elle'; onChange(true); } });
     g.append(h('label', {}, t('Başlık')), I.txt(st, 'title', { placeholder: t('grafik başlığı') }),
       h('label', {}, t('Gerilim Un [V]')), sinirli('Un', 1e6, true),
       h('label', { title: t('Alt cihaz konumundaki en büyük kısa devre akımı (I"k3)') }, t('Ik maks [kA]')), ikIn('max'),

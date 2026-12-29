@@ -328,6 +328,12 @@ export function fmtNumOut(v, digits = 3, { group = false } = {}) {
   return fmtNum(v, digits, { group, lang: getOutLang() });
 }
 
+/** İleti parametresi sayı, iletinin dilinin ondalık ayırıcısıyla: T iletinin çevirmeni (t ya da tOut); d verilirse sabit basamak ("11,00"). Metin aynen döner */
+export function numIn(T, v, d) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return v;
+  return (d == null ? String(v) : v.toFixed(d)).replace('.', decimalSep(T === tOut ? getOutLang() : lang));
+}
+
 /** Dilin binlik ayırıcısı (tr '.', en ',') */
 export function groupSep(code = lang) {
   try { return (1234567).toLocaleString(numLocale(code), { useGrouping: true }).replace(/\d/g, '').charAt(0) || ','; } catch { return ','; }

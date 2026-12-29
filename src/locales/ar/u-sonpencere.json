@@ -1,0 +1,33 @@
+{
+  "\"{name}\" listesinde fiyatı farklı: {price}": "سعر مختلف في القائمة \"{name}\": {price}",
+  "Ara toplam: {from} → {to}": "المجموع الفرعي: {from} → {to}",
+  "Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.": "تحتوي هذه الحزمة على أسعار: {list}. راجعها قبل الإرسال.",
+  "Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız \"Keşif / maliyet, FİYATLI\" bölümünü seçerseniz pakete girer.": "يحتوي هذا المشروع على بيانات تجارية: {list}. لا تُكتب في نسخة ‎.vcad في الحزمة؛ ويبقى ملفك الخاص كاملًا. لا تدخل الأسعار الحزمة إلا إذا حددت قسم \"تقدير التكلفة، مع الأسعار\".",
+  "Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.": "لا تتغير أسعار العقد المجمَّد ولا المستخلصات.",
+  "Fiyatı farklı pozlar": "بنود بسعر مختلف",
+  "Geçerli fiyat": "السعر الساري",
+  "Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)": "تقدير التكلفة، مع الأسعار (CSV + XLSX + PDF)",
+  "Metraj (CSV + XLSX), fiyatsız": "جدول الكميات (CSV + XLSX)، بدون أسعار",
+  "Tanımı ya da birimi farklı: başka malzeme olabilir": "الوصف أو الوحدة مختلفة: قد تكون مادة أخرى",
+  "Yeni fiyatlara geç": "الانتقال إلى الأسعار الجديدة",
+  "fiyatı girilmiş keşif kalemi yok": "لا يوجد بند تقدير له سعر",
+  "nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez": "لا يوجد حساب إنارة نقطة بنقطة؛ نتيجة AYD (طريقة اللومن) لا تدخل في هذا التقرير",
+  "{v} V sistem": "نظام {v} V",
+  "Şimdiki fiyatlar kalsın": "الإبقاء على الأسعار الحالية",
+  "Keşifte kullanılan {n} pozun fiyatı \"{name}\" listesinde farklı. Şu anda geçerli liste: {used}.": {
+    "zero": "عدد البنود المستخدمة في التقدير التي يختلف سعرها في القائمة \"{name}\": {n}. القائمة السارية حاليًا: {used}.",
+    "one": "عدد البنود المستخدمة في التقدير التي يختلف سعرها في القائمة \"{name}\": {n}. القائمة السارية حاليًا: {used}.",
+    "two": "عدد البنود المستخدمة في التقدير التي يختلف سعرها في القائمة \"{name}\": {n}. القائمة السارية حاليًا: {used}.",
+    "few": "عدد البنود المستخدمة في التقدير التي يختلف سعرها في القائمة \"{name}\": {n}. القائمة السارية حاليًا: {used}.",
+    "many": "عدد البنود المستخدمة في التقدير التي يختلف سعرها في القائمة \"{name}\": {n}. القائمة السارية حاليًا: {used}.",
+    "other": "عدد البنود المستخدمة في التقدير التي يختلف سعرها في القائمة \"{name}\": {n}. القائمة السارية حاليًا: {used}."
+  },
+  "{n} kalem \"{name}\" listesinin fiyatına geçti": {
+    "zero": "عدد البنود التي تستخدم الآن أسعار القائمة \"{name}\": {n}",
+    "one": "عدد البنود التي تستخدم الآن أسعار القائمة \"{name}\": {n}",
+    "two": "عدد البنود التي تستخدم الآن أسعار القائمة \"{name}\": {n}",
+    "few": "عدد البنود التي تستخدم الآن أسعار القائمة \"{name}\": {n}",
+    "many": "عدد البنود التي تستخدم الآن أسعار القائمة \"{name}\": {n}",
+    "other": "عدد البنود التي تستخدم الآن أسعار القائمة \"{name}\": {n}"
+  }
+}

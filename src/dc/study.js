@@ -6,7 +6,7 @@ import { dcArc, DC_ARC_METHODS } from '../arcflash/dcarc.js';
 import { sizeBattery, cellCount, CHEMS, CHEM_KEYS } from './battery.js';
 import { upsAutonomy, upsRequired } from './ups.js';
 import { ventilation } from './ventilation.js';
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
 
 export const DC_STATE_VERSION = 1;
@@ -209,10 +209,10 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
   if (T?.ok && T.incomplete) add('DC.SC.PARTIAL', 'unchecked', t('Toplam kısa devre akımı eksik, sonuçlar en az değerdir: {list} hesaba katılamadı', { list: eksik }));
   if (!T?.ok && Icu > 0) add('DC.SC.ICU', 'unchecked', t('Kesme kapasitesi KONTROL EDİLEMEDİ: toplam kısa devre akımı hesaplanamadı'));
   if (T?.ok && Icu > 0) {
-    if (T.Ik / 1000 > Icu) add('DC.SC.ICU', 'error', t('Yarı kalıcı kısa devre akımı Ik = {Ik} kA > koruma cihazı DC kesme kapasitesi {Icu} kA', { Ik: (T.Ik / 1000).toFixed(2), Icu }), { Ik: T.Ik, Icu });
-    else if (T.incomplete) add('DC.SC.ICU', 'unchecked', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik en az {Ik} kA, eksik kaynak: {list}', { Ik: (T.Ik / 1000).toFixed(2), list: eksik }), { Ik: T.Ik, Icu });
-    else if (T.IkMax / 1000 > Icu) add('DC.SC.ICU', 'warning', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA\'ya kadar çıkabilir (ip = {ip} kA)', { Ik: (T.Ik / 1000).toFixed(2), Icu, IkMax: (T.IkMax / 1000).toFixed(2), ip: (T.ip / 1000).toFixed(2) }), { Ik: T.Ik, IkMax: T.IkMax, Icu });
-    else if (T.ip / 1000 > Icu) add('DC.SC.IP', 'warning', t('Tepe akım ip = {ip} kA, kesme kapasitesi {Icu} kA\'yı aşıyor (Ik uygun) — cihazın DC tepe dayanımını üretici verisiyle denetleyin', { ip: (T.ip / 1000).toFixed(2), Icu }), { ip: T.ip, Icu });
+    if (T.Ik / 1000 > Icu) add('DC.SC.ICU', 'error', t('Yarı kalıcı kısa devre akımı Ik = {Ik} kA > koruma cihazı DC kesme kapasitesi {Icu} kA', { Ik: numIn(t, (T.Ik / 1000), 2), Icu: numIn(t, Icu) }), { Ik: T.Ik, Icu });
+    else if (T.incomplete) add('DC.SC.ICU', 'unchecked', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik en az {Ik} kA, eksik kaynak: {list}', { Ik: numIn(t, (T.Ik / 1000), 2), list: eksik }), { Ik: T.Ik, Icu });
+    else if (T.IkMax / 1000 > Icu) add('DC.SC.ICU', 'warning', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA\'ya kadar çıkabilir (ip = {ip} kA)', { Ik: numIn(t, (T.Ik / 1000), 2), Icu: numIn(t, Icu), IkMax: numIn(t, (T.IkMax / 1000), 2), ip: numIn(t, (T.ip / 1000), 2) }), { Ik: T.Ik, IkMax: T.IkMax, Icu });
+    else if (T.ip / 1000 > Icu) add('DC.SC.IP', 'warning', t('Tepe akım ip = {ip} kA, kesme kapasitesi {Icu} kA\'yı aşıyor (Ik uygun) — cihazın DC tepe dayanımını üretici verisiyle denetleyin', { ip: numIn(t, (T.ip / 1000), 2), Icu: numIn(t, Icu) }), { ip: T.ip, Icu });
   }
   if (S.arc.on && !girdiArk.length) {
     const basis = S.arc.basis;
@@ -229,7 +229,7 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
       if (!arc.ok) add('DC.ARC.INPUT', 'warning', t('DC ark hesaplanamadı: {errors}', { errors: (arc.main?.errors || []).join('; ') }));
       else {
         const thr = numOr(S.arc.thresholdCal);
-        if (thr > 0 && arc.main.E_cal > thr) add('DC.ARC.THRESH', 'warning', t('DC olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thr} cal/cm² (yaygın uygulama — standart hükmü değildir)', { E_cal: arc.main.E_cal.toFixed(1), thr }), { E_cal: arc.main.E_cal });
+        if (thr > 0 && arc.main.E_cal > thr) add('DC.ARC.THRESH', 'warning', t('DC olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thr} cal/cm² (yaygın uygulama — standart hükmü değildir)', { E_cal: numIn(t, arc.main.E_cal, 1), thr: numIn(t, thr) }), { E_cal: arc.main.E_cal });
         for (const w of [...(arc.doan?.warnings || []), ...(arc.stokes?.warnings || [])]) add('DC.ARC.NOTE', 'info', w);
       }
     }
@@ -265,8 +265,8 @@ export function runBattery(st, { lookup = () => null } = {}) {
     for (const w of batt.unverified) add('DC.BAT.TABLE', 'unchecked', w);
     // yalnız kesin bilinen alt sınır yetersizlik kararı verir; "≤" / "≥" ile kalan aralık kontrol edilemedi
     const secili = rec && d.C_Ah > 0, alt = batt.sinir ? batt.Cmin ?? 0 : batt.C;
-    if (secili && alt <= d.C_Ah + 1e-9 && batt.sinir && !(batt.Cmax != null && batt.Cmax <= d.C_Ah + 1e-9)) add('DC.BAT.SIZE', 'unchecked', t('Seçili akünün ({C_Ah} Ah) yeterliliği KONTROL EDİLEMEDİ: gereken kapasite {sinir} {C} Ah', { C_Ah: d.C_Ah, sinir: batt.sinir, C: batt.C.toFixed(1) }), { C: batt.C, sel: d.C_Ah });
-    if (secili && alt > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', t('Seçili akü {C_Ah} Ah < gereken {C} Ah ({std})', { C_Ah: d.C_Ah, C: batt.C.toFixed(1), std: batt.std }), { C: batt.C, sel: d.C_Ah });
+    if (secili && alt <= d.C_Ah + 1e-9 && batt.sinir && !(batt.Cmax != null && batt.Cmax <= d.C_Ah + 1e-9)) add('DC.BAT.SIZE', 'unchecked', t('Seçili akünün ({C_Ah} Ah) yeterliliği KONTROL EDİLEMEDİ: gereken kapasite {sinir} {C} Ah', { C_Ah: numIn(t, d.C_Ah), sinir: batt.sinir, C: numIn(t, batt.C, 1) }), { C: batt.C, sel: d.C_Ah });
+    if (secili && alt > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', t('Seçili akü {C_Ah} Ah < gereken {C} Ah ({std})', { C_Ah: numIn(t, d.C_Ah), C: numIn(t, batt.C, 1), std: batt.std }), { C: batt.C, sel: d.C_Ah });
   }
   let ups = null;
   if (S.ups.on) {
@@ -279,12 +279,12 @@ export function runBattery(st, { lookup = () => null } = {}) {
     const aut = upsAutonomy({ ...common, C_Ah: numOr(U.C_Ah, ud.C_Ah ?? null), table: useTab ? ud.power : null });
     const req = upsRequired({ ...common, t_min: U.t_min });
     ups = { autonomy: aut, required: req, catalog: urec ? { id: urec.id, description: urec.description } : null };
-    if (!aut.ok && aut.t_max > 0 && numOr(U.t_min) >= aut.t_max) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi en çok {t_max} dk < istenen {t_min2} dk', { t_max: aut.t_max, t_min2: U.t_min }), { t: aut.t_max });
+    if (!aut.ok && aut.t_max > 0 && numOr(U.t_min) >= aut.t_max) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi en çok {t_max} dk < istenen {t_min2} dk', { t_max: aut.t_max, t_min2: numIn(t, U.t_min) }), { t: aut.t_max });
     else if (!aut.ok) add('DC.UPS.INPUT', 'warning', t('KGK yedekleme süresi hesaplanamadı: {errors}', { errors: aut.errors.join('; ') }));
-    else if (aut.sinir && numOr(U.t_min) > aut.t_min) add('DC.UPS.TIME', 'unchecked', t('KGK yedekleme süresi KONTROL EDİLEMEDİ: süre en az {t_min} dk, istenen {t_min2} dk sabit güç tablosunun dışında', { t_min: aut.t_min.toFixed(1), t_min2: U.t_min }), { t: aut.t_min });
-    else if (numOr(U.t_min) > 0 && aut.t_min < U.t_min) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi {t_min} dk < istenen {t_min2} dk', { t_min: aut.t_min.toFixed(1), t_min2: U.t_min }), { t: aut.t_min });
+    else if (aut.sinir && numOr(U.t_min) > aut.t_min) add('DC.UPS.TIME', 'unchecked', t('KGK yedekleme süresi KONTROL EDİLEMEDİ: süre en az {t_min} dk, istenen {t_min2} dk sabit güç tablosunun dışında', { t_min: numIn(t, aut.t_min, 1), t_min2: numIn(t, U.t_min) }), { t: aut.t_min });
+    else if (numOr(U.t_min) > 0 && aut.t_min < U.t_min) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi {t_min} dk < istenen {t_min2} dk', { t_min: numIn(t, aut.t_min, 1), t_min2: numIn(t, U.t_min) }), { t: aut.t_min });
     if (aut.method === 'table') {
-      if (numOr(ud.Vend_V) > 0) add('DC.UPS.NOTE', 'info', t('Sabit güç tablosu {v} V/hücre bitiş gerilimi içindir: süre, KGK\'nın DC alt sınırı en çok {U} V ise geçerlidir', { v: ud.Vend_V, U: +(aut.n * ud.Vend_V).toFixed(1) }));
+      if (numOr(ud.Vend_V) > 0) add('DC.UPS.NOTE', 'info', t('Sabit güç tablosu {v} V/hücre bitiş gerilimi içindir: süre, KGK\'nın DC alt sınırı en çok {U} V ise geçerlidir', { v: numIn(t, ud.Vend_V), U: +(aut.n * ud.Vend_V).toFixed(1) }));
       else add('DC.UPS.TABLE', 'unchecked', t('Sabit güç tablosunun bitiş gerilimi bilinmiyor: yedekleme süresinin KGK DC alt sınırına uygunluğu KONTROL EDİLEMEDİ'));
     }
     if (U.AF == null || U.AF === '') add('DC.UPS.NOTE', 'info', t('KGK yaşlanma çarpanı AF girilmedi: tipik {v} alındı', { v: CHEMS[uchem].AF }));

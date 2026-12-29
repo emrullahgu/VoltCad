@@ -54,6 +54,8 @@ export const MOTOR_MODELS = {
   curve: t('Üretici moment / akım eğrisi'),
   ckt: t('Eşdeğer devre (Ω, kullanıcı)'),
 };
+/** Modelin kısa adı (parantez içi açıklama olmadan): 'dcage' → "Çift kafes" */
+export const motorModelName = (k, out = (s) => s) => out(MOTOR_MODELS[k] || k).split(/ ?[（(]/)[0];
 /** Başlangıç değerleri — PROJE KABULÜDÜR / YAYGIN UYGULAMADIR (standart değeri değildir); üretici verisi esastır */
 export const MD_DEFAULTS = Object.freeze({
   version: MD_VERSION,
@@ -762,7 +764,7 @@ export function endPctRange(D, f) {
 export function motorDynCsv(D, { points = 500 } = {}) {
   const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${csvValue(D.settings.dt)} s`, tOut('son hız = %{v1} ns', { v1: endPctRange(D, (x) => fx(x, 1).replace(/[.,]0$/, '')) })], []];
   rows.push([tOut('Motor'), tcOut('kayıt', 'Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A', 'n/ns %']);
-  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1), fx(endPct(r), 1)]);
+  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), motorModelName(r.mdl.kind, toOut), fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1), fx(endPct(r), 1)]);
   for (const r of D.results) {
     if (!r.sim.samples?.t?.length) continue;
     rows.push([]);

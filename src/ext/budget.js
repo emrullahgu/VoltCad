@@ -19,7 +19,7 @@ import { readPdfTable, priceListPdf } from '../prices-pdf.js';
 import { loadPdfjs } from '../pdfimport.js';
 import { readWorkbook, writeXlsx, XLSX_MIME } from '../xlsx.js';
 import { autoMatch, replaceList } from '../boqcost.js';
-import { compute, costState, refreshCostView, lostNote } from './boqcost.js';
+import { compute, costState, refreshCostView, lostNote, priceChoice } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState, selectedForms } from './reports.js';
 import { t, tOut } from '../i18n.js';
@@ -306,9 +306,13 @@ export async function priceImportFlow(file = null) {
     if (!cfg.ok) throw new Error(t('Sütun eşlemesi kurulamadı: {v} yok', { v: cfg.missing.join(', ') }));
     const r = parseWithMapping(s, cfg, { name: f.name.replace(/\.[^.]+$/, ''), currency: st.currency, source: f.name });
     if (r.errors.length) throw new Error(r.errors.join('; '));
-    return { ...importParsedList(r.list, { sig: cfg.sig, cfg }), warnings: r.warnings };
+    const out = { ...importParsedList(r.list, { sig: cfg.sig, cfg }), warnings: r.warnings };
+    await priceChoice(out.list.id);
+    return out;
   }
-  return wizard(H, f, src, sheets, st);
+  const done = await wizard(H, f, src, sheets, st);
+  if (done) await priceChoice(done.list.id);
+  return done;
 }
 
 function wizard(H, f, src, sheets, st) {

@@ -212,6 +212,7 @@ function zoneDialog(ed) {
       } }, t('Bölgeleri çiz / güncelle')),
       h('button', { class: 'btn small', type: 'button', onclick: () => { done(null); H().editor.run('EXLISTE'); } }, t('Ex ekipman listesi…')));
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Tehlikeli bölgeler (ATEX) — salım kaynakları')), body, toolbar, out,
       h('p', { class: 'note' }, t('Bölge türü ve yayılım mesafesi proje girdisidir (IEC 60079-10-1 / -10-2 değerlendirmesi). VoltCAD yalnız bölge içindeki ekipmanın uygunluğunu denetler (EPL, grup, sıcaklık sınıfı). ')
         + t('"Tahmin" düğmesi basitleştirilmiş bir serbest jet tahminidir ve "doğrulanmalı" etiketlidir. Örnek maddeler kurgusaldır; gerçek değerleri SDS / IEC 60079-20-1 verisinden girin. ')
@@ -361,6 +362,7 @@ function listDialog() {
       body._audit = a;
     };
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Ex ekipman listesi')), body,
       h('p', { class: 'note' }, t('Denetim: ekipmanın ekleme noktası bölge sınırının içindeyse en ağır bölgenin gerektirdiği EPL, en zorlu madde grubu ve en düşük tutuşma sıcaklığı uygulanır. Ex verisi önceliği: EXISARET > blok özniteliği (EX) > katalog kaydı. ')
         + t('Bulgular MESAJLAR panelinde "atex" paketiyle de görünür.')),

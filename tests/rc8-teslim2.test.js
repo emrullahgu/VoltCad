@@ -62,7 +62,7 @@ test('PROJEPAKET: keşif bölümü seçilmeyince fiyatlar hesap raporuyla da git
     assert.match(bare, /Kayıplar ve enerji verimliliği/, 'teknik bölüm kalır');
     assert.match(w1, /hesap raporu/i);
     // keşif bölümü seçiliyse maliyet bölümü raporda kalır; hak ediş yalnız açık istekle
-    const [mid] = await text({ keys: ['elreport', 'boq'] });
+    const [mid] = await text({ keys: ['elreport', 'cost'] });
     assert.match(mid, cost); assert.doesNotMatch(mid, pay);
   } finally { setHost(null); }
 });
