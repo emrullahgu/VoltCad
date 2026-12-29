@@ -1,5 +1,5 @@
 {
-  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "للدائرة التي لا يُتوقع لها حمل، اكتب Spare في الوصف",
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "للدارة التي لا يُتوقع لها حمل، اكتب Spare في الوصف",
   "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "جدول {Vt} V/خلية صالح مع {n} خلية عندما لا يتجاوز Umin = {U} V: إذا سمحت الأحمال بذلك فأدخل هذه القيمة في حقل Umin [V]",
   "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "القيمة الدنيا لقوس التيار المستمر تخص مدة القوس المُدخلة فقط: إذا اختلف زمن الفصل عند التيار الفعلي فقد تكون الطاقة أصغر أو أكبر"
 }
