@@ -8,6 +8,7 @@
 //     armatürün dönüş / eğim / ayna duruşuyla çizilir; ışık yayan yüzeyler parlak renkle gösterilir.
 // Saf kod: src/light/gldf.js, src/light/l3d.js. Saklama: .vcad proje verisi (extData 'photometry' ve 'gldf').
 import { registerCommand, registerAction, registerMenuItem, registerFileImporter, registerView3DAddon, getHost, extData } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { readGldf, resolveVariant, variantLabel, gldfMeta, isZip } from '../light/gldf.js';
 import { l3dToRecord, unpackMesh, packedChars, placementMatrix, boxTris } from '../light/l3d.js';
 import { parsePhotometryEx, addFile, pruneFiles, typesFromLibrary, hashText } from '../light/phfile.js';
@@ -35,6 +36,7 @@ function geoStore() {
   if (g.show3d == null) g.show3d = true;
   return g;
 }
+registerExtBlank(KEY, geoStore);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 function nextTypeId(s) {
   const used = new Set(s.types.map((tl) => String(tl.id).toUpperCase()));

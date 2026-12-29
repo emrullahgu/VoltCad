@@ -8,6 +8,7 @@
 // Kalıcılık: proje eklenti verisi extData('budget') (.vcad): seçili şablon, hazırlayan, projeye özel şablonlar, hatırlanan
 // sütun eşlemeleri (başlık imzasına göre). Belge: docs/features/budget.md
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSource, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   parseSpecForm, normalizeSpec, buildSpec, catalogLinks, specText, specReportRows, specTableRows, specPdf, SPEC_SOURCE, SPEC_STATUS,
 } from '../spec/sartname.js';
@@ -56,6 +57,7 @@ export function budgetState() {
   if (!st.profiles || typeof st.profiles !== 'object') st.profiles = {};
   return st;
 }
+registerExtBlank(KEY, budgetState);
 const persist = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 
 /** Tüm şablonlar: yerleşik + projeye özel (aynı kimlikte proje şablonu kazanır) */

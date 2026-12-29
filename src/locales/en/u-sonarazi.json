@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "Terrain layout is not compliant or could not be checked",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Enter the missing values in the GESYERLES window, or change the layout and place it again; “Show in drawing” next to a reason selects those tables",
+  "Yerleşim eksik veriyle yapıldı": "The layout was made with missing data",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Enter the missing values in the GESYERLES window and place the layout again",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "the module dimensions are example values; the datasheet dimensions of the selected module were not entered",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "placed without strings, DC cable not calculated",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "The DC cable loss was taken with the string cable length of {a} m from GESDC; the longest string run in the drawing is {b} m, the difference is at most {w} percentage points",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "The DC cable loss is not final: the string cable length in GESDC is {a} m, the longest string run in the drawing is {b} m. The {v} % found with {a} m was used; with {b} m for every string it would be {w} %. In the GESDC window, take the longest run from the drawing and calculate again",
+  "Kayıtlı yıllık verim kesin değil": "The stored annual yield is not final",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Enter the missing values and calculate again with {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: the stored annual yield is not final; missing: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "the numbers contain a thousands separator: in Excel, turn off the thousands separator in the number format of the columns and save the file again (like 482000,92)"
+}

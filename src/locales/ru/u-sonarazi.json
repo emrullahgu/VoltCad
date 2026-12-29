@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "Размещение на рельефе не соответствует требованиям или его не удалось проверить",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Введите недостающие значения в окне GESYERLES либо измените размещение и разместите заново; «Показать на чертеже» рядом с причиной выбирает эти столы",
+  "Yerleşim eksik veriyle yapıldı": "Размещение выполнено при неполных данных",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Введите недостающие значения в окне GESYERLES и разместите заново",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "размеры модуля взяты из примера; размеры из паспорта выбранного модуля не введены",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "размещено без стрингов, кабель DC не рассчитан",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "Потери в кабеле DC взяты по длине кабеля стринга {a} м из GESDC; самая длинная линия стринга на чертеже {b} м, разница не более {w} процентного пункта",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "Потери в кабеле DC не окончательны: длина кабеля стринга в GESDC {a} м, самая длинная линия стринга на чертеже {b} м. В расчёт вошли {v} %, найденные для {a} м; при {b} м для всех стрингов было бы {w} %. В окне GESDC возьмите самую длинную линию с чертежа и пересчитайте",
+  "Kayıtlı yıllık verim kesin değil": "Сохранённая годовая выработка не окончательна",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Введите недостающие значения и пересчитайте командой {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: сохранённая годовая выработка не окончательна; отсутствуют данные: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "в числах есть разделитель тысяч: уберите его в Excel из числового формата столбцов и сохраните файл заново (например, 482000,92)"
+}

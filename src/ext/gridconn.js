@@ -12,6 +12,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
   registerCommitHook, registerGridConnSource, extData, extOpen, getHost, registerDocState,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { findingId, registerPack, getPack } from '../rules.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
@@ -27,7 +28,7 @@ import { cableLookup } from './loadflow.js';
 import { normalizeDesign } from '../pv/strings.js';
 import { studyStamp } from '../ui/studytab.js';
 import * as CAT from './catalog.js';
-import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
+import { t, tn, tOut, numLocale, localeNum, getOutLang, tc, tcOut } from '../i18n.js';
 import { ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
@@ -53,6 +54,7 @@ export function dgState() {
   Object.assign(raw, n);
   return raw;
 }
+registerExtBlank(KEY, dgState);
 let saveTimer = null;
 const persist = () => {
   clearTimeout(saveTimer);
@@ -353,7 +355,7 @@ registerReportSection((D, ctx = {}) => {
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
 export function dgReport(D, A) {
-  const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
   const st = A.settings;
   D.heading(tOut('Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), 2);
   D.para(DG_REFS.disclaimer, 8, { color: '0.55 0.1 0.1' });

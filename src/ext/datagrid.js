@@ -9,6 +9,7 @@
 // formüller (formulas[kaynak anahtarı][satır anahtarı][sütun anahtarı]) ve hesap sütunları (calc[kaynak anahtarı]).
 // Formül katmanı: src/formula/gridlayer.js (Dalga 3, docs/features/formula.md).
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, extData, getHost, getApi, registry } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { GridModel, createGrid } from '../ui/grid.js';
 import {
   entitySource, entityTypes, attributeSource, attributeBlocks, entityOps, circuitSource, circuitPlan, applyCircuitPatches,
@@ -43,6 +44,7 @@ export function state() {
   if (!st.calc || typeof st.calc !== 'object') st.calc = {};
   return st;
 }
+registerExtBlank(KEY, state);
 /** Yerleşik + proje profilleri (aynı kimlikte proje profili kazanır) */
 export function allProfiles() {
   const out = new Map(BUILTIN_PROFILES.map((p) => [p.id, p]));

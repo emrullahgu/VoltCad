@@ -1,6 +1,7 @@
 // Topraklama ağı (IEEE Std 80-2013): Hesap sekmesi, TOPRAKAG komutu ve elektrik raporu bölümü.
 // Hesap mantığı src/earthgrid.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, gridNoteIssue, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
@@ -28,6 +29,7 @@ export function egState() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in st)) st[k] = v;
   return st;
 }
+registerExtBlank(KEY, egState);
 /** Proje kapsamlı topraklama yöntemi (tek seçim yeri: src/earthing/method.js; ayar ext.earthing) */
 function earthSetting(create = false) {
   const H = getHost();

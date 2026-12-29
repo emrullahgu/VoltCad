@@ -617,19 +617,19 @@ function monitorNotify(ev) {
   if (h?.toast) h.toast(text); else msg(text);
 }
 let pollTimer = null;
-let pollDoc; // son yoklamadaki bağlı belge
+let pollDoc, pollLoad; // son yoklamadaki bağlı belge ve yüklemesi: aynı belge nesnesine dosya açılınca geri alma yığını yenilenir (document.js load, loadNative)
 const boundDoc = () => { const d = SYSVARS.ctx?.doc; return d && typeof d === 'object' ? d : null; };
 /**
  * İzlenen erişimcili değişkenleri yoklar (dışarıdan değişiklik → 'change', source 'poll').
  * Bağlı belge değiştiyse (çizim açma / sekme değiştirme) çizim kapsamlı değerler sessizce yeniden temellenir:
- * başka belgeye geçmek bir değişiklik değildir. Dönüş: yayılan olaylar.
+ * başka belgeye geçmek ya da dosya açmak bir değişiklik değildir. Dönüş: yayılan olaylar.
  */
 export function pollMonitored() {
   const names = monitorState().list.map((w) => w.name).filter((n) => SYSVARS.entry(n)?.get);
   const d = boundDoc();
-  if (d !== pollDoc) {
+  if (d !== pollDoc || d?.undoStack !== pollLoad) {
     const first = pollDoc === undefined;
-    pollDoc = d;
+    pollDoc = d; pollLoad = d?.undoStack;
     for (const n of names) if (first || SYSVARS.entry(n)?.scope === 'drawing') pollLast[n] = SYSVARS.get(n);
   }
   return SYSVARS.poll(names, pollLast);
@@ -637,7 +637,7 @@ export function pollMonitored() {
 function startPolling() {
   if (pollTimer || typeof globalThis.window === 'undefined') return;
   for (const w of monitorState().list) if (SYSVARS.has(w.name)) pollLast[w.name] = SYSVARS.get(w.name);
-  pollDoc = boundDoc();
+  pollDoc = boundDoc(); pollLoad = pollDoc?.undoStack;
   pollTimer = setInterval(() => {
     if (!getSysvar('VCSYSMON', 1)) return;
     try { pollMonitored(); } catch { /* yok say */ }

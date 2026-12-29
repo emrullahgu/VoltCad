@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "Implantation sur terrain non conforme ou non vérifiable",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Saisissez les valeurs manquantes dans la fenêtre GESYERLES, ou modifiez l’implantation et replacez-la ; « Afficher dans le dessin » à côté du motif sélectionne ces tables",
+  "Yerleşim eksik veriyle yapıldı": "Implantation réalisée avec des données manquantes",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Saisissez les valeurs manquantes dans la fenêtre GESYERLES et replacez l’implantation",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "les dimensions du module sont des valeurs d’exemple ; celles de la fiche technique du module choisi n’ont pas été saisies",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "implanté sans chaînes, câble CC non calculé",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "La perte dans le câble CC a été reprise avec la longueur de câble de chaîne de {a} m de GESDC ; le plus long parcours de chaîne du dessin est de {b} m, l’écart est d’au plus {w} points",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "Perte dans le câble CC non définitive : la longueur du câble de chaîne est de {a} m dans GESDC, le plus long parcours de chaîne du dessin est de {b} m. Le calcul utilise les {v} % obtenus avec {a} m ; avec {b} m pour toutes les chaînes, ce serait {w} %. Dans la fenêtre GESDC, reprenez le plus long parcours du dessin et recalculez",
+  "Kayıtlı yıllık verim kesin değil": "Le productible annuel enregistré n’est pas définitif",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Saisissez les valeurs manquantes et recalculez avec {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM : le productible annuel enregistré n’est pas définitif ; données manquantes : {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "les nombres contiennent un séparateur de milliers : dans Excel, supprimez-le du format de nombre des colonnes et enregistrez à nouveau le fichier (par ex. 482000,92)"
+}

@@ -277,7 +277,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   // çizimdeki en uzun hat bilinmiyorsa girilen boyla bulunan "uygun" kesin değildir
   const openText = open?.drawn ? t(' — kontrol edilemedi: çizimdeki modül ya da string hatları yerleştirmeden sonra silinmiş, taşınmış ya da çoğaltılmış (GESYERLES ile yeniden yerleştirin)') : open?.stale ? t(' — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)') : open?.wait ? t(' — kontrol edilemedi: arazi yüzeyi onay bekliyor, çizimdeki string hatlarının boyu taslaktır (GESARAZI)') : open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz
-  let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
+  let lossW = 0, lossDrawn = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
     const g = { mppt: m.mppt, ns: m.ns, np: m.np };
     const tag = tagOf(g, many);
@@ -397,6 +397,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     g.loss_W = (pStr + pMain) * nInv;
     g.Pdc_W = mod.Pmax_W > 0 ? m.ns * m.np * mod.Pmax_W * nInv : null;
     lossW += g.loss_W;
+    lossDrawn += g.drawnL ? g.loss_W + pStr * nInv * (g.drawnL / sc.L - 1) : g.loss_W;
     if (g.combinerUsed) { boxes += g.layout.boxes * nInv; fuses += g.layout.fuses.reduce((a, b) => a + b, 0) * nInv; }
     else if (g.fuse.provided) fuses += g.fuse.count * nInv;
     strLen += (sc.L ?? 0) * 2 * m.np * nInv;
@@ -454,7 +455,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   const ok = birlesik(checks.map((k) => (k.ok === false && k.severity !== 'error' ? true : k.ok)));
   return {
     ok, errors: [], groups, ac, checks, notes, sit, design: d, cfg: c, strings: r,
-    totals: { loss_W: lossUnknown ? null : lossW, loss_pct: Pdc > 0 && !lossUnknown ? (100 * lossW) / Pdc : null, Pdc_W: Pdc, boxes, fuses, runOpen: open, drawnStr_m: run == null ? null : Math.max(...groups.map((g) => stringPart(run, g.combinerUsed, c.main.L))), strLen_m: strLen, mainLen_m: mainLen, nInv, Pac_W: ac.Pac_W },
+    totals: { loss_W: lossUnknown ? null : lossW, loss_pct: Pdc > 0 && !lossUnknown ? (100 * lossW) / Pdc : null, Pdc_W: Pdc, boxes, fuses, runOpen: open, drawnRun: Pdc > 0 && groups.some((g) => g.drawnL) ? { set: c.string.L, run: Math.max(...groups.map((g) => g.drawnL || 0)), loss_pct: lossUnknown ? null : (100 * lossDrawn) / Pdc } : null, drawnStr_m: run == null ? null : Math.max(...groups.map((g) => stringPart(run, g.combinerUsed, c.main.L))), strLen_m: strLen, mainLen_m: mainLen, nInv, Pac_W: ac.Pac_W },
   };
 }
 

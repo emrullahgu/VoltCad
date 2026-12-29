@@ -5,6 +5,7 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerReportSection, registerExportItem,
   registerLispInstaller, registerXdataField, extData, getHost, getShortCircuit,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { CONFIGS, CONFIG_LABEL, TYPICAL, OPEN_AIR, COEF } from '../arcflash/ieee1584.js';
 import { DEFAULT_STATE, normalizeState, normalizeBusCfg, applyTypical, runArcStudy, studyBuses, arcCsv, resultRows, RESULT_COLS, PROT_SOURCES } from '../arcflash/study.js';
 import { defaultDguvSettings } from '../arcflash/dguv.js';
@@ -29,6 +30,7 @@ export function arcState() {
   const st = H?.project?.() ? extData(KEY, DEFAULT_STATE()) : (fallback ||= DEFAULT_STATE());
   return normalizeState(st);
 }
+registerExtBlank(KEY, arcState);
 /** Salt okunur durum: proje verisi yoksa oluşturmaz (sekme, rapor, kural paketi, dışa aktarım) */
 export function peekState() {
   const raw = getHost()?.project?.()?.ext?.[KEY];

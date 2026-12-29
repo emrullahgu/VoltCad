@@ -13,6 +13,7 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerTab, registerView3DAddon,
   registerRoomProvider, registerTxHook, registry, getHost, extData, getRooms,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   buildRoom, sanitizeRoomDef, encodeRoomDef, decodeRoomDef, sanitizeOpeningDef, encodeOpeningDef, decodeOpeningDef, sanitizeObstacleDef,
   encodeObstacleDef, decodeObstacleDef, attachToWall, classifyOpeningBlock, orientedFootprint, roomStats, roomIndex, walls, toThree,
@@ -45,6 +46,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.params)) s.params[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const isPoly = (e) => e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D';
 const isClosedPoly = (e) => isPoly(e) && (e.flag & 1) && (e.vertices?.length || 0) >= 3;

@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "Rozmieszczenie w terenie jest niezgodne lub nie można go sprawdzić",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Wprowadź brakujące wartości w oknie GESYERLES albo zmień rozmieszczenie i rozmieść ponownie; „Pokaż na rysunku” obok przyczyny wybiera te stoły",
+  "Yerleşim eksik veriyle yapıldı": "Rozmieszczenie wykonano przy brakujących danych",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Wprowadź brakujące wartości w oknie GESYERLES i rozmieść ponownie",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "wymiary modułu są wartościami przykładowymi; nie wprowadzono wymiarów z karty katalogowej wybranego modułu",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "rozmieszczono bez łańcuchów, kabla DC nie obliczono",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "Stratę w kablu DC przyjęto dla długości kabla łańcucha {a} m z GESDC; najdłuższa trasa łańcucha na rysunku ma {b} m, różnica wynosi najwyżej {w} punktu procentowego",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "Strata w kablu DC nie jest ostateczna: długość kabla łańcucha w GESDC wynosi {a} m, a najdłuższa trasa łańcucha na rysunku {b} m. Do obliczeń przyjęto {v} % dla {a} m; przy {b} m dla wszystkich łańcuchów byłoby {w} %. W oknie GESDC przyjmij najdłuższą trasę z rysunku i oblicz ponownie",
+  "Kayıtlı yıllık verim kesin değil": "Zapisany uzysk roczny nie jest ostateczny",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Wprowadź brakujące wartości i oblicz ponownie poleceniem {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: zapisany uzysk roczny nie jest ostateczny; brakuje: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "liczby zawierają separator tysięcy: w programie Excel usuń go z formatu liczb w kolumnach i zapisz plik ponownie (np. 482000,92)"
+}

@@ -5,6 +5,7 @@
 import { boxMax } from '../ui/numinput.js';
 import { typedPoint } from '../cmdline/coord.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost, getShortCircuit } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, followName, tripModel, stepsOf, applySetting, normalizeTccDevice, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
 } from '../tcc/devices.js';
@@ -37,6 +38,7 @@ export function tccState() {
   const st = H?.project?.() ? extData(KEY, DEFAULT_STUDY()) : (fallback ||= DEFAULT_STUDY());
   return normalizeStudy(st);
 }
+registerExtBlank(KEY, tccState);
 /** Ik değerleri panodan alındıysa panonun en büyük toprak arızası akımı (Ik1 maks, KISADEVRE hesabı); bütün kaynaklar bilinmiyorsa null */
 export function panelEarth(st) {
   if (st?.Ik?.from !== 'pano') return null;

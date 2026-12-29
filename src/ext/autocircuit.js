@@ -55,6 +55,8 @@ const numText = (v) => { const W = parsePowerW(v); return W == null ? '' : Strin
 const syncOpt = (p) => ({ hand: 'same', extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, panels: getHost().project().list.map((q) => q.name) });
 
 // ---------------- AUTODEVRE ----------------
+/** Dizi eklemesi satır × sütun kadar semboldür; pencere başlığı, tablo ve önizleme aynı sayıyı yazar */
+const countOf = (ents) => ents.reduce((n, e) => n + (e ? symbolCount(e) : 0), 0);
 async function autoCircuit() {
   const H = getHost(), { app, editor } = H;
   const doc = H.doc;
@@ -122,7 +124,7 @@ async function autoCircuit() {
   H.renderLayers();
   editor.sel.clear(); editor.selectionChanged();
   H.renderer.request();
-  const skipped = ids.length - effIds.length;
+  const skipped = countOf(ids.filter((id) => !effIds.includes(id)).map((id) => doc.items.get(id)?.e));
   await resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes, hand });
 }
 
@@ -131,7 +133,7 @@ function setupDialog(H, doc, ids, proj) {
   const saved = lsGet(LS_OPT);
   const symPow = lsGet(LS_POW);
   const ents = ids.map((id) => doc.items.get(id).e);
-  const assignedN = ents.filter(isAssigned).length;
+  const assignedN = countOf(ents.filter(isAssigned));
   const panos = new Set(ents.map((e) => getAttr(e, 'PANO')).filter(Boolean));
   const defPano = panos.size === 1 && proj.list.some((p) => p.name === [...panos][0]) ? [...panos][0] : curPanel(proj).name;
   const unitM = H.unitMm() / 1000;
@@ -252,7 +254,7 @@ function setupDialog(H, doc, ids, proj) {
     reChk.addEventListener('change', () => { types = renderPower(); update(); });
     types = renderPower();
 
-    f.append(h('h2', {}, t('Otomatik devre oluşturma — {idsCount} sembol', { idsCount: ids.length })),
+    f.append(h('h2', {}, t('Otomatik devre oluşturma — {idsCount} sembol', { idsCount: countOf(ids.map((id) => doc.items.get(id).e)) })),
       h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap;align-items:flex-end' },
         h('label', {}, t('Pano'), pSel), h('label', {}, t('Başlangıç devre no'), noIn),
         h('label', { class: 'chk', title: t('Kapalıysa cetvelde aynı numaralı satır bu devreyle güncellenir. Çizimde başka sembolü olan devre numaraları her durumda atlanır.') }, skipChk, t('Cetvelde dolu numaraları atla'))),

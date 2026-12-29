@@ -12,6 +12,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSource, extData, extOpen, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { pvStore } from './pvstrings.js';
 import { currentPvDesign } from './pvelec.js';
 import { reportContext, state as reportsState } from './reports.js';
@@ -47,6 +48,7 @@ export function commStore() {
   if (!s.items || typeof s.items !== 'object') s.items = {};
   return s;
 }
+registerExtBlank(KEY, commStore);
 let saveTimer = null;
 function persist() {
   clearTimeout(saveTimer);

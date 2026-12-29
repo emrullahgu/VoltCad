@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "La disposición sobre terreno no es conforme o no se pudo verificar",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Introduzca los valores que faltan en la ventana GESYERLES o cambie la disposición y colóquela de nuevo; «Mostrar en el dibujo», junto al motivo, selecciona esas mesas",
+  "Yerleşim eksik veriyle yapıldı": "La disposición se hizo con datos incompletos",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Introduzca los valores que faltan en la ventana GESYERLES y coloque de nuevo la disposición",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "las dimensiones del módulo son valores de ejemplo; no se introdujeron las de la hoja de datos del módulo elegido",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "colocado sin formar strings, cable CC no calculado",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "La pérdida en el cable CC se tomó con la longitud de cable de string de {a} m de GESDC; el recorrido de string más largo del dibujo es de {b} m, la diferencia es como máximo de {w} puntos",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "La pérdida en el cable CC no es definitiva: la longitud del cable de string en GESDC es de {a} m y el recorrido de string más largo del dibujo es de {b} m. Se usó el {v} % obtenido con {a} m; con {b} m en todos los strings sería el {w} %. En la ventana GESDC, tome el recorrido más largo del dibujo y calcule de nuevo",
+  "Kayıtlı yıllık verim kesin değil": "La producción anual guardada no es definitiva",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Introduzca los valores que faltan y calcule de nuevo con {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: la producción anual guardada no es definitiva; faltan: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "los números llevan separador de miles: en Excel, quítelo del formato de número de las columnas y guarde de nuevo el archivo (por ejemplo, 482000,92)"
+}

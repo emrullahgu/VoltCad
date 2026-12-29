@@ -7,6 +7,7 @@ import { pathKey } from './model.js';
 import { VD_DEFAULTS } from '../panel.js';
 import { RATING_DEFAULTS } from '../cabinet.js';
 import { extContent, isExtStart, extPart } from '../ext-api.js';
+import { extUnused } from '../extblank.js';
 import { t, N_ } from '../i18n.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
@@ -142,9 +143,9 @@ export function projectParts(p, blank) {
   const out = { lost: [], settings: [] };
   if (!p) return out;
   const { list, cur, source, meta, ext = {}, ...rest } = p, has = (x) => projectSig(x) !== projectSig({ list: [] });
-  const live = Object.keys(ext).filter((k) => has({ list: [], ext: { [k]: ext[k] } }));
+  const live = Object.keys(ext).filter((k) => has({ list: [], ext: { [k]: ext[k] } }) && !extUnused(k, extContent(ext[k])));
   if (projectSig({ list, source }) !== projectSig({ list: blank?.list, source: blank?.source })) out.lost.push(t('pano cetvelleri, devreler ve pano hesap ayarları'));
-  if (has({ list: [], meta }) || Object.keys(ext.fields?.custom || {}).length) out.lost.push(t('proje bilgileri (DWGPROPS)'));
+  if (has({ list: [], meta: { ...meta, date: '' } }) || /* tarihi pencereler kendiliğinden yazar */ Object.keys(ext.fields?.custom || {}).length) out.lost.push(t('proje bilgileri (DWGPROPS)'));
   for (const [label, keys, set] of PARTS) if (live.some((k) => (keys[k] === 1 ? true : keys[k]?.(ext[k])))) out[set ? 'settings' : 'lost'].push(t(label));
   if (has({ list: [], ...rest }) || live.some((k) => !NAMED.has(k) && k !== 'fields')) out.lost.push(t('öbür hesap ayarları ve sonuçları'));
   else if (live.some((k) => SIDE[k]?.(ext[k]))) out.settings.push(t('öbür hesap ayarları ve sonuçları'));

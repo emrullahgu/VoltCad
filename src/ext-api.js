@@ -43,12 +43,16 @@ export function registerLispInstaller(fn) { registry.lispInstallers.push(fn); }
 
 /** Proje kapsamlı eklenti verisi (.vcad ve tarayıcıda saklanır) */
 export function extData(key, init = {}) {
+  if (probe) return (probe[key] ||= init);
   const p = host?.project?.();
   if (!p) return init;
   p.ext = p.ext || {};
   if (!p.ext[key]) { p.ext[key] = init; noteDefault(init); }
   return p.ext[key];
 }
+let probe = null;
+/** Birimin başlangıç kaydı projeye yazılmadan kurulsun (src/extblank.js): extData bu nesneye yazar. @returns {object|null} önceki */
+export const setProbe = (p) => { const old = probe; probe = p; return old; };
 // Kendiliğinden oluşan başlangıç verisi değişiklik sayılmaz (src/tabs/projects.js projectSig). Pencereler eksik alanları nesneyi oluşturdukları
 // işin içinde doldurur: o işin sonundaki içerik de başlangıçtır. Kullanıcının değerini o anda yazan yollar projeyi en geç 0,3 sn'de kaydeder; kayıt geldiyse
 // o içerik başlangıç sayılmaz (yanlışlıkla sormak, soru sormadan veri kaybetmekten iyidir).

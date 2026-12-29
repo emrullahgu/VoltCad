@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "Belegung im Gelände nicht konform oder nicht prüfbar",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Geben Sie die fehlenden Werte im Fenster GESYERLES ein oder ändern Sie die Belegung und platzieren Sie sie neu; „In Zeichnung anzeigen“ neben dem Grund wählt diese Tische aus",
+  "Yerleşim eksik veriyle yapıldı": "Belegung mit unvollständigen Daten erstellt",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Fehlende Werte im Fenster GESYERLES eingeben und die Belegung neu platzieren",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "Die Modulmaße sind Beispielwerte; die Datenblattmaße des gewählten Moduls wurden nicht eingegeben",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "ohne Stränge platziert, DC-Kabel nicht berechnet",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "Der DC-Kabelverlust wurde mit der Strangkabellänge {a} m aus GESDC übernommen; die längste Strangleitung der Zeichnung ist {b} m lang, der Unterschied beträgt höchstens {w} Prozentpunkte",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "DC-Kabelverlust nicht endgültig: Die Strangkabellänge in GESDC beträgt {a} m, die längste Strangleitung der Zeichnung {b} m. Gerechnet wurde mit den für {a} m ermittelten {v} %; mit {b} m für alle Stränge wären es {w} %. Übernehmen Sie im Fenster GESDC die längste Leitung der Zeichnung und rechnen Sie neu",
+  "Kayıtlı yıllık verim kesin değil": "Gespeicherter Jahresertrag ist nicht endgültig",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Fehlende Werte eingeben und mit {cmd} neu berechnen",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: gespeicherter Jahresertrag nicht endgültig; es fehlen: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "die Zahlen enthalten Tausendertrennzeichen: Entfernen Sie in Excel das Tausendertrennzeichen aus dem Zahlenformat der Spalten und speichern Sie die Datei erneut (z. B. 482000,92)"
+}

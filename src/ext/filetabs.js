@@ -245,7 +245,15 @@ function commitEdits() {
 // ---------------------------------------------------------------- pencereler
 const modalOpen = () => HAS_DOM && !!document.querySelector('dialog[open]');
 /** Sorulan çizim etkindir (closeTab / confirmQuit önce sekmesine geçer) → 'save' | 'discard' | null */
-const askClose = async () => (await host.app.fileOps.saver.askUnsaved()).k;
+const askClose = async () => { dropNote(document.querySelector('#toast')); return (await host.app.fileOps.saver.askUnsaved()).k; };
+let localNote = ''; // ekrandaki "yalnız bu bilgisayarda saklanır" bildirimi
+/** Kapatma sorusu "kaydetmezseniz silinir" der: aynı veri için "saklanır" diyen bildirim onunla birlikte ekranda kalmaz; öbür uyarılar kalır */
+export function dropNote(el, text = localNote) {
+  const l = text && el?._lines?.find((x) => x.text === text);
+  if (!l) return;
+  l.node.remove(); el._lines = el._lines.filter((x) => x !== l);
+  if (!el._lines.length) el.classList.remove('on');
+}
 const MEM = {
   heap: () => t('Açık çizimler belleğin büyük bölümünü kullanıyor. Kaydedip kullanmadığınız çizimleri kapatın.'),
   items: () => t('Açık çizimlerde çok sayıda nesne var; uygulama yavaşlayabilir. Kullanmadığınız çizimleri kapatın.'),
@@ -257,7 +265,7 @@ const SAY = {
   modal: () => toast(t('Dosya, açık pencere kapanınca açılacak.')),
   already: (name) => toast(t('{name} zaten açık; sekmesine geçildi.', { name })),
   project: () => toast(t('Pano projesi DXF dosyasına yazılmaz. Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
-  projlocal: (list) => toast(t('DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.', { list: list.join(', ') }), true),
+  projlocal: (list) => toast(localNote = t('DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.', { list: list.join(', ') }), true),
   projcarry: () => toast(t('Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.')),
   projfull: () => toast(t('Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
   recfail: () => toast(t('Kurtarma kaydı yazılamadı (depolama dolu olabilir). Çizimlerinizi kaydedin.'), true),

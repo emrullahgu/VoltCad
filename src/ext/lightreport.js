@@ -8,6 +8,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerReportSource, getHost, extData, registry, lightEnergy,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { assembleModel, buildLightReport, reportSection, complianceRows, profileTable, roomResult, mark, fmt, RESPONSIBILITY } from '../light/lightreport.js';
 import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
@@ -35,6 +36,7 @@ function store() {
   s.options = { ...OPT_DEFAULTS, ...(s.options && typeof s.options === 'object' ? s.options : {}) };
   return s;
 }
+registerExtBlank(KEY, store);
 /** Kendi anahtarlarını prototipsiz nesneye kopyalar (JSON.parse '__proto__' anahtarını kendi özelliği olarak verir) */
 function roomsMap(src) {
   const out = Object.create(null);

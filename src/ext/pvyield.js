@@ -11,6 +11,7 @@ import { boxMax } from '../ui/numinput.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, getHost, registerDocState,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups, yieldIncomplete, normalizeSystem } from '../pv/yield.js';
 import { normalizeDesign } from '../pv/strings.js';
 import { TEMP_MODELS, PVSYST_PRESETS, SAPM_PRESETS } from '../pv/celltemp.js';
@@ -74,6 +75,7 @@ export function yieldStore() {
   s.losses.transformer = { ...d.losses.transformer, ...(s.losses.transformer || {}) };
   return s;
 }
+registerExtBlank(KEY, yieldStore);
 let saveTimer = null;
 function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); }
 
@@ -175,6 +177,9 @@ export function buildInputs(s = yieldStore()) {
       if (er?.totals && Ls.dcFromElec && er.totals.loss_pct != null) { losses.dcWiring_pct = er.totals.loss_pct; losses.dcWiringSource = tOut('GESDC kablo hesabı');
         const R = er.totals.runOpen; // çizimdeki hat bilinmiyor: girilen boyla bulunan kayıp yalnız geçici değerdir
         if (R) unknown.push(t('DC kablo kaybı (GESDC)')), notes.push(R.stale ? tOut('GESDC kablo kaybı kesin değil: çizimdeki string hatları eski yerleşime ait. GESDC boyuyla bulunan %{v} geçici alındı — GESYERLES ile yeniden yerleştirin', { v: f(er.totals.loss_pct, 2) }) : R.wait ? tOut('GESDC kablo kaybı kesin değil: arazi yüzeyi onay bekliyor, string hatlarının boyu taslaktır. GESDC boyuyla bulunan %{v} geçici alındı', { v: f(er.totals.loss_pct, 2) }) : tOut('GESDC kablo kaybı kesin değil: kablo güzergâhının {gap} m bölümü arazi verisi dışında. GESDC boyuyla bulunan %{v} geçici alındı', { gap: f(R.gap, 1), v: f(er.totals.loss_pct, 2) }));
+        const D = er.totals.drawnRun; // GESDC boyu çizimdekinden kısa: gerçek kayıp iki değerin arasındadır; aradaki en çok 0,1 puan yıllık verimi belirsiz yapmaz
+        if (D && D.loss_pct - er.totals.loss_pct <= 0.1) notes.push(tOut('DC kablo kaybı GESDC\'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan', { a: f(D.set, 1), b: f(D.run, 1), w: f(D.loss_pct - er.totals.loss_pct, 2) }));
+        else if (D) { if (!R) unknown.push(t('DC kablo kaybı (GESDC)')); warnings.push(tOut('DC kablo kaybı kesin değil: GESDC\'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın', { a: f(D.set, 1), b: f(D.run, 1), v: f(er.totals.loss_pct, 2), w: f(D.loss_pct, 2) })); }
       }
       else if (Ls.dcFromElec) unknown.push(t('DC kablo kaybı (GESDC)')), notes.push(tOut('GESDC kablo kaybı bilinmiyor (kablo uzunluğu ya da modül gücü eksik): penceredeki DC kablo kaybı %{v} alındı', { v: f(Ls.dcWiring_pct, 1) }));
       if (er?.ac && Ls.acFromElec && er.ac.lossPct != null) { losses.acWiring_pct = er.ac.lossPct; losses.acWiringSource = tOut('GESDC evirici AC kablosu'); }
@@ -245,6 +250,14 @@ registerPack({
   rules: [{
     code: 'GESV.BAYAT', scope: 'project', severity: 'warning', title: t('Kayıtlı yıllık verim güncel değil'), fix: t('{cmd} ile yeniden hesaplayın', { cmd: 'GESVERIM' }), fixCmd: 'GESVERIM',
     check: (_, ctx) => { const s = ctx.project && ctx.project === getHost()?.project?.() ? ctx.project.ext?.[KEY] : null, q = s && savedYieldState(s); return q ? [{ severity: q.severity, key: 'ozet', message: q.text }] : null; },
+  }, {
+    code: 'GESV.EKSIK', scope: 'project', severity: 'unchecked', title: t('Kayıtlı yıllık verim kesin değil'), fix: t('Eksik değerleri girip {cmd} ile yeniden hesaplayın', { cmd: 'GESVERIM' }), fixCmd: 'GESVERIM',
+    check: (_, ctx) => { // bayat sonucu GESV.BAYAT yazar; çizimdeki yerleşimin masalarını GESY.ARAZI
+      const s = ctx.project && ctx.project === getHost()?.project?.() ? ctx.project.ext?.[KEY] : null, S = s?.lastSummary;
+      if (S?.E_grid == null || savedYieldState(s)) return null;
+      const X = S.terrain, eksik = S.complete === false && t('GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}', { list: (S.missing || []).join(', ') }), cek = X && !layouts().some((L) => L.placed && L.last?.terrain?.name === X.name && L.last.terrain.state !== true) ? carrierText(X) : '';
+      return [eksik && { key: 'eksik', message: eksik }, cek && { key: 'masa', severity: X.state === false || X.bad > 0 ? 'error' : 'unchecked', message: `GESVERIM: ${cek}` }].filter(Boolean);
+    },
   }],
 });
 /** Pencere ayarlarının hızlı karşılaştırma anahtarı */
@@ -512,7 +525,7 @@ function openDlg(focus = null) {
         label.textContent = total ? t('Gölge hesaplanıyor: %{p}', { p: f((100 * done) / total, 0) }) : t('Hesaplanıyor…');
         if (!shown) { shown = true; out.replaceChildren(h('div', { class: 'actions', style: 'justify-content:flex-start' }, label, h('button', { class: 'btn small', type: 'button', 'data-act': 'stop', onclick: () => { me.stop = true; } }, t('Durdur')))); }
         setTimeout(tick, 0);
-      } catch (err) { run = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
+      } catch (err) { run = null; out.replaceChildren(h('div', { class: 'bad', role: 'alert', 'data-pvy': 'error' }, err.message)); out.scrollIntoView?.({ block: 'nearest' }); } // sonuç alanı düğmenin altında, görünen bölümün dışında olabilir
     };
     setTimeout(tick, 10);
   };

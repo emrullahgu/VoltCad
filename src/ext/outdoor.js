@@ -11,6 +11,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerLightReportPart, getHost, extData,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   computeOutdoor, outdoorRequirement, validateOutdoorRules, DEFAULT_OUTDOOR_RULES, DEFAULT_OUTDOOR_RULES_JSON, fmtGr,
 } from '../light/outdoor.js';
@@ -51,6 +52,7 @@ function store() {
   for (const [k, v] of Object.entries(ODEFAULTS)) if (!(k in s.oparams)) s.oparams[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const projData = () => { try { return getHost()?.project?.()?.ext?.[KEY] || null; } catch { return null; } };
 /** Etkin kurallar: projede kullanıcı JSON'u varsa o (geçersiz alanlar şablondan), yoksa programla gelen şablon */

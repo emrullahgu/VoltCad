@@ -6,6 +6,7 @@
 // saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme, yer imleri ve PDF üst bilgisi. DSD (yayın listesi) içe/dışa aktarma.
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registerLayoutRename, registry as EXT } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { t, tc } from '../i18n.js';
 import { currentPath } from '../checkout.js';
 import { fileLoss, noticeLoss } from './openguard.js';
@@ -45,6 +46,7 @@ function state() {
   const st = extData('publish', { list: [], options: {}, meta: {}, setup: {} });
   return st;
 }
+registerExtBlank('publish', state);
 /** Yeniden adlandırılan paftanın satırı (dahil, ayar, sıra) korunur; o adla kalmış silinmiş pafta satırı düşer */
 const dropped = new WeakMap(); // belge → Map(ad → düşen satırlar): ad geri alınırsa silinmiş paftanın satırı da döner
 registerLayoutRename((doc, from, to) => {

@@ -36,7 +36,7 @@ import { incomerSwitches, resolveBus, natural, SOURCE_KINDS } from './model.js';
 import { solveMode, normalizeSc, scUpper, scUpperNote } from './shortcircuit.js';
 import { converterSource } from '../sc60909.js';
 import { DEFAULT_REGS, applyRegOverrides, normalizeRegOverrides, normalizeRegs, regClause, DURUM_TR } from './dgregs.js';
-import { t, tOut, numLocale, getOutLang, decimalSep, tcOut } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { csvRow, csvValue } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -86,7 +86,7 @@ const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const clamp = (v, a, b, d) => { const n = num(v); return n == null ? d : Math.min(b, Math.max(a, n)); };
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 const EPS_P = 0.01; // kW — ters güç algılama eşiği
 
 // ---------------------------------------------------------------- ayarlar (project.ext.gridconn)
@@ -716,7 +716,7 @@ function finish(A, regs, addIssue) {
 }
 
 // ---------------------------------------------------------------- CSV
-const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d) + 0).toFixed(d).replace('.', decimalSep(getOutLang())));
 const SEV_TR = () => ({ error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */
 export function dgCsv(A) {
