@@ -1,7 +1,7 @@
 // Ü2.10a pencereye özgü katman ayarları: VPLAYER komutu ve Katmanlar sekmesindeki "Pencere katmanları" bölümü.
 // Saf mantık: src/vplayers.js · dosya okuma/yazma: src/dxf/x2*.js · belge: docs/features/uyum-ikinci-tur-a.md
 import { registerCommand, registerTool, registerMenuItem, registerLayerPanel, registerInit, getHost } from '../ext-api.js';
-import { t, tn, N_ } from '../i18n.js';
+import { t, tn, N_, numIn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { wcmatch } from '../ops.js';
 import { parseColor } from '../standards.js';
@@ -29,7 +29,7 @@ const LW_VALUES = [...new Set(LW_TABLE)].filter((v) => v >= 0).sort((a, b) => a 
 /** 0.25 → 25 (yalnız DXF'in tanıdığı kalınlıklar); tanınmazsa null */
 export const parseLw = (s) => { const v = Math.round(parseFloat(String(s).replace(',', '.')) * 100); return LW_VALUES.includes(v) ? v : null; };
 const describe = (o) => [o.color ? (o.aci ? t('renk {c}', { c: o.aci }) : t('renk {c}', { c: o.color })) : '', o.lt ? t('çizgi tipi {c}', { c: o.lt }) : '',
-  o.lw != null ? t('kalınlık {c}', { c: o.lw < 0 ? t('Varsayılan') : (o.lw / 100).toFixed(2) }) : '', o.tr != null ? t('saydamlık %{c}', { c: o.tr }) : ''].filter(Boolean).join(', ');
+  o.lw != null ? t('kalınlık {c}', { c: o.lw < 0 ? t('Varsayılan') : numIn(t, o.lw / 100, 2) }) : '', o.tr != null ? t('saydamlık %{c}', { c: o.tr }) : ''].filter(Boolean).join(', ');
 export const vpSummary = (vp, i) => {
   const fr = vp.frozenLayers || [], ov = Object.entries(vp.layerOvr || {});
   return t('Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}', { n: i + 1, list: fr.join(', ') || '—', list2: ov.map(([k, o]) => `${k} (${describe(o)})`).join(', ') || '—' });
@@ -152,7 +152,7 @@ registerLayerPanel({ render: () => {
         h('td', {}, h('input', { type: 'checkbox', checked: isVpFrozen(vp, nm), title: tip(t('Bu pencerede dondur')), onchange: (e) => op(t(e.target.checked ? DONE.freeze : DONE.thaw), () => applyVpOp(doc, [vp], [nm], e.target.checked ? 'freeze' : 'thaw')) })),
         h('td', {}, h('input', { type: 'color', value: o.color || L.color || '#ffffff', title: tip(t('Pencere rengi')), onchange: (e) => { const c = parseColor(e.target.value); set({ color: c.hex, aci: c.aci || null }); } })),
         h('td', {}, h('select', { title: tip(t('Pencere çizgi tipi')), style: 'max-width:90px', onchange: (e) => set({ lt: e.target.value || null }) }, h('option', { value: '', selected: !o.lt }, '—'), ...lts.map((k) => h('option', { value: k, selected: upName(o.lt) === k }, k)))),
-        h('td', {}, h('select', { title: tip(t('Pencere kalınlığı (mm)')), onchange: (e) => set({ lw: e.target.value === '' ? null : +e.target.value }) }, h('option', { value: '', selected: o.lw == null }, '—'), o.lw < 0 ? h('option', { value: String(o.lw), selected: true }, t('Varsayılan')) : null, ...LW_VALUES.map((v) => h('option', { value: String(v), selected: o.lw === v }, (v / 100).toFixed(2))))),
+        h('td', {}, h('select', { title: tip(t('Pencere kalınlığı (mm)')), onchange: (e) => set({ lw: e.target.value === '' ? null : +e.target.value }) }, h('option', { value: '', selected: o.lw == null }, '—'), o.lw < 0 ? h('option', { value: String(o.lw), selected: true }, t('Varsayılan')) : null, ...LW_VALUES.map((v) => h('option', { value: String(v), selected: o.lw === v }, numIn(t, v / 100, 2))))),
         h('td', {}, h('input', { type: 'number', min: 0, max: 90, step: 1, value: o.tr ?? '', placeholder: '—', style: 'width:52px', title: tip(t('Pencere saydamlığı (%)')), onchange: (e) => { const v = e.target.value; set({ tr: v === '' ? null : Math.max(0, Math.min(90, Math.round(+v) || 0)) }); } })),
         h('td', {}, h('input', { type: 'checkbox', checked: !!L.vpFrozenNew, title: tip(t('Yeni pencerelerde dondur')), onchange: (e) => op(t('Yeni pencere varsayılanı'), () => setFrozenNew(doc, [nm], e.target.checked)) })),
         h('td', {}, Object.keys(o).length ? h('button', { type: 'button', class: 'btn small', title: tip(t(DONE.clear)), 'aria-label': tip(t(DONE.clear)), onclick: () => op(t(DONE.clear), () => applyVpOp(doc, [vp], [nm], 'clear')) }, '×') : null));

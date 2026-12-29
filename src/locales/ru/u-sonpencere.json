@@ -1,0 +1,29 @@
+{
+  "\"{name}\" listesinde fiyatı farklı: {price}": "Другая цена в прайс-листе «{name}»: {price}",
+  "Ara toplam: {from} → {to}": "Промежуточный итог: {from} → {to}",
+  "Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.": "В этом пакете есть цены: {list}. Проверьте его перед отправкой.",
+  "Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız \"Keşif / maliyet, FİYATLI\" bölümünü seçerseniz pakete girer.": "В этом проекте есть коммерческие данные: {list}. Они не записываются в копию .vcad в пакете; ваш собственный файл остаётся полным. Цены попадают в пакет, только если выбрать раздел «Смета, С ЦЕНАМИ».",
+  "Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.": "Цены зафиксированного договора и актов выполненных работ не меняются.",
+  "Fiyatı farklı pozlar": "Позиции с другой ценой",
+  "Geçerli fiyat": "Действующая цена",
+  "Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)": "Смета, С ЦЕНАМИ (CSV + XLSX + PDF)",
+  "Metraj (CSV + XLSX), fiyatsız": "Ведомость объёмов работ (CSV + XLSX), без цен",
+  "Tanımı ya da birimi farklı: başka malzeme olabilir": "Другое описание или единица: возможно, это другой материал",
+  "Yeni fiyatlara geç": "Перейти на новые цены",
+  "fiyatı girilmiş keşif kalemi yok": "нет позиций сметы с ценой",
+  "nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez": "нет поточечного расчёта освещения; результат AYD (метод коэффициента использования) в этот отчёт не входит",
+  "{v} V sistem": "система {v} В",
+  "Şimdiki fiyatlar kalsın": "Оставить текущие цены",
+  "Keşifte kullanılan {n} pozun fiyatı \"{name}\" listesinde farklı. Şu anda geçerli liste: {used}.": {
+    "one": "{n} позиция сметы имеет другую цену в прайс-листе «{name}». Сейчас действует прайс-лист: {used}.",
+    "few": "{n} позиции сметы имеют другую цену в прайс-листе «{name}». Сейчас действует прайс-лист: {used}.",
+    "many": "{n} позиций сметы имеют другую цену в прайс-листе «{name}». Сейчас действует прайс-лист: {used}.",
+    "other": "{n} позиции сметы имеют другую цену в прайс-листе «{name}». Сейчас действует прайс-лист: {used}."
+  },
+  "{n} kalem \"{name}\" listesinin fiyatına geçti": {
+    "one": "{n} позиция теперь использует цену из прайс-листа «{name}»",
+    "few": "{n} позиции теперь используют цены из прайс-листа «{name}»",
+    "many": "{n} позиций теперь используют цены из прайс-листа «{name}»",
+    "other": "{n} позиции теперь используют цены из прайс-листа «{name}»"
+  }
+}

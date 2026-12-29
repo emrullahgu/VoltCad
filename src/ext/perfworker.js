@@ -3,7 +3,7 @@
 import { registerCommand, registerTool, registerAction, registerSysvar, getHost } from '../ext-api.js';
 import { setGeomWorker, geomStats } from '../perfworker.js';
 import { sysvarTool } from './gaptol.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, numIn } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.geomworker';
 const norm = (v) => {
@@ -36,7 +36,7 @@ export function statsText(st) {
     + (st.failed ? t(', {failed} nesne ana işlemde', { failed: st.failed }) : '')
     + (st.measuredEnts ? t('; yazı ölçümü {v} ({strings} dize)', { v: st.measureOk ? t('doğrulandı') : tn('FARKLI → ölçüme bağlı {n} nesne ana tarafta', st.measuredEnts), strings: st.strings }) : '')
     + t('; arka plan {total} ms{v}, kopya {ser} ms, bekleme {waitMs} ms, bağlama {attachMs} ms', { total: ms(w.total), v: st.parts ? t(' ({parts} parça)', { parts: st.parts }) : '', ser: ms(w.ser), waitMs: ms(st.waitMs), attachMs: ms(st.attachMs) })
-    + t('; sınırlar {v}; {v2} MB aktarıldı', { v: st.extentsReused ? t('arka plandan') : t('ana tarafta'), v2: (st.bytes / 1048576).toFixed(1) })
+    + t('; sınırlar {v}; {v2} MB aktarıldı', { v: st.extentsReused ? t('arka plandan') : t('ana tarafta'), v2: numIn(t, st.bytes / 1048576, 1) })
     + (st.decodeError ? t('; ÇÖZME HATASI: {decodeError}', { decodeError: st.decodeError }) : '');
 }
 registerCommand(['PERFWORKER', 'ISCIBILGI'], 'perfworkerinfo');

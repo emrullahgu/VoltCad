@@ -10,7 +10,7 @@ import { readPlotStyleFile, writePlotStyleFile, MAX_FILE } from '../plotstyle/fo
 import {
   makeTable, makeStyle, cloneTable, builtinTables, makeStyler, colorToHex, hexToColor, OBJ, FIXED_LINETYPES, LINEWEIGHTS_MM,
 } from '../plotstyle/model.js';
-import { t, tn, parseNum, tc } from '../i18n.js';
+import { t, tn, parseNum, tc, numIn } from '../i18n.js';
 import { enterRuns } from '../ui/dialogs.js';
 
 const LS_KEY = 'voltcad.plotstyles.v1';
@@ -218,7 +218,7 @@ const END_TR = () => [t('Düz'), t('Kare'), t('Yuvarlak'), t('Elmas'), t('Nesne 
 const JOIN_TR = () => [t('Sivri'), t('Kesik'), t('Yuvarlak'), t('Elmas'), null, t('Nesne birleşimini kullan')];
 const FILL_TR = () => ({ 64: t('Dolu'), 65: t('Dama'), 66: t('Kafes'), 67: t('Baklava'), 68: t('Yatay çubuk'), 69: t('Sola eğik'), 70: t('Sağa eğik'), 71: t('Kare nokta'), 72: t('Dikey çubuk'), 73: t('Nesne dolgusunu kullan') });
 const kindLabel = (T) => (T.kind === 'stb' ? t('adlandırılmış') : t('renge bağlı'));
-const fmtMm = (v) => `${(+v).toFixed(2)} mm`;
+const fmtMm = (v) => `${numIn(t, +v, 2)} mm`;
 
 function tableInfo(T) {
   const origin = isBuiltin(T) ? t('yerleşik') : isUser(T) ? t('bu bilgisayarda') : t('çizimden');

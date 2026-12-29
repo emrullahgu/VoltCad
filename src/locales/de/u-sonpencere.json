@@ -1,0 +1,25 @@
+{
+  "\"{name}\" listesinde fiyatı farklı: {price}": "Abweichender Preis in Liste „{name}“: {price}",
+  "Ara toplam: {from} → {to}": "Zwischensumme: {from} → {to}",
+  "Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.": "Dieses Paket enthält Preise: {list}. Vor dem Versand prüfen.",
+  "Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız \"Keşif / maliyet, FİYATLI\" bölümünü seçerseniz pakete girer.": "Dieses Projekt enthält kaufmännische Daten: {list}. Sie werden nicht in die .vcad-Kopie im Paket geschrieben; Ihre eigene Datei bleibt vollständig. Preise gelangen nur in das Paket, wenn Sie den Abschnitt „Kostenschätzung, MIT PREISEN“ auswählen.",
+  "Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.": "Die Preise des eingefrorenen Vertrags und der Abschlagsrechnungen ändern sich nicht.",
+  "Fiyatı farklı pozlar": "Positionen mit abweichendem Preis",
+  "Geçerli fiyat": "Geltender Preis",
+  "Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)": "Kostenschätzung, MIT PREISEN (CSV + XLSX + PDF)",
+  "Metraj (CSV + XLSX), fiyatsız": "Mengenermittlung (CSV + XLSX), ohne Preise",
+  "Tanımı ya da birimi farklı: başka malzeme olabilir": "Beschreibung oder Einheit weicht ab: möglicherweise anderes Material",
+  "Yeni fiyatlara geç": "Neue Preise übernehmen",
+  "fiyatı girilmiş keşif kalemi yok": "keine Position mit Preis",
+  "nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez": "keine Punkt-für-Punkt-Beleuchtungsberechnung; das AYD-Ergebnis (Wirkungsgradverfahren) wird nicht in diesen Bericht übernommen",
+  "{v} V sistem": "{v} V Systemspannung",
+  "Şimdiki fiyatlar kalsın": "Aktuelle Preise beibehalten",
+  "Keşifte kullanılan {n} pozun fiyatı \"{name}\" listesinde farklı. Şu anda geçerli liste: {used}.": {
+    "one": "{n} in der Kostenschätzung verwendete Position hat in der Liste „{name}“ einen anderen Preis. Derzeit gilt die Liste: {used}.",
+    "other": "{n} in der Kostenschätzung verwendete Positionen haben in der Liste „{name}“ andere Preise. Derzeit gilt die Liste: {used}."
+  },
+  "{n} kalem \"{name}\" listesinin fiyatına geçti": {
+    "one": "{n} Position verwendet jetzt den Preis aus der Liste „{name}“",
+    "other": "{n} Positionen verwenden jetzt die Preise aus der Liste „{name}“"
+  }
+}

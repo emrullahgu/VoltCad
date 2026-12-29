@@ -18,7 +18,7 @@ import {
   transformerForDemand, lowDemandText, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
 import { reportUnchecked } from '../rules/calcfind.js';
-import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang, numIn } from '../i18n.js';
 import { alanDenetimi, geriAl } from '../karar.js';
 import { pctUi, toOut } from '../i18nout.js';
 import { tData, tName } from '../i18n-data.js';
@@ -131,7 +131,7 @@ export function sendToTransformerSelection() {
   ls.sel.loadKVA = +S.toPrecision(15); // yuvarlanan yük sınırdaki trafoyu bir küçüğe düşürür
   ls.sel.diversity = 1;
   persist();
-  H?.toast?.(t('KAYIPRAPOR trafo seçimi: yük {loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı', { loadKVA: +S.toFixed(2) }));
+  H?.toast?.(t('KAYIPRAPOR trafo seçimi: yük {loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı', { loadKVA: numIn(t, +S.toFixed(2)) }));
   return ls.sel.loadKVA;
 }
 
@@ -274,8 +274,8 @@ export function render(el) {
       const setD = (k, v) => edit((x) => t('Talep verisi değişti: {x}', { x }), () => { const o = d(); if (v === '' || v == null) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete pn.demand; });
       return h('tr', { 'data-panel': r.name },
         h('td', {}, `${'· '.repeat(r.depth)}${r.name}`),
-        h('td', {}, h('select', { 'data-k': 'pprofile', style: 'max-width:150px', onchange: (e) => setD('profile', e.target.value) }, ...profOpts(pn.demand?.profile ?? '', [['', t('Proje varsayılanı')], ['yok', t('Yok (ks)')]]))),
-        h('td', {}, h('select', { 'data-k': 'pcls', onchange: (e) => setD('cls', e.target.value) }, ...[['', t('otomatik')], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (pn.demand?.cls ?? '') === v }, l)))),
+        h('td', {}, h('select', { 'data-k': 'pprofile', style: 'width:150px', onchange: (e) => setD('profile', e.target.value) }, ...profOpts(pn.demand?.profile ?? '', [['', t('Proje varsayılanı')], ['yok', t('Yok (ks)')]])),
+          h('select', { 'data-k': 'pcls', style: 'width:150px;margin-top:3px', onchange: (e) => setD('cls', e.target.value) }, ...[['', t('otomatik')], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (pn.demand?.cls ?? '') === v }, l)))),
         h('td', {}, h('input', { type: 'number', min: '1', step: '1', 'data-k': 'punits', style: 'width:52px', value: pn.demand?.units ?? '', placeholder: '1', title: t('Bu pano üst panoda kaç birim sayılır (ör. daire adedi) — "adede göre" tali kuralı için'), onchange: (e) => { if (adetHatali(e.target)) geriAl(e.target, pn.demand?.units, H.toast, 'n'); else setD('units', +e.target.value > 0 ? Math.round(+e.target.value) : ''); } })),
         h('td', { style: 'text-align:right' }, f(r.installed)),
         h('td', { style: 'text-align:right' }, f(r.Pk)),
@@ -285,7 +285,7 @@ export function render(el) {
         h('td', { style: 'text-align:right' }, ge(r) + f(r.I, 1)));
     }));
     out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px', 'data-demand': 'panels' },
-      h('thead', {}, h('tr', {}, ...[t('Pano'), t('Profil'), t('Pano sınıfı'), t('Adet'), t('Kurulu kW'), 'Pk kW', 'k', t('Talep kW'), 'kVA', 'I A'].map((tt) => h('th', {}, tt)))), tb)));
+      h('thead', {}, h('tr', {}, ...[t('Pano'), `${t('Profil')} / ${t('Pano sınıfı')}`, t('Adet'), t('Kurulu kW'), 'Pk kW', 'k', t('Talep kW'), 'kVA', 'I A'].map((tt) => h('th', {}, tt)))), tb)));
   }
   // ---- bina ----
   const b = sum.building;

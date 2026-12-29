@@ -1,0 +1,25 @@
+{
+  "\"{name}\" listesinde fiyatı farklı: {price}": "Different price in list \"{name}\": {price}",
+  "Ara toplam: {from} → {to}": "Subtotal: {from} → {to}",
+  "Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.": "This package contains prices: {list}. Check it before sending.",
+  "Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız \"Keşif / maliyet, FİYATLI\" bölümünü seçerseniz pakete girer.": "This project contains commercial data: {list}. It is not written to the .vcad copy in the package; your own file stays complete. Prices enter the package only if you select the \"Cost estimate, WITH PRICES\" section.",
+  "Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.": "Prices of the frozen contract and of the progress payments do not change.",
+  "Fiyatı farklı pozlar": "Items with a different price",
+  "Geçerli fiyat": "Current price",
+  "Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)": "Cost estimate, WITH PRICES (CSV + XLSX + PDF)",
+  "Metraj (CSV + XLSX), fiyatsız": "Bill of quantities (CSV + XLSX), without prices",
+  "Tanımı ya da birimi farklı: başka malzeme olabilir": "Different description or unit: it may be another material",
+  "Yeni fiyatlara geç": "Switch to the new prices",
+  "fiyatı girilmiş keşif kalemi yok": "no cost estimate item has a price",
+  "nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez": "no point-by-point lighting calculation; the AYD result (lumen method) is not included in this report",
+  "{v} V sistem": "{v} V system",
+  "Şimdiki fiyatlar kalsın": "Keep the current prices",
+  "Keşifte kullanılan {n} pozun fiyatı \"{name}\" listesinde farklı. Şu anda geçerli liste: {used}.": {
+    "one": "{n} item used in the cost estimate has a different price in list \"{name}\". List currently in effect: {used}.",
+    "other": "{n} items used in the cost estimate have a different price in list \"{name}\". List currently in effect: {used}."
+  },
+  "{n} kalem \"{name}\" listesinin fiyatına geçti": {
+    "one": "{n} item now uses the price from list \"{name}\"",
+    "other": "{n} items now use the prices from list \"{name}\""
+  }
+}

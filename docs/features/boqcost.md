@@ -47,6 +47,10 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
   - *Hariç tut* (ör. antet bloğu) ve *Eşlemeyi kaldır*.
 - **Fiyat listeleri**:
   - Yüklü listeler sıralıdır. Aynı poz birden çok listede varsa, eşlemede liste belirtilmemişse üstteki kullanılır; `↑` ile öncelik değiştirilir. Üste alınan liste, geçtiği listeye bağlı eşlemelerden aynı pozu fiyatlı olarak içerenleri de devralır.
+  - Yeni liste başka adla yüklenirse eski fiyatlar kendiliğinden değişmez. Keşifte kullanılan bir pozun yeni listedeki fiyatı farklıysa **Fiyatı farklı pozlar** penceresi
+    açılır: poz, iki fiyat, geçerli liste ve ara toplamın eski ve yeni değeri yazar. **Yeni fiyatlara geç** işaretli pozları tek adımda yeni listeye bağlar ve listeyi başa alır;
+    **Şimdiki fiyatlar kalsın** hiçbir şeyi değiştirmez. Aynı numaralı pozun tanımı ya da birimi farklıysa poz işaretsiz gelir. Fark sürdükçe sekmede bir satır ve
+    **Karşılaştır…** düğmesi durur; yanıt verilmemiş fark *Eşlenmeyen / sorunlu* görünümünde de listelenir. Dondurulmuş sözleşme ve hak edişler değişmez.
   - Her liste şablon biçiminde CSV olarak kaydedilebilir ya da kaldırılabilir. Kaldırılınca eşlemeler korunur; poz bulunamazsa ⚠ gösterilir.
   - *Şablon CSV* ve *Kurgusal örnek* düğmeleri vardır.
   - Aynı adlı liste yeniden yüklenince yerine konur. Eşlemeler poz numarasıyla korunur. Poz numarası olmayan satıra verilen `#12` gibi numara yalnız satırı gösterir: eşleme aynı tanım ve birimdeki satıra taşınır, böyle tek bir satır yoksa kaldırılır ve bildirilir. `#12` başka listede aranmaz.

@@ -25,7 +25,7 @@
 // Ark parlaması sınırı (AFB): E = 5,0 J/cm² (1,2 cal/cm²) uzaklığı.
 import { dcDoan } from './dguv.js';
 import { D_MAX_MM, J_PER_CAL } from './ieee1584.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, numIn } from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
 
 export const AFB_J = 5.0;
@@ -88,7 +88,7 @@ export function stokesArc(p = {}) {
   }
   const It = 10 + 0.2 * z;
   if (I < It) return { ok: false, method: 'stokes', label: DC_ARC_METHODS.stokes, belowTransition: true, It_A: It, warnings,
-    errors: [t('Ark akımı {I} A, Stokes–Oppenlander bağıntısının alt sınırı It = 10 + 0,2·z = {It} A altında: model geçersiz — Doan yöntemini kullanın', { I: I.toFixed(1), It: It.toFixed(1) })] };
+    errors: [t('Ark akımı {I} A, Stokes–Oppenlander bağıntısının alt sınırı It = 10 + 0,2·z = {It} A altında: model geçersiz — Doan yöntemini kullanın', { I: numIn(t, I, 1), It: numIn(t, It, 1) })] };
   const Varc = stokesVarc(I, z), P = Varc * I; // W
   const Dcm = D / 10;
   const box = !!p.box;

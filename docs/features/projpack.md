@@ -30,7 +30,7 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 verisini, katalog kayıtlarındaki fiyatları ve hesap girdilerindeki birim fiyatları taşır. Bunlar projede varsa pencere adlarıyla yazar ve
 paketteki `.vcad` kopyasına yazılmaz; dizinde dosyanın başlığı "ticari veriler hariç" olur. **Ticari verileri .vcad kopyasında bırak**
 işaretlenirse tam kopya girer; bu seçim hatırlanmaz. Kendi dosyanız ve açık çizim her zaman tam kalır; pano cetvelleri, hesap girdileri ve
-çizim kopyada aynen vardır. "Metraj ve keşif / maliyet" bölümü seçiliyse fiyatlar o belgelerde yer alır; istemiyorsanız bölümü kaldırın.
+çizim kopyada aynen vardır. Metraj fiyatsız yazılır. Fiyatlar yalnız "Keşif / maliyet, FİYATLI" bölümünü seçerseniz pakete girer; bu bölüm başlangıçta kapalıdır, seçim hatırlanmaz. Sonuç iletisi fiyat içeren belgeleri adıyla sayar.
 
 Elektrik hesap raporuna eklenmiş fiyatlı bölümler de aynı kurala uyar: keşif / maliyet bölümü seçili değilse maliyet özeti, enerji fiyatı ve
 trafo tekliflerinin karşılaştırması rapora yazılmaz; hak ediş yalnız "tam kopya" işaretliyken yazılır. Çıkarılan bölümler uyarıda adıyla
@@ -53,7 +53,7 @@ söyler; ticari veri gitmesin istiyorsanız `TICARISIZKOPYA` ile yazılan kopyay
 | `02_Paftalar/` | Bütün paftalar tek PDF; pafta yoksa model A3'e sığdırılır (ölçeksiz) |
 | `03_Hesaplar/` | Elektrik hesap raporu, aydınlatma raporu, GES raporu, reaktif ceza analizi |
 | `04_Raporlar/` | RAPORLAR şablonlarından rapor kitabı (varsayılan kapalı) |
-| `05_Metraj_ve_kesif/` | Metraj CSV ve XLSX, keşif / maliyet CSV, formüllü XLSX ve PDF (yalnız elle eklenen kalem varken de) |
+| `05_Metraj_ve_kesif/` | Fiyatsız metraj CSV ve XLSX; istenirse fiyatlı keşif / maliyet CSV, formüllü XLSX ve PDF. Fiyatlı bölüm seçilmezse elle eklenen kalemler metrajda miktarlarıyla yer alır |
 | `06_Revizyonlar/` | Revizyon listesi, değişiklik satırları (CSV), son revizyonun değişiklik raporu (PDF) |
 | `07_Diger/` | Eklentilerin eklediği diğer dosyalar |
 | `<proje>_proje_dosyasi.pdf` | Birleşik PDF: kapak + dizin + bütün PDF'ler |

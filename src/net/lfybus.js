@@ -19,7 +19,7 @@ import * as X from './cmatrix.js';
 import { loadCurrents, LF_SOLVERS, deadSource } from './loadflow.js';
 import { SparseBuilder, luFactor, luSolve, SingularError } from './sparse.js';
 import { CVec, cdiv } from './cplx.js';
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 
 const { C } = X;
 const ROT = [0, -120, 120];
@@ -283,7 +283,7 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
     for (let c = 0; c < 4; c++) { const z = c === 3 ? L.Zn : L.Z; mMax = Math.max(mMax, X.abs(X.sub(X.sub(va[c], vb[c]), X.mul(z, J[i][c])))); }
   });
   const dead = deadSource(srcOf.values());
-  if (dead) { converged = false; issues.push(dead); } else if (ready && !converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı (Y-bus) {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {v1} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, v1: Number.isFinite(dVmax) ? dVmax.toFixed(4) : '∞' }), ids: [] });
+  if (dead) { converged = false; issues.push(dead); } else if (ready && !converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı (Y-bus) {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {v1} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, v1: Number.isFinite(dVmax) ? numIn(t, dVmax, 4) : '∞' }), ids: [] });
   const stats = { supernodes: ns, unknownsP: nP, unknownsN: nN, factorP: FP?.stats || null, factorN: FN?.stats || null };
   return { nodes, branches, sources: srcOf, parent, rootOf, order, energized, tree, links, J, V, Ibr, Iout, Iload, loads: net.loads || [], iterations: it, converged, dVmax, mismatch: mMax, issues, diversity, solver: 'ybus', stats };
 }

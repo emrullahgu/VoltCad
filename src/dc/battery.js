@@ -19,7 +19,7 @@
 //
 //   Hücre sayısı: n = ⌊Umax / Ucell,max⌋ (şarj/eşitleme gerilimi sistemin üst sınırını aşmamalı);
 //   bitiş gerilimi Uend = Umin / n (hücre başına; kimyaya göre alt sınırla karşılaştırılır).
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 
 /** Kimya profilleri — TİPİK değerler (üretici verisi değildir; proje/üretici verisiyle değiştirilmelidir) */
 export const CHEMS = {
@@ -104,8 +104,8 @@ export function cellCount(p = {}) {
   if (auto) n = Math.floor(Umax / Vmax + 1e-9);
   if (!(n > 0)) { errors.push(t('Hücre sayısı sıfır çıktı')); return { ok: false, errors, warnings }; }
   const Vend = Umin / n;
-  if (Vend < ch.VendMin - 1e-9) warnings.push(t('Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin\'i yükseltin', { Vend: Vend.toFixed(3), VendMin: ch.VendMin, label: ch.label }));
-  if (n * Vmax > Umax + 1e-9) warnings.push(t('Şarj/eşitleme gerilimi n·Ucell,max = {n} V > Umax = {Umax} V', { n: (n * Vmax).toFixed(1), Umax }));
+  if (Vend < ch.VendMin - 1e-9) warnings.push(t('Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin\'i yükseltin', { Vend: numIn(t, Vend, 3), VendMin: numIn(t, ch.VendMin), label: ch.label }));
+  if (n * Vmax > Umax + 1e-9) warnings.push(t('Şarj/eşitleme gerilimi n·Ucell,max = {n} V > Umax = {Umax} V', { n: numIn(t, (n * Vmax), 1), Umax: numIn(t, Umax) }));
   return { ok: true, n, Vend, Vfloat_sys: n * ch.Vfloat, Vmax_sys: n * Vmax, Vnom_sys: n * ch.Vnom, auto, errors, warnings };
 }
 
@@ -121,7 +121,7 @@ export function tempFactor({ chem = 'PbA-VRLA', T_C = 25, Tt = null, kT = null }
   const T = numOr(T_C, 25), k = numOr(kT, ch.kT);
   if (T >= 25) return { Tt: 1, src: t('T ≥ 25 °C (kazanç alınmaz)') };
   const d = 1 - k * (25 - T);
-  return { Tt: d > 0.2 ? 1 / d : 5, src: t('tipik katsayı {k} %/K (kabul)', { k: (k * 100).toFixed(1) }) };
+  return { Tt: d > 0.2 ? 1 / d : 5, src: t('tipik katsayı {k} %/K (kabul)', { k: numIn(t, k * 100, 1) }) };
 }
 
 /**
@@ -201,8 +201,8 @@ export function sizeBattery(p = {}) {
     if (p.tableVend_V !== undefined) {
       const Vt = numOr(p.tableVend_V), Vg = cells?.ok ? cells.Vend : null;
       if (!(Vt > 0) || !(Vg > 0)) unverified.push(t('Boşalma tablosunun bitiş gerilimi bilinmiyor: tablonun gereken bitiş gerilimine uygunluğu KONTROL EDİLEMEDİ'));
-      else if (Vg > Vt + 5e-4) { ustVar = false; unverified.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücre istiyor: gereken kapasite daha büyüktür — bu bitiş geriliminin tablosunu kullanın', { Vt, Vg: Vg.toFixed(3) })); warnings.push(t('{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin', { Vt, n: cells.n, U: Math.floor(cells.n * Vt * 10 + 1e-6) / 10 })); }
-      else if (Vg < Vt - 5e-4) { altVar = false; warnings.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücreye izin veriyor: gereken kapasite en çok hesaplanan kadardır', { Vt, Vg: Vg.toFixed(3) })); }
+      else if (Vg > Vt + 5e-4) { ustVar = false; unverified.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücre istiyor: gereken kapasite daha büyüktür — bu bitiş geriliminin tablosunu kullanın', { Vt: numIn(t, Vt), Vg: numIn(t, Vg, 3) })); warnings.push(t('{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin', { Vt: numIn(t, Vt), n: cells.n, U: Math.floor(cells.n * Vt * 10 + 1e-6) / 10 })); }
+      else if (Vg < Vt - 5e-4) { altVar = false; warnings.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücreye izin veriyor: gereken kapasite en çok hesaplanan kadardır', { Vt: numIn(t, Vt), Vg: numIn(t, Vg, 3) })); }
     }
   }
   const T = tempFactor({ chem, T_C: p.T_C, Tt: p.Tt });
@@ -218,7 +218,7 @@ export function sizeBattery(p = {}) {
   for (const w of K.warn) warnings.push(w);
   const sizes = (p.sizes || []).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
   const pick = Cmax == null ? null : sizes.find((x) => x >= C - 1e-9) ?? null; // yalnız alt sınır biliniyorsa boyut önerilmez
-  if (sizes.length && pick == null && (Cmax != null || (Cmin ?? 0) > sizes[sizes.length - 1])) warnings.push(t('Listede {C} Ah karşılayan boyut yok: paralel dizi gerekir', { C: C.toFixed(0) }));
+  if (sizes.length && pick == null && (Cmax != null || (Cmin ?? 0) > sizes[sizes.length - 1])) warnings.push(t('Listede {C} Ah karşılayan boyut yok: paralel dizi gerekir', { C: numIn(t, C, 0) }));
   if (cells?.warnings) warnings.push(...cells.warnings);
   const totalAh = periods.reduce((s, x) => s + (+x.A * +x.M) / 60, 0) + (p.random ? (+p.random.A || 0) * (+p.random.M || 0) / 60 : 0);
   return {

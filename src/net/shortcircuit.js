@@ -34,7 +34,7 @@ import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, modeKindOut, couplingGaps } from './opmodes.js';
 import { natural, sourceKindOut, buildNetModel, PARAM_LABELS } from './model.js';
-import { t, tOut, numLocale, localeNum, getOutLang, tcOut, N_ } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut, N_, numIn } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -317,7 +317,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
           let minIk = Infinity;
           if (Z1) for (let g = 0; g < net.groups.length; g++) { const z = cabs(Z1.get(g, g)); if (z > ZERO_EPS) minIk = Math.min(minIk, E / z); }
           useMotors = sumIr > 0.01 * minIk;
-          if (!useMotors) issue('motorsNeglected', 'info', t('Motor katkısı ihmal edildi: ΣIrM = {sumIr} A ≤ %1·I"k ({v1} kA) ({motor})', { sumIr: sumIr.toFixed(1), v1: (minIk / 1000).toFixed(2), motor: SC_CLAUSE.motor }), net.motors.map((m) => m.id));
+          if (!useMotors) issue('motorsNeglected', 'info', t('Motor katkısı ihmal edildi: ΣIrM = {sumIr} A ≤ %1·I"k ({v1} kA) ({motor})', { sumIr: numIn(t, sumIr, 1), v1: numIn(t, minIk / 1000, 2), motor: SC_CLAUSE.motor }), net.motors.map((m) => m.id));
         }
         if (useMotors) {
           Z1 = zbus1(net, S, kase, { withMotors: true });

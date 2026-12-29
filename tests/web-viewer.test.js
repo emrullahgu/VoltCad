@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest, isExcludedPublic, dropElReport, dropPanelUi, dropRulePacks, orphanWorkers,
+  bundleViolations, viewerWebManifest, isExcludedPublic, dropElReport, dropPanelUi, dropRulePacks, dropRibbonSpec, orphanWorkers,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -233,6 +233,15 @@ test('hesap kuralı paketleri ve başvurulmayan işçi görüntüleyici çıktı
   const g = await import('data:text/javascript,' + encodeURIComponent(/const initPanelUI = [^\n]+/.exec(panosuz)[0].replace('const', 'export const')));
   g.initPanelUI({}); for (const k of ['panelDialog', 'boqDialog', 'projectBoq', 'boqEntities']) assert.throws(() => g[k](), /panel-ui/);
   assert.throws(() => dropPanelUi('const x = 1;'), /bulunamadı/); for (const k of ['panel', 'boq', 'panelplace']) assert.equal(classifyCommand(k), 'deny', k);
+  // Hesap sekmesi gizli, paleti kapalı; Word yazıcısı yalnız yasak rapor penceresinde
+  assert.ok(!panosuz.includes('./ui/calc-panel.js') && !kisa.includes('./docx.js'));
+  assert.equal(main.split('routeLength(').length, 2, 'güzergâh boyu src/main.js içinde yalnız pano penceresinde'); // rapor penceresinin tek komutu 'elreport': yukarıda yasak
+  const c = await import('data:text/javascript,' + encodeURIComponent(/const renderCalc = [^\n]+/.exec(panosuz)[0].replace('const', 'export const')));
+  c.renderCalc(); await assert.rejects(c.routeLength(), /calc-panel/);
+  assert.match(rd('src/viewer/app.js'), /\.tabs \.tab:not\(\[data-tab="layers"\]\):not\(\[data-tab="props"\]\):not\(\[data-tab="find"\]\)/);
+  assert.ok(VIEWER_DROPPED_ALLOWED.includes('palet:calc'));
+  // şerit yok: ayarı olduğu gibi taşınır, menü tablosu ilk yüklemeye girmez
+  const ws = dropRibbonSpec(rd('src/workspace/store.js')); assert.ok(!ws.includes('ui/menu/model.js') && ws.includes('const ribbonPrefs = (r) => r || {};')); assert.throws(() => dropRibbonSpec('x'), /bulunamadı/);
   assert.equal(dropRulePacks(rd('src/rules/index.js')), 'export const BUILTIN_PACKS = [];'); assert.throws(() => dropRulePacks('const x = 1;'), /bulunamadı/);
   const bundle = {
     'assets/main-A1.js': { type: 'chunk', code: 'new Worker(new URL("bvhworker-B2.js",import.meta.url))' },

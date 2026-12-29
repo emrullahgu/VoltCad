@@ -13,7 +13,7 @@ import { goTo } from './messages.js';
 import { docState } from './rules.js';
 import { docStamp, stampValid, onDocLoad } from '../docstamp.js';
 import { resultWatch } from '../resultwatch.js';
-import { t, tn, tc } from '../i18n.js';
+import { t, tn, tc, getLang, getOutLang, withOutLang } from '../i18n.js';
 
 const KEY = 'precheck';
 const PREF = 'voltcad.precheck';
@@ -59,11 +59,11 @@ function onLoad() {
   queueMicrotask(() => { try { refresh(); } catch (err) { console.warn('Ön kontrol sekmesi', err); } });
 }
 
+/** Denetim metinleri çıktı dilinde üretilir; pencerede arayüz dilinde gösterilir (PDF ve CSV: outRes) */
+const inUi = (fn) => withOutLang(getLang(), fn);
 /** Ön kontrolü çalıştırır (çizimi değiştirmez) */
-export function runNow({ quiet = false } = {}) {
-  const h = H();
-  if (!h || !model()) return null;
-  const P = h.project?.() || null;
+function check() {
+  const P = H().project?.() || null;
   // yok sayılan kural bulguları (MESAJLAR): belge durumu + proje girdileri — salt okunur birleşim (proje verisine yazılmaz)
   let ignored = null;
   try {
@@ -71,27 +71,36 @@ export function runNow({ quiet = false } = {}) {
     const pi = P?.ext?.rules?.ignored;
     if (pi && typeof pi === 'object') mergeIgnoreStores(ignored, parseIgnoreStore({ items: pi }));
   } catch { ignored = null; }
-  const res = runPrecheck({ doc: model(), project: P ? { list: P.list || [], source: P.source || null, meta: P.meta || {} } : null, profile: activeProfile(), ignored }, { keepCtx: true });
+  return runPrecheck({ doc: model(), project: P ? { list: P.list || [], source: P.source || null, meta: P.meta || {} } : null, profile: activeProfile(), ignored }, { keepCtx: true });
+}
+export function runNow({ quiet = false } = {}) {
+  if (!H() || !model()) return null;
+  const res = inUi(check);
   PC.ctx = res.ctx; delete res.ctx;
   PC.res = res;
   PC.stamp = docStamp(model());
   onDocLoad(model(), onLoad);
   watch.arm(model());
-  if (!quiet) msg(`${t('Ön kontrol')}: ${statusText(res)}`, res.status === 'blocked');
+  if (!quiet) msg(`${t('Ön kontrol')}: ${inUi(() => statusText(res))}`, res.status === 'blocked');
   refresh();
   return res;
 }
 
 // Dışa aktarma her zaman yeniden denetler: eski bir sonuç ("temiz") güncel durum gibi yazılmaz
-async function exportPdf() {
+/** Güncel sonucun belge dilindeki eşi: aynı denetim, aynı sonuç */
+function outRes() {
   const res = runNow({ quiet: true });
+  return res && getLang() !== getOutLang() ? check() : res;
+}
+async function exportPdf() {
+  const res = outRes();
   if (!res) return;
   const P = H()?.project?.() || {};
   const bytes = await buildPrecheckPdf(res, { project: P.meta?.project || baseName(docName()), file: docName(), user: getSysvar('LOGINNAME', '') || '' });
   await H().saveBlob(`${baseName(docName())}_on_kontrol.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
 }
 async function exportCsv() {
-  const res = runNow({ quiet: true });
+  const res = outRes();
   if (!res) return;
   await H().saveBlob(`${baseName(docName())}_on_kontrol.csv`, precheckCsv(res), 'text/csv;charset=utf-8', [{ name: 'CSV', extensions: ['csv'] }]);
 }
@@ -120,7 +129,7 @@ function statusNodes() {
   const res = PC.res, { h } = H(), old = watch.stale();
   return [
     old ? h('div', { style: 'color:var(--unchecked);font-weight:600' }, t('Bu sonuç eski: çizim, proje ya da ayarlar kontrolden sonra değişti. Yeniden kontrol edin.')) : null,
-    h('b', { class: old ? 'muted' : res.status === 'blocked' ? 'bad' : res.status === 'ready' ? 'ok' : '' }, statusText(res))].filter(Boolean);
+    h('b', { class: old ? 'muted' : res.status === 'blocked' ? 'bad' : res.status === 'ready' ? 'ok' : '' }, inUi(() => statusText(res)))].filter(Boolean);
 }
 let statusBox = null;
 const paintStatus = () => { if (PC.res && statusBox && H()) statusBox.replaceChildren(...statusNodes()); };
@@ -134,7 +143,7 @@ function render(el) {
   onDocLoad(model(), onLoad);
   dropStale();
   const res = PC.res;
-  const prof = h('select', { title: t('Kontrol profili (uygulama tercihi)'), onchange: (e) => { PC.choice = PC.profile = e.target.value; savePref(); runNow({ quiet: true }); } },
+  const prof = h('select', { style: 'flex:1 1 100%', title: t('Kontrol profili (uygulama tercihi)'), onchange: (e) => { PC.choice = PC.profile = e.target.value; savePref(); runNow({ quiet: true }); } },
     ...PROFILE_IDS.map((id) => h('option', { value: id, selected: id === activeProfile().id }, t(PROFILES[id].name))));
   const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
   el.append(
@@ -157,7 +166,7 @@ function render(el) {
   for (const cat of CATEGORIES) {
     const cs = res.checks.filter((c) => c.cat === cat.id);
     if (!cs.length) continue;
-    list.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, catLabel(cat.id))));
+    list.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, inUi(() => catLabel(cat.id)))));
     for (const c of cs) list.append(h('tr', { style: c.count ? 'cursor:pointer' : '', title: c.error ? `${c.code}: ${c.error}` : c.code, onclick: () => { if (c.count) { PC.cat = c.code; render(el); } } },
       h('td', {}, c.title, c.error ? h('div', { class: 'muted', style: 'font-size:90%' }, t('{code} çalıştırılamadı: {msg}', { code: c.code, msg: c.error })) : ''), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, ST[c.status] || c.status), h('td', { style: 'text-align:right' }, [c.count ? String(c.count) : '', c.ignored ? t('+{n} yok sayılan', { n: c.ignored }) : ''].filter(Boolean).join(' '))));
   }

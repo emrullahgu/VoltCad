@@ -13,7 +13,7 @@ import {
 } from '../render/materials.js';
 import { sceneOf } from './renderscene.js';
 import { useMaterials } from './layeropts.js'; // -LAYER Malzeme
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 
 const H_ = () => getHost();
 const mdoc = (H = H_()) => H?.modelDoc || H?.doc || null;
@@ -213,7 +213,7 @@ export async function materialsDialog() {
       if (!(T >= CCT_RANGE[0] && T <= CCT_RANGE[1])) { lInfo.textContent = t('Sıcaklık {min}–{max} K olmalı', { min: CCT_RANGE[0], max: CCT_RANGE[1] }); return; }
       const c = cctToRgb(T);
       lSwatch.style.background = linearToHex(c.color);
-      lInfo.textContent = t('x = {x}, y = {y} (Planck eğrisi)', { x: c.xy[0].toFixed(4), y: c.xy[1].toFixed(4) });
+      lInfo.textContent = t('x = {x}, y = {y} (Planck eğrisi)', { x: numIn(t, c.xy[0], 4), y: numIn(t, c.xy[1], 4) });
     };
     const refresh = () => { fillList(); fillSel(); fillRules(); fillWarn(); };
     const edit = (label, fn) => { const r = commitMaterials(doc, label, fn); if (r) refresh(); else if (r === false) H.toast?.(t('Değişiklik yok')); return r; };

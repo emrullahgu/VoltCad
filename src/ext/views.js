@@ -1,7 +1,7 @@
 // VIEW (V) / -VIEW / VIEWGO: adlandırılmış görünümler. Mantık: src/views.js · Belge: docs/features/komut-denetimi.md
 // Kalıcılık: .vcad (registerNativeHook 'views') ve DXF VIEW tablosu (yazıcı sonlandırıcısı + kaynak yama, src/dxf/patchwriter.js).
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerDxfFinalizer, getHost } from '../ext-api.js';
-import { t, tn, tc } from '../i18n.js';
+import { t, tn, tc, numIn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { linePath } from '../editor.js';
 import { viewsOf, viewKey, sanitizeView, validViewName, isPlanView, viewBox, viewRecord } from '../views.js';
@@ -105,7 +105,7 @@ export function viewDialog(ed, H = getHost()) {
   return H.openDlg((f, resolve, close) => {
     const box = h('select', { size: 12, style: 'width:100%;font-family:inherit' }), info = h('p', { class: 'muted' }), nameIn = h('input', { style: 'width:220px', placeholder: t('Görünüm adı') });
     const cur = () => viewsOf(doc).get(box.value) || null;
-    const show = () => { const v = cur(); info.textContent = v ? `${v.paper ? t('Pafta') : tc('sekme', 'Model')} · ${+v.w.toFixed(3)} × ${+v.h.toFixed(3)}${isPlanView(v) ? '' : ' · 3B'}` : t('Kayıtlı görünüm yok'); if (v) nameIn.value = v.name; };
+    const show = () => { const v = cur(); info.textContent = v ? `${v.paper ? t('Pafta') : tc('sekme', 'Model')} · ${numIn(t, +v.w.toFixed(3))} × ${numIn(t, +v.h.toFixed(3))}${isPlanView(v) ? '' : ' · 3B'}` : t('Kayıtlı görünüm yok'); if (v) nameIn.value = v.name; };
     const render = (sel) => { box.replaceChildren(...[...viewsOf(doc)].sort((a, b) => a[1].name.localeCompare(b[1].name, 'tr')).map(([k, v]) => h('option', { value: k, selected: k === sel }, v.name))); show(); };
     box.addEventListener('change', show);
     const go = () => { const v = cur(); if (v && restoreView(ed, v.name)) { resolve(true); close(); } };

@@ -12,7 +12,7 @@ import { chartMark, tagDrawing, PLACED } from '../panelmark.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
-import { t, tc, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum, tcOut } from '../i18n.js';
+import { t, tc, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum, tcOut, numIn } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'mvprot';
@@ -171,7 +171,7 @@ function scSources(st) {
 /** Kaynak akımı yalnız aynı gerilim seviyesindeki alt cihaza önerilir */
 const sameKV = (a, b) => Math.abs(+a - +b) <= 1e-6 * Math.max(Math.abs(+a), Math.abs(+b), 1e-9);
 
-const connText = (p) => (p.conn === 'none' ? t('aynı gerilim') : p.conn === 'Dyn' ? t('Dyn trafo {U}/{U2} kV', { U: p.up.U, U2: p.down.U }) : t('{U}/{U2} kV (bağlantı tanımsız: yalnız 3 faz)', { U: p.up.U, U2: p.down.U }));
+const connText = (p) => (p.conn === 'none' ? t('aynı gerilim') : p.conn === 'Dyn' ? t('Dyn trafo {U}/{U2} kV', { U: numIn(t, p.up.U), U2: numIn(t, p.down.U) }) : t('{U}/{U2} kV (bağlantı tanımsız: yalnız 3 faz)', { U: numIn(t, p.up.U), U2: numIn(t, p.down.U) }));
 const pairName = (p) => `${p.up.name} → ${p.down.name}`;
 /** Çift başlıklarını (ad, gerilim/bağlantı) form yeniden kurulmadan günceller */
 function updatePairLabels(root, coord) {
@@ -201,7 +201,7 @@ function pairsForm(st, coord, onChange) {
       onChange(true);
     } }, h('option', { value: 'elle', selected: !isLinked(pin) }, t('elle girilen')), ...(isLinked(pin) && !srcs.some((s) => s.key === pin.src) ? [h('option', { value: pin.src, selected: true }, t('(kaynak bulunamadı)'))] : []), ...srcs.map((s) => h('option', { value: s.key, selected: pin.src === s.key }, s.label)));
     g.append(h('label', {}, t('Ik maks kaynağı')), srcSel,
-      h('label', { title: t('Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)') }, t('Ik maks (3 faz) [A] @ {U} kV', { U: p.down.U })), I.num({ Imax: p.pin.Imax ?? pin.Imax }, 'Imax', { min: '0', 'data-imax': p.down.id, oninput: (e) => { pin.Imax = e.target.value === '' ? '' : +e.target.value; pin.src = 'elle'; srcSel.value = 'elle'; onChange(false); } }),
+      h('label', { title: t('Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)') }, t('Ik maks (3 faz) [A] @ {U} kV', { U: numIn(t, p.down.U) })), I.num({ Imax: p.pin.Imax ?? pin.Imax }, 'Imax', { min: '0', 'data-imax': p.down.id, oninput: (e) => { pin.Imax = e.target.value === '' ? '' : +e.target.value; pin.src = 'elle'; srcSel.value = 'elle'; onChange(false); } }),
       h('label', {}, t('Ik min [A] ve türü')), h('div', { class: 'row' }, I.num(pin, 'Imin', { min: '0', placeholder: t('isteğe bağlı') }), I.sel(pin, 'IminType', [['2F', t('faz-faz')], ['3F', t('3 faz')]], false)),
       h('label', { title: t('Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)') }, t('Ik1 faz-toprak [A]')), I.num(pin, 'Ie', { min: '0', placeholder: t('isteğe bağlı') }));
     const old = drift.find((x) => x.id === p.down.id && x.now != null);
