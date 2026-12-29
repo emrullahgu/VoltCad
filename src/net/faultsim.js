@@ -333,11 +333,11 @@ function panelZe(ctx, n, r) {
   const Znet = Ibus ? V / Ibus : bus?.infinite ? 0 : null, In = pos(r.Ik1);
   if (Znet == null || !(In || (r.infinite && n.kind === 'bus'))) return null;
   const nf = (v) => v.toLocaleString(nloc(), { maximumFractionDigits: 4 }), Zb = Math.max(Znet, res.Ze);
-  const note = Znet && res.zeFrom === 'elle' && Math.abs(Znet - res.Ze) > 0.05 * Zb && (!bus.noSource || Znet > res.Ze)
+  const note = Znet && res.zeFrom === 'elle' && Math.abs(Znet - res.Ze) > 0.05 * Zb && (!(bus.noSource || bus.mvOnly) || Znet > res.Ze)
     ? t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: name, a: nf(Znet), b: nf(res.Ze), c: nf(Zb) }) : null;
   if (res.Ze <= Znet) return note ? { I: In, r, note } : null;
   // girilen Ze kaynağı da içerir: kaynak verisi eksik olsa da akım yalnız üst sınır değildir
-  return { I: V / ((In ? V / In : 0) + res.Ze - Znet), r: { ...r, noSource: false }, note };
+  return { I: V / ((In ? V / In : 0) + res.Ze - Znet), r: { ...r, noSource: false, mvOnly: false }, note };
 }
 
 /** Düğümdeki arıza akımı (kısa devre çözümünden; Ik1 min'de panoya girilen Ze de hesaba katılır) */
@@ -392,7 +392,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   if (!n) { out.reason = t('düğüm modelde yok'); return out; }
   if (!T.energized.has(node)) { out.reason = t('düğüm bu işletme modunda enerjisiz'); return out; }
   if (kase === 'elle') { out.I = pos(o.I); if (!out.I) out.reason = t('elle akım girilmedi'); }
-  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; if (fc.note) out.notes.push(fc.note); out.cableMissing = [...(fc.r?.noSource ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
+  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; if (fc.note) out.notes.push(fc.note); out.cableMissing = [...(fc.r?.noSource || fc.r?.mvOnly ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
   const { switches } = pathSwitches(M, T, node);
   const I = out.I;
   // cihazlar
@@ -407,7 +407,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   }
   const modeled = out.devices.filter((d) => d.model);
   if (!modeled.length) {
-    out.findings.push(finding('ARIZA.VERI', M, node, kase, t('{v1}: besleme yolunda açma modeli olan koruma cihazı yok', { v1: netLabel(M, node) })));
+    out.findings.push(finding('ARIZA.VERI', M, node, kase, `${t('{v1}: besleme yolunda açma modeli olan koruma cihazı yok', { v1: netLabel(M, node) })}${out.devices.length ? ` (${out.devices.map((d) => d.label).join(', ')})` : ''}`));
     return out;
   }
   const bound = out.cableMissing.length > 0; // akım yalnız üst sınır
@@ -421,11 +421,18 @@ export function simulateCase(ctx, node, kase, o = {}) {
   if (last && !last.model) {
     out.findings.push(finding('ARIZA.VERI', M, node, kase, t('{v1}: arızaya en yakın şalter ({label}) için cihaz verisi yok — en yakın modelli cihaz {label2} esas alındı{v2}', { v1: netLabel(M, node), label: last.label, label2: nearest.label, v2: last.devNote ? ` (${last.devNote})` : '' })));
   }
+  // verisi olmayan her seri cihaz adıyla bildirilir (yalnız arızaya en yakın şalter eksikse yukarıdaki bulgu yeter): onun da açıp açmayacağı bilinmez
+  const noData = () => {
+    const L = out.devices.filter((d) => !d.model);
+    if (!L.some((d) => d !== last) && !bound && !lost.length) return;
+    if (L.length) out.findings.push(finding('ARIZA.VERI', M, node, kase, t('Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi', { list: L.map((d) => (d.devNote ? `${d.label} (${d.devNote})` : d.label)).join(', ') }), { devices: L.map((d) => d.id) }, `cihaz|${L.map((d) => d.id).sort().join(',')}`)); // aynı cihazlar ağ taramasında bir kez yazılır
+  };
   // ilk açan: en küçük tmax (eşitlikte arızaya en yakın)
   let first = null;
   for (const d of modeled) if (fin(d.tmax) && (!first || d.tmax < first.tmax - EPS || (Math.abs(d.tmax - first.tmax) <= EPS && d.index > first.index))) first = d;
   if (!first) {
     out.selective = null;
+    noData();
     out.findings.push(finding('ARIZA.ACMAYOK', M, node, kase, t('{v1}: {label} = {v2} akımında besleme yolundaki hiçbir koruma cihazı kesin açmıyor ({v3})', { v1: netLabel(M, node), label: out.label, v2: fmtA(I), v3: modeled.map((d) => d.label).join(', ') }), { I }));
     out.timeline = timeline(out, null);
     return out;
@@ -483,7 +490,8 @@ export function simulateCase(ctx, node, kase, o = {}) {
   }
   out.cleared = !E.fed(node);
   out.deenergized = { loads: E.loads, buses: E.buses, kW: E.kW };
-  if (bound || (lost.length && out.selective)) out.selective = null;
+  noData();
+  if (bound || ((lost.length || out.missing.length) && out.selective)) out.selective = null;
   if (out.selective === false) {
     // yalnız en yakın cihaz açsaydı (seçici durum) enerjisiz kalacaklar → seçicilik kaybının ek etkisi
     const S = energize(M, ctx.mode, [nearest.id, ...out.devices.filter((d) => d.feedTrip).map((d) => d.id)], T, { cache: ec });
@@ -557,11 +565,11 @@ function timeline(out, tc) {
 }
 
 /** Bulgu (ham; src/rules.js makeFinding biçimine uygun) */
-function finding(code, M, node, kase, message, data = undefined) {
+function finding(code, M, node, kase, message, data = undefined, key = `${node}|${kase}`) {
   const n = M.nodes.get(node) || {};
   const panel = n.kind === 'load' ? n.pano : n.kind === 'bus' ? n.panel || n.name : null;
   const refs = { uids: n.uid ? [n.uid] : [], panel: panel ?? null, circuit: n.kind === 'load' ? String(n.devre) : null, ents: [] };
-  return { code, severity: FAULT_CODES[code].severity, message, key: `${node}|${kase}`, refs, clause: FAULT_CODES[code].clause, fix: FAULT_CODES[code].fix, mode: null, ...(data ? { data } : {}) };
+  return { code, severity: FAULT_CODES[code].severity, message, key, refs, clause: FAULT_CODES[code].clause, fix: FAULT_CODES[code].fix, mode: null, ...(data ? { data } : {}) };
 }
 
 // ---------------------------------------------------------------- düğüm ve ağ
@@ -613,11 +621,13 @@ export function scanFaults(M, o = {}) {
 }
 
 // ---------------------------------------------------------------- rapor
+/** Seçicilik eksik veri yüzünden mi bilinmiyor */
+const unkSel = (c) => c.cableMissing.length || (c.first && c.missing.length);
 /** Simülasyon raporu (';' ayraçlı, UTF-8 BOM) */
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];
   for (const c of R.cases) {
-    rows.push([c.label, c.I ? `${c.cableMissing.length ? '≤ ' : ''}${nfxOut(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? (c.cableMissing.length ? tOut('kontrol edilemedi') : '—') : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? (c.cableMissing.length ? tOut('kontrol edilemedi') : '—') : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : `${c.cableMissing.length ? '≥ ' : ''}${nfxOut(c.clearTime, 4)}`]);
+    rows.push([c.label, c.I ? `${c.cableMissing.length ? '≤ ' : ''}${nfxOut(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? (unkSel(c) ? tOut('kontrol edilemedi') : '—') : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? (c.cableMissing.length ? tOut('kontrol edilemedi') : '—') : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : `${c.cableMissing.length ? '≥ ' : ''}${nfxOut(c.clearTime, 4)}`]);
     rows.push([tOut('Şalter'), tOut('Rol'), tOut('Cihaz'), tOut('Cihaz kaynağı'), 'tmin (s)', 'tmax (s)', tOut('Durum')]);
     for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfxOut(d.tmin, 4) : d.tmin == null ? '' : tOut('açmaz'), fin(d.tmax) ? nfxOut(d.tmax, 4) : d.tmax == null ? '' : tOut('açmaz'), devStatusText(d.st, d.stP, true)]);
     rows.push([tOut('Zaman (s)'), tOut('Olay')]);
@@ -636,7 +646,7 @@ export function scanCsv(M, S) {
   rows.push([tOut('Düğüm'), tOut('Durum'), tOut('Akım (kA)'), tOut('İlk açan'), tOut('Açanlar'), tOut('Temizleme (s)'), tOut('Seçici'), tOut('Enerjisiz devre')]);
   for (const r of S.rows) for (const c of r.cases) {
     const lab = (id) => M.switches.get(id)?.label || id;
-    rows.push([r.label, c.label, c.I ? `${c.cableMissing.length ? '≤ ' : ''}${nfxOut(c.I / 1000)}` : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : `${c.cableMissing.length ? '≥ ' : ''}${nfxOut(c.clearTime, 4)}`, c.selective == null ? (c.cableMissing.length ? tOut('kontrol edilemedi') : '') : c.selective ? tOut('evet') : tOut('HAYIR'), c.deenergized.loads.length]);
+    rows.push([r.label, c.label, c.I ? `${c.cableMissing.length ? '≤ ' : ''}${nfxOut(c.I / 1000)}` : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : `${c.cableMissing.length ? '≥ ' : ''}${nfxOut(c.clearTime, 4)}`, c.selective == null ? (unkSel(c) ? tOut('kontrol edilemedi') : '') : c.selective ? tOut('evet') : tOut('HAYIR'), c.deenergized.loads.length]);
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]);
   for (const f of S.findings) rows.push([f.code, f.message]);

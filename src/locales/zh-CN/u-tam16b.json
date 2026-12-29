@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "无脱扣数据的保护电器：{list} —— 无法确定其是否脱扣，其供电路径上的选择性无法检查",
+  "bağlantı noktası enerjisiz": "并网点未带电",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "未选择并网点；还有功率经 {list} 送入电网",
+  "evirici gücü Sr girilmemiş: {list}": "未输入逆变器容量 Sr：{list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "选择性无法检查 —— 无脱扣数据的电器：{list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} 由多条路径供电（{list}）—— 请选择电源作为并网点",
+  "{name}: kalkış tamamlanmadı": "{name}：起动未完成",
+  "İhracat sınırı kontrol edilemedi: {why}": "无法检查上网功率限值：{why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "上限值（无电缆长度 / 截面积：{list}）"
+}
