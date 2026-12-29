@@ -183,11 +183,13 @@ export function setSection(c, S) {
   if (+c.Spe >= S) delete c.Spe;
 }
 
+/** Hattın kısa adı (eksiz): bara kanalında tip adı, atamadan önceki kablo adı değil */
+export const lineLabel = (c) => (c?.busway ? String(c.busway.name || c.busway.type || '—') : c?.cable || '');
 /** Çizim ve raporda gösterilen ad: bara kanalında tip adı (eski kablo adı değil); kabloda hesaptaki paralel sayısı adda yazmıyorsa eklenir (tr: çıktı çevirmeni) */
 export function cableShown(c, tr) {
-  if (c?.busway?.name || c?.busway?.type) return String(c.busway.name || c.busway.type);
+  if (c?.busway) return String(c.busway.name || c.busway.type || tr('bara kanalı'));
   const n = Math.max(1, Math.round(+c?.n || 1)), s = c?.cable;
-  if (!s || n < 2 || c.busway || parseCableText(s)?.n > 1 || PARALLEL.test(s)) return s;
+  if (!s || n < 2 || parseCableText(s)?.n > 1 || PARALLEL.test(s)) return s;
   return `${s}${tr(' ({n} paralel)', { n })}`;
 }
 

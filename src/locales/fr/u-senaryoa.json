@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "phase la plus chargée {faz} : arrivée du tableau {giris} + circuit {devre} ; en charge équilibrée Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "Vérification de Σ%e depuis la source impossible : type de la canalisation préfabriquée d’alimentation incomplet (In, R′20)",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": " (X′ de la canalisation préfabriquée d’alimentation non renseigné : Ik3 est une borne supérieure)",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "Canalisation préfabriquée d’alimentation {ad} : interrupteur général {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "Canalisation préfabriquée d’alimentation {ad} : donnée de Iz absente ou non valide ({list}), courant admissible non vérifiable",
+  "bara kanalı In, R′20": "canalisation préfabriquée In, R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "Dans la fenêtre BARAKANALI, saisissez la température ambiante (Ta), kH et kM, ainsi que les données In et kT du type"
+}

@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "الطور الأكثر تحميلاً {faz}: دخل اللوحة {giris} + الدارة {devre}؛ عند الحمل المتوازن Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "تعذّر التحقق من Σ%e من المصدر: نوع مجرى قضبان التغذية غير مكتمل (In، R′20)",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": " (لم تُدخل قيمة X′ لمجرى قضبان التغذية: Ik3 حد أعلى)",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "مجرى قضبان التغذية {ad}: المفتاح الرئيسي {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "مجرى قضبان التغذية {ad}: مدخلات Iz ناقصة أو غير صالحة ({list})، تعذّر التحقق من سعة حمل التيار",
+  "bara kanalı In, R′20": "مجرى قضبان التوزيع In، R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "أدخل في نافذة BARAKANALI درجة حرارة الوسط المحيط (Ta) وقيمتي kH وkM، وبيانات In وkT للنوع"
+}

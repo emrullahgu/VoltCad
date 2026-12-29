@@ -60,6 +60,7 @@ export const cableConflictText = (c) => cableConflicts(c).map(conflictText).join
 const usedCurve = (r) => (r.ownDev ? (r.ownDev.parametric?.model === 'MCB-60898' ? r.ownDev.device.curve : null) : r.mccb ? null : r.curve);
 const tnLoopText = (x) => t('Zs·Ia = {v1} Ω × {v2} A = {v3} V > U0 = {v4} V (otomatik kesme sağlanmıyor; en büyük boy {v5} m)', { v1: x.nf(x.row.loop.Zs, 3), v2: x.nf(x.row.loop.Ia, 0), v3: x.nf(x.row.loop.Zs * x.row.loop.Ia, 0), v4: x.pn.U1 || 230, v5: x.nf(x.row.loop.Lmax, 0) });
 
+export const BW_FIX = [t('Daha yüksek anma akımlı bara kanalı tipi seçin (BARAKANALI)'), t('BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin')];
 export const ROW_RULES = [
   {
     kind: 'data', code: 'PNL.DATA', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1',
@@ -105,7 +106,7 @@ export const ROW_RULES = [
   },
   {
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
-    fix: t('Kesiti büyütün (pano düzenleyicisi: Kesitleri boyutlandır) ya da anma akımını düşürün'),
+    fix: t('Kesiti büyütün (pano düzenleyicisi: Kesitleri boyutlandır) ya da anma akımını düşürün'), bwFix: BW_FIX[0],
     when: (x) => x.row.okIz === false,
     text: (x) => (x.row.IrUsed ? t('Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük', { Ir: x.nf(x.row.IrUsed, 1), Iz: x.nf(x.row.IzC, 1) }) : t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' })),
   },
@@ -246,7 +247,7 @@ export const ROW_RULES = [
   },
   {
     kind: 'kg', code: 'PNL.IZIN', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
-    fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
+    fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'), bwFix: BW_FIX[1],
     when: (x) => x.row.izMiss?.length > 0,
     text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — kontrol edilemedi', { list: izMissText(x.row.izMiss, t) }),
   },

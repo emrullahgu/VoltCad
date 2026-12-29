@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "najbardziej obciążona faza {faz}: wejście rozdzielnicy {giris} + obwód {devre}; przy obciążeniu symetrycznym Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "Nie można sprawdzić Σ%e od źródła: niekompletny typ szynoprzewodu zasilającego (In, R′20)",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": " (nie wprowadzono X′ szynoprzewodu zasilającego: Ik3 jest górną granicą)",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "Szynoprzewód zasilający {ad}: wyłącznik główny {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "Szynoprzewód zasilający {ad}: brak danych do Iz lub są nieprawidłowe ({list}), nie można sprawdzić obciążalności prądowej",
+  "bara kanalı In, R′20": "szynoprzewód In, R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "W oknie BARAKANALI podaj temperaturę otoczenia (Ta), kH i kM oraz dane In i kT typu"
+}

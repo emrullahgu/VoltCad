@@ -243,6 +243,16 @@ export function dropPanelUi(code) {
 }
 
 /**
+ * Kural denetimi (KURALDENETIM, MESAJLAR) görüntüleyicide yoktur; yerleşik kural paketleri yalnız ölçü ve kablo rafı eklentilerinin
+ * registerPack içe aktarmasıyla pakete geliyordu. evaluate pakette olmamalıdır (boş paketle "bulgu yok" derdi): tests/web-viewer-build.test.js.
+ * @param {string} code src/rules/index.js kaynağı
+ */
+export function dropRulePacks(code) {
+  if (!String(code ?? '').includes('export const BUILTIN_PACKS = ')) throw new Error('web görüntüleyici: yerleşik kural paketleri bulunamadı (src/rules/index.js)');
+  return 'export const BUILTIN_PACKS = [];';
+}
+
+/**
  * Hiçbir parçanın ve sayfanın başvurmadığı işçi dosyaları. Vite, `new Worker(new URL(…))` satırı taşıyan modülü görünce
  * işçiyi yayar; o satır sonradan ağaç budamayla atılsa bile dosya kalır ve çevrimdışı çekirdeğe girerdi.
  * @param {Record<string, {type: string, code?: string, source?: any}>} bundle

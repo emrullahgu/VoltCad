@@ -9,7 +9,7 @@
 // Kanıt, olabilecek bütün akım aralığında aranır (wholeRange).
 import { neutralS } from '../cabletext.js';
 import { given, posOf as pos, wrong } from '../verdict.js';
-import { feederBuswayZ } from '../sc60909.js';
+import { feederBuswayZ, buswayMiss } from '../sc60909.js';
 import { insulationOf, hotFactor, CMIN } from '../ampacity.js';
 import { newTccDevice, tripModel, isTyp, assumedIi, ownCurve } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowOwnDevice } from '../selectivity.js';
@@ -235,7 +235,7 @@ export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkT
   const un = (why, at) => ({ status: 'unchecked', why, ...(at ? { at } : {}) });
   const S = pos(row.S), n = Math.max(1, Math.round(+row.n || 1)), bw = feederBuswayZ(row, { loop: true });
   if (!row.InUsed) return un('IN');
-  if ((!bw && S == null) || wrong(row.x ?? pn.x) || wrong(row.Spe)) return un('DATA');
+  if ((row.busway ? !bw : S == null) || wrong(row.x ?? pn.x) || wrong(row.Spe)) return un('DATA');
   const model = modelOf(deviceOf({ ...row, ...cat })), mat = row.mat || 'Cu', ins = row.ins || insulationOf(row.cable), Un = pos(pn.U), Spe = bw ? null : Math.min(pos(row.Spe) ?? S, S), SN = neutralS(row) ?? S;
   if (!model?.ok || (row.curve !== undefined && !MCB_CURVES.includes(row.curve) && /^dim-mcb-/.test(model.dev.id))) return un('DEV');
   const { k } = kValues({ mat, ins, S }), bwLim = bw ? buswayWithstand(row.busway) : null, { lim, limOk, ph } = bw ? { lim: bwLim, limOk: bwLim, ph: null } : withstandLimits({ k, S, Spe, SN, n });
@@ -258,7 +258,8 @@ export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkT
   if (rng?.status === 'bad') return { status: 'bad', why: null, at };
   const q = R.find((r) => r.status === 'unchecked'); if (q) return q;
   if (!A) return un('IK');
-  if (!bw && !(+row.L > 0)) return un('DATA');
+  if (row.inLow) return un('IN');
+  if (!(+row.L > 0) || (row.busway && buswayMiss(row))) return un('DATA');
   if (rng && !rng.ok) return un(rng.why, at);
   if (Ik && IkTop > Ik && R[0].status === 'na' && withstandVerdict(letThrough(model, row, IkTop, o), lim, true, { limOk }) !== 'na') return un('MOT', { where: 'start', Ik: IkTop, lim });
   if (rng) { const p = R.find((r) => r.status === 'ok'); return { ...p, range: [rng.lo, rng.hi] }; }

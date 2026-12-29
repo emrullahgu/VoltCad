@@ -9,7 +9,7 @@
 // içindeki yer tutuculardan biri boşsa parça tümüyle düşer.
 // Arayüz: src/ext/budget.js (SARTNAME) · Belge: docs/features/budget.md
 import { computeCost, resolvePrice, CATS, UNASSIGNED, deviceName, rcboName } from '../boqcost.js';
-import { normCable, lineName, isRcbo, countedPanels, parallelCount } from '../boq.js';
+import { normCable, lineName, isRcbo, countedPanels, lineLen } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
 import { blockKey, blockLabel, insertCount } from '../count.js';
@@ -177,10 +177,11 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
   };
   let res = new Map();
   if (list.length) { try { res = computeProject(list, src); } catch { res = new Map(); } }
+  const lineId = (c) => { if (!c?.busway) return c?.cableCatalogId; try { return lookup?.(c.busway.type) ? c.busway.type : null; } catch { return null; } }; // bara kanalında eski kablonun kaydı değil
   for (const pn of list) {
     const r = res.get(pn.name), one = counted.has(pn) ? 1 : 0, P = pn.name;
     for (const [ci, c] of (pn.circuits || []).entries()) {
-      if (c.cableCatalogId) add(`Kablolar|${normCable(lineName(c))}`, c.cableCatalogId, (+c.L || 0) * parallelCount(c), P);
+      if (lineId(c)) add(`Kablolar|${normCable(lineName(c))}`, lineId(c), lineLen(c), P);
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -196,7 +197,7 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       }
       if (k && rid) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, rid, 1, P);
     }
-    if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(lineName(pn.feeder))}`, pn.feeder.cableCatalogId, (+pn.feeder.L || 0) * parallelCount(pn.feeder), P);
+    if (lineName(pn.feeder) && lineId(pn.feeder)) add(`Kablolar|${normCable(lineName(pn.feeder))}`, lineId(pn.feeder), lineLen(pn.feeder), P);
     if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId, one, P);
     if (pn.enclosureCatalogId) add('Pano|Dağıtım panosu', pn.enclosureCatalogId, one, P);
   }

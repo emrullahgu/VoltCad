@@ -14,7 +14,8 @@
 // Varsayım: eşleme pano adıyla, devre satırı devre numarasıyla yapılır (compare.js / autocircuit.js panelDiff ile aynı).
 import { comparePanels, panelList, statsOf, KINDS } from './compare.js';
 import { compareForRevision } from './revisions.js';
-import { computeProject } from './panel.js';
+import { computeProject, setPanelBusway } from './panel.js';
+import { normalizeBuswayStore } from './net/busway.js';
 import { costQuantities, computeCost, normalizeState as normalizeCost } from './boqcost.js';
 import { quantityDiff, pricesFromCost, mergePrices } from './progress/revdiff.js';
 import { evaluate } from './rules.js';
@@ -129,9 +130,11 @@ export function fmtVal(v) {
 
 // ---------------------------------------------------------------- hesap sonuçları
 
-function safeCompute(list, src) {
+function safeCompute(list, src, ext) {
+  const back = setPanelBusway(() => normalizeBuswayStore(ext?.busway).settings); // her revizyon kendi bara kanalı ayarıyla (Ta, kH, kM)
   try { return { res: list.length ? computeProject(list, src) : new Map(), error: null }; }
   catch (err) { return { res: null, error: String(err?.message || err) }; }
+  finally { back(); }
 }
 /** Pano sonucu özeti (her iki taraf için aynı alanlar) */
 export function panelSummary(res) {
@@ -140,7 +143,7 @@ export function panelSummary(res) {
   let maxPct = null, maxCum = null;
   for (const r of res.rows || []) {
     if (Number.isFinite(r.pct)) maxPct = Math.max(maxPct ?? -Infinity, r.pct);
-    if (Number.isFinite(r.cum)) maxCum = Math.max(maxCum ?? -Infinity, r.cum);
+    if (Number.isFinite(r.cum)) maxCum = Math.max(maxCum ?? -Infinity, r.cumMax ?? r.cum);
   }
   return {
     Pk: r3(res.Pk), Pt: r3(res.Pt), It: r3(res.It), cos: r3(res.cos), main: fin(res.main), feedPct: r3(res.feed?.pct), cumFeed: r3(res.cumFeed),
@@ -152,8 +155,8 @@ export function panelSummary(res) {
 export function rowSummary(row) {
   if (!row) return null;
   return {
-    P: fin(row.P), Pel: r3(row.Pel), I: r3(row.I), cable: row.cable ?? '', S: fin(row.S), L: fin(row.L), In: fin(row.InUsed), curve: row.curve || '',
-    pct: r3(row.pct), cum: r3(row.cum), IzC: r3(row.IzC), Sneed: fin(row.Sneed), okIz: row.okIz ?? null, loopOk: row.loop ? row.loop.ok ?? null : null,
+    P: fin(row.P), Pel: r3(row.Pel), I: r3(row.I), cable: lineText(row), S: fin(lineS(row)), L: fin(row.L), In: fin(row.InUsed), curve: row.curve || '',
+    pct: r3(row.pct), cum: r3(row.cumMax ?? row.cum), IzC: r3(row.IzC), Sneed: fin(row.Sneed), okIz: row.okIz ?? null, loopOk: row.loop ? row.loop.ok ?? null : null,
   };
 }
 const SUMMARY_KEYS = ['Pk', 'Pt', 'It', 'main', 'feedPct', 'maxCum', 'Ik3', 'Ze', 'unbalance'];
@@ -257,7 +260,7 @@ export function revisionImpact(input = {}, opts = {}) {
   } else if (O.doc || N.doc) warnings.push(tOut('Çizim yalnız bir revizyonda var: çizim farkı atlandı'));
 
   // ---- pano farkı + hesap sonuçları
-  const cO = safeCompute(listO, projO?.source || null), cN = safeCompute(listN, projN?.source || null);
+  const cO = safeCompute(listO, projO?.source || null, projO?.ext), cN = safeCompute(listN, projN?.source || null, projN?.ext);
   if (cO.error) warnings.push(tOut('Eski revizyonda pano hesabı yapılamadı: {msg}', { msg: cO.error }));
   if (cN.error) warnings.push(tOut('Yeni revizyonda pano hesabı yapılamadı: {msg}', { msg: cN.error }));
   const pdiff = panelChanges(listN, listO);

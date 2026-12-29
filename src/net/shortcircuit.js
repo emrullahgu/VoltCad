@@ -22,6 +22,7 @@
 import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
 import { isSpare } from '../panel.js';
 import { rowKst } from './kst.js';
+import { lineLabel } from '../cabletext.js';
 import { insulationOf } from '../ampacity.js';
 import { srcMissText } from '../rules/panel-level.js';
 import {
@@ -154,14 +155,14 @@ function feederCable(M, b) {
   const name = M.nodes.get(b.b)?.panel;
   const pn = name ? M.G?.topo?.byName?.get(name) : null;
   const c = b.cable || (b.kind === 'incomer' ? pn?.feeder : null) || {};
-  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: pn?.feeder?.ins, ...c }) };
+  return { L: b.busway?.L ?? num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: pn?.feeder?.ins, ...c }) };
 }
 function circuitCable(M, b, load) {
   const c = b.cable || {};
   const pn = load?.pano ? M.G?.topo?.byName?.get(load.pano) : null;
-  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: M.G?.nodes?.get(load?.id)?.row?.ins, ...c }) }; // n, Spe: boyutlandırma motoru (paralel kablo)
+  return { L: b.busway?.L ?? num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: M.G?.nodes?.get(load?.id)?.row?.ins, ...c }) }; // n, Spe: boyutlandırma motoru (paralel kablo)
 }
-const cableOk = (c) => (c.busway ? c.L > 0 && c.busway.R20 > 0 : c.L > 0 && c.S > 0);
+const cableOk = (c) => (c.busway ? (c.L > 0 || c.busway.L > 0) && c.busway.R20 > 0 : c.L > 0 && c.S > 0);
 /** d3b/busbar: dal bileşen empedansı — bara kanalında src/net/busway.js, kabloda sc60909.cableSeqZ */
 /** En küçük akımda iletken sıcaklığı: varsayılan 80 °C yerine XLPE/EPR kabloda en az 90 °C (işletme sıcaklığı); elle değiştirilen θe aynen kullanılır */
 const XLPE_THETA = 90;
@@ -586,8 +587,8 @@ export function scCsv(M, R = scAnalyze(M)) {
   }
   rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)')]);
   for (const c of R.circuits) {
-    if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), '', '', '', '', '', '', '', tOut('enerjisiz')]); continue; }
-    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kA(c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
+    if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', lineLabel(c.cable), nf(c.cable.L, 1), c.cable.busway ? '' : nf(c.cable.S, 1), '', '', '', '', '', '', '', tOut('enerjisiz')]); continue; }
+    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', lineLabel(c.cable), nf(c.cable.L, 1), c.cable.busway ? '' : nf(c.cable.S, 1), noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kA(c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
   }
   rows.push([], [tOut('MOD BAZINDA BARALAR')], [tOut('Mod'), tOut('Tür'), tOut('Bara'), 'I"k3 max kA', 'ip kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k1 min kA', tOut('Kaynak katkıları (I"k3 max)')]);
   for (const m of R.modes) {

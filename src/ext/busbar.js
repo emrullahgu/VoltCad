@@ -13,7 +13,7 @@ import { busbarForces, panelBusbarInput, summaryText, SUPPORTS, MATERIALS, DEFAU
 import { SAMPLE_TYPES, normalizeBuswayStore, normalizeBuswayType, buswayRefFromType, buswayFromRecord, projectBusways, BUSWAY_KEY, REFS as BW_REFS } from '../net/busway.js';
 import { FIRE_KEY, SAFETY_CATS, SAFETY_IDS, normalizeFireRule, defaultFireRule, fireFindings, safetyCategory, panelSafety, mediaClass, parseFireClass, registerFirePack, FIRE_PACK } from '../rules/fire.js';
 import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js';
-import { computeProject, computePanel } from '../panel.js';
+import { computeProject, computePanel, setPanelBusway } from '../panel.js';
 import { calcInputChanged } from './findings.js';
 import { uncheckedText } from '../verdict.js';
 import { geriAl } from '../karar.js';
@@ -22,6 +22,7 @@ import { toOut } from '../i18nout.js';
 import { reportFinding, sectionFailed } from '../rules/calcfind.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
 
+setPanelBusway(() => normalizeBuswayStore(getHost()?.project?.()?.ext?.[BUSWAY_KEY]).settings); // pano ve boyutlandırma aynı kT, kH, kM ile
 registerFirePack();
 registerBusbarPack();
 export { FIRE_PACK, BUSBAR_PACK };

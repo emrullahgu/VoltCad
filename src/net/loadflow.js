@@ -565,7 +565,7 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     let z = { Z: C(), Zn: C(), ok: false };
     if (b.busway) z = buswayImpedance(b.busway, { theta: st.thetaVd, thetaCut: st.thetaCut }); // d3b/busbar: bara kanalı dalı
     else if (cab) z = cableImpedance(cab, { ...zc, x: num(x) != null ? +x : X_DEFAULT });
-    const unk = !!cab && !z.ok && b.kind !== 'coupling' && cableUnknown({ L: b.busway ? b.busway.L : cab.L, S: cab.S, busway: b.busway || null });
+    const unk = !!cab && !z.ok && b.kind !== 'coupling' && cableUnknown({ L: b.busway?.L ?? cab.L, S: cab.S, busway: b.busway || null });
     if (unk) unknown.push({ id: bid, a: b.a, b: b.b, label });
     if (z.ok && buswayXUnknown(b)) {
       unknown.push({ id: bid, a: b.a, b: b.b, label: `${label} X′` });

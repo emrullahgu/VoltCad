@@ -1,6 +1,7 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
 import { computeProject, newPanel, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { isMccbRow } from './selectivity.js';
+import { buswayLen } from './sc60909.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount, blockLabel } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
@@ -29,6 +30,8 @@ export const DYN_ITEMS = [
 
 // paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
+/** Hattın metraj boyu [m] (METRAJ, MALIYET, malzeme listesi): kabloda n·L; bara kanalı tek hattır, atamadan önceki kablonun paralel sayısı çarpılmaz (n satırda kalır: kabloya dönülünce yine geçerli) */
+export const lineLen = (c) => (c?.busway ? buswayLen(c) || 0 : (+c?.L || 0) * parallelCount(c));
 /** Metraj hat adı: bara kanalı atanmış satırda tip adı, değilse kablo adı */
 export const lineName = (c) => (c?.busway?.name || c?.busway?.type ? String(c.busway.name || c.busway.type) : perCable(c));
 /** Devrenin koruması tek cihaz mı (katalogdan atanmış RCBO: src/catalog.js applyDevice iki alana aynı kaydı yazar); In: kullanılan anma akımı */
@@ -135,11 +138,11 @@ export function lineNotes(list, T = tOut) {
   for (const pn of list) {
     for (const c of pn.circuits || []) {
       if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
-      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
+      if (+c.P > 0 && !(lineLen(c) > 0)) noLen.push(`${pn.name}/${c.no}`);
     }
     if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
     const f = pn.feeder;
-    if (f && !(+f.L > 0) && (lineName(f) || String(f.L ?? '').trim() !== '0')) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
+    if (f && !(lineLen(f) > 0) && (lineName(f) || String(f.L ?? '').trim() !== '0')) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
   }
   return [
     ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),
@@ -170,7 +173,7 @@ export function projectBoq(all, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
   const cables = new Map(), titles = new Map(), mcb = new Map(), rcd = new Map(), rcbo = new Map(), mains = new Map(), spd = new Map();
-  const addCable = (c) => { const k = normCable(lineName(c)); if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, (+c.L || 0) * parallelCount(c)); };
+  const addCable = (c) => { const k = normCable(lineName(c)); if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, lineLen(c)); };
   const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {

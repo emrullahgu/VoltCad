@@ -38,7 +38,7 @@ import { given, lvVolt } from '../verdict.js';
 import { feederBuswayZ } from '../sc60909.js';
 import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, wstWhyText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
-import { computeProject, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
+import { computeProject, panelBusIz, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { normalizeTccDevice, tripIa, iaFor, assumedIi, overloadSet, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowRecordState, mainRecordState, selectivity, levelText, levelTextOut } from '../selectivity.js';
 import { kValues, deviceOf, modelOf, MCB_CURVES, letThrough, loopImpedance, withstandVerdict, withstandWhy, withstandLimits, wholeRange, reducedNeutral, icnOf, buswayWithstand, conventionalI2 } from './withstand.js';
@@ -159,7 +159,7 @@ export { iaFor, kValues, deviceOf, modelOf, letThrough, loopImpedance, conventio
 // ---------------------------------------------------------------- akım taşıma kapasitesi
 /** n paralel kablonun Iz'si (gruplamada her paralel kablo ayrı devre) */
 export function izOf(pn, row, S, n = 1, loaded = 3, user = row) {
-  if (feederBuswayZ(row)) return { manual: true, busway: true, ins: '', method: '', Iz0: +row.busway.In, IzTot: +row.busway.In, why: t('bara kanalı') }; // panel.js ampCheck ile aynı: anma akımı
+  if (row.busway) { const q = panelBusIz(row.busway); return { manual: true, busway: true, ins: '', method: '', Iz0: q.In, IzTot: q.Iz, kt: q.k, kg: 1, bw: q, izMiss: q.miss, izUnk: q.miss.length > 0 }; } // panel.js ampCheck ile aynı: Iz = In·kT·kH·kM
   const ins = row.ins || insulationOf(row.cable);
   const method = row.method || pn.method || 'C';
   const gRaw = row.group || pn.group, g0 = given(gRaw) || gRaw == null ? (+gRaw || 1) + n - 1 : gRaw;
@@ -202,7 +202,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const userIn = pos(target.In);
   // eksik güç ya da cos φ: Ib yalnız alt sınırdır, otomatik In seçilemez (panel.js missing)
   // yük akışı da aynı eksik girdiyi varsayılanla doldurur: Ib yine alt sınırdır (sürücülü yükte cos φ yerine giriş PF kullanılır)
-  const miss = (row.missing || []).filter((k) => !['lim', 'x', 'Spe', 'IDN', 'bwX'].includes(k) && !(k === 'cos' && lfOnly));
+  const miss = (row.missing || []).filter((k) => !['lim', 'x', 'Spe', 'IDN', 'bwX', 'bwR'].includes(k) && !(k === 'cos' && lfOnly));
   const zMiss = (row.missing || []).filter((k) => k === 'x' || k === 'Spe'); // empedans girdisi geçersiz: ölçüt 2–4 denetlenemez
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
@@ -264,7 +264,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
     pn, res, row, target, devRow, three, Ncur: (Math.min(neutralS({ ...target, S: row.S, cable: target.cable ?? row.cable }) ?? 0, num(row.S, 0))) * Math.max(1, Math.round(num(target.n, 1))), PEcur: Math.min(pos(target.Spe) ?? num(row.S, 0), num(row.S, 0)) * Math.max(1, Math.round(num(target.n, 1))), loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !(pos(row.busway?.L) && feederBuswayZ(row)) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: (!!B && (Znet ?? 0) > 1.05 * (Zpan ?? 0)) /* girilen (ölçülen) Ze geçerliyken kaynak döngüsü sayılmaz; PANO ile aynı %5 */ || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
+    mat, ins, k, kpe, peBasis, L: row.busway && !feederBuswayZ(row) ? 0 : Math.max(0, num(row.L, 0)), noL: !(num(row.L, 0) > 0) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: (!!B && (Znet ?? 0) > 1.05 * (Zpan ?? 0)) /* girilen (ölçülen) Ze geçerliyken kaynak döngüsü sayılmaz; PANO ile aynı %5 */ || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list, child: row.virtual ? list?.find((p) => p.name === String(row.no).replace(/^→/, '')) || null : null,
     srcMiss: B?.srcMiss || [], zeMetal: !!res.zeMetal, redN: reducedNeutral(pn, new Map((list || []).map((p) => [p.name, p]))),
     IkCalm: pos(res.Ik) && pos(res.Ik) < (IkmaxStart || 0) * (1 - 1e-9) ? pos(res.Ik) : null, // motorlar çalışmazken panodaki en büyük Ik: gecikmeli açmada enerjisi daha büyük olabilir
@@ -313,16 +313,16 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   // ---- ölçüt 1
   const iz = rowIz(X, S, n);
   const c1 = { key: 'c1', lines: [], status: 'ok', Iz: iz.IzTot, iz };
-  if (iz.IzTot == null) { c1.status = 'unchecked'; c1.lines.push(t('Iz bulunamadı: {why} — Iz elle girilmeli', { why: iz.why })); }
+  if (iz.IzTot == null) { c1.status = 'unchecked'; c1.lines.push(iz.busway ? t('Bara kanalı tipi eksik (In, R′20)') : t('Iz bulunamadı: {why} — Iz elle girilmeli', { why: iz.why })); }
   else {
-    const IzTxt = iz.busway ? `${nf(iz.Iz0, 1)} A (${t('bara kanalı')}, In)` : iz.manual ? t('{Iz0} A (elle girilen toplam)', { Iz0: nf(iz.Iz0, 1) }) : `${n > 1 ? `${n} × ` : ''}${nf(iz.Iz0, 1)} × ${nf(iz.kt, 2)} × ${nf(iz.kg, 2)}${iz.ksoil && iz.ksoil !== 1 ? ` × ${nf(iz.ksoil, 2)}` : ''} = ${nf(iz.IzTot, 1)} A`;
+    const IzTxt = iz.busway ? `${iz.bw.k === 1 ? '' : `${nf(iz.Iz0, 1)} × ${nf(iz.bw.kT, 3)} × ${nf(iz.bw.kH, 3)} × ${nf(iz.bw.kM, 3)} = `}${nf(iz.IzTot, 1)} A (${t('bara kanalı')}${iz.bw.k === 1 ? ', In' : ''})` : iz.manual ? t('{Iz0} A (elle girilen toplam)', { Iz0: nf(iz.Iz0, 1) }) : `${n > 1 ? `${n} × ` : ''}${nf(iz.Iz0, 1)} × ${nf(iz.kt, 2)} × ${nf(iz.kg, 2)}${iz.ksoil && iz.ksoil !== 1 ? ` × ${nf(iz.ksoil, 2)}` : ''} = ${nf(iz.IzTot, 1)} A`;
     const okA = X.In != null && X.Ib <= X.Iset + 1e-9, N = X.setN, Is = X.Iset == null ? '?' : X.setN === 'Ir' ? nf(X.Iset, 1) : X.In;
     // Ek E: harmonik nötr akımı kablonun gerçek kapasitesini düşürür; In ve 1,45 koşulu da bu kapasiteyle (faz akımı cinsinden) denetlenir
     const kH = X.annex && !X.annex.outOfTable ? Math.min(1, X.Ib / X.annex.Isize) : 1, red = kH < 1 - 1e-9;
     const IzH = red ? iz.IzTot * kH : iz.IzTot, IzN = red ? 'Iz,h' : 'Iz';
     if (red) c1.IzH = IzH;
     const okB = X.In != null && X.Iset <= IzH + 1e-9;
-    c1.lines.push(`Ib = ${nf(X.Ib, 1)} A ${okA ? '≤' : '>'} ${N} = ${Is} A${N === 'Ir' ? ` (In = ${X.In} A)` : ''} ${red ? '; ' : okB ? '≤ ' : '> '}Iz = n·Iz0·kθ·kg${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
+    c1.lines.push(`Ib = ${nf(X.Ib, 1)} A ${okA ? '≤' : '>'} ${N} = ${Is} A${N === 'Ir' ? ` (In = ${X.In} A)` : ''} ${red ? '; ' : okB ? '≤ ' : '> '}Iz = ${iz.busway ? 'In·kT·kH·kM' : 'n·Iz0·kθ·kg'}${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
     if (red && N === 'Ir') c1.lines.push(`Iz,h = ${nf(kH, 3)} × ${nf(iz.IzTot, 1)} = ${nf(IzH, 1)} A ${okB ? '≥' : '<'} Ir = ${Is} A`);
     else if (red) c1.lines.push(t('Ek E ile düzeltilmiş kapasite Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A', { k: nf(kH, 3), Iz: nf(iz.IzTot, 1), IzH: nf(IzH, 1), v: okB ? '≥' : '<', In: X.In ?? '?' }));
     c1.lines.push(X.ibSrc === 'lf' ? t('Ib: yük akışından (sürücünün giriş güç katsayısıyla)') : X.ibSrc === 'mode' ? t('Ib: "{mode}" işletme modundaki giriş akımı (PANO ile aynı)', { mode: X.row.loadMode }) : t('Ib: anma gerilimindeki talep akımı (PANO ile aynı)'));
@@ -477,7 +477,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   const vd = voltageDrop({ phase: X.three ? 3 : 1, U: X.U, I: X.Ivd, cosphi: X.cos, ...(X.bwLoop && num(X.row.R) > 0 ? { L: 1, S: 1, k: 1 / X.row.R, x: num(X.row.X, 0) * 1000 } : { L: X.L, S, mat: X.mat, x: X.x, parallel: n }) });
   c4.pct = vd.pct; c4.cum = X.cumBase + vd.pct;
   const f3 = X.three ? '√3' : '2';
-  c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; ${X.bwLoop ? t('bara kanalı') : `R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`}`);
+  c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; ${X.row.busway ? t('bara kanalı') : `R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`}`);
   const okL = X.lim == null || vd.pct <= X.lim + 1e-9, okT = X.limT == null || c4.cum <= X.limT + 1e-9;
   if (X.lim != null) c4.lines.push(t('Devre: %{pct} {v1} %{lim}', { pct: nf(vd.pct, 2), v1: okL ? '≤' : '>', lim: nf(X.lim, 2) }));
   if (X.limT != null) c4.lines.push(i18n.t('Kaynaktan Σ%e = {base} + {pct} = %{cum} {op} %{limT} ({clause})', { base: nf(X.cumBase, 2), pct: nf(vd.pct, 2), cum: nf(c4.cum, 2), op: okT ? '≤' : '>', limT: nf(X.limT, 2), clause: X.st.normProfile === 'IEC' ? DIM_CLAUSE.vd : DIM_CLAUSE.vdTR }));
@@ -487,8 +487,12 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     c4.status = 'unchecked';
     hot(c4, X.noL ? t('Hat boyu girilmedi: gerilim düşümü kontrol edilemedi') : X.miss.length ? missLine(X) : X.cumUnk === 'load' ? t('Kaynaktan Σ%e kontrol edilemedi: panoda yükü eksik devre var') : feedMissText(X.cumUnk, t, X.res.cumNet));
   }
-  if ((X.row.missing || []).includes('bwX')) for (const c of [c3, c4]) if (c.status === 'ok' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — kontrol edilemedi')); }
-  if (X.zMiss.length) for (const c of [c2, c3, c4]) if (c.status !== 'na' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Reaktans x′ ya da PE kesiti geçersiz — kontrol edilemedi')); }
+  // eksik girdi: "uygun" kontrol edilemedi olur (zor ölçütü ya da true: "uygun değil" de kanıtlı değildir); TT'de KAK ile kesme bunlara bağlı değildir
+  const eks = (cs, line, zor) => { for (const c of cs) if ((c.status === 'ok' || ((zor === true || zor === c) && c.status !== 'na')) && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, line); } }, bwMiss = (k) => (X.row.missing || []).includes(k);
+  if (bwMiss('bwX')) eks([c2, c3, c4], t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — kontrol edilemedi'));
+  if (bwMiss('bwR')) { if (c2.status !== 'na') c2.lines = []; eks([c2, c3, c4], t('Bara kanalı tipi eksik (In, R′20)'), c2); } // hesap atamadan önceki kabloyla yapılmaz (boy 0: yalnız alt sınır), dayanımı bilinmez
+  if (X.row.inLow) eks([c2, c3], missLine(X));
+  if (X.zMiss.length) eks([c2, c3, c4], t('Reaktans x′ ya da PE kesiti geçersiz — kontrol edilemedi'), true);
   out.c1 = c1; out.c2 = c2; out.c3 = c3; out.c4 = c4;
   // kablo seçimini engelleyen durumlar (cihaz sorunu Ib > In kablo ile çözülmez)
   out.cableOk = (c1.status !== 'bad' || c1.cableOk === true) && c2Pass(c2) && c3.status !== 'bad' && c4.status !== 'bad';
@@ -624,7 +628,7 @@ export function dimensionRow(args) {
     pano: X.pn.name, no: String(row.no), index: args.index, virtual: !!row.virtual, child: row.virtual ? String(row.no).replace(/^→/, '') : null,
     desc: row.desc || '', three: X.three, phase: row.phase, kind: row.kind, Ib: X.Ib, ibFrom: X.ibFrom, ibSrc: X.ibSrc, ibLf: X.ibLf, ...(row.loadMode ? { ibMode: row.loadMode } : {}), In: X.In, Iset: X.Iset, inChanged: X.inChanged && !evalOnly,
     device: X.dev ? deviceLabel(X.dev) : '—', deviceModel: X.model?.model || null, sys: X.sys, tA: X.tA, Ia: X.Ia, IkmaxStart: X.IkmaxStart, Ik1minBus: X.Ik1minBus, ikFrom: X.ikFrom, zeNote: X.zeNote,
-    ...(X.bwLoop ? { busway: true } : {}), k: X.k, kpe: X.kpe, thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : X.bwLoop ? row.busway.name || row.busway.type || '' : (target.cable ?? row.cable),
+    ...(X.row.busway ? { busway: true } : {}), k: X.k, kpe: X.kpe, thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : X.row.busway ? row.busway.name || row.busway.type || '' : (target.cable ?? row.cable),
     criteria: crit, governing, status: worst(statuses) === 'na' ? 'ok' : worst(statuses), ok: !statuses.includes('bad'), notes,
   };
 }

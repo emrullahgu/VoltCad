@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "most loaded phase {faz}: panelboard input {giris} + circuit {devre}; with balanced load Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "Σ%e from the source could not be checked: type of the feeding busbar trunking incomplete (In, R′20)",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": " (X′ of the feeding busbar trunking not entered: Ik3 is an upper bound)",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "Feeder busbar trunking {ad}: main switch {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "Feeder busbar trunking {ad}: input for Iz missing or invalid ({list}), current-carrying capacity could not be checked",
+  "bara kanalı In, R′20": "busbar trunking In, R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "In the BARAKANALI window enter the ambient temperature (Ta), kH and kM, and the In and kT data of the type"
+}
