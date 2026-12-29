@@ -68,7 +68,7 @@ Madde verisi önceliği: projedeki kaynak (`_exz.s`) > nesnedeki etiket (DXF'ten
 | `EX.GRUP` | hata | Gaz: ekipman grubu ≥ madde grubu (IIC ⊇ IIB ⊇ IIA); alt bölümsüz **II** tüm gaz gruplarına (alev geçirmez `d*` ve kendinden güvenli `i*` korumada alt grup zorunludur; `Ex d II …` geçersiz sayılıp `EX.GRUP` verir); **IIB+H2** IIB ve hidrojen — IIC gereksinimini ancak o noktadaki **tüm** IIC maddeleri hidrojense karşılar (hidrojen + asetilen → IIC ekipman). Toz: IIIC ⊇ IIIB ⊇ IIIA | IEC 60079-14:2013 Md. 5.5; IEC 60079-0 (grup alt bölümleri) |
 | `EX.TSINIF` | hata | Gaz: **Tmax < AIT** (Tmax = açık °C değeri, yoksa T sınıfı: T1 450, T2 300, T3 200, T4 135, T5 100, T6 85 °C). AIT yoksa gazın T sınıfı sınırı (Tmax ≤ sınıf değeri). Toz: **Tmax ≤ min(⅔·TCL, T5mm − 75 K)**; tabaka > 5 mm → kontrol edilemedi (basit kural yetmez) | IEC 60079-14:2013 Md. 5.6 (toz: 5.6.3); IEC 60079-0 sıcaklık sınıfları |
 | `EX.VERI` | uyarı | Bölgedeki ekipmanın Ex işareti / katalog Ex verisi yok — kontrol edilemedi | IEC 60079-14 Md. 4 (belgeler) |
-| `EX.TA` | uyarı | Proje ortam sıcaklığı aralığı ekipmanın Ta aralığı dışında (işaretsizse −20 … +40 °C) | IEC 60079-0 |
+| `EX.TA` | hata | Proje ortam sıcaklığı aralığı ekipmanın Ta aralığı dışında (işaretsizse −20 … +40 °C) | IEC 60079-0 |
 | `EX.MADDE` | kontrol edilemedi | Bölgenin madde grubu / tutuşma sıcaklığı yok (bölge başına bir bulgu) | IEC 60079-10-1 / -10-2 (proje girdisi) |
 | `EX.TAHMIN` | uyarı | Yayılım basitleştirilmiş tahminden alındı, "doğruladım" işaretlenmedi | — |
 | `EX.KAYNAK` | uyarı | Kaynak tutarsız: dış bölge yarıçapı iç bölgeden küçük, aynı bölge iki kez, grup girilmemiş, gaz + toz aynı kaynakta, nokta kaynakta r = 0 | — |

@@ -497,7 +497,7 @@ test('Pencereler: EXBOLGE (alan, madde, bölge, tahmin, çizim), EXLISTE, EXISAR
     assert.match(byEx(f, 'mark-preview').textContent, /Gaz: Ex db eb IIB T4 Gb/);
     byEx(f, 'mark-apply').attrs.onclick();
     assert.equal(doc.items.get(insId).e.exMark, 'II 2G Ex db eb IIB T4 Gb');
-    assert.equal(ext.runAudit(doc, proj).rows[0].result, 'Uygun (uyarılı)'); // ortam 45 °C > Ta 40 °C → EX.TA uyarısı
+    assert.equal(ext.runAudit(doc, proj).rows[0].result, 'UYGUN DEĞİL'); // ortam 45 °C > Ta 40 °C: ekipman kendi sıcaklık aralığı dışında
   } finally { setHost(null); }
 });
 

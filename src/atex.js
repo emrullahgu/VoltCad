@@ -563,7 +563,7 @@ export function checkEquipment(ex, req, o = {}) {
     const ta = Array.isArray(ex.ta) ? ex.ta : DEFAULT_TA;
     const lo = num(amb.min), hi = num(amb.max);
     if ((lo != null && lo < ta[0]) || (hi != null && hi > ta[1])) {
-      issues.push(issue('EX.TA', 'warning', t('Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C', { lo: fmt(lo, 0), hi: fmt(hi, 0), ta0: fmt(ta[0], 0), ta1: fmt(ta[1], 0) }) + (Array.isArray(ex.ta) ? '' : ' ' + t('(işaretsiz: varsayılan)'))));
+      issues.push(issue('EX.TA', 'error', t('Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C', { lo: fmt(lo, 0), hi: fmt(hi, 0), ta0: fmt(ta[0], 0), ta1: fmt(ta[1], 0) }) + (Array.isArray(ex.ta) ? '' : ' ' + t('(işaretsiz: varsayılan)'))));
     }
   }
   const ok = !issues.some((x) => x.severity === 'error' || x.code === 'EX.VERI');
