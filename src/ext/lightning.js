@@ -10,7 +10,8 @@
 //   YKAYIRMA        ayırma mesafesi s = ki·(kc/km)·l
 //   YKMETRAJ        yıldırımdan korunma metrajı
 import { ocsMatrix, ocsApply } from '../ocs.js';
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, extData, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, registerXdataField, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   LPS, LPS_CLASSES, KM_TABLE, LAYERS, LAYER_COLORS, ROD_BLOCK, DOWN_BLOCK, lpsClass, protectedRadius, sphereSag, maxSpacing, kcSimple,
   separationDistance, downConductorCount, planAnalysis, sectionAnalysis, meshAnalysis, equalPositions, cornerPositions, normRing, signedArea, perimeter,
@@ -43,7 +44,16 @@ function state() {
   s.last = s.last || {};
   return s;
 }
+registerExtBlank(KEY, state);
+/**
+ * Pencere taslağı: Vazgeç hiçbir şeyi değiştirmez; girilenler "Çizime işle" ile commitDraft'ta projeye geçer.
+ * Taslak düzenlenirken proje kaydedilmez.
+ */
+const drafts = new WeakSet();
+const draftOf = (s) => { const d = { ...s, last: { ...s.last } }; drafts.add(d); return d; };
+const commitDraft = (d) => { const { risk, ...own } = d; Object.assign(state(), own); persist(); }; // risk: YILDIRIMRISK verisi, bu pencerelerde değişmez
 let saveTimer = null;
+const touch = (st) => { if (!drafts.has(st)) persist(); };
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 const toM = () => getHost().unitMm() / 1000;
@@ -83,10 +93,10 @@ export function rodsOf(id, e) {
 }
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
-const clsLabel = (c) => t('LPS {c} (R = {R} m, göz {w} × {w} m)', { c, R: LPS[c].R, w: LPS[c].w });
+const clsLabel = (c) => t('YKS {c} (R = {R} m, göz {w} × {w} m)', { c, R: LPS[c].R, w: LPS[c].w });
 function clsSelect(st, onChange) {
   const { h } = getHost();
-  return h('select', { 'data-yk': 'cls', onchange: (e) => { st.cls = e.target.value; persist(); onChange?.(); } },
+  return h('select', { 'data-yk': 'cls', onchange: (e) => { st.cls = e.target.value; touch(st); onChange?.(); } },
     ...LPS_CLASSES.map((c) => h('option', { value: c, selected: st.cls === c }, clsLabel(c))));
 }
 /** Tablo 2 / Tablo 4 / Tablo 10 özeti */
@@ -96,7 +106,7 @@ function classTable(cur) {
     h('tr', {}, ...[t('Sınıf'), 'R [m]', t('Göz w [m]'), t('İniş aralığı [m]'), 'ki'].map((t) => h('th', {}, t))),
     ...LPS_CLASSES.map((c) => h('tr', { style: c === cur ? 'font-weight:700' : '' }, h('td', {}, c), h('td', { class: 'n' }, String(LPS[c].R)), h('td', { class: 'n' }, `${LPS[c].w} × ${LPS[c].w}`), h('td', { class: 'n' }, String(LPS[c].d)), h('td', { class: 'n' }, fmtN(LPS[c].ki, 2)))));
 }
-const SRC_NOTE = N_('Değerler: IEC 62305-3:2010 Tablo 2 (küre yarıçapı, göz), Tablo 4 (iniş iletkenleri arası tipik uzaklık), Tablo 10 (ki). LPS sınıfı IEC 62305-2 risk değerlendirmesiyle belirlenir — YILDIRIMRISK komutuyla R1 hesaplanıp önerilen sınıf buraya uygulanabilir (proje girdisi).');
+const SRC_NOTE = N_('Değerler: IEC 62305-3:2010 Tablo 2 (küre yarıçapı, göz), Tablo 4 (iniş iletkenleri arası tipik uzaklık), Tablo 10 (ki). YKS sınıfı IEC 62305-2 risk değerlendirmesiyle belirlenir — YILDIRIMRISK komutuyla R1 hesaplanıp önerilen sınıf buraya uygulanabilir (proje girdisi).');
 /** IEC 62305-2 risk analizi (YILDIRIMRISK, ext.lightning.risk) özeti ya da null */
 const riskOf = (st) => { try { return riskOutcome(st?.risk); } catch { return null; } };
 /** Tek geri al adımında: eski çıktıları sil + yenilerini ekle (+ isteğe bağlı nesne değişiklikleri) */
@@ -108,20 +118,65 @@ function commitAll(doc, label, delIds, ents, mods = []) {
   ];
   doc.commit(label, changes);
 }
-/** Önceki analiz çıktıları: verilen katmanlarda, merkezi kutunun içinde kalan nesneler (+ başlığı eşleşen notlar) */
-function previousOutputs(doc, layers, box, notePrefix) {
-  const ids = [];
-  for (const id of doc.order) {
-    const it = doc.items.get(id);
-    const b = it?.bbox;
-    if (!b) continue;
-    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-    if (cx < box[0] || cx > box[2] || cy < box[1] || cy > box[3]) continue;
-    const L = layerU(it.e);
-    if (layers.has(L) || (L === LAYERS.note && it.e.type === 'MTEXT' && String(it.e.text || '').startsWith(notePrefix))) ids.push(id);
-  }
-  return ids;
+// Analiz çıktısının sahibi (e._yko): {k: 'plan'|'section'|'mesh', o: [çatı / profil UID'leri], c: girdi kutusunun köşesine göre konumu}
+const MARK_MAX = 6; // 240 karakterlik XDATA alanı: profilin ilk 6 UID'si
+export function readOwner(v) {
+  let o = v;
+  if (typeof v === 'string') { try { o = JSON.parse(v); } catch { return null; } }
+  if (!o || typeof o !== 'object' || !['plan', 'section', 'mesh'].includes(o.k) || !Array.isArray(o.o) || !o.o.length) return null;
+  const out = { k: o.k, o: o.o.slice(0, MARK_MAX).map((x) => String(x).slice(0, 40)) };
+  if (Array.isArray(o.c) && o.c.length === 2 && o.c.every(Number.isFinite)) out.c = [o.c[0], o.c[1]];
+  return out;
 }
+registerXdataField({
+  key: 'ykout', label: t('Yıldırım analizi çıktısı'),
+  get: (e) => (e?._yko ? JSON.stringify(e._yko) : ''),
+  set: (e, v) => { const o = readOwner(v); if (o) e._yko = o; },
+});
+/** Çıktı nesnesinin başvuru noktası */
+const anchorOf = (e) => { const p = e.center || e.startPoint || e.insertionPoint || e.vertices?.[0] || e.boundaryPaths?.[0]?.vertices?.[0]; return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [p.x, p.y] : null; };
+/** Yeni çıktılara sahibini yazar. uids: çatının / profilin UID'leri, box: girdinin kutusu */
+function markOutputs(ents, kind, uids, box) {
+  const o = [...new Set(uids.filter(Boolean))].sort().slice(0, MARK_MAX);
+  if (!o.length) return ents;
+  for (const e of ents) {
+    const m = anchorOf(e);
+    e._yko = { k: kind, o, ...(m ? { c: [+(m[0] - box[0]).toPrecision(9), +(m[1] - box[1]).toPrecision(9)] } : {}) };
+  }
+  return ents;
+}
+/** Kayıtlı sahip (o) ile seçilen nesneler aynı girdi mi: birinin tamamı ötekinde ya da sahibin yarıdan çoğu seçimde. Ortak zemin çizgisi tek başına yetmez */
+const sameOwner = (o, set) => { const n = o.filter((u) => set.has(u)).length; return n > 0 && (n === o.length || n === set.size || 2 * n > o.length); };
+/**
+ * Önceki analiz çıktıları: own — sahibi bu çatı / profil olanlar (silinebilir); unknown — kutunun içinde kalan sahipsiz çıktılar: eski
+ * sürümün işaretsiz bıraktıkları ve sahibi çizimden silinmiş olanlar (yalnız kullanıcı isterse silinir). Çizimdeki başka çatının çıktısı hiç dönmez.
+ * Çatı çıktılarıyla birlikte kopyalanmışsa kopyanın çıktısı da aynı sahibi taşır: girdiye göre yerinde duranlar varsa yalnız onlar alınır.
+ */
+export function previousOutputs(doc, kind, uids, layers, box, notePrefix, inBox) {
+  let live = null; // çizimdeki nesnelerin UID'leri
+  const own = [], placed = [], unknown = [], set = new Set(uids.filter(Boolean)), tol = Math.max(inBox[2] - inBox[0], inBox[3] - inBox[1], 1e-9) * 1e-3;
+  for (const id of doc.order) {
+    const it = doc.items.get(id), L = layerU(it?.e);
+    if (!layers.has(L) && L !== LAYERS.note) continue;
+    const k = readOwner(it.e._yko), a = anchorOf(it.e);
+    if (k) {
+      if (k.k !== kind) continue;
+      if (sameOwner(k.o, set)) {
+        own.push(id);
+        if (a && k.c && Math.hypot(a[0] - inBox[0] - k.c[0], a[1] - inBox[1] - k.c[1]) <= tol) placed.push(id);
+        continue;
+      }
+      live ||= new Set([...doc.items.values()].map((q) => q.e?.uid).filter(Boolean));
+      if (k.o.every((u) => live.has(u))) continue; // bir parçası silinip yeniden çizilen profil de sorulur
+    }
+    const b = it.bbox, m = b && [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    if (!m || m[0] < box[0] || m[0] > box[2] || m[1] < box[1] || m[1] > box[3]) continue;
+    if (k || layers.has(L) || (it.e.type === 'MTEXT' && String(it.e.text || '').startsWith(notePrefix))) unknown.push(id);
+  }
+  return { own: placed.length ? placed : own, unknown };
+}
+/** Sahibi bilinmeyen eski çıktılar için ayrı soru (işaretsiz başlar); yoksa null */
+const unknownBox = (n, onChange) => (n ? checkbox(false, t('Hangi çatıya / kesite ait olduğu bilinmeyen eski çıktıları da sil ({n})', { n }), onChange, { 'data-yk': 'del-unknown' }) : null);
 const boxOf = (pts, pad = 0) => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -133,7 +188,7 @@ const checkbox = (checked, label, onChange, attrs = {}) => {
   return h('label', { class: 'chk' }, c, label);
 };
 const numInput = (st, k, attrs = {}, onChange) => getHost().h('input', { type: 'number', step: 'any', value: st[k] === '' || st[k] == null ? '' : String(st[k]), 'data-yk': k, ...attrs,
-  oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; persist(); onChange?.(); } });
+  oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; touch(st); onChange?.(); } });
 /** Not yazı yüksekliği: kullanıcının yazı yüksekliği, yoksa öteki notlar gibi çizim ölçeğine göre (kâğıtta 2,5 mm); çizimde plan yoksa geometri boyutunun 1/60'ı */
 function noteH(pts) {
   const t = getHost()?.app?.textHeight;
@@ -170,9 +225,9 @@ function hubDialog() {
     const run = (cmd) => { resolve(true); close(); setTimeout(() => H.editor.run(cmd), 0); };
     const btn = (cmd, label, title) => h('button', { class: 'btn', type: 'button', title, 'data-yk-cmd': cmd, onclick: () => run(cmd) }, label);
     f.append(h('h2', {}, t('Yıldırımdan korunma — dış YKS (IEC 62305-3)')),
-      h('div', { class: 'prop-grid', style: 'grid-template-columns:220px 1fr' }, h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, () => tbl.replaceChildren(classTable(st.cls)))),
+      h('div', { class: 'prop-grid', style: 'grid-template-columns:220px 1fr' }, h('label', {}, t('YKS sınıfı (proje girdisi)')), clsSelect(st, () => tbl.replaceChildren(classTable(st.cls)))),
       tbl,
-      (() => { const ro = riskOf(st); return ro ? h('div', { 'data-yk': 'risk', style: 'margin-top:4px' }, t('IEC 62305-2 risk analizi: R1 = {R1} — {result}', { R1: fmtE(ro.R1), result: !ro.achieved ? t('LPS {cls} ile bile R1 > RT: ek önlem gerekir (YILDIRIMRISK)', { cls: ro.cls }) : ro.required ? t('önerilen LPS {cls}{selected}', { cls: ro.cls, selected: ro.cls && ro.cls !== st.cls ? t(' (seçili {cls})', { cls: st.cls }) : '' }) : t('YKS gerekmez') })) : ''; })(),
+      (() => { const ro = riskOf(st); return ro ? h('div', { 'data-yk': 'risk', style: 'margin-top:4px' }, t('IEC 62305-2 risk analizi: R1 = {R1} — {result}', { R1: fmtE(ro.R1), result: !ro.achieved ? t('YKS {cls} ile bile R1 > RT: ek önlem gerekir (YILDIRIMRISK)', { cls: ro.cls }) : ro.required ? t('önerilen YKS {cls}{selected}', { cls: ro.cls, selected: ro.cls && ro.cls !== st.cls ? t(' (seçili {cls})', { cls: st.cls }) : '' }) : t('YKS gerekmez') })) : ''; })(),
       h('p', { class: 'note' }, t(SRC_NOTE)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:8px' },
         btn('YKCUBUK', t('Çubuk yerleştir (YKCUBUK)'), t('Planda yakalama çubuğu; yükseklik çatı referans düzleminden')),
@@ -183,7 +238,7 @@ function hubDialog() {
         btn('YKINIS', t('İniş iletkenleri (YKINIS)'), t('Çevre üzerinde gerekli iniş sayısı ve yerleşim')),
         btn('YKAYIRMA', t('Ayırma mesafesi (YKAYIRMA)'), 's = ki·(kc/km)·l'),
         btn('YKMETRAJ', t('Metraj (YKMETRAJ)'), t('Çubuk, iletken ve iniş metrajı')),
-        btn('YILDIRIMRISK', t('Risk analizi (YILDIRIMRISK)'), t('IEC 62305-2: R1 ve gerekli LPS sınıfı'))),
+        btn('YILDIRIMRISK', t('Risk analizi (YILDIRIMRISK)'), t('IEC 62305-2: R1 ve gerekli YKS sınıfı'))),
       checkbox(!!st.report, t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)'), (v) => { st.report = v; persist(); }),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
@@ -201,7 +256,7 @@ export const parseH = (s) => {
 };
 registerTool('lps_rodplace', (ed) => {
   const st = state();
-  const prompt = () => t('YKÇUBUK — Çubuk noktası tıklayın; yükseklik h = {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın), LPS {cls} — Enter: bitir', { hRod: fmtN(+st.hRod, 2), cls: st.cls });
+  const prompt = () => t('YKÇUBUK — Çubuk noktası tıklayın; yükseklik h = {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın), YKS {cls} — Enter: bitir', { hRod: fmtN(+st.hRod, 2), cls: st.cls });
   let n = 0, auto = 0; // boy araç başına bir kez bulunur: her çubukta bütün çizim taranmaz
   const tool = {
     prompt: prompt(),
@@ -243,9 +298,9 @@ registerAction('lps_plan', (ed, app) => {
   if (!guard(app)) return;
   const doc = ed.doc;
   const ents = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  const rings = ents.map(([, e]) => ringOfEnt(e, doc.blocks)).filter(Boolean).sort((a, b) => signedArea(b) - signedArea(a));
+  const rings = ents.map(([, e]) => ({ e, ring: ringOfEnt(e, doc.blocks) })).filter((o) => o.ring).sort((a, b) => signedArea(b.ring) - signedArea(a.ring));
   if (!rings.length) { app.message(t('YKPLAN: çatı sınırını (kapalı polyline) ve isteğe bağlı olarak çubukları seçip komutu çalıştırın'), true); return; }
-  const ring = rings[0];
+  const { ring } = rings[0];
   let rods = ents.flatMap(([id, e]) => rodsOf(id, e));
   let auto = false;
   if (!rods.length) { // seçimde çubuk yoksa: çatı içindeki (ya da sınırındaki) tüm çubuklar
@@ -253,15 +308,17 @@ registerAction('lps_plan', (ed, app) => {
     rods = doc.order.flatMap((id) => rodsOf(id, doc.items.get(id)?.e)).filter((r) => (pointInRing(r.x, r.y, ring) || distToRing(r.x, r.y, ring) <= tol));
     auto = true;
   }
-  planDialog(ring, rods, auto);
+  planDialog(ring, rods, auto, [rings[0].e.uid]);
 }, { needsSel: true });
 
 const PLAN_NOTE = 'YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (PLAN)';
-function planDialog(ring, rods, auto) {
+function planDialog(ring, rods, auto, uids) {
   const H = getHost(), { h, fmt } = H;
-  const st = state(), tm = toM();
+  const st = draftOf(state()), tm = toM();
   const A = signedArea(ring) * tm * tm, P = perimeter(ring) * tm;
-  let res = null, delOld = true;
+  let res = null, delOld = true, delUnknown = false;
+  const inBox = boxOf(ring), prev = () => previousOutputs(H.doc, 'plan', uids, new Set([LAYERS.prot, LAYERS.unprot]), boxOf(ring, lpsClass(st.cls).R / tm), PLAN_NOTE, inBox);
+  const { unknown } = prev(); // soruda sayılanlar; sınıf değişse de yalnız bunlar silinir
   const hs = new Map();
   for (const r of rods) { const k = r.hM > 0 ? fmtN(r.hM, 2) : '?'; hs.set(k, (hs.get(k) || 0) + 1); }
   return openWide((f, resolve, close) => {
@@ -270,7 +327,7 @@ function planDialog(ring, rods, auto) {
       const c = lpsClass(st.cls);
       res = planAnalysis(ring, rods.map((r) => ({ x: r.x, y: r.y, h: r.hM > 0 ? r.hM / tm : 0 })), c.R / tm);
       if (!res.ok) { out.replaceChildren(...res.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
-      const rows = [h('div', {}, tn('R = {R} m (Tablo 2, LPS {cls}) · {n} çubuk{auto}', rods.length, { R: c.R, cls: st.cls, auto: auto ? t(' (çatı içindekiler otomatik alındı)') : '' }))];
+      const rows = [h('div', {}, tn('R = {R} m (Tablo 2, YKS {cls}) · {n} çubuk{auto}', rods.length, { R: c.R, cls: st.cls, auto: auto ? t(' (çatı içindekiler otomatik alındı)') : '' }))];
       for (const [k, n] of hs) {
         const hM = num(k);
         rows.push(h('div', {}, ...boldIn(h, tn('h = {k} m ({n} adet): r = √(2·{R}·{k} − {k}²) = {r}', n, { k, R: c.R, r: '\u0001' }), `${hM > 0 ? fmt(protectedRadius(c.R, hM), 2) : '—'} m`), hM > 0 ? t(', en büyük uç aralığı 2r = {spacing} m', { spacing: fmt(maxSpacing(c.R, hM), 2) }) : ''));
@@ -291,23 +348,24 @@ function planDialog(ring, rods, auto) {
       const doc = H.doc, c = lpsClass(st.cls);
       ensureLayers(doc, [LAYERS.prot, LAYERS.unprot, LAYERS.note]);
       const th = noteH(ring);
-      const ents = planEntities(res, { toM: tm, cls: st.cls, th, refZ: num(st.refZ) });
-      const del = delOld ? previousOutputs(doc, new Set([LAYERS.prot, LAYERS.unprot]), boxOf(ring, c.R / tm), PLAN_NOTE) : [];
-      commitAll(doc, t('Yıldırım plan analizi (LPS {cls})', { cls: st.cls }), del, ents);
+      const ents = markOutputs(planEntities(res, { toM: tm, cls: st.cls, th, refZ: num(st.refZ) }), 'plan', uids, inBox);
+      const old = prev(), del = [...(delOld ? old.own : []), ...(delUnknown ? unknown : [])];
+      commitAll(doc, t('Yıldırım plan analizi (YKS {cls})', { cls: st.cls }), del, ents);
       st.last.plan = { cls: st.cls, R: c.R, nRods: rods.length, heights: [...hs].map(([k, n]) => `${k} m × ${n}`).join(', '), roofArea: res.roofArea * tm * tm, area: res.area * tm * tm,
         ratio: res.ratio, pairs: res.pairs.length, pairsBad: res.pairsBad, refZ: num(st.refZ) >= 0 ? num(st.refZ) : null, protected: res.protected, src: lpsSource(doc, { ring, rods }) };
-      st.report = true; persist();
+      st.report = true; commitDraft(st);
       H.renderLayers?.();
       H.toast(tn('Plan analizi: korunmayan {area} m² (%{pct}), {n} çiftte p > h', res.pairsBad, { area: fmt(res.area * tm * tm, 2), pct: fmt(res.ratio * 100, 2) }), !res.protected);
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
-    g.append(h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, calc));
+    g.append(h('label', {}, t('YKS sınıfı (proje girdisi)')), clsSelect(st, calc));
     g.append(h('label', { title: t('Çatının (referans düzleminin) kotu; nota ve iniş boyu önerisine yazılır') }, t('Çatı referans düzlemi kotu [m]')), numInput(st, 'refZ', { placeholder: t('ör. 12') }));
     f.append(h('h2', {}, t('Yuvarlanan küre — plan (YKPLAN)')),
       h('div', { class: 'muted', style: 'font-size:12px' }, t('Çatı: {A} m², çevre {P} m · çubuklar: {rods} (yükseklikler çatı referans düzleminden, YK_H özniteliği)', { A: fmt(A, 2), P: fmt(P, 2), rods: [...hs].map(([k, n]) => `h = ${k} m × ${n}`).join(', ') || t('yok') })),
       g, out,
       checkbox(true, t('Bu çatıdaki önceki plan analizi çıktılarını sil'), (v) => { delOld = v; }),
+      unknownBox(unknown.length, (v) => { delUnknown = v; }) || '',
       h('p', { class: 'note' }, t('Her çubuğun referans düzleminde koruduğu daire r = √(2Rh − h²) (h ≥ R ise r = R); korunmayan alan = çatı − dairelerin birleşimi (kesin, Green teoremi). ')
         + t('Komşu uç çiftlerinde (Gabriel komşuluğu; kare düzende köşegenler dahil) sehim p = R − √(R² − (d/2)²) ≤ min(h1, h2) aranır. Tüm uçlar aynı düz çatı referans düzlemi üzerinde kabul edilir; çatı üstü yapılar, çatı kenarından yan darbeler ve farklı kotlar ayrıca (kesit) değerlendirilmelidir.')),
       h('div', { class: 'actions' },
@@ -349,7 +407,7 @@ registerCommand(['YKKESIT', 'YKKESİT', 'LPSSECTION'], 'lps_section');
 registerAction('lps_section', (ed, app) => {
   if (!guard(app)) return;
   const doc = ed.doc;
-  const segs = [], paths = [];
+  const segs = [], paths = [], uids = [];
   let nEnt = 0, nLps = 0;
   for (const id of ed.sel) {
     const e = doc.items.get(id)?.e;
@@ -357,19 +415,22 @@ registerAction('lps_section', (ed, app) => {
     const P = pathOf(e, doc.blocks);
     if (!P || P.pts.length < 2) continue;
     const lps = LPS_INPUT.has(layerU(e));
-    nEnt++; if (lps) nLps++;
+    nEnt++; if (lps) nLps++; else uids.push(e.uid);
     paths.push({ pts: P.pts, lps });
     for (let i = 1; i < P.pts.length; i++) segs.push({ a: P.pts[i - 1], b: P.pts[i], lps });
   }
   if (!segs.length) { app.message(t('YKKESIT: kesit profilini (çizgi/polyline) ve yakalama uçlarını (YK-CUBUK katmanı) seçip komutu çalıştırın'), true); return; }
-  sectionDialog(segs, nEnt, nLps, paths);
+  sectionDialog(segs, nEnt, nLps, paths, uids);
 }, { needsSel: true });
 
 const SECT_NOTE = 'YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (KESİT)';
-function sectionDialog(segs, nEnt, nLps, paths) {
+function sectionDialog(segs, nEnt, nLps, paths, uids) {
   const H = getHost(), { h, fmt } = H;
-  const st = state(), tm = toM();
-  let res = null, ground = true, delOld = true;
+  const st = draftOf(state()), tm = toM();
+  let res = null, ground = true, delOld = true, delUnknown = false;
+  const allPts = segs.flatMap((s) => [s.a, s.b]), inBox = boxOf(segs.filter((s) => !s.lps).flatMap((s) => [s.a, s.b]));
+  const prev = () => previousOutputs(H.doc, 'section', uids, new Set([LAYERS.sect, LAYERS.trace, LAYERS.touch]), boxOf(allPts, lpsClass(st.cls).R / tm), SECT_NOTE, inBox);
+  const { unknown } = prev(); // soruda sayılanlar; sınıf değişse de yalnız bunlar silinir
   return openWide((f, resolve, close) => {
     const out = h('div', { class: 'result', 'data-yk': 'section-result', style: 'max-height:40vh;overflow:auto' });
     const calc = () => {
@@ -377,7 +438,8 @@ function sectionDialog(segs, nEnt, nLps, paths) {
       res = sectionAnalysis(segs, c.R / tm, { ground });
       if (!res.ok) { out.replaceChildren(...res.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
       const z = (y) => fmt(nz((y - res.groundY) * tm, 2), 2);
-      const rows = [h('div', {}, t('R = {R} m (Tablo 2, LPS {cls}) · {objects} ({lps}) · zemin kotu: profilin en alt noktası', { R: c.R, cls: st.cls, objects: tn('{n} nesne', nEnt), lps: tn('{n} yakalama ucu/iletkeni', nLps) }))];
+      const rows = [h('div', {}, t('R = {R} m (Tablo 2, YKS {cls}) · {objects} ({lps}) · zemin kotu: profilin en alt noktası', { R: c.R, cls: st.cls, objects: tn('{n} nesne', nEnt), lps: tn('{n} yakalama ucu/iletkeni', nLps) }))];
+      if (res.nLow) rows.push(h('div', { class: 'muted', 'data-yk': 'low' }, res.lowIs === 'ground' ? t('En alt kottaki yatay parçalar ({n}) zemin sayıldı; çatıysa zemin seçeneğini kaldırın', { n: res.nLow }) : t('En alt kottaki yatay parçalar ({n}) yapı (çatı) sayıldı, zemin eklenmedi', { n: res.nLow })));
       rows.push(h('div', {}, t('Köprü yayları (kürenin iki noktaya birden değdiği konumlar): {length}', { length: res.bridges.length })));
       for (const b of res.bridges.slice(0, 10)) rows.push(h('div', { class: 'muted' }, t('merkez x = {x} m, kot {z} m; değme noktaları kot {z1} m ve {z2} m; yay altı en düşük kot {zmin} m', { x: fmt(nz((b.c[0] - res.xmin) * tm, 2), 2), z: z(b.c[1]), z1: z(b.t1[1]), z2: z(b.t2[1]), zmin: z(b.c[1] - b.r) })));
       rows.push(h('div', { style: 'margin-top:6px' }, ...boldIn(h, t('Yakalama ucu/iletkenine değme: {lps} · yapıya değme: {struct}', { lps: res.lpsTouches.length, struct: '\u0001' }), String(res.structTouches.length)), '  ', okSpan(res.protected, t('YAPI KORUNUYOR'), t('KORUNMASIZ NOKTA VAR'))));
@@ -394,24 +456,24 @@ function sectionDialog(segs, nEnt, nLps, paths) {
       const doc = H.doc, c = lpsClass(st.cls);
       ensureLayers(doc, [LAYERS.sect, LAYERS.trace, LAYERS.touch, LAYERS.note]);
       const th = noteH(segs.flatMap((q) => [q.a, q.b]));
-      const ents = sectionEntities(res, { toM: tm, cls: st.cls, th });
-      const pts = segs.flatMap((s) => [s.a, s.b]);
-      const del = delOld ? previousOutputs(doc, new Set([LAYERS.sect, LAYERS.trace, LAYERS.touch]), boxOf(pts, c.R / tm), SECT_NOTE) : [];
-      commitAll(doc, t('Yıldırım kesit analizi (LPS {cls})', { cls: st.cls }), del, ents);
-      st.last.section = { cls: st.cls, R: c.R, bridges: res.bridges.length, nStruct: res.structTouches.length, nLps: res.lpsTouches.length, protected: res.protected, height: (Math.max(...pts.map((p) => p[1])) - res.groundY) * tm, src: lpsSource(doc, { paths, env: true }) };
-      st.report = true; persist();
+      const ents = markOutputs(sectionEntities(res, { toM: tm, cls: st.cls, th }), 'section', uids, inBox);
+      const old = prev(), del = [...(delOld ? old.own : []), ...(delUnknown ? unknown : [])];
+      commitAll(doc, t('Yıldırım kesit analizi (YKS {cls})', { cls: st.cls }), del, ents);
+      st.last.section = { cls: st.cls, R: c.R, bridges: res.bridges.length, nStruct: res.structTouches.length, nLps: res.lpsTouches.length, protected: res.protected, height: (Math.max(...allPts.map((p) => p[1])) - res.groundY) * tm, src: lpsSource(doc, { paths, env: true }) };
+      st.report = true; commitDraft(st);
       H.renderLayers?.();
       H.toast(res.protected ? t('Kesit: küre yapıya değmiyor — yapı korunan bölgede') : tn('Kesit: küre yapıya {n} yerde değiyor (kırmızı)', res.structTouches.length), !res.protected);
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
-    g.append(h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, calc));
+    g.append(h('label', {}, t('YKS sınıfı (proje girdisi)')), clsSelect(st, calc));
     f.append(h('h2', {}, t('Yuvarlanan küre — kesit (YKKESIT)')),
       h('div', { class: 'muted', style: 'font-size:12px' }, t('Kesitte x yatay, y kot (çizim birimi → m: {tm}). {rod} / {cond} / {down} katmanındaki nesneler yakalama düzeni, diğerleri yapı sayılır.', { tm: fmt(tm, 4), rod: LAYERS.rod, cond: LAYERS.cond, down: LAYERS.down })),
       g,
       checkbox(true, t('Profilin en alt kotunda yatay zemin ekle'), (v) => { ground = v; calc(); }),
       out,
       checkbox(true, t('Bu kesitteki önceki analiz çıktılarını sil'), (v) => { delOld = v; }),
+      unknownBox(unknown.length, (v) => { delUnknown = v; }) || '',
       h('p', { class: 'note' }, t('Küre merkezinin izi: her x konumunda engellerden R uzaklıktaki en yüksek merkez (parçaların R ötelemesi ile köşe noktalarının R yarıçaplı yaylarının üst zarfı). ')
         + t('Zarfın kırık noktalarında küre iki engele birden değer: aradaki yay korunan bölgenin sınırıdır. Düşey yüzey boyunca kayan küre o yüzeye değer (R\'den yüksek yapılarda yan darbe bölgesi). ')
         + t('Küre yalnız yukarıdan erişebildiği konumlarda değerlendirilir; çıkma/saçak altı gibi yandan erişilen boşluklar hesaba katılmaz. Kesit 2B\'dir: planda başka yöndeki uçların etkisi yoktur.')),
@@ -442,13 +504,13 @@ registerAction('lps_mesh', (ed, app) => {
     condIds = doc.order.filter((id) => { const it = doc.items.get(id); const b = it?.bbox; return b && layerU(it.e) === LAYERS.cond && PATHS.has(it.e.type) && b[2] >= bx[0] && b[0] <= bx[2] && b[3] >= bx[1] && b[1] <= bx[3]; });
     auto = true;
   }
-  meshDialog(roofC.ring, condIds, auto);
+  meshDialog(roofC.ring, condIds, auto, [roofC.e.uid]);
 }, { needsSel: true });
 
 const MESH_NOTE = 'YILDIRIMDAN KORUNMA — AĞ (GÖZ)';
-function meshDialog(ring, condIds, auto) {
+function meshDialog(ring, condIds, auto, uids) {
   const H = getHost(), { h, fmt } = H;
-  const st = state(), tm = toM(), doc = H.doc;
+  const st = draftOf(state()), tm = toM(), doc = H.doc;
   const segs = [], paths = [];
   for (const id of condIds) {
     const P = pathOf(doc.items.get(id)?.e, doc.blocks);
@@ -458,14 +520,16 @@ function meshDialog(ring, condIds, auto) {
   }
   const notOnLayer = condIds.filter((id) => layerU(doc.items.get(id)?.e) !== LAYERS.cond);
   const edgeSegs = ring.map((p, i) => [p[0], p[1], ring[(i + 1) % ring.length][0], ring[(i + 1) % ring.length][1]]);
-  let res = null, delOld = true, moveLayer = notOnLayer.length > 0, edgeAsCond = false;
+  const inBox = boxOf(ring), prev = () => previousOutputs(doc, 'mesh', uids, new Set([LAYERS.meshBad]), boxOf(ring, Math.max(lpsClass(st.cls).w / tm, noteH(ring) * 12)), MESH_NOTE, inBox);
+  const { unknown } = prev(); // soruda sayılanlar; sınıf değişse de yalnız bunlar silinir
+  let res = null, delOld = true, delUnknown = false, moveLayer = notOnLayer.length > 0, edgeAsCond = false;
   return openWide((f, resolve, close) => {
     const out = h('div', { class: 'result', 'data-yk': 'mesh-result', style: 'max-height:40vh;overflow:auto' });
     const calc = () => {
       const c = lpsClass(st.cls);
       res = meshAnalysis(ring, edgeAsCond ? [...edgeSegs, ...segs] : segs, c.w / tm);
       if (!res.ok) { out.replaceChildren(...res.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
-      const rows = [h('div', {}, tn('İzin verilen göz w × w = {w} × {w} m (Tablo 2, LPS {cls}) · {n} iletken nesnesi{auto}', condIds.length, { w: c.w, cls: st.cls, auto: auto ? t(' ({cond} katmanından otomatik)', { cond: LAYERS.cond }) : '' }))];
+      const rows = [h('div', {}, tn('İzin verilen göz w × w = {w} × {w} m (Tablo 2, YKS {cls}) · {n} iletken nesnesi{auto}', condIds.length, { w: c.w, cls: st.cls, auto: auto ? t(' ({cond} katmanından otomatik)', { cond: LAYERS.cond }) : '' }))];
       if (!res.cells.length) rows.push(h('div', { class: 'bad' }, t('İletkenler kapalı göz oluşturmuyor (uçlar birleşmiyor ya da çevre iletkeni yok)')));
       else {
         rows.push(h('div', {}, ...boldIn(h, tn('{n} göz · en büyük göz (en küçük çevreleyen dikdörtgen) {size}', res.cells.length, { size: '\u0001' }), `${fmt(res.maxA * tm, 2)} × ${fmt(res.maxB * tm, 2)} m`), `  `, okSpan(!res.badCells.length)));
@@ -480,20 +544,20 @@ function meshDialog(ring, condIds, auto) {
       if (!res?.ok) return;
       ensureLayers(doc, [LAYERS.meshBad, LAYERS.note, LAYERS.cond]);
       const th = noteH(ring);
-      const ents = meshEntities(res, { toM: tm, cls: st.cls, th });
-      const del = delOld ? previousOutputs(doc, new Set([LAYERS.meshBad]), boxOf(ring, Math.max(lpsClass(st.cls).w / tm, th * 12)), MESH_NOTE) : [];
+      const ents = markOutputs(meshEntities(res, { toM: tm, cls: st.cls, th }), 'mesh', uids, inBox);
+      const old = prev(), del = [...(delOld ? old.own : []), ...(delUnknown ? unknown : [])];
       const mods = moveLayer ? notOnLayer.map((id) => { const before = structuredClone(doc.items.get(id).e); return { id, before, after: { ...structuredClone(before), layer: LAYERS.cond } }; }) : [];
-      commitAll(doc, t('Yıldırım ağ denetimi (LPS {cls})', { cls: st.cls }), del, ents, mods);
+      commitAll(doc, t('Yıldırım ağ denetimi (YKS {cls})', { cls: st.cls }), del, ents, mods);
       st.last.mesh = { cls: st.cls, w: lpsClass(st.cls).w, cells: res.cells.length, maxA: res.maxA != null ? res.maxA * tm : null, maxB: res.maxB != null ? res.maxB * tm : null,
         bad: res.badCells.length, uncovered: res.uncoveredArea * tm * tm, roofArea: res.roofArea * tm * tm, edgeRatio: res.edgeRatio, pass: res.pass, edgeAsCond,
         src: lpsSource(doc, { ring, paths: paths.map((p) => ({ pts: p.pts, lps: LPS_INPUT.has(layerU(doc.items.get(p.id)?.e)) })) }) };
-      st.report = true; persist();
+      st.report = true; commitDraft(st);
       H.renderLayers?.();
       H.toast(res.pass ? t('Ağ denetimi: uygun') : tn('Ağ denetimi: {n} göz sınırı aşıyor, ağ dışı {area} m²', res.badCells.length, { area: fmt(res.uncoveredArea * tm * tm, 1) }), !res.pass);
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
-    g.append(h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, calc));
+    g.append(h('label', {}, t('YKS sınıfı (proje girdisi)')), clsSelect(st, calc));
     f.append(h('h2', {}, t('Ağ (göz) denetimi (YKAG)')),
       h('div', { class: 'muted', style: 'font-size:12px' }, t('Çatı {area} m². Gözler yalnız iletkenlerin kapattığı yüzlerdir; göz boyutu, gözü çevreleyen en küçük alanlı dikdörtgenin kenarlarıdır (dikdörtgen gözde gerçek boyut).', { area: fmt(signedArea(ring) * tm * tm, 2) })),
       g,
@@ -501,6 +565,7 @@ function meshDialog(ring, condIds, auto) {
       out,
       notOnLayer.length ? checkbox(true, tn('{n} iletkeni {cond} katmanına taşı (metraj bu katmandan toplanır)', notOnLayer.length, { cond: LAYERS.cond }), (v) => { moveLayer = v; }) : '',
       checkbox(true, t('Bu çatıdaki önceki ağ denetimi çıktılarını sil'), (v) => { delOld = v; }),
+      unknownBox(unknown.length, (v) => { delUnknown = v; }) || '',
       h('p', { class: 'note' }, t('Ağ yöntemi koşulu burada: her göz w × w içine sığmalı (Tablo 2) ve çatının tamamı gözlerle örtülmeli. Kenar iletkenleri çatı kenarına olabildiğince yakın döşenmelidir (DEHN kılavuzu). ')
         + t('Eğimli çatıda göz boyutu plan izdüşümünde değil eğim yüzeyinde ölçülmelidir — bu denetim plan izdüşümünü kullanır. Çatı üstü yapılar ve iletkenlerin yere / inişlere en az iki yoldan bağlanması ayrıca kontrol edilmelidir.')),
       h('div', { class: 'actions' },
@@ -538,7 +603,7 @@ registerTool('lps_downpick', (ed) => ({
 
 function downDialog(ring0, start) {
   const H = getHost(), { h, fmt } = H;
-  const st = state(), tm = toM(), doc = H.doc;
+  const st = draftOf(state()), tm = toM(), doc = H.doc;
   const ring = [...ring0.slice(start), ...ring0.slice(0, start)]; // başlangıç köşesi ilk sırada (CCW korunur)
   const P = perimeter(ring) * tm;
   if (st.Hb === '' && num(st.refZ) > 0) st.Hb = num(st.refZ);
@@ -551,7 +616,7 @@ function downDialog(ring0, start) {
       const pos = st.downMode === 'corner' ? cornerPositions(ring, c.d / tm) : equalPositions(ring, req.n);
       plan = { req, pos };
       const rows = [
-        h('div', {}, t('Çevre P = {P} m · tipik aralık d = {d} m (Tablo 4, LPS {cls})', { P: fmt(P, 2), d: c.d, cls: st.cls })),
+        h('div', {}, t('Çevre P = {P} m · tipik aralık d = {d} m (Tablo 4, YKS {cls})', { P: fmt(P, 2), d: c.d, cls: st.cls })),
         h('div', {}, t('Gerekli iniş sayısı n = max(2, ⌈P/d⌉) = max(2, ⌈{raw}⌉) = ', { raw: fmt(req.raw, 3) }), h('b', {}, String(req.n)), req.minRule ? t(' (yalıtılmamış YKS\'de en az 2 iniş — 5.3.3)') : ''),
         h('div', {}, tn('Yerleşim: {n} iniş, çevre boyunca en büyük aralık {spacing} m', pos.pts.length, { spacing: fmt(pos.spacing * tm, 2) }), st.downMode === 'corner' ? tn(' ({n} dışbükey köşe)', pos.corners) : ''),
       ];
@@ -567,14 +632,14 @@ function downDialog(ring0, start) {
       const ents = plan.pos.pts.map((p, i) => makeInsert(DOWN_BLOCK, p.x, p.y, s, LAYERS.down, Hb > 0 ? { YK_NO: tOut('İ{n}', { n: i + 1 }), YK_L: `L=${fmtN(Hb, 2)} m` } : { YK_NO: tOut('İ{n}', { n: i + 1 }) }));
       commitAll(doc, t('İniş iletkenleri ({length})', { length: ents.length }), [], ents);
       st.last.down = { cls: st.cls, P, d: lpsClass(st.cls).d, nReq: plan.req.n, n: ents.length, mode: st.downMode, maxGap: plan.pos.spacing * tm, Hb: Hb > 0 ? Hb : null, src: lpsSource(doc, { ring, downs: plan.pos.pts }) };
-      st.report = true; persist();
+      st.report = true; commitDraft(st);
       H.renderLayers?.();
       H.toast(tn('{n} iniş iletkeni yerleştirildi (gerekli en az {req})', ents.length, { req: plan.req.n }));
       resolve(true); close();
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:240px 1fr' });
-    g.append(h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, calc));
-    g.append(h('label', {}, t('Yerleşim')), h('select', { 'data-yk': 'downMode', onchange: (e) => { st.downMode = e.target.value; persist(); calc(); } },
+    g.append(h('label', {}, t('YKS sınıfı (proje girdisi)')), clsSelect(st, calc));
+    g.append(h('label', {}, t('Yerleşim')), h('select', { 'data-yk': 'downMode', onchange: (e) => { st.downMode = e.target.value; touch(st); calc(); } },
       h('option', { value: 'equal', selected: st.downMode !== 'corner' }, t('Eşit aralık (başlangıç: seçilen köşe)')),
       h('option', { value: 'corner', selected: st.downMode === 'corner' }, t('Dışbükey köşeler + ara inişler (aralık ≤ d)'))));
     g.append(h('label', { title: t('Her iniş iletkeninin boyu (çatıdan test klemensine/topraklamaya); metrajda kullanılır') }, t('İniş boyu (yapı yüksekliği) [m]')), numInput(st, 'Hb', { placeholder: t('proje girdisi') }, calc));
@@ -602,7 +667,7 @@ function sepForm(st, onChange, { withClass = true, cols = '250px 1fr' } = {}) {
   const build = () => {
     const g = h('div', { class: 'prop-grid', style: `grid-template-columns:${cols};margin-top:6px` });
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
-    if (withClass) add(t('LPS sınıfı → ki (Tablo 10)'), clsSelect(st, onChange));
+    if (withClass) add(t('YKS sınıfı → ki (Tablo 10)'), clsSelect(st, onChange));
     add(t('Yalıtım malzemesi km (Tablo 11)'), h('select', { 'data-yk': 'kmKey', onchange: (e) => { st.kmKey = e.target.value; persist(); build(); onChange(); } },
       ...KM_TABLE.map((k) => h('option', { value: k.key, selected: st.kmKey === k.key }, `${k.label} — km = ${fmtN(k.km, 2)}`)),
       h('option', { value: 'user', selected: st.kmKey === 'user' }, t('Diğer — üretici değeri (kullanıcı girdisi)'))));
@@ -612,7 +677,7 @@ function sepForm(st, onChange, { withClass = true, cols = '250px 1fr' } = {}) {
       h('option', { value: 'user', selected: st.kcMode === 'user' }, t('Kullanıcı girdisi (ör. Ek C ayrıntılı hesap)'))));
     if (st.kcMode === 'user') add(t('kc (kullanıcı girdisi)'), numInput(st, 'kc', { step: '0.01', min: '0', max: '1' }, onChange));
     else add(t('İniş iletkeni sayısı n'), numInput(st, 'nDown', { step: '1', min: '1' }, onChange), t('1: yalnız yalıtılmış YKS; 2: 0,66; ≥ 3: 0,44'));
-    add(t('l — iletken boyunca en yakın eş potansiyel bağlantı noktasına uzunluk [m]'), numInput(st, 'l', { min: '0' }, onChange), t('Basit yaklaşımda iniş iletkeni boyunca düşey uzunluk (6.3.2)'));
+    add(t('l — iletken boyunca en yakın eşpotansiyel bağlantı noktasına uzunluk [m]'), numInput(st, 'l', { min: '0' }, onChange), t('Basit yaklaşımda iniş iletkeni boyunca düşey uzunluk (6.3.2)'));
     add(t('Mevcut uzaklık d [m] (isteğe bağlı)'), numInput(st, 'dist', { min: '0' }, onChange));
     wrap.replaceChildren(g);
   };
@@ -710,7 +775,7 @@ registerCalc({
       sepOut.replaceChildren(...sepResultNodes(st));
     };
     const g1 = h('div', { class: 'prop-grid', style: 'grid-template-columns:' + NARROW + ';margin-top:6px' },
-      h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, upd));
+      h('label', {}, t('YKS sınıfı (proje girdisi)')), clsSelect(st, upd));
     const sec = (t) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t);
     const g2 = h('div', { class: 'prop-grid', style: 'grid-template-columns:' + NARROW },
       h('label', {}, t('Uç yüksekliği h [m] (referans düzleminden)')), numInput(st, 'hCalc', { min: '0' }, upd),
@@ -723,7 +788,7 @@ registerCalc({
     const wrap = h('div', {}, g1, tbl, h('p', { class: 'note' }, t(SRC_NOTE)),
       sec(t('Yuvarlanan küre — çubuk koruma yarıçapı ve sehim')), g2, rodOut,
       sec(t('İniş iletkenleri (Tablo 4, 5.3.3)')), g3, downOut,
-      sec(t('Ayırma mesafesi (6.3) — ki yukarıdaki LPS sınıfından (Tablo 10)')), sepForm(st, upd, { withClass: false, cols: NARROW }), sepOut,
+      sec(t('Ayırma mesafesi (6.3) — ki yukarıdaki YKS sınıfından (Tablo 10)')), sepForm(st, upd, { withClass: false, cols: NARROW }), sepOut,
       checkbox(!!st.report, t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)'), (v) => { st.report = v; persist(); }),
       btns,
       h('p', { class: 'note' }, t(LIMITS)));
@@ -731,7 +796,7 @@ registerCalc({
     return wrap;
   },
 });
-const LIMITS = N_('Kapsam dışı: koruma açısı yöntemi (Şekil 1 grafiği sayısallaştırılmadı — yuvarlanan küre ve ağ yöntemi kullanın), yalıtılmış YKS iniş kuralları (IEC 62305-2 risk analizi: YILDIRIMRISK), Ek C ayrıntılı kc hesabı (kc kullanıcı girdisi), topraklama düzeni (A/B tipi) boyutlandırması, malzeme kesitleri (Tablo 6) ve iç YKS (eş potansiyel bağlama, SPD).');
+const LIMITS = N_('Kapsam dışı: koruma açısı yöntemi (Şekil 1 grafiği sayısallaştırılmadı — yuvarlanan küre ve ağ yöntemi kullanın), yalıtılmış YKS iniş kuralları (IEC 62305-2 risk analizi: YILDIRIMRISK), Ek C ayrıntılı kc hesabı (kc kullanıcı girdisi), topraklama düzeni (A/B tipi) boyutlandırması, malzeme kesitleri (Tablo 6) ve iç YKS (eşpotansiyel bağlama, SPD).');
 
 // =====================================================================================
 // Elektrik hesap raporu
@@ -745,36 +810,36 @@ registerReportSection((D, ctx = {}) => {
   const c = lpsClass(st.cls) || LPS.III;
   D.heading(tOut('Yıldırımdan korunma — dış YKS (IEC 62305-3:2010)'), 2);
   D.kv([
-    [tOut('LPS sınıfı'), tOut('{cls} (proje girdisi; IEC 62305-2 risk değerlendirmesine göre)', { cls: st.cls })],
+    [tOut('YKS sınıfı'), tOut('{cls} (proje girdisi; IEC 62305-2 risk değerlendirmesine göre)', { cls: st.cls })],
     [tOut('Yuvarlanan küre yarıçapı R'), tOut('{R} m (Tablo 2)', { R: c.R })],
     [tOut('En büyük göz boyutu'), tOut('{w} × {w} m (Tablo 2)', { w: c.w })],
     [tOut('İniş iletkenleri arası tipik uzaklık'), tOut('{d} m (Tablo 4); yalıtılmamış YKS\'de en az 2 iniş (5.3.3)', { d: c.d })],
-    ...(() => { const ro = riskOf(st); return ro ? [[tOut('IEC 62305-2 risk analizi'), tOut('R1 = {R1} 1/yıl; {result} (YILDIRIMRISK)', { R1: fmtE(ro.R1, 2, true), result: !ro.achieved ? tOut('LPS {cls} ile bile R1 > RT: ek önlem gerekir (YILDIRIMRISK)', { cls: ro.cls }) : ro.required ? tOut('önerilen LPS {cls}', { cls: ro.cls }) : tOut('YKS gerekmez') })]] : []; })(),
+    ...(() => { const ro = riskOf(st); return ro ? [[tOut('IEC 62305-2 risk analizi'), tOut('R1 = {R1} 1/yıl; {result} (YILDIRIMRISK)', { R1: fmtE(ro.R1, 2, true), result: !ro.achieved ? tOut('YKS {cls} ile bile R1 > RT: ek önlem gerekir (YILDIRIMRISK)', { cls: ro.cls }) : ro.required ? tOut('önerilen YKS {cls}', { cls: ro.cls }) : tOut('YKS gerekmez') })]] : []; })(),
   ], 8.5, 52);
   const L = st.last || {}, stale = lpsStale(st, H.modelDoc || H.doc);
   const unk = (k) => D.para(lpsStaleText(stale[k], tOut), 8.5, { bold: true, color: UNKC, gap: 1 }); // girdisi değişmiş olumlu sonuç yazılmaz
   if (L.plan) {
     const p = L.plan;
-    D.para(tOut('Yuvarlanan küre — plan (LPS {cls}, R = {R} m)', { cls: p.cls, R: p.R }), 9, { bold: true, gap: 0.6 });
+    D.para(tOut('Yuvarlanan küre — plan (YKS {cls}, R = {R} m)', { cls: p.cls, R: p.R }), 9, { bold: true, gap: 0.6 });
     D.para(tnOut('{n} yakalama çubuğu ({heights}), {ref}r = √(2Rh − h²). Komşu uç çifti {pairs}, p = R − √(R² − (d/2)²) > h olan {pairsBad}. ', p.nRods, { heights: p.heights || '—', ref: p.refZ != null ? tOut('çatı referans düzlemi +{refZ} m, ', { refZ: f(p.refZ, 2) }) : '', pairs: p.pairs, pairsBad: p.pairsBad })
       + tOut('Çatı {roofArea} m², korunmayan {area} m² (%{pct}).', { roofArea: f(p.roofArea, 1), area: f(p.area, 2), pct: f(p.ratio * 100, 2) }), 8.5, { gap: 0.6 });
     if (stale.plan) unk('plan'); else D.para(p.protected ? tOut('Çatı referans düzlemi yuvarlanan küreye karşı korunuyor.') : tOut('Çatıda korunmayan alan var.'), 8.5, { bold: true, color: p.protected ? OKC : BADC, gap: 1 });
   }
   if (L.section) {
     const s = L.section;
-    D.para(tOut('Yuvarlanan küre — kesit (LPS {cls}, R = {R} m)', { cls: s.cls, R: s.R }), 9, { bold: true, gap: 0.6 });
+    D.para(tOut('Yuvarlanan küre — kesit (YKS {cls}, R = {R} m)', { cls: s.cls, R: s.R }), 9, { bold: true, gap: 0.6 });
     D.para(tOut('Profil yüksekliği {height} m; köprü yayı {bridges}, yakalama düzenine değme {nLps}, yapıya değme {nStruct}.', { height: f(s.height, 2), bridges: s.bridges, nLps: s.nLps, nStruct: s.nStruct }), 8.5, { gap: 0.6 });
     if (stale.section) unk('section'); else D.para(s.protected ? tOut('Kesitte küre yapıya değmiyor.') : tnOut('Kesitte küre yapıya {n} yerde değiyor.', s.nStruct), 8.5, { bold: true, color: s.protected ? OKC : BADC, gap: 1 });
   }
   if (L.mesh) {
     const m = L.mesh;
-    D.para(tOut('Ağ (göz) yöntemi (LPS {cls}, w = {w} × {w} m)', { cls: m.cls, w: m.w }), 9, { bold: true, gap: 0.6 });
+    D.para(tOut('Ağ (göz) yöntemi (YKS {cls}, w = {w} × {w} m)', { cls: m.cls, w: m.w }), 9, { bold: true, gap: 0.6 });
     D.para(tnOut('{n} göz, en büyük {maxA} × {maxB} m; sınırı aşan {bad}; ağ dışı çatı {uncovered} m² / {roofArea} m²; kenar örtüsü %{edge}{edgeNote}.', m.cells, { maxA: f(m.maxA, 2), maxB: f(m.maxB, 2), bad: m.bad, uncovered: f(m.uncovered, 2), roofArea: f(m.roofArea, 1), edge: f(m.edgeRatio * 100, 1), edgeNote: m.edgeAsCond ? tOut(" (çatı kenarı çevre iletkeni sayıldı)") : "" }), 8.5, { gap: 0.6 });
     if (stale.mesh) unk('mesh'); else D.para(m.pass ? tOut('Ağ yöntemi koşulu sağlanıyor.') : tOut('Ağ yöntemi koşulu sağlanmıyor.'), 8.5, { bold: true, color: m.pass ? OKC : BADC, gap: 1 });
   }
   if (L.down) {
     const d = L.down;
-    D.para(tOut('İniş iletkenleri (LPS {cls})', { cls: d.cls }), 9, { bold: true, gap: 0.6 });
+    D.para(tOut('İniş iletkenleri (YKS {cls})', { cls: d.cls }), 9, { bold: true, gap: 0.6 });
     D.para(tOut('Çevre P = {P} m, d = {d} m → n = max(2; P/d yukarı yuvarlanır) = {nReq}; yerleştirilen {n} ({mode}), en büyük aralık {maxGap} m{height}.', { P: f(d.P, 2), d: d.d, nReq: d.nReq, n: d.n, mode: d.mode === 'corner' ? tOut('köşeler + ara inişler') : tOut('eşit aralık'), maxGap: f(d.maxGap, 2), height: d.Hb ? tOut(', iniş boyu {Hb} m', { Hb: f(d.Hb, 2) }) : '' }), 8.5, { gap: 1 });
     if (stale.down) unk('down');
   }
@@ -786,7 +851,7 @@ registerReportSection((D, ctx = {}) => {
   }
   if (!r.ok && !(st.dist === '' || st.dist == null)) D.para(tOut('Yıldırımdan korunma: ayırma mesafesi hesaplanamadı — {v}', { v: r.errors.map((e) => toOut(e)).join('; ') }), 8.5, { gap: 1, color: BADC });
   // uygunsuzluklar (plan, kesit, ağ, iniş, ayırma — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
-  for (const x of lpsFindings(st, r, { f, report: true, stale })) if (x.data?.why !== 'none') reportFinding(ctx, x); // izsiz eski kayıt yalnız bölümde yazılır
+  for (const x of lpsFindings(st, r, { f, report: true, stale })) reportFinding(ctx, x); // izsiz eski kayıt da denetlenemeyen koşuldur
   const b = lpsBoq(H.modelDoc || H.doc, { toM: toM(), defaultL: st.Hb });
   if (b.rows.length) D.table([{ t: tOut('Metraj kalemi'), w: 60 }, { t: tOut('Miktar'), w: 15, align: 'right' }, { t: tOut('Birim'), w: 10 }, { t: tOut('Not'), w: 15 }], b.rows.map((x) => [x.item, f(x.qty, 1), x.unit, x.note || '']), { pt: 7.5 });
   D.para(tOut('Kabuller: tüm uçlar düz çatı referans düzleminde; yükseklikler bu düzlemden. ') + tOut(LIMITS), 7.6, { color: '0.3 0.3 0.35' });

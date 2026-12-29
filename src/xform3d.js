@@ -28,7 +28,7 @@ function spatial(e, M) {
       if (e.thickness && !isPlanar3(M)) return false;
       pt(e.startPoint, M); pt(e.endPoint, M); if (e.thickness) e.thickness *= M[10];
       return true;
-    case 'POINT': if (e.thickness && !isPlanar3(M)) return false; pt(e.position, M); return true;
+    case 'POINT': if (e.thickness && !isPlanar3(M)) return false; pt(e.position, M); if (e.thickness) e.thickness *= M[10]; return true;
     case '3DFACE': for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) pt(e[k], M); return true;
     case 'POLYLINE3D': for (const v of e.vertices || []) pt(v.vertex || v, M); return true;
     case 'SPLINE':
@@ -101,7 +101,7 @@ export function transformMany3Command(doc, label, ids, Ms, { copy = true } = {})
   const note = (tilt ? tn(' — {n} 2B nesne eğik düzleme yatırılamadığı için atlandı', tilt) : '')
     + (noz ? tn(' — {n} nesnenin türü yükseklik saklamıyor: yalnız XY uygulandı', noz) : '')
     + (rawSkip.size ? tn(' — {n} ACIS katısı / ağ nesnesi yalnız XY düzleminde taşınabilir, atlandı: önce CONVTOSOLID', rawSkip.size) : '')
-    + (brep ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', brep) : '');
+    + (brep ? tn(' — {n} katının kesin B-rep verisi korunamadı (ağ katısı olarak kaldı)', brep) : '');
   return { ok: changes.length > 0, ids: out, n: changes.length, tilt, noz, brep, note };
 }
 export { similarity3 };

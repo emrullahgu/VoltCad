@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Цепи без указанной мощности: {list}. Расчётная мощность — только нижняя граница; трансформатор для этой нагрузки не рекомендуется. Введите мощности в PANO",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "Единицу столбца «{head}» нельзя пересчитать для этого поля",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Значение не распознано: {list}. Поиск не выполнен; укажите число с единицей (например, 16A, 6,5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "CSV не может содержать эти данные (в скобках число записей): {list}. При обратном импорте файла их не будет, а такие записи, как аккумуляторы и выпрямители, могут вовсе не импортироваться. Чтобы сохранить всё, выберите формат JSON; если всё же нужен CSV, нажмите «{button}» ещё раз.",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "Номинальный ток УЗО недостаточен: {id} не более {In} А < {need} А (защита группы или ток нагрузки)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Запись каталога не использована, в ней нет этого номинального тока; аппарат проверить не удалось: {list}",
+  "Talep verisi değişti: {x}": "Данные расчётной нагрузки изменены: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: единицу столбца «{head}» нельзя пересчитать, столбец не импортирован",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: в записи каталога нет номинального тока УЗО, проверить его достаточность для группы не удалось",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: в записи каталога нет числа полюсов, проверить пригодность для трёхфазной группы не удалось",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: в однофазной группе УЗО должно иметь не менее 2 полюсов"
+}

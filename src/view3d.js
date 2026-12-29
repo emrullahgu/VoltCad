@@ -38,6 +38,12 @@ export const VIEW3D_LIMITS = { visits: 1_500_000, parts: 5_000_000, docVisits: 4
 /** Z ölçekli blok nesnesi kopyasının ziyaret karşılığı */
 const CLONE_COST = 10;
 
+/** Sıfır boylu çizgilerin (nokta nesneleri) yerleri [x,y,z,…] */
+export function dotsOf(arr) {
+  const out = [];
+  for (let i = 0; i + 5 < arr.length; i += 6) if (arr[i] === arr[i + 3] && arr[i + 1] === arr[i + 4] && arr[i + 2] === arr[i + 5]) out.push(arr[i], arr[i + 1], arr[i + 2]);
+  return out;
+}
 /**
  * Model nesnelerinden 3B çizgi ve yüz verisi toplar.
  * lines: bağımsız tel geometrisi (2B/3B eğriler), edges: yüz / kalınlık kenarları (görsel stile göre gösterilir),
@@ -263,7 +269,7 @@ export class Viewer3D {
     this.camera = this.persp;
     this.orthoH = 100; // dik izdüşümde zoom=1 iken görünen yükseklik
     this.controls = new OrbitControls(this.camera, this.canvas);
-    this.controls.addEventListener('change', () => this.render());
+    this.controls.addEventListener('change', () => this.renderSoon());
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.55));
     const d = new THREE.DirectionalLight(0xffffff, 0.9); d.position.set(1, -1.4, 2); this.scene.add(d);
     const d2 = new THREE.DirectionalLight(0xffffff, 0.35); d2.position.set(-1.2, 1, -0.6); this.scene.add(d2);
@@ -329,7 +335,11 @@ export class Viewer3D {
     this._origin = originOf([data.faces, data.edges, data.lines]);
     this.group.position.set(...this.origin);
     const seg = (arr, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(arr)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })); l.userData.col = col; this.group.add(l); return l; };
-    for (const [col, arr] of data.lines) seg(arr, col);
+    for (const [col, arr] of data.lines) {
+      seg(arr, col);
+      const d = dotsOf(arr); // nokta sıfır boylu çizgidir, çizilmez: sabit ekran boyunda benek
+      if (d.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(d)); this.group.add(new THREE.Points(g, new THREE.PointsMaterial({ color: col, size: 4, sizeAttenuation: false }))); }
+    }
     this.edgeLines = [...data.edges].map(([col, arr]) => seg(arr, col));
     this.meshes = [];
     const off = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: THREE.DoubleSide };
@@ -513,7 +523,9 @@ export class Viewer3D {
     this.controls.update();
     this.render();
   }
+  /** Fare olayı başına değil, ekran karesi başına bir çizim: büyük modelde döndürme birikmez */
+  renderSoon() { this._raf ||= requestAnimationFrame(() => { this._raf = 0; this.render(); }); }
   render() { this.gl.render(this.scene, this.camera); this.tools?.afterRender(); this._addon('afterRender'); }
   _addon(m) { for (const a of this.addons || []) { try { a[m]?.(); } catch (err) { console.error(err); } } }
-  dispose() { clearTimeout(this._capTimer); this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
+  dispose() { clearTimeout(this._capTimer); if (this._raf) cancelAnimationFrame(this._raf); this.tools?.dispose(); this._addon('dispose'); this.gl.dispose(); this.canvas.remove(); }
 }

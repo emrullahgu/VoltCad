@@ -127,7 +127,7 @@ export function sizeCable(o = {}) {
   // Boşaltılmış (null / '') ortam sıcaklığı ya da devre sayısı: hesap en iyimser katsayıyla (k = 1) yapılır; yalnız "yetmiyor"
   // sonucu kesindir, "yetiyor" denemez. Alan hiç verilmemişse (undefined) tablo tabanı geçerlidir.
   const blank = (v) => v !== undefined && numv(v) == null;
-  const gap = [blank(o.Tamb) && t('ortam sıcaklığı'), o.group !== undefined && !(numv(o.group) >= 1) && t('gruplanan devre sayısı'),
+  const gap = [blank(o.Tamb) && t('ortam sıcaklığı'), o.group !== undefined && !(numv(o.group) >= 1 && Number.isInteger(numv(o.group))) && t('gruplanan devre sayısı'),
     numv(o.group) >= 1 && groupBeyondTable(numv(o.group), o.groupMode || 'bunch') && t('kg (demette > 20 devre)')].filter(Boolean);
   const evalS = (S) => {
     const iz = izPv(S, o);

@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "配置“{profile}”中缺少规划水平：{names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "在 HARMONIKAG 选项卡中输入限值配置和 IL 值",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "无法校核谐波限值 — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "无法校核谐波限值：缺少限值或 IL",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "IEEE 519 配置中没有该电压的电压限值：{names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name})：缺少 IL（最大需量电流）",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name})：该电压或 Isc/IL 比没有 IEEE 519 电流限值",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "部分;ID;名称;Un V;THDv %;最大 Vh h;最大 Vh %;IEEE THD 限值 %;状态;规划",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "无法校验温度和老化：{v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "最小时间常数 {v1} 分钟，对计算步长而言过短（请检查 k11·τo、k22·τw、τo/k22）",
+  "hesap sonlu bir sıcaklık vermedi": "计算未得到有限的温度值",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "周期在 {maxDays} 天内未达到周期性稳态",
+  "YD / AT geçiş süresi [s]": "星三角 / 自耦变压器切换时间 [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "星三角 / 自耦变压器时间继电器的切换时间。留空：仅在切换转速时切换；电动机达不到该转速则无法启动。若更早达到该转速，则以该时刻为切换时刻。",
+  "oto-trafoda": "自耦变压器运行中",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}：{v1}启动转矩小于负载转矩 —— 电动机无法启动，达不到切换转速（如有时间继电器，请输入切换时间）",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}：{v1}加速停滞于 {n} r/min —— 达不到切换转速，电动机无法完成启动（如有时间继电器，请输入切换时间）"
+}

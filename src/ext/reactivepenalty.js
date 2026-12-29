@@ -82,22 +82,30 @@ function openDialog() {
     const res = h('div', { class: 'result', style: 'margin-top:8px' });
     const grid = h('div');
     const tableBox = h('div');
-    const numIn = (obj, k, a = {}) => h('input', { type: 'number', step: 'any', value: obj[k] == null ? '' : String(obj[k]), style: 'width:100%', ...a, oninput: (e) => { obj[k] = e.target.value === '' ? null : +e.target.value; upd(); } });
+    const numIn = (obj, k, a = {}, once = null) => h('input', { type: 'number', step: 'any', value: obj[k] == null ? '' : String(obj[k]), style: 'width:100%', ...a, oninput: (e) => { obj[k] = e.target.value === '' ? null : +e.target.value; once?.(); upd(); } });
+    // "doğruladım" onayı görünen sınır, bedellendirme ve fiyatlar içindir: biri değişince düşer (aynı kayıtta, geri al ikisini birlikte getirir)
+    const durum = h('div'), ver = h('input', { type: 'checkbox', onchange: (e) => { st.table.verified = e.target.checked; onay(); upd(); } });
+    const onay = () => {
+      const tb = st.table;
+      ver.checked = tb.verified;
+      durum.replaceChildren(h('div', { class: tb.verified ? 'ok' : 'bad', style: 'margin:4px 0' }, tb.verified ? t('Tablo doğrulandı olarak işaretli: {name}', { name: t(tb.name) }) : t('DOĞRULANMALI: {name} — sınırları, bedellendirme kuralını ve birim fiyatı yürürlükteki EPDK düzenlemesi, tarife tablosu ve faturanızla karşılaştırın.', { name: t(tb.name) })));
+    };
+    const onayDus = () => { if (st.table.verified) { st.table.verified = false; onay(); } };
+    const grup = (tb) => tb.groups.find((x) => x.key === st.group) || tb.groups[0], grupDeger = (tb, g = grup(tb)) => JSON.stringify([limitsOf(tb, g), g.priceInd, g.priceCap]);
     // ---- tablo (sınırlar, bedellendirme, fiyat) ----
     const renderTable = () => {
       const tb = st.table;
-      const g = tb.groups.find((x) => x.key === st.group) || tb.groups[0];
-      const grpSel = h('select', { onchange: (e) => { st.group = e.target.value; renderTable(); upd(); } }, ...tb.groups.map((x) => h('option', { value: x.key, selected: x.key === st.group }, t(x.label))));
-      const bill = h('select', { onchange: (e) => { tb.billing = e.target.value; upd(); } }, ...BILLING.map((b) => h('option', { value: b, selected: tb.billing === b }, t(BILLING_LABEL[b]))));
-      const ver = h('input', { type: 'checkbox', checked: tb.verified, onchange: (e) => { tb.verified = e.target.checked; renderTable(); upd(); } });
-      tableBox.replaceChildren(
-        h('div', { class: tb.verified ? 'ok' : 'bad', style: 'margin:4px 0' }, tb.verified ? t('Tablo doğrulandı olarak işaretli: {name}', { name: t(tb.name) }) : t('DOĞRULANMALI: {name} — sınırları, bedellendirme kuralını ve birim fiyatı yürürlükteki EPDK düzenlemesi, tarife tablosu ve faturanızla karşılaştırın.', { name: t(tb.name) })),
+      const g = grup(tb);
+      const grpSel = h('select', { onchange: (e) => { const once = grupDeger(tb); st.group = e.target.value; if (grupDeger(tb) !== once) onayDus(); renderTable(); upd(); } }, ...tb.groups.map((x) => h('option', { value: x.key, selected: x.key === st.group }, t(x.label))));
+      const bill = h('select', { onchange: (e) => { tb.billing = e.target.value; onayDus(); upd(); } }, ...BILLING.map((b) => h('option', { value: b, selected: tb.billing === b }, t(BILLING_LABEL[b]))));
+      onay();
+      tableBox.replaceChildren(durum,
         h('div', { class: 'prop-grid' },
           h('label', {}, t('Abone grubu')), grpSel,
-          h('label', {}, t('Sınır endüktif / kapasitif [%]')), h('div', { class: 'row' }, numIn(limitsOf(tb, g), 'ind', { step: '0.5' }), numIn(limitsOf(tb, g), 'cap', { step: '0.5' })),
+          h('label', {}, t('Sınır endüktif / kapasitif [%]')), h('div', { class: 'row' }, numIn(limitsOf(tb, g), 'ind', { step: '0.5' }, onayDus), numIn(limitsOf(tb, g), 'cap', { step: '0.5' }, onayDus)),
           h('label', {}, t('Bedellendirme')), bill,
           h('label', { title: t('Faturadaki reaktif enerji birim fiyatı (fatura satırında ayrıca girilirse o kullanılır)') }, t('Birim fiyat endüktif / kapasitif [{cur}/kvarh]', { cur: st.meta.currency || 'TL' })),
-          h('div', { class: 'row' }, numIn(g, 'priceInd', { placeholder: t('faturadan') }), numIn(g, 'priceCap', { placeholder: t('faturadan') }))),
+          h('div', { class: 'row' }, numIn(g, 'priceInd', { placeholder: t('faturadan') }, onayDus), numIn(g, 'priceCap', { placeholder: t('faturadan') }, onayDus))),
         h('label', { class: 'chk' }, ver, t('Sınırları ve fiyatları yürürlükteki düzenleme ve faturayla doğruladım')),
         h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
           h('button', { class: 'btn small', type: 'button', onclick: async () => { const s = await pickText('.json,application/json'); if (!s) return; try { st.table = parseTable(s); st.group = st.table.groups[0]?.key || ''; renderTable(); upd(); msg(t('Tablo yüklendi: {name}', { name: st.table.name })); } catch (err) { msg(t('Tablo okunamadı: {msg}', { msg: err.message }), true); } } }, t('Tablo yükle (JSON)…')),
@@ -126,11 +134,13 @@ function openDialog() {
       const ta = h('textarea', { rows: 8, style: 'width:100%;font-family:ui-monospace,monospace', placeholder: t('Dönem;Aktif kWh;Endüktif kvarh;Kapasitif kvarh[;End. fiyat;Kap. fiyat;Saat;Demant kW]') });
       const go = (replace) => {
         const p = parseInvoiceText(ta.value);
-        if (!p.rows.length) { msg(t('Okunabilir satır yok'), true); return; }
+        const kayik = p.bad.length ? t('Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.', { list: p.bad.join(', ') }) : '';
+        if (!p.rows.length) { msg(kayik || t('Okunabilir satır yok'), true); return; }
         if (replace) st.rows.length = 0;
         st.rows.push(...p.rows);
         closePaste(); renderGrid(); upd();
         msg(t('{n} dönem eklendi{s}', { n: p.rows.length, s: p.skipped ? t(' ({k} satır atlandı)', { k: p.skipped }) : '' }));
+        if (kayik) msg(kayik, true);
         if (p.ambiguous) msg(t('{n} değerde ayırıcı iki anlamlı: nokta binlik ("1.234" = 1234), virgül ondalık ("845,250" = 845,25) okundu. Tabloyu kontrol edin.', { n: p.ambiguous }), true);
       };
       pasteBox.replaceChildren(h('h3', {}, t('Fatura tablosunu yapıştır')),
@@ -184,7 +194,7 @@ function openDialog() {
     ready = true;
     const metaGrid = h('div', { class: 'prop-grid' },
       h('label', {}, t('Tesis / proje')), h('input', { value: st.meta.project || '', placeholder: metaOf(st).project, oninput: (e) => { st.meta.project = e.target.value; persist(); } }),
-      h('label', {}, t('Para birimi')), h('input', { value: st.meta.currency || 'TL', style: 'width:6em', oninput: (e) => { st.meta.currency = e.target.value.slice(0, 8) || 'TL'; upd(); } }));
+      h('label', {}, t('Para birimi')), h('input', { value: st.meta.currency || 'TL', style: 'width:6em', oninput: (e) => { st.meta.currency = e.target.value.slice(0, 8) || 'TL'; const g = grup(st.table); if (g.priceInd != null || g.priceCap != null) onayDus(); upd(); } }));
     f.append(h('h2', {}, t('Reaktif enerji ceza hesabı (REAKTIFCEZA)')),
       h('p', { class: 'muted' }, t('Faturalardaki aktif, endüktif ve kapasitif enerjiden reaktif oranları, sınır aşımını ve tahmini reaktif bedeli hesaplar; kompanzasyon önerir. Veriler projeye kaydedilir, cihazdan çıkmaz.')),
       metaGrid, tableBox,

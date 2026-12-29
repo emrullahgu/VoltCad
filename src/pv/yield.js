@@ -143,7 +143,8 @@ const monthOf = (ms, tz) => new Date(ms + (tz || 0) * 3600000).getUTCMonth();
  * @param {object} w parseWeather() çıktısı (t, ghi, dni, dhi, tAir, ws, meta.lat/lon/tz, stepMin)
  * @param {object} system bkz. normalizeSystem
  * @param {object} cfg {plane, temp, dc, inv, losses} (YIELD_DEFAULTS üzerine yama)
- * @param {{horizon?:object|null, sun?:object, hourly?:boolean}} opt
+ * @param {{horizon?:object|null, sun?:object, hourly?:boolean, terrain?:object}} opt terrain: makeTerrainOptics() (src/pv/terrainyield.js);
+ *   verilirse eğim, azimut ve gölge ondan gelir (cfg.plane düzlemi kullanılmaz), sonuçta terrain alanı yazılır
  * @returns {{ok, notes:string[], warnings:string[], sizes, models, annual, monthly, waterfall, inverterSum, hourly?, meta}}
  */
 export function runYield(w, system, cfg = {}, opt = {}) {
@@ -208,7 +209,9 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     const bad = [!(numv(L.shading.L) > 0) && t('masa derinliği L'), !(numv(L.shading.pitch) > 0) && t('sıra adımı')].filter(Boolean);
     if (bad.length) lack.push(t('sıra gölgesi ({list})', { list: bad.join(', ') }));
   }
-  const SH = L.shading && numv(L.shading.L) > 0 && numv(L.shading.pitch) > 0 ? {
+  const TR = opt.terrain || null;
+  if (TR && L.shading) lack.push(t('sıra gölgesi (arazili yerleşimde elle adım kullanılamaz)'));
+  const SH = !TR && L.shading && numv(L.shading.L) > 0 && numv(L.shading.pitch) > 0 ? {
     L: numv(L.shading.L), pitch: numv(L.shading.pitch), az: numv(L.shading.azimuth) ?? surfAz,
     frac: numv(L.shading.nRows) >= 1 ? (Math.round(numv(L.shading.nRows)) - 1) / Math.round(numv(L.shading.nRows)) : 1,
     bypass: L.shading.mode === 'bypass', nb: Math.max(1, Math.round(numv(L.shading.nBlocks) ?? 1)),
@@ -216,6 +219,8 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   } : null;
   const shDiff = SH && SH.diffuse ? rowDiffuseLoss(SH.L, tilt, SH.pitch) : 0;
   if (SH) notes.push(t('Sıra gölgesi: masa derinliği {L} m, adım {pitch} m (GCR {v}), gölgelenebilen sıra oranı %{v2}, gök yaygını engeli %{v3}{v4}', { L: fmtNum(SH.L, 3), pitch: fmtNum(SH.pitch, 3), v: fmtNum(SH.L / SH.pitch, 2), v2: fmtNum(SH.frac * 100, 0), v3: fmtNum(shDiff * 100, 1), v4: SH.bypass ? t(', baypas blokları {nb}', { nb: SH.nb }) : '' }));
+
+  if (TR) notes.push(...TR.notes);
 
   // ---- güneş ve bileşenler
   const sun = opt.sun || solarPositions(w);
@@ -238,6 +243,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   // 6 sıcaklık, 7 elektriksel gölge, 8 kalite, 9 LID, 10 yaşlanma, 11 uyumsuzluk, 12 diğer DC, 13 DC kablo, 14 MPPT (evirici girişi),
   // 15 eşik, 16 Pdc_max, 17 verim, 18 kırpma, 19 gece tüketimi (AC çıkış), 20 AC kablo, 21 trafo, 22 kullanılabilirlik (şebeke)
   const stage = new Float64Array(NST);
+  const te = TR ? { hill: 0, table: 0, sky: 0, orient: 0 } : null; // arazi: gölgenin ve yönelim farkının aldığı enerji [kWh]
 
   // hava sıcaklığı olmayan adımlar: kullanıcının onayladığı sabit sıcaklık (varsayım olarak yazılır); yoksa 20 °C ile geçici hesap ve "eksik" işareti
   const constTair = numv(tempCfg.constTair);
@@ -258,19 +264,24 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     let Gsh = 0, Geff = 0, tc = ta, vmpMod = null;
     if (ok && sun.zenith[i] < 90 && ghi > 0) {
       const alb = plane.useWeatherAlbedo !== false && w.albedo && Number.isFinite(w.albedo[i]) && w.albedo[i] > 0 && w.albedo[i] < 1 ? w.albedo[i] : (numv(plane.albedo) ?? 0.2);
-      const base = { tilt, surfAz, zenith: sun.zenith[i], azimuth: sun.azimuth[i], elevation: sun.elevation[i], ghi, dni, dhi, doy: dayOfYearUtc(w.t[i]), albedo: alb, model: plane.model || 'perez', svf, iam: null, coeffs: plane.coeffs };
-      const x = totalIrradiance({ ...base, horizon });
-      const G = Math.max(0, x.poa_global);
-      let Gfree = G;
-      if (horizon && (!x.beam_visible || svf !== 1)) Gfree = Math.max(0, totalIrradiance({ ...base, horizon: null, svf: 1 }).poa_global);
-      // sıra gölgesi
-      const beam = x.poa_direct, circ = x.poa_circumsolar || 0, skyRest = Math.max(0, x.poa_sky_diffuse - circ), gnd = x.poa_ground_diffuse;
-      let fs = 0;
-      if (SH && beam + circ > 0) fs = shadedFraction(SH.L, tilt, SH.pitch, sun.elevation[i], sun.azimuth[i], SH.az) * SH.frac;
-      const fb = 1 - fs, fd = 1 - shDiff * (SH ? SH.frac : 0);
-      Gsh = (beam + circ) * fb + skyRest * fd + gnd;
-      const fdir = iam ? (x.aoi < 90 ? iam.direct(x.aoi) : 0) : 1;
-      const Giam = iam ? (beam + circ) * fb * fdir + skyRest * fd * iam.sky + gnd * iam.ground : Gsh;
+      let G, Gfree, Giam, beam = 0, circ = 0, skyRest = 0, gnd = 0, fs = 0, fd = 1, fdir = 1, tr = null;
+      if (TR) {
+        tr = TR.step({ sun: { zenith: sun.zenith[i], azimuth: sun.azimuth[i], elevation: sun.elevation[i] }, ghi, dni, dhi, doy: dayOfYearUtc(w.t[i]), albedo: alb });
+        ({ G, Gfree, Gsh, Giam } = tr);
+        for (const k of ['hill', 'table', 'sky']) te[k] += tr[k] * (Pstc / 1000) * kW;
+      } else {
+        const base = { tilt, surfAz, zenith: sun.zenith[i], azimuth: sun.azimuth[i], elevation: sun.elevation[i], ghi, dni, dhi, doy: dayOfYearUtc(w.t[i]), albedo: alb, model: plane.model || 'perez', svf, iam: null, coeffs: plane.coeffs };
+        const x = totalIrradiance({ ...base, horizon });
+        G = Gfree = Math.max(0, x.poa_global);
+        if (horizon && (!x.beam_visible || svf !== 1)) Gfree = Math.max(0, totalIrradiance({ ...base, horizon: null, svf: 1 }).poa_global);
+        // sıra gölgesi
+        beam = x.poa_direct; circ = Math.min(x.poa_circumsolar || 0, x.poa_sky_diffuse); skyRest = x.poa_sky_diffuse - circ; /* Perez ufuk bandı eksi olabilir: parçalar gök toplamını aşmaz */ gnd = x.poa_ground_diffuse;
+        if (SH && beam + circ > 0) fs = shadedFraction(SH.L, tilt, SH.pitch, sun.elevation[i], sun.azimuth[i], SH.az) * SH.frac;
+        const fb = 1 - fs; fd = 1 - shDiff * (SH ? SH.frac : 0);
+        Gsh = (beam + circ) * fb + skyRest * fd + gnd;
+        fdir = iam ? (x.aoi < 90 ? iam.direct(x.aoi) : 0) : 1;
+        Giam = iam ? (beam + circ) * fb * fdir + skyRest * fd * iam.sky + gnd * iam.ground : Gsh;
+      }
       Geff = Giam * (1 - soilOf(m));
       stage[0] = Gfree; stage[1] = G; stage[2] = Gsh; stage[3] = Giam; stage[4] = Geff;
       for (let k = 0; k <= 4; k++) stage[k] *= Pstc / 1000;
@@ -299,11 +310,14 @@ export function runYield(w, system, cfg = {}, opt = {}) {
         const extra = SH.frac * Math.max(0, step - fsRow) * b0;
         P *= Math.max(0, 1 - extra / Math.max(1e-9, 1 - fs * b0));
       }
+      if (tr) P *= tr.elec;
       stage[7] = P;
       P *= fQual; stage[8] = P;
       P *= fLid; stage[9] = P;
       P *= fDeg; stage[10] = P;
-      P *= fMis; stage[11] = P;
+      P *= fMis;
+      if (tr) { te.orient += P * (1 - tr.mis) * kW; P *= tr.mis; }
+      stage[11] = P;
       P *= fOther; stage[12] = P;
       P = Math.max(0, P * (1 - kDc * (P / Pstc))); stage[13] = P;
       // MPPT penceresi (grup başına; De Soto'da P(V) ile, PVWatts'ta yalnız sayım)
@@ -395,7 +409,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       tAir: x.tN ? x.tSum / x.tN : null, tcMax: Number.isFinite(x.tcMax) ? x.tcMax : null,
     }));
     // yıllık değeri geçersiz kılan eksikler (missing) → complete = false; ekran, rapor ve dışa aktarım "eksik veri" yazar
-    const missing = [...lack];
+    const missing = [...lack, ...(TR ? TR.missing : [])];
     if (lack.length) warnings.push(t('Açık olan kayıp hesaba katılamadı, enerji olduğundan büyük görünür — eksik ya da geçersiz: {list}', { list: lack.join('; ') }));
     if (ann.missing) {
       missing.push(t('ışınım ({n} gündüz adımı, %{pct})', { n: ann.missing, pct: ((100 * ann.missing) / ann.sunSteps).toFixed(1) }));
@@ -433,7 +447,8 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       },
       monthly, waterfall, inverterSum, lifetime,
       hourly: hr, stepH: dt, tz,
-      meta: { site: { lat: w.meta?.lat, lon: w.meta?.lon, tz, elev: w.meta?.elev, name: w.meta?.name || '' }, n, stepMin: w.stepMin || 60, plane, losses: L, svf, shDiff },
+      meta: { site: { lat: w.meta?.lat, lon: w.meta?.lon, tz, elev: w.meta?.elev, name: w.meta?.name || '' }, n, stepMin: w.stepMin || 60, plane, losses: L, svf, shDiff: TR ? TR.diff : shDiff },
+      ...(TR ? { terrain: { name: TR.name, groups: TR.groups, hill_kWh: te.hill, table_kWh: te.table, sky_kWh: te.sky, orient_kWh: te.orient, flat: null, modules: TR.modules, own: TR.own, shading: TR.shading, mode: TR.mode, far: TR.far, carrier: TR.carrier, holes: TR.holes } } : {}),
     };
   }
 }

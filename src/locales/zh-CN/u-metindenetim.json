@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "过滤器",
+  "ayar\u0004Mod": "模式",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "线路末端电压降低时的电流（潮流计算 ≤ 1.05·In）无法检查，不包含在结论内：{list}",
+  "yük akışı yakınsamadı": "潮流计算未收敛",
+  "enerjili kaynak yok": "没有带电电源",
+  "yük akışı hesaplanamadı": "无法进行潮流计算",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "打开 YUKAKISI 窗口：修正电源、线路长度、截面积和负荷的数值"
+}

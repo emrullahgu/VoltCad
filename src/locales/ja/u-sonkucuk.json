@@ -1,0 +1,10 @@
+{
+  "\"{v}\" binlik mi ondalık mı, dosyadan anlaşılamıyor: binlikse {a}, ondalıksa {b} yazın": "「{v}」の区切りが桁区切りか小数点か、ファイルからは判断できません: 桁区切りなら {a}、小数なら {b} と書いてください",
+  "\"{v}\" gibi sayılar ondalıklı okundu ({a} değil)": "「{v}」のような数値は小数として読み込みました（{a} ではありません）",
+  "{n} satır alınmadı — satır {list}: {why}": "{n} 行を取り込みませんでした — 行 {list}: {why}",
+  "Fiyatı değişecek kalem: {n}.": "単価が変わる項目: {n}。",
+  "Keşifteki fiyatlar değişmez.": "積算の単価は変わりません。",
+  "Fiyatı değişti: {from} → {to}": "単価が変わりました: {from} → {to}",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Nedeni: {neden}.": "ケーブルの短絡耐量（I²t ≤ k²S²、IEC 60364-4-43 434.5.2）は {all} 回路中 {n} 回路で確認できず、この結果には含まれません: {list}。理由: {neden}。",
+  "Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir.": "保護装置のエネルギー制限クラスまたはメーカーの I²t 値を PANO ウィンドウに入力する必要があります。"
+}

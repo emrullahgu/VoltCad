@@ -11,7 +11,8 @@
 //   A       = ce·Tenerji·PVF                              boşta kayıp kapitalizasyonu [para/kW]
 //   B       = ce·T·LLF·β²·PVF                             yük kaybı kapitalizasyonu [para/kW] (β: tepe yük / Sr)
 //   TOC     = fiyat + A·P0 + B·Pk                         toplam sahip olma maliyeti (IEC TS 60076-20 kapitalizasyon yaklaşımı)
-//   Jeneratör: Ssürekli = Σ Si·kd / βmax ; motor kalkış basamağı Skalkış = Pm/(η·cosφ)·(Ist/In)·kyöntem
+//   Jeneratör: Ssürekli = Σ Si·kd / βmax ; motor kalkış basamağı Skalkış = Pm/(η·cosφ)·(Ist/In)·kyöntem ;
+//              yumuşak yol verici ve sürücüde akım sınırlıdır: Skalkış = Pm/(η·cosφ)·(k×In), kilitli rotor akımından bağımsız
 //              geçici gerilim çökmesi d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen  →  Sgen ≥ Skalkış·x′d·(1 − d)/d
 //              (basitleştirilmiş eşdeğer devre; ISO 8528-5 geçici başarım sınıfı proje şartnamesinden seçilir)
 // Kademe tabloları (EN 50708-2-1 / 548/2014 Ek I) DAĞITILMAZ: kullanıcı CSV ile girer. Örnek tablo KURGUSALDIR.
@@ -20,6 +21,7 @@ import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor,
 import { t, numLocale, localeNum, brokenDigits } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
+import { ETA_DEFAULT } from '../panel.js';
 
 export const REFS = {
   pei: t('IEC TS 60076-20:2017 (PEI tanımı, kayıp kapitalizasyonu yaklaşımı); AB Komisyon Tüzüğü 548/2014 Ek I, 2019/1783 ile değişik'),
@@ -32,13 +34,13 @@ export const REFS = {
 export const TRAFO_KVA = [50, 63, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150];
 /** Jeneratör anma güçleri [kVA] (yaygın piyasa basamakları — kabul; kendi listenizi verin) */
 export const GEN_KVA = [20, 30, 45, 60, 80, 100, 125, 150, 200, 250, 300, 350, 400, 450, 500, 630, 750, 800, 1000, 1250, 1500, 1750, 2000, 2250, 2500, 3000];
-/** Kalkış yöntemi akım/güç katsayısı (kabul; üretici verisiyle değiştirin) */
+/** Kalkış yöntemi (kabul; üretici verisiyle değiştirin) — k: kilitli rotor gücünün katı, x: anma akımının katı (motorstart.js MS_DEFAULTS ile aynı) */
 export const START_METHODS = {
   DOL: { label: t('Doğrudan yol verme'), k: 1 },
   YD: { label: t('Yıldız-üçgen'), k: 1 / 3 },
   AT: { label: t('Oto-trafo (a²)'), k: 0.65 ** 2 },
-  SS: { label: t('Yumuşak yol verici'), k: 0.5 },
-  VFD: { label: t('Frekans çevirici'), k: 0.2 },
+  SS: { label: t('Yumuşak yol verici'), x: 3 },
+  VFD: { label: t('Frekans çevirici'), x: 1 },
 };
 
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
@@ -223,22 +225,23 @@ export function selectTransformer(p) {
 /** Yükün çalışma görünür gücü [kVA]: motorlarda P mil gücüdür (Pel = P/η) */
 export function loadKVA(l) {
   const P = Math.max(0, num(l.kW, 0)), cos = num(l.cos, 0.85) > 0 ? Math.min(1, num(l.cos, 0.85)) : 0.85;
-  const eta = l.motor ? (num(l.eta, 0.9) > 0 && num(l.eta, 0.9) <= 1 ? num(l.eta, 0.9) : 0.9) : 1;
+  const eta = l.motor ? (num(l.eta) > 0 && num(l.eta) <= 1 ? num(l.eta) : ETA_DEFAULT) : 1;
   return (P / eta) / cos;
 }
-/** Motor kalkış görünür gücü [kVA] = Sçalışma·(Ist/In)·kyöntem */
+/** Motor kalkış görünür gücü [kVA] = Sçalışma·(Ist/In)·kyöntem; akım sınırlı yöntemde Sçalışma·x (startX: girilmiş ×In; yumuşak yol verici kilitli rotor akımını aşmaz) */
 export function startKVA(l) {
   if (!l.motor) return 0;
   const kst = num(l.kst, 7) > 0 ? num(l.kst, 7) : 7;
   const m = START_METHODS[l.start] || START_METHODS.DOL;
-  const k = num(l.startFactor, NaN) > 0 ? num(l.startFactor) : m.k;
-  return loadKVA(l) * kst * k;
+  if (num(l.startFactor) > 0) return loadKVA(l) * kst * num(l.startFactor);
+  const x = m.x && (num(l.startX) > 0 ? num(l.startX) : m.x);
+  return loadKVA(l) * (m.x ? (l.start === 'SS' ? Math.min(x, kst) : x) : kst * m.k);
 }
 /** Motor yükünde girilmemiş, hesapta kabul edilen değerler (loadKVA / startKVA varsayılanları) */
 export function motorAssumed(l) {
   if (!l.motor) return [];
-  const ok = (v) => num(v, NaN) > 0 && num(v) <= 1;
-  return [!ok(l.cos) && `cos φ = ${fmt(0.85, 2)}`, !ok(l.eta) && `η = ${fmt(0.9, 2)}`, !(num(l.kst, NaN) > 0) && `Ist/In = ${fmt(7, 0)}`].filter(Boolean);
+  const ok = (v) => num(v, NaN) > 0 && num(v) <= 1, m = START_METHODS[l.start], par = num(l.startFactor) > 0 || num(l.startX) > 0;
+  return [!ok(l.cos) && `cos φ = ${fmt(0.85, 2)}`, !ok(l.eta) && `η = ${fmt(ETA_DEFAULT, 2)}`, !(num(l.kst, NaN) > 0) && l.start !== 'VFD' && `Ist/In = ${fmt(7, 0)}`, !par && m?.x && `Ist = ${fmt(m.x, 0)}×In`, !par && l.start === 'AT' && `a = ${fmt(0.65, 2)}`].filter(Boolean);
 }
 /** Geçici gerilim çökmesi d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen */
 export function voltageDip(Sstep, Sgen, xd = 0.25) {
@@ -249,7 +252,7 @@ export function voltageDip(Sstep, Sgen, xd = 0.25) {
 
 /**
  * Temel jeneratör boyutlandırması.
- * @param {object} p {loads: [{name, kW, cos, eta, motor, kst, start, startFactor}], diversity, maxLoading (%), xd (p.u.),
+ * @param {object} p {loads: [{name, kW, cos, eta, motor, kst, start, startFactor, startX}], diversity, maxLoading (%), xd (p.u.),
  *   dip (% izin verilen geçici çökme), startCap (kalkışta kısa süreli kVA kapasitesi / anma), ratings}
  */
 export function sizeGenerator(p) {

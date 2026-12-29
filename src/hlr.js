@@ -37,7 +37,7 @@ export const NAMED_VIEWS = {
 /** Görünüş tabanı: u sağ, v yukarı, w göze doğru (= −dir) */
 export function hlrBasis(dir, up = [0, 0, 1]) {
   const l = Math.hypot(dir[0], dir[1], dir[2]);
-  if (!(l > 0)) throw new Error(t('HLR: bakış yönü sıfır'));
+  if (!(l > 0)) throw new Error(t('Gizli çizgiler: bakış yönü sıfır'));
   return viewBasis([-dir[0] / l, -dir[1] / l, -dir[2] / l], up);
 }
 
@@ -406,7 +406,7 @@ export function createHlrClient({ worker = 'auto', WorkerImpl = null } = {}) {
       const p = pend.get(id);
       if (!p) return;
       pend.delete(id);
-      if (ok) p.resolve(result); else p.reject(new Error(error || t('HLR hatası')));
+      if (ok) p.resolve(result); else p.reject(new Error(error || t('Gizli çizgiler hesaplanamadı')));
     };
     w.onerror = (e) => {
       try { e?.preventDefault?.(); } catch { /* yok say */ }
@@ -426,7 +426,7 @@ export function createHlrClient({ worker = 'auto', WorkerImpl = null } = {}) {
         try { w.postMessage({ id, input }); } catch { pend.delete(id); inline(input).then(resolve, reject); }
       });
     },
-    terminate() { try { w?.terminate?.(); } catch { /* yok say */ } w = null; for (const p of pend.values()) p.reject(new Error(t('HLR kapatıldı'))); pend.clear(); },
+    terminate() { try { w?.terminate?.(); } catch { /* yok say */ } w = null; for (const p of pend.values()) p.reject(new Error(t('Gizli çizgi hesabı durduruldu'))); pend.clear(); },
   };
 }
 

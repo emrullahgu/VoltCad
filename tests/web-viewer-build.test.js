@@ -46,6 +46,8 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   // görüntüleyici komutları pakette; dışlanan dwgout.js'in değişken adı hiçbir parçada yok
   for (const s of ['reviewpdf', 'reviewpublish', 'pdfimport2']) assert.ok(all.includes(s), s);
   assert.ok(fs.readFileSync(path.join(ROOT, 'src/ext/dwgout.js'), 'utf8').includes('DWGYAZICI') && !all.includes('DWGYAZICI'), 'dışlanan modül izi: DWGYAZICI');
+  // kural paketleri pakette yok; onları çalıştıran evaluate da yok (boş paketle "bulgu yok" sonucu çıkmasın)
+  for (const [f, code] of js) if (!f.startsWith('goruntuleyici.birlesik')) assert.ok(!code.includes('NET.LABEL') && !code.includes('{scope} hedefleri'), `kural denetimi pakette: ${f}`); // birlesik: dil katalogları
   // ayarlar import.meta.env üzerinden uygulamaya ulaşır
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   for (const s of [ENV.VITE_VIEWER_CONTROLLER, ENV.VITE_VIEWER_COMMIT, 'https://ornek.com.tr/kaynak/']) assert.ok(all.includes(s), s);

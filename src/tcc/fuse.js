@@ -154,7 +154,7 @@ export function fuseFuseI2t(up, down, Ik) {
   const a = +up?.device?.In, b = +down?.device?.In;
   if ((up?.device?.fuseClass || 'gG') === 'gG' && (down?.device?.fuseClass || 'gG') === 'gG' && a > 0 && b > 0) {
     const r = a / b, need = P.fuse.ratioGG;
-    return { basis: 'oran', ok: r >= need - 1e-9, ratio: r, text: t('gG anma akımı oranı {ratio} {op} {need} (yaygın kabul; üretici I²t verisiyle doğrulayın)', { ratio: +(r.toFixed(2)), op: r >= need - 1e-9 ? '≥' : '<', need }) };
+    return { basis: 'oran', ok: r >= need - 1e-9, ratio: r, text: t('gG anma akımı oranı {ratio} {op} {need} (yaygın kabul; üretici I²t verisiyle doğrulayın)', { ratio: trN(+r.toFixed(2)), op: r >= need - 1e-9 ? '≥' : '<', need: trN(need) }) };
   }
   return null;
 }

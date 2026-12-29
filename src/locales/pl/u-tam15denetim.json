@@ -1,0 +1,5 @@
+{
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "Dla obwodu bez przewidywanego obciążenia wpisz Spare jako opis",
+  "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "Tabela dla {Vt} V/ogniwo obowiązuje przy {n} ogniwach dla Umin = {U} V co najwyżej: jeśli odbiorniki na to pozwalają, wpisz tę wartość w polu Umin [V]",
+  "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "Wartość minimalna łuku DC dotyczy tylko wprowadzonego czasu łuku: jeśli przy rzeczywistym prądzie czas wyłączenia jest inny, energia może być mniejsza lub większa"
+}

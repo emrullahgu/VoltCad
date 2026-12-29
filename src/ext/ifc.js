@@ -21,7 +21,7 @@ import { CATEGORIES } from '../ifc/model.js';
 import { underlayEntities, underlayLayers, encodeIfcTag, decodeIfcTag, fmtTr } from '../ifc/underlay.js';
 import { roomsFromSummary, areaCheck } from '../ifc/spaces.js';
 import { sampleIfc } from '../ifc/sample.js';
-import { t, tn, tc, numLocale } from '../i18n.js';
+import { t, tn, tc, numLocale, numIn } from '../i18n.js';
 import { girilen } from '../karar.js';
 
 export const LAYER_3D = 'IFC-3B';
@@ -315,7 +315,7 @@ export async function importBytes(name, bytes, { reuse = null, H = getHost() } =
   let lastPct = -1;
   const m = await loadIfc(name, bytes, { reuse, H, onProgress: (p) => { const pct = Math.round((p.frac || 0) * 100); if (pct >= lastPct + 25) { lastPct = pct; H?.toast?.(`IFC ${p.phase === 'parse' ? 'okunuyor' : 'geometri'}: %${pct}`); } } });
   const c = m.summary.counts;
-  say(t('IFC yüklendi: {name} — {schema}, {n} kat, {elements} eleman, {spaces} mahal ({v} sn)', { name, schema: m.summary.schema, n: m.summary.storeys.length, elements: c.elements, spaces: c.spaces, v: ((Date.now() - t0) / 1000).toFixed(1) }));
+  say(t('IFC yüklendi: {name} — {schema}, {n} kat, {elements} eleman, {spaces} mahal ({v} sn)', { name, schema: m.summary.schema, n: m.summary.storeys.length, elements: c.elements, spaces: c.spaces, v: numIn(t, (Date.now() - t0) / 1000, 1) }));
   if (reuse) return m;
   const r = await storeyDialog(m, H);
   if (r) { sameDoc(H, doc); await applyStoreyChoice(m, r, H); }

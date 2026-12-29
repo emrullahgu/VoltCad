@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "Filtres",
+  "ayar\u0004Mod": "Mode",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "Courant à la tension réduite en bout de ligne (répartition de charge ≤ 1,05·In) non vérifiable, non inclus dans le résultat : {list}",
+  "yük akışı yakınsamadı": "la répartition de charge n’a pas convergé",
+  "enerjili kaynak yok": "aucune source sous tension",
+  "yük akışı hesaplanamadı": "la répartition de charge n’a pas pu être calculée",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "Ouvrez la fenêtre YUKAKISI : corrigez les valeurs de la source, de la longueur de ligne, de la section et de la charge"
+}

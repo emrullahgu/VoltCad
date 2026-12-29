@@ -51,7 +51,7 @@ export function createIfcHandler(post, { slice = 16, webIfc = findWebIfc } = {})
                 geometry = await webIfcGeometry(typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data.buffer ? data.buffer : data, data.byteOffset || 0, data.byteLength), mod);
                 engine = 'web-ifc';
               } catch (err) { warn(N_('web-ifc geometrisi alınamadı ({err}); yerleşik değerlendirici kullanıldı'), { err: err.message }); }
-            } else warn(N_('web-ifc bulunamadı (paketlenmedi); yerleşik değerlendirici kullanıldı'));
+            } else warn(N_('web-ifc bu sürümde yok; yerleşik IFC okuyucu kullanıldı'));
           }
           if (isCut(data)) warn(N_('Dosyanın sonu eksik (yarım kopyalanmış olabilir): model eksik yüklendi')); // r6
           const it = loadModelSteps(data, { name: msg.name || '', geometry });

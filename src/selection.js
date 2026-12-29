@@ -21,9 +21,9 @@ const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...e
 export const SELECTION_SYSVARS = {
   PICKADD: int(2, { values: [0, 1, 2] }, t('Seçime ekleme: 0 yeni seçim eskisinin yerine geçer (Shift ekler/çıkarır), 1 ve 2 seçim eklenir (Shift çıkarır)')),
   PICKFIRST: int(1, { values: [0, 1] }, t('Önce seç, sonra komut (0 kapalı: komut nesneleri yeniden sorar, 1 açık)')),
-  PICKAUTO: int(5, { min: 0, max: 7 }, t('Örtük pencere (bit maskesi): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement')),
+  PICKAUTO: int(5, { min: 0, max: 7 }, t('Örtük pencere (değerler toplanır): 1 boş alana tıklayınca pencere, 2 nesne üzerinden sürükleyince de pencere, 4 kement')),
   PICKDRAG: int(2, { values: [0, 1, 2] }, t('Seçim penceresi çizimi: 0 iki tık, 1 basılı sürükleme, 2 ikisi')),
-  SELECTIONPREVIEW: int(3, { min: 0, max: 3 }, t('İmleç altındaki nesneyi vurgula (bit maskesi): 1 komut yokken, 2 nesne seçimi istenirken')),
+  SELECTIONPREVIEW: int(3, { min: 0, max: 3 }, t('İmleç altındaki nesneyi vurgula (değerler toplanır): 1 komut yokken, 2 nesne seçimi istenirken')),
   SELECTIONCYCLING: int(-2, { min: -2, max: 2 }, t('Seçim döngüsü: 0 kapalı, 1 aynı yere yeniden tıklama, 2 liste kutusu; eksi değer geçici kapalı (Ctrl+W)')),
   SELECTIONAREA: int(1, { values: [0, 1] }, t('Seçim penceresinin içini renklendir (0 kapalı, 1 açık)')),
   SELECTIONAREAOPACITY: int(25, { min: 0, max: 100 }, t('Seçim penceresi dolgu opaklığı (0–100)')),
@@ -329,7 +329,8 @@ export function windowPreview(ed, w) {
   ed.r.hover = null; ed.r.hoverMore = null; ed.hoverLocked = false;
   if (!w || !(sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1)) || !ed.doc.items || ed.doc.items.size > PREVIEW_ITEMS) return;
   const [a, b, force] = w;
-  const ids = ed.boxSelect([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], isCrossing(a, b, force)).filter((id) => !ed.sel.has(id));
+  const q = screenQuad(ed.r, a, b); // applyWindow ile aynı bölge
+  const ids = (q ? polySelect(ed.doc, q.pts, (force === 'box' || !force ? q.left : force === 'crossing') ? 'crossing' : 'window') : ed.boxSelect([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], isCrossing(a, b, force))).filter((id) => !ed.sel.has(id));
   if (ids.length) { ed.r.hover = ids[0]; ed.r.hoverMore = ids.slice(0, PREVIEW_MAX); }
 }
 /** r6: tek nesne seçtiren istemde (OFSET, YUVARLA…) imleç altındaki nesne vurgulanır (SELECTIONPREVIEW 2) */
@@ -421,7 +422,18 @@ export function prunePickWindow(ed) {
   if (!pw.boxes.size) ed.pickWindow = null;
 }
 const CHANGES_PICKSET = new Set(['move', 'rotate', 'scale', 'stretch', 'mirror', 'erase', 'explode', 'burst', 'join', 'align', 'reverse', 'array', 'arraypolar', 'pedit', 'lengthen',
-  'arrayrect', 'arraypath', 'arrayrectdlg', 'arrayedit', 'splinedit', 'cutclip', 'block', 'mocoro', 'tcount', 'flatten']);
+  'arrayrect', 'arraypath', 'arrayrectdlg', 'arrayedit', 'splinedit', 'cutclip', 'block', 'mocoro', 'tcount', 'flatten',
+  ...('dimdisassoc dimreassoc dimedit dimtedit dimspace dimbreak diminspect dimjogline dimoverride dimstylecl hatchedit hatchsetorigin hatchsetboundary justifytext scaletext tcase txt2mtxt textmask textunmask '
+    + 'mleaderalign mleadercollect mleaderedit mleaderremove alias_ddatte eattedit -block blockdlg annotative objectscale annoreset xclip imageclip imageadjust pdfadjust pdflayers underscale '
+    + 'move3d rotate3d scale3d mirror3d align3d region regunion regintersect regsubtract solidUnion solidSubtract solidIntersect solidExtrude solidRevolve solidLoft solidSlice sweep3d convToSolid m3dExtrude m3dElev '
+    + 'arraycl tableconvert field fieldtotext updatefield refdesTag circuit autocircuit catassign fnAssign schemWireProp em_route em_antipanic em_highrisk em_point em_signs em_untag em_type roomopening roomobstacle trayDefine trayFill atex_mark lps_mesh lumtype lscenegroup').split(' ')]);
+/** Değiştirilecek nesnelerden kilitli katmandakileri ayırır ve söyler (paletler, pencereler) */
+export function unlockedIds(ed, ids, doc = ed.doc) {
+  ids = ids.filter((id) => doc.items.has(id)); // bu arada silinen nesne atlanır
+  const free = ids.filter((id) => !doc.isLocked(doc.items.get(id)));
+  if (free.length < ids.length) ed.app.message?.(tn('{n} nesne kilitli katmanda', ids.length - free.length), true);
+  return free;
+}
 /** Komut başlarken ön seçimi uygular. needsSel: komut nesne ister. fromEnter: seçim isteminden geliyor */
 export function preparePickset(ed, name, needsSel, fromEnter = false) {
   if (CHANGES_PICKSET.has(name) && ed.sel.size) { // seçildikten sonra katmanı kilitlenen nesne değiştirilmez (AutoCAD)
@@ -440,6 +452,9 @@ export function preparePickset(ed, name, needsSel, fromEnter = false) {
   const drop = dropsPickset(name) || (!sv('PICKFIRST') && (needsSel || READS_PICKSET.has(name)));
   if (drop) { ed.sel.clear(); ed.selectionChanged(); }
 }
+
+/** unlockedIds'in [kimlik, nesne] çiftleri için olanı */
+export const freeItems = (ed, items) => { const s = new Set(unlockedIds(ed, items.map(([id]) => id))); return items.filter(([id]) => s.has(id)); };
 
 const WHOLE = [-Infinity, -Infinity, Infinity, Infinity];
 /**

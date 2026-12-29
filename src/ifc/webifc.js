@@ -22,7 +22,7 @@ import { N_ } from '../i18n.js';
  */
 export async function webIfcGeometry(bytes, mod, { yUp = true, wasmPath = null } = {}) {
   const Api = mod?.IfcAPI;
-  if (typeof Api !== 'function') throw new Error(N_('web-ifc modülü geçersiz (IfcAPI yok)'));
+  if (typeof Api !== 'function') throw new Error(N_('web-ifc bileşeni geçersiz'));
   const api = new Api();
   if (wasmPath && typeof api.SetWasmPath === 'function') api.SetWasmPath(wasmPath);
   await api.Init();

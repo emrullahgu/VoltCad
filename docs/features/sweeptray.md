@@ -128,7 +128,8 @@ Kablo geçen her ağ kenarı için:
 - **Sınır proje girdisidir.** Varsayılan uyarı eşiği %40, sınır %50'dir — "yaygın uygulama %40–50, **doğrulanmalı**".
   Pano kanalı doluluğu (`cabinet.js ductFill`) ile aynı varsayılanlar kullanılır (SE §5.3 P5).
 - IEC 61537 tava sistemlerinin ürün / deney standardıdır, doluluk sınırı vermez. Ulusal kurallar ve şartnameler farklı yöntem
-  ve sınır kullanabilir. Tavaya özel sınır TAVATANIM ile verilir.
+  ve sınır kullanabilir. Tavaya özel sınır TAVATANIM ile verilir. Boş alan proje
+  sınırıdır; okunamayan ya da %0-100 dışındaki değer (`30%` gibi) reddedilir ve eski değer kalır.
 
 **Kablo dış çapı.** Üretici verisi kullanıcıdan gelir (TAVA3B "Çap" alanı). Boşsa kablo adından ("NYY 4x16", "NYM 3x2,5",
 "3x95+50", "4x(1x240)") **tahmin** edilir ( TAVA.CAP bilgisi):
@@ -147,7 +148,7 @@ Tahmin gerçek çapı genellikle biraz büyük verir (doluluk için güvenli yan
 | Kod | Şiddet | Koşul |
 |---|---|---|
 | `TAVA.DOLULUK` | error | Kenar doluluğu > sınır (tava sınırı, yoksa proje sınırı) |
-| `TAVA.DOLULUK` | kontrol edilemedi | Kenardan boyutu bilinmeyen kablo geçiyor |
+| `TAVA.DOLULUK` | kontrol edilemedi | Kenardan boyutu bilinmeyen kablo geçiyor ya da bir kablonun güzergâhı bulunamadı (kablonun adı yazılır; pencerede kenar `kontrol edilemedi (≥ %…)`, 3B görünümde gri). Bilinen kablolarla sınırı aşan kenar hata kalır |
 | `TAVA.DOLULUK.ESIK` | warning | uyarı eşiği < doluluk ≤ sınır |
 | `TAVA.GUZERGAH` | warning | Seçili kablo güzergâhlanamadı ya da bazı yükler bağlanamadı |
 | `TAVA.BOY` | warning | Cetvel L ile 3B boy farkı > max(0,5 m; %5) — "Devrelere yaz" yapılmamış |

@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: أُبقيت قيمة {alan} المكتوبة يدويًا ({elle}؛ في الرسم {cizim})",
+  "ve {n} değer daha": "وقيم أخرى عددها {n}",
+  "Cetveli çizimden güncelle": "تحديث الجدول من الرسم",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "هذه القيم في الجدول ليست مأخوذة من الرسم وستُستبدل بقيم الرسم: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "ما دامت القيمة المُبقاة مختلفة عن الرسم تكون النتيجة العامة للوحة «تعذّر الفحص».",
+  "Elle yazılanı koru": "إبقاء القيم المكتوبة",
+  "Çizimdekini al": "أخذ قيم الرسم",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "المخطط أحادي الخط أو الجدول أو المخطط الرأسي أو المنظر الأمامي للوحة في الرسم قديم",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: لوحة المنظر الأمامي في الرسم غير موجودة في المشروع (حُذفت أو تغيّر اسمها)",
+  "{name}: pano ön görünüşü": "{name}: المنظر الأمامي للوحة",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: المنظر الأمامي للوحة في الرسم قديم؛ تغيّر اسم اللوحة أو الأجهزة أو التوزيع لاحقًا",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "احذف المنظر وضعه من جديد باستخدام PANOGORUNUS",
+  "pano ön görünüşü": "المنظر الأمامي للوحة",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "عُدّلت الكتلة يدويًا؛ احذفها وضعها من جديد",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "النقل نفسه الذي يتم عبر «تحديث من الرسم» في جدول اللوحة للوحات المتأثرة (P = ΣGUC، L = المسار)؛ يُسأل أولًا قبل تغيير قيمة مكتوبة يدويًا؛ يمكن التراجع عنه",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "تُضاف إلى أطوال الخطوط المأخوذة من الرسم؛ وتتجدد قيم L عند الضغط على «تحديث من الرسم». لا تتغير قيمة L المكتوبة يدويًا دون سؤال.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "ينقل القدرات (ΣGUC) من الرموز المعيّنة بالأمر DEVRE والأطوال من مسارات الدارات إلى الجدول؛ ويسأل أولًا قبل تغيير P أو L المكتوبة يدويًا",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "حُدّث اسم اللوحة في {n} من عناصر الرسم (الرموز والمسارات والتسميات). تبقى المخططات أحادية الخط والجداول والمخططات الرأسية والمناظر الأمامية الموضوعة سابقًا بالاسم القديم؛ حدّثها في مكانها باستخدام SEMAGUNCELLE."
+}

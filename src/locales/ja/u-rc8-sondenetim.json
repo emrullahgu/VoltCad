@@ -1,0 +1,7 @@
+{
+  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "エネルギー制限クラスと Icn は以前のカタログ登録のものだったため削除しました: {list}",
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "このコンピューターには、「{name}」として書き出したコピーのプロジェクトデータが保存されています: {panels} ({when})。その後ファイルの内容が変わっており、別の図面の可能性もあります。このデータは開こうとしているファイルのものですか?",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}DC電圧降下合計の限度（{total}%）を満たすようケーブル断面積を拡大: {list}",
+  "String kablosu": "ストリングケーブル",
+  "Ana DC kablosu": "主DCケーブル"
+}

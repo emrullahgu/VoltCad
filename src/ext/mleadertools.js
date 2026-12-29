@@ -28,7 +28,7 @@ registerTool('mleaderalign', (ed) => mleaderAlignTool(ed), { needsSel: true });
 export function mleaderAlignTool(ed) {
   const ids = selML(ed);
   if (ids.length < 2) {
-    msg(ed, t('MLEADERALIGN: en az iki yerel MLEADER seçin'), true);
+    msg(ed, t('MLEADERALIGN: en az iki VoltCAD MLEADER seçin'), true);
     return { prompt: t('MLEADERALIGN — En az iki MLEADER gerekli (Esc)'), onPoint() { ed.finishTool(); } };
   }
   const NAMES = { align: t('Hizala'), distribute: t('Dağıt'), parallel: t('Paralel'), spacing: t('Aralık') };
@@ -116,7 +116,7 @@ const CNAMES = { vertical: t('Düşey'), horizontal: t('Yatay'), wrap: t('Sarmal
 export function mleaderCollectTool(ed) {
   const ids = selML(ed);
   const fail = (s) => { msg(ed, s, true); return { prompt: t('MLEADERCOLLECT — {s} (Esc)', { s }), onPoint() { ed.finishTool(); } }; };
-  if (ids.length < 2) return fail(t('en az iki yerel MLEADER seçin'));
+  if (ids.length < 2) return fail(t('en az iki VoltCAD MLEADER seçin'));
   const ents0 = ids.map((id) => native(ed.doc.items.get(id).e));
   if (!ents0.every((e) => e._ml.kind === ents0[0]._ml.kind)) return fail(t('hepsi yazı ya da hepsi blok içerikli olmalı'));
   const tv = {
@@ -177,10 +177,10 @@ registerTool('mleaderremove', (ed) => {
     id: selML(ed)[0] ?? null,
     refresh() { ed.setPrompt(tv.id == null ? t('Kılavuz kaldır — MLEADER seçin') : t('Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>')); },
     onPoint(p) {
-      if (tv.id == null) { const id = pickML(ed, p); if (id == null) { msg(ed, t('Yerel MLEADER bulunamadı'), true); return; } tv.id = id; tv.refresh(); return; }
+      if (tv.id == null) { const id = pickML(ed, p); if (id == null) { msg(ed, t('VoltCAD MLEADER bulunamadı'), true); return; } tv.id = id; tv.refresh(); return; }
       const it = ed.doc.items.get(tv.id);
       if (!it) { tv.id = null; tv.refresh(); return; }
-      const x = clone(it.e);
+      const x = native(it.e);
       if (removeLeaderNear(x, p, ed.doc.blocks)) ed.doc.commit(t('MLEADER: kılavuz kaldır'), [{ id: tv.id, before: clone(it.e), after: x }]);
       else msg(ed, t('Son kılavuz kaldırılamaz'), true);
     },
@@ -190,7 +190,7 @@ registerTool('mleaderremove', (ed) => {
   return tv;
 });
 
-registerMenuItem({ label: t('MLEADER hizala (MLEADERALIGN)'), kbd: 'MLA', run: () => getHost().editor.run('mleaderalign') });
-registerMenuItem({ label: t('MLEADER topla (MLEADERCOLLECT)'), kbd: 'MLC', run: () => getHost().editor.run('mleadercollect') });
+registerMenuItem({ label: t('Çok kılavuzlu notları hizala (MLEADERALIGN)'), kbd: 'MLA', run: () => getHost().editor.run('mleaderalign') });
+registerMenuItem({ label: t('Çok kılavuzlu notları topla (MLEADERCOLLECT)'), kbd: 'MLC', run: () => getHost().editor.run('mleadercollect') });
 
 export const _test = { COLLECT_MODES };

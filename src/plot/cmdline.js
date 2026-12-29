@@ -140,7 +140,7 @@ export function plotSteps() {
       } },
     { key: 'save', spec: () => ({ text: t('Sayfa ayarı değişiklikleri kaydedilsin mi?'), keywords: YN, default: 'no', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, false); if (v == null) return bad(); s.save = v; return ok(); } },
-    { key: 'proceed', spec: () => ({ text: t('Yazdırma yapılsın mı?'), keywords: YN, default: 'yes', inputKind: 'keyword' }),
+    { key: 'proceed', spec: () => ({ text: t('Yazdırılsın mı?'), keywords: YN, default: 'yes', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, true); if (v == null) return bad(); s.proceed = v; return ok(); } },
   ];
 }

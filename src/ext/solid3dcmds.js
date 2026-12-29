@@ -9,7 +9,12 @@ import { linePath, drawLabel, newId } from '../editor.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, distOpts, msg } from '../commands/util.js';
 import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
-import { currentElevation } from './model3d.js';
+import { cur, currentElevation } from './model3d.js';
+import { applyCurrent3D } from '../model3d.js';
+import { CadDocument } from '../document.js';
+import { setSnapZ } from './osnap.js';
+import { snappedZ } from '../snapz.js';
+import { SYSVARS } from '../sysvars.js';
 import { extrudeHeightFromPoints } from './solid3d.js';
 import { isSolid, isSolidProfile, makeSolidEntity, setAnalytic, solidWorldMesh, sharedKernel, styleProps } from '../kernel3d/api.js';
 import { solidProfileOf } from '../kernel3d/profile.js';
@@ -19,6 +24,39 @@ import { transform3Command } from '../xform3d.js';
 import { hasBrep, dropBrep } from '../brep/entity.js';
 import { isSolidLike, solidOf, acisNote } from '../acis/solid.js';
 import { t, tn, numLocale, tc } from '../i18n.js';
+
+SYSVARS.define('OSNAPZ', { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)') });
+let zTold = null;
+/** Çizim araçları yakalanan noktanın kotunu alır; geçerli yükseklikten başka bir kot komut başına bir kez yazılır: düz planda tek kotlu nesne çizimi sezilmeden üç boyutlu yapmasın (snapZ 2: ölçü aracı kotu kendisi yazar) */
+setSnapZ((ed, p) => {
+  if (SYSVARS.get('OSNAPZ') === 1) return p;
+  const q = snappedZ(ed, p, currentElevation());
+  if (q.length > 2 && q[2] !== currentElevation() && ed.tool?.snapZ !== 2 && zTold !== ed.tool) { zTold = ed.tool; msg(ed, t('Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)', { z: f3(q[2]) })); }
+  return q;
+});
+
+// ---------------------------------------------------------------- yeni nesnelere ELEV uygulanması
+// Çizim araçları özellikleri ed.newEntityProps() ile alır; geçerli yükseklik/kalınlık sıfırdan farklıysa bu nesneler
+// bir sembolle işaretlenir ve belgeye eklenirken (addEntities) kotu verilmemiş noktaya yükseklik, nesneye kalınlık yazılır.
+// Sembol anahtarı structuredClone/JSON ile kopyalanmaz; belgeye ve dosyaya geçmez. Kopya/dizi/yapıştır gibi
+// mevcut nesnelerden türeyenler işaretsiz olduğundan etkilenmez.
+const NEW3D = Symbol('m3d-yeni-nesne');
+export function installNewEntityDefaults(H) {
+  const ed = H.editor;
+  const baseProps = ed.newEntityProps;
+  ed.newEntityProps = function (...a) {
+    const p = baseProps.apply(this, a);
+    if (cur.elevation || cur.thickness) p[NEW3D] = true;
+    return p;
+  };
+  const add = CadDocument.prototype.addEntities;
+  CadDocument.prototype.addEntities = function (label, ents, ...rest) {
+    if (Array.isArray(ents) && ents.some((e) => e && e[NEW3D])) ents = ents.map((e) => (e && e[NEW3D] ? applyCurrent3D(structuredClone(e), cur, e) : e));
+    return add.call(this, label, ents, ...rest);
+  };
+}
+// ana uygulama (setHost) kurulduktan sonra bağlanır (src/ext/model3d.js install gibi)
+if (typeof document !== 'undefined') setTimeout(() => { const H = getHost(); if (H) installNewEntityDefaults(H); }, 0);
 
 const clone = (o) => structuredClone(o);
 const D2R = Math.PI / 180;
@@ -221,7 +259,7 @@ export async function sliceCommand(doc, ids, plane, { keep = 'both', signal = nu
     try {
       s = solidOf(e);
       const mesh = solidWorldMesh(s);
-      if (!checkClosed(mesh).closed) throw new Error(t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı'));
+      if (!checkClosed(mesh).closed) throw new Error(t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı'));
       r = await kernel.run('slice', { mesh, n: plane.n, c: plane.c });
       if (r.pos && r.neg) { checkedResult(r.pos); checkedResult(r.neg); }
     } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
@@ -237,7 +275,7 @@ export async function sliceCommand(doc, ids, plane, { keep = 'both', signal = nu
   }
   if (isAborted(signal)) return cancelled('SLICE');
   if (src.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, ids: [], msg: t('SLICE: işlem sırasında çizim değişti — yeniden deneyin') };
-  const tail = (miss ? tn(' — düzlem {n} katıyı kesmiyor (değişmedi)', miss) : '') + (errs.length ? tn(' — {n} katı atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '') + (brep ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', brep) : '');
+  const tail = (miss ? tn(' — düzlem {n} katıyı kesmiyor (değişmedi)', miss) : '') + (errs.length ? tn(' — {n} katı atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '') + (brep ? tn(' — {n} katının kesin B-rep verisi korunamadı (ağ katısı olarak kaldı)', brep) : '');
   if (!changes.length) return { ok: false, ids: [], msg: t('SLICE: hiçbir katı bölünmedi') + tail };
   const acis = acisNote(changes.map((c) => c.before).filter(Boolean));
   doc.commit('SLICE', changes);
@@ -303,7 +341,7 @@ export async function interfereSolids(doc, ids, { signal = null, kernel = shared
   if (isAborted(signal)) return { ...cancelled('INTERFERE'), pairs: [] };
   const S = solidsOf(doc, ids).map((id) => { const e = doc.items.get(id).e, mesh = solidWorldMesh(solidOf(e)); return { id, e, mesh, b: meshBBox(mesh) }; });
   if (S.length < 2) return { ok: false, ids: [], pairs: [], msg: t('INTERFERE: en az iki katı (VSOLID) seçin') };
-  if (S.some(({ mesh }) => !checkClosed(mesh).closed)) return { ok: false, ids: [], pairs: [], msg: t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı') };
+  if (S.some(({ mesh }) => !checkClosed(mesh).closed)) return { ok: false, ids: [], pairs: [], msg: t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı') };
   const pairs = [];
   for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
     const A = S[i], B = S[j];
@@ -417,7 +455,7 @@ registerTool('poly3d', (ed) => {
     ed.finishTool(t('3DPOLY: {n} köşeli 3B polyline', { n: pts.length }));
   };
   return promptTool(ed, {
-    base: () => pts.at(-1) || null,
+    snapZ: 1, base: () => pts.at(-1) || null,
     preview(ctx, r, c) { if (pts.length) linePath(ctx, r, [...pts, c]); },
     start(tl) {
       const next = () => prompt(ed, tl, pts.length ? t('Sonraki noktayı belirtin') : t('İlk noktayı belirtin (x,y,z)'), {

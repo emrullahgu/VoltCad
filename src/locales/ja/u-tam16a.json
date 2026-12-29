@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "附属書E（{edition}）: THDi3 = {thd3}%、√((相電流 {Ibase} A / k = {k})² + (その他の高調波 {I} A)²) = {Isize} A {v2} Iz = {IzTot} A（IN = 3·I3 = {IN} A）",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "HARMONIK の行をどの回路にも割り当てられませんでした（{list}）。この回路の行である場合、THDi = {thd}%、THDi3 = {thd3}% では基準1を満たしません — 確認できません。行の名前を「盤/回路番号」の形式で入力してください（例: {example}）",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK: THDi = {thd}%、Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A。PANO は基本波（Ib = {Ib} A）のみを確認します",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} A > In = {In} A — 保護装置の定格を上げてください{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} A > Ir = {Ir} A — 遮断器の過負荷設定 (Ir) を上げてください",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "高調波注入の入力が不足しています: {list}",
+  "kondansatör / filtre girdisi eksik: {list}": "コンデンサ／フィルターの入力が不足しています: {list}"
+}

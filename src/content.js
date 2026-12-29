@@ -11,6 +11,7 @@ import { docPageSetups, setCurrentPageSetup } from './plot/pagesetup.js';
 import { ensureUid } from './uid.js';
 import { unitFactor } from './palettes.js';
 import { t, N_ } from './i18n.js';
+import { drawingKey } from './fields.js';
 import { copyName, findLayout } from './layout/names.js';
 import { scaleVpModel } from './layout/vp.js';
 import { mapOvr } from './vplayers.js';
@@ -129,7 +130,7 @@ export function copyLayout(dst, src, L, name) {
   let list = [];
   const hk = (h) => String(h ?? '').replace(/^0+/, '').toUpperCase(), moved = new Map(); // kaynak tutamaç → kopyanın tutamacı
   if (clip) {
-    const plan = planPaste(dst, { ...clip, units: dst.units }); // kâğıt mm'dir: çizim birimine göre ölçeklenmez
+    const plan = planPaste(dst, { ...clip, from: drawingKey(src), units: dst.units }); // kâğıt mm'dir: çizim birimine göre ölçeklenmez; from: aynı çizimde kopyalanan pafta alanın dosyadaki yazısını korur
     put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers); put(dst.blocks, plan.blocks); putStyles(dst, plan);
     for (const e of plan.ents) delete e._srcUid;
     for (const e of plan.ents) unmarkGenerated(e, dst === src);

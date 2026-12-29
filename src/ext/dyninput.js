@@ -320,7 +320,7 @@ function settingsPane(ed, { h, cb, radio }) {
   const [pi, piRow] = cb(bits & 1, t('İşaretçi girişini aç'), 'DYNMODE 1');
   const [di, diRow] = cb(bits & 2, t('Mümkünse boyut girişini aç'), 'DYNMODE 2');
   const [pr, prRow] = cb((sv('DYNPROMPT') ?? 1) !== 0, t('Komut istemlerini ve seçenekleri imleç yanında göster'), 'DYNPROMPT');
-  const [, polRow] = radio('vc-dynfmt', !(sv('DYNPIFORMAT') ?? 0), t('Kutupsal biçim'), 'DYNPIFORMAT 0');
+  const [, polRow] = radio('vc-dynfmt', !(sv('DYNPIFORMAT') ?? 0), t('Polar biçim'), 'DYNPIFORMAT 0');
   const [car, carRow] = radio('vc-dynfmt', !!(sv('DYNPIFORMAT') ?? 0), t('Kartezyen biçim'), 'DYNPIFORMAT 1');
   const [rel, relRow] = radio('vc-dyncrd', !(sv('DYNPICOORDS') ?? 0), t('Göreli koordinatlar'), 'DYNPICOORDS 0');
   const [, absRow] = radio('vc-dyncrd', !!(sv('DYNPICOORDS') ?? 0), t('Mutlak koordinatlar'), 'DYNPICOORDS 1');

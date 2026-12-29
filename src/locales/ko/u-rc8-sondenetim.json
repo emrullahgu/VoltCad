@@ -1,0 +1,7 @@
+{
+  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "에너지 제한 등급과 Icn은 이전 카탈로그 항목의 값이어서 삭제했습니다: {list}",
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "이 컴퓨터에는 \"{name}\"(으)로 내보낸 사본의 프로젝트 데이터가 저장되어 있습니다: {panels} ({when}). 그 이후 파일 내용이 변경되었으며 다른 도면일 수도 있습니다. 이 데이터가 지금 여는 파일의 데이터입니까?",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}총 DC 전압강하 한계({total}%)를 충족하도록 케이블 단면적을 늘림: {list}",
+  "String kablosu": "스트링 케이블",
+  "Ana DC kablosu": "주 DC 케이블"
+}

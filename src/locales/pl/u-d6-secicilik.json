@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "przyjęte tolerancje wyzwalacza elektronicznego (dane producenta)",
   "Seçici olmayan çiftler": "Pary nieselektywne",
   "Kısmen seçici çiftler": "Pary częściowo selektywne",
-  "Seçiciliği değerlendirilemeyen çiftler": "Pary, których selektywności nie można ocenić",
+  "Seçiciliği kontrol edilemeyen çiftler": "Pary, których selektywności nie można ocenić",
   "Tam seçici, ama kabuller doğrulanacak": "Selektywność całkowita, ale założenia wymagają potwierdzenia",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Nie wprowadzono nastawy Ii: {kabul}. Wpisz rzeczywistą nastawę wyłącznika; może być równa wartości przyjętej",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (charakterystyka {curve}: typowa górna granica producenta {m}·In, potwierdź danymi producenta)",

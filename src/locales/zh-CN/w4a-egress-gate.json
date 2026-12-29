@@ -20,7 +20,7 @@
   "İlk gönderim": "首次发送",
   "Yalnız bu proje: {scope}": "仅限此项目：{scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "此权限默认关闭。即使您允许，每次发送前也会显示将要发送的内容并请求您确认。您可以随时在“隐私”选项卡（GIZLILIK 命令）中撤回此权限。",
-  "İzin verme": "不允许",
+  "İzin verilmesin": "不允许",
   "İzin ver": "允许",
   "Gönderim önizlemesi": "发送预览",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "地址为本计算机（本地服务器）；数据不会离开本机。",

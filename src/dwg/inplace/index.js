@@ -21,14 +21,14 @@ export function inplaceEnabled(env) {
 
 /** Sürüme göre yetenekler (docs/features/dwg-yerinde.md tablosuyla aynı). tested: örnek dosyayla sınandı */
 export const CAPABILITIES = {
-  AC1012: { label: 'R13', container: 'r2000', edit: false, add: false, remove: false, tested: false, note: N_('Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı') },
-  AC1014: { label: 'R14', container: 'r2000', edit: false, add: false, remove: false, tested: false, note: N_('Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı') },
+  AC1012: { label: 'R13', container: 'r2000', edit: false, add: false, remove: false, tested: false, note: N_('Dosya yapısı okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı') },
+  AC1014: { label: 'R14', container: 'r2000', edit: false, add: false, remove: false, tested: false, note: N_('Dosya yapısı okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı') },
   AC1015: { label: 'R2000', container: 'r2000', edit: true, add: true, remove: true, tested: true, note: N_('Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı') },
-  AC1018: { label: 'R2004', container: 'r2004', edit: false, add: false, remove: false, tested: false, note: N_('Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez') },
-  AC1021: { label: 'R2007', container: null, edit: false, add: false, remove: false, tested: false, note: N_('R2007 kabı (Reed-Solomon) desteklenmiyor') },
-  AC1024: { label: 'R2010', container: 'r2004', edit: true, add: true, remove: true, tested: false, note: N_('LINE değiştir/ekle, basit varlık sil; örnek dosya yok (sınanmadı)') },
-  AC1027: { label: 'R2013', container: 'r2004', edit: true, add: true, remove: true, tested: false, note: N_('LINE değiştir/ekle, basit varlık sil; örnek dosya yok (sınanmadı)') },
-  AC1032: { label: 'R2018', container: 'r2004', edit: true, add: true, remove: true, tested: true, note: N_('LINE değiştir/ekle, basit varlık sil; değişmeyen nesneler bayt bayt aynı') },
+  AC1018: { label: 'R2004', container: 'r2004', edit: false, add: false, remove: false, tested: false, note: N_('Dosya yapısı okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez') },
+  AC1021: { label: 'R2007', container: null, edit: false, add: false, remove: false, tested: false, note: N_('R2007 dosya yapısı (Reed-Solomon) desteklenmiyor') },
+  AC1024: { label: 'R2010', container: 'r2004', edit: true, add: true, remove: true, tested: false, note: N_('LINE değiştir/ekle, basit nesne sil; örnek dosya yok (sınanmadı)') },
+  AC1027: { label: 'R2013', container: 'r2004', edit: true, add: true, remove: true, tested: false, note: N_('LINE değiştir/ekle, basit nesne sil; örnek dosya yok (sınanmadı)') },
+  AC1032: { label: 'R2018', container: 'r2004', edit: true, add: true, remove: true, tested: true, note: N_('LINE değiştir/ekle, basit nesne sil; değişmeyen nesneler bayt bayt aynı') },
 };
 
 /**
@@ -41,7 +41,7 @@ export function openInplace(bytes, { force = false } = {}) {
   const v = dwgVersionOf(bytes);
   if (v === 'AC1015') return new InplaceR2000(bytes);
   if (R2010_VERSIONS.includes(v)) return new InplaceR2010(bytes);
-  if (R2000_VERSIONS.includes(v) || v === 'AC1018') throw new Error(interpolate(N_('{version} için yerinde düzenleme yok (yalnız kap)'), { version: v }));
+  if (R2000_VERSIONS.includes(v) || v === 'AC1018') throw new Error(interpolate(N_('{version} için yerinde düzenleme yok (yalnız dosya yapısı okunur)'), { version: v }));
   throw new Error(interpolate(N_('Desteklenmeyen DWG sürümü: {version}'), { version: v }));
 }
 

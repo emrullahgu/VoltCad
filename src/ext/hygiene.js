@@ -231,7 +231,7 @@ async function hygieneDialog(ed) {
           h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: drawingName(doc), size: fmtN(doc.items.size) })),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
-              h('b', {}, t(STEPS[0].label)), box(o, 'audit', t('Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)')),
+              h('b', {}, t(STEPS[0].label)), box(o, 'audit', t('Geçersiz değerleri onar (bozuk koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)')),
               box(o, 'emptyBlockRefs', t('Boş bloklara yapılan eklemeleri sil')),
               box(o, 'uprightAttrs', t('Baş aşağı devre numaralarını okunur yap'), t('Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[1].label)), box(o, 'degenerate', t('Sıfır uzunluklu / bozuk geometriyi sil')), box(o, 'emptyText', t('Boş yazıları sil')),

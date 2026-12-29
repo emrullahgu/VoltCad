@@ -31,7 +31,8 @@ function loadMain(tmp) {
     dialog: {
       showSaveDialog: async (_w, o) => { ctl.saves.push(o); return ctl.chosen ? { canceled: false, filePath: ctl.chosen } : { canceled: true }; },
       showOpenDialog: async () => (ctl.opened ? { canceled: false, filePaths: [ctl.opened] } : { canceled: true, filePaths: [] }),
-      showMessageBox: async (_w, o) => { ctl.msgs.push(o); return { response: ctl.msgResponse }; },
+      showMessageBox: async (_w, o) => { if (process.platform === 'linux' && /Üzerine yazılsın mı/.test(o.message)) return { response: 0 }; // yalnız Linux'ta gelir (GTK penceresi sormaz; Windows penceresi kendisi sorar): kullanıcı onaylar
+        ctl.msgs.push(o); return { response: ctl.msgResponse }; },
       showErrorBox() {},
     },
     BrowserWindow: function () { return fakeWin; }, shell: {}, Menu: { setApplicationMenu() {} }, net: {},

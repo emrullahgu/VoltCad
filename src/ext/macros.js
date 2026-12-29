@@ -227,7 +227,7 @@ function saveTool(ed) {
   return {
     prompt: tn('SEMAMAKROKAYDET — {n} nesne: makronun taban (yerleştirme) noktasını gösterin (Esc: iptal)', ids.length),
     onPoint(p) {
-      ed.finishTool(t('Taban noktası alındı'));
+      ed.finishTool(t('Baz noktası alındı'));
       guard(() => saveDialog(ids, { x: p[0], y: p[1] }), 'SEMAMAKROKAYDET');
     },
     finish() { ed.finishTool(t('Makro kaydı iptal edildi')); },

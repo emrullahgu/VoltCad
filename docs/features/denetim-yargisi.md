@@ -68,7 +68,7 @@ girilmemişse süre farkı yalnız üst sınırdır: yetmiyorsa uygun değil, ye
 ## Çizim hesaptan sonra değişirse
 
 Yıldırım analizi (plan, kesit, ağ, iniş) ve ışık hesabı kayıtları (FOTOMETRİ, YUZEYHESAP, DISALAN, ISIKKIRLILIGI, UGRNOKTA) girdilerinin
-izini saklar. Rapor hazırlanırken iz çizimle karşılaştırılır. Yıldırımda çubuk, iletken ya da çatı değişmişse veya LPS sınıfı ağırlaşmışsa
+izini saklar. Rapor hazırlanırken iz çizimle karşılaştırılır. Yıldırımda çubuk, iletken ya da çatı değişmişse veya YKS sınıfı ağırlaşmışsa
 kayıttaki olumlu sonuç yerine kontrol edilemedi yazılır; olumsuz sonuç bildirilmeye devam eder. Işık kaydında armatür, armatür tipi, hesap
 alanı, bakım faktörü ya da gereksinim değişmişse sonuç BAYAT yazılır ve karar verilmez. Geri alma (U) kaydı yeniden geçerli yapar. Pano, devre ve etiket bilgisi ışık sonucunu etkilemez. Acil aydınlatma raporu her seferinde çizimin güncel hâlinden ve
 bütün ölçütlerle hesaplanır. İz saklamayan eski yıldırım kayıtlarında olumlu sonuç yazılmaz; eski ışık kayıtlarında karar kalır,

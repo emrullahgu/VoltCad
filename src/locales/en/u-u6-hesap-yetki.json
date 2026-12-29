@@ -49,7 +49,7 @@
   "Masaüstü": "Desktop",
   "Tarayıcı": "Browser",
   "Giriş yapıldı: {plan}": "Signed in: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "No account server is configured (community build).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "No account server is configured (community build).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "Browser session storage is disabled; cannot sign in.",
   "Tarayıcıda giriş": "Sign in in the browser",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "The VoltCAD sign-in page has opened in your system browser. Complete the sign-in there; this window closes by itself.",

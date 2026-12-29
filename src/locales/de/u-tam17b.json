@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "Planungspegel fehlt im Profil „{profile}“: {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Grenzwertprofil und IL-Wert in der Registerkarte HARMONIKAG eingeben",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "Oberschwingungsgrenzwert nicht prüfbar — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "Oberschwingungsgrenzwert nicht prüfbar: kein Grenzwert oder IL vorhanden",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "kein Spannungsgrenzwert für diese Spannung im IEEE-519-Profil: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): IL (maximaler Bedarfsstrom) fehlt",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): kein IEEE-519-Stromgrenzwert für diese Spannung oder dieses Isc/IL-Verhältnis",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Abschnitt;ID;Name;Un V;THDv %;Max Vh h;Max Vh %;IEEE-THD-Grenzwert %;Status;Planung",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "Temperatur und Alterung nicht prüfbar: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "kleinste Zeitkonstante {v1} min ist für den Rechenschritt zu kurz (k11·τo, k22·τw, τo/k22 prüfen)",
+  "hesap sonlu bir sıcaklık vermedi": "die Berechnung ergab keine endliche Temperatur",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "der Zyklus hat in {maxDays} Tagen keinen periodischen Beharrungszustand erreicht",
+  "YD / AT geçiş süresi [s]": "Umschaltzeit Stern-Dreieck / Spartransformator [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Umschaltzeit des Zeitrelais für Stern-Dreieck / Spartransformator. Leer: Umschaltung nur bei der Umschaltdrehzahl; erreicht der Motor sie nicht, läuft er nicht an. Wird die Drehzahl früher erreicht, gilt dieser Zeitpunkt als Umschaltung.",
+  "oto-trafoda": "am Spartransformator",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: Anzugsmoment {v1} kleiner als Lastmoment – Motor läuft nicht an, Umschaltdrehzahl wird nicht erreicht (bei Zeitrelais Umschaltzeit eingeben)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: Hochlauf {v1} bei {n} 1/min stehen geblieben – Umschaltdrehzahl wird nicht erreicht, Motor kann den Anlauf nicht beenden (bei Zeitrelais Umschaltzeit eingeben)"
+}

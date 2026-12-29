@@ -237,7 +237,7 @@ test('modül değişir, çatı tasarımı karşılamaz, kablo uzar: metraj, veri
   y.losses.soiling_pct = 5; assert.equal(bayat().length, 1); y.losses.soiling_pct = 2; assert.deepEqual(bayat(), []);
   // evirici uzağa alınır: GESDC'deki 30 m artık en uzun uçtan kısadır
   L.targets = [[9000, 0]]; await yerlestir([duz]); assert.ok(L.last.strings.longest > 60);
-  assert.ok(elecResult(d).checks.some((c) => c.code === 'PVE.STR.LEN' && c.ok === false)); assert.match(rapor(/PVE\.STR\.LEN/)[0], /30 m.*uyarı/);
+  assert.ok(elecResult(d).checks.some((c) => c.code === 'PVE.STR.LEN' && c.ok === false)); assert.match(rapor(/PVE\.STR\.LEN/)[0], /30 m.*UYGUN DEĞİL/);
   elecCfg('fv-1').string.L = Math.ceil(L.last.strings.longest); assert.ok(!elecResult(d).checks.some((c) => c.code === 'PVE.STR.LEN')); near(elecResult(d).groups[0].strCable.L, elecCfg('fv-1').string.L, 1e-12);
   // çatı küçülür: tasarımın 72 modülü sığmaz, verim 72 modülle hesaplanır → uyarı
   doc.modifyIds('daralt', [duz], (x) => { x.vertices[1].x = 1200; x.vertices[2].x = 1200; }); await yerlestir([duz]);

@@ -115,7 +115,7 @@ class El {
 }
 const btn = (f, t) => f.all((e) => e.tag === 'button' && e.txt === t)[0];
 
-test('Antetteki çizim adı sayfa ayarına gömülmez: çizim başka adla kaydedilince antet, dosya adı ve <Önceki çizim> yeni adı kullanır', async () => {
+test('Antetteki çizim adı sayfa ayarına gömülmez: çizim başka adla kaydedilince antet, dosya adı ve <Önceki yazdırma> yeni adı kullanır', async () => {
   const doc0 = globalThis.document;
   globalThis.document = { createElementNS: (_n, t) => new El(t), getElementById: () => null };
   try {

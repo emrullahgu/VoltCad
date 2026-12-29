@@ -30,6 +30,7 @@ import { getAttr, circuitKey } from './electrical.js';
 import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
 import { t, tc, tOut, tcOut, N_, numLocale } from './i18n.js';
+import { rowKey } from './loadwords.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { toOut, clauseOut } from './i18nout.js';
 
@@ -123,6 +124,7 @@ export function unsafePattern(p) {
       const g = stack.length > 1 ? stack.pop() : { unb: false, alt: false };
       lastGroup = g;
       if (g.unb) stack[stack.length - 1].unb = true;
+      if (g.alt) stack[stack.length - 1].alt = true; // ((a|aa))+ da (a|aa)+ gibidir
       continue;
     }
     if (c === '|') { stack[stack.length - 1].alt = true; lastGroup = null; continue; }
@@ -257,8 +259,8 @@ const hasFn = (o, depth = 0) => {
   if (!o || typeof o !== 'object' || depth > 8) return false;
   return Object.values(o).some((v) => hasFn(v, depth + 1));
 };
-function checkRestriction(r, where, errs) {
-  if (!isRestrictionObj(r)) return;
+function checkRestriction(r, where, errs, depth = 0) {
+  if (!isRestrictionObj(r) || depth > 8) return;
   if (r.pattern != null) {
     const p = String(r.pattern);
     if (p.length > LIMITS.pattern) errs.push(t('{where}: kalıp çok uzun (en çok {n} karakter)', { where, n: LIMITS.pattern }));
@@ -266,6 +268,7 @@ function checkRestriction(r, where, errs) {
   }
   for (const k of ['min', 'max', 'minExclusive', 'maxExclusive', 'minLength', 'maxLength']) if (r[k] != null && !Number.isFinite(+r[k])) errs.push(t('{where}: {k} sayı olmalı', { where, k }));
   if (r.enumeration != null && !Array.isArray(r.enumeration)) errs.push(t('{where}: enumeration dizi olmalı', { where }));
+  for (const x of [r.not, ...(Array.isArray(r.enumeration) ? r.enumeration : [])]) checkRestriction(x, where, errs, depth + 1);
 }
 /**
  * Paketi doğrular.
@@ -436,7 +439,7 @@ const COLLECTORS = {
       const view = { ...pn, ...res, name: pn.name, pn, res };
       out.push({
         type: 'panel', label: pn.name, pn, res, get: (k) => getPath(view, k), attr: () => null,
-        refs: { uids: validUid(pn.uid) ? [pn.uid] : [], panel: pn.name, circuit: null, ents: [] },
+        refs: { uids: [], ...(validUid(pn.uid) ? { puids: [pn.uid] } : {}), panel: pn.name, circuit: null, ents: [] }, // pano adıyla tanınır: iç kimlik sonradan damgalanabilir (PANOYERLESIM)
       });
     }
     return out;
@@ -453,7 +456,7 @@ const COLLECTORS = {
       // ikinci ve sonraki satırlara sıra anahtarı (#2, #3…) verilir; ilk satırın kimliği değişmez
       const seenNo = new Map();
       for (const row of res.rows || []) {
-        const no = String(row.no ?? '');
+        const no = rowKey(row); // numarasız satır "?5"
         const uid = validUid(row.uid) ? row.uid : null;
         const k = uid ? 0 : (seenNo.get(no) || 0) + 1;
         if (!uid) seenNo.set(no, k);
@@ -504,8 +507,10 @@ export function makeFinding(raw, rule = {}, pack = {}) {
   const uids = [...new Set([...(r.uids || []), ...(raw.uid || []), ...ents.map((x) => x.uid)].filter(validUid))];
   const refs = { uids, panel: r.panel ?? null, circuit: r.circuit != null ? String(r.circuit) : null, ents };
   const message = String(raw.message ?? raw.text ?? rule.title ?? code).slice(0, 2000);
+  const puids = raw.id ? [] : (r.puids || []).filter(validUid);
   const f = {
     id: raw.id || findingId(code, refs, raw.key || ''),
+    ...(puids.length ? { oldId: findingId(code, { ...refs, uids: [...new Set([...uids, ...puids])] }, raw.key || '') } : {}), // rc.7 ve öncesi panonun iç kimliğini de katardı: o sürümde yok sayılan bulgu tanınsın
     code, severity, message, text: message,
     pack: pack.id || raw.pack || null, source: raw.source || rule.source || pack.source || pack.id || null, rule: rule.code || code,
     clause: raw.clause ?? rule.clause ?? '', fix: raw.fix ?? rule.fix ?? null, fixCmd: raw.fixCmd ?? rule.fixCmd ?? null,
@@ -619,7 +624,7 @@ const isIgnored = (ignored, id) => !!ignored && (ignored instanceof Set || ignor
  */
 export function reconcile(next, prev = [], ignored = null, { keepFixed = true, ran = null } = {}) {
   const ids = new Set(next.map((f) => f.id));
-  for (const f of next) f.state = isIgnored(ignored, f.id) ? 'ignored' : 'open';
+  for (const f of next) f.state = isIgnored(ignored, f.id) || (f.oldId && isIgnored(ignored, f.oldId)) ? 'ignored' : 'open';
   if (!keepFixed) return next;
   const out = [...next];
   for (const p of prev) if (p.state === 'open' && !ids.has(p.id) && (!ran || ran.has(`${p.pack}|${p.rule}`))) out.push({ ...p, state: 'fixed' });

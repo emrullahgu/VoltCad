@@ -45,11 +45,11 @@ export const REFS = {
   color: t('IEC 60204-1:2016 md. 13.2.2 (PE yeşil-sarı), 13.2.3 (N açık mavi), 13.2.4 (önerilen renkler: güç siyah, AC kumanda kırmızı, DC kumanda mavi, dış kaynaklı kilitleme turuncu)'),
   ferrule: t('DIN 46228-1 (yalıtımsız yüksük) ve DIN 46228-4 (yalıtımlı yüksük; renk kodu)'),
   pins: t('IEC 60947-1 Ek L (uç işaretleme)'),
-  route: t('Güzergâh: kanal orta çizgisi grafiğinde Dijkstra en kısa yolu (jenerik VoltCAD yöntemi)'),
+  route: t('Güzergâh: kanal orta çizgileri boyunca en kısa yol (jenerik VoltCAD yöntemi)'),
 };
 /** Bulgu kodları */
 export const CODES = {
-  YOL: { code: 'TEL.YOL', severity: 'warning', title: t('Uç bir kablo kanalına ulaşamıyor ya da kanallar arasında yol yok'), fix: t('Uca yakın kanal ekleyin, maxReach değerini büyütün ya da cihazı kanala yaklaştırın'), fixCmd: 'SANALKABLO' },
+  YOL: { code: 'TEL.YOL', severity: 'warning', title: t('Uç bir kablo kanalına ulaşamıyor ya da kanallar arasında yol yok'), fix: t('Uca yakın kanal ekleyin, erişim sınırını büyütün ya da cihazı kanala yaklaştırın'), fixCmd: 'SANALKABLO' },
   UC: { code: 'TEL.UC', severity: 'warning', title: t('Bir uca ikiden çok tel bağlanıyor (ikiz yüksük en çok iki tel alır)'), fix: t('Ara klemens, köprü tarağı ya da dağıtım bloğu kullanın; ya da bağlantıyı zincirleyin'), fixCmd: 'SANALKABLO' },
   YERSIZ: { code: 'TEL.YERSIZ', severity: 'info', title: t('Şema bağlantısının cihazı pano yerleşiminde yok'), fix: t('Cihazı pano yerleşimine ekleyin (PANOYERLESIM → ek cihaz) ya da DT\'yi eşleyin'), fixCmd: 'PANOYERLESIM' },
 };

@@ -10,10 +10,12 @@ import { typedPoint } from '../cmdline/coord.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, extOpen, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { pvStore } from './pvstrings.js';
 import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
+import { reportUnchecked } from '../rules/calcfind.js';
 import { t as tUi, tOut as tOutDoc, tcOut } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { UP_MARGIN, NEAR_LIMIT_M, UW_KV } from '../pv/spd.js';
@@ -47,6 +49,7 @@ export function elecStore() {
   if (!s.checklist || typeof s.checklist !== 'object') s.checklist = {};
   return s;
 }
+registerExtBlank(KEY, elecStore);
 let saveTimer = null;
 function persist() {
   clearTimeout(saveTimer);
@@ -191,7 +194,7 @@ function resultNodes(r) {
   const st = r.ok == null ? 'unchecked' : elecWorst(r), out = [];
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${elecVerdict(r)}`));
   for (const g of r.groups) {
-    out.push(h('div', { style: 'font-size:12px' }, `MPPT ${g.mppt + 1}: ${g.np} × ${g.ns} · string ${g.strCable?.S ? cableLabel(g.strCable.S) : '—'}${g.fuse.provided ? ` · gPV ${fmt(g.fuse.In, 0)} A × ${g.fuse.poles}` : ''}${g.combinerUsed ? t(' · {boxes} kutu', { boxes: g.layout.boxes }) : ''}${g.mainCable?.S ? t(' · ana {S}', { S: cableLabel(g.mainCable.S) }) : ''} · ΔU ${pctUi(fmt(g.vdTotal, 2))}`));
+    out.push(h('div', { style: 'font-size:12px' }, `MPPT ${g.mppt + 1}: ${g.np} × ${g.ns} · string ${g.strCable?.S ? cableLabel(g.strCable.S) : '—'}${g.fuse.provided ? ` · gPV ${fmt(g.fuse.In, 0)} A × ${g.fuse.poles}` : ''}${g.combinerUsed ? t(' · {boxes} kutu', { boxes: g.layout.boxes }) : ''}${g.mainCable?.S ? t(' · ana {S}', { S: cableLabel(g.mainCable.S) }) : ''} · ΔU ${pctUi(fmt(g.vdTotal, 2))}${g.vdDrawn == null ? '' : t(' — çizimdeki {L} m ile %{pct}', { L: fmt(g.drawnL, 1), pct: fmt(g.vdDrawn, 2) })}`));
   }
   out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, t('Denetimler')));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
@@ -326,7 +329,7 @@ export function reportSection(D, ctx = {}) {
     if (!c?.report) continue;
     const r = analyzePvElec(clone(d), clone(c), { project: P });
     D.heading(tOut('FV DC kablo ve koruma — {name}', { name: d.name || d.id }), 2);
-    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.map((e) => toOut(e)).join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV DC ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
+    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.map((e) => toOut(e)).join('; ') }), 9, { color: BAD }); reportUnchecked(ctx, tOut('FV DC ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     D.kv([
       [tcOut('FV', 'Dizi'), tnOut('{earthing}; {n} evirici; {p} kWp', r.totals.nInv, { earthing: EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing]), p: r.totals.Pdc_W == null ? '—' : f(r.totals.Pdc_W / 1000) })],
       [tOut('DC kablo kaybı'), `${f(r.totals.loss_W, 0)} W (${pctOut(f(r.totals.loss_pct))})`],
@@ -335,9 +338,9 @@ export function reportSection(D, ctx = {}) {
     D.table([{ t: tOut('Kod'), w: 16 }, { t: tOut('Denetim'), w: 70 }, { t: tOut('Durum'), w: 14 }],
       r.checks.map((k) => ({ cells: [k.code, toOut(k.message), k.ok === true ? tOut('uygun') : k.ok === null ? tOut('kontrol edilemedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[k.ok === true ? 'ok' : k.severity]] })), { pt: 7.2 });
     D.para(tOut('Sonuç: {v}', { v: elecVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? PDF_SEV.ok : r.ok === false ? BAD : PDF_SEV.unchecked });
-    if (r.ok == null) ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: elecVerdict(r, { out: true }) }));
+    if (r.ok == null) reportUnchecked(ctx, tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: elecVerdict(r, { out: true }) }));
     for (const k of r.checks) if (k.ok === false && k.severity === 'error') ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: toOut(k.message) }));
-    if (sldStale(r)) { D.para(tOut(SLD_STALE), 8.5, { color: WARNC }); ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: tOut(SLD_STALE) })); }
+    if (sldStale(r)) { D.para(tOut(SLD_STALE), 8.5, { color: WARNC }); reportUnchecked(ctx, tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: tOut(SLD_STALE) })); }
     for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, noteParams(fmtNumOut)), 7.4, { color: '0.3 0.3 0.35' });
   }

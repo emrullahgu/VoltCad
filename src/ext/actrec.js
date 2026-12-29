@@ -61,7 +61,7 @@ SYSVARS.attachStorage(storage());
 
 // ---------------------------------------------------------------- sistem değişkenleri (bu birim)
 registerSysvar('ACTRECORDERSTATE', { type: 'int', readOnly: true, desc: t('Eylem kaydedici durumu (0 boşta, 1 kayıt, 2 oynatma)'), get: () => (state.rec ? 1 : state.playing ? 2 : 0) });
-registerSysvar('VCACTPOINT', { type: 'int', init: 0, values: [0, 1], scope: 'registry', desc: t('ACTRECORD nokta kaydı: 0 mutlak (dünya koordinatı), 1 başta sorulan taban noktasına göre') });
+registerSysvar('VCACTPOINT', { type: 'int', init: 0, values: [0, 1], scope: 'registry', desc: t('ACTRECORD nokta kaydı: 0 mutlak (dünya koordinatı), 1 başta sorulan baz noktasına göre') });
 registerSysvar('VCSYSMON', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('SYSVARMONITOR: izlenen değişken izlenen değerden farklılaşınca bildir (1 açık)') });
 
 // ---------------------------------------------------------------- makro deposu
@@ -239,7 +239,7 @@ export async function startRecording(ed, opts = {}) {
   const relative = opts.relative ?? !!getSysvar('VCACTPOINT', 0);
   let base = opts.base || null;
   if (relative && !base) {
-    try { base = await ed.ask('point', t('ACTRECORD — Taban noktasını belirtin (noktalar buna göre kaydedilir):')); } catch { msg(t('Kayıt başlatılmadı')); return false; }
+    try { base = await ed.ask('point', t('ACTRECORD — Baz noktasını belirtin (noktalar buna göre kaydedilir):')); } catch { msg(t('Kayıt başlatılmadı')); return false; }
     if (!base) return false;
   }
   ed.cancel?.(true);
@@ -454,7 +454,7 @@ export async function playMacro(m, { ed = H()?.editor } = {}) {
   if (state.rec) throw new Error(t('Kayıt sürerken makro oynatılamaz (önce ACTSTOP)'));
   if (state.playing) throw new Error(t('Başka bir makro oynatılıyor'));
   const run = L.command0 || L.host?.command;
-  if (!run) throw new Error(t('Komut motoru hazır değil'));
+  if (!run) throw new Error(t('Komut satırı henüz hazır değil; birazdan yeniden deneyin'));
   const toks = parseScript(m.script || '');
   // tabana göre kayıt dünya farkıdır: dönük UCS'de fark dünya koordinatında eklenir, sonuç UCS'ye çevrilir
   if (ed?.ucs) for (const k of toks) if (k?.lisp) k.lisp = k.lisp.replace(/^\(mapcar '\+ actbase ('\([^()]*\))\)$/, "(trans (mapcar '+ (trans actbase 1 0) $1) 0 1)");
@@ -511,7 +511,7 @@ registerAction('actbasepoint', async (ed) => {
   if (!state.rec) { msg(t('ACTBASEPOINT yalnız kayıt sırasında kullanılır'), true); return; }
   const r = state.rec;
   state.rec = null; // taban noktası tıklaması kaydedilmez
-  try { const p = await ed.ask('point', t('ACTBASEPOINT — Taban noktasını belirtin:')); if (p) { r.setBase(p); msg(t('Taban noktası kaydedildi: sonraki noktalar ona göre göreli')); } }
+  try { const p = await ed.ask('point', t('ACTBASEPOINT — Baz noktasını belirtin:')); if (p) { r.setBase(p); msg(t('Baz noktası kaydedildi: sonraki noktalar ona göre göreli')); } }
   catch { /* iptal */ } finally { state.rec = r; }
 });
 registerCommand(['ACTUSERINPUT', 'KULLANICIGIRDISI'], 'actuserinput');
@@ -607,7 +607,7 @@ export function monitorState() {
 }
 function saveMonitor() { try { storage()?.setItem(MONITOR_KEY, JSON.stringify({ list: monitorState().list })); } catch { /* yok say */ } }
 function monitorNotify(ev) {
-  if (!getSysvar('VCSYSMON', 1) || ev.source === 'monitor') return;
+  if (!getSysvar('VCSYSMON', 1) || ev.source === 'monitor' || ev.source === 'units') return; // units: birimi kullanıcı kendi penceresinde seçti, geri aldırılmaz
   const w = monitorState().list.find((x) => x.name === ev.name);
   if (!w || w.value == null) return;
   const e = SYSVARS.entry(ev.name);
@@ -617,19 +617,19 @@ function monitorNotify(ev) {
   if (h?.toast) h.toast(text); else msg(text);
 }
 let pollTimer = null;
-let pollDoc; // son yoklamadaki bağlı belge
+let pollDoc, pollLoad; // son yoklamadaki bağlı belge ve yüklemesi: aynı belge nesnesine dosya açılınca geri alma yığını yenilenir (document.js load, loadNative)
 const boundDoc = () => { const d = SYSVARS.ctx?.doc; return d && typeof d === 'object' ? d : null; };
 /**
  * İzlenen erişimcili değişkenleri yoklar (dışarıdan değişiklik → 'change', source 'poll').
  * Bağlı belge değiştiyse (çizim açma / sekme değiştirme) çizim kapsamlı değerler sessizce yeniden temellenir:
- * başka belgeye geçmek bir değişiklik değildir. Dönüş: yayılan olaylar.
+ * başka belgeye geçmek ya da dosya açmak bir değişiklik değildir. Dönüş: yayılan olaylar.
  */
 export function pollMonitored() {
   const names = monitorState().list.map((w) => w.name).filter((n) => SYSVARS.entry(n)?.get);
   const d = boundDoc();
-  if (d !== pollDoc) {
+  if (d !== pollDoc || d?.undoStack !== pollLoad) {
     const first = pollDoc === undefined;
-    pollDoc = d;
+    pollDoc = d; pollLoad = d?.undoStack;
     for (const n of names) if (first || SYSVARS.entry(n)?.scope === 'drawing') pollLast[n] = SYSVARS.get(n);
   }
   return SYSVARS.poll(names, pollLast);
@@ -637,7 +637,7 @@ export function pollMonitored() {
 function startPolling() {
   if (pollTimer || typeof globalThis.window === 'undefined') return;
   for (const w of monitorState().list) if (SYSVARS.has(w.name)) pollLast[w.name] = SYSVARS.get(w.name);
-  pollDoc = boundDoc();
+  pollDoc = boundDoc(); pollLoad = pollDoc?.undoStack;
   pollTimer = setInterval(() => {
     if (!getSysvar('VCSYSMON', 1)) return;
     try { pollMonitored(); } catch { /* yok say */ }

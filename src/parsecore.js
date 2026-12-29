@@ -246,6 +246,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (text) { try { fillTables(db, text); } catch { /* tablo verisi okunamadı */ } } // önizlemeli ACAD_TABLE: konum ve grafik bloğu
   if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   if (text) { try { readDxfEdgeWeights(text, db); } catch { /* ağırlıklar okunamadı */ } }
+  if (!isDxf && dwgVer && dwgVer < 'AC1015') for (const l of db.tables?.LAYER?.entries || []) l.plotFlag = 1; // R14 ve öncesinde "çizdirilmez" bayrağı yoktur: okuyucunun boş bıraktığı alan (0) bütün çizimi basılmaz yapmasın
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
   if (!isDxf && dwgVer >= 'AC1015') dwgViewportState(db); // eski DWG'de bayrak alanı yoktur
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+

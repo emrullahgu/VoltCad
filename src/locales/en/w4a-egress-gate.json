@@ -21,7 +21,7 @@
   "İlk gönderim": "First transfer",
   "Yalnız bu proje: {scope}": "This project only: {scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "This permission is off by default. Even if you allow it, what will be sent is shown before every transfer and your confirmation is requested. You can withdraw it at any time on the Privacy tab (GIZLILIK command).",
-  "İzin verme": "Don't allow",
+  "İzin verilmesin": "Don't allow",
   "İzin ver": "Allow",
   "Gönderim önizlemesi": "Transfer preview",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "The address is this computer (local server); the data does not leave the machine.",

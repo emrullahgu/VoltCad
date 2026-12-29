@@ -25,7 +25,7 @@ export async function openFilter(ed) {
   let out;
   try {
     out = await H.openDlg((f, resolve, close) => {
-      const box = h('select', { size: '9', 'aria-label': t('Süzgeç listesi'), style: 'width:100%', onchange: () => { S.at = box.selectedIndex; } });
+      const box = h('select', { size: '9', 'aria-label': t('Filtre listesi'), style: 'width:100%', onchange: () => { S.at = box.selectedIndex; } });
       const draw = () => {
         let ind = 0;
         box.replaceChildren(...list.map((x, i) => { if (x.k === ')') ind--; const s = ' '.repeat(Math.max(0, ind) * 4) + itemText(x, doc); if (x.k === '(') ind++; return h('option', { selected: i === S.at }, s); }));
@@ -59,20 +59,20 @@ export async function openFilter(ed) {
       const crit = () => { if (bad) { H.toast(t('Geçersiz değer: {label}', { label: t('Değer') }), true); return null; } return { k: 'c', type: S.type, prop: S.prop, ...(S.prop ? { op: S.op, value: S.value } : {}) }; };
       const put = (x) => { if (!x) return; S.at = S.at >= 0 ? S.at + 1 : list.length; list.splice(S.at, 0, x); draw(); };
       const saved = savedFilters();
-      const nameSel = h('select', { 'aria-label': t('Kayıtlı süzgeçler') });
-      const drawSaved = (cur = '') => nameSel.replaceChildren(h('option', { value: '' }, t('(kayıtlı süzgeç)')), ...[...saved.keys()].map((n) => h('option', { value: n, selected: n === cur }, n)));
+      const nameSel = h('select', { 'aria-label': t('Kayıtlı filtreler') });
+      const drawSaved = (cur = '') => nameSel.replaceChildren(h('option', { value: '' }, t('(kayıtlı filtre)')), ...[...saved.keys()].map((n) => h('option', { value: n, selected: n === cur }, n)));
       nameSel.addEventListener('change', () => { const l = saved.get(nameSel.value); if (l) { list = structuredClone(l); S.at = -1; draw(); } });
-      const nm = h('input', { type: 'text', placeholder: t('Süzgeç adı'), 'aria-label': t('Süzgeç adı') });
+      const nm = h('input', { type: 'text', placeholder: t('Filtre adı'), 'aria-label': t('Filtre adı') });
       const save = () => {
         const n = nm.value.trim();
         if (!n) { H.toast(t('Ad boş olamaz'), true); return; }
-        try { if (!parseList(list).kids.length) throw new Error(t('Süzgeç listesi boş.')); } catch (err) { H.toast(err.message, true); return; }
+        try { if (!parseList(list).kids.length) throw new Error(t('Filtre listesi boş.')); } catch (err) { H.toast(err.message, true); return; }
         saved.set(n, structuredClone(list)); storeFilters(saved); drawSaved(n);
       };
       enterRuns(save, nm);
       const apply = (scope) => { let r; try { r = filterIds(doc, ed.sel, list, scope, ctx); } catch (err) { H.toast(err.message, true); return; } resolve(r); close(); };
       draw(); drawProps(); drawSaved();
-      f.append(h('h2', {}, t('Nesne seçim süzgeçleri (FILTER)')), box,
+      f.append(h('h2', {}, t('Nesne seçim filtreleri (FILTER)')), box,
         h('div', { class: 'row' }, btn(t('Satırı sil'), () => { if (S.at < 0 || S.at >= list.length) return; list.splice(S.at, 1); S.at = Math.min(S.at, list.length - 1); draw(); }), btn(t('Listeyi temizle'), () => { list = []; S.at = -1; draw(); }),
           ...GROUPS.map(([k, l]) => btn(`${l} (`, () => put({ k: '(', op: k }))), btn(') ' + t('grup sonu'), () => put({ k: ')' }))),
         h('div', { class: 'prop-grid' }, h('label', {}, t('Nesne türü')), typeSel, h('label', {}, t('Özellikler')), propSel, h('label', {}, t('İşleç')), opSel, h('label', {}, t('Değer')), valBox),

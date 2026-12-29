@@ -15,6 +15,7 @@
 // Rapor: model özeti, işletme modları, kısa devre (IEC 60909-0, scAnalyze), BOYUTLANDIR, arıza simülasyonu (faultsim),
 // VFD yükleri (vfdload), bara kanalı denetimi (busbar / busway) ve dengesiz akış (unbal1) sonuçları.
 import { newPanel, computeProject } from '../panel.js';
+import { SRC, TR } from '../netgraph.js';
 import { buildNetModel, normalizeNet, modelSummary, SOURCE_KINDS, EARTHING, natural } from './model.js';
 import { analyze, suggestModes, NORMAL_MODE } from './opmodes.js';
 import { scAnalyze } from './shortcircuit.js';
@@ -50,8 +51,8 @@ export const CIRCUIT_DEFAULTS = Object.freeze({
   diger: { phase: 'auto', cos: 0.9, S: 2.5, curve: 'C', rcd: true },
 });
 /** Devre satırına geçirilen ek alanlar (pano cetveli alanları; değer olduğu gibi kopyalanır) */
-const ROW_PASS = ['eta', 'kst', 'start', 'loadType', 'rcd6dc', 'pfIn', 'vfdSpec', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'n', 'Spe', 'mat', 'busway', 'rcdIdn', 'rcdType'];
-const FEEDER_PASS = ['Spe', 'SN', 'n', 'mat', 'busway', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock'];
+const ROW_PASS = ['eta', 'kst', 'start', 'startPrev', 'loadType', 'rcd6dc', 'pfIn', 'vfdSpec', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'n', 'Spe', 'SN', 'i2t', 'ecl', 'Icn', 'tcc', 'ins', 'method', 'Iz', 'mat', 'busway', 'rcdIdn', 'rcdType'];
+const FEEDER_PASS = ['Spe', 'SN', 'n', 'mat', 'busway', 'In', 'devKind', 'Ii', 'catalogId', 'sizeLock', 'curve', 'i2t', 'ecl', 'Icn', 'tcc', 'ins', 'method', 'Iz'];
 
 /** Varsayılan sihirbaz girdisi */
 export const WIZ_DEFAULTS = Object.freeze({
@@ -67,6 +68,14 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
+/** Ağ modelinin kendi kaynak kimlikleri (TR: proje trafosu, SRC: şebeke): bu adlı kaynak modele alınmaz (normalizeNet) */
+const reserved = (s) => [SRC, TR].includes(str(s).toLocaleUpperCase('en-US'));
+/** Sihirbazda yazılan pano (kind 'panel') ya da yedek kaynak ('source') adının reddedilme nedeni; uygunsa '' */
+export function nameProblem(name, kind = 'panel') {
+  const s = str(name, 200);
+  if (!nameOk(s)) return t('Ad "{name}" kabul edilmedi: 1-40 karakter olmalı; boşluk, "/", ":" ve ">" içeremez. Eski ad korundu.', { name: s });
+  return kind === 'source' && reserved(s) ? t('"{name}" adı yedek kaynağa verilemez: ağ modelinde projenin trafosu (TR) ve şebekesi (SRC) için ayrılmıştır. Başka ad verin (ör. G1).', { name: s }) : '';
+}
 const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
 
 // ---------------------------------------------------------------- normalleştirme
@@ -196,6 +205,7 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   const net = normalizeNet({ system: s.earthing, grid: { earthing: s.earthing, params: { SkQmin: s.SkQmin, RX: s.RX } } });
   if (W.backup.on) {
     const B = W.backup;
+    if (reserved(B.name)) issue('reservedName', 'error', nameProblem(B.name, 'source')); // kaynak modele girmezdi, yedek besleme hiç denetlenmezdi
     const bus = B.bus && names.has(B.bus) ? B.bus : W.main.name;
     if (B.bus && !names.has(B.bus)) issue('unknownBus', 'warn', t('Yedek kaynak barası "{bus}" yok — {name} barasına bağlandı', { bus: B.bus, name: W.main.name }));
     const params = B.kind === 'gen' ? { Sr: B.Sr, xd2: B.xd2, cosr: B.cosr, Ur: s.Ur } : { Sr: B.Sr, Ilimit: B.Ilimit, Ur: s.Ur };
@@ -216,6 +226,27 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   }
   if (step >= 1 && !W.main.circuits.length && !W.feeders.length) issue('empty', 'info', t('{name}: henüz devre ya da tali pano yok', { name: W.main.name }));
   return { W, project, net: normalizeNet(N), lf: { vdRef: W.settings.vdRef }, dim: { normProfile: W.settings.normProfile }, issues };
+}
+
+/**
+ * Eklenen ağın işletme modlarını hedefe ekler (N yerinde değişir). Mevcut modların sonucu değişmez: eklenen şalterler onlarda normal
+ * durumundadır. Eklenen modda ise mevcut şebeke normal işletme modundaki gibidir. Kimliği ya da adı çakışan mod yeniden adlandırılır.
+ * @returns {string[]} yeniden adlandırma iletileri
+ */
+function appendModes(N, modes, model) {
+  const out = [], had = N.modes.length > 0, normal = N.modes.find((m) => m.kind === 'normal');
+  for (const m of modes) {
+    // mevcut normal mod eklenen bölümde de aynı durumu veriyorsa ikinci bir normal mod gerekmez
+    if (normal && m.kind === 'normal' && Object.entries(m.sw).every(([k, v]) => model.switches.get(k)?.normal === v)) continue;
+    const c = { ...clone(m), sw: { ...(normal?.sw || {}), ...m.sw } };
+    const free = (k, f) => { let i = 2, v = m[k]; while (N.modes.some((x) => x[k] === v)) v = f(m[k], i++); return v; };
+    c.id = free('id', (s, i) => `${s}-${i}`);
+    c.name = free('name', (s, i) => `${s} (${i})`);
+    if (c.name !== m.name) out.push(t('"{name}" işletme modu projede zaten var — "{name2}" olarak eklendi', { name: m.name, name2: c.name }));
+    N.modes.push(c);
+  }
+  if (!had) N.activeMode = N.modes[0]?.id ?? null;
+  return out;
 }
 
 /** Yeni devre için pano içinde kullanılmayan numara (en büyük sayısal numara + 1) */
@@ -300,7 +331,7 @@ export function wizardReport(B, { dim = null, catalog = null, lfSettings = null 
     const U = runUnbalanced({ M, lfSettings: lfSettings || { vdRef: B.lf?.vdRef } });
     let vuf = null, at = null;
     for (const n of U.S?.nodes?.values?.() || []) if (n.energized && n.vuf != null && (vuf == null || n.vuf > vuf)) { vuf = n.vuf; at = n.name; }
-    return { converged: !!U.R?.converged, maxVuf: vuf, at, findings: (U.findings || []).length };
+    return { converged: !!U.R?.converged, maxVuf: vuf, at, findings: (U.issues || []).filter((i) => i.severity !== 'info').length };
   });
   return out;
 }
@@ -327,7 +358,7 @@ export function reportLines(rep) {
   if (rep.busbar?.error) L.push(tOut('Bara kanalı: {error}', { error: rep.busbar.error }));
   else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? tOut(', uygun olmayan: {list}', { list: rep.busbar.failed.join(', ') }) : rep.busbar.unchecked?.length ? tOut(', kontrol edilemeyen: {list}', { list: rep.busbar.unchecked.join(', ') }) : rep.busbar.count ? tOut(', tümü uygun') : '' }));
   if (rep.unbal?.error) L.push(tOut('Dengesiz akış: {error}', { error: rep.unbal.error }));
-  else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : tOut('YAKINSAMADI'), v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
+  else if (rep.unbal) L.push(tOut('Dengesiz akış: {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : tOut('YAKINSAMADI'), v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
   return L;
 }
 /** Rapor CSV (iki sütun: Bölüm; Sonuç) */
@@ -370,19 +401,31 @@ export function mergeBuild(target, targetNet, B, { mode = 'replace', project = n
     for (const p of src.list) if (have.has(p.name)) errors.push(t('"{name}" panosu projede zaten var', { name: p.name }));
     if (errors.length) return { ok: false, errors, project: T, net: targetNet, added: [] };
     const N = normalizeNet(targetNet);
+    // ikinci kök pano gelince asıl besleme kaynağı mevcut panonun ana şalterini devralırdı (model.js): bugünkü giriş şalteri sabitlenir
+    if (N.sources.some((s) => s.role === 'normal' && !s.sw.id)) {
+      const M = buildNetModel({ project: { list: T.list || [], source: T.source }, net: N });
+      for (const s of N.sources) if (s.role === 'normal' && !s.sw.id && M.switches.has(`Q:${s.id}`)) s.sw.id = `Q:${s.id}`;
+    }
+    const added = normalizeNet(B.net);
     const ids = new Set([...N.sources.map((s) => s.id), ...N.couplings.map((c) => c.id)]);
-    for (const s of B.net.sources) {
-      const c = clone(s);
+    for (const c of added.sources) {
+      const s = { id: c.id };
       if (ids.has(c.id)) {
         let k = 2;
-        while (ids.has(`${s.id}-${k}`)) k++;
-        c.id = `${s.id}-${k}`; if (c.name === s.id) c.name = c.id;
+        const stem = s.id.slice(0, 36); // kimlik en çok 40 karakterdir: uzun ada eklenen sıra numarası kaynağı düşürmesin
+        while (ids.has(`${stem}-${k}`)) k++;
+        c.id = `${stem}-${k}`; if (c.name === s.id) c.name = c.id;
         errors.push(t('"{id}" kaynak kimliği ağ modelinde zaten var — "{id2}" olarak eklendi', { id: s.id, id2: c.id }));
       }
       ids.add(c.id);
-      N.sources.push(c);
+      N.sources.push(clone(c));
     }
+    const M = buildNetModel({ project: { list: src.list, source: src.source }, net: added });
+    // silinmiş bir panodan / kaynaktan kalan eski kayıt, aynı adlı yeni şalteri açık ya da kilitli göstermesin
+    for (const k of M.switches.keys()) { delete N.switches[k]; for (const m of N.modes) delete m.sw[k]; }
     Object.assign(N.switches, clone(B.net.switches));
+    // kaynağın kimliği değiştiyse modlar yeni kimlikle yeniden kurulur (şalter Q:<kimlik>, ad "<kaynak> ile acil besleme")
+    errors.push(...appendModes(N, added.sources.some((s, i) => s.id !== B.net.sources[i].id) ? suggestModes(M) : added.modes, M));
     if (!N.cep.bus && B.net.cep.bus) N.cep = clone(B.net.cep);
     if (!N.system) N.system = B.net.system;
     // ağ (şebeke) verisi: hedefte boş olan alanlar sihirbazdan; dolu ve farklıysa korunur, uyarılır

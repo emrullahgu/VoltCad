@@ -224,7 +224,7 @@ export function validateTimestamp(ts) {
   for (const x of checkIJson(ts)) c.errors.push(x);
   if (c.errors.length) return { ok: false, errors: c.errors, warnings: c.warnings };
   c.unknown(ts, TRUST_FIELDS.timestamp, '$');
-  if (ts.schema !== TIMESTAMP_SCHEMA) E('E_SCHEMA', '$.schema', t('Desteklenmeyen timestamp biçimi: {schema} (beklenen {want})', { schema: String(ts.schema), want: TIMESTAMP_SCHEMA }));
+  if (ts.schema !== TIMESTAMP_SCHEMA) E('E_SCHEMA', '$.schema', t('Desteklenmeyen zaman damgası biçimi: {schema} (beklenen {want})', { schema: String(ts.schema), want: TIMESTAMP_SCHEMA }));
   if (!posInt(ts.version)) E('E_TYPE', '$.version', t('{path}: 1 ya da daha büyük tam sayı olmalı', { path: '$.version' }));
   c.date(ts.expires, '$.expires');
   if (!isObj(ts.catalog)) E('E_REQUIRED', '$.catalog', t('"{field}" zorunlu', { field: 'catalog' }));
@@ -286,7 +286,7 @@ export async function updateRoot(trustedRoot, nextInput, { verifiers = DEFAULT_V
   const next = rd.value, nv = validateRoot(next);
   if (!nv.ok) return { ok: false, errors: nv.errors, root: null };
   const errors = [];
-  if (next.version <= trustedRoot.version) errors.push(issue('E_ROLLBACK', '$.version', t('Kök sürümü geri saramaz ya da aynı kalamaz (güvenilen {have}, gelen {got})', { have: trustedRoot.version, got: next.version })));
+  if (next.version <= trustedRoot.version) errors.push(issue('E_ROLLBACK', '$.version', t('Kök sürümü daha eski ya da aynı olamaz (güvenilen {have}, gelen {got})', { have: trustedRoot.version, got: next.version })));
   else if (next.version !== trustedRoot.version + 1) errors.push(issue('E_ROOT_VERSION', '$.version', t('Kök sürümleri ardışık olmalı (güvenilen {have}, gelen {got}; beklenen {want})', { have: trustedRoot.version, got: next.version, want: trustedRoot.version + 1 })));
   if (errors.length) return { ok: false, errors, root: null };
   const msg = utf8(rootSigningMessage(next));
@@ -369,9 +369,9 @@ export async function verifyCatalog(catalogInput, { root, timestamp = null, requ
   const errors = [];
   const digest = catalogDigest(cat);
   if (timestamp) {
-    if (digest !== timestamp.catalog?.digest) errors.push(issue('E_DIGEST', '$', t('Katalog özeti timestamp ile eşleşmiyor (eski ya da değiştirilmiş katalog)')));
-    if (cat.catalogVersion !== timestamp.catalog?.catalogVersion) errors.push(issue('E_VERSION_MISMATCH', '$.catalogVersion', t('Katalog sürümü ({got}) timestamp\'taki sürümden ({want}) farklı', { got: cat.catalogVersion, want: timestamp.catalog?.catalogVersion })));
-  } else if (requireTimestamp) errors.push(issue('E_REQUIRED', 'timestamp', t('Katalog, imzalı timestamp olmadan kabul edilmez')));
+    if (digest !== timestamp.catalog?.digest) errors.push(issue('E_DIGEST', '$', t('Katalog özeti zaman damgası ile eşleşmiyor (eski ya da değiştirilmiş katalog)')));
+    if (cat.catalogVersion !== timestamp.catalog?.catalogVersion) errors.push(issue('E_VERSION_MISMATCH', '$.catalogVersion', t('Katalog sürümü ({got}) zaman damgasındaki sürümden ({want}) farklı', { got: cat.catalogVersion, want: timestamp.catalog?.catalogVersion })));
+  } else if (requireTimestamp) errors.push(issue('E_REQUIRED', 'timestamp', t('Katalog, imzalı zaman damgası olmadan kabul edilmez')));
   if (errors.length) return fail(errors, vc.warnings);
   const r = await checkThreshold(catalogSigningMessage(cat), cat.signatures, root.roles.catalog, rv.keys, verifiers);
   if (!r.ok) return fail([r.unverifiable.length && !r.count ? unverifiableError('$.signatures') : thresholdError('E_THRESHOLD', '$.signatures', t('Katalog'), r)], vc.warnings);
@@ -379,7 +379,7 @@ export async function verifyCatalog(catalogInput, { root, timestamp = null, requ
     if (cat.catalogVersion < state.catalogVersion) errors.push(issue('E_ROLLBACK', '$.catalogVersion', t('Katalog sürümü geri sarıyor (güvenilen {have}, gelen {got})', { have: state.catalogVersion, got: cat.catalogVersion })));
     else if (cat.catalogVersion === state.catalogVersion && state.catalogDigest && state.catalogDigest !== digest) errors.push(issue('E_FORK', '$.catalogVersion', t('Aynı katalog sürümü ({version}) farklı içerikle yayımlanmış', { version: cat.catalogVersion })));
   }
-  if (isExpired(cat.expires, now)) errors.push(issue('E_EXPIRED', '$.expires', t('Katalogun süresi geçmiş ({expires})', { expires: cat.expires })));
+  if (isExpired(cat.expires, now)) errors.push(issue('E_EXPIRED', '$.expires', t('Kataloğun süresi geçmiş ({expires})', { expires: cat.expires })));
   if (errors.length) return fail(errors, vc.warnings);
   return { ok: true, errors, warnings: vc.warnings, catalog: cat, index: vc.index, digest };
 }

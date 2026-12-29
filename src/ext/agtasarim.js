@@ -21,12 +21,13 @@ import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy, modePages 
 import { registerPack } from '../rules.js';
 import {
   WIZ_STEPS, WIZ_SOURCE_KINDS, WIZ_BACKUP_KINDS, WIZ_SAMPLE, WIZ_KEY, CIRCUIT_DEFAULTS, normalizeWizard, buildWizardProject, wizardDimension,
-  wizardReport, reportLines, reportCsv, viewOps, mergeBuild, normalizeFavorites, wizardModel, nextCircuitNo, setSourceKind,
+  wizardReport, reportLines, reportCsv, viewOps, mergeBuild, normalizeFavorites, wizardModel, nextCircuitNo, setSourceKind, nameProblem,
 } from '../net/agwizard.js';
 import { docBundle, DOC_CSV_SCHEMA, DOC_CSV_KINDS } from '../export/net/doccsv.js';
 import { deviceResolver } from '../net/faultsim.js';
 import { governingText, selectivitySummary } from '../net/dimension.js';
 import { computeProject, KINDS } from '../panel.js';
+import { setVfd } from '../net/vfdload.js';
 import { VD_REFS } from '../net/loadflow.js';
 import { describe, applyOps as opsApply } from '../ops.js';
 import * as CAT from './catalog.js';
@@ -128,7 +129,7 @@ const unitPerMm = () => { try { const mm = getHost()?.unitMm?.(); return mm > 0 
 
 /**
  * Mod paftalarını üretir (dry-run ya da uygulama). Mevcut aynı modun paftası silinir.
- * @param {{views?, modes?: string[]|null, all?: boolean, at?}} o · @param {{apply?: boolean, M?, doc?}} x
+ * @param {{views?, modes?: string[]|null, all?: boolean, at?}} o (modes null: hepsi, []: hiçbiri) · @param {{apply?: boolean, M?, doc?}} x
  * @returns {{ok, dryRun, summary, text, pages, added, errors?}}
  */
 export function generateViews(o = {}, { apply = false, M = null, doc = null } = {}) {
@@ -136,7 +137,7 @@ export function generateViews(o = {}, { apply = false, M = null, doc = null } = 
   const d = doc || H?.doc || mdoc();
   const model = M || currentNetModel();
   let modes = modesOf(model, { all: !!o.all });
-  if (Array.isArray(o.modes) && o.modes.length) modes = modes.filter((m) => o.modes.includes(m.id));
+  if (Array.isArray(o.modes)) modes = modes.filter((m) => o.modes.includes(m.id));
   if (!modes.length) return { ok: false, errors: [{ message: t('Seçilen işletme modu yok') }], pages: [] };
   const ex = existingPages(d);
   const keys = new Set(modes.map((m) => pageKey(m.id)));
@@ -167,6 +168,43 @@ let staleMemo = { key: null, val: null };
 /** Paftadaki değer yazılarının sayımı: yalnız rakamlar (çıktı dili ve ayırıcı değişse de aynı), antet hariç */
 const pageDigits = (ents) => { const m = new Map(); for (const e of ents) if (e.type === 'TEXT' && !/ANTET$/i.test(e.layer)) { const k = `${e.layer.toUpperCase()}|${String(e.text).replace(/\D/g, '')}`; m.set(k, (m.get(k) || 0) + 1); } return m; };
 /**
+ * Değer yazılarının ve baraların pafta çerçevesine göre yeri [mm] — pafta taşınmış, döndürülmüş ya da ölçeklenmiş olabilir.
+ * Çerçeve (antet katmanındaki en büyük kapalı çizgi, ilk kenarı alttadır) bulunamazsa null.
+ */
+function pageSlots(ents, W) {
+  let fr = null, best = 0;
+  for (const e of ents) {
+    if (e.type !== 'LWPOLYLINE' || !/ANTET$/i.test(e.layer) || e.vertices?.length !== 4) continue;
+    const [a, b, c] = e.vertices, A = Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y);
+    if (A > best) { best = A; fr = e.vertices; }
+  }
+  if (!fr) return null;
+  const [o, b, c] = fr, len = Math.hypot(b.x - o.x, b.y - o.y), ux = (b.x - o.x) / len, uy = (b.y - o.y) / len, k = (W - 20) / len, ang = Math.atan2(uy, ux);
+  const at = (p) => [((p.x - o.x) * ux + (p.y - o.y) * uy) * k, ((p.y - o.y) * ux - (p.x - o.x) * uy) * k].map((v) => Math.round(v * 100) / 100);
+  const texts = [], bars = [];
+  for (const e of ents) {
+    if (/ANTET$/i.test(e.layer)) continue;
+    if (e.type === 'TEXT') texts.push([e.layer.toUpperCase(), String(e.text).replace(/\D/g, ''), ...at(e.halign || e.valign ? e.endPoint || e.startPoint : e.startPoint), Math.abs(Math.sin((e.rotation || 0) - ang)) > 0.7 ? 1 : 0]);
+    else if (e.type === 'LWPOLYLINE' && e.vertices?.length === 2) bars.push([...at(e.vertices[0]), ...at(e.vertices[1])]);
+  }
+  return { H: at(c)[1], texts, bars };
+}
+/**
+ * Aynı yerleşimde, bir değerin yerinde başka değer mi yazıyor (iki devrenin değerleri yer değiştirmiş)? Yerleşim farklıysa (bara
+ * yerleri tutmuyorsa) söylenemez → false. Elle kaydırılmış yazı başka bir değerin yerine gelmedikçe sayılmaz.
+ */
+function misplaced(now, want, s = 1) {
+  const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;
+  if (!now || !want || !near(now.H, want.H) || now.bars.length !== want.bars.length || !want.bars.every((b) => now.bars.some((x) => x.every((v, i) => near(v, b[i]))))) return false;
+  // dik yazı (yük, dal): boyuna yeri yük simgesine göre 11 mm'ye dek değişir, devreyi x belirler
+  const by = new Map();
+  for (const x of now.texts) { const k = `${x[0]}|${x[4]}|${Math.round(x[2])}`; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+  return want.texts.some(([l, d, x, y, r]) => {
+    const c = [-1, 0, 1].flatMap((i) => by.get(`${l}|${r}|${Math.round(x) + i}`) || []).filter((q) => near(q[2], x, 0.5 * s) && near(q[3], y, (r ? 12 : 0.5) * s));
+    return c.length > 0 && !c.some((q) => q[1] === d);
+  });
+}
+/**
  * Değerleri (trafo gücü, kablo, yük, Ik…) şimdiki ağa uymayan paftalar. Pafta aynı görünümlerle yeniden kurulur, çizim değişmez.
  * @returns {{key: string, name: string}[]} name: işletme modu; mod artık yoksa ''
  */
@@ -176,7 +214,7 @@ export function stalePages(doc = mdoc()) {
   if (!drawn.size) return [];
   const P = getHost()?.project?.(), have = [...drawn].map(([k, E]) => [k, pageDigits(E), VIEW_KEYS.filter((v) => E.some((e) => e.layer?.toUpperCase() === VIEW_KINDS[v].layer))]);
   let key = null;
-  try { key = JSON.stringify([P?.list, P?.source, P?.ext?.loadflow, doc.net ?? null, doc.sc2 ?? null, doc.items.size, have.map(([k, m, v]) => [k, [...m], v])]); } catch { key = null; }
+  try { key = JSON.stringify([P?.list, P?.source, P?.ext?.loadflow, doc.net ?? null, doc.sc2 ?? null, doc.items.size, have.map(([k, m, v]) => [k, [...m], v, pageSlots(drawn.get(k), 1000)])]); } catch { key = null; }
   if (key && staleMemo.key === key) return staleMemo.val;
   const M = currentNetModel(), modes = modesOf(M, { all: true }), out = [];
   for (const [k, now, views] of have) {
@@ -185,7 +223,7 @@ export function stalePages(doc = mdoc()) {
     let sc = null;
     if (views.includes('sc')) { try { sc = getShortCircuit() || null; } catch { sc = null; } }
     const pg = modePages(M, { modes: [mode], views, sc, lf: views.includes('load') ? (id) => { try { return loadFlowResult({ mode: id }); } catch { return null; } } : null }).pages[0], want = pageDigits(pg.entities);
-    if (want.size !== now.size || [...want].some(([t, n]) => now.get(t) !== n)) out.push({ key: k, name: mode.name });
+    if (want.size !== now.size || [...want].some(([t, n]) => now.get(t) !== n) || misplaced(pageSlots(drawn.get(k), pg.W), pageSlots(pg.entities, pg.W), pg.scale)) out.push({ key: k, name: mode.name });
   }
   staleMemo = { key, val: out };
   return out;
@@ -332,7 +370,7 @@ export function appendNotes(W) {
     const B = buildWizardProject(W);
     const cl = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
     const m = mergeBuild({ list: [], source: cl(P.source) }, cl(mdoc()?.net ?? null), B, { mode: 'append' });
-    const out = m.errors.filter((tv) => !/kaynak kimliği/.test(tv));
+    const out = m.errors.filter((tv) => !/kaynak kimliği|işletme modu projede/.test(tv));
     const lf = P.ext?.loadflow?.vdRef, np = P.ext?.dimension?.dim?.normProfile;
     if (lf && lf !== B.lf.vdRef) out.push(t('ΔU referansı mevcut projede "{lf}" — korunur', { lf }));
     if (np && np !== B.dim.normProfile) out.push(t('Norm profili mevcut projede "{np}" — korunur', { np }));
@@ -371,6 +409,11 @@ async function wizardDialog() {
       if (red) { W = once; geriAl(e.target, value, getHost().toast); render(); }
     }, ...attrs });
     const txtIn = (value, onchange, w = '110px') => h('input', { type: 'text', value: value ?? '', style: `width:${w}`, onchange: (e) => onchange(e.target.value) });
+    // düzenleyicinin sessizce başka ada çevireceği (ya da modelin almayacağı) ad yazılmaz: eski ad kalır ve bildirilir
+    const nameIn = (value, onchange, w, kind = 'panel') => h('input', { type: 'text', value: value ?? '', style: `width:${w}`, onchange: (e) => {
+      const red = nameProblem(e.target.value, kind);
+      if (red) { e.target.value = value ?? ''; getHost().toast(red, true); } else onchange(e.target.value.trim());
+    } });
     const sel = (value, opts, onchange, attrs = {}) => h('select', { onchange: (e) => onchange(e.target.value), ...attrs }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l)));
     const row = (label, ...k) => h('tr', {}, h('td', {}, label), h('td', {}, ...k));
     const td = (...k) => h('td', {}, ...k);
@@ -387,7 +430,7 @@ async function wizardDialog() {
           td(numIn(c.cos, (v) => onEdit((a) => { a[i].cos = v; }), '48px')),
           td(numIn(c.L, (v) => onEdit((a) => { a[i].L = v; }), '52px')),
           td(numIn(c.S, (v) => onEdit((a) => { a[i].S = v; }), '48px')),
-          td(h('input', { type: 'checkbox', checked: c.start === 'VFD', disabled: c.kind !== 'motor', title: t('Kalkış yöntemi VFD (sürücülü yük)'), onchange: (e) => onEdit((a) => { if (e.target.checked) a[i].start = 'VFD'; else delete a[i].start; }) })),
+          td(h('input', { type: 'checkbox', checked: c.start === 'VFD', disabled: c.kind !== 'motor', title: t('Kalkış yöntemi VFD (sürücülü yük)'), onchange: (e) => onEdit((a) => { setVfd(a[i], e.target.checked); }) })),
           td(h('button', { class: 'btn small danger', type: 'button', onclick: () => onEdit((a) => { a.splice(i, 1); }) }, t('Sil'))))))),
       h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px' },
         ...Object.entries(KINDS).map(([k, l]) => h('button', { class: 'btn small', type: 'button', onclick: () => onEdit((a) => { a.push({ no: nextCircuitNo(a), desc: l, kind: k, phase: CIRCUIT_DEFAULTS[k].phase, P: k === 'motor' ? 5.5 : k === 'aydinlatma' ? 1 : 2, L: 25 }); }) }, `+ ${l}`))));
@@ -406,7 +449,7 @@ async function wizardDialog() {
           row(t('ΔU referansı (YUKAKISI)'), sel(W.settings.vdRef, Object.entries(VD_REFS), (v) => set((w) => { w.settings.vdRef = v; }))),
           row(t('Norm profili (gerilim düşümü sınırları)'), sel(W.settings.normProfile, [['TR-ETTY', t('TR — İç Tesisler Yönetmeliği (pano sınırları)')], ['IEC', 'IEC 60364-5-52 Ek G']], (v) => set((w) => { w.settings.normProfile = v; }))),
           row(t('Yedek kaynak'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: b.on, onchange: (e) => set((w) => { w.backup.on = e.target.checked; }) }), t(' var')), ' ',
-            sel(b.kind, Object.entries(WIZ_BACKUP_KINDS), (v) => set((w) => { w.backup.kind = v; }), { disabled: !b.on }), ' ', txtIn(b.name, (v) => set((w) => { w.backup.name = v; }), '60px'),
+            sel(b.kind, Object.entries(WIZ_BACKUP_KINDS), (v) => set((w) => { w.backup.kind = v; }), { disabled: !b.on }), ' ', nameIn(b.name, (v) => set((w) => { w.backup.name = v; }), '60px', 'source'),
             ' Sr ', numIn(b.Sr, (v) => set((w) => { w.backup.Sr = v; }), '60px', { disabled: !b.on }),
             b.kind === 'gen' ? h('span', {}, ' x"d % ', numIn(b.xd2, (v) => set((w) => { w.backup.xd2 = v; }), '48px', { disabled: !b.on }), ' cos φr ', numIn(b.cosr, (v) => set((w) => { w.backup.cosr = v; }), '48px', { disabled: !b.on }))
               : h('span', {}, t(' Ik sınırı ×Ir '), numIn(b.Ilimit, (v) => set((w) => { w.backup.Ilimit = v; }), '48px', { disabled: !b.on })),
@@ -416,7 +459,7 @@ async function wizardDialog() {
         const m = W.main;
         return h('div', {},
           h('table', { class: 'count-table' }, h('tbody', {},
-            row(t('Pano adı · Un (V) · ks'), txtIn(m.name, (v) => set((w) => { w.main.name = v; }), '90px'), ' ', numIn(m.U, (v) => set((w) => { w.main.U = v; }), '60px'), ' ', numIn(m.ks, (v) => set((w) => { w.main.ks = v; }), '50px')),
+            row(t('Pano adı · Un (V) · ks'), nameIn(m.name, (v) => set((w) => { w.main.name = v; }), '90px'), ' ', numIn(m.U, (v) => set((w) => { w.main.U = v; }), '60px'), ' ', numIn(m.ks, (v) => set((w) => { w.main.ks = v; }), '50px')),
             row(t('Kaynak → ana pano hattı'), txtIn(m.feeder.cable, (v) => set((w) => { w.main.feeder.cable = v; }), '140px'), ' L ', numIn(m.feeder.L, (v) => set((w) => { w.main.feeder.L = v; }), '56px'), ' m · S ', numIn(m.feeder.S, (v) => set((w) => { w.main.feeder.S = v; }), '56px'), ' mm² · n ', numIn(m.feeder.n, (v) => set((w) => { w.main.feeder.n = v; }), '40px')))),
           h('div', { class: 'section-title' }, t('{name} devreleri', { name: m.name })),
           circuitsTable(m.circuits, (fn) => set((w) => { fn(w.main.circuits); })));
@@ -426,7 +469,7 @@ async function wizardDialog() {
         return h('div', {},
           ...W.feeders.map((p, i) => h('div', { style: 'border:1px solid var(--line,#444);padding:6px;margin-bottom:6px' },
             h('table', { class: 'count-table' }, h('tbody', {},
-              row(t('Tali pano · üst pano · ks'), txtIn(p.name, (v) => set((w) => { w.feeders[i].name = v; }), '90px'), ' ← ', sel(p.parent, [['', `(${W.main.name})`], ...names.filter((n) => n !== p.name).map((n) => [n, n])], (v) => set((w) => { w.feeders[i].parent = v; })), ' ', numIn(p.ks, (v) => set((w) => { w.feeders[i].ks = v; }), '50px'),
+              row(t('Tali pano · üst pano · ks'), nameIn(p.name, (v) => set((w) => { w.feeders[i].name = v; }), '90px'), ' ← ', sel(p.parent, [['', `(${W.main.name})`], ...names.filter((n) => n !== p.name).map((n) => [n, n])], (v) => set((w) => { w.feeders[i].parent = v; })), ' ', numIn(p.ks, (v) => set((w) => { w.feeders[i].ks = v; }), '50px'),
                 ' ', h('button', { class: 'btn small danger', type: 'button', onclick: () => set((w) => { w.feeders.splice(i, 1); }) }, t('Panoyu sil'))),
               row(t('Besleme hattı'), txtIn(p.feeder.cable, (v) => set((w) => { w.feeders[i].feeder.cable = v; }), '120px'), ' L ', numIn(p.feeder.L, (v) => set((w) => { w.feeders[i].feeder.L = v; }), '56px'), ' m · S ', numIn(p.feeder.S, (v) => set((w) => { w.feeders[i].feeder.S = v; }), '56px'), ' mm²'))),
             circuitsTable(p.circuits, (fn) => set((w) => { fn(w.feeders[i].circuits); })))),
@@ -449,7 +492,7 @@ async function wizardDialog() {
           try {
             const B = buildWizardProject(W);
             const D = W.settings.applyDimension ? wizardDimension(B, { catalog }) : { R: null, project: B.project };
-            report = wizardReport({ ...B, project: D.project }, { dim: D.R, catalog });
+            report = wizardReport({ ...B, project: { ...D.project, ext: { busway: getHost()?.project?.()?.ext?.busway } } }, { dim: D.R, catalog });
           } catch (err) { report = { error: err.message }; }
         }
         if (report.error) return h('div', { class: 'bad' }, report.error);

@@ -240,7 +240,7 @@
   "Ön kontrol raporu (PDF)": "Pre-check report (PDF)",
   "Bulgular (CSV)": "Findings (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Before submitting the project for approval, run the pre-check with \"Check\".",
-  "Tümünü göster ({code} süzgecini kaldır)": "Show all (remove {code} filter)",
+  "Tümünü göster ({code} filtresini kaldır)": "Show all (remove {code} filter)",
   "… {n} bulgu daha (CSV / PDF)": "… {n} more findings (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "Pre-check tab could not be drawn: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "No panel project: settings are stored in the project data",

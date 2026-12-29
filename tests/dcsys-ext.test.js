@@ -46,15 +46,13 @@ async function setup() {
   return { H, project, toasts, saved, saves: () => saves };
 }
 
-test('komutlar kayıtlı; DCKISADEVRE penceresi varsayılan durumu oluşturur ve sonucu gösterir', async () => {
+test('komutlar kayıtlı; DCKISADEVRE penceresi örnek sonucu gösterir, proje verisini ilk değişiklik oluşturur', async () => {
   const { H, project } = await setup();
   for (const c of ['DCKISADEVRE', 'DCKD', 'DCSC', 'AKUBOYUT', 'AKÜBOYUT', 'BATTSIZE', 'DCKISADEVRECSV']) assert.ok(registry.commands[c], c);
   assert.equal(project.ext?.[KEY], undefined, 'pencere açılmadan proje verisi oluşmaz');
   H.editor.run('DCKISADEVRE');
   await new Promise((r) => setTimeout(r, 0));
-  const st = project.ext[KEY];
-  assert.ok(st && st.usedSc && !st.usedBatt);
-  assert.equal(st.sc.sources.length, 2);
+  assert.equal(project.ext?.[KEY], undefined, 'pencereyi açmak örnek hesabı kaydetmez');
   const dlg = H.lastDlg;
   const total = find({ items: dlg.items }, (n) => n.attrs?.['data-dc'] === 'total');
   assert.match(textOf(total), /ip = .* kA, tp = .* ms, Ik = /);
@@ -65,6 +63,8 @@ test('komutlar kayıtlı; DCKISADEVRE penceresi varsayılan durumu oluşturur ve
   // kaynak ekle → yeniden çizim, durum güncel
   const addBtn = find({ items: dlg.items }, (n) => n.tag === 'button' && n.attrs?.['data-add'] === 'custom');
   addBtn.attrs.onclick();
+  const st = project.ext[KEY];
+  assert.ok(st && !st.usedSc && !st.usedBatt && !st.report, 'rapora kendiliğinden eklenmez');
   assert.equal(st.sc.sources.length, 3);
   // girdi değişikliği → hesap güncellenir
   const ik1 = computeSc().sc.total.Ik;
@@ -83,10 +83,9 @@ test('katalog kaydı seçimi: projeye gömülür, akü direnci kayıttan tamamla
   const recs = dcRecords('BATTERY');
   assert.ok(recs.length >= 2);
   assert.equal(dcRecords('RECTIFIER').length, 1);
+  const st = dcState();
   H.editor.run('DCKISADEVRE');
-  const st = project.ext[KEY];
   const sel = find({ items: H.lastDlg.items }, (n) => n.tag === 'select' && n.attrs?.['data-k'] === 'catalogId');
-  st.sc.sources[0].Ri_mOhm = null;
   sel.attrs.onchange({ target: { value: 'gen-dc-aku-vrla-2v-200ah-ornek' } });
   assert.equal(st.sc.sources[0].catalogId, 'gen-dc-aku-vrla-2v-200ah-ornek');
   assert.ok(CAT.store.layers.project.has('gen-dc-aku-vrla-2v-200ah-ornek'), 'kayıt projeye gömüldü');
@@ -98,13 +97,13 @@ test('katalog kaydı seçimi: projeye gömülür, akü direnci kayıttan tamamla
 test('AKUBOYUT: görev çevrimi düzenleme, KGK ve havalandırma; rapor bölümü ve LISP', async () => {
   const { H, project, saved } = await setup();
   H.editor.run('AKUBOYUT');
-  const st = project.ext[KEY];
-  assert.ok(st.usedBatt);
+  assert.equal(project.ext?.[KEY], undefined);
   const dlg = H.lastDlg;
   assert.match(textOf(find({ items: dlg.items }, (n) => n.attrs?.['data-dc'] === 'batt' && n.tag === 'div' && /Ah/.test(textOf(n)) && /C = F/.test(textOf(n)))), /C = F · Tt · DM · AF/);
   assert.match(textOf(find({ items: dlg.items }, (n) => n.attrs?.['data-dc'] === 'vent')), /m³\/h/);
-  const n0 = st.batt.periods.length;
+  const n0 = dcRead().batt.periods.length;
   find({ items: dlg.items }, (n) => n.attrs?.['data-act'] === 'addp').attrs.onclick();
+  const st = project.ext[KEY];
   assert.equal(st.batt.periods.length, n0 + 1);
   find({ items: dlg.items }, (n) => n.attrs?.['data-act'] === 'delp').attrs.onclick();
   assert.equal(st.batt.periods.length, n0);
@@ -118,8 +117,8 @@ test('AKUBOYUT: görev çevrimi düzenleme, KGK ve havalandırma; rapor bölüm�
   const B = computeBattery();
   assert.ok(B.ups.autonomy.ok);
   // rapor: her iki bölüm (kısa devre penceresi de kullanılmış say), Doan etiketi
-  assert.equal(st.usedSc, false);
-  st.usedSc = true;
+  assert.equal(st.usedSc, false); assert.equal(st.usedBatt, false);
+  st.usedSc = true; st.usedBatt = true;
   const out = [];
   const D = { heading: (t) => out.push(['h', t]), para: (t) => out.push(['p', t]), kv: (rows) => out.push(['kv', rows.map((r) => r.join(': ')).join(' | ')]), table: (c, rows) => out.push(['t', rows.map((r) => r.join(' ')).join(' | ')]) };
   reportSection(D, st);

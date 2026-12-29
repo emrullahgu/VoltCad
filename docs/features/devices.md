@@ -115,7 +115,7 @@ VoltCAD'in kendi çizimleridir; IEC 60617 veri tabanındaki genel gösterim **fi
 | `VC_KESINTI` | Kesinti noktası (ok başı) | interrupt | 1 üst |
 | `VC_PE` | Koruma iletkeni (toprak + daire) | pe | PE üst |
 
-Semboller mevcut `SYMBOLS` listesinin sonuna eklenir; Semboller sekmesi, Paletler ve SEMBOL aracı onları kendiliğinden gösterir (`sema` grubu, oto. katman `E-KUMANDA`). Patlatılmış sembol araması (COUNT) için hepsinin doğru parçası vardır.
+Semboller mevcut `SYMBOLS` listesinin sonuna eklenir; Semboller sekmesi, Paletler ve SEMBOL aracı onları kendiliğinden gösterir (`sema` grubu, oto. katman `E-KUMANDA`). Parçalanmış sembol araması (COUNT) için hepsinin doğru parçası vardır.
 
 ## Nerede saklanır
 - `.vcad`: ayarlar, öznitelikler, işlev türleri ve kontak görüntüleri saklanır.

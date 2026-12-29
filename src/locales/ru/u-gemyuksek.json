@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title}: не соответствует — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title}: проверить нельзя — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title}: результат устарел, пересчитайте — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "Этот результат устарел: модель сети, таблица щита или настройки изменились после расчёта. Нажмите «{button}».",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "Не удалось изменить чертёж (только чтение или операция отклонена): размещение не нанесено на чертёж",
+  "arazi ve taşıyıcı denetimleri": "проверки рельефа и опорной конструкции",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "исходные данные являются ВЫМЫШЛЕННЫМ примером — это не результат проекта",
+  "yük listesi panolardan alındıktan sonra değişti": "список нагрузок изменился после получения из щитов"
+}

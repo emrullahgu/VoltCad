@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}: 모든 고장 조건에서 조합을 평가할 수 없어 값을 제안하지 않음 ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}: 모든 고장 조건에서 조합을 평가할 수 없어 값을 제안하지 않음 ({reason})",
   "Kablo Um (kV)": "케이블 Um (kV)",
   "Kablo uzunluğu": "케이블 길이",
   "Gerilim düşümü sınırı (%)": "전압강하 한도 (%)",
@@ -50,8 +50,8 @@
   "Ib: yük akışından (sürücünün giriş güç katsayısıyla)": "Ib: 조류 계산 결과 (인버터 입력 역률 적용)",
   "Ib: \"{mode}\" işletme modundaki giriş akımı (PANO ile aynı)": "Ib: 운전 모드 \"{mode}\"의 인입 전류 (PANEL과 동일)",
   "Ib: anma gerilimindeki talep akımı (PANO ile aynı)": "Ib: 정격전압에서의 수요전류 (PANEL과 동일)",
-  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi": "조류 계산 {I} A > 1.05·In: 선로 말단의 낮아진 전압에서 전류가 기기의 부동작 한계를 초과 — 확인 불가",
-  "Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor": "조류 계산(낮아진 전압) {I} A; 기기의 부동작 한계 1.05·In = {In} A를 초과하지 않음",
+  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi": "조류 계산 {I} A > 1.05·In: 선로 말단의 낮아진 전압에서 전류가 한계로 삼은 가장 낮은 규약 부동작 전류를 초과(IEC 60947-2: 1.05·In, IEC 60898-1: 1.13·In) — 확인 불가",
+  "Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor": "조류 계산(낮아진 전압) {I} A; 가장 낮은 규약 부동작 전류 1.05·In = {In} A를 초과하지 않음",
   "Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır": "전류를 계산할 수 없는 추가 전원: {list}. 최대 단락전류는 하한값일 뿐임",
   "Kesiti büyütün ya da hattı kısaltın": "단면적을 늘리거나 선로를 줄이십시오",
   "Kesiti büyütün ya da koruma süresini kısaltın": "단면적을 늘리거나 보호 시간을 줄이십시오",

@@ -161,12 +161,12 @@ test('6: AuxHeader\'daki $HANDSEED kopyası bulunamazsa ekleme reddedilir (bayat
   const L = await getLib();
   const s = new InplaceR2010(R2018); const aux = s.doc.section('AcDb:AuxHeader'); aux.data = aux.data.slice(); aux.data[85] ^= 0x55;
   s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { layer: 0x10 });
-  assert.throws(() => s.save(), /AuxHeader/);
+  assert.throws(() => s.save(), /yeni nesne eklenemiyor\. Dosyanız değişmedi/);
   const d = new InplaceR2010(R2018); const ax = d.doc.section('AcDb:AuxHeader'); ax.data = ax.data.slice(); ax.data[85] ^= 0x55;
   d.deleteEntity(0x177); assert.doesNotThrow(() => d.save());
   const o = new InplaceR2000(R2000); const l = o.doc.locators.find((x) => x.nr === 5); const bad = R2000.slice(); bad[l.at + 79] ^= 0x55;
   const r = await quiet(() => saveInplace(bad, [{ op: 'add', type: 'LINE', p1: { x: 0, y: 0 }, p2: { x: 1, y: 1 }, layer: 0x10 }], { lib: L }));
-  assert.equal(r.ok, false); assert.equal(r.bytes, undefined); assert.match(r.reason, /AuxHeader/);
+  assert.equal(r.ok, false); assert.equal(r.bytes, undefined); assert.match(r.reason, /yeni nesne eklenemiyor\. Dosyanız değişmedi/);
 });
 
 // ---------------------------------------------------------------- 8) LibreDWG denetimi
@@ -380,5 +380,7 @@ test('özgün sürümle başka klasöre kayıt: göreli dış referans yolu değ
     A.doc.blocks.set('ref', { name: 'ref', basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: '.\\ref.dxf', pathType: 'relative', found: 'C:\\x\\ref.dxf', file: 'ref.dxf', status: 'loaded' } }); bitti();
     assert.equal(await A.ui.saveBackDwg({ saveAs: true }), true);
     assert.equal(A.saves.length, 1, JSON.stringify(A.toasts)); assert.equal(A.toasts.filter(([m, err]) => err && /güncellenemedi \(\.\\ref\.dxf\)/.test(m)).length, n, JSON.stringify(A.toasts));
+    const son = A.toasts.filter(([m]) => /özgün sürümle kaydedildi/.test(m)); assert.equal(A.toasts.at(-1), son[0], 'doğrulama notu ile uyarı tek bildirimdedir (ayrı yazılsa uyarı notu silerdi)');
+    assert.deepEqual(son.map(([m, err]) => [m.includes(A.ui.INPLACE_VALIDATION_NOTE), /güncellenemedi/.test(m), err]), [[true, !!n, !!n]]);
   }
 });

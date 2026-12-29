@@ -15,7 +15,7 @@
   "çizgi tipi {c}": "线型 {c}",
   "kalınlık {c}": "线宽 {c}",
   "saydamlık %{c}": "透明度 {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "视口 {n}：冻结 {list}；替代 {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "视口 {n}：冻结 {list}；替代 {list2}",
   "Pencerede dondur": "在视口中冻结",
   "Pencerede çöz": "在视口中解冻",
   "Pencere görünürlüğünü sıfırla": "重置视口可见性",
@@ -34,11 +34,11 @@
   "Saydamlık 0–90 arasında olmalı": "透明度必须介于 0 和 90 之间",
   "Katman adları (virgülle, * ? kullanılabilir)": "图层名称（以逗号分隔，可使用 * ?）",
   "Bu paftada pencere yok.": "此布局中没有视口。",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "在所有视口中冻结的新图层的名称",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "在所有视口中冻结的新图层的名称",
   "Geçersiz katman adı: {c}": "图层名称无效：{c}",
   "Bu adlarda katman zaten var.": "已存在使用这些名称的图层。",
-  "Pencerelerde donuk yeni katman": "在视口中冻结的新图层",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "在视口中冻结的新图层",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "other": "已添加 {n} 个图层；在所有视口中均冻结"
   },
   "Varsayılanı değişecek katmanlar": "要更改默认设置的图层",
@@ -58,7 +58,7 @@
   "Yeni pencerelerde dondur": "在新视口中冻结",
   "Kalınlık (mm)": "线宽 (mm)",
   "Saydamlık %": "透明度 %",
-  "Yeni pencerede donuk": "在新视口中冻结",
+  "Yeni pencerede dondurulmuş": "在新视口中冻结",
   "{n} katman daha var; aramayla daraltın": {
     "other": "还有 {n} 个图层；请通过搜索缩小范围"
   },

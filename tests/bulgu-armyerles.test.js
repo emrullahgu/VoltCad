@@ -32,7 +32,7 @@ test('ARMYERLES: boş U0, Ē, MF, H ya da çalışma düzlemi 0 sayılmaz; pence
   const n = armatur(k.doc); assert.ok(n > 0);
   k.ed.sel = new Set([k.oda]);
   await k.ed.run('ARMYERLES');
-  for (const [etiket, v0] of [['En küçük U0', '0,6'], ['Hedef Ē [lx]', '500'], ['Bakım faktörü MF', '0,8'], ['Oda yüksekliği H [m] (ODA yoksa)', '3'], ['Çalışma düzlemi [m] (ODA yoksa)', '0,85'], ['Sarkma [m] (ODA yoksa)', '0']]) {
+  for (const [etiket, v0] of [['En küçük Uo', '0,6'], ['Hedef Ē [lx]', '500'], ['Bakım faktörü MF', '0,8'], ['Oda yüksekliği H [m] (ODA yoksa)', '3'], ['Çalışma düzlemi [m] (ODA yoksa)', '0,85'], ['Sarkma [m] (ODA yoksa)', '0']]) {
     k.yaz(etiket, '');
     for (const d of ['Hesapla', 'Yerleştir', 'Yerleştir']) { // ikinci basış da varsayılanla geçmemeli
       k.bas(d);
@@ -42,7 +42,7 @@ test('ARMYERLES: boş U0, Ē, MF, H ya da çalışma düzlemi 0 sayılmaz; pence
     assert.equal(k.H.kapandi, false); assert.equal(armatur(k.doc), n); assert.equal(k.msgs.length, 0, etiket);
     k.yaz(etiket, v0);
   }
-  k.yaz('En küçük U0', '0'); k.bas('Hesapla'); assert.match(textOf(k.H.dlg), /≥/, 'yazılan 0 geçerlidir');
+  k.yaz('En küçük Uo', '0'); k.bas('Hesapla'); assert.match(textOf(k.H.dlg), /≥/, 'yazılan 0 geçerlidir');
   // hesaplanamayan oda: neden gösterilir, kapanmaz
   k.yaz('Hedef Ē [lx]', '0'); k.bas('Yerleştir');
   assert.equal(k.H.kapandi, false); assert.match(textOf(k.H.dlg), /Hedef Ē > 0/); assert.equal(armatur(k.doc), n);

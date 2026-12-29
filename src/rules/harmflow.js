@@ -20,9 +20,10 @@ export const HFLOW_CODES = {
   'HFLOW.EMISLV': { severity: 'unchecked', title: t('Emisyon tahsisi yapılmadı: PCC AG (OG/YG PCC gerekir)'), clause: t('IEC TR 61000-3-6:2008 aşama 2 (OG madde 8.2) — AG PCC kapsam dışı'), fix: t('OG şebeke / trafo OG barasını PCC olarak modelleyin ya da AG için işletmeci sınırlarını kullanın') },
   'HFLOW.EMISX': { severity: 'warning', title: t('Üst şebekeden aktarılan pay planlama seviyesini dolduruyor (G_h = 0)'), clause: t('IEC TR 61000-3-6:2008 aşama 2 küresel katkı'), fix: t('T_hUS ve üst şebeke planlama seviyesini işletmeciyle doğrulayın') },
   'HFLOW.VERI': { severity: 'unchecked', title: t('Harmonik sınırları kontrol edilemedi: dal ya da yük verisi eksik'), clause: t('IEEE 519-2022 5.1, Tablo 1'), fix: t('Kablo boyunu, kesitini, bara kanalı X′ değerini ve yüklerin gücünü / cos φ değerini girin') },
+  'HFLOW.SINIR': { severity: 'unchecked', title: t('Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok'), clause: t('IEEE 519-2022 5.1, Tablo 1'), fix: t('HARMONIKAG sekmesinde sınır profilini ve IL değerini girin') },
   'HFLOW.INPUT': { severity: 'unchecked', title: t('Ağ harmonik çalışması hesaplanamadı'), clause: '', fix: t('HARMONIKAG sekmesinde ağ ve spektrum verisini denetleyin') },
 };
-const MAP = { thdv: 'HFLOW.THDV', vh: 'HFLOW.VH', plan: 'HFLOW.PLAN', tdd: 'HFLOW.TDD', ih: 'HFLOW.IH', res: 'HFLOW.RES', capDuty: 'HFLOW.CAPDUTY', emission: 'HFLOW.EMIS', emisExhausted: 'HFLOW.EMISX', emisLv: 'HFLOW.EMISLV', cableMissing: 'HFLOW.VERI' };
+const MAP = { thdv: 'HFLOW.THDV', vh: 'HFLOW.VH', plan: 'HFLOW.PLAN', tdd: 'HFLOW.TDD', ih: 'HFLOW.IH', res: 'HFLOW.RES', capDuty: 'HFLOW.CAPDUTY', emission: 'HFLOW.EMIS', emisExhausted: 'HFLOW.EMISX', emisLv: 'HFLOW.EMISLV', cableMissing: 'HFLOW.VERI', noLimit: 'HFLOW.SINIR' };
 
 /** Çalışma sonucu → ham bulgular (bulgu kimliği: kod + düğüm; çizim nesnesinden bağımsız) */
 export function harmflowFindings(S, { panelRefs = null } = {}) {
@@ -32,9 +33,10 @@ export function harmflowFindings(S, { panelRefs = null } = {}) {
     if (!code) continue;
     const node = (i.ids || [])[0] || '';
     const panel = node.startsWith('P:') ? node.slice(2) : null;
+    const key = i.data?.std ? `${node}:${i.data.std}` : node; // aynı barada birden çok standart: ayrı bulgu
     const ents = panel && typeof panelRefs === 'function' ? panelRefs(panel) : [];
     const refs = { uids: [], panel, circuit: null, ents };
-    out.push({ code, severity: HFLOW_CODES[code].severity, message: t('Harmonik ağ: {text}', { text: i.text }), key: node, refs, id: findingId(code, { panel }, node), data: i.data ?? null });
+    out.push({ code, severity: HFLOW_CODES[code].severity, message: t('Harmonik ağ: {text}', { text: i.text }), key, refs, id: findingId(code, { panel }, key), data: i.data ?? null });
   }
   return out;
 }

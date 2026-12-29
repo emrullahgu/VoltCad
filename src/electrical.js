@@ -9,8 +9,8 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { polyLength as polyLen } from './gripedit.js';
 import { withSection } from './cabletext.js';
 import { blockEntities, insertCount, visState } from './count.js';
-import { lowerFirst, fmtNum, t, brokenDigits } from './i18n.js';
-import { mul, translate, rotate, scale, apply } from './geometry.js';
+import { lowerFirst, fmtNum, t, tn, brokenDigits } from './i18n.js';
+import { mul, translate, rotate, scale, apply, cellOffsets } from './geometry.js';
 import { UNIT_METERS } from './units.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
@@ -130,6 +130,11 @@ export function parsePowerW(text) {
 /** W → GUC metni: en çok 2 ondalık ("12.125" gibi üç haneli ondalık binlik sayılıp 1000 kat okunurdu) */
 export const powerText = (W) => String(+(+W).toFixed(2));
 
+/** Eklemedeki her sembolün yeri: dizi eklemede (MINSERT) sütun × satır nokta, ilki ekleme noktası */
+export function symbolPts(e) {
+  const p = insXY(e);
+  return e.columnCount > 1 || e.rowCount > 1 ? [...cellOffsets(e)].map(([x, y]) => [p[0] + x, p[1] + y]) : [p];
+}
 export const circuitKey = (pano, devre) => `${pano}/${devre}`;
 
 /**
@@ -164,7 +169,7 @@ export function nestedCircuits(doc) {
   return out;
 }
 
-/** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, badPower: gücü boş / okunamayan adet, types: Map(label → adet), pts} */
+/** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, badPower: gücü boş / okunamayan adet, types: Map(label → adet), pts: ekleme noktaları, cells: ekleme başına her sembolün yeri} */
 export function collectCircuits(doc) {
   const m = new Map();
   const unassigned = [];
@@ -174,12 +179,12 @@ export function collectCircuits(doc) {
     const pano = getAttr(e, 'PANO'), devre = getAttr(e, 'DEVRE');
     if (!pano || !devre) { unassigned.push(id); continue; }
     const k = circuitKey(pano, devre);
-    const c = m.get(k) || { pano, devre, ids: [], W: 0, types: new Map(), cats: new Set(), pts: [], keys: new Set(), badPower: 0 };
+    const c = m.get(k) || { pano, devre, ids: [], W: 0, types: new Map(), cats: new Set(), pts: [], cells: [], keys: new Set(), badPower: 0 };
     const n = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
     const guc = getAttr(e, 'GUC'), W = parsePowerW(guc); // boş güç de bilinmiyordur: 0 sayılsaydı devrenin gücü eksik çıkardı
     c.ids.push(id); c.W += (W ?? 0) * n; if (W == null) c.badPower += n;
     const t = typeKey(e); c.types.set(t.label, (c.types.get(t.label) || 0) + n); c.cats.add(t.cat); c.keys.add(t.key);
-    c.pts.push(insXY(e));
+    const at = symbolPts(e); c.pts.push(at[0]); c.cells.push(at);
     m.set(k, c);
   }
   return { circuits: m, unassigned };
@@ -339,6 +344,21 @@ export function routeLengths(doc, panels = []) {
   return m;
 }
 
+/** Blok ya da dış referans içindeki güzergâhlar: 'PANO/DEVRE' → eklemelerdeki uzunluklar (çizim birimi). Boyu ölçülmez; yalnız silinmiş sayılmasın diye aranır */
+export function nestedRoutes(doc, panels = []) {
+  const memo = new Map(), out = new Map(), put = (m, k, v) => m.set(k, (m.get(k) || new Set()).add(v));
+  const inside = (name, stack) => {
+    if (memo.has(name)) return memo.get(name);
+    const m = new Map(), ents = stack.includes(name) ? [] : doc.blocks.get(name)?.entities || [];
+    for (const [k, v] of routeLengths({ blocks: doc.blocks, order: ents.map((_, i) => i), items: new Map(ents.map((e, i) => [i, { e }])) }, panels)) put(m, k, v);
+    for (const e of ents) if (e?.type === 'INSERT') for (const [k, s] of inside(e.name, [...stack, name])) for (const v of s) put(m, k, v * Math.abs(e.xScale || 1));
+    memo.set(name, m);
+    return m;
+  };
+  for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e?.type === 'INSERT' && !isLoadSymbol(e)) for (const [k, s] of inside(e.name, [])) for (const v of s) put(out, k, v * Math.abs(e.xScale || 1)); }
+  return out;
+}
+
 /**
  * Güzergâhın uğramadığı semboller (sembol ya da pano sonradan taşınmış, kopyalanmış): güzergâh boyu gerçek hattın boyu değildir.
  * Yalnız programın çizdiği biçimdeki güzergâha bakılır (_circuit alanlı ya da devrenin sembollerinin en az yarısı köşesinde); elle çizilmiş
@@ -356,7 +376,10 @@ export function offRoute(doc, circuits = collectCircuits(doc).circuits, panels =
     r.own &&= !!e._circuit; segs.set(key, r);
   }
   if (!segs.size) return out;
-  const size = (id) => { const b = doc.items.get(id)?.bbox, w = b ? Math.max(b[2] - b[0], b[3] - b[1]) : 0; return w > 0 && Number.isFinite(w) ? w : Math.abs(doc.items.get(id)?.e.xScale || 1); };
+  const size = (id, at = []) => { // dizi eklemede kutunun hücre yayılımı çıkarılır: sınır tek sembolün büyüklüğüdür
+    const b = doc.items.get(id)?.bbox, span = (k) => { let a = Infinity, z = -Infinity; for (const p of at) { a = Math.min(a, p[k]); z = Math.max(z, p[k]); } return at.length ? z - a : 0; };
+    const w = b ? Math.max(b[2] - b[0] - span(0), b[3] - b[1] - span(1)) : 0; return w > 0 && Number.isFinite(w) ? w : Math.abs(doc.items.get(id)?.e.xScale || 1);
+  };
   const dist = (s, [x, y]) => Math.min(...s.map(([a, b]) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0;
     return Math.max(0, Math.hypot(a[0] + dx * u - x, a[1] + dy * u - y) - (Math.abs(a[2]) * Math.sqrt(L)) / 2); // yay parçası kirişinden en çok sehim kadar uzaktır
@@ -364,9 +387,9 @@ export function offRoute(doc, circuits = collectCircuits(doc).circuits, panels =
   const pans = new Map(); // pano adı → çizimdeki pano sembolleri
   for (const id of doc.order) { const e = doc.items.get(id)?.e, p = e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano' ? getAttr(e, 'PANO') : null; if (p) pans.set(p, [...(pans.get(p) || []), id]); }
   for (const [key, r] of segs) {
-    const c = circuits.get(key), at = c.ids.map((id) => size(id));
-    if (!r.s.length || (!r.own && c.pts.filter((p, i) => r.v.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= at[i] * 1e-3)).length * 2 < c.ids.length)) continue;
-    const ids = c.ids.filter((_, i) => dist(r.s, c.pts[i]) > at[i]), pn = pans.get(c.pano);
+    const c = circuits.get(key), at = c.ids.map((id, i) => size(id, c.cells[i]));
+    if (!r.s.length || (!r.own && c.cells.filter((l, i) => l.some((p) => r.v.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= at[i] * 1e-3))).length * 2 < c.ids.length)) continue;
+    const ids = c.ids.filter((_, i) => c.cells[i].some((p) => dist(r.s, p) > at[i])), pn = pans.get(c.pano);
     const panel = r.own && !!pn && !pn.some((id) => dist(r.s, insXY(doc.items.get(id).e)) <= size(id));
     if (ids.length || panel) out.set(key, { ids, panel });
   }
@@ -425,19 +448,32 @@ export const lengthUnknownText = () => t('çizimin birimi belirtilmemiş, güzer
  * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
  * snap: çizim tarafı (drawingSnap); çok pano birden güncellenirken bir kez okunur, verilmezse çizim taranır.
- * @returns {{changes: string[], added: string[], stale: string[]}}
+ * Satırda _ciz = {P, L, r}: çizimden gelen son değerler (r: paysız güzergâh, m). Cetveldeki P / L bundan farklıysa elle yazılmıştır.
+ * _ciz.el = {P?, L?}: değer elle yazıldı (markHand); çizimdekiyle rastlantı sonucu aynı çıksa da öyle kalır, ancak çizimdeki değer alınınca kalkar.
+ * hand: elle yazılmış değer — 'take' çizimdekiyle değişir; 'keep' korunur; 'same' çizimdeki karşılığı son aktarımdan beri değişmediyse
+ * korunur (DEVRE / AUTODEVRE: başka devreye dokunan komut elle yazılanı silmez). Korunan değer changes'ta söylenir.
+ * @returns {{changes: string[], added: string[], stale: string[], hand: {no, field: 'P'|'L', from: number, to: number}[]}} hand: çizimden gelmediği hâlde çizimdekinden farklı olan değerler
  */
-export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [], snap = drawingSnap(doc, [pn.name, ...panels]) } = {}) {
+export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [], snap = drawingSnap(doc, [pn.name, ...panels]), hand: mode = 'take' } = {}) {
   const { circuits, routes, nested } = snap;
-  const changes = [], added = [], noUnit = lengthUnknown(doc);
+  const hand = [], changes = [], added = [], noUnit = lengthUnknown(doc);
   let skippedL = false;
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
+  const set = (row, field, to, now) => { // now: _ciz'e yazılacak çizim değerleri
+    const { el, ...z } = row._ciz || {}, cur = +row[field], typed = cur > 0 && cur !== to && (z[field] !== cur || !!el?.[field]), unit = field === 'P' ? 'kW' : 'm';
+    const own = typed || (cur > 0 && cur === to && (!!el?.[field] || (z[field] != null && z[field] !== cur && now[field] === to))); // önceki çizim değerinden farklıydı: elle yazılmıştı
+    const mark = (on) => { const e = { ...el }; if (on) e[field] = true; else delete e[field]; row._ciz = { ...z, ...now, ...(Object.keys(e).length ? { el: e } : {}) }; };
+    mark(own);
+    if (typed) hand.push({ no: String(row.no), field, from: cur, to });
+    if (typed && (mode === 'keep' || (mode === 'same' && z[field] != null && Object.entries(now).every(([k, v]) => k === 'L' || z[k] === v)))) changes.push(t('{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})', { no: row.no, alan: field, elle: `${num(cur)} ${unit}`, cizim: `${num(to)} ${unit}` }));
+    else if (+row[field] !== to) { changes.push(`${row.no}: ${field} ${num(row[field])} → ${num(to)} ${unit}`); row[field] = to; mark(false); }
+  };
   const syncL = (row, key) => {
     const r = routes.get(key);
     if (!r) return;
     if (noUnit) { skippedL = true; return; }
     const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
-    if (+row.L !== L) { changes.push(`${row.no}: L ${num(row.L)} → ${num(L)} m`); row.L = L; }
+    set(row, 'L', L, { L, r: +(r * unitM).toFixed(2) });
   };
   for (const c of circuits.values()) {
     if (c.pano !== pn.name) continue;
@@ -454,7 +490,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     const known = gap ? markPowerGap(row, P, powerGapTrace(key, c, nested.get(key))) : false;
     if (!gap) clearPowerGap(row);
     const Pn = gap ? Math.max(+row.P || 0, P) : P; // eksikte bilinen toplam alt sınırdır
-    if (+row.P !== Pn) { changes.push(`${row.no}: P ${num(row.P)} → ${num(Pn)} kW`); row.P = Pn; }
+    set(row, 'P', Pn, { P });
     if (inBlk && !known) changes.push(nestedText(row.no, inBlk));
     if (c.badPower && !known) changes.push(t('{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir', { no: row.no, n: c.badPower, P: num(row.P) }));
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
@@ -474,5 +510,23 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   if (skippedL) changes.push(lengthUnknownText());
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
   if (added.length) pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
-  return { changes, added, stale };
+  return { changes, added, stale, hand };
+}
+
+/** Cetvelde elle yazılan P / L: çizimden güncelleme bu değeri sormadan değiştirmez */
+export function markHand(row, field) { if (field === 'P' || field === 'L') row._ciz = { ...row._ciz, el: { ...row._ciz?.el, [field]: true } }; }
+
+/** Elle yazılmış değerlere ne olduğu (korundu ya da çizimdekiyle değişti): [{name, changes, hand}] → satırlar */
+export const handLines = (list) => list.flatMap(({ name, changes, hand }) => changes.filter((c) => hand.some((x) => c.startsWith(`${x.no}: `))).map((c) => `${name}/${c}`));
+
+/**
+ * Cetveli çizimden güncellemeden önce: elle yazılmış P / L değişecekse sorar. run(hand) → sonuç; sorulacak değer yoksa hemen çalışır.
+ * @param {(hand: string) => {name?: string, hand: object[]}[]} trial panoların kopyasında deneme
+ */
+export async function syncAsking(trial, confirm, run) {
+  const num = (v) => fmtNum(v) || '—', by = trial.flatMap(({ name, hand }) => hand.map((x) => `${name ? `${name}/` : ''}${x.no}: ${x.field} ${num(x.from)} → ${num(x.to)} ${x.field === 'P' ? 'kW' : 'm'}`));
+  if (!by.length) return run('take');
+  const more = by.length - 12, list = by.slice(0, 12).join('; ') + (more > 0 ? `; ${tn('ve {n} değer daha', more)}` : '');
+  const a = await confirm(t('Cetveli çizimden güncelle'), `${t('Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.', { list })} ${t('Korunan değer çizimden farklı kaldıkça panonun genel sonucu "kontrol edilemedi" olur.')}`, t('Elle yazılanı koru'), t('Çizimdekini al'));
+  return a ? run(a === 'alt' ? 'take' : 'keep') : undefined;
 }

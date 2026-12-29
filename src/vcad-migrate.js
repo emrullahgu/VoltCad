@@ -56,7 +56,7 @@ export function migrateVcad(o, info = null) {
   const rep = { assigned: 0, duplicates: 0 };
   while (v < VCAD_VERSION) {
     const fn = MIGRATIONS[v];
-    if (typeof fn !== 'function') throw new Error(t('.vcad v{v} → v{next} göçü tanımlı değil', { v, next: v + 1 }));
+    if (typeof fn !== 'function') throw new Error(t('.vcad v{v} → v{next} dönüşümü tanımlı değil', { v, next: v + 1 }));
     o = fn(o, rep) || o;
     v++;
     o.version = v;

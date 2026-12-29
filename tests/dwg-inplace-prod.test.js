@@ -229,9 +229,9 @@ test('kayıt planı: desteklenmeyen her değişiklik planı reddeder (kullanıc�
 });
 
 test('ileti çevirisi: statik ve şablonlu iletiler arayüz diline çevrilir', () => {
-  const tr = (s, p) => (s === '{h} varlığının sahibi olan blok kaydı bulunamadı' ? `no owner ${p.h}` : s === 'çizim sırası değişti' ? 'draw order changed' : s);
+  const tr = (s, p) => (s === '{h} nesnesinin sahibi olan blok kaydı bulunamadı' ? `no owner ${p.h}` : s === 'çizim sırası değişti' ? 'draw order changed' : s);
   assert.equal(trInplaceMsg('çizim sırası değişti', tr), 'draw order changed');
-  assert.equal(trInplaceMsg('1F varlığının sahibi olan blok kaydı bulunamadı', tr), 'no owner 1F');
+  assert.equal(trInplaceMsg('1F nesnesinin sahibi olan blok kaydı bulunamadı', tr), 'no owner 1F');
   assert.equal(trInplaceMsg('bilinmeyen ileti', tr), 'bilinmeyen ileti');
 });
 
@@ -252,7 +252,7 @@ test('arayüz modülü: komut, inceleme modu sınıfı ve doğrulama notu kaynak
   const src = fs.readFileSync(new URL('../src/ext/dwginplace.js', import.meta.url), 'utf8');
   assert.match(src, /registerCommand\(\['DWGSAVEBACK'/);
   assert.match(src, /registerSaveHandler\(/);
-  assert.match(src, /AutoCAD \/ ODA File Converter ile açma ve AUDIT doğrulaması henüz yapılmadı/);
+  assert.match(src, /Dosya AutoCAD\\'de denenmedi, yalnız program içinde yeniden okunarak doğrulandı\. Teslimden önce AutoCAD\\'de açıp AUDIT çalıştırın/);
   const mode = fs.readFileSync(new URL('../src/review/mode.js', import.meta.url), 'utf8');
   assert.match(mode, /'dwgsaveback'/);
 });

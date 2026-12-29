@@ -11,6 +11,7 @@ const FIX = {
   loop: t('Besleme döngüsünü kırın (üst pano alanları)'),
   duplicatePanel: t('Pano adlarını benzersiz yapın'),
   duplicateCircuit: t('Cetveldeki devre numaralarını benzersiz yapın'),
+  noCircuitNo: t('Pano cetvelinde her devreye panoda tekil bir numara verin'),
   driverConflict: t('Farklı devrelerin güzergâhlarını ayırın ya da sembol özniteliklerini düzeltin'),
   panelShort: t('İki pano barasını birleştiren güzergâhı ayırın'),
   panelMismatch: t('Güzergâhın başladığı pano ile devrenin panosunu eşleştirin'),
@@ -33,12 +34,12 @@ const MAX_ENTS = 5000;
 /** Tek grafik bulgusu → ham bulgu */
 export function netIssueToFinding(G, i) {
   const ents = [...(i.refs || [])];
-  const uids = new Set();
+  const uids = new Set(), puids = new Set();
   const pk = new Set(), ck = new Set();
   let panel = null, circuit = null;
   for (const k of i.keys || []) {
     const n = G.nodes.get(k);
-    if (n?.uid) uids.add(n.uid);
+    if (n?.uid) (n.kind === 'panel' ? puids : uids).add(n.uid); // panonun iç kimliği bulguyu değiştirmez (src/rules.js puids)
     if (n?.refs && ents.length < MAX_ENTS) ents.push(...n.refs);
     if (k.startsWith('P:')) pk.add(k.slice(2));
     else if (k.startsWith('C:')) ck.add(k.slice(2));
@@ -48,16 +49,16 @@ export function netIssueToFinding(G, i) {
   for (const r of ents) if (r?.uid) uids.add(r.uid);
   return {
     code: `NET.${String(i.kind).toUpperCase()}`, severity: i.severity, message: i.text, fix: FIX[i.kind] || null,
-    refs: { uids: [...uids], panel, circuit, ents: ents.slice(0, MAX_ENTS) }, key: (i.keys || []).join(','), data: { kind: i.kind },
+    refs: { uids: [...uids], ...(puids.size ? { puids: [...puids] } : {}), panel, circuit, ents: ents.slice(0, MAX_ENTS) }, key: (i.keys || []).join(','), data: { kind: i.kind },
   };
 }
 
 export default {
   id: 'net', name: t('Bağlantı grafiği'), version: '1', source: 'net',
-  desc: t('NETDENETIM bulguları: besleme döngüsü, enerjisiz yük, sürücü çakışması, sahipsiz sembol, eksik pano/devre'),
+  desc: t('NETDENETIM bulguları: besleme döngüsü, enerjisiz yük, devre çakışması, sahipsiz sembol, eksik pano/devre'),
   rules: [{
     code: 'NET', scope: 'project', severity: 'warning', clause: '',
-    title: t('Bağlantı grafiği bulguları (sürücü / bağlantı denetimi)'),
+    title: t('Bağlantı grafiği bulguları (devre / bağlantı denetimi)'),
     codes: Object.keys(FIX).map((k) => `NET.${k.toUpperCase()}`),
     check: (t, ctx) => {
       const G = ctx.net();

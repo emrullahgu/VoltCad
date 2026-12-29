@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down} : aucune valeur proposée, le couple n’a pas pu être évalué pour chaque cas de défaut ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down} : aucune valeur proposée, le couple n’a pas pu être évalué pour chaque cas de défaut ({reason})",
   "Kablo Um (kV)": "Um du câble (kV)",
   "Kablo uzunluğu": "Longueur du câble",
   "Gerilim düşümü sınırı (%)": "Limite de chute de tension (%)",
@@ -50,8 +50,8 @@
   "Ib: yük akışından (sürücünün giriş güç katsayısıyla)": "Ib : d’après l’écoulement de charge (avec le facteur de puissance d’entrée du variateur)",
   "Ib: \"{mode}\" işletme modundaki giriş akımı (PANO ile aynı)": "Ib : courant d’arrivée en mode d’exploitation « {mode} » (comme dans PANEL)",
   "Ib: anma gerilimindeki talep akımı (PANO ile aynı)": "Ib : courant d’emploi à la tension nominale (comme dans PANEL)",
-  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi": "L’écoulement de charge donne {I} A > 1,05·In : avec la tension réduite en bout de ligne, le courant dépasse la limite de non-déclenchement de l’appareil — non vérifiable",
-  "Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor": "L’écoulement de charge (à tension réduite) donne {I} A ; la limite de non-déclenchement de l’appareil 1,05·In = {In} A n’est pas dépassée",
+  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi": "La répartition de charge donne {I} A > 1,05·In : avec la tension réduite en bout de ligne, le courant dépasse le plus faible courant conventionnel de non-déclenchement, pris comme limite (IEC 60947-2 : 1,05·In ; IEC 60898-1 : 1,13·In) — non vérifiable",
+  "Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor": "La répartition de charge (à tension réduite) donne {I} A ; le plus faible courant conventionnel de non-déclenchement 1,05·In = {In} A n’est pas dépassé",
   "Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır": "Source supplémentaire dont le courant ne peut être calculé : {list}. Le courant de court-circuit maximal n’est qu’une limite inférieure",
   "Kesiti büyütün ya da hattı kısaltın": "Augmentez la section ou raccourcissez la ligne",
   "Kesiti büyütün ya da koruma süresini kısaltın": "Augmentez la section ou réduisez le temps de protection",

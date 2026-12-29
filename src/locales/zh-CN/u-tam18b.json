@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "未导入的行：{list}。列数过多，或电价、小时数、需量值无法读取；请将使用小数逗号的值放入引号中，或用分号分隔各列。",
+  "Ana bara": "主母线",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "每块水平隔板的开口 ≥ 50 %（已检查）",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "无法检查桥架填充率，未找到路径的电缆：{list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "截面、额定电流或电流未知（{list}）：损耗仅为下限值"
+}

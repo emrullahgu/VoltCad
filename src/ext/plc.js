@@ -243,7 +243,7 @@ async function listDialog() {
       }
       body.replaceChildren(tbl);
       const used = rows.filter(usedRow).length;
-      info.textContent = tn('{n} kanal{v} · {used} atanmış · {v2} yedek', rows.length, { v: rows.length > shown.length ? tn(' (ilk {n} gösteriliyor — süzgeç kullanın)', shown.length) : '', used, v2: rows.filter((r) => r.spare).length });
+      info.textContent = tn('{n} kanal{v} · {used} atanmış · {v2} yedek', rows.length, { v: rows.length > shown.length ? tn(' (ilk {n} gösteriliyor — filtre kullanın)', shown.length) : '', used, v2: rows.filter((r) => r.spare).length });
     };
     const stSel = h('select', {}, h('option', { value: '' }, t('Tüm istasyonlar')), ...m.stations.map((s) => h('option', { value: s.uid }, s.name)));
     stSel.onchange = () => { flt.station = stSel.value; render(); };

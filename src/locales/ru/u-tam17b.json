@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "в профиле «{profile}» нет планируемого уровня: {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Укажите профиль пределов и значение IL на вкладке HARMONIKAG",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "Предел гармоник проверить нельзя — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "Предел гармоник проверить нельзя: нет предельного значения или IL",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "в профиле IEEE 519 нет предела напряжения для этого напряжения: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): нет IL (максимальный ток нагрузки)",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): нет предела тока IEEE 519 для этого напряжения или отношения Isc/IL",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Раздел;ID;Имя;Un В;THDv %;Макс. Vh h;Макс. Vh %;Предел THD IEEE %;Состояние;Планирование",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "Температуру и износ проверить нельзя: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "наименьшая постоянная времени {v1} мин слишком мала для шага расчёта (проверьте k11·τo, k22·τw, τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "расчёт не дал конечной температуры",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "цикл не достиг периодического установившегося режима за {maxDays} дней",
+  "YD / AT geçiş süresi [s]": "Время переключения звезда — треугольник / автотрансформатор [с]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Время переключения реле времени звезда — треугольник / автотрансформатор. Пусто: переключение только при скорости переключения; если двигатель её не достигает, он не запускается. Если скорость достигнута раньше, переключение считается в этот момент.",
+  "oto-trafoda": "на автотрансформаторе",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: пусковой момент {v1} меньше момента нагрузки — двигатель не запускается, скорость переключения не достигается (при наличии реле времени укажите время переключения)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: разгон {v1} остановился на {n} об/мин — скорость переключения не достигается, двигатель не может завершить пуск (при наличии реле времени укажите время переключения)"
+}

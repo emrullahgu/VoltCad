@@ -28,5 +28,5 @@ export function truncationMessage(info) {
 /** Çıktı (PDF / SVG / PNG) üzerine basılan not; kesilme yoksa '' */
 export function outputNote(docs) {
   const n = truncatedItems(docs, { visible: true }).length;
-  return n ? tOut('EKSİK ÇIKTI: {n} blok referansı sınırda kesildi', { n }) : '';
+  return n ? tOut('EKSİK ÇIKTI: {n} blok çok fazla nesne içerdiği için tam basılmadı', { n }) : '';
 }

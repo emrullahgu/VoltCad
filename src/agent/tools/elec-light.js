@@ -102,7 +102,7 @@ export function generalCore(doc, input, deps = {}) {
   if (input.MF == null) assumptions.push(t('Bakım faktörü MF = 0,8 alındı (proje kabulü)'));
   if (!input.reflectance) assumptions.push(t('Yansıtma katsayıları tavan 0,7 / duvar 0,5 / zemin 0,2 alındı'));
   if (input.E_lx == null) assumptions.push(t('Hedef Ēm = 500 lx alındı: mekân türüne göre EN 12464-1 tablosundan doğrulanmalı'));
-  if (input.U0_min == null) assumptions.push(t('U0 ≥ 0,6 alındı'));
+  if (input.U0_min == null) assumptions.push(t('Uo ≥ 0,6 alındı'));
   if (input.shr_max == null) assumptions.push(t('SHR_max = 1,5 alındı (üretici değeriyle doğrulanmalı)'));
   let type = null;
   if (input.type_id) {
@@ -195,7 +195,7 @@ export function lightPropose(doc, input, deps = {}) {
   const meta = elecMeta(C);
   const head = em
     ? t('{n} acil armatür (EN 1838 denetimi: {ok})', { n: pts.length, ok: C.res.ok ? t('sağlandı') : C.res.ok == null ? t('kontrol edilemedi') : t('sağlanmadı') })
-    : t('{n} armatür ({nx}×{ny}), Em {Em} lx (hedef {E}), U0 {U0}', { n: pts.length, nx: C.res.nx, ny: C.res.ny, Em: rd(C.res.verify.Em, 0), E: C.res.E, U0: rd(C.res.verify.U0, 2) });
+    : t('{n} armatür ({nx}×{ny}), Em {Em} lx (hedef {E}), Uo {U0}', { n: pts.length, nx: C.res.nx, ny: C.res.ny, Em: rd(C.res.verify.Em, 0), E: C.res.E, U0: rd(C.res.verify.U0, 2) });
   const label = (input.title || (em ? t('Acil aydınlatma yerleşimi ({n})', { n: pts.length }) : t('Armatür yerleşimi ({n})', { n: pts.length }))).slice(0, 120);
   return { ops, label, rationale: rationaleText(head, meta), placed: pts.length, ...meta };
 }

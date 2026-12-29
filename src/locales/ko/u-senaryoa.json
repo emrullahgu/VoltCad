@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "최대 부하 상 {faz}: 분전반 입력 {giris} + 회로 {devre}; 평형 부하 시 Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "전원부터의 Σ%e 검증 불가: 급전 버스덕트 형식 정보 부족(In, R′20)",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": " (급전 버스덕트의 X′ 값 미입력: Ik3는 상한값입니다)",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "급전 버스덕트 {ad}: 주 차단기 {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "급전 버스덕트 {ad}: Iz 입력값이 없거나 잘못됨({list}), 허용전류 확인 불가",
+  "bara kanalı In, R′20": "버스덕트 In, R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "BARAKANALI 창에서 주위 온도(Ta), kH, kM과 형식의 In 및 kT 데이터를 입력하십시오"
+}

@@ -5,12 +5,12 @@ import { labelText, labelTitle, labelUpdates, labelReport } from '../routelabel.
 import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
-import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../electrical.js';
+import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, syncAsking, handLines, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../electrical.js';
 import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, drawingCircuits, auditInstallation, powerGapText, offRouteText, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, drawingCircuits, auditInstallation, driftHead, driftLines, routeOnly, powerGapText, offRouteText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
@@ -52,9 +52,11 @@ const curPanel = (proj) => proj.list[Math.max(0, Math.min(proj.cur || 0, proj.li
 /** Öznitelikteki güç metni ("1,5" de olabilir) → sayı alanı değeri */
 const numText = (v) => { const W = parsePowerW(v); return W == null ? '' : String(W); };
 /** syncPanel seçenekleri (pano cetvelindeki güzergâh payı / düşey pay) */
-const syncOpt = (p) => ({ extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, panels: getHost().project().list.map((q) => q.name) });
+const syncOpt = (p) => ({ hand: 'same', extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, panels: getHost().project().list.map((q) => q.name) });
 
 // ---------------- AUTODEVRE ----------------
+/** Dizi eklemesi satır × sütun kadar semboldür; pencere başlığı, tablo ve önizleme aynı sayıyı yazar */
+const countOf = (ents) => ents.reduce((n, e) => n + (e ? symbolCount(e) : 0), 0);
 async function autoCircuit() {
   const H = getHost(), { app, editor } = H;
   const doc = H.doc;
@@ -106,23 +108,24 @@ async function autoCircuit() {
   // cetvel değişiklikleri çizimle aynı geri alma adımında: geri al / yinele farkı uygular (aradaki elle düzenlemeler korunur)
   const names = [res.pano, ...out.oldPanos].filter((n) => proj.list.some((p) => p.name === n));
   const toM = unitToMeter(doc.units);
-  const kindFixes = commitWithPanels(H, doc, t('AUTODEVRE {pano}: {planCount} devre', { pano: res.pano, planCount: plan.length }), out.changes, names, (pns) => {
-    let addedNos = [], fixes = [];
+  const { fixes: kindFixes, hand } = commitWithPanels(H, doc, t('AUTODEVRE {pano}: {planCount} devre', { pano: res.pano, planCount: plan.length }), out.changes, names, (pns) => {
+    let addedNos = [], fixes = [], hand = [];
     const snap = drawingCircuits(doc, proj.list); // çizim bir kez okunur
     for (const p of pns) {
       const r = syncPanel(p, doc, toM, { ...syncOpt(p), snap });
+      hand.push(...handLines([{ name: p.name, ...r }]));
       if (p === pn) { addedNos = r.added; fixes = applyCircuitKinds(p, plan, r.added); }
     }
     // "yalnız yeni devreler": cetvele yeni eklenen satırlar (dolu numara güncellendiyse o satırın fazına dokunulmaz)
     if (pn && res.phase === 'new') balanceNewPhases(pn, addedNos);
     else if (pn && res.phase === 'all') balancePhases(pn);
-    return fixes;
+    return { fixes, hand };
   });
   H.renderLayers();
   editor.sel.clear(); editor.selectionChanged();
   H.renderer.request();
-  const skipped = ids.length - effIds.length;
-  await resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes });
+  const skipped = countOf(ids.filter((id) => !effIds.includes(id)).map((id) => doc.items.get(id)?.e));
+  await resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes, hand });
 }
 
 function setupDialog(H, doc, ids, proj) {
@@ -130,7 +133,7 @@ function setupDialog(H, doc, ids, proj) {
   const saved = lsGet(LS_OPT);
   const symPow = lsGet(LS_POW);
   const ents = ids.map((id) => doc.items.get(id).e);
-  const assignedN = ents.filter(isAssigned).length;
+  const assignedN = countOf(ents.filter(isAssigned));
   const panos = new Set(ents.map((e) => getAttr(e, 'PANO')).filter(Boolean));
   const defPano = panos.size === 1 && proj.list.some((p) => p.name === [...panos][0]) ? [...panos][0] : curPanel(proj).name;
   const unitM = H.unitMm() / 1000;
@@ -251,7 +254,7 @@ function setupDialog(H, doc, ids, proj) {
     reChk.addEventListener('change', () => { types = renderPower(); update(); });
     types = renderPower();
 
-    f.append(h('h2', {}, t('Otomatik devre oluşturma — {idsCount} sembol', { idsCount: ids.length })),
+    f.append(h('h2', {}, t('Otomatik devre oluşturma — {idsCount} sembol', { idsCount: countOf(ids.map((id) => doc.items.get(id).e)) })),
       h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap;align-items:flex-end' },
         h('label', {}, t('Pano'), pSel), h('label', {}, t('Başlangıç devre no'), noIn),
         h('label', { class: 'chk', title: t('Kapalıysa cetvelde aynı numaralı satır bu devreyle güncellenir. Çizimde başka sembolü olan devre numaraları her durumda atlanır.') }, skipChk, t('Cetvelde dolu numaraları atla'))),
@@ -273,7 +276,7 @@ function setupDialog(H, doc, ids, proj) {
   });
 }
 
-function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
+function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [], hand = [] }) {
   const { h } = H;
   const routes = new Map(out.routes.map((r) => [r.no, r]));
   return sized(H, 'min(760px, 97vw)', (f, resolve, close) => {
@@ -290,6 +293,7 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
     if (out.emptied.length) notes.push(t('Tüm sembolleri taşınan devreler cetvelde duruyor (güç değerleri eski): {v} — pano cetvelinden silin veya düzenleyin.', { v: out.emptied.join(', ') }));
     if (plan.some((c) => c.over)) notes.push(t('Tek başına sınırı aşan sembol (ör. dizi ekleme) kendi devresine konuldu.'));
     if (kindFixes.length) notes.push(t('Dolu numarası kullanılan cetvel satırlarının faz türü devreye uyduruldu: {v} — kesit ve korumayı cetvelde gözden geçirin.', { v: kindFixes.map((k) => `${k.no} (${k.from} → ${k.to})`).join(', ') }));
+    if (hand.length) notes.push(t('Cetvel çizimden güncellendi: {v}', { v: hand.join('; ') }));
     f.append(h('h2', {}, t('AUTODEVRE — {pano}: {planCount} devre oluşturuldu', { pano: res.pano, planCount: plan.length })),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devre'), t('Tür'), t('Sembol'), t('Güç W'), t('Güzergâh m'), t('Faz'), t('Kablo'), ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)),
       ...notes.map((tv) => h('p', { class: 'muted', style: 'margin:0' }, tv)),
@@ -303,8 +307,12 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 // ---------------- TESISATDENETIM ----------------
 /** Panoların cetvellerini çizimden günceller (syncPanel) — tek geri alma adımı */
 function syncFromDrawing(H, names) {
+  const doc = H.doc, toM = unitToMeter(doc.units), list = H.project().list, snap = drawingCircuits(doc, list);
+  return syncAsking(list.filter((p) => names.includes(p.name)).map((p) => ({ name: p.name, ...syncPanel(structuredClone(p), doc, toM, { ...syncOpt(p), snap }) })), H.confirm, (hand) => syncNow(H, names, hand));
+}
+function syncNow(H, names, hand) {
   const doc = H.doc, toM = unitToMeter(doc.units);
-  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => { const snap = drawingCircuits(doc, H.project().list); return pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true, snap }) })); });
+  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => { const snap = drawingCircuits(doc, H.project().list); return pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true, snap, hand }) })); });
   // PANO penceresindeki "Çizimden güncelle" ile aynı: programın yazdığı etiketler de cetveldeki kabloya gelir
   const lu = labelUpdates(doc, H.project().list.filter((p) => names.includes(p.name)));
   if (lu.changes.length) doc.commit(t('Linye etiketleri güncellendi'), lu.changes);
@@ -371,7 +379,7 @@ async function auditDialog() {
         t('Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.'), A.scope.routes),
       ...section(t('Cetvele aktarılmamış / cetveli güncel olmayan devreler'), A.unsynced.length,
         [...A.unsynced.map((u) => row(`${u.key} — ${u.missing ? t('cetvelde satırı yok (çizimde P = {v} kW)', { v: H.fmt(u.diffs[0].drawing, 3) }) : t('cetvel güncel değil: {v}', { v: u.diffs.map((d) => (d.field === 'P' ? t('P cetvelde {panel} kW, çizimde {drawing} kW', { panel: H.fmt(d.panel, 3), drawing: H.fmt(d.drawing, 3) }) : t('L cetvelde {panel} m, çizimde {drawing} m', { panel: H.fmt(d.panel, 1), drawing: H.fmt(d.drawing, 1) }))).join('; ') })}`, u.ids, t('{key} nesneleri', { key: u.key }))),
-          ...(A.unsynced.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', title: t('İlgili panolarda pano cetvelindeki "Çizimden güncelle" ile aynı aktarım (P = ΣGUC, L = güzergâh); geri alınabilir'), onclick: () => { resolve(null); close(); syncFromDrawing(H, [...new Set(A.unsynced.map((u) => u.pano))]); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Cetvelleri çizimden güncelle'))))] : [])],
+          ...(A.unsynced.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', title: t('İlgili panolarda pano cetvelindeki "Çizimden güncelle" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir'), onclick: () => { resolve(null); close(); syncFromDrawing(H, [...new Set(A.unsynced.map((u) => u.pano))]).finally(() => setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0)); } }, t('Cetvelleri çizimden güncelle'))))] : [])],
         t('Çizimdeki tüm devreler cetvelde ve cetvel P / L değerleri çizimle aynı.'), A.scope.circuits, A.powerGaps.length,
         t('Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}', { list: [...A.powerGaps.slice(0, 10).map((g) => g.key), ...(A.powerGaps.length > 10 ? [t('ve {n} devre daha', { n: A.powerGaps.length - 10 })] : [])].join(', ') })),
       ...section(labelTitle(), A.labels.length,
@@ -388,7 +396,7 @@ async function auditDialog() {
         [...(A.error ? [h('tr', {}, h('td', { colspan: '2', style: 'color:var(--danger);font-family:inherit' }, t('Proje hesaplanamadı: {error}', { error: A.error })))] : []),
           ...A.badRows.map((b) => circ(b, 'var(--danger)'))],
         t('Tüm cetvel satırlarında Ib ≤ In ≤ Iz′, %e sınırı ve (Ze girilmişse) otomatik kesme koşulu sağlanıyor.'), A.scope.rows, A.uncheckedRows.length || A.drift.length,
-        A.drift.length ? t('SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde "Çizimden güncelle" düğmesine basıp denetimi yineleyin') : undefined),
+        routeOnly(A.drift) ? [driftHead(t, A.drift), ...driftLines(A.drift, t)].join(' ') : A.drift.length ? t('SONUÇ GEÇERSİZ: cetvel çizimle uyumlu değil. PANO penceresinde "Çizimden güncelle" düğmesine basıp denetimi yineleyin') : undefined),
       ...(A.uncheckedRows.length ? [h('div', { class: 'section-title', style: 'display:flex;gap:8px', 'data-audit': 'unchecked' }, h('span', {}, t('Kontrol edilemeyen devreler (eksik veri)')), h('span', { style: 'color:var(--unchecked)' }, `${A.uncheckedRows.length}`)),
         h('table', { class: 'count-table' }, h('tbody', {}, ...A.uncheckedRows.map((b) => circ(b, 'var(--unchecked)'))))] : []),
     ];

@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "回路番号がありません",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "PEN の断面積が未入力です — 確認不可",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "S_PE 欄に PEN の断面積を、または心線数を含むケーブル名を入力してください",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "PEN の断面積を大きくするか、N と PE を分離してください（5心ケーブル）",
+  "yük akışı yakınsamadı — kontrol edilemedi": "潮流計算が収束しませんでした — 確認不可",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}: 電源電圧が 0 または負になります — Uop とタップ値を修正してください。電圧の結果は確認できません",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: PEN の断面積が未入力です — 最小 {Smin} mm² {mat} の条件を確認できません",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}: 給電線の PEN 導体は {mat} ≥ {Smin} mm² である必要があります — 断面積 {S} mm²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: 給電線の PEN の断面積が未入力です — 最小 {Smin} mm² {mat} の条件を確認できません",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}: {phase} 相の負荷率 {loading}%（I = {I} A > Ir = {Ir} A）、三相合計 {total}%",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "分電盤リスト {panel} の {n} 行目に回路番号がありません ({desc}) — 計算では {no} として扱われます",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "変圧器が {phase} 相で過負荷です: 供給先の分電盤 ({list}) のこの相の需要 {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA、三相合計 {S} kVA",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "変圧器容量を検証できません: 供給先の分電盤 ({list}) の {phase} 相の需要 {S1} kVA > Sr / 3 = {lim} kVA。有効電力は {P1} kW で、結果は力率改善によって変わります"
+}

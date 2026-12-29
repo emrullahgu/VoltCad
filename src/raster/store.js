@@ -4,7 +4,7 @@
 import { rasterState, resetState, release, setWantHandler, setReleaseHandler, BLOBS, recKey } from './state.js';
 import { imageCandidates } from './paths.js';
 import { isAbsPath, dirName, joinPath } from '../xref.js';
-import { adjustPixels, needsAdjust, rasterEntities, isRaster, isSpaceBlock } from './image.js';
+import { adjustPixels, needsAdjust, rasterEntities, isRaster, isSpaceBlock, printedRasters } from './image.js';
 import { isPdfUnderlay, underKey, pageOf } from './pdfunder.js';
 import { env, BASE_MAX, PLOT_MAX, fitK, withPdf, dropPdfs, pageInfo, pdfLayers, renderPart, registerTiles, dropTiles, underRec } from './pdfrender.js';
 import { tiffInfo, decodeTiff } from './tiff.js';
@@ -111,7 +111,12 @@ export function bmpOf({ w, h, rgba }) {
   o.set(rgba.subarray(0, n), 122);
   return o;
 }
-const fromBmpOf = (b) => { const v = new DataView(b.buffer, b.byteOffset); const w = v.getInt32(18, true), h = -v.getInt32(22, true); return b[10] === 122 && h > 0 ? { w, h, rgba: b.slice(122, 122 + w * h * 4) } : null; };
+/** bmpOf'un tersi; başka biçimdeki BMP (24 bit, BGRA …) null — tuvalden okunur */
+export const fromBmpOf = (b) => {
+  if (b.length < 122) return null;
+  const v = new DataView(b.buffer, b.byteOffset), w = v.getInt32(18, true), h = -v.getInt32(22, true), n = 122 + w * h * 4;
+  return [[10, 122], [14, 108], [26, 0x200001], [30, 3], [54, 0xff], [58, 0xff00], [62, 0xff0000], [66, 0xff000000]].every(([i, x]) => v.getUint32(i, true) === x) && w > 0 && h > 0 && b.length >= n ? { w, h, rgba: b.slice(122, n) } : null;
+};
 
 /** Çizimdeki resimlerin ilkellerini yeniden kurar (değişti işareti konmaz) */
 export function rebuildImages(doc, extra = []) {
@@ -130,7 +135,9 @@ export function rebuildImages(doc, extra = []) {
 /**
  * @param {{io: {read: Function}, docOf: (blocks) => object|null, hostOf: () => string|null, dirs: () => string[]|Promise<string[]>, onSettled?: (doc, sum) => void}} o
  */
-export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettled = null }) {
+export function createImageLoader({ io, docOf: activeDoc, hostOf, dirs = () => [], onSettled = null }) {
+  const aside = new WeakMap(); // blocks → {doc, host}: açık sekme olmayan çizim (PUBLISH'e eklenen); resimleri kendi klasöründe aranır
+  const docOf = (blocks) => aside.get(blocks)?.doc || activeDoc(blocks);
   const busy = new Map(); // blocks → çalışan iş
   const kick = (blocks) => {
     if (busy.has(blocks)) return busy.get(blocks);
@@ -150,7 +157,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
     if (!doc) return;
     const sup = (await dirs()) || [];
     if (docOf(blocks) !== doc) return; // başka sekmeye geçildi: resume() dönüşte sürdürür
-    const host = hostOf(), sum = { ok: 0, fail: 0, first: false };
+    const host = aside.has(blocks) ? aside.get(blocks).host : hostOf(), sum = { ok: 0, fail: 0, first: false };
     for (let round = 0; round < 8; round++) {
       const st = rasterState(blocks), gen = st.gen, todo = [...st.files.values()].filter((r) => r.st === 'want');
       if (!todo.length) break;
@@ -185,7 +192,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       await Promise.all(Array.from({ length: PARALLEL }, async () => { while (i < todo.length && st.gen === gen) { const rec = todo[i++]; await one(rec); done(rec); } }));
       rebuildImages(doc);
     }
-    if (sum.ok || sum.fail) onSettled?.(doc, sum);
+    if ((sum.ok || sum.fail) && !aside.has(blocks)) onSettled?.(doc, sum);
   }
   setWantHandler(kick);
   return {
@@ -199,6 +206,15 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       for (const p of paths || []) if (!known.has(p) && !/\.pdf$/i.test(p)) st.files.set(p, { path: p, st: 'want' });
       return kick(blocks);
     },
+    /** Çıktıdan önce: açılmamış paftalardakiler de istenir, hepsi bitene dek beklenir. host verilirse çizim açık sekme değildir (null: yolu bilinmiyor). sheets: basılan paftalar (null öğe: model); verilmezse bütün çizim. Dönüş: bunlarda gösterilemeyenler */
+    async settle(doc, host, sheets) {
+      if (host !== undefined) aside.set(doc.blocks, { doc, host });
+      if (rasterEntities(doc).next().done) return [];
+      for (const L of doc.layouts || []) doc.paperDoc?.(L);
+      if (imageList(doc).some((r) => r.idle)) rebuildImages(doc);
+      for (let i = 0; i < 8 && [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want'); i++) await kick(doc.blocks);
+      return imageList(doc, sheets && printedRasters(doc, sheets)).filter((r) => r.st !== 'ok' && !r.idle);
+    },
     /** Sekmeye dönüldü (Ü5.9): bakılamamış kayıtlar aranır */
     resume(doc) { return [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want') ? kick(doc.blocks) : null; },
     /** Sekme kapandı: çözülmüş kopyalar bırakılır */
@@ -211,10 +227,10 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
 }
 
 /** idle: dosyası daha istenmedi (açılmamış paftadaki resim). Liste: [{path, key, count, w, h, st, found, why, fw, fh}] — bulunamayanlar önde */
-export function imageList(doc) {
+export function imageList(doc, ents = null) {
   const m = new Map(), st = rasterState(doc.blocks), foreign = new Set();
   for (const b of doc.blocks.values()) if (b?._xref || b?._xdep) for (const e of b.entities || []) foreign.add(e);
-  for (const e of rasterEntities(doc)) {
+  for (const e of ents || rasterEntities(doc)) {
     const d = e._idef;
     if (!d) continue;
     const pdf = isPdfUnderlay(e), id = `${String(d.key || '').toUpperCase()}\n${recKey(d)}`;

@@ -183,6 +183,10 @@ body.light .canvas-wrap { background: #fff; }
 .cat-title { grid-column: 1 / -1; font-size: 11px; color: var(--muted); margin: 8px 0 2px; text-transform: uppercase; letter-spacing: .5px; }
 .count-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
 .count-table td, .count-table th { padding: 4px 5px; border-bottom: 1px solid var(--line); text-align: left; }
+:where(.count-table td) > select { width: auto; max-width: 16em; } /* %100 genişlik dar tabloda seçimi bir harfe indiriyordu: en uzun seçenek kadar */
+.row > .pair { flex: 0 0 auto; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; } /* etiket alanından ayrılmaz */
+/* Dar sayı kutusu ondalıklı değeri (0,005 · 0,65) kesmesin: artırma okları için ayrılan yer de sayılır */
+.numw :is(span, div, td) > input[type=number] { min-width: max(5em, 58px); padding-inline: 6px 2px; }
 .count-table td.n { text-align: right; font-family: var(--font-mono); }
 .count-table tr:hover td { background: var(--bg3); cursor: pointer; }
 .count-table td.ok { color: var(--ok); font-weight: 700; } .count-table td.warn { color: var(--accent2); font-weight: 700; } .count-table td.bad { color: var(--danger); font-weight: 700; }
@@ -195,7 +199,7 @@ body.light .canvas-wrap { background: #fff; }
 @media (max-width: 560px) { .toolbar { display: flex; } .toolbar .sep { width: 1px; height: auto; } }
 .recent-list { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .recent-list .recent { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dlg.wide { width: min(1240px, 97vw); }
+.dlg.wide, .dlg:has(> form.wide) { width: min(1240px, 97vw); } /* form.wide: genişlik pencereyle gelir ve gider (art arda açılan pencerede kalmaz) */
 .dlg.wide:has(.panel-table) { width: min(1600px, 97vw); } /* pano cetveli: geniş ekranda sonuç sütunları kaydırmadan görünür */
 .panel-table input, .panel-table select { padding: 3px 5px; font-size: 12px; }
 .panel-table td { padding: 2px 3px; }

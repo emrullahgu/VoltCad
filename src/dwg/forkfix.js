@@ -3,7 +3,7 @@
 // kapalı katmanın eksi renk indeksi 256'ya dönüşüyor; ikiz ACI indeksleri (10, 50, … 255) RGB'den aranırken 1, 2, … 7 oluyor;
 // gerçek renkli (420) nesne, öznitelik ve ölçü en yakın ACI (62) yerine ByLayer oluyor.
 // Dış referans bloğunun bayrağı (BLOCK 70: 4 / 8) ve yolu (BLOCK 1) hiç yazılmıyor: her referans boş sıradan bloğa dönüşüyor; referansa bağımlı
-// katmanın ("AD|KATMAN") bağımlılık biti de.
+// katmanın ("AD|KATMAN") bağımlılık biti de. A–Z, 0–9, _ ve - dışında karakter taşıyan öznitelik etiketi ("AÇIKLAMA", "GÜÇ", "A B") boş yazılıyor.
 // Yalnız bu alanları farklı olan nesneler Ü2.6 yerinde düzenleyicisiyle (src/dwg/inplace/edit.js) düzeltilir: katman kaydı yeniden
 // kodlanır (tanımın ham bitleri birebir üretmediğine dokunulmaz), varlıkta yalnız renk bitleri değişir.
 import { InplaceR2000 } from './inplace/edit.js';
@@ -25,11 +25,11 @@ function entityColor(e) {
 /**
  * @param {Uint8Array} bytes çatal çıktısı
  * @param {object} scan scanDxf(ön-işlenmiş DXF): tutamaçlar DWG'dekilerle aynıdır
- * @returns {{bytes: Uint8Array, fixed: number, left: number, rgbLeft: number}} left: düzeltilemeyen nesne sayısı; rgbLeft: bunlardan gerçek renkli olanlar
+ * @returns {{bytes: Uint8Array, fixed: number, left: number, rgbLeft: number, tagLeft: number}} left: düzeltilemeyen nesne sayısı; rgbLeft: bunlardan gerçek renkli olanlar
  */
 export function fixForkColors(bytes, scan) {
   const S = new InplaceR2000(bytes);
-  let fixed = 0, left = 0, rgbLeft = 0;
+  let fixed = 0, left = 0, rgbLeft = 0, tagLeft = 0;
   const edit = (hex, mutate) => {
     const h = parseInt(hex, 16);
     if (!(h > 0) || !S.rec(h)) return;
@@ -58,8 +58,14 @@ export function fixForkColors(bytes, scan) {
       if (!o.isXref) { S.modify(h, (x) => { x.isXref = 1; x.overlaid = f & 8 ? 1 : 0; x.xrefPath = decodeDxfText(b.block.s(1, '')); }, ['firstEnt', 'lastEnt']); fixed++; }
     } catch { left++; }
   }
+  const retag = (e) => {
+    const h = parseInt(e.handle, 16), tag = decodeDxfText((e.type === 'ATTDEF' ? e.after('AcDbAttributeDefinition') : e.after('AcDbAttribute')).s(2, e.s(2, '')));
+    if (!tag || !(h > 0) || !S.rec(h)) return;
+    try { if (S.open(h).o?.tag !== tag) { S.modify(h, (o) => { o.tag = tag; }); fixed++; } } catch { tagLeft++; }
+  };
   const recolor = (e) => {
     e.children?.forEach(recolor); // INSERT öznitelikleri
+    if (e.type === 'ATTRIB' || e.type === 'ATTDEF') retag(e);
     const { aci, rgb } = entityColor(e);
     if (aci == null || !(rgb || ACI_TWIN.has(aci))) return;
     const h = parseInt(e.handle, 16);
@@ -82,6 +88,6 @@ export function fixForkColors(bytes, scan) {
       S.modify(h, (o) => { o.data = data; o.numBytes = data.length; }); fixed++;
     } catch { left++; }
   }
-  if (!fixed) return { bytes, fixed, left, rgbLeft };
-  return { bytes: writeR2000(S.doc, { replace: S.replace }).bytes, fixed, left, rgbLeft };
+  if (!fixed) return { bytes, fixed, left, rgbLeft, tagLeft };
+  return { bytes: writeR2000(S.doc, { replace: S.replace }).bytes, fixed, left, rgbLeft, tagLeft };
 }

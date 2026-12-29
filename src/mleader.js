@@ -12,6 +12,7 @@
 // iç içe bölümleri, MText / blok içerik verisi, stil özelliklerini ezme bayrakları. Kod alınmadı; DXF grup kodları Autodesk
 // DXF başvurusundaki MULTILEADER / MLEADERSTYLE tanımlarıyla doğrulandı.
 import { textWidth, cleanMText } from './geometry.js';
+import { parseCableText, parsePairs } from './cabletext.js';
 import { t, tOut } from './i18n.js';
 import { mlText, mlTextBox, attachDrop, sideOf, foreignInsert, fromRaw, toRaw, rawToVal, splinePath, splineControls, RGB_BASE, RAW_BYBLOCK, RAW_NONE } from './mleaderdraw.js';
 import { ARROWS, arrowKey, arrowParts } from './dim/vars.js';
@@ -113,8 +114,8 @@ export function ensureBalloonBlock(doc) {
 /** Kablo adından kesit yazısı ('NYM 3x2,5' → '3x2,5'); yoksa S mm² */
 export function sectionText(row) {
   if (!row) return '';
-  const m = /(\d+\s*[xX×]\s*\d+(?:[.,]\d+)?(?:\s*\+\s*\d+(?:[.,]\d+)?)?)/.exec(String(row.cable || ''));
-  if (m) return m[1].replace(/\s+/g, '').replace('×', 'x').replace('.', ',');
+  const s = String(row.cable || ''), p = parseCableText(s) || parsePairs(s);
+  if (p) { const g = s.slice(...p.at).replace(/\s+/g, '').replace(/[×хХ]/g, 'x').replace(/\./g, ','); return (p.single && p.cores > 1 ? `${p.cores}x(${g})` : g) + (p.sep || []).map((x) => (x.n > 1 ? `+${x.n}x(1x${x.S})` : `+1x${x.S}`).replace('.', ',')).join(''); }
   return row.S ? `${String(row.S).replace('.', ',')} mm²` : '';
 }
 
@@ -416,8 +417,8 @@ export function moveMLeaderGrip(e, k, p, blocks = null) {
  * içerik noktası penceredeyse iniş noktası (ve onunla içerik) taşınır. Hepsi içerdeyse sonuç bütün taşımadır (AutoCAD gibi).
  * @returns {boolean} değişti mi
  */
-export function stretchMLeader(e, [x0, y0, x1, y1], dx, dy, blocks = null) {
-  const inw = (p) => !!p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+export function stretchMLeader(e, win, dx, dy, blocks = null) {
+  const [x0, y0, x1, y1] = typeof win === 'function' ? [] : win, inw = typeof win === 'function' ? win : (p) => !!p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
   const c = contentPoint(e);
   const cIn = !!c && inw({ x: c[0], y: c[1] });
   let moved = false;

@@ -10,6 +10,7 @@ import { alanDenetimi, geriAl, kararImi, kararMetni } from '../karar.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   DEFAULTS, LPD_LIMITS, SAMPLE_DRIVER, SAMPLE_PULSE_TABLE, CLAUSE, MCB_TRIP, LIMITS,
   defaultsTable, parseDefaultsJson, parseLpdLimitsJson, lpdProfiles, lpd, lpdCheck, instancesPower, normZone, leni,
@@ -29,9 +30,10 @@ import { commitPower, setLumPower } from '../autocircuit.js';
 import { getAttr, parsePowerW, isLoadSymbol, circuitKey } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
+import { reportUnchecked, sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, parseNum, tc, tcOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
-import { pctOut, toOut, todayIso } from '../i18nout.js';
+import { autoNameOut, pctOut, toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -47,6 +49,7 @@ export function store() {
   for (const k of Object.keys(d)) if (s[k] === undefined || (Array.isArray(d[k]) && !Array.isArray(s[k])) || (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && (typeof s[k] !== 'object' || Array.isArray(s[k])))) s[k] = d[k];
   return s;
 }
+registerExtBlank(KEY, store);
 const H_ = () => getHost();
 const mdoc = (H = H_()) => H?.modelDoc || H?.doc || null;
 const save = () => { try { H_()?.saveProject?.(); } catch { /* yok say */ } };
@@ -496,7 +499,7 @@ export function openLeniDialog() {
           h('td', {}, h('input', { value: S.typeP[ty.id] ?? '', placeholder: fw > 0 ? t('dosya') : t('gerekli'), style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (String(e.target.value).trim() && !(v !== '' && v >= 0 && v <= 1e5)) { geriAl(e.target, S.typeP[ty.id], H.toast, 'P [W]'); return; } if (v === '') delete S.typeP[ty.id]; else S.typeP[ty.id] = v; save(); } })),
           h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete S.typeDrv[ty.id]; else S.typeDrv[ty.id] = { d: v, n: d.n || 1 }; save(); } },
             h('option', { value: '', selected: !d.d }, t('(yok)')), ...S.drivers.map((x) => h('option', { value: x.id, selected: d.d === x.id }, x.id)))),
-          h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = Math.max(1, Math.min(64, Math.round(+num(e.target.value) || 1))); if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
+          h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = num(e.target.value); if (!(Number.isInteger(v) && v >= 1 && v <= 64)) { geriAl(e.target, d.n ?? 1, H.toast, 'n'); return; } if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
       });
       typesBox.replaceChildren(h('h3', {}, t('Armatür tipleri — güç ve sürücü')),
         types.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Tip'), t('Armatür'), t('Dosya gücü W'), t('Güç W (kullanıcı)'), tc('aydınlatma', 'Sürücü'), t('Sürücü/armatür')].map((x) => h('th', {}, x))), ...rows)
@@ -625,26 +628,30 @@ registerReportSection((D, ctx) => {
     D.para(tOut('LENI (EN 15193-1:2017 basit yöntem; {surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır.', { surum: tb.surum }), 9);
     D.table([{ t: tOut('Bölge'), w: 16 }, { t: tOut('Yöntem'), w: 9 }, { t: 'A m²', w: 8, align: 'right' }, { t: 'Pn W', w: 8, align: 'right' }, { t: 'tD/tN h', w: 11, align: 'right' }, { t: 'FO', w: 6, align: 'right' },
       { t: 'FD', w: 6, align: 'right' }, { t: 'FC', w: 6, align: 'right' }, { t: 'W_L kWh/a', w: 10, align: 'right' }, { t: 'W_P kWh/a', w: 9, align: 'right' }, { t: 'LENI', w: 8, align: 'right' }],
-    [...r.zones.map((z) => [z.name, z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
+    [...r.zones.map((z) => [autoNameOut(z.name), z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
       [tOut('Toplam'), '', f(r.A, 1), f(r.Pn, 0), '', '', '', '', f(r.WL, 1), f(r.WP, 1), f(r.LENI, 2)]], { pt: 7.5 });
-    if (!r.complete) D.para(tOut('LENI hesaplanamadı: en az bir bölgenin girdisi eksik ya da geçersiz (ayrıntı uyarılarda).'), 9, { color: '0.6 0.2 0.1' });
-    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.map((x) => toOut(x)).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
+    if (!r.complete) { const x = tOut('LENI hesaplanamadı: en az bir bölgenin girdisi eksik ya da geçersiz (ayrıntı uyarılarda).'); D.para(x, 9, { color: '0.6 0.2 0.1' }); reportUnchecked(ctx, x); }
+    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.map((x) => { const z = r.zones.find((q) => q.name && x.startsWith(`${q.name}: `)); return z ? `${autoNameOut(z.name)}: ${toOut(x.slice(z.name.length + 2))}` : toOut(x); }).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (hasRes) {
-    const results = freshLpd(S, doc);
+    const results = freshLpd(S, doc), LPD = tOut('Aydınlatma güç yoğunluğu (LPD)');
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
     D.para(tOut('Aydınlatma güç yoğunluğu: LPD = ΣP/A [W/m²], normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]. Sınır: {profile}.', { profile: prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : tOut('tanımlanmadı') }), 9);
     D.table([{ t: tOut('Alan'), w: 20 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'A m²', w: 10, align: 'right' }, { t: 'Ē lx', w: 9, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'W/(m²·100 lx)', w: 12, align: 'right' }, { t: tOut('Sınır'), w: 11 }],
-      results.map((x) => { const c = lpdVerdict(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok === false ? tOut('AŞIM') : kararMetni(c.ok, { out: true })) : '—']; }), { pt: 7.5 });
-    runNotes(D, results);
+      results.map((x) => { const c = lpdVerdict(x, prof); return [autoNameOut(x.name), `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok === false ? tOut('AŞIM') : kararMetni(c.ok, { out: true })) : '—']; }), { pt: 7.5 });
+    runNotes(D, results, ctx, LPD);
+    sectionVerdict(ctx, LPD, { bad: results.filter((x) => lpdVerdict(x, prof)?.ok === false).map((x) => autoNameOut(x.name)) });
     const eksik = results.map((x) => [x, lpdVerdict(x, prof)]).filter(([, c]) => c?.ok === null);
-    if (eksik.length) D.para(tOut('Kontrol edilemeyen LPD sınırları: {list}', { list: eksik.map(([x, c]) => `${x.name} (${c.missing.join(', ')})`).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
+    sectionVerdict(ctx, LPD, { unk: eksik.filter(([x]) => !x.stale).map(([x, c]) => `${autoNameOut(x.name)} (${c.missing.join(', ')})`) }); // bayat olan yukarıda
+    if (eksik.length) D.para(tOut('Kontrol edilemeyen LPD sınırları: {list}', { list: eksik.map(([x, c]) => `${autoNameOut(x.name)} (${c.missing.join(', ')})`).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (sum?.rows?.length) {
     D.para(tOut('Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) ({mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).', { mcb: CLAUSE.mcb }), 9);
     D.table([{ t: tOut('Devre'), w: 12 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'P W', w: 9, align: 'right' }, { t: 'GUC W', w: 9, align: 'right' }, { t: 'MCB', w: 8 }, { t: tcOut('aydınlatma', 'Sürücü'), w: 18 }, { t: 'ΣÎ A', w: 8, align: 'right' }, { t: tOut('Eşik A'), w: 8, align: 'right' }, { t: tOut('Oran'), w: 7, align: 'right' }, { t: tOut('Durum'), w: 12 }],
       sum.rows.map((x) => [x.key, f(x.n, 0), f(x.P, 1), x.declared == null ? '—' : f(x.declared, 1), x.mcb ? `${x.mcb.curve}${f(x.mcb.In, 1)}` : '?', Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—',
         f(x.r.Ipk, 1), f(x.r.Itrip, 1), x.r.ratio == null ? '—' : `${pctOut(f(100 * x.r.ratio, 0))}`, STATUS_TR[x.r.status] ? tOut(STATUS_TR[x.r.status]) : x.r.status]), { pt: 7.5 });
+    const devre = (...s) => sum.rows.filter((x) => s.includes(x.r.status)).map((x) => x.key);
+    sectionVerdict(ctx, tOut('Aydınlatma devreleri — bağlı yük ve sürücü ani akımı'), { bad: devre('fail'), unk: devre('unchecked', 'nodata') });
   }
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

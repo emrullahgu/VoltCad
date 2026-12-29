@@ -50,7 +50,7 @@ test('veri alanı, paket ve özellik adları çevrilmez', () => {
   const errs = (p) => dilde(() => validateLimits({ format: 'x', id: 'a', source: 'a', ...p }).errors).join('\n');
   assert.match(errs({ kind: 'ieee519', voltage: [] }), /^current: \{bands, classes: \[\{lim \(uno por banda\)/m);
   assert.match(errs({ kind: 'capacitor-duty' }), /^duty: \{Vrms/m);
-  for (const [key, ad] of [[/^Yapı: lmf\.intervals/, 'lamps: {type'], [/"cabinet" paketinde/, '"cabinet"'], [/"clearance" alanı/, '"clearance"'], [/^Lineweight:/, 'Lineweight:'], [/^Radius:/, 'Radius:'], [/^Circumference:/, 'Circumference:'], [/^Area:/, 'Area:'], [/^Height:/, 'Height:'], [/^Coordinates:/, 'Coordinates:']]) {
+  for (const [key, ad] of [[/^Yapı: lmf\.intervals/, 'lamps: {type'], [/"cabinet" paketinde/, '"cabinet"'], [/"network" alanında/, '"network"'], [/^Lineweight:/, 'Lineweight:'], [/^Radius:/, 'Radius:'], [/^Circumference:/, 'Circumference:'], [/^Area:/, 'Area:'], [/^Height:/, 'Height:'], [/^Coordinates:/, 'Coordinates:']]) {
     const l = every.filter(([k]) => key.test(k)); assert.ok(l.length, String(key));
     for (const [, s] of l) assert.ok(s.includes(ad), s);
   }

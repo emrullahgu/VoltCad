@@ -376,7 +376,7 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   let r, ents;
   try {
     ents = src.map((e) => solidOf(e));
-    if (ents.some((e) => !checkClosed(solidMesh(e)).closed)) return { ok: false, msg: t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı') };
+    if (ents.some((e) => !checkClosed(solidMesh(e)).closed)) return { ok: false, msg: t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı') };
     if (kind === 'subtract') {
       let base = A.length > 1 ? checkedResult(await booleanSolids('union', ents.slice(0, A.length), { engine: eng, kernel })).mesh : solidWorldMesh(ents[0]);
       if (isAborted(signal)) return cancelled(name);
@@ -398,7 +398,7 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
 }
 
 /** Ağ boolean'ında düşen B-rep iletisi (OCCT komutuna yönlendirir) */
-export const brepDropNote = (n) => tn(' — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean\'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.', n);
+export const brepDropNote = (n) => tn(' — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean\'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.', n);
 
 /** Atalet satırları (kesin ya da ağ değerleri) */
 function inertiaLines(inertia, volume) {
@@ -463,7 +463,7 @@ export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) 
     const i = solidInfo(e);
     if (!i.closed || !(i.volume > 0 && Number.isFinite(i.volume))) {
       parts.push(title + t('Yüzey alanı: {area}', { area: f3(i.area, 6) }) + '\n'
-        + (i.closed ? t('Katı hacmi geçersiz') : t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı')));
+        + (i.closed ? t('Katı hacmi geçersiz') : t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı')));
       continue;
     }
     measured++;
@@ -472,7 +472,7 @@ export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) 
     let txt = t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: title, volume: f3(i.volume, 6), area: f3(i.area, 6) })
       + t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) })
       + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: i.centroid.map((v) => f3(v, 4)).join('; ') })
-      + t('Üçgen / köşe: {tris} / {verts} · su geçirmez: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') });
+      + t('Üçgen / köşe: {tris} / {verts} · kapalı hacim: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') });
     // brep-solid-model: kesin değerler (OCCT modülü yoksa önbellekten; eksik kalan değer için modül önerilir)
     const p = live?.get(id) || i.exact;
     if (p) txt += '\n' + exactLines(p, i.mesh);

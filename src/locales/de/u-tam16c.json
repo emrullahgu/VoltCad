@@ -1,0 +1,8 @@
+{
+  "Dosyanın birimi ({a}) cihazdaki öbür eğrinin biriminden ({b}) farklı ve In girilmemiş: çevrilemez, içe aktarılmadı. Önce In değerini girin.": "Die Einheit der Datei ({a}) weicht von der Einheit der anderen Kurve des Geräts ({b}) ab und In ist nicht eingegeben: keine Umrechnung möglich, nicht importiert. Geben Sie zuerst In ein.",
+  "Ad \"{name}\" kabul edilmedi: 1-40 karakter olmalı; boşluk, \"/\", \":\" ve \">\" içeremez. Eski ad korundu.": "Name „{name}“ wurde nicht übernommen: 1-40 Zeichen, ohne Leerzeichen, „/“, „:“ und „>“. Der alte Name wurde beibehalten.",
+  "\"{name}\" adı yedek kaynağa verilemez: ağ modelinde projenin trafosu (TR) ve şebekesi (SRC) için ayrılmıştır. Başka ad verin (ör. G1).": "Die Ersatzquelle darf nicht „{name}“ heißen: Im Netzmodell ist dieser Name für den Transformator (TR) und das Netz (SRC) des Projekts reserviert. Wählen Sie einen anderen Namen (z. B. G1).",
+  "\"{name}\" işletme modu projede zaten var — \"{name2}\" olarak eklendi": "Betriebsart „{name}“ existiert bereits im Projekt – als „{name2}“ hinzugefügt",
+  "Bu sonuç eski: çizim, proje ya da ayarlar kontrolden sonra değişti. Yeniden kontrol edin.": "Dieses Ergebnis ist veraltet: Zeichnung, Projekt oder Einstellungen wurden seit der Prüfung geändert. Prüfen Sie erneut.",
+  "Çizim ya da proje bu rapordan sonra değişti: rapor eski, yazılmadı. REVETKI ile yeniden karşılaştırın.": "Zeichnung oder Projekt wurde seit diesem Bericht geändert: Der Bericht ist veraltet und wurde nicht geschrieben. Vergleichen Sie erneut mit REVETKI."
+}

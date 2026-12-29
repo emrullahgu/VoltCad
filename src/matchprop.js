@@ -147,7 +147,8 @@ export function matchProps(src, dst, settings = defaultMatchSettings()) {
     const st = src._ml?.style || src._mlr?.style;
     if (st) e._ml.style = st;
     for (const k of ['arrowheadSize', 'leaderLineType', 'leaderLineColor', 'leaderLineWeight', 'textFrameEnabled', 'textColor', 'textLeftAttachmentType', 'textRightAttachmentType', 'textFillOn', 'textBackgroundColorOn', 'landingGap', 'doglegEnabled']) copyKey(e, src, k);
-    const a = src._mlr?.arrow, m = { ...(e._mlr || {}), ...(src._mlr?.tstyle ? { tstyle: src._mlr.tstyle } : {}) };
+    const a = src._mlr?.arrow, m = { ...(e._mlr || {}) };
+    if (src._mlr?.tstyle) m.tstyle = src._mlr.tstyle; else delete m.tstyle;
     if (a) m.arrow = a; else delete m.arrow;
     if (JSON.stringify(m) !== JSON.stringify(e._mlr || {})) e._mlr = m;
     if (src._ml?.wf) e._ml.wf = src._ml.wf; else delete e._ml.wf;

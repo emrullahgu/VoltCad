@@ -85,7 +85,7 @@ export function changeRows(res, { max = MAX_CHANGE_ROWS } = {}) {
   }
   let n = out.length;
   for (const L of res.layers || []) out.push({ n: ++n, kind: L.kind, kindLabel: KIND_LABEL[L.kind] || L.kind, object: tOut('Katman {name}', { name: L.name }), layer: L.name, xy: '', detail: (L.fields || []).map((f) => `${f.label}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(' · '), group: 'layer' });
-  for (const B of res.blocks || []) out.push({ n: ++n, kind: B.kind, kindLabel: KIND_LABEL[B.kind] || B.kind, object: tOut('Blok {name}', { name: B.name }), layer: '', xy: '', detail: tOut('nesne sayısı {before} → {after}', { before: B.countB ?? '—', after: B.countA ?? '—' }), group: 'block' });
+  for (const B of res.blocks || []) out.push({ n: ++n, kind: B.kind, kindLabel: KIND_LABEL[B.kind] || B.kind, object: tOut('Blok {name}', { name: B.name }), layer: '', xy: '', detail: tOut('nesne sayısı {before} → {after}', { before: (res.reverse ? B.countA : B.countB) ?? '—', after: (res.reverse ? B.countB : B.countA) ?? '—' }), group: 'block' });
   for (const P of res.panels || []) {
     const r = P.rows || { added: [], deleted: [], changed: [] };
     const parts = [r.added.length && tnOut('{n} devre eklendi', r.added.length), r.deleted.length && tnOut('{n} devre silindi', r.deleted.length), r.changed.length && tnOut('{n} alan değişti', r.changed.length), P.props?.length && tnOut('{n} pano özelliği', P.props.length)].filter(Boolean);
@@ -269,7 +269,7 @@ function freezeRevAttrs(tb) {
     const no = tb.rows.find(({ e }) => nearPt(e.insertionPoint, last, tol))?.e.attribs?.find((a) => a.tag === 'REV_NO');
     if (!no?._fld) continue;
     const after = clone(antet), rev = after.attribs.find((a) => a.tag === 'REV');
-    rev._fld = no._fld; rev._fldv = no._fldv;
+    rev._fld = no._fld; rev._fldv = no._fldv; if (no._flds != null) rev._flds = clone(no._flds); else delete rev._flds;
     if (isObj(rev.text)) rev.text.text = attText(no); else rev.text = attText(no);
     out.push({ id, before: clone(antet), after });
   }

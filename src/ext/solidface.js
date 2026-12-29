@@ -48,7 +48,7 @@ export async function presspullCommand(doc, face, h, { signal = null, kernel = s
   if (!isSolid(e)) return fail(t('Bu noktada katı yüzü yok'));
   if (!(Math.abs(+h) > 0)) return fail(t('Yükseklik sıfır olamaz'));
   const m = solidWorldMesh(e);
-  if (!checkClosed(m).closed) return fail(t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı'));
+  if (!checkClosed(m).closed) return fail(t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı'));
   let r;
   try { r = await kernel.run('boolean', { kind: h > 0 ? 'union' : 'subtract', meshes: [m, facePrism(m, face, +h)] }); } catch (err) { return isAborted(signal) ? cancelled(N) : fail(err?.message || err); }
   if (isAborted(signal)) return cancelled(N);
@@ -60,7 +60,7 @@ export async function presspullCommand(doc, face, h, { signal = null, kernel = s
   delete a._xf;
   a.mesh = encodeMesh(r.mesh); a.history = { op: 'presspull', operands: [e.uid].filter(Boolean), params: { h: +h } };
   doc.commit(N, [{ id: face.id, before: clone(src), after: a }]);
-  return { ok: true, ids: [face.id], msg: t('PRESSPULL: yüz {h} taşındı, hacim {v0} → {v1}', { h: f3(h, 4), v0: f3(v0), v1: f3(v1) }) + (hasBrep(e) ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', 1) : '') + acisNote([src]) };
+  return { ok: true, ids: [face.id], msg: t('PRESSPULL: yüz {h} taşındı, hacim {v0} → {v1}', { h: f3(h, 4), v0: f3(v0), v1: f3(v1) }) + (hasBrep(e) ? tn(' — {n} katının kesin B-rep verisi korunamadı (ağ katısı olarak kaldı)', 1) : '') + acisNote([src]) };
 }
 registerCommand(['PRESSPULL', 'YUZCEK', 'YÜZÇEK'], 'solidPresspull');
 registerTool('solidPresspull', (ed) => {

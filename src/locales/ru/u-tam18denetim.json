@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "Ток замыкания на землю (Ik1 макс.) больше Ik макс.: фазные кривые сравнены до {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "у нижестоящего аппарата нет расцепления G, сравнение с его фазной кривой",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "ток повреждения {I} ниже тока срабатывания ({pick}) нижестоящего аппарата",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "введите в поле «{alan}» значение, считанное с кривой стандарта"
+}

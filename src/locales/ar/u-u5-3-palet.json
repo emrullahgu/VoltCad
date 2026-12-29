@@ -79,7 +79,7 @@
     "other": "{n} إطار عرض"
   },
   "Çizime ekle": "إضافة إلى الرسم",
-  "Donuk katman geçerli yapılamaz: {name}": "لا يمكن جعل طبقة مجمّدة هي الحالية: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "لا يمكن جعل طبقة مجمّدة هي الحالية: {name}",
   "{n} tanım": {
     "zero": "{n} تعريف",
     "one": "تعريف واحد ({n})",
@@ -161,7 +161,7 @@
   "Geçerli: {name}": "الحالية: {name}",
   "Kapalı: aç": "مطفأة: تشغيل",
   "Açık: kapat": "مشغّلة: إيقاف",
-  "Donuk: çöz": "مجمّدة: إذابة",
+  "Dondurulmuş: çöz": "مجمّدة: إذابة",
   "Çözük: dondur": "غير مجمّدة: تجميد",
   "Kilitli: kilidi aç": "مقفلة: إلغاء القفل",
   "Kilitsiz: kilitle": "غير مقفلة: قفل",
@@ -197,7 +197,7 @@
   },
   "Sütunları varsayılana döndür": "إعادة الأعمدة إلى الوضع الافتراضي",
   "Katmanları buraya sürükleyerek gruba ekleyin": "اسحب الطبقات إلى هنا لإضافتها إلى المجموعة",
-  "Süzgeç ağacı": "شجرة المرشحات",
+  "Filtre ağacı": "شجرة المرشحات",
   "Yeni katman (Alt+N)": "طبقة جديدة (Alt+N)",
   "Katmanı sil (Alt+D)": "حذف الطبقة (Alt+D)",
   "Geçerli yap (Alt+C)": "تعيين كحالية (Alt+C)",
@@ -233,11 +233,11 @@
   "Araç paletinden bir tarama öğesi seçin": "اختر عنصر تهشير من قائمة الأدوات",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "HATCH {pattern} — انقر داخل المنطقة المراد تهشيرها (Enter: إنهاء)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "توجد كائنات على الطبقة «{name}»؛ استخدم LAYDEL لحذف الطبقة أو LAYMRG لنقل الكائنات.",
-  "Sonsuz çizgi": "خط إنشاء لا نهائي",
+  "Yapı çizgisi": "خط إنشاء",
   "Paragraf yazı": "نص متعدد الأسطر",
   "desensiz tarama öğesi atlandı": "تم تخطي عنصر تهشير بلا نمط",
   "Elektrik sembolleri": "الرموز الكهربائية",
   "Semboller": "الرموز",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "لا يمكن إعادة تعريف «{name}»: تحتويه كتلة متداخلة في الرسم (مرجع دائري)",
-  "sayfa\u0004Çizdirme": "الرسم على الورق"
+  "sayfa\u0004Yazdırma": "الرسم على الورق"
 }

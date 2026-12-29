@@ -44,7 +44,7 @@
   "liste": "القائمة",
   "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: تعذّر تحديد هوية المشروع؛ لم يُطلب إذن الصورة ولم تُنشأ أي صورة.",
   "wcmatch kalıbı": "نمط wcmatch",
-  "ssget süzgeç kalıbı": "نمط مرشّح ssget",
+  "ssget filtre kalıbı": "نمط مرشّح ssget",
   "render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.": "render_view: مرفقات الصور غير مدعومة بعد (اتصال المزوّد لا ينقل الصور)؛ ولم تُنشأ أي صورة. تابع باستخدام الأدوات النصية.",
   "Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.": "غير متاح بعد: اتصال المزوّد لا ينقل مرفقات الصور. لا تُنشأ أي صورة، ولا يُطلب أي إذن، ولا تُرسل أي صورة."
 }

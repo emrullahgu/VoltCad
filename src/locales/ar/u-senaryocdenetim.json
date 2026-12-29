@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: أُنشئ التوزيع في الرسم بسجل وحدة سابق، والوحدة في تصميم STRING هي {b} — أعد توزيع الوحدات باستخدام GESYERLES",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "منسوب النقطة الملتقطة (0 قيمة Z للكائن، 1 المنسوب الحالي)",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "أُخذ منسوب النقطة الملتقطة: Z = {z} (اضبط OSNAPZ = 1 للرسم عند المنسوب الحالي)",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   الطول المائل {len}"
+}

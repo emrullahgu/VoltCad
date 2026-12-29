@@ -134,13 +134,14 @@ const styleTableNames = () => {
 };
 
 // ---------------------------------------------------------------- çizdirme
-let lastSetup = null; // "<Önceki çizim>"
+let lastSetup = null; // "<Önceki yazdırma>"
 /** İstenen alan / stil kullanılamadıysa uyarı metinleri (diyalog, -PLOT, PREVIEW ve app.plotSetup.run aynı metni verir) */
 export function plotNotes(P, s) {
   const out = [];
   const note = { 'limits-missing': () => t('⚠ Çizimde sınır (LIMITS) yok — çizimin kapsamı yazdırılır.'), 'window-missing': () => t('⚠ Pencere seçilmedi — çizimin kapsamı yazdırılır. Alan seçmek için PLOT penceresinde "Pencere <" düğmesine basın.'), 'display-missing': () => t('⚠ Bu pafta ekranda değil — paftanın kapsamı yazdırılır. Ekran alanı için önce pafta sekmesine geçin.'),
     'view-missing': () => t('⚠ Adlandırılmış görünüm alanı desteklenmiyor ("{n}") — onun yerine ekran ya da çizimin kapsamı yazdırılır.', { n: s.view }),
-    'sheet-clipped': () => t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.') }[P.note];
+  }[P.note];
+  if (P.layout?.clipped || P.clipped || P.note === 'sheet-clipped') out.push(t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.'));
   if (note) out.push(note());
   if (P.styleMissing) out.push(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n: s.styleTable }));
   return out;
@@ -166,11 +167,16 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   if (readOnly()) return false;
   const s = normalizePageSetup(setup), asked = normalizePageSetup(setup);
   if (!s.title.drawing) s.title.drawing = baseName(H);
+  // açılmamış paftadaki ya da daha yüklenmemiş altlık beklenir; çizimin kapsamı PDF'in boyuna da bağlıdır
+  const lost = await registry.imagesNote?.(ctx.modelDoc || ctx.doc, [ctx.layout ? ctx.layoutName ?? ctx.layout.name : null]);
   const P = pdfOptions(ctx.doc, s, ctx);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
+  // uyarılar sonuç iletisinde yinelenir: kayıt penceresi açıkken ekrandaki ileti kaybolur
+  const warns = [], warn = (m) => { if (m) { warns.push(m); say(m, true); } }, done = (m) => say([m, ...new Set(warns)].join('\n'), warns.length > 0);
+  warn(lost);
   lastSetup = asked; // boş çizim adı boş kalır: çizim başka adla kaydedilirse yeni ad basılır
-  for (const m of [...plotNotes(P, s), registry.staleDrawing?.()]) if (m) say(m, true);
-  P.opts.onMissing = missingFont;
+  [...plotNotes(P, s), registry.staleDrawing?.()].forEach(warn);
+  P.opts.onMissing = (chars) => warn(missingFont(chars));
   const cancelled = () => { say(t('Yazdırma iptal edildi')); return false; };
   const base = s.title.drawing || baseName(H);
   try {
@@ -178,20 +184,20 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
     if (s.device === 'pdf' || (toFile && s.device !== 'svg')) {
       const { bytes, scaleText } = await plotPdf(P.doc, { ...P.opts, ocg: s.pdfLayers, docTitle: ctx.layoutName ? `${base} - ${ctx.layoutName}` : base });
       if (!(await savePlotFile(H, outputName(base, s, 'pdf', ctx.layoutName), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
-      say(t('PDF hazır: {paper} {scaleText}', { paper: paperById(s.paper, s.custom)?.label || s.paper, scaleText }));
+      done(t('PDF hazır: {paper} {scaleText}', { paper: paperById(s.paper, s.custom)?.label || s.paper, scaleText }));
       return true;
     }
     const pg = await plotPage(P.doc, P.opts);
     const wmm = (pg.W * 25.4) / 72, hmm = (pg.H * 25.4) / 72;
-    const svg = pageToSvg(pg, { widthMm: wmm, heightMm: hmm, onSkipped: imgSkipped });
+    const svg = pageToSvg(pg, { widthMm: wmm, heightMm: hmm, onSkipped: (n) => warn(imgSkipped(n)) });
     if (s.device === 'svg') {
       if (!(await savePlotFile(H, outputName(base, s, 'svg', ctx.layoutName), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }], file))) return cancelled();
-      say(t('SVG hazır: {scaleText}', { scaleText: pg.scaleText }));
+      done(t('SVG hazır: {scaleText}', { scaleText: pg.scaleText }));
       return true;
     }
     const r = await printSvg(svg, { device: s.device, widthMm: wmm, heightMm: hmm, copies, title: base });
     if (!r.ok) return cancelled();
-    say(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : r.how === 'system' ? t('Yazıcıya gönderildi') : t('Yazdırma diyaloğu açıldı'));
+    done(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : r.how === 'system' ? t('Yazıcıya gönderildi') : t('Yazdırma diyaloğu açıldı'));
     return true;
   } catch (err) {
     console.error(err);
@@ -222,6 +228,8 @@ export function partialPreviewEl(lay, size = 180) {
  * mode 'plot': PLOT diyaloğu (Tamam = çizdir); mode 'setup': sayfa ayarı düzenleme (Tamam = onResult(ayar)).
  * Pencere seçimi / önizleme diyaloğu kapatıp yeniden açar; onResult bu geçişlerde taşınır. Dönüş Promise<ayar | null>.
  */
+/** Yazdırma alanının ekrandaki adı (Yazdır penceresi ve sayfa ayarı özeti aynı adı yazar) */
+const areaName = (k, paper) => ({ layout: t('Pafta'), extents: t('Kapsam (extents)'), display: t('Ekran (display)'), limits: paper ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)'), window: t('Pencere') })[k] || k;
 export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null, copies: copies0 = 1 } = {}) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
@@ -240,7 +248,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const numIn = (v, w = 70, step = 'any') => h('input', { type: 'number', step, value: String(v), style: `width:${w}px` });
     // --- sayfa ayarı adı
     const named = namedPageSetups(doc);
-    const psSel = sel([['', t('<Yok>')], ...(lastSetup ? [['@prev', t('<Önceki çizim>')]] : []), ...named.map((x) => ['n:' + x.name, x.name])], s.name ? 'n:' + s.name : '');
+    const psSel = sel([['', t('<Yok>')], ...(lastSetup ? [['@prev', t('<Önceki yazdırma>')]] : []), ...named.map((x) => ['n:' + x.name, x.name])], s.name ? 'n:' + s.name : '');
     psSel.addEventListener('change', () => {
       const v = psSel.value;
       const src = v === '@prev' ? lastSetup : v.startsWith('n:') ? named.find((x) => x.name === v.slice(2)) : null;
@@ -265,7 +273,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     cw.min = chh.min = String(CUSTOM_MIN); cw.max = chh.max = String(CUSTOM_MAX);
     const customRow = h('span', { style: 'display:inline-flex;gap:4px;align-items:center' }, cw, '×', chh, 'mm');
     // --- alan
-    const areaOpts = () => [...(c.layout ? [['layout', t('Pafta')]] : []), ['extents', t('Kapsam (extents)')], ['display', t('Ekran (display)')], ['limits', c.layout ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)')], ['window', s.window ? t('Pencere ✓') : t('Pencere')]];
+    const areaOpts = () => [...(c.layout ? ['layout'] : []), 'extents', 'display', 'limits', 'window'].map((k) => [k, k === 'window' && s.window ? t('Pencere ✓') : areaName(k, c.layout)]);
     const area = sel(areaOpts(), s.area);
     const winBtn = h('button', { class: 'btn small', type: 'button', title: t('Çizimde iki köşe seçin') }, t('Pencere <'));
     winBtn.addEventListener('click', () => { if (!oku()) { area.value = s.area; return; } resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
@@ -289,7 +297,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const plotLw = chk(s.plotLw, t('Nesne çizgi kalınlıklarıyla yazdır'));
     const lineMm = numIn(s.lineMm, 60, '0.01');
     const psLast = chk(s.paperspaceLast, t('Kâğıt alanını en son çiz'));
-    const transp = chk(s.transparency, t('Saydamlığı çizdir'));
+    const transp = chk(s.transparency, t('Saydamlığı yazdır'));
     const pdfLay = chk(s.pdfLayers, t('PDF katmanları'));
     const hidePs = chk(s.hidePaperspace, t('Kâğıt alanı nesnelerini gizle'));
     const frame = chk(s.frame, t('Çerçeve'));
@@ -351,7 +359,6 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       if (P.win) lines.push(t('Alan: {w} × {hh} mm (gerçek)', { w: fmtMm((P.win[2] - P.win[0]) * um), hh: fmtMm((P.win[3] - P.win[1]) * um) }));
       lines.push(t('Kâğıt: {w} × {hh} mm · yazdırılabilir {pw} × {ph} mm', { w: fmtMm(lay.W), hh: fmtMm(lay.H), pw: fmtMm(lay.printable[2] - lay.printable[0]), ph: fmtMm(lay.printable[3] - lay.printable[1]) }));
       if (Number.isFinite(lay.N)) lines.push(s.scale === 'fit' ? t('Sığdırma ölçeği ≈ {n}', { n: formatN(lay.N) }) : t('Ölçek {n} (sığdırma ≈ {f})', { n: formatN(s.scale), f: formatN(lay.fitN) }));
-      if (lay.clipped) lines.push(t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.'));
       lines.push(...plotNotes(P, s), ...(stale ? [stale] : []));
       if (s.shade !== 'asDisplayed' && s.shade !== 'wireframe') lines.push(t('Not: "Gizli çizgi" ve "Kaplamalı / gölgeli" ile yazdırma henüz yok; tel kafes yazdırılır.'));
       if (lay.lwFactor !== 1) lines.push(t('Çizgi kalınlığı çarpanı: {k}', { k: fmtFactor(lay.lwFactor) }));
@@ -415,7 +422,7 @@ export const fmtFactor = (v) => (+v).toLocaleString(numLocale(), { maximumSignif
 let pendingWindow = null; // çekirdek 'plotwin' (setPlotWindow → hemen plotDialog)
 let loadSeq = 0;          // yükleme sayacı: seçim sürerken başka çizim açıldı mı
 let pick = null;          // başlatılmakta olan pencere seçimi: yalnız 'plotwinpick' aracı devralır
-registerDocState({ key: 'plot', save: () => lastSetup, restore: (doc, st) => { lastSetup = st || null; pendingWindow = null; pick = null; loadSeq++; } }); // Ü5.9: "<Önceki çizim>" ayarı ve pencere seçimi çizimindir
+registerDocState({ key: 'plot', save: () => lastSetup, restore: (doc, st) => { lastSetup = st || null; pendingWindow = null; pick = null; loadSeq++; } }); // Ü5.9: "<Önceki yazdırma>" ayarı ve pencere seçimi çizimindir
 /** Diyaloğu kapatıp iki köşe sorar; bitince ya da Esc ile diyalog aynı ayarlarla yeniden açılır (AutoCAD) */
 function pickWindow(H, back) {
   pick = back;
@@ -484,17 +491,18 @@ export async function fullPreview(H = getHost(), setup = null, ctx = null, back 
   }
   return res;
 }
-const missingFont = (chars) => say(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...chars].slice(0, 20).join(' ') + ([...chars].length > 20 ? ' …' : '') }), true);
-const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
+const missingFont = (chars) => t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...chars].slice(0, 20).join(' ') + ([...chars].length > 20 ? ' …' : '') });
+const imgSkipped = (n) => tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n); // Ü2.4
 async function previewDlg(H, setup, ctx, wait, copies = 1) {
   const c = ctx || plotContext(H);
   const asked = setup || currentPageSetup(docOf(H), c.layoutName), s = normalizePageSetup(asked);
   if (!s.title.drawing) s.title.drawing = baseName(H);
+  await registry.imagesReady?.(c.modelDoc || c.doc).catch(() => []); // eksik altlık çizdirirken söylenir
   const P = pdfOptions(c.doc, s, c);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return null; }
   for (const m of [...plotNotes(P, s), registry.staleDrawing?.()]) if (m) say(m, true);
   let svg;
-  try { const pg = await plotPage(P.doc, P.opts); svg = pageToSvg(pg, { widthMm: (pg.W * 25.4) / 72, heightMm: (pg.H * 25.4) / 72, onSkipped: imgSkipped }); } catch (err) { console.error(err); say(t('Önizleme oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
+  try { const pg = await plotPage(P.doc, P.opts); svg = pageToSvg(pg, { widthMm: (pg.W * 25.4) / 72, heightMm: (pg.H * 25.4) / 72, onSkipped: (n) => say(imgSkipped(n), true) }); } catch (err) { console.error(err); say(t('Önizleme oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   if (wait) await tick(); // kapanan diyaloğun 'close' olayı yeni diyaloğu çözmesin
   const { h } = H;
@@ -542,7 +550,7 @@ export function pageSetupManager(H = getHost()) {
     const pick = () => (list.value ? namedPageSetups(doc).find((x) => x.name === list.value) : currentPageSetup(doc, c.layoutName));
     const show = () => {
       const s = pick(); if (!s) { det.textContent = ''; return; }
-      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: s.device, p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? tc('kağıt yönü', 'Yatay') : tc('kağıt yönü', 'Dikey'), a: s.area, sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
+      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: { pdf: t('VoltCAD PDF (vektörel dosya)'), svg: t('VoltCAD SVG (vektörel dosya)'), system: t('Sistem yazdırma diyaloğu') }[s.device] || s.device.replace(/^printer:/, ''), p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? tc('kağıt yönü', 'Yatay') : tc('kağıt yönü', 'Dikey'), a: areaName(s.area, c.layout), sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
     };
     list.addEventListener('change', show);
     const reopen = () => setTimeout(() => pageSetupManager(H), 30);
@@ -563,7 +571,7 @@ export function pageSetupManager(H = getHost()) {
     const del = () => { if (!list.value) return; putNamedPageSetup(doc, list.value, null); render(); };
     const b = (tt, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, tt);
     f.append(h('h2', {}, t('Sayfa ayarı yöneticisi (PAGESETUP)')),
-      h('p', { class: 'muted' }, t('Geçerli: {k}. Sayfa ayarları çizimle (.vcad) kaydedilir.', { k: key })),
+      h('p', { class: 'muted' }, t('Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).', { k: key })),
       h('div', { style: 'display:flex;gap:10px' }, h('div', { style: 'flex:1;min-width:280px' }, list),
         h('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:130px' }, b(t('Geçerli yap'), setCurrent), b(t('Yeni…'), create), b(t('Değiştir…'), modify), b(t('Sil'), del))),
       det,

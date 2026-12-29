@@ -114,10 +114,10 @@ test('Sıcaklık: T4 cihaz 135 °C altı tutuşmada EX.TSINIF; gaz T sınıfı s
   near(d.limit, 85, 'toz sınırı'); assert.equal(d.parts.length, 2);
   assert.deepEqual(codes(checkEquipment(normalizeEx('Ex tb IIIC T100°C Db'), dreq)), ['EX.TSINIF']);
   assert.equal(checkEquipment(normalizeEx('Ex tb IIIC T85°C Db'), dreq).ok, true);
-  // 5 mm'den kalın tabaka: uyarı
+  // 5 mm'den kalın tabaka: kontrol edilemedi (g-tam19 bulgu 5)
   const thick = combineRequirement([{ zone: '21', substance: { group: 'IIIB', tcl_C: 450, t5_C: 300, layer_mm: 12 } }]);
   const rt = checkEquipment(normalizeEx('Ex tb IIIC T85°C Db'), thick);
-  assert.ok(rt.issues.some((q) => q.code === 'EX.TSINIF' && q.severity === 'warning')); assert.equal(rt.ok, true);
+  assert.ok(rt.issues.some((q) => q.code === 'EX.TSINIF' && q.severity === 'unchecked')); assert.equal(rt.ok, true);
   // madde verisi eksik → denetlenemedi (unchecked), hata değil
   const rm = checkEquipment(t4, req1({}));
   assert.deepEqual(codes(rm), ['EX.MADDE']); assert.equal(rm.issues[0].severity, 'unchecked'); assert.equal(rm.ok, true);
@@ -497,7 +497,7 @@ test('Pencereler: EXBOLGE (alan, madde, bölge, tahmin, çizim), EXLISTE, EXISAR
     assert.match(byEx(f, 'mark-preview').textContent, /Gaz: Ex db eb IIB T4 Gb/);
     byEx(f, 'mark-apply').attrs.onclick();
     assert.equal(doc.items.get(insId).e.exMark, 'II 2G Ex db eb IIB T4 Gb');
-    assert.equal(ext.runAudit(doc, proj).rows[0].result, 'Uygun (uyarılı)'); // ortam 45 °C > Ta 40 °C → EX.TA uyarısı
+    assert.equal(ext.runAudit(doc, proj).rows[0].result, 'UYGUN DEĞİL'); // ortam 45 °C > Ta 40 °C: ekipman kendi sıcaklık aralığı dışında
   } finally { setHost(null); }
 });
 

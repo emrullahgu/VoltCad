@@ -15,7 +15,7 @@ import { pickRegion } from '../gaptol.js';
 import { gapTolOption, gapTolEnter } from './gaptol.js';
 import '../raster/register.js'; // Ü2.4: IMAGE + IMAGEDEF okuma / DXF yazımı (docs/features/resimler.md)
 import { makeWipeout } from '../wipeout.js';
-import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
+import { slopeText, distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
 import { colorValue, colorText, lwIndex, LW_OPTIONS, transValue } from '../props/common.js';
 import { prompt } from '../prompt.js';
@@ -313,7 +313,7 @@ export function measureGeomTool(ed) {
   const total = new AreaTotal();
   const tool = {
     picking: () => tool.mode === 'rad' || (tool.mode === 'ang' && (tool.phase === 0 || tool.phase === 'line2')) || (tool.mode === 'area' && tool.phase === 'obj'), // r6
-    mode: 'dist', phase: 0, pts: [], multi: false,
+    snapZ: 2, mode: 'dist', phase: 0, pts: [], multi: false,
     areaMode: 0,     // 0: tek ölçüm, +1: ekle, −1: çıkar
     areaRings: [],   // [{ring, sign}] kaplamada gösterilen alanlar
     angRef: null,    // açı ölçümünde ilk seçim
@@ -351,8 +351,8 @@ export function measureGeomTool(ed) {
         tool.show([tn('Toplam uzunluk: {value} ({v} parça)', tool.pts.length - 1, { value: lenText(ed, L), v: tool.pts.length - 1 }), unDeg(t('Son parça: {value}  ∠{angle}°', { value: lenText(ed, di.d), angle: uD(ed, di.angle) }))], { pts: [...tool.pts], at: p });
         tool.refresh(); return;
       }
-      const a = tool.pts[0], di = distanceInfo(a, p, ucsRot(ed));
-      tool.show([t('Mesafe: {value}', { value: lenText(ed, di.d) }), unDeg(t('XY düzlemindeki açı{ucs}: {angle}°', { ucs: ucsTag(ed), angle: uD(ed, di.angle) })), `ΔX: ${uL(ed, di.dx)}  ΔY: ${uL(ed, di.dy)}`], { pts: [a, p], at: p });
+      const a = tool.pts[0], di = distanceInfo(a, p, ucsRot(ed)), dz = (p[2] || 0) - (a[2] || 0);
+      tool.show([t('Mesafe: {value}', { value: lenText(ed, di.d) }), unDeg(t('XY düzlemindeki açı{ucs}: {angle}°', { ucs: ucsTag(ed), angle: uD(ed, di.angle) })), `ΔX: ${uL(ed, di.dx)}  ΔY: ${uL(ed, di.dy)}`, ...(dz ? [slopeText(dz, Math.hypot(di.d, dz), (v) => uL(ed, v))] : [])], { pts: [a, p], at: p });
       tool.pts = []; tool.refresh();
     },
 

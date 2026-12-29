@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "; cos φ przyjmuje się dla składowej podstawowej: jeśli wprowadzono całkowity współczynnik mocy, prąd harmonicznych policzono dwukrotnie (po stronie bezpiecznej)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "Jeśli harmoniczne obwodów rozdzielnicy podrzędnej zsumują się w tym zasilaniu (THDi = {thd}%, THDi3 = {thd3}%), kryterium 1 nie jest spełnione — nie można sprawdzić. Wprowadź osobny wiersz HARMONIK dla zasilania (np. {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "Nie można sprawdzić zdolności wyłączania: Ik3 wynosi najwyżej {ik} kA i może przekroczyć Icn",
+  "trafo gücü Sr girilmemiş: {list}": "nie wprowadzono mocy Sr transformatora: {list}"
+}

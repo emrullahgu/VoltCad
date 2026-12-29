@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "그리드가 스냅 간격을 따릅니다",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "이 옵션은 지원되지 않습니다(그리드는 항상 적응형이며, 주 선은 5간격마다 표시)",
   "Geçersiz ızgara seçeneği: {s}": "잘못된 그리드 옵션: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — 모드 입력 [켜기(ON) / 끄기(OFF)] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — 모드 입력 [켜기(ON) / 끄기(OFF)] <{v}>:",
   "AÇ": "ON",
   "KAPAT": "OFF",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "켜기(ON) 또는 끄기(OFF)가 필요합니다",

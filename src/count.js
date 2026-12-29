@@ -11,7 +11,7 @@
 //      (blok geometrisinin INSERT olmadan, benzerlik dönüşümüyle çizimde bulunması), tanımsız blok başvuruları.
 import { ocsMatrix, planMul } from './ocs.js';
 import { I, mul, translate, rotate, scale, apply, textWidth } from './geometry.js';
-import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { SYMBOLS, DYNAMIC_SYMBOLS, LABEL_KEYS } from './symbols.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
@@ -75,6 +75,8 @@ export function attrValue(e, tag) {
 const LABELS = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s.label.replace(' (dinamik)', '')]));
 /** Görünen ad: VoltCAD sembolünde açıklama, diğer bloklarda blok adı */
 export const blockLabel = (name) => LABELS.get(name) || String(name ?? '');
+/** Metraj / fiyat / sözleşme anahtarındaki ad: sembolün görünen adı sonradan değişse de aynı kalır */
+export const blockKey = (name) => LABEL_KEYS.get(name) || blockLabel(name);
 /** Sayım satırının belge dilindeki [adı, durumu]: standart sembol çevrilir (ad — durum birlikte, yoksa yalnız ad); kullanıcının bloğu çevrilmez */
 function outNames(r) {
   if (!LABELS.has(r.name)) return [r.name, r.state];
@@ -703,7 +705,7 @@ export function restoreCountTables(doc, readXdata) {
 /** Sayım sonucunu CSV (Excel, ; ayraçlı, UTF-8 BOM) olarak verir */
 export function countCsv(res) {
   const o = res.options;
-  const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
+  const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Parçalanmış?')];
   const lines = [head, ...res.rows.map((r) => [r.name, outNames(r)[0], ...(o.states ? [outNames(r)[1]] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
     [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
   return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');

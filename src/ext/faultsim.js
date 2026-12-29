@@ -168,11 +168,13 @@ function runAt(node, { caseIdx = null } = {}) {
   }
   const c = R.cases[FS.caseIdx]; // pencere ile çizimdeki kaplama aynı durumu gösterir
   H.app?.message?.(`ARIZASIM ${R.label}: ${R.cases.map((x) => `${x.label}: ${x.I ? fmtA(x.I) : x.reason || '—'}${x.first ? ` → ${selText(x)}` : ''}`).join(' · ')}`);
-  if (c?.first || FS.overlayKeys?.length) guard(() => showOverlay(c?.first ? c.trips : [])); // açan cihaz yoksa önceki noktanın kaplaması kalmaz
+  overlayOf(c);
   return guard(() => simDialog());
 }
 
 // ---------------- kaplama (ETKI kaplaması yeniden kullanılır) ----------------
+/** Çizimdeki kaplama seçili durumundur: açan cihaz yoksa önceki durumun (noktanın, ayarın) kaplaması kalmaz */
+const overlayOf = (c) => { if (c?.first || FS.overlayKeys?.length) guard(() => showOverlay(c?.first ? c.trips : [])); };
 // Kullanıcının ETKI / SALTERAC ile kurduğu "şalteri aç" simülasyonu ilk arıza kaplamasında saklanır ve ARIZAKAPAT'ta geri
 // yüklenir (FS.saved). Kullanıcı arada ETKI durumunu değiştirdiyse (açık küme son arıza kaplamasından farklı) geri yükleme yapılmaz.
 const sameSet = (set, arr) => set.size === arr.length && arr.every((k) => set.has(k));
@@ -286,7 +288,7 @@ async function simDialog() {
   const tccDevs = Array.isArray(C.project?.ext?.tcc?.devices) ? C.project.ext.tcc.devices.map(followName) : [];
   return sized(H, 'min(980px, 97vw)', (f, resolve, close) => {
     const end = () => { resolve(null); close(); };
-    const rerun = () => { end(); setTimeout(() => { compute(FS.node); guard(simDialog); }, 0); };
+    const rerun = () => { end(); setTimeout(() => { const { R: r2 } = compute(FS.node); overlayOf(r2.cases[FS.caseIdx] || r2.cases[0]); guard(simDialog); }, 0); };
     const c = R.cases[FS.caseIdx] || R.cases[0];
     const td = (v, a = {}) => h('td', a, v);
     const assign = (d) => {
@@ -304,13 +306,13 @@ async function simDialog() {
       td(h('span', { style: `color:${STATUS_COLOR(d)};font-weight:${d.trips ? 700 : 400}` }, d.status))));
     const tl = (c?.timeline || []).map((e) => h('tr', {}, td(fmtT(e.t), { class: 'n', style: 'white-space:nowrap' }), td(h('span', { style: e.nonSelective ? 'color:var(--danger)' : e.first ? 'color:var(--ok)' : '' }, e.text))));
     const offs = (c?.deenergized?.loads || []).map((k) => netLabel(C.M, k));
-    const caseTabs = R.cases.map((x, i) => h('button', { class: 'btn small' + (i === FS.caseIdx ? ' primary' : ''), type: 'button', onclick: () => { FS.caseIdx = i; end(); if (x.first) guard(() => showOverlay(x.trips)); setTimeout(() => guard(simDialog), 0); } },
+    const caseTabs = R.cases.map((x, i) => h('button', { class: 'btn small' + (i === FS.caseIdx ? ' primary' : ''), type: 'button', onclick: () => { FS.caseIdx = i; end(); overlayOf(x); setTimeout(() => guard(simDialog), 0); } },
       `${x.label}${x.I ? ` ${fmtA(x.I)}` : ''}${x.selective === false ? ' ✗' : x.selective ? ' ✓' : x.first ? ' ?' : ''}`));
     const modes = modesOf(C.M);
     const summary = !c ? t('Durum yok.') : !c.I ? t('Akım yok: {reason}', { reason: c.reason || '—' }) : !c.first ? t('{I} — hiçbir koruma kesin açmıyor', { I: fmtA(c.I) }) :
       c.cleared === false ? t('{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, feeds: c.feeds }) :
       c.cableMissing?.length ? t('En çok {I} — seçicilik ve temizleme KONTROL EDİLEMEDİ; eksik veri: {list}', { I: fmtA(c.I), list: c.cableMissing.join(', ') }) :
-      t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : tn('SEÇİCİ DEĞİL — {n} cihaz açabilir', c.trips.length) });
+      t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null && c.missing?.length ? t('seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}', { list: c.missing.map((id) => C.M.switches.get(id)?.label || id).join(', ') }) : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : tn('SEÇİCİ DEĞİL — {n} cihaz açabilir', c.trips.length) });
     f.append(
       h('h2', {}, t('Arıza simülasyonu — {label}', { label: R.label })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:6px;justify-content:flex-start' },

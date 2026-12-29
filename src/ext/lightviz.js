@@ -7,6 +7,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerView3DAddon, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { typesFromLibrary, parsePhotometryEx } from '../light/phfile.js';
 import { prepareScene, illuminanceAt, measureSpec, evalGrid } from '../light/illum.js';
 import { gridField, isolines, parseLevels } from '../photometry.js';
@@ -44,6 +45,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.settings)) s.settings[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const num = (v, d) => { const x = parseNum(String(v ?? '')); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : d; };
 
@@ -110,6 +112,7 @@ const unitLabel = (res) => `${res.mSpec?.label || res.measure || 'E'} [lx]`;
 
 registerCommand(['SAHTERENK', 'SAHTE_RENK', 'FALSECOLOR', 'RENKHARITA', 'RENKHARİTA'], 'falsecolor');
 registerAction('falsecolor', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const res = needResult(app);
   if (!res) return;
   falseColorDialog(res);
@@ -150,7 +153,7 @@ function falseColorDialog(res) {
         const s = res.stats;
         info.replaceChildren(
           h('div', {}, tn('{name} — {source} · {nx}×{n} düğüm · {unit}', res.field.ny, { name: res.name || t('Alan'), source: res.source || '', nx: res.field.nx, unit: unitLabel(res) })),
-          h('div', {}, t('Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · U0 {U0} · ölçek {min}…{max} ({mode}{steps})', { Emin: fmt(s.Emin, 1), Eavg: fmt(s.Eavg, 1), Emax: fmt(s.Emax, 1), U0: fmt(s.U0, 2), min: fmtVal(Sc.min, UI), max: fmtVal(Sc.max, UI), mode: Sc.mode === 'log' ? 'log' : t('doğrusal'), steps: Sc.steps ? tn(', {n} kademe', Sc.steps) : '' })));
+          h('div', {}, t('Emin {Emin} · Eort {Eavg} · Emax {Emax} lx · Uo {U0} · ölçek {min}…{max} ({mode}{steps})', { Emin: fmt(s.Emin, 1), Eavg: fmt(s.Eavg, 1), Emax: fmt(s.Emax, 1), U0: fmt(s.U0, 2), min: fmtVal(Sc.min, UI), max: fmtVal(Sc.max, UI), mode: Sc.mode === 'log' ? 'log' : t('doğrusal'), steps: Sc.steps ? tn(', {n} kademe', Sc.steps) : '' })));
         if (Sc.note) info.append(h('div', { class: 'bad' }, Sc.note));
       } catch (err) { info.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
@@ -193,6 +196,7 @@ function falseColorDialog(res) {
 
 registerCommand(['IZOLUKS', 'İZOLÜKS', 'ISOLUX', 'ESAYDINLIK', 'EŞAYDINLIK'], 'isolux');
 registerAction('isolux', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const res = needResult(app);
   if (!res) return;
   isoluxDialog(res);
@@ -265,7 +269,7 @@ function isoluxDialog(res) {
       } catch (err) { H.toast(err.message, true); }
     };
     f.append(h('h2', {}, t('Eş aydınlık eğrileri — iyileştirilmiş')), out, g,
-      h('p', { class: 'note' }, t('Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen U0 sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.')),
+      h('p', { class: 'note' }, t('Eğriler marching squares ile bulunur, Chaikin köşe kesmesiyle yumuşatılır (uçlar korunur; görünüm iyileştirmesidir, eğri en çok yarım ağ aralığı mertebesinde kayar). Ē çizgisi 0,50 mm, oran·Ē çizgisi 0,35 mm kalınlıkta çizilir. 0,6 oranı EN 12464-1 tablolarında sık görülen Uo sınırıdır — mahal için geçerli değer standarttan doğrulanmalıdır.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { save(); resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: write }, t('Çizime yaz'))));
@@ -400,6 +404,7 @@ registerTool('lvk_place', (ed) => ({
 
 registerCommand(['FOTOKATI', 'FOTOMETRIKKATI', 'FOTOMETRİKKATI', 'PHOTOSOLID'], 'photosolid');
 registerAction('photosolid', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const S = store(), st = S.settings;
   const res = needResult(app);
   if (!res) return;

@@ -97,24 +97,31 @@ export async function costDocument(cost, st, o = {}) {
 }
 
 /**
- * Kalem tutarlarının panolara dağılımı: her hücre keşif sayfasındaki canlı tutardan (M sütunu) miktar payıyla hesaplanır, kuruş farkı
- * kalemin bir panosunda kapanır. Dosya açıldığında değerler allocate() ile aynıdır.
+ * Kalem tutarlarının panolara dağılımı: en büyük kalan yöntemi (allocate) canlı formülle. Sayfada saklanan tek sabit miktar payıdır:
+ * keşif sayfasında fiyat, kur ya da fire değişince her panonun kuruşu yeni tutardan (M sütunu) yeniden hesaplanır.
+ *   taban_k = INT(kuruş · q_k / Σq); artan kuruşlar en büyük kalanlara birer birer verilir. Kalan sütununun 1e-10 basamağı eşit
+ *   kalanlarda sırayı belirler (allocate ile aynı sıra); kalanlar 4 basamağa yuvarlanır (büyük tutarda 15 haneli duyarlık): açılıştaki değerler penceredekiyle aynıdır.
  */
 function panelSheet(cost, ref, first) {
-  const name = tOut('Pano dağılımı'), cols = cost.byPanel.map((p) => p.panel);
-  const rows = [[tOut('Kalem'), ...cols.map(panelOut)].map((v) => ({ v, s: ST.head }))];
+  const name = tOut('Pano dağılımı'), cols = cost.byPanel.map((p) => p.panel), N = cols.length;
+  const many = cost.lines.some((L) => Object.keys(L.byPanelAmount || {}).length > 1);
+  const rows = [[tOut('Kalem'), ...cols.map(panelOut), ...(many ? [...cols.map((p) => tOut('Miktar: {pano}', { pano: panelOut(p) })), ...cols.map((p) => tOut('Kuruş kalanı: {pano}', { pano: panelOut(p) }))] : [])].map((v) => ({ v, s: ST.head }))];
   cost.lines.forEach((L, i) => {
-    const M = `${ref}M${first + i}`, A = L.byPanelAmount || {}, w = L.byPanel || {}, ks = cols.filter((c) => c in A);
+    const M = `${ref}M${first + i}`, A = L.byPanelAmount || {}, w = L.byPanel || {}, ks = cols.filter((c) => c in A), item = { v: itemOut(L), s: ST.wrap };
     if (!ks.length) return;
-    const n = rows.length + 1, W = ks.reduce((s, k) => s + w[k], 0) || 1;
-    const off = (k) => Math.abs(L.amount * w[k] / W - A[k]) > 0.00499; // kuruşu en büyük kalana giden (ya da yarım kuruşta kalan) pano
-    const rest = ks.find(off) ?? ks[0], at = cols.indexOf(rest);
-    const share = (k) => (off(k) ? A[k] / L.amount : w[k] / W);
-    const others = [[1, at], [at + 2, cols.length]].filter(([a, b]) => a <= b).map(([a, b]) => `-SUM(${A1(n - 1, a)}:${A1(n - 1, b)})`).join('');
-    rows.push([{ v: itemOut(L), s: ST.wrap }, ...cols.map((k) => (!ks.includes(k) ? '' : { f: k !== rest ? `ROUND(${M}*${share(k).toFixed(15)},2)` : ks.length > 1 ? `ROUND(${M}${others},2)` : M, v: A[k], s: ST.money }))]);
+    if (ks.length === 1) { rows.push([item, ...cols.map((k) => (k in A ? { f: M, v: A[k], s: ST.money } : ''))]); return; }
+    const r = rows.length, at = (block, k) => A1(r, 1 + block * N + cols.indexOf(k)), range = (block) => `${A1(r, 1 + block * N)}:${A1(r, (block + 1) * N)}`;
+    const cents = Math.round(L.amount * 100), W = ks.reduce((s, k) => s + w[k], 0), base = (k) => Math.floor(+((cents * w[k]) / W).toFixed(4));
+    const order = Object.keys(w).filter((k) => k in A).sort((a, b) => (Math.round(A[b] * 100) - base(b)) - (Math.round(A[a] * 100) - base(a))); // eşit kalanda önce allocate()'in kuruş verdiği pano
+    const share = (k) => `ROUND(ROUND(${M}*100,0)*${at(1, k)}/SUM(${range(1)}),4)`;
+    const cell = (fn) => cols.map((k) => (k in A ? fn(k) : ''));
+    rows.push([item,
+      ...cell((k) => ({ f: `ROUND((INT(${share(k)})+MIN(1,MAX(0,ROUND(SUM(${range(2)}),0)-RANK(${at(2, k)},${range(2)})+1)))/100,2)`, v: A[k], s: ST.money })),
+      ...cell((k) => ({ v: w[k], s: ST.qty })),
+      ...cell((k) => { const tie = (ks.length - order.indexOf(k)) * 1e-10; return { f: `ROUND(${share(k)}-INT(${share(k)}),4)+${tie.toFixed(10)}`, v: +(+((cents * w[k]) / W).toFixed(4) - base(k)).toFixed(4) + tie, s: ST.idx }; })]);
   });
   const S = sheetRef(name);
-  return { sheet: { name, rows, widths: [46, ...cols.map(() => 16)], freeze: 1, landscape: true }, sum: (i) => (rows.length > 1 ? `SUM(${S}${A1(1, i + 1)}:${A1(rows.length - 1, i + 1)})` : '0') };
+  return { sheet: { name, rows, widths: [46, ...Array(many ? 3 * N : N).fill(16)], freeze: 1, landscape: true }, sum: (i) => (rows.length > 1 ? `SUM(${S}${A1(1, i + 1)}:${A1(rows.length - 1, i + 1)})` : '0') };
 }
 
 /** Formüllü çalışma kitabının sayfaları (writeXlsxF / checkFormulas girdisi) */

@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "没有回路编号",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "未输入 PEN 截面积 — 无法检查",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "请在 S_PE 栏输入 PEN 截面积，或输入带芯数的电缆名称",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "增大 PEN 截面积，或将 N 与 PE 分开敷设（5 芯电缆）",
+  "yük akışı yakınsamadı — kontrol edilemedi": "潮流计算未收敛 — 无法检查",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}：电源电压为 0 或负值 — 请更正 Uop 和分接头值；电压结果无法检查",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}：未输入 PEN 截面积 — 无法检查最小 {Smin} mm² {mat} 的条件",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}：供电线路的 PEN 导体必须为 {mat} ≥ {Smin} mm² —— 截面积 {S} mm²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}：未输入供电线路的 PEN 截面积 — 无法检查最小 {Smin} mm² {mat} 的条件",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}：{phase} 相负载率 {loading}%（I = {I} A > Ir = {Ir} A）；三相合计 {total}%",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "配电箱系统表 {panel} 第 {n} 行没有回路编号（{desc}）— 计算中以 {no} 表示",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "变压器 {phase} 相过载：所供配电箱（{list}）在该相的需求 {S1} kVA（{P1} kW）> Sr / 3 = {lim} kVA；三相合计 {S} kVA",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "无法校验变压器容量：所供配电箱（{list}）{phase} 相的需求 {S1} kVA > Sr / 3 = {lim} kVA；有功功率 {P1} kW，结果取决于无功补偿"
+}

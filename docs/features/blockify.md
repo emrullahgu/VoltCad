@@ -1,17 +1,17 @@
-# Bloklaştır: BLOKLASTIR / BLOCKIFY — patlatılmış sembolleri INSERT'e çevirme
+# Bloklaştır: BLOKLASTIR / BLOCKIFY — parçalanmış sembolleri INSERT'e çevirme
 
-Başka programlardan gelen ya da patlatılmış (EXPLODE) çizimlerde semboller çoğu kez çizgi, yay, daire ve yazı yığını olarak durur; sayım, metraj, çapraz başvuru ve öznitelik tabanlı her iş bu yüzden çalışmaz. **BLOKLAŞTIR**, kullanıcının seçtiği bir örnek grubun (ya da kütüphanedeki bir blok tanımının) çizimdeki tüm kopyalarını — döndürülmüş, ölçeklenmiş, aynalanmış olsalar da — bulur, önizlemede renkli gösterir, kısmen silinmiş ya da başka bir sembolün parçası olan şüpheli eşleşmeleri ayrı listeler, yakındaki yazıları öznitelik (ATTRIB) yapar ve hepsini **tek geri alma adımıyla** blok eklemesine (INSERT) çevirir.
+Başka programlardan gelen ya da parçalanmış (EXPLODE) çizimlerde semboller çoğu kez çizgi, yay, daire ve yazı yığını olarak durur; sayım, metraj, çapraz başvuru ve öznitelik tabanlı her iş bu yüzden çalışmaz. **BLOKLAŞTIR**, kullanıcının seçtiği bir örnek grubun (ya da kütüphanedeki bir blok tanımının) çizimdeki tüm kopyalarını — döndürülmüş, ölçeklenmiş, aynalanmış olsalar da — bulur, önizlemede renkli gösterir, kısmen silinmiş ya da başka bir sembolün parçası olan şüpheli eşleşmeleri ayrı listeler, yakındaki yazıları öznitelik (ATTRIB) yapar ve hepsini **tek geri alma adımıyla** blok eklemesine (INSERT) çevirir.
 
 Kod: `src/blockify.js` (saf mantık: imza, uzamsal dizin, varsayım üretimi, Procrustes/Kabsch, sınıflandırma, dönüşüm planı), `src/ext/blockify.js` (komutlar, önizleme kaplaması, "Bloklaştır" sekmesi, uygulama). Test: `tests/blockify.test.js`.
 
-Mevcut `COUNT` paletindeki "patlatılmış olabilir" denetimi (`src/count.js findExploded`) yalnız çizimde **aynı ölçekte zaten eklenmiş** blokları arar; BLOKLAŞTIR ölçeği bilinmeyen, örnekten tanımlanan ve kütüphanedeki tüm sembolleri birlikte arar. İkisi bağımsızdır; COUNT davranışı değişmedi.
+Mevcut `COUNT` paletindeki "parçalanmış olabilir" denetimi (`src/count.js findExploded`) yalnız çizimde **aynı ölçekte zaten eklenmiş** blokları arar; BLOKLAŞTIR ölçeği bilinmeyen, örnekten tanımlanan ve kütüphanedeki tüm sembolleri birlikte arar. İkisi bağımsızdır; COUNT davranışı değişmedi.
 
 ## Komutlar
 
 | Komut | Türkçe | İş |
 |---|---|---|
 | `BLOCKIFY` | `BLOKLASTIR`, `BLOKLAŞTIR` | Seçili nesneler örnektir (seçim yoksa önce seçim istenir). Örnek kütüphanedeki bir blokla aynıysa (çizimdeki blok tanımları + 36 yerleşik sembol) o blok kullanılır; değilse **baz noktası** (Enter: sınır kutusu ortası) ve **yeni blok adı** sorulur. Ardından çizim aranır ve sonuç "Bloklaştır" sekmesinde açılır. |
-| `BLOCKIFYALL` | `BLOKLASTIRTUMU`, `BLOKLAŞTIRTÜMÜ` | Kütüphane kipi: tüm kütüphane şablonları birlikte aranır; çakışmada çok nesneli şablon kazanır (ör. "Çift priz" ⊃ "Topraklı priz"). Önceden seçim varsa yalnız seçim içinde aranır. |
+| `BLOCKIFYALL` | `BLOKLASTIRTUMU`, `BLOKLAŞTIRTÜMÜ` | Kütüphane modu: tüm kütüphane şablonları birlikte aranır; çakışmada çok nesneli şablon kazanır (ör. "Çift priz" ⊃ "Topraklı priz"). Önceden seçim varsa yalnız seçim içinde aranır. |
 | `BLOCKIFYAPPLY` | `BLOKLASTIRUYGULA` | Önizlemedeki eşleşmeleri (ve işaretlenen şüphelileri) dönüştürür. |
 | `BLOCKIFYCLOSE` | `BLOKLASTIRKAPAT` | Önizlemeyi kaldırır. |
 
@@ -27,6 +27,7 @@ Araçlar → Sayım ve veri menüsünde iki giriş vardır: *Bloklaştır (seçi
 - **Eşleşmeler**: blok adına göre gruplu; her satır konum, açı, ölçek ve ayna bilgisini gösterir, tıklanınca yakınlaşır ve nesneleri seçer.
 - **Şüpheli**: neden ve ayrıntıyla. Turuncu olanlar (dönüştürülebilir) kutucukla onaylanırsa *Uygula*'ya katılır; kırmızı olanlar (kısmi, çakışma) dönüştürülmez.
 - **Önizleme** (çizim üstü kaplama): eşleşmeler yeşil dolgulu çerçeve, dönüştürülebilir şüpheliler turuncu kesikli (onaylanınca yeşil), kısmi eşleşmeler kırmızı noktalı çerçeve. Çerçeve, şablonun sınır kutusunun eşleşme dönüşümüyle taşınmış hâlidir (döndürülmüş/aynalanmış).
+- Aramadan sonra tolerans, ölçek aralığı ya da ayna gibi bir arama ayarı değişirse sonuç uygulanmaz; önce *Yeniden ara* gerekir.
 - **Uygula** (tek geri alma adımı): eşleşen nesneler ve öznitelik olan yazılar silinir, yerlerine INSERT eklenir. Yeni blok tanımı (örnekten) ya da çizimde henüz olmayan yerleşik sembol tanımı aynı geri alma adımında eklenir; geri alınca tanım da kalkar. Kilitli ya da görünmeyen katmanlardaki nesneler aranmaz/değiştirilmez.
 
 ## Model
@@ -74,7 +75,7 @@ Her varsayımda: (a) çapa nesnesinin kendisi tutmalı (ucuz ret), (b) şablonun
 Artık ≤ tolerans ise eşleşme onaylanır ve ekleme parametreleri bu dönüşümden okunur (gürültülü/yuvarlanmış koordinatlarda tek çapadan kurulan dönüşümden daha doğrudur). Simetrik şekillerde aynı nesne kümesi birden çok dönüşümle tutar; aynasız ve açısı 0'a en yakın olan seçilir. Yazı açısı eşleşmeye katılır (aynada okunur yazı için 180° çevrilmiş açı da kabul edilir), bu yüzden "kWh" yazılı sayaç gibi simetrik çerçeveli sembollerin açısı yazıdan doğru çıkar.
 
 ### Sınıflandırma (eşleşme / şüpheli)
-- **Üst üste binmiş kopyalar**: iki kez patlatılmış/kopyalanmış birebir aynı kopyalar için, tam eşleşme bulunduğunda aynı dönüşümle, bulunan nesneler dışarıda bırakılarak yeniden doğrulama yapılır; her kopya ayrı eşleşme olur.
+- **Üst üste binmiş kopyalar**: iki kez parçalanmış/kopyalanmış birebir aynı kopyalar için, tam eşleşme bulunduğunda aynı dönüşümle, bulunan nesneler dışarıda bırakılarak yeniden doğrulama yapılır; her kopya ayrı eşleşme olur.
 - **Tek nesneli sembol** (kütüphane kipi): tek nesneden oluşan şablon (ör. "Buat" = tek daire) çizimdeki her benzer nesneyle (kolon, delik, oda dairesi…) eşleşir ve geometriden ayırt edilemez. Bu eşleşmeler kendiliğinden dönüştürülmez; *Tek nesneli sembol* şüphelisi (turuncu, onaylanabilir) olur. Sekmedeki "Tek nesnelilerin tümünü onayla" düğmesi, önizlemede denetledikten sonra hepsini işaretler. Örnek kipinde (kullanıcının seçtiği tek nesneli örnek) davranış değişmedi; arayüz uyarır.
 - **Kütüphane kipinde çakışma**: tam eşleşmeler nesne sayısına göre büyükten küçüğe sıralanır; nesnelerinin tümü daha büyük bir eşleşmeye ait olan eşleşme atılır (alt küme), bir kısmı ait olan *Çakışma* şüphelisidir.
 - **Daha büyük sembolün parçası** (örnek kipi): örnek şablonu, kendisinden çok nesneli kütüphane bloklarının içinde aranır (gömülme ölçek oranları); her eşleşmenin çevresinde (yarıçap `2·rmax(C)·s_C`) yerel dizinle o büyük sembol aranır ve eşleşmeyi kapsayan tam bir kopya bulunursa eşleşme şüphelidir (ör. "Adi anahtar" örneği "Vavien" kopyalarında, "Buat" dairesi "Spot" kopyalarında). Simetrik şablonlarda gömülme dönüşümü tek olmadığından dönüşüm bileşimi yerine yerel arama yapılır.
@@ -95,7 +96,7 @@ Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıl
 <!-- /geliştirici -->
 
 ## Doğrulama (testler)
-- 36 yerleşik sembolün rastgele döndürülmüş, 40–600 ölçekli, %50 aynalanmış 200 patlatılmış kopyası (sentetik fikstür, sabit tohumlu): kütüphane kipinde **%100 bulunur (tek nesneli "Buat" kopyaları onaylanabilir *tek* şüphelisi olarak), 0 yanlış eşleşme, başka şüpheli yok**; her eşleşmenin INSERT'i patlatılınca özgün öğeler (yazı açıları dahil) 1e-6 göreli toleransla geri gelir.
+- 36 yerleşik sembolün rastgele döndürülmüş, 40–600 ölçekli, %50 aynalanmış 200 parçalanmış kopyası (sentetik fikstür, sabit tohumlu): kütüphane kipinde **%100 bulunur (tek nesneli "Buat" kopyaları onaylanabilir *tek* şüphelisi olarak), 0 yanlış eşleşme, başka şüpheli yok**; her eşleşmenin INSERT'i patlatılınca özgün öğeler (yazı açıları dahil) 1e-6 göreli toleransla geri gelir.
 - Tek nesneli "Buat" kopyaları kütüphane kipinde *tek* şüphelisidir (onaylanınca INSERT'leri özgün geometriyi verir); yalnız düz dairelerden oluşan çizimde 0 eşleşme.
 - Aynı fikstürde koordinatlar 0,001'e yuvarlanıp 300 ilgisiz çizgi/daire eklendiğinde de tüm çok nesneli kopyalar bulunur, 0 yanlış.
 - Ölçek: 200 kopya + 12 000 rastgele ya da birbirine bağlı (duvar benzeri) çizgi: kesilmez, 200/200, sahte şüpheli yok, < 100 bin varsayım (`tests/blockify-fix.test.js`).
@@ -106,8 +107,8 @@ Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıl
 - Yeni blok + yazı → öznitelik + tek geri alma; örnek yazıları ATTDEF; içinde fazla nesne; ölçek aralığı; ayna kapalı.
 
 ## Varsayımlar ve sınırlar
-- Yalnız **benzerlik dönüşümü** (eşit ölçek, dönme, öteleme, ayna). Eşit olmayan ölçekli (`xScale ≠ yScale`) patlatılmış kopyalar bulunmaz (patlatma bunları zaten çoklu çizgiye/parçalara çevirir).
-- Eşleşme nesne düzeyinde ve sınıf korumalıdır: örnekte çoklu çizgi olan dikdörtgen, çizimde dört ayrı LINE ise eşleşmez (tekrar patlatılmış kopyalar için örneği de aynı biçimde seçin).
+- Yalnız **benzerlik dönüşümü** (eşit ölçek, dönme, öteleme, ayna). Eşit olmayan ölçekli (`xScale ≠ yScale`) parçalanmış kopyalar bulunmaz (patlatma bunları zaten çoklu çizgiye/parçalara çevirir).
+- Eşleşme nesne düzeyinde ve sınıf korumalıdır: örnekte çoklu çizgi olan dikdörtgen, çizimde dört ayrı LINE ise eşleşmez (tekrar parçalanmış kopyalar için örneği de aynı biçimde seçin).
 - Tek nesneli örnek (ör. yalnız bir daire) serbest ölçekte aynı türdeki her nesneyle eşleşir; örnek kipinde arayüz uyarır, büyük sembollerin parçaları şüpheliye ayrılır, kalan yanlış adaylar önizlemede ayıklanmalıdır (ölçek aralığı verin). Kütüphane kipinde tek nesneli semboller hiçbir zaman kendiliğinden dönüştürülmez.
 - Bir sembolden parça silinince kalan geometri başka bir kütüphane sembolünün tam kopyasıysa (ör. "2" yazısı silinmiş çift priz = topraklı priz) kütüphane kipinde o sembol olarak bulunur; bu geometrik olarak ayırt edilemez.
 - "İçinde fazla nesne" denetimi sınır kutusuna bakar; sembolün içinden geçen bir hat da eşleşmeyi şüpheliye düşürebilir (onaylanarak dönüştürülebilir).

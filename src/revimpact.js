@@ -14,7 +14,8 @@
 // Varsayım: eşleme pano adıyla, devre satırı devre numarasıyla yapılır (compare.js / autocircuit.js panelDiff ile aynı).
 import { comparePanels, panelList, statsOf, KINDS } from './compare.js';
 import { compareForRevision } from './revisions.js';
-import { computeProject } from './panel.js';
+import { computeProject, setPanelBusway, kindOf } from './panel.js';
+import { normalizeBuswayStore } from './net/busway.js';
 import { costQuantities, computeCost, normalizeState as normalizeCost } from './boqcost.js';
 import { quantityDiff, pricesFromCost, mergePrices } from './progress/revdiff.js';
 import { evaluate } from './rules.js';
@@ -63,7 +64,7 @@ export const FIELD_CALCS = Object.freeze({
   L: ['vd', 'loop', 'boq', 'cost', 'report'],
   cable: ['vd', 'iz', 'prot', 'loop', 'boq', 'cost', 'singleline', 'report'],
   S: ['vd', 'iz', 'prot', 'loop', 'boq', 'cost', 'singleline', 'report'],
-  mat: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], n: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], Spe: ['loop', 'report'],
+  mat: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], n: ['vd', 'iz', 'loop', 'boq', 'cost', 'report'], Spe: ['loop', 'report'], SN: ['prot', 'report'], i2t: ['prot', 'singleline', 'report'], ecl: ['prot', 'sel', 'singleline', 'report'], Icn: ['prot', 'sc', 'singleline', 'report'],
   ins: ['iz', 'prot', 'report'], method: ['iz', 'prot', 'report'], Iz: ['iz', 'prot', 'report'], group: ['iz', 'prot', 'report'],
   groundTemp: ['iz', 'prot', 'report'], ksoil: ['iz', 'prot', 'report'], kgBuried: ['iz', 'prot', 'report'],
   In: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'],
@@ -82,7 +83,7 @@ export const PANEL_CALCS = Object.freeze({
   feeder: ['vd', 'iz', 'sc', 'loop', 'sel', 'boq', 'cost', 'singleline', 'report'],
   Ze: ['loop', 'sc', 'report'], Ik3: ['sc', 'report'], Icn: ['sc', 'report'],
   mainIn: ['demand', 'sel', 'prot', 'singleline', 'boq', 'cost', 'report'], mainKind: ['sel', 'singleline', 'boq', 'cost', 'report'],
-  mainCurve: ['sel', 'singleline', 'report'], mainIi: ['sel', 'report'], mainIix: ['sel', 'report'], mainCatalogId: ['sel', 'sc', 'boq', 'cost', 'report'],
+  mainCurve: ['sel', 'singleline', 'report'], mainIi: ['sel', 'report'], mainIix: ['sel', 'report'], mainEcl: ['sel', 'report'], mainI2t: ['sel', 'report'], mainCatalogId: ['sel', 'sc', 'boq', 'cost', 'report'],
   mainRcd: ['rcd', 'singleline', 'boq', 'cost', 'report'], mainRcdType: ['rcd', 'boq', 'cost', 'report'],
   parent: ['demand', 'vd', 'sc', 'loop', 'sel', 'singleline', 'report'], supply: ['vd', 'report'],
   method: ['iz', 'prot', 'report'], ambient: ['iz', 'prot', 'report'], group: ['iz', 'prot', 'report'], groupMode: ['iz', 'prot', 'report'],
@@ -92,7 +93,7 @@ export const PANEL_CALCS = Object.freeze({
 /** Devre kaldırılınca etkilenen hesaplar (vd: besleme yükü ve Σ%e değişir) */
 const ROW_DEL_CALCS = ['panel', 'demand', 'vd', 'balance', 'sel', 'singleline', 'boq', 'cost', 'report'];
 /** Devre eklenince: ayrıca yeni devrenin kendi denetimleri (kesit, koruma, Zs; KAK'lıysa KAK, motorsa kalkış) */
-export const rowAddCalcs = (r) => [...ROW_DEL_CALCS, 'iz', 'prot', 'loop', ...(r?.rcd ? ['rcd'] : []), ...(r?.kind === 'motor' ? ['motor'] : [])];
+export const rowAddCalcs = (r) => [...ROW_DEL_CALCS, 'iz', 'prot', 'loop', ...(r?.rcd ? ['rcd'] : []), ...(r && kindOf(r) === 'motor' ? ['motor'] : [])];
 /** Pano eklenip kaldırılınca etkilenen hesaplar */
 const PANEL_ADD_CALCS = ['panel', 'demand', 'vd', 'iz', 'prot', 'loop', 'sc', 'sel', 'singleline', 'boq', 'cost', 'report'];
 
@@ -129,8 +130,13 @@ export function fmtVal(v) {
 
 // ---------------------------------------------------------------- hesap sonuçları
 
-function safeCompute(list, src) {
-  try { return { res: list.length ? computeProject(list, src) : new Map(), error: null }; }
+/** Her revizyon kendi bara kanalı ayarıyla (Ta, kH, kM) hesaplanır, açık projeninkiyle değil */
+function withBusway(ext, fn) {
+  const back = setPanelBusway(() => normalizeBuswayStore(ext?.busway).settings);
+  try { return fn(); } finally { back(); }
+}
+function safeCompute(list, src, ext) {
+  try { return { res: list.length ? withBusway(ext, () => computeProject(list, src)) : new Map(), error: null }; }
   catch (err) { return { res: null, error: String(err?.message || err) }; }
 }
 /** Pano sonucu özeti (her iki taraf için aynı alanlar) */
@@ -140,7 +146,7 @@ export function panelSummary(res) {
   let maxPct = null, maxCum = null;
   for (const r of res.rows || []) {
     if (Number.isFinite(r.pct)) maxPct = Math.max(maxPct ?? -Infinity, r.pct);
-    if (Number.isFinite(r.cum)) maxCum = Math.max(maxCum ?? -Infinity, r.cum);
+    if (Number.isFinite(r.cum)) maxCum = Math.max(maxCum ?? -Infinity, r.cumMax ?? r.cum);
   }
   return {
     Pk: r3(res.Pk), Pt: r3(res.Pt), It: r3(res.It), cos: r3(res.cos), main: fin(res.main), feedPct: r3(res.feed?.pct), cumFeed: r3(res.cumFeed),
@@ -152,8 +158,8 @@ export function panelSummary(res) {
 export function rowSummary(row) {
   if (!row) return null;
   return {
-    P: fin(row.P), Pel: r3(row.Pel), I: r3(row.I), cable: row.cable ?? '', S: fin(row.S), L: fin(row.L), In: fin(row.InUsed), curve: row.curve || '',
-    pct: r3(row.pct), cum: r3(row.cum), IzC: r3(row.IzC), Sneed: fin(row.Sneed), okIz: row.okIz ?? null, loopOk: row.loop ? row.loop.ok ?? null : null,
+    P: fin(row.P), Pel: r3(row.Pel), I: r3(row.I), cable: lineText(row), S: fin(lineS(row)), L: fin(row.L), In: fin(row.InUsed), curve: row.curve || '',
+    pct: r3(row.pct), cum: r3(row.cumMax ?? row.cum), IzC: r3(row.IzC), Sneed: fin(row.Sneed), okIz: row.okIz ?? null, loopOk: row.loop ? row.loop.ok ?? null : null,
   };
 }
 const SUMMARY_KEYS = ['Pk', 'Pt', 'It', 'main', 'feedPct', 'maxCum', 'Ik3', 'Ze', 'unbalance'];
@@ -257,7 +263,7 @@ export function revisionImpact(input = {}, opts = {}) {
   } else if (O.doc || N.doc) warnings.push(tOut('Çizim yalnız bir revizyonda var: çizim farkı atlandı'));
 
   // ---- pano farkı + hesap sonuçları
-  const cO = safeCompute(listO, projO?.source || null), cN = safeCompute(listN, projN?.source || null);
+  const cO = safeCompute(listO, projO?.source || null, projO?.ext), cN = safeCompute(listN, projN?.source || null, projN?.ext);
   if (cO.error) warnings.push(tOut('Eski revizyonda pano hesabı yapılamadı: {msg}', { msg: cO.error }));
   if (cN.error) warnings.push(tOut('Yeni revizyonda pano hesabı yapılamadı: {msg}', { msg: cN.error }));
   const pdiff = panelChanges(listN, listO);
@@ -390,8 +396,8 @@ export function revisionImpact(input = {}, opts = {}) {
   let findings = null;
   if (listO.length || listN.length) {
     try {
-      const ev = (list, src, doc) => evaluate({ doc: null, project: { list, source: src } }, { packs: ['panel'], keepFixed: false }).findings.filter((f) => f.severity === 'error' || f.severity === 'dimfail' || f.severity === 'warning');
-      const fO = ev(listO, projO?.source || null), fN = ev(listN, projN?.source || null);
+      const ev = (list, src, ext) => withBusway(ext, () => evaluate({ doc: null, project: { list, source: src } }, { packs: ['panel'], keepFixed: false })).findings.filter((f) => f.severity === 'error' || f.severity === 'dimfail' || f.severity === 'warning');
+      const fO = ev(listO, projO?.source || null, projO?.ext), fN = ev(listN, projN?.source || null, projN?.ext);
       const idsO = new Set(fO.map((f) => f.id)), idsN = new Set(fN.map((f) => f.id));
       const pick = (f) => ({ id: f.id, code: f.code, severity: f.severity, message: f.message, panel: f.refs.panel, circuit: f.refs.circuit });
       findings = { added: fN.filter((f) => !idsO.has(f.id)).map(pick), resolved: fO.filter((f) => !idsN.has(f.id)).map(pick), before: fO.length, after: fN.length };

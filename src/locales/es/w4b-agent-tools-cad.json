@@ -44,7 +44,7 @@
   "liste": "lista",
   "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view: no se ha podido determinar la identidad del proyecto; no se ha solicitado el permiso de imagen ni se ha generado ninguna imagen.",
   "wcmatch kalıbı": "patrón de wcmatch",
-  "ssget süzgeç kalıbı": "patrón de filtro de ssget",
+  "ssget filtre kalıbı": "patrón de filtro de ssget",
   "render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.": "render_view: los adjuntos de imagen aún no son compatibles (la conexión con el proveedor no transmite imágenes); no se ha generado ninguna imagen. Continúe con las herramientas de texto.",
   "Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.": "Aún no disponible: la conexión con el proveedor no transmite adjuntos de imagen. No se genera ninguna imagen, no se solicita permiso y no se envía ninguna imagen."
 }

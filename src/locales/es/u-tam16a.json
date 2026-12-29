@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "Anexo E ({edition}): THDi3 = {thd3}%, √((corriente de fase {Ibase} A / k = {k})² + (otros armónicos {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "Una fila de HARMONIK no se pudo asignar a ningún circuito ({list}); si pertenece a este circuito, el criterio 1 no se cumple con THDi = {thd} %, THDi3 = {thd3} % — no se pudo comprobar. Escriba el nombre de la fila como \"cuadro/n.º de circuito\" (p. ej. {example})",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK: THDi = {thd} %, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO comprueba solo la componente fundamental (Ib = {Ib} A)",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} A > In = {In} A — aumente la intensidad nominal del dispositivo de protección{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} A > Ir = {Ir} A — aumente el ajuste de sobrecarga (Ir) del interruptor",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "faltan datos de la inyección de armónicos: {list}",
+  "kondansatör / filtre girdisi eksik: {list}": "faltan datos del condensador / filtro: {list}"
+}

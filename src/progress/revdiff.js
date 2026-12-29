@@ -89,7 +89,8 @@ export function quantityDiff(oldRows, newRows, o = {}) {
   if (!o.keepSame) for (const { k, a, b } of list) {
     if (!a || !b || rows.some((r) => r.key === k)) continue;
     const pr = priceIn(prices, k, b.unit);
-    if (pr) { const v = round((+a.qty || 0) * pr.price, 2); tOld += v; tNew += round((+b.qty || 0) * pr.price, 2); }
+    const n = dig(b.unit); // yazılan (yuvarlanmış) miktarla: değişmeyen kalem tutar farkı üretmez
+    if (pr) { tOld += round(round(+a.qty || 0, n) * pr.price, 2); tNew += round(round(+b.qty || 0, n) * pr.price, 2); }
   }
   const ord = { added: 0, changed: 1, removed: 2, same: 3 };
   rows.sort((x, y) => String(x.cat).localeCompare(String(y.cat), 'tr') || ord[x.status] - ord[y.status] || String(x.item).localeCompare(String(y.item), 'tr', { numeric: true }));
@@ -99,6 +100,18 @@ export function quantityDiff(oldRows, newRows, o = {}) {
     rows, totals: { old: tOld, new: tNew, d: dAmt, pct: tOld > 0 ? dAmt / tOld * 100 : null },
     counts: { added: rows.filter((r) => r.status === 'added').length, removed: rows.filter((r) => r.status === 'removed').length, changed: rows.filter((r) => r.status === 'changed').length, priced: nPriced, unpriced: nUnpriced },
   };
+}
+
+/** Saklanan fark (keepSame ile alınmış) artık güncel metrajı göstermiyor mu: "yeni" sütunu güncel satırlarla karşılaştırılır */
+export function diffStale(diff, rows) {
+  const left = new Map((diff?.rows || []).filter((r) => r.qNew > 0).map((r) => [r.key, r]));
+  for (const x of rows || []) {
+    const r = left.get(x.key), f = r ? sameUnit(x.unit, r.unit) : null, n = dig(r?.unit);
+    if (!r && round(+x.qty || 0, dig(x.unit)) === 0) continue;
+    if (f == null || Math.abs(round((+x.qty || 0) * f, n) - r.qNew) > 1.01 * 10 ** -n) return true;
+    left.delete(x.key);
+  }
+  return left.size > 0;
 }
 
 /**

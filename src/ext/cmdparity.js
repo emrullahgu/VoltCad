@@ -49,7 +49,7 @@ function tcountTool(ed) {
     const at = new Map(l.map((id, i) => [id, String(+(start + i * inc).toFixed(8))]));
     ed.doc.commit(t('Yazıları numarala'), l.map((id) => {
       const before = clone(ed.doc.items.get(id).e), after = clone(before), n = at.get(id);
-      delete after._fld; delete after._fldv; // canlı alan numarayı geri silerdi
+      for (const k of ['_fld', '_fldv', '_fldc', '_flds', '_fldp']) delete after[k]; // canlı alan numarayı geri silerdi
       after.text = find ? before.text.replace(find, () => n) : place === 'overwrite' ? n : place === 'prefix' ? `${n} ${before.text}` : `${before.text} ${n}`;
       return { id, before, after };
     }));
@@ -181,7 +181,7 @@ registerMenuItem({ label: t('Çizim durumu (STATUS)'), kbd: 'STATUS', run: () =>
 // ---------------------------------------------------------------- REGENAUTO
 ses('REGENMODE', 'int', 1, t('Otomatik yeniden oluşturma (VoltCAD çizimi her zaman güncel tutar; değer uyumluluk içindir)'), { values: [0, 1] });
 registerTool('regenauto', (ed) => promptTool(ed, { start(tl) {
-  prompt(ed, tl, t('Kip girin'), { title: 'REGENAUTO', inputKind: 'keyword', keywords: TM_SETS[1], default: gv(ed, 'REGENMODE') ? 'on' : 'off', onKeyword: (id) => { sv(ed, 'REGENMODE', id === 'on' ? 1 : 0); ed.finishTool(t('VoltCAD çizimi her zaman güncel tutar; ayar yalnız uyumluluk için saklanır')); } });
+  prompt(ed, tl, t('Mod girin'), { title: 'REGENAUTO', inputKind: 'keyword', keywords: TM_SETS[1], default: gv(ed, 'REGENMODE') ? 'on' : 'off', onKeyword: (id) => { sv(ed, 'REGENMODE', id === 'on' ? 1 : 0); ed.finishTool(t('VoltCAD çizimi her zaman güncel tutar; ayar yalnız uyumluluk için saklanır')); } });
 } }));
 registerCommand(['REGENAUTO'], 'regenauto');
 

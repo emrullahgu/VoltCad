@@ -67,8 +67,8 @@ test('düzeltme: Ik1 min kablo döngü reaktansını içerir (|Zb| + |Rk + jXk|)
   near(row0(run([it])).criteria.c3.Zs, 0.5 + loopImpedance({ L: 20, S: 2.5, x: 0.08 }).Zc, 1e-9);
 });
 
-test('düzeltme: madde numaraları — ayrı PE k Tablo A.54.1, TT aşırı akım cihazı 411.5.4', () => {
-  assert.equal(kValues({ ins: 'XLPE', peSeparate: true }).peBasis, 'Tablo A.54.1 (ayrı PE)');
+test('düzeltme: madde numaraları — ayrı PE k Tablo A.54.2 (IEC 60364-5-54:2011 içindekiler), TT aşırı akım cihazı 411.5.4', () => {
+  assert.equal(kValues({ ins: 'XLPE', peSeparate: true }).peBasis, 'Tablo A.54.2 (ayrı PE)');
   assert.equal(kValues({ ins: 'XLPE', peSeparate: true }).kpe, 176);
   const tt = row0(run([panel({ phase: 'L1', P: 1, cos: 1, L: 10, S: 2.5, cable: 'NYM 3x2,5', curve: 'B', In: 16 }, { sys: 'TT', Ze: 0.3 })]));
   const ln = tt.criteria.c3.lines.find((l) => /Ik1 min [≥<] Ia/.test(l));

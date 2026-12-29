@@ -40,7 +40,7 @@ export function legendNote(doc, ids = null, T = t) {
   for (const id of ids || doc.order || []) { const e = doc.items.get(id)?.e; if (isLegend(e, doc.blocks)) m.set(e.name, (m.get(e.name) || 0) + insertCount(e)); }
   return m.size ? legendText(m, T) : '';
 }
-export const legendText = (m, T = tOut) => T(N_('Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu patlatın.'), { list: [...m].map(([k, n]) => `${n} × ${k}`).join(', ') });
+export const legendText = (m, T = tOut) => T(N_('Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu parçalayın.'), { list: [...m].map(([k, n]) => `${n} × ${k}`).join(', ') });
 
 /** Üretilen şemanın eklemelerini işaretler (yerinde) */
 export function markDiagram(ents) { for (const e of ents) if (e.type === 'INSERT') e._sema = '1'; return ents; }

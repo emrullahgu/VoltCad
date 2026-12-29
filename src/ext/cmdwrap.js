@@ -11,7 +11,7 @@
 import { rename } from './layerpalette.js';
 import { layerExtra, isUnreconciled } from './layeropts.js';
 import { registerCommand, registerAction, registerTool, getHost, getSysvar, registry } from '../ext-api.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, numIn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { ACI } from '../colors.js';
 import { LW_TABLE } from '../geometry.js';
@@ -224,12 +224,12 @@ export function layerClTool(ed) {
       });
       case 'make': return prompt(ed, z, t('Yeni geçerli katmanın adını girin'), {
         title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
-        onValue: (s) => { const n = s.trim(); if (n.includes('|')) { msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); main(); return true; } if (doc().layers.get(n)?.frozen) { msg(t('Donmuş katman geçerli yapılamaz.'), true); main(); return true; } if (!doc().layers.has(n)) doc().addLayer(n); ed.currentLayer = n; refresh(); main(); return true; },
+        onValue: (s) => { const n = s.trim(); if (n.includes('|')) { msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); main(); return true; } if (doc().layers.get(n)?.frozen) { msg(t('Dondurulmuş katman geçerli yapılamaz.'), true); main(); return true; } if (!doc().layers.has(n)) doc().addLayer(n); ed.currentLayer = n; refresh(); main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'set': return prompt(ed, z, t('Geçerli yapılacak katmanın adını girin'), {
         title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
-        onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) msg(t('"{name}" katmanı bulunamadı.', { name: n }), true); else { if (doc().layers.get(n).frozen) msg(t('Donmuş katman geçerli yapılamaz.'), true); else if (n.includes('|')) msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); else { ed.currentLayer = n; refresh(); } } main(); return true; },
+        onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) msg(t('"{name}" katmanı bulunamadı.', { name: n }), true); else { if (doc().layers.get(n).frozen) msg(t('Dondurulmuş katman geçerli yapılamaz.'), true); else if (n.includes('|')) msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); else { ed.currentLayer = n; refresh(); } } main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'new': return prompt(ed, z, t('Yeni katman adlarını girin (virgülle)'), {
@@ -268,7 +268,7 @@ export function layerClTool(ed) {
       });
       case 'lweight': return prompt(ed, z, t('Çizgi kalınlığını girin (mm)'), {
         title: T, inputKind: 'real', or: false,
-        onValue: (v) => { const w = LW_TABLE.reduce((a, b) => (Math.abs(b - v * 100) < Math.abs(a - v * 100) ? b : a), LW_TABLE[0]); ask(t('Kalınlık {w} mm uygulanacak katman adlarını girin', { w: (w / 100).toFixed(2) }), (ls) => ls.forEach((L) => { L.lw = w; })); return true; },
+        onValue: (v) => { const w = LW_TABLE.reduce((a, b) => (Math.abs(b - v * 100) < Math.abs(a - v * 100) ? b : a), LW_TABLE[0]); ask(t('Kalınlık {w} mm uygulanacak katman adlarını girin', { w: numIn(t, w / 100, 2) }), (ls) => ls.forEach((L) => { L.lw = w; })); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'transparency': return prompt(ed, z, t('Saydamlık değerini girin (0–90)'), {
@@ -285,7 +285,7 @@ export function layerClTool(ed) {
   const list = (pat) => {
     const rows = names(pat).sort((a, b) => a.localeCompare(b, 'tr', { numeric: true })).map((n) => {
       const L = doc().layers.get(n);
-      const st = [L.off ? t('kapalı') : t('açık'), L.frozen ? t('donmuş') : '', L.locked ? t('kilitli') : '', L.plot === false ? t('çizdirilmez') : '', isUnreconciled(doc(), n) ? t('uzlaştırılmamış') : ''].filter(Boolean).join(', ');
+      const st = [L.off ? t('kapalı') : t('açık'), L.frozen ? t('dondurulmuş') : '', L.locked ? t('kilitli') : '', L.plot === false ? t('çizdirilmez') : '', isUnreconciled(doc(), n) ? t('uzlaştırılmamış') : ''].filter(Boolean).join(', ');
       return `${n.padEnd(24)} ${st.padEnd(28)} ${L.color || ''} ${L.lt || 'CONTINUOUS'}${L.desc ? `  ${L.desc}` : ''}`;
     });
     const text = [t('Geçerli katman: "{name}"', { name: ed.currentLayer }), '', ...rows].join('\n');

@@ -91,7 +91,7 @@ async function install(D) {
   setFlow('installing', t('Kurulum onayı bekleniyor…'));
   try {
     const r = await D.call('update', 'install', null);
-    if (r?.started) setFlow('idle', r.quitting ? t('Kurulum başlatıldı; VoltCAD kapanıyor.') : t('Kurulum dosyası klasöründe gösterildi.'), { pending: null });
+    if (r?.started) setFlow('idle', r.quitting ? t('Kurulum başlatıldı; VoltCAD kapanıyor.') : t('Kurulum dosyası, bulunduğu klasörde gösterildi.'), { pending: null });
     else setFlow('downloaded', downloadedText(flow.version));
   } catch (err) {
     const gone = ['HASH', 'NOT_DOWNLOADED'].includes(codeOf(err));

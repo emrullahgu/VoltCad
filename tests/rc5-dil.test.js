@@ -19,7 +19,7 @@ const nb = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
 
 test('fmt: Türkçe biçim aynı kalır, öteki dillerde arayüz dilinin biçimi', () => {
   ui('tr');
-  assert.deepEqual([fmt(16.39, 2), fmt(1234.5), fmt(null), fmt(''), fmt(1234567), fmt(0)], ['16,39', '1.234,5', '—', '—', '1.2346e+6', '0']);
+  assert.deepEqual([fmt(16.39, 2), fmt(1234.5), fmt(null), fmt(''), fmt(1234567), fmt(0)], ['16,39', '1.234,5', '—', '—', '1.234.567', '0']);
   assert.equal(pctUi(fmt(9.4, 1)), '%9,4'); assert.equal(pctUi('—'), '%—');
   ui('en');
   assert.deepEqual([fmt(16.39, 2), fmt(1234.5), fmt(null)], ['16.39', '1,234.5', '—']);
@@ -88,7 +88,7 @@ test('rapor penceresi: çıktı dili yalnız arayüz dilinden farklıysa görün
 });
 test('main.js: rapor penceresi satırı ve yeni çizim bağlı', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(src, /inp\('date'\), \.\.\.outLangRow\(h, doc\)/);
+  assert.match(src, /dateIn, \.\.\.outLangRow\(h, doc\)/);
   assert.match(src, /followUiLang\(doc, tpl\?\.native\)/);
   assert.match(src, /let doc = new CadDocument\(\);[^\n]*\nfollowUiLang\(doc\);/, 'açılıştaki boş çizim');
 });

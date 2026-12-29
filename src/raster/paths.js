@@ -34,7 +34,8 @@ export function imageCandidates(stored, { host = null, dirs = [], found = null }
   let blocked = null;
   const add = (p) => {
     if (!p) return;
-    const k = pathKind(p);
+    // Linux / macOS klasör adında ":" ya da "?" bulunabilir ("/home/ayse/Rev 12:30/"); Windows'un ad kuralı orada geçmez
+    const k = /^\/(?![\\/?])[^\0-\x1f]*$/.test(p) && p.length <= 1024 ? 'abs' : pathKind(p);
     if (k !== 'abs' && !(k === 'unc' && uncAllowed(p, host))) return;
     const q = normalizePath(p);
     if (out.length < 12 && !out.some((r) => samePath(r, q))) out.push(q);

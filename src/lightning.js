@@ -84,10 +84,10 @@ export function separationDistance(o) {
   const c = lpsClass(o.cls);
   const ki = num(o.ki) > 0 ? num(o.ki) : c?.ki;
   const kc = num(o.kc), km = num(o.km), l = num(o.l);
-  if (!(ki > 0)) errors.push(t('LPS sınıfı seçin (ki, Tablo 10)'));
+  if (!(ki > 0)) errors.push(t('YKS sınıfı seçin (ki, Tablo 10)'));
   if (!(kc > 0 && kc <= 1)) errors.push(t('0 < kc ≤ 1 olmalı'));
   if (!(km > 0 && km <= 1)) errors.push(t('0 < km ≤ 1 olmalı'));
-  if (!(l >= 0)) errors.push(t('l ≥ 0 olmalı (iletken boyunca en yakın eş potansiyel bağlantı noktasına uzunluk)'));
+  if (!(l >= 0)) errors.push(t('l ≥ 0 olmalı (iletken boyunca en yakın eşpotansiyel bağlantı noktasına uzunluk)'));
   if (!(o.dist === '' || o.dist == null) && !(num(o.dist) >= 0 && num(o.dist) <= 1000)) errors.push(t('Mevcut uzaklık d geçersiz ({v})', { v: String(o.dist) }));
   if (errors.length) return { ok: false, errors };
   const s = ki * (kc / km) * l;
@@ -304,26 +304,44 @@ export function planAnalysis(roof, rods, R) {
 }
 
 // ---------------- (2) Kesit: yuvarlanan küre (üst zarf) ----------------
+/** En alttaki yatay parçalar bütün profil boyunca kesintisiz uzanıyor, iki ucundan yapı yükseliyor ve üstü açık yeri var: parapetli çatıdır, zemin değil */
+function parapetRoof(low, high, gy, eps) {
+  if (!low.length) return false;
+  const X = (l) => l.map((s) => [Math.min(s.a[0], s.b[0]), Math.max(s.a[0], s.b[0])]).sort((p, q) => p[0] - q[0]), L = X(low), H = X(high);
+  const x0 = L[0][0], x1 = Math.max(...L.map((q) => q[1]));
+  if (H.some((q) => q[0] < x0 - eps || q[1] > x1 + eps)) return false;
+  for (let i = 1, end = L[0][1]; i < L.length; i++) { if (L[i][0] > end + eps) return false; end = Math.max(end, L[i][1]); }
+  if (![x0, x1].every((x) => high.some((s) => [s.a, s.b].some((p) => Math.abs(p[0] - x) <= eps && Math.abs(p[1] - gy) <= eps)))) return false;
+  let end = x0;
+  for (const q of H) { if (q[0] > end + eps) return true; end = Math.max(end, q[1]); }
+  return end < x1 - eps;
+}
 /**
  * Kesitte kürenin yuvarlanması. segs: [{a:[x,y], b:[x,y], lps?:boolean}] (x yatay, y kot; tek birim).
  * Küre merkezinin izi, her x için engellerden R uzaklıktaki en yüksek merkezdir (parçaların R ötelemesinin ve uç noktaların
  * R yarıçaplı yaylarının üst zarfı). Zarfın kırık (vadi) noktalarında küre iki engele birden değer → korunan bölge sınırı yayı.
  * Düşey kenar boyunca kayma (sıçrama) noktalarında küre düşey yüzeye değer.
- * @param {{ground?:boolean}} opts ground: profilin en alt kotunda yatay zemin eklenir (varsayılan: evet)
+ * @param {{ground?:boolean}} opts ground: profilin en alt kotunda yatay zemin eklenir ve o kottaki yatay parçalar zemin sayılır
+ *   (varsayılan: evet). Kapalıyken ya da profil yalnız düz çatıdan (iki ucunda parapet olabilir) oluşuyorsa bu parçalar yapıdır, çatı kotuna zemin eklenmez.
  */
 export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {}) {
   const errors = [], warnings = [];
   if (!(R > 0)) return { ok: false, errors: [t('Küre yarıçapı R > 0 olmalı')] };
   const segs = (segs0 || []).filter((s) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 0).map((s) => ({ a: [...s.a], b: [...s.b], lps: !!s.lps, ground: !!s.ground }));
   if (!segs.length) return { ok: false, errors: [t('Kesit profili için çizgi/polyline seçin')] };
-  if (segs.every((s) => s.lps)) return { ok: false, errors: [t('Seçimde yapı profili yok: yalnız yakalama ucu/iletkeni seçildi, korunma değerlendirilemez')] };
+  if (segs.every((s) => s.lps)) return { ok: false, errors: [t('Seçimde yapı profili yok: yalnız yakalama ucu/iletkeni seçildi, korunma kontrol edilemedi')] };
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (const s of segs) for (const p of [s.a, s.b]) { xmin = Math.min(xmin, p[0]); xmax = Math.max(xmax, p[0]); ymin = Math.min(ymin, p[1]); ymax = Math.max(ymax, p[1]); }
   const ext = Math.max(xmax - xmin, ymax - ymin, R);
   const eps = ext * 1e-9;
   const gy = ymin;
-  for (const s of segs) if (Math.abs(s.a[1] - gy) <= eps && Math.abs(s.b[1] - gy) <= eps) s.ground = true; // zemin kotundaki yatay parçalar
-  if (ground) segs.push({ a: [xmin - 1.5 * R, gy], b: [xmax + 1.5 * R, gy], lps: false, ground: true, synthetic: true });
+  const low = segs.filter((s) => Math.abs(s.a[1] - gy) <= eps && Math.abs(s.b[1] - gy) <= eps); // en alt kottaki yatay parçalar
+  const high = segs.filter((s) => !s.lps && !low.includes(s));
+  const asGround = ground && high.length > 0 && !parapetRoof(low.filter((s) => !s.lps), high, gy, eps);
+  if (asGround) for (const s of low) s.ground = true;
+  if (segs.every((s) => s.lps || s.ground)) return { ok: false, errors: [t('Seçimde yapı profili yok: yalnız yakalama ucu/iletkeni seçildi, korunma kontrol edilemedi')] };
+  const nLow = low.filter((s) => !s.lps).length;
+  if (asGround || (ground && !nLow)) segs.push({ a: [xmin - 1.5 * R, gy], b: [xmax + 1.5 * R, gy], lps: false, ground: true, synthetic: true });
   // uç noktalar (birleştirilmiş): tüm komşu parçalar LPS ise LPS, tümü zeminse zemin
   const pts = [];
   const ptOf = (p, s) => {
@@ -439,7 +457,7 @@ export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {
   const struct = touches.filter((t) => t.cls === 'struct');
   if (!segs.some((s) => s.lps)) warnings.push(t('Seçimde YK- katmanında yakalama ucu/iletkeni yok: tüm değme noktaları yapı üzerinde sayıldı'));
   return {
-    ok: true, errors, warnings, R, groundY: gy, xmin, xmax, trace, bridges, touches,
+    ok: true, errors, warnings, R, groundY: gy, nLow, lowIs: asGround ? 'ground' : 'struct', xmin, xmax, trace, bridges, touches,
     structTouches: struct, lpsTouches: touches.filter((t) => t.cls === 'lps'), protected: struct.length === 0,
   };
 }
@@ -699,7 +717,7 @@ export function planEntities(res, { toM = 1, cls = '', th = 1, refZ = null, note
     const A = (v) => fmtN(v * toM * toM, 2);
     ents.push(mtext(x0, y0 - th * 1.5, th, [
       refZ != null && isFinite(refZ) ? tOut('YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (PLAN), referans düzlemi +{z} m', { z: fmtN(refZ, 2) }) : tOut('YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (PLAN)'),
-      tOut('LPS {cls}: R = {R} m; {n} uç; r = √(2Rh − h²)', { cls, R: fmtN(res.R * toM, 0), n: res.rods.length }),
+      tOut('YKS {cls}: R = {R} m; {n} uç; r = √(2Rh − h²)', { cls, R: fmtN(res.R * toM, 0), n: res.rods.length }),
       tOut('Çatı {roof} m², korunmayan {area} m² (%{pct})', { roof: A(res.roofArea), area: A(res.area), pct: fmtN(res.ratio * 100, 1) }) + (res.pairsBad ? '; ' + tOut('{n} uç çiftinde p > h', { n: res.pairsBad }) : ''),
     ]));
   }
@@ -721,7 +739,7 @@ export function sectionEntities(res, { toM = 1, cls = '', th = 1, mark = null, n
   }
   if (note) {
     ents.push(mtext(res.xmin, res.groundY - th * 1.5, th, [
-      tOut('YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (KESİT), LPS {cls}: R = {R} m', { cls, R: fmtN(res.R * toM, 0) }),
+      tOut('YILDIRIMDAN KORUNMA — YUVARLANAN KÜRE (KESİT), YKS {cls}: R = {R} m', { cls, R: fmtN(res.R * toM, 0) }),
       res.protected ? tOut('Küre yapıya değmiyor: yapı korunan bölgede') : tOut('Küre yapıya {n} yerde değiyor (kırmızı işaretli) — korunmasız', { n: res.structTouches.length }),
     ]));
   }
@@ -740,7 +758,7 @@ export function meshEntities(res, { toM = 1, cls = '', th = 1, note = true } = {
     let x0 = Infinity, y0 = Infinity;
     for (const [x, y] of res.ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); }
     ents.push(mtext(x0, y0 - th * 8, th, [ // plan notunun (y0 − 1,5·th, 3 satır) altında
-      tOut('YILDIRIMDAN KORUNMA — AĞ (GÖZ) DENETİMİ, LPS {cls}: w = {w} × {w} m', { cls, w: fmtN(res.w * toM, 0) }),
+      tOut('YILDIRIMDAN KORUNMA — AĞ (GÖZ) DENETİMİ, YKS {cls}: w = {w} × {w} m', { cls, w: fmtN(res.w * toM, 0) }),
       res.cells.length ? (res.badCells.length ? tOut('{n} göz; en büyük {a} × {b} m — {bad} göz sınırı aşıyor', { n: res.cells.length, a: fmtN(res.maxA * toM, 2), b: fmtN(res.maxB * toM, 2), bad: res.badCells.length }) : tOut('{n} göz; en büyük {a} × {b} m — uygun', { n: res.cells.length, a: fmtN(res.maxA * toM, 2), b: fmtN(res.maxB * toM, 2) })) : tOut('Kapalı göz oluşmuyor'),
       tOut('Ağ dışında kalan çatı: {area} m² (%{pct})', { area: fmtN(res.uncoveredArea * toM * toM, 2), pct: fmtN(res.uncoveredRatio * 100, 1) }),
     ]));

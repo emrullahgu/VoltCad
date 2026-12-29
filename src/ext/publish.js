@@ -6,10 +6,11 @@
 // saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme, yer imleri ve PDF üst bilgisi. DSD (yayın listesi) içe/dışa aktarma.
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registerLayoutRename, registry as EXT } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { t, tc } from '../i18n.js';
 import { currentPath } from '../checkout.js';
 import { fileLoss, noticeLoss } from './openguard.js';
-import { liveViewRect, plotDate, plotNotes } from './plot.js';
+import { liveViewRect, plotDate, plotNotes, loadPageSetups } from './plot.js';
 import { plotPdfMulti, plotHooks } from '../pdf.js';
 import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
 import { fallbackFonts } from '../plot/basefont.js';
@@ -17,6 +18,8 @@ import { docPageSetups, isModelSetup } from '../plot/pagesetup.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
 import { fnv1a, xrefBlocks } from '../xref.js';
+import { rasterEntities } from '../raster/image.js';
+import { IMAGES_LOST, imageNames } from '../raster/lostnote.js';
 import {
   sheetsForDoc, moveSheet, publishJob, toDsd, parseDsd, parseDsdOptions, normalizeSetup, normalizeOptions, serializeList,
   docIdentity, sameIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, PAPER_KEYS, DEFAULT_SETUP,
@@ -26,7 +29,7 @@ import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 const H = () => getHost();
 const desk = () => (typeof window !== 'undefined' && window.desktop ? window.desktop : null);
 
-// oturum durumu: eklenen çizimler (anahtar → {doc, hash?, path?, xrefs?: bulunamayan dış referanslar}; path'i olan her yayında
+// oturum durumu: eklenen çizimler (anahtar → {doc, hash?, path?, xrefs?: bulunamayan dış referanslar, images?: gösterilemeyen resim ve PDF altlıkları}; path'i olan her yayında
 // diskten yeniden okunur) ve yazı tipi (font: kullanıcının bu oturumda seçtiği)
 const S = { docs: new Map(), font: null /* {font: TrueTypeFont, label} */, fontKey: null };
 
@@ -43,6 +46,7 @@ function state() {
   const st = extData('publish', { list: [], options: {}, meta: {}, setup: {} });
   return st;
 }
+registerExtBlank('publish', state);
 /** Yeniden adlandırılan paftanın satırı (dahil, ayar, sıra) korunur; o adla kalmış silinmiş pafta satırı düşer */
 const dropped = new WeakMap(); // belge → Map(ad → düşen satırlar): ad geri alınırsa silinmiş paftanın satırı da döner
 registerLayoutRename((doc, from, to) => {
@@ -76,21 +80,25 @@ const toBytes = (d) => (d instanceof Uint8Array ? d : d instanceof ArrayBuffer ?
 /** Ek çizimin içerik adımları: ortak saf adımlar + yalnız belgeye dokunan geometri tamamlayıcıları */
 async function publishLoadSteps() {
   const steps = await contentLoadSteps();
+  if (EXT.loadRasterVars) steps.push(EXT.loadRasterVars);
   const opt = async (imp, pick) => { try { const fn = pick(await imp()); if (fn) steps.push(fn); } catch (err) { console.warn('PUBLISH: yükleme adımı', err?.message); } };
   await opt(() => import('./solid3d.js'), (m) => (db, d) => m.restoreSolids(db, d));
   await opt(() => import('./acis3d.js'), (m) => (db, d) => m.rebuildAcisPrims(d));
   await opt(() => import('./annot.js'), (m) => (db, d) => { m.afterLoad(d); });
   await opt(() => import('../fields.js'), (m) => (db, d) => m.restoreFieldsFromDxf(d));
   await opt(() => import('./annoscale.js'), (m) => (db, d) => { m.afterDxfLoad(d); });
+  steps.push(loadPageSetups); // paftanın kendi sayfa ayarı ve adlandırılmış ayarlar
   return steps;
 }
 /**
  * DWG/DXF dosyasını ayrı belge olarak yükler. Genel yükleme kancaları çalışmaz (src/quietload.js): geçerli çizim, standart
- * izleyicisi ve son yükleme özetleri etkilenmez. Dış referanslar çizimin kendi klasörüne göre çözülür.
- * @returns {Promise<{doc: CadDocument, xrefs: string[], hasXref: boolean}>} xrefs: bulunamayan dış referanslar
+ * izleyicisi ve son yükleme özetleri etkilenmez. Dış referanslar, resimler ve PDF altlıkları çizimin kendi klasörüne göre bulunur.
+ * @returns {Promise<{doc: CadDocument, xrefs: string[], images: string[], linked: boolean}>} xrefs / images: bulunamayan dış referanslar / gösterilemeyen altlıklar;
+ *   linked: başka dosyaya bağlı
  */
 async function loadDrawing(f) {
   const app = H()?.app;
+  if (/\.vcad$/i.test(f.name)) throw new Error(t('VoltCAD projesi (.vcad) başka bir çizimin yayın listesine eklenemez; dosya sağlam. Projeyi açıp kendi sekmesinde yayınlayın ya da DXF / DWG olarak kaydedip o dosyayı ekleyin.'));
   if (!app?.parseCad) throw new Error(t('DWG / DXF okuyucu hazır değil; programı yeniden başlatın'));
   const buf = f.data instanceof ArrayBuffer ? f.data.slice(0) : toBytes(f.data).slice().buffer;
   const res = await app.parseCad(f.name, buf);
@@ -99,15 +107,23 @@ async function loadDrawing(f) {
   d._fieldFile = { name: f.name, path: f.path || null }; // alanlar (dosya adı) geçerli çizime göre değil bu dosyaya göre
   let xrefs = [];
   try { xrefs = await EXT.resolveXrefsOf(d, res.db, f.path || null); } catch (err) { console.warn('PUBLISH: dış referans', f.name, err); }
-  return { doc: d, xrefs, loss: fileLoss(f.name, res.db), hasXref: xrefBlocks(d).size > 0 };
+  const images = await imagesOf(d, f.path || null);
+  return { doc: d, xrefs, images, loss: fileLoss(f.name, res.db), linked: xrefBlocks(d).size > 0 || !rasterEntities(d).next().done };
+}
+/** Resim ve PDF altlıkları çıktıdan önce yüklenir (sayfa kapsamı PDF'in boyuna da bağlıdır). Dönüş: gösterilemeyenler (sheets verilirse yalnız o sayfalarda). path: açık sekme olmayan çizimin yolu */
+async function imagesOf(doc, path, sheets) {
+  try { return (await EXT.imagesReady?.(doc, path, sheets)) || []; } catch (err) { console.warn('PUBLISH: resimler', doc?.name, err); return []; }
 }
 /** Seçilen dosyayı oturum listesine koyar; dönüş: anahtar (masaüstü: yol, web: ad + içerik özeti) */
 async function addFile(fl) {
   const hash = fnv1a(toBytes(fl.data));
   const key = fl.path || webFileKey(fl.name, hash);
-  // dosya aynıysa yeniden ayrıştırılmaz; dış referanslı çizimde referans dosyaları değişmiş olabilir → her seferinde yüklenir
+  // dosya aynıysa yeniden ayrıştırılmaz; dış referanslı / altlıklı çizimde bağlı dosyalar değişmiş olabilir → her seferinde yüklenir
   const old = S.docs.get(key);
-  if (!old || old.hash !== hash || old.hasXref) S.docs.set(key, { ...(await loadDrawing(fl)), hash, path: fl.path || null });
+  if (!old || old.hash !== hash || old.linked) {
+    S.docs.set(key, { ...(await loadDrawing(fl)), hash, path: fl.path || null });
+    if (old && !old.live) EXT.dropImages?.(old.doc);
+  }
   return key;
 }
 /**
@@ -129,11 +145,18 @@ async function docForFile(file, { fresh = false } = {}) {
   return had;
 }
 
+/** Sayfa uyarıları; aynı uyarı bir kez, sayfa adlarıyla */
+function noteLines(notes) {
+  const by = new Map();
+  for (const n of notes) for (const m of plotNotes(n, n)) by.set(m, [...(by.get(m) || []), n.label]);
+  return [...by].map(([m, l]) => `${l.join(', ')}: ${m}`);
+}
+
 // ---------------------------------------------------------------- yayınlama
 
 /**
  * Listeyi yayınlar. Dönüş: {pages, skipped, file, font: gömülen yazı tipi adı | null, missing: "?" basılan karakterler,
- * notes: kullanılamayan çizim alanı uyarıları, xrefs: ek çizimlerde bulunamayan dış referanslar ["çizim: ad"], stale: diskten yeniden okunamayan çizimler}
+ * notes: kullanılamayan çizim alanı uyarıları, xrefs: ek çizimlerde bulunamayan dış referanslar ["çizim: ad"], images: içeriksiz basılan resim ve PDF altlıkları, stale: diskten yeniden okunamayan çizimler}
  */
 export async function runPublish(list, { options = {}, meta = {}, global = {}, title } = {}) {
   const host = H();
@@ -144,6 +167,14 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
   const keyOf = (s) => (s.src === 'file' ? s.file : `./${curName}`); // geçerli çizim, aynı adlı ek çizimden ayrı grup
   const loaded = new Map(); // her çizim yayın başına bir kez okunur
   for (const s of inc) if (s.src === 'file' && !loaded.has(s.file)) loaded.set(s.file, await docForFile(s.file, { fresh: true }));
+  const imgs = [], seen = new Set();
+  for (const s of inc) {
+    const d = s.src === 'file' ? loaded.get(s.file) : { doc: host.modelDoc, live: true };
+    if (!d?.doc || seen.has(d.doc)) continue;
+    seen.add(d.doc);
+    const own = inc.filter((x) => (x.src === 'file') === (s.src === 'file') && (s.src !== 'file' || x.file === s.file)).map((x) => x.layout ?? null);
+    imgs.push(...(await imagesOf(d.doc, d.live ? undefined : d.path || null, own)).map((n) => `${baseOf(s.src === 'file' ? s.file : curName)}: ${n}`));
+  }
   const groups = uniqueGroups(inc.map(keyOf));
   const entries = inc.map((s) => {
     const setup = normalizeSetup({ ...s.setup, mono: global.mono ?? DEFAULT_SETUP.mono, useLw: global.useLw ?? DEFAULT_SETUP.useLw, lineMm: global.lineMm ?? DEFAULT_SETUP.lineMm });
@@ -151,7 +182,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
       viewRect: s.src === 'file' ? null : liveViewRect(host, s.layout), titleInfo: { ...plotDate(), drawing: baseOf(s.src === 'file' ? s.file : curName) } }; // PLOT ile aynı ekran alanı ve antet
   });
   const job = publishJob(entries, { options: opt, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
-  if (!job.pages.length) throw new Error(t('Hiçbir sayfa çizdirilemedi (paftalar bulunamadı)'));
+  if (!job.pages.length) throw new Error(t('Hiçbir sayfa yazdırılamadı (paftalar bulunamadı)'));
   // yazı tipi: sayfalar belli olduktan sonra, gerçekten gereken karakterlere göre seçilir
   for (const pg of job.pages) plotHooks(pg.doc, pg.opts);
   const needed = jobChars(job.pages);
@@ -194,7 +225,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.stale) stale.push(baseOf(k));
     if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: [...[EXT.staleDrawing?.()].filter(Boolean), ...job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`))], loss };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, images: opt.images === false ? [] : imgs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: [...[EXT.staleDrawing?.()].filter(Boolean), ...noteLines(job.notes)], loss };
 
 }
 
@@ -258,6 +289,7 @@ async function openPublish() {
         const key = await addFile(fl);
         const d = S.docs.get(key);
         if (d.xrefs?.length) host.toast(t('{name}: bulunamayan dış referanslar içeriksiz basılır: {list}', { name: fl.name, list: d.xrefs.join(', ') }), true);
+        if (d.images?.length) host.toast(t('{name}: bulunamayan ya da okunamayan resim ve PDF altlıkları içeriksiz basılır: {list}', { name: fl.name, list: d.images.join(', ') }), true);
         await noticeLoss(d.loss); // diyalog açık: ileti olarak
         list.push(...sheetsForDoc(d.doc, { src: 'file', file: key, includeModel: options.includeModel, name: fl.name }));
         render();
@@ -330,8 +362,8 @@ async function openPublish() {
           h('label', {}, outEls.separate, ' ', t('Sayfa başına ayrı PDF (ZIP)')),
           h('label', {}, outEls.bookmarks, ' ', t('Yer imleri')),
           chk('ocg', t('PDF katmanları'), t('Her çizim katmanı PDF görüntüleyicide açılıp kapatılabilen bir katman olur')),
-          chk('transparency', t('Saydamlığı çizdir')),
-          chk('images', t('Görüntüleri çizdir')),
+          chk('transparency', t('Saydamlığı yazdır')),
+          chk('images', t('Görüntüleri yazdır')),
           chk('skipNoPlot', t('Çizdirilmeyen katmanları atla'), t('Çizdirme kapalı katmanlar ve DEFPOINTS basılmaz'))),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' },
           chk('pageSetups', t('Paftanın sayfa ayarını kullan (PAGESETUP)'), t('Açıkken sayfa ayarı kayıtlı paftalarda kâğıt, ölçek, kaydırma, çizim stili tablosu ve çizgi kalınlığı oradan gelir; listede seçilen kâğıt, yön ve ölçek önceliklidir')),
@@ -342,7 +374,7 @@ async function openPublish() {
           h('select', { onchange: (e) => { options = { ...options, fontMode: e.target.value }; } },
             h('option', { value: 'auto', selected: options.fontMode === 'auto' }, t('Gerektiğinde göm (Kiril, Yunanca, Asya…)')),
             h('option', { value: 'always', selected: options.fontMode === 'always' }, t('Bütün yazıları gömülü yazı tipiyle yaz')),
-            h('option', { value: 'off', selected: options.fontMode === 'off' }, t('Gömme (yalnız Helvetica)'))),
+            h('option', { value: 'off', selected: options.fontMode === 'off' }, t('Yazı tipi gömülmesin (yalnız Helvetica)'))),
           sysFonts.length ? fontSel : null, fontFile, fontInfo)),
       h('fieldset', {}, h('legend', {}, t('PDF bilgileri')),
         h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' }, metaIn('title', t('Başlık')), metaIn('author', t('Yazar')), metaIn('subject', t('Konu')), metaIn('keywords', t('Anahtar sözcükler')))),
@@ -355,14 +387,16 @@ async function openPublish() {
           try {
             const r = await runPublish(list, { options, meta, global, title: meta.title });
             if (r.file == null) return; // kayıt iptal
-            host.toast(t('{n} sayfa yayınlandı{font}', { n: r.pages, font: r.font ? t(' — gömülü yazı tipi: {name}', { name: r.font }) : '' }));
-            if (r.skipped.length) host.toast(t('Atlanan sayfalar: {list}', { list: r.skipped.join(', ') }), true);
-            if (r.missing) host.toast(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }), true);
-            if (r.xrefs.length) host.toast(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }), true);
-            for (const n of r.stylesMissing) host.toast(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }), true);
-            for (const m of r.notes) host.toast(m, true);
-            if (r.setupsMissing.length) host.toast(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }), true);
-            if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
+            const warns = [], warn = (m) => { warns.push(m); }; // tek bildirim: ileti kutusu tektir, art arda yazılanlar birbirini silerdi
+            if (r.skipped.length) warn(t('Atlanan sayfalar: {list}', { list: r.skipped.join(', ') }));
+            if (r.missing) warn(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }));
+            if (r.xrefs.length) warn(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }));
+            if (r.images.length) warn(t(IMAGES_LOST, { list: imageNames(r.images) }));
+            for (const n of r.stylesMissing) warn(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }));
+            for (const m of r.notes) warn(m);
+            if (r.setupsMissing.length) warn(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }));
+            if (r.stale.length) warn(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }));
+            host.toast([t('{n} sayfa yayınlandı{font}', { n: r.pages, font: r.font ? t(' — gömülü yazı tipi: {name}', { name: r.font }) : '' }), ...warns].join('\n'), warns.length > 0);
             resolve(r); close();
             await noticeLoss(r.loss); // eksik okunan çizim basıldı: kapatılana kadar durur
           } catch (err) { console.error(err); host.toast(t('Paftalar PDF olarak yazılamadı: {msg}', { msg: err.message }), true); }

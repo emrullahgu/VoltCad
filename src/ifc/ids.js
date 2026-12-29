@@ -529,7 +529,7 @@ function validateAll(ids, ifc, { maxFailures = 200 }) {
     // Değerlendirilemeyen yüzey ya da kısıt maddesi varsa belirtim GEÇTİ sayılmaz (uygulanabilirlik boş kalıp yanlış
     // "geçti" ya da yok sayılan kısıt yüzünden uymayan değer "geçerli" görünebilirdi): ATLANDI + gerekçe.
     const unsup = unsupportedOf([...sp.applicability, ...sp.requirements]);
-    if (unsup.length) { r.status = 'skip'; r.note = tOut('desteklenmeyen {list} — belirtim değerlendirilemedi', { list: unsup.join(', ') }); specs.push(r); continue; }
+    if (unsup.length) { r.status = 'skip'; r.note = tOut('desteklenmeyen {list} — belirtim kontrol edilemedi', { list: unsup.join(', ') }); specs.push(r); continue; }
     try { for (const id of V.roots) {
       const o = V.obj(id);
       if (!sp.applicability.length || !sp.applicability.every((f) => evalFacet(V, f, o).ok)) continue;
@@ -540,7 +540,7 @@ function validateAll(ids, ifc, { maxFailures = 200 }) {
       if (reasons.length) { r.failed++; if (r.failures.length < maxFailures) r.failures.push(failRec(o, reasons)); } else r.passed++;
     } } catch (err) {
       if (!(err instanceof PatternBudgetError)) throw err;
-      Object.assign(r, { status: 'skip', applicable: 0, passed: 0, failed: 0, failures: [], note: tOut('desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi') });
+      Object.assign(r, { status: 'skip', applicable: 0, passed: 0, failed: 0, failures: [], note: tOut('desen eşlemesi çok uzun sürdü — belirtim kontrol edilemedi') });
       specs.push(r); continue;
     }
     if (r.failed) r.status = 'fail';
@@ -594,7 +594,7 @@ export function idsReportCsv(rep) {
  */
 export async function webIfcCounts(bytes, mod, types) {
   const Api = mod?.IfcAPI;
-  if (typeof Api !== 'function') throw new Error(t('web-ifc modülü geçersiz (IfcAPI yok)'));
+  if (typeof Api !== 'function') throw new Error(t('web-ifc bileşeni geçersiz'));
   const api = new Api();
   await api.Init();
   const id = api.OpenModel(bytes instanceof Uint8Array ? bytes : new TextEncoder().encode(String(bytes)));

@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v}（分電盤から）",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "最大地絡電流: ETU の地絡 (G) 選択性はこの電流まで比較されます。空欄で Ik の値を分電盤から取り込んだ場合は KISADEVRE の結果を使用します",
+  "Ik1 maks, toprak [kA]": "Ik1 最大、地絡 [kA]",
+  "Ik maks bilinmiyor": "Ik 最大が不明",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "最大地絡電流（Ik1 最大）が未入力",
+  "tam seçici — en büyük toprak arızası akımı {I}": "完全選択性 — 最大地絡電流 {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "{I} まで帯域は分離、{why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik 最小 ({min}) が最大地絡電流 ({max}) より大きい",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "故障電流 {I} が下位機器の G 始動電流 ({pick}) を下回っています",
+  "Toprak arızası (G): {text}": "地絡 (G): {text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "この組み合わせにメーカーの表の異なる複数の行が一致します ({list})。表は使用していません。行の名前を機器名と同じに書いてください",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "表の行 \"{row}\" は名前の類似だけで一致しました。確認してください",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}: 0 より大きい値を入力してください",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik 最小 ({min} A) が Ik 最大 ({max} A) より大きくなっています。値と単位を確認してください",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} A: 最も遅い遮断 {t} > {lim} s、断熱式は適用できません — 確認できませんでした。この電流では過負荷保護でケーブルを保護する必要があります: In ≤ Iz かつ I2 ≤ 1.45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "この検討には同じ ID の機器があったため分離しました: {list}。以前のバージョンでは互いに取り違えて計算していました。選択性と確認の結果が変わっている可能性があるため、再確認してください"
+}

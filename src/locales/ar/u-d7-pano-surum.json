@@ -25,7 +25,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "توجد عدة لوحات بالاسم نفسه: أعد تسميتها أولاً",
   "Panolar ({n})": "لوحات التوزيع ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "القيم: هذا المشروع → النسخة الأخرى. تؤخذ اللوحة المحددة مع داراتها وإعداداتها وبيانات الشبكة؛ ولا تُمس اللوحات غير المحددة. لا يؤخذ سجل المستخلصات ولا الإعدادات العامة للمشروع.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hak ediş geçmişi ve proje geneli ayarlar alınmaz.": "القيم: هذا المشروع → النسخة الأخرى. تؤخذ اللوحة المحددة مع داراتها وإعداداتها وبيانات الشبكة؛ ولا تُمس اللوحات غير المحددة. لا يؤخذ سجل المستخلصات ولا الإعدادات العامة للمشروع.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "بيانات المصدر (الشبكة / المحول) مختلفة بين النسختين ولا تؤخذ: قد تختلف نتائج القصر وهبوط الجهد عن النسخة الأخرى.",
   "İşaretli panoları al": "أخذ اللوحات المحددة",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "جعل اللوحات المحددة كما في النسخة الأخرى (خطوة تراجع واحدة)",

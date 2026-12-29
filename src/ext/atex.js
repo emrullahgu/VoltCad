@@ -5,7 +5,7 @@
 //   EXLISTE / EXLIST                    Ex ekipman listesi (bölge içindeki ekipman, gerekli / mevcut EPL, grup, sıcaklık, sonuç) + CSV
 //   EXISARET / EXMARK                   seçili blok eklemelerine Ex işareti atar (e.exMark; DXF XDATA "exmark")
 //   EXTAHMIN / EXESTIMATE               basitleştirilmiş serbest jet yayılım tahmini (doğrulanmalı)
-//   Kural paketi "atex"                 EX.EPL, EX.GRUP, EX.TSINIF, EX.VERI, EX.TA, EX.MADDE, EX.TAHMIN, EX.KAYNAK (src/rules/atex.js)
+//   Kural paketi "atex"                 EX.EPL, EX.GRUP, EX.TSINIF, EX.VERI, EX.TA, EX.TAVERI, EX.MADDE, EX.TAHMIN, EX.KAYNAK (src/rules/atex.js)
 //   Rapor kaynağı "exliste"             RAPORLAR .vform şablonlarında
 // Kalıcılık: proje verisi ext.atex (.vcad); çizim nesneleri e._exz (DXF XDATA "exzone", JSON) ve katman adı EX-BOLGE-n.
 // Saf mantık: src/atex.js, src/atex-zones.js. Belge: docs/features/atex.md
@@ -17,12 +17,12 @@ import {
 import {
   ZONES, ZONE_KEYS, GRADES, SOURCE_KINDS, GAS_GROUPS, DUST_GROUPS, T_KEYS, EXT_KEY, LIST_FIELDS,
   normalizeState, newSource, nextSourceId, normalizeZoneEntry, normalizeSubstance, sourceWarnings, sortedZones, suggestZone,
-  estimateJetExtent, parseExMarking, partText, exListCsv,
+  editSource, estimateJetExtent, parseExMarking, partText, exListCsv,
 } from '../atex.js';
 import {
   zoneEntities, readZoneTag, auditDrawing, zoneLayer, zoneColor, SOURCE_LAYER, SOURCE_COLOR, isEquipment,
 } from '../atex-zones.js';
-import { registerAtexPack, setAtexCatalogLookup, ATEX_PACK } from '../rules/atex.js';
+import { registerAtexPack, setAtexCatalogLookup, ATEX_PACK, taAssumedText } from '../rules/atex.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { sheetEntities } from '../netgraph.js';
 import { findBoundary } from '../boundary.js';
@@ -145,7 +145,7 @@ export function sourceFromEntity(e) {
   if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.vertices || []).length >= 2) {
     if (e.extrusionDirection?.z < -0.5 || isTiltedOcs(e)) return null;
     const v = e.vertices.filter((q) => !(q.flag & 16));
-    const closed = (e.flag & 1) && v.length >= 3;
+    const closed = (e.flag & 1) && (v.length >= 3 || v.some((q) => q.bulge)); // iki yaydan daire de alandır
     return { kind: closed ? 'area' : 'line', pts: v.map((q) => [q.x, q.y, q.bulge || 0]) };
   }
   return null;
@@ -212,6 +212,7 @@ function zoneDialog(ed) {
       } }, t('Bölgeleri çiz / güncelle')),
       h('button', { class: 'btn small', type: 'button', onclick: () => { done(null); H().editor.run('EXLISTE'); } }, t('Ex ekipman listesi…')));
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Tehlikeli bölgeler (ATEX) — salım kaynakları')), body, toolbar, out,
       h('p', { class: 'note' }, t('Bölge türü ve yayılım mesafesi proje girdisidir (IEC 60079-10-1 / -10-2 değerlendirmesi). VoltCAD yalnız bölge içindeki ekipmanın uygunluğunu denetler (EPL, grup, sıcaklık sınıfı). ')
         + t('"Tahmin" düğmesi basitleştirilmiş bir serbest jet tahminidir ve "doğrulanmalı" etiketlidir. Örnek maddeler kurgusaldır; gerçek değerleri SDS / IEC 60079-20-1 verisinden girin. ')
@@ -224,7 +225,11 @@ function sourceCard(s0, rebuild) {
   const { h } = H();
   const sid = s0.id;
   const live = () => atexState(true).sources.find((x) => x.id === sid) || s0;
-  const ch = (fn, re = false) => { fn(live()); persist(); if (re) rebuild(); };
+  const ch = (fn, re = false) => {
+    const dropped = editSource(live(), fn);
+    persist(); if (re || dropped) rebuild();
+    if (dropped) say(t('Madde ya da bölge değişti: yayılım tahmininin doğrulaması kaldırıldı'), true);
+  };
   const sub = s0.substance || {};
   const subIn = (k, w = '5.5em', title = null) => h('input', { type: 'number', step: 'any', style: `width:${w}`, title, 'data-ex': `${sid}-${k}`, value: sub[k] ?? '', onchange: (e) => ch((s) => { const v = num(e.target.value); s.substance = normalizeSubstance({ ...s.substance, [k]: v }) || {}; }, true) });
   const grpSel = h('select', { 'data-ex': `${sid}-group`, onchange: (e) => ch((s) => { s.substance = normalizeSubstance({ ...s.substance, group: e.target.value || null }) || {}; }, true) },
@@ -353,10 +358,12 @@ function listDialog() {
         h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} ekipman uygun değil ya da kontrol edilemedi (hangisi olduğu listede)', { bad }) : a.rows.length ? t('tümü uygun') : t('denetlenecek ekipman yok'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
         a.rows.length ? h('div', { style: 'max-height:55vh;overflow:auto;margin-top:6px' }, h('table', { class: 'count-table', 'data-ex': 'list' }, head, ...rows))
           : h('p', { class: 'note' }, t('Bölgelerin içinde ekipman (VoltCAD sembolü, katalog bağlantılı ya da Ex işaretli blok) yok.')),
+        a.rows.some((r) => r.taAssumed) ? h('div', { style: 'color:var(--warn);font-size:12px', 'data-ex': 'ta-note' }, `⚠ ${taAssumedText(a.rows.filter((r) => r.taAssumed).length)}`) : '',
         ...a.zoneNotes.map((z) => h('div', { style: 'color:var(--warn);font-size:12px' }, t('⚠ {v}{v2}: madde verisi eksik ({v3})', { v: ZONES[z.zone].label, v2: z.sid ? ` (${z.sid})` : '', v3: z.missing.join(', ') }))));
       body._audit = a;
     };
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Ex ekipman listesi')), body,
       h('p', { class: 'note' }, t('Denetim: ekipmanın ekleme noktası bölge sınırının içindeyse en ağır bölgenin gerektirdiği EPL, en zorlu madde grubu ve en düşük tutuşma sıcaklığı uygulanır. Ex verisi önceliği: EXISARET > blok özniteliği (EX) > katalog kaydı. ')
         + t('Bulgular MESAJLAR panelinde "atex" paketiyle de görünür.')),

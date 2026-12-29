@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "تيار العطل الأرضي (Ik1 الأقصى) أكبر من Ik الأقصى: قورنت منحنيات الطور حتى {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "لا يوجد فصل G في الجهاز السفلي، قورن بمنحنى الطور الخاص به",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "تيار العطل {I} أقل من تيار البدء ({pick}) للجهاز السفلي",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "أدخل في الحقل \"{alan}\" القيمة المقروءة من منحنى المواصفة"
+}

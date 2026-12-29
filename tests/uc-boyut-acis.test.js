@@ -138,7 +138,7 @@ test('açık ağ: MASSPROP toplamına girmez, IFC yüzeyleri korur ve hacim yazm
   const text = solidMassProps(doc, ids);
   assert.match(text, /Hacmi hesaplanan katılar: 1\/2/);
   assert.match(text, /Toplam \(1 katı.*\nHacim: 24/);
-  assert.match(text, /su geçirmez değil/);
+  assert.match(text, /kapalı hacim değil/);
   assert.doesNotMatch(solidMassProps(doc, [ids[1]]), /Hacim:|Kütle merkezi/);
   const result = collectExport(doc);
   const surface = result.items.find((it) => it.body?.closed === false);

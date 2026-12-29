@@ -1,5 +1,5 @@
 {
   "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "未输入 R20：导体电阻按 ρ/S 计算；IEC 60228 的值更大，实际载流量会更小",
-  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4（网格）— 条款号取自研究文档，须对照标准原文核实；2011 版为 §4.4",
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarasını standardın metninden doğrulayın; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4（网格）— 请对照标准正文核实条款号；2011 版为 §4.4",
   "VoltCAD örnek kural tablosu (doğrulanmamış)": "VoltCAD 示例规则表（未验证）"
 }

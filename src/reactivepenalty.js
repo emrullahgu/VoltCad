@@ -14,6 +14,7 @@ import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang, tcOut, brokenDigits 
 import { pctOut, dateOut, todayIso } from './i18nout.js';
 import { alanDenetimi, kararMetni } from './karar.js';
 import { csvRow, csvDec } from './csvout.js';
+import { parseCsv } from './prices.js';
 
 export const TABLE_SCHEMA = 'voltcad.reaktifceza/1';
 export const BILLING = ['all', 'excess'];
@@ -49,6 +50,9 @@ export function normalizeTable(o) {
   const src = o && typeof o === 'object' ? o : {};
   const D = DEFAULT_TABLE;
   const lim = src.limits && typeof src.limits === 'object' ? src.limits : {};
+  // onay, kullanıcının gördüğü değerler içindir: geçersiz olduğu için varsayılana dönen değer doğrulanmış sayılmaz
+  const bozuk = (o, f, ...ks) => !!o && ks.some((k) => o[k] !== undefined && !((o[k] === null || o[k] === '') && f === pos) && f(o[k]) == null);
+  const degisti = bozuk(lim, pct, 'ind', 'cap') || (src.billing != null && !BILLING.includes(src.billing)) || (Array.isArray(src.groups) && src.groups.some((g) => bozuk(g?.limits, pct, 'ind', 'cap') || bozuk(g, pos, 'priceInd', 'priceCap')));
   const baseLim = { ind: pct(lim.ind, D.limits.ind), cap: pct(lim.cap, D.limits.cap) };
   const groups = (Array.isArray(src.groups) && src.groups.length ? src.groups : D.groups).slice(0, 20).map((g, i) => ({
     key: str(g?.key || `g${i + 1}`, 30).replace(/[^\w-]/g, '_') || `g${i + 1}`,
@@ -60,7 +64,7 @@ export function normalizeTable(o) {
   return {
     schema: TABLE_SCHEMA,
     name: str(src.name || D.name, 120),
-    verified: src.verified === true || src.dogrulandi === true,
+    verified: (src.verified === true || src.dogrulandi === true) && !degisti,
     source: str(src.source ?? D.source, 400),
     limits: baseLim,
     billing: BILLING.includes(src.billing) ? src.billing : D.billing,
@@ -108,23 +112,29 @@ export function parseLooseNum(s, { loneDot = 'thousands' } = {}) {
  * [endüktif birim fiyat; kapasitif birim fiyat; çalışma saati; demant kW]. Başlık satırı (sayı olmayan) atlanır.
  * Baştaki boş hücre (dönem adı yok) sütun olarak korunur. ambiguous: ayırıcısı iki türlü okunabilen (tek ayırıcı + üç hane;
  * "1.234" binlik, "845,250" ondalık okundu) enerji / saat / demant değeri sayısı — arayüz kontrol etmesini ister.
- * @returns {{rows: object[], skipped: number, ambiguous: number}}
+ * Tırnaklı hücre ("1,50") tek sütundur. bad: sütunları kaymış (virgül ayraçlı metinde başlıktan, her durumda 8'den çok sütun) ya da isteğe bağlı değeri okunamayan
+ * satır numaraları; bu satırlar alınmaz. skipped bunları da sayar.
+ * @returns {{rows: object[], skipped: number, ambiguous: number, bad: number[]}}
  */
 export function parseInvoiceText(text) {
-  const lines = String(text ?? '').replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim());
-  const rows = [];
-  let skipped = 0, ambiguous = 0;
-  for (const ln of lines) {
-    const tl = ln.trim(); // ayraç kırpılmış metinden seçilir, sütunlar kırpılmamış satırdan bölünür (boş dönem hücresi kaymasın)
+  const lines = String(text ?? '').replace(/^\ufeff/, '').split(/\r?\n/);
+  const rows = [], bad = [];
+  let skipped = 0, ambiguous = 0, enCok = 8;
+  for (const [li, ln] of lines.entries()) {
+    if (!ln.trim() || /^sep=.\s*$/i.test(ln)) continue;
+    const tl = ln.replace(/"(?:[^"]|"")*"/g, '').trim(); // tırnak içindeki ayraç sayılmaz; // ayraç kırpılmış metinden seçilir, sütunlar kırpılmamış satırdan bölünür (boş dönem hücresi kaymasın)
     const sep = tl.includes('\t') ? '\t' : tl.includes(';') ? ';' : ln.startsWith('\t') ? '\t' : ',';
-    const c = ln.split(sep).map((x) => x.trim().replace(/^"|"$/g, ''));
+    const c = (parseCsv(ln, sep)[0] || []).map((x) => x.trim());
+    while (c.length && !c.at(-1)) c.pop(); // sondaki boş hücreler
     const isPrice = (i) => i === 3 || i === 4;
     const n = c.slice(1).map((x, i) => parseLooseNum(x, { loneDot: isPrice(i) ? 'decimal' : 'thousands' }));
-    if (c.length < 3 || n[0] == null || n[1] == null) { skipped++; continue; }
+    if (c.length < 3 || n[0] == null || n[1] == null) { skipped++; if (!rows.length && c.length > 2 && n.every((x) => x == null)) enCok = Math.min(8, c.length); continue; }
+    // fazla sütun (ondalık virgül ayraç sanılmış) ya da okunamayan fiyat / saat / demant: kaymış değerle hesap yapılmaz
+    if (c.length > (sep === ',' ? enCok : 8) || c.slice(3, 8).some((x, i) => x && !/^[-–—]$/.test(x) && (n[i + 2] == null || n[i + 2] < 0))) { skipped++; bad.push(li + 1); continue; }
     ambiguous += c.slice(1, 8).filter((x, i) => !isPrice(i) && /^[1-9]\d{0,2}[.,]\d{3}$/.test(x)).length;
     rows.push(normalizeInvoice({ period: c[0], Wa: n[0], Wri: n[1], Wrc: n[2], priceInd: n[3], priceCap: n[4], hours: n[5], peakKw: n[6] }, rows.length));
   }
-  return { rows, skipped, ambiguous };
+  return { rows, skipped, ambiguous, bad };
 }
 
 const groupOf = (tb, key) => tb.groups.find((g) => g.key === key) || tb.groups[0] || { key: '', label: '', priceInd: null, priceCap: null };
@@ -177,7 +187,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
     [r?.hours, `${ad}, ${T('Saat')}`, 0, 8784, bos], [r?.peakKw, `${ad}, ${T('Demant kW')}`, 0, 1e6, bos], [r?.priceInd, `${ad}, ${T('End. fiyat')}`, 0, 1e6, bos], [r?.priceCap, `${ad}, ${T('Kap. fiyat')}`, 0, 1e6, bos]], T); };
   const girdi = (T) => [...limErr(T), ...(rows || []).flatMap((r, i) => rowErr(r, i, T)),
     ...alanDenetimi([[rawG?.priceInd, T('End. fiyat'), 0, 1e6, { bos: true }], [rawG?.priceCap, T('Kap. fiyat'), 0, 1e6, { bos: true }], [sizing?.targetCos, T('Hedef cos φ'), 0.8, 1], [sizing?.hoursPerPeriod, T('Dönem çalışma saati'), 0, 8784, { acik: true }], [sizing?.margin, T('Ortalama güç payı (×)'), 0, 10, { acik: true }],
-      [sizing?.steps, T('Kademe sayısı'), 1, STEP_MAX], [sizing?.round, T('Birim adım yuvarlama [kvar]'), 0, 1000], [sizing?.costPerKvar, T(N_('Yatırım birim maliyeti')), 0, 1e6, { bos: true }]], T)];
+      [sizing?.steps, T('Kademe sayısı'), 1, STEP_MAX, { tam: true }], [sizing?.round, T('Birim adım yuvarlama [kvar]'), 0, 1000], [sizing?.costPerKvar, T(N_('Yatırım birim maliyeti')), 0, 1e6, { bos: true }]], T)];
   const limBad = limErr(tOut).length > 0;
   const periods = (rows || []).map((r, i) => { const p = periodResult(normalizeInvoice(r, i), tb, g.key); return limBad || rowErr(r, i, tOut, true).length ? { ...p, valid: false, ri: null, rc: null, exInd: false, exCap: false, billInd: 0, billCap: 0, cost: null, missingPrice: false } : p; });
   const valid = periods.filter((p) => p.valid);
@@ -212,7 +222,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   if (worst && worst.Qc > 1e-6) {
     const plan = stepPlan(worst.Qc, S.pattern, Math.min(STEP_MAX, Math.max(1, Math.round(+S.steps || SIZING_DEFAULTS.steps))), +S.round || 0);
     const invest = fin(S.costPerKvar) && +S.costPerKvar > 0 ? plan.total * +S.costPerKvar : null;
-    const paybackMonths = invest != null && totals.annual > 0 ? (invest / totals.annual) * 12 : null;
+    const paybackMonths = invest != null && totals.penaltyComplete && totals.annual > 0 /* eksik bedelden süre çıkarılmaz */ ? (invest / totals.annual) * 12 : null;
     ind = {
       Qc: worst.Qc, period: worst.period, P: worst.P, Pavg: worst.Pavg, c1: worst.c1, c2: targetCos, ratioTarget: 100 * tan2, fromPeak: worst.fromPeak,
       plan, invest, paybackMonths,

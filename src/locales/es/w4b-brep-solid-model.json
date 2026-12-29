@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "one": " — Advertencia: se han descartado los datos B-rep exactos de {n} sólido (booleana de malla); el resultado es un sólido de malla. Para operaciones exactas, módulo B-rep: comando OCCT.",
     "many": " — Advertencia: se han descartado los datos B-rep exactos de {n} sólidos (booleana de malla); el resultado es un sólido de malla. Para operaciones exactas, módulo B-rep: comando OCCT.",
     "other": " — Advertencia: se han descartado los datos B-rep exactos de {n} sólidos (booleana de malla); el resultado es un sólido de malla. Para operaciones exactas, módulo B-rep: comando OCCT."

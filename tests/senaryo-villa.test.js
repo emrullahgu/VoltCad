@@ -72,7 +72,7 @@ function karsilastir(ad) {
   for (const p of P.list) { // pano penceresi "uygun" diyorsa kural denetimi o panoda kesin uygunsuzluk bulmaz; CSV aynı sonucu yazar
     const st = panelStatus(p, r.get(p.name)).status, hata = kodlar().filter((f) => f.refs.panel === p.name && f.severity === 'error').map((f) => f.code);
     assert.equal(st === 'bad', hata.length > 0, `${ad} ${p.name}: ${st} ↔ ${hata}`);
-    assert.equal(/Denetim: UYGUN"/.test(panelCsv(p, P.list, P.source)), st === 'ok', `${ad} ${p.name} CSV`);
+    assert.equal(/Denetim: UYGUN(?! DEĞİL)/.test(panelCsv(p, P.list, P.source)), st === 'ok', `${ad} ${p.name} CSV`);
   }
   return r;
 }

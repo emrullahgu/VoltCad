@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "; cos φ se toma como el de la fundamental: si se introdujo el factor de potencia total, la corriente armónica se ha contado dos veces (lado seguro)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "Si los armónicos de los circuitos del cuadro secundario se suman en esta alimentación (THDi = {thd} %, THDi3 = {thd3} %), el criterio 1 no se cumple — no se pudo comprobar. Introduzca una fila HARMONIK propia para la alimentación (p. ej. {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "No se pudo verificar el poder de corte: Ik3 es como máximo {ik} kA y puede superar Icn",
+  "trafo gücü Sr girilmemiş: {list}": "potencia Sr del transformador no introducida: {list}"
+}

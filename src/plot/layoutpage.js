@@ -38,6 +38,8 @@ export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'aut
   return normalizePageSetup(o);
 }
 
+/** Sabit ölçekli içerik (gerçek mm) kâğıdın çizim alanına (mm) sığmıyor mu */
+export const overflows = (w, h, scaleN, pw, ph) => scaleN > 0 && (w / scaleN > pw + 0.5 || h / scaleN > ph + 0.5);
 /** İçeriğe (mm) göre kâğıt (papers.js sheetForSize); paperSize: pdf.js A serisi dışındaki kâğıtların ölçüsünü bilmez */
 function autoPaper(w, h) {
   const { paper, custom, landscape } = sheetForSize(w, h), p = custom ? { w: custom[0], h: custom[1] } : paperById(paper);
@@ -46,7 +48,7 @@ function autoPaper(w, h) {
 
 /**
  * Pafta sayfası. o: {named: adlandırılmış ayar (paftanınkinin yerine), over: {paper, orient, scale}, usePageSetup (varsayılan true), base: kayıtlı ayar yoksa renk / kalınlık seçenekleri}
- * viewRect: pafta ekrandaysa görünür alan ("Ekran"). Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing, note: kullanılamayan alan (plotWindow) ya da 'sheet-clipped': kâğıdın dışına taşan nesne kesilir}
+ * viewRect: pafta ekrandaysa görünür alan ("Ekran"). Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing, note: kullanılamayan alan (plotWindow) ya da 'sheet-clipped': kâğıdın dışına taşan nesne kesilir, clipped: sayfada bir yer kesiliyor (kayıtlı ayarda da)}
  */
 export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, named = '', viewRect = null } = {}) {
   const pd = doc.paperDoc(L), limits = layoutLimitsOf(L, pd), viewports = L.viewports || [];
@@ -54,7 +56,7 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
   if (stored) {
     const setup = overrideSetup(resolvePaperUnits(doc, L.name, stored), over);
     const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc, viewRect });
-    return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing, note: P.note };
+    return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing, note: P.note, clipped: P.layout.clipped };
   }
   const unitMm = layoutUnitMm(doc, L.name, limits); // güncellenmemiş inç sınırlı mm paftası metrelerce büyük sayılmaz
   const sheet = layoutSheet(L, limits, unitMm) || limits; // PLOT'un kâğıdı (pagesetup.js currentPageSetup): dışarı taşan nesne kâğıdı büyütmez
@@ -64,5 +66,6 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
   const [a, b] = pp.paperSize || (({ w: x, h: y }) => [x, y])(paperById(pp.paper));
   const [PW, PH] = pp.landscape ? [b, a] : [a, b];
   const scaleN = typeof over.scale === 'number' ? over.scale : over.scale === 'fit' ? null : w <= PW + 0.5 && h <= PH + 0.5 ? 1 : null;
-  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: sheet, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false, ...(limits.some((v, i) => (i < 2 ? sheet[i] - v : v - sheet[i]) * unitMm > 0.01) ? { note: 'sheet-clipped' } : {}) };
+  const cut = limits.some((v, i) => (i < 2 ? sheet[i] - v : v - sheet[i]) * unitMm > 0.01);
+  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: sheet, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false, clipped: cut || overflows(w, h, scaleN, PW, PH), ...(cut ? { note: 'sheet-clipped' } : {}) };
 }

@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "other": " — 警告: {n} 個のソリッドの厳密な B-rep データが失われました（メッシュ ブーリアン）。結果はメッシュ ソリッドです。厳密な演算には B-rep モジュールを使用してください: OCCT コマンド。"
   },
   "OCCT ölçümü": "OCCT 計測",

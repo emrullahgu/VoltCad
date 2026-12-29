@@ -9,10 +9,12 @@ import {
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
 import { isSampleState } from '../harmonics.js';
-import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
+import { setSizingEngine, setPanelNet, setPanelSc, computeProject } from '../panel.js';
+import { setThermalHarm } from '../thermal.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
+import { rowKey } from '../loadwords.js';
 import { scAnalyze, normalizeSc, panelNetSc } from '../net/shortcircuit.js';
 import {
   dimensionProject, applyDimension, sizePanelCircuits, dimensionCsv, dimensionPack, normalizeDimSettings, serializeDimSettings,
@@ -21,9 +23,9 @@ import {
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
-import { commitCables } from '../autocircuit.js';
+import { commitCables, lostRouteNote } from '../autocircuit.js';
 import { labelReport } from '../routelabel.js';
-import { reportFinding } from '../rules/calcfind.js';
+import { reportFinding, sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale, localeNum, tcOut, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { isolateLtr } from '../ui/bidi.js';
@@ -66,9 +68,9 @@ function scProvider(proj) {
   const A = analyze(M);
   return scAnalyze(M, { modes: A.modes, topo: A.topo, settings: normalizeSc(d?.sc2) });
 }
-/** Yük akışından devre akımı (BOYUTLANDIR'da karşılaştırma; Ib PANO'nunkidir): tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
-function ibProvider(graph) {
-  const P = project();
+/** Yük akışından devre akımı (BOYUTLANDIR'da karşılaştırma; Ib PANO'nunkidir): tüm etkin modlarda dal faz akımlarının en büyüğü (zarf). .refresh(proje): boyutlandırmanın çalışma kopyasıyla yeniden (kesit değişince akım da değişir) */
+function ibProvider(graph, work = null) {
+  const P = work || project();
   if (!P) return null;
   let modes = [null];
   try {
@@ -80,8 +82,8 @@ function ibProvider(graph) {
   const map = new Map();
   for (const id of modes) {
     let L = null;
-    try { L = loadFlowResult({ settings: { diversity: true } /* PANO'daki gibi */, ...(id == null ? {} : { mode: id }) }); } catch { L = null; }
-    if (!L?.S?.branches || !L.converged) continue;
+    try { L = loadFlowResult({ settings: { diversity: true } /* PANO'daki gibi */, ...(id == null ? {} : { mode: id }), ...(work ? { list: work.list, source: work.source } : {}) }); } catch { L = null; }
+    if (!L?.S?.branches || !L.converged || L.issues?.some((i) => i.code === 'lockedChanged')) continue; // kilitli şalteri çeviren mod olamaz (PANO ile aynı)
     for (const b of L.S.branches.values()) {
       if (b.deenergized || !/^B:/.test(b.id)) continue;
       const I = Math.max(...b.mag.slice(0, 3));
@@ -89,13 +91,15 @@ function ibProvider(graph) {
       map.set(b.id, I);
     }
   }
-  if (!map.size) return null;
-  return (pn, row) => map.get(`B:${pn.name}/${row.no}`) ?? null;
+  if (!map.size && !work) return null;
+  return Object.assign((pn, row) => map.get(`B:${pn.name}/${rowKey(row)}`) ?? null, { refresh: (proj) => ibProvider(() => buildNetGraph(mdoc() && typeof mdoc().items === 'object' ? mdoc() : null, proj), proj) });
 }
 /**
  * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü);
  * etiket yalnız tek bir devrenin açıklamasıyla birebir aynıysa o devre.
- * thd.missing(pn, row): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır.
+ * thd.total(pn, row): aynı satırların THDi'si [%] (bütün mertebeler; en büyüğü), satır yoksa null.
+ * thd.child(pn, row): kendi satırı olmayan tali pano beslemesinde alt devrelerin toplam harmoniği {THDi, THDi3n} (rowHarmonics) ya da null.
+ * thd.missing(pn, row, own): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır (own: yalnız adı bu devreyi gösterenler).
  * thd.unassigned: tam girilmiş ama hiçbir devreye bağlanamayan, harmonikli HARMONIK satırları (saf doğrusal satır sayılmaz).
  */
 function thdProvider() {
@@ -105,21 +109,51 @@ function thdProvider() {
   if (!prof.length) return null;
   const named = (x, k) => x.key === `circuit:${k}` || x.label === k;
   const list = project()?.list || [];
-  const known = list.flatMap((p) => [...(p.circuits || []).map((c) => `${p.name}/${c.no}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]);
+  const known = list.flatMap((p) => [...(p.circuits || []).map((c, i) => `${p.name}/${rowKey(c, i)}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]);
   const byDesc = new Map(); // açıklama → devre; aynı açıklama birden çok devredeyse null
   for (const p of list) for (const c of p.circuits || []) { const d = String(c.desc || '').trim(); if (d) byDesc.set(d, byDesc.has(d) ? null : `${p.name}/${c.no}`); }
   const isLoad = (x) => /^load:/.test(String(x.key)); // HARMONIK penceresinin satırı
   const via = new Map(prof.filter((x) => isLoad(x) && !known.some((k) => named(x, k))).map((x) => [x, byDesc.get(String(x.label || '').trim()) ?? null]));
   const mine = (x, k) => named(x, k) || via.get(x) === k;
-  const thd = (pn, row) => {
-    const v = prof.filter((x) => mine(x, `${pn.name}/${row.no}`) && Number.isFinite(x.THDi3n)).map((x) => x.THDi3n);
+  const enBuyuk = (alan) => (pn, row) => {
+    const v = prof.filter((x) => mine(x, `${pn.name}/${rowKey(row)}`) && Number.isFinite(x[alan])).map((x) => x[alan]);
     return v.length ? Math.max(...v) : null;
   };
+  const thd = enBuyuk('THDi3n');
+  thd.total = enBuyuk('THDi');
   const gaps = prof.filter((x) => x.incomplete);
-  thd.missing = (pn, row) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || !known.some((k) => mine(x, k))).map((x) => x.label);
+  thd.missing = (pn, row, own = false) => gaps.filter((x) => mine(x, `${pn.name}/${rowKey(row)}`) || (!own && !known.some((k) => mine(x, k)))).map((x) => x.label);
   thd.unassigned = [...via].filter(([x, k]) => k == null && !x.incomplete && (x.THDi > 0 || x.THDi3n > 0)).map(([x]) => ({ label: String(x.label || '').trim() || '—', THDi: x.THDi, THDi3n: x.THDi3n }));
+  const alt = new Map(); // alt pano hesabı pano başına bir kez
+  thd.child = (pn, row) => {
+    if (!alt.has(pn.name)) { const p = list.find((x) => x.name === pn.name); alt.set(pn.name, (p && rowHarmonics(p)) || (() => null)); }
+    return alt.get(pn.name)(row);
+  };
   return thd;
 }
+/**
+ * Pano ısıl hesabı için satırın harmoniği {THDi, THDi3n} (I1'in yüzdesi): elle girilen THDi3 önceliklidir; HARMONIK satırı olmayan
+ * tali pano beslemesinde alt panonun devrelerinin akım ağırlıklı toplamı (aritmetik, güvenli taraf). Bilinen yoksa null.
+ */
+function rowHarmonics(pn) {
+  const P = project(), list = P?.list || [];
+  if (!list.includes(pn)) return null;
+  const thd = thdProvider();
+  if (!thd && !list.some((p) => +p.feeder?.thd3 > 0 || p.circuits?.some((c) => +c.thd3 > 0))) return null;
+  let res = null;
+  const of = (p, row, d = 0) => {
+    const child = row.virtual ? list.find((x) => x.name === String(row.no).replace(/^→/, '')) : null;
+    const hand = +(child ? child.feeder?.thd3 : row.thd3) > 0 ? +(child ? child.feeder.thd3 : row.thd3) : null, T = thd?.total(p, row) ?? null;
+    if (hand != null || T != null) { const h3 = hand ?? thd(p, row) ?? 0; return { THDi: T == null ? 0 /* yalnız elle THDi3: Ib faz akımının kendisi sayılır (BOYUTLANDIR ile aynı) */ : Math.max(T, h3), THDi3n: h3 }; }
+    if (!child || d > 50) return null;
+    try { res ||= computeProject(list, P.source); } catch { return null; }
+    let w = 0, a = 0, b = 0;
+    for (const c of res.get(child.name)?.rows || []) { const I = (+c.I || 0) * (c.phase === '3F' ? 3 : 1), h = I > 0 ? of(child, c, d + 1) : null; w += I; if (h) { a += I * h.THDi; b += I * h.THDi3n; } }
+    return a + b > 0 ? { THDi: a / w, THDi3n: b / w } : null;
+  };
+  return (row) => of(pn, row);
+}
+setThermalHarm(rowHarmonics);
 /** Cetvel ile çizimdeki gücü farklı devreler */
 function powerProvider(graph) {
   const d = mdoc();
@@ -135,13 +169,19 @@ function providers(st = dimState()) {
   return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(graph), thd: thdProvider(), power: powerProvider(graph), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
 }
 
+/** dimensionProject + silinen güzergâhın boyuyla hesaplanan devreler (issues 'lostRoute'; out: çıktı dili) */
+function dimensionWith(P, opts) {
+  const R = dimensionProject(P, opts), d = mdoc(), text = d?.order ? lostRouteNote(d, P.list, t) : '';
+  if (text) R.issues.push({ code: 'lostRoute', severity: 'unchecked', text, out: lostRouteNote(d, P.list, tOut) });
+  return R;
+}
 /** Geçerli projede boyutlandırma (uygulamadan) */
 export function runDimension(over = {}) {
   const P = project();
   if (!P?.list?.length) throw new Error(t('Pano projesi yok — önce pano cetveli oluşturun'));
   const st = dimState();
   const pv = providers(st);
-  return dimensionProject(P, { ...pv, settings: { ...st.dim, ...over } });
+  return dimensionWith(P, { ...pv, settings: { ...st.dim, ...over } });
 }
 
 // ---------------- pano cetveli düğmesinin devri ----------------
@@ -209,9 +249,9 @@ registerLispInstaller((lisp) => {
 // ---------------- diyalog ----------------
 const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : localeNum(+v, numLocale(loc), d));
 // girilmemiş PE kesiti faz kesitine eşit sayılır (net/dimension.js): ayrıca yazılmaz
-const cfg = (o, loc) => (o?.S != null ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+const cfg = (o, loc) => (o?.S != null ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}${o.SN != null && o.SN !== o.S ? ` N ${nf(o.SN, 1, loc)}` : ''}` : '—');
 /** Uygulanan değişiklik: "TP-1/3 2,5→6, In 10→16 A"; yalnız cihaz değiştiyse kesit yazılmaz */
-export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
+export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${d.In[0] == null ? '—' : nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
 const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };
 
 async function dialog() {
@@ -225,14 +265,28 @@ async function dialog() {
   dlg?.classList?.add('wide'); // 13 sütunlu cetvel ve seçicilik çiftleri dar pencerede kaydırmanın dışında kalıyordu
   try { await H.openDlg((f, resolve, close) => {
     const D = { ...st.dim }, PR = { ...st.prot };
-    const sel = (opts, cur, on) => { const s = h('select', { onchange: () => on(s.value) }); for (const [v, l] of opts) s.append(h('option', { value: v, selected: String(cur) === String(v) }, l)); return s; };
-    const chk = (obj, k, label, title = '') => { const c = h('input', { type: 'checkbox', checked: !!obj[k], onchange: () => { obj[k] = c.checked; } }); return h('label', { title, style: 'display:inline-flex;gap:4px;align-items:center;margin-right:10px' }, c, label); };
-    const numIn = (obj, k, w = 60) => { const i = h('input', { type: 'number', step: 'any', value: obj[k] ?? '', style: `width:${w}px`, onchange: () => { obj[k] = i.value === '' ? '' : +i.value; } }); return i; };
+    // Gösterilen sonuç eski ayarındır: atılır. stale: kullanıcı bir sonuç görmüştü; yenisi gösterilmeden uygulanmaz ve dışa aktarılmaz
+    let stale = false;
+    const changed = () => { if (!R) return; R = null; stale = true; out.replaceChildren(); info.textContent = t('Ayarlar değişti: yeniden "Hesapla"ya basın.'); };
+    const save = () => { H.saveProject?.(); changed(); };
+    /** Uygula / CSV: güncel sonuç; önizlemesi eskidiyse yenisini gösterir ve null döner */
+    const current = () => {
+      if (R) return R;
+      const again = stale;
+      run();
+      if (!R || !again) return R;
+      H.toast(t('Ayarlar değişti: yeni sonuç gösterildi. Denetleyip düğmeye yeniden basın.'), true);
+      return null;
+    };
+    const sel = (opts, cur, on) => { const s = h('select', { onchange: () => { on(s.value); changed(); } }); for (const [v, l] of opts) s.append(h('option', { value: v, selected: String(cur) === String(v) }, l)); return s; };
+    const chk = (obj, k, label, title = '') => { const c = h('input', { type: 'checkbox', checked: !!obj[k], onchange: () => { obj[k] = c.checked; if (!['engine', 'findings', 'report'].includes(k)) changed(); } }); return h('label', { title, style: 'display:inline-flex;gap:4px;align-items:center;margin-right:10px' }, c, label); };
+    const numIn = (obj, k, w = 60) => { const i = h('input', { type: 'number', step: 'any', value: obj[k] ?? '', style: `width:${w}px`, onchange: () => { obj[k] = i.value === '' ? '' : +i.value; changed(); } }); return i; };
     const panelSel = sel([['', '—'], ...P.list.map((p) => [p.name, p.name])], D.panel, (v) => { D.panel = v; });
     const out = h('div', { style: 'max-height:52vh;overflow:auto;margin-top:6px' });
     const info = h('p', { class: 'muted', style: 'font-size:11px;margin:4px 0' }, t('Ayarları seçip "Hesapla"ya basın. Sonuç uygulanmadan önce gösterilir.'));
     const run = () => {
-      try { R = dimensionProject(P, { ...providers({ dim: D, prot: PR }), settings: D }); }
+      R = null; stale = false; out.replaceChildren();
+      try { R = dimensionWith(P, { ...providers({ dim: D, prot: PR }), settings: D }); }
       catch (err) { info.textContent = t('Hesaplanamadı: {message}', { message: err.message }); return; }
       info.textContent = t('{v} · Ik kaynağı: {v2}{v3}', { v: summaryText(R), v2: R.sc ? t('kısa devre hesabı (işletme modları)') : t('pano Ze / Ik3'), v3: R.issues.length ? ' · ' + R.issues.map((i) => i.text).join('; ') : '' });
       renderResults();
@@ -241,7 +295,7 @@ async function dialog() {
     const renderResults = () => {
       const rows = R.rows.map((r) => {
         const tgt = targetOf(P, r);
-        const lock = h('input', { type: 'checkbox', checked: !!tgt?.sizeLock, title: t('Kesit kilidi (kullanıcı değeri korunur)'), onchange: () => { if (tgt) { tgt.sizeLock = lock.checked || undefined; if (!lock.checked) delete tgt.sizeLock; H.saveProject?.(); } } });
+        const lock = h('input', { type: 'checkbox', checked: !!tgt?.sizeLock, title: t('Kesit kilidi (kullanıcı değeri korunur)'), onchange: () => { if (tgt) { tgt.sizeLock = lock.checked || undefined; if (!lock.checked) delete tgt.sizeLock; save(); } } });
         const st4 = ['c1', 'c2', 'c3', 'c4'].map((k) => h('td', { style: `color:${ST_COLOR[r.criteria[k].status]};white-space:nowrap`, title: r.criteria[k].lines.join('\n') }, statusText(r.criteria[k].status)));
         return h('tr', { title: r.notes.join('\n') },
           h('td', {}, lock), h('td', {}, r.pano), h('td', {}, r.no), h('td', { style: 'max-width:140px;overflow:hidden;text-overflow:ellipsis' }, r.desc),
@@ -261,10 +315,10 @@ async function dialog() {
     };
     const protRows = () => P.list.map((pn) => {
       pn.spd = pn.spd && typeof pn.spd === 'object' ? pn.spd : {};
-      const sysSel = sel([['', t('(üstten / ağdan)')], ...SYSTEMS.map((s) => [s, s])], pn.sys || '', (v) => { if (v) pn.sys = v; else delete pn.sys; H.saveProject?.(); });
-      const spdSel = sel([['', t('yok')], ...SPD_TYPES.map((tl) => [tl, t('Tip {tl}', { tl })])], pn.spd.type || '', (v) => { pn.spd.type = v; H.saveProject?.(); });
-      const ch = (k, tl) => { const c = h('input', { type: 'checkbox', checked: !!pn[k], title: tl, onchange: () => { pn[k] = c.checked; H.saveProject?.(); } }); return c; };
-      const ni = (o, k, w = 52) => { const i = h('input', { type: 'number', step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: () => { o[k] = i.value === '' ? '' : +i.value; H.saveProject?.(); } }); return i; };
+      const sysSel = sel([['', t('(üstten / ağdan)')], ...SYSTEMS.map((s) => [s, s])], pn.sys || '', (v) => { if (v) pn.sys = v; else delete pn.sys; save(); });
+      const spdSel = sel([['', t('yok')], ...SPD_TYPES.map((tl) => [tl, t('Tip {tl}', { tl })])], pn.spd.type || '', (v) => { pn.spd.type = v; save(); });
+      const ch = (k, tl) => { const c = h('input', { type: 'checkbox', checked: !!pn[k], title: tl, onchange: () => { pn[k] = c.checked; save(); } }); return c; };
+      const ni = (o, k, w = 52) => { const i = h('input', { type: 'number', step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: () => { o[k] = i.value === '' ? '' : +i.value; save(); } }); return i; };
       return h('tr', {}, h('td', {}, pn.name), h('td', {}, sysSel), h('td', {}, ni(pn, 'Ra')), h('td', {}, ch('imd', t('IT: yalıtım izleme cihazı var'))), h('td', {}, ch('mainRcdS', t('Ana KAK S tipi (gecikmeli)'))),
         h('td', {}, spdSel), h('td', {}, ni(pn.spd, 'Up', 46)), h('td', {}, ni(pn.spd, 'Uc', 52)), h('td', {}, ni(pn.spd, 'lead', 46)));
     });
@@ -281,23 +335,23 @@ async function dialog() {
         h('label', {}, t('Son devre sınırı'), sel([['2017', t('AMD1:2017 (priz ≤ 63 A, diğer ≤ 32 A)')], ['2005', '2005 (≤ 32 A)']], D.finalLimit, (v) => { D.finalLimit = v; PR.finalLimit = v; }))),
       h('div', { style: 'margin:4px 0' },
         chk(D, 'onlyIncrease', t('Yalnız büyüt')), chk(D, 'sizeDevice', t('Cihazı da boyutlandır (In < Ib)')), chk(D, 'allowReducedN', t('İndirilmiş N (524.2.3)')), chk(D, 'peSeparate', t('Ayrı PE (k Tablo A.54.2)')),
-        chk(D, 'i2tFallback', t('I²t verisi yoksa Ik²·t kabulü'), t('Akım sınırlayıcı cihazlarda aşırı güvenli taraf; üretici verisi önerilir')),
+        chk(D, 'i2tFallback', t('I²t verisi yoksa Ik²·t kabulü'), t('Akım sınırlayıcı cihazlarda aşırı güvenli taraf; şalterin enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir')),
         chk(D, 'engine', t('Pano "Kesitleri boyutlandır" bu motoru kullansın')), chk(D, 'findings', t('Mesajlar\'a bulgu')), chk(D, 'report', t('Elektrik raporuna ekle'))),
       h('details', {}, h('summary', {}, t('Koruma: sistem tipi, TT RA, IT IMD, KAK, SPD (pano başına)')),
-        h('div', { style: 'margin:4px 0' }, chk(PR, 'lps', t('Yapıda yıldırımlık (LPS) var')), chk(PR, 'spdRequired', t('Kaynak girişinde SPD zorunlu')),
+        h('div', { style: 'margin:4px 0' }, chk(PR, 'lps', t('Yapıda dış yıldırımlık (YKS) var')), chk(PR, 'spdRequired', t('Kaynak girişinde SPD zorunlu')),
           h('label', {}, t(' Uw kategorisi '), sel(Object.entries(UW_KV).map(([k, v]) => [k, `${k} (${nf(v)} kV)`]), PR.uwCat, (v) => { PR.uwCat = v; }))),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), tc('topraklama', 'Sistem'), 'RA Ω', 'IMD', t('Ana KAK S'), 'SPD', 'Up kV', 'Uc V', t('Bağlantı m')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...protRows()))),
       info, out,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { saveIfChanged({ dim: D, prot: PR }); run(); } }, t('Hesapla')),
-        h('button', { class: 'btn', type: 'button', onclick: () => { if (!R) run(); if (R) guard(() => exportCsv(R)); } }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { const r = current(); if (r) guard(() => exportCsv(r)); } }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           saveState({ dim: D, prot: PR });
-          if (!R) run();
-          if (!R) return;
-          const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          if (!current()) return;
+          const { done, labels } = applyToProject(R), gone = done.filter((d) => d.i2tOld).map((d) => `${d.pano}/${d.no}`), note = [gone.length ? t('Elle girilen I²t önceki şaltere aitti, silindi: {list}. Yeni şalterin değerini PANO penceresinde girin.', { list: gone.join(', ') }).replace(/[.。]$/, '') : '', done.length && mdoc()?.order ? labelReport(mdoc(), labels) : ''].filter(Boolean).join('. ');
+          const lost = R.issues.find((i) => i.code === 'lostRoute')?.text;
+          H.toast((done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : lost ? t('Değişiklik yok') : t('Değişiklik yok — tüm kesitler uygun')) + (lost ? `. ${lost}` : ''));
           resolve(done); close();
         } }, t('Uygula'))));
     isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır
@@ -325,14 +379,15 @@ registerReportSection((D, ctx = {}) => {
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
     [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
-  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned', 'record'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned', 'record', 'lostRoute'].includes(i.code)) D.para(tOut('Not: {n}', { n: i.out ?? toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  sectionVerdict(ctx, tOut('Boyutlandırma'), { notes: R.issues.filter((i) => i.severity === 'unchecked' && (i.code === 'harmUnassigned' || i.code === 'lostRoute')).map((i) => i.out ?? toOut(i.text)) });
   const ol = getOutLang();
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],
     R.rows.map((r) => {
       const c = r.criteria, iz = c.c1.iz;
       const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: '?', na: '—' }[s] || s);
-      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
+      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pctMax ?? c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
     }), { pt: 7 });
   D.para(tOut('U: uygun, Y: yetersiz, ?: kontrol edilemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
   // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)

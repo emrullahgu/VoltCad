@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}: kein Wert vorgeschlagen, das Paar war nicht für jeden Fehlerfall bewertbar ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}: kein Wert vorgeschlagen, das Paar war nicht für jeden Fehlerfall bewertbar ({reason})",
   "Kablo Um (kV)": "Kabel Um (kV)",
   "Kablo uzunluğu": "Kabellänge",
   "Gerilim düşümü sınırı (%)": "Grenzwert des Spannungsfalls (%)",
@@ -50,8 +50,8 @@
   "Ib: yük akışından (sürücünün giriş güç katsayısıyla)": "Ib: aus dem Lastfluss (mit dem Eingangsleistungsfaktor des Umrichters)",
   "Ib: \"{mode}\" işletme modundaki giriş akımı (PANO ile aynı)": "Ib: Einspeisestrom in der Betriebsart „{mode}“ (wie in PANEL)",
   "Ib: anma gerilimindeki talep akımı (PANO ile aynı)": "Ib: Bedarfsstrom bei Nennspannung (wie in PANEL)",
-  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi": "Lastfluss ergibt {I} A > 1,05·In: bei der abgesenkten Spannung am Leitungsende überschreitet der Strom die Nichtauslösegrenze des Geräts — nicht prüfbar",
-  "Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor": "Lastfluss (bei abgesenkter Spannung) ergibt {I} A; die Nichtauslösegrenze des Geräts 1,05·In = {In} A wird nicht überschritten",
+  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi": "Lastfluss ergibt {I} A > 1,05·In: bei der abgesenkten Spannung am Leitungsende überschreitet der Strom den als Grenze angesetzten kleinsten konventionellen Nichtauslösestrom (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — nicht prüfbar",
+  "Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor": "Lastfluss (bei abgesenkter Spannung) ergibt {I} A; der kleinste konventionelle Nichtauslösestrom 1,05·In = {In} A wird nicht überschritten",
   "Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır": "Zusatzquelle mit nicht berechenbarem Strom: {list}. Der größte Kurzschlussstrom ist nur eine Untergrenze",
   "Kesiti büyütün ya da hattı kısaltın": "Querschnitt erhöhen oder Leitung verkürzen",
   "Kesiti büyütün ya da koruma süresini kısaltın": "Querschnitt erhöhen oder Schutzzeit verkürzen",

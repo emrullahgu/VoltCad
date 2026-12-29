@@ -71,7 +71,7 @@ JPEG'in EXIF yönü uygulanmaz (AutoCAD gibi ham piksel düzeni kullanılır); P
 
 ## Çıktı
 
-PDF, yazdırma önizlemesi, SVG çıktısı ve sistem yazıcısı resmi kırpması, parlaklığı, karşıtlığı ve soldurmasıyla basar. Resimler çizim stili tablosundan etkilenmez: siyah-beyaz çıktıda da renkli kalır. Çok sayfalı yayında **Görüntüleri çizdir** kapatılabilir. SVG ve sistem yazıcısında sayfa başına 96 MB'ı aşan resimler atlanır ve bildirilir; bu durumda PDF kullanın.
+PDF, yazdırma önizlemesi, SVG çıktısı ve sistem yazıcısı resmi kırpması, parlaklığı, karşıtlığı ve soldurmasıyla basar. Resimler çizim stili tablosundan etkilenmez: siyah-beyaz çıktıda da renkli kalır. Çok sayfalı yayında **Görüntüleri yazdır** kapatılabilir. SVG ve sistem yazıcısında sayfa başına 96 MB'ı aşan resimler atlanır ve bildirilir; bu durumda PDF kullanın.
 
 Parlaklık ve karşıtlık doğrusal yaklaşımdır; AutoCAD'in kesin formülü yayımlanmadığı için tonlar biraz farklı olabilir.
 

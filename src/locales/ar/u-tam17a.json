@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "لا يوجد رقم دارة",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "لم يُدخل مقطع PEN — تعذّر الفحص",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "أدخل مقطع PEN في الحقل S_PE أو اسم الكابل مع عدد الموصلات",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "زِد مقطع PEN أو مدّد N وPE منفصلين (كابل خماسي الموصلات)",
+  "yük akışı yakınsamadı — kontrol edilemedi": "لم يتقارب سريان الأحمال — تعذّر الفحص",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}: جهد المصدر يساوي 0 أو سالب — صحّح Uop وقيمة التفرعة؛ تعذّر فحص نتائج الجهد",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: لم يُدخل مقطع PEN — تعذّر فحص الحد الأدنى {Smin} mm² {mat}",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}: يجب أن يكون موصل PEN في خط التغذية {mat} ≥ {Smin} mm² — المقطع {S} mm²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: لم يُدخل مقطع PEN لخط التغذية — تعذّر فحص الحد الأدنى {Smin} mm² {mat}",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}: التحميل {loading}% على الطور {phase} (I = {I} A > Ir = {Ir} A)؛ إجمالي الأطوار الثلاثة {total}%",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "جدول اللوحة {panel}: الصف {n} بلا رقم دارة ({desc}) — يظهر في الحسابات باسم {no}",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "المحوّل محمّل فوق طاقته على الطور {phase}: طلب اللوحات المغذّاة ({list}) على هذا الطور {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA؛ إجمالي الأطوار الثلاثة {S} kVA",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "تعذّر التحقق من قدرة المحوّل: طلب اللوحات المغذّاة ({list}) على الطور {phase} {S1} kVA > Sr / 3 = {lim} kVA؛ القدرة الفعّالة {P1} kW، والنتيجة تعتمد على تحسين معامل القدرة"
+}

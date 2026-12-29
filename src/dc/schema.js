@@ -8,7 +8,7 @@
 // Vend_V / Vfloat_V HÜCRE başına. discharge: [[t_dk, I_A]] — Vend_V'ye kadar sabit akım (birim başına);
 // power: [[t_dk, W]] — Vend_V'ye kadar sabit güç, HÜCRE başına (KGK özerkliği).
 import { CHEM_KEYS } from './battery.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, numIn } from '../i18n.js';
 import { leadNum } from '../leadnum.js';
 
 export const DC_KINDS = ['BATTERY', 'RECTIFIER'];
@@ -107,7 +107,7 @@ export function checkDc(rec, validateSchema) {
     if (dc.Ri_mOhm == null && dc.Isc_A == null) w('/Ri_mOhm', t('iç direnç (Ri) ya da kısa devre akımı (Isc) yok: DC kısa devre hesabı yapılamaz'));
     if (dc.Ri_mOhm > 0 && dc.Isc_A > 0 && dc.Vnom_V > 0) {
       const ri = (dc.Vnom_V / dc.Isc_A) * 1000;
-      if (Math.abs(ri - dc.Ri_mOhm) > 0.25 * Math.max(ri, dc.Ri_mOhm)) w('/Isc_A', t('Ri ({Ri_mOhm} mΩ) ile Unom/Isc ({ri} mΩ) uyumsuz', { Ri_mOhm: dc.Ri_mOhm, ri: ri.toFixed(2) }));
+      if (Math.abs(ri - dc.Ri_mOhm) > 0.25 * Math.max(ri, dc.Ri_mOhm)) w('/Isc_A', t('Ri ({Ri_mOhm} mΩ) ile Unom/Isc ({ri} mΩ) uyumsuz', { Ri_mOhm: numIn(t, dc.Ri_mOhm), ri: numIn(t, ri, 2) }));
     }
     if (dc.Crt_h == null) w('/Crt_h', t('anma boşalma süresi (C10 / C5 gibi) yok'));
     if (dc.discharge?.length && dc.discharge.length < 2) w('/discharge', t('boşalma tablosu en az iki nokta içermeli'));

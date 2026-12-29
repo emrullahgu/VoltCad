@@ -131,7 +131,7 @@ const tx = (label, fn) => tableTx({ doc: mdoc(), ed: H().editor, lead: H().edito
 export function setCurrent(name) {
   const h = H(), L = mdoc().layers.get(name);
   if (!L) return false;
-  if (L.frozen) { say(t('Donuk katman geçerli yapılamaz: {name}', { name }), true); return false; }
+  if (L.frozen) { say(t('Dondurulmuş katman geçerli yapılamaz: {name}', { name }), true); return false; }
   if (name.includes('|')) { say(t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return false; }
   if (isReviewActive()) h.editor.currentLayer = name; else pickCurrent(h.editor, 'currentLayer', name); // inceleme modunda kayıt kapalı: görüntüleme seçimi kapanışta sorulmaz
   h.renderLayers?.(); say(t('Geçerli katman: {name}', { name }));
@@ -207,14 +207,14 @@ function cell(L, c) {
       return h('span', { class: 'lp-c lp-n', title: name }, h('span', {}, name));
     }
     case 'on': return flip('eye', 'on', L.off ? t('Kapalı: aç') : t('Açık: kapat'), L.off ? ICON.off : ICON.on, L.off, { off: !L.off });
-    case 'frozen': return flip('eye', 'frozen', L.frozen ? t('Donuk: çöz') : t('Çözük: dondur'), L.frozen ? ICON.freeze : ICON.thaw, L.frozen, { frozen: !L.frozen });
+    case 'frozen': return flip('eye', 'frozen', L.frozen ? t('Dondurulmuş: çöz') : t('Çözük: dondur'), L.frozen ? ICON.freeze : ICON.thaw, L.frozen, { frozen: !L.frozen });
     case 'locked': return flip('edit', 'locked', L.locked ? t('Kilitli: kilidi aç') : t('Kilitsiz: kilitle'), L.locked ? ICON.lock : ICON.unlock, !L.locked, { locked: !L.locked });
     case 'plot': return flip('edit', 'plot', L.plot === false ? t('Çizdirilmez: çizdir') : t('Çizdirilir: çizdirme'), L.plot === false ? ICON.noplot : ICON.plot, L.plot === false, { plot: L.plot === false });
     case 'color': return text(layerColorText(L), t('Katman rengi'), () => editColor(name), h('i', { class: 'lp-sw', style: `background:${L.color || '#ffffff'}` }));
     case 'lt': return text(L.lt || 'Continuous', t('Çizgi tipi'), (b) => inline(b, ltSelect(L), (v) => setLt(targets(name), v)));
     case 'lw': return text(lwText(L), t('Çizgi kalınlığı (mm)'), (b) => inline(b, lwSelect(L), (v) => setProps(targets(name), { lw: v === '' ? null : +v }, t('Çizgi kalınlığı: {name}', { name }))));
     case 'tr': return text(String(+L.transparency || 0), t('Saydamlık (%0–90)'), (b) => inline(b, h('input', { type: 'number', min: '0', max: '90', value: String(+L.transparency || 0) }), (v) => { if (String(v).trim() !== '') setProps(targets(name), { transparency: v }, t('Saydamlık: {name}', { name })); }));
-    case 'vpnew': return flip('edit', 'vpnew', L.vpFrozenNew ? t('Yeni pencerelerde donuk: çöz') : t('Yeni pencerelerde görünür: dondur'), L.vpFrozenNew ? ICON.vpfrz : ICON.vpthaw, !L.vpFrozenNew, { vpFrozenNew: !L.vpFrozenNew });
+    case 'vpnew': return flip('edit', 'vpnew', L.vpFrozenNew ? t('Yeni pencerelerde dondurulmuş: çöz') : t('Yeni pencerelerde görünür: dondur'), L.vpFrozenNew ? ICON.vpfrz : ICON.vpthaw, !L.vpFrozenNew, { vpFrozenNew: !L.vpFrozenNew });
     case 'desc': return text(L.desc || '', L.desc || t('Açıklama'), (b) => inline(b, h('input', { value: L.desc || '', maxlength: '255' }), (v) => setProps(targets(name), { desc: v }, t('Açıklama: {name}', { name }))));
     default: return h('span', { class: 'lp-c num' }, counts.get(name) ? fmtNum(counts.get(name), 0) : '');
   }
@@ -263,9 +263,9 @@ function lwSelect(L) {
   return s;
 }
 async function editColor(name) {
-  const L = mdoc().layers.get(name), list = targets(name);
+  const doc = mdoc(), L = doc.layers.get(name), list = targets(name);
   const v = await pickColor(H(), aciOf(L) || L.color, { special: false });
-  if (v == null) return;
+  if (v == null || doc !== mdoc()) return; // bu arada başka çizime geçildi
   setProps(list, { color: v }, t('Katman rengi: {name}', { name }));
   ui?.list.focus();
 }
@@ -369,13 +369,13 @@ export function addToGroup(gname, list) {
   say(tn('{n} katman "{name}" grubuna eklendi', add.length, { name: gname }));
 }
 async function newGroup(list) {
-  const { h } = H();
+  const { h } = H(), doc = mdoc();
   const v = await H().openDlg((f, resolve, close) => {
     const n = h('input', { autofocus: true, placeholder: t('Filtre adı') });
     f.append(h('h2', {}, t('Yeni grup filtresi')), n, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
       h('button', { class: 'btn primary', type: 'submit', onclick: (e) => { e.preventDefault(); resolve(n.value.trim()); close(); } }, t('Oluştur'))));
   });
-  if (!v || ro()) return;
+  if (!v || ro() || doc !== mdoc()) return;
   try { tx(t('Grup filtresi: {name}', { name: v }), () => { saveFilter(mdoc(), { type: 'group', name: v, layers: list }); }); } catch (e) { say(e.message, true); }
 }
 function setPrefs(p) { prefs = normalizePrefs({ ...prefs, ...p }); savePrefs(); }
@@ -456,8 +456,8 @@ function build() {
   ui.vl?.destroy(); edit = null;
   const ib = (icon, label, role, fn) => h('button', { class: 'lp-ib', type: 'button', title: label, 'aria-label': label, 'data-lprole': role, html: ICON[icon], onclick: fn });
   ui.search = h('input', { type: 'search', placeholder: t('Katman ara…'), 'aria-label': t('Katman ara…'), value: search, 'data-lprole': 'search', oninput: (e) => { search = e.target.value; redraw(); } });
-  ui.treeBtn = ib('tree', t('Süzgeç ağacı'), 'select', () => { setPrefs({ tree: !prefs.tree }); drawTree(); });
-  ui.tree = h('div', { class: 'lp-tree', role: 'group', 'aria-label': t('Süzgeç ağacı') });
+  ui.treeBtn = ib('tree', t('Filtre ağacı'), 'select', () => { setPrefs({ tree: !prefs.tree }); drawTree(); });
+  ui.tree = h('div', { class: 'lp-tree', role: 'group', 'aria-label': t('Filtre ağacı') });
   ui.ext = h('div', { class: 'lp-ext' });
   ui.draft = h('div', {});
   ui.status = h('div', { class: 'lp-st', role: 'status' });

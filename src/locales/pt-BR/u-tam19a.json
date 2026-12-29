@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (último ponto da curva {last} A: foi usado o seu tempo)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "Nenhum dispositivo de proteção interrompe a corrente de falta",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Distância entre eixos s = {s} mm impossível: menor que o diâmetro externo do duto ({min} mm) — verifique a unidade (mm); deixe o campo vazio para a disposição em contato",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Distância entre eixos s = {s} mm impossível: menor que o diâmetro externo do cabo ({min} mm) — verifique a unidade (mm); deixe o campo vazio para a disposição em contato",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: a proteção não dispara com a corrente de arco, o arco não se extingue nos {t_s} s declarados ({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "Coordenação da proteção: {name} → {name2}, {label}: nenhum dos dois dispositivos dispara com a corrente de falta de {I} A, a falta não é eliminada",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "Envelhecimento térmico do transformador não verificável: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "o dispositivo a jusante não dispara com esta corrente e não foi possível demonstrar o disparo do dispositivo a montante",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "nem o dispositivo a jusante nem o a montante dispara com esta corrente: a corrente de falta não é interrompida",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "os dispositivos a jusante e a montante não disparam com esta corrente; {dev} elimina a falta em {t} s (proteção de retaguarda)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "necessário {stage} {param} = {v}, máximo do relé {max}: não alcançável nesta faixa de ajuste",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "o perfil de carga diário é um exemplo fictício e a carga de pico não informa as outras horas; informe o perfil horário real",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "não aplicável: o CTI não pode ser atendido na faixa de ajuste do relé",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: a etiqueta de arco no desenho está desatualizada — valor na etiqueta → resultado atual: {list}. Exclua a etiqueta e posicione-a novamente com ARKETIKET",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v} está fora da faixa de ajuste do relé ({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: o tempo de eliminação na região térmica é específico do fabricante — informe a curva do fabricante",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: tensão nominal Un não informada — não calculado, nenhuma etiqueta gerada",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "O tempo de eliminação no cenário {v} é desconhecido ({why}) — o pior caso não pode ser determinado, nenhuma etiqueta gerada",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "Ative no dispositivo a montante um estágio que detecte esta corrente (I0> para faltas à terra) ou escolha um dispositivo a jusante que dispare com esta corrente"
+}

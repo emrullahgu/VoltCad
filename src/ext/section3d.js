@@ -178,7 +178,7 @@ const report = (ed, r) => {
 };
 
 // ---------------------------------------------------------------- KESITDUZLEM
-const SP_PROMPT = t('KESITDUZLEM — Kesit çizgisinin ilk noktası (düşey düzlem) [Z / 3Nokta / Gorunum / Yuzey / Ters / Kapat]');
+const SP_PROMPT = t('KESITDUZLEM — Kesit çizgisinin ilk noktası (düşey düzlem) [Z / 3Nokta / Görünüm / Yüzey / Ters / Kapat]');
 registerTool('sectionPlane', (ed) => {
   const doc = ed.doc;
   const o = { mode: 'line', pts: [] };
@@ -243,7 +243,7 @@ registerTool('section2d', (ed) => {
   const o = { plane: activeSectionPlane(doc), pts: [], busy: false, z: false };
   const askInsert = () => ed.setPrompt(t('KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)'));
   const tt = {
-    prompt: o.plane ? t('KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına) [Duzlem: yeni düzlem]') : t('KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]'),
+    prompt: o.plane ? t('KESIT2B — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına) [Düzlem: yeni düzlem]') : t('KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]'),
     base: () => (!o.plane && o.pts.length ? o.pts[0] : null),
     onValue(s) {
       if (o.busy) return false;

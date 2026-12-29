@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "A prancha unifilar \"{name}\" está desatualizada: as potências, os cabos ou os valores de curto-circuito nela diferem do projeto",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "O modo de operação da prancha unifilar \"{key}\" não existe mais",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "Malha de aterramento: a nota do desenho mostra um resultado antigo (agora Rg = {Rg} Ω, Em = {Em} V)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "Malha de aterramento: a tensão de toque admissível (UTp) não pôde ser determinada; a verificação regulamentar não foi feita",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "Malha de aterramento: a tensão de toque admissível (UTp) não pôde ser determinada; não foi possível verificar a conformidade regulamentar",
   "Ik maks yenile ({Ik} kA)": "Atualizar Ik máx ({Ik} kA)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "O limite de reativo não pôde ser verificado: faltam leituras do medidor em {n} período(s).",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "Envelhecimento térmico do transformador não verificável: a carga do transformador é desconhecida (perfil de exemplo fictício)",

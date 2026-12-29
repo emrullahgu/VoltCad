@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: 직접 입력한 {alan} 값을 유지했습니다({elle}, 도면에서는 {cizim})",
+  "ve {n} değer daha": "외 값 {n}개",
+  "Cetveli çizimden güncelle": "도면에서 부하표 업데이트",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "부하표의 다음 값은 도면에서 가져온 것이 아니며 도면 값으로 바뀝니다: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "유지한 값이 도면과 다른 동안 분전반의 전체 결과는 \"확인 불가\"입니다.",
+  "Elle yazılanı koru": "입력한 값 유지",
+  "Çizimdekini al": "도면 값 사용",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "도면의 단선결선도, 부하표, 간선 계통도 또는 분전반 정면도가 오래되었습니다",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: 도면의 정면도에 있는 분전반이 프로젝트에 없습니다(삭제되었거나 이름이 변경됨)",
+  "{name}: pano ön görünüşü": "{name}: 분전반 정면도",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: 도면의 분전반 정면도가 오래되었습니다. 분전반 이름, 기기 또는 배치가 나중에 변경되었습니다",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "정면도를 삭제하고 PANOGORUNUS로 다시 배치하십시오",
+  "pano ön görünüşü": "분전반 정면도",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "블록이 수동으로 변경됨. 삭제 후 다시 배치하십시오",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "해당 분전반에 대해 분전반 결선표의 \"도면에서 업데이트\"와 동일하게 전송(P = ΣGUC, L = 경로), 직접 입력한 값이 바뀌면 먼저 묻습니다. 실행 취소 가능",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "도면에서 가져온 배선 길이에 더해집니다. L 값은 \"도면에서 업데이트\"를 누르면 갱신됩니다. 직접 입력한 L은 묻지 않고 바뀌지 않습니다.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "DEVRE 명령으로 할당한 심벌의 전력(ΣGUC)과 회로 경로의 길이를 결선표로 가져옵니다. 직접 입력한 P 또는 L이 바뀌면 먼저 묻습니다",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "도면 객체 {n}개에서 분전반 이름을 업데이트했습니다(심벌, 경로, 레이블). 이전에 배치한 단선결선도, 부하표, 간선 계통도, 정면도에는 이전 이름이 남아 있으므로 SEMAGUNCELLE로 제자리에서 갱신하십시오."
+}

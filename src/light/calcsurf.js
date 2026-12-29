@@ -638,7 +638,7 @@ export function taskSurfaces(def0, geom, room, { toM = 1, rules = DEFAULT_RULES,
   const req = taskRequirements({ Em: def.E, Uo: def.U }, rules);
   const band = def.sb ?? rules.surround.band, bg = def.bg ?? rules.background.band;
   const reg = deriveSurroundings((geom.loops || []).map(sc), room ? room.map(sc) : null, { band, bg });
-  const mk = (loops, role, suffix) => (loops.length ? horizontalSurface({ loops, z: def.z ?? DEFAULT_Z, align, id: `${id}:${role}`, name: `${def.n || t('Görev')} — ${suffix}`, role, measure: def.m || 'auto', rho: def.rho ?? null }) : null);
+  const mk = (loops, role, suffix) => (loops.length ? horizontalSurface({ loops, z: def.z ?? DEFAULT_Z, align, id: `${id}:${role}`, name: `${def.n || t('Görev')} — ${suffix}`, role, measure: def.m || 'auto', az: def.ma || 0, facing: def.f === -1 ? 'down' : 'up', rho: def.rho ?? null }) : null);
   task.req = req.task;
   const out = [task];
   const s1 = mk(reg.surround, 'surround', t('yakın çevre')); if (s1) { s1.req = req.surround; out.push(s1); }

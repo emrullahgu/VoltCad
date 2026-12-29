@@ -813,7 +813,7 @@ export function plcFindings(m, o = {}) {
       }
     }
   }
-  for (const u of o.unassignedDevices || []) F(CODES.UNASSIGNED, t('{dev}: "{typ}" tipiği {n} G/Ç bekliyor, PLC\'ye atanmamış', { dev: u.full, typ: u.typical.label, n: u.need }), u.full, { refs: { uids: u.uid ? [u.uid] : [] } });
+  for (const u of o.unassignedDevices || []) F(CODES.UNASSIGNED, t('{dev}: "{typ}" tipi {n} G/Ç bekliyor, PLC\'ye atanmamış', { dev: u.full, typ: u.typical.label, n: u.need }), u.full, { refs: { uids: u.uid ? [u.uid] : [] } });
   return out;
 }
 

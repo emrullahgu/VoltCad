@@ -2,7 +2,7 @@
   "bilinmeyen uygulama": "nieznana aplikacja",
   "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW musi mieć wartość 0, 1 lub 2",
   "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Wyświetlanie obiektów proxy (innych aplikacji): 0 nie pokazuj, 1 zapisana grafika, 2 tylko ramka ograniczająca",
-  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+  "DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
     "one": "W tej wersji nie można było odczytać {n} obiektu niestandardowego (proxy) z pliku DWG: nie jest wyświetlany i nie zostanie zapisany w DXF",
     "few": "W tej wersji nie można było odczytać {n} obiektów niestandardowych (proxy) z pliku DWG: nie są wyświetlane i nie zostaną zapisane w DXF",
     "many": "W tej wersji nie można było odczytać {n} obiektów niestandardowych (proxy) z pliku DWG: nie są wyświetlane i nie zostaną zapisane w DXF",
@@ -24,7 +24,7 @@
   "çizgi kalınlığı değiştirilemez": "nie można zmienić szerokości linii",
   "görünürlüğü değiştirilemez": "nie można zmienić widoczności",
   "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Obiekt proxy: {list} z powodu flag uprawnień ustawionych przez aplikację tworzącą — operacji nie zastosowano do tych obiektów",
-  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "Nie można rozbić obiektu proxy: aplikacja tworząca nie zezwala na jego usunięcie",
+  "Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor": "Nie można rozbić obiektu proxy: aplikacja tworząca nie zezwala na jego usunięcie",
   "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "Rysunek nie zawiera obiektów niestandardowych (proxy) innych aplikacji",
   "taşı/döndür/ölçekle": "przesuń/obróć/skaluj",
   "kopyala": "kopiuj",

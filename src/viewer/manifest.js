@@ -63,7 +63,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // fotometri, acil aydınlatma, render, ağ modeli, FV yerleşimi ve atmosfer dosyaları: sonuçları .vcad verisindedir (görüntüleyici
   // .vcad açmaz) ya da hesapla üretilir; DWG / DXF / PDF çizimini etkilemez
   'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
-  'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
+  'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvterrain.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
   // pano, PLC, şema, katalog, cihaz etiketi, makro ve raporlar (yalnız düzenleme / üretim komutları)
   'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'placed.js', 'plc.js',
   'plcpages.js', 'refdes.js', 'reports.js', 'schemgen.js', 'schemnet.js', 'vwire.js',
@@ -117,6 +117,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'ifc.js': ['xdataFields', 'nativeHooks', 'fileImporters', 'roomProviders', 'view3dProviders', 'ifcSources'], // ağ yalnız .ifc alınınca / .vcad
   'ifcout.js': ['nativeHooks'],
   'lightauto.js': ['xdataFields', 'nativeHooks'],
+  'lightning.js': ['xdataFields'], // analiz çıktısının hangi çatıya ait olduğu (yalnız yeniden hesapta kullanılır)
   'lightviz.js': ['view3dAddons'], // hesap sonucu yüzeyleri (hesap görüntüleyicide yok)
   'macros.js': ['loadHooks', 'xdataFields', 'nativeHooks', 'fileImporters'], // .vmac görüntüleyicide açılmaz
   'materials.js': ['layerRename'],
@@ -127,11 +128,12 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'pluginhost.js': ['lispAutoloadGuards', 'lispOpenGuards'], // yerine src/viewer/app.js her LISP / betik yüklemesini reddeder
   'pvlayout.js': ['xdataFields'],
   'pvstrings.js': ['fileImporters'],
+  'pvterrain.js': ['xdataFields', 'fileImporters', 'layerRename'], // renkli ağın etiketi; .ncn / .xyz / .xml görüntüleyicide açılmaz, katman adı değişmez
   'pvweather.js': ['fileImporters'],
   'radiosity.js': ['nativeHooks'],
   'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)
   'renderscene.js': ['nativeHooks'],
-  'rules.js': ['xdataFields', 'nativeHooks', 'rulesProject', 'rulesSchedule'], // yok sayma listesi ve yeniden denetim (çizimde görünmez)
+  'rules.js': ['xdataFields', 'nativeHooks', 'rulesProject', 'rulesSchedule', 'openErrors'], // yok sayma listesi ve yeniden denetim (çizimde görünmez)
   'sc2.js': ['nativeHooks'],
   'scenes.js': ['xdataFields', 'nativeHooks'],
   'schemgen.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
@@ -182,7 +184,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'staleDrawing', // yazdırmadan önce eskiyen sonuç uyarısı (placed.js): kuralları çalıştırır, proje görüntüleyicide yoktur
   'layoutRename', // yayın listesindeki pafta adı (publish.js)
   // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
-  'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',
+  'commands', 'actions', 'tools', 'needsSel', 'emptySel', 'menu', 'toolOptions', 'inits',
 ]);
 
 /** Görüntüleyicide açılabilen dosya türleri (sürükle-bırak ve dosya seçici). */
@@ -212,6 +214,8 @@ export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
 
 /** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */
 export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js';";
+/** Aynı raporun Word yazıcısı: yalnız rapor penceresi (REPORT, yasak) çağırır (birebir). */
+export const DOCX_IMPORT = "import('./docx.js')";
 
 /**
  * Elektrik hesap raporu (RAPOR) görüntüleyicide yasaktır: rapor kodu ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
@@ -221,20 +225,53 @@ export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js'
 export function dropElReport(code) {
   const parts = String(code ?? '').split(ELREPORT_IMPORT);
   if (parts.length !== 2) throw new Error('web görüntüleyici: elektrik hesap raporu içe aktarması bulunamadı (src/main.js)');
-  return parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));");
+  const out = parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));").split(DOCX_IMPORT);
+  if (out.length !== 2) throw new Error('web görüntüleyici: Word raporu içe aktarması bulunamadı (src/main.js)');
+  return out.join("Promise.reject(new Error('docx.js yok'))");
 }
 
 /** src/main.js içindeki pano ve metraj penceresi içe aktarması (birebir). */
 export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';";
+/** Metraj hesabı ve tablosu: src/main.js'te yalnız çizime yerleştirme (placePanel, panelplace) kullanır, o da yasaktır (birebir). */
+export const BOQ_IMPORT = "import { projectBoq, boqEntities } from './boq.js';";
+/** Hesap sekmesi görüntüleyicide gizlidir ve paleti açılmaz; routeLength yalnız pano penceresinden çağrılır (birebir). */
+export const CALCUI_IMPORT = "import { renderCalc, routeLength } from './ui/calc-panel.js';";
 
 /**
- * PANO ve METRAJ görüntüleyicide yasaktır: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
+ * PANO ve METRAJ görüntüleyicide yasaktır, Hesap sekmesi gizlidir: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
  * @param {string} code src/main.js kaynağı
  */
 export function dropPanelUi(code) {
   const parts = String(code ?? '').split(PANELUI_IMPORT);
   if (parts.length !== 2) throw new Error('web görüntüleyici: pano penceresi içe aktarması bulunamadı (src/main.js)');
-  return parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog;");
+  const out = parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog, projectBoq = boqDialog, boqEntities = boqDialog;").split(BOQ_IMPORT);
+  if (out.length !== 2) throw new Error('web görüntüleyici: metraj içe aktarması bulunamadı (src/main.js)');
+  const calc = out.join('').split(CALCUI_IMPORT);
+  if (calc.length !== 2) throw new Error('web görüntüleyici: hesap sekmesi içe aktarması bulunamadı (src/main.js)');
+  return calc.join("const renderCalc = () => {}, routeLength = () => Promise.reject(new Error('calc-panel.js yok'));");
+}
+
+/**
+ * Kural denetimi (KURALDENETIM, MESAJLAR) görüntüleyicide yoktur; yerleşik kural paketleri yalnız ölçü ve kablo rafı eklentilerinin
+ * registerPack içe aktarmasıyla pakete geliyordu. evaluate pakette olmamalıdır (boş paketle "bulgu yok" derdi): tests/web-viewer-build.test.js.
+ * @param {string} code src/rules/index.js kaynağı
+ */
+export function dropRulePacks(code) {
+  if (!String(code ?? '').includes('export const BUILTIN_PACKS = ')) throw new Error('web görüntüleyici: yerleşik kural paketleri bulunamadı (src/rules/index.js)');
+  return 'export const BUILTIN_PACKS = [];';
+}
+
+/** Çalışma alanı deposunun şerit ayarı içe aktarması (birebir): bütün menü ve şerit tablosunu (src/ui/menu/spec.js) çeker. */
+export const RIBBON_IMPORT = "import { ribbonPrefs } from '../ui/menu/model.js';";
+
+/**
+ * Şerit görüntüleyicide yoktur (menus.js dışlanır): çalışma alanındaki şerit ayarı olduğu gibi taşınır, menü tablosu pakete girmez.
+ * @param {string} code src/workspace/store.js kaynağı
+ */
+export function dropRibbonSpec(code) {
+  const parts = String(code ?? '').split(RIBBON_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: şerit ayarı içe aktarması bulunamadı (src/workspace/store.js)');
+  return parts.join('const ribbonPrefs = (r) => r || {};');
 }
 
 /**

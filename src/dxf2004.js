@@ -442,7 +442,7 @@ function writeDxf(doc, opts) {
   const extW = {
     get out() { return out; }, common, writeEnt: (x, o) => writeEnt(x, o), H, num, enc, dimStyleFor: (x) => dimStyleFor(x), dimXdata: (x) => dimXdata(x), ensureApp,
     get inBlockDef() { return inBlockDef; }, get inPaper() { return inPaper; }, doc, P, find, tableRange, addRecords,
-    addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
+    addBlock: (name, ents) => { if (used.includes(name)) return brHandles.get(name); /* eklemesi de olan *D bloğu zaten yazıldı */ const br = H(); dimBlocks.push({ name, br, ents }); return br; },
   };
   extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
   extW.dimName = dimName; // Ü2.10b
@@ -737,7 +737,7 @@ function writeDxf(doc, opts) {
   const clipH = new Map(); // r6-pafta: pencere sınırı nesnesinin UID'si → yazılan tutamaç
   const vpH = new Map(), forDwg = dwgTarget(opts); // u2-10a: pencere → yazılan tutamaç
   if (lays.length) {
-    const psBr = (() => { const i = find((p, k) => p[0] === 2 && p[1] === '*Paper_Space' && k > brT.s && k < brT.e); for (let k = i; k > brT.s; k--) if (P[k][0] === 5) return P[k][1]; return null; })();
+    const psBr = (() => { const brN = tableRange('BLOCK_RECORD'), i = find((p, k) => p[0] === 2 && p[1] === '*Paper_Space' && k > brN.s && k < brN.e); for (let k = i; k > brN.s; k--) if (P[k][0] === 5) return P[k][1]; return null; })();
     const loIdx = find((p, i) => p[0] === 0 && p[1] === 'LAYOUT' && P[i + 1][0] === 5 && P[i + 1][1] === '1E');
     let loEnd = loIdx + 1; while (P[loEnd][0] !== 0) loEnd++;
     const loTpl = P.slice(loIdx, loEnd);

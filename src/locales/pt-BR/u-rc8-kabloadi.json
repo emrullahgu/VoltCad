@@ -1,0 +1,4 @@
+{
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "Condições não verificáveis por falta do valor-limite opcional: {list}. São verificadas quando um valor é informado.",
+  "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "Nome do cabo não reconhecido: {ad}. Seção, condutor de proteção e número de cabos em paralelo não foram obtidos dele; o cálculo continua com S = {s} mm²."
+}

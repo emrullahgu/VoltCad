@@ -1,4 +1,4 @@
 {
-  "Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 çizdirme, 8 eTransmit, 16 yeniden oluşturma)": "События, при которых поля обновляются автоматически (1 открытие, 2 сохранение, 4 печать, 8 eTransmit, 16 регенерация)",
+  "Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 yazdırma, 8 eTransmit, 16 yeniden oluşturma)": "События, при которых поля обновляются автоматически (1 открытие, 2 сохранение, 4 печать, 8 eTransmit, 16 регенерация)",
   "Alanların gri arka planı (0 kapalı, 1 açık)": "Серый фон полей (0 выкл., 1 вкл.)"
 }

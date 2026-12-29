@@ -47,7 +47,7 @@ async function digest(data) {
  * "yeni çizim" işareti ve disk özetleri BELGE başına tutulur: bir çizimin yolu ya da özeti başka çizimin kaydında kullanılmaz.
  * Kayıt sürerken d.hold(söz) sekme değişimini durdurur; başarılı kayıttan sonra d.saved({native, edited}) çağrılır.
  * @param {object} d {doc, app, desktop, EXT, h, openDlg, toast, writeDxf2004, writeDxf, vcadPack, platformSave, download,
- *   getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite, updateTitle, pushRecent, untitled?(name) → boolean, hasProject?() → boolean (pano / hesap verisi var mı), hold?(söz), saved?({native, edited})}
+ *   getSysvar, setSysvar, runSaveHandlers, savePathNeedsRewrite, updateTitle, pushRecent, untitled?(name) → boolean, hasProject?() → boolean (pano / hesap verisi var mı), projectParts?() → {lost, settings} (src/tabs/projects.js), projectEdited?() → boolean (bu cihazda saklanan proje son kayıttan beri değişti mi), hold?(söz), saved?({native, edited})}
  */
 export function createSaver(d) {
   const { app, desktop, EXT, h, toast } = d;
@@ -113,11 +113,14 @@ export function createSaver(d) {
   }
 
   // ---------- içerik ----------
-  const hasProject = () => !!d.hasProject?.();
-  const dataLoss = (doc) => dxfDataLoss(doc, EXT.nativeHooks, { project: hasProject() });
+  const project = () => d.projectParts?.() || !!d.hasProject?.();
+  /** Projenin dosyaya yazılmayan bölümleri: yenisi eklenince yeniden sorulur */
+  const hasProject = () => { const p = project(); return p.lost ? p.lost.join('\n') : p; };
+  const dataLoss = (doc) => dxfDataLoss(doc, EXT.nativeHooks, { project: project() });
   /** {id, data, mime, ext, label, ver, lost, changed} */
   function build(id) {
     const f = formatOf(id), doc = D();
+    if (!dxfVerOf(id)) EXT.fieldsBeforeSave?.(doc); // .vcad ve R12; DXF 2000+ yazıcısı kendisi günceller
     if (id === 'vcad') { const p = d.vcadPack(); return { id, data: p.data, mime: p.mime, ext: f.ext, label: formatLabel(id), ver: '', lost: [], changed: [], note: p.zip ? t(' (zip, {media} gömülü resim)', { media: p.media }) : '' }; }
     if (id === 'dxfr12') { const L = lossLines({ ...r12Report(doc), data: dataLoss(doc) }); return { id, data: d.writeDxf(doc), mime: DXF_MIME, ext: f.ext, label: formatLabel(id), ver: 'AC1009', proj: hasProject(), ...L }; }
     EXT.quietLoss = true; // kayıp satırı ayrı ileti olarak değil, kayıt sonucuyla birlikte gösterilir (src/ext/lossreport.js)
@@ -150,7 +153,7 @@ export function createSaver(d) {
     // Betik kaydı (quiet) bilgi pencerelerini atlar; açılan DXF'in sürümü / içeriği değişecekse üzerine yazma sorusu yine sorulur
     const dwg = !quiet && g.dwg && !S.noticed && Number(d.getSysvar('DWGSAVENOTICE', 1)) === 1;
     const own = direct && g.kind === 'own' && !S.ownOk && (!m.patched || (app.version && acName(app.version) !== acName(m.ver)) || m.lost.length > 0 || m.changed.length > 0 || Number(d.getSysvar('ISAVEBAK', 1)) === 0);
-    const proj = !!m.proj && !S.projOk.has(m.id); // sonradan eklenen pano, önce kabul edilen kayıplarla geçiştirilmez
+    const proj = !!m.proj && !S.projOk.has(m.id + m.proj); // sonradan eklenen pano, önce kabul edilen kayıplarla geçiştirilmez
     const loss = !quiet && m.lost.length > 0 && (proj || !S.lossOk.has(m.id));
     if (!dwg && !own && !loss) return 'go';
     const never = dwg ? h('input', { type: 'checkbox' }) : null;
@@ -170,7 +173,7 @@ export function createSaver(d) {
     if (dwg) S.noticed = true;
     if (own) S.ownOk = true;
     S.lossOk.add(m.id);
-    if (m.proj) S.projOk.add(m.id);
+    if (m.proj) S.projOk.add(m.id + m.proj);
     return 'go';
   }
 
@@ -244,7 +247,7 @@ export function createSaver(d) {
     d.download(name, m.data, m.mime);
     return { name, how: 'download' };
   }
-  function report(m, r, { from = '', moved = true } = {}) {
+  function report(m, r, { from = '', moved = true, edited = false } = {}) {
     const p = { path: r.path || r.name, fmt: m.label };
     let s = r.how === 'share' ? t('Paylaşıldı: {path} — biçim: {fmt}.', p) : r.how === 'download' ? t('İndirildi: {path} — biçim: {fmt}.', p) : t('Kaydedildi: {path} — biçim: {fmt}.', p);
     if (m.note) s += m.note;
@@ -252,7 +255,8 @@ export function createSaver(d) {
     else if (extOf(from) === 'dwg') s += ' ' + t('Özgün {name} değiştirilmedi.', { name: from });
     const loss = [...m.lost, ...m.changed];
     if (loss.length) s += ' ' + loss.join('; ') + (dxfVerOf(m.id) ? '. ' + t('Ayrıntı: DOSYARAPORU') : '.');
-    toast(s, m.lost.length > 0);
+    if (edited) s += '\n' + t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.');
+    toast(s, edited || m.lost.length > 0);
   }
   /** Dosya adının uzantısı içerikle uyuşmuyor (kullanıcı pencerede değiştirdi): çizim o dosyaya taşınmaz */
   const wrongExt = (m, r) => extOf(r.name) !== m.ext && r.how !== 'share';
@@ -305,8 +309,7 @@ export function createSaver(d) {
     doc.dirty = edited; doc._damaged = null; // kurtarılan içerik artık kendi dosyasında
     d.saved?.({ native: id === 'vcad', edited }); // sekme: kurtarma kaydı, pano projesi
     d.updateTitle();
-    report(m, r, { from: from !== r.name ? from : '' });
-    if (edited) toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
+    report(m, r, { from: from !== r.name ? from : '', edited });
     return !doc.dirty;
   }
 
@@ -347,24 +350,26 @@ export function createSaver(d) {
     [[null, t('Vazgeç')], ['go', t('{fmt} olarak kaydet', { fmt: m.label })], ...(vcad ? [['vcad', t('{fmt} olarak kaydet', { fmt: '.vcad' }), true]] : [])]);
 
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
-  function exportCopy(id, { name = nameFor(id), empty = false, done = null } = {}) { // name / empty / done(yazılan, içerik): şablon kaydı (src/ext/templates.js)
+  function exportCopy(id, { name = nameFor(id), empty = false, done = null, vcad = null } = {}) { // name / empty / done(yazılan, içerik) / vcad() → .vcad verisi: şablon kaydı (src/ext/templates.js)
     if (EXT.saveBlocked?.()) return Promise.resolve(false);
     return once(async () => {
       if (!empty && allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }
-      let m = build(id);
+      const made = (x) => (x === 'vcad' && vcad ? { ...build(x), data: vcad() } : build(x));
+      let m = made(id);
       if (done && m.lost.length) { // şablon: kayıp, dosya yazılmadan ve varsayılan yapılmadan önce onaylanır (sonuç iletisi onu örterdi)
         const k = await askLoss(m);
         if (!k) return false;
-        if (k === 'vcad') { m = build('vcad'); name = stemOf(name, ['dxf']) + '.vcad'; }
+        if (k === 'vcad') { m = made('vcad'); name = stemOf(name, ['dxf']) + '.vcad'; }
       }
       let r = await put(m, { key: null, name }); // key yok: Kaydet'in tutamağı değişmez
-      if (r?.retype) { m = build(r.retype); if (done && m.lost.length && (await askLoss(m, false)) !== 'go') return false; r = await put(m, { key: null, name: r.name, path: r.path, into: r.into, force: true }); }
+      if (r?.retype) { m = made(r.retype); if (done && m.lost.length && (await askLoss(m, false)) !== 'go') return false; r = await put(m, { key: null, name: r.name, path: r.path, into: r.into, force: true }); }
       if (!r) return false;
       if (desktop && r.path && dxfVerOf(m.id)) { // kopya başka klasörde: göreli referans yolları oraya göre (açık çizimin yolları değişmez)
         const { copyPaths, rewriteDxfPaths } = await import('./copypaths.js'), maps = copyPaths(D(), r.path, currentPath(app));
         if (maps.size) { m.data = rewriteDxfPaths(m.data, maps); await desktop.saveFile({ path: r.path, data: m.data, backup: false }); }
       }
+      if (m.id !== 'vcad' && !done) EXT.fileTabs?.keepCopy?.(r.path, readDisk(r.path, m.data)?.sum);
       report(m, r, { moved: false });
       done?.(r, m);
       return true;
@@ -401,6 +406,7 @@ export function createSaver(d) {
     const r = await choose(t('Kaydedilmemiş değişiklikler var'), [
       h('p', {}, t('{name} çizimindeki değişiklikler kaydedilsin mi?', { name })),
       h('p', { class: 'muted' }, clash ? t('{name} diskten yeniden açılacak; açık çizimdeki değişiklikler bu dosyaya yazılmaz. Onları saklamak için farklı bir adla kaydedin.', { name: g.name }) : describe()),
+      d.projectEdited?.() ? h('p', {}, t('Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.')) : null,
     ], [[null, t('Vazgeç')], ['no', t('Hayır, kaydetme')], ['yes', clash ? t('Farklı kaydet…') : t('Kaydet'), true]]);
     return { k: r === 'yes' ? 'save' : r === 'no' ? 'discard' : null, clash };
   }

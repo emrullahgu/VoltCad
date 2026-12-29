@@ -110,9 +110,12 @@ test('örnek B: tüm bileşenler ve R1 (±%2); RC, RM, RW, RZ yalnız "special" 
   for (const k of ['RA', 'RB', 'RC', 'RM', 'RU', 'RV', 'RW', 'RZ']) within(r.comp[k], B[k]);
   within(r.R1, B.R1);
   within(r.zones[0].PMS, (0.2 / 1.5) ** 2);
-  const inp = EXAMPLE_B(); inp.special = false;
-  const r2 = riskR1(inp);
-  within(r2.R1, B.RA + B.RB + B.RU + B.RV);
+  const inp = EXAMPLE_B(); inp.special = false; inp.zones[0].LO = 'none';
+  within(riskR1(inp).R1, B.RA + B.RB + B.RU + B.RV);
+  // g-tam19 bulgu 11: işaret boş ama LO > 0 → çelişki güvenli tarafta okunur, bileşenler yine katılır ve söylenir
+  const inp2 = EXAMPLE_B(); inp2.special = false;
+  const r2 = riskR1(inp2);
+  within(r2.R1, B.R1);
   assert.ok(r2.warnings.some((w) => /LO > 0/.test(w)));
 });
 

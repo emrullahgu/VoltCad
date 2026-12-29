@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "트립 데이터가 없는 보호 장치: {list} — 트립 여부를 알 수 없어 이 장치가 공급하는 경로의 선택차단을 확인할 수 없습니다",
+  "bağlantı noktası enerjisiz": "연계점이 무전압 상태입니다",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "연계점이 선택되지 않았습니다. {list}을(를) 통해서도 계통으로 전력이 공급됩니다",
+  "evirici gücü Sr girilmemiş: {list}": "인버터 용량 Sr이 입력되지 않음: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "선택차단 확인 불가 — 트립 데이터가 없는 장치: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name}은(는) 둘 이상의 경로로 공급됩니다({list}) — 연계점으로 전원을 선택하십시오",
+  "{name}: kalkış tamamlanmadı": "{name}: 기동이 완료되지 않음",
+  "İhracat sınırı kontrol edilemedi: {why}": "역송 한도를 확인할 수 없습니다: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "상한값(케이블 길이 / 단면적 없음: {list})"
+}

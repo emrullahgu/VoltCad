@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "; cos φ is taken as that of the fundamental: if the total power factor was entered, the harmonic current has been counted twice (safe side)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "If the harmonics of the circuits in the sub-board add up in this feeder (THDi = {thd}%, THDi3 = {thd3}%), criterion 1 is not met — could not be checked. Enter a separate HARMONIK row for the feeder (e.g. {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "Breaking capacity could not be checked: Ik3 is at most {ik} kA and may exceed Icn",
+  "trafo gücü Sr girilmemiş: {list}": "transformer rating Sr not entered: {list}"
+}

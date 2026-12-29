@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "one": " — Ostrzeżenie: utracono dokładne dane B-rep {n} bryły (operacja logiczna na siatce); wynikiem jest bryła siatkowa. Do operacji dokładnych służy moduł B-rep: polecenie OCCT.",
     "few": " — Ostrzeżenie: utracono dokładne dane B-rep {n} brył (operacja logiczna na siatce); wynikiem jest bryła siatkowa. Do operacji dokładnych służy moduł B-rep: polecenie OCCT.",
     "many": " — Ostrzeżenie: utracono dokładne dane B-rep {n} brył (operacja logiczna na siatce); wynikiem jest bryła siatkowa. Do operacji dokładnych służy moduł B-rep: polecenie OCCT.",

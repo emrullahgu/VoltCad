@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "未导入的行：{n}；{why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "带相名的 %e 和 Σ%e 是负荷最大相的压降（含中性线电流），限值也按该值校验。未写相名时负荷平衡"
+}

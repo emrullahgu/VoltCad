@@ -30,3 +30,27 @@ export function keepFocus(box, sel = FOCUS) {
     if (el && el.tagName === kind && !el.disabled) el.focus({ preventScroll: true });
   };
 }
+
+/**
+ * Basılan yer belirler: basınca alan kapanır (değişiklik), satırlar eklenir ya da kalkar, pencere kayar; düğme farenin altından kaçınca
+ * tarayıcı "click" göndermez. Fare yerinden oynamadan bırakıldıysa ve öğe bastıktan sonra kaydıysa basılmış sayılır. Pencere yeniden
+ * çizildiyse yerine gelen düğme aynı pencerede (form; araya giren soru başka formdur) tek olan aynı yazılı, etkin düğmedir; tek değilse hiçbirine basılmaz. Fareyi çekip bırakmak vazgeçmektir.
+ */
+const PRESS = 'button,summary,a[href],input[type=checkbox],input[type=radio],label.chk';
+export function installSteadyClick(root) {
+  let p = null;
+  const top = (b) => { const r = b.getBoundingClientRect(); return [r.left, r.top]; }, key = (b) => b.tagName + '|' + b.className + '|' + (b.textContent || '').trim();
+  root.addEventListener('pointerdown', (e) => { const b = e.button === 0 && e.isPrimary !== false ? e.target?.closest?.(PRESS) : null; p = b ? { b, at: top(b), x: e.clientX, y: e.clientY, box: b.closest('form'), key: key(b) } : null; }, true);
+  root.addEventListener('pointercancel', () => { p = null; }, true);
+  root.addEventListener('pointerup', (e) => {
+    const q = p; p = null;
+    if (!q || q.b.contains(e.target) || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 4) return;
+    if (!q.b.isConnected) {
+      const same = q.b.tagName === 'BUTTON' && q.box?.isConnected ? [...q.box.querySelectorAll('button')].filter((b) => key(b) === q.key) : [];
+      if (same.length === 1 && !same[0].disabled) same[0].click();
+      return;
+    }
+    const [x, y] = top(q.b);
+    if (!q.b.disabled && (Math.abs(x - q.at[0]) > 1 || Math.abs(y - q.at[1]) > 1)) q.b.click();
+  }, true);
+}

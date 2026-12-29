@@ -22,6 +22,6 @@ Programda: `AUTOCADREHBERI` ya da F1 → "AutoCAD'den gelenler".
 | SHEETSET, BATCHPLOT | PUBLISH | Birden çok pafta ve çizim, tek PDF |
 | MLINE | PLINE, OFFSET | İki yana ötele |
 
-Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, RENDER, SOLIDEDIT, HYPERLINK, HELIX. Render sahnesi `RSAHNE` komutuyla hazırlanır.
+Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, SOLIDEDIT, HYPERLINK, HELIX. `RENDER`, render sahnesi penceresini (`RSAHNE`) açar; çizime kamera eklemez.
 
 Ölçü düzenleme komutları (DIMEDIT, DIMSPACE, DIMBREAK) AutoCAD'deki adlarıyla çalışır ([dimedit](dimedit.md)).

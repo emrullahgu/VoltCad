@@ -224,7 +224,7 @@ export function autoLayout(room, o = {}) {
       steps.push({ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: `−1 ${cur.nx < prev.nx ? t('sütun (x)') : t('sıra (y)')}` });
     }
   }
-  if (!cur.ok) warnings.push(t('Ölçüt {maxIter} düzeltme adımında sağlanamadı (Em {Em} lx, U0 {U0}) — armatür tipini, SHR_max\'ı ya da hedefi gözden geçirin', { maxIter, Em: cur.verify.Em.toFixed(0), U0: fmtNum(cur.verify.U0, 2) }));
+  if (!cur.ok) warnings.push(t('Ölçüt {maxIter} düzeltme adımında sağlanamadı (Em {Em} lx, Uo {U0}) — armatür tipini, SHR_max\'ı ya da hedefi gözden geçirin', { maxIter, Em: cur.verify.Em.toFixed(0), U0: fmtNum(cur.verify.U0, 2) }));
   if (!cur.shrOk) warnings.push(t('Aralık SHR_max·hm = {smax} m\'yi aşıyor', { smax: fmtNum(smax, 2) }));
   if (type.sample) warnings.push(t('{SAMPLE_LABEL}: gerçek fotometri (FOTOMETRİ) yükleyin', { SAMPLE_LABEL }));
   if (UF && !ufUser) warnings.push(t('UF eşdeğer kutu yaklaşığıdır; üretici UF tablosu ya da radyozite önceliklidir'));
@@ -240,7 +240,7 @@ export function autoLayout(room, o = {}) {
 export function layoutSummary(r, fmt = (v, d = 2) => (+v).toFixed(d).replace('.', decimalSep())) {
   if (!r) return '';
   const v = r.verify;
-  return t('{n} armatür ({nx}×{ny}, aralık {sx}×{sy} m, SHR {shr} ≤ {shrMax}) · UF {UF} · Em {Em} lx (hedef {E}) {EmOk} · U0 {U0} (≥ {U0min}) {U0Ok}', {
+  return t('{n} armatür ({nx}×{ny}, aralık {sx}×{sy} m, SHR {shr} ≤ {shrMax}) · UF {UF} · Em {Em} lx (hedef {E}) {EmOk} · Uo {U0} (≥ {U0min}) {U0Ok}', {
     n: r.n, nx: r.nx, ny: r.ny, sx: fmt(r.sx), sy: fmt(r.sy), shr: fmt(r.shr), shrMax: fmt(r.shrMax), UF: fmt(r.UF, 3),
     Em: fmt(v.Em, 0), E: fmt(r.E, 0), EmOk: v.Em >= r.E - 1e-9 ? '✓' : '✗', U0: fmt(v.U0), U0min: fmt(r.U0min), U0Ok: v.U0 >= r.U0min - 1e-9 ? '✓' : '✗',
   });

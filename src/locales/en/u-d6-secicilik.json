@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolerances of the electronic trip unit are assumed (manufacturer data)",
   "Seçici olmayan çiftler": "Non-selective pairs",
   "Kısmen seçici çiftler": "Partially selective pairs",
-  "Seçiciliği değerlendirilemeyen çiftler": "Pairs whose selectivity could not be assessed",
+  "Seçiciliği kontrol edilemeyen çiftler": "Pairs whose selectivity could not be assessed",
   "Tam seçici, ama kabuller doğrulanacak": "Fully selective, but assumptions must be confirmed",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ii setting not entered: {kabul}. Enter the actual setting of the breaker; it may equal the assumed value",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (curve {curve}: typical manufacturer upper limit {m}·In, confirm with manufacturer data)",

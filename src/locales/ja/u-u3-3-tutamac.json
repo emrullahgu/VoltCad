@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "カーソル下のグリップの色（ACI）",
   "Tutamaç çerçevesinin rengi (ACI)": "グリップの輪郭の色（ACI）",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "選択したオブジェクトがこの数を超えるとグリップを非表示（0: 制限なし）",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "多機能グリップ（ビットコード）: 1 Ctrl でオプションを切り替え、2 カーソルを置くとメニューを表示",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "多機能グリップ（ビットコード）: 1 Ctrl でオプションを切り替え、2 カーソルを置くとメニューを表示",
   "Tutamaç: esnet": "グリップ: ストレッチ",
   "Tutamaç seçeneği uygulanamadı": "グリップ オプションを適用できませんでした",
   "Esnetme noktasını belirtin": "ストレッチ点を指定",

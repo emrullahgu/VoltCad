@@ -24,8 +24,9 @@ import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { skippedNote } from './runfp.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
-import { toOut, nameOut, savedOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
+import { toOut, nameOut, autoNameOut, savedOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ imagePx: 640 });
@@ -151,7 +152,7 @@ export function typeRecord(T) {
   const ls = lampSetFlux(ph, T.lampSet);
   const lampFlux = ls.flux != null ? ls.flux * (T.fluxScale ?? 1) : null;
   // dosyadaki şiddetler 1. lamba setine göredir: seçili set (ya da 'sum') ve kullanıcı Φ ölçeği akıya ve Imax'a birlikte uygulanır
-  const k = ph?.absolute ? 1 : lampSetScale(ph, T.lampSet ?? 0) * (T.fluxScale ?? 1);
+  const k = (ph?.absolute ? 1 : lampSetScale(ph, T.lampSet ?? 0)) * (T.fluxScale ?? 1); // mutlak fotometride de hesabın çarpanı (illum.js)
   let lumFlux = null;
   try { lumFlux = luminousFlux(ph) * k; } catch { lumFlux = null; }
   const set = Array.isArray(i.sets) && i.sets.length ? i.sets[Math.max(0, Math.min(i.sets.length - 1, T.lampSet === 'sum' ? 0 : +T.lampSet || 0))] : null;
@@ -532,7 +533,7 @@ export function drawPlan(D, plan, box, { palette = 'viridis', legend = true } = 
 
 /** Bir bölümü eski mahalin iletisi; güncel bölümün bilinen uygunsuzluğu da yazılır */
 /** Programın verdiği ad ("Alan 1") belge dilinde; kullanıcının verdiği ada dokunulmaz */
-const roomOut = (n) => (/^Alan \d+$/.test(n) ? toOut(n) : n);
+const roomOut = autoNameOut;
 const oldText = (R) => (R.fail ? tOut('{name}: bir bölümü BAYAT; güncel sonuç gerekli değeri sağlamıyor (uygun değil) — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: roomOut(R.name), list: oldList(R) })
   : tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: roomOut(R.name), list: oldList(R) }));
 /** Mahalin gösterilen sonucu: bilinen uygunsuzluk, son karar verilmese de ✗ */
@@ -758,7 +759,7 @@ export function buildLightReport(model, opts = {}) {
 export async function lightReportPdf(model, opts = {}) { return buildLightReport(model, opts).build(); }
 
 /** Elektrik hesap raporu bölümü (registerReportSection): kısa uygunluk özeti */
-export function reportSection(D, model, f = fmt) {
+export function reportSection(D, model, f = fmt, ctx = null) {
   const rooms = model?.rooms || [];
   if (!rooms.length) return false;
   D.heading(tOut('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)'), 2);
@@ -771,6 +772,11 @@ export function reportSection(D, model, f = fmt) {
     return { cells: [roomOut(R.name), f(R.stats?.Em, 0), f(R.req?.Em, 0), f(R.stats?.Uo, 2), f(R.req?.Uo, 2), `${R.ugr?.below10 ? '<10' : f(R.ugr?.value, 1)} / ${f(R.req?.UGRL, 0)}`, R.lpd == null ? f(null) : `${f(R.lpd, 2)}${R.lpdBasis === 'calc' ? '*' : ''}`, mark(roomResult(R))], colors };
   }), { pt: 7.5 });
   staleNote(D, rooms);
+  // YUZEYHESAP, FOTOMETRİ ve UGR bölümlerinin sonuca adıyla yazdığı yüzey, bayat ya da eksik armatürlü sonuç burada yinelenmez
+  const olc = (R, ok) => (R.checks || []).filter((c) => c.ok === ok && !((c.key === 'Em' || c.key === 'Uo') && ok === false && R.surfaces?.some((s) => s.main && s.ok === false))
+    && !(ok == null && (R.stale || R.skipped || (c.key === 'UGR' && (R.ugr?.stale || R.ugr?.skipped))))).map((c) => c.key);
+  const say = (ok) => rooms.map((R) => [R, [...olc(R, ok), ...(ok == null && R.checks?.length && !R.stale && (R.req?.missingProfile || !fin(R.req?.Em)) ? [tOut('Gerekli Em')] : [])]]).filter((x) => x[1].length).map(([R, k]) => `${roomOut(R.name)} (${[...new Set(k)].join(', ')})`);
+  if (ctx) sectionVerdict(ctx, tOut('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)'), { bad: say(false), unk: say(null) });
   if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
   if (model.engine === 'direct') D.para(tOut(DIRECT_NOTE), 8, { color: GREY });
   return true;

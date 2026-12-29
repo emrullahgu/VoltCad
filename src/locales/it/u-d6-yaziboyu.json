@@ -43,5 +43,5 @@
   "Baş aşağı devre numarası okunur yapıldı": "Numero di circuito capovolto reso leggibile",
   "Baş aşağı devre numaralarını okunur yap": "Rendi leggibili i numeri di circuito capovolti",
   "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Le versioni precedenti potevano scrivere capovolto il numero di circuito di un simbolo ruotato. Il testo viene girato nella stessa posizione.",
-  "sonlu olmayan koordinat": "coordinata non finita"
+  "geçersiz koordinat": "coordinata non valida"
 }

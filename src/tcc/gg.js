@@ -7,7 +7,7 @@
 // ısı kaybı azalır). Bilinen (Ik, tk) noktası için I ≤ Ik'da t ≥ tk·(Ik/I)², I ≥ Ik'da t ≤ tk·(Ik/I)². Ürün eğrisi gerekmez.
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { ggConventional, setFuseGates } from './fuse.js';
-import { noTripI } from './devices.js';
+import { noTripI, assumedIi, isTyp, ownCurve } from './devices.js';
 
 /**
  * gG kapıları ve 0,01 s'deki en küçük erime öncesi I²t (IEC 60269-1; bütün gövde tipleri, 16–1250 A):
@@ -89,7 +89,7 @@ export function mcbEnvelope(In, magLo, magHi) {
 }
 /** Kesicinin yalnız standarttan bilinen zarfı (ısıl bölgenin ara biçimi kabul edilmez) */
 function breakerEnvelope(m) {
-  const d = m.dev, s = d.device.settings, In = d.device.In, own = d.curves.min.length || d.curves.max.length;
+  const d = m.dev, s = d.device.settings, In = d.device.In, own = ownCurve(d);
   if (m.model === 'MCB-60898' && m.std) return { ...mcbEnvelope(In, m.std.magLo, m.std.magHi), pickLo: m.pickLo, pickHi: m.pickHi, fast: m.std.magHi, inst: m.std.magLo };
   if (m.model === 'TM-60947' && m.std && !d.parametric.t6 && !own) {
     const IrA = s.Ir * In, Tc = In <= 63 ? P.tm.conventional.tLe63 : P.tm.conventional.tGt63;
@@ -103,7 +103,7 @@ function breakerEnvelope(m) {
 }
 /** Ürün eğrisi / ayarı girilmiş cihaz: kendi modeli. Sigortada son veri noktasının ötesi kanıt değildir (erime I²t'si düşmeye, ark payı artmaya devam edebilir) */
 function modelEnvelope(m) {
-  const c = m.dev.curves, s = m.dev.device.settings, own = c.min.length || c.max.length;
+  const c = m.dev.curves, s = m.dev.device.settings, own = ownCurve(m.dev);
   // kesicinin 50 ms'den önce açabildiği en küçük akım: üstünde süreler değil, sigortanın geçirdiği tepe akımı karar verir
   const inst = isFuse(m) ? null : Math.min(own ? Infinity : m.std?.magLo ?? (m.model === 'ETU-LSIG' && s.Ii != null ? m.breaks[m.breaks.length - 2] : Infinity), noTripI(m, T_CURVE) ?? Infinity);
   // standart modelin ani açma süresi (10 / 30 ms) tipik kabuldür: kanıtta 0,1 s
@@ -132,6 +132,48 @@ export function class3(dev, Un = null) {
   const row = CLASS3[dev.device.curve]?.find(([max]) => In <= max);
   return row ? { Icn, i2t: row[1][Icn] } : null;
 }
+/** Kullanıcının girdiği toplam I²t verisi (A²s), yalnız kanıt olduğu aralıkta: ilk noktanın altı (orada kanıt ani açma süresidir: provenBound), son noktanın ötesi ve şebekeninkinden düşük gerilimin verisi null */
+export function i2tInRange(dev, I, Un = null) {
+  const lt = dev?.letThrough, fuse = dev?.parametric?.model === 'FUSE';
+  if (!lt?.i2t?.length || (Un > 0 && +lt.U > 0 && +lt.U < Un * 0.999)) return null;
+  return at(lt.i2t, I, false, fuse && lt.i2t.length === 1);
+}
+/**
+ * I²t verisi olmayan koruyucuda ani açmanın kanıtlı ÜST SINIRI (A²s) {bound, boundBy: 'sınıf3' | 'süre', tb}. Akım sınırlama sayılmaz: I²t = (m + n)·Ik²·tb,
+ * AG'de κ ≤ 1,8 iken m + n < 2 (IEC 60909-0). tb: ani açmanın standarttaki en uzun süresi — otomatik sigorta 0,1 s (IEC 60898-1 Tablo 7), standart
+ * modelli kompakt şalter 0,2 s (IEC 60947-2 8.3.3.1.2); girilmiş ürün eğrisi 0,1 s altını gösteriyorsa 0,1 s.
+ */
+export function i2tBound(model, I, Un = null) {
+  const own = ownCurve(model.dev);
+  const tb = !own && (model.model === 'TM-60947' || model.model === 'ETU-LSIG' || isTyp(model.dev) /* IEC 60947-2'ye göre üretilir */) ? 0.2 : 0.1, up = 2 * I * I * tb;
+  const cls = model.dev?.device ? class3(model.dev, Un) : null;
+  return cls && I >= (model.std?.magHi ?? Infinity) && I <= cls.Icn && cls.i2t < up ? { bound: cls.i2t, boundBy: 'sınıf3', tb } : { bound: up, boundBy: 'süre', tb };
+}
+/** En küçük standart Icn (A), IEC 60898-1: kesme kapasitesi girilmemişken otomatik sigortada yalnız buraya kadar kanıt vardır */
+export const ICN_MIN = 1500;
+/**
+ * I²t verisi olmayan koruyucuda I akımında KANITLANAN üst sınır (A²s): {bound, boundBy, tb} | {no: neden}. Kanıtlanamayan her hâl nedeniyle döner:
+ *   'ICN'   akım kesme kapasitesinin üstünde ya da kesme kapasitesi bilinmiyor (yedek korumayla kesilen arızanın enerjisi de bilinmez)
+ *   'II'    kompakt şalterin ani açma ayarı girilmemiş: 10·In kabuldür, cihaz gecikmeli (kullanım sınıfı B) de olabilir
+ *   'KZ'    K / Z eğrisinin ani açma eşiği standartta yoktur, tipik üretici değeri kanıt sayılmaz: ürünün eğrisi girilmelidir
+ *   'CURVE' ani açma bölgesinin altında ya da ani / gecikmeli açması kapalı: süre standarttan bilinmez
+ * Otomatik sigortada ani açmanın altındaki enerji 2,55·In noktasından (IEC 60898-1 8.6.1) sınırlanır: ısıl açmanın I²t'si akımla artmaz ('zarf').
+ * @param {{Un?: number|null, Icn?: number|null, iiUnset?: boolean}} o Icn: A | null (bilinmiyor); iiUnset: Ii alanı boş
+ */
+export function provenBound(model, I, { Un = null, Icn = null, iiUnset = false } = {}) {
+  const d = model.dev, s = d.device.settings, In = d.device.In, own = ownCurve(d), fuse = isFuse(model), mcb = model.model === 'MCB-60898';
+  const cls = class3(d, Un), t = model.tmax(I);
+  if (!fuse && (Icn > 0 ? I > Icn * (1 + 1e-9) : I > (cls ? cls.Icn : mcb ? ICN_MIN : 0) * (1 + 1e-9))) return { no: 'ICN' };
+  if (!own && model.model === 'TM-60947' && (iiUnset || assumedIi(d)?.[1] === 10)) return { no: 'II' };
+  if (!own && isTyp(d)) return { no: 'KZ' };
+  if (!own && model.model === 'ETU-LSIG' && s.Isd == null && s.Ii == null) return { no: 'CURVE' };
+  if (t < 0.1) return i2tBound(model, I, Un);
+  if (own || !model.std || !mcb) return { no: 'CURVE' };
+  const c = P.mcb.conventional;
+  return I >= c.I255 * In ? { bound: (c.I255 * In) ** 2 * (In > 32 ? c.t255maxGt32 : c.t255maxLe32), boundBy: 'zarf' } : { no: 'CURVE' };
+}
+/** t ≥ 0,1 s'de modelin süresi kanıt mı: ürün eğrisi ve girilmiş ayar evet; standart noktalar arasındaki ara değer ve 6·Ir süre kabulü hayır */
+export const timeAssumed = (model) => !ownCurve(model.dev) && (model.model === 'MCB-60898' || (model.model === 'TM-60947' && !model.dev.parametric.t6));
 
 /**
  * Sigortalı çiftin kanıtlanabilen seçicilik sınırı.
@@ -176,7 +218,10 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
   // Yalnız kullanıcı verisi yokken: girilen eğri, kapı ya da I²t oranla ezilmez
   const f = [U.dev.device, D.dev.device];
   const ratio = uF && dF && f.every((x) => x.fuseClass === 'gG' && x.In >= 16 && x.fuseSys === 'NH') && !(gate && (hasCurve(U) || hasCurve(D) || u.L.own || d.L.own)) && !lt.i2t.length && !U.dev.letThrough.i2tPre.length && f[0].In / f[1].In >= P.fuse.ratioGG - 0.05 && !!GG_GATES[f[0].In] && !!GG_GATES[f[1].In] && Object.keys(GG_GATES).filter((x) => +x > f[1].In && +x <= f[0].In).length >= 2;
-  const ratioI = ratio ? NH_PRE[Object.keys(GG_GATES).filter((x) => +x > f[1].In)[1]][0][0] : 0;
+  // girilen eğri gG'nin en küçük erime öncesi I²t'sinin altındaysa ürün standardı sağlamıyordur: oran güvencesi de kullanılamaz
+  const low = ratio && u.nLo > 0 && u.nLo ** 2 * u.lo(u.nLo) < Math.max(0, ...(NH_PRE[f[0].In] || []).filter((x) => x[0] >= u.nLo).map((x) => x[1])) * (1 - 1e-9);
+  const ratioI = ratio && !low ? NH_PRE[Object.keys(GG_GATES).filter((x) => +x > f[1].In)[1]][0][0] : 0;
+  let byRatio = false; // sonuç bir yerde eğriye değil orana dayanıyor
   const crossed = (I) => !gate && !(D.tmax(I) + dt < U.tmin(I)); // ürün eğrileri örtüşüyor
   const i2tOk = (I) => { if (!uF) return null; const a = pass(I), b = pre(I); return a == null || b == null ? null : a < b; };
   const peak = (I) => at(D.dev.letThrough.ipeak, I, false, false);
@@ -186,7 +231,8 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
     if (!uF && u.inst != null && I > u.inst * (1 + 1e-9)) { const p = peak(I); return p != null && p <= SQ2 * u.inst && p < SQ2 * I; } // ani açma: sigortanın geçirdiği tepe, açma eşiğinin tepesini aşmamalı
     if (d.hi(I) + dt < lo && (!uF || lo >= (u.gate ? 0.1 : T_CURVE) * (1 - 1e-9))) return true;
     const e = i2tOk(I);
-    return e ?? (I <= ratioI * (1 + 1e-9) && !crossed(I));
+    if (e != null || I > ratioI * (1 + 1e-9) || crossed(I)) return !!e;
+    return (byRatio = true);
   };
   const Ia = from ?? Math.min(u.pickLo, d.pickLo) * 0.98, n = 400, xs = [], q = Math.log(Ib / Ia) / n;
   const marks = [u, d].flatMap((e) => [e.pickLo, e.pickHi, e.fast, e.inst, e.nLo, ...(e.L ? [...e.L.g, ...e.L.pre.map((x) => x[0])] : [])]);
@@ -210,7 +256,7 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
     prev = x;
   }
   if (i2t) used.push(own ? { k: 'let', d: D.dev.name, U: +lt.U || null } : { k: 'cls', d: D.dev.name, ...cls });
-  const out = { first, bad, fast: d.fast, pickHi: d.pickHi, gate, i2t, ratio: ratio && first == null, used, why: '' };
+  const out = { first, bad, fast: d.fast, pickHi: d.pickHi, gate, i2t, ratio: ratio && first == null, byRatio: byRatio && first == null, used, why: '' };
   if (first == null) return out;
   // kanıt daha önce bitse de kullanıcının I²t değerleri Ik'de seçiciliği çürütüyorsa sonuç "kontrol edilemedi" değildir
   if (!gate && own && volt && (U.dev.letThrough.i2tPre.length > 0 || !!u.nLo) && i2tOk(Ib) === false) return { ...out, why: 'i2t', v: { a: pass(Ib), b: pre(Ib) }, hard: true };

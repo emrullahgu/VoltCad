@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v} (aus dem Verteiler)",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "Größter Erdschlussstrom: Die Erdschluss-Selektivität (G) der ETU wird bis zu diesem Strom verglichen. Ist das Feld leer und stammen die Ik-Werte aus dem Verteiler, wird das KISADEVRE-Ergebnis verwendet",
+  "Ik1 maks, toprak [kA]": "Ik1 max, Erde [kA]",
+  "Ik maks bilinmiyor": "Ik max unbekannt",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "größter Erdschlussstrom (Ik1 max) nicht eingegeben",
+  "tam seçici — en büyük toprak arızası akımı {I}": "voll selektiv – größter Erdschlussstrom {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "Bänder bis {I} getrennt, {why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik min ({min}) ist größer als der größte Erdschlussstrom ({max})",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "Fehlerstrom {I} liegt unter dem G-Ansprechstrom ({pick}) des nachgeordneten Geräts",
+  "Toprak arızası (G): {text}": "Erdschluss (G): {text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "Mehrere unterschiedliche Zeilen der Herstellertabelle passen zu diesem Paar ({list}); die Tabelle wurde nicht verwendet, schreiben Sie den Namen in der Zeile genau wie den Gerätenamen",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "Tabellenzeile \"{row}\" passt nur über einen ähnlichen Namen, bitte prüfen",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}: Geben Sie einen Wert größer als null ein",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik min ({min} A) ist größer als Ik max ({max} A); prüfen Sie die Werte und ihre Einheiten",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} A: späteste Auslösung {t} > {lim} s, adiabatische Gleichung ungültig – konnte nicht geprüft werden. Bei diesem Strom muss der Überlastschutz das Kabel schützen: In ≤ Iz und I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "Diese Studie enthielt Geräte mit derselben Kennung; sie wurden getrennt: {list}. Die vorherige Version hat sie miteinander verwechselt; Selektivitäts- und Prüfergebnisse können sich geändert haben, bitte erneut prüfen"
+}

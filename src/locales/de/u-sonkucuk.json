@@ -1,0 +1,10 @@
+{
+  "\"{v}\" binlik mi ondalık mı, dosyadan anlaşılamıyor: binlikse {a}, ondalıksa {b} yazın": "„{v}“: Tausender- oder Dezimaltrennzeichen, aus der Datei nicht erkennbar: bei Tausendern {a}, bei Dezimalen {b} schreiben",
+  "\"{v}\" gibi sayılar ondalıklı okundu ({a} değil)": "Zahlen wie „{v}“ wurden als Dezimalzahlen gelesen (nicht {a})",
+  "{n} satır alınmadı — satır {list}: {why}": "{n} Zeilen nicht übernommen — Zeile {list}: {why}",
+  "Fiyatı değişecek kalem: {n}.": "Positionen mit geändertem Preis: {n}.",
+  "Keşifteki fiyatlar değişmez.": "Die Preise in der Kostenermittlung ändern sich nicht.",
+  "Fiyatı değişti: {from} → {to}": "Preis geändert: {from} → {to}",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Nedeni: {neden}.": "Die Kurzschlussfestigkeit des Kabels (I²t ≤ k²S², IEC 60364-4-43 434.5.2) konnte in {n} von {all} Stromkreisen nicht geprüft werden und ist in diesem Ergebnis nicht enthalten: {list}. Grund: {neden}.",
+  "Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir.": "Die Energiebegrenzungsklasse der Schutzeinrichtung oder der I²t-Wert des Herstellers ist im Fenster PANO einzugeben."
+}

@@ -13,6 +13,7 @@ import { groupsOf, createGroup, removeGroups, ungroupIds, renameGroup, setGroupS
 import { ACI } from '../colors.js';
 import { isMod } from '../platform.js';
 import { t, tn, parseNum } from '../i18n.js';
+import { unlockedIds } from '../selection.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 // DXF 2004: gözlemci diğer eklenti yazıcılarından ÖNCE çalışmalı (her zaman false döner, yalnız konum kaydeder)
@@ -292,8 +293,8 @@ function qpRender(H, ids, model) {
   const { h } = H, ed = H.editor, doc = ed.doc;
   const apply = (f, v) => {
     if (f.valid && !f.valid(v)) { H.toast(t('Geçersiz değer: {label}', { label: f.label }), true); qpRefresh(true); return; }
-    const sel = ids.filter((id) => doc.items.has(id));
-    doc.modifyIds(t('Hızlı özellik: {label}', { label: f.label }), sel, (e) => f.set(e, v));
+    const sel = unlockedIds(ed, ids.filter((id) => doc.items.has(id)));
+    if (sel.length) doc.modifyIds(t('Hızlı özellik: {label}', { label: f.label }), sel, (e) => f.set(e, v));
     qpRefresh(true);
   };
   const ctl = (f) => {

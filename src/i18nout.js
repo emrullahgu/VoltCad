@@ -6,7 +6,7 @@
 // Eşleşme yoksa (kullanıcı metni, zaten çıktı dilinde) metin değişmeden döner. YALNIZ program iletilerine uygulanır:
 // kullanıcının yazdığı alanlara (tanım, ad, not) uygulanmaz.
 import { getLang, getOutLang, tOut, tnOut, tcOut, catalogOf, catalogRevision, numLocale, SOURCE_LANG } from './i18n.js';
-import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { SYMBOLS, DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
 import { isDataText } from './i18n-data.js';
 
 const CTX = '\u0004';
@@ -62,6 +62,16 @@ function numParam(s, from, to) {
   return i.replace(new RegExp(q(a.group), 'g'), b.group) + (d != null ? b.decimal + d : '');
 }
 
+/** Neden listesi ("neden (1, 3); neden (bütün devreler)"): maddeler ve ayraç içleri ayrı çevrilir; çevrilemeyen madde varsa önce bütün metin aranır */
+function listOut(v, depth, from) {
+  const p = v.split('; '), q = p.map((x) => {
+    const m = /^(.{8,}) \(([^()]*)\)$/.exec(x), y = m && toOut(m[1], depth, from);
+    return m && y !== m[1] ? `${y} (${toOut(m[2], depth, from)})` : toOut(x, depth, from);
+  });
+  const all = q.every((x, i) => x !== p[i]) ? v : toOut(v, depth, from);
+  return all === v ? q.join('; ') : all;
+}
+
 /** Program iletisi / etiketi (arayüz dilinde) → belgenin çıktı dilinde */
 export function toOut(text, depth = 0, from = getLang()) {
   if (typeof text !== 'string' || !text) return text ?? '';
@@ -91,7 +101,7 @@ export function toOut(text, depth = 0, from = getLang()) {
       if (depth < 2) for (const k of Object.keys(p)) {
         const m = k === 'alan' && !cache.exact.has(p[k]) && /^(.*\S)( \[[^\]]*\])$/.exec(p[k]); // alan adı ("Frekans", "Ekran kesiti [A]") kısa da olsa çevrilir
         if (m) p[k] = toOut(m[1], depth + 1, from) + m[2];
-        else if (k === 'alan' || (p[k].length >= 8 && /\s/.test(p[k]))) p[k] = toOut(p[k], depth + 1, from); // iç içe ileti
+        else if (k === 'alan' || (p[k].length >= 8 && /\s/.test(p[k]))) p[k] = (k === 'list' ? listOut : toOut)(p[k], depth + 1, from); // iç içe ileti
       }
       for (const k of Object.keys(p)) {
         const m = /^( ?\()(.+)(\))$/.exec(p[k]); // " (aydınlatma)": küçük harfe çevrilmiş etiket
@@ -166,10 +176,16 @@ export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);
 export const savedOut = (text) => { const s = toOut(text); return s === text ? srcOut(text) : s; };
 /** Saklanan ad → çıktı dili: VoltCAD'in kendi verisiyse (katalog açıklaması, kural tablosu) çevrilir, kullanıcının yazdığı ad aynen kalır */
 export const nameOut = (s) => (isDataText(s) ? srcOut(s) : s);
+const AUTO_NAMES = { Alan: (v) => tOut('Alan {v}', { v }), 'Dış alan': (v) => tOut('Dış alan {v}', { v }), 'Işık kirliliği': (v) => tOut('Işık kirliliği {v}', { v }), Bölge: (n) => tcOut('aydınlatma', 'Bölge {n}', { n }), Çalışma: (n) => tOut('Çalışma {n}', { n }) };
+/** Programın verdiği sıra adı ("Alan 1", "Dış alan 2 1"; Türkçe saklanmış) → çıktı dili; kullanıcının yazdığı başka ad aynen kalır. Arayüz dilinden bağımsızdır */
+export const autoNameOut = (s) => { const m = /^(\D+?) (\d+(?: \d+)?)$/.exec(s ?? ''); return m && Object.hasOwn(AUTO_NAMES, m[1]) ? AUTO_NAMES[m[1]](m[2]) : s; };
 const dynBase = (d) => d.label.replace(' (dinamik)', '');
 const SYM_ITEMS = new Set([...SYMBOLS.map((s) => s.label), ...DYNAMIC_SYMBOLS.flatMap((d) => [dynBase(d), ...d.states.map(([s]) => `${dynBase(d)} — ${s}`)])]);
 /** Sembol / blok adı (Türkçe saklanan etiket) → çıktı dili. Kullanıcının blok adı ("Pano", "TRAFO") program metni sanılıp çevrilmez. */
-export const symbolOut = (s) => (SYM_ITEMS.has(s) ? srcOut(s) : s);
+export const symbolOut = (s) => {
+  const now = RENAMED_LABELS.get(s) ?? s, out = SYM_ITEMS.has(now) ? srcOut(now) : now;
+  return out === now ? s : out; // Türkçe belgede kayıtlı ad aynen kalır
+};
 /** Metraj kalem adı → çıktı dili. "Ek kalemler" ve kullanıcı blokları kullanıcının yazdığı adlardır, çevrilmez. */
 export const itemOut = (r) => {
   const s = String(r?.item ?? ''), i = r?.cat === 'Kanal / boru' ? s.indexOf(' — ') : -1;

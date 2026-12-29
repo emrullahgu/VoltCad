@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "Rows not imported: {n}; {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "%e and Σ%e written with a phase name are the drop in the most loaded phase, including the neutral current; the limit is also checked with this value. Without a phase name the load is balanced"
+}

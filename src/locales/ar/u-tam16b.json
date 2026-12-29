@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "جهاز حماية بلا بيانات فصل: {list} — لا يُعرف هل سيفصل أم لا، وتعذّر التحقق من الانتقائية في المسار الذي يغذّيه",
+  "bağlantı noktası enerjisiz": "نقطة الربط غير مغذّاة",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "لم تُحدَّد نقطة ربط؛ تُصدَّر القدرة إلى الشبكة أيضًا عبر {list}",
+  "evirici gücü Sr girilmemiş: {list}": "لم تُدخَل قدرة العاكس Sr: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "تعذّر التحقق من الانتقائية — جهاز بلا بيانات فصل: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} يُغذّى من أكثر من مسار ({list}) — اختر المصدر نقطةَ ربط",
+  "{name}: kalkış tamamlanmadı": "{name}: لم يكتمل بدء التشغيل",
+  "İhracat sınırı kontrol edilemedi: {why}": "تعذّر التحقق من حد التصدير: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "حد أعلى (طول الكابل / مساحة مقطعه غير متوفر: {list})"
+}

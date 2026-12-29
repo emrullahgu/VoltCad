@@ -61,7 +61,8 @@ chmod +x VoltCad-2026-*-linux.AppImage
 ./VoltCad-2026-*-linux.AppImage
 ```
 
-- AppImage kurulum gerektirmez; her dağıtımda çalışır. Bazı dağıtımlarda (Ubuntu 22.04+) AppImage'ların çalışması için FUSE 2 kütüphanesi gerekir: `sudo apt install libfuse2` (Ubuntu 24.04: `libfuse2t64`).
+- AppImage kurulum gerektirmez. FUSE 2 kütüphanesi (`libfuse2`) gerekmez; sistemdeki `fusermount3` kullanılır (Ubuntu'da hazır gelir). FUSE hiç yoksa: `./VoltCad-2026-*-linux.AppImage --appimage-extract-and-run`.
+- Sistem, uygulamalara kullanıcı ad alanı açtırmıyorsa (Ubuntu 24.04 ve sonrası) AppImage, Chromium korumalı alanı kapalı açılır. Bu sistemlerde `.deb` kullanın: paket gereken AppArmor iznini kurar ve korumalı alan açık kalır.
 - Menüye ekleme ve dosya ilişkilendirmesi için [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) ya da *Gear Lever* gibi bir araç kullanılabilir; AppImage kendi başına sisteme dosya türü kaydetmez.
 
 ### Linux — Debian / Ubuntu (.deb)
@@ -71,7 +72,7 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 ```
 
 - `apt install ./dosya.deb` biçimi bağımlılıkları (GTK 3, NSS, libgbm, ALSA vb.) otomatik kurar; `dpkg -i` kullanırsanız ardından `sudo apt -f install` çalıştırın.
-- Uygulama `/opt/VoltCad 2026/` altına kurulur, komut adı `voltcad-viewer`'dır; menüde *Grafik* / *Mühendislik* altında görünür.
+- Uygulama `/opt/VoltCad-2026/` altına kurulur, komut adı `voltcad-viewer`'dır; menüde *Grafik* / *Mühendislik* altında görünür.
 - Kaldırma: `sudo apt remove voltcad-viewer`.
 - ALSA bağımlılığı `libasound2t64 | libasound2` olarak yazılmıştır: Ubuntu 24.04+ (t64 geçişi) ve Debian 12 / Ubuntu 22.04 her ikisi de karşılanır.
 
@@ -90,7 +91,7 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 - **Windows:** NSIS kurulumu ilişkilendirmeleri kaydeder (taşınabilir sürüm kaydetmez); uzantının çalışan sahibi varsa varsayılan program değişmez ([masaustu](masaustu.md)). Dosya yolu komut satırı argümanıyla gelir; uygulama açıksa tek örnek kilidi dosyayı açık pencereye iletir.
 - **macOS:** `Info.plist` içine `CFBundleDocumentTypes` yazılır; uygulama *Uygulamalar*'a taşınıp bir kez açıldığında Finder'ın *Birlikte Aç* menüsünde görünür. Finder'da çift tıklanan ya da Dock simgesine bırakılan dosya macOS'ta argümanla değil `open-file` olayıyla gelir: <!-- geliştirici -->`electron/main.cjs` bunu dinler; <!-- /geliştirici -->uygulama henüz hazır değilken gelen dosya saklanıp pencere yüklenince açılır, uygulama açıkken gelen dosya pencereyi öne alır.
 - **Linux (.deb):** `/usr/share/applications/voltcad-viewer.desktop` dosyası `MimeType=` satırını (yukarıdaki beş tür), `/usr/share/mime/packages/voltcad-viewer.xml` dosyası da yalnız uygulamanın kendi türlerinin (`.vcad`, `.lsp`, `.scr`) `shared-mime-info` tanımını içerir; `image/vnd.dwg` / `image/vnd.dxf` sistemin kendi (yerelleştirilmiş) tanımlarıyla kalır, yalnız masaüstü dosyasında anılır (`linux.mimeTypes`). Kurulumda `update-mime-database` / `update-desktop-database` çalıştırılır. Masaüstü dosyası `Exec=… %F` ile yerel dosya yolu alır.
-- **Linux (AppImage):** `electron-builder` AppImage masaüstü girdisini `AppRun --no-sandbox %U` olarak yazar; AppImageLauncher / Gear Lever gibi araçlar dosyayı `file:///…` adresi olarak verebilir. <!-- geliştirici -->`electron/platform.cjs` (`fileFromArgv`) bu adresleri `fileURLToPath` ile yerel yola çevirir.<!-- /geliştirici -->
+- **Linux (AppImage):** `electron-builder` AppImage masaüstü girdisini `AppRun %U` olarak yazar; AppImageLauncher / Gear Lever gibi araçlar dosyayı `file:///…` adresi olarak verebilir. <!-- geliştirici -->`electron/platform.cjs` (`fileFromArgv`) bu adresleri `fileURLToPath` ile yerel yola çevirir.<!-- /geliştirici -->
 
 ## Bilinen platform farkları
 
@@ -99,11 +100,13 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 | Dosyayı çift tıklayarak açma | Komut satırı argümanı | `open-file` olayı (ilk açılışta da, uygulama açıkken de) | `.deb`: yerel yol (`%F`); AppImage: `file://` adresi de olabilir (`%U`), yola çevrilir |
 | Uygulama menüsü | Yok (gizli; uygulamanın kendi şeridi var) | Asgari menü: *VoltCad 2026* (Hakkında, Gizle ⌘H, Çık ⌘Q), *Düzen* (Geri al, Kes/Kopyala/Yapıştır, Tümünü seç), *Pencere*. macOS'ta ⌘C/⌘V/⌘X/⌘A/⌘Z ve ⌘Q bu menü rolleriyle çalışır | Yok (gizli) |
 | Son pencere kapanınca | Uygulama kapanır | Uygulama kapanır (macOS geleneğinden farklı olarak Dock'ta kalmaz) | Uygulama kapanır |
-| Dosya yolu büyük/küçük harf | Duyarsız | Genellikle duyarsız (APFS varsayılanı) | Duyarlı |
+| Dosya yolu büyük/küçük harf | Duyarsız | Genellikle duyarsız (APFS varsayılanı) | Duyarlı. Çizimin başvurduğu resim, PDF ve dış referansta tam ad yoksa yalnız harf büyüklüğü farklı tek dosya kullanılır; birden çok varsa "Bulunamadı" denir |
 | Kod imzası | Yok (SmartScreen uyarısı) | Ad-hoc (Gatekeeper uyarısı) | Gerekmez |
 | Otomatik güncelleme | Yok | Yok | Yok |
 
-Bu davranışlar gerçek Finder / masaüstü ortamında henüz denenmemiştir (geliştirme makinesi yalnız Windows).
+macOS davranışı henüz denenmemiştir. Linux paketleri (`.deb` ve AppImage) 28.12.2026'da Ubuntu 24.04 kapsayıcısında, sanal ekranda (X11) denendi: çizim, kaydetme ve açma, PDF, dosya kilidi, dış değişiklik, ikinci örnek, kurtarma. Gerçek masaüstünde (GNOME, KDE, Wayland), yazıcıda ve anahtarlıkta denenmedi; deneme Chromium korumalı alanı kapalıyken yapıldı.
+
+- **Linux kaydetme penceresi:** var olan bir dosya seçilirse üzerine yazmayı program sorar. Bazı masaüstlerinde sistem penceresi de sorabilir.
 
 - **Pencere simgesi:** `build/icon.png` paket içine (`app.asar`) alınır; Linux'ta pencere / görev çubuğu simgesi buradan gelir (masaüstü dosyasıyla eşleşmeyen doğrudan çalıştırılmış AppImage dahil).
 
@@ -228,7 +231,7 @@ npm run dist:all     # üçü birden — pratikte yalnız macOS'ta (Windows hede
 
 ### Simge
 
-`build/icon.png` 1024×1024 pikseldir; `electron-builder` bundan macOS `.icns` ve Linux simgelerini üretir. Windows `build/icon.ico` kullanır: 48 px ve altı yazısız, üstü yazılı simge. Hepsi `npx electron tools/marka-ikonlar.cjs` ile yeniden üretilir.
+`build/icon.png` 1024×1024 pikseldir; `electron-builder` bundan macOS `.icns` üretir. Linux simgeleri `build/icons` klasöründedir (16–512 piksel; simge teması daha büyüğünü tanımaz). Windows `build/icon.ico` kullanır: 48 px ve altı yazısız, üstü yazılı simge. Hepsi `npx electron tools/marka-ikonlar.cjs` ile yeniden üretilir.
 
 **Kullanıcı klasörünün adı.** Uygulamanın adı *VoltCad 2026* oldu, kullanıcı klasörü `VoltCAD Viewer` adıyla kaldı (`electron/platform.cjs pinUserData`): önceki sürümün ayarları, kurtarma kopyaları ve eklentileri aynen kullanılır.
 

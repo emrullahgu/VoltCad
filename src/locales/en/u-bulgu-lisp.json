@@ -1,4 +1,4 @@
 {
-  "Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 çizdirme, 8 eTransmit, 16 yeniden oluşturma)": "Events that update fields automatically (1 open, 2 save, 4 plot, 8 eTransmit, 16 regeneration)",
+  "Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 yazdırma, 8 eTransmit, 16 yeniden oluşturma)": "Events that update fields automatically (1 open, 2 save, 4 plot, 8 eTransmit, 16 regeneration)",
   "Alanların gri arka planı (0 kapalı, 1 açık)": "Gray background of fields (0 off, 1 on)"
 }

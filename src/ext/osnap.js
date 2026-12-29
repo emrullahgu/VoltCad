@@ -7,7 +7,7 @@ import { registerCommand, registerAction, registerMenuItem, getHost } from '../e
 import { linePath } from '../editor.js';
 import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
-import { t, decimalSep } from '../i18n.js';
+import { t, tc, decimalSep } from '../i18n.js';
 import { uiHasKeys } from '../ui/focus.js';
 import { isLightTheme } from '../ui/theme.js';
 import { SYSVARS } from '../sysvars.js';
@@ -236,6 +236,8 @@ function hookTool(ed, tt) {
 
 /** Dünya noktası → UCS (Z korunur) */
 const uPt = (ed, p) => [...ed.toU(p), ...(p.length > 2 ? [p[2]] : [])];
+let snapZ = (ed, p) => p;
+export const setSnapZ = (f) => { snapZ = f; };
 function onToolPoint(ed, tt, op, p, e) {
   if (st.tool !== tt || !p) return op.call(tt, p, e);
   const sp = ed.snap; // mıknatıs kapalıyken tıklanan nokta imleç değil yakalanan noktadır (editor.point)
@@ -252,13 +254,15 @@ function onToolPoint(ed, tt, op, p, e) {
     }
     if (snap?.deferred && !st.chain) { st.deferred = { k: snap.k, sh: snap.def, pick: [p[0], p[1]], ref: p }; newDeferred = true; }
   }
+  const onSnap = snap && !newDeferred && p[0] === sp.x && p[1] === sp.y;
+  if (tt.snapZ && onSnap && p.length < 3) p = snapZ(ed, p); // yakalanan noktanın kotu; süzgeç, FROM ve M2P de onu taşır
   while (st.chain) { // r6: iç içe zincir — biten zincirin noktası dıştakine gider (FROM içinde M2P, M2P içinde .X …)
     const c = st.chain;
     if (c.type === 'tt') { // Ü1.7: geçici iz noktası — araca nokta verilmez, OTRACK hizası için edinilir
       st.chain = c.up || null;
       ed.tracks = [...(ed.tracks || []).filter((q) => !(q.tmp && q.x === p[0] && q.y === p[1])), { k: `tt${p[0]},${p[1]}`, x: p[0], y: p[1], tmp: true }];
       ed.app.prompt(chainPrompt(tt));
-      ed.app.message(t('Geçici iz noktası edinildi — yatay/düşey hizada ilerleyin'));
+      ed.app.message(t('Geçici iz noktası alındı — yatay/düşey hizada ilerleyin'));
       softRequest(ed.r);
       return undefined;
     }
@@ -267,15 +271,15 @@ function onToolPoint(ed, tt, op, p, e) {
       c.f = null;
       if (S.filterNeed(c.acc)) { ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
-      p = ed.toW(S.filterPoint(c.acc));
+      const q = S.filterPoint(c.acc);
+      p = [...ed.toW(q), ...q.slice(2)];
     } else if (c.type === 'from') {
-      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      if (c.stage === 0) { c.base = [...p]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
     } else {
-      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      if (c.stage === 0) { c.p1 = [...p]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
-      const m = S.midBetween(c.p1, p);
-      p = [m[0], m[1]];
+      p = S.midBetween(c.p1, p);
     }
   }
   if (st.deferred && !newDeferred) {
@@ -486,8 +490,8 @@ function showMenu(H, ev) {
   menu.el.replaceChildren(...MENU_ITEMS.map((it) => {
     if (it === '-') return h('hr', {});
     if (it === 'filters') { // AutoCAD "Point Filters" alt menüsü: tek satırda
-      return h('div', { class: 'vc-osm-flt', role: 'group', title: t('Nokta süzgeçleri: koordinatları ayrı noktalardan alır') },
-        h('span', { style: 'width:18px;display:inline-block' }), h('span', {}, t('Süzgeç')),
+      return h('div', { class: 'vc-osm-flt', role: 'group', title: t('Nokta filtreleri: koordinatları ayrı noktalardan alır') },
+        h('span', { style: 'width:18px;display:inline-block' }), h('span', {}, tc('yakalama', 'Filtre')),
         ...FILTER_KEYS.map((k) => h('button', { type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); run('f:' + k); } }, '.' + k.toUpperCase())));
     }
     const [id, label, abbr] = it;

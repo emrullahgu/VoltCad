@@ -1,5 +1,5 @@
 {
-  " — Uyarı: {n} katının kesin B-rep verisi düştü (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
+  " — Uyarı: {n} katının kesin B-rep verisi korunamadı (ağ boolean'ı); sonuç ağ katısıdır. Kesin işlemler için B-rep modülü: OCCT komutu.": {
     "other": " — 警告：{n} 个实体的精确 B-rep 数据已丢失（网格布尔运算）；结果为网格实体。如需精确操作，请使用 B-rep 模块：OCCT 命令。"
   },
   "OCCT ölçümü": "OCCT 测量",

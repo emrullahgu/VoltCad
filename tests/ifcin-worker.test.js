@@ -134,7 +134,7 @@ test('web-ifc bağdaştırıcısı (sahte API): Y yukarı → Z yukarı, dönü�
   const G = await webIfcGeometry(new Uint8Array(4), { IfcAPI: FakeApi });
   assert.deepEqual([...G.keys()], [42]);
   assert.deepEqual([...G.get(42)], [10, 0, 0, 11, 0, 0, 11, 0, 2], 'y (yükseklik) → z');
-  await assert.rejects(() => webIfcGeometry(new Uint8Array(4), {}), /IfcAPI/);
+  await assert.rejects(() => webIfcGeometry(new Uint8Array(4), {}), /web-ifc bileşeni geçersiz/);
   // dış geometri: örnek modelin ilk duvarının ağını değiştir
   const { text } = sampleIfc({ schema: 'IFC4', unit: 'm' });
   const it0 = loadModelSteps(text); let r; while (!(r = it0.next()).done);
@@ -149,7 +149,7 @@ test('web-ifc bağdaştırıcısı (sahte API): Y yukarı → Z yukarı, dönü�
   await h({ data: { id: 3, cmd: 'load', key: 'k', data: text, opts: { engine: 'web-ifc' } } });
   const done = out.find((m) => m.type === 'done');
   assert.equal(done.result.engine, 'builtin');
-  assert.match(done.result.warnings[0], /web-ifc bulunamadı/);
+  assert.match(done.result.warnings[0], /web-ifc bu sürümde yok/);
   // web-ifc bulunursa (sahte) motor 'web-ifc'
   const out2 = [];
   const h2 = createIfcHandler((m) => out2.push(m), { webIfc: async () => ({ IfcAPI: FakeApi }) });

@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: von Hand eingegebenes {alan} beibehalten ({elle}; in der Zeichnung {cizim})",
+  "ve {n} değer daha": "und {n} weitere Werte",
+  "Cetveli çizimden güncelle": "Verteilerliste aus Zeichnung aktualisieren",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "Diese Werte der Verteilerliste stammen nicht aus der Zeichnung und werden durch die Zeichnungswerte ersetzt: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "Solange ein beibehaltener Wert von der Zeichnung abweicht, lautet das Gesamtergebnis des Verteilers „nicht prüfbar“.",
+  "Elle yazılanı koru": "Eingegebene Werte behalten",
+  "Çizimdekini al": "Zeichnungswerte übernehmen",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "Übersichtsschaltplan, Verteilerliste, Strangschema oder Verteiler-Vorderansicht in der Zeichnung ist veraltet",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: Der Verteiler der gezeichneten Vorderansicht ist nicht im Projekt (gelöscht oder umbenannt)",
+  "{name}: pano ön görünüşü": "{name}: Verteiler-Vorderansicht",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: Die Verteiler-Vorderansicht in der Zeichnung ist veraltet; Verteilername, Geräte oder Anordnung wurden später geändert",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "Ansicht löschen und mit PANOGORUNUS neu platzieren",
+  "pano ön görünüşü": "Verteiler-Vorderansicht",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "Block wurde von Hand geändert; löschen und neu platzieren",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "Gleiche Übertragung wie „Aus Zeichnung aktualisieren“ im Verteilerplan für die betroffenen Verteiler (P = ΣGUC, L = Trasse); vor dem Ändern eines eingegebenen Werts wird gefragt; kann rückgängig gemacht werden",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "Wird zu den aus der Zeichnung übernommenen Leitungslängen addiert; die L-Werte werden mit „Aus Zeichnung aktualisieren“ erneuert. Ein von Hand eingegebenes L ändert sich nicht ohne Rückfrage.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "Überträgt die Leistungen (ΣGUC) der mit dem Befehl DEVRE zugeordneten Symbole und die Längen aus den Stromkreistrassen in die Stromkreisliste; fragt nach, bevor ein eingegebenes P oder L geändert wird",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "Verteilername an {n} Zeichnungsobjekten aktualisiert (Symbole, Leitungswege, Beschriftungen). Früher platzierte Übersichtsschaltpläne, Stromkreislisten, Strangschemas und Vorderansichten tragen noch den alten Namen; mit SEMAGUNCELLE an Ort und Stelle erneuern."
+}

@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "Неимпортированные строки: {n}; {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "%e и Σ%e с указанием фазы — это падение в наиболее нагруженной фазе с учётом тока нейтрали; предел проверяется и по этому значению. Без указания фазы нагрузка симметрична"
+}

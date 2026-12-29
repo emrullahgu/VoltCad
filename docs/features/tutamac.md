@@ -35,7 +35,7 @@ Seçili nesnelerin tutamaçları ve sıcak tutamaç kipleri AutoCAD'deki gibi ç
 | Yazı, öznitelik tanımı | ekleme (hizalama) noktası | — |
 | MTEXT | ekleme noktası, genişlik | — |
 | Blok | ekleme noktası, görünür özniteliklerin yeri | — |
-| Sonsuz çizgi, ışın | taban (taşır), yön | — |
+| Yapı çizgisi, ışın | taban (taşır), yön | — |
 | SOLID, TRACE, 3DFACE, maske | köşeler | — |
 | Resim | orta (taşır), dört köşe (oran korunur, karşı köşe sabit) | — |
 | MLEADER | kılavuz köşeleri, iniş, içerik | — |

@@ -24,7 +24,7 @@ export const CP4_SETS = [ONOFF];
 for (const [title, name, v, al, note] of [['FILL', 'fillcmd', 'FILLMODE', 'DOLGU', t('Dolgu kapalı: taramalar gizlenir, dolu alanlar kenar çizgisiyle çizilir (ekran ve çıktı)')], ['QTEXT', 'qtextcmd', 'QTEXTMODE', 'HIZLIYAZI', t('Hızlı yazı açık: yazılar çerçeve olarak çizilir (ekran ve çıktı)')]]) {
   registerCommand([title, al], name);
   registerTool(name, (ed) => promptTool(ed, { start(tl) {
-    prompt(ed, tl, t('Kip girin'), { title, or: false, inputKind: 'keyword', keywords: ONOFF, default: gv(ed, v) ? 'on' : 'off', onKeyword: (id) => {
+    prompt(ed, tl, t('Mod girin'), { title, or: false, inputKind: 'keyword', keywords: ONOFF, default: gv(ed, v) ? 'on' : 'off', onKeyword: (id) => {
       const on = id === 'on' ? 1 : 0; sv(ed, v, on); ed.finishTool(on === (v === 'QTEXTMODE' ? 1 : 0) ? note : '');
     } });
   } }));

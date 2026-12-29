@@ -32,9 +32,9 @@ const clone = (o) => (o == null ? o : structuredClone(o));
 // ================================================================ sistem değişkenleri
 const intIn = (a, b) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (!(x >= a && x <= b)) throw new Error(t('{a}–{b} arası tam sayı girin', { a, b })); return x; };
 const SV = [
-  ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel, 1 ilişkisiz, 0 patlatılmış'), intIn(0, 2), 'drawing'],
+  ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel, 1 ilişkisiz, 0 parçalanmış'), intIn(0, 2), 'drawing'],
   ['MLEADERDXF', 'int', 1, t('MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)'), intIn(0, 1), 'registry'], // u2-1-ole: varsayılan 1
-  ['NOTEMLEADER', 'int', 1, t('NOT / QLEADER aracı: 1 yerel MLEADER kurar, 0 polyline + ok + yazı (eski)'), intIn(0, 1), 'registry'],
+  ['NOTEMLEADER', 'int', 1, t('NOT / QLEADER aracı: 1 VoltCAD MLEADER nesnesi kurar, 0 polyline + ok + yazı (eski)'), intIn(0, 1), 'registry'],
   ['CMLEADERSTYLE', 'string', 'Standard', t('Geçerli MLEADER stili'), (v) => cleanStyleName(v) || 'Standard', 'drawing'],
 ];
 for (const [name, type, init, desc, normalize, scope] of SV) {
@@ -54,7 +54,7 @@ registerTxHook({
 
 // ================================================================ DXF ve .vcad
 DASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('İlişkisel ölçü'), get: (e) => dassocXdataPart(e, k), set: (e, v) => { const nat = e._native; dassocXdataSet(e, k, v); if (e._native !== nat) e.__annotBuild = 1; } }));
-ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('Yerel MLEADER'), get: (e) => mlXdataPart(e, k), set: (e, v) => { if (mlXdataSet(e, v, k)) e.__annotBuild = 1; } }));
+ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('VoltCAD MLEADER'), get: (e) => mlXdataPart(e, k), set: (e, v) => { if (mlXdataSet(e, v, k)) e.__annotBuild = 1; } }));
 // u2-1-ole-fix: DWG R2000 yazıcısı MULTILEADER desteklemez → DWG yolu mleaderNative: false ile patlatılmış biçimi (LEADER + MTEXT) zorlar
 registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: w.opts?.mleaderNative ?? (getSysvar('MLEADERDXF', 1) === 1) }));
 registerDxfFinalizer((w) => mleaderFinalize(w));
@@ -185,7 +185,7 @@ registerAction('dimassoclist', (ed) => {
   for (const id of src) {
     const e = ed.doc.items.get(id).e;
     const s = assocSummary(e);
-    if (!e._dassoc) free++; else if (/KOPUK/.test(s)) broken++; else assoc++;
+    if (!e._dassoc) free++; else if (e._dassoc.r?.some((r) => r?.k)) broken++; else assoc++;
     if (ids.length && lines.length < 40) lines.push(s);
   }
   const head = t('{srcCount} ölçü: {assoc} ilişkili, {broken} kopuk, {free} ilişkisiz', { srcCount: src.length, assoc, broken, free });
@@ -452,7 +452,7 @@ registerInit((H) => {
 
 registerMenuItem({ label: t('Çok kılavuzlu not (MLEADER)'), kbd: 'MLEADER', run: () => getHost().editor.run('MLEADER') });
 registerMenuItem({ label: t('Devre balonu'), kbd: 'DEVREBALON', run: () => getHost().editor.run('DEVREBALON') });
-registerMenuItem({ label: t('MLEADER stilleri…'), kbd: 'MLEADERSTYLE', run: () => getHost().editor.run('MLEADERSTYLE') });
+registerMenuItem({ label: t('Çok kılavuzlu not stilleri (MLEADERSTYLE)…'), kbd: 'MLEADERSTYLE', run: () => getHost().editor.run('MLEADERSTYLE') });
 registerMenuItem({ label: t('Ölçüyü geometriye bağla'), kbd: 'DIMREASSOCIATE', run: () => getHost().editor.run('DIMREASSOCIATE') });
 registerMenuItem({ label: t('Ölçü ilişkisini kaldır'), kbd: 'DIMDISASSOCIATE', run: () => getHost().editor.run('DIMDISASSOCIATE') });
 

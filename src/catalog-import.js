@@ -9,9 +9,10 @@
 import { strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimiter, decodeBytes, toCsv } from './prices.js';
-import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
+import { normalizeRecord, validateRecord, toNumList, toNum, polesOf, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
 import { t, tc } from './i18n.js';
 import { csvDec } from './csvout.js';
+import { parseCableText } from './cabletext.js';
 
 const headKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
 
@@ -87,7 +88,7 @@ const ALIAS = (() => {
 
 /** Birimi belirleyici olan tek harfli başlıklar: "S [kVA]" trafo gücü (S [mm²] kesit), "P [kW]" güç (Pk değil) */
 function unitOverride(bare, unit) {
-  if (bare === 's' || bare === 'sn') {
+  if (bare === 's' || bare === 'sn' || bare === 'guc') {
     if (unit === 'kva') return { key: 'Sr_kVA', scale: 1 };
     if (unit === 'mva') return { key: 'Sr_kVA', scale: 1000 };
   }
@@ -97,10 +98,43 @@ function unitOverride(bare, unit) {
   }
   return null;
 }
-const WATT_KEYS = new Set(['Pk_W', 'P0_W', 'P_W']);
+
+/** Alanın kabul ettiği birimler → kayıttaki birime çarpan. Tabloda olmayan ölçü birimi reddedilir (sütun eşlenmez), 1 sayılmaz */
+const MM = { mm: 1, cm: 10, m: 1000, in: 25.4, inch: 25.4 }, KA = { ka: 1, a: 0.001 }, WATT = { w: 1, kw: 1000 }, OHM_KM = { 'ohm/km': 1, 'mohm/m': 1, 'ohm/m': 1000 };
+const FIELD_UNITS = {
+  In: { a: 1, ka: 1000, ma: 0.001 }, Ue: { v: 1, kv: 1000 }, f: { hz: 1 }, Icn_kA: KA, Icu_kA: KA, Ics_kA: KA, IdN_mA: { ma: 1, a: 1000 }, S_mm2: { mm2: 1 },
+  R20: OHM_KM, X: OHM_KM, Tmax_C: { c: 1 }, Sr_kVA: { kva: 1, mva: 1000, va: 0.001 }, uk_pct: { '%': 1 }, Pk_W: WATT, P0_W: WATT, P_W: WATT,
+  Ur_lv_V: { v: 1, kv: 1000 }, Ur_hv_kV: { kv: 1, v: 0.001 }, Pv: { 'w/kutup': 1, 'w/pole': 1, 'w/pol': 1, w: 1, kw: 1000 }, W: MM, H: MM, D: MM, weight: { kg: 1, g: 0.001, gr: 0.001, gram: 0.001, t: 1000 },
+};
+/** Ölçü birimi sayılan yazımlar; bunların dışındaki ayraç içi metin ("Ağırlık [net]", "Fiyat (TL)") açıklamadır */
+const UNITS = new Set([...Object.values(FIELD_UNITS).flatMap((u) => Object.keys(u)), 'ua', 'mv', 'mw', 'gva', 'hp', 'ft', 'lb', 'lbs', 'oz', 'awg', 'mcm', 'kcmil', 'cm2', 'm2', 'khz', 'mhz', 'ohm', 'mohm', 'kohm', 'ohm/kft', 'ohm/1000ft', 'pu', 'var', 'kvar', 'kwh', 'kj']);
+const unitKey = (s) => fold(s).replace(/[\s.°]/g, '').replace(/[µμ]/g, 'u').replace(/[ωΩ]/g, 'ohm').replace(/²|\^2/g, '2').replace(/^(k?v|k?a|ma)(ac|dc|~|=|rms|eff)$/, '$1');
+/** Ayraç içindeki ölçü birimi: "Icn [A]" → 'a'; alanın kendi simgesi ("Anma akımı (In)", "Genişlik (W)") birim değildir; birim yoksa null */
+function unitOf(cell, key) {
+  const l = [...String(cell ?? '').matchAll(/[[(](.*?)[\])]/g)].map((m) => m[1]).filter((x) => ALIAS.get(headKey(x))?.key !== key).map(unitKey);
+  return l.find((u) => FIELD_UNITS[key]?.[u]) ?? l.find((u) => UNITS.has(u)) ?? null;
+}
+/** Başlıktaki birimin alana çarpanı: birim yazılmamışsa 1, alanın birimine çevrilemiyorsa null */
+export function headerScale(cell, key) {
+  const u = unitOf(cell, key), tab = FIELD_UNITS[key];
+  return u == null || !tab ? 1 : tab[u] ?? null;
+}
+
+/** Liste hücresinin çarpanı: birim, sayının hemen ardındaki yazımdır ("30 mA Tip A" → mA; "16 C" eğri, "5G" damardır). Yazılmamışsa sütununki; çevrilemeyen ya da karışık birimde null */
+function cellScale(raw, m) {
+  const tab = FIELD_UNITS[m.key];
+  const l = tab && typeof raw === 'string' ? [...raw.replace(/\(.*?\)/g, ' ').matchAll(/\d\s*([^\d\s.,;/|()-]+)/g)].map((x) => unitKey(x[1])).filter((u) => UNITS.has(u) && (tab[u] || !/^[cgmt]$/.test(u))) : [];
+  return !l.length ? m.scale || 1 : l.every((u) => u === l[0]) ? tab[l[0]] ?? null : null;
+}
 
 /** Başlık hücresi → {key, scale} | null. Birim ekleri ("In [A]", "Pk (kW)") anahtar sonunda kalır, eşanlamlı yoksa birimsiz denenir */
 export function matchHeader(cell) {
+  const m = headerField(cell);
+  return m && m.scale == null ? null : m;
+}
+/** matchHeader gibi; birimi alana çevrilemeyen başlıkta scale: null */
+function headerField(cell) {
+  cell = String(cell ?? '').replace(/[ΔδΔ∆]/g, 'd'); // "IΔn [A]" anma akımı "In [A]" değildir
   const k = headKey(cell);
   if (!k) return null;
   const unitM = String(cell).match(/[[(](.*?)[\])]/);
@@ -109,12 +143,8 @@ export function matchHeader(cell) {
   const ov = unitM && bare ? unitOverride(bare, unit) : null;
   if (ov) return ov;
   if (ALIAS.has(k)) return ALIAS.get(k);
-  if (bare && ALIAS.has(bare)) {
-    const a = ALIAS.get(bare);
-    if (WATT_KEYS.has(a.key)) return { key: a.key, scale: /^kw$/.test(unit) ? 1000 : 1 };
-    return a;
-  }
-  return null;
+  const a = bare ? ALIAS.get(bare) : null;
+  return a ? { key: a.key, scale: unitOf(cell, a.key) ? headerScale(cell, a.key) : a.scale } : null;
 }
 
 /**
@@ -191,6 +221,10 @@ export function mapRows(rows, o = {}) {
   // sayısal sütunların ondalık ayracı sütun bazında kestirilir
   const decs = mapping.map((m, i) => (m && ['num', 'int', 'list'].includes(FIELD[m.key]?.type) ? detectDecimal(body.map((r) => (typeof r[i] === 'string' ? r[i] : '')), hint) : null));
   const records = [], errors = [], warnings = [], ids = new Set();
+  head.forEach((c, i) => {
+    const m = mapping[i] ? null : headerField(c);
+    if (m && m.scale == null) warnings.push({ row: 1, msg: t('{field}: "{head}" sütununun birimi çevrilemiyor, sütun alınmadı', { field: FIELD[m.key].label, head: c }) });
+  });
   const date = o.sourceDate || new Date().toISOString().slice(0, 10);
   body.forEach((row, j) => {
     const rowNo = j + 1 + (header ? 1 : 0);
@@ -203,14 +237,18 @@ export function mapRows(rows, o = {}) {
       if (raw == null || String(raw).trim() === '') return;
       let v;
       if (f.type === 'num' || f.type === 'int') {
-        v = parseNumber(raw, decs[i]);
+        v = (m.key === 'poles' && /[a-z]/i.test(raw) ? polesOf(raw) : null) ?? parseNumber(raw, decs[i]);
         if (v == null) { warnings.push({ row: rowNo, msg: t('{field}: sayı değil ("{raw}")', { field: f.label, raw }) }); return; }
-        v *= m.scale || 1;
-        if (f.type === 'int') v = Math.round(v);
+        if (m.scale && m.scale !== 1) v = +(v * m.scale).toPrecision(12);
+        if (f.type === 'int') {
+          if (Math.abs(v - Math.round(v)) > 1e-6) { warnings.push({ row: rowNo, msg: t('{alan}: tam sayı olmalı (girilen "{v}")', { alan: f.label, v: String(raw) }) }); return; }
+          v = Math.round(v);
+        }
       } else if (f.type === 'list') {
-        v = typeof raw === 'number' ? [raw] : decs[i] === '.' ? toNumList(String(raw).replace(/,/g, '/')) : toNumList(decs[i] === ',' ? ungroup(raw) : raw);
+        const own = cellScale(raw, m); // hücrede yazan birim ("0,03 A") başlığınkinden önce gelir
+        v = own == null ? [] : typeof raw === 'number' ? [raw] : decs[i] === '.' ? toNumList(String(raw).replace(/(?<![\d.,])[1-9],\d{3}(?![\d,])/g, (x) => x.replace(',', '')).replace(/,/g, '/')) : toNumList(decs[i] === ',' ? ungroup(raw) : raw);
         if (!v.length) { warnings.push({ row: rowNo, msg: t('{field}: sayı listesi değil ("{raw}")', { field: f.label, raw }) }); return; }
-        if (m.scale && m.scale !== 1) v = v.map((x) => x * m.scale);
+        if (own !== 1) v = v.map((x) => +(x * own).toPrecision(12));
       } else if (f.type === 'tags') v = String(raw).split(/[,;]/).map((s) => s.trim()).filter(Boolean);
       else if (f.type === 'kind') {
         const s = String(raw).trim().toUpperCase();
@@ -260,10 +298,10 @@ export function completeFromText(rec) {
     if (!rec.electrical.rcdType && r.type) rec.electrical.rcdType = r.type;
   }
   if (rec.kind === 'CABLE') {
-    const m = /(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i.exec(text);
+    const p = parseCableText(text);
     rec.electrical = rec.electrical || {};
-    if (m && rec.electrical.S_mm2 == null) rec.electrical.S_mm2 = +m[2].replace(',', '.');
-    if (m && rec.electrical.cores == null) rec.electrical.cores = [+m[1]];
+    if (p && rec.electrical.S_mm2 == null) rec.electrical.S_mm2 = p.S;
+    if (p && rec.electrical.cores == null) rec.electrical.cores = [p.single ? 1 : p.cores];
     if (!rec.series) { const t = /\b(N2XH|NYY|NYM|NHXMH|N2XY|NYAF|H07RN-F|H05VV-F|NAYY|NA2XY)\b/i.exec(text); if (t) rec.series = t[1].toUpperCase(); }
   }
   return rec;
@@ -273,6 +311,22 @@ export function completeFromText(rec) {
 
 const getPath = (o, p) => p.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
 const cellNum = (n) => String(+(+n).toPrecision(10)).replace('.', csvDec());
+/** CSV sütunu olmayan kayıt bölümleri ({ad: adet}): bu bilgiler CSV dosyasına yazılamaz, JSON paketi hepsini taşır */
+export function csvLoss(records) {
+  const has = new Set(TARGET_FIELDS.map((f) => f.path)), out = {};
+  const skip = /^(schema|source|commercial\.priceDate|classification\.features)(\.|$)/;
+  const walk = (v, p, hit) => {
+    if (v == null || v === '' || v === false || has.has(p) || skip.test(p) || p === 'trip.kind') return;
+    if (typeof v !== 'object') { hit.add(p); return; }
+    if (Array.isArray(v)) { if (v.length) hit.add(p); return; }
+    for (const k of Object.keys(v)) walk(v[k], p ? `${p}.${k}` : k, hit);
+  };
+  for (const r of records) {
+    const hit = new Set(); walk(r, '', hit);
+    for (const k of new Set([...hit].map((p) => (/^(electrical|trip|losses|mech|classification|commercial)\./.test(p) ? p : p.split('.')[0])))) out[k] = (out[k] || 0) + 1;
+  }
+  return out;
+}
 /** Kayıtlar → ';' ayraçlı CSV (UTF-8 BOM); başlıklar TARGET_FIELDS.head (geri okumada aynı eşleme bulunur) */
 export function catalogCsv(records, fields = TARGET_FIELDS) {
   const used = fields.filter((f) => records.some((r) => { const v = getPath(r, f.path); return v != null && v !== '' && !(Array.isArray(v) && !v.length); }));

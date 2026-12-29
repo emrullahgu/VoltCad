@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (последняя точка характеристики {last} А: принято её время)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "Ни один аппарат защиты не отключает ток повреждения",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Расстояние между осями s = {s} мм невозможно: меньше наружного диаметра трубы ({min} мм) — проверьте единицу измерения (мм); для укладки вплотную оставьте поле пустым",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Расстояние между осями s = {s} мм невозможно: меньше наружного диаметра кабеля ({min} мм) — проверьте единицу измерения (мм); для укладки вплотную оставьте поле пустым",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: защита не срабатывает при токе дуги, дуга не погаснет за заявленные {t_s} с ({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "Координация защит: {name} → {name2}, {label}: при токе повреждения {I} А не срабатывает ни один из двух аппаратов, повреждение не отключается",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "Тепловой износ трансформатора проверить нельзя: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "нижестоящий аппарат не срабатывает при этом токе, срабатывание вышестоящего аппарата не подтверждено",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "ни нижестоящий, ни вышестоящий аппарат не срабатывает при этом токе: ток повреждения не отключается",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "нижестоящий и вышестоящий аппараты не срабатывают при этом токе; {dev} отключает повреждение за {t} с (резервная защита)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "требуется {stage} {param} = {v}, максимум реле {max}: в этом диапазоне уставок недостижимо",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "суточный профиль нагрузки — вымышленный пример, пиковая нагрузка не характеризует остальные часы; введите реальный почасовой профиль",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "применить нельзя: CTI недостижим в диапазоне уставок реле",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: этикетка дугового разряда на чертеже устарела — указано на этикетке → текущий результат: {list}. Удалите этикетку и разместите её заново командой ARKETIKET",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v} вне диапазона уставок реле ({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: время отключения в тепловой зоне зависит от производителя — введите характеристику производителя",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: номинальное напряжение Un не введено — не рассчитано, этикетка не формируется",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "Время отключения в сценарии {v} неизвестно ({why}) — наихудший случай определить невозможно, этикетка не формируется",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "Включите в вышестоящем аппарате ступень, реагирующую на этот ток (I0> при замыкании на землю), или выберите нижестоящий аппарат, срабатывающий при этом токе"
+}

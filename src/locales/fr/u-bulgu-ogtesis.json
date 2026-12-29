@@ -6,7 +6,7 @@
   "\"{name}\" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil": "Le folio unifilaire « {name} » est périmé : les puissances, câbles ou valeurs de court-circuit qui y figurent diffèrent du projet",
   "\"{key}\" tek hat paftasının işletme modu artık yok": "Le mode d’exploitation du folio unifilaire « {key} » n’existe plus",
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "Maillage de terre : la note du dessin affiche un ancien résultat (maintenant Rg = {Rg} Ω, Em = {Em} V)",
-  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "Maillage de terre : la tension de contact admissible (UTp) n’a pas pu être déterminée, le contrôle réglementaire n’a pas été effectué",
+  "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi": "Maillage de terre : la tension de contact admissible (UTp) n’a pas pu être déterminée, la conformité réglementaire n’a pas pu être vérifiée",
   "Ik maks yenile ({Ik} kA)": "Actualiser Ik max ({Ik} kA)",
   "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "La limite d’énergie réactive n’a pas pu être vérifiée : relevés manquants pour {n} période(s).",
   "Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "Vieillissement thermique du transformateur non vérifiable : la charge du transformateur est inconnue (profil d’exemple fictif)",

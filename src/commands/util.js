@@ -5,9 +5,15 @@ import { undoOwn } from '../undomem.js';
 import { prompt } from '../prompt.js';
 import { linePath, lenLabel } from '../editor.js';
 import { ang, dist } from '../cmdgeom.js';
+import { Z_GIVEN } from '../model3d.js';
 
 export const D2R = Math.PI / 180;
-export const XY = (p) => ({ x: p[0], y: p[1], z: 0 });
+/** Yazılan / yakalanan kot (3. bileşen) korunur; Z_GIVEN: geçerli ELEVATION eklenmez (kot 0 yazılmış olsa da) */
+export const XY = (p) => { const q = { x: p[0], y: p[1], z: p[2] || 0 }; if (p.length > 2) Z_GIVEN.add(q); return q; };
+/** p noktası q'nun kotunda (q'da kot verilmemişse p de kotsuz) */
+export const atZ = (p, q) => (q?.length > 2 ? [p[0], p[1], q[2]] : [p[0], p[1]]);
+/** Düz polyline'ın kotu ilk noktanınkidir (AutoCAD) */
+export const elevOf = (p) => (p?.length > 2 ? { elevation: p[2] } : {});
 export const UP = { x: 0, y: 0, z: 1 };
 export const msg = (ed, s, err = false) => ed.app.message?.(s, err);
 export const clearSel = (ed) => { ed.sel.clear(); ed.selectionChanged(); };

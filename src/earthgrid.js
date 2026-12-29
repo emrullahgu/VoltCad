@@ -83,7 +83,8 @@ export function gridLayout(o) {
   if (!(Lx > 0) || !(Ly > 0)) return { error: t('Ağ boyutları Lx, Ly > 0 olmalı') };
   let nX, nY;
   if (o.mode === 'N') {
-    nX = Math.round(num(o.nX)); nY = Math.round(num(o.nY));
+    nX = num(o.nX); nY = num(o.nY);
+    for (const [alan, v] of [['nX', nX], ['nY', nY]]) if (Number.isFinite(v) && !Number.isInteger(v)) return { error: t('{alan}: tam sayı olmalı (girilen "{v}")', { alan, v: String(v) }) };
     if (!(nX >= 2) || !(nY >= 2)) return { error: t('Her yönde en az 2 iletken olmalı') };
   } else {
     const D = num(o.D);
@@ -271,7 +272,7 @@ export function ieee80(o) {
   const valid = rangeTs && (rangeEm || (GPR * kDf <= Etouch && (UTp == null || GPR * kDf <= UTp)));
   // ölçüt başına karar: aşım her zaman uygunsuzdur; sağlanan ölçüt ancak kanıtlanabiliyorsa true, yoksa null (kontrol edilemedi)
   const judge = (ok, E, lim) => (!ok ? false : valid && E * kDf <= lim ? true : null);
-  const verdict = { touch: judge(checks.touch, cm.Em, Etouch), step: judge(checks.step, cs.Es, Estep), ...(UTp != null ? { etty: judge(checks.etty, cm.Em, UTp) } : {}) };
+  const verdict = { touch: judge(checks.touch, cm.Em, Etouch), step: judge(checks.step, cs.Es, Estep), ...(UTp != null ? { etty: utp.beyond && checks.etty ? null : judge(checks.etty, cm.Em, UTp) } : {}) };
   const dfUnknown = pass && !(cm.Em * kDf <= Etouch && cs.Es * kDf <= Estep && (UTp == null || cm.Em * kDf <= UTp));
   return {
     ok: true, errors, warnings, warningsOut, weight,
@@ -282,7 +283,7 @@ export function ieee80(o) {
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
     checks, verdict, UTp, utp, rFactor, IE, UE, tUTp,
-    safe: pass && valid && !dfUnknown, undetermined: pass && (!valid || dfUnknown), dfUnknown: dfUnknown && valid, rangeTs, rangeEm,
+    safe: pass && valid && !dfUnknown && !utp.beyond, undetermined: pass && (!valid || dfUnknown || !!utp.beyond), dfUnknown: dfUnknown && valid, utpBeyond: pass && valid && !dfUnknown && !!utp.beyond, rangeTs, rangeEm,
   };
 }
 
@@ -395,19 +396,28 @@ export function entityRectFrame(e, ref) {
 /** Çizimdeki notun sonuç satırı */
 const gridNoteLine = (r, fmt = (v) => fmtNOut(v, 2)) => `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`;
 /**
- * Sonuç satırı şimdiki hesaba uymayan ağ notlarının nesne kimlikleri. Yalnız rakamlar ve ≤ / > işaretleri karşılaştırılır (dil ve ayırıcı değişse de geçerli). Projede tek
- * ağ hesabı tutulur: güncel bir not varsa öbürleri başka ağın notu sayılır, bildirilmez.
+ * Çizimdeki ağ notları şimdiki hesapla: {old: uymayanların nesne kimlikleri, current: uyan not sayısı}. Yalnız rakamlar ve ≤ / > işaretleri karşılaştırılır
+ * (dil ve ayırıcı değişse de geçerli). Her not ayrı değerlendirilir: projede tek ağ hesabı tutulur, uymayan not başka ağın da olabilir ama doğrulanmamıştır.
  */
-export function gridNoteStale(doc, r) {
-  if (!r?.ok || !doc?.order) return [];
+export function gridNotes(doc, r) {
+  if (!r?.ok || !doc?.order) return { old: [], current: 0 };
+  let current = 0;
   const digits = (s) => s.slice(s.indexOf('IEEE 80: Rg')).replace(/\\U\+2264/gi, '≤').replace(/[^\d≤>]/g, ''), now = digits(gridNoteLine(r)), old = [];
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'MTEXT' || typeof e.text !== 'string' || !e.text.includes('IEEE 80: Rg')) continue;
-    if (digits(e.text) === now) return [];
-    old.push(id);
+    if (digits(e.text) === now) current++; else old.push(id);
   }
-  return old;
+  return { old, current };
+}
+/** Şimdiki hesaba uymayan notların kimlikleri */
+export const gridNoteStale = (doc, r) => gridNotes(doc, r).old;
+/** Uymayan not bulgusu (pencere, rapor, MESAJLAR ortak): {severity, text} ya da null. Uyan not da varsa ötekiler başka ağın olabilir: kontrol edilemedi */
+export function gridNoteIssue(doc, r, { out = false } = {}) {
+  const { old, current } = gridNotes(doc, r), T = out ? tOut : t, F = out ? fmtNOut : fmtN;
+  if (!old.length) return null;
+  return current ? { severity: 'unchecked', text: T('Topraklama ağı: çizimde şimdiki hesaba uymayan başka notlar var ({n}; başka ağ ya da eski hesap), sonuçları kontrol edilemedi', { n: old.length }) }
+    : { severity: 'warning', text: T('Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)', { Rg: F(r.Rg, 2), Em: F(r.Em, 2) }) };
 }
 
 /**

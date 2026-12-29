@@ -21,8 +21,9 @@ import { PAPERS, buildPdf, basePdfFonts } from './pdf.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { rowDeviceText } from './selectivity.js';
-import { computeProject, computePanel, mainRcdLabel, KINDS as PANEL_KINDS, rcdLabel, rowIb, rowStatus, rowStatusText } from './panel.js';
-import { parallelCount } from './boq.js';
+import { computeProject, computePanel, mainRcdLabel, KINDS as PANEL_KINDS, rcdLabel, rowIb, rowStatus, rowVerdictText } from './panel.js';
+import { lineLen } from './boq.js';
+import { cableShown } from './cabletext.js';
 import { scheduleDrift, driftFor } from './autocircuit.js';
 import { unitToMeter } from './calc.js';
 import { diagramClassifier } from './diagsym.js';
@@ -33,6 +34,7 @@ import { parseMarker } from './schemgen.js';
 import { isCableDef } from './cables.js';
 import { panelCircuits } from './cabinet/schemdev.js';
 import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut, tnOut } from './i18n.js';
+import { rowKey } from './loadwords.js';
 import { toOut, dateOut, pctOut } from './i18nout.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -124,7 +126,7 @@ export function normalizeForm(o, { sources = null } = {}) {
   f.sort = normalizeSort(o.sort);
   f.filter = (Array.isArray(o.filter) ? o.filter : o.filter ? [o.filter] : []).filter((x) => isObj(x) && x.field).map((x) => {
     const op = FILTER_OPS.includes(x.op) ? x.op : 'eq';
-    if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(t('Süzgeç işleci "{op}" tanınmadı, "eq" kullanıldı', { op: x.op }));
+    if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(t('Filtre işleci "{op}" tanınmadı, "eq" kullanıldı', { op: x.op }));
     return { field: str(x.field), op, value: x.value };
   });
   f.totals = isObj(o.totals) ? { label: str(o.totals.label || N_('TOPLAM')), fields: (Array.isArray(o.totals.fields) ? o.totals.fields : []).map(str), count: !!o.totals.count } : null;
@@ -345,17 +347,18 @@ function bomRows(ctx, form) {
         if (pn.feeder?.catalogId) add('c:' + pn.feeder.catalogId, recBase(catOf(ctx, pn.feeder.catalogId), pn.feeder.catalogId), 1, tag, 'pan'); else open('VC_MCB', tag);
       }
       const keys = new Map([...panelCircuits(pn)].map(([k, x]) => [x.raw, k]));
-      for (const c of pn.circuits || []) {
+      for (const [i, c] of (pn.circuits || []).entries()) {
         const key = keys.get(c), drawn = (b) => key && schem.has(`${key}|${b}`); // SEMAURET sembolü aynı cihazı zaten yazdıysa bir daha yazılmaz
-        if (!c.catalogId && !drawn('VC_KORUMA_TETIK')) open('VC_MCB', `${pn.name}/${c.no}`);
-        if (c.rcd && !c.rcdCatalogId && catOf(ctx, c.catalogId)?.kind !== 'RCBO' && !drawn('VC_KAK_TETIK')) open('VC_KAK', `${pn.name}/${c.no}`);
+        if (!c.catalogId && !drawn('VC_KORUMA_TETIK')) open('VC_MCB', `${pn.name}/${rowKey(c, i)}`);
+        if (c.rcd && !c.rcdCatalogId && catOf(ctx, c.catalogId)?.kind !== 'RCBO' && !drawn('VC_KAK_TETIK')) open('VC_KAK', `${pn.name}/${rowKey(c, i)}`);
       }
       if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, tOut('{name} ana şalter', { name: pn.name }), 'pan');
-      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0) * parallelCount(pn.feeder), tOut('{name} besleme', { name: pn.name }), 'pan');
-      for (const c of pn.circuits || []) {
-        if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${c.no}`, 'pan');
-        if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${c.no}`, 'pan');
-        if (c.cableCatalogId) add('m:' + c.cableCatalogId, recBase(catOf(ctx, c.cableCatalogId), c.cableCatalogId, 'm'), num(c.L, 0) * parallelCount(c), `${pn.name}/${c.no}`, 'pan');
+      const line = (c) => (c?.busway ? (catOf(ctx, c.busway.type) ? c.busway.type : null) : c?.cableCatalogId); // bara kanalında atamadan önceki kablonun kaydı listeye girmez
+      if (line(pn.feeder)) add('m:' + line(pn.feeder), recBase(catOf(ctx, line(pn.feeder)), line(pn.feeder), 'm'), lineLen(pn.feeder), tOut('{name} besleme', { name: pn.name }), 'pan');
+      for (const [i, c] of (pn.circuits || []).entries()) {
+        if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${rowKey(c, i)}`, 'pan');
+        if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${rowKey(c, i)}`, 'pan');
+        if (line(c)) add('m:' + line(c), recBase(catOf(ctx, line(c)), line(c), 'm'), lineLen(c), `${pn.name}/${rowKey(c, i)}`, 'pan');
       }
     }
   }
@@ -400,10 +403,10 @@ function panelRows(ctx) {
       const st = rowStatus(pn, c);
       const rec = catOf(ctx, c.catalogId);
       out.push({
-        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
-        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
-        cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
-        okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : !c.okIz ? tOut('YETERSİZ') : stale ? tOut('kontrol edilemedi') : tOut('uygun'), result: rowStatusText(stale && st === 'ok' ? 'unchecked' : st, tOut), catalogId: c.catalogId || '', description: rec?.description || '',
+        panel: pn.name, parent: pn.parent || '', no: rowKey(c), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
+        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb || c.IrUsed ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
+        cable: str(cableShown(c, tOut)), S: c.busway ? null : num(c.S, null), L: num(c.L, null), pct: num(c.pctMax ?? c.pct, null), cum: num(c.cumMax ?? c.cum, null),
+        okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : !c.okIz ? tOut('YETERSİZ') : stale ? tOut('kontrol edilemedi') : tOut('uygun'), result: rowVerdictText(stale && st === 'ok' ? 'unchecked' : st, c, tOut), catalogId: c.catalogId || '', description: rec?.description || '',
         panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',
       });
     }
@@ -882,7 +885,7 @@ export async function reportPdf(rep, { base = null } = {}) {
 
 async function blankPage(title) {
   const D = new PdfDoc({ W: 297, H: 210, chrome: false, title });
-  D.text(20, 105, tOut('{title} — pafta çizdirilemedi', { title }), 12);
+  D.text(20, 105, tOut('{title} — pafta yazdırılamadı', { title }), 12);
   return (await D.render()).pages[0];
 }
 

@@ -29,9 +29,12 @@ import { topology, followsGrid, branchClosed, NORMAL_MODE, modesOf, couplingGaps
 import { resolveBus, buildNetModel } from './model.js';
 import { powerMismatchText } from '../netgraph.js';
 import { electricalP, isSpare, kindOf, rowLimits } from '../panel.js';
+import { rowKey, findRow } from '../loadwords.js';
+import { phaseDemand, worstPhase } from '../rules/panel-level.js';
 import { cosGiven } from '../verdict.js';
 import { requiredQc, stepPlan, resonance, tanOf } from '../compensation.js';
 import { RHO20, ALPHA20 } from '../losses.js';
+import { neutralS } from '../cabletext.js';
 import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
@@ -163,7 +166,7 @@ export function cableImpedance(c = {}, { theta = 55, thetaCut = null, rMode = 'i
   if (!(L > 0) || !S) return { Z: C(), Zn: C(), R20: null, Xkm: xkm, src: '', L, n, mat, ok: false };
   const r = cableR20(S, mat, { rMode, R20: cat?.R20 });
   const Rk = rAtTheta(r.R20, theta, mat);
-  const SN = pos(c.SN) ?? S;
+  const SN = neutralS(c) ?? S;
   const rN = cableR20(SN, mat, { rMode, R20: SN === S ? cat?.R20 : null });
   const RNk = rAtTheta(rN.R20, theta, mat);
   const km = L / 1000;
@@ -218,6 +221,10 @@ const V4 = () => [C(), C(), C(), C()];
 const add4 = (a, b) => [X.add(a[0], b[0]), X.add(a[1], b[1]), X.add(a[2], b[2]), X.add(a[3], b[3])];
 const sub4 = (a, b) => [X.sub(a[0], b[0]), X.sub(a[1], b[1]), X.sub(a[2], b[2]), X.sub(a[3], b[3])];
 const scale4 = (a, k) => a.map((z) => X.scale(z, k));
+/** a += b (yerinde; a yalnız çözücünün kendi toplamıdır) */
+const acc4 = (a, b) => { for (let c = 0; c < 4; c++) { a[c].re += b[c].re; a[c].im += b[c].im; } };
+/** a − z·i: karmaşık çarpım ara nesnesi olmadan */
+const drop = (a, z, i) => C(a.re - (z.re * i.re - z.im * i.im), a.im - (z.re * i.im + z.im * i.re));
 const ROT = [0, -120, 120];
 
 /** Tek yükün çektiği iletken akımları [Ia, Ib, Ic, In] (kaynaktan yüke yön) — gerilim V = [Va, Vb, Vc, Vn] */
@@ -326,81 +333,75 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
   // yükler
   const loadsAt = new Map();
   for (const ld of net.loads || []) if (nodes.has(ld.node)) { if (!loadsAt.has(ld.node)) loadsAt.set(ld.node, []); loadsAt.get(ld.node).push(ld); }
-  // başlangıç gerilimi: kaynak EMK'sı
-  const V = new Map();
-  for (const k of order) { const E = srcOf.get(rootOf.get(k)).Ev; V.set(k, [E[0], E[1], E[2], C()]); }
   const J = links.map(() => V4());
   const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks >= 0 ? +nodes.get(k).ks : 1) : 1); // ks = 0: talep profili etkin katsayısı 0 (ör. yalnız yedek devreler)
   const Uref = Math.max(1, ...[...srcOf.values()].map((s) => X.abs(s.Ev[0])));
+  // Süpürme düğümün `order` sırasıyla çalışır; üst düğüm, dal ve katsayı bir kez çözülür (büyük projede pano cetveli her değişiklikte yük akışını yeniden ister)
+  const at = new Map(order.map((k, i) => [k, i])), N = order.length;
+  const steps = order.map((k) => { const p = parent.get(k), b = p ? branches.get(p.branch) : null; return { up: p ? at.get(p.from) : -1, b, s: b ? null : srcOf.get(k), ks: ks(k), coupling: b?.kind === 'coupling' }; });
+  const lds = [...loadsAt].filter(([k]) => energized.has(k)).flatMap(([k, arr]) => arr.map((ld) => ({ ld, i: at.get(k) })));
+  const ends = links.map((L) => [at.get(L.a), at.get(L.b)]);
+  // başlangıç gerilimi: kaynak EMK'sı
+  let v = order.map((k) => { const E = srcOf.get(rootOf.get(k)).Ev; return [E[0], E[1], E[2], C()]; });
   let it = 0, converged = false, dVmax = Infinity, mMax = 0;
-  let Ibr = new Map(), Iout = new Map(), Iload = new Map();
+  const ibr = new Array(N), iout = new Array(N); // düğümün üst dal akımı; kökte kaynak akımı
   for (it = 1; it <= maxIt; it++) {
     // yük akımları
-    Iload = new Map();
-    const D = new Map(), F = new Map();
-    for (const k of order) { D.set(k, V4()); F.set(k, V4()); }
-    for (const [k, arr] of loadsAt) {
-      if (!energized.has(k)) continue;
-      for (const ld of arr) {
-        const I = loadCurrents(ld, V.get(k));
-        Iload.set(ld.id, I);
-        if (ld.fixed) F.set(k, add4(F.get(k), I)); else D.set(k, add4(D.get(k), I));
-      }
-    }
-    links.forEach((L, i) => { F.set(L.a, add4(F.get(L.a), J[i])); F.set(L.b, sub4(F.get(L.b), J[i])); });
+    const D = Array.from({ length: N }, V4), F = Array.from({ length: N }, V4);
+    for (const { ld, i } of lds) acc4((ld.fixed ? F : D)[i], loadCurrents(ld, v[i]));
+    ends.forEach(([p, q], i) => { acc4(F[p], J[i]); F[q] = sub4(F[q], J[i]); });
     // geri süpürme
-    Ibr = new Map();
-    for (let i = order.length - 1; i >= 0; i--) {
-      const k = order[i], p = parent.get(k);
-      if (!p) continue;
-      const Dk = scale4(D.get(k), ks(k));
-      Ibr.set(k, add4(Dk, F.get(k)));
+    for (let i = N - 1; i >= 0; i--) {
+      const { up, b, ks: kk, coupling } = steps[i];
+      if (!b) continue;
+      const Dk = scale4(D[i], kk), I = ibr[i] = add4(Dk, F[i]);
       // kuplajdan karşı baraya geçen akım o panonun devresi değildir: kendi ks'si uygulanmıştır, besleyen panonun ks'siyle ikinci kez küçültülmez
-      if (branches.get(p.branch).kind === 'coupling') { F.set(p.from, add4(F.get(p.from), Ibr.get(k))); continue; }
-      D.set(p.from, add4(D.get(p.from), Dk)); F.set(p.from, add4(F.get(p.from), F.get(k)));
+      if (coupling) { acc4(F[up], I); continue; }
+      acc4(D[up], Dk); acc4(F[up], F[i]);
     }
-    Iout = new Map();
-    for (const r of srcOf.keys()) Iout.set(r, add4(D.get(r), F.get(r)));
+    for (let i = 0; i < N; i++) if (steps[i].s) iout[i] = add4(D[i], F[i]);
     // ileri süpürme
     dVmax = 0;
-    const Vn = new Map();
-    for (const k of order) {
-      const p = parent.get(k);
-      let v;
-      if (!p) {
-        const s = srcOf.get(k), I = Iout.get(k);
-        v = [0, 1, 2].map((c) => X.sub(s.Ev[c], X.mul(s.Z, I[c])));
-        v.push(C());
-      } else {
-        const b = branches.get(p.branch), up = Vn.get(p.from), I = Ibr.get(k);
-        v = [0, 1, 2].map((c) => X.sub(up[c], X.mul(b.Z, I[c])));
-        v.push(X.sub(up[3], X.mul(b.Zn, I[3])));
-      }
-      Vn.set(k, v);
-      const o = V.get(k);
-      for (let c = 0; c < 4; c++) dVmax = Math.max(dVmax, X.abs(X.sub(v[c], o[c])));
+    const vn = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const { up, b, s } = steps[i], U = b ? vn[up] : s.Ev, I = b ? ibr[i] : iout[i], Z = b ? b.Z : s.Z, o = v[i];
+      const w = vn[i] = [drop(U[0], Z, I[0]), drop(U[1], Z, I[1]), drop(U[2], Z, I[2]), b ? drop(U[3], b.Zn, I[3]) : C()];
+      for (let c = 0; c < 4; c++) dVmax = Math.max(dVmax, Math.hypot(w[c].re - o[c].re, w[c].im - o[c].im));
     }
-    for (const [k, v] of Vn) V.set(k, v);
+    v = vn;
     // göz dalı akımları
     mMax = 0;
     if (links.length && ZbpInvP) {
-      const m = links.map((L, i) => sub4(sub4(V.get(L.a), V.get(L.b)), [X.mul(L.Z, J[i][0]), X.mul(L.Z, J[i][1]), X.mul(L.Z, J[i][2]), X.mul(L.Zn, J[i][3])]));
-      for (const v of m) for (const z of v) mMax = Math.max(mMax, X.abs(z));
+      const m = links.map((L, i) => sub4(sub4(v[ends[i][0]], v[ends[i][1]]), [X.mul(L.Z, J[i][0]), X.mul(L.Z, J[i][1]), X.mul(L.Z, J[i][2]), X.mul(L.Zn, J[i][3])]));
+      for (const q of m) for (const z of q) mMax = Math.max(mMax, X.abs(z));
       for (let c = 0; c < 4; c++) {
         const inv = c === 3 ? ZbpInvN : ZbpInvP;
-        const dJ = X.matVec(inv, m.map((v) => v[c]));
+        const dJ = X.matVec(inv, m.map((q) => q[c]));
         links.forEach((_, i) => { J[i][c] = X.add(J[i][c], dJ[i]); });
       }
     }
-    const bad = !Number.isFinite(dVmax) || [...V.values()].some((v) => v.some((z) => !X.isFiniteC(z)));
-    if (bad) { dVmax = Infinity; break; }
+    if (!Number.isFinite(dVmax)) { dVmax = Infinity; break; } // sonlu olmayan gerilimin farkı da sonlu değildir
     if (dVmax <= tol * Uref && mMax <= Math.max(tol * Uref, 1e-9)) { converged = true; break; }
   }
+  const V = new Map(), Ibr = new Map(), Iout = new Map(), Iload = new Map();
+  order.forEach((k, i) => V.set(k, v[i]));
+  for (let i = N - 1; i >= 0; i--) if (steps[i].b && ibr[i]) Ibr.set(order[i], ibr[i]);
+  for (const r of srcOf.keys()) if (iout[at.get(r)]) Iout.set(r, iout[at.get(r)]);
   if (it > maxIt) it = maxIt;
   // en son gerilimle yük akımları (raporlanan yük güçleri gerilimle tutarlı olsun)
-  for (const [k, arr] of loadsAt) if (energized.has(k)) for (const ld of arr) Iload.set(ld.id, loadCurrents(ld, V.get(k)));
-  if (!converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, dVmax: nf(dVmax, 4) }), ids: [] });
+  for (const { ld, i } of lds) Iload.set(ld.id, loadCurrents(ld, v[i]));
+  const dead = deadSource(srcOf.values());
+  if (dead) { converged = false; issues.push(dead); } else if (!converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, dVmax: nf(dVmax, 4) }), ids: [] });
   return { nodes, branches, sources: srcOf, parent, rootOf, order, energized, tree, links, J, V, Ibr, Iout, Iload, loads: net.loads || [], iterations: it, converged, dVmax, mismatch: mMax, issues, diversity };
+}
+
+/**
+ * Gerilimi 0, ters ya da sonlu olmayan kaynak (ör. kademe ≤ −%100): çözüm yinelemede dursa da gerilimleri sonuç değildir → yakınsamadı sayılır.
+ * @returns {object|null} bulgu
+ */
+export function deadSource(sources) {
+  const bad = [...sources].filter((s) => (Array.isArray(s.E) ? s.Ev.some((z) => !(X.abs(z) > 0)) : !(+s.E > 0 && Number.isFinite(+s.E))));
+  return bad.length ? { code: 'lfSourceVolt', severity: 'error', text: t('{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi', { list: bad.map((s) => s.name || s.id).join(', ') }), ids: bad.map((s) => s.id) } : null;
 }
 
 /** Ek çözücüler (2e-3): ad → solveLoadFlow ile aynı imzalı işlev. 'ybus' src/net/lfybus.js içe aktarılınca kaydolur. */
@@ -472,8 +473,12 @@ export function summarize(R, { vdRef = 'lv', U0 = null } = {}) {
     const Se = [0, 1, 2].reduce((acc, c) => X.add(acc, X.mul(s.Ev[c], X.conj(I[c]))), C());
     const Vt = R.V.get(k);
     const St = sPow(Vt, I);
-    const S = X.abs(St);
-    sources.set(k, { id: k, name: s.name || k, I, mag: I.slice(0, 3).map((z) => X.abs(z)), In: X.abs(I[3]), S: St, P: St.re / 1e3, Q: St.im / 1e3, kVA: S / 1e3, cos: S > 0 ? Math.abs(St.re) / S : null, Semf: Se, loss: { P: Se.re - St.re, Q: Se.im - St.im }, Sr: s.Sr ?? null, loading: pos(s.Sr) ? (S / 1e3 / s.Sr) * 100 : null, meta: s.meta || null });
+    const S = X.abs(St), mag = I.slice(0, 3).map((z) => X.abs(z)), hi = Math.max(...mag);
+    // sargı / çıkış akımı fazın kendi akımıdır: dengesiz yükte en yüklü fazın I / Ir oranı üç fazın toplam S / Sr oranından büyüktür.
+    // loading üç faz toplamı (S / Sr); loadingMax ikisinin büyüğüdür, yargı onunla verilir (loadPhase: belirleyen faz). Dengeli yükte ikisi aynıdır
+    const Ir = pos(s.Sr) ? (s.Sr * 1e3) / (SQ3 * (pos(s.meta?.U) ?? pos(R.nodes.get(k)?.Un) ?? 400)) : null, loading = pos(s.Sr) ? (S / 1e3 / s.Sr) * 100 : null;
+    const lp = Ir && hi - Math.min(...mag) > 0.01 * hi ? (100 * hi) / Ir : 0, byPhase = loading != null && lp > loading;
+    sources.set(k, { id: k, name: s.name || k, I, mag, In: X.abs(I[3]), S: St, P: St.re / 1e3, Q: St.im / 1e3, kVA: S / 1e3, cos: S > 0 ? Math.abs(St.re) / S : null, Semf: Se, loss: { P: Se.re - St.re, Q: Se.im - St.im }, Sr: s.Sr ?? null, loading, loadingMax: byPhase ? lp : loading, loadPhase: byPhase ? PHASES[mag.indexOf(hi)] : null, Ir, meta: s.meta || null });
   }
   const loads = new Map();
   for (const ld of R.loads) {
@@ -569,14 +574,14 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     } else if (b.kind === 'circuit') {
       const ld = M.nodes.get(b.b);
       pn = byName.get(ld?.pano);
-      row = pn?.circuits?.find((c) => String(c.no) === String(ld?.devre)) || null;
+      row = findRow(pn?.circuits, ld?.devre) || null;
       cab = row ? { ...row, x: pn?.x } : b.cable;
       x = pn?.x; label = `${ld?.name}${ld?.desc ? ' ' + ld.desc : ''}`;
     }
     let z = { Z: C(), Zn: C(), ok: false };
     if (b.busway) z = buswayImpedance(b.busway, { theta: st.thetaVd, thetaCut: st.thetaCut }); // d3b/busbar: bara kanalı dalı
     else if (cab) z = cableImpedance(cab, { ...zc, x: num(x) != null ? +x : X_DEFAULT });
-    const unk = !!cab && !z.ok && b.kind !== 'coupling' && cableUnknown({ L: b.busway ? b.busway.L : cab.L, S: cab.S, busway: b.busway || null });
+    const unk = !!cab && !z.ok && b.kind !== 'coupling' && cableUnknown({ L: b.busway?.L ?? cab.L, S: cab.S, busway: b.busway || null });
     if (unk) unknown.push({ id: bid, a: b.a, b: b.b, label });
     if (z.ok && buswayXUnknown(b)) {
       unknown.push({ id: bid, a: b.a, b: b.b, label: `${label} X′` });
@@ -591,7 +596,7 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
   for (const n of M.nodes.values()) {
     if (n.kind !== 'load') continue;
     const pn = byName.get(n.pano);
-    const row = pn?.circuits?.find((c) => String(c.no) === String(n.devre)) || { desc: n.desc, kind: n.loadKind, P: n.P, cos: n.cos, phase: n.phase };
+    const row = findRow(pn?.circuits, n.devre) || { desc: n.desc, kind: n.loadKind, P: n.P, cos: n.cos, phase: n.phase };
     const kind = kindOf(row);
     if (T.energized.has(n.id) && !n.missingRow && !isSpare(row)) {
       const g = [!(num(n.P) > 0) && 'P', !cosGiven(row.cos) && !n.vfd && 'cos φ'].filter(Boolean);
@@ -682,7 +687,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   // önce sabit gruplar, sonra (alttaki bara önce) otomatik gruplar: her otomatik grup, barada ve altında devrede olan kondansatörden kalan açığı kapatır
   const path = (k) => { const p = []; for (let g = 0; k != null && g < 1e4; g++) { p.push(k); k = base.R.parent.get(k)?.from; } return p; };
   const order = (c) => (c.mode === 'fixed' ? 1e5 : path(resolveBus(M, c.bus)).length);
-  for (const c of [...st.comp].sort((a, b) => order(b) - order(a))) {
+  if (base.S.converged) for (const c of [...st.comp].sort((a, b) => order(b) - order(a))) {
     if (!c.on) continue;
     const k = resolveBus(M, c.bus);
     if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: t('Kompanzasyon barası "{bus}" {v1} — kompanzasyon uygulanmadı', { bus: c.bus, v1: k ? t('bu modda enerjisiz') : t('modelde yok') }), ids: k ? [k] : [], source: 'net' }); continue; }
@@ -728,8 +733,9 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   for (const c of new Map(comps.map((x) => [x.bus, x])).values()) if (c.leading) issues.push({ code: 'compLeading', severity: 'warn', text: t('{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kvar)', { name: c.name, Q: nf(c.after.Q, 1) }), ids: [c.bus], source: 'net' });
   const S = fin.S;
   issues.push(...fin.R.issues);
-  // bulgular: gerilim bandı, ΔU sınırı, kaynak aşırı yükü
-  for (const nd of S.nodes.values()) {
+  // bulgular: gerilim bandı, ΔU sınırı, kaynak aşırı yükü. Yakınsamayan çözümün değerleri son yinelemenin artığıdır: yargı verilmez (bulgu: lfNotConverged / lfSourceVolt)
+  const solved = S.converged;
+  if (solved) for (const nd of S.nodes.values()) {
     if (!nd.energized || M.nodes.get(nd.id)?.kind !== 'bus') continue;
     const lo = Math.min(...nd.Uop), hi = Math.max(...nd.Uop);
     if (lo < st.Umin) issues.push({ code: 'underVoltage', severity: 'warn', text: t('{name}: bara gerilimi %{lo} < %{Umin} (anma faz-nötr gerilimine göre)', { name: nd.name, lo: nf(lo, 1), Umin: nf(st.Umin, 0) }), ids: [nd.id], source: 'net' });
@@ -741,11 +747,12 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     if (!l.energized || l.meta?.cap) continue;
     l.missing = missing.get(l.node) || [];
     // üç sonuç: aşım eksik kabloyla da kesindir; sınırın altında kalmak ancak yol tam biliniyorsa "uygun"dur
-    l.okVd = l.meta?.limT == null || !Number.isFinite(l.dU) ? null : l.dU > l.meta.limT + 1e-9 ? false : l.missing.length ? null : true;
-    if (l.meta?.limT != null && l.dU > l.meta.limT + 1e-9) issues.push({ code: 'vdLimit', severity: 'warn', text: t('{name}{v1}: fazörsel ΔU %{dU} > Σ%e sınırı %{limT}', { name: l.meta.name, v1: l.meta.desc ? ' ' + l.meta.desc : '', dU: nf(l.dU, 2), limT: nf(l.meta.limT, 2) }), ids: [l.id], source: 'net' });
+    l.okVd = !solved || !(l.Umin > 0) || l.meta?.limT == null || !Number.isFinite(l.dU) ? null : l.dU > l.meta.limT + 1e-9 ? false : l.missing.length ? null : true;
+    if (l.okVd === false) issues.push({ code: 'vdLimit', severity: 'warn', text: t('{name}{v1}: fazörsel ΔU %{dU} > Σ%e sınırı %{limT}', { name: l.meta.name, v1: l.meta.desc ? ' ' + l.meta.desc : '', dU: nf(l.dU, 2), limT: nf(l.meta.limT, 2) }), ids: [l.id], source: 'net' });
   }
-  for (const s of S.sources.values()) {
-    if (s.loading != null && s.loading > 100 + 1e-9) issues.push({ code: 'sourceOverload', severity: 'warn', text: t('{name}: yüklenme %{loading} (S = {kVA} kVA > Sr = {Sr} kVA)', { name: s.name, loading: nf(s.loading, 0), kVA: nf(s.kVA, 1), Sr: nf(s.Sr, 0) }), ids: [s.id], source: 'net' });
+  if (solved) for (const s of S.sources.values()) {
+    if (s.loadingMax > 100 + 1e-9 && s.loadPhase) issues.push({ code: 'sourceOverload', severity: 'warn', text: t('{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}', { name: s.name, phase: s.loadPhase, loading: nf(s.loadingMax, 0), I: nf(Math.max(...s.mag), 1), Ir: nf(s.Ir, 1), total: nf(s.loading, 0) }), ids: [s.id], source: 'net' });
+    else if (s.loading != null && s.loading > 100 + 1e-9) issues.push({ code: 'sourceOverload', severity: 'warn', text: t('{name}: yüklenme %{loading} (S = {kVA} kVA > Sr = {Sr} kVA)', { name: s.name, loading: nf(s.loading, 0), kVA: nf(s.kVA, 1), Sr: nf(s.Sr, 0) }), ids: [s.id], source: 'net' });
     const Ilim = s.meta?.Ilim;
     if (Ilim && Math.max(...s.mag) > Ilim) issues.push({ code: 'inverterLimit', severity: 'error', text: t('{name}: faz akımı {v1} A evirici akım sınırını ({Ilim} A) aşıyor', { name: s.name, v1: nf(Math.max(...s.mag), 0), Ilim: nf(Ilim, 0) }), ids: [s.id], source: 'net' });
   }
@@ -770,7 +777,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     l.dUapprox = sum;
     const m = l.meta || {};
     const pr = panelRes?.get?.(m.pano);
-    const row = pr?.rows?.find((r) => !r.virtual && String(r.no) === String(m.devre));
+    const row = findRow(pr?.rows, m.devre);
     l.dUpanel = row?.cum ?? row?.cumLow ?? null;
   }
   for (const nd of S.nodes.values()) {
@@ -798,9 +805,10 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
   const load = [...M.nodes.values()].filter((n) => n.kind === 'load').map((n) => ({ id: n.id, up: up(`P:${n.pano}`) }));
   const gaps = [...M.nodes.values()].filter((n) => n.kind === 'load' && panelRes?.get(n.pano)?.incomplete.includes(String(n.devre)));
   for (const p of list) if (M.switches.has(`M:${p.name}`)) out.set(p.name, { I: 0, mode: '', unk: [] });
-  out.trafo = [];
+  out.trafo = []; out.ib = new Map();
   for (const mode of modes) {
     const L = runLoadFlow({ M, mode, settings, lookup, panelRes }), isl = (k) => L.T.islandOf.get(k), lock = L.T.issues.filter((i) => i.code === 'lockedChanged');
+    branchMax(out.ib, L, M);
     if (lock.length) locked.set(mode, lock); else if (panelRes) out.trafo.push(...modeTrafoLoad(M, L.T, mode, list, panelRes));
     for (const [name, r] of out) {
       const bus = `P:${name}`, bid = M.switches.get(`M:${name}`).branch;
@@ -829,16 +837,36 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
   return out;
 }
 
+/** Dal ve pano ana şalteri ("M:pano") başına en büyük faz akımı; kilitli şalteri çeviren (olamaz) mod katılmaz, çözülemeyen mod map.fail'e yazılır: [{k: 'conv' | 'src', mode}] */
+function branchMax(map, L, M) {
+  const lock = L.T.issues.some((i) => i.code === 'lockedChanged'), k = lock ? '' : !L.S.sources.size ? 'src' : L.converged ? '' : 'conv';
+  if (k) (map.fail ||= []).push({ k, mode: L.mode?.name || '' });
+  if (L.converged && !lock) for (const b of L.S.branches.values()) if (!b.deenergized) { const I = Math.max(...b.mag.slice(0, 3)); if (I > (map.get(b.id) || 0)) map.set(b.id, I); }
+  for (const [id, s] of M.switches) if (id.startsWith('M:') && map.has(s.branch)) map.set(id, map.get(s.branch)); // pano ana şalteri
+  return map;
+}
+/**
+ * Ek kaynağı ve kuplajı olmayan ağda panelNetLoad'un karşılığı: mod akımı yoktur (boş Map), yalnız ib = dal → yük akışı akımı [A]. Cetvel düşen
+ * gerilimdeki akımı 1,05·In ile karşılaştırır (panel.js), BOYUTLANDIR ölçüt 1 ile aynı kural.
+ */
+export function panelLineLoad(list, source, net, { settings = {}, lookup = null, panelRes = null } = {}) {
+  const M = buildNetModel({ project: { list, source }, net: net ?? null }), modes = modesOf(M), out = new Map();
+  out.ib = new Map();
+  for (const mode of modes.length ? modes : [null]) branchMax(out.ib, runLoadFlow({ M, mode, settings, lookup, panelRes }), M);
+  if (modes.length < 2) for (const x of out.ib.fail || []) x.mode = ''; // tek modun adı nota yazılmaz
+  return out;
+}
+
 /**
  * Bir işletme modunda trafoların beslediği talep, bağlı bara kümesi (ada) başına. Talep pano cetvelinin ΣPt / ΣQt değeridir (panelRes), yük akışının değil: aşırı
  * yüklü modda yük akışı çözülemese de bulunur. Beslemesi o modda açık tali panonun payı üst panodan düşülür. Adada jeneratör, KGK, depolama ya da gücü
  * girilmemiş trafo / AG şebeke bağlantısı varsa pay bilinmez (unk); FV üretimi düşülmez.
  */
 function modeTrafoLoad(M, T, mode, list, panelRes) {
-  const isl = (k) => T.islandOf.get(k), out = [], closed = (p) => T.closed.has(M.switches.get(`M:${p.name}`)?.branch), full = (p) => { const r = panelRes.get(p.name), c = Math.max(0.05, r?.cos || 1), P = r?.Pt || 0; return [P, P * Math.sqrt(Math.max(0, 1 / (c * c) - 1))]; };
+  const isl = (k) => T.islandOf.get(k), out = [], closed = (p) => T.closed.has(M.switches.get(`M:${p.name}`)?.branch), full = (p) => { const r = panelRes.get(p.name), c = Math.max(0.05, r?.cos || 1), P = r?.Pt || 0; return [P, P * Math.sqrt(Math.max(0, 1 / (c * c) - 1)), ...phaseDemand(r)]; };
   const demand = (p) => {
     const r = panelRes.get(p.name), k = r?.Pk > 0 ? r.Pt / r.Pk : 0, d = full(p);
-    for (const c of list) if (c.parent === p.name) { const a = full(c), b = closed(c) ? demand(c) : [0, 0]; d[0] -= k * (a[0] - b[0]); d[1] -= k * (a[1] - b[1]); }
+    for (const c of list) if (c.parent === p.name) { const a = full(c), b = closed(c) ? demand(c) : a.map(() => 0); d.forEach((v, i) => { d[i] = v - k * (a[i] - b[i]); }); }
     return d;
   };
   const tops = list.filter((p) => T.energized.has(`P:${p.name}`) && (!list.some((x) => x.name === p.parent) || !closed(p)));
@@ -846,8 +874,8 @@ function modeTrafoLoad(M, T, mode, list, panelRes) {
     const own = tops.filter((p) => isl(`P:${p.name}`) === k), src = (T.supply.get(`P:${own[0].name}`) || []).map((id) => M.nodes.get(id)).filter((n) => n.srcKind !== 'pv');
     const Srs = src.map((n) => (/^(mv)?trafo$/.test(n.srcKind) ? pos(n.params?.Sr) : null)), known = Srs.filter((x) => x != null);
     if (!known.length) continue;
-    const [P, Q] = own.map(demand).reduce((a, d) => [a[0] + d[0], a[1] + d[1]], [0, 0]);
-    out.push({ mode: mode.name, Sr: known.reduce((a, x) => a + x, 0), P, S: Math.hypot(P, Q), names: own.map((p) => p.name), unk: known.length < Srs.length });
+    const [P, Q, ...ph] = own.map(demand).reduce((a, d) => a.map((v, i) => v + d[i]));
+    out.push({ mode: mode.name, Sr: known.reduce((a, x) => a + x, 0), P, S: Math.hypot(P, Q), names: own.map((p) => p.name), unk: known.length < Srs.length, ...worstPhase(ph, Math.hypot(P, Q)) });
   }
   return out;
 }
@@ -864,7 +892,7 @@ export function lossAdapter(L, M) {
   const mags = (b) => (b ? b.mag.map((v) => v) : null);
   const circuit = (pn, row) => {
     if (!row || !pn) return null;
-    const no = String(row.no);
+    const no = rowKey(row);
     if (row.virtual || no.startsWith('→')) {
       const b = S.branches.get(`B:${pn.name}/${no.startsWith('→') ? no : '→' + no}`);
       return b ? (b.deenergized ? [0, 0, 0, 0] : mags(b)) : null;
@@ -919,7 +947,7 @@ export function loadFlowCsv(L) {
   }
   rows.push([]);
   rows.push([tOut('Kaynaklar'), 'S kVA', 'P kW', 'Q kvar', 'cos φ', 'I1 A', 'I2 A', 'I3 A', 'IN A', tOut('yüklenme %'), tOut('iç kayıp kW')]);
-  for (const s of S.sources.values()) rows.push([s.name, fx(s.kVA, 2), fx(s.P, 3), fx(s.Q, 3), fx(s.cos, 3), fx(s.mag[0], 1), fx(s.mag[1], 1), fx(s.mag[2], 1), fx(s.In, 1), fx(s.loading, 1), fx(s.loss.P / 1e3, 3)]);
+  for (const s of S.sources.values()) rows.push([s.name, fx(s.kVA, 2), fx(s.P, 3), fx(s.Q, 3), fx(s.cos, 3), fx(s.mag[0], 1), fx(s.mag[1], 1), fx(s.mag[2], 1), fx(s.In, 1), `${fx(s.loadingMax, 1)}${s.loadPhase ? ` (${s.loadPhase})` : ''}`, fx(s.loss.P / 1e3, 3)]);
   if (L.comp.length) {
     rows.push([]);
     rows.push([tOut('Kompanzasyon'), 'P kW', 'cos φ1', tOut('Qgerek kvar'), tOut('Qdevrede kvar'), tOut('kurulu kvar'), tOut('cos φ (sonra)'), tOut('Imax önce A'), tOut('Imax sonra A'), 'Sk MVA', 'h_r']);

@@ -13,7 +13,7 @@ Güncelleme tarihi: 2026-12-20
   - İş, kullanıcının talimatıyla "devam et" denene kadar durduruldu.
 - **Test durumu:** 3.807 test, 0 başarısız (`dalga-4`).
 - **Dil desteği:** 12 arayüz dili, yaklaşık 17.300 metin. 4B'nin 487 yeni metni şimdilik yalnız Türkçe ve İngilizce.
-- **Platformlar:** Windows paketi derlenip denendi. macOS (Intel/Apple Silicon) ve Linux (AppImage/deb) yapılandırıldı ama henüz denenmedi.
+- **Platformlar:** Windows paketi derlenip denendi. macOS (Intel/Apple Silicon) yapılandırıldı ama henüz denenmedi. Linux (AppImage/deb) paketleri 28.12.2026'da Ubuntu 24.04 kapsayıcısında sanal ekranla denendi; gerçek masaüstünde denenmedi.
 - **Proje başlangıcı:** 2026-11-27 (24 takvim günü).
 - **İlerleme:** Dalga 1–3 tamam; Dalga 4'ün yaklaşık %30'u (≈ 143 / 474 g) bitti.
 
@@ -26,7 +26,7 @@ Güncelleme tarihi: 2026-12-20
 
 ### 2.2 Doğrulama kör noktaları
 
-- Windows dışı derlemeler (macOS Intel/Apple Silicon, Linux AppImage/deb) hiç denenmedi.
+- macOS derlemeleri (Intel/Apple Silicon) hiç denenmedi. Linux (AppImage/deb) paketleri 28.12.2026'da Ubuntu 24.04 kapsayıcısında sanal ekranla denendi; gerçek masaüstünde denenmedi.
 - GitHub Actions faturalama kilidi nedeniyle CI ve Pages çalışmıyor.
 - macOS imzalama için Apple Developer hesabı gerekiyor.
 
@@ -90,7 +90,7 @@ Bu yüzden ilk ticari/saha denemesinde, 3B render ya da çok kullanıcılı orta
 | Çalışma dalı (`dalga-4`) | Dalga 4A tamam. 4B'nin 13/16 birimi birleşti, kalan 3 birim ve çeviriler sürüyor |
 | Testler | 3807 test, 0 başarısız (`dalga-4`) |
 | Diller | 12 arayüz dili: Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca, Portekizce (BR), Lehçe, Rusça, Arapça (sağdan sola), Çince, Japonca, Korece |
-| Platformlar | Windows paketi derlenip denendi. macOS (Intel/Apple Silicon) ve Linux (AppImage/deb) yapılandırıldı ama denenmedi |
+| Platformlar | Windows paketi derlenip denendi. macOS (Intel/Apple Silicon) yapılandırıldı ama denenmedi. Linux (AppImage/deb) paketleri 28.12.2026'da Ubuntu 24.04 kapsayıcısında sanal ekranla denendi; gerçek masaüstünde denenmedi |
 | Proje başlangıcı | 2026-11-27 |
 | Commit sayısı | `main`: 757, `dalga-4`: 853 |
 | Özellik belgeleri | `docs/features/` altında 153 dosya |
@@ -253,7 +253,7 @@ Ayrıntılı plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`
 
 ## Ek 5. Açık konular ve sınırlar
 
-- **Doğrulanmayan platformlar:** macOS ve Linux paketleri hiç denenmedi. GitHub Actions hesap faturalama kilidi yüzünden CI ve Pages çalışmıyor. macOS imzalama için Apple Developer hesabı gerekiyor.
+- **Doğrulanmayan platformlar:** macOS paketleri hiç denenmedi; Linux paketleri yalnız kapsayıcıda, sanal ekranla denendi. GitHub Actions hesap faturalama kilidi yüzünden CI ve Pages çalışmıyor. macOS imzalama için Apple Developer hesabı gerekiyor.
 - **Çeviriler:** Yapay zekâ ile yapıldı; her dili anadili konuşan bir mühendisin gözden geçirmesi gerekiyor.
 - **Mühendislik değerleri:** "Doğrulanmalı" işaretli standart değerleri kendi standart nüshanızla kontrol etmelisiniz. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
 - **Yükseltmeden önce de olan hatalar:**

@@ -458,7 +458,10 @@ export function restoreFromDxf(db, doc) {
     }
   }
 
-  // (b) yay uzunluğu ölçüleri: *D bloklarındaki işaretlerden
+  // (b) yay uzunluğu ölçüleri: *D bloklarındaki işaretlerden. Tutamaç dosyadaki ARC_DIMENSION kaydından gelir: yoksa kaynak yaması
+  //     kaydı tanımaz, eskisini bırakıp yenisini ekler (her aç → kaydet ölçüyü ikiye katlar, silinen ölçü geri gelir)
+  const arcRec = new Map(), nh = (h) => String(h ?? '').trim().toUpperCase().replace(/^0+/, '');
+  for (const [h, i] of Object.entries(db?.pass?.ents || {})) if (i?.t === 'ARC_DIMENSION') { const n = i.rec?.find((g) => g[0] === 2)?.[1]; if (n) arcRec.set(String(n).trim().toUpperCase(), { h, own: i.own }); }
   for (const [bname, b] of [...doc.blocks]) {
     if (!/^\*D/i.test(bname)) continue;
     const mk = (b.entities || []).find((x) => x?.type === 'POINT' && voltcadXdata(x)?.has('_restore'));
@@ -470,7 +473,11 @@ export function restoreFromDxf(db, doc) {
     joinJsonProps(e);
     if (e._kind !== 'arclen' || !arcLenGeom(e)) continue;
     e._native = true;
-    const space = d.get('_space');
+    const r = arcRec.get(bname.toUpperCase());
+    if (r) e.handle = r.h;
+    // sayfa: kaydın sahibi; işaretteki ad pafta yeniden adlandırılınca eskir
+    const at = r?.own && (db.layouts || []).find((l) => l.br && nh(l.br) === nh(r.own));
+    const space = at && !/^model$/i.test(at.name) ? at.name : r?.own && nh(r.own) === nh(db.pass.ms) ? MODEL : d.get('_space');
     if (!space || space === MODEL) doc._insert(e);
     else {
       let L = doc.layouts.find((l) => l.name === space);
@@ -536,7 +543,7 @@ export function buildVisibilityBlock(doc, name, stateMap) {
 
 /** Nesnenin DXF 2004'te bu modülce nasıl yazılacağı (yalnız değiştirdiği türler; diğerleri null) */
 export function dxfFormOf(doc, e) {
-  if (e.type === 'DIMENSION' && e._kind === 'arclen' && e._native && !e._xf) return arcLenGeom(e) ? t('ARC_DIMENSION (yerel ölçü nesnesi)') : t('patlatılmış geometri (geçersiz yay tanımı)');
+  if (e.type === 'DIMENSION' && e._kind === 'arclen' && e._native && !e._xf) return arcLenGeom(e) ? t('ARC_DIMENSION (yerel ölçü nesnesi)') : t('parçalanmış geometri (geçersiz yay tanımı)');
   if (e.type === 'ACAD_TABLE') return tableBlockOf(doc, e) ? t('INSERT + anonim blok (*U)') : t('yazılamıyor (tablo bloğu çözülemedi)');
   return null;
 }

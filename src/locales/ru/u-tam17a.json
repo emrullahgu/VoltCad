@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "Нет номера группы",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "Сечение PEN не введено — проверить нельзя",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "Введите сечение PEN в поле S_PE или название кабеля с числом жил",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "Увеличьте сечение PEN или проложите N и PE раздельно (5-жильный кабель)",
+  "yük akışı yakınsamadı — kontrol edilemedi": "расчёт потокораспределения не сошёлся — проверить нельзя",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}: напряжение источника получается нулевым или отрицательным — исправьте Uop и отпайку; результаты по напряжению проверить нельзя",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: сечение PEN не введено — минимум {Smin} мм² {mat} проверить нельзя",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}: PEN-проводник питающей линии должен быть {mat} ≥ {Smin} мм² — сечение {S} мм²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: сечение PEN питающей линии не введено — минимум {Smin} мм² {mat} проверить нельзя",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}: загрузка {loading} % в фазе {phase} (I = {I} А > Ir = {Ir} А); всего по трём фазам {total} %",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "Таблица щита {panel}: в строке {n} нет номера группы ({desc}) — в расчётах она обозначена {no}",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "Трансформатор перегружен в фазе {phase}: расчётная нагрузка питаемых щитов ({list}) в этой фазе {S1} кВА ({P1} кВт) > Sr / 3 = {lim} кВА; всего по трём фазам {S} кВА",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "Не удалось проверить мощность трансформатора: расчётная нагрузка питаемых щитов ({list}) в фазе {phase} {S1} кВА > Sr / 3 = {lim} кВА; активная мощность {P1} кВт, результат зависит от компенсации"
+}

@@ -19,12 +19,12 @@ import { annoIns } from '../anno/insert.js'; // açıklayıcı blok
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from '../symbols.js';
 import { polyPath, polyEntity } from './polypath.js';
 import { isInf, infEntity } from '../infline.js';
-import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType, refPick } from './util.js';
+import { D2R, XY, atZ, elevOf, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType, refPick } from './util.js';
 
 const TAU = Math.PI * 2;
 const CURVES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D'];
 /** Son çizilen çizgi/yay/polyline ucu (LINE, ARC, PLINE ilk istemde Enter: buradan sürer) */
-const setLast = (ed, ids, p, dir, arc = false) => { ed.lastPoint = p; ed.app.lastSeg = { ...markOp(ed.doc, ids), p: [p[0], p[1]], dir, arc }; };
+const setLast = (ed, ids, p, dir, arc = false) => { ed.lastPoint = p; ed.app.lastSeg = { ...markOp(ed.doc, ids), p: atZ(p, p), dir, arc }; };
 /** Genel U ile geri alınan nesnenin ucu geçersizdir: adımı yığında yoksa ve nesnesi de kalmadıysa sayılmaz */
 const getLast = (ed) => {
   const L = ed.app.lastSeg;
@@ -74,6 +74,7 @@ export function lineTool(ed) {
     next();
   }
   return promptTool(ed, {
+    snapZ: 1,
     pts: [],
     base: () => tl.pts.at(-1),
     start(tt) { tl = tt; first(); },
@@ -86,21 +87,23 @@ export function plineTool(ed) {
   const doc0 = ed.doc; // Esc/bitiş pafta sekmesi değiştikten sonra gelse de nesne çizimin başladığı alana yazılır
   const title = t('POLYLINE');
   let tl, E;
+  let p0 = null; // ilk nokta: polyline'ın kotu
   const engine = (dir0) => polyPath(ed, tl, {
     title: () => title, widths: true, w0: gv(ed, 'PLINEWID') || 0, dir0,
     onFirst: () => { E.S.arc = false; first(); }, onEnter: () => commit(false), onClose: () => commit(true), onWidth: (w) => sv(ed, 'PLINEWID', w),
   });
   const first = () => prompt(ed, tl, t('Başlangıç noktasını belirtin'), { title, onPoint: begin, onEnter: () => { const L = getLast(ed); if (!L) return noLast(ed); E = engine(L.dir); begin(L.p); return true; } });
-  function begin(p) { msg(ed, t('Geçerli çizgi genişliği {w}', { w: fmt(E.S.w0) })); E.start(p); }
+  function begin(p) { p0 = p; msg(ed, t('Geçerli çizgi genişliği {w}', { w: fmt(E.S.w0) })); E.start(p); }
   function write(closed) {
     const v = E.S.v;
     if (v.length < 2) return false;
-    const ids = doc0.addEntities('Polyline', [polyEntity(v, closed, ed.newEntityProps(), plineGen(ed) ? { flag: (closed ? 1 : 0) | 128 } : {})]);
-    if (doc0 === ed.doc && !closed) { const p = v.at(-2), q = v.at(-1); setLast(ed, ids, [q.x, q.y], endDir([p.x, p.y], [q.x, q.y], p.bulge), !!p.bulge); }
+    const ids = doc0.addEntities('Polyline', [polyEntity(v, closed, ed.newEntityProps(), { ...(plineGen(ed) ? { flag: (closed ? 1 : 0) | 128 } : {}), ...elevOf(p0) })]);
+    if (doc0 === ed.doc && !closed) { const p = v.at(-2), q = v.at(-1); setLast(ed, ids, atZ([q.x, q.y], p0), endDir([p.x, p.y], [q.x, q.y], p.bulge), !!p.bulge); }
     return true;
   }
   function commit(closed) { const ok = write(closed); ed.finishTool(ok ? t('Polyline oluşturuldu') : ''); }
   return promptTool(ed, {
+    snapZ: 1,
     base: () => E?.base(),
     start(tt) { tl = tt; E = engine(0); first(); },
     // Ü1.1: Esc çizilen parçaları silmez (AutoCAD: PLINE'da Esc, o ana kadarki polylinei bırakır)
@@ -125,7 +128,7 @@ export function circleTool(ed) {
   function make(c, rad) {
     if (!(rad > 0)) { msg(ed, t('Yarıçap sıfırdan büyük olmalı.'), true); return true; }
     sv(ed, 'CIRCLERAD', rad);
-    ed.doc.addEntities(t('Daire'), [{ type: 'CIRCLE', ...ed.newEntityProps(), center: XY(c), radius: rad, thickness: 0, extrusionDirection: UP }]);
+    ed.doc.addEntities(t('Daire'), [{ type: 'CIRCLE', ...ed.newEntityProps(), center: XY(atZ(c, tl.pts[0])), radius: rad, thickness: 0, extrusionDirection: UP }]);
     ed.finishTool(t('Daire: R={rad} {unit}', { rad: uL(ed, rad), unit: uU(ed) }));
     return true;
   }
@@ -198,6 +201,7 @@ export function circleTool(ed) {
     } });
   }
   return promptTool(ed, {
+    snapZ: 1,
     pts: [], mode: 'cr', tan: null, con: [], tanNext: false,
     /** osnap.js: 2N/3N noktasında TAN (yazılan, menü ya da araç çubuğu) yakalama değil teğet koşuludur */
     onSnapOverride(o) { if (o.kind !== 'tan' || (tl.mode !== '2p' && tl.mode !== '3p')) return false; tl.tanNext = true; along(); return true; },
@@ -224,11 +228,11 @@ export function arcTool(ed) {
   const title = t('YAY');
   const CTRL_END = t('Yayın bitiş noktasını belirtin (yönü değiştirmek için Ctrl basılı tutun)');
   let tl;
-  const ent = (a) => ({ type: 'ARC', ...ed.newEntityProps(), center: XY(a.c), radius: a.r, startAngle: a.a0, endAngle: a.a1, extrusionDirection: UP });
+  const ent = (a) => ({ type: 'ARC', ...ed.newEntityProps(), center: XY(atZ(a.c, tl.s)), radius: a.r, startAngle: a.a0, endAngle: a.a1, extrusionDirection: UP });
   /** Başlangıç tl.s, r = {q: bitiş, b: bulge} → ARC ekle */
   function done(r) {
     const a = r?.b ? arcFromBulge(tl.s, r.q, r.b) : null;
-    if (a) { const ids = ed.doc.addEntities('Yay', [ent(a)]); setLast(ed, ids, r.q, endDir(tl.s, r.q, r.b), true); }
+    if (a) { const ids = ed.doc.addEntities('Yay', [ent(a)]); setLast(ed, ids, r.q.length > 2 ? r.q : atZ(r.q, tl.s), endDir(tl.s, r.q, r.b), true); }
     ed.finishTool(a ? t('Yay: R={r}', { r: fmt(a.r) }) : t('Noktalar doğrusal, yay çizilemez'));
   }
   /** Nokta istemi: fn(p, ev) → {q, b}; önizleme aynı işlevle */
@@ -300,6 +304,7 @@ export function arcTool(ed) {
     });
   }
   return promptTool(ed, {
+    snapZ: 1,
     s: null, c: null, m: null, e: null, fn: null,
     base: () => tl.c || tl.m || tl.e || tl.s,
     start(tt) { tl = tt; start(); },
@@ -329,7 +334,7 @@ export function ellipseTool(ed) {
   function first() {
     ask(S.arc ? t('Elips yayının eksen uç noktasını belirtin') : t('Elipsin eksen uç noktasını belirtin'), {
       keywords: [...(S.arc ? [KW.center] : [KW.arc, KW.center]), ...(isIso(ed) ? [KW.isocircle] : [])],
-      onPoint: (p) => { S.p1 = p; ask(t('Eksenin diğer uç noktasını belirtin'), { onPoint: (q) => { if (!(dist(p, q) > 0)) return; S.o = mid(p, q); S.a = p; minor(); } }); },
+      onPoint: (p) => { S.p1 = p; ask(t('Eksenin diğer uç noktasını belirtin'), { onPoint: (q) => { if (!(dist(p, q) > 0)) return; S.o = atZ(mid(p, q), p); S.a = p; minor(); } }); },
       onKeyword: (id) => {
         if (id === 'arc') { S.arc = true; first(); return; }
         if (id === 'isocircle') { ask(t('İzometrik dairenin merkezini belirtin'), { onPoint: (o) => { S.o = o; isoRadius(false); } }); return; }
@@ -366,7 +371,7 @@ export function ellipseTool(ed) {
     if (!g) { msg(ed, t('Eksen uzunluğu sıfır olamaz'), true); return; }
     S.g = g;
     if (S.arc) { startAngle(false); return; }
-    ed.doc.addEntities(t('Elips'), [gv(ed, 'PELLIPSE') === 1 ? ellipsePoly(S.o, g.major, g.ratio, ed.newEntityProps()) : ent(g)]);
+    ed.doc.addEntities(t('Elips'), [gv(ed, 'PELLIPSE') === 1 ? { ...ellipsePoly(S.o, g.major, g.ratio, ed.newEntityProps()), ...elevOf(S.o) } : ent(g)]);
     ed.finishTool();
   }
   // Yazılan açı ilk belirtilen eksen ucundan ölçülür; varlıktaki açı büyük eksene göre elips parametresidir
@@ -400,6 +405,7 @@ export function ellipseTool(ed) {
     });
   }
   return promptTool(ed, {
+    snapZ: 1,
     base: () => S.o || S.p1,
     start(tt) { tl = tt; first(); },
     preview(ctx, r, c) {
@@ -465,7 +471,7 @@ export function rectTool(ed) {
   /** Alan + bir kenar; pah/yuvarlatmada kesilen köşeler hesaba katılır (AutoCAD) */
   function byArea(A) {
     const corner = o.fillet ? (4 - Math.PI) * o.fillet ** 2 : 2 * o.ch1 * o.ch2;
-    prompt(ed, tl, t('Dikdörtgen boyutları neye göre hesaplansın'), { title, or: false, keywords: [KW.recLength, KW.width], default: 'length', inputKind: 'keyword', onKeyword: (id) => {
+    prompt(ed, tl, t('Dikdörtgen boyutları neye göre hesaplansın?'), { title, or: false, keywords: [KW.recLength, KW.width], default: 'length', inputKind: 'keyword', onKeyword: (id) => {
       if (id === 'length') pos(t('Dikdörtgenin uzunluğunu girin'), o.len, (L) => { o.len = L; o.wid = (A + corner) / L; drawNow(); });
       else pos(t('Dikdörtgenin genişliğini girin'), o.wid, (W) => { o.wid = W; o.len = (A + corner) / W; drawNow(); });
     } });
@@ -485,10 +491,11 @@ export function rectTool(ed) {
     const { vertices, note } = rectVertices(corners(a, p), o), u = toF(a, p);
     if (Math.abs(u[0]) < 1e-12 || Math.abs(u[1]) < 1e-12) { msg(ed, t('Dikdörtgenin kenarı sıfır olamaz'), true); return; }
     if (note) msg(ed, note);
-    ed.doc.addEntities(t('Dikdörtgen'), [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1 | plineGen(ed), constantWidth: o.width || 0, vertices, ...(o.elev ? { elevation: o.elev } : {}), ...(o.thick ? { thickness: o.thick } : {}) }]);
+    ed.doc.addEntities(t('Dikdörtgen'), [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1 | plineGen(ed), constantWidth: o.width || 0, vertices, ...(o.elev ? { elevation: o.elev } : {}), ...elevOf(a), ...(o.thick ? { thickness: o.thick } : {}) }]);
     ed.finishTool(t('Dikdörtgen: {w} × {h} {unit}', { w: uL(ed, Math.abs(u[0])), h: uL(ed, Math.abs(u[1])), unit: uU(ed) }));
   }
   return promptTool(ed, {
+    snapZ: 1,
     pts: [], dim: false,
     base: () => tl.pts[0],
     start(tt) { tl = tt; first(); },
@@ -516,7 +523,7 @@ export function polygonTool(ed) {
     while (out.length < tl.n) { d += TAU / tl.n; out.push(polar(out.at(-1), d, L)); }
     return out;
   }
-  const ent = (pts) => ({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1 | plineGen(ed), constantWidth: 0, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })) });
+  const ent = (pts) => ({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1 | plineGen(ed), constantWidth: 0, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })), ...elevOf(tl.c || tl.e) });
   const add = (pts) => { ed.doc.addEntities(t('Çokgen'), [ent(pts)]); ed.finishTool(); return true; };
   const sides = () => ask(t('Kenar sayısını girin'), { inputKind: 'int', default: gv(ed, 'POLYSIDES'), onValue: (n) => {
     if (!(n >= 3 && n <= 1024)) { msg(ed, t('Kenar sayısı 3 ile 1024 arasında olmalı'), true); return true; }
@@ -536,6 +543,7 @@ export function polygonTool(ed) {
     },
   });
   return promptTool(ed, {
+    snapZ: 1,
     n: 0, c: null, e: null, mode: 'I', rad: false,
     base: () => tl.c || tl.e,
     start(tt) { tl = tt; sides(); },
@@ -562,7 +570,7 @@ export function splineTool(ed) {
     // tolerans varsa eğri uydurma noktalarından geçmez: yalnız kontrol noktaları saklanır
     return g && { ...g, fitPoints: S.tol ? [] : pts.map(XY), numberOfFitPoints: S.tol ? 0 : pts.length };
   }
-  const ent = (pts, closed) => { const g = shape(pts, closed); return g && { type: 'SPLINE', ...ed.newEntityProps(), flag: 8 | (closed ? 1 : 0), ...g }; };
+  const ent = (pts, closed) => { const g = shape(pts, closed); return g && { type: 'SPLINE', ...ed.newEntityProps(), flag: (pts.some((p) => (p[2] || 0) !== (pts[0][2] || 0)) ? 0 : 8) | (closed ? 1 : 0), ...g }; }; // 8: düzlemsel
   function done(closed = false) {
     const e = tl.pts.length >= 2 ? ent(tl.pts, closed) : null;
     if (e) ed.doc.addEntities('Spline', [e]);
@@ -606,6 +614,7 @@ export function splineTool(ed) {
     });
   }
   return promptTool(ed, {
+    snapZ: 1,
     pts: [],
     base: () => tl.pts.at(-1),
     start(tt) { tl = tt; show(); first(); },
@@ -635,7 +644,7 @@ export function xlineTool(ed) {
     },
   });
   function askAng() {
-    const text = t('Sonsuz çizginin açısını girin');
+    const text = t('Yapı çizgisinin açısını girin');
     ask(text, {
       ...angOpts(ed, tl, { title, onValue: (a) => { through((p) => [p, a]); return true; } }), keywords: [KW.reference], default: 0,
       onKeyword: () => pickLine((a, b) => ask(text, { inputKind: 'angle', angle: 'rot', default: 0, onValue: (d) => { through((p) => [p, ang(a, b) + d * D2R]); return true; } })),
@@ -674,6 +683,7 @@ export function xlineTool(ed) {
     ask(t('Öteleme mesafesini belirtin'), { ...distOpts(ed, tl, { title, positive: true, onValue: set }), keywords: [KW.through], default: d0 > 0 ? d0 : 'through', onKeyword: () => set(-1) });
   }
   return promptTool(ed, {
+    snapZ: 1,
     o: null, fn: null,
     base: () => tl.o,
     start(tt) { tl = tt; first(); },
@@ -685,6 +695,7 @@ export function rayTool(ed) {
   let tl;
   const ent = (o, p) => { const a = ang(o, p); return { type: 'RAY', ...ed.newEntityProps(), firstPoint: XY(o), unitDirection: { x: Math.cos(a), y: Math.sin(a), z: 0 } }; };
   return promptTool(ed, {
+    snapZ: 1,
     pts: [],
     base: () => tl.pts[0],
     start(tt) {
@@ -701,8 +712,9 @@ export function rayTool(ed) {
 // ==================== POINT ====================
 export function pointTool(ed) {
   return promptTool(ed, {
+    snapZ: 1,
     start(tl) {
-      msg(ed, t('Geçerli nokta kipleri: PDMODE={m}  PDSIZE={s}', { m: gv(ed, 'PDMODE'), s: fmt(gv(ed, 'PDSIZE')) }));
+      msg(ed, t('Geçerli nokta modları: PDMODE={m}  PDSIZE={s}', { m: gv(ed, 'PDMODE'), s: fmt(gv(ed, 'PDSIZE')) }));
       prompt(ed, tl, t('Bir nokta belirtin'), { title: t('NOKTA'), onPoint: (p) => { ed.doc.addEntities(t('Nokta'), [{ type: 'POINT', ...ed.newEntityProps(), position: XY(p) }]); ed.finishTool(); } });
     },
   });

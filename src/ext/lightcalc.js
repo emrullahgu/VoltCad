@@ -11,6 +11,7 @@ import {
   registry, registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
   getHost, extData, mfAssist, indirectFor, getRooms,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   DEFAULT_RULES, DEFAULT_RULES_JSON, validateRules, sanitizeSurfDef, encodeSurfDef, decodeSurfDef, surfaceFromDef, taskSurfaces,
   evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES, surfaceMeasure, surfaceStats,
@@ -27,13 +28,15 @@ import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
 import { isEmergencyOnly, droppedNote } from '../light/emergonly.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
-import { todayIso, srcOut, nameOut } from '../i18nout.js';
+import { autoNameOut, todayIso, srcOut, nameOut } from '../i18nout.js';
 import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
 import { topLeft } from '../light/textspot.js';
 import { skippedNote } from '../light/runfp.js';
+import { freeItems } from '../selection.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -41,7 +44,7 @@ const KEY = 'lightcalc';
 const DEFAULTS = { z: 0.85, MF: '', values: true, outlines: true, textH: 0.1 };
 /** Kabuller metni (N_ ile işaretli; gösterirken t() / raporda tOut()) */
 // yerleşik kural tablosunun (src/rules/en12464-1.json) ekranda ve raporda görünen metinleri
-N_('VoltCAD örnek kural tablosu (doğrulanmamış)'); N_('EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4');
+N_('VoltCAD örnek kural tablosu (doğrulanmamış)'); N_('EN 12464-1:2021 §5.4 (ızgara) — madde numarasını standardın metninden doğrulayın; 2011 baskısında §4.4');
 const ASSUME = N_('Yalnız doğrudan bileşen hesaplanır (yansımalar yok) — sonuç gerçek aydınlık düzeyinin altında kalır; engel/gölge dikkate alınmaz. Izgara: EN 12464-1 p = 0,2·5^log10(d) üst sınırı, hücre en/boy ≤ 2, hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı (0,5 m) çıkarılır. Yakın çevre (0,5 m) ve arka plan (3 m) bantları görev alanından yaylı dış öteleme ile türetilir ve mahal sınırıyla kırpılır. Gereksinim tablosu ikincil kaynaklara dayanır ve kullanıcı tarafından yürürlükteki TS EN 12464-1 ile doğrulanmalıdır; etkinlik profilleri yalnız kurgusal örnektir. Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır. Armatür olarak yalnız VoltCAD aydınlatma sembolleri, FOTOMETRİ blok eşlemesindeki bloklar ve ARMATURTIPI / tip özniteliği taşıyan eklemeler sayılır.');
 
 // ---------------------------------------------------------------- saklama
@@ -52,6 +55,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.params)) s.params[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 /** Etkin kurallar: projede kullanıcı JSON'u varsa o (geçersiz alanlar örnek değerle), yoksa programla gelen örnek */
 function rulesNow() {
@@ -310,8 +314,9 @@ registerAction('calcsurf', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const doc = ed.doc;
   const items = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  const surfs = items.filter(([, e]) => isSurf(e));
-  if (surfs.length) {
+  const all = items.filter(([, e]) => isSurf(e)), surfs = freeItems(ed, all);
+  if (all.length) {
+    if (!surfs.length) return;
     // düzenleme: seçili hesap yüzeyleri (görev alanları GOREVALANI ile düzenlenir, burada ortak alanlar)
     const multi = surfs.length > 1;
     const first = surfs[0][1]._calcsurf;
@@ -456,8 +461,9 @@ registerAction('taskarea', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const doc = ed.doc;
   const items = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  const tasks = items.filter(([, e]) => isSurf(e) && e._calcsurf.r === 'task');
-  if (tasks.length) {
+  const all = items.filter(([, e]) => isSurf(e) && e._calcsurf.r === 'task'), tasks = freeItems(ed, all);
+  if (all.length) {
+    if (!tasks.length) return;
     const first = tasks[0][1]._calcsurf;
     const multi = tasks.length > 1;
     const patch = await taskDialog({ title: t('Görev alanı — {length} düzenle', { length: tasks.length }), def: multi ? {} : { ...first }, multi });
@@ -779,10 +785,13 @@ registerReportSection((D, ctx) => {
   const rows = [...res].sort((a, b) => String(a.parent || a.uid).localeCompare(String(b.parent || b.uid)) || (a.parent ? 1 : 0) - (b.parent ? 1 : 0));
   D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],
-  rows.map((r) => [r.name || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
+  rows.map((r) => [autoNameOut(r.name) || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
     r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale ? tOut('BAYAT') : r.ok === true ? tOut('uygun') : r.ok === false ? tOut('UYGUN DEĞİL') : r.reqEm != null || r.reqUo != null ? kararMetni(null, { out: true }) : '—']), { pt: 7.5 });
   const bayat = res.filter((r) => r.stale), eski = res.filter((r) => r.unverified);
   const eksik = res.filter((r) => r.skipped > 0);
+  const ad = (l) => l.map((r) => autoNameOut(r.name) || '—'), sinirli = (r) => r.reqEm != null || r.reqUo != null;
+  sectionVerdict(ctx, tOut('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)'), { bad: ad(res.filter((r) => !r.stale && r.ok === false)),
+    unk: ad(res.filter((r) => !r.stale && r.ok !== false && (r.skipped > 0 || r.unverified || (r.ok !== true && sinirli(r))))), stale: bayat.map((r) => `${ad([r])[0]} (${r.stale})`) });
   if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
   if (bayat.length) D.para(tOut('BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: bayat.map((r) => `${r.name || '—'} (${r.stale})`).join('; ') }), 9, { bold: true });
   if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: eski.map((r) => r.name || '—').join('; ') }), 9, { bold: true });

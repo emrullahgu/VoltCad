@@ -11,6 +11,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerLightReportPart, getHost, extData,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   computeOutdoor, outdoorRequirement, validateOutdoorRules, DEFAULT_OUTDOOR_RULES, DEFAULT_OUTDOOR_RULES_JSON, fmtGr,
 } from '../light/outdoor.js';
@@ -23,9 +24,10 @@ import { ensureUid } from '../uid.js';
 import { freeName, replacedNote, resultKey, writeResults } from '../written.js';
 import { kararImi, alanDenetimi } from '../karar.js';
 import { linePath } from '../editor.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, tn, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
-import { pctOut, todayIso } from '../i18nout.js';
+import { autoNameOut, pctOut, todayIso } from '../i18nout.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -50,6 +52,7 @@ function store() {
   for (const [k, v] of Object.entries(ODEFAULTS)) if (!(k in s.oparams)) s.oparams[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const projData = () => { try { return getHost()?.project?.()?.ext?.[KEY] || null; } catch { return null; } };
 /** Etkin kurallar: projede kullanıcı JSON'u varsa o (geçersiz alanlar şablondan), yoksa programla gelen şablon */
@@ -240,8 +243,8 @@ export function cmdObtrusive(ed, lines, over = {}) {
   const z0 = numOr(P.z0, 1), z1 = numOr(P.z1, 2.5);
   if (!(z1 > z0)) throw new Error(t('Pencere üst kotu alt kotundan büyük olmalı'));
   const { scene, R, toM, ignNote, skipped } = sceneOf(doc, 1);
-  const windows = (lines || []).map(([a, b], i) => ({ p0: [a[0] * toM, a[1] * toM], p1: [b[0] * toM, b[1] * toM], z0, z1, face: P.face || 'auto', name: `${P.name || tcOut('bina', 'Pencere')} ${i + 1}` }))
-    .filter((w) => Math.hypot(w.p1[0] - w.p0[0], w.p1[1] - w.p0[1]) > 1e-6);
+  lines = (lines || []).filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) * toM > 1e-6); // sıfır boylu çizgi pencere değildir; çizime yazılan sonuç kendi çizgisinde kalır
+  const windows = lines.map(([a, b], i) => ({ p0: [a[0] * toM, a[1] * toM], p1: [b[0] * toM, b[1] * toM], z0, z1, face: P.face || 'auto', name: `${P.name || tcOut('bina', 'Pencere')} ${i + 1}` }));
   const rules = obtrusiveRulesNow();
   const res = eksikse(computeObtrusive(scene, { windows, zone: P.zone, period: P.period, rules, spacing: numOr(P.spacing, 0.5) }), skipped);
   const warnings = [...res.warnings, ...(R.issues || [])];
@@ -501,14 +504,17 @@ registerMenuItem({ label: t('EN 12464-2 / CIE 150 kural tablosu (JSON)…'), kbd
 // ---------------------------------------------------------------- rapor
 
 const fr = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
-/** Karar, kayıttaki denetim satırlarından yeniden kurulur (eski kayıtlarda denetlenmemiş Ra ile "uygun" yazılmış olabilir) */
+/** Karar, kayıttaki denetim satırlarından yeniden kurulur (eski kayıtlarda denetlenmemiş Ra ile "uygun" yazılmış olabilir): true | false | null (denetlenemedi) | undefined (sınır yok) */
+const karar = (r) => {
+  const cs = Array.isArray(r.checks) ? r.checks : [];
+  if (r.ok === false || cs.some((c) => c.ok === false)) return false;
+  if (!cs.some((c) => c.limit != null)) return r.ok ? true : undefined;
+  return cs.every((c) => c.ok === true) ? true : null;
+};
 const verdict = (r) => {
   if (r.stale) return tOut('BAYAT');
-  const cs = Array.isArray(r.checks) ? r.checks : [];
-  if (r.ok === false || cs.some((c) => c.ok === false)) return tOut('UYGUN DEĞİL');
-  if (!cs.some((c) => c.limit != null)) return r.ok ? tOut('uygun') : '—';
-  const open = cs.filter((c) => c.ok !== true).map((c) => c.key);
-  return open.length ? tOut('kontrol edilemedi (eksik: {list})', { list: open.join(', ') }) : tOut('uygun');
+  const k = karar(r);
+  return k === undefined ? '—' : k === false ? tOut('UYGUN DEĞİL') : k ? tOut('uygun') : tOut('kontrol edilemedi (eksik: {list})', { list: r.checks.filter((c) => c.ok !== true).map((c) => c.key).join(', ') });
 };
 const limTxt = (v, d = 1) => (v == null ? tOut('sınır yok') : fr(v, d));
 
@@ -517,9 +523,9 @@ export function reportRows(data = projData()) {
   const runs = checkedRecords(data?.runs), obtr = checkedRecords(data?.obtr);
   return {
     runs, list: obtr,
-    areas: runs.map((r) => [r.name, r.ref || '—', fr(r.area, 1), fr(r.Em, 1), fr(r.Emin, 1), fr(r.Uo, 2), r.GR == null ? '—' : fmtGr(r.GR),
+    areas: runs.map((r) => [autoNameOut(r.name), r.ref || '—', fr(r.area, 1), fr(r.Em, 1), fr(r.Emin, 1), fr(r.Uo, 2), r.GR == null ? '—' : fmtGr(r.GR),
       `${fr(r.req?.Em, 0)} / ${fr(r.req?.Uo, 2)} / ${fr(r.req?.GRL, 0)}${r.req?.Ra != null ? ` / Ra ${fr(r.req.Ra, 0)}` : ''}`, verdict(r)]),
-    obtr: obtr.map((o) => [o.name, `${o.zone} ${o.period === 'sonra' ? tOut('(sonra)') : tOut('(önce)')}`, fr(o.Ev, 2), limTxt(o.limits?.Ev, 2), fr(o.I, 0), limTxt(o.limits?.I, 0),
+    obtr: obtr.map((o) => [autoNameOut(o.name), `${o.zone} ${o.period === 'sonra' ? tOut('(sonra)') : tOut('(önce)')}`, fr(o.Ev, 2), limTxt(o.limits?.Ev, 2), fr(o.I, 0), limTxt(o.limits?.I, 0),
       `${fr(o.ULR * 100, 2)} %`, o.limits?.ULR == null ? tOut('sınır yok') : `${fr(o.limits.ULR * 100, 2)} %`, verdict(o)]),
   };
 }
@@ -528,27 +534,32 @@ const AREA_COLS = () => [{ t: tOut('Alan'), w: 18 }, { t: tOut('Profil'), w: 11 
 const OBTR_COLS = () => [{ t: tOut('Ad'), w: 16 }, { t: tOut('Bölge'), w: 10 }, { t: 'Ev lx', w: 9, align: 'right' }, { t: tOut('Ev sınır'), w: 9, align: 'right' }, { t: 'I cd', w: 9, align: 'right' },
   { t: tOut('I sınır'), w: 9, align: 'right' }, { t: 'ULR', w: 9, align: 'right' }, { t: tOut('ULR sınır'), w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 12 }];
 
-function renderReport(D, { pt = 7.5, assumptions = true } = {}) {
+function renderReport(D, { pt = 7.5, assumptions = true, ctx = null } = {}) {
   const rows = reportRows();
   const rules = rulesNow(), orules = obtrusiveRulesNow();
+  // karar metni tablodakiyle aynı kurala dayanır (verdict); bayat ve izsiz kayıt runNotes'ta
+  const yargi = (l, title) => {
+    const ad = (k) => l.filter((r) => !r.stale && karar(r) === k && (k === false || !(r.unverified || r.skipped > 0))).map((r) => autoNameOut(r.name) || '—');
+    if (ctx) sectionVerdict(ctx, title, { bad: ad(false), unk: ad(null) });
+  };
   if (rows.areas.length) {
     D.heading(tOut('Dış alan aydınlatması — EN 12464-2 ve GR'), 2);
     D.para(tOut('GR = 27 + 24 x log10(Lvl / Lve^{exp}); Lvl = 10 x Σ E_göz / θ², Lve = 0,035 x ρ x E_hav / π. Kural tablosu: {label}{v}{v2}.', { exp: rules.gr.exp, label: rules.label || tOut('kullanıcı'), v: rules.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-2 ile kontrol edilmelidir)'), v2: rules.gr.expVerified ? '' : tOut('; GR üssü doğrulanmalıdır') }), 9);
     D.table(AREA_COLS(), rows.areas, { pt });
-    runNotes(D, rows.runs);
+    runNotes(D, rows.runs, ctx, tOut('Dış alan aydınlatması — EN 12464-2 ve GR')); yargi(rows.runs, tOut('Dış alan aydınlatması — EN 12464-2 ve GR'));
   }
   if (rows.obtr.length) {
     D.heading(tOut('Işık kirliliği — rahatsız edici ışık (CIE 150)'), 2);
     D.para(tOut('Ev: pencere düzleminde dik aydınlık düzeyi (en büyük), I: pencereye doğru armatür ışık şiddeti (en büyük), ULR: tesisin yukarı ışık oranı. Sınır tablosu{v}; bölge kullanıcı seçimidir.', { v: orules.verified ? '' : tOut(' DOĞRULANMAMIŞ') }), 9);
     D.table(OBTR_COLS(), rows.obtr, { pt });
-    runNotes(D, rows.list);
+    runNotes(D, rows.list, ctx, tOut('Işık kirliliği — rahatsız edici ışık (CIE 150)')); yargi(rows.list, tOut('Işık kirliliği — rahatsız edici ışık (CIE 150)'));
   }
   if (assumptions && (rows.areas.length || rows.obtr.length)) D.para(tOut('Kabuller: {text}', { text: (rows.areas.length ? tOut(ASSUME_AREA) + ' ' : '') + (rows.obtr.length ? tOut(ASSUME_OBTR) : '') }), 8.5, { color: '0.3 0.3 0.35' });
 }
 const hasData = () => { const d = projData(); return !!(d && ((d.runs?.length || 0) + (d.obtr?.length || 0))); };
 
 // Elektrik hesap raporu "Ek hesaplar"
-registerReportSection((D) => { if (hasData()) renderReport(D); });
+registerReportSection((D, ctx) => { if (hasData()) renderReport(D, { ctx }); });
 
 // AYDRAPOR katkısı: kabuller + (veri varsa) ayrı sayfa. render getter'ı veri yokken undefined döner (boş sayfa açılmaz).
 registerLightReportPart({

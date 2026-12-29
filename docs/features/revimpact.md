@@ -17,7 +17,7 @@ hesaplar `src/panel.js computeProject`, metraj `src/boqcost.js costQuantities` (
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `REVIMPACT` | `REVETKI`, `REVIZYONETKI` | Kaynak seçimi → karşılaştırma → sonuç penceresi (PDF / CSV). |
-| `REVIMPACTPDF` | `REVETKIPDF` | Bu çizimin son sonucunu PDF olarak yeniden yazar (başka çizim açıldıysa önce `REVETKI` ister). |
+| `REVIMPACTPDF` | `REVETKIPDF` | Bu çizimin son sonucunu PDF olarak yeniden yazar (başka çizim açıldıysa ya da geçerli çizim / proje rapordan sonra değiştiyse önce `REVETKI` ister). |
 
 Araçlar menüsünde "Revizyon etki raporu…" öğesi vardır. Komutlar çizimi ve proje verisini değiştirmez; inceleme modunda da
 çalışır. Karşı dosya yalnız okunur, hiçbir veri cihazdan çıkmaz.

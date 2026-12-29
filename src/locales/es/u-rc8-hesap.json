@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}: se conservó {alan} escrito a mano ({elle}; en el dibujo {cizim})",
+  "ve {n} değer daha": "y {n} valores más",
+  "Cetveli çizimden güncelle": "Actualizar el cuadro de cargas desde el dibujo",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "Estos valores del cuadro de cargas no provienen del dibujo y cambiarán a los del dibujo: {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "Mientras un valor conservado difiera del dibujo, el resultado general del cuadro es \"no se pudo verificar\".",
+  "Elle yazılanı koru": "Conservar lo escrito",
+  "Çizimdekini al": "Usar los del dibujo",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "El esquema unifilar, la tabla, el esquema de montantes o la vista frontal del cuadro en el dibujo están desactualizados",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: el cuadro de la vista frontal del dibujo no está en el proyecto (eliminado o renombrado)",
+  "{name}: pano ön görünüşü": "{name}: vista frontal del cuadro",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}: la vista frontal del cuadro en el dibujo está desactualizada; el nombre, los aparatos o la disposición cambiaron después",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "Borre la vista y colóquela de nuevo con PANOGORUNUS",
+  "pano ön görünüşü": "vista frontal del cuadro",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "el bloque se modificó a mano; bórrelo y vuelva a colocarlo",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "La misma transferencia que \"Actualizar desde el dibujo\" en el cuadro de cargas para los cuadros afectados (P = ΣGUC, L = recorrido); pregunta antes de cambiar un valor escrito a mano; se puede deshacer",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "Se suma a las longitudes de línea tomadas del dibujo; los valores L se renuevan al pulsar \"Actualizar desde el dibujo\". Una L escrita a mano no cambia sin preguntar.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "Transfiere al cuadro de cargas las potencias (ΣGUC) de los símbolos asignados con el comando DEVRE y las longitudes de los recorridos de los circuitos; pregunta antes de cambiar una P o una L escrita a mano",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "Nombre del cuadro actualizado en {n} objetos del dibujo (símbolos, recorridos, etiquetas). Los esquemas unifilares, tablas, esquemas de montantes y vistas frontales colocados antes conservan el nombre antiguo; actualícelos en su sitio con SEMAGUNCELLE."
+}

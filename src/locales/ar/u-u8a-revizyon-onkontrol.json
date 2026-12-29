@@ -240,7 +240,7 @@
   "Ön kontrol raporu (PDF)": "تقرير الفحص المسبق (PDF)",
   "Bulgular (CSV)": "النتائج (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "قبل تقديم المشروع للاعتماد شغِّل الفحص المسبق بالزر \"فحص\".",
-  "Tümünü göster ({code} süzgecini kaldır)": "عرض الكل (إزالة عامل التصفية {code})",
+  "Tümünü göster ({code} filtresini kaldır)": "عرض الكل (إزالة عامل التصفية {code})",
   "… {n} bulgu daha (CSV / PDF)": "… {n} نتيجة أخرى (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "تعذّر رسم علامة تبويب الفحص المسبق: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "لا يوجد مشروع لوحات: تُحفظ الإعدادات في بيانات المشروع",

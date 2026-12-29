@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "المرشحات",
+  "ayar\u0004Mod": "النمط",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "تعذّر فحص التيار عند الجهد المنخفض في نهاية الخط (سريان الأحمال ≤ 1.05·In)، وهو غير مشمول في النتيجة: {list}",
+  "yük akışı yakınsamadı": "لم يتقارب سريان الأحمال",
+  "enerjili kaynak yok": "لا يوجد مصدر موصول بالطاقة",
+  "yük akışı hesaplanamadı": "تعذّر حساب سريان الأحمال",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "افتح نافذة YUKAKISI: صحّح قيم المصدر وطول الخط والمقطع والحمل"
+}

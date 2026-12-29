@@ -75,7 +75,7 @@
   "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "Echtfarben werden nicht geschrieben, stattdessen der nächstliegende Farbindex: {n} Layer, {m} Objekte",
   "Saydamlık yazılmaz: {n} katman ya da nesne": "Transparenz wird nicht geschrieben: {n} Layer oder Objekte",
   "Nesne grupları yazılmaz: {list}": "Objektgruppen werden nicht geschrieben: {list}",
-  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} Polylinien wurden mit abweichender Geschlossen- oder Linientyp-Einstellung zurückgelesen: {list}",
+  "{n} polyline'ın kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} Polylinien wurden mit abweichender Geschlossen- oder Linientyp-Einstellung zurückgelesen: {list}",
   "Atılan uzantı sözlüğü: {n}": "Verworfene Erweiterungswörterbücher: {n}",
   "Yazılmayan XDATA: {n} nesne": "Nicht geschriebene XDATA: {n} Objekte",
   "Henüz son dosya yok.": "Noch keine zuletzt verwendeten Dateien.",

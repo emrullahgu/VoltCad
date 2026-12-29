@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "커서 아래 그립의 색상(ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "그립 윤곽의 색상(ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "선택한 객체가 이 수보다 많으면 그립을 숨김(0: 제한 없음)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "다기능 그립(비트 마스크): 1 Ctrl로 옵션 순환, 2 마우스를 올리면 메뉴 표시",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "다기능 그립(비트 마스크): 1 Ctrl로 옵션 순환, 2 마우스를 올리면 메뉴 표시",
   "Tutamaç: esnet": "그립: 신축",
   "Tutamaç seçeneği uygulanamadı": "그립 옵션을 적용할 수 없습니다",
   "Esnetme noktasını belirtin": "신축점 지정",

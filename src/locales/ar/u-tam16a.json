@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "الملحق E ({edition}): THDi3 = {thd3}%، √((تيار الطور {Ibase} A / k = {k})² + (التوافقيات الأخرى {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "تعذّر ربط صف HARMONIK بأي دارة ({list})؛ إذا كان يخص هذه الدارة فلن يتحقق المعيار 1 عند THDi = {thd}%، THDi3 = {thd3}% — تعذّر التحقق. اكتب اسم الصف بالصيغة \"اللوحة/رقم الدارة\" (مثل {example})",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK: THDi = {thd}%، Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A؛ يتحقق PANO من المركبة الأساسية فقط (Ib = {Ib} A)",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} A > In = {In} A — زِد التيار المقنن لجهاز الحماية{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} A > Ir = {Ir} A — ارفع ضبط الحمل الزائد (Ir) للقاطع",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "بيانات حقن التوافقيات ناقصة: {list}",
+  "kondansatör / filtre girdisi eksik: {list}": "بيانات المكثف / المرشح ناقصة: {list}"
+}

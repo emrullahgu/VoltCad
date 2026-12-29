@@ -173,7 +173,10 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 | `HFLOW.EMIS` | hata | PCC emisyonu aşama 2 tahsisini aşıyor |
 | `HFLOW.EMISLV` | kontrol edilemedi | Emisyon tahsisi istendi ama PCC AG (OG/YG PCC gerekir) |
 | `HFLOW.EMISX` | uyarı | Üst şebeke payı planlama seviyesini dolduruyor (G_h = 0) |
+| `HFLOW.SINIR` | kontrol edilemedi | Bu gerilimde IEEE 519 sınırı, planlama profilinde seviye ya da IL yok; IEEE 519 ile planlama yargısı ayrı verilir |
 | `HFLOW.INPUT` | kontrol edilemedi | Çalışma hesaplanamadı |
+
+Etkin bir harmonik enjeksiyonunun akımı / spektrumu ya da barası, etkin bir kondansatör / filtrenin barası ya da gücü eksikse sınırlar "uygun" değil **kontrol edilemedi** olur ve eksik satır adıyla yazılır. Kanıtlanmış aşım "sağlanmıyor" kalır; kapatılmış satır sayılmaz.
 
 <!-- geliştirici -->Kural paketi, arayüz yüklüyken sekmeyle aynı çalıştırıcıyı (`setHarmflowStudyProvider` → `computeHarmFlow`) kullanır: kablo
 kataloğu, HARMONIK 'ext' spektrumları ve YUKAKISI sonucu aynıdır; sonuç önbellekten paylaşılır (bağlamlar arası tek hesap).

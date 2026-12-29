@@ -23,7 +23,8 @@ export const PLAN_VERSION = 2;
 /** Yerinde silinebilen VoltCAD varlık türleri (motor ayrıca DWG türünü ve tepki/uzantı sözlüğünü denetler) */
 export const PLAN_DELETABLE = new Set(['LINE', 'POINT', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'ELLIPSE', 'SPLINE', 'RAY', 'XLINE', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'MTEXT']);
 /** Gerçekten geçici alanlar (veri değil): commit içi kopya kaynağı. Yeni alan eklemeden önce .vcad / DXF'e yazılmadığını doğrulayın. */
-const TRANSIENT = new Set(['_srcUid']);
+// _flds: antet alanının dosyadan gelen ilk yazısı; proje bilgisi olmayan bilgisayarda açılış onu görünen yazıya çevirir, görünen yazı (text, _fldv) değişmez
+const TRANSIENT = new Set(['_srcUid', '_flds']);
 // geçiş verisinin yükleme özeti (dxfident contentHash'in kendisi): açılıştan sonra gecikmeli damgalanır, içerik değildir; _pass'in kalanı imzadadır
 const PASS_SKIP = new Set(['sig']);
 // varlığın üst düzeyinde imzaya girmeyen kimlik alanları (tutamaç eşleme anahtarıdır; UID DWG'de tutulmaz)
@@ -198,8 +199,8 @@ export function planInplace(doc, snap) {
   const R = (tpl, p) => { if (reasons.length < 20) reasons.push(p ? interpolate(tpl, p) : tpl); };
   if (!snap || snap.v !== PLAN_VERSION) { R(N_('çizim DWG\'den açılmadı ya da açılış görüntüsü yok')); return { ok: false, ops, reasons, newItems }; }
   let rest = null; try { rest = docRestSig(doc); } catch { /* imza alınamadı: değişmiş say */ }
-  if (rest !== snap.rest) R(N_('katman, blok, pafta, stil ya da başlık değişikliği var (yerinde kayıt yalnız model alanı varlıklarını kapsar)'));
-  if (snap.ambiguous) R(N_('çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor'));
+  if (rest !== snap.rest) R(N_('katman, blok, pafta, stil ya da başlık değişikliği var (yerinde kayıt yalnız model alanı nesnelerini kapsar)'));
+  if (snap.ambiguous) R(N_('çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli nesneler var; DWG nesneleriyle güvenle eşlenemiyor'));
   const seen = new Set(); const now = []; // now: var olan varlıkların geçerli sırası
   let unsupported = 0, moved = false;
   const left = orderedIds(doc).reduce((n, id) => { const h = normHandle(doc.items.get(id)?.e?.handle); return h && snap.ents.has(h) ? n + 1 : n; }, 0);

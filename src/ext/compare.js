@@ -10,7 +10,7 @@
 // .vcad: belge kapsamlı "compare" verisi (ayarlar, son karşılaştırma özeti, eklenen bulutların UID'leri).
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
 import { CAD_SANS } from '../fontstack.js';
-import { t, tn, numLocale, tc } from '../i18n.js';
+import { t, tn, numLocale, tc, numIn } from '../i18n.js';
 import { fieldLabel as panelField } from '../panelfields.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
@@ -141,7 +141,7 @@ async function startWith(src, other, panels, net = null) {
   runCompare();
   openPalette();
   const r = S.res;
-  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: ((Date.now() - t0) / 1000).toFixed(1), extra: (r.handlesUnrelated ? t(' Tanıtıcılar ilişkisiz: tanıtıcı eşlemesi kullanılmadı.') : '')
+  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: numIn(t, (Date.now() - t0) / 1000, 1), extra: (r.handlesUnrelated ? t(' Tanıtıcılar ilişkisiz: tanıtıcı eşlemesi kullanılmadı.') : '')
     + (noPanelData() && H()?.project?.()?.list?.length ? t(' Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.') : '') }));
 }
 
@@ -426,7 +426,7 @@ function acceptSelection() {
 async function acceptAllVisible() {
   const list = visibleItems();
   if (!list.length) { msg(t('Alınacak değişiklik yok'), true); return; }
-  const ok = await H().confirm(t('Tümünü al'), t('Süzgeçteki {n} değişiklik karşı çizimdeki hâline getirilecek (eklenenler silinir, silinenler eklenir, değişenler değiştirilir). Tek geri alma adımıdır.', { n: list.length }), t('Tümünü al'));
+  const ok = await H().confirm(t('Tümünü al'), t('Filtredeki {n} değişiklik karşı çizimdeki hâline getirilecek (eklenenler silinir, silinenler eklenir, değişenler değiştirilir). Tek geri alma adımıdır.', { n: list.length }), t('Tümünü al'));
   if (ok) acceptItems(list);
 }
 function addClouds() {
@@ -503,7 +503,7 @@ function renderPalette(el) {
       btn('◀', t('Önceki fark'), () => step(-1)), btn('▶', t('Sonraki fark'), () => step(1)),
       btn(t('Yenile'), t('Yeniden karşılaştır'), () => runCompare()),
       btn(tc('karşılaştırma', 'Bulut'), t('Görünen farkların kümelerine revizyon bulutu ekle (COMPAREREVCLOUD)'), () => addClouds()),
-      btn(t('Tümünü al'), t('Süzgeçteki tüm farkları karşı çizimden al (tek geri alma adımı)'), () => acceptAllVisible()),
+      btn(t('Tümünü al'), t('Filtredeki tüm farkları karşı çizimden al (tek geri alma adımı)'), () => acceptAllVisible()),
       btn('CSV', t('CSV raporu'), () => exportCsv()), btn('PDF', t('PDF raporu'), () => exportPdf()),
       btn(t('Kapat'), t('Karşılaştırmayı kapat (COMPARECLOSE)'), () => closeCompare())),
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin:4px 0' },
@@ -525,7 +525,7 @@ function renderPalette(el) {
     box.append(row);
   }
   if (list.length > MAX_ROWS) box.append(h('div', { class: 'muted' }, t('… {n} fark daha (CSV raporunda tam liste)', { n: list.length - MAX_ROWS })));
-  if (!list.length) box.append(h('div', { class: 'muted' }, res.items.length ? t('Süzgeçte gösterilecek fark yok') : t('Model alanında fark yok')));
+  if (!list.length) box.append(h('div', { class: 'muted' }, res.items.length ? t('Filtrede gösterilecek fark yok') : t('Model alanında fark yok')));
   el.append(box);
   // katman / blok / pano
   const sec = (title, rows) => { if (rows.length) el.append(h('h4', { style: 'margin:8px 0 2px' }, title), ...rows); };

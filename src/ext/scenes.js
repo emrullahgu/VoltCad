@@ -30,10 +30,11 @@ import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
 import { isLegend } from '../diagsym.js';
 import { replacedNote, resultKey, writeResults } from '../written.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
 import { isEmergencyOnly, dropEmergency } from '../light/emergonly.js';
-import { pctOut, dateTimeUi } from '../i18nout.js';
+import { autoNameOut, pctOut, dateTimeUi } from '../i18nout.js';
 
 const KEY = 'scenes';
 const TAB = 'sahne';
@@ -146,11 +147,11 @@ function groupOfLeaf(leaf, top, circ) {
   return { group: controlGroupOf({ group: lg.g, pano: c.pano, devre: c.devre }), lg };
 }
 /** Alan içinde (en az bir yaprağı) bulunan üst düzey armatürlerin UID'leri */
-function insideUids(doc, ring, tops = topLums(doc)) {
+function insideUids(doc, ring, tops = topLums(doc), give = false) { // give: kimliği olmayan armatüre kimlik verilir (yoksa seçilmeyen armatür sonradan "yeni" sanılır, alana eklenen de sessizce sayılmaz)
   const out = [];
   for (const tt of tops) {
-    if (!tt.uid || isEmergencyOnly(tt.e)) continue;
-    if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid);
+    if ((!tt.uid && !give) || isEmergencyOnly(tt.e)) continue;
+    if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid ||= ensureUid(tt.e));
   }
   return out;
 }
@@ -180,7 +181,7 @@ export function createStudy(doc, ids, ring, { name = '' } = {}) {
     id: shortId('st'), name: String(name || '').trim() || tOut('Çalışma {n}', { n: st.studies.length + 1 }), ring: ring.slice(), params: P,
     toM: (H?.unitMm?.() || 1) / 1000,
     lums: tops.map((tt) => ({ uid: tt.uid, fp: fpOf(tt.e, doc.blocks), n: leavesOf(tt.e, doc.blocks).length })),
-    excluded: insideUids(doc, ring).filter((u) => !sel.has(u)),
+    excluded: insideUids(doc, ring, undefined, true).filter((u) => !sel.has(u)),
     typesFp: null, groups: [], scenes: defaultScenes(), activeScene: null, computedAt: null, issues: [], stale: null, field: null, perGroup: null, paramsDirty: false,
   };
   study.activeScene = study.scenes[0].id;
@@ -209,12 +210,13 @@ export function computeStudy(doc, study) {
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   if (!MEASURES.includes(P.measure)) P.measure = 'Eh';
   const tops = topLums(doc);
+  const inside = insideUids(doc, study.ring, tops, true);
   const byUid = new Map(tops.filter((tt) => tt.uid).map((tt) => [tt.uid, tt]));
   // armatür kümesi: hâlâ var olanlar + alana yeni girenler (dışarıda bırakılanlar hariç)
   const excl = new Set(study.excluded || []);
   const keep = study.lums.map((l) => byUid.get(l.uid)).filter(Boolean);
   const have = new Set(keep.map((tt) => tt.uid));
-  for (const u of insideUids(doc, study.ring, tops)) if (!have.has(u) && !excl.has(u)) { keep.push(byUid.get(u)); have.add(u); }
+  for (const u of inside) if (!have.has(u) && !excl.has(u)) { keep.push(byUid.get(u)); have.add(u); }
   if (!keep.length) throw new Error(t('Çalışmanın armatürleri çizimde yok'));
   study.excluded = (study.excluded || []).filter((u) => byUid.has(u));
   const circ = circuitResolver(doc);
@@ -523,7 +525,7 @@ export function writeScene(doc, study, scene, { contours = false, onRemoved = nu
   const levels = sceneArcTable(study, scene).map((x) => `${clean(x.name)} ${pctOut(Math.round(x.k * 100))}`).join(', ');
   const s = r.stats;
   const summary = [
-    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: fmtNumOut(s.U0, 2) }),
+    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, Uo {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: fmtNumOut(s.U0, 2) }),
     tOut('Gruplar: {levels}', { levels }),
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });
@@ -723,18 +725,19 @@ registerReportSection((D, ctx) => {
   try { recheckAll(doc); } catch (err) { console.warn('Sahne bayatlık denetimi', err); } // rapor güncel bayatlık durumunu yazsın
   const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Işık sahneleri ve kontrol grupları (doğrudan bileşen)'), 2);
-  D.para(tOut('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). Varsayılan kontrol grubu armatürün elektrik devresidir. Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort. "Bayat": hesaptan sonra armatür taşınmış / silinmiş / eklenmiş ya da tipler değişmiştir.'), 9);
+  D.para(tOut('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). Varsayılan kontrol grubu armatürün elektrik devresidir. Eort: ızgara noktalarının aritmetik ortalaması, Uo = Emin / Eort. "Bayat": hesaptan sonra armatür taşınmış / silinmiş / eklenmiş ya da tipler değişmiştir.'), 9);
   const rows = [];
   for (const s of studies) {
     for (const sc of s.scenes) {
       const r = sceneResult(s, sc);
       if (!r) continue;
       const lv = sceneArcTable(s, sc).map((x) => `${x.name} %${Math.round(x.k * 100)}`).join(', ');
-      rows.push([s.name, sc.name, lv, f(r.stats.Emin, 1), f(r.stats.Eavg, 1), f(r.stats.Emax, 1), f(r.stats.U0, 2), s.stale?.stale ? tOut('BAYAT') : tOut('güncel')]);
+      rows.push([autoNameOut(s.name), sc.name, lv, f(r.stats.Emin, 1), f(r.stats.Eavg, 1), f(r.stats.Emax, 1), f(r.stats.U0, 2), s.stale?.stale ? tOut('BAYAT') : tOut('güncel')]);
     }
   }
   D.table([{ t: tOut('Çalışma'), w: 14 }, { t: tOut('Sahne'), w: 12 }, { t: tOut('Grup düzeyleri'), w: 34 }, { t: 'Emin lx', w: 8, align: 'right' }, { t: 'Eort lx', w: 8, align: 'right' }, { t: 'Emax lx', w: 8, align: 'right' }, { t: 'U0', w: 6, align: 'right' }, { t: tOut('Durum'), w: 8 }], rows, { pt: 7.5 });
   const bayat = studies.filter((x) => x.stale?.stale);
-  if (bayat.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: bayat.map((x) => x.name).join('; ') }), 9, { bold: true });
+  sectionVerdict(ctx, tOut('Işık sahneleri ve kontrol grupları (doğrudan bileşen)'), { stale: bayat.map((x) => autoNameOut(x.name)) });
+  if (bayat.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: bayat.map((x) => autoNameOut(x.name)).join('; ') }), 9, { bold: true });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

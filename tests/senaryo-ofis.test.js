@@ -135,7 +135,8 @@ test('bir trafo devre dışı, kuplaj kapalı: karşı baranın akımı besleyen
 });
 
 test('bara kanalı kolon: BOYUTLANDIR kablo kesiti yazmaz, şema ve cetvel eski kablo adını göstermez, kayıp R′20 ile bulunur', () => {
-  let m = hesap(); const D = dimensionProject(P, { sc: kisa, net: N });
+  let m = hesap(); assert.equal(dimensionProject(P, { sc: kisa, net: N }).rows.find((x) => x.child === 'KOLON').criteria.c2.status, 'unchecked', 'Ii girilmemiş: ani açma kanıtlanamaz');
+  ad(P, 'KOLON').feeder.Ii = 8000; m = computeProject(P.list, P.source); const D = dimensionProject(P, { sc: kisa, net: N });
   assert.ok(!D.changes.some((x) => x.child === 'KOLON'), 'bara kanalına kablo kesiti önerilmez'); const r = D.rows.find((x) => x.child === 'KOLON'), v = m.get('ADP-A').rows.find((x) => x.no === '→KOLON');
   assert.deepEqual([r.evalOnly, r.criteria.c1.Iz, r.status], [true, 1600, 'ok']);
   near(r.criteria.c3.Ik1, (0.9 * 230) / (m.get('ADP-A').Ze + 0.048 * Math.hypot(1.2 * 0.08, 0.04)), 1e-6); near(v.loop.Zs, r.criteria.c3.Zs, 0.05);
@@ -168,7 +169,7 @@ test('soğutma grubu büyür: sürücülü motorda doğrudan yol verme akımı a
   const Ib = 110e3 / 0.95 / (Math.sqrt(3) * 400 * 0.95), mt = m.get('CHL').rows[0].motor; near(mt.Ist, Ib, 1e-9); assert.equal(mt.ok, true); assert.ok(!rowIssues(chl, m.get('CHL').rows[0]).some((x) => x.kind === 'motor'));
   assert.equal(computePanel({ ...chl, circuits: [{ ...chl.circuits[0], start: '' }] }).rows[0].motor.ok, false, 'doğrudan yol vermede 7·Ib > anma şalterinin sınırı');
   assert.deepEqual(G.filter((x) => x.motor).map((x) => x.start), ['VFD', 'VFD', 'DOL']);
-  near(sizeGenerator({ loads: G.filter((x) => /^CHL/.test(x.name)) }).step.Sstart, (110 / 0.95 / 0.95) * 7 * 0.2, 1e-9);
+  near(sizeGenerator({ loads: G.filter((x) => /^CHL/.test(x.name)) }).step.Sstart, 110 / 0.95 / 0.95, 1e-9); // eski beklenti 7·0,2: sürücünün kalkış gücü kilitli rotor akımından bulunuyordu (senaryo bulgusu 4); MOTORKALKIS 1×In
   for (const x of chl.circuits) x.P = 160; ad(P, 'EV').ks = 1; ad(P, 'EV').Icn = 50; m = computeProject(P.list, P.source); // yük yönetimi de kapatılır
   assert.deepEqual(genStaleLoads(G, P.list, m), [{ name: 'EV', from: 132, to: 440 }, { name: 'CHL/1', from: 110, to: 160 }, { name: 'CHL/2', from: 110, to: 160 }]);
   assert.equal(panelStatus(ad(P, 'ADP-B'), m.get('ADP-B')).status, 'bad', 'beslemeler yetersiz');

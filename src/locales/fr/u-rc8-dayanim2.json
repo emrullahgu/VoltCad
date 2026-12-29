@@ -1,0 +1,14 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "pour l'un des courants de défaut possibles, l'énergie (I²t) laissée passer par l'appareil dépasse la tenue du câble",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "le seuil instantané d'une courbe K / Z n'est pas défini par la norme et aucune courbe du fabricant n'a été saisie",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "courant de défaut à la terre inconnu (Ze ou RA non saisi)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "Démontré pour tous les courants de défaut possibles le long de la ligne ({a}…{b} kA)",
+  "hat boyunca bir toprak arızasında": "pour un défaut à la terre le long de la ligne",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "L'hypothèse sur I²t n'est pas une preuve : non vérifiable sans données du fabricant",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A : le réglage de surcharge du disjoncteur est inférieur au courant de charge",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "La répartition de charge donne {I} A > 1,05·Ir = {lim} A : avec la tension réduite en bout de ligne, le courant dépasse le courant conventionnel de non-déclenchement du disjoncteur (IEC 60947-2) — non vérifiable",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A : le réglage de surcharge du disjoncteur dépasse le courant admissible du câble",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — augmentez le réglage de surcharge (Ir) du disjoncteur",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "La répartition de charge n'a pas pu être recalculée avec les sections choisies : {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "déclenchement instantané non démontrable pour un court-circuit phase–phase en bout de ligne"
+}

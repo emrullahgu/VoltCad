@@ -35,7 +35,7 @@ export const CONNS = ['abc', 'a', 'b', 'c', 'ab', 'bc', 'ca'];
 export const XF_CONNS = { YNyn0: t('YNyn0 (topraklı yıldız – topraklı yıldız)'), Dyn1: t('Dyn1 (AG 30° geri; ANSI)'), Dyn11: t('Dyn11 (AG 30° ileri; IEC dağıtım trafosu)') };
 export const LOAD_MODELS = { PQ: t('Sabit güç'), I: t('Sabit akım'), Z: t('Sabit empedans') };
 export const UB_REFS = {
-  method: t('İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10) — yöntem, kod sıfırdan'),
+  method: t('İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10)'),
   carson: t('Değiştirilmiş Carson denklemleri + Kron indirgemesi (Kersting bl. 4)'),
   vuf: t('Gerilim dengesizliği |V2|/|V1| (IEC 61000-4-30 tanımı); EN 50160:2010 §4.2.5 AG sınırı %2 (10 dk ortalamaların %95\'i) bilgi amaçlı'),
   ieee: t('Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları'),
@@ -97,6 +97,8 @@ export function elementCurrent(model, U, S, Un) {
   if (model === 'I') return X.scale(X.mul(X.conj(S), X.scale(U, 1 / m)), 1 / Un);
   return X.conj(X.div(S, U));
 }
+/** Regülatörün giriş ucu akımları: faz I·r; fark (r − 1)·I ortak (nötr) uçtan döner, toplam değişmez */
+const regIn = (b, I) => [0, 1, 2].map((c) => X.scale(I[c], b.r[c])).concat([X.sub(I[3], [0, 1, 2].reduce((s, c) => X.add(s, X.scale(I[c], b.r[c] - 1)), C()))]);
 /** Yükün çektiği iletken akımları [Ia, Ib, Ic, In] (düğümden yüke) */
 export function loadCurrents4(ld, V, UnLL = 400) {
   const out = V4();
@@ -153,7 +155,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
   const src = net.source || (net.sources || [])[0];
   if (!src || !nodes.has(src.node ?? src.id)) throw new Error(t('Kaynak düğümü yok'));
   const root = src.node ?? src.id;
-  if ((net.sources || []).length > 1) issue('multiSource', 'error', t('{length} enerjili kaynak var — dengesiz akış aşama 1 tek kaynaklı radyal ağ çözer; ilk kaynak ({root}) kullanıldı', { length: net.sources.length, root }), net.sources.slice(1).map((s) => s.node ?? s.id));
+  if ((net.sources || []).length > 1) issue('multiSource', 'error', t('{length} enerjili kaynak var — dengesiz akış yalnız tek kaynaklı radyal ağı çözer; ilk kaynak ({root}) kullanıldı', { length: net.sources.length, root }), net.sources.slice(1).map((s) => s.node ?? s.id));
   const UrefLN = (() => {
     if (Array.isArray(src.V)) return Math.max(...src.V.map((z) => X.abs(toCx(z))));
     return pos(src.E) ?? (pos(nodes.get(root)?.Un) ?? 400) / SQ3;
@@ -195,7 +197,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
       const b = brs.get(bid);
       if (tree.has(bid)) continue;
       const o = b.from === k ? b.to : b.from;
-      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
+      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış yalnız radyal ağı çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
       if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', t('{v1}: {v2} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi', { v1: b.name || b.id, v2: b.kind === 'xf' ? t('transformatör') : t('regülatör') }), [b.id]); continue; }
       tree.add(bid); seen.add(o); order.push(o);
       parent.set(o, { from: k, branch: bid });
@@ -301,7 +303,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
           b.T.win.forEach(([x, y], c) => { const t = X.scale(I[c], 1 / b.T.n); o[x] = X.add(o[x], t); o[y] = X.sub(o[y], t); });
           return o;
         }
-        if (b.kind === 'reg') { const o = [0, 1, 2].map((c) => X.scale(I[c], b.r[c])); o.push(X.sub(I[3], [0, 1, 2].reduce((s, c) => X.add(s, X.scale(I[c], b.r[c] - 1)), C()))); return o; }
+        if (b.kind === 'reg') return regIn(b, I);
         return I;
       };
       if (b.coupling) { F.set(p.from, add4(F.get(p.from), up(Ibr.get(k)))); continue; } // kuplaj akımı besleyen panonun ks'siyle küçültülmez (loadflow.js ile aynı)
@@ -364,7 +366,7 @@ export function summarizeUnbal(R) {
     // giriş ucu akımı (üst taraf)
     let Iin = I;
     if (b.kind === 'xf') { Iin = V4(); b.T.win.forEach(([x, y], c) => { const t = X.scale(I[c], 1 / b.T.n); Iin[x] = X.add(Iin[x], t); Iin[y] = X.sub(Iin[y], t); }); }
-    else if (b.kind === 'reg') Iin = [0, 1, 2].map((c) => X.scale(I[c], b.r[c])).concat([I[3]]);
+    else if (b.kind === 'reg') Iin = regIn(b, I);
     const sp = (Vv, Ii) => [0, 1, 2, 3].reduce((s, c) => X.add(s, X.mul(Vv[c], X.conj(Ii[c]))), C());
     const Sf = sp(vf, Iin), St = sp(vt, I);
     const res = X.add(X.add(I[0], I[1]), I[2]);
@@ -411,6 +413,44 @@ export function summarizeUnbal(R) {
 }
 
 // ---------------------------------------------------------------- mevcut yük akışı ağından kurulum
+/** Yük akışı kaynağı → çözücü kaynağı */
+export function lfSource(s) {
+  const o = { node: s.id, E: Array.isArray(s.E) ? null : s.E, V: Array.isArray(s.E) ? s.E : null, Z: s.Z || null, name: s.name };
+  if (!Array.isArray(s.E)) delete o.V;
+  return o;
+}
+/**
+ * Elektrikçe ayrı adaların her birini kendi kaynağıyla çözer ve sonuçları birleştirir (örn. jeneratör modunda ayrılmış trafo +
+ * jeneratörün beslediği pano). Tek ada: solveUnbalanced + summarizeUnbal ile birebir aynı. Aynı adada birden çok kaynak
+ * varsa çözücü ilkini kullanır ve 'multiSource' hatası verir.
+ * @param {object} net fromLfNetwork(...).net  @param {object[]} sources lfSource biçiminde bütün enerjili kaynaklar
+ * @returns {{R, S}} R: yükü olan ilk adanın ham çözümü (converged: bütün adalar), S: bütün ağın özeti
+ */
+export function solveIslands(net, sources, opt = {}) {
+  const par = new Map(net.nodes.map((n) => [n.id, n.id]));
+  const find = (k) => { let r = k; while (par.get(r) !== r) r = par.get(r); while (par.get(k) !== r) { const x = par.get(k); par.set(k, r); k = x; } return r; };
+  for (const b of net.branches) if (par.has(b.from) && par.has(b.to)) par.set(find(b.from), find(b.to));
+  const isl = new Map();
+  for (const s of sources) if (par.has(s.node)) { const k = find(s.node); if (!isl.has(k)) isl.set(k, []); isl.get(k).push(s); }
+  if (isl.size < 2) { const R = solveUnbalanced(net, opt); return { R, S: summarizeUnbal(R) }; }
+  const loaded = new Set(net.loads.filter((l) => par.has(l.node)).map((l) => find(l.node)));
+  const keys = [...isl.keys()], first = keys.find((k) => loaded.has(k)) ?? keys[0];
+  const only = (k) => ({ source: isl.get(k)[0], sources: isl.get(k).map((s) => ({ node: s.node })) });
+  // ilk ada bütün ağ üzerinde çözülür (öbür düğümler 'enerjisiz' görünür); sonraki adalar kendi kayıtlarının yerine yazılır
+  const R = solveUnbalanced({ ...net, ...only(first) }, opt), S = summarizeUnbal(R);
+  for (const k of keys) {
+    if (k === first) continue;
+    const X2 = summarizeUnbal(solveUnbalanced({
+      ...net, nodes: net.nodes.filter((n) => find(n.id) === k), branches: net.branches.filter((b) => par.has(b.from) && par.has(b.to) && find(b.from) === k),
+      loads: net.loads.filter((l) => par.has(l.node) && find(l.node) === k), ...only(k),
+    }, opt));
+    for (const m of ['nodes', 'branches', 'loads']) for (const [id, v] of X2[m]) S[m].set(id, v);
+    for (const f of Object.keys(S.totals)) S.totals[f] += X2.totals[f];
+    S.issues.push(...X2.issues);
+    S.converged = S.converged && X2.converged; S.iterations = Math.max(S.iterations, X2.iterations);
+  }
+  return { R: { ...R, converged: S.converged }, S };
+}
 /**
  * src/net/loadflow.js buildLfNetwork çıktısını (net) dengesiz akış girdisine çevirir. Hat tanımı yoksa dal, mevcut yük akışıyla
  * aynı fiziksel modelde kalır: açık nötrlü 4 iletken, Z4 = diag(Z, Z, Z, Zn) (karşılıklı endüktans yok) — böylece aynı veride
@@ -426,9 +466,7 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
   const energ = (lfNet.sources || []);
   const net = { nodes: lfNet.nodes.map((n) => ({ id: n.id, name: n.name, Un: n.Un, ks: n.ks })), branches: [], loads: [] };
   if (energ.length) {
-    const s = energ[0];
-    net.source = { node: s.id, E: Array.isArray(s.E) ? null : s.E, V: Array.isArray(s.E) ? s.E : null, Z: s.Z || null, name: s.name };
-    if (!Array.isArray(s.E)) delete net.source.V;
+    net.source = lfSource(energ[0]);
     net.sources = energ.map((x) => ({ node: x.id }));
   }
   for (const b of lfNet.branches) {

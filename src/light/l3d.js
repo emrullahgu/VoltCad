@@ -175,7 +175,7 @@ export function parseMtl(text) {
 export function readL3d(bytes) {
   const entries = unzipEntries(bytes, 'L3D');
   const sk = [...entries.keys()].find((k) => k.toLowerCase() === 'structure.xml') || [...entries.keys()].find((k) => /(^|\/)structure\.xml$/i.test(k));
-  if (!sk) throw new Error(t('L3D: structure.xml bulunamadı (L3D kabı değil)'));
+  if (!sk) throw new Error(t('L3D: structure.xml bulunamadı (L3D dosyası değil)'));
   const structure = parseStructureXml(decodeBytes(entries.get(sk)));
   const warnings = [...structure.warnings];
   const objs = new Map(), mtl = new Map();

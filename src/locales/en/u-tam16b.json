@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "Protective device without tripping data: {list} — it is not known whether it trips; selectivity on the path it feeds could not be checked",
+  "bağlantı noktası enerjisiz": "the connection point is de-energized",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "no connection point selected; power is also exported to the grid through {list}",
+  "evirici gücü Sr girilmemiş: {list}": "inverter rating Sr not entered: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "selectivity COULD NOT BE CHECKED — device without tripping data: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} is supplied through more than one path ({list}) — select the source as the connection point",
+  "{name}: kalkış tamamlanmadı": "{name}: the start was not completed",
+  "İhracat sınırı kontrol edilemedi: {why}": "The export limit could not be checked: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "upper limit (no cable length / cross-section: {list})"
+}

@@ -81,7 +81,7 @@ test('tek terim: string box, a string, falsa cor, fluxo de potência, isenta de 
   assert.deepEqual(every.filter(([, s]) => /caixa combinadora|\b[Dd]?[Oo] string\b|[Cc]or(es)? falsas?|[Ff]luxo de carga|[Rr]esistência de isolação|DE ISOLAÇÃO/.test(s)), []);
   assert.deepEqual(bul(/birleştirici kutu/i, /caixa de junção/, (k, s) => /string box/i.test(s)), []);
   assert.deepEqual(bul(/lisanssız/i, /sem licença|não licenciada/i), []);
-  assert.deepEqual(bul(/yayımcı/i, /editor/), []); assert.deepEqual(bul(/çıkış kapısı/, /portão/), []);
+  assert.deepEqual(bul(/yayımcı/i, /editor/), []); assert.deepEqual(bul(/çıkış kapısı|ağ izni|izniniz sorulur/, /portão/), []);
   assert.equal(pt['Hak ediş {no}'], 'Medição nº {no}'); assert.equal(pt['Uç (K / H)'], 'Extremidade (O / D)');
   dilde(() => assert.equal(tn('{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün', 1).startsWith('Não foi possível explodir 1 hachura:'), true));
 });

@@ -62,7 +62,7 @@ async function rectang(eng) {
     else if (r.kw === 'Rotation') { const q = await eng.ask(t('Döndürme açısını belirtin'), { base: a, num: true, angle: 'dir', kws: ['Pick points'] }); if (q.kw) { const f = await eng.point(), g = await eng.point(f); o.rot = (ang(f, g) - eng.ucsA) / D2R; } else if (q.p) o.rot = (ang(a, q.p) - eng.ucsA) / D2R; else if (q.n != null) o.rot = q.n - eng.ucsA / D2R; }
     else {
       o.area = await pos(t('Geçerli birimlerde dikdörtgenin alanını girin'), o.area); const A = o.area + (o.fillet ? (4 - Math.PI) * o.fillet ** 2 : 2 * o.ch1 * o.ch2); // kesilen köşeler hesaba katılır
-      if (/^W/.test(eng.opt(await eng.str(t('Dikdörtgen boyutları neye göre hesaplansın'), { def: 'L' })))) { o.wid = await pos(t('Dikdörtgenin genişliğini girin'), o.wid); o.len = A / o.wid; } else { o.len = await pos(t('Dikdörtgenin uzunluğunu girin'), o.len); o.wid = A / o.len; }
+      if (/^W/.test(eng.opt(await eng.str(t('Dikdörtgen boyutları neye göre hesaplansın?'), { def: 'L' })))) { o.wid = await pos(t('Dikdörtgenin genişliğini girin'), o.wid); o.len = A / o.wid; } else { o.len = await pos(t('Dikdörtgenin uzunluğunu girin'), o.len); o.wid = A / o.len; }
       u = [o.len, o.wid];
     }
   }

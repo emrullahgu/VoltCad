@@ -78,7 +78,7 @@ function showSummary() {
         row(t('Dinamik blok durumu (_state)'), s._state, true),
         row(t('Antet otomatik ölçeği (_autoScale)'), s._autoScale, true),
         row(t('Yay uzunluğu ölçüsü → yerel ARC_DIMENSION'), s.arcDims),
-        ...(s.arcInvalid ? [row(t('Yay uzunluğu ölçüsü (geçersiz tanım, patlatılır)'), s.arcInvalid)] : []),
+        ...(s.arcInvalid ? [row(t('Yay uzunluğu ölçüsü (geçersiz tanım, parçalanır)'), s.arcInvalid)] : []),
         row(t('ACAD_TABLE → INSERT + anonim blok'), s.tables),
         ...(s.tablesLost ? [row(t('ACAD_TABLE (bloğu çözülemedi, yazılamaz)'), s.tablesLost)] : []),
         row(t('Diğer uygulama XDATA\'lı nesne (yeniden yazılmaz)'), s.foreign))),

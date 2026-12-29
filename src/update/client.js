@@ -52,7 +52,7 @@ export function errorMessage(code, fallback = '') {
     NO_CONSENT: t('Güncelleme denetimi için izin verilmedi; hiçbir şey gönderilmedi.'),
     CANCELLED: t('İptal edildi.'),
   };
-  return M[code] || fallback || t('Güncelleme işlemi başarısız.');
+  return M[code] || fallback || t('Güncelleme tamamlanamadı.');
 }
 
 /** decide() nedeni → kullanıcı iletisi */

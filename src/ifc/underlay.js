@@ -18,7 +18,7 @@ export function underlayLayers() {
 export const isUnderlayLayer = (name) => /^IFC-/.test(String(name || ''));
 
 const toLoop = (flat, k, ox, oy) => { const o = []; for (let i = 0; i + 1 < flat.length; i += 2) o.push({ x: flat[i] * k + ox, y: flat[i + 1] * k + oy, b: 0 }); return o; };
-const area = (L) => { let s = 0; for (let i = 0, n = L.length; i < n; i++) { const p = L[i], q = L[(i + 1) % n]; s += p.x * q.y - q.x * p.y; } return s / 2; };
+const area = (L) => { let s = 0; for (let i = 0, n = L.length; i < n; i++) { const p = L[i], q = L[(i + 1) % n]; s += (p.x - L[0].x) * (q.y - L[0].y) - (q.x - L[0].x) * (p.y - L[0].y); } return s / 2; };
 
 /** Türkçe sayı biçimi (yazılar için) */
 /** Sabit ondalıklı sayı: ondalık ayırıcı arayüz dilinden (code verilirse o dilden; çizime yazılanda çıktı dili) */

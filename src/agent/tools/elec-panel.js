@@ -9,13 +9,15 @@
 // Kesme kapasitesi denetimi (Icn ≥ Ik, IEC 60364-4-43 434.5.1): pano alanındaki Icn [kA] ile baradaki en büyük kısa devre akımı
 // (girilen Ik3 ya da IEC 60909 kaynak zincirinden I"k3) karşılaştırılır; yalnız Ze varsa U0/Ze alt sınırdır (Ik_low_A): uygunsuzluğu gösterebilir, "uygun" kanıtı olamaz. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
+import { rowKey } from '../../loadwords.js';
 import { selDeviceText } from '../../selectivity.js';
-import { icnStatus, loopMissText } from '../../rules/panel-level.js';
+import { icnStatus, loopMissText, withstandNote, loadFlowNote } from '../../rules/panel-level.js';
 import { scheduleDrift, driftFor, driftNote } from '../../autocircuit.js';
 import { unitToMeter } from '../../calc.js';
 import { known, computeProject, computePanel, panelStatus, rowIb, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
 import { t } from '../../i18n.js';
+import { lineLabel } from '../../cabletext.js';
 
 export const PANEL_SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -35,13 +37,13 @@ export function panelTotals(pn, r) {
   const Ik = Math.max(panelIk(pn, r.ZeIk ?? r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze)) ?? 0, r.sc?.Ik3 ?? 0, (+r.Ik3 || 0) * 1000) || null;
   const Icn = +pn.Icn > 0 ? Math.min(+pn.Icn, r.icnDev?.icn ?? Infinity) : null; // kaydı daha düşük cihaz varsa o
   // yalnız Ze'den gelen Ik1, üç faz akımından küçük olabilir: aşıyorsa kesin uygunsuz, aşmıyorsa Ik3 bilinmeden "uygun" denemez
-  const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || Icn == null ? null : Ik == null ? icn.ok : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
+  const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || icn.why === 'upper' || Icn == null ? null : Ik == null ? icn.ok : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,
     Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(r.ks, 3), cos_phi: rd(r.cos, 3),
-    It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain, ...(r.netLoad?.over ? { worst_mode: r.netLoad.mode, worst_mode_A: rd(r.netLoad.I, 1) } : {}),
+    It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, ...(r.mainIr ? { main_Ir_A: rd(r.mainIr, 1) } : {}), main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain, ...(r.netLoad?.over ? { worst_mode: r.netLoad.mode, worst_mode_A: rd(r.netLoad.I, 1) } : {}),
     phases_kW: { L1: rd(r.phases.L1, 3), L2: rd(r.phases.L2, 3), L3: rd(r.phases.L3, 3) }, unbalance_pct: rd(r.unbalance, 1),
-    feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
+    feeder: { cable: lineLabel(pn.feeder), L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),
     Ik3_kA: r.IkNet ? rd(r.IkNet, 2) : r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.IkNet ? rd(r.ipNet, 2) : r.sc ? rd(r.sc.ip / 1000, 2) : null,
     Ik_max_A: rd(Ik, 0), ...(Ik == null && r.IkLow > 0 ? { Ik_low_A: rd(r.IkLow, 0) } : {}), Icn_kA: Icn, icn_ok: icnOk,
@@ -53,9 +55,9 @@ export function scheduleRow(pn, r) {
   const issues = rowIssues(pn, r);
   return {
     no: String(r.no), desc: r.desc || '', kind: r.virtual ? 'tali' : r.kind, phase: r.phase, P_kW: rd(r.P, 3), P_el_kW: rd(r.Pel, 3), cos_phi: rd(r.cos, 3),
-    Ib_A: rd(rowIb(r), 2), In_A: r.InUsed ?? null, ...(r.mccb ? { curve: null, device: 'MCCB', Ii_A: r.IiUsed, Ii_assumed: r.IiAssumed } : { curve: r.curve || 'B' }), ...(r.ownDev ? { device_record: selDeviceText(r.ownDev), Ia_A: Number.isFinite(r.loop?.Ia) ? rd(r.loop.Ia, 0) : null } : {}), rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
-    cable: r.cable || '', S_mm2: +r.S || null, L_m: rd(r.L, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim ?? null, cum_vd_pct: rd(r.cum, 3), cum_limit_pct: r.limT ?? null,
-    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t, r.altMiss) } : {}) }), verdict: rowStatus(pn, r, issues),
+    Ib_A: rd(rowIb(r), 2), In_A: r.InUsed ?? null, ...(r.IrUsed ? { Ir_A: rd(r.IrUsed, 1) } : {}), ...(r.mccb ? { curve: null, device: 'MCCB', Ii_A: r.IiUsed, Ii_assumed: r.IiAssumed } : { curve: r.curve || 'B' }), ...(r.ownDev ? { device_record: selDeviceText(r.ownDev), Ia_A: Number.isFinite(r.loop?.Ia) ? rd(r.loop.Ia, 0) : null } : {}), rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
+    cable: lineLabel(r), S_mm2: r.busway ? null : +r.S || null, L_m: rd(r.L, 2), vd_pct: rd(r.pct, 3), ...(r.pctMax ? { vd_worst_phase_pct: rd(r.pctMax, 3) } : {}), vd_limit_pct: r.lim ?? null, cum_vd_pct: rd(r.cum, 3), ...(r.cumPhase ? { cum_vd_worst_phase_pct: rd(r.cumMax, 3), worst_phase: r.cumPhase } : {}), cum_limit_pct: r.limT ?? null,
+    Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t, r.altMiss) } : {}) }), verdict: rowStatus(pn, r, issues), ...(r.wst ? { cable_sc_withstand: r.wst.status } : {}),
     ...(issues.length ? { issues: issues.map((i) => (i.unk ? `(${t('kontrol edilemedi')}) ${i.text}` : i.warn ? `(${t('uyarı')}) ${i.text}` : i.text)) } : {}),
     ...(r.virtual ? { virtual: true } : {}),
   };
@@ -67,7 +69,7 @@ export function panelSuggestions(pn, kinds = []) {
   if (kinds.includes('size')) {
     const c = structuredClone(pn);
     const ch = sizeCircuits(c, true);
-    out.size = ch.map((x) => ({ no: String(x.no), S_from_mm2: x.from, S_to_mm2: x.to, cable: c.circuits.find((r) => String(r.no) === String(x.no))?.cable || '' }));
+    out.size = ch.map((x) => ({ no: String(x.no), S_from_mm2: x.from, S_to_mm2: x.to, cable: c.circuits.find((r, i) => rowKey(r, i) === String(x.no))?.cable || '' }));
   }
   if (kinds.includes('balance')) {
     const c = structuredClone(pn);
@@ -96,8 +98,9 @@ export function panelSchedule(project, input = {}, doc = null) {
   const totalsOf = (pn) => {
     const tot = panelTotals(pn, res.get(pn.name)), q = panelStatus(pn, res.get(pn.name)), note = driftNote(driftFor(drift, list, pn), t);
     tot.status = q.status === 'ok' && note ? 'unchecked' : q.status; // PANO penceresindeki genel sonuç
-    for (const x of q.level) if (x.code !== 'PNL.ICN') warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
+    for (const x of q.level) if (x.code !== 'PNL.ICN' || !x.bad) warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
     if (note) warnings.push(`${pn.name}: (${t('kontrol edilemedi')}) ${note}`);
+    for (const s of [withstandNote(res.get(pn.name), t), loadFlowNote(res.get(pn.name), t)]) if (s) warnings.push(`${pn.name}: ${s}`);
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));
     if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi kontrol edilemedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));

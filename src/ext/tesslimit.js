@@ -29,7 +29,7 @@ export function refreshLimitBar({ force = false } = {}) {
   if (bar?.dataset?.key === key) return bar;
   removeBar();
   const { h } = host;
-  const text = truncationMessage(info) + ' ' + t('Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.');
+  const text = truncationMessage(info) + ' ' + t('Yazdırma, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.');
   bar = h('div', { id: 'tessLimit', role: 'alert', style: 'position:fixed;z-index:59;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top, 0px));display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:min(760px, calc(100% - 24px));background:var(--bg2,#1b1f26);border:1px solid var(--bad,#d1242f);border-radius:10px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.45)' },
     h('span', {}, text),
     h('button', { class: 'btn', type: 'button', onclick: () => selectTruncated() }, t('Nesneleri seç')),

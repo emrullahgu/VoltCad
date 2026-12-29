@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "الأسطر غير المستوردة: {list}. عدد الأعمدة زائد أو تتعذر قراءة السعر أو الساعات أو قيمة الطلب؛ ضع القيم ذات الفاصلة العشرية بين علامتي اقتباس أو افصل الأعمدة بفاصلة منقوطة.",
+  "Ana bara": "قضيب التوزيع الرئيسي",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "الفتحة ≥ 50 % في كل فاصل أفقي (تم التحقق)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "تعذر التحقق من امتلاء الحوامل، كابل لم يُعثر على مساره: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "المقطع أو التيار الاسمي أو التيار غير معروف ({list}): الفقد حد أدنى فقط"
+}

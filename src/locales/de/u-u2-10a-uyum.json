@@ -19,7 +19,7 @@
   "çizgi tipi {c}": "Linientyp {c}",
   "kalınlık {c}": "Linienstärke {c}",
   "saydamlık %{c}": "Transparenz {c} %",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Ansichtsfenster {n}: gefroren {list}; überschrieben {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Ansichtsfenster {n}: gefroren {list}; überschrieben {list2}",
   "Pencerede dondur": "Im Ansichtsfenster frieren",
   "Pencerede çöz": "Im Ansichtsfenster tauen",
   "Pencere görünürlüğünü sıfırla": "Ansichtsfenster-Sichtbarkeit zurücksetzen",
@@ -39,11 +39,11 @@
   "Saydamlık 0–90 arasında olmalı": "Die Transparenz muss zwischen 0 und 90 liegen",
   "Katman adları (virgülle, * ? kullanılabilir)": "Layernamen (durch Kommas getrennt; * ? zulässig)",
   "Bu paftada pencere yok.": "Dieses Layout enthält keine Ansichtsfenster.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Namen der neuen, in allen Ansichtsfenstern gefrorenen Layer",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Namen der neuen, in allen Ansichtsfenstern gefrorenen Layer",
   "Geçersiz katman adı: {c}": "Ungültiger Layername: {c}",
   "Bu adlarda katman zaten var.": "Layer mit diesen Namen sind bereits vorhanden.",
-  "Pencerelerde donuk yeni katman": "Neuer, in Ansichtsfenstern gefrorener Layer",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "Neuer, in Ansichtsfenstern gefrorener Layer",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "{n} Layer hinzugefügt; in allen Ansichtsfenstern gefroren",
     "other": "{n} Layer hinzugefügt; in allen Ansichtsfenstern gefroren"
   },
@@ -65,7 +65,7 @@
   "Yeni pencerelerde dondur": "In neuen Ansichtsfenstern frieren",
   "Kalınlık (mm)": "Linienstärke (mm)",
   "Saydamlık %": "Transparenz %",
-  "Yeni pencerede donuk": "In neuen Ansichtsfenstern gefroren",
+  "Yeni pencerede dondurulmuş": "In neuen Ansichtsfenstern gefroren",
   "{n} katman daha var; aramayla daraltın": {
     "one": "{n} weiterer Layer; grenzen Sie die Liste mit der Suche ein",
     "other": "{n} weitere Layer; grenzen Sie die Liste mit der Suche ein"

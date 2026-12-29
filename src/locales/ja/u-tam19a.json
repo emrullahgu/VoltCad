@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": "（特性曲線の最終点 {last} A: その時間を使用）",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "どの保護機器も故障電流を遮断しません",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "中心間距離 s = {s} mm はあり得ません: 管路外径 ({min} mm) 未満です — 単位 (mm) を確認してください。密着配置の場合は空欄にしてください",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "中心間距離 s = {s} mm はあり得ません: ケーブル外径 ({min} mm) 未満です — 単位 (mm) を確認してください。密着配置の場合は空欄にしてください",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: アーク電流で保護装置が動作せず、宣言された {t_s} s 以内にアークは消弧しません（{from}）",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "保護協調: {name} → {name2}、{label}: 故障電流 {I} A で両機器とも動作せず、故障は除去されません",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "変圧器の熱劣化は確認できません: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "下位機器はこの電流で動作せず、上位機器が動作することも確認できませんでした",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "下位機器も上位機器もこの電流で動作しません: 故障電流は遮断されません",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "下位機器と上位機器はこの電流で動作しません。{dev} が {t} s 以内に故障を遮断します（バックアップ保護）",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "必要値 {stage} {param} = {v}、継電器の最大値 {max}: この整定範囲では満たせません",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "日負荷プロファイルは架空のサンプルで、ピーク負荷だけでは他の時間帯は分かりません。実際の時間別プロファイルを入力してください",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "適用できません: 継電器の整定範囲ではCTIを満たせません",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}：図面のアークフラッシュ ラベルが古くなっています — ラベルの表示 → 現在の結果: {list}。ラベルを削除し ARKETIKET で再配置してください",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v} は継電器の整定範囲外です（{min} … {max}）",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: 熱動領域の遮断時間はメーカー固有です — メーカーの特性曲線を入力してください",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: 公称電圧 Un が入力されていません — 計算されず、ラベルは作成されません",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "{v}シナリオの遮断時間が不明です（{why}）— 最悪ケースを特定できないため、ラベルは作成されません",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "上位機器でこの電流を検出する段（地絡では I0>）を有効にするか、この電流で動作する下位機器を選択してください"
+}

@@ -169,7 +169,7 @@ export function bvhTransferables(B) {
 
 /** Yapılandırılmış klondan gelen düz nesneyi BVH olarak doğrular (alanlar zaten tipli dizidir) */
 export function reviveBVH(o) {
-  if (!o || o.kind !== 'vcbvh') throw new Error(N_('Geçersiz BVH verisi'));
+  if (!o || o.kind !== 'vcbvh') throw new Error(N_('Görünürlük hesabının verisi geçersiz'));
   for (const k of ['tris', 'order', 'bounds', 'left', 'right', 'start', 'count']) if (!ArrayBuffer.isView(o[k])) throw new Error(`BVH alanı eksik: ${k}`);
   return o;
 }

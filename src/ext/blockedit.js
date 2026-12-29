@@ -22,6 +22,7 @@ import { settleImage } from '../xref.js';
 import { noteErased } from '../oops.js';
 import { isReviewActive } from './review.js';
 import * as C from './contentsrc.js';
+import { unlockedIds } from '../selection.js';
 import { modelOf, refresh, beditName, beditSession, _bsave, _discardBedit, openBedit, refsetMembers } from './blocks.js';
 
 const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
@@ -218,7 +219,7 @@ registerTool('ncopy', (ed) => {
       };
       const pick = () => prompt(ed, tl, t('Kopyalanacak iç nesneleri seçin'), { title, onPoint: (p) => { add(p); pick(); }, onEnter: () => {
         if (!got.length) { ed.finishTool(); return; }
-        prompt(ed, tl, t('Taban noktasını belirtin'), { title, defaultText: t('yerinde kopyala'), onEnter: () => put([0, 0]), onPoint: (b) => {
+        prompt(ed, tl, t('Baz noktasını belirtin'), { title, defaultText: t('yerinde kopyala'), onEnter: () => put([0, 0]), onPoint: (b) => {
           base = [b[0], b[1]];
           prompt(ed, tl, t('İkinci noktayı belirtin'), { title, onEnter: () => put(base), onPoint: (q) => put([q[0] - base[0], q[1] - base[1]]) });
         } });
@@ -308,7 +309,7 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
     const w = wblockNative(o.source === 'all' ? md : ed.doc, o);
     if (w.error) { msg(ed, w.error, true); return; }
     try { if (!(await getHost().saveBlob(file + '.dxf', o.source === 'all' ? wblockAllDxf(md) : wblockDxf(w.native, file + '.dxf'), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]))) return; } catch (err) { msg(ed, t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
-    if (o.source === 'objects') { noteErased(ed.doc, ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT'))); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
+    if (o.source === 'objects') { noteErased(ed.doc, ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), unlockedIds(ed, o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT')))); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
     msg(ed, t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }));
   };
   str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, drawingName(md)), (f0) => {
@@ -318,7 +319,7 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
       const n = findBlockName(md, s === '=' ? file : s.trim());
       if (n == null || /^\*/.test(n)) { msg(ed, t('Blok yok: {name}', { name: s === '=' ? file : s }), true); return; }
       write(file, { source: 'block', name: n });
-    }, { onEnter: () => prompt(ed, tl, t('Taban noktasını belirtin'), { title, onPoint: (p) => askObjects(ed, tl, { title, onDone: (ids) => (ids.length ? write(file, { source: 'objects', ids, base: [p[0], p[1]] }) : ed.finishTool()) }) }) });
+    }, { onEnter: () => prompt(ed, tl, t('Baz noktasını belirtin'), { title, onPoint: (p) => askObjects(ed, tl, { title, onDone: (ids) => (ids.length ? write(file, { source: 'objects', ids, base: [p[0], p[1]] }) : ed.finishTool()) }) }) });
   });
 } }));
 

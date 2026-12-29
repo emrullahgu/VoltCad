@@ -67,7 +67,7 @@
     "other": "{n} ventanas gráficas"
   },
   "Çizime ekle": "Añadir al dibujo",
-  "Donuk katman geçerli yapılamaz: {name}": "No se puede definir como actual una capa inutilizada: {name}",
+  "Dondurulmuş katman geçerli yapılamaz: {name}": "No se puede definir como actual una capa inutilizada: {name}",
   "{n} tanım": {
     "one": "{n} definición",
     "many": "{n} definiciones",
@@ -128,7 +128,7 @@
   "Geçerli: {name}": "Actual: {name}",
   "Kapalı: aç": "Desactivada: activar",
   "Açık: kapat": "Activada: desactivar",
-  "Donuk: çöz": "Inutilizada: reutilizar",
+  "Dondurulmuş: çöz": "Inutilizada: reutilizar",
   "Çözük: dondur": "Reutilizada: inutilizar",
   "Kilitli: kilidi aç": "Bloqueada: desbloquear",
   "Kilitsiz: kilitle": "Desbloqueada: bloquear",
@@ -161,7 +161,7 @@
   },
   "Sütunları varsayılana döndür": "Restablecer las columnas por defecto",
   "Katmanları buraya sürükleyerek gruba ekleyin": "Arrastre capas aquí para añadirlas al grupo",
-  "Süzgeç ağacı": "Árbol de filtros",
+  "Filtre ağacı": "Árbol de filtros",
   "Yeni katman (Alt+N)": "Nueva capa (Alt+N)",
   "Katmanı sil (Alt+D)": "Eliminar capa (Alt+D)",
   "Geçerli yap (Alt+C)": "Establecer como actual (Alt+C)",
@@ -194,11 +194,11 @@
   "Araç paletinden bir tarama öğesi seçin": "Elija un elemento de sombreado en la paleta de herramientas",
   "TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)": "SOMBREADO {pattern} — haga clic dentro del área que desea sombrear (Intro: terminar)",
   "\"{name}\" katmanında nesne var; silmek için LAYDEL, taşımak için LAYMRG kullanın.": "La capa \"{name}\" contiene objetos; use LAYDEL para eliminarla o LAYMRG para desplazarlos.",
-  "Sonsuz çizgi": "Línea auxiliar",
+  "Yapı çizgisi": "Línea auxiliar",
   "Paragraf yazı": "Texto de líneas múltiples",
   "desensiz tarama öğesi atlandı": "se ha omitido un elemento de sombreado sin patrón",
   "Elektrik sembolleri": "Símbolos eléctricos",
   "Semboller": "Símbolos",
   "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "No se puede redefinir \"{name}\": un bloque anidado del dibujo lo contiene (referencia circular)",
-  "sayfa\u0004Çizdirme": "Trazado"
+  "sayfa\u0004Yazdırma": "Trazado"
 }

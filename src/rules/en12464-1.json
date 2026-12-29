@@ -4,7 +4,7 @@
   "etiket": "VoltCAD örnek kural tablosu (doğrulanmamış)",
   "dogrulandi": false,
   "izgara": {
-    "madde": "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4",
+    "madde": "EN 12464-1:2021 §5.4 (ızgara) — madde numarasını standardın metninden doğrulayın; 2011 baskısında §4.4",
     "katsayi": 0.2,
     "taban": 5,
     "p_ust_sinir_m": 10,

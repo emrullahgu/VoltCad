@@ -87,7 +87,7 @@ export const COMPARE_DEFAULTS = Object.freeze({
 // ---------------------------------------------------------------- normalleştirme
 
 // Kimlik / dosya düzeni alanları (her düzeyde): dxfident.js VOLATILE kümesi + kopya kaynağı + LibreDWG köşe sıra no'su (id)
-const IDENT = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', '_srcUid', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
+const IDENT = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', '_srcUid', '_flds', '_fldp', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
   'ownerDictionarySoftId', 'ownerHandle', 'ownerSoftId', 'ownerHardId', 'reactors', 'softPointers', 'hardPointers', 'isInPaperSpace', 'extensionDictionary', 'id',
   'secondaryAttrsHardId', 'styleHandle', 'layerHandle', 'lineTypeHandle', 'subclassMarker', '_seq']);
 const TOP_SKIP = new Set(['data', 'id']);
@@ -784,7 +784,7 @@ export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   }
   for (const it of res.items) for (const at of it.attribs) P(tOut('Öznitelik'), it.n, KL[it.kind], '', entityLabel(it), it.layer, it.a?.uid || '', it.a?.handle || '', it.b?.uid || '', it.b?.handle || '', ...xy(it.bbox), `${at.tag}: ${at.from ?? '—'} → ${at.to ?? '—'}`);
   for (const L of res.layers) P(tOut('Katman'), '', KL[L.kind], '', L.name, L.name, '', '', '', '', '', '', L.fields.map((f) => `${fieldLabel(f, { out: true, layer: true })}: ${fv(f.from)} → ${fv(f.to)}`).join(' · '));
-  for (const b of res.blocks) P(tOut('Blok tanımı'), '', KL[b.kind], '', b.name, '', '', '', '', '', '', '', tOut('nesne sayısı {from} → {to}', { from: b.countB, to: b.countA }));
+  for (const b of res.blocks) P(tOut('Blok tanımı'), '', KL[b.kind], '', b.name, '', '', '', '', '', '', '', tOut('nesne sayısı {from} → {to}', { from: res.reverse ? b.countA : b.countB, to: res.reverse ? b.countB : b.countA }));
   for (const p of res.panels) {
     if (p.kind !== KIND.MODIFIED) P(tOut('Pano'), '', KL[p.kind], '', p.name, '', '', '', '', '', '', '', tnOut('{n} satır', p.rows.added.length || p.rows.deleted.length));
     for (const f of p.props) P(tOut('Pano'), '', KL.modified, '', p.name, '', '', '', '', '', '', '', `${fieldLabelOut(f.key)}: ${fv(f.from)} → ${fv(f.to)}`);

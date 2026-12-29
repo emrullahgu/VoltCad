@@ -1,6 +1,7 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
 import { computeProject, newPanel, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { isMccbRow } from './selectivity.js';
+import { buswayLen } from './sc60909.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount, blockLabel } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
@@ -16,6 +17,7 @@ import { diagramClassifier, legendText } from './diagsym.js';
 import { scheduleDrift, driftNote } from './autocircuit.js';
 import { unitToMeter } from './calc.js';
 import { fold } from './prices.js';
+import { tagDrawing } from './panelmark.js';
 import { getAttr, symbolInfo } from './electrical.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
@@ -28,6 +30,8 @@ export const DYN_ITEMS = [
 
 // paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
+/** Hattın metraj boyu [m] (METRAJ, MALIYET, malzeme listesi): kabloda n·L; bara kanalı tek hattır, atamadan önceki kablonun paralel sayısı çarpılmaz (n satırda kalır: kabloya dönülünce yine geçerli) */
+export const lineLen = (c) => (c?.busway ? buswayLen(c) || 0 : (+c?.L || 0) * parallelCount(c));
 /** Metraj hat adı: bara kanalı atanmış satırda tip adı, değilse kablo adı */
 export const lineName = (c) => (c?.busway?.name || c?.busway?.type ? String(c.busway.name || c.busway.type) : perCable(c));
 /** Devrenin koruması tek cihaz mı (katalogdan atanmış RCBO: src/catalog.js applyDevice iki alana aynı kaydı yazar); In: kullanılan anma akımı */
@@ -92,8 +96,8 @@ export function driftNotes(list, doc, T = tOut) {
 /** Kaynak türü → metraj kalemi (Türkçe saklanır) ve çizimdeki karşılığı olan semboller */
 const DEV_ITEMS = { trafo: N_('Transformatör {S} kVA'), gen: N_('Jeneratör {S} kVA'), ups: N_('Kesintisiz güç kaynağı (KGK) {S} kVA'), pv: N_('FV evirici {S} kVA'), storage: N_('Depolama eviricisi {S} kVA') };
 export const DEV_SYMBOLS = { trafo: ['VC_TRAFO'], pv: ['VC_FV_EVIRICI'] };
-/** Elle eklenmiş kaynak cihazı adı (aynı tür otomatik sayılıyorsa çift sayım uyarısı) */
-const DEV_WORDS = { trafo: /trafo|transform/, gen: /jenerat|generat/, ups: /kgk|kesintisiz|\bups\b/, pv: /evirici|inverter/, storage: /depolama|storage/ };
+/** Elle eklenmiş kaynak cihazı adı (aynı tür otomatik sayılıyorsa çift sayım uyarısı); "frekans çevirici" FV eviricisi değildir */
+const DEV_WORDS = { trafo: /trafo|transform/, gen: /jenerat|generat/, ups: /kgk|kesintisiz|\bups\b/, pv: /(?<![cç])evirici|inverter/, storage: /depolama|storage/ };
 /**
  * Trafo, jeneratör, KGK ve eviriciler: pano kaynağı (src) ile ağ modelinin ek kaynaklarından sayılır (METRAJ ve MALIYET ortak).
  * net: çizimin ağ verisi; verilmezse açık projeninki. Gücü girilmemiş cihaz "?" ile yazılır.
@@ -134,11 +138,11 @@ export function lineNotes(list, T = tOut) {
   for (const pn of list) {
     for (const c of pn.circuits || []) {
       if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
-      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
+      if (+c.P > 0 && !(lineLen(c) > 0)) noLen.push(`${pn.name}/${c.no}`);
     }
     if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
     const f = pn.feeder;
-    if (f && !(+f.L > 0) && (lineName(f) || String(f.L ?? '').trim() !== '0')) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
+    if (f && !(lineLen(f) > 0) && (lineName(f) || String(f.L ?? '').trim() !== '0')) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
   }
   return [
     ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),
@@ -169,7 +173,7 @@ export function projectBoq(all, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
   const cables = new Map(), titles = new Map(), mcb = new Map(), rcd = new Map(), rcbo = new Map(), mains = new Map(), spd = new Map();
-  const addCable = (c) => { const k = normCable(lineName(c)); if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, (+c.L || 0) * parallelCount(c)); };
+  const addCable = (c) => { const k = normCable(lineName(c)); if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, lineLen(c)); };
   const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {
@@ -219,9 +223,9 @@ export function projectBoq(all, doc = null, src = null) {
       if (D.skip(e)) continue;
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? srcOut(`${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}`) : lbl.get(bn) || bn;
-      add(sym, name, n);
+      add(sym, `${name}\0${dyn || lbl.has(bn) ? 's' : 'b'}`, n); // sembolün adını taşıyan kullanıcı bloğu ayrı kalemdir
     }
-    for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
+    for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k.split('\0')[0], qty: v, unit: tOut('adet') });
   }
   const notes = [
     ...bare(tOut), ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs), ...couplerNotes(cps, net),
@@ -241,8 +245,8 @@ export function boqCsv(b) {
   return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
-/** Çizime metraj tablosu (çizgi + yazı) */
-export function boqEntities(doc, b, at, h) {
+/** Çizime metraj tablosu (çizgi + yazı); mark: src/ext/placed.js boqMark (tablo sonradan eskiyince bildirilir, SEMAGUNCELLE yerinde yeniler) */
+export function boqEntities(doc, b, at, h, mark = '') {
   const LY = 'E-METRAJ';
   if (!doc.layers.has(LY)) doc.addLayer(LY, '#00ffff');
   const E = [];
@@ -270,7 +274,7 @@ export function boqEntities(doc, b, at, h) {
   let cx = x0;
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, y); if (k < cols.length) cx += cols[k] * h; }
   b.notes.forEach((t, i) => text(tOut('Not {n}: {text}', { n: i + 1, text: t }), x0, y - h * (1.6 + i * 1.4), h * 0.75));
-  return E;
+  return tagDrawing(E, at, h, mark, E[0]);
 }
 
 // Maliyet (src/boqcost.js) aynı kablo adı normalleştirmesini kullanır

@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "falta el nivel de planificación en el perfil «{profile}»: {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Introduzca el perfil de límites y el valor de IL en la pestaña HARMONIKAG",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "No se pudo verificar el límite de armónicos — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "No se pudo verificar el límite de armónicos: falta el valor límite o IL",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "no hay límite de tensión para esta tensión en el perfil IEEE 519: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): falta IL (corriente de demanda máxima)",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): no hay límite de corriente IEEE 519 para esta tensión o relación Isc/IL",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Apartado;ID;Nombre;Un V;THDv %;Vh máx. h;Vh máx. %;Límite THD IEEE %;Estado;Planificación",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "No se pudieron verificar la temperatura y el envejecimiento: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "la constante de tiempo más pequeña, {v1} min, es demasiado corta para el paso de cálculo (revise k11·τo, k22·τw, τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "el cálculo no dio una temperatura finita",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "el ciclo no alcanzó un régimen periódico estable en {maxDays} días",
+  "YD / AT geçiş süresi [s]": "Tiempo de transición estrella-triángulo / autotransformador [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Tiempo de transición del relé temporizado estrella-triángulo / autotransformador. Vacío: la transición solo ocurre a la velocidad de transición; si el motor no la alcanza, no arranca. Si se alcanza antes, la transición se toma en ese instante.",
+  "oto-trafoda": "en autotransformador",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: par de arranque {v1} inferior al par resistente — el motor no arranca, no se alcanza la velocidad de transición (si hay relé temporizado, introduzca el tiempo de transición)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: aceleración {v1} estancada en {n} rpm — no se alcanza la velocidad de transición, el motor no puede completar el arranque (si hay relé temporizado, introduzca el tiempo de transición)"
+}

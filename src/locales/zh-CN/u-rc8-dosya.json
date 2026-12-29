@@ -1,0 +1,7 @@
+{
+  "Bulunamayan ya da okunamayan resim ve PDF altlıkları içeriksiz basıldı: {list}": "缺失或无法读取的图像和 PDF 参考底图已以无内容方式打印：{list}",
+  "{name}: bulunamayan ya da okunamayan resim ve PDF altlıkları içeriksiz basılır: {list}": "{name}：缺失或无法读取的图像和 PDF 参考底图将以无内容方式打印：{list}",
+  "VoltCAD projesi (.vcad) başka bir çizimin yayın listesine eklenemez; dosya sağlam. Projeyi açıp kendi sekmesinde yayınlayın ya da DXF / DWG olarak kaydedip o dosyayı ekleyin.": "VoltCAD 项目 (.vcad) 不能添加到其他图纸的发布列表；文件完好。请打开该项目并在其自己的选项卡中发布，或将其另存为 DXF / DWG 后添加该文件。",
+  "Dosyanın iç yapısı tanınmadığı için yeni nesne eklenemiyor. Dosyanız değişmedi; çizimi DWG R2000 kopyası, DXF ya da .vcad olarak kaydedebilirsiniz.": "无法识别文件的内部结构，因此不能添加新对象。您的文件未更改；可以将图纸另存为 DWG R2000 副本、DXF 或 .vcad。",
+  "Pano ve hesap verileri ile proje bilgileri (DWGPROPS) DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "配电箱和计算数据以及项目信息 (DWGPROPS) 不会写入 DXF / DWG 文件；仅保存在本计算机上，重新打开此文件时会恢复。图框中显示的文字在保存图纸时也会写入文件。如需移动或共享该文件，请将图纸另存为 .vcad。"
+}

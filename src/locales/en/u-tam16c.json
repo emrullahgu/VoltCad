@@ -1,0 +1,8 @@
+{
+  "Dosyanın birimi ({a}) cihazdaki öbür eğrinin biriminden ({b}) farklı ve In girilmemiş: çevrilemez, içe aktarılmadı. Önce In değerini girin.": "The unit of the file ({a}) differs from the unit of the other curve of the device ({b}) and In is not entered: it cannot be converted and was not imported. Enter In first.",
+  "Ad \"{name}\" kabul edilmedi: 1-40 karakter olmalı; boşluk, \"/\", \":\" ve \">\" içeremez. Eski ad korundu.": "Name \"{name}\" was not accepted: it must have 1-40 characters and must not contain spaces, \"/\", \":\" or \">\". The old name was kept.",
+  "\"{name}\" adı yedek kaynağa verilemez: ağ modelinde projenin trafosu (TR) ve şebekesi (SRC) için ayrılmıştır. Başka ad verin (ör. G1).": "The backup source cannot be named \"{name}\": in the network model this name is reserved for the transformer (TR) and the grid (SRC) of the project. Choose another name (e.g. G1).",
+  "\"{name}\" işletme modu projede zaten var — \"{name2}\" olarak eklendi": "Operating mode \"{name}\" already exists in the project — added as \"{name2}\"",
+  "Bu sonuç eski: çizim, proje ya da ayarlar kontrolden sonra değişti. Yeniden kontrol edin.": "This result is out of date: the drawing, the project or the settings have changed since the check. Check again.",
+  "Çizim ya da proje bu rapordan sonra değişti: rapor eski, yazılmadı. REVETKI ile yeniden karşılaştırın.": "The drawing or project has changed since this report: the report is out of date and was not written. Compare again with REVETKI."
+}

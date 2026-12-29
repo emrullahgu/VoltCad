@@ -256,7 +256,7 @@ export const SCHEM_SYMBOLS_D3B = [
   { name: 'VC_KONTAK_NC_GEC', label: N_('Gecikmeli açan kontak (zaman rölesi)'), cat: 'sema', fn: 'nc',
     ents: [line(0, 0.5, 0, 0.2), line(0, 0.2, 0.16, 0.2), line(0, -0.5, 0, -0.2), line(0, -0.2, 0.2, 0.26), line(0.1, 0.03, 0.3, 0.03), arc(0.37, 0.03, 0.07, -PI / 2, PI / 2)],
     pins: [spin('1', 0, 0.5, 'up'), spin('2', 0, -0.5, 'down')] },
-  { name: 'VC_FREKANS_DONUSTURUCU', label: N_('Frekans dönüştürücü (sürücü)'), cat: 'sema', fn: 'drive', cls: 'TA',
+  { name: 'VC_FREKANS_DONUSTURUCU', label: N_('Frekans çevirici (sürücü)'), cat: 'sema', fn: 'drive', cls: 'TA',
     ents: [rect(-0.5, -0.3, 0.5, 0.3), line(-0.5, -0.3, 0.5, 0.3),
       line(-0.4, 0.5, -0.4, 0.3), line(0, 0.5, 0, 0.3), line(0.4, 0.5, 0.4, 0.3), line(-0.4, -0.5, -0.4, -0.3), line(0, -0.5, 0, -0.3), line(0.4, -0.5, 0.4, -0.3),
       text('3~', -0.25, 0.14, 0.12), text('f~', 0.25, -0.15, 0.12)],
@@ -273,3 +273,7 @@ export const SCHEM_AUX_SYMBOLS = [
     pins: [] },
 ];
 SYMBOLS.push(...SCHEM_SYMBOLS_D3B, ...SCHEM_AUX_SYMBOLS);
+/** Adı değişen semboller (eski → yeni ad): eski fiyat listesi ve sözleşme metni eski adı taşır */
+export const RENAMED_LABELS = new Map([['Frekans dönüştürücü (sürücü)', 'Frekans çevirici (sürücü)']]);
+/** Bu sembollerin metraj anahtarındaki değişmez adı (blok adı → ilk ad): fiyat eşlemesi ve sözleşme kalemi sembolün kimliğine bağlı kalır; yeni adı taşıyan bir kullanıcı bloğuyla karışmaz */
+export const LABEL_KEYS = new Map([['VC_FREKANS_DONUSTURUCU', 'Frekans dönüştürücü (sürücü)']]);

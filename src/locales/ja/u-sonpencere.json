@@ -1,0 +1,23 @@
+{
+  "\"{name}\" listesinde fiyatı farklı: {price}": "価格表「{name}」では価格が異なります: {price}",
+  "Ara toplam: {from} → {to}": "小計: {from} → {to}",
+  "Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.": "このパッケージには価格が含まれています: {list}。送付前に確認してください。",
+  "Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız \"Keşif / maliyet, FİYATLI\" bölümünü seçerseniz pakete girer.": "このプロジェクトには商取引データがあります: {list}。パッケージ内の .vcad コピーには書き込まれず、ご自身のファイルは完全なまま残ります。価格は「工事費見積書、価格あり」セクションを選択した場合のみパッケージに入ります。",
+  "Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.": "凍結済みの契約と出来高の価格は変わりません。",
+  "Fiyatı farklı pozlar": "価格が異なる項目",
+  "Geçerli fiyat": "現在有効な価格",
+  "Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)": "工事費見積書、価格あり (CSV + XLSX + PDF)",
+  "Metraj (CSV + XLSX), fiyatsız": "数量明細書 (CSV + XLSX)、価格なし",
+  "Tanımı ya da birimi farklı: başka malzeme olabilir": "説明または単位が異なります: 別の材料の可能性があります",
+  "Yeni fiyatlara geç": "新しい価格に切り替える",
+  "fiyatı girilmiş keşif kalemi yok": "価格のある見積項目がありません",
+  "nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez": "逐点法の照明計算がありません。AYD(光束法)の結果はこのレポートに含まれません",
+  "{v} V sistem": "{v} V システム",
+  "Şimdiki fiyatlar kalsın": "現在の価格を維持",
+  "Keşifte kullanılan {n} pozun fiyatı \"{name}\" listesinde farklı. Şu anda geçerli liste: {used}.": {
+    "other": "見積で使用中の {n} 項目の価格が価格表「{name}」では異なります。現在有効な価格表: {used}。"
+  },
+  "{n} kalem \"{name}\" listesinin fiyatına geçti": {
+    "other": "{n} 項目が価格表「{name}」の価格に切り替わりました"
+  }
+}

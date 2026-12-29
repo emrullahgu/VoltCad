@@ -31,6 +31,7 @@ import { bulgePts } from '../geometry.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { effName } from '../light/emergonly.js';
 import { validUid } from '../uid.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
@@ -558,7 +559,7 @@ registerAction('em_highrisk', (ed) => guard(ed, async () => {
     { key: 'Etask', label: t('Görevin gerekli bakımlı aydınlık düzeyi E_görev [lx]'), value: P.Etask },
     { key: 'wp', label: t('Görev düzlemi yüksekliği [m]'), value: P.wp },
     { key: 'name', label: t('Ad (isteğe bağlı)'), value: '' },
-  ], t('Gerekli: max(%{oran_gorev} · E_görev; {min_lx} lx), {v} ≥ {uo_min} (tanım doğrulanmadı), tepki {tepki_s} s. {NOTE}', { oran_gorev: R.oran_gorev * 100, min_lx: R.min_lx, v: R.uo_tanim === 'ort' ? t('U0 = Emin/Ē') : 'Emin/Emax', uo_min: R.uo_min, tepki_s: R.tepki_s, NOTE }));
+  ], t('Gerekli: max(%{oran_gorev} · E_görev; {min_lx} lx), {v} ≥ {uo_min} (tanım doğrulanmadı), tepki {tepki_s} s. {NOTE}', { oran_gorev: R.oran_gorev * 100, min_lx: R.min_lx, v: R.uo_tanim === 'ort' ? t('Uo = Emin/Ē') : 'Emin/Emax', uo_min: R.uo_min, tepki_s: R.tepki_s, NOTE }));
   if (v) cmdArea(ed, ids, 'highrisk', v);
 }), { needsSel: true });
 
@@ -709,16 +710,18 @@ export function setUserRules(doc, text) {
 
 // ---------------------------------------------------------------- rapor
 
-registerReportSection((D) => {
-  const last = currentLast(), old = docState(modelDoc()).last;
+registerReportSection((D, ctx) => {
+  const baslik = tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), last = currentLast(), old = docState(modelDoc()).last;
   if (!last?.results?.length && !old?.results?.length) return;
-  D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
-  if (!last?.results?.length) { D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: 'ACILDENETIM' }), 9, { bold: true }); return; }
-  D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + tOut(last.rules.surum) + '.', 9);
+  D.heading(baslik, 2);
+  if (!last?.results?.length) { sectionVerdict(ctx, baslik, { stale: ['ACILDENETIM'] }); D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: 'ACILDENETIM' }), 9, { bold: true }); return; }
+  D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), Uo. Sınırlar: ') + tOut(last.rules.surum) + '.', 9);
   for (const r of last.results) { const tl = summaryLine(r); if (tl) D.para(tl, 8.5); }
   for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtO(g.h), Imax: fmtO(g.Imax, 0), limit: fmtO(g.limit, 0), v: kararImi(g.ok) }), 8.5);
   // eksik girdiler ve denetlenemeyen ölçütler raporda da adıyla yazılır (süre, acil akı, Ra, örnek fotometri)
   for (const f of toFindings(last.results, { out: true }).filter((x) => x.severity === 'unchecked' || x.code === 'EM.SURE' || x.code === 'EM.ORNEK')) D.para(`${f.severity === 'unchecked' ? '? ' : ''}${f.message}`, 8.5);
   for (const x of last.issues || []) D.para(`⚠ ${toOut(x)}`, 8.5);
+  const bulgu = toFindings(last.results, { out: true }), sev = (s) => bulgu.filter((x) => s.includes(x.severity)).map((x) => x.message);
+  sectionVerdict(ctx, baslik, { bad: sev(['error', 'warning']), unk: sev(['unchecked']) }); // uyarı: kamaşma, Ra, görüş mesafesi, işaret kapsamı sınırları
   D.para(tOut('Not: ') + disclaimerOut(), 8.5, { color: '0.3 0.3 0.35' });
 });

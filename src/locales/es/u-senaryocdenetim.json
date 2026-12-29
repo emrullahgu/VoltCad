@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: la distribución del dibujo se creó con un registro de módulo anterior; el módulo del diseño STRING es {b} — vuelva a colocarla con GESYERLES",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "Elevación del punto capturado (0 valor Z del objeto, 1 elevación actual)",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "Se ha tomado la elevación del punto capturado: Z = {z} (OSNAPZ = 1 para dibujar en la elevación actual)",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   longitud inclinada {len}"
+}

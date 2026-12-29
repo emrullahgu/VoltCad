@@ -1,0 +1,5 @@
+{
+  "Pano projesini açın ya da tabloyu silip METRAJ penceresinden yeniden yerleştirin": "请打开配电箱项目，或删除该表并从 METRAJ 窗口重新放置",
+  "Modeldeki tabloyu SEMAGUNCELLE ile yenileyip paftaya yeniden kopyalayın": "请用 SEMAGUNCELLE 更新模型中的表，然后重新复制到布局",
+  "{sheet} paftasındaki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "布局 {sheet} 中的 METRAJ 工程量表已过期：放置后图形或配电箱系统表已更改"
+}

@@ -12,7 +12,7 @@ import { chartMark, tagDrawing, PLACED } from '../panelmark.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
-import { t, tc, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum, tcOut } from '../i18n.js';
+import { t, tc, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum, tcOut, numIn } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'mvprot';
@@ -122,9 +122,9 @@ function deviceCard(st, d, i, onChange) {
     stageDT(g, d.ph.I3, unit, I, t('I>>> (faz, ani/sabit zaman)'));
     stageI1(g, d.e.I1, unit, I, t('I0> (toprak, 51N)'));
     stageDT(g, d.e.I2, unit, I, t('I0>> (toprak, sabit zaman)'));
-    const { stages, errors } = relayStages(d);
+    const { stages, errors, range } = relayStages(d);
     const info = stages.map((s) => `${s.name} ${fmt(s.Ip, 1)} A`).join(' · ');
-    body.append(g, h('div', { class: 'muted', style: 'font-size:11px;margin-top:3px' }, info ? t('Birincil ayarlar: {info}', { info }) : ''), ...errors.map((e) => h('div', { class: 'bad', style: 'font-size:11px;color:var(--danger)' }, e)));
+    body.append(g, h('div', { class: 'muted', style: 'font-size:11px;margin-top:3px' }, info ? t('Birincil ayarlar: {info}', { info }) : ''), ...[...errors, ...range.map((x) => x.text)].map((e) => h('div', { class: 'bad', style: 'font-size:11px;color:var(--danger)' }, e)));
   } else if (d.kind === 'trafo') {
     add(t('Anma gücü Sr [kVA]'), I.num(d, 'Sr', { min: '0' }));
     add(t('OG gerilimi U1 [kV]'), I.num(d, 'U1', { min: '0' }));
@@ -171,7 +171,7 @@ function scSources(st) {
 /** Kaynak akımı yalnız aynı gerilim seviyesindeki alt cihaza önerilir */
 const sameKV = (a, b) => Math.abs(+a - +b) <= 1e-6 * Math.max(Math.abs(+a), Math.abs(+b), 1e-9);
 
-const connText = (p) => (p.conn === 'none' ? t('aynı gerilim') : p.conn === 'Dyn' ? t('Dyn trafo {U}/{U2} kV', { U: p.up.U, U2: p.down.U }) : t('{U}/{U2} kV (bağlantı tanımsız: yalnız 3 faz)', { U: p.up.U, U2: p.down.U }));
+const connText = (p) => (p.conn === 'none' ? t('aynı gerilim') : p.conn === 'Dyn' ? t('Dyn trafo {U}/{U2} kV', { U: numIn(t, p.up.U), U2: numIn(t, p.down.U) }) : t('{U}/{U2} kV (bağlantı tanımsız: yalnız 3 faz)', { U: numIn(t, p.up.U), U2: numIn(t, p.down.U) }));
 const pairName = (p) => `${p.up.name} → ${p.down.name}`;
 /** Çift başlıklarını (ad, gerilim/bağlantı) form yeniden kurulmadan günceller */
 function updatePairLabels(root, coord) {
@@ -201,7 +201,7 @@ function pairsForm(st, coord, onChange) {
       onChange(true);
     } }, h('option', { value: 'elle', selected: !isLinked(pin) }, t('elle girilen')), ...(isLinked(pin) && !srcs.some((s) => s.key === pin.src) ? [h('option', { value: pin.src, selected: true }, t('(kaynak bulunamadı)'))] : []), ...srcs.map((s) => h('option', { value: s.key, selected: pin.src === s.key }, s.label)));
     g.append(h('label', {}, t('Ik maks kaynağı')), srcSel,
-      h('label', { title: t('Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)') }, t('Ik maks (3 faz) [A] @ {U} kV', { U: p.down.U })), I.num({ Imax: p.pin.Imax ?? pin.Imax }, 'Imax', { min: '0', 'data-imax': p.down.id, oninput: (e) => { pin.Imax = e.target.value === '' ? '' : +e.target.value; pin.src = 'elle'; srcSel.value = 'elle'; onChange(false); } }),
+      h('label', { title: t('Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)') }, t('Ik maks (3 faz) [A] @ {U} kV', { U: numIn(t, p.down.U) })), I.num({ Imax: p.pin.Imax ?? pin.Imax }, 'Imax', { min: '0', 'data-imax': p.down.id, oninput: (e) => { pin.Imax = e.target.value === '' ? '' : +e.target.value; pin.src = 'elle'; srcSel.value = 'elle'; onChange(false); } }),
       h('label', {}, t('Ik min [A] ve türü')), h('div', { class: 'row' }, I.num(pin, 'Imin', { min: '0', placeholder: t('isteğe bağlı') }), I.sel(pin, 'IminType', [['2F', t('faz-faz')], ['3F', t('3 faz')]], false)),
       h('label', { title: t('Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)') }, t('Ik1 faz-toprak [A]')), I.num(pin, 'Ie', { min: '0', placeholder: t('isteğe bağlı') }));
     const old = drift.find((x) => x.id === p.down.id && x.now != null);
@@ -215,6 +215,7 @@ function pairsForm(st, coord, onChange) {
 // ---------------------------------------------------------------- sonuç görünümleri
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
+const NO_FIT = N_('uygulanamaz: rölenin ayar aralığında CTI sağlanamaz');
 const OKS = 'color:var(--ok);font-weight:700', BADS = 'color:var(--danger);font-weight:700';
 /** UYGUN / UYGUN DEĞİL / değerlendirilemedi etiketi */
 function badge(status, extra = '') {
@@ -253,13 +254,13 @@ function resultsView(st, coord, onApply) {
     const sug = [];
     for (const p of coord.pairs) {
       if (!p.sugg) continue;
-      if (p.sugg.miss) sug.push(h('div', { style: 'font-size:12px;color:var(--unchecked)', 'data-tms': 'yok' }, t('{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})', { up: p.up.name, down: p.down.name, reason: p.sugg.miss })));
+      if (p.sugg.miss) sug.push(h('div', { style: 'font-size:12px;color:var(--unchecked)', 'data-tms': 'yok' }, t('{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})', { up: p.up.name, down: p.down.name, reason: p.sugg.miss })));
       for (const it of p.sugg.items) {
         const name = it.param === 't' ? `${it.stage} t` : `${it.stage} ${it.param}`;
         const same = Math.abs(it.value - it.current) < 1e-9;
         sug.push(h('div', { class: 'row', style: 'font-size:12px;gap:6px;margin-top:3px' },
           h('span', { style: 'flex:1' }, ...boldIn(h, t('{up} / {down}: en küçük {name} = {value} (hesap {raw}, şu an {current}){note}{over}', { up: p.up.name, down: p.down.name, name, value: '\u0001', raw: fmtN(it.raw, 4), current: fmtN(it.current, 3), note: it.note ? ' — ' + it.note : '', over: it.over ? t(' — röle en büyük değerini aşıyor') : '' }), fmtN(it.value, 3))),
-          same ? h('span', { class: 'ok', style: 'flex:0 0 auto;' + OKS }, t('uygulanmış')) : h('button', { class: 'btn small', type: 'button', style: 'flex:0 0 auto', 'data-apply': p.up.id + ':' + it.group, onclick: () => onApply(p.up, it) }, t('Uygula'))));
+          it.over ? h('span', { class: 'bad', style: 'flex:0 0 auto;' + BADS, 'data-over': p.up.id + ':' + it.group }, t(NO_FIT)) : same ? h('span', { class: 'ok', style: 'flex:0 0 auto;' + OKS }, t('uygulanmış')) : h('button', { class: 'btn small', type: 'button', style: 'flex:0 0 auto', 'data-apply': p.up.id + ':' + it.group, onclick: () => onApply(p.up, it) }, t('Uygula'))));
       }
       for (const b of p.sugg.blocked) sug.push(h('div', { class: 'bad', style: 'font-size:11.5px;color:var(--danger)' }, t('{name} / {name2} — {case}: {stage} = {t} s < {need} s gerekli; TMS ile sağlanamaz ({stage} ayarını değiştirin)', { name: p.up.name, name2: p.down.name, case: b.case, stage: b.stage, t: fmtN(b.t, 3), need: fmtN(b.need, 3) })));
     }
@@ -322,7 +323,7 @@ function startPlace() {
 // ---------------------------------------------------------------- düzenleyici (KORUMA)
 function applySuggestion(dev, it) {
   const s = dev[it.group]?.[it.key];
-  if (!s) return;
+  if (!s || it.over) return; // röleye verilemeyen değer yazılmaz
   if (it.param === 't') s.t = it.value; else s.tms = it.value;
 }
 
@@ -566,7 +567,7 @@ registerReportSection((D, ctx = {}) => {
   }
   if (crow.length) D.table([{ t: tOut('Çift (üst → alt)'), w: 20 }, { t: tcOut('koruma', 'Arıza'), w: 13 }, { t: tOut('I alt A'), w: 9, align: 'right' }, { t: tOut('I üst A'), w: 9, align: 'right' }, { t: tOut('t üst s'), w: 12, align: 'right' }, { t: tOut('t alt s'), w: 12, align: 'right' }, { t: tOut('Fark s'), w: 7, align: 'right' }, { t: tOut('Sonuç'), w: 18 }], crow, { pt: 7 });
   else D.para(tOut('Koordinasyon çifti için arıza akımı girilmemiş.'), 8.5);
-  for (const p of coord.pairs) for (const it of p.sugg?.items || []) D.para(tOut('{name} / {name2}: CTI\'yı sağlayan en küçük {stage} {param} = {value} (şu an {current})', { name: p.up.name, name2: p.down.name, stage: it.stage, param: it.param, value: f(it.value, 3), current: f(it.current, 3) }), 8, { gap: 0.4 });
+  for (const p of coord.pairs) for (const it of p.sugg?.items || []) D.para(tOut('{name} / {name2}: CTI\'yı sağlayan en küçük {stage} {param} = {value} (şu an {current})', { name: p.up.name, name2: p.down.name, stage: it.stage, param: it.param, value: f(it.value, 3), current: f(it.current, 3) }) + (it.over ? `${tOut(' — röle en büyük değerini aşıyor')}; ${tOut(NO_FIT)}` : ''), 8, { gap: 0.4, ...(it.over ? { color: BAD } : {}) });
   for (const t of coord.trafos) for (const c of t.checks) {
     const res = c.status === 'ok' ? tOut('UYGUN') : c.status === 'bad' ? tOut('UYGUN DEĞİL') : tOut('değerlendirilemedi');
     D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tSec(c.tdev, true)}: ${res}${c.status === 'na' && c.reason ? ` — ${c.reason}` : ''}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });

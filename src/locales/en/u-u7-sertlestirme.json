@@ -13,7 +13,7 @@
   "İndirme başlıyor…": "Starting download…",
   "Kurulum dosyası indirme ({size})": "Installer download ({size})",
   "Kurulum başlatıldı; VoltCAD kapanıyor.": "Installer started; VoltCAD is closing.",
-  "Kurulum dosyası klasöründe gösterildi.": "The installer is shown in its folder.",
+  "Kurulum dosyası, bulunduğu klasörde gösterildi.": "The installer is shown in its folder.",
   "Güncellemeler": "Updates",
   "Kurulu sürüm: {version} ({platform}, {arch})": "Installed version: {version} ({platform}, {arch})",
   "VoltCAD güncellemeleri kendiliğinden denetlemez ve indirmez. Denetim yalnız bu düğmeyle, izninizle yapılır; çiziminiz ya da kişisel veriniz gönderilmez. Bildirim ve kurulum dosyası Ed25519 imzası ve SHA-256 özetiyle doğrulanır.": "VoltCAD never checks for or downloads updates on its own. A check happens only with this button and your permission; your drawing and personal data are not sent. The manifest and the installer are verified with an Ed25519 signature and a SHA-256 checksum.",
@@ -40,7 +40,7 @@
   "İndirme sürüyor.": "A download is in progress.",
   "Güncelleme denetimi için izin verilmedi; hiçbir şey gönderilmedi.": "Permission for the update check was not given; nothing was sent.",
   "İptal edildi.": "Cancelled.",
-  "Güncelleme işlemi başarısız.": "The update operation failed.",
+  "Güncelleme tamamlanamadı.": "The update operation failed.",
   "VoltCAD güncel ({current}).": "VoltCAD is up to date ({current}).",
   "Sunucu daha önce görülenden eski bir bildirim verdi; geri alma saldırısına karşı reddedildi.": "The server sent a manifest older than one seen before; rejected as a possible rollback attack.",
   "{version} sürümüne bu sürümden doğrudan geçilemez; önce ara sürümü kurun.": "You cannot update directly from this version to {version}; install the intermediate version first.",
@@ -55,7 +55,7 @@
   "Güncellemeyi kur": "Install update",
   "VoltCAD {version} kurulsun mu?": "Install VoltCAD {version}?",
   "Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.": "The installer will open and VoltCAD will close. Save any unsaved drawing first.",
-  "İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.": "The downloaded file will be shown in its folder; you start the installation yourself.",
+  "İndirilen dosya, bulunduğu klasörde gösterilecek; kurulumu siz başlatırsınız.": "The downloaded file will be shown in its folder; you start the installation yourself.",
   "{version} indirildi ve SHA-256 özeti doğrulandı.": "{version} downloaded; SHA-256 checksum verified.",
   "İndirme izni bekleniyor…": "Waiting for permission to download…",
   "Kurulum onayı bekleniyor…": "Waiting for installation confirmation…",
@@ -65,8 +65,8 @@
     "one": "The drawing is shown INCOMPLETE: {n} block reference exceeded the expansion limit ({names}).",
     "other": "The drawing is shown INCOMPLETE: {n} block references exceeded the expansion limit ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "INCOMPLETE OUTPUT: {n} block reference(s) cut at the expansion limit",
-  "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Plots, images and 3D output will also be incomplete. No object data is lost: blocks are written unchanged when the drawing is saved.",
+  "EKSİK ÇIKTI: {n} blok çok fazla nesne içerdiği için tam basılmadı": "INCOMPLETE OUTPUT: {n} block reference(s) cut at the expansion limit",
+  "Yazdırma, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Plots, images and 3D output will also be incomplete. No object data is lost: blocks are written unchanged when the drawing is saved.",
   "{n} nesne seçildi": {
     "one": "{n} object selected",
     "other": "{n} objects selected"

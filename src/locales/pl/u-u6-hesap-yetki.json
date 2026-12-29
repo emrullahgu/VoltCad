@@ -48,7 +48,7 @@
   "Masaüstü": "Komputer",
   "Tarayıcı": "Przeglądarka",
   "Giriş yapıldı: {plan}": "Zalogowano: {plan}",
-  "Hesap sunucusu yapılandırılmamış (topluluk derlemesi).": "Nie skonfigurowano serwera kont (kompilacja społecznościowa).",
+  "Bu sürümde hesap girişi yok (hesap sunucusu tanımlı değil).": "Nie skonfigurowano serwera kont (kompilacja społecznościowa).",
   "Tarayıcı oturum deposu kapalı; giriş yapılamıyor.": "Pamięć sesji przeglądarki jest wyłączona; nie można się zalogować.",
   "Tarayıcıda giriş": "Logowanie w przeglądarce",
   "Sistem tarayıcınızda VoltCAD giriş sayfası açıldı. Girişi orada tamamlayın; bu pencere kendiliğinden kapanır.": "W przeglądarce systemowej otwarto stronę logowania VoltCAD. Dokończ tam logowanie; to okno zamknie się samo.",

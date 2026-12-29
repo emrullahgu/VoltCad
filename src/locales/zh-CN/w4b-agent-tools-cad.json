@@ -44,7 +44,7 @@
   "liste": "列表",
   "render_view: proje kimliği belirlenemedi; görüntü izni istenmedi ve görüntü üretilmedi.": "render_view：无法确定项目标识；未请求图像权限，也未生成图像。",
   "wcmatch kalıbı": "wcmatch 模式",
-  "ssget süzgeç kalıbı": "ssget 过滤器模式",
+  "ssget filtre kalıbı": "ssget 过滤器模式",
   "render_view: görüntü ekleri henüz desteklenmiyor (sağlayıcı bağlantısı görüntü taşımıyor); görüntü üretilmedi. Metin araçlarıyla devam edin.": "render_view：尚不支持图像附件（提供商连接不传输图像）；未生成图像。请使用文本工具继续。",
   "Henüz kullanılamıyor: sağlayıcı bağlantısı görüntü eklerini taşımıyor. Görüntü üretilmez, izin istenmez ve hiçbir görüntü gönderilmez.": "尚不可用：提供商连接不传输图像附件。不会生成图像、不会请求权限，也不会发送任何图像。"
 }

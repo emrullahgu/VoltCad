@@ -94,7 +94,7 @@ export function justifyTextTool(ed) {
 }
 export function scaleTextTool(ed) {
   const title = t('YAZI ÖLÇEKLE');
-  return withTexts(ed, title, (ids, tl) => prompt(ed, tl, t('Ölçekleme için taban noktası seçeneğini girin'), {
+  return withTexts(ed, title, (ids, tl) => prompt(ed, tl, t('Ölçekleme için baz noktası seçeneğini girin'), {
     title, inputKind: 'keyword', default: 'E', keywords: justKeys([{ key: 'Existing', tr: 'Varolan', id: 'E' }]),
     onKeyword: (j) => {
       const apply = (fac) => {
@@ -144,14 +144,14 @@ export function textMaskTool(ed) {
     return true;
   } })));
 }
-/** Yazının altındaki çerçevesiz maskeler (kutuyu kaplayan, 4,1 yazı yüksekliğinden çok taşmayan) */
+/** Yazının altındaki çerçevesiz maskeler; kilitli katmandakiler sayılmaz (kutuyu kaplayan, 4,1 yazı yüksekliğinden çok taşmayan) */
 export function masksOf(doc, id) {
   const e = doc.items.get(id)?.e, F = e && textFrame(e, measure, doc.textStyles), out = [];
   if (!F) return out;
   const local = ([x, y]) => [((x - F.o.x) * Math.cos(F.rot) + (y - F.o.y) * Math.sin(F.rot)) * (F.sx || 1), (-(x - F.o.x) * Math.sin(F.rot) + (y - F.o.y) * Math.cos(F.rot)) * (F.sy || 1)];
   const [x0, y0, x1, y1] = F.box, tol = F.h * 1e-6, max = F.h * 4.1;
   for (const [k, it] of doc.items) {
-    if (it.e.type !== 'WIPEOUT' || it.e._frame !== false) continue;
+    if (it.e.type !== 'WIPEOUT' || it.e._frame !== false || doc.isLocked(it)) continue;
     const r = wipeoutRing(it.e); if (!r || r.length !== 8) continue;
     const P = [0, 2, 4, 6].map((i) => local([r[i], r[i + 1]])), X = P.map((p) => p[0]), Y = P.map((p) => p[1]);
     const d = [x0 - Math.min(...X), y0 - Math.min(...Y), Math.max(...X) - x1, Math.max(...Y) - y1];

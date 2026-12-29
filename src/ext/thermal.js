@@ -1,6 +1,7 @@
 // Pano ısıl hesabı (IEC TR 60890) + bara sıcaklık artışı (DIN 43671): Hesap sekmesi, PANOISI komutu ve
 // elektrik hesap raporu bölümü. Hesap mantığı src/thermal.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { thermalAnalysis, calcSteps, advice, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { round } from '../report-round.js';
@@ -9,7 +10,7 @@ import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { lossExtrasFor } from './cabinet.js';
-import { sectionFailed, reportFinding } from '../rules/calcfind.js';
+import { sectionFailed, reportFinding, sectionVerdict } from '../rules/calcfind.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 const thOpts = (pn) => ({ lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } }, extra: lossExtrasFor(pn) });
 
@@ -26,6 +27,7 @@ function store() {
   s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // Ü7 O-1: pano adı anahtarları prototipsiz
   return s;
 }
+registerExtBlank(KEY, store);
 function panelList() { return getHost()?.project?.()?.list || []; }
 /** Seçili pano ve durumu */
 export function thermalState(name = curName) {
@@ -90,6 +92,7 @@ function view() {
     if (st.vent) {
       add(t('Giriş açıklığı [cm²]'), num(st, 'inlet', { min: '0' }), t('Alt hava giriş açıklıklarının net kesiti (50…700 cm² eğri aralığı)'));
       add(t('Çıkış açıklığı [cm²]'), num(st, 'outlet', { min: '0' }), t('Üst çıkış açıklıkları; girişin en az 1,1 katı olmalı'));
+      if (+st.partitions > 0) full(chk(st, 'partOpen', t('Her yatay bölmede açıklık ≥ %50 (denetlendi)'), true));
     }
 
     sec(t('Sıcaklıklar'));
@@ -187,7 +190,7 @@ function profileSvg(r) {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const t1 = (v) => (+v).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const yAt = (f) => y0 + bh * (1 - f);
-  const lim = r.Tlim, col = (T) => (T <= lim + 1e-9 ? '#2e9d57' : '#c0392b');
+  const lim = r.Tlim, col = (T) => (T > lim + 1e-9 ? '#c0392b' : r.okDev === null ? '#7f8c8d' : '#2e9d57'); // eksik kayıp ya da sağlanmayan koşul: yeşil değil
   const lab = (f, T, name) => `<line x1="${x0}" x2="${x0 + bw}" y1="${yAt(f)}" y2="${yAt(f)}" stroke="${col(T)}" stroke-width="2"/>`
     + `<text x="${x0 + bw + 6}" y="${yAt(f) + 4}" font-size="10" fill="currentColor">${name}: ${t1(T)} °C</text>`;
   return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="${esc(t('Pano içi sıcaklık profili'))}">`
@@ -296,10 +299,11 @@ export function reportSection(D, ctx = {}) {
       else if (b.pass == null && b.why) reportFinding(ctx, { code: 'THERM.BUS', severity: 'unchecked', message: busFinding(b, r, pn ? pn.name : ''), clause: '', fix: null });
       for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     } else if (b && !b.ok) {
-      const msg = tOut('Bara kontrolü yapılamadı: {v}', { v: b.errors.map((e) => toOut(e)).join('; ') });
+      const msg = tOut('Bara kontrol edilemedi: {v}', { v: b.errors.map((e) => toOut(e)).join('; ') });
       D.para(msg, 8.5, { color: BAD });
       sectionFailed(ctx, pn ? `${pn.name}: ${msg}` : msg);
     }
+    sectionVerdict(ctx, tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : tOut('elle girilen kayıp') }), { notes: [a.scope] });
     for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     D.para(note(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }

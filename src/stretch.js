@@ -93,7 +93,7 @@ export function stretchEntity(e, win, dx, dy, bbox = null) {
         return;
       }
       pts([e.subDefinitionPoint1, e.subDefinitionPoint2, e.definitionPoint, e._txtPt, ...(e._textMoved && !e._kind ? [e.textPoint] : []), ...(e._kind === 'ang' || e._kind === 'ord' ? [e.centerPoint, e.firstPoint, e.arcPoint, e.textPoint] : [])]); return;
-    case 'MULTILEADER': case 'MLEADER': if (nativizeMLeader(e)) { stretchMLeader(e, win.slice(0, 4), dx, dy); return; } // yalnız penceredeki köşeler
+    case 'MULTILEADER': case 'MLEADER': if (nativizeMLeader(e)) { stretchMLeader(e, inw, dx, dy); return; } // yalnız penceredeki köşeler
     // falls through
     default: { const ref = anchorOf(e); if (!ref || inw(ref)) whole(); }
   }

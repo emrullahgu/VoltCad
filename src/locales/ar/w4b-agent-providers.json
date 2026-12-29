@@ -18,7 +18,7 @@
   "{provider}: beklenmeyen yanıt": "{provider}: استجابة غير متوقعة",
   "{provider}: akış hatası": "{provider}: خطأ في البث",
   "{provider}: veri gönderme rızası yok": "{provider}: لا توجد موافقة على إرسال البيانات",
-  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "بوابة الإخراج غير مُعدّة؛ لم يُرسل أي طلب شبكة",
+  "Ağ izni denetimi kurulu değil; ağ isteği yapılmadı": "التحقق من إذن الشبكة غير مُعَدّ؛ لم يُرسل أي طلب شبكة",
   "{provider}: API anahtarı girilmemiş": "{provider}: لم يتم إدخال مفتاح API",
   "{provider}: bağlantı kurulamadı": "{provider}: تعذّر الاتصال",
   "{provider}: yanıt JSON değil": "{provider}: الاستجابة ليست JSON",

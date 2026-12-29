@@ -54,6 +54,8 @@ export const MOTOR_MODELS = {
   curve: t('Üretici moment / akım eğrisi'),
   ckt: t('Eşdeğer devre (Ω, kullanıcı)'),
 };
+/** Modelin kısa adı (parantez içi açıklama olmadan): 'dcage' → "Çift kafes" */
+export const motorModelName = (k, out = (s) => s) => out(MOTOR_MODELS[k] || k).split(/ ?[（(]/)[0];
 /** Başlangıç değerleri — PROJE KABULÜDÜR / YAYGIN UYGULAMADIR (standart değeri değildir); üretici verisi esastır */
 export const MD_DEFAULTS = Object.freeze({
   version: MD_VERSION,
@@ -61,7 +63,7 @@ export const MD_DEFAULTS = Object.freeze({
   dt: 0.005, tMax: 60, tAfter: 1, endFrac: 0.95, netTol: 0.005,
   f: 50, H: 0.5, tlr: 2.0, tk: 2.5, sN: 0.03, poles: 4,
   load: Object.freeze({ type: 'quad', t0: 0.1, tn: 1, points: Object.freeze([]) }),
-  ydSwitch: 0.85, atSwitch: 0.85, ssU0: 0.35, ssRamp: 10, vfdRamp: 10, vfdT: 1.5,
+  ydSwitch: 0.8, atSwitch: 0.85, ssU0: 0.35, ssRamp: 10, vfdRamp: 10, vfdT: 1.5,
   keys: Object.freeze([]), // etüde alınan motorlar (boş: ilk 20 motor)
   motors: Object.freeze({}), // {anahtar: motor dinamik verisi}
   report: true,
@@ -492,7 +494,7 @@ const specDiff = (a, b) => {
  * @param {{mdl, TL: (w) => N·m, method?, opts?, provider: {solve(spec, t) → {E, Zth, Ut, converged, snap?}}, st?}} o
  *   opts: {a, Ilim, ssU0, ssRamp, vfdT, vfdRamp, vfdCos, ydSwitch, atSwitch, ydTime?, atTime? (s; zaman rölesi), endFrac, dt, tMax,
  *          tAfter, netTol}
- * @returns {{status, ok, tAcc, wEnd, samples, solves, events, peak: {I, t}, Umin, first}}
+ * @returns {{status, ok, tAcc, wEnd, samples, solves, events, peak: {I, t}, Umin, first, reduced}}  reduced: benzetim yıldızda / oto-trafoda bitti
  */
 export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) {
   const st = { ...normalizeMdSettings({}), ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v != null)) };
@@ -570,12 +572,9 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     // yumuşak yol verici rampası sürerken (t < tr) durma penceresi başlamaz: motor rampanın sonlarında kopabilir;
     // 2 s'lik pencere rampa bitiminden (ya da akım sınırında kalınan noktadan) itibaren sayılır
     if (tAcc == null && ctl.phase === 'start' && method === 'SS' && t < ctl.tr - 1e-12) { tRef = t; wRef = Math.max(wRef, w); }
-    if (tAcc == null && ctl.phase === 'start' && (method === 'YD' || method === 'AT') && t - tRef > 1) {
-      // azaltılmış gerilimde hız durdu: zaman rölesi geçişi (tam gerilime geçilir)
-      ctl.phase = 'run'; tRef = t; wRef = w;
-      events.push({ t, kind: 'switch', stalled: true, text: i18n.t('{v1} hız durdu — tam gerilime geçiş (zaman rölesi)', { v1: method === 'YD' ? i18n.t('yıldızda') : 'oto-trafoda' }) });
-      continue;
-    }
+    // yıldız / oto-trafo: geçiş hıza bağlıdır; hız o değere ulaşmazsa geçiş olmaz (motor kalkmaz). Yalnız kullanıcının girdiği
+    // zaman rölesi (ydTime / atTime) tam gerilime geçirir: o ana kadar durma penceresi başlamaz
+    if (tAcc == null && ctl.phase === 'start' && (method === 'YD' || method === 'AT') && swTime > 0) { tRef = t; wRef = Math.max(wRef, w); }
     if (tAcc == null && t - tRef > 2) { status = w < 1e-6 ? 'noStart' : 'stall'; break; }
   }
   if (!status) status = tAcc != null ? 'ok' : 'timeout';
@@ -584,7 +583,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
   for (let i = 0; i < n; i++) { if (samples.I[i] > pk.I) pk = { I: samples.I[i], t: samples.t[i] }; if (samples.U[i] < Umin) { Umin = samples.U[i]; Umt = samples.t[i]; } }
   const first = n ? { I: samples.I[0], U: samples.U[0], Um: samples.Um[0], T: samples.T[0], TL: samples.TL[0] } : null;
   const lastS = n ? { I: samples.I[n - 1], U: samples.U[n - 1], n: samples.n[n - 1], s: samples.s[n - 1], T: samples.T[n - 1], TL: samples.TL[n - 1] } : null;
-  return { status, ok: status === 'ok', tAcc, wEnd, nEnd: (wEnd * 60) / (2 * Math.PI), samples, solves, events, peak: pk, Umin: n ? Umin : null, tUmin: Umt, first, last: lastS, dt };
+  return { status, ok: status === 'ok', tAcc, wEnd, nEnd: (wEnd * 60) / (2 * Math.PI), samples, solves, events, peak: pk, Umin: n ? Umin : null, tUmin: Umt, first, last: lastS, dt, reduced: ctl.phase === 'start' && (method === 'YD' || method === 'AT') };
 }
 
 // ---------------------------------------------------------------- analitik (doğrulama) yardımcıları
@@ -707,7 +706,10 @@ export function runDynamicStart({ M, mode = null, lfSettings = {}, msSettings = 
     results.push(r);
     // bulgular
     const nm = m.name;
+    const at = md.method === 'YD' ? t('yıldızda') : t('oto-trafoda'); // geçiş hızına ulaşılamadı: tam gerilime geçilmez
     if (sim.status === 'notConverged') issue('mdNotConverged', 'error', t('{nm}: dinamik kalkışta yük akışı yakınsamadı — gerilim çökmesi ya da veri hatası', { nm }), [m.id], { key: m.key });
+    else if (sim.status === 'noStart' && sim.reduced) issue('mdNoStart', 'error', t('{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)', { nm, v1: at }), [m.id], { key: m.key });
+    else if (sim.status === 'stall' && sim.reduced) issue('mdStall', 'error', t('{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)', { nm, v1: at, n: nf(sim.last?.n, 0) }), [m.id], { key: m.key });
     else if (sim.status === 'noStart') issue('mdNoStart', 'error', t('{nm}: kalkış momenti yük momentinden küçük — motor dönmeye başlamıyor', { nm }), [m.id], { key: m.key });
     else if (sim.status === 'stall') issue('mdStall', 'error', t('{nm}: hızlanma {n} d/dk\'da durdu (motor momenti ≤ yük momenti) — %{v1} ns\'ye ulaşılamadı', { nm, n: nf(sim.last?.n, 0), v1: nf(endSpeed(dyn.endFrac ?? st.endFrac, mdl.sN, md.method) * 100, 0) }), [m.id], { key: m.key });
     else if (sim.status === 'timeout') issue('mdTimeout', 'warn', t('{nm}: {tMax} s içinde kalkış tamamlanmadı', { nm, tMax: nf(st.tMax, 0) }), [m.id], { key: m.key });
@@ -762,7 +764,7 @@ export function endPctRange(D, f) {
 export function motorDynCsv(D, { points = 500 } = {}) {
   const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${csvValue(D.settings.dt)} s`, tOut('son hız = %{v1} ns', { v1: endPctRange(D, (x) => fx(x, 1).replace(/[.,]0$/, '')) })], []];
   rows.push([tOut('Motor'), tcOut('kayıt', 'Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A', 'n/ns %']);
-  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1), fx(endPct(r), 1)]);
+  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), motorModelName(r.mdl.kind, toOut), fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1), fx(endPct(r), 1)]);
   for (const r of D.results) {
     if (!r.sim.samples?.t?.length) continue;
     rows.push([]);

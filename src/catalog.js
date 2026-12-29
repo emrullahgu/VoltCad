@@ -9,6 +9,7 @@
 // (pn.feeder.cableCatalogId), devre koruma cihazı (c.catalogId) ve devre kablosu (c.cableCatalogId) değerlerini katalogdan
 // alır; çizimdeki sembol eklemeleri (INSERT) e.catalogId taşır (.vcad'de doğrudan, DXF'te VOLTCAD XDATA "catid").
 import { fold } from './prices.js';
+import { sameCable } from './cabletext.js';
 import { t, numLocale, tn } from './i18n.js';
 import { needStorage } from './storageready.js';
 import { tData } from './i18n-data.js';
@@ -198,7 +199,7 @@ export function validateSchema(v, s, path = '', out = []) {
     if (s.maxLength != null && v.length > s.maxLength) out.push({ path, msg: t('en çok {n} karakter', { n: s.maxLength }) });
   }
   if (typeof v === 'number') {
-    if (!Number.isFinite(v)) out.push({ path, msg: t('sonlu sayı olmalı') });
+    if (!Number.isFinite(v)) out.push({ path, msg: t('geçerli bir sayı olmalı') });
     if (s.minimum != null && v < s.minimum) out.push({ path, msg: t('≥ {v} olmalı', { v: s.minimum }) });
     if (s.maximum != null && v > s.maximum) out.push({ path, msg: t('≤ {v} olmalı', { v: s.maximum }) });
     if (s.exclusiveMinimum != null && !(v > s.exclusiveMinimum)) out.push({ path, msg: t('> {v} olmalı', { v: s.exclusiveMinimum }) });
@@ -226,6 +227,19 @@ export function toNum(v) {
   if (typeof v !== 'string') return null;
   const m = /^\s*([-+]?\d+(?:[.,]\d+)?)(?:\s*[^\d\s.,+-].*)?$/.exec(v); // birim eki: '16 A', '2,5 mm2', '0,0754 Ω/km'
   return m ? +m[1].replace(',', '.') : null;
+}
+/** Kutup yazımı → kesilen kutup sayısı (nötr dahil): 3 · "3P" 3 · "1P+N" 2 · "3P+N" 4; anlaşılmazsa null */
+export function polesOf(v) {
+  const m = /^\s*([1-4])\s*(?:p|k|pol[a-zü]*|kutup[a-zü]*)?\s*(\+?\s*n(?:ötr)?)?\s*$/i.exec(String(v ?? '')), n = m ? +m[1] + (m[2] ? 1 : 0) : Math.round(toNum(v) ?? NaN);
+  return n >= 1 && n <= 4 ? n : null;
+}
+/** Akım / gerilim yazımı → sayı: "6,5" 6,5 · "1.250" ve "1,250" 1250 (üçlü grup binliktir) · "1.250,5" 1250,5; anlaşılmazsa null */
+export function groupedNum(s) {
+  s = String(s ?? '').trim();
+  if (/^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/.test(s)) return +s.replace(/[.,]/g, '');
+  const m = /^([1-9]\d{0,2}(?:([.,])\d{3})(?:\2\d{3})*)([.,])(\d+)$/.exec(s);
+  if (m && m[2] !== m[3]) return +`${m[1].replace(/[.,]/g, '')}.${m[4]}`;
+  return /^\d+(?:[.,]\d+)?$/.test(s) ? +s.replace(',', '.') : null;
 }
 /**
  * '6/10/16' · '6;10;16' · '6-63' (aralık değil, iki uç değer: [6, 63]) · [6,10] · 16 → sayı dizisi (artan, tekrarsız).
@@ -292,7 +306,7 @@ export function normalizeRecord(input, { idPrefix = 'user', sourceType = null } 
   for (const k of ['auxNO', 'auxNC']) if (el[k] != null) { const n = Math.round(toNum(el[k]) ?? NaN); if (n >= 0) el[k] = n; else delete el[k]; }
   if (el.UcType != null) { const t = String(el.UcType).toUpperCase().replace(/[^A-Z]/g, ''); el.UcType = t === 'UC' || t === 'ACDC' ? 'ACDC' : t === 'DC' ? 'DC' : t === 'AC' ? 'AC' : undefined; }
   if (el.utilCat != null) el.utilCat = strOrNull(el.utilCat);
-  if (el.poles != null) { const p = Math.round(toNum(el.poles) ?? NaN); if (p >= 1 && p <= 4) el.poles = p; else delete el.poles; }
+  if (el.poles != null) { const p = polesOf(el.poles); if (p) el.poles = p; else delete el.poles; }
   for (const k of NUM_KEYS.electrical) if (el[k] != null) { const n = toNum(el[k]); if (n == null) delete el[k]; else el[k] = n; }
   if (el.rcdType) el.rcdType = String(el.rcdType).toUpperCase().replace(/^TİP|^TIP|^TYPE/i, '').trim();
   if (el.mat) el.mat = /^al/i.test(el.mat) ? 'Al' : 'Cu';
@@ -489,7 +503,7 @@ export function parseQuery(text) {
     if (raw === 'cu' || raw === 'al') { out.mat = raw === 'cu' ? 'Cu' : 'Al'; continue; }
     if ((m = /^([bcdkz])\s*(\d+(?:[.,]\d+)?)a?$/.exec(raw))) { out.curve = m[1].toUpperCase(); out.In = +m[2].replace(',', '.'); continue; }
     if ((m = /^(\d+(?:[.,]\d+)?)ma$/.exec(raw))) { out.IdN = +m[1].replace(',', '.'); continue; }
-    if ((m = /^(\d+(?:[.,]\d+)?)a$/.exec(raw))) { out.In = +m[1].replace(',', '.'); continue; }
+    if ((m = /^(\d+(?:[.,]\d+)*)a$/.exec(raw)) && groupedNum(m[1]) != null) { out.In = groupedNum(m[1]); continue; }
     if ((m = /^(\d+(?:[.,]\d+)?)kva$/.exec(raw))) { out.Sr = +m[1].replace(',', '.'); continue; }
     if ((m = /^(?:\d+x)?(\d+(?:[.,]\d+)?)(?:mm2|mm²|mm)$/.exec(raw))) { out.S = +m[1].replace(',', '.'); continue; }
     if ((m = /^\d+x(\d+(?:[.,]\d+)?)$/.exec(raw))) { out.S = +m[1].replace(',', '.'); out.words.push(raw.split('x')[0] + 'x'); continue; }
@@ -769,10 +783,12 @@ export function cableFromRecord(rec, { phase = '3F', pe = true } = {}) {
 export function applyCable(target, rec, { phase = target?.phase || '3F', where = t('Kablo') } = {}, changes = []) {
   const c = cableFromRecord(rec, { phase, pe: target?.pe !== false });
   if (!c) throw new Error(t('{id}: kablo kaydı değil ya da kesit yok', { id: rec?.id }));
-  // elle girilen Iz′ önceki kablonundur
-  if (+target.Iz > 0 && (+target.S !== c.S || (target.mat || 'Cu') !== c.mat || (target.cableCatalogId && target.cableCatalogId !== rec.id))) clrF(target, 'Iz', changes, where);
+  // elle girilen Iz′ önceki kablonundur; tipi (yalıtımı) ya da damarı değişen kabloda da silinir (NYY'nin akımı N2XH'ninkinden küçüktür)
+  const other = target.cableCatalogId ? target.cableCatalogId !== rec.id : !!String(target.cable ?? '').trim() && !sameCable(target.cable, c.name);
+  if (+target.Iz > 0 && (+target.S !== c.S || (target.mat || 'Cu') !== c.mat || other)) clrF(target, 'Iz', changes, where);
   // önceki kablonun PE kesiti yeni kabloya taşınmaz (büyük Spe, Zs değerini olduğundan küçük gösterir)
   if (+target.Spe > 0 && (+target.S !== c.S || +target.Spe > c.S)) clrF(target, 'Spe', changes, where);
+  if (+target.SN > 0) clrF(target, 'SN', changes, where); // kayıttaki kablo tam nötrlüdür
   setF(target, 'S', c.S, changes, where);
   setF(target, 'mat', c.mat, changes, where);
   setF(target, 'cable', c.name, changes, where);
@@ -801,12 +817,14 @@ export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = 
     setF(c, 'rcd', false, changes, where);
     clrF(c, 'rcdCatalogId', changes, where);
   }
+  const sig = () => `${+c.In || 0}${c.curve || 'B'}`, was = sig();
   if (rec.kind !== 'RCD') {
     const want = In ?? (+c.In > 0 ? +c.In : null);
     const I = pickIn(rec, want);
     if (I != null && (+c.In > 0 || In != null)) setF(c, 'In', I, changes, where);
     if (rec.trip?.params?.curve) setF(c, 'curve', rec.trip.params.curve, changes, where);
     if (el.Icn_kA != null || el.Icu_kA != null) setF(c, 'Icn', el.Icn_kA ?? el.Icu_kA, changes, where);
+    else if (c.catalogId !== rec.id && c.Icn) clrF(c, 'Icn', changes, where);
   }
   if (rec.kind === 'RCD' || rec.kind === 'RCBO') {
     setF(c, 'rcd', true, changes, where);
@@ -816,6 +834,8 @@ export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = 
     setF(c, 'rcdCatalogId', rec.id, changes, where);
     if (rec.kind === 'RCD') return changes;
   }
+  if (c.catalogId !== rec.id) for (const k of ['ecl', 'i2t']) if (c[k]) clrF(c, k, changes, where); // elle girilen enerji sınıfı ve I²t önceki cihazındır
+  if (c.i2t && was !== sig()) clrF(c, 'i2t', changes, where); // aynı kaydın değişen değeri
   setF(c, 'catalogId', rec.id, changes, where);
   return changes;
 }
@@ -828,7 +848,7 @@ export function applyDevice(c, rec, { where = t('Devre'), In = null, warnings = 
 export function applyMainDevice(pn, rec, { In = null, where = t('Pano {name} ana şalter', { name: pn?.name || '' }) } = {}, changes = []) {
   const dev = deviceFromRecord(rec, pickIn(rec, In ?? (+pn.mainIn > 0 ? +pn.mainIn : null)));
   if (!dev) throw new Error(t('{id}: ana şalter olarak kullanılamaz (MCB/MCCB/ACB kaydı gerekli)', { id: rec?.id }));
-  const fixedIn = In != null || +pn.mainIn > 0;
+  const fixedIn = In != null || +pn.mainIn > 0, sig = () => [+pn.mainIn || 0, pn.mainKind || 'MCB', pn.mainCurve || 'C'].join(), was = sig();
   setF(pn, 'mainKind', dev.kind, changes, where);
   if (dev.kind === 'MCB') setF(pn, 'mainCurve', dev.curve, changes, where);
   else {
@@ -843,6 +863,8 @@ export function applyMainDevice(pn, rec, { In = null, where = t('Pano {name} ana
     }
   }
   if (fixedIn) setF(pn, 'mainIn', dev.In, changes, where);
+  if (pn.mainCatalogId !== rec.id) for (const k of ['mainEcl', 'mainI2t']) if (pn[k]) clrF(pn, k, changes, where);
+  if (pn.mainI2t && was !== sig()) clrF(pn, 'mainI2t', changes, where);
   setF(pn, 'mainCatalogId', rec.id, changes, where);
   return changes;
 }
@@ -879,14 +901,15 @@ export function syncProject(project, lookup) {
   return { changes, missing, used: [...used], warnings };
 }
 
-/** Projede ve çizimde başvurulan katalog kimlikleri */
-export function referencedIds(project, entities = []) {
+/** Projede ve çizimde başvurulan katalog kimlikleri. Bara kanalı satırında atamadan önceki kablonun kaydı değil, has(kimlik) doğruysa kanal tipinin kaydı */
+export function referencedIds(project, entities = [], has = null) {
   const s = new Set();
   const add = (v) => { if (typeof v === 'string' && v) s.add(v); };
+  const hat = (c) => (c?.busway ? has?.(c.busway.type) && add(c.busway.type) : add(c?.cableCatalogId));
   add(project?.source?.catalogId);
   for (const pn of project?.list || []) {
-    add(pn.mainCatalogId); add(pn.feeder?.cableCatalogId);
-    for (const c of pn.circuits || []) { add(c.catalogId); add(c.rcdCatalogId); add(c.cableCatalogId); }
+    add(pn.mainCatalogId); hat(pn.feeder);
+    for (const c of pn.circuits || []) { add(c.catalogId); add(c.rcdCatalogId); hat(c); }
   }
   for (const e of entities) add(e?.catalogId);
   return [...s];

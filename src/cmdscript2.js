@@ -449,7 +449,7 @@ async function attsync(eng) {
 }
 async function attdef(eng) {
   let fl = Number(eng.getVar('AFLAGS')) || 0; const M = { I: 1, C: 2, V: 4, P: 8, L: 16, M: 32 };
-  for (;;) { const k = eng.opt(await eng.str(t('Öznitelik kipi [Invisible/Constant/Verify/Preset/Lock position]: '), { def: '' })); if (!k) break; if (!M[k[0]]) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'ATTDEF', tok: k })); fl ^= M[k[0]]; }
+  for (;;) { const k = eng.opt(await eng.str(t('Öznitelik modu [Invisible/Constant/Verify/Preset/Lock position]: '), { def: '' })); if (!k) break; if (!M[k[0]]) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'ATTDEF', tok: k })); fl ^= M[k[0]]; }
   const tag = await eng.str(t('Etiket: ')), pr = fl & 2 ? '' : await eng.line(t('İstem: ')), val = await eng.line(t('Varsayılan değer: '));
   const J = { L: [0, 0], C: [1, 0], R: [2, 0], M: [4, 0], TL: [0, 3], TC: [1, 3], TR: [2, 3], ML: [0, 2], MC: [1, 2], MR: [2, 2], BL: [0, 1], BC: [1, 1], BR: [2, 1] };
   let p = null, j = J.L, style = String(eng.getVar('TEXTSTYLE') || 'Standard');
@@ -468,6 +468,6 @@ export const SCRIPT_CMDS2 = {
   ...many(drawOrder, 'DRAWORDER', 'DR'), UCS: ucs, ...many(purge, 'PURGE', 'PU'), ...many(rename, 'RENAME', 'REN'), ...many(group, 'GROUP', 'G'), UNGROUP: ungroup,
   ...many(dimstyle, 'DIMSTYLE', 'DST'), ATTSYNC: attsync, ATTDEF: attdef,
   ...scriptCmds3((...a) => pick(...a)),
-  FILL: async (eng) => { const v = await eng.str(t('Dolgu kipi [ON/OFF]: '), { def: '' }), on = /^[_.]*(ON|1|AÇ|AC|AÇIK)$/i.test(v); if (on || /^[_.]*(OFF|0|KAPAT|KAPALI)$/i.test(v)) eng.setVar('FILLMODE', on ? 1 : 0); },
+  FILL: async (eng) => { const v = await eng.str(t('Dolgu modu [ON/OFF]: '), { def: '' }), on = /^[_.]*(ON|1|AÇ|AC|AÇIK)$/i.test(v); if (on || /^[_.]*(OFF|0|KAPAT|KAPALI)$/i.test(v)) eng.setVar('FILLMODE', on ? 1 : 0); },
   VIEWRES: async (eng) => { await eng.str(t('Hızlı yakınlaştırma [Y/N]: '), { def: 'Y' }); await eng.str(t('Daire yakınlaştırma oranı: '), { def: '' }); }, // görüntü çözünürlüğü kendiliğinden ayarlanır; değer kullanılmaz
 };

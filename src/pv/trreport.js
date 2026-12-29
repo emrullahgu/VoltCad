@@ -134,6 +134,7 @@ export function trReportModel(input = {}) {
   if (res.ok === false) warnings.push(tOut('Hesapta UYGUN OLMAYAN denetimler var'));
   const unchecked = [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))];
   if (unchecked.length) warnings.push(tOut('Denetim eksik: uygunluk kontrol edilemedi ({v}) — eksik girdileri tamamlayın', { v: unchecked.join(', ') }));
+  for (const k of res.checks || []) if (k.code === 'PVE.LAYOUT') warnings.push(toOut(k.message));
   if (input.sldStale) warnings.push(tOut(SLD_STALE));
   if (checklist.some((x) => x.status === 'error')) warnings.push(tOut('Kontrol listesinde uygun olmayan madde var'));
   return { title: tOut('{proje} — Lisanssız GES proje dosyası', { proje: meta.proje || d.name || 'GES' }), meta: metaRows, sections, checklist, warnings };

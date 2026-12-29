@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "接地故障电流 (Ik1 max) 大于 Ik max：相曲线已比较到 {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "下级电器没有 G 脱扣，已与其相曲线比较",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "故障电流 {I} 低于下级电器的动作电流 ({pick})",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "请在“{alan}”栏中输入从标准曲线读取的值"
+}

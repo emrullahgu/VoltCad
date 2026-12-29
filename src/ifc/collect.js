@@ -111,7 +111,7 @@ function polyRing(e) {
   if (out.length > 2 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) <= 1e-9) out.pop();
   return out;
 }
-const ringArea = (r) => { let a = 0; for (let i = 0, n = r.length; i < n; i++) { const p = r[i], q = r[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+const ringArea = (r) => { let a = 0; for (let i = 0, n = r.length; i < n; i++) { const p = r[i], q = r[(i + 1) % n]; a += (p[0] - r[0][0]) * (q[1] - r[0][1]) - (q[0] - r[0][0]) * (p[1] - r[0][1]); } return a / 2; };
 const ringPerim = (r) => { let L = 0; for (let i = 0, n = r.length; i < n; i++) { const p = r[i], q = r[(i + 1) % n]; L += Math.hypot(q[0] - p[0], q[1] - p[1]); } return L; };
 function inRing(r, x, y) {
   let c = false;
@@ -316,7 +316,7 @@ export function collectExport(doc, o = {}) {
         const In = +c.In > 0 ? +c.In : r?.InUsed || null;
         const three = c.phase === '3F';
         const ck = `${pn.name}/${c.no}`;
-        dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, ...cb(c, In, 'B'), icn: +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
+        dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, ...cb(c, In, 'B'), icn: +c.Icn || +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
           `${pn.name}-${c.no} ${mccb(c, In) ? 'MCCB ' : c.curve || 'B'}${In || ''} A`, ck);
         if (c.rcd) {
           const idn = +c.rcdIdn > 0 ? +c.rcdIdn : 30;
@@ -327,7 +327,7 @@ export function collectExport(doc, o = {}) {
       for (const child of project.list.filter((q) => q.parent === pn.name)) {
         const r = rowOf(`→${child.name}`);
         const In = +child.feeder?.In > 0 ? +child.feeder.In : r?.InUsed || null;
-        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, ...cb(child.feeder, In, 'C'), panel: pn.name, circuit: `${pn.name}/→${child.name}` }, tOut('{name} → {child} besleme şalteri', { name: pn.name, child: child.name }));
+        dev(`feeder:${child.name}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: 3, ratedVoltage: +pn.U || 400, ...(+child.feeder?.Icn > 0 ? { icn: +child.feeder.Icn } : {}), ...cb(child.feeder, In, 'C'), panel: pn.name, circuit: `${pn.name}/→${child.name}` }, tOut('{name} → {child} besleme şalteri', { name: pn.name, child: child.name }));
       }
       // gövde: panonun içinde DIN modülleri sırası (yer tutucu)
       const [bw] = BOX.board;

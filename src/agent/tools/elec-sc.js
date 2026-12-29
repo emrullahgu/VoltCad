@@ -79,7 +79,7 @@ export function shortCircuitCalc(project, input = {}) {
   assumptions.push(t('Dyn trafo, Z(0)T = Z(1)T (en küçük faz-PE akımı için güvenli taraf); kablo dirençleri en büyük akımda 20 °C, döngüde sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C)'));
   let list, src;
   if (mode === 'chain') {
-    if (!input.source) throw new Error(t('chain kipinde source (trafo) gerekli'));
+    if (!input.source) throw new Error(t('chain modunda source (trafo) gerekli'));
     if (!input.cables?.length) assumptions.push(t('Kablo verilmedi: yalnız trafo AG barası'));
     src = srcOf(input.source);
     const U = src.Ur;
@@ -92,7 +92,7 @@ export function shortCircuitCalc(project, input = {}) {
   } else {
     list = Array.isArray(project?.list) ? project.list : [];
     src = project?.source || null;
-    if (!list.length) throw new Error(t('Pano projesi yok: chain kipinde source ve cables verin'));
+    if (!list.length) throw new Error(t('Pano projesi yok: chain modunda source ve cables verin'));
     if (input.source) { src = srcOf(input.source); assumptions.push(t('Kaynak girdiden alındı (pano projesindeki kaynak yerine)')); }
     if (!src || !(+src.Sr > 0)) warnings.push(t('Pano projesinde kaynak (trafo) tanımlı değil: I"k3 yalnız elle girilen değerlerden; Ze girilmişse I"k1min hesaplanır'));
   }

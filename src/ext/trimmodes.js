@@ -8,6 +8,7 @@
 // Geometri: src/trimmodes.js
 import { registerTool } from '../ext-api.js';
 import { linePath, newId, previewEntity } from '../editor.js';
+import { saidLocked } from '../commands/util.js';
 import { TRIM_TYPES, EXTEND_TYPES, alongOf, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from '../trimmodes.js';
 import { trimHatchAt } from '../hatchtrim.js';
 import { t, tn } from '../i18n.js';
@@ -71,6 +72,7 @@ export function trimExtendTool(ed, kind) {
       if (tt.phase === 'erase') return pickErase(p, ev);
       if (tt.phase !== 'main') { msg(t('Bu istemde nokta kullanılamaz.'), true); return; }
       // Hızlı kip: boş alana tık iki noktalı çit başlatır (AutoCAD)
+      if (ed.hitTest(p[0], p[1], ed.tol(8)) == null && saidLocked(ed, p, isTrim !== !!ev?.shiftKey ? TRIM_TYPES : EXTEND_TYPES)) return;
       if (trimSettings.quick && ed.hitTest(p[0], p[1], ed.tol(8)) == null) { tt.phase = 'seg'; tt.pts = [p]; refresh(); return; }
       const doTrim = isTrim !== !!ev?.shiftKey;
       if (doTrim) trimPick(p); else extendPick(p);

@@ -41,7 +41,7 @@ export const OPTION_TABS = [
     [t('Dosya açma'), [chk('PROXYNOTICE', t('Görüntülenemeyen nesneler için bilgi göster'))]],
   ] },
   { id: 'plot', label: t('Yazdır ve yayınla'), groups: [
-    [tc('sayfa', 'Çizdirme'), [link(t('Sayfa ayarı…'), 'PAGESETUP'), link(t('Çizim stili tabloları (CTB/STB)…'), 'STYLESMANAGER'), link(t('Toplu yayınla…'), 'PUBLISH'), link(t('Yazdırma önizlemesi…'), 'PREVIEW')]],
+    [tc('sayfa', 'Yazdırma'), [link(t('Sayfa ayarı…'), 'PAGESETUP'), link(t('Çizim stili tabloları (CTB/STB)…'), 'STYLESMANAGER'), link(t('Toplu yayınla…'), 'PUBLISH'), link(t('Yazdırma önizlemesi…'), 'PREVIEW')]],
   ] },
   { id: 'system', label: t('Sistem'), groups: [
     [t('Grafik ve başarım'), [sel('GEOMWORKER', t('Geometriyi arka planda hazırla'), [[0, tc('ayar', 'Kapalı')], [1, t('Uyarlamalı')], [2, t('Tüm model beklenir')]]), sel('MOBILBELLEK', t('Büyük dosya koruması'), [[0, tc('ayar', 'Kapalı')], [1, t('Otomatik')], [2, t('Her zaman düşük bellek')]])]],
@@ -64,7 +64,7 @@ export const OPTION_TABS = [
   ] },
   { id: 'selection', label: t('Seçim'), groups: [
     [t('Seçim kutusu'), [range('PICKBOX', t('Seçim kutusu boyu (piksel)'), 0, 50)]],
-    [t('Seçim kipleri'), [chk('PICKFIRST', t('Önce nesne, sonra komut')), chk('PICKADD', t('Tıklanan nesne seçime eklensin'), { on: 2 }), bit('PICKAUTO', 1, t('Boş yere tıklayınca seçim penceresi açılsın')), bit('PICKAUTO', 2, t('Nesne üzerinden sürükleyince de pencere açılsın')), bit('PICKAUTO', 4, t('Basılı tutup sürükleyince kement')), sel('PICKDRAG', t('Pencere çizimi'), [[0, t('İki tık')], [1, t('Basılı tut ve sürükle')], [2, t('İkisi de')]]), chk('PICKSTYLE', t('Grubu birlikte seç'))]],
+    [t('Seçim modları'), [chk('PICKFIRST', t('Önce nesne, sonra komut')), chk('PICKADD', t('Tıklanan nesne seçime eklensin'), { on: 2 }), bit('PICKAUTO', 1, t('Boş yere tıklayınca seçim penceresi açılsın')), bit('PICKAUTO', 2, t('Nesne üzerinden sürükleyince de pencere açılsın')), bit('PICKAUTO', 4, t('Basılı tutup sürükleyince kement')), sel('PICKDRAG', t('Pencere çizimi'), [[0, t('İki tık')], [1, t('Basılı tut ve sürükle')], [2, t('İkisi de')]]), chk('PICKSTYLE', t('Grubu birlikte seç'))]],
     [t('Önizleme'), [bit('SELECTIONPREVIEW', 1, t('Komut yokken vurgula')), bit('SELECTIONPREVIEW', 2, t('Komut seçim isterken vurgula')), aci('SELECTIONEFFECTCOLOR', t('Seçim vurgusu rengi (ACI; 0: varsayılan)')), chk('SELECTIONAREA', t('Seçim alanını renkli göster')), range('SELECTIONAREAOPACITY', t('Seçim alanı opaklığı (%)'), 0, 100), aci('WINDOWAREACOLOR', t('Pencere seçimi rengi')), aci('CROSSINGAREACOLOR', t('Kesişen seçim rengi'))]],
     [t('Tutamaçlar'), [sel('GRIPS', t('Tutamaçları göster'), [[0, tc('ayar', 'Kapalı')], [1, t('Açık')], [2, t('Açık, parça ortaları da')]]), range('GRIPSIZE', t('Tutamaç boyu'), 1, 20), aci('GRIPCOLOR', t('Seçilmemiş tutamaç')), aci('GRIPHOT', t('Seçili tutamaç')), aci('GRIPHOVER', t('Üzerine gelinen tutamaç')), aci('GRIPCONTOUR', t('Tutamaç çerçevesi')), num('GRIPOBJLIMIT', t('Tutamaç gösterilecek en çok nesne'))]],
     [t('Hızlı özellikler'), [chk('QPMODE', t('Seçimde Hızlı Özellikler panelini aç'))]],

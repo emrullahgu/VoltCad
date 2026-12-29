@@ -1,0 +1,14 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "при одном из возможных токов КЗ энергия (I²t), пропускаемая аппаратом, превышает стойкость кабеля",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "порог мгновенного расцепления кривой K / Z стандартом не задан, кривая изготовителя не введена",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "ток замыкания на землю неизвестен (не введено Ze или RA)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "Доказано для всех возможных токов КЗ вдоль линии ({a}…{b} кА)",
+  "hat boyunca bir toprak arızasında": "при замыкании на землю на протяжении линии",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "Допущение по I²t не является доказательством: без данных изготовителя проверить невозможно",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} А (In {In} А) < Ib {Ib} А: уставка автомата по перегрузке ниже тока нагрузки",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "Потокораспределение даёт {I} А > 1,05·Ir = {lim} А: при сниженном напряжении в конце линии ток превышает условный ток нерасцепления автомата (IEC 60947-2) — проверить невозможно",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} А > Iz′ {Iz} А: уставка автомата по перегрузке выше допустимого тока кабеля",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} А > Ir = {Ir} А — увеличьте уставку автомата по перегрузке (Ir)",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Не удалось обновить потокораспределение для выбранных сечений: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "мгновенное отключение при КЗ фаза–фаза в конце линии не доказывается"
+}

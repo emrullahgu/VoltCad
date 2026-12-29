@@ -81,7 +81,7 @@ function showReport() {
         h('thead', {}, h('tr', {}, ...[t('Nesne türü'), t('Korunur'), t('Dönüştürülür'), t('Kaybolur')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...[...types].sort().map((k) => row(k, s.kept[k] || 0, s.converted[k] || 0, s.lost[k] || 0))))
         : h('p', { class: 'muted' }, t('Özel nesne yok: tüm nesneler aynı türle yazılır.')),
-      pr?.mode === 'patch' ? h('p', {}, t('Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.', { kept: pr.kept, changed: pr.changed, added: pr.added, deleted: pr.deleted, foreign: pr.foreign })) : '',
+      pr?.mode === 'patch' ? h('p', {}, t('Son kayıt: {kept} nesne aynen korundu, {changed} nesne değişti, {added} nesne eklendi, {deleted} nesne silindi; tanınmayan {foreign} kayıt aynen korundu.', { kept: pr.kept, changed: pr.changed, added: pr.added, deleted: pr.deleted, foreign: pr.foreign })) : '',
       patchMessage(pr) ? h('p', {}, patchMessage(pr)) : '',
       s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : '',
       totalOf(s.objs) ? h('p', {}, t('Çizim tam yeniden yazılırsa kaybolan çizim verisi: {list}', { list: list(s.objs, 40) })) : '',

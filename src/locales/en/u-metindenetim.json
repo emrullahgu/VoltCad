@@ -1,0 +1,9 @@
+{
+  "yakalama\u0004Filtre": "Filters",
+  "ayar\u0004Mod": "Mode",
+  "Hat sonunda düşen gerilimle akım (yük akışı ≤ 1,05·In) kontrol edilemedi, sonuca dahil değil: {list}": "The current at the reduced voltage at the end of the line (load flow ≤ 1.05·In) could not be checked and is not included in the result: {list}",
+  "yük akışı yakınsamadı": "the load flow did not converge",
+  "enerjili kaynak yok": "no energized source",
+  "yük akışı hesaplanamadı": "the load flow could not be calculated",
+  "YUKAKISI penceresini açın: kaynak, hat boyu, kesit ve yük değerlerini düzeltin": "Open the YUKAKISI window: correct the source, line length, cross-section and load values"
+}

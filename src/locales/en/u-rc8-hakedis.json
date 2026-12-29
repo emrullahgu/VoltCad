@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "The contract unit price is written with 4 decimals; because of rounding, the estimate of {from} becomes a contract price of {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "A quantity in {a} cannot be converted to {b}; no quantity was written. Correct the item's unit or enter the quantity manually.",
+  "Onay anındaki fiyat farkı girdileri": "Price adjustment inputs at approval",
+  "Karşılaştırma tarihi": "Comparison date",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "The document of an approved progress payment contains the comparison stored at approval, not this one.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Contract unit prices were rounded to 4 decimals: estimate {from} {cur}, frozen contract price {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "The unit price can have at most 4 decimals",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "Progress payment No. {no} was approved in an older version: the project and party details, warnings, coefficient B, deduction rates and quantity comparison at approval were not recorded and are therefore not shown",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "This comparison is out of date: the takeoff changed after it was made. Run it again.",
+  "Onay tarihi": "Approval date",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "not counted: a cumulative quantity was entered for the item",
+  "hesaba katılmadı: ifade hatalı": "not counted: expression error",
+  "hesaba katılmadı: kalem sözleşmede yok": "not counted: item is not in the contract"
+}

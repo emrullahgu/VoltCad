@@ -425,7 +425,7 @@ export function createAgentSession(opts = {}) {
     gen++;
     cancel();
     store.cancelAll((p) => mine.has(p.id), t('Yeni sohbet başlatıldı'));
-    history = []; decided = []; lastContext = ''; mine.clear();
+    history = []; decided = []; lastContext = ''; mine.clear(); steps.clear(); S.cancelling = false;
     S.transcript = []; S.live = ''; S.error = null; S.status = 'idle'; S.trace.push('idle');
     meter.reset();
     notify();

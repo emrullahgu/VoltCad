@@ -10,7 +10,7 @@ Kaynak plan: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §5.2 sat
 | Komut | Diğer adlar | İşlev |
 |---|---|---|
 | `PANOYERLESIM` | `PANOYERLEŞİM`, `CABINETLAYOUT`, `PYER` | Pano yerleşimi penceresi (form + önizleme + denetim + lejant + malzeme listesi) |
-| `PANOGORUNUS` | `PANOGÖRÜNÜŞ`, `CABINETVIEW` | Seçili panonun ön görünüşünü çizime yerleştirir (nokta: muhafaza sol alt köşesi) |
+| `PANOGORUNUS` | `PANOGÖRÜNÜŞ`, `CABINETVIEW` | Seçili panonun ön görünüşünü çizime yerleştirir (nokta: muhafaza sol alt köşesi). Pano sonradan değişirse MESAJLAR bildirir, `SEMAGUNCELLE` yeniler |
 
 Ayrıca **Hesap sekmesi → "Pano yerleşimi ve IEC 61439 kontrolleri"** aynı formu gösterir; menü çubuğunda **Elektrik → Pano imalatı** altında "Pano yerleşimi (ray, kanal, IEC 61439)…" vardır. Bulgular **MESAJLAR** paletinde `cabinet` kural paketiyle (kodlar `PANO.*`) görünür; bulgunun düzeltme komutu `PANOYERLESIM`'dir.
 
@@ -21,7 +21,7 @@ Ayrıca **Hesap sekmesi → "Pano yerleşimi ve IEC 61439 kontrolleri"** aynı f
 - **Ek cihazlar:** güç kaynağı, kontaktör, ölçü aleti gibi cetvelde olmayan raya takılan cihazlar (ad, modül sayısı, adet).
 - **Sonuç:** SVG önizleme (çakışan cihaz kırmızı, kanal doluluğu renkli), özet satırları, bulgu listesi, muhafaza seçim adayları ve gerekçeleri, lejant, malzeme listesi.
 - **Düğmeler:** *Ön görünüşü çizime yerleştir*, *Bu muhafazayı sabitle* (otomatik seçimi katalog seçimine çevirir), *Yerleşimi kilitle* / *Kilidi kaldır* (şimdiki ray konumları sabitlenir; sonradan eklenen cihazlar ilgili rayın sonuna dizilir; şema cihazının konumu etiketiyle saklanır, şema yeniden üretilince kalır), *Malzeme CSV*.
-- **Rapor:** "Elektrik hesap raporuna ekle" işaretli panolar için "3A. Ek hesaplar" altına muhafaza, anma değerleri, devre bazında Inc·RDF tablosu, lejant ve bulgular yazılır; hata düzeyindeki bulgular "4. Sonuç" listesine eklenir.
+- **Rapor:** "Elektrik hesap raporuna ekle" işaretli panolar için "3A. Ek hesaplar" altına muhafaza, anma değerleri, devre bazında Inc·RDF tablosu, lejant ve bulgular yazılır; hatalar, RDF·Inc aşımı, yetersiz IP derecesi, cihaz yüksekliğinde aşılan iç hava sınırı, yetersiz montaj açıklığı ve kontrol edilemeyen koşullar "4. Sonuç" listesine eklenir.
 
 ## Model (src/cabinet.js)
 Koordinatlar milimetredir. Ön görünüşte muhafazanın sol alt köşesi (0, 0); plaka koordinatlarında plakanın sol alt köşesi (0, 0), y yukarı.

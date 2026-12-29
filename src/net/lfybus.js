@@ -16,10 +16,10 @@
 //   düğüm çekişlerine çevrilir: S_k = ks_k·(D_k + Σ S_çocuk), çekiş w_k = S_k − Σ S_çocuk + F_k. Böylece radyal ve gözlü
 //   ağda iki yöntem aynı denklemleri çözer; sonuçlar yakınsama toleransı içinde aynıdır (testler: tests/netsolver.test.js).
 import * as X from './cmatrix.js';
-import { loadCurrents, LF_SOLVERS } from './loadflow.js';
+import { loadCurrents, LF_SOLVERS, deadSource } from './loadflow.js';
 import { SparseBuilder, luFactor, luSolve, SingularError } from './sparse.js';
 import { CVec, cdiv } from './cplx.js';
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 
 const { C } = X;
 const ROT = [0, -120, 120];
@@ -135,7 +135,7 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
   for (const ld of net.loads || []) if (nodes.has(ld.node)) { if (!loadsAt.has(ld.node)) loadsAt.set(ld.node, []); loadsAt.get(ld.node).push(ld); }
   const V = new Map();
   for (const k of order) { const E = srcOf.get(rootOf.get(k)).Ev; V.set(k, [E[0], E[1], E[2], C()]); }
-  const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks > 0 ? +nodes.get(k).ks : 1) : 1);
+  const ks = (k) => (diversity ? (num(nodes.get(k)?.ks) != null && +nodes.get(k).ks >= 0 ? +nodes.get(k).ks : 1) : 1);
   const Uref = Math.max(1, ...[...srcOf.values()].map((s) => X.abs(s.Ev[0])));
   let it = 0, converged = false, dVmax = Infinity;
   let Iload = new Map();
@@ -282,7 +282,8 @@ export function solveLoadFlowY(net, { maxIt = 60, tol = 1e-7, diversity = true, 
     const va = V.get(L.a), vb = V.get(L.b);
     for (let c = 0; c < 4; c++) { const z = c === 3 ? L.Zn : L.Z; mMax = Math.max(mMax, X.abs(X.sub(X.sub(va[c], vb[c]), X.mul(z, J[i][c])))); }
   });
-  if (ready && !converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı (Y-bus) {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {v1} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, v1: Number.isFinite(dVmax) ? dVmax.toFixed(4) : '∞' }), ids: [] });
+  const dead = deadSource(srcOf.values());
+  if (dead) { converged = false; issues.push(dead); } else if (ready && !converged) issues.push({ code: 'lfNotConverged', severity: 'error', text: t('Yük akışı (Y-bus) {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {v1} V) — yük çok büyük ya da empedans hatalı olabilir', { maxIt, v1: Number.isFinite(dVmax) ? numIn(t, dVmax, 4) : '∞' }), ids: [] });
   const stats = { supernodes: ns, unknownsP: nP, unknownsN: nN, factorP: FP?.stats || null, factorN: FN?.stats || null };
   return { nodes, branches, sources: srcOf, parent, rootOf, order, energized, tree, links, J, V, Ibr, Iout, Iload, loads: net.loads || [], iterations: it, converged, dVmax, mismatch: mMax, issues, diversity, solver: 'ybus', stats };
 }

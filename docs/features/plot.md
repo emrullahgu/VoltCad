@@ -30,7 +30,7 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 
 | Bölüm | İçerik |
 |---|---|
-| Sayfa ayarı | Ad: `<Yok>`, `<Önceki çizim>`, adlandırılmış ayarlar; "Ekle…" geçerli ayarları adla saklar |
+| Sayfa ayarı | Ad: `<Yok>`, `<Önceki yazdırma>`, adlandırılmış ayarlar; "Ekle…" geçerli ayarları adla saklar |
 | Yazıcı / çizici | VoltCAD PDF, VoltCAD SVG, sistem yazdırma diyaloğu (web'de tarayıcı ile yazdır), sistem yazıcıları (masaüstü) |
 | Kâğıt boyutu | ISO A0–A5, ISO B0–B5, ANSI A–E, ARCH A–E1, Letter, Legal, Tabloid, özel (10–50 000 mm); yön; ters çevir |
 | Yazdırma alanı | Pafta (paftadayken), Kapsam (extents), Ekran (display), Sınırlar (LIMMIN/LIMMAX; paftada kâğıt sınırı), Pencere (`Pencere <` ile iki köşe) |
@@ -38,8 +38,8 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 | Ölçek | Kâğıda sığdır ya da çizimin ölçek listesi (`SCALELISTEDIT`) / özel 1:N; çizgi kalınlıklarını ölçekle |
 | Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve kendi eklediğiniz tablolar |
 | Gölgeli görünüm | Görüntülendiği gibi, tel kafes, gizli çizgi, tarama; kalite ve DPI (ayar saklanır; bkz. sınırlar) |
-| Seçenekler | Saydamlığı çizdir (varsayılan kapalı, AutoCAD gibi), PDF katmanları (varsayılan açık), Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |
-| Kısmi önizleme | Kâğıt, yazdırılabilir alan (kesikli) ve çizimin yeri (mavi; sığmıyorsa kırmızı); alan, kâğıt, ölçek ve uyarılar |
+| Seçenekler | Saydamlığı yazdır (varsayılan kapalı, AutoCAD gibi), PDF katmanları (varsayılan açık), Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |
+| Kısmi önizleme | Kâğıt, yazdırılabilir alan (kesikli) ve çizimin yeri (mavi; sığmıyorsa kırmızı); alan, kâğıt, ölçek ve uyarılar. Uyarılar (kırpma, eksik altlık, eksik karakter) çıktı bitince sonuç iletisinde yeniden yazılır |
 
 "Sayfa ayarına kaydet" ayarları geçerli paftanın (ya da modelin) sayfa ayarı yapar. "Önizleme…" tam önizlemeyi açar ve
 kapatınca diyaloğa döner.
@@ -107,7 +107,7 @@ Sayfa ayarı adını girin ya da [?] <>:           (Enter: paftanın geçerli ay
 Çıktı dosyaya yazılsın mı? [Evet/Hayır] <Hayır>:   (yalnız yazıcıda)
 Dosya adını girin <…>:                             (PDF, SVG ya da "dosyaya yaz: Evet")
 Sayfa ayarı değişiklikleri kaydedilsin mi? [Evet/Hayır] <Hayır>:
-Yazdırma yapılsın mı? [Evet/Hayır] <Evet>:
+Yazdırılsın mı? [Evet/Hayır] <Evet>:
 ```
 
 "Evet" (ayrıntılı):
@@ -129,7 +129,7 @@ Gölgeli yazdırma ayarı [Ekrandaki gibi/Tel kafes/Gizli çizgi/Render] <Ekrand
 Çizgi kalınlıklarını ölçekle? [Evet/Hayır] <Hayır>:                                      (yalnız paftada)
 Önce kâğıt alanı yazdırılsın mı? [Evet/Hayır] <Hayır>:                                   (yalnız paftada)
 Kâğıt alanı nesneleri gizlensin mi? [Evet/Hayır] <Hayır>:                                (yalnız paftada)
-Çıktı dosyaya yazılsın mı? / Dosya adını girin / Sayfa ayarı kaydedilsin mi? / Yazdırma yapılsın mı?   (kısa yoldaki gibi)
+Çıktı dosyaya yazılsın mı? / Dosya adını girin / Sayfa ayarı kaydedilsin mi? / Yazdırılsın mı?   (kısa yoldaki gibi)
 ```
 
 İngilizce anahtar sözcükler alt çizgiyle (`_Yes`, `_Extents`, `_Fit`, `_Center`) her dilde çalışır.
@@ -222,7 +222,7 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü (yoksa tümü) kullanılır ve uyarı verilir.
 - "Kâğıt alanı nesnelerini gizle" AutoCAD'deki gibi nesneleri çıktıdan çıkarmaz: 3B gizli çizgi (HIDE) seçeneğidir. VoltCAD gizli çizgi yazdırmadığı için çıktıyı değiştirmez, dosyada saklanır.
 - `monochrome.ctb` ve `grayscale.ctb` yerleşiktir; kendi CTB/STB dosyalarınız için: [plotstyles.md](plotstyles.md).
-- `PLOT` saydamlığı yalnız **Saydamlığı çizdir** işaretliyken uygular (AutoCAD gibi, başta kapalı). `PUBLISH` sayfa ayarındakini değil kendi saydamlık seçeneğini kullanır (başta açık).
+- `PLOT` saydamlığı yalnız **Saydamlığı yazdır** işaretliyken uygular (AutoCAD gibi, başta kapalı). `PUBLISH` sayfa ayarındakini değil kendi saydamlık seçeneğini kullanır (başta açık).
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur). Siyah-beyazda ve sabit renk veren tabloda gradyan yerine düz dolgu basılır.
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
 - <!-- geliştirici -->Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor. <!-- /geliştirici -->`PLOT`, Ctrl+P, **Dosya → Yazdır / ölçekli PDF…** ve üst çubuktaki **Dışa aktar ▾ → Ölçekli PDF / yazdır…** aynı pencereyi açar.

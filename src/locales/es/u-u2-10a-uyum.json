@@ -23,7 +23,7 @@
   "çizgi tipi {c}": "tipo de línea {c}",
   "kalınlık {c}": "grosor de línea {c}",
   "saydamlık %{c}": "transparencia {c} %",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Ventana gráfica {n}: inutilizadas {list}; modificadas {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Ventana gráfica {n}: inutilizadas {list}; modificadas {list2}",
   "Pencerede dondur": "Inutilizar en la ventana gráfica",
   "Pencerede çöz": "Reutilizar en la ventana gráfica",
   "Pencere görünürlüğünü sıfırla": "Restablecer la visibilidad en la ventana gráfica",
@@ -44,11 +44,11 @@
   "Saydamlık 0–90 arasında olmalı": "La transparencia debe estar entre 0 y 90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Nombres de capas (separados por comas; se admiten * ?)",
   "Bu paftada pencere yok.": "Esta presentación no tiene ventanas gráficas.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nombres de las capas nuevas inutilizadas en las ventanas gráficas",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Nombres de las capas nuevas inutilizadas en las ventanas gráficas",
   "Geçersiz katman adı: {c}": "Nombre de capa no válido: {c}",
   "Bu adlarda katman zaten var.": "Ya existen capas con estos nombres.",
-  "Pencerelerde donuk yeni katman": "Capa nueva inutilizada en las ventanas gráficas",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "Capa nueva inutilizada en las ventanas gráficas",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "{n} capa añadida; inutilizada en todas las ventanas gráficas",
     "many": "{n} capas añadidas; inutilizadas en todas las ventanas gráficas",
     "other": "{n} capas añadidas; inutilizadas en todas las ventanas gráficas"
@@ -72,7 +72,7 @@
   "Yeni pencerelerde dondur": "Inutilizar en las ventanas gráficas nuevas",
   "Kalınlık (mm)": "Grosor de línea (mm)",
   "Saydamlık %": "Transparencia %",
-  "Yeni pencerede donuk": "Inutilizada en ventanas gráficas nuevas",
+  "Yeni pencerede dondurulmuş": "Inutilizada en ventanas gráficas nuevas",
   "{n} katman daha var; aramayla daraltın": {
     "one": "Hay {n} capa más; acote la lista con la búsqueda",
     "many": "Hay {n} capas más; acote la lista con la búsqueda",

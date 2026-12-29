@@ -66,7 +66,7 @@ export const STEPS = [
 ];
 
 export const FIX_LABELS = {
-  nan: N_('Geçersiz (NaN/sonsuz) koordinatlı nesne silindi'),
+  nan: N_('Koordinatı geçersiz nesne silindi'),
   nanVert: N_('Polyline: geçersiz köşe kaldırıldı'),
   badValue: N_('Geçersiz özellik değeri düzeltildi'),
   noLayer: N_('Katmansız nesne 0 katmanına alındı'),
@@ -186,7 +186,7 @@ export function auditEntity(e0, ctx = {}) {
   if (!e0 || typeof e0 !== 'object') return { e: null, fixes: ['nan'], desc: [tOut('geçersiz nesne')] };
   let e = e0;
   const w = () => { if (e === e0) e = clone(e0); return e; };
-  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: [tOut('sonlu olmayan koordinat')] };
+  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz koordinat')] };
   for (const k of SCALAR_DELETE[e0.type] || []) if (typeof e0[k] !== 'number' || !Number.isFinite(e0[k])) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz {k}', { k })] };
   if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name })] };
   // köşeler

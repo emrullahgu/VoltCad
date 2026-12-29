@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "Dispositivo di protezione senza dati di intervento: {list} — non è noto se interviene; impossibile verificare la selettività nel percorso che alimenta",
+  "bağlantı noktası enerjisiz": "il punto di connessione è fuori tensione",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "nessun punto di connessione scelto; si immette potenza in rete anche tramite {list}",
+  "evirici gücü Sr girilmemiş: {list}": "potenza Sr dell'inverter non inserita: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "selettività NON VERIFICABILE — dispositivo senza dati di intervento: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} è alimentato da più percorsi ({list}) — scegliere la sorgente come punto di connessione",
+  "{name}: kalkış tamamlanmadı": "{name}: avviamento non completato",
+  "İhracat sınırı kontrol edilemedi: {why}": "Impossibile verificare il limite di immissione: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "limite superiore (lunghezza / sezione del cavo assenti: {list})"
+}

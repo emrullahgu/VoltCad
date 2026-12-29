@@ -99,7 +99,7 @@ export function layerAt(it, p, nest = prefs.nest) {
 function setCurrent(ed, name) {
   const L = ed.doc.layers.get(name);
   if (!L) return;
-  if (L.frozen) { say(ed, t('Donmuş katman geçerli yapılamaz.'), true); return; }
+  if (L.frozen) { say(ed, t('Dondurulmuş katman geçerli yapılamaz.'), true); return; }
   if (name.includes('|')) { say(ed, t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return; }
   if (!commitLayerEdits(env(ed), t('Geçerli katman: {name}', { name }), [], name)) { say(ed, t('"{name}" zaten geçerli katman.', { name })); return; }
   say(ed, t('"{name}" artık geçerli katman.', { name }));
@@ -211,7 +211,7 @@ const allAction = (patch, label, ok, none) => (ed) => {
 registerCommand(['LAYON', 'KATMANAC'], 'layon');
 registerAction('layon', allAction({ off: false }, t('Bütün katmanları aç'), t('Bütün katmanlar açıldı.'), t('Bütün katmanlar zaten açık.')));
 registerCommand(['LAYTHW', 'KATMANCOZ'], 'laythw');
-registerAction('laythw', allAction({ frozen: false }, t('Bütün katmanları çöz'), t('Bütün katmanlar çözüldü.'), t('Donmuş katman yok.')));
+registerAction('laythw', allAction({ frozen: false }, t('Bütün katmanları çöz'), t('Bütün katmanlar çözüldü.'), t('Dondurulmuş katman yok.')));
 
 // ------------------------------------------------------------------ katman adı seçme (iletişim kutusu ya da -KOMUT istemi)
 const sorted = (doc) => [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
@@ -296,7 +296,7 @@ registerTool('laymrg', (ed) => tool(ed, (z) => {
   const title = 'LAYMRG';
   collectLayers(ed, z, title, { text: t('Birleştirilecek katmandaki nesneyi seçin'), allowCurrent: true }, (names) => {
     const cur = names.includes(ed.currentLayer); // geçerli katman birleştiriliyor: hedef geçerli olur
-    const blocked = (n) => (cur && ed.doc.layers.get(n)?.frozen ? t('Donmuş katman geçerli yapılamaz.') : null);
+    const blocked = (n) => (cur && ed.doc.layers.get(n)?.frozen ? t('Dondurulmuş katman geçerli yapılamaz.') : null);
     const go = (to) => {
       const why = blocked(to);
       if (why) { say(ed, why, true); ask(); return; }

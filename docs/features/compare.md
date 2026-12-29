@@ -17,7 +17,7 @@
 | `COMPARE` | `DWGCOMPARE`, `KARSILASTIR`, `KARŞILAŞTIR` | Diyalog: kaynak (dosya ya da adlandırılmış sürüm), yön, tolerans, eşleme seçenekleri, yok sayılan özellikler. |
 | `-COMPARE` | `-DWGCOMPARE`, `-KARSILASTIR`, `-KARŞILAŞTIR` | Komut satırı / betik: `[Dosya(F)/Sürüm(V)/Sonraki(N)/Önceki(P)/Al(A)/Bulut(B)/CSV(C)/PDF/Liste(?)/Kapat(K)]`. `F` dosya yolu ister (boş: seçim diyaloğu; yol yalnız masaüstünde okunur), `V` sürüm adı ister. Karşılaştırma açıkken Enter sonraki farka gider. |
 | `COMPARECLOSE` | `KARSKAPAT` | Kaplamayı ve karşılaştırmayı kapatır (çizim değişmez). |
-| `COMPAREREVCLOUD` | `KARSBULUT` | Süzgeçte görünen farkların kümelerine revizyon bulutu ekler (tek geri alma adımı). |
+| `COMPAREREVCLOUD` | `KARSBULUT` | Filtrede görünen farkların kümelerine revizyon bulutu ekler (tek geri alma adımı). |
 | `COMPAREEXPORT` | `KARSRAPOR` | Rapor: CSV ya da PDF. |
 | `COMPAREACCEPT` | `KARSAL` | Seçili nesnelerin (seçim yoksa odaktaki farkın) değişikliğini karşı çizimden alır. |
 
@@ -154,7 +154,7 @@ oluşturuyorsa ve çizimde artık cetvelde olmayan devreye bağlı nesne kaldıy
 Panoya yalnız içindeki listeyle bağlı, kimliği olmayan kayıtlar (motorların sıralı kalkış adımları) alınmaz; iki kopyada farklıysa listede ve iletide yeri söylenir.
 Çizime bağlı seçimler (`SEMAURET` yol verme türleri, 3B tava kablo seçimi) pano verisi değildir, alınmaz.
 
-**Revizyon bulutu.** Süzgeçteki farkların sınır kutuları kümelenir: boşluğu `gap = 0,02·D'` olan kutular birleşir (`D'` farkların
+**Revizyon bulutu.** Filtredeki farkların sınır kutuları kümelenir: boşluğu `gap = 0,02·D'` olan kutular birleşir (`D'` farkların
 birleşik kutusunun köşegeni). Her kümenin çevresine `margin = 0,01·D'` paylı, kapalı, dışa bakan yaylı (bulge 0,55;
 REVCLOUD aracıyla aynı biçim) LWPOLYLINE çizilir. Yay boyu `max(min(w, h)/4, max(w, h)/16)` olur; bulut başına en çok 400 yay.
 Bulutlar biçimleme katmanına (`REVİZYON`, yoksa kırmızı olarak oluşturulur) tek geri alma adımıyla eklenir. UID'leri hatırlanır

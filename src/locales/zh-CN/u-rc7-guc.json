@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}：未给出建议值，该组合无法在每种故障情况下评估（{reason}）",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}：未给出建议值，该组合无法在每种故障情况下评估（{reason}）",
   "Kablo Um (kV)": "电缆 Um (kV)",
   "Kablo uzunluğu": "电缆长度",
   "Gerilim düşümü sınırı (%)": "电压降限值 (%)",
@@ -50,8 +50,8 @@
   "Ib: yük akışından (sürücünün giriş güç katsayısıyla)": "Ib：来自潮流计算（采用变频器输入功率因数）",
   "Ib: \"{mode}\" işletme modundaki giriş akımı (PANO ile aynı)": "Ib：运行方式“{mode}”下的进线电流（与 PANEL 相同）",
   "Ib: anma gerilimindeki talep akımı (PANO ile aynı)": "Ib：额定电压下的需用电流（与 PANEL 相同）",
-  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi": "潮流计算为 {I} A > 1.05·In：线路末端电压降低时，电流超过电器的不脱扣限值 — 无法检查",
-  "Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor": "潮流计算（电压降低时）为 {I} A；未超过电器的不脱扣限值 1.05·In = {In} A",
+  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi": "潮流计算为 {I} A > 1.05·In：线路末端电压降低时，电流超过作为限值的最低约定不脱扣电流（IEC 60947-2：1.05·In；IEC 60898-1：1.13·In）— 无法检查",
+  "Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor": "潮流计算（电压降低时）为 {I} A；未超过最低约定不脱扣电流 1.05·In = {In} A",
   "Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır": "无法计算电流的附加电源：{list}。最大短路电流仅为下限",
   "Kesiti büyütün ya da hattı kısaltın": "增大截面积或缩短线路",
   "Kesiti büyütün ya da koruma süresini kısaltın": "增大截面积或缩短保护时间",

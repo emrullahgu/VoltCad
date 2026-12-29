@@ -273,7 +273,7 @@ export const BUILTIN_SYSVARS = {
   CLAYER: {
     type: 'string', scope: 'drawing', marksDirty: true, desc: t('Geçerli katman'),
     get: (c) => c.editor?.currentLayer,
-    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (d?.layers?.get(v)?.frozen) throw new Error(t('Donuk katman geçerli yapılamaz: {name}', { name: v })); if (v.includes('|')) throw new Error(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
+    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (d?.layers?.get(v)?.frozen) throw new Error(t('Dondurulmuş katman geçerli yapılamaz: {name}', { name: v })); if (v.includes('|')) throw new Error(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
     normalize: (v) => { const s = String(v ?? ''); if (!s) throw new Error(t('CLAYER: katman adı boş olamaz')); return s; },
   },
   CECOLOR: {
@@ -291,13 +291,13 @@ export const BUILTIN_SYSVARS = {
   // OSNAP eklentisinin sürekli yakalama maskesi (yoksa sabit 4133); F3 kapalıyken 16384 biti (AutoCAD).
   // 0 atanınca maske de 0 olur ve 0 okunur (AutoCAD: (setvar "OSMODE" 0) → (getvar "OSMODE") = 0)
   OSMODE: {
-    type: 'int', scope: 'registry', desc: t('Sürekli nesne yakalama kipleri (bit maskesi; 16384: kapalı)'),
+    type: 'int', scope: 'registry', desc: t('Sürekli nesne yakalama modları (değerler toplanır; 16384: kapalı)'),
     get: (c) => { const ed = c.editor; if (!ed) return undefined; return 'osmode' in ed ? ((ed.osmode | 0) === 0 ? 0 : (ed.osmode | 0) | (ed.osnap ? 0 : 16384)) : ed.osnap ? 4133 : 0; },
     set: (n, c) => { const ed = c.editor; if (!ed) return; ed.osnap = n !== 0 && !(n & 16384); if ('osmode' in ed && ((n & 16383) || n === 0)) ed.osmode = n & 16383; },
     normalize: (v) => { const n = toNumber(v); if (!(Number.isInteger(n) && n >= 0 && n <= 32767)) throw new Error(t('OSMODE 0–32767 arası tam sayı olmalı')); return n; },
   },
   ORTHOMODE: {
-    type: 'int', scope: 'drawing', desc: t('Dik çizim kipi (0 kapalı, 1 açık)'), values: [0, 1],
+    type: 'int', scope: 'drawing', desc: t('Dik çizim modu (0 kapalı, 1 açık)'), values: [0, 1],
     get: (c) => (c.editor ? (c.editor.ortho ? 1 : 0) : undefined),
     set: (v, c) => { if (c.editor) { c.editor.ortho = v !== 0; if (v) c.editor.polar = false; } drafting(c); }, // Ortho açılınca Polar kapanır (AutoCAD)
     normalize: (v) => (toNumber(v) ? 1 : 0),
@@ -337,8 +337,8 @@ export const BUILTIN_SYSVARS = {
   },
   DYNPROMPT: { type: 'int', scope: 'registry', init: 1, values: [0, 1], desc: t('Dinamik girişte istem ve seçenekler imleç yanında (0 kapalı, 1 açık)') },
   DYNPICOORDS: { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('İşaretçi girişinde ikinci nokta: 0 göreli (@ varsayılır), 1 mutlak') },
-  DYNPIFORMAT: { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 kutupsal, 1 kartezyen') },
-  DYNDIGRIP: { type: 'int', scope: 'registry', init: 31, min: 0, max: 31, desc: t('Tutamaçla uzatmada gösterilen boyut alanları (bit maskesi: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)') },
+  DYNPIFORMAT: { type: 'int', scope: 'registry', init: 0, values: [0, 1], desc: t('İşaretçi girişi biçimi (boyut girişi kapalıyken ikinci nokta): 0 polar, 1 kartezyen') },
+  DYNDIGRIP: { type: 'int', scope: 'registry', init: 31, min: 0, max: 31, desc: t('Tutamaçla uzatmada gösterilen boyut alanları (değerler toplanır: 1 sonuç boyutu, 2 uzunluk değişimi, 4 sonuç açısı, 8 açı değişimi, 16 yay yarıçapı)') },
   // Ü1.8: F7 yalnız ızgara görüntüsü (yakalama F9 / SNAPMODE)
   GRIDMODE: {
     type: 'int', scope: 'drawing', desc: t('Izgara görünümü (0 kapalı, 1 açık; F7)'), values: [0, 1],

@@ -2,7 +2,7 @@
 // Çizimden (`_tray` etiketli tava parçaları) ve belge durumundan (doc._tray3d: ayarlar, seçili kablolar, çizim birimi)
 // okur; proje DEĞİŞMEZ. Paket src/ext/sweeptray.js tarafından kaydedilir (registerTray3dPack). Belge: docs/features/sweeptray.md
 import { findingId, registerPack, getPack } from '../rules.js';
-import { analyzeTrays, trayStateOf } from '../tray3d.js';
+import { analyzeTrays, trayStateOf, unroutedOf } from '../tray3d.js';
 import { t, numLocale } from '../i18n.js';
 
 export const TRAY_CLAUSE = t('Doluluk = Σ π·d²/4 ÷ (w·h·faydalı oran); sınır proje girdisidir (yaygın uygulama %40–50, doğrulanmalı). ')
@@ -38,7 +38,8 @@ export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
     const uid = segUid.get(f.segId);
     const refs = { uids: uid ? [uid] : [], panel: null, circuit: null, ents: [{ sheet: 'Model', id: f.segId, uid }] };
     const name = f.tray.name || `${f.tray.w}×${f.tray.h}`;
-    if (f.status === 'unk') {
+    if (f.status === 'unk' && !f.unknown.length && !(f.fill > f.warn + 1e-9)) continue; // güzergâhsız kablo: aşağıda tek bulgu
+    if (f.unknown.length && f.status === 'unk') {
       out.push({ code: 'TAVA.DOLULUK', severity: 'unchecked', key: `${uid || f.segId}|${f.edge}|boyut`, refs, message: t('Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor', { name, v1: f.edge + 1, n: f.unknown.length }) });
       continue;
     }
@@ -48,6 +49,8 @@ export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
       message: t('Tava {name} (kenar {v1}): doluluk {fill} > {v2} — {length} kablo, Σ {area} mm² / {usableArea} mm²', { name, v1: f.edge + 1, fill: pct(f.fill), v2: f.status === 'over' ? t('sınır {limit}', { limit: pct(f.limit) }) : t('uyarı {warn}', { warn: pct(f.warn) }), length: f.keys.length, area: fmt(f.area, 0), usableArea: fmt(f.usableArea, 0) }),
     });
   }
+  const eksik = unroutedOf(A.results);
+  if (eksik.length) out.push({ code: 'TAVA.DOLULUK', severity: 'unchecked', key: 'guzergahsiz', refs: { uids: [], panel: null, circuit: null, ents: [] }, message: t('Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}', { list: eksik.map((r) => (r.kind === 'feeder' ? t('{panel} beslemesi', { panel: r.panel }) : `${r.panel}/${r.no}`)).join(', ') }) });
   for (const r of A.results) {
     const refs = { uids: [], panel: r.panel, circuit: r.kind === 'feeder' ? null : r.no, ents: [] };
     const label = r.kind === 'feeder' ? `${r.panel} beslemesi` : `${r.panel}/${r.no}`;

@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolérances du déclencheur électronique supposées (données du fabricant)",
   "Seçici olmayan çiftler": "Paires non sélectives",
   "Kısmen seçici çiftler": "Paires partiellement sélectives",
-  "Seçiciliği değerlendirilemeyen çiftler": "Paires dont la sélectivité n’a pas pu être évaluée",
+  "Seçiciliği kontrol edilemeyen çiftler": "Paires dont la sélectivité n’a pas pu être évaluée",
   "Tam seçici, ama kabuller doğrulanacak": "Sélectivité totale, mais hypothèses à confirmer",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Réglage Ii non saisi : {kabul}. Saisissez le réglage réel du disjoncteur ; il peut être égal à la valeur supposée",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (courbe {curve} : limite supérieure typique du fabricant {m}·In, à confirmer avec les données du fabricant)",

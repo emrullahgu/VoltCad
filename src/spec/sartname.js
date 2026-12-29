@@ -8,11 +8,14 @@
 // Şablon dili bilinçli olarak küçüktür (eval yok): {ad} ya da {ad|varsayılan} yer tutucu; [[ … ]] isteğe bağlı parça —
 // içindeki yer tutuculardan biri boşsa parça tümüyle düşer.
 // Arayüz: src/ext/budget.js (SARTNAME) · Belge: docs/features/budget.md
-import { computeCost, resolvePrice, CATS, deviceName, rcboName } from '../boqcost.js';
-import { normCable, lineName, isRcbo } from '../boq.js';
+import { computeCost, resolvePrice, CATS, UNASSIGNED, deviceName, rcboName } from '../boqcost.js';
+import { normCable, lineName, isRcbo, countedPanels, lineLen } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
-import { blockLabel } from '../count.js';
+import { blockKey, blockLabel, insertCount } from '../count.js';
+import { DYNAMIC_SYMBOLS } from '../symbols.js';
+import { getAttr } from '../electrical.js';
+import { parseCableText } from '../cabletext.js';
 import { fold, unitLabelOut } from '../prices.js';
 import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
@@ -58,6 +61,12 @@ export function fillTemplate(tpl, vars = {}) {
 const DEFAULT_WARN = Object.freeze({
   nopoz: N_('UYARI: "{item}" kalemi ({qty} {unit}) için birim fiyat pozu eşlenmemiş. MALIYET sekmesinden poz atayın ya da fiyat listesi yükleyin (FIYATAL).'),
   missing: N_('UYARI: "{item}" kalemine atanan "{poz}" pozu yüklü fiyat listelerinde bulunamadı.'),
+  // şablonun kendi metni yoksa bunlar kullanılır: tahmin ve çelişki belgede her zaman maddenin yanında söylenir
+  guess: N_('UYARI: "{item}" kalemine katalog kaydı atanmamış; kalem adında yazmayan nitelikler katalogdaki benzer kayıttan tahmindir, ihaleden önce doğrulayın. KATALOG ile kayıt atayın.[[ Belirlenemediği için yazılmayan nitelikler: {conflicts}.]]'),
+  partial: N_('UYARI: "{item}" kaleminin {rest} {unit} bölümüne katalog kaydı atanmamış; aynı kalemde seçilen kaydın nitelikleri yazıldı, ihaleden önce doğrulayın.'),
+  conflict: N_('UYARI: "{item}" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); en yüksek kesme kapasitesi yazıldı, kalemi ayırın.[[ Ayrışan nitelikler: {conflicts}.]]'),
+  mixed: N_('UYARI: "{item}" kalemine farklı nitelikte katalog kayıtları atanmış ({ids}); kalemi ayırın.[[ Yazılmayan, ayrışan nitelikler: {conflicts}.]]'),
+  lost: N_('UYARI: "{item}" kalemi için seçilen katalog kaydı bulunamadı ({ids}); nitelikleri şartnameye yazılamadı.'),
   nocatalog: N_('UYARI: "{item}" kalemi için katalog kaydı bağlı değil; teknik nitelikler kalem adından okunabildiği kadarıyla yazıldı. KATALOG ile kayıt atayın.'),
 });
 /** Varsayılan uyarı şablonları çıktı dilinde ({item} vb. yer tutucular fillTemplate ile doldurulur) */
@@ -71,7 +80,7 @@ const defaultWarn = () => Object.fromEntries(Object.entries(DEFAULT_WARN).map(([
 export function normalizeSpec(o) {
   const errors = [], warnings = [];
   const s = isObj(o) ? o : {};
-  if (!isObj(o)) errors.push(t('options.spec (şartname tanımı) yok'));
+  if (!isObj(o)) errors.push(t('Şablonda şartname tanımı (options.spec) yok'));
   if (s.schema && s.schema !== SPEC_SCHEMA) warnings.push(t('Bilinmeyen şartname şeması "{schema}" (beklenen {SPEC_SCHEMA})', { schema: s.schema, SPEC_SCHEMA }));
   const texts = (v) => arr(v).map(str).filter((x) => x.trim());
   const blocks = (v) => arr(v).filter(isObj).map((b) => ({ title: str(b.title), text: texts(b.text) })).filter((b) => b.title || b.text.length);
@@ -107,6 +116,13 @@ export function parseSpecForm(text, opt = {}) {
 // ---------------------------------------------------------------- kalem adından ipuçları
 
 const numTr = (s) => { const v = Number(String(s).replace(',', '.')); return Number.isFinite(v) ? v : null; };
+/** Kesiti farklı damarlar: "3x70+35" → 4 damar, 3×70 + 1×35 mm²; eş merkezli iletken ("3x95/50") damar sayılmaz, kesiti yazılır */
+function coreSizes(p) {
+  const ek = p.parts.slice(1), g = (n, S) => `${n}×${nf(S)}`;
+  if (!ek.length && !(p.single && p.sep.length)) return {};
+  const conc = ek.filter((x) => x.conc), add = p.single ? p.sep : ek.filter((x) => !x.conc);
+  return { ...(p.single ? {} : { total: p.cores + add.reduce((s, x) => s + x.n, 0) }), size: [g(p.cores, p.S), ...add.map((x) => g(x.n, x.S))].join(' + ') + conc.map((x) => `/${nf(x.S)}`).join('') };
+}
 /**
  * Keşif kalem adından tür ve nitelik ipucu (src/boqcost.js costQuantities kalem adları ile aynı kalıplar).
  * @returns {{type: 'cable'|'mcb'|'rcbo'|'mccb'|'rcd'|'main'|'panel'|'symbol'|'linear'|'other', ...}}
@@ -114,8 +130,8 @@ const numTr = (s) => { const v = Number(String(s).replace(',', '.')); return Num
 export function itemHint(row) {
   const cat = str(row?.cat), item = str(row?.item);
   if (cat === 'Kablolar') {
-    const m = /^(?:(\d+)\s*x\s*\(\s*)?([\p{L}\d-]+(?:\s+[\p{L}\d-]+)?)\s+(\d+)\s*x\s*([\d]+(?:[.,]\d+)?)/u.exec(item);
-    if (m) return { type: 'cable', series: m[2].trim(), cores: +m[3], S: numTr(m[4]) };
+    const p = parseCableText(item), m = p && /^(?:\d+\s*x\s*\(?\s*)?([\p{L}\d-]+(?:\s+(?!\d+\s*x)[\p{L}\d-]+)?)/u.exec(item.slice(0, p.at[0]));
+    if (m) return { type: 'cable', series: m[1].trim(), cores: p.single ? 1 : p.cores, S: p.S, ...coreSizes(p) };
     return { type: 'cable' };
   }
   if (cat === 'Şalt') {
@@ -152,23 +168,33 @@ export function itemHint(row) {
  * @param {object} [src] computeProject kaynak seçeneği
  * @param {(id: string) => object|null} [lookup] katalog kaydı: rcdCatalogId yoksa KAK kalemi devrenin koruma kaydına
  *   (catalogId) yalnız kayıt RCD/RCBO ise bağlanır — MCB kaydı KAK kalemine bağlanmaz
- * @returns {Map<string, string[]>}
+ * @returns {Map<string, string[]>} .uses: kalem anahtarı → [{id, qty, byPanel}] (kaydın kaç adet / metre için seçildiği; buildSpec
+ *   farklı nitelikteki kayıtları ayrı maddelere bununla böler)
  */
 export function catalogLinks(list = [], inserts = [], src = null, lookup = null) {
   const out = new Map();
-  const add = (key, id) => { if (!id || typeof id !== 'string') return; const a = out.get(key) || []; if (!a.includes(id)) a.push(id); out.set(key, a); };
+  const uses = (out.uses = new Map()), counted = new Set(countedPanels(list).list); // dokunulmamış boş pano keşifte sayılmaz
+  const add = (key, id, qty = 1, panel = '') => {
+    if (!id || typeof id !== 'string') return;
+    const a = out.get(key) || []; if (!a.includes(id)) a.push(id); out.set(key, a);
+    if (!(qty > 0)) return;
+    const L = uses.get(key) || []; uses.set(key, L);
+    let u = L.find((x) => x.id === id); if (!u) L.push(u = { id, qty: 0, byPanel: {} });
+    u.qty += qty; u.byPanel[panel || UNASSIGNED] = (u.byPanel[panel || UNASSIGNED] || 0) + qty;
+  };
   let res = new Map();
   if (list.length) { try { res = computeProject(list, src); } catch { res = new Map(); } }
+  const lineId = (c) => { if (!c?.busway) return c?.cableCatalogId; try { return lookup?.(c.busway.type) ? c.busway.type : null; } catch { return null; } }; // bara kanalında eski kablonun kaydı değil
   for (const pn of list) {
-    const r = res.get(pn.name);
+    const r = res.get(pn.name), one = counted.has(pn) ? 1 : 0, P = pn.name;
     for (const [ci, c] of (pn.circuits || []).entries()) {
-      if (c.cableCatalogId) add(`Kablolar|${normCable(lineName(c))}`, c.cableCatalogId);
+      if (lineId(c)) add(`Kablolar|${normCable(lineName(c))}`, lineId(c), lineLen(c), P);
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c);
-      if (isRcbo(c, In)) { add(`Şalt|${rcboName(c.curve || 'B', In, three, k)}`, c.catalogId); continue; }
-      if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three, c)}`, c.catalogId);
+      if (isRcbo(c, In)) { add(`Şalt|${rcboName(c.curve || 'B', In, three, k)}`, c.catalogId, 1, P); continue; }
+      if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three, c)}`, c.catalogId, 1, P);
       // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
       let rid = c.rcdCatalogId || null;
       if (!rid && c.catalogId && typeof lookup === 'function') {
@@ -176,13 +202,17 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
         try { rec = lookup(c.catalogId); } catch { rec = null; }
         if (rec?.kind === 'RCBO' || rec?.kind === 'RCD') rid = c.catalogId;
       }
-      if (k && rid) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, rid);
+      if (k && rid) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, rid, 1, P);
     }
-    if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(lineName(pn.feeder))}`, pn.feeder.cableCatalogId);
-    if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId);
-    if (pn.enclosureCatalogId) add('Pano|Dağıtım panosu', pn.enclosureCatalogId);
+    if (lineName(pn.feeder) && lineId(pn.feeder)) add(`Kablolar|${normCable(lineName(pn.feeder))}`, lineId(pn.feeder), lineLen(pn.feeder), P);
+    if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId, one, P);
+    if (pn.enclosureCatalogId) add('Pano|Dağıtım panosu', pn.enclosureCatalogId, one, P);
   }
-  for (const e of inserts || []) if (e?.type === 'INSERT' && e.catalogId) add(`Semboller / bloklar|${blockLabel(e.name)}`, e.catalogId);
+  for (const e of inserts || []) {
+    if (e?.type !== 'INSERT' || !e.catalogId) continue;
+    const d = DYNAMIC_SYMBOLS.find((x) => x.name === e.name); // görünürlük durumlu sembol keşifte durumuyla ayrı kalemdir
+    add(`Semboller / bloklar|${d ? `${blockLabel(e.name)} — ${e._state || d.states[0][0]}` : blockKey(e.name)}`, e.catalogId, insertCount(e), getAttr(e, 'PANO') || '');
+  }
   return out;
 }
 
@@ -192,32 +222,35 @@ const has = (list, v) => Array.isArray(list) && v != null && list.some((x) => Ma
  * KAK tip+IΔn+kutup, ana şalter In+kutup (MCCB öncelikli, yoksa MCB). Pano, sembol ve kanal tahmin edilmez (tür belirsiz).
  * @param {object} hint itemHint
  * @param {object[]} records katalog kayıtları (öncelik sırasıyla: proje > kullanıcı > jenerik)
+ * @returns {object[]} uyan bütün kayıtlar: birden çok aday ayrışıyorsa ilkinin değeri şart olarak yazılamaz
  */
-export function guessCatalog(hint, records = []) {
+export function guessCandidates(hint, records = []) {
   const recs = records || [];
   if (hint.type === 'cable' && hint.series && hint.S) {
     const f = fold(hint.series).replace(/[\s-]/g, '');
-    return recs.find((r) => r.kind === 'CABLE' && fold(r.series || '').replace(/[\s-]/g, '') === f && Math.abs((+r.electrical?.S_mm2 || 0) - hint.S) < 1e-9
-      && (!r.electrical?.cores?.length || has(r.electrical.cores, hint.cores))) || null;
+    return recs.filter((r) => r.kind === 'CABLE' && fold(r.series || '').replace(/[\s-]/g, '') === f && Math.abs((+r.electrical?.S_mm2 || 0) - hint.S) < 1e-9
+      && (!r.electrical?.cores?.length || has(r.electrical.cores, hint.cores) || has(r.electrical.cores, hint.total)));
   }
   if (hint.type === 'mcb' && hint.In) {
-    return recs.find((r) => r.kind === 'MCB' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles) || null;
+    return recs.filter((r) => r.kind === 'MCB' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles);
   }
   if (hint.type === 'rcbo' && hint.In) {
-    return recs.find((r) => r.kind === 'RCBO' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && str(r.electrical?.rcdType).toUpperCase() === hint.rcdType && has(r.electrical?.IdN_mA, hint.IdN) && (+r.electrical?.poles || 0) === hint.poles) || null;
+    return recs.filter((r) => r.kind === 'RCBO' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && str(r.electrical?.rcdType).toUpperCase() === hint.rcdType && has(r.electrical?.IdN_mA, hint.IdN) && (+r.electrical?.poles || 0) === hint.poles);
   }
   if (hint.type === 'mccb' && hint.In) {
-    return recs.find((r) => r.kind === 'MCCB' && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles) || null;
+    return recs.filter((r) => r.kind === 'MCCB' && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles);
   }
   if (hint.type === 'rcd' && hint.IdN) {
-    return recs.find((r) => r.kind === 'RCD' && str(r.electrical?.rcdType).toUpperCase() === hint.rcdType && has(r.electrical?.IdN_mA, hint.IdN) && (+r.electrical?.poles || 0) === hint.poles) || null;
+    return recs.filter((r) => r.kind === 'RCD' && str(r.electrical?.rcdType).toUpperCase() === hint.rcdType && has(r.electrical?.IdN_mA, hint.IdN) && (+r.electrical?.poles || 0) === hint.poles);
   }
   if (hint.type === 'main' && hint.In) {
     const ok = (k) => (r) => r.kind === k && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles;
-    return recs.find(ok('MCCB')) || recs.find(ok('MCB')) || null;
+    return [...recs.filter(ok('MCCB')), ...recs.filter(ok('MCB'))];
   }
-  return null;
+  return [];
 }
+/** Tahminin ilk adayı (yoksa null) */
+export const guessCatalog = (hint, records = []) => guessCandidates(hint, records)[0] || null;
 
 /** Nitelik tanımları: anahtar → [etiket, değer üreticisi(rec, hint)] (sıra = yazım sırası) */
 const ATTRS = [
@@ -235,8 +268,8 @@ const ATTRS = [
   ['IdN', N_('Anma kaçak akımı (IΔn)'), (r, h) => (h.IdN ? `${nf(h.IdN)} mA` : r?.electrical?.IdN_mA?.length ? rangeText(r.electrical.IdN_mA, 'mA') : '')],
   ['rcdType', N_('Kaçak akım tipi'), (r, h) => h.rcdType || r?.electrical?.rcdType || ''],
   ['Ue', N_('Anma çalışma gerilimi'), (r) => (r?.electrical?.Ue ? `${nf(r.electrical.Ue, 0)} V` : '')],
-  ['cores', N_('Damar sayısı'), (r, h) => (h.cores ? String(h.cores) : r?.electrical?.cores?.length ? r.electrical.cores.join('/') : '')],
-  ['S', N_('İletken kesiti'), (r, h) => { const s = h.S ?? r?.electrical?.S_mm2; return s ? `${nf(s)} mm²` : ''; }],
+  ['cores', N_('Damar sayısı'), (r, h) => (h.cores ? String(h.total || h.cores) : r?.electrical?.cores?.length ? r.electrical.cores.join('/') : '')],
+  ['S', N_('İletken kesiti'), (r, h) => { const s = h.S ?? r?.electrical?.S_mm2; if (h.size) return `${h.size} mm²`; return s ? `${nf(s)} mm²` : ''; }],
   ['mat', N_('İletken malzemesi'), (r) => ({ Cu: tOut('bakır (Cu)'), Al: tOut('alüminyum (Al)') }[r?.electrical?.mat] || '')],
   ['insulation', N_('Yalıtım'), (r) => r?.electrical?.insulation || ''],
   ['U0U', N_('Anma gerilimi (U0/U)'), (r) => r?.electrical?.U0U || ''],
@@ -265,6 +298,65 @@ export function catalogAttributes(rec, hint = {}) {
 }
 
 // ---------------------------------------------------------------- şartname
+
+/** Kimlik nitelikleri: teknik şart değildir; tahminde yazılmaz, sınırlı nitelik listesinde önce bunlar atılır */
+const IDENTITY = new Set(['maker', 'partNo', 'orderNo']);
+const BREAK = ['Icn_kA', 'Icu_kA', 'Ics_kA'];
+const breaking = (r) => Math.max(0, ...BREAK.slice(0, 2).map((k) => +r?.electrical?.[k] || 0));
+/** Kaydın teknik şartı: aynı imzalı kayıtlar tek maddede kalır (yalnız üreticisi / kodu farklı olanlar) */
+const signature = (rec, hint) => JSON.stringify([...catalogAttributes(rec, hint).filter((a) => !IDENTITY.has(a.key) && a.key !== 'series').map((a) => [a.key, a.value]), ...(hint.type === 'symbol' || hint.type === 'panel' ? [rec.description || ''] : [])]);
+/** Kayıtlar arasında ayrışan nitelikler → [{key, label, value: "6 kA / 10 kA"}] */
+function conflictsOf(recs, hint) {
+  const by = new Map();
+  for (const r of recs) for (const a of catalogAttributes(r, hint)) if (!IDENTITY.has(a.key)) { const x = by.get(a.key) || { ...a, n: 0, v: new Set() }; x.n++; x.v.add(a.value); by.set(a.key, x); }
+  for (const x of by.values()) if (x.n < recs.length) x.v.add('—'); // kaydın birinde hiç olmayan nitelik de ortak değildir (MCCB'nin Icu değeri MCB için şart olamaz)
+  return [...by.values()].filter((x) => x.v.size > 1).map((x) => ({ key: x.key, label: x.label, value: [...x.v].join(' / ') }));
+}
+/** En yüksek kesme kapasiteli kayıt; kesme kapasiteleri bütün kayıtların en yükseğidir (hiçbir seçilen cihazın altına inilmez) */
+function strictest(recs) {
+  const top = recs.reduce((a, b) => (breaking(b) > breaking(a) ? b : a));
+  const max = Object.fromEntries(BREAK.map((k) => [k, Math.max(...recs.map((r) => +r.electrical?.[k] || 0))]).filter(([, v]) => v > 0));
+  return recs.length > 1 ? { ...top, electrical: { ...top.electrical, ...max } } : top;
+}
+/** Kayıtların ortak olmayan nitelikleri şart yazılmaz (kesme kapasitesi dışında: strictest en yükseğini yazar) */
+const varying = (conflicts) => conflicts.map((x) => x.key).filter((k) => !/^Ic[nus]$/.test(k));
+const pozVaries = (recs) => new Set(recs.map((r) => str(r.commercial?.poz_no))).size > 1;
+/**
+ * Kalemi seçilen katalog kayıtlarına göre maddelere böler: nitelikleri farklı olan her seçim kendi miktarıyla ayrı maddedir.
+ * Kaydı olmayan bölüm tek seçim varsa ona katılır (partial), birden çok seçim varsa ayrı maddedir (en yüksek değerlerle, tahmin).
+ * @returns {{L, rec, from: 'bağlı'|'tahmin'|null, more, marks: {kind, …}[], drop: Set<string>}[]}
+ */
+function splitLine(L, hint, { ids, uses, lookup, records }) {
+  const groups = new Map(), lost = [];
+  for (const id of ids) {
+    const rec = lookup(id);
+    if (!rec) { lost.push(id); continue; }
+    const k = signature(rec, hint), g = groups.get(k) || { rec, n: 0, ids: [], qty: 0, byPanel: {} };
+    groups.set(k, g); g.n++; g.ids.push(id);
+    const u = uses?.find((x) => x.id === id);
+    if (u) { g.qty += u.qty; for (const [p, q] of Object.entries(u.byPanel)) g.byPanel[p] = (g.byPanel[p] || 0) + q; }
+  }
+  const G = [...groups.values()], marks = lost.length ? [{ kind: 'lost', ids: lost.join(', ') }] : [];
+  if (!G.length) {
+    const C = guessCandidates(hint, records), conflicts = conflictsOf(C, hint);
+    return [{ L, rec: C[0] || null, from: C.length ? 'tahmin' : null, more: 0, marks: C.length ? [...marks, { kind: 'guess', conflicts }] : marks, drop: new Set([...IDENTITY, ...conflicts.map((x) => x.key), ...(hint.type === 'cable' ? [] : ['series'])]), noPoz: pozVaries(C) }];
+  }
+  const tol = 1e-3 * Math.max(1, L.qty), rest = uses ? L.qty - G.reduce((x, g) => x + g.qty, 0) : 0;
+  if (G.length === 1) return [{ L, rec: G[0].rec, from: 'bağlı', more: G[0].n - 1, marks: rest > tol ? [...marks, { kind: 'partial', rest }] : marks, drop: new Set() }];
+  const recs = G.map((g) => g.rec), conflicts = conflictsOf(recs, hint), drop = new Set(varying(conflicts));
+  if (!uses || rest < -tol || G.some((g) => !(g.qty > 0))) return [{ L, rec: strictest(recs), from: 'bağlı', more: ids.length - lost.length - 1, marks: [...marks, { kind: recs.some(breaking) ? 'conflict' : 'mixed', ids: G.flatMap((g) => g.ids).join(', '), conflicts }], drop, noPoz: pozVaries(recs) }];
+  const out = G.map((g) => ({ L: { ...L, qty: +g.qty.toFixed(6), byPanel: g.byPanel }, rec: g.rec, from: 'bağlı', more: g.n - 1, marks: [], drop: new Set() }));
+  if (rest > tol) {
+    const byPanel = { ...L.byPanel };
+    for (const g of G) for (const [p, q] of Object.entries(g.byPanel)) if (p in byPanel && (byPanel[p] = +(byPanel[p] - q).toFixed(6)) <= tol) delete byPanel[p];
+    out.push({ L: { ...L, qty: +rest.toFixed(6), byPanel }, rec: strictest(recs), from: 'tahmin', more: 0, marks: [...marks, { kind: 'guess', conflicts: conflicts.filter((x) => drop.has(x.key)) }], drop: new Set([...IDENTITY, ...drop]), noPoz: pozVaries(recs) });
+  } else out[0].marks.push(...marks);
+  return out;
+}
+/** Maddenin uyarı metinleri (sırayla) */
+const warnsOf = (it) => [it.warn, it.warn2, ...(it.marks || [])].filter(Boolean);
+/** Metne giren nitelikler: sınır aşılırsa önce kimlik nitelikleri atılır, teknik değer kırpılmaz */
+const limited = (attrs, max) => (attrs.length <= max ? attrs : [...attrs.filter((a) => !IDENTITY.has(a.key)), ...attrs.filter((a) => IDENTITY.has(a.key))].slice(0, Math.max(max, attrs.filter((a) => !IDENTITY.has(a.key)).length)));
 
 const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
 /** Kalemin bölümü: kategori listesi, tür listesi ya da kalem adında düzenli ifade; yoksa null */
@@ -308,15 +400,14 @@ export function buildSpec(p = {}) {
   const counts = { items: 0, mapped: 0, complete: 0, unmapped: 0, missing: 0, nocatalog: 0, skipped: 0, guessed: 0, linked: 0 };
   const warnings = [];
   const sorted = [...lines].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
+  const parts = [];
   for (const L of sorted) {
     if (L.status === 'skip') { counts.skipped++; continue; }
+    const hint = itemHint(L); // katalog: açık başvuru > tahmin
+    for (const x of splitLine(L, hint, { ids: links.get(L.key) || [], uses: links.uses?.get(L.key), lookup, records: p.records })) parts.push({ ...x, hint });
+  }
+  for (const { L, hint, rec, from: recFrom, more: extra, marks, drop, noPoz } of parts) {
     counts.items++;
-    const hint = itemHint(L);
-    // katalog: açık başvuru > tahmin
-    let rec = null, recFrom = null, extra = 0;
-    const ids = links.get(L.key) || [];
-    for (const id of ids) { const r = lookup(id); if (r) { if (!rec) { rec = r; recFrom = 'bağlı'; } else extra++; } }
-    if (!rec) { rec = guessCatalog(hint, p.records); if (rec) recFrom = 'tahmin'; }
     if (rec) { if (recFrom === 'bağlı') counts.linked++; else counts.guessed++; }
     // poz: MALIYET eşlemesi > katalog ticari poz_no
     let poz = '', pozDesc = '', pozFrom = null, listName = '';
@@ -326,13 +417,13 @@ export function buildSpec(p = {}) {
       const hit = resolvePrice(lists, L.ref);
       if (hit) { poz = hit.item.poz; pozDesc = hit.item.desc; pozFrom = 'eşleme'; listName = hit.list.name; } else status = 'missing';
     }
-    if (!poz && rec?.commercial?.poz_no) {
+    if (!poz && !noPoz && rec?.commercial?.poz_no) {
       poz = str(rec.commercial.poz_no); pozFrom = 'katalog';
       const hit = resolvePrice(lists, { poz });
       if (hit) { pozDesc = hit.item.desc; listName = hit.list.name; status = 'ok'; }
     }
     if (!poz && status !== 'missing') status = 'nopoz';
-    const attrs = catalogAttributes(rec, hint);
+    const attrs = catalogAttributes(rec, hint).filter((a) => !drop.has(a.key));
     if (status === 'ok' && !rec) status = 'nocatalog';
     if (poz && status !== 'missing') counts.mapped++;
     if (status === 'nopoz') counts.unmapped++;
@@ -343,11 +434,12 @@ export function buildSpec(p = {}) {
     if (!secMap.has(sec.id)) secMap.set(sec.id, { sec, items: [] });
     const vars = {
       ...mvars, item: itemOut(L), cat: srcOut(L.cat), qty: nf(L.qty, 3), unit: unitLabelOut(L.unit), poz: poz || (status === 'missing' ? str(L.ref?.poz) : ''), pozDesc, list: listName, panels: Object.keys(L.byPanel || {}).join(', '),
-      catId: rec?.id || '', catDesc: rec?.description || '', catFrom: recFrom || '', attrs: attrs.slice(0, spec.attrsLimit).map((a) => `${a.label}: ${a.value}`).join('; '),
+      catId: rec?.id || '', catDesc: recFrom === 'bağlı' && !marks.some((m) => m.kind === 'conflict' || m.kind === 'mixed') ? rec.description || '' : '', catFrom: recFrom || '', attrs: limited(attrs, spec.attrsLimit).map((a) => `${a.label}: ${a.value}`).join('; '),
     };
     for (const a of attrs) vars[`attr.${a.key}`] = a.value;
     const tpl = sec.items[hint.sub] || sec.items[hint.type] || (rec ? sec.items[str(rec.kind).toLowerCase()] : '') || sec.items.default || spec.itemDefault;
-    const text = fillTemplate(tpl, vars);
+    const guess = marks.some((m) => m.kind === 'guess');
+    const text = fillTemplate(tpl, vars) + (guess ? ` ${tOut('(TAHMİN: katalog kaydı atanmadı, değerler doğrulanacak)')}` : '');
     const warnKey = status === 'ok' ? null : status === 'nocatalog' ? 'nocatalog' : status;
     const warn = warnKey ? fillTemplate(spec.warnings[warnKey], vars) : null;
     // poz eşlenmemiş ama katalogsuz da olan kalem: iki uyarı
@@ -355,6 +447,7 @@ export function buildSpec(p = {}) {
     const it = {
       key: L.key, cat: L.cat, item: L.item, qty: L.qty, unit: L.unit, byPanel: L.byPanel || {}, poz, pozDesc, pozFrom, listName, status,
       catalog: rec ? { id: rec.id, kind: rec.kind, description: rec.description || '', from: recFrom, more: extra } : null, attrs, hint, text, warn, warn2,
+      ...(guess ? { guess: true } : {}), marks: marks.map((m) => fillTemplate(spec.warnings[m.kind], { ...vars, ids: m.ids, rest: m.rest == null ? '' : nf(m.rest, 3), conflicts: (m.conflicts || []).map((c) => `${c.label}: ${c.value}`).join('; ') })), markKinds: marks.map((m) => m.kind),
     };
     secMap.get(sec.id).items.push(it);
   }
@@ -372,6 +465,7 @@ export function buildSpec(p = {}) {
       it.no = `${no}.${j + 1}`;
       if (it.warn) warnings.push({ no: it.no, key: it.key, cat: it.cat, item: it.item, kind: it.status, text: it.warn });
       if (it.warn2) warnings.push({ no: it.no, key: it.key, cat: it.cat, item: it.item, kind: 'nocatalog', text: it.warn2 });
+      it.marks.forEach((text, k) => warnings.push({ no: it.no, key: it.key, cat: it.cat, item: it.item, kind: it.markKinds[k], text }));
     });
     sections.push({ no, id, title: g.sec.title, intro: g.sec.intro.map(fillMeta), clauses: g.sec.clauses.map(fillMeta), items: g.items });
   }
@@ -384,6 +478,7 @@ export function buildSpec(p = {}) {
 
 // ---------------------------------------------------------------- çıktılar
 
+const statusOut = (it) => [it.status === 'ok' && warnsOf(it).length ? '' : SPEC_STATUS[it.status] ? tOut(SPEC_STATUS[it.status]) : it.status, it.guess ? tOut('katalog tahmini') : (it.markKinds || []).length ? tOut('denetlenecek') : ''].filter(Boolean).join('; ');
 /** Düz metin (UTF-8; numaralı maddeler) */
 export function specText(res) {
   const out = [res.title, ''];
@@ -399,8 +494,7 @@ export function specText(res) {
     s.clauses.forEach((t) => out.push(`  - ${t}`));
     for (const it of s.items) {
       out.push(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${it.text}`);
-      if (it.warn) out.push(`    ${it.warn}`);
-      if (it.warn2) out.push(`    ${it.warn2}`);
+      for (const w of warnsOf(it)) out.push(`    ${w}`);
     }
     out.push('');
   }
@@ -430,8 +524,8 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
     head(s.no, s.title);
     for (const t of [...s.intro, ...s.clauses]) push({ no: '', poz: '', title: '', qty: '', unit: '', status: '', kind: 'clause', catalogId: '' }, t);
     for (const it of s.items) {
-      push({ no: it.no, poz: it.poz || '—', title: itemOut(it), qty: it.qty, unit: unitLabelOut(it.unit), status: it.status === 'ok' ? '' : '⚠', kind: 'item', catalogId: it.catalog?.id || '' }, it.text);
-      for (const w of [it.warn, it.warn2].filter(Boolean)) push({ no: '', poz: '', title: '', qty: '', unit: '', status: '⚠', kind: 'warning', catalogId: '' }, w);
+      push({ no: it.no, poz: it.poz || '—', title: itemOut(it), qty: it.qty, unit: unitLabelOut(it.unit), status: it.status === 'ok' && !warnsOf(it).length ? '' : '⚠', kind: 'item', catalogId: it.catalog?.id || '' }, it.text);
+      for (const w of warnsOf(it)) push({ no: '', poz: '', title: '', qty: '', unit: '', status: '⚠', kind: 'warning', catalogId: '' }, w);
     }
   }
   res.closing.forEach(block);
@@ -442,7 +536,7 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
 export function specTableRows(res) {
   const out = [[tOut('Madde'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Katalog kimliği'), tOut('Katalog kaynağı'), tOut('Teknik nitelikler'), tOut('Şartname metni'), tOut('Durum'), tOut('Uyarı')]];
   for (const it of res.items) {
-    out.push([it.no, it.poz, it.pozDesc, itemOut(it), it.qty, unitLabelOut(it.unit), it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] ? tOut(SPEC_STATUS[it.status]) : it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
+    out.push([it.no, it.poz, it.pozDesc, itemOut(it), it.qty, unitLabelOut(it.unit), it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, statusOut(it), warnsOf(it).join(' ')]);
   }
   return out;
 }
@@ -467,8 +561,8 @@ export async function specPdf(res, { Doc = PdfDoc } = {}) {
     for (const t of s.clauses) D.para(`– ${t}`, 9, { indent: 3 });
     for (const it of s.items) {
       D.para(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${itemOut(it)}`, 9, { bold: true, gap: 0.6 });
-      D.para(it.text, 9, { indent: 4, gap: it.warn ? 0.6 : 1.6 });
-      for (const w of [it.warn, it.warn2].filter(Boolean)) D.para(w, 8.5, { indent: 4, color: '0.75 0.2 0.1' });
+      D.para(it.text, 9, { indent: 4, gap: warnsOf(it).length ? 0.6 : 1.6 });
+      for (const w of warnsOf(it)) D.para(w, 8.5, { indent: 4, color: '0.75 0.2 0.1' });
     }
   }
   res.closing.forEach(block);
@@ -480,6 +574,6 @@ export async function specPdf(res, { Doc = PdfDoc } = {}) {
   D.bookmark(tOut('Ek: poz listesi'), 1);
   D.heading(tOut('Ek: poz listesi'), 2);
   D.table([{ t: tOut('Madde'), w: 12 }, { t: tOut('Poz No'), w: 24 }, { t: tOut('Kalem'), w: 70 }, { t: tOut('Miktar'), w: 16, align: 'right' }, { t: tOut('Birim'), w: 12 }, { t: tOut('Durum'), w: 26 }],
-    res.items.map((it) => [it.no, it.poz || '—', itemOut(it), nf(it.qty, 3), unitLabelOut(it.unit), it.status === 'ok' ? '' : tOut(SPEC_STATUS[it.status])]), { pt: 7.5 });
+    res.items.map((it) => [it.no, it.poz || '—', itemOut(it), nf(it.qty, 3), unitLabelOut(it.unit), it.status === 'ok' && !warnsOf(it).length ? '' : statusOut(it)]), { pt: 7.5 });
   return D.build();
 }

@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title}: 부적합 — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title}: 확인 불가 — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title}: 결과가 최신이 아니므로 다시 계산하십시오 — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "이 결과는 최신이 아닙니다. 계산 이후 계통 모델, 분전반 결선표 또는 설정이 변경되었습니다. \"{button}\"을(를) 누르십시오.",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "도면을 변경할 수 없습니다(읽기 전용이거나 작업이 거부됨). 배치도가 도면에 기록되지 않았습니다",
+  "arazi ve taşıyıcı denetimleri": "지형 및 지지 구조물 검사",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "입력은 가상 예시 데이터입니다 — 프로젝트 결과가 아닙니다",
+  "yük listesi panolardan alındıktan sonra değişti": "분전반에서 가져온 후 부하 목록이 변경되었습니다"
+}

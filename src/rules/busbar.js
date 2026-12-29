@@ -6,7 +6,7 @@ import { findingId, registerPack, getPack } from '../rules.js';
 import { busbarForces, panelBusbarInput, REFS as BREFS } from '../busbar-calc.js';
 import { projectBusways, REFS as WREFS } from '../net/busway.js';
 import { uncheckedText } from '../verdict.js';
-import { t, numLocale, localeNum } from '../i18n.js';
+import { t, N_, numLocale, localeNum } from '../i18n.js';
 
 export const BUSBAR_KEY = 'busbar';
 
@@ -19,9 +19,23 @@ export const BUSBAR_CODES = {
   'BARA.KANAL.ICW': { severity: 'error', title: t('Bara kanalı ısıl kısa devre dayanımı (Icw) yetersiz'), clause: WREFS.icw, fix: t('Daha yüksek Icw değerli tip seçin ya da akım sınırlayıcı koruma kullanın') },
   'BARA.KANAL.IPK': { severity: 'error', title: t('Bara kanalı dinamik dayanımı (Ipk) yetersiz'), clause: WREFS.ipk, fix: t('Daha yüksek Ipk değerli tip seçin ya da akım sınırlayıcı koruma kullanın') },
   'BARA.KANAL.DU': { severity: 'warning', title: t('Bara kanalı gerilim düşümü sınırı aşıyor'), clause: WREFS.drop, fix: t('Daha düşük empedanslı tip seçin ya da besleme noktasını yükün ortasına alın') },
-  'BARA.KANAL.VERI': { severity: 'unchecked', title: t('Bara kanalı denetimi yapılamadı (eksik girdi)'), clause: WREFS.product, fix: t('Bara kanalı tipinin Icw / Ipk değerlerini, uzunluğunu ve panonun kısa devre akımını tamamlayın') },
+  'BARA.KANAL.VERI': { severity: 'unchecked', title: t('Bara kanalı kontrol edilemedi (eksik girdi)'), clause: WREFS.product, fix: t('Bara kanalının tipini BARAKANALI, uzunluğunu PANO penceresinde tamamlayın') },
   'BARA.KANAL.ORNEK': { severity: 'warning', title: t('Bara kanalında KURGUSAL örnek tip kullanılıyor'), clause: t('Gerçek ürün verisi kullanıcı tarafından girilir (katalog / tip tablosu)'), fix: t('BARAKANALI penceresinde gerçek tipi seçin ya da tip tablosunu içe aktarın') },
 };
+
+// eksik verinin girildiği yer: öneri yalnız gerçekten eksik olanı ister
+const MISS_FIX = [
+  [['kT'], N_('BARAKANALI penceresindeki tip tablosuna üreticinin sıcaklık katsayılarını (kT) ekleyip tipi yeniden atayın')],
+  [['Ta', 'kH', 'kM', 'tk'], N_('BARAKANALI penceresindeki denetim ayarlarında {list} değerini girin ya da düzeltin')],
+  [['Icw', 'Ipk', 'tcw', 'X′', 'bwR'], N_('BARAKANALI penceresindeki tip tablosuna {list} değerini ekleyip tipi yeniden atayın')],
+  [['Ik', 'ip'], N_('PANO penceresinde panonun Ik3 değerini ya da kaynak / trafo verilerini tamamlayın')],
+  [['Ib'], N_('PANO penceresinde beslenen yüklerin gücünü ve cos φ değerini tamamlayın')],
+  [['In'], N_('PANO penceresinde bara kanalını koruyan şalterin anma akımını seçin')],
+];
+export function buswayFix(missing = []) {
+  const out = MISS_FIX.map(([keys, m]) => [m, keys.filter((k) => missing.includes(k))]).filter((x) => x[1].length).map(([m, l]) => t(m, { list: l.map((k) => (k === 'Ta' ? t('Ortam °C') : k)).join(', ') }));
+  return out.length ? out.join('. ') : null;
+}
 
 const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 
@@ -56,8 +70,8 @@ export function busbarFindings(project, panels = null) {
     const c = u.check;
     if (u.bw.sample) out.push({ code: 'BARA.KANAL.ORNEK', key: `${k}|ornek`, refs, message: t('{label}: "{name}" KURGUSAL örnek tiptir', { label: u.label, name: u.bw.name }) });
     if (!c?.ok) { out.push({ code: 'BARA.KANAL.VERI', key: `${k}|veri`, refs, message: `${u.label}: ${(c?.errors || []).join('; ')}` }); continue; }
-    if (c.missing.length) out.push({ code: 'BARA.KANAL.VERI', key: `${k}|veri`, refs, message: `${u.label}: ${uncheckedText(c.missing)}` });
-    if (c.checks.rating === false) out.push({ code: 'BARA.KANAL.AKIM', key: `${k}|akim`, refs, message: `${u.label}: Ib = ${fmt(c.rating.Ib)} A > Iz = In·kT·kH·kM = ${fmt(c.rating.Iz)} A (${u.bw.name})` });
+    if (c.missing.length) out.push({ code: 'BARA.KANAL.VERI', key: `${k}|veri`, refs, ...(buswayFix(c.missing) ? { fix: buswayFix(c.missing) } : {}), message: `${u.label}: ${uncheckedText(c.missing)}` });
+    if (c.checks.rating === false) out.push({ code: 'BARA.KANAL.AKIM', key: `${k}|akim`, refs, data: { Ib: c.rating.Ib, In: c.rating.Is, Iz: c.rating.Iz }, message: `${u.label}: ${c.rating.Ib > c.rating.Iz + 1e-9 ? `Ib = ${fmt(c.rating.Ib)} A` : `In (Ir) = ${fmt(c.rating.Is)} A`} > Iz = In·kT·kH·kM = ${fmt(c.rating.Iz)} A (${u.bw.name})` });
     if (c.checks.icw === false) out.push({ code: 'BARA.KANAL.ICW', key: `${k}|icw`, refs, message: `${u.label}: Ik = ${fmt(c.sc.IkStart, 2)} kA, tk = ${fmt(c.sc.tk, 2)} s > Icw = ${fmt(c.sc.Icw, 1)} kA (${fmt(c.sc.tcw, 2)} s)` });
     if (c.checks.ipk === false) out.push({ code: 'BARA.KANAL.IPK', key: `${k}|ipk`, refs, message: `${u.label}: ip = ${fmt(c.sc.ipStart, 1)} kA > Ipk = ${fmt(c.sc.Ipk, 1)} kA` });
     if (c.checks.drop === false) out.push({ code: 'BARA.KANAL.DU', key: `${k}|du`, refs, message: `${u.label}: ΔU = %${fmt(c.drop.pct, 2)} > %${fmt(project?.ext?.busway?.settings?.duMax, 1)} (${c.drop.method})` });

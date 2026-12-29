@@ -21,6 +21,7 @@
 // parmak izleri yazılır (gizli değildir; sunucunun anahtar değiştirmesini yakalar).
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerNativeHook, registerLoadHook, registerEgressTarget, egressSend, getHost, cloudToken, registry } from '../ext-api.js';
 import { encodeVcad } from '../vcadfile.js';
+import { commercialParts } from '../commercial.js';
 import { createCloudClient } from '../cloud/client.js';
 import { createCloudSession, openShareLink } from '../cloud/session.js';
 import { parseShareLink, sizeParts } from '../cloud/format.js';
@@ -172,7 +173,7 @@ export function errorText(e) {
   if (c === 'BAD_LINK') return t('Paylaşım bağlantısı tanınmadı. Bağlantıyı # işaretinden sonrasıyla birlikte eksiksiz yapıştırın.');
   if (c === 'DECRYPT' || c === 'FORMAT') return t('Şifre çözülemedi: veri bozulmuş ya da bu kasaya ait değil.');
   if (c === 'INTEGRITY') return t('İndirilen veri doğrulanamadı (bozuk aktarım). Yeniden deneyin.');
-  if (st === 401) return t('Oturumunuzun süresi dolmuş ya da yetki belirteci geçersiz. Yeniden giriş yapın.');
+  if (st === 401) return t('Oturumunuzun süresi dolmuş ya da geçersiz. Yeniden giriş yapın.');
   if (st === 402) return t('Buluta kaydetmek için abonelik ya da deneme gerekli. Projelerinizi okumaya ve indirmeye devam edebilirsiniz.');
   if (st === 403) return t('Bu işlem için yetkiniz yok.');
   if (st === 404 || c === 'SHARE_UNAVAILABLE') return t('Bulunamadı: silinmiş, süresi dolmuş ya da erişiminiz kaldırılmış olabilir.');
@@ -451,6 +452,7 @@ async function versionsFlow(projectId) {
 // ---------------------------------------------------------------- paylaşım
 async function shareFlow(projectId) {
   const p = (await S.session.listing()).projects.find((x) => x.id === projectId);
+  const found = LINKS.get(H().modelDoc)?.projectId === projectId ? commercialParts({ panels: H().project?.() }) : null; // null: paylaşılan proje açık değil, içinde ne olduğu bilinmiyor
   const maxDays = S.session.boot.limits?.maxShareDays ?? 90;
   const opts = await dlg((f, resolve, close) => {
     const { h } = H();
@@ -463,6 +465,7 @@ async function shareFlow(projectId) {
       h('label', {}, t('Parola'), pw),
       h('label', {}, pin, ' ', t('Yalnız şu anki sürümü paylaş (sürüm {rev})', { rev: p?.head })),
       h('label', {}, t('En çok indirme'), lim),
+      found && !found.length ? '' : h('p', { class: 'note' }, t('Bağlantı buluttaki proje dosyasının tamamını açar; fiyat listeleri, keşif ve hak ediş verisi de görülür. Bunların gitmesini istemiyorsanız TICARISIZKOPYA ile ayrı kopya yazıp o kopyayı buluta kaydederek paylaşın.') + (found ? ` ${t('Açık projede bulunan: {list}.', { list: found.join(', ') })}` : '')),
       h('p', { class: 'muted' }, t('Bağlantıdaki anahtar (# işaretinden sonrası) sunucuya gönderilmez; bağlantıyı alan herkes projeyi açabilir. Parola ayrı bir kanaldan iletilmelidir.')),
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }), t('Vazgeç')),
         label(btn(h, '', () => { resolve({ type: 'list' }); close(); }), t('Mevcut bağlantılar…')),

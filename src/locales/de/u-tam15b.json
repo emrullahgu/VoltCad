@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Stromkreise ohne Leistungsangabe: {list}. Die Bedarfsleistung ist nur ein unterer Grenzwert; für diese Last wird kein Transformator empfohlen. Leistungen in der PANEL-Liste eintragen",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "Die Einheit der Spalte \"{head}\" lässt sich für dieses Feld nicht umrechnen",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Wert nicht verstanden: {list}. Es wurde nicht gesucht; Zahl mit Einheit schreiben (z. B. 16A, 6,5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "CSV kann diese Angaben nicht aufnehmen (Anzahl der Einträge in Klammern): {list}. Beim erneuten Import fehlen sie, und Einträge wie Batterien und Gleichrichter lassen sich eventuell gar nicht importieren. Um alles zu erhalten, als Format JSON wählen; wenn Sie trotzdem CSV möchten, erneut auf \"{button}\" klicken.",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "RCD-Bemessungsstrom zu klein: {id} höchstens {In} A < {need} A (Stromkreisschutz oder Laststrom)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Katalogeintrag nicht verwendet, er enthält diesen Bemessungsstrom nicht; Gerät nicht prüfbar: {list}",
+  "Talep verisi değişti: {x}": "Bedarfsdaten geändert: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: Einheit der Spalte \"{head}\" nicht umrechenbar, Spalte nicht übernommen",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: kein RCD-Bemessungsstrom im Katalogeintrag, Eignung für den Stromkreis nicht prüfbar",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: keine Polzahl im Katalogeintrag, Eignung für Drehstrom nicht prüfbar",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: Im einphasigen Stromkreis muss der RCD mindestens 2-polig sein"
+}

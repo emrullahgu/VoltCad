@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "Rows not imported: {list}. Too many columns, or the price, hours or demand value cannot be read; put values with a decimal comma in quotes or separate the columns with semicolons.",
+  "Ana bara": "Main busbar",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "Opening ≥ 50 % in every horizontal partition (checked)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "Tray fill could not be checked, cable without a route: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "cross-section, rated current or current unknown ({list}): the loss is only a lower limit"
+}

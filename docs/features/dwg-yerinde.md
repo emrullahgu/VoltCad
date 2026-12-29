@@ -16,13 +16,13 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.<!-- /geliştirici -->
 
 | Komut | Takma adlar | İşlev |
 |---|---|---|
-| `DWGSAVEBACK` | `DWGYERINDE`, `DWGGERIKAYDET` | Çizimi özgün DWG sürümüyle yerinde kaydeder; yapılamazsa nedenini gösterir ve yedek yazıcıyı önerir |
+| `DWGSAVEBACK` | `DWGYERINDE`, `DWGGERIKAYDET` | Çizimi özgün DWG sürümüyle yerinde kaydeder; yapılamazsa nedenini gösterir ve yedek kayıt yolunu önerir |
 
 - Menü: **Dosya → Dışa aktar → DWG: özgün sürümle kaydet (yerinde)…** (üst çubuktaki **Dışa aktar ▾** listesinde de vardır)
 - `Ctrl+S`: yalnız `DWGCTRLS = 1` iken bu yolu kullanır (kullanıcı kapsamı, varsayılan `0`; ayrıntı aşağıda, §Kaydet bağlantısı).
   **Farklı kaydet** listesindeki "DWG (özgün sürüm)" bu ayardan bağımsızdır; çizim yerinde kaydedilebilen bir DWG'den açıldıysa sunulur.
   Varsayılan, çıktılar AutoCAD / ODA'da denetlenene kadar kapalı kalır. `0` iken pencere açılmaz, mevcut DXF kaydı sürer.
-- Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek yazıcı kullanılır
+- Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek kayıt yolu kullanılır
   (`DWGSAVEBACK` yedek seçenekler penceresini açar).
 - Kapatma anahtarı (geliştirici): `localStorage['voltcad.dwgInplace'] = '0'` ya da Node'da `VOLTCAD_DWG_INPLACE=0`.
 - Masaüstünde dosya, kullanıcının açtığı `.dwg` yoluna pencere açılmadan yazılır (`ISAVEBAK` açıksa önce `.bak` yedeği alınır,
@@ -47,6 +47,7 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.<!-- /geliştirici -->
 | Model uzayına yeni LINE | evet | Var olan katman; renk ByLayer / ByBlock / ACI; çizgi tipi, kalınlık, ölçek ByLayer; XDATA ve VoltCAD verisi (tel no, kablo, oda…) yok; var olan varlıkların üstünde |
 | Model uzayındaki basit varlığın silinmesi | evet | LINE, POINT, CIRCLE, ARC, LWPOLYLINE, ELLIPSE, SPLINE, RAY, XLINE, SOLID, TRACE, 3DFACE, TEXT, MTEXT; tepkisi / uzantı sözlüğü olmayan; sahip bloğunda çizim sırası tablosu olmayan |
 | `TEXTSIZE` (varsayılan yazı yüksekliği) | evet | Başlıktaki alan değiştirilir, öteki başlık değişkenleri aynen kalır; yazılan değer LibreDWG ile geri okunup denetlenir |
+| Yalnız açılışta yenilenen antet kaydı | evet | DWGPROPS değeriyle yazılmış DWG açılınca antetin görünen yazısı değişmez; bu yüzden yeni çizgi eklenebilir. |
 | Başka her şey | hayır | Diğer türlerde değişiklik, yeni (LINE dışı) varlık, XDATA ya da VoltCAD verisi (tel no, kesit, kablo, oda, çapraz başvuru…) değişikliği, katman/blok/pafta/stil/başlık değişikliği, çizim sırası değişikliği |
 
 DWG'den gelen bir çizginin kopyası (COPY, OFFSET, TRIM, EXPLODE…) ya da kayıttan sonra geri alınan silinmiş çizgi **yeni LINE** sayılır.
@@ -65,9 +66,9 @@ gelindiyse **DXF 2004 olarak kaydet**, ya da **Vazgeç**. Özgün dosyaya dokunu
 | R2000 (AC1015) | değiştir / ekle / sil | `samples/example_2000.dwg` |
 | R2018 (AC1032) | değiştir / ekle / sil | `samples/example_2018.dwg` |
 | R2010 (AC1024), R2013 (AC1027) | değiştir / ekle / sil (kod düzeyinde, açık onayla) | **örnek dosya yok, sınanmadı** |
-| R13/R14, R2004 (AC1018), R2007 (AC1021) | hayır | Kullanıcıya "bu sürüm desteklenmiyor" bildirimi + yedek yazıcı |
+| R13/R14, R2004 (AC1018), R2007 (AC1021) | hayır | Kullanıcıya "bu sürüm desteklenmiyor" bildirimi + yedek kayıt yolu |
 
-R2010 ve R2013'te varsayılan seçenek yedek yazıcıdır. Kullanıcı uyarı penceresinde "Yine de yerinde kaydet (farklı adla)" seçerse
+R2010 ve R2013'te varsayılan seçenek yedek kayıt yoludur. Kullanıcı uyarı penceresinde "Yine de yerinde kaydet (farklı adla)" seçerse
 yerinde kayıt yapılır ve dosya adı her seferinde sorulur; özgün dosyanın üzerine sessizce yazılmaz.
 
 Desteklenmeyen sürümde bildirim dosya sürümünü, nedenini ve desteklenen sürümleri gösterir.
@@ -84,10 +85,11 @@ düşülür (hasarlı DWG yazılmaz):
    ve eklenen LINE uç noktaları doğru.
 
 LibreDWG, R2000'de XDATA uygulama adının sonuna değişken bellek kalıntısı ekler. Dökümü farklı çıkan varlığın kaydı kendi okuyucumuzla
-karşılaştırılır: kayıt aynıysa (ya da yalnız zincir bağı değişmiş ve fark yalnız bu addaysa) ret nedeni sayılmaz (`report.unstable`).
+karşılaştırılır: kayıt aynıysa (ya da yalnız zincir bağı değişmiş ve fark yalnız bu addaysa) ret nedeni sayılmaz (`report.unstable`). Resim ve WIPEOUT kırpma köşelerinde de aynı kural geçerlidir: sarmalayıcı iki sayılık
+köşeyi üçer sayı okuyup dizinin sonundan taşar; taşan sayılar karşılaştırılmaz, köşelerin tamamını kendi okuyucumuz doğrular.
 
 Eklenen LINE'ın katmanı ve rengi (gerçek renk dahil), değiştirilen LINE'ın uç nokta dışındaki alanları da karşılaştırılır. LibreDWG yüklenemezse ya da
-varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$HANDSEED` kopyası bulunamazsa yazım yapılmaz.
+varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$HANDSEED` kopyası bulunamazsa yazım yapılmaz. VoltCAD'in kendi yazdığı DWG R2000 dosyasında bu bölüm dosyanın sonundadır ve kopya başlıktaki değerin bir fazlasıdır; bu düzen de tanınır.
 
 ## Mimari
 
@@ -138,4 +140,4 @@ listede bu biçim seçili gelir.
 - `TDUPDATE` ve AcDb:ObjFreeSpace güncellenmez.
 - R2004+ sayfa düzeni AutoCAD'inkiyle aynı değildir (yeniden numaralama, boşluk sayfası yok); bölüm içerikleri aynıdır.
 - Paftayı görüntülemek (kâğıt uzayı belgesinin kurulması) belge özetini değiştirebilir; o durumda yerinde kayıt yerine yedek
-  yazıcı önerilir (güvenli taraf).
+  kayıt yolu önerilir (güvenli taraf).

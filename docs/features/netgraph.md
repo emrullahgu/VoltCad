@@ -136,7 +136,7 @@ Pano besleme ağacı cetvelden kurulur. <!-- geliştirici -->`src/panel.js` `com
      - `PANO`+`DEVRE` öznitelikli semboller: devre, öncelik 1;
      - güzergâhın değdiği pano sembolleri: pano, öncelik 2.
    - Net adı en yüksek öncelikli sürücüden gelir.
-   - Aynı nette iki farklı devre **sürücü çakışmasıdır** (hata).
+   - Aynı nette iki farklı devre **devre çakışmasıdır** (hata).
    - İki farklı pano **pano kısa devresidir** (hata).
    - Devre ile başladığı panonun uyuşmaması uyarıdır.
 3. **Etiket ilişkilendirme**
@@ -176,6 +176,7 @@ Pano besleme ağacı cetvelden kurulur. <!-- geliştirici -->`src/panel.js` `com
 |---|---|---|
 | `loop` | hata | Pano besleme döngüsü (A → B → A, kendini besleyen pano). Döngüdekiler enerjisizdir. |
 | Üst pano yok | hata | Panonun üst panosu projede yok. |
+| Numarasız devre | uyarı | Cetvel satırında devre numarası yok; satır düşmez, `PANO/?n` adıyla (n: satır sırası) hesaplara girer. |
 | Yinelenen ad | hata | Aynı adlı iki pano / cetvelde aynı numaralı iki devre var. |
 | Pano yok | hata | Yük sembolü projede olmayan panoya bağlı. Enerjisizdir. |
 | Çakışma | hata | Aynı nette iki devre / iki pano var. |
@@ -249,7 +250,7 @@ Pano besleme ağacı cetvelden kurulur. <!-- geliştirici -->`src/panel.js` `com
 
 ## Sınırlar
 - Ek kutusu olarak yalnız `VC_BUAT` ve `VC_SAYAC` tanınır. Başka bir buat bloğu kullanıyorsanız `PANO` özniteliğini boş bırakın.
-- `PANO` / `DEVRE` özniteliği boş sembol iki devrenin köşesine denk gelirse iki devre birleşir ve sürücü çakışması bildirilir. Sembole pano ve devreyi yazın.
+- `PANO` / `DEVRE` özniteliği boş sembol iki devrenin köşesine denk gelirse iki devre birleşir ve devre çakışması bildirilir. Sembole pano ve devreyi yazın.
 - Yalnız VoltCAD yük sembolleri yük sayılır: priz ve aydınlatma kategorisi (`electrical.js` `LOAD_CATS`).
 - Pano sembolleri `pano` kategorisindedir. Trafo sembolü `VC_TRAFO` yalnız gösterim için trafo düğümüne bağlanır.
 - Tek hat şemasındaki `VC_MCB` sembolleri devre şalterine eşlenmez. Hedef pano/devre adıyla ya da şalter ağacından seçilir.

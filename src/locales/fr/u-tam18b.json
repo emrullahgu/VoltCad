@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "Lignes non importées : {list}. Trop de colonnes, ou prix, heures ou puissance appelée illisibles ; mettez les valeurs à virgule décimale entre guillemets ou séparez les colonnes par des points-virgules.",
+  "Ana bara": "Jeu de barres principal",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "Ouverture ≥ 50 % dans chaque cloison horizontale (vérifié)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "Remplissage du chemin de câbles non vérifiable, câble sans cheminement : {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "section, courant assigné ou courant inconnu ({list}) : les pertes ne sont qu'une limite inférieure"
+}

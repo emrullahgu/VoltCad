@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "Dispositivo de protección sin datos de disparo: {list} — no se sabe si dispara; no se ha podido comprobar la selectividad en el camino que alimenta",
+  "bağlantı noktası enerjisiz": "el punto de conexión está sin tensión",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "no se ha elegido punto de conexión; también se vierte potencia a la red a través de {list}",
+  "evirici gücü Sr girilmemiş: {list}": "potencia Sr del inversor no introducida: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "selectividad NO COMPROBADA — dispositivo sin datos de disparo: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} se alimenta por más de un camino ({list}) — elija la fuente como punto de conexión",
+  "{name}: kalkış tamamlanmadı": "{name}: el arranque no se ha completado",
+  "İhracat sınırı kontrol edilemedi: {why}": "No se ha podido comprobar el límite de vertido: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "límite superior (falta la longitud / sección del cable: {list})"
+}

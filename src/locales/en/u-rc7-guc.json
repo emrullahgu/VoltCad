@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}: no value suggested, the pair could not be evaluated for every fault case ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}: no value suggested, the pair could not be evaluated for every fault case ({reason})",
   "Kablo Um (kV)": "Cable Um (kV)",
   "Kablo uzunluğu": "Cable length",
   "Gerilim düşümü sınırı (%)": "Voltage drop limit (%)",
@@ -50,8 +50,8 @@
   "Ib: yük akışından (sürücünün giriş güç katsayısıyla)": "Ib: from the load flow (with the input power factor of the drive)",
   "Ib: \"{mode}\" işletme modundaki giriş akımı (PANO ile aynı)": "Ib: incoming current in operating mode \"{mode}\" (same as in PANEL)",
   "Ib: anma gerilimindeki talep akımı (PANO ile aynı)": "Ib: demand current at rated voltage (same as in PANEL)",
-  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi": "Load flow gives {I} A > 1.05·In: with the reduced voltage at the end of the line the current exceeds the non-tripping limit of the device — could not be checked",
-  "Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor": "Load flow (at reduced voltage) gives {I} A; the non-tripping limit of the device, 1.05·In = {In} A, is not exceeded",
+  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi": "Load flow gives {I} A > 1.05·In: with the reduced voltage at the end of the line the current exceeds the lowest conventional non-tripping current, which is taken as the limit (IEC 60947-2: 1.05·In; IEC 60898-1: 1.13·In) — could not be checked",
+  "Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor": "Load flow (at reduced voltage) gives {I} A; the lowest conventional non-tripping current, 1.05·In = {In} A, is not exceeded",
   "Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır": "Additional source whose current cannot be calculated: {list}. The maximum short-circuit current is only a lower limit",
   "Kesiti büyütün ya da hattı kısaltın": "Increase the cross-section or shorten the line",
   "Kesiti büyütün ya da koruma süresini kısaltın": "Increase the cross-section or shorten the protection time",

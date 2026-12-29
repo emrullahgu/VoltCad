@@ -178,7 +178,7 @@ test('ağ isteği: yalnız bildirilen HTTPS kökeni, güvenli fetch seçenekleri
   assert.throws(() => P.checkFetch('https://u:p@api.ornek.com/', {}, ['https://api.ornek.com']), /kullanıcı/);
   assert.throws(() => P.checkFetch('https://api.ornek.com/', { headers: { Cookie: 'a' } }, ['https://api.ornek.com']), /başlık/);
   assert.throws(() => P.checkFetch('https://api.ornek.com/', { method: 'CONNECT' }, ['https://api.ornek.com']), /yöntem/);
-  assert.throws(() => P.checkFetch('https://api.ornek.com/', { body: 'x' }, ['https://api.ornek.com']), /gövde/);
+  assert.throws(() => P.checkFetch('https://api.ornek.com/', { body: 'x' }, ['https://api.ornek.com']), /içerik olamaz/);
   assert.throws(() => P.checkFetch('https://api.ornek.com/', {}, []), /izinli değil/);
 });
 

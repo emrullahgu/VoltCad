@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "Righe non importate: {list}. Troppe colonne, oppure prezzo, ore o potenza prelevata non leggibili; racchiudere tra virgolette i valori con virgola decimale o separare le colonne con punto e virgola.",
+  "Ana bara": "Sbarra principale",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "Apertura ≥ 50 % in ogni separatore orizzontale (verificato)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "Riempimento passerella non verificabile, cavo senza percorso: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "sezione, corrente nominale o corrente sconosciuta ({list}): la perdita è solo un limite inferiore"
+}

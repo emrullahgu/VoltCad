@@ -142,7 +142,7 @@ export function validateClassRules(json) {
           if (!isObj(lim)) { errors.push(t('Eksik alan: {key}', { key: `${fat}.siniflar.${cls}` })); continue; }
           for (const k of keys) {
             if (!(k in lim)) errors.push(t('Eksik alan: {key}', { key: `${fat}.siniflar.${cls}.${k}` }));
-            else if (lim[k] !== null && !(isNum(lim[k]) && lim[k] >= 0)) errors.push(t('{key} null ya da ≥ 0 sayı olmalı', { key: `${fat}.siniflar.${cls}.${k}` }));
+            else if (lim[k] !== null && !(isNum(lim[k]) && lim[k] >= 0)) errors.push(t('{key} boş ya da ≥ 0 bir sayı olmalı', { key: `${fat}.siniflar.${cls}.${k}` }));
             else if ((k === 'Uo' || k === 'Ul') && isNum(lim[k]) && lim[k] > 1) errors.push(t('{key} 0…1 aralığında olmalı', { key: `${fat}.siniflar.${cls}.${k}` }));
           }
         }
@@ -177,7 +177,7 @@ function validateWizard(s, errors) {
       if (!Array.isArray(p.secenekler) || !p.secenekler.length) { errors.push(t('Eksik alan: {key}', { key: `${pat}.secenekler` })); return; }
       p.secenekler.forEach((o, k) => {
         if (!isObj(o) || typeof o.anahtar !== 'string' || !o.anahtar) errors.push(t('Eksik alan: {key}', { key: `${pat}.secenekler[${k}].anahtar` }));
-        else if (o.vw !== null && o.vw !== undefined && !isNum(o.vw)) errors.push(t('{key} null ya da sayı olmalı', { key: `${pat}.secenekler[${k}].vw` }));
+        else if (o.vw !== null && o.vw !== undefined && !isNum(o.vw)) errors.push(t('{key} boş ya da sayı olmalı', { key: `${pat}.secenekler[${k}].vw` }));
       });
     });
   }
@@ -266,7 +266,7 @@ export function checkClass(rules, cls, values = {}, { edition, yuzTanima, kosull
   const warnings = [];
   const L = classLimits(rules, cls, edition);
   if (!L) {
-    warnings.push(t('Sınıf “{cls}” seçilen baskıda tanımlı değil', { cls: String(cls ?? '') }));
+    warnings.push(t('“{cls}” sınıfı seçilen standart baskısında tanımlı değil', { cls: String(cls ?? '') }));
     return { cls: String(cls ?? ''), family: parseClass(cls)?.family ?? null, edition: edition ?? rules?.defaultEdition ?? null, rows: [], ok: null, warnings };
   }
   let anyFalse = false, anyNull = false;
@@ -388,7 +388,7 @@ export function validateTedasProfile(json) {
     for (const [key, v] of Object.entries(o)) {
       if (key === 'kaynak_madde' || key === 'not' || v === null) continue;
       const okv = Array.isArray(v) ? v.every((x) => isNum(x) && x > 0) : isNum(v) && v >= 0;
-      if (!okv) errors.push(t('{key} null ya da ≥ 0 sayı olmalı', { key: `${sec}.${key}` }));
+      if (!okv) errors.push(t('{key} boş ya da ≥ 0 bir sayı olmalı', { key: `${sec}.${key}` }));
     }
   }
   if (json.standart_baskisi != null && typeof json.standart_baskisi !== 'string') errors.push(t('Eksik alan: {key}', { key: 'standart_baskisi' }));

@@ -28,7 +28,7 @@
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "в зоне перегрузки пределы стандарта не разделены",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: класс энергии 3, не более {a} А²с при Icn {Icn} А (EN 60898-1:2019, приложение ZA)",
   "{dev}: girilen I²t verisi kullanıldı": "{dev}: использованы введённые данные I²t",
-  "{dev}: sizin kapı tablonuz kullanıldı": "{dev}: использована ваша таблица контрольных значений",
+  "{dev}: sizin sınır noktası (gate) tablonuz kullanıldı": "{dev}: использована ваша таблица контрольных значений",
   "{dev}: aM sigortanın standart sınırları kullanılmaz": "{dev}: пределы стандарта для предохранителей aM не используются",
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: нет проверенного предельного значения стандарта для {In} А (ниже 16 А выберите исполнение NH)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "предельные значения стандарта доказывают селективность до {I}, выше проверить не удалось",

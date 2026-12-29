@@ -45,7 +45,7 @@ export const FN_KINDS = {
   pe: { label: t('Koruma iletkeni (PE)'), short: 'PE', nodevice: true, pins: ['PE'] },
   // d3b/schemgen: kesici / motor koruma şalterinin açtırma elemanı (kutupları power kontağıdır) ve frekans dönüştürücü (yük: aktarmaz)
   trip: { label: t('Koruma açtırma elemanı'), short: t('Açtırıcı'), main: true, pins: [] },
-  drive: { label: t('Frekans dönüştürücü'), short: t('Sürücü'), main: true, pins: ['L1', 'L2', 'L3', 'U', 'V', 'W'] },
+  drive: { label: t('Frekans çevirici'), short: t('Sürücü'), main: true, pins: ['L1', 'L2', 'L3', 'U', 'V', 'W'] },
 };
 export const KIND_KEYS = Object.keys(FN_KINDS);
 /** Çizime yazılan kısa tür adı (kontak görüntüsü TEXT'i): belgenin çıktı dili — FN_KINDS[].short arayüz dilindedir */

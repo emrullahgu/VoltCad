@@ -1,23 +1,23 @@
 {
-  "DXF'ten açılan çizimi DXF olarak kaydederken kaynak dosyaya yama yap (1: değişmeyen her şey aynen yazılır) / baştan yaz (0)": "DXF から開いた図面を DXF で保存するときに、元のファイルにパッチを適用（1: 変更のない部分はそのまま書き込み）／全体を書き直す（0）",
+  "DXF'ten açılan çizimi DXF olarak kaydederken: 1 kaynak dosyada yalnız değişenleri yaz (değişmeyen her şey aynen kalır), 0 dosyayı baştan yaz": "DXF から開いた図面を DXF で保存するときに、元のファイルにパッチを適用（1: 変更のない部分はそのまま書き込み）／全体を書き直す（0）",
   "DXFPATCH 0 ya da 1 olmalı": "DXFPATCH は 0 または 1 で指定する必要があります",
   "kaynak dosya yeniden okunamadı": "元のファイルを再読み込みできませんでした",
   "kaynak sürüm R2000 öncesi": "元のファイルのバージョンが R2000 より前です",
   "paftalar eklendi, silindi ya da yeniden adlandırıldı": "レイアウトが追加、削除、または名前変更されました",
   "kaynakta gerekli bölümler yok": "元のファイルに必要なセクションがありません",
-  "yama sırasında hata": "パッチ適用中のエラー",
+  "dosyadaki değişiklikler işlenirken hata oluştu": "パッチ適用中のエラー",
   "yazılan içerik denetim için okunamadı": "書き込んだ内容を確認のために読み込めませんでした",
   "DXF baştan yazıldı: özgün dosya temel alınamadı ({why}). VoltCAD'in tanımadığı veriler korunmamış olabilir; özgün dosyanın bir kopyasını saklayın.": "DXF 全体を書き直しました: 元のファイルを基にできませんでした（{why}）。VoltCAD が認識できないデータは保持されていない可能性があります。元のファイルのコピーを保管してください。",
   "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
     "other": "{n} 個のオブジェクトの変更を書き込めなかったため、元のファイルの状態を保持しました（レイアウト ビューポート: {vp}）。図面を .vcad としても保存してください。"
   },
-  "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
+  "DXF kaydı: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "other": "DXF ソース パッチ: {n} 個の定義（未使用の線種、画層状態、寸法スタイル、ページ設定）の変更を書き込めませんでした。"
   },
-  "DXF kaynak yaması: {n} tanım silinmedi, çünkü kaynaktan korunan nesneler kullanıyor: {list}.": {
+  "DXF kaydı: {n} tanım silinmedi, çünkü kaynak dosyadan aynen korunan nesneler bunları kullanıyor: {list}.": {
     "other": "DXF ソース パッチ: 元のファイルから保持されたオブジェクトが使用しているため、{n} 個の定義を削除しませんでした: {list}。"
   },
-  "Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.": "ソース パッチ（前回の保存）: 元のファイルからそのまま {kept} 個、変更 {changed} 個、新規 {added} 個、削除 {deleted} 個。認識できないレコード {foreign} 件をそのまま保持しました。",
+  "Son kayıt: {kept} nesne aynen korundu, {changed} nesne değişti, {added} nesne eklendi, {deleted} nesne silindi; tanınmayan {foreign} kayıt aynen korundu.": "ソース パッチ（前回の保存）: 元のファイルからそのまま {kept} 個、変更 {changed} 個、新規 {added} 個、削除 {deleted} 個。認識できないレコード {foreign} 件をそのまま保持しました。",
   "Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG'ye yazılamadı": "一部の画層またはオブジェクトの色番号と印刷フラグを DWG に書き込めませんでした",
   "Tablo işareti": "表のマーカー"
 }

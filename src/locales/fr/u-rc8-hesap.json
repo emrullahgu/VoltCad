@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no} : {alan} saisi à la main conservé ({elle} ; dans le dessin {cizim})",
+  "ve {n} değer daha": "et {n} autres valeurs",
+  "Cetveli çizimden güncelle": "Mettre à jour le tableau des départs depuis le dessin",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "Ces valeurs du tableau des départs ne viennent pas du dessin et seront remplacées par celles du dessin : {list}.",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "Tant qu’une valeur conservée diffère du dessin, le résultat général du tableau est « non vérifiable ».",
+  "Elle yazılanı koru": "Conserver les valeurs saisies",
+  "Çizimdekini al": "Prendre celles du dessin",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "Le schéma unifilaire, le tableau des départs, le schéma de colonne montante ou la vue de face du tableau dans le dessin est périmé",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel} : le tableau de la vue de face dessinée n’est pas dans le projet (supprimé ou renommé)",
+  "{name}: pano ön görünüşü": "{name} : vue de face du tableau",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel} : la vue de face du tableau dans le dessin est périmée ; le nom, les appareils ou l’implantation ont changé depuis",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "Supprimez la vue et placez-la de nouveau avec PANOGORUNUS",
+  "pano ön görünüşü": "vue de face du tableau",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "bloc modifié à la main ; supprimez-le et placez-le de nouveau",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "Même transfert que « Mettre à jour depuis le dessin » dans la nomenclature de tableau pour les tableaux concernés (P = ΣGUC, L = parcours) ; demande avant de modifier une valeur saisie ; annulable",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "S’ajoute aux longueurs de ligne reprises du dessin ; les valeurs L sont renouvelées avec « Mettre à jour depuis le dessin ». Une L saisie à la main ne change pas sans confirmation.",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "Reporte dans la nomenclature les puissances (ΣGUC) des symboles affectés avec la commande DEVRE et les longueurs des cheminements de circuits ; demande avant de modifier un P ou un L saisi",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "Nom du tableau mis à jour sur {n} objets du dessin (symboles, parcours, étiquettes). Les schémas unifilaires, tableaux des départs, schémas de colonne et vues de face déjà placés gardent l’ancien nom ; actualisez-les sur place avec SEMAGUNCELLE."
+}

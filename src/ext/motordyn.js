@@ -16,15 +16,16 @@ import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import {
-  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, endPct, endPctRange, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
+  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, endPct, endPctRange, LOAD_TYPES, MOTOR_MODELS, motorModelName, REFS as MD_REFS,
 } from '../net/motordyn.js';
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
-import { computeLoadFlow, cableLookup } from './loadflow.js';
+import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
-import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tcOut, numIn } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { toOut, pctOut } from '../i18nout.js';
-import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
+import { releaseOnLoad, staleMark } from '../ui/studytab.js';
+import { sectionErrors, sectionFailed, sectionVerdict } from '../rules/calcfind.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
 let fbD = null, fbF = null;
@@ -45,7 +46,7 @@ export function flkRead() {
 const stateOf = (key, norm, fb) => {
   const P = getHost()?.project?.();
   if (!P) return fb();
-  const raw = extData(key, {});
+  const raw = extData(key, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = norm(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);
@@ -81,6 +82,9 @@ export function computeMotorDyn(ctx = {}) {
 }
 const clearMemo = () => { memo = { lf: null, key: null, val: null }; };
 registerCommitHook(clearMemo);
+releaseOnLoad({ key: KEY, panel: () => panelD, clear: clearMemo, render: (el) => renderDyn(el) });
+releaseOnLoad({ key: FKEY, panel: () => panelF, clear: clearMemo, render: (el) => renderFlicker(el) });
+const watchD = staleMark(() => [lfRead(), msRead(), mdRead()]), watchF = staleMark(() => [lfRead(), msRead(), mdRead(), flkRead()]);
 
 /** Dinamik sonuçtan ODN (PCC) barası: ayar ya da en büyük Sk'lı bara (kaynağa en yakın) */
 export function pccOf(r, pcc = null) {
@@ -98,7 +102,9 @@ export function flickerRows(D, fst, mst = mdRead()) {
     const dp = dParams({ t: b.t, U: b.U }, { Uref: b.pre });
     if (dp.dmax == null) continue;
     const dyn = mst.motors[r.key] || {};
-    rows.push({ name: t('{name} (kalkış)', { name: r.name }), outName: tOut('{name} (kalkış)', { name: r.name }), key: r.key, ids: [r.id], origin: `DINAMIKKALKIS @ ${b.name}`, bus: b.id, missing: [...new Set([...(b.missing || []), ...(r.missing || [])])], d: dp.dmax, dc: dp.dc, tmax: dp.tmax, F: dyn.F ?? fst.F, perHour: dyn.perHour ?? r.perHour ?? fst.perHour });
+    // tamamlanmayan kalkışta (zaman aşımı, durma) son örnek kalıcı gerilim değildir: dc bilinmez, d ve Tmax yalnız alt sınırdır (aşım kesin, "uygun" değil)
+    if (!r.sim.ok) { dp.dc = null; if (!(dp.tmax > (fst.limits?.tmax ?? FLK_LIMITS.tmax))) dp.tmax = null; }
+    rows.push({ name: t('{name} (kalkış)', { name: r.name }), outName: tOut('{name} (kalkış)', { name: r.name }), key: r.key, ids: [r.id], origin: `DINAMIKKALKIS @ ${b.name}`, bus: b.id, missing: [...new Set([...(b.missing || []), ...(r.missing || []), ...(r.sim.ok ? [] : [t('{name}: kalkış tamamlanmadı', { name: r.name })])])], d: dp.dmax, dc: dp.dc, tmax: dp.tmax, F: dyn.F ?? fst.F, perHour: dyn.perHour ?? r.perHour ?? fst.perHour });
   }
   fst.sources.forEach((s, i) => rows.push({ ...s, key: `el${i}`, origin: t('el ile'), outOrigin: tOut('el ile') }));
   return rows;
@@ -223,7 +229,7 @@ export function plotSvg(r, { W = 420, Hh = 190 } = {}) {
   const ns = r.mdl.ns || 1500, Tn = r.mdl.Tn || 1;
   const px = (t) => (L + (t / t1) * w).toFixed(1), py = (v) => (T + h - Math.max(0, Math.min(1.1, v)) / 1.1 * h).toFixed(1);
   const line = (vals, col, dash = '') => `<polyline fill="none" stroke="${col}" stroke-width="1.4"${dash ? ` stroke-dasharray="${dash}"` : ''} points="${S.t.map((t, i) => `${px(t)},${py(vals[i])}`).join(' ')}"/>`;
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((v) => `<line x1="${L}" x2="${L + w}" y1="${py(v)}" y2="${py(v)}" stroke="currentColor" stroke-opacity="0.15"/><text x="${L - 3}" y="${(+py(v) + 3).toFixed(1)}" font-size="8" text-anchor="end" fill="currentColor">${v.toFixed(2)}</text>`).join('');
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((v) => `<line x1="${L}" x2="${L + w}" y1="${py(v)}" y2="${py(v)}" stroke="currentColor" stroke-opacity="0.15"/><text x="${L - 3}" y="${(+py(v) + 3).toFixed(1)}" font-size="8" text-anchor="end" fill="currentColor">${numIn(t, v, 2)}</text>`).join('');
   const ev = (r.sim.events || []).map((e) => `<line x1="${px(e.t)}" x2="${px(e.t)}" y1="${T}" y2="${T + h}" stroke="#888" stroke-dasharray="2,2"/>`).join('');
   const f = (v, d) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: d });
   return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" xmlns="http://www.w3.org/2000/svg" data-md="plot">`
@@ -254,13 +260,13 @@ export function renderDyn(el) {
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label, def = false) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: o[k] == null ? def : !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
-  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
+  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table numw', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true, a = {}) => h('td', { style: right ? 'text-align:right' : '', ...a }, v);
 
   let r = null, err = null;
   try { r = computeMotorDyn(); } catch (e) { err = e; console.warn('Dinamik kalkış', e); }
   const M = r?.M, D = r?.D;
-  const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
+  const g = h('div', { class: 'prop-grid numw', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   const modes = M ? modesOf(M, { all: true }) : [];
   add(t('İşletme modu'), selIn(st, 'mode', [[null, t('Motor kalkışı / yük akışı modu')], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]));
@@ -282,27 +288,29 @@ export function renderDyn(el) {
     return h('tr', { 'data-motor': m.key },
       h('td', {}, h('input', { type: 'checkbox', checked: o.on !== false, onchange: (e) => { if (e.target.checked) delete o.on; else o.on = false; rerender(); } })),
       td(m.name, false), td(m.method, false),
-      h('td', {}, selIn(o, 'model', Object.entries(MOTOR_MODELS).map(([k, v]) => [k === 'auto' ? null : k, v.split(' (')[0]]))),
+      h('td', {}, selIn(o, 'model', Object.entries(MOTOR_MODELS).map(([k, v]) => [k === 'auto' ? null : k, v.split(/ ?[（(]/)[0]]))),
       td(numIn(o, 'J', { style: 'width:52px', placeholder: 'H' })), td(numIn(o, 'nN', { style: 'width:52px' })), td(numIn(o, 'tlr', { style: 'width:42px' })), td(numIn(o, 'tk', { style: 'width:42px' })),
       h('td', {}, selIn(L, 'type', [[null, '—'], ...Object.entries(LOAD_TYPES).filter(([k]) => k !== 'curve').map(([k, v]) => [k, v.label.split(' (')[0]])])),
       td(numIn(L, 't0', { style: 'width:40px' })), td(numIn(L, 'tn', { style: 'width:40px' })),
       td(numIn(o, 'tlrMax', { style: 'width:44px' })), td(numIn(o, 'perHour', { style: 'width:40px' })), td(numIn(o, 'F', { style: 'width:40px' })),
+      td(m.method === 'YD' || m.method === 'AT' ? numIn(o, m.method === 'AT' ? 'atTime' : 'ydTime', { style: 'width:44px', title: t('Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.') }) : '—', false),
       h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { viewKey = m.key; renderDyn(el); } }, t('Grafik'))));
   };
   const kids = [
-    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
+    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { clearMemo(); renderDyn(el); } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportDynCsv().catch((e) => H.toast(e.message, true)) }, 'CSV'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMdSettings({ ...MD_DEFAULTS, motors: st.motors, keys: st.keys })); rerender(); } }, t('Varsayılanlar')),
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('flicker') }, 'Flicker')),
     title(t('Ayarlar')), g,
     title(t('Motorlar (dinamik veri)')),
-    live.length ? tbl(['', t('Motor'), t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
+    live.length ? tbl(['', t('Motor'), t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', t('YD / AT geçiş süresi [s]'), ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (D) kids.push(...dynResultNodes(D, { h, f, tbl, td, title }));
   kids.push(h('p', { class: 'note' }, t(NOTE_D)));
   el.replaceChildren(...kids.filter(Boolean));
+  watchD(el);
 }
 
 function dynResultNodes(D, { h, f, tbl, td, title }) {
@@ -310,7 +318,7 @@ function dynResultNodes(D, { h, f, tbl, td, title }) {
   for (const i of D.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   if (!D.results.length) return out;
   out.push(tbl([t('Motor'), t('Yöntem'), t('Model'), 'J', t('Hızlanma s'), t('Durum'), t('Uç çökme t=0 %'), t('Uç U min %'), t('I tepe A'), t('Olaylar')], D.results.map((r) => h('tr', { 'data-result': r.key },
-    td(r.name, false), td(r.methodLabel, false), td(r.mdl.kind, false), td(f(r.mdl.J, 3)), td(f(r.sim.tAcc, 2), true, { class: r.sim.ok ? '' : 'bad' }),
+    td(r.name, false), td(r.methodLabel, false), td(motorModelName(r.mdl.kind), false), td(f(r.mdl.J, 3)), td(f(r.sim.tAcc, 2), true, { class: r.sim.ok ? '' : 'bad' }),
     td(r.ok === null ? t('kontrol edilemedi') : MD_STATUS[r.sim.status] || r.sim.status, false, { class: r.sim.ok ? '' : 'bad' }), td(f(r.dip0, 2)), td(f(r.sim.Umin, 2)), td(f(r.sim.peak?.I, 1)),
     td((r.sim.events || []).map((e) => `${f(e.t, 2)} s ${e.text}`).join('; '), false)))));
   const sel = D.results.find((r) => r.key === viewKey) || D.results[0];
@@ -338,13 +346,13 @@ export function renderFlicker(el) {
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = /^\d+$/.test(v) && k === 'alpha' ? +v : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
-  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
+  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table numw', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true, a = {}) => h('td', { style: right ? 'text-align:right' : '', ...a }, v);
   let res = null, err = null;
   try { res = computeFlicker(); } catch (e) { err = e; console.warn('Flicker', e); }
   const F = res?.F, D = res?.D;
   const buses = D?.results?.[0]?.buses || [];
-  const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
+  const g = h('div', { class: 'prop-grid numw', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   add(t('Gözlem süresi Tp [s]'), numIn(st, 'Tp'));
   add(t('Toplama üssü (IEC TR 61000-3-7)'), selIn(st, 'alpha', Object.entries(ALPHAS).map(([k, v]) => [k, v])));
@@ -360,7 +368,7 @@ export function renderFlicker(el) {
     td(numIn(s, 'd', { style: 'width:52px' })), td(numIn(s, 'F', { style: 'width:44px' })), td(numIn(s, 'perHour', { style: 'width:48px' })), td(numIn(s, 'dc', { style: 'width:44px' })), td(numIn(s, 'tmax', { style: 'width:44px' })),
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { st.sources.splice(i, 1); rerender(); } }, t('Sil')))));
   const kids = [
-    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
+    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { clearMemo(); renderFlicker(el); } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportFlickerCsv().catch((e) => H.toast(e.message, true)) }, 'CSV')),
     title(t('Ayarlar')), g,
@@ -375,11 +383,12 @@ export function renderFlicker(el) {
     kids.push(tbl([t('Kaynak'), t('Köken'), 'd %', 'F', t('1/saat'), 'tf s', 'Pst', t('Pst en kötü'), 'Plt', 'dc %', 'Tmax ms', t('İzin d %'), t('Sonuç')], F.rows.map((x) => h('tr', { 'data-flk': x.key ?? x.name },
       td(x.name, false), td(x.origin || '', false), td(f(x.d, 2), true, { class: x.chk.dmax ? '' : 'bad' }), td(f(x.F, 2)), td(f(x.perHour, 1)), td(f(x.tf, 1)),
       td(f(x.pst, 3), true, { class: x.chk.pst ? '' : 'bad' }), td(f(x.pstWorst, 3)), td(f(x.plt, 3), true, { class: x.chk.plt ? '' : 'bad' }),
-      td(f(x.dc, 2), true, { class: x.chk.dc ? '' : 'bad' }), td(x.tmax == null ? '—' : f(x.tmax * 1000, 0), true, { class: x.chk.tmax ? '' : 'bad' }), td(f(x.dLim, 2)), td(x.ok ? t('uygun') : x.ok === null ? t('kontrol edilemedi') : t('aşıldı'), false, { class: x.ok === false ? 'bad' : '' })))));
+      td(f(x.dc, 2), true, { class: x.chk.dc === false ? 'bad' : '' }), td(x.tmax == null ? '—' : f(x.tmax * 1000, 0), true, { class: x.chk.tmax === false ? 'bad' : '' }), td(f(x.dLim, 2)), td(x.ok ? t('uygun') : x.ok === null ? t('kontrol edilemedi') : t('aşıldı'), false, { class: x.ok === false ? 'bad' : '' })))));
     kids.push(h('div', { style: 'font-size:11px;margin-top:4px', 'data-flk': 'total' }, t('Toplam (α = {alpha}): Pst = {pst}, Plt = {plt}{plan} — {result}', { alpha: F.settings.alpha, pst: f(F.total.pst, 3), plt: f(F.total.plt, 3), plan: F.plan ? t(' · emisyon payı ({level}): E_Pst = {Epst}, E_Plt = {Eplt} (G = {Gpst} / {Gplt})', { level: F.plan.level, Epst: f(F.plan.Epst, 3), Eplt: f(F.plan.Eplt, 3), Gpst: f(F.plan.Gpst, 3), Gplt: f(F.plan.Gplt, 3) }) : '', result: F.ok ? t('uygun') : F.ok === null ? t('kontrol edilemedi') : t('sınır aşıldı') })));
   }
   kids.push(h('p', { class: 'note' }, t(NOTE_F)));
   el.replaceChildren(...kids.filter(Boolean));
+  watchF(el);
 }
 
 // ---------------- elektrik hesap raporu ----------------
@@ -393,7 +402,8 @@ registerReportSection((Dd, ctx = {}) => {
   if (rawF && rawF.report !== false) {
     try {
       const r = computeFlicker({ list: ctx.list, source: ctx.src });
-      flkReport(Dd, r.F);
+      flkReport(Dd, r.F); sectionErrors(ctx, tOut('Gerilim dalgalanması / flicker'), r.dynError && r.F.missing.length === 1 ? r.F.issues.filter((i) => i.code !== 'flkMissing') : r.F.issues, toOut); // hesaplanamayan kalkış sonuca bir kez yazılır
+      if (r.F.ok === null && !r.dynError && !r.F.issues.some((i) => i.severity === 'unchecked')) sectionVerdict(ctx, tOut('Gerilim dalgalanması / flicker'), { unk: ['Pst, Plt'] }); // dalgalı yük yok: bölüm "kontrol edilemedi" yazar
       if (r.dynError && !dynFailed) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: r.dynError.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
     } catch (err) { const msg = tOut('Flicker hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
   }

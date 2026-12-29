@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "Le courant de défaut à la terre (Ik1 max) est supérieur à Ik max : les courbes de phase ont été comparées jusqu’à {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "l’appareil aval n’a pas de déclenchement G, comparaison avec sa courbe de phase",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "le courant de défaut {I} est inférieur au seuil de déclenchement ({pick}) de l’appareil aval",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "saisissez dans le champ « {alan} » la valeur lue sur la courbe de la norme"
+}

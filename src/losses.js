@@ -19,7 +19,9 @@ import { t, tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { feederBuswayZ } from './sc60909.js';
-import { parseCableText } from './cabletext.js';
+import { rowKey } from './loadwords.js';
+import { neutralS, parseCableText, lineLabel } from './cabletext.js';
+import { insulationOf } from './ampacity.js';
 import { alanDenetimi } from './karar.js';
 
 // ---------------- İletken sabitleri ----------------
@@ -122,11 +124,12 @@ export function cableLoss(p) {
  */
 function lineLoss(f, p) {
   const z = feederBuswayZ(f);
-  if (!z) return cableLoss(p);
+  if (!z && f.busway) return { P: 0, Rph: 0, theta: p.theta, currents: p.currents }; // tipi ya da boyu eksik kanal: eski kablonun kaybı yazılmaz
+  if (!z) { const r = cableLoss(p), N = neutralS(f), I = p.currents.length > 3 && N < p.S ? p.currents[3] || 0 : 0; return I ? { ...r, P: r.P + I * I * r.Rph * (p.S / N - 1) } : r; } // küçük nötrün kaybı kendi kesitiyle
   const Rph = z.R * (1 + (ALPHA20[f.busway.mat] ?? ALPHA20.Al) * (num(p.theta, 70) - 20)) * (f.busway.dist === 'uniform' ? 1 / 3 : 1);
   return { P: p.currents.reduce((s, I) => s + (I || 0) * (I || 0) * Rph, 0), Rph, theta: p.theta, currents: p.currents };
 }
-const lineText = (f, nPar) => (feederBuswayZ(f) ? f.busway.name || f.busway.type || '' : `${nPar > 1 && !(parseCableText(f.cable)?.n > 1) ? nPar + '×' : ''}${f.cable || ''}`);
+const lineText = (f, nPar) => (f.busway ? lineLabel(f) : `${nPar > 1 && !(parseCableText(f.cable)?.n > 1) ? nPar + '×' : ''}${f.cable || ''}`);
 
 /**
  * Bara kaybı [W]: Σ I²·R'(θ)·L, bara kesiti S = genişlik × kalınlık × faz başına bara sayısı.
@@ -231,11 +234,8 @@ export function fillDefaults(st) {
 }
 
 /** Devre satırının yalıtımı (kablo adından; ampacity.js ile aynı kural) */
-function insulationOfRow(row) {
-  if (row.ins) return row.ins;
-  const s = String(row.cable || '').trim();
-  if (/^H0[57]R[NR]/i.test(s)) return 'R60';
-  return /^N2X|^NA2X|XLPE|EPR|^YXV|^XV/i.test(s) ? 'XLPE' : 'PVC';
+export function insulationOfRow(row) {
+  return row.ins || insulationOf(row.cable);
 }
 
 /** Panonun ortam sıcaklığı (gömülü döşemede toprak sıcaklığı) */
@@ -256,7 +256,7 @@ function ambientOf(pn, row = null) {
  * @param {Map} resMap computeProject sonucu (pano adı → sonuç)
  * @param {object} st kayıp durumu (fillDefaults)
  * @param {object} opts {source: {Sr, Pk, P0, Ur}, currentOf(kind, pn, row) → number | number[] | null,
- *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü),
+ *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü; 0 yüksüz trafo, null / verilmemiş: Ib toplamı),
  *   transformers: [{name, S: kVA, Sr, Pk, P0, backup}] (yük akışından, proje trafosu dışındakiler)}
  */
 export function networkLosses(list, resMap, st = {}, opts = {}) {
@@ -311,7 +311,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const t = tempFor(pn, row, IL3 ? Math.max(...IL3) : Ib, Iz);
       if (t.assumed) assumedTheta++;
       const cab = lineLoss(row, { currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
-      const no = String(row.no);
+      const no = rowKey(row);
       const label = row.virtual ? tOut('{panel} → {child} besleme', { panel: pn.name, child: no.slice(1) }) : `${pn.name} / ${no} ${row.desc || ''}`.trim();
       const key = `c:${pn.name}:${no}`;
       let Pc = 0, Pd = 0;
@@ -379,7 +379,8 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   const Sload = roots.reduce((s, p) => { const r = resMap?.get?.(p.name); return s + (r ? (+r.Pt || 0) / Math.max(0.05, +r.cos || 1) : 0); }, 0);
   const kT = num(st.trafoKs, 1) > 0 ? num(st.trafoKs, 1) : 1;
   if (st.includeTrafo !== false && pos(src.Sr)) {
-    const S = pos(opts.transformerKVA) ?? Sload * kT;
+    const lfS = opts.transformerKVA != null && num(opts.transformerKVA, NaN) >= 0 ? +opts.transformerKVA : null; // 0: yük akışında trafo yüksüz (ör. jeneratör modu), "yok" değil
+    const S = lfS ?? Sload * kT;
     const P0 = pos(st.P0) ?? pos(src.P0) ?? 0;
     varsay([st.P0, t('Boşta kayıp P0 [kW]'), 0, 1e4, { bos: true }], fmtU(P0, 3));
     varsay([st.trafoKs, t('Trafo yükü eşzamanlılık katsayısı'), 0, 1, { acik: true }], fmtU(kT, 2));
@@ -390,7 +391,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     const E0 = (tl.P0 * 1000 * Ten) / 1000, Ek = energy(tl.Pload * 1000);
     trafo = { Sr: +src.Sr, P0: tl.P0, Pk, S, beta: tl.beta, Pload: tl.Pload, P: tl.P, E0, Ek, E: E0 + Ek, Ten,
       eta: transformerEfficiency({ Sr: +src.Sr, P0: tl.P0, Pk, beta: tl.beta, cos: Sload > 0 ? roots.reduce((s, p) => s + (+resMap.get(p.name)?.Pt || 0), 0) / Sload : 1 }),
-      betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: pos(opts.transformerKVA) ? 'loadflow' : 'Ib' };
+      betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: lfS != null ? 'loadflow' : 'Ib' };
     if (!(P0 > 0)) warnings.push(t('Trafo boşta kaybı P0 girilmedi — yalnız yük kayıpları hesaplandı'));
     if (!(Pk > 0)) warnings.push(t('Trafo yük kaybı Pk (kaynak tanımı) girilmedi'));
     // ağ modelindeki öbür trafolar: her biri kendi yüküyle P0 + Pk·(S/Sr)²

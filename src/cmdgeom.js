@@ -104,12 +104,12 @@ export function fitParams(P, knots = 0) {
  * Uydurma noktalarından geçen C2 sürekli kübik spline → {controlPoints, knots, degree}. t0/t1: birim uç teğetleri
  * (yoksa doğal uç: ikinci türev 0). closed: periyodik (uçlarda da C2).
  */
-export function fitSpline(points, { knots = 0, t0 = null, t1 = null, closed = false } = {}) {
-  let P = points.filter((p, i) => !i || dist(p, points[i - 1]) > 1e-12).map((p) => [p[0], p[1]]);
-  if (closed && P.length > 2 && dist(P[0], P[P.length - 1]) > 1e-12) P = [...P, P[0]];
+export function fitSpline(points, { knots = 0, t0 = null, t1 = null, closed = false, _u = null } = {}) {
+  let P = _u ? points : points.filter((p, i) => !i || dist(p, points[i - 1]) > 1e-12).map((p) => (p[2] ? [p[0], p[1], p[2]] : [p[0], p[1]]));
+  if (!_u && closed && P.length > 2 && dist(P[0], P[P.length - 1]) > 1e-12) P = [...P, P[0]];
   const n = P.length;
   if (n < 2) return null;
-  const u = fitParams(P, knots), h = [];
+  const u = _u || fitParams(P, knots), h = [];
   for (let i = 0; i < n - 1; i++) h.push(u[i + 1] - u[i]);
   const slope = (i) => [(P[i + 1][0] - P[i][0]) / h[i], (P[i + 1][1] - P[i][1]) / h[i]];
   let D;
@@ -147,6 +147,8 @@ export function fitSpline(points, { knots = 0, t0 = null, t1 = null, closed = fa
     for (const v of [K[j + 1], K[j + 2], K[j + 3]]) { const s = (v - u[i]) / h[i]; q = q.slice(1).map((r, k) => [(1 - s) * q[k][0] + s * r[0], (1 - s) * q[k][1] + s * r[1]]); }
     ctrl.push({ x: q[0][0], y: q[0][1], z: 0 });
   }
+  // kotlu noktalar: aynı parametrelerle z(u) de kübik spline'dır (verilen uç teğetleri yataydır)
+  if (P.some((p) => p[2])) fitSpline(P.map((p) => [p[2] || 0, 0]), { t0: t0 && [0, 0], t1: t1 && [0, 0], closed, _u: u }).controlPoints.forEach((c, i) => { ctrl[i].z = c.x; });
   return { controlPoints: ctrl, knots: K, degree: 3 };
 }
 /** Uydurma toleransı: eğri tüm noktalardan en çok tol uzakta kalacak biçimde gereksiz ara noktalar atılır */
@@ -165,7 +167,7 @@ export function fitWithTolerance(points, tol, opts = {}) {
 /** Kontrol noktalarından spline (CV yöntemi). closed: periyodik, düğümler eşit */
 export function cvSpline(points, degree = 3, closed = false) {
   const d = Math.max(1, Math.min(degree, points.length - 1));
-  let P = points.map((p) => ({ x: p[0], y: p[1], z: 0 }));
+  let P = points.map((p) => ({ x: p[0], y: p[1], z: p[2] || 0 }));
   let knots;
   if (closed && P.length > 2) {
     P = [...P, ...P.slice(0, d).map((p) => ({ ...p }))];

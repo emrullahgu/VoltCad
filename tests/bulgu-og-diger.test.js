@@ -110,7 +110,7 @@ test('YK raporu: LPS I de yetmiyorsa "önerilen" yazmaz', () => {
   assert.equal(ro.achieved, false);
   const P = { list: [], source: {}, ext: { lightning: { report: true, cls: 'I', risk: { input }, last: {} } } }; ev(P);
   const m = rapor(ykB, { issues: [], findings: [] });
-  assert.doesNotMatch(m, /önerilen LPS/); assert.match(m, /LPS I ile bile/);
+  assert.doesNotMatch(m, /önerilen YKS/); assert.match(m, /YKS I ile bile/);
 });
 
 test('ayırma mesafesi: kesirli iniş sayısı yuvarlanmaz, yazılmış uzaklık denetimsiz kalınca bulgu olur', () => {

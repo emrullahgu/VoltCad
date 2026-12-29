@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "取り込まれなかった行: {list}。列が多すぎるか、単価・時間・デマンドの値を読み取れません。小数点にカンマを使う値は引用符で囲むか、列をセミコロンで区切ってください。",
+  "Ana bara": "主母線",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "すべての水平仕切りの開口 ≥ 50 %（確認済み）",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "ラック占積率を確認できません。経路が見つからないケーブル: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "断面積、定格電流または電流が不明（{list}）: 損失は下限値にすぎません"
+}

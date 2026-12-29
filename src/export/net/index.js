@@ -1,6 +1,6 @@
 // Ağ dışa aktarıcı giriş noktası (Dalga 2e-3): tek çekirdek (core.js vcnet) → OpenDSS / pandapower / MATPOWER / vcnet JSON.
 // Saf mantık, DOM yok. Arayüz: src/ext/netsolver.js (AGEXPORT) · Belge: docs/features/netsolver.md
-import { buildVcnet, vcnetJson, vcnetSummary } from './core.js';
+import { buildVcnet, hasKs, vcnetJson, vcnetSummary } from './core.js';
 import { toDss } from './dss.js';
 import { toPandapower } from './pandapower.js';
 import { toMatpower } from './matpower.js';
@@ -29,7 +29,7 @@ export function vcnetFromModel({ M, mode = null, settings = {}, lookup = null, L
   // ks (pano eşzamanlılık katsayısı) dış araçlarda yazılamaz (yükler anma değerleriyle gider): ks'li çözüm gömülürse
   // doğrulama koşumu sahte FARK bildirir, MATPOWER PV Pg'si de yazılan yüklerle uyuşmaz. Aynı ağ (aynı dallar, yükler,
   // kompanzasyon) aynı çözücüyle ks'siz yeniden çözülür ve o sonuç gömülür (core.js notu).
-  if (R && R.diversity && (LF.net?.nodes || []).some((n) => Number.isFinite(+n.ks) && +n.ks > 0 && +n.ks !== 1)) {
+  if (R && R.diversity && (LF.net?.nodes || []).some(hasKs)) {
     const st = LF.settings || {};
     R = (LF_SOLVERS[st.solver] || solveLoadFlow)(LF.net, { maxIt: st.maxIt ?? 60, tol: st.tol ?? 1e-7, diversity: false });
     const u1 = new Map((LF.net.loads || []).filter((l) => l.conn !== '3F').map((l) => [l.node, l.Unom]));

@@ -117,10 +117,10 @@ function emptyPanel(H, redraw) {
     try { set(v); } catch (err) { H.toast(err.message, true); }
     redraw();
   } }));
-  const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: 'setvar' }); model.dirty = true; };
+  const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: k === 'INSUNITS' ? 'units' : 'setvar' }); model.dirty = true; };
   const general = [
     ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { pickCurrent(ed, 'currentColor', v); }),
-    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); pickCurrent(ed, 'currentLayer', v); H.renderLayers?.(); }),
+    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Dondurulmuş katman geçerli yapılamaz.')); pickCurrent(ed, 'currentLayer', v); H.renderLayers?.(); }),
     ctl({ key: 'c-ltype', label: t('Çizgi tipi'), kind: 'ltype' }, String(currentVar(model, 'CELTYPE')).toUpperCase(), sv('CELTYPE')),
     ctl({ key: 'c-ltscale', label: t('Çizgi tipi ölçeği'), kind: 'num', valid: (v) => v > 0 }, +currentVar(model, 'CELTSCALE'), sv('CELTSCALE')),
     ctl({ key: 'c-lw', label: t('Çizgi kalınlığı'), kind: 'lw', opts: LW_OPTIONS }, lwFromCel(+currentVar(model, 'CELWEIGHT')), (v) => sv('CELWEIGHT')(celFromLw(v))),
@@ -133,7 +133,7 @@ function emptyPanel(H, redraw) {
   const units = UNITS.some(([k]) => k === doc.units) ? UNITS : [...UNITS, [doc.units, UNIT_NAMES[doc.units] || String(doc.units)]];
   const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { sv('INSUNITS')(units[unit.selectedIndex][0]); H.toast(t('Ölçüm birimi: {unit}', { unit: UNIT_NAMES[doc.units] ?? '' })); redraw(); } },
     ...units.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
-  const drawing = [ro(t('Dosya'), app.fileName || '—'), ro(t('Nesne'), H.fmt(doc.items.size, 0)), row(h, t('Birim'), unit)];
+  const drawing = [row(h, t('Dosya'), h('div', { class: 'ro', 'data-file': '1' }, app.fileName || '—')), ro(t('Nesne'), H.fmt(doc.items.size, 0)), row(h, t('Birim'), unit)];
   const size = sizeText(doc, H.fmt);
   if (size != null) drawing.push(row(h, t('Boyut'), h('div', { class: 'ro', 'data-size': '1' }, size)));
   return [category(h, 'general', t('Genel'), general), category(h, 'view', t('Görünüm'), view), category(h, 'drawing', t('Çizim'), drawing), ...propsSections({ doc, ids: [], ents: [], h, refresh: redraw })];

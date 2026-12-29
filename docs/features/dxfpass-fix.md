@@ -5,7 +5,7 @@
 Ana belge: [dxfpass.md](dxfpass.md). Bu sayfa Dalga 2 incelemesinde bulunan hataların düzeltmelerini özetler.
 Yeni komut ya da seçenek yoktur; `DXFPASS` sistem değişkeni aynen geçerlidir.
 
-## 1. Ham varlıktan sonra yazılan nesnelerin kaybolması (önemli)
+## 1. Ham nesnetan sonra yazılan nesnelerin kaybolması (önemli)
 
 **Sorun:** Özel sınıflı (`ACME_WIDGET` + CLASS kaydı) ya da CLASS kaydı olmayan bilinmeyen bir varlık ENTITIES'e ham
 çiftlerle yazılıyordu. libredwg-web (DXF okuyucu) ENTITIES'te tanımadığı türe rastlayınca okumayı keser: ondan sonra yazılan
@@ -13,10 +13,10 @@ her varlık (oturumda çizilen, KOPYALA/DİZİ ile üretilen) DXF yeniden açıl
 
 **Düzeltme:** `writePassEntity`, model/pafta alanında yazdığı ham kaydın (ve alt kayıtlarının) başını `w.tail` kümesine
 koyar; `writeDxf2004` tüm sonlandırıcılardan sonra ENTITIES dizisini kararlı biçimde ikiye böler ve bu kayıtları sona taşır.
-Sonlandırıcılardan sonra yapıldığı için gruplar (GROUP) gibi konum kaydeden gözlemciler etkilenmez. Ham varlıkların kendisi
+Sonlandırıcılardan sonra yapıldığı için gruplar (GROUP) gibi konum kaydeden gözlemciler etkilenmez. Ham nesneların kendisi
 zaten geçiş taramasından (`scanDxfPass`) geri kurulduğu için kaybolmaz.
 
-**Sınır:** Ham varlıkların çizim sırası değişebilir (SORTENTS yazılmıyor).
+**Sınır:** Ham nesneların çizim sırası değişebilir (SORTENTS yazılmıyor).
 
 ## 2. XREF blok varlığıyla tanıtıcı çakışması (önemli)
 

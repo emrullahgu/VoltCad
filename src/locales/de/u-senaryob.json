@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "keine Trasse in der Zeichnung, L = {L} m ist die Länge der gelöschten Trasse: mit DEVRE neu zeichnen oder L von Hand eingeben",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "Der Verteilerplan stimmt nicht mit der Zeichnung überein, das Gesamtergebnis konnte nicht geprüft werden. Korrigieren Sie die Trasse dieser Stromkreise:",
+  "Güzergâhı DEVRE ile yeniden çizin": "Trasse mit DEVRE neu zeichnen",
+  "METRAJ tablosu": "METRAJ-Mengentabelle",
+  "Çizimdeki METRAJ tablosu eski": "METRAJ-Tabelle in der Zeichnung ist veraltet",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "Die METRAJ-Tabelle in der Zeichnung ist veraltet: Zeichnung oder Verteilerplan wurden danach geändert",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "Tabelle löschen und im METRAJ-Fenster neu platzieren",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "Ein in der Zeichnung platzierter Übersichtsschaltplan, eine Stromkreisliste, ein Strangschema oder eine Mengentabelle zeigt noch die alten Werte: mit SEMAGUNCELLE an Ort und Stelle erneuern"
+}

@@ -8,6 +8,7 @@
 //     armatürün dönüş / eğim / ayna duruşuyla çizilir; ışık yayan yüzeyler parlak renkle gösterilir.
 // Saf kod: src/light/gldf.js, src/light/l3d.js. Saklama: .vcad proje verisi (extData 'photometry' ve 'gldf').
 import { registerCommand, registerAction, registerMenuItem, registerFileImporter, registerView3DAddon, getHost, extData } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { readGldf, resolveVariant, variantLabel, gldfMeta, isZip } from '../light/gldf.js';
 import { l3dToRecord, unpackMesh, packedChars, placementMatrix, boxTris } from '../light/l3d.js';
 import { parsePhotometryEx, addFile, pruneFiles, typesFromLibrary, hashText } from '../light/phfile.js';
@@ -35,6 +36,7 @@ function geoStore() {
   if (g.show3d == null) g.show3d = true;
   return g;
 }
+registerExtBlank(KEY, geoStore);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 function nextTypeId(s) {
   const used = new Set(s.types.map((tl) => String(tl.id).toUpperCase()));
@@ -331,7 +333,7 @@ export async function importBytes(name, data) {
   const H = getHost();
   const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
   if (/\.l3d$/i.test(name)) return l3dAttachDialog(name, u8);
-  if (!isZip(u8)) throw new Error(t('{name}: GLDF kabı değil (ZIP imzası yok)', { name }));
+  if (!isZip(u8)) throw new Error(t('{name}: GLDF dosyası değil (ZIP imzası yok)', { name }));
   const M = readGldf(u8);
   if (!M.variants.length) throw new Error(t('{name}: ürün varyantı yok', { name }));
   H.app?.message?.(tn('GLDF: {v} — {n} varyant okundu', M.variants.length, { v: M.product.name || name }));

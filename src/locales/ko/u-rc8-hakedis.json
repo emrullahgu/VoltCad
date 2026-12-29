@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "계약 단가는 소수점 4자리로 기록됩니다. 반올림 때문에 견적 금액 {from}이(가) 계약 금액 {to}이(가) 됩니다: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "{a} 단위의 수량은 {b}(으)로 환산할 수 없어 수량을 기록하지 않았습니다. 항목의 단위를 고치거나 수량을 직접 입력하십시오.",
+  "Onay anındaki fiyat farkı girdileri": "승인 시점의 물가 변동 입력값",
+  "Karşılaştırma tarihi": "비교 일시",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "승인된 기성 문서에는 이 비교가 아니라 승인 시 저장된 비교가 기록됩니다.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "계약 단가를 소수점 4자리로 반올림함: 견적 금액 {from} {cur}, 동결된 계약 금액 {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "단가는 소수점 4자리까지 입력할 수 있습니다",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "제{no}회 기성은 이전 버전에서 승인되었습니다: 승인 시점의 프로젝트 및 당사자 정보, 경고, 계수 B, 공제율, 물량 비교가 저장되어 있지 않아 표시하지 않았습니다",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "이 비교는 최신이 아닙니다: 비교 후 물량이 변경되었습니다. 다시 실행하십시오.",
+  "Onay tarihi": "승인일",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "계산에 미포함: 항목에 누계 수량이 입력됨",
+  "hesaba katılmadı: ifade hatalı": "계산에 미포함: 식 오류",
+  "hesaba katılmadı: kalem sözleşmede yok": "계산에 미포함: 계약에 없는 항목"
+}

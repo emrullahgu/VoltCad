@@ -19,7 +19,7 @@
 //
 //   Hücre sayısı: n = ⌊Umax / Ucell,max⌋ (şarj/eşitleme gerilimi sistemin üst sınırını aşmamalı);
 //   bitiş gerilimi Uend = Umin / n (hücre başına; kimyaya göre alt sınırla karşılaştırılır).
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 
 /** Kimya profilleri — TİPİK değerler (üretici verisi değildir; proje/üretici verisiyle değiştirilmelidir) */
 export const CHEMS = {
@@ -75,6 +75,22 @@ export function ktFunction(table, C) {
 }
 
 /**
+ * Üretici tablosundan Kt sınırları: tablo aralığının dışına uzatma yapılmaz. Kt süreyle artar; bu yüzden
+ *   t < ilk süre: 0 < Kt ≤ Kt(ilk)   ·   t > son süre: Kt ≥ Kt(son), üst sınır bilinmez.
+ * dutyCycleSections'a verilen kt(t, dA) işlevleri ΔA'nın işaretine göre seçer: ust → F'nin üst sınırı, alt → alt sınırı.
+ * Son süreden uzunda uçtaki değer (kırpma) yalnız alt sınırdır: F = Σ Ap · (Kt(Tp) − Kt(Tp+1)) ve her fark kırpmayla küçülür.
+ */
+export function ktBounds(K) {
+  const ilk = K.rows[0][0], son = K.rows[K.rows.length - 1][0];
+  const kt = (tm) => K.kt(Math.min(Math.max(tm, ilk), son));
+  return {
+    kt, ilk, son, kisa: (tm) => tm < ilk * (1 - 1e-12), uzun: (tm) => tm > son * (1 + 1e-12),
+    ust: (tm, dA) => (tm < ilk * (1 - 1e-12) && dA < 0 ? 0 : kt(tm)),
+    alt: (tm, dA) => (tm < ilk * (1 - 1e-12) && !(dA < 0) ? 0 : kt(tm)),
+  };
+}
+
+/**
  * Hücre sayısı ve hücre başına bitiş gerilimi.
  * @param {{chem, Umax_V, Umin_V, Vcell_max?, n?}} p  n verilirse yalnız denetlenir
  */
@@ -88,8 +104,8 @@ export function cellCount(p = {}) {
   if (auto) n = Math.floor(Umax / Vmax + 1e-9);
   if (!(n > 0)) { errors.push(t('Hücre sayısı sıfır çıktı')); return { ok: false, errors, warnings }; }
   const Vend = Umin / n;
-  if (Vend < ch.VendMin - 1e-9) warnings.push(t('Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin\'i yükseltin', { Vend: Vend.toFixed(3), VendMin: ch.VendMin, label: ch.label }));
-  if (n * Vmax > Umax + 1e-9) warnings.push(t('Şarj/eşitleme gerilimi n·Ucell,max = {n} V > Umax = {Umax} V', { n: (n * Vmax).toFixed(1), Umax }));
+  if (Vend < ch.VendMin - 1e-9) warnings.push(t('Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin\'i yükseltin', { Vend: numIn(t, Vend, 3), VendMin: numIn(t, ch.VendMin), label: ch.label }));
+  if (n * Vmax > Umax + 1e-9) warnings.push(t('Şarj/eşitleme gerilimi n·Ucell,max = {n} V > Umax = {Umax} V', { n: numIn(t, (n * Vmax), 1), Umax: numIn(t, Umax) }));
   return { ok: true, n, Vend, Vfloat_sys: n * ch.Vfloat, Vmax_sys: n * Vmax, Vnom_sys: n * ch.Vnom, auto, errors, warnings };
 }
 
@@ -105,13 +121,13 @@ export function tempFactor({ chem = 'PbA-VRLA', T_C = 25, Tt = null, kT = null }
   const T = numOr(T_C, 25), k = numOr(kT, ch.kT);
   if (T >= 25) return { Tt: 1, src: t('T ≥ 25 °C (kazanç alınmaz)') };
   const d = 1 - k * (25 - T);
-  return { Tt: d > 0.2 ? 1 / d : 5, src: t('tipik katsayı {k} %/K (kabul)', { k: (k * 100).toFixed(1) }) };
+  return { Tt: d > 0.2 ? 1 / d : 5, src: t('tipik katsayı {k} %/K (kabul)', { k: numIn(t, k * 100, 1) }) };
 }
 
 /**
  * Görev çevrimi bölüm hesabı.
  * @param {{A: number, M: number}[]} periods  akım [A], süre [dk]
- * @param {(t_dk) => number} kt
+ * @param {(t_dk, dA?) => number} kt
  * @param {{A, M}|null} random
  * @returns {{sections: {s, rows, F}[], Fmax, sMax, FR, F}}
  */
@@ -125,7 +141,7 @@ export function dutyCycleSections(periods, kt, random = null) {
       const dA = P[p - 1].A - (p > 1 ? P[p - 2].A : 0);
       let T = 0;
       for (let q = p; q <= s; q++) T += P[q - 1].M;
-      const K = kt(T);
+      const K = kt(T, dA);
       const v = dA * K;
       F += v;
       rows.push({ p, dA, T, Kt: K, v });
@@ -137,16 +153,18 @@ export function dutyCycleSections(periods, kt, random = null) {
   let Fmax = -Infinity, sMax = 0;
   for (const x of sections) if (x.F > Fmax) { Fmax = x.F; sMax = x.s; }
   let FR = 0;
-  if (random && +random.A > 0 && +random.M > 0) FR = +random.A * kt(+random.M);
+  if (random && +random.A > 0 && +random.M > 0) FR = +random.A * kt(+random.M, +random.A);
   return { sections, Fmax, sMax, FR, F: Fmax + FR };
 }
 
 /**
  * Akü boyutlandırma (IEEE 485 / IEEE 1115 görev çevrimi).
  * @param {{chem, periods: {A, M, label?}[], random?: {A, M}, table?: [t, I][], Cref_Ah?, Href_h?, T_C?, Tt?, DM?, AF?,
- *          sizes?: number[], Umax_V?, Umin_V?, n?}} p
+ *          sizes?: number[], Umax_V?, Umin_V?, n?, tableVend_V?}} p
  *   table + Cref_Ah: referans hücrenin boşalma tablosu (üretici verisi); yoksa kurgusal Peukert eğrisi.
  *   sizes: seçilebilecek anma kapasiteleri [Ah] (katalogdan); gereken değerin üstündeki en küçüğü önerilir.
+ *   tableVend_V: tablonun geçerli olduğu bitiş gerilimi [V/hücre] (null: bilinmiyor; undefined: denetlenmez).
+ * Dönüş: C; sinir '≥' (en az) | '≤' (en çok) | '≈' (yönü bilinmiyor) | null; Cmin / Cmax: kapasitenin bilinen sınırları (null: yok).
  */
 export function sizeBattery(p = {}) {
   const errors = [], warnings = [];
@@ -168,23 +186,44 @@ export function sizeBattery(p = {}) {
   try { K = ktFunction(userTable ? p.table : peukertTable(chem, Cref, p.Href_h), Cref); } catch (e) { errors.push(e.message); }
   if (errors.length) return { ok: false, errors, warnings, chem };
   if (!userTable) warnings.push(t('Boşalma tablosu girilmedi: kurgusal tipik Peukert eğrisi kullanıldı (ön boyutlandırma; üretici tablosunu girin)'));
-  const dc = dutyCycleSections(periods, K.kt, p.random || null);
+  const cells = p.Umax_V != null && p.Umin_V != null ? cellCount({ chem, Umax_V: p.Umax_V, Umin_V: p.Umin_V, n: p.n, Vcell_max: p.Vcell_max }) : null;
+  // tablo yalnız kendi süre aralığında ve bitiş geriliminde geçerlidir; dışında kapasite sınırıyla (en az / en çok) verilir
+  const sup = userTable ? ktBounds(K) : null;
+  const dc = dutyCycleSections(periods, sup ? sup.ust : K.kt, p.random || null);
+  const dcAlt = sup ? dutyCycleSections(periods, sup.alt, p.random || null) : dc;
+  const unverified = [];
+  let altVar = true, ustVar = true;
+  if (sup) {
+    const sureler = [...dc.sections.flatMap((s) => s.rows.map((r) => r.T)), ...(dc.FR > 0 ? [+p.random.M] : [])];
+    const uzun = sureler.filter(sup.uzun), kisa = sureler.filter(sup.kisa);
+    if (uzun.length) { ustVar = false; unverified.push(t('Boşalma tablosu {son} dk ile bitiyor, görev çevrimi {t} dk istiyor: tablo uzatılmadı, gereken kapasitenin üst sınırı bilinmiyor', { son: sup.son, t: Math.max(...uzun) })); }
+    if (kisa.length) warnings.push(t('Boşalma tablosu {ilk} dk ile başlıyor, {t} dk için {ilk} dk değeri kullanıldı (güvenli yön; tablo uzatılmadı)', { ilk: sup.ilk, t: Math.min(...kisa) }));
+    if (p.tableVend_V !== undefined) {
+      const Vt = numOr(p.tableVend_V), Vg = cells?.ok ? cells.Vend : null;
+      if (!(Vt > 0) || !(Vg > 0)) unverified.push(t('Boşalma tablosunun bitiş gerilimi bilinmiyor: tablonun gereken bitiş gerilimine uygunluğu KONTROL EDİLEMEDİ'));
+      else if (Vg > Vt + 5e-4) { ustVar = false; unverified.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücre istiyor: gereken kapasite daha büyüktür — bu bitiş geriliminin tablosunu kullanın', { Vt: numIn(t, Vt), Vg: numIn(t, Vg, 3) })); warnings.push(t('{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin', { Vt: numIn(t, Vt), n: cells.n, U: Math.floor(cells.n * Vt * 10 + 1e-6) / 10 })); }
+      else if (Vg < Vt - 5e-4) { altVar = false; warnings.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücreye izin veriyor: gereken kapasite en çok hesaplanan kadardır', { Vt: numIn(t, Vt), Vg: numIn(t, Vg, 3) })); }
+    }
+  }
   const T = tempFactor({ chem, T_C: p.T_C, Tt: p.Tt });
   if (!(numOr(p.Tt) > 0) && numOr(p.T_C, 25) < -5) warnings.push(t('T = {T} °C: tipik doğrusal sıcaklık katsayısı −5 °C altında geçerli sayılmaz — üreticinin Tt çarpanını girin', { T: p.T_C }));
   const DM = numOr(p.DM, ch.DM), AF = numOr(p.AF, ch.AF);
   if (DM < 1) warnings.push(t('Tasarım payı 1\'den küçük'));
   if (AF < 1) warnings.push(t('Yaşlanma çarpanı 1\'den küçük'));
-  const C = dc.F * T.Tt * DM * AF;
+  const carpan = T.Tt * DM * AF;
+  const Cmax = ustVar ? dc.F * carpan : null, Cmin = altVar && dcAlt.F > 0 ? dcAlt.F * carpan : null;
+  const sinir = Cmax != null ? (Cmin != null && Cmax - Cmin <= 1e-9 * Cmax ? null : '≤') : Cmin != null ? '≥' : '≈';
+  const esas = sinir === '≥' ? dcAlt : dc; // yazılan bölümler ve F, yazılan C'nin dayanağıdır
+  const C = esas.F * carpan;
   for (const w of K.warn) warnings.push(w);
   const sizes = (p.sizes || []).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
-  const pick = sizes.find((x) => x >= C - 1e-9) ?? null;
-  if (sizes.length && pick == null) warnings.push(t('Listede {C} Ah karşılayan boyut yok: paralel dizi gerekir', { C: C.toFixed(0) }));
-  const cells = p.Umax_V != null && p.Umin_V != null ? cellCount({ chem, Umax_V: p.Umax_V, Umin_V: p.Umin_V, n: p.n, Vcell_max: p.Vcell_max }) : null;
+  const pick = Cmax == null ? null : sizes.find((x) => x >= C - 1e-9) ?? null; // yalnız alt sınır biliniyorsa boyut önerilmez
+  if (sizes.length && pick == null && (Cmax != null || (Cmin ?? 0) > sizes[sizes.length - 1])) warnings.push(t('Listede {C} Ah karşılayan boyut yok: paralel dizi gerekir', { C: numIn(t, C, 0) }));
   if (cells?.warnings) warnings.push(...cells.warnings);
   const totalAh = periods.reduce((s, x) => s + (+x.A * +x.M) / 60, 0) + (p.random ? (+p.random.A || 0) * (+p.random.M || 0) / 60 : 0);
   return {
     ok: true, errors, warnings, chem, chemLabel: ch.label, std: ch.std, userTable, Cref,
-    periods, sections: dc.sections, Fmax: dc.Fmax, sMax: dc.sMax, FR: dc.FR, F: dc.F,
-    Tt: T.Tt, TtSrc: T.src, DM, AF, C, pick, sizes, cells, totalAh,
+    periods, sections: esas.sections, Fmax: esas.Fmax, sMax: esas.sMax, FR: esas.FR, F: esas.F,
+    Tt: T.Tt, TtSrc: T.src, DM, AF, C, sinir, Cmin, Cmax, unverified, pick, sizes, cells, totalAh,
   };
 }

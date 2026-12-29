@@ -23,7 +23,7 @@
   "İlk gönderim": "Pierwsze przesłanie",
   "Yalnız bu proje: {scope}": "Tylko ten projekt: {scope}",
   "Bu izin varsayılan olarak kapalıdır. İzin verseniz de her gönderimden önce neyin gideceği gösterilir ve onayınız istenir. İzni Gizlilik sekmesinden (GIZLILIK komutu) istediğiniz an geri alabilirsiniz.": "Ta zgoda jest domyślnie wyłączona. Nawet jeśli Państwo jej udzielą, przed każdym przesłaniem zostanie pokazane, co zostanie wysłane, i zostaną Państwo poproszeni o potwierdzenie. Zgodę można w dowolnej chwili wycofać na karcie Prywatność (polecenie GIZLILIK).",
-  "İzin verme": "Nie zezwalaj",
+  "İzin verilmesin": "Nie zezwalaj",
   "İzin ver": "Zezwól",
   "Gönderim önizlemesi": "Podgląd przesyłanych danych",
   "Adres bu bilgisayar (yerel sunucu); veri makineden çıkmaz.": "Adres wskazuje ten komputer (serwer lokalny); dane nie opuszczają urządzenia.",

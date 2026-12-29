@@ -1,0 +1,20 @@
+{
+  "{no}: elle yazılmış {alan} korundu ({elle}; çizimde {cizim})": "{no}：保留手动输入的 {alan}（{elle}；图中为 {cizim}）",
+  "ve {n} değer daha": "另有 {n} 个值",
+  "Cetveli çizimden güncelle": "从图形更新系统表",
+  "Cetveldeki şu değerler çizimden gelmiyor, çizimdekiyle değişecek: {list}.": "系统表中的以下值不是来自图形，将替换为图形中的值：{list}。",
+  "Korunan değer çizimden farklı kaldıkça panonun genel sonucu \"kontrol edilemedi\" olur.": "只要保留的值与图形不同，配电箱的总体结果就是“无法检查”。",
+  "Elle yazılanı koru": "保留手动输入的值",
+  "Çizimdekini al": "采用图形中的值",
+  "Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski": "图中的单线图、系统表、竖向干线图或配电箱正视图已过期",
+  "{panel}: çizimdeki pano ön görünüşünün panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}：图中正视图所示的配电箱不在项目中（已删除或已改名）",
+  "{name}: pano ön görünüşü": "{name}：配电箱正视图",
+  "{panel}: çizimdeki pano ön görünüşü eski; pano adı, cihazlar ya da yerleşim sonradan değişmiş": "{panel}：图中的配电箱正视图已过期；配电箱名称、设备或布置后来已更改",
+  "Görünüşü silip PANOGORUNUS ile yeniden yerleştirin": "请删除该视图并用 PANOGORUNUS 重新放置",
+  "pano ön görünüşü": "配电箱正视图",
+  "blok elle değiştirilmiş; silip yeniden yerleştirin": "图块已被手动修改；请删除后重新放置",
+  "İlgili panolarda pano cetvelindeki \"Çizimden güncelle\" ile aynı aktarım (P = ΣGUC, L = güzergâh); elle yazılmış değer değişecekse önce sorulur, geri alınabilir": "对相关配电箱执行与配电箱系统表中“从图形更新”相同的传送（P = ΣGUC，L = 路径）；如会更改手动输入的值则先询问；可撤销",
+  "Çizimden alınan linye boylarına eklenir; L değerleri \"Çizimden güncelle\" düğmesine basınca yenilenir. Elle yazılmış L sorulmadan değişmez.": "会加到从图形获取的线路长度上；按“从图形更新”时更新 L 值。手动输入的 L 不会未经询问而改变。",
+  "DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır; elle yazılmış P ya da L değişecekse önce sorar": "将通过 DEVRE 命令分配的符号功率 (ΣGUC) 和出线回路路径长度导入系统表；如会更改手动输入的 P 或 L 则先询问",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel, kolon şeması ve ön görünüş eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.": "已在图中 {n} 个对象上更新配电箱名称（符号、路径、标签）。之前放置的单线图、系统表、竖向干线图和正视图仍显示旧名称，请用 SEMAGUNCELLE 原位更新。"
+}

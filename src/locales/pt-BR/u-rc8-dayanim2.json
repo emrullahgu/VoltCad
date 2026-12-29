@@ -1,0 +1,14 @@
+{
+  "olabilecek arıza akımlarının birinde cihazın geçirdiği enerji (I²t) kablonun dayanımını aşıyor": "em uma das correntes de falta possíveis, a energia (I²t) que o dispositivo deixa passar ultrapassa a suportada pelo cabo",
+  "K / Z eğrisinin ani açma eşiği standartta yok, üretici eğrisi girilmedi": "o limiar instantâneo de uma curva K / Z não é definido na norma e a curva do fabricante não foi informada",
+  "toprak arızası akımı bilinmiyor (Ze ya da RA girilmedi)": "corrente de falta à terra desconhecida (Ze ou RA não informado)",
+  "Hat boyunca olabilecek bütün arıza akımlarında ({a}…{b} kA) kanıtlı": "Comprovado para todas as correntes de falta possíveis ao longo da linha ({a}…{b} kA)",
+  "hat boyunca bir toprak arızasında": "em uma falta à terra ao longo da linha",
+  "I²t kabulü kanıt değildir: üretici verisi olmadan kontrol edilemedi": "A suposição de I²t não é prova: não foi possível verificar sem dados do fabricante",
+  "Ir {Ir} A (In {In} A) < Ib {Ib} A: şalterin aşırı yük ayarı yük akımının altında": "Ir {Ir} A (In {In} A) < Ib {Ib} A: o ajuste de sobrecarga do disjuntor está abaixo da corrente de carga",
+  "Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi": "O fluxo de potência dá {I} A > 1,05·Ir = {lim} A: com a tensão reduzida no fim da linha, a corrente ultrapassa a corrente convencional de não atuação do disjuntor (IEC 60947-2) — não foi possível verificar",
+  "Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük": "Ir {Ir} A > Iz′ {Iz} A: o ajuste de sobrecarga do disjuntor é maior que a capacidade de condução de corrente do cabo",
+  "Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Ib = {Ib} A > Ir = {Ir} A — aumente o ajuste de sobrecarga (Ir) do disjuntor",
+  "Yük akışı seçilen kesitlerle yenilenemedi: {message}": "Não foi possível atualizar o fluxo de potência com as seções escolhidas: {message}",
+  "hat sonundaki iki faz kısa devresinde ani açma kanıtlanamıyor": "o disparo instantâneo não pode ser comprovado para curto-circuito fase–fase no fim da linha"
+}

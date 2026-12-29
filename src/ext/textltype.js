@@ -92,6 +92,7 @@ registerAction('textstyle', async () => {
   });
   if (!res) return;
   const after = new Map([...before].filter(([k]) => k.includes('|') || md.textStyles.has(k))); // sıra ve bağımlı stiller korunur
+  for (const r of rows) if (r.gone && !r.name) after.delete(String(r.st.name).toUpperCase()); // silinen satır tablodan da çıkar
   const seen = new Set();
   let newCur = 'Standard';
   for (const r of rows) {

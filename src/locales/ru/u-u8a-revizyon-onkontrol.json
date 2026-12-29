@@ -238,7 +238,7 @@
   "Ön kontrol raporu (PDF)": "Отчёт о предварительной проверке (PDF)",
   "Bulgular (CSV)": "Замечания (CSV)",
   "Projeyi onaya göndermeden önce \"Kontrol et\" ile ön kontrolü çalıştırın.": "Перед отправкой проекта на согласование выполните предварительную проверку кнопкой «Проверить».",
-  "Tümünü göster ({code} süzgecini kaldır)": "Показать все (снять фильтр {code})",
+  "Tümünü göster ({code} filtresini kaldır)": "Показать все (снять фильтр {code})",
   "… {n} bulgu daha (CSV / PDF)": "… ещё замечаний: {n} (CSV / PDF)",
   "Ön kontrol sekmesi çizilemedi: {message}": "Не удалось отобразить вкладку предварительной проверки: {message}",
   "Pano projesi yok: ayarlar proje verisinde saklanır": "Нет проекта щитов: настройки хранятся в данных проекта",

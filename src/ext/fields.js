@@ -10,10 +10,10 @@
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
 import { eachChange } from '../undomem.js';
 import { textFromStyle } from '../text/curstyle.js';
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState, registry } from '../ext-api.js';
 import {
-  fieldEnv, noteOpened, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
-  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
+  fieldEnv, noteOpened, fieldsBeforeSave, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
+  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, keepPastedText, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
   propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
 import { SYSVARS } from '../sysvars.js';
@@ -32,7 +32,7 @@ export const fieldPrefs = (() => {
 const savePrefs = () => { try { globalThis.localStorage?.setItem(PREF_KEY, JSON.stringify(fieldPrefs)); } catch { /* yok say */ } };
 fieldEnv.mask = fieldPrefs.mask;
 // (setvar "FIELDEVAL" …) ve SETVAR pencereyle aynı ayarı değiştirir
-SYSVARS.define('FIELDEVAL', { type: 'int', scope: 'registry', default: DEFAULT_FIELDEVAL, min: 0, max: 31, desc: t('Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 çizdirme, 8 eTransmit, 16 yeniden oluşturma)'), get: () => fieldPrefs.mask, set: (v) => { fieldPrefs.mask = fieldEnv.mask = v; savePrefs(); } });
+SYSVARS.define('FIELDEVAL', { type: 'int', scope: 'registry', default: DEFAULT_FIELDEVAL, min: 0, max: 31, desc: t('Alanların kendiliğinden güncellendiği olaylar (1 açılış, 2 kayıt, 4 yazdırma, 8 eTransmit, 16 yeniden oluşturma)'), get: () => fieldPrefs.mask, set: (v) => { fieldPrefs.mask = fieldEnv.mask = v; savePrefs(); } });
 SYSVARS.define('FIELDDISPLAY', { type: 'int', scope: 'registry', default: 1, values: [0, 1], desc: t('Alanların gri arka planı (0 kapalı, 1 açık)'), get: () => fieldPrefs.display, set: (v) => { fieldPrefs.display = v; savePrefs(); getHost()?.renderer?.request?.(); } });
 
 /** Proje kapsamlı özel çizim özellikleri (DWGPROPS "Özel") — .vcad ve tarayıcıda proje verisiyle saklanır */
@@ -68,6 +68,7 @@ fieldEnv.after = (rep) => {
 // ------------------------------------------------------------------ kayıt: DXF, yükleme, çizdirme
 registerDxfWriter(fieldDxfWriter);
 registerDxfFinalizer(fieldDxfFinalizer);
+registry.fieldsBeforeSave = fieldsBeforeSave;
 registerLoadHook((db, doc) => { restoreFieldsFromDxf(doc); });
 registerNativeHook({ key: 'fieldsopen', save: () => undefined, load: (doc) => noteOpened(doc) });
 // Masaüstü kaydı: DXF diyalogdan önce yazılır (eski dosya adıyla). Hedef farklıysa, kayıtta değerlendirme açıksa ve
@@ -92,10 +93,20 @@ function schedule(event, delay = 150) {
   timer = setTimeout(() => { const ev = pending; pending = null; runUpdate(ev); }, delay);
 }
 function runUpdate(event, opts = {}) {
-  const H = getHost();
-  if (!H?.modelDoc) return null;
-  try { return updateAllFields(H.modelDoc, { event, ...opts }); } catch (err) { console.warn('Alan güncellemesi başarısız', err); return null; }
+  const H = getHost(), doc = H?.modelDoc;
+  if (!doc) return null;
+  try {
+    const { project, custom } = fieldEnv.base(), sig = JSON.stringify([project, custom]), was = shownInfo.get(doc);
+    const info = event !== 'open' && was != null && was !== sig, rep = updateAllFields(doc, { event, track: info && !doc.dirty, ...opts });
+    shownInfo.set(doc, sig);
+    // proje bilgisi değişti ve çizimdeki yazılar ya da alan bağları (ör. antet artık dosya adını değil proje adını izliyor) da değişti: DXF / DWG'de de
+    // dosya artık eskidir (yıldız, kapanışta soru). Açılıştaki güncelleme sayılmaz
+    if (info && (rep.changed || rep.rebound) && !doc.dirty) { doc.dirty = true; H.tabCore?.titleChanged?.(); }
+    return rep;
+  } catch (err) { console.warn('Alan güncellemesi başarısız', err); return null; }
 }
+/** Çizimin yazılarında görünen proje bilgisi (belge → imza) */
+const shownInfo = new WeakMap();
 
 /** Son işlemde alan kodu geçen yazı var mı (alan yokken her değişiklikte tüm çizimi taramamak için) */
 function lastOpTouchesFields(doc) {
@@ -191,7 +202,7 @@ function currentContext(doc, event = 'manual') {
   return contextFor(md, spaceOfDoc(md, doc), fieldEnv.base(), { event, resolve: fieldResolver(md) });
 }
 
-registerTxHook({ before: (doc, changes) => followCopiedTargets(doc._model || doc, changes) }); // oda + alan etiketi birlikte kopyalanınca
+registerTxHook({ before: (doc, changes) => { followCopiedTargets(doc._model || doc, changes); keepPastedText(doc._model || doc, doc, changes, () => fieldEnv.base?.() || {}); } }); // oda + alan etiketi birlikte kopyalanınca
 
 /** Nesneye kalıcı alan kimliği verir (geri al/yinele kayıtlarına da işlenir: geri alınan değişiklik kimliği silmesin) */
 function ensureFid(doc, id) {
@@ -235,7 +246,7 @@ registerAction('fieldtotext', (ed) => {
   const ids = [...ed.sel].filter((id) => doc.items.has(id) && hasFields(doc.items.get(id).e));
   if (!ids.length) { msg(t('Seçimde alan yok'), true); return; }
   let n = 0;
-  doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; n++; } });
+  doc.modifyIds(t('Alanı metne çevir'), ids, (e) => { for (const { h } of holdersOf(e)) if (typeof h._fld === 'string') { delete h._fld; delete h._fldv; delete h._fldc; delete h._flds; delete h._fldp; n++; } });
   msg(tn('{n} alan düz metne çevrildi', n));
 }, { needsSel: true });
 
@@ -247,7 +258,7 @@ registerAction('fielddisplay', (ed) => {
   msg(t('FIELDDISPLAY = {display} — alanların gri arka planı {v} (çıktıya basılmaz)', { display: fieldPrefs.display, v: fieldPrefs.display ? t('açık') : t('kapalı') }));
 });
 
-const EVAL_LABEL = [['open', t('Açılışta')], ['save', t('DXF kaydında')], ['plot', t('Çizdirmede (PDF / PUBLISH)')], ['regen', t('Yeniden oluşturmada (her değişiklik, REGEN)')]];
+const EVAL_LABEL = [['open', t('Açılışta')], ['save', t('DXF kaydında')], ['plot', t('Yazdırmada (PDF / PUBLISH)')], ['regen', t('Yeniden oluşturmada (her değişiklik, REGEN)')]];
 function fieldSettings() {
   const H = getHost(), { h } = H;
   H.openDlg((f, resolve, close) => {
@@ -262,7 +273,7 @@ function fieldSettings() {
       h('div', { class: 'section-title' }, t('Alanlar otomatik güncellensin')), ...boxes.map((b) => b[2]), val,
       h('div', { class: 'section-title' }, tc('ekran', 'Görünüm')), h('label', { class: 'chk' }, disp, t('Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)')),
       h('label', { class: 'chk' }, acad, t('Yeni alan kodlarını AutoCAD sözdiziminde üret (\\AcVar …)')),
-      h('p', { class: 'muted' }, t('Kayıt ve çizdirme tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.')),
+      h('p', { class: 'muted' }, t('Kayıt ve yazdırma tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
     upd();
   });
@@ -399,7 +410,7 @@ function fieldDialog(ed) {
       if (units && !units.some(([v]) => v === ui.unit)) ui.unit = '';
       return h('div', { class: 'row' },
         units ? h('label', {}, t('Birim'), sel(units, ui.unit, (v) => { ui.unit = v; })) : null,
-        h('label', {}, t('Ondalık'), sel([0, 1, 2, 3, 4, 6].map((n) => [n, String(n)]), ui.prec, (v) => { ui.prec = +v; })),
+        h('label', {}, t('Ondalık hane'), sel([0, 1, 2, 3, 4, 6].map((n) => [n, String(n)]), ui.prec, (v) => { ui.prec = +v; })),
         h('label', {}, t('Ayırıcı'), sel([[',', t('Virgül (12,5)')], ['.', t('Nokta (12.5)')]], ui.dsep, (v) => { ui.dsep = v; })),
         units ? h('label', { class: 'chk', style: 'margin-top:18px' }, h('input', { type: 'checkbox', checked: ui.label, onchange: (e) => { ui.label = e.target.checked; refresh(); } }), t('Birim adını yaz')) : null);
     };

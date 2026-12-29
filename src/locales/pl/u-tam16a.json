@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "Załącznik E ({edition}): THDi3 = {thd3}%, √((prąd fazowy {Ibase} A / k = {k})² + (pozostałe harmoniczne {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "Wiersza HARMONIK nie udało się przypisać do żadnego obwodu ({list}); jeśli dotyczy tego obwodu, kryterium 1 nie jest spełnione przy THDi = {thd}%, THDi3 = {thd3}% — nie można sprawdzić. Wpisz nazwę wiersza w postaci \"rozdzielnica/nr obwodu\" (np. {example})",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK: THDi = {thd}%, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO sprawdza tylko składową podstawową (Ib = {Ib} A)",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} A > In = {In} A – zwiększ prąd znamionowy urządzenia zabezpieczającego{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} A > Ir = {Ir} A — zwiększ nastawę przeciążeniową (Ir) wyłącznika",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "brak danych wstrzykiwania harmonicznych: {list}",
+  "kondansatör / filtre girdisi eksik: {list}": "brak danych kondensatora / filtra: {list}"
+}

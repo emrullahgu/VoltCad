@@ -124,7 +124,7 @@ function createUpdateService(deps) {
       type: 'question', buttons: [tc('güncelleme', 'Kur'), t('Vazgeç')], defaultId: 0, cancelId: 1, noLink: true,
       title: t('Güncellemeyi kur'),
       message: t('VoltCAD {version} kurulsun mu?', { version: d.version }),
-      detail: f.kind === 'nsis' ? t('Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.') : t('İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.'),
+      detail: f.kind === 'nsis' ? t('Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.') : t('İndirilen dosya, bulunduğu klasörde gösterilecek; kurulumu siz başlatırsınız.'),
     });
     if (r.response !== 0) return { started: false };
     await recheck(d); // pencere açıkken dosya değiştirilmiş olabilir: açmadan hemen önce yeniden

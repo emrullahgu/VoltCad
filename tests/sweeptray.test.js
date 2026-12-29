@@ -114,7 +114,7 @@ test('SWEEP: burulma ve son ölçek; delikli profil (earcut kapak); profil oturm
   near(Math.hypot(P[last] - exp[0], P[last + 1] - exp[1], P[last + 2] - exp[2]), 0, 1e-9, 'burulma son kesit');
   // delikli profil
   const hole = [[-20, -10], [20, -10], [20, 10], [-20, 10]];
-  assert.throws(() => sweepProfile([RECT, hole], [[0, 0, 0], [500, 0, 0]]), /capTris/);
+  assert.throws(() => sweepProfile([RECT, hole], [[0, 0, 0], [500, 0, 0]]), /uç yüzeyi oluşturulamadı/);
   const H = sweepProfile([RECT, hole], [[0, 0, 0], [500, 0, 0], [500, 500, 0]], { capTris: earcutCaps });
   near(meshVolume(H.mesh), (5000 - 800) * 1000, 1e-6, 'delikli');
   assert.ok(checkClosed(H.mesh).closed);

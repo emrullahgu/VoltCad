@@ -265,7 +265,7 @@ function downloadVerified({ net, fs, crypto, url, dest, size, sha256, allowedUrl
       });
       res.on('end', () => {
         if (done) return;
-        out.end(() => {
+        out.once('close', () => { // dosya kapandıktan sonra: açık dosyayı yeniden adlandırmak Windows'ta reddedilebilir
           if (done) return;
           const sum = hash.digest('hex');
           if (got !== size) return bad('SIZE', 'İndirilen dosyanın boyutu uyuşmuyor');
@@ -274,6 +274,7 @@ function downloadVerified({ net, fs, crypto, url, dest, size, sha256, allowedUrl
           done = true; clearTimeout(timer); clearTimeout(idle);
           resolve({ path: dest, size: got, sha256: sum });
         });
+        out.end();
       });
       res.on('error', (err) => bad('NET', String(err && err.message || err)));
       res.on('aborted', () => bad('NET', 'Bağlantı koptu'));

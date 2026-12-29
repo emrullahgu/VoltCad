@@ -80,6 +80,11 @@ test('yetki özeti: deneme, etkin, ödeme gecikmesi süresi, iptal', () => {
   transition(s, 'past_due', { at: T + 2 * DAY_MS, reason: 'f' });
   assert.equal(entitlementFor(s, { now: T + 8 * DAY_MS, policy }).active, true);
   assert.equal(entitlementFor(s, { now: T + 10 * DAY_MS, policy }).active, false);
+  // dönem sonu iptali: gecikme payı (1 gün) yok, accessUntil ile aynı an; iptal edilmemişte pay sürer
+  for (const iptal of [true, false]) {
+    const c = activeYearly(); c.cancelAtPeriodEnd = iptal;
+    for (const now of [c.periodEnd - 1, c.periodEnd, c.periodEnd + DAY_MS - 1, c.periodEnd + DAY_MS]) { const x = entitlementFor(c, { now, policy }); assert.equal(x.active, now < x.accessUntil, `${iptal} ${now - c.periodEnd}`); }
+  }
   const team = activeYearly({ plan: 'team', seats: 4 });
   const e = entitlementFor(team, { now: T, policy });
   assert.equal(e.plan, 'pro');

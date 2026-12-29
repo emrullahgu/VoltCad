@@ -133,7 +133,7 @@ test('VPLAYER: dondur / çöz / sıfırla / özellik / temizle, tek adımda geri
   say('CL', '*', 'All'); assert.equal(vp[0].layerOvr, undefined); assert.equal(vp[1].layerOvr, undefined);
   say('V', 'B', 'Frozen'); assert.equal(doc.layers.get('B').vpFrozenNew, true);
   say('Reset', 'B', 'All'); assert.deepEqual(vp[1].frozenLayers, ['B']);
-  say('?'); assert.ok(msgs.some(([m]) => /1: donuk B/.test(m)));
+  say('?'); assert.ok(msgs.some(([m]) => /1: dondurulmuş B/.test(m)));
   say('N', 'YENI1, YENI2'); assert.ok(doc.layers.get('YENI2').vpFrozenNew); assert.ok(vp[0].frozenLayers.includes('YENI1'));
   pd.undo(); assert.ok(!doc.layers.has('YENI1')); assert.deepEqual(vp[0].frozenLayers, ['B']);
   assert.deepEqual(keywordConflicts(Object.values(VPLAYER_KEYS)), []);

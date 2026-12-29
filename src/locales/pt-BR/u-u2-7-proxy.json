@@ -2,7 +2,7 @@
   "bilinmeyen uygulama": "aplicativo desconhecido",
   "PROXYSHOW 0, 1 ya da 2 olmalı": "PROXYSHOW deve ser 0, 1 ou 2",
   "Proxy (başka uygulama) nesnelerinin gösterimi: 0 gösterme, 1 kayıtlı grafik, 2 yalnız sınır kutusu": "Exibição de objetos proxy (de outros aplicativos): 0 não mostrar, 1 gráficos armazenados, 2 somente caixa delimitadora",
-  "DWG içindeki {n} özel (proxy) varlık bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
+  "DWG içindeki {n} özel (proxy) nesne bu sürümde okunamadı: gösterilmiyor ve DXF kaydına geçmez": {
     "one": "Não foi possível ler nesta versão {n} entidade personalizada (proxy) do DWG: ela não é exibida e não será incluída ao salvar em DXF",
     "many": "Não foi possível ler nesta versão {n} entidades personalizadas (proxy) do DWG: elas não são exibidas e não serão incluídas ao salvar em DXF",
     "other": "Não foi possível ler nesta versão {n} entidades personalizadas (proxy) do DWG: elas não são exibidas e não serão incluídas ao salvar em DXF"
@@ -22,7 +22,7 @@
   "çizgi kalınlığı değiştirilemez": "a espessura de linha não pode ser alterada",
   "görünürlüğü değiştirilemez": "a visibilidade não pode ser alterada",
   "Proxy nesnesi, oluşturan uygulamanın izin bayrakları nedeniyle {list} — işlem bu nesnelere uygulanmadı": "Objeto proxy: {list}, devido aos sinalizadores de permissão do aplicativo que o criou — a operação não foi aplicada a esses objetos",
-  "Proxy nesnesi patlatılamaz: oluşturan uygulama silinmesine izin vermiyor": "O objeto proxy não pode ser explodido: o aplicativo que o criou não permite que ele seja apagado",
+  "Proxy nesnesi parçalanamaz: oluşturan uygulama silinmesine izin vermiyor": "O objeto proxy não pode ser explodido: o aplicativo que o criou não permite que ele seja apagado",
   "Çizimde başka uygulamalara ait özel (proxy) nesne yok": "O desenho não contém objetos personalizados (proxy) de outros aplicativos",
   "taşı/döndür/ölçekle": "mover/rotacionar/escalar",
   "kopyala": "copiar",

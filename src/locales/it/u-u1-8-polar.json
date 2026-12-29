@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "La griglia segue la spaziatura snap",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "Opzione non supportata (la griglia è sempre adattiva, linea principale ogni 5 spaziature)",
   "Geçersiz ızgara seçeneği: {s}": "Opzione di griglia non valida: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Immettere la modalità [ON / OFF] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — Immettere la modalità [ON / OFF] <{v}>:",
   "AÇ": "ON",
   "KAPAT": "OFF",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "Previsto ON o OFF",

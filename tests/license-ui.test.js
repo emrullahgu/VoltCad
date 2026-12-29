@@ -106,7 +106,7 @@ test('giriş: rıza tarayıcıdan ÖNCE sorulur; Esc akışı iptal eder ve dü�
   assert.match(dlg.textContent, /Parolanız uygulamaya girilmez/);
   assert.equal(await signIn(), false);
   assert.match(toasts.at(-1)[0], /zaten sürüyor/, 'sessizce yok sayılmaz');
-  await click(/^İzin verme$/);
+  await click(/^İzin verilmesin$/);
   assert.equal(await p, false);
   assert.ok(!ipc.includes('license.authStart'));
 

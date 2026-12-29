@@ -4,7 +4,7 @@ import { own, sameData } from './safeobj.js';
 import { getAttr, setAttr, labelKey, panelNames, nestedCircuits, LINYE_LAYER } from './electrical.js';
 import { splitCircuitKey } from './netgraph.js';
 import { PLACED_FLAG, parsePlaced } from './panelmark.js';
-import { t } from './i18n.js';
+import { t, tOut } from './i18n.js';
 
 const stores = (project) => Object.values(project?.ext || {}).map((x) => x?.panels).filter((m) => m && typeof m === 'object' && !Array.isArray(m));
 export const put = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: true, configurable: true, writable: true }); // "__proto__" adı da güvenli
@@ -15,6 +15,30 @@ export const panelStep = (doc, label, changes, hooks, clean = !doc?.dirty) => do
 /** Geçmiş kayıtlar: onaylı ölçümün yazıldığı pano adı sonradan değişmez */
 export const HISTORY = new Set(['progress']);
 
+/** Jeneratör yük listesi (KAYIP) panodan alınan yükün adını da taşır: başvuru değişince ad da değişir, elle yazılan ad kalır ("TP-10 …" adı TP-1 başvurusunun değildir) */
+const genRefs = (project) => { const L = project?.ext?.losses?.gen?.loads; return (Array.isArray(L) ? L : []).filter((l) => l?.ref && typeof l.ref === 'string').map((l) => ({ l, ref: l.ref })); };
+const genNames = (refs) => { for (const { l, ref } of refs) if (l.ref && l.ref !== ref && typeof l.name === 'string' && l.name.startsWith(ref) && !/^[\p{L}\p{N}_.-]/u.test(l.name.slice(ref.length))) l.name = l.ref + l.name.slice(ref.length); };
+
+/**
+ * TCC çalışmasındaki cihaz panodan alındıysa panelRef taşır ('M:pano' | 'C:pano/devre'). Karşılığı silinince bağ kopar (panelLost: eski başvurusu, pano alma ve geri al cihazın panosunu ondan bilir; çalışmanın
+ * cihazı ve ayarları kalır), yoksa aynı numarayı alan yeni devreye bağlanırdı. Dönüş: koparılanlar, geri almada relinkTcc için.
+ */
+const tccDevs = (project) => { const L = project?.ext?.tcc?.devices; return Array.isArray(L) ? L.filter((d) => d && typeof d === 'object') : []; };
+const cutTcc = (project, hit) => tccDevs(project).filter((d) => typeof d.panelRef === 'string' && d.panelRef && hit(d.panelRef)).map((d) => { const q = { id: d.id, ref: d.panelRef }; d.panelLost = q.ref; delete d.panelRef; return q; });
+const relinkTcc = (project, cut) => { for (const d of tccDevs(project)) { const q = cut.find((x) => x.id === d.id); if (q && !d.panelRef && d.panelLost === q.ref) { delete d.panelLost; d.panelRef = q.ref; } } };
+/** Programın verdiği ad ("A / 1 B10", "A ana şalter") başvuruyla değişir; elle yazılan ad kalır. from / to: panonun eski ve yeni adı */
+const AUTO_TAIL = /^ (?:MCCB |[A-Za-z]{0,3})[\d.,?]+(?: \(Ir [\d.,]+\))?$/;
+const tccRefs = (project) => tccDevs(project).filter((d) => typeof d.panelRef === 'string' && d.panelRef).map((d) => ({ d, ref: d.panelRef }));
+const tccNames = (refs, from, to) => {
+  for (const { d, ref } of refs) {
+    if (!d.panelRef) { d.panelLost = ref; delete d.panelRef; continue; }
+    if (d.panelRef === ref || typeof d.name !== 'string') continue;
+    if (ref === `M:${from}`) { const T = [tOut, t].find((f) => d.name === f('{name} ana şalter', { name: from })); if (T) d.name = T('{name} ana şalter', { name: to }); continue; }
+    const was = `${from} / ${ref.slice(from.length + 3)}`;
+    if (d.name.startsWith(was) && AUTO_TAIL.test(d.name.slice(was.length))) d.name = `${to} / ${d.panelRef.slice(to.length + 3)}${d.name.slice(was.length)}`;
+  }
+};
+
 /** Pano yeniden adlandırıldı: ayarları yeni ada taşınır (yeni adın sahipsiz eski kaydı varsa yerini alır) */
 export function renamePanelData(project, from, to) {
   if (!from || !to || from === to) return;
@@ -24,6 +48,7 @@ export function renamePanelData(project, from, to) {
     delete m[from];
     put(m, to, v);
   }
+  const gen = genRefs(project), tcc = tccRefs(project);
   const pn = project?.list?.find((p) => p.name === from || p.name === to), nos = new Set((pn?.circuits || []).map((c) => String(c.no)));
   const id = idRenamer(from, to, (project?.list || []).map((p) => p.name), nos);
   for (const [sec, x] of Object.entries(project?.ext || {})) {
@@ -36,6 +61,8 @@ export function renamePanelData(project, from, to) {
     for (const k of Object.keys(x)) if (k !== 'panels' && !Object.hasOwn(rest, k)) delete x[k];
     for (const k of Object.keys(rest)) put(x, k, rest[k]);
   }
+  for (const { l, ref } of gen) if (ref === from) l.ref = to; // pano toplamı: başvuru adın kendisidir
+  genNames(gen); tccNames(tcc, from, to);
 }
 /** Panonun kendi bölümündeki numara anahtarı: "c:1", "r:1#2" (yinelenen numara), klemenste sırasıyla "x:1:3" → [bütün, baş, numara, son]. Şema cihazı, klemensi ve ek cihaz ("s:K1", "xs:X1", "e:0:0") devre değildir: "K1" numaralı devreyle karışmaz */
 const localNo = (s) => /^(x:)(.+?)((?:#\d+)?:\d+)$/.exec(s) || /^((?!(?:s|xs|e|d):)[a-z]+:)(.+?)(#\d+)?$/.exec(s);
@@ -49,6 +76,7 @@ export function dropPanelData(project, name) { for (const m of stores(project)) 
 export function dropCircuitData(project, pn, no, net = null, doc = null, shared = pn.circuits.some((c) => String(c.no) === String(no))) {
   if (shared) return net;
   const k = `${pn.name}/${no}`, ids = new Set([`B:${k}`, `C:${k}`, `circuit:${k}`, k, `c:${pn.name}:${no}`]);
+  cutTcc(project, (ref) => ref === `C:${k}`);
   const mine = (s) => localNo(s)?.[2] === String(no); // panonun kendi bölümünde yalnız numarayla tutulan kayıt (PANOYERLESIM kilitli yeri "c:1", "x:1:2"…)
   const drop = (o, depth = 0, has = (s) => ids.has(s)) => {
     if (!o || typeof o !== 'object' || ArrayBuffer.isView(o) || depth > 12) return;
@@ -79,6 +107,7 @@ export function dropDocData(doc, panels, net = false) {
 /**
  * Panoyu siler; tali panoları üst panosuna bağlanır. Onlar, silinen panoda tanımlı topraklama sistemini (pano alanı ya da ağdaki bara kaydı) ve
  * kök silindiyse besleme şeklini alır: yoksa TT tesis TN sayılır, Σ%e sınırı değişir (tali panonun kendi besleme alanı pencerede kapalıdır, hesapta kullanılmaz).
+ * Dönüş: bağı koparılan TCC cihazları (cutTcc).
  */
 export function deletePanel(project, pn, net = null) {
   const busSys = (n) => net?.buses?.find((b) => b?.name === n)?.sys || '', sys = pn.sys || busSys(pn.name);
@@ -88,7 +117,9 @@ export function deletePanel(project, pn, net = null) {
     if (sys && !p.sys && !busSys(p.name)) p.sys = sys;
   }
   dropPanelData(project, pn.name);
+  const own1 = panelOwner(new Set(project.list.map((p) => p.name)), new Map()), cut = cutTcc(project, (ref) => own1(ref) === pn.name);
   project.list.splice(project.list.indexOf(pn), 1);
+  return cut;
 }
 
 /**
@@ -108,8 +139,8 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
     if (i < 0 || P.list.length < 2) return;
     const kids = P.list.filter((p) => p !== pn && p.parent === pn.name).map((p) => ({ p, name: p.name, was: pickF(p) }));
     const data = Object.entries(P.ext || {}).map(([sec, x]) => { const m = x?.panels, v = m && typeof m === 'object' && !Array.isArray(m) ? own(m, pn.name) : undefined; return v === undefined ? null : { sec, v }; }).filter(Boolean);
-    deletePanel(P, pn, net);
-    back = { docData: dropDocData(doc, [pn]), i, data, kids: kids.map((k) => ({ ...k, now: pickF(k.p) })) };
+    const cut = deletePanel(P, pn, net);
+    back = { cut, docData: dropDocData(doc, [pn]), i, data, kids: kids.map((k) => ({ ...k, now: pickF(k.p) })) };
     current(P.list[0]); save();
   };
   const restore = () => {
@@ -118,7 +149,7 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
     P.list.splice(Math.min(back.i, P.list.length), 0, pn);
     for (const { sec, v } of back.data) { const x = (P.ext ||= {})[sec] ||= {}, m = x.panels ||= {}; if (own(m, pn.name) === undefined) put(m, pn.name, v); }
     for (const { p: p0, name: n0, was, now } of back.kids) { const p = find(P, p0, n0); if (p) FIELDS.forEach((k, j) => { if ((Object.hasOwn(p, k) ? p[k] : undefined) !== now[j]?.v) return; if (was[j]) p[k] = was[j].v; else delete p[k]; }); }
-    back.docData(false); back = null; current(pn); save();
+    relinkTcc(P, back.cut); back.docData(false); back = null; current(pn); save();
   };
   remove();
   panelStep(doc, t('Pano silindi: {name}', { name: pn.name }), [], { undo: restore, redo: remove });
@@ -157,13 +188,16 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
   const known = track.known, own0 = known?.get(c) || no, twin = pn.circuits.some((q) => q !== c && String(q.no) === own0);
   const net0 = doc?.net ?? null, was = copy();
   pn.circuits.splice(i, 1);
+  const cutRef = `C:${name}/${own0}`, linked = tccRefs(project()).filter((q) => q.ref === cutRef).map((q) => q.d.id);
   const kept = dropCircuitData(project(), pn, own0, net0, doc, known ? [...known].some(([q, n]) => q !== c && n === own0) : twin);
   known?.delete(c);
   if (kept !== net0) doc.net = kept;
   const ren = [...(track(false) || [])].filter(([, b]) => b != null), back = ren.map(([a, b]) => [b, a]);
   save();
   if (!doc) return;
-  const net1 = doc.net ?? null, now = copy(), swap = (p, from, to, m) => swapState(from, to, () => { // arada başka yoldan değişen bölümde yalnız numaralar çevrilir
+  const cut = linked.filter((id) => tccDevs(project()).some((d) => d.id === id && !d.panelRef)).map((id) => ({ id, ref: cutRef }));
+  const net1 = doc.net ?? null, now = copy(), swap = (p, from, to, m, first = () => {}) => swapState(from, to, () => { // arada başka yoldan değişen bölümde yalnız numaralar çevrilir
+    first();
     const M = new Map(m); if (!M.size) return;
     for (const q of p.circuits) q.no = M.get(String(q.no)) ?? q.no;
     renumberCircuitData(project(), p.name, M); renumberDocData(doc, project(), p.name, M);
@@ -178,13 +212,13 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
       const x = twin ? null : p.circuits.find((q) => String(q.no) === own0), // twin: numara silerken de yineleniyordu, öbür satıra dokunulmaz
         used = new Set([own0, ...p.circuits.map((q) => String(q.no))]);
       if (x) { let n = 1; while (used.has(String(n))) n++; moved = { x, to: String(n) }; renum(p, x, moved.to); }
-      swap(p, now, was, back); if (net1 !== net0) doc.net = net0;
+      swap(p, now, was, back); relinkTcc(project(), cut); if (net1 !== net0) doc.net = net0;
       p.circuits.splice(Math.min(i, p.circuits.length), 0, c); save();
     },
     redo: () => {
       const p = panel(), k = !p ? -1 : p.circuits.includes(c) ? p.circuits.indexOf(c) : String(p.circuits[i]?.no) === own0 ? i : p.circuits.findIndex((x) => String(x.no) === own0); if (k < 0) return;
       [c] = p.circuits.splice(k, 1); // kopyalanan projede silinen satır geri gelir
-      swap(p, was, now, ren); if (net1 !== net0) doc.net = net1;
+      swap(p, was, now, ren, () => { if (cut.length) cutTcc(project(), (ref) => ref === cutRef); }); if (net1 !== net0) doc.net = net1;
       if (moved && p.circuits.includes(moved.x) && String(moved.x.no) === moved.to && !p.circuits.some((q) => String(q.no) === own0)) renum(p, moved.x, own0);
       moved = null;
       save();
@@ -317,7 +351,9 @@ export function renumberCircuitData(project, panel, map, net = null) {
     else for (const [k, v, , v0] of ent) if (v !== v0) o[k] = v;
     for (const v of Object.values(o)) visit(v, f, depth + 1);
   };
+  const gen = genRefs(project), tcc = tccRefs(project);
   for (const [sec, x] of Object.entries(project?.ext || {})) if (!HISTORY.has(sec)) visit(x, id);
+  genNames(gen); tccNames(tcc, panel, panel);
   for (const m of stores(project)) visit(own(m, panel), local);
   if (!net) return net;
   const N = structuredClone(net);
@@ -394,6 +430,12 @@ export function renameNet(net, from, to, names = []) {
   return JSON.stringify(N) === JSON.stringify(net) ? net : N;
 }
 
+const PANEL_VIEWS = ['cabinetPanel', 'cabview', 'cabnc', 'cab3b'];
+/** Ön görünüş bloklarının ve paftadaki ön görünüşlerin sahibi (blok ve pafta geri alma adımında değildir: iki yönde de yerinde değişir) */
+function renameFront(doc, from, to, names) {
+  for (const n of names) { const b = doc.blocks?.get(n); if (b?.cabinetPanel === from) b.cabinetPanel = to; }
+  for (const L of doc.layouts || []) for (const e of L._doc ? [...L._doc.items.values()].map((x) => x.e) : L.entities || []) if (e?.cabinetPanel === from && names.includes(e.name)) e.cabinetPanel = to;
+}
 /** Çizimde pano adını taşıyan nesnelerin değişikliği: sembol PANO özniteliği, linye güzergâhı ve etiketi, kablo etiketi, sanal kablolama */
 export function renamePanelChanges(doc, from, to, names = []) {
   const all = panelNames(doc, names), out = [], mine = (key) => typeof key === 'string' && splitCircuitKey(key, all)?.pano === from;
@@ -407,7 +449,8 @@ export function renamePanelChanges(doc, from, to, names = []) {
     const tx = e.type === 'TEXT' && typeof e.text === 'string' && e.text.startsWith(from + '/') && (lb || ((e.layer === LINYE_LAYER || e.layer === 'E-KABLO-ETIKET') && mine(labelKey(e.text, all))));
     const nm = e.type === 'TEXT' && e.layer === 'E-PANO' && e.text === from; // pano sembolünün yanındaki ad
     const cz = e[PLACED_FLAG] && parsePlaced(e[PLACED_FLAG]), sld = cz?.kind === 'tek' && cz.name === from; // yerleştirilmiş tek hat: SEMAGUNCELLE yeni adlı panoyu bulsun
-    if (!pano && !rt && !lb && !tx && !vw && !nm && !arc && !tray && !sld) continue;
+    const gor = PANEL_VIEWS.filter((k) => typeof e[k] === 'string' && (e[k] === from || (k === 'cab3b' && e[k].startsWith(`${from}|`)))); // pano görünüşleri: yazıları eski kalır, sahibi yeni adı izler
+    if (!pano && !rt && !lb && !tx && !vw && !nm && !arc && !tray && !sld && !gor.length) continue;
     const after = structuredClone(e);
     if (pano) setAttr(doc, after, 'PANO', to);
     if (rt) after._circuit = key(e._circuit);
@@ -418,6 +461,7 @@ export function renamePanelChanges(doc, from, to, names = []) {
     if (arc) after._arc.bus = ab;
     if (tray) after._tray3dRoute = tr;
     if (sld) after[PLACED_FLAG] = `tek|${cz.sig}|${to}`;
+    for (const k of gor) after[k] = to + e[k].slice(from.length);
     out.push({ id, before: structuredClone(e), after });
   }
   return out;
@@ -463,10 +507,12 @@ export function renamePanel({ project, doc, pn, to, save = () => {} }) {
   const schem = renameSchem(doc, from, to, names, true);
   // yeni adın sahipsiz eski kaydı (silinmiş pano) geri almada eski yerine döner, yeniden adlandırılan panoya karışmaz
   const S = settingsState(project, doc), was = S.take(), loose = new Set(project().list.filter((x) => x.parent === to).map((x) => x.name));
+  const front = [...(doc.blocks || [])].filter(([n, q]) => q?.cabinetPanel === from || changes.some((c) => c.before.cabinetPanel === from && c.before.name === n)).map(([n]) => n);
   let after = null;
   const apply = (a, b, net) => {
     const P = project(), p = P?.list?.find((x) => x === pn) || P?.list?.find((x) => x.name === a);
     if (p?.name !== a || P.list.some((x) => x !== p && x.name === b)) return false;
+    renameFront(doc, a, b, front);
     if (schem) renameSchem(doc, a, b, P.list.map((x) => x.name));
     for (const x of P.list) if (x.parent === a && !(a === to && loose.has(x.name))) x.parent = b;
     renamePanelData(P, a, b);

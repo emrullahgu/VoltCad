@@ -223,7 +223,7 @@ export function scanDxfTableProps(text) {
     if (g.has(280) ? parseInt(g.get(280), 10) === 0 : flags[0] === 0) o.explodable = false;
     if (g.has(281) ? parseInt(g.get(281), 10) === 1 : flags[1] === 1) o.scaleUniform = true;
     const ba = vx.find((p) => p[0] === 1000 && isBlockAnno(p[1]))?.[1];
-    if (acadAnnoFlag(xd.get('AcadAnnotative'))) o._acAnno = o.annotative = true;
+    if (acadAnnoFlag(xd.get('ACADANNOTATIVE'))) o._acAnno = o.annotative = true;
     if (ba) { if (ba.endsWith('1')) o.annotative = true; else delete o.annotative; }
     const ds = vx.findIndex((p) => p[0] === 1000 && p[1] === DYN_STATE), dv = ds >= 0 ? vx.slice(ds + 1, ds + 4) : [];
     if (dv.length === 3 && dv[0][0] === 1000 && dv[1][0] === 1000) o._dynOf = { block: decodeU(dv[0][1]), state: decodeU(dv[1][1]), at: parseInt(dv[2][1], 10) || 0 };

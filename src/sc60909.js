@@ -89,11 +89,19 @@ export function feederBuswayZ(f, { loop = false, c = 1.2 } = {}) {
   const bw = f?.busway;
   const n = (v) => { const x = +String(v ?? '').replace(',', '.'); return Number.isFinite(x) && x > 0 ? x : null; };
   if (!bw || typeof bw !== 'object' || !n(bw.R20) || !n(bw.In)) return null;
-  const L = n(f.L) ?? n(bw.L) ?? 0;
+  const L = buswayLen(f) ?? 0;
   const R20 = n(bw.R20) / 1000, X = (n(bw.X) ?? 0) / 1000, Rpe = (n(bw.Rpe) ?? n(bw.R20)) / 1000;
   if (loop) return { R: c * (R20 + Rpe) * L, X: 2 * X * L };
   return { R: R20 * L, X: X * L };
 }
+
+/** Bara kanalının boyu [m]: satırın L'si, boş ya da 0 ise tip kopyasındaki L. Yazılmış 0 bilinen değerdir; boş, eksi ya da okunamayan: null */
+export function buswayLen(f) {
+  const n = (v) => (v == null || v === '' ? null : +String(v).replace(',', '.')), L = n(f?.L), T = n(f?.busway?.L);
+  return L == null || L === 0 ? (T > 0 ? T : L) : L > 0 && L < Infinity ? L : null;
+}
+/** Bara kanalının empedansını bilinmez kılan girdi: 'R' (In, R′20) | 'L' | 'X' ya da null */
+export const buswayMiss = (f) => (!feederBuswayZ(f) ? 'R' : buswayLen(f) == null ? 'L' : f.busway.X == null || f.busway.X === '' || !(+String(f.busway.X).replace(',', '.') >= 0) ? 'X' : null);
 
 /**
  * Proje zinciri: kaynak (şebeke + trafo) → kök panoların beslemesi → tali panolar.
@@ -114,7 +122,7 @@ export function projectShortCircuit(src, list) {
     const par = pn.parent && byName.get(pn.parent);
     const base = par && depth < 50 ? zOf(par, depth + 1) : Z0;
     const f = pn.feeder || {};
-    const Z = add(base, feederBuswayZ(f) || cableZ({ L: f.L, S: f.S, mat: f.mat, x: pn.x ?? 0.08, n: f.n })); // d3b/busbar-fix: bara kanalı beslemesi
+    const Z = add(base, feederBuswayZ(f) || (f.busway ? cplx() : cableZ({ L: f.L, S: f.S, mat: f.mat, x: pn.x ?? 0.08, n: f.n }))); // d3b/busbar-fix: bara kanalı beslemesi; tipi eksikse eski kablo değil 0 (üst sınır)
     out.set(pn.name, { Z, sc: shortCircuit(Z, { Un, c }) });
     return Z;
   };

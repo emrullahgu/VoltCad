@@ -15,7 +15,7 @@
   "çizgi tipi {c}": "선종류 {c}",
   "kalınlık {c}": "선가중치 {c}",
   "saydamlık %{c}": "투명도 {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "뷰포트 {n}: 동결 {list}, 재지정 {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "뷰포트 {n}: 동결 {list}, 재지정 {list2}",
   "Pencerede dondur": "뷰포트에서 동결",
   "Pencerede çöz": "뷰포트에서 동결 해제",
   "Pencere görünürlüğünü sıfırla": "뷰포트 가시성 재설정",
@@ -34,11 +34,11 @@
   "Saydamlık 0–90 arasında olmalı": "투명도는 0–90 사이여야 합니다",
   "Katman adları (virgülle, * ? kullanılabilir)": "도면층 이름(쉼표로 구분, * ? 사용 가능)",
   "Bu paftada pencere yok.": "이 배치에는 뷰포트가 없습니다.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "모든 뷰포트에서 동결할 새 도면층의 이름",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "모든 뷰포트에서 동결할 새 도면층의 이름",
   "Geçersiz katman adı: {c}": "잘못된 도면층 이름: {c}",
   "Bu adlarda katman zaten var.": "이 이름의 도면층이 이미 있습니다.",
-  "Pencerelerde donuk yeni katman": "뷰포트에서 동결된 새 도면층",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "뷰포트에서 동결된 새 도면층",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "other": "도면층 {n}개가 추가되었습니다. 모든 뷰포트에서 동결됩니다"
   },
   "Varsayılanı değişecek katmanlar": "기본값을 변경할 도면층",
@@ -58,7 +58,7 @@
   "Yeni pencerelerde dondur": "새 뷰포트에서 동결",
   "Kalınlık (mm)": "선가중치(mm)",
   "Saydamlık %": "투명도 %",
-  "Yeni pencerede donuk": "새 뷰포트에서 동결됨",
+  "Yeni pencerede dondurulmuş": "새 뷰포트에서 동결됨",
   "{n} katman daha var; aramayla daraltın": {
     "other": "도면층이 {n}개 더 있습니다. 검색으로 목록을 좁히십시오"
   },

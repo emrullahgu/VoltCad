@@ -164,10 +164,11 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       try { fx = fixForkColors(bytes, scan); bytes = fx.bytes; } catch { /* kap çözülemedi */ }
       rgbLeft = fx ? fx.rgbLeft : Infinity;
       if (!fx || fx.left) notes.push(N_('Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG\'ye yazılamadı'));
+      if (fx?.tagLeft) notes.push(dwgMsg(N_('{n} öznitelik etiketi DWG\'ye yazılamadı'), { n: fx.tagLeft }));
       if (fw.rc) notes.push(dwgMsg(N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'), { code: fw.rc, names: dwgErrorNames(fw.rc).join(', ') }));
     } catch (err) {
       if (backend === 'wasm') throw err;
-      notes.push(dwgMsg(N_('LibreDWG bileşeni yazamadı ({err}); yerleşik yazıcıya geçildi'), { err: err.message }));
+      notes.push(dwgMsg(N_('LibreDWG bileşeni yazamadı ({err}); yerleşik kayıt modülüne geçildi'), { err: err.message }));
     }
   } else if (backend === 'wasm') throw new Error(N_('LibreDWG yazma bileşeni bulunamadı'));
   if (!bytes) { const P = parseDxfPairs(dxfText); if (fixChains(P)) scan = scanDxf(serializeDxfPairs(P)); const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }

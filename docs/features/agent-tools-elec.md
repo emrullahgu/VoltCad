@@ -1,6 +1,6 @@
 # Ajan elektrik araçları (agent-tools-elec, Dalga 4C)
 
-Yapay zekâ ajanının elektrik tasarım araçları: kablo kesiti, pano çizelgesi, otomatik devre, aydınlatma yerleşimi,
+Yapay zekâ ajanının elektrik tasarım araçları: kablo kesiti, pano cetveli, otomatik devre, aydınlatma yerleşimi,
 tesisat denetimi ve kısa devre. Çekirdek (döngü, araç kaydı, öneri modeli) `agent-core` birimindedir
 ([agent-core](agent-core.md)); CAD araçları [agent-tools-cad](agent-tools-cad.md) birimindedir. Bu birim yalnız
 araçları ekler.

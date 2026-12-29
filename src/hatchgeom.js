@@ -137,7 +137,8 @@ function textBox(list) {
     const w = textWidth(p.str, p.h) * (p.wf || 1), u = p.x * c + p.y * s, v = -p.x * s + p.y * c;
     const a = p.ha === 'center' ? u - w / 2 : p.ha === 'right' || p.ha === 'end' ? u - w : u;
     const b = p.va === 'middle' ? v - p.h / 2 : p.va === 'top' || p.va === 'hanging' ? v - p.h : v;
-    u0 = Math.min(u0, a); u1 = Math.max(u1, a + w); v0 = Math.min(v0, b - (p.va === 'bottom' ? 0 : p.h * 0.1)); v1 = Math.max(v1, b + p.h); h = Math.max(h, p.h);
+    u0 = Math.min(u0, a, a + w); u1 = Math.max(u1, a, a + w); // wf < 0: ters yazı
+    v0 = Math.min(v0, b - (p.va === 'bottom' ? 0 : p.h * 0.1)); v1 = Math.max(v1, b + p.h); h = Math.max(h, p.h);
   }
   const m = h * 0.3;
   u0 -= m; v0 -= m; u1 += m; v1 += m;

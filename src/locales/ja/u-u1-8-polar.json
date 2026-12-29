@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "グリッドはスナップ間隔に従います",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "このオプションはサポートされていません（グリッドは常にアダプティブで、主線は 5 間隔ごと）",
   "Geçersiz ızgara seçeneği: {s}": "無効なグリッド オプションです: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — モードを入力 [ON / OFF] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — モードを入力 [ON / OFF] <{v}>:",
   "AÇ": "オン",
   "KAPAT": "オフ",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "ON または OFF を指定してください",

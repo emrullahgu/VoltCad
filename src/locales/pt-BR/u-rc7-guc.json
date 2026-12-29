@@ -1,5 +1,5 @@
 {
-  "{up} / {down}: değer önerilmedi, çift her arıza durumunda değerlendirilemedi ({reason})": "{up} / {down}: nenhum valor sugerido, o par não pôde ser avaliado em todos os casos de falta ({reason})",
+  "{up} / {down}: değer önerilmedi, çift her arıza durumunda kontrol edilemedi ({reason})": "{up} / {down}: nenhum valor sugerido, o par não pôde ser avaliado em todos os casos de falta ({reason})",
   "Kablo Um (kV)": "Um do cabo (kV)",
   "Kablo uzunluğu": "Comprimento do cabo",
   "Gerilim düşümü sınırı (%)": "Limite de queda de tensão (%)",
@@ -50,8 +50,8 @@
   "Ib: yük akışından (sürücünün giriş güç katsayısıyla)": "Ib: do fluxo de potência (com o fator de potência de entrada do inversor)",
   "Ib: \"{mode}\" işletme modundaki giriş akımı (PANO ile aynı)": "Ib: corrente de entrada no modo de operação \"{mode}\" (igual ao PANEL)",
   "Ib: anma gerilimindeki talep akımı (PANO ile aynı)": "Ib: corrente de demanda na tensão nominal (igual ao PANEL)",
-  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, cihazın açmama sınırını aşıyor — kontrol edilemedi": "O fluxo de potência dá {I} A > 1,05·In: com a tensão reduzida no fim da linha, a corrente ultrapassa o limite de não atuação do dispositivo — não verificável",
-  "Yük akışında (düşen gerilimle) {I} A; cihazın açmama sınırı 1,05·In = {In} A aşılmıyor": "O fluxo de potência (com tensão reduzida) dá {I} A; o limite de não atuação do dispositivo 1,05·In = {In} A não é ultrapassado",
+  "Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi": "O fluxo de potência dá {I} A > 1,05·In: com a tensão reduzida no fim da linha, a corrente ultrapassa a menor corrente convencional de não atuação, adotada como limite (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — não verificável",
+  "Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor": "O fluxo de potência (com tensão reduzida) dá {I} A; a menor corrente convencional de não atuação 1,05·In = {In} A não é ultrapassada",
   "Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır": "Fonte adicional cuja corrente não pode ser calculada: {list}. A corrente máxima de curto-circuito é apenas um limite inferior",
   "Kesiti büyütün ya da hattı kısaltın": "Aumente a seção ou encurte a linha",
   "Kesiti büyütün ya da koruma süresini kısaltın": "Aumente a seção ou reduza o tempo de proteção",

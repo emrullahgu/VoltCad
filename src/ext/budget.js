@@ -8,6 +8,7 @@
 // Kalıcılık: proje eklenti verisi extData('budget') (.vcad): seçili şablon, hazırlayan, projeye özel şablonlar, hatırlanan
 // sütun eşlemeleri (başlık imzasına göre). Belge: docs/features/budget.md
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSource, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   parseSpecForm, normalizeSpec, buildSpec, catalogLinks, specText, specReportRows, specTableRows, specPdf, SPEC_SOURCE, SPEC_STATUS,
 } from '../spec/sartname.js';
@@ -19,13 +20,14 @@ import { readPdfTable, priceListPdf } from '../prices-pdf.js';
 import { loadPdfjs } from '../pdfimport.js';
 import { readWorkbook, writeXlsx, XLSX_MIME } from '../xlsx.js';
 import { autoMatch, replaceList } from '../boqcost.js';
-import { compute, costState, refreshCostView, lostNote } from './boqcost.js';
+import { compute, costState, refreshCostView, lostNote, priceChoice } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState, selectedForms } from './reports.js';
 import { t, tOut } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { itemOut, todayIso } from '../i18nout.js';
 import { DocxDoc, DOCX_MIME } from '../docx.js';
+import { effectiveBlockName } from '../dxf/effname.js';
 
 const KEY = 'budget';
 
@@ -55,6 +57,7 @@ export function budgetState() {
   if (!st.profiles || typeof st.profiles !== 'object') st.profiles = {};
   return st;
 }
+registerExtBlank(KEY, budgetState);
 const persist = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 
 /** Tüm şablonlar: yerleşik + projeye özel (aynı kimlikte proje şablonu kazanır) */
@@ -76,7 +79,7 @@ function modelInserts() {
   const d = getHost()?.modelDoc;
   if (!d?.order) return [];
   const out = [];
-  for (const id of d.order) { const e = d.items.get(id)?.e; if (e?.type === 'INSERT' && e.catalogId) out.push(e); }
+  for (const id of d.order) { const e = d.items.get(id)?.e; if (e?.type === 'INSERT' && e.catalogId) { const name = effectiveBlockName(d, e.name); out.push(name === e.name ? e : { ...e, name }); } } // dinamik blok örneği (*U12) keşifte kaynak bloğunun adıyla sayılır
   return out;
 }
 const baseName = (H) => String(H?.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
@@ -305,9 +308,13 @@ export async function priceImportFlow(file = null) {
     if (!cfg.ok) throw new Error(t('Sütun eşlemesi kurulamadı: {v} yok', { v: cfg.missing.join(', ') }));
     const r = parseWithMapping(s, cfg, { name: f.name.replace(/\.[^.]+$/, ''), currency: st.currency, source: f.name });
     if (r.errors.length) throw new Error(r.errors.join('; '));
-    return { ...importParsedList(r.list, { sig: cfg.sig, cfg }), warnings: r.warnings };
+    const out = { ...importParsedList(r.list, { sig: cfg.sig, cfg }), warnings: r.warnings };
+    await priceChoice(out.list.id);
+    return out;
   }
-  return wizard(H, f, src, sheets, st);
+  const done = await wizard(H, f, src, sheets, st);
+  if (done) await priceChoice(done.list.id);
+  return done;
 }
 
 function wizard(H, f, src, sheets, st) {

@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "يُكتب سعر الوحدة في العقد بأربع خانات عشرية؛ وبسبب التقريب يصبح مبلغ التقدير {from} قيمة عقد {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "لا يمكن تحويل كمية بوحدة {a} إلى {b}؛ لم تُكتب أي كمية. صحّح وحدة البند أو أدخل الكمية يدويًا.",
+  "Onay anındaki fiyat farkı girdileri": "مُدخلات فروق الأسعار عند الاعتماد",
+  "Karşılaştırma tarihi": "تاريخ المقارنة",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "يُكتب في مستند المستخلص المعتمد المقارنة المحفوظة عند الاعتماد وليس هذه المقارنة.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "قُرّبت أسعار الوحدة في العقد إلى 4 خانات عشرية: مبلغ التقدير {from} {cur}، قيمة العقد المجمّدة {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "يمكن أن يحتوي سعر الوحدة على 4 خانات عشرية كحد أقصى",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "اعتُمد المستخلص رقم {no} في إصدار أقدم: بيانات المشروع والأطراف والتحذيرات والمعامل B ونسب الخصومات ومقارنة الكميات عند الاعتماد غير مسجّلة، ولذلك لم تُكتب",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "هذه المقارنة غير محدّثة: تغيّر حصر الكميات بعدها. أعد إجراءها.",
+  "Onay tarihi": "تاريخ الاعتماد",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "لم يُحتسب: أُدخلت كمية تراكمية للبند",
+  "hesaba katılmadı: ifade hatalı": "لم يُحتسب: خطأ في التعبير",
+  "hesaba katılmadı: kalem sözleşmede yok": "لم يُحتسب: البند غير موجود في العقد"
+}

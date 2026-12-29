@@ -25,10 +25,10 @@ test('lisanssız üretim izinsiz üretim değildir; verim menüsü üretimdir; t
 });
 
 test('yazılacak sözcük programın kabul ettiği sözcüktür', () => {
-  const hint = ja['Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
+  const hint = ja['Filtre: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'], words = hint.slice(hint.indexOf('a*b')).match(/\([^()]+\)/g);
   assert.equal(words.length, 2);
   assert.deepEqual(words.map((w) => ['', 'x'].map((t) => compileFilter(w)(t, t))), [[true, false], [false, true]]);
-  for (const [, s] of all.filter(([k]) => /Süzgeç: metin, =tam/.test(k))) assert.match(s, /\(bos\)/);
+  for (const [, s] of all.filter(([k]) => /Filtre: metin, =tam/.test(k))) assert.match(s, /\(bos\)/);
   const [, head] = all.find(([k]) => k.startsWith('up_id;down_id'));
   const { rows } = parseSelectivityTable(`${head.split(' ')[0]}\nQ1;Q2;5;;Katalog 7;2026-01-02`);
   assert.deepEqual([rows[0].source, rows[0].date], ['Katalog 7', '2026-01-02']);

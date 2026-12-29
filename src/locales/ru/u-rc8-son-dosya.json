@@ -1,0 +1,32 @@
+{
+  "Çok kılavuzlu not stilleri (MLEADERSTYLE)…": "Стили примечаний с мультивыноской (MLEADERSTYLE)…",
+  "Çok kılavuzlu notları hizala (MLEADERALIGN)": "Выровнять примечания с мультивыноской (MLEADERALIGN)",
+  "Çok kılavuzlu notları topla (MLEADERCOLLECT)": "Собрать примечания с мультивыноской (MLEADERCOLLECT)",
+  "DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Не записывается в файл DXF / DWG: {list}. Эти данные хранятся только на этом компьютере и появятся при повторном открытии этого файла. Тексты, видимые в основной надписи, записываются в файл при сохранении чертежа. Если вы перемещаете файл или передаёте его другим, сохраните чертёж как .vcad.",
+  "Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).": "Текущий: {k}. Параметры листа сохраняются вместе с чертежом (.vcad и DXF).",
+  "Bu sınırın içinde önceki modüller var": "Внутри этой границы есть прежние модули",
+  "Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.": "Модулей на чертеже без записи в этом проекте: {n} (DXF и DWG не содержат запись о размещении). Если оставить оба набора, модули наложатся, а ведомость посчитает оба.",
+  "Eskileri sil ve yerleştir": "Удалить старые и разместить",
+  "Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.": "Если не сохранить, будут удалены также сведения о проекте и данные щитов, введённые после последнего сохранения (если его не было — после открытия).",
+  "arazi yüzeyleri": "поверхности рельефа",
+  "GES yerleşimleri": "размещения СЭС",
+  "GES string tasarımları ve hesapları": "проекты стрингов СЭС и расчёты",
+  "ilerleme ve hakediş kayıtları": "записи о ходе работ и актировании",
+  "keşif, maliyet ve şartname verisi": "данные ведомостей, стоимости и технических условий",
+  "aydınlatma verisi": "данные освещения",
+  "pano yerleşimi ve kablolaması": "компоновка и монтаж щита",
+  "proje kataloğu": "каталог проекта",
+  "rapor ve revizyon bilgileri": "сведения отчётов и ревизий",
+  "yayın listesi ve tablo düzenleri": "список публикации и макеты таблиц",
+  "proje bilgileri (DWGPROPS)": "сведения о проекте (DWGPROPS)",
+  "öbür hesap ayarları ve sonuçları": "прочие параметры и результаты расчётов",
+  "Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.": "Полосы: сплошная линия — наибольшее время срабатывания (полное время отключения), штриховая — наименьшее (преддуговое время); заливка — поле допуска. MCB: точки по IEC 60898-1, п. 8.6.1; MCCB с ТМ-расцепителем: условные токи по IEC 60947-2 (1,05 / 1,30·Ir) и Ii ±20 % — форма тепловой зоны является допущением проекта; ETU: L t = tr·(6·Ir/I)², S — постоянная tsd или I²t, I — мгновенная, G — от замыкания на землю; допуски — редактируемые значения по умолчанию. Характеристики предохранителей не поставляются: вводится таблица точек производителя или оцифрованная; для gG действуют условные точки по IEC 60269-1, табл. 2, контрольные значения проверяются по таблице пользователя. Кабель: IEC 60364-4-43, 434.5.2, t = (k·S/I)² (t ≤ 5 с, k по табл. 43A); стойкость трансформатора — IEC 60076-5, 4.1.2–4.1.3 (2 с), точки броска тока намагничивания и пуска двигателей — допущения проекта. При пересечениях ниже 80 мс сравнение характеристик недействительно: определяющей является таблица селективности производителя (CSV).",
+  "Sınır noktası tablosu okunamadı": "Не удалось прочитать таблицу контрольных значений",
+  "Sigorta sınır noktası tablosu (IEC 60269-2'den sayısallaştırdığınız): {n} satır": {
+    "one": "Таблица контрольных значений предохранителей (оцифрована вами по IEC 60269-2): {n} строка",
+    "few": "Таблица контрольных значений предохранителей (оцифрована вами по IEC 60269-2): {n} строки",
+    "many": "Таблица контрольных значений предохранителей (оцифрована вами по IEC 60269-2): {n} строк",
+    "other": "Таблица контрольных значений предохранителей (оцифрована вами по IEC 60269-2): {n} строки"
+  },
+  "{dev}: sizin sınır noktası tablonuz kullanıldı": "{dev}: использована ваша таблица контрольных значений"
+}

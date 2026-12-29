@@ -17,8 +17,9 @@
 //   IEC 60364-4-43 md. 434: aşırı yük ve ısıl dayanım sağlanırsa kısa devre dinamik dayanımı varsayılabilir (Ipk yoksa bilgi notu).
 import { voltageDrop } from '../calc.js';
 import { RHO20, ALPHA20 } from '../losses.js';
-import { shortCircuit, projectShortCircuit } from '../sc60909.js';
+import { shortCircuit, projectShortCircuit, buswayLen } from '../sc60909.js';
 import { ikMinText } from '../rules/panel-level.js';
+import { rowKey } from '../loadwords.js';
 import { overall, judge, given, cosGiven, lvVolt } from '../verdict.js';
 import { t, numLocale, localeNum } from '../i18n.js';
 
@@ -94,9 +95,9 @@ export function buswayFromRecord(rec) {
  */
 export function normBuswayRef(raw, L = null) {
   if (!raw || typeof raw !== 'object') return null;
-  const t = normalizeBuswayType({ ...raw, id: raw.type || raw.id });
+  const t = normalizeBuswayType({ ...raw, id: raw.type || raw.id || raw.name || '?' });
   if (!t) return null;
-  const o = { ...t, type: t.id, L: pos(L) ?? pos(raw.L) };
+  const o = { ...t, type: t.id, L: pos(buswayLen({ L, busway: raw })) };
   delete o.id;
   o.dist = raw.dist === 'uniform' ? 'uniform' : 'end';
   if (Array.isArray(raw.taps)) {
@@ -172,6 +173,8 @@ export function buswayDrop({ bw, L = null, I = null, P = null, cos = 0.9, U = 40
   const tp = Array.isArray(taps) ? taps : Array.isArray(bw.taps) ? bw.taps : null;
   if (tp && tp.length) {
     const list = tp.filter((t) => t.pos >= 0 && t.pos <= Lm + 1e-9).map((t) => ({ pos: t.pos, I: pos(t.I) ?? (pos(t.P) ? (t.P * 1000) / (Math.sqrt(3) * U * cos) : 0) })).sort((a, b) => a.pos - b.pos);
+    const fark = (pos(I) ?? 0) - list.reduce((s, t) => s + t.I, 0);
+    if (fark > 1e-9) list.push({ pos: Lm, I: fark }); // çıkış listesinde olmayan yük kanalın ucunda sayılır: eksik liste düşümü küçültmez
     let prev = 0, rest = list.reduce((s, t) => s + t.I, 0), dU = 0;
     const segments = [];
     for (const t of list) {
@@ -201,8 +204,23 @@ export function kTemp(bw, Ta) {
 }
 
 /**
+ * Bara kanalının düzeltilmiş akım taşıma kapasitesi Iz = In·kT·kH·kM — PANO, BOYUTLANDIR, BARAKANALI ve raporların tek kaynağı.
+ * s: proje ayarları {Ta, kH, kM}. miss: bilinmeyen düzeltme girdileri (Iz o zaman yalnız üst sınırdır: "uygun" kanıtı olamaz).
+ */
+export function buswayIz(bw, s) {
+  bw = normalizeBuswayType({ ...bw, id: '?' }) || bw; // satırdaki ham kopya: virgüllü ya da sırasız kT tablosu BARAKANALI ile aynı okunur
+  const In = pos(bw?.In), Ta = num(s?.Ta), kTab = Array.isArray(bw?.kT) && bw.kT.length ? bw.kT : null, kt = kTemp(bw, Ta);
+  const k2 = (k) => { const v = s?.[k]; return v == null || (num(v) > 0 && num(v) <= 2) ? null : k; }; // üst sınır olabilirlik ölçütüdür
+  if (!In || !pos(bw.R20)) return { In, kT: 1, kH: 1, kM: 1, k: 1, Iz: null, kt, miss: ['bwR'] };
+  // kT tablosu var ama ortam sıcaklığı yok ya da tablonun üstünde; tablo yok ama ortam, tipin başvuru sıcaklığının üstünde
+  const miss = [In > 2e4 && 'In', kTab && (Ta == null || Ta > kTab[kTab.length - 1][0] + 1e-9) && 'Ta', !kTab && Ta > (pos(bw.Ta0) ?? 35) && 'kT', k2('kH'), k2('kM')].filter(Boolean);
+  const kH = pos(s?.kH, 1), kM = pos(s?.kM, 1), k = kt.k * kH * kM;
+  return { In, kT: kt.k, kH, kM, k, Iz: In * k, kt, miss };
+}
+
+/**
  * Bara kanalı denetimi: anma (Ib ≤ In·kT·kH·kM), ΔU, uç kısa devre, Icw (I²t) ve Ipk.
- * @param {object} o {bw, L, Ib, cos, U (ΔU gerilimi: 3F hat, 1F faz-nötr), phase, Un (hat gerilimi, kısa devre), Ta, kH, kM, duMax (%), Zs: {R, X} (kanal başındaki kaynak empedansı Ω, max hesap),
+ * @param {object} o {bw, L, Ib, In (korumanın anma ya da ayar akımı, A; verilmişse In ≤ Iz de aranır, null: bilinmiyor), cos, U (ΔU gerilimi: 3F hat, 1F faz-nötr), phase, Un (hat gerilimi, kısa devre), Ta, kH, kM, duMax (%), Zs: {R, X} (kanal başındaki kaynak empedansı Ω, max hesap),
  *                    IkStart (kA, Zs yerine doğrudan), ipStart (kA), tk (s), c}
  * @returns {{ok, errors, warnings, rating, drop, sc, checks: {rating, drop, icw, ipk}}}
  */
@@ -219,21 +237,18 @@ export function buswayCheck(o = {}) {
   const upTo = (max) => (v) => v > 0 && v <= max;
   const U = pos(o.U, 400), cos = Math.min(1, Math.max(0.05, num(o.cos, 0.9)));
   const uBad = bad(o.U, lvVolt) || bad(o.Un, lvVolt), dropBad = [bad(o.cos, cosGiven) && 'cos φ', uBad && 'U', bad(o.theta, (v) => given(v) && v >= 0) && 'θ'].filter(Boolean);
-  const kt = kTemp(bw, num(o.Ta, null));
+  const q = buswayIz(bw, { Ta: o.Ta, kH: o.kH, kM: o.kM }), { kt, Iz, miss: rateBad } = q;
   if (kt.assumed) warnings.push(t('Ortam sıcaklığı katsayı tablosu (kT) tipte yok — kT = 1 alındı'));
   if (num(o.Ta, null) == null && !kt.assumed) warnings.push(t('Ortam sıcaklığı girilmedi — kT = 1 alındı'));
-  const kH = pos(o.kH, 1), kM = pos(o.kM, 1);
-  // kT tablosu var ama ortam sıcaklığı yok ya da tablonun üstünde: gerçek katsayı bilinenden küçük olabilir
-  const Ta = num(o.Ta, null), kTab = Array.isArray(bw.kT) && bw.kT.length ? bw.kT : null;
-  const rateBad = [bw.In > 2e4 && 'In', kTab && (Ta == null || Ta > kTab[kTab.length - 1][0] + 1e-9) && 'Ta', bad(o.kH ?? undefined, upTo(2)) && 'kH', bad(o.kM ?? undefined, upTo(2)) && 'kM'].filter(Boolean);
-  const Iz = bw.In * kt.k * kH * kM;
-  const Ib = pos(o.Ib);
-  const rating = { In: bw.In, kT: kt.k, kH, kM, Iz, Ib, ok: Ib == null ? null : judge(Ib <= Iz + 1e-9, rateBad.length > 0), util: Ib != null ? Ib / Iz : null };
+  const Ib = pos(o.Ib), ibMin = !!o.ibMin; // ibMin: akım yalnız alt sınır — aşım kesindir, uygunluk değildir
+  const Is = pos(o.In), over = Is > Iz + 1e-9; // Ib ≤ In ≤ Iz (IEC 60364-4-43 433.1): korumanın akımı da düzeltilmiş kapasiteyi aşamaz
+  const rating = { In: bw.In, kT: q.kT, kH: q.kH, kM: q.kM, Iz, Ib, Is, over, ok: over ? false : Ib == null ? null : judge(Ib <= Iz + 1e-9, ibMin || rateBad.length > 0 || o.In === null), util: Ib != null ? Ib / Iz : null };
   const phase = o.phase === 1 ? 1 : 3;
-  const drop = buswayDrop({ bw, L, I: Ib, cos, U, phase, theta: num(o.theta, 20), dist: o.dist, taps: o.taps });
+  const drop = buswayDrop({ bw, L, I: pos(o.Ivd) ?? Ib, cos, U, phase, theta: num(o.theta, 20), dist: o.dist, taps: o.taps });
+  if (drop && o.kVd > 1) { drop.dU *= o.kVd; drop.pct *= o.kVd; }
   const duGiven = o.duMax != null && o.duMax !== '', duMax = upTo(100)(num(o.duMax)) ? num(o.duMax) : null; // boş: ΔU denetlenmez (proje kuralı)
   const noX = !buswayXKnown(bw); // ΔU yalnız alt sınır: aşıyorsa kesin, aşmıyorsa denetlenemedi
-  const okDrop = drop && duMax && Ib != null && !dropBad.length ? judge(drop.pct <= duMax + 1e-9, noX) : null;
+  const okDrop = drop && duMax && Ib != null && !dropBad.length ? judge(drop.pct <= duMax + 1e-9, noX || ibMin) : null;
   if (noX) warnings.push(t('Tipte X′ yok — reaktans sıfır alındı: ΔU yalnız alt sınır, kanal ucu kısa devre akımı yalnız üst sınırdır'));
   // kısa devre: kanal başı (Icw, Ipk karşılaştırması) ve kanal sonu (sonraki koruma için)
   const c = pos(o.c, 1.1), Un = pos(o.Un, phase === 3 ? U : 400);
@@ -263,7 +278,7 @@ export function buswayCheck(o = {}) {
   const checks = { rating: rating.ok, drop: okDrop, icw: okIcw, ipk: okIpk };
   // zorunlu denetimler: anma, Icw, Ipk (ΔU yalnız sınır girildiyse); biri yapılamadıysa genel sonuç null (kontrol edilemedi)
   const orOf = (list, d) => (list.length ? list : [d]);
-  const missing = [...new Set([...(rating.ok == null ? (Ib == null ? ['Ib'] : rateBad) : []), ...(okIcw == null ? (IkStart == null || ikMin ? ['Ik'] : orOf(icwBad, 'Icw')) : []),
+  const missing = [...new Set([...(rating.ok == null ? (Ib == null || (ibMin && !rateBad.length) ? ['Ib'] : rateBad.length ? rateBad : ['In']) : []), ...(okIcw == null ? (IkStart == null || ikMin ? ['Ik'] : orOf(icwBad, 'Icw')) : []),
     ...(okIpk == null ? (ipStart == null || ikMin ? ['ip'] : orOf(ipkBad, 'Ipk')) : []), ...(duGiven && okDrop == null ? ['ΔU', ...dropBad, ...(noX ? ['X′'] : [])] : [])])];
   return { ok: true, errors, warnings, rating, drop, sc, checks, L, missing, pass: overall([rating.ok, okIcw, okIpk, ...(duGiven ? [okDrop] : [])]) };
 }
@@ -282,7 +297,7 @@ export function normalizeBuswayStore(raw) {
   for (const t of Array.isArray(o.types) ? o.types : []) { const n = normalizeBuswayType(t); if (n && !seen.has(n.id)) { seen.add(n.id); types.push(n); } }
   const st = o.settings && typeof o.settings === 'object' ? o.settings : {};
   return { v: 1, types, // 0 / eksi değer silinmez: sessizce 1 ya da "denetlenmez" olurdu, buswayCheck bunu denetlenemedi yapar
-    settings: { duMax: num(st.duMax), Ta: num(st.Ta, null), kH: num(st.kH, 1), kM: num(st.kM, 1), theta: num(st.theta, 20), tk: num(st.tk) }, report: !!o.report };
+    settings: { duMax: num(st.duMax), Ta: num(st.Ta, null), kH: num(st.kH, str(st.kH) ? 0 : 1), kM: num(st.kM, str(st.kM) ? 0 : 1), theta: num(st.theta, 20), tk: num(st.tk) }, report: !!o.report };
 }
 
 /**
@@ -299,23 +314,27 @@ export function projectBusways(project, panels = null) {
   const zAt = (name) => (name ? chain?.get?.(name)?.Z : chain?.source?.Z0) || null;
   // ağda başka kaynak varsa kanal başındaki akım zincirdekinden büyüktür (panel.js IkNet, KISADEVRE zarfı)
   const srcAt = (name) => { const r = name ? panels?.get?.(name) : null; return { ...(r?.IkNet > 0 ? { IkStart: r.IkNet, ipStart: r.ipNet } : { Zs: zAt(name) }), ...(r?.IkMin > 0 && r.srcMiss?.length ? { ikMin: ikMinText(r, t) } : {}) }; };
+  const refOf = (r) => (r.busway ? normBuswayRef(r.busway, r.L) || { ...(typeof r.busway === 'object' ? r.busway : {}), name: str(r.busway.name || r.busway.type) || '?', In: null } : null); // tipi eksik kanal atlanmaz: bulgu yazılır
+  // beslemeyi koruyan cihazlar: üst panodaki çıkış ve panonun ana şalteri; ikisinin büyüğü de Iz'yi aşmamalı (panel.js satır ve feedAmp denetimi)
+  const feedSet = (pn, res) => { if (!res) return undefined; const v = panels.get(pn.parent)?.rows?.find((x) => x.virtual && x.no === '→' + pn.name); return Math.max(v?.IrUsed ?? v?.InUsed ?? 0, res.mainIr ?? res.main ?? 0) || null; };
   const out = [];
   for (const pn of list) {
     if (!pn?.name) continue;
     const res = panels?.get?.(pn.name) || null;
     const f = pn.feeder || {};
-    const bwF = normBuswayRef(f.busway, f.L);
+    const bwF = refOf(f);
     if (bwF) {
-      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.incomplete?.length ? null : res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.parent || null) });
+      // pano satırıyla aynı kural (panel.js virtual, feed.pctMax): anma en yüklü fazın ve en elverişsiz işletme modunun akımıyla, ΔU en yüklü fazda
+      const In = res?.netLoad?.I ?? 0, Ivd = Math.max(res?.It ?? 0, In), kVd = res?.feed?.pct > 0 ? res.feed.pctMax / res.feed.pct : 1;
+      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: Math.max(Ivd, res?.Imax ?? 0), In: feedSet(pn, res), Ivd, kVd, ibMin: !!(res?.incomplete?.length || res?.netLoad?.unk?.length), cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.parent || null) });
       out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];
     for (const r of rows) {
       if (r?.virtual || !r?.busway) continue;
-      const bw = normBuswayRef(r.busway, r.L);
-      if (!bw) continue;
+      const bw = refOf(r);
       const three = r.phase === '3F';
-      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, cos: r.cos ?? 0.9, U: three ? pn.U ?? 400 : pn.U1 ?? 230, phase: three ? 3 : 1, Un: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.name) });
+      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, In: res ? r.IrUsed ?? r.InUsed ?? null : undefined, ibMin: !!res?.incomplete?.includes(rowKey(r)), cos: r.cos ?? 0.9, U: three ? pn.U ?? 400 : pn.U1 ?? 230, phase: three ? 3 : 1, Un: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.name) });
       out.push({ where: 'circuit', panel: pn.name, circuit: String(r.no ?? ''), label: `${pn.name}/${r.no}${r.desc ? ' ' + r.desc : ''}`, bw, L: bw.L, check });
     }
   }

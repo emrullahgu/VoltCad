@@ -5,6 +5,7 @@
 - **MESAJLAR** paleti (KURALDENETIM ile) bu hesapların bulgularını da gösterir: şiddet, kod, madde başvurusu, düzeltme önerisi, yok say / geri al, CSV ve tıklayınca çizimde yakınlaş + seç.
 - **NETDENETIM** diyaloğu, kural motorunun `net` paketiyle aynı bulguların görünümüdür: her satırda kod ve öneri, "Seç (n)" ve **Yok say / Geri al** (MESAJLAR ile ortak yok sayma listesi; .vcad ve DXF XDATA ile saklanır); "Mesajlar" düğmesi paleti açar.
 - **Elektrik hesap raporu "4. Sonuç"** listesi bulgulardan kurulur: her madde eski metniyle aynıdır, sonuna köşeli parantez içinde madde başvurusu eklenir (ör. `• ADP: kesme kapasitesi Ik3 8 kA > Icn 6 kA [IEC 60364-4-43 434.5.1 (…)]`).
+- **"3A. Ek hesaplar" ve "4. Sonuç":** rapora eklenen her çalışmanın "uygun değil" ya da sınır aşımı sonuçta uygunsuzluk, "kontrol edilemedi" ve "güncel değil" sonucu sonuçta "koşul kontrol edilemedi" olarak adıyla yazılır; bunlardan biri varken "tüm koşullar sağlanmaktadır" cümlesi yazılmaz. Yük akışı, motor kalkışı, dengesiz akış, harmonik ve flicker sınır aşımları tür başına tek satırdır ("(+3)": üç tane daha; ayrıntı bölümde). Rapora eklenmeyen çalışma sonuca katılmaz. MESAJLAR'da bu raporun kapsamı dışında kalan açık hatalar (yangın kablosu, rapora eklenmemiş hesaplar) varsa sonuç bölümü sayılarını yazar; güncel denetim sonucu yeniden kullanılır.<!-- geliştirici --> Bağlantı: `src/rules/calcfind.js` `reportFinding` / `sectionErrors` / `sectionVerdict`; yeni bölüm `tests/gemyuksek-rapor.test.js` tablosuna eklenir.<!-- /geliştirici -->
 - Pano cetveli çıktıları (`panel.js rowIssues`, pano düzenleyicisi, OTODEVRE uygunsuz satırları) **değişmez**; aynı kural tanımlarından (`src/rules/panel-rows.js`) gelir.
 
 ## Komutlar
@@ -35,7 +36,7 @@ Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, tex
 | `net` (`net`) | `src/rules/net.js` (mevcut), görünüm `src/rules/views.js` | bağlantı grafiği `G.issues` | `NET.<TÜR>` |
 | `panel` (`dim`) | `src/rules/panel.js`, `panel-rows.js` (mevcut) | pano projesi | `PNL.*` |
 | `harm` (`pq`) | `src/rules/calc.js` | `project.ext.harmonics` | `HARM.TDD`, `HARM.IH`, `HARM.THDV`, `HARM.VH`, `HARM.RES`, `HARM.TRAFO`, `HARM.INPUT`, `HARM.NOTE` |
-| `prot` (`tcc`) | `src/rules/calc.js` | `project.ext.mvprot` | `PROT.CTI`, `PROT.INRUSH`, `PROT.WITHSTAND`, `PROT.INPUT`, `PROT.NOTE` |
+| `prot` (`tcc`) | `src/rules/calc.js` | `project.ext.mvprot` | `PROT.CTI`, `PROT.CLEAR`, `PROT.INRUSH`, `PROT.WITHSTAND`, `PROT.INPUT`, `PROT.NOTE` |
 | `lps` (`lps`) | `src/rules/calc.js` | `project.ext.lightning` (`last` analiz özetleri + ayırma mesafesi girdileri) | `LPS.PLAN`, `LPS.SECT`, `LPS.MESH`, `LPS.DOWN`, `LPS.SEP` |
 
 - Bağdaştırıcılar (`src/rules/calcfind.js`, içe aktarmasız): `harmFindings(r)`, `protFindings(coord)`, `lpsFindings(st, sep)` hesap sonucundan ham bulgu üretir. `report: true` yalnız raporun uygunsuzluklarını verir; varsayılan kipte palet için bilgi (`*.NOTE`) ve kontrol edilemedi (`*.INPUT`) bulguları da eklenir.
@@ -61,6 +62,7 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 | `HARM.RES` | Uyarı | h_r = √(Xc/(X1 + XL)), akım bulunan harmoniğe ±%10 yakın | proje kabulü (±%10) |
 | `HARM.TRAFO` | Hata | Irms/IR > Imax = √(PLL-R/(1 + FHL·PEC-R)) | IEEE C57.110 |
 | `PROT.CTI` | Hata | Δt = t_üst − t_alt < CTI (alt cihaz konumundaki arıza akımında) | IEC 60255-151:2009 4.4.1.3 denklem (1); CTI proje kabulü |
+| `PROT.CLEAR` | Hata | girilen arıza akımında alt cihaz da üst cihaz da açmıyor | IEC 60364-4-43 430.3 |
 | `PROT.INRUSH` | Hata | OG koruması mıknatıslanma ani akımı noktasında açıyor | mıknatıslanma noktası proje kabulü |
 | `PROT.WITHSTAND` | Hata | ısıl dayanım noktasında süre aşılıyor (I = U/(√3·(Zt+Zs)), 2 s) | IEC 60076-5:2006 4.1.2–4.1.3 |
 | `LPS.PLAN` / `LPS.SECT` | Hata | yuvarlanan küre çatıya / yapıya değiyor (r = √(2Rh − h²)) | IEC 62305-3:2010 5.2.2, Tablo 2, Ek A |
@@ -82,7 +84,7 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 
 ## Sınırlamalar
 
-- HARMONIK / KORUMA / YK pencerelerindeki girdi değişiklikleri çizim değişikliği üretmez; bu nedenle pencerelerin proje kaydı (`persist`) `calcInputChanged()` (src/ext/findings.js) ile canlı denetimi (`RULELIVE = 1` ve denetim en az bir kez çalışmışsa) gecikmeli olarak yeniden planlar — MESAJLAR'daki HARM./PROT./LPS. bulguları güncel kalır.
+- HARMONIK / KORUMA / YK pencerelerindeki girdi değişiklikleri çizim değişikliği üretmez; bu nedenle pencerelerin proje kaydı (`persist`) `calcInputChanged()` (src/ext/findings.js) ile canlı denetimi (`RULELIVE = 1` ve denetim en az bir kez çalışmışsa) gecikmeli olarak yeniden planlar — MESAJLAR'daki HARM./PROT./YKS. bulguları güncel kalır.
 - Yıldırım bulguları son analiz özetinden (`last`) gelir; YK katmanları sonradan elle değiştirilirse analiz komutu yeniden çalıştırılmalıdır.
 - Hesap bulgularının pano / devre başvurusu yoktur (proje kapsamlı); harmonik çalışmasının hangi baraya ait olduğu modelde tutulmaz.
 - `PANOISI` penceresinin ısıl hesabı ve kayıplar ayrı paket olarak MESAJLAR paletine taşınmadı (yalnız rapor Sonuç listesinde sınıflanır). Pano yerleşiminin ısıl denetimi (`PANO.ISI`, `PANO.ISI.CIHAZ`) `cabinet` paketiyle paletin içindedir ([cabcheck](cabcheck.md)). Topraklama ağından yalnız UTp(tf) eğrisinin doğrulanması ve dokunma gerilimi denetimi (`TOPRAK.VERI`, `TOPRAK.UTP`) `earthlp` paketiyle paletin içindedir ([earthlp](earthlp.md)).

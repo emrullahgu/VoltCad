@@ -35,7 +35,7 @@
   "çizgi tipi {c}": "نوع الخط {c}",
   "kalınlık {c}": "سُمك الخط {c}",
   "saydamlık %{c}": "الشفافية {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "إطار العرض {n}: المجمّدة {list}؛ المتجاوَزة {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "إطار العرض {n}: المجمّدة {list}؛ المتجاوَزة {list2}",
   "Pencerede dondur": "تجميد في إطار العرض",
   "Pencerede çöz": "إذابة في إطار العرض",
   "Pencere görünürlüğünü sıfırla": "إعادة تعيين الظهور في إطار العرض",
@@ -59,11 +59,11 @@
   "Saydamlık 0–90 arasında olmalı": "يجب أن تكون الشفافية بين 0 و90",
   "Katman adları (virgülle, * ? kullanılabilir)": "أسماء الطبقات (مفصولة بفواصل؛ يُسمح بـ * ?)",
   "Bu paftada pencere yok.": "لا توجد إطارات عرض في هذا التخطيط.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "أسماء الطبقات الجديدة المجمّدة في جميع إطارات العرض",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "أسماء الطبقات الجديدة المجمّدة في جميع إطارات العرض",
   "Geçersiz katman adı: {c}": "اسم طبقة غير صالح: {c}",
   "Bu adlarda katman zaten var.": "توجد طبقات بهذه الأسماء بالفعل.",
-  "Pencerelerde donuk yeni katman": "طبقة جديدة مجمّدة في إطارات العرض",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "طبقة جديدة مجمّدة في إطارات العرض",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "zero": "أُضيفت {n} طبقة؛ مجمّدة في جميع إطارات العرض",
     "one": "أُضيفت طبقة واحدة ({n})؛ مجمّدة في جميع إطارات العرض",
     "two": "أُضيفت طبقتان ({n})؛ مجمّدتان في جميع إطارات العرض",
@@ -93,7 +93,7 @@
   "Yeni pencerelerde dondur": "تجميد في إطارات العرض الجديدة",
   "Kalınlık (mm)": "سُمك الخط (mm)",
   "Saydamlık %": "الشفافية %",
-  "Yeni pencerede donuk": "مجمّدة في إطارات العرض الجديدة",
+  "Yeni pencerede dondurulmuş": "مجمّدة في إطارات العرض الجديدة",
   "{n} katman daha var; aramayla daraltın": {
     "zero": "توجد {n} طبقة أخرى؛ ضيّق القائمة بالبحث",
     "one": "توجد طبقة أخرى ({n})؛ ضيّق القائمة بالبحث",

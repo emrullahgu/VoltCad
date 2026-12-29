@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: rozmieszczenie na rysunku utworzono z poprzednim rekordem modułu; moduł w projekcie STRING to {b} — rozmieść ponownie za pomocą GESYERLES",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "Poziom przyciągniętego punktu (0 wartość Z obiektu, 1 bieżący poziom)",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "Przyjęto poziom przyciągniętego punktu: Z = {z} (ustaw OSNAPZ = 1, aby rysować na bieżącym poziomie)",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   długość po skosie {len}"
+}

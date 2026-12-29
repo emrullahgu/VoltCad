@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "لون المقبض تحت المؤشر (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "لون إطار المقبض (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "لا تُعرض المقابض إذا زاد عدد الكائنات في التحديد عن هذا الحد (0: بلا حد)",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "المقابض متعددة الوظائف (قناع بتات): 1 تبديل الخيارات بـ Ctrl، 2 قائمة عند التمرير فوقها",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "المقابض متعددة الوظائف (قناع بتات): 1 تبديل الخيارات بـ Ctrl، 2 قائمة عند التمرير فوقها",
   "Tutamaç: esnet": "المقبض: مط",
   "Tutamaç seçeneği uygulanamadı": "تعذّر تطبيق خيار المقبض",
   "Esnetme noktasını belirtin": "حدِّد نقطة المط",

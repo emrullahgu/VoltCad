@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "取り込まれなかった行: {n}; {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "相名付きの%eとΣ%eは、中性線電流を含む最大負荷相の電圧降下です。限度値はこの値でも確認されます。相名がない場合、負荷は平衡しています"
+}

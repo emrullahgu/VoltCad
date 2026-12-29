@@ -14,7 +14,7 @@
   "kısmen indirildi": "已部分下载",
   "ilk kullanımda iner": "首次使用时下载",
   "Masaüstü sürümü kurulu uygulamadır; çevrimdışı önbellek yalnız web sürümünde kullanılır.": "桌面版为已安装的应用；离线缓存仅用于网页版。",
-  "Bu tarayıcı service worker desteklemiyor; çevrimdışı kullanım yok.": "此浏览器不支持 service worker；无法离线使用。",
+  "Bu tarayıcı çevrimdışı kullanımı desteklemiyor (service worker yok).": "此浏览器不支持离线使用（无 service worker）。",
   "Çevrimdışı önbellek henüz etkin değil (güvenli bağlantı gerekir; sayfayı bir kez yenileyin).": "离线缓存尚未激活（需要安全连接；请刷新一次页面）。",
   "Önbellek durumu alınamadı": "无法获取缓存状态",
   "Uygulamayı yükle": "安装应用",

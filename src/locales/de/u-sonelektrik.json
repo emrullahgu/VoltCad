@@ -1,0 +1,40 @@
+{
+  "Kontrol edilemedi: proje ortam sıcaklığı girilmedi": "Nicht prüfbar: Projekt-Umgebungstemperatur nicht eingegeben",
+  "Uygun (girilmeyen ortam sıcaklığı için −20 … +40 °C kabulüyle)": "Konform (Annahme −20 … +40 °C für die nicht eingegebene Umgebungstemperatur)",
+  "Proje ortam sıcaklığı girilmedi; ekipmanın Ta aralığı ({ta0} … {ta1} °C) kontrol edilemedi": "Projekt-Umgebungstemperatur nicht eingegeben; Ta-Bereich des Geräts ({ta0} … {ta1} °C) nicht prüfbar",
+  "PANOYERLESIM penceresinde iç ayırma biçimini (1…4b) seçin": "Wählen Sie im Fenster PANOYERLESIM die Form der inneren Unterteilung (1…4b)",
+  "PANOYERLESIM penceresinde IP kodunu girin ya da düzeltin (ör. IP54)": "Geben Sie im Fenster PANOYERLESIM den IP-Code ein oder korrigieren Sie ihn (z. B. IP54)",
+  "PANOYERLESIM penceresinde IK darbe koruma kodunu girin (IK00…IK10)": "Geben Sie im Fenster PANOYERLESIM den IK-Stoßfestigkeitscode ein (IK00…IK10)",
+  "PANO penceresinde panonun Ik3 değerini ya da kaynak / trafo verilerini tamamlayın": "Ergänzen Sie im Fenster PANEL den Ik3-Wert des Verteilers oder die Quellen-/Transformatordaten",
+  "PANO penceresinde ana şalterin anma akımını seçin ya da PANOYERLESIM penceresinde InA değerini girin": "Wählen Sie im Fenster PANEL den Bemessungsstrom des Hauptschalters oder geben Sie im Fenster PANOYERLESIM InA ein",
+  "PANOYERLESIM penceresinde montajın Icw (ya da Icc) değerini üretici belgesinden girin": "Geben Sie im Fenster PANOYERLESIM den Icw-Wert (oder Icc) der Schaltgerätekombination aus den Herstellerunterlagen ein",
+  "MESAJLAR panelinde bu rapora dahil olmayan {n} açık hata var; sonuç bunları içermez. Teslimden önce MESAJLAR panelini inceleyin.": {
+    "one": "In der Palette MESSAGES gibt es {n} offenen Fehler, der nicht Teil dieses Berichts ist; das Ergebnis berücksichtigt ihn nicht. Prüfen Sie die Palette MESSAGES vor der Abgabe.",
+    "other": "In der Palette MESSAGES gibt es {n} offene Fehler, die nicht Teil dieses Berichts sind; das Ergebnis berücksichtigt sie nicht. Prüfen Sie die Palette MESSAGES vor der Abgabe."
+  },
+  "Örnek değerlerle hesaplandı; bu projenin verisi girilmedi.": "Mit Beispielwerten berechnet; Daten dieses Projekts wurden nicht eingegeben.",
+  "Alanlardaki sayılar örnektir, projenizin verisi değildir. Kendi değerlerinizi girin; rapora eklemek için alttaki kutuyu işaretleyin.": "Die Zahlen in den Feldern sind Beispiele, keine Daten Ihres Projekts. Geben Sie eigene Werte ein; zum Aufnehmen in den Bericht das Kästchen unten ankreuzen.",
+  "Akü boyutlandırma": "Batteriedimensionierung",
+  "IEEE 519 yargısı için eksik girdi": "Für die Bewertung nach IEEE 519 fehlende Eingabe",
+  "IL (en büyük talep akımı) girilmedi": "IL (maximaler Bedarfsstrom) nicht eingegeben",
+  "şebeke kısa devre gücü S\"kQ girilmedi": "Netzkurzschlussleistung S\"kQ nicht eingegeben",
+  "Şebeke kısa devre gücü S\"kQ girilmedi: şebeke sonsuz güçlü alındı. Gerçek Isc/IL sınırı daha düşük, gerilim bozulması daha büyük olabilir": "Netzkurzschlussleistung S\"kQ nicht eingegeben: unendlich starkes Netz angenommen. Der tatsächliche Isc/IL-Grenzwert kann niedriger, die Spannungsverzerrung höher sein",
+  "Bireysel akım harmonikleri": "Einzelne Stromoberschwingungen",
+  "Bireysel gerilim harmonikleri": "Einzelne Spannungsoberschwingungen",
+  "Proje ortam sıcaklığı girilmedi": "Projekt-Umgebungstemperatur nicht eingegeben",
+  "EXBOLGE penceresinde proje ortam sıcaklığının en düşük ve en yüksek değerini girin": "Geben Sie im Fenster EXBOLGE die niedrigste und höchste Projekt-Umgebungstemperatur ein",
+  "Proje ortam sıcaklığı girilmedi ya da eksik: {n} ekipman −20 … +40 °C kabulüyle değerlendirildi": {
+    "one": "Projekt-Umgebungstemperatur nicht oder unvollständig eingegeben: {n} Gerät wurde mit der Annahme −20 … +40 °C bewertet",
+    "other": "Projekt-Umgebungstemperatur nicht oder unvollständig eingegeben: {n} Geräte wurden mit der Annahme −20 … +40 °C bewertet"
+  },
+  "Bara kanalının tipini BARAKANALI, uzunluğunu PANO penceresinde tamamlayın": "Ergänzen Sie den Typ des Stromschienensystems im Fenster BARAKANALI und die Länge im Fenster PANEL",
+  "BARAKANALI penceresindeki tip tablosuna üreticinin sıcaklık katsayılarını (kT) ekleyip tipi yeniden atayın": "Fügen Sie der Typtabelle im Fenster BARAKANALI die Temperaturfaktoren (kT) des Herstellers hinzu und weisen Sie den Typ erneut zu",
+  "BARAKANALI penceresindeki denetim ayarlarında {list} değerini girin ya da düzeltin": "Geben Sie {list} in den Prüfeinstellungen des Fensters BARAKANALI ein oder korrigieren Sie es",
+  "BARAKANALI penceresindeki tip tablosuna {list} değerini ekleyip tipi yeniden atayın": "Fügen Sie der Typtabelle im Fenster BARAKANALI {list} hinzu und weisen Sie den Typ erneut zu",
+  "PANO penceresinde beslenen yüklerin gücünü ve cos φ değerini tamamlayın": "Ergänzen Sie im Fenster PANEL Leistung und cos φ der versorgten Verbraucher",
+  "PANO penceresinde bara kanalını koruyan şalterin anma akımını seçin": "Wählen Sie im Fenster PANEL den Bemessungsstrom des Schalters, der das Stromschienensystem schützt",
+  "bireysel akım": "einzelne Ströme",
+  "bireysel gerilim": "einzelne Spannungen",
+  "Harmonik: IEEE 519 sınırları kontrol edilemedi ({list}) — {why}": "Oberschwingungen: IEEE-519-Grenzwerte nicht prüfbar ({list}) – {why}",
+  "yalnız G kademesi seçici; üst cihazın faz açması {I} değerinden sonra bu arızada da çalışabilir": "nur für die G-Stufe selektiv; oberhalb von {I} kann bei diesem Fehler auch die Phasenauslösung des vorgeschalteten Geräts ansprechen"
+}

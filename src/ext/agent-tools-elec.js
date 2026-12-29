@@ -54,7 +54,7 @@ function toolsDialog() {
     const cell = 'border-bottom:1px solid var(--line);padding:2px 6px 2px 0;vertical-align:top';
     f.append(
       h('h2', {}, t('Ajan elektrik araçları')),
-      h('p', {}, t('Yapay zekâ ajanının elektrik tasarım araçları: kablo kesiti, pano çizelgesi, otomatik devre, aydınlatma yerleşimi, tesisat denetimi ve kısa devre. Sayılar VoltCAD\'in hesap modüllerinden gelir; ajan kendisi hesaplamaz. Her sonuçta varsayımlar, uyarılar, kaynak maddeler ve hesap motoru listelenir.')),
+      h('p', {}, t('Yapay zekâ ajanının elektrik tasarım araçları: kablo kesiti, pano cetveli, otomatik devre, aydınlatma yerleşimi, tesisat denetimi ve kısa devre. Sayılar VoltCAD\'in hesap modüllerinden gelir; ajan kendisi hesaplamaz. Her sonuçta varsayımlar, uyarılar, kaynak maddeler ve hesap motoru listelenir.')),
       h('p', { class: 'muted' }, t(DISCLAIMER)),
       h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' },
         h('thead', {}, h('tr', {}, ...[t('Araç'), t('Ad'), t('Tür')].map((c) => h('th', { style: 'text-align:left;' + cell }, c)))),

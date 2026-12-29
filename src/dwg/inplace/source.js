@@ -22,9 +22,9 @@ export function inplaceSupport(versionOrBytes) {
   if (typeof v !== 'string') { v = ''; for (let i = 0; i < 6 && i < (versionOrBytes?.length || 0); i++) v += String.fromCharCode(versionOrBytes[i]); }
   const label = VERSION_LABELS[v] || v;
   if (INPLACE_VERSIONS.includes(v)) return { ok: true, version: v, label, tested: INPLACE_TESTED.includes(v) };
-  const reason = v === 'AC1021' ? N_('R2007 (AC1021) kabı desteklenmiyor')
-    : v === 'AC1018' ? N_('R2004 (AC1018) nesne biçimi için yerinde yazıcı yok')
-      : (v === 'AC1012' || v === 'AC1014') ? N_('R13/R14 için yerinde yazıcı yok')
+  const reason = v === 'AC1021' ? N_('R2007 (AC1021) dosya yapısı desteklenmiyor')
+    : v === 'AC1018' ? N_('R2004 (AC1018) nesne biçimi için yerinde kayıt yok')
+      : (v === 'AC1012' || v === 'AC1014') ? N_('R13/R14 için yerinde kayıt yok')
         : interpolate(N_('Tanınmayan DWG sürümü: {version}'), { version: v });
   return { ok: false, version: v, label, reason };
 }

@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "Niezaimportowane wiersze: {list}. Za dużo kolumn albo nie można odczytać ceny, godzin lub mocy; wartości z przecinkiem dziesiętnym ująć w cudzysłów albo rozdzielić kolumny średnikami.",
+  "Ana bara": "Szyna główna",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "Otwór ≥ 50 % w każdej przegrodzie poziomej (sprawdzono)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "Nie można sprawdzić wypełnienia koryta, kabel bez trasy: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "nieznany przekrój, prąd znamionowy lub prąd ({list}): strata jest tylko dolną granicą"
+}

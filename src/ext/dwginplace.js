@@ -22,11 +22,11 @@ import { t, tn } from '../i18n.js';
 
 const KEY = 'dwginplace';
 const trMsg = (s) => trInplaceMsg(s, t);
-export const INPLACE_VALIDATION_NOTE = t('AutoCAD / ODA File Converter ile açma ve AUDIT doğrulaması henüz yapılmadı; dosya yalnız LibreDWG ile yeniden okunarak doğrulandı.');
+export const INPLACE_VALIDATION_NOTE = t('Dosya AutoCAD\'de denenmedi, yalnız program içinde yeniden okunarak doğrulandı. Teslimden önce AutoCAD\'de açıp AUDIT çalıştırın.');
 
 registerSysvar('DWGINPLACE', {
   type: 'int', init: 1, values: [0, 1], scope: 'registry',
-  desc: t('DWG\'den açılan çizimi özgün DWG sürümüyle yerinde kaydet (1 açık; 0: her zaman yedek yazıcı)'),
+  desc: t('DWG\'den açılan çizimi özgün DWG sürümüyle yerinde kaydet (1 açık; 0: her zaman yedek kayıt yolu)'),
 });
 
 // Çıktılar AutoCAD / ODA'da denetlenene kadar Ctrl+S'in bu yolu kullanması açık tercihtir (DWGSAVEBACK komutu bundan etkilenmez).
@@ -198,7 +198,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   if (!plan.ok) return refuse(plan);
   if (!st.tested) {
     // örnek dosyayla sınanmamış sürüm: varsayılan yedek yazıcı; yerinde kayıt yalnız açık onayla ve özgün dosyanın üzerine değil
-    const c = await fallback(H, t('{label} için yerinde kayıt denenmedi', { label: st.label }), [t('Yerinde yazıcı {label} ({version}) biçiminde gerçek bir dosyayla sınanmadı; sonuç yalnız otomatik denetimlerden geçer. Yerinde kaydı seçerseniz dosya adı sorulur; özgün dosyanın üzerine yazmayın.', { label: st.label, version: st.version })],
+    const c = await fallback(H, t('{label} için yerinde kayıt denenmedi', { label: st.label }), [t('Yerinde kayıt {label} ({version}) biçiminde gerçek bir dosyayla sınanmadı; sonuç yalnız otomatik denetimlerden geçer. Yerinde kaydı seçerseniz dosya adı sorulur; özgün dosyanın üzerine yazmayın.', { label: st.label, version: st.version })],
       { allowDxf, inplaceLabel: t('Yine de yerinde kaydet (farklı adla)…') });
     if (c !== 'inplace') return c;
     saveAs = true;
@@ -254,9 +254,10 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   doc.dirty = edited; doc.emit?.('change');
   const c = plan.counts;
   const sum = extData(KEY, {}); sum.last = { date: new Date().toISOString(), ok: true, version: st.version, modify: c.modify, add: c.add, delete: c.delete, bytes: bytes.length };
-  H.toast(t('DWG ({label}) özgün sürümle kaydedildi: {mod} değişti, {add} eklendi, {del} silindi; diğer nesneler bayt bayt korundu. {note}', { label: st.label, mod: c.modify, add: c.add, del: c.delete, note: INPLACE_VALIDATION_NOTE }));
-  if (far.length) H.toast(t('DWG kaydedildi ama göreli dosya yolları yeni klasöre göre güncellenemedi ({msg}); dış referans ve resimler bu kopyada bulunamayabilir.', { msg: far.slice(0, 5).join(', ') + (far.length > 5 ? ' …' : '') }), true);
-  if (edited) H.toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
+  const msg = [t('DWG ({label}) özgün sürümle kaydedildi: {mod} değişti, {add} eklendi, {del} silindi; diğer nesneler bayt bayt korundu. {note}', { label: st.label, mod: c.modify, add: c.add, del: c.delete, note: INPLACE_VALIDATION_NOTE })]; // tek bildirim: ayrı yazılsa uyarı, doğrulama notunu silerdi
+  if (far.length) msg.push(t('DWG kaydedildi ama göreli dosya yolları yeni klasöre göre güncellenemedi ({msg}); dış referans ve resimler bu kopyada bulunamayabilir.', { msg: far.slice(0, 5).join(', ') + (far.length > 5 ? ' …' : '') }));
+  if (edited) msg.push(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'));
+  H.toast(msg.join('\n'), msg.length > 1);
   return true;
 }
 

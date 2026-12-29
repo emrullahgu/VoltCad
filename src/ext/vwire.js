@@ -14,6 +14,7 @@ import { insXY } from '../ocs.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, extPart, getHost, registry,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { registerPack } from '../rules.js';
 import { buildSchemNet } from '../schemnet.js';
 import { normalizeForm, buildReport, reportsXlsx, reportPdf } from '../reports.js';
@@ -41,6 +42,7 @@ function store() {
   s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // Ü7 O-1
   return s;
 }
+registerExtBlank(KEY, store);
 /** Panonun sanal kablolama durumu {enabled, settings} (create: yoksa oluşturur) */
 export function stateOf(pn, create = true) {
   if (!pn?.name) return null;
@@ -256,7 +258,7 @@ async function openDialog() {
         add(t('AC kumanda rengi'), sel('controlColor', [['RD', t('Kırmızı (RD)')], ['OG', t('Turuncu (OG)')], ['BN', t('Kahverengi (BN)')], ['GY', t('Gri (GY)')], ['WH', t('Beyaz (WH)')]]));
         add(t('İletken'), sel('conductor', [['esnek', t('Esnek (sınıf 5) — yüksüklü')], ['tek', t('Tek telli (sınıf 1/2) — yüksüksüz')]]));
         add(t('Pabuç kesitinden (mm²)'), numIn('lugFrom'));
-        add(t('Konum süzgeci (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
+        add(t('Konum filtresi (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
         let C;
         try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Hesap yapılamadı: {message}', { message: err.message }))); C = null; }
         if (C) {
@@ -288,7 +290,7 @@ async function openDialog() {
             h('button', { class: 'btn small', type: 'button', disabled: !nOv, onclick: () => finish({ kind: 'clear', pn }) }, t('Kaplamayı sil ({nOv})', { nOv })),
             h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('xlsx', pn.name), 'TELLISTESI') }, t('Tel listesi XLSX')),
             h('button', { class: 'btn small', type: 'button', onclick: () => guard(() => exportWireList('pdf', pn.name), 'TELLISTESI') }, t('Tel listesi PDF'))),
-          h('p', { class: 'note' }, t('Tel boyu = plan yolu (kanal orta çizgisi, Dijkstra) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan (mech.terminals), yoksa {pins} kuralından. Renk: {color}. Yüksük: {ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.', { pins: REFS.pins, color: REFS.color, ferrule: REFS.ferrule })));
+          h('p', { class: 'note' }, t('Tel boyu = plan yolu (kanal orta çizgisi boyunca en kısa yol) + derinlik bacağı + paylar (giriş/çıkış, kıvrım, kanal geçişi, uç). Uç konumu katalog uç tablosundan, yoksa {pins} kuralından. Renk: {color}. Yüksük: {ferrule} (tipik). Paylar proje kabulüdür; imalattan önce örnek tellerle doğrulayın.', { pins: REFS.pins, color: REFS.color, ferrule: REFS.ferrule })));
       };
       build();
       f.append(h('h2', {}, t('Sanal kablolama — pano tel güzergâhı ve tel boyları')), body,

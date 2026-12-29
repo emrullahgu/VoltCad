@@ -8,9 +8,9 @@
 // Veri modeli fikri: IfcOpenShell ifc5d (LGPL-3.0-or-later) — maliyet çizelgesi (IfcCostSchedule) → maliyet kalemi (IfcCostItem)
 // → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
 import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
-import { DYNAMIC_SYMBOLS } from './symbols.js';
-import { collectInstances, blockLabel } from './count.js';
-import { countedPanels, normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
+import { DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
+import { collectInstances, blockLabel, blockKey } from './count.js';
+import { countedPanels, normCable, cableTitle, lineLen, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -66,7 +66,9 @@ export function normalizeState(st) {
   st.lists = st.lists.filter((l) => l && typeof l === 'object' && Array.isArray(l.items));
   for (const l of st.lists) { l.id = String(l.id || ''); l.name = String(l.name || 'Fiyat listesi'); l.currency = currencyCode(l.currency, st.currency); }
   st.extra = st.extra.filter((x) => x && typeof x === 'object').map((x) => ({ id: String(x.id || ''), cat: String(x.cat || 'Ek kalemler'), item: String(x.item || ''), unit: String(x.unit || 'adet'), qty: num(x.qty, 0), panel: String(x.panel || '') }));
-  for (const [k, m] of Object.entries(st.map)) if (!m || typeof m !== 'object') delete st.map[k];
+  for (const [k, m] of Object.entries(st.map)) {
+    if (!m || typeof m !== 'object') { delete st.map[k]; continue; }
+  }
   st.linearRules = st.linearRules.filter((r) => r && typeof r.pattern === 'string').map((r) => ({ pattern: r.pattern, label: String(r.label || r.pattern) }));
   return st;
 }
@@ -81,6 +83,9 @@ export const extrasOfNative = (native) => (native?.panels ? normalizeState({ ext
 export const mapOf = (map, r) => map?.[r.key] ?? (r.from ? map?.[r.from] : null) ?? null;
 export const rowKey = (cat, item) => `${cat}|${item}`;
 
+// rc.8'de tanınan birimler: satır anahtarı eskisi gibi yazıldığı biçimdedir (kayıtlı eşlemeler ve sözleşme kalemleri "…|ton")
+const NEW_UNITS = new Set(['cm', 'mm', 'g', 't', 'cm2', 'lt']);
+const rawUnit = (u) => fold(u).replace(/[\s.]/g, '').replace(/²/g, '2');
 const INCOMPLETE = N_('Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.');
 function compileRules(rules, fail) {
   const out = [];
@@ -106,12 +111,14 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
   const fail = (s, p) => { incomplete = true; issue(s, p); };
   const add = (cat, item, unit, qty, panel, note, id = item) => { // id: anahtardaki ad (kabloda normCable; kayıtlı eşlemeler korunur)
     if (!(qty > 0)) return;
-    // aynı kalem başka birimle: uzunluklar (m / km / 100 m) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
+    // aynı kalem başka birimle: aynı ölçüdeki miktarlar (m / km / 100 m, kg / t) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
     // İlk birim eski anahtarı korur (kayıtlı eşlemeler), sonraki birimlerin anahtarına birim eklenir (bütün uzunluklar: m).
     const base = rowKey(cat, id), joins = (x) => { const u = unitFactor(unit, x.unit); return u.ok && !u.warn; };
     let key = base, r = rows.get(key);
-    if (r && !joins(r)) { key = `${base}|${unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
+    if (r && !joins(r)) { key = `${base}|${NEW_UNITS.has(unitKey(unit)) ? rawUnit(unit) : unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
+    if (!r && key !== base) { r = [...rows.values()].find((x) => x.key.startsWith(`${base}|`) && joins(x)); key = r?.key ?? key; } // kg satırı varken t
     if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
+    else if (NEW_UNITS.has(unitKey(unit)) && r.key !== `${base}|${rawUnit(unit)}`) r.from ??= `${base}|${rawUnit(unit)}`; // rc.7'de ayrı satırdı: eşlemesi aranır
     const k = unitFactor(unit, r.unit).factor;
     qty *= k;
     if (k !== 1 || unitFactor(unit, 'm').factor > 1) fine.add(r); // elle km girilen satır da
@@ -126,7 +133,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const [ci, c] of (pn.circuits || []).entries()) {
-      add('Kablolar', cableTitle(lineName(c)), 'm', (+c.L || 0) * parallelCount(c), pn.name, undefined, normCable(lineName(c)));
+      add('Kablolar', cableTitle(lineName(c)), 'm', lineLen(c), pn.name, undefined, normCable(lineName(c)));
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -135,7 +142,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
       if (k && !rcbo) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
     for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(v.curve || 'C', v.InUsed, true, v), 'adet', 1, pn.name);
-    if (hasLine(pn.feeder)) add('Kablolar', cableTitle(lineName(pn.feeder)), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'), normCable(lineName(pn.feeder)));
+    if (hasLine(pn.feeder)) add('Kablolar', cableTitle(lineName(pn.feeder)), 'm', lineLen(pn.feeder), pn.name, t('pano besleme hatları dahil'), normCable(lineName(pn.feeder)));
     if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     if (spdOf(pn)) add('Şalt', `Aşırı gerilim koruma cihazı (SPD) Tip ${spdOf(pn).type}`, 'adet', 1, pn.name);
@@ -147,7 +154,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
   for (const d of devs) {
     add('Kaynak cihazları', d.item, 'adet', 1, '');
     const sym = DEV_SYMBOLS[d.kind]?.[0]; // önceki sürümde plandaki sembolüyle sayılıyordu: o satıra verilmiş fiyat geçerli kalır (mapOf)
-    if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockLabel(sym));
+    if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockKey(sym));
   }
   notes.push(...bare(t), ...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t), ...couplerNotes(cps, net, t)); notesOut.push(...bare(tOut), ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra), ...couplerNotes(cps, net));
   if (doc) {
@@ -169,7 +176,7 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
       const d = dyn.get(x.name);
       const item = d ? `${blockLabel(x.name)} — ${x.state || d.states[0][0]}` : blockLabel(x.name);
       const pano = x.attrs?.PANO || '';
-      add('Semboller / bloklar', item, 'adet', x.w, pano, null);
+      add('Semboller / bloklar', item, 'adet', x.w, pano, null, d ? item : blockKey(x.name));
       if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issue(N_('Sembollerde PANO özniteliği "{pano}" projede tanımlı değil (ayrı sütunda gösterilir)'), { pano });
     }
     notes.push(...diagramNotes(diag, t)); notesOut.push(...diagramNotes(diag));
@@ -244,11 +251,12 @@ const plainText = (s) => String(s ?? '').normalize('NFC').replace(/[\u2212\u2013
 const sameText = (a, b) => !!plainText(a) && plainText(a) === plainText(b);
 /** Kalem ↔ poz benzerliği (0–1; birebir ad 2). Eşleşme kuralı varsa yalnız o belirler; yoksa sayısal sözcükler zorunlu + Jaccard. */
 export function matchScore(row, item) {
-  if (sameText(row.item, item.desc) && matchRule(item.match, `${row.item}`) !== false && unitFactor(row.unit, item.unit).ok) return 2; // birebir ad her benzerlikten ve kuraldan önce: "(+)" ile "(−)" sözcük karşılaştırmasında aynıdır
+  const desc = RENAMED_LABELS.get(item.desc) ?? item.desc; // eski fiyat listesi sembolü eski adıyla yazar
+  if (sameText(row.item, desc) && matchRule(item.match, `${row.item}`) !== false && unitFactor(row.unit, item.unit).ok) return 2; // birebir ad her benzerlikten ve kuraldan önce: "(+)" ile "(−)" sözcük karşılaştırmasında aynıdır
   // kural yalnız kalem adında aranır (kategori metni katılmaz: "Kanal / boru" kategorisi /boru/ kuralını her kanala eşlerdi)
   const rule = matchRule(item.match, `${row.item}`);
   if (rule != null) return rule ? 1 + Math.min(0.5, String(item.match).length / 200) : 0;
-  const a = tokens(row.item), b = tokens(`${item.desc} ${item.poz}`);
+  const a = tokens(row.item), b = tokens(`${desc} ${item.poz}`);
   if (!a.size || !b.size) return 0;
   for (const x of a) if (hasDigit(x) && !b.has(x)) return 0;
   for (const x of b) if (x.startsWith('tip_') && !a.has(x) && [...a].some((y) => y.startsWith('tip_'))) return 0;
@@ -299,6 +307,51 @@ export function raiseList(st, i) {
   const [up] = st.lists.splice(i, 1), over = st.lists[i - 1];
   st.lists.splice(i - 1, 0, up);
   for (const [key, m] of Object.entries(st.map)) if (m.list === over.id && !isRowPoz(m.poz) && up.items.some((x) => x.price != null && samePoz(x.poz, m.poz))) st.map[key] = { ...m, list: up.id };
+}
+
+/**
+ * Keşifte kullanılan pozlardan, aynı numarayla başka listede farklı fiyatı olanlar (fiyatı boş ve numarasız satırlar sayılmaz).
+ * Fiyatlar metraj birimine çevrilerek karşılaştırılır: 100 m'si 3 000 ile metresi 30 aynı fiyattır.
+ * @param {object[]} lines computeCost().lines
+ * @param {object[]} lists fiyat listeleri
+ * @param {string|null} id yalnız bu listedeki farklar
+ * @returns {{key: string, poz: string, used: object, usedList: object, other: object, otherList: object, same: boolean}[]} same: tanım ve birim de uyuyor
+ */
+export function priceConflicts(lines, lists, id = null) {
+  const out = [];
+  for (const L of lines) {
+    const used = L.item_;
+    if (!used || isRowPoz(used.poz)) continue;
+    const usedList = lists.find((l) => l.items.includes(used));
+    for (const l of lists) {
+      if (l === usedList || (id != null && l.id !== id)) continue;
+      const other = l.items.find((x) => x.price != null && samePoz(x.poz, used.poz));
+      if (!other) continue;
+      const ua = unitFactor(L.unit, used.unit || L.unit), ub = unitFactor(L.unit, other.unit || L.unit);
+      const a = used.price == null ? null : used.price * ua.factor, b = other.price * ub.factor;
+      if (a != null && ua.ok === ub.ok && (used.currency || usedList?.currency) === (other.currency || l.currency) && Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b))) continue;
+      out.push({ key: L.key, ref: L.ref, poz: used.poz, used, usedList, other, otherList: l, same: (ub.ok || !ua.ok) && (samePoz(used.desc, other.desc) || matchScore({ item: used.desc, unit: L.unit }, { ...other, match: '' }) >= 0.5) });
+    }
+  }
+  return out;
+}
+/** Seçilen kalemleri (keys) bu listenin fiyatına geçirir ve listeyi başa alır; seçilmeyenler bugünkü listelerinde kalır */
+export function useList(st, id, conflicts, keys) {
+  const i = st.lists.findIndex((l) => l.id === id);
+  if (i < 0) return;
+  const was = Object.entries(st.map).map(([key, m]) => [key, m, resolvePrice(st.lists, m)]);
+  const [up] = st.lists.splice(i, 1);
+  st.lists.unshift(up);
+  // liste adı yazılmamış ya da listesi kaldırılmış eşleme sıraya göre çözülür: sıra değişince kaymasın
+  for (const [key, m, hit] of was) if (hit && (!m.list || resolvePrice(st.lists, m)?.item !== hit.item)) st.map[key] = { ...m, list: hit.list.id };
+  const pick = new Set(keys);
+  for (const c of conflicts) if (c.otherList.id === id && pick.has(c.key)) st.map[c.key] = { ...(st.map[c.key] || c.ref || {}), poz: c.other.poz, list: id };
+}
+/** Farkların kısa imzası: kullanıcı "şimdiki fiyatlar kalsın" dedikten sonra bir fiyat değişirse yeniden sorulur */
+export function conflictSig(conflicts) {
+  let x = 0x811c9dc5;
+  for (const c of JSON.stringify(conflicts.map((k) => [k.key, k.poz, k.usedList?.id, k.used.price, k.used.currency, k.used.unit, k.otherList.id, k.other.price, k.other.currency, k.other.unit]))) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0;
+  return x.toString(36);
 }
 
 /**

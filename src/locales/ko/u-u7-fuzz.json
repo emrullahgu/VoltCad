@@ -16,5 +16,5 @@
   "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
     "other": "파일이 손상되었거나 너무 복잡함: 요소 {v}개의 형상이 축약되었습니다"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "패턴 일치에 시간이 너무 오래 걸림 — 사양을 평가하지 못함"
+  "desen eşlemesi çok uzun sürdü — belirtim kontrol edilemedi": "패턴 일치에 시간이 너무 오래 걸림 — 사양을 평가하지 못함"
 }

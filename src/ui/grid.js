@@ -745,7 +745,7 @@ export function createGrid(host, model, opt = {}) {
     // süzgeç satırı (değerler korunur)
     const old = new Map([...frow.querySelectorAll('input')].map((x) => [x.dataset.k, x]));
     frow.replaceChildren();
-    if (GUT) { const g = mk('div', 'vg-f'); g.style.width = GUT + 'px'; g.title = t('Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'); g.textContent = '⧩'; g.style.textAlign = 'center'; frow.append(g); }
+    if (GUT) { const g = mk('div', 'vg-f'); g.style.width = GUT + 'px'; g.title = t('Filtre: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)'); g.textContent = '⧩'; g.style.textAlign = 'center'; frow.append(g); }
     model.columns.forEach((c, i) => {
       const cell = mk('div', 'vg-f'); cell.style.width = w[i] + 'px';
       const inp = old.get(c.key) || mk('input', '', { type: 'text', placeholder: t('süz…') });

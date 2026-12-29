@@ -1,0 +1,4 @@
+{
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "任意の限界値が未入力のため確認できなかった条件: {list}。値を入力すると確認されます。",
+  "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "ケーブル名を解釈できません: {ad}。断面積、保護導体、並列本数はこの名前から取得されていません。計算は S = {s} mm² のまま続行します。"
+}

@@ -13,6 +13,7 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerTab, registerView3DAddon,
   registerRoomProvider, registerTxHook, registry, getHost, extData, getRooms,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   buildRoom, sanitizeRoomDef, encodeRoomDef, decodeRoomDef, sanitizeOpeningDef, encodeOpeningDef, decodeOpeningDef, sanitizeObstacleDef,
   encodeObstacleDef, decodeObstacleDef, attachToWall, classifyOpeningBlock, orientedFootprint, roomStats, roomIndex, walls, toThree,
@@ -27,6 +28,7 @@ import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep, fmtNum } from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
+import { freeItems } from '../selection.js';
 
 const LAYER = 'E-AYD-ODA';
 const SURF_LAYER = 'E-AYD-HESAP';
@@ -44,6 +46,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.params)) s.params[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const isPoly = (e) => e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D';
 const isClosedPoly = (e) => isPoly(e) && (e.flag & 1) && (e.vertices?.length || 0) >= 3;
@@ -180,7 +183,7 @@ export function collectRooms(doc, k = toMeter(), { tol = +store().params.tol || 
   return out;
 }
 
-registerRoomProvider((ctx) => collectRooms(ctx?.doc || getHost()?.doc).map((x) => x.room).filter(Boolean));
+registerRoomProvider((ctx) => collectRooms(ctx?.doc || getHost()?.modelDoc || getHost()?.doc).map((x) => x.room).filter(Boolean));
 
 // ---------------------------------------------------------------- diyaloglar
 
@@ -315,8 +318,9 @@ registerAction('room', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const doc = ed.doc;
   const items = selItems(ed);
-  const rooms = items.filter(([, e]) => isRoom(e));
-  if (rooms.length) {
+  const all = items.filter(([, e]) => isRoom(e)), rooms = freeItems(ed, all);
+  if (all.length) {
+    if (!rooms.length) return;
     const multi = rooms.length > 1;
     const p = await roomDialog({ title: tn('Oda — {n} oda düzenle', rooms.length), def: multi ? {} : { ...rooms[0][1]._room }, multi });
     if (!p) return;
@@ -547,7 +551,7 @@ function renderPalette(el) {
   const ed = H.editor;
   const P = store().params;
   let list = [];
-  try { list = collectRooms(H.doc, toMeter()); } catch (err) { console.warn('Oda paleti', err); }
+  try { list = collectRooms(H.modelDoc || H.doc, toMeter()); } catch (err) { console.warn('Oda paleti', err); }
   const btn = (label, fn) => h('button', { class: 'btn', type: 'button', onclick: fn }, label);
   const selectRoom = (id) => { if (!ed) return; pick(ed, [id]); H.app?.refresh?.(); ed.r?.render?.(); };
   const rows = list.map(({ id, room, warnings, area }) => {

@@ -38,7 +38,7 @@ arayüz adlarında ticari marka kullanılmaz.
 Menü çubuğunda **Elektrik → Tek hat ve pano** altında "Ağ tasarım sihirbazı" ve "İşletme modu tek hat paftaları", **Hesap → Sonuç
 listeleri (CSV / XLSX)** altında "Ağ belge listeleri (CSV / ZIP)…" vardır. Belge listeleri üst çubuktaki **Dışa aktar ▾** listesinde de bulunur.
 LISP: `(vc:netview-pages)` çizimdeki pafta anahtarlarını, `(vc:netview "MOD")` o modun paftasını üretip eklenen nesne
-sayısını döndürür (`(vc:netview nil)` tüm etkin modlar).
+sayısını döndürür (`(vc:netview nil)` tüm etkin modlar). Pencerede hiçbir mod seçili değilse pafta üretilmez.
 
 ## 1. Ağ görünümleri ve mod paftaları (S21)
 
@@ -55,7 +55,7 @@ Aynı ağın her mod paftasında aynı yerde durması için yerleşim anahtar du
 - **Genişlik:** alt ağaç genişliği yaprak (devre) sayısıyla orantılıdır (`riserEntities` ile aynı ilke); bara en az ad
   uzunluğu ve bağlı kaynak sayısı kadar geniştir. Aynı baraya bağlı birden çok kaynak (ör. trafo + jeneratör) yan yana durur.
 - **Kuplaj:** ağaç kenarı değildir; baraların üstündeki bir şeritte yatay çizilir, şalter simgesi yatay parçadadır.
-- **Eskiyen pafta:** çizimdeki paftanın güç, kablo ya da kısa devre yazıları projeyle uyuşmazsa MESAJLAR `NET.PAFTA` uyarısı verir; paftayı AGGORUNUM ile yenileyin. Yalnız sayılar karşılaştırılır, ad değişikliği bulunmaz.
+- **Eskiyen pafta:** çizimdeki paftanın güç, kablo ya da kısa devre yazıları projeyle uyuşmazsa MESAJLAR `NET.PAFTA` uyarısı verir; paftayı AGGORUNUM ile yenileyin. Yalnız sayılar karşılaştırılır, ad değişikliği bulunmaz. Her değer ait olduğu devrenin yerinde aranır: iki devrenin değerleri yer değiştirdiyse pafta eski sayılır. Paftayı taşımak, döndürmek, ölçeklemek ya da bir yazıyı kaydırmak uyarı doğurmaz.
 - **Ağaç dışı yönlü dallar:** bir bara iki yönden beslenirse (ör. yedek kaynak tali panoya bağlı: tali pano BFS'te önce
   jeneratörden ulaşılır ve kök bara olur; ana panodan gelen besleme ağaç kenarı değildir) ya da ağ gözlüyse, birincil
   ebeveyn dalı olmayan besleme / devre dalları ayrı bir şeritte çizilir (`layout.extra`): hedef daha derindeyse hedef
@@ -123,7 +123,7 @@ Biçim: UTF-8 BOM, `;` ayraç, her hücre çift tırnaklı (`""` kaçış), CRLF
 Boş hücre = değer yok / uygulanamaz. Başlık satırı aşağıdaki etiketlerin **aynı sırasıdır**; şema sürümü
 `DOC_CSV_VERSION = 1`. Sütun eklemek sürümü artırır; mevcut sütunun adı ve sırası değişmez.
 
-**devices — Kategorize cihaz listesi** (kaynaklar + tüm şalterler; kategori sırası: kaynak, giriş, kuplaj, besleme, ana, devre)
+**devices — Türe göre cihaz listesi** (kaynaklar + tüm şalterler; kategori sırası: kaynak, giriş, kuplaj, besleme, ana, devre)
 
 | # | Sütun | Açıklama |
 |---|---|---|
@@ -182,7 +182,7 @@ yapılardan türetilir. Bu nedenle sihirbazla kurulan ağın BOYUTLANDIR sonucu,
 
 1. **Kaynak** — tür (OG şebeke + trafo / trafo, OG sonsuz / AG şebeke bağlantısı), S"kQ max / min [MVA], RQ/XQ, trafo
    Sr / uk / Pk, Ur, sistem tipi (IEC 60364-1 312.2), ΔU referansı (YUKAKISI: kaynak AG uçları / OG boşta / Un),
-   norm profili (TR-ETTY: İç Tesisler Yönetmeliği pano sınırları; IEC: IEC 60364-5-52 Ek G), isteğe bağlı yedek kaynak
+   norm profili (TR-ETTY: İç Tesisler Yönetmeliği pano sınırları; IEC: IEC 60364-5-52 Ek G), isteğe bağlı yedek kaynak (`TR` ve `SRC` adları ayrılmıştır, verilemez)
    (jeneratör: Sr, x"d, cos φr; KGK: Sr, kısa devre akım sınırı ×Ir) ve bağlandığı bara.
    Kaynak türü OG trafo / trafo ↔ AG bağlantı noktası arasında değişince S"kQ max / min boşaltılır (OG şebekesi için
    girilen 500 MVA AG bağlantı noktasına taşınmaz); AG bağlantı noktasında S"kQ boşsa uyarı verilir (hesap sonsuz güçlü
@@ -220,7 +220,7 @@ Devre türü başlangıç değerleri (ürün kabulü): aydınlatma cos φ 0,95, 
 ### Uygula
 
 - **Projeyi değiştir:** pano projesi ve ağ verisi (`doc.net`) sihirbazdakiyle değiştirilir. **Mevcut projeye ekle:** panolar eklenir
-  (ad çakışması hata), ek kaynaklar eklenir (kimlik çakışırsa `G1-2` gibi yeniden adlandırılır, uyarı), CEP / sistem
+  (ad çakışması hata), ek kaynaklar eklenir (kimlik çakışırsa `G1-2` gibi yeniden adlandırılır, uyarı), işletme modları eklenir (mevcut modların sonucu değişmez; eklenen modda mevcut şebeke normal işletmesindedir), CEP / sistem
   tipi boşsa doldurulur, proje kaynağı yalnız tanımsızsa yazılır. Şebeke `SkQmin` / `RX` hedefte boşsa sihirbazdan
   alınır. Mevcut kaynak / şebeke değerleri ve proje geneli ayarlar (ΔU referansı, norm profili — mevcut panoları da etkiler)
   **korunur**; sihirbazdakinden farklıysa rapor adımında ve Uygula sonrasında uyarılır (rapor sihirbazın kaynak verisiyle

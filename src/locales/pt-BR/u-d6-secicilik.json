@@ -7,7 +7,7 @@
   "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolerâncias da unidade de disparo eletrônica adotadas (dados do fabricante)",
   "Seçici olmayan çiftler": "Pares não seletivos",
   "Kısmen seçici çiftler": "Pares parcialmente seletivos",
-  "Seçiciliği değerlendirilemeyen çiftler": "Pares cuja seletividade não pôde ser avaliada",
+  "Seçiciliği kontrol edilemeyen çiftler": "Pares cuja seletividade não pôde ser avaliada",
   "Tam seçici, ama kabuller doğrulanacak": "Seletividade total, mas as hipóteses devem ser confirmadas",
   "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ajuste Ii não informado: {kabul}. Informe o ajuste real do disjuntor; pode ser igual ao valor adotado",
   " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (curva {curve}: limite superior típico do fabricante {m}·In, confirme com os dados do fabricante)",

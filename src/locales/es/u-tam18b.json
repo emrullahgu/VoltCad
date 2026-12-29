@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "Filas no importadas: {list}. Demasiadas columnas, o no se puede leer el precio, las horas o la demanda; ponga entre comillas los valores con coma decimal o separe las columnas con punto y coma.",
+  "Ana bara": "Embarrado principal",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "Abertura ≥ 50 % en cada separación horizontal (verificado)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "No se pudo verificar el llenado de bandeja, cable sin recorrido: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "sección, intensidad nominal o corriente desconocida ({list}): la pérdida es solo un límite inferior"
+}

@@ -58,7 +58,7 @@ test('Uygula: elle değiştirilen etikete dokunulmaz, adıyla bildirilir; yerle�
   for (const s of ['TP-1/3  NYM 3x4', 'TP-1/3  NYM 3x2,5 (sıva altı)']) {
     const p = kur({}, s); p.doc.commit('t', [{ id: 't', before: null, after: { type: 'TEXT', layer: 'E-TEK-HAT', text: 'x', startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, textHeight: 1 } }]);
     const m = await boyutlandir(setup(p.list, p.doc));
-    assert.equal(p.metin(), s); assert.match(m, /Güncellenmeyen etiketler: TP-1\/3: .*elle yazılmış/); assert.match(m, /silip yeniden yerleştirin/);
+    assert.equal(p.metin(), s); assert.match(m, /Güncellenmeyen etiketler: TP-1\/3: .*elle yazılmış/); assert.match(m, /SEMAGUNCELLE ile yerinde yenileyin/); // METRAJ tablosu da artık yerinde yenilenir: silip yeniden yerleştirmek gerekmez
   }
 });
 test('Etiket farkı: PANO, TESISATDENETIM, DENETLE, kurallar ve ön kontrol iki değeri de yazar; "Çizimden güncelle" giderir', async () => {

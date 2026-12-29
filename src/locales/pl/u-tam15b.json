@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Obwody bez podanej mocy: {list}. Moc zapotrzebowana to tylko dolna granica; dla tego obciążenia nie zaleca się transformatora. Wpisz moce w PANO",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "Jednostki kolumny \"{head}\" nie można przeliczyć dla tego pola",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Niezrozumiała wartość: {list}. Nie wykonano wyszukiwania; podaj liczbę z jednostką (np. 16A, 6,5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "CSV nie przeniesie tych danych (w nawiasie liczba rekordów): {list}. Po ponownym imporcie pliku będzie ich brakować, a rekordów takich jak akumulatory i prostowniki może w ogóle nie dać się zaimportować. Aby zachować wszystko, wybierz format JSON; jeśli mimo to chcesz CSV, naciśnij ponownie \"{button}\".",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "Prąd znamionowy RCD za mały: {id} najwyżej {In} A < {need} A (zabezpieczenie obwodu lub prąd obciążenia)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Rekordu katalogu nie użyto, nie zawiera tego prądu znamionowego; nie można sprawdzić aparatu: {list}",
+  "Talep verisi değişti: {x}": "Zmieniono dane zapotrzebowania: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: jednostki kolumny \"{head}\" nie można przeliczyć, kolumny nie zaimportowano",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: brak prądu znamionowego RCD w rekordzie katalogu, nie można sprawdzić, czy wystarcza dla obwodu",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: brak liczby biegunów w rekordzie katalogu, nie można sprawdzić przydatności do obwodu trójfazowego",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: w obwodzie jednofazowym RCD musi mieć co najmniej 2 bieguny"
+}

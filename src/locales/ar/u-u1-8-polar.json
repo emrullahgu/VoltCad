@@ -22,7 +22,7 @@
   "Izgara yakalama aralığını izler": "تتبع الشبكة تباعد الالتقاط",
   "Bu seçenek desteklenmiyor (ızgara her zaman uyarlamalı, ana çizgi her 5 aralıkta)": "هذا الخيار غير مدعوم (الشبكة تكيفية دائماً، وخط رئيسي كل 5 تباعدات)",
   "Geçersiz ızgara seçeneği: {s}": "خيار شبكة غير صالح: {s}",
-  "ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — أدخل الوضع [ON / OFF] <{v}>:",
+  "ORTHO — Mod girin [AÇ (ON) / KAPAT (OFF)] <{v}>:": "ORTHO — أدخل الوضع [ON / OFF] <{v}>:",
   "AÇ": "ON",
   "KAPAT": "OFF",
   "AÇ (ON) ya da KAPAT (OFF) bekleniyordu": "كان المتوقع ON أو OFF",

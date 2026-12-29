@@ -23,7 +23,7 @@
   "çizgi tipi {c}": "tipo di linea {c}",
   "kalınlık {c}": "spessore di linea {c}",
   "saydamlık %{c}": "trasparenza {c}%",
-  "Pencere {n}: donuk {list}; geçersiz kılınan {list2}": "Finestra {n}: congelati {list}; sostituiti {list2}",
+  "Pencere {n}: dondurulmuş {list}; geçersiz kılınan {list2}": "Finestra {n}: congelati {list}; sostituiti {list2}",
   "Pencerede dondur": "Congela nella finestra",
   "Pencerede çöz": "Scongela nella finestra",
   "Pencere görünürlüğünü sıfırla": "Reimposta visibilità della finestra",
@@ -44,11 +44,11 @@
   "Saydamlık 0–90 arasında olmalı": "La trasparenza deve essere compresa tra 0 e 90",
   "Katman adları (virgülle, * ? kullanılabilir)": "Nomi dei layer (separati da virgole; * ? consentiti)",
   "Bu paftada pencere yok.": "Questo layout non contiene finestre.",
-  "Bütün pencerelerde donuk eklenecek yeni katmanların adları": "Nomi dei nuovi layer congelati in tutte le finestre",
+  "Bütün pencerelerde dondurulmuş eklenecek yeni katmanların adları": "Nomi dei nuovi layer congelati in tutte le finestre",
   "Geçersiz katman adı: {c}": "Nome di layer non valido: {c}",
   "Bu adlarda katman zaten var.": "Esistono già layer con questi nomi.",
-  "Pencerelerde donuk yeni katman": "Nuovo layer congelato nelle finestre",
-  "{n} katman eklendi; bütün pencerelerde donuk": {
+  "Pencerelerde dondurulmuş yeni katman": "Nuovo layer congelato nelle finestre",
+  "{n} katman eklendi; bütün pencerelerde dondurulmuş": {
     "one": "{n} layer aggiunto; congelato in tutte le finestre",
     "many": "{n} layer aggiunti; congelati in tutte le finestre",
     "other": "{n} layer aggiunti; congelati in tutte le finestre"
@@ -72,7 +72,7 @@
   "Yeni pencerelerde dondur": "Congela nelle nuove finestre",
   "Kalınlık (mm)": "Spessore di linea (mm)",
   "Saydamlık %": "Trasparenza %",
-  "Yeni pencerede donuk": "Congelato nelle nuove finestre",
+  "Yeni pencerede dondurulmuş": "Congelato nelle nuove finestre",
   "{n} katman daha var; aramayla daraltın": {
     "one": "Ancora {n} layer; restringere l'elenco con la ricerca",
     "many": "Altri {n} layer; restringere l'elenco con la ricerca",

@@ -17,7 +17,7 @@
   "İmleç altındaki tutamacın rengi (ACI)": "光标下夹点的颜色 (ACI)",
   "Tutamaç çerçevesinin rengi (ACI)": "夹点轮廓的颜色 (ACI)",
   "Seçimde bundan çok nesne varsa tutamaç gösterilmez (0: sınır yok)": "选择集中的对象数超过此值时不显示夹点（0：无限制）",
-  "Çok işlevli tutamaç (bit maskesi): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "多功能夹点（位掩码）：1 使用 Ctrl 键循环选项，2 悬停时显示菜单",
+  "Çok işlevli tutamaç (değerler toplanır): 1 Ctrl ile seçenek değiştirme, 2 üzerinde bekleyince menü": "多功能夹点（位掩码）：1 使用 Ctrl 键循环选项，2 悬停时显示菜单",
   "Tutamaç: esnet": "夹点：拉伸",
   "Tutamaç seçeneği uygulanamadı": "无法应用夹点选项",
   "Esnetme noktasını belirtin": "指定拉伸点",

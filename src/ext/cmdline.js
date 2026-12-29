@@ -547,11 +547,11 @@ async function optionsDialog() {
     const app = cb(t('Satır içinde tamamla (önerinin kalanını seçili ekle)'), mode & AC.APPEND);
     const list = cb(t('Öneri listesini göster'), mode & AC.LIST);
     const icons = cb(t('Türü göster (komut, değişken, blok, katman)'), mode & AC.ICONS);
-    const mid = cb(t('Orta-dize araması (ör. "SPACE" → PSPACE, MSPACE)'), o.midstring);
+    const mid = cb(t('Komut adının ortasında da ara (ör. "SPACE" → PSPACE, MSPACE)'), o.midstring);
     const delay = cb(t('Öneri listesini geciktir'), mode & AC.DELAY);
     const delaySec = num(t('Gecikme (sn)'), Number(getSysvar('AUTOCOMPLETEDELAY', AUTOCOMPLETEDELAY_DEFAULT)), 0, 10, 0.1);
     const usage = cb(t('Önerileri kullanım sıklığına göre sırala'), o.usageSort);
-    const corr = cb(t('Yazım hatalarını düzelt (AutoCorrect)'), o.autocorrect);
+    const corr = cb(t('Komut yazım hatalarını düzelt (AutoCorrect)'), o.autocorrect);
     const after = num(t('Aynı düzeltme kaç kez seçilince kendiliğinden düzeltilsin'), o.correctAfter, 1, 10);
     const sv = cb(t('Sistem değişkenlerini ara'), o.sysvars && !(mode & AC.NOSYSVARS));
     const content = cb(t('İçerik ara: bloklar (seçince eklenir)'), o.content && o.blocks);
@@ -653,7 +653,7 @@ function attach(H) {
   }
   const toastEl = document.getElementById('toast');
   if (toastEl && typeof MutationObserver === 'function') {
-    new MutationObserver(() => { const s = toastEl.textContent; if (s) logLine(s, toastEl.classList.contains('err') ? 'err' : 'msg'); }).observe(toastEl, { childList: true });
+    new MutationObserver((recs) => { for (const n of recs.flatMap((r) => [...r.addedNodes])) if (n.textContent) logLine(n.textContent, n.className === 'err' ? 'err' : 'msg'); }).observe(toastEl, { childList: true });
   }
   window.addEventListener('keydown', (e) => {
     if (document.getElementById('dlg')?.open) return;

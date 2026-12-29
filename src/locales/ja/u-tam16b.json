@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "トリップデータのない保護機器: {list} — 動作するかどうか不明なため、この機器が給電する経路の選択性を確認できませんでした",
+  "bağlantı noktası enerjisiz": "連系点が無電圧です",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "連系点が選択されていません。{list} からも系統へ電力が送られています",
+  "evirici gücü Sr girilmemiş: {list}": "インバータ容量 Sr が未入力です: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "選択性を確認できません — トリップデータのない機器: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} は複数の経路から給電されています（{list}）— 連系点として電源を選択してください",
+  "{name}: kalkış tamamlanmadı": "{name}: 始動が完了していません",
+  "İhracat sınırı kontrol edilemedi: {why}": "逆潮流の上限を確認できませんでした: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "上限値（ケーブルの長さ / 断面積なし: {list}）"
+}

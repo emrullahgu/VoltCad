@@ -73,7 +73,7 @@ export function createKernel({ worker = 'auto', WorkerImpl = null, timeout = 0 }
       if (!p) return;
       pend.delete(id); clearTimeout(p.t);
       if (ok) p.resolve(result);
-      else { const err = new Error(error?.message ? trMsg(error.message) : t('Katı çekirdeği hatası')); err.name = error?.name || 'Error'; p.reject(err); }
+      else { const err = new Error(error?.message ? trMsg(error.message) : t('Katı işlemi başarısız')); err.name = error?.name || 'Error'; p.reject(err); }
     };
     w.onerror = (e) => { try { e?.preventDefault?.(); } catch { /* yok say */ } try { w?.terminate?.(); } catch { /* yok say */ } fallbackAll(); };
   };
@@ -82,12 +82,12 @@ export function createKernel({ worker = 'auto', WorkerImpl = null, timeout = 0 }
     get mode() { return w ? 'worker' : 'inline'; },
     get pending() { return pend.size; },
     run(op, payload = {}) {
-      if (dead) return Promise.reject(new Error(t('Katı çekirdeği kapatıldı')));
+      if (dead) return Promise.reject(new Error(t('Katı işlemi durduruldu')));
       if (!w) return runInline(op, payload);
       return new Promise((resolve, reject) => {
         const id = ++seq;
         const p = { op, payload, resolve, reject, t: null };
-        if (timeout > 0) p.t = setTimeout(() => { pend.delete(id); reject(new Error(t('Katı çekirdeği zaman aşımı ({ms} ms): {op}', { ms: timeout, op }))); }, timeout);
+        if (timeout > 0) p.t = setTimeout(() => { pend.delete(id); reject(new Error(t('Katı işlemi {ms} ms içinde bitmedi, durduruldu: {op}', { ms: timeout, op }))); }, timeout);
         pend.set(id, p);
         // girdi ağları kopyalanır (aktarılmaz): çağıranın önbellekteki ağları geçerli kalmalı
         try { w.postMessage({ id, op, payload }); } catch { pend.delete(id); clearTimeout(p.t); runInline(op, payload).then(resolve, reject); }
@@ -108,7 +108,7 @@ export function createKernel({ worker = 'auto', WorkerImpl = null, timeout = 0 }
       dead = true;
       try { w?.terminate?.(); } catch { /* yok say */ }
       w = null;
-      for (const p of pend.values()) { clearTimeout(p.t); p.reject(new Error(t('Katı çekirdeği kapatıldı'))); }
+      for (const p of pend.values()) { clearTimeout(p.t); p.reject(new Error(t('Katı işlemi durduruldu'))); }
       pend.clear();
     },
   };
