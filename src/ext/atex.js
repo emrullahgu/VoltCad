@@ -17,7 +17,7 @@ import {
 import {
   ZONES, ZONE_KEYS, GRADES, SOURCE_KINDS, GAS_GROUPS, DUST_GROUPS, T_KEYS, EXT_KEY, LIST_FIELDS,
   normalizeState, newSource, nextSourceId, normalizeZoneEntry, normalizeSubstance, sourceWarnings, sortedZones, suggestZone,
-  estimateJetExtent, parseExMarking, partText, exListCsv,
+  editSource, estimateJetExtent, parseExMarking, partText, exListCsv,
 } from '../atex.js';
 import {
   zoneEntities, readZoneTag, auditDrawing, zoneLayer, zoneColor, SOURCE_LAYER, SOURCE_COLOR, isEquipment,
@@ -145,7 +145,7 @@ export function sourceFromEntity(e) {
   if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.vertices || []).length >= 2) {
     if (e.extrusionDirection?.z < -0.5 || isTiltedOcs(e)) return null;
     const v = e.vertices.filter((q) => !(q.flag & 16));
-    const closed = (e.flag & 1) && v.length >= 3;
+    const closed = (e.flag & 1) && (v.length >= 3 || v.some((q) => q.bulge)); // iki yaydan daire de alandır
     return { kind: closed ? 'area' : 'line', pts: v.map((q) => [q.x, q.y, q.bulge || 0]) };
   }
   return null;
@@ -224,7 +224,11 @@ function sourceCard(s0, rebuild) {
   const { h } = H();
   const sid = s0.id;
   const live = () => atexState(true).sources.find((x) => x.id === sid) || s0;
-  const ch = (fn, re = false) => { fn(live()); persist(); if (re) rebuild(); };
+  const ch = (fn, re = false) => {
+    const dropped = editSource(live(), fn);
+    persist(); if (re || dropped) rebuild();
+    if (dropped) say(t('Madde ya da bölge değişti: yayılım tahmininin doğrulaması kaldırıldı'), true);
+  };
   const sub = s0.substance || {};
   const subIn = (k, w = '5.5em', title = null) => h('input', { type: 'number', step: 'any', style: `width:${w}`, title, 'data-ex': `${sid}-${k}`, value: sub[k] ?? '', onchange: (e) => ch((s) => { const v = num(e.target.value); s.substance = normalizeSubstance({ ...s.substance, [k]: v }) || {}; }, true) });
   const grpSel = h('select', { 'data-ex': `${sid}-group`, onchange: (e) => ch((s) => { s.substance = normalizeSubstance({ ...s.substance, group: e.target.value || null }) || {}; }, true) },

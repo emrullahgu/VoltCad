@@ -93,7 +93,7 @@ export function sourceLoops(src, r) {
     return { loops, warnings };
   }
   // alan
-  if (pts.length < 3) return { loops: [], warnings: [t('alan kaynakta en az üç köşe gerekli')] };
+  if (pts.length < 3 && !(pts.length === 2 && pts.some((p) => +p[2]))) return { loops: [], warnings: [t('alan kaynakta en az üç köşe gerekli')] }; // iki yaydan daire: iki köşe
   const ring = ccw(ptsToVerts(pts));
   if (!(r > 0)) return { loops: [ring], warnings };
   let loops = [];
@@ -362,10 +362,10 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
       sources: [...new Set(zs.map((z) => z.sid).filter(Boolean))],
       req: requirementText(req), marking: x.ex?.marking || exSummary(x.ex) || '', cert: x.ex?.cert || '',
       source: x.from ? `${x.from}${x.from === 'katalog' && e.catalogId ? ` (${e.catalogId})` : ''}` : '—',
-      result: !x.ex ? tOut('Ex verisi yok') : hasErr ? tOut('UYGUN DEĞİL') : res.issues.some((q) => q.code === 'EX.MADDE') ? tOut('Kontrol edilemedi: madde verisi eksik') : res.issues.length ? tOut('Uygun (uyarılı)') : tOut('Uygun'),
-      // status: 'ok' tam denetlendi ve uygun; 'partial' madde verisi eksik (EX.MADDE) — grup / sıcaklık denetlenemedi;
+      result: !x.ex ? tOut('Ex verisi yok') : hasErr ? tOut('UYGUN DEĞİL') : res.issues.some((q) => q.code === 'EX.MADDE') ? tOut('Kontrol edilemedi: madde verisi eksik') : res.issues.some((q) => q.key === 'celiski') ? tOut('Kontrol edilemedi: Ex işareti çelişkili') : res.issues.some((q) => q.key === 'thick') ? tOut('Kontrol edilemedi: toz tabakası 5 mm üstünde') : res.issues.length ? tOut('Uygun (uyarılı)') : tOut('Uygun'),
+      // status: 'ok' tam denetlendi ve uygun; 'partial' bir koşul denetlenemedi (madde verisi eksik, kalın toz tabakası, çelişkili işaret);
       // 'fail' uygun değil ya da Ex verisi yok. Liste toplamı "uygun değil / denetlenemedi" ok dışındakileri sayar.
-      status: !res.ok ? 'fail' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'partial' : 'ok',
+      status: !res.ok ? 'fail' : res.issues.some((q) => q.severity === 'unchecked') ? 'partial' : 'ok',
       ok: res.ok, codes: codes.join(' '), issues: res.issues, checks: res.checks, reqObj: req, ex: x.ex,
       gasText: partText(x.ex?.gas), dustText: partText(x.ex?.dust, true),
       ref: { sheet, id: it.id ?? null, uid: e.uid ?? null },

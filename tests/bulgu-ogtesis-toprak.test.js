@@ -55,7 +55,8 @@ test('çizimdeki ağ notu eski sonuçta kalırsa bildirilir; yeniden çizilince 
   const O = ortam(); O.ciz();
   assert.deepEqual(O.kod(/NOT$/), []); assert.equal(gridNoteStale(O.doc, egCalc(O.st)).length, 0);
   O.st.rho = 100; assert.deepEqual(O.kod(/NOT$/), ['TOPRAK.NOT warning']); assert.match(await sonuc(O.P), /çizimdeki not/);
-  O.ciz(); assert.deepEqual(O.kod(/NOT$/), [], 'güncel not varsa öteki notlar başka ağın olabilir');
+  O.ciz(); assert.deepEqual(O.kod(/NOT$/), ['TOPRAK.NOT unchecked'], 'güncel not varsa öteki not başka ağın da olabilir: kontrol edilemedi (g-tam19 bulgu 16)');
+  O.doc.deleteIds('sil', gridNoteStale(O.doc, egCalc(O.st))); assert.deepEqual(O.kod(/NOT$/), [], 'eski not silinince susar');
   setHost(null);
 });
 

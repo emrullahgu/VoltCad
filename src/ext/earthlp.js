@@ -7,7 +7,7 @@
 // Saf mantık: src/earthing/method.js, src/lightning/risk.js. Belge: docs/features/earthlp.md
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
-  METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY, PROFILE_IDS, effectiveProfile, utpAt, parsePoints, formatPoints, methodLabel,
+  METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY, PROFILE_IDS, effectiveProfile, utpAt, checkPoints, formatPoints, methodLabel,
 } from '../earthing/method.js';
 import {
   riskR1, protectionSelection, sampleInput, fmtE, CD_OPTS, CI_OPTS, CT_OPTS, CE_OPTS, PTA_OPTS, PB_OPTS, SPD_OPTS, KS3_OPTS, PTU_OPTS,
@@ -109,7 +109,7 @@ function methodDialog() {
   const edit = () => earthState(true);
   return H.openDlg((f, resolve, close) => {
     const body = h('div');
-    const build = () => {
+    const build = (note = '') => {
       const es = view();
       const id = methodOf(es);
       const ov = es.profiles?.[id] || null;
@@ -125,11 +125,13 @@ function methodDialog() {
         return;
       }
       const cur = () => { const x = edit(); return (x.profiles[id] ||= {}); };
-      const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: t('tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)') }, formatPoints(prof.noktalar));
-      const msg = h('div', { class: 'muted', style: 'font-size:11px' });
+      const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: t('tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)') }), saved = formatPoints(prof.noktalar);
+      txt.value = saved;
+      const msg = h('div', { class: 'muted', style: 'font-size:11px', 'data-em': 'msg' }, note);
       const shown = { surum: tData(prof.surum || ''), kaynak_madde: tData(prof.kaynak_madde || '') }; // gösterilen metin aynen geri yazılırsa kaynak metin saklanır
       const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value === shown[k] ? prof[k] : e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
+        if (e.target.checked && txt.value.trim() !== saved.trim()) { e.target.checked = false; msg.className = 'bad'; msg.textContent = t('Yazılan noktalar kaydedilmedi; doğrulamadan önce kaydedin'); return; }
         const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? todayIso() : null; persist(); build();
       } });
       const preview = h('div', { class: 'result', 'data-em': 'preview' });
@@ -139,13 +141,17 @@ function methodDialog() {
         h('div', { class: 'muted', style: 'font-size:11px' }, t('* eğri dışında: uç değerde sabit')));
       };
       const applyPts = () => {
-        const { points, errors } = parsePoints(txt.value);
+        const { points, errors } = checkPoints(txt.value);
+        if (errors.length) { // kayıtlı eğri de yazılan metin de olduğu gibi kalır
+          msg.className = 'bad';
+          msg.textContent = t('Kaydedilmedi, kayıtlı eğri değişmedi: {errors}', { errors: errors.join(' · ') });
+          return;
+        }
         const o = cur();
         o.noktalar = points;
         o.kullanici_dogruladi = false; // noktalar değişince doğrulama yenilenmeli
         persist();
-        msg.textContent = errors.length ? errors.join(' · ') : tn('{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı', points.length);
-        build();
+        build(tn('{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı', points.length));
       };
       const reset = () => { const x = earthState(); if (x?.profiles?.[id]) { delete x.profiles[id]; persist(); } build(); };
       showPreview(prof);

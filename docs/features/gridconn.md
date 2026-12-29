@@ -125,7 +125,7 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   kalır; arıza süresi içinde açma beklenmediğinden anma akımıyla karşılaştırılmaz. Kesin değerlendirme TCC / seçicilik (`TCC`) ile yapılır.
 - **Ters güç**: `maxgen` durumunda kaynak P < 0 (şebekeye); dalda P_maxgen < 0 iken P_normal > 0 ise yön dönüyor.
   Ters yönde trafo yüklenmesi `|S|/Sr` ile kural sınırı karşılaştırılır; şarj durumunda da yüklenme denetlenir.
-- **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
+- **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); her ihracat kuralı kendi değeriyle, GESBAGLANTI ayarı ayrıca denetlenir (değeri boş kural ayarı kullanır); özet satırında en küçük sınır yazılır. GESBAGLANTI
   ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde ihracat sınırı satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
 - **Bağlantı noktası S"k,min** (kullanıcı tanımlı oran denetimleri): OG'de S"kQ; AG şebekede kaynak S"kQ; bara seçilmişse
   üretimsiz en küçük I"k3 ile `√3·Un·I"k`.

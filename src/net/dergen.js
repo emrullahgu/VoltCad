@@ -428,8 +428,9 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   const nonDg = [...G.S.sources.keys()];
   const Pexp = -nonDg.reduce((s, id) => s + G.S.sources.get(id).P, 0);
   const Qexp = -nonDg.reduce((s, id) => s + G.S.sources.get(id).Q, 0);
-  const regExp = regs.checks.find((c) => c.kind === 'exportLimit' && c.enabled);
-  A.export = { P: Pexp, Q: Qexp, limit: st.exportLimit ?? regExp?.value ?? null, from: st.exportLimit != null ? 'ayar' : regExp?.value != null ? 'kural' : null };
+  // özet satırı: ayar ve açık kuralların en küçüğü (her kural ve ayar aşağıda kendi sınırıyla ayrıca denetlenir)
+  const regLim = Math.min(...regs.checks.filter((c) => c.kind === 'exportLimit' && c.enabled && c.value != null).map((c) => c.value)), own = st.exportLimit != null && !(regLim < st.exportLimit);
+  A.export = { P: Pexp, Q: Qexp, limit: own ? st.exportLimit : Number.isFinite(regLim) ? regLim : null, from: own ? 'ayar' : Number.isFinite(regLim) ? 'kural' : null };
 
   // ---- kısa devre: üretimsiz / üretimli
   A.sc = shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue });
@@ -618,13 +619,15 @@ function finish(A, regs, addIssue) {
         break;
       }
       case 'exportLimit': {
-        const lim = A.export?.limit;
+        // kuralın kendi değeri; boşsa bağlantı anlaşması (GESBAGLANTI ayarı)
+        const own = c.value != null, lim = own ? c.value : A.export ? A.settings?.exportLimit : null;
         out.value = lim;
         out.actual = A.export?.P ?? null;
         if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — kontrol edilemedi', { id: c.id, label: label }), [], { rule: c.id, optional: `${c.id} ${c.label}` }); break; }
+        if (!A.export) { out.note = t('hesaplanamadı'); break; }
         out.ok = (A.export.P ?? 0) <= lim + 1e-9;
-        A.export.ok = out.ok; A.export.checkedBy = c.id;
-        if (!out.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: A.export.from === 'ayar' ? t('GESBAGLANTI ayarı') : out.clause }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
+        A.export.ok = A.export.ok !== false && out.ok; if (!own) A.export.checkedBy = c.id; // checkedBy: ayarı denetleyen satır
+        if (!out.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: own ? `${c.id}, ${out.clause}` : t('GESBAGLANTI ayarı') }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
         break;
       }
       case 'scRatio': {
@@ -654,10 +657,10 @@ function finish(A, regs, addIssue) {
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)
   if (!lfOpen && A.export && A.export.checkedBy == null && A.settings?.exportLimit != null) {
     const lim = A.settings.exportLimit;
-    A.export.limit = lim; A.export.from = 'ayar';
-    A.export.ok = (A.export.P ?? 0) <= lim + 1e-9;
+    const ok = (A.export.P ?? 0) <= lim + 1e-9;
+    A.export.ok = A.export.ok !== false && ok;
     A.export.checkedBy = 'ayar';
-    if (!A.export.ok) addIssue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
+    if (!ok) addIssue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
   }
   const sev ={ error: 0, warning: 1, unchecked: 2, info: 3 };
   A.issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));
