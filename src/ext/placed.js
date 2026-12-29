@@ -1,15 +1,33 @@
 // Çizime yerleştirilen şemaların güncelliği: KORUMA grafiği kuralı, yazdırmadan önceki uyarı ve SEMAGUNCELLE (eskiyenleri yerinde yeniden çizer).
-// Saf mantık: src/panelmark.js · Türleri kaydeden: cabinet.js (tek hat + cetvel, kolon), mvprot.js (KORUMA), pvelec.js (GESSLD) · Belge: docs/features/pano-tutarlilik.md
+// Saf mantık: src/panelmark.js · Türleri kaydeden: cabinet.js (tek hat + cetvel, kolon), mvprot.js (KORUMA), pvelec.js (GESSLD), bu dosya (METRAJ) · Belge: docs/features/pano-tutarlilik.md
 import { registry, registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { registerPack, listPacks, evaluate, createContext } from '../rules.js';
-import { PLACED, FRONT, stalePlaced, unmarkedPlaced, redrawPlaced } from '../panelmark.js';
+import { PLACED, PLACED_FLAG, parsePlaced, FRONT, hash, stalePlaced, unmarkedPlaced, redrawPlaced } from '../panelmark.js';
+import { projectBoq, boqEntities } from '../boq.js';
+import { sheetEntities } from '../netgraph.js';
 import { transformEntity } from '../document.js';
 import { rotate, translate, mul } from '../geometry.js';
 import { projectElecItems } from '../rules/pv-protection.js';
 import { evalOptions } from './rules.js';
-import { t, tn, N_ } from '../i18n.js';
+import { t, tn, N_, withOutLang } from '../i18n.js';
 
-const nowOf = (ctx) => (m) => PLACED[m.kind].now(ctx, m.name);
+/** METRAJ tablosunun güncellik işareti: satırlar, eksik / eski veri uyarıları ve sayılmayan dış referanslar; Türkçe üretilir, belge dilini değiştirmek tabloyu eski yapmaz. Sonundaki 'pano': tabloda pano projesinin kalemleri de var */
+export const boqMark = (list, doc, src) => withOutLang('tr', () => { const b = projectBoq(list, doc, src); return `metraj|${hash(JSON.stringify([b.rows.map((r) => [r.grp, r.item, r.qty, r.unit]), b.notes.filter((n) => /^(DİKKAT|Dış referans)/.test(n))]))}|${list.length ? 'pano' : ''}`; });
+const boqNow = new WeakMap(); // kural bağlamı → işaret: çizimdeki her tablo için metraj yeniden alınmaz
+PLACED.metraj = {
+  mark: boqMark, // main.js: yerleştirirken
+  k: 1.4,
+  now: (ctx, name) => {
+    if (name && !ctx.list().length) return null; // çizim pano projesi olmadan açılmış: yenilemek kablo, şalt ve pano kalemlerini silerdi
+    if (!boqNow.has(ctx)) { let m = ''; try { m = boqMark(ctx.list(), ctx.doc, ctx.project?.source); } catch { /* metraj alınamıyor: tablo güncel sayılmaz, yenileme nedeni yazar */ } boqNow.set(ctx, m); }
+    return boqNow.get(ctx);
+  },
+  draw: (ctx, _, at, h) => boqEntities(ctx.doc, projectBoq(ctx.list(), ctx.doc, ctx.project?.source), at, h, boqMark(ctx.list(), ctx.doc, ctx.project?.source)),
+};
+
+/** Paftaya kopyalanmış eski METRAJ tabloları (SEMAGUNCELLE yalnız modeldekini yeniler) */
+const sheetBoqs = (ctx) => (!ctx.doc?.layouts?.length ? [] : sheetEntities(ctx.doc).filter(({ e, sheet }) => { const m = sheet !== 'Model' && ctx.list().length && parsePlaced(e?.[PLACED_FLAG]); return m?.kind === 'metraj' && PLACED.metraj.now(ctx, m.name) !== e[PLACED_FLAG]; }));
+const nowOf = (ctx) => (m, old) => PLACED[m.kind].now(ctx, m.name, old);
 
 registerPack({
   id: 'cizim-guncel', name: t('Çizimdeki koruma grafiğinin güncelliği'), version: '1', source: 'placed',
@@ -24,6 +42,22 @@ registerPack({
       ...unmarkedPlaced(ctx.doc).filter((x) => x.kind === 'koruma').map((x) => ({
         severity: 'unchecked', key: `eski|koruma|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] }, fix: t('Grafiği silip KORUMA penceresinden yeniden yerleştirin'), fixCmd: 'KORUMA',
         message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: t('KORUMA grafiği') }),
+      })),
+    ],
+  }, {
+    code: 'METRAJ.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki METRAJ tablosu eski'), fix: t('SEMAGUNCELLE ile yerinde yenileyin'), fixCmd: 'SEMAGUNCELLE',
+    check: (_, ctx) => [
+      ...stalePlaced(ctx.doc, nowOf(ctx), ['metraj']).map((x) => ({
+        key: `metraj|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] }, message: x.gone ? `${t('METRAJ tablosu')}: ${t('kaynağı projede yok')}` : t('Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti'),
+        ...(x.gone ? { fix: t('Pano projesini açın ya da tabloyu silip METRAJ penceresinden yeniden yerleştirin'), fixCmd: 'METRAJ' } : {}),
+      })),
+      ...sheetBoqs(ctx).map(({ e, sheet }) => ({
+        key: `metraj|${sheet}|${e.uid || ''}`, refs: { uids: e.uid ? [e.uid] : [] }, fix: t('Modeldeki tabloyu SEMAGUNCELLE ile yenileyip paftaya yeniden kopyalayın'),
+        message: t('{sheet} paftasındaki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti', { sheet }),
+      })),
+      ...unmarkedPlaced(ctx.doc).filter((x) => x.kind === 'metraj').map((x) => ({
+        severity: 'unchecked', key: `eski|metraj|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] }, fix: t('Tabloyu silip METRAJ penceresinden yeniden yerleştirin'), fixCmd: 'METRAJ',
+        message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: t('METRAJ tablosu') }),
       })),
     ],
   }, {
@@ -44,7 +78,7 @@ registerPack({
 
 // ---------------- yazdırmadan önce ----------------
 /** Çizimdeki sonuç, yazı ya da şemanın eskidiğini (ya da güncelliğinin bilinmediğini) söyleyen kurallar */
-export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'GES.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD']);
+export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'METRAJ.CIZIMESKI', 'GES.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD']);
 /** Yazdırma uyarısı ('' : hepsi güncel). Kapatılmış ve yok sayılmış bulgular sayılmaz */
 registry.staleDrawing = () => {
   const H = getHost(), doc = H?.modelDoc, project = H?.project?.() || null;
@@ -58,7 +92,7 @@ registry.staleDrawing = () => {
 };
 
 // ---------------- SEMAGUNCELLE ----------------
-const KIND = { tek: N_('tek hat ve cetvel'), kolon: N_('kolon şeması'), koruma: N_('KORUMA grafiği'), ges: N_('FV tek hat şeması'), gorunus: N_('pano ön görünüşü') };
+const KIND = { tek: N_('tek hat ve cetvel'), kolon: N_('kolon şeması'), koruma: N_('KORUMA grafiği'), ges: N_('FV tek hat şeması'), gorunus: N_('pano ön görünüşü'), metraj: N_('METRAJ tablosu') };
 const WHY = {
   gone: N_('kaynağı projede yok'), old: N_('eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin'), locked: N_('kilitli katman'),
   moved: N_('çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin'), error: N_('hesaplanamadı'), edited: N_('blok elle değiştirilmiş; silip yeniden yerleştirin'),

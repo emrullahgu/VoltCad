@@ -7,7 +7,7 @@ import { SYSVARS } from '../sysvars.js';
 import { gv, sv } from '../cmdvars.js';
 import { dist, mid, norm } from '../cmdgeom.js';
 import { textWidth, cleanMText, primsBBox } from '../geometry.js';
-import { askObjects, distOpts, msg, pickType, XY } from './util.js';
+import { askObjects, distOpts, msg, pickType, XY, elevOf } from './util.js';
 
 export const XP = {
   size: { key: 'Size', tr: 'Boyut' }, extension: { key: 'Extension', tr: 'Uzantı' },
@@ -36,7 +36,7 @@ export function breaklineTool(ed) {
   let tl, a = null, b = null;
   const ask = (text, o) => prompt(ed, tl, text, { title, ...o });
   const pts = (at) => breaklinePts(a, b, at, gv(ed, 'BRKLINESIZE'), gv(ed, 'BRKLINEEXT'));
-  const ent = (p) => ({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 0, constantWidth: 0, vertices: p.map((q) => ({ x: q[0], y: q[1], bulge: 0 })) });
+  const ent = (p) => ({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 0, constantWidth: 0, vertices: p.map((q) => ({ x: q[0], y: q[1], bulge: 0 })), ...elevOf(a) });
   const make = (at) => {
     const p = pts(at);
     if (!p) { msg(ed, t('Simge boyu çizgiden uzun; Boyut seçeneğiyle küçültün'), true); return; }
@@ -54,7 +54,7 @@ export function breaklineTool(ed) {
     });
   }
   return promptTool(ed, {
-    base: () => (b ? null : a), start(tt) { tl = tt; first(); },
+    snapZ: 1, base: () => (b ? null : a), start(tt) { tl = tt; first(); },
     preview(ctx, r, c) { if (b) { const p = pts(c); linePath(ctx, r, p || [a, b]); } else if (a) linePath(ctx, r, [a, c]); },
   });
 }

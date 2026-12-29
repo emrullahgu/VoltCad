@@ -252,9 +252,12 @@ export function arcFlash(p) {
   });
   if (!worst) {
     const nm = (w) => (w === 'full' ? t('tam') : t('azaltılmış'));
-    res.errors = [...res.errors, cand.length
+    const lost = missing.filter((s) => !s.noTrip && s.Tsource !== 'yok'), why = [...new Set(lost.map((s) => s.Tnote).filter(Boolean))].join('; ');
+    res.errors = [...res.errors, cand.length && lost.length // cihaz var, süresi bilinmiyor: "açmıyor" denmez
+      ? t('{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez', { v: lost.map((s) => `${nm(s.which)} Iarc (${round(s.Iarc, 3)} kA)`).join(', '), why })
+      : cand.length
       ? t('{v} senaryosunda açma süresi yok{v2}: koruma bu ark akımında açmıyor — en kötü durum belirlenemedi, etiket üretilmez (koruma ayarını gözden geçirin, süreyi elle girin ya da 2 s sınırını seçin)', { v: missing.map((s) => `${nm(s.which)} Iarc (${round(s.Iarc, 3)} kA)`).join(', '), v2: missing[0].Tnote ? ` (${missing[0].Tnote})` : '' })
-      : t('Açma süresi yok: olay enerjisi hesaplanamadı (koruma cihazı seçin ya da süreyi elle girin)')];
+      : t('Açma süresi yok: olay enerjisi hesaplanamadı (koruma cihazı seçin ya da süreyi elle girin)') + (why ? ` — ${why}` : '')];
   }
   return res;
 }

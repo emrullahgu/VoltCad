@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v}（取自配电箱）",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "最大接地故障电流：ETU 的接地故障 (G) 选择性比较到此电流为止。若为空且 Ik 值取自配电箱，则使用 KISADEVRE 的结果",
+  "Ik1 maks, toprak [kA]": "Ik1 max，接地 [kA]",
+  "Ik maks bilinmiyor": "Ik max 未知",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "未输入最大接地故障电流 (Ik1 max)",
+  "tam seçici — en büyük toprak arızası akımı {I}": "完全选择性 — 最大接地故障电流 {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "{I} 以内各带分离，{why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik min ({min}) 大于最大接地故障电流 ({max})",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "故障电流 {I} 低于下级电器的 G 动作电流 ({pick})",
+  "Toprak arızası (G): {text}": "接地故障 (G)：{text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "制造商表中有多个不同的行与此组合匹配 ({list})；未使用该表，请将行中的名称写成与电器名称一致",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "表行 \"{row}\" 仅按相似名称匹配，请核实",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}：请输入大于零的值",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik min ({min} A) 大于 Ik max ({max} A)；请检查数值及其单位",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} A：最迟脱扣 {t} > {lim} s，绝热公式不适用 — 无法检查。在此电流下电缆必须由过载保护来保护：In ≤ Iz 且 I2 ≤ 1.45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "此研究中有标识相同的电器，已将其分开：{list}。以前的版本会将它们相互混淆计算；选择性和检查结果可能已改变，请重新查看"
+}

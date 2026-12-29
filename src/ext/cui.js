@@ -284,16 +284,16 @@ export function importDialog(txt) {
     const parts = [
       h('h2', {}, t('Özelleştirmeyi içe aktar')),
       h('p', { class: 'muted' }, t('Bu dosyayı tanımadığınız birinden aldıysanız komutları okuyun. İçe aktarma sırasında hiçbir komut çalıştırılmaz.')),
-      sec(tn(ok.length, 'Eklenecek ({n})', 'Eklenecek ({n})'), ok.map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('code', {}, e.macro)))),
-      sec(tn(ask.length, 'Birden çok adımlı makro: onaylarsanız eklenir ({n})', 'Birden çok adımlı makrolar: onayladıklarınız eklenir ({n})'), ask.map((e) => h('label', { class: 'vc-opt-row' }, h('input', { type: 'checkbox', onchange: (ev) => { if (ev.target.checked) yes.add(e); else yes.delete(e); } }), h('b', {}, e.where), h('code', {}, e.macro)))),
-      sec(tn(plan.rejected.length, 'Alınmayacak ({n})', 'Alınmayacak ({n})'), plan.rejected.map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('code', {}, e.macro), h('small', { class: 'vc-cui-bad' }, e.reason)))),
+      sec(tn('Eklenecek ({n})', 'Eklenecek ({n})', ok.length), ok.map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('code', {}, e.macro)))),
+      sec(tn('Birden çok adımlı makro: onaylarsanız eklenir ({n})', 'Birden çok adımlı makrolar: onayladıklarınız eklenir ({n})', ask.length), ask.map((e) => h('label', { class: 'vc-opt-row' }, h('input', { type: 'checkbox', onchange: (ev) => { if (ev.target.checked) yes.add(e); else yes.delete(e); } }), h('b', {}, e.where), h('code', {}, e.macro)))),
+      sec(tn('Alınmayacak ({n})', 'Alınmayacak ({n})', plan.rejected.length), plan.rejected.map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('code', {}, e.macro), h('small', { class: 'vc-cui-bad' }, e.reason)))),
       sec(t('Diğer ayarlar'), C.baseRows(plan.base).map((e) => h('div', { class: 'vc-opt-row' }, h('b', {}, e.where), h('span', {}, e.text)))),
       h('label', { class: 'vc-opt-row' }, rep, h('span', {}, t('Mevcut özelleştirmenin yerine geçsin (işaretlenmezse eklenir; aynı tuşta dosyadaki kazanır)'))),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           const r = C.applyImport(plan, S(), shortcutApi.list(), { replace: rep.checked, accept: (e) => !e.multi || yes.has(e) });
           shortcutApi.set(r.shortcuts); save(r.state);
-          H.toast(tn(ok.length + yes.size, '{n} atama içe aktarıldı', '{n} atama içe aktarıldı')); resolve(true); close();
+          H.toast(tn('{n} atama içe aktarıldı', '{n} atama içe aktarıldı', ok.length + yes.size)); resolve(true); close();
         } }, t('İçe aktar'))),
     ];
     f.append(...parts.filter(Boolean));

@@ -13,15 +13,17 @@ import { busbarForces, panelBusbarInput, summaryText, SUPPORTS, MATERIALS, DEFAU
 import { SAMPLE_TYPES, normalizeBuswayStore, normalizeBuswayType, buswayRefFromType, buswayFromRecord, projectBusways, BUSWAY_KEY, REFS as BW_REFS } from '../net/busway.js';
 import { FIRE_KEY, SAFETY_CATS, SAFETY_IDS, normalizeFireRule, defaultFireRule, fireFindings, safetyCategory, panelSafety, mediaClass, parseFireClass, registerFirePack, FIRE_PACK } from '../rules/fire.js';
 import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js';
-import { computeProject, computePanel } from '../panel.js';
+import { computeProject, computePanel, setPanelBusway } from '../panel.js';
 import { calcInputChanged } from './findings.js';
 import { uncheckedText } from '../verdict.js';
 import { geriAl } from '../karar.js';
 import { t, tOut, getOutLang, numLocale } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import { toOut } from '../i18nout.js';
-import { reportFinding, sectionFailed } from '../rules/calcfind.js';
+import { reportFinding, reportUnchecked, sectionFailed } from '../rules/calcfind.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
 
+setPanelBusway(() => normalizeBuswayStore(getHost()?.project?.()?.ext?.[BUSWAY_KEY]).settings); // pano ve boyutlandırma aynı kT, kH, kM ile
 registerFirePack();
 registerBusbarPack();
 export { FIRE_PACK, BUSBAR_PACK };
@@ -106,16 +108,19 @@ function busbarView() {
     const edit = () => busbarState(name, true);
     const st = view();
     const res = h('div', { class: 'result', 'data-bb': 'result' });
-    const set = (k, v, sub = null) => { const s = edit(); if (sub) (s[sub] ||= {})[k] = v; else s[k] = v; persist(); render(); };
+    // kayıt bu form dışında değiştiyse (öteki pencere, geri alma) alanlar eski değeri gösterir: form yeniden kurulur
+    let shown = JSON.stringify(st);
+    const change = (fn, rebuild) => { const old = JSON.stringify(view()) !== shown; fn(edit()); shown = JSON.stringify(view()); persist(); if (rebuild || old) build(); else render(); };
+    const set = (k, v, sub = null) => change((s) => { if (sub) (s[sub] ||= {})[k] = v; else s[k] = v; });
     const numIn = (k, title = null, sub = null, w = '100%') => {
       const o = sub ? (st[sub] || {}) : st;
       return h('input', { type: 'number', step: 'any', value: o[k] === '' || o[k] == null ? '' : String(o[k]), 'data-k': k, title, style: `width:${w}`, onchange: (e) => set(k, e.target.value === '' ? '' : +e.target.value, sub) });
     };
-    const sel = (k, opts, rebuild = false) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; edit()[k] = v !== '' && !isNaN(+v) && k === 'phases' ? +v : v; persist(); if (rebuild) build(); else render(); } },
+    const sel = (k, opts, rebuild = false) => h('select', { 'data-k': k, onchange: (e) => { const v = e.target.value; change((s) => { s[k] = v !== '' && !isNaN(+v) && k === 'phases' ? +v : v; }, rebuild); } },
       ...opts.map(([v, l]) => h('option', { value: String(v), selected: String(st[k]) === String(v) }, l)));
     const chk = (k, label, sub = null, rebuild = false) => {
       const o = sub ? (st[sub] || {}) : st;
-      return h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { const s = edit(); if (sub) (s[sub] ||= {})[k] = e.target.checked; else s[k] = e.target.checked; persist(); if (rebuild) build(); else render(); } }), label);
+      return h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], 'data-k': k, onchange: (e) => { const v = e.target.checked; change((s) => { if (sub) (s[sub] ||= {})[k] = v; else s[k] = v; }, rebuild); } }), label);
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(150px,1fr) minmax(90px,1fr)' });
     const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
@@ -129,7 +134,7 @@ function busbarView() {
         h('button', { class: 'btn small', type: 'button', onclick: () => { delete project().ext[BUSBAR_KEY].panels[ad]; persist(); build(); } }, t('Sil'))));
     }
     sec(t('Kısa devre'));
-    add(t('Arıza türü'), sel('phases', [[3, t('Üç fazlı (orta iletken)')], [2, t('İki fazlı')]]));
+    add(t('Arıza türü'), sel('phases', [[3, t('Üç fazlı (orta iletken)')], [2, t('İki fazlı')]], true)); // akım alanı arıza türüne göre değişir (ip3 / ip2)
     add(t('ip kaynağı'), sel('ipFrom', [['cabinet', t('Pano Ik3 / Ipk / Icw (salt okuma)')], ['manual', t('Elle')]], true));
     if ((st.ipFrom ?? 'cabinet') === 'cabinet') add(t('Esas'), sel('ipBasis', [['auto', t('Hesaplanan ip, yoksa Ipk')], ['fault', t('Hesaplanan ip = n·Ik3')], ['rated', t('Anma Ipk')]]));
     else add(+st.phases === 2 ? 'ip2 (kA)' : 'ip3 (kA)', numIn(+st.phases === 2 ? 'ip2' : 'ip'));
@@ -180,7 +185,7 @@ function busbarView() {
     };
     render();
     wrap.replaceChildren(g, res,
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => { edit().report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle')),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => { const v = e.target.checked; change((s) => { s.report = v; }); } }), t('Elektrik hesap raporuna ekle')),
       h('p', { class: 'note', style: 'font-size:11px' }, NOTE_BB));
   };
   build();
@@ -210,7 +215,7 @@ registerAction('busbarforce', () => {
     f.append(h('h2', {}, t('Bara kısa devre kuvvetleri — IEC 60865-1')),
       h('div', { style: 'max-height:66vh;overflow:auto;padding-right:6px' }, busbarView()),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
-  });
+  }).then((r) => { H.$?.('#tab-calc [data-bb="root"]')?.replaceWith(busbarView()); return r; }); // Hesap sekmesindeki form eski değerlerle kalmasın
 });
 registerMenuItem({ label: t('Bara kısa devre kuvvetleri (IEC 60865-1)…'), kbd: 'BARAKUVVET', run: () => getHost().editor.run('BARAKUVVET') });
 
@@ -224,7 +229,7 @@ registerMenuItem({ label: t('Bara kanalı (tip, atama, ΔU, Icw/Ipk)…'), kbd: 
 /** Pano beslemesine (circuit = null) ya da devre satırına tip atar / kaldırır (type = null). Proje verisidir. */
 export function assignBusway(pn, circuitNo, type, extra = {}) {
   if (!pn) return false;
-  const target = circuitNo == null ? (pn.feeder ||= {}) : (pn.circuits || []).find((c) => String(c.no) === String(circuitNo));
+  const target = circuitNo == null ? (pn.feeder ||= {}) : (pn.circuits || []).find((c, i) => rowKey(c, i) === String(circuitNo));
   if (!target) return false;
   if (!type) { delete target.busway; return true; }
   const prev = target.busway && typeof target.busway === 'object' ? target.busway : {};
@@ -247,12 +252,13 @@ async function buswayDialog() {
       const setS = (k, v) => { const x = storeBusway(true); x.settings[k] = v; persist(); build(); };
       const sIn = (k, title) => h('input', { type: 'number', step: 'any', value: st[k] ?? '', title, 'data-bws': k, style: 'width:70px', onchange: (e) => setS(k, e.target.value === '' ? '' : +e.target.value) });
       const settings = h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;align-items:center' },
-        h('span', {}, t('ΔU sınırı %')), sIn('duMax', t('Boş: denetlenmez (proje kuralı)')), h('span', {}, t('Ortam °C')), sIn('Ta'), h('span', {}, 'kH'), sIn('kH', t('Kurulum katsayısı')), h('span', {}, 'kM'), sIn('kM', t('Montaj katsayısı')), h('span', {}, 'θ ΔU °C'), sIn('theta'), h('span', {}, 'tk s'), sIn('tk', t('Arıza süresi (boş: tcw)')));
+        ...[[t('ΔU sınırı %'), sIn('duMax', t('Boş: denetlenmez (proje kuralı)'))], [t('Ortam °C'), sIn('Ta')], ['kH', sIn('kH', t('Kurulum katsayısı'))], ['kM', sIn('kM', t('Montaj katsayısı'))],
+          ['θ ΔU °C', sIn('theta')], ['tk s', sIn('tk', t('Arıza süresi (boş: tcw)'))]].map(([l, el]) => h('label', { class: 'pair', title: el.title || null }, l, el)));
       // atama
       const list = panelList();
       const pSel = h('select', { 'data-bw': 'panel' }, ...list.map((p) => h('option', { value: p.name }, p.name)));
       const cSel = h('select', { 'data-bw': 'target' });
-      const fillC = () => { const pn = list.find((p) => p.name === pSel.value); cSel.replaceChildren(h('option', { value: '' }, t('Pano beslemesi')), ...(pn?.circuits || []).map((c) => h('option', { value: String(c.no) }, t('Devre {no} {desc}', { no: c.no, desc: c.desc || '' })))); };
+      const fillC = () => { const pn = list.find((p) => p.name === pSel.value); cSel.replaceChildren(h('option', { value: '' }, t('Pano beslemesi')), ...(pn?.circuits || []).map((c, i) => h('option', { value: rowKey(c, i) }, t('Devre {no} {desc}', { no: rowKey(c, i), desc: c.desc || '' })))); };
       pSel.onchange = fillC; fillC();
       const tSel = h('select', { 'data-bw': 'type' }, h('option', { value: '' }, t('— kaldır (kablo) —')), ...types.map((tv) => h('option', { value: tv.id }, `${tv.name} · ${fmt(tv.In, 0)} A · ${tv.origin}`)));
       const dSel = h('select', { 'data-bw': 'dist' }, h('option', { value: 'end' }, t('Yük uçta (k = 1)')), h('option', { value: 'uniform' }, t('Eşit dağılmış (k = 0,5)')));
@@ -296,6 +302,7 @@ async function buswayDialog() {
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!store.report, onchange: (e) => { storeBusway(true).report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle')));
     };
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Bara kanalı — IEC 61439-6')), h('div', { style: 'max-height:68vh;overflow:auto;padding-right:6px' }, body),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
@@ -312,6 +319,7 @@ function fireDialog() {
   const H = getHost(), { h } = H;
   return H.openDlg((f, resolve, close) => {
     const body = h('div', { 'data-fr': 'root' });
+    let every = false; // tanınmayan devre de elle işaretlenebilsin
     const build = () => {
       const R = normalizeFireRule(project()?.ext?.[FIRE_KEY]);
       const edit = () => fireRuleState(true);
@@ -319,7 +327,7 @@ function fireDialog() {
       const sayiYaz = (el, eski, ust, yaz) => { const v = el.value === '' ? null : +el.value; if (v != null && !(v > 0 && v <= ust)) geriAl(el, eski, getHost().toast); else yaz(v); };
       const catRows = SAFETY_IDS.map((id) => {
         const c = R.cats[id];
-        const upd = (k, v) => { const x = edit(); x.cats[id] = { ...(x.cats[id] || c), [k]: v }; persist(); build(); };
+        const upd = (k, v) => { const x = edit(); x.cats[id] = { ...(x.cats[id] || c), [k]: v }; x.verified = false; persist(); build(); }; // onay eski değer içindi
         return h('tr', {}, h('td', {}, SAFETY_CATS[id].label),
           h('td', {}, h('input', { type: 'checkbox', checked: c.required, 'data-fr': `${id}.required`, onchange: (e) => upd('required', e.target.checked) })),
           h('td', {}, h('input', { type: 'number', step: 'any', value: c.minMinutes ?? '', style: 'width:60px', 'data-fr': `${id}.min`, onchange: (e) => sayiYaz(e.target, c.minMinutes, 1440, (v) => upd('minMinutes', v)) })),
@@ -327,8 +335,8 @@ function fireDialog() {
       });
       const top = h('div', { class: 'prop-grid', style: 'grid-template-columns:220px 1fr' },
         h('label', {}, t('Açıklamadan otomatik algıla')), h('input', { type: 'checkbox', checked: R.autoDetect, 'data-fr': 'auto', onchange: (e) => { edit().autoDetect = e.target.checked; persist(); build(); } }),
-        h('label', {}, t('Yangın bölgesi ΔU sınırı (%)')), h('input', { type: 'number', step: 'any', value: R.duMax ?? '', 'data-fr': 'duMax', onchange: (e) => sayiYaz(e.target, R.duMax, 100, (v) => { edit().duMax = v; persist(); build(); }) }),
-        h('label', {}, t('Yangın sıcaklığı θf (°C, satırda yoksa)')), h('input', { type: 'number', step: 'any', value: R.thetaFire ?? '', 'data-fr': 'thetaFire', onchange: (e) => sayiYaz(e.target, R.thetaFire, 1500, (v) => { edit().thetaFire = v; persist(); build(); }) }),
+        h('label', {}, t('Yangın bölgesi ΔU sınırı (%)')), h('input', { type: 'number', step: 'any', value: R.duMax ?? '', 'data-fr': 'duMax', onchange: (e) => sayiYaz(e.target, R.duMax, 100, (v) => { edit().duMax = v; edit().verified = false; persist(); build(); }) }),
+        h('label', {}, t('Yangın sıcaklığı θf (°C, satırda yoksa)')), h('input', { type: 'number', step: 'any', value: R.thetaFire ?? '', 'data-fr': 'thetaFire', onchange: (e) => sayiYaz(e.target, R.thetaFire, 1500, (v) => { edit().thetaFire = v; edit().verified = false; persist(); build(); }) }),
         h('label', {}, t('Kaynak (yönetmelik maddesi)')), h('input', { type: 'text', value: R.ref, 'data-fr': 'ref', oninput: (e) => { edit().ref = e.target.value; persist(); } }),
         h('label', {}, t('Değerleri yönetmelik metniyle doğruladım')), h('input', { type: 'checkbox', checked: R.verified, 'data-fr': 'verified', onchange: (e) => { edit().verified = e.target.checked; persist(); } }));
       const cats = h('table', { class: 'count-table' }, h('tr', {}, h('th', {}, t('Güvenlik servisi')), h('th', {}, t('Denetle')), h('th', {}, t('En az süre (dk)')), h('th', {}, t('Sistem (E) zorunlu'))), ...catRows);
@@ -337,10 +345,10 @@ function fireDialog() {
       const items = [];
       for (const pn of panelList()) {
         const pc = panelSafety(pn, R, panelList());
-        if (pc || pn.safety) items.push({ pn, row: pn.feeder || {}, label: t('{name} besleme', { name: pn.name }), cat: pc, isFeeder: true });
-        for (const c of pn.circuits || []) { const cc = safetyCategory(c, R); if (cc || c.safety) items.push({ pn, row: c, label: `${pn.name}/${c.no} ${c.desc || ''}`, cat: cc }); }
+        if (every || pc || pn.safety) items.push({ pn, row: pn.feeder || {}, label: t('{name} besleme', { name: pn.name }), cat: pc, isFeeder: true });
+        for (const c of pn.circuits || []) { const cc = safetyCategory(c, R); if (every || cc || c.safety) items.push({ pn, row: c, label: `${pn.name}/${c.no} ${c.desc || ''}`, cat: cc }); }
       }
-      const catSel = (it) => h('select', { onchange: (e) => { const tgt = it.isFeeder ? it.pn : it.row; if (e.target.value === '') delete tgt.safety; else tgt.safety = e.target.value; H.saveProject?.(); calcInputChanged(); build(); } },
+      const catSel = (it) => h('select', { style: 'max-width:26em', onchange: (e) => { const tgt = it.isFeeder ? it.pn : it.row; if (e.target.value === '') delete tgt.safety; else tgt.safety = e.target.value; H.saveProject?.(); calcInputChanged(); build(); } },
         h('option', { value: '', selected: !(it.isFeeder ? it.pn.safety : it.row.safety) }, it.cat?.auto ? t('(otomatik: {v})', { v: (it.cat.all || [it.cat.id]).map((id) => SAFETY_CATS[id].label).join(' + ') }) : t('(otomatik)')),
         h('option', { value: 'yok', selected: (it.isFeeder ? it.pn.safety : it.row.safety) === 'yok' }, t('Güvenlik servisi değil')),
         ...SAFETY_IDS.map((id) => h('option', { value: id, selected: (it.isFeeder ? it.pn.safety : it.row.safety) === id }, SAFETY_CATS[id].label)));
@@ -362,9 +370,13 @@ function fireDialog() {
         }));
       body.replaceChildren(top, h('div', { style: 'margin-top:6px' }, cats),
         h('p', { class: 'note', style: 'font-size:11px' }, t('Süre ve sistem gereksinimleri yürürlükteki yangın yönetmeliğinden proje sahibince girilir; program değer dağıtmaz. Kural boşsa yalnız güvenlik devrelerinde bir sınıfın tanımlı olması denetlenir (YANGIN.KABLO).')),
-        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Güvenlik servisi devreleri')), items.length ? tbl : h('p', { class: 'muted' }, t('Algılanan güvenlik devresi yok.')));
+        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Güvenlik servisi devreleri')),
+        h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin:4px 0' }, h('select', { 'data-fr': 'filtre', onchange: (e) => { every = e.target.value === '1'; build(); } }, h('option', { value: '0', selected: !every }, t('Tanınan ve işaretlenen devreler')), h('option', { value: '1', selected: every }, t('Bütün devreler ve beslemeler'))),
+          h('span', { class: 'muted', style: 'font-size:11px' }, t('Açıklamasından tanınmayan güvenlik devresi için bütün devreleri gösterip "Kategori" sütunundan seçin.'))),
+        items.length ? tbl : h('p', { class: 'muted' }, t('Algılanan güvenlik devresi yok.')));
     };
     build();
+    f.className = 'wide';
     f.append(h('h2', {}, t('Yangın dayanımı — güvenlik servisi devreleri')), h('div', { style: 'max-height:68vh;overflow:auto;padding-right:6px' }, body),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
@@ -394,7 +406,7 @@ export function reportSection(D, ctx = {}) {
     const r = busbarForces(input);
     D.heading(tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name }), 2);
     for (const n of notes) D.para(toOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });
-    if (!r.ok) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('Bara kuvvet hesabı ({name}): girdiler eksik', { name })); continue; }
+    if (!r.ok) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); reportUnchecked(ctx, tOut('Bara kuvvet hesabı ({name}): girdiler eksik', { name })); continue; }
     D.table([{ t: tOut('Büyüklük'), w: 16 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 22, align: 'right' }], r.steps.map((x) => [x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]), { pt: 7.2, zebra: false });
     const summary = summaryText(r, tOut), unk = r.pass == null ? uncheckedText(r.missing.map((x) => toOut(x)), tOut) : '';
     D.para(unk ? `${unk} · ${summary}` : r.pass ? tOut('UYGUN — {summary}', { summary }) : tOut('UYGUN DEĞİL — {summary}', { summary }), 8.6, { bold: true, color: unk ? WARNP : r.pass ? OK : BAD, gap: 0.6 });

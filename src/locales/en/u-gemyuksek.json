@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title}: not compliant — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title}: could not be checked — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title}: result is out of date, recalculate — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "This result is out of date: the network model, the panel schedule or the settings have changed since the calculation. Press \"{button}\".",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "The drawing could not be changed (read-only or operation rejected): the layout was not placed in the drawing",
+  "arazi ve taşıyıcı denetimleri": "terrain and support structure checks",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "the inputs are FICTITIOUS sample data — not a project result",
+  "yük listesi panolardan alındıktan sonra değişti": "the load list has changed since it was taken from the panels"
+}

@@ -16,6 +16,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerIndirectSource, registerUgrBackground, registerLightReportPart,
   registerReportSection, getHost, extData, getRooms, getSysvar,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   createRadiositySolver, gatherAt, pointInSolution, kindSummary, surfaceSummary, utilisationFromRadiosity, roomFingerprint, sceneSignature,
   sceneScale, serializeSolution, restoreSolution, autoPatchSize, inRoomPlan, RADIOSITY_DEFAULTS,
@@ -26,6 +27,7 @@ import { controlGroupOf, sanitizeLgrp, collectGroups } from '../light/scenes.js'
 import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
 import { replacedNote, resultKey, writeResults } from '../written.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 import { alanDenetimi } from '../karar.js';
@@ -51,6 +53,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.params)) s.params[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const mdoc = () => getHost()?.modelDoc || getHost()?.doc;
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
@@ -131,6 +134,16 @@ function validSolutions(doc, scene) {
 }
 
 /** Çözümün bayatlık durumu (güncel belge ve armatürlere göre): '' geçerli, aksi hâlde neden */
+/**
+ * Radyozite ve yaklaşık kullanım faktörü. Sahne güncel MF (ya da akı ölçeği) ile kuruludur, çözüm kendi MF'siyle: armatürler önce çözümün
+ * ölçeğine getirilir (ratio = güncel / çözüm, sceneScale), yoksa doğrudan ve dolaylı bileşen ayrı MF ile toplanırdı. UF MF'den bağımsızdır.
+ */
+export function solutionUf(room, sol, inRoom, ratio = 1) {
+  const mf = sol.MF > 0 ? sol.MF : 1, own = inRoom.map((L) => ({ ...L, k: L.k / (ratio > 0 ? ratio : 1) }));
+  const ap = utilisationFactor(room, own.map((L) => ({ ...L, k: L.k / mf }))); // lamba akısı MF = 1 sahnesiyle (room.js)
+  const r = utilisationFromRadiosity(room, sol, own, { lampFlux: ap.lampFlux, spacing: Math.max(0.25, sol.patchSize), rays: 64 });
+  return { rad: r.UF / mf, ap: ap.UF };
+}
 function staleReason(doc, sol, scene) {
   const room = roomsById(doc).get(String(sol.room.id));
   if (!room) return N_('oda silindi');
@@ -282,9 +295,10 @@ registerReportSection((D, ctx) => {
   if (!m.size) return;
   const f = ctx?.f || fmtNO;
   D.heading(tOut('Radyozite (dolaylı bileşen) — oda yüzeyleri'), 2);
-  const rows = [];
+  const rows = [], bayat = [];
   for (const sol of m.values()) {
     const st = staleReason(doc, sol, null);
+    if (st) bayat.push(sol.room.name);
     for (const s of surfaceSummary(sol)) {
       if (s.kind === 'obstacle') continue;
       rows.push([st ? tOut('{name} (bayat)', { name: sol.room.name }) : sol.room.name, surfLabel(s.surf), f(s.area, 1), f(s.rho, 2), f(s.Edir, 0), f(s.Eind, 0), f(s.E, 0), f(s.L, 1)]);
@@ -292,6 +306,7 @@ registerReportSection((D, ctx) => {
   }
   D.table([{ t: tOut('Oda'), w: 18 }, { t: tOut('Yüzey'), w: 18 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'ρ', w: 7, align: 'right' }, { t: 'Edir lx', w: 10, align: 'right' },
     { t: 'Eind lx', w: 10, align: 'right' }, { t: 'E lx', w: 10, align: 'right' }, { t: 'L cd/m²', w: 10, align: 'right' }], rows, { pt: 7.5 });
+  sectionVerdict(ctx, tOut('Radyozite (dolaylı bileşen) — oda yüzeyleri'), { stale: bayat });
   D.para(tOut('Kabuller: {text}', { text: ASSUME.map((a) => tOut(a)).join(' ') }), 8.5, { color: '0.3 0.3 0.35' });
 });
 
@@ -355,11 +370,7 @@ registerAction('radiosity', (ed, app) => {
             const room = roomsById(doc).get(String(sol.room.id));
             const inRoom = scene.filter((L) => inRoomPlan(sol.room.ring, L.x, L.y));
             if (room && inRoom.length && !st) {
-              // UF yaklaşığı ve lamba akısı MF = 1 sahnesiyle (room.js); radyozite Ē_wp MF ile çözüldüğünden MF'ye bölünür
-              const mf = sol.MF > 0 ? sol.MF : 1;
-              const ap = utilisationFactor(room, inRoom.map((L) => ({ ...L, k: L.k / mf })));
-              const r = utilisationFromRadiosity(room, sol, inRoom, { lampFlux: ap.lampFlux, spacing: Math.max(0.25, sol.patchSize), rays: 64 });
-              sol._uf = { rad: r.UF / mf, ap: ap.UF };
+              sol._uf = solutionUf(room, sol, inRoom, sceneScale(sol.sig, sceneSignature(scene, room.ring)));
             }
           }
           if (sol._uf) uf = sol._uf.ap != null ? t('{uf} (yaklaşık {ap})', { uf: fmtN(sol._uf.rad, 3), ap: fmtN(sol._uf.ap, 3) }) : fmtN(sol._uf.rad, 3);
@@ -453,7 +464,7 @@ registerAction('radiosity', (ed, app) => {
 registerMenuItem({ label: t('Radyozite — dolaylı bileşen (oda yüzeyleri, UF, hesap yüzeyleri)…'), kbd: 'RADYOZITE', run: () => getHost().editor.run('radiosity') });
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-function areaOf(r) { let a = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; } return a / 2; }
+function areaOf(r) { let a = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); } return a / 2; }
 
 // test / iç kullanım
 export const _internal = { solMap, validSolutions, staleReason, groupScene, hostInsert, mfNow, store, surfLabel, hasValid, reportEngineState };

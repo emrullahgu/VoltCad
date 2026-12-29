@@ -2,17 +2,17 @@
 // 3DFACE (x,y,z köşe girişi), VSCURRENT (3B görsel stil) ve Özellik panelinde seçili nesnelerin yükseklik/kalınlık düzenlemesi.
 // Saf geometri: src/model3d.js
 import { registerCommand, registerTool, registerMenuItem, getHost, registerDocState } from '../ext-api.js';
-import { CadDocument } from '../document.js';
 import { newId, linePath, drawLabel } from '../editor.js';
 import {
-  THICK_TYPES, VISUAL_STYLES, getElevation, setElevation, getThickness, setThickness, applyCurrent3D,
+  THICK_TYPES, VISUAL_STYLES, getElevation, setElevation, getThickness, setThickness,
   isProfile, extrudeProfile, make3dFace,
 } from '../model3d.js';
 import { SYSVARS } from '../sysvars.js';
 import { t, tn, parseNum, numLocale } from '../i18n.js';
+import { unlockedIds } from '../selection.js';
 
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
-const cur = { elevation: 0, thickness: 0 };
+export const cur = { elevation: 0, thickness: 0 };
 registerDocState({ key: 'model3d', save: () => ({ ...cur }), restore: (doc, st) => { Object.assign(cur, st || { elevation: 0, thickness: 0 }); } }); // Ü5.9: ELEV / THICKNESS her çizimin
 /** Yeni nesnelerin geçerli yüksekliği (ELEV) */
 export const currentElevation = () => cur.elevation;
@@ -124,7 +124,7 @@ registerTool('m3dExtrude', (ed) => {
 registerTool('m3dFace', (ed) => {
   const props = () => { const { layer, colorIndex, lineType } = ed.newEntityProps(); return { layer, colorIndex, lineType }; };
   const tool = {
-    pts: [], inv: [], pend: false, made: 0,
+    snapZ: 1, pts: [], inv: [], pend: false, made: 0,
     prompt: t('3DFACE — 1. köşe (x,y[,z]; Z yazılmazsa geçerli yükseklik) [G=Sonraki kenar görünmez]'),
     base: () => { const p = tool.pts.at(-1); return p ? [p.x, p.y, p.z] : null; },
     ask() {
@@ -180,27 +180,6 @@ registerTool('m3dVs', (ed) => {
   };
 });
 
-// ---------------------------------------------------------------- yeni nesnelere ELEV uygulanması
-// Çizim araçları özellikleri ed.newEntityProps() ile alır; geçerli yükseklik/kalınlık sıfırdan farklıysa bu nesneler
-// bir sembolle işaretlenir ve belgeye eklenirken (addEntities) Z += yükseklik, kalınlık = kalınlık uygulanır.
-// Sembol anahtarı structuredClone/JSON ile kopyalanmaz; belgeye ve dosyaya geçmez. Kopya/dizi/yapıştır gibi
-// mevcut nesnelerden türeyenler işaretsiz olduğundan etkilenmez.
-const NEW3D = Symbol('m3d-yeni-nesne');
-function installNewEntityDefaults(H) {
-  const ed = H.editor;
-  const baseProps = ed.newEntityProps;
-  ed.newEntityProps = function (...a) {
-    const p = baseProps.apply(this, a);
-    if (cur.elevation || cur.thickness) p[NEW3D] = true;
-    return p;
-  };
-  const add = CadDocument.prototype.addEntities;
-  CadDocument.prototype.addEntities = function (label, ents, ...rest) {
-    if (Array.isArray(ents) && ents.some((e) => e && e[NEW3D])) ents = ents.map((e) => (e && e[NEW3D] ? applyCurrent3D(structuredClone(e), cur) : e));
-    return add.call(this, label, ents, ...rest);
-  };
-}
-
 // ---------------------------------------------------------------- Özellik paneli: 3B bölümü
 function propsSection(box) {
   const H = getHost();
@@ -228,7 +207,7 @@ function propsSection(box) {
     const same = (arr, fn) => { const v = fn(arr[0][1]); return arr.every(([, e]) => Math.abs(fn(e) - v) < 1e-9) ? v : null; };
     // yalnız değeri gerçekten değişen nesneler değiştirilir (aynı değer: geri al adımı oluşmaz)
     const apply = (label, list, get, set) => (v) => {
-      const ch = list.map(([id]) => id).filter((id) => doc.items.has(id) && Math.abs(get(doc.items.get(id).e) - v) > 1e-12);
+      const ch = unlockedIds(ed, list.map(([id]) => id).filter((id) => doc.items.has(id) && Math.abs(get(doc.items.get(id).e) - v) > 1e-12));
       if (ch.length) doc.modifyIds(label, ch, (e) => { set(e, v); });
     };
     if (ze.length) add(t('Yükseklik (Z)'), numIn(same(ze, getElevation), apply(t('Yükseklik (Z)'), ze, getElevation, setElevation), t('Z yüksekliği — 3B nesnelerde (3DFACE, 3B polyline) tüm noktalar birlikte kaydırılır')));
@@ -244,7 +223,6 @@ function propsSection(box) {
 function install() {
   const H = getHost();
   if (!H) return;
-  installNewEntityDefaults(H);
   const box = document.getElementById('tab-props');
   if (box) {
     new MutationObserver(() => propsSection(box)).observe(box, { childList: true });

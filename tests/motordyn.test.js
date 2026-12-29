@@ -175,7 +175,8 @@ function motorProject({ L = 120, gen = false } = {}) {
 test('ağ modeli: kalkış başında çökme statik kalkışla (2e-5) aynı — motor ucu ve baralar, DOL ve YD', () => {
   const { M } = motorProject();
   const S = runMotorStart({ M });
-  const D = runDynamicStart({ M, settings: { motors: { 'ADP/1': { J: 1.2, nN: 1475, tk: 2.6 } } } });
+  // tam17b: fan yıldızda 0,85·ns'ye ulaşamaz; geçişi girilen zaman rölesi (3 s) yapar
+  const D = runDynamicStart({ M, settings: { motors: { 'ADP/1': { J: 1.2, nN: 1475, tk: 2.6 }, 'ADP/2': { ydTime: 3 } } } });
   assert.equal(D.results.length, 2);
   for (const r of D.results) {
     const c = S.cases.find((x) => x.key === r.key);

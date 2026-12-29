@@ -1,0 +1,10 @@
+{
+  "\"{v}\" binlik mi ondalık mı, dosyadan anlaşılamıyor: binlikse {a}, ondalıksa {b} yazın": "\"{v}\": o arquivo não mostra se o separador é de milhar ou decimal: escreva {a} se for de milhar, {b} se for decimal",
+  "\"{v}\" gibi sayılar ondalıklı okundu ({a} değil)": "Números como \"{v}\" foram lidos como decimais (não {a})",
+  "{n} satır alınmadı — satır {list}: {why}": "{n} linhas não importadas — linha {list}: {why}",
+  "Fiyatı değişecek kalem: {n}.": "Itens cujo preço mudará: {n}.",
+  "Keşifteki fiyatlar değişmez.": "Os preços do orçamento não mudam.",
+  "Fiyatı değişti: {from} → {to}": "Preço alterado: {from} → {to}",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Nedeni: {neden}.": "A suportabilidade ao curto-circuito do cabo (I²t ≤ k²S², IEC 60364-4-43 434.5.2) não pôde ser verificada em {n} de {all} circuitos e não está incluída neste resultado: {list}. Motivo: {neden}.",
+  "Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir.": "A classe de limitação de energia do dispositivo de proteção ou o valor I²t do fabricante deve ser informado na janela PANO."
+}

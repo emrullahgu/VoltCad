@@ -12,8 +12,10 @@
 
 import { inkOn } from './chartink.js';
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { evaluatePair, confirmText, instantText, basisText } from './tcc/coord.js';
+import { evaluatePair, worseGround, groundText, confirmText, instantText, basisText } from './tcc/coord.js';
+import { rangeText } from './tcc/overlays.js';
 import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
+import { breakingCapacity } from './catalog.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, getLang } from './i18n.js';
 
 /** Ani açma bölgesi (×In). K ve Z standart dışıdır: tipik üretici aralığı (tek kaynak: data/tcc/tolerance-presets.json) */
@@ -29,8 +31,12 @@ export const isMccbRow = (r) => isMccbSize(rowIn(r)) || String(r?.devKind || '')
 export const isMccbMain = (pn, In) => pn?.mainKind === 'MCCB' || isMccbSize(In);
 /** Kompakt şalterin girilen ani açma ayarı Ii (A); boşsa ya da In'den küçükse (×In yazılmış) null */
 export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
+/** Otomatik sigortada girilen enerji sınıfı 3 ise cihazın Icn değeri (A), değilse null. kA: cihazın kendi Icn değeri, yoksa panonunki */
+export const class3Icn = (ecl, kA) => (+ecl === 3 && +kA > 0 && +kA <= 200 ? Math.round(+kA * 1000) : null);
+/** Kaydın kendi sınıfı ve I²t verisi yoksa panoda girilen değerler (kaydın verisi önceliklidir) */
+const withLet = (d, icn3, lt = null) => { if (d && icn3 && d.parametric.model === 'MCB-60898') d.device.icn3 ||= icn3; if (d && lt && !d.letThrough.i2t.length) d.letThrough.i2t = [lt]; return d; };
 /** Satırın cihaz tanımı; Ii girilmemiş kompakt şalterde ayar 10·In kabul edilir */
-export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed });
+export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed, ...(r.icn3 ? { icn3: r.icn3 } : {}) });
 /** Ani açmama sınırının (kalkış, üst cihaz olarak seçicilik) cihazı: Ii girilmemişse güvenli taraf — seçili eğrinin alt sınırı, en çok 8·In */
 export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: iiLowX(r.curve || curve) * d.In }; };
 /** Seçicilik görünümlerinin ortak cihazı (pano, BOYUTLANDIR, TCC, ARIZASIM): Ii girilmemişse üst cihaz olarak en küçük (IiLo), alt cihaz olarak en büyük (Ii) kabul */
@@ -46,17 +52,49 @@ export function catalogRecord(id, catalog = null) {
   if (!id || !fn) return null;
   try { return fn(id) || null; } catch { return null; }
 }
+/** Kaydın anma akımları (A) */
+const recIns = (rec) => [].concat(rec?.electrical?.In ?? []).map(Number).filter((x) => x > 0);
+/** Kayıtta bu anma akımı var mı; akımı yazılmamış kayıt için söylenemez, engel sayılmaz */
+const recHasIn = (rec, In) => { const L = recIns(rec); return !L.length || !(In > 0) || L.some((x) => Math.abs(x - In) <= 1e-6 * x); };
+/** Ayarlı kompakt / açık şalter: kayıtta gövde akımı, cetvelde aşırı yük ayarı yazılıysa (160 A gövde, Ir 0,7–1, satırda 125 A) ayarı kapsayan en küçük gövde akımı; yoksa null */
+function recFrame(rec, In) {
+  const k = [].concat(rec?.trip?.params?.Ir ?? []).map(Number).filter((x) => x > 0 && x <= 1);
+  if (!(In > 0) || k.length < 2 || !['MCCB', 'ACB'].includes(rec.kind)) return null;
+  const L = recIns(rec).filter((x) => x > In * (1 + 1e-6) && In / x >= Math.min(...k) - 1e-9 && In / x <= Math.max(...k) + 1e-9);
+  return L.length ? Math.min(...L) : null;
+}
 /**
- * Katalog kaydından cihaz (bütün seçicilik görünümleri ortak). Pano alanı kayıtla çelişiyorsa (kayıt uygulandıktan sonra tür ya da eğri
- * değiştirilmiş) kayıt artık o cihazı anlatmaz: null, pano alanları geçerlidir. Girilen Ii (A) kaydın ayarının yerine geçer.
+ * Satırın devre koruması ve KAK kaydı devreye uyuyor mu: kutup sayısı (3 fazda en az 3, tek fazda 1P ya da 1P+N; KAK en az 2) ve KAK anma akımının
+ * devre korumasına ve yüke yetmesi. Yalnız bağlı ve bulunan kayıtlar denetlenir. o: {three, In: korumanın akımı, Ib}
+ * @returns {{k: 'poles'|'rcdPoles'|'noPoles'|'rcdIn'|'noRcdIn', id: string, n?: number, In?: number, need?: number}[]}
+ */
+export function recordMisfits(r, { three, In = 0, Ib = 0 }, catalog = null) {
+  const out = [], rcd = r?.rcd && r.rcdCatalogId !== r.catalogId ? r.rcdCatalogId : null;
+  for (const id of [r?.catalogId, rcd]) {
+    const rec = id && catalogRecord(id, catalog), n = +rec?.electrical?.poles || 0;
+    if (!rec || (rec.kind === 'FUSE' && id !== rcd)) continue; // sigorta buşonu tek kutupludur, 3 fazda üç adet takılır
+    if (three ? n > 0 && n < 3 : id === rcd && n === 1) out.push({ k: three ? 'poles' : 'rcdPoles', id, n });
+    else if (three && !n) out.push({ k: 'noPoles', id });
+    if (id !== rcd) continue;
+    const max = Math.max(0, ...recIns(rec)), need = Math.max(+In || 0, +Ib || 0);
+    if (!max) out.push({ k: 'noRcdIn', id }); else if (max < need - 1e-9) out.push({ k: 'rcdIn', id, In: max, need });
+  }
+  return out;
+}
+/**
+ * Katalog kaydından cihaz (bütün seçicilik görünümleri ortak). Pano alanı kayıtla çelişiyorsa (kayıt uygulandıktan sonra tür, eğri ya da
+ * kayıtta bulunmayan bir In yazılmış) kayıt artık o cihazı anlatmaz: null, pano alanları geçerlidir. Girilen Ii (A) kaydın ayarının yerine geçer.
  */
 export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {}) {
   let d = null;
-  try { d = rec ? tccFromCatalog(rec, In) : null; } catch { d = null; }
+  const has = recHasIn(rec, In), F = has ? In : recFrame(rec, In);
+  if (!F && !has) return null;
+  try { d = rec ? tccFromCatalog(rec, F) : null; } catch { d = null; }
   if (!d) return null;
   const m = d.parametric.model, mcb = m === 'MCB-60898', brk = m === 'TM-60947' || m === 'ETU-LSIG';
   if ((mcb && (kind === 'MCCB' || (curve && curve !== d.device.curve))) || (brk && kind === 'MCB')) return null;
   if (m === 'ETU-LSIG') { const a = recordEtuRanges(rec); if (Object.keys(a).length) d.parametric.assumedSet = a; } // tek değeri olmayan ayar: üstte en küçük, altta en büyük
+  if (brk && !has) applySetting(d, 'Ir', In / F);
   if (brk && +Ii > 0) applySetting(d, 'Ii', +Ii / d.device.In);
   else if (m === 'TM-60947' && assumedIi(d) && rec.trip?.params?.Ii == null) d.parametric.assumedIi[0] = iiLowX(curve || 'C');
   return d;
@@ -66,30 +104,36 @@ export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {})
  * yazdığı mainIix = 10 (ve mainIi = 10·In) girilmiş ayar değil kabuldür; kayıt katalogda yoksa da öyle (kaydın Ii verip vermediği bilinemez). Eski sürüm Ii'yi yalnız Ii_x alanından okurdu: kayıtta Ii varsa o geçerlidir.
  */
 export function mainIiOf(pn, In, rec = catalogRecord(pn.mainCatalogId)) {
-  const made = (!!rec || !!pn.mainCatalogId) && !(+rec?.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * In : null;
+  const made = (!!rec || !!pn.mainCatalogId) && !(+rec?.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * ((!recHasIn(rec, In) && recFrame(rec, In)) || In) /* Ii gövde akımının katıdır */ : null;
   return +pn.mainIi > 0 && +pn.mainIi >= +(In || 0) /* In'den küçükse A yerine kat yazılmıştır: rowIi gibi girilmemiş sayılır */ && !(made && Math.abs(+pn.mainIi - 10 * In) < 1e-6) ? +pn.mainIi : x;
+}
+/** Ana şalterin panoda girilen enerji sınıfı ve I²t değeri: {icn3?, let?: [Icn (A), I²t]}; Icn'e kadar geçerlidir. Sigortayla korunan panoda seçiciliği kanıtlar */
+export function mainLet(pn, rec = catalogRecord(pn?.mainCatalogId)) {
+  const kA = (rec && breakingCapacity(rec)) || +pn?.Icn, icn3 = class3Icn(pn?.mainEcl, kA);
+  return { ...(icn3 ? { icn3 } : {}), ...(+pn?.mainI2t > 0 && +pn.mainIn > 0 && kA > 0 && kA <= 200 ? { let: [kA * 1000, +pn.mainI2t] } : {}) };
 }
 /** Ana şalterin katalog kaydından cihazı (yoksa ya da pano alanlarıyla çelişiyorsa null) */
 export function mainOwnDevice(pn, In, catalog = null) {
   const rec = catalogRecord(pn.mainCatalogId, catalog);
-  return rec && In > 0 ? recordDevice(rec, { In, Ii: mainIiOf(pn, In, rec), curve: pn.mainCurve, kind: isMccbMain(pn, In) ? 'MCCB' : pn.mainKind }) : null;
+  const l = mainLet(pn, rec);
+  return rec && In > 0 ? withLet(recordDevice(rec, { In, Ii: mainIiOf(pn, In, rec), curve: pn.mainCurve, kind: isMccbMain(pn, In) ? 'MCCB' : pn.mainKind }), l.icn3, l.let) : null;
 }
 /** Satırın kendi cihaz kaydı: açık eğri (row.tcc) > katalog kaydı (row.catalogId); yoksa null */
 export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
   if (!(In > 0)) return null;
   if (r?.tcc && typeof r.tcc === 'object') { const d = normalizeTccDevice(r.tcc); d.device.In = d.device.In || In; return d; }
   const dk = String(r?.devKind || '').toUpperCase(), kind = isMccbSize(In) ? 'MCCB' : dk === 'MCB' || dk === 'MCCB' ? dk : '';
-  return recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind });
+  return withLet(recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind }), r?.icn3);
 }
-const recState = (id, catalog, fits) => {
+const recState = (id, catalog, In, fits) => {
   if (!id || !(typeof catalog === 'function' || catalogFn)) return null; // katalog bağlı değilse kaydın olup olmadığı söylenemez
   const rec = catalogRecord(id, catalog);
-  return { id, rec, state: !rec ? 'missing' : fits(rec) ? 'ok' : 'changed' };
+  return { id, rec, state: !rec ? 'missing' : !recHasIn(rec, In) && !recFrame(rec, In) ? 'rating' : fits(rec) ? 'ok' : 'changed' };
 };
-/** Satırın katalog kaydının durumu: null (kayıt seçilmemiş) | {id, rec, state: 'ok' | 'missing' (bu katalogda yok) | 'changed' (tür / eğri kayıtla uyuşmuyor)} */
-export const rowRecordState = (r, catalog = null, In = rowIn(r)) => (In > 0 ? recState(r?.catalogId, catalog, () => !!rowOwnDevice({ ...r, tcc: null }, catalog, In)) : null);
+/** Satırın katalog kaydının durumu: null (kayıt seçilmemiş) | {id, rec, state: 'ok' | 'missing' (bu katalogda yok) | 'changed' (tür / eğri kayıtla uyuşmuyor) | 'rating' (kayıtta bu In yok)} */
+export const rowRecordState = (r, catalog = null, In = rowIn(r)) => (In > 0 ? recState(r?.catalogId, catalog, In, () => !!rowOwnDevice({ ...r, tcc: null }, catalog, In)) : null);
 /** Ana şalterin katalog kaydının durumu (rowRecordState gibi) */
-export const mainRecordState = (pn, In, catalog = null) => (In > 0 ? recState(pn?.mainCatalogId, catalog, () => !!mainOwnDevice(pn, In, catalog)) : null);
+export const mainRecordState = (pn, In, catalog = null) => (In > 0 ? recState(pn?.mainCatalogId, catalog, In, () => !!mainOwnDevice(pn, In, catalog)) : null);
 /** Seçicilikte satırın cihazı: kendi kaydı, yoksa cetvel alanları (rowDeviceSel) */
 export const rowSelDevice = (r, curve = 'B', catalog = null) => rowOwnDevice(r, catalog) || rowDeviceSel(r, curve);
 /** Cihaz adı (grafik, açıklama): TCC kaydı ya da eski biçim. out: belge dili */
@@ -98,7 +142,7 @@ export const selDeviceText = (d, out = false) => (d?.parametric ? deviceLabel(d,
 /** Hesapta kullanılan cihazın adı: satırın kendi kaydı (row.ownDev), yoksa cetvel alanları */
 export const usedDeviceText = (r, out = false) => (r?.ownDev ? selDeviceText(r.ownDev, out) : rowDeviceText(r));
 /** Satır cihazının kısa adı: "C16" ya da "MCCB 250"; aşırı yük ayarı anma akımından farklıysa "MCCB 250 (Ir 125)" */
-export const rowDeviceText = (r, curve = 'B', num = fmtNumOut) => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`) + (r?.IrUsed > 0 ? ` (Ir ${num(r.IrUsed, 1)})` : '');
+export const rowDeviceText = (r, curve = 'B', num = fmtNumOut) => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`) + (r?.IrUsed > 0 && Math.abs(r.IrUsed - (r.InUsed ?? r.In)) > 1e-6 ? ` (Ir ${num(r.IrUsed, 1)})` : '');
 
 /**
  * Cihaz: {kind:'MCB', curve:'B'|'C'|'D'|'K'|'Z', In} veya {kind:'MCCB', In, Ii}
@@ -126,7 +170,7 @@ function tccScan(up, down, Ik) {
   if (!DELAY_CACHE.has(key)) {
     if (DELAY_CACHE.size > 500) DELAY_CACHE.clear();
     const r = evaluatePair(tccFromLegacy(up), tccFromLegacy(down), { Ikmax: Ik });
-    DELAY_CACHE.set(key, { level: r.level, first: r.overloadOverlap && r.reason !== 'ani' ? r.Is : null, confirm: r.confirm });
+    DELAY_CACHE.set(key, { level: r.level, first: r.overloadOverlap && r.reason !== 'ani' && !r.noMax ? r.Is : null, confirm: r.confirm });
   }
   return DELAY_CACHE.get(key);
 }
@@ -197,12 +241,14 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
 }
 function tccResult(u, d, Ik, opts) {
   const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt, Un: opts.Un });
-  const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'kısmi?' : r.level;
-  const Is = r.Is == null ? Infinity : r.Is;
-  const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('kontrol edilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
+  const g = worseGround(r), lv = g ? g.level : r.level, reason = g ? null : r.reason; // üst cihazın toprak açması (G) altındakiyle örtüşüyorsa ya da denetlenemiyorsa sonuç odur
+  const level = lv === 'kısmi' && reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : lv === 'bilinmiyor' ? 'kısmi?' : lv;
+  const Is = (g ? g.Is : r.Is) ?? Infinity;
+  const phaseText = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('kontrol edilemedi: {note}'), { note: (r.rangeBad ? rangeText(r.Ikmin, r.Ikmax, tr) : r.notes[0]) || tr(N_('cihaz verisi eksik')) })
     : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) + confirmText(r.confirm, tr) : levelTextTcc(r, fa, tr));
+  const textFor = (tr, fa) => (g ? groundText(g, { out: tr === tOut }) : phaseText(tr, fa));
   const text = textFor(t);
-  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.level === 'bilinmiyor' ? 'Ik' : r.reason || null, ...(r.confirm?.length ? { confirm: r.confirm } : {}), ...(r.reason === 'gecikmeli' ? { first: r.IsCurve } : {}), downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
+  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: lv === 'bilinmiyor' ? 'Ik' : reason || null, ...(r.confirm?.length ? { confirm: r.confirm } : {}), ...(reason === 'gecikmeli' ? { first: r.IsCurve } : {}), downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
 }
 function levelTextTcc(r, fa, tr) {
   const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : r.basis === 'sınır' || r.basis === 'oran' ? basisText(r, tr) : tr(N_('zaman–akım bantları'));

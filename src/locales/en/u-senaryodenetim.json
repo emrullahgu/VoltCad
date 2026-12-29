@@ -1,0 +1,5 @@
+{
+  "Pano projesini açın ya da tabloyu silip METRAJ penceresinden yeniden yerleştirin": "Open the panel project, or delete the table and place it again from the METRAJ window",
+  "Modeldeki tabloyu SEMAGUNCELLE ile yenileyip paftaya yeniden kopyalayın": "Update the table in the model with SEMAGUNCELLE and copy it to the sheet again",
+  "{sheet} paftasındaki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "The METRAJ table on sheet {sheet} is out of date: the drawing or the panel schedule changed after the table was placed"
+}

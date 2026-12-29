@@ -43,6 +43,18 @@ export function kindFromText(desc) {
   return SOCKET.test(d) ? 'priz' : isLightText(d) ? 'aydinlatma' : MOTOR.test(d) ? 'motor' : null;
 }
 
+const ROW_KINDS = new Set(['aydinlatma', 'priz', 'motor', 'diger']);
+/** Cetvel satırının devre türü: seçilen tür; "oto" (boş) ise açıklamadan; bulunamazsa 'diger' */
+export const rowKind = (r) => (ROW_KINDS.has(r?.kind) ? r.kind : kindFromText(r?.desc) || 'diger');
+
+/**
+ * Numarasız cetvel satırının hesaplardaki adı: "?3" = 3. satır. Satır yük taşır; numarası yok diye hiçbir hesaptan düşmez.
+ * Hesaplanmış satır (panel.js computePanel) bu adı noKey alanında taşır.
+ */
+export const rowKey = (r, i) => String(r?.no ?? '') || r?.noKey || (i >= 0 ? `?${i + 1}` : '');
+/** Hesaptaki devre adının cetvel satırı (tali pano satırları hariç) */
+export const findRow = (rows, devre) => (rows || []).find((r, i) => r && !r.virtual && rowKey(r, i) === String(devre));
+
 /** Açıklamada priz geçiyor mu (türü henüz bulunmamış ham satır için; kindFromText zaten prizi önce seçer) */
 export const mentionsSocket = (desc) => SOCKET.test(foldDesc(desc));
 

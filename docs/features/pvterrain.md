@@ -21,9 +21,11 @@ Menüde: Elektrik → Güneş enerjisi (GES). `.ncn`, `.xyz` ve `.xml` dosyası 
 1. Haritacının DXF ya da DWG dosyasını açın. Birim tanımsızsa `UNITS` ile seçin (haritacı dosyası çoğunlukla metredir).
 2. Kotlu noktaları ya da eşyükselti eğrilerini seçip `GESARAZI` yazın, "Yeni yüzey" düğmesine basın. Dosyadan alınacaksa `ARAZIOKU` yazın.
 3. "En uzun üçgen kenarı" ve "Kot belirsizliği" alanlarını doldurun, pencerenin sorduğu kararları verin. Durum satırı **ARAZİ HAZIR** olmalıdır.
-4. Parsel sınırını (kapalı çizgi, ayrı katmanda) seçip `GESYERLES` yazın. "Arazi" bölümünde yüzeyi seçin, sınırları girin.
-5. Sonucu okuyun, "Çizime yerleştir" düğmesine basın.
-6. `GESVERIM` ile yıllık verimi hesaplayın.
+4. `STRING` ile modülü, eviriciyi ve string düzenini seçin. Yerleşim modül ölçülerini buradan alır; yıllık verim ve DC kablo hesabı bu tasarımı ister.
+5. Parsel sınırını (kapalı çizgi, ayrı katmanda) seçip `GESYERLES` yazın. "Arazi" bölümünde yüzeyi seçin, sınırları girin.
+6. Sonucu okuyun, "Çizime yerleştir" düğmesine basın. `MESAJLAR` uygun olmayan ve kontrol edilemeyen masaları nedenleriyle listeler; satıra basınca masalar seçilir.
+7. `GESDC` ile DC kabloyu denetleyin; "Çizimdeki en uzun string hattını al" düğmesi çıkarsa basın.
+8. `IKLIMVERISI` ile iklim verisini yükleyip `GESVERIM` ile yıllık verimi hesaplayın.
 
 ## Adım adım örnek
 
@@ -68,8 +70,21 @@ Bu küçük örnek boş bir çizimde birkaç dakikada denenir. Arazi, ölçüler
 3. `ARAZIOKU` yazıp dosyayı seçin. Önizlemede sütun başlıklarını denetleyin, "Sütunları denetledim" kutusunu işaretleyip **Al** düğmesine basın. Arazi yüzeyi penceresi açılır; durum "ONAY BEKLİYOR — en uzun üçgen kenarı girilmedi" yazar.
 4. "Öneriyi al" düğmesine basın. "Kot belirsizliği" alanına 0,03 yazın. Durum **ARAZİ HAZIR** olur: 30 nokta, 40 üçgen, 8.000 m², kot 97,62 … 105,51 m. Pencereyi kapatın.
 5. `RECTANG` yazın, ilk köşe için `482000,4420000`, karşı köşe için `@60,40` girin. Bu 60 × 40 m'lik parseldir.
-6. Dikdörtgeni seçip `GESYERLES` yazın. "Arazi yüzeyi" listesinden "ornek-arazi" yüzeyini seçin. Sınırlar boş olduğundan sonuç "KONTROL EDİLEMEDİ — 0 masa uygun, 0 uygun değil, 30 kontrol edilemedi" olur; girilmeyen her sınır tek tek yazılır.
-7. Sınırları girin:
+6. `STRING` yazın ve aşağıdaki değerleri girin. Kayıtlar kurgusaldır, listede "örnek" diye geçer; gerçek projede kendi modülünüzü ve eviricinizi seçin. Sonuç "Tasarım uygun", toplam satırı "32 string, 576 modül, 230,40 kWp DC / 200,00 kW AC" olur. Pencereyi kapatın.
+
+| STRING alanı | Örnek değer |
+|---|---|
+| FV modülü | Jenerik örnek FV modülü 400 Wp |
+| Evirici | FV eviricisi 50 kW |
+| En düşük ortam sıcaklığı [°C] | −15 |
+| En yüksek ortam sıcaklığı [°C] | 40 |
+| Seri modül Ns | 18 |
+| MPPT başına paralel string Np | 2 |
+| Kullanılan MPPT (en çok 4) | 4 |
+| Evirici sayısı | 4 |
+
+7. Dikdörtgeni seçip `GESYERLES` yazın. "String tasarımı (STRING)" listesinde bu tasarım seçili gelir. "Arazi yüzeyi" listesinden "ornek-arazi" yüzeyini seçin. Sınırlar boş olduğundan sonuç "KONTROL EDİLEMEDİ — 0 masa uygun, 0 uygun değil, 30 kontrol edilemedi" olur; girilmeyen her sınır tek tek yazılır.
+8. Sınırları girin:
 
 | Alan | Örnek değer |
 |---|---|
@@ -82,7 +97,7 @@ Bu küçük örnek boş bir çizimde birkaç dakikada denenir. Arazi, ölçüler
 | Masalar arası basamak en çok [m] | 0,5 |
 | Masalar arası kırılma en çok [°] | 5 |
 
-8. Sonuç alanında şunları görürsünüz (öteki ayarlar yeni yerleşimin varsayılanıdır):
+9. Sonuç alanında şunları görürsünüz (öteki ayarlar yeni yerleşimin varsayılanıdır):
 
 | Satır | Beklenen |
 |---|---|
@@ -94,10 +109,11 @@ Bu küçük örnek boş bir çizimde birkaç dakikada denenir. Arazi, ölçüler
 
 Arazi arkaya doğru yükseldiği için sıralar düz zemindekinden sık durabilir.
 
-9. "Ayak üst boyu en çok" değerini 1,7 yapın. Sonuç "UYGUN DEĞİL — 18 masa uygun, 6 uygun değil, 6 kontrol edilemedi" olur: altı masanın arka ayağı sınırı aşar, altı masanınki sınıra kot belirsizliğinden (0,03 m) yakındır. Bir sınır ancak bu payla birlikte sağlanıyorsa "uygun" yazılır.
-10. Değeri yeniden 3,5 yapıp **Çizime yerleştir** düğmesine basın. 3B görünümde (`3DORBIT`) masalar arazi kotunda durur; parsel çizgisinin kotu olmadığından o altta, 0 kotunda görünür. `Ctrl+Z` yerleşimi tek adımda geri alır.
-11. Bir noktayı taşıyın ya da kotunu değiştirin: `GESYERLES`, metraj ve hesap raporu yerleşimin eskidiğini yazar. Yeniden yerleştirince uyarı kalkar.
-12. Yıllık verim için önce `IKLIMVERISI` ile iklim verisi yükleyin, sonra `GESVERIM` penceresinde Düzlem alanını "GES yerleşiminden" yapın, sıra gölgesini açıp yerleşimden alın ve **Hesapla** düğmesine basın.
+10. "Ayak üst boyu en çok" değerini 1,7 yapın. Sonuç "UYGUN DEĞİL — 18 masa uygun, 6 uygun değil, 6 kontrol edilemedi" olur: altı masanın arka ayağı sınırı aşar, altı masanınki sınıra kot belirsizliğinden (0,03 m) yakındır. Bir sınır ancak bu payla birlikte sağlanıyorsa "uygun" yazılır. Bu hâliyle yerleştirirseniz `MESAJLAR` da aynı sonucu nedenleriyle yazar.
+11. Değeri yeniden 3,5 yapıp **Çizime yerleştir** düğmesine basın. 3B görünümde (`3DORBIT`) masalar arazi kotunda durur; parsel çizgisinin kotu olmadığından o altta, 0 kotunda görünür. `Ctrl+Z` yerleşimi tek adımda geri alır.
+12. `GESDC` yazın. String kablosu boyu ayarda 30 m, çizimdeki en uzun string hattı 47,4 m olduğundan sonuç "UYGUN DEĞİL" gelir. **Çizimdeki en uzun string hattını al (48 m)** düğmesine basın: otomatik kesit 6 mm², gerilim düşümü %0,92, sonuç "Uygun (uyarılarla)" olur. Uyarılar, örnekte seçilmeyen aşırı gerilim koruması (SPD) içindir. Bu adım atlanırsa GESVERIM kablo kaybını kesin saymaz.
+13. `IKLIMVERISI` ile iklim verisi yükleyin. `GESVERIM` penceresinde "Düzlem" bölümünün **Kaynak** alanında "GES yerleşimi (eğim, azimut)" seçeneğini seçin, sıra gölgesini açıp yerleşimden alın ve **Hesapla** düğmesine basın. Kurulu güç 230,4 kWp / 200 kW, DC/AC 1,15 yazar ve "EKSİK VERİ" satırı çıkmaz. Yıllık üretim yüklediğiniz iklim verisine bağlıdır.
+14. Bir noktayı taşıyın ya da kotunu değiştirin: `GESYERLES`, metraj ve hesap raporu yerleşimin eskidiğini yazar. Yeniden yerleştirince uyarı kalkar.
 
 ## Arazi yüzeyi (GESARAZI)
 
@@ -115,7 +131,7 @@ Arazi arkaya doğru yükseldiği için sıralar düz zemindekinden sık durabili
 | Durum | Anlamı |
 |---|---|
 | ARAZİ HAZIR | Yüzey kullanılabilir |
-| ONAY BEKLİYOR | Eksik girdi ya da verilmemiş karar var. Yerleşim taslak olarak yapılabilir; bütün masalar "kontrol edilemedi" olur |
+| ONAY BEKLİYOR | Eksik girdi ya da verilmemiş karar var. Yerleşim taslak olarak yapılabilir; hiçbir masa "uygun" yazılmaz: sınırı aşan "uygun değil", ötekiler "kontrol edilemedi" olur |
 | KULLANILAMAZ | Yüzey kurulamadı. Yerleşim yapılmaz, düz zemin hesabına da geçilmez |
 
 **Düz üçgen.** Üç köşesi aynı eğride olan üçgenin eğimi %0 görünür, ama bu ölçüm değildir. Ayağı böyle bir üçgene gelen masanın eğimi, kotu ve ayak boyu "kontrol edilemedi" yazılır. Çare: araya nokta ya da kırık hat (sırt, dere) eklemek. Verinin kenarında, neredeyse aynı doğrudaki noktalar arasında kalan ince üçgenlerin eğimi de ölçüm sayılmaz: eğim özetine ve aykırı nokta aramasına girmez, ağda gri çizilir.
@@ -127,7 +143,7 @@ Bir yüzeyi birden çok yerleşim kullanabilir. Yüzeyin adını değiştirmek s
 ## Dosyadan arazi (ARAZIOKU)
 
 - **Nokta dosyası (NCN, XYZ, CSV, TXT):** ayraç ve sütun sırası tahmin edilir, tahminin nedeni yazılır. Sütun sırası dosyada yazılı olmadığından önizlemeyi denetleyip "Sütunları denetledim" kutusunu işaretlemeden alma yapılmaz. Haritacı dilinde sağa değer Y, yukarı değer X'tir.
-- Kotu olmayan satır 0 sayılmaz; alınmaz ve sayılır. Okunamayan satırlar numarasıyla listelenir.
+- Kotu olmayan satır 0 sayılmaz; alınmaz ve sayılır. Okunamayan satırlar numarasıyla ve nedeniyle listelenir. Binlik ayraçlı sayı (482.000,92) okunmaz: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin. Ondalık virgüllü dosyada `1.100` de binliktir ve alınmaz. Binlik mi ondalık mı olduğu dosyadan anlaşılamayan sayı da alınmaz, nedeni yazılır; bütün koordinatları noktalı dosya ondalık okunur.
 - **LandXML:** üçgenli yüzeyler olduğu gibi alınır; gizli yüzler alınmaz ve sayılır. Yüzey yoksa noktalar alınır. Dosyada birim yazmıyorsa sorulur. Bozuk ya da eksik dosya reddedilir.
 - Alma işlemi, nesneler ve yüzey kaydıyla birlikte tek geri alma adımıdır.
 - Bir yüzeyde en çok 300.000 nokta kullanılır; fazlası sessizce seyreltilmez, uyarı verilir.
@@ -146,15 +162,15 @@ Bir yüzeyi birden çok yerleşim kullanabilir. Yüzeyin adını değiştirmek s
 | Ayak boyu | her ayak, en az ve en çok; kot belirsizliği payıyla |
 | Alt kenar açıklığı | masanın altındaki en yüksek zemin |
 | Basamak ve kırılma | yan yana iki masa arasında; sınırı boşsa tek duran masa da kontrol edilemedi olur; istenirse kapatılır ve raporda denetimin yapılmadığı yazılır |
-| Arazi yüzeyi | onay bekliyorsa bütün masalar kontrol edilemedi |
+| Arazi yüzeyi | onay bekliyorsa hiçbir masa uygun yazılmaz; sınırı aşmayanlar kontrol edilemedi olur |
 
-Bir masanın tek denetimi bile sağlanmıyorsa masa **uygun değil**, bilinmeyeni varsa **kontrol edilemedi**, hepsi sağlanıyorsa **uygun** olur. Çizimde uygun olmayan masanın çerçevesi kırmızı, kontrol edilemeyeninki turuncudur. Modüllerin rengi sonucu değil, bağlı oldukları eviriciyi gösterir. Nedenin yanındaki "Çizimde göster" o masaları seçer.
+Bir masanın tek denetimi bile sağlanmıyorsa masa **uygun değil**, bilinmeyeni varsa **kontrol edilemedi**, hepsi sağlanıyorsa **uygun** olur. Çizimde uygun olmayan masanın çerçevesi ve modülleri kırmızı, kontrol edilemeyenin çerçevesi turuncudur. Öteki modüllerin rengi bağlı oldukları eviriciyi gösterir; kırmızı ve turuncu evirici rengi olarak kullanılmaz. Nedenin yanındaki "Çizimde göster" o masaları seçer.
 
 **Boş bırakılan yerler.** Altında arazi verisi olmayan yere masa konmaz; yer `FV-MASA-ARAZIYOK` katmanında çizilir, sayılır ve genel sonuç "kontrol edilemedi" olur. Yüzey verinin dışına uzatılmaz. "Uygun olmayan masaları yerleştirme" açıksa o yerler de boş bırakılıp `FV-MASA-BOS` katmanında gösterilir.
 
 **Sıra adımı.** Gölgesiz ölçüt, seçilen saatlerde öndeki bütün sıraların gerçek kotlarıyla aranır. Arkaya doğru alçalan dik yamaçta gölgesiz konum bulunmayabilir; bu yazılır. "Sıra adımı en çok" girilirse o adımda gölgede kalan masa yerleri boş bırakılır. GCR ve elle adımda gölge alan masa sayısı bilgi olarak verilir: öndeki masadan, yandaki masadan, yakın araziden.
 
-**Kablo.** Hatlar arazi yüzeyini izler. Hattın bir bölümü arazi verisi dışındaysa o bölüm planda ölçülür; en uzun hat bilinmez ve `GESDC` gerilim düşümünü "kontrol edilemedi" yazar; `GESVERIM` kaybı GESDC'den alıyorsa sonuç EKSİK VERİ olur. Yerleştirmeden sonra arazi, sınır ya da tasarım değiştiyse eski hat boyları da kullanılmaz: `GESYERLES` ile yeniden yerleştirin.
+**Kablo.** Hatlar arazi yüzeyini izler. Hattın bir bölümü arazi verisi dışındaysa o bölüm planda ölçülür; en uzun hat bilinmez ve `GESDC` gerilim düşümünü "kontrol edilemedi" yazar; arazi yüzeyi onay beklerken de böyledir; `GESVERIM` kaybı GESDC'den alıyorsa sonuç EKSİK VERİ olur. Yerleştirmeden sonra arazi, sınır ya da tasarım değiştiyse eski hat boyları da kullanılmaz: `GESYERLES` ile yeniden yerleştirin.
 
 **Metraj.** "Ayak boyu sınıfı" doluysa dikmeler boy sınıfına göre sayılır. "Çakma derinliği" boşsa yalnız üst boy yazılır ve bu belirtilir.
 

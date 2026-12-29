@@ -143,7 +143,8 @@ test('OG kablosu ve toprak: yük artar, özdirenç büyük ölçülür; pencere,
   s.Iload = ''; assert.match(await rapor(O.P), /yük akımı girilmedi/);
   const g = O.P.ext.earthgrid, R0 = egCalc(g).Rg; g.rho = 480;
   near(egCalc(g).Rg, 8 * R0, 1e-9); const F = O.kod(); assert.ok(has(F, /TOPRAK\.UTP/) && has(F, /TOPRAK\.NOT/)); assert.match(await rapor(O.P), /Em = .* > UTp/);
-  O.agCiz(); assert.equal(eski(O.kod()).not, false);
+  // üstüne çizmek eski notu geçersiz kılmaz: eski not silinene kadar bildirilir (g-tam19 bulgu 16)
+  O.agCiz(); assert.equal(eski(O.kod()).not, true); O.doc.deleteIds('sil', gridNoteStale(O.doc, egCalc(g))); assert.equal(eski(O.kod()).not, false);
 });
 
 test('jeneratöre aktarma: en küçük akım jeneratörünki, en büyük akım iki trafonunki', () => {

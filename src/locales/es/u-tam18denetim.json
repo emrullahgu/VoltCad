@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "La corriente de defecto a tierra (Ik1 máx.) es mayor que Ik máx.: las curvas de fase se compararon hasta {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "el dispositivo aguas abajo no tiene disparo G, se comparó con su curva de fase",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "la corriente de defecto {I} es inferior al umbral de disparo ({pick}) del dispositivo aguas abajo",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "introduzca en el campo «{alan}» el valor leído en la curva de la norma"
+}

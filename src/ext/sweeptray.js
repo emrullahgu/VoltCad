@@ -21,7 +21,7 @@ import { solidProfileOf } from '../kernel3d/profile.js';
 import { concatMeshes } from '../kernel3d/mesh.js';
 import {
   TRAY_KEY, TRAY_KINDS, TRAY_SETTINGS, FITTING_TR, normTray, encodeTrayTag, decodeTrayTag, normSettings, trayOf, isTrayPathType,
-  analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
+  analyzeTrays, unroutedOf, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
 import { runSolidJob, cancelled, isAborted, checkedResult, partsOverlap } from '../solidjob.js';
@@ -34,6 +34,14 @@ export { TRAY3D_PACK };
 const clone = (o) => structuredClone(o);
 const f1 = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
+/** Pencere alanı: boşsa bos (undefined: boş bırakılamaz), okunamayan ya da (lo, hi] dışındaki değer reddedilir → undefined (eski değer yazılır, pencere açık kalır) */
+function okuAlan(el, eski, { bos, lo = -Infinity, hi = Infinity } = {}) {
+  if (!String(el.value).trim() && bos !== undefined) return bos;
+  const v = num(el.value);
+  if (v != null && v > lo && v <= hi) return v;
+  geriAl(el, eski, getHost().toast);
+  return undefined;
+}
 /** Tava ayarı alanı: boş ya da olanaksız değer varsayılana (belki daha yumuşak sınıra) dönmez; eski değer kalır, bildirilir. Dönüş: yazıldı mı */
 function setTray(st, el, k, scale = 1) {
   const v = num(el.value), next = normSettings({ ...st.settings, [k]: v == null ? null : v / scale });
@@ -215,7 +223,7 @@ async function sweepAction(ed) {
           h('label', { title: t('Son kesitin başlangıca oranı (açık yolda, doğrusal)') }, t('Son ölçek')), sc),
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Profilin +X ekseni yolun sağına, +Y ekseni yukarıya (dünya +Z; düşey başlangıçta +Y) oturur. Çerçeve döndürmesiz (RMF) taşınır.')),
         h('div', { class: 'row' },
-          h('button', { class: 'btn primary', type: 'button', onclick: () => resolve({ align: al.value, twist: num(tw.value) ?? 0, scale: num(sc.value) ?? 1 }) }, t('Süpür')),
+          h('button', { class: 'btn primary', type: 'button', onclick: () => { const twist = okuAlan(tw, 0, { bos: 0 }), scale = okuAlan(sc, 1, { bos: 1 }); if (twist !== undefined && scale !== undefined) resolve({ align: al.value, twist, scale }); } }, t('Süpür')),
           h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('İptal'))));
     });
     if (!o) { say(t('SUPUR iptal edildi')); return; }
@@ -264,7 +272,13 @@ async function trayDefAction(ed) {
     const w = h('input', { type: 'text', value: String(first.w) }), hh = h('input', { type: 'text', value: String(first.h) });
     const k = h('select', {}, ...Object.entries(TRAY_KINDS).map(([v, l]) => h('option', { value: v, selected: v === first.kind }, l)));
     const n = h('input', { type: 'text', value: first.name || '' });
-    const f = h('input', { type: 'text', value: first.fill ? String(+(first.fill * 100).toFixed(1)) : '', placeholder: t('proje sınırı') });
+    const fill0 = first.fill ? String(+(first.fill * 100).toFixed(1)) : '';
+    const ok = () => {
+      const o = { w: okuAlan(w, first.w, { lo: 0, hi: 5000 }), h: okuAlan(hh, first.h, { lo: 0, hi: 2000 }), fill: okuAlan(f, fill0, { bos: null, lo: 0, hi: 100 }), elev: okuAlan(z, '', { bos: null }) };
+      if (Object.values(o).includes(undefined)) return;
+      resolve({ tray: { w: o.w, h: o.h, kind: k.value, name: n.value, fill: o.fill == null ? null : o.fill / 100 }, elev: o.elev });
+    };
+    const f = h('input', { type: 'text', value: fill0, placeholder: t('proje sınırı') });
     const z = h('input', { type: 'text', value: '', placeholder: t('değiştirme') });
     fEl.append(h('h3', {}, tn('TAVATANIM — {n} parça', ids.length)),
       h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(170px,1fr) minmax(120px,1fr)' },
@@ -273,7 +287,7 @@ async function trayDefAction(ed) {
         h('label', { title: t('Tava tabanının kotu (çizim birimi); 3B polyline değişmez') }, t('Taban kotu ({unit})', { unit: ed.unitName?.() || t('birim') })), z),
       h('p', { class: 'muted', style: 'font-size:11px' }, t('Çizgi tava TABANININ eksenidir. Parçalar uç / köşe noktalarında birleşir; bir parçanın ucu diğerinin üstündeyse T bağlantı kurulur.')),
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', type: 'button', onclick: () => resolve({ tray: { w: num(w.value), h: num(hh.value), kind: k.value, name: n.value, fill: num(f.value) != null ? num(f.value) / 100 : null }, elev: num(z.value) }) }, t('Uygula')),
+        h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Uygula')),
         h('button', { class: 'btn', type: 'button', onclick: () => resolve({ tray: null }) }, t('Etiketi kaldır')),
         h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('İptal'))));
   });
@@ -346,7 +360,7 @@ function tray3dAction(ed) {
         const s = st.sel[r0.key] || {};
         const r = byKey.get(r0.key);
         const chk = h('input', { type: 'checkbox', checked: !!s.on, onchange: (e) => { (st.sel[r0.key] ||= {}).on = e.target.checked; persist(); render(); } });
-        const od = h('input', { type: 'text', value: s.od ? String(s.od) : '', placeholder: r?.cable?.od ? `≈${f1(r.cable.od)}` : t('tahmin'), style: 'width:64px', onchange: (e) => { const v = num(e.target.value); const x = (st.sel[r0.key] ||= {}); if (v > 0) x.od = v; else delete x.od; persist(); render(); } });
+        const od = h('input', { type: 'text', value: s.od ? String(s.od) : '', placeholder: r?.cable?.od ? `≈${f1(r.cable.od)}` : t('tahmin'), style: 'width:64px', onchange: (e) => { const v = okuAlan(e.target, s.od || '', { bos: null, lo: 0, hi: 1000 }); if (v === undefined) return; const x = (st.sel[r0.key] ||= {}); if (v) x.od = v; else delete x.od; persist(); render(); } });
         const status = !s.on ? '' : r?.ok ? (r.failed ? t('{failed} yük bağlanamadı', { failed: r.failed }) : t('güzergâh var')) : r?.reason || '';
         return h('tr', {}, h('td', {}, chk), h('td', {}, r0.kind === 'feeder' ? t('{panel} beslemesi', { panel: r0.panel }) : `${r0.panel}/${r0.no}`), h('td', {}, r0.run.cable || '—'), h('td', {}, od),
           h('td', { style: 'text-align:right' }, f1(r0.oldL)), h('td', { style: 'text-align:right;font-weight:600' }, s.on && r?.ok ? f1(r.Lm) : ''),
@@ -388,6 +402,8 @@ export function computeFill(doc, project, o = {}) {
     const e = doc.items.get(segId)?.e;
     m.set(e?.uid || `#${segId}`, v.status);
   }
+  // güzergâhsız kablo varken boş görünen tava da denetlenmemiştir
+  if (unroutedOf(A.results).length) for (const s of A.net.segs) { const k = s.uid || `#${s.id}`; if (!m.has(k)) m.set(k, 'unk'); }
   lastFill.set(doc, m);
   return A;
 }
@@ -407,11 +423,11 @@ function tray3dFillAction(ed) {
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),
         h('td', { style: 'text-align:right' }, String(f.keys.length)), h('td', { style: 'text-align:right' }, f1(f.area, 0)), h('td', { style: 'text-align:right' }, f1(f.usableArea, 0)),
-        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, f.status === 'unk' ? t('kontrol edilemedi') : `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
+        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, f.status === 'unk' ? `${t('kontrol edilemedi')} (≥ %${f1(f.fill * 100, 1)})` : `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
         h('td', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ed.sel.clear(); ed.sel.add(f.segId); ed.selectionChanged?.(); } }, t('Seç')))));
       const over = A.fills.filter((f) => f.status === 'over').length, warn = A.fills.filter((f) => f.status === 'warn').length;
       const unk = new Set(A.fills.flatMap((f) => f.unknown)).size;
-      const est = A.results.filter((r) => r.cable?.estimated).length;
+      const est = A.results.filter((r) => r.cable?.estimated).length, eksik = unroutedOf(A.results), bos = A.fills.filter((f) => f.status === 'unk').length;
       wrap.replaceChildren(
         h('h3', {}, t('TAVADOLULUK — kablo tavası doluluğu')),
         h('div', { class: 'prop-grid', style: 'grid-template-columns:repeat(6,auto);gap:4px 10px;align-items:center' },
@@ -419,7 +435,8 @@ function tray3dFillAction(ed) {
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Doluluk = Σ π·d²/4 / (w · h · faydalı oran). Sınır proje girdisidir: yaygın uygulama %40–50 — şartnameye göre DOĞRULANMALI. Tavaya özel sınır TAVATANIM ile verilir.')),
         A.results.length ? '' : h('p', { style: 'color:var(--warn)' }, t('Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.')),
         unk ? h('p', { style: 'color:var(--danger)' }, t('Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.', { n: unk })) : '',
-        h('p', {}, t('{n} kenarda kablo var · sınır aşan: {over} · uyarı: {warn}{v}', { n: A.fills.length, over, warn, v: est ? t(' · {est} kablonun çapı tahmini', { est }) : '' })),
+        eksik.length ? h('p', { style: 'color:var(--danger)' }, t('Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}', { list: eksik.map((r) => `${r.kind === 'feeder' ? t('{panel} beslemesi', { panel: r.panel }) : `${r.panel}/${r.no}`} (${r.reason || t('güzergâh bulunamadı')})`).join(', ') })) : '',
+        h('p', {}, t('{n} kenarda kablo var · sınır aşan: {over} · uyarı: {warn}{v}', { n: A.fills.length, over, warn, v: (bos ? ` · ${t('kontrol edilemedi')}: ${bos}` : '') + (est ? t(' · {est} kablonun çapı tahmini', { est }) : '') })),
         h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
           h('thead', {}, h('tr', {}, ...[t('Tava'), 'w×h (mm)', t('Kenar'), t('Kablo'), t('Σ alan (mm²)'), t('Faydalı (mm²)'), t('Doluluk'), t('Sınır'), ''].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...rows)),

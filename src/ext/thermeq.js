@@ -10,14 +10,15 @@ import { computeProject, noPower } from '../panel.js';
 import {
   rateCable, neherMcGrath, conductorTemperature, INSULATIONS, JACKETS, DUCTS, AIR, FORMATIONS, INSTALLS, BONDINGS, REFS as CREFS, DEFAULT_INSTALL, t4MethodText, lfAlan,
 } from '../mvcable/iec60287.js';
-import { simulateCycle, maxProfileScale, agingChartSvg, agingCsv, COOLING, LIMITS, LOADING_TYPES, PAPERS, SAMPLE_PROFILE, REFS as TREFS, refTemp } from '../net/txaging.js';
+import { simulateCycle, maxProfileScale, agingChartSvg, agingCsv, COOLING, LIMITS, LOADING_TYPES, PAPERS, SAMPLE_PROFILE, isSampleProfile, REFS as TREFS, refTemp } from '../net/txaging.js';
 import { transformerLossRatio } from '../net/sources.js';
 import { lineChecks } from '../mvcable/checks.js';
-import { untouchedStudy, DEFAULT_SAMPLE, PACK, lineFindings, cableLoad, setTxInputResolver } from '../rules/mvcable.js';
+import { untouchedStudy, DEFAULT_SAMPLE, PACK, lineFindings, cableLoad, setTxInputResolver, agingUnknown, agingOk } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
 import { alanDenetimi, sayi } from '../karar.js';
+import { csvRow } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors, reportFinding } from '../rules/calcfind.js';
 import { isLightTheme } from '../ui/theme.js';
@@ -97,9 +98,9 @@ export function txInput(tx, pd = null) {
   const Sr = +tx.Sr > 0 ? +tx.Sr : d.Sr;
   const Spk = +tx.peakKVA > 0 ? +tx.peakKVA : (tx.useSource ? d.Sload : null);
   if (tx.useSource && !(+tx.peakKVA > 0) && d.noP?.length) inp._hata.push(t('Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın', { list: d.noP.join(', ') }));
+  if (isSampleProfile(inp.profile)) inp._sample = true; // kurgusal profil yargı üretmez; tepe yüke ölçeklemek öteki saatleri gerçek yapmaz
   if (Sr > 0 && Spk > 0 && inp.profile?.length && inp.profile.every((v) => sayi(v) === 0)) inp._hata.push(t('K profilinin bütün saatleri 0: {v} kVA tepe yük profile dağıtılamaz, en az bir saate 0\'dan büyük K girin', { v: fmt(Spk, 0) }));
   else if (Sr > 0 && Spk > 0 && inp.profile) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => (v === '' || v == null ? v : +v * k)); inp._scaled = { Sr, Spk, k }; } // boş saat 0 yük olmaz, hesap bildirir
-  else if (inp.profile && JSON.stringify(inp.profile.map(Number)) === JSON.stringify(SAMPLE_PROFILE)) inp._sample = true; // yük yok: kurgusal profil yargı üretmez
   return inp;
 }
 
@@ -231,22 +232,23 @@ function txEditor(h, st, rebuild) {
     const I = txInput(tx, pd);
     const r = simulateCycle(I);
     out.replaceChildren();
-    if (!r.ok) { out.append(h('div', { class: 'bad' }, ...r.errors.map((e) => h('div', {}, e)))); return; }
+    if (!r.ok) { out.append(h('div', r.unsolved ? { style: 'color:var(--unchecked)' } : { class: 'bad' }, ...r.errors.map((e) => h('div', {}, e)))); return; }
+    const unk = agingUnknown(I), cls = (c) => { const ok = agingOk(c, I); return ok === false ? 'bad' : ok ? 'ok' : ''; };
     const box = h('div', {}, svgNode(agingChartSvg(r, { dark: !isLightTheme() })));
     const tr = (a, b, cls) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right', class: cls || '' }, b));
     out.append(box, h('table', { class: 'count-table', style: 'font-size:11px', 'data-tx': 'sum' }, h('tbody', {},
       I._scaled ? tr(t('Profil ölçeği'), t('tepe {Spk} kVA / Sr {Sr} kVA → K_tepe = {K}', { Spk: fmt(I._scaled.Spk, 0), Sr: fmt(I._scaled.Sr, 0), K: fmt(r.Kmax, 3) })) : tr('K_tepe', fmt(r.Kmax, 3)),
       tr('R = Pk/P0', `${fmt(r.params.R, 2)}${tx.useSource && pd.R && !(+p.R > 0) ? ` (${pd.from})` : ''}`),
-      tr(t('En yüksek sıcak nokta θh'), `${fmt(r.maxThetaH, 1)} °C (${String(Math.floor(r.tMaxH / 60) % 24).padStart(2, '0')}:${String(Math.round(r.tMaxH % 60)).padStart(2, '0')})`, r.checks[1].ok === false ? 'bad' : I._sample ? '' : 'ok'),
-      tr(t('En yüksek üst yağ θo'), `${fmt(r.maxThetaO, 1)} °C`, r.checks[2].ok === false ? 'bad' : I._sample ? '' : 'ok'),
-      tr(t('Ortalama göreli yaşlanma V (ref. {paper} °C)', { paper: refTemp(r.paper) }), fmt(r.Vavg, 3), r.Vavg > 1 ? 'bad' : I._sample ? '' : 'ok'),
+      tr(t('En yüksek sıcak nokta θh'), `${fmt(r.maxThetaH, 1)} °C (${String(Math.floor(r.tMaxH / 60) % 24).padStart(2, '0')}:${String(Math.round(r.tMaxH % 60)).padStart(2, '0')})`, unk || r.checks[1].ok != null ? cls(r.checks[1]) : 'ok'),
+      tr(t('En yüksek üst yağ θo'), `${fmt(r.maxThetaO, 1)} °C`, unk || r.checks[2].ok != null ? cls(r.checks[2]) : 'ok'),
+      tr(t('Ortalama göreli yaşlanma V (ref. {paper} °C)', { paper: refTemp(r.paper) }), fmt(r.Vavg, 3), unk ? '' : r.Vavg > 1 ? 'bad' : 'ok'),
       tr(t('Günlük ömür kaybı'), t('{v} h (anma: 24 h)', { v: fmt(r.Lh, 2) })),
-      ...r.checks.map((c) => tr(t('Sınır: {label}', { label: c.label }), c.limit == null ? t('sınır yok') : `${fmt(c.value, 2)} / ${fmt(c.limit, 2)} ${I._sample ? '' : c.ok ? '✓' : '✗'}`, c.ok === false ? 'bad' : '')),
-      tr(t('Çözüm'), t('Dt = {Dt} dk, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: r.converged ? '' : t(' (yakınsamadı)') })))),
-    I._sample ? h('div', { style: 'color:var(--unchecked)' }, t('Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)')) : '',
+      ...r.checks.map((c) => tr(t('Sınır: {label}', { label: c.label }), c.limit == null ? t('sınır yok') : `${fmt(c.value, 2)} / ${fmt(c.limit, 2)} ${{ ok: '✓', bad: '✗' }[cls(c)] ?? ''}`, cls(c) === 'bad' ? 'bad' : '')),
+      tr(t('Çözüm'), t('Dt = {Dt} dk, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: '' })))),
+    unk ? h('div', { style: 'color:var(--unchecked)', 'data-tx': 'unk' }, t('Trafo ısıl yaşlanma kontrol edilemedi: {v}', { v: unk })) : '',
     ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
   };
-  const g = h('div', { class: 'prop-grid' });
+  const g = h('div', { class: 'prop-grid numw' });
   g.append(...row2(h, t('Etüdü kural denetimine ekle'), h('input', { type: 'checkbox', checked: !!tx.enabled, onchange: (e) => { tx.enabled = e.target.checked; recalc(); } })));
   g.append(...row2(h, t('Kaynak trafosu / proje yükünü kullan'), h('input', { type: 'checkbox', checked: !!tx.useSource, onchange: (e) => { tx.useSource = e.target.checked; recalc(); } })));
   g.append(...row2(h, t('Sr (boş: kaynak{v})', { v: pd.Sr ? ` ${fmt(pd.Sr, 0)}` : '' }), numField(h, tx, 'Sr', { onChange: recalc }), 'kVA'));
@@ -265,7 +267,7 @@ function txEditor(h, st, rebuild) {
   const ambScalar = !Array.isArray(inp.ambient);
   g.append(...row2(h, t('Ortam θa (sabit)'), ambScalar ? numField(h, inp, 'ambient', { onChange: recalc }) : h('span', {}, t('saatlik (aşağıda)')), '°C'));
   // 24 saatlik profil
-  const prof = h('table', { class: 'count-table', style: 'font-size:10px', 'data-tx': 'profile' });
+  const prof = h('table', { class: 'count-table numw', style: 'font-size:10px', 'data-tx': 'profile' });
   const hdr = h('tr', {}, h('th', {}, t('Saat')), ...Array.from({ length: 12 }, (_, i) => h('th', {}, String(i).padStart(2, '0'))));
   const hdr2 = h('tr', {}, h('th', {}, t('Saat')), ...Array.from({ length: 12 }, (_, i) => h('th', {}, String(i + 12).padStart(2, '0'))));
   const kRow = (o) => h('tr', {}, h('td', {}, 'K'), ...Array.from({ length: 12 }, (_, i) => h('td', {}, numField(h, inp.profile, o + i, { onChange: recalc, w: 42, step: '0.01' }))));
@@ -273,15 +275,15 @@ function txEditor(h, st, rebuild) {
   const tools = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
     h('button', { class: 'btn small', type: 'button', onclick: () => { inp.profile = SAMPLE_PROFILE.slice(); persist(); rebuild(); } }, t('Örnek profil (kurgusal)')),
     h('button', { class: 'btn small', type: 'button', onclick: async () => {
-      const k = maxProfileScale(txInput(tx, pd));
-      getHost().toast(k == null ? t('Hesap yapılamadı') : t('Sıcak nokta sınırına göre izin verilen profil çarpanı: {k} (tepe K = {k2})', { k: fmt(k, 3), k2: fmt(k * Math.max(...txInput(tx, pd).profile), 3) }));
+      const I = txInput(tx, pd), k = maxProfileScale(I), unk = agingUnknown(I);
+      getHost().toast(k == null ? t('Hesap yapılamadı') : t('Sıcak nokta sınırına göre izin verilen profil çarpanı: {k} (tepe K = {k2})', { k: fmt(k, 3), k2: fmt(k * Math.max(...I.profile), 3) }) + (unk ? ` — ${unk}` : ''));
     } }, t('İzin verilen yük çarpanı')),
     h('button', { class: 'btn small', type: 'button', onclick: async () => {
-      const r = simulateCycle(txInput(tx, pd));
+      const I = txInput(tx, pd), r = simulateCycle(I), unk = agingUnknown(I, tOut);
       if (!r.ok) return;
       const H = getHost();
       const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
-      await H.saveBlob(`${name}_trafo_yaslanma.csv`, '﻿' + agingCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+      await H.saveBlob(`${name}_trafo_yaslanma.csv`, '﻿' + agingCsv(r) + (unk ? `\r\n${csvRow([tOut('Trafo ısıl yaşlanma kontrol edilemedi: {v}', { v: unk })])}` : ''), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
     } }, 'CSV'));
   recalc(false);
   return h('div', { style: 'display:grid;grid-template-columns:minmax(330px,0.8fr) 1.2fr;gap:12px' },
@@ -322,7 +324,7 @@ function calcView() {
   const box = h('div', { 'data-thermeq': 'calc' });
   const rows = st.studies.map((s) => { const r = rateCable(s.cable, s.inst); return h('div', {}, `${s.name}: `, r.ok ? h('b', {}, `${fmt(r.I, 0)} A`) : h('span', { class: 'bad' }, r.errors[0]), r.ok ? ` — ${tUi(INSTALLS[r.install])}, ${t4MethodText(r, tUi)}` : ''); });
   let tx = null;
-  try { const r = simulateCycle(txInput(st.tx)); tx = r.ok ? t('Trafo: θh max {maxThetaH} °C, V ort. {Vavg}, ömür kaybı {Lh} h/gün', { maxThetaH: fmt(r.maxThetaH, 1), Vavg: fmt(r.Vavg, 3), Lh: fmt(r.Lh, 2) }) : t('Trafo: {v}', { v: r.errors[0] }); } catch { tx = null; }
+  try { const I = txInput(st.tx), r = simulateCycle(I), unk = agingUnknown(I); tx = r.ok ? t('Trafo: θh max {maxThetaH} °C, V ort. {Vavg}, ömür kaybı {Lh} h/gün', { maxThetaH: fmt(r.maxThetaH, 1), Vavg: fmt(r.Vavg, 3), Lh: fmt(r.Lh, 2) }) + (unk ? ` — ${t('kontrol edilemedi')} (${unk})` : '') : t('Trafo: {v}', { v: r.errors[0] }); } catch { tx = null; }
   box.append(
     h('div', { class: 'row', style: 'gap:6px' },
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('OGKABLO') }, t('OG kablo (OGKABLO)…')),
@@ -383,9 +385,9 @@ registerReportSection((D, ctx = {}) => {
       [tOut('Sonuç'), tOut('θh max {maxThetaH} °C; θo max {maxThetaO} °C; V ort. {Vavg}; ömür kaybı {Lh} h/gün ({v})', { maxThetaH: f(r.maxThetaH, 1), maxThetaO: f(r.maxThetaO, 1), Vavg: f(r.Vavg, 3), Lh: f(r.Lh, 2), v: PAPERS[r.paper] })],
       [tOut('Kaynak'), `${TREFS.model}; ${TREFS.ageing}; ${TREFS.limits}`],
     ], 8.5, 34);
-    for (const c of r.checks) D.para(`${c.label}: ${f(c.value, 2)}${c.limit == null ? tOut(' (sınır yok)') : tOut(' / sınır {limit} → {v}', { limit: f(c.limit, 2), v: txi._sample ? tOut('değerlendirilemedi') : c.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') })}`, 8, { gap: 0.3 });
-    if (txi._sample) sectionFailed(ctx, `${txTitle}: ${tOut('trafonun yükü bilinmiyor (kurgusal örnek profil)')}`);
-    else sectionErrors(ctx, txTitle, r.checks.filter((c) => c.limit != null && !c.ok).map((c) => ({ severity: 'error', text: `${toOut(c.label)}: ${f(c.value, 2)} > ${f(c.limit, 2)}` })));
+    for (const c of r.checks) D.para(`${c.label}: ${f(c.value, 2)}${c.limit == null ? tOut(' (sınır yok)') : tOut(' / sınır {limit} → {v}', { limit: f(c.limit, 2), v: agingOk(c, txi) == null ? tOut('değerlendirilemedi') : c.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') })}`, 8, { gap: 0.3 });
+    if (txi._sample) { const why = agingUnknown(txi, tOut); D.para(tOut('Trafo ısıl yaşlanma kontrol edilemedi: {v}', { v: why }), 8, { color: '0.55 0.4 0.05', gap: 0.3 }); sectionFailed(ctx, `${txTitle}: ${why}`); }
+    sectionErrors(ctx, txTitle, r.checks.filter((c) => c.limit != null && agingOk(c, txi) === false).map((c) => ({ severity: 'error', text: `${toOut(c.label)}: ${f(c.value, 2)} > ${f(c.limit, 2)}` })));
     for (const w of r.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(w) }), 8, { color: '0.55 0.4 0.05', gap: 0.3 });
   }
   D.para(tOut('Kabuller: {v}', { v: tOut(NOTE_CABLE) + ' ' + tOut(NOTE_TX) }), 7.4, { color: '0.3 0.3 0.35' });

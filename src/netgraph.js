@@ -21,7 +21,10 @@ import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, la
 import { validUid } from './uid.js';
 import { isMccbRow, isMccbMain } from './selectivity.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang } from './i18n.js';
+import { cellRange, coordTol } from './gridrange.js';
+import { rowKey } from './loadwords.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { lineLabel } from './cabletext.js';
 
 // Düğüm adı: label arayüz dilinde (t); labelSrc [Türkçe kaynak, parametreler] çıktıya (CSV) yazarken
 // nodeLabel(G, key, tOut) ile belge çıktı dilinde yeniden çevrilir.
@@ -103,8 +106,8 @@ class PointGrid {
   add(x, y, v) { const k = this.key(Math.round(x / this.q), Math.round(y / this.q)); let a = this.m.get(k); if (!a) this.m.set(k, (a = [])); a.push({ x, y, v }); }
   near(x, y) {
     const i0 = Math.round(x / this.q), j0 = Math.round(y / this.q), out = [];
-    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
-      for (const o of this.m.get(this.key(i, j)) || []) if (Math.hypot(o.x - x, o.y - y) <= this.tol) out.push(o.v);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (const o of this.m.get(this.key(i0 + a, j0 + b)) || []) if (Math.hypot(o.x - x, o.y - y) <= this.tol) out.push(o.v);
     }
     return out;
   }
@@ -118,7 +121,7 @@ class SegGrid {
     const j0 = Math.floor(Math.min(a[1], b[1]) / this.c), j1 = Math.floor(Math.max(a[1], b[1]) / this.c);
     const s = { a, b, v };
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256) { this.big.push(s); return; }
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; let r = this.m.get(k); if (!r) this.m.set(k, (r = [])); r.push(s); }
+    for (const i of cellRange(i0, i1)) for (const j of cellRange(j0, j1)) { const k = i + ',' + j; let r = this.m.get(k); if (!r) this.m.set(k, (r = [])); r.push(s); }
   }
   /** tol içindeki parçaların sahipleri → en küçük uzaklık */
   nearDist(x, y, tol) {
@@ -133,7 +136,7 @@ class SegGrid {
     if (n > 64) { for (const a of this.m.values()) for (const s of a) test(s); }
     else {
       const i0 = Math.floor((x - tol) / this.c), i1 = Math.floor((x + tol) / this.c), j0 = Math.floor((y - tol) / this.c), j1 = Math.floor((y + tol) / this.c);
-      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of this.m.get(i + ',' + j) || []) test(s);
+      for (const i of cellRange(i0, i1)) for (const j of cellRange(j0, j1)) for (const s of this.m.get(i + ',' + j) || []) test(s);
     }
     for (const s of this.big) test(s);
     return out;
@@ -234,16 +237,17 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     if (c) return c;
     const pNode = G.nodes.get(`P:${pano}`);
     const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), ...lab(N_('{circuit} devre şalteri'), { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: isMccbRow({ In: row?.In, devKind: row?.devKind }) ? 'MCCB' : row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
-    c = add({ key: `C:${ck}`, kind: 'circuit', pano, devre: String(devre), ck, label: ck, priority: PRIORITY.circuit, row, desc: row?.desc || '', kWRow: row ? +row.P || 0 : null, phase: row?.phase || '', cable: row?.cable || '', noPanel: !pNode, missingRow: !row });
+    c = add({ key: `C:${ck}`, kind: 'circuit', pano, devre: String(devre), ck, label: ck, priority: PRIORITY.circuit, row, desc: row?.desc || '', kWRow: row ? +row.P || 0 : null, phase: row?.phase || '', cable: lineLabel(row), noPanel: !pNode, missingRow: !row });
     if (pNode) link(pNode, b);
     link(b, c);
     return c;
   };
   for (const pn of topo.byName.values()) {
     const seen = new Set();
-    for (const r of pn.circuits || []) {
-      const no = String(r?.no ?? '');
-      if (!no) continue;
+    for (const [i, r] of (pn.circuits || []).entries()) {
+      if (!r) continue;
+      const no = rowKey(r, i);
+      if (!String(r.no ?? '').trim()) issue('noCircuitNo', 'warning', t('{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır', { panel: pn.name, n: i + 1, desc: r.desc || '—', no: circuitKey(pn.name, no) }), [`C:${circuitKey(pn.name, no)}`]);
       if (seen.has(no)) { issue('duplicateCircuit', 'error', t('{panel} cetvelinde {no} numaralı iki devre var — ilki kullanıldı', { panel: pn.name, no }), [`C:${circuitKey(pn.name, no)}`]); continue; }
       seen.add(no); circuit(pn.name, no, r);
     }
@@ -276,7 +280,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     }
     else if (isTrafoSym(e)) { if (G.nodes.has(TR)) addRef(G.nodes.get(TR), r); }
   }
-  const span = isFinite(x0) ? Math.max(x1 - x0, y1 - y0) : 0;
+  const span = isFinite(x0) ? Math.max(x1 - x0, y1 - y0) : 0, tolMin = isFinite(x0) ? coordTol(Math.max(-x0, x1, -y0, y1)) : 0;
   // güzergâh etiketi (electrical.js circuitOfRoute ile aynı kural: güzergâha EN YAKIN yazı, kendi yüksekliğinin 1,5 katı
   // içindeyse; eşitlikte çizim sırasında önce gelen). circuitOfRoute gibi yalnız köşe listesi (e.vertices) taranır: LINE
   // güzergâhı ve kapalı çoklu çizginin kapanış parçası yazıyla etiketlenmez (routeLengths / pano eşitlemesiyle tutarlı). En yakın yazı kabul edilecekse en büyük yarıçap R = 1,5·max(h)
@@ -291,7 +295,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     for (const t of labs) for (const [i, d] of sg.nearDist(t.x, t.y, Rmax)) if (!best[i] || d < best[i].d) best[i] = { d, t };
     cand.forEach((rt, i) => { const b = best[i]; if (b && b.d <= b.t.h * 1.5) rt.tag = b.t.key; });
   }
-  const tol = +opt.tol > 0 ? +opt.tol : Math.max(1e-9, span * 1e-7);
+  const tol = Math.max(+opt.tol > 0 ? +opt.tol : Math.max(1e-9, span * 1e-7), tolMin);
   G.tol = tol;
 
   // ---- eşpotansiyel: birleşim-bul (öğeler: güzergâhlar + yük sembolleri), sayfa sayfa
@@ -322,7 +326,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     // güzergâh ucu ↔ diğer güzergâhın köşesi / parçası (etiketli iki farklı güzergâh birbirine bağlanmaz: ortak koridor)
     let cell = span > 0 ? span / Math.max(1, Math.sqrt(S.r.length * 4)) : 1;
     if (!(cell > 0)) cell = 1;
-    const sg = new SegGrid(cell);
+    const sg = new SegGrid(Math.max(cell, tolMin));
     S.r.forEach((i) => { const p = routes[i].pts; for (let k = 1; k < p.length; k++) sg.add(p[k - 1], p[k], i); });
     for (const i of S.r) {
       const rt = routes[i];
@@ -491,7 +495,7 @@ export function withLargerPower(list, mismatches = []) {
     if (!mine.length) return pn;
     const circuits = pn.circuits.slice();
     for (const m of mine) {
-      const i = circuits.findIndex((c) => String(c?.no ?? '') === m.devre), c = circuits[i];
+      const i = circuits.findIndex((c, k) => rowKey(c, k) === m.devre), c = circuits[i];
       if (!c || !(m.drawing > (+c.P || 0))) continue;
       // gücü tam okunamayan devre işareti (panel.js powerGap) yeni güçle de geçerli kalır
       const gap = m.gap || (c._gucEksik != null && +c._gucEksik === (+c.P || 0));

@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Circuitos sem potência informada: {list}. A demanda é apenas um limite inferior; nenhum transformador é recomendado para esta carga. Informe as potências no PANO",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "A unidade da coluna \"{head}\" não pode ser convertida para este campo",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Valor não compreendido: {list}. Nenhuma busca foi feita; escreva o número com a unidade (ex.: 16A, 6,5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "O CSV não comporta estes dados (número de registros entre parênteses): {list}. Eles faltarão ao reimportar o arquivo, e registros como baterias e retificadores podem nem ser importados. Para manter tudo, escolha JSON como formato; se ainda assim quiser CSV, pressione \"{button}\" novamente.",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "Corrente nominal do DR insuficiente: {id} no máximo {In} A < {need} A (proteção do circuito ou corrente de carga)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Registro do catálogo não usado, não contém esta corrente nominal; o dispositivo não pôde ser verificado: {list}",
+  "Talep verisi değişti: {x}": "Dados de demanda alterados: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: a unidade da coluna \"{head}\" não pode ser convertida, coluna não importada",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: o registro do catálogo não informa a corrente nominal do DR, a adequação ao circuito não pôde ser verificada",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: o registro do catálogo não informa o número de polos, a adequação ao trifásico não pôde ser verificada",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: em circuito monofásico o DR deve ter pelo menos 2 polos"
+}

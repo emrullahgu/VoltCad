@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (letzter Punkt der Kennlinie {last} A: dessen Zeit wurde verwendet)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "Kein Schutzgerät schaltet den Fehlerstrom ab",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Achsabstand s = {s} mm ist unmöglich: kleiner als der Rohraußendurchmesser ({min} mm) — Einheit (mm) prüfen; für berührende Verlegung das Feld leer lassen",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Achsabstand s = {s} mm ist unmöglich: kleiner als der Kabelaußendurchmesser ({min} mm) — Einheit (mm) prüfen; für berührende Verlegung das Feld leer lassen",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: Der Schutz löst beim Lichtbogenstrom nicht aus, der Lichtbogen erlischt nicht innerhalb der erklärten {t_s} s ({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "Schutzkoordination: {name} → {name2}, {label}: Bei {I} A Fehlerstrom löst keines der beiden Geräte aus, der Fehler wird nicht abgeschaltet",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "Thermische Alterung des Transformators nicht prüfbar: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "nachgeschaltetes Gerät löst bei diesem Strom nicht aus; das Auslösen des vorgeschalteten Geräts konnte nicht nachgewiesen werden",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "weder das nachgeschaltete noch das vorgeschaltete Gerät löst bei diesem Strom aus: Der Fehlerstrom wird nicht abgeschaltet",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "nach- und vorgeschaltetes Gerät lösen bei diesem Strom nicht aus; {dev} schaltet den Fehler innerhalb von {t} s ab (Back-up-Schutz)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "erforderlich {stage} {param} = {v}, Relais-Maximum {max}: in diesem Einstellbereich nicht erreichbar",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "das Tageslastprofil ist ein fiktives Beispiel, die Spitzenlast sagt nichts über die übrigen Stunden aus; tatsächliches Stundenprofil eingeben",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "nicht anwendbar: CTI ist im Einstellbereich des Relais nicht erreichbar",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: Das Störlichtbogen-Etikett in der Zeichnung ist veraltet — Angabe auf dem Etikett → aktuelles Ergebnis: {list}. Etikett löschen und mit ARKETIKET neu platzieren",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v} liegt außerhalb des Einstellbereichs des Relais ({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: Die Ausschaltzeit im thermischen Bereich ist herstellerspezifisch – Herstellerkennlinie eingeben",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: Nennspannung Un nicht eingegeben – nicht berechnet, kein Etikett erzeugt",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "Die Ausschaltzeit im Szenario {v} ist unbekannt ({why}) – ungünstigster Fall nicht bestimmbar, kein Etikett erzeugt",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "Im vorgeschalteten Gerät eine Stufe aktivieren, die diesen Strom erfasst (bei Erdfehlern I0>), oder ein nachgeschaltetes Gerät wählen, das bei diesem Strom auslöst"
+}

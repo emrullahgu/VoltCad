@@ -4,7 +4,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { linePath, previewEntity, fmt } from '../editor.js';
 import { gv, sv } from '../cmdvars.js';
 import { dist, fitSpline, fitWithTolerance } from '../cmdgeom.js';
-import { distOpts, msg, XY } from './util.js';
+import { distOpts, msg, XY, atZ } from './util.js';
 
 export const SK = {
   type: { key: 'Type', tr: 'tÜr' }, increment: { key: 'Increment', tr: 'Artım' }, tolerance: { key: 'toLerance', tr: 'tolerans', id: 'tolerance' },
@@ -62,7 +62,7 @@ export function solidTool(ed) {
   const title = t('DOLU ALAN');
   let tl, a, b, c = null;
   const ask = (text, o) => prompt(ed, tl, text, { title, ...o });
-  const ent = (p, q) => ({ type: 'SOLID', ...ed.newEntityProps(), corner1: XY(a), corner2: XY(b), corner3: XY(p), corner4: XY(q) });
+  const ent = (p, q) => ({ type: 'SOLID', ...ed.newEntityProps(), corner1: XY(a), corner2: XY(atZ(b, a)), corner3: XY(atZ(p, a)), corner4: XY(atZ(q, a)) }); // düzlemsel: kot ilk köşenin
   const third = () => { c = null; ask(t('Üçüncü noktayı belirtin'), { onPoint: (p) => { c = p; fourth(); }, onEnter: () => ed.finishTool() }); };
   const fourth = () => ask(t('Dördüncü noktayı belirtin'), {
     defaultText: tc('komut', 'çıkış'),
@@ -70,7 +70,7 @@ export function solidTool(ed) {
     onEnter: () => { ed.doc.addEntities(t('Dolu alan'), [ent(c, c)]); ed.finishTool(); },
   });
   return promptTool(ed, {
-    base: () => c || b || a,
+    snapZ: 1, base: () => c || b || a,
     start(tt) { tl = tt; ask(t('İlk noktayı belirtin'), { onPoint: (p) => { a = p; ask(t('İkinci noktayı belirtin'), { onPoint: (q) => { b = q; third(); } }); } }); },
     preview(ctx, r, q) { if (b) previewEntity(ctx, r, ed, c ? ent(c, q) : ent(q, q)); else if (a) linePath(ctx, r, [a, q]); },
   });

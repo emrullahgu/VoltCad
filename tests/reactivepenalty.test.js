@@ -27,7 +27,8 @@ test('tablo normalleştirme: geçersiz değerler varsayılana döner, JSON gidi�
   assert.equal(tb.groups[0].key, 'a_b');
   assert.equal(tb.groups[0].priceInd, 1.5);
   assert.equal(tb.groups[0].priceCap, null);
-  assert.equal(tb.verified, true);
+  assert.equal(tb.verified, false); // sınırları, bedellendirmesi ve fiyatı varsayılana döndü: kullanıcının onayı bu değerler için değildi
+  assert.equal(normalizeTable({ limits: { ind: 33, cap: 20 }, dogrulandi: true }).verified, true);
   assert.deepEqual(parseTable(tableText(tb)), tb);
   assert.throws(() => parseTable('{bozuk'), /JSON/);
   assert.throws(() => parseTable('[1,2]'), /JSON/);
@@ -70,7 +71,7 @@ test('fiyat yoksa tutar hesaplanmaz, eksik fiyat bildirilir', () => {
 });
 
 test('analiz: toplamlar, yıllık karşılık ve kompanzasyon önerisi compensation.js ile tutarlı', () => {
-  const rows = [{ period: 'Ocak', Wa: 72000, Wri: 21600, hours: 720 }, { period: 'Şubat', Wa: 72000, Wri: 7200, hours: 720 }];
+  const rows = [{ period: 'Ocak', Wa: 72000, Wri: 21600, Wrc: 0, hours: 720 }, { period: 'Şubat', Wa: 72000, Wri: 7200, Wrc: 0, hours: 720 }];
   const A = analyzeReactive({ rows, table: priced(1, 1), sizing: { targetCos: 0.99, margin: 1, steps: 4, pattern: '1:1', round: 0, costPerKvar: 100 } });
   assert.equal(A.totals.n, 2);
   assert.equal(A.totals.penalty, 21600);

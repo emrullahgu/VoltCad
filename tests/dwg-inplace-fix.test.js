@@ -380,5 +380,7 @@ test('özgün sürümle başka klasöre kayıt: göreli dış referans yolu değ
     A.doc.blocks.set('ref', { name: 'ref', basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: '.\\ref.dxf', pathType: 'relative', found: 'C:\\x\\ref.dxf', file: 'ref.dxf', status: 'loaded' } }); bitti();
     assert.equal(await A.ui.saveBackDwg({ saveAs: true }), true);
     assert.equal(A.saves.length, 1, JSON.stringify(A.toasts)); assert.equal(A.toasts.filter(([m, err]) => err && /güncellenemedi \(\.\\ref\.dxf\)/.test(m)).length, n, JSON.stringify(A.toasts));
+    const son = A.toasts.filter(([m]) => /özgün sürümle kaydedildi/.test(m)); assert.equal(A.toasts.at(-1), son[0], 'doğrulama notu ile uyarı tek bildirimdedir (ayrı yazılsa uyarı notu silerdi)');
+    assert.deepEqual(son.map(([m, err]) => [m.includes(A.ui.INPLACE_VALIDATION_NOTE), /güncellenemedi/.test(m), err]), [[true, !!n, !!n]]);
   }
 });

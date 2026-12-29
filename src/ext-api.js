@@ -5,7 +5,7 @@
 // Kayıt türleri:
 //   registerCommand(['ALIAS1','ALIAS2'], 'toolName')       komut satırı adları → araç/eylem adı
 //   registerTool('toolName', (ed) => tool, {needsSel})       etkileşimli araç (editor.js TOOLS ile aynı arayüz)
-//   registerAction('name', (ed, app) => void, {needsSel})    anında çalışan komut
+//   registerAction('name', (ed, app) => void, {needsSel, emptySel})    anında çalışan komut (emptySel: istem boş geçilince de çalışır)
 //   registerMenuItem({label, kbd, run})                      "Araçlar ▾" menüsü
 //   registerCalc({key, label, render: () => HTMLElement})    Hesap sekmesi hesap türü
 //   registerReportSection((D, ctx) => void)                  elektrik hesap raporu "Ek hesaplar" bölümü (D: PdfDoc)
@@ -16,11 +16,13 @@
 //   registerLispInstaller((lisp, host) => void)              LISP yorumlayıcısına fonksiyon ekleme
 
 export const registry = {
-  commands: {}, tools: {}, actions: {}, needsSel: new Set(),
+  commands: {}, tools: {}, actions: {}, needsSel: new Set(), emptySel: new Set(),
   menu: [], calcs: [], reportSections: [], dxfWriters: [], dxfFinalizers: [], loadHooks: [], tabs: [], lispInstallers: [],
 };
 
 let host = null;
+/** Kaynak sağlayıcıların çizimi: pafta sekmesinde de model (host.doc orada yalnız paftadır) */
+const srcDoc = () => host?.modelDoc || host?.doc;
 /** main.js tarafından: {app, editor, renderer, doc (getter), h, openDlg, toast, saveBlob, fmt, project(), saveProject(), unitMm()} */
 export function setHost(h) { host = h; runInits(h); }
 export function getHost() { return host; }
@@ -29,7 +31,7 @@ export const drawingName = (doc = host?.modelDoc) => (doc && host?.modelDoc && [
 
 export function registerCommand(aliases, name) { for (const a of [].concat(aliases)) registry.commands[String(a).toUpperCase()] = name; }
 export function registerTool(name, factory, { needsSel = false } = {}) { registry.tools[name] = factory; if (needsSel) registry.needsSel.add(name); }
-export function registerAction(name, fn, { needsSel = false } = {}) { registry.actions[name] = fn; if (needsSel) registry.needsSel.add(name); }
+export function registerAction(name, fn, { needsSel = false, emptySel = false } = {}) { registry.actions[name] = fn; if (needsSel) registry.needsSel.add(name); if (emptySel) registry.emptySel.add(name); }
 export function registerMenuItem(item) { registry.menu.push(item); }
 export function registerCalc(c) { registry.calcs.push(c); }
 export function registerReportSection(fn) { registry.reportSections.push(fn); }
@@ -41,12 +43,16 @@ export function registerLispInstaller(fn) { registry.lispInstallers.push(fn); }
 
 /** Proje kapsamlı eklenti verisi (.vcad ve tarayıcıda saklanır) */
 export function extData(key, init = {}) {
+  if (probe) return (probe[key] ||= init);
   const p = host?.project?.();
   if (!p) return init;
   p.ext = p.ext || {};
   if (!p.ext[key]) { p.ext[key] = init; noteDefault(init); }
   return p.ext[key];
 }
+let probe = null;
+/** Birimin başlangıç kaydı projeye yazılmadan kurulsun (src/extblank.js): extData bu nesneye yazar. @returns {object|null} önceki */
+export const setProbe = (p) => { const old = probe; probe = p; return old; };
 // Kendiliğinden oluşan başlangıç verisi değişiklik sayılmaz (src/tabs/projects.js projectSig). Pencereler eksik alanları nesneyi oluşturdukları
 // işin içinde doldurur: o işin sonundaki içerik de başlangıçtır. Kullanıcının değerini o anda yazan yollar projeyi en geç 0,3 sn'de kaydeder; kayıt geldiyse
 // o içerik başlangıç sayılmaz (yanlışlıkla sormak, soru sormadan veri kaybetmekten iyidir).
@@ -323,14 +329,14 @@ export function registerHarmonicSource(fn, name = 'harmonics') {
   registry.harmonicSources.push(ent);
   return () => { const i = registry.harmonicSources.indexOf(ent); if (i >= 0) registry.harmonicSources.splice(i, 1); };
 }
-export function getHarmonics(doc = host?.doc) {
+export function getHarmonics(doc = srcDoc()) {
   const out = [];
   for (const { fn, name } of registry.harmonicSources) {
     try { for (const p of fn(doc) || []) if (p && (Number.isFinite(p.THDi) || p.incomplete)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
   }
   return out;
 }
-export function getHarmonicThdi(key = 'bus', doc = host?.doc) {
+export function getHarmonicThdi(key = 'bus', doc = srcDoc()) {
   const p = getHarmonics(doc).find((x) => x.key === key);
   return p ? p.THDi : null;
 }
@@ -410,7 +416,7 @@ export function loadFlowResult(opts = {}) {
 registry.shortCircuitSources = registry.shortCircuitSources || [];
 export function registerShortCircuitSource(fn) { registry.shortCircuitSources.push(fn); return () => { const i = registry.shortCircuitSources.indexOf(fn); if (i >= 0) registry.shortCircuitSources.splice(i, 1); }; }
 export function getShortCircuit(ctx = {}) {
-  for (const fn of registry.shortCircuitSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('Kısa devre kaynağı', err); } }
+  for (const fn of registry.shortCircuitSources) { try { const r = fn({ doc: srcDoc(), ...ctx }); if (r) return r; } catch (err) { console.warn('Kısa devre kaynağı', err); } }
   return null;
 }
 // ---- d2y/reports ----
@@ -459,7 +465,7 @@ registry.roomProviders = registry.roomProviders || [];
 export function registerRoomProvider(fn) { registry.roomProviders.push(fn); return () => { const i = registry.roomProviders.indexOf(fn); if (i >= 0) registry.roomProviders.splice(i, 1); }; }
 export function getRooms(ctx = {}) {
   const out = [];
-  for (const fn of registry.roomProviders) { try { for (const r of fn({ doc: host?.doc, ...ctx }) || []) if (r) out.push(r); } catch (err) { console.warn('Oda sağlayıcısı', err); } }
+  for (const fn of registry.roomProviders) { try { for (const r of fn({ doc: srcDoc(), ...ctx }) || []) if (r) out.push(r); } catch (err) { console.warn('Oda sağlayıcısı', err); } }
   return out;
 }
 // ---- d2z/lightreport ----
@@ -540,7 +546,7 @@ export function indirectFor(ctx = {}) {
 registry.gridConnSources = registry.gridConnSources || [];
 export function registerGridConnSource(fn) { registry.gridConnSources.push(fn); return () => { const i = registry.gridConnSources.indexOf(fn); if (i >= 0) registry.gridConnSources.splice(i, 1); }; }
 export function gridConnResult(ctx = {}) {
-  for (const fn of registry.gridConnSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES bağlantı kaynağı', err); } }
+  for (const fn of registry.gridConnSources) { try { const r = fn({ doc: srcDoc(), ...ctx }); if (r) return r; } catch (err) { console.warn('GES bağlantı kaynağı', err); } }
   return null;
 }
 // ---- d3a/bvhcommon ----
@@ -595,7 +601,7 @@ export function unbalResult(opts = {}) {
 registry.weatherSources = registry.weatherSources || [];
 export function registerWeatherSource(fn) { registry.weatherSources.push(fn); return () => { const i = registry.weatherSources.indexOf(fn); if (i >= 0) registry.weatherSources.splice(i, 1); }; }
 export function getWeather(ctx = {}) {
-  for (const fn of registry.weatherSources) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r && r.weather) return r; } catch (err) { console.warn('İklim verisi kaynağı', err); } }
+  for (const fn of registry.weatherSources) { try { const r = fn({ doc: srcDoc(), ...ctx }); if (r && r.weather) return r; } catch (err) { console.warn('İklim verisi kaynağı', err); } }
   return null;
 }
 // ---- d3a/formula ----
@@ -644,7 +650,7 @@ registry.ifcSources = registry.ifcSources || [];
 export function registerIfcSource(fn) { registry.ifcSources.push(fn); return () => { const i = registry.ifcSources.indexOf(fn); if (i >= 0) registry.ifcSources.splice(i, 1); }; }
 export function ifcModels(ctx = {}) {
   const out = [];
-  for (const fn of registry.ifcSources) { try { for (const m of fn({ doc: host?.doc, ...ctx }) || []) if (m) out.push(m); } catch (err) { console.warn('IFC kaynağı', err); } }
+  for (const fn of registry.ifcSources) { try { for (const m of fn({ doc: srcDoc(), ...ctx }) || []) if (m) out.push(m); } catch (err) { console.warn('IFC kaynağı', err); } }
   return out;
 }
 // ---- d3b/pvyield ----
@@ -656,7 +662,7 @@ export function ifcModels(ctx = {}) {
 registry.pvYieldProviders = registry.pvYieldProviders || [];
 export function registerPvYieldProvider(fn) { registry.pvYieldProviders.push(fn); return () => { const i = registry.pvYieldProviders.indexOf(fn); if (i >= 0) registry.pvYieldProviders.splice(i, 1); }; }
 export function pvYieldResult(ctx = {}) {
-  for (const fn of registry.pvYieldProviders) { try { const r = fn({ doc: host?.doc, ...ctx }); if (r) return r; } catch (err) { console.warn('GES verim sağlayıcısı', err); } }
+  for (const fn of registry.pvYieldProviders) { try { const r = fn({ doc: srcDoc(), ...ctx }); if (r) return r; } catch (err) { console.warn('GES verim sağlayıcısı', err); } }
   return null;
 }
 // ---- d3b/motordyn ----
@@ -681,7 +687,7 @@ registry.ifcExportContributors = registry.ifcExportContributors || [];
 export function registerIfcExportContributor(fn) { registry.ifcExportContributors.push(fn); return () => { const i = registry.ifcExportContributors.indexOf(fn); if (i >= 0) registry.ifcExportContributors.splice(i, 1); }; }
 export function ifcExportContributions(ctx = {}) {
   const out = [];
-  for (const fn of registry.ifcExportContributors) { try { for (const it of fn({ doc: host?.doc, ...ctx }) || []) if (it && it.key && it.cls) out.push(it); } catch (err) { console.warn('IFC dışa aktarma katkısı', err); } }
+  for (const fn of registry.ifcExportContributors) { try { for (const it of fn({ doc: srcDoc(), ...ctx }) || []) if (it && it.key && it.cls) out.push(it); } catch (err) { console.warn('IFC dışa aktarma katkısı', err); } }
   return out;
 }
 // ---- anno/annoscale ----

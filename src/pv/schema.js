@@ -197,7 +197,7 @@ export function pvSummary(rec) {
   const p = rec?.pv || {};
   if (rec?.kind === 'PV_MODULE') {
     return [p.Pmax_W ? `${nf(p.Pmax_W, 0)} Wp` : '', p.Voc_V ? `Voc ${nf(p.Voc_V, 2)} V` : '', p.Isc_A ? `Isc ${nf(p.Isc_A, 2)} A` : '',
-      p.Vmp_V ? `Vmp ${nf(p.Vmp_V, 2)} V` : '', p.betaVoc_pct != null ? `βVoc ${nf(p.betaVoc_pct, 3)} %/K` : '', p.VsysMax_V ? `${nf(p.VsysMax_V, 0)} V sistem` : ''].filter(Boolean).join(', ');
+      p.Vmp_V ? `Vmp ${nf(p.Vmp_V, 2)} V` : '', p.betaVoc_pct != null ? `βVoc ${nf(p.betaVoc_pct, 3)} %/K` : '', p.VsysMax_V ? t('{v} V sistem', { v: nf(p.VsysMax_V, 0) }) : ''].filter(Boolean).join(', ');
   }
   if (rec?.kind === 'PV_INVERTER') {
     return [p.Pac_nom_W ? `${nf(p.Pac_nom_W / 1000, 1)} kW AC` : '', p.nMppt ? `${p.nMppt} MPPT` : '',

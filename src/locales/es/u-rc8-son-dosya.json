@@ -1,0 +1,30 @@
+{
+  "Çok kılavuzlu not stilleri (MLEADERSTYLE)…": "Estilos de notas con directriz múltiple (MLEADERSTYLE)…",
+  "Çok kılavuzlu notları hizala (MLEADERALIGN)": "Alinear notas con directriz múltiple (MLEADERALIGN)",
+  "Çok kılavuzlu notları topla (MLEADERCOLLECT)": "Agrupar notas con directriz múltiple (MLEADERCOLLECT)",
+  "DXF / DWG dosyasına yazılmaz: {list}. Yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Antette görünen yazılar, çizim kaydedilince dosyaya da yazılır. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "No se escribe en el archivo DXF / DWG: {list}. Se guarda solo en este equipo y vuelve al abrir de nuevo este archivo. Los textos visibles en el cajetín se escriben en el archivo al guardar el dibujo. Si va a mover o compartir el archivo, guarde el dibujo como .vcad.",
+  "Geçerli: {k}. Sayfa ayarları çizimle birlikte kaydedilir (.vcad ve DXF).": "Actual: {k}. Las configuraciones de página se guardan con el dibujo (.vcad y DXF).",
+  "Bu sınırın içinde önceki modüller var": "Hay módulos anteriores dentro de este límite",
+  "Kaydı bu projede bulunmayan {n} modül çizimde duruyor (DXF ve DWG yerleşim kaydını taşımaz). İkisi de kalırsa modüller üst üste biner ve metraj ikisini de sayar.": "{n} módulos del dibujo no tienen registro en este proyecto (DXF y DWG no contienen el registro de la disposición). Si se conservan ambos, los módulos se superponen y la medición cuenta los dos.",
+  "Eskileri sil ve yerleştir": "Eliminar los anteriores y colocar",
+  "Kaydetmezseniz son kayıttan (kayıt yoksa açılıştan) beri yazdığınız proje bilgisi ve pano verisi de silinir.": "Si no guarda, también se borran la información del proyecto y los datos de cuadros introducidos desde el último guardado (o desde la apertura, si no se ha guardado).",
+  "arazi yüzeyleri": "superficies de terreno",
+  "GES yerleşimleri": "disposiciones FV",
+  "GES string tasarımları ve hesapları": "diseños de strings FV y cálculos",
+  "ilerleme ve hakediş kayıtları": "registros de avance y certificaciones",
+  "keşif, maliyet ve şartname verisi": "datos de mediciones, costes y pliego",
+  "aydınlatma verisi": "datos de iluminación",
+  "pano yerleşimi ve kablolaması": "disposición y cableado del armario",
+  "proje kataloğu": "catálogo del proyecto",
+  "rapor ve revizyon bilgileri": "datos de informes y revisiones",
+  "yayın listesi ve tablo düzenleri": "lista de publicación y diseños de tablas",
+  "proje bilgileri (DWGPROPS)": "información del proyecto (DWGPROPS)",
+  "öbür hesap ayarları ve sonuçları": "otros ajustes y resultados de cálculo",
+  "Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, sınır noktaları kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.": "Bandas: línea continua disparo más tardío (corte total), línea discontinua disparo más temprano (prearco); el área rellena es la envolvente de tolerancia. PIA: puntos de IEC 60898-1 apartado 8.6.1; caja moldeada TM: intensidades convencionales de IEC 60947-2 (1,05 / 1,30·Ir) e Ii ±20 % — la forma de la zona térmica es una hipótesis del proyecto; ETU: L t = tr·(6·Ir/I)², S tsd constante o I²t, I instantáneo, G defecto a tierra — las tolerancias son valores por defecto editables. No se distribuyen curvas de fusibles: se introduce una tabla de puntos del fabricante o digitalizada; para gG se aplican los puntos convencionales de IEC 60269-1 tabla 2 y los valores de compuerta se comprueban con la tabla del usuario. Cable: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k tabla 43A); resistencia del transformador IEC 60076-5 4.1.2–4.1.3 (2 s); los puntos de corriente de conexión y de arranque de motores son hipótesis del proyecto. La comparación de curvas no es válida para solapamientos por debajo de 80 ms: prevalece la tabla de selectividad del fabricante (CSV).",
+  "Sınır noktası tablosu okunamadı": "No se ha podido leer la tabla de compuertas",
+  "Sigorta sınır noktası tablosu (IEC 60269-2'den sayısallaştırdığınız): {n} satır": {
+    "one": "Tabla de compuertas de fusibles (digitalizada por usted a partir de IEC 60269-2): {n} fila",
+    "other": "Tabla de compuertas de fusibles (digitalizada por usted a partir de IEC 60269-2): {n} filas"
+  },
+  "{dev}: sizin sınır noktası tablonuz kullanıldı": "{dev}: se usó su tabla de compuertas"
+}

@@ -289,6 +289,7 @@ export function checkDesign(design = {}) {
     if (numv(v) == null || Number.isInteger(numv(v))) continue;
     missing.add(ad); add('PV.MPPT', null, 'unchecked', null, null, null, '', t('{alan}: tam sayı olmalı (girilen "{v}")', { alan: ad, v: String(v) }), REFS.mppt);
   }
+  if (numv(C.nInv) > 1) girdi('PV.DCAC', [C.nInv, t('Evirici sayısı'), 1, 1e5, ISTEGE], REFS.dcac);
   girdi('PV.DCAC', [design.opts?.dcacMin, t('DC/AC oranı alt / üst'), 0, 10, { acik: true }], REFS.dcac); girdi('PV.DCAC', [design.opts?.dcacMax, t('DC/AC oranı alt / üst'), 0, 10, { acik: true }], REFS.dcac);
   const rev = [];
   d.config.mppts.forEach((m, i) => {

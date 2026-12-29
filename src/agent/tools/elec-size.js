@@ -194,7 +194,7 @@ export function cablePanel(input) {
     mat: input.material || 'Cu', curve: input.curve || 'B', In: +input.In_A || 0,
     rcd: +input.rcd_mA > 0, rcdIdn: +input.rcd_mA || 30, rcdType: 'A',
     ...(kind === 'motor' ? { eta: +eta > 0 ? +eta : '' } : {}),
-    ...(+input.parallel > 1 ? { n: Math.round(+input.parallel) } : {}),
+    ...(+input.parallel > 1 ? { n: Math.floor(+input.parallel) } : {}),
   };
   // 400/230 V anma gerilimleri (IEC 60038) PANO newPanel ile aynı (U1 = 230 V; 400/√3 = 230,9 V yuvarlanmaz)
   const pn = {
@@ -213,7 +213,7 @@ const rowAt = (pn, S) => { const p = structuredClone(pn); p.circuits[0].S = S; r
 function checkOf(r) {
   return {
     S_mm2: +r.S, Iz_table_A: rd(r.Iz, 1), Iz_corrected_A: rd(r.IzC, 1), kt: rd(r.kt, 3), kg: rd(r.kg, 3), In_le_Iz: r.okIz,
-    vd_V: rd(r.dU, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim, vd_ok: r.pct == null ? null : r.pct <= r.lim + 1e-9,
+    vd_V: rd(r.dU, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim, vd_ok: r.pct == null ? null : (r.pctMax ?? r.pct) <= r.lim + 1e-9,
     ...(r.loop ? { loop: { Zs_ohm: rd(r.loop.Zs, 4), Ia_A: rd(r.loop.Ia, 1), Ik1min_A: rd(r.loop.Ikmin, 1), mcb_ok: r.loop.ok, rcd_ok: r.loop.okRcd, ok: r.loop.okAny, Lmax_m: rd(r.loop.Lmax, 1) } } : {}),
   };
 }

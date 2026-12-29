@@ -23,22 +23,40 @@ export async function buildPrecheckPdf(res, meta = {}) {
     ...(meta.project ? [[tOut('Proje'), String(meta.project)]] : []),
     ...(meta.file ? [[tOut('Dosya'), String(meta.file)]] : []),
     [tOut('Kontrol profili'), res.profile.name],
+    [tOut('Profil ayarları'), res.profile.changes?.length ? tOut('bu projede değiştirilmiş ({n} ayar)', { n: res.profile.changes.length }) : tOut('VoltCAD varsayılanı')],
+    [tOut('Yok sayılan bulgular'), String(res.ignored?.length || 0)],
     [tOut('Tarih'), dateOut(meta.date) || new Date(res.at || Date.now()).toLocaleString(numLocale(getOutLang()))],
     ...(meta.user ? [[tOut('Kontrol eden'), String(meta.user)]] : []),
     [tOut('Sonuç'), tOut('{e} hata, {w} uyarı, {i} bilgi', { e: res.counts.error + (res.counts.dimfail || 0), w: res.counts.warning + (res.counts.unchecked || 0), i: res.counts.info })],
   ]);
   D.para(statusText(res), 10.5, { bold: true, color: res.status === 'blocked' ? RGB.error : res.status === 'ready' ? ST_RGB.pass : RGB.warning });
 
+  if (res.profile.changes?.length) {
+    D.heading(tOut('Değiştirilen profil ayarları'), 2);
+    for (const x of res.profile.changes) D.para(`– ${x}`, 8.5, { indent: 3 });
+  }
+  // sayıma girmeyen bulgular listeden önce ve her zaman yazılır: sonucun hangi istisnalarla çıktığı belgede kalır
+  const listed = (label, list, note) => {
+    if (!list?.length) return;
+    D.heading(`${label} (${list.length})`, 2);
+    D.table([{ t: tOut('Şiddet'), w: 22 }, { t: tOut('Açıklama'), w: 96 }, { t: note, w: 56 }],
+      list.slice(0, max).map((f) => ({ cells: [SV[f.severity] || f.severity, `${toOut(f.message)}${f.clause ? ` [${clauseOut(f.clause)}]` : ''}`, f.state === 'ignored' ? [f.note, dateOut(f.ignoredAt?.slice(0, 10))].filter(Boolean).join(' · ') : toOut(f.fix || '')], colors: [RGB[f.severity] || null] })), { pt: 7.5 });
+    if (list.length > max) D.para(tOut('… {n} bulgu daha (tam liste CSV raporunda).', { n: list.length - max }), 8);
+  };
+  listed(tOut('Yok sayılan bulgular'), res.ignored, tOut('Yok sayma notu'));
+  listed(tOut('Değiştirilen ayar yüzünden listelenmeyen bulgular'), res.suppressed, tOut('Öneri'));
+
   D.heading(tOut('Kontrol listesi'), 2);
+  const nOf = (c) => [c.count ? String(c.count) : '', c.ignored ? tOut('+{n} yok sayılan', { n: c.ignored }) : ''].filter(Boolean).join(' ');
   const rows = [];
   for (const cat of CATEGORIES) {
     const list = res.checks.filter((c) => c.cat === cat.id);
     if (!list.length) continue;
     rows.push({ cells: [catLabel(cat.id), '', '', ''], colors: ['0.15 0.2 0.35'] });
-    for (const c of list) rows.push({ cells: [`   ${c.title}`, c.code, stOf(c), c.count ? String(c.count) : ''], colors: [null, null, ST_RGB[c.status] || null] });
+    for (const c of list) rows.push({ cells: [`   ${c.title}`, c.code, stOf(c), nOf(c)], colors: [null, null, ST_RGB[c.status] || null] });
   }
-  for (const c of res.checks.filter((x) => !CATEGORIES.some((k) => k.id === x.cat))) rows.push({ cells: [c.title, c.code, stOf(c), c.count ? String(c.count) : ''], colors: [null, null, ST_RGB[c.status] || null] });
-  D.table([{ t: tOut('Madde'), w: 98 }, { t: tOut('Kod'), w: 34 }, { t: tOut('Durum'), w: 26 }, { t: tOut('Bulgu'), w: 16, align: 'right' }], rows, { pt: 8 });
+  for (const c of res.checks.filter((x) => !CATEGORIES.some((k) => k.id === x.cat))) rows.push({ cells: [c.title, c.code, stOf(c), nOf(c)], colors: [null, null, ST_RGB[c.status] || null] });
+  D.table([{ t: tOut('Madde'), w: 88 }, { t: tOut('Kod'), w: 34 }, { t: tOut('Durum'), w: 26 }, { t: tOut('Bulgu'), w: 26, align: 'right' }], rows, { pt: 8 });
 
   if (res.items.length) {
     D.heading(tOut('Bulgular'), 2);

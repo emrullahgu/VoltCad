@@ -258,6 +258,9 @@ export const CIRCUIT_FIELDS = [
   { key: 'mat', label: t('İletken'), xh: 'İletken', type: 'enum', width: 60, options: ['Cu', 'Al'], nullable: true },
   { key: 'curve', label: tc('açma', 'Eğri'), xh: 'Eğri', type: 'enum', width: 50, options: CURVE_OPTS },
   { key: 'In', label: 'In', unit: 'A', type: 'num', width: 55, min: 0, title: t('0: otomatik (sonraki standart değer)') },
+  { key: 'ecl', label: t('Enerji sınıfı'), xh: 'Enerji sınıfı', type: 'num', width: 60, nullable: true, validate: (v) => (v == null || [1, 2, 3].includes(v) ? null : t('1, 2 ya da 3 olmalı')), title: t('Otomatik sigortanın üzerindeki küçük karenin içindeki sayı (EN 60898-1: 1, 2 ya da 3). Yazmıyorsa boş bırakın') },
+  { key: 'i2t', label: 'I²t', unit: 'A²s', type: 'num', width: 70, nullable: true, validate: (v) => (v == null || v >= 1000 ? null : t('A²s olarak en az 1000 (kA²s değerini 1000 ile çarpın)')) },
+  { key: 'Icn', label: 'Icn', unit: 'kA', type: 'num', width: 55, nullable: true, validate: pos0 },
   { key: 'rcd', label: t('KAK'), xh: 'KAK', type: 'bool', width: 45 },
   { key: 'rcdIdn', label: 'IΔn', unit: 'mA', type: 'num', width: 55, nullable: true, validate: pos0 },
   { key: 'rcdType', label: t('KAK tipi'), xh: 'KAK tipi', type: 'enum', width: 60, options: RCD_TYPES, nullable: true },
@@ -329,6 +332,8 @@ function settleCircuit(c, set) {
   if ('cable' in set) { const old = a.cable; a.cable = set.cable; applyCableText(a, old); }
   if ('S' in set && +set.S !== +a.S) { setSection(a, set.S); a.cable = cableName(a); applyCableText(a); }
   if ('mat' in set) { if ((set.mat || 'Cu') !== (a.mat || 'Cu')) forgetCable(a); a.mat = set.mat; } // açıkça seçilen malzeme addan okunana üstün
+  if (!('i2t' in set) && ['In', 'curve'].some((k) => k in set && String(set[k]) !== String(c[k] ?? ''))) delete a.i2t; // elle girilen I²t önceki şalterindir
+  if (set.catalogId && set.catalogId !== (c.catalogId || '')) for (const k of ['ecl', 'i2t', 'Icn']) if (!(k in set)) delete a[k]; // başka ürün (applyDevice gibi)
   if (set.rcd) { a.rcdIdn = +a.rcdIdn || 30; a.rcdType = a.rcdType || 'A'; }
   return a;
 }
@@ -354,6 +359,7 @@ export function circuitPlan(project, changes) {
     }
     if (!Object.keys(set).length) continue;
     const end = settleCircuit(c, set);
+    if (+set.i2t > 0 && !(+end.In > 0)) errors.push({ key: ch.key, message: t('I²t tek bir şalterin değeridir: önce "In A" alanında anma akımını seçin') });
     for (const k of new Set([...Object.keys(c), ...Object.keys(end)])) if (!(k in set) || end[k] !== set[k]) {
       if (JSON.stringify(end[k]) === JSON.stringify(c[k]) && !(k in set)) continue;
       set[k] = end[k]; prev[k] = Object.prototype.hasOwnProperty.call(c, k) ? clone(c[k]) : undefined;

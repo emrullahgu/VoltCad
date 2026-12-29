@@ -1,0 +1,40 @@
+{
+  "Kontrol edilemedi: proje ortam sıcaklığı girilmedi": "확인 불가: 프로젝트 주위온도가 입력되지 않음",
+  "Uygun (girilmeyen ortam sıcaklığı için −20 … +40 °C kabulüyle)": "적합(입력되지 않은 주위온도는 −20 … +40 °C로 가정)",
+  "Proje ortam sıcaklığı girilmedi; ekipmanın Ta aralığı ({ta0} … {ta1} °C) kontrol edilemedi": "프로젝트 주위온도가 입력되지 않아 기기의 Ta 범위({ta0} … {ta1} °C)를 확인할 수 없음",
+  "PANOYERLESIM penceresinde iç ayırma biçimini (1…4b) seçin": "PANOYERLESIM 창에서 내부 구획 형식(1…4b)을 선택하세요",
+  "PANOYERLESIM penceresinde IP kodunu girin ya da düzeltin (ör. IP54)": "PANOYERLESIM 창에서 IP 코드를 입력하거나 수정하세요(예: IP54)",
+  "PANOYERLESIM penceresinde IK darbe koruma kodunu girin (IK00…IK10)": "PANOYERLESIM 창에서 IK 충격 보호 코드를 입력하세요(IK00…IK10)",
+  "PANO penceresinde panonun Ik3 değerini ya da kaynak / trafo verilerini tamamlayın": "PANEL 창에서 분전반의 Ik3 값이나 전원/변압기 데이터를 입력하세요",
+  "PANO penceresinde ana şalterin anma akımını seçin ya da PANOYERLESIM penceresinde InA değerini girin": "PANEL 창에서 주차단기 정격전류를 선택하거나 PANOYERLESIM 창에서 InA를 입력하세요",
+  "PANOYERLESIM penceresinde montajın Icw (ya da Icc) değerini üretici belgesinden girin": "PANOYERLESIM 창에서 제조사 문서의 조립품 Icw(또는 Icc) 값을 입력하세요",
+  "MESAJLAR panelinde bu rapora dahil olmayan {n} açık hata var; sonuç bunları içermez. Teslimden önce MESAJLAR panelini inceleyin.": {
+    "one": "MESSAGES 패널에 이 보고서에 포함되지 않은 미해결 오류가 {n}개 있으며 결론에 반영되지 않았습니다. 제출 전에 MESSAGES 패널을 확인하세요.",
+    "other": "MESSAGES 패널에 이 보고서에 포함되지 않은 미해결 오류가 {n}개 있으며 결론에 반영되지 않았습니다. 제출 전에 MESSAGES 패널을 확인하세요."
+  },
+  "Örnek değerlerle hesaplandı; bu projenin verisi girilmedi.": "예시 값으로 계산되었으며 이 프로젝트의 데이터는 입력되지 않았습니다.",
+  "Alanlardaki sayılar örnektir, projenizin verisi değildir. Kendi değerlerinizi girin; rapora eklemek için alttaki kutuyu işaretleyin.": "칸의 숫자는 예시이며 프로젝트 데이터가 아닙니다. 실제 값을 입력하고, 보고서에 추가하려면 아래 확인란을 선택하세요.",
+  "Akü boyutlandırma": "축전지 용량 산정",
+  "IEEE 519 yargısı için eksik girdi": "IEEE 519 판정에 필요한 누락 입력",
+  "IL (en büyük talep akımı) girilmedi": "IL(최대 수요 전류) 미입력",
+  "şebeke kısa devre gücü S\"kQ girilmedi": "계통 단락용량 S\"kQ 미입력",
+  "Şebeke kısa devre gücü S\"kQ girilmedi: şebeke sonsuz güçlü alındı. Gerçek Isc/IL sınırı daha düşük, gerilim bozulması daha büyük olabilir": "계통 단락용량 S\"kQ 미입력: 무한대 계통으로 가정. 실제 Isc/IL 한계는 더 낮고 전압 왜형은 더 클 수 있음",
+  "Bireysel akım harmonikleri": "개별 전류 고조파",
+  "Bireysel gerilim harmonikleri": "개별 전압 고조파",
+  "Proje ortam sıcaklığı girilmedi": "프로젝트 주위온도 미입력",
+  "EXBOLGE penceresinde proje ortam sıcaklığının en düşük ve en yüksek değerini girin": "EXBOLGE 창에서 프로젝트의 최저 및 최고 주위온도를 입력하세요",
+  "Proje ortam sıcaklığı girilmedi ya da eksik: {n} ekipman −20 … +40 °C kabulüyle değerlendirildi": {
+    "one": "프로젝트 주위온도가 없거나 불완전함: 기기 {n}대를 −20 … +40 °C로 가정하여 평가",
+    "other": "프로젝트 주위온도가 없거나 불완전함: 기기 {n}대를 −20 … +40 °C로 가정하여 평가"
+  },
+  "Bara kanalının tipini BARAKANALI, uzunluğunu PANO penceresinde tamamlayın": "버스덕트 형식은 BARAKANALI 창에서, 길이는 PANEL 창에서 입력하세요",
+  "BARAKANALI penceresindeki tip tablosuna üreticinin sıcaklık katsayılarını (kT) ekleyip tipi yeniden atayın": "BARAKANALI 창의 형식 표에 제조사의 온도계수(kT)를 추가하고 형식을 다시 지정하세요",
+  "BARAKANALI penceresindeki denetim ayarlarında {list} değerini girin ya da düzeltin": "BARAKANALI 창의 점검 설정에서 {list} 값을 입력하거나 수정하세요",
+  "BARAKANALI penceresindeki tip tablosuna {list} değerini ekleyip tipi yeniden atayın": "BARAKANALI 창의 형식 표에 {list} 값을 추가하고 형식을 다시 지정하세요",
+  "PANO penceresinde beslenen yüklerin gücünü ve cos φ değerini tamamlayın": "PANEL 창에서 공급 부하의 전력과 cos φ를 입력하세요",
+  "PANO penceresinde bara kanalını koruyan şalterin anma akımını seçin": "PANEL 창에서 버스덕트를 보호하는 차단기의 정격전류를 선택하세요",
+  "bireysel akım": "개별 전류",
+  "bireysel gerilim": "개별 전압",
+  "Harmonik: IEEE 519 sınırları kontrol edilemedi ({list}) — {why}": "고조파: IEEE 519 한계 확인 불가({list}) — {why}",
+  "yalnız G kademesi seçici; üst cihazın faz açması {I} değerinden sonra bu arızada da çalışabilir": "G 단계에 대해서만 선택차단; {I} 초과 시 이 고장에서 상위 기기의 상 트립도 동작할 수 있음"
+}

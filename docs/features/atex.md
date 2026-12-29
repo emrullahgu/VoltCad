@@ -66,14 +66,19 @@ Madde verisi önceliği: projedeki kaynak (`_exz.s`) > nesnedeki etiket (DXF'ten
 |---|---|---|---|
 | `EX.EPL` | hata | Bölge 0/1/2 → en az Ga/Gb/Gc; Bölge 20/21/22 → en az Da/Db/Dc. EPL sırası a > b > c; gaz EPL'si toz bölgesini karşılamaz (ve tersi). 2014/34/AB kategorisi 1G/2G/3G/1D/2D/3D → Ga/Gb/Gc/Da/Db/Dc | IEC 60079-14:2013 Md. 5.3–5.4; 1999/92/AT Ek II-B (TR: Çalışanların Patlayıcı Ortamların Tehlikelerinden Korunması Hakkında Yönetmelik) |
 | `EX.GRUP` | hata | Gaz: ekipman grubu ≥ madde grubu (IIC ⊇ IIB ⊇ IIA); alt bölümsüz **II** tüm gaz gruplarına (alev geçirmez `d*` ve kendinden güvenli `i*` korumada alt grup zorunludur; `Ex d II …` geçersiz sayılıp `EX.GRUP` verir); **IIB+H2** IIB ve hidrojen — IIC gereksinimini ancak o noktadaki **tüm** IIC maddeleri hidrojense karşılar (hidrojen + asetilen → IIC ekipman). Toz: IIIC ⊇ IIIB ⊇ IIIA | IEC 60079-14:2013 Md. 5.5; IEC 60079-0 (grup alt bölümleri) |
-| `EX.TSINIF` | hata | Gaz: **Tmax < AIT** (Tmax = açık °C değeri, yoksa T sınıfı: T1 450, T2 300, T3 200, T4 135, T5 100, T6 85 °C). AIT yoksa gazın T sınıfı sınırı (Tmax ≤ sınıf değeri). Toz: **Tmax ≤ min(⅔·TCL, T5mm − 75 K)**; tabaka > 5 mm → uyarı (basit kural yetmez) | IEC 60079-14:2013 Md. 5.6 (toz: 5.6.3); IEC 60079-0 sıcaklık sınıfları |
+| `EX.TSINIF` | hata | Gaz: **Tmax < AIT** (Tmax = açık °C değeri, yoksa T sınıfı: T1 450, T2 300, T3 200, T4 135, T5 100, T6 85 °C). AIT yoksa gazın T sınıfı sınırı (Tmax ≤ sınıf değeri). Toz: **Tmax ≤ min(⅔·TCL, T5mm − 75 K)**; tabaka > 5 mm → kontrol edilemedi (basit kural yetmez) | IEC 60079-14:2013 Md. 5.6 (toz: 5.6.3); IEC 60079-0 sıcaklık sınıfları |
 | `EX.VERI` | uyarı | Bölgedeki ekipmanın Ex işareti / katalog Ex verisi yok — kontrol edilemedi | IEC 60079-14 Md. 4 (belgeler) |
-| `EX.TA` | uyarı | Proje ortam sıcaklığı aralığı ekipmanın Ta aralığı dışında (işaretsizse −20 … +40 °C) | IEC 60079-0 |
+| `EX.TA` | hata | Proje ortam sıcaklığı aralığı ekipmanın Ta aralığı dışında (işaretsizse −20 … +40 °C) | IEC 60079-0 |
+| `EX.TAVERI` | kontrol edilemedi / uyarı | Proje ortam sıcaklığı girilmedi. Ta aralığı −20 … +40 °C'den dar ekipman "kontrol edilemedi" olur. Aralığı bunu kapsayan ekipman −20 … +40 °C kabulüyle uygun yazılır; kabul listede ve MESAJLAR'da proje başına bir satırda söylenir | IEC 60079-0 |
 | `EX.MADDE` | kontrol edilemedi | Bölgenin madde grubu / tutuşma sıcaklığı yok (bölge başına bir bulgu) | IEC 60079-10-1 / -10-2 (proje girdisi) |
 | `EX.TAHMIN` | uyarı | Yayılım basitleştirilmiş tahminden alındı, "doğruladım" işaretlenmedi | — |
 | `EX.KAYNAK` | uyarı | Kaynak tutarsız: dış bölge yarıçapı iç bölgeden küçük, aynı bölge iki kez, grup girilmemiş, gaz + toz aynı kaynakta, nokta kaynakta r = 0 | — |
 
 Sınır eşitliği ihtiyatlı okunur: T sınıfı / tutuşma sıcaklığı eşlemesinde T4 ancak tutuşma sıcaklığı 135 °C'nin **üzerindeki** gazlar için uygundur; bu yüzden AIT = 135 °C ve T4 cihaz `EX.TSINIF` verir (Tmax < AIT). Gazın kendi T sınıfı verilmişse (AIT yok) aynı sınıf uygundur (T4 gaz → T4 cihaz). **İlişkili cihaz** (`[Ex ia Ga] IIC`, tüm işaret köşeli parantezde) bölge içinde bulunursa `EX.EPL` hatası verir (bölge dışına kurulmalı; IEC 60079-14 Md. 16). Saha cihazındaki ilişkili devre parantezi (`Ex db [ia Ga] IIC T4 Gb`) cihazın EPL'si sayılmaz. Eski işaretlerde (EPL yok) EPL önce 2014/34/AB kategorisinden, o da yoksa koruma tipinden (ia → Ga, db/eb/ib/mb/pxb/q/ob → Gb, ec/ic/nA/nR/nC → Gc; toz ta/tb/tc …) **çıkarılır** ve bulguda "kategori / koruma tipi üzerinden" yazılır.
+
+**Kontrol edilemeyen koşullar "uygun" sayılmaz.** 5 mm'den kalın toz tabakasında ⅔·TCL / T5mm − 75 K kuralı yetmez; TCL ya da T5mm'den biri girilmemişse (tabaka kalınlığı 0 yazılmadıkça) toz sıcaklığı denetimi eksiktir. İşaretteki kategori ile yazılı EPL aynı düzeyi göstermiyorsa (ör. `II 3G … Gb`) düşük olanı geçerlidir: bölgeye yetmiyorsa uygun değil, yetiyorsa kontrol edilemedi. Koruma tipinin verebileceği düzey yazılı EPL'den düşükse (ör. `Ex nA … Gb`, `Ex tc … Db`) aynı kural uygulanır; düzeyi belirsiz eski tipler (`d`, `e`, `tD` …) karşılaştırılmaz. Bu satırlar EXLISTE'de "Kontrol edilemedi" yazılır ve uygun sayısına girmez.
+
+Kaynağın maddesi ya da bölge türü değişirse yayılım tahminindeki "doğrulandı" işareti kalkar (tek geri alma ikisini de getirir).
 
 **Ex işareti ayrıştırma** (`parseExMarking`): `Ex`/`EEx` bölümleri, koruma tipleri (harf duyarlı: `db` koruma tipi, `Db` EPL; `de` → d + e), grup (I, II, IIA…IIC, IIB+H2, IIIA…IIIC), T sınıfı ya da `T85°C`, EPL, `II 2G` / `II 2GD` / `II 2G 2D` kategorisi, `-40°C ≤ Ta ≤ +60°C` / `Ta = -20 °C to +55 °C`, IECEx / ATEX sertifika numarası, ayrık yazılmış `T 135 °C`, elektrik dışı ekipman koruma tipi `h`, ilişkili cihaz `[Ex …]`. Birleşik işarette (`… Gb / Ex tb IIIC T85°C Db`) gaz ve toz bölümleri ayrı tutulur.
 
@@ -92,6 +97,7 @@ Bu bir **IEC 60079-10-1 hesap yöntemi değildir**: havalandırma derecesi ve ku
 - **Nokta:** r yarıçaplı daire (iki yarım daire, bulge = 1).
 - **Çizgi:** her parçanın r yarıçaplı kapsülü (iki yarım daire uç) → <!-- geliştirici -->`region.js unionAll` <!-- /geliştirici -->birleşimi (yaylar korunur). Bulge'lı kaynak çizgisi önce çokgenleştirilir.
 - **Alan:** kapalı polyline CCW'ye çevrilir, <!-- geliştirici -->`offset2d.js offsetPline(…, −r, {gapType: 1})` ile <!-- /geliştirici -->**yay köşeli** dışa öteleme (gerçek uzaklık bölgesi; alan = A + çevre·r + πr² dikdörtgende). Öteleme başarısız olursa yedek: alan ∪ kenar kapsülleri (aynı Minkowski bölgesi). r = 0 → alanın kendisi.
+  Sınırdaki yay parçaları (iki yaydan çizilmiş daire dahil) bölgede ve projede korunur. Eski sürümde eklenmiş alan kaynaklarında yaylar kirişe indirilmişti ve geri getirilemez: yaylı sınırı olan kaynağı silip çizimdeki sınırdan yeniden ekleyin.
 - Tarama aralığı varsayılan 0,25 m (EXBOLGE'de değiştirilebilir); desen taban aralığı 6 desen birimi.
 
 ## Tarama desenleri ve katmanlar (özgün)

@@ -11,7 +11,8 @@
 // sınır %50 — "yaygın uygulama %40–50, doğrulanmalı"; IEC 61537 tava taşıma/deney standardıdır, doluluk sınırı vermez).
 import { wcsPoint } from './ocs.js';
 import { pathOfEntity } from './model3d.js';
-import { collectCircuits, circuitKey, getAttr, symbolInfo } from './electrical.js';
+import { collectCircuits, symbolPts, circuitKey, getAttr, symbolInfo, markHand } from './electrical.js';
+import { parseCableText, parsePairs } from './cabletext.js';
 import { t, tc } from './i18n.js';
 
 export const TRAY_KEY = '_tray';
@@ -353,18 +354,14 @@ export function routeBetween(net, pA, pB, { mode = 'ortho', maxDrop = Infinity, 
 
 /**
  * Kablo adı → damar sayısı ve kesit. "NYY 4x16", "NYM 3x2,5", "N2XH 4x25+16" (ek damar), "NYY 3x95/50",
- * "4x(1x240)" (paralel tek damarlı: parallel = 4, cores = 1).
- * @returns {{cores, S, extra?: number, parallel: number}|null}
+ * "4x(1x240)" (paralel tek damarlı: parallel = 4, cores = 1). Ek damar birden çoksa ("3x2,5+2x1,5") extra dizidir.
+ * @returns {{cores, S, extra?: number|number[], parallel: number}|null}
  */
 export function parseCable(name) {
-  const s = String(name ?? '').replace(/,/g, '.').replace(/×/g, 'x');
-  let m = /(\d+)\s*x\s*\(\s*1\s*x\s*(\d+(?:\.\d+)?)\s*\)/i.exec(s);
-  if (m) return +m[1] > 0 && +m[2] > 0 ? { cores: 1, S: +m[2], parallel: +m[1] } : null;
-  m = /(\d+)\s*x\s*(\d+(?:\.\d+)?)(?:\s*(?:\+|\/)\s*(\d+(?:\.\d+)?))?/i.exec(s);
-  if (!m) return null;
-  const o = { cores: +m[1], S: +m[2], parallel: 1 };
-  if (m[3]) o.extra = +m[3];
-  return o.cores > 0 && o.cores <= 61 && o.S > 0 ? o : null;
+  const p = parseCableText(name);
+  if (!p) { const q = parsePairs(name); return q && { cores: q.n, S: q.S, parallel: 1 }; }
+  const ek = p.parts.slice(1).flatMap((x) => Array(x.n).fill(x.S));
+  return { cores: p.single ? 1 : p.cores, S: p.S, parallel: p.single ? p.cores * p.n : p.n, ...(ek.length ? { extra: ek.length > 1 ? ek : ek[0] } : {}) };
 }
 
 /**
@@ -381,8 +378,8 @@ export function estimateCableOd({ cores, S, extra } = {}) {
   const core = (q) => 1.08 * Math.sqrt((4 * q) / Math.PI) + 2 * (0.7 + 0.1 * Math.sqrt(q));
   const K = [1, 1, 2, 2.155, 2.414, 2.701, 3, 3];
   // ek (küçük) damar varsa (3x95+50): n + 1 damar, ortalama damar çapıyla
-  const m = extra > 0 ? n + 1 : n;
-  const dc = extra > 0 ? (n * core(s) + core(+extra)) / m : core(s);
+  const ek = [extra ?? []].flat().filter((q) => q > 0), m = n + ek.length;
+  const dc = ek.reduce((d, q) => d + core(+q), n * core(s)) / m;
   // 7'den çok damar (kumanda kablosu): demet alanı ≈ m·dc² / 0,75 doluluk (kabul) → D = dc·√(m / 0,75)
   let D = m <= 7 ? K[m] * dc : dc * Math.sqrt(m / 0.75);
   if (m > 1) D += 1.6;
@@ -395,15 +392,20 @@ export function estimateCableOd({ cores, S, extra } = {}) {
  * @returns {{area, od, estimated, count}}
  */
 export function cableArea(c = {}) {
-  const pc = parseCable(c.cable);
-  const nPar = Math.max(1, Math.round(+c.n || 1)) * (pc?.parallel || 1);
+  const pc = parseCable(c.cable), p = parseCableText(c.cable);
+  const nPar = Math.max(1, Math.round(+c.n || 1), p?.n || 1) * (p?.single ? p.cores : 1); // paralel sayısı adda ve alanda birlikte yazılıysa bir kez
   let od = +c.od > 0 ? +c.od : null, estimated = false;
   if (!od) {
     const est = estimateCableOd({ cores: pc?.cores ?? c.cores ?? 3, S: pc?.S ?? c.S, extra: pc?.extra });
     if (est) { od = est.od; estimated = true; }
   }
   if (!od) return { area: 0, od: null, estimated: false, count: nPar };
-  return { area: nPar * Math.PI * od * od / 4, od, estimated, count: nPar };
+  let area = nPar * Math.PI * od * od / 4, count = nPar;
+  for (const q of p?.sep || []) { // yanında ayrı çekilen koruma iletkeni / nötr: "3x(1x240)+1x120"
+    const k = (q.n * nPar) / (p.single ? p.cores : 1), d = estimateCableOd({ cores: 1, S: q.S }).od;
+    area += k * Math.PI * d * d / 4; count += k; estimated = true;
+  }
+  return { area, od, estimated, count };
 }
 
 // ---------------------------------------------------------------- devreler / beslemeler
@@ -436,12 +438,13 @@ export function cableRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS }
     if (!pn?.name) continue;
     const from = lift(panelPoint(doc, pn.name), st.panelH);
     for (const row of pn.circuits || []) {
+      if (row.busway) continue; // bara kanalı tavada gitmez: atamadan önceki kablo doluluğa sayılmaz
       const key = circuitKey(pn.name, row.no);
       const c = circuits.get(key);
-      const targets = (c?.ids || []).map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => lift(P3(wcsPoint(e, e.insertionPoint)), st.loadH));
+      const targets = (c?.ids || []).map((id) => doc.items.get(id)?.e).filter(Boolean).flatMap((e) => { const p = P3(wcsPoint(e, e.insertionPoint)), at = symbolPts(e); return at.map(([x, y]) => lift([p[0] + x - at[0][0], p[1] + y - at[0][1], p[2]], st.loadH)); });
       out.push({ key, kind: 'circuit', panel: pn.name, no: String(row.no), from, targets, cable: row.cable || '', S: +row.S || null, n: +row.n || 1, phase: row.phase, row, pn });
     }
-    if (pn.parent) {
+    if (pn.parent && !pn.feeder?.busway) {
       const par = list.find((p) => p?.name === pn.parent);
       const f = pn.feeder || {};
       out.push({ key: feederKey(pn.name), kind: 'feeder', panel: pn.name, no: null, from: par ? lift(panelPoint(doc, par.name), st.panelH) : null, targets: from ? [from] : [], cable: f.cable || '', S: +f.S || null, n: +f.n || 1, pn });
@@ -528,13 +531,16 @@ export function listRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS } 
   }));
 }
 
+/** Güzergâhı (ya da bir yükünün güzergâhı) bulunamayan kablolar: hangi tavadan geçeceği bilinmez, doluluğa girmez */
+export const unroutedOf = (results) => (results || []).filter((r) => !r.ok || r.failed > 0);
+
 /**
  * Doluluk: kenar başına kablo alanları. results: [{key, ok, route, cable: cableArea sonucu}]
- * @returns {[{edge, segId, tray, keys, area, usableArea, fill, warn, limit, unknown: string[], status: 'ok'|'warn'|'unk'|'over'}]} (unk: boyutu bilinmeyen kablo var; yalnız kablo geçen kenarlar)
+ * @returns {[{edge, segId, tray, keys, area, usableArea, fill, warn, limit, unknown: string[], status: 'ok'|'warn'|'unk'|'over'}]} (unk: boyutu bilinmeyen ya da ağa bağlanamayan kablo var, fill alt sınırdır; yalnız kablo geçen kenarlar)
  */
 export function trayFill(net, results, { fillWarn = TRAY_SETTINGS.fillWarn, fillMax = TRAY_SETTINGS.fillMax, usable = 1 } = {}) {
   const acc = new Map();
-  const tolL = (net.tol || 1e-9) * 1e-3;
+  const tolL = (net.tol || 1e-9) * 1e-3, eksik = unroutedOf(results).length > 0; // bağlanamayan kablo her tavadan geçebilir
   for (const r of results) {
     if (!r.ok || !r.route) continue;
     const seen = new Set();
@@ -552,7 +558,7 @@ export function trayFill(net, results, { fillWarn = TRAY_SETTINGS.fillWarn, fill
     const usableArea = e.tray.w * e.tray.h * usable;
     const limit = e.tray.fill || fillMax, warn = Math.min(fillWarn, limit);
     const fill = usableArea > 0 ? a.area / usableArea : Infinity;
-    out.push({ edge: ei, segId: e.segId, tray: e.tray, keys: a.keys, area: a.area, unknown: a.unknown, usableArea, fill, warn, limit, status: fill > limit + 1e-9 ? 'over' : a.unknown.length ? 'unk' : fill > warn + 1e-9 ? 'warn' : 'ok' });
+    out.push({ edge: ei, segId: e.segId, tray: e.tray, keys: a.keys, area: a.area, unknown: a.unknown, usableArea, fill, warn, limit, status: fill > limit + 1e-9 ? 'over' : a.unknown.length || eksik ? 'unk' : fill > warn + 1e-9 ? 'warn' : 'ok' });
   }
   return out;
 }
@@ -614,7 +620,7 @@ export function applyLengths(project, results) {
       const row = (pn.circuits || []).find((x) => String(x.no) === String(r.no));
       if (!row) continue;
       const from = row.L;
-      if (+from !== r.Lm) { row.L = r.Lm; changes.push({ panel: pn.name, no: String(row.no), from, to: r.Lm }); }
+      if (+from !== r.Lm) { row.L = r.Lm; changes.push({ panel: pn.name, no: String(row.no), from, to: r.Lm }); } else if (row._ciz) markHand(row, 'L'); // boy tavadan da doğrulandı: silinen güzergâhın boyu sayılmaz
     }
   }
   return changes;

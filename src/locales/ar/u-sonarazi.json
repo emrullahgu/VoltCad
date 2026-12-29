@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "التوزيع على التضاريس غير مطابق أو تعذّر فحصه",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "أدخل القيم الناقصة في نافذة GESYERLES أو غيّر التوزيع ثم أعد وضعه؛ زر «عرض في الرسم» بجانب السبب يحدّد تلك الطاولات",
+  "Yerleşim eksik veriyle yapıldı": "أُجري التوزيع ببيانات ناقصة",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "أدخل القيم الناقصة في نافذة GESYERLES وأعد التوزيع",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "أبعاد اللوح قيم نموذجية؛ لم تُدخل أبعاد ورقة بيانات اللوح المختار",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "وُضع دون تكوين سلاسل، ولم يُحسب كابل DC",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "أُخذ فقد كابل DC بطول كابل السلسلة {a} m من GESDC؛ أطول مسار سلسلة في الرسم {b} m، والفرق {w} نقطة مئوية على الأكثر",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "فقد كابل DC ليس نهائيًا: طول كابل السلسلة في GESDC هو {a} m وأطول مسار سلسلة في الرسم {b} m. استُخدمت في الحساب القيمة {v} % المحسوبة بطول {a} m؛ ولو كانت كل السلاسل بطول {b} m لكانت {w} %. استخدم في نافذة GESDC أطول مسار في الرسم ثم أعد الحساب",
+  "Kayıtlı yıllık verim kesin değil": "الإنتاج السنوي المحفوظ غير نهائي",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "أدخل القيم الناقصة وأعد الحساب باستخدام {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: الإنتاج السنوي المحفوظ غير نهائي؛ البيانات الناقصة: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "تحتوي الأرقام على فاصل آلاف: ألغِه في Excel من تنسيق أرقام الأعمدة واحفظ الملف من جديد (مثل 482000,92)"
+}

@@ -27,6 +27,7 @@ Araçlar → Sayım ve veri menüsünde iki giriş vardır: *Bloklaştır (seçi
 - **Eşleşmeler**: blok adına göre gruplu; her satır konum, açı, ölçek ve ayna bilgisini gösterir, tıklanınca yakınlaşır ve nesneleri seçer.
 - **Şüpheli**: neden ve ayrıntıyla. Turuncu olanlar (dönüştürülebilir) kutucukla onaylanırsa *Uygula*'ya katılır; kırmızı olanlar (kısmi, çakışma) dönüştürülmez.
 - **Önizleme** (çizim üstü kaplama): eşleşmeler yeşil dolgulu çerçeve, dönüştürülebilir şüpheliler turuncu kesikli (onaylanınca yeşil), kısmi eşleşmeler kırmızı noktalı çerçeve. Çerçeve, şablonun sınır kutusunun eşleşme dönüşümüyle taşınmış hâlidir (döndürülmüş/aynalanmış).
+- Aramadan sonra tolerans, ölçek aralığı ya da ayna gibi bir arama ayarı değişirse sonuç uygulanmaz; önce *Yeniden ara* gerekir.
 - **Uygula** (tek geri alma adımı): eşleşen nesneler ve öznitelik olan yazılar silinir, yerlerine INSERT eklenir. Yeni blok tanımı (örnekten) ya da çizimde henüz olmayan yerleşik sembol tanımı aynı geri alma adımında eklenir; geri alınca tanım da kalkar. Kilitli ya da görünmeyen katmanlardaki nesneler aranmaz/değiştirilmez.
 
 ## Model

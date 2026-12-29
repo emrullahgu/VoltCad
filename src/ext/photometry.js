@@ -5,6 +5,7 @@
 // Hesap kodu: src/light/illum.js (çekirdek), src/light/phfile.js (dosya, TILT, tip B → C, saklama), src/photometry.js.
 import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField, getHost, extData, mfAssist } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { gridField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
 import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, lampSetScale, lampSetWarnings, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
 import { parsePhotometryEx, addFile, pruneFiles, typesFromLibrary } from '../light/phfile.js';
@@ -53,6 +54,7 @@ function store() {
   }
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const newTypeRec = (id, hash, phi = '') => ({ id, hash, phi: phi ?? '', lampSet: 0, Hm: '', c0: 0, emitL: '', emitW: '' });
 
@@ -630,6 +632,6 @@ registerReportSection((D, ctx) => {
   D.table([{ t: tOut('Alan'), w: 14 }, { t: tOut('Armatür (dosya)'), w: 24 }, { t: tOut('Adet'), w: 6, align: 'right' }, { t: 'Φ lm', w: 8, align: 'right' }, { t: 'h m', w: 7, align: 'right' }, { t: 'MF', w: 6, align: 'right' },
     { t: tOut('Izgara m'), w: 11, align: 'right' }, { t: tOut('Nokta'), w: 7, align: 'right' }, { t: tOut('Emin lx'), w: 9, align: 'right' }, { t: tOut('Eort lx'), w: 9, align: 'right' }, { t: tOut('Emax lx'), w: 9, align: 'right' }, { t: 'U0', w: 6, align: 'right' }],
   runs.map((r) => [`${autoNameOut(r.name)}${r.measure && r.measure !== 'Eh' ? ` (${r.measure})` : ''}`, `${r.lum || '—'} (${r.file})`, f(r.nLum, 0), r.phi ? f(r.phi, 0) : (r.types?.length > 1 ? tOut('çeşitli') : tOut('mutlak')), r.hText || f(r.h, 2), f(r.MF, 2), `${f(r.sx, 2)}×${f(r.sy, 2)}`, f(r.n, 0), f(r.Emin, 1), f(r.Eavg, 1), f(r.Emax, 1), f(r.U0, 2)]), { pt: 7.5 });
-  runNotes(D, runs);
+  runNotes(D, runs, ctx, tOut('Fotometrik hesap — noktasal aydınlık düzeyi (doğrudan bileşen)'));
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

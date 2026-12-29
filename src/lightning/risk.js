@@ -21,10 +21,10 @@
 //   RA = ND·PA·LA  RB = ND·PB·LB  RC = ND·PC·LC  RM = NM·PM·LM
 //   RU = (NL + NDJ)·PU·LU  RV = (NL + NDJ)·PV·LV  RW = (NL + NDJ)·PW·LW  RZ = NI·PZ·LZ   (her hat için ayrı, toplanır)
 //   R1 = RA + RB + RC¹ + RM¹ + RU + RV + RW¹ + RZ¹   (¹ yalnız patlama riski olan yapılar ve iç sistem arızasının hayatı doğrudan
-//        tehlikeye attığı hastaneler vb. — "special" bayrağı)
+//        tehlikeye attığı hastaneler vb. — "special" bayrağı; bayrak boşsa da bölgede patlama riski ya da LO > 0 seçiliyse katılır)
 //   Kabul edilebilir risk RT(L1) = 10⁻⁵ 1/yıl (Tablo 4; proje girdisiyle değiştirilebilir). R1 ≤ RT değilse önlem seçimi (Şekil 2 akışı):
 //   LPS sınıfı IV → I sırayla denenir (PB, eşleşen PEB; "special" ise koordineli SPD PSPD de aynı LPL); ilk sağlayan sınıf önerilir.
-import { N_, getOutLang, numLocale, t, tOut } from '../i18n.js';
+import { N_, fmtNum, getOutLang, numLocale, t, tOut } from '../i18n.js';
 
 export const RT_DEFAULT = { L1: 1e-5, L2: 1e-3, L3: 1e-4 };
 export const HOURS = 8760;
@@ -206,7 +206,12 @@ export function riskR1(inp = {}, over = null) {
   const AD = collectionAreaD(L, W, H, Hp > 0 ? Hp : 0);
   const AM = collectionAreaM(L, W);
   const ND = NG * AD * CD * 1e-6, NM = NG * AM * 1e-6;
-  const special = !!inp.special;
+  // Çelişkili girdide güvenli okuma: patlama riski rf, LF ya da LO alanlarından birinde seçiliyse ya da LO > 0 ise RC, RM, RW, RZ her
+  // durumda R1'e katılır; patlama riskli bölgede LF = LO = 0,1 (Tablo C.2) ve rp = 1 alınır. Değişiklik uyarıyla söylenir.
+  const isEx = (z) => [z.rf, z.LF, z.LO].some((k) => /^ex/.test(k || ''));
+  const loOf = (z) => pick(LO_OPTS, z.LO, 'none'), EX_LOSS = 0.1;
+  const special = !!inp.special || zones.some((z) => isEx(z) || loOf(z) > 0);
+  const noLO = special && !zones.some((z) => isEx(z) || loOf(z) > 0); // işaret konmuş, hiçbir bölgede LO seçilmemiş
 
   // hatlar
   const L2 = lines.map((l, i) => {
@@ -237,11 +242,19 @@ export function riskR1(inp = {}, over = null) {
     let rp = pick(RP_OPTS, z.rp, 'none');
     const rf = pick(RF_OPTS, z.rf, 'ord'), hz = pick(HZ_OPTS, z.hz, 'none');
     // Tablo C.4 notu: patlama riski olan yapıda yangın önlemi azaltma sağlamaz, rp = 1
-    if (/^ex/.test(z.rf || '') && rp !== 1) {
-      warnings.push(t('{zone}: patlama riski olduğundan rp = 1 alındı (yangın önlemi azaltması uygulanmaz)', { zone: z.name || `Z${i + 1}` }));
+    const zone = z.name || `Z${i + 1}`, ex = isEx(z);
+    if (ex && rp !== 1) {
+      warnings.push(t('{zone}: patlama riski olduğundan rp = 1 alındı (yangın önlemi azaltması uygulanmaz)', { zone }));
       rp = 1;
     }
-    const LT = numv(z.LT) >= 0 ? numv(z.LT) : LT_DEFAULT, LF = pick(LF_OPTS, z.LF, 'other'), LO = pick(LO_OPTS, z.LO, 'none');
+    const LT = numv(z.LT) >= 0 ? numv(z.LT) : LT_DEFAULT;
+    let LF = pick(LF_OPTS, z.LF, 'other'), LO = loOf(z);
+    if (ex && (LF < EX_LOSS || LO < EX_LOSS)) {
+      warnings.push(t('{zone}: patlama riski seçili olduğundan LF ve LO en az 0,1 alındı (girilen LF = {LF}, LO = {LO})', { zone, LF: fmtNum(LF, 5), LO: fmtNum(LO, 5) }));
+      LF = Math.max(LF, EX_LOSS); LO = Math.max(LO, EX_LOSS);
+    }
+    if (ex && !/^ex/.test(z.rf || '')) warnings.push(t('{zone}: kayıp alanında patlama riski seçili ama rf patlama bölgesi değil; rf değerini patlama bölgesine göre seçin', { zone }));
+    if (noLO) LO = EX_LOSS;
     const PSPD = better(pick(SPD_OPTS, z.spd, 'none'), over?.spd ? pick(SPD_OPTS, over.spd) : NaN);
     const KS3 = pick(KS3_OPTS, z.ks3, 'loop50');
     const UWi = numv(z.UW) > 0 ? numv(z.UW) : 1;
@@ -266,7 +279,8 @@ export function riskR1(inp = {}, over = null) {
       RA, RB, RC, RM, RU, RV, RW, RZ, R1, perLine };
   });
   if (Math.abs(nzSum - nt) > 1e-9 && numv(inp.nt) > 0) warnings.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} ile eşit değil', { sum: nzSum, nt }));
-  if (!special && Z.some((z) => z.LO > 0)) warnings.push(t('LO > 0 girildi ama "patlama riski / hastane" seçilmedi: RC, RM, RW, RZ R1\'e katılmadı'));
+  if (special && !inp.special) warnings.push(t('"Patlama riski / hastane" işaretli değil ama bölgede patlama riski ya da LO > 0 seçili: RC, RM, RW, RZ güvenli tarafta kalmak için R1\'e katıldı'));
+  if (noLO) warnings.push(t('"Patlama riski / hastane" işaretli ama hiçbir bölgede LO seçilmedi: güvenli tarafta kalmak için LO = 0,1 alındı'));
 
   const sum = (k) => Z.reduce((a, z) => a + z[k], 0);
   const comp = { RA: sum('RA'), RB: sum('RB'), RC: sum('RC'), RM: sum('RM'), RU: sum('RU'), RV: sum('RV'), RW: sum('RW'), RZ: sum('RZ') };

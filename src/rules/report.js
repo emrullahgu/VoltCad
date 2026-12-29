@@ -9,6 +9,7 @@ import { protectionCheck, protCounts } from '../net/protection.js';
 import { reportFinding } from './calcfind.js';
 import { PANEL_LEVEL } from './panel-level.js';
 import { t, tOut } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import { toOut, clauseOut } from '../i18nout.js';
 
 /** Pano düzeyi rapor uygunsuzluklarının kodları (src/rules/panel.js kurallarıyla aynı kod ve madde) */
@@ -41,14 +42,14 @@ export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
   const real = list.filter((x) => !x.warn && !x.unk);
   const bad = real.length ? list.filter((x) => !x.warn) : list.filter((x) => x.unk);
   if (!bad.length) return null;
-  const where = row.virtual ? tOut('{no} beslemesi', { no: String(row.no).slice(1) }) : tOut('devre {no}', { no: row.no });
+  const where = row.virtual ? tOut('{no} beslemesi', { no: String(row.no).slice(1) }) : tOut('devre {no}', { no: rowKey(row) });
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
   return {
     code: bad.length === 1 ? bad[0].code : 'PNL.ROW', severity: sev,
     message: `${pn.name} / ${where} (${row.desc}): ${bad.map((x) => toOut(x.message)).join(', ')}`,
     clause: [...new Set(bad.map((x) => x.clause).filter(Boolean))].join('; '),
     fix: bad.length === 1 ? bad[0].fix : bad.map((x) => x.fix).filter(Boolean).join(' / ') || null,
-    refs: { panel: pn.name, circuit: String(row.no) }, data: { codes: bad.map((x) => x.code) },
+    refs: { panel: pn.name, circuit: rowKey(row) }, data: { codes: bad.map((x) => x.code) },
   };
 }
 
@@ -81,6 +82,7 @@ const TEXT_RULES = [
   [/^Trafo .*kademe tablosu/, 'LOSS.TIER', 'error', t('Kullanıcı kayıp kademe tablosu')],
   [/^Harmonik analizi: girdiler/, 'HARM.INPUT', 'unchecked', ''],
   [/^Harmonik: paralel rezonans/, 'HARM.RES', 'warning', ''],
+  [/^Harmonik: IEEE 519 sınırları kontrol edilemedi/, 'HARM.INPUT', 'unchecked', ''],
   [/^Harmonik/, 'HARM', 'error', 'IEEE 519-2022'],
   [/^Koruma koordinasyonu/, 'PROT', 'error', 'IEC 60255-151:2009'],
   [/^Yıldırımdan korunma/, 'LPS', 'error', 'IEC 62305-3:2010'],

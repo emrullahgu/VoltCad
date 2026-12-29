@@ -2,19 +2,19 @@
 //
 // Durum (proje eklenti verisi "tcc", .vcad içinde saklanır):
 //   {version, title, Un [V], devices: TCC kaydı[] (kaynaktan yüke sıralı), overlays: [{id, type:'cable'|'trafo'|'motor', on, dev, …}],
-//    Ik: {max [A], min [A], from, panel}, table: seçicilik tablosu satırları, gates: sigorta kapı tablosu, extraPairs: [{up, down}],
+//    Ik: {max [A], min [A], earth: en büyük toprak arızası akımı [A], from, panel, earthFrom}, idFix: kimliği yenilenen cihazların adları, table: seçicilik tablosu satırları, gates: sigorta kapı tablosu, extraPairs: [{up, down}],
 //    dt [s], report}
 import { normalizeTccDevice, newTccDevice, followName, tripModel, newId, TCC_SCHEMA } from './devices.js';
-import { evaluatePair, suggestSettings, studyPairs, pairText } from './coord.js';
-import { cableCheck, trafoCheck, motorCheck } from './overlays.js';
+import { evaluatePair, worseGround, suggestSettings, studyPairs, studyPairText } from './coord.js';
+import { cableCheck, trafoCheck, motorCheck, rangeBad } from './overlays.js';
 import { checkGates, gateFor, checkConventional } from './fuse.js';
 import { overlayOf, tccChartModel } from './chart.js';
 import { rangeGap, withstandWhy } from '../net/withstand.js';
 import { wstWhyText } from '../rules/panel-level.js';
-import { t } from '../i18n.js';
+import { t, N_ } from '../i18n.js';
 
 export const STUDY_VERSION = 1;
-export const DEFAULT_STUDY = () => ({ version: STUDY_VERSION, title: '', Un: 400, devices: [], overlays: [], Ik: { max: '', min: '', from: 'elle', panel: '' }, table: [], gates: [], extraPairs: [], dt: 0, report: false });
+export const DEFAULT_STUDY = () => ({ version: STUDY_VERSION, title: '', Un: 400, devices: [], overlays: [], Ik: { max: '', min: '', earth: '', from: 'elle', panel: '' }, table: [], gates: [], extraPairs: [], dt: 0, report: false });
 
 export const OVERLAY_DEFAULTS = {
   cable: { S: 95, n: 1, mat: 'Cu', ins: 'PVC', Iz: '' },
@@ -23,12 +23,33 @@ export const OVERLAY_DEFAULTS = {
 };
 export function newOverlay(type, o = {}) { return { id: newId(), type, on: true, dev: '', label: '', ...structuredClone(OVERLAY_DEFAULTS[type] || {}), ...o }; }
 
+/**
+ * Yinelenen cihaz kimliği (eski sürümde aynı çalışmaya geri alınan JSON): çiftler ve kontroller yanlış cihazla hesaplanıyordu. İlk cihaz kimliğini
+ * (ona bağlı kaplama, çift, ark ve arıza kayıtlarıyla) korur, sonrakiler yenisini alır (öncekinden türetilir: dosya her açılışta aynı sonucu verir); sonuç değişebileceğinden adları idFix'te durur ve sonuçlarda yazılır.
+ */
+function uniqueIds(st) {
+  const seen = new Set(), fix = [];
+  st.devices.forEach((d, i) => {
+    if (seen.has(d.id)) { if (st.devices.indexOf(d) < i) d = st.devices[i] = structuredClone(d); let n = 2; while (st.devices.some((x) => x.id === `${d.id}-${n}`)) n++; d.id += `-${n}`; fix.push(d.name); } else if (!d.id) d.id = newId();
+    seen.add(d.id);
+  });
+  if (fix.length) st.idFix = [...(Array.isArray(st.idFix) ? st.idFix : []), ...fix];
+}
+/** Kimliği yenilenen cihazların iletisi; yoksa '' (T: t ya da tOut) */
+export const idFixText = (st, T = t) => (Array.isArray(st?.idFix) && st.idFix.length ? T(N_('Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın'), { list: st.idFix.join(', ') }) : '');
+/** Çalışmaya cihaz ekler; kimliği çalışmada varsa (dışa aktarılıp geri alınan ya da iki kez eklenen cihaz) yeni kimlik verir */
+export function addDevices(st, list) {
+  for (const d of list) { if (!d.id || st.devices.some((x) => x.id === d.id)) d.id = newId(); st.devices.push(d); }
+}
+/** Çiftin gösterilen düzeyi ve Is değeri: faz ve toprak arızası (G) sonuçlarının kötüsü */
+const pairLevel = (res) => { const { level, Is } = worseGround(res) || res; return { level, Is }; };
 /** Eksik alanları tamamlar (yerinde) ve döndürür */
 export function normalizeStudy(st) {
   const def = DEFAULT_STUDY();
   for (const [k, v] of Object.entries(def)) if (!(k in st) || st[k] == null) st[k] = v;
   // zaten normal biçimdeki kayıtlar aynı nesne olarak kalır (açık düzenleyicideki başvurular bozulmaz)
   st.devices = (Array.isArray(st.devices) ? st.devices : []).map((d) => (d?.schema === TCC_SCHEMA && d.device?.settings && d.parametric?.model && d.curves && d.letThrough && d.source ? d : normalizeTccDevice(d))).map(followName);
+  uniqueIds(st);
   st.overlays = (Array.isArray(st.overlays) ? st.overlays : []).filter((o) => OVERLAY_DEFAULTS[o?.type]);
   for (const o of st.overlays) { const def = newOverlay(o.type); for (const [k, v] of Object.entries(def)) if (!(k in o)) o[k] = v; }
   if (!st.Ik || typeof st.Ik !== 'object') st.Ik = def.Ik;
@@ -75,13 +96,15 @@ function overlayDevice(st, o) {
  */
 export function runStudy(st, o = {}) {
   const models = st.devices.map((d) => tripModel(d));
-  const byId = new Map(st.devices.map((d, i) => [d.id, models[i]]));
+  const modelAt = (d) => models[st.devices.indexOf(d)]; // kimlikle değil nesneyle: aynı kimlikli iki cihaz karışmaz
   const Ikmax = +st.Ik?.max > 0 ? +st.Ik.max : null, Ikmin = +st.Ik?.min > 0 ? +st.Ik.min : null;
-  const opts = { Ikmax, Ikmin, table: st.table, gates: st.gates, Un: +st.Un || null, dt: +st.dt || 0 };
+  const Ikearth = +st.Ik?.earth > 0 ? +st.Ik.earth : +o.Ikearth > 0 ? +o.Ikearth : null; // elle girilen, yoksa panonun kısa devre hesabındaki değer (tccview)
+  const Iktop = Ikmax && Ikearth > Ikmax && !rangeBad(Ikmin, Ikmax) ? Ikearth : Ikmax; // toprak arızası akımı Ik maks'tan büyükse kablo da onunla denetlenir
+  const opts = { Ikmax, Ikmin, Ikearth, table: st.table, gates: st.gates, Un: +st.Un || null, dt: +st.dt || 0 };
   const pairs = studyPairs(st).map((p) => {
-    const res = evaluatePair(byId.get(p.up.id), byId.get(p.down.id), opts);
+    const res = evaluatePair(modelAt(p.up), modelAt(p.down), opts);
     const sugg = o.suggest === false || res.level === 'tam' || res.level === 'bilinmiyor' ? { items: [] } : suggestSettings(p.up, p.down, opts);
-    return { ...p, res, text: pairText(res), sugg: sugg.items };
+    return { ...p, res, ...pairLevel(res), text: studyPairText(res), textOut: studyPairText(res, { out: true }), sugg: sugg.items };
   });
   const checks = [];
   for (const ov of st.overlays) {
@@ -90,12 +113,12 @@ export function runStudy(st, o = {}) {
     const dev = overlayDevice(st, ov);
     if (c.error) { checks.push({ scope: ov.type, name: ov.label || ov.type, items: [{ status: 'bad', text: c.error }] }); continue; }
     if (!dev) continue;
-    const m = byId.get(dev.id);
-    const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax, Un: opts.Un, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
+    const m = modelAt(dev);
+    const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax: Iktop, Un: opts.Un, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
       : ov.type === 'trafo' ? trafoCheck(m, c) : motorCheck(m, c);
     // iki uç sağlansa da arıza aradaki akımda olabilir (PANO ve BOYUTLANDIR ile aynı kanıt)
-    if (ov.type === 'cable' && Ikmin && Ikmax > Ikmin && m.ok && c.k2S2 > 0 && ['Ik min', 'Ik maks'].every((k) => items.find((x) => x.key === k)?.status === 'ok')) {
-      const q = rangeGap(m, {}, Ikmin, Ikmax, { Un: opts.Un, lim: c.k2S2, limOk: c.k2S2 }), over = q?.lt?.i2t > c.k2S2 && !q.lt.soft && !q.lt.guess;
+    if (ov.type === 'cable' && Ikmin && Iktop > Ikmin && m.ok && c.k2S2 > 0 && ['Ik min', 'Ik maks'].every((k) => items.some((x) => x.key === k && (x.status === 'ok' || x.long)))) {
+      const q = rangeGap(m, {}, Ikmin, Iktop, { Un: opts.Un, lim: c.k2S2, limOk: c.k2S2 }), over = q?.lt?.i2t > c.k2S2 && !q.lt.soft && !q.lt.guess;
       if (q) items.push({ key: 'Ik', status: 'unchecked', text: `Ik min … Ik maks (${Math.round(q.Ik)} A): ${wstWhyText(over ? 'ARA' : withstandWhy(q.lt, c.k2S2), t)} — ${t('kontrol edilemedi')}` });
     }
     checks.push({ scope: ov.type, name: `${c.label} ↔ ${dev.name}`, items });
@@ -108,5 +131,5 @@ export function runStudy(st, o = {}) {
     if (items.length) checks.push({ scope: 'fuse', name: t('{name} — IEC 60269 kontrolleri', { name: d.name }), items });
   });
   const chart = tccChartModel(st, models, o.axes);
-  return { models, pairs, checks, chart, Ikmax, Ikmin };
+  return { models, pairs, checks, chart, Ikmax, Ikmin, Ikearth };
 }

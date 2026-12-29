@@ -20,7 +20,8 @@ import { validUid } from '../uid.js';
 import { dxfUidOptions } from '../uiddxf.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { nothingToCheck, emptyText } from '../verdict.js';
-import { projectSig } from '../tabs/projects.js';
+import { projSig, projectSaved } from '../resultwatch.js';
+import { errorsOutsideReport } from '../rules/openerr.js';
 
 const DEBOUNCE_MS = 600;
 
@@ -249,6 +250,16 @@ export function runCheck({ quiet = false } = {}) {
   emit();
   return R;
 }
+/**
+ * Elektrik hesap raporunun kapsamına girmeyen açık hatalar (src/elreport.js). Güncel denetim varsa onun sonucu kullanılır, kurallar ikinci kez
+ * çalışmaz; hiç denetlenmemiş projede yalnız bu iş için değerlendirilir (canlı denetim başlatılmaz).
+ */
+registry.openErrors = () => {
+  const H = getHost(), P = H?.project?.() || null;
+  if (!H) return [];
+  if (R.everRun) { if (R.stale) { cancelSchedule(); runCheck({ quiet: true }); } return errorsOutsideReport(R.findings, P); }
+  return errorsOutsideReport(evaluate(createContext({ doc: modelDoc(H), project: P }), evalOptions(H)).findings, P);
+};
 /** Bulgunun çizim başvuruları (pano/devre bulgularında bağlantı grafiğinden tembel) */
 export function findingEnts(f) { return resolveRefs(f, R.ctx); }
 
@@ -299,8 +310,7 @@ export function cancelSchedule() { clearTimeout(timer); timer = 0; }
 registerCommitHook(() => { schedule(); });
 // Pano projesi çizim işlemi olmadan da değişir (PANO ve hesap pencereleri): kayıtta içerik son denetimdekinden farklıysa bulgular eskidir (src/main.js savePanel)
 let checkedSig = null;
-const projSig = () => { try { const p = getHost()?.project?.(); return projectSig(p?.ext ? { ...p, ext: { ...p.ext, rules: undefined } } : p); } catch { return ''; } }; // ext.rules: yok sayma listesi, denetim girdisi değil
-registry.rulesProject = () => (R.everRun && projSig() !== checkedSig ? schedule() : false);
+registry.rulesProject = () => { for (const f of projectSaved) f(); return R.everRun && projSig() !== checkedSig ? schedule() : false; };
 /** Proje dışındaki hesap girdisi değişti (src/ext/sweeptray.js) */
 registry.rulesSchedule = () => schedule();
 

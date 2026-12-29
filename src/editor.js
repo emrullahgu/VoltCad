@@ -886,7 +886,7 @@ export class Editor {
     SEL.preparePickset(this, name, wantsSel, this._selDone); // Ü3.1: PICKFIRST
     const pre = name === 'stretch' ? SEL.stretchPickset(this) : null; // ESNET: kesişen pencereler ve ön seçim (Ü3.1, Ü3.2)
     if (name === 'stretch' && !pre) SEL.clearSelection(this);
-    if (wantsSel && this.sel.size === 0) {
+    if (wantsSel && this.sel.size === 0 && !(this._selDone && EXT.emptySel.has(name))) {
       this.pendingCommand = name;
       if (name === 'stretch') app.message(t('Esnetilecek nesneleri kesişen pencere (sağdan sola) ya da kesişen çokgenle seçin.'));
       SO.begin(this); // Ü3.2
@@ -954,8 +954,8 @@ export class Editor {
         const del = overkillIds(this.doc, ids);
         if (!del.length) { app.message(t('Çift veya sıfır uzunluklu nesne bulunamadı')); return; }
         this.doc.deleteIds(t('Overkill: {length} nesne', { length: del.length }), del);
-        this.sel.clear(); this.selectionChanged();
-        app.message((this.sel.size ? t('{n} çift/sıfır uzunluklu nesne silindi (seçimde)', { n: del.length }) : t('{n} çift/sıfır uzunluklu nesne silindi (tüm çizimde)', { n: del.length })));
+        const had = this.sel.size; this.sel.clear(); this.selectionChanged();
+        app.message((had ? t('{n} çift/sıfır uzunluklu nesne silindi (seçimde)', { n: del.length }) : t('{n} çift/sıfır uzunluklu nesne silindi (tüm çizimde)', { n: del.length })));
         return;
       }
       case 'purge': {
@@ -1149,7 +1149,7 @@ export class Editor {
     if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { softRequest(this.r); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); softRequest(this.r); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
-      if (this.sel.size) {
+      if (this.sel.size || EXT.emptySel.has(c)) {
         this._selDone = true;
         try { this.run(c); } finally { this._selDone = false; }
         if (this.tool || this.pendingCommand || this.lispSelect) return;
@@ -1458,8 +1458,8 @@ const TOOLS = {
         ed.app.textHeight = res.height;
         const lines = res.text.split('\n');
         const ents = lines.length > 1
-          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: currentTextStyle(ed.doc), lineSpacing: 1 }]
-          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, halign: 0, valign: 0, ...textFromStyle(ed.doc) }];
+          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: p[2] || 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: currentTextStyle(ed.doc), lineSpacing: 1 }]
+          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1], z: p[2] || 0 }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, halign: 0, valign: 0, ...textFromStyle(ed.doc) }];
         ed.doc.addEntities(t('Yazı'), ents);
       }
       ed.finishTool();
@@ -1750,7 +1750,7 @@ const TOOLS = {
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8));
       if (id == null) return;
-      const d = ed.doc, gone = d.constraints.filter((c) => c.a.id === id || c.b?.id === id);
+      const d = ed.doc, gone = d.constraints.filter((c) => c.a.id === id || c.b?.id === id || c.m?.id === id);
       if (!gone.length) { ed.app.message(t('Bu nesnede kısıtlama yok')); return; }
       const drop = () => { d.constraints = d.constraints.filter((c) => !gone.includes(c)); };
       drop();

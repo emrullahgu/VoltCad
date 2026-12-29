@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "Il prezzo unitario contrattuale è scritto con 4 decimali; per l'arrotondamento, il computo di {from} diventa un importo contrattuale di {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "Una quantità in {a} non può essere convertita in {b}; nessuna quantità è stata scritta. Correggere l'unità della voce o inserire la quantità a mano.",
+  "Onay anındaki fiyat farkı girdileri": "Dati di revisione prezzi all'approvazione",
+  "Karşılaştırma tarihi": "Data del confronto",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "Nel documento di uno stato di avanzamento approvato viene scritto il confronto salvato all'approvazione, non questo.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Prezzi unitari contrattuali arrotondati a 4 decimali: computo {from} {cur}, importo contrattuale congelato {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "Il prezzo unitario può avere al massimo 4 decimali",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "Lo stato di avanzamento n. {no} è stato approvato in una versione precedente: dati del progetto e delle parti, avvisi, coefficiente B, aliquote delle detrazioni e confronto delle quantità al momento dell'approvazione non sono registrati e quindi non sono riportati",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "Questo confronto non è aggiornato: il computo è cambiato dopo. Eseguirlo di nuovo.",
+  "Onay tarihi": "Data di approvazione",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "non conteggiata: per la voce è stata inserita una quantità cumulata",
+  "hesaba katılmadı: ifade hatalı": "non conteggiata: errore nell'espressione",
+  "hesaba katılmadı: kalem sözleşmede yok": "non conteggiata: voce non in contratto"
+}

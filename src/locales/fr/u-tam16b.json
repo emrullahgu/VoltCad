@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "Appareil de protection sans données de déclenchement : {list} — on ne sait pas s’il déclenche ; la sélectivité sur le chemin qu’il alimente n’a pas pu être vérifiée",
+  "bağlantı noktası enerjisiz": "le point de raccordement est hors tension",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "aucun point de raccordement choisi ; de la puissance est aussi injectée dans le réseau par {list}",
+  "evirici gücü Sr girilmemiş: {list}": "puissance Sr de l’onduleur non renseignée : {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "sélectivité NON VÉRIFIABLE — appareil sans données de déclenchement : {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} est alimenté par plusieurs chemins ({list}) — choisissez la source comme point de raccordement",
+  "{name}: kalkış tamamlanmadı": "{name} : démarrage non achevé",
+  "İhracat sınırı kontrol edilemedi: {why}": "La limite d’injection n’a pas pu être vérifiée : {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "limite supérieure (longueur / section de câble absente : {list})"
+}

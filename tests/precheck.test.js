@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
-import { examplePanel } from '../src/panel.js';
+import { examplePanel, computePanel } from '../src/panel.js';
 import { frameEntities, TB_LAYER } from '../src/titleblock.js';
 import {
   runPrecheck, precheckContext, statedScales, customizeProfile, registerPrecheckCheck, isTitleBlock, statusText, precheckCsv, PROFILES, PROFILE_IDS, CHECKS, CATEGORIES,
@@ -17,6 +17,9 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const FULL = { PROJE: 'Konut', YER: 'Ada 1 Parsel 2', PAFTA_NO: '01', PAFTA_ADI: 'Zemin kat', OLCEK: '1/100', MUELLIF: 'Müh. A', YAPI_SAHIBI: 'B', TARIH: '2026-12-22', CIZEN: 'C', KONTROL: 'D', REV: '0' };
 const META = { project: 'Konut', location: 'Ada 1', owner: 'B', author: 'Müh. A' };
 
+// Gerçek pencerenin yeri, eni ve baktığı yer de vardır. Önceki kurguda yalnız viewHeight / height yazılıydı: çizdirme böyle bir pencereyi
+// geçersiz sayıp hiç çizmez, yani "temiz" proje aslında boş pafta gönderiyordu (gpt-rc8_para.md bulgu 3).
+const VP = (viewHeight = 10000, height = 100) => ({ viewportCenter: { x: 200, y: 150, z: 0 }, width: 200, height, viewHeight, displayCenter: { x: 0, y: 0 } });
 /** Temiz proje: mm birimli, antetli pafta (1:100 pencere), dolu proje bilgileri, uygun pano */
 function cleanDoc(fields = FULL) {
   const d = new CadDocument();
@@ -24,12 +27,12 @@ function cleanDoc(fields = FULL) {
   d.addLayer('E-LINYE', '#ff5050'); d.addLayer('E-PANO', '#ffffff');
   d.addEntities('t', [{ type: 'LINE', layer: 'E-LINYE', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1000, y: 0, z: 0 } }]);
   const fr = frameEntities(d, 420, 297, fields);
-  d.layouts.push({ name: 'Pafta1', entities: fr, viewports: [{ viewHeight: 10000, height: 100 }] });
+  d.layouts.push({ name: 'Pafta1', entities: fr, viewports: [VP()] });
   return d;
 }
 // temiz projede Ze ve Ik3 de girili olmalı: eksikse otomatik kesme ve kesme kapasitesi denetlenemez
-// kısa devre dayanımı için cihazların I²t değeri de (A²s); yoksa EDAŞ profilinde uyarı kalır
-const temizPano = (i2t = 20000) => { const p = { ...examplePanel(), Ze: 0.2, Ik3: 5 }; p.circuits = p.circuits.map((c) => ({ ...c, ...(i2t ? { i2t } : {}) })); return p; };
+// kısa devre dayanımı için cihazların I²t değeri de (A²s); yoksa EDAŞ profilinde uyarı kalır. I²t tek bir şalterindir: In de seçilmiş olmalı (otomatik In'de kanıt sayılmaz)
+const temizPano = (i2t = 20000) => { const p = { ...examplePanel(), Ze: 0.2, Ik3: 5 }; const r = computePanel(p).rows; p.circuits = p.circuits.map((c, i) => ({ ...c, In: r[i].InUsed, ...(i2t ? { i2t } : {}) })); return p; };
 const run = (o) => runPrecheck({ project: { list: [temizPano()], meta: META }, profile: 'edas', ...o });
 const codes = (res, sev = null) => res.items.filter((f) => !sev || f.severity === sev).map((f) => f.code);
 const check = (res, code) => res.checks.find((c) => c.code === code);
@@ -78,7 +81,7 @@ test('antet yok: EDAŞ profilinde hata, genelde uyarı; pafta yok', () => {
 
 test('antet: her pafta ayrı denetlenir; model alanındaki antet paftayı karşılamaz', () => {
   const d = cleanDoc();
-  d.layouts.push({ name: 'P2', entities: [{ type: 'LINE', layer: TB_LAYER, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 9, y: 0, z: 0 } }], viewports: [{ viewHeight: 10000, height: 100 }] });
+  d.layouts.push({ name: 'P2', entities: [{ type: 'LINE', layer: TB_LAYER, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 9, y: 0, z: 0 } }], viewports: [VP()] });
   const of = (res) => res.items.filter((f) => f.code === 'PRE.TB.NONE');
   let L = of(run({ doc: d }));
   assert.equal(L.length, 1);
@@ -105,12 +108,13 @@ test('antet ölçeği: çok pencereli paftada yazan her ölçek bir pencerede ol
   assert.deepEqual(statedScales('Belirtildiği gibi'), []);
   const tb = (olcek) => {
     const d = cleanDoc({ ...FULL, OLCEK: olcek });
-    d.layouts[0].viewports = [{ viewHeight: 10000, height: 100 }, { viewHeight: 2000, height: 100 }]; // 1:100 ve 1:20
+    d.layouts[0].viewports = [VP(), VP(2000, 100)]; // 1:100 ve 1:20
     return run({ doc: d }).items.filter((f) => f.code === 'PRE.SCALE').length;
   };
   assert.equal(tb('1/50'), 1);
   assert.equal(tb('1/100, 1/50'), 1);
-  assert.equal(tb('1/100'), 0);
+  assert.equal(tb('1/100'), 1); // 1:20 pencere antette yazmıyor (tam18 bulgu 17)
+  assert.equal(tb('1/100, detaylar belirtilen ölçekte'), 0);
   assert.equal(tb('1/100, 1/20'), 0);
   assert.equal(tb('Belirtildiği gibi'), 0);
 });
@@ -124,7 +128,7 @@ test('DWG kökenli antet (öznitelik etiketleriyle) tanınır', () => {
 
 test('pafta numarası yinelenirse uyarı', () => {
   const d = cleanDoc();
-  d.layouts.push({ name: 'Pafta2', entities: frameEntities(d, 420, 297, FULL), viewports: [{ viewHeight: 10000, height: 100 }] });
+  d.layouts.push({ name: 'Pafta2', entities: frameEntities(d, 420, 297, FULL), viewports: [VP()] });
   const res = run({ doc: d });
   const f = res.items.find((x) => x.code === 'PRE.TB.SHEETNO');
   assert.ok(f);
@@ -197,10 +201,10 @@ test('birim ve ölçek: birimsiz hata, inç uyarı, standart dışı ölçek ve 
   res = run({ doc: d });
   assert.ok(res.items.some((f) => f.code === 'PRE.UNIT' && f.severity === 'warning'));
   d.units = 4;
-  d.layouts[0].viewports = [{ viewHeight: 13300, height: 100 }]; // 1:133
+  d.layouts[0].viewports = [VP(13300, 100)]; // 1:133
   res = run({ doc: d });
   assert.ok(res.items.some((f) => f.code === 'PRE.SCALE' && /1:133 standart değil/.test(f.message)));
-  d.layouts[0].viewports = [{ viewHeight: 10000, height: 100 }]; // 1:100, antette 1/50
+  d.layouts[0].viewports = [VP()]; // 1:100, antette 1/50
   res = run({ doc: d });
   assert.ok(res.items.some((f) => f.code === 'PRE.SCALE' && /antette ölçek 1\/50/.test(f.message)));
   d.layouts[0].viewports = [];

@@ -84,12 +84,13 @@ test('GESDC: OG bağlantıda boş trafo gücü denetimi düşürmez', () => {
 test('GESDC: gerilim düşümü sınırını sağlayan kesit yoksa sonuç uygun değildir; %100 ve üstü düşüm hatadır', () => {
   const a = ges(), r = ges({ L: 2000 }), k = kod(r, 'PVE.AC.VD');
   assert.notEqual(a.ok, false, 'olağan hat etkilenmez'); assert.equal(k.ok, false); assert.equal(k.severity, 'error'); assert.equal(r.ok, false); assert.match(k.message, /tablo kesiti yok/);
-  assert.equal(kod(ges({ L: 200, S: 4 }), 'PVE.AC.VD').severity, 'warning', 'elle seçilen kesitte sınır aşımı uyarıdır');
+  // ürün kararı (rc.8): aşılan gerilim düşümü sınırı, kesit elle girilmiş olsa da uygunsuzluktur (önceden 'warning' bekleniyordu)
+  assert.equal(kod(ges({ L: 200, S: 4 }), 'PVE.AC.VD').severity, 'error', 'elle seçilen kesitte de sınır aşımı hatadır');
   assert.equal(kod(ges({ L: 2000, S: 4 }), 'PVE.AC.VD').severity, 'error');
   const d = kod(ges({}, { string: { L: 20000, S: 4 } }), 'PVE.STR.VD'); assert.equal(d.ok, false); assert.equal(d.severity, 'error', 'DC string kablosu');
   // otomatik DC kesitinde de sınırı sağlayan kesit yoksa sonuç uygun değildir (8 km: 240 mm² ile %2)
   const o = ges({}, { string: { L: 8000 } }), q = kod(o, 'PVE.STR.VD'); assert.equal(o.ok, false); assert.equal(q.severity, 'error'); assert.match(q.message, /tablo kesiti yok/);
-  const elle = kod(ges({}, { string: { L: 200, S: 4 } }), 'PVE.STR.VD'); assert.equal(elle.ok, false); assert.equal(elle.severity, 'warning', 'elle seçilen DC kesiti uyarıdır');
+  const elle = kod(ges({}, { string: { L: 200, S: 4 } }), 'PVE.STR.VD'); assert.equal(elle.ok, false); assert.equal(elle.severity, 'error', 'elle seçilen DC kesitinde de hatadır');
   const kutu = (L) => ges({}, { combiner: 'yes', string: { L: 20 }, main: { L } }); assert.equal(kod(kutu(9000), 'PVE.MAIN.VD').severity, 'error'); assert.equal(kod(kutu(50), 'PVE.MAIN.VD').ok, true);
 });
 

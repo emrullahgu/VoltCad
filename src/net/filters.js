@@ -18,7 +18,7 @@
 //   Faz (yıldız eşdeğeri) büyüklükleri: Vc,h = Ic,h·Xc/h;  Vrms = √ΣVc,h²;  Vtepe = Σ Vc,h (aritmetik, en kötü açı);
 //   Irms = √ΣIc,h²;  kvar = 3·Vrms·Irms;  anma: Ur/√3, Ir = Qr/(√3·Ur), Qr.
 import { dutyLimits } from './harmlimits.js';
-import { t } from '../i18n.js';
+import { t, numIn } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
@@ -92,7 +92,7 @@ export function designFilter(o = {}) {
     Xc, XL, R, q: hn ? q : null, L: XL / w, Cy: 1 / (w * Xc), Cd: 1 / (w * Xc) / 3, I1, Ir: (Qr * 1e3) / (SQ3 * Ur),
     QL: 3 * I1 * I1 * XL / 1e3, // reaktör reaktif gücü [kvar] = Qeff·p/(1 − p)
   };
-  if (pos(o.Ur) && Ur < Uc1 - 1e-9) out.warnings.push(t('Kondansatör anma gerilimi {Ur} V < U/(1 − p) = {Uc1} V — kondansatör sürekli aşırı gerilimde', { Ur, Uc1: Uc1.toFixed(1) }));
+  if (pos(o.Ur) && Ur < Uc1 - 1e-9) out.warnings.push(t('Kondansatör anma gerilimi {Ur} V < U/(1 − p) = {Uc1} V — kondansatör sürekli aşırı gerilimde', { Ur: numIn(t, +Ur), Uc1: numIn(t, Uc1, 1) }));
   return out;
 }
 

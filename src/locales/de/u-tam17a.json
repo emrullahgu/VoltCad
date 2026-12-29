@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "Keine Stromkreisnummer",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "PEN-Querschnitt nicht eingegeben – nicht prüfbar",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "PEN-Querschnitt im Feld S_PE oder den Kabelnamen mit Aderzahl eingeben",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "PEN-Querschnitt erhöhen oder N und PE getrennt führen (5-adriges Kabel)",
+  "yük akışı yakınsamadı — kontrol edilemedi": "Lastfluss nicht konvergiert – nicht prüfbar",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}: Quellenspannung ergibt 0 oder ist negativ – Uop und Stufenwert korrigieren; Spannungsergebnisse nicht prüfbar",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: PEN-Querschnitt nicht eingegeben – Mindestquerschnitt {Smin} mm² {mat} nicht prüfbar",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}: PEN-Leiter der Zuleitung muss {mat} ≥ {Smin} mm² sein – Querschnitt {S} mm²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: PEN-Querschnitt der Zuleitung nicht eingegeben – Mindestquerschnitt {Smin} mm² {mat} nicht prüfbar",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}: Auslastung {loading} % in Phase {phase} (I = {I} A > Ir = {Ir} A); dreiphasig gesamt {total} %",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "Stromkreisliste {panel}: Zeile {n} hat keine Stromkreisnummer ({desc}) – in den Berechnungen als {no} geführt",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "Transformator in Phase {phase} überlastet: Leistungsbedarf der versorgten Verteiler ({list}) in dieser Phase {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; dreiphasig gesamt {S} kVA",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "Transformatorleistung nicht prüfbar: Leistungsbedarf der versorgten Verteiler ({list}) in Phase {phase} {S1} kVA > Sr / 3 = {lim} kVA; Wirkleistung {P1} kW, das Ergebnis hängt von der Kompensation ab"
+}

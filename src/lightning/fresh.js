@@ -88,6 +88,7 @@ export function lpsStale(st, doc) {
     if (!r || !pass(r)) continue;
     const c0 = LPS[r.cls];
     if (cur && !(c0 && c0.R <= cur.R && c0.w <= cur.w && c0.d <= cur.d)) { out[k] = 'cls'; continue; }
+    if (k === 'section' && r.height === 0) { out[k] = 'none'; continue; } // eski sürüm: yalnız düz çatı parçası zemin sayılıp "korunuyor" yazılmış
     if (!doc?.items) continue;
     if (!Array.isArray(r.src?.need) || !Array.isArray(r.src.box)) { out[k] = 'none'; continue; }
     const s = scan(doc, r.src.box);

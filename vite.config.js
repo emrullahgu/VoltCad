@@ -4,6 +4,7 @@ import zlib from 'node:zlib';
 import { defineConfig } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs'; // i18n/core: boot.js → main.js modulepreload
 import copyLocales from './tools/vite-locales.mjs'; // i18n/misc: Electron ana süreci için dist/locales/<dil>/*.json
+import helpPages from './tools/vite-help-pages.mjs'; // programdaki yardım sayfaları: dist/yardim/<ad>.md
 import { OCCT_CACHE_NAME } from './src/brep/manifest.js'; // occt-runtime: kalıcı OCCT önbelleği adı
 import { SW_PRECACHE_EXCLUDE, buildPlan, budgetReport, swSource as pwaSwSource, fmtMB } from './src/pwa/plan.js'; // pwa-kabuk
 import { shareTargetSwSource } from './src/platform/files.js'; // pwa-dosya: Web Share Target POST alıcısı
@@ -90,5 +91,5 @@ export default defineConfig({
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
   optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
-  plugins: [serviceWorker(), preloadMain(), copyLocales()],
+  plugins: [serviceWorker(), preloadMain(), copyLocales(), helpPages()],
 });

@@ -161,7 +161,7 @@ const panoCrit = (q) => ({
   c1: q.warnIn || q.okIz === false || q.i2?.ok === false ? 'bad' : q.okIz == null || q.I == null ? 'unchecked' : 'ok',
   c2: q.wst?.status,
   c3: q.loopMiss || !q.loop ? 'unchecked' : q.loop.ok || q.loop.okAny || q.loop.viaRcd ? 'ok' : 'bad',
-  c4: over(q.pct, q.lim) || over(q.cumMax, q.limT) ? 'bad' : q.pct == null || q.cumMiss ? 'unchecked' : 'ok',
+  c4: over(q.pctMax ?? q.pct, q.lim) || over(q.cumMax, q.limT) ? 'bad' : q.pct == null || q.cumMiss ? 'unchecked' : 'ok',
 });
 /**
  * Doğru olan ayrılıklar; başkası hatadır.

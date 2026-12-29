@@ -105,15 +105,16 @@ Bina Pd = Σ_kök Pt · kb,   Sd = Σ_kök (Pt / cosφ) · kb,   I = Sd / (√3 
 ```
 
 `kb` "kök panolar arası eşzamanlılık" alanıdır (vars. 1; yalnız özet ve trafo önerisinde kullanılır).
+Gücü girilmemiş devre varsa talep yalnız alt sınırdır ("≥"): devreler listelenir, trafo önerilmez ve yük KAYIPRAPOR'a aktarılmaz.
 Trafo önerisi <!-- geliştirici -->`src/net/sources.js` `selectTransformer` ile yapılır <!-- /geliştirici -->(kd = 1; eşzamanlılık talepte uygulandı):
-Sgerek = Sd · (1 + yedek) / βmax.
+Sgerek = Sd · (1 + yedek) / βmax. Gücü girilmemiş devre varken trafo önerilmez; yük beklenmeyen satırın açıklaması "Yedek", "Yedek linye", "Rezerv" ya da "Boş" olmalıdır.
 
 ### Beslenen hesaplar
 
 | Hesap | Nasıl |
 |---|---|
 | Pano cetveli, tek hat, CSV, kolon şeması, metraj, hesap raporu | Pt, cos φ, It ve ana şalter doğrudan değişir |
-| Kayıp raporu (KAYIPRAPOR) | Trafo yükü `Sload = Σ kök Pt/cos` zaten talepten gelir; pano besleme akımı etkin k ile (`src/losses.js`). "KAYIPRAPOR trafo seçimine aktar" düğmesi bina talebini (kb dahil) elle yük olarak yazar |
+| Kayıp raporu (KAYIPRAPOR) | Trafo yükü `Sload = Σ kök Pt/cos` zaten talepten gelir; pano besleme akımı etkin k ile (`src/losses.js`). "KAYIPRAPOR trafo seçimine aktar" düğmesi bina talebini (kb dahil) yuvarlamadan elle yük olarak yazar |
 | Yük akışı (YUKAKISI) | Bara girişi eşzamanlılığı `ks` yerine etkin `k = Pt/Pk` (k = 0 da geçerlidir, ör. yalnız yedek devreler) |
 | Sonraki birimler | `getDemandSummary()` (ext-api) |
 

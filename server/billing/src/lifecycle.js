@@ -153,7 +153,7 @@ export function entitlementFor(sub, { now, policy }) {
   let active = false;
   if (sub.status === 'trialing') { validUntil = sub.trialEnd ?? sub.periodEnd; active = validUntil == null || now < validUntil; }
   else if (sub.pendingPayment) active = false; // hiç ödenmemiş: past_due ek süresi de yok
-  else if (sub.status === 'active') { validUntil = sub.periodEnd; active = validUntil == null || now < validUntil + DAY_MS; }
+  else if (sub.status === 'active') { validUntil = sub.periodEnd; active = validUntil == null || now < (sub.cancelAtPeriodEnd ? validUntil : validUntil + DAY_MS); } // accessUntil ile aynı: dönem sonu iptalinde pay yok
   else if (sub.status === 'past_due') { validUntil = (sub.pastDueSince ?? now) + policy.pastDueGraceDays * DAY_MS; active = now < validUntil; }
   const plan = sub.plan === 'team' || sub.plan === 'education' ? 'pro' : sub.plan;
   return {

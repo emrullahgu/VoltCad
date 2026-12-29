@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "地形上の配置が不適合、または確認できません",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "GESYERLES ウィンドウで不足している値を入力するか、配置を変更して配置し直してください。理由の横の「図面に表示」でその架台を選択できます",
+  "Yerleşim eksik veriyle yapıldı": "データが不足したまま配置されました",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "GESYERLES ウィンドウで不足している値を入力し、配置し直してください",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "モジュールの寸法はサンプル値です。選択したモジュールのデータシートの寸法が入力されていません",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "ストリングを構成せずに配置されました。DCケーブルは計算されていません",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "DCケーブル損失はGESDCのストリングケーブル長 {a} m で求めた値です。図面の最長ストリング経路は {b} m で、差は最大 {w} ポイントです",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "DCケーブル損失は確定値ではありません: GESDCのストリングケーブル長は {a} m、図面の最長ストリング経路は {b} m です。計算には {a} m で求めた {v} % を使用しました。全ストリングが {b} m の場合は {w} % です。GESDC ウィンドウで図面の最長経路を使用し、再計算してください",
+  "Kayıtlı yıllık verim kesin değil": "保存された年間発電量は確定値ではありません",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "不足している値を入力し、{cmd} で再計算してください",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: 保存された年間発電量は確定値ではありません。不足項目: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "数値に桁区切りがあります: Excelで列の表示形式から桁区切りを外し、ファイルを保存し直してください (例: 482000,92)"
+}

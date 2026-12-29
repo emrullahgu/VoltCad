@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: Die Anordnung in der Zeichnung wurde mit einem früheren Moduldatensatz erstellt; das Modul im STRING-Entwurf ist {b} — mit GESYERLES neu platzieren",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "Höhe des gefangenen Punkts (0 Z-Wert des Objekts, 1 aktuelle Erhebung)",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "Höhe des gefangenen Punkts übernommen: Z = {z} (OSNAPZ = 1 setzen, um auf der aktuellen Erhebung zu zeichnen)",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   Schräglänge {len}"
+}

@@ -505,12 +505,13 @@ export function driverCurrent(d, cfg = DEFAULT_INRUSH) {
 export function maxDriversPerMcb(d, mcb, cfg = DEFAULT_INRUSH) {
   if (!d || !mcb) return { n: null, by: null, nInrush: null, nSteady: null, Itrip: null, k: null };
   const key = mcbKey(mcb.curve, mcb.In);
-  const tab = d.maxPerMcb?.[key];
+  const mult = Math.max(1, finite(cfg?.simultaneous, 1)), row = d.maxPerMcb?.[key]; // eşzamanlılık çarpanı circuitInrush ile aynı
+  const tab = Number.isInteger(row) ? Math.floor(row / mult + 1e-9) : row;
   const Iin = driverCurrent(d, cfg);
   const nSteady = Iin > 0 && mcb.In > 0 ? Math.floor(mcb.In / Iin + 1e-9) : null;
   if (Number.isInteger(tab)) return { n: tab, by: 'uretici', nInrush: tab, nSteady, Itrip: null, k: null };
   const Itrip = tripPeak(mcb.curve, mcb.In, d.tw, cfg);
-  const nInrush = Itrip != null && d.Ipeak > 0 ? Math.floor(Itrip / d.Ipeak + 1e-9) : null;
+  const nInrush = Itrip != null && d.Ipeak > 0 ? Math.floor(Itrip / (d.Ipeak * mult) + 1e-9) : null;
   let n = nInrush, by = nInrush != null ? 'ani' : null;
   if (nSteady != null && (n == null || nSteady < n)) { n = nSteady; by = 'surekli'; }
   return { n, by, nInrush, nSteady, Itrip, k: pulseFactor(d.tw, cfg?.pulse) };
@@ -544,6 +545,7 @@ export function circuitInrush(c, lib, mcb, cfg = DEFAULT_INRUSH) {
   if (known.length === 1 && Number.isInteger(get(known[0][0]).maxPerMcb?.[mcbKey(mcb.curve, mcb.In)])) {
     nMax = get(known[0][0]).maxPerMcb[mcbKey(mcb.curve, mcb.In)];
     ratio = nMax > 0 ? (known[0][1] * mult) / nMax : Infinity;
+    nMax = Math.floor(nMax / mult + 1e-9); // ratio > 1 ⇔ adet > nMax
     by = 'uretici';
   } else {
     const withPk = known.filter(([id]) => get(id).Ipeak > 0);
@@ -565,7 +567,7 @@ export function circuitInrush(c, lib, mcb, cfg = DEFAULT_INRUSH) {
       if (noTable.length === known.length) return { ...base, status: 'unchecked', steady, text: txt };
       base.partial = txt;
     }
-    if (known.length === 1 && withPk.length === 1) nMax = Math.floor(Itrip / get(known[0][0]).Ipeak + 1e-9);
+    if (known.length === 1 && withPk.length === 1) nMax = Math.floor(Itrip / (get(known[0][0]).Ipeak * mult) + 1e-9);
     by = 'ani';
   }
   const warn = finite(cfg?.warn, 0.9);

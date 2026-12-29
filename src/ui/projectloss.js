@@ -8,7 +8,7 @@ import { t } from '../i18n.js';
 const accepted = new WeakMap(); // belge → bu oturumda kabul edilen liste
 
 /** DWG'ye yazılmayacak proje verisi [ad]; yoksa boş */
-export const projectLoss = (doc) => (doc ? dxfDataLoss(doc, registry.nativeHooks, { project: !!registry.fileTabs?.hasProject?.() }).lost : []);
+export const projectLoss = (doc) => (doc ? dxfDataLoss(doc, registry.nativeHooks, { project: registry.fileTabs?.projectParts?.() || !!registry.fileTabs?.hasProject?.() }).lost : []);
 export const projectLossText = (list) => t('Yalnız .vcad dosyasında saklanan proje verisi yazılmaz: {list}', { list: list.join(', ') });
 export const VCAD_ADVICE = () => t('Kayıpsız saklamak için VoltCAD projesi (.vcad) olarak kaydedin.');
 /** Süren kayıt bitince .vcad kaydını açar */

@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "Nicht übernommene Zeilen: {n}; {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "%e und Σ%e mit Phasenangabe sind der Spannungsfall der am stärksten belasteten Phase einschließlich Neutralleiterstrom; der Grenzwert wird auch damit geprüft. Ohne Phasenangabe ist die Last symmetrisch"
+}

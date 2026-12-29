@@ -1,0 +1,5 @@
+{
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "For a circuit where no load is expected, enter Spare as the description",
+  "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "The {Vt} V/cell table is valid with {n} cells for Umin = {U} V at most: if the loads allow it, enter this value in the Umin [V] field",
+  "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "The DC arc minimum value applies only to the entered arc duration: if the clearing time differs at the actual current, the energy can be smaller or larger"
+}

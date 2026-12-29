@@ -6,6 +6,7 @@
 // Okunamayan hiçbir satır sessizce atlanmaz: satır numarası ve nedeniyle `bad` listesindedir.
 import { t } from '../i18n.js';
 import { parseXml } from '../catalog-import.js';
+import { grouped, groupedWhy, decimalJudge } from './numgroup.js';
 
 /** Dosya baytları → metin: UTF-16 (BOM'lu), UTF-8 (kesin), olmazsa windows-1254 (main.js decodeText kuralı) */
 export function decodeTerrainText(buffer) {
@@ -91,7 +92,7 @@ export function sniffPoints(text) {
   const rows = lines.map((l) => cellsOf(l, sep)), isData = (r) => numCount(r) >= 2;
   const first = rows.findIndex(isData), data = rows.filter(isData), sample = rows.slice(0, 8);
   const cols = Math.min(30, [...sample, ...data].reduce((m, r) => Math.max(m, r.length), 0));
-  const out = (map, sure, why) => ({ sep, cols, header: first > 0, sample, map, sure, why });
+  const out = (map, sure, why) => ({ sep, cols, header: first > 0, sample, map, sure, why: !(map.x != null && sure) && rows.some((r) => r.some(grouped)) ? groupedWhy() : why });
   if (first < 0) return out({}, false, t('dosyada koordinat satırı bulunamadı'));
   const R = data.length;
   const st = Array.from({ length: cols }, (_, c) => {
@@ -152,7 +153,7 @@ export function sniffPoints(text) {
  * Nokta satırlarını okur.
  * @param {{no?, x, y, z?, desc?}} map sütun numaraları (0'dan); x = sağa, y = yukarı
  * @param {{sep: string, header?: boolean, k?: number}} o header: baştaki başlık satırları sayılıp geçilir; k: metre / dosya birimi
- * @returns {{pts: {no: string, x: number, y: number, z: number|null, desc: string}[], lines: number, bad: {line: number, text: string, why: string}[], noZ: number, head: number, errors: string[]}}
+ * @returns {{pts: {no: string, x: number, y: number, z: number|null, desc: string}[], lines: number, bad: {line: number, text: string, why: string}[], noZ: number, head: number, errors: string[], note?: string}}
  *   lines: boş olmayan satır sayısı = pts + bad + head; noZ: kotu olmayan nokta (pts içindedir, z null)
  */
 export function readPoints(text, map, { sep, header = false, k = 1 } = {}) {
@@ -163,17 +164,21 @@ export function readPoints(text, map, { sep, header = false, k = 1 } = {}) {
   if (new Set(used).size !== used.length) { res.errors.push(t('Bir sütun iki ayrı değer için seçilmiş')); return res; }
   const S = sep || sepOf(L.slice(0, 5000)), last = Math.max(...used), at = [];
   const bad = (i, why) => res.bad.push({ line: i + 1, text: L[i].trim().slice(0, 200), why });
+  const cells = L.map((l) => (l.trim() ? cellsOf(l, S) : null)), koor = (c) => [c[M.x], c[M.y], M.z == null ? '' : c[M.z]];
+  const J = S === ',' ? null : decimalJudge(cells.filter((c) => c && numCount(c) + c.filter(grouped).length >= 2).map(koor), 9000 / k); // virgül ayraçlı dosyada nokta ondalıktır
+  if (J?.note) res.note = J.note;
   for (let i = 0; i < L.length; i++) {
-    if (!L[i].trim()) continue;
+    const c = cells[i]; if (!c) continue;
     res.lines++;
-    const c = cellsOf(L[i], S), x = num(c[M.x] ?? ''), y = num(c[M.y] ?? '');
+    const x = num(c[M.x] ?? ''), y = num(c[M.y] ?? '');
     if (x == null || y == null) {
-      if (header && !at.length && !res.bad.length && numCount(c) < 2) { res.head++; continue; }
-      bad(i, t('sağa ya da yukarı değeri okunamadı')); continue;
+      if (header && !at.length && !res.bad.length && numCount(c) < 2 && !c.some(grouped)) { res.head++; continue; }
+      bad(i, [c[M.x], c[M.y]].some(grouped) ? groupedWhy() : t('sağa ya da yukarı değeri okunamadı')); continue;
     }
+    const why = J?.why(koor(c)); if (why) { bad(i, why); continue; }
     const zs = M.z == null ? '' : c[M.z] ?? '';
     let z = num(zs), desc = M.desc == null ? '' : S === ' ' && M.desc === last ? c.slice(M.desc).join(' ') : c[M.desc] ?? '';
-    if (z == null && /\d/.test(zs) && /^[-+.,\d]/.test(zs)) { bad(i, t('kot değeri okunamadı')); continue; }
+    if (z == null && /\d/.test(zs) && /^[-+.,\d]/.test(zs)) { bad(i, grouped(zs) ? groupedWhy() : t('kot değeri okunamadı')); continue; }
     if (z == null && S === ' ' && M.desc === M.z + 1) desc = c.slice(M.z).join(' '); // kotsuz satır: açıklama bir sütun öne kaymış
     if (z != null && !(z * k > -1000 && z * k < 9000)) { bad(i, t('kot olanaksız (−1000 … 9000 m dışında)')); continue; }
     if (z == null) z = null; else z *= k;

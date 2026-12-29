@@ -173,7 +173,7 @@ test('GESDC: birleştirici kutu varken ana DC kablo boyu boş / 0 ise ΔU deneti
 });
 
 test('GESDC: boşaltılan string / AC kablo boyu ve sınır varsayılana dönmez', () => {
-  for (const [cfg, k] of [[{ string: { L: null } }, 'PVE.STR.VD'], [{ string: { L: 0 } }, 'PVE.STR.VD'], [{ vd: { string: null } }, 'PVE.STR.VD'], [{ vd: { total: '' } }, 'PVE.VD.TOTAL'], [{ ac: { L: 0 } }, 'PVE.AC.VD'], [{ ac: { vdLimit: null } }, 'PVE.AC.VD']]) {
+  for (const [cfg, k] of [[{ string: { L: null } }, 'PVE.STR.VD'], [{ string: { L: 0 } }, 'PVE.STR.VD'], [{ string: { S: 25 }, vd: { string: null } }, 'PVE.STR.VD'], [{ vd: { total: '' } }, 'PVE.VD.TOTAL'], [{ ac: { L: 0 } }, 'PVE.AC.VD'], [{ ac: { vdLimit: null } }, 'PVE.AC.VD']]) {
     const r = elek(cfg);
     assert.equal(kod(r, k)[0]?.ok, null, `${k} ${JSON.stringify(cfg)}`); assert.equal(r.ok, null);
   }
@@ -364,7 +364,9 @@ test('GESDC: gerekli aşırı akım koruması yoksa karar "uygun (uyarılarla)" 
   assert.equal(kod(r, 'PVE.FUSE.NEED')[0].severity, 'error'); assert.equal(r.ok, false);
   const oto = elek({});
   assert.equal(oto.ok, true, 'STRING\'deki PV.REV, GESDC sigortayla çözünce taşınmaz');
-  assert.match(JSON.stringify(buildPvSld(elek({ string: { S: 2.5 }, vd: { string: 0.1 } }), { s: 1, origin: [0, 0] }).ents), /UYARILARLA.*PVE\.STR\.VD/);
+  // Ürün kararı (rc.8): aşılan gerilim düşümü sınırı, kesit elle girilmiş olsa da uygunsuzluktur; önceden "uygun (uyarılarla)" bekleniyordu
+  const vd = elek({ string: { S: 2.5 }, vd: { string: 0.1 } }), sema = JSON.stringify(buildPvSld(vd, { s: 1, origin: [0, 0] }).ents);
+  assert.equal(vd.ok, false); assert.equal(kod(vd, 'PVE.STR.VD')[0].severity, 'error'); assert.match(sema, /UYGUN OLMAYAN denetimler var/); assert.doesNotMatch(sema, /UYARILARLA/);
 });
 
 test('GESDC: evirici akım, güç ve gerilimi bağdaşmıyorsa AC tarafı onaylanmaz', () => {

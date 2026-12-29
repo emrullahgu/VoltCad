@@ -1,0 +1,7 @@
+{
+  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "Класс токоограничения и Icn относились к прежней записи каталога и удалены: {list}",
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "На этом компьютере хранятся данные проекта копии, экспортированной под именем «{name}»: {panels} ({when}). С тех пор содержимое файла изменилось; это может быть и другой чертёж. Относятся ли эти данные к открываемому файлу?",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}Сечение кабеля увеличено для соблюдения предела суммарного падения напряжения DC ({total} %): {list}",
+  "String kablosu": "Кабель стринга",
+  "Ana DC kablosu": "Главный кабель DC"
+}

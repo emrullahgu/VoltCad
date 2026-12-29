@@ -111,7 +111,12 @@ export function bmpOf({ w, h, rgba }) {
   o.set(rgba.subarray(0, n), 122);
   return o;
 }
-const fromBmpOf = (b) => { const v = new DataView(b.buffer, b.byteOffset); const w = v.getInt32(18, true), h = -v.getInt32(22, true); return b[10] === 122 && h > 0 ? { w, h, rgba: b.slice(122, 122 + w * h * 4) } : null; };
+/** bmpOf'un tersi; başka biçimdeki BMP (24 bit, BGRA …) null — tuvalden okunur */
+export const fromBmpOf = (b) => {
+  if (b.length < 122) return null;
+  const v = new DataView(b.buffer, b.byteOffset), w = v.getInt32(18, true), h = -v.getInt32(22, true), n = 122 + w * h * 4;
+  return [[10, 122], [14, 108], [26, 0x200001], [30, 3], [54, 0xff], [58, 0xff00], [62, 0xff0000], [66, 0xff000000]].every(([i, x]) => v.getUint32(i, true) === x) && w > 0 && h > 0 && b.length >= n ? { w, h, rgba: b.slice(122, n) } : null;
+};
 
 /** Çizimdeki resimlerin ilkellerini yeniden kurar (değişti işareti konmaz) */
 export function rebuildImages(doc, extra = []) {

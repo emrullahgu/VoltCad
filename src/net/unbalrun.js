@@ -3,7 +3,7 @@
 // Ayrı modüldür: unbal.js ↔ model.js ↔ loadflow.js içe aktarma döngüsü oluşmasın. Belge: docs/features/unbal1.md
 import { topology } from './opmodes.js';
 import { buildLfNetwork, normalizeLfSettings, pickMode, solveLoadFlow, summarize, runLoadFlow, addCapLoad } from './loadflow.js';
-import { solveUnbalanced, summarizeUnbal, fromLfNetwork, normalizeUbSettings, ubFindings } from './unbal.js';
+import { solveIslands, lfSource, fromLfNetwork, normalizeUbSettings, ubFindings } from './unbal.js';
 import { affectedNodes, connectedNodes, idealSourceNodes } from './eksikboy.js';
 import { t } from '../i18n.js';
 
@@ -41,8 +41,7 @@ export function runUnbalanced({ M, mode = null, settings = {}, lfSettings = {}, 
     issues.push({ code: 'noSource', severity: 'error', text: t('Enerjili kaynak yok — dengesiz akış yapılamadı'), ids: [], source: 'unbal' });
     return { settings: st, mode: md, T, net: conv.net, R: null, S: null, issues, findings: issues.filter((i) => i.severity !== 'info') };
   }
-  const R = solveUnbalanced(conv.net, { maxIt: st.maxIt, tol: st.tol, diversity: lst.diversity });
-  const S = summarizeUnbal(R);
+  const { R, S } = solveIslands(conv.net, B.net.sources.map(lfSource), { maxIt: st.maxIt, tol: st.tol, diversity: lst.diversity });
   // Hat tanımı empedansı kendisi veren dalda kablo boyu / kesiti gerekmez; kalan bilinmeyen dalların beslediği düğümler işaretlenir
   const cable = new Set(conv.net.branches.filter((b) => b.meta?.lineType === 'cable').map((b) => b.id));
   const unknown = B.unknown.filter((u) => cable.has(u.id)), given = new Set(B.unknown.filter((u) => !cable.has(u.id)).map((u) => u.id));

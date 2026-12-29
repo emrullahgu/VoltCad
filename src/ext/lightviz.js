@@ -7,6 +7,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerView3DAddon, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { typesFromLibrary, parsePhotometryEx } from '../light/phfile.js';
 import { prepareScene, illuminanceAt, measureSpec, evalGrid } from '../light/illum.js';
 import { gridField, isolines, parseLevels } from '../photometry.js';
@@ -44,6 +45,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.settings)) s.settings[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const num = (v, d) => { const x = parseNum(String(v ?? '')); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : d; };
 
@@ -110,6 +112,7 @@ const unitLabel = (res) => `${res.mSpec?.label || res.measure || 'E'} [lx]`;
 
 registerCommand(['SAHTERENK', 'SAHTE_RENK', 'FALSECOLOR', 'RENKHARITA', 'RENKHARİTA'], 'falsecolor');
 registerAction('falsecolor', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const res = needResult(app);
   if (!res) return;
   falseColorDialog(res);
@@ -193,6 +196,7 @@ function falseColorDialog(res) {
 
 registerCommand(['IZOLUKS', 'İZOLÜKS', 'ISOLUX', 'ESAYDINLIK', 'EŞAYDINLIK'], 'isolux');
 registerAction('isolux', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const res = needResult(app);
   if (!res) return;
   isoluxDialog(res);
@@ -400,6 +404,7 @@ registerTool('lvk_place', (ed) => ({
 
 registerCommand(['FOTOKATI', 'FOTOMETRIKKATI', 'FOTOMETRİKKATI', 'PHOTOSOLID'], 'photosolid');
 registerAction('photosolid', (ed, app) => {
+  if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const S = store(), st = S.settings;
   const res = needResult(app);
   if (!res) return;

@@ -22,7 +22,7 @@
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { csvRow, csvValue } from '../csvout.js';
 import { toOut } from '../i18nout.js';
-import { judge, overall } from '../verdict.js';
+import { overall } from '../verdict.js';
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
@@ -194,10 +194,12 @@ export function runFlicker({ rows = [], settings = {}, missing: gone = [] } = {}
       pst: pst <= L.pst + 1e-12,
       plt: l.plt <= L.plt + 1e-12,
       dmax: Math.abs(r.d) <= L.dmax + 1e-12,
-      dc: r.dc == null || r.dc <= L.dc + 1e-12,
-      tmax: r.tmax == null || r.tmax <= L.tmax + 1e-12,
+      // girilmeyen dc / Tmax bilinmiyor; yalnız dmax sınırladığında sağlanır (dc ≤ dmax; dmax ≤ %3,3 ise d(t) %3,3'ü hiç aşmaz, Tmax = 0)
+      dc: num(r.dc) == null ? (Math.abs(r.d) <= L.dc + 1e-12 ? true : null) : +r.dc <= L.dc + 1e-12,
+      tmax: num(r.tmax) == null ? (Math.abs(r.d) <= D_TMAX + 1e-12 ? true : null) : +r.tmax <= L.tmax + 1e-12,
     };
-    return { ...r, F, perHour, tf: a.tf, pst, pstAvg: a.pst, pstWorst: w.pst, n: st.worst ? w.n : a.n, plt: l.plt, psts: l.psts, dLim, chk, ok: judge(Object.values(chk).every(Boolean), !!r.missing?.length) };
+    const all = overall(Object.values(chk)), blank = r.missing?.length ? [] : [chk.dc === null && 'dc', chk.tmax === null && 'Tmax'].filter(Boolean);
+    return { ...r, F, perHour, tf: a.tf, pst, pstAvg: a.pst, pstWorst: w.pst, n: st.worst ? w.n : a.n, plt: l.plt, psts: l.psts, dLim, chk, blank, ok: all && r.missing?.length ? null : all };
   });
   const total = {
     pst: aggregate(out.map((r) => r.pst), st.alpha),
@@ -219,12 +221,12 @@ export function runFlicker({ rows = [], settings = {}, missing: gone = [] } = {}
     if (!r.chk.pst) issue('flkPst', 'warn', t('{name}: Pst = {pst} > {lim} (d = %{d}, F = {F}, saatte {perHour}; izin verilen d ≈ %{dLim})', { name: r.name, pst: nf(r.pst, 3), lim: nf(L.pst, 2), d: nf(r.d, 2), F: nf(r.F, 2), perHour: nf(r.perHour, 1), dLim: nf(r.dLim, 2) }), k);
     if (!r.chk.plt) issue('flkPlt', 'warn', `${r.name}: Plt = ${nf(r.plt, 3)} > ${nf(L.plt, 2)}`, k);
     if (!r.chk.dmax) issue('flkDmax', 'warn', `${r.name}: dmax = %${nf(r.d, 2)} > %${nf(L.dmax, 1)}`, k);
-    if (!r.chk.dc) issue('flkDc', 'warn', `${r.name}: dc = %${nf(r.dc, 2)} > %${nf(L.dc, 1)}`, k);
-    if (!r.chk.tmax) issue('flkTmax', 'warn', t('{name}: d(t) > %{D_TMAX} süresi {v1} ms > {v2} ms', { name: r.name, D_TMAX: nf(D_TMAX, 1), v1: nf(r.tmax * 1000, 0), v2: nf(L.tmax * 1000, 0) }), k);
+    if (r.chk.dc === false) issue('flkDc', 'warn', `${r.name}: dc = %${nf(r.dc, 2)} > %${nf(L.dc, 1)}`, k);
+    if (r.chk.tmax === false) issue('flkTmax', 'warn', t('{name}: d(t) > %{D_TMAX} süresi {v1} ms > {v2} ms', { name: r.name, D_TMAX: nf(D_TMAX, 1), v1: nf(r.tmax * 1000, 0), v2: nf(L.tmax * 1000, 0) }), k);
   }
   if (out.length > 1 && !tchk.pst) issue('flkTotalPst', 'warn', t('Toplam Pst (α = {alpha}) = {pst} > {pst2}', { alpha: st.alpha, pst: nf(total.pst, 3), pst2: nf(L.pst, 2) }));
   if (out.length > 1 && !tchk.plt) issue('flkTotalPlt', 'warn', t('Toplam Plt (α = {alpha}) = {plt} > {plt2}', { alpha: st.alpha, plt: nf(total.plt, 3), plt2: nf(L.plt, 2) }));
-  const gaps = [...new Set([...missing, ...out.flatMap((r) => r.missing || [])])];
+  const gaps = [...new Set([...missing, ...out.flatMap((r) => [...(r.missing || []), ...(r.blank.length ? [`${r.name} (${r.blank.join(', ')})`] : [])])])];
   if (gaps.length) issue('flkMissing', 'unchecked', t('Flicker sınırları kontrol edilemedi — eksik ya da hesaplanamayan: {list}', { list: gaps.join(', ') }));
   if (plan && (plan.okPst == null || plan.okPlt == null)) issue('flkMissing', 'unchecked', t('Emisyon payı kontrol edilemedi: tesis gücü Si ya da toplam besleme gücü St girilmedi'));
   const ok = overall([...out.map((r) => r.ok), ...(out.length ? [tchk.pst, tchk.plt] : []), ...(missing.length ? [null] : []), ...(plan ? [plan.okPst, plan.okPlt] : [])]);

@@ -144,6 +144,11 @@ export function layerCensus(doc) {
 // ---------------------------------------------------------------- iz
 
 const mix = (h, v) => { h = Math.imul(h ^ v, 0x5bd1e995); return h ^ (h >>> 15); };
+/**
+ * Çizim değeri → metre. DXF 15 anlamlı hane yazar: 1 µm'lik izde (ptHash) tam yarıya düşen değer önce o haneye indirilir, yoksa kaydedip açınca
+ * öbür yana yuvarlanır ve arazi "değişti" sayılır. Oynama en çok 0,00001 mm'dir.
+ */
+const metre = (v, k) => { const g = v * k * 1e6; return Math.abs(g - Math.floor(g) - 0.5) < 0.02 ? +v.toPrecision(15) * k : v * k; };
 /** Noktanın 1 µm'ye yuvarlanmış koordinat özeti (iki bağımsız 32 bit) */
 function ptHash(P, i, kind, A, B, j) {
   let a = 0x9747b28c ^ kind, b = 0x3c6ef372 ^ kind;
@@ -271,7 +276,7 @@ export function collectTerrain(doc, T, k) {
     if (c === 'text') {
       if (lk !== tl) continue;
       const v = heightText(textOf(e)), p = textPoint(e);
-      if (v * kz > -1000 && v * kz < 9000 && Number.isFinite(p.x) && Number.isFinite(p.y)) X.push({ x: p.x * k, y: p.y * k, v: v * kz, int: Number.isInteger(v) && !/[.,]/.test(textOf(e)) }); else badText++;
+      if (v * kz > -1000 && v * kz < 9000 && Number.isFinite(p.x) && Number.isFinite(p.y)) X.push({ x: metre(p.x, k), y: metre(p.y, k), v: v * kz, int: Number.isInteger(v) && !/[.,]/.test(textOf(e)) }); else badText++;
       continue;
     }
     if (c === 'insert' && layers.size) { const inner = blockTerrain(doc, e.name, memo); if (inner.size && (layers.has(lk) || [...inner].some((l) => layers.has(l)))) inBlock++; }
@@ -280,7 +285,7 @@ export function collectTerrain(doc, T, k) {
     if (c === 'point' || c === 'insert') {
       if (!kinds.has(c) && !(tl && both)) continue;
       const o = c === 'point' ? e.position : e.insertionPoint;
-      const w = c === 'point' ? o : toWcs(e, o), x = n0(w?.x) * k, y = n0(w?.y) * k, z = n0(w?.z) * kz;
+      const w = c === 'point' ? o : toWcs(e, o), x = metre(n0(w?.x), k), y = metre(n0(w?.y), k), z = metre(n0(w?.z), kz);
       if (!Number.isFinite(x + y + z)) { count.badGeom++; continue; }
       if (tl) C.push({ x, y, z, zero: z0(z), c, i: cur }); // yazılar okununca karara bağlanır
       else takePoint(c, x, y, z);
@@ -289,7 +294,7 @@ export function collectTerrain(doc, T, k) {
     if (c === 'line') {
       const { pts, closed } = linePts(e), cls = pts.length ? lineClass(pts) : 'brk';
       if (!kinds.has(RULE_KIND[cls])) continue;
-      const q = pts.map((p) => [p[0] * k, p[1] * k, p[2] * kz]);
+      const q = pts.map((p) => [metre(p[0], k), metre(p[1], k), metre(p[2], kz)]);
       if (q.length < 2 || !q.every(fin3)) { count.badGeom++; continue; }
       const nz = q.reduce((n, p) => n + z0(p[2]), 0);
       if (nz === q.length) { if (!takeZero(true)) continue; } else if (nz) count.zeroVertex++;
@@ -310,7 +315,7 @@ export function collectTerrain(doc, T, k) {
     let v, tri;
     if (e.type === '3DFACE') { v = facePts(e); tri = v.length > 3 ? [0, 1, 2, 0, 2, 3] : v.length === 3 ? [0, 1, 2] : []; if (v.length > 3 && v[3].every((a, i) => a === v[2][i])) tri = [0, 1, 2]; }
     else { const m = polyMeshWorld(e); v = []; tri = m ? m.tri : []; for (let i = 0; m && i < m.pos.length; i += 3) v.push([m.pos[i], m.pos[i + 1], m.pos[i + 2]]); }
-    v = v.map((p) => [p[0] * k, p[1] * k, p[2] * kz]);
+    v = v.map((p) => [metre(p[0], k), metre(p[1], k), metre(p[2], kz)]);
     if (!tri.length || !v.every(fin3)) { count.badGeom++; continue; }
     const nz = v.reduce((n, p) => n + z0(p[2]), 0);
     if (nz === v.length) { if (!takeZero(false)) continue; } else if (nz) count.zeroVertex++;

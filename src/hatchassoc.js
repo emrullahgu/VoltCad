@@ -366,7 +366,7 @@ export function regenHatch(doc, it, ctx = {}) {
     const pe = byUid.get(a.p);
     if (!pe) return lost('yol silindi');
     // a.m: şerit aynalandı. Çizgi/polyline/spline köşe sırasını korur → sol ile sağ yer değiştirir; daire, yay ve elips yine saat yönünün tersine döner
-    const j = a.m && !['CIRCLE', 'ARC', 'ELLIPSE'].includes(pe.e.type) ? (a.j === 'L' ? 'R' : 'L') : a.j;
+    const j = a.m && !['CIRCLE', 'ARC', 'ELLIPSE'].includes(pe.e.type) ? ({ L: 'R', R: 'L' }[a.j] || a.j) : a.j;
     const paths = stripPaths(pe.e, a.w, j);
     if (!paths?.length) return lost(t('şerit kurulamadı'));
     after.boundaryPaths = paths;

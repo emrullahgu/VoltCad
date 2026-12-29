@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "Aparat zabezpieczający bez danych wyzwalania: {list} – nie wiadomo, czy zadziała; nie można było sprawdzić selektywności na zasilanej przez niego drodze",
+  "bağlantı noktası enerjisiz": "punkt przyłączenia jest bez napięcia",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "nie wybrano punktu przyłączenia; moc jest oddawana do sieci także przez {list}",
+  "evirici gücü Sr girilmemiş: {list}": "nie wprowadzono mocy Sr falownika: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "selektywność NIESPRAWDZONA – aparat bez danych wyzwalania: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} jest zasilany więcej niż jedną drogą ({list}) – wybierz źródło jako punkt przyłączenia",
+  "{name}: kalkış tamamlanmadı": "{name}: rozruch nie został zakończony",
+  "İhracat sınırı kontrol edilemedi: {why}": "Nie można było sprawdzić limitu oddawania mocy: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "górna granica (brak długości / przekroju kabla: {list})"
+}

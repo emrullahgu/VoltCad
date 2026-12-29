@@ -9,6 +9,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
   registerCommitHook, registerUnbalProvider, extData, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
@@ -20,7 +21,7 @@ import { commitNet } from './netmodel.js';
 import { t, tOut, tnOut, numLocale, getOutLang, tc } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { toOut } from '../i18nout.js';
-import { lazyRows, releaseOnLoad } from '../ui/studytab.js';
+import { lazyRows, releaseOnLoad, staleMark } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'unbal';
@@ -37,12 +38,13 @@ export function ubRead() {
 export function ubState() {
   const P = getHost()?.project?.();
   if (!P) return (fallback ||= normalizeUbSettings({}));
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = normalizeUbSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);
   return raw;
 }
+registerExtBlank(KEY, ubState);
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
@@ -69,6 +71,7 @@ export function computeUnbal(ctx = {}) {
 const forget = () => { memo = { lf: null, key: null, val: null }; };
 registerCommitHook(forget);
 releaseOnLoad({ key: KEY, panel: () => panelEl, clear: forget, render: (el) => render(el) });
+const watch = staleMark(() => [lfRead(), ubRead()]);
 
 // ---------------- ağ verisi yazımı (doc.net, tek geri alma adımı) ----------------
 const mdoc = () => getHost()?.modelDoc || getHost()?.doc;
@@ -206,6 +209,7 @@ export function render(el) {
   if (M) kids.push(...editNodes(M, { h, rerender: () => render(el) }));
   kids.push(h('p', { class: 'note' }, NOTE));
   el.replaceChildren(...kids.filter(Boolean));
+  watch(el);
 }
 
 /** VUF hücresi; empedansı bilinmeyen daldan beslenen barada değer kesin değildir */

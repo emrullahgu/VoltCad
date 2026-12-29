@@ -17,6 +17,7 @@ import { alanDenetimi } from './karar.js';
 import { ikMinText } from './rules/panel-level.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
 import { isMccbRow } from './selectivity.js';
+import { coreCount } from './cabletext.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -186,10 +187,7 @@ export function manualEnclosure(o = {}) {
 // ---------------------------------------------------------------- yardımcılar
 
 /** Kablo adından damar sayısı: "NYY 4x4" → 4, "NYM 3x2,5" → 3; bulunamazsa null */
-export function coresOf(cable) {
-  const m = /(\d+)\s*[x×]\s*\d/i.exec(String(cable || ''));
-  return m ? +m[1] : null;
-}
+export const coresOf = coreCount;
 /** İletken dış çapı (mm) — tablo dışı kesitte ≈ 1,6·√S + 1,0 (kabul) */
 export function wireOd(S, table = WIRE_OD) {
   const s = pos(S) ?? 1.5;
@@ -331,7 +329,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const group = row.virtual ? `T:${nm}` : `C:${id}`;
     const S = +row.S || 1.5;
     const cores = coresOf(row.cable) || (three ? 5 : 3);
-    const wires = [{ S, n: cores }];
+    const wires = row.busway ? [] : [{ S, n: cores }]; // bara kanalında atamadan önceki kablo pano kanalına girmez
     const rec = !row.virtual ? fromRec(row.catalogId) : null;
     const isRcbo = rec?.rec?.kind === 'RCBO';
     const poles = three ? 3 : 1;
@@ -354,7 +352,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
         const pe = x.kind === 'PE' || (!x.kind && i === st.length - 1 && st.length >= 3);
         add({ key: `x:${id}:${i + 1}`, tag: x.tag, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termS: fmtNOut(S, 2), group: 'X', kind: 'TERMINAL', role: 'X', w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId });
       });
-      else for (let i = 0; i < cores; i++) {
+      else if (!row.busway) for (let i = 0; i < cores; i++) { // bara kanalı klemense bağlanmaz
         const pe = i === cores - 1 && cores >= 3;
         add({ key: `x:${id}:${i + 1}`, tag: `-X1:${id}.${i + 1}`, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termS: fmtNOut(S, 2), group: 'X', kind: 'TERMINAL', role: 'X',
           w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1 });
@@ -384,6 +382,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
 function stripRec(g) { const { rec, W, H, D, ...rest } = g; return rest; }
 function feederWires(pn) {
   const f = pn?.feeder || {};
+  if (f.busway) return [];
   const n = Math.max(1, Math.round(num(f.n, 1)));
   const cores = coresOf(f.cable) || 5;
   return [{ S: +f.S || 16, n: cores * n, feed: true }];
@@ -750,12 +749,13 @@ export const FINDING_CODES = {
   'PANO.INC': { severity: 'warning', clause: REFS.rdfDef, fix: t('Devre yükü varsayılan yüklenmeyi (RDF·Inc) aşıyor: Inc büyütün ya da RDF\'yi doğrulayın') },
   'PANO.ICW': { severity: 'error', clause: `${REFS.Icw}; ${REFS.Ipk}; ${REFS.Icc}`, fix: t('Daha yüksek Icw/Ipk (ya da Icc) değerli montaj seçin') },
   'PANO.ISI': { severity: 'error', clause: REFS.temp, fix: t('Daha büyük muhafaza, havalandırma ya da soğutma (PANOISI önerileri)') },
-  'PANO.FORM': { severity: 'unchecked', clause: REFS.form, fix: t('İç ayırma biçimini (1…4b) girin') },
-  'PANO.IP': { severity: 'warning', clause: `${REFS.ip}; ${REFS.ipMin}`, fix: t('IP kodunu girin/düzeltin (ör. IP54)') },
-  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: t('IK darbe koruma kodunu girin (IK00…IK10)') },
+  'PANO.FORM': { severity: 'unchecked', clause: REFS.form, fix: t('PANOYERLESIM penceresinde iç ayırma biçimini (1…4b) seçin') },
+  'PANO.IP': { severity: 'warning', clause: `${REFS.ip}; ${REFS.ipMin}`, fix: t('PANOYERLESIM penceresinde IP kodunu girin ya da düzeltin (ör. IP54)') },
+  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: t('PANOYERLESIM penceresinde IK darbe koruma kodunu girin (IK00…IK10)') },
   // d3c/cabcheck: cihaz yüksekliğine göre ısıl denetim (kod tanımı src/rules/cabinet.js)
   'PANO.ISI.CIHAZ': { severity: CABCHECK_CODES['PANO.ISI.CIHAZ'].severity, clause: CABCHECK_CODES['PANO.ISI.CIHAZ'].clause, fix: CABCHECK_CODES['PANO.ISI.CIHAZ'].fix },
 };
+const IK_FIX = t('PANO penceresinde panonun Ik3 değerini ya da kaynak / trafo verilerini tamamlayın');
 const F = (code, message, o = {}) => ({ code, severity: o.severity || FINDING_CODES[code]?.severity || 'warning', clause: o.clause || FINDING_CODES[code]?.clause || '', fix: o.fix ?? FINDING_CODES[code]?.fix ?? null, message, ...o.extra ? { data: o.extra } : {} });
 
 /** Yerleşim ve anma değeri alanlarının girdi hataları: [bulgu kodu, ileti] (varsayılanla sürdürülen denetim "sorun yok" denmesin) */
@@ -841,7 +841,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     if (R.okInA === false) findings.push(F('PANO.INA', t('Σ Inc·RDF (en yüklü faz) {sum} A > InA {ina} A ({src}; RDF {rdf}, {table})', { sum: fmtN(R.sumMax, 1), ina: fmtN(R.InA, 0), src: R.InAsrc, rdf: fmtN(R.rdfDist, 2), table: R.tableLabel })));
     if (R.alt && R.InA && R.okInA == null) findings.push(F('PANO.INA', t('RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde "RDF tablosu" seçin', { a: fmtN(R.sumMax, 1), b: fmtN(R.alt.sumMax, 1), ina: fmtN(R.InA, 0) }), { severity: 'unchecked', fix: '' })); // öneri iletide: karar yokken büyütme önerilmez
     if (R.okIncomer === false) findings.push(F('PANO.INA', t('InA {ina} A > ana şalter In {main} A — montaj anma akımı giriş devresinin anma akımını aşamaz', { ina: fmtN(R.InA, 0), main: fmtN(R.main, 0) })));
-    if (!R.InA) findings.push(F('PANO.INA', t('Montaj anma akımı InA belirlenemedi (ana şalter ya da elle değer yok)'), { severity: 'unchecked' }));
+    if (!R.InA) findings.push(F('PANO.INA', t('Montaj anma akımı InA belirlenemedi (ana şalter ya da elle değer yok)'), { severity: 'unchecked', fix: t('PANO penceresinde ana şalterin anma akımını seçin ya da PANOYERLESIM penceresinde InA değerini girin') }));
     const over = R.items.filter((x) => x.over);
     if (over.length) findings.push(F('PANO.INC', tn('{n} devrede Ib > RDF·Inc: {list}', over.length, { list: over.slice(0, 5).map((x) => `${x.no} (${fmtN(x.Ib, 1)} > ${fmtN(x.load, 1)} A)`).join(', ') + (over.length > 5 ? '…' : '') })));
     const open = R.items.filter((x) => x.over == null);
@@ -850,9 +850,9 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     if (R.okIcw === false) findings.push(F('PANO.ICW', `${ikTxt} > Icw ${fmtN(R.Icw, 1)} kA (${fmtN(R.tcw, 2)} s)`));
     if (R.okIpk === false) findings.push(F('PANO.ICW', `ip = n·Ik ${fmtN(R.ip, 1)} kA > Ipk ${fmtN(R.Ipk, 1)} kA (${R.IpkSrc}; n = ${fmtN(R.n, 1)})`));
     if (R.okIcc === false) findings.push(F('PANO.ICW', `${ikTxt} > Icc ${fmtN(R.Icc, 1)} kA`));
-    if (R.IkA && !R.Icw && !R.Icc) findings.push(F('PANO.ICW', t('Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi', { ik: fmtN(R.IkA, 2) }), { severity: 'unchecked' }));
-    if (R.ikMin && (R.Icw || R.Icc) && ![R.okIcw, R.okIpk, R.okIcc].includes(false)) findings.push(F('PANO.ICW', t('Kısa devre dayanımı kontrol edilemedi: {list}', { list: ikMinText(R.ikMin, t) }), { severity: 'unchecked' }));
-    if (R.IkLow && R.okIcw !== false && R.okIcc !== false) findings.push(F('PANO.ICW', t('Kısa devre dayanımı kontrol edilemedi: Ik3 bilinmiyor (Ze değerinden yalnız Ik ≥ {ik} kA) — panoda Ik3 ya da kaynak / trafo verileri girilmeli', { ik: fmtN(R.IkLow, 2) }), { severity: 'unchecked' }));
+    if (R.IkA && !R.Icw && !R.Icc) findings.push(F('PANO.ICW', t('Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi', { ik: fmtN(R.IkA, 2) }), { severity: 'unchecked', fix: t('PANOYERLESIM penceresinde montajın Icw (ya da Icc) değerini üretici belgesinden girin') }));
+    if (R.ikMin && (R.Icw || R.Icc) && ![R.okIcw, R.okIpk, R.okIcc].includes(false)) findings.push(F('PANO.ICW', t('Kısa devre dayanımı kontrol edilemedi: {list}', { list: ikMinText(R.ikMin, t) }), { severity: 'unchecked', fix: IK_FIX }));
+    if (R.IkLow && R.okIcw !== false && R.okIcc !== false) findings.push(F('PANO.ICW', t('Kısa devre dayanımı kontrol edilemedi: Ik3 bilinmiyor (Ze değerinden yalnız Ik ≥ {ik} kA) — panoda Ik3 ya da kaynak / trafo verileri girilmeli', { ik: fmtN(R.IkLow, 2) }), { severity: 'unchecked', fix: IK_FIX }));
     if (!R.form) findings.push(F('PANO.FORM', R.formRaw ? t('Geçersiz iç ayırma biçimi "{form}" (1, 2a, 2b, 3a, 3b, 4a, 4b)', { form: R.formRaw }) : t('İç ayırma biçimi kaydedilmemiş'), { severity: R.formRaw ? 'warning' : 'unchecked' }));
     if (!R.IP) findings.push(F('PANO.IP', t('IP koruma derecesi kaydedilmemiş'), { severity: 'unchecked' }));
     else if (!R.IP.ok) findings.push(F('PANO.IP', t('Geçersiz IP kodu "{code}" (IEC 60529 biçimi: IP54, IP2X, IPXXB…)', { code: R.IP.code }), { severity: 'error' }));

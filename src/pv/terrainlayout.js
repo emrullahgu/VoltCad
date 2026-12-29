@@ -541,17 +541,28 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
       return q;
     };
     search: while (from + dp <= vEnd) {
-      let v = from, bad = null, cap = C.pitchMax > 0 && last() ? last().v0 + C.pitchMax : Infinity, q = null;
+      let v = from, bad = null, cap = C.pitchMax > 0 && last() ? last().v0 + C.pitchMax : Infinity, q = null, gaps = null, seen = null;
       for (let k = 0; ; k++) {
         if (newBlock(v)) { const w = last().vt + fireW; if (v < w) v = w; cap = Math.max(cap, w); }
-        if (v + dp > vEnd) break search;
+        if (v + dp > vEnd) { if (gaps) R.holes.push(...gaps); break search; }
         q = look(v, v >= cap - EPS);
         if (!q.tables.length) {
-          if (q.holes.length) { R.holes.push(...q.holes); from = v + P0.pitch; continue search; } // yer var, arazi (ya da uygun masa) yok: bir kez sayılır
+          const near = last() ? Math.min(last().v0 + P0.pitch, cap) : v; // düz zemindeki gölgesiz yerden önce: ön sıranın gölgesinde olabilir, sıra yeri sayılmaz
+          if (q.holes.length && v < near - EPS) { gaps ||= q.holes; bad = v; v = Math.min(v + 0.25, near); continue; }
+          if (q.holes.length) { // yer var, arazi (ya da uygun masa) yok: adım başına bir kez sayılır, sıra boşluğun hemen arkasına konur
+            if (seen == null || v >= seen - EPS) {
+              const next = v + P0.pitch;
+              R.holes.push(...q.holes); gaps = null; seen = next;
+              if (next + dp <= vEnd && !rowAt(next).tables.length) { from = next; continue search; } // geniş boşluk: sık aranmaz
+            }
+            bad = v; v = Math.min(v + 0.25, seen); if (v > cap) cap = v;
+            continue;
+          }
           bad = v; v += 0.25; if (v > cap) cap = v; // yol, engel ya da girinti: sıra sayılmaz
           continue;
         }
         if (q.need === 0) break;
+        gaps = null; // daha arkada bile gölge var: atlanan boşluk zaten sıra yeri değildi
         if (v >= cap - EPS) { // adım üst sınırında hâlâ gölge var: gölge alan masalar konmaz
           const keep = q.tables.filter((B) => !B.shaded);
           if (keep.length) { q.holes.push(...q.tables.filter((B) => B.shaded).map((B) => ({ ...B, why: 'shade' }))); q.tables = keep; break; }
@@ -569,6 +580,7 @@ export function layoutTerrain(prm0 = {}, tin = null, G = {}, env = {}) {
         const p = newBlock(c) && c < last().vt + fireW ? null : look(c);
         if (p?.need === 0) { b = c; q = p; c = b - q.slack + 1e-3; } else { a = c; c = p ? a + p.need + 1e-3 : NaN; }
       }
+      if (gaps && q.slack > 2e-3) R.holes.push(...gaps); // gölge daha önce izin veriyordu: yeri veri boşluğu belirledi
       if (block == null || newBlock(q.v)) block = q.v;
       place(R, q.v, q.tables, q.holes);
       from = q.v + minPitch;

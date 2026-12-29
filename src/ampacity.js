@@ -11,6 +11,7 @@
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { t, tOut } from './i18n.js';
 import { given } from './verdict.js';
+import { codeWords } from './cabletext.js';
 
 export const IZ_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
 
@@ -90,9 +91,9 @@ export const groupModesOut = () => groupModesIn(tOut);
  *   diğerleri (NYM, NYY, NHXMH, H05VV, H07V…) → 'PVC' (70 °C)
  */
 export function insulationOf(cable) {
-  const s = String(cable || '').trim();
-  if (/^H0[57]R[NR]/i.test(s)) return 'R60';
-  return /^N2X|^NA2X|XLPE|EPR|^YXV|^XV/i.test(s) ? 'XLPE' : 'PVC';
+  const s = String(cable || ''), any = (re) => codeWords(s).some((w) => re.test(w)); // tip kodu başta olmayabilir: "2x(N2XH 4x95)"
+  if (any(/^H0[57]R[NR]/i)) return 'R60';
+  return /XLPE|EPR/i.test(s) || any(/^(NA?2X|Y?XV)/i) ? 'XLPE' : 'PVC';
 }
 /** Bu yalıtım için IEC 60364-5-52 tablosu var mı */
 export const hasTable = (ins) => ins === 'PVC' || ins === 'XLPE';
@@ -110,10 +111,10 @@ const KSOIL_MAX = 2;
 /** Olanaklı en düşük ortam / toprak sıcaklığı (olabilirlik sınırı, standart değeri değildir); üst uç tabloda zaten 0 katsayı verir */
 const tempOk = (v) => v >= -60;
 /** Demet düzeninde devre sayısı B.52.17'nin son sütununu (20) aşıyor mu: gerçek katsayı tablodaki son değerden küçüktür */
-export const groupBeyondTable = (n, mode = 'bunch') => (!KG[mode] || mode === 'bunch') && Math.round(+n || 1) > 20;
+export const groupBeyondTable = (n, mode = 'bunch') => (!KG[mode] || mode === 'bunch') && (+n || 1) > 20;
 /** Gruplama katsayısı (aradaki sayılarda bir üst devre sayısının katsayısı; tek sıra düzenlerinde 9'dan sonra azalma yok) */
 export function groupFactor(n, mode = 'bunch') {
-  n = Math.max(1, Math.round(+n || 1));
+  n = Math.max(1, +n || 1); // kesirli sayıda üst devre sayısı (1,4 → 2)
   const tab = KG[mode] || KG.bunch;
   const keys = Object.keys(tab).map(Number).sort((a, b) => a - b);
   const k = keys.find((x) => x >= n) ?? keys[keys.length - 1];
@@ -140,22 +141,22 @@ export function izCorrected(S, o = {}) {
   if (iz == null) return null;
   const buried = isBuried(o.method);
   // alanı hiç olmayan eski kayıt: tablo referansı (30 / 20 °C, 1 devre; çıktıda yazılır). Silinmiş ya da geçersiz değer: izMiss
-  const izMiss = [];
+  const izMiss = [], adet = (n) => Number.isInteger(n) && n >= 1; // 1,4 devre yuvarlanıp onaylanmaz
   const val = (v, d, key, ok) => (v == null ? d : given(v) && ok(+v) ? +v : (izMiss.push(key), d));
   const kt = buried ? tempFactor(o.ins || 'PVC', val(o.ground, 20, 'ground', tempOk), true) : tempFactor(o.ins || 'PVC', val(o.ambient, 30, 'ambient', tempOk));
   let kg, kgMissing = false, kgOut = false;
   if (buried) {
     if (o.kgBuried != null && o.kgBuried !== '' && !(+o.kgBuried > 0 && +o.kgBuried <= 1)) izMiss.push('kg'); // 1'den büyük gruplama katsayısı olamaz (0,65 yerine 65)
     kg = +o.kgBuried > 0 && +o.kgBuried <= 1 ? +o.kgBuried : 1;
-    if (o.kgBuried == null || o.kgBuried === '') kgMissing = Math.round(val(o.group, 1, 'group', (n) => n >= 1)) > 1;
-  } else { const g = val(o.group, 1, 'group', (n) => n >= 1); kg = groupFactor(g, o.groupMode); kgOut = groupBeyondTable(g, o.groupMode); }
+    if (o.kgBuried == null || o.kgBuried === '') kgMissing = val(o.group, 1, 'group', adet) > 1;
+  } else { const g = val(o.group, 1, 'group', adet); kg = groupFactor(g, o.groupMode); kgOut = groupBeyondTable(g, o.groupMode); }
   if (buried && o.ksoil != null && o.ksoil !== '' && !(+o.ksoil > 0 && +o.ksoil <= KSOIL_MAX)) izMiss.push('ksoil');
   const ksoil = buried && +o.ksoil > 0 && +o.ksoil <= KSOIL_MAX ? +o.ksoil : 1;
   return { Iz: iz, kt, kg, ksoil, kgMissing, kgOut, izMiss, izUnk: kgMissing || kgOut || izMiss.length > 0, IzC: iz * kt * kg * ksoil };
 }
 
 /** izMiss kodlarının adı. T: çevirmen (arayüz: t, çıktı: tOut) */
-export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), kg: () => T('kg (B.52.18/19)'), ksoil: () => 'kρ (B.52.16)' }[k]())).join(', ');
+export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), n: () => T('Paralel kablo'), kg: () => T('kg (B.52.18/19)'), ksoil: () => 'kρ (B.52.16)', Ta: () => T('Hava sıcaklığı'), bwR: () => T('bara kanalı In, R′20') }[k]?.() ?? k)).join(', ');
 
 /** In ≤ Iz' sağlayan en küçük kesit */
 export function minSectionForIn(In, o = {}) {

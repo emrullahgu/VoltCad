@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title} : non conforme — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title} : non vérifiable — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title} : résultat périmé, à recalculer — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "Ce résultat est périmé : le modèle de réseau, la nomenclature du tableau ou les réglages ont changé depuis le calcul. Cliquez sur \"{button}\".",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "Le dessin n’a pas pu être modifié (lecture seule ou opération refusée) : l’implantation n’a pas été placée dans le dessin",
+  "arazi ve taşıyıcı denetimleri": "contrôles du terrain et des structures porteuses",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "les entrées sont des données d’exemple FICTIVES — ce n’est pas un résultat de projet",
+  "yük listesi panolardan alındıktan sonra değişti": "la liste des charges a changé depuis sa reprise des tableaux"
+}

@@ -17,7 +17,7 @@ import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { userPatterns, lookup as patternOf } from './hatch2.js';
 import { showMenu } from './ctxmenu.js';
 import { isReviewActive } from './review.js';
-import { t, tn, N_ } from '../i18n.js';
+import { t, tn, N_, numIn } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { shownCommand } from '../cmdnames.js';
 import { symText } from '../symtext.js';
@@ -779,7 +779,7 @@ function itemDialog(pal, item, isNew) {
       const dl = h('datalist', { id: 'pal-layers' }, ...[...doc.layers.keys()].map((n) => h('option', { value: n })));
       const size = JSON.stringify(b).length;
       row(t('Blok'), h('span', { class: 'pal-mono' }, b.name));
-      row(t('İçerik'), h('span', {}, tn('{n} nesne · {n2} iç blok · {n3} katman · {v} KB · birim: {v2}', b.entities.length, { n2: b.deps.length, n3: b.layers.length, v: (size / 1024).toFixed(1), v2: P.UNIT_NAMES[b.units] ?? b.units })));
+      row(t('İçerik'), h('span', {}, tn('{n} nesne · {n2} iç blok · {n3} katman · {v} KB · birim: {v2}', b.entities.length, { n2: b.deps.length, n3: b.layers.length, v: numIn(t, size / 1024, 1), v2: P.UNIT_NAMES[b.units] ?? b.units })));
       row(t('Önizleme'), h('span', { html: P.blockPreviewSvg(b, 64), style: 'color:var(--preview)' }));
       row(t('Ölçek'), scale); row(t('Açı (° · UCS)'), rot); row(t('Katman'), layer);
       const refresh = !isNew && doc.blocks.has(b.name) ? h('button', { class: 'btn small', type: 'button', onclick: () => {

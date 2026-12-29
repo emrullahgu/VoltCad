@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "aucun parcours dans le dessin, L = {L} m est la longueur du parcours supprimé : retracez-le avec DEVRE ou saisissez L à la main",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "La nomenclature ne correspond pas au dessin, le résultat global n’a pas pu être vérifié. Corrigez le parcours de ces circuits :",
+  "Güzergâhı DEVRE ile yeniden çizin": "Retracez le parcours avec DEVRE",
+  "METRAJ tablosu": "Tableau METRAJ",
+  "Çizimdeki METRAJ tablosu eski": "Le tableau METRAJ du dessin est périmé",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "Le tableau METRAJ du dessin est périmé : le dessin ou la nomenclature a changé après sa mise en place",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "Supprimez le tableau et placez-le de nouveau depuis la fenêtre METRAJ",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "Un schéma unifilaire, une nomenclature, un schéma de colonne ou un métré placé dans le dessin affiche encore les anciennes valeurs : actualisez-le sur place avec SEMAGUNCELLE"
+}

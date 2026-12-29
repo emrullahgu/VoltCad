@@ -7,7 +7,8 @@
 //   COSTXLSX, MALIYETXLSX              formüllü Excel · COSTPDF, MALIYETPDF: PDF · COSTWORD, MALIYETWORD: Word (src/costreport.js)
 // Eşlemeler ve fiyat listeleri proje verisinde saklanır (project.ext.boqcost → .vcad ve tarayıcı).
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost, onActiveDoc } from '../ext-api.js';
-import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES, DEFAULT_LINEAR_RULES, replaceList, raiseList, changeCurrency } from '../boqcost.js';
+import { registerExtBlank } from '../extblank.js';
+import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES, DEFAULT_LINEAR_RULES, replaceList, raiseList, changeCurrency, priceConflicts, useList, conflictSig } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, newListId } from '../prices.js';
 import { t, tn, getLang, numLocale, tOut, N_, tc } from '../i18n.js';
 import { girilen } from '../karar.js';
@@ -36,11 +37,12 @@ export function costState() {
   if (!H?.project?.()) return (fallback ||= defaultState());
   return normalizeState(extData(KEY, defaultState()));
 }
+registerExtBlank(KEY, costState);
 let saveTimer = 0;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
 /** Oturumluk arayüz durumu */
-const UI = { open: new Set(), filter: '', view: null, last: null, sig: '' };
+const UI = { open: new Set(), filter: '', view: null, last: null, sig: '', moved: null }; // moved: son kaldırılan listenin fiyatı değişen kalemleri
 
 const money = (v, cur, loc = getLang(), max = 2) => `${(+v || 0).toLocaleString(numLocale(loc), { minimumFractionDigits: 2, maximumFractionDigits: max })} ${cur}`;
 const qtyF = (v, loc = getLang(), max = 2) => (+v || 0).toLocaleString(numLocale(loc), { maximumFractionDigits: max });
@@ -158,8 +160,10 @@ export function addList(text, name, source = '') {
   const lost = lostNote(dropped);
   if (lost) r.warnings.unshift(lost);
   const msg = t('"{name}": {length} poz {v}; {n} kalem otomatik eşlendi', { name: r.list.name, length: r.list.items.length, v: old >= 0 ? t('güncellendi') : t('yüklendi'), n });
-  if (r.warnings.length) report(msg, [], r.warnings, false); else H?.toast(msg);
+  const rep = r.warnings.length ? report(msg, [], r.warnings, false) : null;
+  if (!r.warnings.length) H?.toast(msg);
   refresh();
+  Promise.resolve(rep).then(() => priceChoice(r.list.id)).catch((err) => H?.toast?.(err.message, true));
   return r.list;
 }
 
@@ -169,11 +173,70 @@ export function lostNote(keys) {
   return n ? tn('{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.', n) : '';
 }
 
+const priceShown = (it, l) => (it.price == null ? t('fiyat yok') : `${money(it.price, it.currency || l?.currency || '', getLang(), 6)}${it.unit ? '/' + unitShown(it.unit) : ''}`);
+/** Bir listenin farkları kullanıcıya gösterilip "kalsın" denmiş mi (fiyat değişirse yeniden sorulur) */
+const seen = (st, id, list) => st.priceSeen?.[id] === conflictSig(list);
+function markSeen(ids) {
+  const { cost, st } = compute();
+  st.priceSeen = { ...(st.priceSeen || {}), ...Object.fromEntries(ids.map((id) => [id, conflictSig(priceConflicts(cost.lines, st.lists, id))])) };
+}
+const linePrice = (L) => priceShown({ price: L.unitPrice, currency: L.currency, unit: L.priceUnit });
+/** Liste kaldırılırsa fiyatı değişecek kalemler ve yeni ara toplam (proje değişmez): {moved: kalem anahtarı → [eski, yeni], from, to} */
+export function withoutList(id) {
+  const { q, cost, st } = compute(), next = computeCost(q.rows, { ...st, lists: st.lists.filter((l) => l.id !== id) }, q), at = new Map(next.lines.map((L) => [L.key, L])), moved = new Map();
+  for (const L of cost.lines) { const N = at.get(L.key); if (N && (L.unitPrice != null || N.unitPrice != null) && linePrice(L) !== linePrice(N)) moved.set(L.key, [linePrice(L), linePrice(N)]); }
+  return { moved, from: money(cost.subtotal, st.currency), to: money(next.subtotal, st.currency) };
+}
+const listNames = (list) => [...new Set(list.map((c) => c.usedList?.name || ''))].filter(Boolean).map((n) => `"${n}"`).join(', ');
+
+/**
+ * Yüklenen (ya da sekmede seçilen) listede, keşifte kullanılan pozların fiyatı farklıysa gösterir ve tek adımda geçiş önerir.
+ * Dondurulmuş sözleşme kendi fiyatlarını taşır (project.ext.progress): burada değişmez.
+ * @returns {Promise<number>} yeni listeye geçen kalem sayısı
+ */
+export async function priceChoice(id) {
+  const H = getHost(), { q, cost, st } = compute();
+  const list = st.lists.find((l) => l.id === id), diff = priceConflicts(cost.lines, st.lists, id);
+  if (!list || !diff.length) return 0;
+  const lead = tn('Keşifte kullanılan {n} pozun fiyatı "{name}" listesinde farklı. Şu anda geçerli liste: {used}.', diff.length, { name: list.name, used: listNames(diff) });
+  if (!H?.openDlg) { H?.toast?.(lead, true); return 0; }
+  const { h } = H;
+  const n = await H.openDlg((f, resolve, close) => {
+    const pick = new Set(diff.filter((c) => c.same).map((c) => c.key));
+    const tot = h('p', {}), go = h('button', { class: 'btn primary', type: 'button', onclick: () => {
+      useList(st, id, diff, pick);
+      markSeen([id, ...diff.map((c) => c.usedList.id)]); // eski listeyle fark ve işareti kaldırılan pozlar artık bilinen farktır
+      persist(); resolve(pick.size); close();
+    } }, t('Yeni fiyatlara geç'));
+    const draw = () => {
+      const st2 = JSON.parse(JSON.stringify(st));
+      useList(st2, id, diff, pick);
+      tot.textContent = t('Ara toplam: {from} → {to}', { from: money(cost.subtotal, st.currency), to: money(computeCost(q.rows, st2, q).subtotal, st.currency) });
+      go.disabled = !pick.size;
+    };
+    const both = (c) => (c.used.desc === c.other.desc ? c.used.desc : `${c.used.desc || '—'} → ${c.other.desc || '—'}`);
+    f.append(h('h2', {}, t('Fiyatı farklı pozlar')), h('p', {}, lead),
+      h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, t('Poz')), h('th', {}, t('Tanım')), h('th', {}, t('Geçerli fiyat')), h('th', {}, list.name))),
+        h('tbody', {}, ...diff.map((c) => h('tr', {},
+          h('td', {}, h('input', { type: 'checkbox', checked: pick.has(c.key), title: c.poz, onchange: (e) => { if (e.target.checked) pick.add(c.key); else pick.delete(c.key); draw(); } })),
+          h('td', {}, c.poz), h('td', {}, both(c), c.same ? null : h('div', { class: 'bad' }, t('Tanımı ya da birimi farklı: başka malzeme olabilir'))),
+          h('td', { class: 'n' }, priceShown(c.used, c.usedList)), h('td', { class: 'n' }, priceShown(c.other, list))))))),
+      tot,
+      H.project?.()?.ext?.progress?.contract?.items?.length ? h('p', { class: 'note' }, t('Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.')) : '',
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { markSeen([id]); persist(); resolve(0); close(); } }, t('Şimdiki fiyatlar kalsın')), go));
+    draw();
+  });
+  if (n) H.toast(tn('{n} kalem "{name}" listesinin fiyatına geçti', n, { name: list.name }));
+  refresh();
+  return n || 0;
+}
+
 function report(title, errors, warnings, bad) {
   const H = getHost();
   if (!H?.openDlg) return;
   const { h } = H;
-  H.openDlg((f, resolve, close) => {
+  return H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, title),
       ...errors.map((tv) => h('p', { style: 'color:var(--danger)' }, tv)),
       warnings.length ? h('div', { style: 'max-height:40vh;overflow:auto' }, ...warnings.slice(0, 200).map((tv) => h('div', { class: 'note', style: 'margin-top:2px' }, tv)), warnings.length > 200 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: warnings.length - 200 })) : null) : '',
@@ -247,6 +310,16 @@ function render(el) {
     h('label', { class: 'chk', title: t('Elektrik hesap raporuna (RAPOR) "Keşif ve maliyet özeti" bölümü ekler') },
       h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => set(() => { st.report = e.target.checked; }) }), t('Rapora ekle')));
 
+  // aynı numaralı pozun başka listede farklı fiyatı: hangi liste geçerli, tek adımda geçiş
+  const diffs = st.lists.length > 1 ? priceConflicts(cost.lines, st.lists) : [], fresh = new Map();
+  const diffBox = st.lists.map((l) => [l, diffs.filter((c) => c.otherList === l)]).filter(([, d]) => d.length).map(([l, d]) => {
+    const ok = seen(st, l.id, d);
+    if (!ok) for (const c of d) fresh.set(c.key, t('"{name}" listesinde fiyatı farklı: {price}', { name: l.name, price: priceShown(c.other, l) }));
+    return h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0', 'data-price-diff': l.id },
+      h('span', { class: ok ? 'muted' : 'bad', style: 'flex:1;min-width:160px' }, tn('Keşifte kullanılan {n} pozun fiyatı "{name}" listesinde farklı. Şu anda geçerli liste: {used}.', d.length, { name: l.name, used: listNames(d) })),
+      btn(t('Karşılaştır…'), '', () => priceChoice(l.id)));
+  });
+
   // görünüm
   const view = st.view || 'cat';
   const viewSel = h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap' },
@@ -257,15 +330,19 @@ function render(el) {
   const dl = h('datalist', { id: 'boqcost-poz' });
   for (const l of st.lists) for (const it of l.items) dl.append(h('option', { value: it.poz }, `${it.desc} — ${it.price == null ? t('fiyat yok') : money(it.price, it.currency)}/${unitShown(it.unit) || '?'}${st.lists.length > 1 ? ` [${l.name}]` : ''}`));
 
+  // liste kaldırılınca fiyatı değişen kalem: liste geri gelirse (geri al) ya da fiyat yeniden değişirse işaret kalkar
+  const mv = UI.moved && UI.moved.doc === H.modelDoc && !st.lists.some((l) => l.id === UI.moved.id) ? UI.moved.map : null;
+  const movedOf = (L) => { const m = mv?.get(L.key); return m && m[1] === linePrice(L) ? m : null; };
   const tableBox = h('div');
   function rowEl(L) {
     const open = UI.open.has(L.key);
     const amt = L.status === 'ok' || L.status === 'warn' ? money(L.amount, cur) : L.amountForeign != null ? money(L.amountForeign, L.currency) : '';
-    const bad = L.status === 'warn' || L.otherList; // toplama girer ama denetlenmeli
+    const bad = L.status === 'warn' || L.otherList || fresh.has(L.key); // toplama girer ama denetlenmeli
     const flag = L.status === 'ok' && !bad ? '' : L.status === 'skip' ? '—' : L.status === 'unmapped' ? '○' : '⚠';
-    const tr = h('tr', { title: [L.poz ? `${L.poz}: ${L.pozDesc}` : STATUS_TEXT[L.status] && t(STATUS_TEXT[L.status]), ...L.warnings].filter(Boolean).join('\n'), onclick: () => { if (open) UI.open.delete(L.key); else UI.open.add(L.key); drawTable(); } },
+    const tr = h('tr', { title: [L.poz ? `${L.poz}: ${L.pozDesc}` : STATUS_TEXT[L.status] && t(STATUS_TEXT[L.status]), ...L.warnings, fresh.get(L.key)].filter(Boolean).join('\n'), onclick: () => { if (open) UI.open.delete(L.key); else UI.open.add(L.key); drawTable(); } },
       h('td', {}, h('span', { style: L.status === 'ok' && !bad ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:max(.65, var(--dim-min))' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${itemShown(L, st)}`),
-        L.poz ? h('div', { class: 'muted', style: 'font-size:11px' }, `${L.poz}${L.ref?.auto ? t(' (oto)') : ''}${L.wastePct ? t(' · fire %{wastePct}', { wastePct: qtyF(L.wastePct) }) : ''}`) : null),
+        L.poz ? h('div', { class: 'muted', style: 'font-size:11px' }, `${L.poz}${L.ref?.auto ? t(' (oto)') : ''}${L.wastePct ? t(' · fire %{wastePct}', { wastePct: qtyF(L.wastePct) }) : ''}`) : null,
+        movedOf(L) ? h('div', { class: 'bad', style: 'font-size:11px', 'data-moved': L.key }, t('Fiyatı değişti: {from} → {to}', { from: movedOf(L)[0], to: movedOf(L)[1] })) : null),
       h('td', { class: 'n' }, `${qtyF(L.qty)} ${unitShown(L.unit)}`),
       h('td', { class: 'n' }, amt));
     if (!open) return [tr];
@@ -308,7 +385,7 @@ function render(el) {
         }
       }
     } else {
-      const list = view === 'todo' ? lines.filter((L) => (L.status !== 'ok' || L.otherList) && L.status !== 'skip') : lines;
+      const list = view === 'todo' ? lines.filter((L) => (L.status !== 'ok' || L.otherList || fresh.has(L.key)) && L.status !== 'skip') : lines;
       const cats = [...new Set(list.map((L) => L.cat))];
       for (const k of cats) {
         const tot = cost.byCat.find((x) => x.cat === k);
@@ -326,10 +403,12 @@ function render(el) {
     h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Fiyat listeleri ({length})', { length: st.lists.length })),
     ...st.lists.map((l, i) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:4px;flex-wrap:wrap' },
       h('span', { style: 'flex:1;min-width:120px', title: `${l.source || ''} ${l.date || ''}` }, `${i + 1}. ${l.name}`, h('span', { class: 'muted' }, t(' — {length} poz', { length: l.items.length }))),
-      i > 0 ? btn('↑', t('Öncelik: aynı poz birden çok listede varsa üstteki kullanılır'), () => set(() => raiseList(st, i))) : null,
+      i > 0 ? btn('↑', t('Öncelik: aynı poz birden çok listede varsa üstteki kullanılır'), () => set(() => { const over = st.lists[i - 1].id; raiseList(st, i); markSeen([l.id, over]); })) : null,
       btn('CSV', t('Listeyi şablon biçiminde kaydet'), () => saveCsv(`${l.name}.csv`, priceListCsv(l), 'CSV')),
       btn(t('Kaldır'), t('Listeyi projeden kaldırır (eşlemeler korunur; poz bulunamazsa uyarı verilir)'), async () => {
-        if (H.confirm && !(await H.confirm(t('Fiyat listesini kaldır'), t('"{name}" listesi projeden kaldırılsın mı? Eşlemeler korunur.', { name: l.name }), t('Kaldır')))) return;
+        const W = withoutList(l.id), ask = [t('"{name}" listesi projeden kaldırılsın mı? Eşlemeler korunur.', { name: l.name }), W.moved.size ? `${t('Fiyatı değişecek kalem: {n}.', { n: W.moved.size })} ${t('Ara toplam: {from} → {to}', W)}` : t('Keşifteki fiyatlar değişmez.')].join(' ');
+        if (H.confirm && !(await H.confirm(t('Fiyat listesini kaldır'), ask, t('Kaldır')))) return;
+        UI.moved = { id: l.id, doc: H.modelDoc, map: W.moved };
         set(() => { st.lists = st.lists.filter((x) => x !== l); });
       }, 'btn small danger'))),
     h('div', { class: 'row', style: 'gap:4px;margin-top:6px;flex-wrap:wrap' },
@@ -373,7 +452,7 @@ function render(el) {
       set(() => { st.extra.push({ id: newListId(), cat: toStored(xin.cat.value.trim() || EXTRA_CAT, CATS, catShown), item, unit: unitLabel(toStored(xin.unit.value.trim(), ['adet', 'takım', 'götürü'], unitText)) || 'adet', qty, panel: xin.panel.value.trim() }); });
     }));
 
-  el.replaceChildren(h('div', { class: 'muted', style: 'font-weight:700;margin-bottom:4px' }, t('Keşif / maliyet (canlı)')), sum, tools, viewSel, dl, tableBox,
+  el.replaceChildren(h('div', { class: 'muted', style: 'font-weight:700;margin-bottom:4px' }, t('Keşif / maliyet (canlı)')), sum, ...diffBox, tools, viewSel, dl, tableBox,
     ...q.issues.map((tv) => h('p', { class: 'note', style: 'color:var(--danger)' }, tv)),
     ...q.notes.map((tv) => h('p', { class: 'note' }, tv)),
     lists, settings, extra, ...COST_NOTES.map((n) => h('p', { class: 'note' }, t(n))));
@@ -384,7 +463,7 @@ function render(el) {
 registerReportSection((D, ctx = {}) => {
   const H = getHost();
   const st = H?.project?.()?.ext?.[KEY];
-  if (!st?.report) return;
+  if (!st?.report || ctx.meta?.noPrices) return; // noPrices: PROJEPAKET, keşif bölümü seçilmedi
   normalizeState(st);
   const q = costQuantities(ctx.list || H.project().list || [], H.modelDoc || null, ctx.src ?? H.project().source ?? null, { nested: st.nested, linear: st.linear, linearRules: st.linearRules, extra: st.extra });
   const cost = computeCost(q.rows, st, q);

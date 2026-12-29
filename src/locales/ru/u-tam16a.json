@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "Приложение E ({edition}): THDi3 = {thd3} %, √((фазный ток {Ibase} А / k = {k})² + (остальные гармоники {I} А)²) = {Isize} А {v2} Iz = {IzTot} А (IN = 3·I3 = {IN} А)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "Строку HARMONIK не удалось отнести ни к одной группе ({list}); если она относится к этой группе, критерий 1 при THDi = {thd}%, THDi3 = {thd3}% не выполняется — не удалось проверить. Запишите имя строки в виде \"щит/№ группы\" (например, {example})",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK: THDi = {thd}%, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} А; PANO проверяет только основную гармонику (Ib = {Ib} А)",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} А > In = {In} А — увеличьте номинал защитного аппарата{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} А > Ir = {Ir} А — увеличьте уставку автомата по перегрузке (Ir)",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "не заданы данные инжекции гармоник: {list}",
+  "kondansatör / filtre girdisi eksik: {list}": "не заданы данные конденсатора / фильтра: {list}"
+}

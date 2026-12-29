@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "No circuit number",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "PEN cross-section not entered — could not be checked",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "Enter the PEN cross-section in the S_PE field, or the cable name with its number of cores",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "Increase the PEN cross-section or run N and PE separately (5-core cable)",
+  "yük akışı yakınsamadı — kontrol edilemedi": "load flow did not converge — could not be checked",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}: source voltage comes out as 0 or negative — correct Uop and the tap value; voltage results could not be checked",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: PEN cross-section not entered — the minimum of {Smin} mm² {mat} could not be checked",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}: the PEN conductor of the supply line must be {mat} ≥ {Smin} mm² — cross-section {S} mm²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: PEN cross-section of the supply line not entered — the minimum of {Smin} mm² {mat} could not be checked",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}: loading {loading}% on phase {phase} (I = {I} A > Ir = {Ir} A); three-phase total {total}%",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "Panel schedule {panel}: row {n} has no circuit number ({desc}) — it appears as {no} in the calculations",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "Transformer overloaded on phase {phase}: demand of the supplied panelboards ({list}) on this phase {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; three-phase total {S} kVA",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "Transformer rating could not be checked: demand of the supplied panelboards ({list}) on phase {phase} {S1} kVA > Sr / 3 = {lim} kVA; active power {P1} kW, the result depends on power factor correction"
+}

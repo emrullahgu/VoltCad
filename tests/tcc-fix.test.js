@@ -81,5 +81,5 @@ test('kablo kontrolü: gG sigortada I2 = If (IEC 60269-1 Tablo 2), aM için I2 t
   assert.equal(cableCheck(tripModel(am), ov, {}).find((x) => x.key === 'I2').status, 'bad');
   // MCB davranışı değişmedi: I2 = 1,45·In
   const mcb = tripModel(newTccDevice('MCB-60898', { In: 32 }));
-  assert.match(cableCheck(mcb, cableOverlay({ S: 6, Iz: 41 }), {}).find((x) => x.key === 'I2').text, /I2 = 46\.4 A/);
+  assert.match(cableCheck(mcb, cableOverlay({ S: 6, Iz: 41 }), {}).find((x) => x.key === 'I2').text, /I2 = 46,4 A/);
 });

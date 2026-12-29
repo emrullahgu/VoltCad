@@ -13,7 +13,7 @@
 - Menü: **Elektrik → Güneş enerjisi (GES) → GES yıllık verim ve öz tüketim…**. Elektrik hesap raporuna son hesabın kısa özeti eklenir.
 - **Sistem:** `STRING` tasarımı (modül + evirici kaydı, MPPT başına seri modül / paralel string, evirici sayısı) ya da **basit tanım** (kWp, kW, γ, evirici anma verimi — PVWatts zinciri).
 - **İklim verisi:** IKLIMVERISI'nde yüklenen veriler (etkin veri ya da seçilen kayıt); ufuk profili aynı kayıttan alınır.
-- **Düzlem:** iklim penceresinin POA ayarı, GES yerleşimi (`GESYERLES` kaydının eğim / azimutu) ya da elle (eğim, azimut, albedo, gök modeli, IAM).
+- **Düzlem:** iklim penceresinin POA ayarı, GES yerleşimi (`GESYERLES` kaydının eğim / azimutu) ya da elle (eğim, azimut, albedo, gök modeli, IAM). Hiç ayarlanmamış verimde, projede arazili yerleşim varsa pencere düzlemi yerleşimden alarak ve sıra gölgesi açık başlar; seçtiğiniz ayar değişmez.
 - **Eğimli arazi:** yerleşim bir arazi yüzeyindeyse gölge ve yönelim masa masa hesaplanır; sonuçta yakın arazi, masalar, gök yaygını ve yönelim farkı ayrı yazılır, düz zeminle karşılaştırılır. Büyük sahada ilerleme görünür, hesap durdurulabilir. Elle girilen sıra adımı arazili yerleşimde kullanılamaz. Ayrıntı ve sınırlar: [eğimli arazide GES](pvterrain.md).
 - **Modeller:** hücre sıcaklığı (Faiman, PVsyst Uc/Uv, SAPM, NOCT), DC (PVWatts / De Soto), evirici (verim eğrisi / PVWatts / sabit verim). **PAN tek diyot değerleri…** PAN dosyasından `RSerie`, `RShunt`, `Gamma`, `NCelS` okur (De Soto için). **OND eşik / gece tüketimi…** OND'den başlama eşiği ve gece tüketimini alır.
 - **Eksik iklim verisi:** ışınımı ya da hava sıcaklığı olmayan gündüz adımları sayılır; sonuç, PDF, XLSX ve hesap raporu **EKSİK VERİ** yazar, yıllık değer geçicidir. Hava sıcaklığı yoksa **Sabit hava sıcaklığı** girilebilir (raporda varsayım olarak yazılır). Rüzgâr hızı yoksa 1 m/s alınır ve not düşülür.
@@ -82,7 +82,7 @@ Yük CSV'sinde binlik ayraçlı değerler (`1.234,5`, `1,234.5`) okunur; eğik �
 
 **Güncellik:** Sonuçla birlikte girdilerin izi (`fp`) saklanır. Tasarım, yerleşim, iklim, kayıp ya da yük değişirse pencere ve elektrik raporu sonucu BAYAT yazar, PDF / XLSX / CSV yeniden hesaplanana kadar yazılmaz. Çizimdeki yerleşimin modül sayısı STRING tasarımınınkinden farklıysa uyarı verilir (verim tasarımın sayısıyla hesaplanır).
 
-MESAJLAR kayıtlı özetin girdileri değişmişse BAYAT, özet eski sürümden kalma ve iz taşımıyorsa "güncelliği kontrol edilemedi" yazar (`GESV.BAYAT`). Pencere yeniden açılınca kayıtlı değer, tarihi ve bu durumla birlikte gösterilir.
+MESAJLAR kayıtlı özetin girdileri değişmişse BAYAT, özet eski sürümden kalma ve iz taşımıyorsa "güncelliği kontrol edilemedi" yazar (`GESV.BAYAT`). Pencere yeniden açılınca kayıtlı değer, tarihi ve bu durumla birlikte gösterilir. Eksik veriyle bulunan güncel sonuç da MESAJLAR'da eksikleriyle yazılır (`GESV.EKSIK`).
 
 <!-- geliştirici -->**ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister.<!-- /geliştirici --> Ekonomi / rapor birimleri yıllık üretimi buradan alır.
 
@@ -99,7 +99,7 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Sıra gölgesi: sıklaşan sıra → artan kayıp; baypas modeli doğrusaldan kötü; uzak sıra → yaygın engeli ≈ 0.
 
 ## Varsayımlar ve sınırlar
-- Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir. Arazili yerleşimde her masanın kendi eğimi ve azimutu kullanılır; evirici yine ortak çalışıyormuş gibi hesaplanır.
+- Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir. Düzlem yerleşimden alınıyorsa ve aynı tasarımın yerleşimleri farklı eğim ya da azimuttaysa bu yazılır, sonuç "eksik veri" olur. Arazili yerleşimde her masanın kendi eğimi ve azimutu kullanılır; evirici yine ortak çalışıyormuş gibi hesaplanır.
 - Spektral düzeltme, kar, bifasiyal arka yüz kazancı, modül sıcaklığının ısıl ataleti ve rüzgâr yüksekliği düzeltmesi yoktur. Rüzgâr hızı iklim dosyasındaki değerdir (genellikle 10 m); katsayılar bu kabulle seçilmelidir.
 - Düz zeminde sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları ve 3B yakın gölge yok). Arazili yerleşimde masaların ve yakın arazinin gölgesi 3B hesaplanır, gök yaygını 2B kalır. Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
 - PVsyst'in tek diyot modelindeki ışınıma bağlı R_sh üstel modeli ve μγ kullanılmaz; PAN değerleri De Soto çeviri bağıntılarıyla işlenir (sonuç PVsyst'ten biraz farklı olabilir).
@@ -113,6 +113,8 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Arazili yerleşimde yüzey onay bekliyorsa ya da arazi verisi olmadığı için boş kalan masa yeri varsa sonuç "eksik veri" olur. Taşıyıcı denetimlerinin sonucu verimi durdurmaz; uygun olmayan ve kontrol edilemeyen masa sayısı sonucun altına yazılır.
 - Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.
 - GESDC'den alınan DC ya da AC kablo kaybı bilinmiyorsa (ör. kablo boyu girilmemiş) sonuç "eksik veri" olur; tamamlamak için boyu GESDC'de girin ya da kutuyu kaldırıp kaybı elle yazın. Çizimdeki yerleşim eskidiyse ya da kablo arazi verisi dışından geçiyorsa GESDC'nin bulduğu kayıp yalnız geçici değerdir ve sonuç yine "eksik veri" olur.
+- Çizimdeki en uzun string hattı GESDC'deki boydan uzunsa kayıp iki değerin arasındadır: GESVERIM ikisini de yazar ve sonucu "eksik veri" sayar. GESDC'de çizimdeki en uzun hattı alıp yeniden hesaplayın. Kayıp farkı en çok 0,1 puansa sonuç kesin sayılır, fark notta yazılır.
+- Düzlem ya da gölge yerleşimden alınıyorsa yerleşimin kWp değeri hesaplanan sistemle karşılaştırılır; fark pencerede, raporda ve CSV dosyasını yazarken bildirilir (CSV yalnız sayıları taşır). Yerleşim ile STRING modülü farklı kaldıkça sonuç kesin sayılmaz. PAN tek diyot değerleri başka bir modül seçiliyken alındıysa bu da yazılır.
 - Seçili yerleşim silinmişse başka yerleşim kullanılmaz, yeniden seçim istenir. Sırası olmayan yerleşimden sıra gölgesi alınmaz.
 - Düzlem GES yerleşiminden istenmiş ama yerleşim yoksa ya da eğimi / azimutu boşsa sonuç "eksik veri" olur: yerleşimi tamamlayın ya da düzlemi elle girin.
 - GESDC'de alüminyum ya da 60 °C kauçuk AC kablo seçiliyse AC kablo kaybı bilinmez: kaybı elle yazın.

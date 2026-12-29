@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (last point of the curve {last} A: its time was used)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "No protective device interrupts the fault current",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Axial spacing s = {s} mm is impossible: smaller than the duct outer diameter ({min} mm) — check the unit (mm); leave the field empty for touching formation",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Axial spacing s = {s} mm is impossible: smaller than the cable outer diameter ({min} mm) — check the unit (mm); leave the field empty for touching formation",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: the protection does not trip at the arc current, the arc is not extinguished within the declared {t_s} s ({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "Protection coordination: {name} → {name2}, {label}: neither device trips at the fault current of {I} A, the fault is not cleared",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "Transformer thermal ageing could not be checked: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "downstream device does not trip at this current, and it could not be shown that the upstream device does",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "neither the downstream nor the upstream device trips at this current: the fault current is not interrupted",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "the downstream and upstream devices do not trip at this current; {dev} clears the fault within {t} s (backup protection)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "required {stage} {param} = {v}, relay maximum {max}: not achievable within this setting range",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "the daily load profile is a fictional sample, and the peak load says nothing about the other hours; enter the real hourly profile",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "cannot be applied: CTI is not achievable within the setting range of the relay",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: the arc flash label in the drawing is outdated — on the label → current result: {list}. Delete the label and place it again with ARKETIKET",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v} is outside the setting range of the relay ({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: the clearing time in the thermal region is manufacturer-specific — enter the manufacturer curve",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: nominal voltage Un not entered — not calculated, no label produced",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "The clearing time in the {v} scenario is unknown ({why}) — worst case cannot be determined, no label produced",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "Enable a stage in the upstream device that detects this current (I0> for earth faults) or select a downstream device that trips at this current"
+}

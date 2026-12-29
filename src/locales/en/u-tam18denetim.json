@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "The earth fault current (Ik1 max) is greater than Ik max: the phase curves were compared up to {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "the downstream device has no G trip, compared with its phase curve",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "fault current {I} is below the pickup current ({pick}) of the downstream device",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "enter the value read from the curve in the standard in the \"{alan}\" field"
+}

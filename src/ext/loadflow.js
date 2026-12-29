@@ -9,6 +9,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLossLoadSource, registerLoadFlowProvider,
   registerLispInstaller, registerExportItem, registerCommitHook, extData, getHost, registerDocState,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
@@ -19,7 +20,7 @@ import * as CAT from './catalog.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { toOut } from '../i18nout.js';
-import { lazyRows, releaseOnLoad, studyStamp } from '../ui/studytab.js';
+import { lazyRows, releaseOnLoad, staleMark, studyStamp } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'loadflow';
@@ -52,13 +53,14 @@ export function lfState() {
   const P = H?.project?.();
   if (!P) return (fallback ||= normalizeLfSettings({}));
   const fresh = !P.ext?.[KEY];
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   if (fresh) Object.assign(raw, legacyLossDefaults(P));
   const n = normalizeLfSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);
   return raw;
 }
+registerExtBlank(KEY, lfState);
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
@@ -111,7 +113,7 @@ setPanelLoad((list, src, panelRes) => {
   const H = getHost(), P = H?.project?.(), d = H?.modelDoc || H?.doc, net = d?.net;
   const own = new Set((P?.list || []).map((p) => p.name));
   if (own.size !== list.length || list.some((p) => !own.has(p.name))) return null;
-  const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net ?? null, settings, P.ext?.demand ?? null, CAT.S.store.version]);
+  const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net ?? null, settings, P?.ext?.demand ?? null, CAT.S.store.version]);
   if (loadMemo?.key !== key) {
     const o = { settings, lookup: cableLookup, panelRes };
     // tek kaynaklı ağda yük akışı yalnız ek denetimdir: kurulamazsa cetvelin kendi sonucu geçerli kalır, yapılamadığı notla yazılır (loadFlowNote)
@@ -124,6 +126,7 @@ setPanelLoad((list, src, panelRes) => {
 // çizim değişince (yük sembolleri ΣGUC) önbellek geçersiz
 registerCommitHook(() => { memo.clear(); });
 releaseOnLoad({ key: KEY, panel: () => panelEl, clear: () => memo.clear(), render: (el) => render(el) });
+const watch = staleMark(() => [lfRead()]);
 
 // ---------------- kayıtlar ----------------
 registerCommand(['YUKAKISI', 'YÜKAKIŞI', 'YUKAKIS', 'YÜKAKIŞ', 'LOADFLOW', 'POWERFLOW'], 'loadflow');
@@ -156,8 +159,8 @@ registerLoadFlowProvider((opts = {}) => {
 // LISP: (vc:loadflow-du) → en büyük yük ΔU [%] · (vc:loadflow-bus "ADP") → (U1 U2 U3) V
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
-  lisp.def('VC:LOADFLOW-DU', () => { const L = computeLoadFlow()?.L; if (!L) return null; let m = null; for (const l of L.S.loads.values()) if (l.energized && !l.meta?.cap && (m == null || l.dU > m)) m = l.dU; return m; });
-  lisp.def('VC:LOADFLOW-BUS', ([a]) => { const r = computeLoadFlow(); const k = r && resolveBus(r.M, String(a ?? '')); const n = k && r.L.S.nodes.get(k); return n?.energized ? n.mag.slice() : null; });
+  lisp.def('VC:LOADFLOW-DU', () => { const L = computeLoadFlow()?.L; if (!L?.converged) return null; let m = null; for (const l of L.S.loads.values()) if (l.energized && !l.meta?.cap && (m == null || l.dU > m)) m = l.dU; return m; });
+  lisp.def('VC:LOADFLOW-BUS', ([a]) => { const r = computeLoadFlow(); const k = r && resolveBus(r.M, String(a ?? '')); const n = k && r.L.converged && r.L.S.nodes.get(k); return n?.energized ? n.mag.slice() : null; });
 });
 
 function showTab() {
@@ -243,6 +246,7 @@ export function render(el) {
   if (L) kids.push(...resultNodes(L, M, { h, f }));
   kids.push(h('p', { class: 'note' }, NOTE()));
   el.replaceChildren(...kids.filter(Boolean));
+  watch(el);
 }
 
 function resultNodes(L, M, { h, f }) {
@@ -258,7 +262,7 @@ function resultNodes(L, M, { h, f }) {
   for (const i of L.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   // kaynaklar
   out.push(title(t('Kaynaklar')));
-  out.push(tbl([tc('elektrik', 'Kaynak'), 'S kVA', 'cos φ', 'I1 / I2 / I3 A', 'IN A', t('Yüklenme %')], [...S.sources.values()].map((s) => h('tr', {}, td(s.name, false), td(f(s.kVA, 1)), td(f(s.cos, 3)), td(s.mag.map((x) => f(x, 1)).join(' / ')), td(f(s.In, 1)), td(f(s.loading, 0))))));
+  out.push(tbl([tc('elektrik', 'Kaynak'), 'S kVA', 'cos φ', 'I1 / I2 / I3 A', 'IN A', t('Yüklenme %')], [...S.sources.values()].map((s) => h('tr', {}, td(s.name, false), td(f(s.kVA, 1)), td(f(s.cos, 3)), td(s.mag.map((x) => f(x, 1)).join(' / ')), td(f(s.In, 1)), td(f(s.loadingMax, 0) + (s.loadPhase ? ` (${s.loadPhase})` : ''))))));
   // baralar
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind === 'bus');
   out.push(title(t('Bara gerilimleri (faz-nötr)')));
@@ -271,9 +275,9 @@ function resultNodes(L, M, { h, f }) {
   out.push(tbl([t('Devre'), t('Faz'), t('Model'), 'U V', t('ΔU fazör %'), t('ΔU yaklaşık %'), 'Σ%e PANO', t('Sınır %'), 'I A'], loads, (l) => {
     const m = l.meta || {};
     if (!l.energized) return h('tr', {}, td(`${m.name || l.id}`, false), td(l.conn, false), h('td', { colspan: 7, class: 'muted' }, t('enerjisiz')));
-    const over = m.limT != null && l.dU > m.limT + 1e-9;
+    const over = l.okVd === false, unk = m.limT != null && l.okVd == null;
     return h('tr', { 'data-load': l.id }, td(`${m.name || l.id}${m.desc ? ' ' + m.desc : ''}`, false), td(l.conn, false), td(l.model, false), td(f(l.Umin, 1)),
-      h('td', { style: 'text-align:right', class: over ? 'bad' : '', title: l.missing?.length ? `${t('Kontrol edilemedi')}: ${l.missing.join(', ')}` : '' }, (l.missing?.length ? '≥ ' : '') + f(l.dU, 2)), td(f(l.dUapprox, 2)), td(f(l.dUpanel, 2)), td(f(m.limT, 1)), td(f(Math.max(...l.mag), 1)));
+      h('td', { style: 'text-align:right', class: over ? 'bad' : '', title: l.missing?.length ? `${t('Kontrol edilemedi')}: ${l.missing.join(', ')}` : unk ? t('Kontrol edilemedi') : '' }, (l.missing?.length ? '≥ ' : '') + f(l.dU, 2) + (unk ? ' ?' : '')), td(f(l.dUapprox, 2)), td(f(l.dUpanel, 2)), td(f(m.limT, 1)), td(f(Math.max(...l.mag), 1)));
   }));
   // dallar
   const brs = [...S.branches.values()].filter((b) => !b.deenergized);

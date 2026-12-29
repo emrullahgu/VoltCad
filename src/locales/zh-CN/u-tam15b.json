@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "未输入功率的回路：{list}。计算负荷仅为下限值；不据此负荷推荐变压器。请在 PANO 表中输入功率",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "列“{head}”的单位无法换算到此字段",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "无法识别的值：{list}。未进行搜索；请带单位输入数字（例如 16A、6.5kA、3P）",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "CSV 无法保存以下信息（括号内为记录数）：{list}。重新导入文件时这些信息会缺失，蓄电池和整流器等记录可能根本无法导入。如需全部保留，请选择 JSON 格式；如仍需要 CSV，请再次按“{button}”按钮。",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "RCD 额定电流不足：{id} 最大 {In} A < {need} A（回路保护或负荷电流）",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "未使用目录记录，记录中没有该额定电流；无法校验设备：{list}",
+  "Talep verisi değişti: {x}": "需求数据已更改：{x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}：列“{head}”的单位无法换算，未导入该列",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}：目录记录中没有 RCD 额定电流，无法校验其是否满足回路要求",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}：目录记录中没有极数，无法校验是否适用于三相",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}：单相回路的 RCD 至少应为 2 极"
+}

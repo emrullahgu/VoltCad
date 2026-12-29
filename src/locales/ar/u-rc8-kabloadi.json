@@ -1,0 +1,4 @@
+{
+  "İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.": "شروط تعذّر التحقق منها لعدم إدخال قيمة الحد الاختيارية: {list}. يتم التحقق منها عند إدخال قيمة.",
+  "Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.": "لم يتم فهم اسم الكابل: {ad}. لم يؤخذ منه المقطع ولا موصل الحماية ولا عدد الكابلات المتوازية؛ يستمر الحساب بالقيمة S = {s} mm²."
+}

@@ -17,7 +17,7 @@ ayrıca ve açıkça etiketlenerek sunulur.
 | `ARKPARLAMA` | `ARKANALIZ`, `ARKANALİZ`, `ARCFLASH`, `ARCFLASHSTUDY` | Çalışma penceresi: ayarlar, bara başına donanım / koruma / etiket / iç ark / DC girdileri, sonuç tablosu, bulgular |
 | `ARKETIKET` | `ARKETİKET`, `ARCLABEL`, `ARCFLASHLABEL` | Etiketleri çizime yerleştirir (`E-ARK` katmanı; sol alt köşe, genişlik yazılabilir) |
 | `ARKETIKETPDF` | `ARKETİKETPDF`, `ARCLABELPDF` | Toplu etiket PDF'i (her etiket bir sayfa, varsayılan A6 yatay 148×105 mm; yer imleri bara adı) |
-| `ARKCSV` | `ARCFLASHCSV` | Sonuç tablosu CSV (`;` ayraçlı, UTF-8 BOM) |
+| `ARKCSV` | `ARCFLASHCSV` | Sonuç tablosu CSV (`;` ayraçlı, UTF-8 BOM); DC baralar da yöntemiyle (Doan) yer alır |
 
 - Sağ panelde **Ark** sekmesi: bara başına en kötü durum (E cal/cm², AFB mm, T ms) ve uyarılar.
 - Menü: `Hesap → Koruma ve seçicilik` (ARKPARLAMA). CSV ve etiket PDF'i `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir.
@@ -106,6 +106,10 @@ bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python 
     (girilmezse ark süresi belirsizdir: o bara için hesap ve etiket üretilmez). Akım oranı boşsa Ubara / Ucihaz alınır.
   - **Elle**: sabit süre.
   - Cihaz başka bir gerilim tarafındaysa "akım oranı" ile I_cihaz = I_bara · oran.
+- **Süresi bilinmeyen koruma**: sigortanın toplam açma eğrisi girilmemişse, OG koruma sigortasının eğrisi bu akımı kapsamıyorsa, rölenin bir
+  kademesi eksik ya da ayar aralığı dışındaysa, cihazın gerilimi boşsa ya da süre üretici eğrisi girilmemiş MCB / termik-manyetik şalterin
+  ısıl bölgesine düşüyorsa hesap yapılmaz, etiket üretilmez ve eksik olan yazılır. Bu durumda 2 s sınırı da uygulanmaz. TCC sigortasında
+  eğrinin son noktasından büyük akımda son noktanın süresi alınır (olay enerjisi olduğundan küçük çıkmaz).
 - **2 s sınırı**: yalnız kullanıcı seçerse uygulanır. IEEE 1584 Ek B'de bir **mühendislik kararı** olarak tartışılır,
   zorunlu hüküm değildir. Süre 2 s'yi aşarsa her durumda `ARC.T2S` uyarısı verilir.
 - **Açmayan senaryo**: tam ya da azaltılmış ark akımı senaryolarından birinde koruma açmıyorsa (TCC eğri dışında, OG
@@ -127,6 +131,9 @@ bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python 
   WARNING"), gövde, alt bilgi. TR/EN ya da yalnız TR.
 - Zorunlu alanlar: hesap tarihi, VoltCAD sürümü, işletme modu (+ Ibf durumu), açma süresi kaynağı, sorumlu mühendis.
   Sorumlu mühendis girilmeden etiket üretilmez. Model aralığı dışındaki baralara etiket üretilmez.
+- Yerleştirilmiş etiket denetlenir (`ARC.LABEL`): gerilim, olay enerjisi, çalışma mesafesi, ark parlaması sınırı, yaklaşma mesafeleri, açma
+  süresi ve TEHLİKE / UYARI sözcüğü bugünkü sonuçla basıldıkları basamakta karşılaştırılır. Tehlike olduğundan az gösteriliyorsa hata, öteki
+  farklarda uyarı verilir. rc.7 ve öncesinin etiketleri yalnız olay enerjisini taşır; onlarda yalnız enerji karşılaştırılır.
 - DC etiketi yöntemi açıkça yazar: "Doan (NFPA 70E Ek D) — IEEE 1584'te DC yöntemi yoktur".
 
 ### DC ark (Doan)
@@ -143,6 +150,9 @@ belirtilir. DC kısa devre akımı (IEC 61660-1) bu birimde hesaplanmaz; Ibf ve 
 - Kutu testi sınıfı (APC 1 / APC 2, IEC 61482-1-2) eşdeğer dayanımı: `W_LBäq = W_LP · (a / a_test)^k · kT` (a ≥ 300 mm)
   (k = 2; kT: iletim katsayısı — 1,0 küçük kapalı hacim, varsayılan ve en olumsuz; 1,5–1,9 daha büyük hacim ya da yalnız arka duvar;
   2,4 açık ark).
+- tk boşsa korumanın gerçek açma süresi alınır; IEEE 1584 Ek B sınırı (2 s) burada kullanılmaz. Koruma açmıyorsa tk elle girilmelidir.
+  Küçük ark akımında koruma geç açabildiği için her işletme modunda en büyük / en küçük Ibf ve tam / azaltılmış Iarc sürelerinin en uzunu alınır;
+  en büyük enerjiyi veren mod yazılır. Akımı bilinmeyen bir mod varken sınıf "yeterli" sayılmaz.
 - `W_LB ≤ W_LBäq` olan ilk sınıf yeterlidir; hiçbiri yetmiyorsa `ARC.DGUV` uyarısı.
 - **Tüm sınıf değerleri ve katsayılar `data/arcflash/dguv-203-077.json` içinde "DOĞRULANACAK VARSAYILAN"** olarak
   işaretlidir; sonuçlarda bu uyarı her zaman görünür. DGUV Excel aracı kopyalanmamıştır. Yöntem yalnız AG içindir ve

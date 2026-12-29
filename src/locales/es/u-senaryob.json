@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "sin recorrido en el dibujo, L = {L} m es la longitud del recorrido borrado: vuelva a dibujarlo con DEVRE o introduzca L a mano",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "El cuadro de cargas no coincide con el dibujo; no se pudo comprobar el resultado general. Corrija el recorrido de estos circuitos:",
+  "Güzergâhı DEVRE ile yeniden çizin": "Vuelva a dibujar el recorrido con DEVRE",
+  "METRAJ tablosu": "Tabla METRAJ",
+  "Çizimdeki METRAJ tablosu eski": "La tabla METRAJ del dibujo está desactualizada",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "La tabla METRAJ del dibujo está desactualizada: el dibujo o el cuadro de cargas cambiaron después",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "Borre la tabla y vuelva a colocarla desde la ventana METRAJ",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "Un esquema unifilar, cuadro, esquema de montante o tabla de mediciones colocado en el dibujo aún muestra los valores antiguos: actualícelo en su sitio con SEMAGUNCELLE"
+}

@@ -30,6 +30,7 @@ import { getAttr, circuitKey } from './electrical.js';
 import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
 import { t, tc, tOut, tcOut, N_, numLocale } from './i18n.js';
+import { rowKey } from './loadwords.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { toOut, clauseOut } from './i18nout.js';
 
@@ -123,6 +124,7 @@ export function unsafePattern(p) {
       const g = stack.length > 1 ? stack.pop() : { unb: false, alt: false };
       lastGroup = g;
       if (g.unb) stack[stack.length - 1].unb = true;
+      if (g.alt) stack[stack.length - 1].alt = true; // ((a|aa))+ da (a|aa)+ gibidir
       continue;
     }
     if (c === '|') { stack[stack.length - 1].alt = true; lastGroup = null; continue; }
@@ -257,8 +259,8 @@ const hasFn = (o, depth = 0) => {
   if (!o || typeof o !== 'object' || depth > 8) return false;
   return Object.values(o).some((v) => hasFn(v, depth + 1));
 };
-function checkRestriction(r, where, errs) {
-  if (!isRestrictionObj(r)) return;
+function checkRestriction(r, where, errs, depth = 0) {
+  if (!isRestrictionObj(r) || depth > 8) return;
   if (r.pattern != null) {
     const p = String(r.pattern);
     if (p.length > LIMITS.pattern) errs.push(t('{where}: kalıp çok uzun (en çok {n} karakter)', { where, n: LIMITS.pattern }));
@@ -266,6 +268,7 @@ function checkRestriction(r, where, errs) {
   }
   for (const k of ['min', 'max', 'minExclusive', 'maxExclusive', 'minLength', 'maxLength']) if (r[k] != null && !Number.isFinite(+r[k])) errs.push(t('{where}: {k} sayı olmalı', { where, k }));
   if (r.enumeration != null && !Array.isArray(r.enumeration)) errs.push(t('{where}: enumeration dizi olmalı', { where }));
+  for (const x of [r.not, ...(Array.isArray(r.enumeration) ? r.enumeration : [])]) checkRestriction(x, where, errs, depth + 1);
 }
 /**
  * Paketi doğrular.
@@ -453,7 +456,7 @@ const COLLECTORS = {
       // ikinci ve sonraki satırlara sıra anahtarı (#2, #3…) verilir; ilk satırın kimliği değişmez
       const seenNo = new Map();
       for (const row of res.rows || []) {
-        const no = String(row.no ?? '');
+        const no = rowKey(row); // numarasız satır "?5"
         const uid = validUid(row.uid) ? row.uid : null;
         const k = uid ? 0 : (seenNo.get(no) || 0) + 1;
         if (!uid) seenNo.set(no, k);

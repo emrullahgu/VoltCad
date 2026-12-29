@@ -28,7 +28,7 @@ function spatial(e, M) {
       if (e.thickness && !isPlanar3(M)) return false;
       pt(e.startPoint, M); pt(e.endPoint, M); if (e.thickness) e.thickness *= M[10];
       return true;
-    case 'POINT': if (e.thickness && !isPlanar3(M)) return false; pt(e.position, M); return true;
+    case 'POINT': if (e.thickness && !isPlanar3(M)) return false; pt(e.position, M); if (e.thickness) e.thickness *= M[10]; return true;
     case '3DFACE': for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) pt(e[k], M); return true;
     case 'POLYLINE3D': for (const v of e.vertices || []) pt(v.vertex || v, M); return true;
     case 'SPLINE':

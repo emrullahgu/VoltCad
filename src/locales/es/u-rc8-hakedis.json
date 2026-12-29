@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "El precio unitario del contrato se escribe con 4 decimales; por el redondeo, el presupuesto de {from} pasa a un precio de contrato de {to}: {list}.",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "Una cantidad en {a} no se puede convertir a {b}; no se ha escrito ninguna cantidad. Corrija la unidad de la partida o introduzca la cantidad a mano.",
+  "Onay anındaki fiyat farkı girdileri": "Datos de revisión de precios en la aprobación",
+  "Karşılaştırma tarihi": "Fecha de la comparación",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "En el documento de una certificación aprobada se escribe la comparación guardada en la aprobación, no esta.",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "Los precios unitarios del contrato se han redondeado a 4 decimales: presupuesto {from} {cur}, precio del contrato congelado {to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "El precio unitario puede tener como máximo 4 decimales",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "La certificación n.º {no} se aprobó en una versión anterior: los datos del proyecto y de las partes, los avisos, el coeficiente B, los porcentajes de deducción y la comparación de mediciones en el momento de la aprobación no están registrados y por eso no se muestran",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "Esta comparación no está actualizada: la medición cambió después de hacerla. Vuelva a ejecutarla.",
+  "Onay tarihi": "Fecha de aprobación",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "no se ha tenido en cuenta: se ha introducido una cantidad acumulada en la partida",
+  "hesaba katılmadı: ifade hatalı": "no se ha tenido en cuenta: error de expresión",
+  "hesaba katılmadı: kalem sözleşmede yok": "no se ha tenido en cuenta: la partida no está en el contrato"
+}

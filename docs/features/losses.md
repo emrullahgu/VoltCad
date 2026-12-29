@@ -65,7 +65,7 @@ değerler (kabul). Değerler pano ısıl hesabıyla aynı tablodan gelir.
 ### Trafo
 
 - P = P0 + Pk·(S/Sr)² (IEC 60076-1:2011 md. 3.6 boşta kayıp ve yük kaybı tanımları). β = S/Sr.
-- S: kök panoların talep görünür güçleri toplamı (Pt/cosφ) × trafo eşzamanlılık katsayısı.
+- S: kök panoların talep görünür güçleri toplamı (Pt/cosφ) × trafo eşzamanlılık katsayısı. Yük akışı çözülmüşse trafonun oradaki yükü; bu değer 0 ise (ör. yükü jeneratör besliyor) yük kaybı 0'dır, yalnız boşta kayıp kalır.
 - Verim: η(β) = β·Sr·cosφ / (β·Sr·cosφ + P0 + β²·Pk). En yüksek verim dη/dβ = 0'dan βopt = √(P0/Pk).
 - Boşta kayıp enerjisi trafo enerjili olduğu sürece (varsayılan T) oluşur: E0 = P0·Tenerji.
 - Ağ modelinde (AGMODELI) proje trafosundan başka trafo varsa ve akımlar yük akışından alınıyorsa, her trafonun kaybı yük akışındaki kendi yüküyle P0 + Pk·(S/Sr)² olarak hesaplanır, toplama ve CSV'ye ayrı satırla girer. Etiketinde Sr, P0 ya da Pk eksik olan trafonun kaybı hesaplanmaz; eksik alan ve toplamın dışında kaldığı yazılır.
@@ -116,7 +116,11 @@ Aynı durumda panolardan alınan trafo yükü de kontrol edilemez; kayıp ve TOC
 
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
 - Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
-  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, oto-trafo 0,65², yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
+  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, oto-trafo 0,65² (üretici verisiyle değiştirin). Yumuşak yol verici ve frekans çevirici
+  akımı sınırlar: Skalkış = S·k, k = 3 ve 1 (× anma akımı; yumuşak yol verici kilitli rotor akımını aşmaz). Satırda ya da `MOTORKALKIS`
+  ayarında girilen değer listeye alınır; frekans çeviricide sonuç Ist/In değerine bağlı değildir.
+- Girilmeyen motor verisi `PANO` ve `MOTORKALKIS` ile aynı kabul edilir (η = 0,85, cos φ = 0,85, Ist/In = 7) ve sonucun altında yük adıyla yazılır.
+  Motor türünde olmayan frekans çeviricili devre de ayrı kalkış yüküdür (P şebekeden çekilen güçtür).
 - Geçici gerilim çökmesi basitleştirilmiş eşdeğer devreyle d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen; izin verilen d için
   Sgen ≥ Skalkış·x′d·(1 − d)/d. İzin verilen çökme proje şartnamesinden seçilir (ISO 8528-5 geçici başarım sınıfları);
   x′d üretici verisidir (0,25 kabul).

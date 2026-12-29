@@ -2,15 +2,18 @@
 // raporu, rapor kitabı, aydınlatma ve GES raporları, metraj / keşif (CSV / XLSX), revizyon listesi ve eklentilerin eklediği
 // bölümleri (registerPackPart) tek ZIP'te ve / veya dizinli, yer imli birleşik PDF'te toplar.
 // Saf mantık: src/projpack.js, src/pdfmerge.js · Belge: docs/features/projpack.md
+// Paketteki .vcad varsayılan olarak ticari veri (fiyat listesi, keşif, hak ediş; src/commercial.js) taşımaz: pencere neyin çıkarıldığını yazar,
+// tam kopya isteyene bırakılır. TICARISIZKOPYA aynı kopyayı tek dosya olarak yazar. Kullanıcının kendi dosyası değişmez.
 // Paket çizimin kendisini içerdiği için (kayıt sayılır) inceleme modunda yasaktır. Hiçbir veri cihazdan çıkmaz.
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerPackPart, registry, getHost, getSysvar } from '../ext-api.js';
 import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from '../projpack.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { acName, dxfVersion } from '../savefmt.js';
 import { encodeVcad } from '../vcadfile.js';
+import { commercialParts, withoutCommercial, withoutLink, hasPrices } from '../commercial.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
 import { layoutPage } from '../plot/layoutpage.js';
-import { toOut, dateOut, todayIso } from '../i18nout.js';
+import { toOut, dateOut, todayIso, srcOut } from '../i18nout.js';
 import { bindDrawingFont } from '../plot/bookfont.js';
 import { electricalReport } from '../elreport.js';
 import { scheduleDrift } from '../autocircuit.js';
@@ -21,11 +24,12 @@ import { costDocument, costXlsx } from '../costreport.js';
 import { boqXlsx } from '../boqreport.js';
 import { revStateOf, reportEntry, buildRevisionPdf, revisionChangeRows, CHANGE_FIELDS } from '../revisions.js';
 import { toCsv } from '../xlsx.js';
+import { unitLabelOut } from '../prices.js';
 import { makeBook, selectedForms } from './reports.js';
 import { compute as costCompute } from './boqcost.js';
 import { currentModel as lightModel, makeReport as lightReport } from './lightreport.js';
 import { currentPvDesign, buildTrReport } from './pvelec.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, N_ } from '../i18n.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
@@ -33,6 +37,11 @@ const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.mess
 const baseName = () => String(H()?.app?.fileName || model()?.name || 'cizim').replace(/\.[^.]+$/, '').replace(/_rev$/i, '') || 'cizim';
 const PREF = 'voltcad.projpack';
 const hasPanels = (P) => !!P?.list?.some((p) => p?.circuits?.length);
+
+/** AYD (lümen yöntemi) sonucu yalnız çizimdeki yazıdır; bu rapor nokta nokta hesapları (AYDRAPOR) toplar */
+const NO_LIGHT = N_('nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez');
+/** Keşifte fiyatı hesaplanan kalem var mı */
+const pricedCost = () => { try { return costCompute().cost.lines.some((L) => L.unitPrice != null); } catch { return false; } };
 
 // ---------------------------------------------------------------- yerleşik bölümler
 registerPackPart({
@@ -43,7 +52,12 @@ registerPackPart({
 registerPackPart({
   key: 'vcad', label: t('Çizim — VoltCAD projesi (.vcad, kayıpsız; pano ve hesap verisi dahil)'), section: 'drawing', order: 11, defaultOn: true,
   available: (ctx) => (typeof ctx.host?.vcadData === 'function' ? true : t('bu sürümde yok')),
-  build: async (ctx) => { const p = encodeVcad(ctx.host.vcadData()); return [{ name: `${ctx.base}.vcad`, data: p.data, mime: p.mime, title: tOut('VoltCAD projesi (.vcad)') }]; },
+  build: async (ctx) => {
+    const full = ctx.host.vcadData(), found = commercialParts(full), strip = found.length > 0 && !ctx.commercial;
+    if (strip) ctx.warn(t('Paketteki .vcad kopyasından ticari veriler çıkarıldı: {list}. Kendi dosyanız tamdır.', { list: found.join(', ') }));
+    const p = encodeVcad(withoutLink(strip ? withoutCommercial(full) : full));
+    return [{ name: `${ctx.base}.vcad`, data: p.data, mime: p.mime, priced: found.length > 0 && !strip, title: !found.length ? tOut('VoltCAD projesi (.vcad)') : strip ? tOut('VoltCAD projesi (.vcad, ticari veriler hariç)') : tOut('VoltCAD projesi (.vcad, ticari veriler dahil)') }];
+  },
 });
 registerPackPart({
   key: 'sheets', label: t('Paftalar — tüm paftalar tek PDF (paftasız çizimde model, sığdırılmış A3)'), section: 'sheets', order: 20, defaultOn: true,
@@ -72,12 +86,18 @@ registerPackPart({
   build: async (ctx) => {
     const P = ctx.project;
     const meta = { ...(P.meta || {}), project: ctx.meta.project, location: ctx.meta.location, owner: ctx.meta.owner, author: ctx.meta.author, date: ctx.meta.date };
-    return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source, { drift: ctx.doc ? scheduleDrift(ctx.doc, P.list, { unitM: unitToMeter(ctx.doc.units) }) : [] }), mime: 'application/pdf', title: tOut('Elektrik hesap raporu') }];
+    // rapora eklenmiş fiyatlı bölümler: maliyet ve enerji / teklif fiyatları keşif bölümü seçiliyse, hak ediş yalnız "tam kopya" istenmişse girer
+    const X = P.ext || {}, C = X.progress?.contract;
+    meta.noPrices = !ctx.commercial && !ctx.withCost; meta.noPayments = !ctx.commercial;
+    const cut = [meta.noPrices && X.boqcost?.report && t('Keşif / maliyet'), meta.noPayments && X.progress?.report && C?.items?.length && t('Hak ediş'), meta.noPrices && X.losses?.report && hasPrices(X.losses) && t('hesap girdilerindeki birim fiyatlar')].filter(Boolean);
+    const priced = [!meta.noPrices && X.boqcost?.report && pricedCost(), !meta.noPayments && X.progress?.report && C?.items?.length, !meta.noPrices && X.losses?.report && hasPrices(X.losses)].some(Boolean);
+    if (cut.length) ctx.warn(t('Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.', { list: cut.join(', ') }));
+    return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source, { drift: ctx.doc ? scheduleDrift(ctx.doc, P.list, { unitM: unitToMeter(ctx.doc.units) }) : [] }), mime: 'application/pdf', title: tOut('Elektrik hesap raporu'), priced }];
   },
 });
 registerPackPart({
   key: 'light', label: t('Aydınlatma hesap raporu'), section: 'calc', order: 35, defaultOn: true,
-  available: (ctx) => { try { return lightModel(ctx.host).rooms?.length ? true : t('aydınlatma hesabı yok'); } catch { return t('aydınlatma hesabı yok'); } },
+  available: (ctx) => { try { return lightModel(ctx.host).rooms?.length ? true : t(NO_LIGHT); } catch { return t(NO_LIGHT); } },
   build: async (ctx) => [{ name: `${ctx.base}_aydinlatma_raporu.pdf`, data: (await lightReport(ctx.host)).bytes, mime: 'application/pdf', title: tOut('Aydınlatma hesap raporu') }],
 });
 registerPackPart({
@@ -91,11 +111,14 @@ registerPackPart({
   build: async (ctx) => [{ name: `${ctx.base}_raporlar.pdf`, data: (await makeBook(ctx.host, { drawings: false })).bytes, mime: 'application/pdf', title: tOut('Rapor kitabı') }],
 });
 registerPackPart({
-  key: 'boq', label: t('Metraj (CSV + XLSX) ve keşif / maliyet (CSV + XLSX + PDF)'), section: 'boq', order: 50, defaultOn: true,
-  available: (ctx) => (hasPanels(ctx.project) || ctx.doc?.items?.size ? true : t('metraj kalemi yok')),
+  key: 'boq', label: t('Metraj (CSV + XLSX), fiyatsız'), section: 'boq', order: 50, defaultOn: true,
+  // elle eklenen kalem çizimden bağımsızdır: çizim ve cetvel boşken de keşif vardır
+  available: (ctx) => (hasPanels(ctx.project) || ctx.doc?.items?.size || ctx.project?.ext?.boqcost?.extra?.some((x) => x?.item && +x.qty > 0) ? true : t('metraj kalemi yok')),
   build: async (ctx) => {
     const P = ctx.project || { list: [] };
-    const b = projectBoq(P.list || [], ctx.doc, P.source || null);
+    const b = projectBoq(P.list || [], ctx.doc, P.source || null), priced = pricedCost();
+    // fiyatlı keşif pakete girmiyorsa (ya da projede hiç fiyat yoksa) elle eklenen kalemler miktarlarıyla burada yazılır
+    if (!priced || !ctx.withCost) for (const x of P.ext?.boqcost?.extra || []) if (x?.item && +x.qty > 0) b.rows.push({ grp: srcOut(x.cat || 'Ek kalemler'), item: x.item, qty: +x.qty, unit: unitLabelOut(x.unit || 'adet'), note: tOut('elle eklendi') });
     const out = [];
     if (b.rows.length) {
       out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
@@ -103,19 +126,29 @@ registerPackPart({
         out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
       } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Metraj özeti (Excel)'), m: err.message })); }
     }
-    try {
-      const { cost, st } = costCompute();
-      if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: dateOut(ctx.meta.date) }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)') });
-      if (cost?.counts?.mapped) {
-        const o = { project: ctx.meta.project || ctx.base, date: ctx.meta.date, author: ctx.meta.author || '' };
-        try {
-          out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)') });
-        } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
-        out.push({ name: `${ctx.base}_kesif_maliyet.pdf`, data: await costDocument(cost, st, o), mime: 'application/pdf', title: tOut('Keşif ve maliyet özeti') });
-      }
-    } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
     return out;
   },
+});
+/** Keşif / maliyet belgeleri; yalnız fiyatı girilmiş kalem varken seçilebilir */
+async function costFiles(ctx) {
+  const out = [];
+  try {
+    const { cost, st } = costCompute(), priced = pricedCost();
+    if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: dateOut(ctx.meta.date) }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)'), priced });
+    if (cost?.counts?.mapped) {
+      const o = { project: ctx.meta.project || ctx.base, date: ctx.meta.date, author: ctx.meta.author || '' };
+      try {
+        out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)'), priced });
+      } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
+      out.push({ name: `${ctx.base}_kesif_maliyet.pdf`, data: await costDocument(cost, st, o), mime: 'application/pdf', title: tOut('Keşif ve maliyet özeti'), priced });
+    }
+  } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
+  return out;
+}
+registerPackPart({
+  key: 'cost', label: t('Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)'), section: 'boq', order: 51, defaultOn: false, // her pakette yeniden seçilir (run)
+  available: () => (pricedCost() ? true : t('fiyatı girilmiş keşif kalemi yok')),
+  build: costFiles,
 });
 registerPackPart({
   key: 'revisions', label: t('Revizyon listesi (CSV) ve son revizyonun değişiklik raporu (PDF)'), section: 'revisions', order: 60, defaultOn: true,
@@ -140,11 +173,12 @@ export function packContext(host = H()) {
   const pm = project?.meta || {};
   const revisions = doc ? revStateOf(doc).list.map(reportEntry) : [];
   const last = revisions[revisions.length - 1];
-  const warnings = [];
+  const warnings = [], login = getSysvar('LOGINNAME', '') || '';
   return {
     host, doc, project, revisions, warnings, warn: (s) => warnings.push(s),
     base: baseName(),
-    meta: { project: pm.project || baseName(), location: pm.location || '', owner: pm.owner || '', author: pm.author || getSysvar('LOGINNAME', '') || '', date: pm.date || todayIso(), revision: last ? `${last.rev}${last.date ? ' — ' + dateOut(last.date) : ''}` : '', note: '' },
+    meta: { project: pm.project || baseName(), location: pm.location || '', owner: pm.owner || '', author: pm.author || (login === t('kullanıcı') ? '' : login), // yer tutucu ad kapağa yazılmaz
+       date: pm.date || todayIso(), revision: last ? `${last.rev}${last.date ? ' — ' + dateOut(last.date) : ''}` : '', note: '' },
   };
 }
 /** Kayıtlı bölümler (sıralı) ve uygunluk */
@@ -158,22 +192,29 @@ export function packParts(ctx) {
 
 /**
  * Paketi üretir (arayüzsüz; test ve ajan araçları için).
- * @param {{keys?: string[], zip?: boolean, combined?: boolean, meta?: object}} o keys verilmezse uygun ve varsayılan açık bölümler
+ * @param {{keys?: string[], zip?: boolean, combined?: boolean, meta?: object, commercial?: boolean}} o keys verilmezse uygun ve varsayılan açık bölümler;
+ *   commercial: .vcad kopyası ticari veriyle (tam) girsin — verilmezse çıkarılır ve uyarılarda söylenir
  */
 export async function makePackage(o = {}, host = H()) {
   const ctx = packContext(host);
   Object.assign(ctx.meta, o.meta || {});
+  ctx.commercial = !!o.commercial;
   const parts = packParts(ctx).filter((x) => x.ok && (o.keys ? o.keys.includes(x.part.key) : x.part.defaultOn !== false));
+  // seçilmeyen fiyat hiçbir belgeye girmez; projede fiyat yoksa hesap raporunun keşif bölümü olduğu gibi kalır
+  ctx.withCost = parts.some((x) => x.part.key === 'cost') || !(pricedCost() || hasPrices(ctx.project?.ext?.losses));
   const files = [];
   for (const { part } of parts) {
     try {
       const fs = await part.build(ctx);
+      if (!fs?.length) ctx.warn(tOut('{p}: yazılacak veri yok, pakete girmedi', { p: part.label || part.key }));
       for (const f of fs || []) files.push({ ...f, section: part.section || f.section || 'other' });
     } catch (err) { console.error(err); ctx.warn(tOut('{p}: üretilemedi ({m})', { p: part.label || part.key, m: err.message })); }
   }
   const r = await buildProjectPackage({ meta: ctx.meta, files, revisions: ctx.revisions, zip: o.zip !== false, combined: o.combined !== false });
   r.warnings = [...ctx.warnings, ...r.warnings];
   r.parts = parts.map((x) => x.part.key);
+  const priced = files.filter((f) => f.priced);
+  r.priced = [...priced.map((f) => f.name), ...(r.pdf && priced.some((f) => f.mime === 'application/pdf') ? [r.pdfName] : [])]; // fiyat içeren belgeler (sonuç iletisi)
   return r;
 }
 
@@ -188,6 +229,7 @@ async function run() {
   const parts = packParts(ctx);
   const pref = loadPref();
   const sel = selectedParts(parts, pref);
+  sel.delete('cost'); // fiyatlı bölüm tercih olarak hatırlanmaz
   const choice = await h0.openDlg((f, resolve, close) => {
     const M = { ...ctx.meta };
     const inp = (k, ph = '') => h('input', { value: M[k] || '', placeholder: ph, oninput: (e) => { M[k] = e.target.value; } });
@@ -199,9 +241,11 @@ async function run() {
     const list = h('div', { style: 'max-height:38vh;overflow:auto' }, ...parts.map((x) => h('label', { class: 'chk', title: x.reason, style: x.ok ? '' : 'opacity:max(.55, var(--dim-min))' },
       h('input', { type: 'checkbox', checked: sel.has(x.part.key), disabled: !x.ok, onchange: (e) => { if (e.target.checked) sel.add(x.part.key); else sel.delete(x.part.key); } }),
       `${t(secLabel.get(x.part.section) || 'Diğer')} · ${x.part.label}`, x.ok ? null : h('span', { class: 'muted' }, ` — ${x.reason}`))));
+    // ticari veri: ne olduğu yazılır; tam kopya her pakette yeniden seçilir (tercih olarak saklanmaz)
+    const found = commercialParts({ panels: ctx.project }), full = h('input', { type: 'checkbox', checked: false });
     const ok = () => {
       if (!sel.size) { msg(t('En az bir bölüm seçin'), true); return; }
-      resolve({ meta: M, out: out.value, keys: [...sel] }); close();
+      resolve({ meta: M, out: out.value, keys: [...sel], commercial: !!full.checked }); close();
     };
     f.append(h('h2', {}, t('Tek tık proje dosyası (PROJEPAKET)')),
       h('p', { class: 'muted' }, t('Çizim, paftalar, hesap raporları, metraj / keşif ve revizyon listesi düzenli klasörlerle tek pakette toplanır. Kapakta dosya dizini ve revizyon listesi, manifest.json\'da her dosyanın SHA-256 özeti bulunur. Dosyalar cihazınızda üretilir.')),
@@ -210,17 +254,19 @@ async function run() {
         h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date'), h('label', {}, t('Son revizyon')), inp('revision'),
         h('label', {}, t('Çıktı')), out),
       h('h3', {}, t('Bölümler')), list,
+      ...(found.length ? [h('div', { class: 'note' }, h('p', {}, t('Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız "Keşif / maliyet, FİYATLI" bölümünü seçerseniz pakete girer.', { list: found.join(', ') })),
+        h('label', { class: 'chk' }, full, t('Ticari verileri .vcad kopyasında bırak (tam kopya)')))] : []),
       h('p', { class: 'muted' }, t('Birleşik dosya PDF/A biçiminde değildir. Onay ve imza süreçleri için ilgili kurumun istediği biçimi kontrol edin.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Paketi oluştur'))));
   });
   if (!choice) return;
-  savePref({ ...mergePartPref(parts, new Set(choice.keys), pref), out: choice.out });
+  savePref({ ...mergePartPref(parts, new Set(choice.keys.filter((k) => k !== 'cost')), pref), out: choice.out });
   h0.busy?.(true, t('Proje dosyası hazırlanıyor…')); msg(t('Proje dosyası hazırlanıyor…'));
   let r;
   try {
-    r = await makePackage({ keys: choice.keys, meta: choice.meta, zip: choice.out !== 'pdf', combined: choice.out !== 'zip' }, h0);
+    r = await makePackage({ keys: choice.keys, meta: choice.meta, zip: choice.out !== 'pdf', combined: choice.out !== 'zip', commercial: choice.commercial }, h0);
   } catch (err) { console.error(err); msg(t('Proje dosyası oluşturulamadı: {msg}', { msg: err.message }), true); return; } finally { h0.busy?.(false); }
   let saved;
   try {
@@ -231,9 +277,21 @@ async function run() {
   } catch (err) { msg(t('Dosya yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!saved) return; // kaydetme penceresi iptal edildi: dosya yazılmadı
   msg(t('Proje dosyası hazır: {n} dosya{p}', { n: r.rows.length, p: r.pdf ? t(', birleşik PDF {pages} sayfa', { pages: r.manifest.combinedPdf?.pages ?? '?' }) : '' }));
+  if (r.priced.length) r.warnings.unshift(t('Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.', { list: r.priced.join(', ') }));
   if (r.warnings.length) msg(r.warnings.join(' · '), true);
 }
 
+/** Açık projenin ticari verisiz .vcad kopyası (başkasına göndermek için); açık çizim ve dosyası değişmez */
+export async function shareCopy(host = H()) {
+  if (!host?.vcadData || !model() || registry.saveBlocked?.()) return false;
+  const full = host.vcadData(), found = commercialParts(full), p = encodeVcad(withoutLink(withoutCommercial(full)));
+  const saved = await host.saveBlob(`${baseName()}_ticarisiz.vcad`, p.data, p.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]);
+  if (saved) msg(found.length ? t('Kopya yazıldı. Çıkarılan ticari veriler: {list}. Açık çizim tam kalır.', { list: found.join(', ') }) : t('Kopya yazıldı; projede ticari veri yoktu.'));
+  return !!saved;
+}
+registerCommand(['SHARECOPY', 'TICARISIZKOPYA', 'TİCARİSİZKOPYA'], 'sharecopy');
+registerAction('sharecopy', () => { shareCopy().catch((err) => msg(t('Dosya yazılamadı: {msg}', { msg: err.message }), true)); });
+registerExportItem({ label: t('Ticari verisiz proje kopyası (.vcad)…'), kbd: 'TICARISIZKOPYA', run: () => getHost()?.editor.run('sharecopy') });
 registerCommand(['PROJECTPACK', 'PROJEPAKET', 'PROJEDOSYASI', 'PROJEDOSYA', 'PROJEPAKETI', 'PROJEPAKETİ', 'ETRANSMIT'], 'projpack');
 registerAction('projpack', () => { run().catch((err) => msg(err.message, true)); });
 registerMenuItem({ label: t('Tek tık proje dosyası (ZIP + dizinli PDF)…'), kbd: 'PROJEPAKET', run: () => getHost()?.editor.run('projpack') });

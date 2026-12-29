@@ -70,7 +70,9 @@ test('rapor bölümü: yalnız işaretliyse yazar; plan/ağ/iniş/ayırma sonuç
   assert.ok(paras.some((t) => t.startsWith('s = ki·(kc/km)·l = 0,04·(0,44/0,5)·18 = 0,634 m') && t.includes('UYGUN DEĞİL')), JSON.stringify(paras));
   assert.ok(paras.some((t) => t.includes('korunmayan 125,11 m²')));
   assert.ok(paras.some((t) => t.includes('n = max(2; P/d yukarı yuvarlanır) = 7'))); // PDF yazı tipinde ⌈ ⌉ işaretleri yok
-  assert.deepEqual(issues.sort(), ['Yıldırımdan korunma (plan): korunmayan çatı alanı 125,11 m²', 'Yıldırımdan korunma: ayırma mesafesi d = 0,5 m < s = 0,634 m'].sort());
+  // ağ ve iniş kaydı izsiz (eski sürüm): bölümde "kontrol edilemedi" yazılır, sonuca da girer
+  const izsiz = (x) => `Yıldırımdan korunma (${x}): KONTROL EDİLEMEDİ: kayıt eski sürümden, analizin hangi nesnelerle yapıldığı bilinmiyor. Analizi yeniden çalıştırın.`;
+  assert.deepEqual(issues.sort(), ['Yıldırımdan korunma (plan): korunmayan çatı alanı 125,11 m²', 'Yıldırımdan korunma: ayırma mesafesi d = 0,5 m < s = 0,634 m', izsiz('ağ (göz) denetimi'), izsiz('iniş iletkenleri')].sort());
   const table = D.log.find((x) => x[0] === 't')[1];
   assert.deepEqual(table.map((r) => [r[0], r[1]]), [['Yakalama çubuğu, h = 2 m', '2'], ['İniş iletkeni', '1'], ['İniş iletkeni boyu', '10']]);
   proj.ext.lightning.report = false;

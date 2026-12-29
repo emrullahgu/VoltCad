@@ -63,7 +63,7 @@ Girdiler proje verisidir ve `.vcad` dosyasında saklanır. Çizim nesnesi
 üretilmez; DXF'e yazılacak veri yoktur. Pencere açılmadan proje verisi oluşturulmaz.
 
 ```
-{ version: 1, report: true, usedSc, usedBatt,
+{ version: 2, report, usedSc, usedBatt,
   sc:   { UnDC_V, Rc_ohm, Tk_s, Icu_kA, sources: [
           { id, kind: 'battery', name, on, catalogId, UnB_V, cells, Ri_mOhm, Rconn_mOhm, RB_ohm, RBL_ohm, LBBr_H, tp_s, tau1_s },
           { id, kind: 'rectifier', name, on, catalogId, UnN_V, c, f_Hz, zMode: 'network'|'direct', SkQ_MVA, RXQ, Sr_kVA, uk_pct, Pk_W,
@@ -75,8 +75,10 @@ Girdiler proje verisidir ve `.vcad` dosyasında saklanır. Çizim nesnesi
   vent: { on, n, Crt_Ah, Igas, mode: 'float'|'boost', chem } }
 ```
 
-Rapor yalnız kullanılan pencerenin bölümünü yazar (`usedSc`, `usedBatt`); "Elektrik hesap raporuna ekle" kapatılırsa
-(`report: false`) hiçbir şey yazılmaz.
+Pencereler örnek değerlerle açılır ve bunu söyler; açıp kapatmak projeye hiçbir şey yazmaz, ilk değişiklik kaydeder.
+"Elektrik hesap raporuna ekle" kutusu kapalı gelir ve her pencerede yalnız o çalışma içindir (`usedSc`, `usedBatt`; `report` en az biri).
+Örnek değerler değiştirilmeden rapora eklenirse bölüm bunu yazar ve sonuç "kontrol edilemedi" olur. Sürüm 1 kayıtta veri girilmişse
+seçim korunur; bütün alanları örnekte kalan çalışma rapora girmez.
 
 ### Katalog (KATALOG)
 
@@ -92,7 +94,8 @@ Pencerelerde katalog kaydı seçilince kayıt projeye gömülür (`.vcad` kendi 
 **alanlara yazılır** (örnek değerlerle dolu alanların üzerine de): akü kaynağında `Ri`
 (ya da `Vnom/Isc`), anma gerilimi `UnB = hücre/blok sayısı · Vnom` (doğrudan girilmiş RB silinir, RB = n·Ri + bağlantılar
 yeniden hesaplanır); doğrultucuda `UnN = Uac`, `Sr`, `uk`, `RDBr = RD`, `LDBr = LD`, `Ilim`; KGK'da `C`, `H = Crt` ve kimya;
-akü boyutlandırmada kimya. Kayıtta olmayan alanlara dokunulmaz; kullanıcı sonradan değiştirebilir. Hesap sırasında boş
+akü boyutlandırmada kimya. Kayıtta olmayan değer önceki cihazdan kalmaz: kayda ait alan boşaltılır ya da varsayılanına döner ve hesabı
+eksik bırakıyorsa söylenir. "— elle —" seçilince kayıttan gelen ve değiştirilmemiş akım sınırı silinir. Kullanıcı alanları sonradan değiştirebilir. Hesap sırasında boş
 bırakılan alanlar yine kayıttan tamamlanır: boşalma tablosu ve referans kapasite (Kt), sabit güç tablosu (KGK), `Vend`.
 
 ## 1. DC kısa devre — IEC 61660-1:1997
@@ -180,6 +183,9 @@ Ortak dalın endüktansı ihmal edilir; tek kaynaklı durumda kablo kaynağın k
 Ek çıktılar: Joule integrali ∫i²dt (0…Tk, Simpson) ve ısıl eşdeğer akım Ith = √(∫i²dt / Tk) — iletken ısıl dayanımı
 için; isteğe bağlı koruma cihazı DC kesme kapasitesi denetimi (Ik > Icu → hata; yalnız ip > Icu → uyarı).
 
+Verisi eksik bir kaynak hesaba katılamıyorsa toplam yalnız bilinen katkıdır ve "≥" ile yazılır. Kesme kapasitesi "kontrol edilemedi"dir
+(bilinen katkı Icu'yu tek başına aşıyorsa hata), ark enerjisi ve sınırı en az değerdir (yalnız girilen ark süresi için: gerçek akımda açma süresi başka olabilir), toplam eğri dışa aktarılmaz.
+
 Elle kaynak (`custom`): kondansatör, DC motor ya da başka bir hesaptan gelen katkı ip, Ik, tp, τ1, τ2 olarak girilir
 (IEC 61660-1'in kondansatör ve motor maddeleri bu birimde ayrıca hesaplanmaz).
 
@@ -207,6 +213,8 @@ açık hava:  E [J/cm²] = Parc · T / (4π D²)
 muhafaza:   E [J/cm²] = k · Parc · T / (a² + D²)       a = 10 cm, k = 0,127 — DOĞRULANACAK VARSAYILAN
 ```
 
+Muhafaza içi hesabında a ve k pozitif olmalıdır; boş bırakılırsa örnek değerler kullanılır ve uyarılır. "Muhafaza içi" kutusu iki yöntemde de görünür.
+
 Bağıntı yalnız Iarc ≥ It = 10 + 0,2·z [A] için geçerlidir; altında sonuç verilmez, gerekçe yazılır.
 
 "İkisi" seçilirse etikette Doan, karşılaştırmada Stokes–Oppenlander gösterilir. Aynı Rsys için Doan gücü her zaman
@@ -232,7 +240,9 @@ C  = F · Tt · DM · AF                     gereken anma kapasitesi [Ah]
 - **Kt tablosu üretici verisidir** (katalogdaki `discharge` ya da pencereye "dk;A" satırları; ayırıcı `;`, sekme, boşluk ya da "virgül + boşluk" —
 `1, 620` — olabilir, ondalık virgül desteklenir). Girilmezse kurgusal
   Peukert eğrisi I(t) = C/H · (H/t)^(1/k) kullanılır ve sonuç "kurgusal tipik eğri — ön boyutlandırma" uyarısı taşır.
-  Tablo dışındaki süreler log–log uzatılır ve uyarılır.
+  Tablo yalnız verildiği bitiş geriliminde ve süre aralığında geçerlidir; uzatılmaz. Tablodan kısa sürede ilk satırın değeri kullanılır (sonuç
+  en çok, "≤"); tablodan uzun sürede sonuç en az değerdir ("≥") ve boyut önerilmez. Sistem tablonun bitiş geriliminden yüksek
+  gerilim istiyorsa kapasite "≥", düşük gerilime izin veriyorsa "≤" ile yazılır; tablonun bitiş gerilimi bilinmiyorsa sonuç kontrol edilemedi. Yüksek gerilim istendiğinde pencere, tablonun geçerli olacağı en yüksek Umin değerini (n · tablo gerilimi) de yazar.
 - **Tt** (sıcaklık): girilen değer tercih edilir; girilmezse tipik doğrusal katsayıyla Tt = 1/(1 − kT·(25 − T)),
   T ≥ 25 °C'de 1 (kazanç alınmaz). kT kurşun-asitte %1,1/K (10 °C'de Tt ≈ 1,20; önceki %0,8/K aküyü %5–10 küçük seçiyordu),
   Ni-Cd'de %0,6/K. Katsayılar kabuldür.
@@ -261,6 +271,8 @@ Tablo:     W/hücre = Pdc · AF · Tt / (n · dizi)  →  süre (log–log ara d
 
 Katalog kaydında sabit güç tablosu (`power`) varsa tablo yolu kullanılır (tercih edilen); Peukert kısa sürelerde
 (< 5 dk) güvenilir değildir ve uyarılır. İstenen özerklik sağlanmıyorsa hata bulgusu verilir.
+Sabit güç tablosu uzatılmaz: hücre gücü tablonun son değerinden küçükse süre "≥ son süre"dir ve daha uzun istek "kontrol edilemedi" olur;
+ilk değerinden büyükse süre ilk süreden kısadır.
 
 ## 5. Akü odası havalandırması — IEC 62485-2
 

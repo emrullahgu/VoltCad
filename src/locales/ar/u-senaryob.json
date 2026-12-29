@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "لا يوجد مسار في الرسم، وL = {L} m هو طول المسار المحذوف: أعد رسمه باستخدام DEVRE أو أدخل L يدويًا",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "الجدول لا يطابق الرسم، وتعذّر فحص النتيجة العامة. صحّح مسارات هذه الدارات:",
+  "Güzergâhı DEVRE ile yeniden çizin": "أعد رسم المسار باستخدام DEVRE",
+  "METRAJ tablosu": "جدول الكميات METRAJ",
+  "Çizimdeki METRAJ tablosu eski": "جدول METRAJ في الرسم قديم",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "جدول METRAJ في الرسم قديم: تغيّر الرسم أو جدول اللوحة بعد وضعه",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "احذف الجدول وضعه من جديد من نافذة METRAJ",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "المخطط أحادي الخط أو الجدول أو مخطط الصاعد أو جدول الكميات الموضوع في الرسم ما زال يعرض القيم القديمة: حدّثه في مكانه باستخدام SEMAGUNCELLE"
+}

@@ -7,6 +7,7 @@ import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResis
 import { requiredQc, tanOf, stepPlan, resonance, detuned, compInputError, reactiveCheck, cosForRatio, REACTIVE_LIMITS, HUGE } from '../compensation.js';
 import { networkZ, CQ_MV, transformerZ, transformerIssue, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
 import { izCorrected, izMissText, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
+import { adiabaticOk } from '../tcc/overlays.js';
 import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
 import { ensureUid } from '../uid.js';
@@ -34,6 +35,8 @@ const doc = proxy(() => H().modelDoc);
 const unkEl = (missing) => h('span', { style: 'color:var(--unchecked)', 'data-verdict': 'unchecked' }, uncheckedText(missing));
 /** Yazılmış ama kullanılmayan alanların iletileri (alanDenetimi), her biri ayrı satır */
 const badEls = (alanlar) => alanDenetimi(alanlar).map((m) => h('div', { style: 'color:var(--unchecked)', 'data-verdict': 'unchecked' }, `${kararMetni(null)}: ${m}`));
+/** Adet alanı: 1 ya da daha büyük tam sayı (1,5 yuvarlanıp 2 kablo sayılmaz) */
+const adet = (v, ust = Infinity) => Number.isInteger(+v) && +v >= 1 && +v <= ust;
 const missOf = (list) => list.filter(([, ok]) => !ok).map(([n]) => n);
 /** 0 < v ≤ max: max olabilirlik sınırıdır (program ölçütü, standart değeri değildir); üstü birim / yazım hatası sayılır */
 const inMax = (v, max) => posOf(v) != null && +v <= max;
@@ -113,7 +116,7 @@ export function renderCalc() {
   const insertBtn = h('button', { class: 'btn small', onclick: () => insertCalcNote() }, t('Sonucu çizime yaz'));
   function update() {
     const byI = given(st.I) && +st.I !== 0;
-    const miss = missOf([['U', lvVolt(st.U)], [t('P ya da I'), byI ? posOf(st.I) : posOf(st.P)], ['cos φ', cosGiven(st.cosphi)], ['L', posOf(st.L)], [t('Güzergâh payı [%]'), !payUyar(st).length], [t('Paralel kablo'), +st.parallel >= 1 && +st.parallel <= 100], [t('Sınır'), inMax(st.limit, 100)], ["x'", given(st.x) && +st.x >= 0]]);
+    const miss = missOf([['U', lvVolt(st.U)], [t('P ya da I'), byI ? posOf(st.I) : posOf(st.P)], ['cos φ', cosGiven(st.cosphi)], ['L', posOf(st.L)], [t('Güzergâh payı [%]'), !payUyar(st).length], [t('Paralel kablo'), adet(st.parallel, 100)], [t('Sınır'), inMax(st.limit, 100)], ["x'", given(st.x) && +st.x >= 0]]);
     insertBtn.disabled = miss.length > 0;
     if (miss.length) { calcState.last = null; show(res, h('div', {}, unkEl(miss))); return; }
     const L = hesapBoyu(st), o = { ...st, L, I: byI ? st.I : 0, P: byI ? 0 : st.P };
@@ -237,7 +240,7 @@ function renderEarth() {
   add(t('Paralel çubuk sayısı n'), inp('n', { step: '1', min: '1' })); add(t('Verim η (aralığa bağlı)'), inp('eta', { step: '0.05' }));
   add(t('Ağ alanı A [m²]'), inp('A')); add(t('Ağ iletken uzunluğu [m]'), inp('Lm')); add(t('Hedef R [Ω]'), inp('target'));
   function upd() {
-    const missRod = missOf([['ρ', posOf(st.rho)], ['L', inMax(st.L, 1000)], ['d', posOf(st.d) && +st.d < 4 * +st.L], ['n', +st.n >= 1 && +st.n <= 10000], ['η', posOf(st.eta) && +st.eta <= 1], [t('Hedef R'), inMax(st.target, 1e4)]]);
+    const missRod = missOf([['ρ', posOf(st.rho)], ['L', inMax(st.L, 1000)], ['d', posOf(st.d) && +st.d < 4 * +st.L], ['n', adet(st.n, 10000)], ['η', posOf(st.eta) && +st.eta <= 1], [t('Hedef R'), inMax(st.target, 1e4)]]);
     const missMesh = missOf([['ρ', posOf(st.rho)], ['A', inMax(st.A, 1e8)], [t('Ağ iletken uzunluğu'), inMax(st.Lm, HUGE)], [t('Hedef R'), inMax(st.target, 1e4)]]);
     const mesh = () => { const Rm = meshResistance(st.rho, st.A, st.Lm); return h('div', {}, t('Ağ (Laurent–Niemann): R = ρ/4·√(π/A) + ρ/L = '), h('span', { class: Rm <= st.target ? 'ok' : 'bad' }, `${fmt(Rm, 2)} Ω`)); };
     const meshEl = missMesh.length ? h('div', {}, t('Ağ (Laurent–Niemann): R = ρ/4·√(π/A) + ρ/L = '), unkEl(missMesh)) : mesh();
@@ -281,7 +284,7 @@ function renderIz() {
     if (!r) { show(res, h('div', { class: 'bad' }, st.method === 'F' && st.S < 25 ? t('F yöntemi tablosu 25 mm² ve üstü içindir') : t('Bu koşullar için tablo değeri yok'))); return; }
     const bur = isBuried(st.method);
     // eksik gruplama / sıcaklık katsayısında Iz′ yalnız üst sınırdır: yetmiyorsa kesin uygunsuz, yetiyorsa denetlenemedi
-    const missIz = missOf([['In', posOf(st.In)], [t('Gruplanan devre'), +st.group >= 1], [bur ? t('Toprak sıcaklığı') : t('Hava sıcaklığı'), !(r.izMiss || []).includes(bur ? 'ground' : 'ambient')]]);
+    const missIz = missOf([['In', posOf(st.In)], [t('Gruplanan devre'), adet(st.group)], [bur ? t('Toprak sıcaklığı') : t('Hava sıcaklığı'), !(r.izMiss || []).includes(bur ? 'ground' : 'ambient')]]);
     for (const m of r.izMiss || []) if (m === 'kg' || m === 'ksoil') missIz.push(izMissText([m], t));
     if (r.kgMissing) missIz.push(t('kg (B.52.18/19)'));
     if (r.kgOut) missIz.push(t('kg (demette > 20 devre)'));
@@ -307,7 +310,7 @@ function renderThermal() {
   function upd() {
     const miss = missOf([['I', posOf(st.I)], ['t', posOf(st.t)], ['S', inMax(st.S, 1e4)]]);
     if (miss.length) { show(res, h('div', {}, unkEl(miss))); return; }
-    if (+st.t > 5) { show(res, h('div', {}, unkEl([t('t > 5 s: adyabatik bağıntı geçersiz')]))); return; }
+    if (!adiabaticOk(st.t)) { show(res, h('div', {}, unkEl([t('t > 5 s: adyabatik bağıntı geçersiz')]))); return; }
     const { k, kMin, Smin, Imax, ok } = thermalCheck({ Ika: +st.I, t: +st.t, key: st.kKey, S: +st.S });
     const std = SECTIONS.find((s) => s >= Smin - 1e-9);
     show(res,

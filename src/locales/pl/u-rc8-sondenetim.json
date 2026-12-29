@@ -1,0 +1,7 @@
+{
+  "Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}": "Klasa ograniczenia energii i Icn dotyczyły poprzedniego wpisu katalogu i zostały usunięte: {list}",
+  "Bu bilgisayarda \"{name}\" adıyla dışa aktarılan kopyanın proje verisi saklı: {panels} ({when}). Dosyanın içeriği o zamandan beri değişmiş; başka bir çizim de olabilir. Açtığınız dosyanın verisi mi?": "Na tym komputerze zapisano dane projektu kopii wyeksportowanej jako „{name}”: {panels} ({when}). Zawartość pliku zmieniła się od tego czasu; może to być także inny rysunek. Czy te dane należą do otwieranego pliku?",
+  "{tag}Kablo kesiti, DC toplam gerilim düşümü sınırı (%{total}) için büyütüldü: {list}": "{tag}Zwiększono przekrój kabla, aby spełnić limit całkowitego spadku napięcia DC ({total}%): {list}",
+  "String kablosu": "Przewód łańcucha",
+  "Ana DC kablosu": "Główny kabel DC"
+}

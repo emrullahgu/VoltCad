@@ -1,0 +1,8 @@
+{
+  "Dosyanın birimi ({a}) cihazdaki öbür eğrinin biriminden ({b}) farklı ve In girilmemiş: çevrilemez, içe aktarılmadı. Önce In değerini girin.": "A unidade do arquivo ({a}) é diferente da unidade da outra curva do dispositivo ({b}) e In não foi informada: não é possível converter e nada foi importado. Informe In primeiro.",
+  "Ad \"{name}\" kabul edilmedi: 1-40 karakter olmalı; boşluk, \"/\", \":\" ve \">\" içeremez. Eski ad korundu.": "O nome \"{name}\" não foi aceito: deve ter de 1 a 40 caracteres e não pode conter espaços, \"/\", \":\" ou \">\". O nome anterior foi mantido.",
+  "\"{name}\" adı yedek kaynağa verilemez: ağ modelinde projenin trafosu (TR) ve şebekesi (SRC) için ayrılmıştır. Başka ad verin (ör. G1).": "A fonte de reserva não pode se chamar \"{name}\": no modelo de rede esse nome é reservado ao transformador (TR) e à rede (SRC) do projeto. Escolha outro nome (p. ex. G1).",
+  "\"{name}\" işletme modu projede zaten var — \"{name2}\" olarak eklendi": "O modo de operação \"{name}\" já existe no projeto — adicionado como \"{name2}\"",
+  "Bu sonuç eski: çizim, proje ya da ayarlar kontrolden sonra değişti. Yeniden kontrol edin.": "Este resultado está desatualizado: o desenho, o projeto ou as configurações mudaram desde a verificação. Verifique novamente.",
+  "Çizim ya da proje bu rapordan sonra değişti: rapor eski, yazılmadı. REVETKI ile yeniden karşılaştırın.": "O desenho ou o projeto mudou desde este relatório: o relatório está desatualizado e não foi gravado. Compare novamente com REVETKI."
+}

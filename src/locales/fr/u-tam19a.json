@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (dernier point de la courbe {last} A : son temps a été retenu)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "Aucun appareil de protection ne coupe le courant de défaut",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Entraxe s = {s} mm impossible : inférieur au diamètre extérieur du conduit ({min} mm) — vérifiez l’unité (mm) ; laissez le champ vide pour une pose jointive",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Entraxe s = {s} mm impossible : inférieur au diamètre extérieur du câble ({min} mm) — vérifiez l’unité (mm) ; laissez le champ vide pour une pose jointive",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641 : la protection ne déclenche pas au courant d’arc, l’arc ne s’éteint pas dans la durée déclarée de {t_s} s ({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "Coordination des protections : {name} → {name2}, {label} : aucun des deux appareils ne déclenche au courant de défaut de {I} A, le défaut n’est pas éliminé",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "Vieillissement thermique du transformateur non vérifiable : {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "l’appareil aval ne déclenche pas à ce courant et le déclenchement de l’appareil amont n’a pas pu être démontré",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "ni l’appareil aval ni l’appareil amont ne déclenche à ce courant : le courant de défaut n’est pas coupé",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "les appareils aval et amont ne déclenchent pas à ce courant ; {dev} coupe le défaut en {t} s (protection de secours)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "{stage} {param} = {v} requis, maximum du relais {max} : impossible dans cette plage de réglage",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "le profil de charge journalier est un exemple fictif et la charge de pointe ne renseigne pas sur les autres heures ; saisissez le profil horaire réel",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "inapplicable : le CTI ne peut pas être obtenu dans la plage de réglage du relais",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus} : l’étiquette d’arc du dessin est obsolète — valeur sur l’étiquette → résultat actuel : {list}. Supprimez l’étiquette et replacez-la avec ARKETIKET",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev} : {stage} {mul} = {v} est hors de la plage de réglage du relais ({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev} : le temps de coupure dans la zone thermique est propre au fabricant — saisissez la courbe du fabricant",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name} : tension nominale Un non saisie — non calculé, aucune étiquette produite",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "Le temps de coupure dans le scénario {v} est inconnu ({why}) — le cas le plus défavorable ne peut pas être déterminé, aucune étiquette produite",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "Activez dans l’appareil amont un seuil qui détecte ce courant (I0> pour un défaut à la terre) ou choisissez un appareil aval qui déclenche à ce courant"
+}

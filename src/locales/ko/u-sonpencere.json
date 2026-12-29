@@ -1,0 +1,23 @@
+{
+  "\"{name}\" listesinde fiyatı farklı: {price}": "단가표 \"{name}\"에서 가격이 다름: {price}",
+  "Ara toplam: {from} → {to}": "소계: {from} → {to}",
+  "Bu pakette fiyat var: {list}. Göndermeden önce denetleyin.": "이 패키지에는 가격이 있습니다: {list}. 보내기 전에 확인하십시오.",
+  "Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız \"Keşif / maliyet, FİYATLI\" bölümünü seçerseniz pakete girer.": "이 프로젝트에는 상업 데이터가 있습니다: {list}. 패키지의 .vcad 사본에는 기록되지 않으며 원본 파일은 그대로 유지됩니다. 가격은 \"공사비 견적서, 가격 포함\" 섹션을 선택한 경우에만 패키지에 들어갑니다.",
+  "Dondurulmuş sözleşmenin ve hak edişlerin fiyatları değişmez.": "동결된 계약과 기성의 가격은 바뀌지 않습니다.",
+  "Fiyatı farklı pozlar": "가격이 다른 품목",
+  "Geçerli fiyat": "현재 적용 가격",
+  "Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)": "공사비 견적서, 가격 포함 (CSV + XLSX + PDF)",
+  "Metraj (CSV + XLSX), fiyatsız": "수량산출서 (CSV + XLSX), 가격 없음",
+  "Tanımı ya da birimi farklı: başka malzeme olabilir": "설명 또는 단위가 다름: 다른 자재일 수 있습니다",
+  "Yeni fiyatlara geç": "새 가격으로 전환",
+  "fiyatı girilmiş keşif kalemi yok": "가격이 있는 견적 항목 없음",
+  "nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) sonucu bu rapora girmez": "점별 조명 계산이 없습니다. AYD(광속법) 결과는 이 보고서에 포함되지 않습니다",
+  "{v} V sistem": "{v} V 시스템",
+  "Şimdiki fiyatlar kalsın": "현재 가격 유지",
+  "Keşifte kullanılan {n} pozun fiyatı \"{name}\" listesinde farklı. Şu anda geçerli liste: {used}.": {
+    "other": "견적에 사용된 품목 {n}개의 가격이 단가표 \"{name}\"에서 다릅니다. 현재 적용 중인 단가표: {used}."
+  },
+  "{n} kalem \"{name}\" listesinin fiyatına geçti": {
+    "other": "품목 {n}개가 이제 단가표 \"{name}\"의 가격을 사용합니다"
+  }
+}

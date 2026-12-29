@@ -70,6 +70,7 @@ Sonuçlar bara ve devre (cihaz yeri) başınadır:
   (`envelope`, `src/net/opmodes.js`). Bir modda kaynak sonsuzsa (S"kQ yok, trafosuz şebeke) o yerde en büyük akımlar
   **kaynak verisi yok** yazılır ve denetim yapılmaz (değer null, belirleyici mod o mod); başka modların sonlu değeri en kötü durumu temsil etmez.
   Kablo sonundaki baralarda kaynak empedansı olmadan bulunan akımlar tablolarda `≤` ile ve **üst sınır (kaynak verisi yok)** notuyla yazılır.
+  Kablo uzunluğu / kesiti girilmemiş devre ve baralarda da akımlar `≤`, Zloop `≥` ile ve **üst sınır (kablo uzunluğu / kesiti yok: …)** notuyla yazılır (sekme, rapor, CSV).
 - Mod bazında kaynak katkıları: Ij = |Zki·I"k / Zkaynak| (motorlar toplu; evirici sınır akımıyla).
 
 ## Bağıntılar (IEC 60909-0:2016 madde numaralarıyla)

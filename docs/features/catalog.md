@@ -12,7 +12,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 |---|---|---|
 | `CATALOG` | `KATALOG` | Katalog sekmesini açar (arama, süzgeç, ayrıntı, uygulama düğmeleri). |
 | `CATIMPORT` | `KATALOGAL`, `KATALOGICEAKTAR` | Dosyadan içe aktarma: CSV/TSV, XLSX, ETIM xChange (JSON), BMEcat (XML), VoltCAD JSON paketi. Tablo dosyalarında sütun eşleme penceresi açılır. |
-| `CATEXPORT` | `KATALOGVER`, `KATALOGDISAAKTAR` | Bir katmanı (proje / kullanıcı / jenerik) ya da sekmedeki arama sonucunu JSON paketi veya `;` ayraçlı CSV olarak kaydeder. |
+| `CATEXPORT` | `KATALOGVER`, `KATALOGDISAAKTAR` | Bir katmanı (proje / kullanıcı / jenerik) ya da sekmedeki arama sonucunu JSON paketi veya `;` ayraçlı CSV olarak kaydeder. CSV'nin taşıyamadığı bilgi varsa (akü ve doğrultucunun `dc` verisi, eğri noktaları …) önce listelenir ve JSON önerilir; "Kaydet"e yeniden basılırsa CSV yine de yazılır. |
 | `CATASSIGN` | `KATALOGATA` | Sekmede seçili kaydı seçili blok eklemelerine atar (tek geri alma adımı). |
 | `CATINFO` | `KATALOGBILGI` | Seçili eklemelerin katalog kaydını gösterir. |
 | `CATPLACE` | `KATALOGYERLESTIR` | Seçili kaydın türüne ait sembolü yerleştirme aracını başlatır; eklenen her INSERT kaydın kimliğini taşır. Sekmede kayda çift tıklamak da aynı işi yapar. |
@@ -93,6 +93,7 @@ Türün varsayılan sembolü `SYMBOL_FOR_KIND` tablosundadır (ör. MCB → `VC_
 - Kutup başına kayıp: `losses.table` varsa In'e eşit ya da büyük ilk satır, yoksa `Pv_W_per_pole_at_In` (`poleLossOf`). Toplam cihaz kaybı P = Σ Ppol·(I/In)²<!-- geliştirici --> hesabı `src/thermal.js`'tedir<!-- /geliştirici -->.
 - Kablo makullük denetimi: R20·S ≈ ρ20·1000 [Ω·mm²/km]; ρ20 Cu = 0,017241 Ω·mm²/m (IEC 60028), Al = 0,028264 Ω·mm²/m (IEC 60889). Kabul aralığı Cu 15–26, Al 25–45 (çok telli iletkenlerin ve sınıf farklarının payı); dışındaysa uyarı.
 - Trafo birim denetimi: Pk > %5·Sr ise W/kW karışıklığı uyarısı; uk > %25 ise yüzde birimi uyarısı.
+- Kablo kaydı uygulanınca kablonun tipi, damarı ya da kesiti değişiyorsa elle girilen Iz′ silinir ve söylenir; aynı kablonun kaydı bağlanıyorsa kalır.
 - Trafo kaydı → kaynak: Pk[kW] = Pk_W/1000, P0[kW] = P0_W/1000; IEC 60909-0 madde 6.3.1 trafo empedansı ZT = (ukr/100)·Ur²/SrT, RT = PkrT·Ur²/SrT² (`src/sc60909.js`).
 
 ## İçe aktarma

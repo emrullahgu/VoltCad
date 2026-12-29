@@ -8,7 +8,7 @@
 - Ağın x yönü (Lx, nX) dikdörtgenin dünya +X eksenine — UCS etkinse UCS +X eksenine — en yakın kenarıdır; iki köşe UCS'ye göre alınır. Ölçüler çizim biriminden (mm, cm, m, inç, ft, km; birimsizse mm kabul) metreye çevrilir.
 - Pafta sekmesinde ve açık çizim yokken çalışmaz (uyarı verir).
 - Elektrik hesap raporu: "Rapora ekle" işaretliyse (TOPRAKAG çizince otomatik) "3A. Ek hesaplar" altına girdiler, bağıntı tablosu ve kontrol sonucu yazılır; uygunsuzluk "4. Sonuç" listesine eklenir. Durum projeyle (.vcad) saklanır.
-- Girdiler sonradan değişirse çizimdeki sonuç notu eskir: Hesap sekmesi, MESAJLAR (`TOPRAK.NOT`) ve rapor bunu bildirir; ağı TOPRAKAG ile yeniden çizin. Topraklama yöntemi seçili ama UTp yoksa rapor "kontrol edilemedi" yazar.
+- Girdiler sonradan değişirse çizimdeki sonuç notu eskir: Hesap sekmesi, MESAJLAR (`TOPRAK.NOT`) ve rapor bunu bildirir; ağı TOPRAKAG ile yeniden çizin. Çizimde birden çok ağ notu varsa her biri ayrı karşılaştırılır. TOPRAKAG penceresinde Vazgeç projeyi değiştirmez. Topraklama yöntemi seçili ama UTp yoksa rapor "kontrol edilemedi" yazar.
 
 **Bağıntılar** (IEEE Std 80-2013; numara yalnız kesin bilinenlerde verilmiştir)
 - Cs = 1 − 0,09·(1 − ρ/ρs)/(2hs + 0,09) — Denk. (27)
@@ -22,6 +22,7 @@
 - D modunda iletken sayısı, gerçek aralık ≤ D olacak şekilde yukarı yuvarlanır.
 
 **Sınırlamalar**
+- UTp hiç girilmemişse EN 50522 denetimi yapılmaz; hesap raporunun sonucunda "isteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar" satırında adıyla yazılır.
 - Em / Es denklemlerinin aralığı dışında "güvenli" sonucu yalnız GPR ≤ Edokunma ise (UTp girilmişse ayrıca GPR ≤ UTp ise) verilir; yoksa sonuç "belirsiz"dir.
 - Yalnız homojen toprak ve dikdörtgen ağ; iki/çok katmanlı toprak, L/T biçimli ya da düzensiz ağlar için bilgisayar destekli analiz gerekir.
 - Geçerlilik uyarıları: n ≤ 25, 0,25 m ≤ h ≤ 2,5 m, d < 0,25h, D > 2,5 m, 0,03 s ≤ ts ≤ 3 s; aşılırsa sayılar gösterilir ama "sağlıyor" denmez: "Karar verilemez" yazılır, rapora sorun olarak girer. GPR ≤ Edokunma ise Em/Es denklemlerine gerek yoktur; yalnız ts aralığı aranır.

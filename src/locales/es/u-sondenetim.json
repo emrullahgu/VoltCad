@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "Filas no importadas: {n}; {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "El %e y el Σ%e escritos con el nombre de la fase son la caída en la fase más cargada, incluida la corriente del neutro; el límite se comprueba también con ese valor. Sin nombre de fase, la carga está equilibrada"
+}

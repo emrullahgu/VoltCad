@@ -120,6 +120,14 @@ test('GESDC: yerleşim eskiyince çizimdeki hat boyuyla uygun denmez, boy alınm
   ciz(K); assert.ok(E.elecResult(K.design).totals.drawnStr_m > once.totals.drawnStr_m); assert.ok(ok('PVE.STR.VD').every((v) => v !== null));
 });
 
+test('GESDC: arazi onay beklerken gerilim düşümü "uygun" olmaz, çizimden boy alınmaz; onaylanınca sonuç döner', () => {
+  const K = saha({ hedef: [26, 0] }); Object.assign(E.elecCfg('fv-1').string, { L: 40 }); ciz(K);
+  const vd = () => E.elecResult(K.design).checks.filter((k) => k.code === 'PVE.STR.VD'); assert.ok(vd().length && vd().every((k) => k.ok === true));
+  K.doc.units = 0; ciz(K); assert.equal(A.terrainState(K.T.id).state, null); assert.equal(Y.layoutStale(K.L, K.doc), '');
+  assert.ok(vd().every((k) => k.ok === null && /kontrol edilemedi: arazi yüzeyi onay bekliyor/.test(k.message))); const r = E.elecResult(K.design); assert.notEqual(r.ok, true); assert.equal(r.totals.drawnStr_m, null); assert.equal(r.totals.runOpen.wait, true);
+  K.s.losses.dcFromElec = true; assert.ok(PY.buildInputs(K.s).info.notes.some((n) => /arazi yüzeyi onay bekliyor/.test(n))); K.s.losses.dcFromElec = false;
+  K.doc.units = 6; ciz(K); assert.ok(vd().every((k) => k.ok === true));
+});
 test('GESDC: düz yerleşimde de sınır değişince eski hat boyu kullanılmaz; başka projenin kaydına bakılmaz', () => {
   const K = saha({ arazi: null, hedef: [26, 0] }); ciz(K);
   assert.ok(E.elecResult(K.design).totals.drawnStr_m > 0); K.tasi(K.sinir, 100);

@@ -236,7 +236,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     if (L && s.R > 0) { s.rp = (s.R * n) / L; s.rpn = s.Rn > 0 ? (s.Rn * n) / L : s.rp; }
     return s;
   });
-  const shunts = [];
+  const shunts = [], atlanan = []; // atlanan: etkin olduğu hâlde verisi eksik diye ağa giremeyen elemanlar (sonuç onlarsız "uygun" sayılmaz)
   // kaynaklar
   for (const s of net.sources) {
     const n = M.nodes.get(s.id);
@@ -253,7 +253,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     } else if (kind === 'gen') {
       const Ur = pos(p.Ur) ?? 400, Sr = pos(p.Sr), xd = pos(p.xd2);
       if (Sr && xd) { sh.X = (xd / 100) * (Ur * Ur) / (Sr * 1e3); sh.R = (num(p.RGX) >= 0 ? +p.RGX : 0.15) * sh.X; sh.R0 = sh.R; sh.X0 = sh.X; sh.note = t('jeneratör X"d·h (negatif bileşen ≈ X"d kabulü)'); }
-      else { issue('genData', 'warn', t('{name}: jeneratör Sr / x"d eksik — harmonik empedansı yok sayıldı (açık devre)', { name: sh.name }), [s.id]); continue; }
+      else { issue('genData', 'warn', t('{name}: jeneratör Sr / x"d eksik — harmonik empedansı yok sayıldı (açık devre)', { name: sh.name }), [s.id]); if (series.some((b) => b.a === s.id || b.b === s.id)) atlanan.push(t('{name}: kaynak verisi yok', { name: sh.name })); continue; }
     } else {
       issue('inverterOpen', 'info', t('{name}: evirici kaynak harmonik için açık devre (yüksek empedans) kabul edildi', { name: sh.name }), [s.id]);
       continue;
@@ -263,10 +263,10 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   // kompanzasyon / filtreler
   const addFilter = (busRef, spec, label, origin) => {
     const k = resolveBus(M, busRef);
-    if (!k) { issue('filterBus', 'warn', t('{label}: bara "{busRef}" modelde yok — yok sayıldı', { label, busRef })); return; }
+    if (!k) { issue('filterBus', 'warn', t('{label}: bara "{busRef}" modelde yok — yok sayıldı', { label, busRef })); atlanan.push(t('kondansatör / filtre girdisi eksik: {list}', { list: label })); return; }
     if (!T.energized.has(k)) { issue('filterBus', 'info', t('{label}: {v1} bu modda enerjisiz — yok sayıldı', { label, v1: M.nodes.get(k)?.name }), [k]); return; }
     const F = designFilter({ ...spec, U: Un.get(k) ?? 400, f1: st.f1 });
-    if (!F.ok) { issue('filterData', 'warn', `${label}: ${F.errors.join('; ')}`, [k]); return; }
+    if (!F.ok) { issue('filterData', 'warn', `${label}: ${F.errors.join('; ')}`, [k]); atlanan.push(t('kondansatör / filtre girdisi eksik: {list}', { list: label })); return; }
     shunts.push({ id: `F:${shunts.length}:${k}`, node: k, name: label, kind: 'filter', type: F.type, conn: st.capConn, Xc: F.Xc, XL: F.XL, R: F.R, F, origin });
   };
   st.filters.forEach((f, i) => { if (f.on) addFilter(f.bus, f, f.name || `${{ cap: t('Kondansatör'), detuned: t('Filtreli kademe'), tuned: t('Filtre') }[f.type]} ${i + 1} (${f.bus})`, 'user'); });
@@ -295,15 +295,17 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     if (st.motorX2 > 0 && kind === 'motor') { const Xm = (st.motorX2 / 100) * (U * U) / (S * 1e3); shunts.push({ id: `D:${l.id}`, node: l.node, name, kind: 'motor', conn: 'delta', R: Xm / 10, X: Xm }); }
     else if (st.loadDamping && P > 0) shunts.push({ id: `D:${l.id}`, node: l.node, name, kind: 'load', conn: l.conn === '3F' ? 'delta' : 'star', Rp: (U * U) / (P * 1e3), Xp: Q > 0 ? (U * U) / (Q * 1e3) : null });
   }
+  const injEksik = (j) => atlanan.push(t('harmonik enjeksiyonu girdisi eksik: {list}', { list: j.name }));
   st.inj.forEach((j, i) => {
     if (!j.on) return;
     const k = resolveBus(M, j.bus);
+    if (!k) injEksik(j); // bilinen ama bu modda enerjisiz bara eksik girdi değildir
     if (!k || !T.energized.has(k)) { issue('injBus', 'warn', t('{name}: bara "{bus}" {v1} — enjeksiyon yok sayıldı', { name: j.name, bus: j.bus, v1: k ? t('enerjisiz') : t('modelde yok') }), k ? [k] : []); return; }
     const U = Un.get(k) ?? 400;
     const I1 = j.I1 ?? (j.P ? (j.P * 1e3) / (SQ3 * U * j.cos) : null);
     const sp = resolveSpectrum(j.spec, st);
     if (I1 && j.lost) { lost.push(`${j.name} (${j.spec})`); fund.push({ node: k, I1, ang: -Math.acos(j.cos) }); return; }
-    if (!I1 || !sp) { issue('injData', 'warn', t('{name}: I1 (ya da P) ve spektrum gerekli', { name: j.name }), [k]); return; }
+    if (!I1 || !sp) { issue('injData', 'warn', t('{name}: I1 (ya da P) ve spektrum gerekli', { name: j.name }), [k]); injEksik(j); return; }
     const phi1 = Math.acos(j.cos);
     injections.push({ id: `J:${i}`, node: k, name: j.name, I1, phi1, pct: sp.pct, ang: sp.ang, spec: j.spec, specName: sp.name, kind: 'inj' });
     fund.push({ node: k, I1, ang: -phi1 });
@@ -312,6 +314,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   if (vfdAuto.length) issue('vfdSpectrum', 'info', t('{length} sürücülü (VFD) yük, spektrum atanmadığı için yük satırındaki / varsayılan spektrumla harmonik kaynağı alındı (yerleşik spektrumlar TEORİDİR; üretici / ölçüm verisi esastır): {v1}{v2}', { length: vfdAuto.length, v1: vfdAuto.slice(0, 8).join(', '), v2: vfdAuto.length > 8 ? ' …' : '' }));
   if (lost.length) issue('spectrumLost', 'unchecked', t('Atanmış spektrumu bulunamayan yük doğrusal hesaplandı, sınırlar kontrol edilemez: {list}. Spektrumu yeniden atayın', { list: lost.join(', ') }));
   const gaps = lost.length ? [t('yük spektrumu bulunamadı: {list}', { list: lost.join(', ') })] : [];
+  gaps.push(...atlanan);
   if (!injections.length && undef) gaps.push(t('harmonik kaynağı atanmamış'));
   if (!injections.length) issue('noInjection', 'info', t('Harmonik kaynağı atanmış yük yok — yük spektrumlarını (tür ya da devre bazında) ya da bara enjeksiyonu tanımlayın'));
   // yük akışından yalnız kaynak akımı (IEEE 519 IL varsayılanı: eşzamanlılık katsayılı en büyük talep yaklaşığı)
@@ -611,6 +614,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
   const pccNode = hnet.shunts.find((s) => s.id === hnet.pcc)?.node ?? null;
   // baralar (kaynak düğümlerinden yalnız PCC)
   const buses = [];
+  const noVlim = [], noPlan = []; // sınırı olmayan baralar: uygun denmez, aşağıda nedeniyle yazılır
   hnet.nodes.forEach((nd, k) => {
     if (nd.kind === 'load' || !nd.on || (nd.kind === 'source' && nd.id !== pccNode)) return;
     if (P.idx[k] === -2) return;
@@ -626,7 +630,12 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const planBad = lvl ? orders.filter((h) => { const L = planningLevel(iec, lvl, h); return L != null && pct[h] > L + 1e-9; }) : [];
     const pThd = lvl ? planningThd(iec, lvl) : null;
     const missing = missOf(nd), unk = missing.length > 0;
-    const b = { id: nd.id, name: nd.name, missing, kind: nd.kind, Un: nd.Un, U1, V: Vh, pct, THDv, worst, lim: vl, okThd: vl ? judge(THDv <= vl.thd + 1e-9, unk) : null, badV, level: lvl, planThd: pThd, planBad, okPlanThd: pThd != null ? judge(THDv <= pThd + 1e-9, unk) : null };
+    // Planlama yargısı IEEE 519'dan ayrıdır: AG'de aranmaz (planned: false); seviyesi tanımsız mertebe ya da THD varsa null
+    const planned = nd.Un > 1000, planGap = planned && (pThd == null || orders.some((h) => pct[h] > 1e-9 && planningLevel(iec, lvl, h) == null));
+    if (orders.length && !vl) noVlim.push(nd);
+    if (orders.length && planGap) noPlan.push(nd);
+    const b = { id: nd.id, name: nd.name, missing, kind: nd.kind, Un: nd.Un, U1, V: Vh, pct, THDv, worst, lim: vl, okThd: vl ? judge(THDv <= vl.thd + 1e-9, unk) : null, badV, level: lvl, planThd: pThd, planBad, okPlanThd: pThd != null ? judge(THDv <= pThd + 1e-9, unk) : null, planned };
+    b.okPlan = planned ? judge(!planBad.length && !(pThd != null && THDv > pThd + 1e-9), unk || planGap) : null;
     buses.push(b);
     if (b.okThd === false) issue('thdv', 'error', `${nd.name}: THDv %${nf(THDv, 2)} > %${nf(vl.thd, 1)} (IEEE 519, ${vl.label})`, [nd.id], { THDv, lim: vl.thd });
     if (vl && badV.length) issue('vh', 'error', t('{name}: {badV}. gerilim harmonikleri bireysel sınırı (%{ind}) aşıyor', { name: nd.name, badV: badV.join(', '), ind: nf(vl.ind, 1) }), [nd.id], { h: badV });
@@ -688,11 +697,18 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const applies = ieee ? currentApplies(ieee, Un) : false;
     const cls = applies ? currentClass(ieee, ratio) : null;
     const pccMiss = missOf(nd), pccUnk = pccMiss.length > 0;
-    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: sh.ground ? null : lim == null || p == null ? true : judge(p <= lim + 1e-9, pccUnk) }; });
+    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: sh.ground || lim == null || p == null ? null : judge(p <= lim + 1e-9, pccUnk) }; });
     const TDD = IL > 0 ? ((kd * Math.sqrt(s2)) / IL) * 100 : null;
     pcc = { ...row, missing: pccMiss, Un, Z1, Isc, Sk: Isc ? (SQ3 * Un * Isc) / 1e6 : null, IL, ILsrc, kd, ratio, cls, TDD, tddOk: cls && TDD != null ? judge(TDD <= cls.tdd + 1e-9, pccUnk) : null, rows, badI: rows.filter((r) => r.ok === false).map((r) => r.h), Zh: R.Zsrc[sh.id] || [] };
     if (pcc.tddOk === false) issue('tdd', 'error', `PCC (${sh.name}): TDD %${nf(TDD, 2)} > %${nf(cls.tdd, 1)} (IEEE 519, Isc/IL = ${nf(ratio, 0)})`, [sh.node], { TDD, lim: cls.tdd });
     if (pcc.badI.length) issue('ih', 'error', t('PCC ({name}): {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { name: sh.name, badI: pcc.badI.join(', ') }), [sh.node], { h: pcc.badI });
+  }
+  const noLimit = (std, id, reason) => issue('noLimit', 'unchecked', t('Harmonik sınırı kontrol edilemedi — {reason}', { reason }), id ? [id] : [], { std });
+  const namesOf = (L) => L.map((n) => n.name).join(', ');
+  if (noVlim.length) noLimit('ieeeV', noVlim[0].id, t('IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}', { names: namesOf(noVlim) }));
+  if (noPlan.length) noLimit('plan', noPlan[0].id, t('"{profile}" profilinde planlama seviyesi eksik: {names}', { profile: iec?.name || '—', names: namesOf(noPlan) }));
+  if (pcc && !pcc.ground && orders.length && pcc.rows.some((r) => r.lim == null || r.pctIL == null)) {
+    noLimit('ieeeI', pcc.node, !(pcc.IL > 0) ? t('PCC ({name}): IL (en büyük talep akımı) yok', { name: pcc.name }) : t('PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok', { name: pcc.name }));
   }
   if (!hnet.pcc) issue('noPcc', 'info', t('PCC için empedanslı kaynak yok — IEEE 519 akım (TDD) ve emisyon denetimi yapılmadı'));
   // emisyon tahsisi (IEC TR 61000-3-6 aşama 2)
@@ -809,5 +825,5 @@ export function filterSearch(hnet, { node, base = {}, hnList = [4.3, 4.7, 6.7], 
     rows.push({ hn, Qeff, F, THDv, duty: { pct: duty.pct, ok: duty.ok, fails: duty.fails }, ok, score: THDv });
   }
   const okRows = rows.filter((r) => r.ok).sort((a, b) => a.score - b.score || a.Qeff - b.Qeff);
-  return { best: okRows[0] || null, rows, missing: [...new Set(hnet.nodes.flatMap((n) => (n.on && n.missing) || []))] };
+  return { best: okRows[0] || null, rows, missing: [...new Set([...(hnet.gaps || []), ...hnet.nodes.flatMap((n) => (n.on && n.missing) || [])])] };
 }

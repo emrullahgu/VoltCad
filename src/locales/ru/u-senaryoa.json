@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "наиболее нагруженная фаза {faz}: ввод щита {giris} + группа {devre}; при симметричной нагрузке Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "Не удалось проверить Σ%e от источника: тип питающего шинопровода не заполнен (In, R′20)",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": " (не введено X′ питающего шинопровода: Ik3 — верхняя граница)",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "Питающий шинопровод {ad}: главный выключатель {main} А > Iz = In·kT·kH·kM = {iz} А",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "Питающий шинопровод {ad}: данные для Iz отсутствуют или недопустимы ({list}), допустимый длительный ток проверить нельзя",
+  "bara kanalı In, R′20": "шинопровод In, R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "В окне BARAKANALI введите температуру окружающей среды (Ta), kH и kM, а также данные In и kT типа"
+}

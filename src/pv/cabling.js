@@ -221,7 +221,7 @@ export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat
   const rows = [];
   if (!layout?.ok) return rows;
   const r1 = (v) => +(+v).toFixed(1);
-  rows.push({ grp, item: moduleLabel, kind: 'module', qty: layout.totals.modules, unit: pcs, note: layout.totals.kWp != null ? `${fmtNumOut(layout.totals.kWp, 1)} kWp` : '' });
+  rows.push({ grp, item: moduleLabel, kind: 'module', qty: layout.totals.modules, unit: pcs, note: layout.totals.kWp != null ? `${fmtNumOut(layout.totals.kWp, 1, { group: true })} kWp` : '' });
   for (const [k, v] of Object.entries(layout.totals.tableSizes || {}).sort((a, b) => b[0].localeCompare(a[0], 'tr', { numeric: true }))) rows.push({ grp, item: mount === 'inplane' ? tOut('Taşıyıcı masa {k} (sütun × şerit), çatı düzleminde', { k }) : tOut('Taşıyıcı masa {k} (sütun × şerit), eğimli sehpa', { k }), qty: v, unit: pcs });
   const S = structure || structureBoq(layout, mount);
   if (S.railLength) rows.push({ grp, item: tOut('Montaj rayı'), qty: r1(S.railLength), unit: 'm', note: tOut('{n} parça hat', { n: S.rails }) });

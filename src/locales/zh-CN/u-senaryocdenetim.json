@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}：图中的布置是用以前的组件记录建立的，STRING 设计中的组件为 {b} — 请使用 GESYERLES 重新布置",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "捕捉点的标高（0 对象的 Z 值，1 当前标高）",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "已采用捕捉点的标高：Z = {z}（要在当前标高绘制，请设 OSNAPZ = 1）",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   斜长 {len}"
+}

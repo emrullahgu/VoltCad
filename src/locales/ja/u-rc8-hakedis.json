@@ -1,0 +1,15 @@
+{
+  "Sözleşme birim fiyatı 4 ondalıkla yazılır; yuvarlama yüzünden keşif tutarı {from} iken sözleşme bedeli {to} olacak: {list}.": "契約単価は小数点以下4桁で記載されます。丸めにより、積算額{from}に対して契約金額は{to}になります: {list}。",
+  "{a} birimindeki miktar {b} birimine çevrilemez; miktar yazılmadı. Kalemin birimini düzeltin ya da miktarı elle girin.": "単位{a}の数量は{b}に換算できません。数量は書き込まれませんでした。項目の単位を修正するか、数量を手入力してください。",
+  "Onay anındaki fiyat farkı girdileri": "承認時の物価変動入力",
+  "Karşılaştırma tarihi": "比較日時",
+  "Onaylı hak edişin belgesine bu karşılaştırma değil, onay anında saklanan karşılaştırma yazılır.": "承認済みの出来高払いの文書には、この比較ではなく承認時に保存された比較が記載されます。",
+  "Sözleşme birim fiyatları 4 ondalığa yuvarlandı: keşif tutarı {from} {cur}, dondurulan bedel {to} {cur}": "契約単価を小数点以下4桁に丸めました: 積算額{from} {cur}、凍結した契約金額{to} {cur}",
+  "Birim fiyat en çok 4 ondalık olabilir": "単価は小数点以下4桁までです",
+  "{no} No'lu hak ediş eski bir sürümde onaylanmış: onay anındaki proje ve taraf bilgisi, uyarılar, B katsayısı, kesinti oranları ve metraj karşılaştırması kayıtlı değildir, bu yüzden yazılmadı": "出来高払いNo. {no}は旧バージョンで承認されました: 承認時の工事名・当事者、警告、係数B、控除率、数量比較は記録されていないため、記載していません",
+  "Bu karşılaştırma güncel değil: metraj karşılaştırmadan sonra değişti. Yeniden alın.": "この比較は最新ではありません: 比較後に数量拾いが変更されました。再度実行してください。",
+  "Onay tarihi": "承認日",
+  "hesaba katılmadı: kalemde kümülatif miktar girildi": "計上対象外: 項目に累計数量が入力されています",
+  "hesaba katılmadı: ifade hatalı": "計上対象外: 式のエラー",
+  "hesaba katılmadı: kalem sözleşmede yok": "計上対象外: 項目が契約にありません"
+}

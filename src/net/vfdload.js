@@ -44,16 +44,23 @@ export function vfdRows(list = []) {
   return out;
 }
 
+/** Sürücü kapatılınca geri gelebilen yöntemler (DOL alan silinerek gösterilir) */
+const PREV = new Set(['SS', 'YD', 'AT']);
 /**
  * Satırı VFD yükü yapar / VFD olmaktan çıkarır (yerinde). Açarken kalkış yöntemi 'VFD' yazılır; kapatırken start 'VFD' ve
  * loadType 'vfd' silinir (pfIn / vfdSpec korunur — yeniden açılınca geri gelir, VFD değilken etkisizdir).
+ * Açarken satırdaki yöntem (SS / YD / AT) startPrev'e yazılır, kapatırken geri gelir; alan satırla birlikte saklanır.
  * @returns {boolean} değişti mi
  */
 export function setVfd(row, on) {
   if (!row || typeof row !== 'object' || row.virtual) return false;
   const before = `${row.start ?? ''}|${row.loadType ?? ''}`;
-  if (on) row.start = 'VFD';
-  else { if (row.start === 'VFD') delete row.start; if (row.loadType === 'vfd') delete row.loadType; }
+  if (on) { if (row.start && row.start !== 'VFD') row.startPrev = row.start; row.start = 'VFD'; }
+  else {
+    if (row.start === 'VFD') { if (PREV.has(row.startPrev)) row.start = row.startPrev; else delete row.start; }
+    delete row.startPrev;
+    if (row.loadType === 'vfd') delete row.loadType;
+  }
   return before !== `${row.start ?? ''}|${row.loadType ?? ''}`;
 }
 
@@ -75,6 +82,7 @@ export function setStartMethod(row, method) {
   if (!row || typeof row !== 'object') return false;
   const before = `${row.start ?? ''}|${row.loadType ?? ''}`;
   const m = method == null || method === '' ? 'DOL' : String(method);
+  if (m === 'VFD') { if (row.start !== 'VFD') setVfd(row, true); } else delete row.startPrev; // açık seçim: eski yöntem unutulur
   if (m === 'DOL') { delete row.start; if (row.loadType === 'vfd') delete row.loadType; }
   else row.start = m;
   return before !== `${row.start ?? ''}|${row.loadType ?? ''}`;

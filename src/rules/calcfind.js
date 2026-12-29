@@ -37,6 +37,7 @@ export const CALC_CODES = {
   'HARM.NOTE': { severity: 'info', title: t('Harmonik analizi notu'), clause: '', fix: null },
   // ---- OG/AG koruma koordinasyonu (IEC 60255-151, IEC 60076-5)
   'PROT.CTI': { severity: 'error', title: t('Koordinasyon aralığı (CTI) sağlanmıyor'), clause: t('IEC 60255-151:2009 4.4.1.3 denklem (1); Δt = t_üst − t_alt ≥ CTI (proje kabulü)'), fix: t('Üst rölenin TMS / t> değerini büyütün (KORUMA → TMS öner) ya da alt cihazı hızlandırın') },
+  'PROT.CLEAR': { severity: 'error', title: t('Arıza akımını hiçbir koruma cihazı kesmiyor'), clause: 'IEC 60364-4-43 430.3', fix: t('Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin') },
   'PROT.INRUSH': { severity: 'error', title: t('OG koruması mıknatıslanma ani akımında açıyor'), clause: t('Mıknatıslanma ani akımı noktası (proje kabulü; üretici verisiyle değiştirin)'), fix: t('OG koruma ani/sabit zaman kademesini mıknatıslanma noktasının üstüne alın') },
   'PROT.WITHSTAND': { severity: 'error', title: t('Trafo ısıl dayanım noktası korunmuyor'), clause: 'IEC 60076-5:2006 4.1.2–4.1.3 (I = U/(√3·(Zt+Zs)), 2 s)', fix: t('OG korumasının ayarını ısıl dayanım süresinden önce açacak şekilde düşürün') },
   'PROT.INPUT': { severity: 'unchecked', title: t('Koruma koordinasyonu girdisi eksik'), clause: '', fix: t('KORUMA düzenleyicisinde eksik cihaz verilerini girin') },
@@ -79,15 +80,42 @@ export function sectionFailed(ctx, text) {
 }
 
 /**
- * Bölümde "Hata" olarak yazılan hesap bulgularını (yakınsamayan akış, aşılan sınır, eksik girdi) sonuç listesine ekler;
- * uyarı ve bilgiler yalnız bölümde kalır.
+ * Bölümde "Hata" ya da "kontrol edilemedi" olarak yazılan hesap bulgularını (yakınsamayan akış, aşılan sınır, eksik girdi) sonuç
+ * listesine ekler; sınır aşımı uyarıları (LIMIT_CODES) kod başına tek satırdır, öbür uyarı ve bilgiler yalnız bölümde kalır. Kullanıcının sınır girmediği isteğe bağlı koşul (optional: adı) eksik
+ * girdi sayılmaz: sonuçta tek satırda adıyla yazılır (ctx.optional, src/elreport.js).
  * @param {string} title çalışmanın adı (belge dilinde)
  * @param {{severity: string, text: string}[]} issues hesap çekirdeğinin bulguları
  * @param {(s: string) => string} out iletiyi belge diline çevirir (toOut)
  */
 export function sectionErrors(ctx, title, issues, out = (s) => s) {
-  for (const i of issues || []) if (i?.severity === 'error') reportFinding(ctx, { code: 'RPT.CALC', severity: 'error', message: `${title}: ${out(i.text)}`, clause: '', fix: null });
+  const over = new Map();
+  for (const i of issues || []) if (i?.severity === 'unchecked' && i.optional && Array.isArray(ctx?.optional)) ctx.optional.push(out(i.optional));
+    else if (i?.severity === 'error' || i?.severity === 'unchecked' || (OPEN_CODES.has(i?.code) && i.severity !== 'info')) reportFinding(ctx, { code: 'RPT.CALC', severity: i.severity === 'error' ? 'error' : 'unchecked', message: `${title}: ${out(i.text)}`, clause: '', fix: null });
+    else if (LIMIT_CODES.has(i?.code) && i.severity !== 'info') over.set(i.code, [...(over.get(i.code) || []), i]);
+  for (const L of over.values()) reportFinding(ctx, { code: 'RPT.CALC', severity: 'warning', message: `${title}: ${out(L[0].textOut ?? L[0].text)}${L.length > 1 ? ` (+${L.length - 1})` : ''}`, clause: '', fix: null }); // ayrıntı bölümde
 }
+
+/**
+ * Bölümde yazılan yargıları (adıyla) sonuç listesine ekler: bad uygunsuzluk, unk denetlenemeyen, stale güncelliğini yitirmiş sonuç;
+ * notes: kendi başına cümle olan denetlenemeyen koşullar (başka bölümün zaten yazdığı cümle yinelenmez).
+ * @param {string} title çalışmanın adı (belge dilinde)
+ * @param {{bad?: string[], unk?: string[], stale?: string[], notes?: string[]}} o belge dilindeki adlar
+ */
+export function sectionVerdict(ctx, title, { bad = [], unk = [], stale = [], notes = [] } = {}) {
+  const add = (list, severity, text) => { const l = [...new Set(list.filter(Boolean))]; if (l.length) reportFinding(ctx, { code: 'RPT.CALC', severity, message: text(l.join('; ')), clause: '', fix: null }); };
+  add(bad, 'error', (list) => tOut('{title}: uygun değil — {list}', { title, list }));
+  add(unk, 'unchecked', (list) => tOut('{title}: kontrol edilemedi — {list}', { title, list }));
+  add(stale, 'unchecked', (list) => tOut('{title}: sonuç güncel değil, yeniden hesaplayın — {list}', { title, list }));
+  add(notes.filter((x) => x && !ctx?.issues?.some((m) => m.includes(x))), 'unchecked', (list) => `${title}: ${list}`);
+}
+/** Yalnız metni olan denetlenemeyen koşul (eksik girdi, eskimiş sonuç): düz metin sonuçta uygunsuzluk sayılırdı */
+export const reportUnchecked = (ctx, message) => reportFinding(ctx, { code: 'RPT.CALC', severity: 'unchecked', message, clause: '', fix: null });
+
+/** Kural denetiminde uyarı olan, raporda "aşıldı" yazılan sınırlar: YUKAKISI, DENGESIZAKIS, MOTORKALKIS, DINAMIKKALKIS, FLICKER, HARMONIKAG, GESBAGLANTI, DC sistem */
+export const LIMIT_CODES = new Set(['underVoltage', 'overVoltage', 'vdLimit', 'sourceOverload', 'vuf', 'msMotorDip', 'msBusDip', 'msLoadDip', 'mdThermal', 'mdTimeout',
+  'flkPst', 'flkPlt', 'flkDmax', 'flkDc', 'flkTmax', 'flkTotalPst', 'flkTotalPlt', 'flkPlanPst', 'flkPlanPlt', 'plan', 'GEN.DU.PCC', 'GEN.U.MAX', 'GEN.U.MIN', 'GEN.REV.LOAD', 'GEN.EXPORT', 'GEN.ICN.PRE', 'GEN.REG', 'DC.SC.IP', 'DC.ARC.THRESH']);
+/** Çalışmada uyarı olan ama denetimin yapılamadığını bildiren kodlar (KISADEVRE, DC sistem): sonuçta "kontrol edilemedi" */
+const OPEN_CODES = new Set(['noIk1', 'DC.SC.ICU', 'DC.ARC.INPUT', 'DC.UPS.INPUT', 'DC.VENT.INPUT']);
 
 /** Kod tanımından ham bulgu */
 function mk(code, message, key, extra = {}) {
@@ -114,10 +142,15 @@ export function harmFindings(r, { f = fmtH, report = false } = {}) {
   if (rs?.near?.length) out.push(mk('HARM.RES', i18n.t('Harmonik: paralel rezonans h_r = {v1} — {near}. harmoniğe yakın', { v1: f(rs.hr, 2), near: rs.near.join(', ') }), 'res', { data: { hr: rs.hr, near: [...rs.near] } }));
   const t = r.tr || {};
   if (t.Imax != null && Number.isFinite(t.Imax) && t.ok === false) out.push(mk('HARM.TRAFO', i18n.t('Harmonik: trafo yükü Irms/IR = {v1} > Imax = {v2} pu (IEEE C57.110)', { v1: f(t.loadPu, 2), v2: f(t.Imax, 2) }), 'trafo', { data: { loadPu: t.loadPu, Imax: t.Imax } }));
-  if (ie.cls && !ie.tddOk) out.push(mk('HARM.TDD', i18n.t('Harmonik: TDD = %{v1} > %{v2} (IEEE 519)', { v1: f(r.TDD, 2), v2: f(ie.cls.tdd, 1) }), 'tdd', { data: { TDD: r.TDD, lim: ie.cls.tdd } }));
-  if (ie.cls && !ie.indIok) out.push(mk('HARM.IH', i18n.t('Harmonik: {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { badI: ie.badI.join(', ') }), 'ih', { data: { h: [...ie.badI] } }));
-  if (ie.vlim && !ie.thdvOk) out.push(mk('HARM.THDV', i18n.t('Harmonik: THDv = %{v1} > %{v2} (IEEE 519)', { v1: f(r.THDv, 2), v2: f(ie.vlim.thd, 1) }), 'thdv', { data: { THDv: r.THDv, lim: ie.vlim.thd } }));
-  if (ie.vlim && !ie.indVok) out.push(mk('HARM.VH', i18n.t('Harmonik: {badV}. gerilim harmonikleri IEEE 519 sınırını aşıyor', { badV: ie.badV.join(', ') }), 'vh', { data: { h: [...ie.badV] } }));
+  if (ie.cls && ie.tddOk === false) out.push(mk('HARM.TDD', i18n.t('Harmonik: TDD = %{v1} > %{v2} (IEEE 519)', { v1: f(r.TDD, 2), v2: f(ie.cls.tdd, 1) }), 'tdd', { data: { TDD: r.TDD, lim: ie.cls.tdd } }));
+  if (ie.cls && ie.indIok === false) out.push(mk('HARM.IH', i18n.t('Harmonik: {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { badI: ie.badI.join(', ') }), 'ih', { data: { h: [...ie.badI] } }));
+  if (ie.vlim && ie.thdvOk === false) out.push(mk('HARM.THDV', i18n.t('Harmonik: THDv = %{v1} > %{v2} (IEEE 519)', { v1: f(r.THDv, 2), v2: f(ie.vlim.thd, 1) }), 'thdv', { data: { THDv: r.THDv, lim: ie.vlim.thd } }));
+  if (ie.vlim && ie.indVok === false) out.push(mk('HARM.VH', i18n.t('Harmonik: {badV}. gerilim harmonikleri IEEE 519 sınırını aşıyor', { badV: ie.badV.join(', ') }), 'vh', { data: { h: [...ie.badV] } }));
+  const no = [ie.cls && ie.tddOk == null && 'TDD', ie.cls && ie.indIok == null && i18n.t('bireysel akım'), ie.vlim && ie.thdvOk == null && 'THDv', ie.vlim && ie.indVok == null && i18n.t('bireysel gerilim')].filter(Boolean);
+  if (no.length) { // eksik girdiyle bulunan sayı yargı değildir
+    const why = (ie.missing || []).map((k) => (k === 'IL' ? i18n.t('IL (en büyük talep akımı) girilmedi') : i18n.t('şebeke kısa devre gücü S"kQ girilmedi'))).join('; ');
+    out.push(mk('HARM.INPUT', i18n.t('Harmonik: IEEE 519 sınırları kontrol edilemedi ({list}) — {why}', { list: no.join(', '), why }), 'veri', { data: { missing: [...(ie.missing || [])] } }));
+  }
   if (!report) for (const w of r.warnings || []) out.push(mk('HARM.NOTE', i18n.t('Harmonik: {w}', { w }), `note:${w}`));
   return out;
 }
@@ -134,7 +167,9 @@ export function protFindings(coord, { f = fmtF, report = false, link = null } = 
   const idOf = (d) => String(d?.id ?? d?.name ?? '?');
   for (const p of coord.pairs || []) for (const c of p.cases || []) {
     if (c.status !== 'bad') continue;
-    out.push(mk('PROT.CTI', i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: t_üst − t_alt = {v1} s < CTI {v2} s', { name: p.up.name, name2: p.down.name, label: c.label, v1: f(c.dt, 3), v2: f(coord.cti, 3) }),
+    if (c.noClear) { out.push(mk('PROT.CLEAR', i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez', { name: p.up.name, name2: p.down.name, label: c.label, I: f(c.I, 0) }), `clear:${idOf(p.up)}>${idOf(p.down)}:${c.key}`, { data: { up: p.up.name, down: p.down.name, I: c.I } })); continue; }
+    const lim = (p.sugg?.items || []).find((x) => x.over && x.cases.includes(c.label));
+    out.push(mk('PROT.CTI', i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: t_üst − t_alt = {v1} s < CTI {v2} s', { name: p.up.name, name2: p.down.name, label: c.label, v1: f(c.dt, 3), v2: f(coord.cti, 3) }) + (lim ? `; ${i18n.t('gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz', { stage: lim.stage, param: lim.param, v: f(lim.value, 3), max: f(lim.max, 3) })}` : ''),
       `cti:${idOf(p.up)}>${idOf(p.down)}:${c.label}`, { data: { up: p.up.name, down: p.down.name, dt: c.dt, cti: coord.cti } }));
   }
   for (const t of coord.trafos || []) for (const c of t.checks || []) {
@@ -152,7 +187,7 @@ export function protFindings(coord, { f = fmtF, report = false, link = null } = 
     if (!cs.length) unk(`noik:${id}`, i18n.t('Koruma koordinasyonu: {name} → {name2}: Ik maks (3 faz) girilmedi, kontrol edilemedi (alt cihaz konumunda arıza akımı girilmedi)', names));
     else if (!cs.some((c) => c.key === 'max')) unk(`imax:${id}`, i18n.t('Koruma koordinasyonu: {v1}', { v1: `${names.name} → ${names.name2}: ${i18n.t('Ik maks (3 faz) girilmedi')}` }));
     // kaynağı kalkmış akım aşağıda bir kez, ne yapılacağıyla yazılır (lost)
-    for (const c of cs) if (c.status === 'na' && (!c.noTrip || none) && !(c.srcMiss && lost.has(p.down.id))) unk(`na:${id}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: kontrol edilemedi ({reason})', { ...names, label: c.label, reason: c.reason }));
+    for (const c of cs) if (c.status === 'na' && (!c.noTrip || c.unk || none) && !(c.srcMiss && lost.has(p.down.id))) unk(`na:${id}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: kontrol edilemedi ({reason})', { ...names, label: c.label, reason: c.reason }));
   }
   for (const t of coord.trafos || []) {
     if (!t.error && !t.prot) unk(`tr:${idOf(t.tr)}:noprot`, i18n.t('Koruma koordinasyonu: {name} kontrol edilemedi (listede trafonun üstünde {U1} kV koruma cihazı yok)', { name: t.tr.name, U1: f(t.calc?.U1, 3) }));

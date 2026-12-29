@@ -16,10 +16,12 @@ import { kindOf } from '../panel.js';
 import { vfdOfRow } from '../net/model.js'; // d3c/vfdload
 import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdload-fix
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
-import { computeLoadFlow, cableLookup } from './loadflow.js';
+import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import { girilen, ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { toOut } from '../i18nout.js';
+import { releaseOnLoad, staleMark } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motorstart';
@@ -36,7 +38,7 @@ export function msRead() {
 export function msState() {
   const P = getHost()?.project?.();
   if (!P) return (fallback ||= normalizeMsSettings({}));
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = normalizeMsSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);
@@ -66,7 +68,10 @@ export function computeMotorStart(ctx = {}) {
   if (key) memo = { lf, key, val };
   return val;
 }
-registerCommitHook(() => { memo = { lf: null, key: null, val: null }; });
+const forget = () => { memo = { lf: null, key: null, val: null }; };
+registerCommitHook(forget);
+releaseOnLoad({ key: KEY, panel: () => panelEl, clear: forget, render: (el) => render(el) });
+const watch = staleMark(() => [lfRead(), msRead()]);
 
 // ---------------- kayıtlar ----------------
 registerCommand(['MOTORKALKIS', 'MOTORKALKIŞ', 'MOTORKALKISI', 'MOTORKALKIŞI', 'MOTORSTART'], 'motorstart');
@@ -147,7 +152,7 @@ export const motorRows = (M) => {
   const out = [];
   const byName = M?.G?.topo?.byName;
   if (!byName) return out;
-  for (const pn of new Set(byName.values())) for (const c of pn.circuits || []) if (!c.virtual && (kindOf(c) === 'motor' || vfdOfRow(c))) out.push({ pn, c, key: `${pn.name}/${c.no}` }); // d3c/vfdload: VFD yükleri de
+  for (const pn of new Set(byName.values())) for (const [i, c] of (pn.circuits || []).entries()) if (!c.virtual && (kindOf(c) === 'motor' || vfdOfRow(c))) out.push({ pn, c, key: `${pn.name}/${rowKey(c, i)}` }); // d3c/vfdload: VFD yükleri de
   return out;
 };
 
@@ -162,14 +167,14 @@ export function render(el) {
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (x) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, x);
-  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
+  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table numw', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true, a = {}) => h('td', { style: right ? 'text-align:right' : '', ...a }, v);
 
   let r = null, err = null;
   try { r = computeMotorStart(); } catch (e) { err = e; console.warn('Motor kalkışı', e); }
   const M = r?.M, R = r?.R;
   // ---- ayarlar ----
-  const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
+  const g = h('div', { class: 'prop-grid numw', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   const modes = M ? modesOf(M, { all: true }) : [];
   add(t('İşletme modu'), selIn(st, 'mode', [[null, t('Yük akışının modu')], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]), t('Jeneratör beslemeli kalkış için jeneratörün devrede olduğu modu seçin (ISLETMEMODU)'));
@@ -208,7 +213,7 @@ export function render(el) {
     h('td', {}, ...rows.map(({ key }) => h('label', { class: 'chk', style: 'margin-right:6px' }, h('input', { type: 'checkbox', checked: s.motors.includes(key), onchange: (e) => { if (e.target.checked) s.motors.push(key); else s.motors.splice(s.motors.indexOf(key), 1); rerender(); } }), key))),
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { seq.steps.splice(i, 1); rerender(); } }, t('Sil')))));
   const kids = [
-    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
+    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { memo = { lf: null, key: null, val: null }; render(el); } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv().catch((e) => H.toast(e.message, true)) }, t('CSV')),
       h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMsSettings({ ...MS_DEFAULTS, sequence: st.sequence })); rerender(); } }, t('Varsayılanlar')),
@@ -229,6 +234,7 @@ export function render(el) {
   if (R) kids.push(...resultNodes(R, { h, f, tbl, td, title }));
   kids.push(h('p', { class: 'note' }, NOTE()));
   el.replaceChildren(...kids.filter(Boolean));
+  watch(el);
 }
 
 function caseRow(c, { h, f, td }) {

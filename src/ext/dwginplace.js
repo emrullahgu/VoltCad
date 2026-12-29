@@ -254,9 +254,10 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   doc.dirty = edited; doc.emit?.('change');
   const c = plan.counts;
   const sum = extData(KEY, {}); sum.last = { date: new Date().toISOString(), ok: true, version: st.version, modify: c.modify, add: c.add, delete: c.delete, bytes: bytes.length };
-  H.toast(t('DWG ({label}) özgün sürümle kaydedildi: {mod} değişti, {add} eklendi, {del} silindi; diğer nesneler bayt bayt korundu. {note}', { label: st.label, mod: c.modify, add: c.add, del: c.delete, note: INPLACE_VALIDATION_NOTE }));
-  if (far.length) H.toast(t('DWG kaydedildi ama göreli dosya yolları yeni klasöre göre güncellenemedi ({msg}); dış referans ve resimler bu kopyada bulunamayabilir.', { msg: far.slice(0, 5).join(', ') + (far.length > 5 ? ' …' : '') }), true);
-  if (edited) H.toast(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'), true);
+  const msg = [t('DWG ({label}) özgün sürümle kaydedildi: {mod} değişti, {add} eklendi, {del} silindi; diğer nesneler bayt bayt korundu. {note}', { label: st.label, mod: c.modify, add: c.add, del: c.delete, note: INPLACE_VALIDATION_NOTE })]; // tek bildirim: ayrı yazılsa uyarı, doğrulama notunu silerdi
+  if (far.length) msg.push(t('DWG kaydedildi ama göreli dosya yolları yeni klasöre göre güncellenemedi ({msg}); dış referans ve resimler bu kopyada bulunamayabilir.', { msg: far.slice(0, 5).join(', ') + (far.length > 5 ? ' …' : '') }));
+  if (edited) msg.push(t('Kayıt sürerken yapılan değişiklikler dosyada YOK; yeniden kaydedin.'));
+  H.toast(msg.join('\n'), msg.length > 1);
   return true;
 }
 

@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "Anhang E ({edition}): THDi3 = {thd3} %, √((Außenleiterstrom {Ibase} A / k = {k})² + (übrige Oberschwingungen {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "Eine HARMONIK-Zeile konnte keinem Stromkreis zugeordnet werden ({list}); gehört sie zu diesem Stromkreis, ist Kriterium 1 mit THDi = {thd} %, THDi3 = {thd3} % nicht erfüllt — nicht prüfbar. Zeilenname als \"Verteiler/Stromkreis-Nr.\" eingeben (z. B. {example})",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK: THDi = {thd} %, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO prüft nur die Grundschwingung (Ib = {Ib} A)",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} A > In = {In} A – Bemessungsstrom der Schutzeinrichtung erhöhen{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} A > Ir = {Ir} A — Überlasteinstellung (Ir) des Leistungsschalters erhöhen",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "Eingaben der Oberschwingungseinspeisung fehlen: {list}",
+  "kondansatör / filtre girdisi eksik: {list}": "Eingaben zu Kondensator / Filter fehlen: {list}"
+}

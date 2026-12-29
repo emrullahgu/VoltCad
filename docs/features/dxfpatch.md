@@ -74,7 +74,7 @@ Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korun
 
 - Değişen nesnede yalnız VoltCAD'in modellediği alanlar yazılır. Kaynak kayıttaki bilinmeyen alt sınıf grupları birleştirilmez. Uzantı sözlüğü, reaktörler ve yabancı XDATA ise korunur.
 - LibreDWG'nin yanlış okuduğu bir alan, nesne değişince yanlış değerle yazılır. Örnek: bazı AC1032 dosyalarında katman adı. Değişmeyen nesneler bundan etkilenmez.
-- Değişen ya da silinen ölçünün eski `*D` bloğu, onu kullanan başka kayıt yoksa dosyadan çıkarılır (`src/dxf/patchdims.js`). Başka bir kayıt kullanıyorsa kalır.
+- Değişen ya da silinen ölçünün eski `*D` bloğu, onu kullanan başka kayıt yoksa dosyadan çıkarılır (`src/dxf/patchdims.js`). Başka bir kayıt kullanıyorsa kalır. Yay uzunluğu ölçüsü de aynı kurala uyar; dosyadaki kaydıyla eşlenir, yeniden kaydedince çoğalmaz.
 - Nesne model ile paftalar ya da paftalar arasında taşınırsa kayıt eski bölümde kalabilir.
 - Katman yeniden adlandırılınca ağ köşeleri, LAYER tablosunda tanımı olmayan katmanlar ve yüklenmeyen kayıtlar da yeni adı izler. Yeniden adlandırılan bloğun **içindeki** nesneler yeni tanıtıcı alır.
 - Yama yalnız DXF içindir. DWG yerinde düzenleme ayrı bir iştir (Ü2.6).

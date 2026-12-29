@@ -263,9 +263,9 @@ function lwSelect(L) {
   return s;
 }
 async function editColor(name) {
-  const L = mdoc().layers.get(name), list = targets(name);
+  const doc = mdoc(), L = doc.layers.get(name), list = targets(name);
   const v = await pickColor(H(), aciOf(L) || L.color, { special: false });
-  if (v == null) return;
+  if (v == null || doc !== mdoc()) return; // bu arada başka çizime geçildi
   setProps(list, { color: v }, t('Katman rengi: {name}', { name }));
   ui?.list.focus();
 }
@@ -369,13 +369,13 @@ export function addToGroup(gname, list) {
   say(tn('{n} katman "{name}" grubuna eklendi', add.length, { name: gname }));
 }
 async function newGroup(list) {
-  const { h } = H();
+  const { h } = H(), doc = mdoc();
   const v = await H().openDlg((f, resolve, close) => {
     const n = h('input', { autofocus: true, placeholder: t('Filtre adı') });
     f.append(h('h2', {}, t('Yeni grup filtresi')), n, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
       h('button', { class: 'btn primary', type: 'submit', onclick: (e) => { e.preventDefault(); resolve(n.value.trim()); close(); } }, t('Oluştur'))));
   });
-  if (!v || ro()) return;
+  if (!v || ro() || doc !== mdoc()) return;
   try { tx(t('Grup filtresi: {name}', { name: v }), () => { saveFilter(mdoc(), { type: 'group', name: v, layers: list }); }); } catch (e) { say(e.message, true); }
 }
 function setPrefs(p) { prefs = normalizePrefs({ ...prefs, ...p }); savePrefs(); }

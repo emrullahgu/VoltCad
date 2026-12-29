@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "Arranjo em terreno não conforme ou não verificável",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Informe os valores que faltam na janela GESYERLES ou altere o arranjo e posicione-o novamente; “Mostrar no desenho”, ao lado do motivo, seleciona essas mesas",
+  "Yerleşim eksik veriyle yapıldı": "O arranjo foi feito com dados faltantes",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Informe os valores que faltam na janela GESYERLES e posicione novamente",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "as dimensões do módulo são valores de exemplo; as da folha de dados do módulo escolhido não foram informadas",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "posicionado sem strings, cabo CC não calculado",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "A perda no cabo CC foi obtida com o comprimento do cabo de string de {a} m do GESDC; o percurso de string mais longo do desenho é de {b} m, a diferença é de no máximo {w} pontos percentuais",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "A perda no cabo CC não é definitiva: o comprimento do cabo de string no GESDC é de {a} m e o percurso de string mais longo do desenho é de {b} m. Foram usados os {v} % obtidos com {a} m; com {b} m em todas as strings seriam {w} %. Na janela GESDC, use o percurso mais longo do desenho e calcule novamente",
+  "Kayıtlı yıllık verim kesin değil": "A geração anual salva não é definitiva",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Informe os valores que faltam e calcule novamente com {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: a geração anual salva não é definitiva; faltam: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "os números têm separador de milhares: no Excel, remova-o do formato de número das colunas e salve o arquivo novamente (por exemplo, 482000,92)"
+}

@@ -184,7 +184,7 @@ export function openOptions(tab = null) {
         b(t('İçe aktar…'), () => pickText().then((txt) => {
           if (txt == null) return;
           const r = importProfile(txt);
-          H.toast(t('"{name}" profili eklendi; "Geçerli yap" ile uygulayın.', { name: r.name }) + (r.skipped ? ' ' + tn(r.skipped, '{n} bilinmeyen ya da geçersiz ayar atlandı.', '{n} bilinmeyen ya da geçersiz ayar atlandı.') : ''));
+          H.toast(t('"{name}" profili eklendi; "Geçerli yap" ile uygulayın.', { name: r.name }) + (r.skipped ? ' ' + tn('{n} bilinmeyen ya da geçersiz ayar atlandı.', '{n} bilinmeyen ya da geçersiz ayar atlandı.', r.skipped) : ''));
         })),
         b(t('Profili sıfırla'), () => { draft.clear(); const p = O.findProfile(S, picked()); p.values = {}; if (p.name === S.current) applyValues({}); saveProfiles(); }),
         h('p', { class: 'muted' }, t('Profil bütün seçenekleri saklar; çizimde saklananlar ve otomatik kayıt ayarları hariç. Klavye ve fare atamaları CUI penceresinden aktarılır.'))));

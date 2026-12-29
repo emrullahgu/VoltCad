@@ -16,7 +16,8 @@ import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
 import { t, tOut, tnOut, parseNum } from './i18n.js';
 import { leadNum } from './leadnum.js';
-import { unitFactor } from './prices.js';
+import { parseCableText } from './cabletext.js';
+import { unitFactor, unitKey } from './prices.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
 export const CABLE_LAYER = 'E-KUMANDA';
@@ -48,7 +49,7 @@ export function parseLength(v) {
   const m = /^([^a-zçğıöşü]*(?:\de[+-]?\d+)?)\s*([a-zçğıöşü.]*)$/i.exec(s), raw = m?.[1].trim(), num1 = raw?.replace(/\s/g, '');
   if (!m || /^\+?[1-9]\d{0,2}[.,]\d{3}$/.test(num1)) return NaN;
   if (/[\s'_]/.test(raw) && !/^\+?\d{1,3}(?:[\s'_]\d{3})+(?:[.,]\d*)?$/.test(raw)) return NaN; // boşluk yalnız binlik ayırıcıdır: "12 5" 125 değildir
-  const u = m[2] ? unitFactor(m[2], 'm') : { factor: 1, ok: true };
+  const u = !m[2] ? { factor: 1, ok: true } : ['cm', 'mm'].includes(unitKey(m[2])) ? { ok: false } : unitFactor(m[2], 'm'); // "10 mm" boy değil kesit / çap olabilir
   const n = parseNum(num1, { lang: 'tr' });
   return u.ok && n >= 0 && Number.isFinite(n) ? +(n * u.factor).toFixed(6) : NaN;
 }
@@ -68,12 +69,17 @@ const yes = (s) => /^(1|E|EVET|Y|YES|TRUE|VAR)$/i.test(String(s ?? '').trim());
  * parts = [{n, cs}] grupları).
  */
 export function parseCableType(s) {
-  const t = String(s ?? '').replace(/×/g, 'x');
+  const t = String(s ?? '').replace(/[×хХ]/g, 'x');
   if (!t.trim()) return null;
   let m = /(\d+)\s*[xX*]\s*2\s*[xX*]\s*(\d+(?:[.,]\d+)?)/.exec(t);
   let n, cs, pe, pairs = 0, parts = null;
+  const p = parseCableText(t);
   if (m) { pairs = +m[1]; n = pairs * 2; cs = num(m[2]); pe = false; }
-  else {
+  else if (p) {
+    const g = [...(p.single ? [{ n: p.cores, S: p.S }] : p.parts.filter((x) => !x.conc)), ...p.sep]; // eş merkezli iletken ("3x95/50") damar sayılmaz
+    n = g.reduce((a, x) => a + x.n, 0); cs = p.S; pe = /g/i.test(t.slice(...p.at)) || /-J[ZB]?\b/i.test(t);
+    if (g.length > 1) parts = g.map((x) => ({ n: x.n, cs: x.S }));
+  } else {
     // her grupta son eşleşme (tip kodundaki "N2X2Y" gibi parçalar atlanır); bileşik tip ("NYY-J 3x2,5 + 2x1,5", "4x35+1x16"):
     // '+' ile ayrılan grupların damarları toplanır, kesit ilk (ana) grubun
     const groups = t.split('+').map((x) => [...x.matchAll(/(\d+)\s*([GgXx*])\s*(\d+(?:[.,]\d+)?)/g)].pop()).filter(Boolean);

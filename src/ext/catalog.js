@@ -16,12 +16,13 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerInit, registerXdataField, registerTxHook,
   registerReportSection, extData, getHost, onActiveDoc,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   CatalogStore, CATALOG_SCHEMA, CATALOG_XKEY, KINDS, KIND_KEYS, LAYERS, LAYER_LABEL, CIRCUIT_DEVICE_KINDS, MAIN_DEVICE_KINDS, SYMBOL_FOR_KIND,
   validateRecord, recordSummary, recordText, applyTransformer, applyCable, applyDevice, applyMainDevice, syncProject, referencedIds,
   idbLibrary, memoryLibrary, makePackage, rangeText, poleLossOf,
 } from '../catalog.js';
-import { readCatalogFile, readXlsx, mapRows, guessMapping, catalogCsv, TARGET_FIELDS } from '../catalog-import.js';
+import { readCatalogFile, readXlsx, mapRows, guessMapping, headerScale, catalogCsv, csvLoss, TARGET_FIELDS } from '../catalog-import.js';
 import { setDeviceCatalog } from '../selectivity.js';
 import { fieldEdits } from '../panelkeys.js';
 import { t, tc, numLocale, tOut, fmtNum } from '../i18n.js';
@@ -89,6 +90,7 @@ export function syncProjectLayer() {
     if (r.errors.length) H.toast?.(t('Projedeki {length} katalog kaydı geçersiz (yok sayıldı)', { length: r.errors.length }), true);
   } catch (err) { S.store.clear('project'); console.warn('Proje kataloğu', err); } finally { S.loading = false; }
 }
+registerExtBlank(KEY, () => extData(KEY, { schema: CATALOG_SCHEMA, items: [] }), (d) => ({ ...d, items: (d.items || []).filter((r) => JSON.stringify(r) !== JSON.stringify(S.store.layers.generic.get(r?.id))) })); // STRING'in kopyaladığı hazır kayıt her kurulumda vardır
 function writeProjectLayer() {
   const H = getHost();
   if (!H?.project?.()) return;
@@ -164,7 +166,7 @@ registerReportSection((D, ctx = {}) => {
   const P = H?.project?.();
   if (!P) return;
   syncProjectLayer();
-  const ids = referencedIds({ ...P, list: ctx.list || P.list, source: ctx.src ?? P.source }, modelInserts());
+  const ids = referencedIds({ ...P, list: ctx.list || P.list, source: ctx.src ?? P.source }, modelInserts(), (id) => !!S.store.get(id));
   if (!ids.length) return;
   D.heading(tOut('Katalog veri kaynakları'), 2);
   D.kv(ids.map((id) => { const r = S.store.get(id); return [id, r ? `${r.description} — ${sourceText(r, true)}` : tOut('katalogda yok')]; }));
@@ -204,7 +206,7 @@ function saveProject() { try { getHost()?.saveProject?.(); } catch { /* yok say 
 /** Değişen alanların pencerelerdeki adları (src/catalog.js setF / clrF) */
 const FIELD_NAME = {
   mainKind: t('Ana şalter tipi'), mainCurve: t('Ana şalter eğrisi'), mainIn: t('Ana şalter In (A)'), mainIi: t('Ana şalter Ii (A)'), mainIix: t('Ana şalter Ii (×In)'),
-  In: 'In (A)', curve: tc('açma', 'Eğri'), Icn: 'Icn (kA)', rcd: t('KAK'), rcdIdn: 'IΔn (mA)', rcdType: t('KAK tipi'),
+  In: 'In (A)', curve: tc('açma', 'Eğri'), Icn: 'Icn (kA)', ecl: t('Enerji sınıfı'), i2t: 'I²t (A²s)', mainEcl: t('Ana şalter enerji sınıfı'), mainI2t: t('Ana şalter I²t (A²s)'), rcd: t('KAK'), rcdIdn: 'IΔn (mA)', rcdType: t('KAK tipi'),
   S: 'S (mm²)', mat: t('İletken'), cable: t('Kablo'), Spe: 'S_PE (mm²)', Iz: 'Iz′ (A)', Sr: 'Sr (kVA)', uk: 'uk (%)', Pk: 'Pk (kW)', P0: 'P0 (kW)', Ur: 'Ur (V)',
 };
 const fieldVal = (v) => (v === '' || v == null ? '—' : v === true ? t('var') : v === false ? t('yok') : typeof v === 'number' ? fmtNum(v) : String(v));
@@ -276,6 +278,8 @@ export function applyToProject(id, target) {
     const W = t('Pano {name} devre {no}', { name: pn.name, no: c.no });
     if (rec.kind === 'CABLE') applyCable(c, rec, { where: W }, ch); else applyDevice(c, rec, { where: W, warnings }, ch);
   } else throw new Error(t('Bilinmeyen hedef'));
+  const iz = ch.find((x) => x.field === 'Iz' && x.to == null);
+  if (iz) warnings.push({ where: iz.where, msg: t('Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { iz: fmtNum(iz.from) }) });
   S.store.embed(id);
   saveProject();
   edits.commit(t('Katalog kaydı uygulandı: {id}', { id }));
@@ -373,7 +377,7 @@ function mappingDialog(file, table) {
   const st = { header: true, kind: '', layer: 'user', conflict: 'replace', ref: file.name, res: null };
   return H.openDlg((f, resolve, close) => {
     const mapBox = h('div'), prevBox = h('div');
-    const fieldSel = (i) => h('select', { onchange: (e) => { mapping[i] = e.target.value ? { key: e.target.value, scale: 1 } : null; update(); } },
+    const fieldSel = (i) => h('select', { onchange: (e) => { const k = e.target.value, sc = k ? (st.header ? headerScale(rows[0]?.[i], k) : 1) : null; mapping[i] = k && sc != null ? { key: k, scale: sc } : null; if (k && sc == null) { e.target.value = ''; H.toast(t('"{head}" sütununun birimi bu alana çevrilemez', { head: rows[0]?.[i] }), true); } update(); } },
       h('option', { value: '' }, t('— alınmaz —')),
       ...TARGET_FIELDS.map((fd) => h('option', { value: fd.key, selected: mapping[i]?.key === fd.key }, fd.label ?? fd.head)));
     function drawMap() {
@@ -415,10 +419,17 @@ function exportDialog() {
   const H = getHost(), { h } = H;
   syncProjectLayer();
   H.openDlg((f, resolve, close) => {
-    let layer = S.store.size('user') ? 'user' : 'project', fmt = 'json';
+    let layer = S.store.size('user') ? 'user' : 'project', fmt = 'json', warned = '';
+    const lossBox = h('div');
     const go = () => {
       const recs = layer === 'results' ? S.store.search(queryNow()).map((x) => x.rec) : [...S.store.layers[layer].values()];
       if (!recs.length) { H.toast(t('Dışa aktarılacak kayıt yok'), true); return; }
+      const loss = fmt === 'csv' ? Object.entries(csvLoss(recs)).map(([k, n]) => `${k} (${n})`).join(', ') : '';
+      if (loss && warned !== layer) { // ikinci "Kaydet" CSV'yi yine de yazar
+        warned = layer;
+        lossBox.replaceChildren(h('p', { class: 'bad' }, t('CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden "{button}" düğmesine basın.', { list: loss, button: t('Kaydet') })));
+        return;
+      }
       const base = `katalog_${layer}`;
       if (fmt === 'csv') H.saveBlob(`${base}.csv`, catalogCsv(recs), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]);
       else H.saveBlob(`${base}.json`, JSON.stringify(makePackage(recs, { name: tOut('VoltCAD katalog — {name}', { name: LAYER_LABEL[layer] || tOut('arama sonucu') }) }), null, 1), 'application/json', [{ name: t('VoltCAD katalog (JSON)'), extensions: ['json'] }]);
@@ -426,9 +437,9 @@ function exportDialog() {
     };
     f.append(h('h2', {}, t('Katalog dışa aktar')),
       h('div', { class: 'prop-grid' },
-        h('label', {}, t('Kayıtlar')), h('select', { onchange: (e) => { layer = e.target.value; } },
+        h('label', {}, t('Kayıtlar')), h('select', { onchange: (e) => { layer = e.target.value; warned = ''; lossBox.replaceChildren(); } },
           ...LAYERS.map((l) => h('option', { value: l, selected: l === layer }, `${LAYER_LABEL[l]} (${S.store.size(l)})`)), h('option', { value: 'results' }, t('Sekmedeki arama sonucu'))),
-        h('label', {}, t('Biçim')), h('select', { onchange: (e) => { fmt = e.target.value; } }, h('option', { value: 'json', selected: true }, t('VoltCAD JSON paketi (voltcad.catalog/1)')), h('option', { value: 'csv' }, t('CSV (Excel, ; ayraçlı)')))),
+        h('label', {}, t('Biçim')), h('select', { onchange: (e) => { fmt = e.target.value; warned = ''; lossBox.replaceChildren(); } }, h('option', { value: 'json', selected: true }, t('VoltCAD JSON paketi (voltcad.catalog/1)')), h('option', { value: 'csv' }, t('CSV (Excel, ; ayraçlı)')))), lossBox,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('Kaydet'))));
   });
 }

@@ -1,0 +1,5 @@
+{
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "부하가 예상되지 않는 회로는 설명에 Spare를 입력하십시오",
+  "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "{Vt} V/셀 표는 {n}셀에서 Umin = {U} V 이하일 때 유효합니다. 부하가 허용하면 이 값을 Umin [V] 필드에 입력하십시오",
+  "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "DC 아크의 최솟값은 입력한 아크 지속 시간에만 해당합니다. 실제 전류에서 차단 시간이 다르면 에너지는 더 작거나 더 클 수 있습니다"
+}

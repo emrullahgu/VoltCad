@@ -95,6 +95,7 @@ olanlarınki açılır ve paralel çalışmaya izin verilir (`studyMode`). Depol
   "hesaplanamadı"); bara seçilmişse yükselme yalnız kablo payıdır (iyimser, `GEN.INPUT` uyarı). S"k oran denetimleri de
   bu durumda uygulanmaz.
 - Bara seçilirse o bara (seviye ayardan; otomatikte AG).
+- Birden çok şebeke kaynağı varsa bağlantı noktası seçilmelidir: ihracat ve sınırı yalnız o noktadan geçen işaretli güce bakar.
 
 ## Bağıntılar
 
@@ -116,7 +117,8 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   aynı yapıdadır — **madde numarası doğrulanmalı**. <!-- geliştirici -->Ağ içi dağılım `src/sc60909.js` `faultCurrents`:
   `Ik3 = (E + Σ|Zij|·Ij)/|Z1|` (her katkı kendi sınırını aşamaz).<!-- /geliştirici --> En küçük akımda evirici katkısı alınmaz (güvenli taraf).
 - **Kesme kapasitesi**: pano I"k3 max (üretimli) ≤ panonun Icn değeri (kA). Üretim olmadan uygunken üretimle aşılıyorsa
-  `GEN.ICN` (hata), zaten aşılıyorsa `GEN.ICN.PRE` (uyarı; KISADEVRE / pano denetimi de bildirir).
+  `GEN.ICN` (hata), zaten aşılıyorsa `GEN.ICN.PRE` (uyarı; KISADEVRE / pano denetimi de bildirir). Kaynak verisi ya da besleme kablosunun
+  boyu / kesiti eksikse I"k3 yalnız üst sınırdır: Icn'i aşması uygunsuzluk kanıtı değildir, sonuç "kontrol edilemedi" olur (PANO ile aynı).
 - **Kör bölge payı**: `Ik3conv / Ik3` ≥ %10 olan baralarda bilgi bulgusu (üst koruma evirici payını görmeyebilir).
 - **Sempatik açma göstergesi**: fider dalının aşağısındaki açık eviricilerin `Σ Ik` değeri, fider korumasının **ani açma
   eşiğini** aşarsa uyarı (yönsüz korumada başka fiderdeki arızada ters yönde ani açma). Eşik besleme şalterinin Ii değeridir [A]; yoksa
@@ -125,8 +127,16 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   kalır; arıza süresi içinde açma beklenmediğinden anma akımıyla karşılaştırılmaz. Kesin değerlendirme TCC / seçicilik (`TCC`) ile yapılır.
 - **Ters güç**: `maxgen` durumunda kaynak P < 0 (şebekeye); dalda P_maxgen < 0 iken P_normal > 0 ise yön dönüyor.
   Ters yönde trafo yüklenmesi `|S|/Sr` ile kural sınırı karşılaştırılır; şarj durumunda da yüklenme denetlenir.
-- **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
+- **İhracat**: yalnız seçilen bağlantı noktasından şebekeye geçen işaretli güç (maxgen; şebekeden çekiliyorsa eksi). Nokta kaynak ya da kaynağın
+  doğrudan beslediği tek bara ise kaynağın gücü, aynı kaynaktan beslenen birkaç baradan biri ya da tali bara ise onu besleyen dalın bara ucundaki güçtür; öteki trafoların yükü düşülmez. Tali bara
+  kapalı kuplajla başka yoldan da besleniyorsa ya da nokta seçilmemişken öteki kaynaklarla toplam sınırı aşıyorsa sonuç **kontrol edilemedi**
+  olur ve neden yazılır (`GEN.INPUT`). Her ihracat kuralı kendi değeriyle, GESBAGLANTI ayarı ayrıca
+  denetlenir (değeri boş kural ayarı kullanır); özet satırında en küçük sınır yazılır. GESBAGLANTI
   ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde ihracat sınırı satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
+- **Trafo payı**: eviricilerin ΣSr'si bağlı oldukları trafonun gücüyle karşılaştırılır; kapalı kuplajla paralel çalışan trafolar birlikte
+  alınır, en yüksek oran yazılır. Evirici bağlı trafonun Sr'si girilmemişse sonuç "uygun" değil **kontrol edilemedi** olur.
+- **Sr girilmemiş evirici** (açıksa): hesapta yer almaz; ona bağlı denetimler "uygun" değil **kontrol edilemedi** olur, kesin aşım aşım olarak
+  kalır. Kapalı evirici sayılmaz.
 - **Bağlantı noktası S"k,min** (kullanıcı tanımlı oran denetimleri): OG'de S"kQ; AG şebekede kaynak S"kQ; bara seçilmişse
   üretimsiz en küçük I"k3 ile `√3·Un·I"k`.
 
@@ -153,7 +163,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
   bunlara dayandırılmadı.
 - "Bağlanabilirlik oranı" için alan raporlarındaki Ik3/In tanımı doğrulanamadığından formül adıyla kodlanmadı; kullanıcı
   tanımlı oran olarak durur (varsayılan kapalı).
-- Değeri boş açık denetim `GEN.REG.UNSET` ("kontrol edilemedi") üretir. Kullanıcı değişiklikleri `project.ext.gridconn.regs`
+- Değeri boş açık denetim `GEN.REG.UNSET` ("kontrol edilemedi") üretir. Hesap raporunun sonucunda bu denetimler eksik girdi sayılmaz, "isteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar" satırında adlarıyla yazılır. Değeri girilmiş ama kaynak verisi (trafo Sr, uk ya da S"kQ) olmadığı için sonuçlanmayan denetim ise "kontrol edilemedi" sayılır. Kullanıcı değişiklikleri `project.ext.gridconn.regs`
   içinde `{id: {value, enabled}}` olarak saklanır; GESKURAL ile yüklenen küme `customRegs` olarak saklanır.
 
 ## Bulgular (kural paketi `gridconn`)
@@ -163,7 +173,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 | `GEN.NONE` | bilgi | Ağ modelinde FV / depolama yok |
 | `GEN.INPUT` | kontrol edilemedi / uyarı / bilgi | Eksik veri (Sr, bara, S"kQ min, bilinmeyen PCC barası) |
 | `GEN.ISLAND` | hata | Evirici şebeke (gerilim kaynağı) ile aynı adada değil — ada işletmesi yok sayılır |
-| `GEN.LF` | hata | Yük akışı yakınsamadı / tekil |
+| `GEN.LF` | hata | Yük akışı yakınsamadı / tekil; bu durumda gerilim, ters güç ve ihraç denetimleri "kontrol edilemedi" olur |
 | `GEN.DU.PCC` | kural şiddeti | Bağlantı noktası gerilim yükselmesi sınırı aşıldı |
 | `GEN.U.MAX` / `GEN.U.MIN` | kural şiddeti | Bara gerilimi üst (üretim) / alt (şarj) sınır dışı |
 | `GEN.REV.TRAFO` | bilgi | Trafo / kaynak üzerinden ters güç |
@@ -195,7 +205,7 @@ const A = gridConnResult({ settings: { minLoad: 10 } }); // assessDg çıktısı
 
 Sonuç yapısı (`assessDg`): `{settings, lf, regs, mode, dg[], cases{ref, maxgen, normal, charge?}, buses[{id, name, Uref, Ugen,
 rise, Unormal, Ucharge, R, X}], pcc{id, name, level, rise, lv, approx, mv, dP, dQ, Z}, reverse{sources[], branches[]},
-protection[], sc{buses[{Ik3a, Ik3b, dIk, Ik3conv, convShare, Icn, okBefore, okAfter, contrib[]}]}, export{P, Q, limit},
+protection[], sc{buses[{Ik3a, Ik3b, dIk, Ik3conv, convShare, Icn, okBefore, okAfter, contrib[]}]}, export{P, Q, limit, why, others[]},
 checks[], issues[], counts, totals}`.
 
 ## Varsayımlar ve sınırlar

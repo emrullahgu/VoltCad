@@ -19,6 +19,8 @@ import { t, tn } from '../i18n.js';
 /** Ek (Excel dışı) işlev tablosu: ızgara katmanına ve FORMUL komutuna verilir */
 export const VC_FUNCTIONS = new Map();
 const H0 = (ctx) => ctx?.host || getHost();
+/** Pafta sekmesinde de modelin sayıları (H.doc orada yalnız paftadır) */
+const modelOf = (ctx) => { const h = H0(ctx); return h?.modelDoc || h?.doc; };
 const wild = (p) => new RegExp('^' + String(p).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
 
 const BUILTIN = [
@@ -28,7 +30,7 @@ const BUILTIN = [
       const name = ctx.scalar(n);
       if (isErr(name)) return name;
       let v;
-      try { v = getParamValue(H0(ctx)?.doc, String(name ?? '')); } catch { v = undefined; }
+      try { v = getParamValue(modelOf(ctx), String(name ?? '')); } catch { v = undefined; }
       return Number.isFinite(v) ? v : ERR.NAME;
     },
   },
@@ -40,7 +42,7 @@ const BUILTIN = [
       if (isErr(ln)) return ln;
       const rb = wild(bn ?? '*'), rl = wild(ln ?? '*');
       let n = 0;
-      for (const it of H0(ctx)?.doc?.items?.values?.() || []) { const e = it.e; if (e?.type === 'INSERT' && rb.test(e.name || '') && rl.test(e.layer ?? '0')) n++; }
+      for (const it of modelOf(ctx)?.items?.values?.() || []) { const e = it.e; if (e?.type === 'INSERT' && rb.test(e.name || '') && rl.test(e.layer ?? '0')) n++; }
       return n;
     },
   },

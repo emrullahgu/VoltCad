@@ -21,6 +21,8 @@
 //   parçacığını kilitlemez.
 import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
 import { isSpare } from '../panel.js';
+import { rowKst } from './kst.js';
+import { lineLabel } from '../cabletext.js';
 import { insulationOf } from '../ampacity.js';
 import { srcMissText } from '../rules/panel-level.js';
 import {
@@ -32,7 +34,7 @@ import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, modeKindOut, couplingGaps } from './opmodes.js';
 import { natural, sourceKindOut, buildNetModel, PARAM_LABELS } from './model.js';
-import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut, N_, numIn } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -153,14 +155,14 @@ function feederCable(M, b) {
   const name = M.nodes.get(b.b)?.panel;
   const pn = name ? M.G?.topo?.byName?.get(name) : null;
   const c = b.cable || (b.kind === 'incomer' ? pn?.feeder : null) || {};
-  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: pn?.feeder?.ins, ...c }) };
+  return { L: b.busway?.L ?? num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: pn?.feeder?.ins, ...c }) };
 }
 function circuitCable(M, b, load) {
   const c = b.cable || {};
   const pn = load?.pano ? M.G?.topo?.byName?.get(load.pano) : null;
-  return { L: num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: M.G?.nodes?.get(load?.id)?.row?.ins, ...c }) }; // n, Spe: boyutlandırma motoru (paralel kablo)
+  return { L: b.busway?.L ?? num(c.L), S: num(c.S), Spe: num(c.Spe), mat: c.mat || 'Cu', n: num(c.n) || 1, x: num(pn?.x) ?? 0.08, busway: b.busway || null, xlpe: isXlpe({ ins: M.G?.nodes?.get(load?.id)?.row?.ins, ...c }) }; // n, Spe: boyutlandırma motoru (paralel kablo)
 }
-const cableOk = (c) => (c.busway ? c.L > 0 && c.busway.R20 > 0 : c.L > 0 && c.S > 0);
+const cableOk = (c) => (c.busway ? (c.L > 0 || c.busway.L > 0) && c.busway.R20 > 0 : c.L > 0 && c.S > 0);
 /** d3b/busbar: dal bileşen empedansı — bara kanalında src/net/busway.js, kabloda sc60909.cableSeqZ */
 /** En küçük akımda iletken sıcaklığı: varsayılan 80 °C yerine XLPE/EPR kabloda en az 90 °C (işletme sıcaklığı); elle değiştirilen θe aynen kullanılır */
 const XLPE_THETA = 90;
@@ -174,9 +176,10 @@ function motorOf(M, load, Un) {
   const row = M.G?.nodes?.get(load.id)?.row || {};
   // η ve kst girilmemişse panel.js kabulleri (ETA_DEFAULT 0,85, KST_DEFAULT 7): sonuçta adıyla bildirilir (assumed)
   const ok1 = (v) => num(v) > 0 && num(v) <= 1;
-  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !load.vfd && !(num(row.kst) > 1) && 'kst = 7'].filter(Boolean);
+  const cos = ok1(row.cos) ? +row.cos : 0.85, kst = rowKst(row, ok1(row.eta) ? +row.eta : 0.85, cos); // load.cos boş satırda ağ modelinin 0,9 kabulüdür: katkıyı küçültür
+  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && 'cos φ = 0,85', !load.vfd && !(kst > 1) && 'kst = 7'].filter(Boolean);
   // sürücülü motor (IEC 60909-0, statik çeviriciden beslenen sürücüler): geri besleyebilen çevirici kabulüyle ILR/IrM = 3, RM/XM = 0,10
-  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, Un, ...(load.vfd ? { kst: 3, RX: 0.1 } : { kst: num(row.kst) ?? 7 }) });
+  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos, Un, ...(load.vfd ? { kst: 3, RX: 0.1 } : { kst: kst ?? 7 }) });
   return z && { ...z, assumed };
 }
 
@@ -314,7 +317,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
           let minIk = Infinity;
           if (Z1) for (let g = 0; g < net.groups.length; g++) { const z = cabs(Z1.get(g, g)); if (z > ZERO_EPS) minIk = Math.min(minIk, E / z); }
           useMotors = sumIr > 0.01 * minIk;
-          if (!useMotors) issue('motorsNeglected', 'info', t('Motor katkısı ihmal edildi: ΣIrM = {sumIr} A ≤ %1·I"k ({v1} kA) ({motor})', { sumIr: sumIr.toFixed(1), v1: (minIk / 1000).toFixed(2), motor: SC_CLAUSE.motor }), net.motors.map((m) => m.id));
+          if (!useMotors) issue('motorsNeglected', 'info', t('Motor katkısı ihmal edildi: ΣIrM = {sumIr} A ≤ %1·I"k ({v1} kA) ({motor})', { sumIr: numIn(t, sumIr, 1), v1: numIn(t, minIk / 1000, 2), motor: SC_CLAUSE.motor }), net.motors.map((m) => m.id));
         }
         if (useMotors) {
           Z1 = zbus1(net, S, kase, { withMotors: true });
@@ -400,7 +403,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         if (noX) buswayXIssue(issue, load.name, l);
         const theta = thetaOf(S, kase, cab);
         const cz = ok ? seqZ(cab, { theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
-        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, noSource: B.noSource, missing: unk ? [...B.missing, load.name] : noX ? [...B.missing, `${load.name} X′`] : B.missing };
+        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, noSource: B.noSource, mvOnly: B.mvOnly, missing: unk ? [...B.missing, load.name] : noX ? [...B.missing, `${load.name} X′`] : B.missing };
         if (B.infinite && !ok) { out[kase].loads.set(l, { ...res, ...NULLS, infinite: true }); continue; }
         const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));
         let Zl = null, Zlc = null;
@@ -507,7 +510,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const circuits = [...M.nodes.values()].filter((n) => n.kind === 'load').sort((a, b) => natural(a.name, b.name)).map((n) => {
     const br = (M.adj.get(n.id) || []).map((x) => M.branches.get(x)).find((b) => b.kind === 'circuit');
     const busRow = br ? buses.find((b) => b.id === br.a) : null;
-    return { id: n.id, name: n.name, desc: n.desc, pano: n.pano, phases: n.phases, loadKind: n.loadKind, cable: br?.cable || {}, bus: br?.a || null, atBreaker: busRow ? { Ik3max: busRow.Ik3max, Ik2max: busRow.Ik2max, Ik1max: busRow.Ik1max, ipmax: busRow.ipmax, mode: busRow.Ik3maxMode, infinite: busRow.infinite } : null, ...env('loads', n.id) };
+    return { id: n.id, name: n.name, desc: n.desc, pano: n.pano, phases: n.phases, loadKind: n.loadKind, cable: br?.cable || {}, bus: br?.a || null, atBreaker: busRow ? { Ik3max: busRow.Ik3max, Ik2max: busRow.Ik2max, Ik1max: busRow.Ik1max, ipmax: busRow.ipmax, mode: busRow.Ik3maxMode, infinite: busRow.infinite, noSource: busRow.noSource, mvOnly: busRow.mvOnly, missing: busRow.missing } : null, ...env('loads', n.id) };
   });
   const sources = [];
   for (const s of M.sources) {
@@ -532,7 +535,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, srcMiss: object[] (akımı hesaplanamayan ek kaynaklar ve kapalı modu hesaplanmayan kuplajlar), conv: number|null, convIsl: number|null}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, modeMin: string (Ik1min'in modu), unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, missing: string[] (en büyük akımın modunda boyu / kesiti eksik kablolar), srcMiss: object[] (akımı hesaplanamayan ek kaynaklar ve kapalı modu hesaplanmayan kuplajlar), conv: number|null, convIsl: number|null}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
@@ -551,7 +554,7 @@ export function panelNetSc(list, source, net, sc = null) {
     }
     return { conv, convIsl };
   };
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, srcMiss: b.srcMiss, ...convOf(b.id) }]));
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', modeMin: names.get(b.Ik1minMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, srcMiss: b.srcMiss, missing: b.atMax?.missing || [], ...convOf(b.id) }]));
 }
 
 // ---------------------------------------------------------------- CSV
@@ -559,6 +562,11 @@ const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNu
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v)); // S"kQ yok: en büyük akım hesaplanamaz
 const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });
+/** Akım yalnız üst sınır mı: kaynak verisi ya da yoldaki kablonun boyu / kesiti yok (empedans olduğundan küçük alınmıştır) */
+export const scUpper = (b) => !!(b && (b.noSource || b.mvOnly || b.missing?.length));
+/** Üst sınırın nedeni (T: t ya da tOut); üst sınır değilse '' */
+export const scUpperNote = (b, T = tOut) => [b?.noSource || b?.mvOnly ? T('üst sınır (kaynak verisi yok)') : '', b?.missing?.length ? T(N_('üst sınır (kablo uzunluğu / kesiti yok: {list})'), { list: b.missing.join(', ') }) : ''].filter(Boolean).join(' · ');
+const lim = (b, s, sign = '≤') => (s && /\d$/.test(s) && scUpper(b) ? `${sign} ${s}` : s);
 /** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
 export function scCsv(M, R = scAnalyze(M)) {
   const S = R.settings;
@@ -580,12 +588,12 @@ export function scCsv(M, R = scAnalyze(M)) {
   for (const b of R.buses) {
     if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', tOut('hiçbir modda enerjili değil')]); continue; }
     const a = b.atMax, n = b.atMin;
-    rows.push([b.name, a?.sys || '', noSrc(b.infinite, b.Ik3max), kA(b.ipmax), nf(a?.kappa, 3), kA(b.Ibmax), kA(b.Ithmax), kA(b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `${tOut('kaynak verisi yok')} (${mn(b.Ik3maxMode)}) — ${tOut('kontrol edilemedi')}` : [b.noSource || b.mvOnly ? tOut('üst sınır (kaynak verisi yok)') : '', n?.ik1Reason || ''].filter(Boolean).join(' · ')]);
+    rows.push([b.name, a?.sys || '', lim(b, noSrc(b.infinite, b.Ik3max)), lim(b, kA(b.ipmax)), nf(a?.kappa, 3), ...[b.Ibmax, b.Ithmax, b.Ik2max, b.Ik1max, b.Ik3min, b.Ik2min, b.Ik1min].map((v) => lim(b, kA(v))), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), lim(b, nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), '≥'), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `${tOut('kaynak verisi yok')} (${mn(b.Ik3maxMode)}) — ${tOut('kontrol edilemedi')}` : [scUpperNote(b), n?.ik1Reason || ''].filter(Boolean).join(' · ')]);
   }
-  rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)')]);
+  rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)'), tOut('Not')]);
   for (const c of R.circuits) {
-    if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), '', '', '', '', '', '', '', tOut('enerjisiz')]); continue; }
-    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kA(c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
+    if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', lineLabel(c.cable), nf(c.cable.L, 1), c.cable.busway ? '' : nf(c.cable.S, 1), '', '', '', '', '', '', '', tOut('enerjisiz')]); continue; }
+    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', lineLabel(c.cable), nf(c.cable.L, 1), c.cable.busway ? '' : nf(c.cable.S, 1), lim(c.atBreaker, noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max)), lim(c.atBreaker, kA(c.atBreaker?.ipmax)), lim(c.atBreaker, kA(c.atBreaker?.Ik1max)), lim(c, kA(c.Ik3min)), lim(c, kA(c.Ik2min)), lim(c, kA(c.Ik1min)), lim(c, nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), '≥'), mn(c.Ik1minMode ?? c.Ik3minMode), scUpperNote(c)]);
   }
   rows.push([], [tOut('MOD BAZINDA BARALAR')], [tOut('Mod'), tOut('Tür'), tOut('Bara'), 'I"k3 max kA', 'ip kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k1 min kA', tOut('Kaynak katkıları (I"k3 max)')]);
   for (const m of R.modes) {
@@ -594,7 +602,7 @@ export function scCsv(M, R = scAnalyze(M)) {
       const a = r.max.buses.get(b.id), n = r.min.buses.get(b.id);
       if (!a && !n) continue;
       const contrib = (a?.contrib || []).map((x) => `${x.id === 'motors' ? tOut('motorlar') : M.nodes.get(x.id)?.name || x.id}: ${kA(x.I)} kA`).join(', ');
-      rows.push([m.name, modeKindOut(m.kind), b.name, kA(a?.Ik3), kA(a?.ip), kA(a?.Ik1), kA(n?.Ik3), kA(n?.Ik1), contrib]);
+      rows.push([m.name, modeKindOut(m.kind), b.name, lim(a, kA(a?.Ik3)), lim(a, kA(a?.ip)), lim(a, kA(a?.Ik1)), lim(n, kA(n?.Ik3)), lim(n, kA(n?.Ik1)), contrib]);
     }
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Önem'), tOut('Kod'), tOut('Mod'), tOut('Açıklama')]);

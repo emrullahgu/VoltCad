@@ -9,6 +9,7 @@
 // formüller (formulas[kaynak anahtarı][satır anahtarı][sütun anahtarı]) ve hesap sütunları (calc[kaynak anahtarı]).
 // Formül katmanı: src/formula/gridlayer.js (Dalga 3, docs/features/formula.md).
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, extData, getHost, getApi, registry } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { GridModel, createGrid } from '../ui/grid.js';
 import {
   entitySource, entityTypes, attributeSource, attributeBlocks, entityOps, circuitSource, circuitPlan, applyCircuitPatches,
@@ -43,6 +44,7 @@ export function state() {
   if (!st.calc || typeof st.calc !== 'object') st.calc = {};
   return st;
 }
+registerExtBlank(KEY, state);
 /** Yerleşik + proje profilleri (aynı kimlikte proje profili kazanır) */
 export function allProfiles() {
   const out = new Map(BUILTIN_PROFILES.map((p) => [p.id, p]));
@@ -209,7 +211,9 @@ export function applyChanges(source, model, H = getHost()) {
     save();
     D.commit(label, [], { undo: () => put('before', net0), redo: () => put('after', net1) });
     const gone = patches.filter((p) => +p.prev.Iz > 0 && !(+p.set.Iz > 0)).map((p) => `${p.set.no ?? project.list[p.pi].circuits[p.ci].no} (${fmtNum(+p.prev.Iz)} A)`);
-    return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }) + (gone.length ? ` · ${t('Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { list: gone.join(', ') })}` : ''), errors: [] };
+    const let0 = patches.filter((p) => +p.prev.i2t > 0 && 'i2t' in p.set && p.set.i2t === undefined).map((p) => String(p.set.no ?? project.list[p.pi].circuits[p.ci].no));
+    const cat0 = patches.filter((p) => p.set.catalogId && ['ecl', 'Icn'].some((k) => p.prev[k] && k in p.set && p.set[k] === undefined)).map((p) => String(p.set.no ?? project.list[p.pi].circuits[p.ci].no));
+    return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }) + (let0.length ? ` · ${t('Elle girilen I²t önceki şaltere aitti, silindi: {list}. Yeni şalterin değerini PANO penceresinde girin.', { list: let0.join(', ') })}` : '') + (cat0.length ? ` · ${t('Enerji sınıfı ve Icn önceki katalog kaydına aitti, silindi: {list}', { list: cat0.join(', ') })}` : '') + (gone.length ? ` · ${t('Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { list: gone.join(', ') })}` : ''), errors: [] };
   }
   if (source.kind === 'catalog') {
     const { records, errors } = catalogPlan(source, changes);

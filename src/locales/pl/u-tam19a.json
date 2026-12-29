@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (ostatni punkt charakterystyki {last} A: przyjęto jego czas)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "Żadne urządzenie zabezpieczające nie wyłącza prądu zwarciowego",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Rozstaw osi s = {s} mm jest niemożliwy: mniejszy od średnicy zewnętrznej rury ({min} mm) — sprawdź jednostkę (mm); dla ułożenia stykowego pozostaw pole puste",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "Rozstaw osi s = {s} mm jest niemożliwy: mniejszy od średnicy zewnętrznej kabla ({min} mm) — sprawdź jednostkę (mm); dla ułożenia stykowego pozostaw pole puste",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: zabezpieczenie nie zadziała przy prądzie łuku, łuk nie zgaśnie w deklarowanym czasie {t_s} s ({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "Koordynacja zabezpieczeń: {name} → {name2}, {label}: przy prądzie zwarciowym {I} A nie wyzwala żadne z dwóch urządzeń, zwarcie nie zostanie wyłączone",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "Nie można sprawdzić starzenia cieplnego transformatora: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "urządzenie od strony odbioru nie wyzwala przy tym prądzie, a zadziałania urządzenia od strony zasilania nie udało się wykazać",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "ani urządzenie od strony odbioru, ani urządzenie od strony zasilania nie wyzwala przy tym prądzie: prąd zwarciowy nie zostanie wyłączony",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "urządzenia od strony odbioru i zasilania nie wyzwalają przy tym prądzie; {dev} wyłącza zwarcie w ciągu {t} s (ochrona rezerwowa)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "wymagane {stage} {param} = {v}, maksimum przekaźnika {max}: nieosiągalne w tym zakresie nastaw",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "dobowy profil obciążenia jest fikcyjnym przykładem, a obciążenie szczytowe nie mówi nic o pozostałych godzinach; podaj rzeczywisty profil godzinowy",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "nie można zastosować: CTI jest nieosiągalne w zakresie nastaw przekaźnika",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: etykieta łuku na rysunku jest nieaktualna — wartość na etykiecie → obecny wynik: {list}. Usuń etykietę i umieść ją ponownie poleceniem ARKETIKET",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v} jest poza zakresem nastaw przekaźnika ({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: czas wyłączenia w obszarze termicznym zależy od producenta — wprowadź charakterystykę producenta",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: nie podano napięcia znamionowego Un — nie obliczono, etykieta nie zostanie utworzona",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "Czas wyłączenia w scenariuszu {v} jest nieznany ({why}) — nie można określić najgorszego przypadku, etykieta nie zostanie utworzona",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "Włącz w urządzeniu od strony zasilania stopień wykrywający ten prąd (I0> przy zwarciu doziemnym) albo wybierz urządzenie od strony odbioru, które wyzwala przy tym prądzie"
+}

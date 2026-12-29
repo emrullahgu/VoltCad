@@ -2,6 +2,7 @@
 // pdf.js operatör listesinden geometri çıkarılır; ölçek: PDF punto -> mm -> çizim birimi.
 import { unitToMeter } from './calc.js';
 import { importPdf2 } from './pdfimport2.js';
+import { grouped, groupedWhy, decimalJudge } from './pv/numgroup.js';
 
 let pdfjsPromise = null;
 export function loadPdfjs() {
@@ -134,23 +135,33 @@ export async function importPdf(data, o = {}, lib = null) {
 /** CSV / TXT koordinat içe aktarma: "No;X;Y[;Z][;Açıklama]" veya "X,Y" — ayraç otomatik */
 export function importPoints(text, { swapXY = false, labels = true, h = 1, layer = 'NOKTALAR' } = {}) {
   const ents = [];
-  const lines = text.split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
+  const rows = [], groups = [], badRows = []; // badRows: binlik ayraçlı sayı yüzünden alınmayan satır (sütun kayar, kot 0 ya da binde biri olurdu)
   let n = 0;
-  for (const ln of lines) {
+  for (const [i, raw] of text.split(/\r\n|\r|\n/).entries()) {
+    const ln = raw.trim();
+    if (!ln) continue;
     // ayraç: ; veya sekme > boşluk > virgül (ondalık virgül ; / sekme / boşluk ayraçlarında desteklenir)
-    let parts;
+    let parts, comma = false;
     if (/[;\t]/.test(ln)) parts = ln.split(/[;\t]/);
     else if (/\s/.test(ln)) parts = ln.split(/\s+/);
-    else parts = ln.split(',');
+    else { parts = ln.split(','); comma = true; }
     parts = parts.map((s) => s.trim()).filter((s) => s !== '');
+    if (parts.some(grouped)) { badRows.push({ line: i + 1, no: /\d[.,]\d/.test(parts[0]) ? '' : parts[0], why: groupedWhy() }); groups.push(...parts.filter(grouped)); continue; }
     const nums = parts.map((s) => s.replace(',', '.')).map((s) => (/^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(s) ? +s : null));
     const idx = nums.map((v, i) => (v != null ? i : -1)).filter((i) => i >= 0);
     if (idx.length < 2) continue; // başlık satırı vb.
-    let id = null, x, y, z = 0, desc = '';
     const firstIsId = nums[0] == null || (idx.length >= 3 && Number.isInteger(nums[0]) && !/[.,]/.test(parts[0]));
     const coords = firstIsId ? idx.filter((i) => i !== 0) : idx;
-    if (firstIsId) id = parts[0];
     if (coords.length < 2) continue;
+    rows.push({ line: i + 1, parts, nums, coords, comma, id: firstIsId ? parts[0] : null, raw: coords.slice(0, 3).map((c) => parts[c]) });
+  }
+  // virgül ayraçlı satırda nokta ondalıktır; öteki satırlarda "1.100" için dosyanın bütününe bakılır
+  const judged = rows.filter((r) => !r.comma), tm = judged.some((r) => r.coords.slice(0, 2).some((c) => r.nums[c] >= 3.9e6 && r.nums[c] <= 4.7e6));
+  const J = decimalJudge(judged.map((r) => r.raw), tm ? 9000 : Infinity, groups);
+  for (const r of rows) {
+    const { parts, nums, coords, id } = r, why = r.comma ? null : J.why(r.raw);
+    if (why) { badRows.push({ line: r.line, no: id ?? '', why }); continue; }
+    let x, y, z = 0, desc = '';
     x = nums[coords[0]]; y = nums[coords[1]]; z = coords[2] != null ? nums[coords[2]] : 0;
     desc = parts.filter((s, i) => nums[i] == null && s !== id).join(' ');
     if (swapXY) [x, y] = [y, x];
@@ -159,5 +170,6 @@ export function importPoints(text, { swapXY = false, labels = true, h = 1, layer
     if (labels && (id || desc)) ents.push({ type: 'TEXT', layer: layer + '-NO', colorIndex: 256, text: [id, desc].filter(Boolean).join(' '), startPoint: { x: x + h * 0.5, y: y + h * 0.3 }, endPoint: { x: 0, y: 0 }, textHeight: h, rotation: 0, xScale: 1 });
     n++;
   }
-  return { entities: ents, count: n };
+  badRows.sort((a, b) => a.line - b.line);
+  return { entities: ents, count: n, bad: badRows.length, badRows, note: J.note };
 }

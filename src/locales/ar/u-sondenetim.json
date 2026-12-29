@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "الأسطر غير المستوردة: {n}؛ {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "قيمتا %e وΣ%e المكتوبتان مع اسم الطور هما هبوط الجهد في الطور الأكثر تحميلاً شاملاً تيار المحايد، ويُتحقق من الحد بهذه القيمة أيضاً. إذا لم يُكتب اسم الطور فالحمل متوازن"
+}

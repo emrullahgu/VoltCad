@@ -43,8 +43,9 @@ const UNIT_ALIASES = {
   m2: ['m2', 'm²', 'metrekare'],
   m3: ['m3', 'm³', 'metrekup'],
   goturu: ['goturu', 'gt', 'ls', 'lumpsum'],
+  cm: ['cm', 'santimetre'], mm: ['mm', 'milimetre'], g: ['g', 'gr', 'gram'], t: ['t', 'ton'], cm2: ['cm2'], lt: ['lt', 'l', 'litre'],
 };
-const UNIT_LABEL = { m: 'm', km: 'km', '100m': '100 m', adet: N_('adet'), takim: N_('takım'), kg: 'kg', m2: 'm²', m3: 'm³', goturu: N_('götürü') };
+const UNIT_LABEL = { m: 'm', km: 'km', '100m': '100 m', adet: N_('adet'), takim: N_('takım'), kg: 'kg', m2: 'm²', m3: 'm³', goturu: N_('götürü'), cm: 'cm', mm: 'mm', g: 'g', t: 't', cm2: 'cm²', lt: 'lt' };
 const UNIT_MAP = new Map(Object.entries(UNIT_ALIASES).flatMap(([k, a]) => a.map((x) => [x, k])));
 /** Birim kanonik anahtarı ('m', 'adet', …); tanınmazsa katlanmış metin */
 export function unitKey(u) {
@@ -55,15 +56,18 @@ export function unitKey(u) {
 export const unitLabel = (u) => UNIT_LABEL[unitKey(u)] || String(u ?? '').trim();
 /** Belgeye yazılan birim adı (çıktı dili); tanınmayan birim olduğu gibi */
 export const unitLabelOut = (u) => { const k = UNIT_LABEL[unitKey(u)]; return k ? tOut(k) : String(u ?? '').trim(); };
-const PER_M = { m: 1, km: 1000, '100m': 100 };
+/** Birim → [ölçünün taban birimi, taban birimdeki değeri]: yalnız aynı ölçünün birimleri birbirine çevrilir */
+const SIZE = { m: ['m', 1], km: ['m', 1000], '100m': ['m', 100], cm: ['m', 0.01], mm: ['m', 0.001], kg: ['kg', 1], t: ['kg', 1000], g: ['kg', 0.001], m2: ['m2', 1], cm2: ['m2', 1e-4], m3: ['m3', 1], lt: ['m3', 0.001], adet: ['adet', 1], takim: ['takim', 1] };
+/** Birimin ölçüsü ('m', 'kg', 'm2', 'm3', 'adet', 'takim'); tanınmayan birim (nokta, götürü) null */
+export const unitDim = (u) => SIZE[unitKey(u)]?.[0] ?? null;
 /**
  * Miktar biriminden fiyat birimine çarpan: miktar(qtyUnit) × çarpan = miktar(priceUnit).
- * Uzunlukta m / km / 100 m dönüştürülür; aynı birimde 1; uyumsuzsa {factor: 1, ok: false}.
+ * Aynı ölçünün birimleri dönüştürülür (m / km / 100 m / cm / mm, kg / t / g, m² / cm², m³ / lt); aynı birimde 1; uyumsuzsa {factor: 1, ok: false}.
  */
 export function unitFactor(qtyUnit, priceUnit) {
   const a = unitKey(qtyUnit), b = unitKey(priceUnit);
   if (!b || a === b) return { factor: 1, ok: true };
-  if (PER_M[a] && PER_M[b]) return { factor: PER_M[a] / PER_M[b], ok: true };
+  if (SIZE[a] && SIZE[a][0] === SIZE[b]?.[0]) return { factor: +(SIZE[a][1] / SIZE[b][1]).toPrecision(12), ok: true };
   if ((a === 'adet' && b === 'takim') || (a === 'takim' && b === 'adet')) return { factor: 1, ok: true, warn: true };
   return { factor: 1, ok: false };
 }

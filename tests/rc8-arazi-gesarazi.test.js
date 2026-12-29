@@ -270,7 +270,7 @@ const M_ = '<Units><Metric linearUnit="meter"/></Units>';
 test('ARAZIOKU, LandXML: kuzey-doğu-kot; her yüzey kendi katmanında ayrı kayıt; gizli yüz söylenir; hepsi tek adım', async () => {
   const W = kur([pt(1, 1, 1, '0')]); settleSide(W.doc); const u0 = W.doc.undoStack.length;
   registry.fileImporters.xml('y.xml', bytes(LX(M_, SURF('Mevcut', 0, ' i="1"') + SURF('Öneri', 1)))); await wait();
-  assert.match(W.$('[data-ar="info"]').textContent, /Mevcut: 4 nokta, 1 üçgen, 1 gizli yüz/); assert.equal(W.$('[data-ar="unit-file"]').textContent, 'meter');
+  assert.match(W.$('[data-ar="info"]').textContent, /Mevcut: 4 nokta, 1 üçgen, 1 gizli yüz/); assert.equal(W.$('[data-ar="unit-file"]').textContent, 'metre');
   W.$('[data-ar="take"]').click(); await wait();
   const F = [...W.doc.items.values()].map((i) => i.e).filter((e) => e.type === '3DFACE');
   assert.deepEqual(F.map((e) => e.layer), ['ARAZI-YUZEY', 'ARAZI-YUZEY-2', 'ARAZI-YUZEY-2']); assert.deepEqual(F[0].corner1, { x: 482000, y: 4420000, z: 951 });

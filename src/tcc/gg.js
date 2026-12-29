@@ -150,7 +150,7 @@ export function i2tBound(model, I, Un = null) {
   return cls && I >= (model.std?.magHi ?? Infinity) && I <= cls.Icn && cls.i2t < up ? { bound: cls.i2t, boundBy: 'sınıf3', tb } : { bound: up, boundBy: 'süre', tb };
 }
 /** En küçük standart Icn (A), IEC 60898-1: kesme kapasitesi girilmemişken otomatik sigortada yalnız buraya kadar kanıt vardır */
-const ICN_MIN = 1500;
+export const ICN_MIN = 1500;
 /**
  * I²t verisi olmayan koruyucuda I akımında KANITLANAN üst sınır (A²s): {bound, boundBy, tb} | {no: neden}. Kanıtlanamayan her hâl nedeniyle döner:
  *   'ICN'   akım kesme kapasitesinin üstünde ya da kesme kapasitesi bilinmiyor (yedek korumayla kesilen arızanın enerjisi de bilinmez)
@@ -218,7 +218,10 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
   // Yalnız kullanıcı verisi yokken: girilen eğri, kapı ya da I²t oranla ezilmez
   const f = [U.dev.device, D.dev.device];
   const ratio = uF && dF && f.every((x) => x.fuseClass === 'gG' && x.In >= 16 && x.fuseSys === 'NH') && !(gate && (hasCurve(U) || hasCurve(D) || u.L.own || d.L.own)) && !lt.i2t.length && !U.dev.letThrough.i2tPre.length && f[0].In / f[1].In >= P.fuse.ratioGG - 0.05 && !!GG_GATES[f[0].In] && !!GG_GATES[f[1].In] && Object.keys(GG_GATES).filter((x) => +x > f[1].In && +x <= f[0].In).length >= 2;
-  const ratioI = ratio ? NH_PRE[Object.keys(GG_GATES).filter((x) => +x > f[1].In)[1]][0][0] : 0;
+  // girilen eğri gG'nin en küçük erime öncesi I²t'sinin altındaysa ürün standardı sağlamıyordur: oran güvencesi de kullanılamaz
+  const low = ratio && u.nLo > 0 && u.nLo ** 2 * u.lo(u.nLo) < Math.max(0, ...(NH_PRE[f[0].In] || []).filter((x) => x[0] >= u.nLo).map((x) => x[1])) * (1 - 1e-9);
+  const ratioI = ratio && !low ? NH_PRE[Object.keys(GG_GATES).filter((x) => +x > f[1].In)[1]][0][0] : 0;
+  let byRatio = false; // sonuç bir yerde eğriye değil orana dayanıyor
   const crossed = (I) => !gate && !(D.tmax(I) + dt < U.tmin(I)); // ürün eğrileri örtüşüyor
   const i2tOk = (I) => { if (!uF) return null; const a = pass(I), b = pre(I); return a == null || b == null ? null : a < b; };
   const peak = (I) => at(D.dev.letThrough.ipeak, I, false, false);
@@ -228,7 +231,8 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
     if (!uF && u.inst != null && I > u.inst * (1 + 1e-9)) { const p = peak(I); return p != null && p <= SQ2 * u.inst && p < SQ2 * I; } // ani açma: sigortanın geçirdiği tepe, açma eşiğinin tepesini aşmamalı
     if (d.hi(I) + dt < lo && (!uF || lo >= (u.gate ? 0.1 : T_CURVE) * (1 - 1e-9))) return true;
     const e = i2tOk(I);
-    return e ?? (I <= ratioI * (1 + 1e-9) && !crossed(I));
+    if (e != null || I > ratioI * (1 + 1e-9) || crossed(I)) return !!e;
+    return (byRatio = true);
   };
   const Ia = from ?? Math.min(u.pickLo, d.pickLo) * 0.98, n = 400, xs = [], q = Math.log(Ib / Ia) / n;
   const marks = [u, d].flatMap((e) => [e.pickLo, e.pickHi, e.fast, e.inst, e.nLo, ...(e.L ? [...e.L.g, ...e.L.pre.map((x) => x[0])] : [])]);
@@ -252,7 +256,7 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
     prev = x;
   }
   if (i2t) used.push(own ? { k: 'let', d: D.dev.name, U: +lt.U || null } : { k: 'cls', d: D.dev.name, ...cls });
-  const out = { first, bad, fast: d.fast, pickHi: d.pickHi, gate, i2t, ratio: ratio && first == null, used, why: '' };
+  const out = { first, bad, fast: d.fast, pickHi: d.pickHi, gate, i2t, ratio: ratio && first == null, byRatio: byRatio && first == null, used, why: '' };
   if (first == null) return out;
   // kanıt daha önce bitse de kullanıcının I²t değerleri Ik'de seçiciliği çürütüyorsa sonuç "kontrol edilemedi" değildir
   if (!gate && own && volt && (U.dev.letThrough.i2tPre.length > 0 || !!u.nLo) && i2tOk(Ib) === false) return { ...out, why: 'i2t', v: { a: pass(Ib), b: pre(Ib) }, hard: true };

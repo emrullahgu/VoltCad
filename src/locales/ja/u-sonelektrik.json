@@ -1,0 +1,38 @@
+{
+  "Kontrol edilemedi: proje ortam sıcaklığı girilmedi": "確認不可: プロジェクトの周囲温度が未入力です",
+  "Uygun (girilmeyen ortam sıcaklığı için −20 … +40 °C kabulüyle)": "適合（未入力の周囲温度は −20 … +40 °C と仮定）",
+  "Proje ortam sıcaklığı girilmedi; ekipmanın Ta aralığı ({ta0} … {ta1} °C) kontrol edilemedi": "プロジェクトの周囲温度が未入力のため、機器の Ta 範囲（{ta0} … {ta1} °C）を確認できません",
+  "PANOYERLESIM penceresinde iç ayırma biçimini (1…4b) seçin": "PANOYERLESIM ウィンドウで内部隔離の形態（1…4b）を選択してください",
+  "PANOYERLESIM penceresinde IP kodunu girin ya da düzeltin (ör. IP54)": "PANOYERLESIM ウィンドウで IP コードを入力または修正してください（例: IP54）",
+  "PANOYERLESIM penceresinde IK darbe koruma kodunu girin (IK00…IK10)": "PANOYERLESIM ウィンドウで IK 衝撃保護コードを入力してください（IK00…IK10）",
+  "PANO penceresinde panonun Ik3 değerini ya da kaynak / trafo verilerini tamamlayın": "PANEL ウィンドウで分電盤の Ik3 値または電源／変圧器のデータを入力してください",
+  "PANO penceresinde ana şalterin anma akımını seçin ya da PANOYERLESIM penceresinde InA değerini girin": "PANEL ウィンドウで主開閉器の定格電流を選択するか、PANOYERLESIM ウィンドウで InA を入力してください",
+  "PANOYERLESIM penceresinde montajın Icw (ya da Icc) değerini üretici belgesinden girin": "PANOYERLESIM ウィンドウで、メーカー資料に基づくアセンブリの Icw（または Icc）を入力してください",
+  "MESAJLAR panelinde bu rapora dahil olmayan {n} açık hata var; sonuç bunları içermez. Teslimden önce MESAJLAR panelini inceleyin.": {
+    "other": "MESSAGES パネルに、この報告書に含まれない未解決のエラーが {n} 件あります。結論には反映されていません。提出前に MESSAGES パネルを確認してください。"
+  },
+  "Örnek değerlerle hesaplandı; bu projenin verisi girilmedi.": "例の値で計算しました。このプロジェクトのデータは入力されていません。",
+  "Alanlardaki sayılar örnektir, projenizin verisi değildir. Kendi değerlerinizi girin; rapora eklemek için alttaki kutuyu işaretleyin.": "欄の数値は例であり、プロジェクトのデータではありません。実際の値を入力し、報告書に追加するには下のチェックボックスをオンにしてください。",
+  "Akü boyutlandırma": "蓄電池容量選定",
+  "IEEE 519 yargısı için eksik girdi": "IEEE 519 の判定に不足している入力",
+  "IL (en büyük talep akımı) girilmedi": "IL（最大需要電流）が未入力",
+  "şebeke kısa devre gücü S\"kQ girilmedi": "系統短絡容量 S\"kQ が未入力",
+  "Şebeke kısa devre gücü S\"kQ girilmedi: şebeke sonsuz güçlü alındı. Gerçek Isc/IL sınırı daha düşük, gerilim bozulması daha büyük olabilir": "系統短絡容量 S\"kQ が未入力: 無限大母線と仮定しました。実際の Isc/IL の限度はより低く、電圧ひずみはより大きい可能性があります",
+  "Bireysel akım harmonikleri": "個別電流高調波",
+  "Bireysel gerilim harmonikleri": "個別電圧高調波",
+  "Proje ortam sıcaklığı girilmedi": "プロジェクトの周囲温度が未入力",
+  "EXBOLGE penceresinde proje ortam sıcaklığının en düşük ve en yüksek değerini girin": "EXBOLGE ウィンドウでプロジェクトの最低・最高周囲温度を入力してください",
+  "Proje ortam sıcaklığı girilmedi ya da eksik: {n} ekipman −20 … +40 °C kabulüyle değerlendirildi": {
+    "other": "プロジェクトの周囲温度が未入力または不完全です: {n} 台の機器を −20 … +40 °C と仮定して評価しました"
+  },
+  "Bara kanalının tipini BARAKANALI, uzunluğunu PANO penceresinde tamamlayın": "バスダクトのタイプは BARAKANALI ウィンドウ、長さは PANEL ウィンドウで入力してください",
+  "BARAKANALI penceresindeki tip tablosuna üreticinin sıcaklık katsayılarını (kT) ekleyip tipi yeniden atayın": "BARAKANALI ウィンドウのタイプ表にメーカーの温度係数（kT）を追加し、タイプを再割り当てしてください",
+  "BARAKANALI penceresindeki denetim ayarlarında {list} değerini girin ya da düzeltin": "BARAKANALI ウィンドウの確認設定で {list} を入力または修正してください",
+  "BARAKANALI penceresindeki tip tablosuna {list} değerini ekleyip tipi yeniden atayın": "BARAKANALI ウィンドウのタイプ表に {list} を追加し、タイプを再割り当てしてください",
+  "PANO penceresinde beslenen yüklerin gücünü ve cos φ değerini tamamlayın": "PANEL ウィンドウで供給先負荷の電力と cos φ を入力してください",
+  "PANO penceresinde bara kanalını koruyan şalterin anma akımını seçin": "PANEL ウィンドウでバスダクトを保護する遮断器の定格電流を選択してください",
+  "bireysel akım": "個別電流",
+  "bireysel gerilim": "個別電圧",
+  "Harmonik: IEEE 519 sınırları kontrol edilemedi ({list}) — {why}": "高調波: IEEE 519 の限度を確認できません（{list}） — {why}",
+  "yalnız G kademesi seçici; üst cihazın faz açması {I} değerinden sonra bu arızada da çalışabilir": "G 段のみ選択性あり。{I} を超えると、この故障で上位機器の相トリップも動作する可能性があります"
+}

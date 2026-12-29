@@ -7,7 +7,7 @@
 // Saf mantık: src/earthing/method.js, src/lightning/risk.js. Belge: docs/features/earthlp.md
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
-  METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY, PROFILE_IDS, effectiveProfile, utpAt, parsePoints, formatPoints, methodLabel,
+  METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY, PROFILE_IDS, effectiveProfile, utpAt, checkPoints, formatPoints, methodLabel,
 } from '../earthing/method.js';
 import {
   riskR1, protectionSelection, sampleInput, fmtE, CD_OPTS, CI_OPTS, CT_OPTS, CE_OPTS, PTA_OPTS, PB_OPTS, SPD_OPTS, KS3_OPTS, PTU_OPTS,
@@ -16,6 +16,7 @@ import {
 import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
+import { reportUnchecked, sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut, todayIso } from '../i18nout.js';
@@ -109,7 +110,7 @@ function methodDialog() {
   const edit = () => earthState(true);
   return H.openDlg((f, resolve, close) => {
     const body = h('div');
-    const build = () => {
+    const build = (note = '') => {
       const es = view();
       const id = methodOf(es);
       const ov = es.profiles?.[id] || null;
@@ -125,11 +126,13 @@ function methodDialog() {
         return;
       }
       const cur = () => { const x = edit(); return (x.profiles[id] ||= {}); };
-      const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: t('tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)') }, formatPoints(prof.noktalar));
-      const msg = h('div', { class: 'muted', style: 'font-size:11px' });
+      const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: t('tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)') }), saved = formatPoints(prof.noktalar);
+      txt.value = saved;
+      const msg = h('div', { class: 'muted', style: 'font-size:11px', 'data-em': 'msg' }, note);
       const shown = { surum: tData(prof.surum || ''), kaynak_madde: tData(prof.kaynak_madde || '') }; // gösterilen metin aynen geri yazılırsa kaynak metin saklanır
       const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value === shown[k] ? prof[k] : e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
+        if (e.target.checked && txt.value.trim() !== saved.trim()) { e.target.checked = false; msg.className = 'bad'; msg.textContent = t('Yazılan noktalar kaydedilmedi; doğrulamadan önce kaydedin'); return; }
         const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? todayIso() : null; persist(); build();
       } });
       const preview = h('div', { class: 'result', 'data-em': 'preview' });
@@ -139,13 +142,17 @@ function methodDialog() {
         h('div', { class: 'muted', style: 'font-size:11px' }, t('* eğri dışında: uç değerde sabit')));
       };
       const applyPts = () => {
-        const { points, errors } = parsePoints(txt.value);
+        const { points, errors } = checkPoints(txt.value);
+        if (errors.length) { // kayıtlı eğri de yazılan metin de olduğu gibi kalır
+          msg.className = 'bad';
+          msg.textContent = t('Kaydedilmedi, kayıtlı eğri değişmedi: {errors}', { errors: errors.join(' · ') });
+          return;
+        }
         const o = cur();
         o.noktalar = points;
         o.kullanici_dogruladi = false; // noktalar değişince doğrulama yenilenmeli
         persist();
-        msg.textContent = errors.length ? errors.join(' · ') : tn('{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı', points.length);
-        build();
+        build(tn('{n} nokta kaydedildi; doğrulama bayrağı kaldırıldı', points.length));
       };
       const reset = () => { const x = earthState(); if (x?.profiles?.[id]) { delete x.profiles[id]; persist(); } build(); };
       showPreview(prof);
@@ -358,7 +365,7 @@ registerReportSection((D, ctx = {}) => {
   if (rs.input.sample) D.para(tOut('Uyarı: girdiler KURGUSAL örnek veridir — proje sonucu değildir.'), 8.5, { color: WARNC, gap: 0.6 });
   if (!sel.ok) {
     D.para(tOut('Hesap yapılamadı: ') + (sel.errors || []).join('; '), 9, { color: BADC });
-    ctx.issues?.push(tOut('Yıldırım risk analizi: girdiler eksik/hatalı'));
+    reportUnchecked(ctx, tOut('Yıldırım risk analizi: girdiler eksik/hatalı'));
     return;
   }
   const r = sel.base, s = rs.input.structure || {};
@@ -380,6 +387,7 @@ registerReportSection((D, ctx = {}) => {
   D.para(tOut('Önlem: {text}{v}', { text: sel.text, v: sel.trials.length ? tOut(' — denemeler: ') + sel.trials.map((tl) => `YKS ${tl.cls}: R1 = ${E(tl.R1)}`).join('; ') : '' }), 8.5, { color: sel.achieved ? OKC : BADC, gap: 0.6 });
   const lt = getHost()?.project?.()?.ext?.[LKEY];
   if (sel.required && sel.cls && lt?.cls) D.para(tOut('YK penceresindeki YKS sınıfı: {cls} (risk analizi önerisi: {cls2})', { cls: lt.cls, cls2: sel.cls }), 8.5, { gap: 0.6 });
+  if (rs.input.sample) sectionVerdict(ctx, tOut('Yıldırım risk analizi — IEC 62305-2:2010 (insan hayatı kaybı R1)'), { unk: [tOut('girdiler KURGUSAL örnek veridir — proje sonucu değildir')] });
   if (!r.tolerable) ctx.issues?.push(tOut('Yıldırım risk analizi: R1 = {v} > RT = {v2} (mevcut önlemlerle)', { v: E(r.R1), v2: E(r.RT) }));
   for (const w of r.warnings) D.para(tOut('Uyarı: ') + toOut(w), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.6, { color: '0.3 0.3 0.35' });

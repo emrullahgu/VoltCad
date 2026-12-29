@@ -11,6 +11,7 @@ import {
   registry, registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
   getHost, extData, mfAssist, indirectFor, getRooms,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   DEFAULT_RULES, DEFAULT_RULES_JSON, validateRules, sanitizeSurfDef, encodeSurfDef, decodeSurfDef, surfaceFromDef, taskSurfaces,
   evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES, surfaceMeasure, surfaceStats,
@@ -27,6 +28,7 @@ import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
 import { isEmergencyOnly, droppedNote } from '../light/emergonly.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { autoNameOut, todayIso, srcOut, nameOut } from '../i18nout.js';
@@ -34,6 +36,7 @@ import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
 import { topLeft } from '../light/textspot.js';
 import { skippedNote } from '../light/runfp.js';
+import { freeItems } from '../selection.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -52,6 +55,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.params)) s.params[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 /** Etkin kurallar: projede kullanıcı JSON'u varsa o (geçersiz alanlar örnek değerle), yoksa programla gelen örnek */
 function rulesNow() {
@@ -310,8 +314,9 @@ registerAction('calcsurf', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const doc = ed.doc;
   const items = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  const surfs = items.filter(([, e]) => isSurf(e));
-  if (surfs.length) {
+  const all = items.filter(([, e]) => isSurf(e)), surfs = freeItems(ed, all);
+  if (all.length) {
+    if (!surfs.length) return;
     // düzenleme: seçili hesap yüzeyleri (görev alanları GOREVALANI ile düzenlenir, burada ortak alanlar)
     const multi = surfs.length > 1;
     const first = surfs[0][1]._calcsurf;
@@ -456,8 +461,9 @@ registerAction('taskarea', async (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const doc = ed.doc;
   const items = [...ed.sel].map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => e);
-  const tasks = items.filter(([, e]) => isSurf(e) && e._calcsurf.r === 'task');
-  if (tasks.length) {
+  const all = items.filter(([, e]) => isSurf(e) && e._calcsurf.r === 'task'), tasks = freeItems(ed, all);
+  if (all.length) {
+    if (!tasks.length) return;
     const first = tasks[0][1]._calcsurf;
     const multi = tasks.length > 1;
     const patch = await taskDialog({ title: t('Görev alanı — {length} düzenle', { length: tasks.length }), def: multi ? {} : { ...first }, multi });
@@ -783,6 +789,9 @@ registerReportSection((D, ctx) => {
     r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale ? tOut('BAYAT') : r.ok === true ? tOut('uygun') : r.ok === false ? tOut('UYGUN DEĞİL') : r.reqEm != null || r.reqUo != null ? kararMetni(null, { out: true }) : '—']), { pt: 7.5 });
   const bayat = res.filter((r) => r.stale), eski = res.filter((r) => r.unverified);
   const eksik = res.filter((r) => r.skipped > 0);
+  const ad = (l) => l.map((r) => autoNameOut(r.name) || '—'), sinirli = (r) => r.reqEm != null || r.reqUo != null;
+  sectionVerdict(ctx, tOut('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)'), { bad: ad(res.filter((r) => !r.stale && r.ok === false)),
+    unk: ad(res.filter((r) => !r.stale && r.ok !== false && (r.skipped > 0 || r.unverified || (r.ok !== true && sinirli(r))))), stale: bayat.map((r) => `${ad([r])[0]} (${r.stale})`) });
   if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
   if (bayat.length) D.para(tOut('BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: bayat.map((r) => `${r.name || '—'} (${r.stale})`).join('; ') }), 9, { bold: true });
   if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: eski.map((r) => r.name || '—').join('; ') }), 9, { bold: true });

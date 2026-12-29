@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "회로 번호 없음",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "PEN 단면적이 입력되지 않음 — 확인 불가",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "S_PE 칸에 PEN 단면적을 입력하거나 심선 수가 포함된 케이블 이름을 입력하십시오",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "PEN 단면적을 늘리거나 N과 PE를 분리하십시오(5심 케이블)",
+  "yük akışı yakınsamadı — kontrol edilemedi": "조류 계산이 수렴하지 않음 — 확인 불가",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}: 전원 전압이 0 또는 음수가 됩니다 — Uop와 탭 값을 수정하십시오. 전압 결과를 확인할 수 없습니다",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: PEN 단면적이 입력되지 않음 — 최소 {Smin} mm² {mat} 조건을 확인할 수 없습니다",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}: 공급 선로의 PEN 도체는 {mat} ≥ {Smin} mm²여야 합니다 — 단면적 {S} mm²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: 공급 선로의 PEN 단면적이 입력되지 않음 — 최소 {Smin} mm² {mat} 조건을 확인할 수 없습니다",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}: {phase}상 부하율 {loading}%(I = {I} A > Ir = {Ir} A), 3상 합계 {total}%",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "{panel} 결선표의 {n}번째 행에 회로 번호가 없습니다({desc}) — 계산에서는 {no}(으)로 표시됩니다",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "변압기 {phase}상 과부하: 공급받는 분전반({list})의 이 상 수요 {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA, 3상 합계 {S} kVA",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "변압기 용량을 검토할 수 없음: 공급받는 분전반({list})의 {phase}상 수요 {S1} kVA > Sr / 3 = {lim} kVA. 유효전력 {P1} kW이며 결과는 역률 보상에 따라 달라집니다"
+}

@@ -1,0 +1,10 @@
+{
+  "çizimde güzergâhı yok, L = {L} m silinen güzergâhın boyu: DEVRE ile yeniden çizin ya da L değerini elle girin": "图中没有路径，L = {L} m 是已删除路径的长度：请用 DEVRE 重新绘制，或手动输入 L",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. Şu devrelerin güzergâhını düzeltin:": "系统表与图形不一致，无法检查总体结果。请修正以下回路的路径：",
+  "Güzergâhı DEVRE ile yeniden çizin": "请用 DEVRE 重新绘制路径",
+  "METRAJ tablosu": "METRAJ 工程量表",
+  "Çizimdeki METRAJ tablosu eski": "图中的 METRAJ 工程量表已过期",
+  "Çizimdeki METRAJ tablosu eski: çizim ya da pano cetveli tablodan sonra değişti": "图中的 METRAJ 工程量表已过期：放置后图形或配电箱系统表已更改",
+  "Tabloyu silip METRAJ penceresinden yeniden yerleştirin": "删除该表，并从 METRAJ 窗口重新放置",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: SEMAGUNCELLE ile yerinde yenileyin": "图中已放置的单线图、配电箱系统表、干线图或工程量表仍显示旧值：请用 SEMAGUNCELLE 原位更新"
+}

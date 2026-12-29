@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Circuitos sin potencia: {list}. La potencia demandada es solo un límite inferior; no se recomienda transformador para esta carga. Introduzca las potencias en PANO",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "La unidad de la columna \"{head}\" no se puede convertir para este campo",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Valor no entendido: {list}. No se ha buscado; escriba el número con su unidad (p. ej. 16A, 6,5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "CSV no puede llevar estos datos (número de registros entre paréntesis): {list}. Faltarán al volver a importar el archivo, y registros como baterías y rectificadores pueden no importarse. Para conservarlo todo elija JSON como formato; si aun así quiere CSV, pulse de nuevo \"{button}\".",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "Intensidad asignada del diferencial insuficiente: {id} como máximo {In} A < {need} A (protección del circuito o corriente de carga)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Registro del catálogo no usado, no contiene esta intensidad asignada; no se pudo comprobar el dispositivo: {list}",
+  "Talep verisi değişti: {x}": "Datos de demanda modificados: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: la unidad de la columna \"{head}\" no se puede convertir, columna no importada",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: el registro del catálogo no indica la intensidad asignada del diferencial, no se pudo comprobar si basta para el circuito",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: el registro del catálogo no indica el número de polos, no se pudo comprobar su idoneidad para trifásica",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: en un circuito monofásico el diferencial debe tener al menos 2 polos"
+}

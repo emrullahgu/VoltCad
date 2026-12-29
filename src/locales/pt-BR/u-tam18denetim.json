@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "A corrente de falta à terra (Ik1 máx.) é maior que Ik máx.: as curvas de fase foram comparadas até {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "o dispositivo a jusante não tem disparo G, comparado com a sua curva de fase",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "a corrente de falta {I} está abaixo da corrente de partida ({pick}) do dispositivo a jusante",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "insira no campo \"{alan}\" o valor lido na curva da norma"
+}

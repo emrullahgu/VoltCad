@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "지형 배치가 부적합하거나 확인할 수 없음",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "GESYERLES 창에서 누락된 값을 입력하거나 배치를 변경한 후 다시 배치하십시오. 사유 옆의 “도면에 표시”를 누르면 해당 테이블이 선택됩니다",
+  "Yerleşim eksik veriyle yapıldı": "누락된 데이터로 배치됨",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "GESYERLES 창에서 누락된 값을 입력하고 다시 배치하십시오",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "모듈 치수가 예시 값입니다. 선택한 모듈의 데이터시트 치수가 입력되지 않았습니다",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "스트링 없이 배치됨, DC 케이블이 계산되지 않음",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "DC 케이블 손실은 GESDC의 스트링 케이블 길이 {a} m로 구한 값입니다. 도면의 가장 긴 스트링 경로는 {b} m이며 차이는 최대 {w}%p입니다",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "DC 케이블 손실은 확정값이 아닙니다: GESDC의 스트링 케이블 길이는 {a} m, 도면의 가장 긴 스트링 경로는 {b} m입니다. 계산에는 {a} m로 구한 {v} %를 사용했습니다. 모든 스트링이 {b} m라면 {w} %입니다. GESDC 창에서 도면의 가장 긴 경로를 적용하고 다시 계산하십시오",
+  "Kayıtlı yıllık verim kesin değil": "저장된 연간 발전량이 확정값이 아님",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "누락된 값을 입력하고 {cmd}(으)로 다시 계산하십시오",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: 저장된 연간 발전량이 확정값이 아닙니다. 누락 항목: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "숫자에 천 단위 구분 기호가 있습니다: Excel에서 열의 숫자 형식에서 천 단위 구분 기호를 해제하고 파일을 다시 저장하십시오(예: 482000,92)"
+}

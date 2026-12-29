@@ -1,6 +1,6 @@
 // Render sahnesi (vcrender/1): kameralar, pozlama, ışık sahnesi bağı, ortam ve çıktı ayarları. Saf mantık: src/render/scene.js,
 // src/render/camera.js. Belge: docs/features/renderscene.md
-//   RSAHNE, RENDERSAHNE, RENDERSAHNESI, RENDERSCENE        render sahnesi diyaloğu
+//   RSAHNE, RENDER, RENDERSAHNE, RENDERSAHNESI, RENDERSCENE        render sahnesi diyaloğu
 //   RKAMERA, RENDERKAMERA, RENDERCAM, RENDERCAMERA          geçerli 3B görünümü yeni render kamerası olarak ekler
 // Kalıcılık: .vcad docExt.renderscene (registerNativeHook). Render görselleştirmedir; fotometrik hesap değildir.
 // Ağ erişimi yoktur: sahne yalnız yerel belgeye yazılır.
@@ -267,7 +267,7 @@ export async function sceneDialog() {
 }
 
 // ---------------- komutlar ----------------
-registerCommand(['RSAHNE', 'RENDERSAHNE', 'RENDERSAHNESI', 'RENDERSAHNESİ', 'RENDERSCENE'], 'renderscene');
+registerCommand(['RSAHNE', 'RENDER', 'RENDERSAHNE', 'RENDERSAHNESI', 'RENDERSAHNESİ', 'RENDERSCENE'], 'renderscene');
 registerCommand(['RKAMERA', 'RENDERKAMERA', 'RENDERCAM', 'RENDERCAMERA'], 'rendercam');
 registerAction('renderscene', () => { sceneDialog().catch((err) => { console.error(err); H_()?.toast?.(t('RSAHNE başarısız: {err}', { err: err.message }), true); }); });
 registerAction('rendercam', () => { captureCamera().catch((err) => { console.error(err); }); });

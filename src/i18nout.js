@@ -62,6 +62,16 @@ function numParam(s, from, to) {
   return i.replace(new RegExp(q(a.group), 'g'), b.group) + (d != null ? b.decimal + d : '');
 }
 
+/** Neden listesi ("neden (1, 3); neden (bütün devreler)"): maddeler ve ayraç içleri ayrı çevrilir; çevrilemeyen madde varsa önce bütün metin aranır */
+function listOut(v, depth, from) {
+  const p = v.split('; '), q = p.map((x) => {
+    const m = /^(.{8,}) \(([^()]*)\)$/.exec(x), y = m && toOut(m[1], depth, from);
+    return m && y !== m[1] ? `${y} (${toOut(m[2], depth, from)})` : toOut(x, depth, from);
+  });
+  const all = q.every((x, i) => x !== p[i]) ? v : toOut(v, depth, from);
+  return all === v ? q.join('; ') : all;
+}
+
 /** Program iletisi / etiketi (arayüz dilinde) → belgenin çıktı dilinde */
 export function toOut(text, depth = 0, from = getLang()) {
   if (typeof text !== 'string' || !text) return text ?? '';
@@ -91,7 +101,7 @@ export function toOut(text, depth = 0, from = getLang()) {
       if (depth < 2) for (const k of Object.keys(p)) {
         const m = k === 'alan' && !cache.exact.has(p[k]) && /^(.*\S)( \[[^\]]*\])$/.exec(p[k]); // alan adı ("Frekans", "Ekran kesiti [A]") kısa da olsa çevrilir
         if (m) p[k] = toOut(m[1], depth + 1, from) + m[2];
-        else if (k === 'alan' || (p[k].length >= 8 && /\s/.test(p[k]))) p[k] = toOut(p[k], depth + 1, from); // iç içe ileti
+        else if (k === 'alan' || (p[k].length >= 8 && /\s/.test(p[k]))) p[k] = (k === 'list' ? listOut : toOut)(p[k], depth + 1, from); // iç içe ileti
       }
       for (const k of Object.keys(p)) {
         const m = /^( ?\()(.+)(\))$/.exec(p[k]); // " (aydınlatma)": küçük harfe çevrilmiş etiket

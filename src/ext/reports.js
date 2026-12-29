@@ -9,6 +9,7 @@
 // Kalıcılık: proje eklenti verisi extData('reports') (.vcad "panels" ve tarayıcı deposu): seçim, seçenekler, revizyonlar,
 // projeye özel şablonlar. Rapor paftaları çizimin parçasıdır (DXF/DWG ile taşınır).
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, extData, getHost, registry } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   parseVform, vformText, buildReport, composeBook, bookPdf, reportsXlsx, reportCsv, reportLayouts, isReportLayoutName, isGeneratedReportLayout,
   revisionsFromTable, normalizeRevision, tableReport, SOURCES, reportTable,
@@ -58,6 +59,7 @@ export function state() {
   if (!st.forms || typeof st.forms !== 'object') st.forms = {};
   return st;
 }
+registerExtBlank(KEY, state);
 /** Tüm şablonlar: yerleşik + projeye özel (aynı kimlikte proje şablonu kazanır) */
 export function allForms() {
   const out = new Map(BUILTIN);

@@ -338,6 +338,13 @@ function buildCtx(cable, inst0) {
     else if (dOut !== 0 && !(dOut > Di)) ductErrors.push(t('Boru dış çapı {Do} mm iç çaptan ({Di} mm) büyük olmalı', { Do: dOut, Di }));
     errors.push(...ductErrors);
   }
+  // yazılmış, kablo / boru çapından küçük eksen aralığı olanaksızdır; yalnız boş alan bitişik demektir. Pay: ekranda 0,1 mm'ye yuvarlanan çap yazılabilir
+  const sIn = three ? null : pos(inst.s, null);
+  if (g && sIn != null) {
+    const Dx = install === 'duct' && !ductErrors.length ? ductDims({ g, inst }) : null;
+    if (sIn < g.De - 0.05) errors.push(t('Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın', { s: sIn, min: g.De.toFixed(1) }));
+    else if (Dx && sIn < Dx.Do - 0.05) { errors.push(t('Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın', { s: sIn, min: Dx.Do.toFixed(1) })); if (Dx.assumed) errors.push(t('Boru çapı girilmedi: Di = {Di} mm, Do = {Do} mm kabul edildi', { Di: Dx.Di, Do: Dx.Do })); }
+  }
   if (install !== 'air' && !(num(inst.L) > 0)) errors.push(t('Gömme derinliği L (m) girilmeli'));
   if (install !== 'air' && !(num(inst.rhoSoil) > 0)) errors.push(t('Toprak ısıl direnci ρ (K·m/W) girilmeli'));
   if (g && install !== 'air' && num(inst.L) > 0) {
@@ -454,9 +461,6 @@ export function rateCable(cable, inst = {}) {
   if (!(I > 0)) warnings.push(t('Kayıp terimleri izin verilen sıcaklık artışını aşıyor: akım taşıma kapasitesi sıfır'));
   const Wc = I * I * R;
   const l1 = sl.l1;
-  const sIn = three ? null : pos(ctx.inst.s, null);
-  if (sIn && sIn < sMm - 1e-6) warnings.push(t('Eksenler arası s = {s} mm, kablo/boru dış çapından küçük: bitişik ({min} mm) alındı — birim (mm) denetlenmeli', { s: sIn, min: sMm.toFixed(1) }));
-
   // bitişik dizilişin kısaltılmış T4 bağıntılarının geçerlilik sınırı (60287-2-1): üçgen u ≥ 4, düz u ≥ 5
   const uMin = T4meta?.touching ? (formation === 'flat' ? 5 : 4) : 0;
   if (uMin && T4meta.u < uMin) warnings.push(t('Sığ gömme: u = 2L/De = {u} < {min}, bitişik dizilişin T4 bağıntısının geçerlilik aralığı dışında — sonuç yaklaşıktır, derinliği artırın ya da ayrıntılı hesap yapın', { u: T4meta.u.toFixed(2), min: uMin }));

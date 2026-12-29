@@ -40,7 +40,8 @@ test('trafo yaşlanma: yük bilinmiyorken kurgusal örnek profille "uygun" yazı
   let r = await rapor(O.P); assert.match(r.sonuc, /IEC 60076-7.*yük/); assert.doesNotMatch(r.y, /Sıcak nokta[^\n]*UYGUN/);
   O.st.tx.input.profile = Array(24).fill(0.7); assert.equal(!!txInput(O.st.tx)._sample, false); assert.deepEqual(O.kod(/^TRAFO\.ISIL/), [], 'kullanıcının profili geçerlidir');
   O = ortam([YUK]); O.st.report = true; O.st.tx.enabled = true;
-  assert.ok(Math.abs(txInput(O.st.tx)._scaled.Spk - 1500 / 0.95) < 1); assert.deepEqual(O.kod(/^TRAFO\.ISIL/), []);
-  r = await rapor(O.P); assert.match(r.y, /Sıcak nokta[^\n]*UYGUN/);
+  assert.ok(Math.abs(txInput(O.st.tx)._scaled.Spk - 1500 / 0.95) < 1); assert.deepEqual(O.kod(/^TRAFO\.ISIL/), ['unchecked'], 'tepe yük bilinse de örnek profil gerçek profil olmaz');
+  r = await rapor(O.P); assert.doesNotMatch(r.y, /Sıcak nokta[^\n]*UYGUN/); assert.match(r.y, /Yük akımı[^\n]*UYGUN/); assert.match(r.sonuc, /IEC 60076-7.*profil/);
+  O.st.tx.input.profile = [...Array(12).fill(0.4), ...Array(12).fill(0.7)]; assert.deepEqual(O.kod(/^TRAFO\.ISIL/), []); r = await rapor(O.P); assert.match(r.y, /Sıcak nokta[^\n]*UYGUN/);
   setHost(null);
 });

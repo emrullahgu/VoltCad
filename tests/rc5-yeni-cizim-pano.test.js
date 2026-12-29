@@ -171,7 +171,8 @@ test('Açılırken kendiliğinden kaydeden hesap pencereleri yeni çizimi deği�
     const H = setup([newPanel()]), once = projectSig(H.project()); let n = 0;
     H.saveProject = () => { n++; API.projectSaved(); };
     await openDialog(H, () => { API.registry.actions[k](); }); await sleep(350);
-    assert.ok(n > 0, k); assert.equal(projectSig(H.project()), once, k);
+    if (/^dcshort|^battery/.test(k)) assert.equal(H.project().ext?.dcsys, undefined, k); else assert.ok(n > 0, k); // DC pencereleri açılırken hiç kaydetmez
+    assert.equal(projectSig(H.project()), once, k);
   }
 });
 

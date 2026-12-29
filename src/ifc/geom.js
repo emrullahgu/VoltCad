@@ -546,7 +546,7 @@ function arc3(A, B, C, nFull) {
 /** 2B halkanın işaretli alanı (CCW > 0); noktalar [[x,y]…] */
 export function area2(pts) {
   let s = 0;
-  for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; s += p[0] * q[1] - q[0] * p[1]; }
+  for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; s += (p[0] - pts[0][0]) * (q[1] - pts[0][1]) - (q[0] - pts[0][0]) * (p[1] - pts[0][1]); }
   return s / 2;
 }
 

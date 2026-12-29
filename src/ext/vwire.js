@@ -14,6 +14,7 @@ import { insXY } from '../ocs.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, extPart, getHost, registry,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { registerPack } from '../rules.js';
 import { buildSchemNet } from '../schemnet.js';
 import { normalizeForm, buildReport, reportsXlsx, reportPdf } from '../reports.js';
@@ -41,6 +42,7 @@ function store() {
   s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // Ü7 O-1
   return s;
 }
+registerExtBlank(KEY, store);
 /** Panonun sanal kablolama durumu {enabled, settings} (create: yoksa oluşturur) */
 export function stateOf(pn, create = true) {
   if (!pn?.name) return null;

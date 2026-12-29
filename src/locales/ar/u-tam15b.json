@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "دارات بلا قدرة مدخلة: {list}. القدرة المطلوبة حد أدنى فقط؛ لا يُوصى بمحول لهذا الحمل. أدخل القدرات في جدول PANO",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "لا يمكن تحويل وحدة العمود \"{head}\" إلى هذا الحقل",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "قيمة غير مفهومة: {list}. لم يُجرَ البحث؛ اكتب العدد مع وحدته (مثل 16A، 6.5kA، 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "لا يستطيع CSV حمل هذه البيانات (عدد السجلات بين قوسين): {list}. ستكون ناقصة عند استيراد الملف مجددًا، وقد لا تُستورد سجلات مثل البطاريات والمقوّمات إطلاقًا. للاحتفاظ بكل شيء اختر الصيغة JSON؛ وإذا كنت لا تزال تريد CSV فاضغط \"{button}\" مرة أخرى.",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "التيار المقنن لجهاز RCD غير كافٍ: {id} بحد أقصى {In} A < {need} A (حماية الدارة أو تيار الحمل)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "لم يُستخدم سجل الكتالوج، فهو لا يحتوي هذا التيار المقنن؛ تعذّر التحقق من الجهاز: {list}",
+  "Talep verisi değişti: {x}": "تغيّرت بيانات القدرة المطلوبة: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: لا يمكن تحويل وحدة العمود \"{head}\"، لم يُستورد العمود",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: لا يوجد تيار مقنن لجهاز RCD في سجل الكتالوج، تعذّر التحقق من كفايته للدارة",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: لا يوجد عدد أقطاب في سجل الكتالوج، تعذّر التحقق من ملاءمته لثلاثة أطوار",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: في دارة أحادية الطور يجب أن يكون لجهاز RCD قطبان على الأقل"
+}

@@ -1,0 +1,9 @@
+{
+  "en yüklü faz {faz}: pano girişi {giris} + devre {devre}; dengeli yükte Σ%e = {v}": "最大負荷相 {faz}: 分電盤入力 {giris} ＋ 回路 {devre}、平衡負荷時 Σ%e = {v}",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)": "電源からの Σ%e を確認できませんでした: 給電用バスダクトの型式データが不完全です（In、R′20）",
+  " (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)": "（給電用バスダクトの X′ が未入力です: Ik3 は上限値です）",
+  "Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A": "給電用バスダクト {ad}: 主開閉器 {main} A > Iz = In·kT·kH·kM = {iz} A",
+  "Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi": "給電用バスダクト {ad}: Iz の入力が未入力または無効です ({list})。許容電流を確認できませんでした",
+  "bara kanalı In, R′20": "バスダクト In、R′20",
+  "BARAKANALI penceresinde ortam sıcaklığını (Ta), kH ve kM değerlerini, tipin In ve kT verisini girin": "BARAKANALI ウィンドウで周囲温度 (Ta)、kH、kM と、型式の In および kT データを入力してください"
+}

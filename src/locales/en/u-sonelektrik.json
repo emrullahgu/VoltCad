@@ -1,0 +1,40 @@
+{
+  "Kontrol edilemedi: proje ortam sıcaklığı girilmedi": "Could not be checked: project ambient temperature not entered",
+  "Uygun (girilmeyen ortam sıcaklığı için −20 … +40 °C kabulüyle)": "Compliant (assuming −20 … +40 °C for the ambient temperature not entered)",
+  "Proje ortam sıcaklığı girilmedi; ekipmanın Ta aralığı ({ta0} … {ta1} °C) kontrol edilemedi": "Project ambient temperature not entered; the equipment Ta range ({ta0} … {ta1} °C) could not be checked",
+  "PANOYERLESIM penceresinde iç ayırma biçimini (1…4b) seçin": "Select the form of internal separation (1…4b) in the PANOYERLESIM window",
+  "PANOYERLESIM penceresinde IP kodunu girin ya da düzeltin (ör. IP54)": "Enter or correct the IP code (e.g. IP54) in the PANOYERLESIM window",
+  "PANOYERLESIM penceresinde IK darbe koruma kodunu girin (IK00…IK10)": "Enter the IK impact protection code (IK00…IK10) in the PANOYERLESIM window",
+  "PANO penceresinde panonun Ik3 değerini ya da kaynak / trafo verilerini tamamlayın": "Complete the Ik3 value of the panelboard or the source / transformer data in the PANEL window",
+  "PANO penceresinde ana şalterin anma akımını seçin ya da PANOYERLESIM penceresinde InA değerini girin": "Select the rated current of the main switch in the PANEL window or enter InA in the PANOYERLESIM window",
+  "PANOYERLESIM penceresinde montajın Icw (ya da Icc) değerini üretici belgesinden girin": "Enter the Icw (or Icc) value of the assembly from the manufacturer document in the PANOYERLESIM window",
+  "MESAJLAR panelinde bu rapora dahil olmayan {n} açık hata var; sonuç bunları içermez. Teslimden önce MESAJLAR panelini inceleyin.": {
+    "one": "There is {n} open error in the MESSAGES panel that is not part of this report; the conclusion does not cover it. Check the MESSAGES panel before delivery.",
+    "other": "There are {n} open errors in the MESSAGES panel that are not part of this report; the conclusion does not cover them. Check the MESSAGES panel before delivery."
+  },
+  "Örnek değerlerle hesaplandı; bu projenin verisi girilmedi.": "Calculated with example values; no data of this project was entered.",
+  "Alanlardaki sayılar örnektir, projenizin verisi değildir. Kendi değerlerinizi girin; rapora eklemek için alttaki kutuyu işaretleyin.": "The numbers in the fields are examples, not data of your project. Enter your own values; tick the box below to add the study to the report.",
+  "Akü boyutlandırma": "Battery sizing",
+  "IEEE 519 yargısı için eksik girdi": "Input missing for the IEEE 519 verdict",
+  "IL (en büyük talep akımı) girilmedi": "IL (maximum demand current) not entered",
+  "şebeke kısa devre gücü S\"kQ girilmedi": "grid short-circuit power S\"kQ not entered",
+  "Şebeke kısa devre gücü S\"kQ girilmedi: şebeke sonsuz güçlü alındı. Gerçek Isc/IL sınırı daha düşük, gerilim bozulması daha büyük olabilir": "Grid short-circuit power S\"kQ not entered: infinite grid assumed. The real Isc/IL limit may be lower and the voltage distortion higher",
+  "Bireysel akım harmonikleri": "Individual current harmonics",
+  "Bireysel gerilim harmonikleri": "Individual voltage harmonics",
+  "Proje ortam sıcaklığı girilmedi": "Project ambient temperature not entered",
+  "EXBOLGE penceresinde proje ortam sıcaklığının en düşük ve en yüksek değerini girin": "Enter the lowest and highest project ambient temperature in the EXBOLGE window",
+  "Proje ortam sıcaklığı girilmedi ya da eksik: {n} ekipman −20 … +40 °C kabulüyle değerlendirildi": {
+    "one": "Project ambient temperature not entered or incomplete: {n} item of equipment was assessed assuming −20 … +40 °C",
+    "other": "Project ambient temperature not entered or incomplete: {n} items of equipment were assessed assuming −20 … +40 °C"
+  },
+  "Bara kanalının tipini BARAKANALI, uzunluğunu PANO penceresinde tamamlayın": "Complete the busway type in the BARAKANALI window and its length in the PANEL window",
+  "BARAKANALI penceresindeki tip tablosuna üreticinin sıcaklık katsayılarını (kT) ekleyip tipi yeniden atayın": "Add the manufacturer’s temperature factors (kT) to the type table in the BARAKANALI window and assign the type again",
+  "BARAKANALI penceresindeki denetim ayarlarında {list} değerini girin ya da düzeltin": "Enter or correct {list} in the check settings of the BARAKANALI window",
+  "BARAKANALI penceresindeki tip tablosuna {list} değerini ekleyip tipi yeniden atayın": "Add {list} to the type table in the BARAKANALI window and assign the type again",
+  "PANO penceresinde beslenen yüklerin gücünü ve cos φ değerini tamamlayın": "Complete the power and cos φ of the supplied loads in the PANEL window",
+  "PANO penceresinde bara kanalını koruyan şalterin anma akımını seçin": "Select the rated current of the breaker protecting the busway in the PANEL window",
+  "bireysel akım": "individual current",
+  "bireysel gerilim": "individual voltage",
+  "Harmonik: IEEE 519 sınırları kontrol edilemedi ({list}) — {why}": "Harmonics: IEEE 519 limits could not be checked ({list}) — {why}",
+  "yalnız G kademesi seçici; üst cihazın faz açması {I} değerinden sonra bu arızada da çalışabilir": "selective only for the G stage; above {I} the phase trip of the upstream device may also operate for this fault"
+}

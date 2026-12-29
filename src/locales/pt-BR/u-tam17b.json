@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "nível de planejamento ausente no perfil \"{profile}\": {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Informe o perfil de limites e o valor de IL na aba HARMONIKAG",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "Não foi possível verificar o limite de harmônicas — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "Não foi possível verificar o limite de harmônicas: valor-limite ou IL ausente",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "não há limite de tensão para esta tensão no perfil IEEE 519: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): IL (corrente de demanda máxima) ausente",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): não há limite de corrente IEEE 519 para esta tensão ou relação Isc/IL",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Seção;ID;Nome;Un V;THDv %;Vh máx h;Vh máx %;Limite THD IEEE %;Status;Planejamento",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "Não foi possível verificar a temperatura e o envelhecimento: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "a menor constante de tempo, {v1} min, é curta demais para o passo de cálculo (verifique k11·τo, k22·τw, τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "o cálculo não deu uma temperatura finita",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "o ciclo não atingiu um regime periódico permanente em {maxDays} dias",
+  "YD / AT geçiş süresi [s]": "Tempo de comutação estrela-triângulo / autotransformador [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Tempo de comutação do relé temporizador estrela-triângulo / autotransformador. Vazio: a comutação só ocorre na velocidade de comutação; se o motor não a atingir, não parte. Se a velocidade for atingida antes, a comutação é considerada nesse instante.",
+  "oto-trafoda": "no autotransformador",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: torque de partida {v1} menor que o torque da carga — o motor não parte, a velocidade de comutação não é atingida (se houver relé temporizador, informe o tempo de comutação)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: aceleração {v1} estagnada em {n} rpm — a velocidade de comutação não é atingida, o motor não conclui a partida (se houver relé temporizador, informe o tempo de comutação)"
+}

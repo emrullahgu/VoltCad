@@ -442,7 +442,7 @@ function writeDxf(doc, opts) {
   const extW = {
     get out() { return out; }, common, writeEnt: (x, o) => writeEnt(x, o), H, num, enc, dimStyleFor: (x) => dimStyleFor(x), dimXdata: (x) => dimXdata(x), ensureApp,
     get inBlockDef() { return inBlockDef; }, get inPaper() { return inPaper; }, doc, P, find, tableRange, addRecords,
-    addBlock: (name, ents) => { const br = H(); dimBlocks.push({ name, br, ents }); return br; },
+    addBlock: (name, ents) => { if (used.includes(name)) return brHandles.get(name); /* eklemesi de olan *D bloğu zaten yazıldı */ const br = H(); dimBlocks.push({ name, br, ents }); return br; },
   };
   extW.handles = HP; // d2/dxfpass: tutamaç planı (handleFor / keep / written / note)
   extW.dimName = dimName; // Ü2.10b

@@ -28,7 +28,7 @@ const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const upper = (s) => String(s ?? '0').replace(/ı/g, '\uE001').replace(/İ/g, '\uE002').toUpperCase(); // src/layerstates.js ile aynı kural
 const toM = () => { const u = +getHost()?.unitMm?.(); return u > 0 ? u / 1000 : 1; };
 const modelDoc = () => getHost()?.modelDoc || getHost()?.doc;
-const unitless = (doc) => !(UNIT_METERS[doc?.units] > 0);
+export const unitless = (doc) => !(UNIT_METERS[doc?.units] > 0);
 
 // ---------------- kayıt ----------------
 let fallback = null; // proje yokken (sınama)
@@ -175,14 +175,14 @@ export function terrainState(id, doc = modelDoc(), k = toM()) {
   if (b.out.length && !accepted) wait.push(t('{n} aykırı nokta onaylanmadı', { n: b.out.length }));
   w(I.vertical, t('{n} düşey yüz alınmadı', { n: I.vertical }));
   w(st.p50 != null && (st.p50 > 100 || st.p50 < 0.1), t('Eğim olağandışı: kot ve yatay birimleri denetleyin'));
-  w(st.flatPct > 5, t('Alanın %{v}\'i yalnız eğriden üretilmiş düz üçgen: oradaki eğim ölçüm değildir, kontrol edilemez', { v: num(st.flatPct, 1) }));
+  w(st.flatPct > 5, t('Yalnız eğriden üretilmiş düz üçgenlerin alan payı %{v}: oradaki eğim ölçüm değildir, kontrol edilemez', { v: num(st.flatPct, 1) }));
   w(T.zErr == null || T.zErr === '', t('Kot belirsizliği girilmedi: ayak boyu denetimi kontrol edilemedi yazılır'));
   return done({ tin: b.tin, key: S.key, stats: st, issues: I, outliers: b.out, accepted, src });
 }
 /** Durumdaki aykırı noktaları doğru sayar */
 export function acceptOutliers(st) { st.T.accept = outKey(st.outliers); persist(); }
 
-/** Ondalık sayısı sabit, binlik ayraçlı: 7 basamaklı koordinat da bütün yazılır (fmt ve fmtNum 10⁶'dan büyüğü 4,4201e+6 yazar) */
+/** Ondalık sayısı sabit, binlik ayraçlı */
 const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : localeNum(+v.toFixed(d) + 0, numLocale(), d, true)); // + 0: "-0" yazılmaz
 
 // ---------------- çizim: tek geri alma adımı ----------------
@@ -289,8 +289,8 @@ export function writeMesh(doc, st, k = toM()) {
   settle(doc);
   const old = meshIds(doc, st.T.id), layer = ensureLayer(doc, MESH_LAYER), ents = meshEntities(st.T, st.tin, k);
   for (const e of ents) e.layer = layer;
-  doc.commit(t('Arazi üçgen ağı: {name}', { name: st.T.name }), [...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), ...ents.map((e) => ({ id: newId(), before: null, after: e }))]);
-  return { added: ents.length, removed: old.length };
+  const op = doc.commit(t('Arazi üçgen ağı: {name}', { name: st.T.name }), [...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), ...ents.map((e) => ({ id: newId(), before: null, after: e }))]);
+  return op ? { added: ents.length, removed: old.length } : { added: 0, removed: 0 }; // salt okunur çizim: yazılmadı
 }
 /** Üçgen köşelerinin toplamı [x, y, z] (m) ve üçgen sayısı: eksilen, çoğalan ya da taşınan ağ için */
 function meshSum(faces) { const s = [0, 0, 0, 0]; for (const f of faces) { s[3]++; for (const p of f) for (let i = 0; i < 3; i++) s[i] += p[i]; } return s; }
@@ -440,7 +440,7 @@ function view({ sel = [], notes = [] }, leave) {
     const result = (T0, again) => {
       const st = terrainState(T0.id, doc, k), el = [], line = (x, o = {}) => el.push(h('div', o, x)), S = st.src, I = st.issues, q = st.stats;
       offer.replaceChildren();
-      if (st.tin && !S.faces) { const v = suggestMaxEdge(st.tin); if (v) offer.append(btn('suggest', t('Öneriyi al ({v} m)', { v: num(v, 2) }), () => { T0.maxEdge = v; edge.value = String(v); persist(); again(); }, { title: t('Ortanca üçgen kenarının 5 katı; girinti ve boşluklarda üçgen kalmadığını denetleyin') })); }
+      if (st.stats && !S.faces) { const v = suggestMaxEdge(null, st.stats.medEdge); if (v) /* sınır bütün üçgenleri dışladıysa da gerekir */ offer.append(btn('suggest', t('Öneriyi al ({v} m)', { v: num(v, 2) }), () => { T0.maxEdge = v; edge.value = String(v); persist(); again(); }, { title: t('Ortanca üçgen kenarının 5 katı; girinti ve boşluklarda üçgen kalmadığını denetleyin') })); }
       el.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV[st.state]}`, 'data-ar': 'state' }, stateText(st)));
       if (unitless(doc)) el.push(unitNote(h, () => leave(units)));
       const pick = (label, f, opts) => el.push(h('div', { class: 'row', style: 'gap:6px' }, h('span', {}, label), sel2(T0, f, opts, () => { persist(); again(); })));
@@ -460,7 +460,7 @@ function view({ sel = [], notes = [] }, leave) {
         const wait = st.state === true ? '' : t(' (taslak: yüzey onaylı değil)');
         line(t('{n} nokta · {m} üçgen · {a} m² · kot {z1} … {z2} m', { n: num(q.n, 0), m: num(q.m, 0), a: num(q.area, 0), z1: num(q.zMin, 2), z2: num(q.zMax, 2) }) + wait, { 'data-ar': 'stats' });
         line(q.p50 == null ? t('Eğim: ölçülebilen üçgen yok') : t('Eğim: ortanca %{p50}, %95\'i %{p95} altında, en çok %{max}', { p50: num(q.p50, 1), p95: num(q.p95, 1), max: num(q.max, 1) }));
-        if (q.flatPct > 0) line(t('Düz üçgen (yalnız eğriden): alanın %{v}\'i', { v: num(q.flatPct, 1) }));
+        if (q.flatPct > 0) line(t('Düz üçgen (yalnız eğriden), alan payı: %{v}', { v: num(q.flatPct, 1) }));
         if (q.longN) line(t('Uzun kenarlı üçgen: {n}', { n: q.longN }) + t(' (arazi verisi sayılmaz)'));
         if (I.dup) line(t('Birleştirilen yinelenen nokta: {n}', { n: I.dup }), { class: 'muted', style: SMALL });
       }
@@ -617,6 +617,7 @@ function askPoints(name, text, used, noUnit) {
       const n = res.pts.length - res.noZ, L = res.errors.map((x) => h('div', { style: SEV.false }, x));
       if (!res.errors.length) {
         L.push(h('div', {}, t('{n} kotlu nokta okundu; {b} satır okunamadı, {k} noktanın kotu yok (alınmaz)', { n: num(n, 0), b: res.bad.length, k: res.noZ })));
+        if (res.note) L.push(h('div', { style: `${WARN};${SMALL}` }, res.note));
         if (res.head) L.push(h('div', { class: 'muted', style: SMALL }, t('Başlık sayılan satır: {n}', { n: res.head })));
         if (n > MAX_POINTS) L.push(h('div', { style: SEV.false }, t('{n} nokta: en çok {max}. Dosyayı bölün', { n: num(n, 0), max: num(MAX_POINTS, 0) })));
         L.push(...badList(res.bad).map((x) => h('div', { style: SMALL }, x)));
@@ -629,7 +630,7 @@ function askPoints(name, text, used, noUnit) {
       set(st.ok && n > 0 && n <= MAX_POINTS && !badLayer(st.layer) ? () => {
         const layer = st.layer.trim(), R = res;
         return { parts: (k) => [{ name: base(name), layer, kinds: ['point'], ents: pointEntities(R.pts, { k, layer, labels: st.labels }) }],
-          notes: [t('{n} nokta alındı; {b} satır okunamadı, {k} noktanın kotu yok (alınmadı)', { n, b: R.bad.length, k: R.noZ }), ...badList(R.bad)] };
+          notes: [t('{n} nokta alındı; {b} satır okunamadı, {k} noktanın kotu yok (alınmadı)', { n, b: R.bad.length, k: R.noZ }), ...(R.note ? [R.note] : []), ...badList(R.bad)] };
       } : null);
     };
     // sütun ya da birim değişince onay düşer: kullanıcı yeni önizlemeyi görmeden alınmaz
@@ -672,7 +673,7 @@ function askXml(name, text, used, noUnit) {
       gate();
     };
     draw();
-    return h('div', {}, list, h('div', { class: 'prop-grid' }, h('label', {}, t('Dosyadaki birim')), first.k > 0 ? h('span', { 'data-ar': 'unit-file' }, first.unit)
+    return h('div', {}, list, h('div', { class: 'prop-grid' }, h('label', {}, t('Dosyadaki birim')), first.k > 0 ? h('span', { 'data-ar': 'unit-file' }, FILE_UNITS.some(([v]) => +v === first.k) ? t(FILE_UNITS.find(([v]) => +v === first.k)[1]) : first.unit)
       : h('select', { 'data-k': 'unit', onchange: (e) => { st.unit = e.target.value; r = st.unit ? readLandXml(text, { k: +st.unit }) : first; draw(); } }, h('option', { value: '', selected: true }, t('— seçin —')), ...FILE_UNITS.map(([v, l]) => h('option', { value: v }, t(l)))),
     h('label', {}, t('Katman')), h('div', {}, ...layerBox(st, used, gate))));
   }, noUnit);
