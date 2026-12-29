@@ -480,7 +480,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   // tali pano beslemesi: sınır en yüklü fazda da aranır (dengesiz yük + nötr akımı; PANO PNL.FEEDVD ile aynı)
   const phI = X.row.virtual ? X.row.phI : null, ph = phI ? phaseDrops({ ...phI, R: vd.R, X: vd.X, U0: X.U / Math.sqrt(3) }) : [], pctMax = Math.max(vd.pct, ...ph), wp = pctMax > vd.pct + 5e-4 ? `L${ph.indexOf(pctMax) + 1}` : '';
   const cumMax = Math.max(c4.cum, ...ph.map((v, i) => num(X.res.cumPh?.[`L${i + 1}`], 0) + Math.max(0, v))), faz = wp ? t(' (en yüklü fazda {v})', { v: wp }) : '';
-  if (wp) c4.pctMax = pctMax;
+  c4.cum = cumMax; if (wp) c4.pctMax = pctMax;
   const f3 = X.three ? '√3' : '2';
   c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; ${X.row.busway ? t('bara kanalı') : `R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`}`);
   const okL = X.lim == null || pctMax <= X.lim + 1e-9, okT = X.limT == null || cumMax <= X.limT + 1e-9;
