@@ -70,7 +70,7 @@ test('fiyat yoksa tutar hesaplanmaz, eksik fiyat bildirilir', () => {
 });
 
 test('analiz: toplamlar, yıllık karşılık ve kompanzasyon önerisi compensation.js ile tutarlı', () => {
-  const rows = [{ period: 'Ocak', Wa: 72000, Wri: 21600, hours: 720 }, { period: 'Şubat', Wa: 72000, Wri: 7200, hours: 720 }];
+  const rows = [{ period: 'Ocak', Wa: 72000, Wri: 21600, Wrc: 0, hours: 720 }, { period: 'Şubat', Wa: 72000, Wri: 7200, Wrc: 0, hours: 720 }];
   const A = analyzeReactive({ rows, table: priced(1, 1), sizing: { targetCos: 0.99, margin: 1, steps: 4, pattern: '1:1', round: 0, costPerKvar: 100 } });
   assert.equal(A.totals.n, 2);
   assert.equal(A.totals.penalty, 21600);

@@ -27,7 +27,7 @@ PLACED.metraj = {
 
 /** Paftaya kopyalanmış eski METRAJ tabloları (SEMAGUNCELLE yalnız modeldekini yeniler) */
 const sheetBoqs = (ctx) => (!ctx.doc?.layouts?.length ? [] : sheetEntities(ctx.doc).filter(({ e, sheet }) => { const m = sheet !== 'Model' && ctx.list().length && parsePlaced(e?.[PLACED_FLAG]); return m?.kind === 'metraj' && PLACED.metraj.now(ctx, m.name) !== e[PLACED_FLAG]; }));
-const nowOf = (ctx) => (m) => PLACED[m.kind].now(ctx, m.name);
+const nowOf = (ctx) => (m, old) => PLACED[m.kind].now(ctx, m.name, old);
 
 registerPack({
   id: 'cizim-guncel', name: t('Çizimdeki koruma grafiğinin güncelliği'), version: '1', source: 'placed',

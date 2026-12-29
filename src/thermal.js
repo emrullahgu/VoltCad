@@ -25,6 +25,7 @@
 // Δθ ∝ I^1,7 yaklaşıklığıyla yapılır (bkz. busbarCheck).
 import { lowerFirst, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 import { sayi, alanDenetimi } from './karar.js';
+import { given } from './verdict.js';
 import { rowDeviceText, isMccbMain } from './selectivity.js';
 
 // ---------------- Sabitler ----------------
@@ -176,7 +177,7 @@ export function coolingSurface({ W, H, D }, arrangement = 'free', topCovered = f
 
 /**
  * Pano sabiti k
- * @returns {{k:number, src:string, warn:string|null}}
+ * @returns {{k:number, src:string, warn:string|null, risk?:boolean}} risk: alınan sınır değeri gerçekten daha iyimserdir
  */
 export function enclosureK(Ae, { vent = false, inlet = 0 } = {}) {
   if (!(Ae > 0)) return { k: NaN, src: '', warn: tOut('Ae sıfır') };
@@ -189,7 +190,7 @@ export function enclosureK(Ae, { vent = false, inlet = 0 } = {}) {
     const w = [];
     if (!inRange(VENT_IN, inlet)) w.push(tOut('giriş kesiti {inlet} cm² eğri aralığı (50…700 cm²) dışında — sınır değeri alındı', { inlet: fmtN(inlet, 0) }));
     if (Ae > VENT_AE[VENT_AE.length - 1]) w.push(tOut('Ae = {ae} m² > 14 m² — eğri sınırı alındı (güvenli tarafta)', { ae: fmtN(Ae, 2) }));
-    return { k, src: tOut('havalandırmalı, Ae > 1,25 m² eğrisi'), warn: w.join('; ') || null };
+    return { k, src: tOut('havalandırmalı, Ae > 1,25 m² eğrisi'), warn: w.join('; ') || null, risk: inlet < VENT_IN[0] - 1e-9 };
   }
   const xs = K_NOVENT.map((p) => p[0]), last = K_NOVENT.length - 1;
   if (Ae > xs[last]) {
@@ -223,7 +224,7 @@ export function cFactor({ large, vent, f, g, type = 1, inlet = 0 }) {
     const w = [];
     if (!inRange(CV_F, f)) w.push(tOut('f = {f} eğri aralığı (1,5…10) dışında — sınır değeri alındı', { f: fmtN(f, 2) }));
     if (!inRange(VENT_IN, inlet)) w.push(tOut('giriş kesiti eğri aralığı dışında — sınır değeri alındı'));
-    return { c: interp2(CV_F, VENT_IN, C_VENT, f, inlet), src: tOut('f = h^1,35/Ab = {f}, giriş {inlet} cm²', { f: fmtN(f, 3), inlet: fmtN(inlet, 0) }), warn: w.join('; ') || null };
+    return { c: interp2(CV_F, VENT_IN, C_VENT, f, inlet), src: tOut('f = h^1,35/Ab = {f}, giriş {inlet} cm²', { f: fmtN(f, 3), inlet: fmtN(inlet, 0) }), warn: w.join('; ') || null, risk: f > CV_F[CV_F.length - 1] + 1e-9 };
   }
   const ty = Math.max(1, Math.min(5, Math.round(type || 1)));
   return { c: interp1(C_F, C_NOVENT[ty - 1], f), src: tOut('f = h^1,35/Ab = {f}, kurulum türü {type}', { f: fmtN(f, 3), type: ty }), warn: inRange(C_F, f) ? null : tOut('f = {f} eğri aralığı (0,6…10) dışında — sınır değeri alındı', { f: fmtN(f, 2) }) };
@@ -247,7 +248,8 @@ export function airRhoCp(T = 35) { return (101325 / (287.05 * (T + 273.15))) * 1
  *   P (W), Ta, Tlim (°C), level ('0.5'|'0.75'|'1.0'), kManual, cManual, AeManual, Itot (A), Pfixed (W)}
  */
 export function iec60890(p) {
-  const errors = [], warnings = [];
+  const errors = [], warnings = [], cond = []; // cond: sağlanmayan / doğrulanmayan yöntem koşulu — sonuç "uygun" olamaz
+  const kosul = (m) => { warnings.push(m); cond.push(m); };
   const W = pos(p.W), H = pos(p.H), D = pos(p.D);
   if (!W || !H || !D) errors.push(tOut('Pano boyutları (G, Y, D) sıfırdan büyük olmalı'));
   const P = num(p.P);
@@ -265,25 +267,25 @@ export function iec60890(p) {
   if (vent && !large) { warnings.push(tOut('Havalandırma açıklıklı yöntem yalnız Ae > 1,25 m² panolar için tanımlıdır — havalandırmasız hesaplandı (güvenli tarafta)')); vent = false; }
   if (vent) {
     if (!(inlet > 0)) { errors.push(tOut('Havalandırma girişi kesiti (cm²) girilmeli')); return { ok: false, errors, warnings }; }
-    if (!(outlet >= 1.1 * inlet - 1e-9)) warnings.push(tOut('Çıkış açıklığı kesiti girişin en az 1,1 katı olmalı (uygulama koşulu): {outlet} < {min} cm²', { outlet: fmtN(outlet, 0), min: fmtN(1.1 * inlet, 0) }));
+    if (!(outlet >= 1.1 * inlet - 1e-9)) kosul(tOut('Çıkış açıklığı kesiti girişin en az 1,1 katı olmalı (uygulama koşulu): {outlet} < {min} cm²', { outlet: fmtN(outlet, 0), min: fmtN(1.1 * inlet, 0) }));
   }
   let parts = Math.round(num(p.partitions, 0));
   if (parts < 0) parts = 0;
-  if (parts > 3) { warnings.push(tOut('{parts} yatay bölme: yöntem en çok 3 yatay bölmeye kadar geçerlidir — d katsayısı 3 bölme için alındı', { parts })); parts = 3; }
+  if (parts > 3) { kosul(tOut('{parts} yatay bölme: yöntem en çok 3 yatay bölmeye kadar geçerlidir — d katsayısı 3 bölme için alındı', { parts })); parts = 3; }
   if (parts > 0 && !large) warnings.push(tOut('Ae ≤ 1,25 m² panoda yatay bölme katsayısı tanımlı değil (d = 1)'));
-  if (vent && parts > 0) warnings.push(tOut('Havalandırmalı ve bölmeli panoda her yatay bölmedeki açıklık, bölmenin yatay kesitinin en az %50\'si olmalı (uygulama koşulu)'));
+  if (vent && parts > 0 && p.partOpen !== true) kosul(tOut('Havalandırmalı ve bölmeli panoda her yatay bölmedeki açıklık, bölmenin yatay kesitinin en az %50\'si olmalı (uygulama koşulu)'));
   const Itot = num(p.Itot, 0);
-  if (Itot > I_MAX_METHOD) warnings.push(tOut('Toplam besleme akımı {i} A > {max} A — yöntemin uygulama sınırı aşıldı', { i: fmtN(Itot, 0), max: I_MAX_METHOD }));
+  if (Itot > I_MAX_METHOD) kosul(tOut('Toplam besleme akımı {i} A > {max} A — yöntemin uygulama sınırı aşıldı', { i: fmtN(Itot, 0), max: I_MAX_METHOD }));
   const x = vent ? X_VENT : X_NOVENT;
   const kr = enclosureK(Ae, { vent, inlet });
-  if (kr.warn) warnings.push(kr.warn);
   const kMan = pos(p.kManual);
+  if (kr.warn) (kr.risk && !kMan ? kosul : (m) => warnings.push(m))(kr.warn);
   const k = kMan ?? kr.k;
   const d = partitionD(parts, vent, large);
   const f = Math.pow(dims.H, 1.35) / surf.Ab;
   const g = dims.H / dims.W;
   const cr = cFactor({ large, vent, f, g, type: num(p.type, surf.type) || surf.type, inlet });
-  if (cr.warn && !pos(p.cManual)) warnings.push(cr.warn);
+  if (cr.warn && !pos(p.cManual)) (cr.risk ? kosul : (m) => warnings.push(m))(cr.warn);
   const cMan = pos(p.cManual);
   const c = cMan ?? cr.c;
   const dt05 = d * k * Math.pow(P, x);
@@ -294,7 +296,7 @@ export function iec60890(p) {
   const m = levelFactor(level, c, large);
   const Tdev = Ta + m * dt05;
   // P = 0 W: pano boş ya da kayıp verisi yok — iç hava = ortam çıkar, bu bir "uygun" sonucu değildir
-  const okDev = !isFinite(Tlim) ? null : Tdev > Tlim + 1e-9 ? false : P > 0 && !(p.missing > 0) && !(p.missingRows > 0) ? true : null;
+  const okDev = !isFinite(Tlim) ? null : Tdev > Tlim + 1e-9 ? false : P > 0 && !(p.missing > 0) && !(p.missingRows > 0) && !cond.length ? true : null;
   // ---- kullanıma göre öneri (ters çözüm) ----
   const dTallow = Tlim - Ta;
   let Pallow = null, lambda = null, fanM3h = null, AeReq = null;
@@ -315,7 +317,7 @@ export function iec60890(p) {
   return {
     ok: true, errors, warnings, dims, surf, Ae, AeCalc: surf.Ae, large, vent, inlet, outlet, parts, x, k, kCurve: kr.k, kSrc: kMan ? 'elle' : kr.src, d,
     f, g, c, cCurve: cr.c, cSrc: cMan ? 'elle' : cr.src, type: num(p.type, surf.type) || surf.type, P, Ta, Tlim, dt05, dt075, dt10, T05, T075, T10,
-    level, m, Tdev, okDev, missing: p.missing || 0, missingRows: p.missingRows || 0, dTallow, Pallow, lambda, fanM3h, AeReq, Itot,
+    level, m, Tdev, okDev, missing: p.missing || 0, missingRows: p.missingRows || 0, missingNames: p.missingNames || [], cond, dTallow, Pallow, lambda, fanM3h, AeReq, Itot,
   };
 }
 
@@ -422,7 +424,7 @@ export function busbarCheck(p) {
 // ---------------- Panodan kayıp tablosu ----------------
 export const DEFAULTS = {
   src: 'panel', Pmanual: 300, W: 600, H: 800, D: 250, arrangement: 'wall', topCovered: false, vent: false, inlet: 200, outlet: 250,
-  partitions: 0, type: '', Ta: DEFAULT_TA, Tlim: DEFAULT_TLIM, level: '1.0', kManual: '', cManual: '', AeManual: '',
+  partitions: 0, partOpen: false, type: '', Ta: DEFAULT_TA, Tlim: DEFAULT_TLIM, level: '1.0', kManual: '', cManual: '', AeManual: '',
   rdf: 1, useKs: true, Lw: 1, thetaCable: 70, LwFeed: 1, mainPoles: 3,
   bus: { on: false, size: '30x5', n: 1, painted: false, flat: false, L: '', kac: 1, thetaMax: 85, pos: '1.0', Itab: '', check: 'In' },
   overrides: {}, custom: [], report: false,
@@ -486,6 +488,8 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     r.P = r.off ? 0 : (r.Pman ?? r.Pcalc ?? 0);
     rows.push(r);
   };
+  /** Kesiti, anma akımı ya da akımı bilinmeyen satır: 0 W değil, eksik (elle W yazılmış ya da kapatılmışsa eksik değildir) */
+  const addEksik = (r) => { add({ ...r, Pcalc: 0 }); if (!r.off && rows.at(-1).Pman == null && !rows.at(-1).off) rows.at(-1).eksik = rows.at(-1).veri = true; };
   for (const c of res.rows || []) {
     // tali pano çıkışında tek fazlı yüklerin gerçek faz dağılımı (panel.js row.phS)
     const Iph = c.phS ? PH.map((k) => 3 * (+c.I || 0) * rdf * (c.phS[k] || 0)) : null;
@@ -501,14 +505,16 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     const poles = three ? 3 : c.rcd && !rcdSep ? 2 : 1;
     const label = c.virtual ? tOut('{name} besleme şalteri', { name: c.no.slice(1) }) : tOut('Devre {no} {desc}', { no: c.no, desc: c.desc || '' }).trim();
     if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${rowDeviceText(c)}, ${poles}K)`, In, Ib: I, poles, currents: Iph || Array(poles).fill(I), catalogId: c.catalogId || null });
+    else if (I > 0 && !c.spare) addEksik({ key: 'c:' + id, kind: 'catalog', label, src: '' });
     // d3c/cabcheck: katalog kaydı olan KAK (RCCB) — yalnız lookup ile ve kayıtta kayıp verisi varsa ayrı satır
     if (rcdSep) {
       const rp = three ? 4 : 2;
       add({ key: 'r:' + id, kind: 'device', label: `${label} KAK (${rp}K)`, In, Ib: I, poles: rp, currents: three ? [I, I, I, 0] : [I, I], catalogId: c.rcdCatalogId });
     }
     const S = +c.S || 0;
-    if (Lw > 0 && S > 0) {
-      const nc = three ? 3 : 2;
+    const nc = three ? 3 : 2;
+    if (Lw > 0 && !c.spare && (c.I == null || (I > 0 && !(S > 0)))) addEksik({ key: 'w:' + id, kind: 'wire', label: c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }), Ib: c.I == null ? null : I, L: Lw, nc });
+    else if (Lw > 0 && S > 0) {
       const cur = Iph || Array(nc).fill(I);
       add({ key: 'w:' + id, kind: 'wire', label: (c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S, 1), l: fmtN(Lw, 2) })), Ib: I, S, L: Lw, nc, currents: cur, Pcalc: conductorLoss({ currents: cur, S, L: Lw, theta: thetaC, mat: c.mat || 'Cu' }) });
     }
@@ -524,12 +530,14 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     const mp = num(st.mainPoles, 3) === 4 ? 4 : 3;
     const cur = mp === 4 ? [...IL, IN] : IL;
     add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: isMccbMain(pn, main) ? 'MCCB ' : (pn.mainCurve || 'C'), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
-  }
+  } else if (Imax > 0) addEksik({ key: 'main', kind: 'catalog', label: tOut('Ana şalter'), src: '' });
   const feed = pn.feeder || {};
   const LwF = Math.max(0, num(st.LwFeed, 1));
-  const nPar = Math.max(1, Math.round(+feed.n || 1));
+  const nBad = given(feed.n) && !(Number.isInteger(sayi(feed.n)) && sayi(feed.n) >= 1); // 1,5 kablo yuvarlanmaz
+  const nPar = nBad ? 1 : +feed.n || 1;
   const Sf = (+feed.S || 0) * nPar;
-  if (LwF > 0 && Sf > 0) {
+  if (LwF > 0 && Imax > 0 && (nBad || !(Sf > 0))) addEksik({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: '', s: fmtN(+feed.S || null, 1), l: fmtN(LwF, 2) }), Ib: Imax, L: LwF, nc: 4 });
+  else if (LwF > 0 && Sf > 0) {
     const cur = [...IL, IN];
     add({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: nPar > 1 ? nPar + '×' : '', s: fmtN(+feed.S, 1), l: fmtN(LwF, 2) }), Ib: Imax, S: Sf, L: LwF, nc: 4, currents: cur, Pcalc: conductorLoss({ currents: cur, S: Sf, L: LwF, theta: thetaC, mat: feed.mat || 'Cu' }) });
   }
@@ -542,7 +550,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
       const S = w * th * n, kac = pos(bus.kac) ?? 1;
       const cur = [...IL, IN];
       add({ key: 'bus', kind: 'bus', label: tOut('Ana bara {par}{size} mm Cu, {l} m (L1-L3 + N, θ ≈ {theta} °C)', { par: n > 1 ? n + '×' : '', size: bus.size, l: fmtN(Lb, 2), theta: fmtN(thetaBar, 0) }), Ib: Imax, S, L: Lb, nc: 4, currents: cur, theta: thetaBar, Pcalc: conductorLoss({ currents: cur, S, L: Lb, theta: thetaBar, mat: 'Cu', kac }) });
-    }
+    } else addEksik({ key: 'bus', kind: 'wire', label: tOut('Ana bara'), Ib: Imax, L: Lb, nc: 4 });
   }
   for (const x of Array.isArray(opts?.extra) ? opts.extra : []) {
     if (!x || !x.key) continue;
@@ -583,12 +591,12 @@ export function thermalAnalysis(pn, res, st, opts = {}) {
   if (!usePanel && sayi(st.Pmanual) == null) return { ok: false, errors: [tOut('Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)')], warnings: [], usePanel: false, losses: null, r: null, bus: null };
   const bad = alanDenetimi([
     ...(usePanel ? [] : [[st.Pmanual, tOut('Toplam güç kaybı P [W]'), 0, 1e6]]),
-    [st.partitions, tOut('Yatay bölme sayısı'), 0, 100], [st.Ta, tOut('Ortam sıcaklığı Ta [°C]'), -60, 80], [st.Tlim, tOut('Cihaz çevre sıcaklığı sınırı [°C]'), -60, 200],
+    [st.partitions, tOut('Yatay bölme sayısı'), 0, 100, { tam: true }], [st.Ta, tOut('Ortam sıcaklığı Ta [°C]'), -60, 80], [st.Tlim, tOut('Cihaz çevre sıcaklığı sınırı [°C]'), -60, 200],
     [st.kManual, tOut('k elle'), 0, 100, ELLE], [st.cManual, tOut('c elle'), 0, 100, ELLE], [st.AeManual, tOut('Ae elle [m²]'), 0, 1000, ELLE],
     ...(st.vent ? [[st.inlet, tOut('Giriş açıklığı [cm²]'), 0, 1e6], [st.outlet, tOut('Çıkış açıklığı [cm²]'), 0, 1e6]] : []),
     ...(usePanel ? [[st.rdf, tOut('Devre yükleme katsayısı (RDF)'), 0, 1, { acik: true }], [st.Lw, tOut('Pano içi iletken boyu / devre [m]'), 0, 100],
       [st.LwFeed, tOut('Besleme iletkeni pano içi boyu [m]'), 0, 100], [st.thetaCable, tOut('İletken sıcaklığı θ [°C]'), -60, 250]] : []),
-    ...(bus0 ? [[bus0.L, tOut('Bara boyu [m]'), 0, 100, ELLE], [bus0.kac, tOut('AC direnç katsayısı kac'), 1, 10],
+    ...(bus0 ? [[bus0.n, tOut('Faz başına bara sayısı'), 1, 4, { tam: true }], [bus0.L, tOut('Bara boyu [m]'), 0, 100, ELLE], [bus0.kac, tOut('AC direnç katsayısı kac'), 1, 10],
       [bus0.thetaMax, tOut('İzin verilen bara sıcaklığı [°C]'), 0, 250], [bus0.Itab, tOut('Tablo akımı elle [A]'), 0, 1e5, ELLE]] : []),
     ...(usePanel ? panelLosses(pn, res, st, 65, opts).rows : []).filter((x) => st.overrides[x.key] && !x.off).flatMap((x) => [
       [st.overrides[x.key].P, `${x.label}, ${tOut('Elle W')}`, 0, 1e6, { bos: true }],
@@ -602,8 +610,8 @@ export function thermalAnalysis(pn, res, st, opts = {}) {
     const P = usePanel ? losses.total : Math.max(0, num(st.Pmanual, 0));
     // akımı hesaplanamayan devrenin kaybı 0 sayılmıştır: toplam yalnız alt sınırdır
     const missing = usePanel ? (res.rows || []).filter((c) => !c.spare && c.I == null && !losses.rows.some((x) => x.key === `c:${c.no}` && (x.off || x.Pman != null))).length : 0;
-    const missingRows = usePanel ? losses.rows.filter((x) => x.eksik).length : 0;
-    r = iec60890({ ...st, P, missing, missingRows, Itot: usePanel ? losses.main || losses.Imax : 0, Pfixed: usePanel ? losses.fixed : 0 });
+    const eksik = usePanel ? losses.rows.filter((x) => x.eksik) : [];
+    r = iec60890({ ...st, P, missing, missingRows: eksik.length, missingNames: eksik.filter((x) => x.veri).map((x) => x.label), Itot: usePanel ? losses.main || losses.Imax : 0, Pfixed: usePanel ? losses.fixed : 0 });
     if (!r.ok || !busOn) break;
     const airT = busAirT(r, st.bus.pos);
     bus = busbarCheck({ ...st.bus, I: losses.Imax, Ta: airT });
@@ -666,7 +674,7 @@ export function deviceAmbient(r, devices, { H, Tlim } = {}) {
     const dt = airRiseAt(r, z);
     const T = r.Ta + dt;
     const lim = num(d.Tlim, num(Tlim, r.Tlim));
-    return { key: d.key, tag: d.tag || '', label: d.label || '', zTop: num(d.zTop, null), z: Math.round(z * 1000) / 1000, dt, T, Tlim: lim, ok: !isFinite(lim) ? null : T > lim + 1e-9 ? false : r.P === 0 || r.missing > 0 || r.missingRows > 0 ? null : true };
+    return { key: d.key, tag: d.tag || '', label: d.label || '', zTop: num(d.zTop, null), z: Math.round(z * 1000) / 1000, dt, T, Tlim: lim, ok: !isFinite(lim) ? null : T > lim + 1e-9 ? false : r.P === 0 || r.missing > 0 || r.missingRows > 0 || r.cond?.length ? null : true };
   });
 }
 
@@ -697,8 +705,12 @@ export function calcSteps(r) {
   return S;
 }
 
-/** Kayıp toplamı eksikse nedeni (belge dili), değilse '' */
-export const missingLoss = (r) => (r.missingRows ? tnOut('{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır', r.missingRows) : r.missing ? tnOut('{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır', r.missing) : '');
+/** Kayıp toplamı eksik ya da yöntem koşulu sağlanmıyorsa nedeni (belge dili), değilse '' */
+export const missingLoss = (r) => {
+  const ad = r.missingNames || [], ek = (r.missingRows || 0) - ad.length;
+  return [ek > 0 ? tnOut('{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır', ek) : '', r.missing ? tnOut('{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır', r.missing) : '',
+    ad.length ? tOut('kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır', { list: ad.slice(0, 4).join(', ') + (ad.length > 4 ? '…' : '') }) : '', ...(r.cond || [])].filter(Boolean).join('; ');
+};
 /** Bara denetimi yapılamadıysa nedeni (belge dili) */
 export const busReason = (b, r) => [b.why, missingLoss(r)].filter(Boolean).join('; ');
 /** Bara uygunsuz ya da denetlenemediyse bulgu metni (belge dili); uygunsa null — pencere dışındaki yerler (rapor sonucu, pano denetimi) aynı yargıyı buradan alır */
@@ -718,7 +730,7 @@ export function advice(r) {
     return out;
   }
   if (r.okDev == null) {
-    out.push(`${tOut('KONTROL EDİLEMEDİ')} — ${missingLoss(r) || (r.P > 0 ? tOut('cihaz sıcaklık sınırı girilmedi') : tOut('güç kaybı 0 W (pano boş ya da kayıp verisi yok)'))}`);
+    out.push(`${tOut('KONTROL EDİLEMEDİ')} — ${[r.P > 0 || r.missingRows > 0 || r.missing > 0 ? '' : tOut('güç kaybı 0 W (pano boş ya da kayıp verisi yok)'), missingLoss(r)].filter(Boolean).join('; ') || tOut('cihaz sıcaklık sınırı girilmedi')}`);
     return out;
   }
   out.push(tOut('Cihaz seviyesinde ({level}) iç hava {t} °C > {lim} °C — UYGUN DEĞİL', { level: lv, t: fmtN(r.Tdev, 1), lim: fmtN(r.Tlim, 1) }));

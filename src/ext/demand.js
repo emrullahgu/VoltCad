@@ -231,7 +231,7 @@ export function render(el) {
   const varsay = (k, alan, v) => { for (const m of alanDenetimi([[v, alan, 0, k === 'reserve' ? 1000 : k === 'maxLoading' ? 200 : k === 'n' ? 100 : 1, { acik: k !== 'reserve' }]])) H.toast(t('{ileti} — {v} ile hesaplandı', { ileti: m, v: fmt(S()[k], 2) })); };
   /** Aralık dışı değerle hesap yapılmaz: eski değer korunur ve söylenir (boş alan ve 0 varsayılana döner, varsay bildirir) */
   const olmaz = (el, k, alan) => { const bad = alanDenetimi([[el.value, alan, 0, k === 'reserve' ? 1000 : k === 'maxLoading' ? 200 : k === 'n' ? 100 : 1, { bos: true }]]).length > 0; if (bad) geriAl(el, st[k], H.toast, alan); return bad; };
-  const adetHatali = (el) => alanDenetimi([[el.value, 'n', 1, 1e4, { bos: true }]]).length > 0; // çok büyük adet talep katsayısını küçültür
+  const adetHatali = (el) => alanDenetimi([[el.value, 'n', 1, 1e4, { bos: true, tam: true }]]).length > 0; // çok büyük ya da yukarı yuvarlanan adet talep katsayısını küçültür
   const A = computeDemand({ st });
   const { sum, trafo } = A;
   // ---- ayarlar ----

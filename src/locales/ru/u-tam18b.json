@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "Не импортированы строки: {list}. Слишком много столбцов либо не читаются цена, часы или мощность; заключите значения с десятичной запятой в кавычки или разделите столбцы точкой с запятой.",
+  "Ana bara": "Главная шина",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "Проём ≥ 50 % в каждой горизонтальной перегородке (проверено)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "Заполнение лотков проверить нельзя, кабель без трассы: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "неизвестны сечение, номинальный ток или ток ({list}): потери — только нижняя граница"
+}

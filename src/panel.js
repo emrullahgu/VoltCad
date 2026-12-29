@@ -20,7 +20,7 @@ import { toOut } from './i18nout.js';
 import { rowKst } from './net/kst.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, phaseDemand, worstPhase, withstandNote, loadFlowNote, mainAmp, feedBwText } from './rules/panel-level.js';
-import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
+import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut, withOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { textUnits } from './pdftext.js';
 import { rowKind, rowKey, isSpareText } from './loadwords.js';
@@ -743,7 +743,7 @@ export const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
 export const lowI = (res, s) => (res?.incomplete?.length && s !== '—' ? `≥ ${s}` : s);
 export const cosAvg = (res, f) => (res?.incomplete?.length ? '?' : f(res.cos, 3));
 export const known = (res, v) => (res?.cumUnk ? null : v);
-const f = (v, d = 2) => (given(v) ? localeNum(+v, numLocale(getOutLang()), d) : '—');
+export const f = (v, d = 2) => (given(v) ? localeNum(+v, numLocale(getOutLang()), d) : '—');
 
 const FIT_MIN = 0.5, WRAP_AT = 0.65; // en küçük genişlik çarpanı; bundan çok daralacak hücre yazısı iki satıra bölünür
 /** Yazı eni, güvenli tarafta (Arial / Helvetica harf enleri ÷ 0,716 em büyük harf yüksekliği; harf sınıfına göre üst değer) */
@@ -763,6 +763,21 @@ const twoLines = (s, th, avail) => {
   while (k < w.length && textW(w.slice(0, k + 1).join(' '), th) * WRAP_AT <= avail) k++;
   return k < w.length ? [w.slice(0, k).join(' '), w.slice(k).join(' ')] : [s];
 };
+
+/** Cetvelin altındaki özet satırları (çıktı dili) */
+function panelSummary(pn, res, drift = '') {
+  const sum = [
+    tOut('Kurulu güç: {pk} kW   {demand}   Talep gücü: {pt} kW   cos φ (ort.): {cos}', { pk: f(res.Pk), demand: res.demand ? tOut('Talep katsayısı ({profile}): {k}', { profile: res.demand.profileName, k: f(res.demand.k, 3) }) : tOut('Eşzamanlılık: {ks}', { ks: f(res.ks) }), pt: f(res.Pt), cos: res.incomplete.length ? '?' : f(res.cos) }),
+    tOut('Talep akımı: {it} A (dengeli)   En yüklü faz: {imax} A   Ana şalter: 3x{main} A', { it: lowI(res, f(res.It, 1)), imax: lowI(res, f(res.Imax, 1)), main: mainAmp(res, f) ?? '?' }),
+    tOut('Faz yükleri (kurulu): L1={l1} kW  L2={l2} kW  L3={l3} kW   Dengesizlik: %{u}', { l1: f(res.phases.L1), l2: f(res.phases.L2), l3: f(res.phases.L3), u: f(res.unbalance, 1) }),
+    tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (!res.cumUnk && res.cumFeedMax > res.cumFeed + 0.005 ? tOut(' (en yüklü fazda {v})', { v: f(res.cumFeedMax) }) : '') + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
+  ];
+  sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
+  for (const s of [mainModeNote(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), ...scopeLines(pn, res, drift)]) if (s) sum.push(s);
+  return sum;
+}
+/** Tek hat işareti (panelmark.js): özette yazan her şey (şebeke sistemi, faz yükleri, gerilim, notlar) işarete girer; Türkçe üretilir, belge dilini değiştirmek çizimi eski yapmaz */
+export const panelMarkOf = (pn, res, driftKeys = []) => panelMark(pn, res, panelStatus(pn, res), driftKeys, withOutLang('tr', () => JSON.stringify([pn.U, pn.U1, ...panelSummary(pn, res)])));
 
 /**
  * Tek hat şeması + cetvel varlıklarını üretir.
@@ -843,16 +858,9 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   let cx = tx0;
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, ty, LT); if (k < cols.length) cx += cols[k][1] * h; }
   // özet
-  const sum = [
-    tOut('Kurulu güç: {pk} kW   {demand}   Talep gücü: {pt} kW   cos φ (ort.): {cos}', { pk: f(res.Pk), demand: res.demand ? tOut('Talep katsayısı ({profile}): {k}', { profile: res.demand.profileName, k: f(res.demand.k, 3) }) : tOut('Eşzamanlılık: {ks}', { ks: f(res.ks) }), pt: f(res.Pt), cos: res.incomplete.length ? '?' : f(res.cos) }),
-    tOut('Talep akımı: {it} A (dengeli)   En yüklü faz: {imax} A   Ana şalter: 3x{main} A', { it: lowI(res, f(res.It, 1)), imax: lowI(res, f(res.Imax, 1)), main: mainAmp(res, f) ?? '?' }),
-    tOut('Faz yükleri (kurulu): L1={l1} kW  L2={l2} kW  L3={l3} kW   Dengesizlik: %{u}', { l1: f(res.phases.L1), l2: f(res.phases.L2), l3: f(res.phases.L3), u: f(res.unbalance, 1) }),
-    tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (!res.cumUnk && res.cumFeedMax > res.cumFeed + 0.005 ? tOut(' (en yüklü fazda {v})', { v: f(res.cumFeedMax) }) : '') + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
-  ];
-  sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
-  for (const s of [mainModeNote(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), ...scopeLines(pn, res, drift)]) if (s) sum.push(s);
+  const sum = panelSummary(pn, res, drift);
   wrapLines(sum, (tw / (h * 0.9)) * 718).forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
-  if (list) tagDrawing(E, at, h, panelMark(pn, res, panelStatus(pn, res), driftKeys), E[0]);
+  if (list) tagDrawing(E, at, h, panelMarkOf(pn, res, driftKeys), E[0]);
   return { entities: markDiagram(E), res };
 }
 

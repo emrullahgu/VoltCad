@@ -90,6 +90,7 @@ function view() {
     if (st.vent) {
       add(t('Giriş açıklığı [cm²]'), num(st, 'inlet', { min: '0' }), t('Alt hava giriş açıklıklarının net kesiti (50…700 cm² eğri aralığı)'));
       add(t('Çıkış açıklığı [cm²]'), num(st, 'outlet', { min: '0' }), t('Üst çıkış açıklıkları; girişin en az 1,1 katı olmalı'));
+      if (+st.partitions > 0) full(chk(st, 'partOpen', t('Her yatay bölmede açıklık ≥ %50 (denetlendi)'), true));
     }
 
     sec(t('Sıcaklıklar'));
@@ -187,7 +188,7 @@ function profileSvg(r) {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const t1 = (v) => (+v).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const yAt = (f) => y0 + bh * (1 - f);
-  const lim = r.Tlim, col = (T) => (T <= lim + 1e-9 ? '#2e9d57' : '#c0392b');
+  const lim = r.Tlim, col = (T) => (T > lim + 1e-9 ? '#c0392b' : r.okDev === null ? '#7f8c8d' : '#2e9d57'); // eksik kayıp ya da sağlanmayan koşul: yeşil değil
   const lab = (f, T, name) => `<line x1="${x0}" x2="${x0 + bw}" y1="${yAt(f)}" y2="${yAt(f)}" stroke="${col(T)}" stroke-width="2"/>`
     + `<text x="${x0 + bw + 6}" y="${yAt(f) + 4}" font-size="10" fill="currentColor">${name}: ${t1(T)} °C</text>`;
   return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="${esc(t('Pano içi sıcaklık profili'))}">`

@@ -1,0 +1,7 @@
+{
+  "Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.": "Nicht übernommene Zeilen: {list}. Zu viele Spalten, oder Preis, Stunden bzw. Leistungswert nicht lesbar; Werte mit Dezimalkomma in Anführungszeichen setzen oder die Spalten mit Semikolon trennen.",
+  "Ana bara": "Hauptsammelschiene",
+  "Her yatay bölmede açıklık ≥ %50 (denetlendi)": "Öffnung ≥ 50 % in jedem horizontalen Zwischenboden (geprüft)",
+  "Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}": "Trassenfüllung nicht prüfbar, Kabel ohne gefundene Trasse: {list}",
+  "kesit, anma akımı ya da akım bilinmiyor ({list}): kayıp yalnız alt sınır": "Querschnitt, Bemessungsstrom oder Strom unbekannt ({list}): Verlust ist nur ein unterer Grenzwert"
+}

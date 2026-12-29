@@ -21,7 +21,7 @@ import { solidProfileOf } from '../kernel3d/profile.js';
 import { concatMeshes } from '../kernel3d/mesh.js';
 import {
   TRAY_KEY, TRAY_KINDS, TRAY_SETTINGS, FITTING_TR, normTray, encodeTrayTag, decodeTrayTag, normSettings, trayOf, isTrayPathType,
-  analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
+  analyzeTrays, unroutedOf, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
 import { runSolidJob, cancelled, isAborted, checkedResult, partsOverlap } from '../solidjob.js';
@@ -388,6 +388,8 @@ export function computeFill(doc, project, o = {}) {
     const e = doc.items.get(segId)?.e;
     m.set(e?.uid || `#${segId}`, v.status);
   }
+  // güzergâhsız kablo varken boş görünen tava da denetlenmemiştir
+  if (unroutedOf(A.results).length) for (const s of A.net.segs) { const k = s.uid || `#${s.id}`; if (!m.has(k)) m.set(k, 'unk'); }
   lastFill.set(doc, m);
   return A;
 }
@@ -407,11 +409,11 @@ function tray3dFillAction(ed) {
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),
         h('td', { style: 'text-align:right' }, String(f.keys.length)), h('td', { style: 'text-align:right' }, f1(f.area, 0)), h('td', { style: 'text-align:right' }, f1(f.usableArea, 0)),
-        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, f.status === 'unk' ? t('kontrol edilemedi') : `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
+        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, f.status === 'unk' ? `${t('kontrol edilemedi')} (≥ %${f1(f.fill * 100, 1)})` : `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
         h('td', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ed.sel.clear(); ed.sel.add(f.segId); ed.selectionChanged?.(); } }, t('Seç')))));
       const over = A.fills.filter((f) => f.status === 'over').length, warn = A.fills.filter((f) => f.status === 'warn').length;
       const unk = new Set(A.fills.flatMap((f) => f.unknown)).size;
-      const est = A.results.filter((r) => r.cable?.estimated).length;
+      const est = A.results.filter((r) => r.cable?.estimated).length, eksik = unroutedOf(A.results), bos = A.fills.filter((f) => f.status === 'unk').length;
       wrap.replaceChildren(
         h('h3', {}, t('TAVADOLULUK — kablo tavası doluluğu')),
         h('div', { class: 'prop-grid', style: 'grid-template-columns:repeat(6,auto);gap:4px 10px;align-items:center' },
@@ -419,7 +421,8 @@ function tray3dFillAction(ed) {
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Doluluk = Σ π·d²/4 / (w · h · faydalı oran). Sınır proje girdisidir: yaygın uygulama %40–50 — şartnameye göre DOĞRULANMALI. Tavaya özel sınır TAVATANIM ile verilir.')),
         A.results.length ? '' : h('p', { style: 'color:var(--warn)' }, t('Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.')),
         unk ? h('p', { style: 'color:var(--danger)' }, t('Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.', { n: unk })) : '',
-        h('p', {}, t('{n} kenarda kablo var · sınır aşan: {over} · uyarı: {warn}{v}', { n: A.fills.length, over, warn, v: est ? t(' · {est} kablonun çapı tahmini', { est }) : '' })),
+        eksik.length ? h('p', { style: 'color:var(--danger)' }, t('Tava doluluğu kontrol edilemedi, güzergâhı bulunamayan kablo: {list}', { list: eksik.map((r) => `${r.kind === 'feeder' ? t('{panel} beslemesi', { panel: r.panel }) : `${r.panel}/${r.no}`} (${r.reason || t('güzergâh bulunamadı')})`).join(', ') })) : '',
+        h('p', {}, t('{n} kenarda kablo var · sınır aşan: {over} · uyarı: {warn}{v}', { n: A.fills.length, over, warn, v: (bos ? ` · ${t('kontrol edilemedi')}: ${bos}` : '') + (est ? t(' · {est} kablonun çapı tahmini', { est }) : '') })),
         h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
           h('thead', {}, h('tr', {}, ...[t('Tava'), 'w×h (mm)', t('Kenar'), t('Kablo'), t('Σ alan (mm²)'), t('Faydalı (mm²)'), t('Doluluk'), t('Sınır'), ''].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...rows)),

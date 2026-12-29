@@ -126,11 +126,13 @@ function openDialog() {
       const ta = h('textarea', { rows: 8, style: 'width:100%;font-family:ui-monospace,monospace', placeholder: t('Dönem;Aktif kWh;Endüktif kvarh;Kapasitif kvarh[;End. fiyat;Kap. fiyat;Saat;Demant kW]') });
       const go = (replace) => {
         const p = parseInvoiceText(ta.value);
-        if (!p.rows.length) { msg(t('Okunabilir satır yok'), true); return; }
+        const kayik = p.bad.length ? t('Alınmayan satır: {list}. Sütun sayısı fazla ya da fiyat, saat, demant değeri okunamıyor; ondalık virgüllü değeri tırnak içine alın ya da noktalı virgülle ayırın.', { list: p.bad.join(', ') }) : '';
+        if (!p.rows.length) { msg(kayik || t('Okunabilir satır yok'), true); return; }
         if (replace) st.rows.length = 0;
         st.rows.push(...p.rows);
         closePaste(); renderGrid(); upd();
         msg(t('{n} dönem eklendi{s}', { n: p.rows.length, s: p.skipped ? t(' ({k} satır atlandı)', { k: p.skipped }) : '' }));
+        if (kayik) msg(kayik, true);
         if (p.ambiguous) msg(t('{n} değerde ayırıcı iki anlamlı: nokta binlik ("1.234" = 1234), virgül ondalık ("845,250" = 845,25) okundu. Tabloyu kontrol edin.', { n: p.ambiguous }), true);
       };
       pasteBox.replaceChildren(h('h3', {}, t('Fatura tablosunu yapıştır')),

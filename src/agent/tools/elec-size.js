@@ -194,7 +194,7 @@ export function cablePanel(input) {
     mat: input.material || 'Cu', curve: input.curve || 'B', In: +input.In_A || 0,
     rcd: +input.rcd_mA > 0, rcdIdn: +input.rcd_mA || 30, rcdType: 'A',
     ...(kind === 'motor' ? { eta: +eta > 0 ? +eta : '' } : {}),
-    ...(+input.parallel > 1 ? { n: Math.round(+input.parallel) } : {}),
+    ...(+input.parallel > 1 ? { n: Math.floor(+input.parallel) } : {}),
   };
   // 400/230 V anma gerilimleri (IEC 60038) PANO newPanel ile aynı (U1 = 230 V; 400/√3 = 230,9 V yuvarlanmaz)
   const pn = {

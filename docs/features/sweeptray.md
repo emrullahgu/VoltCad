@@ -147,7 +147,7 @@ Tahmin gerçek çapı genellikle biraz büyük verir (doluluk için güvenli yan
 | Kod | Şiddet | Koşul |
 |---|---|---|
 | `TAVA.DOLULUK` | error | Kenar doluluğu > sınır (tava sınırı, yoksa proje sınırı) |
-| `TAVA.DOLULUK` | kontrol edilemedi | Kenardan boyutu bilinmeyen kablo geçiyor |
+| `TAVA.DOLULUK` | kontrol edilemedi | Kenardan boyutu bilinmeyen kablo geçiyor ya da bir kablonun güzergâhı bulunamadı (kablonun adı yazılır; pencerede kenar `kontrol edilemedi (≥ %…)`, 3B görünümde gri). Bilinen kablolarla sınırı aşan kenar hata kalır |
 | `TAVA.DOLULUK.ESIK` | warning | uyarı eşiği < doluluk ≤ sınır |
 | `TAVA.GUZERGAH` | warning | Seçili kablo güzergâhlanamadı ya da bazı yükler bağlanamadı |
 | `TAVA.BOY` | warning | Cetvel L ile 3B boy farkı > max(0,5 m; %5) — "Devrelere yaz" yapılmamış |

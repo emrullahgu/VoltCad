@@ -70,7 +70,7 @@ nedeni bulgu olarak yazılır ya da madde "uygulanmadı" görünür. Görünürl
 | `PRE.LAY.ZERO` | Katmanlar | 0 katmanında model nesnesi | bilgi |
 | `PRE.UNIT` | Ölçek / birim | Çizim birimi tanımlı (birimsiz: hata) ve profilin izin verdiği birim | hata |
 | `PRE.SHEETS` | Ölçek / birim | Pafta var (profil zorunlu tutuyorsa hata); her paftada açık, geçerli, kâğıdın içinde ve modeli gösteren görünüm penceresi (pafta zorunluysa ve hiçbir pafta modeli göstermiyorsa hata) | uyarı |
-| `PRE.SCALE` | Ölçek / birim | Pencere ölçeği standart (ölçek listesi); antetteki ÖLÇEK'te yazan her ölçek paftadaki bir pencerede var (serbest metin atlanır) | uyarı |
+| `PRE.SCALE` | Ölçek / birim | Pencere ölçeği standart (ölçek listesi); antetteki ÖLÇEK'te yazan her ölçek paftadaki bir pencerede var, görünen her pencerenin ölçeği de antette yazıyor (serbest metin atlanır; "belirtilen ölçekte", "detay", "ölçeksiz", "as noted", "NTS" gibi bir söz varsa yazılmayan pencere ölçeği bildirilmez) | uyarı |
 | `PRE.PRJ.META` | Proje | Proje bilgileri (proje adı, yer, yapı sahibi, müellif) | bilgi (edas: uyarı) |
 | `PRE.PRJ.NOPANEL` | Proje | Devresi olan pano cetveli var. `edas` ve `belediye` her zaman arar, `genel` yalnız çizimde yük sembolü varsa. Dokunulmamış varsayılan pano cetvel sayılmaz; öbür panolar doluyken devresiz pano uyarıdır | uyarı (edas: hata) |
 

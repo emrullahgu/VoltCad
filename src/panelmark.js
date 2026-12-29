@@ -22,8 +22,16 @@ export const driftKeys = (drift) => [...new Set((drift || []).map((d) => `${d.pa
 const modeSig = (q) => (q?.over ? ['mod', r1(q.I), q.modeId === NORMAL_MODE.id ? q.modeId : q.mode] : []);
 /** Sonuç satırındaki kapsam notları (withstandNote, loadFlowNote): dayanımı kanıtlanamayan devreler ve nedeni. Eski sürümün düz "UYGUN" yazısı eski sayılır; not yoksa işaret değişmez */
 const scopeSig = (r) => { const w = r.rows.filter((c) => c.wst?.status === 'unchecked').map((c) => [String(c.no), c.wst.why]), l = (r.lfMiss || []).map((x) => x.k); return w.length || l.length ? ['kapsam', w, l] : []; };
-/** Tek hat + cetvel işareti. st: panelStatus(pn, res). drift: driftKeys; doluyken çizilen sonuç "uygun" değildir, boşken işaret eskisiyle aynı kalır */
-export const panelMark = (pn, res, st, drift = []) => `tek|${hash(JSON.stringify([boxSig(pn, res), res.rows.map(rowSig), r2(res.ks), r2(res.demand?.k), r2(res.It), r2(res.Imax), [pn.mainRcd || 0, pn.mainRcdType || ''], st.status, st.bad, st.unk, st.level.map((q) => q.code), ...scopeSig(res), ...forced(pn.mainKind, res.main), ...modeSig(res.netLoad), ...(drift.length ? ['uyumsuz', drift] : [])]))}|${pn.name}`;
+/** Tek hat + cetvel işareti. st: panelStatus(pn, res). drift: driftKeys; doluyken çizilen sonuç "uygun" değildir, boşken işaret eskisiyle aynı kalır. text: çizilen özet satırları (panel.js panelMarkOf); boşken rc.8 öncesinin işaretidir */
+export const panelMark = (pn, res, st, drift = [], text = '') => `tek|${hash(JSON.stringify([boxSig(pn, res), res.rows.map(rowSig), r2(res.ks), r2(res.demand?.k), r2(res.It), r2(res.Imax), [pn.mainRcd || 0, pn.mainRcdType || ''], st.status, st.bad, st.unk, st.level.map((q) => q.code), ...scopeSig(res), ...forced(pn.mainKind, res.main), ...modeSig(res.netLoad), ...(drift.length ? ['uyumsuz', drift] : [])]))}${text && hash(text).slice(0, 6)}|${pn.name}`;
+/** Özeti işarete girmeyen eski sürümün çizimi: yazıları bugünkü şebeke sistemini ve faz yüklerini taşıyor mu. Cetveli silinmiş çizimde karşılaştırılacak yazı yoktur */
+export function oldTextSame(texts, res, nf) {
+  const s = texts.join(' ').replace(/\s+/g, ' '), dig = (v) => String(v).replace(/[^0-9]/g, '');
+  const ph = /L1=([^=]*?) kW L2=([^=]*?) kW L3=([^=]*?) kW/.exec(s);
+  if (!ph) return !/L1=/.test(s) && texts.length > 0;
+  const sys = [...s.slice(ph.index).matchAll(/: (TN-C-S|TN-C|TN-S|TT|IT)(?![A-Za-z0-9-])( \()?/g)];
+  return ['L1', 'L2', 'L3'].every((k, i) => dig(ph[i + 1]) === dig(nf(res.phases[k]))) && (res.sys ? sys.some((m) => m[1] === res.sys && !!m[2] === !!res.sysAssumed) : !sys.length);
+}
 /** Kolon şeması işareti (bütün panolar) */
 export const riserMark = (list, res) => `kolon|${hash(JSON.stringify(list.map((p) => [...boxSig(p, res.get(p.name)), r2(res.get(p.name)?.Ik3), ...(res.get(p.name)?.cumUnk ? ['?'] : [])])))}|`; // bilinmeyen düşüm "?" yazılır; bilinende eski sürümün işareti aynı kalır
 export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges|gorunus|metraj)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
@@ -116,15 +124,16 @@ export function redrawPlaced(doc, list, ctx, rotate) {
 
 /**
  * Cetvelle artık aynı olmayan yerleştirilmiş çizimler.
- * @param {(m: {kind, name}) => string|null} now güncel işaret; pano projede yoksa null
+ * @param {(m: {kind, name}, old: {mark, texts: () => string[]}) => string|null} now güncel işaret; pano projede yoksa null. old: çizimdeki işaret ve çizimin yazıları
  * @returns {{kind: string, name: string, id, uid: string, gone: boolean}[]}
  */
 export function stalePlaced(doc, now, kinds = ['tek', 'kolon']) {
-  const out = [];
+  const out = []; let own = null;
+  const texts = (id) => { own ||= membersOf(doc).own; return [...(own.get(id)?.values() || [])].sort((a, b) => a.g.i - b.g.i).filter((x) => x.e.type === 'TEXT').map((x) => String(x.e.text ?? '')); };
   for (const id of doc?.order || []) {
     const e = doc.items.get(id)?.e, m = e?.[PLACED_FLAG] ? parsePlaced(e[PLACED_FLAG]) : null;
     if (!m || !kinds.includes(m.kind)) continue;
-    const cur = now(m);
+    const cur = now(m, { mark: e[PLACED_FLAG], texts: () => texts(id) });
     if (cur !== e[PLACED_FLAG]) out.push({ kind: m.kind, name: m.name, id, uid: e.uid || '', gone: cur == null });
   }
   return out;

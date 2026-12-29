@@ -13,10 +13,10 @@ import {
   frontBlockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
   CABINET_SCHEMA, XKEY, RATING_DEFAULTS, BLOCK_PREFIX,
 } from '../cabinet.js';
-import { computeProject, computePanel, panelStatus, panelEntities, riserEntities } from '../panel.js';
+import { computeProject, computePanel, panelStatus, panelMarkOf, panelEntities, riserEntities, f as numOut } from '../panel.js';
 import { scheduleDrift, driftFor, driftNote } from '../autocircuit.js';
 import { unitToMeter } from '../calc.js';
-import { stalePlaced, unmarkedPlaced, panelMark, riserMark, driftKeys, PLACED, PLACED_FLAG, FRONT, frontMark, frontMarkOf, parseFront } from '../panelmark.js';
+import { stalePlaced, unmarkedPlaced, panelMark, oldTextSame, riserMark, driftKeys, PLACED, PLACED_FLAG, FRONT, frontMark, frontMarkOf, parseFront } from '../panelmark.js';
 import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
@@ -124,7 +124,7 @@ const driftOf = (ctx, pn) => { // cetvel ↔ çizim farkı kural değerlendirmes
 };
 PLACED.tek = {
   k: 1.6,
-  now: (ctx, name) => { const pn = ctx.list().find((p) => p.name === name), r = ctx.panels()?.get(name); return pn && r ? panelMark(pn, r, panelStatus(pn, r), driftKeys(driftOf(ctx, pn))) : null; },
+  now: (ctx, name, old) => { const pn = ctx.list().find((p) => p.name === name), r = ctx.panels()?.get(name); if (!pn || !r) return null; const d = driftKeys(driftOf(ctx, pn)); return old && old.mark === panelMark(pn, r, panelStatus(pn, r), d) && oldTextSame(old.texts(), r, numOut) ? old.mark : panelMarkOf(pn, r, d); },
   draw: (ctx, name, at, h) => {
     const list = ctx.list(), pn = list.find((p) => p.name === name), drift = driftOf(ctx, pn);
     return panelEntities(ctx.doc, pn, at, h, list, ctx.project.source, { drift: driftNote(drift), driftKeys: driftKeys(drift) }).entities;
@@ -158,7 +158,7 @@ try {
       code: 'PANO.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki tek hat, cetvel, kolon şeması ya da pano ön görünüşü eski'), clause: schemClause(),
       fix: t('SEMAGUNCELLE ile yerinde yenileyin'), fixCmd: 'SEMAGUNCELLE',
       check: (_, ctx) => [
-        ...stalePlaced(ctx.doc, (m) => PLACED[m.kind].now(ctx, m.name)).map((x) => ({
+        ...stalePlaced(ctx.doc, (m, old) => PLACED[m.kind].now(ctx, m.name, old)).map((x) => ({
           key: `${x.kind}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
           message: x.kind === 'kolon' ? t('Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)')
             : x.gone ? t('{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)', { panel: x.name })
