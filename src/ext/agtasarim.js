@@ -21,7 +21,7 @@ import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy, modePages 
 import { registerPack } from '../rules.js';
 import {
   WIZ_STEPS, WIZ_SOURCE_KINDS, WIZ_BACKUP_KINDS, WIZ_SAMPLE, WIZ_KEY, CIRCUIT_DEFAULTS, normalizeWizard, buildWizardProject, wizardDimension,
-  wizardReport, reportLines, reportCsv, viewOps, mergeBuild, normalizeFavorites, wizardModel, nextCircuitNo, setSourceKind,
+  wizardReport, reportLines, reportCsv, viewOps, mergeBuild, normalizeFavorites, wizardModel, nextCircuitNo, setSourceKind, nameProblem,
 } from '../net/agwizard.js';
 import { docBundle, DOC_CSV_SCHEMA, DOC_CSV_KINDS } from '../export/net/doccsv.js';
 import { deviceResolver } from '../net/faultsim.js';
@@ -370,7 +370,7 @@ export function appendNotes(W) {
     const B = buildWizardProject(W);
     const cl = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
     const m = mergeBuild({ list: [], source: cl(P.source) }, cl(mdoc()?.net ?? null), B, { mode: 'append' });
-    const out = m.errors.filter((tv) => !/kaynak kimliği/.test(tv));
+    const out = m.errors.filter((tv) => !/kaynak kimliği|işletme modu projede/.test(tv));
     const lf = P.ext?.loadflow?.vdRef, np = P.ext?.dimension?.dim?.normProfile;
     if (lf && lf !== B.lf.vdRef) out.push(t('ΔU referansı mevcut projede "{lf}" — korunur', { lf }));
     if (np && np !== B.dim.normProfile) out.push(t('Norm profili mevcut projede "{np}" — korunur', { np }));
@@ -409,6 +409,11 @@ async function wizardDialog() {
       if (red) { W = once; geriAl(e.target, value, getHost().toast); render(); }
     }, ...attrs });
     const txtIn = (value, onchange, w = '110px') => h('input', { type: 'text', value: value ?? '', style: `width:${w}`, onchange: (e) => onchange(e.target.value) });
+    // düzenleyicinin sessizce başka ada çevireceği (ya da modelin almayacağı) ad yazılmaz: eski ad kalır ve bildirilir
+    const nameIn = (value, onchange, w, kind = 'panel') => h('input', { type: 'text', value: value ?? '', style: `width:${w}`, onchange: (e) => {
+      const red = nameProblem(e.target.value, kind);
+      if (red) { e.target.value = value ?? ''; getHost().toast(red, true); } else onchange(e.target.value.trim());
+    } });
     const sel = (value, opts, onchange, attrs = {}) => h('select', { onchange: (e) => onchange(e.target.value), ...attrs }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l)));
     const row = (label, ...k) => h('tr', {}, h('td', {}, label), h('td', {}, ...k));
     const td = (...k) => h('td', {}, ...k);
@@ -444,7 +449,7 @@ async function wizardDialog() {
           row(t('ΔU referansı (YUKAKISI)'), sel(W.settings.vdRef, Object.entries(VD_REFS), (v) => set((w) => { w.settings.vdRef = v; }))),
           row(t('Norm profili (gerilim düşümü sınırları)'), sel(W.settings.normProfile, [['TR-ETTY', t('TR — İç Tesisler Yönetmeliği (pano sınırları)')], ['IEC', 'IEC 60364-5-52 Ek G']], (v) => set((w) => { w.settings.normProfile = v; }))),
           row(t('Yedek kaynak'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: b.on, onchange: (e) => set((w) => { w.backup.on = e.target.checked; }) }), t(' var')), ' ',
-            sel(b.kind, Object.entries(WIZ_BACKUP_KINDS), (v) => set((w) => { w.backup.kind = v; }), { disabled: !b.on }), ' ', txtIn(b.name, (v) => set((w) => { w.backup.name = v; }), '60px'),
+            sel(b.kind, Object.entries(WIZ_BACKUP_KINDS), (v) => set((w) => { w.backup.kind = v; }), { disabled: !b.on }), ' ', nameIn(b.name, (v) => set((w) => { w.backup.name = v; }), '60px', 'source'),
             ' Sr ', numIn(b.Sr, (v) => set((w) => { w.backup.Sr = v; }), '60px', { disabled: !b.on }),
             b.kind === 'gen' ? h('span', {}, ' x"d % ', numIn(b.xd2, (v) => set((w) => { w.backup.xd2 = v; }), '48px', { disabled: !b.on }), ' cos φr ', numIn(b.cosr, (v) => set((w) => { w.backup.cosr = v; }), '48px', { disabled: !b.on }))
               : h('span', {}, t(' Ik sınırı ×Ir '), numIn(b.Ilimit, (v) => set((w) => { w.backup.Ilimit = v; }), '48px', { disabled: !b.on })),
@@ -454,7 +459,7 @@ async function wizardDialog() {
         const m = W.main;
         return h('div', {},
           h('table', { class: 'count-table' }, h('tbody', {},
-            row(t('Pano adı · Un (V) · ks'), txtIn(m.name, (v) => set((w) => { w.main.name = v; }), '90px'), ' ', numIn(m.U, (v) => set((w) => { w.main.U = v; }), '60px'), ' ', numIn(m.ks, (v) => set((w) => { w.main.ks = v; }), '50px')),
+            row(t('Pano adı · Un (V) · ks'), nameIn(m.name, (v) => set((w) => { w.main.name = v; }), '90px'), ' ', numIn(m.U, (v) => set((w) => { w.main.U = v; }), '60px'), ' ', numIn(m.ks, (v) => set((w) => { w.main.ks = v; }), '50px')),
             row(t('Kaynak → ana pano hattı'), txtIn(m.feeder.cable, (v) => set((w) => { w.main.feeder.cable = v; }), '140px'), ' L ', numIn(m.feeder.L, (v) => set((w) => { w.main.feeder.L = v; }), '56px'), ' m · S ', numIn(m.feeder.S, (v) => set((w) => { w.main.feeder.S = v; }), '56px'), ' mm² · n ', numIn(m.feeder.n, (v) => set((w) => { w.main.feeder.n = v; }), '40px')))),
           h('div', { class: 'section-title' }, t('{name} devreleri', { name: m.name })),
           circuitsTable(m.circuits, (fn) => set((w) => { fn(w.main.circuits); })));
@@ -464,7 +469,7 @@ async function wizardDialog() {
         return h('div', {},
           ...W.feeders.map((p, i) => h('div', { style: 'border:1px solid var(--line,#444);padding:6px;margin-bottom:6px' },
             h('table', { class: 'count-table' }, h('tbody', {},
-              row(t('Tali pano · üst pano · ks'), txtIn(p.name, (v) => set((w) => { w.feeders[i].name = v; }), '90px'), ' ← ', sel(p.parent, [['', `(${W.main.name})`], ...names.filter((n) => n !== p.name).map((n) => [n, n])], (v) => set((w) => { w.feeders[i].parent = v; })), ' ', numIn(p.ks, (v) => set((w) => { w.feeders[i].ks = v; }), '50px'),
+              row(t('Tali pano · üst pano · ks'), nameIn(p.name, (v) => set((w) => { w.feeders[i].name = v; }), '90px'), ' ← ', sel(p.parent, [['', `(${W.main.name})`], ...names.filter((n) => n !== p.name).map((n) => [n, n])], (v) => set((w) => { w.feeders[i].parent = v; })), ' ', numIn(p.ks, (v) => set((w) => { w.feeders[i].ks = v; }), '50px'),
                 ' ', h('button', { class: 'btn small danger', type: 'button', onclick: () => set((w) => { w.feeders.splice(i, 1); }) }, t('Panoyu sil'))),
               row(t('Besleme hattı'), txtIn(p.feeder.cable, (v) => set((w) => { w.feeders[i].feeder.cable = v; }), '120px'), ' L ', numIn(p.feeder.L, (v) => set((w) => { w.feeders[i].feeder.L = v; }), '56px'), ' m · S ', numIn(p.feeder.S, (v) => set((w) => { w.feeders[i].feeder.S = v; }), '56px'), ' mm²'))),
             circuitsTable(p.circuits, (fn) => set((w) => { fn(w.feeders[i].circuits); })))),

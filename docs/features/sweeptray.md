@@ -128,7 +128,8 @@ Kablo geçen her ağ kenarı için:
 - **Sınır proje girdisidir.** Varsayılan uyarı eşiği %40, sınır %50'dir — "yaygın uygulama %40–50, **doğrulanmalı**".
   Pano kanalı doluluğu (`cabinet.js ductFill`) ile aynı varsayılanlar kullanılır (SE §5.3 P5).
 - IEC 61537 tava sistemlerinin ürün / deney standardıdır, doluluk sınırı vermez. Ulusal kurallar ve şartnameler farklı yöntem
-  ve sınır kullanabilir. Tavaya özel sınır TAVATANIM ile verilir.
+  ve sınır kullanabilir. Tavaya özel sınır TAVATANIM ile verilir. Boş alan proje
+  sınırıdır; okunamayan ya da %0-100 dışındaki değer (`30%` gibi) reddedilir ve eski değer kalır.
 
 **Kablo dış çapı.** Üretici verisi kullanıcıdan gelir (TAVA3B "Çap" alanı). Boşsa kablo adından ("NYY 4x16", "NYM 3x2,5",
 "3x95+50", "4x(1x240)") **tahmin** edilir ( TAVA.CAP bilgisi):

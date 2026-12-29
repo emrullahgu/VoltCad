@@ -10,6 +10,7 @@ Projeyi dağıtım şirketine (EDAŞ) ya da belediyeye göndermeden önce kural 
 - `src/precheck.js`: saf mantık (DOM yok). Profiller, maddeler, değerlendirme, CSV.
 - `src/precheckreport.js`: PDF raporu (kontrol listesi + bulgular).
 - `src/sheetvis.js`: paftanın PDF'inde gerçekten ne göründüğü (çizdirme ile aynı görünürlük kuralları).
+- `src/resultwatch.js`: saklanan sonucun eskidiğini izler (REVETKI de kullanır).
 - `src/ext/precheck.js`: komutlar, "Ön kontrol" sekmesi, proje ayarı penceresi.
 - Testler: `tests/precheck.test.js`, `tests/rc8-teslim.test.js`.
 
@@ -33,6 +34,8 @@ saklanır). Projede kayıtlı temel profil varsa açılışta o geçerlidir; lis
 Profil seçimi, "Kontrol et", PDF, CSV ve Ayarlar düğmeleri; durum satırı (hazır / uyarılar var / hata var); kategori kategori
 kontrol listesi (uygun / hata / uyarı / bilgi / uygulanmadı / kontrol edilemedi / kapalı; tıklanınca o maddenin bulguları süzülür); bulgu listesi.
 Bulguya tıklamak ilgili nesneleri seçer ve yakınlaştırır (MESAJLAR ile aynı yol; devre bulgularında yük sembolleri ve güzergâh).
+Kontrolden sonra çizim, pafta, proje, profil, katman ya da yok sayma listesi değişirse durum satırı "Bu sonuç eski" der ve yeşil gösterilmez; kontrol
+kendiliğinden yinelenmez, "Kontrol et" ile yenilenir.
 PDF ve CSV her zaman güncel çizimi yeniden denetler; başka çizim açılınca eski bulgular silinir.
 MESAJLAR'da yok sayılan hesap bulguları hata sayımına girmez ama gizlenmez: sekmede, PDF'te ve CSV'de notuyla "Yok sayılan bulgular"
 başlığında listelenir; madde "uygun", sonuç "hazır" olmaz. `ONKONTROLAYAR` ile değiştirilen her profil ayarı da varsayılanıyla birlikte

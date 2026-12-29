@@ -354,12 +354,14 @@ function commView() {
     // yalıtım tablosu (proje girdisi)
     const riso = c.riso && typeof c.riso === 'object' ? c.riso : (c.riso = normalizeComm({}).riso);
     if (!Array.isArray(riso.rows)) riso.rows = normalizeComm({}).riso.rows;
+    const risoIn = (row, k) => numIn(row, k, undefined, () => { riso.verified = false; risoChk.checked = false; refresh(); }); // onay eski sınırlar içindi
     const risoTbl = h('table', { class: 'grid', 'data-pvc': 'riso', style: 'font-size:12px' },
       h('tr', {}, h('th', {}, t('Sistem gerilimi ≤ [V]')), h('th', {}, t('Test gerilimi [V DC]')), h('th', {}, t('En küçük direnç [MΩ]'))),
       ...riso.rows.map((row, i) => h('tr', {},
-        h('td', {}, i === riso.rows.length - 1 ? h('span', {}, t('üstü')) : numIn(row, 'uMax')),
-        h('td', {}, numIn(row, 'testV')), h('td', {}, numIn(row, 'min')))));
-    const risoVer = h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: riso.verified === true, 'data-k': 'risoVerified', onchange: (e) => { riso.verified = e.target.checked; refresh(); } }),
+        h('td', {}, i === riso.rows.length - 1 ? h('span', {}, t('üstü')) : risoIn(row, 'uMax')),
+        h('td', {}, risoIn(row, 'testV')), h('td', {}, risoIn(row, 'min')))));
+    const risoChk = h('input', { type: 'checkbox', checked: riso.verified === true, 'data-k': 'risoVerified', onchange: (e) => { riso.verified = e.target.checked; refresh(); } });
+    const risoVer = h('label', { class: 'chk' }, risoChk,
       t('Sınırları proje / lisanslı metin için doğruladım'));
     // string tablosu
     const head = ['String', 'Ns', t('Voc bekl. [V]'), t('Voc ölç. [V]'), t('Sapma %'), t('Isc bekl. [A]'), t('Isc ölç. [A]'), t('Sapma %'), tc('polarite', 'Kutup'), 'R+ [MΩ]', 'R− [MΩ]', 'Test [V]', t('Sonuç'), t('Not')];

@@ -50,6 +50,9 @@ export function normalizeTable(o) {
   const src = o && typeof o === 'object' ? o : {};
   const D = DEFAULT_TABLE;
   const lim = src.limits && typeof src.limits === 'object' ? src.limits : {};
+  // onay, kullanıcının gördüğü değerler içindir: geçersiz olduğu için varsayılana dönen değer doğrulanmış sayılmaz
+  const bozuk = (o, f, ...ks) => !!o && ks.some((k) => o[k] !== undefined && !((o[k] === null || o[k] === '') && f === pos) && f(o[k]) == null);
+  const degisti = bozuk(lim, pct, 'ind', 'cap') || (src.billing != null && !BILLING.includes(src.billing)) || (Array.isArray(src.groups) && src.groups.some((g) => bozuk(g?.limits, pct, 'ind', 'cap') || bozuk(g, pos, 'priceInd', 'priceCap')));
   const baseLim = { ind: pct(lim.ind, D.limits.ind), cap: pct(lim.cap, D.limits.cap) };
   const groups = (Array.isArray(src.groups) && src.groups.length ? src.groups : D.groups).slice(0, 20).map((g, i) => ({
     key: str(g?.key || `g${i + 1}`, 30).replace(/[^\w-]/g, '_') || `g${i + 1}`,
@@ -61,7 +64,7 @@ export function normalizeTable(o) {
   return {
     schema: TABLE_SCHEMA,
     name: str(src.name || D.name, 120),
-    verified: src.verified === true || src.dogrulandi === true,
+    verified: (src.verified === true || src.dogrulandi === true) && !degisti,
     source: str(src.source ?? D.source, 400),
     limits: baseLim,
     billing: BILLING.includes(src.billing) ? src.billing : D.billing,

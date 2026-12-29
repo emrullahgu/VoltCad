@@ -12,6 +12,7 @@ import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
 import { _otherFromFile, _versionStore } from './compare.js';
 import { docStamp, stampValid } from '../docstamp.js';
+import { resultWatch } from '../resultwatch.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const H = () => getHost();
@@ -21,6 +22,7 @@ const docName = () => H()?.app?.fileName || model()?.name || '';
 const baseName = (s) => String(s || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 /** Son sonuç (oturumluk; PDF / CSV yeniden yazılabilsin). stamp: sonucun ait olduğu belge yüklemesi, file: o belgenin adı */
 export const RI = { last: null, meta: null, stamp: null, file: '' };
+export const _watch = resultWatch();
 
 async function pickFile() {
   const dk = typeof window !== 'undefined' ? window.desktop : null;
@@ -109,13 +111,18 @@ async function run() {
     imp = revisionImpact({ old: oldSide, new: newSide, cost: r.prices ? newSide.cost : null, meta });
   } catch (err) { console.error(err); msg(t('Revizyon etkisi hesaplanamadı: {msg}', { msg: err.message }), true); return; }
   RI.last = imp; RI.meta = meta; RI.stamp = docStamp(model()); RI.file = baseName(docName());
+  _watch.arm(r.neu.kind === 'version' ? null : model()); // iki kayıtlı sürümün farkı çizim değişince eskimez
   msg(t('Revizyon etkisi: {s}', { s: imp.summary }));
   await resultDialog(imp, meta);
 }
 
 /** Son sonuç geçerli çizime mi ait? Başka çizim açıldıysa eski rapor onun adıyla yazılmaz */
 function lastValid() {
-  if (RI.last && stampValid(RI.stamp, model())) return true;
+  if (RI.last && stampValid(RI.stamp, model())) {
+    if (!_watch.stale()) return true;
+    msg(t('Çizim ya da proje bu rapordan sonra değişti: rapor eski, yazılmadı. REVETKI ile yeniden karşılaştırın.'), true);
+    return false;
+  }
   RI.last = RI.meta = RI.stamp = null;
   msg(t('Önce revizyon etki raporunu çalıştırın (REVETKI)'), true);
   return false;

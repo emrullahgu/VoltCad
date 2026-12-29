@@ -299,8 +299,10 @@ export function cancelSchedule() { clearTimeout(timer); timer = 0; }
 registerCommitHook(() => { schedule(); });
 // Pano projesi çizim işlemi olmadan da değişir (PANO ve hesap pencereleri): kayıtta içerik son denetimdekinden farklıysa bulgular eskidir (src/main.js savePanel)
 let checkedSig = null;
-const projSig = () => { try { const p = getHost()?.project?.(); return projectSig(p?.ext ? { ...p, ext: { ...p.ext, rules: undefined } } : p); } catch { return ''; } }; // ext.rules: yok sayma listesi, denetim girdisi değil
-registry.rulesProject = () => (R.everRun && projSig() !== checkedSig ? schedule() : false);
+export const projSig = () => { try { const p = getHost()?.project?.(); return projectSig(p?.ext ? { ...p, ext: { ...p.ext, rules: undefined } } : p); } catch { return ''; } }; // ext.rules: yok sayma listesi, denetim girdisi değil
+/** Proje kaydını dinleyen saklı sonuçlar (src/resultwatch.js) */
+export const projectSaved = new Set();
+registry.rulesProject = () => { for (const f of projectSaved) f(); return R.everRun && projSig() !== checkedSig ? schedule() : false; };
 /** Proje dışındaki hesap girdisi değişti (src/ext/sweeptray.js) */
 registry.rulesSchedule = () => schedule();
 

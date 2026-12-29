@@ -31,7 +31,8 @@ kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inc
   bedellenecek kvarh gösterilir. Fatura satırındaki fiyat, grup fiyatının yerine geçer.
 - **Bedellendirme:** sınır aşılınca dönemin tüm reaktif enerjisi (varsayılan) ya da yalnız aşan kısım.
 - Tablo JSON olarak yüklenir ve kaydedilir (`voltcad.reaktifceza/1`). Grubun `limits` alanı `null` ise tablonun genel sınırı geçerlidir.
-- "Doğruladım" kutusu işaretlenene kadar pencere ve rapor "DOĞRULANMALI" yazar.
+- "Doğruladım" kutusu işaretlenene kadar pencere ve rapor "DOĞRULANMALI" yazar. Sınır, bedellendirme ya da tablo fiyatı değişince, başka sınırlı / fiyatlı grup
+  seçilince ve fiyat varken para birimi değişince onay kalkar; geri al ikisini birlikte getirir. Faturaya yazılan birim fiyat onayı etkilemez.
 
 ## Fatura verisi
 Sütunlar: dönem; aktif kWh; endüktif kvarh; kapasitif kvarh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
