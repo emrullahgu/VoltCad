@@ -225,6 +225,7 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
       arc.incomplete = basis !== 'manual' && !!T.incomplete; // Ibf alt sınır: enerji ve sınır da "en az"
       if (arc.ok && arc.method === 'both' && !arc.stokes.ok) add('DC.ARC.INPUT', 'warning', `${DC_ARC_METHODS.stokes}: ${arc.stokes.errors.join('; ')}`);
       if (arc.ok && arc.incomplete) add('DC.ARC.PARTIAL', 'unchecked', t('DC ark enerjisi ve sınırı en az değerdir: Ibf eksik kaynaklarla hesaplandı ({list})', { list: eksik }));
+      if (arc.ok && arc.incomplete) add('DC.ARC.TIME', 'unchecked', t('DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir'));
       if (!arc.ok) add('DC.ARC.INPUT', 'warning', t('DC ark hesaplanamadı: {errors}', { errors: (arc.main?.errors || []).join('; ') }));
       else {
         const thr = numOr(S.arc.thresholdCal);

@@ -1,0 +1,5 @@
+{
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "Bei einem Stromkreis ohne erwartete Last als Beschreibung Spare eintragen",
+  "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "Die Tabelle für {Vt} V/Zelle gilt bei {n} Zellen bis höchstens Umin = {U} V: Wenn die Verbraucher es zulassen, diesen Wert im Feld Umin [V] eintragen",
+  "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "Der Mindestwert für den DC-Lichtbogen gilt nur für die eingegebene Lichtbogendauer: Weicht die Abschaltzeit beim tatsächlichen Strom ab, kann die Energie kleiner oder größer sein"
+}

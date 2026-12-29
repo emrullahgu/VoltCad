@@ -182,7 +182,7 @@ Ek çıktılar: Joule integrali ∫i²dt (0…Tk, Simpson) ve ısıl eşdeğer a
 için; isteğe bağlı koruma cihazı DC kesme kapasitesi denetimi (Ik > Icu → hata; yalnız ip > Icu → uyarı).
 
 Verisi eksik bir kaynak hesaba katılamıyorsa toplam yalnız bilinen katkıdır ve "≥" ile yazılır. Kesme kapasitesi "kontrol edilemedi"dir
-(bilinen katkı Icu'yu tek başına aşıyorsa hata), ark enerjisi ve sınırı en az değerdir, toplam eğri dışa aktarılmaz.
+(bilinen katkı Icu'yu tek başına aşıyorsa hata), ark enerjisi ve sınırı en az değerdir (yalnız girilen ark süresi için: gerçek akımda açma süresi başka olabilir), toplam eğri dışa aktarılmaz.
 
 Elle kaynak (`custom`): kondansatör, DC motor ya da başka bir hesaptan gelen katkı ip, Ik, tp, τ1, τ2 olarak girilir
 (IEC 61660-1'in kondansatör ve motor maddeleri bu birimde ayrıca hesaplanmaz).
@@ -240,7 +240,7 @@ C  = F · Tt · DM · AF                     gereken anma kapasitesi [Ah]
   Peukert eğrisi I(t) = C/H · (H/t)^(1/k) kullanılır ve sonuç "kurgusal tipik eğri — ön boyutlandırma" uyarısı taşır.
   Tablo yalnız verildiği bitiş geriliminde ve süre aralığında geçerlidir; uzatılmaz. Tablodan kısa sürede ilk satırın değeri kullanılır (sonuç
   en çok, "≤"); tablodan uzun sürede sonuç en az değerdir ("≥") ve boyut önerilmez. Sistem tablonun bitiş geriliminden yüksek
-  gerilim istiyorsa kapasite "≥", düşük gerilime izin veriyorsa "≤" ile yazılır; tablonun bitiş gerilimi bilinmiyorsa sonuç kontrol edilemedi.
+  gerilim istiyorsa kapasite "≥", düşük gerilime izin veriyorsa "≤" ile yazılır; tablonun bitiş gerilimi bilinmiyorsa sonuç kontrol edilemedi. Yüksek gerilim istendiğinde pencere, tablonun geçerli olacağı en yüksek Umin değerini (n · tablo gerilimi) de yazar.
 - **Tt** (sıcaklık): girilen değer tercih edilir; girilmezse tipik doğrusal katsayıyla Tt = 1/(1 − kT·(25 − T)),
   T ≥ 25 °C'de 1 (kazanç alınmaz). kT kurşun-asitte %1,1/K (10 °C'de Tt ≈ 1,20; önceki %0,8/K aküyü %5–10 küçük seçiyordu),
   Ni-Cd'de %0,6/K. Katsayılar kabuldür.

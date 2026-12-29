@@ -201,7 +201,7 @@ export function sizeBattery(p = {}) {
     if (p.tableVend_V !== undefined) {
       const Vt = numOr(p.tableVend_V), Vg = cells?.ok ? cells.Vend : null;
       if (!(Vt > 0) || !(Vg > 0)) unverified.push(t('Boşalma tablosunun bitiş gerilimi bilinmiyor: tablonun gereken bitiş gerilimine uygunluğu KONTROL EDİLEMEDİ'));
-      else if (Vg > Vt + 5e-4) { ustVar = false; unverified.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücre istiyor: gereken kapasite daha büyüktür — bu bitiş geriliminin tablosunu kullanın', { Vt, Vg: Vg.toFixed(3) })); }
+      else if (Vg > Vt + 5e-4) { ustVar = false; unverified.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücre istiyor: gereken kapasite daha büyüktür — bu bitiş geriliminin tablosunu kullanın', { Vt, Vg: Vg.toFixed(3) })); warnings.push(t('{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin', { Vt, n: cells.n, U: Math.floor(cells.n * Vt * 10 + 1e-6) / 10 })); }
       else if (Vg < Vt - 5e-4) { altVar = false; warnings.push(t('Boşalma tablosu {Vt} V/hücre bitiş gerilimi içindir, sistem {Vg} V/hücreye izin veriyor: gereken kapasite en çok hesaplanan kadardır', { Vt, Vg: Vg.toFixed(3) })); }
     }
   }

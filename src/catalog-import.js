@@ -9,7 +9,7 @@
 import { strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimiter, decodeBytes, toCsv } from './prices.js';
-import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
+import { normalizeRecord, validateRecord, toNumList, toNum, polesOf, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
 import { t, tc } from './i18n.js';
 import { csvDec } from './csvout.js';
 import { parseCableText } from './cabletext.js';
@@ -88,7 +88,7 @@ const ALIAS = (() => {
 
 /** Birimi belirleyici olan tek harfli başlıklar: "S [kVA]" trafo gücü (S [mm²] kesit), "P [kW]" güç (Pk değil) */
 function unitOverride(bare, unit) {
-  if (bare === 's' || bare === 'sn') {
+  if (bare === 's' || bare === 'sn' || bare === 'guc') {
     if (unit === 'kva') return { key: 'Sr_kVA', scale: 1 };
     if (unit === 'mva') return { key: 'Sr_kVA', scale: 1000 };
   }
@@ -104,7 +104,7 @@ const MM = { mm: 1, cm: 10, m: 1000, in: 25.4, inch: 25.4 }, KA = { ka: 1, a: 0.
 const FIELD_UNITS = {
   In: { a: 1, ka: 1000, ma: 0.001 }, Ue: { v: 1, kv: 1000 }, f: { hz: 1 }, Icn_kA: KA, Icu_kA: KA, Ics_kA: KA, IdN_mA: { ma: 1, a: 1000 }, S_mm2: { mm2: 1 },
   R20: OHM_KM, X: OHM_KM, Tmax_C: { c: 1 }, Sr_kVA: { kva: 1, mva: 1000, va: 0.001 }, uk_pct: { '%': 1 }, Pk_W: WATT, P0_W: WATT, P_W: WATT,
-  Ur_lv_V: { v: 1, kv: 1000 }, Ur_hv_kV: { kv: 1, v: 0.001 }, Pv: { 'w/kutup': 1, 'w/pole': 1, 'w/pol': 1, w: 1, kw: 1000 }, W: MM, H: MM, D: MM, weight: { kg: 1, g: 0.001, t: 1000 },
+  Ur_lv_V: { v: 1, kv: 1000 }, Ur_hv_kV: { kv: 1, v: 0.001 }, Pv: { 'w/kutup': 1, 'w/pole': 1, 'w/pol': 1, w: 1, kw: 1000 }, W: MM, H: MM, D: MM, weight: { kg: 1, g: 0.001, gr: 0.001, gram: 0.001, t: 1000 },
 };
 /** Ölçü birimi sayılan yazımlar; bunların dışındaki ayraç içi metin ("Ağırlık [net]", "Fiyat (TL)") açıklamadır */
 const UNITS = new Set([...Object.values(FIELD_UNITS).flatMap((u) => Object.keys(u)), 'ua', 'mv', 'mw', 'gva', 'hp', 'ft', 'lb', 'lbs', 'oz', 'awg', 'mcm', 'kcmil', 'cm2', 'm2', 'khz', 'mhz', 'ohm', 'mohm', 'kohm', 'ohm/kft', 'ohm/1000ft', 'pu', 'var', 'kvar', 'kwh', 'kj']);
@@ -118,6 +118,13 @@ function unitOf(cell, key) {
 export function headerScale(cell, key) {
   const u = unitOf(cell, key), tab = FIELD_UNITS[key];
   return u == null || !tab ? 1 : tab[u] ?? null;
+}
+
+/** Liste hücresinin çarpanı: birim, sayının hemen ardındaki yazımdır ("30 mA Tip A" → mA; "16 C" eğri, "5G" damardır). Yazılmamışsa sütununki; çevrilemeyen ya da karışık birimde null */
+function cellScale(raw, m) {
+  const tab = FIELD_UNITS[m.key];
+  const l = tab && typeof raw === 'string' ? [...raw.replace(/\(.*?\)/g, ' ').matchAll(/\d\s*([^\d\s.,;/|()-]+)/g)].map((x) => unitKey(x[1])).filter((u) => UNITS.has(u) && (tab[u] || !/^[cgmt]$/.test(u))) : [];
+  return !l.length ? m.scale || 1 : l.every((u) => u === l[0]) ? tab[l[0]] ?? null : null;
 }
 
 /** Başlık hücresi → {key, scale} | null. Birim ekleri ("In [A]", "Pk (kW)") anahtar sonunda kalır, eşanlamlı yoksa birimsiz denenir */
@@ -230,7 +237,7 @@ export function mapRows(rows, o = {}) {
       if (raw == null || String(raw).trim() === '') return;
       let v;
       if (f.type === 'num' || f.type === 'int') {
-        v = parseNumber(raw, decs[i]);
+        v = (m.key === 'poles' && /[a-z]/i.test(raw) ? polesOf(raw) : null) ?? parseNumber(raw, decs[i]);
         if (v == null) { warnings.push({ row: rowNo, msg: t('{field}: sayı değil ("{raw}")', { field: f.label, raw }) }); return; }
         if (m.scale && m.scale !== 1) v = +(v * m.scale).toPrecision(12);
         if (f.type === 'int') {
@@ -238,7 +245,7 @@ export function mapRows(rows, o = {}) {
           v = Math.round(v);
         }
       } else if (f.type === 'list') {
-        const cu = typeof raw === 'string' ? unitKey(/[^\d\s.,;/|()-]+\s*$/.exec(raw)?.[0] || '') : '', own = UNITS.has(cu) ? FIELD_UNITS[m.key]?.[cu] ?? null : m.scale || 1; // hücrede yazan birim ("0,03 A") başlığınkinden önce gelir
+        const own = cellScale(raw, m); // hücrede yazan birim ("0,03 A") başlığınkinden önce gelir
         v = own == null ? [] : typeof raw === 'number' ? [raw] : decs[i] === '.' ? toNumList(String(raw).replace(/(?<![\d.,])[1-9],\d{3}(?![\d,])/g, (x) => x.replace(',', '')).replace(/,/g, '/')) : toNumList(decs[i] === ',' ? ungroup(raw) : raw);
         if (!v.length) { warnings.push({ row: rowNo, msg: t('{field}: sayı listesi değil ("{raw}")', { field: f.label, raw }) }); return; }
         if (own !== 1) v = v.map((x) => +(x * own).toPrecision(12));

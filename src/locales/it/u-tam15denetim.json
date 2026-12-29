@@ -1,0 +1,5 @@
+{
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "Per un circuito senza carico previsto, inserire Spare come descrizione",
+  "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "La tabella per {Vt} V/cella è valida con {n} celle per Umin = {U} V al massimo: se i carichi lo consentono, inserire questo valore nel campo Umin [V]",
+  "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "Il valore minimo dell'arco DC vale solo per la durata d'arco inserita: se il tempo di intervento è diverso alla corrente reale, l'energia può essere minore o maggiore"
+}
