@@ -24,8 +24,9 @@ test('localeNum: seçenekli toLocaleString ile aynı yazı (bütün diller, grup
   const r = rng(5), vals = [0, -0, 1, -1.005, 0.0004, 999.9995, 1234, 1234.5, 12345.678, 999999, 1e21, 1e-9];
   for (let i = 0; i < 60; i++) vals.push((r() - 0.5) * 10 ** (r() * 9 - 2));
   for (const loc of ['tr-TR', 'en-US', 'de-DE', 'fr-FR', 'es-ES', 'pl-PL', 'pt-PT', 'ru-RU', 'ar-EG', 'it-IT', 'nl-NL', 'de-CH']) for (const d of [0, 1, 2, 3, 4]) for (const g of [undefined, true, false]) for (const v of vals) {
-    assert.equal(localeNum(v, loc, d, g), v.toLocaleString(loc, { maximumFractionDigits: d, useGrouping: g }), `${loc} ${d} ${g} ${v}`);
-    if (g === undefined) assert.equal(localeNum(v, loc, d), v.toLocaleString(loc, { minimumFractionDigits: 0, maximumFractionDigits: d }));
+    const w = Math.abs(v) < 0.5 / 10 ** d ? 0 : v; // sıfıra yuvarlanan eksi değer "-0" yazılmaz (rc.8 deneme, arazi-8)
+    assert.equal(localeNum(v, loc, d, g), w.toLocaleString(loc, { maximumFractionDigits: d, useGrouping: g }), `${loc} ${d} ${g} ${v}`);
+    if (g === undefined) assert.equal(localeNum(v, loc, d), w.toLocaleString(loc, { minimumFractionDigits: 0, maximumFractionDigits: d }));
   }
 });
 
