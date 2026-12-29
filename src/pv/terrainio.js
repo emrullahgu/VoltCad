@@ -6,6 +6,7 @@
 // Okunamayan hiçbir satır sessizce atlanmaz: satır numarası ve nedeniyle `bad` listesindedir.
 import { t } from '../i18n.js';
 import { parseXml } from '../catalog-import.js';
+import { grouped, groupedWhy } from './numgroup.js';
 
 /** Dosya baytları → metin: UTF-16 (BOM'lu), UTF-8 (kesin), olmazsa windows-1254 (main.js decodeText kuralı) */
 export function decodeTerrainText(buffer) {
@@ -20,9 +21,6 @@ export function decodeTerrainText(buffer) {
 const linesOf = (text) => String(text ?? '').replace(/^\uFEFF/, '').replace(/\x1A/g, '').split(/\r\n|\r|\n/); // \x1A: DOS dosya sonu
 /** Sayı kuralı importPoints ile aynıdır: ondalık ',' ya da '.', binlik ayraç yok. Sayı değilse null */
 const num = (s) => { const q = s.replace(',', '.'); return /^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(q) && Number.isFinite(+q) ? +q : null; };
-/** Binlik ayraçlı sayı (482.000,92 ya da 482,000.92). Okunmaz: aynı dosyadaki "1.000" bin mi bir mi, bilinemez */
-const grouped = (s) => /^[-+]?\d{1,3}(?:(?:\.\d{3})+,\d+|(?:,\d{3})+\.\d+|(?:\.\d{3}){2,}|(?:,\d{3}){2,})$/.test(s ?? '');
-const groupedWhy = () => t('sayılarda binlik ayracı var: Excel\'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)');
 const numCount = (r) => r.reduce((n, c) => n + (num(c) != null), 0);
 const isInt = (s) => /^\d+$/.test(s);
 

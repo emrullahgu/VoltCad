@@ -2,8 +2,11 @@
 // Saf mantık, DOM yok. Pano ve koruma kuralları raporda her zaman denetlenir; öbür hesaplar yalnız rapor kutusu işaretliyse.
 const any = (o, f = (x) => x?.report) => Object.values(o && typeof o === 'object' ? o : {}).some(f);
 const net = (x) => !!x && x.report !== false; // ağ çalışmaları: kutusu kapatılmamış kayıt
-/** Tasarım listesi: bütün tasarımlar raporda ya da ileti rapordaki tasarımın adını taşıyor */
-const designs = (all, inRep, f) => { const l = (Array.isArray(all) ? all : []).filter(Boolean), on = l.filter(inRep); return on.length > 0 && (on.length === l.length || on.some((d) => String(f.message).includes(d.name || d.id))); };
+/** Tasarım listesi: bütün tasarımlar raporda ya da iletide adı geçen tasarım raporda ("FV dizi 1" adı "FV dizi 10" iletisinde de geçer: en uzun ad esastır) */
+const designs = (all, inRep, f) => {
+  const l = (Array.isArray(all) ? all : []).filter(Boolean), on = l.filter(inRep), name = (d) => String(d.name || d.id), hit = l.filter((d) => String(f.message).includes(name(d))), n = Math.max(0, ...hit.map((d) => name(d).length));
+  return on.length > 0 && (on.length === l.length || hit.some((d) => name(d).length === n && on.includes(d)));
+};
 
 /** Kural paketi → bulgunun hesabı rapora yazılıyor mu (x: project.ext) */
 const IN_REPORT = {

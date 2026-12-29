@@ -87,7 +87,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     tOut('Koşul: Ib ≤ In ≤ Iz′,  Iz′ = Iz · kθ · kg  (IEC 60898 / 60947-2 cihazlarında I2 ≤ 1,45·Iz kendiliğinden sağlanır)'),
     tOut('Zs = Ze + √(R² + X²),  R = c · L/(k·S) + c · L/(k·S_PE),  X = 2 · x′ · L/1000   (c: iletkenin işletme sıcaklığındaki direnç kabulü; PVC ~70 °C: 1,2, XLPE/EPR 90 °C: 1,28)'),
     tOut('Σ%e (kaynaktan) = üst panonun Σ%e değeri + besleme %e + devre %e'),
-    tOut('Besleme %e dengeli yük içindir; Σ%e sınırı ayrıca en yüklü fazda, nötr akımının düşümüyle birlikte denetlenir'),
+    tOut('Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir'),
     tOut('n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır'),
   ]) D.para(line, 9, { indent: 4, gap: 0.6 });
   D.space(2);
@@ -150,7 +150,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const icn = icnStatus(p, r).ok;
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
     D.kv([
-      [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: feedPctText(r, f), cum: f(known(r, r.cumFeed)) }) + (!r.cumUnk && r.cumFeedMax > r.cumFeed + 0.005 ? tOut(' (en yüklü fazda {v})', { v: f(r.cumFeedMax) }) : '')],
+      [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: feedPctText(r, f), cum: feedPctText(r, f, true) })],
       [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(r.ks)}`, pt: f(r.Pt), cos: cosAvg(r, f), it: lowI(r, f(r.It, 1)), imax: lowI(r, f(r.Imax, 1)), main: mainAmp(r, f) ?? '?' }) + (mainModeNote(r, f, tOut) ? `. ${mainModeNote(r, f, tOut)}` : '')],
       [tOut('Faz yükleri'), tOut('L1 {l1} kW · L2 {l2} kW · L3 {l3} kW, dengesizlik %{u}', { l1: f(r.phases.L1), l2: f(r.phases.L2), l3: f(r.phases.L3), u: f(r.unbalance, 1) })],
       [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],

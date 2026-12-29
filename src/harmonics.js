@@ -589,7 +589,7 @@ export function spectrumSvg(r, { theme = 'dark', width = 640, height = 260 } = {
   }
   for (const x of bars) {
     const x0 = r2(X(x.h) - bw / 2), y0 = r2(Y(0)), yt = r2(Y(x.pctI1)), hgt = y0 - yt, rr = Math.min(2, bw / 2, hgt);
-    const tip = `h = ${x.h} (${fmtTR(x.h * r.f, 0)} Hz): Ih = ${fmtTR(x.I, 2)} A, ${pctOut(fmtTR(x.pctI1, 2))} I1, ${pctOut(fmtTR(x.pctIL, 2))} IL${x.lim != null ? (x.okI ? tOut(', IEEE 519 sınırı %{lim} IL', { lim: fmtTR(x.lim, 2) }) : tOut(', IEEE 519 sınırı %{lim} IL — AŞILDI', { lim: fmtTR(x.lim, 2) })) : ''}`;
+    const tip = `h = ${x.h} (${fmtTR(x.h * r.f, 0)} Hz): Ih = ${fmtTR(x.I, 2)} A, ${pctOut(fmtTR(x.pctI1, 2))} I1, ${pctOut(fmtTR(x.pctIL, 2))} IL${x.lim != null ? (x.okI !== false ? tOut(', IEEE 519 sınırı %{lim} IL', { lim: fmtTR(x.lim, 2) }) : tOut(', IEEE 519 sınırı %{lim} IL — AŞILDI', { lim: fmtTR(x.lim, 2) })) : ''}`;
     o.push(`<path d="M${x0},${y0}V${r2(yt + rr)}Q${x0},${yt} ${r2(x0 + rr)},${yt}H${r2(x0 + bw - rr)}Q${r2(x0 + bw)},${yt} ${r2(x0 + bw)},${r2(yt + rr)}V${y0}Z" fill="${T.series}"><title>${esc(tip)}</title></path>`);
   }
   for (const l of lims) {
@@ -739,7 +739,7 @@ export function harmonicEntities(r, { at = [0, 0], th = 2.5, layer = LAYER, titl
   text(tOut('Harmonik tablosu (akım bulunan mertebeler)'), tx, ty, th);
   ty -= th * 0.8;
   const rowH = th * 1.6;
-  const tRows = [cols.map((c) => c[0]), ...bars.map((b) => [b.h, f(b.I, 2), f(b.pctI1, 2), f(b.pctIL, 2), b.lim != null ? f(b.lim, 2) + (b.okI ? '' : ' !') : '—',
+  const tRows = [cols.map((c) => c[0]), ...bars.map((b) => [b.h, f(b.I, 2), f(b.pctI1, 2), f(b.pctIL, 2), b.lim != null ? f(b.lim, 2) + (b.okI !== false ? '' : ' !') : '—',
     f(b.Z, 5), f(b.pctV, 2) + (b.okV ? '' : ' !'), b.vlim != null ? f(b.vlim, 1) : '—'])];
   tRows.push(['', `THDi ${pctOut(f(r.THDi, 2))}`, '', `TDD ${pctOut(f(r.TDD, 2))}`, '', `THDv ${pctOut(f(r.THDv, 2))}`, '', '']);
   const tTop = ty;
@@ -853,7 +853,7 @@ export function harmonicsReport(D, st, ctx = {}) {
   D.table([{ t: 'h', w: 5, align: 'right' }, { t: 'Ih A', w: 10, align: 'right' }, { t: 'Ih/I1 %', w: 9, align: 'right' }, { t: 'Ih/IL %', w: 9, align: 'right' }, { t: tOut('Sınır % IL'), w: 9, align: 'right' },
     { t: '|Z(h)| mΩ', w: 11, align: 'right' }, { t: '|Z|/|Zs|', w: 9, align: 'right' }, { t: 'Vh V', w: 9, align: 'right' }, { t: 'Vh %', w: 8, align: 'right' }, { t: tOut('Sınır %'), w: 8, align: 'right' }],
   rows.map((x) => ({ cells: [String(x.h), f(x.I, 2), f(x.pctI1, 2), f(x.pctIL, 2), x.lim != null ? f(x.lim, 2) : '—', f(x.Z * 1000, 3), f(x.amp, 2), f(x.V, 2), f(x.pctV, 2), x.vlim != null ? f(x.vlim, 1) : '—'],
-    colors: [null, null, null, red(x.okI), null, null, null, null, red(x.okV), null] })), { pt: 7 });
+    colors: [null, null, null, red(x.okI !== false), null, null, null, null, red(x.okV), null] })), { pt: 7 });
   const ie = r.ieee;
   const line = (s, ok) => D.para(s, 8.8, { bold: true, color: ok == null ? null : ok ? RC.ok : RC.bad, gap: 0.6 });
   const say = (ok) => (ok == null ? `${tOut('KONTROL EDİLEMEDİ')} (${ieeeMissing(ie, tOut)})` : ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL'));
