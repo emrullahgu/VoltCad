@@ -296,6 +296,7 @@ registerReportSection((D, ctx = {}) => {
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
     if (r.utp?.method) reportFinding(ctx, { code: 'TOPRAK.VERI', severity: 'unchecked', message: tOut('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi'), clause: '', fix: null });
+    else ctx.optional?.push(`${tOut('Topraklama ağı')}: UTp (EN 50522)`); // bölüm "kontrolü yapılmamıştır" yazar: sonuçta da adıyla
     D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.textOut || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
   }
   for (const tl of r.warningsOut || r.warnings) D.para(tOut('Uyarı: ') + toOut(tl), 8, { color: WARNC, gap: 0.4 });

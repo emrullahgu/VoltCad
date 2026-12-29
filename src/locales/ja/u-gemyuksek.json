@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title}: 不適合 — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title}: 確認不可 — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title}: 結果が古いため再計算してください — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "この結果は古い内容です。計算の後に系統モデル、分電盤リスト、または設定が変更されました。「{button}」を押してください。",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "図面を変更できませんでした（読み込み専用、または操作が拒否されました）。配置は図面に書き込まれていません",
+  "arazi ve taşıyıcı denetimleri": "地形と架台のチェック",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "入力は架空の例のデータです — プロジェクトの結果ではありません",
+  "yük listesi panolardan alındıktan sonra değişti": "分電盤から取得した後に負荷リストが変更されました"
+}

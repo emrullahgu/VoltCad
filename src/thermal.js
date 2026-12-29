@@ -645,10 +645,11 @@ export function thermalAnalysis(pn, res, st, opts = {}) {
     if (bus.ok) { bus.Iload = losses.Imax; bus.thetaLoad = thetaBar; bus.checkMode = st.bus.check === 'load' ? 'load' : 'In'; }
   }
   const warnings = r?.ok ? [...r.warnings] : [];
+  let scope = null; // yöntemin kapsamı dışında kalan pano: hesap sonucu doğrulama sayılmaz (raporun sonucuna gider)
   if (usePanel) {
     const over = losses.rows.filter((x) => x.kind === 'device' && !x.off && x.In > 0 && x.Ib > 0.8 * x.In + 1e-9);
     if (over.length) warnings.push(tnOut('{n} cihazda Ib > %80 In ({devices}) — {ref} koşulu sağlanmıyor', over.length, { devices: over.slice(0, 4).map((x) => x.label.split(' (')[0]).join(', ') + (over.length > 4 ? '…' : ''), ref: REFS.load80 }));
-    if (losses.main > 1600) warnings.push(tOut('Pano anma akımı {main} A > 1600 A: hesapla doğrulama kapsam dışı — {test}', { main: losses.main, test: REFS.test }));
+    if (losses.main > 1600) warnings.push(scope = tOut('Pano anma akımı {main} A > 1600 A: hesapla doğrulama kapsam dışı — {test}', { main: losses.main, test: REFS.test }));
     else if (losses.main > 630 && r?.ok && r.parts === 0) warnings.push(tOut('Anma akımı > 630 A: doğrulama {ref} kapsamındadır', { ref: REFS.verify.split(' / ')[1] }));
   }
   // d3c/cabcheck: cihaz yükseklikleri verilirse her cihazın çevre havası sıcaklığı (Δt profili)
@@ -658,7 +659,7 @@ export function thermalAnalysis(pn, res, st, opts = {}) {
     const hot = devices.filter((d) => d.ok === false);
     if (hot.length) warnings.push(tnOut('{n} cihazın bulunduğu yükseklikte iç hava {t} °C > sınır ({devices})', hot.length, { t: fmtN(Math.max(...hot.map((d) => d.T)), 1), devices: hot.slice(0, 4).map((d) => d.tag || d.key).join(', ') + (hot.length > 4 ? '…' : '') }));
   }
-  return { ok: !!r?.ok, r, losses, bus, warnings, thetaBar, usePanel: !!usePanel, errors: r?.errors || [], devices };
+  return { ok: !!r?.ok, r, losses, bus, warnings, scope, thetaBar, usePanel: !!usePanel, errors: r?.errors || [], devices };
 }
 
 // ---------------- d3c/cabcheck: yüksekliğe göre iç hava sıcaklığı ----------------

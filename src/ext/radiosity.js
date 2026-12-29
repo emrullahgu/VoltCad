@@ -26,6 +26,7 @@ import { controlGroupOf, sanitizeLgrp, collectGroups } from '../light/scenes.js'
 import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
 import { replacedNote, resultKey, writeResults } from '../written.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 import { alanDenetimi } from '../karar.js';
@@ -292,9 +293,10 @@ registerReportSection((D, ctx) => {
   if (!m.size) return;
   const f = ctx?.f || fmtNO;
   D.heading(tOut('Radyozite (dolaylı bileşen) — oda yüzeyleri'), 2);
-  const rows = [];
+  const rows = [], bayat = [];
   for (const sol of m.values()) {
     const st = staleReason(doc, sol, null);
+    if (st) bayat.push(sol.room.name);
     for (const s of surfaceSummary(sol)) {
       if (s.kind === 'obstacle') continue;
       rows.push([st ? tOut('{name} (bayat)', { name: sol.room.name }) : sol.room.name, surfLabel(s.surf), f(s.area, 1), f(s.rho, 2), f(s.Edir, 0), f(s.Eind, 0), f(s.E, 0), f(s.L, 1)]);
@@ -302,6 +304,7 @@ registerReportSection((D, ctx) => {
   }
   D.table([{ t: tOut('Oda'), w: 18 }, { t: tOut('Yüzey'), w: 18 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'ρ', w: 7, align: 'right' }, { t: 'Edir lx', w: 10, align: 'right' },
     { t: 'Eind lx', w: 10, align: 'right' }, { t: 'E lx', w: 10, align: 'right' }, { t: 'L cd/m²', w: 10, align: 'right' }], rows, { pt: 7.5 });
+  sectionVerdict(ctx, tOut('Radyozite (dolaylı bileşen) — oda yüzeyleri'), { stale: bayat });
   D.para(tOut('Kabuller: {text}', { text: ASSUME.map((a) => tOut(a)).join(' ') }), 8.5, { color: '0.3 0.3 0.35' });
 });
 

@@ -665,7 +665,7 @@ function finish(A, regs, addIssue) {
       }
       case 'scRatio': {
         const Sk = pccSk();
-        if (!Sk || !tot.Sr) { out.note = t('S"k ya da ΣSr yok'); break; }
+        if (!Sk || !tot.Sr) { out.miss = !Sk; out.note = t('S"k ya da ΣSr yok'); break; }
         out.actual = (Sk * 1e3) / tot.Sr;
         out.ok = out.actual >= c.value - 1e-9;
         if (!out.ok) fail(`S"k / ΣSr = ${nf(out.actual, 1)} < ${nf(c.value, 1)} (S"k ≈ ${nf(Sk, 2)} MVA)`);
@@ -673,7 +673,7 @@ function finish(A, regs, addIssue) {
       }
       case 'skShare': {
         const Sk = pccSk();
-        if (!Sk) { out.note = t('S"k yok'); break; }
+        if (!Sk) { out.miss = true; out.note = t('S"k yok'); break; }
         out.actual = (100 * tot.Sr) / (Sk * 1e3);
         out.ok = out.actual <= c.value + 1e-9;
         if (!out.ok) fail(`ΣSr / S"k = %${nf(out.actual, 2)} > %${nf(c.value, 2)}`);
@@ -687,7 +687,7 @@ function finish(A, regs, addIssue) {
     // boyu / kesiti girilmemiş giriş ya da besleme kablosu 0 Ω alındı: gerilim sapması ve S"k olduğundan iyi çıkar
     if (out.ok === true && A.unknown?.length && CABLE_KINDS.has(c.kind)) { out.ok = null; out.note = t('kablo uzunluğu / kesiti girilmemiş: {list}', { list: A.unknown.join(', ') }); }
     // kaynak ideal alındı: yükselme ve gerilim olduğundan küçük (OG bağlantı noktasındaki yükselme S"kQ'dan hesaplanır, trafo verisi gerekmez)
-    else if (out.ok === true && A.unknownSrc?.length && CABLE_KINDS.has(c.kind) && !(c.kind === 'voltageRise' && A.pcc?.level === 'OG')) { out.ok = null; out.note = t('kaynak verisi girilmemiş (trafo Sr, uk ya da S"kQ): {list}', { list: A.unknownSrc.join(', ') }); }
+    else if (out.ok === true && A.unknownSrc?.length && CABLE_KINDS.has(c.kind) && !(c.kind === 'voltageRise' && A.pcc?.level === 'OG')) { out.ok = null; out.miss = true; out.note = t('kaynak verisi girilmemiş (trafo Sr, uk ya da S"kQ): {list}', { list: A.unknownSrc.join(', ') }); }
   }
   // GESBAGLANTI ihracat sınırı ayarı kural satırından bağımsızdır: satır kapalıysa ya da kullanıcı kümesinde exportLimit
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)

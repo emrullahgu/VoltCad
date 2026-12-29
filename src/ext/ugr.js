@@ -17,6 +17,7 @@ import { linePath } from '../editor.js';
 
 import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { sayi, alanDenetimi } from '../karar.js';
 import { autoNameOut, todayIso } from '../i18nout.js';
@@ -363,8 +364,9 @@ registerReportSection((D, ctx) => {
     const rows = [], runs = currentRuns(S);
     for (const r of runs) r.eyes.forEach((E, i) => rows.push([i ? '' : autoNameOut(r.name), i ? '' : (r.used || '—'), String(i + 1), E.UGR == null ? '<10' : fmtUgr(E.UGR), `${f(E.az, 0)}°`, f(E.Lb, 1), E.LbSrc ? tOut(E.LbSrc) : '—', i ? '' : `${f(r.eyeH, 2)} m; ${r.sweep}; ρ ${r.rho.map((x) => f(x, 2)).join('/')}`]));
     D.table([{ t: tOut('Ad'), w: 12 }, { t: tOut('Armatür'), w: 14 }, { t: tOut('Nokta'), w: 6, align: 'right' }, { t: tOut('UGR maks'), w: 8, align: 'right' }, { t: tcOut('doğrultu', 'Yön'), w: 6, align: 'right' }, { t: 'Lb cd/m²', w: 8, align: 'right' }, { t: tOut('Lb kaynağı'), w: 16 }, { t: tOut('Göz / tarama / ρ'), w: 30 }], rows, { pt: 7.5 });
-    runNotes(D, runs);
+    runNotes(D, runs, ctx, tOut('Rahatsız edici kamaşma — UGR (CIE 117)'));
   }
+  sectionVerdict(ctx, tOut('Rahatsız edici kamaşma — UGR (CIE 117)'), { bad: S.tables.filter((x) => x.Lmax65 != null && x.limit && x.over).map((x) => `${x.typeId} (γ ≥ 65°)`) });
   for (const tt of S.tables) {
     D.para(tOut('UGR tablosu — {typeId}: {name} ({file}); 1000 lm normalize, bu tip için düzeltme {v}{correction} (Φ {actual} lm){v1}', { typeId: tt.typeId, name: tt.name, file: tt.file, v: tt.correction >= 0 ? '+' : '', correction: f(tt.correction, 2), actual: f(tt.actual, 0), v1: tt.Lmax65 != null ? tOut('; γ ≥ 65° en büyük parıltı {Lmax65} cd/m²{v}', { Lmax65: f(tt.Lmax65, 0), v: tt.limit ? tOut(' (sınır {limit}: {v})', { limit: f(tt.limit, 0), v: tt.over ? tOut('aşılıyor') : tOut('uygun') }) : '' }) : '' }), 9);
     D.table([{ t: 'X × Y', w: 10 }, ...REFL_HEAD.map((x) => ({ t: tOut('en {x}', { x }), w: 9, align: 'right' })), ...REFL_HEAD.map((x) => ({ t: tOut('boy {x}', { x }), w: 9, align: 'right' }))],

@@ -15,6 +15,7 @@ import { readPanOnd } from '../pv/import-panond.js';
 import { checkDesign, stringOptions, normalizeDesign, worstStatus, designVerdict, DEFAULTS, REFS, REV_FACTORS, KI_MIN } from '../pv/strings.js';
 import { pvSummary, PV_KIND_LABEL } from '../pv/schema.js';
 import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
+import { reportUnchecked, sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tName } from '../i18n-data.js';
@@ -316,7 +317,7 @@ export function reportSection(D, ctx = {}) {
     if (!d?.report) continue;
     const r = designResult(d);
     D.heading(tOut('FV string boyutlandırma — {name}', { name: d.name || d.id }), 2);
-    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.map((e) => toOut(e)).join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV string ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
+    if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.map((e) => toOut(e)).join('; ') }), 9, { color: BAD }); reportUnchecked(ctx, tOut('FV string ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     const L = r.limits, T = r.totals, m = d.module, v = d.inverter;
     D.kv([
       [tOut('Modül'), `${nameOut(d.moduleLabel) || d.moduleId || '—'}: Pmax ${f(m.Pmax_W, 0)} W, Voc ${f(m.Voc_V)} V, Isc ${f(m.Isc_A)} A, Vmp ${f(m.Vmp_V)} V, Imp ${f(m.Imp_A)} A, βVoc ${f(m.betaVoc_pct, 3)} %/K`],
@@ -328,9 +329,11 @@ export function reportSection(D, ctx = {}) {
     D.table([{ t: tOut('Kod'), w: 14 }, { t: tOut('Denetim'), w: 72 }, { t: tOut('Durum'), w: 14 }],
       r.checks.map((c) => ({ cells: [c.code, toOut(c.message), c.ok === true ? tOut('uygun') : c.ok === null ? tOut('kontrol edilemedi') : c.severity === 'error' ? tOut('UYGUN DEĞİL') : c.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
     D.para(tOut('Sonuç: {v}', { v: designVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? OK : r.ok === false ? BAD : PDF_SEV.unchecked });
-    if (r.ok == null) ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: designVerdict(r, { out: true }) }));
+    if (r.ok == null) reportUnchecked(ctx, tOut('FV string ({name}): {message}', { name: d.name || d.id, message: designVerdict(r, { out: true }) }));
     for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: toOut(c.message) }));
-    if (!ctx.designs) for (const x of designDiffs(d.id, tOut)) D.para(tOut('Not: {note}', { note: x.text }), 7.6, { color: WARNC, gap: 0.3 });
+    const fark = ctx.designs ? [] : designDiffs(d.id, tOut);
+    for (const x of fark) D.para(tOut('Not: {note}', { note: x.text }), 7.6, { color: WARNC, gap: 0.3 });
+    sectionVerdict(ctx, tOut('FV string boyutlandırma — {name}', { name: d.name || d.id }), { notes: fark.map((x) => x.text) });
     for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, { std: savedOut(NOTE_P.std), inst: savedOut(NOTE_P.inst) }), 7.4, { color: '0.3 0.3 0.35' });
   }

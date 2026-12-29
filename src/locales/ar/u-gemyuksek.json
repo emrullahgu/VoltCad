@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title}: غير مطابق — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title}: تعذّر الفحص — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title}: النتيجة قديمة، أعد الحساب — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "هذه النتيجة قديمة: تغيّر نموذج الشبكة أو جدول اللوحة أو الإعدادات بعد الحساب. اضغط \"{button}\".",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "تعذّر تعديل الرسم (للقراءة فقط أو رُفضت العملية): لم يوضع التخطيط في الرسم",
+  "arazi ve taşıyıcı denetimleri": "فحوص التضاريس والهيكل الحامل",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "المدخلات بيانات مثال «افتراضية» — وليست نتيجة مشروع",
+  "yük listesi panolardan alındıktan sonra değişti": "تغيّرت قائمة الأحمال بعد أخذها من اللوحات"
+}

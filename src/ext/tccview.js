@@ -21,6 +21,7 @@ import { CLASS3, ICN3 } from '../tcc/gg.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
+import { reportUnchecked } from '../rules/calcfind.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang, numLocale } from '../i18n.js';
 import { alanDenetimi, geriAl, sayi } from '../karar.js';
 import { recordText } from '../catalog.js';
@@ -631,20 +632,20 @@ registerReportSection((D, ctx = {}) => {
   D.heading(tOut('Zaman–akım eğrileri ve seçicilik (TCC)'), 2);
   D.kv([[tOut('Ik maks / Ik min'), `${fA(R.Ikmax, true)} / ${fA(R.Ikmin, true)}${st.Ik.from === 'pano' ? tOut(' (pano {panel})', { panel: st.Ik.panel }) : ''}`], [tOut('Ölçüt'), tOut('t_en geç(alt) + Δt < t_en erken(üst); < 80 ms çakışmada üretici tablosu esas')]], 8.5, 34);
   const kimlik = idFixText(st, tOut);
-  if (kimlik) { D.para(kimlik, 8, { color: WARNC }); ctx.issues?.push(`TCC: ${kimlik}`); }
+  if (kimlik) { D.para(kimlik, 8, { color: WARNC }); reportUnchecked(ctx, `TCC: ${kimlik}`); }
   const eski = ikDriftText(st, tOut);
-  if (eski) { D.para(eski, 8, { color: WARNC }); ctx.issues?.push(`TCC: ${eski}`); }
-  for (const q of panelDrift(st, tOut)) { D.para(q.text, 8, { color: WARNC }); ctx.issues?.push(`TCC: ${q.text}`); }
+  if (eski) { D.para(eski, 8, { color: WARNC }); reportUnchecked(ctx, `TCC: ${eski}`); }
+  for (const q of panelDrift(st, tOut)) { D.para(q.text, 8, { color: WARNC }); reportUnchecked(ctx, `TCC: ${q.text}`); }
   D.table([{ t: tOut('Cihaz'), w: 26 }, { t: tOut('Model / ayarlar'), w: 50 }, { t: tOut('Veri kaynağı'), w: 24 }], st.devices.map((d) => [d.name + (d.locked ? tOut(' (kilitli)') : ''), deviceLabel(d, { out: true }), `${d.source.type}${d.source.ref ? ': ' + d.source.ref : ''}`]), { pt: 7.2 });
   drawChartPdf(D, { ...R.chart, legend: R.chart.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 100 });
   if (R.pairs.length) {
     D.table([{ t: tOut('Çift (üst → alt)'), w: 28 }, { t: tOut('Düzey'), w: 10 }, { t: 'Is', w: 10, align: 'right' }, { t: tOut('Açıklama'), w: 52 }],
       R.pairs.map((p) => ({ cells: [`${p.up.name} → ${p.down.name}`, levelTextOut(p.level), fA(p.Is, true), p.textOut], colors: [null, p.level === 'tam' ? OKC : p.level === 'yok' ? BADC : WARNC, null, null] })), { pt: 7 });
-    for (const p of R.pairs) if (p.res.rangeBad) ctx.issues?.push(`TCC: ${p.up.name} → ${p.down.name}: ${p.textOut}`); else if (p.level === 'yok') ctx.issues?.push(tOut('Seçicilik: {name} → {name2} seçici değil', { name: p.up.name, name2: p.down.name }));
+    for (const p of R.pairs) if (p.res.rangeBad || p.level === 'bilinmiyor' || p.res.noMax) reportUnchecked(ctx, `TCC: ${p.up.name} → ${p.down.name}: ${p.textOut}`); else if (p.level === 'yok') ctx.issues?.push(tOut('Seçicilik: {name} → {name2} seçici değil', { name: p.up.name, name2: p.down.name }));
   }
   for (const c of R.checks) for (const it of c.items) {
     D.para(`${c.name}: ${statusOut(it.status)} — ${it.text}`, 8, { color: it.status === 'ok' ? OKC : it.status === 'bad' ? BADC : WARNC, gap: 0.4 });
-    if (it.status === 'bad') ctx.issues?.push(`TCC: ${c.name} — ${it.text}`);
+    if (it.status === 'bad') ctx.issues?.push(`TCC: ${c.name} — ${it.text}`); else if (it.status !== 'ok') reportUnchecked(ctx, `TCC: ${c.name} — ${it.text}`);
   }
   D.para(tOut('Kabuller ve sınırlamalar: {text}', { text: `${tOut(NOTE)} ${tOut(NOTE_GG)}` }), 7.6, { color: '0.3 0.3 0.35' });
 });

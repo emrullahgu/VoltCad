@@ -27,6 +27,7 @@ import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
 import { isEmergencyOnly, droppedNote } from '../light/emergonly.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { autoNameOut, todayIso, srcOut, nameOut } from '../i18nout.js';
@@ -786,6 +787,9 @@ registerReportSection((D, ctx) => {
     r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale ? tOut('BAYAT') : r.ok === true ? tOut('uygun') : r.ok === false ? tOut('UYGUN DEĞİL') : r.reqEm != null || r.reqUo != null ? kararMetni(null, { out: true }) : '—']), { pt: 7.5 });
   const bayat = res.filter((r) => r.stale), eski = res.filter((r) => r.unverified);
   const eksik = res.filter((r) => r.skipped > 0);
+  const ad = (l) => l.map((r) => autoNameOut(r.name) || '—'), sinirli = (r) => r.reqEm != null || r.reqUo != null;
+  sectionVerdict(ctx, tOut('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)'), { bad: ad(res.filter((r) => !r.stale && r.ok === false)),
+    unk: ad(res.filter((r) => !r.stale && r.ok !== false && (r.skipped > 0 || r.unverified || (r.ok !== true && sinirli(r))))), stale: bayat.map((r) => `${ad([r])[0]} (${r.stale})`) });
   if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
   if (bayat.length) D.para(tOut('BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: bayat.map((r) => `${r.name || '—'} (${r.stale})`).join('; ') }), 9, { bold: true });
   if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: eski.map((r) => r.name || '—').join('; ') }), 9, { bold: true });

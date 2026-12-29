@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title}: non conforme — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title}: non verificabile — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title}: risultato non aggiornato, ricalcolare — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "Questo risultato non è aggiornato: il modello di rete, la tabella del quadro o le impostazioni sono cambiati dopo il calcolo. Premere \"{button}\".",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "Impossibile modificare il disegno (sola lettura od operazione rifiutata): il posizionamento non è stato inserito nel disegno",
+  "arazi ve taşıyıcı denetimleri": "verifiche del terreno e della struttura di supporto",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "i dati sono dati di esempio FITTIZI — non un risultato di progetto",
+  "yük listesi panolardan alındıktan sonra değişti": "l'elenco dei carichi è cambiato dopo l'acquisizione dai quadri"
+}

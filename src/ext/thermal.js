@@ -9,7 +9,7 @@ import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { lossExtrasFor } from './cabinet.js';
-import { sectionFailed, reportFinding } from '../rules/calcfind.js';
+import { sectionFailed, reportFinding, sectionVerdict } from '../rules/calcfind.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 const thOpts = (pn) => ({ lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } }, extra: lossExtrasFor(pn) });
 
@@ -301,6 +301,7 @@ export function reportSection(D, ctx = {}) {
       D.para(msg, 8.5, { color: BAD });
       sectionFailed(ctx, pn ? `${pn.name}: ${msg}` : msg);
     }
+    sectionVerdict(ctx, tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : tOut('elle girilen kayıp') }), { notes: [a.scope] });
     for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     D.para(note(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }

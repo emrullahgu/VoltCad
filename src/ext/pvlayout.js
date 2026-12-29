@@ -7,7 +7,7 @@
 // Kalıcılık: yerleşim kayıtları pano projesinin eklenti verisinde (extData('pvlayout') → .vcad); çizime işlenen modül
 // INSERT'leri, masa sınırları ve kablo hatları VOLTCAD XDATA'sında yerleşim kimliği (pvLayout) ve string adı (pvString) taşır.
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, registerXdataField, extData, getHost,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, registerXdataField, extData, getHost, registry,
 } from '../ext-api.js';
 import { layoutArray, LAYOUT_DEFAULTS, arrayFrame, ringArea, cleanRing, pointInRing } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
@@ -24,6 +24,7 @@ import { normalizeDesign } from '../pv/strings.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, tn, N_, numLocale, getLang, getOutLang, localeNum, fmtNum, tcOut } from '../i18n.js';
 import { girilen, sayi, pozitif, alanDenetimi, kararMetni } from '../karar.js';
 import { todayIso, savedOut, nameOut } from '../i18nout.js';
@@ -618,12 +619,14 @@ export function strayModules(doc, L) {
 
 /** Yerleşimi çizime işler (önceki çıktısı ve drop'taki nesneler silinir; tek geri alma adımı) */
 export function placeLayout(doc, L, k = toM(), drop = []) {
+  registry.sideState?.settle?.(doc); // pencerede az önce değişen ayar kendi adımında kalır (pvterrain.js settle)
   L.geom = liveGeom(L, doc);
   const res = computeLayout(L, k, doc);
   if (!res.layout.ok) return { ok: false, errors: res.layout.errors, res };
   // eski çıktı ancak yerine konacak bir yerleşim varsa silinir
   if (!res.layout.totals.modules) return { ok: false, errors: [res.layout.holes?.length ? t('Masa yeri var ama hepsi boş bırakıldı ({n} yer): nedenleri boş bırakılan yerlerde yazılıdır', { n: res.layout.holes.length }) : unitHint(doc) + t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün')], res };
   if (res.cabling?.missing) return { ok: false, errors: res.cabling.errors, res };
+  const defs = [doc.blocks, doc.layers].map((m) => [m, new Set(m.keys())]);
   ensureBlock(doc); ensureLayers(doc); ensureHoleLayers(doc, res.layout.holes);
   const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id).concat(drop.filter((id) => doc.items.has(id)));
   const ents = layoutEntities(L, res, k);
@@ -636,10 +639,15 @@ export function placeLayout(doc, L, k = toM(), drop = []) {
     s.out = Object.fromEntries([...Object.entries(s.out || {}).filter(([id]) => id !== L.id && s.layouts.some((q) => q.id === id)), ...(out ? [[L.id, out]] : [])]);
     persist();
   };
-  doc.commit(t('FV yerleşimi: {name}', { name: L.name }), [
+  const add = ents.map((e) => ({ id: newId(), before: null, after: e }));
+  const op = doc.commit(t('FV yerleşimi: {name}', { name: L.name }), [
     ...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })),
-    ...ents.map((e) => ({ id: newId(), before: null, after: e })),
+    ...add,
   ], { undo: () => set(was), redo: () => set(now), ownProject: true }); // çizilen engeller ve ayarlar kalır: "yeniden yerleştirin" uyarısı onlara bakar
+  if (!op || !add.some((c) => doc.items.has(c.id))) { // salt okunur çizim ya da kanca reddi: çizimde olmayan yerleşim yerleştirilmiş sayılmaz
+    if (!op) for (const [m, had] of defs) for (const x of [...m.keys()]) if (!had.has(x)) m.delete(x);
+    return { ok: false, errors: [t('Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi')], res };
+  }
   set(now);
   return { ok: true, res, removed: old.length, added: ents.length };
 }
@@ -1135,6 +1143,8 @@ export function reportSection(D, ctx = {}) {
     const live = [designConflict(L, tOut)?.text, ...((L.strings?.source === 'design' && diffs.get(L.strings.designId)) || []).filter((x) => x.gap || (x.id === L.id && !(Math.abs((S.kWp * 1000) / S.modules - (fin(L.module?.Pmax_W) ?? 0)) >= 0.01))).map((x) => x.text)], old = layoutStale(L), W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
     if (!hasKey(S)) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu kontrol edilemedi — GESYERLES ile yeniden yerleştirin'));
+    const st = S.terrain ? S.terrain.state : true, arazi = tOut('arazi ve taşıyıcı denetimleri');
+    sectionVerdict(ctx, tOut('FV yerleşimi — {name}', { name: L.name }), { bad: [st === false && arazi], unk: [st !== false && st !== true && arazi], stale: [old], notes: live });
     if (old) live.unshift(tOut('GÜNCEL DEĞİL: {note}', { note: old }));
     for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => savedOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(X ? NOTE_T : NOTE), 7.4, { color: '0.3 0.3 0.35' });

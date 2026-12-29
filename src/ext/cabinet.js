@@ -24,6 +24,7 @@ import { lossExtras } from '../cabinet/checks.js';
 import { schemForPanel, schemConsistency, doorPlacements, SCHEM_CODES, schemClause } from '../cabinet/schemdev.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
+import { reportFinding, sectionVerdict } from '../rules/calcfind.js';
 import { t, N_, tOut, tc, tcOut, withOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { toOut, clauseOut } from '../i18nout.js';
@@ -499,7 +500,9 @@ export function reportSection(D, ctx = {}) {
       const bad = f.severity === 'error' || f.severity === 'dimfail';
       D.para(`${sevText(f.severity, true)} · ${f.code}: ${toOut(f.message)} [${clauseOut(f.clause)}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
       if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: toOut(f.message) }));
+      else if (f.severity === 'warning' && ['PANO.INC', 'PANO.IP', 'PANO.ISI.CIHAZ', 'PANO.ACIKLIK'].includes(f.code)) reportFinding(ctx, { ...f, message: tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: toOut(f.message) }) }); // aşılan akım ya da sıcaklık, yetersiz koruma derecesi ya da montaj açıklığı
     }
+    sectionVerdict(ctx, tOut('Pano yerleşimi ve IEC 61439 kontrolleri — {name}', { name: pn.name }), { unk: A.findings.filter((f) => f.severity === 'unchecked').map((f) => toOut(f.message)) });
     D.para(NOTE(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

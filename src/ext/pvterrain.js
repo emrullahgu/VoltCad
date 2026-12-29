@@ -289,8 +289,8 @@ export function writeMesh(doc, st, k = toM()) {
   settle(doc);
   const old = meshIds(doc, st.T.id), layer = ensureLayer(doc, MESH_LAYER), ents = meshEntities(st.T, st.tin, k);
   for (const e of ents) e.layer = layer;
-  doc.commit(t('Arazi üçgen ağı: {name}', { name: st.T.name }), [...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), ...ents.map((e) => ({ id: newId(), before: null, after: e }))]);
-  return { added: ents.length, removed: old.length };
+  const op = doc.commit(t('Arazi üçgen ağı: {name}', { name: st.T.name }), [...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), ...ents.map((e) => ({ id: newId(), before: null, after: e }))]);
+  return op ? { added: ents.length, removed: old.length } : { added: 0, removed: 0 }; // salt okunur çizim: yazılmadı
 }
 /** Üçgen köşelerinin toplamı [x, y, z] (m) ve üçgen sayısı: eksilen, çoğalan ya da taşınan ağ için */
 function meshSum(faces) { const s = [0, 0, 0, 0]; for (const f of faces) { s[3]++; for (const p of f) for (let i = 0; i < 3; i++) s[i] += p[i]; } return s; }

@@ -29,6 +29,7 @@ import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
 import { pvlStore, computeLayout, layoutGap, layoutKey, drawnModules, designDiffs, outputDiff } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
+import { reportFinding, reportUnchecked, sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, N_, parseNum } from '../i18n.js';
 import { pctOut, todayIso, nameOut, dateTimeOut } from '../i18nout.js';
 import { alanDenetimi } from '../karar.js';
@@ -595,18 +596,21 @@ registerMenuItem({ label: t('GES yıllık verim ve öz tüketim…'), kbd: 'GESV
 export function reportSection(D, ctx = {}) {
   const S = ctx.summary || getHost()?.project?.()?.ext?.[KEY]?.lastSummary, f = fmtOut; // belge dilinde sayı: "1.699" İngilizce raporda 1,7 okunurdu
   if (!S || !(S.E_grid != null)) return;
-  D.heading(tOut('GES yıllık enerji verimi (GESVERIM)'), 2);
+  const baslik = tOut('GES yıllık enerji verimi (GESVERIM)');
+  D.heading(baslik, 2);
   const eksik = yieldIncomplete(S, { out: true });
   if (eksik) D.para(eksik, 9, { color: '0.6 0.2 0.1' });
   const X = S.terrain, cek = X ? carrierText(X, tOut) : '';
   if (cek) D.para(cek, 9, { color: '0.6 0.2 0.1' });
+  if (cek && (X.state === false || X.bad > 0)) reportFinding(ctx, { code: 'RPT.CALC', severity: 'error', message: `${baslik}: ${cek}`, clause: '', fix: null });
+  sectionVerdict(ctx, baslik, { notes: [eksik, cek && !(X.state === false || X.bad > 0) && cek] });
   const known = String(S.fp || '').startsWith(FP);
-  if (!known) D.para(tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği kontrol edilemedi — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
+  if (!known) { const x = tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği kontrol edilemedi — GESVERIM ile yeniden hesaplayın.'); D.para(x, 9, { color: '0.6 0.2 0.1' }); sectionVerdict(ctx, baslik, { notes: [x] }); }
   if (known ? yieldStale(S.fp) : !ctx.summary && oldStale(S)) {
     const x = X ? tOut('BAYAT: arazi yerleşimi, tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.') : tOut('BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.');
-    D.para(x, 9, { color: '0.6 0.2 0.1' }); ctx.issues?.push(x);
+    D.para(x, 9, { color: '0.6 0.2 0.1' }); reportUnchecked(ctx, x);
   }
-  if (S.designId && !ctx.summary) for (const x of diffTexts(designDiffs(S.designId, tOut), layoutGap(S.designId))) D.para(x, 9, { color: '0.6 0.2 0.1' });
+  if (S.designId && !ctx.summary) for (const x of diffTexts(designDiffs(S.designId, tOut), layoutGap(S.designId))) { D.para(x, 9, { color: '0.6 0.2 0.1' }); sectionVerdict(ctx, baslik, { notes: [x] }); }
   D.kv([
     [tOut('Sistem / iklim'), `${S.system || '—'} · ${nameOut(S.weather) || '—'}`],
     [tOut('Şebekeye verilen'), tOut('{mwh} MWh/yıl ({yf} kWh/kWp)', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0) })],

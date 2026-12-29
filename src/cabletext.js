@@ -32,7 +32,7 @@ const AL_CODE = /^(NA2[XY]|NAY(?=[2YCBFRKd-]|$)|NAX|NAKB|NFA|YAV|YAX|YAK[YX]|AYK
 const CU_CODE = /^(NYM|NYY|NYC|N2X|NHXMH|H0[1357]|YVV|YMVK|YXV|NYA|NYAF)/i;
 
 /** Addaki sözcükler, önlerindeki paralel çarpanı ve ayrı yazılan ikinci kablo ("… + H07V-K 1x16") olmadan: "2x(N2XH 4x95)" → ['N2XH', '4x95'] */
-export const codeWords = (s) => String(s).split(/[+&]\s*(?=(?:\d+\s*[xX×*хХ]\s*\(?\s*)?\p{L})/u)[0].split(/[\s()（）]+/).map((w) => w.replace(/^\d+[xX×*хХ]/, '')).filter(Boolean);
+export const codeWords = (s) => String(s).split(/[+&]\s*(?=(?:\d+\s*[xX×*хХ]\s*\(?\s*)?\p{L})/u)[0].split(/[\s()（）[\]]+/).map((w) => w.replace(/^\d+[xX×*хХ]/, '')).filter(Boolean);
 
 /** Kablo adından iletken malzemesi: 'Al' | 'Cu' | null (bilinmiyor) */
 export function materialOf(cable) {
