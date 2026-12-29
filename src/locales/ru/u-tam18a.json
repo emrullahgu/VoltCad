@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v} (из щита)",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "Наибольший ток замыкания на землю: селективность защиты от замыканий на землю (G) расцепителей ETU сравнивается до этого тока. Если поле пустое, а значения Ik взяты из щита, используется результат KISADEVRE",
+  "Ik1 maks, toprak [kA]": "Ik1 макс., земля [кА]",
+  "Ik maks bilinmiyor": "Ik макс. неизвестен",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "наибольший ток замыкания на землю (Ik1 макс.) не введён",
+  "tam seçici — en büyük toprak arızası akımı {I}": "полная селективность — наибольший ток замыкания на землю {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "полосы не пересекаются до {I}, {why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik мин. ({min}) больше наибольшего тока замыкания на землю ({max})",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "ток повреждения {I} ниже уставки G ({pick}) нижестоящего аппарата",
+  "Toprak arızası (G): {text}": "Замыкание на землю (G): {text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "Этой паре соответствует несколько разных строк таблицы производителя ({list}); таблица не использована, запишите имя в строке точно как имя аппарата",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "Строка \"{row}\" совпала только по похожему имени, проверьте",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}: введите значение больше нуля",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik мин. ({min} А) больше Ik макс. ({max} А); проверьте значения и единицы",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} А: самое позднее отключение {t} > {lim} с, адиабатическое уравнение неприменимо — проверить не удалось. При этом токе кабель должна защищать защита от перегрузки: In ≤ Iz и I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "В этом расчёте были аппараты с одинаковым идентификатором; они разделены: {list}. Предыдущая версия рассчитывала один вместо другого; результаты селективности и проверок могли измениться, проверьте их снова"
+}

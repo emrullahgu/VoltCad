@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v} (z rozdzielnicy)",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "Największy prąd zwarcia doziemnego: selektywność ziemnozwarciowa (G) wyzwalaczy ETU jest porównywana do tego prądu. Jeśli pole jest puste, a wartości Ik pobrano z rozdzielnicy, używany jest wynik KISADEVRE",
+  "Ik1 maks, toprak [kA]": "Ik1 maks., ziemia [kA]",
+  "Ik maks bilinmiyor": "Ik maks. nieznany",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "nie podano największego prądu zwarcia doziemnego (Ik1 maks.)",
+  "tam seçici — en büyük toprak arızası akımı {I}": "pełna selektywność — największy prąd zwarcia doziemnego {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "pasma rozdzielone do {I}, {why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik min ({min}) jest większy niż największy prąd zwarcia doziemnego ({max})",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "prąd zwarcia {I} jest poniżej progu G ({pick}) urządzenia podrzędnego",
+  "Toprak arızası (G): {text}": "Zwarcie doziemne (G): {text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "Do tej pary pasuje kilka różnych wierszy tabeli producenta ({list}); tabeli nie użyto, wpisz w wierszu nazwę identyczną z nazwą urządzenia",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "Wiersz \"{row}\" pasuje tylko przez podobną nazwę, sprawdź",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}: wpisz wartość większą od zera",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik min ({min} A) jest większy niż Ik maks. ({max} A); sprawdź wartości i ich jednostki",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} A: najpóźniejsze wyłączenie {t} > {lim} s, równanie adiabatyczne nie ma zastosowania — nie można sprawdzić. Przy tym prądzie kabel musi chronić zabezpieczenie przeciążeniowe: In ≤ Iz oraz I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "To opracowanie zawierało urządzenia o tym samym identyfikatorze; rozdzielono je: {list}. Poprzednia wersja obliczała jedno zamiast drugiego; wyniki selektywności i kontroli mogły się zmienić, sprawdź je ponownie"
+}

@@ -13,6 +13,7 @@
 import { inkOn } from './chartink.js';
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { evaluatePair, confirmText, instantText, basisText } from './tcc/coord.js';
+import { rangeText } from './tcc/overlays.js';
 import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
 import { breakingCapacity } from './catalog.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, getLang } from './i18n.js';
@@ -137,7 +138,7 @@ function tccScan(up, down, Ik) {
   if (!DELAY_CACHE.has(key)) {
     if (DELAY_CACHE.size > 500) DELAY_CACHE.clear();
     const r = evaluatePair(tccFromLegacy(up), tccFromLegacy(down), { Ikmax: Ik });
-    DELAY_CACHE.set(key, { level: r.level, first: r.overloadOverlap && r.reason !== 'ani' ? r.Is : null, confirm: r.confirm });
+    DELAY_CACHE.set(key, { level: r.level, first: r.overloadOverlap && r.reason !== 'ani' && !r.noMax ? r.Is : null, confirm: r.confirm });
   }
   return DELAY_CACHE.get(key);
 }
@@ -210,7 +211,7 @@ function tccResult(u, d, Ik, opts) {
   const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt, Un: opts.Un });
   const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'kısmi?' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;
-  const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('kontrol edilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
+  const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('kontrol edilemedi: {note}'), { note: (r.rangeBad ? rangeText(r.Ikmin, r.Ikmax, tr) : r.notes[0]) || tr(N_('cihaz verisi eksik')) })
     : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) + confirmText(r.confirm, tr) : levelTextTcc(r, fa, tr));
   const text = textFor(t);
   return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.level === 'bilinmiyor' ? 'Ik' : r.reason || null, ...(r.confirm?.length ? { confirm: r.confirm } : {}), ...(r.reason === 'gecikmeli' ? { first: r.IsCurve } : {}), downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };

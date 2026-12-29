@@ -11,9 +11,11 @@ import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { logspace } from './envelope.js';
 import { ggConventional } from './fuse.js';
 import { i2tInRange, provenBound } from './gg.js';
-import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
+import { decimalSep, getOutLang, t, tOut, N_ } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
+/** Adyabatik bağıntının (k·S/I)² geçerli olduğu açma süresi mi (IEC 60364-4-43 434.5.2: t ≤ 5 s) — TCC ve Hesap sekmesindeki ısıl dayanım hesabı aynı sınırı kullanır */
+export const adiabaticOk = (ts) => +ts <= P.cable.tMaxAdiabatic * (1 + 1e-9);
 const num = (v, d = null) => (v === '' || v == null || !isFinite(+v) ? d : +v);
 
 /**
@@ -71,6 +73,7 @@ export function trafoOverlay(T = {}, { out = false } = {}) {
   const Zt = (uk / 100) * U * U / Sr;
   const Zs = num(T.SkQ, 0) > 0 ? (U * U) / (num(T.SkQ) * 1e6) : 0;
   const Ith = U / (SQ3 * (Zt + Zs));
+  if (!(num(T.tk, P.trafo.tk) > 0)) return { error: t('{ad}: sıfırdan büyük bir değer girin', { ad: t('Dayanım süresi [s]') }), pts: [] };
   const tk = num(T.tk, P.trafo.tk), kI = num(T.inrushK, P.trafo.inrushK), tI = num(T.inrushT, P.trafo.inrushT);
   const IaExt = Math.max(2 * Ir, Ith / Math.sqrt(1000 / tk));
   const pts = logspace(IaExt, Ith, 30).map((I) => [I, tk * (Ith / I) ** 2]);
@@ -84,8 +87,11 @@ export function trafoOverlay(T = {}, { out = false } = {}) {
 export function motorOverlay(m = {}, { out = false } = {}) {
   let In = num(m.In, null);
   if (!(In > 0) && num(m.P, 0) > 0) { const U = num(m.U, 400), cos = num(m.cos, 0.85), eta = num(m.eta, 0.9); In = (num(m.P) * 1000) / (SQ3 * U * cos * eta); }
-  if (!(In > 0)) return { error: t('Motor In (ya da P) gerekli'), pts: [] };
+  if (!(In > 0 && isFinite(In))) return { error: t('Motor In (ya da P) gerekli'), pts: [] };
   const kst = num(m.kst, P.motor.kst), tst = num(m.tst, P.motor.tst), pk = num(m.peakK, P.motor.peakK), tpk = num(m.tPeak, P.motor.tPeak);
+  // boş alan ön ayarı kullanır; yazılmış 0 ya da eksi değer 0 A'de denetim demektir, "uygun" kanıtı olamaz
+  const bad = [['Ist/In', kst], [t('Yol alma süresi [s]'), tst], [t('Tepe/Ist (kabul)'), pk], [t('Tepe süresi [s]'), tpk]].filter(([, v]) => !(v > 0)).map(([n]) => n);
+  if (bad.length) return { error: t('{ad}: sıfırdan büyük bir değer girin', { ad: bad.join(', ') }), pts: [] };
   const Ist = kst * In, Ipk = pk * Ist;
   const pts = [[In, 1e4], [In, tst], [Ist, tst], [Ist, tpk], [Ipk, tpk], [Ipk, 1e-3]];
   return { kind: 'motor', In, Ist, Ipk, tst, tpk, pts, label: m.label || `Motor In ${sepOf(+In.toFixed(1), out)} A, Ist ${sepOf(kst, out)}·In / ${sepOf(tst, out)} s` };
@@ -111,6 +117,9 @@ export function ikFromPanelResult(r) {
 
 // ---------------------------------------------------------------- kontroller
 
+/** Akım aralığı ters: Ik min > Ik maks (değerler yer değiştirmiş ya da birimi yanlış); hiçbir karşılaştırma yapılmaz */
+export const rangeBad = (lo, hi) => +lo > 0 && +hi > 0 && +lo > +hi * (1 + 1e-9);
+export const rangeText = (lo, hi, T = t) => T(N_('Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin'), { min: Math.round(lo), max: Math.round(hi) });
 const tS = (v) => (v == null ? '—' : isFinite(v) ? `${+v.toPrecision(3)} s` : t('açmıyor'));
 
 /**
@@ -132,6 +141,7 @@ export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null, U
     }
     if (In > 0) out.push({ key: 'In', status: In <= ov.Iz * (1 + 1e-9) ? 'ok' : 'bad', text: t('Aşırı yük: In/Ir = {In} A {op} Iz = {Iz} A', { In: +(+In).toFixed(1), op: In <= ov.Iz ? '≤' : '>', Iz: ov.Iz }) });
   }
+  if (rangeBad(Ikmin, Ikmax)) { out.push({ key: 'Ik', status: 'unchecked', text: rangeText(Ikmin, Ikmax) }); return out; }
   const pts = [];
   if (Ikmin > 0) pts.push(['Ik min', +Ikmin]);
   if (Ikmax > 0) pts.push(['Ik maks', +Ikmax]);
@@ -145,8 +155,13 @@ export function cableCheck(model, ov, { Ikmin = null, Ikmax = null, In = null, U
       else out.push({ key: nm, status: i2t <= ov.k2S2 ? 'ok' : 'bad', text: `${nm} = ${Math.round(I)} A: I²t = ${Math.round(i2t)} ${i2t <= ov.k2S2 ? '≤' : '>'} k²S² = ${Math.round(ov.k2S2)} A²s` });
       continue;
     }
+    // 5 s'den uzun açmada (kS/I)² dayanım süresi değildir; kablo sınırına ilk 5 s içinde ulaşıyorsa sonuç yine kesindir
+    if (!adiabaticOk(tt) && !(tc != null && adiabaticOk(tc))) {
+      out.push({ key: nm, status: 'unchecked', long: true, text: t('{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)', { name: nm, I: Math.round(I), t: tS(tt), lim: P.cable.tMaxAdiabatic }) });
+      continue;
+    }
     const ok = tc != null && tt <= tc * (1 + 1e-9);
-    out.push({ key: nm, status: ok ? 'ok' : 'bad', text: t('{name} = {I} A: en geç açma {t} {op} kablo dayanımı (kS/I)² = {tc}{note}', { name: nm, I: Math.round(I), t: tS(tt), op: ok ? '≤' : '>', tc: tS(tc), note: tc > P.cable.tMaxAdiabatic ? t(' (t > 5 s: adyabatik bağıntı geçerli değil, aşırı yük koşuluna bakın)') : '' }) });
+    out.push({ key: nm, status: ok ? 'ok' : 'bad', text: t('{name} = {I} A: en geç açma {t} {op} kablo dayanımı (kS/I)² = {tc}{note}', { name: nm, I: Math.round(I), t: tS(tt), op: ok ? '≤' : '>', tc: adiabaticOk(tc) ? tS(tc) : `> ${P.cable.tMaxAdiabatic} s`, note: '' }) });
   }
   return out;
 }
