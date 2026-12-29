@@ -31,15 +31,16 @@ test('kutup sayısı: senkron hızın kendisi yazılsa da doğru (1500 → 4, 10
 });
 
 const md = (o = {}) => motorData({ P: 0.75, eta: 0.78, cos: 0.79, kst: 5, cosst: 0.6, ...o }, { Unom: 400, conn: '3F' });
-const start = (nN, load, method = 'DOL') => {
+const start = (nN, load, method = 'DOL', opts = {}) => {
   const m = buildMotorModel(md({ start: method }), normalizeMotorDyn({ nN }), normalizeMdSettings({}));
-  return { m, r: simulateStart({ mdl: m, TL: loadTorqueFn(load, m), method, provider: theveninProvider({ E: 400 / Math.sqrt(3) }) }) };
+  return { m, r: simulateStart({ mdl: m, TL: loadTorqueFn(load, m), method, opts, provider: theveninProvider({ E: 400 / Math.sqrt(3) }) }) };
 };
 
 test('küçük motor (1390 / 1420 d/dk): anma yükünde "durdu" değil, etiket hızına ulaşır', () => {
   for (const nN of [1390, 1420]) for (const load of [{ type: 'const', t0: 1, tn: 1 }, { type: 'quad', t0: 0.1, tn: 1 }]) for (const meth of ['DOL', 'YD']) {
     if (meth === 'YD' && load.type === 'const') continue; // yıldızda sabit anma momenti gerçekten kaldırılamaz
-    const { r } = start(nN, load, meth);
+    const { r } = start(nN, load, meth, { ydTime: 2 }); // tam17b: yıldızda 0,85·ns'ye ulaşılamaz (karesel yük); üçgene geçiren, girilen zaman rölesidir
+    if (meth === 'YD') assert.equal(start(nN, load, meth).r.status, 'stall', 'röle süresi girilmemişse geçiş olmaz');
     assert.equal(r.status, 'ok', `${nN} ${load.type} ${meth}`);
     assert.ok(Math.abs(r.last.n - nN) < 3, `${r.last.n}`);
   }

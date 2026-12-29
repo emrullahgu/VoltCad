@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "livello di pianificazione mancante nel profilo \"{profile}\": {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Inserire il profilo limite e il valore IL nella scheda HARMONIKAG",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "Limite delle armoniche non verificabile — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "Limite delle armoniche non verificabile: manca il valore limite o IL",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "nessun limite di tensione per questa tensione nel profilo IEEE 519: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): manca IL (corrente di domanda massima)",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): nessun limite di corrente IEEE 519 per questa tensione o questo rapporto Isc/IL",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Sezione;ID;Nome;Un V;THDv %;Vh max h;Vh max %;Limite THD IEEE %;Stato;Pianificazione",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "Temperatura e invecchiamento non verificabili: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "la costante di tempo più piccola, {v1} min, è troppo breve per il passo di calcolo (verificare k11·τo, k22·τw, τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "il calcolo non ha dato una temperatura finita",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "il ciclo non ha raggiunto un regime periodico in {maxDays} giorni",
+  "YD / AT geçiş süresi [s]": "Tempo di commutazione stella-triangolo / autotrasformatore [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Tempo di commutazione del relè temporizzato stella-triangolo / autotrasformatore. Vuoto: la commutazione avviene solo alla velocità di commutazione; se il motore non la raggiunge, non si avvia. Se la velocità è raggiunta prima, la commutazione avviene in quell’istante.",
+  "oto-trafoda": "su autotrasformatore",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: coppia di spunto {v1} inferiore alla coppia resistente — il motore non si avvia, velocità di commutazione non raggiunta (se c’è un relè temporizzato, inserire il tempo di commutazione)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: accelerazione {v1} bloccata a {n} giri/min — velocità di commutazione non raggiunta, il motore non completa l’avviamento (se c’è un relè temporizzato, inserire il tempo di commutazione)"
+}

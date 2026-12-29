@@ -413,6 +413,44 @@ export function summarizeUnbal(R) {
 }
 
 // ---------------------------------------------------------------- mevcut yük akışı ağından kurulum
+/** Yük akışı kaynağı → çözücü kaynağı */
+export function lfSource(s) {
+  const o = { node: s.id, E: Array.isArray(s.E) ? null : s.E, V: Array.isArray(s.E) ? s.E : null, Z: s.Z || null, name: s.name };
+  if (!Array.isArray(s.E)) delete o.V;
+  return o;
+}
+/**
+ * Elektrikçe ayrı adaların her birini kendi kaynağıyla çözer ve sonuçları birleştirir (örn. jeneratör modunda ayrılmış trafo +
+ * jeneratörün beslediği pano). Tek ada: solveUnbalanced + summarizeUnbal ile birebir aynı. Aynı adada birden çok kaynak
+ * varsa çözücü ilkini kullanır ve 'multiSource' hatası verir.
+ * @param {object} net fromLfNetwork(...).net  @param {object[]} sources lfSource biçiminde bütün enerjili kaynaklar
+ * @returns {{R, S}} R: yükü olan ilk adanın ham çözümü (converged: bütün adalar), S: bütün ağın özeti
+ */
+export function solveIslands(net, sources, opt = {}) {
+  const par = new Map(net.nodes.map((n) => [n.id, n.id]));
+  const find = (k) => { let r = k; while (par.get(r) !== r) r = par.get(r); while (par.get(k) !== r) { const x = par.get(k); par.set(k, r); k = x; } return r; };
+  for (const b of net.branches) if (par.has(b.from) && par.has(b.to)) par.set(find(b.from), find(b.to));
+  const isl = new Map();
+  for (const s of sources) if (par.has(s.node)) { const k = find(s.node); if (!isl.has(k)) isl.set(k, []); isl.get(k).push(s); }
+  if (isl.size < 2) { const R = solveUnbalanced(net, opt); return { R, S: summarizeUnbal(R) }; }
+  const loaded = new Set(net.loads.filter((l) => par.has(l.node)).map((l) => find(l.node)));
+  const keys = [...isl.keys()], first = keys.find((k) => loaded.has(k)) ?? keys[0];
+  const only = (k) => ({ source: isl.get(k)[0], sources: isl.get(k).map((s) => ({ node: s.node })) });
+  // ilk ada bütün ağ üzerinde çözülür (öbür düğümler 'enerjisiz' görünür); sonraki adalar kendi kayıtlarının yerine yazılır
+  const R = solveUnbalanced({ ...net, ...only(first) }, opt), S = summarizeUnbal(R);
+  for (const k of keys) {
+    if (k === first) continue;
+    const X2 = summarizeUnbal(solveUnbalanced({
+      ...net, nodes: net.nodes.filter((n) => find(n.id) === k), branches: net.branches.filter((b) => par.has(b.from) && par.has(b.to) && find(b.from) === k),
+      loads: net.loads.filter((l) => par.has(l.node) && find(l.node) === k), ...only(k),
+    }, opt));
+    for (const m of ['nodes', 'branches', 'loads']) for (const [id, v] of X2[m]) S[m].set(id, v);
+    for (const f of Object.keys(S.totals)) S.totals[f] += X2.totals[f];
+    S.issues.push(...X2.issues);
+    S.converged = S.converged && X2.converged; S.iterations = Math.max(S.iterations, X2.iterations);
+  }
+  return { R: { ...R, converged: S.converged }, S };
+}
 /**
  * src/net/loadflow.js buildLfNetwork çıktısını (net) dengesiz akış girdisine çevirir. Hat tanımı yoksa dal, mevcut yük akışıyla
  * aynı fiziksel modelde kalır: açık nötrlü 4 iletken, Z4 = diag(Z, Z, Z, Zn) (karşılıklı endüktans yok) — böylece aynı veride
@@ -428,9 +466,7 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
   const energ = (lfNet.sources || []);
   const net = { nodes: lfNet.nodes.map((n) => ({ id: n.id, name: n.name, Un: n.Un, ks: n.ks })), branches: [], loads: [] };
   if (energ.length) {
-    const s = energ[0];
-    net.source = { node: s.id, E: Array.isArray(s.E) ? null : s.E, V: Array.isArray(s.E) ? s.E : null, Z: s.Z || null, name: s.name };
-    if (!Array.isArray(s.E)) delete net.source.V;
+    net.source = lfSource(energ[0]);
     net.sources = energ.map((x) => ({ node: x.id }));
   }
   for (const b of lfNet.branches) {

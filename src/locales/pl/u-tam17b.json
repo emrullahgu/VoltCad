@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "brak poziomu planistycznego w profilu „{profile}”: {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Wprowadź profil wartości granicznych i wartość IL na karcie HARMONIKAG",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "Nie można sprawdzić wartości granicznej harmonicznych — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "Nie można sprawdzić wartości granicznej harmonicznych: brak wartości granicznej lub IL",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "brak granicy napięcia dla tego napięcia w profilu IEEE 519: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): brak IL (maksymalny prąd zapotrzebowania)",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): brak granicy prądu IEEE 519 dla tego napięcia lub stosunku Isc/IL",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Sekcja;ID;Nazwa;Un V;THDv %;Max Vh h;Max Vh %;Limit THD IEEE %;Stan;Planowanie",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "Nie można sprawdzić temperatury i starzenia: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "najmniejsza stała czasowa {v1} min jest zbyt krótka dla kroku obliczeń (sprawdź k11·τo, k22·τw, τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "obliczenie nie dało skończonej temperatury",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "cykl nie osiągnął okresowego stanu ustalonego w ciągu {maxDays} dni",
+  "YD / AT geçiş süresi [s]": "Czas przełączenia gwiazda-trójkąt / autotransformator [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Czas przełączenia przekaźnika czasowego gwiazda-trójkąt / autotransformator. Puste: przełączenie tylko przy prędkości przełączenia; jeśli silnik jej nie osiągnie, nie uruchomi się. Jeśli prędkość zostanie osiągnięta wcześniej, przełączenie przyjmuje się w tej chwili.",
+  "oto-trafoda": "na autotransformatorze",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: moment rozruchowy {v1} mniejszy od momentu obciążenia – silnik nie rusza, prędkość przełączenia nie jest osiągana (jeśli jest przekaźnik czasowy, podaj czas przełączenia)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: rozpędzanie {v1} zatrzymało się na {n} obr/min – prędkość przełączenia nie jest osiągana, silnik nie może zakończyć rozruchu (jeśli jest przekaźnik czasowy, podaj czas przełączenia)"
+}

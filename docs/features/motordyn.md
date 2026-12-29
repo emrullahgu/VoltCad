@@ -45,7 +45,8 @@ kopyalanmamıştır; formüller yeniden yazılmış, yalnız madde ve standart n
   şebeke frekansı, girilmemiş veriler için varsayılan H, T_LR/Tn, Tmax/Tn, sN, varsayılan yük momenti, YD / AT geçiş hızları,
   yumuşak yol verici u0 ve rampa süresi, frekans çevirici rampa süresi ve moment sınırı.
 - **Motorlar**: etüde dahil etme, model (otomatik / çift kafes / eğri / devre), J, anma hızı nN, T_LR/Tn, Tmax/Tn, yük momenti
-  türü ve t0 / tn, izin verilen kilitli rotor süresi, saatteki kalkış sayısı ve şekil faktörü F (flicker için).
+  türü ve t0 / tn, izin verilen kilitli rotor süresi, saatteki kalkış sayısı ve şekil faktörü F (flicker için),
+  YD / AT geçiş süresi (zaman rölesi; boşsa yalnız geçiş hızı).
   Kalkış yöntemi, kst, cos φst, oto-trafo kademesi, yumuşak yol verici akım sınırı MOTORKALKIS sekmesindeki (pano satırı) değerlerdir.
 - **Sonuç**: motor başına hızlanma süresi, durum (tamamlandı / durdu / dönmüyor / zaman aşımı / yakınsamadı), kalkış anında
   motor ucu çökmesi, en düşük uç gerilimi, tepe akım ve olaylar (YD geçişi, köprüleme, son hız); seçilen motorun grafiği
@@ -83,7 +84,8 @@ Etiket hızı kutup sayısıyla bağdaşmıyorsa (senkron hız yazılmış ya da
 kabul listesinde bildirilir. Son hız min(endFrac, 1 − 1,5·sN)·ns'dir (VFD: min(endFrac, 1 − sN)): anma kayması % 3,3'ten
 büyük küçük motorlar anma yükünde 0,95·ns'ye çıkamadığı için "durdu" sayılmaz. Bu hız iki adım arasında doğrusal ara değerle bulunur. Hız 2 s boyunca 0,2 % ns'den fazla artmazsa
 "durdu" (ω ≈ 0 ise "dönmüyor"); yumuşak yol vericide rampa sürerken (t < tr) bu 2 s'lik pencere işlemez, rampa
-bitiminden itibaren sayılır (motor rampanın sonlarında kopabilir). En uzun süre (`tMax`) son hıza ulaşılmadan aşılırsa "zaman aşımı";
+bitiminden itibaren sayılır (motor rampanın sonlarında kopabilir). Yıldız-üçgen ve oto-trafoda geçiş süresi girilmişse
+pencere o andan başlar; girilmemişse azaltılmış gerilimde duran motor kendiliğinden tam gerilime geçmez, sonuç "dönmüyor" / "durdu" olur. En uzun süre (`tMax`) son hıza ulaşılmadan aşılırsa "zaman aşımı";
 son hıza ulaşılmış ama ek izleme süresi bu sınırı aşıyorsa sonuç yine "tamamlandı" sayılır.
 
 ### Motor momenti
@@ -126,8 +128,8 @@ arkasındaki sabit E′ ile modellenir (AVR / hız regülatörü yok).
 | Yöntem | Hat eşdeğeri | Motor gerilimi / moment | Geçiş |
 |---|---|---|---|
 | DOL | Z(s) | U | — |
-| YD (3F) | 3·Z(s) | sargı U/√3 → moment 1/3, hat akımı 1/3 | n ≥ 0,85·ns (geçiş hızı ayarı), zaman rölesi ya da yıldızda hız durursa (1 s) üçgene geçiş; açık geçiş ölü zamanı ve geçiş darbesi modellenmez |
-| AT | Z(s)/a² | a·U | n ≥ geçiş hızı ayarı·ns ya da geçiş süresi; oto-trafo kaçak empedansı ihmal |
+| YD (3F) | 3·Z(s) | sargı U/√3 → moment 1/3, hat akımı 1/3 | n ≥ 0,85·ns (geçiş hızı ayarı), girilmişse geçiş süresi (zaman rölesi; hangisi önce olursa). Süre girilmemişse ve motor yıldızda geçiş hızına ulaşamazsa üçgene geçilmez: motor kalkmaz; açık geçiş ölü zamanı ve geçiş darbesi modellenmez |
+| AT | Z(s)/a² | a·U | n ≥ geçiş hızı ayarı·ns ya da girilmiş geçiş süresi (YD ile aynı kural); oto-trafo kaçak empedansı ihmal |
 | SS | Z(s)/u | u·U; u = min(rampa u0 → 1 (tr s), akım sınırı k·In'yi sağlayan u) | u = 1 olunca köprüleme |
 | VFD | sabit güç P = Tm·ω/(η·0,97), cos φ = satırdaki giriş cos φ (yoksa vfdCos) | Tm = min(vfdT·Tn, TL + J·ωn/tr); ağ gerilimi momenti etkilemez | son hızda Tm = TL |
 

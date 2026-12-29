@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "프로필 \"{profile}\"에 계획 레벨이 없음: {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "HARMONIKAG 탭에서 한계 프로필과 IL 값을 입력하십시오",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "고조파 한계값을 검증할 수 없습니다 — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "고조파 한계값 확인 불가: 한계값 또는 IL 없음",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "IEEE 519 프로필에 이 전압의 전압 한계값이 없음: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): IL(최대 수요 전류) 없음",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): 이 전압 또는 Isc/IL 비에 대한 IEEE 519 전류 한계값 없음",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "구간;ID;이름;Un V;THDv %;최대 Vh h;최대 Vh %;IEEE THD 한계 %;상태;계획",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "온도와 열화 확인 불가: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "가장 작은 시정수 {v1}분이 계산 간격에 비해 너무 짧습니다(k11·τo, k22·τw, τo/k22 값을 확인하십시오)",
+  "hesap sonlu bir sıcaklık vermedi": "계산에서 유한한 온도를 얻지 못했습니다",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "주기가 {maxDays}일 내에 주기적 정상 상태에 도달하지 않음",
+  "YD / AT geçiş süresi [s]": "Y-Δ / 단권변압기 전환 시간 [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Y-Δ / 단권변압기 타이머 릴레이의 전환 시간. 비움: 전환 속도에서만 전환되며, 전동기가 그 속도에 도달하지 못하면 기동하지 않습니다. 속도에 더 일찍 도달하면 그 시점에 전환된 것으로 봅니다.",
+  "oto-trafoda": "단권변압기 상태",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: {v1} 기동 토크가 부하 토크보다 작음 — 전동기가 기동하지 않으며 전환 속도에 도달하지 못합니다(타이머 릴레이가 있으면 전환 시간을 입력하십시오)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: {v1} 가속이 {n} rpm에서 정체 — 전환 속도에 도달하지 못해 전동기가 기동을 완료하지 못합니다(타이머 릴레이가 있으면 전환 시간을 입력하십시오)"
+}

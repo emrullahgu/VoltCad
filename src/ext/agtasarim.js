@@ -27,6 +27,7 @@ import { docBundle, DOC_CSV_SCHEMA, DOC_CSV_KINDS } from '../export/net/doccsv.j
 import { deviceResolver } from '../net/faultsim.js';
 import { governingText, selectivitySummary } from '../net/dimension.js';
 import { computeProject, KINDS } from '../panel.js';
+import { setVfd } from '../net/vfdload.js';
 import { VD_REFS } from '../net/loadflow.js';
 import { describe, applyOps as opsApply } from '../ops.js';
 import * as CAT from './catalog.js';
@@ -167,6 +168,43 @@ let staleMemo = { key: null, val: null };
 /** Paftadaki değer yazılarının sayımı: yalnız rakamlar (çıktı dili ve ayırıcı değişse de aynı), antet hariç */
 const pageDigits = (ents) => { const m = new Map(); for (const e of ents) if (e.type === 'TEXT' && !/ANTET$/i.test(e.layer)) { const k = `${e.layer.toUpperCase()}|${String(e.text).replace(/\D/g, '')}`; m.set(k, (m.get(k) || 0) + 1); } return m; };
 /**
+ * Değer yazılarının ve baraların pafta çerçevesine göre yeri [mm] — pafta taşınmış, döndürülmüş ya da ölçeklenmiş olabilir.
+ * Çerçeve (antet katmanındaki en büyük kapalı çizgi, ilk kenarı alttadır) bulunamazsa null.
+ */
+function pageSlots(ents, W) {
+  let fr = null, best = 0;
+  for (const e of ents) {
+    if (e.type !== 'LWPOLYLINE' || !/ANTET$/i.test(e.layer) || e.vertices?.length !== 4) continue;
+    const [a, b, c] = e.vertices, A = Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y);
+    if (A > best) { best = A; fr = e.vertices; }
+  }
+  if (!fr) return null;
+  const [o, b, c] = fr, len = Math.hypot(b.x - o.x, b.y - o.y), ux = (b.x - o.x) / len, uy = (b.y - o.y) / len, k = (W - 20) / len, ang = Math.atan2(uy, ux);
+  const at = (p) => [((p.x - o.x) * ux + (p.y - o.y) * uy) * k, ((p.y - o.y) * ux - (p.x - o.x) * uy) * k].map((v) => Math.round(v * 100) / 100);
+  const texts = [], bars = [];
+  for (const e of ents) {
+    if (/ANTET$/i.test(e.layer)) continue;
+    if (e.type === 'TEXT') texts.push([e.layer.toUpperCase(), String(e.text).replace(/\D/g, ''), ...at(e.halign || e.valign ? e.endPoint || e.startPoint : e.startPoint), Math.abs(Math.sin((e.rotation || 0) - ang)) > 0.7 ? 1 : 0]);
+    else if (e.type === 'LWPOLYLINE' && e.vertices?.length === 2) bars.push([...at(e.vertices[0]), ...at(e.vertices[1])]);
+  }
+  return { H: at(c)[1], texts, bars };
+}
+/**
+ * Aynı yerleşimde, bir değerin yerinde başka değer mi yazıyor (iki devrenin değerleri yer değiştirmiş)? Yerleşim farklıysa (bara
+ * yerleri tutmuyorsa) söylenemez → false. Elle kaydırılmış yazı başka bir değerin yerine gelmedikçe sayılmaz.
+ */
+function misplaced(now, want, s = 1) {
+  const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;
+  if (!now || !want || !near(now.H, want.H) || now.bars.length !== want.bars.length || !want.bars.every((b) => now.bars.some((x) => x.every((v, i) => near(v, b[i]))))) return false;
+  // dik yazı (yük, dal): boyuna yeri yük simgesine göre 11 mm'ye dek değişir, devreyi x belirler
+  const by = new Map();
+  for (const x of now.texts) { const k = `${x[0]}|${x[4]}|${Math.round(x[2])}`; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+  return want.texts.some(([l, d, x, y, r]) => {
+    const c = [-1, 0, 1].flatMap((i) => by.get(`${l}|${r}|${Math.round(x) + i}`) || []).filter((q) => near(q[2], x, 0.5 * s) && near(q[3], y, (r ? 12 : 0.5) * s));
+    return c.length > 0 && !c.some((q) => q[1] === d);
+  });
+}
+/**
  * Değerleri (trafo gücü, kablo, yük, Ik…) şimdiki ağa uymayan paftalar. Pafta aynı görünümlerle yeniden kurulur, çizim değişmez.
  * @returns {{key: string, name: string}[]} name: işletme modu; mod artık yoksa ''
  */
@@ -176,7 +214,7 @@ export function stalePages(doc = mdoc()) {
   if (!drawn.size) return [];
   const P = getHost()?.project?.(), have = [...drawn].map(([k, E]) => [k, pageDigits(E), VIEW_KEYS.filter((v) => E.some((e) => e.layer?.toUpperCase() === VIEW_KINDS[v].layer))]);
   let key = null;
-  try { key = JSON.stringify([P?.list, P?.source, P?.ext?.loadflow, doc.net ?? null, doc.sc2 ?? null, doc.items.size, have.map(([k, m, v]) => [k, [...m], v])]); } catch { key = null; }
+  try { key = JSON.stringify([P?.list, P?.source, P?.ext?.loadflow, doc.net ?? null, doc.sc2 ?? null, doc.items.size, have.map(([k, m, v]) => [k, [...m], v, pageSlots(drawn.get(k), 1000)])]); } catch { key = null; }
   if (key && staleMemo.key === key) return staleMemo.val;
   const M = currentNetModel(), modes = modesOf(M, { all: true }), out = [];
   for (const [k, now, views] of have) {
@@ -185,7 +223,7 @@ export function stalePages(doc = mdoc()) {
     let sc = null;
     if (views.includes('sc')) { try { sc = getShortCircuit() || null; } catch { sc = null; } }
     const pg = modePages(M, { modes: [mode], views, sc, lf: views.includes('load') ? (id) => { try { return loadFlowResult({ mode: id }); } catch { return null; } } : null }).pages[0], want = pageDigits(pg.entities);
-    if (want.size !== now.size || [...want].some(([t, n]) => now.get(t) !== n)) out.push({ key: k, name: mode.name });
+    if (want.size !== now.size || [...want].some(([t, n]) => now.get(t) !== n) || misplaced(pageSlots(drawn.get(k), pg.W), pageSlots(pg.entities, pg.W), pg.scale)) out.push({ key: k, name: mode.name });
   }
   staleMemo = { key, val: out };
   return out;
@@ -387,7 +425,7 @@ async function wizardDialog() {
           td(numIn(c.cos, (v) => onEdit((a) => { a[i].cos = v; }), '48px')),
           td(numIn(c.L, (v) => onEdit((a) => { a[i].L = v; }), '52px')),
           td(numIn(c.S, (v) => onEdit((a) => { a[i].S = v; }), '48px')),
-          td(h('input', { type: 'checkbox', checked: c.start === 'VFD', disabled: c.kind !== 'motor', title: t('Kalkış yöntemi VFD (sürücülü yük)'), onchange: (e) => onEdit((a) => { if (e.target.checked) a[i].start = 'VFD'; else delete a[i].start; }) })),
+          td(h('input', { type: 'checkbox', checked: c.start === 'VFD', disabled: c.kind !== 'motor', title: t('Kalkış yöntemi VFD (sürücülü yük)'), onchange: (e) => onEdit((a) => { setVfd(a[i], e.target.checked); }) })),
           td(h('button', { class: 'btn small danger', type: 'button', onclick: () => onEdit((a) => { a.splice(i, 1); }) }, t('Sil'))))))),
       h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px' },
         ...Object.entries(KINDS).map(([k, l]) => h('button', { class: 'btn small', type: 'button', onclick: () => onEdit((a) => { a.push({ no: nextCircuitNo(a), desc: l, kind: k, phase: CIRCUIT_DEFAULTS[k].phase, P: k === 'motor' ? 5.5 : k === 'aydinlatma' ? 1 : 2, L: 25 }); }) }, `+ ${l}`))));

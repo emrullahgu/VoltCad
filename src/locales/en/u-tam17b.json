@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "Planning level missing in profile \"{profile}\": {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Enter the limit profile and the IL value in the HARMONIKAG tab",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "Harmonic limit could not be checked — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "Harmonic limit could not be checked: no limit value or IL",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "no voltage limit for this voltage in the IEEE 519 profile: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): no IL (maximum demand current)",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): no IEEE 519 current limit for this voltage or Isc/IL ratio",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Section;ID;Name;Un V;THDv %;Max Vh h;Max Vh %;IEEE THD limit %;Status;Planning",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "Temperature and ageing could not be checked: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "smallest time constant {v1} min is too short for the calculation step (check k11·τo, k22·τw, τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "the calculation did not give a finite temperature",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "the cycle did not reach a periodic steady state in {maxDays} days",
+  "YD / AT geçiş süresi [s]": "Star-delta / autotransformer transition time [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Transition time of the star-delta / autotransformer timer relay. Empty: transition occurs only at the transition speed; if the motor cannot reach it, it does not start. If the speed is reached earlier, transition is taken at that moment.",
+  "oto-trafoda": "on autotransformer",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: starting torque {v1} less than load torque — motor does not start, transition speed not reached (if there is a timer relay, enter its transition time)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: acceleration {v1} stalled at {n} rpm — transition speed not reached, motor cannot complete starting (if there is a timer relay, enter its transition time)"
+}

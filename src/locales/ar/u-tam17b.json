@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "مستوى التخطيط مفقود في الملف \"{profile}\": {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "أدخل ملف الحدود وقيمة IL في تبويب HARMONIKAG",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "تعذّر التحقق من حد التوافقيات — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "تعذّر التحقق من حد التوافقيات: قيمة الحد أو IL غير موجودة",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "لا يوجد حد جهد لهذا الجهد في ملف IEEE 519: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): قيمة IL (تيار الحمل الأقصى المطلوب) غير موجودة",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): لا يوجد حد تيار IEEE 519 لهذا الجهد أو لنسبة Isc/IL هذه",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "القسم;المعرّف;الاسم;Un V;THDv %;أقصى Vh h;أقصى Vh %;حد THD وفق IEEE %;الحالة;التخطيط",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "تعذّر التحقق من درجة الحرارة والتقادم: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "أصغر ثابت زمني {v1} دقيقة قصير جدًا لخطوة الحساب (تحقّق من k11·τo و k22·τw و τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "لم يعطِ الحساب درجة حرارة محدودة",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "لم تبلغ الدورة حالة مستقرة دورية خلال {maxDays} أيام",
+  "YD / AT geçiş süresi [s]": "زمن الانتقال لنجمة-دلتا / المحوّل الذاتي [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "زمن الانتقال للمُرحّل المؤقت لنجمة-دلتا / المحوّل الذاتي. فارغ: يحدث الانتقال عند سرعة الانتقال فقط؛ وإذا لم يبلغها المحرك فلن يبدأ. إذا بُلغت السرعة قبل ذلك يُحتسب الانتقال في تلك اللحظة.",
+  "oto-trafoda": "على المحوّل الذاتي",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: عزم البدء {v1} أقل من عزم الحمل — المحرك لا يبدأ، ولا تُبلغ سرعة الانتقال (إذا وُجد مُرحّل مؤقت فأدخل زمن الانتقال)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: توقف التسارع {v1} عند {n} دورة/دقيقة — لا تُبلغ سرعة الانتقال، ولا يستطيع المحرك إكمال البدء (إذا وُجد مُرحّل مؤقت فأدخل زمن الانتقال)"
+}

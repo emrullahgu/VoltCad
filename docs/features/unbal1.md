@@ -137,8 +137,8 @@ sayısal fikstürümüz olarak `tests/unbal1-fixtures.js`'e yazılmıştır (ayr
 
 ## Kabuller ve sınırlar
 
-- Yalnız **radyal, tek kaynaklı** ağ: göz oluşturan dal açık kabul edilir ve `UB.TOPOLOJI` hatası verir; birden fazla
-  enerjili kaynakta ilki kullanılır. Gözlü ağ, paralel kaynak, NR çözücü, bağlantı grubu π modeli yoktur.
+- Yalnız **radyal, ada başına tek kaynaklı** ağ (elektrikçe ayrı adalar kendi kaynağıyla ayrı ayrı çözülür, toplamlar birleştirilir): göz oluşturan dal açık kabul edilir ve `UB.TOPOLOJI` hatası verir; birden fazla
+  enerjili kaynağın paralel çalıştığı adada ilki kullanılır ve hata verilir. Gözlü ağ, paralel kaynak, NR çözücü, bağlantı grubu π modeli yoktur.
 - Regülatör sabit kademelidir (otomatik kademe denetimi / LDC yok). Trafo boşta kayıpları ve mıknatıslanma akımı ihmal.
 - Desteklenen trafo bağlantıları YNyn0, Dyn1, Dyn11 (AG topraklı yıldız). Açık üçgen, Yd, Dd, merkez uçlu tek faz yok.
 - Yükler kararlı hal ZIP modelidir; motor / evirici dinamiği yok. ks eşzamanlılığı YUKAKISI ile aynı tasarım kabulüdür.

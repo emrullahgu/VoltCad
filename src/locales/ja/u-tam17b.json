@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "プロファイル「{profile}」に計画レベルがありません: {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "HARMONIKAGタブで制限プロファイルとIL値を入力してください",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "高調波の限度値を確認できませんでした — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "高調波の限度値を確認できませんでした: 限度値またはILがありません",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "IEEE 519プロファイルにこの電圧の電圧限度値がありません: {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}): IL（最大需要電流）がありません",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}): この電圧またはIsc/IL比に対するIEEE 519電流限度値がありません",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "セクション;ID;名前;Un V;THDv %;最大Vh h;最大Vh %;IEEE THD限度 %;状態;計画",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "温度と劣化は確認できません: {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "最小の時定数 {v1} 分は計算ステップに対して短すぎます（k11·τo、k22·τw、τo/k22 を確認してください）",
+  "hesap sonlu bir sıcaklık vermedi": "計算で有限の温度が得られませんでした",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "サイクルが{maxDays}日で周期定常状態に到達しませんでした",
+  "YD / AT geçiş süresi [s]": "スター・デルタ／単巻変圧器の切替時間 [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "スター・デルタ／単巻変圧器のタイマー リレーの切替時間。空欄: 切替速度でのみ切り替わり、電動機がその速度に達しなければ始動しません。それより早く速度に達した場合は、その時点で切り替わるものとします。",
+  "oto-trafoda": "単巻変圧器時",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: {v1}の始動トルクが負荷トルクより小さい — 電動機は始動せず、切替速度に達しません（タイマー リレーがある場合は切替時間を入力してください）",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm}: {v1}の加速が{n} rpmで停滞 — 切替速度に達せず、電動機は始動を完了できません（タイマー リレーがある場合は切替時間を入力してください）"
+}

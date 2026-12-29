@@ -1,0 +1,19 @@
+{
+  "\"{profile}\" profilinde planlama seviyesi eksik: {names}": "niveau de planification absent du profil « {profile} » : {names}",
+  "HARMONIKAG sekmesinde sınır profilini ve IL değerini girin": "Saisissez le profil de limites et la valeur IL dans l’onglet HARMONIKAG",
+  "Harmonik sınırı kontrol edilemedi — {reason}": "Limite d’harmoniques non vérifiable — {reason}",
+  "Harmonik sınırı kontrol edilemedi: sınır değeri ya da IL yok": "Limite d’harmoniques non vérifiable : valeur limite ou IL absente",
+  "IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}": "aucune limite de tension pour cette tension dans le profil IEEE 519 : {names}",
+  "PCC ({name}): IL (en büyük talep akımı) yok": "PCC ({name}) : IL (courant de demande maximal) absent",
+  "PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok": "PCC ({name}) : aucune limite de courant IEEE 519 pour cette tension ou ce rapport Isc/IL",
+  "Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum;Planlama": "Section;ID;Nom;Un V;THDv %;Vh max h;Vh max %;Limite THD IEEE %;État;Planification",
+  "Sıcaklık ve yaşlanma kontrol edilemedi: {v}": "Température et vieillissement non vérifiables : {v}",
+  "en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)": "la plus petite constante de temps, {v1} min, est trop courte pour le pas de calcul (vérifiez k11·τo, k22·τw, τo/k22)",
+  "hesap sonlu bir sıcaklık vermedi": "le calcul n’a pas donné de température finie",
+  "çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı": "le cycle n’a pas atteint un régime périodique établi en {maxDays} jours",
+  "YD / AT geçiş süresi [s]": "Temps de commutation étoile-triangle / autotransformateur [s]",
+  "Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.": "Temps de commutation du relais temporisé étoile-triangle / autotransformateur. Vide : la commutation n’a lieu qu’à la vitesse de commutation ; si le moteur ne l’atteint pas, il ne démarre pas. Si la vitesse est atteinte plus tôt, la commutation est prise à cet instant.",
+  "oto-trafoda": "sur autotransformateur",
+  "{nm}: {v1} kalkış momenti yük momentinden küçük — motor kalkmıyor, geçiş hızına ulaşılmıyor (zaman rölesi varsa geçiş süresini girin)": "{nm} : couple de démarrage {v1} inférieur au couple résistant — le moteur ne démarre pas, vitesse de commutation non atteinte (s’il y a un relais temporisé, saisissez le temps de commutation)",
+  "{nm}: {v1} hızlanma {n} d/dk hızında durdu — geçiş hızına ulaşılmıyor, motor kalkışı tamamlayamıyor (zaman rölesi varsa geçiş süresini girin)": "{nm} : accélération {v1} bloquée à {n} tr/min — vitesse de commutation non atteinte, le moteur ne peut pas achever le démarrage (s’il y a un relais temporisé, saisissez le temps de commutation)"
+}

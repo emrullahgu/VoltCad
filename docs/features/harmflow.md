@@ -173,6 +173,7 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 | `HFLOW.EMIS` | hata | PCC emisyonu aşama 2 tahsisini aşıyor |
 | `HFLOW.EMISLV` | kontrol edilemedi | Emisyon tahsisi istendi ama PCC AG (OG/YG PCC gerekir) |
 | `HFLOW.EMISX` | uyarı | Üst şebeke payı planlama seviyesini dolduruyor (G_h = 0) |
+| `HFLOW.SINIR` | kontrol edilemedi | Bu gerilimde IEEE 519 sınırı, planlama profilinde seviye ya da IL yok; IEEE 519 ile planlama yargısı ayrı verilir |
 | `HFLOW.INPUT` | kontrol edilemedi | Çalışma hesaplanamadı |
 
 <!-- geliştirici -->Kural paketi, arayüz yüklüyken sekmeyle aynı çalıştırıcıyı (`setHarmflowStudyProvider` → `computeHarmFlow`) kullanır: kablo
