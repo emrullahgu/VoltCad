@@ -124,7 +124,7 @@ Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama al
 
 - İki kesici arasında akım sınırlama (cut-off), dinamik seçicilik ve enerji seçiciliği hesaplanmaz — < 80 ms bölgesinde üretici tablosu gerekir. Sigortalı çiftte I²t ve tepe akımı karşılaştırılır.
 - Bölge seçici kilitleme (ZSI), sıcaklığa bağlı termik kayma, ETU hafıza (thermal memory) ve kesici açma süresinin ayrı modellenmesi yoktur; bunlar toleranslar / tablo içinde kabul edilir.
-- Toprak arızası (G) seçiciliği yalnız iki cihazda da G varsa değerlendirilir; RCD (kaçak akım) koordinasyonu kapsam dışıdır.
+- Toprak arızası (G) seçiciliği üst cihazda G varsa değerlendirilir. Alt cihazda G yoksa onun faz eğrisi kullanılır (eğrisi girilmemiş gG sigortada standart sınırlar). Ik1 maks, Ik maks değerinden büyükse faz eğrileri de Ik1 maks değerine kadar karşılaştırılır. PANO cetveli ve BOYUTLANDIR aynı kuralı kullanır, ama Ik1 maks alanı yalnız ZAMANAKIM penceresindedir; ARIZASIM üst cihazın G açmasını toprak arızasında hesaba katmaz. RCD (kaçak akım) koordinasyonu kapsam dışıdır.
 - Kaskad (back-up) koruma yalnız tablo verisiyle saklanır; değerlendirmesi boyutlandırma motoruna (2c-8) bırakılmıştır.
 - Grafik tek gerilim tabanındadır; trafo üzerinden indirgeme yapılmaz.
 - Madde numaraları standartların güncel baskılarına göre verilmiştir (IEC 60898-1:2015, IEC 60947-2:2016, IEC 60269-1:2006+A2, IEC 60364-4-43:2008, IEC 60076-5:2006); kullanılan baskıyla doğrulanmalıdır. Standart metni kopyalanmamıştır.

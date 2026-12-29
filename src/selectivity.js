@@ -12,7 +12,7 @@
 
 import { inkOn } from './chartink.js';
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { evaluatePair, confirmText, instantText, basisText } from './tcc/coord.js';
+import { evaluatePair, worseGround, groundText, confirmText, instantText, basisText } from './tcc/coord.js';
 import { rangeText } from './tcc/overlays.js';
 import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
 import { breakingCapacity } from './catalog.js';
@@ -232,12 +232,14 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
 }
 function tccResult(u, d, Ik, opts) {
   const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt, Un: opts.Un });
-  const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'kısmi?' : r.level;
-  const Is = r.Is == null ? Infinity : r.Is;
-  const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('kontrol edilemedi: {note}'), { note: (r.rangeBad ? rangeText(r.Ikmin, r.Ikmax, tr) : r.notes[0]) || tr(N_('cihaz verisi eksik')) })
+  const g = worseGround(r), lv = g ? g.level : r.level, reason = g ? null : r.reason; // üst cihazın toprak açması (G) altındakiyle örtüşüyorsa ya da denetlenemiyorsa sonuç odur
+  const level = lv === 'kısmi' && reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : lv === 'bilinmiyor' ? 'kısmi?' : lv;
+  const Is = (g ? g.Is : r.Is) ?? Infinity;
+  const phaseText = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('kontrol edilemedi: {note}'), { note: (r.rangeBad ? rangeText(r.Ikmin, r.Ikmax, tr) : r.notes[0]) || tr(N_('cihaz verisi eksik')) })
     : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) + confirmText(r.confirm, tr) : levelTextTcc(r, fa, tr));
+  const textFor = (tr, fa) => (g ? groundText(g, { out: tr === tOut }) : phaseText(tr, fa));
   const text = textFor(t);
-  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.level === 'bilinmiyor' ? 'Ik' : r.reason || null, ...(r.confirm?.length ? { confirm: r.confirm } : {}), ...(r.reason === 'gecikmeli' ? { first: r.IsCurve } : {}), downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
+  return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: lv === 'bilinmiyor' ? 'Ik' : reason || null, ...(r.confirm?.length ? { confirm: r.confirm } : {}), ...(reason === 'gecikmeli' ? { first: r.IsCurve } : {}), downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
 }
 function levelTextTcc(r, fa, tr) {
   const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : r.basis === 'sınır' || r.basis === 'oran' ? basisText(r, tr) : tr(N_('zaman–akım bantları'));

@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "지락 전류(Ik1 최대)가 Ik 최대보다 큼: 상 곡선을 {I}까지 비교함",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "하위 기기에 G 트립이 없어 상 곡선과 비교함",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "고장 전류 {I}이(가) 하위 기기의 동작 전류({pick})보다 낮음",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "표준의 곡선에서 읽은 값을 \"{alan}\" 칸에 입력하세요"
+}

@@ -214,11 +214,13 @@ export function partitionD(n, vent, large = true) {
   return (vent ? D_VENT : D_NOVENT)[i];
 }
 
-/** Sıcaklık dağılım katsayısı c */
+/** Eğrinin son noktasından sonra son parçanın eğimiyle uzatma: azalan eğimli eğride gerçek değerin üstünde kalır (program kabulü, standart değeri değildir) */
+const uzat = (xs, ys, x) => { const n = xs.length - 1; return x > xs[n] ? ys[n] + ((ys[n] - ys[n - 1]) / (xs[n] - xs[n - 1])) * (x - xs[n]) : null; };
+/** Sıcaklık dağılım katsayısı c. up: eğri aralığının üstünde güvenli taraftaki değer (yalnız yargı için) */
 export function cFactor({ large, vent, f, g, type = 1, inlet = 0 }) {
   if (!large) {
     const xs = C_SMALL.map((p) => p[0]);
-    return { c: interp1(xs, C_SMALL.map((p) => p[1]), g), src: `g = h/w = ${fmtN(g, 3)} (Ae ≤ 1,25 m²)`, warn: inRange(xs, g) ? null : tOut('g = {g} eğri aralığı (0…3) dışında — sınır değeri alındı', { g: fmtN(g, 2) }) };
+    return { c: interp1(xs, C_SMALL.map((p) => p[1]), g), src: `g = h/w = ${fmtN(g, 3)} (Ae ≤ 1,25 m²)`, warn: inRange(xs, g) ? null : tOut('g = {g} eğri aralığı (0…3) dışında — sınır değeri alındı', { g: fmtN(g, 2) }), up: uzat(xs, C_SMALL.map((p) => p[1]), g) };
   }
   if (vent) {
     const w = [];
@@ -227,7 +229,7 @@ export function cFactor({ large, vent, f, g, type = 1, inlet = 0 }) {
     return { c: interp2(CV_F, VENT_IN, C_VENT, f, inlet), src: tOut('f = h^1,35/Ab = {f}, giriş {inlet} cm²', { f: fmtN(f, 3), inlet: fmtN(inlet, 0) }), warn: w.join('; ') || null, risk: f > CV_F[CV_F.length - 1] + 1e-9 };
   }
   const ty = Math.max(1, Math.min(5, Math.round(type || 1)));
-  return { c: interp1(C_F, C_NOVENT[ty - 1], f), src: tOut('f = h^1,35/Ab = {f}, kurulum türü {type}', { f: fmtN(f, 3), type: ty }), warn: inRange(C_F, f) ? null : tOut('f = {f} eğri aralığı (0,6…10) dışında — sınır değeri alındı', { f: fmtN(f, 2) }) };
+  return { c: interp1(C_F, C_NOVENT[ty - 1], f), src: tOut('f = h^1,35/Ab = {f}, kurulum türü {type}', { f: fmtN(f, 3), type: ty }), warn: inRange(C_F, f) ? null : tOut('f = {f} eğri aralığı (0,6…10) dışında — sınır değeri alındı', { f: fmtN(f, 2) }), up: uzat(C_F, C_NOVENT[ty - 1], f) };
 }
 
 function fmtN(v, d = 2) { return v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }); }
@@ -279,13 +281,13 @@ export function iec60890(p) {
   const x = vent ? X_VENT : X_NOVENT;
   const kr = enclosureK(Ae, { vent, inlet });
   const kMan = pos(p.kManual);
-  if (kr.warn) (kr.risk && !kMan ? kosul : (m) => warnings.push(m))(kr.warn);
+  const elle = (m, alan) => kosul(`${m}; ${tOut('standarttaki eğriden okunan değeri "{alan}" alanına girin', { alan })}`);
+  if (kr.warn) (kr.risk && !kMan ? (m) => elle(m, tOut('k elle')) : (m) => warnings.push(m))(kr.warn);
   const k = kMan ?? kr.k;
   const d = partitionD(parts, vent, large);
   const f = Math.pow(dims.H, 1.35) / surf.Ab;
   const g = dims.H / dims.W;
   const cr = cFactor({ large, vent, f, g, type: num(p.type, surf.type) || surf.type, inlet });
-  if (cr.warn && !pos(p.cManual)) (cr.risk ? kosul : (m) => warnings.push(m))(cr.warn);
   const cMan = pos(p.cManual);
   const c = cMan ?? cr.c;
   const dt05 = d * k * Math.pow(P, x);
@@ -295,6 +297,8 @@ export function iec60890(p) {
   const level = ['0.5', '0.75', '1.0'].includes(String(p.level)) ? String(p.level) : '1.0';
   const m = levelFactor(level, c, large);
   const Tdev = Ta + m * dt05;
+  // eğri aralığının üstünde c gerçekte daha büyüktür: güvenli taraftaki değerle sınır aşılıyorsa sonuç onaylanmaz
+  if (cr.warn && !cMan) (cr.risk || (cr.up && isFinite(Tlim) && Ta + levelFactor(level, cr.up, large) * dt05 > Tlim + 1e-9) ? (m2) => elle(m2, tOut('c elle')) : (m2) => warnings.push(m2))(cr.warn);
   // P = 0 W: pano boş ya da kayıp verisi yok — iç hava = ortam çıkar, bu bir "uygun" sonucu değildir
   const okDev = !isFinite(Tlim) ? null : Tdev > Tlim + 1e-9 ? false : P > 0 && !(p.missing > 0) && !(p.missingRows > 0) && !cond.length ? true : null;
   // ---- kullanıma göre öneri (ters çözüm) ----

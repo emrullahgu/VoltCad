@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "地絡電流 (Ik1 最大) が Ik 最大より大きいため、相曲線を {I} まで比較しました",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "下位機器に G 引外しがないため、相曲線と比較しました",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "故障電流 {I} が下位機器の始動電流 ({pick}) を下回っています",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "規格の曲線から読み取った値を「{alan}」欄に入力してください"
+}

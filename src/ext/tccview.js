@@ -22,7 +22,7 @@ import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang, numLocale } from '../i18n.js';
-import { alanDenetimi, geriAl } from '../karar.js';
+import { alanDenetimi, geriAl, sayi } from '../karar.js';
 import { recordText } from '../catalog.js';
 import { tData } from '../i18n-data.js';
 
@@ -433,7 +433,7 @@ function editorView(st) {
     const ik = st.Ik, proje = panelEarth(st);
     // boş / eksi Δt sıfır sayılıp seçiciliği kolaylaştırmaz
     const sinirli = (k, ust, acik = false) => h('input', { type: 'number', step: 'any', min: '0', 'data-k': k, value: String(st[k] ?? ''), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, ust, { acik }]]).length) { geriAl(e.target, st[k], H.toast, k); return; } st[k] = +e.target.value; onChange(true); } });
-    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', ...(k === 'earth' && proje > 0 ? { placeholder: t('{v} (panodan)', { v: fv(proje / 1000, 3) }) } : {}), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, 1000, { acik: true, bos: true }]]).length) { geriAl(e.target, ik[k] > 0 ? ik[k] / 1000 : '', H.toast, `Ik ${k}`); return; } ik[k] = e.target.value === '' ? '' : +e.target.value * 1000; if (k !== 'earth') ik.from = 'elle'; onChange(true); } });
+    const ikIn = (k) => h('input', { type: 'number', step: 'any', min: '0', 'data-ik': k, value: ik[k] > 0 ? fv(ik[k] / 1000, 3) : '', ...(k === 'earth' && proje > 0 ? { placeholder: t('{v} (panodan)', { v: fv(proje / 1000, 3) }) } : {}), onchange: (e) => { if (alanDenetimi([[e.target.value, k, 0, 1000, { acik: true, bos: true }]]).length) { geriAl(e.target, ik[k] > 0 ? ik[k] / 1000 : '', H.toast, `Ik ${k}`); return; } ik[k] = e.target.value === '' ? '' : sayi(e.target.value) * 1000; if (k !== 'earth') ik.from = 'elle'; onChange(true); } });
     g.append(h('label', {}, t('Başlık')), I.txt(st, 'title', { placeholder: t('grafik başlığı') }),
       h('label', {}, t('Gerilim Un [V]')), sinirli('Un', 1e6, true),
       h('label', { title: t('Alt cihaz konumundaki en büyük kısa devre akımı (I"k3)') }, t('Ik maks [kA]')), ikIn('max'),

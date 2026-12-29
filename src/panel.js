@@ -671,6 +671,12 @@ export function izWhy({ mat, ins, method, S }, t) {
  * Gruplama katsayısı bilinmiyorsa (kgMissing / kgOut) IzC üst sınırdır: okIz ancak false ya da null olabilir.
  */
 export function ampCheck(pn, c, loaded, In) {
+  const r = ampCheckN(pn, c, loaded, In);
+  // saklanan 1,5 paralel kablo hesapta yuvarlanır (2): bu sayıyla bulunan Iz′ "uygun" kanıtı değildir
+  if (c.busway || !(+c.n > 0) || Number.isInteger(+c.n)) return r;
+  return { ...r, izMiss: [...(r.izMiss || []), 'n'], okIz: judge(r.okIz, true) };
+}
+function ampCheckN(pn, c, loaded, In) {
   const ins = c.ins || insulationOf(c.cable);
   const method = c.method || pn.method || 'C';
   if (c.busway) { const q = panelBusIz(c.busway); return { ins, method, Iz: q.In, IzC: q.Iz, kt: q.k, kg: 1, izMiss: q.miss, okIz: In && q.Iz ? judge(In <= q.Iz + 1e-9, q.miss.length > 0) : null, Sin: null, izManual: true, needIz: false, needIzWhy: '' }; } // eski kablonun Iz'si değil: In·kT·kH·kM
