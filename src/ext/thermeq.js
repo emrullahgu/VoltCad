@@ -248,7 +248,7 @@ function txEditor(h, st, rebuild) {
     unk ? h('div', { style: 'color:var(--unchecked)', 'data-tx': 'unk' }, t('Trafo ısıl yaşlanma kontrol edilemedi: {v}', { v: unk })) : '',
     ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
   };
-  const g = h('div', { class: 'prop-grid' });
+  const g = h('div', { class: 'prop-grid numw' });
   g.append(...row2(h, t('Etüdü kural denetimine ekle'), h('input', { type: 'checkbox', checked: !!tx.enabled, onchange: (e) => { tx.enabled = e.target.checked; recalc(); } })));
   g.append(...row2(h, t('Kaynak trafosu / proje yükünü kullan'), h('input', { type: 'checkbox', checked: !!tx.useSource, onchange: (e) => { tx.useSource = e.target.checked; recalc(); } })));
   g.append(...row2(h, t('Sr (boş: kaynak{v})', { v: pd.Sr ? ` ${fmt(pd.Sr, 0)}` : '' }), numField(h, tx, 'Sr', { onChange: recalc }), 'kVA'));
@@ -267,7 +267,7 @@ function txEditor(h, st, rebuild) {
   const ambScalar = !Array.isArray(inp.ambient);
   g.append(...row2(h, t('Ortam θa (sabit)'), ambScalar ? numField(h, inp, 'ambient', { onChange: recalc }) : h('span', {}, t('saatlik (aşağıda)')), '°C'));
   // 24 saatlik profil
-  const prof = h('table', { class: 'count-table', style: 'font-size:10px', 'data-tx': 'profile' });
+  const prof = h('table', { class: 'count-table numw', style: 'font-size:10px', 'data-tx': 'profile' });
   const hdr = h('tr', {}, h('th', {}, t('Saat')), ...Array.from({ length: 12 }, (_, i) => h('th', {}, String(i).padStart(2, '0'))));
   const hdr2 = h('tr', {}, h('th', {}, t('Saat')), ...Array.from({ length: 12 }, (_, i) => h('th', {}, String(i + 12).padStart(2, '0'))));
   const kRow = (o) => h('tr', {}, h('td', {}, 'K'), ...Array.from({ length: 12 }, (_, i) => h('td', {}, numField(h, inp.profile, o + i, { onChange: recalc, w: 42, step: '0.01' }))));

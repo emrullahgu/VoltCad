@@ -51,7 +51,7 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
     açılır: poz, iki fiyat, geçerli liste ve ara toplamın eski ve yeni değeri yazar. **Yeni fiyatlara geç** işaretli pozları tek adımda yeni listeye bağlar ve listeyi başa alır;
     **Şimdiki fiyatlar kalsın** hiçbir şeyi değiştirmez. Aynı numaralı pozun tanımı ya da birimi farklıysa poz işaretsiz gelir. Fark sürdükçe sekmede bir satır ve
     **Karşılaştır…** düğmesi durur; yanıt verilmemiş fark *Eşlenmeyen / sorunlu* görünümünde de listelenir. Dondurulmuş sözleşme ve hak edişler değişmez.
-  - Her liste şablon biçiminde CSV olarak kaydedilebilir ya da kaldırılabilir. Kaldırılınca eşlemeler korunur; poz bulunamazsa ⚠ gösterilir.
+  - Her liste şablon biçiminde CSV olarak kaydedilebilir ya da kaldırılabilir. Kaldırmadan önce fiyatı değişecek kalem sayısı ve ara toplamın eski ve yeni değeri yazılır; fiyatı değişen satırda eski ve yeni fiyat görünür. Kaldırılınca eşlemeler korunur; poz bulunamazsa ⚠ gösterilir.
   - *Şablon CSV* ve *Kurgusal örnek* düğmeleri vardır.
   - Aynı adlı liste yeniden yüklenince yerine konur. Eşlemeler poz numarasıyla korunur. Poz numarası olmayan satıra verilen `#12` gibi numara yalnız satırı gösterir: eşleme aynı tanım ve birimdeki satıra taşınır, böyle tek bir satır yoksa kaldırılır ve bildirilir. `#12` başka listede aranmaz.
 - **Ayarlar**:

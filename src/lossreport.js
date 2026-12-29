@@ -14,6 +14,8 @@ import { isPdfUnderlay, underlayLoss } from './raster/pdfunder.js';
 import { customInfo } from './proxy/custom.js';
 import { proxyEntities } from './proxy/display.js';
 import { keepsNative, styleLoss } from './table/dxf.js';
+import { defaultTableStyle, normalizeTableStyle } from './table/model.js';
+import { UNIT_MM } from './units.js';
 import { isOle, oleHasData, oleInfo } from './ole.js';
 
 const ACIS = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
@@ -83,6 +85,17 @@ function dynLoss(doc, { pass, dwg, patch }) {
 }
 
 /**
+ * Kaybolan stiller arasında programın kendi kurduğu "Standard" mı var: kullanıcı eklemedi, yalnız çizim birimi sonradan değiştiği için
+ * şimdiki varsayılandan farklı görünür. Değiştirilen ya da dosyadan gelen Standard, tabloda kullanılan stil sayılmaz
+ */
+function ownStandard(doc) {
+  const main = doc._model || doc, T = main.tableStyles, S = T?.tbl?.Standard, sig = (x) => JSON.stringify(normalizeTableStyle(x, 'Standard'));
+  if (!S || Object.keys(main._tblSrc || {}).some((n) => n.trim().toUpperCase() === 'STANDARD')) return false;
+  const now = sig(S), { Standard: _, ...tbl } = T.tbl;
+  if (![1, ...Object.values(UNIT_MM).map((mm) => 1 / mm)].some((k) => sig(defaultTableStyle('Standard', k)) === now)) return false;
+  return styleLoss(Object.create(main, { tableStyles: { value: { ...T, tbl }, writable: true } })).unused < styleLoss(main).unused;
+}
+/**
  * Kayıt raporu (DXF 2004): {kept, converted, lost: {tür: adet}, xdict, xdata, nod}.
  * pass: DXFPASS (bilinmeyen veri yazılsın mı). mleaderNative: MLEADERDXF = 1.
  * dwg: DWG R2000 dönüştürmesi (MLINE patlar, yay uzunluğu / kırıklı yarıçap ölçüsü blok olur); patch: kaynak yaması.
@@ -136,7 +149,8 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
   }
   const ts = styleLoss(doc); // r5/tablo: yeni / değişen tablo stili TABLESTYLE olarak yazılmaz
   if (ts.used) r.converted.TABLESTYLE = ts.used;
-  if (ts.unused) r.lost.TABLESTYLE = ts.unused;
+  const lostSt = ts.unused && ownStandard(doc) ? ts.unused - 1 : ts.unused;
+  if (lostSt) r.lost.TABLESTYLE = lostSt;
   if (doc?.proxyLoss?.ent) r.lost.ACAD_PROXY_ENTITY = (r.lost.ACAD_PROXY_ENTITY || 0) + doc.proxyLoss.ent; // Ü2.7: DWG'den hiç okunamayanlar
   if (doc?.proxyLoss?.obj) r.lost.ACAD_PROXY_OBJECT = doc.proxyLoss.obj;
   for (const [k, n] of Object.entries(doc?._nat?.lostEnt || {})) r.lost[k] = (r.lost[k] || 0) + n; // DWG'de var, okunamadı: adıyla bildirilir

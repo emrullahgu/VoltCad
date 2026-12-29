@@ -260,13 +260,13 @@ export function renderDyn(el) {
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label, def = false) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: o[k] == null ? def : !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
-  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
+  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table numw', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true, a = {}) => h('td', { style: right ? 'text-align:right' : '', ...a }, v);
 
   let r = null, err = null;
   try { r = computeMotorDyn(); } catch (e) { err = e; console.warn('Dinamik kalkış', e); }
   const M = r?.M, D = r?.D;
-  const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
+  const g = h('div', { class: 'prop-grid numw', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   const modes = M ? modesOf(M, { all: true }) : [];
   add(t('İşletme modu'), selIn(st, 'mode', [[null, t('Motor kalkışı / yük akışı modu')], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]));
@@ -297,7 +297,7 @@ export function renderDyn(el) {
       h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { viewKey = m.key; renderDyn(el); } }, t('Grafik'))));
   };
   const kids = [
-    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
+    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { clearMemo(); renderDyn(el); } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportDynCsv().catch((e) => H.toast(e.message, true)) }, 'CSV'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMdSettings({ ...MD_DEFAULTS, motors: st.motors, keys: st.keys })); rerender(); } }, t('Varsayılanlar')),
@@ -346,13 +346,13 @@ export function renderFlicker(el) {
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = /^\d+$/.test(v) && k === 'alpha' ? +v : v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (t) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, t);
-  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
+  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table numw', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true, a = {}) => h('td', { style: right ? 'text-align:right' : '', ...a }, v);
   let res = null, err = null;
   try { res = computeFlicker(); } catch (e) { err = e; console.warn('Flicker', e); }
   const F = res?.F, D = res?.D;
   const buses = D?.results?.[0]?.buses || [];
-  const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
+  const g = h('div', { class: 'prop-grid numw', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   add(t('Gözlem süresi Tp [s]'), numIn(st, 'Tp'));
   add(t('Toplama üssü (IEC TR 61000-3-7)'), selIn(st, 'alpha', Object.entries(ALPHAS).map(([k, v]) => [k, v])));
@@ -368,7 +368,7 @@ export function renderFlicker(el) {
     td(numIn(s, 'd', { style: 'width:52px' })), td(numIn(s, 'F', { style: 'width:44px' })), td(numIn(s, 'perHour', { style: 'width:48px' })), td(numIn(s, 'dc', { style: 'width:44px' })), td(numIn(s, 'tmax', { style: 'width:44px' })),
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { st.sources.splice(i, 1); rerender(); } }, t('Sil')))));
   const kids = [
-    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
+    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { clearMemo(); renderFlicker(el); } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportFlickerCsv().catch((e) => H.toast(e.message, true)) }, 'CSV')),
     title(t('Ayarlar')), g,

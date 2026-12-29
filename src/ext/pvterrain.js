@@ -617,6 +617,7 @@ function askPoints(name, text, used, noUnit) {
       const n = res.pts.length - res.noZ, L = res.errors.map((x) => h('div', { style: SEV.false }, x));
       if (!res.errors.length) {
         L.push(h('div', {}, t('{n} kotlu nokta okundu; {b} satır okunamadı, {k} noktanın kotu yok (alınmaz)', { n: num(n, 0), b: res.bad.length, k: res.noZ })));
+        if (res.note) L.push(h('div', { style: `${WARN};${SMALL}` }, res.note));
         if (res.head) L.push(h('div', { class: 'muted', style: SMALL }, t('Başlık sayılan satır: {n}', { n: res.head })));
         if (n > MAX_POINTS) L.push(h('div', { style: SEV.false }, t('{n} nokta: en çok {max}. Dosyayı bölün', { n: num(n, 0), max: num(MAX_POINTS, 0) })));
         L.push(...badList(res.bad).map((x) => h('div', { style: SMALL }, x)));
@@ -629,7 +630,7 @@ function askPoints(name, text, used, noUnit) {
       set(st.ok && n > 0 && n <= MAX_POINTS && !badLayer(st.layer) ? () => {
         const layer = st.layer.trim(), R = res;
         return { parts: (k) => [{ name: base(name), layer, kinds: ['point'], ents: pointEntities(R.pts, { k, layer, labels: st.labels }) }],
-          notes: [t('{n} nokta alındı; {b} satır okunamadı, {k} noktanın kotu yok (alınmadı)', { n, b: R.bad.length, k: R.noZ }), ...badList(R.bad)] };
+          notes: [t('{n} nokta alındı; {b} satır okunamadı, {k} noktanın kotu yok (alınmadı)', { n, b: R.bad.length, k: R.noZ }), ...(R.note ? [R.note] : []), ...badList(R.bad)] };
       } : null);
     };
     // sütun ya da birim değişince onay düşer: kullanıcı yeni önizlemeyi görmeden alınmaz

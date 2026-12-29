@@ -348,7 +348,7 @@ function fireDialog() {
         if (every || pc || pn.safety) items.push({ pn, row: pn.feeder || {}, label: t('{name} besleme', { name: pn.name }), cat: pc, isFeeder: true });
         for (const c of pn.circuits || []) { const cc = safetyCategory(c, R); if (every || cc || c.safety) items.push({ pn, row: c, label: `${pn.name}/${c.no} ${c.desc || ''}`, cat: cc }); }
       }
-      const catSel = (it) => h('select', { onchange: (e) => { const tgt = it.isFeeder ? it.pn : it.row; if (e.target.value === '') delete tgt.safety; else tgt.safety = e.target.value; H.saveProject?.(); calcInputChanged(); build(); } },
+      const catSel = (it) => h('select', { style: 'max-width:26em', onchange: (e) => { const tgt = it.isFeeder ? it.pn : it.row; if (e.target.value === '') delete tgt.safety; else tgt.safety = e.target.value; H.saveProject?.(); calcInputChanged(); build(); } },
         h('option', { value: '', selected: !(it.isFeeder ? it.pn.safety : it.row.safety) }, it.cat?.auto ? t('(otomatik: {v})', { v: (it.cat.all || [it.cat.id]).map((id) => SAFETY_CATS[id].label).join(' + ') }) : t('(otomatik)')),
         h('option', { value: 'yok', selected: (it.isFeeder ? it.pn.safety : it.row.safety) === 'yok' }, t('Güvenlik servisi değil')),
         ...SAFETY_IDS.map((id) => h('option', { value: id, selected: (it.isFeeder ? it.pn.safety : it.row.safety) === id }, SAFETY_CATS[id].label)));

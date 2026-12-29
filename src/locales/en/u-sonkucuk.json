@@ -1,0 +1,10 @@
+{
+  "\"{v}\" binlik mi ondalık mı, dosyadan anlaşılamıyor: binlikse {a}, ondalıksa {b} yazın": "\"{v}\": the file does not show whether the separator is for thousands or decimals: write {a} for thousands, {b} for decimals",
+  "\"{v}\" gibi sayılar ondalıklı okundu ({a} değil)": "Numbers such as \"{v}\" were read as decimals (not {a})",
+  "{n} satır alınmadı — satır {list}: {why}": "{n} rows not imported — row {list}: {why}",
+  "Fiyatı değişecek kalem: {n}.": "Items whose price will change: {n}.",
+  "Keşifteki fiyatlar değişmez.": "The prices in the estimate do not change.",
+  "Fiyatı değişti: {from} → {to}": "Price changed: {from} → {to}",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Nedeni: {neden}.": "The short-circuit withstand of the cable (I²t ≤ k²S², IEC 60364-4-43 434.5.2) could not be checked in {n} of {all} circuits and is not included in this result: {list}. Reason: {neden}.",
+  "Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir.": "The energy limiting class of the protective device or the manufacturer's I²t value must be entered in the PANO window."
+}

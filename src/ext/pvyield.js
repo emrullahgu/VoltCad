@@ -9,9 +9,9 @@
 // ext-api: registerPvYieldProvider ile son sonuç (ya da ctx.run ile yeni hesap) diğer birimlere verilir.
 import { boxMax } from '../ui/numinput.js';
 import {
-  registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, getHost, registerDocState,
+  registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, extPart, isExtStart, isExtFresh, getHost, registerDocState,
 } from '../ext-api.js';
-import { registerExtBlank } from '../extblank.js';
+import { registerExtBlank, extUnused } from '../extblank.js';
 import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups, yieldIncomplete, normalizeSystem } from '../pv/yield.js';
 import { normalizeDesign } from '../pv/strings.js';
 import { TEMP_MODELS, PVSYST_PRESETS, SAPM_PRESETS } from '../pv/celltemp.js';
@@ -75,7 +75,8 @@ export function yieldStore() {
   s.losses.transformer = { ...d.losses.transformer, ...(s.losses.transformer || {}) };
   return s;
 }
-registerExtBlank(KEY, yieldStore);
+/** Arazili yerleşimde pencerenin ilk açılışta seçtiği kaynak ve sıra gölgesi (openDlg) kullanıcı girdisi değildir */
+registerExtBlank(KEY, yieldStore, (s) => (s.land && s.planeFrom === 'layout' && s.losses?.shadingOn ? { ...s, land: null, planeFrom: 'weather', losses: { ...s.losses, shadingOn: false } } : s));
 let saveTimer = null;
 function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); }
 
@@ -371,6 +372,12 @@ const safeName = (s) => String(s || 'ges').replace(/[^\wçğıöşüÇĞİÖŞÜ
 function openDlg(focus = null) {
   const H = getHost(), { h } = H;
   const s = yieldStore();
+  // hiç ayarlanmamış verim arazili yerleşimle başlar: eğim ve sıra gölgesi yerleşimden. land: bir kez önerilir, kullanıcı geri alırsa yeniden yazılmaz
+  if (!s.land && !s.lastSummary && extUnused(KEY, s) && pickLayout(s, designs()[0])?.terrain) {
+    const own = isExtStart(s) || isExtFresh(s);
+    s.land = true; s.planeFrom = 'layout'; s.losses.shadingOn = true;
+    if (own) extPart(s); // pencereyi açmak projeyi değiştirmiş sayılmaz
+  }
   const body = h('div', { style: 'max-height:72vh;overflow:auto;padding-right:6px', 'data-pvy': 'body' });
   const out = h('div', { 'data-pvy': 'result' });
   const msg = (tt, bad = false) => H.toast(tt, bad);

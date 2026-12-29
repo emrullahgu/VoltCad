@@ -246,9 +246,9 @@ export function render(el) {
   const A = computeDemand({ st });
   const { sum, trafo } = A;
   // ---- ayarlar ----
-  const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
+  const g = h('div', { class: 'prop-grid numw', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
-  add(t('Proje talep profili'), h('select', { 'data-k': 'profile', onchange: (e) => { S().profile = e.target.value; rerender(); } }, ...profOpts(st.profile, [['', t('Yok — panonun ks değeri kullanılır')]])), t('Panolarda "Proje varsayılanı" seçiliyse bu profil kullanılır'));
+  add(t('Proje talep profili'), h('select', { 'data-k': 'profile', style: 'grid-column:1/-1', onchange: (e) => { S().profile = e.target.value; rerender(); } }, ...profOpts(st.profile, [['', t('Yok — panonun ks değeri kullanılır')]])), t('Panolarda "Proje varsayılanı" seçiliyse bu profil kullanılır'));
   add(t('ks ek çarpan'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'useKs', checked: st.useKs, onchange: (e) => { S().useKs = e.target.checked; rerender(); } }), t('Profil talebini ayrıca pano ks ile çarp')), t('Kapalı (önerilen): profil etkin panoda ks yok sayılır'));
   add(t('Kök panolar arası eşzamanlılık'), h('input', { type: 'number', step: '0.05', min: '0', max: '1', 'data-k': 'buildingFactor', value: String(st.buildingFactor), style: 'width:80px', onchange: (e) => { if (olmaz(e.target, 'buildingFactor', t('Kök panolar arası eşzamanlılık'))) return; S().buildingFactor = +e.target.value > 0 ? +e.target.value : 1; varsay('buildingFactor', t('Kök panolar arası eşzamanlılık'), e.target.value); rerender(); } }), t('Bina talebi = Σ kök pano talebi × bu katsayı (yalnız yük özeti ve trafo önerisi)'));
   add(t('Rapor'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-k': 'report', checked: st.report, onchange: (e) => { S().report = e.target.checked; rerender(); } }), t('Elektrik hesap raporuna ekle')));
@@ -322,7 +322,7 @@ export function render(el) {
     if (pn?.circuits?.length) {
       const rowsBy = new Map((res?.rows || []).filter((x) => !x.virtual).map((x) => [x.no, x]));
       det.append(h('div', { style: 'font-size:11px;margin-top:4px' }, t('Devre sınıfları (otomatik: açıklama ve devre türünden):')),
-        h('table', { class: 'count-table', style: 'font-size:11px' },
+        h('table', { class: 'count-table numw', style: 'font-size:11px' },
           h('thead', {}, h('tr', {}, ...['No', t('Açıklama'), 'kW', t('Sınıf'), t('Adet')].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...pn.circuits.map((c) => {
             const setC = (fn) => edit((x) => t('Talep verisi değişti: {x}', { x }), fn);
