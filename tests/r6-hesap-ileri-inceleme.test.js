@@ -40,7 +40,7 @@ test('küçük motor (1390 / 1420 d/dk): anma yükünde "durdu" değil, etiket h
   for (const nN of [1390, 1420]) for (const load of [{ type: 'const', t0: 1, tn: 1 }, { type: 'quad', t0: 0.1, tn: 1 }]) for (const meth of ['DOL', 'YD']) {
     if (meth === 'YD' && load.type === 'const') continue; // yıldızda sabit anma momenti gerçekten kaldırılamaz
     const { r } = start(nN, load, meth, { ydTime: 2 }); // tam17b: yıldızda 0,85·ns'ye ulaşılamaz (karesel yük); üçgene geçiren, girilen zaman rölesidir
-    if (meth === 'YD') assert.equal(start(nN, load, meth).r.status, 'stall', 'röle süresi girilmemişse geçiş olmaz');
+    if (meth === 'YD') assert.equal(start(nN, load, meth, { ydSwitch: 0.85 }).r.status, 'stall', 'röle süresi girilmemişse geçiş olmaz');
     assert.equal(r.status, 'ok', `${nN} ${load.type} ${meth}`);
     assert.ok(Math.abs(r.last.n - nN) < 3, `${r.last.n}`);
   }

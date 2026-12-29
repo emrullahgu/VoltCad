@@ -128,7 +128,7 @@ arkasındaki sabit E′ ile modellenir (AVR / hız regülatörü yok).
 | Yöntem | Hat eşdeğeri | Motor gerilimi / moment | Geçiş |
 |---|---|---|---|
 | DOL | Z(s) | U | — |
-| YD (3F) | 3·Z(s) | sargı U/√3 → moment 1/3, hat akımı 1/3 | n ≥ 0,85·ns (geçiş hızı ayarı), girilmişse geçiş süresi (zaman rölesi; hangisi önce olursa). Süre girilmemişse ve motor yıldızda geçiş hızına ulaşamazsa üçgene geçilmez: motor kalkmaz; açık geçiş ölü zamanı ve geçiş darbesi modellenmez |
+| YD (3F) | 3·Z(s) | sargı U/√3 → moment 1/3, hat akımı 1/3 | n ≥ 0,80·ns (geçiş hızı ayarı; yıldızda motor genellikle 0,75–0,85·ns arasında dengelenir), girilmişse geçiş süresi (zaman rölesi; hangisi önce olursa). Süre girilmemişse ve motor yıldızda geçiş hızına ulaşamazsa üçgene geçilmez: motor kalkmaz; açık geçiş ölü zamanı ve geçiş darbesi modellenmez |
 | AT | Z(s)/a² | a·U | n ≥ geçiş hızı ayarı·ns ya da girilmiş geçiş süresi (YD ile aynı kural); oto-trafo kaçak empedansı ihmal |
 | SS | Z(s)/u | u·U; u = min(rampa u0 → 1 (tr s), akım sınırı k·In'yi sağlayan u) | u = 1 olunca köprüleme |
 | VFD | sabit güç P = Tm·ω/(η·0,97), cos φ = satırdaki giriş cos φ (yoksa vfdCos) | Tm = min(vfdT·Tn, TL + J·ωn/tr); ağ gerilimi momenti etkilemez | son hızda Tm = TL |

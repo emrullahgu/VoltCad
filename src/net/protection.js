@@ -27,13 +27,13 @@ export const PROT_VERSION = 1;
 /**
  * Hattın PEN iletkeni (IEC 60364-5-54 543.4.1: Cu en az 10, Al en az 16 mm²).
  * sys: hattın beslediği taraftaki sistem. Son devrede yalnız TN-C; pano beslemesinde (up verilir: üst panonun sistemi, '' kaynak, null bilinmiyor)
- * PEN'in ayrıldığı panoya (TN-C-S) ya da TN-C panodan çıkan hat da PEN taşır; damar sayısı 5 ise N ve PE ayrıdır.
+ * PEN'in ayrıldığı panoya (TN-C-S) ya da TN-C panodan çıkan hat da PEN taşır; damar sayısı 5 (tek fazlı hatta 3) ise N ve PE ayrıdır.
  * Kesit: S_PE; yoksa kablo adının son damarı; ikisi de yoksa bilinmez — faz kesitiyle aynı sayılmaz.
  * @returns {{status: 'ok'|'bad'|'unchecked', Smin: number, S: number|null, mat: string}|null} PEN taşımıyorsa null
  */
 export function penCheck(c, sys, up) {
   if (!c || !(sys === 'TN-C' || (up !== undefined && ((sys === 'TN-C-S' && (up === '' || up === 'TN-C')) || (sys === 'TN-S' && up === 'TN-C'))))) return null;
-  if (sys !== 'TN-C' && !c.busway && coreCount(c.cable) >= 5) return null;
+  if (sys !== 'TN-C' && !c.busway) { const n = coreCount(c.cable); if (n >= 5 || n === 3) return null; } // 3 damar: tek fazlı L+N+PE, N ve PE ayrı
   const mat = (c.mat || 'Cu') === 'Al' ? 'Al' : 'Cu', Smin = mat === 'Al' ? 16 : 10, pos = (v) => (+v > 0 ? +v : null);
   if (c.busway) return { status: 'unchecked', Smin, S: null, mat };
   const p = parseCableText(c.cable), pen = pos(c.Spe) ?? (p ? p.Spe ?? p.S : null), known = [pos(c.S), pen].filter((x) => x != null), S = known.length ? Math.min(...known) : null;

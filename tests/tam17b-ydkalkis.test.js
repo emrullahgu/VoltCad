@@ -21,7 +21,7 @@ const near = (a, b, r) => assert.ok(Math.abs(a / b - 1) < r, `${a} ~ ${b}`);
 
 test('yıldızda moment yetiyorsa: geçiş anı ve hızlanma süresi elle entegralle aynı', () => {
   const tl = 40, U = UPH / Math.sqrt(3), wg = 0.85 * WS, we = 0.95 * WS;
-  const t1 = sure(0, wg, U, tl), r = run('YD', tl), sw = r.events.filter((e) => e.kind === 'switch');
+  const t1 = sure(0, wg, U, tl), r = run('YD', tl, { ydSwitch: 0.85 }), sw = r.events.filter((e) => e.kind === 'switch');
   assert.equal(r.status, 'ok'); assert.equal(sw.length, 1); assert.equal(r.reduced, false);
   assert.ok(sw[0].t >= t1 - 1e-6 && sw[0].t < t1 + 0.004, `${sw[0].t} ~ ${t1}`);
   near(r.tAcc, t1 + sure(wg, we, UPH, tl), 5e-3);

@@ -298,9 +298,10 @@ export function computePanel(pn, virtual = []) {
     let { loop, miss } = rowLoop(pn, dc, In, np, ownDev);
     if (zBad && loop && !loop.tt) { loop = null; miss = 'Z'; }
     const warnIn = !!In && (Ir ?? In) < Math.max(r.I, +c.Imax || 0) - 1e-9;
-    const pctBad = !zBad && !missing.includes('U') && !missing.includes('load') && !missing.includes('net') && lim > 0 && (c.busway || +c.S > 0) && r.pct > lim + 1e-9;
+    const pctBad = !zBad && !missing.includes('U') && lim > 0 && (c.busway || +c.S > 0) && r.pct > lim + 1e-9;
     const Se = minSection(vdIn, lim);
     const row = { ...c, ...(dc.i2t !== c.i2t ? { i2t: null } : {}), kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, ...(Ir ? { IrUsed: Ir } : {}), warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
+    if (zBad || missing.includes('U')) { delete row.pctMax; delete row.pctPh; } // geçersiz x / PE, gerilim: %e gibi en yüklü faz da denetlenemez
     if (In && isMccbRow(row)) { row.mccb = true; row.IiUsed = rowDevice(row).Ii; row.IiAssumed = rowIi(row) == null; }
     if (ownDev) {
       row.ownDev = ownDev;
@@ -341,9 +342,11 @@ export function computePanel(pn, virtual = []) {
   // en yüklü fazdaki düşüm (dengesiz yük + nötr akımı); feed.pct dengeli yük değeridir
   // bir fazda farklı cosφ'li yükler: kVA'lar vektörel toplanır (P ve Q ayrı); aynı cosφ'de sv ile özdeştir
   const svT = Object.values(phQ).map((q, i) => { const v = Math.hypot(vals[i], q); return Math.abs(v - sv[i]) <= 1e-9 * sv[i] ? sv[i] : v; });
-  const phI = Pk > 0 && It > 0 ? { I: svT.map((v) => (3 * It * v) / S), cos: svT.map((v, i) => (v ? vals[i] / v : 1)) } : null; // faz akımları: BOYUTLANDIR denediği kesitte aynı düşümü bulur
+  // yükü eksik panoda dengesizlik kanıt değildir (eksik yük fazları dengeleyebilir): yalnız dengeli değer alt sınırdır
+  const incomplete = rows.filter((r) => r.missing.some((m) => LOAD_MISS.includes(m))).map((r) => rowKey(r));
+  const phI = Pk > 0 && It > 0 && !incomplete.length ? { I: svT.map((v) => (3 * It * v) / S), cos: svT.map((v, i) => (v ? vals[i] / v : 1)) } : null; // faz akımları: BOYUTLANDIR denediği kesitte aynı düşümü bulur
   feed.phI = phI;
-  const pcts = phI ? phaseDrops({ ...phI, R: feed.R, X: feed.X, U0: pn.U / Math.sqrt(3) }) : [0, 0, 0];
+  const pcts = phI ? phaseDrops({ ...phI, R: feed.R, X: feed.X, U0: pn.U / Math.sqrt(3) }) : [0, 0, 0].fill(It > 0 ? feed.pct : 0);
   feed.ph = { L1: pcts[0], L2: pcts[1], L3: pcts[2] };
   if (pn.netLoad?.I > Math.max(It, Imax) + 1e-9) { // yukarıdaki virtual satırla aynı kural: Σ%e de modun akımıyla
     const m = dropOf(pn.feeder, { ...feedIn, I: pn.netLoad.I }, +pn.feeder.S || 1);
@@ -366,7 +369,6 @@ export function computePanel(pn, virtual = []) {
   const main = +pn.mainIn > 0 ? +pn.mainIn : mainAuto;
   const mainIr = main ? overloadSet(mainOwnDevice(pn, main)) : null, mainSet = mainIr ?? main; // ayarlı ana şalterde de aşırı yük sınırı Ir'dir (devre satırlarıyla aynı kural)
   const feedAmp = main ? ampCheck(pn, pn.feeder, 3, mainSet) : {};
-  const incomplete = rows.filter((r) => r.missing.some((m) => LOAD_MISS.includes(m))).map((r) => rowKey(r));
   if ((nl?.unk.length || incomplete.length) && !(+pn.mainIn > 0) && feedAmp.okIz) feedAmp.okIz = null; // ana şalter alt sınır akımla önerildi: In ≤ Iz′ kanıtlanmadı
   const res = { rows, incomplete, ...(noU ? { noU } : {}), ks, phases, phS, phQ, Sk: S, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, ...(mainIr ? { mainIr } : {}), feedAmp, IbMax: big, warnMain: !!main && mainSet < Ineed - 1e-9, warnMainBy: main && mainSet >= Iload - 1e-9 && mainSet < Iown - 1e-9 ? 'circuit' : main && mainSet >= Iown - 1e-9 && mainSet < Ineed - 1e-9 ? 'mode' : null, warnMainCb: main && bigCb && mainSet < bigCb.In - 1e-9 ? bigCb : null };
   if (dm) res.demand = dm;
@@ -524,7 +526,7 @@ export function computeProject(list, src = null) {
       const pct = row.pct ?? 0, sum = r.cumFeed + pct;
       // tali pano beslemesinin kendi düşümü de dengesizdir: toplam faz faz alınır (BOYUTLANDIR ölçüt 4 ile aynı)
       const own = row.virtual ? memo.get(String(row.no).slice(1))?.feed?.ph : null, phSum = own ? Object.keys(r.cumPh).map((k) => [k, r.cumPh[k] + Math.max(0, own[k])]) : [];
-      const max = Math.max(sum, (r.cumPh[row.phase] ?? r.cumFeedMax) + pct, ...phSum.map((x) => x[1])); // faz dengesizliğiyle
+      const max = Math.max(sum, ...(own ? phSum.map((x) => x[1]) : [(r.cumPh[row.phase] ?? r.cumFeedMax) + pct])); // faz dengesizliğiyle
       const over = row.limT > 0 && max > row.limT + 1e-9;
       const unk = !row.spare && (row.pct == null || !!r.cumUnk);
       const phs = Object.keys(r.cumPh), k = phSum.find((x) => x[1] === max)?.[0] ?? (r.cumPh[row.phase] != null ? row.phase : phs.reduce((a, b) => (r.cumPh[b] > r.cumPh[a] ? b : a)));
@@ -815,7 +817,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     else { line(x, y, x, y - rcdH); y -= rcdH; }
     sym('VC_MCB', x, y - sz / 2, sz); y -= sz;
     line(x, y, x, yEnd);
-    const lbl = [`${rowDeviceText(c)} A`, cableShown(c, tOut), `L=${f(c.L, 1)} m  %e=${f(c.pct)}`, `${f(c.P)} kW  ${c.phase}`, c.desc];
+    const lbl = [`${rowDeviceText(c)} A`, cableShown(c, tOut), `L=${f(c.L, 1)} m  %e=${f(c.pctMax ?? c.pct)}`, `${f(c.P)} kW  ${c.phase}`, c.desc];
     lbl.forEach((s, k) => { text(s, x - h * 0.6 - k * h * 1.4, y - h * 0.8, h * 0.85, Math.PI / 2, 2, 0); fit(y - h * 0.8 - yEnd); });
     text(c.no, x, yEnd - h * 0.6, h, 0, 1, 3);
   });
@@ -827,7 +829,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   const tx0 = x0;
   const hline = (y) => line(tx0, y, tx0 + tw, y, LT);
   text(tOut('{name} PANO HESAP CETVELİ', { name: pn.name }), tx0, ty + h * 1.2, h * 1.3, 0, 0, 0, LT, 2);
-  const rowsData = [cols.map((c) => c[0]), ...res.rows.map((c) => [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.P), f(c.cos), f(rowIb(c), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '-', cableShown(c, tOut), f(c.L, 1), f(c.pct), c.IzC == null ? '-' : f(c.IzC, 1) + (c.okIz === false ? ' !' : c.okIz == null ? ' ?' : '')])];
+  const rowsData = [cols.map((c) => c[0]), ...res.rows.map((c) => [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.P), f(c.cos), f(rowIb(c), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '-', cableShown(c, tOut), f(c.L, 1), f(c.pctMax ?? c.pct), c.IzC == null ? '-' : f(c.IzC, 1) + (c.okIz === false ? ' !' : c.okIz == null ? ' ?' : '')])];
   const top = ty;
   hline(ty);
   for (const r of rowsData) {
@@ -863,7 +865,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const head = [tOut('No'), tOut('Açıklama'), tOut('Tür'), tOut('Faz'), 'P (kW)', 'η', 'Pel (kW)', 'cos φ', 'I (A)', tOut('Koruma'), tOut('KAK'), tOut('Kablo'), tOut('Kesit (mm²)'), 'L (m)', '%e', tOut('%e sınırı'), "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', tOut('Otomatik kesme'), tOut('Σ%e kaynaktan'), tOut('Σ%e sınırı'), tOut('Sonuç'), tOut('Notlar')];
   // cetvel çizimle uyumsuzsa sağlanan koşul da denetlenmiş sayılmaz; yedek devrede sonuç yazılmaz
   const yes = (c, s) => (drift ? verdictTextOut(null) : c.spare ? '—' : s);
-  const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb || c.IrUsed ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), c.busway ? '' : f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cumMax ?? c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
+  const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb || c.IrUsed ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), c.busway ? '' : f(c.S), f(c.L, 1), f(c.pctMax ?? c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cumMax ?? c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
   rows.push([panelStatusLine(pn, res, drift)]);
   for (const s of [mainModeNote(res, f, tOut), ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), ...scopeLines(pn, res, drift), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
@@ -965,7 +967,7 @@ export function panelStatus(pn, res, out = false) {
     .filter((q) => PANEL_LEVEL[q.code].severity !== 'warning').map((q) => ({ ...q, bad: PANEL_LEVEL[q.code].severity === 'error' }));
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
   if (res.feedAmp?.okIz === false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: feedBwText(pn, res, n, T) ?? T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: mainAmp(res, n) }) });
-  if (st.length) for (const q of panelProtErrors(pn, { sys: res.sys, root: res.itRoot ?? res.rootFeed !== false, down: res.rcdDown, up: res.upSys })) level.push({ code: q.code, bad: !q.unk, text: out ? toOut(q.text) : q.text });
+  if (st.length) for (const q of panelProtErrors(pn, { sys: res.sys, root: res.itRoot ?? res.rootFeed !== false, down: res.rcdDown, up: res.upSys ?? (res.rootFeed ?? !pn.parent ? '' : null) })) level.push({ code: q.code, bad: !q.unk, text: out ? toOut(q.text) : q.text });
   const bad = pick('bad'), unk = pick('unchecked');
   const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : res.rows.every((r) => r.spare) ? 'spare' : 'ok';
   return { status, bad, unk, level };

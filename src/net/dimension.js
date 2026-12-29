@@ -34,7 +34,7 @@
 // İşletme modları: kısa devre sağlayıcısı (getShortCircuit → scAnalyze) tüm etkin modların zarfını verir (Ik3 max'ın en büyüğü,
 // Ik1 min'in en küçüğü); yük akımı PANO'nunkidir, yük akışı sağlayıcısı (ib) yalnız karşılaştırma içindir.
 import { voltageDrop, SECTIONS } from '../calc.js';
-import { given, lvVolt } from '../verdict.js';
+import { given, lvVolt, cosGiven } from '../verdict.js';
 import { phaseDrops } from '../feedvd.js';
 import { feederBuswayZ } from '../sc60909.js';
 import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, wstWhyText } from '../rules/panel-level.js';
@@ -199,7 +199,8 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   const ibLf = typeof opts.ib === 'function' ? pos(opts.ib(pn, row)) : null;
   const lfOnly = ibLf != null && !!row.missing?.includes('cos') && !!vfdOfRow(row); // sürücülü yükte cos φ yerine giriş güç katsayısı: cetvel akımı yok
   const Ib = lfOnly ? ibLf : Math.max(num(row.I, 0), num(row.Imax, 0)); // tali pano beslemesinde en yüklü faz
-  const Ivd = lfOnly ? ibLf : row.loadMode ? Ib : row.missing?.includes('net') ? num(row.Imax, 0) : num(row.I, 0); // net: alt sınır akım; %e dengeli yük akımıyla (panel.js ile aynı)
+  const Ilow = row.missing?.includes('U') ? 0 : (num(row.Pel, 0) * 1000) / ((three ? Math.sqrt(3) : 1) * U * (cosGiven(row.cos) ? +row.cos : 1)); // eksik girdide bilinen yükün akımı: alt sınır
+  const Ivd = lfOnly ? ibLf : row.loadMode ? Ib : num(row.I, Ilow); // %e dengeli yük akımıyla (panel.js ile aynı)
   const userIn = pos(target.In);
   // eksik güç ya da cos φ: Ib yalnız alt sınırdır, otomatik In seçilemez (panel.js missing)
   // yük akışı da aynı eksik girdiyi varsayılanla doldurur: Ib yine alt sınırdır (sürücülü yükte cos φ yerine giriş PF kullanılır)
@@ -479,10 +480,11 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = nu
   const c4 = { key: 'c4', lines: [], status: 'ok' };
   // bara kanalı: pano satırındaki R, X (R′20·L, X′·L; dağılmış yük payı dahil)
   const vd = voltageDrop({ phase: X.three ? 3 : 1, U: X.U, I: X.Ivd, cosphi: X.cos, ...(X.bwLoop && num(X.row.R) > 0 ? { L: 1, S: 1, k: 1 / X.row.R, x: num(X.row.X, 0) * 1000 } : { L: X.L, S, mat: X.mat, x: X.x, parallel: n }) });
-  c4.pct = vd.pct; c4.cum = X.cumBase + vd.pct;
+  const alt = X.miss.length > 0 && !(X.lim > 0 && vd.pct > X.lim + 1e-9), low = alt && !X.row.virtual; // eksik yüklü devrede bilinen kısım Σ%e'ye katılmaz (PANO ile aynı)
+  c4.pct = alt && !X.miss.includes('net') ? 0 : vd.pct; c4.cum = X.cumBase + (low ? 0 : vd.pct);
   // tali pano beslemesi: sınır en yüklü fazda da aranır (dengesiz yük + nötr akımı; PANO PNL.FEEDVD ile aynı)
   const phI = X.row.virtual ? X.row.phI : null, ph = phI ? phaseDrops({ ...phI, R: vd.R, X: vd.X, U0: X.U / Math.sqrt(3) }) : [], pctMax = Math.max(vd.pct, ...ph), wp = pctMax > vd.pct + 5e-4 ? `L${ph.indexOf(pctMax) + 1}` : '';
-  const cumMax = Math.max(c4.cum, ...ph.map((v, i) => num(X.res.cumPh?.[`L${i + 1}`], 0) + Math.max(0, v))), faz = wp ? t(' (en yüklü fazda {v})', { v: wp }) : '';
+  const cumMax = Math.max(phI ? num(X.res.cumFeed, 0) + vd.pct : c4.cum, ...ph.map((v, i) => num(X.res.cumPh?.[`L${i + 1}`], 0) + Math.max(0, v, X.row.loadMode ? vd.pct : 0))), faz = wp ? t(' (en yüklü fazda {v})', { v: wp }) : '';
   c4.cum = cumMax; if (wp) c4.pctMax = pctMax;
   const f3 = X.three ? '√3' : '2';
   c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; ${X.row.busway ? t('bara kanalı') : `R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`}`);
@@ -819,7 +821,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
     const Ikmax = ikMaxOf(B, r);
     for (const row of r.rows) {
       if (!row.InUsed) continue;
-      const dr = rows.find((x) => x.pano === p.name && x.no === String(row.no));
+      const dr = rows.find((x) => x.pano === p.name && x.no === String(row.no) && (row.virtual || x.index === r.rows.indexOf(row))); // sıra: numarasız iki satır karışmaz
       const down = selDeviceOf({ ...row, In: dr?.In ?? row.InUsed }, { catalog: opts.catalog, In: dr?.In ?? row.InUsed });
       if (!down) continue;
       let e;
