@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (곡선의 마지막 점 {last} A: 그 시간을 사용함)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "어떤 보호장치도 고장 전류를 차단하지 않음",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "중심축 간격 s = {s} mm는 불가능합니다: 관 외경({min} mm)보다 작습니다 — 단위 (mm)를 확인하십시오. 밀착 배치는 칸을 비워 두십시오",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "중심축 간격 s = {s} mm는 불가능합니다: 케이블 외경({min} mm)보다 작습니다 — 단위 (mm)를 확인하십시오. 밀착 배치는 칸을 비워 두십시오",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: 아크 전류에서 보호장치가 트립하지 않아 선언된 {t_s} s 안에 아크가 소멸되지 않습니다({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "보호협조: {name} → {name2}, {label}: 고장 전류 {I} A에서 두 장치 모두 트립되지 않아 고장이 제거되지 않습니다",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "변압기 열 열화 확인 불가: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "하위 장치가 이 전류에서 트립되지 않으며, 상위 장치의 트립도 입증할 수 없습니다",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "하위 장치와 상위 장치 모두 이 전류에서 트립되지 않습니다: 고장 전류가 차단되지 않습니다",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "하위 장치와 상위 장치가 이 전류에서 트립되지 않습니다. {dev}이(가) {t} s 이내에 고장을 차단합니다(후비 보호)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "필요한 {stage} {param} = {v}, 계전기 최대값 {max}: 이 정정 범위에서는 만족할 수 없음",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "일일 부하 프로파일이 가상의 예제이며, 첨두 부하만으로는 다른 시간대를 알 수 없습니다. 실제 시간별 프로파일을 입력하십시오",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "적용할 수 없음: 계전기 정정 범위에서 CTI를 만족할 수 없습니다",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: 도면의 아크 플래시 라벨이 오래되었습니다 — 라벨 표시 → 현재 결과: {list}. 라벨을 삭제하고 ARKETIKET로 다시 배치하십시오",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v}이(가) 계전기 정정 범위를 벗어났습니다({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: 열동 영역의 차단 시간은 제조사마다 다릅니다 — 제조사 곡선을 입력하십시오",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: 공칭 전압 Un이 입력되지 않음 — 계산되지 않았고 라벨이 생성되지 않음",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "{v} 시나리오의 차단 시간을 알 수 없습니다({why}) — 최악의 경우를 판단할 수 없어 라벨이 생성되지 않았습니다",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "상위 장치에서 이 전류를 감지하는 단(지락 고장은 I0>)을 활성화하거나 이 전류에서 트립되는 하위 장치를 선택하십시오"
+}

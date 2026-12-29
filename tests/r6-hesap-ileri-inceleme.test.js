@@ -226,7 +226,7 @@ test('OG kablo borusu: boru çapı kabul edilince λ1 ve akım, aynı çaplar el
 test('OG kablo: kullanılmayan boru / aralık girdisi ve geçerlilik sınırının altındaki u sessiz kalmaz', () => {
   const w = (o) => rateCable(C240, { install: 'duct', formation: 'trefoil', bonding: 'both', L: 1, rhoSoil: 1, theta0: 20, ...o }).warnings.join(' | ');
   assert.match(w({ ductDi: 30 }), /iç çapı 30 mm/); assert.match(w({ ductDi: 100, ductDo: 90 }), /dış çapı 90 mm/);
-  assert.match(w({ install: 'ground', s: 0.2 }), /s = 0\.2 mm/); // metre yazılmış
+  assert.match(rateCable(C240, { install: 'ground', s: 0.2 }).errors.join(' | '), /s = 0\.2 mm/); // metre yazılmış: olanaksız aralık, akım verilmez
   assert.equal(w({ ductDi: 100, ductDo: 110, s: 200 }), ''); assert.equal(w({ install: 'ground' }), '');
   assert.match(w({ install: 'ground', L: 0.07 }), /Sığ gömme/); // De = 38,8 mm → u = 3,6
   assert.match(w({ duct: 'METAL', ductDi: 180, ductDo: 200, L: 0.35 }), /Sığ gömme/);

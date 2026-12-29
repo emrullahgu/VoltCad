@@ -35,7 +35,7 @@ Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, tex
 | `net` (`net`) | `src/rules/net.js` (mevcut), görünüm `src/rules/views.js` | bağlantı grafiği `G.issues` | `NET.<TÜR>` |
 | `panel` (`dim`) | `src/rules/panel.js`, `panel-rows.js` (mevcut) | pano projesi | `PNL.*` |
 | `harm` (`pq`) | `src/rules/calc.js` | `project.ext.harmonics` | `HARM.TDD`, `HARM.IH`, `HARM.THDV`, `HARM.VH`, `HARM.RES`, `HARM.TRAFO`, `HARM.INPUT`, `HARM.NOTE` |
-| `prot` (`tcc`) | `src/rules/calc.js` | `project.ext.mvprot` | `PROT.CTI`, `PROT.INRUSH`, `PROT.WITHSTAND`, `PROT.INPUT`, `PROT.NOTE` |
+| `prot` (`tcc`) | `src/rules/calc.js` | `project.ext.mvprot` | `PROT.CTI`, `PROT.CLEAR`, `PROT.INRUSH`, `PROT.WITHSTAND`, `PROT.INPUT`, `PROT.NOTE` |
 | `lps` (`lps`) | `src/rules/calc.js` | `project.ext.lightning` (`last` analiz özetleri + ayırma mesafesi girdileri) | `LPS.PLAN`, `LPS.SECT`, `LPS.MESH`, `LPS.DOWN`, `LPS.SEP` |
 
 - Bağdaştırıcılar (`src/rules/calcfind.js`, içe aktarmasız): `harmFindings(r)`, `protFindings(coord)`, `lpsFindings(st, sep)` hesap sonucundan ham bulgu üretir. `report: true` yalnız raporun uygunsuzluklarını verir; varsayılan kipte palet için bilgi (`*.NOTE`) ve kontrol edilemedi (`*.INPUT`) bulguları da eklenir.
@@ -61,6 +61,7 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 | `HARM.RES` | Uyarı | h_r = √(Xc/(X1 + XL)), akım bulunan harmoniğe ±%10 yakın | proje kabulü (±%10) |
 | `HARM.TRAFO` | Hata | Irms/IR > Imax = √(PLL-R/(1 + FHL·PEC-R)) | IEEE C57.110 |
 | `PROT.CTI` | Hata | Δt = t_üst − t_alt < CTI (alt cihaz konumundaki arıza akımında) | IEC 60255-151:2009 4.4.1.3 denklem (1); CTI proje kabulü |
+| `PROT.CLEAR` | Hata | girilen arıza akımında alt cihaz da üst cihaz da açmıyor | IEC 60364-4-43 430.3 |
 | `PROT.INRUSH` | Hata | OG koruması mıknatıslanma ani akımı noktasında açıyor | mıknatıslanma noktası proje kabulü |
 | `PROT.WITHSTAND` | Hata | ısıl dayanım noktasında süre aşılıyor (I = U/(√3·(Zt+Zs)), 2 s) | IEC 60076-5:2006 4.1.2–4.1.3 |
 | `LPS.PLAN` / `LPS.SECT` | Hata | yuvarlanan küre çatıya / yapıya değiyor (r = √(2Rh − h²)) | IEC 62305-3:2010 5.2.2, Tablo 2, Ek A |

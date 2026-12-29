@@ -8,7 +8,7 @@ import {
 import { CONFIGS, CONFIG_LABEL, TYPICAL, OPEN_AIR, COEF } from '../arcflash/ieee1584.js';
 import { DEFAULT_STATE, normalizeState, normalizeBusCfg, applyTypical, runArcStudy, studyBuses, arcCsv, resultRows, RESULT_COLS, PROT_SOURCES } from '../arcflash/study.js';
 import { defaultDguvSettings } from '../arcflash/dguv.js';
-import { labelData, labelEntities, labelsPdf, LABEL_LAYER, arcValue, arcMarkText, arcMarkSet, staleLabels } from '../arcflash/labels.js';
+import { labelData, labelEntities, labelsPdf, LABEL_LAYER, arcValue, arcMarkText, arcMarkSet, arcValsText, arcValsSet, staleLabels } from '../arcflash/labels.js';
 import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
 import { reportFinding } from '../rules/calcfind.js';
@@ -45,6 +45,8 @@ const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'a
 const today = () => todayIso();
 const SEV_STYLE = { error: 'color:var(--danger)', warning: 'color:var(--warn)', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
 
+/** Etikette basılan değer adı, birimi ve ondalığı (labels.js printedVals) */
+const MARK_VALS = { U: [N_('Nominal gerilim'), 'V', 0], J: [N_('Olay enerjisi'), 'J/cm²', 1], D: [N_('Çalışma mesafesi'), 'mm', 0], A: [N_('Ark parlaması sınırı'), 'mm', 0], L: [N_('Sınırlı yaklaşma'), 'mm', 0], R: [N_('Kısıtlı yaklaşma'), 'mm', 0], T: [N_('Açma süresi'), 's', 3] };
 /** Çalışmayı hesaplar (kısa devre: getShortCircuit; TCC ve OG koruma cihazları proje verisinden) */
 export function computeArc(st = peekState()) {
   let sc = null;
@@ -54,13 +56,16 @@ export function computeArc(st = peekState()) {
   const R = runArcStudy({ sc, state: st, tcc, mv, lookup });
   for (const s of staleLabels(getHost()?.modelDoc || getHost()?.doc, R)) {
     const bus = s.bus.replace(/^[A-Z]+:/, ''), n = (v, T) => fmt(v, 1, T === tOut ? getOutLang() : getLang());
-    const text = (T) => (s.now == null ? T(N_('{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi'), { bus, was: n(s.was, T) })
+    const val = (d, w, T) => (d.k === 'S' ? T(d[w] ? N_('TEHLİKE') : N_('UYARI')) : d[w] == null ? '—' : `${fmt(d[w], MARK_VALS[d.k][2], T === tOut ? getOutLang() : getLang())} ${MARK_VALS[d.k][1]}`);
+    const list = (T) => s.diff.map((d) => `${d.k === 'S' ? '' : `${T(MARK_VALS[d.k][0])} `}${val(d, 'was', T)} → ${val(d, 'now', T)}`).join(', ');
+    const text = (T) => (s.now != null && s.diff.length ? T(N_('{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin'), { bus, list: [...(n(s.was, T) === n(s.now, T) ? [] : [`${n(s.was, T)} → ${n(s.now, T)} cal/cm²`]), list(T)].join(', ') }) : s.now == null ? T(N_('{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi'), { bus, was: n(s.was, T) })
       : T(N_('{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin'), { bus, was: n(s.was, T), now: n(s.now, T) }));
-    R.issues.push({ code: 'ARC.LABEL', severity: s.severity, text: text(t), textOut: text(tOut), busId: s.bus, bus, data: { was: s.was, now: s.now } });
+    R.issues.push({ code: 'ARC.LABEL', severity: s.severity, text: text(t), textOut: text(tOut), busId: s.bus, bus, data: { was: s.was, now: s.now, diff: s.diff } });
   }
   return { R, sc, tcc, mv };
 }
 registerXdataField({ key: 'ark', label: t('Ark parlaması etiketi'), get: arcMarkText, set: arcMarkSet });
+registerXdataField({ key: 'arkd', label: t('Ark parlaması etiketi'), get: arcValsText, set: arcValsSet });
 
 // ---------------------------------------------------------------- kural paketi
 try {
@@ -190,6 +195,7 @@ function busCard(st, bus, R, ctx) {
     : w ? `${fmt(w.E_cal, 2)} cal/cm² (${fmt(w.E_J, 2)} J/cm²) · AFB ${fmt(w.AFB_mm, 0)} mm · T ${fmt(w.T_ms, 1)} ms · ${w.modeName}/${w.kase}${w.inRange ? '' : t(' · ARALIK DIŞI')}${ent.missing?.length ? ` · ${t('kontrol edilemedi')}` : ''}`
       : ent ? t('hesap yok') : t('kapalı');
   const onBox = h('input', { type: 'checkbox', checked: cfg.on !== false, title: t('Çalışmaya dahil'), onclick: (e) => e.stopPropagation(), onchange: (e) => { cfg.on = e.target.checked; save(true); } });
+  if (bus.manual) g.append(h('label', {}, ''), h('button', { class: 'btn small', type: 'button', 'data-act': 'busdel', title: t('Sil'), onclick: () => { delete st.buses[bus.id]; persist(); ctx.refresh(true); } }, t('Sil')));
   return h('details', { 'data-bus': bus.id, open: ctx.open.has(bus.id), ontoggle: (e) => { if (e.target.open) ctx.open.add(bus.id); else ctx.open.delete(bus.id); } },
     h('summary', {}, onBox, ' ', h('b', {}, bus.name), had ? '' : h('span', { class: 'muted' }, t(' (varsayılan)')), ' — ', head), g);
 }
@@ -296,7 +302,7 @@ function renderTab(el) {
     const w = b.worst, dc = b.dc;
     const unk = !dc?.ok && b.missing?.length ? ' ?' : ''; // eksik kablo verisi: en kötü durum belirlenemez
     const E = dc?.ok ? dc.E_cal : w?.E_cal, AFB = dc?.ok ? dc.AFB_mm : w?.AFB_mm;
-    return h('tr', {}, h('td', {}, b.name + (dc ? ' (DC)' : '')), h('td', { style: 'text-align:right' }, fmt(E, 2) + unk), h('td', { style: 'text-align:right', title: unk ? t('kontrol edilemedi') : '' }, fmt(AFB, 0) + unk), h('td', { style: 'text-align:right' }, w ? fmt(w.T_ms, 0) : '—'));
+    return h('tr', {}, h('td', {}, b.name + (dc ? ' (DC)' : '')), h('td', { style: 'text-align:right' }, fmt(E, 2) + unk), h('td', { style: 'text-align:right', title: unk ? t('kontrol edilemedi') : '' }, fmt(AFB, 0) + unk), h('td', { style: 'text-align:right' }, dc?.ok ? fmt(b.cfg.dc.T_s * 1000, 0) : w ? fmt(w.T_ms, 0) : '—'));
   });
   el.replaceChildren(
     h('div', { class: 'section-title' }, t('Ark parlaması — IEEE 1584-2018')),

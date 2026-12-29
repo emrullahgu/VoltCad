@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": "（曲线最后一点 {last} A：采用该点的时间）",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "没有任何保护电器切断故障电流",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "轴间距 s = {s} mm 不可能：小于导管外径 ({min} mm) — 请检查单位 (mm)；紧贴排列请将该项留空",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "轴间距 s = {s} mm 不可能：小于电缆外径 ({min} mm) — 请检查单位 (mm)；紧贴排列请将该项留空",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641：保护在电弧电流下不脱扣，电弧不会在声明的 {t_s} s 内熄灭（{from}）",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "保护配合：{name} → {name2}，{label}：在 {I} A 故障电流下两个电器均不脱扣，故障无法切除",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "无法校验变压器热老化：{v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "下级电器在此电流下不脱扣，且无法证明上级电器会脱扣",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "下级电器和上级电器在此电流下均不脱扣：故障电流无法切断",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "下级电器和上级电器在此电流下均不脱扣；{dev} 在 {t} s 内切断故障（后备保护）",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "需要 {stage} {param} = {v}，继电器最大值 {max}：在此整定范围内无法满足",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "日负荷曲线为虚构示例，峰值负荷不能说明其他时段；请输入真实的逐时曲线",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "无法应用：在继电器整定范围内无法满足 CTI",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}：图中电弧闪光标签已过期 — 标签标注 → 当前结果：{list}。请删除标签并用 ARKETIKET 重新放置",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}：{stage} {mul} = {v} 超出继电器整定范围（{min} … {max}）",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}：热脱扣区域的切除时间因制造商而异 — 请输入制造商曲线",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}：未输入标称电压 Un — 未计算，不生成标签",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "{v} 情景下的切除时间未知（{why}）— 无法确定最不利情况，不生成标签",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "请在上级电器中启用能检测此电流的保护段（接地故障用 I0>），或选用在此电流下脱扣的下级电器"
+}

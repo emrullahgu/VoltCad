@@ -106,9 +106,9 @@ const STAGE_NAMES = { ph: { I1: 'I>', I2: 'I>>', I3: 'I>>>' }, e: { I1: 'I0>', I
 /** GT/Is ve GD/Is: boş alan öntanımlıdır (1 ve 20), yazılmış olanaksız değer öntanımlıya dönmez. GD ≤ Is olamaz: bağımlı zaman eğrisi I/Is > 1'de tanımlıdır */
 export const gtGdHata = (s, T = t, ad = '') => alanDenetimi([[s.gt, `${ad}GT/Is`, 0, 10, { acik: true, bos: true }], [s.gd, `${ad}GD/Is`, 1, 1000, { acik: true, bos: true }]], T);
 
-/** Rölenin etkin kademeleri (normalleştirilmiş) ve girdi hataları */
+/** Rölenin etkin kademeleri (normalleştirilmiş), girdi hataları ve ayar aralığı dışındaki çarpanlar (range: {over, text}) */
 export function relayStages(dev) {
-  const out = [], errors = [], warns = [];
+  const out = [], errors = [], warns = [], range = [];
   for (const g of ['ph', 'e']) {
     for (const [key, name] of Object.entries(STAGE_NAMES[g])) {
       const s = dev[g]?.[key];
@@ -124,6 +124,9 @@ export function relayStages(dev) {
         if (!(mult > 0)) { errors.push(L(N_('{dev}: {stage} {mul} > 0 olmalı'), { dev: dev.name, stage: name, mul: s.mul === 'TD' ? 'TD' : 'TMS' })); continue; }
         const sinirHata = gtGdHata(s, T, `${dev.name}: ${name} `);
         if (sinirHata.length) { errors.push(...sinirHata); continue; }
+        // rölenin bildirilen aralığı dışındaki çarpan röleye verilemez: kademe hesaba girer ama sonuç onay sayılmaz (deviceTime)
+        const v = num(s.tms), over = num(dev.tmsMax) > 0 && v > num(dev.tmsMax) + 1e-9;
+        if (over || (num(dev.tmsMin) > 0 && v < num(dev.tmsMin) - 1e-9)) range.push({ over, text: L(N_('{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})'), { dev: dev.name, stage: name, mul: s.mul === 'TD' ? 'TD' : 'TMS', v: fmtL(v, 3), min: fmtL(num(dev.tmsMin), 3), max: fmtL(num(dev.tmsMax), 3) }) });
         const gt = pos(s.gt) ? num(s.gt) : 1;
         const gd = pos(s.gd) ? num(s.gd) : GD_MIN;
         if (gt < 1 || gt > 1.3) warns.push(`${dev.name}: ${name} GT/GS = ${gt} — IEC 60255-151: GS ≤ GT ≤ 1,3·GS`);
@@ -137,7 +140,7 @@ export function relayStages(dev) {
       out.push(st);
     }
   }
-  return { stages: out, errors, warns };
+  return { stages: out, errors, warns, range };
 }
 
 /** Kademe süresi (s; ∞ = çalışmaz) ve aralık bilgisi */
@@ -227,10 +230,13 @@ export function fuseStd(dev) {
  */
 export function deviceTime(dev, Iph, Ie, role, sinir = false) {
   if (dev.kind === 'relay') {
-    const { stages, errors } = relayStages(dev);
+    const { stages, errors, range } = relayStages(dev);
     if (!stages.length) return { t: null, reason: errors[0] || L(N_('{dev}: etkin kademe yok'), { dev: dev.name }) };
     const r = relayTime(dev, Iph, Ie, stages); // atlanan kademe röleyi yalnız erken açtırır: üst cihazda iyimser (gap), alt cihazda kötümser (late)
-    return errors.length ? { ...r, [role === 'up' ? 'gap' : 'late']: errors[0] } : r;
+    const out = errors.length ? { ...r, [role === 'up' ? 'gap' : 'late']: errors[0] } : { ...r };
+    // aralık dışı çarpan: hiçbir yönde onay değildir; gerçek ayar sonucu iyileştirebilecekse aykırılık da kesin değildir
+    for (const x of range) { out.gap ??= x.text; if (x.over === (role !== 'up')) out.late ??= x.text; }
+    return out;
   }
   const env = fuseStd(dev);
   if (env) {
@@ -365,9 +371,10 @@ export function pairCases(p = {}) {
 
 /**
  * Bir çiftin koordinasyonu: her arıza durumunda Δt = t_üst − t_alt ≥ CTI
+ * above: üst cihazın yukarısındaki çiftler (en yakın önce); bu çift açmıyorsa arızayı onların üst cihazı kesebilir
  * @returns {{cases:object[], ok:boolean|null}}
  */
-export function coordinatePair(pair, pin, cti) {
+export function coordinatePair(pair, pin, cti, above = []) {
   const cases = [], sinir = pair.up.kind === 'fuse' || pair.down.kind === 'fuse';
   for (const c of pairCases(pin)) {
     const r = { ...c, status: 'na', reason: '', warn: [] };
@@ -385,7 +392,31 @@ export function coordinatePair(pair, pin, cti) {
     if (!seen) { r.unk = true; r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
     if (td.t == null || (td.t === Infinity && td.late && td.alt !== Infinity)) { r.unk = true; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason || td.late }); continue; }
-    if (td.t === Infinity) { r.noTrip = true; r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
+    if (td.t === Infinity) {
+      r.noTrip = true;
+      // yedek koruma ancak üst cihazın bu akımda en geç açma süresi biliniyorsa söylenir
+      const tb = deviceTime(pair.up, seen.Iph, seen.Ie, 'down', sinir);
+      if (isFinite(tb.t ?? NaN) && !tb.gap) { r.tup = tb.t; r.upStage = tb.stage; r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
+      // en erken eğri de açmıyorsa kesindir; nokta tablosunun ilk noktasından küçük akımda cihazın açıp açmadığı bilinmez
+      const never = (d, I, Ie) => { if (d.kind === 'fuse' && !fuseStd(d)) return false; const e = deviceTime(d, I, Ie, 'up', sinir); return e.t === Infinity && !e.gap; };
+      // zincirin yukarısındaki cihaz (ör. yalnız ana kesicide toprak kademesi) arızayı kesiyorsa çift yine yedeklidir
+      let q = seen, F = pair.conn === 'none' ? c.F : null, dead = never(pair.down, c.I, dIe) && never(pair.up, seen.Iph, seen.Ie), by = null;
+      for (const a of above) {
+        // Dyn'den geçmiş dengesiz arızanın ikinci bir trafodan yansıması tanımsızdır
+        q = !pos(a.up.U) || !pos(a.down.U) ? null : a.conn === 'none' ? q : c.F === '3F' || F ? seenByUp(c.F, q.Iph, a.down.U, a.up.U, a.conn) : null;
+        if (a.conn !== 'none') F = null;
+        if (!q) { dead = false; break; }
+        const u = deviceTime(a.up, q.Iph, q.Ie, 'down', sinir);
+        if (isFinite(u.t ?? NaN) && !u.gap) { by = { dev: a.up.name, t: u.t }; break; }
+        dead &&= never(a.up, q.Iph, q.Ie);
+      }
+      if (by) { r.tup = tb.t; r.reason = L(N_('alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)'), { dev: by.dev, t: fmtL(by.t, 3) }); continue; }
+      if (dead) { r.tup = Infinity; r.noClear = true; r.status = 'bad'; r.reason = L(N_('alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez')); } else {
+        const why = tb.reason || tb.gap || tb.late;
+        r.unk = true; r.reason = L(N_('alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi')) + (why ? `: ${why}` : '');
+      }
+      continue;
+    }
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up', sinir);
     r.tup = tu.t; r.upStage = tu.stage;
     if (pair.up.kind === 'fuse' && tu.t != null && tu.alt == null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
@@ -446,7 +477,7 @@ export function suggestTms(pair, res, cti, { step = 0.01, tStep = 0.01, min = Na
     let note = '';
     if (s.idmt && v < num(min)) { v = num(min); note = L(N_('röle en küçük değeri')); }
     const over = s.idmt && num(max) > 0 && v > num(max);
-    out.push({ stage: s.name, group: s.group, key: s.key, idmt: s.idmt, param: s.idmt ? s.mul : 't', current: s.idmt ? s.tms : s.t, raw: q.need, value: v, cases: q.cases, over, note });
+    out.push({ stage: s.name, group: s.group, key: s.key, idmt: s.idmt, param: s.idmt ? s.mul : 't', current: s.idmt ? s.tms : s.t, raw: q.need, value: v, cases: q.cases, over, max: over ? num(max) : null, note });
   }
   return { items: out, blocked };
 }
@@ -464,13 +495,13 @@ export function coordinate(state, project = null) {
       continue;
     }
     if (!(num(d.U) > 0)) errors.push(L(N_('{dev}: gerilim (kV) girilmedi'), { dev: d.name }));
-    if (d.kind === 'relay') { const r = relayStages(d); errors.push(...r.errors); warns.push(...r.warns); if (!r.stages.length && !r.errors.length) warns.push(L(N_('{dev}: etkin kademe yok'), { dev: d.name })); }
+    if (d.kind === 'relay') { const r = relayStages(d); errors.push(...r.errors, ...r.range.map((x) => x.text)); warns.push(...r.warns); if (!r.stages.length && !r.errors.length) warns.push(L(N_('{dev}: etkin kademe yok'), { dev: d.name })); }
     if (d.kind === 'fuse' && !fuseStd(d)) errors.push(...pointsCurves(d).errors);
   }
   const sources = Object.values(state.pairs || {}).some(isLinked) ? ikSources(state, project) : [];
-  const pairs = devicePairs(devices).map((p) => {
+  const pairs = devicePairs(devices).map((p, i, all) => {
     const pin = resolvePin(state.pairs?.[p.down.id] || {}, p.down.U, sources);
-    const res = coordinatePair(p, pin, cti);
+    const res = coordinatePair(p, pin, cti, all.slice(0, i).reverse());
     const sugg = suggestTms(p, res, cti, { step: num(p.up.tmsStep) || 0.01, tStep: num(state.tStep) || 0.01, min: p.up.tmsMin, max: p.up.tmsMax });
     return { ...p, pin, ...res, sugg };
   });

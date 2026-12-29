@@ -1,0 +1,21 @@
+{
+  " (eğrinin son noktası {last} A: onun süresi alındı)": " (النقطة الأخيرة في المنحنى {last} A: اعتُمد زمنها)",
+  "Arıza akımını hiçbir koruma cihazı kesmiyor": "لا يقطع أي جهاز حماية تيار العطل",
+  "Eksenler arası s = {s} mm olanaksız: boru dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "المسافة بين المحاور s = {s} mm مستحيلة: أقل من القطر الخارجي للأنبوب ({min} mm) — تحقّق من الوحدة (mm)؛ اترك الحقل فارغًا للترتيب المتلامس",
+  "Eksenler arası s = {s} mm olanaksız: kablo dış çapından ({min} mm) küçük — birimi (mm) denetleyin; bitişik diziliş için alanı boş bırakın": "المسافة بين المحاور s = {s} mm مستحيلة: أقل من القطر الخارجي للكابل ({min} mm) — تحقّق من الوحدة (mm)؛ اترك الحقل فارغًا للترتيب المتلامس",
+  "IEC TR 61641: koruma ark akımında açmıyor, ark beyan edilen {t_s} s içinde sönmez ({from})": "IEC TR 61641: الحماية لا تفصل عند تيار القوس، ولا ينطفئ القوس خلال {t_s} s المُقَرة ({from})",
+  "Koruma koordinasyonu: {name} → {name2}, {label}: {I} A arıza akımında iki cihaz da açmıyor, arıza kesilmez": "تنسيق الحماية: {name} → {name2}، {label}: لا يفصل أي من الجهازين عند تيار العطل {I} A، ولا يُزال العطل",
+  "Trafo ısıl yaşlanma kontrol edilemedi: {v}": "تعذّر التحقق من التقادم الحراري للمحوّل: {v}",
+  "alt cihaz bu akımda açmıyor, üst cihazın açtığı gösterilemedi": "الجهاز السفلي لا يفصل عند هذا التيار، وتعذّر إثبات أن الجهاز العلوي يفصل",
+  "alt cihaz da üst cihaz da bu akımda açmıyor: arıza akımı kesilmez": "لا الجهاز السفلي ولا الجهاز العلوي يفصل عند هذا التيار: لا يُقطع تيار العطل",
+  "alt ve üst cihaz bu akımda açmıyor; arızayı {dev} {t} s içinde keser (yedek koruma)": "الجهازان السفلي والعلوي لا يفصلان عند هذا التيار؛ يقطع {dev} العطل خلال {t} s (حماية احتياطية)",
+  "gereken {stage} {param} = {v}, rölenin en büyük değeri {max}: bu ayar aralığında sağlanamaz": "المطلوب {stage} {param} = {v}، والحد الأقصى للمُرحّل {max}: لا يمكن تحقيقه ضمن نطاق الضبط هذا",
+  "günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin": "منحنى الحمل اليومي مثال افتراضي، وحِمل الذروة لا يبيّن الساعات الأخرى؛ أدخل المنحنى الحقيقي لكل ساعة",
+  "uygulanamaz: rölenin ayar aralığında CTI sağlanamaz": "لا يمكن التطبيق: لا يتحقق CTI ضمن نطاق ضبط المُرحّل",
+  "{bus}: çizimdeki ark etiketi eski — etikette yazan → şimdiki sonuç: {list}. Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: ملصق الوميض القوسي في الرسم قديم — المكتوب على الملصق ← النتيجة الحالية: {list}. احذف الملصق وضعه من جديد بالأمر ARKETIKET",
+  "{dev}: {stage} {mul} = {v} rölenin ayar aralığı dışında ({min} … {max})": "{dev}: {stage} {mul} = {v} خارج نطاق ضبط المُرحّل ({min} … {max})",
+  "{dev}: ısıl bölgedeki açma süresi üreticiye özgüdür — üretici eğrisini girin": "{dev}: زمن الفصل في المنطقة الحرارية خاص بالشركة المصنعة — أدخل منحنى الشركة المصنعة",
+  "{name}: nominal gerilim Un girilmedi — hesaplanmadı, etiket üretilmez": "{name}: لم يُدخَل الجهد الاسمي Un — لم يُحسب، ولن يُنشأ ملصق",
+  "{v} senaryosunda açma süresi bilinmiyor ({why}) — en kötü durum belirlenemedi, etiket üretilmez": "زمن الفصل في سيناريو {v} غير معروف ({why}) — تعذّر تحديد الحالة الأسوأ، ولن يُنشأ ملصق",
+  "Üst cihazda bu akımı gören bir kademe (faz-toprak arızasında I0>) açın ya da alt cihazı bu akımda açacak biçimde seçin": "فعّل في الجهاز العلوي مرحلة تكشف هذا التيار (I0> لعطل أرضي) أو اختر جهازًا سفليًا يفصل عند هذا التيار"
+}

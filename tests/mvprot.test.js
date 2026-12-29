@@ -223,10 +223,10 @@ test('Dyn üzerinden koordinasyon: OG toprak kademesi AG toprak arızasında ça
   near(c.tup, 0.2 * 0.14 / ((c.Iup / 35) ** 0.02 - 1), 1e-12);
   near(c.tup, 0.6874, 1e-4);
   assert.equal(c.status, 'ok');
-  // alt cihaz açmıyorsa değerlendirilmez
+  // alt cihaz (2000 A) açmıyor, üst cihaz da görmüyor (1500·0,4/34,5 = 17,4 A < 35 A): arıza kesilmez
   const r2 = coordinatePair({ up, down, conn: 'Dyn' }, { Imax: 1500 }, 0.3);
-  assert.equal(r2.cases[0].status, 'na'); assert.match(r2.cases[0].reason, /alt cihaz bu akımda açmıyor/);
-  assert.equal(r2.ok, null);
+  assert.equal(r2.cases[0].status, 'bad'); assert.match(r2.cases[0].reason, /üst cihaz da bu akımda açmıyor/);
+  assert.equal(r2.ok, false);
   // tanımsız bağlantıda faz-faz değerlendirilmez
   const r3 = coordinatePair({ up, down, conn: 'other' }, { Imin: 30000, IminType: '2F' }, 0.3);
   assert.equal(r3.cases[0].status, 'na'); assert.match(r3.cases[0].reason, /yalnız Dyn/);

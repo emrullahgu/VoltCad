@@ -81,17 +81,22 @@ export function cableStudyFindings(st) {
 let txResolve = (tx) => tx?.input || {};
 export function setTxInputResolver(fn) { const prev = txResolve; txResolve = typeof fn === 'function' ? fn : (tx) => tx?.input || {}; return () => { txResolve = prev; }; }
 
+/** Örnek profille yapılan trafo etüdünün neden yargı vermediği (pencere, rapor, CSV ve kurallar ortak); gerçek profilde null */
+export const agingUnknown = (inp, T = t) => (!inp?._sample ? null : inp._scaled ? T(N_('günlük yük profili kurgusal örnektir, tepe yük öteki saatleri göstermez; gerçek saatlik profili girin')) : T(N_('trafonun yükü bilinmiyor (kurgusal örnek profil)')));
+/** Sınır denetiminin sonucu: örnek profilde yalnız kullanıcının verdiği tepe yükün K sınırı kesindir. null: kontrol edilemedi ya da sınır yok */
+export const agingOk = (c, inp) => (inp?._sample && !(c.key === 'K' && inp._scaled) ? null : c.ok);
+
 /** TRAFOYASLANMA etüt bulguları */
 export function agingFindings(st, simulate = simulateCycle) {
   const tx = st?.tx;
   if (!tx?.enabled) return [];
   let r, inp;
   try { r = simulate(inp = txResolve(tx)); } catch { r = null; }
-  if (r?.ok && inp?._sample) return [{ message: t('Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)'), key: 'load', severity: 'unchecked' }];
   if (!r?.ok) return [{ message: t('Trafo ısıl yaşlanma etüdü yapılamadı — {v1}', { v1: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: 'calc', severity: 'unchecked' }];
-  const out = [];
-  for (const c of r.checks) if (c.ok === false) out.push({ message: t('Trafo {label}: {value} > sınır {limit} (IEC 60076-7 Tablo 4)', { label: c.label, value: nf(c.value, c.key === 'K' ? 2 : 1), limit: nf(c.limit, 2) }), key: `lim|${c.key}` });
-  if (r.Vavg > 1 + 1e-9) out.push({ message: t('Trafo günlük ortalama göreli yaşlanma V = {Vavg} > 1 (günde {Lh} h ömür tüketimi)', { Vavg: nf(r.Vavg, 2), Lh: nf(r.Lh, 1) }), key: 'V', severity: 'info' });
+  const out = [], unk = agingUnknown(inp);
+  if (unk) out.push({ message: t('Trafo ısıl yaşlanma kontrol edilemedi: {v}', { v: unk }), key: 'load', severity: 'unchecked' });
+  for (const c of r.checks) if (agingOk(c, inp) === false) out.push({ message: t('Trafo {label}: {value} > sınır {limit} (IEC 60076-7 Tablo 4)', { label: c.label, value: nf(c.value, c.key === 'K' ? 2 : 1), limit: nf(c.limit, 2) }), key: `lim|${c.key}` });
+  if (!unk && r.Vavg > 1 + 1e-9) out.push({ message: t('Trafo günlük ortalama göreli yaşlanma V = {Vavg} > 1 (günde {Lh} h ömür tüketimi)', { Vavg: nf(r.Vavg, 2), Lh: nf(r.Lh, 1) }), key: 'V', severity: 'info' });
   return out;
 }
 

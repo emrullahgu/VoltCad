@@ -56,6 +56,13 @@ export const BUBBLE_TEMP = 140;
  * Konut + ticari karışımı biçiminde: gece düşük, akşam tepesi.
  */
 export const SAMPLE_PROFILE = [0.55, 0.5, 0.48, 0.47, 0.48, 0.55, 0.68, 0.8, 0.86, 0.88, 0.9, 0.9, 0.88, 0.87, 0.86, 0.87, 0.9, 0.95, 1.0, 1.0, 0.96, 0.85, 0.72, 0.62];
+/** Profil kurgusal örnekten mi geliyor: saatlerin yarıdan çoğu örnekle ya da örneğin tepeye ölçeklenmiş biçimiyle aynıysa evet (birkaç saatini değiştirmek onu gerçek profil yapmaz) */
+export function isSampleProfile(p) {
+  if (!Array.isArray(p) || p.length !== SAMPLE_PROFILE.length) return false;
+  const v = p.map((x) => (x === '' || x == null ? NaN : +x)), same = (k) => v.filter((x, i) => Math.abs(x - k * SAMPLE_PROFILE[i]) < 1e-6).length > 12;
+  const pk = Math.max(...v.filter(Number.isFinite), 0);
+  return same(1) || (pk > 0 && same(pk)); // bütün saatleri 0 olan profil örnek değildir
+}
 
 const num = (v, d = NaN) => (v === '' || v == null || !isFinite(+v) ? d : +v);
 const trf = (v, d = 2) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: d });
