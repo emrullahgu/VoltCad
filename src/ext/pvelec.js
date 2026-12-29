@@ -10,6 +10,7 @@ import { typedPoint } from '../cmdline/coord.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, extOpen, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { pvStore } from './pvstrings.js';
 import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
@@ -48,6 +49,7 @@ export function elecStore() {
   if (!s.checklist || typeof s.checklist !== 'object') s.checklist = {};
   return s;
 }
+registerExtBlank(KEY, elecStore);
 let saveTimer = null;
 function persist() {
   clearTimeout(saveTimer);

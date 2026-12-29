@@ -4,6 +4,7 @@
 // Hesap kodu: src/light/glare.js (saf). Armatür tipleri FOTOMETRİ kitaplığından (extData('photometry')) okunur.
 import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, getHost, extData, extOpen, ugrBackground, getRooms } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { prepareScene, resolveInstances } from '../light/illum.js';
 import { axisWarning } from '../light/axischeck.js';
@@ -43,6 +44,7 @@ function store() {
   for (const [k, v] of Object.entries(TDEF)) if (!(k in s.tcalc)) s.tcalc[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const photStore = () => extData('photometry', { params: {}, runs: [], calc: {} });
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 

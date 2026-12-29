@@ -9,6 +9,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLossLoadSource, registerLoadFlowProvider,
   registerLispInstaller, registerExportItem, registerCommitHook, extData, getHost, registerDocState,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
@@ -59,6 +60,7 @@ export function lfState() {
   Object.assign(raw, n);
   return raw;
 }
+registerExtBlank(KEY, lfState);
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 

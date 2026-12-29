@@ -16,6 +16,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerIndirectSource, registerUgrBackground, registerLightReportPart,
   registerReportSection, getHost, extData, getRooms, getSysvar,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   createRadiositySolver, gatherAt, pointInSolution, kindSummary, surfaceSummary, utilisationFromRadiosity, roomFingerprint, sceneSignature,
   sceneScale, serializeSolution, restoreSolution, autoPatchSize, inRoomPlan, RADIOSITY_DEFAULTS,
@@ -52,6 +53,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.params)) s.params[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const mdoc = () => getHost()?.modelDoc || getHost()?.doc;
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);

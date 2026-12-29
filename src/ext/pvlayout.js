@@ -587,8 +587,33 @@ registerPack({
   }, {
     code: 'GESY.BAYAT', scope: 'project', severity: 'warning', title: t('Yerleşim yerleştirmeden sonra değişti'), fix: t('Değişikliği geri alın ya da GESYERLES ile yeniden yerleştirin'), fixCmd: 'GESYERLES',
     check: (_, ctx) => (ctx.project && ctx.project === getHost()?.project?.() ? pvlStore().layouts.filter((L) => L.placed).map((L) => ({ key: L.id, message: layoutStale(L, ctx.doc, t) })).filter((x) => x.message) : null),
+  }, {
+    code: 'GESY.ARAZI', scope: 'project', severity: 'error', title: t('Arazili yerleşim uygun değil ya da kontrol edilemedi'), fix: t('GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer'), fixCmd: 'GESYERLES',
+    check: (_, ctx) => (ctx.project && ctx.project === getHost()?.project?.() ? pvlStore().layouts.flatMap((L) => terrainFindings(L, ctx.doc)) : null),
+  }, {
+    code: 'GESY.EKSIK', scope: 'project', severity: 'unchecked', title: t('Yerleşim eksik veriyle yapıldı'), fix: t('GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin'), fixCmd: 'GESYERLES',
+    check: (_, ctx) => (ctx.project && ctx.project === getHost()?.project?.() ? pvlStore().layouts.flatMap((L) => layoutGaps(L, t).map((x, i) => ({ key: `${L.id}|${i}`, message: `${L.name}: ${x}` }))) : null),
   }],
 });
+/** Yerleştirilmiş kaydın (düz ya da arazili) kesin sayılmasını engelleyen eksikleri: örnek modül ölçüsü, kurulamamış string. MESAJLAR ve rapor aynı metni yazar */
+function layoutGaps(L, tr) {
+  if (!L?.placed || !L.last?.modules) return [];
+  return [L.module?.sample && tr(N_('modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi')), L.last.boqSrc && !L.last.strings && tr(N_('string kurulmadan yerleştirildi, DC kablo hesaplanmadı'))].filter(Boolean);
+}
+/** Yerleştirilmiş arazili kaydın bulguları: karar, sayı ve nedenler penceredeki ve rapordakiyle aynıdır (L.last.terrain); masalar çizimdeki renginden bulunur (TABLE_COLOR) */
+function terrainFindings(L, doc) {
+  const S = L.placed && L.last?.terrain;
+  if (!S || S.state === true) return [];
+  const X = terrainTexts(S, t), why = (bad) => X.why.filter((w) => w.bad === bad).map((w) => w.text), hole = S.holes?.ground ? X.holes.slice(0, 1) : [], by = new Map([[1, []], [30, []], ['g', []]]), out = [];
+  for (const id of doc?.order || []) {
+    const e = doc.items.get(id)?.e;
+    if (e?.pvLayout === L.id && e.vertices) by.get(e.layer === HOLE_LAYERS.ground ? 'g' : e.layer === LAYERS.table && e.type === 'POLYLINE3D' ? e.colorIndex : null)?.push({ sheet: 'Model', id, uid: e.uid });
+  }
+  const refs = (ents) => ({ uids: ents.map((x) => x.uid).filter(Boolean), panel: null, circuit: null, ents }), open = [...why(false), ...hole];
+  if (S.state === false) out.push({ severity: 'error', key: `${L.id}|bad`, message: `${L.name}: ${[X.result, ...why(true)].join('; ')}`, refs: refs(by.get(1)) });
+  if (S.state !== false || open.length) out.push({ severity: 'unchecked', key: `${L.id}|open`, message: `${L.name}: ${[S.state === false ? t(RESULT.null) : X.result, ...open].join('; ')}`, refs: refs([...(by.get(30).length || hole.length ? by.get(30) : by.get(1)), ...by.get('g')]) });
+  return out;
+}
 
 // GESDC ve ona bağlı bütün çıktılar: girdileri yerleştirmeden sonra değişen yerleşimin ve onay bekleyen arazinin kablo boyları kullanılmaz
 setRunStale((L, project) => project === getHost()?.project?.() && (!!inputStale(L, undefined, tOut) || (outputDiff(L)?.run && 'drawn') || (!!L.terrain && terrainState(L.terrain.id)?.state === null && 'wait')));
@@ -704,6 +729,7 @@ function view(L0 = null, { onPlace = null, onShow = (fn) => fn() } = {}) {
   const H = getHost(), { h, fmt } = H;
   const wrap = h('div', { 'data-pvl': 'root' });
   let timer = null; // arazili kayıtta gecikmeli hesap
+  wrap.addEventListener?.('focusin', (e) => setTimeout(() => clearOfButtons(wrap, e.target), 0)); // tarayıcının kendi kaydırmasından sonra
   const build = () => {
     clearTimeout(timer);
     const s = pvlStore();
@@ -802,7 +828,7 @@ function view(L0 = null, { onPlace = null, onShow = (fn) => fn() } = {}) {
       out.replaceChildren(h('div', { class: 'muted', 'data-pvl': 'busy' }, t('Hesaplanıyor…')));
       timer = setTimeout(run, wait); timer?.unref?.();
     };
-    const buttons = h('div', { class: 'row', style: 'gap:6px;padding:8px 0;position:sticky;bottom:0;background:var(--panel)' }, // sonuç uzayıp kısalınca düğmeler yerinden oynamaz
+    const buttons = h('div', { class: 'row', 'data-pvl': 'buttons', style: 'gap:6px;padding:8px 0;position:sticky;bottom:0;background:var(--panel)' }, // sonuç uzayıp kısalınca düğmeler yerinden oynamaz
       h('button', { class: 'btn primary', type: 'button', 'data-pvl': 'place', onclick: () => { onPlace ? onPlace(L, false) : doPlace(L)?.then?.(() => render(0)); render(0); } }, t('Çizime yerleştir')),
       h('button', { class: 'btn', type: 'button', 'data-pvl': 'pick', onclick: () => { onPlace ? onPlace(L, true) : startPick(L); } }, t('Noktayı göster ve yerleştir')),
       h('button', { class: 'btn', type: 'button', onclick: () => { L.targets = []; update(); build(); } }, t('Noktayı sıfırla')),
@@ -812,6 +838,16 @@ function view(L0 = null, { onPlace = null, onShow = (fn) => fn() } = {}) {
   };
   build();
   return wrap;
+}
+
+/** Sekme tuşuyla gelinen alan alttaki sabit düğmelerin arkasında kaldıysa kaydırma alanı o kadar ilerler */
+export function clearOfButtons(wrap, el) {
+  const b = wrap.querySelector('[data-pvl="buttons"]');
+  if (!b || !el?.getBoundingClientRect || el === b || b.contains(el) || !el.matches?.(':focus-visible')) return; // fareyle açılan liste kaydırılınca kapanır
+  const over = el.getBoundingClientRect().bottom + 6 - b.getBoundingClientRect().top;
+  let s = wrap.parentElement;
+  while (s && !(s.scrollHeight > s.clientHeight && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
+  if (over > 0 && s) s.scrollTop += over;
 }
 
 function resultNodes(L, onShow = (fn) => fn()) {
@@ -1144,7 +1180,7 @@ export function reportSection(D, ctx = {}) {
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
     if (!hasKey(S)) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu kontrol edilemedi — GESYERLES ile yeniden yerleştirin'));
     const st = S.terrain ? S.terrain.state : true, arazi = tOut('arazi ve taşıyıcı denetimleri');
-    sectionVerdict(ctx, tOut('FV yerleşimi — {name}', { name: L.name }), { bad: [st === false && arazi], unk: [st !== false && st !== true && arazi], stale: [old], notes: live });
+    sectionVerdict(ctx, tOut('FV yerleşimi — {name}', { name: L.name }), { bad: [st === false && arazi], unk: [st !== false && st !== true && arazi], stale: [old], notes: [...live, ...layoutGaps(L, tOut)] });
     if (old) live.unshift(tOut('GÜNCEL DEĞİL: {note}', { note: old }));
     for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => savedOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(X ? NOTE_T : NOTE), 7.4, { color: '0.3 0.3 0.35' });

@@ -1,6 +1,7 @@
 // Pano ısıl hesabı (IEC TR 60890) + bara sıcaklık artışı (DIN 43671): Hesap sekmesi, PANOISI komutu ve
 // elektrik hesap raporu bölümü. Hesap mantığı src/thermal.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { thermalAnalysis, calcSteps, advice, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { round } from '../report-round.js';
@@ -26,6 +27,7 @@ function store() {
   s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // Ü7 O-1: pano adı anahtarları prototipsiz
   return s;
 }
+registerExtBlank(KEY, store);
 function panelList() { return getHost()?.project?.()?.list || []; }
 /** Seçili pano ve durumu */
 export function thermalState(name = curName) {

@@ -14,6 +14,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost, registerDocState,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, icmalRows, icmalNow, dedLabel, stampOut, diffRows, DIFF_STALE } from '../progress/model.js';
 import { freezeContract, mergeContract, manualItem, contractTotal, takeoffToPoz, keepIdentity, qtyDigits, PRICE_DIGITS, overQty, currencyClash } from '../progress/contract.js';
 import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz, measureFits, printedRows } from '../progress/periods.js';
@@ -51,6 +52,7 @@ export function progressState() {
   if (!H?.project?.()) return normalizeProgress(fallback ||= defaultProgress());
   return normalizeProgress(extData(PROGRESS_KEY, defaultProgress()));
 }
+registerExtBlank(PROGRESS_KEY, progressState);
 let saveTimer = 0;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 

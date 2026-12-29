@@ -20,6 +20,9 @@ export function decodeTerrainText(buffer) {
 const linesOf = (text) => String(text ?? '').replace(/^\uFEFF/, '').replace(/\x1A/g, '').split(/\r\n|\r|\n/); // \x1A: DOS dosya sonu
 /** Sayı kuralı importPoints ile aynıdır: ondalık ',' ya da '.', binlik ayraç yok. Sayı değilse null */
 const num = (s) => { const q = s.replace(',', '.'); return /^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(q) && Number.isFinite(+q) ? +q : null; };
+/** Binlik ayraçlı sayı (482.000,92 ya da 482,000.92). Okunmaz: aynı dosyadaki "1.000" bin mi bir mi, bilinemez */
+const grouped = (s) => /^[-+]?\d{1,3}(?:(?:\.\d{3})+,\d+|(?:,\d{3})+\.\d+|(?:\.\d{3}){2,}|(?:,\d{3}){2,})$/.test(s ?? '');
+const groupedWhy = () => t('sayılarda binlik ayracı var: Excel\'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)');
 const numCount = (r) => r.reduce((n, c) => n + (num(c) != null), 0);
 const isInt = (s) => /^\d+$/.test(s);
 
@@ -91,7 +94,7 @@ export function sniffPoints(text) {
   const rows = lines.map((l) => cellsOf(l, sep)), isData = (r) => numCount(r) >= 2;
   const first = rows.findIndex(isData), data = rows.filter(isData), sample = rows.slice(0, 8);
   const cols = Math.min(30, [...sample, ...data].reduce((m, r) => Math.max(m, r.length), 0));
-  const out = (map, sure, why) => ({ sep, cols, header: first > 0, sample, map, sure, why });
+  const out = (map, sure, why) => ({ sep, cols, header: first > 0, sample, map, sure, why: !(map.x != null && sure) && rows.some((r) => r.some(grouped)) ? groupedWhy() : why });
   if (first < 0) return out({}, false, t('dosyada koordinat satırı bulunamadı'));
   const R = data.length;
   const st = Array.from({ length: cols }, (_, c) => {
@@ -168,12 +171,12 @@ export function readPoints(text, map, { sep, header = false, k = 1 } = {}) {
     res.lines++;
     const c = cellsOf(L[i], S), x = num(c[M.x] ?? ''), y = num(c[M.y] ?? '');
     if (x == null || y == null) {
-      if (header && !at.length && !res.bad.length && numCount(c) < 2) { res.head++; continue; }
-      bad(i, t('sağa ya da yukarı değeri okunamadı')); continue;
+      if (header && !at.length && !res.bad.length && numCount(c) < 2 && !c.some(grouped)) { res.head++; continue; }
+      bad(i, [c[M.x], c[M.y]].some(grouped) ? groupedWhy() : t('sağa ya da yukarı değeri okunamadı')); continue;
     }
     const zs = M.z == null ? '' : c[M.z] ?? '';
     let z = num(zs), desc = M.desc == null ? '' : S === ' ' && M.desc === last ? c.slice(M.desc).join(' ') : c[M.desc] ?? '';
-    if (z == null && /\d/.test(zs) && /^[-+.,\d]/.test(zs)) { bad(i, t('kot değeri okunamadı')); continue; }
+    if (z == null && /\d/.test(zs) && /^[-+.,\d]/.test(zs)) { bad(i, grouped(zs) ? groupedWhy() : t('kot değeri okunamadı')); continue; }
     if (z == null && S === ' ' && M.desc === M.z + 1) desc = c.slice(M.z).join(' '); // kotsuz satır: açıklama bir sütun öne kaymış
     if (z != null && !(z * k > -1000 && z * k < 9000)) { bad(i, t('kot olanaksız (−1000 … 9000 m dışında)')); continue; }
     if (z == null) z = null; else z *= k;

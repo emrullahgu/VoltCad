@@ -48,6 +48,7 @@ Her değişiklik (kaynak `load` ve `poll` hariç; yoklamayla fark edilen değiş
 - **Tümünü sıfırla**: farklılaşan değişkenleri izlenen değerlerine döndürür (salt okunur / geçersizler raporlanır; her değişiklik günlüğe yazılır).
 - **Değişince bildir (VCSYSMON)**: izlenen değişken izlenen değerden farklılaşınca bildirim; değerine dönünce bilgi iletisi.
 - Liste tarayıcıda saklanır (`voltcad.sysvarmonitor`).
+- Dosya ya da örnek açmak, başka sekmeye geçmek değişiklik sayılmaz: çizimle gelen birim ve ölçek için bildirim çıkmaz.
 
 ## 4. Eylem kaydedici
 

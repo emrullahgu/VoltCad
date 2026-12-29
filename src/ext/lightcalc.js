@@ -11,6 +11,7 @@ import {
   registry, registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
   getHost, extData, mfAssist, indirectFor, getRooms,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   DEFAULT_RULES, DEFAULT_RULES_JSON, validateRules, sanitizeSurfDef, encodeSurfDef, decodeSurfDef, surfaceFromDef, taskSurfaces,
   evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES, surfaceMeasure, surfaceStats,
@@ -54,6 +55,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.params)) s.params[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 /** Etkin kurallar: projede kullanıcı JSON'u varsa o (geçersiz alanlar örnek değerle), yoksa programla gelen örnek */
 function rulesNow() {

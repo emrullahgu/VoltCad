@@ -863,6 +863,7 @@ function updateStatus() {
   const n = editor.sel.size;
   $('#stSel').textContent = n ? t('{n} seçili', { n }) : t('{n} nesne', { n: doc.items.size.toLocaleString(numLocale()) });
   $('#stFile').textContent = (app.fileName || '') + (doc.dirty ? ' •' : '');
+  const pf = $('#tab-props [data-file]'); if (pf) pf.textContent = app.fileName || '—'; // kayıtla değişen ad özellikler paletinde de
   btnUndo.disabled = !editor.doc.undoStack.length; btnRedo.disabled = !editor.doc.redoStack.length; // etkin alanın yığını (pafta ya da model)
   app.onStatus?.(); // r6-pafta: pencere ölçeği ve kilidi
 }

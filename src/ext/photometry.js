@@ -5,6 +5,7 @@
 // Hesap kodu: src/light/illum.js (çekirdek), src/light/phfile.js (dosya, TILT, tip B → C, saklama), src/photometry.js.
 import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField, getHost, extData, mfAssist } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { gridField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
 import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, lampSetScale, lampSetWarnings, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
 import { parsePhotometryEx, addFile, pruneFiles, typesFromLibrary } from '../light/phfile.js';
@@ -53,6 +54,7 @@ function store() {
   }
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const newTypeRec = (id, hash, phi = '') => ({ id, hash, phi: phi ?? '', lampSet: 0, Hm: '', c0: 0, emitL: '', emitW: '' });
 

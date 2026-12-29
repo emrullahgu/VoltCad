@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "Disposizione su terreno non conforme o non verificabile",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "Inserire i valori mancanti nella finestra GESYERLES oppure modificare la disposizione e riposizionarla; «Mostra nel disegno» accanto al motivo seleziona quelle strutture",
+  "Yerleşim eksik veriyle yapıldı": "Disposizione eseguita con dati mancanti",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "Inserire i valori mancanti nella finestra GESYERLES e riposizionare",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "le dimensioni del modulo sono valori di esempio; non sono state inserite quelle della scheda tecnica del modulo scelto",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "posizionato senza stringhe, cavo CC non calcolato",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "La perdita nel cavo CC è stata ripresa con la lunghezza del cavo di stringa di {a} m da GESDC; il percorso di stringa più lungo del disegno è di {b} m, la differenza è al massimo di {w} punti",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "Perdita nel cavo CC non definitiva: la lunghezza del cavo di stringa in GESDC è di {a} m, il percorso di stringa più lungo del disegno è di {b} m. Nel calcolo è stato usato il {v} % ottenuto con {a} m; con {b} m per tutte le stringhe sarebbe il {w} %. Nella finestra GESDC usare il percorso più lungo del disegno e ricalcolare",
+  "Kayıtlı yıllık verim kesin değil": "La produzione annua salvata non è definitiva",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "Inserire i valori mancanti e ricalcolare con {cmd}",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM: la produzione annua salvata non è definitiva; dati mancanti: {list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "i numeri contengono il separatore delle migliaia: in Excel toglierlo dal formato numerico delle colonne e salvare di nuovo il file (ad es. 482000,92)"
+}

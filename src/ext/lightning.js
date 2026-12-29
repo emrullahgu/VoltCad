@@ -11,6 +11,7 @@
 //   YKMETRAJ        yıldırımdan korunma metrajı
 import { ocsMatrix, ocsApply } from '../ocs.js';
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, registerXdataField, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   LPS, LPS_CLASSES, KM_TABLE, LAYERS, LAYER_COLORS, ROD_BLOCK, DOWN_BLOCK, lpsClass, protectedRadius, sphereSag, maxSpacing, kcSimple,
   separationDistance, downConductorCount, planAnalysis, sectionAnalysis, meshAnalysis, equalPositions, cornerPositions, normRing, signedArea, perimeter,
@@ -43,6 +44,7 @@ function state() {
   s.last = s.last || {};
   return s;
 }
+registerExtBlank(KEY, state);
 /**
  * Pencere taslağı: Vazgeç hiçbir şeyi değiştirmez; girilenler "Çizime işle" ile commitDraft'ta projeye geçer.
  * Taslak düzenlenirken proje kaydedilmez.

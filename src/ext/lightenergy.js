@@ -10,6 +10,7 @@ import { alanDenetimi, geriAl, kararImi, kararMetni } from '../karar.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   DEFAULTS, LPD_LIMITS, SAMPLE_DRIVER, SAMPLE_PULSE_TABLE, CLAUSE, MCB_TRIP, LIMITS,
   defaultsTable, parseDefaultsJson, parseLpdLimitsJson, lpdProfiles, lpd, lpdCheck, instancesPower, normZone, leni,
@@ -48,6 +49,7 @@ export function store() {
   for (const k of Object.keys(d)) if (s[k] === undefined || (Array.isArray(d[k]) && !Array.isArray(s[k])) || (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && (typeof s[k] !== 'object' || Array.isArray(s[k])))) s[k] = d[k];
   return s;
 }
+registerExtBlank(KEY, store);
 const H_ = () => getHost();
 const mdoc = (H = H_()) => H?.modelDoc || H?.doc || null;
 const save = () => { try { H_()?.saveProject?.(); } catch { /* yok say */ } };

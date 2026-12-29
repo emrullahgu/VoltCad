@@ -4,6 +4,7 @@
 import { boxMax } from '../ui/numinput.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost, lossLoadSource } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, loadKVA as runKVA, REFS as SREFS } from '../net/sources.js';
 import { computeProject, isSpare, kindOf, noPower, supplyCos } from '../panel.js';
@@ -27,6 +28,7 @@ export function lossState() {
   if (!H?.project?.()) return fillDefaults(fallback ||= {});
   return fillDefaults(extData(KEY, {}));
 }
+registerExtBlank(KEY, lossState);
 function project() { return getHost()?.project?.() || { list: [], source: null }; }
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };

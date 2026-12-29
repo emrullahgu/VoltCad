@@ -13,6 +13,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerXdataField, registerView3dProvider, extData, extPart, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { LAYER_COLORS } from '../cabinet.js';
 import {
   CABVIEWS_SCHEMA, VIEW_LAYERS, VIEW_LAYER_COLORS, normalizeViewSettings, cabinetViews, viewModel, cabinet3dBoxes, boxMesh,
@@ -50,6 +51,7 @@ function store() {
   if (!s.solid || typeof s.solid !== 'object') s.solid = {};
   return s;
 }
+registerExtBlank(KEY, store);
 /** Panonun elle delik / kesim durumu {holes:[{face,x,y,d}], cuts:[{face,x,y,w,h,r}]} */
 export function panelState(pn, create = true) {
   if (!pn?.name) return null;

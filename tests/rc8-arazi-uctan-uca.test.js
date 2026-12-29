@@ -20,9 +20,12 @@ import { arrayFrame, ringArea } from '../src/pv/layout.js';
 import { openBuf, openDxf } from './fixtures/u2-10a.mjs';
 import { MOD, INV, SITE } from './pvstrings-fixtures.js';
 import { settleSide } from '../src/sidestate.js';
+import { evaluate, createContext } from '../src/rules.js';
 import * as Y from '../src/ext/pvlayout.js';
 import * as A from '../src/ext/pvterrain.js';
 import * as PY from '../src/ext/pvyield.js';
+import { loadGeneric } from '../src/ext/catalog.js';
+import { elecCfg } from '../src/ext/pvelec.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const yakin = (a, b, e, m = '') => assert.ok(Math.abs(a - b) <= e, `${m} ${a}, beklenen ${b} ± ${e}`);
@@ -281,6 +284,17 @@ test('yardım sayfasındaki örnek: dosya, sınırlar ve beklenen sayılar progr
   assert.ok(ornek.includes(`"${durum()}"`), durum()); K.$('[data-ar="suggest"]').click(); assert.match(ornek, /"Kot belirsizliği" alanına 0,03/); yaz('zErr', '0.03'); assert.equal(durum(), 'ARAZİ HAZIR');
   assert.match(K.$('[data-ar="stats"]').textContent, /^30 nokta · 40 üçgen · 8\.000 m² · kot 97,62 … 105,51 m$/); assert.match(ornek, /30 nokta, 40 üçgen, 8\.000 m², kot 97,62 … 105,51 m/);
   K.dlg.querySelectorAll('button').at(-1).click(); const [T] = await is; assert.equal(T.name, 'ornek-arazi');
+  await loadGeneric({ pv: async () => JSON.parse(fs.readFileSync(new URL('../data/catalog/generic/pv-ornek.json', import.meta.url), 'utf8')) });
+  // STRING adımı: tablo pencerenin alanlarına yazılır, toplam satırı sayfadakiyle aynıdır
+  K.ed.run('STRING'); await bekle(5); const D = tablo('| STRING alanı | Örnek değer |'), DALAN = { 'FV modülü': 'module', Evirici: 'inverter', 'En düşük ortam sıcaklığı [°C]': 'Tmin', 'En yüksek ortam sıcaklığı [°C]': 'TambMax', 'Seri modül Ns': 'ns', 'MPPT başına paralel string Np': 'np', 'Kullanılan MPPT (en çok 4)': 'mpptsUsed', 'Evirici sayısı': 'nInv' };
+  assert.deepEqual([...D.keys()], Object.keys(DALAN));
+  for (const [ad, k] of Object.entries(DALAN)) {
+    assert.ok(K.metin().includes(ad), ad); const e = K.$(`[data-k="${k}"]`);
+    if (e.tagName !== 'SELECT') { yaz(k, D.get(ad).replace(',', '.').replace('−', '-')); continue; }
+    const o = e.querySelectorAll('option').find((x) => x.textContent.includes(D.get(ad))); assert.ok(o, ad); e.value = o.getAttribute('value'); e.fire('change');
+  }
+  await bekle(5); const st = K.$('[data-pv="result"]').textContent.replace(/(\d)\.(\d\d) k/g, '$1,$2 k'); // sahte fmt nokta yazar
+  assert.match(st, /Tasarım uygunHücre/); assert.ok(st.includes(`Toplam: ${/toplam satırı "(.*?)"/.exec(ornek)[1]}`), st); K.dlg.remove(); K.dlg = null;
   K.ed.sel.clear(); K.ed.sel.add(K.sinir); K.ed.run('GESYERLES'); await bekle(50); const sonuc = () => K.$('[data-pvl="terrain-state"]').textContent.replace('Arazi sonucu: ', ''), alan = () => K.$('[data-pvl="result"]').textContent;
   const duz = Y.computeLayout(Y.pvlStore().layouts[0]).layout.pitch.pitch.toFixed(2).replace('.', ',');
   yaz('terrainId', T.id); await bekle(50); assert.ok(ornek.includes(`"${sonuc()}"`), sonuc());
@@ -291,6 +305,49 @@ test('yardım sayfasındaki örnek: dosya, sınırlar ve beklenen sayılar progr
   const [e, a] = B.get('Masa eğimi ve azimutu').split(' ve '); assert.ok(m.includes(`Masa eğimi ${e}, azimut ${a}`), m); assert.ok(m.includes(`Ayak üst boyu ${B.get('Ayak üst boyu')}`), m);
   yaz('legMax', '1.7'); await bekle(400); assert.ok(ornek.includes(`"${sonuc()}"`), sonuc()); assert.match(alan(), /6 masa: ayak boyu sınır dışında/); assert.match(alan(), /6 masa: ayak boyu sınıra kot belirsizliğinden yakın/);
   yaz('legMax', '3.5'); await bekle(400); const n = K.doc.undoStack.length; K.$('[data-pvl="place"]').click(); await bekle(5); assert.equal(K.doc.undoStack.length, n + 1); const L = Y.pvlStore().layouts[0]; assert.equal(L.last.modules, 576); assert.equal(Y.layoutStale(L, K.doc), '');
+  K.dlg?.remove(); K.dlg = null;
+  K.ed.run('GESDC'); await bekle(5); const dc = () => K.$('[data-pve="result"]').textContent, al = K.$('[data-pve="run-take"]');
+  assert.match(dc(), /UYGUN DEĞİL.*ayarda 30 m, çizimdeki en uzun string hattı 47,4 m/); assert.ok(ornek.includes(`**${al.textContent}**`), al.textContent);
+  K.project.ext.pvweather = { v: 1, sets: [{ id: 'iv-1', name: 'Yıl', data: iklim(), horizon: null }], cur: 'iv-1', seq: 1, plane: { tilt: 25, surfAz: 180, model: 'perez', albedo: 0.2, iam: 'ashrae', horizonDiffuse: false } };
+  const s = PY.yieldStore(); s.planeFrom = 'layout'; s.losses.shadingOn = true; let R = PY.runProjectYield(s).res;
+  assert.equal(R.complete, false); assert.match(R.missing.join(), /DC kablo kaybı/); assert.match(R.warnings.join('\n'), /boyu 30,0 m, çizimdeki en uzun string hattı 47,4 m/); // boy alınmadan
+  al.click(); await bekle(5); assert.match(dc(), /Uygun \(uyarılarla\).*1×6 mm² · ΔU %0[.,]92/); assert.doesNotMatch(dc(), /✗/); assert.match(ornek, /6 mm², gerilim düşümü %0,92/); K.dlg.remove(); K.dlg = null;
+  R = PY.runProjectYield(s).res; assert.equal(R.complete, true, R.missing.join()); assert.deepEqual(R.warnings, []);
+  assert.deepEqual([R.sizes.Pstc_W, R.sizes.Pac_W, +R.sizes.dcac.toFixed(2)], [230400, 200000, 1.15]); assert.match(ornek, /230,4 kWp \/ 200 kW, DC\/AC 1,15/);
+});
+
+const mesajlar = (K) => evaluate(createContext({ list: [], project: K.project, doc: K.doc })).findings.filter((f) => /^GES[YV]\./.test(f.code) && f.code !== 'GESY.FARK' /* küçük deneme tasarımı bütün modülleri istemez */).map((f) => ({ ...f, n: f.refs.ents.length }));
+const kurulu = (f, o) => { const K = saha(f, { np: 1, ...o }); K.L.module.sample = false; return K; };
+test('MESAJLAR arazili yerleşimin kararını penceredeki sayı ve nedenlerle yazar, masaları seçer', () => {
+  // batı yarısı düz, doğu yarısı sıra boyunca %10: sınır %5
+  const f = (x) => 100 + 0.1 * Math.max(0, x - 30), G = { guMax: 5, cont: false };
+  let K = kurulu(f, { G }); ciz(K); let S = K.L.last.terrain, m = mesajlar(K);
+  assert.ok(S.bad > 0 && S.ok > 0 && S.state === false, JSON.stringify(S.why));
+  const kotu = m.filter((x) => x.severity === 'error'); assert.equal(kotu.length, 1); assert.equal(kotu[0].code, 'GESY.ARAZI'); assert.equal(kotu[0].n, S.bad); assert.equal(kotu[0].refs.uids.length, S.bad);
+  assert.ok(kotu[0].message.startsWith(`Saha: UYGUN DEĞİL — ${S.ok} masa uygun, ${S.bad} uygun değil, ${S.unknown} kontrol edilemedi; `), kotu[0].message); assert.match(kotu[0].message, new RegExp(`${S.why.GU} masa: sıra boyunca zemin eğimi sınırı aşıyor`));
+  // sınır girilmedi: hiçbir masa denetlenemez
+  K = kurulu(f, { G: { ...G, guMax: null, legMax: null } }); ciz(K); S = K.L.last.terrain; m = mesajlar(K);
+  assert.equal(S.state, null); assert.deepEqual(m.map((x) => [x.code, x.severity, x.n]), [['GESY.ARAZI', 'unchecked', S.unknown]]); assert.match(m[0].message, /KONTROL EDİLEMEDİ.*sıra boyunca zemin eğimi: sınır girilmedi/);
+  // uygun yerleşim, yerleştirilmemiş kayıt ve düz zemin: bulgu yok
+  K = kurulu(() => 100, { G: { cont: false } }); assert.deepEqual(mesajlar(K), []); ciz(K); assert.equal(K.L.last.terrain.state, true); assert.deepEqual(mesajlar(K), []);
+  K = kurulu(() => 100, { G: null }); ciz(K); assert.deepEqual(mesajlar(K), []);
+  // düz yerleşimde de örnek modül ölçüsü ve kurulmayan string "tüm kurallar sağlanıyor" dedirtmez; rapor aynı metni yazar
+  K.L.module.sample = true; m = mesajlar(K); assert.deepEqual(m.map((x) => [x.code, x.severity]), [['GESY.EKSIK', 'unchecked']]); assert.match(m[0].message, /Saha: modül ölçüleri örnek değerdir/);
+  const ctx = { issues: [], findings: [] }; satirlar((D) => Y.reportSection(D, ctx)); assert.match(JSON.stringify(ctx), /modül ölçüleri örnek değerdir/);
+});
+
+test('MESAJLAR eksik veriyle hesaplanmış yıllık verimi kesin saymaz', () => {
+  const K = kurulu(() => 100, { G: null }); ciz(K); PY.runProjectYield(K.s); assert.deepEqual(mesajlar(K), []);
+  K.s.losses.dcFromElec = true; const L = K.L.last.strings.longest; assert.ok(L > 35, `${L}`); // GESDC boyu 30 m
+  const R = PY.runProjectYield(K.s).res; assert.equal(R.complete, false); assert.match(R.warnings.join('\n'), /GESDC'de string kablosu boyu 30,0 m, çizimdeki en uzun string hattı/);
+  const m = mesajlar(K); assert.deepEqual(m.map((x) => [x.code, x.severity]), [['GESV.EKSIK', 'unchecked']]); assert.match(m[0].message, /yıllık verim kesin değil; eksik: DC kablo kaybı \(GESDC\)/);
+  elecCfg(K.design.id).string.L = Math.ceil(L); assert.equal(PY.runProjectYield(K.s).res.complete, true); assert.deepEqual(mesajlar(K), []);
+});
+
+test('GESVERIM: hesap başlayamazsa nedeni görünür alana kaydırılır', async () => {
+  const K = kurulu(() => 100, { G: null }), eski = El.prototype.scrollIntoView, nereye = [];
+  K.project.ext.pvstrings.designs = []; El.prototype.scrollIntoView = function () { nereye.push(this); };
+  try { K.ed.run('GESVERIM'); K.$('[data-act="run"]').click(); await bekle(40); assert.match(K.$('[data-pvy="error"]').textContent, /^STRING tasarımı yok/); assert.equal(nereye.at(-1), K.$('[data-pvy="result"]')); } finally { if (eski) El.prototype.scrollIntoView = eski; else delete El.prototype.scrollIntoView; K.dlg.remove(); }
 });
 
 test('12. metinler 12 dilde tam; yardım dizini arazi sayfasını bulur', () => {

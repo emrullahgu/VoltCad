@@ -2,6 +2,7 @@
 // Hesap mantığı src/harmonics.js içindedir (DOM'suz, test edilir). Proje verisi: extData('harmonics').
 import { boxMax } from '../ui/numinput.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerHarmonicSource, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   analyze, normalizeState, DEFAULTS, SPECTRUM_KINDS, H_MAX, idealSpectrum, parseSpectrumCsv, resultsCsv, spectrumSvg, impedanceSvg,
   harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtUI, voltLabel, projectHarmonicProfiles,
@@ -22,6 +23,7 @@ export function hmState() {
   if (!H?.project?.()) return (fallback ||= normalizeState(structuredClone(DEFAULTS)));
   return normalizeState(extData(KEY, structuredClone(DEFAULTS)));
 }
+registerExtBlank(KEY, hmState);
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 300); };
 

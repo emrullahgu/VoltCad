@@ -8,6 +8,7 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField,
   extData, extPart, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   analyzeCabinet, normalizeCabinet, panelRating, frontViewEntities, frontViewSvg, summaryLines, legendRows, bomRows, bomCsv,
   frontBlockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
@@ -42,6 +43,7 @@ function store() {
   s.panels = dict(s.panels && typeof s.panels === 'object' ? s.panels : null); // "__proto__" / "constructor" adlı pano güvenli
   return s;
 }
+registerExtBlank(KEY, store);
 const panelList = () => getHost()?.project?.()?.list || [];
 /**
  * Panonun yerleşim durumu (create: yoksa oluşturur). Pano yeniden adlandırılmışsa uid ile bulunur: durumu olan panoya

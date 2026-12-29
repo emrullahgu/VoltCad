@@ -10,6 +10,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem,
   registerDemandSummarySource, registerLispInstaller, extData, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { computeProject, setPanelDemand } from '../panel.js';
 import { fieldEdits } from '../panelkeys.js';
 import {
@@ -61,6 +62,7 @@ export function demandState() {
   if (!H?.project?.()) return (fallback ||= normalizeState({}));
   return normalizeState(extData(KEY, {}));
 }
+registerExtBlank(KEY, demandState);
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 

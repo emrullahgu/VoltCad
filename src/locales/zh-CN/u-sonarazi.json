@@ -1,0 +1,14 @@
+{
+  "Arazili yerleşim uygun değil ya da kontrol edilemedi": "地形布置不符合要求或无法校验",
+  "GESYERLES penceresinde eksik değerleri girin ya da yerleşimi değiştirip yeniden yerleştirin; nedenin yanındaki “Çizimde göster” o masaları seçer": "请在 GESYERLES 窗口中输入缺少的值，或修改布置后重新布置；原因旁的“在图形中显示”可选中这些支架",
+  "Yerleşim eksik veriyle yapıldı": "布置时数据不完整",
+  "GESYERLES penceresinde eksik değerleri girip yeniden yerleştirin": "请在 GESYERLES 窗口中输入缺少的值并重新布置",
+  "modül ölçüleri örnek değerdir; seçilen modülün veri sayfasındaki ölçüleri girilmedi": "组件尺寸为示例值；未输入所选组件数据手册中的尺寸",
+  "string kurulmadan yerleştirildi, DC kablo hesaplanmadı": "布置时未组成组串，未计算直流电缆",
+  "DC kablo kaybı GESDC'deki {a} m string kablosu boyuyla alındı; çizimdeki en uzun string hattı {b} m, fark en çok {w} puan": "直流电缆损耗按 GESDC 中的组串电缆长度 {a} m 取值；图形中最长的组串线路为 {b} m，差值最多 {w} 个百分点",
+  "DC kablo kaybı kesin değil: GESDC'de string kablosu boyu {a} m, çizimdeki en uzun string hattı {b} m. Hesaba {a} m ile bulunan %{v} girdi; bütün stringler {b} m olsaydı %{w} olurdu. GESDC penceresinde çizimdeki en uzun hattı alıp yeniden hesaplayın": "直流电缆损耗并非最终值：GESDC 中的组串电缆长度为 {a} m，图形中最长的组串线路为 {b} m。计算采用按 {a} m 求得的 {v} %；若所有组串均为 {b} m，则为 {w} %。请在 GESDC 窗口中采用图形中最长的线路并重新计算",
+  "Kayıtlı yıllık verim kesin değil": "保存的年发电量并非最终值",
+  "Eksik değerleri girip {cmd} ile yeniden hesaplayın": "请输入缺少的值并用 {cmd} 重新计算",
+  "GESVERIM: kayıtlı yıllık verim kesin değil; eksik: {list}": "GESVERIM：保存的年发电量并非最终值；缺少：{list}",
+  "sayılarda binlik ayracı var: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin (482000,92 gibi)": "数字中含有千位分隔符：请在 Excel 中取消各列数字格式的千位分隔符并重新保存文件（例如 482000,92）"
+}

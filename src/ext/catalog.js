@@ -16,6 +16,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerInit, registerXdataField, registerTxHook,
   registerReportSection, extData, getHost, onActiveDoc,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   CatalogStore, CATALOG_SCHEMA, CATALOG_XKEY, KINDS, KIND_KEYS, LAYERS, LAYER_LABEL, CIRCUIT_DEVICE_KINDS, MAIN_DEVICE_KINDS, SYMBOL_FOR_KIND,
   validateRecord, recordSummary, recordText, applyTransformer, applyCable, applyDevice, applyMainDevice, syncProject, referencedIds,
@@ -89,6 +90,7 @@ export function syncProjectLayer() {
     if (r.errors.length) H.toast?.(t('Projedeki {length} katalog kaydı geçersiz (yok sayıldı)', { length: r.errors.length }), true);
   } catch (err) { S.store.clear('project'); console.warn('Proje kataloğu', err); } finally { S.loading = false; }
 }
+registerExtBlank(KEY, () => extData(KEY, { schema: CATALOG_SCHEMA, items: [] }), (d) => ({ ...d, items: (d.items || []).filter((r) => JSON.stringify(r) !== JSON.stringify(S.store.layers.generic.get(r?.id))) })); // STRING'in kopyaladığı hazır kayıt her kurulumda vardır
 function writeProjectLayer() {
   const H = getHost();
   if (!H?.project?.()) return;

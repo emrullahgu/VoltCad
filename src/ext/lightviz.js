@@ -7,6 +7,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerView3DAddon, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { typesFromLibrary, parsePhotometryEx } from '../light/phfile.js';
 import { prepareScene, illuminanceAt, measureSpec, evalGrid } from '../light/illum.js';
 import { gridField, isolines, parseLevels } from '../photometry.js';
@@ -44,6 +45,7 @@ function store() {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in s.settings)) s.settings[k] = v;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 const num = (v, d) => { const x = parseNum(String(v ?? '')); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : d; };
 

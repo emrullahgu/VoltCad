@@ -9,6 +9,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
   registerCommitHook, registerUnbalProvider, extData, getHost,
 } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
@@ -43,6 +44,7 @@ export function ubState() {
   Object.assign(raw, n);
   return raw;
 }
+registerExtBlank(KEY, ubState);
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 

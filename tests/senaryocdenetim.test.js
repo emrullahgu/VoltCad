@@ -9,6 +9,7 @@ import { setHost, getHost } from '../src/ext-api.js';
 import { newLayout, linkDesign, placeLayout, geomFromEntities, layoutStale, designDiffs, pvlStore } from '../src/ext/pvlayout.js';
 import { newDesign, assignRecord, reportSection as stringReport } from '../src/ext/pvstrings.js';
 import { yieldStore, runProjectYield } from '../src/ext/pvyield.js';
+import { elecCfg } from '../src/ext/pvelec.js';
 import { packWeather } from '../src/pv/weather.js';
 import { sunPosition } from '../src/pv/sun.js';
 import { commitImport, S as CAT } from '../src/ext/catalog.js';
@@ -102,7 +103,7 @@ test('STRING tasarımında gücü aynı başka modül seçilince STRING raporu d
 test('GESVERIM: aynı tasarımın başka yöne bakan ikinci yerleşimi varken tek düzlemin verimi tamam sayılmaz', () => {
   const S = santral(), { d, doc, L } = S; d.config.nInv = 2; placeLayout(doc, L);
   const s = yieldStore(); s.designId = d.id; s.planeFrom = 'layout';
-  const L2 = yerlesim(S, 100, 'İki'), tek = /yalnız Yer yerleşiminden/;
+  const L2 = yerlesim(S, 100, 'İki'), tek = /yalnız Yer yerleşiminden/; elecCfg(d.id).string.L = 95; // çizimdeki en uzun hat 87,3 m; 30 m ile kablo kaybı artık kesin sayılmaz
   let r = runProjectYield(s).res; assert.equal(r.complete, true); assert.doesNotMatch(r.warnings.join('\n'), tek); // ikisi aynı düzlem
   // kWp ve kWh/kWp elle: 2 evirici × 10 MPPT × 2 string × 26 modül × 550 W
   assert.equal(r.sizes.Pstc_W, 2 * 10 * 2 * 26 * 550); assert.ok(Math.abs(r.annual.E_grid / (r.sizes.Pstc_W / 1000) - r.annual.Yf) < 1e-6 * r.annual.Yf);

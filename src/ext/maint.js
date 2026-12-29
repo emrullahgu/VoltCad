@@ -3,6 +3,7 @@
 // düğmesi ekler (ext-api registerMfAssist). Tablolar kullanıcı JSON'udur, proje verisinde (ext.maint) saklanır.
 // Hesap kodu: src/light/maintenance.js
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, registerMfAssist, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import {
   defaultTables, validateTables, parseTablesJson, maintenanceFactor, constantIlluminanceFactor, mfCurve, explainLines, roomIndex,
   DEFAULT_INPUT, ENV_LABELS, DIST_LABELS, SAMPLE_LABEL, LIMITS,
@@ -20,6 +21,7 @@ function store() {
   if (s.report == null) s.report = true;
   return s;
 }
+registerExtBlank(KEY, store);
 const save = () => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
 /** Etkin tablolar: geçerli kullanıcı tablosu, yoksa dağıtılan örnek */
 function tables() {

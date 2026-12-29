@@ -41,7 +41,7 @@ export function pvSample(o = {}) {
   const L = {
     id: 'gy-1', name: tOut('GES yerleşimi {no}', { no: 1 }), geom: { boundary: BOUNDARY, obstacles: [kiosk], paths: [{ pts: PATH, width: 4 }] },
     prm: { ...prm, nCols: NS, nRows: NP, tilt: 25, azimuth: 180, lat: LAT, lon: LON, tz: 3, fillPartial: false },
-    module: { length: mod.mech.H / 1000, width: mod.mech.W / 1000, Pmax_W: mod.pv.Pmax_W, sample: true, label: mod.description },
+    module: { length: mod.mech.H / 1000, width: mod.mech.W / 1000, Pmax_W: mod.pv.Pmax_W, sample: false, dimsFrom: 'catalog', label: mod.description },
     strings: { source: 'manual', designId: null, ns: NS, stringsPerMppt: NP, mppts: inv.pv.nMppt, nInv: INV.length },
     cab: { ...CABLING_DEFAULTS }, struct: { ...STRUCT_DEFAULTS }, targets: clone(INV), report: false, placed: false, last: null,
   };

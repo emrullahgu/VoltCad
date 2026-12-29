@@ -299,7 +299,7 @@ export function localeNum(v, locale, digits, group) {
   const k = `${locale}|${digits}|${group}`;
   let f = numFormats.get(k);
   if (!f) numFormats.set(k, f = new Intl.NumberFormat(locale, { maximumFractionDigits: digits, useGrouping: group }));
-  return f.format(+v);
+  return f.format(Math.abs(v) < 0.5 / 10 ** digits ? 0 : +v); // "-0" yazılmaz
 }
 
 /**

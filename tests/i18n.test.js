@@ -201,7 +201,7 @@ test('fmtNum: dil bazlı ondalık ayırıcı, editor fmt ile aynı kurallar', ()
   assert.equal(fmtNum(1234.5678, 2, { lang: 'en', group: true }), '1,234.57');
   assert.equal(fmtNum(2.5e7, 3), '25000000', 'harita koordinatı ve alan üslü yazılmaz');
   // editor.js fmt ile birebir (Türkçe, gruplu görüntü)
-  const fmt = (v, d = 3) => (Math.abs(v) >= 1e15 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+  const fmt = (v, d = 3) => (Math.abs(v) >= 1e15 ? v.toExponential(4) : (+v.toFixed(d) + 0).toLocaleString('tr-TR', { maximumFractionDigits: d })); // + 0: "-0" yazılmaz (rc.8 deneme, arazi-8)
   for (const v of [0, -0.0004, 1, 12.3456, 999999.9999, -4321.123, 5e6, 4420020.123, 2e15]) assert.equal(fmtNum(v, 3, { group: true }), fmt(v));
   setOutLang('en');
   assert.equal(fmtNumOut(0.25, 2), '0.25');
