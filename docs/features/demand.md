@@ -107,7 +107,7 @@ Bina Pd = Σ_kök Pt · kb,   Sd = Σ_kök (Pt / cosφ) · kb,   I = Sd / (√3 
 `kb` "kök panolar arası eşzamanlılık" alanıdır (vars. 1; yalnız özet ve trafo önerisinde kullanılır).
 Gücü girilmemiş devre varsa talep yalnız alt sınırdır ("≥"): devreler listelenir, trafo önerilmez ve yük KAYIPRAPOR'a aktarılmaz.
 Trafo önerisi <!-- geliştirici -->`src/net/sources.js` `selectTransformer` ile yapılır <!-- /geliştirici -->(kd = 1; eşzamanlılık talepte uygulandı):
-Sgerek = Sd · (1 + yedek) / βmax.
+Sgerek = Sd · (1 + yedek) / βmax. Gücü girilmemiş devre varken trafo önerilmez; yük beklenmeyen satırın açıklaması "Yedek", "Yedek linye", "Rezerv" ya da "Boş" olmalıdır.
 
 ### Beslenen hesaplar
 

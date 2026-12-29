@@ -79,6 +79,8 @@ function saveOpts(doc) {
   for (const k of OPT_KEYS) o[k] = S.opts[k];
   doc._blockifyOpts = o;
 }
+/** Eşleşmenin nesneleri aramadan beri değişmedi: taşınan nesnenin yerine eski yerinde blok çizilmez */
+const unchanged = (doc, m) => m.ids.every((id) => doc?.items.has(id) && S.snap?.get(id) === JSON.stringify(doc.items.get(id).e));
 /** Aramanın sonucunu değiştiren ayarlar: sonuç başka ayarlarla bulunduysa uygulanmaz */
 const searchKey = (o) => ['tol', 'scaleMin', 'scaleMax', 'mirror', 'interior', 'competitors'].map((k) => String(o[k])).join('|');
 const usable = (doc) => (it) => !doc.isLocked?.(it) && doc.isVisible?.(it) !== false;
@@ -193,6 +195,7 @@ function runSearch() {
   }
   S.lastMs = performance.now() - t0;
   S.result = res; S.key = searchKey(o);
+  S.snap = new Map([...res.matches, ...res.suspicious].flatMap((m) => m.ids).map((id) => [id, JSON.stringify(doc.items.get(id)?.e)]));
   S.accept.clear();
   H.renderer.request();
   const nS = res.suspicious.length;
@@ -211,7 +214,7 @@ function applyResult(ed) {
   const H = getHost();
   const doc = S.doc || ed.doc;
   if (!S.result || doc !== ed.doc) { ed.app.message?.(t('Önce BLOKLASTIR ile arama yapın'), true); return; }
-  const list = selectedList().filter((m) => m.ids.every((id) => doc.items.has(id)));
+  const list = selectedList().filter((m) => unchanged(doc, m));
   if (!list.length) { ed.app.message?.(t('Dönüştürülecek eşleşme yok'), true); return; }
   const o = currentOpts(doc);
   if (S.key !== searchKey(o)) { ed.app.message?.(t('Ayarlar aramadan sonra değişti: önce "Yeniden ara" düğmesine basın'), true); return; }
@@ -388,7 +391,7 @@ function init() {
     if (k === 'load') { S.result = null; S.template = null; S.opts = { ...DEFAULTS }; }
     if (k === 'change' && S.result) { // nesneler değiştiyse önizlemedeki geçersiz eşleşmeler düşer
       const doc = S.doc;
-      const ok = (m) => m.ids.every((id) => doc?.items.has(id));
+      const ok = (m) => unchanged(doc, m);
       S.result.matches = S.result.matches.filter(ok);
       S.result.suspicious = S.result.suspicious.filter(ok);
       if (panelEl && panelEl.isConnected && !panelEl.classList.contains('hidden')) renderPanel(panelEl);

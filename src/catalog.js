@@ -228,6 +228,11 @@ export function toNum(v) {
   const m = /^\s*([-+]?\d+(?:[.,]\d+)?)(?:\s*[^\d\s.,+-].*)?$/.exec(v); // birim eki: '16 A', '2,5 mm2', '0,0754 Ω/km'
   return m ? +m[1].replace(',', '.') : null;
 }
+/** Kutup yazımı → kesilen kutup sayısı (nötr dahil): 3 · "3P" 3 · "1P+N" 2 · "3P+N" 4; anlaşılmazsa null */
+export function polesOf(v) {
+  const m = /^\s*([1-4])\s*(?:p|k|pol[a-zü]*|kutup[a-zü]*)?\s*(\+?\s*n(?:ötr)?)?\s*$/i.exec(String(v ?? '')), n = m ? +m[1] + (m[2] ? 1 : 0) : Math.round(toNum(v) ?? NaN);
+  return n >= 1 && n <= 4 ? n : null;
+}
 /** Akım / gerilim yazımı → sayı: "6,5" 6,5 · "1.250" ve "1,250" 1250 (üçlü grup binliktir) · "1.250,5" 1250,5; anlaşılmazsa null */
 export function groupedNum(s) {
   s = String(s ?? '').trim();
@@ -301,7 +306,7 @@ export function normalizeRecord(input, { idPrefix = 'user', sourceType = null } 
   for (const k of ['auxNO', 'auxNC']) if (el[k] != null) { const n = Math.round(toNum(el[k]) ?? NaN); if (n >= 0) el[k] = n; else delete el[k]; }
   if (el.UcType != null) { const t = String(el.UcType).toUpperCase().replace(/[^A-Z]/g, ''); el.UcType = t === 'UC' || t === 'ACDC' ? 'ACDC' : t === 'DC' ? 'DC' : t === 'AC' ? 'AC' : undefined; }
   if (el.utilCat != null) el.utilCat = strOrNull(el.utilCat);
-  if (el.poles != null) { const p = Math.round(toNum(el.poles) ?? NaN); if (p >= 1 && p <= 4) el.poles = p; else delete el.poles; }
+  if (el.poles != null) { const p = polesOf(el.poles); if (p) el.poles = p; else delete el.poles; }
   for (const k of NUM_KEYS.electrical) if (el[k] != null) { const n = toNum(el[k]); if (n == null) delete el[k]; else el[k] = n; }
   if (el.rcdType) el.rcdType = String(el.rcdType).toUpperCase().replace(/^TİP|^TIP|^TYPE/i, '').trim();
   if (el.mat) el.mat = /^al/i.test(el.mat) ? 'Al' : 'Cu';

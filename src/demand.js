@@ -413,8 +413,9 @@ export function loadSummary(list, resMap, opts = {}) {
 }
 
 const LOW = N_('Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin');
+const LOW_SPARE = N_('Yük beklenmeyen devrenin açıklamasına Yedek yazın');
 /** Yükün neden eksik olduğu ('' = eksik değil); tr: t (arayüz) ya da tOut (çıktı) */
-export function lowDemandText(sum, tr = t) { const m = sum?.building?.missing || []; return m.length ? tr(LOW, { list: m.slice(0, 10).join(', ') + (m.length > 10 ? ` … (${m.length})` : '') }) : ''; }
+export function lowDemandText(sum, tr = t) { const m = sum?.building?.missing || []; return m.length ? tr(LOW, { list: m.slice(0, 10).join(', ') + (m.length > 10 ? ` … (${m.length})` : '') }) + `. ${tr(LOW_SPARE)}` : ''; }
 /**
  * Bina talebinden trafo seçimi (src/net/sources.js selectTransformer; kd = 1 — eşzamanlılık talepte uygulandı).
  * @param {object} summary loadSummary çıktısı

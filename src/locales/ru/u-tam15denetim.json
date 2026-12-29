@@ -1,0 +1,5 @@
+{
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "Для цепи без ожидаемой нагрузки укажите в описании Spare",
+  "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "Таблица для {Vt} В/элемент действительна при {n} элементах для Umin не более {U} В: если нагрузки это допускают, введите это значение в поле Umin [V]",
+  "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "Минимальное значение для дуги постоянного тока относится только к введённой длительности дуги: если при фактическом токе время отключения иное, энергия может быть меньше или больше"
+}

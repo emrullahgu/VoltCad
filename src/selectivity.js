@@ -56,6 +56,13 @@ export function catalogRecord(id, catalog = null) {
 const recIns = (rec) => [].concat(rec?.electrical?.In ?? []).map(Number).filter((x) => x > 0);
 /** Kayıtta bu anma akımı var mı; akımı yazılmamış kayıt için söylenemez, engel sayılmaz */
 const recHasIn = (rec, In) => { const L = recIns(rec); return !L.length || !(In > 0) || L.some((x) => Math.abs(x - In) <= 1e-6 * x); };
+/** Ayarlı kompakt / açık şalter: kayıtta gövde akımı, cetvelde aşırı yük ayarı yazılıysa (160 A gövde, Ir 0,7–1, satırda 125 A) ayarı kapsayan en küçük gövde akımı; yoksa null */
+function recFrame(rec, In) {
+  const k = [].concat(rec?.trip?.params?.Ir ?? []).map(Number).filter((x) => x > 0 && x <= 1);
+  if (!(In > 0) || k.length < 2 || !['MCCB', 'ACB'].includes(rec.kind)) return null;
+  const L = recIns(rec).filter((x) => x > In * (1 + 1e-6) && In / x >= Math.min(...k) - 1e-9 && In / x <= Math.max(...k) + 1e-9);
+  return L.length ? Math.min(...L) : null;
+}
 /**
  * Satırın devre koruması ve KAK kaydı devreye uyuyor mu: kutup sayısı (3 fazda en az 3, tek fazda 1P ya da 1P+N; KAK en az 2) ve KAK anma akımının
  * devre korumasına ve yüke yetmesi. Yalnız bağlı ve bulunan kayıtlar denetlenir. o: {three, In: korumanın akımı, Ib}
@@ -65,7 +72,7 @@ export function recordMisfits(r, { three, In = 0, Ib = 0 }, catalog = null) {
   const out = [], rcd = r?.rcd && r.rcdCatalogId !== r.catalogId ? r.rcdCatalogId : null;
   for (const id of [r?.catalogId, rcd]) {
     const rec = id && catalogRecord(id, catalog), n = +rec?.electrical?.poles || 0;
-    if (!rec) continue;
+    if (!rec || (rec.kind === 'FUSE' && id !== rcd)) continue; // sigorta buşonu tek kutupludur, 3 fazda üç adet takılır
     if (three ? n > 0 && n < 3 : id === rcd && n === 1) out.push({ k: three ? 'poles' : 'rcdPoles', id, n });
     else if (three && !n) out.push({ k: 'noPoles', id });
     if (id !== rcd) continue;
@@ -80,12 +87,14 @@ export function recordMisfits(r, { three, In = 0, Ib = 0 }, catalog = null) {
  */
 export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {}) {
   let d = null;
-  if (!recHasIn(rec, In)) return null;
-  try { d = rec ? tccFromCatalog(rec, In) : null; } catch { d = null; }
+  const has = recHasIn(rec, In), F = has ? In : recFrame(rec, In);
+  if (!F && !has) return null;
+  try { d = rec ? tccFromCatalog(rec, F) : null; } catch { d = null; }
   if (!d) return null;
   const m = d.parametric.model, mcb = m === 'MCB-60898', brk = m === 'TM-60947' || m === 'ETU-LSIG';
   if ((mcb && (kind === 'MCCB' || (curve && curve !== d.device.curve))) || (brk && kind === 'MCB')) return null;
   if (m === 'ETU-LSIG') { const a = recordEtuRanges(rec); if (Object.keys(a).length) d.parametric.assumedSet = a; } // tek değeri olmayan ayar: üstte en küçük, altta en büyük
+  if (brk && !has) applySetting(d, 'Ir', In / F);
   if (brk && +Ii > 0) applySetting(d, 'Ii', +Ii / d.device.In);
   else if (m === 'TM-60947' && assumedIi(d) && rec.trip?.params?.Ii == null) d.parametric.assumedIi[0] = iiLowX(curve || 'C');
   return d;
@@ -95,7 +104,7 @@ export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {})
  * yazdığı mainIix = 10 (ve mainIi = 10·In) girilmiş ayar değil kabuldür; kayıt katalogda yoksa da öyle (kaydın Ii verip vermediği bilinemez). Eski sürüm Ii'yi yalnız Ii_x alanından okurdu: kayıtta Ii varsa o geçerlidir.
  */
 export function mainIiOf(pn, In, rec = catalogRecord(pn.mainCatalogId)) {
-  const made = (!!rec || !!pn.mainCatalogId) && !(+rec?.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * In : null;
+  const made = (!!rec || !!pn.mainCatalogId) && !(+rec?.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * ((!recHasIn(rec, In) && recFrame(rec, In)) || In) /* Ii gövde akımının katıdır */ : null;
   return +pn.mainIi > 0 && +pn.mainIi >= +(In || 0) /* In'den küçükse A yerine kat yazılmıştır: rowIi gibi girilmemiş sayılır */ && !(made && Math.abs(+pn.mainIi - 10 * In) < 1e-6) ? +pn.mainIi : x;
 }
 /** Ana şalterin panoda girilen enerji sınıfı ve I²t değeri: {icn3?, let?: [Icn (A), I²t]}; Icn'e kadar geçerlidir. Sigortayla korunan panoda seçiciliği kanıtlar */
@@ -119,7 +128,7 @@ export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
 const recState = (id, catalog, In, fits) => {
   if (!id || !(typeof catalog === 'function' || catalogFn)) return null; // katalog bağlı değilse kaydın olup olmadığı söylenemez
   const rec = catalogRecord(id, catalog);
-  return { id, rec, state: !rec ? 'missing' : !recHasIn(rec, In) ? 'rating' : fits(rec) ? 'ok' : 'changed' };
+  return { id, rec, state: !rec ? 'missing' : !recHasIn(rec, In) && !recFrame(rec, In) ? 'rating' : fits(rec) ? 'ok' : 'changed' };
 };
 /** Satırın katalog kaydının durumu: null (kayıt seçilmemiş) | {id, rec, state: 'ok' | 'missing' (bu katalogda yok) | 'changed' (tür / eğri kayıtla uyuşmuyor) | 'rating' (kayıtta bu In yok)} */
 export const rowRecordState = (r, catalog = null, In = rowIn(r)) => (In > 0 ? recState(r?.catalogId, catalog, In, () => !!rowOwnDevice({ ...r, tcc: null }, catalog, In)) : null);
@@ -133,7 +142,7 @@ export const selDeviceText = (d, out = false) => (d?.parametric ? deviceLabel(d,
 /** Hesapta kullanılan cihazın adı: satırın kendi kaydı (row.ownDev), yoksa cetvel alanları */
 export const usedDeviceText = (r, out = false) => (r?.ownDev ? selDeviceText(r.ownDev, out) : rowDeviceText(r));
 /** Satır cihazının kısa adı: "C16" ya da "MCCB 250"; aşırı yük ayarı anma akımından farklıysa "MCCB 250 (Ir 125)" */
-export const rowDeviceText = (r, curve = 'B', num = fmtNumOut) => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`) + (r?.IrUsed > 0 ? ` (Ir ${num(r.IrUsed, 1)})` : '');
+export const rowDeviceText = (r, curve = 'B', num = fmtNumOut) => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`) + (r?.IrUsed > 0 && Math.abs(r.IrUsed - (r.InUsed ?? r.In)) > 1e-6 ? ` (Ir ${num(r.IrUsed, 1)})` : '');
 
 /**
  * Cihaz: {kind:'MCB', curve:'B'|'C'|'D'|'K'|'Z', In} veya {kind:'MCCB', In, Ii}

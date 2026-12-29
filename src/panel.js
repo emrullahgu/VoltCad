@@ -188,8 +188,8 @@ function lineLoad(list, res, ib) {
 const SC_FAIL = { get: () => ({ unk: true }) }; // ağ hesabı yapılamadı: öbür kaynakların akımı bilinmiyor (null "tek kaynak" demektir)
 function panelScOf(list, src) { if (!panelScFn) return null; try { return panelScFn(list, src) || null; } catch (err) { console.warn('Ağ kısa devre kancası', err); const n = panelNet(); return n?.sources?.length || n?.couplings?.length ? SC_FAIL : null; } }
 
-/** Yedek devre (yük beklenmez): c.spare ya da açıklaması yalnız "Yedek", "Yedek 3", "Yedek devre" olan yüksüz satır */
-export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || /^\s*(yedek|spare)(\s+(devre|circuit))?(\s*\d+)?\s*$/i.test(String(c.desc || '')) || isSpareText(c.desc));
+/** Yedek devre (yük beklenmez): c.spare ya da açıklaması yalnız "Yedek", "Yedek 3", "Yedek devre", "Yedek linye", "Rezerv" olan yüksüz satır */
+export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || /^\s*(yedek|spare|rezerve?|bo[şŞ])(\s+(devres?i?|circuit|l[iİ]nye(s[iİ])?|hatt?[ıi]?|[çÇ][ıI]k[ıI][şŞ][ıi]?|sort[iİ](s[iİ])?))?(\s*-?\s*\d+)?\s*$/i.test(String(c.desc || '')) || isSpareText(c.desc));
 
 /** Satırın / beslemenin yalıtımı ve sıcak iletken payı (döngü empedansı) */
 const hotOf = (f) => hotFactor(f?.ins || insulationOf(f?.cable));

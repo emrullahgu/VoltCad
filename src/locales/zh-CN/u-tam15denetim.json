@@ -1,0 +1,5 @@
+{
+  "Yük beklenmeyen devrenin açıklamasına Yedek yazın": "对于预计无负载的回路，请在说明中填写 Spare",
+  "{Vt} V/hücre tablosu {n} hücreyle en çok Umin = {U} V için geçerlidir: yükler buna izin veriyorsa Umin [V] alanına bu değeri girin": "{Vt} V/单体的放电表在 {n} 个单体时仅适用于 Umin 不超过 {U} V 的情况：如果负载允许，请在 Umin [V] 栏中输入该值",
+  "DC arkta en az değer yalnız girilen ark süresi içindir: gerçek akımda açma süresi başkaysa enerji daha küçük ya da daha büyük olabilir": "直流电弧的最小值仅针对所输入的电弧持续时间：如果实际电流下的分断时间不同，能量可能更小，也可能更大"
+}
