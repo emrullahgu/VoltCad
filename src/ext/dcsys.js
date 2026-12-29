@@ -11,7 +11,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerLispInstaller, extData, extOpen, getHost,
 } from '../ext-api.js';
 import { S as CAT, syncProjectLayer } from './catalog.js';
-import { normalizeState, defaultState, newSource, runShortCircuit, runBattery, applyCatalogRecord, parseDischargeTable, SOURCE_KINDS, IBF_BASIS } from '../dc/study.js';
+import { normalizeState, defaultState, newSource, runShortCircuit, runBattery, applyCatalogRecord, releaseCatalogRecord, parseDischargeTable, SOURCE_KINDS, IBF_BASIS } from '../dc/study.js';
 import { sampleCurve, SC61660_REF } from '../dc/sc61660.js';
 import { CHEMS, CHEM_KEYS, BATTERY_REF } from '../dc/battery.js';
 import { UPS_REF } from '../dc/ups.js';
@@ -60,7 +60,7 @@ export function dcRecords(kind) {
 /** Kaydı projeye gömer (.vcad kendi başına yeterli olsun) */
 const embed = (id) => { try { if (id) CAT.store.embed(id); } catch { /* katalog yok */ } };
 /** Seçilen kaydın değerlerini alanlara yazar (örnek varsayılanların üzerine) */
-const pickRec = (o, id, target) => { if (id) applyCatalogRecord(o, lookup(id), target); };
+const pickRec = (o, id, target, eski = null) => { if (id) applyCatalogRecord(o, lookup(id), target); else if (eski) releaseCatalogRecord(o, lookup(eski), target); };
 
 /** Geçerli proje için iki çalışma */
 export function computeSc(st = null) { return runShortCircuit(st || dcRead(), { lookup }); }
@@ -70,8 +70,10 @@ export function computeBattery(st = null) { return runBattery(st || dcRead(), { 
 const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Rapor (PDF) çıktısı: belge çıktı diline göre biçim */
 const fo = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', info: 'var(--muted)' };
-const SEVM = { error: '✖', warning: '⚠', info: 'ℹ' };
+/** "en az" işareti: eksik kaynaklı toplam ve tablo dışı sonuç */
+const isr = (s) => (s ? `${s} ` : '');
+const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', unchecked: 'var(--unchecked, var(--warn))', info: 'var(--muted)' };
+const SEVM = { error: '✖', warning: '⚠', unchecked: '?', info: 'ℹ' };
 
 function kit(H, rerender) {
   const { h } = H;
@@ -104,7 +106,7 @@ function sourceBlock(K, s, st, rerender) {
   if (s.kind === 'battery' || s.kind === 'rectifier') {
     const kind = s.kind === 'battery' ? 'BATTERY' : 'RECTIFIER';
     const recs = dcRecords(kind);
-    add(t('Katalog kaydı'), sel(s, 'catalogId', [[null, t('— elle —')], ...recs.map((r) => [r.id, recordText(r)])], { onchange: (e) => { s.catalogId = e.target.value || null; embed(s.catalogId); pickRec(s, s.catalogId, s.kind); rerender(); } }),
+    add(t('Katalog kaydı'), sel(s, 'catalogId', [[null, t('— elle —')], ...recs.map((r) => [r.id, recordText(r)])], { onchange: (e) => { const eski = s.catalogId; s.catalogId = e.target.value || null; embed(s.catalogId); pickRec(s, s.catalogId, s.kind, eski); rerender(); } }),
       t('Katalogdaki akü/doğrultucu (KATALOG). Seçimde kaydın değerleri alanlara yazılır; boş bırakılan alanlar hesapta kayıttan tamamlanır; kayıt projeye gömülür.'));
   }
   if (s.kind === 'battery') {
@@ -150,15 +152,17 @@ function scResultNodes(K, R) {
     td(p.ok ? f(p.tau1 * 1000, 2) : '—'), td(p.ok ? f(p.tau2 * 1000, 1) : '—'), td(!p.ok ? t('hata') : p.approx ? t('yaklaşık') : '', false)))));
   if (T?.ok) {
     out.push(title(t('Toplam (arıza yeri)')));
-    out.push(h('div', { 'data-dc': 'total' }, `ip = ${f(T.ip / 1000, 3)} kA, tp = ${f(T.tp * 1000, 2)} ms, Ik = ${f(T.Ik / 1000, 3)} kA, τ1 = ${f(T.tau1 * 1000, 2)} ms, τ2 = ${f(T.tau2 * 1000, 1)} ms`
+    // eksik kaynak: yalnız bilinen katkının alt sınırı; tepe zamanı, zaman sabitleri ve eğri verilmez
+    if (T.incomplete) out.push(h('div', { 'data-dc': 'total' }, `ip ≥ ${f(T.ip / 1000, 3)} kA, Ik ≥ ${f(T.Ik / 1000, 3)} kA` + (T.Ith ? `, Ith(${f(T.Tk, 2)} s) ≥ ${f(T.Ith / 1000, 3)} kA` : '')));
+    else out.push(h('div', { 'data-dc': 'total' }, `ip = ${f(T.ip / 1000, 3)} kA, tp = ${f(T.tp * 1000, 2)} ms, Ik = ${f(T.Ik / 1000, 3)} kA, τ1 = ${f(T.tau1 * 1000, 2)} ms, τ2 = ${f(T.tau2 * 1000, 1)} ms`
       + (T.sigmaP !== 1 ? `  ·  σp = ${f(T.sigmaP, 3)}, σk = ${f(T.sigmaK, 3)}` : '') + (T.Ith ? `  ·  Ith(${f(T.Tk, 2)} s) = ${f(T.Ith / 1000, 3)} kA` : '')));
-    out.push(svgCurve(h, T));
+    if (!T.incomplete) out.push(svgCurve(h, T));
   }
   if (R.arc?.ok) {
-    const m = R.arc.main;
+    const m = R.arc.main, es = R.arc.incomplete ? '≥' : '=';
     out.push(title(t('DC ark — {label}', { label: m.labelText })));
-    out.push(h('div', { 'data-dc': 'arc' }, `Ibf = ${f(R.arc.Ibf_kA, 3)} kA (${IBF_BASIS[R.arc.basis]}), Iarc = ${f(m.Iarc_kA, 3)} kA, E = ${f(m.E_J, 2)} J/cm² (${f(m.E_cal, 2)} cal/cm²), AFB = ${f(m.AFB_mm, 0)} mm`));
-    if (R.arc.method === 'both' && R.arc.stokes?.ok) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Karşılaştırma — {label}: Iarc = {iarc} kA, Varc = {varc} V, E = {e} J/cm², AFB = {afb} mm', { label: R.arc.stokes.labelText, iarc: f(R.arc.stokes.Iarc_kA, 3), varc: f(R.arc.stokes.Varc_V, 1), e: f(R.arc.stokes.E_J, 2), afb: f(R.arc.stokes.AFB_mm, 0) })));
+    out.push(h('div', { 'data-dc': 'arc' }, `Ibf ${es} ${f(R.arc.Ibf_kA, 3)} kA (${IBF_BASIS[R.arc.basis]}), Iarc ${es} ${f(m.Iarc_kA, 3)} kA, E ${es} ${f(m.E_J, 2)} J/cm² (${f(m.E_cal, 2)} cal/cm²), AFB ${es} ${f(m.AFB_mm, 0)} mm`));
+    if (R.arc.method === 'both' && R.arc.stokes?.ok && !R.arc.incomplete) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Karşılaştırma — {label}: Iarc = {iarc} kA, Varc = {varc} V, E = {e} J/cm², AFB = {afb} mm', { label: R.arc.stokes.labelText, iarc: f(R.arc.stokes.Iarc_kA, 3), varc: f(R.arc.stokes.Varc_V, 1), e: f(R.arc.stokes.E_J, 2), afb: f(R.arc.stokes.AFB_mm, 0) })));
   }
   if (R.issues.length) { out.push(title(t('Bulgular'))); out.push(...issues(R.issues)); }
   // ayrıntı (bağıntılar)
@@ -205,8 +209,9 @@ export function openScDialog() {
         if (a.basis === 'manual') adda('Ibf [kA]', numIn(a, 'Ibf_kA'));
         adda(t('Ark süresi T [s]'), numIn(a, 'T_s'), t('Koruma cihazının açma süresi (TCC); en çok 2 s önerilir'));
         adda(t('Çalışma mesafesi D [mm]'), numIn(a, 'D_mm'));
-        if (a.method !== 'stokes') { adda('', chk(a, 'box', t('Muhafaza içi (Doan çarpanı)'))); if (a.box) adda(t('Muhafaza çarpanı'), numIn(a, 'boxFactor')); }
-        if (a.method !== 'doan') { adda(t('Elektrot aralığı z [mm]'), numIn(a, 'gap_mm')); adda(t('Muhafaza a [mm] / k'), h('span', {}, numIn(a, 'a_mm', { placeholder: '100' }), numIn(a, 'k', { placeholder: '0,127', step: '0.001' }))); }
+        adda('', chk(a, 'box', a.method === 'doan' ? t('Muhafaza içi (Doan çarpanı)') : t('Muhafaza içi')));
+        if (a.method !== 'stokes') { if (a.box) adda(t('Muhafaza çarpanı'), numIn(a, 'boxFactor')); }
+        if (a.method !== 'doan') { adda(t('Elektrot aralığı z [mm]'), numIn(a, 'gap_mm')); if (a.box) adda(t('Muhafaza a [mm] / k'), h('span', {}, numIn(a, 'a_mm', { placeholder: '100' }), numIn(a, 'k', { placeholder: '0,127', step: '0.001' }))); }
         adda(t('Kullanıcı eşiği [cal/cm²]'), numIn(a, 'thresholdCal'), t('Yaygın uygulama eşiği — standart hükmü değildir'));
       }
       let R = null, err = null;
@@ -237,6 +242,7 @@ export async function exportScCsv() {
   const R = computeSc();
   const T = R.sc.total;
   if (!T?.ok) { H.toast(t('DC kısa devre hesaplanamadı'), true); return null; }
+  if (T.incomplete) { H.toast(t('Eğri dışa aktarılmadı: toplam eksik ({list} hesaplanamadı)', { list: T.missing.join(', ') }), true); return null; }
   const rows = [['t_ms', 'i_A'], ...sampleCurve(T, null, 400).map(([tv, i]) => [+(tv * 1000).toFixed(4), +i.toFixed(1)])].map((r) => csvRow(r));
   const text = rows.join('\r\n') + '\r\n';
   const name = String(H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
@@ -259,14 +265,14 @@ function battResultNodes(K, R) {
       td(j ? '' : `S${s.s}${s.skip ? t(' (belirleyici değil)') : ''}`, false), td(String(r.p)), td(f(r.dA, 1)), td(f(r.T, 1)), td(f(r.Kt, 4)), td(f(r.v, 2)))))
       .concat(b.sections.map((s) => h('tr', {}, td(t('S{s} toplam', { s: s.s }), false), td(''), td(''), td(''), td(''), td(f(s.F, 2), true, { style: 'text-align:right;font-weight:700' }))))));
     out.push(h('div', { 'data-dc': 'batt' }, `F = max Fs (S${b.sMax}) ${f(b.Fmax, 2)}${b.FR ? t(' + rastgele {v}', { v: f(b.FR, 2) }) : ''} = ${f(b.F, 2)} Ah;  C = F · Tt · DM · AF = ${f(b.F, 2)} · ${f(b.Tt, 3)} · ${f(b.DM, 2)} · ${f(b.AF, 2)} = `,
-      h('b', {}, `${f(b.C, 1)} Ah`), b.pick ? t('  →  seçilen {v} Ah', { v: f(b.pick, 0) }) : ''));
+      h('b', {}, `${isr(b.sinir)}${f(b.C, 1)} Ah`), b.pick ? t('  →  seçilen {v} Ah', { v: f(b.pick, 0) }) : ''));
     out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Tt: {src}. {kt}. Görev çevrimi toplamı {ah} Ah.', { src: b.TtSrc, kt: b.userTable ? t('Kt: girilen/katalog boşalma tablosu') : t('Kt: kurgusal Peukert eğrisi (ön boyutlandırma)'), ah: f(b.totalAh, 1) })));
     if (b.cells?.ok) out.push(h('div', {}, t('Hücre sayısı n = {n}{auto}, bitiş gerilimi {vend} V/hücre, tampon {vf} V, en yüksek {vmax} V', { n: b.cells.n, auto: b.cells.auto ? ' (Umax / Ucell,max)' : '', vend: f(b.cells.Vend, 3), vf: f(b.cells.Vfloat_sys, 1), vmax: f(b.cells.Vmax_sys, 1) })));
   }
   if (R.ups) {
     const a = R.ups.autonomy, q = R.ups.required;
     out.push(title(t('KGK yedekleme süresi (IEC 62040-3)')));
-    if (a.ok) out.push(h('div', { 'data-dc': 'ups' }, t('Pdc = {p} kW, Idc ≈ {i} A (Uort {u} V) → yedekleme süresi ≈ ', { p: f(a.Pdc / 1000, 2), i: f(a.Idc, 1), u: f(a.Uavg, 0) }), h('b', {}, t('{v} dk', { v: f(a.t_min, 1) })), ` (${a.method === 'table' ? t('sabit güç tablosu') : 'Peukert'})`));
+    if (a.ok) out.push(h('div', { 'data-dc': 'ups' }, t('Pdc = {p} kW, Idc ≈ {i} A (Uort {u} V) → yedekleme süresi ≈ ', { p: f(a.Pdc / 1000, 2), i: f(a.Idc, 1), u: f(a.Uavg, 0) }).replace(a.sinir ? /≈ *$/ : /$^/, ''), h('b', {}, t('{v} dk', { v: isr(a.sinir) + f(a.t_min, 1) })), ` (${a.method === 'table' ? t('sabit güç tablosu') : 'Peukert'})`));
     if (q.ok) out.push(h('div', {}, t('İstenen {t} dk için gereken kapasite ≈ {c} Ah/dizi (enerji {e} kWh akü tarafı)', { t: f(q.t_min, 0), c: f(q.C_Ah, 1), e: f(q.E_Wh / 1000, 2) })));
   }
   if (R.vent?.ok) {
@@ -292,7 +298,7 @@ export function openBatteryDialog() {
       const g = grid();
       const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
       add(t('Kimya / yöntem'), sel(B, 'chem', CHEM_KEYS.map((k) => [k, `${CHEMS[k].label} — ${CHEMS[k].std}`])));
-      add(t('Katalog kaydı (boşalma tablosu)'), sel(B, 'catalogId', [[null, t('— elle / kurgusal eğri —')], ...dcRecords('BATTERY').map((r) => [r.id, recordText(r)])], { onchange: (e) => { B.catalogId = e.target.value || null; embed(B.catalogId); pickRec(B, B.catalogId, 'batt'); render(); } }));
+      add(t('Katalog kaydı (boşalma tablosu)'), sel(B, 'catalogId', [[null, t('— elle / kurgusal eğri —')], ...dcRecords('BATTERY').map((r) => [r.id, recordText(r)])], { onchange: (e) => { const eski = B.catalogId; B.catalogId = e.target.value || null; embed(B.catalogId); pickRec(B, B.catalogId, 'batt', eski); render(); } }));
       add(t('Sistem Umax / Umin [V]'), h('span', {}, numIn(B, 'Umax_V'), numIn(B, 'Umin_V')));
       add(t('Hücre sayısı n'), numIn(B, 'n', { step: '1', placeholder: t('otomatik') }));
       add(t('En düşük elektrolit sıcaklığı [°C]'), numIn(B, 'T_C'));
@@ -301,6 +307,7 @@ export function openBatteryDialog() {
       add(t('Referans kapasite Cref [Ah]'), numIn(B, 'Cref_Ah'), t('Girilen boşalma tablosunun ait olduğu hücrenin anma kapasitesi'));
       add(t('Boşalma tablosu (dk;A satırları)'), h('textarea', { rows: 3, style: 'width:160px', placeholder: '1;620\n60;125\n600;20', 'data-k': 'table',
         onchange: (e) => { const tv = parseTable(e.target.value); B.table = tv.length >= 2 ? tv : null; render(); } }, (B.table || []).map((r) => r.join(';')).join('\n')));
+      if (B.table) add(t('Tablonun bitiş gerilimi [V/hücre]'), numIn(B, 'tableVend_V', { step: '0.01' }), t('Üreticinin boşalma tablosunun verildiği bitiş gerilimi; boşsa sistemin gereken bitiş gerilimiyle karşılaştırılamaz'));
       add(t('Seçilebilir boyutlar [Ah]'), h('input', { type: 'text', value: (B.sizes || []).join(' '), placeholder: '100 150 200 …', style: 'width:140px',
         onchange: (e) => { B.sizes = String(e.target.value).split(/[\s;,]+/).map(Number).filter((x) => x > 0); render(); } }));
       const pRows = B.periods.map((p, i) => h('tr', {},
@@ -316,7 +323,7 @@ export function openBatteryDialog() {
       if (U.on) {
         addu(t('Yük gücü P [W]'), numIn(U, 'P_W')); addu(t('Evirici verimi η'), numIn(U, 'eta', { step: '0.01' })); addu(t('İstenen yedekleme süresi [dk]'), numIn(U, 't_min'));
         addu(t('Kimya'), sel(U, 'chem', CHEM_KEYS.map((k) => [k, CHEMS[k].label])));
-        addu(t('Katalog kaydı'), sel(U, 'catalogId', [[null, t('— elle —')], ...dcRecords('BATTERY').map((r) => [r.id, recordText(r)])], { onchange: (e) => { U.catalogId = e.target.value || null; embed(U.catalogId); pickRec(U, U.catalogId, 'ups'); render(); } }));
+        addu(t('Katalog kaydı'), sel(U, 'catalogId', [[null, t('— elle —')], ...dcRecords('BATTERY').map((r) => [r.id, recordText(r)])], { onchange: (e) => { const eski = U.catalogId; U.catalogId = e.target.value || null; embed(U.catalogId); pickRec(U, U.catalogId, 'ups', eski); render(); } }));
         addu(t('Seri hücre n / paralel dizi'), h('span', {}, numIn(U, 'n', { step: '1' }), numIn(U, 'strings', { step: '1' })));
         addu(t('Kapasite C [Ah] / H [h]'), h('span', {}, numIn(U, 'C_Ah'), numIn(U, 'H_h', { placeholder: t('tipik') })));
         addu('Peukert k', numIn(U, 'k', { placeholder: t('tipik'), step: '0.01' })); addu('AF / Tt', h('span', {}, numIn(U, 'AF', { step: '0.01' }), numIn(U, 'Tt', { step: '0.01', placeholder: '1' })));
@@ -366,12 +373,13 @@ registerExportItem({ label: t('DC kısa devre eğrisi (CSV)…'), kbd: 'DCKISADE
 // LISP: (vc:dcsc-ip) (vc:dcsc-ik) → A · (vc:dcark-e) → J/cm² · (vc:aku-ah) → Ah · (vc:aku-hava) → m³/h
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
-  const sc = () => { try { return computeSc(); } catch { return null; } };
+  // sınır değer ("en az") sayı olarak verilmez: çağıran onu kesin sonuç sanırdı
+  const sc = () => { try { const R = computeSc(); return R.sc.total?.incomplete ? { arc: R.arc?.incomplete ? null : R.arc } : R; } catch { return null; } };
   const bt = () => { try { return computeBattery(); } catch { return null; } };
   lisp.def('VC:DCSC-IP', () => sc()?.sc?.total?.ip ?? null);
   lisp.def('VC:DCSC-IK', () => sc()?.sc?.total?.Ik ?? null);
   lisp.def('VC:DCARK-E', () => sc()?.arc?.main?.E_J ?? null);
-  lisp.def('VC:AKU-AH', () => bt()?.batt?.C ?? null);
+  lisp.def('VC:AKU-AH', () => { const b = bt()?.batt; return b?.sinir === '≥' || b?.sinir === '≈' ? null : b?.C ?? null; });
   lisp.def('VC:AKU-HAVA', () => bt()?.vent?.Q_m3h ?? null);
 });
 
@@ -394,11 +402,12 @@ export function reportSection(D, raw, ctx = {}) {
     D.table([{ t: tcOut('elektrik', 'Kaynak'), w: 28 }, { t: 'ip kA', w: 12, align: 'right' }, { t: 'tp ms', w: 12, align: 'right' }, { t: 'Ik kA', w: 12, align: 'right' }, { t: 'τ1 ms', w: 12, align: 'right' }, { t: 'τ2 ms', w: 12, align: 'right' }, { t: tOut('Not'), w: 12 }],
       R.sc.parts.map((p) => [p.name || p.kind, p.ok ? fo(p.ip / 1000, 3) : '—', p.ok ? fo(p.tp * 1000, 2) : '—', p.ok ? fo(p.Ik / 1000, 3) : '—', p.ok ? fo(p.tau1 * 1000, 2) : '—', p.ok ? fo(p.tau2 * 1000, 1) : '—', !p.ok ? tOut('hata') : p.approx ? tOut('yaklaşık') : '']), { pt: 7.5 });
     const T = R.sc.total;
-    if (T?.ok) D.para(tOut('Toplam: {v}', { v: `ip = ${fo(T.ip / 1000, 3)} kA, tp = ${fo(T.tp * 1000, 2)} ms, Ik = ${fo(T.Ik / 1000, 3)} kA, τ1 = ${fo(T.tau1 * 1000, 2)} ms, τ2 = ${fo(T.tau2 * 1000, 1)} ms`
+    if (T?.ok && T.incomplete) D.para(tOut('Toplam: {v}', { v: `ip ≥ ${fo(T.ip / 1000, 3)} kA, Ik ≥ ${fo(T.Ik / 1000, 3)} kA` + (T.Ith ? `; Ith(${fo(T.Tk, 2)} s) ≥ ${fo(T.Ith / 1000, 3)} kA` : '') }), 8.5, { bold: true });
+    else if (T?.ok) D.para(tOut('Toplam: {v}', { v: `ip = ${fo(T.ip / 1000, 3)} kA, tp = ${fo(T.tp * 1000, 2)} ms, Ik = ${fo(T.Ik / 1000, 3)} kA, τ1 = ${fo(T.tau1 * 1000, 2)} ms, τ2 = ${fo(T.tau2 * 1000, 1)} ms`
       + (T.sigmaP !== 1 ? `, σp = ${fo(T.sigmaP, 3)}, σk = ${fo(T.sigmaK, 3)}` : '') + (T.Ith ? `; Ith(${fo(T.Tk, 2)} s) = ${fo(T.Ith / 1000, 3)} kA` : '') }), 8.5, { bold: true });
     if (R.arc?.ok) {
-      const m = R.arc.main;
-      D.para(tOut('DC ark — {label}', { label: m.labelText }) + `: Ibf = ${fo(R.arc.Ibf_kA, 3)} kA, Iarc = ${fo(m.Iarc_kA, 3)} kA, E = ${fo(m.E_J, 2)} J/cm² (${fo(m.E_cal, 2)} cal/cm²) @ ${fo(st.arc.D_mm, 0)} mm, AFB = ${fo(m.AFB_mm, 0)} mm, T = ${fo(st.arc.T_s, 3)} s`, 8.5);
+      const m = R.arc.main, es = R.arc.incomplete ? '≥' : '=';
+      D.para(tOut('DC ark — {label}', { label: m.labelText }) + `: Ibf ${es} ${fo(R.arc.Ibf_kA, 3)} kA, Iarc ${es} ${fo(m.Iarc_kA, 3)} kA, E ${es} ${fo(m.E_J, 2)} J/cm² (${fo(m.E_cal, 2)} cal/cm²) @ ${fo(st.arc.D_mm, 0)} mm, AFB ${es} ${fo(m.AFB_mm, 0)} mm, T = ${fo(st.arc.T_s, 3)} s`, 8.5);
       if (m.method === 'doan') D.para(tOut('Doan yöntemi muhafazakâr bir yaklaşımdır (ark direnci = sistem direnci, en büyük güç); IEEE 1584\'te DC yöntemi yoktur.'), 7.8, { color: C });
     }
     for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
@@ -416,7 +425,7 @@ export function reportSection(D, raw, ctx = {}) {
     D.kv([
       [tOut('Kimya'), toOut(b.chemLabel)], [tOut('Düzeltilmemiş boyut F'), tOut('{f} Ah (en büyük bölüm S{s}{fr})', { f: fo(b.F, 2), s: b.sMax, fr: b.FR ? tOut(' + rastgele yük {v} Ah', { v: fo(b.FR, 2) }) : '' })],
       [tOut('Çarpanlar'), `Tt = ${fo(b.Tt, 3)} (${toOut(b.TtSrc)}), DM = ${fo(b.DM, 2)}, AF = ${fo(b.AF, 2)}`],
-      [tOut('Gereken anma kapasitesi'), `${fo(b.C, 1)} Ah${b.pick ? tOut(' → seçilen {v} Ah', { v: fo(b.pick, 0) }) : ''}`],
+      [tOut('Gereken anma kapasitesi'), `${isr(b.sinir)}${fo(b.C, 1)} Ah${b.pick ? tOut(' → seçilen {v} Ah', { v: fo(b.pick, 0) }) : ''}`],
       [tOut('Hücre sayısı'), b.cells?.ok ? tOut('{n} (bitiş {v} V/hücre)', { n: b.cells.n, v: fo(b.cells.Vend, 3) }) : '—'],
       [tOut('Kt kaynağı'), b.userTable ? tOut('boşalma tablosu (girdi / katalog)') : tOut('kurgusal Peukert eğrisi — ön boyutlandırma')],
     ], 8.5, 40);
@@ -425,7 +434,7 @@ export function reportSection(D, raw, ctx = {}) {
     const rest = B.issues.filter((x) => x.code !== 'DC.BAT.INPUT'); // boyutlandırma hatası yukarıda yazıldı
     sectionErrors(ctx, tOut('Akü boyutlandırma — {std} görev çevrimi', { std: CHEMS[B.batt.chem].std }), rest, toOut);
     const q = B.ups?.required;
-    if (B.ups?.autonomy?.ok) D.para(tOut('KGK yedekleme süresi (IEC 62040-3 tasarım tahmini): ≈ {a} dk; istenen {t} dk için ≈ {c} Ah/dizi.', { a: fo(B.ups.autonomy.t_min, 1), t: fo(st.ups.t_min, 0), c: fo(B.ups.required.C_Ah, 1) }), 8.5);
+    if (B.ups?.autonomy?.ok) D.para(tOut('KGK yedekleme süresi (IEC 62040-3 tasarım tahmini): ≈ {a} dk; istenen {t} dk için ≈ {c} Ah/dizi.', { a: isr(B.ups.autonomy.sinir) + fo(B.ups.autonomy.t_min, 1), t: fo(st.ups.t_min, 0), c: fo(B.ups.required.C_Ah, 1) }).replace('≈ ≥', '≥'), 8.5);
     else if (q?.ok) D.para(`${tOut('KGK yedekleme süresi (IEC 62040-3)')}: ${tOut('İstenen {t} dk için gereken kapasite ≈ {c} Ah/dizi (enerji {e} kWh akü tarafı)', { t: fo(q.t_min, 0), c: fo(q.C_Ah, 1), e: fo(q.E_Wh / 1000, 2) })}`, 8.5);
     if (B.vent?.ok) D.para(tOut('Akü odası havalandırması (IEC 62485-2): Q = 0,05 · n · Igas · Crt · 10⁻³ = 0,05 · {n} · {igas} · {crt} · 10⁻³ = {q} m³/h; doğal havalandırma açıklığı A = {a} cm².', { n: B.vent.n, igas: fo(B.vent.Igas, 2), crt: fo(B.vent.Crt, 0), q: fo(B.vent.Q_m3h, 3), a: fo(B.vent.A_cm2, 0) }), 8.5);
     for (const i of rest.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });

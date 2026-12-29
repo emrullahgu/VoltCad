@@ -26,6 +26,7 @@
 import { dcDoan } from './dguv.js';
 import { D_MAX_MM, J_PER_CAL } from './ieee1584.js';
 import { t, tOut } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 
 export const AFB_J = 5.0;
 export const DC_ARC_METHODS = {
@@ -67,6 +68,8 @@ export function stokesArc(p = {}) {
   if (!(T > 0)) errors.push(t('Ark süresi pozitif olmalı'));
   if (!(D > 0)) errors.push(t('Çalışma mesafesi pozitif olmalı'));
   else if (D > D_MAX_MM) errors.push(t('Çalışma mesafesi {v} mm olanaksız büyük — birimi (mm) denetleyin', { v: D }));
+  // k = 0 enerjiyi ve sınırı 0 gösterirdi; boş alan varsayılandır
+  if (p.box) errors.push(...alanDenetimi([[p.a_mm, t('Muhafaza a [mm]'), 0, 5000, { acik: true, bos: true }], [p.k, t('Muhafaza k'), 0, 10, { acik: true, bos: true }]]));
   if (errors.length) return { ok: false, errors, method: 'stokes', label: DC_ARC_METHODS.stokes };
   const Ibf_A = Ibf * 1000, R = V / Ibf_A;
   // g(I) = V − R·I − Varc(I) azalan; kök (0, Ibf) aralığında ikiye bölme
@@ -95,7 +98,7 @@ export function stokesArc(p = {}) {
     E_J = (kb * P * T) / (a_cm * a_cm + Dcm * Dcm);
     const d2 = (kb * P * T) / AFB_J - a_cm * a_cm;
     AFB_mm = d2 > 0 ? Math.sqrt(d2) * 10 : 0;
-    if (p.a_mm == null && p.k == null) warnings.push(t('Muhafaza katsayıları (a = 10 cm, k = 0,127) doğrulanacak varsayılandır'));
+    if (numOr(p.a_mm) == null || numOr(p.k) == null) warnings.push(t('Muhafaza katsayıları (a = 10 cm, k = 0,127) doğrulanacak varsayılandır'));
   } else {
     E_J = (P * T) / (4 * Math.PI * Dcm * Dcm);
     AFB_mm = Math.sqrt((P * T) / (4 * Math.PI * AFB_J)) * 10;

@@ -38,7 +38,7 @@ arayüz adlarında ticari marka kullanılmaz.
 Menü çubuğunda **Elektrik → Tek hat ve pano** altında "Ağ tasarım sihirbazı" ve "İşletme modu tek hat paftaları", **Hesap → Sonuç
 listeleri (CSV / XLSX)** altında "Ağ belge listeleri (CSV / ZIP)…" vardır. Belge listeleri üst çubuktaki **Dışa aktar ▾** listesinde de bulunur.
 LISP: `(vc:netview-pages)` çizimdeki pafta anahtarlarını, `(vc:netview "MOD")` o modun paftasını üretip eklenen nesne
-sayısını döndürür (`(vc:netview nil)` tüm etkin modlar).
+sayısını döndürür (`(vc:netview nil)` tüm etkin modlar). Pencerede hiçbir mod seçili değilse pafta üretilmez.
 
 ## 1. Ağ görünümleri ve mod paftaları (S21)
 

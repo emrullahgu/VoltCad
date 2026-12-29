@@ -447,6 +447,9 @@ export function dcShortCircuit(input = {}) {
   const errors = [];
   for (const p of parts) if (!p.ok) errors.push(`${p.src?.name || p.kind}: ${p.errors.join('; ')}`);
   const total = combine(parts, input);
+  // hesaplanamayan kaynak toplama girmez: toplam yalnız alt sınırdır ("en az"), ona dayanan karar verilmez
+  const missing = parts.filter((p) => !p.ok).map((p) => p.src?.name || p.kind);
+  if (missing.length) { total.incomplete = true; total.missing = missing; }
   return { ok: total.ok, parts, total, errors, warnings: [...parts.flatMap((p) => (p.warnings || []).map((w) => `${p.name || p.src?.name}: ${w}`)), ...(total.warnings || [])] };
 }
 

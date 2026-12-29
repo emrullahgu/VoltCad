@@ -499,10 +499,14 @@ export function parseSpectrumCsv(text) {
   if (!/^I1$/i.test(first) && !Number.isFinite(+first)) names = rows.shift().slice(1);
   const ncol = Math.max(0, ...rows.map((r) => r.length - 1), names ? names.length : 0);
   if (!ncol) throw new Error(t('CSV en az iki sütun içermeli (h ve Ih/I1 %)'));
-  const loads = Array.from({ length: ncol }, (_, i) => ({ name: (names?.[i] || '').trim() || `CSV ${i + 1}`, I1: '', pct: {} }));
+  const loads = Array.from({ length: ncol }, (_, i) => ({ name: (names?.[i] || '').trim() || `CSV ${i + 1}`, I1: '', pct: {} })), zeros = loads.map(() => ({}));
   for (const r of rows) {
     const key = r[0];
-    if (/^I1$/i.test(key)) { r.slice(1).forEach((v, i) => { const x = +v; if (x > 0 && loads[i]) loads[i].I1 = x; }); continue; }
+    if (/^I1$/i.test(key)) { r.slice(1).forEach((v, i) => {
+      const x = +v;
+      if (v === '' || !loads[i]) return;
+      if (x > 0 && Number.isFinite(x)) loads[i].I1 = x; else warnings.push(t('I1, sütun {col}: "{v}" okunamadı', { col: i + 2, v }));
+    }); continue; }
     const h = +key;
     if (!Number.isInteger(h) || h < 1) { warnings.push(t('Satır atlandı: "{row}"', { row: r.join(sep) })); continue; }
     if (h === 1) continue;
@@ -511,11 +515,14 @@ export function parseSpectrumCsv(text) {
       if (v === '' || !loads[i]) return;
       const x = +v;
       if (!Number.isFinite(x) || x < 0) { warnings.push(t('h = {h}, sütun {col}: "{v}" okunamadı', { h, col: i + 2, v })); return; }
-      if (x > 0) loads[i].pct[h] = x;
+      (x > 0 ? loads[i].pct : zeros[i])[h] = x;
     });
   }
+  // yalnız sıfır yazılmış sütun: harmoniksiz (doğrusal) yüktür, akımı toplamda sayılır; hiç değeri olmayan sütun yük değildir
+  loads.forEach((L, i) => { if (!Object.keys(L.pct).length) L.pct = zeros[i]; });
   const used = loads.filter((L) => Object.keys(L.pct).length || L.I1);
   if (!used.length) throw new Error(t('CSV içinde harmonik değeri bulunamadı'));
+  loads.forEach((L, i) => { if (names?.[i] && !used.includes(L)) warnings.push(t('Sütun {col} ({name}) boş, alınmadı', { col: i + 2, name: names[i] })); });
   return { loads: used, warnings };
 }
 
