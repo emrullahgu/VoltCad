@@ -95,6 +95,7 @@ olanlarınki açılır ve paralel çalışmaya izin verilir (`studyMode`). Depol
   "hesaplanamadı"); bara seçilmişse yükselme yalnız kablo payıdır (iyimser, `GEN.INPUT` uyarı). S"k oran denetimleri de
   bu durumda uygulanmaz.
 - Bara seçilirse o bara (seviye ayardan; otomatikte AG).
+- Birden çok şebeke kaynağı varsa bağlantı noktası seçilmelidir: ihracat ve sınırı yalnız o noktadan geçen işaretli güce bakar.
 
 ## Bağıntılar
 
@@ -125,8 +126,15 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   kalır; arıza süresi içinde açma beklenmediğinden anma akımıyla karşılaştırılmaz. Kesin değerlendirme TCC / seçicilik (`TCC`) ile yapılır.
 - **Ters güç**: `maxgen` durumunda kaynak P < 0 (şebekeye); dalda P_maxgen < 0 iken P_normal > 0 ise yön dönüyor.
   Ters yönde trafo yüklenmesi `|S|/Sr` ile kural sınırı karşılaştırılır; şarj durumunda da yüklenme denetlenir.
-- **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
+- **İhracat**: yalnız seçilen bağlantı noktasından şebekeye geçen işaretli güç (maxgen; şebekeden çekiliyorsa eksi). Nokta kaynak ya da kaynağın
+  doğrudan beslediği bara ise kaynağın gücü, tali bara ise onu besleyen dalın bara ucundaki güçtür; öteki trafoların yükü düşülmez. Tali bara
+  kapalı kuplajla başka yoldan da besleniyorsa ya da nokta seçilmemişken öteki kaynaklarla toplam sınırı aşıyorsa sonuç **kontrol edilemedi**
+  olur ve neden yazılır (`GEN.INPUT`). Sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
   ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde ihracat sınırı satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
+- **Trafo payı**: eviricilerin ΣSr'si bağlı oldukları trafonun gücüyle karşılaştırılır; kapalı kuplajla paralel çalışan trafolar birlikte
+  alınır, en yüksek oran yazılır.
+- **Sr girilmemiş evirici** (açıksa): hesapta yer almaz; ona bağlı denetimler "uygun" değil **kontrol edilemedi** olur, kesin aşım aşım olarak
+  kalır. Kapalı evirici sayılmaz.
 - **Bağlantı noktası S"k,min** (kullanıcı tanımlı oran denetimleri): OG'de S"kQ; AG şebekede kaynak S"kQ; bara seçilmişse
   üretimsiz en küçük I"k3 ile `√3·Un·I"k`.
 
@@ -195,7 +203,7 @@ const A = gridConnResult({ settings: { minLoad: 10 } }); // assessDg çıktısı
 
 Sonuç yapısı (`assessDg`): `{settings, lf, regs, mode, dg[], cases{ref, maxgen, normal, charge?}, buses[{id, name, Uref, Ugen,
 rise, Unormal, Ucharge, R, X}], pcc{id, name, level, rise, lv, approx, mv, dP, dQ, Z}, reverse{sources[], branches[]},
-protection[], sc{buses[{Ik3a, Ik3b, dIk, Ik3conv, convShare, Icn, okBefore, okAfter, contrib[]}]}, export{P, Q, limit},
+protection[], sc{buses[{Ik3a, Ik3b, dIk, Ik3conv, convShare, Icn, okBefore, okAfter, contrib[]}]}, export{P, Q, limit, why, others[]},
 checks[], issues[], counts, totals}`.
 
 ## Varsayımlar ve sınırlar

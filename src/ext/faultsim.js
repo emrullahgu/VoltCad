@@ -312,7 +312,7 @@ async function simDialog() {
     const summary = !c ? t('Durum yok.') : !c.I ? t('Akım yok: {reason}', { reason: c.reason || '—' }) : !c.first ? t('{I} — hiçbir koruma kesin açmıyor', { I: fmtA(c.I) }) :
       c.cleared === false ? t('{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, feeds: c.feeds }) :
       c.cableMissing?.length ? t('En çok {I} — seçicilik ve temizleme KONTROL EDİLEMEDİ; eksik veri: {list}', { I: fmtA(c.I), list: c.cableMissing.join(', ') }) :
-      t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : tn('SEÇİCİ DEĞİL — {n} cihaz açabilir', c.trips.length) });
+      t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null && c.missing?.length ? t('seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}', { list: c.missing.map((id) => C.M.switches.get(id)?.label || id).join(', ') }) : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : tn('SEÇİCİ DEĞİL — {n} cihaz açabilir', c.trips.length) });
     f.append(
       h('h2', {}, t('Arıza simülasyonu — {label}', { label: R.label })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:6px;justify-content:flex-start' },

@@ -34,7 +34,7 @@ import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, modeKindOut, couplingGaps } from './opmodes.js';
 import { natural, sourceKindOut, buildNetModel, PARAM_LABELS } from './model.js';
-import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut, N_ } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -403,7 +403,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         if (noX) buswayXIssue(issue, load.name, l);
         const theta = thetaOf(S, kase, cab);
         const cz = ok ? seqZ(cab, { theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
-        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, noSource: B.noSource, missing: unk ? [...B.missing, load.name] : noX ? [...B.missing, `${load.name} X′`] : B.missing };
+        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, noSource: B.noSource, mvOnly: B.mvOnly, missing: unk ? [...B.missing, load.name] : noX ? [...B.missing, `${load.name} X′`] : B.missing };
         if (B.infinite && !ok) { out[kase].loads.set(l, { ...res, ...NULLS, infinite: true }); continue; }
         const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));
         let Zl = null, Zlc = null;
@@ -510,7 +510,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const circuits = [...M.nodes.values()].filter((n) => n.kind === 'load').sort((a, b) => natural(a.name, b.name)).map((n) => {
     const br = (M.adj.get(n.id) || []).map((x) => M.branches.get(x)).find((b) => b.kind === 'circuit');
     const busRow = br ? buses.find((b) => b.id === br.a) : null;
-    return { id: n.id, name: n.name, desc: n.desc, pano: n.pano, phases: n.phases, loadKind: n.loadKind, cable: br?.cable || {}, bus: br?.a || null, atBreaker: busRow ? { Ik3max: busRow.Ik3max, Ik2max: busRow.Ik2max, Ik1max: busRow.Ik1max, ipmax: busRow.ipmax, mode: busRow.Ik3maxMode, infinite: busRow.infinite } : null, ...env('loads', n.id) };
+    return { id: n.id, name: n.name, desc: n.desc, pano: n.pano, phases: n.phases, loadKind: n.loadKind, cable: br?.cable || {}, bus: br?.a || null, atBreaker: busRow ? { Ik3max: busRow.Ik3max, Ik2max: busRow.Ik2max, Ik1max: busRow.Ik1max, ipmax: busRow.ipmax, mode: busRow.Ik3maxMode, infinite: busRow.infinite, noSource: busRow.noSource, mvOnly: busRow.mvOnly, missing: busRow.missing } : null, ...env('loads', n.id) };
   });
   const sources = [];
   for (const s of M.sources) {
@@ -562,6 +562,11 @@ const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNu
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v)); // S"kQ yok: en büyük akım hesaplanamaz
 const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });
+/** Akım yalnız üst sınır mı: kaynak verisi ya da yoldaki kablonun boyu / kesiti yok (empedans olduğundan küçük alınmıştır) */
+export const scUpper = (b) => !!(b && (b.noSource || b.mvOnly || b.missing?.length));
+/** Üst sınırın nedeni (T: t ya da tOut); üst sınır değilse '' */
+export const scUpperNote = (b, T = tOut) => [b?.noSource || b?.mvOnly ? T('üst sınır (kaynak verisi yok)') : '', b?.missing?.length ? T(N_('üst sınır (kablo uzunluğu / kesiti yok: {list})'), { list: b.missing.join(', ') }) : ''].filter(Boolean).join(' · ');
+const lim = (b, s, sign = '≤') => (s && /\d$/.test(s) && scUpper(b) ? `${sign} ${s}` : s);
 /** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
 export function scCsv(M, R = scAnalyze(M)) {
   const S = R.settings;
@@ -583,12 +588,12 @@ export function scCsv(M, R = scAnalyze(M)) {
   for (const b of R.buses) {
     if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', tOut('hiçbir modda enerjili değil')]); continue; }
     const a = b.atMax, n = b.atMin;
-    rows.push([b.name, a?.sys || '', noSrc(b.infinite, b.Ik3max), kA(b.ipmax), nf(a?.kappa, 3), kA(b.Ibmax), kA(b.Ithmax), kA(b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `${tOut('kaynak verisi yok')} (${mn(b.Ik3maxMode)}) — ${tOut('kontrol edilemedi')}` : [b.noSource || b.mvOnly ? tOut('üst sınır (kaynak verisi yok)') : '', n?.ik1Reason || ''].filter(Boolean).join(' · ')]);
+    rows.push([b.name, a?.sys || '', lim(b, noSrc(b.infinite, b.Ik3max)), lim(b, kA(b.ipmax)), nf(a?.kappa, 3), ...[b.Ibmax, b.Ithmax, b.Ik2max, b.Ik1max, b.Ik3min, b.Ik2min, b.Ik1min].map((v) => lim(b, kA(v))), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), lim(b, nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), '≥'), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `${tOut('kaynak verisi yok')} (${mn(b.Ik3maxMode)}) — ${tOut('kontrol edilemedi')}` : [scUpperNote(b), n?.ik1Reason || ''].filter(Boolean).join(' · ')]);
   }
-  rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)')]);
+  rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)'), tOut('Not')]);
   for (const c of R.circuits) {
     if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', lineLabel(c.cable), nf(c.cable.L, 1), c.cable.busway ? '' : nf(c.cable.S, 1), '', '', '', '', '', '', '', tOut('enerjisiz')]); continue; }
-    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', lineLabel(c.cable), nf(c.cable.L, 1), c.cable.busway ? '' : nf(c.cable.S, 1), noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kA(c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
+    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', lineLabel(c.cable), nf(c.cable.L, 1), c.cable.busway ? '' : nf(c.cable.S, 1), lim(c.atBreaker, noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max)), lim(c.atBreaker, kA(c.atBreaker?.ipmax)), lim(c.atBreaker, kA(c.atBreaker?.Ik1max)), lim(c, kA(c.Ik3min)), lim(c, kA(c.Ik2min)), lim(c, kA(c.Ik1min)), lim(c, nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), '≥'), mn(c.Ik1minMode ?? c.Ik3minMode), scUpperNote(c)]);
   }
   rows.push([], [tOut('MOD BAZINDA BARALAR')], [tOut('Mod'), tOut('Tür'), tOut('Bara'), 'I"k3 max kA', 'ip kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k1 min kA', tOut('Kaynak katkıları (I"k3 max)')]);
   for (const m of R.modes) {
@@ -597,7 +602,7 @@ export function scCsv(M, R = scAnalyze(M)) {
       const a = r.max.buses.get(b.id), n = r.min.buses.get(b.id);
       if (!a && !n) continue;
       const contrib = (a?.contrib || []).map((x) => `${x.id === 'motors' ? tOut('motorlar') : M.nodes.get(x.id)?.name || x.id}: ${kA(x.I)} kA`).join(', ');
-      rows.push([m.name, modeKindOut(m.kind), b.name, kA(a?.Ik3), kA(a?.ip), kA(a?.Ik1), kA(n?.Ik3), kA(n?.Ik1), contrib]);
+      rows.push([m.name, modeKindOut(m.kind), b.name, lim(a, kA(a?.Ik3)), lim(a, kA(a?.ip)), lim(a, kA(a?.Ik1)), lim(n, kA(n?.Ik3)), lim(n, kA(n?.Ik1)), contrib]);
     }
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Önem'), tOut('Kod'), tOut('Mod'), tOut('Açıklama')]);

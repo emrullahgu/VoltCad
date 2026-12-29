@@ -98,7 +98,9 @@ export function flickerRows(D, fst, mst = mdRead()) {
     const dp = dParams({ t: b.t, U: b.U }, { Uref: b.pre });
     if (dp.dmax == null) continue;
     const dyn = mst.motors[r.key] || {};
-    rows.push({ name: t('{name} (kalkış)', { name: r.name }), outName: tOut('{name} (kalkış)', { name: r.name }), key: r.key, ids: [r.id], origin: `DINAMIKKALKIS @ ${b.name}`, bus: b.id, missing: [...new Set([...(b.missing || []), ...(r.missing || [])])], d: dp.dmax, dc: dp.dc, tmax: dp.tmax, F: dyn.F ?? fst.F, perHour: dyn.perHour ?? r.perHour ?? fst.perHour });
+    // tamamlanmayan kalkışta (zaman aşımı, durma) son örnek kalıcı gerilim değildir: dc bilinmez, d ve Tmax yalnız alt sınırdır (aşım kesin, "uygun" değil)
+    if (!r.sim.ok) { dp.dc = null; if (!(dp.tmax > (fst.limits?.tmax ?? FLK_LIMITS.tmax))) dp.tmax = null; }
+    rows.push({ name: t('{name} (kalkış)', { name: r.name }), outName: tOut('{name} (kalkış)', { name: r.name }), key: r.key, ids: [r.id], origin: `DINAMIKKALKIS @ ${b.name}`, bus: b.id, missing: [...new Set([...(b.missing || []), ...(r.missing || []), ...(r.sim.ok ? [] : [t('{name}: kalkış tamamlanmadı', { name: r.name })])])], d: dp.dmax, dc: dp.dc, tmax: dp.tmax, F: dyn.F ?? fst.F, perHour: dyn.perHour ?? r.perHour ?? fst.perHour });
   }
   fst.sources.forEach((s, i) => rows.push({ ...s, key: `el${i}`, origin: t('el ile'), outOrigin: tOut('el ile') }));
   return rows;
@@ -376,7 +378,7 @@ export function renderFlicker(el) {
     kids.push(tbl([t('Kaynak'), t('Köken'), 'd %', 'F', t('1/saat'), 'tf s', 'Pst', t('Pst en kötü'), 'Plt', 'dc %', 'Tmax ms', t('İzin d %'), t('Sonuç')], F.rows.map((x) => h('tr', { 'data-flk': x.key ?? x.name },
       td(x.name, false), td(x.origin || '', false), td(f(x.d, 2), true, { class: x.chk.dmax ? '' : 'bad' }), td(f(x.F, 2)), td(f(x.perHour, 1)), td(f(x.tf, 1)),
       td(f(x.pst, 3), true, { class: x.chk.pst ? '' : 'bad' }), td(f(x.pstWorst, 3)), td(f(x.plt, 3), true, { class: x.chk.plt ? '' : 'bad' }),
-      td(f(x.dc, 2), true, { class: x.chk.dc ? '' : 'bad' }), td(x.tmax == null ? '—' : f(x.tmax * 1000, 0), true, { class: x.chk.tmax ? '' : 'bad' }), td(f(x.dLim, 2)), td(x.ok ? t('uygun') : x.ok === null ? t('kontrol edilemedi') : t('aşıldı'), false, { class: x.ok === false ? 'bad' : '' })))));
+      td(f(x.dc, 2), true, { class: x.chk.dc === false ? 'bad' : '' }), td(x.tmax == null ? '—' : f(x.tmax * 1000, 0), true, { class: x.chk.tmax === false ? 'bad' : '' }), td(f(x.dLim, 2)), td(x.ok ? t('uygun') : x.ok === null ? t('kontrol edilemedi') : t('aşıldı'), false, { class: x.ok === false ? 'bad' : '' })))));
     kids.push(h('div', { style: 'font-size:11px;margin-top:4px', 'data-flk': 'total' }, t('Toplam (α = {alpha}): Pst = {pst}, Plt = {plt}{plan} — {result}', { alpha: F.settings.alpha, pst: f(F.total.pst, 3), plt: f(F.total.plt, 3), plan: F.plan ? t(' · emisyon payı ({level}): E_Pst = {Epst}, E_Plt = {Eplt} (G = {Gpst} / {Gplt})', { level: F.plan.level, Epst: f(F.plan.Epst, 3), Eplt: f(F.plan.Eplt, 3), Gpst: f(F.plan.Gpst, 3), Gplt: f(F.plan.Gplt, 3) }) : '', result: F.ok ? t('uygun') : F.ok === null ? t('kontrol edilemedi') : t('sınır aşıldı') })));
   }
   kids.push(h('p', { class: 'note' }, t(NOTE_F)));

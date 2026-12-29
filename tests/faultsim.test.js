@@ -132,7 +132,7 @@ test('kullanıcı ataması: açık eğri kaydı ve TCC çalışmasına bağlant�
   const s3 = setup(sample(), { devices: { 'M:TP': { tccId: 'yok' } } });
   const c3 = simulateFault(s3.M, 'C:TP/1', { ...s3.opts, cases: ['Ik1min'] }).cases[0];
   assert.equal(c3.devices.find((d) => d.id === 'M:TP').model, null);
-  assert.equal(c3.selective, true);
+  assert.equal(c3.selective, null, 'verisi olmayan seri cihazın açıp açmayacağı bilinmez');
 });
 
 test('üretici seçicilik tablosu tam seçici diyorsa üst cihaz açmaz', () => {

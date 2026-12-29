@@ -8,7 +8,7 @@ import {
 } from '../ext-api.js';
 import { currentModel } from './netmodel.js';
 import { analyze } from '../net/opmodes.js';
-import { scAnalyze, scCsv, thetaText, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
+import { scAnalyze, scCsv, scUpper, scUpperNote, thetaText, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
 import { t, tn, tOut, numLocale, localeNum, getOutLang, tc } from '../i18n.js';
@@ -88,10 +88,9 @@ async function exportCsv() {
 const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
 const noSrc = (inf, v, d = 2) => (inf && v == null ? t('kaynak verisi yok') : kA(v, d)); // S"kQ yok: en büyük akım hesaplanamaz
-// kaynak empedansı olmadan bulunan akımlar yalnız üst sınırdır (Bulgular sekmesiyle aynı yargı)
-const upper = (b) => !!(b?.noSource || b?.mvOnly);
-const lim = (b, s) => (upper(b) && s !== '—' ? `≤ ${s}` : s);
-const limNote = (h, b) => (upper(b) && b.Ik3max != null ? h('div', { style: 'font-size:10.5px;color:var(--unchecked)' }, t('üst sınır (kaynak verisi yok)')) : '');
+// kaynak empedansı ya da kablo boyu / kesiti olmadan bulunan akımlar yalnız üst, çevrim empedansı yalnız alt sınırdır (Bulgular sekmesiyle aynı yargı)
+const lim = (b, s, sign = '≤') => (scUpper(b) && s !== '—' ? `${sign} ${s}` : s);
+const limNote = (h, b, v = b?.Ik3max) => (scUpper(b) && v != null ? h('div', { style: 'font-size:10.5px;color:var(--unchecked)' }, scUpperNote(b, t)) : '');
 const unkCount = (R) => (R.counts.unchecked ? ` · ${tn('{n} kontrol edilemedi', R.counts.unchecked)}` : '');
 const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Kontrol edilemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 
@@ -195,11 +194,10 @@ export async function scDialog(view = 'buses') {
     }
 
     function circuitsView(R, mn) {
-      const busOf = new Map(R.buses.map((b) => [b.id, b]));
       const rows = R.circuits.map((c) => h('tr', {}, td(c.name), td(c.desc || ''), td(c.phases === 3 ? '3F' : '1F'), td(lineLabel(c.cable)), tdr(nf(c.cable?.L, 1)), tdr(c.cable?.busway ? '' : nf(c.cable?.S, 1)),
-        h('td', { style: 'text-align:right' }, lim(busOf.get(c.bus), noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max)), limNote(h, busOf.get(c.bus))), tdr(lim(busOf.get(c.bus), kA(c.atBreaker?.ipmax))), tdr(lim(busOf.get(c.bus), kA(c.atBreaker?.Ik1max))),
-        tdr(lim(busOf.get(c.bus), kA(c.Ik3min, 3))), tdr(lim(busOf.get(c.bus), kA(c.Ik2min, 3))), tdr(lim(busOf.get(c.bus), kA(c.Ik1min, 3)), c.Ik1min == null ? c.atMin?.ik1Reason || '' : mn(c.Ik1minMode)),
-        tdr(c.atMin?.Zloop == null ? '—' : nf(c.atMin.Zloop * 1000, 1))));
+        h('td', { style: 'text-align:right' }, lim(c.atBreaker, noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max)), limNote(h, c.atBreaker)), tdr(lim(c.atBreaker, kA(c.atBreaker?.ipmax))), tdr(lim(c.atBreaker, kA(c.atBreaker?.Ik1max))),
+        tdr(lim(c, kA(c.Ik3min, 3))), tdr(lim(c, kA(c.Ik2min, 3))), h('td', { style: 'text-align:right', title: c.Ik1min == null ? c.atMin?.ik1Reason || '' : mn(c.Ik1minMode) }, lim(c, kA(c.Ik1min, 3)), c.missing.length > (c.atBreaker?.missing.length || 0) ? limNote(h, c, c.Ik1min ?? c.Ik3min) : ''),
+        tdr(lim(c, c.atMin?.Zloop == null ? '—' : nf(c.atMin.Zloop * 1000, 1), '≥'))));
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, th(t('Devre')), th(t('Açıklama')), th(t('Faz')), th(t('Kablo')), th('L m'), th('S mm²'), th(t('Şalterde I"k3 max')), th(t('Şalterde ip')), th(t('Şalterde I"k1 max')), th(t('Uçta I"k3 min')), th(t('Uçta I"k2 min')), th(t('Uçta I"k1 min')), th('Zloop mΩ'))),
@@ -213,7 +211,7 @@ export async function scDialog(view = 'buses') {
       const name = (id) => (id === 'motors' ? 'motorlar' : M.nodes.get(id)?.name || id);
       const rows = r ? R.buses.filter((b) => r.max.buses.has(b.id)).map((b) => {
         const a = r.max.buses.get(b.id), n = r.min.buses.get(b.id);
-        return h('tr', {}, td(b.name), h('td', { style: 'text-align:right' }, lim(a, kA(a?.Ik3)), limNote(h, { ...a, Ik3max: a?.Ik3 })), tdr(lim(a, kA(a?.ip))), tdr(nf(a?.kappa, 3)), tdr(lim(a, kA(a?.Ik1))), tdr(lim(a, kA(n?.Ik3))), tdr(lim(a, kA(n?.Ik1, 3))),
+        return h('tr', {}, td(b.name), h('td', { style: 'text-align:right' }, lim(a, kA(a?.Ik3)), limNote(h, a, a?.Ik3)), tdr(lim(a, kA(a?.ip))), tdr(nf(a?.kappa, 3)), tdr(lim(a, kA(a?.Ik1))), tdr(lim(a, kA(n?.Ik3))), tdr(lim(a, kA(n?.Ik1, 3))),
           tdr(a?.Z1 ? `${nf(a.Z1.R * 1000, 2)} + j${nf(a.Z1.X * 1000, 2)}` : '—'),
           td(h('span', { style: 'font-size:11px' }, (a?.contrib || []).map((x) => `${name(x.id)} ${kA(x.I)}`).join(', '))));
       }) : [];

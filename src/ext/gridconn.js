@@ -301,12 +301,12 @@ function ciz(el) {
 }
 
 function resultNodes(A, { h, f, title, tbl, td }) {
-  const out = [];
+  const out = [], ik = (v, up) => `${up && v != null ? '≤ ' : ''}${f(v == null ? null : v / 1000, 2)}`;
   out.push(title(t('Sonuç — {v}', { v: A.mode?.name || t('normal') })));
   for (const i of A.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${SEVM[i.severity] || '•'} ${i.text}`));
   if (!A.dg.length) return out;
   out.push(h('div', { style: 'font-size:11px' }, t('Toplam üretim: ΣSr = {Sr} kVA, Pmax = {Pmax} kW (FV {pv}, BESS {storage})', { Sr: f(A.totals.Sr, 1), Pmax: f(A.totals.Pmax, 1), pv: f(A.totals.pv, 1), storage: f(A.totals.storage, 1) })
-    + (A.export ? t('  ·  bağlantı noktasından şebekeye {P} kW{v}', { P: f(A.export.P, 1), v: A.export.limit != null ? t(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : '' }) : '')));
+    + (A.export ? t('  ·  bağlantı noktasından şebekeye {P} kW{v}', { P: f(A.export.P, 1), v: A.export.limit != null ? t(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : '' }) + (A.export.why ? ` — ${A.export.why}` : '') : '')));
   const p = A.pcc;
   if (p) {
     out.push(title(t('Bağlantı noktası gerilim yükselmesi')));
@@ -330,7 +330,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
   if (A.sc) {
     out.push(title(t('Kısa devre: evirici katkısı ve kesme kapasitesi')));
     out.push(tbl([t('Bara'), t('I"k3 üretimsiz kA'), t('I"k3 üretimli kA'), t('artış kA'), t('evirici payı %'), 'Icn kA', t('uygun')], A.sc.buses.map((b) => h('tr', {},
-      td(b.name, false), td(f(b.Ik3a / 1000, 2)), td(f(b.Ik3b / 1000, 2)), td(f(b.dIk / 1000, 3)), td(f(b.convShare == null ? null : b.convShare * 100, 1)), td(f(b.Icn, 1)),
+      td(b.name, false), td(ik(b.Ik3a, b.upA)), td(ik(b.Ik3b, b.upB)), td(f(b.dIk / 1000, 3)), td(f(b.convShare == null ? null : b.convShare * 100, 1)), td(f(b.Icn, 1)),
       td(b.okAfter == null ? '—' : b.okAfter ? '✓' : '✖', false, { class: b.okAfter === false ? 'bad' : '' })))));
   }
   out.push(title(t('Kural kümesi denetimleri')));
@@ -361,7 +361,7 @@ export function dgReport(D, A) {
     [tOut('Durumlar'), tOut('{ref}; {maxgen}; {normal}{v} (en düşük yük %{minLoad}, en yüksek %{maxLoad})', { ref: CASES.ref, maxgen: CASES.maxgen, normal: CASES.normal, v: A.cases.charge ? `; ${CASES.charge}` : '', minLoad: f(st.minLoad, 0), maxLoad: f(st.maxLoad, 0) })],
     [tOut('Üretim'), tOut('ΣSr {Sr} kVA; Pmax {Pmax} kW (FV {pv} kW, BESS {storage} kW)', { Sr: f(A.totals.Sr, 1), Pmax: f(A.totals.Pmax, 1), pv: f(A.totals.pv, 1), storage: f(A.totals.storage, 1) })],
     [tcOut('şebeke', 'Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU ${pctOut(f(A.pcc.rise, 3))}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
-    [tOut('Şebekeye verilen'), A.export ? `${f(A.export.P, 1)} kW${A.export.limit != null ? tOut(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : ''}` : '—'],
+    [tOut('Şebekeye verilen'), A.export ? `${f(A.export.P, 1)} kW${A.export.limit != null ? tOut(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : ''}${A.export.why ? ` — ${toOut(A.export.why)}` : ''}` : '—'],
     [tOut('Kural kümesi'), `${A.regs.name}${A.regs.date ? ` (${A.regs.date})` : ''} — ${DURUM_TR[A.regs.status] || A.regs.status}`],
   ], 8.5, 40);
   D.table([{ t: tcOut('elektrik', 'Kaynak'), w: 22 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Bara'), w: 16 }, { t: 'Sr kVA', w: 11, align: 'right' }, { t: 'P kW', w: 11, align: 'right' }, { t: 'cos φ', w: 9, align: 'right' }, { t: 'Ik A (k·Ir)', w: 15, align: 'right' }],
@@ -372,7 +372,7 @@ export function dgReport(D, A) {
   if (rev.length) D.table([{ t: tOut('Ters güç: kaynak / dal'), w: 44 }, { t: tOut('P normal kW'), w: 18, align: 'right' }, { t: tOut('P üretimde kW'), w: 18, align: 'right' }, { t: tOut('yüklenme %'), w: 16, align: 'right' }], rev, { pt: 7.5 });
   if (A.sc?.buses?.length) {
     D.table([{ t: tOut('Bara'), w: 26 }, { t: tOut('I"k3 önce kA'), w: 15, align: 'right' }, { t: tOut('I"k3 sonra kA'), w: 15, align: 'right' }, { t: tOut('evirici %'), w: 12, align: 'right' }, { t: 'Icn kA', w: 11, align: 'right' }, { t: tOut('Sonuç'), w: 16 }],
-      A.sc.buses.map((b) => [b.name, f(b.Ik3a / 1000, 2), f(b.Ik3b / 1000, 2), f(b.convShare == null ? null : b.convShare * 100, 1), f(b.Icn, 1), b.okAfter == null ? '—' : b.okAfter ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
+      A.sc.buses.map((b) => [b.name, ...[[b.Ik3a, b.upA], [b.Ik3b, b.upB]].map(([v, up]) => `${up && v != null ? '≤ ' : ''}${f(v == null ? null : v / 1000, 2)}`), f(b.convShare == null ? null : b.convShare * 100, 1), f(b.Icn, 1), b.okAfter == null ? '—' : b.okAfter ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
   }
   D.table([{ t: tOut('Denetim'), w: 46 }, { t: tOut('Sınır'), w: 14, align: 'right' }, { t: tOut('Bulunan'), w: 14, align: 'right' }, { t: tOut('Sonuç'), w: 22 }],
     A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('kontrol edilemedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });

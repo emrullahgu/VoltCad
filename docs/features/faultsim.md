@@ -59,6 +59,7 @@ Bir düğümde (bara ya da devre ucu) ve bir arıza durumunda:
 4. **Açma süreleri** — arıza akımı I'da tmin(I) (en erken, bandın alt sınırı) ve tmax(I) (en geç, bandın üst sınırı);
    açmama = ∞. Modeller ve toleranslar `data/tcc/tolerance-presets.json` (düzenlenebilir proje kabulü): MCB ani açma bölgesi
    IEC 60898-1 8.6.1 (B 3…5, C 5…10, D 10…20·In), kompakt şalter geleneksel akımları IEC 60947-2 7.2.1.2 / Tablo 6, ani açma ±%20.
+   Yolda açma verisi olmayan bir seri cihaz varsa hepsi adıyla yazılır (`ARIZA.VERI`, ağ taramasında aynı cihazlar bir kez) ve "seçici" denmez.
    Kaynak verisi (S"kQ / trafo) girilmemişse akım yalnız üst sınırdır: açma süresi, seçicilik ve temizlenme "kontrol edilemedi" olur
    (`ARIZA.VERI`). Paralel çalışan ek kaynağın verisi eksikse akım yalnız alt sınırdır: "seçici" denmez, kaynağın adı yazılır. Panoya Ze girilmişse Ik1 min'de BOYUTLANDIR ile aynı kural geçerlidir: ağdan hesaplanan
    döngü ile girilen Ze'nin büyüğü kullanılır, belirgin fark (%5) not edilir. Öbür arıza durumları Ze'yi kullanmaz. IT sistemde Ze ikinci arıza
@@ -96,7 +97,7 @@ geri yüklenir; arada ETKI durumu elle değiştirildiyse geri yükleme yapılmaz
 |---|---|---|
 | `ARIZA.SECICILIK` | uyarı | Arızaya en yakın korumanın üstündeki bir cihaz da açabiliyor. Ek enerjisiz devre yoksa (aynı dalda seri besleme şalteri + tali ana şalter) **bilgi** düzeyine iner. İleti açan üst cihazları, çift değerlendirmesini (Is) ve ek kesintiyi verir. |
 | `ARIZA.ACMAYOK` | hata | Arıza akımında yoldaki hiçbir cihaz kesin açmıyor (tmax = ∞) — IEC 60364-4-41 411.3.2 / IEC 60364-4-43 434 için ayrıntılı denetim BOYUTLANDIR'dadır. |
-| `ARIZA.VERI` | kontrol edilemedi | Arıza akımı hesaplanamadı (sonsuz kaynak, TT/IT'de Ik1, enerjisiz düğüm) ya da yolda modelli cihaz yok / en yakın şalterin verisi yok. |
+| `ARIZA.VERI` | kontrol edilemedi | Arıza akımı hesaplanamadı (sonsuz kaynak, TT/IT'de Ik1, enerjisiz düğüm) ya da yolda modelli cihaz yok / yoldaki bir şalterin verisi yok. |
 
 Bulgu başvuruları: pano (ve devre ucu için devre numarası); anahtar `düğüm|durum`. Paket, ARIZASIM en az bir kez çalıştırılmışsa ve "Kural denetimine kat" açıksa ağ taramasını (çizimsiz model, oturum önbellekli) kullanır;
 MESAJLAR / KURALDENETIM'de görünür, düzeltme komutu `ARIZASIM`.

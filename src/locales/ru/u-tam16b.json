@@ -1,0 +1,11 @@
+{
+  "Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi": "Аппарат защиты без данных срабатывания: {list} — неизвестно, сработает ли он; селективность на питаемом им пути проверить не удалось",
+  "bağlantı noktası enerjisiz": "точка присоединения обесточена",
+  "bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor": "точка присоединения не выбрана; мощность отдаётся в сеть также через {list}",
+  "evirici gücü Sr girilmemiş: {list}": "мощность инвертора Sr не введена: {list}",
+  "seçicilik KONTROL EDİLEMEDİ — açma verisi olmayan cihaz: {list}": "селективность НЕ ПРОВЕРЕНА — аппарат без данных срабатывания: {list}",
+  "{name} birden çok yoldan besleniyor ({list}) — bağlantı noktası olarak kaynağı seçin": "{name} питается более чем по одному пути ({list}) — выберите источник в качестве точки присоединения",
+  "{name}: kalkış tamamlanmadı": "{name}: пуск не завершён",
+  "İhracat sınırı kontrol edilemedi: {why}": "Не удалось проверить предел выдачи мощности: {why}",
+  "üst sınır (kablo uzunluğu / kesiti yok: {list})": "верхний предел (нет длины / сечения кабеля: {list})"
+}
