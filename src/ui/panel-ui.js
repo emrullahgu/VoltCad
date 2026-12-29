@@ -287,7 +287,7 @@ export function panelDialog({ focusPick = false } = {}) {
     function sizeNote() {
       const r = C.projectResult(pn), L = r.rows.filter((x) => !x.virtual && !x.spare);
       if (!L.length) return t('Panoda devre yok: denetim yapılmadı');
-      const no = L.filter((x) => !(x.okIz === true && x.pct != null && x.pct <= x.lim + 1e-9)).map((x) => x.no);
+      const no = L.filter((x) => !(x.okIz === true && x.pct != null && (x.pctMax ?? x.pct) <= x.lim + 1e-9)).map((x) => x.no);
       // kesiti Iz′ ve kendi %e'sine yeten devre Σ%e, otomatik kesme gibi başka bir koşulu sağlamayabilir
       const other = L.filter((x) => !no.includes(x.no) && rowStatus(pn, x) !== 'ok').map((x) => x.no);
       const said = [no.length ? t('Kesit değiştirilmedi — kesiti yetersiz kalan ya da kontrol edilemeyen devreler: {list}', { list: no.join(', ') }) : '',
@@ -307,7 +307,7 @@ export function panelDialog({ focusPick = false } = {}) {
         c.Icell.textContent = row.I == null || (rowDataProblem({ pn, row }) && !(row.I > 0 && !row.InUsed)) ? '—' : fmt(row.I, 1);
         c.Icell.title = row.eta ? `Pel = P/η = ${fmt(row.P, 2)}/${fmt(row.eta, 2)}${row.etaAssumed ? ' ' + t('(kabul)') : ''} = ${fmt(row.Pel, 2)} kW${row.motor?.ok != null ? t('; Ist ≈ {Ist} A, ani açmama {noTrip} A {cmp} 1,2·Ist', { Ist: fmt(row.motor.Ist, 0), noTrip: fmt(row.motor.noTrip, 0), cmp: row.motor.ok ? '≥' : '<' }) : ''}` : '';
         c.Icell.style.color = row.motor?.ok === false ? 'var(--danger)' : '';
-        c.eCell.replaceChildren(row.pct == null ? h('span', { style: UNK, title: t('Kontrol edilemedi') }, '—') : h('span', { class: !(row.lim > 0) ? '' : row.pct <= row.lim + 1e-9 ? 'ok' : 'bad', title: t('Sınır %{lim} ({kind})', { lim: fmt(row.lim, 1), kind: row.virtual ? t('besleme') : KINDS[row.kind] }) }, fmt(row.pct, 2)));
+        c.eCell.replaceChildren(row.pct == null ? h('span', { style: UNK, title: t('Kontrol edilemedi') }, '—') : h('span', { class: !(row.lim > 0) ? '' : (row.pctMax ?? row.pct) <= row.lim + 1e-9 ? 'ok' : 'bad', title: t('Sınır %{lim} ({kind})', { lim: fmt(row.lim, 1), kind: row.virtual ? t('besleme') : KINDS[row.kind] }) + (row.pctMax ? `; ${row.pctPh}: %${fmt(row.pctMax, 2)}` : '') }, fmt(row.pctMax ?? row.pct, 2) + (row.pctMax ? ` ${row.pctPh}` : '')));
         const lt = loadTypeOf(row); // oto: hesabın kullandığı tür görünür
         c.ltSel.options[0].textContent = lt === 'general' || LOAD_TYPES[c.c.loadType] ? t('oto') : t('oto ({In})', { In: LOAD_TYPES[lt] });
         c.dc6.style.display = lt === 'ev' ? '' : 'none';

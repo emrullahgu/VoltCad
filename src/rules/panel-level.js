@@ -308,10 +308,10 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     if (icn.ok == null) { add('PNL.ICNUNK', icnWhy(icn.why, t, res)); const cpl = icn.why === 'Ik3' && res.IkMin > 0 && res.srcMiss?.find((s) => s.cpl); if (cpl) out.at(-1)[cpl.why.k === 'lock' ? 'lock' : 'noMode'] = true; else if (icn.why === 'Ik3' && res.srcMiss?.some((s) => !s.cpl)) out.at(-1).src = true; }
     if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
   }
-  // beslemenin kendi sınırı en yüklü fazda da aranır; tali beslemenin dengeli değeri üst panonun satırında denetlenir (PNL.VD)
-  const lim = root ? (given(pn.limit) ? +pn.limit : 3) /* boş: rowLimits ile aynı varsayılan (panel.js VD_DEFAULTS.limit) */ : res.feedLim, vd = res.feed?.pct, vdMax = res.feed?.pctMax;
-  const vdText = lim > 0 && vdMax > lim + 1e-9 && (root || vd <= lim + 1e-9) ? t('Besleme gerilim düşümü %{pct} > sınır %{lim}', { pct: nf(vd > lim + 1e-9 ? vd : vdMax, 2), lim: nf(lim, 1) }) + (vd > lim + 1e-9 ? '' : t(' (en yüklü fazda {v})', { v: `L${[1, 2, 3].find((k) => res.feed.ph?.['L' + k] === vdMax) ?? '?'}` })) : '';
-  if (!root) { if (vdText) add('PNL.FEEDVD', vdText); return out; }
+  if (!root) return out;
+  // kök beslemenin sınırı en yüklü fazda da aranır; tali besleme üst panonun satırında denetlenir (PNL.VD)
+  const lim = (given(pn.limit) ? +pn.limit : 3) /* boş: rowLimits ile aynı varsayılan (panel.js VD_DEFAULTS.limit) */, vd = res.feed?.pct, vdMax = res.feed?.pctMax;
+  const vdText = lim > 0 && vdMax > lim + 1e-9 ? t('Besleme gerilim düşümü %{pct} > sınır %{lim}', { pct: nf(vd > lim + 1e-9 ? vd : vdMax, 2), lim: nf(lim, 1) }) + (vd > lim + 1e-9 ? '' : t(' (en yüklü fazda {v})', { v: `L${[1, 2, 3].find((k) => res.feed.ph?.['L' + k] === vdMax) ?? '?'}` })) : '';
   if (rows.length) {
     if (!(+pn.limitTotal > 0) && !['sayac', 'trafo'].includes(res.supply ?? pn.supply)) add('PNL.SUMUNK', t('Kaynaktan Σ%e sınırı kontrol edilemedi: besleme şekli seçilmedi'));
     else if (!feedDropKnown(pn)) add('PNL.SUMUNK', feedMissText(feedDropMiss(pn), t));

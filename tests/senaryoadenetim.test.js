@@ -69,13 +69,13 @@ test('besleme %e sınırı en yüklü fazda da aranır (kök ve tali pano), deng
   const I = 10000 / (400 / Math.sqrt(3));
   const mk = (tali, circuits) => { const f = { cable: 'NYY 5x10', L: 60, S: 10, Spe: 10, mat: 'Cu', method: 'E' }; const P = proje(); P.list[1].circuits = circuits; P.list[1].feeder = f; if (!tali) { P.list = [P.list[1]]; delete P.list[0].parent; } return P; };
   for (const tali of [false, true]) {
-    const P = mk(tali, [dev('1', 'L1', 10, { cos: 1, cable: 'NYM 3x10', S: 10 })]), O = ortam(P), r = O.m().get('TP'), k = O.kod().filter((x) => x.code === 'PNL.FEEDVD');
+    const P = mk(tali, [dev('1', 'L1', 10, { cos: 1, cable: 'NYM 3x10', S: 10 })]), O = ortam(P), r = O.m().get('TP'), k = O.kod().filter((x) => ['PNL.FEEDVD', 'PNL.VD'].includes(x.code));
     near(r.feed.pctMax, (100 * 2 * I * r.feed.R) / (400 / Math.sqrt(3)), 1e-6);
     assert.ok(r.feed.pct < 3 && r.feed.pctMax > 3, `${r.feed.pct} ${r.feed.pctMax}`);
-    assert.equal(k.length, 1); assert.equal(k[0].refs.panel, 'TP'); assert.match(k[0].message, /en yüklü fazda L1/);
-    assert.equal(panelStatus(P.list.at(-1), r).status, 'bad');
+    assert.equal(k.length, 1); assert.equal(k[0].code, tali ? 'PNL.VD' : 'PNL.FEEDVD'); assert.equal(k[0].refs.panel, tali ? 'ADP' : 'TP'); assert.match(k[0].message, /en yüklü fazda L1/);
+    assert.equal(panelStatus(P.list[0], O.m().get(P.list[0].name)).status, 'bad'); // tali besleme üst panonun satırıdır
     const D = ortam(mk(tali, ['L1', 'L2', 'L3'].map((f, i) => dev(String(i + 1), f, 10 / 3, { cos: 1, cable: 'NYM 3x10', S: 10 }))));
-    assert.equal(D.kod().filter((x) => x.code === 'PNL.FEEDVD').length, 0);
+    assert.equal(D.kod().filter((x) => ['PNL.FEEDVD', 'PNL.VD'].includes(x.code)).length, 0);
   }
 });
 

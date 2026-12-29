@@ -191,7 +191,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.MAINLF` | unchecked | Aynı denetim ana şalterde | IEC 60364-4-43 433.1 |
 | `PNL.IZ` | error | In > Iz′ (düzeltilmiş) | IEC 60364-4-43 433.1 |
 | `PNL.IZEL` | unchecked | Iz′ tablodan bulunamıyor (Al, 60 °C kauçuk, tablo dışı) | IEC 60364-5-52 523 |
-| `PNL.VD` | error | %e > devre türü sınırı | IEC 60364-5-52 525; İç Tesisler Yönetmeliği sınırları |
+| `PNL.VD` | error | %e > devre türü sınırı; tali pano beslemesinde en yüklü fazdaki değer de | IEC 60364-5-52 525; İç Tesisler Yönetmeliği sınırları |
 | `PNL.VDSUM` | error | kaynaktan Σ%e > sınır | IEC 60364-5-52 525 |
 | `PNL.LOOP` | error | Zs·Ia > U0 (MCB ile otomatik kesme yok, KAK da yok) | IEC 60364-4-41 411.4.4 |
 | `PNL.LOOPRCD` | warning | MCB ile sağlanmıyor, KAK ile sağlanıyor (yalnız TN-S) | IEC 60364-4-41 411.4.5 |
@@ -222,7 +222,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.LEN` | warning | hat boyu girilmedi: %e ve Zs kontrol edilemedi | IEC 60364-5-52 525 |
 | `PNL.NOMAIN` | error | talep akımı için uygun ana şalter anma akımı yok | IEC 60364-4-43 433.1 |
 | `PNL.FEEDUNK` | unchecked | kök panonun besleme kablosunda Iz′ bilinmiyor | IEC 60364-5-52 523 |
-| `PNL.FEEDVD` | error | besleme %e değeri sınırı aşıyor: kök panoda dengeli yükte ya da en yüklü fazda, tali panoda (sınır üst panonunkidir) yalnız en yüklü fazda; dengeli değeri üst panonun satırında `PNL.VD` denetler | IEC 60364-5-52 525 |
+| `PNL.FEEDVD` | error | besleme %e değeri sınırı aşıyor: kök panoda dengeli yükte ya da en yüklü fazda; tali pano beslemesini üst panonun satırında `PNL.VD` denetler | IEC 60364-5-52 525 |
 | `PNL.TRAFO` / `PNL.TRAFOQ` | error / unchecked | proje trafosunun beslediği panoların talebi Sr değerini aşıyor: aktif güçle kesin / yalnız görünür güçle (kompanzasyona bağlı) ya da paralel kaynaklardan birinin gücü bilinmiyor. Ağ modelinde ek kaynak ya da kuplaj varsa hesaba katılan her işletme modunda da bakılır, ağır olan mod adıyla yazılır | IEC 60364-1 311 |
 | `PNL.CALC` | error | pano hesabı yapılamadı (ör. besleme döngüsü) | — |
 
