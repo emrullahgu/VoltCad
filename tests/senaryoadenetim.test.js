@@ -108,3 +108,21 @@ test('rapordaki katalog başvuruları: eski kablonun değil bara kanalının kay
   assert.deepEqual(referencedIds(P, [], (id) => id === 'BK630'), ['BK630']); assert.deepEqual(referencedIds(P), []);
   delete P.list[1].feeder.busway; assert.deepEqual(referencedIds(P), ['KBL']);
 });
+
+test('BOYUTLANDIR tali beslemenin %e sınırını en yüklü fazda da arar ve kesiti PANO sınırı sağlayana kadar büyütür', () => {
+  const P = { ...proje(null), list: [
+    pano('ADP', [dev('1', '3F', 5)], { feeder: { cable: '4x240', L: 1, S: 240, mat: 'Cu', method: 'E' } }),
+    pano('TP', [dev('1', 'L1', 8, { cos: 1, cable: 'NYM 3x10', S: 10 })], { parent: 'ADP', feeder: { cable: 'NYY 5x16', L: 100, S: 16, mat: 'Cu', method: 'E' } })] };
+  const O = ortam(P), r = O.m().get('TP');
+  assert.ok(r.feed.pct < 3 && r.feed.pctMax > 3, `${r.feed.pct} ${r.feed.pctMax}`);
+  near(r.feed.pctMax, (100 * 2 * (8000 / 230) * r.feed.R) / (400 / Math.sqrt(3)), 5e-3); // yalnız L1 yüklü: gidiş + nötr
+  const s = runDimension({}).rows.find((x) => x.no === '→TP');
+  assert.ok(s.to.S > 16, `kesit ${s.to.S}`);
+  assert.ok((s.criteria.c4.pctMax ?? s.criteria.c4.pct) <= 3 + 1e-9);
+  // önerilen kesitle PANO da sınırı sağlar; bir alt kesit sağlamaz
+  const dene = (S) => { const Q = structuredClone(P); Q.list[1].feeder.S = S; Q.list[1].feeder.cable = `NYY 5x${S}`; return computeProject(Q.list, Q.source).get('TP').feed.pctMax; };
+  near(s.criteria.c4.pctMax ?? s.criteria.c4.pct, dene(s.to.S), 1e-6);
+  assert.ok(dene(s.to.S) <= 3 && dene(16) > 3);
+  const D = { ...P, list: [P.list[0], { ...P.list[1], circuits: ['L1', 'L2', 'L3'].map((f, i) => dev(String(i + 1), f, 8 / 3, { cos: 1, cable: 'NYM 3x10', S: 10 })) }] };
+  ortam(D); assert.equal(runDimension({}).rows.find((x) => x.no === '→TP').criteria.c4.pctMax, undefined); // dengeli yükte değişmez
+});

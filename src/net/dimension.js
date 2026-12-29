@@ -35,6 +35,7 @@
 // Ik1 min'in en küçüğü); yük akımı PANO'nunkidir, yük akışı sağlayıcısı (ib) yalnız karşılaştırma içindir.
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
+import { phaseDrops } from '../feedvd.js';
 import { feederBuswayZ } from '../sc60909.js';
 import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, wstWhyText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
@@ -476,11 +477,15 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   // bara kanalı: pano satırındaki R, X (R′20·L, X′·L; dağılmış yük payı dahil)
   const vd = voltageDrop({ phase: X.three ? 3 : 1, U: X.U, I: X.Ivd, cosphi: X.cos, ...(X.bwLoop && num(X.row.R) > 0 ? { L: 1, S: 1, k: 1 / X.row.R, x: num(X.row.X, 0) * 1000 } : { L: X.L, S, mat: X.mat, x: X.x, parallel: n }) });
   c4.pct = vd.pct; c4.cum = X.cumBase + vd.pct;
+  // tali pano beslemesi: sınır en yüklü fazda da aranır (dengesiz yük + nötr akımı; PANO PNL.FEEDVD ile aynı)
+  const phI = X.row.virtual ? X.row.phI : null, ph = phI ? phaseDrops({ ...phI, R: vd.R, X: vd.X, U0: X.U / Math.sqrt(3) }) : [], pctMax = Math.max(vd.pct, ...ph), wp = pctMax > vd.pct + 0.005 ? `L${ph.indexOf(pctMax) + 1}` : '';
+  const cumMax = Math.max(c4.cum, ...ph.map((v, i) => num(X.res.cumPh?.[`L${i + 1}`], 0) + v)), faz = wp ? t(' (en yüklü fazda {v})', { v: wp }) : '';
+  if (wp) c4.pctMax = pctMax;
   const f3 = X.three ? '√3' : '2';
   c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; ${X.row.busway ? t('bara kanalı') : `R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`}`);
-  const okL = X.lim == null || vd.pct <= X.lim + 1e-9, okT = X.limT == null || c4.cum <= X.limT + 1e-9;
-  if (X.lim != null) c4.lines.push(t('Devre: %{pct} {v1} %{lim}', { pct: nf(vd.pct, 2), v1: okL ? '≤' : '>', lim: nf(X.lim, 2) }));
-  if (X.limT != null) c4.lines.push(i18n.t('Kaynaktan Σ%e = {base} + {pct} = %{cum} {op} %{limT} ({clause})', { base: nf(X.cumBase, 2), pct: nf(vd.pct, 2), cum: nf(c4.cum, 2), op: okT ? '≤' : '>', limT: nf(X.limT, 2), clause: X.st.normProfile === 'IEC' ? DIM_CLAUSE.vd : DIM_CLAUSE.vdTR }));
+  const okL = X.lim == null || pctMax <= X.lim + 1e-9, okT = X.limT == null || cumMax <= X.limT + 1e-9;
+  if (X.lim != null) c4.lines.push(t('Devre: %{pct} {v1} %{lim}', { pct: nf(pctMax, 2), v1: okL ? '≤' : '>', lim: nf(X.lim, 2) }) + faz);
+  if (X.limT != null) c4.lines.push(i18n.t('Kaynaktan Σ%e = {base} + {pct} = %{cum} {op} %{limT} ({clause})', { base: nf(X.cumBase, 2), pct: nf(cumMax - X.cumBase, 2), cum: nf(cumMax, 2), op: okT ? '≤' : '>', limT: nf(X.limT, 2), clause: X.st.normProfile === 'IEC' ? DIM_CLAUSE.vd : DIM_CLAUSE.vdTR }));
   if (X.lim == null && X.limT == null) c4.status = 'na';
   else c4.status = okL && okT ? 'ok' : 'bad';
   if (c4.status === 'ok' && !X.spare && (X.noL || X.miss.length || (X.cumUnk && X.limT != null))) {
@@ -890,7 +895,7 @@ export function dimensionCsv(R) {
     const c = r.criteria;
     const lt = c.c2.checks?.find((x) => x.where === 'start')?.lt;
     return [r.pano, r.no, r.desc, `${r.sys.sys}${r.sys.assumed ? tOut(' (kabul)') : ''}`, f(r.Ib, 1), ibFromOut(r), r.In ?? '', r.device, ...(r.busway ? ['', '', '', ''] : [cfg(r.from), cfg(r.to), f(r.to.Spe, 1), f(r.to.SN, 1)]), r.cable,
-      f(c.c1.Iz, 1), f(c.c1.iz?.kt, 2), f(c.c1.iz?.kg, 2), f(c.c4.pct, 2), f(c.c4.cum, 2), f(r.IkmaxStart != null ? r.IkmaxStart / 1000 : null, 3), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3),
+      f(c.c1.Iz, 1), f(c.c1.iz?.kt, 2), f(c.c1.iz?.kg, 2), f(c.c4.pctMax ?? c.c4.pct, 2), f(c.c4.cum, 2), f(r.IkmaxStart != null ? r.IkmaxStart / 1000 : null, 3), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3),
       f(lt?.i2t, 0), r.busway || r.to.S == null ? '' : f((r.k * r.to.S * r.to.n) ** 2, 0), c.c3.t == null ? '' : isFinite(c.c3.t) ? f(c.c3.t, 3) : '∞', f(r.tA?.t, 2),
       statusTextOut(c.c1.status), statusTextOut(c.c2.status), statusTextOut(c.c3.status), statusTextOut(c.c4.status), governingTextOut(r.governing), r.notes.join(' · ')];
   });

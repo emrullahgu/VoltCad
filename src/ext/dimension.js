@@ -339,7 +339,7 @@ registerReportSection((D, ctx = {}) => {
     R.rows.map((r) => {
       const c = r.criteria, iz = c.c1.iz;
       const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: '?', na: '—' }[s] || s);
-      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
+      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pctMax ?? c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
     }), { pt: 7 });
   D.para(tOut('U: uygun, Y: yetersiz, ?: kontrol edilemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
   // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)
