@@ -48,7 +48,7 @@ export function dgRead() {
 export function dgState() {
   const P = getHost()?.project?.();
   if (!P) return (fallback ||= normalizeDg({}));
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = normalizeDg(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);

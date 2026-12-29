@@ -150,6 +150,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 | `BARA.KANAL.ICW` | hata | Ik²·tk > Icw²·tcw |
 | `BARA.KANAL.IPK` | hata | ip > Ipk |
 | `BARA.KANAL.DU` | uyarı | ΔU > ayarlanan sınır |
+| `BARA.KANAL.VERI` | kontrol edilemedi | Tip ya da girdi eksik; öneri yalnız eksik verinin girildiği yeri söyler |
 | `BARA.KANAL.ORNEK` | uyarı | KURGUSAL örnek tip kullanılıyor |
 
 ## Testler

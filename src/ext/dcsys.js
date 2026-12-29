@@ -8,20 +8,20 @@
 // Elektrik hesap raporuna registerReportSection ile bölüm ekler (reports.js / elreport.js düzenlenmez).
 import { boxMax } from '../ui/numinput.js';
 import {
-  registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerLispInstaller, extData, extOpen, getHost,
+  registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerLispInstaller, extData, getHost,
 } from '../ext-api.js';
 import { S as CAT, syncProjectLayer } from './catalog.js';
-import { normalizeState, defaultState, newSource, runShortCircuit, runBattery, applyCatalogRecord, releaseCatalogRecord, parseDischargeTable, SOURCE_KINDS, IBF_BASIS } from '../dc/study.js';
+import { normalizeState, defaultState, scIsExample, battIsExample, newSource, runShortCircuit, runBattery, applyCatalogRecord, releaseCatalogRecord, parseDischargeTable, SOURCE_KINDS, IBF_BASIS } from '../dc/study.js';
 import { sampleCurve, SC61660_REF } from '../dc/sc61660.js';
 import { CHEMS, CHEM_KEYS, BATTERY_REF } from '../dc/battery.js';
 import { UPS_REF } from '../dc/ups.js';
 import { VENT_REF } from '../dc/ventilation.js';
 import { DC_ARC_METHODS } from '../arcflash/dcarc.js';
-import { t, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { toOut } from '../i18nout.js';
 import { csvRow } from '../csvout.js';
-import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors, reportUnchecked } from '../rules/calcfind.js';
 
 export const KEY = 'dcsys';
 let fallback = null;
@@ -42,6 +42,21 @@ export function dcState() {
   Object.assign(raw, n);
   return raw;
 }
+/**
+ * Pencere durumu: kopya üzerinde çalışır, proje ancak bir değer değişince yazılır (açıp kapatmak hiçbir şey kaydetmez).
+ * used: 'usedSc' | 'usedBatt'; rep: pencerenin kendi rapor kutusu.
+ */
+function draft(used) {
+  const st = dcRead();
+  let last = JSON.stringify(st);
+  return {
+    st,
+    rep: { get report() { return st[used]; }, set report(v) { st[used] = v; st.report = st.usedSc || st.usedBatt; } },
+    save() { const s = JSON.stringify(st); if (s === last) return; last = s; Object.assign(dcState(), st); persist(); },
+  };
+}
+const EXAMPLE = N_('Örnek değerlerle hesaplandı; bu projenin verisi girilmedi.');
+const exampleNote = (h, on) => (on ? h('p', { style: 'color:var(--warn);margin:4px 0', 'data-dc': 'ornek' }, t('Alanlardaki sayılar örnektir, projenizin verisi değildir. Kendi değerlerinizi girin; rapora eklemek için alttaki kutuyu işaretleyin.')) : null);
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 export const flush = () => { clearTimeout(saveTimer); try { getHost()?.saveProject?.(); } catch { /* yok say */ } };
@@ -187,11 +202,11 @@ const svgCurve = (h, T) => { const s = curveSvg(T); return s ? h('div', { style:
 
 export function openScDialog() {
   const H = getHost();
-  const st = extOpen([KEY], () => Object.assign(dcState(), { usedSc: true }));
+  const D = draft('usedSc'), st = D.st;
   return H.openDlg((form, resolve, close) => {
     const body = H.h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px', 'data-dc': 'sc' });
     const render = () => {
-      persist();
+      D.save();
       const K = kit(H, render);
       const { h, numIn, sel, chk, title, grid, btn } = K;
       const g = grid();
@@ -217,14 +232,14 @@ export function openScDialog() {
       let R = null, err = null;
       try { R = computeSc(st); } catch (e) { err = e; }
       body.replaceChildren(...[
-        h('h2', {}, t('DC kısa devre (IEC 61660-1) ve DC ark')),
+        h('h2', {}, t('DC kısa devre (IEC 61660-1) ve DC ark')), exampleNote(h, scIsExample(st)),
         title(t('Sistem')), g,
         title(t('Kaynaklar')),
         ...st.sc.sources.map((s) => sourceBlock(K, s, st, render)),
         h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
           ...Object.entries(SOURCE_KINDS).map(([k, l]) => btn(`+ ${l}`, () => { st.sc.sources.push(newSource(k)); render(); }, 'btn small', { 'data-add': k }))),
         title(t('DC ark')), ga,
-        h('div', { style: 'margin-top:6px' }, chk(st, 'report', t('Elektrik hesap raporuna ekle'))),
+        h('div', { style: 'margin-top:6px' }, chk(D.rep, 'report', t('Elektrik hesap raporuna ekle'))),
         err ? h('div', { class: 'bad' }, t('Hesap hatası: {msg}', { msg: err.message })) : null,
         ...(R ? scResultNodes(K, R) : []),
         h('p', { class: 'note' }, SC_NOTE),
@@ -287,11 +302,11 @@ function battResultNodes(K, R) {
 
 export function openBatteryDialog() {
   const H = getHost();
-  const st = extOpen([KEY], () => Object.assign(dcState(), { usedBatt: true }));
+  const D = draft('usedBatt'), st = D.st;
   return H.openDlg((form, resolve, close) => {
     const body = H.h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px', 'data-dc': 'batt' });
     const render = () => {
-      persist();
+      D.save();
       const K = kit(H, render);
       const { h, numIn, sel, chk, title, grid, tbl, td, btn } = K;
       const B = st.batt;
@@ -338,7 +353,7 @@ export function openBatteryDialog() {
         addv('Igas [mA/Ah]', numIn(V, 'Igas', { placeholder: t('tipik'), step: '0.1' }), t('Igas = I · fg · fs (IEC 62485-2 tablosundan doğrulayın)'));
       }
       body.replaceChildren(...[
-        h('h2', {}, t('Akü boyutlandırma (IEEE 485 / IEEE 1115), KGK yedekleme süresi ve havalandırma')),
+        h('h2', {}, t('Akü boyutlandırma (IEEE 485 / IEEE 1115), KGK yedekleme süresi ve havalandırma')), exampleNote(h, battIsExample(st)),
         title(t('Akü ve sistem')), g,
         title(t('Görev çevrimi')),
         tbl(['#', t('Açıklama'), t('Akım A [A]'), t('Süre M [dk]'), ''], pRows),
@@ -347,7 +362,7 @@ export function openBatteryDialog() {
           h('span', {}, t('Rastgele yük: '), numIn(R0, 'A', { style: 'width:60px' }), ' A, ', numIn(R0, 'M', { style: 'width:50px' }), t(' dk'))),
         title(t('KGK (UPS)')), gu,
         title(t('Havalandırma')), gv,
-        h('div', { style: 'margin-top:6px' }, chk(st, 'report', t('Elektrik hesap raporuna ekle'))),
+        h('div', { style: 'margin-top:6px' }, chk(D.rep, 'report', t('Elektrik hesap raporuna ekle'))),
         err ? h('div', { class: 'bad' }, t('Hesap hatası: {msg}', { msg: err.message })) : null,
         ...(R ? battResultNodes(K, R) : []),
         h('p', { class: 'note' }, BAT_NOTE),
@@ -412,11 +427,13 @@ export function reportSection(D, raw, ctx = {}) {
     }
     for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
     sectionErrors(ctx, tOut('DC kısa devre'), R.issues, toOut);
+    if (scIsExample(st)) { D.para(tOut(EXAMPLE), 8.5, { bold: true, color: BAD }); reportUnchecked(ctx, `${tOut('DC kısa devre')}: ${tOut(EXAMPLE)}`); }
     if (R.sc.parts.some((p) => p.approx)) D.para(tOut('"yaklaşık": standart şekillerinden okunan değer girilmediği için kestirim kullanıldı.'), 7.5, { color: C });
   }
   let B = null;
   if (st.usedBatt) try { B = runBattery(st, { lookup }); } catch (e) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: e.message }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
   if (B?.batt && !B.batt.ok) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: B.batt.errors.map((e) => toOut(e)).join('; ') }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
+  if (B && battIsExample(st)) { D.para(tOut(EXAMPLE), 8.5, { bold: true, color: BAD }); reportUnchecked(ctx, `${tOut('Akü boyutlandırma')}: ${tOut(EXAMPLE)}`); }
   if (B?.batt?.ok) {
     const b = B.batt;
     D.heading(tOut('Akü boyutlandırma — {std} görev çevrimi', { std: b.std }), 2);

@@ -132,7 +132,7 @@ export function fieldErrors(st) {
   if (st?.src !== 'sk') chk('SkQ', 'S"kQ [MVA]');
   chk('RX', 'R/X'); chk('Qc', 'Qc [kvar]'); chk('p', 'p [%]'); chk('PECR', 'PEC-R');
   // A yerine mA / kvar yerine var: olanaksız büyük IL TDD'yi, Qc THDv'yi sıfıra indirip uygun gösterirdi
-  for (const [key, field] of [['IL', 'IL [A]'], ['Qc', 'Qc [kvar]']]) if (num(st?.[key]) > 1e6) out.push(...alanDenetimi([[st[key], field, 0, 1e6]], T));
+  for (const [key, field] of [['IL', 'IL [A]'], ['Qc', 'Qc [kvar]'], ...(st?.src !== 'sk' ? [['Sn', 'Sn [kVA]']] : [])]) if (num(st?.[key]) > 1e6) out.push(...alanDenetimi([[st[key], field, 0, 1e6]], T));
   // sıfırın anlamı olmayan alanlar: 0 da sessizce 50 Hz / I1 / 1 + PEC-R sayılmaz
   for (const [key, field] of [['IL', 'IL [A]'], ['f', 'f [Hz]'], ['PLLR', 'PLL-R']]) if (badField(st?.[key], positive) || (key === 'f' && st?.f === '')) out.push(tl(N_('{field}: 0\'dan büyük bir sayı olmalı (girilen "{v}")'), { field, v: String(st[key]) }));
   return out;
@@ -312,6 +312,10 @@ export function normalizeState(st) {
   return st;
 }
 
+const MISS = { IL: N_('IL (en büyük talep akımı) girilmedi'), SkQ: N_('şebeke kısa devre gücü S"kQ girilmedi') };
+/** IEEE 519 yargısının neden verilemediği (T: arayüzde t, belgede tOut) */
+export const ieeeMissing = (ie, T = t) => (ie?.missing || []).map((k) => T(MISS[k])).join('; ');
+
 /** Tam analiz */
 export function analyze(st) {
   const errors = [], warnings = [];
@@ -334,6 +338,11 @@ export function analyze(st) {
   const ILassumed = !(ILin > 0);
   const IL = ILassumed ? I1 : ILin;
   if (ILassumed) warnings.push(tl(N_('IL (en büyük talep akımı) girilmedi: IL = I1 = {i1} A alındı (proje kabulü) — TDD ve Isc/IL sınıfı buna göre'), { i1: nfl(I1, 1) }));
+  // şebeke gücü yoksa Isc üst sınırdır: Isc/IL sınıfı gevşer, gerilim bozulması küçük görünür
+  const gridOpen = net.mode === 'trafo' && !net.SkQ;
+  if (gridOpen) warnings.push(tl(N_('Şebeke kısa devre gücü S"kQ girilmedi: şebeke sonsuz güçlü alındı. Gerçek Isc/IL sınırı daha düşük, gerilim bozulması daha büyük olabilir')));
+  // eksik girdi olumlu yargı vermez; IL yokken akım sınırının aşıldığı da kesin değildir (IL, I1'den büyük olabilir)
+  const judgeI = (ok) => (ILassumed || (ok && gridOpen) ? null : ok), judgeV = (ok) => (ok && gridOpen ? null : ok);
   const ratio = net.Isc / IL;
   const inRange = Un >= 120 && Un <= 69000;
   const cls = inRange ? ieee519Class(ratio) : null;
@@ -351,7 +360,7 @@ export function analyze(st) {
     const pctV = (V / Uph) * 100;
     const lim = cls ? ieee519CurrentLimit(cls, h) : null;
     const pctIL = (I / IL) * 100;
-    rows.push({ h, I, pctI1: (I / I1) * 100, pctIL, lim, okI: lim == null || pctIL <= lim + 1e-9, Z: z.Z, Zs: z.Zs, amp: z.Z / z.Zs, V, pctV,
+    rows.push({ h, I, pctI1: (I / I1) * 100, pctIL, lim, okI: lim == null || pctIL <= lim + 1e-9 ? true : ILassumed ? null : false, Z: z.Z, Zs: z.Zs, amp: z.Z / z.Zs, V, pctV,
       vlim: vlim?.ind ?? null, okV: !vlim || pctV <= vlim.ind + 1e-9 });
     sI += I * I; sV += pctV * pctV;
   }
@@ -406,9 +415,10 @@ export function analyze(st) {
   }
   return {
     ok: true, errors, warnings, net, cap, law, f, Un, Uph, I1, IL, ILassumed, Irms, Ihrms, rows, THDi, TDD, THDv, parts: agg.parts,
-    ieee: { ratio, cls, vlim, inRange, tddOk: cls ? TDD <= cls.tdd + 1e-9 : null, thdvOk: vlim ? THDv <= vlim.thd + 1e-9 : null,
-      indIok: rows.every((r) => r.okI), indVok: rows.every((r) => r.okV),
-      badI: rows.filter((r) => !r.okI).map((r) => r.h), badV: rows.filter((r) => !r.okV).map((r) => r.h) },
+    ieee: { ratio, cls, vlim, inRange, missing: [ILassumed && 'IL', gridOpen && 'SkQ'].filter(Boolean),
+      tddOk: cls ? judgeI(TDD <= cls.tdd + 1e-9) : null, thdvOk: vlim ? judgeV(THDv <= vlim.thd + 1e-9) : null,
+      indIok: judgeI(rows.every((r) => r.okI)), indVok: judgeV(rows.every((r) => r.okV)),
+      badI: rows.filter((r) => r.okI === false).map((r) => r.h), badV: rows.filter((r) => !r.okV).map((r) => r.h) },
     res, tr, neutral, cab,
   };
 }
@@ -755,6 +765,8 @@ export function summaryLines(r) {
     + (r.cap ? `, Qc = ${f(r.cap.Qc, 1)} kvar${r.cap.p ? `, p = ${pctOut(f(r.cap.p * 100, 2))}` : ''}` : ''));
   out.push(`I1 = ${f(r.I1, 1)} A, IL = ${f(r.IL, 1)} A${r.ILassumed ? tOut(' (kabul: IL = I1)') : ''}, Irms = ${f(r.Irms, 1)} A — ${tOut('toplama: {law}', { law: r.law === 'iec' ? 'IEC 61000-3-6 (α)' : tOut('aritmetik') })}`);
   out.push(`THDi = ${pctOut(f(r.THDi, 2))}, TDD = ${pctOut(f(r.TDD, 2))}${r.ieee.cls ? tOut(' (sınır %{lim}, Isc/IL = {ratio} → {cls})', { lim: f(r.ieee.cls.tdd, 1), ratio: f(r.ieee.ratio, 1), cls: r.ieee.cls.label }) : ''}, THDv = ${pctOut(f(r.THDv, 2))}${r.ieee.vlim ? tOut(' (sınır %{lim})', { lim: f(r.ieee.vlim.thd, 1) }) : ''}`);
+  const ie = r.ieee, v = [...(ie.cls ? [ie.tddOk, ie.indIok] : []), ...(ie.vlim ? [ie.thdvOk, ie.indVok] : [])];
+  if (v.includes(null) && !v.includes(false)) out.push(`IEEE 519: ${tOut('KONTROL EDİLEMEDİ')} — ${ieeeMissing(r.ieee, tOut)}`);
   if (r.res) out.push(tOut('Paralel rezonans h_r = {hr} (fr = {fr} Hz)', { hr: f(r.res.hr, 2), fr: f(r.res.fr, 0) }) + (r.res.hs ? tOut(', filtre seri rezonansı h_s = {hs}', { hs: f(r.res.hs, 2) }) : ''));
   out.push(`K = FHL = ${f(r.tr.FHL, 3)}${r.tr.Imax != null && Number.isFinite(r.tr.Imax) ? `, Imax = ${f(r.tr.Imax, 3)} pu (PEC-R = ${f(r.tr.PECR, 3)})` : ''}; ${tOut('nötr IN = {IN} A (IN/Ifaz = {ratio})', { IN: f(r.neutral.IN, 1), ratio: f(r.neutral.ratio, 2) })}`);
   return out;
@@ -844,14 +856,17 @@ export function harmonicsReport(D, st, ctx = {}) {
     colors: [null, null, null, red(x.okI), null, null, null, null, red(x.okV), null] })), { pt: 7 });
   const ie = r.ieee;
   const line = (s, ok) => D.para(s, 8.8, { bold: true, color: ok == null ? null : ok ? RC.ok : RC.bad, gap: 0.6 });
+  const say = (ok) => (ok == null ? `${tOut('KONTROL EDİLEMEDİ')} (${ieeeMissing(ie, tOut)})` : ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL'));
   line(`THDi = √ΣIh²/I1 = ${f(r.THDi, 2)} %   (Irms = √(I1² + ΣIh²) = ${f(r.Irms, 1)} A)`, null);
   if (ie.cls) {
-    line(`TDD = √ΣIh²/IL = ${f(r.TDD, 2)} % ${ie.tddOk ? '≤' : '>'} ${f(ie.cls.tdd, 1)} % (${tOut('IEEE 519 Tablo 2')}, Isc/IL = ${f(ie.ratio, 1)} → "${ie.cls.label}") — ${ie.tddOk ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, ie.tddOk);
-    line(ie.indIok ? tOut('Bireysel akım harmonikleri: tümü sınır içinde — UYGUN') : tOut('Bireysel akım harmonikleri: {list}. harmonik(ler) sınırı aşıyor — UYGUN DEĞİL', { list: ie.badI.join(', ') }), ie.indIok);
+    line(`TDD = √ΣIh²/IL = ${f(r.TDD, 2)} % ${r.TDD <= ie.cls.tdd + 1e-9 ? '≤' : '>'} ${f(ie.cls.tdd, 1)} % (${tOut('IEEE 519 Tablo 2')}, Isc/IL = ${f(ie.ratio, 1)} → "${ie.cls.label}") — ${say(ie.tddOk)}`, ie.tddOk);
+    if (ie.indIok == null) line(`${tOut('Bireysel akım harmonikleri')}: ${say(null)}`, null);
+    else line(ie.indIok ? tOut('Bireysel akım harmonikleri: tümü sınır içinde — UYGUN') : tOut('Bireysel akım harmonikleri: {list}. harmonik(ler) sınırı aşıyor — UYGUN DEĞİL', { list: ie.badI.join(', ') }), ie.indIok);
   } else D.para(tOut('IEEE 519 akım sınırları uygulanmadı (gerilim 120 V – 69 kV aralığı dışında).'), 8.5, { color: RC.warn });
   if (ie.vlim) {
-    line(`THDv = √ΣVh²/U1 = ${f(r.THDv, 2)} % ${ie.thdvOk ? '≤' : '>'} ${f(ie.vlim.thd, 1)} % (${tOut('IEEE 519 Tablo 1')}, ${voltLabel(ie.vlim, getOutLang())}) — ${ie.thdvOk ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, ie.thdvOk);
-    line(ie.indVok ? tOut('Bireysel gerilim harmonikleri (≤ %{lim}): UYGUN', { lim: f(ie.vlim.ind, 1) }) : tOut('Bireysel gerilim harmonikleri (≤ %{lim}): {list}. harmonik(ler) — UYGUN DEĞİL', { lim: f(ie.vlim.ind, 1), list: ie.badV.join(', ') }), ie.indVok);
+    line(`THDv = √ΣVh²/U1 = ${f(r.THDv, 2)} % ${r.THDv <= ie.vlim.thd + 1e-9 ? '≤' : '>'} ${f(ie.vlim.thd, 1)} % (${tOut('IEEE 519 Tablo 1')}, ${voltLabel(ie.vlim, getOutLang())}) — ${say(ie.thdvOk)}`, ie.thdvOk);
+    if (ie.indVok == null) line(`${tOut('Bireysel gerilim harmonikleri')}: ${say(null)}`, null);
+    else line(ie.indVok ? tOut('Bireysel gerilim harmonikleri (≤ %{lim}): UYGUN', { lim: f(ie.vlim.ind, 1) }) : tOut('Bireysel gerilim harmonikleri (≤ %{lim}): {list}. harmonik(ler) — UYGUN DEĞİL', { lim: f(ie.vlim.ind, 1), list: ie.badV.join(', ') }), ie.indVok);
   }
   if (r.Un <= 1000) D.para(tOut('Bilgi: EN 50160 AG şebeke gerilim karakteristiği THDv ≤ %8 (bir haftanın 10 dakikalık ortalamalarının %95\'i) — ölçümle değerlendirilir; hesaplanan THDv = %{thdv}.', { thdv: f(r.THDv, 2) }), 8, { color: RC.note });
   D.para('Vh = Ih·|Z(h)|, Z(h) = Zs·Zb/(Zs + Zb), Zs = R1 + j·h·X1, Zb = j·(h·XL − Xc/h); Vh % = Vh / (Un/√3).', 8, { color: RC.note });

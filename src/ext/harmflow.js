@@ -59,7 +59,7 @@ export function hfRead() {
 export function hfState() {
   const P = getHost()?.project?.();
   if (!P) return (fallback ||= normalizeHfSettings({}));
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = normalizeHfSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);

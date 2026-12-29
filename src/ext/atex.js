@@ -5,7 +5,7 @@
 //   EXLISTE / EXLIST                    Ex ekipman listesi (bölge içindeki ekipman, gerekli / mevcut EPL, grup, sıcaklık, sonuç) + CSV
 //   EXISARET / EXMARK                   seçili blok eklemelerine Ex işareti atar (e.exMark; DXF XDATA "exmark")
 //   EXTAHMIN / EXESTIMATE               basitleştirilmiş serbest jet yayılım tahmini (doğrulanmalı)
-//   Kural paketi "atex"                 EX.EPL, EX.GRUP, EX.TSINIF, EX.VERI, EX.TA, EX.MADDE, EX.TAHMIN, EX.KAYNAK (src/rules/atex.js)
+//   Kural paketi "atex"                 EX.EPL, EX.GRUP, EX.TSINIF, EX.VERI, EX.TA, EX.TAVERI, EX.MADDE, EX.TAHMIN, EX.KAYNAK (src/rules/atex.js)
 //   Rapor kaynağı "exliste"             RAPORLAR .vform şablonlarında
 // Kalıcılık: proje verisi ext.atex (.vcad); çizim nesneleri e._exz (DXF XDATA "exzone", JSON) ve katman adı EX-BOLGE-n.
 // Saf mantık: src/atex.js, src/atex-zones.js. Belge: docs/features/atex.md
@@ -22,7 +22,7 @@ import {
 import {
   zoneEntities, readZoneTag, auditDrawing, zoneLayer, zoneColor, SOURCE_LAYER, SOURCE_COLOR, isEquipment,
 } from '../atex-zones.js';
-import { registerAtexPack, setAtexCatalogLookup, ATEX_PACK } from '../rules/atex.js';
+import { registerAtexPack, setAtexCatalogLookup, ATEX_PACK, taAssumedText } from '../rules/atex.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { sheetEntities } from '../netgraph.js';
 import { findBoundary } from '../boundary.js';
@@ -357,6 +357,7 @@ function listDialog() {
         h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} ekipman uygun değil ya da kontrol edilemedi (hangisi olduğu listede)', { bad }) : a.rows.length ? t('tümü uygun') : t('denetlenecek ekipman yok'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
         a.rows.length ? h('div', { style: 'max-height:55vh;overflow:auto;margin-top:6px' }, h('table', { class: 'count-table', 'data-ex': 'list' }, head, ...rows))
           : h('p', { class: 'note' }, t('Bölgelerin içinde ekipman (VoltCAD sembolü, katalog bağlantılı ya da Ex işaretli blok) yok.')),
+        a.rows.some((r) => r.taAssumed) ? h('div', { style: 'color:var(--warn);font-size:12px', 'data-ex': 'ta-note' }, `⚠ ${taAssumedText(a.rows.filter((r) => r.taAssumed).length)}`) : '',
         ...a.zoneNotes.map((z) => h('div', { style: 'color:var(--warn);font-size:12px' }, t('⚠ {v}{v2}: madde verisi eksik ({v3})', { v: ZONES[z.zone].label, v2: z.sid ? ` (${z.sid})` : '', v3: z.missing.join(', ') }))));
       body._audit = a;
     };

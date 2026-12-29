@@ -63,7 +63,7 @@ Girdiler proje verisidir ve `.vcad` dosyasında saklanır. Çizim nesnesi
 üretilmez; DXF'e yazılacak veri yoktur. Pencere açılmadan proje verisi oluşturulmaz.
 
 ```
-{ version: 1, report: true, usedSc, usedBatt,
+{ version: 2, report, usedSc, usedBatt,
   sc:   { UnDC_V, Rc_ohm, Tk_s, Icu_kA, sources: [
           { id, kind: 'battery', name, on, catalogId, UnB_V, cells, Ri_mOhm, Rconn_mOhm, RB_ohm, RBL_ohm, LBBr_H, tp_s, tau1_s },
           { id, kind: 'rectifier', name, on, catalogId, UnN_V, c, f_Hz, zMode: 'network'|'direct', SkQ_MVA, RXQ, Sr_kVA, uk_pct, Pk_W,
@@ -75,8 +75,10 @@ Girdiler proje verisidir ve `.vcad` dosyasında saklanır. Çizim nesnesi
   vent: { on, n, Crt_Ah, Igas, mode: 'float'|'boost', chem } }
 ```
 
-Rapor yalnız kullanılan pencerenin bölümünü yazar (`usedSc`, `usedBatt`); "Elektrik hesap raporuna ekle" kapatılırsa
-(`report: false`) hiçbir şey yazılmaz.
+Pencereler örnek değerlerle açılır ve bunu söyler; açıp kapatmak projeye hiçbir şey yazmaz, ilk değişiklik kaydeder.
+"Elektrik hesap raporuna ekle" kutusu kapalı gelir ve her pencerede yalnız o çalışma içindir (`usedSc`, `usedBatt`; `report` en az biri).
+Örnek değerler değiştirilmeden rapora eklenirse bölüm bunu yazar ve sonuç "kontrol edilemedi" olur. Sürüm 1 kayıtta veri girilmişse
+seçim korunur; bütün alanları örnekte kalan çalışma rapora girmez.
 
 ### Katalog (KATALOG)
 

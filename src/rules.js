@@ -30,6 +30,7 @@ import { getAttr, circuitKey } from './electrical.js';
 import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
 import { t, tc, tOut, tcOut, N_, numLocale } from './i18n.js';
+import { rowKey } from './loadwords.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { toOut, clauseOut } from './i18nout.js';
 
@@ -455,7 +456,7 @@ const COLLECTORS = {
       // ikinci ve sonraki satırlara sıra anahtarı (#2, #3…) verilir; ilk satırın kimliği değişmez
       const seenNo = new Map();
       for (const row of res.rows || []) {
-        const no = String(row.no ?? '');
+        const no = rowKey(row); // numarasız satır "?5"
         const uid = validUid(row.uid) ? row.uid : null;
         const k = uid ? 0 : (seenNo.get(no) || 0) + 1;
         if (!uid) seenNo.set(no, k);

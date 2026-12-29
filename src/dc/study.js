@@ -9,7 +9,7 @@ import { ventilation } from './ventilation.js';
 import { t } from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
 
-export const DC_STATE_VERSION = 1;
+export const DC_STATE_VERSION = 2; // 1: pencerenin açılması örnek hesabı kaydediyor ve rapora ekliyordu
 export const SOURCE_KINDS = { battery: t('Akü'), rectifier: t('Doğrultucu'), custom: t('Elle (kondansatör / motor / diğer)') };
 export const IBF_BASIS = { Ik: t('Yarı kalıcı Ik (toplam)'), ip: t('Tepe ip (en kötü durum)'), manual: t('Elle') };
 
@@ -32,7 +32,7 @@ export function newSource(kind = 'battery') {
 
 export function defaultState() {
   return {
-    version: DC_STATE_VERSION, report: true,
+    version: DC_STATE_VERSION, report: false, usedSc: false, usedBatt: false,
     sc: { UnDC_V: 220, Rc_ohm: 0, Tk_s: 1, Icu_kA: null, sources: [newSource('battery'), newSource('rectifier')] },
     arc: { on: true, method: 'doan', basis: 'Ik', Ibf_kA: null, T_s: 0.5, D_mm: 455, gap_mm: 25, box: false, boxFactor: 3, a_mm: null, k: null, thresholdCal: 40 },
     batt: { chem: 'PbA-VRLA', Umax_V: 242, Umin_V: 187, n: null, catalogId: null, Cref_Ah: 100, table: null, T_C: 15, Tt: null, DM: 1.1, AF: 1.25,
@@ -43,12 +43,20 @@ export function defaultState() {
   };
 }
 
+// kaynak kimliği ve adlar (arayüz diline bağlı) sayılmaz
+const bare = (o) => JSON.stringify(o, (k, v) => (k === 'id' || k === 'name' || k === 'label' ? undefined : v));
+const SC_PART = ['sc', 'arc'], BATT_PART = ['batt', 'ups', 'vent'];
+const isExample = (st, part) => { const d = defaultState(); return part.every((k) => bare(st[k]) === bare(d[k])); };
+/** Kısa devre / akü alanlarının hepsi programın örnek değerinde: projeye ait veri girilmemiştir */
+export const scIsExample = (st) => isExample(st, SC_PART);
+export const battIsExample = (st) => isExample(st, BATT_PART);
+
 /** Kalıcı durumu tamamlar/düzeltir (yerinde değil; yeni nesne) */
 export function normalizeState(raw) {
   const d = defaultState();
   const r = obj(raw);
-  // usedSc / usedBatt: ilgili pencere en az bir kez açıldı (rapor yalnız kullanılan bölümleri yazar)
-  const out = { version: DC_STATE_VERSION, report: r.report !== false, usedSc: !!r.usedSc, usedBatt: !!r.usedBatt };
+  // usedSc / usedBatt: ilgili çalışma rapora eklenir (pencerelerdeki kutu); report: en az biri
+  const out = { version: DC_STATE_VERSION, report: false, usedSc: !!r.usedSc, usedBatt: !!r.usedBatt };
   out.sc = { ...d.sc, ...obj(r.sc) };
   out.sc.sources = Array.isArray(r.sc?.sources) ? r.sc.sources.filter((s) => s && typeof s === 'object').map((s) => {
     const kind = SOURCE_KINDS[s.kind] ? s.kind : 'battery';
@@ -64,6 +72,11 @@ export function normalizeState(raw) {
   out.ups = { ...d.ups, ...obj(r.ups) };
   if (!CHEM_KEYS.includes(out.ups.chem)) out.ups.chem = 'PbA-VRLA';
   out.vent = { ...d.vent, ...obj(r.vent) };
+  if (!(r.version >= 2)) { // eski kayıtta "used" yalnız pencerenin açıldığını söyler: örnekte kalan çalışma kullanıcının değildir
+    out.usedSc &&= r.report !== false && !scIsExample(out);
+    out.usedBatt &&= r.report !== false && !battIsExample(out);
+  }
+  out.report = out.usedSc || out.usedBatt;
   return out;
 }
 

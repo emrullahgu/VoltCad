@@ -109,20 +109,20 @@ function thdProvider() {
   if (!prof.length) return null;
   const named = (x, k) => x.key === `circuit:${k}` || x.label === k;
   const list = project()?.list || [];
-  const known = list.flatMap((p) => [...(p.circuits || []).map((c) => `${p.name}/${c.no}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]);
+  const known = list.flatMap((p) => [...(p.circuits || []).map((c, i) => `${p.name}/${rowKey(c, i)}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]);
   const byDesc = new Map(); // açıklama → devre; aynı açıklama birden çok devredeyse null
   for (const p of list) for (const c of p.circuits || []) { const d = String(c.desc || '').trim(); if (d) byDesc.set(d, byDesc.has(d) ? null : `${p.name}/${c.no}`); }
   const isLoad = (x) => /^load:/.test(String(x.key)); // HARMONIK penceresinin satırı
   const via = new Map(prof.filter((x) => isLoad(x) && !known.some((k) => named(x, k))).map((x) => [x, byDesc.get(String(x.label || '').trim()) ?? null]));
   const mine = (x, k) => named(x, k) || via.get(x) === k;
   const enBuyuk = (alan) => (pn, row) => {
-    const v = prof.filter((x) => mine(x, `${pn.name}/${row.no}`) && Number.isFinite(x[alan])).map((x) => x[alan]);
+    const v = prof.filter((x) => mine(x, `${pn.name}/${rowKey(row)}`) && Number.isFinite(x[alan])).map((x) => x[alan]);
     return v.length ? Math.max(...v) : null;
   };
   const thd = enBuyuk('THDi3n');
   thd.total = enBuyuk('THDi');
   const gaps = prof.filter((x) => x.incomplete);
-  thd.missing = (pn, row, own = false) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || (!own && !known.some((k) => mine(x, k)))).map((x) => x.label);
+  thd.missing = (pn, row, own = false) => gaps.filter((x) => mine(x, `${pn.name}/${rowKey(row)}`) || (!own && !known.some((k) => mine(x, k)))).map((x) => x.label);
   thd.unassigned = [...via].filter(([x, k]) => k == null && !x.incomplete && (x.THDi > 0 || x.THDi3n > 0)).map(([x]) => ({ label: String(x.label || '').trim() || '—', THDi: x.THDi, THDi3n: x.THDi3n }));
   const alt = new Map(); // alt pano hesabı pano başına bir kez
   thd.child = (pn, row) => {

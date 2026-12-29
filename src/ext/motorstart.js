@@ -18,6 +18,7 @@ import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdloa
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import { girilen, ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { releaseOnLoad, staleMark } from '../ui/studytab.js';
@@ -37,7 +38,7 @@ export function msRead() {
 export function msState() {
   const P = getHost()?.project?.();
   if (!P) return (fallback ||= normalizeMsSettings({}));
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   const n = normalizeMsSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];
   Object.assign(raw, n);
@@ -151,7 +152,7 @@ export const motorRows = (M) => {
   const out = [];
   const byName = M?.G?.topo?.byName;
   if (!byName) return out;
-  for (const pn of new Set(byName.values())) for (const c of pn.circuits || []) if (!c.virtual && (kindOf(c) === 'motor' || vfdOfRow(c))) out.push({ pn, c, key: `${pn.name}/${c.no}` }); // d3c/vfdload: VFD yükleri de
+  for (const pn of new Set(byName.values())) for (const [i, c] of (pn.circuits || []).entries()) if (!c.virtual && (kindOf(c) === 'motor' || vfdOfRow(c))) out.push({ pn, c, key: `${pn.name}/${rowKey(c, i)}` }); // d3c/vfdload: VFD yükleri de
   return out;
 };
 

@@ -50,6 +50,7 @@ import { annexE2009, annexE2024, rmsFactor } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE, penCheck } from './protection.js';
 import { withSection, stripParallel, forgetCable, neutralS, parseCableText } from '../cabletext.js';
 import { lowerFirst, t, tOut, N_, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
+import { rowKey } from '../loadwords.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -578,7 +579,7 @@ export function dimensionRow(args) {
   // devreye uymayan ya da anma akımı kayıtta olmayan cihaz: ölçütler sağlansa da satır "uygun" değildir (yargı PANO'da: PNL.DEVFIT / PNL.DEVREC)
   const misfit = [misfitText(row.recMisfit, false, nf, t), misfitText(row.recMisfit, true, nf, t)].filter(Boolean), devUnk = misfit.length > 0 || kayit?.state === 'rating';
   notes.push(...misfit);
-  const diff = args.opts?.differ?.get(`${X.pn.name}/${row.no}`) || null;
+  const diff = args.opts?.differ?.get(`${X.pn.name}/${rowKey(row)}`) || null;
   if (diff) notes.push(powerMismatchText(diff));
   const locked = !!target.sizeLock;
   const izProbe = rowIz(X, Scur, nCur);
@@ -671,7 +672,7 @@ export function dimensionRow(args) {
   const crit = { c1: chosen.c1, c2: chosen.c2, c3: chosen.c3, c4: chosen.c4 };
   const statuses = Object.values(crit).map((c) => c.status);
   return {
-    pano: X.pn.name, no: String(row.no), index: args.index, virtual: !!row.virtual, child: row.virtual ? String(row.no).replace(/^→/, '') : null,
+    pano: X.pn.name, no: rowKey(row), index: args.index, virtual: !!row.virtual, child: row.virtual ? String(row.no).replace(/^→/, '') : null,
     desc: row.desc || '', three: X.three, phase: row.phase, kind: row.kind, Ib: X.Ib, ibFrom: X.ibFrom, ibSrc: X.ibSrc, ibLf: X.ibLf, ...(row.loadMode ? { ibMode: row.loadMode } : {}), In: X.In, Iset: X.Iset, inChanged: X.inChanged && !evalOnly,
     device: X.dev ? deviceLabel(X.dev) : '—', deviceModel: X.model?.model || null, sys: X.sys, tA: X.tA, Ia: X.Ia, IkmaxStart: X.IkmaxStart, Ik1minBus: X.Ik1minBus, ikFrom: X.ikFrom, zeNote: X.zeNote,
     ...(X.row.busway ? { busway: true } : {}), k: X.k, kpe: X.kpe, ...(X.F > 1 ? { thdi: X.thdi, Irms: X.Irms } : {}), thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : X.row.busway ? row.busway.name || row.busway.type || '' : (target.cable ?? row.cable),
@@ -771,7 +772,7 @@ export function dimensionProject(project, opts = {}) {
         if (!target) return;
         let out;
         try { out = dimensionRow({ pn: p, res: r, row, target, scBus, st, sys: sysOf(p.name), childSys: row.virtual ? sysOf(String(row.no).replace(/^→/, '')).sys : null, opts, index, checkOnly: !!opts.checkOnly, list: work }); }
-        catch (err) { issues.push({ code: 'row', severity: 'error', text: `${p.name}/${row.no}: ${err.message}` }); return; }
+        catch (err) { issues.push({ code: 'row', severity: 'error', text: `${p.name}/${rowKey(row)}: ${err.message}` }); return; }
         rows.push(out);
         const o0 = out.virtual ? origFeeder.get(out.child) : orig.get(keyOf(p.name, index)), k = keyOf(p.name, index), tot = out.to.S * out.to.n;
         if (!it) ib0.set(k, out.ibLf);
@@ -851,12 +852,12 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
     const Ikmax = ikMaxOf(B, r);
     for (const row of r.rows) {
       if (!row.InUsed) continue;
-      const dr = rows.find((x) => x.pano === p.name && x.no === String(row.no) && (row.virtual || x.index === r.rows.indexOf(row))); // sıra: numarasız iki satır karışmaz
+      const dr = rows.find((x) => x.pano === p.name && x.no === rowKey(row) && (row.virtual || x.index === r.rows.indexOf(row))); // sıra: numarasız iki satır karışmaz
       const down = selDeviceOf({ ...row, In: dr?.In ?? row.InUsed }, { catalog: opts.catalog, In: dr?.In ?? row.InUsed });
       if (!down) continue;
       let e;
       try { e = pairAt(upDev, down, upSel, rowSelDevice({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }, 'B', opts.catalog), Ikmax, +p.U || null, B?.srcMiss); } catch { continue; }
-      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...e });
+      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${rowKey(row)} ${deviceLabel(down)}`, downOut: `${rowKey(row)} ${deviceLabel(down, OUT)}`, no: rowKey(row), Ikmax, ...e });
     }
     // tali pano ana şalteri ↔ üst panodaki çıkış
     const par = p.parent && byName.get(p.parent);
@@ -895,7 +896,7 @@ export function applyDimension(project, R, { panels = null } = {}) {
     if (!pn) continue;
     let target, three;
     if (ch.virtual) { const c = list.find((p) => p.name === ch.child); if (!c) continue; c.feeder = c.feeder || {}; target = c.feeder; three = true; }
-    else { target = pn.circuits?.[ch.index]; if (!target || String(target.no) !== String(ch.no)) continue; three = target.phase === '3F'; }
+    else { target = pn.circuits?.[ch.index]; if (!target || rowKey(target, ch.index) !== String(ch.no)) continue; three = target.phase === '3F'; }
     if (target.sizeLock) continue;
     const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), SN: neutralS(target), cable: target.cable }, In = pos(target.In);
     applyTo(target, { to: ch.to }, three);

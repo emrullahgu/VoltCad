@@ -34,6 +34,7 @@ import { parseMarker } from './schemgen.js';
 import { isCableDef } from './cables.js';
 import { panelCircuits } from './cabinet/schemdev.js';
 import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut, tnOut } from './i18n.js';
+import { rowKey } from './loadwords.js';
 import { toOut, dateOut, pctOut } from './i18nout.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -346,18 +347,18 @@ function bomRows(ctx, form) {
         if (pn.feeder?.catalogId) add('c:' + pn.feeder.catalogId, recBase(catOf(ctx, pn.feeder.catalogId), pn.feeder.catalogId), 1, tag, 'pan'); else open('VC_MCB', tag);
       }
       const keys = new Map([...panelCircuits(pn)].map(([k, x]) => [x.raw, k]));
-      for (const c of pn.circuits || []) {
+      for (const [i, c] of (pn.circuits || []).entries()) {
         const key = keys.get(c), drawn = (b) => key && schem.has(`${key}|${b}`); // SEMAURET sembolü aynı cihazı zaten yazdıysa bir daha yazılmaz
-        if (!c.catalogId && !drawn('VC_KORUMA_TETIK')) open('VC_MCB', `${pn.name}/${c.no}`);
-        if (c.rcd && !c.rcdCatalogId && catOf(ctx, c.catalogId)?.kind !== 'RCBO' && !drawn('VC_KAK_TETIK')) open('VC_KAK', `${pn.name}/${c.no}`);
+        if (!c.catalogId && !drawn('VC_KORUMA_TETIK')) open('VC_MCB', `${pn.name}/${rowKey(c, i)}`);
+        if (c.rcd && !c.rcdCatalogId && catOf(ctx, c.catalogId)?.kind !== 'RCBO' && !drawn('VC_KAK_TETIK')) open('VC_KAK', `${pn.name}/${rowKey(c, i)}`);
       }
       if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, tOut('{name} ana şalter', { name: pn.name }), 'pan');
       const line = (c) => (c?.busway ? (catOf(ctx, c.busway.type) ? c.busway.type : null) : c?.cableCatalogId); // bara kanalında atamadan önceki kablonun kaydı listeye girmez
       if (line(pn.feeder)) add('m:' + line(pn.feeder), recBase(catOf(ctx, line(pn.feeder)), line(pn.feeder), 'm'), lineLen(pn.feeder), tOut('{name} besleme', { name: pn.name }), 'pan');
-      for (const c of pn.circuits || []) {
-        if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${c.no}`, 'pan');
-        if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${c.no}`, 'pan');
-        if (line(c)) add('m:' + line(c), recBase(catOf(ctx, line(c)), line(c), 'm'), lineLen(c), `${pn.name}/${c.no}`, 'pan');
+      for (const [i, c] of (pn.circuits || []).entries()) {
+        if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${rowKey(c, i)}`, 'pan');
+        if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${rowKey(c, i)}`, 'pan');
+        if (line(c)) add('m:' + line(c), recBase(catOf(ctx, line(c)), line(c), 'm'), lineLen(c), `${pn.name}/${rowKey(c, i)}`, 'pan');
       }
     }
   }
@@ -402,7 +403,7 @@ function panelRows(ctx) {
       const st = rowStatus(pn, c);
       const rec = catOf(ctx, c.catalogId);
       out.push({
-        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
+        panel: pn.name, parent: pn.parent || '', no: rowKey(c), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
         P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb || c.IrUsed ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
         cable: str(cableShown(c, tOut)), S: c.busway ? null : num(c.S, null), L: num(c.L, null), pct: num(c.pctMax ?? c.pct, null), cum: num(c.cumMax ?? c.cum, null),
         okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : !c.okIz ? tOut('YETERSİZ') : stale ? tOut('kontrol edilemedi') : tOut('uygun'), result: rowVerdictText(stale && st === 'ok' ? 'unchecked' : st, c, tOut), catalogId: c.catalogId || '', description: rec?.description || '',

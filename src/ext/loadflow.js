@@ -53,7 +53,7 @@ export function lfState() {
   const P = H?.project?.();
   if (!P) return (fallback ||= normalizeLfSettings({}));
   const fresh = !P.ext?.[KEY];
-  const raw = extData(KEY, {});
+  const raw = extData(KEY, { report: false }); // yeni çalışma: pencereyi açmak rapora bölüm eklemez, kutuyu kullanıcı işaretler
   if (fresh) Object.assign(raw, legacyLossDefaults(P));
   const n = normalizeLfSettings(raw);
   for (const k of Object.keys(raw)) delete raw[k];

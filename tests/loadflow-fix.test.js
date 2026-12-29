@@ -40,9 +40,11 @@ test('KAYIPRAPOR hesabı project.ext.loadflow oluşturmaz; rapor bölümü kendi
   assert.equal(A.net.currentSrc, 'loadflow', 'yük akışı akımları yine kullanılır (varsayılan açık)');
   assert.equal(project.ext?.loadflow, undefined, 'kayıp kaynağı ext verisi yaratmamalı');
   assert.ok(!headings().some((t) => LF_HEAD.test(t)), 'ikinci rapor çalıştırması da bölümü eklememeli');
-  // kullanıcı YUKAKISI'yı açınca (lfState) bölüm gelir
+  // YUKAKISI'yı açmak da bölüm eklemez; kullanıcı rapor kutusunu işaretleyince gelir
   lfState();
   assert.ok(project.ext.loadflow);
+  assert.ok(!headings().some((t) => LF_HEAD.test(t)), 'pencereyi açmak rapora bölüm eklememeli');
+  project.ext.loadflow.report = true;
   assert.ok(headings().some((t) => LF_HEAD.test(t)));
 });
 

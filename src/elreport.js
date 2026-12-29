@@ -1,7 +1,7 @@
 // Elektrik iç tesisat hesap raporu (PDF): genel kabuller, proje özeti, pano cetvelleri,
 // her devre için bağıntıların sayısal açılımı (Ib, In, Iz′, %e, Zs), uygunsuzluk listesi.
 import { PdfDoc } from './pdfdoc.js';
-import { panelBusIz, known, lowI, cosAvg, computeProject, rowStatus, rowStatusText, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
+import { panelBusIz, known, rowPctText, feedPctText, lowI, cosAvg, computeProject, rowStatus, rowStatusText, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
 import { levelTextOut as levelText, rowDeviceText, usedDeviceText, isMccbMain, mainIiOf, mainOwnDevice, selDeviceText, catalogRecord } from './selectivity.js';
@@ -15,6 +15,7 @@ import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
 import { driftFor, driftHead, driftLines } from './autocircuit.js';
 import { tOut, tnOut, numLocale, localeNum, getOutLang, lowerFirst, tcOut } from './i18n.js';
+import { rowKey } from './loadwords.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
@@ -99,7 +100,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   order.map(({ p, d }) => {
     const r = res.get(p.name);
     const fa = r.feedAmp || {};
-    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(r.ks), f(r.Pt), cosAvg(r, f), lowI(r, f(r.It, 1)), `3x${mainAmp(r, f) ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), f(known(r, r.feed.pct)), f(known(r, r.cumFeed)), fa.IzC == null ? '—' : f(fa.IzC, 1)],
+    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(r.ks), f(r.Pt), cosAvg(r, f), lowI(r, f(r.It, 1)), `3x${mainAmp(r, f) ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), feedPctText(r, f), feedPctText(r, f, true), fa.IzC == null ? '—' : f(fa.IzC, 1)],
       colors: { 12: fa.okIz === false ? BAD : null } };
   }), { pt: 7.5 });
 
@@ -143,13 +144,13 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       + (mainRcdLabel(p) ? ' + ' + tOut('KAK {rcd}', { rcd: mainRcdLabel(p) }) : '')
       + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null
-      ? `${f(r.Ze, 3)} Ω` + (r.zeDerived ? ` (${r.zeFrom === 'IEC 60909' ? tOut('IEC 60909 faz-PE döngüsünden türetildi') : tOut('üst panodan türetildi')})` : '') + (r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : '')
+      ? `${f(r.Ze, 3)} Ω` + (r.zeDerived ? ` (${r.zeMode ? 'IEC 60909' : r.zeFrom === 'IEC 60909' ? tOut('IEC 60909 faz-PE döngüsünden türetildi') : tOut('üst panodan türetildi')})${ik3ModeText({ ik3Mode: r.zeMode }, tOut)}` : '') + (r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : '')
       : r.sys === 'TT' && !r.rows.some((c) => c.loopMiss === 'Ze') ? tOut('girilmedi') : tOut('girilmedi — otomatik kesme kontrol edilemedi');
     const ikText = ik3Low(r) != null ? `≥ ${f(ik3Low(r), 2)} kA${r.Ik3 > 0 ? ik3ModeText(r, tOut) : ''}` : r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' + ik3ModeText(r, tOut) : '') : r.IkUnk ? tOut('kontrol edilemedi') : tOut('girilmedi');
     const icn = icnStatus(p, r).ok;
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
     D.kv([
-      [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: f(known(r, r.feed.pct)), cum: f(known(r, r.cumFeed)) }) + (!r.cumUnk && r.cumFeedMax > r.cumFeed + 0.005 ? tOut(' (en yüklü fazda {v})', { v: f(r.cumFeedMax) }) : '')],
+      [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: feedPctText(r, f), cum: f(known(r, r.cumFeed)) }) + (!r.cumUnk && r.cumFeedMax > r.cumFeed + 0.005 ? tOut(' (en yüklü fazda {v})', { v: f(r.cumFeedMax) }) : '')],
       [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(r.ks)}`, pt: f(r.Pt), cos: cosAvg(r, f), it: lowI(r, f(r.It, 1)), imax: lowI(r, f(r.Imax, 1)), main: mainAmp(r, f) ?? '?' }) + (mainModeNote(r, f, tOut) ? `. ${mainModeNote(r, f, tOut)}` : '')],
       [tOut('Faz yükleri'), tOut('L1 {l1} kW · L2 {l2} kW · L3 {l3} kW, dengesizlik %{u}', { l1: f(r.phases.L1), l2: f(r.phases.L2), l3: f(r.phases.L3), u: f(r.unbalance, 1) })],
       [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],
@@ -164,7 +165,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       const fl = rowFindings(p, c);
       const s0 = rowStatus(p, c), st = stale && s0 === 'ok' ? 'unchecked' : s0, rf = rowReportFinding(p, c, fl);
       if (rf) reportFinding(RC, rf);
-      return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos === '' ? null : c.cos), f(c.I == null ? null : Math.max(c.I, c.Imax || 0), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), c.pctMax ? `${f(c.pctMax)} ${c.pctPh}` : f(c.pct), c.cumPhase ? `${f(c.cumMax)} ${c.cumPhase}` : f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual && !c.busway ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam') + (c.sel.confirm ? '*' : ''), kısmi: tOut('kısmi'), 'kısmi?': c.sel.reason === 'Ik' ? '?' : tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', rowStatusText(st, tOut) + (st === 'ok' && c.wst?.status === 'unchecked' ? ' **' : '')],
+      return { cells: [c.virtual ? '→' : rowKey(c), c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos === '' ? null : c.cos), f(c.I == null ? null : Math.max(c.I, c.Imax || 0), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), rowPctText(c, f), c.cumPhase ? `${f(c.cumMax)} ${c.cumPhase}` : f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual && !c.busway ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam') + (c.sel.confirm ? '*' : ''), kısmi: tOut('kısmi'), 'kısmi?': c.sel.reason === 'Ik' ? '?' : tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', rowStatusText(st, tOut) + (st === 'ok' && c.wst?.status === 'unchecked' ? ' **' : '')],
         colors: { 14: c.sel?.level === 'tam' ? OK : c.sel?.level === 'yok' ? BAD : '0.6 0.45 0.05', 15: st === 'bad' ? BAD : st === 'ok' ? OK : UNK } };
     });
     D.table([{ t: tOut('No'), w: 5 }, { t: tOut('Açıklama'), w: 19 }, { t: tOut('Faz'), w: 5 }, { t: 'Pel kW', w: 7, align: 'right' }, { t: 'cosφ', w: 6, align: 'right' }, { t: 'Ib A', w: 7, align: 'right' },
@@ -211,7 +212,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       }) + (c.loop.c > 1.2 ? `  (c = ${f(c.loop.c, 2)})` : ''));
       if (c.wst && c.wst.status !== 'bad' && withstandText(c, f, tOut)) lines.push(withstandText(c, f, tOut));
       for (const { message: w } of rowFindings(p, c).filter((x) => x.warn || x.unk)) lines.push(tOut('Uyarı: {w}', { w }));
-      D.para((c.virtual ? tOut('{panel} beslemesi', { panel: c.no.slice(1) }) : tOut('Devre {no}', { no: c.no })) + ` — ${c.desc || ''}`, 8, { bold: true, gap: 0.2 });
+      D.para((c.virtual ? tOut('{panel} beslemesi', { panel: c.no.slice(1) }) : tOut('Devre {no}', { no: rowKey(c) })) + ` — ${c.desc || ''}`, 8, { bold: true, gap: 0.2 });
       for (const t of lines) D.para(t, 7.8, { indent: 4, gap: 0.1 });
       D.space(0.8);
     }
@@ -254,10 +255,14 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   driftPara();
   if (bad.length) listOf(BAD, tnOut('{n} uygunsuzluk tespit edilmiştir:', '{n} uygunsuzluk tespit edilmiştir:', bad.length), bad);
   if (unk.length) listOf(UNK, tnOut('{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', '{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', unk.length), unk);
+  // MESAJLAR'daki öbür denetimlerin (yangın kablosu, rapora eklenmemiş hesaplar) hataları bu sonuçta yoktur: sayısı yazılır
+  let open = 0;
+  try { open = EXT.openErrors?.().length || 0; } catch (err) { console.warn('MESAJLAR', err); }
+  if (open) D.para(tnOut('MESAJLAR panelinde bu rapora dahil olmayan {n} açık hata var; sonuç bunları içermez. Teslimden önce MESAJLAR panelini inceleyin.', open), 9.5, { bold: true, color: BAD });
   if (empty.length) D.para(tOut('Devre girilmediği için denetlenmeyen panolar: {list}.', { list: empty.join(', ') }), 9.5, { bold: true, color: UNK });
   if (spare.length) D.para(tOut('Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.', { list: spare.join(', ') }), 9.5, { bold: true, color: UNK });
   if (optional.length) D.para(tOut('İsteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar: {list}. Değer girilince kontrol edilir.', { list: [...new Set(optional)].join('; ') }), 8.5, { color: '0.45 0.35 0.1' });
-  const rowName = (p, c) => (c.virtual ? `${p.name} → ${String(c.no).replace(/^→/, '')}` : `${p.name}/${c.no}`);
+  const rowName = (p, c) => (c.virtual ? `${p.name} → ${String(c.no).replace(/^→/, '')}` : `${p.name}/${rowKey(c)}`);
   const noLen = order.flatMap(({ p }) => (res.get(p.name)?.rows || []).filter((c) => +c.P > 0 && !(+c.L > 0)).map((c) => rowName(p, c)));
   if (noLen.length) D.para(tOut('Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.', { list: noLen.join(', ') }), 8.5, { color: '0.45 0.35 0.1' });
   // TT'de kesme RA ile denetlenir: Ze yalnız KAK'sız devre varsa eksiktir
