@@ -339,6 +339,21 @@ export function routeLengths(doc, panels = []) {
   return m;
 }
 
+/** Blok ya da dış referans içindeki güzergâhlar: 'PANO/DEVRE' → eklemelerdeki uzunluklar (çizim birimi). Boyu ölçülmez; yalnız silinmiş sayılmasın diye aranır */
+export function nestedRoutes(doc, panels = []) {
+  const memo = new Map(), out = new Map(), put = (m, k, v) => m.set(k, (m.get(k) || new Set()).add(v));
+  const inside = (name, stack) => {
+    if (memo.has(name)) return memo.get(name);
+    const m = new Map(), ents = stack.includes(name) ? [] : doc.blocks.get(name)?.entities || [];
+    for (const [k, v] of routeLengths({ blocks: doc.blocks, order: ents.map((_, i) => i), items: new Map(ents.map((e, i) => [i, { e }])) }, panels)) put(m, k, v);
+    for (const e of ents) if (e?.type === 'INSERT') for (const [k, s] of inside(e.name, [...stack, name])) for (const v of s) put(m, k, v * Math.abs(e.xScale || 1));
+    memo.set(name, m);
+    return m;
+  };
+  for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e?.type === 'INSERT' && !isLoadSymbol(e)) for (const [k, s] of inside(e.name, [])) for (const v of s) put(out, k, v * Math.abs(e.xScale || 1)); }
+  return out;
+}
+
 /**
  * Güzergâhın uğramadığı semboller (sembol ya da pano sonradan taşınmış, kopyalanmış): güzergâh boyu gerçek hattın boyu değildir.
  * Yalnız programın çizdiği biçimdeki güzergâha bakılır (_circuit alanlı ya da devrenin sembollerinin en az yarısı köşesinde); elle çizilmiş

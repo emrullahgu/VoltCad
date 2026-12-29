@@ -11,7 +11,7 @@
 // sınır %50 — "yaygın uygulama %40–50, doğrulanmalı"; IEC 61537 tava taşıma/deney standardıdır, doluluk sınırı vermez).
 import { wcsPoint } from './ocs.js';
 import { pathOfEntity } from './model3d.js';
-import { collectCircuits, circuitKey, getAttr, symbolInfo } from './electrical.js';
+import { collectCircuits, circuitKey, getAttr, symbolInfo, markHand } from './electrical.js';
 import { parseCableText, parsePairs } from './cabletext.js';
 import { t, tc } from './i18n.js';
 
@@ -616,7 +616,7 @@ export function applyLengths(project, results) {
       const row = (pn.circuits || []).find((x) => String(x.no) === String(r.no));
       if (!row) continue;
       const from = row.L;
-      if (+from !== r.Lm) { row.L = r.Lm; changes.push({ panel: pn.name, no: String(row.no), from, to: r.Lm }); }
+      if (+from !== r.Lm) { row.L = r.Lm; changes.push({ panel: pn.name, no: String(row.no), from, to: r.Lm }); } else if (row._ciz) markHand(row, 'L'); // boy tavadan da doğrulandı: silinen güzergâhın boyu sayılmaz
     }
   }
   return changes;

@@ -12,11 +12,12 @@ import { panelStep } from './panelkeys.js';
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap, typeSummary,
+  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, nestedRoutes, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap, typeSummary,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
 import { panelTopology } from './netgraph.js';
+import { unitToMeter } from './calc.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, numLocale, localeNum } from './i18n.js';
 
 export const CAT_LABEL = { aydinlatma: t('Aydınlatma'), priz: t('Priz'), priz3f: t('Trifaze priz') };
@@ -645,12 +646,26 @@ export function scheduleDrift(doc, list = [], { unitM = null, snap = drawingCirc
     const c = circuits.get(key);
     if (c && list.some((p) => p.name === c.pano)) out.set(key, { pano: c.pano, no: String(c.devre), diffs: [], ...out.get(key), lum });
   }
-  if (snap.routes) for (const key of new Set([...circuits.keys(), ...nested.keys()])) { // çizimden ölçülmüş boyun güzergâhı artık yok; elle yazılmış boy kullanıcınındır
-    const { pano, devre } = circuits.get(key) || nested.get(key), row = snap.routes.get(key) ? null : list.find((p) => p.name === pano)?.circuits?.find((r) => String(r.no) === String(devre)), z = row?._ciz;
-    if (z?.L > 0 && +row.L === z.L && !z.el?.L) out.set(key, { pano, no: String(devre), diffs: [], ...out.get(key), lost: z.L });
-  }
+  for (const { key, pano, devre, L } of lostRoutes(doc, list, snap, unitM)) out.set(key, { pano, no: String(devre), diffs: [], ...out.get(key), lost: L });
   for (const s of staleRowsOf(list, circuits, nested)) out.set(circuitKey(s.pano, s.no), { pano: s.pano, no: s.no, diffs: [], stale: true });
   return [...out.values()].sort((a, b) => natural(a.pano, b.pano) || natural(a.no, b.no));
+}
+/** Çizimden ölçülmüş boyun güzergâhı artık yok; elle yazılmış boy kullanıcınındır. Aynı boyuyla blok ya da dış referans içinde duran güzergâh silinmiş değildir */
+function lostRoutes(doc, list, { circuits, nested, routes }, unitM) {
+  const out = [];
+  let inBlk = null;
+  if (routes) for (const key of new Set([...circuits.keys(), ...nested.keys()])) {
+    const { pano, devre } = circuits.get(key) || nested.get(key), row = routes.get(key) ? null : list.find((p) => p.name === pano)?.circuits?.find((r) => String(r.no) === String(devre)), z = row?._ciz;
+    if (!(z?.L > 0 && +row.L === z.L && !z.el?.L)) continue;
+    inBlk ??= nestedRoutes(doc, list.map((p) => p.name));
+    if ([...(inBlk.get(key) || [])].some((v) => !(z.r > 0) || !(unitM > 0) || Math.abs(v * unitM - z.r) <= 0.01 * z.r + 0.01)) continue;
+    out.push({ key, pano, devre, L: z.L });
+  }
+  return out;
+}
+/** L değeri silinen güzergâhın boyu olan devreler, tek satır ('' : yok): cetveldeki L ile hesaplayan BOYUTLANDIR ve kayıp hesabı söyler */
+export function lostRouteNote(doc, list, T = t) {
+  return driftNote(lostRoutes(doc, list, drawingSnap(doc, list.map((p) => p.name)), unitToMeter(doc.units ?? 4)).map((x) => ({ pano: x.pano, no: String(x.devre), diffs: [], lost: x.L })), T);
 }
 /** Panonun sonucunu etkileyen farklar: aynı besleme ağacındaki panolar (tali pano talebi ve üst panonun Σ%e'si taşınır) */
 export function driftFor(drift, list, pn) {

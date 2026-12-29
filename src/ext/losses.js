@@ -15,6 +15,7 @@ import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { sectionFailed } from '../rules/calcfind.js';
+import { lostRouteNote } from '../autocircuit.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -70,6 +71,8 @@ export function computeAll(ctx = {}) {
   const loadKVA = s.load === 'manual' ? +s.loadKVA : net.Sload;
   const capIn = { price: st.toc.price !== '' && st.toc.price != null ? st.toc.price : st.price, years: st.toc.years, rate: st.toc.rate, T: net.lf.T, LLF: net.lf.LLF, Tenergized: +st.Tenergized > 0 ? +st.Tenergized : net.lf.T };
   // pano: gücü o panonun toplam satırına giren devre; motorun kendi satırı vardır
+  const doc = getHost()?.modelDoc || getHost()?.doc;
+  net.lostL = doc?.order ? (T) => lostRouteNote(doc, list0, T) : () => ''; // silinen güzergâhın boyuyla hesaplanan devreler
   const noP = list.flatMap((pn) => noPower(pn).map((c) => ({ pano: genMotor(c) ? null : pn.name, no: `${pn.name}/${c.no}` })));
   if (noP.length) net.warnings.push(t(NO_POWER, { list: noP.map((x) => x.no).join(', ') }));
   const sel = s.load !== 'manual' && noP.length ? { ok: false, errors: [t('Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın')], warnings: [] } : loadKVA > 0 ? selectTransformer({ loadKVA, diversity: s.diversity, reserve: s.reserve, maxLoading: s.maxLoading, n: s.n, redundant: s.redundant, criterion: s.criterion, alternatives: st.alternatives, cap: capIn, tiers: tiers.rows }) : null;
@@ -123,7 +126,7 @@ export function genLoadsFromPanels(list, res = null) {
     for (const c of pn.circuits || []) {
       if (genMotor(c)) {
         const cs = supplyCos({ ...c, cos: +c.cos || 0.85 }), m = kindOf(c) === 'motor' ? c : { ...c, eta: 1 }; // girilmemiş verim ve cos φ boş kalır: sizeGenerator PANO / MOTORKALKIS kabulüyle hesaplar ve adıyla bildirir
-        const l = { name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P > 0 ? +c.P : isSpare(c) ? 0 : '', cos: +c.cos || cs !== 0.85 ? +cs : '', eta: +m.eta || '', motor: true };
+        const l = { name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P > 0 ? +c.P : isSpare(c) ? 0 : '', cos: +c.cos && !cosGiven(c.cos) ? c.cos : +c.cos || cs !== 0.85 ? +cs : '', eta: +m.eta || '', motor: true };
         out.push({ ...l, ...genStart(m, ms, l), ...from(`${pn.name}/${c.no}`, +c.P || 0) });
       }
       else if (+c.P > 0) {
@@ -233,7 +236,7 @@ function resultNodes(A, { update, build }) {
     out.push(h('div', {}, t('Trafo {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{eta}{betaOpt}; E0 = {E0} kWh, Eyük = {Ek} kWh', { Sr: fmt(tf.Sr, 0), S: fmt(tf.S, 1), beta: fmt(tf.beta * 100, 1), P0: fmt(tf.P0, 3), Pload: fmt(tf.Pload, 3), eta: fmt(tf.eta * 100, 2), betaOpt: tf.betaOpt != null ? `, βopt = √(P0/Pk) = ${pctUi(fmt(tf.betaOpt * 100, 0))}` : '', E0: fmt(tf.E0, 0), Ek: fmt(tf.Ek, 0) })));
     for (const x of tf.others) out.push(h('div', {}, t(OTHER, otherParams(x, fmt))));
   }
-  for (const w of net.warnings) out.push(h('div', { style: WARN }, '⚠ ' + w));
+  for (const w of [net.lostL?.(t), ...net.warnings]) if (w) out.push(h('div', { style: WARN }, '⚠ ' + w));
   const csvBtn = h('button', { class: 'btn small', type: 'button', onclick: async () => { const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, ''); await H.saveBlob(`${name}_kayiplar.csv`, lossCsv(net), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, t('Kayıp listesi CSV'));
   out.push(h('div', { class: 'row', style: 'margin-top:4px' }, csvBtn));
   // ---- devre tablosu ----
@@ -433,6 +436,7 @@ export function reportSection(D, ctx = {}) {
   if (A.gen && !A.gen.ok) sectionFailed(ctx, `${tOut('Jeneratör')}: ${A.gen.errors.map((w) => toOut(w)).join('; ')}`);
   if (A.gen?.ok && A.gen.capStep !== A.gen.step) D.para(tOut(CAP_STEP, { name: A.gen.capStep.name, Speak: f(A.gen.Speak, 1), Scap: f(A.gen.Scap, 1) }), 8.5);
   for (const w of A.gen?.ok ? A.gen.warnings : []) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
+  if (net.lostL(tOut)) D.para(tOut('Uyarı: {text}', { text: net.lostL(tOut) }), 7.8, { color: WARNC, gap: 0.3 });
   for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   D.para(tOut(NOTE, noteParams()), 7.4, { color: '0.3 0.3 0.35' });
 }
