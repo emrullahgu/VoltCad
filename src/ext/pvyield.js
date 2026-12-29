@@ -27,7 +27,7 @@ import { registerPack } from '../rules.js';
 import { pvStore } from './pvstrings.js';
 import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
-import { pvlStore, computeLayout, layoutGap, layoutKey, drawnModules } from './pvlayout.js';
+import { pvlStore, computeLayout, layoutGap, layoutKey, drawnModules, designDiffs, outputDiff } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
 import { t, tOut, N_, parseNum } from '../i18n.js';
 import { pctOut, todayIso, nameOut, dateTimeOut } from '../i18nout.js';
@@ -149,7 +149,15 @@ export function buildInputs(s = yieldStore()) {
     } else if (s.planeFrom === 'layout') unknown.push(t('GES yerleşimi (eğim, azimut)')), notes.push(tOut('GES yerleşimi yok — düzlem ayarı pencereden alındı')); // o ayar pencerede görünmez
   }
   // kayıplar
-  const Ls = s.losses, warnings = [];
+  const Ls = s.losses, warnings = [], diffs = design ? designDiffs(design.id, tOut).filter((x) => x.kind !== 'g') : []; // sayı farkı gap'te
+  if (diffs.some((x) => x.open)) unknown.push(t('modül (yerleşim ile STRING farklı)'));
+  if (s.diode?.mod && design && s.dc.model === 'desoto' && s.diode.mod !== design.moduleId) warnings.push(tOut('PAN tek diyot değerleri ({src}) başka bir modül seçiliyken alındı; STRING tasarımındaki modülle uyumu kontrol edilemedi', { src: s.diode.src || 'PAN' }));
+  // tasarıma bağlı olmayan yerleşim ya da elle yazılan güç: aynı santralın iki ayrı büyüklüğü sessiz kalmaz
+  if (layoutRec && !(design && linkedLayouts(design).some((x) => x.last?.modules != null))) {
+    const T = layoutRes?.ok ? layoutRes.totals : layoutRec.last, P0 = system.simple ? system.simple.Pdc_W : normalizeSystem(system).Pstc;
+    if (T?.kWp > 0 && P0 > 0 && Math.abs(T.kWp * 1000 - P0) > 1e-3 * P0) warnings.push(tOut('"{name}" yerleşimi {a} kWp ({n} modül), hesaplanan sistem {b} kWp: yıllık verim sistemin gücüyle, düzlem ya da gölge yerleşimden hesaplanır — ikisini eşitleyin', { name: layoutRec.name, a: f(T.kWp, 2), n: T.modules, b: f(P0 / 1000, 2) }));
+  }
+  if (layoutRec && !(design && layoutRec.strings?.source === 'design' && layoutRec.strings.designId === design.id)) { const o = outputDiff(layoutRec); if (o) warnings.push(o.text), diffs.push({ kind: 'y', gap: true, text: o.text }); } // gap: metni yukarıda yazıldı, yalnız ize girer; bağlı yerleşiminki diffs içinde
   const losses = {
     soiling_pct: Array.isArray(Ls.soilingMonthly) && Ls.soilingMonthly.length === 12 ? Ls.soilingMonthly : Ls.soiling_pct,
     quality_pct: Ls.quality_pct, lid_pct: Ls.lid_pct, degradation_pct_yr: Ls.degradation_pct_yr, year: Ls.year, lifetimeYears: Ls.lifetimeYears,
@@ -192,7 +200,7 @@ export function buildInputs(s = yieldStore()) {
     inv: { model: s.inv.model, etaNom: numv(s.inv.etaNom) != null ? numv(s.inv.etaNom) / 100 : null, Pthresh_W: numv(s.inv.Pthresh_W), nightLoss_W: numv(s.inv.nightLoss_W) },
   };
   if (cfg.temp.model === 'pvsyst' && PVSYST_PRESETS[cfg.temp.mount]) Object.assign(cfg.temp, PVSYST_PRESETS[cfg.temp.mount]);
-  return { w: W.weather, horizon: W.horizon || null, system, cfg, info: { weatherName: W.name, systemName, notes, unknown, weatherId: W.id, gap, designId: design?.id ?? null, ...(warnings.length ? { warnings } : {}) }, ...(land ? { terrain: { L: land } } : {}) };
+  return { w: W.weather, horizon: W.horizon || null, system, cfg, info: { weatherName: W.name, systemName, notes, unknown, weatherId: W.id, gap, ...(diffs.length ? { diffs } : {}), designId: design?.id ?? null, ...(warnings.length ? { warnings } : {}) }, ...(land ? { terrain: { L: land } } : {}) };
 }
 
 /** Yerleşimdeki modül sayısı tasarımınkinden farklı (verim tasarımın tamamı içindir) */
@@ -202,6 +210,9 @@ const gapText = (g) => {
     g.dup.length || g.have === g.need ? tOut('Çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin', { dup: list(g.dup), miss: list(g.miss) }) : ''].filter(Boolean).join(' ');
 };
 
+/** Tasarım ile yerleşimin şimdiki farkları (belge dilinde); sayı farkının metni verime özgüdür */
+const diffTexts = (list, gap) => [...(list || []).filter((x) => !x.gap).map((x) => x.text), ...(gap ? [gapText(gap)] : [])];
+
 /** Yük profili (kayıtlı) */
 export const currentLoad = (s = yieldStore()) => (s.self?.load ? unpackLoad(s.self.load) : null);
 
@@ -210,7 +221,8 @@ const FP = '2:'; // iz sürümü: 2'den önceki izde zaman damgası, albedo ve b
 function inputsFp(I, s) {
   const sum = (a) => { let x = 0, k = 0; for (let i = 0; i < (a?.length || 0); i++) if (Number.isFinite(a[i])) { x += a[i] * (1 + (i % 97)); k++; } return [+x.toPrecision(10), k]; }; // k: boş adım 0 sayılmaz
   const w = I.w, { dcWiringSource, acWiringSource, ...losses } = I.cfg.losses; // kaynak adları belge dilindedir; dil değişince sonuç bayatlamaz
-  return FP + hashStr(JSON.stringify([I.system, { ...I.cfg, losses }, I.info.unknown.length, w.n, w.stepMin, w.stamp, w.meta?.lat, w.meta?.lon, w.meta?.tz, ...[w.t, w.ghi, w.dni, w.dhi, w.tAir, w.ws, w.albedo, w.pressure].map(sum), I.horizon, s.self?.load, numv(s.self?.exportLimit_kW)]));
+  const fark = (I.info.diffs || []).map((x) => x.kind).join(''); // yalnız fark varken ize girer: farksız eski kayıt geçerli kalır
+  return FP + hashStr(JSON.stringify([...(fark ? [fark] : []), I.system, { ...I.cfg, losses }, I.info.unknown.length, w.n, w.stepMin, w.stamp, w.meta?.lat, w.meta?.lon, w.meta?.tz, ...[w.t, w.ghi, w.dni, w.dhi, w.tAir, w.ws, w.albedo, w.pressure].map(sum), I.horizon, s.self?.load, numv(s.self?.exportLimit_kW)]));
 }
 /** Sonuç (fp) güncel girdilerle aynı hesaba mı ait? Girdi kurulamıyorsa (tasarım / iklim silindi) da bayattır */
 export function yieldStale(fp, s = yieldStore()) { try { return inputsFp(buildInputs(s), s) !== fp; } catch { return true; } }
@@ -272,7 +284,8 @@ function* yieldSteps(s) {
   const res = I.terrain ? yield* terrainYield(I, { ...s.losses.shading }) : runYield(I.w, I.system, I.cfg, { horizon: I.horizon });
   res.notes.unshift(...I.info.notes);
   if (I.info.warnings) res.warnings.push(...I.info.warnings);
-  if (I.info.gap) res.warnings.push(gapText(I.info.gap));
+  const diffs = diffTexts(I.info.diffs, I.info.gap);
+  res.warnings.push(...diffs);
   if (I.info.unknown.length) { res.missing.push(...I.info.unknown); res.complete = false; }
 
   let self = null, loadVals = null;
@@ -284,13 +297,21 @@ function* yieldSteps(s) {
     const prod = Float64Array.from(res.hourly.pgrid, (p) => p * res.stepH);
     self = selfConsumption(prod, loadVals, { stepH: res.stepH, exportLimit_kW, t: tl, tz: res.tz });
   }
-  last = { res, self, loadVals, load, at: new Date().toISOString(), info: I.info, fp, key };
+  last = { res, self, loadVals, load, at: new Date().toISOString(), info: I.info, fp, key, diffs };
   const A = res.annual, X = res.terrain;
   s.lastSummary = { at: last.at, fp: last.fp, designId: I.info.designId, weather: I.info.weatherName, system: I.info.systemName, E_grid: A.E_grid, Yf: A.Yf, PR: A.PR, H_poa: A.H_poa, Pstc_W: res.sizes.Pstc_W, complete: res.complete, missing: res.missing,
     selfConsumption: self?.selfConsumption ?? null, selfSufficiency: self?.selfSufficiency ?? null,
     ...(X ? { terrain: { name: X.name, holes: X.holes, state: X.carrier.state, bad: X.carrier.bad, unknown: X.carrier.unknown, yf0: X.flat?.Yf ?? null, yf1: A.Yf } } : {}) };
   persist();
   return last;
+}
+/** Hesaptan sonra çizim ya da yerleşim değiştiyse sonucun fark uyarıları güncellenir (pencere ve dosya çıktıları aynı metni yazar) */
+function syncDiffs() {
+  const id = last?.info?.designId;
+  if (!id) return;
+  const now = diffTexts(designDiffs(id, tOut), layoutGap(id)), old = new Set(last.diffs || []);
+  last.res.warnings = [...last.res.warnings.filter((w) => !old.has(w)), ...now];
+  last.diffs = now;
 }
 /** Benzetimi çalıştırır; sonuç bellekte tutulur ve özeti projeye yazılır */
 export function runProjectYield(s = yieldStore()) {
@@ -349,7 +370,7 @@ function openDlg(focus = null) {
   const loadPan = async () => {
     const x = await pickFile('.pan,.PAN', [{ name: t('PAN modül dosyası'), extensions: ['pan', 'PAN'] }]);
     if (!x) return;
-    try { const d = panDiodeHints(x.data); if (!(d.Rsh > 0 && d.gamma > 0)) throw new Error(t('RShunt / Gamma bulunamadı')); s.diode = { ...d, src: x.name }; s.dc.model = 'desoto'; upd(); msg(t('Tek diyot değerleri alındı ({name})', { name: x.name })); } catch (err) { msg(t('PAN okunamadı: {message}', { message: err.message }), true); }
+    try { const d = panDiodeHints(x.data); if (!(d.Rsh > 0 && d.gamma > 0)) throw new Error(t('RShunt / Gamma bulunamadı')); s.diode = { ...d, src: x.name, mod: (s.designId ? designs().find((q) => q.id === s.designId) : designs()[0])?.moduleId || null }; s.dc.model = 'desoto'; upd(); msg(t('Tek diyot değerleri alındı ({name})', { name: x.name })); } catch (err) { msg(t('PAN okunamadı: {message}', { message: err.message }), true); }
     render();
   };
   const loadOnd = async () => {
@@ -491,7 +512,7 @@ function openDlg(focus = null) {
     setTimeout(tick, 10);
   };
   // bayat sonuç dosyaya yazılmaz (yerleşim, tasarım ya da iklim başka pencerede değişmiş olabilir)
-  const fresh = () => { if (!yieldStale(last.fp, s)) return true; msg(t('Sonuç GÜNCEL DEĞİL: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın'), true); showResult(); return false; };
+  const fresh = () => { syncDiffs(); if (!yieldStale(last.fp, s)) return true; msg(t('Sonuç GÜNCEL DEĞİL: girdiler hesaptan sonra değişti — önce “Hesapla”ya basın'), true); showResult(); return false; };
   const exportPdf = async () => {
     if (!fresh()) return;
     try {
@@ -509,10 +530,11 @@ function openDlg(focus = null) {
   };
   const exportCsv = async () => {
     if (!fresh()) return;
-    try { await H.saveBlob(`${safeName(last.info.systemName)}_saatlik.csv`, new Blob([hourlyCsv(last.res, last.loadVals)], { type: 'text/csv' }), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]); } catch (err) { msg(t('CSV yazılamadı: {message}', { message: err.message }), true); }
+    try { await H.saveBlob(`${safeName(last.info.systemName)}_saatlik.csv`, new Blob([hourlyCsv(last.res, last.loadVals)], { type: 'text/csv' }), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]); if (last.res.warnings.length) msg(t('CSV yalnız sayıları taşır; sonucun uyarıları: {v}', { v: last.res.warnings.join(' · ') }), true); } catch (err) { msg(t('CSV yazılamadı: {message}', { message: err.message }), true); }
   };
 
   const showResult = () => {
+    syncDiffs();
     const { res, self } = last, A = res.annual, Z = res.sizes;
     const stale = shownStale = yieldStale(last.fp, s);
     const mx = Math.max(1e-9, ...res.monthly.map((m) => m.E_grid));
@@ -580,8 +602,7 @@ export function reportSection(D, ctx = {}) {
     const x = X ? tOut('BAYAT: arazi yerleşimi, tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.') : tOut('BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.');
     D.para(x, 9, { color: '0.6 0.2 0.1' }); ctx.issues?.push(x);
   }
-  const gap = S.designId && !ctx.summary ? layoutGap(S.designId) : null;
-  if (gap) D.para(gapText(gap), 9, { color: '0.6 0.2 0.1' });
+  if (S.designId && !ctx.summary) for (const x of diffTexts(designDiffs(S.designId, tOut), layoutGap(S.designId))) D.para(x, 9, { color: '0.6 0.2 0.1' });
   D.kv([
     [tOut('Sistem / iklim'), `${S.system || '—'} · ${nameOut(S.weather) || '—'}`],
     [tOut('Şebekeye verilen'), tOut('{mwh} MWh/yıl ({yf} kWh/kWp)', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0) })],

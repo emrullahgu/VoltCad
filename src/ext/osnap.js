@@ -236,6 +236,8 @@ function hookTool(ed, tt) {
 
 /** Dünya noktası → UCS (Z korunur) */
 const uPt = (ed, p) => [...ed.toU(p), ...(p.length > 2 ? [p[2]] : [])];
+let snapZ = (ed, p) => p;
+export const setSnapZ = (f) => { snapZ = f; };
 function onToolPoint(ed, tt, op, p, e) {
   if (st.tool !== tt || !p) return op.call(tt, p, e);
   const sp = ed.snap; // mıknatıs kapalıyken tıklanan nokta imleç değil yakalanan noktadır (editor.point)
@@ -288,6 +290,7 @@ function onToolPoint(ed, tt, op, p, e) {
     st.deferred = null;
     d.ref[0] = a[0]; d.ref[1] = a[1];
   }
+  if (tt.snapZ && snap && !newDeferred && p.length < 3 && p[0] === sp.x && p[1] === sp.y) p = snapZ(ed, p); // yakalanan noktanın kotu
   ed.app.prompt(tt.prompt);
   // TT geçici iz noktası yalnız sonraki nokta içindir (AutoCAD): araca nokta verilince silinir
   if (ed.tracks?.some((q) => q.tmp)) ed.tracks = ed.tracks.filter((q) => !q.tmp);

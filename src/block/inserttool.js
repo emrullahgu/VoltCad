@@ -200,7 +200,7 @@ export function insertTool(ed, st0, o) {
       onEnter: () => { if (!n) drop(); ed.finishTool(n ? tn('{n} ekleme yapıldı', n) : null); } });
   };
   const tool = promptTool(ed, {
-    name: 'blockinsert', pts: [],
+    name: 'blockinsert', snapZ: 1, pts: [],
     start() {},
     base: () => at,
     cancel() { if (!n) drop(); },

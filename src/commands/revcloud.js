@@ -8,7 +8,7 @@ import { gv, sv } from '../cmdvars.js';
 import { pathOf, pathLength, pointAt, donut } from '../modify2.js';
 import { dist } from '../cmdgeom.js';
 import { normalizeOcs } from '../document.js';
-import { distOpts, msg, pickType } from './util.js';
+import { distOpts, msg, pickType, elevOf } from './util.js';
 import { KW } from './kw.js';
 
 const BULGE = 0.52; // yaklaşık 110° yay
@@ -109,7 +109,7 @@ export function revcloudTool(ed) {
   const target = () => { const it = ed.doc.items.get(S.obj); if (!it) return null; const e = structuredClone(it.e); normalizeOcs(e); return e; };
   const make = (pts, closed, reverse = false) => {
     const vertices = cloudFromPath(pts, { arc: arcLen(), closed, reverse, calligraphy: calligraphy() });
-    return vertices && { type: 'LWPOLYLINE', layer: ed.app.markupLayer || 'REVİZYON', colorIndex: 256, isVisible: true, flag: closed ? 1 : 0, constantWidth: 0, vertices };
+    return vertices && { type: 'LWPOLYLINE', layer: ed.app.markupLayer || 'REVİZYON', colorIndex: 256, isVisible: true, flag: closed ? 1 : 0, constantWidth: 0, vertices, ...elevOf(S.pts[0]) };
   };
   const done = (e, del = null) => {
     if (!e) { msg(ed, t('Bulut oluşturulamadı: alan ya da yay uzunluğu uygun değil'), true); return false; }
@@ -250,10 +250,10 @@ export function donutTool(ed) {
   } }));
   const place = () => {
     center = true;
-    ask(t('Halkanın merkezini belirtin'), { defaultText: tc('komut', 'çıkış'), onEnter: () => ed.finishTool(), onPoint: (p) => { ed.doc.addEntities(t('Halka'), [donut(p[0], p[1], din, dout, ed.newEntityProps())]); } });
+    ask(t('Halkanın merkezini belirtin'), { defaultText: tc('komut', 'çıkış'), onEnter: () => ed.finishTool(), onPoint: (p) => { ed.doc.addEntities(t('Halka'), [{ ...donut(p[0], p[1], din, dout, ed.newEntityProps()), ...elevOf(p) }]); } });
   };
   return promptTool(ed, {
-    start(tt) { tl = tt; inner(); },
+    snapZ: 1, start(tt) { tl = tt; inner(); },
     preview(ctx, r, c) { if (center) previewEntity(ctx, r, ed, donut(c[0], c[1], din, dout, ed.newEntityProps())); },
   });
 }

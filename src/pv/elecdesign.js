@@ -172,8 +172,11 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
 }
 
 let runStale = () => false;
-/** Yerleşimin eskidiğini (true) ya da arazisinin onay beklediğini ('wait') söyleyen işlev (kayıt, proje); src/ext/pvlayout.js verir (iz çizime bakar, bu modül bakmaz) */
+/** Yerleşimin eskidiğini (true), çizimdeki çıktısının silinip taşındığını ('drawn') ya da arazisinin onay beklediğini ('wait') söyleyen işlev (kayıt, proje); src/ext/pvlayout.js verir (iz çizime bakar, bu modül bakmaz) */
 export const setRunStale = (fn) => { runStale = fn; };
+let layoutDiff = () => [];
+/** STRING tasarımı ile çizimdeki / kayıttaki yerleşimin farklarını veren işlev (tasarım kimliği, proje) → [{text, open}]; src/ext/pvlayout.js verir */
+export const setLayoutDiff = (fn) => { layoutDiff = fn; };
 /** Çizime işlenen yerleşimlerde (GESYERLES) bu tasarımın en uzun string hattı [m] (tek kutup, iniş ve yüzde pay dahil); yerleşim yoksa ya da bir hattın boyu bilinmiyorsa (drawnRunGap) null */
 export function drawnStringRun(project, designId) {
   return drawnRunGap(project, designId) ? null : longestRun(drawnStrings(project, designId).map((s) => s.longest));
@@ -190,7 +193,7 @@ const longestRun = (list) => { const v = list.map(pozitif).filter((x) => x != nu
  */
 export function drawnRunGap(project, designId) {
   const st = drawnLayouts(project, designId).map((x) => runStale(x, project));
-  for (const [v, k] of [[true, 'stale'], ['wait', 'wait']]) if (st.includes(v)) return { [k]: true, gap: 0, min: null };
+  for (const [v, k] of [[true, 'stale'], ['drawn', 'stale'], ['wait', 'wait']]) if (st.includes(v)) return { [k]: true, gap: 0, min: null, ...(v === 'drawn' ? { drawn: true } : {}) };
   const all = drawnStrings(project, designId), gap = all.reduce((a, s) => a + (s.gap > 0 ? s.gap : 0), 0);
   return gap > 0 ? { gap, min: longestRun(all.flatMap((s) => [s.longest, s.longestPlan])) } : null;
 }
@@ -268,9 +271,11 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS' && k.code !== 'PV.REV') add('PVE.STRING', false, 'error', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
     else if (k.ok === null && !(k.code === 'PV.INPUTS' && c.combiner === 'yes')) add('PVE.STRING', null, 'unchecked', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
   }
+  // yerleşimdeki modül, sayı ya da stringler başka: bu hesap yalnız STRING'deki değerler içindir
+  for (const x of layoutDiff(design.id, env.project)) add('PVE.LAYOUT', x.open ? null : false, 'warning', x.text, '');
   const open = drawnRunGap(env.project, design.id), run = open ? null : longestRun(drawnStrings(env.project, design.id).map((x) => x.longest)), runMin = run ?? open?.min ?? null;
   // çizimdeki en uzun hat bilinmiyorsa girilen boyla bulunan "uygun" kesin değildir
-  const openText = open?.stale ? t(' — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)') : open?.wait ? t(' — kontrol edilemedi: arazi yüzeyi onay bekliyor, çizimdeki string hatlarının boyu taslaktır (GESARAZI)') : open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
+  const openText = open?.drawn ? t(' — kontrol edilemedi: çizimdeki modül ya da string hatları yerleştirmeden sonra silinmiş, taşınmış ya da çoğaltılmış (GESYERLES ile yeniden yerleştirin)') : open?.stale ? t(' — kontrol edilemedi: çizimdeki string hatları eski yerleşime ait, girdiler yerleştirmeden sonra değişti (GESYERLES ile yeniden yerleştirin)') : open?.wait ? t(' — kontrol edilemedi: arazi yüzeyi onay bekliyor, çizimdeki string hatlarının boyu taslaktır (GESARAZI)') : open ? t(' — kontrol edilemedi: çizimdeki en uzun string hattı bilinmiyor, kablo güzergâhının {gap} m bölümü arazi verisi dışında (GESYERLES)', { gap: f(open.gap, 1) }) : '';
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz
   let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
@@ -456,7 +461,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
 /** Kontrol edilemeyen ölçütün adı: kod önekine göre ilk eşleşen */
 const CODE_NAMES = [['PVE.STR.IZ', N_('string kablosu akım taşıma')], ['PVE.STR.VD', N_('string kablosu gerilim düşümü')], ['PVE.MAIN.IZ', N_('ana DC kablosu akım taşıma')], ['PVE.MAIN.VD', N_('ana DC kablosu gerilim düşümü')],
   ['PVE.VD.TOTAL', N_('DC toplam gerilim düşümü')], ['PVE.FUSE', N_('string sigortası')], ['PVE.SUB', N_('alt dizi koruması')], ['PVE.SW', N_('DC yük ayırıcı')], ['PVE.SPD', N_('DC aşırı gerilim koruması')],
-  ['PVE.AC.SPD', N_('AC aşırı gerilim koruması')], ['PVE.AC.TRAFO', N_('trafo gücü')], ['PVE.AC', N_('evirici AC çıkışı')], ['PV', N_('STRING denetimi')]];
+  ['PVE.AC.SPD', N_('AC aşırı gerilim koruması')], ['PVE.AC.TRAFO', N_('trafo gücü')], ['PVE.AC', N_('evirici AC çıkışı')], ['PVE.LAYOUT', N_('yerleşim ile STRING farkı')], ['PV', N_('STRING denetimi')]];
 /** Genel karar metni (ekran; out: çizim / rapor dili) */
 export function elecVerdict(res, { out = false } = {}) {
   const T = out ? tOut : t;
