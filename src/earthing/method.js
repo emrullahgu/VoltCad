@@ -31,6 +31,8 @@ export const METHODS = [
 export const DEFAULT_METHOD = 'en50522';
 export const EXT_KEY = 'earthing';
 const MAX_POINTS = 64;
+/** Eğri bu süreden sonra sabit sayılır (EN 50522 eğrisi 10 s'de biter); daha erken biten eğrinin ucu ötesinde UTp bilinmez, daha küçüktür */
+const CURVE_END_S = 10;
 
 const num = (v) => (v === '' || v == null ? NaN : typeof v === 'number' ? v : +String(v).trim().replace(',', '.'));
 const str = (v, n = 400) => (v == null ? '' : String(v).trim().slice(0, n));
@@ -141,7 +143,7 @@ export const methodLabel = (id) => METHODS.find((m) => m.id === id)?.label || St
  *   3) aksi halde UTp yok (denetlenmedi)
  * @param {{method?: string, tf?: number, manual?: number|string, override?: object}} o
  * @returns {{UTp: number|null, source: 'manual'|'curve'|'none', method: string|null, profile: object|null, verified: boolean|null,
- *            clamped: string|null, unverified: boolean, missingCurve: boolean, text: string, warnings: string[]}}
+ *            clamped: string|null, beyond?: boolean (tf eğrinin bittiği yerden uzun: UTp yalnız üst sınır, uygunluk kanıtlamaz), unverified: boolean, missingCurve: boolean, text: string, warnings: string[]}}
  */
 export function resolveUTp(o = {}) {
   const warnings = [], warningsOut = []; // …Out: rapor (belgenin çıktı dili, profil verisi aynen)
@@ -171,7 +173,7 @@ export function resolveUTp(o = {}) {
         warnings.push(t('{ad} eğrisi kullanıcı tarafından doğrulanmadı (TOPRAK.VERI) — kaynak: {kaynak_madde}', { ad: tData(profile.ad || profile.id), kaynak_madde: tData(profile.kaynak_madde || '—') }));
         warningsOut.push(tOut('{ad} eğrisi kullanıcı tarafından doğrulanmadı (TOPRAK.VERI) — kaynak: {kaynak_madde}', { ad: profile.ad || profile.id, kaynak_madde: profile.kaynak_madde || '—' }));
       }
-      return { UTp: r.UTp, source: 'curve', method, profile: head, verified: profile.kullanici_dogruladi, clamped: r.clamped, unverified, missingCurve: false,
+      return { UTp: r.UTp, source: 'curve', method, profile: head, verified: profile.kullanici_dogruladi, clamped: r.clamped, unverified, missingCurve: false, beyond: r.clamped === 'high' && profile.noktalar[profile.noktalar.length - 1][0] < CURVE_END_S,
         text: t('UTp(tf = {tf} s) = {UTp} V — {ad}; {surum}; {kaynak_madde}; log-log enterpolasyon; {v}', { tf: fmt(tf, 3), UTp: fmt(r.UTp, 1), ad: tData(profile.ad || profile.id), surum: tData(profile.surum) || t('sürüm —'), kaynak_madde: tData(profile.kaynak_madde) || t('madde —'), v: profile.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') }),
         textOut: tOut('UTp(tf = {tf} s) = {UTp} V — {ad}; {surum}; {kaynak_madde}; log-log enterpolasyon; {v}', { tf: fmtOut(tf, 3), UTp: fmtOut(r.UTp, 1), ad: profile.ad || profile.id, surum: profile.surum || tOut('sürüm —'), kaynak_madde: profile.kaynak_madde || tOut('madde —'), v: profile.kullanici_dogruladi ? tOut('kullanıcı doğruladı') : tOut('DOĞRULANMADI') }),
         warnings, warningsOut };
@@ -202,8 +204,20 @@ export function evaluateEarthing(o = {}) {
   const checks = {};
   if (utp.UTp != null && UE != null) checks.ue = UE <= utp.UTp;
   if (utp.UTp != null && UT >= 0) checks.ut = UT <= utp.UTp;
-  const ok = utp.UTp == null ? null : (checks.ue === true || checks.ut === true);
+  const met = checks.ue === true || checks.ut === true, ok = utp.UTp == null || (met && utp.beyond) ? null : met;
   return { utp, UE, UT: UT >= 0 ? UT : null, ratio: utp.UTp && UE != null ? UE / utp.UTp : null, checks, ok };
+}
+
+/**
+ * Eğri metninin tamamını denetler: tek satır bile okunamaz, yinelenir ya da eğri boşsa hiçbiri kabul edilmez (yarım eğri uçta
+ * sabit alınıp UTp'yi büyük gösterirdi). @returns {{points, errors}} errors doluysa points kullanılmaz
+ */
+export function checkPoints(text) {
+  const { points, errors } = parsePoints(text), seen = new Set();
+  for (const [tf] of points) { if (seen.has(tf)) errors.push(t('tf = {tf} s birden çok satırda', { tf: fmt(tf, 4) })); seen.add(tf); }
+  if (!points.length && !errors.length) errors.push(t('En az bir nokta girin'));
+  if (points.length > MAX_POINTS) errors.push(t('Nokta sayısı en çok {n} olabilir', { n: MAX_POINTS }));
+  return { points, errors };
 }
 
 /** "tf UTp" satırları (ayırıcı: boşluk, ; ya da sekme; ondalık virgül kabul) → [[tf, UTp]] */
@@ -214,7 +228,7 @@ export function parsePoints(text) {
     if (!s || s.startsWith('#')) continue;
     const parts = s.split(/[;\t ]+/).filter(Boolean);
     const tf = num(parts[0]), u = num(parts[1]);
-    if (parts.length < 2 || !(tf > 0) || !(u > 0)) { errors.push(t('Okunamadı: "{s}"', { s })); continue; }
+    if (parts.length !== 2 || !(tf > 0) || !(u > 0) || !Number.isFinite(tf + u)) { errors.push(t('Okunamadı: "{s}"', { s })); continue; }
     out.push([tf, u]);
   }
   return { points: out, errors };

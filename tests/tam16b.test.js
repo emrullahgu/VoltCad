@@ -139,3 +139,18 @@ test('11: kablo boyu ya da kaynak verisi yoksa CSV\'de akım "≤", döngü "≥
   const q = sample(); q.source.Sr = '';
   assert.match(scCsv(model(q)).split('\r\n').find((x) => x.startsWith('"TP/2"')), /≤ .*≥ /);
 });
+
+test('2 + tam19b 13: her sınır kendi yargısını alır; küçük sınırdaki belirsizlik büyük sınırı etkilemez, ortak yargıda aşım kesindir', () => {
+  const regs = (a, b) => ({ checks: [{ id: 'A', kind: 'exportLimit', value: a }, { id: 'B', kind: 'exportLimit', value: b }] });
+  const run = (settings, pvBus, pvW, a, b) => {
+    const list = [P({ name: 'A', feeder: F0 }), P({ name: 'B', feeder: F0, circuits: [load90] })];
+    const net = { version: 1, system: 'TN-S', couplings: [], sources: [{ id: 'T2', kind: 'mvtrafo', name: 'T2', bus: 'B', params: { Sr: 1000, uk: 5, Pk: 10, Ur: 400, SkQmax: 500 } }, pv('PV', pvBus, pvW)] };
+    return assessDg({ M: buildNetModel({ project: { list, source: { SkQ: 500, Sr: 100, uk: 4, Pk: 1.5, Ur: 400 } }, net }), settings: { minLoad: 100, customRegs: regs(a, b), ...settings } });
+  };
+  let A = run({ pcc: null }, 'B', 150, 20, 100); // T2'den 60 kW: 20 kW belirsiz, 100 kW her hâlde sağlanır
+  assert.equal(chk(A, 'A').ok, null); assert.equal(chk(A, 'B').ok, true); assert.equal(A.export.ok, null);
+  A = run({ pcc: 'A' }, 'A', 60, 150, 20); // A'dan +60 kW
+  assert.equal(chk(A, 'A').ok, true); assert.equal(chk(A, 'B').ok, false); assert.equal(A.export.ok, false);
+  A = run({ pcc: 'A', exportLimit: 50 }, 'A', 60, 150, 100); // yalnız anlaşma sınırı aşılıyor
+  assert.equal(chk(A, 'A').ok, true); assert.equal(chk(A, 'B').ok, true); assert.equal(A.export.ok, false); assert.ok(codes(A).includes('GEN.EXPORT'));
+});

@@ -304,12 +304,25 @@ export function planAnalysis(roof, rods, R) {
 }
 
 // ---------------- (2) Kesit: yuvarlanan küre (üst zarf) ----------------
+/** En alttaki yatay parçalar bütün profil boyunca kesintisiz uzanıyor, iki ucundan yapı yükseliyor ve üstü açık yeri var: parapetli çatıdır, zemin değil */
+function parapetRoof(low, high, gy, eps) {
+  if (!low.length) return false;
+  const X = (l) => l.map((s) => [Math.min(s.a[0], s.b[0]), Math.max(s.a[0], s.b[0])]).sort((p, q) => p[0] - q[0]), L = X(low), H = X(high);
+  const x0 = L[0][0], x1 = Math.max(...L.map((q) => q[1]));
+  if (H.some((q) => q[0] < x0 - eps || q[1] > x1 + eps)) return false;
+  for (let i = 1, end = L[0][1]; i < L.length; i++) { if (L[i][0] > end + eps) return false; end = Math.max(end, L[i][1]); }
+  if (![x0, x1].every((x) => high.some((s) => [s.a, s.b].some((p) => Math.abs(p[0] - x) <= eps && Math.abs(p[1] - gy) <= eps)))) return false;
+  let end = x0;
+  for (const q of H) { if (q[0] > end + eps) return true; end = Math.max(end, q[1]); }
+  return end < x1 - eps;
+}
 /**
  * Kesitte kürenin yuvarlanması. segs: [{a:[x,y], b:[x,y], lps?:boolean}] (x yatay, y kot; tek birim).
  * Küre merkezinin izi, her x için engellerden R uzaklıktaki en yüksek merkezdir (parçaların R ötelemesinin ve uç noktaların
  * R yarıçaplı yaylarının üst zarfı). Zarfın kırık (vadi) noktalarında küre iki engele birden değer → korunan bölge sınırı yayı.
  * Düşey kenar boyunca kayma (sıçrama) noktalarında küre düşey yüzeye değer.
- * @param {{ground?:boolean}} opts ground: profilin en alt kotunda yatay zemin eklenir (varsayılan: evet)
+ * @param {{ground?:boolean}} opts ground: profilin en alt kotunda yatay zemin eklenir ve o kottaki yatay parçalar zemin sayılır
+ *   (varsayılan: evet). Kapalıyken ya da profil yalnız düz çatıdan (iki ucunda parapet olabilir) oluşuyorsa bu parçalar yapıdır, çatı kotuna zemin eklenmez.
  */
 export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {}) {
   const errors = [], warnings = [];
@@ -322,8 +335,13 @@ export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {
   const ext = Math.max(xmax - xmin, ymax - ymin, R);
   const eps = ext * 1e-9;
   const gy = ymin;
-  for (const s of segs) if (Math.abs(s.a[1] - gy) <= eps && Math.abs(s.b[1] - gy) <= eps) s.ground = true; // zemin kotundaki yatay parçalar
-  if (ground) segs.push({ a: [xmin - 1.5 * R, gy], b: [xmax + 1.5 * R, gy], lps: false, ground: true, synthetic: true });
+  const low = segs.filter((s) => Math.abs(s.a[1] - gy) <= eps && Math.abs(s.b[1] - gy) <= eps); // en alt kottaki yatay parçalar
+  const high = segs.filter((s) => !s.lps && !low.includes(s));
+  const asGround = ground && high.length > 0 && !parapetRoof(low.filter((s) => !s.lps), high, gy, eps);
+  if (asGround) for (const s of low) s.ground = true;
+  if (segs.every((s) => s.lps || s.ground)) return { ok: false, errors: [t('Seçimde yapı profili yok: yalnız yakalama ucu/iletkeni seçildi, korunma kontrol edilemedi')] };
+  const nLow = low.filter((s) => !s.lps).length;
+  if (asGround || (ground && !nLow)) segs.push({ a: [xmin - 1.5 * R, gy], b: [xmax + 1.5 * R, gy], lps: false, ground: true, synthetic: true });
   // uç noktalar (birleştirilmiş): tüm komşu parçalar LPS ise LPS, tümü zeminse zemin
   const pts = [];
   const ptOf = (p, s) => {
@@ -439,7 +457,7 @@ export function sectionAnalysis(segs0, R, { ground = true, maxPrims = 1500 } = {
   const struct = touches.filter((t) => t.cls === 'struct');
   if (!segs.some((s) => s.lps)) warnings.push(t('Seçimde YK- katmanında yakalama ucu/iletkeni yok: tüm değme noktaları yapı üzerinde sayıldı'));
   return {
-    ok: true, errors, warnings, R, groundY: gy, xmin, xmax, trace, bridges, touches,
+    ok: true, errors, warnings, R, groundY: gy, nLow, lowIs: asGround ? 'ground' : 'struct', xmin, xmax, trace, bridges, touches,
     structTouches: struct, lpsTouches: touches.filter((t) => t.cls === 'lps'), protected: struct.length === 0,
   };
 }

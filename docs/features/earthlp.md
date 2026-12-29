@@ -33,6 +33,7 @@ Menüde Elektrik → Topraklama ve yıldırım, şeritte Hesap → Topraklama ve
 - **UTp(tf), log-log enterpolasyon** (komşu noktalar (t1, U1), (t2, U2)):
   log U = log U1 + (log tf − log t1)·(log U2 − log U1)/(log t2 − log t1).
   tf eğrinin dışındaysa uçtaki değer sabit alınır ve uyarı yazılır (kısa sürede ilk nokta, uzun sürede son nokta). tf boşsa şok süresi ts kullanılır.
+  Eğri 10 s'den önce bitiyor ve tf bu uçtan uzunsa UTp yalnız üst sınırdır: aşım yine uygunsuzluktur, sağlanıyorsa sonuç "kontrol edilemedi" olur. Noktalar kaydedilirken metnin tamamı denetlenir; okunamayan ya da yinelenen tek satır varsa hiçbiri kaydedilmez, kayıtlı eğri ve yazılan metin kalır.
 - **Toprak potansiyel yükselmesi** (EN 50522 5.4 ve ilgili ek — doğrulanmalı): **UE = r·IE·ZE**. IE = 3I0 (TOPRAKAG'da "If, Sf, Df ile" girişinde If), ZE ≈ ağ direnci Rg (Sverak, IEEE 80 Denk. 52). r boşsa If girişinde **r = Sf** (aynı fiziksel anlam: toprağa akan pay), IG doğrudan girişinde r = 1 ve IE = IG (UE = GPR). r > 1 uyarı verir.
 - **Ölçüt** (EN 50522 6.2 tasarım akışı — doğrulanmalı): UE ≤ UTp ise dokunma gerilimi ayrıca kanıtlanmaz; değilse hesaplanan dokunma (ağ) gerilimi **Em ≤ UTp** aranır. Mevcut IEEE 80 adım/dokunma (50/70 kg) denetimleri aynen sürer; "güvenli" sonucu = IEEE 80 adım ve dokunma + (UTp varsa) Em ≤ UTp (önceki ETTY kuralıyla aynı).
 
@@ -45,7 +46,7 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 - **Olasılıklar:** PA = PTA·PB; PC = 1 − Π(1 − PSPD·CLD); PM = PSPD·PMS, PMS = (KS1·KS2·KS3·KS4)², KS1 = 0,12·wm1, KS2 = 0,12·wm2 (ekran yoksa 1), KS4 = 1/UW; PU = PTU·PEB·PLD·CLD; PV = PEB·PLD·CLD; PW = PSPD·PLD·CLD; PZ = PSPD·PLI·CLI. PLD/PLI için UW, tablodaki **UW'yi aşmayan en büyük sütun** alınır (güvenli taraf).
 - **Kayıplar (bölge z):** LA = LU = rt·LT·(nz/nt)·(tz/8760); LB = LV = rp·rf·hz·LF·(nz/nt)·(tz/8760); LC = LM = LW = LZ = LO·(nz/nt)·(tz/8760). rf bir patlama bölgesiyse rp = 1 alınır (yangın önlemi azaltması uygulanmaz) ve uyarı yazılır.
 - **Bileşenler:** RA = ND·PA·LA; RB = ND·PB·LB; RC = ND·PC·LC; RM = NM·PM·LM; RU = (NL + NDJ)·PU·LU; RV = (NL + NDJ)·PV·LV; RW = (NL + NDJ)·PW·LW; RZ = NI·PZ·LZ (her hat ayrı, toplanır).
-- **R1 = RA + RB + RC + RM + RU + RV + RW + RZ** — RC, RM, RW, RZ yalnız "patlama riski / hastane" (iç sistem arızası hayatı doğrudan tehlikeye atar) işaretliyse katılır; değilse LO > 0 girilmişse uyarı verilir.
+- **R1 = RA + RB + RC + RM + RU + RV + RW + RZ** — RC, RM, RW, RZ yalnız "patlama riski / hastane" (iç sistem arızası hayatı doğrudan tehlikeye atar) işaretliyse ya da bir bölgede patlama riski (rf, LF veya LO) ya da LO > 0 seçiliyse katılır. Çelişkili girdi güvenli tarafta okunur ve uyarıyla söylenir: patlama riskli bölgede LF ve LO en az 0,1 alınır; işaret konmuş ama LO seçilmemişse LO = 0,1 alınır.
 - **Kabul edilebilir risk:** RT = 10⁻⁵ 1/yıl (L1 tipik değeri; proje girdisiyle değiştirilebilir).
 - **Önlem seçimi:** R1 > RT ise YKS sınıfı **IV → III → II → I** sırasıyla denenir (mevcut YKS sınıfından başlayarak; daha zayıf sınıf önerilmez): PB sınıf değeri, PEB eşleşen LPL (IV/III → LPL III–IV, II → LPL II, I → LPL I); "special" ise koordineli SPD PSPD de aynı LPL. Kullanıcının mevcut daha iyi önlemleri kötüleştirilmez (olasılıkların küçüğü). İlk R1 ≤ RT sağlayan sınıf önerilir; sınıf I bile yetmiyorsa "ek önlem gerekir" yazılır (PTA/PTU, rp, ekranlama, hat ekranı).
 
@@ -62,7 +63,7 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 | `TOPRAK.UTP` | Hata | UTp belirli, UE > UTp ve Em > UTp |
 | `TOPRAK.DOKUNMA`, `TOPRAK.ADIM` | Hata | IEEE 80: Em ya da Es izin verilen değeri aşıyor (ağ rapora eklenmişse; TOPRAKAG çizince otomatik) |
 | `TOPRAK.GIRDI` | Kontrol edilemedi | Rapora eklenmiş ağın girdisi eksik (Df ya da X/R dahil) ya da denklemlerin geçerlilik aralığı dışında |
-| `TOPRAK.NOT` | Uyarı | Çizimdeki ağ notu şimdiki sonuca uymuyor (ör. toprak özdirenci sonradan değişti) |
+| `TOPRAK.NOT` | Uyarı / kontrol edilemedi | Çizimdeki ağ notu şimdiki sonuca uymuyor (ör. toprak özdirenci sonradan değişti). Güncel not da varsa öbür notlar başka ağın olabilir: kontrol edilemedi |
 | `LPR.RISK` | Hata | Mevcut önlemlerle R1 > RT |
 | `LPR.CLASS` | Uyarı | YK'daki YKS sınıfı risk analizinin gerektirdiğinden zayıf |
 | `LPR.INPUT` | Kontrol edilemedi | Risk girdileri eksik/hatalı |

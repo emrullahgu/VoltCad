@@ -429,8 +429,9 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   const flow = pccFlow(M, G, pccId);
   // bağlantı noktası seçilmemişse öteki şebeke kaynaklarının verdiği güç de bildirilir (hangisinin sınırlandığı bilinmez)
   const others = st.pcc && resolveBus(M, st.pcc) ? [] : [...G.S.sources].filter(([id, s]) => id !== pccId && GRID_KINDS.has(M.nodes.get(id)?.srcKind) && s.P < -EPS_P).map(([id, s]) => ({ id, name: M.nodes.get(id).name, P: -s.P }));
-  const regExp = regs.checks.find((c) => c.kind === 'exportLimit' && c.enabled);
-  A.export = { P: flow.P, Q: flow.Q, why: flow.why || '', others, limit: st.exportLimit ?? regExp?.value ?? null, from: st.exportLimit != null ? 'ayar' : regExp?.value != null ? 'kural' : null };
+  // özet satırı: ayar ve açık kuralların en küçüğü (her kural ve ayar aşağıda kendi sınırıyla ayrıca denetlenir)
+  const regLim = Math.min(...regs.checks.filter((c) => c.kind === 'exportLimit' && c.enabled && c.value != null).map((c) => c.value)), own = st.exportLimit != null && !(regLim < st.exportLimit);
+  A.export = { P: flow.P, Q: flow.Q, why: flow.why || '', others, limit: own ? st.exportLimit : Number.isFinite(regLim) ? regLim : null, from: own ? 'ayar' : Number.isFinite(regLim) ? 'kural' : null };
 
   // ---- kısa devre: üretimsiz / üretimli
   A.sc = shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue });
@@ -578,15 +579,19 @@ function finish(A, regs, addIssue) {
   };
   const noSrNote = () => t('evirici gücü Sr girilmemiş: {list}', { list: A.noSr.map((d) => d.name).join(', ') });
   // ihracat: null = bağlantı noktasındaki güç bulunamadı ya da sınırın hangi noktada olduğu belirsiz (neden: A.export.why)
+  const flowWhy = A.export?.why || '', said = new Set();
   const exportOk = (lim) => {
     const E = A.export, sum = Math.max(0, E.P ?? 0) + E.others.reduce((s, x) => s + x.P, 0);
     if (E.P != null && E.P > lim + 1e-9) return false;
-    if (E.P != null && E.others.length && sum > lim + 1e-9) E.why = t('bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor', { list: E.others.map((x) => `${x.name} (${nf(x.P, 1)} kW)`).join(', ') });
-    if (A.noSr.length) E.why ||= noSrNote();
-    if (E.P != null && !E.why) return true;
-    addIssue('GEN.INPUT', t('İhracat sınırı kontrol edilemedi: {why}', { why: E.why }), A.pcc?.id ? [A.pcc.id] : []);
+    // neden her sınırda ayrı bulunur: küçük sınırdaki belirsizlik büyük sınırı "kontrol edilemedi" yapmaz
+    const why = flowWhy || (E.P != null && E.others.length && sum > lim + 1e-9 ? t('bağlantı noktası seçilmedi; {list} üzerinden de şebekeye güç veriliyor', { list: E.others.map((x) => `${x.name} (${nf(x.P, 1)} kW)`).join(', ') }) : '') || (A.noSr.length ? noSrNote() : '');
+    if (E.P != null && !why) return true;
+    E.why = why;
+    if (!said.has(why)) { said.add(why); addIssue('GEN.INPUT', t('İhracat sınırı kontrol edilemedi: {why}', { why }), A.pcc?.id ? [A.pcc.id] : []); }
     return null;
   };
+  /** Birden çok sınırın ortak yargısı: aşım kesindir, bilinmeyen varken "uygun" olmaz (a: önceki, ilkinde undefined) */
+  const worst = (a, b) => (a === false || b === false ? false : a === null || b == null ? null : true);
   const lfOpen = Object.values(A.cases || {}).some((c) => !c.converged), LF_KIND = new Set(['voltageRise', 'busUmax', 'busUmin', 'reverseTrafo', 'exportLimit']);
   for (const c of regs.checks) {
     const out = { id: c.id, kind: c.kind, label: c.label, unit: c.unit, value: c.value, enabled: c.enabled, severity: c.severity, durum: c.durum, overridden: !!c.overridden, clause: regClause(c), clauseOut: regClause(c, { out: true }), level: c.level, actual: null, ok: null, note: '' };
@@ -658,13 +663,15 @@ function finish(A, regs, addIssue) {
         break;
       }
       case 'exportLimit': {
-        const lim = A.export?.limit;
+        // kuralın kendi değeri; boşsa bağlantı anlaşması (GESBAGLANTI ayarı)
+        const own = c.value != null, lim = own ? c.value : A.export ? A.settings?.exportLimit : null;
         out.value = lim;
         out.actual = A.export?.P ?? null;
         if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — kontrol edilemedi', { id: c.id, label: label }), [], { rule: c.id, optional: `${c.id} ${c.label}` }); break; }
+        if (!A.export) { out.note = t('hesaplanamadı'); break; }
         out.ok = exportOk(lim); out.note = out.ok === null ? A.export.why : '';
-        A.export.ok = out.ok; A.export.checkedBy = c.id;
-        if (out.ok === false) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: A.export.from === 'ayar' ? t('GESBAGLANTI ayarı') : out.clause }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
+        A.export.ok = worst(A.export.ok, out.ok); if (!own) A.export.checkedBy = c.id; // checkedBy: ayarı denetleyen satır
+        if (out.ok === false) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: own ? `${c.id}, ${out.clause}` : t('GESBAGLANTI ayarı') }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
         break;
       }
       case 'scRatio': {
@@ -697,10 +704,10 @@ function finish(A, regs, addIssue) {
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)
   if (!lfOpen && A.export && A.export.checkedBy == null && A.settings?.exportLimit != null) {
     const lim = A.settings.exportLimit;
-    A.export.limit = lim; A.export.from = 'ayar';
-    A.export.ok = exportOk(lim);
+    const ok = exportOk(lim);
+    A.export.ok = worst(A.export.ok, ok);
     A.export.checkedBy = 'ayar';
-    if (A.export.ok === false) addIssue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
+    if (ok === false) addIssue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
   }
   const sev ={ error: 0, warning: 1, unchecked: 2, info: 3 };
   A.issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));

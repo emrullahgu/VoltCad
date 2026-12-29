@@ -130,7 +130,8 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
 - **İhracat**: yalnız seçilen bağlantı noktasından şebekeye geçen işaretli güç (maxgen; şebekeden çekiliyorsa eksi). Nokta kaynak ya da kaynağın
   doğrudan beslediği tek bara ise kaynağın gücü, aynı kaynaktan beslenen birkaç baradan biri ya da tali bara ise onu besleyen dalın bara ucundaki güçtür; öteki trafoların yükü düşülmez. Tali bara
   kapalı kuplajla başka yoldan da besleniyorsa ya da nokta seçilmemişken öteki kaynaklarla toplam sınırı aşıyorsa sonuç **kontrol edilemedi**
-  olur ve neden yazılır (`GEN.INPUT`). Sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
+  olur ve neden yazılır (`GEN.INPUT`). Her ihracat kuralı kendi değeriyle, GESBAGLANTI ayarı ayrıca
+  denetlenir (değeri boş kural ayarı kullanır); özet satırında en küçük sınır yazılır. GESBAGLANTI
   ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde ihracat sınırı satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
 - **Trafo payı**: eviricilerin ΣSr'si bağlı oldukları trafonun gücüyle karşılaştırılır; kapalı kuplajla paralel çalışan trafolar birlikte
   alınır, en yüksek oran yazılır. Evirici bağlı trafonun Sr'si girilmemişse sonuç "uygun" değil **kontrol edilemedi** olur.

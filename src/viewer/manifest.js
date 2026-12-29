@@ -117,6 +117,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'ifc.js': ['xdataFields', 'nativeHooks', 'fileImporters', 'roomProviders', 'view3dProviders', 'ifcSources'], // ağ yalnız .ifc alınınca / .vcad
   'ifcout.js': ['nativeHooks'],
   'lightauto.js': ['xdataFields', 'nativeHooks'],
+  'lightning.js': ['xdataFields'], // analiz çıktısının hangi çatıya ait olduğu (yalnız yeniden hesapta kullanılır)
   'lightviz.js': ['view3dAddons'], // hesap sonucu yüzeyleri (hesap görüntüleyicide yok)
   'macros.js': ['loadHooks', 'xdataFields', 'nativeHooks', 'fileImporters'], // .vmac görüntüleyicide açılmaz
   'materials.js': ['layerRename'],
