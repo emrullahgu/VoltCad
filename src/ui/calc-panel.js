@@ -7,6 +7,7 @@ import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResis
 import { requiredQc, tanOf, stepPlan, resonance, detuned, compInputError, reactiveCheck, cosForRatio, REACTIVE_LIMITS, HUGE } from '../compensation.js';
 import { networkZ, CQ_MV, transformerZ, transformerIssue, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
 import { izCorrected, izMissText, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
+import { adiabaticOk } from '../tcc/overlays.js';
 import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
 import { ensureUid } from '../uid.js';
@@ -307,7 +308,7 @@ function renderThermal() {
   function upd() {
     const miss = missOf([['I', posOf(st.I)], ['t', posOf(st.t)], ['S', inMax(st.S, 1e4)]]);
     if (miss.length) { show(res, h('div', {}, unkEl(miss))); return; }
-    if (+st.t > 5) { show(res, h('div', {}, unkEl([t('t > 5 s: adyabatik bağıntı geçersiz')]))); return; }
+    if (!adiabaticOk(st.t)) { show(res, h('div', {}, unkEl([t('t > 5 s: adyabatik bağıntı geçersiz')]))); return; }
     const { k, kMin, Smin, Imax, ok } = thermalCheck({ Ika: +st.I, t: +st.t, key: st.kKey, S: +st.S });
     const std = SECTIONS.find((s) => s >= Smin - 1e-9);
     show(res,

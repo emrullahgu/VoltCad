@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v} (من اللوحة)",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "أكبر تيار عطل أرضي: تُقارن انتقائية العطل الأرضي (G) لوحدات ETU حتى هذا التيار. إذا كان الحقل فارغًا وكانت قيم Ik مأخوذة من اللوحة تُستخدم نتيجة KISADEVRE",
+  "Ik1 maks, toprak [kA]": "Ik1 الأقصى، أرضي [kA]",
+  "Ik maks bilinmiyor": "Ik الأقصى غير معروف",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "لم يُدخل أكبر تيار عطل أرضي (Ik1 الأقصى)",
+  "tam seçici — en büyük toprak arızası akımı {I}": "انتقائي بالكامل — أكبر تيار عطل أرضي {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "النطاقات منفصلة حتى {I}، {why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik الأدنى ({min}) أكبر من أكبر تيار عطل أرضي ({max})",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "تيار العطل {I} أقل من تيار بدء G ({pick}) للجهاز السفلي",
+  "Toprak arızası (G): {text}": "العطل الأرضي (G): {text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "تنطبق عدة صفوف مختلفة من جدول الشركة المصنعة على هذا الزوج ({list})؛ لم يُستخدم الجدول، اكتب الاسم في الصف مطابقًا لاسم الجهاز",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "تطابق صف الجدول \"{row}\" بتشابه الاسم فقط، تحقق منه",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}: أدخل قيمة أكبر من الصفر",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik الأدنى ({min} A) أكبر من Ik الأقصى ({max} A)؛ تحقق من القيم ووحداتها",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} A: أبطأ فصل {t} > {lim} s، معادلة انعدام التبادل الحراري غير صالحة — تعذّر التحقق. عند هذا التيار يجب أن تحمي حماية الحمل الزائد الكابل: In ≤ Iz و I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "احتوت هذه الدراسة على أجهزة بالمعرّف نفسه وتم فصلها: {list}. كان الإصدار السابق يحسب أحدها بدل الآخر؛ قد تكون نتائج الانتقائية والتحقق قد تغيّرت، راجعها من جديد"
+}

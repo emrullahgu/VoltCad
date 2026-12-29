@@ -98,21 +98,33 @@ export function parseSelectivityTable(text, { source = '', date = '' } = {}) {
   return out;
 }
 
-/** Tablo birleştirme: aynı (up, down) satırı yenisiyle değişir */
+const plain = (s) => String(s ?? '').trim().replace(/\s+/g, ' ');
+const soft = (s) => plain(s).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i'); // noktalama kalır: "B-10" ile "B10" ayrı üründür
+/** Tablo birleştirme: aynı (up, down) satırı yenisiyle değişir (büyük/küçük harf yok sayılır; noktalaması farklı ad ayrı satırdır) */
 export function mergeTable(base = [], add = []) {
-  const key = (r) => `${fold(r.up)}|${fold(r.down)}`;
+  const key = (r) => JSON.stringify([soft(r.up), soft(r.down)]);
   const m = new Map(base.map((r) => [key(r), r]));
   for (const r of add) m.set(key(r), r);
   return [...m.values()];
 }
 
-/** (üst, alt) çifti için tablo satırı — kimlikler katalog kimliği ya da cihaz adı olabilir; büyük/küçük harf ve noktalama yok sayılır */
+/**
+ * (üst, alt) çifti için tablo satırı — kimlikler katalog kimliği ya da cihaz adı olabilir. Birebir aynı ad önce gelir, sonra yalnız büyük/küçük harfi,
+ * en son noktalaması farklı olan (loose: true). Aynı yakınlıktaki satırlar farklı sonuç veriyorsa hangisinin bu cihaz olduğu bilinmez: {ambiguous: true, rows}.
+ */
 export function lookupSelectivity(rows, up, down) {
   if (!Array.isArray(rows) || !rows.length) return null;
-  const ids = (d) => [d?.device?.catalogId, d?.catalogId, d?.name, d?.id].filter(Boolean).map(fold).filter(Boolean);
-  const U = ids(up), D = ids(down);
+  const STEPS = [plain, soft, fold];
+  const ids = (d) => [d?.device?.catalogId, d?.catalogId, d?.name, d?.id].map((x, i) => [x, i < 2 ? 0 : i - 1]).filter(([x]) => x && fold(x)).map(([x, p]) => ({ p, f: STEPS.map((g) => g(x)) }));
+  // [yakınlık (0 birebir, 1 harf, 2 noktalama), kimliğin önceliği (katalog, ad, kayıt)]
+  const near = (v, L) => { for (let i = 0; i < STEPS.length; i++) { const s = STEPS[i](v), hit = L.filter((x) => x.f[i] === s); if (hit.length) return [i, Math.min(...hit.map((x) => x.p))]; } return null; };
+  const U = ids(up), D = ids(down), hits = [];
   if (!U.length || !D.length) return null;
-  return rows.find((r) => U.includes(fold(r.up)) && D.includes(fold(r.down))) || null;
+  for (const r of rows) { const a = near(r?.up, U), b = a && near(r?.down, D); if (b) hits.push({ r, step: Math.max(a[0], b[0]), n: Math.max(a[0], b[0]) * 10 + a[1] + b[1] }); }
+  if (!hits.length) return null;
+  const n = Math.min(...hits.map((x) => x.n)), best = hits.filter((x) => x.n === n), val = best.filter(({ r }) => r.total || r.Is_kA > 0), q = val[0] || best[0];
+  if (new Set(val.map(({ r }) => (r.total ? 'T' : +r.Is_kA))).size > 1) return { ambiguous: true, rows: val.map((x) => x.r) };
+  return q.step === 2 ? { ...q.r, loose: true } : q.r;
 }
 
 /** Tablo → CSV (dışa aktarma) */

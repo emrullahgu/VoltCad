@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v} (from the panel)",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "Maximum earth fault current: the earth fault (G) selectivity of ETUs is compared up to this current. If empty and the Ik values were taken from the panel, the KISADEVRE result is used",
+  "Ik1 maks, toprak [kA]": "Ik1 max, earth [kA]",
+  "Ik maks bilinmiyor": "Ik max unknown",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "maximum earth fault current (Ik1 max) not entered",
+  "tam seçici — en büyük toprak arızası akımı {I}": "fully selective — maximum earth fault current {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "bands separate up to {I}, {why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik min ({min}) is greater than the maximum earth fault current ({max})",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "fault current {I} is below the G pickup current ({pick}) of the downstream device",
+  "Toprak arızası (G): {text}": "Earth fault (G): {text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "Several different rows of the manufacturer table match this pair ({list}); the table was not used, write the name in the row exactly as the device name",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "Table row \"{row}\" matched only by a similar name, verify",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}: enter a value greater than zero",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik min ({min} A) is greater than Ik max ({max} A); check the values and their units",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} A: latest trip {t} > {lim} s, adiabatic equation not valid — could not be checked. At this current the cable must be protected by the overload protection: In ≤ Iz and I2 ≤ 1.45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "This study contained devices with the same ID; they have been separated: {list}. The previous version calculated them in place of each other; selectivity and check results may have changed, review them again"
+}

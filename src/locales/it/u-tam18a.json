@@ -1,0 +1,18 @@
+{
+  "{v} (panodan)": "{v} (dal quadro)",
+  "En büyük toprak arızası akımı: ETU'ların toprak arızası (G) seçiciliği bu akıma kadar karşılaştırılır. Boşsa Ik değerleri panodan alındığında KISADEVRE sonucu kullanılır": "Corrente massima di guasto a terra: la selettività di terra (G) degli ETU viene confrontata fino a questa corrente. Se è vuoto e i valori Ik provengono dal quadro, si usa il risultato di KISADEVRE",
+  "Ik1 maks, toprak [kA]": "Ik1 max, terra [kA]",
+  "Ik maks bilinmiyor": "Ik max sconosciuta",
+  "en büyük toprak arızası akımı (Ik1 maks) girilmedi": "corrente massima di guasto a terra (Ik1 max) non inserita",
+  "tam seçici — en büyük toprak arızası akımı {I}": "totalmente selettivo — corrente massima di guasto a terra {I}",
+  "{I} değerine kadar bantlar ayrık, {why}": "bande separate fino a {I}, {why}",
+  "Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük": "Ik min ({min}) è maggiore della corrente massima di guasto a terra ({max})",
+  "arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında": "la corrente di guasto {I} è inferiore alla soglia G ({pick}) del dispositivo a valle",
+  "Toprak arızası (G): {text}": "Guasto a terra (G): {text}",
+  "Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın": "Più righe diverse della tabella del produttore corrispondono a questa coppia ({list}); la tabella non è stata usata, scrivere il nome nella riga uguale a quello del dispositivo",
+  "Tablo satırı \"{row}\" yalnız ad benzerliğiyle eşleşti, doğrulayın": "La riga \"{row}\" corrisponde solo per somiglianza del nome, verificare",
+  "{ad}: sıfırdan büyük bir değer girin": "{ad}: inserire un valore maggiore di zero",
+  "Ik min ({min} A), Ik maks ({max} A) değerinden büyük; değerleri ve birimlerini denetleyin": "Ik min ({min} A) è maggiore di Ik max ({max} A); controllare i valori e le unità",
+  "{name} = {I} A: en geç açma {t} > {lim} s, adyabatik bağıntı geçerli değil — kontrol edilemedi. Bu akımda kabloyu aşırı yük koruması korumalıdır: In ≤ Iz ve I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)": "{name} = {I} A: intervento più tardivo {t} > {lim} s, equazione adiabatica non valida — impossibile verificare. A questa corrente il cavo deve essere protetto dalla protezione contro il sovraccarico: In ≤ Iz e I2 ≤ 1,45·Iz (IEC 60364-4-43 433.1)",
+  "Bu çalışmada aynı kimliği taşıyan cihazlar vardı, ayrıldı: {list}. Önceki sürüm bunları birbirinin yerine hesaplıyordu; seçicilik ve kontrol sonuçları değişmiş olabilir, yeniden bakın": "Questo studio conteneva dispositivi con lo stesso identificativo; sono stati separati: {list}. La versione precedente li calcolava uno al posto dell’altro; i risultati di selettività e di verifica possono essere cambiati, ricontrollarli"
+}
