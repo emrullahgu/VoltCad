@@ -287,6 +287,7 @@ export function renderDyn(el) {
       h('td', {}, selIn(L, 'type', [[null, '—'], ...Object.entries(LOAD_TYPES).filter(([k]) => k !== 'curve').map(([k, v]) => [k, v.label.split(' (')[0]])])),
       td(numIn(L, 't0', { style: 'width:40px' })), td(numIn(L, 'tn', { style: 'width:40px' })),
       td(numIn(o, 'tlrMax', { style: 'width:44px' })), td(numIn(o, 'perHour', { style: 'width:40px' })), td(numIn(o, 'F', { style: 'width:40px' })),
+      td(m.method === 'YD' || m.method === 'AT' ? numIn(o, m.method === 'AT' ? 'atTime' : 'ydTime', { style: 'width:44px', title: t('Yıldız-üçgen / oto-trafo zaman rölesinin geçiş süresi. Boş: geçiş yalnız geçiş hızında olur; motor o hıza ulaşamazsa kalkmaz. Hıza daha önce ulaşılırsa geçiş o anda sayılır.') }) : '—', false),
       h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { viewKey = m.key; renderDyn(el); } }, t('Grafik'))));
   };
   const kids = [
@@ -297,7 +298,7 @@ export function renderDyn(el) {
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('flicker') }, 'Flicker')),
     title(t('Ayarlar')), g,
     title(t('Motorlar (dinamik veri)')),
-    live.length ? tbl(['', t('Motor'), t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
+    live.length ? tbl(['', t('Motor'), t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', t('YD / AT geçiş süresi [s]'), ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (D) kids.push(...dynResultNodes(D, { h, f, tbl, td, title }));

@@ -111,7 +111,7 @@ Fark denklemleri (IEC 60076-7:2005 Ek C, denklem C.6–C.11; 2018 baskısında E
 Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne göre gelir, trafoya özgü değerlerle değiştirilebilir.
 Δθhr verilmezse H·gr (§8.1.2). R = Pk/P0 kaynak trafosu ve KAYIPRAPOR P0 değerinden
 (`transformerLossRatio`) alınır; "Kaynak trafosu / proje yükünü kullan" açıkken profil, proje tepe yükü / Sr oranına ölçeklenir.
-24 h çevrim dakikalık adımla (Dt ≤ τw/2) periyodik kalıcı duruma ulaşana dek tekrarlanır (en çok 10 gün). Sınırlar Tablo 4
+24 h çevrim dakikalık adımla (Dt ≤ τw/2 ve k11·τo, k22·τw, τo/k22 sabitlerinin en küçüğünün yarısı) periyodik kalıcı duruma ulaşana dek tekrarlanır (en çok 10–100 gün, adım sayısına göre). Sınırlar Tablo 4
 (dağıtım / orta / büyük güç; normal çevrimsel, uzun ve kısa süreli acil); θh > 140 °C'de gaz kabarcığı uyarısı (§7).
 "İzin verilen yük çarpanı" profili sıcak nokta sınırına ulaşana dek ölçekler (bisection).
 

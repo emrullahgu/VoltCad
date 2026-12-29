@@ -32,7 +32,7 @@ değerler yük (pano cetveli) satırındadır.<!-- /geliştirici -->
 
 | Komut | Diğer adlar | İşlev |
 |---|---|---|
-| `SURUCUYUK` | `SÜRÜCÜYÜK`, `VFDYUK`, `VFDYÜK`, `VFDLOAD` | Sağ panelde "VFD yükleri" sekmesini açar: motor / sürücülü devreler, VFD aç-kapat, giriş cos φ, spektrum, öneriler |
+| `SURUCUYUK` | `SÜRÜCÜYÜK`, `VFDYUK`, `VFDYÜK`, `VFDLOAD` | Sağ panelde "VFD yükleri" sekmesini açar: motor / sürücülü devreler, VFD aç-kapat (kapatınca önceki kalkış yöntemi — yumuşak, YD, AT — geri gelir), giriş cos φ, spektrum, öneriler |
 | `SURUCUYUKCSV` | `SÜRÜCÜYÜKCSV`, `VFDLOADCSV` | VFD listesini CSV (noktalı virgül, ondalık virgül, BOM) olarak kaydeder |
 
 Hesap → Motor ve sürücü menüsünde (şeritte aynı adlı panelde) "Sürücülü motor (VFD) yükleri", Hesap → Sonuç listeleri (CSV / XLSX)

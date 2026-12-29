@@ -154,11 +154,15 @@ export function simulateSeries(series, params, opts = {}) {
   return { ok: true, errors: [], warnings: warns, rows, L, Dt, paper, params: p, state: st };
 }
 
+/** Gün başına en çok adım (Dt ≥ 0,05 dk): daha kısa zaman sabiti trafoda anlamsızdır ve pencereyi dondurur */
+const MAX_STEPS = 28800;
 /**
  * 24 saatlik yük çevrimi (saatlik basamak). Çevrim periyodik kalıcı duruma ulaşana dek (en çok `maxDays` gün) tekrarlanır;
  * sonuç son günün değerleridir.
  * @param {object} input {profile: K[24] (p.u.), ambient: number | number[24] (°C), params, paper, Dt (min, ≤ τw/2),
  *   trafoClass ('dist'|'medium'|'large'), loading ('normal'|'longEmerg'|'shortEmerg'), maxDays}
+ * @returns {object} çözüm sayısal olarak güvenilmezse (adım sınırı, sonlu olmayan sıcaklık, yakınsamama) {ok: false, unsolved: true,
+ *   errors: [neden]}: sınırlar için ne "uygun" ne "uygun değil" yargısı verilir
  */
 export function simulateCycle(input = {}) {
   const p = normalizeParams(input.params || {});
@@ -171,8 +175,13 @@ export function simulateCycle(input = {}) {
   if (prof.length !== 24) return { ok: false, errors: [t('Yük profili 24 saatlik değer içermeli')], warnings: [] };
   const amb = Array.isArray(input.ambient) ? input.ambient.map((v) => num(v, 20)) : Array(24).fill(num(input.ambient, 20));
   if (amb.length !== 24) return { ok: false, errors: [t('Ortam sıcaklığı 24 değer ya da tek değer olmalı')], warnings: [] };
-  const Dt = Math.min(num(input.Dt, 1) > 0 ? num(input.Dt, 1) : 1, p.tauW / 2);
+  const unsolved = (why) => ({ ok: false, unsolved: true, converged: false, errors: [t('Sıcaklık ve yaşlanma kontrol edilemedi: {v}', { v: why })], warnings: [] });
+  let Dt = Math.min(num(input.Dt, 1) > 0 ? num(input.Dt, 1) : 1, p.tauW / 2);
+  // açık fark denklemi her zaman sabitinde kararlı olmalı (yalnız τw değil): adım en küçük sabitin yarısını aşmaz
+  const tMin = Math.min(p.k11 * p.tauO, p.k22 * p.tauW, p.tauO / p.k22);
+  if (Dt > tMin / 2) Dt = 1440 / Math.ceil(1440 / (tMin / 2));
   const nDay = Math.round(1440 / Dt);
+  if (!(nDay <= MAX_STEPS)) return unsolved(t('en küçük zaman sabiti {v1} dk, hesap adımı için çok kısa (k11·τo, k22·τw, τo/k22 değerlerini denetleyin)', { v1: trf(+Math.min(tMin, p.tauW).toPrecision(2), 12) }));
   const series = [];
   // i. örnek ((i−1)·Dt, i·Dt] aralığını temsil eder; saat basamağı aralığın sonuna göre seçilir
   for (let i = 0; i <= nDay; i++) { const hr = i === 0 ? 0 : Math.min(23, Math.floor((i * Dt - 1e-9) / 60)); series.push({ K: prof[hr], thetaA: amb[hr] }); }
@@ -181,7 +190,7 @@ export function simulateCycle(input = {}) {
   const meanA = amb.reduce((s, a) => s + a, 0) / 24;
   const ss = steadyState(meanK, meanA, p);
   let init = { thetaO: ss.thetaO, h1: ss.h1, h2: ss.h2 };
-  const maxDays = Math.max(1, Math.round(num(input.maxDays, 10)));
+  const maxDays = Math.max(1, Math.round(num(input.maxDays, Math.max(10, Math.min(100, Math.floor(288000 / nDay)))))); // yavaş (büyük τo) trafoda 10 gün yetmez
   let res = null, days = 0, conv = false;
   for (; days < maxDays; days++) {
     res = simulateSeries(series, p, { Dt, paper: input.paper, init });
@@ -191,6 +200,8 @@ export function simulateCycle(input = {}) {
     if (d < 0.01) { conv = true; days++; break; }
   }
   const rows = res.rows;
+  if (rows.some((r) => !Number.isFinite(r.thetaH) || !Number.isFinite(r.thetaO))) return unsolved(t('hesap sonlu bir sıcaklık vermedi'));
+  if (!conv) return unsolved(t('çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı', { maxDays }));
   let maxH = rows[0], maxO = rows[0];
   for (const r of rows) { if (r.thetaH > maxH.thetaH) maxH = r; if (r.thetaO > maxO.thetaO) maxO = r; }
   const Lmin = res.L; // gün başına dakika
@@ -205,7 +216,6 @@ export function simulateCycle(input = {}) {
     { key: 'o', label: t('Üst yağ (°C)'), value: maxO.thetaO, limit: lim.o, ok: lim.o == null ? null : maxO.thetaO <= lim.o + 1e-9 },
   ];
   const warnings = [...(res.warnings || [])];
-  if (!conv) warnings.push(t('Çevrim {maxDays} günde periyodik kalıcı duruma ulaşmadı — son günün değerleri gösteriliyor', { maxDays }));
   if (maxH.thetaH > BUBBLE_TEMP) warnings.push(t('Sıcak nokta {v1} °C > {BUBBLE_TEMP} °C: gaz kabarcığı oluşumu riski (IEC 60076-7 §7)', { v1: trf(maxH.thetaH, 1), BUBBLE_TEMP }));
   if (Vavg > 1 + 1e-9) warnings.push(t('Ortalama göreli yaşlanma V = {v1} > 1: günlük ömür tüketimi anma değerinin üstünde', { v1: trf(Vavg, 2) }));
   // saatlik özet
@@ -224,7 +234,7 @@ export function simulateCycle(input = {}) {
 
 /**
  * Sıcak nokta sınırını aşmadan izin verilen en büyük profil ölçeği (tepe K): profil·k ile benzetim, bisection.
- * @returns {number|null} k (profil çarpanı)
+ * @returns {number|null} k (profil çarpanı); benzetimlerden biri çözülemezse null
  */
 export function maxProfileScale(input, { limitH = null, tol = 0.002 } = {}) {
   const base = simulateCycle(input);
@@ -232,10 +242,14 @@ export function maxProfileScale(input, { limitH = null, tol = 0.002 } = {}) {
   const lim = limitH ?? base.lim.h ?? 120;
   const run = (k) => simulateCycle({ ...input, profile: input.profile.map((v) => v * k) });
   let lo = 0, hi = 3;
-  if (run(hi).maxThetaH <= lim) return hi;
+  const top = run(hi);
+  if (!top.ok) return null;
+  if (top.maxThetaH <= lim) return hi;
   for (let i = 0; i < 40 && hi - lo > tol; i++) {
     const m = (lo + hi) / 2;
-    if (run(m).maxThetaH <= lim) lo = m; else hi = m;
+    const r = run(m);
+    if (!r.ok) return null;
+    if (r.maxThetaH <= lim) lo = m; else hi = m;
   }
   return lo;
 }

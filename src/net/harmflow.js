@@ -611,6 +611,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
   const pccNode = hnet.shunts.find((s) => s.id === hnet.pcc)?.node ?? null;
   // baralar (kaynak düğümlerinden yalnız PCC)
   const buses = [];
+  const noVlim = [], noPlan = []; // sınırı olmayan baralar: uygun denmez, aşağıda nedeniyle yazılır
   hnet.nodes.forEach((nd, k) => {
     if (nd.kind === 'load' || !nd.on || (nd.kind === 'source' && nd.id !== pccNode)) return;
     if (P.idx[k] === -2) return;
@@ -626,7 +627,12 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const planBad = lvl ? orders.filter((h) => { const L = planningLevel(iec, lvl, h); return L != null && pct[h] > L + 1e-9; }) : [];
     const pThd = lvl ? planningThd(iec, lvl) : null;
     const missing = missOf(nd), unk = missing.length > 0;
-    const b = { id: nd.id, name: nd.name, missing, kind: nd.kind, Un: nd.Un, U1, V: Vh, pct, THDv, worst, lim: vl, okThd: vl ? judge(THDv <= vl.thd + 1e-9, unk) : null, badV, level: lvl, planThd: pThd, planBad, okPlanThd: pThd != null ? judge(THDv <= pThd + 1e-9, unk) : null };
+    // Planlama yargısı IEEE 519'dan ayrıdır: AG'de aranmaz (planned: false); seviyesi tanımsız mertebe ya da THD varsa null
+    const planned = nd.Un > 1000, planGap = planned && (pThd == null || orders.some((h) => pct[h] > 1e-9 && planningLevel(iec, lvl, h) == null));
+    if (orders.length && !vl) noVlim.push(nd);
+    if (orders.length && planGap) noPlan.push(nd);
+    const b = { id: nd.id, name: nd.name, missing, kind: nd.kind, Un: nd.Un, U1, V: Vh, pct, THDv, worst, lim: vl, okThd: vl ? judge(THDv <= vl.thd + 1e-9, unk) : null, badV, level: lvl, planThd: pThd, planBad, okPlanThd: pThd != null ? judge(THDv <= pThd + 1e-9, unk) : null, planned };
+    b.okPlan = planned ? judge(!planBad.length && !(pThd != null && THDv > pThd + 1e-9), unk || planGap) : null;
     buses.push(b);
     if (b.okThd === false) issue('thdv', 'error', `${nd.name}: THDv %${nf(THDv, 2)} > %${nf(vl.thd, 1)} (IEEE 519, ${vl.label})`, [nd.id], { THDv, lim: vl.thd });
     if (vl && badV.length) issue('vh', 'error', t('{name}: {badV}. gerilim harmonikleri bireysel sınırı (%{ind}) aşıyor', { name: nd.name, badV: badV.join(', '), ind: nf(vl.ind, 1) }), [nd.id], { h: badV });
@@ -688,11 +694,18 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const applies = ieee ? currentApplies(ieee, Un) : false;
     const cls = applies ? currentClass(ieee, ratio) : null;
     const pccMiss = missOf(nd), pccUnk = pccMiss.length > 0;
-    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: sh.ground ? null : lim == null || p == null ? true : judge(p <= lim + 1e-9, pccUnk) }; });
+    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: sh.ground || lim == null || p == null ? null : judge(p <= lim + 1e-9, pccUnk) }; });
     const TDD = IL > 0 ? ((kd * Math.sqrt(s2)) / IL) * 100 : null;
     pcc = { ...row, missing: pccMiss, Un, Z1, Isc, Sk: Isc ? (SQ3 * Un * Isc) / 1e6 : null, IL, ILsrc, kd, ratio, cls, TDD, tddOk: cls && TDD != null ? judge(TDD <= cls.tdd + 1e-9, pccUnk) : null, rows, badI: rows.filter((r) => r.ok === false).map((r) => r.h), Zh: R.Zsrc[sh.id] || [] };
     if (pcc.tddOk === false) issue('tdd', 'error', `PCC (${sh.name}): TDD %${nf(TDD, 2)} > %${nf(cls.tdd, 1)} (IEEE 519, Isc/IL = ${nf(ratio, 0)})`, [sh.node], { TDD, lim: cls.tdd });
     if (pcc.badI.length) issue('ih', 'error', t('PCC ({name}): {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { name: sh.name, badI: pcc.badI.join(', ') }), [sh.node], { h: pcc.badI });
+  }
+  const noLimit = (std, id, reason) => issue('noLimit', 'unchecked', t('Harmonik sınırı kontrol edilemedi — {reason}', { reason }), id ? [id] : [], { std });
+  const namesOf = (L) => L.map((n) => n.name).join(', ');
+  if (noVlim.length) noLimit('ieeeV', noVlim[0].id, t('IEEE 519 profilinde bu gerilim için gerilim sınırı yok: {names}', { names: namesOf(noVlim) }));
+  if (noPlan.length) noLimit('plan', noPlan[0].id, t('"{profile}" profilinde planlama seviyesi eksik: {names}', { profile: iec?.name || '—', names: namesOf(noPlan) }));
+  if (pcc && !pcc.ground && orders.length && pcc.rows.some((r) => r.lim == null || r.pctIL == null)) {
+    noLimit('ieeeI', pcc.node, !(pcc.IL > 0) ? t('PCC ({name}): IL (en büyük talep akımı) yok', { name: pcc.name }) : t('PCC ({name}): bu gerilim ya da Isc/IL oranı için IEEE 519 akım sınırı yok', { name: pcc.name }));
   }
   if (!hnet.pcc) issue('noPcc', 'info', t('PCC için empedanslı kaynak yok — IEEE 519 akım (TDD) ve emisyon denetimi yapılmadı'));
   // emisyon tahsisi (IEC TR 61000-3-6 aşama 2)

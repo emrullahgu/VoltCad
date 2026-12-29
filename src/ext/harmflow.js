@@ -18,7 +18,7 @@ import {
 } from '../net/harmflow.js';
 import { designFilter, setFilterType, FILTER_TYPES, DETUNED_P, TUNED_HN } from '../net/filters.js';
 import { BUILTIN_LIMITS } from '../net/harmlimits.js';
-import { harmflowCsv, harmflowReport, scanSvg, HF_ASSUMPTIONS, busOk, fmt as fmtTR } from '../net/harmreport.js';
+import { harmflowCsv, harmflowReport, scanSvg, HF_ASSUMPTIONS, busOk, emisOk, fmt as fmtTR } from '../net/harmreport.js';
 import { HFLOW_PACK, setHarmflowStudyProvider } from '../rules/harmflow.js';
 import { registerPack, getPack } from '../rules.js';
 import { parseSpectrumCsv } from '../harmonics.js';
@@ -316,7 +316,7 @@ function resultNodes(S, { h, f, tbl, td, title }) {
   out.push(tbl([t('Bara'), 'Un V', 'THDv %', t('Sınır %'), t('En büyük Vh'), t('Planlama'), ''], S.buses.map((b) => {
     const ok = busOk(b), bad = ok === false;
     return h('tr', { 'data-bus': b.id }, td(b.name, false), td(f(b.Un, 0)), h('td', { style: 'text-align:right', class: bad ? 'bad' : '' }, f(b.THDv, 2)), td(f(b.lim?.thd, 1)),
-      td(b.worst ? `h${b.worst.h}: %${f(b.worst.pct, 2)}` : '—'), td(b.level ? (b.planBad.length || b.okPlanThd === false ? t('{level} aşım', { level: b.level }) : ok == null ? t('kontrol edilemedi') : t('{level} uygun', { level: b.level })) : '—', false), td(mark(ok), false));
+      td(b.worst ? `h${b.worst.h}: %${f(b.worst.pct, 2)}` : '—'), td(b.planned ? (b.okPlan === false ? t('{level} aşım', { level: b.level }) : b.okPlan ? t('{level} uygun', { level: b.level }) : t('kontrol edilemedi')) : '—', false), td(mark(ok), false));
   })));
   const br = [...S.branches].filter((b) => b.THDi != null).sort((a, b) => (b.Ihrms || 0) - (a.Ihrms || 0));
   out.push(title(t('Dallar — I1, Irms, THDi, K-faktörü, nötr')));
@@ -326,7 +326,7 @@ function resultNodes(S, { h, f, tbl, td, title }) {
   if (p) {
     out.push(title(`PCC — ${p.name}`));
     if (p.ground) out.push(h('div', { 'data-hf': 'nosource', style: `color:${SEVC.unchecked};font-size:11px` }, `? ${t('{name}: kaynak verisi yok', { name: p.name })} — ${t('kontrol edilemedi')}`));
-    out.push(h('div', { style: 'font-size:11px' }, t('Sk ≈ {Sk} MVA · Isc ≈ {Isc} A · IL = {IL} A ({src}){kd} · Isc/IL = {ratio}{cls} · TDD %{TDD}{lim}', { Sk: f(p.Sk, 2), Isc: f(p.Isc, 0), IL: f(p.IL, 1), src: p.ILsrc === 'user' ? t('kullanıcı') : p.ILsrc === 'lf' ? t('yük akışı') : t('bağlı yük'), kd: p.kd != null && p.kd < 1 ? t(' · Ih ×{kd} (eşzamanlılık)', { kd: f(p.kd, 3) }) : '', ratio: f(p.ratio, 0), cls: p.cls ? ` (${p.cls.label})` : '', TDD: f(p.TDD, 2), lim: p.cls ? t(' / sınır %{tdd}', { tdd: f(p.cls.tdd, 1) }) : '' })));
+    out.push(h('div', { style: 'font-size:11px' }, t('Sk ≈ {Sk} MVA · Isc ≈ {Isc} A · IL = {IL} A ({src}){kd} · Isc/IL = {ratio}{cls} · TDD %{TDD}{lim}', { Sk: f(p.Sk, 2), Isc: f(p.Isc, 0), IL: f(p.IL, 1), src: p.ILsrc === 'user' ? t('kullanıcı') : p.ILsrc === 'lf' ? t('yük akışı') : t('bağlı yük'), kd: p.kd != null && p.kd < 1 ? t(' · Ih ×{kd} (eşzamanlılık)', { kd: f(p.kd, 3) }) : '', ratio: f(p.ratio, 0), cls: p.cls ? ` (${p.cls.label})` : '', TDD: f(p.TDD, 2), lim: p.cls ? t(' / sınır %{tdd}', { tdd: f(p.cls.tdd, 1) }) : p.rows.length ? ` — ${t('kontrol edilemedi')}` : '' })));
     out.push(tbl(['h', 'Ih A', '% IL', t('Sınır %'), ''], p.rows.map((x) => h('tr', {}, td(x.h), td(f(x.I, 2)), td(f(x.pctIL, 2)), td(f(x.lim, 2)), td(mark(x.ok), false)))));
   }
   if (S.caps.length) {
@@ -342,7 +342,7 @@ function resultNodes(S, { h, f, tbl, td, title }) {
   if (e?.lv) out.push(title(t('Emisyon tahsisi')), h('div', { class: 'note' }, t('Yapılmadı: {v}.', { v: e.errors[0] })));
   else if (e) {
     out.push(title(t('Emisyon tahsisi (aşama 2, {level}{v}, Si/St = {ratio})', { level: e.level, v: e.usLevel ? t(' / üst {usLevel}', { usLevel: e.usLevel }) : '', ratio: f(e.ratio, 4) })));
-    out.push(tbl(['h', 'α', 'L %', 'G_h %', 'E_U %', 'Vh %', 'E_I A', 'Ih A', ''], e.rows.map((x) => h('tr', {}, td(x.h), td(f(x.alpha, 1)), td(f(x.L, 2)), td(f(x.G, 3)), td(f(x.EU, 3)), td(f(x.V, 3)), td(f(x.EI, 2)), td(f(x.I, 2)), td(x.okV === false || x.okI === false ? '✖' : x.EU == null ? '—' : mark(x.okV), false)))));
+    out.push(tbl(['h', 'α', 'L %', 'G_h %', 'E_U %', 'Vh %', 'E_I A', 'Ih A', ''], e.rows.map((x) => h('tr', {}, td(x.h), td(f(x.alpha, 1)), td(f(x.L, 2)), td(f(x.G, 3)), td(f(x.EU, 3)), td(f(x.V, 3)), td(f(x.EI, 2)), td(f(x.I, 2)), td(mark(emisOk(x)), false)))));
   }
   return out;
 }

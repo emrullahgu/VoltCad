@@ -231,7 +231,7 @@ function txEditor(h, st, rebuild) {
     const I = txInput(tx, pd);
     const r = simulateCycle(I);
     out.replaceChildren();
-    if (!r.ok) { out.append(h('div', { class: 'bad' }, ...r.errors.map((e) => h('div', {}, e)))); return; }
+    if (!r.ok) { out.append(h('div', r.unsolved ? { style: 'color:var(--unchecked)' } : { class: 'bad' }, ...r.errors.map((e) => h('div', {}, e)))); return; }
     const box = h('div', {}, svgNode(agingChartSvg(r, { dark: !isLightTheme() })));
     const tr = (a, b, cls) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right', class: cls || '' }, b));
     out.append(box, h('table', { class: 'count-table', style: 'font-size:11px', 'data-tx': 'sum' }, h('tbody', {},
@@ -242,7 +242,7 @@ function txEditor(h, st, rebuild) {
       tr(t('Ortalama göreli yaşlanma V (ref. {paper} °C)', { paper: refTemp(r.paper) }), fmt(r.Vavg, 3), r.Vavg > 1 ? 'bad' : I._sample ? '' : 'ok'),
       tr(t('Günlük ömür kaybı'), t('{v} h (anma: 24 h)', { v: fmt(r.Lh, 2) })),
       ...r.checks.map((c) => tr(t('Sınır: {label}', { label: c.label }), c.limit == null ? t('sınır yok') : `${fmt(c.value, 2)} / ${fmt(c.limit, 2)} ${I._sample ? '' : c.ok ? '✓' : '✗'}`, c.ok === false ? 'bad' : '')),
-      tr(t('Çözüm'), t('Dt = {Dt} dk, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: r.converged ? '' : t(' (yakınsamadı)') })))),
+      tr(t('Çözüm'), t('Dt = {Dt} dk, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: '' })))),
     I._sample ? h('div', { style: 'color:var(--unchecked)' }, t('Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)')) : '',
     ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
   };
