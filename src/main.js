@@ -23,7 +23,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, symbolPts, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 import { driftKeys, PLACED } from './panelmark.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
@@ -1541,7 +1541,7 @@ app.circuitAssign = async () => {
     for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((isRoutePoly(e) && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) { ch.push({ id, before: structuredClone(e), after: null }); if (e.type === 'TEXT') oldH ||= e.textHeight; } } // yenilenen etiket boyunu korur
     const all = collectCircuits(doc).circuits.get(key);
     lone = !all && ch.some((c) => isRoutePoly(c.before) && !c.after); // elle geçilmiş mevcut linye: silindiği söylenir
-    const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
+    const pts = [...new Map([...(all?.cells.flat() || []), ...ids.flatMap((id) => symbolPts(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
     if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
     const pr = panelByName(res.pano), row = pr?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));

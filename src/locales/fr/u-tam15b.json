@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Circuits sans puissance saisie : {list}. La puissance d’utilisation n’est qu’une limite inférieure ; aucun transformateur n’est recommandé pour cette charge. Saisissez les puissances dans PANO",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "L’unité de la colonne « {head} » ne peut pas être convertie pour ce champ",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Valeur non comprise : {list}. Aucune recherche effectuée ; écrivez le nombre avec son unité (p. ex. 16A, 6,5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "Le CSV ne peut pas contenir ces données (nombre de fiches entre parenthèses) : {list}. Elles manqueront à la réimportation du fichier, et des fiches comme les batteries et les redresseurs pourront ne pas être importées du tout. Pour tout conserver, choisissez le format JSON ; si vous voulez quand même un CSV, appuyez de nouveau sur « {button} ».",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "Courant assigné du DDR insuffisant : {id} au plus {In} A < {need} A (protection du circuit ou courant de charge)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Fiche du catalogue non utilisée, elle ne contient pas ce courant assigné ; appareil non vérifiable : {list}",
+  "Talep verisi değişti: {x}": "Données de demande modifiées : {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field} : l’unité de la colonne « {head} » ne peut pas être convertie, colonne non importée",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id} : pas de courant assigné du DDR dans la fiche du catalogue, son adéquation au circuit n’a pas pu être vérifiée",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id} : pas de nombre de pôles dans la fiche du catalogue, son adéquation au triphasé n’a pas pu être vérifiée",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id} : sur un circuit monophasé, le DDR doit avoir au moins 2 pôles"
+}

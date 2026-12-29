@@ -157,7 +157,7 @@ export function withSection(cable, { S, Spe = null, SN = null, three = null }) {
 
 const typeCode = (s, p) => (/\p{L}[\p{L}\p{N}]*/u.exec(p ? `${s.slice(0, p.at[0])} ${s.slice(p.at[1])}` : s)?.[0] || '').toUpperCase();
 /** İki ad aynı kabloyu mu anlatıyor (tip kodu, damar, kesit); gerilim eki, boşluk ve paralel sayısı fark değildir */
-function sameCable(a, b) {
+export function sameCable(a, b) {
   const x = stripParallel(a).trim(), y = stripParallel(b).trim(), p = parseCableText(x), q = parseCableText(y);
   if (typeCode(x, p) !== typeCode(y, q) || !p !== !q) return false;
   return !p || (p.S === q.S && p.cores === q.cores && String(p.extras) === String(q.extras));

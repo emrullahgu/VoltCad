@@ -9,10 +9,10 @@
 // Sınırlar ve sembol güçleri kullanıcı girdisidir (proje kabulü); bu modül hiçbir yönetmelik sınırı varsaymaz.
 import { labelDrift, labelUpdates } from './routelabel.js';
 import { panelStep } from './panelkeys.js';
-import { insXY, ocsMatrix, ocsApply } from './ocs.js';
+import { ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, nestedRoutes, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap, typeSummary,
+  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, nestedRoutes, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap, typeSummary, symbolPts,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
@@ -58,7 +58,7 @@ export const symbolCount = (e) => Math.max(1, e.columnCount || 1) * Math.max(1, 
 /**
  * Seçimdeki yük sembollerinden gruplama girdisi.
  * @param {Map|object} power sembol türü anahtarı (typeKey) → güç [W/adet]
- * @returns {{items: {id, cat, key, label, pt, n, unitW, W}[], missing: {key, label, cat, n}[]}}
+ * @returns {{items: {id, cat, key, label, pt, pts: her sembolün yeri, n, unitW, W}[], missing: {key, label, cat, n}[]}}
  */
 export function loadItems(doc, ids, power) {
   const get = (k) => (power instanceof Map ? power.get(k) : power?.[k]);
@@ -72,11 +72,15 @@ export function loadItems(doc, ids, power) {
       m.n += n; missing.set(t.key, m);
       continue;
     }
-    items.push({ id, cat: planCat(e), key: t.key, label: t.label, pt: insXY(e), n, unitW: +pw, W: +pw * n });
+    const pts = symbolPts(e);
+    items.push({ id, cat: planCat(e), key: t.key, label: t.label, pt: pts[0], pts, n, unitW: +pw, W: +pw * n });
   }
   return { items, missing: [...missing.values()] };
 }
 
+const ptsOf = (i) => i.pts || [i.pt];
+/** Noktalar içinde p'ye en yakını: {i, d} */
+function nearestPt(p, l, ortho) { let b = 0, d = Infinity; for (let i = 0; i < l.length; i++) { const x = routeDist(p, l[i], ortho); if (x < d - EPS) { d = x; b = i; } } return { i: b, d }; }
 const itemOrder = (a, b) => a.pt[0] - b.pt[0] || a.pt[1] - b.pt[1] || natural(a.id, b.id);
 
 /**
@@ -91,7 +95,7 @@ export function planCircuits(items, start, { limits = {}, ortho = true, angle = 
   const present = [...new Set(items.map((i) => i.cat))];
   const cats = [...catOrder.filter((c) => present.includes(c)), ...present.filter((c) => !catOrder.includes(c)).sort()];
   const ang = ortho ? +angle || 0 : 0;
-  const U = new Map(items.map((i) => [i, rot(i.pt, -ang)])); // KKS eksenlerinde konum (circuitRoute ile aynı hesap)
+  const U = new Map(items.map((i) => [i, ptsOf(i).map((p) => rot(p, -ang))])); // KKS eksenlerinde konum (circuitRoute ile aynı hesap)
   const start0 = rot(start, -ang);
   const out = [];
   for (const cat of cats) {
@@ -103,12 +107,13 @@ export function planCircuits(items, start, { limits = {}, ortho = true, angle = 
       let cur = start0;
       while (rest.length) {
         let bi = 0, bd = Infinity;
-        for (let i = 0; i < rest.length; i++) { const d = routeDist(cur, U.get(rest[i]), ortho); if (d < bd - EPS) { bd = d; bi = i; } }
+        for (let i = 0; i < rest.length; i++) { const { d } = nearestPt(cur, U.get(rest[i]), ortho); if (d < bd - EPS) { bd = d; bi = i; } }
         const it = rest[bi];
         const fits = c.n + it.n <= maxN && c.W + it.W <= maxW + EPS;
         if (!fits && c.items.length) break;
         rest.splice(bi, 1);
-        c.items.push(it); c.ids.push(it.id); c.n += it.n; c.W += it.W; cur = U.get(it);
+        c.items.push(it); c.ids.push(it.id); c.n += it.n; c.W += it.W;
+        for (const l = [...U.get(it)]; l.length;) cur = l.splice(nearestPt(cur, l, ortho).i, 1)[0]; // dizi eklemede hat bütün sembolleri dolaşır
         // tek başına sınırı aşan sembol (ör. dizi ekleme) kendi devresine konur ve işaretlenir
         if (!fits) { c.over = { count: it.n > maxN, W: it.W > maxW + EPS }; break; }
       }
@@ -124,7 +129,7 @@ export function planCircuits(items, start, { limits = {}, ortho = true, angle = 
  * sonuç geri döndürülür; sembol ve pano noktaları özgün koordinatlarıyla korunur).
  */
 export function circuitRoute(start, items, ortho = true, angle = 0) {
-  const pts = [...new Map(items.map((i) => [i.pt.join(','), i.pt])).values()];
+  const pts = [...new Map(items.flatMap(ptsOf).map((p) => [p.join(','), p])).values()];
   const ang = ortho ? +angle || 0 : 0;
   if (!ang) return routePoints(start, pts, ortho);
   const src = [start, ...pts], loc = src.map((p) => rot(p, -ang));
@@ -289,7 +294,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
   for (const [key, c] of existing) {
     if (!c.ids.some((id) => planIds.has(id))) continue;
     oldPanos.add(c.pano);
-    const rem = c.ids.map((id, i) => ({ id, pt: c.pts[i] })).filter((x) => !planIds.has(x.id));
+    const rem = c.ids.map((id, i) => ({ id, pts: c.cells[i] })).filter((x) => !planIds.has(x.id));
     const r = idx.get(key);
     const firstRoute = r?.routes.map((id) => doc.items.get(id)?.e).find((e) => e?.vertices?.length);
     const hadLabel = !!r?.labels.length;
@@ -356,9 +361,9 @@ export function leftCircuitChanges(doc, ids, keep, { newId, ortho = true, textHe
     const r = idx.get(key);
     if (key === keep || !r?.routes.length || !c.ids.some((id) => moved.has(id))) continue;
     const first = r.routes.map((id) => doc.items.get(id).e).find((e) => e.vertices?.length);
-    const rem = c.ids.map((id, i) => ({ id, pt: c.pts[i] })).filter((x) => !moved.has(x.id));
-    const own = rem.length ? r.routes.filter((id) => !c.ids.some((s, i) => moved.has(s) && onRoute(doc.items.get(id).e, c.pts[i]))) : [];
-    const kept = own.length < r.routes.length && rem.every((x) => own.some((id) => onRoute(doc.items.get(id).e, x.pt))) ? new Set(own) : new Set();
+    const rem = c.ids.map((id, i) => ({ id, pts: c.cells[i] })).filter((x) => !moved.has(x.id));
+    const own = rem.length ? r.routes.filter((id) => !c.ids.some((s, i) => moved.has(s) && c.cells[i].some((p) => onRoute(doc.items.get(id).e, p)))) : [];
+    const kept = own.length < r.routes.length && rem.every((x) => x.pts.every((p) => own.some((id) => onRoute(doc.items.get(id).e, p)))) ? new Set(own) : new Set();
     // etiket en yakın güzergâhınındır; kalan yolun tek etiketi silinmez
     if (kept.size) for (const id of r.labels) if (kept.has(nearestRoute(doc, r.routes, doc.items.get(id).e))) kept.add(id);
     for (const id of new Set([...r.routes, ...r.labels])) if (!kept.has(id)) out.push({ id, before: clone(doc.items.get(id).e), after: null });
@@ -426,18 +431,19 @@ const rowsNth = (rows) => { const n = new Map(); return (rows || []).map((r) => 
 /** AUTODEVRE'nin pano cetvelinde yaptığı değişiklik: eklenen satırlar ve değişen alanlar (önce → sonra) */
 export function panelDiff(before, after) {
   const b = new Map(rowsNth(before.circuits).map((x) => [x.key, x.r]));
-  const added = [], changed = [];
+  const added = [], changed = [], addedNth = [];
   for (const { r, no, nth, key } of rowsNth(after.circuits)) {
     const o = b.get(key);
-    if (!o) { added.push(clone(r)); continue; }
+    if (!o) { added.push(clone(r)); addedNth.push(nth); continue; }
     for (const k of new Set([...Object.keys(o), ...Object.keys(r)])) if (!same(o[k], r[k])) changed.push({ no, ...(nth ? { nth } : {}), field: k, from: clone(o[k]), to: clone(r[k]) });
   }
   const fa = before.feeder || {}, fb = after.feeder || {}, feeder = [...new Set([...Object.keys(fa), ...Object.keys(fb)])].filter((k) => !same(fa[k], fb[k])).map((k) => ({ field: k, from: clone(fa[k]), to: clone(fb[k]) }));
-  return { name: after.name, added, changed, ...(feeder.length ? { feeder } : {}) };
+  return { name: after.name, added, changed, ...(addedNth.some(Boolean) ? { addedNth } : {}), ...(feeder.length ? { feeder } : {}) };
 }
 /**
  * Farkı geri alır (dir = 'undo') ya da yeniden uygular ('redo'). Yalnız AUTODEVRE'nin bıraktığı değerde duran alanlara
- * dokunulur: aradaki elle düzenlemeler korunur. Geri almada eklenen satırlar kaldırılır.
+ * dokunulur: aradaki elle düzenlemeler korunur. Geri almada eklenen satırlar kaldırılır; başka yoldan değişmiş satır saklanır
+ * ve yinelemede o hâliyle gelir. Numarayı sonradan almış başka satıra (çizimden gelmemiş) dokunulmaz.
  */
 export function applyPanelDiff(pn, d, dir) {
   const back = dir === 'undo';
@@ -450,9 +456,13 @@ export function applyPanelDiff(pn, d, dir) {
     if (to === undefined) delete r[c.field]; else r[c.field] = clone(to);
   }
   if (back) {
-    for (const a of d.added) { const i = pn.circuits.findIndex((r) => String(r.no) === String(a.no)); if (i >= 0) pn.circuits.splice(i, 1); }
+    d.taken = [];
+    for (let k = d.added.length - 1; k >= 0; k--) { // sondan: yinelenen numarada eklenen satır öncekilerden sonradır
+      const a = d.added[k], r = find(String(a.no), d.addedNth?.[k]);
+      if (r && !(a._ciz?.P != null && r._ciz?.P == null)) d.taken[k] = clone(pn.circuits.splice(pn.circuits.indexOf(r), 1)[0]);
+    }
   } else {
-    for (const a of d.added) if (!find(String(a.no))) pn.circuits.push(clone(a));
+    d.added.forEach((a, k) => { if (!find(String(a.no), d.addedNth?.[k]) && (!d.taken || d.taken[k])) pn.circuits.push(clone(d.taken?.[k] || a)); });
     if (d.added.length) pn.circuits.sort(byNo); // yalnız değer değiştiyse kullanıcının satır sırası korunur
   }
   return pn;

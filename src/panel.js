@@ -2,7 +2,7 @@
 import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, MAGNETIC, groupModesOut } from './ampacity.js';
-import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice, mainLet, class3Icn } from './selectivity.js';
+import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, recordMisfits, catalogRecord, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice, mainLet, class3Icn } from './selectivity.js';
 export { mainOwnDevice };
 import { iiLowX, assumedIi, tripModel, tripIa, noTripI, overloadSet } from './tcc/devices.js';
 import { breakingCapacity } from './catalog.js';
@@ -291,7 +291,7 @@ export function computePanel(pn, virtual = []) {
     if (!(lim > 0)) missing.push('lim');
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;
-    const dc = { ...c, ...devRec, kind, InUsed: In }, rs = rowRecordState(dc, null, In || 1) /* In henüz bilinmese de kaydın Icn'i geçerlidir */, rcn = rs?.state === 'ok' ? breakingCapacity(rs.rec) : null, icn = rcn ?? posOf(c.Icn) /* kayıttan yazılmış ya da elle girilmiş değer */;
+    const dc = { ...c, ...devRec, kind, InUsed: In }, rs = rowRecordState(dc, null, In || catalogRecord(dc.catalogId)?.electrical?.In?.[0] || 1) /* In henüz bilinmese de kaydın Icn'i geçerlidir */, rcn = rs?.state === 'ok' ? breakingCapacity(rs.rec) : null, icn = rcn ?? posOf(c.Icn) /* kayıttan yazılmış ya da elle girilmiş değer */;
     if (!(+c.In > 0)) dc.i2t = null; // I²t tek bir şalterindir: In otomatikken yükle birlikte şalter de değişir
     if (c.ecl) dc.icn3 = class3Icn(c.ecl, icn > 0 ? icn : pn.Icn);
     const ownDev = rowOwnDevice(dc), Ir = overloadSet(ownDev) /* ayarlı şalterde aşırı yük sınırı gövde anma akımı değil Ir'dir */, amp = ampCheck(pn, c, three ? 3 : 2, Ir ?? In);
@@ -308,6 +308,7 @@ export function computePanel(pn, virtual = []) {
       row.IiUsed = x > 0 ? x * ownDev.device.In : null; row.IiAssumed = assumedIi(ownDev)?.[1] === 10;
     }
     if (rs && rs.state !== 'ok' && !dc.tcc) row.recIssue = { id: rs.id, state: rs.state };
+    const misfit = recordMisfits(dc, { three, In: Ir ?? In, Ib: r.I }); if (misfit.length) row.recMisfit = misfit;
     if (icn > 0) { row.icnRec = icn; if (rcn == null) row.icnTyped = true; }
     if (dc.icn3) row.icn3 = dc.icn3;
     if (kind === 'motor' && !c.virtual && In && row.I != null) row.motor = motorCheck(row);
@@ -373,6 +374,7 @@ export function computePanel(pn, virtual = []) {
   if (nl) res.netLoad = { ...nl, over: nl.I > Iown + 1e-9 };
   const ms = mainRecordState(pn, main), mi = ms?.state === 'ok' ? breakingCapacity(ms.rec) : null;
   if (ms && ms.state !== 'ok') res.mainRecIssue = { id: ms.id, state: ms.state };
+  const mm = recordMisfits({ catalogId: pn.mainCatalogId }, { three: true }); if (mm.length) res.mainMisfit = mm;
   // kesme kapasitesi kaydında en düşük olan cihaz (kA); pano Icn değerinden küçükse denetim onunla yapılır (icnStatus)
   for (const q of [...(mi > 0 ? [{ icn: mi, no: null }] : []), ...rows.filter((r) => r.icnRec > 0).map((r) => ({ icn: r.icnRec, no: String(r.no), ...(r.icnTyped ? { typed: true } : {}) }))]) if (!(res.icnDev?.icn <= q.icn)) res.icnDev = q;
   if (posOf(pn.Ze) != null) res.Ik1min = (CMIN * (+pn.U1 || 230)) / +pn.Ze;

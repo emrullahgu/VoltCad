@@ -11,7 +11,7 @@
 //   4. katman: proje > kullanıcı kütüphanesi > jenerik; "tipik değer" (jenerik) kayıtlar aynı puanda geride.
 // Seçim mühendislik kararıdır: liste öneridir; seçilen kaydın kaynağı (jenerik/tipik ya da üretici verisi) her satırda yazılır.
 // Kurallar EPLAN "fonksiyon şablonu + teknik veri" fikrinden esinlenmiştir (yalnız fikir; veri / biçim alınmadı).
-import { functionQuery, KINDS, recordSummary, breakingCapacity, CIRCUIT_DEVICE_KINDS } from './catalog.js';
+import { functionQuery, KINDS, recordSummary, breakingCapacity, CIRCUIT_DEVICE_KINDS, groupedNum } from './catalog.js';
 import { contactCounts } from './devices.js';
 import { getTag } from './devtag.js';
 import { t, tc, tn } from './i18n.js';
@@ -36,9 +36,14 @@ export const REQ_FIELDS = [
 /** Şema özniteliği adları (işlevin ana sembolünde): bobin gerilimi, anma / yük akımı, kısa devre akımı */
 export const ATTR = { Uc: ['UC', 'BOBIN', 'BOBINGERILIMI', 'COIL'], In: ['IN', 'ANMA'], Ib: ['IB', 'YUK'], Ik: ['IK', 'IKMAX'] };
 
-const num = (v) => {
+const num = (v, key) => {
   if (v == null || v === '') return null;
   if (typeof v !== 'number' && !/\d/.test(String(v))) return null;
+  if (typeof v !== 'number') {
+    const m = /^\s*(\d+(?:[.,]\d+)*)\s*(k|m)?[av]?\s*$/i.exec(v), kA = key === 'Ik_kA'; // "1.250 A" 1250 A'dır; Ik "6000 A" 6 kA, "6,000 kA" 6 kA
+    const x = m && (kA && !(!m[2] && /a\s*$/i.test(v)) ? null : groupedNum(m[1]));
+    if (x != null) return kA ? x / 1000 : x;
+  }
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.').replace(/[^\d.eE+-]/g, ''));
   return Number.isFinite(n) ? n : null;
 };
@@ -67,7 +72,7 @@ export function normalizeRequirement(o = {}) {
   if (role) r.role = role;
   const kinds = o.kind ? [].concat(o.kind).map((k) => String(k).trim().toUpperCase()).filter((k) => KINDS[k]) : role ? ROLES[role].kinds : null;
   if (kinds?.length) r.kind = kinds;
-  for (const k of ['In', 'Ib', 'Ik_kA', 'Ue', 'Uc', 'NO', 'NC', 'IdN']) { const n = num(o[k]); if (n != null && n >= 0) r[k] = n; }
+  for (const k of ['In', 'Ib', 'Ik_kA', 'Ue', 'Uc', 'NO', 'NC', 'IdN']) { const n = num(o[k], k); if (n != null && n >= 0) r[k] = n; }
   if (Array.isArray(o.poles)) { const l = o.poles.map(num).filter((x) => x >= 1 && x <= 4); if (l.length) r.poles = l.length === 1 ? l[0] : l; }
   else { const p = num(o.poles); if (p >= 1 && p <= 4) r.poles = Math.round(p); }
   if (o.polesMin) r.polesMin = true;
@@ -173,7 +178,7 @@ export function requirementFromDevice(dev) {
   const cap = dev.capacity || { power: 0, no: 0, nc: 0, co: 0 };
   const e = main.e;
   const req = {};
-  const In = num(tagOf(e, ATTR.In)), Ib = num(tagOf(e, ATTR.Ib)), Ik = num(tagOf(e, ATTR.Ik));
+  const In = num(tagOf(e, ATTR.In)), Ib = num(tagOf(e, ATTR.Ib)), Ik = num(tagOf(e, ATTR.Ik), 'Ik_kA');
   if (In != null) req.In = In;
   if (Ib != null) req.Ib = Ib;
   if (main.kind === 'coil') {
@@ -233,31 +238,33 @@ const KIND_WORDS = {
 export function parseRequirementText(text, unknown = []) {
   const r = {};
   const raw = String(text ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G')
-    .replace(/Ö/g, 'O').replace(/Ü/g, 'U').split(/[\s,;]+/).filter(Boolean);
+    .replace(/Ö/g, 'O').replace(/Ü/g, 'U').replace(/,(?=\d+(?:P|NO|NA|NC|NK)(?![A-Z\d]))/g, ' ') // tam sayı isteyen birimden önceki virgül ayraçtır ("16,3P")
+    .replace(/(^|[\s,;])([BCDKZ]\d+),(?=\d+(?:[.,]\d+)?\s*(?:KA|MA|V))/g, '$1$2 ') // "C16,6KA": eğri + anma akımı, sonra kesme
+    .split(/[\s;]+|(?<!\d),|,(?!\d)/).filter(Boolean); // rakamlar arasındaki virgül ondalıktır ("6,5KA")
   // "16 A", "6 kA", "230 V AC" → tek belirteç (sayı + ayrı yazılmış birim)
   const toks = [];
   for (let i = 0; i < raw.length; i++) {
     let t = raw[i];
-    if (/^\d+(?:[.,]\d+)?$/.test(t) && /^(A|KA|MA|P|V|VAC|VDC|NO|NA|NC|NK)$/.test(raw[i + 1] || '')) t += raw[++i];
-    if (/^\d+(?:[.,]\d+)?V$/.test(t) && /^(AC|DC|UC|AC\/DC)$/.test(raw[i + 1] || '')) t += raw[++i];
+    if (/^(?:I[BK][=:]?|UE[=:]?)?\d+(?:[.,]\d+)*$/.test(t) && /^(A|KA|MA|P|V|VAC|VDC|NO|NA|NC|NK)$/.test(raw[i + 1] || '')) t += raw[++i];
+    if (/^\d+(?:[.,]\d+)*V$/.test(t) && /^(AC|DC|UC|AC\/DC)$/.test(raw[i + 1] || '')) t += raw[++i];
     toks.push(t);
   }
   const bareV = []; // AC/DC eki olmayan gerilim: tür kontaktör / röle ise bobin (Uc), değilse işletme gerilimi (Ue)
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
-    let m;
+    let m, v;
     if ((m = /^([1-4])P$/.exec(t))) r.poles = +m[1];
-    else if ((m = /^IB[=:]?(\d+(?:[.,]\d+)?)A?$/.exec(t))) r.Ib = +m[1].replace(',', '.');
-    else if ((m = /^UE[=:]?(\d+(?:[.,]\d+)?)V?$/.exec(t))) r.Ue = +m[1].replace(',', '.');
+    else if ((m = /^IB[=:]?(\d+(?:[.,]\d+)*)A?$/.exec(t)) && (v = groupedNum(m[1])) != null) r.Ib = v;
+    else if ((m = /^UE[=:]?(\d+(?:[.,]\d+)*)V?$/.exec(t)) && (v = groupedNum(m[1])) != null) r.Ue = v;
     else if ((m = /^IK[=:]?(\d+(?:[.,]\d+)?)(KA)?$/.exec(t))) r.Ik_kA = +m[1].replace(',', '.');
     else if ((m = /^(\d+(?:[.,]\d+)?)KA$/.exec(t))) r.Ik_kA = +m[1].replace(',', '.');
     else if ((m = /^(\d+(?:[.,]\d+)?)MA$/.exec(t))) r.IdN = +m[1].replace(',', '.');
-    else if ((m = /^(\d+(?:[.,]\d+)?)A$/.exec(t))) r.In = +m[1].replace(',', '.');
-    else if ((m = /^([BCDKZ])(\d+(?:[.,]\d+)?)$/.exec(t))) { r.curve = m[1]; r.In = +m[2].replace(',', '.'); }
+    else if ((m = /^(\d+(?:[.,]\d+)*)A$/.exec(t)) && (v = groupedNum(m[1])) != null) r.In = v;
+    else if ((m = /^([BCDKZ])(\d+(?:[.,]\d+)*)A?$/.exec(t)) && (v = groupedNum(m[2])) != null) { r.curve = m[1]; r.In = v; }
     else if ((m = /^([BCDKZ])$/.exec(t))) r.curve = m[1];
     else if ((m = /^(\d+)(NO|NA)$/.exec(t))) r.NO = +m[1];
     else if ((m = /^(\d+)(NC|NK)$/.exec(t))) r.NC = +m[1];
-    else if ((m = /^(\d+(?:[.,]\d+)?)V$/.exec(t))) bareV.push(+m[1].replace(',', '.'));
+    else if ((m = /^(\d+(?:[.,]\d+)*)V$/.exec(t)) && (v = groupedNum(m[1])) != null) bareV.push(v);
     else if (/^\d+(?:[.,]\d+)?V/.test(t)) { const u = parseCoilVoltage(t); if (u) { r.Uc = u.Uc; if (u.UcType) r.UcType = u.UcType; } }
     else if ((t === 'TIP' || t === 'TYPE') && /^(AC|A|F|B)$/.test(toks[i + 1] || '')) r.rcdType = toks[++i];
     else if (KIND_WORDS[t]) r.role = KIND_WORDS[t];

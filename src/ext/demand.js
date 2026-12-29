@@ -11,9 +11,10 @@ import {
   registerDemandSummarySource, registerLispInstaller, extData, getHost,
 } from '../ext-api.js';
 import { computeProject, setPanelDemand } from '../panel.js';
+import { fieldEdits } from '../panelkeys.js';
 import {
   LOAD_CLASSES, METHODS, BUILTIN_PROFILES, findProfile, validateProfile, makePanelDemandHook, hookOptions, loadSummary,
-  transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
+  transformerForDemand, lowDemandText, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { alanDenetimi, geriAl } from '../karar.js';
@@ -118,15 +119,16 @@ registerDemandSummarySource((ctx = {}) => {
 export function sendToTransformerSelection() {
   const H = getHost();
   const { sum } = computeDemand();
-  const S = sum.building.Sd;
+  const S = sum.building.Sd, low = lowDemandText(sum);
+  if (low) { H?.toast?.(low, true); return null; } // elle yük olarak aktarılsa eksik olduğu KAYIPRAPOR'da görünmezdi
   if (!(S > 0)) { H?.toast?.(t('Bina talebi sıfır — aktarılacak yük yok'), true); return null; }
   const ls = extData('losses', {});
   ls.sel = ls.sel && typeof ls.sel === 'object' ? ls.sel : {};
   ls.sel.load = 'manual';
-  ls.sel.loadKVA = +S.toFixed(1);
+  ls.sel.loadKVA = +S.toPrecision(15); // yuvarlanan yük sınırdaki trafoyu bir küçüğe düşürür
   ls.sel.diversity = 1;
   persist();
-  H?.toast?.(t('KAYIPRAPOR trafo seçimi: yük {loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı', { loadKVA: ls.sel.loadKVA }));
+  H?.toast?.(t('KAYIPRAPOR trafo seçimi: yük {loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı', { loadKVA: +S.toFixed(2) }));
   return ls.sel.loadKVA;
 }
 
@@ -221,7 +223,13 @@ export function render(el) {
   const P = H.project?.() || { list: [] };
   const st = demandRead();
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : fmt(v, d));
+  const ge = (r) => (r.low ? '≥ ' : ''); // gücü girilmemiş devre var: alt sınır
   const rerender = () => { persist(); render(el); };
+  /** Pano ve devre talep alanları cetveldeki öbür alanlar gibi geri alma adımıdır */
+  const edit = (label, fn) => {
+    const ed = fieldEdits({ project: () => H.project?.(), doc: H.modelDoc || null, save: () => { persist(); if (panelEl) render(panelEl); } });
+    fn(); ed.commit(label); rerender();
+  };
   const S = () => demandState(); // yazma: ext verisini oluşturur
   const profs = allProfiles(st);
   const profOpts = (cur, extra) => [...extra, ...profs.map((p) => [p.id, p.builtin ? tData(p.name) : `${p.name}${t(' [kullanıcı]')}`])].map(([v, l]) => h('option', { value: v, selected: String(cur ?? '') === String(v) }, l));
@@ -260,7 +268,7 @@ export function render(el) {
     const tb = h('tbody', {}, ...sum.panels.map((r) => {
       const pn = byName.get(r.name);
       const d = () => (pn.demand && typeof pn.demand === 'object' ? pn.demand : (pn.demand = {}));
-      const setD = (k, v) => { const o = d(); if (v === '' || v == null) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete pn.demand; rerender(); };
+      const setD = (k, v) => edit((x) => t('Talep verisi değişti: {x}', { x }), () => { const o = d(); if (v === '' || v == null) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete pn.demand; });
       return h('tr', { 'data-panel': r.name },
         h('td', {}, `${'· '.repeat(r.depth)}${r.name}`),
         h('td', {}, h('select', { 'data-k': 'pprofile', style: 'max-width:150px', onchange: (e) => setD('profile', e.target.value) }, ...profOpts(pn.demand?.profile ?? '', [['', t('Proje varsayılanı')], ['yok', t('Yok (ks)')]]))),
@@ -269,9 +277,9 @@ export function render(el) {
         h('td', { style: 'text-align:right' }, f(r.installed)),
         h('td', { style: 'text-align:right' }, f(r.Pk)),
         h('td', { style: 'text-align:right', title: r.method === 'profil' ? tName(r.profileName) : t('pano ks') }, `${f(r.k, 3)}${r.method === 'ks' ? ' (ks)' : ''}`),
-        h('td', { style: 'text-align:right;font-weight:600' }, f(r.Pt)),
-        h('td', { style: 'text-align:right' }, f(r.S)),
-        h('td', { style: 'text-align:right' }, f(r.I, 1)));
+        h('td', { style: 'text-align:right;font-weight:600' }, ge(r) + f(r.Pt)),
+        h('td', { style: 'text-align:right' }, ge(r) + f(r.S)),
+        h('td', { style: 'text-align:right' }, ge(r) + f(r.I, 1)));
     }));
     out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px', 'data-demand': 'panels' },
       h('thead', {}, h('tr', {}, ...[t('Pano'), t('Profil'), t('Pano sınıfı'), t('Adet'), t('Kurulu kW'), 'Pk kW', 'k', t('Talep kW'), 'kVA', 'I A'].map((tt) => h('th', {}, tt)))), tb)));
@@ -288,6 +296,7 @@ export function render(el) {
   numS('maxLoading', t('En büyük yükleme βmax [%]'));
   numS('n', t('Trafo sayısı'));
   out.push(tg);
+  if (lowDemandText(sum)) out.push(h('div', { 'data-demand': 'low', style: `${WARN};font-size:12px;margin:6px 0` }, '⚠ ' + lowDemandText(sum)));
   if (trafo?.ok) out.push(h('div', { 'data-demand': 'trafo', style: `font-size:12px;font-weight:600;${trafo.Sr ? '' : WARN}` },
     t('Trafo önerisi: Sgerek = {v} kVA × (1 + {v2}) / {v3} = {v4} kVA → {v5}{v6}{v7}', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: f(trafo.SperUnit * trafo.nEff, 1), v5: trafo.n > 1 ? trafo.n + ' × ' : '', v6: trafo.Sr ? f(trafo.Sr, 0) + ' kVA' : t('uygun anma yok'), v7: trafo.beta != null ? ` (β = ${pctUi(f(trafo.beta * 100, 0))})` : '' })),
   ...(trafo.warnings || []).map((w) => h('div', { style: `${WARN};font-size:11px` }, w)));
@@ -313,11 +322,12 @@ export function render(el) {
         h('table', { class: 'count-table', style: 'font-size:11px' },
           h('thead', {}, h('tr', {}, ...['No', t('Açıklama'), 'kW', t('Sınıf'), t('Adet')].map((tt) => h('th', {}, tt)))),
           h('tbody', {}, ...pn.circuits.map((c) => {
+            const setC = (fn) => edit((x) => t('Talep verisi değişti: {x}', { x }), fn);
             const auto = classify({ ...c, loadClass: undefined }, { panelClass: pn.demand?.cls });
             return h('tr', {}, h('td', {}, c.no), h('td', {}, c.desc || ''), h('td', { style: 'text-align:right' }, f(rowsBy.get(c.no)?.Pel ?? c.P)),
-              h('td', {}, h('select', { 'data-k': 'ccls', onchange: (e) => { if (e.target.value) c.loadClass = e.target.value; else delete c.loadClass; rerender(); } },
+              h('td', {}, h('select', { 'data-k': 'ccls', onchange: (e) => setC(() => { if (e.target.value) c.loadClass = e.target.value; else delete c.loadClass; }) },
                 ...[['', t('otomatik ({v})', { v: LOAD_CLASSES[auto] })], ...Object.entries(LOAD_CLASSES).filter(([k]) => k !== 'tali')].map(([v, l]) => h('option', { value: v, selected: (c.loadClass ?? '') === v }, l)))),
-              h('td', {}, h('input', { type: 'number', min: '1', step: '1', style: 'width:48px', placeholder: '1', value: c.units ?? '', 'data-k': 'cunits', title: t('Bu devredeki aynı yük adedi (adede göre kurallar)'), onchange: (e) => { if (adetHatali(e.target)) { geriAl(e.target, c.units, H.toast, 'n'); return; } if (+e.target.value > 0) c.units = Math.round(+e.target.value); else delete c.units; rerender(); } })));
+              h('td', {}, h('input', { type: 'number', min: '1', step: '1', style: 'width:48px', placeholder: '1', value: c.units ?? '', 'data-k': 'cunits', title: t('Bu devredeki aynı yük adedi (adede göre kurallar)'), onchange: (e) => { if (adetHatali(e.target)) { geriAl(e.target, c.units, H.toast, 'n'); return; } setC(() => { if (+e.target.value > 0) c.units = Math.round(+e.target.value); else delete c.units; }); } })));
           }))));
     }
     out.push(det);
@@ -391,12 +401,13 @@ export function reportSection(D, ctx = {}) {
   const { sum, trafo } = A;
   D.heading(tOut('Talep katsayıları ve yük özeti'), 2);
   D.table([{ t: tOut('Pano'), w: 22 }, { t: tOut('Kurulu kW'), w: 14, align: 'right' }, { t: 'Pk kW', w: 12, align: 'right' }, { t: tOut('Yöntem'), w: 34 }, { t: 'k', w: 10, align: 'right' }, { t: tOut('Talep kW'), w: 14, align: 'right' }, { t: 'kVA', w: 12, align: 'right' }, { t: 'I A', w: 12, align: 'right' }],
-    sum.panels.map((p) => [`${'· '.repeat(p.depth)}${p.name}`, f(p.installed), f(p.Pk), p.method === 'profil' ? p.profileName : tOut('pano ks'), f(p.k, 3), f(p.Pt), f(p.S), f(p.I, 1)]), { pt: 7.4 });
+    sum.panels.map((p) => [`${'· '.repeat(p.depth)}${p.name}`, f(p.installed), f(p.Pk), p.method === 'profil' ? p.profileName : tOut('pano ks'), f(p.k, 3), ...[f(p.Pt), f(p.S), f(p.I, 1)].map((v) => (p.low ? `≥ ${v}` : v))]), { pt: 7.4 });
   for (const p of sum.panels.filter((x) => x.classes)) {
     D.para(`${p.name}: ` + p.classes.map((c) => `${c.label} ${f(c.P)} kW → ${f(c.Pd)} kW (${c.text})`).join('; ') + '.', 7.6);
   }
   const b = sum.building;
   D.para(tOut('Bina: kurulu {v} kW, talep {v2} kW / {v3} kVA, cos φ {v4}, I = {v5} A{v6}.', { v: f(b.installed), v2: f(b.Pd), v3: f(b.Sd), v4: f(b.cos, 3), v5: f(b.I, 1), v6: b.buildingFactor !== 1 ? tOut(' (kök panolar arası eşzamanlılık {v})', { v: f(b.buildingFactor, 3) }) : '' }), 8.5, { bold: true });
+  if (lowDemandText(sum)) { D.para(tOut('Uyarı: {text}', { text: lowDemandText(sum, tOut) }), 8.5); ctx.issues?.push?.(lowDemandText(sum, tOut)); }
   if (trafo?.ok && trafo.Sr) D.para(tOut('Trafo önerisi: {v} kVA × (1 + {v2}) / {v3} → {v4}{v5} kVA.', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: trafo.n > 1 ? trafo.n + ' × ' : '', v5: f(trafo.Sr, 0) }), 8.5);
   for (const w of trafo?.warnings || []) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8);
   const ver = [...new Set(sum.panels.filter((p) => p.method === 'profil' && p.verify).map((p) => p.profileName))];

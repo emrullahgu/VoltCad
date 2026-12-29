@@ -87,7 +87,7 @@ test('KAYIPRAPOR trafo seçimine bina talebi aktarılır; otomatik yükte de tal
   near(auto.net.Sload, sum.building.Sd, 1e-6, 'kayıp raporu trafo yükü = Σ kök pano talep kVA');
   const kva = sendToTransformerSelection();
   assert.equal(project.ext.losses.sel.load, 'manual');
-  near(kva, +sum.building.Sd.toFixed(1), 1e-9);
+  near(kva, sum.building.Sd, 1e-9); // yuvarlanmaz: sınırdaki trafo bir küçüğe düşerdi
   assert.equal(computeAll().loadKVA, kva);
   const t = computeDemand().trafo;
   assert.ok(t.ok && t.Sr > 0);

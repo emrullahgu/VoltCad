@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Circuits without a power value: {list}. The demand is a lower limit only; no transformer is recommended for this load. Enter the powers in the PANEL schedule",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "The unit of column \"{head}\" cannot be converted for this field",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Value not understood: {list}. No search was made; write the number with its unit (e.g. 16A, 6.5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "CSV cannot carry this data (number of records in brackets): {list}. It will be missing when the file is imported again, and records such as batteries and rectifiers may not be imported at all. To keep everything choose JSON as the format; if you still want CSV, press \"{button}\" again.",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "RCD rated current too low: {id} at most {In} A < {need} A (circuit protection or load current)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Catalogue record not used, it does not contain this rated current; the device could not be checked: {list}",
+  "Talep verisi değişti: {x}": "Demand data changed: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: the unit of column \"{head}\" cannot be converted, column not imported",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: no RCD rated current in the catalogue record, its adequacy for the circuit could not be checked",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: no number of poles in the catalogue record, its suitability for three-phase could not be checked",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: on a single-phase circuit the RCD must have at least 2 poles"
+}

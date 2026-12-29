@@ -52,12 +52,35 @@ export function catalogRecord(id, catalog = null) {
   if (!id || !fn) return null;
   try { return fn(id) || null; } catch { return null; }
 }
+/** Kaydın anma akımları (A) */
+const recIns = (rec) => [].concat(rec?.electrical?.In ?? []).map(Number).filter((x) => x > 0);
+/** Kayıtta bu anma akımı var mı; akımı yazılmamış kayıt için söylenemez, engel sayılmaz */
+const recHasIn = (rec, In) => { const L = recIns(rec); return !L.length || !(In > 0) || L.some((x) => Math.abs(x - In) <= 1e-6 * x); };
 /**
- * Katalog kaydından cihaz (bütün seçicilik görünümleri ortak). Pano alanı kayıtla çelişiyorsa (kayıt uygulandıktan sonra tür ya da eğri
- * değiştirilmiş) kayıt artık o cihazı anlatmaz: null, pano alanları geçerlidir. Girilen Ii (A) kaydın ayarının yerine geçer.
+ * Satırın devre koruması ve KAK kaydı devreye uyuyor mu: kutup sayısı (3 fazda en az 3, tek fazda 1P ya da 1P+N; KAK en az 2) ve KAK anma akımının
+ * devre korumasına ve yüke yetmesi. Yalnız bağlı ve bulunan kayıtlar denetlenir. o: {three, In: korumanın akımı, Ib}
+ * @returns {{k: 'poles'|'rcdPoles'|'noPoles'|'rcdIn'|'noRcdIn', id: string, n?: number, In?: number, need?: number}[]}
+ */
+export function recordMisfits(r, { three, In = 0, Ib = 0 }, catalog = null) {
+  const out = [], rcd = r?.rcd && r.rcdCatalogId !== r.catalogId ? r.rcdCatalogId : null;
+  for (const id of [r?.catalogId, rcd]) {
+    const rec = id && catalogRecord(id, catalog), n = +rec?.electrical?.poles || 0;
+    if (!rec) continue;
+    if (three ? n > 0 && n < 3 : id === rcd && n === 1) out.push({ k: three ? 'poles' : 'rcdPoles', id, n });
+    else if (three && !n) out.push({ k: 'noPoles', id });
+    if (id !== rcd) continue;
+    const max = Math.max(0, ...recIns(rec)), need = Math.max(+In || 0, +Ib || 0);
+    if (!max) out.push({ k: 'noRcdIn', id }); else if (max < need - 1e-9) out.push({ k: 'rcdIn', id, In: max, need });
+  }
+  return out;
+}
+/**
+ * Katalog kaydından cihaz (bütün seçicilik görünümleri ortak). Pano alanı kayıtla çelişiyorsa (kayıt uygulandıktan sonra tür, eğri ya da
+ * kayıtta bulunmayan bir In yazılmış) kayıt artık o cihazı anlatmaz: null, pano alanları geçerlidir. Girilen Ii (A) kaydın ayarının yerine geçer.
  */
 export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {}) {
   let d = null;
+  if (!recHasIn(rec, In)) return null;
   try { d = rec ? tccFromCatalog(rec, In) : null; } catch { d = null; }
   if (!d) return null;
   const m = d.parametric.model, mcb = m === 'MCB-60898', brk = m === 'TM-60947' || m === 'ETU-LSIG';
@@ -93,15 +116,15 @@ export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
   const dk = String(r?.devKind || '').toUpperCase(), kind = isMccbSize(In) ? 'MCCB' : dk === 'MCB' || dk === 'MCCB' ? dk : '';
   return withLet(recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind }), r?.icn3);
 }
-const recState = (id, catalog, fits) => {
+const recState = (id, catalog, In, fits) => {
   if (!id || !(typeof catalog === 'function' || catalogFn)) return null; // katalog bağlı değilse kaydın olup olmadığı söylenemez
   const rec = catalogRecord(id, catalog);
-  return { id, rec, state: !rec ? 'missing' : fits(rec) ? 'ok' : 'changed' };
+  return { id, rec, state: !rec ? 'missing' : !recHasIn(rec, In) ? 'rating' : fits(rec) ? 'ok' : 'changed' };
 };
-/** Satırın katalog kaydının durumu: null (kayıt seçilmemiş) | {id, rec, state: 'ok' | 'missing' (bu katalogda yok) | 'changed' (tür / eğri kayıtla uyuşmuyor)} */
-export const rowRecordState = (r, catalog = null, In = rowIn(r)) => (In > 0 ? recState(r?.catalogId, catalog, () => !!rowOwnDevice({ ...r, tcc: null }, catalog, In)) : null);
+/** Satırın katalog kaydının durumu: null (kayıt seçilmemiş) | {id, rec, state: 'ok' | 'missing' (bu katalogda yok) | 'changed' (tür / eğri kayıtla uyuşmuyor) | 'rating' (kayıtta bu In yok)} */
+export const rowRecordState = (r, catalog = null, In = rowIn(r)) => (In > 0 ? recState(r?.catalogId, catalog, In, () => !!rowOwnDevice({ ...r, tcc: null }, catalog, In)) : null);
 /** Ana şalterin katalog kaydının durumu (rowRecordState gibi) */
-export const mainRecordState = (pn, In, catalog = null) => (In > 0 ? recState(pn?.mainCatalogId, catalog, () => !!mainOwnDevice(pn, In, catalog)) : null);
+export const mainRecordState = (pn, In, catalog = null) => (In > 0 ? recState(pn?.mainCatalogId, catalog, In, () => !!mainOwnDevice(pn, In, catalog)) : null);
 /** Seçicilikte satırın cihazı: kendi kaydı, yoksa cetvel alanları (rowDeviceSel) */
 export const rowSelDevice = (r, curve = 'B', catalog = null) => rowOwnDevice(r, catalog) || rowDeviceSel(r, curve);
 /** Cihaz adı (grafik, açıklama): TCC kaydı ya da eski biçim. out: belge dili */

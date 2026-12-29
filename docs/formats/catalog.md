@@ -141,6 +141,8 @@ Okuma kuralları:
 - Tür sütunu yoksa tür açıklamadan kestirilir. Açıklamadaki `C16`, `30 mA tip A` ve `NYY 5x10` gibi ifadeler eksik alanları doldurur.
 - Satır numaraları boş satırlar atlanarak sayılır.
 
+Başlıktaki birim değere uygulanır: `Icn [A]` sütunundaki 6000, 6 kA okunur. Birimi alana çevrilemeyen sütun alınmaz, uyarı yazılır.
+
 `catalogCsv` aynı başlıklarla yazar. CSV gidiş-dönüşünde elektriksel alanlar korunur. `mech.module`, `functionTemplates`, `trip.curve_points` gibi yapısal alanlar CSV'de taşınmaz; tam aktarım için JSON paketi kullanılır.
 
 XLSX okuyucunun okuduğu yapılar:
