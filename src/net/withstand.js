@@ -191,8 +191,8 @@ export function wholeRange(model, row, { Ik, top = Ik, Ze = null, Ra = null, tt 
 }
 /** Bara kanalının dayanımı Icw²·tcw (A²s); tipte geçerli Icw yoksa null */
 export function buswayWithstand(bw) {
-  const tcw = given(bw?.tcw) ? +bw.tcw : 1;
-  return +bw?.Icw > 0 && +bw.Icw <= 1000 && tcw > 0 && tcw <= 10 ? (+bw.Icw * 1000) ** 2 * tcw : null;
+  const n = (v) => +String(v ?? '').trim().replace(',', '.'), Icw = n(bw?.Icw), tcw = String(bw?.tcw ?? '').trim() ? n(bw.tcw) : 1; // okunamayan tcw 1 s sayılmaz
+  return Icw > 0 && Icw <= 1000 && tcw > 0 && tcw <= 10 ? (Icw * 1000) ** 2 * tcw : null;
 }
 
 /** Geleneksel açma akımı I2 */

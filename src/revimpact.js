@@ -130,11 +130,14 @@ export function fmtVal(v) {
 
 // ---------------------------------------------------------------- hesap sonuçları
 
+/** Her revizyon kendi bara kanalı ayarıyla (Ta, kH, kM) hesaplanır, açık projeninkiyle değil */
+function withBusway(ext, fn) {
+  const back = setPanelBusway(() => normalizeBuswayStore(ext?.busway).settings);
+  try { return fn(); } finally { back(); }
+}
 function safeCompute(list, src, ext) {
-  const back = setPanelBusway(() => normalizeBuswayStore(ext?.busway).settings); // her revizyon kendi bara kanalı ayarıyla (Ta, kH, kM)
-  try { return { res: list.length ? computeProject(list, src) : new Map(), error: null }; }
+  try { return { res: list.length ? withBusway(ext, () => computeProject(list, src)) : new Map(), error: null }; }
   catch (err) { return { res: null, error: String(err?.message || err) }; }
-  finally { back(); }
 }
 /** Pano sonucu özeti (her iki taraf için aynı alanlar) */
 export function panelSummary(res) {
@@ -393,8 +396,8 @@ export function revisionImpact(input = {}, opts = {}) {
   let findings = null;
   if (listO.length || listN.length) {
     try {
-      const ev = (list, src, doc) => evaluate({ doc: null, project: { list, source: src } }, { packs: ['panel'], keepFixed: false }).findings.filter((f) => f.severity === 'error' || f.severity === 'dimfail' || f.severity === 'warning');
-      const fO = ev(listO, projO?.source || null), fN = ev(listN, projN?.source || null);
+      const ev = (list, src, ext) => withBusway(ext, () => evaluate({ doc: null, project: { list, source: src } }, { packs: ['panel'], keepFixed: false })).findings.filter((f) => f.severity === 'error' || f.severity === 'dimfail' || f.severity === 'warning');
+      const fO = ev(listO, projO?.source || null, projO?.ext), fN = ev(listN, projN?.source || null, projN?.ext);
       const idsO = new Set(fO.map((f) => f.id)), idsN = new Set(fN.map((f) => f.id));
       const pick = (f) => ({ id: f.id, code: f.code, severity: f.severity, message: f.message, panel: f.refs.panel, circuit: f.refs.circuit });
       findings = { added: fN.filter((f) => !idsO.has(f.id)).map(pick), resolved: fO.filter((f) => !idsN.has(f.id)).map(pick), before: fO.length, after: fN.length };

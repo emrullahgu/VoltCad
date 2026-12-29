@@ -94,7 +94,7 @@ export function buswayFromRecord(rec) {
  */
 export function normBuswayRef(raw, L = null) {
   if (!raw || typeof raw !== 'object') return null;
-  const t = normalizeBuswayType({ ...raw, id: raw.type || raw.id });
+  const t = normalizeBuswayType({ ...raw, id: raw.type || raw.id || raw.name || '?' });
   if (!t) return null;
   const o = { ...t, type: t.id, L: pos(buswayLen({ L, busway: raw })) };
   delete o.id;
@@ -172,6 +172,8 @@ export function buswayDrop({ bw, L = null, I = null, P = null, cos = 0.9, U = 40
   const tp = Array.isArray(taps) ? taps : Array.isArray(bw.taps) ? bw.taps : null;
   if (tp && tp.length) {
     const list = tp.filter((t) => t.pos >= 0 && t.pos <= Lm + 1e-9).map((t) => ({ pos: t.pos, I: pos(t.I) ?? (pos(t.P) ? (t.P * 1000) / (Math.sqrt(3) * U * cos) : 0) })).sort((a, b) => a.pos - b.pos);
+    const fark = (pos(I) ?? 0) - list.reduce((s, t) => s + t.I, 0);
+    if (fark > 1e-9) list.push({ pos: Lm, I: fark }); // çıkış listesinde olmayan yük kanalın ucunda sayılır: eksik liste düşümü küçültmez
     let prev = 0, rest = list.reduce((s, t) => s + t.I, 0), dU = 0;
     const segments = [];
     for (const t of list) {
@@ -205,6 +207,7 @@ export function kTemp(bw, Ta) {
  * s: proje ayarları {Ta, kH, kM}. miss: bilinmeyen düzeltme girdileri (Iz o zaman yalnız üst sınırdır: "uygun" kanıtı olamaz).
  */
 export function buswayIz(bw, s) {
+  bw = normalizeBuswayType({ ...bw, id: '?' }) || bw; // satırdaki ham kopya: virgüllü ya da sırasız kT tablosu BARAKANALI ile aynı okunur
   const In = pos(bw?.In), Ta = num(s?.Ta), kTab = Array.isArray(bw?.kT) && bw.kT.length ? bw.kT : null, kt = kTemp(bw, Ta);
   const k2 = (k) => { const v = s?.[k]; return v == null || (num(v) > 0 && num(v) <= 2) ? null : k; }; // üst sınır olabilirlik ölçütüdür
   if (!In || !pos(bw.R20)) return { In, kT: 1, kH: 1, kM: 1, k: 1, Iz: null, kt, miss: ['bwR'] };
@@ -293,7 +296,7 @@ export function normalizeBuswayStore(raw) {
   for (const t of Array.isArray(o.types) ? o.types : []) { const n = normalizeBuswayType(t); if (n && !seen.has(n.id)) { seen.add(n.id); types.push(n); } }
   const st = o.settings && typeof o.settings === 'object' ? o.settings : {};
   return { v: 1, types, // 0 / eksi değer silinmez: sessizce 1 ya da "denetlenmez" olurdu, buswayCheck bunu denetlenemedi yapar
-    settings: { duMax: num(st.duMax), Ta: num(st.Ta, null), kH: num(st.kH, 1), kM: num(st.kM, 1), theta: num(st.theta, 20), tk: num(st.tk) }, report: !!o.report };
+    settings: { duMax: num(st.duMax), Ta: num(st.Ta, null), kH: num(st.kH, str(st.kH) ? 0 : 1), kM: num(st.kM, str(st.kM) ? 0 : 1), theta: num(st.theta, 20), tk: num(st.tk) }, report: !!o.report };
 }
 
 /**

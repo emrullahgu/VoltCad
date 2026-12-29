@@ -438,12 +438,13 @@ export function cableRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS }
     if (!pn?.name) continue;
     const from = lift(panelPoint(doc, pn.name), st.panelH);
     for (const row of pn.circuits || []) {
+      if (row.busway) continue; // bara kanalı tavada gitmez: atamadan önceki kablo doluluğa sayılmaz
       const key = circuitKey(pn.name, row.no);
       const c = circuits.get(key);
       const targets = (c?.ids || []).map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => lift(P3(wcsPoint(e, e.insertionPoint)), st.loadH));
       out.push({ key, kind: 'circuit', panel: pn.name, no: String(row.no), from, targets, cable: row.cable || '', S: +row.S || null, n: +row.n || 1, phase: row.phase, row, pn });
     }
-    if (pn.parent) {
+    if (pn.parent && !pn.feeder?.busway) {
       const par = list.find((p) => p?.name === pn.parent);
       const f = pn.feeder || {};
       out.push({ key: feederKey(pn.name), kind: 'feeder', panel: pn.name, no: null, from: par ? lift(panelPoint(doc, par.name), st.panelH) : null, targets: from ? [from] : [], cable: f.cable || '', S: +f.S || null, n: +f.n || 1, pn });

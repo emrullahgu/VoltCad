@@ -482,6 +482,7 @@ export function computeProject(list, src = null) {
       res = computePanel(eff, virtual);
     }
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
+    if (!res.rootFeed) res.feedLim = numOr(byName.get(pn.parent).limit, VD_DEFAULTS.limit); // beslemenin sınırı üst panonunkidir (rowLimits)
     res.itRoot = earth.sys === 'IT' && (res.rootFeed || sysOf(pn.parent).sys !== 'IT'); // IT bölümünün başladığı pano: yalıtım izleme burada aranır
     if (+pn.mainRcd > 0) res.rcdDown = rcdDownstream(pn.name, list, sysOf); // ana KAK tipi tali panoların devrelerine göre de denetlenir
     res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeLack = ze.lack ?? null; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
