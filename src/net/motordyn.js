@@ -61,7 +61,7 @@ export const MD_DEFAULTS = Object.freeze({
   dt: 0.005, tMax: 60, tAfter: 1, endFrac: 0.95, netTol: 0.005,
   f: 50, H: 0.5, tlr: 2.0, tk: 2.5, sN: 0.03, poles: 4,
   load: Object.freeze({ type: 'quad', t0: 0.1, tn: 1, points: Object.freeze([]) }),
-  ydSwitch: 0.85, atSwitch: 0.85, ssU0: 0.35, ssRamp: 10, vfdRamp: 10, vfdT: 1.5,
+  ydSwitch: 0.8, atSwitch: 0.85, ssU0: 0.35, ssRamp: 10, vfdRamp: 10, vfdT: 1.5,
   keys: Object.freeze([]), // etüde alınan motorlar (boş: ilk 20 motor)
   motors: Object.freeze({}), // {anahtar: motor dinamik verisi}
   report: true,
