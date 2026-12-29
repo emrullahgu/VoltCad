@@ -449,7 +449,7 @@ async function wizardDialog() {
           try {
             const B = buildWizardProject(W);
             const D = W.settings.applyDimension ? wizardDimension(B, { catalog }) : { R: null, project: B.project };
-            report = wizardReport({ ...B, project: D.project }, { dim: D.R, catalog });
+            report = wizardReport({ ...B, project: { ...D.project, ext: { busway: getHost()?.project?.()?.ext?.busway } } }, { dim: D.R, catalog });
           } catch (err) { report = { error: err.message }; }
         }
         if (report.error) return h('div', { class: 'bad' }, report.error);

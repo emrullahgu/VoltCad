@@ -886,14 +886,15 @@ export function syncProject(project, lookup) {
   return { changes, missing, used: [...used], warnings };
 }
 
-/** Projede ve çizimde başvurulan katalog kimlikleri */
-export function referencedIds(project, entities = []) {
+/** Projede ve çizimde başvurulan katalog kimlikleri. Bara kanalı satırında atamadan önceki kablonun kaydı değil, has(kimlik) doğruysa kanal tipinin kaydı */
+export function referencedIds(project, entities = [], has = null) {
   const s = new Set();
   const add = (v) => { if (typeof v === 'string' && v) s.add(v); };
+  const hat = (c) => (c?.busway ? has?.(c.busway.type) && add(c.busway.type) : add(c?.cableCatalogId));
   add(project?.source?.catalogId);
   for (const pn of project?.list || []) {
-    add(pn.mainCatalogId); add(pn.feeder?.cableCatalogId);
-    for (const c of pn.circuits || []) { add(c.catalogId); add(c.rcdCatalogId); add(c.cableCatalogId); }
+    add(pn.mainCatalogId); hat(pn.feeder);
+    for (const c of pn.circuits || []) { add(c.catalogId); add(c.rcdCatalogId); hat(c); }
   }
   for (const e of entities) add(e?.catalogId);
   return [...s];

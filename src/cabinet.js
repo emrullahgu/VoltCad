@@ -329,7 +329,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const group = row.virtual ? `T:${nm}` : `C:${id}`;
     const S = +row.S || 1.5;
     const cores = coresOf(row.cable) || (three ? 5 : 3);
-    const wires = [{ S, n: cores }];
+    const wires = row.busway ? [] : [{ S, n: cores }]; // bara kanalında atamadan önceki kablo pano kanalına girmez
     const rec = !row.virtual ? fromRec(row.catalogId) : null;
     const isRcbo = rec?.rec?.kind === 'RCBO';
     const poles = three ? 3 : 1;
@@ -352,7 +352,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
         const pe = x.kind === 'PE' || (!x.kind && i === st.length - 1 && st.length >= 3);
         add({ key: `x:${id}:${i + 1}`, tag: x.tag, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termS: fmtNOut(S, 2), group: 'X', kind: 'TERMINAL', role: 'X', w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId });
       });
-      else for (let i = 0; i < cores; i++) {
+      else if (!row.busway) for (let i = 0; i < cores; i++) { // bara kanalı klemense bağlanmaz
         const pe = i === cores - 1 && cores >= 3;
         add({ key: `x:${id}:${i + 1}`, tag: `-X1:${id}.${i + 1}`, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termS: fmtNOut(S, 2), group: 'X', kind: 'TERMINAL', role: 'X',
           w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1 });
@@ -382,6 +382,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
 function stripRec(g) { const { rec, W, H, D, ...rest } = g; return rest; }
 function feederWires(pn) {
   const f = pn?.feeder || {};
+  if (f.busway) return [];
   const n = Math.max(1, Math.round(num(f.n, 1)));
   const cores = coresOf(f.cable) || 5;
   return [{ S: +f.S || 16, n: cores * n, feed: true }];

@@ -164,7 +164,7 @@ registerReportSection((D, ctx = {}) => {
   const P = H?.project?.();
   if (!P) return;
   syncProjectLayer();
-  const ids = referencedIds({ ...P, list: ctx.list || P.list, source: ctx.src ?? P.source }, modelInserts());
+  const ids = referencedIds({ ...P, list: ctx.list || P.list, source: ctx.src ?? P.source }, modelInserts(), (id) => !!S.store.get(id));
   if (!ids.length) return;
   D.heading(tOut('Katalog veri kaynakları'), 2);
   D.kv(ids.map((id) => { const r = S.store.get(id); return [id, r ? `${r.description} — ${sourceText(r, true)}` : tOut('katalogda yok')]; }));
