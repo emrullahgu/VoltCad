@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "；cos φ 按基波值计：如果输入的是总功率因数，则谐波电流被重复计算（偏安全）",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "如果分配电箱各回路的谐波在此馈线中叠加（THDi = {thd}%、THDi3 = {thd3}%），则不满足准则 1 — 无法校核。请为该馈线单独输入一行 HARMONIK（例如 {example}）",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "无法校验分断能力：Ik3 最大为 {ik} kA，可能超过 Icn",
+  "trafo gücü Sr girilmemiş: {list}": "未输入变压器容量 Sr：{list}"
+}

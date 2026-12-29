@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "; cos φ gilt als Wert der Grundschwingung: Wurde der Gesamtleistungsfaktor eingegeben, ist der Oberschwingungsstrom doppelt gezählt (sichere Seite)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "Addieren sich die Oberschwingungen der Stromkreise der Unterverteilung in dieser Zuleitung (THDi = {thd} %, THDi3 = {thd3} %), ist Kriterium 1 nicht erfüllt — nicht prüfbar. Für die Zuleitung eine eigene HARMONIK-Zeile eingeben (z. B. {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "Ausschaltvermögen nicht prüfbar: Ik3 beträgt höchstens {ik} kA und kann Icn überschreiten",
+  "trafo gücü Sr girilmemiş: {list}": "Transformatorleistung Sr nicht eingegeben: {list}"
+}

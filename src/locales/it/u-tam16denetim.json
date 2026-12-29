@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "; cos φ è considerato quello della fondamentale: se è stato inserito il fattore di potenza totale, la corrente armonica è contata due volte (a favore di sicurezza)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "Se le armoniche dei circuiti del quadro secondario si sommano in questa alimentazione (THDi = {thd}%, THDi3 = {thd3}%), il criterio 1 non è soddisfatto — non verificabile. Inserire una riga HARMONIK propria per l'alimentazione (es. {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "Potere di interruzione non verificabile: Ik3 è al massimo {ik} kA e può superare Icn",
+  "trafo gücü Sr girilmemiş: {list}": "potenza Sr del trasformatore non inserita: {list}"
+}

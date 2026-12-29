@@ -483,7 +483,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   const Lw = Math.max(0, num(st.Lw, 1)), thetaC = num(st.thetaCable, 70);
   const rows = [];
   const phase = { L1: 0, L2: 0, L3: 0 };
-  const dist = { L1: 0, L2: 0, L3: 0 }; let trip = 0; // Σ I1·THDi (faz başına) ve Σ I1·THDi3n: harmonikler aritmetik toplanır (güvenli taraf)
+  const dist = { L1: 0, L2: 0, L3: 0 }, other = { L1: 0, L2: 0, L3: 0 }; let trip = 0; // Σ I1·THDi, 3'ün katları dışındaki harmonikler (faz başına) ve Σ I1·THDi3n: harmonikler aritmetik toplanır (güvenli taraf)
   const add = (r) => {
     const o = ov[r.key] || {};
     r.off = !!o.off;
@@ -506,15 +506,15 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   for (const c of res.rows || []) {
     // tali pano çıkışında tek fazlı yüklerin gerçek faz dağılımı (panel.js row.phS)
     const If = c.phS ? PH.map((k) => 3 * (+c.I || 0) * rdf * (c.phS[k] || 0)) : null, I1 = If ? Math.max(...If) : (+c.I || 0) * rdf;
-    const H = I1 > 0 ? harmOf?.(c) : null, hd = Math.max(0, +H?.THDi || 0) / 100, h3 = Math.max(0, +H?.THDi3n || 0) / 100;
+    const H = I1 > 0 ? harmOf?.(c) : null, h3 = Math.max(0, +H?.THDi3n || 0) / 100, hd = Math.max(0, +H?.THDi || 0) / 100, ho = Math.sqrt(Math.max(0, hd * hd - h3 * h3));
     const F = Math.sqrt(1 + hd * hd); // cihaz ve iletken etkin akımla ısınır: Irms = I1·√(1 + THDi²)
     const Iph = If ? If.map((x) => x * F) : null, I = I1 * F;
     const In = +c.InUsed || 0;
     const three = c.phase === '3F';
     const taban = PH.map((k, i) => (If ? If[i] : three || c.phase === k ? I1 : 0)); // temel bileşen
-    PH.forEach((k, i) => { phase[k] += taban[i]; dist[k] += taban[i] * hd; trip += taban[i] * h3; });
-    // üç fazlı satırın nötrü: dengesizlik akımı ile üç fazın 3'ün katı harmoniklerinin toplamı
-    const INu = three ? Math.hypot(If ? neutralCurrent(...If) : 0, taban[0] * h3 + taban[1] * h3 + taban[2] * h3) : 0, IN = INu > 1e-6 * I1 ? INu : 0;
+    PH.forEach((k, i) => { phase[k] += taban[i]; dist[k] += taban[i] * hd; other[k] += taban[i] * ho; trip += taban[i] * h3; });
+    // üç fazlı satırın nötrü: dengesizlik akımı (öbür harmoniklerin dengesizliği de nötrden döner) ile üç fazın 3'ün katı harmoniklerinin toplamı
+    const INu = three ? Math.hypot(If ? neutralCurrent(...If) * Math.sqrt(1 + ho * ho) : 0, taban[0] * h3 + taban[1] * h3 + taban[2] * h3) : 0, IN = INu > 1e-6 * I1 ? INu : 0;
     const id = c.virtual ? c.no : String(c.no);
     // d3c/cabcheck: KAK katalogdan ayrı satır olarak sayılıyorsa devre cihazı 1 kutuplu (KAK'ın kutupları KAK satırında).
     // Devre cihazı RCBO ise (pano yerleşimi src/cabinet.js devicesFromPanel ayrı KAK koymaz) ayrı KAK satırı açılmaz.
@@ -540,7 +540,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   // talep profili seçiliyse etkin katsayı (PANO, YUKAKISI ve KAYIPRAPOR ile aynı)
   const ks = st.useKs === false ? 1 : res.demand ? Math.max(0, num(res.demand.k, 1)) : (num(pn.ks, 1) > 0 ? Math.min(1, num(pn.ks, 1)) : 1);
   const IL1 = PH.map((k) => phase[k] * ks), IL = PH.map((k, i) => (dist[k] > 0 ? Math.hypot(IL1[i], dist[k] * ks) : IL1[i]));
-  const IN = trip > 0 ? Math.hypot(neutralCurrent(...IL1), trip * ks) : neutralCurrent(...IL1);
+  const IN = trip > 0 || PH.some((k) => other[k] > 0) ? Math.hypot(neutralCurrent(...IL1), neutralCurrent(...PH.map((k) => other[k] * ks)), trip * ks) : neutralCurrent(...IL1);
   const Imax = Math.max(...IL);
   const main = +res.main || 0;
   if (main > 0) {

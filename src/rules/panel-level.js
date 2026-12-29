@@ -81,7 +81,7 @@ const KA_MAX = 200;
 /**
  * Kesme kapasitesi: Icn ≥ Ik3. Ze'den bulunan U0/Ze (res.IkLow, A) yalnız alt sınırdır: Icn'i aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değildir. Rapor, pano penceresi, kural motoru ve asistan aynı sonucu kullanır.
  * Bir cihazın kendi kaydındaki değer (res.icnDev) pano Icn değerinden küçükse o kullanılır; büyükse pano değeri kalır.
- * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit'|'net', low?: number, icn?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA); icn: karşılaştırılan değer (kA)
+ * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit'|'net'|'upper', low?: number, icn?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA); icn: karşılaştırılan değer (kA)
  */
 export function icnStatus(pn, res) {
   const ik = posOf(res?.Ik3), field = posOf(pn?.Icn), icn = field == null ? null : Math.min(field, res?.icnDev?.icn ?? field);
@@ -91,6 +91,7 @@ export function icnStatus(pn, res) {
   if (icn == null) return { ok: null, why: 'Icn' };
   if (ik > KA_MAX || icn > KA_MAX || (field > KA_MAX && icn >= ik)) return { ok: null, why: 'unit' }; // kaydı düşük bir cihaz, pano alanındaki birim hatasını örtmez
   if (icn >= ik && icn < posOf(res?.ik3Net)) return { ok: null, why: 'net', icn };
+  if (icn < ik && res?.ik3Upper) return { ok: null, why: 'upper', icn }; // besleme verisi eksik: Ik3 yalnız üst sınır, aşım kanıtı değil (GESBAGLANTI ile aynı)
   return { ok: icn >= ik, why: null, icn };
 }
 /** Karşılaştırılan Icn pano alanından değil bir cihazın kaydından geliyorsa " (katalog kaydı: devre 3)"; yoksa '' */
@@ -118,7 +119,7 @@ export function ik3UsedText(res, nf, t) {
 }
 /** Bilinen Ik3 yalnız alt sınır: değeri ve nedeni (computeProject res.srcMiss, res.IkMin) */
 export const ikMinText = (res, t) => t('Ik3 yalnız alt sınır (en az {ik} kA); {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.IkMin / 1000, 2), list: missList(res, t) });
-export const icnWhy = (why, t, res = null) => (why === 'Ik3' && res?.IkMin > 0 && res.srcMiss?.some((s) => s.cpl) ? t('Kesme kapasitesi kontrol edilemedi: {list}', { list: ikMinText(res, t) }) : why === 'Ik3' && res?.srcMiss?.some((s) => !s.cpl) ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: missList(res, t) }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: missList(res, t) })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
+export const icnWhy = (why, t, res = null) => (why === 'upper' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir', { ik: (t === tOut ? fmtNumOut : fmtNum)(res?.Ik3, 2) }) + ik3UpperText(res, t) : why === 'Ik3' && res?.IkMin > 0 && res.srcMiss?.some((s) => s.cpl) ? t('Kesme kapasitesi kontrol edilemedi: {list}', { list: ikMinText(res, t) }) : why === 'Ik3' && res?.srcMiss?.some((s) => !s.cpl) ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: missList(res, t) }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: missList(res, t) })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
   : res?.zeLack?.S ? t('Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kesiti S (mm²) girilmedi', { pano: res.zeLack.pano })
   : t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor; PANO penceresinde "Ik3 kA" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }) : why === 'net' ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi kontrol edilemedi: Icn girilmedi') : t('Kesme kapasitesi kontrol edilemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Panoyu besleyen ek kaynakla kesmenin neden denetlenemediği (protection.js altUnproven why): eksik alan, pencere ve düğme adıyla; neden bilinmiyorsa '' */
@@ -339,7 +340,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     if (['data', 'off', 'mode'].includes(alt0)) out.at(-1).alt = alt0;
     if (icn.ok == null) { add('PNL.ICNUNK', icnWhy(icn.why, t, res)); const cpl = icn.why === 'Ik3' && res.IkMin > 0 && res.srcMiss?.find((s) => s.cpl); if (cpl) out.at(-1)[cpl.why.k === 'lock' ? 'lock' : 'noMode'] = true; else if (icn.why === 'Ik3' && res.srcMiss?.some((s) => !s.cpl)) out.at(-1).src = true; }
     if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
-  }
+  } else if (icn.why === 'upper') add('PNL.ICNUNK', icnWhy('upper', t, res));
   if (!root) return out;
   // kök beslemenin sınırı en yüklü fazda da aranır; tali besleme üst panonun satırında denetlenir (PNL.VD)
   const lim = (given(pn.limit) ? +pn.limit : 3) /* boş: rowLimits ile aynı varsayılan (panel.js VD_DEFAULTS.limit) */, vd = res.feed?.pct, vdMax = res.feed?.pctMax;

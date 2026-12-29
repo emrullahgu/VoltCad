@@ -209,7 +209,8 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
   // Aşırı yük, bütün spektrumun etkin faz akımıyla denetlenir: Irms = Ib·√(1 + THDi²), Ib temel bileşendir (cos φ kayma katsayısı; HARMONIKAG ile aynı kabul)
-  const thdi = row.spare || typeof opts.thd?.total !== 'function' ? 0 : pos(opts.thd.total(pn, row)) ?? 0;
+  const hT = row.spare || typeof opts.thd?.total !== 'function' ? null : opts.thd.total(pn, row); // HARMONIK satırı yoksa null
+  const thdi = hT == null ? 0 : Math.max(pos(hT) ?? 0, pos(opts.thd(pn, row)) ?? 0, pos(target.thd3) ?? 0); // THDi hiçbir zaman THDi3'ten küçük değildir (elle girilen daha büyükse o)
   const F = rmsFactor(thdi), Irms = Ib * F;
   // otomatik In (PANO: temel bileşenden) harmonikle yetmiyorsa "cihazı da boyutlandır" onu da yazar
   if (st.sizeDevice && In != null && In < Irms - 1e-9 && (userIn || (F > 1 && !row.virtual)) && nextRating(Irms)) { In = nextRating(Irms); inChanged = true; }
@@ -263,9 +264,12 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   };
   const annex = annexOf(thd3, thdi, !!thdHand);
   // HARMONIK'te hiçbir devreye bağlanamayan satırlar: bu devrenin olabilirler; Ö1 en kötüsüyle de sağlanıyorsa etkisizdir
-  const harmFree = three && !row.spare && !thdHand ? (opts.thd?.unassigned || []).filter((x) => x.THDi3n > 0 || x.THDi > 0) : [];
+  const harmFree = !row.spare && !thdHand ? (opts.thd?.unassigned || []).filter((x) => x.THDi3n > 0 || x.THDi > 0) : [];
   const thdFree = harmFree.length ? Math.max(thd3, ...harmFree.map((x) => x.THDi3n || 0)) : 0;
   const freeLoads = harmFree.map((x) => { const T = Math.max(thdi, x.THDi || 0, x.THDi3n || 0), h = Math.max(thd3, x.THDi3n || 0); return { thd: T, thd3: h, Irms: Ib * rmsFactor(T), annex: annexOf(h, T) }; });
+  // tali pano beslemesi: kendi HARMONIK satırı yoksa alt devrelerin bilinen harmoniği toplanmış olabilir (en kötü durum)
+  const alt = row.virtual && hT == null && !thdHand ? opts.thd?.child?.(pn, row) : null;
+  if (alt) freeLoads.push({ thd: alt.THDi, thd3: alt.THDi3n, Irms: Ib * rmsFactor(alt.THDi), annex: annexOf(alt.THDi3n, alt.THDi), alt: true });
   // gerilim düşümü sınırları
   let lim = num(row.lim), limT = num(row.limT);
   if (st.normProfile === 'IEC') {
@@ -320,7 +324,7 @@ function nFor(X, S, n = 1) {
 }
 /** Harmonikli devrede denetlenen akımın adı ve PANO'dan farkı */
 const ibName = (X) => (X.F > 1 ? 'Irms' : 'Ib');
-const harmText = (X) => t('HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler', { thd: nf(X.thdi, 1), Ib: nf(X.Ib, 1), F: nf(X.F, 3), Irms: nf(X.Irms, 1) });
+const harmText = (X) => t('HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler', { thd: nf(X.thdi, 1), Ib: nf(X.Ib, 1), F: nf(X.F, 3), Irms: nf(X.Irms, 1) }) + (X.ibSrc === 'lf' || X.cos < 1 ? t('; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)') : '');
 const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') }));
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
 
@@ -385,7 +389,8 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = nu
       });
       if (kotu) {
         c1.status = 'unchecked';
-        hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd: nf(kotu.thd, 1), thd3: nf(kotu.thd3, 1), example: `${X.pn.name}/${X.row.no}` }));
+        if (kotu.alt) hot(c1, t('Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})', { thd: nf(kotu.thd, 1), thd3: nf(kotu.thd3, 1), example: `${X.pn.name}/${X.row.no}` }));
+        else hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd: nf(kotu.thd, 1), thd3: nf(kotu.thd3, 1), example: `${X.pn.name}/${X.row.no}` }));
       }
     }
     c1.cableOk = okB && okC && okD;
@@ -771,7 +776,7 @@ export function dimensionProject(project, opts = {}) {
         const o0 = out.virtual ? origFeeder.get(out.child) : orig.get(keyOf(p.name, index)), k = keyOf(p.name, index), tot = out.to.S * out.to.n;
         if (!it) ib0.set(k, out.ibLf);
         // küçültme kendi yarattığı aşımla bitmez: daha büyük kesit denenir. Özgün kabloda da aşılıyorsa bu kablonun kesiti çözmez, aranmaz
-        const I0 = ib0.get(k), lim = 1.05 * out.Iset, T0 = o0?.S * o0?.n;
+        const I0 = ib0.get(k), lim = (1.05 * out.Iset) / (out.Irms > 0 ? out.Irms / out.Ib : 1) /* harmonikli devrede denetlenen akım Irms'tir */, T0 = o0?.S * o0?.n;
         if (refresh && !out.evalOnly && !out.changed /* akım bu kesitle bulundu */ && out.criteria.c1.lfTrip && tot < T0 - 1e-9 && I0 > 0 && I0 <= lim) {
           // düşüm kesitle ters orantılıdır: I(S) ≈ I0 + b·(1/S − 1/S0); sınırı sağlayan kesitin biraz altından başlanır (adım sayısı kesit sayısıyla artmaz)
           const y = 1 / T0 + ((lim - I0) / (out.ibLf - I0)) * (1 / tot - 1 / T0);

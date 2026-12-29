@@ -117,7 +117,8 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   aynı yapıdadır — **madde numarası doğrulanmalı**. <!-- geliştirici -->Ağ içi dağılım `src/sc60909.js` `faultCurrents`:
   `Ik3 = (E + Σ|Zij|·Ij)/|Z1|` (her katkı kendi sınırını aşamaz).<!-- /geliştirici --> En küçük akımda evirici katkısı alınmaz (güvenli taraf).
 - **Kesme kapasitesi**: pano I"k3 max (üretimli) ≤ panonun Icn değeri (kA). Üretim olmadan uygunken üretimle aşılıyorsa
-  `GEN.ICN` (hata), zaten aşılıyorsa `GEN.ICN.PRE` (uyarı; KISADEVRE / pano denetimi de bildirir).
+  `GEN.ICN` (hata), zaten aşılıyorsa `GEN.ICN.PRE` (uyarı; KISADEVRE / pano denetimi de bildirir). Kaynak verisi ya da besleme kablosunun
+  boyu / kesiti eksikse I"k3 yalnız üst sınırdır: Icn'i aşması uygunsuzluk kanıtı değildir, sonuç "kontrol edilemedi" olur (PANO ile aynı).
 - **Kör bölge payı**: `Ik3conv / Ik3` ≥ %10 olan baralarda bilgi bulgusu (üst koruma evirici payını görmeyebilir).
 - **Sempatik açma göstergesi**: fider dalının aşağısındaki açık eviricilerin `Σ Ik` değeri, fider korumasının **ani açma
   eşiğini** aşarsa uyarı (yönsüz korumada başka fiderdeki arızada ters yönde ani açma). Eşik besleme şalterinin Ii değeridir [A]; yoksa
@@ -127,12 +128,12 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
 - **Ters güç**: `maxgen` durumunda kaynak P < 0 (şebekeye); dalda P_maxgen < 0 iken P_normal > 0 ise yön dönüyor.
   Ters yönde trafo yüklenmesi `|S|/Sr` ile kural sınırı karşılaştırılır; şarj durumunda da yüklenme denetlenir.
 - **İhracat**: yalnız seçilen bağlantı noktasından şebekeye geçen işaretli güç (maxgen; şebekeden çekiliyorsa eksi). Nokta kaynak ya da kaynağın
-  doğrudan beslediği bara ise kaynağın gücü, tali bara ise onu besleyen dalın bara ucundaki güçtür; öteki trafoların yükü düşülmez. Tali bara
+  doğrudan beslediği tek bara ise kaynağın gücü, aynı kaynaktan beslenen birkaç baradan biri ya da tali bara ise onu besleyen dalın bara ucundaki güçtür; öteki trafoların yükü düşülmez. Tali bara
   kapalı kuplajla başka yoldan da besleniyorsa ya da nokta seçilmemişken öteki kaynaklarla toplam sınırı aşıyorsa sonuç **kontrol edilemedi**
   olur ve neden yazılır (`GEN.INPUT`). Sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
   ihracat sınırı ayarı kural satırından bağımsız denetlenir: `TR.IHRACAT` kapalıysa ya da kullanıcı kümesinde ihracat sınırı satırı yoksa da aşımda `GEN.EXPORT` (hata) verilir.
 - **Trafo payı**: eviricilerin ΣSr'si bağlı oldukları trafonun gücüyle karşılaştırılır; kapalı kuplajla paralel çalışan trafolar birlikte
-  alınır, en yüksek oran yazılır.
+  alınır, en yüksek oran yazılır. Evirici bağlı trafonun Sr'si girilmemişse sonuç "uygun" değil **kontrol edilemedi** olur.
 - **Sr girilmemiş evirici** (açıksa): hesapta yer almaz; ona bağlı denetimler "uygun" değil **kontrol edilemedi** olur, kesin aşım aşım olarak
   kalır. Kapalı evirici sayılmaz.
 - **Bağlantı noktası S"k,min** (kullanıcı tanımlı oran denetimleri): OG'de S"kQ; AG şebekede kaynak S"kQ; bara seçilmişse

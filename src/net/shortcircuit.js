@@ -535,7 +535,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, srcMiss: object[] (akımı hesaplanamayan ek kaynaklar ve kapalı modu hesaplanmayan kuplajlar), conv: number|null, convIsl: number|null}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, missing: string[] (en büyük akımın modunda boyu / kesiti eksik kablolar), srcMiss: object[] (akımı hesaplanamayan ek kaynaklar ve kapalı modu hesaplanmayan kuplajlar), conv: number|null, convIsl: number|null}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
@@ -554,7 +554,7 @@ export function panelNetSc(list, source, net, sc = null) {
     }
     return { conv, convIsl };
   };
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, srcMiss: b.srcMiss, ...convOf(b.id) }]));
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, srcMiss: b.srcMiss, missing: b.atMax?.missing || [], ...convOf(b.id) }]));
 }
 
 // ---------------------------------------------------------------- CSV

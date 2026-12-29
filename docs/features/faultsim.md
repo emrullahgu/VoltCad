@@ -59,7 +59,7 @@ Bir düğümde (bara ya da devre ucu) ve bir arıza durumunda:
 4. **Açma süreleri** — arıza akımı I'da tmin(I) (en erken, bandın alt sınırı) ve tmax(I) (en geç, bandın üst sınırı);
    açmama = ∞. Modeller ve toleranslar `data/tcc/tolerance-presets.json` (düzenlenebilir proje kabulü): MCB ani açma bölgesi
    IEC 60898-1 8.6.1 (B 3…5, C 5…10, D 10…20·In), kompakt şalter geleneksel akımları IEC 60947-2 7.2.1.2 / Tablo 6, ani açma ±%20.
-   Yolda açma verisi olmayan bir seri cihaz varsa hepsi adıyla yazılır (`ARIZA.VERI`, ağ taramasında aynı cihazlar bir kez) ve "seçici" denmez.
+   Yolda açma verisi olmayan bir seri cihaz varsa hepsi adıyla yazılır (`ARIZA.VERI`; ağ taramasında hepsi tek bulgudur, "arıza temizlenmiyor" bulgusunda adı geçen cihaz yinelenmez) ve "seçici" denmez.
    Kaynak verisi (S"kQ / trafo) girilmemişse akım yalnız üst sınırdır: açma süresi, seçicilik ve temizlenme "kontrol edilemedi" olur
    (`ARIZA.VERI`). Paralel çalışan ek kaynağın verisi eksikse akım yalnız alt sınırdır: "seçici" denmez, kaynağın adı yazılır. Panoya Ze girilmişse Ik1 min'de BOYUTLANDIR ile aynı kural geçerlidir: ağdan hesaplanan
    döngü ile girilen Ze'nin büyüğü kullanılır, belirgin fark (%5) not edilir. Öbür arıza durumları Ze'yi kullanmaz. IT sistemde Ze ikinci arıza
