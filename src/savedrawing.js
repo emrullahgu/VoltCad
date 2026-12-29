@@ -120,6 +120,7 @@ export function createSaver(d) {
   /** {id, data, mime, ext, label, ver, lost, changed} */
   function build(id) {
     const f = formatOf(id), doc = D();
+    if (!dxfVerOf(id)) EXT.fieldsBeforeSave?.(doc); // .vcad ve R12; DXF 2000+ yazıcısı kendisi günceller
     if (id === 'vcad') { const p = d.vcadPack(); return { id, data: p.data, mime: p.mime, ext: f.ext, label: formatLabel(id), ver: '', lost: [], changed: [], note: p.zip ? t(' (zip, {media} gömülü resim)', { media: p.media }) : '' }; }
     if (id === 'dxfr12') { const L = lossLines({ ...r12Report(doc), data: dataLoss(doc) }); return { id, data: d.writeDxf(doc), mime: DXF_MIME, ext: f.ext, label: formatLabel(id), ver: 'AC1009', proj: hasProject(), ...L }; }
     EXT.quietLoss = true; // kayıp satırı ayrı ileti olarak değil, kayıt sonucuyla birlikte gösterilir (src/ext/lossreport.js)

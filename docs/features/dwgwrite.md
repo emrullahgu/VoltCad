@@ -177,6 +177,8 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
 - Çatal LibreDWG'nin yitirdiği katman çizdirme bayrağı, kapalı katman rengi ve ikiz ACI indeksleri (10, 50, … 255) ile
   ByLayer'a çevirdiği gerçek renkli nesnelerin (öznitelik ve ölçü dahil) en yakın ACI indeksi yazımdan sonra DWG baytlarında
   düzeltilir (`src/dwg/forkfix.js`). Varlıkta yalnız renk bitleri değişir. İndeksi yazılamayan nesne ayrıca not edilir.
+- Çatalın boş yazdığı öznitelik etiketleri (Türkçe harf, küçük harf, boşluk ya da nokta içerenler: `GÜÇ`, `NO.1`) aynı yolla geri yazılır.
+  Yazılamayan etiket kayıt raporunda sayısıyla söylenir.
 - Yalnız **R2000** yazılır. R2000 kapsamı dışındaki bilgiler kaybolur: gerçek renk (420) ve saydamlık (yalnız ACI
   `62` yazılır), gradyan tarama (desen/dolgu olarak kalır), MATERIAL / MLEADERSTYLE / MLINESTYLE nesneleri, VIEW/UCS
   tablo kayıtları, ilişkisellik, dinamik bloklar, ACAD_TABLE ve native MLEADER (MLEADER,

@@ -10,9 +10,9 @@
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
 import { eachChange } from '../undomem.js';
 import { textFromStyle } from '../text/curstyle.js';
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState, registry } from '../ext-api.js';
 import {
-  fieldEnv, noteOpened, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
+  fieldEnv, noteOpened, fieldsBeforeSave, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
   evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, keepPastedText, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
   propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
@@ -68,6 +68,7 @@ fieldEnv.after = (rep) => {
 // ------------------------------------------------------------------ kayıt: DXF, yükleme, çizdirme
 registerDxfWriter(fieldDxfWriter);
 registerDxfFinalizer(fieldDxfFinalizer);
+registry.fieldsBeforeSave = fieldsBeforeSave;
 registerLoadHook((db, doc) => { restoreFieldsFromDxf(doc); });
 registerNativeHook({ key: 'fieldsopen', save: () => undefined, load: (doc) => noteOpened(doc) });
 // Masaüstü kaydı: DXF diyalogdan önce yazılır (eski dosya adıyla). Hedef farklıysa, kayıtta değerlendirme açıksa ve
