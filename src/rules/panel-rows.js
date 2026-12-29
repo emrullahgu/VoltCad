@@ -14,7 +14,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { usedDeviceText } from '../selectivity.js';
-import { loopMissText, netUnkText, withstandText } from './panel-level.js';
+import { loopMissText, netUnkText, withstandText, misfitText, recordIssueText } from './panel-level.js';
 import { medicalOf } from '../medical.js';
 import { panelProtErrors } from '../net/protection.js';
 import { toOut } from '../i18nout.js';
@@ -85,6 +85,18 @@ export const ROW_RULES = [
     fix: t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır'),
     when: (x) => !x.row.busway && cableConflicts(x.row).length > 0,
     text: (x) => t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: x.row.cable, fark: cableConflictText(x.row) }),
+  },
+  {
+    kind: 'rec', code: 'PNL.DEVFIT', severity: 'error', clause: 'IEC 60364-4-43 431.1',
+    fix: t('Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın'),
+    when: (x) => !!misfitText(x.row.recMisfit, false, x.nf, t),
+    text: (x) => misfitText(x.row.recMisfit, false, x.nf, t),
+  },
+  {
+    kind: 'rec', code: 'PNL.DEVREC', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 431.1',
+    fix: t('Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın'),
+    when: (x) => x.row.recIssue?.state === 'rating' || !!misfitText(x.row.recMisfit, true, x.nf, t),
+    text: (x) => [x.row.recIssue?.state === 'rating' ? recordIssueText('rating', `${x.row.recIssue.id}, ${x.nf(x.row.InUsed, 1)} A`, t) : '', misfitText(x.row.recMisfit, true, x.nf, t)].filter(Boolean).join('; '),
   },
   {
     kind: 'dup', code: 'PNL.DUPNO', severity: 'error', clause: 'IEC 60364-5-51 514.1',

@@ -44,6 +44,8 @@ export const PANEL_LEVEL = {
   'PNL.ICNMOT': { severity: 'warning', clause: 'IEC 60909-0 (6.10)' },
   'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
   'PNL.ZENET': { severity: 'warning', clause: 'IEC 60364-4-41 411.4.4' },
+  'PNL.MAINPOLE': { severity: 'error', clause: 'IEC 60364-4-43 431.1' },
+  'PNL.MAINREC': { severity: 'unchecked', clause: '' },
   'PNL.RECORD': { severity: 'warning', clause: '' },
   'PNL.WSTUNK': { severity: 'warning', clause: 'IEC 60364-4-43 434.5.2' },
   'PNL.LFUNK': { severity: 'warning', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
@@ -202,10 +204,18 @@ export function ownDevText(res, nf, t) {
 /** Kendi kaydı olan satırın döngü sonucu (pano penceresi ipucu ve rapor) */
 export const ownLoopText = (r, nf, t) => t('Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I"k1min = {ik} A, en büyük hat boyu {lmax} m', {
   zs: nf(r.loop.Zs, 3), dev: selDeviceText(r.ownDev, t === tOut), ia: nf(r.loop.Ia, 0), zsia: nf(r.loop.Zs * r.loop.Ia, 1), op: r.loop.ok ? '≤' : '>', u0: nf(r.loop.Ulim, 0), ik: nf(r.loop.Ikmin, 0), lmax: nf(r.loop.Lmax, 0) });
-/** Kullanılmayan katalog kaydının nedeni: 'missing' (kayıt bu bilgisayardaki katalogda yok) | 'changed' (kayıt uygulandıktan sonra tür ya da eğri değişmiş) */
-export const recordIssueText = (state, list, t) => (state === 'missing' ? t('Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}', { list })
+/** Kullanılmayan katalog kaydının nedeni: 'missing' (kayıt bu bilgisayardaki katalogda yok) | 'changed' (kayıt uygulandıktan sonra tür ya da eğri değişmiş) | 'rating' (kayıtta bu In yok) */
+export const recordIssueText = (state, list, t) => (state === 'rating' ? t('Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}', { list }) : state === 'missing' ? t('Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}', { list })
   : t('Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}', { list }));
-/** Panodaki kullanılmayan kayıtlar (devre, tali pano çıkışı, ana şalter), her cihaz bir kez; yoksa '' */
+/** Devreye uymayan ya da verisi eksik katalog kaydı (recordMisfits). unk: yalnız kontrol edilemeyenler; yoksa '' */
+export const misfitText = (list, unk, nf, t) => (list || []).filter((q) => q.k.startsWith('no') === unk).map(({ k, id, n, In, need }) => ({
+  poles: () => t('{id}: {n} kutuplu cihaz 3 fazlı devrede (3 ya da 4 kutup gerekli)', { id, n }),
+  rcdPoles: () => t('{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı', { id }),
+  noPoles: () => t('{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi', { id }),
+  rcdIn: () => t('KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)', { id, In: nf(In, 1), need: nf(need, 1) }),
+  noRcdIn: () => t('{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi', { id }),
+}[k]())).join('; ');
+/** Panodaki kullanılmayan kayıtlar (devre, tali pano çıkışı, ana şalter), her cihaz bir kez; yoksa ''. Anma akımı kayıtta olmayan cihaz kendi kuralındadır */
 export function recordNote(res, t) {
   const all = [...(res?.rows || []).filter((r) => r.recIssue).map((r) => [String(r.no), r.recIssue]), ...(res?.mainRecIssue ? [[t('Ana şalter'), res.mainRecIssue]] : [])];
   return ['missing', 'changed'].map((s) => [s, all.filter((x) => x[1].state === s).map(([n, q]) => `${n} (${q.id})`)]).filter((x) => x[1].length).map(([s, L]) => recordIssueText(s, L.join(', '), t)).join('. ');
@@ -290,6 +300,9 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, nf, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
+  const main = (s) => s && out.push({ code: s[0], text: `${t('Ana şalter')}: ${s[1]}` });
+  const mp = misfitText(res.mainMisfit, false, nf, t), mu = [misfitText(res.mainMisfit, true, nf, t), res.mainRecIssue?.state === 'rating' ? recordIssueText('rating', `${res.mainRecIssue.id}, ${nf(res.main, 0)} A`, t) : ''].filter(Boolean).join('; ');
+  main(mp && ['PNL.MAINPOLE', mp]); main(mu && ['PNL.MAINREC', mu]);
   const kayit = recordNote(res, t);
   if (kayit) out.push({ code: 'PNL.RECORD', text: kayit });
   const wst = withstandNote(res, t);

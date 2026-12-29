@@ -208,6 +208,10 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.ICN` | error | Ik3 > Icn; yalnız Ze biliniyorsa U0/Ze > Icn (Ik için alt sınırdır: uygunsuzluğu gösterir, uygunluğu göstermez → kontrol edilemedi) | IEC 60364-4-43 434.5.1 |
 | `PNL.MAINSEL`, `PNL.SEL` | info | üst cihazla seçicilik yok (ani açma bantları örtüşüyor) | IEC 60364-5-53 seçicilik; IEC 60898-1 / 60947-2 bantları |
 | `PNL.RECORD` | warning | katalog kaydı kullanılmadı: tür ya da eğri kayıtla uyuşmuyor ya da kayıt bu katalogda yok | — |
+| `PNL.DEVFIT` | error | satıra bağlı katalog kaydı devreye uymuyor: 3 fazda 3 kutuptan az, tek fazda tek kutuplu KAK ya da anma akımı devre korumasından / yük akımından küçük KAK | IEC 60364-4-43 431.1 |
+| `PNL.DEVREC` | unchecked | satırın anma akımı bağlı kayıtta yok ya da kayıtta kutup sayısı / KAK anma akımı yazılmamış | IEC 60364-4-43 431.1 |
+| `PNL.MAINPOLE` | error | ana şalterin katalog kaydı 3 kutuptan az | IEC 60364-4-43 431.1 |
+| `PNL.MAINREC` | unchecked | ana şalterin anma akımı bağlı kayıtta yok ya da kayıtta kutup sayısı yazılmamış | — |
 | `PNL.PDATA` | unchecked | hesabın olduğu gibi kullanamadığı pano değeri: ks, ana şalter In, %e sınırları (eksi ya da sayı değil), kök beslemenin paralel kablo sayısı (tam sayı değil) | IEC 60364-4-43 433.1 |
 | `PNL.DATA` | unchecked | eksik ya da geçersiz girdi (sayı olmayan P/L, cos φ aralık dışı, faz ya da kesit yok, eksi değer, tam sayı olmayan paralel kablo sayısı): sonuç verilmez | IEC 60364-4-43 433.1 |
 | `PNL.CABLE` / `PNL.FEEDCABLE` | error | kablo adındaki kesit, PE, paralel sayısı, damar sayısı ya da malzeme hesaptakinden farklı | IEC 60364-5-52 523 |

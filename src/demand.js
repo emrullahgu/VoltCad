@@ -7,13 +7,13 @@
 //       {method: 'constant'|'byCount'|'byLoad'|'largestMotor', factor?, steps?: [{upTo, factor}], basis?: 'kW'|'kVA', largest?}
 //   - Pano talebi = Σ sınıf talepleri (isteğe bağlı olarak × ks). Profil seçilmemişse panel.js eski yolu (Pt = Pk · ks) kullanır.
 // Katsayılar mühendislik varsayımıdır: yönetmelik/standart değerleri kullanıcı tarafından yürürlükteki metinden doğrulanmalıdır.
-import { kindOf } from './panel.js';
+import { kindOf, noPower } from './panel.js';
 import { foldDesc, demandClassFromText, isSpareText } from './loadwords.js';
 import { selectTransformer } from './net/sources.js';
 import TR_PROFILE from '../data/demand/tr-ic-tesisler.json' with { type: 'json' };
 import GENERIC_PROFILE from '../data/demand/genel-sabit.json' with { type: 'json' };
 import SAMPLE_PROFILE from '../data/demand/ornek-kullanici.json' with { type: 'json' };
-import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, numLocale, getOutLang, N_ } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
 export const PROFILE_FORMAT = 'voltcad-demand-profile';
@@ -351,7 +351,7 @@ const SQ3 = Math.sqrt(3);
  * @param {object[]} list panolar
  * @param {Map} resMap computeProject sonucu
  * @param {{buildingFactor?: number}} opts buildingFactor: kök panolar arası eşzamanlılık (vars. 1)
- * @returns {{panels: object[], building: object, byClass: object[]}}
+ * @returns {{panels: object[], building: object, byClass: object[]}} building.missing: gücü bilinmeyen devreler; panels[].low: bu yüzden alt sınır olan pano
  */
 export function loadSummary(list, resMap, opts = {}) {
   const L = Array.isArray(list) ? list : [];
@@ -375,6 +375,8 @@ export function loadSummary(list, resMap, opts = {}) {
     subMemo.set(p.name, v);
     return v;
   };
+  const own = new Map(L.map((p) => [p.name, noPower(p).map((c) => `${p.name}/${c.no}`)]));
+  const low = (p, depth = 0) => own.get(p.name).length > 0 || (depth < 50 && kids(p).some((c) => low(c, depth + 1)));
   const roots = L.filter((p) => !p.parent || !byName.has(p.parent));
   const depthOf = (p) => { let d = 0, q = p; while (q?.parent && byName.has(q.parent) && d < 50) { q = byName.get(q.parent); d++; } return d; };
   const order = [];
@@ -392,7 +394,7 @@ export function loadSummary(list, resMap, opts = {}) {
       installedOwn: ownInst.get(p.name) || 0, installed: subtree(p), Pk: num(r?.Pk, 0) || 0, Pt, S, cos, I: num(r?.It, 0) || 0,
       k: r?.demand ? r.demand.k : posOr(p.ks, 1), method: r?.demand ? 'profil' : 'ks',
       profileId: r?.demand?.profileId ?? null, profileName: r?.demand?.profileName ?? '', verify: !!r?.demand?.verify,
-      classes: r?.demand?.classes || null, main: r?.main ?? null, ...(r?.mainIr ? { mainIr: r.mainIr } : {}),
+      classes: r?.demand?.classes || null, low: low(p), main: r?.main ?? null, ...(r?.mainIr ? { mainIr: r.mainIr } : {}),
     };
   });
   const bf = posOr(opts.buildingFactor, 1);
@@ -404,19 +406,23 @@ export function loadSummary(list, resMap, opts = {}) {
   const building = {
     roots: rootRows.map((x) => x.name), installed, Pd, Sd, cos: Sd > 1e-12 ? Pd / Sd : 1, buildingFactor: bf, U,
     I: Sd > 0 ? (Sd * 1000) / (SQ3 * U) : 0, k: installed > 1e-12 ? Pd / installed : 1,
-    anyProfile: panels.some((x) => x.method === 'profil'), anyVerify: panels.some((x) => x.verify),
+    anyProfile: panels.some((x) => x.method === 'profil'), anyVerify: panels.some((x) => x.verify), missing: L.flatMap((p) => own.get(p.name)),
   };
   const byClass = Object.keys(LOAD_CLASSES).filter((c) => clsInst.has(c)).map((c) => ({ cls: c, label: LOAD_CLASSES[c], installed: clsInst.get(c) }));
   return { panels, building, byClass };
 }
 
+const LOW = N_('Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin');
+/** Yükün neden eksik olduğu ('' = eksik değil); tr: t (arayüz) ya da tOut (çıktı) */
+export function lowDemandText(sum, tr = t) { const m = sum?.building?.missing || []; return m.length ? tr(LOW, { list: m.slice(0, 10).join(', ') + (m.length > 10 ? ` … (${m.length})` : '') }) : ''; }
 /**
  * Bina talebinden trafo seçimi (src/net/sources.js selectTransformer; kd = 1 — eşzamanlılık talepte uygulandı).
  * @param {object} summary loadSummary çıktısı
  * @param {{reserve?, maxLoading?, n?, redundant?, ratings?}} o
  */
 export function transformerForDemand(summary, o = {}) {
-  const S = summary?.building?.Sd;
+  const S = summary?.building?.Sd, low = lowDemandText(summary);
+  if (low) return { ok: false, errors: [low], warnings: [], load: S, Sr: null }; // KAYIPRAPOR ile aynı kural: eksik yükle güç seçilmez
   if (!(S > 0)) return null;
   return selectTransformer({ loadKVA: S, diversity: 1, reserve: num(o.reserve, 20), maxLoading: num(o.maxLoading, 100), n: num(o.n, 1), redundant: !!o.redundant, ratings: o.ratings });
 }
@@ -430,6 +436,7 @@ export function summaryCsv(sum) {
   const b = sum.building;
   rows.push([tOut('Bina'), '', '', f(b.installed), '', '', '', f(b.k, 3), f(b.Pd), f(b.Sd), f(b.cos, 3), f(b.I, 1), '']);
   rows.push([tOut('Kök panolar arası eşzamanlılık'), f(b.buildingFactor, 3)]);
+  if (b.missing?.length) rows.push([lowDemandText(sum, tOut)]);
   rows.push([]);
   rows.push([tOut('Sınıf'), tOut('Kurulu kW')]);
   const CLS = loadClassesOut(), MTH = methodsOut();

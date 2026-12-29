@@ -1,0 +1,13 @@
+{
+  "Gücü girilmemiş devreler: {list}. Talep gücü yalnız alt sınırdır; bu yükle trafo önerilmez. Güçleri PANO cetvelinde girin": "Circuiti senza potenza: {list}. La potenza richiesta è solo un limite inferiore; per questo carico non viene consigliato alcun trasformatore. Inserire le potenze in PANO",
+  "\"{head}\" sütununun birimi bu alana çevrilemez": "L'unità della colonna \"{head}\" non è convertibile per questo campo",
+  "Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)": "Valore non compreso: {list}. Nessuna ricerca eseguita; scrivere il numero con la sua unità (es. 16A, 6,5kA, 3P)",
+  "CSV şu bilgileri taşımaz (parantezde kayıt sayısı): {list}. Dosya geri alındığında bu bilgiler eksik olur, akü ve doğrultucu gibi kayıtlar hiç alınamayabilir. Hepsini saklamak için biçim olarak JSON seçin; yine de CSV istiyorsanız yeniden \"{button}\" düğmesine basın.": "Il CSV non può contenere questi dati (numero di schede tra parentesi): {list}. Mancheranno alla reimportazione del file, e schede come batterie e raddrizzatori potrebbero non essere importate affatto. Per conservare tutto scegliere JSON come formato; se si vuole comunque il CSV, premere di nuovo \"{button}\".",
+  "KAK anma akımı yetersiz: {id} en çok {In} A < {need} A (devre koruması ya da yük akımı)": "Corrente nominale dell'RCD insufficiente: {id} al massimo {In} A < {need} A (protezione del circuito o corrente di carico)",
+  "Katalog kaydı kullanılmadı, kayıtta bu anma akımı yok; cihaz kontrol edilemedi: {list}": "Scheda del catalogo non usata, non contiene questa corrente nominale; dispositivo non verificabile: {list}",
+  "Talep verisi değişti: {x}": "Dati di fabbisogno modificati: {x}",
+  "{field}: \"{head}\" sütununun birimi çevrilemiyor, sütun alınmadı": "{field}: unità della colonna \"{head}\" non convertibile, colonna non importata",
+  "{id}: katalog kaydında KAK anma akımı yok, devreye yeterliliği kontrol edilemedi": "{id}: la scheda del catalogo non riporta la corrente nominale dell'RCD, idoneità al circuito non verificabile",
+  "{id}: katalog kaydında kutup sayısı yok, 3 faza uygunluğu kontrol edilemedi": "{id}: la scheda del catalogo non riporta il numero di poli, idoneità al trifase non verificabile",
+  "{id}: tek fazlı devrede KAK en az 2 kutuplu olmalı": "{id}: su un circuito monofase l'RCD deve avere almeno 2 poli"
+}

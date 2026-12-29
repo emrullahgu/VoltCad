@@ -160,6 +160,8 @@ export function assignToTarget(rec, target, ed = H()?.editor) {
 export async function devSelectText(txt) {
   await catalogReady();
   const unknown = [], req = parseRequirementText(txt, unknown);
+  const bad = unknown.filter((x) => /\d/.test(x)); // okunamayan sayı atlanırsa gereken değeri sağlamayan cihaz da listelenir
+  if (bad.length) { msg(t('Anlaşılmayan değer: {list}. Arama yapılmadı; sayıyı birimiyle yazın (ör. 16A, 6,5kA, 3P)', { list: bad.join(', ') }), true); return { req, results: [], rejected: [], total: 0, unknown }; }
   if (unknown.length) msg(t('Anlaşılmayan sözcük dikkate alınmadı: {list}', { list: unknown.join(', ') }), true);
   const r = selectFor(req, { limit: 10 });
   if (!r.results.length) msg(t('Uygun kayıt yok ({req}){v}', { req: requirementText(req), v: r.rejected.length ? t(' — en sık eleyen: {rejected}', { rejected: failStats(r.rejected).slice(0, 3).map((x) => x.key).join(', ') }) : '' }), true);

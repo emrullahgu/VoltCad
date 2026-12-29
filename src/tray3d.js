@@ -11,7 +11,7 @@
 // sınır %50 — "yaygın uygulama %40–50, doğrulanmalı"; IEC 61537 tava taşıma/deney standardıdır, doluluk sınırı vermez).
 import { wcsPoint } from './ocs.js';
 import { pathOfEntity } from './model3d.js';
-import { collectCircuits, circuitKey, getAttr, symbolInfo, markHand } from './electrical.js';
+import { collectCircuits, symbolPts, circuitKey, getAttr, symbolInfo, markHand } from './electrical.js';
 import { parseCableText, parsePairs } from './cabletext.js';
 import { t, tc } from './i18n.js';
 
@@ -441,7 +441,7 @@ export function cableRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS }
       if (row.busway) continue; // bara kanalı tavada gitmez: atamadan önceki kablo doluluğa sayılmaz
       const key = circuitKey(pn.name, row.no);
       const c = circuits.get(key);
-      const targets = (c?.ids || []).map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => lift(P3(wcsPoint(e, e.insertionPoint)), st.loadH));
+      const targets = (c?.ids || []).map((id) => doc.items.get(id)?.e).filter(Boolean).flatMap((e) => { const p = P3(wcsPoint(e, e.insertionPoint)), at = symbolPts(e); return at.map(([x, y]) => lift([p[0] + x - at[0][0], p[1] + y - at[0][1], p[2]], st.loadH)); });
       out.push({ key, kind: 'circuit', panel: pn.name, no: String(row.no), from, targets, cable: row.cable || '', S: +row.S || null, n: +row.n || 1, phase: row.phase, row, pn });
     }
     if (pn.parent && !pn.feeder?.busway) {

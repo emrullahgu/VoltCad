@@ -37,7 +37,7 @@ import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt, cosGiven } from '../verdict.js';
 import { phaseDrops } from '../feedvd.js';
 import { feederBuswayZ } from '../sc60909.js';
-import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, wstWhyText } from '../rules/panel-level.js';
+import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, misfitText, wstWhyText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
 import { computeProject, panelBusIz, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { normalizeTccDevice, tripIa, iaFor, assumedIi, overloadSet, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
@@ -550,6 +550,9 @@ export function dimensionRow(args) {
   const from = { S: Scur, n: nCur, Spe: SpeCur, SN: neutralS({ ...target, S: Scur, cable: target.cable ?? row.cable }) };
   const notes = X.zeNote ? [X.zeNote] : [], kayit = X.devRow.tcc ? null : rowRecordState(X.devRow, args.opts?.catalog, X.In);
   if (kayit && kayit.state !== 'ok') notes.push(recordIssueText(kayit.state, kayit.id, t));
+  // devreye uymayan ya da anma akımı kayıtta olmayan cihaz: ölçütler sağlansa da satır "uygun" değildir (yargı PANO'da: PNL.DEVFIT / PNL.DEVREC)
+  const misfit = [misfitText(row.recMisfit, false, nf, t), misfitText(row.recMisfit, true, nf, t)].filter(Boolean), devUnk = misfit.length > 0 || kayit?.state === 'rating';
+  notes.push(...misfit);
   const diff = args.opts?.differ?.get(`${X.pn.name}/${row.no}`) || null;
   if (diff) notes.push(powerMismatchText(diff));
   const locked = !!target.sizeLock;
@@ -646,7 +649,7 @@ export function dimensionRow(args) {
     desc: row.desc || '', three: X.three, phase: row.phase, kind: row.kind, Ib: X.Ib, ibFrom: X.ibFrom, ibSrc: X.ibSrc, ibLf: X.ibLf, ...(row.loadMode ? { ibMode: row.loadMode } : {}), In: X.In, Iset: X.Iset, inChanged: X.inChanged && !evalOnly,
     device: X.dev ? deviceLabel(X.dev) : '—', deviceModel: X.model?.model || null, sys: X.sys, tA: X.tA, Ia: X.Ia, IkmaxStart: X.IkmaxStart, Ik1minBus: X.Ik1minBus, ikFrom: X.ikFrom, zeNote: X.zeNote,
     ...(X.row.busway ? { busway: true } : {}), k: X.k, kpe: X.kpe, thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : X.row.busway ? row.busway.name || row.busway.type || '' : (target.cable ?? row.cable),
-    criteria: crit, governing, status: worst(statuses) === 'na' ? 'ok' : worst(statuses), ok: !statuses.includes('bad'), notes,
+    criteria: crit, governing, status: ['na', 'ok'].includes(worst(statuses)) ? (devUnk ? 'unchecked' : 'ok') : worst(statuses), ok: !statuses.includes('bad'), notes,
   };
 }
 
