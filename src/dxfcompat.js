@@ -458,7 +458,10 @@ export function restoreFromDxf(db, doc) {
     }
   }
 
-  // (b) yay uzunluğu ölçüleri: *D bloklarındaki işaretlerden
+  // (b) yay uzunluğu ölçüleri: *D bloklarındaki işaretlerden. Tutamaç dosyadaki ARC_DIMENSION kaydından gelir: yoksa kaynak yaması
+  //     kaydı tanımaz, eskisini bırakıp yenisini ekler (her aç → kaydet ölçüyü ikiye katlar, silinen ölçü geri gelir)
+  const arcRec = new Map();
+  for (const [h, i] of Object.entries(db?.pass?.ents || {})) if (i?.t === 'ARC_DIMENSION') { const n = i.rec?.find((g) => g[0] === 2)?.[1]; if (n) arcRec.set(String(n).trim().toUpperCase(), h); }
   for (const [bname, b] of [...doc.blocks]) {
     if (!/^\*D/i.test(bname)) continue;
     const mk = (b.entities || []).find((x) => x?.type === 'POINT' && voltcadXdata(x)?.has('_restore'));
@@ -470,6 +473,8 @@ export function restoreFromDxf(db, doc) {
     joinJsonProps(e);
     if (e._kind !== 'arclen' || !arcLenGeom(e)) continue;
     e._native = true;
+    const h = arcRec.get(bname.toUpperCase());
+    if (h) e.handle = h;
     const space = d.get('_space');
     if (!space || space === MODEL) doc._insert(e);
     else {

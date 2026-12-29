@@ -269,6 +269,8 @@ Pencere ölçeği değişince <!-- geliştirici -->`main.js updateTitleScale` <!
 - `titleblock.js`: `frameEntities` canlı bağımsız değişkeni, `TB_FIELD_CODES`, `titleFieldCodes`, `autoScaleAttrib`.
 - `main.js`: ANTET ve LAYOUTNEW çağrılarına `{ meta, fileBase }` eklendi; `updateTitleScale` canlı ÖLÇEK alanını atlar; `saveDxf` kayıt yolu kancasını çağırır.
 
+**Kaydederken güncelleme:** FIELDEVAL'de kayıt açıksa alanlar .vcad, DXF R12, DXF 2004 / 2018 ve DWG kaydından hemen önce güncellenir. Güncelleme geri alma listesine adım eklemez.
+
 **Kayıtta dosya adı:** Masaüstünde DXF metni kayıt diyaloğundan önce yazılır; ilk kayıtta ve "Farklı kaydet"te alanlar o anda eski dosya adını görür. <!-- geliştirici -->Hedef yol belli olunca alan eklentisinin kancası şuna bakar: yol değişti mi, FIELDEVAL'de kayıt açık mı, çizimde dosya adına bağlı alan (`DOSYA`, `DOSYAADI`, `DOSYAYOLU`, `KLASOR`; proje adı boşsa dosya adını alan `PROJE`) var mı (`usesFileFields`).<!-- /geliştirici --> Üçü de doğruysa DXF yeni adla bir kez daha yazılır. Böylece AutoCAD gibi okuyucular kaydedilen dosyanın adını görür.
 
 FIELDDISPLAY kaplaması, editörün ekran kaplamasının önüne sarılarak çizilir. Renderer değiştirilmedi.

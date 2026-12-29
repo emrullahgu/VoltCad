@@ -975,6 +975,15 @@ export function usesFileFields(modelDoc) {
   return false;
 }
 
+/** Kayıttan önce: alanlar 'save' olayıyla güncellenir (DXF 2000+ yazıcısı ilk varlıkta, .vcad ve DXF R12'de src/savedrawing.js çağırır) */
+export function fieldsBeforeSave(doc) {
+  if (!openedMemo.has(doc)) { // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
+    const key = drawings.get(doc);
+    noteOpened(doc); if (key) drawings.set(doc, key); // yeni çizimi kaydetmek onu başka çizim yapmaz: önce kopyalanan yine kendi nesnesidir
+  }
+  try { updateAllFields(doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
+}
+
 const writeState = new WeakMap();
 /** Yazımın durumu; ilk çağrıda alanlar güncellenir */
 function beginWrite(w) {
@@ -982,11 +991,7 @@ function beginWrite(w) {
   if (!st) {
     st = { busy: new Set(), n: 0 };
     writeState.set(w, st);
-    if (!openedMemo.has(w.doc)) { // WBLOCK / pafta şablonu: açık çizimden kurulan geçici belge de yazıyı korur
-      const key = drawings.get(w.doc);
-      noteOpened(w.doc); if (key) drawings.set(w.doc, key); // yeni çizimi kaydetmek onu başka çizim yapmaz: önce kopyalanan yine kendi nesnesidir
-    }
-    try { updateAllFields(w.doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
+    fieldsBeforeSave(w.doc);
   }
   return st;
 }

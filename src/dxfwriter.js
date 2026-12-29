@@ -3,6 +3,7 @@
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
 import { textSizeOf } from './props/current.js';
 import { polyWidths } from './dxf/polywidth.js';
+import { fillQuads } from './fillquads.js';
 import { nearestAci } from './colors.js';
 import { layerAci } from './dxf/tableprops.js';
 import { tess, I, fullTessPass } from './geometry.js';
@@ -98,7 +99,7 @@ function writeText(w, e, t, layer) {
 /** İlkel öğelerden (tesselasyon) yazım — karmaşık varlıklar için */
 function writeExploded(w, e, blocks) {
   const prims = [];
-  tess(e, { m: I, layer: null, color: null, blocks, depth: 0, pass: fullTessPass() }, prims); // Ü7: kayıtta açılım kesilmez
+  tess(e, { m: I, layer: null, color: null, blocks, depth: 0, styles: w.styles, pass: fullTessPass() }, prims); // Ü7: kayıtta açılım kesilmez
   for (const p of prims) {
     if (p.ph) continue; // u2-1-ole-fix: OLE yer tutucusu (çerçeve/etiket) gerçek geometri değil — dosyaya yazılmaz
     const pe = { layer: p.layer, colorIndex: p.color ? undefined : 256, _hex: p.color, lineType: p.lt, lineTypeScale: p.lts };
@@ -117,9 +118,11 @@ function writeExploded(w, e, blocks) {
         if (tris) {
           for (const [a, b, c] of tris) { common(w, 'SOLID', pe); w.g(10, a[0]); w.g(20, a[1]); w.g(30, 0); w.g(11, b[0]); w.g(21, b[1]); w.g(31, 0); w.g(12, c[0]); w.g(22, c[1]); w.g(32, 0); w.g(13, c[0]); w.g(23, c[1]); w.g(33, 0); }
         }
+      } else if (p.rings.length > 1) { // delikli / adalı / çok parçalı dolgu
+        for (const q of fillQuads(p.rings)) { common(w, 'SOLID', pe); q.forEach(([x, y], k) => { w.g(10 + k, x); w.g(20 + k, y); w.g(30 + k, 0); }); }
       }
       for (const r of p.rings) {
-        if (!p.hatch && r.length === 8) { // dolu dörtgen => SOLID
+        if (!p.hatch && r.length === 8 && p.rings.length === 1) { // dolu dörtgen => SOLID
           common(w, 'SOLID', pe);
           w.g(10, r[0]); w.g(20, r[1]); w.g(30, 0); w.g(11, r[2]); w.g(21, r[3]); w.g(31, 0);
           w.g(12, r[6]); w.g(22, r[7]); w.g(32, 0); w.g(13, r[4]); w.g(23, r[5]); w.g(33, 0);
@@ -131,7 +134,7 @@ function writeExploded(w, e, blocks) {
     } else if (p.t === 'text') {
       const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0;
       const va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
-      writeText(w, pe, { startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, text: p.str, halign: ha, valign: va, xScale: Math.abs(p.wf || 1), obliqueAngle: p.wf < 0 && p.obl ? -p.obl : p.obl, generationFlag: p.wf < 0 ? 2 : 0 }, p.layer);
+      writeText(w, pe, { startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, text: p.str, styleName: p.sn, halign: ha, valign: va, xScale: Math.abs(p.wf || 1), obliqueAngle: p.wf < 0 && p.obl ? -p.obl : p.obl, generationFlag: p.wf < 0 ? 2 : 0 }, p.layer);
     }
   }
 }
@@ -144,6 +147,7 @@ function attAlign(w, t) {
   if (t.halign) w.i(72, t.halign);
   if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, t.startPoint.z || 0); }
   if (t.valign) w.i(74, t.valign);
+  extr(w, t);
 }
 
 function writeEntity(w, e, blocks) {
@@ -168,9 +172,9 @@ function writeEntity(w, e, blocks) {
     case 'POLYLINE3D':
       writePolyline(w, e, e.vertices || [], (e.flag & 1) === 1, true); return;
     case 'POINT':
-      common(w, 'POINT', e); w.g(10, e.position.x); w.g(20, e.position.y); w.g(30, e.position.z || 0); return;
+      common(w, 'POINT', e); thick(w, e); w.g(10, e.position.x); w.g(20, e.position.y); w.g(30, e.position.z || 0); return;
     case 'SOLID': case 'TRACE': case '3DFACE': {
-      common(w, e.type === '3DFACE' ? '3DFACE' : 'SOLID', e);
+      common(w, e.type === '3DFACE' ? '3DFACE' : 'SOLID', e); if (e.type !== '3DFACE') thick(w, e);
       const c4 = e.corner4 || e.corner3;
       [e.corner1, e.corner2, e.corner3, c4].forEach((p, k) => { w.g(10 + k, p.x); w.g(20 + k, p.y); w.g(30 + k, p.z || 0); });
       if (e.type === '3DFACE' && (e.flag & 15)) w.i(70, e.flag & 15); // görünmez kenar bayrakları (1,2,4,8)
@@ -263,7 +267,7 @@ function collectBlocks(ents, blocks, used, map = (x) => x, doc = null) {
 export function writeDxf(doc, view = false) {
   if (EXT.writeView && !view) return EXT.writeView(doc, () => writeDxf(doc, true)); // açık BEDIT oturumu (src/ext/blocks.js)
   const w = new W();
-  w.T = r12Tables(doc);
+  w.T = r12Tables(doc); w.styles = doc.textStyles;
   // dinamik blok → duruma özel statik blok (blok tanımlarındaki eklemeler, ör. ilişkili dizi VC_ARRAY_n, dahil)
   const dynUsed = new Set();
   const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? (dynUsed.add(e.name), { ...e, name: staticBlockFor(doc, e) }) : e);

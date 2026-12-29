@@ -10,6 +10,7 @@ import { transformEntity, normalizeOcs } from './document.js';
 import { isTiltedOcs, ocsMatrix, ocsPoint, ocsHeight, planeCopy, normalOf } from './ocs.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
+import { fillQuads } from './fillquads.js';
 import { insertZ, explodeZ, explodeSolid } from './explodez.js';
 import { plotHatchSegments } from './hatchplot.js';
 import { overkillPlan } from './overkill.js';
@@ -434,9 +435,11 @@ export function primsToEntities(prims, base) {
         if (mask) out.push(mask);
       }
     } else if (p.t === 'fill') {
+      const many = !p.hatch && p.rings.length > 1, C = ([x, y]) => ({ x, y }); // delikli dolgu: parçalar + sınırlar (delik dolmaz)
+      if (many) for (const q of fillQuads(p.rings)) out.push({ type: 'SOLID', ...props, corner1: C(q[0]), corner2: C(q[1]), corner3: C(q[2]), corner4: C(q[3]) });
       for (const r of p.rings) {
-        if (!p.hatch && r.length === 8) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[6], y: r[7] }, corner4: { x: r[4], y: r[5] } }); continue; }
-        if (!p.hatch && r.length === 6) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[4], y: r[5] }, corner4: { x: r[4], y: r[5] } }); continue; }
+        if (!many && !p.hatch && r.length === 8) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[6], y: r[7] }, corner4: { x: r[4], y: r[5] } }); continue; }
+        if (!many && !p.hatch && r.length === 6) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[4], y: r[5] }, corner4: { x: r[4], y: r[5] } }); continue; }
         const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 });
         out.push({ type: 'LWPOLYLINE', ...props, flag: 1, vertices: v });
       }
