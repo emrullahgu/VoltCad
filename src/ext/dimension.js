@@ -9,7 +9,8 @@ import {
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
 import { isSampleState } from '../harmonics.js';
-import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
+import { setSizingEngine, setPanelNet, setPanelSc, computeProject } from '../panel.js';
+import { setThermalHarm } from '../thermal.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
@@ -96,7 +97,8 @@ function ibProvider(graph, work = null) {
 /**
  * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü);
  * etiket yalnız tek bir devrenin açıklamasıyla birebir aynıysa o devre.
- * thd.missing(pn, row): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır.
+ * thd.total(pn, row): aynı satırların THDi'si [%] (bütün mertebeler; en büyüğü), satır yoksa null.
+ * thd.missing(pn, row, own): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır (own: yalnız adı bu devreyi gösterenler).
  * thd.unassigned: tam girilmiş ama hiçbir devreye bağlanamayan, harmonikli HARMONIK satırları (saf doğrusal satır sayılmaz).
  */
 function thdProvider() {
@@ -112,15 +114,40 @@ function thdProvider() {
   const isLoad = (x) => /^load:/.test(String(x.key)); // HARMONIK penceresinin satırı
   const via = new Map(prof.filter((x) => isLoad(x) && !known.some((k) => named(x, k))).map((x) => [x, byDesc.get(String(x.label || '').trim()) ?? null]));
   const mine = (x, k) => named(x, k) || via.get(x) === k;
-  const thd = (pn, row) => {
-    const v = prof.filter((x) => mine(x, `${pn.name}/${row.no}`) && Number.isFinite(x.THDi3n)).map((x) => x.THDi3n);
+  const enBuyuk = (alan) => (pn, row) => {
+    const v = prof.filter((x) => mine(x, `${pn.name}/${row.no}`) && Number.isFinite(x[alan])).map((x) => x[alan]);
     return v.length ? Math.max(...v) : null;
   };
+  const thd = enBuyuk('THDi3n');
+  thd.total = enBuyuk('THDi');
   const gaps = prof.filter((x) => x.incomplete);
-  thd.missing = (pn, row) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || !known.some((k) => mine(x, k))).map((x) => x.label);
+  thd.missing = (pn, row, own = false) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || (!own && !known.some((k) => mine(x, k)))).map((x) => x.label);
   thd.unassigned = [...via].filter(([x, k]) => k == null && !x.incomplete && (x.THDi > 0 || x.THDi3n > 0)).map(([x]) => ({ label: String(x.label || '').trim() || '—', THDi: x.THDi, THDi3n: x.THDi3n }));
   return thd;
 }
+/**
+ * Pano ısıl hesabı için satırın harmoniği {THDi, THDi3n} (I1'in yüzdesi): elle girilen THDi3 önceliklidir; HARMONIK satırı olmayan
+ * tali pano beslemesinde alt panonun devrelerinin akım ağırlıklı toplamı (aritmetik, güvenli taraf). Bilinen yoksa null.
+ */
+function rowHarmonics(pn) {
+  const P = project(), list = P?.list || [];
+  if (!list.includes(pn)) return null;
+  const thd = thdProvider();
+  if (!thd && !list.some((p) => +p.feeder?.thd3 > 0 || p.circuits?.some((c) => +c.thd3 > 0))) return null;
+  let res = null;
+  const of = (p, row, d = 0) => {
+    const child = row.virtual ? list.find((x) => x.name === String(row.no).replace(/^→/, '')) : null;
+    const hand = +(child ? child.feeder?.thd3 : row.thd3) > 0 ? +(child ? child.feeder.thd3 : row.thd3) : null, T = thd?.total(p, row) ?? null;
+    if (hand != null || T != null) return { THDi: T ?? 0, THDi3n: hand ?? thd(p, row) ?? 0 };
+    if (!child || d > 50) return null;
+    try { res ||= computeProject(list, P.source); } catch { return null; }
+    let w = 0, a = 0, b = 0;
+    for (const c of res.get(child.name)?.rows || []) { const I = (+c.I || 0) * (c.phase === '3F' ? 3 : 1), h = I > 0 ? of(child, c, d + 1) : null; w += I; if (h) { a += I * h.THDi; b += I * h.THDi3n; } }
+    return a + b > 0 ? { THDi: a / w, THDi3n: b / w } : null;
+  };
+  return (row) => of(pn, row);
+}
+setThermalHarm(rowHarmonics);
 /** Cetvel ile çizimdeki gücü farklı devreler */
 function powerProvider(graph) {
   const d = mdoc();
@@ -218,7 +245,7 @@ const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : 
 // girilmemiş PE kesiti faz kesitine eşit sayılır (net/dimension.js): ayrıca yazılmaz
 const cfg = (o, loc) => (o?.S != null ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}${o.SN != null && o.SN !== o.S ? ` N ${nf(o.SN, 1, loc)}` : ''}` : '—');
 /** Uygulanan değişiklik: "TP-1/3 2,5→6, In 10→16 A"; yalnız cihaz değiştiyse kesit yazılmaz */
-export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
+export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${d.In[0] == null ? '—' : nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
 const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };
 
 async function dialog() {

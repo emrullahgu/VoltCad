@@ -27,6 +27,7 @@ import { lowerFirst, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 import { sayi, alanDenetimi } from './karar.js';
 import { given } from './verdict.js';
 import { rowDeviceText, isMccbMain } from './selectivity.js';
+import { neutralS } from './cabletext.js';
 
 // ---------------- Sabitler ----------------
 export const AE_SMALL = 1.25; // m² — küçük/büyük pano sınırı (yöntem eğrileri bu sınırda ayrılır)
@@ -445,6 +446,12 @@ export function fillDefaults(st) {
 }
 
 const PH = ['L1', 'L2', 'L3'];
+let harmSource = null;
+/** Devre harmoniklerini bağlar (src/ext/dimension.js): (pn) => ((row) => {THDi, THDi3n} | null) | null, I1'in yüzdesi; PANOISI ile PANOYERLESIM aynı sayıyı verir */
+export function setThermalHarm(fn) { harmSource = typeof fn === 'function' ? fn : null; }
+/** Faz iletkenleri faz kesitiyle, nötr kendi kesitiyle (küçük nötrün direnci büyüktür; kalın nötr faz gibi sayılır): Σ I²·R */
+const wireLoss = ({ I, IN = 0, S, SN, ...o }) => conductorLoss({ currents: I, S, ...o }) + conductorLoss({ currents: [IN], S: SN > 0 ? Math.min(SN, S) : S, ...o });
+
 /**
  * Pano sonucundan (panel.js computePanel/computeProject satırları) kayıp güç satırları.
  * Cihaz: P = n·Ppol·(rdf·Ib/In)²;  pano içi iletken: P = Σ I²·R'(θ)·Lw;  bara: Σ I²·R'(θbara)·L
@@ -452,12 +459,13 @@ const PH = ['L1', 'L2', 'L3'];
  * @param {object} res computePanel sonucu
  * @param {object} st ısıl durum (fillDefaults)
  * @param {number} thetaBar bara iletken sıcaklığı (°C; yineleme için)
- * @param {{lookup?: (id)=>object|null, extra?: [{key, label, P, src}]}} opts d3c/cabcheck: lookup verilirse cihazın katalog
+ * @param {{harm?: ((row)=>{THDi, THDi3n}|null)|null, lookup?: (id)=>object|null, extra?: [{key, label, P, src}]}} opts d3c/cabcheck: lookup verilirse cihazın katalog
  *   kaydındaki Pv (losses.table / Pv_W_per_pole_at_In) kutup başına kayıp olarak kullanılır (öncelik: elle > katalog > tablo);
  *   katalog kaydı olan KAK (rcdCatalogId) ayrı satır olur. extra: sabit kayıplı ek cihaz satırları (ör. pano yerleşimindeki
  *   güç kaynağı, kontaktör — katalog P_W); {eksik: true} kaybı bilinmeyen cihazdır. opts verilmezse davranış eskisiyle aynıdır.
  */
 export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
+  const harmOf = opts?.harm !== undefined ? opts.harm : harmSource?.(pn) ?? null;
   const ov = st.overrides || {};
   const look = typeof opts?.lookup === 'function' ? opts.lookup : null;
   const catPole = (id, In) => {
@@ -475,6 +483,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   const Lw = Math.max(0, num(st.Lw, 1)), thetaC = num(st.thetaCable, 70);
   const rows = [];
   const phase = { L1: 0, L2: 0, L3: 0 };
+  const dist = { L1: 0, L2: 0, L3: 0 }; let trip = 0; // Σ I1·THDi (faz başına) ve Σ I1·THDi3n: harmonikler aritmetik toplanır (güvenli taraf)
   const add = (r) => {
     const o = ov[r.key] || {};
     r.off = !!o.off;
@@ -496,12 +505,16 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   const addEksik = (r) => { add({ ...r, Pcalc: 0 }); if (!r.off && rows.at(-1).Pman == null && !rows.at(-1).off) rows.at(-1).eksik = rows.at(-1).veri = true; };
   for (const c of res.rows || []) {
     // tali pano çıkışında tek fazlı yüklerin gerçek faz dağılımı (panel.js row.phS)
-    const Iph = c.phS ? PH.map((k) => 3 * (+c.I || 0) * rdf * (c.phS[k] || 0)) : null;
-    const I = Iph ? Math.max(...Iph) : (+c.I || 0) * rdf;
+    const If = c.phS ? PH.map((k) => 3 * (+c.I || 0) * rdf * (c.phS[k] || 0)) : null, I1 = If ? Math.max(...If) : (+c.I || 0) * rdf;
+    const H = I1 > 0 ? harmOf?.(c) : null, hd = Math.max(0, +H?.THDi || 0) / 100, h3 = Math.max(0, +H?.THDi3n || 0) / 100;
+    const F = Math.sqrt(1 + hd * hd); // cihaz ve iletken etkin akımla ısınır: Irms = I1·√(1 + THDi²)
+    const Iph = If ? If.map((x) => x * F) : null, I = I1 * F;
     const In = +c.InUsed || 0;
     const three = c.phase === '3F';
-    if (Iph) PH.forEach((k, i) => { phase[k] += Iph[i]; });
-    else if (three) { phase.L1 += I; phase.L2 += I; phase.L3 += I; } else if (phase[c.phase] !== undefined) phase[c.phase] += I;
+    const taban = PH.map((k, i) => (If ? If[i] : three || c.phase === k ? I1 : 0)); // temel bileşen
+    PH.forEach((k, i) => { phase[k] += taban[i]; dist[k] += taban[i] * hd; trip += taban[i] * h3; });
+    // üç fazlı satırın nötrü: dengesizlik akımı ile üç fazın 3'ün katı harmoniklerinin toplamı
+    const INu = three ? Math.hypot(If ? neutralCurrent(...If) : 0, taban[0] * h3 + taban[1] * h3 + taban[2] * h3) : 0, IN = INu > 1e-6 * I1 ? INu : 0;
     const id = c.virtual ? c.no : String(c.no);
     // d3c/cabcheck: KAK katalogdan ayrı satır olarak sayılıyorsa devre cihazı 1 kutuplu (KAK'ın kutupları KAK satırında).
     // Devre cihazı RCBO ise (pano yerleşimi src/cabinet.js devicesFromPanel ayrı KAK koymaz) ayrı KAK satırı açılmaz.
@@ -516,18 +529,18 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
       add({ key: 'r:' + id, kind: 'device', label: `${label} KAK (${rp}K)`, In, Ib: I, poles: rp, currents: three ? [I, I, I, 0] : [I, I], catalogId: c.rcdCatalogId });
     }
     const S = +c.S || 0;
-    const nc = three ? 3 : 2;
+    const nc0 = three ? (IN > 0 ? 4 : 3) : 2, np = Math.max(1, Math.round(num(c.n, 1))), nc = np > 1 ? `${np}×${nc0}` : nc0; // np: paralel kablo
     if (Lw > 0 && !c.spare && (c.I == null || (I > 0 && !(S > 0)))) addEksik({ key: 'w:' + id, kind: 'wire', label: c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }), Ib: c.I == null ? null : I, L: Lw, nc });
     else if (Lw > 0 && S > 0) {
-      const cur = Iph || Array(nc).fill(I);
-      add({ key: 'w:' + id, kind: 'wire', label: (c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S, 1), l: fmtN(Lw, 2) })), Ib: I, S, L: Lw, nc, currents: cur, Pcalc: conductorLoss({ currents: cur, S, L: Lw, theta: thetaC, mat: c.mat || 'Cu' }) });
+      const cur = Iph || Array(three ? 3 : 2).fill(I);
+      add({ key: 'w:' + id, kind: 'wire', label: (c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S, 1), l: fmtN(Lw, 2) })), Ib: I, S, L: Lw, nc, currents: IN > 0 ? [...cur, IN] : cur, Pcalc: wireLoss({ I: cur, IN, S: S * np, SN: neutralS(c) * np, L: Lw, theta: thetaC, mat: c.mat || 'Cu' }) });
     }
   }
   // ana şalter / besleme / bara: faz başına Σ devre akımı (aritmetik toplam, güvenli taraf) · ks (pano eşzamanlılık katsayısı)
   // talep profili seçiliyse etkin katsayı (PANO, YUKAKISI ve KAYIPRAPOR ile aynı)
   const ks = st.useKs === false ? 1 : res.demand ? Math.max(0, num(res.demand.k, 1)) : (num(pn.ks, 1) > 0 ? Math.min(1, num(pn.ks, 1)) : 1);
-  const IL = PH.map((k) => phase[k] * ks);
-  const IN = neutralCurrent(...IL);
+  const IL1 = PH.map((k) => phase[k] * ks), IL = PH.map((k, i) => (dist[k] > 0 ? Math.hypot(IL1[i], dist[k] * ks) : IL1[i]));
+  const IN = trip > 0 ? Math.hypot(neutralCurrent(...IL1), trip * ks) : neutralCurrent(...IL1);
   const Imax = Math.max(...IL);
   const main = +res.main || 0;
   if (main > 0) {
@@ -543,7 +556,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   if (LwF > 0 && Imax > 0 && (nBad || !(Sf > 0))) addEksik({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: '', s: fmtN(+feed.S || null, 1), l: fmtN(LwF, 2) }), Ib: Imax, L: LwF, nc: 4 });
   else if (LwF > 0 && Sf > 0) {
     const cur = [...IL, IN];
-    add({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: nPar > 1 ? nPar + '×' : '', s: fmtN(+feed.S, 1), l: fmtN(LwF, 2) }), Ib: Imax, S: Sf, L: LwF, nc: 4, currents: cur, Pcalc: conductorLoss({ currents: cur, S: Sf, L: LwF, theta: thetaC, mat: feed.mat || 'Cu' }) });
+    add({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: nPar > 1 ? nPar + '×' : '', s: fmtN(+feed.S, 1), l: fmtN(LwF, 2) }), Ib: Imax, S: Sf, L: LwF, nc: 4, currents: cur, Pcalc: wireLoss({ I: IL, IN, S: Sf, SN: neutralS(feed) * nPar, L: LwF, theta: thetaC, mat: feed.mat || 'Cu' }) });
   }
   const bus = st.bus || {};
   if (bus.on) {

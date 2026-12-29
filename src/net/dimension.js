@@ -46,7 +46,7 @@ import { kValues, deviceOf, modelOf, MCB_CURVES, letThrough, loopImpedance, with
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
 import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText, worseGround, groundText } from '../tcc/coord.js';
-import { annexE2009, annexE2024 } from '../harmonics.js';
+import { annexE2009, annexE2024, rmsFactor } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE, penCheck } from './protection.js';
 import { withSection, stripParallel, forgetCable, neutralS, parseCableText } from '../cabletext.js';
 import { lowerFirst, t, tOut, N_, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
@@ -208,7 +208,11 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   const zMiss = (row.missing || []).filter((k) => k === 'x' || k === 'Spe'); // empedans girdisi geçersiz: ölçüt 2–4 denetlenemez
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
-  if (st.sizeDevice && In != null && In < Ib - 1e-9 && userIn && nextRating(Ib)) { In = nextRating(Ib); inChanged = true; }
+  // Aşırı yük, bütün spektrumun etkin faz akımıyla denetlenir: Irms = Ib·√(1 + THDi²), Ib temel bileşendir (cos φ kayma katsayısı; HARMONIKAG ile aynı kabul)
+  const thdi = row.spare || typeof opts.thd?.total !== 'function' ? 0 : pos(opts.thd.total(pn, row)) ?? 0;
+  const F = rmsFactor(thdi), Irms = Ib * F;
+  // otomatik In (PANO: temel bileşenden) harmonikle yetmiyorsa "cihazı da boyutlandır" onu da yazar
+  if (st.sizeDevice && In != null && In < Irms - 1e-9 && (userIn || (F > 1 && !row.virtual)) && nextRating(Irms)) { In = nextRating(Irms); inChanged = true; }
   const devRow = { ...row, InUsed: In, tcc: target.tcc ?? row.tcc, catalogId: target.catalogId ?? row.catalogId, i2t: inChanged || !userIn ? null : target.i2t ?? row.i2t /* değer eski cihazındır; In otomatikken cihaz belli değildir */, devKind: target.devKind ?? row.devKind, Ii: target.Ii ?? row.Ii };
   const dev = deviceOf(devRow, { catalog: opts.catalog, In });
   const model = modelOf(dev);
@@ -239,21 +243,29 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   // TT'de devre KAK'ı yoksa pano ana KAK'ı da kesmeyi sağlar (411.5.3)
   const rcd = (row.virtual ? null : rcdOf(target)) ?? (sys.sys === 'TT' && pos(pn.mainRcd) ? { IdN: +pn.mainRcd, main: true } : null);
   // harmonik (3F4T)
-  const thd3 = pos(target.thd3) ?? (typeof opts.thd === 'function' ? pos(opts.thd(pn, row)) : null) ?? 0;
-  const harmMiss = three && !row.spare && !pos(target.thd3) ? opts.thd?.missing?.(pn, row) || [] : []; // HARMONIK'te eksik satır
-  const annexOf = (h3) => {
+  const thdHand = pos(target.thd3), thd3 = thdHand ?? (typeof opts.thd === 'function' ? pos(opts.thd(pn, row)) : null) ?? 0;
+  const harmMiss = !row.spare && !thdHand ? opts.thd?.missing?.(pn, row, !three) || [] : []; // HARMONIK'te eksik satır; tek fazlı devrede yalnız adı bu devreyi gösteren
+  // Ek E yüzdesi: 2009'da 3. harmoniğin (etkin) faz akımına, AMD1:2024'te temel bileşene oranı (HARMONIK penceresiyle aynı). HARMONIK'in THDi3n'i I1'in
+  // yüzdesidir, 2009 için çevrilir; elle girilen THDi3 seçilen tablonun kendi yüzdesidir. f: Irms / I1
+  const annexOf = (h3, thd = thdi, hand = false) => {
     if (!(three && h3 > 0 && Ib > 0)) return null;
+    const f = rmsFactor(thd), If = Ib * f;
     if (st.annexE === '2024') {
       const a = annexE2024(Ib, (Ib * h3) / 100);
-      return a ? (a.outOfTable ? { outOfTable: true, x: a.x, edition: '2024' } : { edition: '2024', basis: 'phase', k: a.kEq, Ibase: Ib, Isize: a.IzEq, x: a.x, IN: 3 * (Ib * h3) / 100 }) : null;
+      if (!a) return null;
+      if (a.outOfTable) return { outOfTable: true, x: a.x, edition: '2024' };
+      // k yalnız 3'ün katlarını ısıtır; öbür harmonikler faz akımına bir kez eklenir
+      const other = (Ib * Math.sqrt(Math.max(0, thd * thd - h3 * h3))) / 100;
+      return { edition: '2024', basis: 'phase', k: a.kEq, Ibase: Ib, other, Isize: other > 0 ? Math.hypot(a.IzEq, other) : a.IzEq, x: a.x, IN: 3 * (Ib * h3) / 100 };
     }
-    const a = annexE2009(Ib, (Ib * h3) / 100);
-    return a ? { edition: '2009', basis: a.basis, k: a.k, Ibase: a.basis === 'phase' ? Ib : a.IN, Isize: a.Isize, x: a.h3, IN: a.IN } : null;
+    const a = annexE2009(If, ((hand ? If : Ib) * h3) / 100);
+    return a ? { edition: '2009', basis: a.basis, k: a.k, Ibase: a.basis === 'phase' ? If : a.IN, Isize: a.Isize, x: a.h3, IN: a.IN } : null;
   };
-  const annex = annexOf(thd3);
+  const annex = annexOf(thd3, thdi, !!thdHand);
   // HARMONIK'te hiçbir devreye bağlanamayan satırlar: bu devrenin olabilirler; Ö1 en kötüsüyle de sağlanıyorsa etkisizdir
-  const harmFree = three && !row.spare && !pos(target.thd3) ? (opts.thd?.unassigned || []).filter((x) => x.THDi3n > 0) : [];
-  const thdFree = harmFree.length ? Math.max(thd3, ...harmFree.map((x) => x.THDi3n)) : 0, annexFree = annexOf(thdFree);
+  const harmFree = three && !row.spare && !thdHand ? (opts.thd?.unassigned || []).filter((x) => x.THDi3n > 0 || x.THDi > 0) : [];
+  const thdFree = harmFree.length ? Math.max(thd3, ...harmFree.map((x) => x.THDi3n || 0)) : 0;
+  const freeLoads = harmFree.map((x) => { const T = Math.max(thdi, x.THDi || 0, x.THDi3n || 0), h = Math.max(thd3, x.THDi3n || 0); return { thd: T, thd3: h, Irms: Ib * rmsFactor(T), annex: annexOf(h, T) }; });
   // gerilim düşümü sınırları
   let lim = num(row.lim), limT = num(row.limT);
   if (st.normProfile === 'IEC') {
@@ -267,9 +279,9 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   const pen = penCheck({ ...target, S: row.S, mat, busway: row.busway, cable: target.cable ?? row.cable }, row.virtual ? childSys ?? sys.sys : sys.sys, row.virtual ? sys.sys : undefined);
   return {
     pen, // hattın PEN iletkeni (PANO ile ortak: protection.js penCheck); PEN taşımıyorsa null
-    pn, res, row, target, devRow, three, Ncur: (Math.min(neutralS({ ...target, S: row.S, cable: target.cable ?? row.cable }) ?? 0, num(row.S, 0))) * Math.max(1, Math.round(num(target.n, 1))), PEcur: Math.min(pos(target.Spe) ?? num(row.S, 0), num(row.S, 0)) * Math.max(1, Math.round(num(target.n, 1))), loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
+    pn, res, row, target, devRow, three, Ncur: (Math.min(neutralS({ ...target, S: row.S, cable: target.cable ?? row.cable }) ?? 0, num(row.S, 0))) * Math.max(1, Math.round(num(target.n, 1))), PEcur: Math.min(pos(target.Spe) ?? num(row.S, 0), num(row.S, 0)) * Math.max(1, Math.round(num(target.n, 1))), loaded: three ? 3 : 2, U, U0, Ib, thdi, F, Irms, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: row.busway && !feederBuswayZ(row) ? 0 : Math.max(0, num(row.L, 0)), noL: !(num(row.L, 0) > 0) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: (!!B && (Znet ?? 0) > 1.05 * (Zpan ?? 0)) /* girilen (ölçülen) Ze geçerliyken kaynak döngüsü sayılmaz; PANO ile aynı %5 */ || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
-    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list, child: row.virtual ? list?.find((p) => p.name === String(row.no).replace(/^→/, '')) || null : null,
+    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, freeLoads, annex, lim, limT, cumBase, st, list, child: row.virtual ? list?.find((p) => p.name === String(row.no).replace(/^→/, '')) || null : null,
     srcMiss: B?.srcMiss || [], zeMetal: !!res.zeMetal, redN: reducedNeutral(pn, new Map((list || []).map((p) => [p.name, p]))),
     IkCalm: pos(res.Ik) && pos(res.Ik) < (IkmaxStart || 0) * (1 - 1e-9) ? pos(res.Ik) : null, // motorlar çalışmazken panodaki en büyük Ik: gecikmeli açmada enerjisi daha büyük olabilir
     ZeIT: pos(pn.Ze) ?? (res.zeDerived ? pos(res.Ze) : null), // PANO ile aynı: girilmemişse IT bölümü içinde üst panodan / kaynaktan türetilen döngü
@@ -306,6 +318,9 @@ function nFor(X, S, n = 1) {
   const N = Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
   return X.st.onlyIncrease && N * n < X.Ncur - 1e-9 ? S : N; // yalnız büyüt: kablodaki nötr de küçültülmez
 }
+/** Harmonikli devrede denetlenen akımın adı ve PANO'dan farkı */
+const ibName = (X) => (X.F > 1 ? 'Irms' : 'Ib');
+const harmText = (X) => t('HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler', { thd: nf(X.thdi, 1), Ib: nf(X.Ib, 1), F: nf(X.F, 3), Irms: nf(X.Irms, 1) });
 const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') }));
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
 
@@ -321,20 +336,21 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = nu
   if (iz.IzTot == null) { c1.status = 'unchecked'; c1.lines.push(iz.busway ? t('Bara kanalı tipi eksik (In, R′20)') : t('Iz bulunamadı: {why} — Iz elle girilmeli', { why: iz.why })); }
   else {
     const IzTxt = iz.busway ? `${iz.bw.k === 1 ? '' : `${nf(iz.Iz0, 1)} × ${nf(iz.bw.kT, 3)} × ${nf(iz.bw.kH, 3)} × ${nf(iz.bw.kM, 3)} = `}${nf(iz.IzTot, 1)} A (${t('bara kanalı')}${iz.bw.k === 1 ? ', In' : ''})` : iz.manual ? t('{Iz0} A (elle girilen toplam)', { Iz0: nf(iz.Iz0, 1) }) : `${n > 1 ? `${n} × ` : ''}${nf(iz.Iz0, 1)} × ${nf(iz.kt, 2)} × ${nf(iz.kg, 2)}${iz.ksoil && iz.ksoil !== 1 ? ` × ${nf(iz.ksoil, 2)}` : ''} = ${nf(iz.IzTot, 1)} A`;
-    const okA = X.In != null && X.Ib <= X.Iset + 1e-9, N = X.setN, Is = X.Iset == null ? '?' : X.setN === 'Ir' ? nf(X.Iset, 1) : X.In;
+    const okA = X.In != null && X.Irms <= X.Iset + 1e-9, N = X.setN, Is = X.Iset == null ? '?' : X.setN === 'Ir' ? nf(X.Iset, 1) : X.In;
     // Ek E: harmonik nötr akımı kablonun gerçek kapasitesini düşürür; In ve 1,45 koşulu da bu kapasiteyle (faz akımı cinsinden) denetlenir
-    const kH = X.annex && !X.annex.outOfTable ? Math.min(1, X.Ib / X.annex.Isize) : 1, red = kH < 1 - 1e-9;
+    const kH = X.annex && !X.annex.outOfTable ? Math.min(1, X.Irms / X.annex.Isize) : 1, red = kH < 1 - 1e-9;
     const IzH = red ? iz.IzTot * kH : iz.IzTot, IzN = red ? 'Iz,h' : 'Iz';
     if (red) c1.IzH = IzH;
     const okB = X.In != null && X.Iset <= IzH + 1e-9;
-    c1.lines.push(`Ib = ${nf(X.Ib, 1)} A ${okA ? '≤' : '>'} ${N} = ${Is} A${N === 'Ir' ? ` (In = ${X.In} A)` : ''} ${red ? '; ' : okB ? '≤ ' : '> '}Iz = ${iz.busway ? 'In·kT·kH·kM' : 'n·Iz0·kθ·kg'}${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
+    c1.lines.push(`${ibName(X)} = ${nf(X.Irms, 1)} A ${okA ? '≤' : '>'} ${N} = ${Is} A${N === 'Ir' ? ` (In = ${X.In} A)` : ''} ${red ? '; ' : okB ? '≤ ' : '> '}Iz = ${iz.busway ? 'In·kT·kH·kM' : 'n·Iz0·kθ·kg'}${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
+    if (X.F > 1) hot(c1, harmText(X));
     if (red && N === 'Ir') c1.lines.push(`Iz,h = ${nf(kH, 3)} × ${nf(iz.IzTot, 1)} = ${nf(IzH, 1)} A ${okB ? '≥' : '<'} Ir = ${Is} A`);
     else if (red) c1.lines.push(t('Ek E ile düzeltilmiş kapasite Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A', { k: nf(kH, 3), Iz: nf(iz.IzTot, 1), IzH: nf(IzH, 1), v: okB ? '≥' : '<', In: X.In ?? '?' }));
     c1.lines.push(X.ibSrc === 'lf' ? t('Ib: yük akışından (sürücünün giriş güç katsayısıyla)') : X.ibSrc === 'mode' ? t('Ib: "{mode}" işletme modundaki giriş akımı (PANO ile aynı)', { mode: X.row.loadMode }) : t('Ib: anma gerilimindeki talep akımı (PANO ile aynı)'));
-    const lfOver = okA && X.ibLf > X.Iset + 1e-9, lfTrip = lfOver && X.ibLf > 1.05 * X.Iset; // 1,05·In: en düşük geleneksel açmama akımı (IEC 60947-2; IEC 60898-1'de 1,13·In)
+    const ibLf = X.ibLf == null ? null : X.ibLf * X.F, lfOver = okA && ibLf > X.Iset + 1e-9, lfTrip = lfOver && ibLf > 1.05 * X.Iset; // 1,05·In: en düşük geleneksel açmama akımı (IEC 60947-2; IEC 60898-1'de 1,13·In)
     c1.lfTrip = lfTrip;
-    if (lfTrip && N === 'Ir') hot(c1, t('Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi', { I: nf(X.ibLf, 1), lim: nf(1.05 * X.Iset, 1) }));
-    else if (lfOver) hot(c1, lfTrip ? t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: nf(X.ibLf, 1) }) : t('Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor', { I: nf(X.ibLf, 1), In: nf(1.05 * X.Iset, 1) }));
+    if (lfTrip && N === 'Ir') hot(c1, t('Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi', { I: nf(ibLf, 1), lim: nf(1.05 * X.Iset, 1) }));
+    else if (lfOver) hot(c1, lfTrip ? t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: nf(ibLf, 1) }) : t('Yük akışında (düşen gerilimle) {I} A; en düşük geleneksel açmama akımı 1,05·In = {In} A aşılmıyor', { I: nf(ibLf, 1), In: nf(1.05 * X.Iset, 1) }));
     c1.deviceBad = !okA;
     let okC = true, aM = false;
     if (X.i2?.I2 != null) {
@@ -347,7 +363,8 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = nu
       if (X.annex.outOfTable) { c1.lines.push(t('Ek E: I3n/I1 = %{x} tablo dışı — elle değerlendirin', { x: nf(X.annex.x, 1) })); c1.status = 'unchecked'; }
       else {
         okD = X.annex.Isize <= iz.IzTot + 1e-9;
-        c1.lines.push(t('Ek E ({edition}): THDi3 = %{thd3}, esas {v1} akımı {Ibase} A / k = {k} = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)', { edition: X.annex.edition, thd3: nf(X.thd3, 1), v1: X.annex.basis === 'phase' ? t('faz') : t('nötr'), Ibase: nf(X.annex.Ibase, 1), k: nf(X.annex.k, 2), Isize: nf(X.annex.Isize, 1), v2: okD ? '≤' : '>', IzTot: nf(iz.IzTot, 1), IN: nf(X.annex.IN, 1) }));
+        if (X.annex.other > 0) c1.lines.push(t('Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)', { edition: X.annex.edition, thd3: nf(X.annex.x, 1), Ibase: nf(X.annex.Ibase, 1), k: nf(X.annex.k, 2), I: nf(X.annex.other, 1), Isize: nf(X.annex.Isize, 1), v2: okD ? '≤' : '>', IzTot: nf(iz.IzTot, 1), IN: nf(X.annex.IN, 1) }));
+        else c1.lines.push(t('Ek E ({edition}): THDi3 = %{thd3}, esas {v1} akımı {Ibase} A / k = {k} = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)', { edition: X.annex.edition, thd3: nf(X.annex.x, 1), v1: X.annex.basis === 'phase' ? t('faz') : t('nötr'), Ibase: nf(X.annex.Ibase, 1), k: nf(X.annex.k, 2), Isize: nf(X.annex.Isize, 1), v2: okD ? '≤' : '>', IzTot: nf(iz.IzTot, 1), IN: nf(X.annex.IN, 1) }));
       }
     }
     if (X.In == null && X.miss.length) c1.status = 'unchecked';
@@ -361,11 +378,14 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = nu
       if (c1.status === 'ok') c1.status = 'unchecked';
       hot(c1, t('HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — kontrol edilemedi', { list: X.harmMiss.join(', ') }));
     }
-    if (c1.status === 'ok' && X.annexFree) {
-      const a = X.annexFree, Izh = a.outOfTable ? 0 : iz.IzTot * Math.min(1, X.Ib / a.Isize);
-      if (a.outOfTable || a.Isize > iz.IzTot + 1e-9 || X.Iset > Izh + 1e-9 || (X.i2?.I2 != null && X.i2.I2 > 1.45 * Izh * (1 + 1e-9))) {
+    if (c1.status === 'ok') {
+      const kotu = X.freeLoads.find((x) => {
+        const a = x.annex, Izh = a?.outOfTable ? 0 : iz.IzTot * (a ? Math.min(1, x.Irms / a.Isize) : 1);
+        return x.Irms > X.Iset + 1e-9 || x.Irms > Izh + 1e-9 || X.Iset > Izh + 1e-9 || (X.i2?.I2 != null && X.i2.I2 > 1.45 * Izh * (1 + 1e-9));
+      });
+      if (kotu) {
         c1.status = 'unchecked';
-        hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd3: nf(X.thdFree, 1), example: `${X.pn.name}/${X.row.no}` }));
+        hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd: nf(kotu.thd, 1), thd3: nf(kotu.thd3, 1), example: `${X.pn.name}/${X.row.no}` }));
       }
     }
     c1.cableOk = okB && okC && okD;
@@ -533,7 +553,7 @@ export function candidateList(st, { minTot = 0 } = {}) {
 function noSection(X, e) {
   const st = X.row.spare ? 'na' : 'unchecked', blank = (key, x = {}) => ({ key, lines: [t('kesit girilmemiş')], hot: [0], status: st, ...x });
   const over = !X.row.spare && X.In != null && e.c1.deviceBad; // Ib > In kesitten bağımsızdır
-  const c1 = over ? blank('c1', { status: 'bad', deviceBad: true, lines: [`Ib = ${nf(X.Ib, 1)} A > ${X.setN} = ${nf(X.Iset, 1)} A`, t('kesit girilmemiş')] }) : blank('c1');
+  const c1 = over ? blank('c1', { status: 'bad', deviceBad: true, lines: [`${ibName(X)} = ${nf(X.Irms, 1)} A > ${X.setN} = ${nf(X.Iset, 1)} A`, t('kesit girilmemiş')] }) : blank('c1');
   return { ...e, c1: { ...c1, Iz: null, iz: null }, c2: blank('c2', { checks: [] }), c3: X.sys.sys === 'TT' && X.rcd ? e.c3 : blank('c3', { Ik1: null, Zs: null, t: null }), c4: blank('c4', { pct: null, cum: null }) };
 }
 
@@ -632,8 +652,9 @@ export function dimensionRow(args) {
   }
   // cetvel / çizim farkı varken Ib > In kalıyorsa kesit yetersiz cihaza göre küçültülmez
   if (diff && chosen.c1.deviceBad && chosen.S * chosen.n < Scur * nCur - 1e-9) { chosen = cur; mode = 'kept'; }
-  if (chosen.c1.deviceBad && X.setN === 'Ir' && X.Ib <= X.In + 1e-9) notes.push(t('Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin', { Ib: nf(X.Ib, 1), Ir: nf(X.Iset, 1) }));
-  else if (chosen.c1.deviceBad) notes.push(t('Ib = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}', { Ib: nf(X.Ib, 1), In: X.In, v1: st.sizeDevice ? '' : t(' (ayarlarda "cihazı da boyutlandır")') }));
+  if (X.F > 1) notes.push(harmText(X));
+  if (chosen.c1.deviceBad && X.setN === 'Ir' && X.Irms <= X.In + 1e-9) notes.push(X.F > 1 ? t('Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin', { Ib: nf(X.Irms, 1), Ir: nf(X.Iset, 1) }) : t('Ib = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin', { Ib: nf(X.Ib, 1), Ir: nf(X.Iset, 1) }));
+  else if (chosen.c1.deviceBad) { const a = { Ib: nf(X.Irms, 1), In: X.In, v1: st.sizeDevice ? '' : t(' (ayarlarda "cihazı da boyutlandır")') }; notes.push(X.F > 1 ? t('Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}', a) : t('Ib = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}', a)); }
   if (chosen.c3.status === 'bad' && X.model?.model === 'MCB-60898' && X.row.curve && X.row.curve !== 'B') notes.push(t('Otomatik kesme için daha düşük ani açma eğrisi (ör. B) ya da KAK düşünün'));
   const unsized = noS && (evalOnly || mode === 'none' || !(X.Ib > 0)); // kesit seçilmedi: girilmemiş kalır
   if (unsized) chosen = noSection(X, chosen);
@@ -648,7 +669,7 @@ export function dimensionRow(args) {
     pano: X.pn.name, no: String(row.no), index: args.index, virtual: !!row.virtual, child: row.virtual ? String(row.no).replace(/^→/, '') : null,
     desc: row.desc || '', three: X.three, phase: row.phase, kind: row.kind, Ib: X.Ib, ibFrom: X.ibFrom, ibSrc: X.ibSrc, ibLf: X.ibLf, ...(row.loadMode ? { ibMode: row.loadMode } : {}), In: X.In, Iset: X.Iset, inChanged: X.inChanged && !evalOnly,
     device: X.dev ? deviceLabel(X.dev) : '—', deviceModel: X.model?.model || null, sys: X.sys, tA: X.tA, Ia: X.Ia, IkmaxStart: X.IkmaxStart, Ik1minBus: X.Ik1minBus, ikFrom: X.ikFrom, zeNote: X.zeNote,
-    ...(X.row.busway ? { busway: true } : {}), k: X.k, kpe: X.kpe, thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : X.row.busway ? row.busway.name || row.busway.type || '' : (target.cable ?? row.cable),
+    ...(X.row.busway ? { busway: true } : {}), k: X.k, kpe: X.kpe, ...(X.F > 1 ? { thdi: X.thdi, Irms: X.Irms } : {}), thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : X.row.busway ? row.busway.name || row.busway.type || '' : (target.cable ?? row.cable),
     criteria: crit, governing, status: ['na', 'ok'].includes(worst(statuses)) ? (devUnk ? 'unchecked' : 'ok') : worst(statuses), ok: !statuses.includes('bad'), notes,
   };
 }
@@ -780,7 +801,8 @@ export function dimensionProject(project, opts = {}) {
       r.from = { S: o.S, n: o.n, Spe: o.Spe, SN: o.SN };
       const t = r.to;
       const ch = !r.evalOnly && (t.S !== o.S || t.n !== o.n || t.Spe !== o.Spe || t.SN !== o.SN);
-      r.inChanged = !r.evalOnly && o.In > 0 && r.In != null && r.In !== o.In; // son yinelemede cihaz artık değişmez: özgün değerle karşılaştırılır
+      const inNew = o.In > 0 ? r.In : r.virtual ? null : pos(work.find((p) => p.name === r.pano)?.circuits?.[r.index]?.In); // otomatik In'de yalnız harmonik nedeniyle yazılan değer
+      r.inChanged = !r.evalOnly && inNew != null && inNew !== o.In; // son yinelemede cihaz artık değişmez: özgün değerle karşılaştırılır
       r.changed = ch || r.inChanged;
       if (!ch && !r.busway) r.cable = o.cable ?? r.cable;
       if (r.changed) changes.push({ pano: r.pano, no: r.no, index: r.index, virtual: r.virtual, child: r.child, from: { ...o }, to: { ...t }, cable: r.cable, In: r.inChanged ? r.In : null, governing: r.governing });

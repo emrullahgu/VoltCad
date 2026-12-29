@@ -176,6 +176,8 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 | `HFLOW.SINIR` | kontrol edilemedi | Bu gerilimde IEEE 519 sınırı, planlama profilinde seviye ya da IL yok; IEEE 519 ile planlama yargısı ayrı verilir |
 | `HFLOW.INPUT` | kontrol edilemedi | Çalışma hesaplanamadı |
 
+Etkin bir harmonik enjeksiyonunun akımı / spektrumu ya da barası, etkin bir kondansatör / filtrenin barası ya da gücü eksikse sınırlar "uygun" değil **kontrol edilemedi** olur ve eksik satır adıyla yazılır. Kanıtlanmış aşım "sağlanmıyor" kalır; kapatılmış satır sayılmaz.
+
 <!-- geliştirici -->Kural paketi, arayüz yüklüyken sekmeyle aynı çalıştırıcıyı (`setHarmflowStudyProvider` → `computeHarmFlow`) kullanır: kablo
 kataloğu, HARMONIK 'ext' spektrumları ve YUKAKISI sonucu aynıdır; sonuç önbellekten paylaşılır (bağlamlar arası tek hesap).
 Arayüz yoksa (saf testler) yedek yol katalog ve 'ext' spektrumu olmadan hesaplar.<!-- /geliştirici -->

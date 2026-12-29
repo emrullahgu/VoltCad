@@ -37,7 +37,8 @@
 - Anahtarlama cihazı: **P = Σ Ppol·(Ik/In)²** (her yüklü kutup). Yüklü kutup: 3F devre 3; tek faz KAK'lı (1P+N) 2; tek faz KAK'sız 1; ana şalter 3 (4 kutupta nötr akımı da).
   - Ppol varsayılanı: In ≤ 125 A için IEC 60898-1:2015 kutup başına en büyük güç kaybı tablosundaki **üst sınırlar** (güvenli taraf); daha büyük anma akımlarında tipik kompakt/açık tip şalter değerleri (**kabul**). Üretici verisi tabloya girilmelidir.
 - Pano içi iletken / bara: **P = Σ I²·ρ20·(1 + α·(θ − 20))·L/S·kac** (Cu: ρ20 = 0,017241 Ω·mm²/m, α = 0,00393 1/K; Al: 0,028264, 0,00403). IEC 61439-1 Ek H ve Ek N'deki tablolar bu bağıntının sonuçlarıdır; burada doğrudan hesaplanır.
-- Faz akımları: IL = ks·Σ(RDF·Ib) (aritmetik toplam — güvenli taraf); nötr akımı IN = √(I1² + I2² + I3² − I1·I2 − I2·I3 − I3·I1) (fazlar aynı güç katsayısında kabulü).
+- Faz akımları: IL = ks·Σ(RDF·Ib) (aritmetik toplam — güvenli taraf); nötr akımı IN = √(I1² + I2² + I3² − I1·I2 − I2·I3 − I3·I1) (fazlar aynı güç katsayısında kabulü). Tali pano çıkışında da nötr akımı kaybı sayılır; nötr kendi kesitiyle (SN), paralel kabloda n·SN ile hesaplanır.
+- HARMONIK satırı bilinen devrede kablo kaybı etkin akımla (Ib·√(1 + THDi²)), nötr kaybı 3'ün katı harmoniklerle (IN = √(IN,dengesizlik² + (Σ I3n)²)) bulunur; giriş, bara ve tali pano çıkışında devrelerin harmonikleri toplanır (güvenli taraf). Cihaz kutup kayıpları da etkin akımla hesaplanır; harmonik nötr akımı cihazın nötr kutbuna eklenmez.
 - Bara kaybı bara sıcaklığına, bara sıcaklığı iç hava sıcaklığına, o da toplam kayba bağlı olduğundan hesap yakınsayana kadar (≤ 30 adım, 0,01 K) yinelenir.
 
 ### DIN 43671 bara kontrolü
