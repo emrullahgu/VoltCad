@@ -19,9 +19,26 @@
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
 import { lowerFirst, t, N_, numLocale, localeNum, getLang, decimalSep } from '../i18n.js';
-import { foldDesc, isLightText, loadTypeText, mentionsSocket, LED_RX } from '../loadwords.js';
+import { parseCableText, coreCount } from '../cabletext.js';
+import { foldDesc, isLightText, isSpareText, loadTypeText, mentionsSocket, LED_RX } from '../loadwords.js';
 
 export const PROT_VERSION = 1;
+
+/**
+ * Hattın PEN iletkeni (IEC 60364-5-54 543.4.1: Cu en az 10, Al en az 16 mm²).
+ * sys: hattın beslediği taraftaki sistem. Son devrede yalnız TN-C; pano beslemesinde (up verilir: üst panonun sistemi, '' kaynak, null bilinmiyor)
+ * PEN'in ayrıldığı panoya (TN-C-S) ya da TN-C panodan çıkan hat da PEN taşır; damar sayısı 5 ise N ve PE ayrıdır.
+ * Kesit: S_PE; yoksa kablo adının son damarı; ikisi de yoksa bilinmez — faz kesitiyle aynı sayılmaz.
+ * @returns {{status: 'ok'|'bad'|'unchecked', Smin: number, S: number|null, mat: string}|null} PEN taşımıyorsa null
+ */
+export function penCheck(c, sys, up) {
+  if (!c || !(sys === 'TN-C' || (up !== undefined && ((sys === 'TN-C-S' && (up === '' || up === 'TN-C')) || (sys === 'TN-S' && up === 'TN-C'))))) return null;
+  if (sys !== 'TN-C' && !c.busway && coreCount(c.cable) >= 5) return null;
+  const mat = (c.mat || 'Cu') === 'Al' ? 'Al' : 'Cu', Smin = mat === 'Al' ? 16 : 10, pos = (v) => (+v > 0 ? +v : null);
+  if (c.busway) return { status: 'unchecked', Smin, S: null, mat };
+  const p = parseCableText(c.cable), pen = pos(c.Spe) ?? (p ? p.Spe ?? p.S : null), known = [pos(c.S), pen].filter((x) => x != null), S = known.length ? Math.min(...known) : null;
+  return { status: S != null && S < Smin - 1e-9 ? 'bad' : pen == null ? 'unchecked' : 'ok', Smin, S, mat };
+}
 
 /** Kaynak maddeleri (yalnız numara / kısa ad) */
 export const PROT_CLAUSE = {
@@ -265,7 +282,7 @@ export function rcdDownstream(name, list, sysOf, seen = new Set([name])) {
  * Proje koruma denetimi → ham bulgular [{code, severity, message, clause, fix, refs: {panel, circuit}, key}].
  * @param {{list, source}} project · @param {{net?, settings?, down?}} o down: listede olmayan tali panoların devreleri (rcdDownstream)
  */
-export function protectionCheck(project, { net = null, settings = null, down = null } = {}) {
+export function protectionCheck(project, { net = null, settings = null, down = null, up } = {}) {
   const st = normalizeProtSettings(settings);
   const list = (Array.isArray(project?.list) ? project.list : []).filter((p) => p && p.name);
   const names = new Set(list.map((p) => p.name));
@@ -286,6 +303,10 @@ export function protectionCheck(project, { net = null, settings = null, down = n
     }
     // TN-C
     if (S.sys === 'TN-C' && mr) add('PROT.TNC_RCD', 'error', t('{name}: TN-C bölümünde KAK kullanılamaz (PEN iletkeni ayrılmadan) — ana KAK {IdN} mA', { name: pn.name, IdN: mr.IdN }), PROT_CLAUSE.tnRcd, { panel: pn.name }, t('KAK\'tan önce PEN\'i N ve PE olarak ayırın (TN-C-S)'), 'main');
+    // pano besleme hattının PEN iletkeni
+    const fp = penCheck(pn.feeder || {}, S.sys, par ? sysOf(par.name).sys : up === undefined ? '' : up);
+    if (fp?.status === 'bad') add('PROT.TNC_PEN', 'error', t('{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²', { name: pn.name, mat: fp.mat, Smin: fp.Smin, S: nf(fp.S) }), PROT_CLAUSE.pen, { panel: pn.name }, t('PEN kesitini büyütün ya da N ve PE\'yi ayrı çekin (5 damarlı kablo)'), 'feeder');
+    else if (fp?.status === 'unchecked') add('PROT.TNC_PEN', 'unchecked', t('{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi', { name: pn.name, mat: fp.mat, Smin: fp.Smin }), PROT_CLAUSE.pen, { panel: pn.name }, t('S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın'), 'feeder');
     // IT: yalıtım izleme — IT bölümünün başladığı panoda (kök ya da ayırma trafosuyla TN / TT panodan beslenen)
     if (S.sys === 'IT' && (isRoot || sysOf(pn.parent).sys !== 'IT') && !pn.imd) add('PROT.IT_IMD', 'error', t('{name}: IT sistemde yalıtım izleme cihazı (IMD) tanımlı değil', { name: pn.name }), PROT_CLAUSE.itImd, { panel: pn.name }, t('Pano alanında "Yalıtım izleme" işaretleyin / IMD ekleyin'));
     // SPD
@@ -330,10 +351,11 @@ export function protectionCheck(project, { net = null, settings = null, down = n
       } else if (S.sys === 'TT' && !mr) {
         add('PROT.TT_NORCD', 'warning', t('{name}/{no}: TT sistemde KAK yok — aşırı akım cihazıyla kesme ancak Zs·Ia ≤ U0 sağlanırsa geçerlidir (genellikle sağlanmaz)', { name: pn.name, no: c.no }), PROT_CLAUSE.ttOcpd, refs, 'Devreye ya da panoya KAK ekleyin');
       }
-      if (S.sys === 'TN-C') {
-        const Smin = (c.mat || 'Cu') === 'Al' ? 16 : 10;
-        if (+c.S > 0 && +c.S < Smin - 1e-9) add('PROT.TNC_PEN', 'error', t('{name}/{no}: TN-C bölümünde PEN iletkeni {v1} ≥ {Smin} mm² olmalı — kesit {S} mm²', { name: pn.name, no: c.no, v1: c.mat || 'Cu', Smin, S: nf(c.S) }), PROT_CLAUSE.pen, refs, t('Devreyi TN-S (ayrı N ve PE) yapın ya da kesiti büyütün'));
-      }
+      const cp = penCheck(c, S.sys);
+      if (cp?.status === 'bad') {
+        const { Smin } = cp;
+        add('PROT.TNC_PEN', 'error', t('{name}/{no}: TN-C bölümünde PEN iletkeni {v1} ≥ {Smin} mm² olmalı — kesit {S} mm²', { name: pn.name, no: c.no, v1: c.mat || 'Cu', Smin, S: nf(cp.S) }), PROT_CLAUSE.pen, refs, t('Devreyi TN-S (ayrı N ve PE) yapın ya da kesiti büyütün'));
+      } else if (cp?.status === 'unchecked' && !(isSpareText(c.desc) && !(+c.P > 0))) add('PROT.TNC_PEN', 'unchecked', t('{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi', { name: pn.name, no: c.no, mat: cp.mat, Smin: cp.Smin }), PROT_CLAUSE.pen, refs, t('S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın'));
     }
     // ana KAK tipi ↔ alt devrelerin (tali panolardakiler dahil) gerektirdiği tip
     if (mr) for (const { no, c } of down || rcdDownstream(pn.name, list, sysOf)) { const may = requiredRcdType(c); maxNeed = higher(maxNeed, may, no); maxSure = higher(maxSure, certainRcdType(c, may), no); }
@@ -347,18 +369,18 @@ export function protectionCheck(project, { net = null, settings = null, down = n
   return out;
 }
 
-/** Cetvel ve rapor sonucuna giren koruma bulgusu: kesin uygunsuzluk ya da yük türü tahmin olduğu için denetlenemeyen KAK tipi. RA·IΔn satır denetimindedir */
-export const protCounts = (x) => (x.severity === 'error' && x.code !== 'PROT.TT_RA') || (x.severity === 'unchecked' && (x.code === 'PROT.RCDTYPE' || x.code === 'PROT.RCDUPTYPE'));
+/** Cetvel ve rapor sonucuna giren koruma bulgusu: kesin uygunsuzluk, yük türü tahmin olduğu için denetlenemeyen KAK tipi ya da kesiti bilinmeyen PEN. RA·IΔn satır denetimindedir */
+export const protCounts = (x) => (x.severity === 'error' && x.code !== 'PROT.TT_RA') || (x.severity === 'unchecked' && (x.code === 'PROT.RCDTYPE' || x.code === 'PROT.RCDUPTYPE' || x.code === 'PROT.TNC_PEN'));
 
 /**
  * Pano cetvelinin kullandığı kesin uygunsuzluklar (TN-C, KAK tipi, IT yalıtım izleme) ve denetlenemeyen KAK tipi (unk: true): PANO, CSV, TESISATDENETIM ve rapor KURALDENETIM ile aynı sonucu verir.
  * row verilirse yalnız o devre, verilmezse yalnız pano düzeyi; down: tali panoların devreleri (rcdDownstream), ana KAK tipi onlara göre de denetlenir. RA·IΔn satırın kendi denetimindedir (PNL.LOOP).
  * @returns {{code: string, text: string, unk?: boolean}[]} text: pano / devre öneki olmadan, arayüz dilinde
  */
-export function panelProtErrors(pn, { sys = '', root = true, row = null, down = null } = {}) {
+export function panelProtErrors(pn, { sys = '', root = true, row = null, down = null, up = root ? '' : null } = {}) {
   if (row?.virtual) return [];
   const no = row ? String(row.no ?? '') : null, q = { ...pn, parent: '', sys: sys || pn.sys, ...(row ? { circuits: [row], mainRcd: '' } : {}) };
-  return protectionCheck({ list: [q] }, { down }).filter((x) => protCounts(x) && x.refs.circuit === no && (root || x.code !== 'PROT.IT_IMD'))
+  return protectionCheck({ list: [q] }, { down, up }).filter((x) => protCounts(x) && x.refs.circuit === no && (root || x.code !== 'PROT.IT_IMD'))
     .map((x) => { const pre = `${pn.name}${row ? `/${no}` : ''}: `; return { code: x.code, ...(x.severity === 'unchecked' ? { unk: true } : {}), text: x.message.startsWith(pre) ? x.message.slice(pre.length) : x.message }; });
 }
 

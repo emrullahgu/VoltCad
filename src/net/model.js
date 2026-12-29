@@ -24,6 +24,7 @@ import { buildNetGraph, SRC, TR } from '../netgraph.js';
 import { transformerZ } from '../sc60909.js';
 import { normConn, normPhases, XF_CONNS } from './unbal.js';
 import { normBuswayRef } from './busway.js'; // d3b/busbar
+import { rowKind } from '../loadwords.js';
 
 export const NET_VERSION = 1;
 import { t, tOut, fmtNum } from '../i18n.js';
@@ -356,7 +357,7 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     const r = n.row || {};
     const lc = N.loadConn[n.key] || null;
     const vfd = vfdOfRow(r); // d3c/vfdload
-    addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, ...(n.powerMismatch ? { Plow: Math.min(n.powerMismatch.panel, n.powerMismatch.drawing), powerMismatch: n.powerMismatch } : {}), cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: r.kind || '', missingRow: !!n.missingRow,
+    addNode({ id: n.key, kind: 'load', name: n.ck, pano: n.pano, devre: n.devre, desc: n.desc || '', P: n.kW || 0, ...(n.powerMismatch ? { Plow: Math.min(n.powerMismatch.panel, n.powerMismatch.drawing), powerMismatch: n.powerMismatch } : {}), cos: num(r.cos) ?? 0.9, phases: r.phase === '3F' ? 3 : 1, phase: r.phase || '', loadKind: n.row ? rowKind(r) : '', missingRow: !!n.missingRow,
       conn: lc?.conn || connOfPhase(r.phase) || null, wiring: lc?.wiring || null, connSet: !!lc?.conn, loadClass: vfd ? 'vfd' : '', vfd });
     if (!vfd && r.loadType === 'vfd' && !r.virtual) issue('vfdStartConflict', 'info', t('{ck}: koruma yük türü "frekans çevirici" ama kalkış yöntemi {start} — sürücülü (VFD) yük sayılmadı (kalkış yöntemini VFD yapın ya da yük türünü değiştirin)', { ck: n.ck, start: r.start }), [n.key]);
     const id = `B:${n.ck}`;

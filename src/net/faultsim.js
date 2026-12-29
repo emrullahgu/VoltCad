@@ -34,6 +34,7 @@ import { topology, feedPath, NORMAL_MODE } from './opmodes.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { netLabel } from './model.js';
 import { panelTopology } from '../netgraph.js';
+import { findRow } from '../loadwords.js';
 import { computeProject, mainDeviceSel, mainOwnDevice } from '../panel.js';
 import { rowOwnDevice } from '../selectivity.js';
 import { CMIN } from '../ampacity.js';
@@ -186,7 +187,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
     }
     m = /^B:(.+)\/([^/]+)$/.exec(id);
     if (m && byName.has(m[1])) {
-      const row = res?.get(m[1])?.rows?.find((r) => !r.virtual && String(r.no) === m[2]);
+      const row = findRow(res?.get(m[1])?.rows, m[2]);
       const In = pos(row?.InUsed) ?? pos(row?.In);
       if (!row || !In) return { dev: null, source: t('yok'), note: t('devre şalteri anma akımı yok') };
       const d = selDeviceOf(row, { catalog, In });

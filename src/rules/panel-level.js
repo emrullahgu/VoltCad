@@ -254,7 +254,22 @@ export function withstandText(row, nf, t) {
   return `${ok ? t('Kablonun kısa devre dayanımı sağlanıyor') : t('Kablonun kısa devre dayanımı sağlanmıyor')}: Ik = ${v.ik} A, I²t ${a.i2t == null ? '≤' : '='} ${nf(e, 0)} A²s ${ok ? '≤' : '>'} ${lim} = ${v.w} A²s`;
 }
 /** Trafo yükünün ağırlığı: kesin aşım (ΣP > ΣSr) > görünür güç aşımı > altında; eşitse yüklenme oranı */
-export const trafoRank = (x) => (!x ? -1 : (!x.unk && x.P > x.Sr + 1e-6 ? 2e6 : x.S > x.Sr + 1e-6 ? 1e6 : 0) + x.S / x.Sr);
+export const trafoRank = (x) => (!x ? -1 : (!x.unk && x.P > x.Sr + 1e-6 ? 2e6 : x.S > x.Sr + 1e-6 ? 1e6 : phaseOver(x) ? 1e5 : 0) + x.S / x.Sr);
+/**
+ * Toplam Sr'yi aşmasa da en yüklü fazın sargısı kendi payını (Sr / 3) aşıyor mu: aktif güç aşıyorsa kesin; yalnız görünür güç aşıyorsa sonuç
+ * kompanzasyona ve talebin fazlara dağılımına bağlıdır, %10'dan sonra söylenir (kesin faz akımı yük akışındadır)
+ */
+const phaseOver = (x) => !x.unk && (3 * x.P1 > x.Sr + 1e-6 || 3 * x.S1 > 1.1 * x.Sr);
+/** Panonun faz talepleri [S1, S2, S3, P1, P2, P3] (kVA, kW; ana şalterin en yüklü faz akımıyla aynı ölçek) */
+export function phaseDemand(r) {
+  const kS = r?.Sk > 0 ? r.Pt / Math.max(0.05, r.cos || 1) / r.Sk : 0, kP = r?.Pk > 0 ? r.Pt / r.Pk : 0;
+  return [...['L1', 'L2', 'L3'].map((k) => (r?.phS?.[k] || 0) * kS), ...['L1', 'L2', 'L3'].map((k) => (r?.phases?.[k] || 0) * kP)];
+}
+/** En yüklü faz toplamın üçte birinden %1'den çok büyükse {phase, S1, P1}; dengeli yükte boş */
+export function worstPhase(d, S) {
+  const i = [0, 1, 2].reduce((a, k) => (d[k] > d[a] ? k : a), 0);
+  return 3 * d[i] > 1.01 * S ? { phase: `L${i + 1}`, S1: d[i], P1: d[i + 3] } : {};
+}
 /**
  * @param {object} pn pano
  * @param {object} res computeProject sonucu
@@ -286,11 +301,15 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });
   // trafo yüklenmesi: aktif güç bile Sr'yi aşıyorsa kesin; yalnız görünür güç aşıyorsa kompanzasyona bağlıdır
   // normal bağlantı ile en elverişsiz işletme modundan ağır olanı bir kez yazılır; mod ancak normali belirgin aşıyorsa (yük akışının yuvarlaması değil) öne geçer
-  const byMode = trafoRank(res.trafoMode) > trafoRank(res.trafo) + 0.005, tr = byMode ? res.trafoMode : res.trafo, trv = tr && { list: tr.names.join(', '), S: nf(tr.S, 1), P: nf(tr.P, 1), Sr: nf(tr.Sr, 0) };
+  const byMode = trafoRank(res.trafoMode) > trafoRank(res.trafo) + 0.005, tr = byMode ? res.trafoMode : res.trafo, trv = tr && { list: tr.names.join(', '), S: nf(tr.S, 1), P: nf(tr.P, 1), Sr: nf(tr.Sr, 0), phase: tr.phase, S1: nf(tr.S1 || 0, 1), P1: nf(tr.P1 || 0, 1), lim: nf(tr.Sr / 3, 1) };
   const inMode = (s) => (byMode ? t('"{mode}" işletme modunda: {text}', { mode: modeName(tr.mode, t), text: s }) : s);
   if (tr?.unk) { if (tr.S > tr.Sr + 1e-6) add('PNL.TRAFOQ', inMode(t('Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor', trv))); } // AG şebeke bağlantısı ya da Sr girilmemiş trafo
   else if (tr?.P > tr?.Sr + 1e-6) add('PNL.TRAFO', inMode(t('Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA', trv)));
   else if (tr?.S > tr?.Sr + 1e-6) add('PNL.TRAFOQ', inMode(t('Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı', trv)));
+  else if (tr && phaseOver(tr)) {
+    if (3 * tr.P1 > tr.Sr + 1e-6) add('PNL.TRAFO', inMode(t('Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA', trv)));
+    else add('PNL.TRAFOQ', inMode(t('Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı', trv)));
+  }
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü kontrol edilemedi', { list: res.incomplete.join(', ') }));
     else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi'));

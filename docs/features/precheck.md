@@ -62,7 +62,7 @@ nedeni bulgu olarak yazılır ya da madde "uygulanmadı" görünür. Görünürl
 | `PRE.CIR.NO` | Devreler | Devre numarası dolu ve panoda tekil | hata |
 | `PRE.CIR.PANEL` | Devreler | Pano adı tekil; sembollerin PANO özniteliği projede tanımlı | hata |
 | `PRE.CIR.AUDIT` | Devreler | TESISATDENETIM: atanmamış yük sembolü, güzergâhsız devre, sembolsüz güzergâh, cetvelle uyumsuz devre, çizimde karşılığı kalmamış satır, PDF'te görünmeyen elektrik sembolü | uyarı |
-| `PRE.CALC` | Hesaplar | Pano ve ağ kural paketlerinin hata / boyutlandırma bulguları (hata), kontrol edilemeyenler (uyarı), profil isterse uyarılar; istemiyorsa listelenmeyen uyarı sayısı sonuç satırında yazılır | hata |
+| `PRE.CALC` | Hesaplar | Pano ve ağ kural paketlerinin hata / boyutlandırma bulguları ile koruma paketinin rapor sonucuna giren bulguları (sistem tipi, KAK tipi, PEN, SPD) (hata), kontrol edilemeyenler (uyarı), profil isterse uyarılar; istemiyorsa listelenmeyen uyarı sayısı sonuç satırında yazılır | hata |
 | `PRE.CALC.MANUAL` | Hesaplar | Elle girilen Ze ve Iz değerleri (kaynağı raporda belirtilmeli) | bilgi |
 | `PRE.LAY.MISSING` | Katmanlar | Profilin zorunlu katmanları var, dolu ve çıktıda görünür | uyarı |
 | `PRE.LAY.HIDDEN` | Katmanlar | Model ya da paftada dolu katman kapalı / dondurulmuş / bütün pencerelerde donuk (bilgi) ya da çizdirilmiyor (uyarı; DEFPOINTS bilgi) | uyarı |

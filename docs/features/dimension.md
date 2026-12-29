@@ -101,7 +101,7 @@ Kablodaki nötr, BOYUTLANDIR'ın yazdığı değerden ya da kablo adından okunu
 | PROT.RCDSEL | uyarı | Ardışık KAK: üst KAK S tipi değil ya da IΔn üst / IΔn alt < 3 (ana KAK ↔ devre KAK'ı; tali pano ana KAK'ı ↔ üst pano ana KAK'ı) |
 | PROT.RCDUPTYPE | hata | Ana KAK tipi, alt devrelerin (tali panolardakiler dahil; ayırma trafosunun arkasındaki IT bölümü hariç) gerektirdiği F / B tipinden düşük (DC kaçak akımı üst KAK'ı körleştirir); alt devrenin gereği tahminse "kontrol edilemedi" |
 | PROT.TNC_RCD | hata | TN-C bölümünde KAK (411.4.5) |
-| PROT.TNC_PEN | hata | TN-C'de PEN kesiti Cu < 10 / Al < 16 mm² (IEC 60364-5-54 543.4.1) |
+| PROT.TNC_PEN | hata / kontrol edilemedi | PEN kesiti Cu < 10 / Al < 16 mm² (IEC 60364-5-54 543.4.1): TN-C devreleri ile PEN taşıyan pano beslemesi (TN-C pano; PEN'in ayrıldığı TN-C-S pano; TN-C panodan beslenen TN-S pano). Kesit S_PE alanından, boşsa kablo adından okunur (3x50+25 → 25); ikisi de yoksa ya da hat bara kanalıysa "kontrol edilemedi". Beş damarlı kabloda N ve PE ayrı sayılır. BOYUTLANDIR bu hatlarda PEN'i en küçük kesitin altında seçmez |
 | PROT.TT_RA | hata / kontrol edilemedi | TT: RA·IΔn > 50 V (411.5.3); RA girilmemiş |
 | PROT.TT_NORCD | uyarı | TT'de devrede ve panoda KAK yok (411.5.4) |
 | PROT.IT_IMD | hata | IT bölümünün başladığı panoda (kök ya da TN / TT panodan beslenen) yalıtım izleme yok (411.6.3.1) |

@@ -19,6 +19,7 @@
 //   selectivity  seçicilik dokümanı: değerlendirilen cihaz çiftleri (src/net/dimension.js selectivitySummary)
 //   unevaluated  değerlendirilmeyen cihazlar: seçicilik çiftlerinde yer almayan şalterler ve nedeni
 import { SOURCE_KINDS, branchType, natural } from '../../net/model.js';
+import { findRow } from '../../loadwords.js';
 import { deviceLabel, MODELS } from '../../tcc/devices.js';
 import { N_, t, tOut, tcOut, numLocale, localeNum, getOutLang } from '../../i18n.js';
 import { csvRow, csvCellQ } from '../../csvout.js';
@@ -196,7 +197,7 @@ export function cableRows(M, { panelRes = null, resolver = null } = {}) {
     const c = b.cable || {};
     let Ib = null, In = null;
     if (panelRes) {
-      if (b.kind === 'circuit') { const n = M.nodes.get(b.b); const r = panelRes.get(n?.pano)?.rows?.find((x) => !x.virtual && String(x.no) === String(n?.devre)); Ib = r?.I ?? null; In = r?.InUsed ?? r?.In ?? null; }
+      if (b.kind === 'circuit') { const n = M.nodes.get(b.b); const r = findRow(panelRes.get(n?.pano)?.rows, n?.devre); Ib = r?.I ?? null; In = r?.InUsed ?? r?.In ?? null; }
       else if (b.kind === 'feeder') { const child = M.nodes.get(b.b)?.panel, par = M.nodes.get(b.a)?.panel; const pr = panelRes.get(child); Ib = pr ? Math.max(pr.It || 0, pr.Imax || 0, pr.netLoad?.I || 0) : null; const v = panelRes.get(par)?.rows?.find((x) => x.virtual && x.no === '→' + child); In = v?.InUsed ?? v?.In ?? null; }
       else if (b.kind === 'incomer') { const pr = panelRes.get(M.nodes.get(b.b)?.panel); Ib = pr ? Math.max(pr.It || 0, pr.Imax || 0, pr.netLoad?.I || 0) : null; In = pr?.main ?? null; }
     }

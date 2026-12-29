@@ -93,6 +93,12 @@ export const ROW_RULES = [
     text: (x) => t('{no} numaralı devre panoda birden çok', { no: x.row.no }),
   },
   {
+    kind: 'nono', code: 'PNL.NONO', severity: 'warning', clause: 'IEC 60364-5-51 514.1',
+    fix: t('Pano içinde her devreye farklı bir numara verin'),
+    when: (x) => !x.row.virtual && !String(x.row.no ?? '').trim(),
+    text: () => t('Devre numarası yok'),
+  },
+  {
     kind: 'In', code: 'PNL.IN', severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
     fix: t('Anma akımı Ib\'den büyük koruma cihazı seçin ya da devreyi bölün'),
     when: (x) => !!x.row.warnIn,

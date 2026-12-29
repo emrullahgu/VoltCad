@@ -47,7 +47,7 @@ import { powerMismatchText, withLargerPower } from '../netgraph.js';
 import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
-import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE } from './protection.js';
+import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE, penCheck } from './protection.js';
 import { withSection, stripParallel, forgetCable, neutralS, parseCableText } from '../cabletext.js';
 import { lowerFirst, t, tOut, N_, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
@@ -190,7 +190,7 @@ function rowIz(X, S, n) {
  * Satır bağlamı (adaydan bağımsız değerler).
  * @param {object} a {pn, res, row, target, sc, st, sys, opts}
  */
-function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
+function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys = null }) {
   const three = row.phase === '3F';
   const U0 = pos(pn.U1) ?? 230;
   const U = three ? (pos(pn.U) ?? 400) : U0;
@@ -263,7 +263,9 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   // Σ%e tabanı: devrenin bağlı olduğu faz (dengesiz yük + nötr); üç fazlı devrede en yüklü faz — panel.js row.cumMax ile aynı
   const cumBase = Math.max(num(res.cumFeed, 0), num(res.cumPh?.[row.phase] ?? res.cumFeedMax, 0));
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
+  const pen = penCheck({ ...target, S: row.S, mat, busway: row.busway, cable: target.cable ?? row.cable }, row.virtual ? childSys ?? sys.sys : sys.sys, row.virtual ? sys.sys : undefined);
   return {
+    pen, // hattın PEN iletkeni (PANO ile ortak: protection.js penCheck); PEN taşımıyorsa null
     pn, res, row, target, devRow, three, Ncur: (Math.min(neutralS({ ...target, S: row.S, cable: target.cable ?? row.cable }) ?? 0, num(row.S, 0))) * Math.max(1, Math.round(num(target.n, 1))), PEcur: Math.min(pos(target.Spe) ?? num(row.S, 0), num(row.S, 0)) * Math.max(1, Math.round(num(target.n, 1))), loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, Iset: In == null ? null : Ir ?? In, setN: Ir ? 'Ir' : 'In', inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: row.busway && !feederBuswayZ(row) ? 0 : Math.max(0, num(row.L, 0)), noL: !(num(row.L, 0) > 0) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: (!!B && (Znet ?? 0) > 1.05 * (Zpan ?? 0)) /* girilen (ölçülen) Ze geçerliyken kaynak döngüsü sayılmaz; PANO ile aynı %5 */ || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list, child: row.virtual ? list?.find((p) => p.name === String(row.no).replace(/^→/, '')) || null : null,
@@ -284,8 +286,9 @@ function ik1End(X, S, n, Spe) {
   return { Ik: (CMIN * X.U0) / (X.Zb + Zc), Zs: X.Zb + Zc, Rc, Xc, Zc };
 }
 
-/** PE kesiti (mod ve aday faz kesitine göre) */
-function peFor(X, S, n) {
+/** PE kesiti (mod ve aday faz kesitine göre); PEN taşıyan hatta en az 543.4.1 kesiti */
+const peFor = (X, S, n) => (X.pen ? Math.min(S, Math.max(X.pen.Smin, peOf(X, S, n))) : peOf(X, S, n));
+function peOf(X, S, n) {
   const st = X.st;
   if (st.peMode === 'equal') return S;
   if (st.peMode === 'keep' && pos(X.target.Spe)) return Math.min(+X.target.Spe, S);
@@ -308,7 +311,7 @@ const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') 
 /** Kesit aramasında ölçüt 2: yargı I²t kabulüyle verilmez, ama kullanıcı kabulü açtıysa kesit yine onunla büyütülür (est) */
 const c2Pass = (c2) => c2.status !== 'bad' && !c2.est;
 /** Adayı dört ölçütle değerlendirir */
-export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
+export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = null } = {}) {
   const pe = Spe ?? peFor(X, S, n), nn = SN ?? nFor(X, S, n);
   const out = { S, n, Spe: pe, SN: nn };
   // ---- ölçüt 1
@@ -498,6 +501,11 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (bwMiss('bwR')) { if (c2.status !== 'na') c2.lines = []; eks([c2, c3, c4], t('Bara kanalı tipi eksik (In, R′20)'), c2); } // hesap atamadan önceki kabloyla yapılmaz (boy 0: yalnız alt sınır), dayanımı bilinmez
   if (X.row.inLow) eks([c2, c3], missLine(X));
   if (X.zMiss.length) eks([c2, c3, c4], t('Reaktans x′ ya da PE kesiti geçersiz — kontrol edilemedi'), true);
+  // PEN iletkeninin en küçük kesiti (543.4.1): aday bunun altında olamaz
+  if (X.pen && !X.row.busway) {
+    const Sp = Math.min(S, pen ?? pe), ok = Sp >= X.pen.Smin - 1e-9, line = `PEN ${nf(Sp, 1)} mm² ${ok ? '≥' : '<'} ${X.pen.Smin} mm² ${X.pen.mat} (${PROT_CLAUSE.pen})`;
+    if (ok) c2.lines.push(line); else { if (c2.status !== 'bad') { c2.status = 'bad'; c2.hot = []; } hot(c2, line); }
+  }
   out.c1 = c1; out.c2 = c2; out.c3 = c3; out.c4 = c4;
   // kablo seçimini engelleyen durumlar (cihaz sorunu Ib > In kablo ile çözülmez)
   out.cableOk = (c1.status !== 'bad' || c1.cableOk === true) && c2Pass(c2) && c3.status !== 'bad' && c4.status !== 'bad';
@@ -555,7 +563,7 @@ export function dimensionRow(args) {
   if (locked) notes.push(t('Kesit kilitli (kullanıcı) — yalnız denetlendi'));
   const stdCur = SECTIONS.includes(Scur);
   if (!stdCur) notes.push(t('Kesit {Scur} mm² standart dizide değil{v1}', { Scur, v1: evalOnly ? '' : t(' — standart kesite getirildi') }));
-  const cur = evaluateCandidate(X, Scur, nCur, { Spe: Math.min(SpeCur, Scur), SN: from.SN }); // kablodaki nötr: "İndirilmiş N" açık diye küçük sayılmaz
+  const cur = evaluateCandidate(X, Scur, nCur, { Spe: Math.min(SpeCur, Scur), SN: from.SN, pen: X.pen?.S ?? null }); // kablodaki nötr: "İndirilmiş N" açık diye küçük sayılmaz
   let chosen = cur, mode = 'kept';
   let governing = null;
   if (!evalOnly && X.Ib > 0) {
@@ -627,6 +635,8 @@ export function dimensionRow(args) {
   if (noS) Object.assign(from, { S: null, Spe: pos(target.Spe), SN: pos(target.SN) });
   const to = unsized ? { ...from } : { S: chosen.S, n: chosen.n, Spe: chosen.Spe, SN: chosen.SN };
   const changed = to.S !== from.S || to.n !== from.n || to.SN !== from.SN || (to.Spe !== from.Spe && (pos(target.Spe) || to.Spe !== to.S));
+  // PEN kesiti yazılı değilse (S_PE ve kablo adı boş) faz kesitiyle aynı sayılmaz: PANO ile aynı, kontrol edilemedi
+  if (X.pen?.status === 'unchecked' && !unsized && to.Spe === to.S && !row.spare && chosen.c2.status !== 'bad') chosen = { ...chosen, c2: { ...chosen.c2, status: 'unchecked', lines: [...chosen.c2.lines, t('PEN kesiti girilmemiş — kontrol edilemedi')], hot: [...(chosen.c2.hot || []), chosen.c2.lines.length] } };
   const crit = { c1: chosen.c1, c2: chosen.c2, c3: chosen.c3, c4: chosen.c4 };
   const statuses = Object.values(crit).map((c) => c.status);
   return {
@@ -729,7 +739,7 @@ export function dimensionProject(project, opts = {}) {
         const target = targetOf(work, p, row, index);
         if (!target) return;
         let out;
-        try { out = dimensionRow({ pn: p, res: r, row, target, scBus, st, sys: sysOf(p.name), opts, index, checkOnly: !!opts.checkOnly, list: work }); }
+        try { out = dimensionRow({ pn: p, res: r, row, target, scBus, st, sys: sysOf(p.name), childSys: row.virtual ? sysOf(String(row.no).replace(/^→/, '')).sys : null, opts, index, checkOnly: !!opts.checkOnly, list: work }); }
         catch (err) { issues.push({ code: 'row', severity: 'error', text: `${p.name}/${row.no}: ${err.message}` }); return; }
         rows.push(out);
         const o0 = out.virtual ? origFeeder.get(out.child) : orig.get(keyOf(p.name, index)), k = keyOf(p.name, index), tot = out.to.S * out.to.n;

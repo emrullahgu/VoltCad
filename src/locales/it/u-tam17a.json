@@ -1,0 +1,15 @@
+{
+  "Devre numarası yok": "Numero di circuito mancante",
+  "PEN kesiti girilmemiş — kontrol edilemedi": "Sezione del PEN non inserita — non verificabile",
+  "S_PE alanına PEN kesitini ya da damar sayısıyla kablo adını yazın": "Inserire la sezione del PEN nel campo S_PE oppure il nome del cavo con il numero di conduttori",
+  "PEN kesitini büyütün ya da N ve PE'yi ayrı çekin (5 damarlı kablo)": "Aumentare la sezione del PEN o posare N e PE separati (cavo a 5 conduttori)",
+  "yük akışı yakınsamadı — kontrol edilemedi": "il flusso di potenza non è arrivato a convergenza — non verificabile",
+  "{list}: kaynak gerilimi 0 ya da negatif çıkıyor — Uop ve kademe değerini düzeltin; gerilim sonuçları kontrol edilemedi": "{list}: la tensione della sorgente risulta 0 o negativa — correggere Uop e la presa; risultati di tensione non verificabili",
+  "{name}/{no}: PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: sezione del PEN non inserita — il minimo di {Smin} mm² {mat} non è verificabile",
+  "{name}: besleme hattında PEN iletkeni {mat} ≥ {Smin} mm² olmalı — kesit {S} mm²": "{name}: il conduttore PEN della linea di alimentazione deve essere {mat} ≥ {Smin} mm² — sezione {S} mm²",
+  "{name}: besleme hattının PEN kesiti girilmemiş — en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: sezione del PEN della linea di alimentazione non inserita — il minimo di {Smin} mm² {mat} non è verificabile",
+  "{name}: {phase} fazında yüklenme %{loading} (I = {I} A > Ir = {Ir} A); üç faz toplamı %{total}": "{name}: carico {loading}% sulla fase {phase} (I = {I} A > Ir = {Ir} A); totale trifase {total}%",
+  "{panel} cetvelinin {n}. satırında devre numarası yok ({desc}) — hesaplarda {no} adıyla yer alır": "Tabella del quadro {panel}: la riga {n} non ha numero di circuito ({desc}) — nei calcoli compare come {no}",
+  "Trafo {phase} fazında aşırı yüklü: beslenen panoların ({list}) bu fazdaki talebi {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; üç faz toplamı {S} kVA": "Trasformatore sovraccarico sulla fase {phase}: domanda dei quadri alimentati ({list}) su questa fase {S1} kVA ({P1} kW) > Sr / 3 = {lim} kVA; totale trifase {S} kVA",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) {phase} fazındaki talebi {S1} kVA > Sr / 3 = {lim} kVA; aktif güç {P1} kW, sonuç kompanzasyona bağlı": "Potenza del trasformatore non verificabile: domanda dei quadri alimentati ({list}) sulla fase {phase} {S1} kVA > Sr / 3 = {lim} kVA; potenza attiva {P1} kW, il risultato dipende dal rifasamento"
+}

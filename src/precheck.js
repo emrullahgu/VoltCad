@@ -10,7 +10,8 @@
 // pafta zorunluluğu ve hesap uyarılarının dahil olup olmadığı. Kullanıcı profili (customizeProfile) üzerine yazar.
 // Profil adları kontrol masasının kendi listesi DEĞİLDİR: VoltCAD'in önerdiği başlangıç listesidir ("EDAŞ onaylı" denmez).
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
-import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
+import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank, listPacks } from './rules.js';
+import { protectionPack, protCounts } from './net/protection.js';
 import { labelText } from './routelabel.js';
 import { auditInstallation, powerGapText, offRouteText, driftLines, routeOnly } from './autocircuit.js';
 import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
@@ -357,11 +358,13 @@ export const CHECKS = [
     fix: N_('MESAJLAR / KURALDENETIM listesindeki bulguları giderin; kesit, koruma ve gerilim düşümü pano cetvelinde düzeltilir'),
     run(ctx) {
       if (!ctx.panels.length) return null;
-      const packs = ['panel', ...(ctx.doc ? ['net'] : [])];
-      const ev = evaluate(ctx.rulesCtx(), { packs, ignored: ctx.ignored, keepFixed: false });
+      // koruma paketi (TN-C / TT / IT, KAK tipi, PEN) uygulamada kayıtlıdır; değilse burada kurulur: ön kontrol MESAJLAR ile aynı yargıyı verir
+      const packs = ['panel', ...(ctx.doc ? ['net'] : []), 'protection'], all = listPacks();
+      const ev = evaluate(ctx.rulesCtx(), { packs, packList: all.some((p) => p.id === 'protection') ? all : [...all, protectionPack()], ignored: ctx.ignored, keepFixed: false });
       const out = [];
       let quiet = 0;
       for (const f of ev.findings) {
+        if (f.pack === 'protection' && !protCounts(f)) continue; // rapor sonucuyla aynı kapsam (src/rules/report.js protectionErrors)
         if (f.severity === 'warning' && f.state !== 'ignored' && !ctx.profile.calcWarnings) quiet++;
         const sev = f.severity === 'error' || f.severity === 'dimfail' ? 'error' : f.severity === 'unchecked' ? 'warning' : f.severity === 'warning' ? (ctx.profile.calcWarnings ? 'warning' : null) : null;
         if (!sev) continue;

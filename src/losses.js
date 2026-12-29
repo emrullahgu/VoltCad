@@ -19,6 +19,7 @@ import { t, tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { feederBuswayZ } from './sc60909.js';
+import { rowKey } from './loadwords.js';
 import { neutralS, parseCableText, lineLabel } from './cabletext.js';
 import { insulationOf } from './ampacity.js';
 import { alanDenetimi } from './karar.js';
@@ -310,7 +311,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const t = tempFor(pn, row, IL3 ? Math.max(...IL3) : Ib, Iz);
       if (t.assumed) assumedTheta++;
       const cab = lineLoss(row, { currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
-      const no = String(row.no);
+      const no = rowKey(row);
       const label = row.virtual ? tOut('{panel} → {child} besleme', { panel: pn.name, child: no.slice(1) }) : `${pn.name} / ${no} ${row.desc || ''}`.trim();
       const key = `c:${pn.name}:${no}`;
       let Pc = 0, Pd = 0;

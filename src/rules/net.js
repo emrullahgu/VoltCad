@@ -11,6 +11,7 @@ const FIX = {
   loop: t('Besleme döngüsünü kırın (üst pano alanları)'),
   duplicatePanel: t('Pano adlarını benzersiz yapın'),
   duplicateCircuit: t('Cetveldeki devre numaralarını benzersiz yapın'),
+  noCircuitNo: t('Pano cetvelinde her devreye panoda tekil bir numara verin'),
   driverConflict: t('Farklı devrelerin güzergâhlarını ayırın ya da sembol özniteliklerini düzeltin'),
   panelShort: t('İki pano barasını birleştiren güzergâhı ayırın'),
   panelMismatch: t('Güzergâhın başladığı pano ile devrenin panosunu eşleştirin'),

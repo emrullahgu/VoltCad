@@ -14,7 +14,7 @@
 // Varsayım: eşleme pano adıyla, devre satırı devre numarasıyla yapılır (compare.js / autocircuit.js panelDiff ile aynı).
 import { comparePanels, panelList, statsOf, KINDS } from './compare.js';
 import { compareForRevision } from './revisions.js';
-import { computeProject, setPanelBusway } from './panel.js';
+import { computeProject, setPanelBusway, kindOf } from './panel.js';
 import { normalizeBuswayStore } from './net/busway.js';
 import { costQuantities, computeCost, normalizeState as normalizeCost } from './boqcost.js';
 import { quantityDiff, pricesFromCost, mergePrices } from './progress/revdiff.js';
@@ -93,7 +93,7 @@ export const PANEL_CALCS = Object.freeze({
 /** Devre kaldırılınca etkilenen hesaplar (vd: besleme yükü ve Σ%e değişir) */
 const ROW_DEL_CALCS = ['panel', 'demand', 'vd', 'balance', 'sel', 'singleline', 'boq', 'cost', 'report'];
 /** Devre eklenince: ayrıca yeni devrenin kendi denetimleri (kesit, koruma, Zs; KAK'lıysa KAK, motorsa kalkış) */
-export const rowAddCalcs = (r) => [...ROW_DEL_CALCS, 'iz', 'prot', 'loop', ...(r?.rcd ? ['rcd'] : []), ...(r?.kind === 'motor' ? ['motor'] : [])];
+export const rowAddCalcs = (r) => [...ROW_DEL_CALCS, 'iz', 'prot', 'loop', ...(r?.rcd ? ['rcd'] : []), ...(r && kindOf(r) === 'motor' ? ['motor'] : [])];
 /** Pano eklenip kaldırılınca etkilenen hesaplar */
 const PANEL_ADD_CALCS = ['panel', 'demand', 'vd', 'iz', 'prot', 'loop', 'sc', 'sel', 'singleline', 'boq', 'cost', 'report'];
 
