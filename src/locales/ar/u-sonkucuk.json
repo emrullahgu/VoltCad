@@ -1,0 +1,10 @@
+{
+  "\"{v}\" binlik mi ondalık mı, dosyadan anlaşılamıyor: binlikse {a}, ondalıksa {b} yazın": "لا يمكن معرفة ما إذا كان الفاصل في \"{v}\" للآلاف أم للكسور العشرية من الملف: اكتب {a} إن كان للآلاف، أو {b} إن كان عشريًا",
+  "\"{v}\" gibi sayılar ondalıklı okundu ({a} değil)": "قُرئت الأعداد مثل \"{v}\" كأعداد عشرية (وليس {a})",
+  "{n} satır alınmadı — satır {list}: {why}": "لم تُستورد {n} من الأسطر — السطر {list}: {why}",
+  "Fiyatı değişecek kalem: {n}.": "البنود التي سيتغير سعرها: {n}.",
+  "Keşifteki fiyatlar değişmez.": "لن تتغير الأسعار في جدول التكلفة.",
+  "Fiyatı değişti: {from} → {to}": "تغيّر السعر: {from} → {to}",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Nedeni: {neden}.": "تعذّر فحص تحمّل الكابل لقِصَر الدارة (I²t ≤ k²S²، IEC 60364-4-43 434.5.2) في {n} من أصل {all} دارة، وهو غير مشمول في هذه النتيجة: {list}. السبب: {neden}.",
+  "Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir.": "يجب إدخال فئة الحد من الطاقة لجهاز الحماية أو قيمة I²t من الشركة المصنعة في نافذة PANO."
+}

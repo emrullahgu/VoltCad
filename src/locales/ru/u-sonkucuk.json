@@ -1,0 +1,10 @@
+{
+  "\"{v}\" binlik mi ondalık mı, dosyadan anlaşılamıyor: binlikse {a}, ondalıksa {b} yazın": "«{v}»: по файлу нельзя понять, разделитель тысяч это или десятичный: для тысяч напишите {a}, для десятичной дроби {b}",
+  "\"{v}\" gibi sayılar ondalıklı okundu ({a} değil)": "Числа вида «{v}» прочитаны как десятичные (не {a})",
+  "{n} satır alınmadı — satır {list}: {why}": "Не импортировано строк: {n} — строка {list}: {why}",
+  "Fiyatı değişecek kalem: {n}.": "Позиции, цена которых изменится: {n}.",
+  "Keşifteki fiyatlar değişmez.": "Цены в смете не изменятся.",
+  "Fiyatı değişti: {from} → {to}": "Цена изменилась: {from} → {to}",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Nedeni: {neden}.": "Стойкость кабеля к КЗ (I²t ≤ k²S², IEC 60364-4-43 434.5.2) не удалось проверить в {n} из {all} цепей, и в этот результат она не входит: {list}. Причина: {neden}.",
+  "Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir.": "Класс токоограничения защитного аппарата или значение I²t изготовителя нужно ввести в окне PANO."
+}

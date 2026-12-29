@@ -146,11 +146,11 @@ test('PROJEPAKET: fiyat başlangıçta kapalıdır, seçim hatırlanmaz, fiyatl�
   assert.equal(packContext().meta.author, '', 'yer tutucu "kullanıcı" kapağa yazılmaz');
   assert.match(packParts(packContext()).find((x) => x.part.key === 'light').reason, /AYD \(lümen yöntemi\) sonucu bu rapora girmez/);
 });
-test('PROJEPAKET: fiyatsız projede keşif miktar listesi eskisi gibi girer, fiyatlı bölüm seçilemez', async () => {
+test('PROJEPAKET: fiyatsız projede keşif miktarları metraj belgesiyle girer, fiyatlı bölüm seçilemez', async () => {
   const { makePackage, packContext, packParts } = await import('../src/ext/projpack.js');
   ortam();
   const r = await makePackage({ keys: ['boq'], combined: false });
-  assert.deepEqual(r.rows.map((x) => x.kind), ['CSV']); assert.deepEqual(r.priced, []);
+  assert.deepEqual(r.rows.map((x) => x.kind), ['CSV', 'XLSX']); assert.deepEqual(r.priced, []);
   assert.equal(packParts(packContext()).find((x) => x.part.key === 'cost').ok, false);
 });
 

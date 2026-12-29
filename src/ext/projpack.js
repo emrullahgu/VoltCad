@@ -117,8 +117,8 @@ registerPackPart({
   build: async (ctx) => {
     const P = ctx.project || { list: [] };
     const b = projectBoq(P.list || [], ctx.doc, P.source || null), priced = pricedCost();
-    // fiyatlı keşif pakete girmiyorsa elle eklenen kalemler miktarlarıyla burada yazılır
-    if (priced && !ctx.withCost) for (const x of P.ext?.boqcost?.extra || []) if (x?.item && +x.qty > 0) b.rows.push({ grp: srcOut(x.cat || 'Ek kalemler'), item: x.item, qty: +x.qty, unit: unitLabelOut(x.unit || 'adet'), note: tOut('elle eklendi') });
+    // fiyatlı keşif pakete girmiyorsa (ya da projede hiç fiyat yoksa) elle eklenen kalemler miktarlarıyla burada yazılır
+    if (!priced || !ctx.withCost) for (const x of P.ext?.boqcost?.extra || []) if (x?.item && +x.qty > 0) b.rows.push({ grp: srcOut(x.cat || 'Ek kalemler'), item: x.item, qty: +x.qty, unit: unitLabelOut(x.unit || 'adet'), note: tOut('elle eklendi') });
     const out = [];
     if (b.rows.length) {
       out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
@@ -126,10 +126,10 @@ registerPackPart({
         out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
       } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Metraj özeti (Excel)'), m: err.message })); }
     }
-    return priced ? out : [...out, ...await costFiles(ctx)];
+    return out;
   },
 });
-/** Keşif / maliyet belgeleri: fiyat yoksa yalnız miktar listesi (CSV) */
+/** Keşif / maliyet belgeleri; yalnız fiyatı girilmiş kalem varken seçilebilir */
 async function costFiles(ctx) {
   const out = [];
   try {

@@ -167,14 +167,14 @@ export function render(el) {
   const selIn = (o, k, opts, a = {}) => h('select', { ...a, onchange: (e) => { const v = e.target.value; if (v === '') delete o[k]; else o[k] = v; rerender(); } }, ...opts.map(([v, l]) => h('option', { value: v == null ? '' : String(v), selected: String(o[k] ?? '') === String(v ?? '') }, l)));
   const chk = (o, k, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; rerender(); } }), label);
   const title = (x) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, x);
-  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
+  const tbl = (head, rows) => h('div', { style: 'overflow:auto;max-height:34vh' }, h('table', { class: 'count-table numw', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...head.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
   const td = (v, right = true, a = {}) => h('td', { style: right ? 'text-align:right' : '', ...a }, v);
 
   let r = null, err = null;
   try { r = computeMotorStart(); } catch (e) { err = e; console.warn('Motor kalkışı', e); }
   const M = r?.M, R = r?.R;
   // ---- ayarlar ----
-  const g = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
+  const g = h('div', { class: 'prop-grid numw', style: 'grid-template-columns:minmax(110px,45%) 1fr' });
   const add = (l, e, tip = null) => g.append(h('label', { title: tip }, l), e);
   const modes = M ? modesOf(M, { all: true }) : [];
   add(t('İşletme modu'), selIn(st, 'mode', [[null, t('Yük akışının modu')], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]), t('Jeneratör beslemeli kalkış için jeneratörün devrede olduğu modu seçin (ISLETMEMODU)'));
@@ -213,7 +213,7 @@ export function render(el) {
     h('td', {}, ...rows.map(({ key }) => h('label', { class: 'chk', style: 'margin-right:6px' }, h('input', { type: 'checkbox', checked: s.motors.includes(key), onchange: (e) => { if (e.target.checked) s.motors.push(key); else s.motors.splice(s.motors.indexOf(key), 1); rerender(); } }), key))),
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { seq.steps.splice(i, 1); rerender(); } }, t('Sil')))));
   const kids = [
-    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px' },
+    h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
       h('button', { class: 'btn small primary', type: 'button', onclick: () => { memo = { lf: null, key: null, val: null }; render(el); } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv().catch((e) => H.toast(e.message, true)) }, t('CSV')),
       h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeMsSettings({ ...MS_DEFAULTS, sequence: st.sequence })); rerender(); } }, t('Varsayılanlar')),

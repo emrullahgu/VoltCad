@@ -143,7 +143,7 @@ Bir yüzeyi birden çok yerleşim kullanabilir. Yüzeyin adını değiştirmek s
 ## Dosyadan arazi (ARAZIOKU)
 
 - **Nokta dosyası (NCN, XYZ, CSV, TXT):** ayraç ve sütun sırası tahmin edilir, tahminin nedeni yazılır. Sütun sırası dosyada yazılı olmadığından önizlemeyi denetleyip "Sütunları denetledim" kutusunu işaretlemeden alma yapılmaz. Haritacı dilinde sağa değer Y, yukarı değer X'tir.
-- Kotu olmayan satır 0 sayılmaz; alınmaz ve sayılır. Okunamayan satırlar numarasıyla ve nedeniyle listelenir. Binlik ayraçlı sayı (482.000,92) okunmaz: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin.
+- Kotu olmayan satır 0 sayılmaz; alınmaz ve sayılır. Okunamayan satırlar numarasıyla ve nedeniyle listelenir. Binlik ayraçlı sayı (482.000,92) okunmaz: Excel'de sütunların sayı biçiminden binlik ayracını kaldırıp dosyayı yeniden kaydedin. Ondalık virgüllü dosyada `1.100` de binliktir ve alınmaz. Binlik mi ondalık mı olduğu dosyadan anlaşılamayan sayı da alınmaz, nedeni yazılır; bütün koordinatları noktalı dosya ondalık okunur.
 - **LandXML:** üçgenli yüzeyler olduğu gibi alınır; gizli yüzler alınmaz ve sayılır. Yüzey yoksa noktalar alınır. Dosyada birim yazmıyorsa sorulur. Bozuk ya da eksik dosya reddedilir.
 - Alma işlemi, nesneler ve yüzey kaydıyla birlikte tek geri alma adımıdır.
 - Bir yüzeyde en çok 300.000 nokta kullanılır; fazlası sessizce seyreltilmez, uyarı verilir.

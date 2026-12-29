@@ -1,0 +1,10 @@
+{
+  "\"{v}\" binlik mi ondalık mı, dosyadan anlaşılamıyor: binlikse {a}, ondalıksa {b} yazın": "无法从文件判断“{v}”中的分隔符是千位分隔符还是小数点：若为千位请写 {a}，若为小数请写 {b}",
+  "\"{v}\" gibi sayılar ondalıklı okundu ({a} değil)": "“{v}”这类数字已按小数读取（不是 {a}）",
+  "{n} satır alınmadı — satır {list}: {why}": "{n} 行未导入 — 行 {list}：{why}",
+  "Fiyatı değişecek kalem: {n}.": "单价将变化的条目：{n}。",
+  "Keşifteki fiyatlar değişmez.": "造价中的单价不变。",
+  "Fiyatı değişti: {from} → {to}": "单价已变化：{from} → {to}",
+  "Kablonun kısa devre dayanımı (I²t ≤ k²S², IEC 60364-4-43 434.5.2) {all} devrenin {n} tanesinde kontrol edilemedi ve bu sonuca dahil değildir: {list}. Nedeni: {neden}.": "电缆的短路耐受（I²t ≤ k²S²，IEC 60364-4-43 434.5.2）在 {all} 个回路中有 {n} 个无法检查，不包含在此结论内：{list}。原因：{neden}。",
+  "Koruma cihazının enerji sınıfı ya da üreticinin I²t değeri PANO penceresinde girilir.": "须在 PANO 窗口中输入保护电器的能量限制等级或制造商的 I²t 值。"
+}

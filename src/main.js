@@ -32,7 +32,7 @@ import { Lisp, show as lispShow } from './lisp.js';
 import { installDcl } from './dcl.js';
 import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
-import { groupedWhy } from './pv/numgroup.js';
+import { lostRows } from './pv/numgroup.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 import { installStaleGuard } from './ui/stale.js';
@@ -704,11 +704,11 @@ async function importCoords(name, text) {
   if (!res0) return;
   ensureDrawing();
   const r = importPoints(text, res0);
-  const lost = r.bad ? t('Alınmayan satır: {n}; {why}', { n: r.bad, why: groupedWhy() }) : '';
+  const lost = lostRows(r.badRows);
   if (!r.count) { toast(lost || t('Koordinat satırı bulunamadı'), true); return; }
   doc.addEntities(t('Koordinat: {name}', { name }), r.entities);
   renderLayers(); renderer.zoomExtents();
-  toast([t('{count} nokta eklendi', { count: r.count }), lost].filter(Boolean).join('. '), !!lost);
+  toast([t('{count} nokta eklendi', { count: r.count }), r.count ? r.note : '', lost].filter(Boolean).join('. '), !!lost);
 }
 
 async function openDialog() {
@@ -1568,12 +1568,14 @@ app.circuitAssign = async () => {
 };
 
 app.reportDialog = () => openDlg((f, resolve, close) => {
-  const meta = panelProject.meta = panelProject.meta || {};
-  if (!meta.date) { const d = new Date().toLocaleDateString(numLocale(getOutLang())); meta.date = /^\d+\.\d+\.\d{4}$/.test(d) ? d : todayIso(); } // "12/24/2026" saklanırsa belge dili değişince çevrilemez
-  const inp = (k, ph = '') => h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { meta[k] = e.target.value; savePanel(); } });
-  const note = h('textarea', { rows: 3, placeholder: t('İsteğe bağlı açıklama (kapakta yer alır)'), oninput: (e) => { meta.note = e.target.value; savePanel(); } }, meta.note || '');
+  const meta = panelProject.meta || {}, keep = () => { panelProject.meta = meta; savePanel(); };
+  const bugun = new Date().toLocaleDateString(numLocale(getOutLang())), date0 = meta.date || (/^\d+\.\d+\.\d{4}$/.test(bugun) ? bugun : todayIso()); // "12/24/2026" saklanırsa belge dili değişince çevrilemez
+  const inp = (k, ph = '') => h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { meta[k] = e.target.value; keep(); } });
+  const dateIn = inp('date'); dateIn.value = date0; // önerilen tarih projeye rapor üretilince yazılır: açıp kapatmak değişiklik değildir
+  const note = h('textarea', { rows: 3, placeholder: t('İsteğe bağlı açıklama (kapakta yer alır)'), oninput: (e) => { meta.note = e.target.value; keep(); } }, meta.note || '');
   const go = async (word = false) => {
     try {
+      if (meta.date !== dateIn.value) { meta.date = dateIn.value; keep(); } // sekmede * görünsün
       const W = word ? await import('./docx.js') : null;
       await ensureLanguage(getOutLang()); // rapor dili pencerede yeni seçilmiş olabilir
       const bytes = await electricalReport(panelProject.list, meta, panelProject.source, { Doc: W?.DocxDoc, drift: scheduleDrift(doc, panelProject.list, { unitM: unitToMeter(doc.units) }) });
@@ -1586,7 +1588,7 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
   };
   f.append(h('h2', {}, t('Elektrik hesap raporu (PDF)')),
     h('p', { class: 'muted' }, tn('{n} pano: {names}. Rapor; genel kabuller, proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′, %e, Zs bağıntılarının sayısal açılımını ve uygunsuzluk listesini içerir.', panelProject.list.length, { names: panelProject.list.map((p) => p.name).join(', ') })),
-    h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date'), ...outLangRow(h, doc)),
+    h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), dateIn, ...outLangRow(h, doc)),
     note,
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn', type: 'button', onclick: () => go(true) }, t('Word oluştur')), h('button', { class: 'btn primary', type: 'button', onclick: () => go(false) }, t('PDF oluştur'))));
 });
