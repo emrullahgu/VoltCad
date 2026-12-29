@@ -1,0 +1,8 @@
+{
+  "Dosyanın birimi ({a}) cihazdaki öbür eğrinin biriminden ({b}) farklı ve In girilmemiş: çevrilemez, içe aktarılmadı. Önce In değerini girin.": "Единица файла ({a}) отличается от единицы другой кривой аппарата ({b}), а In не задан: пересчёт невозможен, импорт не выполнен. Сначала введите In.",
+  "Ad \"{name}\" kabul edilmedi: 1-40 karakter olmalı; boşluk, \"/\", \":\" ve \">\" içeremez. Eski ad korundu.": "Имя «{name}» не принято: допускается 1-40 символов без пробелов, «/», «:» и «>». Сохранено прежнее имя.",
+  "\"{name}\" adı yedek kaynağa verilemez: ağ modelinde projenin trafosu (TR) ve şebekesi (SRC) için ayrılmıştır. Başka ad verin (ör. G1).": "Резервный источник нельзя назвать «{name}»: в модели сети это имя зарезервировано для трансформатора (TR) и питающей сети (SRC) проекта. Выберите другое имя (например, G1).",
+  "\"{name}\" işletme modu projede zaten var — \"{name2}\" olarak eklendi": "Режим работы «{name}» уже есть в проекте — добавлен как «{name2}»",
+  "Bu sonuç eski: çizim, proje ya da ayarlar kontrolden sonra değişti. Yeniden kontrol edin.": "Этот результат устарел: чертёж, проект или настройки изменились после проверки. Выполните проверку заново.",
+  "Çizim ya da proje bu rapordan sonra değişti: rapor eski, yazılmadı. REVETKI ile yeniden karşılaştırın.": "Чертёж или проект изменился после этого отчёта: отчёт устарел и не записан. Выполните сравнение заново командой REVETKI."
+}

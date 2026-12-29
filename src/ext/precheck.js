@@ -12,6 +12,7 @@ import { TB_TAGS } from '../titleblock.js';
 import { goTo } from './messages.js';
 import { docState } from './rules.js';
 import { docStamp, stampValid, onDocLoad } from '../docstamp.js';
+import { resultWatch } from '../resultwatch.js';
 import { t, tn, tc } from '../i18n.js';
 
 const KEY = 'precheck';
@@ -26,6 +27,10 @@ const baseName = (s) => String(s || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 export const PC = { res: null, ctx: null, stamp: null, filter: 'open', cat: '', profile: 'edas', choice: null };
 try { const o = JSON.parse(globalThis.localStorage?.getItem(PREF) || 'null'); if (PROFILE_IDS.includes(o?.profile)) PC.profile = o.profile; } catch { /* yok say */ }
 const savePref = () => { try { globalThis.localStorage?.setItem(PREF, JSON.stringify({ profile: PC.profile })); } catch { /* yok say */ } };
+
+/** Çizim ve proje dışında sonucu belirleyenler: profil, yok saymalar, katmanların durumu */
+const inputs = () => [activeProfile(), docState(model()).ignore?.items, H()?.project?.()?.ext?.rules?.ignored, [...(model()?.layers?.values?.() || [])].map(({ uid, ...L }) => L)];
+const watch = resultWatch(() => paintStatus(), inputs);
 
 /** Projeye özel profil ayarı (salt okunur erişim: yoksa boş nesne, proje verisine yazmaz) */
 function projectOverrides() {
@@ -71,6 +76,7 @@ export function runNow({ quiet = false } = {}) {
   PC.res = res;
   PC.stamp = docStamp(model());
   onDocLoad(model(), onLoad);
+  watch.arm(model());
   if (!quiet) msg(`${t('Ön kontrol')}: ${statusText(res)}`, res.status === 'blocked');
   refresh();
   return res;
@@ -109,6 +115,16 @@ const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: 'var(--dimfail)', 
 const ST_TXT = () => ({ pass: t('uygun'), fail: t('hata'), warn: t('uyarı'), info: t('bilgi'), skip: t('uygulanmadı'), off: t('kapalı'), error: t('kontrol edilemedi') });
 const ST_COLOR = { pass: 'var(--ok)', fail: 'var(--danger, #d32f2f)', warn: 'var(--warn)', info: 'var(--muted, #888)', skip: 'var(--muted, #888)', off: 'var(--muted, #888)', error: 'var(--unchecked)' };
 
+/** Sonuç satırı. Çizim, proje ya da ayar denetimden sonra değiştiyse sonuç eskidir: "hazır" yeşil gösterilmez, uyarı yazılır */
+function statusNodes() {
+  const res = PC.res, { h } = H(), old = watch.stale();
+  return [
+    old ? h('div', { style: 'color:var(--unchecked);font-weight:600' }, t('Bu sonuç eski: çizim, proje ya da ayarlar kontrolden sonra değişti. Yeniden kontrol edin.')) : null,
+    h('b', { class: old ? 'muted' : res.status === 'blocked' ? 'bad' : res.status === 'ready' ? 'ok' : '' }, statusText(res))].filter(Boolean);
+}
+let statusBox = null;
+const paintStatus = () => { if (PC.res && statusBox && H()) statusBox.replaceChildren(...statusNodes()); };
+
 function render(el) {
   panelEl = el;
   const h0 = H();
@@ -129,7 +145,7 @@ function render(el) {
       btn(t('Ayarlar'), 'ONKONTROLAYAR', () => h0.editor.run('precheckset'))),
     h('p', { class: 'muted', style: 'margin:0 0 6px' }, t(PROFILES[activeProfile().id]?.desc || '')));
   if (!res) { el.append(h('p', { class: 'muted' }, t('Projeyi onaya göndermeden önce "Kontrol et" ile ön kontrolü çalıştırın.'))); return; }
-  el.append(h('div', { class: 'result', style: 'margin-top:0' }, h('b', { class: res.status === 'blocked' ? 'bad' : res.status === 'ready' ? 'ok' : '' }, statusText(res))));
+  el.append(statusBox = h('div', { class: 'result', style: 'margin-top:0' }, ...statusNodes()));
   // sonucun hangi ayar ve istisnalarla çıktığı (PDF ve CSV'de de vardır)
   const extra = (label, rows) => (rows.length ? h('details', { open: true }, h('summary', {}, `${label} (${rows.length})`), ...rows) : null);
   const line = (f) => h('div', { class: 'finding', style: 'padding:3px 2px;cursor:pointer', onclick: () => goFinding(f) }, h('span', { style: `color:${SEV_COLOR[f.severity] || 'inherit'};margin-right:4px` }, '●'), h('span', {}, f.message), f.note ? h('div', { class: 'muted', style: 'font-size:90%;margin-left:14px' }, f.note) : null);

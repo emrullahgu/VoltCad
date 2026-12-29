@@ -1,0 +1,8 @@
+{
+  "Dosyanın birimi ({a}) cihazdaki öbür eğrinin biriminden ({b}) farklı ve In girilmemiş: çevrilemez, içe aktarılmadı. Önce In değerini girin.": "文件的单位（{a}）与设备另一条曲线的单位（{b}）不同，且未输入 In：无法换算，未导入。请先输入 In。",
+  "Ad \"{name}\" kabul edilmedi: 1-40 karakter olmalı; boşluk, \"/\", \":\" ve \">\" içeremez. Eski ad korundu.": "名称“{name}”未被接受：长度须为 1-40 个字符，且不得包含空格、“/”、“:”和“>”。已保留原名称。",
+  "\"{name}\" adı yedek kaynağa verilemez: ağ modelinde projenin trafosu (TR) ve şebekesi (SRC) için ayrılmıştır. Başka ad verin (ör. G1).": "备用电源不能命名为“{name}”：该名称在网络模型中保留给项目的变压器 (TR) 和电网 (SRC)。请使用其他名称（例如 G1）。",
+  "\"{name}\" işletme modu projede zaten var — \"{name2}\" olarak eklendi": "运行方式“{name}”在项目中已存在 —— 已添加为“{name2}”",
+  "Bu sonuç eski: çizim, proje ya da ayarlar kontrolden sonra değişti. Yeniden kontrol edin.": "此结果已过时：检查之后图形、项目或设置已更改。请重新检查。",
+  "Çizim ya da proje bu rapordan sonra değişti: rapor eski, yazılmadı. REVETKI ile yeniden karşılaştırın.": "此报告之后图形或项目已更改：报告已过时，未写出。请用 REVETKI 重新比较。"
+}

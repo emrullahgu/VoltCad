@@ -160,6 +160,22 @@ export function parseCurveCsv(text, { unit = null } = {}) {
 }
 
 /**
+ * İçe aktarılan eğriyi (parseCurveCsv sonucu) cihazın eğrileriyle birleştirir; girdiler değişmez. Dosyada olmayan eğri korunur ve iki eğri
+ * tek birimde kalır: gelen noktalar korunan eğrinin birimine In ile çevrilir (A ÷ In = ×In). Yalnız "max" taşıyan dosya, tek eğrili cihazda
+ * eski "max" eğrisini "min" yapar. Çevirmek için In gerekli ve bilinmiyorsa {error}.
+ * @returns {{curves: {min, max, unit}}|{error: string}}
+ */
+export function mergeCurveCsv(cur, r, In) {
+  const old = { min: cur?.min || [], max: cur?.max || [] }, unit = cur?.unit === 'xIn' ? 'xIn' : 'A';
+  if (!r.min.length && r.max.length && old.max.length && !old.min.length) old.min = old.max;
+  const kept = (!r.min.length && old.min.length) || (!r.max.length && old.max.length);
+  if (!kept || unit === r.unit) return { curves: { ...cur, min: r.min.length ? r.min : old.min, max: r.max.length ? r.max : old.max, unit: r.unit } };
+  if (!(+In > 0)) return { error: t('Dosyanın birimi ({a}) cihazdaki öbür eğrinin biriminden ({b}) farklı ve In girilmemiş: çevrilemez, içe aktarılmadı. Önce In değerini girin.', { a: r.unit === 'xIn' ? '×In' : 'A', b: unit === 'xIn' ? '×In' : 'A' }) };
+  const conv = (pts) => pts.map(([I, ts]) => [+(unit === 'xIn' ? I / +In : I * +In).toPrecision(10), ts]);
+  return { curves: { ...cur, min: r.min.length ? conv(r.min) : old.min, max: r.max.length ? conv(r.max) : old.max, unit } };
+}
+
+/**
  * Nokta tablosu metni (TCC penceresindeki min / max alanları): her satır bir "akım; süre" çifti.
  * Ayıraç: ";" ya da sekme varsa onlar; yoksa ", " (virgül + boşluk); yoksa boşluk; yoksa tek virgül ("160,7200").
  * ";" / sekme ayıraçlı satırda boşluk binlik ayırıcıdır ("1 500; 20" → [1500, 20]). İki sayı vermeyen satır hataya yazılır.

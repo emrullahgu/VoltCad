@@ -10,7 +10,7 @@ import {
 } from '../tcc/devices.js';
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
-import { parseSelectivityTable, mergeTable, selectivityCsv, parseCurveCsv, parseGateCsv, parsePointText } from '../tcc/tables.js';
+import { parseSelectivityTable, mergeTable, selectivityCsv, parseCurveCsv, mergeCurveCsv, parseGateCsv, parsePointText } from '../tcc/tables.js';
 import { applySuggestion } from '../tcc/coord.js';
 import { tccChartSvg, chartMapping, dragValues, tccPdf, tccEntities, colorOf } from '../tcc/chart.js';
 import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy as runStudyCore, newOverlay, addDevices, idFixText } from '../tcc/study.js';
@@ -167,10 +167,9 @@ function pointsEditor(d, onChange) {
     if (!f) return;
     const r = parseCurveCsv(f.text);
     if (r.errors.length && !r.min.length && !r.max.length) { H.toast(r.errors[0], true); return; }
-    if (!r.min.length && r.max.length && d.curves.max.length && !d.curves.min.length) { d.curves.min = d.curves.max; }
-    if (r.min.length) d.curves.min = r.min;
-    if (r.max.length) d.curves.max = r.max;
-    d.curves.unit = r.unit;
+    const m = mergeCurveCsv(d.curves, r, d.device.In);
+    if (m.error) { H.toast(m.error, true); return; }
+    Object.assign(d.curves, m.curves);
     d.source = { ...d.source, type: 'digitised', ref: f.name, date: new Date().toISOString().slice(0, 10) };
     H.toast(tn('{n} nokta içe aktarıldı (sayısallaştırılmış){v}', r.min.length + r.max.length, { v: r.errors.length ? tn(' — {n} satır atlandı', r.errors.length) : '' }));
     onChange(true);

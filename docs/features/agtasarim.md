@@ -182,7 +182,7 @@ yapılardan türetilir. Bu nedenle sihirbazla kurulan ağın BOYUTLANDIR sonucu,
 
 1. **Kaynak** — tür (OG şebeke + trafo / trafo, OG sonsuz / AG şebeke bağlantısı), S"kQ max / min [MVA], RQ/XQ, trafo
    Sr / uk / Pk, Ur, sistem tipi (IEC 60364-1 312.2), ΔU referansı (YUKAKISI: kaynak AG uçları / OG boşta / Un),
-   norm profili (TR-ETTY: İç Tesisler Yönetmeliği pano sınırları; IEC: IEC 60364-5-52 Ek G), isteğe bağlı yedek kaynak
+   norm profili (TR-ETTY: İç Tesisler Yönetmeliği pano sınırları; IEC: IEC 60364-5-52 Ek G), isteğe bağlı yedek kaynak (`TR` ve `SRC` adları ayrılmıştır, verilemez)
    (jeneratör: Sr, x"d, cos φr; KGK: Sr, kısa devre akım sınırı ×Ir) ve bağlandığı bara.
    Kaynak türü OG trafo / trafo ↔ AG bağlantı noktası arasında değişince S"kQ max / min boşaltılır (OG şebekesi için
    girilen 500 MVA AG bağlantı noktasına taşınmaz); AG bağlantı noktasında S"kQ boşsa uyarı verilir (hesap sonsuz güçlü
@@ -220,7 +220,7 @@ Devre türü başlangıç değerleri (ürün kabulü): aydınlatma cos φ 0,95, 
 ### Uygula
 
 - **Projeyi değiştir:** pano projesi ve ağ verisi (`doc.net`) sihirbazdakiyle değiştirilir. **Mevcut projeye ekle:** panolar eklenir
-  (ad çakışması hata), ek kaynaklar eklenir (kimlik çakışırsa `G1-2` gibi yeniden adlandırılır, uyarı), CEP / sistem
+  (ad çakışması hata), ek kaynaklar eklenir (kimlik çakışırsa `G1-2` gibi yeniden adlandırılır, uyarı), işletme modları eklenir (mevcut modların sonucu değişmez; eklenen modda mevcut şebeke normal işletmesindedir), CEP / sistem
   tipi boşsa doldurulur, proje kaynağı yalnız tanımsızsa yazılır. Şebeke `SkQmin` / `RX` hedefte boşsa sihirbazdan
   alınır. Mevcut kaynak / şebeke değerleri ve proje geneli ayarlar (ΔU referansı, norm profili — mevcut panoları da etkiler)
   **korunur**; sihirbazdakinden farklıysa rapor adımında ve Uygula sonrasında uyarılır (rapor sihirbazın kaynak verisiyle

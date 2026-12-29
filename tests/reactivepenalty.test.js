@@ -27,7 +27,8 @@ test('tablo normalleştirme: geçersiz değerler varsayılana döner, JSON gidi�
   assert.equal(tb.groups[0].key, 'a_b');
   assert.equal(tb.groups[0].priceInd, 1.5);
   assert.equal(tb.groups[0].priceCap, null);
-  assert.equal(tb.verified, true);
+  assert.equal(tb.verified, false); // sınırları, bedellendirmesi ve fiyatı varsayılana döndü: kullanıcının onayı bu değerler için değildi
+  assert.equal(normalizeTable({ limits: { ind: 33, cap: 20 }, dogrulandi: true }).verified, true);
   assert.deepEqual(parseTable(tableText(tb)), tb);
   assert.throws(() => parseTable('{bozuk'), /JSON/);
   assert.throws(() => parseTable('[1,2]'), /JSON/);
