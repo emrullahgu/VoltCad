@@ -21,7 +21,7 @@ import {
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
-import { commitCables } from '../autocircuit.js';
+import { commitCables, lostRouteNote } from '../autocircuit.js';
 import { labelReport } from '../routelabel.js';
 import { reportFinding } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale, localeNum, tcOut, tc } from '../i18n.js';
@@ -135,13 +135,19 @@ function providers(st = dimState()) {
   return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(graph), thd: thdProvider(), power: powerProvider(graph), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
 }
 
+/** dimensionProject + silinen güzergâhın boyuyla hesaplanan devreler (issues 'lostRoute'; out: çıktı dili) */
+function dimensionWith(P, opts) {
+  const R = dimensionProject(P, opts), d = mdoc(), text = d?.order ? lostRouteNote(d, P.list, t) : '';
+  if (text) R.issues.push({ code: 'lostRoute', severity: 'unchecked', text, out: lostRouteNote(d, P.list, tOut) });
+  return R;
+}
 /** Geçerli projede boyutlandırma (uygulamadan) */
 export function runDimension(over = {}) {
   const P = project();
   if (!P?.list?.length) throw new Error(t('Pano projesi yok — önce pano cetveli oluşturun'));
   const st = dimState();
   const pv = providers(st);
-  return dimensionProject(P, { ...pv, settings: { ...st.dim, ...over } });
+  return dimensionWith(P, { ...pv, settings: { ...st.dim, ...over } });
 }
 
 // ---------------- pano cetveli düğmesinin devri ----------------
@@ -232,7 +238,7 @@ async function dialog() {
     const out = h('div', { style: 'max-height:52vh;overflow:auto;margin-top:6px' });
     const info = h('p', { class: 'muted', style: 'font-size:11px;margin:4px 0' }, t('Ayarları seçip "Hesapla"ya basın. Sonuç uygulanmadan önce gösterilir.'));
     const run = () => {
-      try { R = dimensionProject(P, { ...providers({ dim: D, prot: PR }), settings: D }); }
+      try { R = dimensionWith(P, { ...providers({ dim: D, prot: PR }), settings: D }); }
       catch (err) { info.textContent = t('Hesaplanamadı: {message}', { message: err.message }); return; }
       info.textContent = t('{v} · Ik kaynağı: {v2}{v3}', { v: summaryText(R), v2: R.sc ? t('kısa devre hesabı (işletme modları)') : t('pano Ze / Ik3'), v3: R.issues.length ? ' · ' + R.issues.map((i) => i.text).join('; ') : '' });
       renderResults();
@@ -297,7 +303,8 @@ async function dialog() {
           if (!R) run();
           if (!R) return;
           const { done, labels } = applyToProject(R), gone = done.filter((d) => d.i2tOld).map((d) => `${d.pano}/${d.no}`), note = [gone.length ? t('Elle girilen I²t önceki şaltere aitti, silindi: {list}. Yeni şalterin değerini PANO penceresinde girin.', { list: gone.join(', ') }).replace(/[.。]$/, '') : '', done.length && mdoc()?.order ? labelReport(mdoc(), labels) : ''].filter(Boolean).join('. ');
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          const lost = R.issues.find((i) => i.code === 'lostRoute')?.text;
+          H.toast((done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : lost ? t('Değişiklik yok') : t('Değişiklik yok — tüm kesitler uygun')) + (lost ? `. ${lost}` : ''));
           resolve(done); close();
         } }, t('Uygula'))));
     isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır
@@ -325,7 +332,7 @@ registerReportSection((D, ctx = {}) => {
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
     [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
-  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned', 'record'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned', 'record', 'lostRoute'].includes(i.code)) D.para(tOut('Not: {n}', { n: i.out ?? toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
   const ol = getOutLang();
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],

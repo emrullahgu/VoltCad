@@ -91,7 +91,7 @@ export function electricalP(c, kind = kindOf(c)) {
  * IkSrc: kısa devre katkısının üst sınırı (computeProject IkMotor): kst · Ib; çeviricili motorda 3 · Ib (IEC 60909-0, KISADEVRE ile aynı kabul), yol verme akımı daha büyükse o.
  */
 export function motorCheck(row) {
-  const vfd = row.start === 'VFD' || (row.loadType === 'vfd' && (!row.start || row.start === 'DOL')), kRow = rowKst(row, row.eta || ETA_DEFAULT, +row.cos), kDol = kRow ?? KST_DEFAULT;
+  const vfd = row.start === 'VFD' || (row.loadType === 'vfd' && (!row.start || row.start === 'DOL')), kRow = rowKst(row, row.eta || ETA_DEFAULT, cosGiven(row.cos) ? +row.cos : 1 /* Ib de cos φ = 1 ile bulunur: Ist = sLR·P aynı kalır */), kDol = kRow ?? KST_DEFAULT;
   const kst = vfd ? (+row.vfdK > 0 ? +row.vfdK : 1) : kDol;
   if (row.I == null) return null; // Ib bilinmiyor
   const Ist = kst * row.I;
