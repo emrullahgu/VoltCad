@@ -54,7 +54,9 @@ const sepOf = (v, out) => String(v).replace('.', decimalSep(out ? getOutLang() :
 
 /** Kablo hasar eğrisi: {k, kS, pts:[[I,t]], Iz?, valid: 't ≤ 5 s', label} — n paralel iletkenle S toplamı */
 export function cableOverlay(c = {}, { out = false } = {}) {
-  const S = num(c.S, 0) * Math.max(1, Math.round(num(c.n, 1))), mat = c.mat === 'Al' ? 'Al' : 'Cu';
+  const n = num(c.n, 1); // 1,5 kablo yuvarlanıp 2 sayılmaz
+  if (!Number.isInteger(n) || n < 1) return { error: t('{alan}: tam sayı olmalı (girilen "{v}")', { alan: t('Paralel kablo'), v: String(c.n) }), pts: [] };
+  const S = num(c.S, 0) * n, mat = c.mat === 'Al' ? 'Al' : 'Cu';
   const k = num(c.k, null) ?? kValue({ mat, ins: c.ins, S: num(c.S, 0) });
   if (!(S > 0) || !(k > 0)) return { error: t('Kablo kesiti ve k değeri gerekli'), pts: [] };
   const kS = k * S, tMax = P.cable.tMaxAdiabatic;
@@ -86,7 +88,9 @@ export function trafoOverlay(T = {}, { out = false } = {}) {
 /** Motor yol alma eğrisi (basamak): In → Ist (tst) → tepe (tPeak) */
 export function motorOverlay(m = {}, { out = false } = {}) {
   let In = num(m.In, null);
-  if (!(In > 0) && num(m.P, 0) > 0) { const U = num(m.U, 400), cos = num(m.cos, 0.85), eta = num(m.eta, 0.9); In = (num(m.P) * 1000) / (SQ3 * U * cos * eta); }
+  // yazılmış 0 ya da eksi In yok sayılıp P'ye geçilmez; cos φ ve η 1'den büyük olamaz (akım olduğundan küçük çıkar)
+  const oran = ['cos', 'eta'].find((k) => num(m[k], null) != null && !(num(m[k]) > 0 && num(m[k]) <= 1));
+  if (In == null && !oran && num(m.P, 0) > 0) { const U = num(m.U, 400), cos = num(m.cos, 0.85), eta = num(m.eta, 0.9); In = (num(m.P) * 1000) / (SQ3 * U * cos * eta); }
   if (!(In > 0 && isFinite(In))) return { error: t('Motor In (ya da P) gerekli'), pts: [] };
   const kst = num(m.kst, P.motor.kst), tst = num(m.tst, P.motor.tst), pk = num(m.peakK, P.motor.peakK), tpk = num(m.tPeak, P.motor.tPeak);
   // boş alan ön ayarı kullanır; yazılmış 0 ya da eksi değer 0 A'de denetim demektir, "uygun" kanıtı olamaz

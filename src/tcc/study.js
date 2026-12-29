@@ -5,8 +5,8 @@
 //    Ik: {max [A], min [A], earth: en büyük toprak arızası akımı [A], from, panel, earthFrom}, idFix: kimliği yenilenen cihazların adları, table: seçicilik tablosu satırları, gates: sigorta kapı tablosu, extraPairs: [{up, down}],
 //    dt [s], report}
 import { normalizeTccDevice, newTccDevice, followName, tripModel, newId, TCC_SCHEMA } from './devices.js';
-import { evaluatePair, suggestSettings, studyPairs, studyPairText } from './coord.js';
-import { cableCheck, trafoCheck, motorCheck } from './overlays.js';
+import { evaluatePair, worseGround, suggestSettings, studyPairs, studyPairText } from './coord.js';
+import { cableCheck, trafoCheck, motorCheck, rangeBad } from './overlays.js';
 import { checkGates, gateFor, checkConventional } from './fuse.js';
 import { overlayOf, tccChartModel } from './chart.js';
 import { rangeGap, withstandWhy } from '../net/withstand.js';
@@ -25,12 +25,12 @@ export function newOverlay(type, o = {}) { return { id: newId(), type, on: true,
 
 /**
  * Yinelenen cihaz kimliği (eski sürümde aynı çalışmaya geri alınan JSON): çiftler ve kontroller yanlış cihazla hesaplanıyordu. İlk cihaz kimliğini
- * (ona bağlı kaplama, çift, ark ve arıza kayıtlarıyla) korur, sonrakiler yenisini alır; sonuç değişebileceğinden adları idFix'te durur ve sonuçlarda yazılır.
+ * (ona bağlı kaplama, çift, ark ve arıza kayıtlarıyla) korur, sonrakiler yenisini alır (öncekinden türetilir: dosya her açılışta aynı sonucu verir); sonuç değişebileceğinden adları idFix'te durur ve sonuçlarda yazılır.
  */
 function uniqueIds(st) {
   const seen = new Set(), fix = [];
   st.devices.forEach((d, i) => {
-    if (seen.has(d.id)) { if (st.devices.indexOf(d) < i) d = st.devices[i] = structuredClone(d); d.id = newId(); fix.push(d.name); } else if (!d.id) d.id = newId();
+    if (seen.has(d.id)) { if (st.devices.indexOf(d) < i) d = st.devices[i] = structuredClone(d); let n = 2; while (st.devices.some((x) => x.id === `${d.id}-${n}`)) n++; d.id += `-${n}`; fix.push(d.name); } else if (!d.id) d.id = newId();
     seen.add(d.id);
   });
   if (fix.length) st.idFix = [...(Array.isArray(st.idFix) ? st.idFix : []), ...fix];
@@ -41,9 +41,8 @@ export const idFixText = (st, T = t) => (Array.isArray(st?.idFix) && st.idFix.le
 export function addDevices(st, list) {
   for (const d of list) { if (!d.id || st.devices.some((x) => x.id === d.id)) d.id = newId(); st.devices.push(d); }
 }
-const RANK = { yok: 0, 'kısmi': 1, bilinmiyor: 2, tam: 3 };
 /** Çiftin gösterilen düzeyi ve Is değeri: faz ve toprak arızası (G) sonuçlarının kötüsü */
-const pairLevel = (res) => (res.ground && RANK[res.ground.level] < RANK[res.level] ? { level: res.ground.level, Is: res.ground.Is } : { level: res.level, Is: res.Is });
+const pairLevel = (res) => { const { level, Is } = worseGround(res) || res; return { level, Is }; };
 /** Eksik alanları tamamlar (yerinde) ve döndürür */
 export function normalizeStudy(st) {
   const def = DEFAULT_STUDY();
@@ -100,6 +99,7 @@ export function runStudy(st, o = {}) {
   const modelAt = (d) => models[st.devices.indexOf(d)]; // kimlikle değil nesneyle: aynı kimlikli iki cihaz karışmaz
   const Ikmax = +st.Ik?.max > 0 ? +st.Ik.max : null, Ikmin = +st.Ik?.min > 0 ? +st.Ik.min : null;
   const Ikearth = +st.Ik?.earth > 0 ? +st.Ik.earth : +o.Ikearth > 0 ? +o.Ikearth : null; // elle girilen, yoksa panonun kısa devre hesabındaki değer (tccview)
+  const Iktop = Ikmax && Ikearth > Ikmax && !rangeBad(Ikmin, Ikmax) ? Ikearth : Ikmax; // toprak arızası akımı Ik maks'tan büyükse kablo da onunla denetlenir
   const opts = { Ikmax, Ikmin, Ikearth, table: st.table, gates: st.gates, Un: +st.Un || null, dt: +st.dt || 0 };
   const pairs = studyPairs(st).map((p) => {
     const res = evaluatePair(modelAt(p.up), modelAt(p.down), opts);
@@ -114,11 +114,11 @@ export function runStudy(st, o = {}) {
     if (c.error) { checks.push({ scope: ov.type, name: ov.label || ov.type, items: [{ status: 'bad', text: c.error }] }); continue; }
     if (!dev) continue;
     const m = modelAt(dev);
-    const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax, Un: opts.Un, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
+    const items = ov.type === 'cable' ? cableCheck(m, c, { Ikmin, Ikmax: Iktop, Un: opts.Un, In: dev.device.settings?.Ir ? dev.device.settings.Ir * dev.device.In : dev.device.In })
       : ov.type === 'trafo' ? trafoCheck(m, c) : motorCheck(m, c);
     // iki uç sağlansa da arıza aradaki akımda olabilir (PANO ve BOYUTLANDIR ile aynı kanıt)
-    if (ov.type === 'cable' && Ikmin && Ikmax > Ikmin && m.ok && c.k2S2 > 0 && ['Ik min', 'Ik maks'].every((k) => items.some((x) => x.key === k && (x.status === 'ok' || x.long)))) {
-      const q = rangeGap(m, {}, Ikmin, Ikmax, { Un: opts.Un, lim: c.k2S2, limOk: c.k2S2 }), over = q?.lt?.i2t > c.k2S2 && !q.lt.soft && !q.lt.guess;
+    if (ov.type === 'cable' && Ikmin && Iktop > Ikmin && m.ok && c.k2S2 > 0 && ['Ik min', 'Ik maks'].every((k) => items.some((x) => x.key === k && (x.status === 'ok' || x.long)))) {
+      const q = rangeGap(m, {}, Ikmin, Iktop, { Un: opts.Un, lim: c.k2S2, limOk: c.k2S2 }), over = q?.lt?.i2t > c.k2S2 && !q.lt.soft && !q.lt.guess;
       if (q) items.push({ key: 'Ik', status: 'unchecked', text: `Ik min … Ik maks (${Math.round(q.Ik)} A): ${wstWhyText(over ? 'ARA' : withstandWhy(q.lt, c.k2S2), t)} — ${t('kontrol edilemedi')}` });
     }
     checks.push({ scope: ov.type, name: `${c.label} ↔ ${dev.name}`, items });

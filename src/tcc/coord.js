@@ -11,7 +11,7 @@ import { tripModel, normalizeTccDevice, applySetting, stepsOf, assumedIi, assume
 import { scanSelectivity } from './envelope.js';
 import { lookupSelectivity } from './tables.js';
 import { fuseFuseI2t } from './fuse.js';
-import { fusePair } from './gg.js';
+import { fusePair, fuseLimits, fuseEnvelope } from './gg.js';
 import { rangeBad, rangeText } from './overlays.js';
 import { fmtNum, fmtNumOut, t, tOut, N_ } from '../i18n.js';
 
@@ -65,11 +65,15 @@ export const instantText = (down, up, tr) => tr(N_('seçici değil — alt cihaz
  */
 export function evaluatePair(up, down, o = {}) {
   const U = modelOf(up), D = modelOf(down);
-  const Ikmax = +o.Ikmax > 0 ? +o.Ikmax : null, Ikmin = +o.Ikmin > 0 ? +o.Ikmin : null;
+  const Ik3 = +o.Ikmax > 0 ? +o.Ikmax : null, Ikmin = +o.Ikmin > 0 ? +o.Ikmin : null, Ie = +o.Ikearth > 0 ? +o.Ikearth : null;
+  const Ikmax = Ik3 && Ie > Ik3 ? Ie : Ik3; // toprak arızası akımı da iki cihazın fazından geçer: Ik maks'tan büyükse faz eğrileri ona kadar taranır
   const dt = +o.dt >= 0 ? +o.dt : P.study.dt;
-  const res = { up: U.dev, down: D.dev, Ikmax, Ikmin, level: 'bilinmiyor', Is: null, IsCurve: null, basis: 'eğri', notes: [], warnings: [], intervals: [], overloadOverlap: false, below80: false, table: null, ground: null };
-  if (rangeBad(Ikmin, Ikmax)) { res.rangeBad = true; res.notes.push(rangeText(Ikmin, Ikmax)); return res; }
-  if ([U, D].some((m) => m.model === 'FUSE' && !m.dev.curves.min.length && !m.dev.curves.max.length)) return capMax(gatePair(res, U, D, { ...o, Ikmax, dt }), 1e5);
+  const res = { up: U.dev, down: D.dev, Ikmax, Ikmin, level: 'bilinmiyor', Is: null, IsCurve: null, basis: 'eğri', notes: [], warnings: [], intervals: [], overloadOverlap: false, below80: false, table: null, ground: null, ...(Ikmax !== Ik3 ? { byEarth: true } : {}) };
+  if (rangeBad(Ikmin, Ik3)) { res.rangeBad = true; res.Ikmax = Ik3; res.notes.push(rangeText(Ikmin, Ik3)); return res; }
+  const gates = [U, D].some((m) => m.model === 'FUSE' && !m.dev.curves.min.length && !m.dev.curves.max.length);
+  // toprak arızası (G): üst cihazda varsa. Alt cihazda G yoksa arızayı onun faz eğrisi keser
+  if (U.ok && U.ground && (D.ok || gates)) res.ground = groundPair(U, D, { Ikmax: Ik3, Ikmin, Ie, dt, gates: o.gates });
+  if (gates) return capMax(gatePair(res, U, D, { ...o, Ikmax, dt }), 1e5);
   if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [t('Üst cihaz: {errors}', { errors: U.errors.join('; ') })]), ...(D.ok ? [] : [t('Alt cihaz: {errors}', { errors: D.errors.join('; ') })])); return res; }
   if (U.pickLo < D.pickLo) res.warnings.push(t('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin'));
   // Standart modelli iki cihazda ani açma bölgeleri ayrık olmalı (pano cetvelinin ölçütü, selectivity.js): Ik maks alt cihazın kesin ani
@@ -130,8 +134,6 @@ export function evaluatePair(up, down, o = {}) {
     if (!isFinite(tm)) res.warnings.push(t('Alt cihaz Ik min = {I}\'de kesin açmıyor', { I: fmtA(Ikmin) }));
     else if (tm > P.study.tDisc) res.warnings.push(t('Alt cihaz Ik min = {I}\'de {t} s\'de açıyor (> {limit} s)', { I: fmtA(Ikmin), t: +tm.toPrecision(3), limit: P.study.tDisc }));
   }
-  // toprak arızası (G) — iki cihazda da varsa
-  if (U.ground && D.ground) res.ground = groundPair(U, D, { Ikmax, Ikmin, Ie: +o.Ikearth > 0 ? +o.Ikearth : null, dt });
   if (res.overloadOverlap && res.level !== 'yok') res.warnings.push(t('Alt cihazın gecikmeli (ısıl / L) bölgesinde bantlar örtüşüyor ({from} – {to})', { from: fmtA(res.IsCurve), to: fmtA(fast) }));
   return res;
 }
@@ -151,13 +153,16 @@ function tableRow(res, table, U, D) {
 /**
  * Toprak arızası (G) seçiciliği: en büyük toprak arızası akımına (Ie) kadar. Ie bilinmiyorsa bilinen en büyük akıma kadar taranır: örtüşme yine örtüşmedir,
  * ama temiz tarama "tam" kanıtı değildir. Alt cihazın faz açmaları (S, I) da toprak arızasını keser; üst cihazda yalnız G alınır, faz açmaları çiftin kendi sonucudur.
- * @returns {{level, Is, Ie, end, why?: 'pick'|'min'|'Ie'}}
+ * phase: alt cihazda G yok, faz eğrisiyle karşılaştırıldı (eğrisi girilmemiş gG'de standardın en geç kesme sınırı).
+ * @returns {{level, Is, Ie, end, phase: boolean, why?: 'pick'|'min'|'Ie'}|null} null: alt cihazın karşılaştırılacak eğrisi yok
  */
-function groundPair(U, D, { Ikmax, Ikmin, Ie, dt }) {
-  const u = U.ground, d = D.ground, end = Ie || Math.max(Ikmax || 0, Ikmin || 0) || d.pickHi * 100, res = { level: 'bilinmiyor', Is: null, Ie, end, pick: d.pickHi, Ikmin };
+function groundPair(U, D, { Ikmax, Ikmin, Ie, dt, gates }) {
+  const L = !D.ok && D.dev.device.fuseClass === 'gG' ? fuseLimits(D.dev.device.In, D.dev.device.fuseSys, (gates || []).find((g) => Math.abs(+g.In - D.dev.device.In) < 1e-6)) : null, F = L && fuseEnvelope(D.dev.device.In, L);
+  if (!D.ok && !F) return null;
+  const u = U.ground, p = F ? { tmax: F.hi, pickLo: F.pickLo, pickHi: F.pickHi, breaks: L.g } : D, phase = !D.ground, d = D.ground || p, end = Ie || Math.max(Ikmax || 0, Ikmin || 0) || d.pickHi * 100, res = { level: 'bilinmiyor', Is: null, Ie, end, pick: d.pickHi, Ikmin, phase };
   if (Ie && rangeBad(Ikmin, Ie)) return { ...res, why: 'min' };
-  if (end <= d.pickHi) return { ...res, why: 'pick' }; // arıza akımı alt cihazın G alma akımına ulaşmıyor
-  const Is = scanSelectivity(u.tmin, (I) => Math.min(d.tmax(I), D.tmax(I)), Math.min(u.pickLo, d.pickLo) * 0.98, end, { n: 200, dt, breaks: [...(u.breaks || []), ...(d.breaks || []), ...(D.breaks || []), D.pickHi] }).first;
+  const Is = scanSelectivity(u.tmin, (I) => Math.min(d.tmax(I), p.tmax(I)), Math.min(u.pickLo, d.pickLo) * 0.98, end, { n: 200, dt, breaks: [...(u.breaks || []), ...(d.breaks || []), ...(p.breaks || []), p.pickHi] }).first;
+  if (Is == null && end <= d.pickHi) return { ...res, why: 'pick' }; // arıza akımı alt cihazın alma akımına ulaşmıyor
   if (Is == null) return Ie ? { ...res, level: 'tam' } : { ...res, why: 'Ie' };
   return { ...res, Is, level: Is <= u.pickLo * (1 + 1e-3) ? 'yok' : 'kısmi' }; // üst cihaz G'yi algıladığı akımdan başlayarak önce açabiliyorsa seçici bölge yoktur
 }
@@ -273,6 +278,9 @@ export function pairText(r, { out = false } = {}) {
   return r.notes.length ? T('kontrol edilemedi: {note}', { note: r.notes[0] }) : T('değerlendirilemedi');
 }
 
+/** Toprak arızası (G) sonucu faz eğrisininkinden kötüyse o sonuç, değilse null: PANO, BOYUTLANDIR ve TCC penceresi aynı ölçütle okur */
+const WORSE = { yok: 0, 'kısmi': 1, bilinmiyor: 2, tam: 3 };
+export const worseGround = (r) => (r.ground && WORSE[r.ground.level] < WORSE[r.level] ? r.ground : null);
 /** Toprak arızası (G) sonucunun metni */
 export function groundText(g, { out = false } = {}) {
   const T = out ? tOut : t, A = (I) => fmtA(I, out ? fmtNumOut : fmtNum), none = T(N_('en büyük toprak arızası akımı (Ik1 maks) girilmedi'));
@@ -281,13 +289,13 @@ export function groundText(g, { out = false } = {}) {
     : g.level === 'kısmi' ? T(N_('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}'), { Is: A(g.Is), ik: '', basis: g.Ie ? '' : ` — ${none}` })
     : T(N_('kontrol edilemedi: {note}'), { note: g.why === 'Ie' ? T(N_('{I} değerine kadar bantlar ayrık, {why}'), { I: A(g.end), why: none })
       : g.why === 'min' ? T(N_('Ik min ({min}), en büyük toprak arızası akımından ({max}) büyük'), { min: A(g.Ikmin), max: A(g.Ie) })
-      : T(N_('arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında'), { I: A(g.end), pick: A(g.pick) }) });
-  return T(N_('Toprak arızası (G): {text}'), { text: s });
+      : T(g.phase ? N_('arıza akımı {I}, alt cihazın alma akımının ({pick}) altında') : N_('arıza akımı {I}, alt cihazın G alma akımının ({pick}) altında'), { I: A(g.end), pick: A(g.pick) }) });
+  return T(N_('Toprak arızası (G): {text}'), { text: s }) + (g.phase ? `; ${T(N_('alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı'))}` : '');
 }
 /** Çiftin çalışmada gösterilen bütün sonucu: pencere, Hesap sekmesi, PDF ve rapor aynı metni yazar */
 export function studyPairText(r, { out = false } = {}) {
   const T = out ? tOut : t;
-  return [pairText(r, { out }), ...(r.tableAmbig ? [T(N_('Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın'), { list: r.tableAmbig.join('; ') })] : []),
+  return [pairText(r, { out }), ...(r.byEarth && !r.rangeBad ? [T(N_('Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı'), { I: fmtA(r.Ikmax, out ? fmtNumOut : fmtNum) })] : []), ...(r.tableAmbig ? [T(N_('Üretici tablosunda bu çifte birden çok farklı satır uyuyor ({list}); tablo kullanılmadı, satırdaki adı cihazın adıyla aynı yazın'), { list: r.tableAmbig.join('; ') })] : []),
     ...(r.tableLoose ? [T(N_('Tablo satırı "{row}" yalnız ad benzerliğiyle eşleşti, doğrulayın'), { row: r.tableLoose })] : []), ...(r.ground ? [groundText(r.ground, { out })] : [])].join('. ');
 }
 

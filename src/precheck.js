@@ -139,7 +139,7 @@ export function statedScales(text) {
   return [...new Set(out)];
 }
 /** Antet ölçeği pencerelerin tek tek okunacağını söylüyor mu ("diğerleri belirtilen ölçekte", "ölçeksiz", "as noted", "NTS"): yazılmayan pencere ölçeği hata değildir */
-export const scaleNoted = (text) => /belirt|göster|üzerinde|altında|detay|muhtelif|çeşitli|değişken|ölçeksiz|\bnts\b|not to scale|noted|shown|indicated|varies|various|detail|angegeben|maßstabslos|indiqu|indicad|indicat/.test(String(text ?? '').toLowerCase().replace(/\u0307/g, ''));
+export const scaleNoted = (text) => /belirt|göster|üzerinde|altında|detay|muhtelif|çeşitli|değişken|ölçeksiz|\bnts\b|not to scale|noted|shown|indicated|varies|various|detail|angegeben|maßstabslos|indiqu|indicad|indicat|podan|wskazan|указан|図示|如图|见图|도면|مبين/.test(String(text ?? '').toLowerCase().replace(/\u0307/g, ''));
 const ref = (sheet, it) => ({ sheet, id: it.id ?? null, uid: validUid(it.e?.uid) ? it.e.uid : null });
 
 /**

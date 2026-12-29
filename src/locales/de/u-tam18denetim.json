@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "Der Erdschlussstrom (Ik1 max) ist größer als Ik max: Die Phasenkennlinien wurden bis {I} verglichen",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "das nachgeordnete Gerät hat keine G-Auslösung, mit seiner Phasenkennlinie verglichen",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "Fehlerstrom {I} liegt unter dem Ansprechstrom ({pick}) des nachgeordneten Geräts",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "den aus der Kurve der Norm abgelesenen Wert in das Feld „{alan}“ eingeben"
+}

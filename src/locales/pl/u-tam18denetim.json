@@ -1,0 +1,6 @@
+{
+  "Toprak arızası akımı (Ik1 maks) Ik maks değerinden büyük: faz eğrileri {I} değerine kadar karşılaştırıldı": "Prąd zwarcia doziemnego (Ik1 maks.) jest większy niż Ik maks.: charakterystyki fazowe porównano do {I}",
+  "alt cihazda G açması yok, faz eğrisiyle karşılaştırıldı": "urządzenie podrzędne nie ma wyzwalania G, porównano z jego charakterystyką fazową",
+  "arıza akımı {I}, alt cihazın alma akımının ({pick}) altında": "prąd zwarcia {I} jest poniżej progu zadziałania ({pick}) urządzenia podrzędnego",
+  "standarttaki eğriden okunan değeri \"{alan}\" alanına girin": "wpisz w polu „{alan}” wartość odczytaną z krzywej w normie"
+}

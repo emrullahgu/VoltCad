@@ -45,7 +45,7 @@ import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowRecordState, mainRecor
 import { kValues, deviceOf, modelOf, MCB_CURVES, letThrough, loopImpedance, withstandVerdict, withstandWhy, withstandLimits, wholeRange, reducedNeutral, icnOf, buswayWithstand, conventionalI2 } from './withstand.js';
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
 import { vfdOfRow } from './model.js';
-import { evaluatePair, pairText } from '../tcc/coord.js';
+import { evaluatePair, pairText, worseGround, groundText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE, penCheck } from './protection.js';
 import { withSection, stripParallel, forgetCable, neutralS, parseCableText } from '../cabletext.js';
@@ -792,7 +792,7 @@ export function dimensionProject(project, opts = {}) {
 /** Bara akımları kaynak verisi olmadan mı bulundu (S"kQ / trafo girilmemiş ya da yalnız OG S"kQ var) */
 function noSourceData(B) { return !!(B?.noSource || B?.mvOnly); }
 /** Baradaki en büyük kısa devre akımı: ağ hesabı (kaynak verisi varsa) ile pano değerinin büyüğü */
-const ikMaxOf = (B, r) => Math.max((noSourceData(B) ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
+const ikMaxOf = (B, r) => Math.max(...(noSourceData(B) ? [] : [pos(B?.Ik3max) ?? 0, pos(B?.Ik1max) ?? 0]), pos(r.Ik) ?? 0) || null; // toprak arızası akımı trafo yakınında üç fazlıdan büyük olabilir
 /** Akımı hesaplanamayan ek kaynak varken baranın akımı yalnız alt sınırdır: ona kadar "tam" olan çift Ik bilinmiyormuş gibi yeniden değerlendirilir, nedeni yazılır */
 function pairAt(up, down, upSel, downSel, Ikmax, Un, miss) {
   const at = (Ik) => sameVerdict(evaluatePair(up, down, { Ikmax: Ik, Un }), upSel, downSel, Ik), v = at(Ikmax);
@@ -803,9 +803,9 @@ function pairAt(up, down, upSel, downSel, Ikmax, Un, miss) {
 /** Pano cetvelinin yargısı (selectivity.js) daha temkinliyse o yazılır: aynı çift her pencerede aynı sonucu verir */
 const OUT = { out: true }; // cihaz etiketi belge dilinde
 const SEL_RANK = { yok: 0, 'kısmi?': 1, kısmi: 1, tam: 2 };
-const pairVerdict = (e) => ({ level: e.level, Is: e.Is, text: pairText(e), textOut: pairText(e, { out: true }), ...(e.confirm?.length ? { confirm: true } : {}) });
+const pairVerdict = (e, g = worseGround(e)) => (g ? { level: g.level, Is: g.Is, text: groundText(g), textOut: groundText(g, { out: true }) } : { level: e.level, Is: e.Is, text: pairText(e), textOut: pairText(e, { out: true }), ...(e.confirm?.length ? { confirm: true } : {}) });
 function sameVerdict(e, up, down, Ikmax) {
-  const s = e.level === 'bilinmiyor' ? null : selectivity(up, down, Ikmax);
+  const s = e.level === 'bilinmiyor' || worseGround(e) ? null : selectivity(up, down, Ikmax);
   return s && SEL_RANK[s.level] < SEL_RANK[e.level] ? { level: s.level === 'kısmi?' ? 'kısmi' : s.level, Is: s.Is, text: levelText(s), textOut: levelTextOut(s), ...(s.confirm?.length ? { confirm: true } : {}) } : pairVerdict(e);
 }
 /** Seçicilik özeti (TCC bantları, IEC 60898-1 / 60947-2 modelleri): ana şalter ↔ devre, üst çıkış ↔ tali ana şalter */
